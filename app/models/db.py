@@ -1381,6 +1381,11 @@ class FacturaPreauditoriaRecord(Base):
     # server_default="0": el DDL lleva DEFAULT 0, así los INSERT crudos que
     # omiten la columna (importador de consolidado, comparar acta) no fallan.
     devoluciones_extra = Column(Integer, default=0, server_default="0", nullable=False)
+    # Excepción a la regla «sin factura electrónica no se radica», autorizada
+    # por coordinación para ESTA factura: guarda el motivo (vacío = sin
+    # excepción). Quién y cuándo quedan en el historial. Caso 13-10-2026:
+    # Yesid pidió dejar pasar HUS0000400825 y HUS0000573099.
+    excepcion_fe = Column(Text, nullable=True)
     pendiente_subsanacion = Column(Integer, default=0, nullable=False)  # 0/1
 
     # Última auditoría
@@ -1560,6 +1565,10 @@ class LoteRecord(Base):
     # el servidor de la app.
     excel_archivo = Column(LargeBinary, nullable=False)
     resumen = Column(Text, nullable=True)  # JSON: conteo de estados al cierre
+    # Piloto (07-10-2026): la única factura que el robot sube en este lote.
+    # Vacía = todas las del Excel. La regla del repo pide un piloto de una
+    # factura antes de cualquier cargue masivo con un robot.
+    solo_factura = Column(String(60), nullable=True)
     actualizado_en = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
@@ -1628,6 +1637,23 @@ class TrabajoBotRecord(Base):
     registro = Column(Text)  # salida/resumen que reportó el agente
     progreso = Column(Text)  # último avance reportado ("factura 12 de 40…")
     cancelado_por = Column(String(200))
+
+
+class AgentePCRecord(Base):
+    """El latido de cada agente de bots: qué PC está conectado y desde cuándo.
+
+    Sin esto la pantalla no podía distinguir «el bot está en cola» de «no hay
+    ningún PC escuchando»: los 31 bots del PC decían «nunca ha corrido» y
+    nadie sabía por qué. Cada consulta del agente (cada 10 s) toca su fila.
+    """
+
+    __tablename__ = "agentes_pc"
+
+    id = Column(Integer, primary_key=True, index=True)
+    equipo = Column(String(200), unique=True, index=True, nullable=False)
+    version = Column(String(40))  # versión del agente (vieja = hay que reabrirlo)
+    primera_consulta = Column(DateTime(timezone=True), server_default=func.now())
+    ultima_consulta = Column(DateTime(timezone=True))
 
 
 class AutoPilotBitacoraRecord(Base):
@@ -1859,6 +1885,10 @@ class ConciliacionTipificacionRecord(Base):
 
 MESA_ABIERTA = "ABIERTA"
 MESA_CERRADA = "CERRADA"
+# Una mesa que alguien quitó de la lista (13-10-2026, Yesid: «quiero tener la
+# opción para eliminar actas que ya he subido»). No se borra nada: queda
+# guardada con quién y cuándo, y se puede recuperar.
+MESA_ELIMINADA = "ELIMINADA"
 
 
 class MesaConciliacionRecord(Base):
@@ -1901,6 +1931,10 @@ class MesaConciliacionRecord(Base):
     # técnico de glosas, auditor médico y dos por la entidad.
     firmas = Column(Text)
 
+    # Quién la eliminó y cuándo (ver MESA_ELIMINADA).
+    eliminada_en = Column(DateTime(timezone=True))
+    eliminada_por = Column(String(200))
+
 
 # Las columnas que se agregaron a la mesa después de creada la tabla
 # (06-10-2026, modelo de acta 2026). `create_all()` no agrega columnas a una
@@ -1908,11 +1942,24 @@ class MesaConciliacionRecord(Base):
 # a partir de esta lista, y `tests/test_models/test_migracion_mesa_2026.py`
 # comprueba que con ellas la base vieja vuelve a funcionar.
 COLUMNAS_NUEVAS_MESA: dict[str, list[tuple[str, str]]] = {
-    "mesas_conciliacion": [("firmas", "TEXT")],
+    "mesas_conciliacion": [
+        ("firmas", "TEXT"),
+        # 13-10-2026: eliminar una mesa sin borrarla.
+        ("eliminada_en", "TIMESTAMP WITH TIME ZONE"),
+        ("eliminada_por", "VARCHAR(200)"),
+    ],
     "mesa_conciliacion_lineas": [
         ("valor_aceptado_tramite", "FLOAT DEFAULT 0"),
         ("abogado", "VARCHAR(200)"),
         ("valor_refacturar", "FLOAT DEFAULT 0"),
+        # 13-10-2026: la nota crédito que la factura ya tiene, y el concepto
+        # que el gestor escribe para armar el texto de la conciliación.
+        ("nota_credito_previa", "TEXT"),
+        ("valor_nc_previa", "FLOAT DEFAULT 0"),
+        ("concepto_conciliacion", "TEXT"),
+        # 13-10-2026: «Por conciliar» escrito a mano en la mesa. «Completar
+        # con la hoja» no lo vuelve a cambiar.
+        ("por_conciliar_a_mano", "INTEGER DEFAULT 0"),
     ],
 }
 
@@ -1959,7 +2006,18 @@ class MesaLineaRecord(Base):
     # Lo que el hospital ya aceptó al responder la glosa inicial (la hoja
     # del ingeniero lo trae): no vuelve a la mesa. Y el abogado asignado.
     valor_aceptado_tramite = Column(Float, default=0.0)
+    # 1 si una persona escribió «Por conciliar» en la mesa (13-10-2026). Lo
+    # glosado no cambia: lo que no entra a la mesa queda como aceptado en la
+    # glosa inicial, para que el acta siga cuadrando (glosa = aceptado + por
+    # conciliar). «Completar con la hoja» no lo pisa.
+    por_conciliar_a_mano = Column(Integer, default=0)
     abogado = Column(String(200))
+    # La nota crédito que la FACTURA ya tiene según la hoja de trabajo (texto
+    # y valor). La hoja la repite en cada renglón de la factura. Puede venir
+    # de la glosa inicial o de un acta anterior (13-10-2026): se muestra para
+    # que no se acepte dos veces lo mismo, y no va al acta.
+    nota_credito_previa = Column(Text)
+    valor_nc_previa = Column(Float, default=0.0)
 
     # ── Lo que se escribe EN la mesa ──
     acepta_ips = Column(Float, default=0.0)
@@ -1968,6 +2026,10 @@ class MesaLineaRecord(Base):
     # la mesa menos lo que acepta la IPS y lo que levanta la EPS.
     ratificado = Column(Float, default=0.0)
     texto_conciliacion = Column(Text)
+    # Lo que el gestor escribió como «por concepto de…». El texto de la
+    # conciliación se arma con él y con los valores (13-10-2026), y se vuelve
+    # a armar si los valores cambian: por eso se guarda aparte.
+    concepto_conciliacion = Column(Text)
     valor_refacturar = Column(Float, default=0.0)
 
     # ── Lo contable, para la nota crédito ──

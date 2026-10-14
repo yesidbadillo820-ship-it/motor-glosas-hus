@@ -13,6 +13,14 @@ colecistectomía ($6.296.900) para ninguna EPS.
 
 Uso:
     python tools/generar_tarifas_propias_hus_json.py /ruta/TARIFAS_HUS.xlsx
+    python tools/generar_tarifas_propias_hus_json.py --revisar /ruta/TARIFAS_HUS.xlsx [CUPS ...]
+
+El modo --revisar solo LEE el Excel, no cambia el catálogo (09-10-2026). Al
+generar, cada CUPS se queda con la PRIMERA fila que aparece y las demás se
+descartan sin aviso; este modo lista los CUPS que vienen más de una vez con
+código IPS o valor distinto, y las filas de los CUPS que se le pidan. Salió
+por el 890302: en el catálogo dice «CONSULTA DE PRIMERA VEZ…», cuando el CUPS
+es la consulta de control.
 
 Lee cuatro hojas de tarifas PROPIAS (no la hoja UVB, que son valores SOAT por
 grupo que el motor ya calcula de la Circular 047/2025):
@@ -40,7 +48,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _dinero import a_numero  # noqa: E402 — el único lector de pesos del repo
+from _dinero import a_numero, a_texto  # noqa: E402 — el único lector de pesos del repo
 
 _AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _OUT = os.path.join(_AQUI, "app", "data", "tarifas_propias_hus.json.gz")
@@ -94,6 +102,109 @@ def _indices(encabezado: list[str]) -> tuple[int, int, int, int]:
     if i_val < 0:
         i_val = 4
     return i_cups, i_desc, i_ips, i_val
+
+
+def _filas_de_las_hojas(src_xlsx: str):
+    """(hoja, CUPS, descripción, código IPS, valor) de cada fila con valor, en
+    el orden en que las lee `generar` (el mismo orden fija cuál se queda)."""
+    import openpyxl
+
+    wb = openpyxl.load_workbook(src_xlsx, read_only=True, data_only=True)
+    for nombre, _tipo in _HOJAS:
+        ws = _hoja_por_nombre(wb, nombre)
+        if ws is None:
+            continue
+        filas = list(ws.iter_rows(values_only=True))
+        if not filas:
+            continue
+        i_cups, i_desc, i_ips, i_val = _indices(list(filas[0]))
+        for fila in filas[1:]:
+            if not fila:
+                continue
+            cups = _norm(fila[i_cups]).upper() if i_cups < len(fila) else ""
+            if not cups or cups in ("CUPS", "NONE"):
+                continue
+            valor = _a_pesos(fila[i_val]) if i_val < len(fila) else None
+            if valor is None:
+                continue
+            yield (
+                nombre,
+                cups,
+                _norm(fila[i_desc]) if 0 <= i_desc < len(fila) else "",
+                _norm(fila[i_ips]) if 0 <= i_ips < len(fila) else "",
+                valor,
+            )
+
+
+def revisar(src_xlsx: str, cups_pedidos: list[str] | None = None) -> dict:
+    """Solo lee: los CUPS repetidos con código IPS o valor distinto, y las
+    filas de los CUPS pedidos. La primera fila de cada lista es la que
+    `generar` deja en el catálogo."""
+    por_cups: dict[str, list[tuple]] = {}
+    for fila in _filas_de_las_hojas(src_xlsx):
+        por_cups.setdefault(fila[1], []).append(fila)
+    # También los que solo cambian en la descripción: así salió el 890302.
+    repetidos = {
+        c: filas
+        for c, filas in por_cups.items()
+        if len({(f[3], f[4], f[2].upper()) for f in filas}) > 1
+    }
+    pedidos = {c.strip().upper(): por_cups.get(c.strip().upper(), []) for c in cups_pedidos or []}
+    # Lo que hay HOY en el catálogo de esos CUPS: la Res. 283 pudo cambiarlos
+    # después de generar (solo se lee el archivo).
+    hoy: dict[str, dict] = {}
+    try:
+        with gzip.open(_OUT, "rt", encoding="utf-8") as f:
+            catalogo = json.load(f).get("tarifas", {}) or {}
+        hoy = {c: catalogo[c] for c in list(repetidos) + list(pedidos) if c in catalogo}
+    except (OSError, EOFError, ValueError):
+        pass
+    return {
+        "repetidos": dict(sorted(repetidos.items())),
+        "pedidos": pedidos,
+        "hoy": hoy,
+        "filas_leidas": sum(len(v) for v in por_cups.values()),
+    }
+
+
+def _imprimir_revision(rev: dict) -> None:
+    def renglon(f) -> str:
+        hoja, _c, desc, ips, valor = f
+        return f"    [{hoja}] {ips or '(sin código IPS)'} · {a_texto(valor)} · {desc}"
+
+    def de_hoy(c: str) -> str:
+        fila = rev.get("hoy", {}).get(c)
+        if not fila:
+            return "    HOY en el catálogo: no está"
+        return (
+            f"    HOY en el catálogo: {fila.get('codigo_ips') or c} · "
+            f"{a_texto(fila.get('valor', 0))} · {fila.get('descripcion', '')}"
+            + (f" ({fila['norma']})" if fila.get("norma") else "")
+        )
+
+    if not rev.get("filas_leidas"):
+        print(
+            "No se leyó ninguna fila. ¿Es el Excel de TARIFAS_HUS, con sus hojas "
+            + ", ".join(f"«{n}»" for n, _t in _HOJAS)
+            + "?"
+        )
+        return
+    print(f"Filas leídas: {rev['filas_leidas']}")
+    print(
+        "CUPS que vienen más de una vez con código, valor o descripción distinta: "
+        f"{len(rev['repetidos'])}"
+    )
+    print("(el primero de cada lista es el que deja `generar` con este Excel)")
+    for c, filas in rev["repetidos"].items():
+        print(f"  {c}")
+        for f in filas:
+            print(renglon(f))
+        print(de_hoy(c))
+    for c, filas in rev["pedidos"].items():
+        print(f"\nFilas del CUPS {c}: {len(filas)}")
+        for f in filas:
+            print(renglon(f))
+        print(de_hoy(c))
 
 
 def generar(src_xlsx: str, out_path: str = _OUT, version: str = "") -> dict:
@@ -303,6 +414,23 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         print("Uso: python tools/generar_tarifas_propias_hus_json.py /ruta/TARIFAS_HUS.xlsx")
         print("     python tools/generar_tarifas_propias_hus_json.py --res283 /ruta/RES_283.xlsx")
+        print(
+            "     python tools/generar_tarifas_propias_hus_json.py --revisar "
+            "/ruta/TARIFAS_HUS.xlsx [CUPS ...]"
+        )
+        sys.exit(1)
+    if "--revisar" in sys.argv[1:]:
+        # En cualquier posición: con «RUTA --revisar» el modo viejo tomaba
+        # «--revisar» por la versión y regeneraba el catálogo desde cero,
+        # borrando la Res. 283 (revisión del 09-10).
+        resto = [a for a in sys.argv[1:] if a != "--revisar"]
+        if not resto:
+            print("Falta la ruta del Excel de TARIFAS_HUS.")
+            sys.exit(1)
+        _imprimir_revision(revisar(resto[0], resto[1:]))
+        sys.exit(0)
+    if sys.argv[1] != "--res283" and any(a.startswith("--") for a in sys.argv[1:]):
+        print("Opción desconocida; no se regeneró nada: " + " ".join(sys.argv[1:]))
         sys.exit(1)
     if sys.argv[1] == "--res283":
         if len(sys.argv) < 3:

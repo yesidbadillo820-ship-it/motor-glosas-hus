@@ -311,29 +311,14 @@ def check_placeholders(texto: str) -> dict:
     }
 
 
-def check_cita_literal_normativa(texto: str) -> dict:
-    """NUEVO: verifica que haya al menos una cita textual entre comillas.
-
-    Las respuestas con cita literal («...») son más difíciles de ratificar
-    porque no dejan margen a interpretación.
-    """
-    nombre = "Cita literal de normativa entre comillas"
-    peso = 8
-    tiene_cita_literal = bool(re.search(r"[«\"][^«»\"]{30,}[»\"]", texto))
-    aprobado = tiene_cita_literal
-    msg = (
-        "Al menos 1 cita literal de normativa entre comillas ✓"
-        if aprobado
-        else "Ninguna cita textual detectada"
-    )
-    return {
-        "id": "cita_literal",
-        "nombre": nombre,
-        "peso": peso,
-        "aprobado": aprobado,
-        "mensaje": msg,
-        "sugerencia": "" if aprobado else "Cita 1 fragmento textual entre « » de la norma clave",
-    }
+# 08-10-2026 — se retiró `check_cita_literal_normativa` («Cita literal de
+# normativa entre comillas», peso 8). Pedía al menos una cita textual entre
+# comillas, y la autocrítica de `glosa_service` le mandaba a la IA «Ninguna
+# cita textual detectada»: la IA ponía una sin tener el texto de la norma, o
+# sea inventada (batería del 08-10, código 272c2759: 35 de 63 escritos con
+# citas inventadas). Contradecía el D7 de Yesid (08-10): entre comillas va
+# solo lo que el motor le entrega a la IA al pie de la letra, y si no está, se
+# nombra la norma sin comillas. Las citas las juzga el revisor de citas.
 
 
 def check_anti_rebatimiento(texto: str) -> dict:
@@ -400,14 +385,19 @@ def evaluar_dictamen(
         check_codigo_respuesta_coherente(texto, codigo_respuesta),
         check_contrato_mencionado(texto, eps),
         check_placeholders(texto),
-        # v2: checks adicionales de blindaje
-        check_cita_literal_normativa(texto),
+        # v2: checks adicionales de blindaje (la cita literal entre comillas se
+        # retiró el 08-10-2026: contradecía el D7; ver arriba).
         check_anti_rebatimiento(texto),
     ]
 
     peso_total = sum(c["peso"] for c in checks)
     peso_aprobado = sum(c["peso"] for c in checks if c["aprobado"])
     score = round(peso_aprobado / peso_total * 100, 1) if peso_total else 0
+    # 08-10-2026: sin texto no hay escrito. Varios puntos pasan solos con el
+    # texto vacío (no hay cifras ni marcas que revisar), y al retirar el de la
+    # cita literal un escrito vacío llegó a 53,3.
+    if not texto.strip():
+        score = 0
 
     if score >= 90:
         veredicto = "APROBADO"
@@ -562,8 +552,15 @@ def detectar_defectos_criticos(
     texto_glosa: str = "",
     codigos_validos_extra: Optional[list] = None,
     evidencia: Optional[str] = None,
+    documento_que_precisa: str = "",
+    regla_del_caso: bool = False,
 ) -> list[dict]:
     """Detecta defectos CRÍTICOS que justifican retry de la IA.
+
+    `documento_que_precisa` y `regla_del_caso` (revisión en contra del 13-10):
+    lo que la entidad ya precisó. Con eso, el pedido de los soportes no
+    afirmados dice lo mismo que el system prompt del caso
+    (`glosa_ia_prompts.como_ofrecer_el_soporte`).
 
     Cada defecto retorna un dict con:
       regla: id corto
@@ -635,8 +632,18 @@ def detectar_defectos_criticos(
             }
         )
 
-    # 3. Email institucional de contacto — obligatorio en todo dictamen.
-    requiere_email = True
+    # 3. Email institucional de contacto: solo en RATIFICADAS / EXTEMPORÁNEAS,
+    # como dice el encabezado de esta función (directiva de Yesid, mayo 2026).
+    # 08-10-2026 (batería 55f35501): aquí decía `True` para todo escrito, y el
+    # prompt prohíbe los correos y `limpiar_cierre_extemporanea_indebido` los
+    # borra en una defensa normal. El reintento le pedía a la IA un correo que
+    # el motor tiraba después: al repetir esa batería sin IA, salió en 43 de las
+    # 58 primeras respuestas con defectos, y en 24 era el único que hacía pedir
+    # otra llamada.
+    # Por las banderas y no por el código de respuesta: el RE9602 lo lleva
+    # también la defensa de tarifa sin contrato, que no es ratificada
+    # (revisión del 08-10).
+    requiere_email = es_ratificacion or es_extemporanea
     # Ronda 29: si el dictamen usa el cierre del BANCO HUS ("...PAGO ÍNTEGRO
     # DE LO FACTURADO."), la plantilla jurídica manda — no exigir email.
     _cierre_banco_hus = "PAGO ÍNTEGRO DE LO FACTURADO" in arg_up[-140:]
@@ -1024,9 +1031,12 @@ def detectar_defectos_criticos(
                         else (
                             "NO cites números de folio NI afirmes qué dice la "
                             "historia clínica: en este caso no se leyó ningún "
-                            "soporte. Fundamenta en el "
-                            "contrato, la normativa y la carga de la prueba, y exige a "
-                            "la EPS que precise qué documento echa de menos."
+                            "soporte. "
+                            + _fundamenta_y_ofrece(
+                                regla_del_caso,
+                                documento_que_precisa,
+                                "exige a la EPS que precise qué documento echa de menos",
+                            )
                         )
                     ),
                 }
@@ -1071,11 +1081,38 @@ def detectar_defectos_criticos(
                         "NO enumeres los documentos que trae la factura ni digas que se "
                         "radicó con la totalidad de los soportes: no se leyó ninguno. Di "
                         "lo que el hospital sí puede probar (la validación del CUV) y "
-                        "exige a la EPS que precise qué documento y qué folio echa de menos."
+                        + _como_ofrecer(
+                            regla_del_caso,
+                            documento_que_precisa,
+                            "exige a la EPS que precise qué documento y qué folio echa de menos",
+                        )
+                        + "."
                     ),
                 }
             )
+        # 13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el
+        # RIPS»). Si lo afirmado es lo que dice el RIPS, se le pide a la IA la
+        # salida aprobada el 30-09: ofrecer el RIPS sin decir qué contiene.
+        _del_rips = False
         if _sin_respaldo:
+            try:
+                from app.services.extractor_folios import solo_afirma_lo_que_dice_el_rips
+
+                _del_rips = solo_afirma_lo_que_dice_el_rips(arg, evidencia)
+            except Exception:  # noqa: BLE001 — sin saberlo, el pedido de siempre
+                _del_rips = False
+        if _del_rips:
+            defectos.append(
+                {
+                    "regla": "afirmacion_sin_soporte",
+                    "mensaje": (
+                        "El dictamen afirma qué dice el RIPS, pero en este caso NO se leyó "
+                        f"ningún soporte. Frase: «{_sin_respaldo[0][:160]}»"
+                    ),
+                    "sugerencia": _NO_AFIRMAR_EL_RIPS,
+                }
+            )
+        elif _sin_respaldo:
             defectos.append(
                 {
                     "regla": "afirmacion_sin_soporte",
@@ -1086,14 +1123,176 @@ def detectar_defectos_criticos(
                     ),
                     "sugerencia": (
                         "NO afirmes qué dice la historia clínica, la epicrisis ni "
-                        "ningún otro documento: no se leyó ninguno. Fundamenta en el "
-                        "contrato, la normativa y la carga de la prueba; ofrece el "
-                        "soporte y exige a la EPS que precise qué echa de menos, "
-                        "pero sin decir qué contiene."
+                        "ningún otro documento: no se leyó ninguno. "
+                        + _fundamenta_y_ofrece(
+                            regla_del_caso,
+                            documento_que_precisa,
+                            "ofrece el soporte y exige a la EPS que precise qué echa de menos",
+                        )[:-1]
+                        + ", pero sin decir qué contiene."
                     ),
                 }
             )
 
+    return defectos
+
+
+# ── 08-10-2026: lo grave de la revisión de citas, para el reintento ───────
+# La batería de verdad del 08-10 (D7) dejó 42 NO LISTO de 78, 32 por citas que
+# la IA puso entre comillas como si fueran de una norma y no lo son («LA
+# HISTORIA CLÍNICA CONSTITUYE DOCUMENTO DE PLENA PRUEBA MÉDICO-LEGAL»). La orden
+# del prompt no alcanzó. Decisión de Yesid del 08-10: lo que el revisor de citas
+# encuentra grave se le devuelve a la IA una vez, con la lista, en el mismo
+# reintento de `detectar_defectos_criticos`. Si vuelve a inventar, el escrito
+# queda NO LISTO como hoy: el motor no vuelve paráfrasis la cita falsa
+# (decisión del 07-10).
+_QUITAR_LA_CITA = (
+    "Quita esa cita. No repitas ese texto, ni entre comillas ni sin ellas: no es "
+    "de la norma ni del contrato. Si necesitas esa norma, nómbrala y di con tus "
+    "palabras solo lo que de verdad dispone. Entre comillas va solo texto copiado "
+    "al pie de la letra del bloque NORMATIVA CON TEXTO LITERAL o del bloque "
+    "[CLÁUSULAS LITERALES DEL CONTRATO]."
+)
+# 13-10-2026 (batería 9c39ebc3, N19-1). Cuando la cita SÍ empieza con el texto
+# literal que el motor le dio y se aparta más adelante, decirle que «no está en
+# ninguna norma» es falso, y la IA no sabía qué arreglar: la cita del aviso va
+# cortada a 140 letras y lo que se apartaba estaba al final. A esas se les dice
+# dónde se aparta (el `detalle` del revisor) y que copie exacto o quite las
+# comillas, como manda la regla D7 del 08-10.
+_COPIAR_EXACTO_O_SIN_COMILLAS = (
+    "Copia ese texto exacto, palabra por palabra, del bloque NORMATIVA CON TEXTO "
+    "LITERAL o del bloque [CLÁUSULAS LITERALES DEL CONTRATO], y cierra las "
+    "comillas donde termina lo copiado (puedes recortarlo con «…»). Lo que no "
+    "está en esos bloques no va entre comillas: si no lo puedes copiar exacto, "
+    "quita las comillas y di con tus palabras solo lo que de verdad dispone."
+)
+_NO_AFIRMAR_EL_SOPORTE = (
+    "En este análisis no se leyó ese soporte. Quita la afirmación y redacta sin "
+    "afirmar lo que contiene: "
+)
+
+
+def _como_ofrecer(regla_del_caso: bool, documento_que_precisa: str, sin_precisar: str) -> str:
+    """El final del pedido, igual que el system prompt del caso (revisión en contra
+    del 13-10, R1-04: el segundo intento pedía «que precise» y «la carga de la
+    prueba» donde el prompt dice «no le pidas precisarlo» o trae la REGLA DE ESTE
+    CASO)."""
+    from app.services.glosa_ia_prompts import como_ofrecer_el_soporte
+
+    return como_ofrecer_el_soporte(regla_del_caso, documento_que_precisa, sin_precisar)
+
+
+def _fundamenta_y_ofrece(
+    regla_del_caso: bool, documento_que_precisa: str, sin_precisar: str
+) -> str:
+    """«Fundamenta en…» y cómo se ofrece el soporte. Con la REGLA DE ESTE CASO (el
+    cobro doble o las cantidades) sin la carga de la prueba: la regla lo prohíbe
+    (MG-01). En lo demás la carga se queda (P-53, sin decidir)."""
+    carga = "" if regla_del_caso else " y la carga de la prueba"
+    return (
+        f"Fundamenta en el contrato, la normativa{carga}; "
+        + _como_ofrecer(regla_del_caso, documento_que_precisa, sin_precisar)
+        + "."
+    )
+
+
+# 13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el RIPS»).
+# La glosa del RIPS ya dice qué campo objeta: pedirle que precise no le dice a la
+# IA qué escribir. La salida aprobada el 30-09 es ofrecer el documento sin
+# afirmar su contenido.
+_NO_AFIRMAR_EL_RIPS = (
+    "En este análisis no se leyó el RIPS. Quita esa afirmación: no digas qué dice el "
+    "RIPS (ni su estructura, ni sus campos, ni lo que registra). Ofrece el RIPS de la "
+    "factura para que la entidad lo verifique, sin decir qué contiene."
+)
+
+
+def defectos_de_la_revision_de_citas(
+    respuesta_ia: str,
+    *,
+    eps: str = "",
+    evidencia: Optional[str] = None,
+    documentos_recibidos: Optional[set[str]] = None,
+    documento_que_precisa: str = "",
+    regla_del_caso: bool = False,
+) -> list[dict]:
+    """Los hallazgos graves (ALTA) del revisor de citas, como defectos del reintento.
+
+    `documento_que_precisa` y `regla_del_caso`: ver `detectar_defectos_criticos`.
+
+    Revisa solo el argumento que escribió la IA, con lo mismo que usa la
+    revisión final: la evidencia que la IA tuvo a la vista y los soportes que
+    de verdad recibió. Sin la fecha del servicio, la norma derogada sale como
+    aviso y no gasta un reintento. Si el revisor falla, no hay defectos: nunca
+    se inventa uno.
+    """
+    argumento = _extraer_argumento_xml(respuesta_ia or "") or (respuesta_ia or "")
+    if not argumento.strip():
+        return []
+    try:
+        from app.services.citation_verifier import verificar_citas
+
+        reporte = verificar_citas(
+            argumento,
+            eps=eps,
+            evidencia=evidencia,
+            documentos_recibidos=documentos_recibidos,
+        )
+    except Exception as e:  # noqa: BLE001 — sin revisión, el reintento sigue como antes
+        logger.debug(f"[REINTENTO-CITAS] revisión de citas no disponible: {e}")
+        return []
+    defectos: list[dict] = []
+    vistos: set[tuple[str, str]] = set()
+    for i in (reporte or {}).get("issues") or []:
+        if not isinstance(i, dict) or str(i.get("severidad", "")).upper() != "ALTA":
+            continue
+        tipo = str(i.get("tipo") or "HALLAZGO").upper()
+        cita = re.sub(r"\s+", " ", str(i.get("cita") or "")).strip()[:300]
+        if (tipo, cita) in vistos:
+            continue
+        vistos.add((tipo, cita))
+        detalle = re.sub(r"\s+", " ", str(i.get("detalle") or "")).strip()
+        if tipo == "CITA_LITERAL_FALSA" and (
+            # La cita copia una norma o una cláusula y se aparta en algún punto:
+            # el revisor lo marca con esta forma, o explica dónde («La cita
+            # copia…», «La cita coincide con… hasta…», «La cita no sigue igual…»).
+            i.get("forma") == "final_que_no_esta_en_la_norma" or detalle.startswith("La cita ")
+        ):
+            mensaje = (
+                "Pusiste entre comillas un texto que no copia al pie de la letra la "
+                f"norma o la cláusula que se te entregó: {cita}. {detalle}"
+            )
+            sugerencia = _COPIAR_EXACTO_O_SIN_COMILLAS
+        elif tipo == "CITA_LITERAL_FALSA":
+            mensaje = (
+                "Pusiste entre comillas un texto que no está en ninguna norma ni "
+                f"cláusula que se te entregó: {cita}"
+            )
+            sugerencia = _QUITAR_LA_CITA
+        elif tipo == "AFIRMACION_SIN_SOPORTE" and i.get("documento") == "rips":
+            mensaje = f"Afirmas lo que dice el RIPS, que no recibiste: «{cita}»"
+            sugerencia = _NO_AFIRMAR_EL_RIPS
+        elif tipo == "AFIRMACION_SIN_SOPORTE":
+            mensaje = f"Afirmas lo que dice un documento clínico que no recibiste: «{cita}»"
+            sugerencia = (
+                _NO_AFIRMAR_EL_SOPORTE
+                + _como_ofrecer(
+                    regla_del_caso,
+                    documento_que_precisa,
+                    "pide a la entidad que precise qué echa de menos",
+                )
+                + "."
+            )
+        else:
+            mensaje = f"La revisión de citas encontró un error grave en «{cita}»: {detalle}"
+            sugerencia = str(i.get("sugerencia") or "Corrígelo o quítalo.")
+        defectos.append(
+            {
+                "regla": f"revision_de_citas_{tipo.lower()}",
+                "mensaje": mensaje,
+                "sugerencia": sugerencia,
+            }
+        )
     return defectos
 
 

@@ -179,6 +179,93 @@ def _wrap_seccion_html(codigo: str, argumento_html: str, nota_qg_html: str = "")
     )
 
 
+def cada_codigo_con_su_seccion(
+    codigos: list[str],
+    *,
+    modo_resp: str,
+    es_ratificacion: bool,
+    es_extemporanea: bool,
+) -> bool:
+    """¿Los códigos adicionales van a salir cada uno en su propia sección?
+
+    Es la regla con que `analizar` decide generar las secciones. Vive aquí para
+    que el código principal la consulte antes de llamar a la IA (09-10-2026): si
+    los otros códigos van aparte, el principal contesta solo lo suyo. No aplica
+    a ratificadas ni extemporáneas (defensas que cubren la glosa completa) ni a
+    aceptaciones o auditoría previa.
+    """
+    return (
+        len(codigos) > 1
+        and multi_codigo_habilitado()
+        and modo_resp == "defender"
+        and not es_ratificacion
+        and not es_extemporanea
+    )
+
+
+def _regla_del_valor(codigo: str, valor_objetado: str, valor_es_del_codigo: bool) -> str:
+    """Cómo debe nombrar la IA el valor de la sección: el suyo, el total o ninguno."""
+    hay_valor = bool(valor_objetado) and valor_objetado.strip() not in ("$ 0.00", "$0.00", "$ 0")
+    if hay_valor and valor_es_del_codigo:
+        return (
+            f"El valor objetado de ESTE código es {valor_objetado}: así lo discrimina la "
+            "glosa. Cítalo como el valor objetado del código "
+            f"{codigo}; NO lo llames «valor total» ni menciones el total de la glosa.\n"
+        )
+    if hay_valor:
+        return (
+            f"El valor objetado ({valor_objetado}) corresponde a la GLOSA COMPLETA, "
+            "no a este código individual — referéncialo como 'valor total objetado' "
+            "si lo necesitas, NUNCA lo atribuyas solo a este código ni inventes "
+            "desgloses por código.\n"
+        )
+    return (
+        "La glosa no trae valor desglosado por código — NO menciones cifras "
+        "monetarias ni inventes desgloses.\n"
+    )
+
+
+def construir_bloque_instruccion_principal(
+    codigo_principal: str,
+    todos_los_codigos: list[str],
+    valor_objetado: str,
+) -> str:
+    """La instrucción multi-código, ahora también para el código PRINCIPAL.
+
+    09-10-2026 (batería 71cab92a, N24). Los códigos adicionales llevaban desde
+    junio «el código X ya tiene su propia respuesta en otra sección»; el
+    principal no llevaba nada, leía la glosa entera y contestaba también las
+    otras causales: el bloque del SO0101 salió «POR VALOR OBJETADO DE $ 200.000
+    Y $ 50.000 RESPECTIVAMENTE», y los $ 50.000 del SO0801 quedaron reclamados
+    dos veces en el mismo papel.
+
+    Solo se usa cuando el principal recibe su tramo de la glosa
+    (`tramo_del_codigo`), y eso exige un reparto seguro: el valor que llega es
+    el de este código.
+    """
+    familia = (codigo_principal or "")[:2].upper()
+    otros = [c for c in todos_los_codigos if c != codigo_principal]
+    if len(otros) == 1:
+        aparte = f"El código {otros[0]} tiene su propia respuesta en otra sección del documento."
+    else:
+        aparte = (
+            f"Los códigos {', '.join(otros)} tienen cada uno su propia respuesta en otra "
+            "sección del documento."
+        )
+    return (
+        "\n\n═══ INSTRUCCIÓN MULTI-CÓDIGO (PRIORITARIA — anula cualquier "
+        "instrucción en conflicto) ═══\n"
+        f"La glosa agrupa VARIOS códigos en el mismo texto: {', '.join(todos_los_codigos)}.\n"
+        f"{aparte}\n"
+        f"Genera SOLO la argumentación para el código {codigo_principal} "
+        f"(familia {familia} — {_nombre_familia(codigo_principal)}). En el BLOQUE 3 va "
+        "solo el tramo de la glosa que le corresponde a este código.\n"
+        f"NO contestes los otros códigos ({', '.join(otros)}) ni menciones sus valores; "
+        "limítate a los hechos y normas de SU objeción.\n"
+        f"{_regla_del_valor(codigo_principal, valor_objetado, True)}"
+    )
+
+
 def construir_bloque_instruccion_adicional(
     codigo: str,
     codigo_principal: str,
@@ -202,25 +289,7 @@ def construir_bloque_instruccion_adicional(
     """
     familia = (codigo or "")[:2].upper()
     otros = [c for c in todos_los_codigos if c != codigo]
-    hay_valor = bool(valor_objetado) and valor_objetado.strip() not in ("$ 0.00", "$0.00", "$ 0")
-    if hay_valor and valor_es_del_codigo:
-        regla_valor = (
-            f"El valor objetado de ESTE código es {valor_objetado}: así lo discrimina la "
-            "glosa. Cítalo como el valor objetado del código "
-            f"{codigo}; NO lo llames «valor total» ni menciones el total de la glosa.\n"
-        )
-    elif hay_valor:
-        regla_valor = (
-            f"El valor objetado ({valor_objetado}) corresponde a la GLOSA COMPLETA, "
-            "no a este código individual — referéncialo como 'valor total objetado' "
-            "si lo necesitas, NUNCA lo atribuyas solo a este código ni inventes "
-            "desgloses por código.\n"
-        )
-    else:
-        regla_valor = (
-            "La glosa no trae valor desglosado por código — NO menciones cifras "
-            "monetarias ni inventes desgloses.\n"
-        )
+    regla_valor = _regla_del_valor(codigo, valor_objetado, valor_es_del_codigo)
     return (
         "\n\n═══ INSTRUCCIÓN MULTI-CÓDIGO (PRIORITARIA — anula cualquier "
         "instrucción en conflicto) ═══\n"
@@ -354,6 +423,121 @@ def _formatear(valor: float) -> str:
     return "$ " + f"{valor:,.0f}".replace(",", ".")
 
 
+# El monto pegado al código, sin palabras en medio: «SO3401$157659».
+_RE_MONTO_PEGADO = re.compile(r"[ \t]{0,2}\$\s*[\d][\d\.,]*")
+
+
+def _valores_de_los_cierres(
+    texto_glosa: str, codigos: list[str], apariciones: list[tuple[int, int, str]]
+) -> dict[str, str]:
+    """Cada causal con el valor con que COOSALUD la cierra. `{}` si no es esa forma.
+
+    06-10-2026 (GL-4966). COOSALUD escribe cada causal así:
+
+        SO3401 GLOSA POR SOPORTE. … EL SOPORTE NO CONTIENE … - SO3401$157659
+
+    El código abre el párrafo y lo vuelve a cerrar pegado a su valor: el valor
+    queda atado a su código por escrito, y no hay nada que suponer. Por eso
+    aquí dos causales sí pueden valer lo mismo (el SO3401 y el CL0801 objetan
+    cada uno el renglón entero, $157.659), cosa que la regla estrecha de abajo
+    rechaza con razón cuando el valor va suelto.
+
+    Se exige todo, o no se reparte: cada cierre con su apertura justo antes, la
+    apertura sin monto propio (si lo trae, son renglones y no un cierre), ningún
+    otro monto adentro del párrafo, un solo valor por código, y a los códigos
+    que no se cierran (el TA2901 de la misma glosa) un solo monto en su tramo.
+    """
+    valor_de: dict[str, float] = {}
+    usadas: set[int] = set()
+    for i in range(1, len(apariciones)):
+        ini, fin, codigo = apariciones[i]
+        _ini_ant, fin_ant, codigo_ant = apariciones[i - 1]
+        pegado = _RE_MONTO_PEGADO.match(texto_glosa, fin)
+        if not pegado or codigo_ant != codigo:
+            continue
+        if _RE_MONTO_PEGADO.match(texto_glosa, fin_ant):
+            return {}  # la apertura también trae su monto: son renglones
+        valor = _a_numero(pegado.group(0))
+        adentro = [_a_numero(m) for m in _RE_MONTO.findall(texto_glosa[fin_ant:ini])]
+        if valor <= 0 or any(v != valor for v in adentro):
+            return {}
+        if valor_de.get(codigo, valor) != valor:
+            return {}  # el mismo código cerrado con dos valores: no se adivina
+        valor_de[codigo] = valor
+        usadas.update((i - 1, i))
+    if not valor_de:
+        return {}
+
+    for codigo in codigos:
+        montos: list[float] = []
+        for j, (_ini, fin, cod) in enumerate(apariciones):
+            if cod != codigo or j in usadas:
+                continue
+            limite = apariciones[j + 1][0] if j + 1 < len(apariciones) else len(texto_glosa)
+            montos += [_a_numero(m) for m in _RE_MONTO.findall(texto_glosa[fin:limite])]
+        if codigo in valor_de:
+            if any(v != valor_de[codigo] for v in montos):
+                return {}
+            continue
+        if len(montos) != 1 or montos[0] <= 0:
+            return {}
+        valor_de[codigo] = montos[0]
+
+    declarado = _RE_TOTAL_DECLARADO.search(texto_glosa)
+    if declarado and abs(sum(valor_de.values()) - _a_numero(declarado.group(1))) > 1:
+        return {}
+    return {c: _formatear(valor_de[c]) for c in codigos}
+
+
+def _apariciones(texto_glosa: str, codigos: list[str]) -> list[tuple[int, int, str]]:
+    """Todas las apariciones de todos los códigos, en orden. `[]` si falta alguno."""
+    apariciones: list[tuple[int, int, str]] = []
+    for codigo in codigos:
+        encontrado = False
+        for m in re.finditer(r"\b" + re.escape(codigo) + r"\b", texto_glosa, re.IGNORECASE):
+            apariciones.append((m.start(), m.end(), codigo))
+            encontrado = True
+        if not encontrado:
+            return []
+    apariciones.sort()
+    return apariciones
+
+
+def tramo_del_codigo(texto_glosa: str, codigo: str, codigos: list[str]) -> str:
+    """El pedazo de la glosa que le toca a `codigo`. "" si no se sabe con certeza.
+
+    09-10-2026 (batería 71cab92a, N24). El código principal recibía su propio
+    valor pero el TEXTO de la glosa entera, y contestaba también las causales
+    que tienen su propia sección. Con esto lee solo lo suyo.
+
+    Se corta igual que `valores_por_codigo` reparte la plata: cada aparición del
+    código manda hasta la siguiente aparición de cualquier código. Y solo cuando
+    ese reparto salió seguro para este código: si la plata no se pudo repartir,
+    tampoco se sabe dónde termina cada causal, y quien llama sigue con la glosa
+    entera, como antes.
+
+    El encabezado (lo que va antes del primer código: la entidad, la factura) se
+    conserva si no trae plata. Con plata —el valor de la factura, el total
+    objetado— se deja por fuera: es justo lo que este código no discute.
+    """
+    if not valores_por_codigo(texto_glosa, codigos).get(codigo):
+        return ""
+    apariciones = _apariciones(texto_glosa, codigos)
+    tramos: list[tuple[int, int]] = []
+    if apariciones[0][0] > 0 and not _RE_MONTO.search(texto_glosa[: apariciones[0][0]]):
+        tramos.append((0, apariciones[0][0]))
+    for i, (ini, _fin, cod) in enumerate(apariciones):
+        if cod.upper() != codigo.upper():
+            continue
+        limite = apariciones[i + 1][0] if i + 1 < len(apariciones) else len(texto_glosa)
+        if tramos and tramos[-1][1] == ini:
+            tramos[-1] = (tramos[-1][0], limite)  # seguido del anterior: un solo pedazo
+        else:
+            tramos.append((ini, limite))
+    pedazos = [texto_glosa[a:b].strip() for a, b in tramos]
+    return "\n".join(p for p in pedazos if p)
+
+
 def valores_por_codigo(texto_glosa: str, codigos: list[str]) -> dict[str, str]:
     """Cuánto le corresponde a CADA causal. `{}` si no se puede saber con certeza.
 
@@ -389,16 +573,14 @@ def valores_por_codigo(texto_glosa: str, codigos: list[str]) -> dict[str, str]:
     if not texto_glosa or len(codigos) < 2:
         return {}
 
-    # Todas las apariciones de todos los códigos, en orden de aparición.
-    apariciones: list[tuple[int, int, str]] = []
-    for codigo in codigos:
-        encontrado = False
-        for m in re.finditer(r"\b" + re.escape(codigo) + r"\b", texto_glosa, re.IGNORECASE):
-            apariciones.append((m.start(), m.end(), codigo))
-            encontrado = True
-        if not encontrado:
-            return {}  # falta un código en el texto: no se reparte nada
-    apariciones.sort()
+    apariciones = _apariciones(texto_glosa, codigos)
+    if not apariciones:
+        return {}  # falta un código en el texto: no se reparte nada
+
+    # COOSALUD cierra cada causal con su código pegado al valor (GL-4966).
+    cierres = _valores_de_los_cierres(texto_glosa, codigos, apariciones)
+    if cierres:
+        return cierres
 
     # A cada aparición, el primer monto de su tramo.
     suma: dict[str, float] = {c: 0.0 for c in codigos}
@@ -456,8 +638,15 @@ async def _generar_seccion_codigo(
     es_ratificacion: bool,
     tono: str,
     proveedores_disponibles: set[str],
+    con_regla_del_auditor: bool = False,
+    fecha_hecho=None,
 ) -> str | None:
     """Genera el HTML de la sección de UN código adicional.
+
+    `fecha_hecho` (13-10-2026, batería 9c39ebc3): la fecha del servicio con que
+    se armó el código principal. Decide qué contrato regía (`get_contrato`); sin
+    ella la sección tomaba la de hoy y podía decir «FALTA LA FECHA» o nombrar un
+    contrato distinto del de la sección principal, en el mismo escrito.
 
     Devuelve None si el bloque no pudo producirse (QG sin dictamen) —
     el caller lo anota como fallido. Las excepciones suben al caller,
@@ -474,7 +663,11 @@ async def _generar_seccion_codigo(
         logger.info(f"[MULTI-CODIGO] {codigo}: plantilla curada usada (0 tokens)")
         return _wrap_seccion_html(codigo, texto)
 
-    from app.services.glosa_ia_prompts import build_user_prompt, get_system_prompt
+    from app.services.glosa_ia_prompts import (
+        build_user_prompt,
+        como_ofrecer_el_soporte,
+        get_system_prompt,
+    )
 
     # El valor de ESTE código, si el texto lo dice sin ambigüedad. Si no, se
     # queda el de siempre (el de toda la glosa): no se inventa un reparto.
@@ -486,8 +679,63 @@ async def _generar_seccion_codigo(
             f"(el valor global de la glosa es {valor_objetado})"
         )
 
+    # El pedazo de la glosa que le toca a ESTE código ("" si no se sabe dónde
+    # termina): de ahí salen su regla, su documento y su CUPS.
+    _tramo = ""
+    try:
+        _tramo = tramo_del_codigo(texto_glosa, codigo, todos_los_codigos)
+    except Exception as e:  # noqa: BLE001 — sin pedazo, la glosa entera, como antes
+        logger.debug(f"[MULTI-CODIGO] {codigo}: pedazo de la glosa no leído: {e}")
+
+    # 09-10-2026 (revisión de la batería 1775d4c6): el cobro doble o la
+    # diferencia de cantidades que precisa la entidad en ESTA causal va en su
+    # sección, con la misma regla que recibe el código principal. 13-10-2026
+    # (batería 9c39ebc3, EF-5): se calcula antes del system prompt, que con ella
+    # deja de pedir que se le cargue la prueba a la entidad.
+    _regla = ""
+    if con_regla_del_auditor:
+        try:
+            from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
+
+            _regla = regla_del_caso_que_decide_el_auditor(_tramo or texto_glosa, codigo)
+        except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
+            logger.debug(f"[MULTI-CODIGO] {codigo}: regla del caso no calculada: {e}")
+    # 13-10-2026 (batería 9c39ebc3, BB-4, N24-1): el documento que la entidad ya
+    # nombró en ESTA causal. Solo de su pedazo: el de otra causal es otro.
+    _documento = ""
+    if _tramo:
+        try:
+            from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
+
+            _documento = documento_que_ya_preciso(_tramo)
+        except Exception as e:  # noqa: BLE001 — sin el documento, como antes
+            logger.debug(f"[MULTI-CODIGO] {codigo}: documento no leído: {e}")
+    # 13-10-2026 (batería 9c39ebc3, EF-14): el CUPS de ESTA causal. El #942 lo
+    # arregló solo en la principal, y el SO0801 de N24 recibía «NO hay CUPS
+    # confiable». Con la misma guarda: el pedazo manda solo si trae su propio
+    # renglón («CUPS x - servicio - Valor objetado»); en una tabla con el CUPS
+    # antes del código, termina con el CUPS del renglón siguiente.
+    _cups_sec = ""
+    if _tramo:
+        try:
+            from app.utils.parsers_glosa import (
+                _extraer_cups_servicio as _cups_del_pedazo,
+                _servicio_del_renglon_del_concepto as _renglon_del_pedazo,
+            )
+
+            if _renglon_del_pedazo(_tramo):
+                _cups_sec = (_cups_del_pedazo(_tramo, "") or ("", ""))[0] or ""
+        except Exception as e:  # noqa: BLE001 — sin CUPS, como antes
+            logger.debug(f"[MULTI-CODIGO] {codigo}: CUPS del pedazo no leído: {e}")
+
     prefijo = codigo[:2].upper()
-    system_prompt = get_system_prompt(prefijo=prefijo, eps=eps)
+    system_prompt = get_system_prompt(
+        prefijo=prefijo,
+        eps=eps,
+        fecha_hecho=fecha_hecho,
+        regla_del_caso=bool(_regla),
+        documento_que_precisa=_documento,
+    )
     # 30-09-2026 (GL-4683) — si la factura no tiene ningún soporte a la vista,
     # este código también lo sabe (ver `anexos_soportes.aviso_de_expediente_vacio`).
     # Esta sección no lleva PDF para lectura directa: solo cuenta el texto.
@@ -496,12 +744,31 @@ async def _generar_seccion_codigo(
         from app.services.anexos_soportes import aviso_de_expediente_vacio
 
         _aviso_vacio = aviso_de_expediente_vacio(
-            str(numero_factura or ""), hay_documentos=bool((contexto_pdf or "").strip())
+            str(numero_factura or ""),
+            hay_documentos=bool((contexto_pdf or "").strip()),
+            regla_del_caso=bool(_regla),
+            documento_que_precisa=_documento,
         )
         if _aviso_vacio:
             system_prompt = system_prompt + "\n\n" + _aviso_vacio
     except Exception as e:  # noqa: BLE001 — sin el aviso la sección sale como antes
         logger.debug(f"[MULTI-CODIGO] {codigo}: aviso de expediente vacío no inyectado: {e}")
+
+    # 09-10-2026 (revisión de la batería 1775d4c6): el mismo «sin soportes» del
+    # código principal: ni texto leído ni archivo conocido en el servidor.
+    _en_el_servidor = False
+    if not (contexto_pdf or "").strip():
+        try:
+            from app.services.anexos_soportes import el_servidor_tiene_soportes
+
+            _en_el_servidor = el_servidor_tiene_soportes(numero_factura)
+        except Exception as e:  # noqa: BLE001 — sin índice no se sabe de ninguno
+            logger.debug(f"[MULTI-CODIGO] {codigo}: servidor no consultado: {e}")
+    _sin_soporte_alguno = not (contexto_pdf or "").strip() and not _en_el_servidor
+
+    # La regla del caso (calculada arriba), en el mismo lugar de siempre.
+    if _regla:
+        system_prompt = system_prompt + "\n\n" + _regla
 
     # Cláusulas literales del contrato filtradas por la familia del código
     # ADICIONAL (no la del principal) — el QG también las necesita para no
@@ -531,6 +798,13 @@ async def _generar_seccion_codigo(
         tono=tono,
         clausulas_contrato=clausulas,
         sin_soportes=bool(_aviso_vacio),
+        soportes_en_el_servidor=_en_el_servidor,
+        cups_verificado=_cups_sec or None,
+        regla_del_caso=bool(_regla),
+        documento_que_precisa=_documento,
+        # La misma fecha del servicio del código principal: con ella, el mismo
+        # contrato (o la misma nota de que no regía) en las dos secciones.
+        fecha_hecho=fecha_hecho,
     ) + construir_bloque_instruccion_adicional(
         codigo=codigo,
         codigo_principal=codigo_principal,
@@ -599,6 +873,83 @@ async def _generar_seccion_codigo(
         )
         return None
 
+    # 09-10-2026 (batería 1775d4c6, N24-1 y N24-2) — EL SEGUNDO INTENTO, TAMBIÉN
+    # AQUÍ. Sin ningún soporte leído, la sección que dice que un documento está en
+    # el expediente deja todo el escrito NO LISTO (decisión de Yesid del 09-10), y
+    # el código principal se lo pide corregir a la IA pero las secciones no: en
+    # N24 la radiografía «INTEGRADA EN EL EXPEDIENTE INSTITUCIONAL» salió así en
+    # las tres vueltas con «Segundo intento: no se pidió». Se pide una vez, y solo
+    # se cambia si la nueva ya no lo afirma. Se mira el texto ya limpio, el que
+    # va al papel (revisión del 09-10): un «SE ANEXAN…» que la limpieza corta
+    # después de la petición no vale otra llamada a la IA.
+    def _limpio(dictamen_final: str) -> str:
+        return _sanitizar_argumento(
+            dictamen_final,
+            eps=eps,
+            es_ratificacion=es_ratificacion,
+            es_extemporanea=es_extemporanea,
+            codigo=codigo,
+            valor_objetado=_valor_sec,
+        )
+
+    if _sin_soporte_alguno:
+        from app.services.few_shot_gold import afirma_soportes
+        from app.services.validador_dictamen import construir_instruccion_retry
+
+        if afirma_soportes(_limpio(resultado.dictamen_final)):
+            logger.warning(
+                f"[MULTI-CODIGO] {codigo}: la sección afirma soportes sin ninguno a la "
+                "vista — se le pide corregirlo"
+            )
+            correccion = construir_instruccion_retry(
+                [
+                    {
+                        "regla": "afirma_soportes_sin_soportes",
+                        "mensaje": (
+                            "El escrito dice que un soporte está en el expediente o que se "
+                            "adjuntó, y a este análisis no se le adjuntó ningún soporte."
+                        ),
+                        "sugerencia": (
+                            "No digas que un documento está, reposa, consta o se adjuntó: "
+                            "nadie lo ha visto. Contesta con lo que sí está en el caso y "
+                            + como_ofrecer_el_soporte(bool(_regla), _documento)
+                            + "."
+                        ),
+                    }
+                ]
+            )
+            try:
+                segundo = await ejecutar_con_quality_gate(
+                    servicio=servicio,
+                    eps=eps,
+                    codigo_glosa=codigo,
+                    valor_objetado=_valor_sec,
+                    texto_glosa=texto_glosa,
+                    es_ratificacion=es_ratificacion,
+                    es_extemporanea=es_extemporanea,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt + correccion,
+                    glosa_id=None,
+                    proveedores_disponibles=proveedores_disponibles,
+                    clausulas_contrato=clausulas,
+                    modelo_override_forzado=_modelo_forzado,
+                    contexto_pdf=contexto_pdf or "",
+                )
+                if (
+                    segundo.estado != "RECHAZADO_PRE"
+                    and (segundo.dictamen_final or "").strip()
+                    and not afirma_soportes(_limpio(segundo.dictamen_final))
+                ):
+                    resultado = segundo
+                    logger.info(f"[MULTI-CODIGO] {codigo}: el segundo intento quitó la afirmación")
+                else:
+                    logger.warning(
+                        f"[MULTI-CODIGO] {codigo}: el segundo intento no la quitó; se queda "
+                        "el primero"
+                    )
+            except Exception as e:  # noqa: BLE001 — se queda la primera, como antes
+                logger.warning(f"[MULTI-CODIGO] {codigo}: segundo intento falló: {e}")
+
     texto = _sanitizar_argumento(
         resultado.dictamen_final,
         eps=eps,
@@ -640,6 +991,8 @@ async def generar_secciones_adicionales(
     es_ratificacion: bool = False,
     tono: str = "conciliador",
     proveedores_disponibles: set[str] | None = None,
+    con_regla_del_auditor: bool = False,
+    fecha_hecho=None,
 ) -> tuple[str, list[str]]:
     """Genera las secciones HTML de todos los códigos adicionales.
 
@@ -669,6 +1022,8 @@ async def generar_secciones_adicionales(
                 es_ratificacion=es_ratificacion,
                 tono=tono,
                 proveedores_disponibles=proveedores_disponibles or set(),
+                con_regla_del_auditor=con_regla_del_auditor,
+                fecha_hecho=fecha_hecho,
             )
         except Exception as e:
             logger.warning(f"[MULTI-CODIGO] {codigo}: falló la sección adicional: {e}")

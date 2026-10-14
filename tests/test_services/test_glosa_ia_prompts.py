@@ -1,5 +1,7 @@
 """Tests for GlosaIA Prompts module."""
 
+from datetime import date
+
 from app.services.glosa_ia_prompts import (
     get_system_prompt,
     build_user_prompt,
@@ -259,6 +261,12 @@ class TestClausulaContratoTruncacion:
     excede el límite, se corta en frontera de palabra.
     """
 
+    # 13-10-2026 (batería 9c39ebc3, grupo «contrato»): las cláusulas de un contrato
+    # que no regía el día del servicio, o de una entidad sin contrato, ya no se
+    # dan para citar. Estas pruebas miden el recorte del texto, no eso: van con
+    # el Dispensario en una fecha en que regía el 440-DIGSA/DMBUG-2025.
+    CUANDO_REGIA_EL_CONTRATO = date(2026, 4, 2)
+
     def _clausula(self, texto):
         return [
             {
@@ -283,6 +291,7 @@ class TestClausulaContratoTruncacion:
             codigo="CO0001",
             eps="DISPENSARIO MEDICO",
             clausulas_contrato=self._clausula(texto),
+            fecha_hecho=self.CUANDO_REGIA_EL_CONTRATO,
         )
         assert "VIGENCIA FISCAL 2025" in prompt
         assert "202…" not in prompt
@@ -296,8 +305,9 @@ class TestClausulaContratoTruncacion:
             texto_glosa="GLOSA",
             contexto_pdf="",
             codigo="CO0001",
-            eps="EPS TEST",
+            eps="DISPENSARIO MEDICO",
             clausulas_contrato=self._clausula(texto),
+            fecha_hecho=self.CUANDO_REGIA_EL_CONTRATO,
         )
         # Se truncó con marcador de omisión claro, no con '…' pegado.
         assert "[…]" in prompt

@@ -1,17 +1,30 @@
 """Reglas del trámite de glosas aceptadas, con los casos que salieron de los datos.
 
 Cada prueba nace de algo que pasó de verdad en los consolidados de junio,
-julio y agosto de 2026, no de un caso inventado.
+julio, agosto y septiembre de 2026, no de un caso inventado.
 """
 
 from __future__ import annotations
 
+import csv
+import re
+import sys
+import zipfile
+from datetime import datetime
+
+import openpyxl
+import pytest
+
+from tools import completar_tramite_glosas_aceptadas as herramienta
 from tools.completar_tramite_glosas_aceptadas import (
     a_numero,
     buscar_subconjunto,
+    cargar_general,
     cifra_encabezado,
+    localizar_hoja_y_encabezados,
     numero_de_acta,
     parsear_obs,
+    resolver_fila,
 )
 
 
@@ -143,3 +156,275 @@ class TestTipoDeTramite:
     def test_tramite_nunca_entra(self):
         assert not self._es_acta("TRAMITE")
         assert not self._es_acta("Tramite")
+
+
+class TestEncabezadosDeCadaMes:
+    """El consolidado cambia de forma cada mes; las columnas se hallan por nombre."""
+
+    # Fila 5 de la hoja «BD A TRABAJAR SEPT 2026», tal cual vino.
+    SEPTIEMBRE = [
+        "NO NOTA", "FECHA NOTA", "FACTURA", "NATURALEZA", "NIT", "ENTIDAD",
+        "OBSREV NOTA", "VLR NOTA", "REGIMEN", "CONTRATO", "COD ENTIDAD",
+        "VALOR FACTURA", "DOC", "PACIENTE", "FECHA FACTURA", "NO DE GLOSA ",
+        "FECHA DE GLOSA  ", "COD GLOSA", "CONCEPTO", "OBSERV. GLOSA",
+        "RESPUESTA TRAMITE GLOSA Y/O ACTA", "NO DE TRAMITE Y/O ACTA",
+        "FECHA DE TRAMITE Y/O ACTA", "TIPO", "TRAMITE Y/O ACTA",
+    ]  # fmt: skip
+
+    @staticmethod
+    def _libro(encabezados, fila=5):
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "BD A TRABAJAR SEPT 2026"
+        for col, texto in enumerate(encabezados, 1):
+            ws.cell(row=fila, column=col, value=texto)
+        return wb
+
+    def test_septiembre_trae_la_observacion_con_las_letras_cambiadas(self):
+        # «OBSREV NOTA»: la herramienta se detenía sin hallar la observación.
+        _, fila, col = localizar_hoja_y_encabezados(self._libro(self.SEPTIEMBRE))
+        assert fila == 5
+        assert col["obs"] == 6  # G, la de la nota crédito
+        assert col["valor"] == 7  # H, VLR NOTA
+        assert col["respuesta"] == 20  # U
+        assert col["num"] == 21 and col["fecha"] == 22  # V y W
+        assert col["tipo_tramite"] == 24  # Y, no la V que también dice «TRAMITE Y/O ACTA»
+        assert col["factura"] == 2  # C, no «VALOR FACTURA»
+
+    def test_la_observacion_de_la_glosa_no_reemplaza_a_la_de_la_nota(self):
+        # Si la de la nota no está, no se toma «OBSERV. GLOSA» en su lugar:
+        # es otro texto (el de la entidad) y la respuesta saldría equivocada.
+        sin_obs_nota = [h for h in self.SEPTIEMBRE if h != "OBSREV NOTA"]
+        with pytest.raises(SystemExit, match="obs"):
+            localizar_hoja_y_encabezados(self._libro(sin_obs_nota))
+
+
+def _guardar_con_resultados(wb, ruta, resultados):
+    """Guarda el libro y le pone a cada fórmula el resultado que Excel deja.
+
+    openpyxl escribe la fórmula sin resultado (``<v />``); Excel, al guardar,
+    escribe los dos. `resultados` es {indice_de_hoja: {"F3": 293792}}.
+    """
+    wb.save(ruta)
+    with zipfile.ZipFile(ruta) as z:
+        partes = {n: z.read(n) for n in z.namelist()}
+    for indice, celdas in resultados.items():
+        nombre = f"xl/worksheets/sheet{indice + 1}.xml"
+        xml = partes[nombre].decode("utf-8")
+        for ref, valor in celdas.items():
+            # openpyxl deja la celda vacía como «<v />» o, con lxml instalado,
+            # como «<v></v>» (09-10-2026: en el contenedor salía la segunda).
+            xml, n = re.subn(
+                rf'(<c r="{ref}"[^>]*>\s*<f>[^<]*</f>)\s*(?:<v\s*/>|<v>\s*</v>)',
+                rf"\g<1><v>{valor}</v>",
+                xml,
+            )
+            assert n == 1, f"no se halló la fórmula de {ref}"
+        partes[nombre] = xml.encode("utf-8")
+    with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as z:
+        for nombre, datos in partes.items():
+            z.writestr(nombre, datos)
+
+
+def _circularizacion(filas, gestores=()):
+    """Libro con GENERAL (encabezados en la fila 2, datos desde la 3) y
+    CONCILIACIONES REALIZADAS (gestor en K, acta en M), como el real."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "GENERAL"
+    ws.append([])
+    ws.append(["N", "NUMERO FACTURA", "VALOR FACTURA", "ENTIDAD", "VALOR GLOSA A CONCILIAR",
+               "VALOR ACEPTADO POR IPS ESE HUS", "VALOR LEVANTADO", "", "", "", "",
+               "N° ACTA", "FECHA DE FIRMA ACTAS", "CONCEPTO CONCILIACIÓN"])  # fmt: skip
+    for n, (factura, glosa, aceptado, acta, fecha, concepto) in enumerate(filas, 1):
+        ws.append([n, factura, 0, "X", glosa, aceptado, 0, 0, None, 0, None, acta, fecha, concepto])
+    wc = wb.create_sheet("CONCILIACIONES REALIZADAS")
+    wc.append(["CONCILIACIONES DE GLOSAS REALIZADAS"])
+    wc.append(["ITEM"] + [""] * 9 + ["GESTOR DE GLOSAS", "AUDITOR", "N° ACTA"])
+    for acta, gestor in gestores:
+        wc.append([1] + [""] * 9 + [gestor, "", acta])
+    return wb
+
+
+class TestFormulasDeLaCircularizacion:
+    """El acta 869 trae el VALOR ACEPTADO como fórmula (=E9917)."""
+
+    FILAS = [
+        ("HUS0000486894", 293792, "=E9917", 869, datetime(2026, 9, 9), "EN CONCILIACION ..."),
+    ]
+
+    def test_se_lee_el_resultado_y_no_el_texto_de_la_formula(self, tmp_path):
+        # Leído como texto, «=E9917» daba $9.917; lo que Excel muestra es $293.792.
+        ruta = tmp_path / "circ.xlsx"
+        _guardar_con_resultados(_circularizacion(self.FILAS), ruta, {0: {"F3": 293792}})
+        renglon = cargar_general(ruta)["HUS0000486894"][0]
+        assert renglon["val"] == 293792
+
+    def test_formula_sin_resultado_guardado_detiene_la_corrida(self, tmp_path):
+        # Un archivo armado por un programa y nunca abierto en Excel no trae el
+        # resultado: leerlo como cero haría pasar la glosa por «levantada».
+        ruta = tmp_path / "circ.xlsx"
+        _circularizacion(self.FILAS).save(ruta)
+        with pytest.raises(SystemExit, match="Excel"):
+            cargar_general(ruta)
+
+
+def _general(factura, renglones):
+    return {
+        factura: [
+            {"val": v, "acta": acta, "fecha": datetime(2026, 6, 1), "concepto": c}
+            for v, acta, c in renglones
+        ]
+    }
+
+
+class TestSaneamiento:
+    """Septiembre: 40 notas del Departamento de Santander acreditan menos que el
+    acta y la propia nota dice que la diferencia va como saneamiento."""
+
+    CONCEPTO = (
+        "EN CONCILIACION ESE HUS ACEPTA GLOSA TOTAL POR $1.081.800 CORRESPONDIENTE A:"
+        "  AJUSTE DE ESTANCIA UNIPERSONAL FACTURADA POR ESTANCIA EN HABITACION 4 CAMAS"
+    )
+    OBS = (
+        "GLOSA VIG ANTERIOR | Médico | SE REALIZA NC SEGÚN ACTA  847 DE 01/06/2026 CON "
+        "SECRETARÍA DE SALUD DE SANTANDER, DONDE: EN CONCILIACION ESE HUS ACEPTA GLOSA "
+        "TOTAL POR $1.081.800 CORRESPONDIENTE A:  AJUSTE DE ESTANCIA UNIPERSONAL. "
+        "(SE ACREDITA $540.900 LA DIFERENCIA ESTÁ APLICADA COMO SANEAMIENTO)_x000D_\n"
+    )
+
+    def _resolver(self, valor, obs):
+        general = _general("HUS0000289616", [(1081800, 847, self.CONCEPTO)])
+        return resolver_fila("HUS0000289616", valor, obs, 847, general)
+
+    def test_la_novedad_dice_que_la_diferencia_es_saneamiento(self):
+        respuesta, acta, _, novedad, _ = self._resolver(540900, self.OBS)
+        assert respuesta == self.CONCEPTO and acta == 847
+        assert "$1.081.800" in novedad and "$540.900" in novedad
+        assert "saneamiento" in novedad
+        # Ya no se dice que «ningún grupo de renglones da el valor»: la
+        # diferencia está explicada en la nota.
+        assert "ningun grupo" not in novedad
+
+    def test_sin_la_frase_sigue_siendo_una_diferencia_sin_explicar(self):
+        obs = self.OBS.replace(
+            "(SE ACREDITA $540.900 LA DIFERENCIA ESTÁ APLICADA COMO SANEAMIENTO)", ""
+        )
+        _, _, _, novedad, _ = self._resolver(540900, obs)
+        assert "saneamiento" not in novedad
+        assert "ningun grupo" in novedad
+
+    def test_si_la_cifra_de_la_frase_no_es_la_de_la_nota_no_se_da_por_explicada(self):
+        obs = self.OBS.replace("$540.900 LA", "$540.000 LA")
+        _, _, _, novedad, _ = self._resolver(540900, obs)
+        assert "esta aplicada como saneamiento" not in novedad
+
+
+class TestCifrasDelTextoDelActa:
+    """La cifra que anuncia el texto se compara con el valor del renglón."""
+
+    def _notas(self, factura, valor, concepto):
+        general = _general(factura, [(valor, 867, concepto)])
+        return resolver_fila(factura, valor, "", 867, general)[4]
+
+    def test_varias_partidas_aceptadas_que_suman_el_valor(self):
+        # HUS0000534332, acta 867: $12.600 + $49.770 + $501.225 = $563.595.
+        concepto = (
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR VALOR $12.600, CORRESPONDIENTE A: "
+            "SOBREFACTURACION EN MEDICAMENTOS. //EN CONCILIACIÓN, ESE HUS ACEPTA GLOSA PARCIAL "
+            "POR VALOR DE $49.770, CORRESPONDIENTE A LA DIFERENCIA EN EL COBRO DE MVC. "
+            "//EN CONCILIACIÓN, ESE HUS ACEPTA GLOSA PARCIAL POR VALOR DE $501.225, "
+            "CORRESPONDIENTE A LA DIFERENCIA EN EL COBRO DE MVC. EPS SALUD MIA LEVANTA LA DIFERENCIA."
+        )
+        assert not [n for n in self._notas("HUS0000534332", 563595, concepto) if "descuadrado" in n]
+
+    def test_la_primera_cifra_es_una_nota_anterior(self):
+        # HUS0000535170, acta 867: los $857.830 son de la glosa inicial (otra nota).
+        concepto = (
+            "ESE HUS ACEPTO EN GLOSA INICIAL VALOR TOTAL $857.830 SEGÚN NOTA CREDITO: 273598 "
+            "DEL 13/08/2026\n\nEN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR VALOR $73.892, "
+            "CORRESPONDIENTE A: SOBREFACTURACION EN MEDICAMENTOS."
+        )
+        assert not [n for n in self._notas("HUS0000535170", 73892, concepto) if "descuadrado" in n]
+
+    def test_un_error_de_digitacion_real_se_sigue_avisando(self):
+        # HUS0000296441, acta 846: el texto dice $2.236.600 y el renglón vale
+        # $2.238.600 (el desglose $243.400 + $1.995.200 confirma el valor).
+        concepto = (
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA TOTAL POR VALOR $2.236.600, CORRESPONDIENTE A: "
+            "$243.400 POR MVC EN AYUDAS DIAGNOSTICAS. $1.995.200, CORRESPONDIENTE A SOBREFATURACIÓN."
+        )
+        notas = self._notas("HUS0000296441", 2238600, concepto)
+        assert [n for n in notas if "$2.236.600" in n and "$2.238.600" in n]
+
+
+class TestCorridaCompletaDeSeptiembre:
+    """De punta a punta, con la forma real del consolidado de septiembre."""
+
+    def _correr(self, tmp_path, monkeypatch, fila_bd, renglones, gestores):
+        bd = openpyxl.Workbook()
+        ws = bd.active
+        ws.title = "BD A TRABAJAR SEPT 2026"
+        ws.cell(row=3, column=1, value="GLOSAS ACEPTADAS SEPT  2026")
+        for col, texto in enumerate(TestEncabezadosDeCadaMes.SEPTIEMBRE, 1):
+            ws.cell(row=5, column=col, value=texto)
+        for col, valor in fila_bd.items():
+            ws[f"{col}6"] = valor
+        ws["G7"] = "Total general"
+        ws["H7"] = "=SUM(H6:H6)"
+        bd.save(tmp_path / "bd.xlsx")
+        _circularizacion(renglones, gestores).save(tmp_path / "circ.xlsx")
+        salida, reporte = tmp_path / "salida.xlsx", tmp_path / "reporte.csv"
+        argv = [
+            "x",
+            str(tmp_path / "bd.xlsx"),
+            str(tmp_path / "circ.xlsx"),
+            str(salida),
+            str(reporte),
+        ]
+        monkeypatch.setattr(sys, "argv", argv)
+        herramienta.main()
+        hoja = openpyxl.load_workbook(salida).worksheets[0]
+        with open(reporte, encoding="utf-8-sig") as f:
+            notas = [r["nota"] for r in csv.DictReader(f)]
+        return hoja, notas
+
+    FILA = {
+        "C": "HUS0000289616",
+        "G": TestSaneamiento.OBS,
+        "H": 540900,
+        "U": " ",  # así vino: un espacio, que no cuenta como respuesta
+        "V": "ACTA No  847",
+        "W": datetime(2026, 6, 1),
+        "Y": "ACTA",
+    }
+
+    def test_llena_la_respuesta_y_pone_el_gestor_al_lado(self, tmp_path, monkeypatch):
+        renglones = [
+            ("HUS0000289616", 1081800, 1081800, 847, datetime(2026, 6, 1), TestSaneamiento.CONCEPTO)
+        ]
+        hoja, notas = self._correr(
+            tmp_path, monkeypatch, self.FILA, renglones, [(847, "IRMA JANETH RIOS")]
+        )
+        assert hoja["U5"].value == "RESPUESTA TRAMITE GLOSA Y/O ACTA"
+        assert hoja["U6"].value == TestSaneamiento.CONCEPTO
+        assert hoja["V5"].value == "GESTOR DEL ACTA" and hoja["V6"].value == "IRMA JANETH RIOS"
+        assert hoja["W6"].value == "ACTA No  847"  # el número del auditor no se pisa
+        assert "saneamiento" in hoja["AA6"].value
+        assert hoja["H7"].value == "=SUM(H6:H6)"  # la fila de totales queda igual
+        assert not [n for n in notas if "fecha" in n or "gestor" in n]
+
+    def test_avisa_la_fecha_que_no_cuadra_y_el_acta_sin_gestor(self, tmp_path, monkeypatch):
+        # Acta 800 de COMFAORIENTE: la fila dice 26/05 y la circularización
+        # 01/06, y el acta no está en CONCILIACIONES REALIZADAS.
+        fila = dict(self.FILA, V="ACTA No  800", W=datetime(2026, 5, 26))
+        renglones = [
+            ("HUS0000289616", 1081800, 1081800, 800, datetime(2026, 6, 1), TestSaneamiento.CONCEPTO)
+        ]
+        hoja, notas = self._correr(tmp_path, monkeypatch, fila, renglones, [(801, "OTRO GESTOR")])
+        # Sin ningún gestor no se inserta la columna: la fecha se busca por su
+        # encabezado, y no se cambia.
+        col_fecha = next(c.column_letter for c in hoja[5] if c.value == "FECHA DE TRAMITE Y/O ACTA")
+        assert hoja[f"{col_fecha}6"].value == datetime(2026, 5, 26)
+        assert [n for n in notas if "26/05/2026" in n and "01/06/2026" in n]
+        assert [n for n in notas if "800" in n and "CONCILIACIONES REALIZADAS" in n]

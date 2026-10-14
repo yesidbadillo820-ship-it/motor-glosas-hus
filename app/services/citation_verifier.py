@@ -22,7 +22,8 @@ no manda el dictamen a ciegas con citas inventadas.
 import re
 import unicodedata
 import logging
-from typing import Optional
+from functools import lru_cache
+from typing import NamedTuple, Optional
 
 from app.core.tz import ahora_utc
 
@@ -373,16 +374,178 @@ PAT_CITA_REFERIDA_DELANTE = re.compile(
     r"\s*[,:]\s*[\"“‘'](?!\s*«)\s*([^\"“”‘’']{15,800})[\"”’']",
     re.IGNORECASE,
 )
+# La quinta y la sexta (07-10-2026, batería nueva del 06-10, N11, una ARL). Las
+# dos salieron «LISTO» con una cláusula del contrato inventada entre comillas:
+#
+#   ADEMÁS, "CLÁUSULA 5 DEL CONTRATO N.º 0525 DE 2017 ESTABLECE QUE LA TARIFA
+#   PACTADA SOAT –15 % SERÁ DE APLICACIÓN OBLIGATORIA PARA LOS MEDICAMENTOS
+#   INCLUIDOS EN EL PLAN DE BENEFICIOS."
+#
+#   EN EL CONTRATO SE LEE TEXTUALMENTE: “CLÁUSULA 5 DEL CONTRATO ESTABLECE QUE
+#   LA COBERTURA INTEGRAL DE ACCIDENTES DE TRABAJO INCLUYE TODOS LOS
+#   MEDICAMENTOS RELACIONADOS CON EL EVENTO”.
+#
+# La cláusula de POSITIVA que tiene el motor para una glosa CO es la del Objeto,
+# con otro texto. PAT_CITA_AUTOATRIBUIDA pide «LA»/«EL» delante, y «LEE» no
+# está entre los verbos de PAT_CITA_ATRIBUIDA. Como «ARTÍCULO 56 DE LA LEY…», la
+# cláusula que se nombra a sí misma («CLÁUSULA 5 DEL CONTRATO…») nunca es una
+# transcripción: la fiel arranca con el encabezado («CLÁUSULA QUINTA. OBJETO:»),
+# y esa no se toca. Se revisan como la de la referencia detrás: solo en la
+# revisión final, con la evidencia, y sin que ninguna red las reescriba.
+_ORDINAL_DE_CLAUSULA = (
+    r"(?:PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|S[ÉE]PTIMA|OCTAVA|NOVENA"
+    r"|D[ÉE]CIMA(?:\s+[A-ZÁÉÍÓÚ]+)?|UND[ÉE]CIMA|DUOD[ÉE]CIMA|VIG[ÉE]SIMA(?:\s+[A-ZÁÉÍÓÚ]+)?)"
+)
+PAT_CITA_CLAUSULA_SIN_ARTICULO = re.compile(
+    r"[\"“«‘']\s*("
+    r"CL[ÁA]USULA\s+(?:N[°ºO.]*\s*)?(?:\d+[A-Z]?|" + _ORDINAL_DE_CLAUSULA + r")\s+DEL?\s"
+    r"[^\"“”«»‘’']{40,800})"
+    r"[\"”»’']",
+    re.IGNORECASE,
+)
+PAT_CITA_QUE_SE_LEE = re.compile(
+    r"\bSE\s+LEE\s*(?:TEXTUALMENTE\s*)?:?\s*[\"“‘'](?!\s*«)\s*([^\"“”‘’']{15,800})[\"”’']",
+    re.IGNORECASE,
+)
+# 07-10-2026 (revisión adversarial). La cita de una cláusula: el patrón con que
+# la limpieza de cláusulas transcritas (`glosa_service._RE_CLAUSULA_TRANSCRITA`)
+# encuentra la oración. Qué citas de esa oración se miran lo dice `comillas_de`,
+# que empareja cada comilla con la suya (`_emparejar`).
+CITA_DE_CLAUSULA = r"\bCL[ÁA]USULA\b[^.<>]{0,200}?[«\"“](?P<cita>[^«»\"“”]{20,})[»\"”]"
+# Lo que se compara al pie de la letra en la limpieza: la cita que transcribe.
+# Una más corta («OCTAVA, NUMERAL 3», «PLAZOS») la revisa el revisor de citas.
+_LETRAS_DE_UNA_TRANSCRIPCION = 20
+# Los puntos suspensivos con que se recorta una cita: «…», «...», «[…]»,
+# «(…)», «. . .» y los dos puntos seguidos que también usa la IA («LEY 1438 DE
+# 2011.. PARÁGRAFO»). Parten la cita en trozos que se buscan por separado.
+_RE_PUNTOS_SUSPENSIVOS = re.compile(
+    r"\[\s*(?:…|\.(?:\s*\.){1,})\s*\]|\(\s*(?:…|\.(?:\s*\.){2,})\s*\)|…|\.(?:\s\.){2,}|\.{2,}"
+)
+# Las anotaciones de quien cita no son texto de la norma: se QUITAN, y lo de
+# antes y lo de después tiene que seguir pegado en la norma (2.ª ronda: como
+# corte, «…EN LA PRESENTE CLÁUSULA (SUBRAYADO FUERA DE TEXTO) EXONERA…»
+# escondía el «NO» que faltaba).
+# 3.ª ronda: solo las palabras de una anotación. Con cualquier cosa detrás,
+# «(SUBRAYADO FUERA DE TEXTO Y SIN GLOSA ALGUNA)» se quitaba entero y el
+# agregado no se revisaba.
+_MARCA_DE_ANOTACION = (
+    r"(?:SUBRAYAD[OA]S?|SUBRAYAS?|NEGRILLAS?|NEGRITAS?|RESALTAD[OA]S?|DESTACAD[OA]S?"
+    r"|[ÉE]NFASIS|CURSIVAS?|MAY[ÚU]SCULAS?)"
+)
+_PALABRA_DE_ANOTACION = (
+    r"(?:" + _MARCA_DE_ANOTACION + r"|Y|E|FUERA|DE|DEL|TEXTO|ORIGINAL|A[ÑN]ADID[OA]S?"
+    r"|AGREGAD[OA]S?|PROPI[OA]S?|NUESTR[OA]S?|ES|SON|LO|LA|LAS|EL|LOS|INTENCIONAL|POR|CON"
+    r"|PARTE|QUIEN|SUSCRIBE|CITA|M[ÍI][OA]S?|EN|ESTE|ESTA|ESCRITO|DOCUMENTO)"
+)
+_ANOTACIONES_DE_QUIEN_CITA = re.compile(
+    r"[(\[]\s*(?:(?:LO\s+)?"
+    + _MARCA_DE_ANOTACION
+    + r"\b(?:[\s,]+"
+    + _PALABRA_DE_ANOTACION
+    + r"\b)*|SIC)\s*[)\]]"
+    r"|,?\s*ETC\.?\s*$",
+    re.IGNORECASE,
+)
+# Un trozo suelto que es una referencia, no texto copiado: «… ART. 168», «(LEY 100)».
+_TROZO_DE_REFERENCIA = re.compile(
+    r"^\W*(?:(?:ART[ÍI]CULO|ART)\.?\s*\d+[\w.]*|(?:LEY|DECRETO|RESOLUCI[ÓO]N)\s+[\d.]+"
+    r"(?:\s+DE\s+\d{4})?)\W*$",
+    re.IGNORECASE,
+)
+# Lo que mide un pedazo de cita para que la huella de cada pasada lo compare:
+# tres palabras. En la revisión final cuentan también los más cortos.
+_MIN_PALABRAS_DEL_PEDAZO = 3
+_MIN_LETRAS_DEL_PEDAZO = 12
+# Las palabras que una copia con cambios chicos tiene que conservar iguales
+# (`_alinear`). Con menos, lo que coincide es una frase de cajón («DE
+# CONFORMIDAD CON LO ESTABLECIDO EN EL…») y la cita es inventada.
+_MIN_PALABRAS_QUE_COINCIDEN = 5
+_MIN_LETRAS_QUE_COINCIDEN = 30
+# Lo copiado que basta para saber de dónde salió la cita aunque el resto no
+# vuelva a coincidir (el art. 5 de la Res. 2284 con un final inventado).
+_PALABRAS_DE_UNA_COPIA_LARGA = 12
+_PALABRA = re.compile(r"\w+")
 # La referencia con que empieza una cita que se nombra a sí misma: «EL ARTÍCULO
 # 168 DE LA LEY 100 DE 1993:», «ARTÍCULO 57 DE LA LEY 1438 DE 2011.»,
 # «ARTÍCULO 56 DE LA LEY 1438 DE 2011 ESTABLECE QUE». Se quita antes de buscar
 # la cita en el corpus (revisión del 28-09).
-_PREFIJO_DE_REFERENCIA = re.compile(
-    r"^\s*(?:EL\s+)?(?:ART[ÍI]CULO|ART\.)\s*\d+[A-Z]?\s+DEL?\s[^:.]{0,80}?"
-    r"(?:[:.]\s*|\s(?:ESTABLECE|DISPONE|SE[ÑN]ALA|INDICA|PRECEPT[ÚU]A|CONSAGRA|ORDENA)"
-    r"\s+(?:QUE\s+)?)",
-    re.IGNORECASE,
+#
+# 07-10-2026 (revisión adversarial): también el número con puntos del Decreto
+# 780 («ARTÍCULO 2.5.3.4.3.3 DEL DECRETO 780 DE 2016:»), la forma en que el
+# propio prompt escribe la referencia («ART. 168 LEY 100 DE 1993:») y la norma
+# antes del artículo («LEY 100 DE 1993, ART. 168:»). Con esas formas, el texto
+# verdadero del artículo salía como «puede ser una cita inventada». Siempre con
+# el nombre de la norma: «ARTÍCULO 23 EL MINISTERIO DEFINIRÁ…» no es una
+# referencia, y quitarla dejaría sin revisar una frase inventada (2.ª ronda:
+# con «[^:.]{0,80}» y un número con puntos se comía la frase inventada que
+# seguía).
+_NUMERO_DE_ARTICULO = r"\d+(?:\.\d+)*[A-Z]?"
+_NORMA_CON_SU_ANIO = (
+    r"(?:(?:LEY|DECRETO|RESOLUCI[ÓO]N|ACUERDO|CIRCULAR)"
+    r"(?:\s+ESTATUTARIA|\s+[ÚU]NICO\s+REGLAMENTARIO(?:\s+DEL?\s+SECTOR\s+SALUD)?)?\s+"
+    r"(?:N[°ºOÚU.]*\s*(?:MERO\s*)?)?[\d.]+(?:(?:\s+DE\s+|\s*/\s*)\d{4})?"
+    r"|DECRETO[\s\-]LEY(?:\s+[\d.]+(?:\s+DE\s+\d{4})?)?)"
 )
+# 3.ª ronda: entre la norma y el texto, el nombre con que el motor le presenta
+# la norma a la IA («(DECRETO ÚNICO REGLAMENTARIO SECTOR SALUD)», «(MINSALUD)»),
+# el título del artículo («– TRÁMITE DE GLOSAS:»), «COMPILADO EN EL DECRETO
+# 780 DE 2016» y el verbo con dos puntos («DISPONE:»). Producción los quitaba
+# con cualquier cosa de hasta 80 letras; aquí el paréntesis y el título tienen
+# que ser los de una norma del corpus (`_cola_de_la_referencia_valida`): un
+# «(QUE OBLIGA A PAGAR TODO SIN GLOSA)» no es un nombre y se revisa.
+_VERBO_DE_LA_REFERENCIA = (
+    r"(?:ESTABLECE|DISPONE|SE[ÑN]ALA|INDICA|PRECEPT[ÚU]A|CONSAGRA|ORDENA|EXPRESA|PRESCRIBE)"
+)
+_QUIEN_EXPIDE_LA_NORMA = (
+    r"(?:\s+DEL?\s+(?:MINISTERIO\s+DE\s+(?:LA\s+)?(?:PROTECCI[ÓO]N\s+SOCIAL|SALUD"
+    r"(?:\s+Y\s+PROTECCI[ÓO]N\s+SOCIAL)?)|CONGRESO(?:\s+DE\s+LA\s+REP[ÚU]BLICA)?"
+    r"|SUPERINTENDENCIA\s+NACIONAL\s+DE\s+SALUD))?"
+)
+
+
+def _prefijo_de_referencia(con_cola: bool) -> "re.Pattern[str]":
+    cola = (
+        (
+            _QUIEN_EXPIDE_LA_NORMA + r"(?:\s*\((?P<nombre>[^()]{1,90})\))?"
+            r"(?:\s*,?\s*COMPILAD[OA]\s+EN\s+(?:EL\s+)?DECRETO\s+780\s+DE\s+2016)?"
+            r"(?:\s*,?\s*(?:MODIFICAD[OA]|SUBROGAD[OA]|ADICIONAD[OA]|REGLAMENTAD[OA])\s+POR\s+"
+            r"(?:EL\s+|LA\s+)?(?:(?:ART[ÍI]CULO|ART\.)\s*"
+            + _NUMERO_DE_ARTICULO
+            + r"\s+(?:DE\s+LA\s+|DEL\s+)?)?"
+            + _NORMA_CON_SU_ANIO
+            + r")?"
+            # El título del artículo: «– TRÁMITE DE GLOSAS:», «. ATENCIÓN INICIAL
+            # DE URGENCIAS.»
+            r"(?:\s*[.–—\-]\s*(?P<titulo>[^:.()\d]{3,60}?)(?=\s*[:.]))?"
+        )
+        if con_cola
+        else ""
+    )
+    return re.compile(
+        r"^\s*(?:"
+        r"(?:EL\s+)?(?:ART[ÍI]CULO|ART\.)\s*"
+        + _NUMERO_DE_ARTICULO
+        + r"\s*,?\s+(?:DEL?\s+)?(?:LA\s+)?"
+        + _NORMA_CON_SU_ANIO
+        + cola
+        + r"(?:\s*[:.,\-–—]\s*|\s+"
+        + _VERBO_DE_LA_REFERENCIA
+        + r"(?:\s+LO\s+SIGUIENTE)?(?:\s*:\s*|\s+(?:QUE\s+)?))"
+        r"|(?:LA\s+|EL\s+)?"
+        + _NORMA_CON_SU_ANIO
+        + r"\s*,?\s*(?:ART[ÍI]CULO|ART\.)\s*"
+        + _NUMERO_DE_ARTICULO
+        + r"\s*[:.\-–—]\s*"
+        r")",
+        re.IGNORECASE,
+    )
+
+
+# Con la cola (nombre, título, «MODIFICADO POR…») y, si la cola no es la de
+# una norma del corpus, sin ella: así un primer renglón corto del artículo
+# («. LAS ENTIDADES RESPONSABLES DEL PAGO.») no se toma por un título.
+_PREFIJO_DE_REFERENCIA = _prefijo_de_referencia(con_cola=True)
+_PREFIJO_DE_REFERENCIA_SIN_COLA = _prefijo_de_referencia(con_cola=False)
 # Limpia HTML para comparar texto plano
 PAT_HTML = re.compile(r"<[^>]+>")
 # Las etiquetas que en pantalla parten el renglón.
@@ -438,6 +601,49 @@ def _como_fecha(valor):
     return None
 
 
+# 13-10-2026 (batería 9c39ebc3, DER-3) — LA NORMA DEROGADA SE MIRA EN EL
+# ESCRITO, NO EN LO QUE ESCRIBE EL MOTOR.
+#
+# La tabla «📎 RELACIÓN DE SOPORTES» la arma el motor: sus filas nombran la
+# Res. 948/2026 (RIPS) y la Res. 2335/2023 (estancia, diagnóstico,
+# procedimientos), y no llega a DGH (`exportar_dgh` corta ahí). Daban por
+# explicada la Res. 2275 o la 3047 que el escrito citaba pelada; y como la
+# tabla siempre está cuando hay fecha del RIPS (el RIPS sale del mismo índice),
+# con la atención en junio el escrito salía LISTO. Es la misma marca con que la
+# red de la norma derogada separa el escrito de la tabla desde el 29-09
+# (`glosa_service._MARCA_DE_LA_TABLA_DE_SOPORTES`). La tabla termina donde
+# empieza la sección de otro código (`multi_codigo._wrap_seccion_html`), que sí
+# es escrito.
+_MARCA_DE_LA_TABLA_DE_SOPORTES = "📎 RELACIÓN DE SOPORTES"
+_FIN_DE_LA_TABLA_DE_SOPORTES = re.compile(r"═══|ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA", re.IGNORECASE)
+# El paréntesis que dice hasta cuándo rigió la norma: el que le pone la red
+# (`glosa_service._NORMAS_DEROGADAS_SIN_REGLA`) o uno igual escrito por la IA.
+# Con la atención desde la derogatoria no explica nada: dice que la norma no
+# rige para este servicio, y el escrito se apoya en ella.
+_REGLA_DE_LA_FECHA = re.compile(
+    r"\(\s*VIGENTE\s+PARA\s+SERVICIOS\s+ANTERIORES\s+AL\b[^()]*\)", re.IGNORECASE
+)
+
+
+def _en_blanco(texto: str, tramos) -> str:
+    """El texto con esos tramos en blanco: las posiciones no se corren."""
+    for ini, fin in tramos:
+        texto = texto[:ini] + " " * (fin - ini) + texto[fin:]
+    return texto
+
+
+def _tramos_de_la_tabla_de_soportes(texto: str) -> list[tuple[int, int]]:
+    """Dónde va la tabla de soportes del motor en el texto sin HTML."""
+    tramos: list[tuple[int, int]] = []
+    ini = texto.find(_MARCA_DE_LA_TABLA_DE_SOPORTES)
+    while ini != -1:
+        fin_m = _FIN_DE_LA_TABLA_DE_SOPORTES.search(texto, ini)
+        fin = fin_m.start() if fin_m else len(texto)
+        tramos.append((ini, fin))
+        ini = texto.find(_MARCA_DE_LA_TABLA_DE_SOPORTES, fin)
+    return tramos
+
+
 def _quitar_html(s: str) -> str:
     """El texto del escrito, un renglón de pantalla por renglón.
 
@@ -458,15 +664,33 @@ def _quitar_html(s: str) -> str:
     return s.strip()
 
 
+_MARCA_DE_NUMERO = re.compile(r"\b(?:n|no|nro|num|numero)\b\s*\.?\s*(?=\d)")
+
+
 def _normalizar(s: str) -> str:
     """Lower + sin acentos + sin puntuación + sin espacios extras para
     comparar fragmentos sin sufrir por mayúsculas/tildes/comillas."""
     if not s:
         return ""
+    # «1°», «1º», «1o» y «1.» son lo mismo, y «N°», «Nº» y «n.°» también
+    # (07-10-2026, revisión adversarial). Se borra el signo, sin volverlo una
+    # palabra: así las palabras siguen siendo las mismas que ve `_PALABRA`.
     repl = str.maketrans("áéíóúñÁÉÍÓÚÑ", "aeiounAEIOUN")
-    s = s.translate(repl).lower()
+    s = s.translate(repl).replace("°", "").replace("º", "").replace("ª", "").lower()
+    s = re.sub(r"(\d)o\b", r"\1", s)
+    # «N° 5», «No. 5», «Nro. 5» y «NÚMERO 5» son el mismo número (3.ª ronda: la
+    # base dice «contrato No. 0525» y la IA escribe «N° 0525»).
+    s = _MARCA_DE_NUMERO.sub("num ", s)
     s = re.sub(r"[^\w\s]", " ", s)
     return re.sub(r"\s+", " ", s).strip()
+
+
+def _normalizadas(texto: str, palabras: list) -> list[str]:
+    """Cada palabra de `palabras` (`_PALABRA` sobre el texto) normalizada como
+    en el texto entero: «No. 5» da «num 5», igual que en la norma o la cláusula
+    con que se compara. Si el texto entero no parte igual, palabra por palabra."""
+    w = _normalizar(texto).split()
+    return w if len(w) == len(palabras) else [_normalizar(m.group(0)) for m in palabras]
 
 
 _PREFIJO_UPPER = {
@@ -574,6 +798,884 @@ def _buscar_clave_norma(tipo: str, numero: str, anio: str, normas: dict) -> Opti
     return None
 
 
+def eps_de_las_clausulas(eps: str, guardadas) -> str:
+    """El nombre con que están guardadas las cláusulas de esta entidad.
+
+    La glosa puede traer «COMPENSAR» y las cláusulas estar guardadas como
+    «COMPENSAR EPS» (Ronda 23). Lo usan el prompt, para dárselas a la IA, y el
+    revisor de citas, para comprobarlas. Hasta el 07-10-2026 el revisor las
+    buscaba por el nombre exacto: la IA citaba al pie de la letra una cláusula
+    que el revisor no veía, y el escrito salía NO LISTO por una cita verdadera.
+    """
+    eps_q = (eps or "").upper().strip()
+    guardadas = [g for g in guardadas if g]
+    if eps_q in {g.upper() for g in guardadas}:
+        return eps_q
+    for guardada in guardadas:
+        gu = guardada.upper()
+        if gu in eps_q or (len(eps_q) >= 4 and eps_q in gu):
+            return guardada
+    return eps_q
+
+
+class Clausula(NamedTuple):
+    """Una cláusula del contrato tal como está en la base (ClausulaContrato)."""
+
+    numero: str  # «Segunda (Valor)», «Octava, numeral 3», «QUINTA»
+    texto: str  # texto_literal
+    titulo: str = ""
+
+
+def textos_de_las_clausulas(eps: Optional[str] = None) -> list[Clausula]:
+    """Las cláusulas del contrato que están en la base.
+
+    Si se pasa `eps`, solo las de esa entidad, con el mismo nombre que las
+    busca el prompt (`eps_de_las_clausulas`); si no, las de TODOS los
+    contratos. Lista vacía si no hay cláusulas o si la base falla.
+    """
+    try:
+        from app.database import SessionLocal
+        from app.models.db import ClausulaContrato
+
+        db = SessionLocal()
+        try:
+            q = db.query(ClausulaContrato)
+            if eps:
+                guardadas = [r[0] for r in db.query(ClausulaContrato.eps).distinct().all()]
+                q = q.filter(ClausulaContrato.eps == eps_de_las_clausulas(eps, guardadas))
+            return [
+                Clausula(
+                    str(cl.numero_clausula or "").strip(),
+                    cl.texto_literal,
+                    str(cl.titulo or "").strip(),
+                )
+                for cl in q.all()
+                if cl.texto_literal
+            ]
+        finally:
+            db.close()
+    except Exception:
+        return []
+
+
+# ── Comillas ─────────────────────────────────────────────────────────────────
+
+
+class Comilla(NamedTuple):
+    inicio: int  # donde abre (la comilla misma)
+    fin: int  # después de la comilla que cierra
+    contenido: str
+
+
+_ABREN = "«“‘"
+_CIERRAN = "»”’"
+_SIGNOS_ANTES_DE_ABRIR = "([{:;,/«“‘—–-"
+_SIGNOS_DESPUES_DE_CERRAR = ").,;:!?]}»”’/—–-"
+
+
+def _es_apostrofo(texto: str, i: int) -> bool:
+    """«D’ACOSTA»: la ’ entre dos letras no cierra ninguna cita."""
+    return 0 < i < len(texto) - 1 and texto[i - 1].isalnum() and texto[i + 1].isalnum()
+
+
+def _papel_de_la_recta(texto: str, i: int) -> str:
+    """«abre», «cierra» o «?» para la comilla recta en i, por lo que la rodea."""
+    antes = texto[i - 1] if i > 0 else " "
+    despues = texto[i + 1] if i + 1 < len(texto) else " "
+    puede_abrir = antes.isspace() or antes in _SIGNOS_ANTES_DE_ABRIR
+    puede_cerrar = despues.isspace() or despues in _SIGNOS_DESPUES_DE_CERRAR
+    if puede_abrir and not puede_cerrar:
+        return "abre"
+    if puede_cerrar and not puede_abrir:
+        return "cierra"
+    return "?"
+
+
+@lru_cache(maxsize=64)
+def _emparejar(texto: str) -> tuple[tuple[Comilla, ...], tuple[int, ...]]:
+    """(citas de primer nivel, comillas sin pareja) del texto.
+
+    Tercera ronda de la revisión adversarial (07-10-2026). La pareja se buscaba
+    con un patrón: del mismo tipo, de 20 letras o más y sin comillas adentro.
+    Quedaban sin ver la cita corta alterada («“SÍ EXONERA A AURORA”»), la de
+    comillas que no casan («“…»», «“…"»), la recta con espacio adentro
+    («" … "») y la que lleva un término entre comillas del mismo tipo
+    («“… A LA “IPS” EL CIEN POR CIENTO…”»); y una pareja corta («OCTAVA,
+    NUMERAL 3») se tomaba por una comilla suelta. Ahora se empareja como una
+    pila: cada comilla que cierra cierra la última que quedó abierta, de
+    cualquier tipo, y la recta (o la curva puesta al revés) abre o cierra
+    según lo que la rodea. Las etiquetas HTML se saltan (sus atributos llevan
+    comillas rectas).
+    """
+    pila: list[int] = []
+    citas: list[Comilla] = []
+    sueltas: list[int] = []
+    i, largo = 0, len(texto)
+    while i < largo:
+        ch = texto[i]
+        if ch == "<" and i + 1 < largo and (texto[i + 1].isalpha() or texto[i + 1] in "/!"):
+            cierre = texto.find(">", i)
+            if cierre > 0:
+                i = cierre + 1
+                continue
+        # La curva puesta al revés («“…“», «”…”») se lee por lo que la rodea,
+        # como la recta, cuando lo que la rodea no deja duda.
+        if ch in "“”":
+            papel = _papel_de_la_recta(texto, i)
+            if ch == "“" and papel == "cierra" and pila:
+                ch = "”"
+            elif ch == "”" and papel == "abre":
+                ch = "“"
+        if ch in _ABREN:
+            pila.append(i)
+        elif ch in _CIERRAN or ch == '"':
+            if ch == "’" and _es_apostrofo(texto, i):
+                i += 1
+                continue
+            papel = "cierra" if ch != '"' else _papel_de_la_recta(texto, i)
+            if papel == "?":
+                papel = "cierra" if pila and texto[pila[-1]] == '"' else "abre"
+            if papel == "abre":
+                pila.append(i)
+            elif pila:
+                abre = pila.pop()
+                if not pila:
+                    citas.append(Comilla(abre, i + 1, texto[abre + 1 : i]))
+            else:
+                sueltas.append(i)
+        i += 1
+    sueltas.extend(pila)
+    return tuple(sorted(citas)), tuple(sorted(sueltas))
+
+
+def comillas_de(texto: str) -> list[Comilla]:
+    """Cada cita entre comillas del texto, con su pareja, de cualquier largo.
+
+    Las comillas metidas dentro de otra cita son parte de su contenido.
+    """
+    return list(_emparejar(texto or "")[0])
+
+
+def hay_comillas_sueltas(texto: str, comillas: list[Comilla], desde: int, hasta: int) -> bool:
+    """¿Queda en texto[desde:hasta] una comilla que no tiene pareja?
+
+    Una comilla sin pareja dice que hay una cita que el emparejamiento no
+    entendió: ahí no se da nada por bueno. `comillas` se recibe por
+    compatibilidad; las sueltas las dice el mismo emparejamiento.
+    """
+    return any(desde <= i < hasta for i in _emparejar(texto or "")[1])
+
+
+_CLAUSULA_EN_EL_TEXTO = re.compile(r"\bCL[ÁA]USULA\b", re.IGNORECASE)
+_EMPIEZA_CON_CLAUSULA = re.compile(r"\s*CL[ÁA]USULA\b", re.IGNORECASE)
+# Dónde termina la oración de una cita: un punto seguido de mayúscula o un
+# salto de renglón. No el punto de «RES.», «ART.», «NO.», «LTDA.» ni el de una
+# sigla («S.A.», «E.S.E.»), y no el salto que sigue a dos puntos: «ESTABLECE
+# LO SIGUIENTE:» y la cita en el renglón de abajo son la misma oración (3.ª
+# ronda: el salto se vuelve <br/> en el papel y la cita quedaba fuera).
+_FIN_DE_ORACION_DE_LA_CITA = re.compile(
+    r"(?<!\bRES)(?<!\bART)(?<!\bNO)(?<!\bDEC)(?<!\bNUM)(?<!\bLIT)(?<!\bINC)(?<!\bLTDA)"
+    r"(?<!\bC[IÍ]A)\.(?=\s+[A-ZÁÉÍÓÚÑ«“\"(])|\n",
+    re.IGNORECASE,
+)
+# Las palabras que puede haber entre una cita y la cláusula que la nombra
+# DESPUÉS: «“…” (CLÁUSULA OCTAVA…)», «“…”, DICE LA CLÁUSULA OCTAVA».
+_PALABRAS_HASTA_LA_CLAUSULA = 5
+
+
+def _fines_de_la_oracion(texto: str, dentro) -> list[tuple[int, int]]:
+    fines: list[tuple[int, int]] = []
+    for f in _FIN_DE_ORACION_DE_LA_CITA.finditer(texto):
+        p = f.start()
+        if dentro(p):
+            continue
+        if texto[p] == "\n":
+            if texto[:p].rstrip().endswith(":"):
+                continue
+        elif p >= 1 and texto[p - 1].isalpha() and (p == 1 or texto[p - 2] in " .(\n\t"):
+            continue  # la sigla: «S.A.», «E.S.E.»
+        fines.append((f.start(), f.end()))
+    return fines
+
+
+def citas_de_clausula(texto: str) -> list[tuple[Comilla, str]]:
+    """(cita, lo que va antes en su oración) de cada cita que la oración le
+    atribuye a una cláusula.
+
+    Es lo que la limpieza de cláusulas transcritas puede dejar, y el revisor de
+    citas tiene que verlo todo (revisión adversarial del 07-10-2026). Cuenta la
+    cita que abre después de la palabra «CLÁUSULA» en la misma oración —«Y
+    AGREGA “…”» también—, la que la nombra justo detrás («“…” (CLÁUSULA
+    OCTAVA)») y la que trae la palabra adentro («EL CONTRATO DICE: “CLÁUSULA
+    DÉCIMA. – PAGOS: …”»).
+    """
+    from bisect import bisect_right
+
+    texto = texto or ""
+    pares = comillas_de(texto)
+    inicios = [c.inicio for c in pares]
+
+    def _dentro(i: int) -> bool:
+        k = bisect_right(inicios, i) - 1
+        return k >= 0 and pares[k].inicio <= i < pares[k].fin
+
+    fines = _fines_de_la_oracion(texto, _dentro)
+    cortes = [f[0] for f in fines]
+
+    def _oracion(i: int) -> tuple[int, int]:
+        k = bisect_right(cortes, i)
+        return (fines[k - 1][1] if k else 0), (cortes[k] if k < len(cortes) else len(texto))
+
+    menciones = [m.start() for m in _CLAUSULA_EN_EL_TEXTO.finditer(texto) if not _dentro(m.start())]
+    salida: list[tuple[Comilla, str]] = []
+    for c in pares:
+        ini, fin = _oracion(c.inicio)
+        nombrada = any(ini <= m < c.inicio for m in menciones)
+        if not nombrada:
+            despues = [m for m in menciones if c.fin <= m < fin]
+            nombrada = bool(despues) and (
+                len(_PALABRA.findall(texto[c.fin : despues[0]])) <= _PALABRAS_HASTA_LA_CLAUSULA
+            )
+        if nombrada or _EMPIEZA_CON_CLAUSULA.match(c.contenido):
+            salida.append((c, texto[ini : c.inicio]))
+    return salida
+
+
+# ── El número de una cláusula ────────────────────────────────────────────────
+
+# Escrito en palabras o en cifras. «DÉCIMA PRIMERA» y «DECIMOPRIMERA» son la
+# 11; «4.1.1» cuenta como la 4.
+_ORDINALES = {
+    "primera": 1,
+    "primero": 1,
+    "segunda": 2,
+    "segundo": 2,
+    "tercera": 3,
+    "tercero": 3,
+    "cuarta": 4,
+    "cuarto": 4,
+    "quinta": 5,
+    "quinto": 5,
+    "sexta": 6,
+    "sexto": 6,
+    "septima": 7,
+    "septimo": 7,
+    "octava": 8,
+    "octavo": 8,
+    "novena": 9,
+    "noveno": 9,
+    "decima": 10,
+    "decimo": 10,
+    "undecima": 11,
+    "duodecima": 12,
+    "vigesima": 20,
+    "vigesimo": 20,
+    "trigesima": 30,
+    "trigesimo": 30,
+}
+
+
+# «CLÁUSULA VIII» (3.ª ronda).
+_ROMANOS = {
+    r: n
+    for n, r in enumerate(
+        "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split(), 1
+    )
+}
+
+
+def _numero_de_clausula(palabras: list[str]) -> Optional[tuple[int, int]]:
+    """(número, cuántas palabras ocupa) de un identificador ya normalizado."""
+    if not palabras:
+        return None
+    p0 = palabras[0]
+    if p0.isdecimal():
+        try:
+            return int(p0), 1
+        except ValueError:  # pragma: no cover — isdecimal ya lo cuida
+            return None
+    if p0 in _ROMANOS:
+        return _ROMANOS[p0], 1
+    for prefijo in ("decimo", "decima", "vigesimo", "vigesima", "trigesimo", "trigesima"):
+        unidad = p0[len(prefijo) :]
+        # «DECIMOCTAVA»: la «o» de «octava» se funde con la del prefijo.
+        unidad = unidad if unidad in _ORDINALES else "o" + unidad
+        if p0.startswith(prefijo) and len(unidad) > 1 and _ORDINALES.get(unidad, 99) < 10:
+            return _ORDINALES[prefijo] + _ORDINALES[unidad], 1
+    base = _ORDINALES.get(p0)
+    if base is None:
+        return None
+    if base in (10, 20, 30) and len(palabras) > 1 and _ORDINALES.get(palabras[1], 99) < 10:
+        return base + _ORDINALES[palabras[1]], 2
+    return base, 1
+
+
+def _numero_de_la_clausula_guardada(numero: str) -> Optional[int]:
+    """«Segunda (Valor)» → 2; «Vigésima Octava (Cláusula Penal)» → 28;
+    «Otrosí 26, Cláusula 1 (Prórroga)» → 1; «Acuerdo Tarifario 2025» → None."""
+    w = _normalizar(numero).split()
+    n = _numero_de_clausula(w)
+    if n is None and "clausula" in w:
+        n = _numero_de_clausula(w[w.index("clausula") + 1 :])
+    return n[0] if n else None
+
+
+_NUMERO_LUEGO = ("n", "no", "nro", "num", "numero")
+
+
+def numeros_de_clausula_citados(texto_antes_de_la_cita: str) -> set[int]:
+    """Los números de cláusula que nombra la oración antes de las comillas.
+
+    «LA CLÁUSULA OCTAVA, NUMERAL 3, EN CONCORDANCIA CON LA CLÁUSULA PRIMERA,
+    ESTABLECE:» → {8, 1}; «CLÁUSULA N° 5» → {5}; «LA OCTAVA CLÁUSULA» → {8};
+    «LA CLÁUSULA OCTAVA DICE «…» Y LA PRIMERA, PARÁGRAFO TERCERO,» → {8, 1}.
+    Lo que va dentro de otra cita no cuenta: es texto de esa cláusula (3.ª
+    ronda). Vacío si no nombra ninguno.
+    """
+    texto = texto_antes_de_la_cita or ""
+    for c in reversed(comillas_de(texto)):
+        texto = texto[: c.inicio] + " " + texto[c.fin :]
+    w = _normalizar(texto).split()
+    numeros: set[int] = set()
+    vista = False
+    for i, x in enumerate(w):
+        if x in ("clausula", "clausulas"):
+            vista = True
+            resto = w[i + 1 :]
+            while resto and resto[0] in _NUMERO_LUEGO:
+                resto = resto[1:]
+            n = _numero_de_clausula(resto)
+            if n:
+                numeros.add(n[0])
+            # «LA OCTAVA CLÁUSULA», «LA DÉCIMA PRIMERA CLÁUSULA»
+            for atras in (2, 1):
+                if i >= atras and w[i - atras] not in _ROMANOS:
+                    n = _numero_de_clausula(w[i - atras : i])
+                    if n and n[1] == atras:
+                        numeros.add(n[0])
+                        break
+        elif vista and x == "la" and i + 1 < len(w) and w[i + 1].endswith("a"):
+            # «… Y LA PRIMERA, PARÁGRAFO TERCERO»: solo el ordinal femenino.
+            n = _numero_de_clausula(w[i + 1 :])
+            if n:
+                numeros.add(n[0])
+    return numeros
+
+
+_SUBIDENTIFICADOR = ("paragrafo", "numeral", "literal", "inciso", "ordinal")
+
+
+def _sin_encabezado(cita: str, clausula: Clausula, exigir_cuerpo: bool = True) -> tuple[str, str]:
+    """La cita sin el encabezado de ESTA cláusula, si lo trae adentro.
+
+    La IA suele copiar el encabezado dentro de las comillas («CLÁUSULA OCTAVA,
+    NUMERAL 3: EL NO CUMPLIMIENTO…», «CLÁUSULA SEGUNDA - VALOR: …»), y la base
+    puede guardar el texto sin él. Solo cuenta si la cita empieza con la palabra
+    «CLÁUSULA» (2.ª ronda: «22 DÍAS HÁBILES…» y «2. EN CASO DE…» se tomaban por
+    el número de otra cláusula). Devuelve («esta», cuerpo) si el encabezado es
+    el de esta cláusula y lo que sigue está en ella; («otra», cita) si nombra
+    otro número; («ninguno», cita) si no hay un encabezado que se pueda leer.
+    Sin `exigir_cuerpo` no se mira que lo que sigue esté en la cláusula: es
+    para decir qué cambió cuando el cambio cae en las primeras palabras.
+    """
+    palabras = list(_PALABRA.finditer(cita))
+    w = _normalizadas(cita, palabras)
+    if w[:1] != ["clausula"] or not _EMPIEZA_CON_CLAUSULA.match(cita):
+        return "ninguno", cita
+    i = 1
+    while i < len(w) and w[i] in _NUMERO_LUEGO:
+        i += 1
+    leido = _numero_de_clausula(w[i:])
+    if leido is None:
+        return "ninguno", cita
+    if leido[0] != _numero_de_la_clausula_guardada(clausula.numero):
+        return "otra", cita
+    h = i + leido[1]
+    cortes = [h]
+    # «, PARÁGRAFO TERCERO», «, NUMERAL 3», «LITERAL B»
+    while h < len(w) - 1 and w[h] in _SUBIDENTIFICADOR:
+        sub = _numero_de_clausula(w[h + 1 :])
+        h += 1 + (sub[1] if sub else 1)
+        cortes.append(h)
+    # El resto del número de la base y su título («- VALOR», «PLAZO Y LUGAR DE
+    # EJECUCIÓN»), en orden, o el título solo.
+    resto_del_numero = _normalizar(clausula.numero).split()
+    leido_base = _numero_de_clausula(resto_del_numero)
+    resto_del_numero = resto_del_numero[leido_base[1] :] if leido_base else []
+    titulo = _normalizar(clausula.titulo).split()
+    base_de_cortes = list(cortes)
+    for siguen in (resto_del_numero + titulo, titulo):
+        for c0 in base_de_cortes:
+            h, falta = c0, list(siguen)
+            while falta and h < len(w) and w[h] == falta[0]:
+                h, falta = h + 1, falta[1:]
+                cortes.append(h)
+    texto = f" {' '.join(_normalizar(clausula.texto).split())} "
+
+    def _corte_valido(c: int) -> bool:
+        if c >= len(palabras):
+            return True
+        if not re.search(r"[:.,\-–—]", cita[palabras[c - 1].end() : palabras[c].start()]):
+            return False
+        # Lo que sigue al corte está en la cláusula: es el cuerpo, no más encabezado.
+        return not exigir_cuerpo or f" {' '.join(w[c : c + 4])} " in texto
+
+    validos = sorted({c for c in cortes if _corte_valido(c)})
+    if not validos:
+        return "ninguno", cita
+    h = validos[-1]
+    return "esta", cita[palabras[h].start() :] if h < len(palabras) else ""
+
+
+# ── Copias con cambios chicos (para los avisos) ──────────────────────────────
+
+
+class _Alineacion(NamedTuple):
+    coinciden: int  # palabras del trozo que están igual en el texto
+    cambios: list  # [(i, j, a, b, adivinado)]: en la palabra i del trozo y j del texto
+
+
+@lru_cache(maxsize=4096)
+def _trios(palabras: tuple) -> dict:
+    """Dónde está cada trío de palabras seguidas del texto (hasta 20 lugares)."""
+    indice: dict = {}
+    for j in range(len(palabras) - 2):
+        lugares = indice.setdefault(palabras[j : j + 3], [])
+        if len(lugares) < 20:
+            lugares.append(j)
+    return indice
+
+
+def _alinear_hacia_adelante(p: list[str], s: list[str]) -> Optional[_Alineacion]:
+    """`_alinear` leyendo de izquierda a derecha."""
+    indice = _trios(tuple(s))
+
+    def _salto(i: int, j: int) -> Optional[tuple[int, int, bool]]:
+        resto = len(p) - i
+        for total in range(1, 7):
+            for a in range(min(total, 3) + 1):
+                b = total - a
+                n = min(3, resto - a)
+                if b > 3 or n <= 0:
+                    continue
+                if p[i + a : i + a + n] == s[j + b : j + b + n]:
+                    return a, b, False
+        if resto <= 3:  # las últimas palabras del trozo no vuelven a coincidir
+            if j >= len(s):
+                return resto, 0, False  # el texto ya terminó: el escrito agrega
+            return resto, min(resto, len(s) - j), True
+        return None
+
+    mejor: Optional[_Alineacion] = None
+    for o in range(min(4, len(p) - 2)):  # el trozo puede empezar con un cambio
+        for j0 in indice.get(tuple(p[o : o + 3]), []):
+            cambios: list = []
+            if o:
+                b0 = min(o, j0)
+                cambios.append((0, j0 - b0, o, b0, True))
+            i, j = o + 3, j0 + 3
+            while i < len(p) and len(cambios) <= 3:
+                if j < len(s) and p[i] == s[j]:
+                    i, j = i + 1, j + 1
+                    continue
+                salto = _salto(i, j)
+                if salto is None:
+                    break
+                cambios.append((i, j, salto[0], salto[1], salto[2]))
+                i, j = i + salto[0], j + salto[1]
+            if i < len(p) or len(cambios) > 3:
+                continue
+            coinciden = len(p) - sum(c[2] for c in cambios)
+            if cambios:
+                minimo = 0.75 if len(p) < _PALABRAS_DE_UNA_COPIA_LARGA else 0.6
+                if coinciden < max(_MIN_PALABRAS_QUE_COINCIDEN, minimo * len(p)):
+                    continue
+                # Todo adivinado (el comienzo y el final): no se sabe si es copia
+                # (2.ª ronda, N22-2). Basta si es una sola palabra al comienzo o
+                # al final y todo lo demás coincide.
+                if all(c[4] for c in cambios) and not (
+                    len(cambios) == 1 and cambios[0][2] <= 2 and coinciden >= max(8, 0.8 * len(p))
+                ):
+                    continue
+            candidata = _Alineacion(coinciden, cambios)
+            if mejor is None or (len(cambios), sum(c[4] for c in cambios)) < (
+                len(mejor.cambios),
+                sum(c[4] for c in mejor.cambios),
+            ):
+                mejor = candidata
+                if not cambios:
+                    return mejor
+    return mejor
+
+
+def _alinear(p: list[str], s: list[str]) -> Optional[_Alineacion]:
+    """Alinea el trozo `p` con algún lugar del texto `s`, con cambios chicos.
+
+    Palabras normalizadas. Un cambio chico es cambiar, quitar o agregar hasta
+    tres palabras seguidas, después de las cuales todo vuelve a coincidir (o se
+    acaba el trozo). Hasta tres cambios; al menos 5 palabras iguales, y el 60 %
+    del trozo (75 % si es corto). Un cambio «adivinado» es uno en que no se
+    sabe qué palabras del texto reemplaza (el comienzo o el final del trozo).
+    Se lee hacia adelante y hacia atrás, para ver bien el cambio que cae en las
+    primeras palabras. Devuelve la de menos cambios, o None.
+    """
+    if len(p) < 3:
+        return None
+    adelante = _alinear_hacia_adelante(p, s)
+    if adelante is not None and not adelante.cambios:
+        return adelante
+    atras = _alinear_hacia_adelante(p[::-1], s[::-1])
+    if atras is not None:
+        atras = _Alineacion(
+            atras.coinciden,
+            sorted(
+                (len(p) - i - a, len(s) - j - b, a, b, adv) for i, j, a, b, adv in atras.cambios
+            ),
+        )
+    opciones = [x for x in (adelante, atras) if x is not None]
+    if not opciones:
+        return None
+    return min(opciones, key=lambda x: (len(x.cambios), sum(c[4] for c in x.cambios)))
+
+
+# ── La limpieza de cláusulas: ¿la cita es copia de una cláusula de la base? ──
+
+
+# ── Cifras con su signo y negaciones que se salta un «…» ─────────────────────
+
+# 3.ª ronda: al comparar se quitan los signos, así que «SOAT – 3%», «SOAT + 3%»
+# y «SOAT 3%» eran la misma copia; y «($3.235.050)» estaba, como palabras
+# enteras, al comienzo de «($3.235.050.000)». Las cifras se comparan aparte,
+# con su signo, su «%» y enteras. El signo es el que va suelto delante de la
+# cifra («– 3%», «(−15 %»); el guion de «IPS-001B-2022» no es signo.
+_CIFRA = re.compile(
+    r"(?P<signo>(?:(?<=[\s(\[:;,$])|^)[+\-–—−‐‑]\s*)?(?P<num>\d+(?:[.,]\d+)*)(?P<pct>\s*%)?"
+)
+_MILES = re.compile(r"\d{1,3}(?:[.,]\d{3})+")
+
+
+def _cifras(texto: str) -> list[str]:
+    """Las cifras del texto, en orden, con signo y «%»: «SOAT – 3%» → ['-3%']."""
+    salida: list[str] = []
+    for m in _CIFRA.finditer(texto or ""):
+        num = m.group("num")
+        num = re.sub(r"[.,]", "", num) if _MILES.fullmatch(num) else num.replace(",", ".")
+        signo = (m.group("signo") or "").strip()
+        salida.append(
+            ("+" if signo == "+" else "-" if signo else "") + num + ("%" if m.group("pct") else "")
+        )
+    return salida
+
+
+def _cifras_en_la_fuente(pedazo: str, original: str) -> Optional[list[list[str]]]:
+    """Las cifras de cada lugar del texto real donde están las palabras del trozo.
+
+    [] si las palabras no están; None si no se puede saber (el texto parte las
+    palabras distinto). Cada lugar se lee con el signo que va delante de la
+    primera cifra, la cifra entera al final y su «%».
+    """
+    pn = _normalizar(pedazo).split()
+    if not pn:
+        return []
+    tokens, po = _preparado(original)
+    unido = _unido(original)
+    buscado = f" {' '.join(pn)} "
+    if len(po) != len(tokens):
+        return None if buscado in unido else []
+    lugares: list[list[str]] = []
+    desde = 0
+    while (k := unido.find(buscado, desde)) >= 0:
+        desde = k + 1
+        i = unido[:k].count(" ")
+        j = i + len(pn) - 1
+        ini, fin = tokens[i].start(), tokens[j].end()
+        signo = re.search(r"(?:^|[\s(\[:;,$])([+\-–—−‐‑])\s*$", original[max(0, ini - 4) : ini])
+        if signo and pn[0][:1].isdigit():
+            ini = ini - (len(original[max(0, ini - 4) : ini]) - signo.start(1))
+        while fin < len(original) and (
+            original[fin].isdigit()
+            or (original[fin] in ".," and fin + 1 < len(original) and original[fin + 1].isdigit())
+        ):
+            fin += 1
+        pct = re.match(r"\s*%", original[fin:])
+        if pct:
+            fin += pct.end()
+        lugares.append(_cifras(original[ini:fin]))
+    return lugares
+
+
+def _cifra_distinta(pedazo: str, originales: list[str]) -> Optional[tuple[str, str, str]]:
+    """(lo que dice el trozo, lo que dice el texto real, ese texto) si el trozo
+    está con sus palabras en alguno de los textos y en ninguno con sus mismas
+    cifras. None si no tiene cifras, si está igual o si no se puede saber."""
+    cp = _cifras(pedazo)
+    if not cp:
+        return None
+    primera: Optional[tuple[list[str], str]] = None
+    for original in originales:
+        lugares = _cifras_en_la_fuente(pedazo, original)
+        if lugares is None:
+            return None  # no se sabe: no se acusa
+        if any(c == cp for c in lugares):
+            return None
+        if lugares and primera is None:
+            primera = (lugares[0], original)
+    if primera is None:
+        return None
+    for a, b in zip(cp, primera[0]):
+        if a != b:
+            return a, b, primera[1]
+    return " ".join(cp), " ".join(primera[0]), primera[1]
+
+
+def _cifra_legible(c: str) -> str:
+    """'-3%' → '– 3%'; '3235050000' → '3.235.050.000'."""
+    signo, resto = (
+        ("– ", c[1:]) if c.startswith("-") else ("+ ", c[1:]) if c[:1] == "+" else ("", c)
+    )
+    num, pct = (resto[:-1], "%") if resto.endswith("%") else (resto, "")
+    if num.isdigit() and len(num) > 3:
+        num = f"{int(num):,}".replace(",", ".")
+    return signo + num + pct
+
+
+# Lo que un «…» no se puede saltar sin cambiar lo que dice el texto (3.ª ronda:
+# «…EN LA PRESENTE CLÁUSULA… EXONERA A AURORA S.A.» se comía el «NO»).
+_NEGACIONES = frozenset("no ni nunca jamas tampoco sin salvo excepto".split())
+
+
+def _negacion_saltada(pedazos: list[str], textos_normalizados: list[str]) -> Optional[str]:
+    """La negación que la cita se salta con puntos suspensivos.
+
+    Los trozos se buscan en orden en un mismo texto. Si en alguno van seguidos
+    sin saltarse una negación, None; si solo se leen saltándola, esa palabra.
+    Se miran las dos palabras saltadas que van justo antes del trozo
+    siguiente: son las que lo niegan («… PRESENTE CLÁUSULA [NO] EXONERA»). Un
+    «NO» más atrás va en lo que se omitió entero.
+    """
+    pn = [_normalizar(p) for p in pedazos]
+    pn = [p for p in pn if any(c.isalpha() for c in p)]
+    if len(pn) < 2:
+        return None
+    saltada: Optional[str] = None
+    for texto in textos_normalizados:
+        relleno = f" {texto} "
+        pos, completa, aqui = 0, True, None
+        for k, p in enumerate(pn):
+            idx = relleno.find(f" {p} ", pos)
+            if idx < 0:
+                completa = False
+                break
+            if k:
+                hueco = relleno[pos:idx].split()
+                aqui = aqui or next((x for x in hueco[-2:] if x in _NEGACIONES), None)
+            pos = idx + len(p) + 1
+        if completa:
+            if aqui is None:
+                return None
+            saltada = saltada or aqui
+    return saltada
+
+
+# ── La limpieza de cláusulas: ¿la cita es copia de una cláusula de la base? ──
+
+
+@lru_cache(maxsize=4096)
+def _normalizado(texto: str) -> str:
+    return " ".join(_normalizar(texto).split())
+
+
+def _identificadores(clausulas: list[Clausula]) -> set[str]:
+    """Cómo se nombra cada cláusula: «octava numeral 3», «acuerdo tarifario 2025»,
+    «segunda», «valor», el título, y cada uno con «clausula» delante."""
+    ids: set[str] = set()
+    for c in clausulas:
+        partes = [c.numero, re.sub(r"\([^)]*\)", " ", c.numero or ""), c.titulo]
+        partes += re.findall(r"\(([^)]*)\)", c.numero or "")
+        for x in partes:
+            n = _normalizado(x or "")
+            if n:
+                ids |= {n, f"clausula {n}"}
+    return ids
+
+
+# Solo la referencia, sin texto copiado: «CLÁUSULA NOVENA DEL CONTRATO
+# 12076-359-2025», «CLÁUSULA OCTAVA, NUMERAL 3».
+_SOLO_LA_REFERENCIA_DE_LA_CLAUSULA = re.compile(
+    r"\s*(?:LA\s+)?CL[ÁA]USULA\s+[\w°º.]+(?:\s+[\w°º.]+)?"
+    r"(?:\s*,?\s*(?:PAR[ÁA]GRAFO|NUMERAL|LITERAL|INCISO)\s+[\w°º.]+)*"
+    r"(?:\s*,?\s*DEL\s+(?:CONTRATO|OTROS[ÍI]|ACUERDO)(?:\s+(?:N[°º.O]*\s*)?[\w\-/.‑]+)?"
+    r"(?:\s+DE\s+\d{4})?)?[\s.,;:]*",
+    re.IGNORECASE,
+)
+
+
+def es_identificador_de_clausula(cita: str, clausulas: list[Clausula]) -> bool:
+    """¿La cita es el nombre de una cláusula, no su texto?
+
+    El prompt le pide a la IA «el identificador EXACTO que se muestra (ej.
+    «Acuerdo Tarifario 2025», «Octava, numeral 3»)», y lo pone entre comillas
+    (3.ª ronda: salía como cita falsa). También la referencia sola, aunque la
+    cláusula no esté en la base: «CLÁUSULA NOVENA DEL CONTRATO 12076-359-2025»
+    no copia ningún texto.
+    """
+    if _SOLO_LA_REFERENCIA_DE_LA_CLAUSULA.fullmatch(cita or ""):
+        return True
+    n = _normalizado(cita or "")
+    return bool(n) and n in _identificadores(clausulas)
+
+
+def _copia_exacta(cita: str, grupo: list[Clausula]) -> bool:
+    """¿La cita copia al pie de la letra este grupo de renglones de una cláusula?
+
+    Cada trozo con letras, entre puntos suspensivos, está entero —como palabras
+    completas y con sus mismas cifras— en alguno de los renglones, y los trozos
+    que van en un mismo renglón no se saltan una negación. El encabezado de la
+    cláusula dentro de las comillas se quita si es el de ella.
+    """
+    cuerpo = cita
+    for c in grupo:
+        estado, sin = _sin_encabezado(cita, c)
+        if estado == "esta":
+            cuerpo = sin
+            break
+        if estado == "otra":
+            return False
+    renglones = [f" {_normalizado(c.texto)} " for c in grupo]
+    pedazos = _pedazos_de_la_cita(cuerpo)
+    alguno = False
+    for pedazo in pedazos:
+        pn = _normalizar(pedazo)
+        if not any(c.isalpha() for c in pn):
+            continue  # numeración suelta: «4.1.1.»
+        alguno = True
+        donde = [c.texto for c, r in zip(grupo, renglones) if f" {pn} " in r]
+        if not donde or _cifra_distinta(pedazo, donde):
+            return False
+    return alguno and _negacion_saltada(pedazos, [r.strip() for r in renglones]) is None
+
+
+def _grupos_de(clausulas: list[Clausula]) -> dict:
+    """Los renglones de la base, juntos por número de cláusula (la Octava de
+    AURORA está en varios); los que no tienen número legible, cada uno solo."""
+    grupos: dict = {}
+    for c in clausulas:
+        n = _numero_de_la_clausula_guardada(c.numero)
+        grupos.setdefault(n if n is not None else ("sin número", c.numero), []).append(c)
+    return grupos
+
+
+def cita_de_clausula_cargada(
+    cita: str, clausulas: list[Clausula], numeros_citados: Optional[set[int]] = None
+) -> bool:
+    """¿La cita copia AL PIE DE LA LETRA una cláusula de la base?
+
+    `clausulas` son las de la entidad (`textos_de_las_clausulas`);
+    `numeros_citados`, los números de cláusula que nombra la oración
+    (`numeros_de_clausula_citados`).
+
+    Decisión de Yesid del 07-10-2026: la limpieza de cláusulas transcritas
+    respeta las que están en la base. La IA las recibió del motor: no las
+    inventó. Dos rondas de revisión adversarial el mismo día enseñaron que
+    respetar también las copias «casi» exactas deja huecos: una cláusula real
+    con el final cambiado, o con «SÍ EXONERA» donde dice «NO EXONERA», podía
+    quedar en un escrito LISTO, porque el revisor de citas no ve todas las
+    formas de escribir una cita. Por eso solo se respeta la copia exacta:
+    - cada trozo entre puntos suspensivos con letras está entero, como
+      palabras completas, en los renglones de UNA cláusula (la misma cláusula
+      puede estar guardada en varios renglones: la Octava de AURORA);
+    - con sus mismas cifras: «SOAT – 3%» no es «SOAT + 3%» (3.ª ronda);
+    - sin saltarse con «…» un «NO» del texto (3.ª ronda);
+    - el encabezado dentro de las comillas, si lo trae, es el de esa cláusula;
+    - si la oración nombra números de cláusula, es uno de ellos: el texto de la
+      octava presentado como la décima no cuenta.
+    La copia casi exacta se borra como antes, y el aviso dice qué no coincide
+    (`diferencia_con_la_base`).
+    """
+    if not cita or not clausulas:
+        return False
+    for llave, grupo in _grupos_de(clausulas).items():
+        if numeros_citados and isinstance(llave, int) and llave not in numeros_citados:
+            continue
+        try:
+            if _copia_exacta(cita, grupo):
+                return True
+        except Exception as e:  # noqa: BLE001 — sin poder decirlo, se limpia como antes
+            logger.debug("[CITAS] no se pudo comparar la cita con la base: %s", e)
+    return False
+
+
+def diferencia_con_la_base(
+    cita: str, clausulas: list[Clausula], numeros_citados: Optional[set[int]] = None
+) -> Optional[str]:
+    """Qué tiene de distinto una cita casi exacta frente a la cláusula de la base.
+
+    «la cláusula SEGUNDA del contrato: al escrito le falta «LEGALES»». None si
+    la cita no se parece lo bastante a ninguna (es inventada).
+    """
+    if not cita or not clausulas:
+        return None
+    try:
+        # El texto exacto de otra cláusula que la que nombra la oración.
+        if numeros_citados:
+            for llave, grupo in _grupos_de(clausulas).items():
+                if isinstance(llave, int) and llave not in numeros_citados:
+                    if _copia_exacta(cita, grupo):
+                        return (
+                            f"el texto es el de la cláusula {grupo[0].numero} del contrato, "
+                            "y la oración lo presenta como el de otra cláusula"
+                        )
+        cuerpo = cita
+        if _EMPIEZA_CON_CLAUSULA.match(cita):
+            for exigir in (True, False):
+                hallado = False
+                for c in clausulas:
+                    estado, sin = _sin_encabezado(cita, c, exigir_cuerpo=exigir)
+                    if estado == "esta":
+                        cuerpo, hallado = sin, True
+                        break
+                if hallado:
+                    break
+        fuentes = [
+            (
+                f"la cláusula {c.numero} del contrato" if c.numero else "el contrato",
+                "el contrato",
+                c.texto,
+            )
+            for c in clausulas
+        ]
+        corpus = " ".join(_normalizado(c.texto) for c in clausulas)
+        pedazos = _pedazos_de_la_cita(cuerpo)
+        for pedazo in pedazos:
+            pn = _normalizar(pedazo)
+            if not any(ch.isalpha() for ch in pn):
+                continue
+            if f" {pn} " in f" {corpus} ":
+                donde = [c for c in clausulas if f" {pn} " in f" {_normalizado(c.texto)} "]
+                distinta = _cifra_distinta(pedazo, [c.texto for c in donde])
+                if distinta:
+                    nombre = fuentes[clausulas.index(donde[0])][0]
+                    return (
+                        f"{nombre}: el escrito dice «{_cifra_legible(distinta[0])}» donde la "
+                        f"cláusula dice «{_cifra_legible(distinta[1])}»"
+                    )
+                continue
+            o = _origen_de_la_cita(pedazo, corpus, lambda: fuentes, prefiere_contrato=True)
+            if o is None:
+                return None
+            return f"{o.nombre}: {_describir_el_cambio(o, pedazo)}"
+        for llave, grupo in _grupos_de(clausulas).items():
+            negacion = _negacion_saltada(pedazos, [_normalizado(c.texto) for c in grupo])
+            if negacion:
+                return (
+                    f"la cláusula {grupo[0].numero} del contrato: la cita se salta con puntos "
+                    f"suspensivos el «{negacion.upper()}» que va en el texto"
+                )
+    except Exception as e:  # noqa: BLE001
+        logger.debug("[CITAS] no se pudo describir la diferencia con la base: %s", e)
+    return None
+
+
 def _corpus_clausulas_contrato(eps: Optional[str] = None) -> str:
     """Construye un corpus normalizado con el texto literal de las
     clausulas extraidas del PDF del contrato firmado.
@@ -586,21 +1688,458 @@ def _corpus_clausulas_contrato(eps: Optional[str] = None) -> str:
 
     Retorna string normalizado vacio si no hay clausulas o si la BD falla.
     """
-    try:
-        from app.database import SessionLocal
-        from app.models.db import ClausulaContrato
+    return " ".join(_normalizar(c.texto) for c in textos_de_las_clausulas(eps))
 
-        db = SessionLocal()
-        try:
-            q = db.query(ClausulaContrato)
-            if eps:
-                q = q.filter(ClausulaContrato.eps == eps.upper())
-            textos = [(cl.texto_literal or "") for cl in q.all()]
-            return " ".join(_normalizar(t) for t in textos if t)
-        finally:
-            db.close()
-    except Exception:
+
+@lru_cache(maxsize=1)
+def _nombres_de_las_normas() -> str:
+    """Los nombres y títulos de las normas del corpus y de sus artículos,
+    normalizados, separados por «|»."""
+    try:
+        from app.services.normativa_completa import _TODAS_LAS_NORMAS
+    except Exception:  # noqa: BLE001
         return ""
+    partes: list[str] = []
+    for n in _TODAS_LAS_NORMAS.values():
+        partes += [str(n.get("nombre") or ""), str(n.get("titulo") or "")]
+        partes += [str((a or {}).get("titulo") or "") for a in (n.get("articulos") or {}).values()]
+    return " | ".join(_normalizado(x) for x in partes if x)
+
+
+def _cola_de_la_referencia_valida(m: "re.Match[str]") -> bool:
+    """El paréntesis y el título que la referencia trae después de la norma son
+    el nombre de una norma o el título de un artículo del corpus."""
+    nombres = f" {_nombres_de_las_normas()} "
+    grupos = m.groupdict()
+    for grupo in ("nombre", "titulo"):
+        valor = _normalizado(grupos.get(grupo) or "")
+        if not valor or f" {valor} " in nombres:
+            continue
+        # Una sigla o un nombre corto entre paréntesis («(DUR SALUD)»): hasta
+        # tres palabras no alcanzan para esconder una frase inventada.
+        if grupo == "nombre" and len(valor.split()) <= 3:
+            continue
+        return False
+    return True
+
+
+def _pedazos_de_la_cita(cita: str) -> list[str]:
+    """Los trozos que la cita copia, sin la referencia con que empieza.
+
+    «LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA… SU PRESTACIÓN NO
+    REQUIERE CONTRATO NI ORDEN PREVIA» son dos trozos del art. 168 de la Ley
+    100 que en la ley no van seguidos: cada uno se busca por su lado. Las
+    anotaciones de quien cita («(SUBRAYADO FUERA DE TEXTO)», «(SIC)», «ETC.» al
+    final) se quitan sin partir: lo de antes y lo de después sigue pegado.
+    """
+    m = _PREFIJO_DE_REFERENCIA.match(cita)
+    if m and not _cola_de_la_referencia_valida(m):
+        m = _PREFIJO_DE_REFERENCIA_SIN_COLA.match(cita)
+    sin_referencia = cita[m.end() :] if m else cita
+    sin_anotaciones = _ANOTACIONES_DE_QUIEN_CITA.sub(" ", sin_referencia)
+    return [p for p in _RE_PUNTOS_SUSPENSIVOS.split(sin_anotaciones) if _normalizar(p)]
+
+
+def _pedazo_que_no_esta(
+    pedazos: list[str], corpus: str, leido: str = "", *, entera: bool
+) -> Optional[str]:
+    """El primer trozo de la cita que no está en la norma ni en el contrato.
+
+    `entera=False` es la huella de siempre, la que corre en cada pasada: de un
+    trozo largo basta con el comienzo o un pedazo del medio. `entera=True` es
+    la revisión final, con lo que la IA leyó: el trozo tiene que estar entero
+    en la norma o el contrato, empezando en palabra completa («OPORTUNA» no está
+    en «INOPORTUNA»), o ser transcripción de la glosa o los soportes. En la
+    revisión final cuenta también el trozo corto con letras, como palabras
+    enteras («<texto real>… SIN GLOSA»), salvo que sea una referencia suelta
+    («… ART. 168»).
+    """
+    relleno = f" {corpus} "
+    for pedazo in pedazos:
+        pn = _normalizar(pedazo)
+        corto = len(pn) < _MIN_LETRAS_DEL_PEDAZO or len(pn.split()) < _MIN_PALABRAS_DEL_PEDAZO
+        if entera:
+            if not any(c.isalpha() for c in pn) or _TROZO_DE_REFERENCIA.match(pedazo):
+                continue
+            if (f" {pn} " in relleno if corto else f" {pn}" in relleno) or _esta_en_lo_leido(
+                pedazo, leido
+            ):
+                continue
+            return pedazo
+        if corto:
+            continue
+        if len(pn) >= 30:
+            if pn[10 : min(len(pn) - 10, 80)] in corpus or pn[:60] in corpus:
+                continue
+        elif pn in corpus:
+            continue
+        return pedazo
+    return None
+
+
+def _cifras_o_negacion_distintas(pedazos: list[str], fuentes, evidencia: str) -> Optional[str]:
+    """Lo que no coincide en una cita cuyas palabras sí están: una cifra con
+    otro signo, otro «%» o recortada, o un «…» que se salta una negación.
+    `fuentes` es la función que da [(nombre, clase, texto original)]. None si
+    todo coincide o si no se puede saber."""
+    con_cifras = [p for p in pedazos if _cifras(p)]
+    if not con_cifras and len(pedazos) < 2:
+        return None
+    try:
+        lista = list(fuentes())
+        if evidencia:
+            lista.append(("los soportes", "los soportes", evidencia))
+        originales = [o for _n, _c, o in lista]
+        for pedazo in con_cifras:
+            distinta = _cifra_distinta(pedazo, originales)
+            if distinta:
+                nombre = next(n for n, _c, o in lista if o is distinta[2])
+                return (
+                    f"La cita dice «{_cifra_legible(distinta[0])}» donde {nombre} dice "
+                    f"«{_cifra_legible(distinta[1])}»"
+                )
+        negacion = _negacion_saltada(pedazos, [_normalizado(o) for o in originales])
+        if negacion:
+            return (
+                "La cita se salta con puntos suspensivos el "
+                f"«{negacion.upper()}» que va en el texto real, y dice lo contrario"
+            )
+    except Exception as e:  # noqa: BLE001 — sin poder decirlo, no se acusa
+        logger.debug("[CITAS] cifras de la cita no comparadas: %s", e)
+    return None
+
+
+def _de_otra_clausula(cita: str, antes: Optional[str], clausulas_de_la_base) -> Optional[str]:
+    """Si la cita copia una cláusula de la base distinta de la que nombra su
+    oración, qué cláusula es (3.ª ronda: con el contrato entre los soportes,
+    «LA CLÁUSULA DÉCIMA QUINTA ESTABLECE: «<texto de la octava>»» pasaba).
+    `clausulas_de_la_base` es la función que las da."""
+    if not antes:
+        return None
+    try:
+        numeros = numeros_de_clausula_citados(antes)
+        if not numeros:
+            return None
+        base = clausulas_de_la_base()
+        if not base or cita_de_clausula_cargada(cita, base, numeros):
+            return None
+        if not cita_de_clausula_cargada(cita, base, None):
+            return None
+        dif = diferencia_con_la_base(cita, base, numeros)
+        return f"La cita no es de la cláusula que nombra la oración: {dif}" if dif else None
+    except Exception as e:  # noqa: BLE001 — sin poder decirlo, no se acusa
+        logger.debug("[CITAS] número de la cláusula no comparado: %s", e)
+        return None
+
+
+def _fuentes_del_corpus(normas: dict, eps: Optional[str]) -> list[tuple[str, str, str]]:
+    """(nombre, «la norma» o «el contrato», texto original) de lo que hay en el corpus.
+
+    Es lo mismo que se compara, pero con su nombre y sus tildes, para que el
+    aviso pueda decir qué dice el texto real donde la cita se aparta.
+    """
+    fuentes: list[tuple[str, str, str]] = []
+    for clave, n in normas.items():
+        de = "del" if str(clave).upper().startswith(("DEC", "ACU")) else "de la"
+        for num, articulo in (n.get("articulos") or {}).items():
+            texto = (articulo or {}).get("texto") or ""
+            if texto:
+                fuentes.append((f"el art. {num} {de} {clave}", "la norma", texto))
+        for campo in ("texto", "ratio_literal", "extracto_judicial"):
+            if n.get(campo):
+                fuentes.append((str(clave), "la norma", str(n[campo])))
+    for c in textos_de_las_clausulas(eps):
+        nombre = f"la cláusula {c.numero} del contrato" if c.numero else "el contrato"
+        fuentes.append((nombre, "el contrato", c.texto))
+    try:
+        from app.services.anexos_soportes import textos_literales_del_anexo
+
+        fuentes += [
+            ("el Anexo Técnico 1 de la Resolución 1885 de 2024", "la norma", x)
+            for x in textos_literales_del_anexo()
+        ]
+    except Exception:  # noqa: BLE001 — sin el anexo, el aviso no lo nombra
+        pass
+    return fuentes
+
+
+def _donde_se_aparta(
+    pedazo: str, corpus: str, fuentes, prefiere_contrato: bool = False
+) -> Optional[str]:
+    """`_donde_se_aparta_la_cita`, sin que una falla tumbe la revisión: sin la
+    explicación, el aviso queda como siempre."""
+    try:
+        return _donde_se_aparta_la_cita(pedazo, corpus, fuentes, prefiere_contrato)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("[CITAS] no se pudo explicar dónde se aparta la cita: %s", e)
+        return None
+
+
+class _Origen(NamedTuple):
+    """De dónde salió un trozo de cita y dónde se aparta (`_origen_de_la_cita`)."""
+
+    nombre: str  # «el art. 87 del DECRETO 2423 DE 1996», «la cláusula SEGUNDA del contrato»
+    clase: str  # «la norma» o «el contrato»
+    original: str  # el texto real, con sus tildes
+    tokens: list  # sus palabras (re.Match), para recortarlo
+    po: list[str]  # sus palabras normalizadas
+    j: int  # la palabra del texto real donde la cita se aparta
+    palabras: list  # las palabras de la cita (re.Match)
+    norm: list[str]  # las palabras de la cita, normalizadas
+    k: int  # cuántas palabras del comienzo de la cita coinciden
+    cambio: Optional[tuple]  # (palabras de la cita, del texto, adivinado) que cambian
+    otros_cambios: int  # cuántos cambios más hay después del primero
+
+
+def _cuanto_coincide(norm: list[str], corpus: str) -> int:
+    """Cuántas palabras del comienzo del trozo están seguidas en el corpus."""
+    relleno = f" {corpus} "
+    abajo, arriba = 0, len(norm)
+    while abajo < arriba:
+        medio = (abajo + arriba + 1) // 2
+        if f" {' '.join(norm[:medio])} " in relleno:
+            abajo = medio
+        else:
+            arriba = medio - 1
+    return abajo
+
+
+def _junta_cifra(texto: str, t1: "re.Match[str]", t2: "re.Match[str]") -> bool:
+    """¿Las palabras t1 y t2 son partes de una misma cifra («3.235.050.000»)?"""
+    return (
+        t1.group(0).isdigit()
+        and t2.group(0).isdigit()
+        and texto[t1.end() : t2.start()] in (".", ",")
+    )
+
+
+def _al_comienzo_de_la_cifra(texto: str, tokens: list, k: int) -> int:
+    """Si la palabra k está en medio de una cifra, la palabra donde la cifra empieza."""
+    while 0 < k < len(tokens) and _junta_cifra(texto, tokens[k - 1], tokens[k]):
+        k -= 1
+    return k
+
+
+def _recorte(texto: str, tokens: list, a: int, b: int, cifra_entera: bool = True) -> str:
+    """Las palabras a..b-1 del texto, con sus signos; las cifras, enteras.
+
+    Revisión adversarial del 07-10-2026: partida en los puntos de mil, la cifra
+    salía «…($3.235», el escrito dice «000» donde el contrato dice «050»; y el
+    paréntesis quedaba abierto («TREINTA (30»).
+    """
+    if not tokens or a >= b:
+        return ""
+    if cifra_entera:
+        while b < len(tokens) and _junta_cifra(texto, tokens[b - 1], tokens[b]):
+            b += 1
+    ini = tokens[a].start()
+    if cifra_entera and ini and texto[:ini].rstrip(" ").endswith("$"):
+        ini = texto[:ini].rstrip(" ").rfind("$")
+    fin = tokens[b - 1].end()
+    if texto.count("(", ini, fin) > texto.count(")", ini, fin):
+        cierra = texto.find(")", fin)
+        if 0 <= cierra <= fin + 3:
+            fin = cierra + 1
+    return " ".join(texto[ini:fin].split())
+
+
+@lru_cache(maxsize=2048)
+def _unido(original: str) -> str:
+    """Las palabras normalizadas del texto real, entre espacios, para buscar."""
+    return f" {' '.join(_preparado(original)[1])} "
+
+
+@lru_cache(maxsize=2048)
+def _preparado(original: str) -> tuple:
+    """(palabras con su lugar, palabras normalizadas) de un texto real, una vez."""
+    tokens = list(_PALABRA.finditer(original))
+    return tokens, _normalizar(original).split()
+
+
+def _origen_de_la_cita(
+    pedazo: str, corpus: str, fuentes, prefiere_contrato: bool = False
+) -> Optional[_Origen]:
+    """Qué texto real copia el trozo de cita, aunque no al pie de la letra.
+
+    Se sabe solo cuando: o todo el trozo se alinea con un texto real con
+    cambios chicos (`_alinear`), o lo copiado es largo y el final es otro (el
+    art. 5 de la Res. 2284 con «DOCUMENTACIÓN ADICIONAL…»). Un comienzo de cajón
+    («EL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD…») no dice de dónde salió
+    la cita: None. Una referencia («ARTÍCULO 2.5.3.4.3.3 DEL DECRETO…») tampoco:
+    el art. 5 de la Res. 2284 la trae adentro, y el aviso culpaba a esa
+    resolución. `fuentes` es una función que devuelve [(nombre, clase, texto
+    original)]: solo se arma si hace falta. Con `prefiere_contrato` (la cita es
+    de una cláusula), si el mismo texto está en una cláusula y en una ley, se
+    nombra la cláusula.
+    """
+    palabras = list(_PALABRA.finditer(pedazo))
+    norm = _normalizadas(pedazo, palabras)
+    if not palabras or any(" " in p or not p for p in norm) or norm[0] in ("articulo", "art"):
+        return None
+    preferida = (
+        (lambda lugar: lugar[1] == "el contrato")
+        if prefiere_contrato
+        else (lambda lugar: "art." in lugar[0])
+    )
+    mis_trios = {tuple(norm[i : i + 3]) for i in range(len(norm) - 2)}
+    # 1) Una copia con cambios chicos: todo el trozo se alinea con un texto real.
+    alineados: list = []
+    for nombre, clase, original in fuentes():
+        tokens, po = _preparado(original)
+        if len(po) != len(tokens):
+            continue  # una letra rara partió distinto las palabras: no se sabe dónde va
+        if not mis_trios & _trios(tuple(po)).keys():
+            continue
+        al = _alinear(norm, po)
+        if al is not None and al.cambios:
+            alineados.append((nombre, clase, original, tokens, po, al))
+    if alineados:
+        menos = min(len(x[5].cambios) for x in alineados)
+        alineados = [x for x in alineados if len(x[5].cambios) == menos]
+        nombre, clase, original, tokens, po, al = next(
+            (x for x in alineados if preferida(x)), alineados[0]
+        )
+        i, j, a, b, adivinado = al.cambios[0]
+        return _Origen(
+            nombre,
+            clase,
+            original,
+            tokens,
+            po,
+            j,
+            palabras,
+            norm,
+            i,
+            (a, b, adivinado),
+            len(al.cambios) - 1,
+        )
+    # 2) Una copia larga a la que le cambiaron el final.
+    k = _cuanto_coincide(norm, corpus)
+    coincide = " ".join(norm[:k])
+    if (
+        k >= len(norm)
+        or k < _PALABRAS_DE_UNA_COPIA_LARGA
+        or len(coincide) < _MIN_LETRAS_QUE_COINCIDEN
+    ):
+        return None
+    lugares: list[tuple[str, str, str, list, list[str], int]] = []
+    for nombre, clase, original in fuentes():
+        tokens, po = _preparado(original)
+        if len(po) != len(tokens):
+            continue
+        relleno = f" {' '.join(po)} "
+        desde = 0
+        while (i := relleno.find(f" {coincide} ", desde)) >= 0:
+            desde = i + 1
+            lugares.append((nombre, clase, original, tokens, po, len(relleno[:i].split()) + k))
+    # Si está en varios textos y cada uno sigue distinto, no se sabe cuál copió.
+    if not lugares or len({" ".join(lugar[4][lugar[5] : lugar[5] + 3]) for lugar in lugares}) != 1:
+        return None
+    nombre, clase, original, tokens, po, j = next(
+        (lugar for lugar in lugares if preferida(lugar)), lugares[0]
+    )
+    return _Origen(nombre, clase, original, tokens, po, j, palabras, norm, k, None, 0)
+
+
+def _describir_el_cambio(o: _Origen, pedazo: str) -> str:
+    """El cambio de la cita frente al texto real, en palabras del auditor."""
+    clase = o.clase
+    mayusculas = not any(c.islower() for c in pedazo)
+    # Si se aparta en medio de una cifra, se muestra la cifra entera.
+    k = _al_comienzo_de_la_cifra(pedazo, o.palabras, o.k)
+    d = o.k - k
+    j = o.j - d
+
+    def del_texto(a: int, b: int) -> str:
+        t = _recorte(o.original, o.tokens, a, b)
+        return t.upper() if mayusculas else t
+
+    inicio_hasta = _al_comienzo_de_la_cifra(pedazo, o.palabras, max(0, k - 8))
+    hasta = ("…" if inicio_hasta > 0 else "") + _recorte(
+        pedazo, o.palabras, inicio_hasta, k, cifra_entera=False
+    )
+    if o.cambio:
+        a, b, adivinado = o.cambio[0] + d, o.cambio[1] + d, o.cambio[2]
+        escrito = _recorte(pedazo, o.palabras, k, k + a)
+        if adivinado and not (a == b == 1 + d):
+            # No se sabe qué palabras del texto real reemplaza: solo se dice
+            # cuáles no están (2.ª ronda: «LOS PRESTADORES» donde dice «LAS
+            # ENTIDADES RESPONSABLES DEL PAGO» salía «donde dice DEL PAGO»).
+            que = f"«{escrito}» no está así en {clase}"
+        elif a and b:
+            que = f"el escrito dice «{escrito}» donde {clase} dice «{del_texto(j, j + b)}»"
+        elif b:
+            que = f"al escrito le falta «{del_texto(j, j + b)}»"
+        else:
+            que = f"el escrito agrega «{escrito}», que no está en {clase}"
+        donde = "al comienzo, " if k == 0 else f"después de «{hasta}», "
+        mas = (
+            f" Y hay {o.otros_cambios} cambio{'s' if o.otros_cambios > 1 else ''} más."
+            if o.otros_cambios
+            else ""
+        )
+        return f"{donde}{que}.{mas}"
+    n, npo = len(o.norm), len(o.po)
+    escrito = _recorte(pedazo, o.palabras, k, min(k + 8, n)) + ("…" if k + 8 < n else "")
+    real = del_texto(j, min(j + 8, npo)) + ("…" if j + 8 < npo else "") if j < npo else ""
+    return f"coincide hasta «{hasta}»; de ahí en adelante el escrito dice «{escrito}»" + (
+        f" y {clase} dice «{real}»." if real else f", pero en {clase} el texto termina ahí."
+    )
+
+
+def _donde_se_aparta_la_cita(
+    pedazo: str, corpus: str, fuentes, prefiere_contrato: bool = False
+) -> Optional[str]:
+    """Dónde se aparta la cita del texto real que copia, y qué dice ahí ese texto.
+
+    07-10-2026 (segunda repetición de las glosas grabadas). El aviso decía
+    «puede ser una cita inventada» también de las citas casi literales: el
+    art. 87 del Decreto 2423 con «UNA» donde la norma dice «ALGUNA», la
+    cláusula segunda del Dispensario sin la palabra «LEGALES». El auditor
+    tenía que ir a buscar la norma para saber qué cambiar. Sin origen claro
+    (`_origen_de_la_cita`), None: queda el aviso de cita inventada.
+    """
+    o = _origen_de_la_cita(pedazo, corpus, fuentes, prefiere_contrato)
+    if o is None:
+        return None
+    if o.cambio:
+        return (
+            f"La cita copia {o.nombre}, pero no al pie de la letra: "
+            f"{_describir_el_cambio(o, pedazo)} Una cita entre comillas se copia igual; así "
+            "radicada, la entidad compara con el texto y desestima la defensa."
+        )
+    return (
+        f"La cita {_describir_el_cambio(o, pedazo).replace('coincide hasta', 'coincide con ' + o.nombre + ' hasta', 1)}"
+        " Así radicada, la entidad compara con el texto y desestima la defensa."
+    )
+
+
+def _desde_donde_no_esta(pedazo: str, corpus: str) -> str:
+    """Qué parte del trozo no está en la norma ni en el contrato, para el aviso.
+
+    Revisión adversarial del 07-10-2026: el aviso de respaldo mostraba las
+    últimas 160 letras del trozo y decía que no estaban en la norma, cuando
+    muchas veces sí estaban —el cambio estaba al comienzo— y además partía
+    números («122 DE 2007» por «LEY 1122 DE 2007»). Ahora dice desde dónde.
+    """
+    palabras = list(_PALABRA.finditer(pedazo))
+    if not palabras:
+        return f"«{' '.join(pedazo.split())[:160]}» no está así en ese texto"
+    norm = [_normalizar(m.group(0)) for m in palabras]
+    k = _al_comienzo_de_la_cifra(pedazo, palabras, _cuanto_coincide(norm, corpus))
+    fin = min(k + 12, len(palabras))
+    desde = _recorte(pedazo, palabras, k, fin) + ("…" if fin < len(palabras) else "")
+    if 3 <= k < len(palabras):
+        hasta = _recorte(pedazo, palabras, max(0, k - 6), k, cifra_entera=False)
+        return (
+            f"coincide con el texto real solo hasta «…{hasta}»; desde «{desde}» ya no está "
+            "así en ese texto"
+        )
+    fin = min(12, len(palabras))
+    return (
+        f"«{_recorte(pedazo, palabras, 0, fin)}{'…' if fin < len(palabras) else ''}» "
+        "no está así en ese texto"
+    )
 
 
 # «CUPS 348240», «código CUPS: 871121», «CUPS890201». Se piden 6 dígitos, que
@@ -615,7 +2154,7 @@ _FORMA_CUM = re.compile(r"^\d{4,9}-\d{1,3}$")
 _FORMA_CUPS = re.compile(r"^[0-9A-Z]{6}(?:[A-Z]\d{0,2}|-\d{2})?$", re.IGNORECASE)
 
 
-def _verificar_cups(texto: str, issues: list[dict]) -> None:
+def _verificar_cups(texto: str, issues: list[dict], evidencia: Optional[str] = None) -> None:
     """Marca los CUPS que el dictamen cita y no existen en el catálogo.
 
     Caso real 19-08-2026, factura HUS468334: el dictamen decía «Servicio
@@ -627,17 +2166,30 @@ def _verificar_cups(texto: str, issues: list[dict]) -> None:
     Un CUPS es de lo primero que la EPS cruza contra su sistema. Uno inventado
     en un documento radicado tumba la defensa entera, aunque el argumento
     jurídico sea correcto.
+
+    13-10-2026 (batería 9c39ebc3, N12-2): el CUPS que la entidad escribió en
+    el renglón de su propia glosa existe para ella, aunque la tabla del motor
+    no lo traiga (el 895100). `evidencia` trae el texto de la glosa; de ahí sale
+    ese código, y solo ese (`cups_que_escribio_la_entidad`).
     """
     try:
         from app.services.cups_soat_service import buscar_cups, descripcion_cups
     except Exception:  # pragma: no cover - sin catálogo no se inventa un fallo
         return
+    try:
+        from app.utils.parsers_glosa import cups_que_escribio_la_entidad
+
+        del_renglon = cups_que_escribio_la_entidad(evidencia or "")
+    except Exception:  # pragma: no cover - sin el renglón, se revisa como siempre
+        del_renglon = ""
 
     revisados: set[str] = set()
     for cups in PAT_CUPS.findall(texto or ""):
         if cups in revisados:
             continue
         revisados.add(cups)
+        if del_renglon and cups.upper() == del_renglon:
+            continue
         try:
             existe = bool(descripcion_cups(cups)) or bool(buscar_cups(cups, limite=1))
         except Exception:  # pragma: no cover
@@ -942,6 +2494,19 @@ def _verificar_afirmaciones_documentales(
     except Exception:  # pragma: no cover - sin el extractor no se inventa un fallo
         return
 
+    # 13-10-2026 (batería 9c39ebc3, BB-4): si la glosa ya nombra el documento que
+    # falta, la sugerencia no pide que la entidad lo precise. Va al segundo
+    # intento de la IA, y la orden no puede volver a entrar por aquí. Sin soporte
+    # leído, lo que se tuvo a la vista (`evidencia`) es el texto de la glosa.
+    # Solo se pregunta cuando hay hallazgo: con soportes leídos no lo hay.
+    def _ya_lo_preciso() -> bool:
+        try:
+            from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
+
+            return bool(documento_que_ya_preciso(evidencia or ""))
+        except Exception:  # noqa: BLE001 — sin saberlo, la sugerencia de siempre
+            return False
+
     # 01-10-2026 (aprobado por Yesid): la lista de documentos que la factura
     # «incorpora» (la plantilla SO-G02), sin un solo soporte leído. Antes solo
     # salía de casualidad, por la palabra «REGISTRO» del renglón (VII).
@@ -960,8 +2525,14 @@ def _verificar_afirmaciones_documentales(
                 ),
                 "sugerencia": (
                     "Diga lo que el hospital sí puede probar —la validación del Ministerio "
-                    "(CUV) acredita la recepción del expediente— y exija a la entidad que "
-                    "precise qué documento y qué folio echa de menos."
+                    "(CUV) acredita la recepción del expediente— y "
+                    + (
+                        "ofrezca por su nombre el documento que la entidad echa de menos: "
+                        "ella ya lo precisó."
+                        if _ya_lo_preciso()
+                        else "exija a la entidad que precise qué documento y qué folio echa "
+                        "de menos."
+                    )
                 ),
             }
         )
@@ -971,6 +2542,38 @@ def _verificar_afirmaciones_documentales(
         return
 
     plural = len(afirmaciones) > 1
+    # 13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el
+    # RIPS»). Si lo que se afirma es lo que dice el RIPS, el aviso lo nombra a él
+    # y no a la historia clínica, y la salida es la aprobada el 30-09: ofrecerlo
+    # sin decir qué contiene. `documento` le dice lo mismo al segundo intento.
+    try:
+        from app.services.extractor_folios import solo_afirma_lo_que_dice_el_rips
+
+        del_rips = solo_afirma_lo_que_dice_el_rips(texto or "", evidencia)
+    except Exception:  # noqa: BLE001 — sin saberlo, el aviso de siempre
+        del_rips = False
+    if del_rips:
+        issues.append(
+            {
+                "tipo": "AFIRMACION_SIN_SOPORTE",
+                "severidad": "ALTA",
+                "cita": afirmaciones[0][:160],
+                "documento": "rips",
+                "detalle": (
+                    "El dictamen afirma lo que dice el RIPS —su estructura, sus campos o lo "
+                    "que registra—, pero en este análisis NO se leyó ningún soporte: el RIPS no "
+                    "le llegó a la IA. El hospital estaría certificando ante la entidad el "
+                    "contenido de un archivo que nadie abrió"
+                    + (f" ({len(afirmaciones)} frases)." if plural else ".")
+                ),
+                "sugerencia": (
+                    "Adjunte el RIPS y vuelva a analizar —así la afirmación queda "
+                    "respaldada—, o redacte sin afirmar su contenido: ofrezca el RIPS de la "
+                    "factura para que la entidad lo verifique, sin decir qué dice."
+                ),
+            }
+        )
+        return
     issues.append(
         {
             "tipo": "AFIRMACION_SIN_SOPORTE",
@@ -984,8 +2587,14 @@ def _verificar_afirmaciones_documentales(
             ),
             "sugerencia": (
                 "Adjunte el soporte y vuelva a analizar —así la afirmación queda "
-                "respaldada—, o redacte sin afirmar contenido: pida a la EPS que "
-                "precise qué echa de menos y ofrezca el documento, sin decir qué dice."
+                "respaldada—, o redacte sin afirmar contenido: "
+                + (
+                    "ofrezca por su nombre el documento que la entidad echa de menos (ella "
+                    "ya lo precisó), sin decir qué dice."
+                    if _ya_lo_preciso()
+                    else "pida a la EPS que precise qué echa de menos y ofrezca el documento, "
+                    "sin decir qué dice."
+                )
             ),
         }
     )
@@ -1056,9 +2665,12 @@ def _verificar_documentos_no_recibidos(
 #
 # (nombre para el auditor, cómo se nombra en el dictamen, huella en el texto real)
 DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
+    # 13-10-2026 (batería 9c39ebc3, N18-2): «ARTÍCULO 57 DE LA LEY 1438 DE 2011,
+    # QUE REGULA EL TRÁMITE DE GLOSAS Y LA CARGA PROBATORIA» es lo mismo dicho
+    # con otra palabra.
     (
         "la carga de la prueba",
-        r"CARGA\s+DE\s+LA\s+PRUEBA|INVERSI[ÓO]N\s+DE\s+LA\s+CARGA",
+        r"CARGA\s+DE\s+LA\s+PRUEBA|INVERSI[ÓO]N\s+DE\s+LA\s+CARGA|CARGA\s+PROBATORIA",
         r"carga de la prueba|probatori|onus probandi",
     ),
     (
@@ -1122,11 +2734,14 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
     # paso no es decir que el artículo las regula: «no exigir documentos no
     # previstos en el manual único de glosas» (#2694) ya tiene su tema, y «los
     # soportes de las facturas para evitar glosas» no le atribuye eso.
+    #
+    # 13-10-2026 (batería 9c39ebc3): también «LOS TRÁMITES DE GLOSA» (N08-2) y
+    # «LOS PLAZOS … EN GLOSAS» (N12-1). Las dos le atribuían el trámite al 56.
     (
         "el trámite de las glosas",
-        r"^\s*(?:(?:EL|LA|LOS|LAS)\s+)?(?:TR[ÁA]MITE|PROCEDIMIENTOS?|PRESENTACI[ÓO]N|"
+        r"^\s*(?:(?:EL|LA|LOS|LAS)\s+)?(?:TR[ÁA]MITES?|PROCEDIMIENTOS?|PRESENTACI[ÓO]N|"
         r"FORMULACI[ÓO]N|RESPUESTAS?|PLAZOS?|T[ÉE]RMINOS?|MANUAL|CAUSALES?|LEVANTAMIENTO|"
-        r"RATIFICACI[ÓO]N)\b[^,;]{0,80}?\b(?:DE|PARA|A)\s+(?:LAS?\s+)?GLOSAS?\b",
+        r"RATIFICACI[ÓO]N)\b[^,;]{0,80}?\b(?:DE|PARA|A|EN)\s+(?:LAS?\s+)?GLOSAS?\b",
         r"glosa",
     ),
 )
@@ -1138,12 +2753,19 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
 # Mismo tipo de agujero que el del conector comido: la defensa existía y una
 # palabra de menos la dejaba pasar. Se agregan los verbos que aparecieron en
 # los dictámenes reales (IMPONE, FIJA, OTORGA, EXIGE, OBLIGA...).
+#
+# 13-10-2026 (batería 9c39ebc3): el mismo agujero, con otros verbos. N19-3
+# escribió «DECRETO 4747 DE 2007 ARTÍCULO 22, QUE PROHÍBE… EXIGIR SOPORTES
+# ADICIONALES» (eso lo dice el 21), N18-2 «ARTÍCULO 57…, QUE REGULA… LA CARGA
+# PROBATORIA», N08-2 y N13-2 «ARTÍCULO 56, QUE REGLAMENTA EL TRÁMITE DE GLOSAS».
+# Ninguno tuvo aviso. Solo marca: no reescribe nada.
 _VERBOS_DE_ATRIBUCION = (
     r"ESTABLECE|ESTABLECEN|DISPONE|DISPONEN|SEÑALA|SENALA|CONSAGRA|INDICA|"
     r"IMPONE|IMPONEN|FIJA|FIJAN|OTORGA|OTORGAN|EXIGE|EXIGEN|OBLIGA|OBLIGAN|"
     r"GARANTIZA|GARANTIZAN|FACULTA|AUTORIZA|RECONOCE|ATRIBUYE|CONFIERE|"
     r"PRECEPT[ÚU]A|PREV[ÉE]|CONTEMPLA|ORDENA|DETERMINA|ESTIPULA|REZA|"
-    r"PRESCRIBE|CONFORME\s+AL\s+CUAL|SEG[ÚU]N\s+EL\s+CUAL"
+    r"PRESCRIBE|CONFORME\s+AL\s+CUAL|SEG[ÚU]N\s+EL\s+CUAL|"
+    r"PROH[ÍI]BEN?|REGLAMENTAN?|REGULAN?|REAFIRMAN?"
 )
 
 _NORMAS_CITABLES = r"LEY|DECRETO|RESOLUCI[ÓO]N|CIRCULAR|ACUERDO"
@@ -1258,6 +2880,26 @@ def _lo_que_se_le_atribuye(contenido: str) -> str:
     return despues_del_inciso or " ".join(p for p in partes[1:] if p).strip()
 
 
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R2-04). «LEY 1438 DE
+# 2011, ARTÍCULOS 56 Y 57, QUE REGULAN EL TRÁMITE DE LAS GLOSAS» le atribuye el
+# tema a los dos artículos juntos, y el 57 sí lo trata; la red acusaba al 56 solo
+# (con «ESTABLECEN» ya pasaba antes de los verbos del 13-10). Si entre el artículo
+# y el verbo se nombra otro artículo («Y 57», «Y EL ARTÍCULO 57»), el tema se
+# busca en todos los citados juntos. Si ese otro es de otra norma, no hay con qué
+# comparar y no se acusa. Solo marca: no reescribe nada.
+_RE_LISTA_DE_ARTICULOS = re.compile(r"^\s*((?:(?:,|\bY\b|\bE\b)\s*\d{1,4}\b\s*)+)", re.IGNORECASE)
+_RE_OTRO_ARTICULO = re.compile(r"\b(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})\b", re.IGNORECASE)
+_RE_OTRA_NORMA = re.compile(r"\b(?:" + _NORMAS_CITABLES + r")\b", re.IGNORECASE)
+
+
+def _otros_articulos_citados(entre: str) -> list[str]:
+    """Los artículos que se citan junto con el primero, en lo que va de él (o de
+    la norma, si el artículo va primero) al verbo."""
+    lista = _RE_LISTA_DE_ARTICULOS.match(entre or "")
+    otros = re.findall(r"\d{1,4}", lista.group(1)) if lista else []
+    return otros + _RE_OTRO_ARTICULO.findall(entre or "")
+
+
 def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int:
     """Revisa que lo que el dictamen le atribuye a un artículo sea suyo.
 
@@ -1266,23 +2908,33 @@ def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int
     """
     revisadas = 0
     vistas: set[str] = set()
-    candidatas: list[tuple[str, str, str, str, str]] = []
+    candidatas: list[tuple[str, str, str, str, str, str]] = []
+    # Lo que va del artículo (o del año de la norma, si el artículo va primero)
+    # al verbo: ahí se nombran los demás artículos citados juntos (R2-04).
     for m in PAT_ATRIBUCION_ART_PRIMERO.finditer(texto):
         art, tipo, numero, anio, contenido = m.groups()
-        candidatas.append((art, tipo, numero, anio, contenido))
+        candidatas.append((art, tipo, numero, anio, contenido, texto[m.end(4) : m.start(5)]))
     for m in PAT_ATRIBUCION_NORMA_PRIMERO.finditer(texto):
         tipo, numero, anio, art, contenido = m.groups()
-        candidatas.append((art, tipo, numero, anio, contenido))
+        candidatas.append((art, tipo, numero, anio, contenido, texto[m.end(4) : m.start(5)]))
     for m in PAT_ATRIBUCION_NORMA_ART_PEGADO.finditer(texto):
         tipo, numero, anio, art, contenido = m.groups()
-        candidatas.append((art, tipo, numero, anio, contenido))
+        candidatas.append((art, tipo, numero, anio, contenido, texto[m.end(4) : m.start(5)]))
 
-    for art, tipo, numero, anio, contenido in candidatas:
+    for art, tipo, numero, anio, contenido, entre in candidatas:
         if len(anio) == 2:
             anio = "20" + anio if int(anio) < 50 else "19" + anio
         real = _texto_real_del_articulo(tipo, numero, anio, art, normas)
         if real is None:
             continue  # sin texto real no hay con qué comparar: otras redes lo miran
+        otros = [a for a in _otros_articulos_citados(entre) if a != art]
+        if otros:
+            if _RE_OTRA_NORMA.search(entre):
+                continue  # citado junto con otra norma: no hay con qué comparar
+            reales = [_texto_real_del_articulo(tipo, numero, anio, a, normas) for a in otros]
+            if any(r is None for r in reales):
+                continue
+            real = " ".join([real, *reales])
         revisadas += 1
         real_norm = _normalizar(real)
         atribuido = _lo_que_se_le_atribuye(contenido)
@@ -1400,6 +3052,14 @@ def verificar_citas(
         }
 
     texto = _quitar_html(dictamen_html)
+    # La norma derogada se mira en el escrito, sin la tabla de soportes del
+    # motor (13-10-2026, DER-3: ver `_MARCA_DE_LA_TABLA_DE_SOPORTES`). Los
+    # tramos quedan en blanco, así las posiciones siguen siendo las de `texto`.
+    _tabla_de_soportes = _tramos_de_la_tabla_de_soportes(texto)
+    _escrito = _en_blanco(texto, _tabla_de_soportes)
+    _escrito_sin_la_regla = _en_blanco(
+        _escrito, [r.span() for r in _REGLA_DE_LA_FECHA.finditer(_escrito)]
+    )
 
     # 1. Verificar Resoluciones / Decretos / Leyes / Acuerdos / Circulares
     for pat, tipo_label in (
@@ -1455,15 +3115,11 @@ def verificar_citas(
                     # se prestó mientras la norma regía, citarla puede ser lo
                     # correcto. Quien sabe la fecha del servicio es el gestor,
                     # así que se le avisa y él decide.
-                    _nota = (normas[clave].get("derogada_por") or "").strip()
-                    # 25-08-2026: si el propio dictamen ya dice cuál norma la
-                    # reemplazó y desde cuándo, el aviso sobra. En el lote de
-                    # recepción del día salieron 21 avisos por la Res. 2275 de
-                    # 2023 — y el gestor que ve 21 avisos de algo que el texto
-                    # ya explica deja de leerlos todos. Se exige que el
-                    # dictamen nombre la sucesora, no solo que hable de fechas.
-                    if _nota and _norma_sucesora_ya_nombrada(_nota, texto):
+                    # 13-10-2026 (DER-3): la que nombra la tabla de soportes la
+                    # escribió el motor, con su regla de fecha al lado.
+                    if any(a <= m.start() < b for a, b in _tabla_de_soportes):
                         continue
+                    _nota = (normas[clave].get("derogada_por") or "").strip()
                     # 05-10-2026 (GL-4917 y GL-4918, HUS0000549506; aprobado
                     # por Yesid: «NO LISTO para radicar»). El escrito fundó la
                     # cobertura en la Res. 2641 de 2024, derogada desde el
@@ -1474,10 +3130,25 @@ def verificar_citas(
                     # hay duda que dejarle al gestor.
                     _desde = _como_fecha(normas[clave].get("derogada_desde"))
                     _primer_dia = _como_fecha(primer_dia_del_servicio)
+                    _ya_no_regia = bool(_desde and _primer_dia and _primer_dia >= _desde)
+                    # 13-10-2026 (DER-3): con la atención desde la derogatoria,
+                    # el paréntesis «(VIGENTE PARA SERVICIOS ANTERIORES AL …)»
+                    # no explica la cita ni la rebate: dice que la norma no rige
+                    # para este servicio. Sin fecha, o con una anterior, sí la
+                    # explica, como antes.
+                    _leido = _escrito_sin_la_regla if _ya_no_regia else _escrito
+                    # 25-08-2026: si el propio dictamen ya dice cuál norma la
+                    # reemplazó y desde cuándo, el aviso sobra. En el lote de
+                    # recepción del día salieron 21 avisos por la Res. 2275 de
+                    # 2023 — y el gestor que ve 21 avisos de algo que el texto
+                    # ya explica deja de leerlos todos. Se exige que el
+                    # dictamen nombre la sucesora, no solo que hable de fechas.
+                    if _nota and _norma_sucesora_ya_nombrada(_nota, _leido):
+                        continue
                     _la_rebate = bool(
-                        _LA_DA_POR_NO_VIGENTE.search(_oracion_de(texto, m.start(), m.end()))
+                        _LA_DA_POR_NO_VIGENTE.search(_oracion_de(_leido, m.start(), m.end()))
                     )
-                    if _desde and _primer_dia and _primer_dia >= _desde and not _la_rebate:
+                    if _ya_no_regia and not _la_rebate:
                         issues.append(
                             {
                                 "tipo": "NORMA_DEROGADA",
@@ -1680,34 +3351,50 @@ def verificar_citas(
     citas_literales += [
         c for c in PAT_CITA_AUTOATRIBUIDA.findall(texto) if c not in citas_literales
     ]
-    # Las de la forma nueva se anotan aparte (revisión del 30-09): su aviso
+    # Las de las formas nuevas se anotan aparte (revisión del 30-09): su aviso
     # lleva `forma`, y la red que quita comillas no lo usa para reescribir
-    # otras citas que empiecen igual.
-    referidas_detras: set[int] = set()
-    referidas_delante: set[int] = set()
+    # otras citas que empiecen igual. `formas` dice, por posición, de cuál es.
+    formas: dict[int, str] = {}
+    _leido = _normalizar(evidencia) if evidencia is not None else ""
     if evidencia is not None:
         _de_otras = {_normalizar(c) for c in citas_literales}
-        _leido = _normalizar(evidencia)
-        _de_detras: set[str] = set()
-        for c in PAT_CITA_REFERIDA_DETRAS.findall(texto):
-            c = c.strip()
-            cn = _normalizar(c)
-            # Ya la contó otra red, o es transcripción de la glosa o los soportes.
-            if not cn or cn in _de_otras or _esta_en_lo_leido(c, _leido):
-                continue
-            # Repetida, se cuenta cada vez: el aviso sale uno, con `veces`.
-            referidas_detras.add(len(citas_literales))
-            citas_literales.append(c)
-            _de_detras.add(cn)
-        # La de la referencia delante (05-10-2026), igual; sin volver a contar
-        # la que ya contó la forma de la referencia detrás.
-        for c in PAT_CITA_REFERIDA_DELANTE.findall(texto):
-            c = c.strip()
-            cn = _normalizar(c)
-            if not cn or cn in _de_otras or cn in _de_detras or _esta_en_lo_leido(c, _leido):
-                continue
-            referidas_delante.add(len(citas_literales))
-            citas_literales.append(c)
+        _ya_contadas: set[str] = set()
+        for forma, patron in (
+            ("referencia_detras", PAT_CITA_REFERIDA_DETRAS),
+            # La de la referencia delante (05-10-2026), igual; sin volver a
+            # contar la que ya contó la forma de la referencia detrás.
+            ("referencia_delante", PAT_CITA_REFERIDA_DELANTE),
+            # La cláusula que se nombra sin «LA» y la que «SE LEE» (07-10-2026).
+            ("clausula_sin_articulo", PAT_CITA_CLAUSULA_SIN_ARTICULO),
+            ("se_lee", PAT_CITA_QUE_SE_LEE),
+            # Toda cita que abre en una oración que nombra una cláusula, con
+            # cualquier comilla y de cualquier largo (07-10-2026, revisión
+            # adversarial: «SEGÚN LA CLÁUSULA OCTAVA, “…”», «Y AGREGA “…”»).
+            ("clausula_transcrita", None),
+        ):
+            # Una sola palabra entre comillas («PLAZOS», «IPS») es un término,
+            # no una transcripción (3.ª ronda: ahora se emparejan las cortas).
+            encontradas = (
+                patron.findall(texto)
+                if patron is not None
+                else [
+                    c.contenido
+                    for c, _antes in citas_de_clausula(texto)
+                    if len(_normalizar(c.contenido).split()) >= 2
+                ]
+            )
+            for c in encontradas:
+                c = c.strip()
+                cn = _normalizar(c)
+                # Ya la contó otra red, o es transcripción de la glosa o los soportes.
+                if not cn or cn in _de_otras or cn in _ya_contadas or _esta_en_lo_leido(c, _leido):
+                    continue
+                # Repetida, se cuenta cada vez: el aviso sale uno, con `veces`.
+                formas[len(citas_literales)] = forma
+                citas_literales.append(c)
+            _ya_contadas |= {
+                _normalizar(citas_literales[i]) for i, f in formas.items() if f == forma
+            }
     if citas_literales:
         # Construir corpus completo de TODOS los textos normativos para búsqueda
         corpus_normas = " ".join(
@@ -1739,6 +3426,30 @@ def verificar_citas(
             )
         except Exception:  # noqa: BLE001 — sin el anexo se verifica como antes
             pass
+        # Los textos originales, con su nombre: solo se arman si alguna cita no
+        # está, para que el aviso diga dónde se aparta (`_donde_se_aparta`).
+        _fuentes_armadas: list[list[tuple[str, str, str]]] = []
+
+        def _fuentes() -> list[tuple[str, str, str]]:
+            if not _fuentes_armadas:
+                _fuentes_armadas.append(_fuentes_del_corpus(normas, eps))
+            return _fuentes_armadas[0]
+
+        # Las citas que la oración atribuye a una cláusula («LA CLÁUSULA QUINTA
+        # ESTABLECE: «…»»): si su texto es también el de una ley, el aviso
+        # nombra la cláusula.
+        _antes_de_la_cita: dict[str, str] = {}
+        for c, _antes in citas_de_clausula(texto):
+            if len(_normalizar(c.contenido).split()) >= 2:
+                _antes_de_la_cita.setdefault(_normalizar(c.contenido.strip()), _antes)
+        _citas_de_clausula = set(_antes_de_la_cita)
+        _clausulas_leidas: list[list[Clausula]] = []
+
+        def _clausulas_de_la_base() -> list[Clausula]:
+            if not _clausulas_leidas:
+                _clausulas_leidas.append(textos_de_las_clausulas(eps) if eps else [])
+            return _clausulas_leidas[0]
+
         for _n_cita, cita in enumerate(citas_literales):
             total_citas += 1
             cita_norm = _normalizar(cita)
@@ -1778,41 +3489,150 @@ def verificar_citas(
             # el texto sin esa referencia. Se busca sin ella. La paráfrasis
             # («ARTÍCULO 56 DE LA LEY 1438 ESTABLECE QUE LA IPS TIENE…») queda
             # igual de falsa sin la referencia.
-            cita_norm = _normalizar(_PREFIJO_DE_REFERENCIA.sub("", cita, count=1)) or cita_norm
-            # Tomamos un fragmento mid de 30 chars como "huella" para buscar
-            if len(cita_norm) < 30:
+            #
+            # 07-10-2026 (segunda repetición de las glosas grabadas) — Y LA
+            # HUELLA NO CRUZA LOS PUNTOS SUSPENSIVOS. Se tomaba sobre la cita
+            # entera, y «LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA… SU
+            # PRESTACIÓN NO REQUIERE CONTRATO NI ORDEN PREVIA» juntaba dos trozos
+            # del art. 168 que en la ley no van seguidos: salía como inventada
+            # (#275 y #285), y desde el #912 eso deja el escrito NO LISTO. Ahora
+            # cada trozo se busca por su lado.
+            #
+            # 07-10-2026 (revisión adversarial): el encabezado de la cláusula
+            # que la IA copia dentro de las comillas («CLÁUSULA OCTAVA, NUMERAL
+            # 3: EL NO CUMPLIMIENTO…») no está en la base cuando la base guarda
+            # el texto sin él. Si es el de una cláusula de esta entidad, se busca
+            # sin él; uno que no corresponde a ninguna se queda y cuenta.
+            cuerpo = cita
+            _es_de_clausula = (
+                formas.get(_n_cita) in ("clausula_transcrita", "clausula_sin_articulo")
+                or bool(_EMPIEZA_CON_CLAUSULA.match(cita))
+                or _normalizar(cita) in _citas_de_clausula
+            )
+            if _EMPIEZA_CON_CLAUSULA.match(cita):
+                try:
+                    for _clausula in _clausulas_de_la_base():
+                        _estado, _sin = _sin_encabezado(cita, _clausula)
+                        if _estado == "esta":
+                            cuerpo = _sin
+                            break
+                except Exception as _e_enc:  # noqa: BLE001 — se compara la cita entera
+                    logger.debug("[CITAS] encabezado de cláusula no leído: %s", _e_enc)
+                    cuerpo = cita
+            # El nombre de una cláusula de la base entre comillas («ACUERDO
+            # TARIFARIO 2025», «OCTAVA, NUMERAL 3»), como lo pide el prompt, no
+            # es una transcripción (3.ª ronda).
+            if _es_de_clausula:
+                try:
+                    if es_identificador_de_clausula(cita, _clausulas_de_la_base()):
+                        continue
+                except Exception as _e_id:  # noqa: BLE001 — se revisa como cita
+                    logger.debug("[CITAS] identificador de cláusula no leído: %s", _e_id)
+            pedazos = _pedazos_de_la_cita(cuerpo)
+            # Tomamos un fragmento mid de 30 chars como "huella" para buscar.
+            # El largo es el de la cita entera, antes de quitarle la referencia
+            # o el encabezado (2.ª ronda de la revisión adversarial: «LEY 1438 DE
+            # 2011, ARTÍCULO 57: LA GLOSA TARDÍA ES NULA» quedaba corta y nadie la
+            # revisaba). La cita de una cláusula se revisa aunque sea corta.
+            if len(cita_norm) < 30 and not (
+                _es_de_clausula and evidencia is not None and len(cita_norm.split()) >= 2
+            ):
                 continue
-            mid = cita_norm[10 : min(len(cita_norm) - 10, 80)]
-            if mid and mid not in corpus_normalizado:
-                # Probamos también con los primeros 60 chars
-                inicio = cita_norm[:60]
-                if inicio not in corpus_normalizado:
+            fuera = _pedazo_que_no_esta(pedazos, corpus_normalizado, entera=False)
+            if fuera is not None:
+                donde = _donde_se_aparta(
+                    fuera, corpus_normalizado, _fuentes, prefiere_contrato=_es_de_clausula
+                )
+                issues.append(
+                    {
+                        "tipo": "CITA_LITERAL_FALSA",
+                        "severidad": "ALTA",
+                        "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
+                        "detalle": donde
+                        or (
+                            "Este texto entrecomillado no se encuentra literalmente en el "
+                            "corpus normativo ni en las cláusulas reales del contrato cargadas"
+                            + (
+                                f": «{' '.join(fuera.split())[:160]}» no está en ellos"
+                                if len(pedazos) > 1
+                                else ""
+                            )
+                            + ". Puede ser una cita inventada por la IA."
+                        ),
+                        "sugerencia": (
+                            "Copie el texto tal como está en la norma o el contrato (puede "
+                            "recortarlo con «…»), o quite las comillas si quería parafrasear."
+                            if donde
+                            else "Reemplaza el texto entre comillas por una cita literal de una "
+                            "norma o cláusula real, o quita las comillas si solo querías parafrasear."
+                        ),
+                        **({"forma": formas[_n_cita]} if _n_cita in formas else {}),
+                    }
+                )
+                continue
+            # 07-10-2026 (batería nueva del 06-10) — LA CITA SE COMPARA ENTERA.
+            # Hasta aquí solo se miraba el comienzo (los primeros 60 caracteres y
+            # un pedazo del medio). N13-1 citaba el art. 5 de la Res. 2284 así:
+            # «DE CONFORMIDAD CON LO ESTABLECIDO EN EL ARTÍCULO 2.5.3.4.3.3 DEL
+            # DECRETO NÚMERO 780 DE 2016, LAS ENTIDADES RESPONSABLES DE PAGO NO
+            # PODRÁN EXIGIR DOCUMENTACIÓN ADICIONAL NO PREVISTA EN EL MANUAL
+            # ÚNICO»: el comienzo es el texto real y el final es inventado. Se
+            # compara cada pedazo entre puntos suspensivos; lo que viene de la
+            # glosa o los soportes no cuenta. Solo en la revisión final, con la
+            # evidencia, y sin que ninguna red la reescriba (ver arriba).
+            if evidencia is None:
+                continue
+            fuera = _pedazo_que_no_esta(pedazos, corpus_normalizado, _leido, entera=True)
+            if fuera is None:
+                # 3.ª ronda: las palabras están, pero la cifra no es la misma
+                # («SOAT + 3%» donde dice «SOAT – 3%», «$3.235.050» donde dice
+                # «$3.235.050.000»), o los «…» se saltan un «NO» del texto.
+                distinto = _cifras_o_negacion_distintas(pedazos, _fuentes, evidencia)
+                if not distinto and _es_de_clausula:
+                    distinto = _de_otra_clausula(
+                        cita, _antes_de_la_cita.get(cita_norm), _clausulas_de_la_base
+                    )
+                if distinto:
                     issues.append(
                         {
                             "tipo": "CITA_LITERAL_FALSA",
                             "severidad": "ALTA",
                             "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
-                            "detalle": (
-                                "Este texto entrecomillado no se encuentra literalmente en el "
-                                "corpus normativo ni en las cláusulas reales del contrato cargadas. "
-                                "Puede ser una cita inventada por la IA."
-                            ),
+                            "detalle": distinto
+                            + ". Así radicada, la entidad compara con el texto real y "
+                            "desestima la defensa.",
                             "sugerencia": (
-                                "Reemplaza el texto entre comillas por una cita literal de una "
-                                "norma o cláusula real, o quita las comillas si solo querías parafrasear."
+                                "Copie el texto tal como está, con sus cifras y sin saltarse "
+                                "palabras que cambian el sentido, o quite las comillas."
                             ),
-                            **(
-                                {"forma": "referencia_detras"}
-                                if _n_cita in referidas_detras
-                                else {"forma": "referencia_delante"}
-                                if _n_cita in referidas_delante
-                                else {}
-                            ),
+                            "forma": "final_que_no_esta_en_la_norma",
                         }
                     )
+                continue
+            issues.append(
+                {
+                    "tipo": "CITA_LITERAL_FALSA",
+                    "severidad": "ALTA",
+                    "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
+                    "detalle": _donde_se_aparta(
+                        fuera, corpus_normalizado, _fuentes, prefiere_contrato=_es_de_clausula
+                    )
+                    or (
+                        "La cita no sigue igual que la norma o el contrato: "
+                        + _desde_donde_no_esta(fuera, corpus_normalizado)
+                        + ". Así radicada, la entidad compara con la norma y desestima la "
+                        "defensa."
+                    ),
+                    "sugerencia": (
+                        "Cite el texto tal como está en la norma o el contrato (puede "
+                        "recortarlo con «…»), o quite las comillas si quería parafrasear."
+                    ),
+                    "forma": "final_que_no_esta_en_la_norma",
+                }
+            )
 
     # 6. Códigos CUPS que no existen en el catálogo oficial.
-    _verificar_cups(texto, issues)
+    _verificar_cups(texto, issues, evidencia)
     total_citas += len(PAT_CUPS.findall(texto))
 
     # 7. Folios que el dictamen afirma y que no están en el expediente leído.

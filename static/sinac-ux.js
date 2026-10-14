@@ -361,6 +361,15 @@
     return n.toLocaleString('es-CO', { maximumFractionDigits: 0 });
   }
 
+  // Pesos con centavos, solo si los hay (13-10-2026: «Por conciliar» de la
+  // mesa). Redondear a pesos mostraría más de lo glosado.
+  function formatoNumeroCentavos(v) {
+    var n = Number(v);
+    if (v === null || v === undefined || v === '' || isNaN(n)) return '0';
+    if (Math.abs(n - Math.round(n)) <= 0.004) return formatoNumero(n);
+    return n.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
   function formatoFecha(v) {
     if (!v) return '—';
     var d = v instanceof Date ? v : new Date(v);
@@ -398,6 +407,7 @@
   window.SDS_FMT = {
     cop: formatoCOP,
     num: formatoNumero,
+    numCentavos: formatoNumeroCentavos,
     fecha: formatoFecha,
     fechaCorta: formatoFechaCorta,
   };

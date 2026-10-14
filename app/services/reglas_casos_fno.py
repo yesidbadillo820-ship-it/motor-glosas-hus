@@ -59,8 +59,17 @@ _RE_RUIDO_JUNK = re.compile(r"[#&*=~^]+")
 # escrito salía sin código. Se junta solo cuando va como código de la glosa:
 # seguido del guion o los dos puntos con que la entidad lo separa de la
 # descripción. «SE», «DE» o «IN» sueltos son palabras, y así no se tocan.
+#
+# 09-10-2026 (batería 1775d4c6, N13; también B13 y B15 desde el 30-09): «DE»
+# seguido de un AÑO sí se juntaba. «…RESOLUCION 3047 DE 2008: NO SE APORTA…»
+# quedaba «DE2008», el motor lo tomaba por una segunda causal, el papel decía
+# «CÓDIGOS GLOSA: SO0101, DE2008» y «responder manualmente», y la objeción que
+# venía después del año quedaba como «concepto SIN responder». Después de una
+# de esas cinco palabras, cuatro cifras que son un año (19xx, 20xx) son la
+# fecha de una norma; ninguna devolución del Manual Único lleva ese número.
 _RE_CODIGO_CON_ESPACIOS = re.compile(
-    r"\b(TA|SO|AU|CO|CL|PE|FA|IN|ME|SE|EX|DE)\s+(\d{2})\s*(\d{2})(?=\s*[-–:])"
+    r"\b(?:(TA|SO|AU|CO|CL|PE|FA)|(IN|ME|SE|EX|DE)(?!\s+(?:19|20)\d{2}\b))"
+    r"\s+(\d{2})\s*(\d{2})(?=\s*[-–:])"
 )
 
 
@@ -68,7 +77,8 @@ def limpiar_ruido_glosa(texto: str) -> str:
     """Quita separadores basura sin tocar lo que sí significa algo.
 
     Conserva: '|' (encabezado), '$', '%', '.', ',', '-', letras, dígitos,
-    un '/' suelto (fechas dd/mm/aaaa) y un ':' suelto (rótulos «VALOR:»).
+    un '/' suelto (fechas dd/mm/aaaa), un ':' suelto (rótulos «VALOR:») y el
+    tabulador, que separa las columnas de una fila pegada desde Excel.
     Colapsa: corridas de # & * = ~ ^, '//', ':::', '_' (unen campos), '$$$'.
 
     El caso que lo pidió (Caso K): `&&&GLOSA///FA0301_FACTURA#HUS...` extraía
@@ -82,8 +92,18 @@ def limpiar_ruido_glosa(texto: str) -> str:
     t = re.sub(r":{2,}", " ", t)
     t = re.sub(r"_+", " ", t)
     t = re.sub(r"\${2,}", "$", t)
-    t = re.sub(r"[ \t]{2,}", " ", t)
-    t = _RE_CODIGO_CON_ESPACIOS.sub(r"\1\2\3", t)
+    # 06-10-2026 (GL-4961 a GL-4965) — EL TABULADOR NO SE JUNTA CON LOS
+    # ESPACIOS. Excel copia la cifra con los espacios del formato de
+    # contabilidad: «…HEMATOLOGIA\t 175.400,00 \tSE GLOSA…». Esta línea decía
+    # `[ \t]{2,}` → « », así que «\t » y « \t» se volvían un espacio y la cifra
+    # quedaba pegada al texto de las columnas vecinas. El lector de filas de
+    # Excel (`GlosaService._extraer_valor`) busca la celda que es solo una
+    # cifra, ya no la encontraba, y las cinco glosas salieron «Objetado por la
+    # entidad: no se pudo leer» y «VALOR EN EL EXPEDIENTE». Ahora el tabulador
+    # se queda y solo se le quitan los espacios de los lados.
+    t = re.sub(r" *\t *", "\t", t)
+    t = re.sub(r" {2,}", " ", t)
+    t = _RE_CODIGO_CON_ESPACIOS.sub(lambda m: (m[1] or m[2]) + m[3] + m[4], t)
     return t
 
 

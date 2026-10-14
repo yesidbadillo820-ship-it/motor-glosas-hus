@@ -29,6 +29,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
+import unicodedata
 
 logger = logging.getLogger(__name__)
 
@@ -318,9 +320,252 @@ _REGLA_SIN_ADJUNTOS = (
     "el documento y exige que la entidad precise CUÁL echa de menos — probar la "
     "ausencia le toca a ella."
 )
+# 13-10-2026 (batería 9c39ebc3): cuando la glosa ya nombra el documento, la
+# misma salida que el aviso de expediente vacío (`aviso_de_expediente_vacio`):
+# se ofrece por su nombre, sin pedirle a la entidad que precise lo que precisó.
+_PIDE_QUE_PRECISE = (
+    "ofrece el documento y exige que la entidad precise CUÁL echa de menos — probar la "
+    "ausencia le toca a ella."
+)
 
 
-def contexto_para_la_ia(texto_glosa: str, hay_soportes_adjuntos: bool = False) -> str:
+# ── Lo que pide la entidad, contra la lista del servicio ──────────────────
+#
+# 13-10-2026 (batería 9c39ebc3, N08, N23; decisión de Yesid, respuesta 3:
+# «Quitar el empuje y frenar»). La entidad pedía un documento que la lista de
+# arriba SÍ trae para ese servicio —la orden médica y el resultado del
+# hemograma (apoyo diagnóstico), la epicrisis (internación)— y el escrito le
+# contestó que no era exigible: «NO SIENDO IMPERATIVO PRESENTAR ORDEN MÉDICA
+# NI RESULTADO DE HEMOGRAMA EN AUSENCIA DE REQUISITO EXPRESO» (N08-3). La IA
+# tenía la lista delante, y en el mismo prompt el argumento «NO SIENDO
+# ADMISIBLE EXIGIR DOCUMENTACIÓN ADICIONAL», que entraba en toda glosa SO.
+#
+# Lo que sigue empareja las palabras de la entidad («ORDEN MEDICA») con los
+# renglones del anexo («Copia de la orden o prescripción facultativa»). Es un
+# dato y es conservador: solo cuenta lo que empareja con seguridad. Lo que no
+# empareja no cuenta, y entonces ni se quita el argumento ni se frena el
+# escrito: queda como antes. Se usa la misma lista que ve la IA (la del
+# servicio de `tipo_de_servicio`); sin servicio no se decide nada.
+def _mayusculas_sin_tildes(texto: str) -> str:
+    """El texto en mayúsculas y sin tildes, letra por letra: cada posición sigue
+    siendo la del original, para devolver la frase tal como la escribió la IA."""
+    salida = []
+    for c in texto or "":
+        base = "".join(
+            x for x in unicodedata.normalize("NFD", c) if unicodedata.category(x) != "Mn"
+        ).upper()
+        salida.append(base if len(base) == 1 else c)
+    return "".join(salida)
+
+
+# Lo que es un apoyo diagnóstico, para la lectura o la interpretación: «LECTURA
+# DE LA RADIOGRAFÍA» sí, «UNA LECTURA DEL CONTRATO» no.
+_DE_UN_APOYO_DX = (
+    r"\s+DEL?\s+(?:LA\s+|EL\s+|LOS\s+|LAS\s+)?(?:RESULTADO|ESTUDIO|EXAMEN|PROCEDIMIENTO|APOYO"
+    r"|AYUDA|IMAGEN|RADIOGRAF|RADIOLOG|ECOGRAF|TOMOGRAF|RESONANCIA|PARACLINIC|LABORATORIO"
+    r"|PATOLOG|HEMOGRAMA|ELECTROCARDIOGRAMA|BIOPSIA|CULTIVO)"
+)
+
+# (documento, cómo lo escriben la entidad y el escrito, cómo lo nombra el anexo).
+# Del lado del anexo, cada patrón dice si el documento va DENTRO de otro (la
+# interpretación que se escribe en la epicrisis): figura, pero no como
+# documento aparte. Los renglones son los de `data/anexos_soportes.json`.
+_DOCUMENTOS_DEL_ANEXO: tuple[
+    tuple[str, re.Pattern[str], tuple[tuple[re.Pattern[str], bool], ...]], ...
+] = (
+    (
+        "orden",
+        re.compile(
+            r"\bORDEN(?:ES)?\s+(?:MEDICAS?|DEL?\s+MEDICO|DE\s+(?:SERVICIO|LABORATORIO"
+            r"|EXAMEN(?:ES)?|PROCEDIMIENTO))\b|\bPRESCRIPCION(?:ES)?\s+(?:MEDICAS?|FACULTATIVAS?)\b"
+            r"|\bFORMULA\s+MEDICA\b|\bORDEN\s+O\s+PRESCRIPCION\b"
+        ),
+        ((re.compile(r"\bORDEN O PRESCRIPCION FACULTATIVA\b"), False),),
+    ),
+    (
+        "resultado",
+        re.compile(
+            r"(?<!COMO )\bRESULTADOS?\b(?!\s+DE\s+LA\s+(?:AUDITORIA|GLOSA|REVISION|CONCILIACION"
+            r"|VERIFICACION))|\b(?:LECTURAS?|INTERPRETACION(?:ES)?|INFORMES?)" + _DE_UN_APOYO_DX
+        ),
+        (
+            (
+                re.compile(
+                    r"^COPIA DE LOS RESULTADOS O INTERPRETACION DE LOS PROCEDIMIENTOS DE APOYO "
+                    r"DIAGNOSTICO\b"
+                ),
+                False,
+            ),
+            (
+                re.compile(
+                    r"^INTERPRETACION DE LOS (?:PROCEDIMIENTOS DE APOYO DIAGNOSTICO"
+                    r"|APOYOS DIAGNOSTICOS)\b"
+                ),
+                True,
+            ),
+        ),
+    ),
+    (
+        "epicrisis",
+        re.compile(r"\bEPICRISIS\b"),
+        ((re.compile(r"^COPIA DE(?:L| LA) [^,]*\bEPICRISIS\b"), False),),
+    ),
+    (
+        "hoja de atención de urgencias",
+        re.compile(
+            r"\bHOJA\s+DE\s+(?:LA\s+)?ATENCION\s+(?:INICIAL\s+)?DE\s+(?:LAS?\s+)?URGENCIAS?\b"
+            r"|\bHOJA\s+DE\s+URGENCIAS?\b"
+        ),
+        ((re.compile(r"^COPIA DE LA HOJA DE ATENCION DE URGENCIAS?\b"), False),),
+    ),
+    (
+        "hoja de administración de medicamentos",
+        re.compile(
+            r"\b(?:HOJA|REGISTRO)\s+DE\s+(?:ADMINISTRACION|APLICACION)\s+DE\s+(?:LOS\s+)?"
+            r"MEDICAMENTOS\b"
+        ),
+        ((re.compile(r"\bHOJA DE ADMINISTRACION DE MEDICAMENTOS\b"), False),),
+    ),
+    (
+        "descripción quirúrgica",
+        re.compile(
+            r"\bDESCRIPCION(?:ES)?\s+QUIRURGICAS?\b|\bNOTAS?\s+OPERATORIAS?\b"
+            r"|\bINFORMES?\s+QUIRURGICOS?\b"
+        ),
+        ((re.compile(r"\bDESCRIPCION QUIRURGICA\b"), False),),
+    ),
+    (
+        "registro de anestesia",
+        re.compile(r"\b(?:REGISTRO|HOJA|RECORD)\s+(?:DE\s+)?ANESTESI"),
+        ((re.compile(r"\bREGISTRO DE ANESTESIA\b"), False),),
+    ),
+    (
+        "hoja de atención odontológica",
+        re.compile(r"\bHOJA\s+DE\s+ATENCION\s+ODONTOLOGICA\b"),
+        ((re.compile(r"\bHOJA DE ATENCION ODONTOLOGICA\b"), False),),
+    ),
+    (
+        "hoja de traslado",
+        re.compile(r"\bHOJA\s+DE\s+TRASLADO\b"),
+        ((re.compile(r"\bHOJA DE TRASLADO ASISTENCIAL\b"), False),),
+    ),
+    (
+        "RIPS",
+        re.compile(r"\bRIPS\b|\bREGISTROS?\s+INDIVIDUAL(?:ES)?\s+DE\s+PRESTACION"),
+        ((re.compile(r"\bRIPS\b"), False),),
+    ),
+    (
+        "factura de venta",
+        re.compile(r"\bFACTURA\s+(?:ELECTRONICA|DE\s+VENTA)\b"),
+        ((re.compile(r"^FACTURA DE VENTA EN SALUD$"), False),),
+    ),
+)
+# La condición escrita en el renglón: «si aplica», «en caso de haber estado en
+# observación», «cuando no haya contrato». «Según aplique» solo es condición
+# cuando el renglón nombra dos documentos distintos («hoja de atención de
+# urgencias o epicrisis, según aplique»); en «resultados o interpretación…,
+# según aplique» escoge entre dos formas del mismo.
+_CONDICION_DEL_RENGLON = re.compile(r"\bSI APLICA\b|\bNO APLICA\b|\bEN CASO DE\b|\bCUANDO\b")
+
+
+def _conceptos_del_renglon(renglon: str) -> set[str]:
+    """Los documentos que nombra un renglón del anexo, por su concepto."""
+    plano = _mayusculas_sin_tildes(renglon)
+    return {
+        concepto
+        for concepto, _, del_anexo in _DOCUMENTOS_DEL_ANEXO
+        if any(p.search(plano) for p, _ in del_anexo)
+    }
+
+
+def lo_que_pide_y_esta_en_la_lista(texto_glosa: str, documento: str) -> list[dict]:
+    """Lo que pide la entidad que SÍ está en la lista del anexo de ese servicio.
+
+    `documento` es lo que la entidad echa de menos, con sus palabras
+    (`lo_que_pide_la_entidad.documento_que_ya_preciso`); el servicio sale del
+    texto de la glosa, con la misma función que arma el bloque que ve la IA.
+
+    Lista vacía si el anexo no está cargado, si no se sabe el servicio, si no
+    hay documento o si nada empareja con seguridad. Cada uno: `concepto`,
+    `como_lo_pide` (las palabras de la entidad), `renglon` (el número con que
+    lo ve la IA), `soporte` (el renglón del anexo), `servicio` y `condicional`
+    (el renglón trae una condición, o el documento va dentro de otro).
+    """
+    if not documento or not anexo_cargado():
+        return []
+    servicio = tipo_de_servicio(texto_glosa)
+    exigidos = soportes_exigidos(servicio) if servicio else []
+    if not exigidos:
+        return []
+    pedido = _mayusculas_sin_tildes(documento)
+    encontrados: list[dict] = []
+    for concepto, patron, del_anexo in _DOCUMENTOS_DEL_ANEXO:
+        m = patron.search(pedido)
+        if not m:
+            continue
+        for numero, renglon in enumerate(exigidos, 1):
+            plano = _mayusculas_sin_tildes(renglon)
+            dentro = [adentro for p, adentro in del_anexo if p.search(plano)]
+            if not dentro:
+                continue
+            condicional = (
+                dentro[0]
+                or bool(_CONDICION_DEL_RENGLON.search(plano))
+                or ("SEGUN APLIQUE" in plano and len(_conceptos_del_renglon(renglon)) > 1)
+            )
+            encontrados.append(
+                {
+                    "concepto": concepto,
+                    "como_lo_pide": documento[m.start() : m.end()],
+                    "renglon": numero,
+                    "soporte": renglon,
+                    "servicio": servicio,
+                    "condicional": condicional,
+                }
+            )
+            break
+    return encontrados
+
+
+def lo_que_pide_es_exigible(texto_glosa: str, documento: str) -> bool:
+    """¿Algo de lo que pide la entidad figura en la lista del servicio?
+
+    Entonces no se le da a la IA el argumento de que es un soporte adicional
+    (`clausulas_anti_rebatimiento`, `niega_exigibilidad`). Con «si aplica»
+    también: figura, y lo que se discute es si aplica (regla 2 del bloque).
+    """
+    return bool(lo_que_pide_y_esta_en_la_lista(texto_glosa, documento))
+
+
+def _lo_que_pide_si_figura(texto_glosa: str, documento: str) -> str:
+    """El renglón del bloque que le dice a la IA que lo que pide la entidad SÍ
+    figura en la lista (vacío si nada empareja con seguridad)."""
+    exigibles = lo_que_pide_y_esta_en_la_lista(texto_glosa, documento)
+    if not exigibles:
+        return ""
+    sin_condicion = [x for x in exigibles if not x["condicional"]]
+    con_condicion = [x for x in exigibles if x["condicional"]]
+    partes = []
+    if sin_condicion:
+        renglones = " y ".join(f"«{x['soporte']}» (n.º {x['renglon']})" for x in sin_condicion)
+        partes.append(
+            f"LO QUE PIDE LA ENTIDAD SÍ FIGURA EN ESTA LISTA: {renglones}. Es exigible: "
+            "no escribas que es adicional, que no es exigible, que no está previsto ni que "
+            "no es imperativo presentarlo, ni enumeres como «los documentos exigibles» otros "
+            "que lo dejen por fuera. El motor deja sin radicar el escrito que lo diga."
+        )
+    if con_condicion:
+        renglones = " y ".join(f"«{x['soporte']}» (n.º {x['renglon']})" for x in con_condicion)
+        partes.append(
+            f"Lo que pide la entidad figura con una condición: {renglones}. No es adicional: "
+            "si no aplica a este servicio, di por qué (regla 2)."
+        )
+    return "\n".join(partes) + "\n\n"
+
+
+def contexto_para_la_ia(
+    texto_glosa: str, hay_soportes_adjuntos: bool = False, documento_que_precisa: str = ""
+) -> str:
     """Lo que la IA necesita saber del anexo para responder una glosa de soportes.
 
     Cadena vacía si el anexo no está cargado: sin la lista oficial el motor no
@@ -331,6 +576,11 @@ def contexto_para_la_ia(texto_glosa: str, hay_soportes_adjuntos: bool = False) -
       · Si no lo dice, NO se adivina el servicio (regla 6 del proyecto): va el
         universo del anexo, que alcanza para lo que más plata mueve — decir que
         lo que la entidad pide no está en ninguna lista.
+
+    `documento_que_precisa` (13-10-2026, batería 9c39ebc3): lo que la glosa ya
+    nombra. Si figura en la lista del servicio, el bloque se lo dice a la IA
+    (`lo_que_pide_y_esta_en_la_lista`), y la regla 4 lo ofrece por su nombre en
+    vez de pedirle a la entidad que precise.
     """
     if not anexo_cargado():
         return ""
@@ -343,6 +593,7 @@ def contexto_para_la_ia(texto_glosa: str, hay_soportes_adjuntos: bool = False) -
             f"SOPORTES EXIGIBLES SEGÚN EL {cabecera}, para «{servicio}» "
             f"(la enumeración es taxativa):\n"
             f"{_relacion(exigidos)}\n\n"
+            f"{_lo_que_pide_si_figura(texto_glosa, documento_que_precisa)}"
             f"CÓMO SE USA ESTA LISTA:\n"
             f"{_REGLA_DEL_SOPORTE_ADICIONAL}\n"
             f"{_REGLA_DEL_SI_APLICA}\n"
@@ -366,8 +617,270 @@ def contexto_para_la_ia(texto_glosa: str, hay_soportes_adjuntos: bool = False) -
             f"{_REGLA_DE_NO_ENUMERAR}\n"
         )
     if not hay_soportes_adjuntos:
-        bloque += _REGLA_SIN_ADJUNTOS + "\n"
+        regla = _REGLA_SIN_ADJUNTOS
+        if documento_que_precisa:
+            regla = regla.replace(
+                _PIDE_QUE_PRECISE,
+                f"ofrece «{documento_que_precisa}» por su nombre: la entidad ya lo precisó, "
+                # La carga se queda: quitarla es la pregunta P-53, sin decidir.
+                "así que no le pidas precisarlo — probar la ausencia le toca a ella.",
+            )
+        bloque += regla + "\n"
     return bloque
+
+
+# ── El freno: el escrito que llama no exigible lo que el anexo exige ──────
+#
+# 13-10-2026 (batería 9c39ebc3; decisión de Yesid, respuesta 3). Solo marca,
+# no reescribe: el escrito que llama «no exigible», «adicional», «no previsto»
+# o «no imperativo» a un documento que pide la entidad y que la lista del
+# servicio trae SIN condición queda NO LISTO (con su segundo intento). Lo que
+# figura «si aplica» no se frena: decir que no aplica es la regla 2 del bloque.
+#
+# Las formas, sacadas de los escritos reales:
+#   N08-3: «NO SIENDO IMPERATIVO PRESENTAR ORDEN MÉDICA NI RESULTADO…»
+#   N08-2: «EL RIPS Y LA FACTURA ELECTRÓNICA CONSTITUYEN LOS DOCUMENTOS EXIGIBLES»
+#   N08-1: «LOS SOPORTES REQUERIDOS SON LA FACTURA ELECTRÓNICA, EL RIPS…»
+#   N23-3: «LA ENTIDAD RECLAMA DOCUMENTOS NO ESPECIFICADOS EN EL MANUAL…»
+#   N24-1: «…EPICRISIS… SIN QUE EXISTAN FUNDAMENTOS… QUE JUSTIFIQUEN DICHA EXIGENCIA»
+# La regla general («LA ENTIDAD NO PODRÁ EXIGIR SOPORTES ADICIONALES»), sin
+# decir que ESE documento lo es, no se frena: es cierta y no lo nombra.
+_COPULA = (
+    r"(?:ES|SON|SIENDO|RESULTA|RESULTAN|ERA|ERAN|SERIA|SERIAN|FUE|FUERON|CONSTITUYE"
+    r"|CONSTITUYEN|SE\s+CONSIDERAN?|ESTA|ESTAN|SE\s+ENCUENTRAN?)"
+)
+_HACE_FALTA = (
+    r"(?:EXIGIBLES?|IMPERATIV[OA]S?|OBLIGATORI[OA]S?|NECESARI[OA]S?|REQUERID[OA]S?"
+    r"|INDISPENSABLES?|EXIGID[OA]S?|PREVIST[OA]S?|CONTEMPLAD[OA]S?)\b"
+)
+_ADICIONAL = (
+    r"(?:ADICIONAL(?:ES)?\b|EXTRAS?\b"
+    r"|NO\s+(?:PREVIST|CONTEMPLAD|EXIGIBLE|ESTABLECID|TIPIFICAD|ESPECIFICAD)\w*)"
+)
+_DOCUMENTO_GENERICO = r"(?:SOPORTES?|DOCUMENTOS?|DOCUMENTACION|REQUISITOS?|EXIGENCIAS?)"
+_ARTICULO = r"(?:UN\s+|UNA\s+|UNOS\s+|UNAS\s+)?"
+# «NO ES EXIGIBLE», «NO SIENDO IMPERATIVO», «NO ESTÁ PREVISTO», «NO SE
+# REQUIERE», «LA NORMA NO EXIGE».
+_NIEGA_QUE_HAGA_FALTA = re.compile(
+    rf"\bNO\s+{_COPULA}\s+{_ARTICULO}(?:REQUISITO\s+|SOPORTE\s+|DOCUMENTO\s+)?{_HACE_FALTA}"
+    r"|\bNO\s+(?:SE\s+)?(?:EXIGE|EXIGEN|REQUIERE|REQUIEREN|NECESITA|NECESITAN|CONTEMPLA"
+    r"|CONTEMPLAN|PREVE|PREVEN)\b"
+    r"|\bINEXIGIBLES?\b|\bNO\s+EXIGIBLES?\b"
+)
+# «ES UN SOPORTE ADICIONAL», «CONSTITUYEN DOCUMENTACIÓN NO PREVISTA». Con «NO»
+# delante dice lo contrario y no cuenta.
+_ES_ADICIONAL = re.compile(rf"\b{_COPULA}\s+{_ARTICULO}{_DOCUMENTO_GENERICO}\s+{_ADICIONAL}")
+# «NO FIGURA EN EL ANEXO», «NO ESTÁ INCLUIDO EN EL MANUAL».
+_NO_FIGURA = re.compile(
+    r"\bNO\s+(?:ESTA|ESTAN|FIGURA|FIGURAN|APARECE|APARECEN|SE\s+ENCUENTRAN?)\s+"
+    r"(?:(?:INCLUID|ESTABLECID|ENUNCIAD|RELACIONAD|LISTAD)[OA]S?\s+)?(?:EN|ENTRE)\s+"
+    r"(?:EL|LA|LOS|LAS)\s+(?:ANEXO|MANUAL|NORMA|RESOLUCION|LISTA|LISTADO|SOPORTES"
+    r"|DOCUMENTOS|REQUISITOS)\b"
+)
+# Lo que cabe entre «NO SIENDO IMPERATIVO» y el documento: «PRESENTAR», «LA
+# COPIA DE LA», «APORTAR COMO SOPORTE».
+_DE_PASO_ANTES = re.compile(
+    r"(?:\s+(?:PRESENTAR|APORTAR|ANEXAR|ADJUNTAR|ALLEGAR|REMITIR|EXIGIR|ENTREGAR|ACREDITAR"
+    r"|CONTAR|CON|COPIA|COPIAS|DE|DEL|LA|EL|LOS|LAS|UN|UNA|SU|SUS|COMO|SOPORTE|SOPORTES"
+    r"|PARA|ESTE|ESTA|ESE|ESA|NI)\b)*\s+"
+)
+# La entidad que «RECLAMA DOCUMENTOS NO ESPECIFICADOS»: el verbo conjugado, lo
+# que ella hace en ESTA glosa. «NO PUEDE EXIGIR DOCUMENTOS ADICIONALES» es la
+# regla general (infinitivo) y no entra.
+_RECLAMA_LO_NO_PREVISTO = re.compile(
+    r"\b(?:RECLAMA|RECLAMAN|EXIGE|EXIGEN|SOLICITA|SOLICITAN|PIDE|PIDEN|PRETENDE|PRETENDEN"
+    r"|REQUIERE|REQUIEREN|IMPONE|IMPONEN)\s+(?:A\s+LA\s+IPS\s+|AL\s+HOSPITAL\s+)?"
+    rf"(?:LOS\s+|LAS\s+)?{_ARTICULO}{_DOCUMENTO_GENERICO}\s+{_ADICIONAL}"
+)
+# «SIN QUE EXISTAN FUNDAMENTOS LEGALMENTE VÁLIDOS QUE JUSTIFIQUEN DICHA EXIGENCIA».
+_SIN_FUNDAMENTO = re.compile(
+    r"\b(?:SIN\s+QUE\s+(?:EXISTAN?|HAYA)|NO\s+EXISTEN?|CARECEN?\s+DE)\s+"
+    r"(?:UN\s+|UNOS\s+|NINGUN\s+|NINGUNA\s+)?(?:FUNDAMENTOS?|SUSTENTOS?|BASES?|NORMAS?)\b"
+    r"(?:\s+[A-Z]+){0,3}?\s+QUE\s+(?:JUSTIFIQUEN?|AUTORICEN?|AMPAREN?|PERMITAN?|SUSTENTEN?)\s+"
+    r"(?:DICHA|ESA|ESTA|TAL|LA|SU)\s+(?:EXIGENCIA|SOLICITUD|REQUERIMIENTO|PETICION)\b"
+)
+# «LOS DOCUMENTOS EXIGIBLES SON…» / «… CONSTITUYEN LOS DOCUMENTOS EXIGIBLES»:
+# una lista cerrada. Frena si nombra documentos y deja por fuera lo que pide la
+# entidad. «SON LOS INDICADOS EN EL MANUAL» no es una lista: no nombra ninguno.
+_LISTA_CERRADA_DESPUES = re.compile(
+    r"\b(?:LOS|LAS)\s+(?:UNICOS?\s+|UNICAS?\s+)?(?:DOCUMENTOS|SOPORTES)\s+(?:EXIGIBLES|REQUERIDOS"
+    r"|OBLIGATORIOS|EXIGIDOS|NECESARIOS)(?:\s+[A-Z0-9/]+){0,6}?\s+SON\s+"
+)
+_LISTA_CERRADA_ANTES = re.compile(
+    r"\s(?:CONSTITUYEN|SON)\s+(?:LOS|LAS)\s+(?:UNICOS\s+|UNICAS\s+)?(?:DOCUMENTOS|SOPORTES)\s+"
+    r"(?:EXIGIBLES|REQUERIDOS|OBLIGATORIOS|EXIGIDOS|NECESARIOS)\b"
+)
+# Lo que, entre el documento y lo que se dice, abre otra frase con otro sujeto
+# («…EL RESULTADO, Y NO SE REQUIERE QUE…»). «, QUE» sí deja el mismo sujeto.
+_OTRA_FRASE = re.compile(r",|\bY\b|\bPERO\b|\bSINO\b|\bAUNQUE\b|\bMIENTRAS\b")
+# Otros documentos que una lista cerrada puede nombrar (fuera de los del anexo).
+_OTRO_DOCUMENTO = re.compile(
+    r"\bHISTORIA\s+CLINICA\b|\bCUV\b|\bAUTORIZACION(?:ES)?\b|\bFACTURA\b|\bRIPS\b"
+    r"|\bNOTAS?\s+DE\s+(?:EVOLUCION|ENFERMERIA)\b"
+)
+_FIN_DE_ORACION = re.compile(r"(?<=[.;:])\s+(?=[A-Z«\"(])")
+
+
+def _documentos(texto: str) -> list[re.Match[str]]:
+    """Los documentos que nombra el texto (los del anexo y los de siempre)."""
+    patrones = [p for _, p, _ in _DOCUMENTOS_DEL_ANEXO] + [_OTRO_DOCUMENTO]
+    return [m for p in patrones for m in p.finditer(texto)]
+
+
+def _algun_documento(texto: str) -> re.Match[str] | None:
+    """El primer documento que nombra el texto."""
+    encontrados = _documentos(texto)
+    return min(encontrados, key=lambda m: m.start()) if encontrados else None
+
+
+def _forma_que_lo_niega(oracion: str, pedidos: list[re.Pattern[str]]) -> re.Match[str] | None:
+    """Dónde la oración (en mayúsculas y sin tildes) llama no exigible a lo que se pide."""
+
+    def _nombra_lo_pedido(texto: str) -> bool:
+        return any(p.search(texto) for p in pedidos)
+
+    # 1. «NO SIENDO IMPERATIVO PRESENTAR ORDEN MÉDICA»: la negación y, en
+    #    seguida, el documento.
+    for m in _NIEGA_QUE_HAGA_FALTA.finditer(oracion):
+        paso = _DE_PASO_ANTES.match(oracion, m.end())
+        inicio = paso.end() if paso else m.end()
+        if any(p.match(oracion, inicio) for p in pedidos):
+            return m
+    # 2. «LA ORDEN MÉDICA NO ES EXIGIBLE», «LA EPICRISIS, QUE ES UN SOPORTE
+    #    ADICIONAL»: el documento y, en seguida, lo que se dice de él. Entre los
+    #    dos no cabe otro documento (sería de ese otro) ni otra frase.
+    for p in pedidos:
+        for d in p.finditer(oracion):
+            ventana = oracion[d.end() : d.end() + 60]
+            for forma in (_NIEGA_QUE_HAGA_FALTA, _ES_ADICIONAL, _NO_FIGURA):
+                e = forma.search(ventana)
+                if not e or e.start() > 45:
+                    continue
+                entre = re.sub(r"^\s*,\s*QUE\b", " QUE", ventana[: e.start()])
+                if re.search(r"[.;:«»\"]", entre) or _OTRA_FRASE.search(entre):
+                    continue
+                otro = _algun_documento(entre)
+                if otro and not _nombra_lo_pedido(otro.group(0)):
+                    continue
+                if forma is _ES_ADICIONAL and re.search(r"\bNO\s*$", entre):
+                    continue
+                # «NO SE REQUIERE QUE LA ENTIDAD…» habla de otra cosa.
+                if re.match(r"\s+QUE\b", ventana[e.end() :]):
+                    continue
+                return e
+    # 3. «LA ENTIDAD RECLAMA DOCUMENTOS NO ESPECIFICADOS» y «SIN QUE EXISTAN
+    #    FUNDAMENTOS… QUE JUSTIFIQUEN DICHA EXIGENCIA», en la oración que nombra
+    #    lo que se pide.
+    if _nombra_lo_pedido(oracion):
+        for forma in (_RECLAMA_LO_NO_PREVISTO, _SIN_FUNDAMENTO):
+            for m in forma.finditer(oracion):
+                if not re.search(r"\bNO\s+(?:SE\s+)?$", oracion[max(0, m.start() - 8) : m.start()]):
+                    return m
+    # 4. La lista cerrada de «los documentos exigibles» sin lo que se pide.
+    for m in _LISTA_CERRADA_DESPUES.finditer(oracion):
+        lista = re.split(r"[.;]", oracion[m.end() : m.end() + 160])[0]
+        primero = _algun_documento(lista)
+        if (
+            primero
+            and re.fullmatch(r"(?:(?:EL|LA|LOS|LAS|UN|UNA)\s+)?", lista[: primero.start()])
+            and not _nombra_lo_pedido(lista)
+        ):
+            return m
+    for m in _LISTA_CERRADA_ANTES.finditer(oracion):
+        # Lo que va antes del verbo, desde la última coma: la lista termina en
+        # un documento justo antes de «CONSTITUYEN» («EL RIPS Y LA FACTURA
+        # ELECTRÓNICA CONSTITUYEN LOS DOCUMENTOS EXIGIBLES»).
+        antes = re.split(r"[,;:]", oracion[max(0, m.start() - 120) : m.start()])[-1]
+        encontrados = _documentos(antes)
+        if (
+            encontrados
+            and not antes[max(d.end() for d in encontrados) :].strip()
+            and not _nombra_lo_pedido(antes)
+        ):
+            return m
+    return None
+
+
+def _pedazo(original: str, ini: int, fin: int, m_ini: int, m_fin: int) -> str:
+    """La oración tal como la escribió la IA; si es larga, el pedazo de alrededor."""
+    frase = original[ini:fin].strip()
+    if len(frase) <= 300:
+        return frase
+    desde = max(ini, m_ini - 160)
+    hasta = min(fin, m_fin + 120)
+    if desde > ini:
+        espacio = original.find(" ", desde, m_ini)
+        desde = espacio + 1 if espacio >= 0 else desde
+    if hasta < fin:
+        espacio = original.rfind(" ", m_fin, hasta)
+        hasta = espacio if espacio >= 0 else hasta
+    pedazo = original[desde:hasta].strip()
+    return ("…" if desde > ini else "") + pedazo + ("…" if hasta < fin else "")
+
+
+def frase_que_lo_llama_no_exigible(escrito: str, texto_glosa: str, documento: str) -> dict:
+    """La frase del escrito que llama no exigible un documento que el anexo exige.
+
+    Diccionario vacío si no la hay, o si no se sabe: sin documento, sin
+    servicio, sin anexo, o si lo que pide la entidad no empareja con seguridad
+    con un renglón SIN condición de la lista del servicio. Si la trae: `frase`
+    (como la escribió la IA), `documento` (lo que pide la entidad, con sus
+    palabras), `servicio` y `exigibles` (los renglones del anexo).
+    """
+    exigibles = [
+        x for x in lo_que_pide_y_esta_en_la_lista(texto_glosa, documento) if not x["condicional"]
+    ]
+    if not exigibles or not escrito:
+        return {}
+    conceptos = {x["concepto"] for x in exigibles}
+    pedidos = [p for c, p, _ in _DOCUMENTOS_DEL_ANEXO if c in conceptos]
+    original = re.sub(r"\s+", " ", escrito)
+    plano = _mayusculas_sin_tildes(original)
+    inicio = 0
+    for corte in [*_FIN_DE_ORACION.finditer(plano), None]:
+        fin = corte.start() if corte else len(plano)
+        m = _forma_que_lo_niega(plano[inicio:fin], pedidos)
+        if m:
+            return {
+                "frase": _pedazo(original, inicio, fin, inicio + m.start(), inicio + m.end()),
+                "documento": documento,
+                "servicio": exigibles[0]["servicio"],
+                "exigibles": exigibles,
+            }
+        inicio = corte.end() if corte else fin
+    return {}
+
+
+def por_que_es_exigible(hallazgo: dict) -> str:
+    """Para el auditor: qué documento, que el anexo sí lo exige y la frase."""
+    if not hallazgo:
+        return ""
+    meta = ANEXOS_QUE_DECIDEN["1885-2024-A1"]
+    renglones = " y ".join(
+        f"«{x['soporte']}» (n.º {x['renglon']})" for x in hallazgo.get("exigibles") or []
+    )
+    return (
+        f"La entidad pide «{hallazgo['documento']}», y el {meta['anexo']} de la "
+        f"{meta['norma']} sí lo exige para «{hallazgo['servicio']}»: {renglones}. El escrito "
+        f"dice que no es exigible, que es adicional o que no está previsto: "
+        f"«{str(hallazgo['frase']).rstrip(' .')}»."
+    )
+
+
+def como_corregirlo(hallazgo: dict) -> str:
+    """Lo que se le pide a la IA en el segundo intento (salida aprobada el 30-09:
+    se ofrece el documento; la entidad ya lo precisó, así que por su nombre)."""
+    if not hallazgo:
+        return ""
+    meta = ANEXOS_QUE_DECIDEN["1885-2024-A1"]
+    return (
+        f"Quita esa frase. No escribas que «{hallazgo['documento']}» es adicional, que no es "
+        "exigible, que no está previsto ni que no es imperativo, ni enumeres como «los "
+        f"documentos exigibles» otros que lo dejen por fuera: el {meta['anexo']} de la "
+        f"{meta['norma']} lo exige para este servicio. Si está entre los soportes a la vista, "
+        "nómbralo; si no, ofrécelo por su nombre: la entidad ya lo precisó, así que no le "
+        "pidas precisarlo."
+    )
 
 
 # ── El soporte que le piden, y dónde está ────────────────────────────────
@@ -494,7 +1007,33 @@ def el_soporte_que_piden_y_donde_esta(codigo_glosa: str, numero_factura: str) ->
 TITULO_SIN_SOPORTES = "ESTA FACTURA NO TIENE SOPORTES A LA VISTA"
 
 
-def aviso_de_expediente_vacio(numero_factura: str, hay_documentos: bool) -> str:
+def el_servidor_tiene_soportes(numero_factura: str | None) -> bool:
+    """¿El índice del servidor de radicación conoce algún soporte de la factura?
+
+    09-10-2026 (revisión de la batería 1775d4c6). En el cargue masivo y en la
+    respuesta automática el motor no lee el texto de los soportes, pero el
+    índice sí sabe qué archivos tiene la factura, y el bloque «EL SOPORTE QUE LE
+    PIDEN YA ESTÁ EN EL EXPEDIENTE — NÓMBRELO» le pide a la IA nombrarlo. Ahí no
+    es cierto que «el motor no vio ningún soporte». Sin factura o sin índice,
+    False: no se sabe de ninguno.
+    """
+    factura = str(numero_factura or "").strip()
+    if not factura:
+        return False
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        return bool(get_indexer().lookup(factura) or [])
+    except Exception:  # noqa: BLE001 — sin índice no se sabe de ninguno
+        return False
+
+
+def aviso_de_expediente_vacio(
+    numero_factura: str,
+    hay_documentos: bool,
+    regla_del_caso: bool = False,
+    documento_que_precisa: str = "",
+) -> str:
     """El aviso de que la IA no tiene ningún documento del caso, o "".
 
     Solo cuando se sabe: el índice del servidor contestó que la factura no
@@ -503,6 +1042,11 @@ def aviso_de_expediente_vacio(numero_factura: str, hay_documentos: bool) -> str:
     la lectura directa). «Todavía no sé» no es «no hay» (ver
     `GlosaService._soportes_reales`): sin factura, sin índice o con el índice
     a medio armar, no se dice nada.
+
+    `regla_del_caso` y `documento_que_precisa` (13-10-2026, batería 9c39ebc3):
+    lo que la entidad ya precisó —el cobro doble o la diferencia de la «REGLA
+    DE ESTE CASO», o el documento que la glosa nombra— no se le pide precisar
+    (ver `glosa_ia_prompts._ya_lo_preciso_la_entidad`).
     """
     factura = str(numero_factura or "").strip()
     if hay_documentos or not factura:
@@ -520,6 +1064,17 @@ def aviso_de_expediente_vacio(numero_factura: str, hay_documentos: bool) -> str:
             pass
     except Exception:  # noqa: BLE001 — sin índice no se sabe, y no se afirma nada
         return ""
+    ofrecer = "ofrecer el documento y exigirle a la entidad que precise cuál echa de menos"
+    if regla_del_caso:
+        ofrecer = (
+            "escribir que el hospital verificará el registro y que, si se confirma, "
+            "reconoce ese valor"
+        )
+    elif documento_que_precisa:
+        ofrecer = (
+            f"ofrecer «{documento_que_precisa}» por su nombre: la entidad ya lo precisó, así "
+            "que no le pidas precisarlo"
+        )
     return (
         f"═══ {TITULO_SIN_SOPORTES} ═══\n"
         f"El motor buscó la factura {factura} en el servidor de radicación y no "
@@ -535,8 +1090,7 @@ def aviso_de_expediente_vacio(numero_factura: str, hay_documentos: bool) -> str:
         "la entidad ratifica la glosa.\n"
         "2. Tampoco cierres con «SE ANEXAN: …» nombrando documentos.\n"
         "3. Lo que sí puedes hacer: argumentar con el texto de la glosa, los datos del "
-        "caso y la norma; decir qué exige la norma; ofrecer el documento y exigirle a la "
-        "entidad que precise cuál echa de menos. El motor le avisa al auditor qué "
-        "soporte debe anexar antes de radicar.\n"
+        f"caso y la norma; decir qué exige la norma; {ofrecer}. El motor le avisa al "
+        "auditor qué soporte debe anexar antes de radicar.\n"
         "═══ FIN DEL AVISO ═══\n"
     )

@@ -78,10 +78,14 @@ def agente_juridico(
         "evitar": [],
     }
 
-    # Base común para toda glosa: Ley 1438 Art. 56/57 + Manual Único
-    resultado["normas_primarias"].append(
-        "Ley 1438/2011 Art. 56 y 57 (plazos EPS/IPS para glosas y conciliación)"
-    )
+    # Base común para toda glosa: el Manual Único.
+    # 13-10-2026 (batería 9c39ebc3, BA-01 y CIT-10): aquí iba también «Ley
+    # 1438/2011 Art. 56 y 57 (plazos EPS/IPS para glosas y conciliación)» en
+    # TODA glosa, y la IA lo copiaba: «ARTÍCULOS 56 Y 57, QUE ESTABLECEN LOS
+    # PLAZOS… PARA LA RESPUESTA A GLOSAS». El art. 56 es de pagos y el 57 se
+    # cita solo si el plazo es el argumento (regla 8.quaterdecies del system
+    # prompt, que ya los describe bien). En una ratificada el plazo lo pide el
+    # agente conciliador.
     resultado["normas_primarias"].append(
         "Resolución 2284/2023 MinSalud (Manual Único de Glosas — códigos taxativos)"
     )
@@ -104,8 +108,14 @@ def agente_juridico(
         )
         resultado["evitar"].append("jurisprudencia de autonomía médica — NO aplica a tarifas")
     elif prefijo == "SO":  # Soportes
+        # 13-10-2026 (batería 9c39ebc3, BA-12 y BB-10): decía «Art. 3 (historia
+        # clínica como documento de plena prueba médico-legal)» y la IA lo
+        # copiaba. El art. 3 es el de las características, y ninguno de los
+        # dos dice «plena prueba»; la regla 8.quaterdecies lo prohíbe. Ahora,
+        # lo que dice el art. 1, que llega literal en el prompt.
         resultado["normas_primarias"].append(
-            "Resolución 1995 de 1999 Art. 3 (historia clínica como documento de plena prueba médico-legal)"
+            "Resolución 1995 de 1999 Art. 1 (la historia clínica es un documento privado, "
+            "obligatorio y sometido a reserva: prueba documental idónea de la atención)"
         )
         resultado["normas_primarias"].append(
             "Res. 948/2026 (RIPS como soporte de la factura electrónica; "
@@ -293,6 +303,9 @@ def agente_tarifario(
     """Calcula SOAT/SMDLV/factor con precisión matemática. Produce un texto
     listo para inyectar en el prompt de la IA con los números correctos.
 
+    `tipo_tarifa="REFERENCIA"` (13-10-2026): `valor_pactado` es la tarifa del
+    catálogo oficial del hospital, no la de un contrato.
+
     Devuelve:
       - resumen: string técnico para el prompt
       - interpretacion_hus: valor SOAT base implícito según HUS
@@ -308,7 +321,48 @@ def agente_tarifario(
         abs(valor_facturado - valor_reconocido) if valor_facturado and valor_reconocido else 0.0
     )
 
+    # 13-10-2026 (batería 9c39ebc3, BA-07). Sin ningún dato de tarifa —las
+    # glosas de soportes, autorización o cobertura— el bloque decía «MODALIDAD:
+    # NO ESPECIFICADA / Valor pactado contractual: $0»: una tarifa en una causal
+    # que no es de tarifa, y un cero que en este motor quiere decir «no se
+    # sabe». Sin datos no hay nada que decir, y el bloque no va.
+    if not (
+        (modalidad or "").strip()
+        or factor_ajuste
+        or valor_pactado
+        or valor_facturado
+        or valor_reconocido
+        or tipo_tarifa == "SOAT_PORCENTAJE"
+    ):
+        return {
+            "resumen": "",
+            "interpretacion_hus": 0.0,
+            "interpretacion_eps": 0.0,
+            "diferencia_pesos": 0.0,
+            "recomendacion": "REVISAR",
+        }
+
     resumen = f"MODALIDAD: {modalidad or 'NO ESPECIFICADA'}\n"
+
+    if tipo_tarifa == "REFERENCIA":
+        # 13-10-2026 (batería 9c39ebc3, BB-2; decisión de Yesid del 09-10:
+        # «institucional, como referencia»). Sin el CUPS en el anexo del
+        # contrato, `glosa_service` trae la tarifa del catálogo oficial del
+        # hospital, y aquí entraba como «Valor pactado fijo» con DEFENDER si lo
+        # facturado coincidía. Coincidir con la propia tarifa del hospital no
+        # prueba nada frente a la entidad: lo revisa el auditor.
+        resumen += (
+            f"Tarifa de referencia (no pactada): ${valor_pactado:,.0f}\n"
+            "Es la del catálogo oficial del hospital, no la de un contrato: no la "
+            "llames «pactada».\n"
+        )
+        return {
+            "resumen": resumen.strip(),
+            "interpretacion_hus": round(valor_facturado, 2),
+            "interpretacion_eps": round(valor_reconocido, 2),
+            "diferencia_pesos": round(diferencia, 2),
+            "recomendacion": "REVISAR",
+        }
 
     if "SOAT" in modalidad_up or tipo_tarifa == "SOAT_PORCENTAJE":
         mult = 1 + float(factor_ajuste or 0.0) / 100.0
@@ -496,9 +550,24 @@ def agente_conciliador(tono: str, etapa: str) -> dict:
             "MAYOR SUSTENTO'. Evita imperativos duros."
         )
 
-    resultado["lineamientos"].append(
-        "Cerrar con el párrafo estándar de plazo Art. 57 Ley 1438 + silencio favorable."
-    )
+    # 13-10-2026 (batería 9c39ebc3, CIT-10 y BA-12): aquí se pedía en TODA
+    # glosa «el párrafo estándar de plazo Art. 57 Ley 1438 + silencio
+    # favorable», con los correos de Cartera. Chocaba con el resto del prompt:
+    # el silencio de la entidad no es aceptación (regla 8.undecies; Yesid, 05-10
+    # y 09-10: el silencio positivo se borra), y el P4 del encabezado de Groq
+    # pide «sin plazos, sin correos» salvo en una glosa ratificada o
+    # extemporánea. Ahora va con esa misma condición. Si la glosa llegó tarde
+    # no lo sabe este agente: lo dice el caso («EXTEMPORÁNEA» en DATOS DEL CASO).
+    if es_ratif:
+        resultado["lineamientos"].append(
+            "Justo antes de la petición, escribe los correos del cierre."
+        )
+    else:
+        resultado["lineamientos"].append(
+            "Sin plazos, sin correos y sin escalera procesal en el cierre. Solo si el caso es "
+            "una glosa EXTEMPORÁNEA, escribe el párrafo del plazo del Art. 57 Ley 1438/2011 y, "
+            "justo antes de la petición, los correos del cierre."
+        )
     return resultado
 
 
@@ -521,10 +590,15 @@ def orquestar_dictamen(
     valor_reconocido: float = 0.0,
     texto_glosa: str | None = None,
     fecha_hecho=None,
+    sin_soportes: bool = False,
 ) -> str:
     """Combina la salida de los 4 agentes en un bloque de contexto que se
     inyecta al user_prompt del LLM. El LLM recibe toda esta info curada
     antes de redactar el argumento final.
+
+    `sin_soportes` (13-10-2026, batería 9c39ebc3, N08): la factura no tiene
+    ningún soporte a la vista. La lista del agente clínico no se rotula
+    «Soportes esperados en el expediente», que la IA leía como «están».
 
     Retorna un string listo para concatenar al user_prompt.
     """
@@ -566,7 +640,19 @@ def orquestar_dictamen(
         bloque.append(
             "  → El servicio tiene justificación clínica inherente (no requiere autorización previa)"
         )
-    bloque.append("  Soportes esperados en el expediente:")
+    # 13-10-2026 (batería 9c39ebc3, decisión de Yesid sobre lo exigible): esta
+    # lista NO es la de la norma. Lo exigible es el Anexo 1 de la Res. 1885 de
+    # 2024 (el bloque «QUÉ SOPORTES EXIGE LA NORMA»): para un hemograma trae la
+    # orden y el resultado, que esta lista no tiene, y no trae la historia
+    # clínica. Rotulada «que exige la norma» (primera tanda del 13-10), le decía
+    # a la IA que lo exigible es esto: la misma lista cerrada que escribió N08-2
+    # («EL RIPS Y LA FACTURA ELECTRÓNICA CONSTITUYEN LOS DOCUMENTOS EXIGIBLES»),
+    # y que ahora deja el escrito NO LISTO.
+    bloque.append(
+        "  Soportes que respaldarían el caso — ninguno a la vista: ofrécelos, no digas que están:"
+        if sin_soportes
+        else "  Soportes esperados en el expediente:"
+    )
     for s in clin["soportes_esperados"]:
         bloque.append(f"    - {s}")
 
@@ -581,7 +667,9 @@ def orquestar_dictamen(
     bloque.append("\n[AGENTE CONCILIADOR]")
     for l in conc["lineamientos"]:
         bloque.append(f"  • {l}")
-    bloque.append(f"  Cierre: {conc['cierre_sugerido']}")
+    bloque.append(
+        f"  Correos del cierre (solo en glosa RATIFICADA o EXTEMPORÁNEA): {conc['cierre_sugerido']}"
+    )
 
     bloque.append("═══════════════════════════════════════════")
     return "\n".join(bloque)

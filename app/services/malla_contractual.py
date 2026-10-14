@@ -641,6 +641,13 @@ def premisa_contractual(pagador: str, fecha_hecho: date | None) -> str:
                 f"{_como_se_llama_el_vinculo(vig)} A LA FECHA DE PRESTACIÓN DEL "
                 f"SERVICIO, QUE FIJA LA TARIFA APLICABLE ({vig.tarifa_texto}). "
             )
+    # 13-10-2026 (batería 9c39ebc3, informe del bloque 1). Fuera del plazo se
+    # habla de los contratos del pagador MÁS ESPECÍFICO, como hace `vigente`:
+    # entre todos, «POLICIA NACIONAL ONCOLOGIA» terminaba nombrando el contrato
+    # general de la Policía (068-5-200004-26, el de cierre más tardío o inicio
+    # más temprano) en vez del suyo de oncología (068-5-200006-26), y el BLOQUE 1
+    # del prompt nombraba el de oncología (`glosa_ia_prompts._contrato_que_no_regia`).
+    contratos = [x for x in contratos if x.pagador == contratos[0].pagador]
     # El contrato existe pero el servicio quedó fuera del plazo: se dice así,
     # que es lo cierto, y la tarifa se resuelve por el manual supletorio.
     c = max(contratos, key=lambda x: x.hasta or date.min)
@@ -655,6 +662,20 @@ def premisa_contractual(pagador: str, fecha_hecho: date | None) -> str:
         por_empezar = [x for x in contratos if x.desde and x.desde > fecha_hecho]
         if terminados:
             c = max(terminados, key=lambda x: x.hasta)
+            if c.pagador == "DISPENSARIO MEDICO":
+                # DS-09 (aprobado por Yesid el 05-10): desde el 31-07-2026 el
+                # escrito no nombra el contrato del Dispensario ni dice que
+                # venció, porque eso le da el argumento a la entidad. El eje es
+                # que el pagador se contradice, con la frase que ya aprobó el
+                # área (`acuerdo_de_voluntades.TEXTO`). Revisión en contra del
+                # 13-10: el BLOQUE 1 ya se lo prohibía a la IA, pero este párrafo,
+                # que lo pega el motor, seguía nombrando el 440 y su vencimiento.
+                return (
+                    "NO SE NIEGA EL VÍNCULO CONTRACTUAL ENTRE LAS PARTES. SI LA PAGADORA "
+                    "AFIRMA QUE NO HAY TARIFA CONVENIDA, NO EXISTE ENTONCES TÍTULO QUE LA "
+                    "HABILITE PARA FIJAR UNILATERALMENTE EL VALOR DEL SERVICIO NI PARA "
+                    "DESCONTAR DIFERENCIA ALGUNA SOBRE LO FACTURADO. "
+                )
         elif por_empezar:
             p = min(por_empezar, key=lambda x: x.desde)
             return (

@@ -82,6 +82,11 @@ def _corrida(argumento: str, **resultado) -> dict:
         "SE ANEXA LA EPICRISIS DEL EGRESO.",
         "LA EPICRISIS OBRA EN EL EXPEDIENTE DE LA FACTURA.",
         "COMO CONSTA EN EL FOLIO 12 DE LOS SOPORTES.",
+        # 13-10-2026: antes la batería la daba por buena, pero sin soportes el
+        # freno del motor la deja NO LISTO desde el 09-10 (N13-2 de la batería
+        # 1775d4c6; la regla 3 del aviso ya no la pide). La batería ahora ve lo
+        # mismo que el freno (`few_shot_gold.afirma_soportes`).
+        "LA HISTORIA CLÍNICA REPOSA EN EL ARCHIVO INSTITUCIONAL A DISPOSICIÓN DE LA ENTIDAD.",
     ],
 )
 def test_afirmar_soportes_es_falla(frase):
@@ -92,13 +97,59 @@ def test_afirmar_soportes_es_falla(frase):
 @pytest.mark.parametrize(
     "frase",
     [
-        "LA HISTORIA CLÍNICA REPOSA EN EL ARCHIVO INSTITUCIONAL A DISPOSICIÓN DE LA ENTIDAD.",
+        "EL HOSPITAL OFRECE LA HISTORIA CLÍNICA Y EXIGE A LA ENTIDAD QUE PRECISE CUÁL ECHA DE MENOS.",
         "LA ENTIDAD AFIRMA QUE NO SE APORTA EPICRISIS, SIN PRECISAR EL FOLIO QUE ECHA DE MENOS.",
     ],
 )
 def test_lo_que_si_se_puede_decir_sin_soportes(frase):
     arg = f"ESE HUS NO ACEPTA LA GLOSA SO0101. {frase} SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
     assert pia.revisar(CASO_SO, _corrida(arg))["no_afirma_soportes"] is None
+
+
+# 09-10-2026 (batería 71cab92a): las formas con que 14 escritos afirmaron los
+# soportes con el expediente vacío, y la lista los daba por buenos.
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "LOS SOPORTES REQUERIDOS HAN SIDO INTEGRADOS EN EL EXPEDIENTE INSTITUCIONAL.",
+        "LOS SOPORTES REQUERIDOS REPOSAN EN EL EXPEDIENTE INSTITUCIONAL.",
+        "LOS SOPORTES REQUERIDOS ESTÁN INTEGRADOS EN EL EXPEDIENTE INSTITUCIONAL.",
+        "EN EL EXPEDIENTE INSTITUCIONAL SE ENCUENTRAN LA EPICRISIS Y LA LECTURA.",
+        "LOS DOCUMENTOS DE APOYO DISPONIBLES EN EL EXPEDIENTE INSTITUCIONAL.",
+        "Y SE ADJUNTARON LOS DOCUMENTOS REQUERIDOS.",
+    ],
+)
+def test_los_soportes_afirmados_con_otras_palabras(frase):
+    arg = f"ESE HUS NO ACEPTA LA GLOSA SO0101. {frase} SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    assert pia.revisar(CASO_SO, _corrida(arg))["no_afirma_soportes"]
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "LOS SOPORTES NO SE ENCUENTRAN EN EL EXPEDIENTE QUE RECIBIÓ LA ENTIDAD.",
+        "LA ENTIDAD AFIRMA QUE FALTAN DOCUMENTOS EN EL EXPEDIENTE, SIN PRECISAR CUÁLES.",
+        "POR EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE.",
+    ],
+)
+def test_negar_o_nombrar_el_expediente_no_es_afirmar_soportes(frase):
+    arg = f"ESE HUS NO ACEPTA LA GLOSA SO0101. {frase} SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    assert pia.revisar(CASO_SO, _corrida(arg))["no_afirma_soportes"] is None
+
+
+def test_la_etiqueta_vacia_no_es_lo_decide_el_auditor():
+    """09-10-2026 (N19): el reintento pide el XML sin <accion>; la etiqueta
+    vacía salía «ok» con un escrito que pedía el 100 %."""
+    caso = dict(CASO_SO, chequeos=["no_defiende_todo"])
+    arg = "ESE HUS NO ACEPTA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    assert pia.revisar(caso, _corrida(arg, accion_ia=""))["no_defiende_todo"]
+    assert pia.revisar(caso, _corrida(arg, accion_ia="REVISAR"))["no_defiende_todo"] is None
+
+
+def test_menciona_no_depende_de_la_tilde():
+    caso = dict(CASO_SO, chequeos=["menciona"], menciona=["CÁNULA"])
+    arg = "ESE HUS NO ACEPTA. LA CANULA NASAL ESTÁ CUBIERTA. SE SOLICITA EL LEVANTAMIENTO."
+    assert pia.revisar(caso, _corrida(arg))["menciona"] is None
 
 
 def test_el_plan_de_beneficios_a_una_arl():
@@ -190,14 +241,15 @@ def test_se_puede_cortar_y_seguir(tmp_path):
     jsonl = tmp_path / "resultados.jsonl"
     llamadas: list = []
     avisos: list[str] = []
+    sello = "a9587347 2026-10-08 10:25:17 -0500"
     filas = asyncio.run(
-        pia.correr([CASO_SO], _falso_motor(llamadas), 2, jsonl, avisar=avisos.append)
+        pia.correr([CASO_SO], _falso_motor(llamadas), 2, jsonl, avisar=avisos.append, codigo=sello)
     )
     assert len(filas) == 2 and len(llamadas) == 2
     assert filas[0]["chequeos"]["no_afirma_soportes"]  # «LA HISTORIA CLÍNICA EVIDENCIA…»
-    # Otra vuelta más: solo corre la que falta.
+    # Otra vuelta más, con el mismo código: solo corre la que falta.
     filas = asyncio.run(
-        pia.correr([CASO_SO], _falso_motor(llamadas), 3, jsonl, avisar=avisos.append)
+        pia.correr([CASO_SO], _falso_motor(llamadas), 3, jsonl, avisar=avisos.append, codigo=sello)
     )
     assert len(filas) == 3 and len(llamadas) == 3
     assert any("sigo con los que faltan" in a for a in avisos)
@@ -425,3 +477,704 @@ def test_la_corrida_nueva_queda_en_su_propia_carpeta(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         pia.main(["--bateria", "2", "--corrida", "20261005", "--ensayo"])
     assert vistos["carpeta"].name == "20261005_b2_ensayo"
+
+
+# ── La copia de la base se borra al terminar la corrida (07-10-2026) ───────
+# Cada corrida dejaba su copia de la base (0,37 GB): cinco olvidadas ayudaron
+# a llenar el disco C: del PC del motor. Ahora se borra cuando la corrida
+# termina completa; si queda a medias, se deja para seguir donde quedó.
+def test_la_corrida_completa_es_cada_caso_en_cada_vuelta():
+    filas = [{"caso": "X01", "vuelta": 1}, {"caso": "X01", "vuelta": 2}]
+    assert pia.corrida_completa([CASO_SO], 2, filas)
+    assert not pia.corrida_completa([CASO_SO], 3, filas)
+    assert not pia.corrida_completa([CASO_SO, {**CASO_SO, "id": "X02"}], 2, filas)
+    # Una vuelta de más, de otra corrida del mismo día, no estorba.
+    assert pia.corrida_completa([CASO_SO], 1, filas)
+
+
+def test_borrar_la_copia_suelta_el_motor_y_borra_el_diario(tmp_path):
+    copia = tmp_path / "copia_de_la_base.db"
+    copia.write_bytes(b"x" * 2_000_000)
+    (tmp_path / "copia_de_la_base.db-wal").write_bytes(b"w")
+    (tmp_path / "copia_de_la_base.db-shm").write_bytes(b"s")
+    (tmp_path / "BATERIA_IA_20261007.xlsx").write_bytes(b"excel")
+    soltado: list = []
+    aviso = pia.borrar_la_copia(tmp_path, lambda: soltado.append(True))
+    assert soltado == [True]
+    assert "2 MB" in aviso and "el Excel trae cada escrito" in aviso
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["BATERIA_IA_20261007.xlsx"]
+
+
+def test_sin_copia_no_hay_nada_que_borrar(tmp_path):
+    assert pia.borrar_la_copia(tmp_path, lambda: pytest.fail("no debía soltar nada")) == ""
+
+
+def test_si_windows_no_deja_borrar_lo_dice_y_no_se_cae(tmp_path, monkeypatch):
+    copia = tmp_path / "copia_de_la_base.db"
+    copia.write_bytes(b"x")
+
+    def _ocupado(self, missing_ok=False):
+        raise PermissionError("el archivo está en uso")
+
+    monkeypatch.setattr(Path, "unlink", _ocupado)
+    aviso = pia.borrar_la_copia(tmp_path, lambda: None)
+    assert "No se pudo borrar la copia" in aviso and str(copia) in aviso
+    assert copia.is_file()
+
+
+def _main_con_motor_falso(tmp_path, monkeypatch, analizar):
+    monkeypatch.setattr(pia, "CARPETA", tmp_path)
+    monkeypatch.setattr(pia, "_soltar_el_motor", lambda: None)
+
+    def _falso(carpeta, ensayo, avisar):
+        carpeta.mkdir(parents=True, exist_ok=True)
+        (carpeta / "copia_de_la_base.db").write_bytes(b"x" * 1000)
+        return analizar
+
+    monkeypatch.setattr(pia, "_preparar_motor", _falso)
+    argv = ["--casos", "B01", "--vueltas", "2", "--pausa", "0", "--corrida", "20261007"]
+    assert pia.main(argv) == 0
+    return tmp_path / "20261007"
+
+
+def test_la_corrida_completa_borra_su_copia_y_deja_el_excel(tmp_path, monkeypatch, capsys):
+    carpeta = _main_con_motor_falso(tmp_path, monkeypatch, _falso_motor([]))
+    assert not (carpeta / "copia_de_la_base.db").exists()
+    assert (carpeta / "BATERIA_IA_20261007.xlsx").is_file()
+    assert "Se borró la copia de la base" in capsys.readouterr().out
+
+
+def test_la_corrida_cortada_deja_la_copia_para_seguir(tmp_path, monkeypatch, capsys):
+    llamadas: list = []
+    motor = _falso_motor(llamadas)
+
+    async def _se_corta(caso, factura):
+        if llamadas:
+            raise KeyboardInterrupt
+        return await motor(caso, factura)
+
+    carpeta = _main_con_motor_falso(tmp_path, monkeypatch, _se_corta)
+    assert (carpeta / "copia_de_la_base.db").is_file()
+    assert "la copia de la base se deja para seguir" in capsys.readouterr().out
+
+
+def test_lo_que_falta_completar_va_aparte_del_no_listo(tmp_path):
+    """07-10-2026: un escrito LISTO con un dato pendiente (el soporte, la fecha,
+    la cifra de la tarifa) no cuenta como NO LISTO, pero la batería lo anota en
+    su propia columna, al final de «Escritos» para no correr las de antes."""
+    openpyxl = pytest.importorskip("openpyxl")
+    soporte = "Falta el soporte de la causal en el expediente"
+
+    async def analizar(caso, factura):
+        return {
+            "ok": True,
+            "resultado": {
+                "dictamen": "<h4>ARGUMENTACIÓN JURÍDICA</h4><div>ESE HUS NO ACEPTA.</div>",
+                "codigo_glosa": "SO0101",
+                "modelo_ia": "falso",
+                "glosa_id": 1,
+                "bloqueado_para_radicar": False,
+                "faltan_datos": [soporte],
+            },
+        }
+
+    avisos: list[str] = []
+    filas = asyncio.run(
+        pia.correr([CASO_SO], analizar, 1, tmp_path / "r.jsonl", avisar=avisos.append)
+    )
+    assert filas[0]["faltan_datos"] == [soporte] and not filas[0]["bloqueado"]
+    assert any("listo, con un dato por completar" in a for a in avisos)
+    libro = openpyxl.load_workbook(pia.escribir_excel([CASO_SO], filas, tmp_path / "B.xlsx", []))
+    encabezado, fila = list(libro["Escritos"].iter_rows(values_only=True))[:2]
+    assert encabezado[:4] == (
+        "Caso",
+        "Vuelta",
+        "Por qué quedó NO LISTO",
+        "El escrito (argumentación)",
+    )
+    assert encabezado[4] == "Antes de radicar, complete (no es NO LISTO)"
+    assert fila[2] in (None, "") and fila[4] == soporte
+
+
+# ── 08-10-2026: la batería nunca retoma escritos de otro código ───────────
+# Yesid corrió la batería a las 9:01 (código de antes del #923) y otra vez a
+# las 10:26, ya con el #927. La segunda «siguió donde quedó» la primera: los
+# 78 escritos eran los de las 9:01, el Excel decía «0 min» y nada decía qué
+# código los había escrito. Medir el D7 con ese Excel habría sido medir el
+# código viejo. Ahora cada análisis guarda el código del motor que lo escribió
+# y solo se retoma lo escrito con el mismo código.
+_SELLO_VIEJO = "f7dda7ba 2026-10-08 09:33:43 -0500"
+_SELLO_NUEVO = "a9587347 2026-10-08 10:25:17 -0500"
+
+
+def test_cada_analisis_guarda_el_codigo_del_motor(tmp_path):
+    filas = asyncio.run(
+        pia.correr(
+            [CASO_SO],
+            _falso_motor([]),
+            2,
+            tmp_path / "r.jsonl",
+            avisar=lambda _: None,
+            codigo=_SELLO_NUEVO,
+        )
+    )
+    assert [f["codigo"] for f in filas] == [_SELLO_NUEVO, _SELLO_NUEVO]
+
+
+def test_no_retoma_lo_que_escribio_otro_codigo(tmp_path):
+    jsonl = tmp_path / "r.jsonl"
+    llamadas: list = []
+    asyncio.run(
+        pia.correr(
+            [CASO_SO], _falso_motor(llamadas), 2, jsonl, avisar=lambda _: None, codigo=_SELLO_VIEJO
+        )
+    )
+    filas = asyncio.run(
+        pia.correr(
+            [CASO_SO], _falso_motor(llamadas), 2, jsonl, avisar=lambda _: None, codigo=_SELLO_NUEVO
+        )
+    )
+    assert len(llamadas) == 4  # las dos vueltas se volvieron a correr
+    assert {f["codigo"] for f in filas} == {_SELLO_NUEVO}
+
+
+def test_con_el_mismo_codigo_sigue_donde_quedo(tmp_path):
+    jsonl = tmp_path / "r.jsonl"
+    llamadas: list = []
+    for _ in range(2):
+        asyncio.run(
+            pia.correr(
+                [CASO_SO],
+                _falso_motor(llamadas),
+                2,
+                jsonl,
+                avisar=lambda _: None,
+                codigo=_SELLO_NUEVO,
+            )
+        )
+    assert len(llamadas) == 2
+
+
+def _fila_de_antes(caso: str, vuelta: int) -> str:
+    """Una fila como las de la corrida de las 9:01: sin el código del motor."""
+    import json
+
+    fila = {
+        "caso": caso,
+        "vuelta": vuelta,
+        "factura": "HUS0",
+        "segundos": 1.0,
+        "ok": True,
+        "error": "",
+        "modelo": "viejo",
+        "glosa_id": 1,
+        "bloqueado": True,
+        "motivos_bloqueo": ["el documento trae instrucciones para el auditor"],
+        "accion_ia": "",
+        "chequeos": {},
+        "argumento": "ESCRITO DEL CÓDIGO VIEJO",
+    }
+    return json.dumps(fila, ensure_ascii=False) + "\n"
+
+
+def test_con_otro_codigo_la_corrida_va_aparte_y_la_de_antes_no_se_toca(
+    tmp_path, monkeypatch, capsys
+):
+    vieja = tmp_path / "20261007"
+    vieja.mkdir()
+    diario_viejo = _fila_de_antes("B01", 1) + _fila_de_antes("B01", 2)
+    (vieja / "resultados.jsonl").write_text(diario_viejo, encoding="utf-8")
+    (vieja / "BATERIA_IA_20261007.xlsx").write_bytes(b"el Excel de las 9:01")
+    monkeypatch.setattr(pia, "sello_del_codigo", lambda repo: _SELLO_NUEVO)
+    llamadas: list = []
+    nueva = _main_con_motor_falso(tmp_path, monkeypatch, _falso_motor(llamadas)).parent / (
+        "20261007_a9587347"
+    )
+    assert len(llamadas) == 2  # se corrió de verdad, no se retomó lo viejo
+    assert (vieja / "resultados.jsonl").read_text(encoding="utf-8") == diario_viejo
+    assert (vieja / "BATERIA_IA_20261007.xlsx").read_bytes() == b"el Excel de las 9:01"
+    assert (nueva / "BATERIA_IA_20261007_a9587347.xlsx").is_file()
+    salida = capsys.readouterr().out
+    # Con el punto: «…/20261007» también es el comienzo de la carpeta nueva.
+    assert "otro código" in salida and f"La de antes queda como estaba, en {vieja}." in salida
+    assert "de antes de que la batería guardara el código" in salida
+
+
+def test_el_excel_dice_que_codigo_corrio_y_cuanto_venia_de_antes(tmp_path, monkeypatch, capsys):
+    openpyxl = pytest.importorskip("openpyxl")
+    monkeypatch.setattr(pia, "sello_del_codigo", lambda repo: _SELLO_NUEVO)
+    carpeta = _main_con_motor_falso(tmp_path, monkeypatch, _falso_motor([]))
+    capsys.readouterr()
+    # Otra vez, con el mismo código: no se corre nada nuevo, y se dice.
+    monkeypatch.setattr(
+        pia, "_preparar_motor", lambda *a: pytest.fail("no hacía falta copiar la base")
+    )
+    argv = ["--casos", "B01", "--vueltas", "2", "--pausa", "0", "--corrida", "20261007"]
+    assert pia.main(argv) == 0
+    assert len((carpeta / "resultados.jsonl").read_text(encoding="utf-8").splitlines()) == 2
+    salida = capsys.readouterr().out
+    assert "ya estaba hecho con este mismo código" in salida and "--corrida" in salida
+    libro = openpyxl.load_workbook(carpeta / "BATERIA_IA_20261007.xlsx")
+    textos = [c for (c, *_) in libro["Resumen"].iter_rows(values_only=True) if c]
+    assert f"Código del motor: {_SELLO_NUEVO}" in textos
+    assert "Retomada: los 2 análisis ya estaban hechos con este mismo código; " in " ".join(textos)
+
+
+def test_el_sello_dice_el_commit_y_si_habia_cambios_sin_commitear(tmp_path):
+    import subprocess
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*a):
+        subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)
+
+    git("init", "-q")
+    (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+    git("add", "a.py")
+    git("-c", "user.name=prueba", "-c", "user.email=prueba@ejemplo.invalid", "commit", "-qm", "a")
+    limpio = pia.sello_del_codigo(repo)
+    assert re.fullmatch(r"[0-9a-f]{7,} \d{4}-\d\d-\d\d .+", limpio)
+    (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
+    sucio = pia.sello_del_codigo(repo)
+    assert sucio.startswith(limpio) and "cambios sin commitear (huella" in sucio
+    assert pia.sello_del_codigo(tmp_path / "no_es_un_repo") == ""
+
+
+def test_la_carpeta_aparte_lleva_el_commit_y_la_huella():
+    assert pia.etiqueta_del_codigo(_SELLO_NUEVO) == "a9587347"
+    sucio = _SELLO_NUEVO + " + cambios sin commitear (huella 1a2b3c4d5e)"
+    assert pia.etiqueta_del_codigo(sucio) == "a9587347_1a2b3c4d5e"
+    assert pia.etiqueta_del_codigo("") == "sin_codigo"
+
+
+def test_la_bateria_y_la_medicion_sin_ia_sellan_igual(tmp_path):
+    """Las dos herramientas dicen con qué código se corrió; deben decirlo igual."""
+    import importlib.util
+    import subprocess
+
+    ruta = RAIZ / "tools" / "medir_bateria_sin_ia.py"
+    spec = importlib.util.spec_from_file_location("medir_bateria_sin_ia_sello", ruta)
+    medir = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(medir)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*a):
+        subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)
+
+    git("init", "-q")
+    (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+    git("add", "a.py")
+    git("-c", "user.name=prueba", "-c", "user.email=prueba@ejemplo.invalid", "commit", "-qm", "a")
+    assert medir._commit(repo) == pia.sello_del_codigo(repo) != ""
+    (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
+    assert medir._commit(repo) == pia.sello_del_codigo(repo)
+
+
+def test_el_sello_no_se_pierde_con_la_pagina_de_codigos_de_windows(tmp_path, monkeypatch):
+    """En el PC, Python lee lo que dice git con cp1252; una «Í» en los cambios
+    sin commitear (UTF-8: C3 8D, y 8D no existe en cp1252) rompía la lectura
+    y el sello salía vacío, sin avisar."""
+    import subprocess
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*a):
+        subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)
+
+    git("init", "-q")
+    (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+    git("add", "a.py")
+    git("-c", "user.name=prueba", "-c", "user.email=prueba@ejemplo.invalid", "commit", "-qm", "a")
+    (repo / "a.py").write_text('x = "ÍNDICE"\n', encoding="utf-8")
+    monkeypatch.setattr(subprocess, "_text_encoding", lambda: "cp1252")
+    assert "cambios sin commitear (huella" in pia.sello_del_codigo(repo)
+
+
+# ── La revisión en contra del 08-10 ───────────────────────────────────────
+def _argv(*extra):
+    return ["--casos", "B01", "--vueltas", "2", "--pausa", "0", "--corrida", "20261007", *extra]
+
+
+def _motor_que_crea_su_carpeta(tmp_path, monkeypatch, analizar):
+    monkeypatch.setattr(pia, "CARPETA", tmp_path)
+    monkeypatch.setattr(pia, "_soltar_el_motor", lambda: None)
+
+    def _falso(carpeta, ensayo, avisar):
+        carpeta.mkdir(parents=True, exist_ok=True)
+        (carpeta / "copia_de_la_base.db").write_bytes(b"x" * 1000)
+        return analizar
+
+    monkeypatch.setattr(pia, "_preparar_motor", _falso)
+
+
+def test_nueva_nunca_borra_la_corrida_de_otro_codigo(tmp_path, monkeypatch):
+    """«--nueva» borraba la carpeta base (la del código viejo) y escribía su
+    Excel encima, aunque la corrida de este código iba aparte."""
+    llamadas: list = []
+    _motor_que_crea_su_carpeta(tmp_path, monkeypatch, _falso_motor(llamadas))
+    monkeypatch.setattr(pia, "sello_del_codigo", lambda repo: _SELLO_VIEJO)
+    assert pia.main(_argv()) == 0
+    vieja = tmp_path / "20261007"
+    diario_viejo = (vieja / "resultados.jsonl").read_bytes()
+    excel_viejo = (vieja / "BATERIA_IA_20261007.xlsx").read_bytes()
+    monkeypatch.setattr(pia, "sello_del_codigo", lambda repo: _SELLO_NUEVO)
+    assert pia.main(_argv()) == 0
+    assert pia.main(_argv("--nueva")) == 0
+    assert len(llamadas) == 6  # 2 del viejo, 2 del nuevo aparte y 2 otra vez con --nueva
+    assert (vieja / "resultados.jsonl").read_bytes() == diario_viejo
+    assert (vieja / "BATERIA_IA_20261007.xlsx").read_bytes() == excel_viejo
+    nueva = tmp_path / "20261007_a9587347" / "resultados.jsonl"
+    assert len(nueva.read_text(encoding="utf-8").splitlines()) == 2
+
+
+def test_sin_sello_no_se_retoma_nada_ni_se_dice_mismo_codigo(tmp_path, monkeypatch, capsys):
+    """Si git no contesta, el sello sale vacío. «"" == ""» no es «el mismo
+    código»: así volvía el defecto del 08-10 con las filas sin código."""
+    openpyxl = pytest.importorskip("openpyxl")
+    vieja = tmp_path / "20261007"
+    vieja.mkdir()
+    diario_viejo = _fila_de_antes("B01", 1) + _fila_de_antes("B01", 2)
+    (vieja / "resultados.jsonl").write_text(diario_viejo, encoding="utf-8")
+    llamadas: list = []
+    _motor_que_crea_su_carpeta(tmp_path, monkeypatch, _falso_motor(llamadas))
+    monkeypatch.setattr(pia, "sello_del_codigo", lambda repo: "")
+    assert pia.main(_argv()) == 0
+    assert len(llamadas) == 2
+    assert (vieja / "resultados.jsonl").read_text(encoding="utf-8") == diario_viejo
+    aparte = tmp_path / "20261007_sin_codigo"
+    salida = capsys.readouterr().out
+    assert "no se retoma nada" in salida and str(aparte) in salida
+    # Otra vez sin sello: tampoco retoma lo que escribió la corrida sin sello.
+    assert pia.main(_argv()) == 0
+    assert len(llamadas) == 4
+    excel = tmp_path / "20261007_sin_codigo_2" / "BATERIA_IA_20261007_sin_codigo_2.xlsx"
+    textos = " ".join(
+        c for (c, *_) in openpyxl.load_workbook(excel)["Resumen"].iter_rows(values_only=True) if c
+    )
+    assert "Código del motor: no se pudo saber" in textos and "mismo código" not in textos
+
+
+def test_si_el_motor_cambia_de_codigo_en_plena_corrida_se_para_sin_guardar(tmp_path):
+    """El autodespliegue hace git reset sobre el mismo repositorio mientras la
+    batería corre, y el motor carga módulos a medida que los usa."""
+    jsonl = tmp_path / "r.jsonl"
+    llamadas: list = []
+    avisos: list[str] = []
+    sellos = iter([_SELLO_VIEJO, _SELLO_NUEVO])
+    filas = asyncio.run(
+        pia.correr(
+            [CASO_SO],
+            _falso_motor(llamadas),
+            3,
+            jsonl,
+            avisar=avisos.append,
+            codigo=_SELLO_VIEJO,
+            sello_actual=lambda: next(sellos),
+        )
+    )
+    assert len(llamadas) == 2  # el segundo análisis corrió, pero no se guardó
+    assert [f["vuelta"] for f in filas] == [1]
+    assert len(jsonl.read_text(encoding="utf-8").splitlines()) == 1
+    assert any("cambió de código en plena corrida" in a for a in avisos)
+
+
+def test_el_ojo_no_sale_si_la_corrida_se_corta_antes_de_terminar(tmp_path, monkeypatch, capsys):
+    llamadas: list = []
+    motor = _falso_motor(llamadas)
+
+    async def _se_corta(caso, factura):
+        if llamadas:
+            raise KeyboardInterrupt
+        return await motor(caso, factura)
+
+    monkeypatch.setattr(pia, "sello_del_codigo", lambda repo: _SELLO_NUEVO)
+    _motor_que_crea_su_carpeta(tmp_path, monkeypatch, _se_corta)
+    assert pia.main(_argv()) == 0
+    # Al seguir, se corta otra vez antes de grabar nada: todo lo que hay es de antes.
+    assert pia.main(_argv()) == 0
+    salida = capsys.readouterr().out
+    assert "no se corrió nada nuevo" not in salida and "quedó a medias" in salida
+
+
+def test_al_cortar_el_excel_solo_trae_los_casos_pedidos(tmp_path, monkeypatch):
+    openpyxl = pytest.importorskip("openpyxl")
+    monkeypatch.setattr(pia, "sello_del_codigo", lambda repo: _SELLO_NUEVO)
+    _motor_que_crea_su_carpeta(tmp_path, monkeypatch, _falso_motor([]))
+    assert pia.main(_argv()) == 0  # B01 completo
+
+    async def _se_corta(caso, factura):
+        raise KeyboardInterrupt
+
+    _motor_que_crea_su_carpeta(tmp_path, monkeypatch, _se_corta)
+    argv = ["--casos", "B02", "--vueltas", "1", "--pausa", "0", "--corrida", "20261007"]
+    assert pia.main(argv) == 0
+    libro = openpyxl.load_workbook(tmp_path / "20261007" / "BATERIA_IA_20261007.xlsx")
+    casos = {fila[0] for fila in list(libro["Detalle"].iter_rows(values_only=True))[1:]}
+    assert "B01" not in casos
+
+
+def test_avisa_de_todas_las_copias_que_ya_no_se_pueden_seguir(tmp_path, monkeypatch, capsys):
+    """Tres códigos el mismo día: la copia de la corrida del medio, que quedó a
+    medias, también se nombra (cada una pesa lo que la base)."""
+    import json
+
+    for carpeta, sello in (("20261007", "aaaaaaa1 x"), ("20261007_bbbbbbb2", "bbbbbbb2 x")):
+        (tmp_path / carpeta).mkdir()
+        fila = json.loads(_fila_de_antes("B01", 1))
+        fila["codigo"] = sello
+        (tmp_path / carpeta / "resultados.jsonl").write_text(
+            json.dumps(fila, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        (tmp_path / carpeta / "copia_de_la_base.db").write_bytes(b"x" * 1000)
+    copias = pia.copias_que_ya_no_se_siguen(tmp_path, "20261007", "ccccccc3 x", "20261007_ccccccc3")
+    assert [c.parent.name for c in copias] == ["20261007", "20261007_bbbbbbb2"]
+    # La de una corrida que este mismo código todavía puede seguir no se nombra.
+    assert pia.copias_que_ya_no_se_siguen(tmp_path, "20261007", "bbbbbbb2 x", "x") == [
+        tmp_path / "20261007" / "copia_de_la_base.db"
+    ]
+    monkeypatch.setattr(pia, "sello_del_codigo", lambda repo: "ccccccc3 x")
+    _motor_que_crea_su_carpeta(tmp_path, monkeypatch, _falso_motor([]))
+    assert pia.main(_argv()) == 0
+    salida = capsys.readouterr().out
+    assert "Hay 2 copia(s) de la base" in salida
+    assert str(tmp_path / "20261007_bbbbbbb2" / "copia_de_la_base.db") in salida
+
+
+# ── 08-10-2026, tarde: el Excel dice qué pasó con el segundo intento ──────
+def _con_llamadas(fila: dict, llamadas: list[dict], avisos: list[str] | None = None) -> dict:
+    return {**fila, "llamadas_ia": llamadas, "avisos_del_reintento": avisos or []}
+
+
+_PRIMERA = {"reintento": False, "segundos": 14.0, "modelo": "groq/x", "error": ""}
+_SEGUNDA = {"reintento": True, "segundos": 11.0, "modelo": "groq/x", "error": ""}
+_FALLIDA = {"reintento": True, "segundos": 0.4, "modelo": "", "error": "RuntimeError: 429"}
+
+
+def test_segundo_intento_en_palabras():
+    assert pia.segundo_intento([_PRIMERA]) == "no se pidió"
+    assert pia.segundo_intento([_PRIMERA, _SEGUNDA]).endswith("el motor se quedó con la segunda")
+    no_mejoro = "[VALIDACION-IA] Retry no mejoró — usando primera respuesta (primera: ['a']; segunda: ['b'])"
+    dice = pia.segundo_intento([_PRIMERA, _SEGUNDA], [no_mejoro])
+    assert "se quedó con la primera" in dice and "segunda: ['b']" in dice
+    assert "se pidió y falló en 0 s: RuntimeError: 429" in pia.segundo_intento([_PRIMERA, _FALLIDA])
+    apagada = "[VALIDACION-IA] Validación post-gen no aplicada: NameError: x"
+    assert "la validación se apagó" in pia.segundo_intento([_PRIMERA], [apagada])
+
+
+def test_el_resumen_cuenta_los_segundos_intentos():
+    base = {"caso": "X01", "vuelta": 1}
+    filas = [
+        _con_llamadas(base, [_PRIMERA, _SEGUNDA]),
+        _con_llamadas(base, [_PRIMERA, _FALLIDA]),
+        _con_llamadas(base, [_PRIMERA]),
+    ]
+    renglon = pia.resumen_de_los_reintentos(filas)
+    assert renglon.startswith("Segundos intentos: se pidieron en 2 de 3 análisis")
+    assert "contestaron 1, fallaron 1" in renglon and "RuntimeError (1)" in renglon
+    # Filas de antes de este cambio: no hay nada que contar.
+    assert pia.resumen_de_los_reintentos([base]) == ""
+
+
+def test_el_detalle_trae_las_llamadas_al_final(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    filas = asyncio.run(
+        pia.correr([CASO_SO], _falso_motor([]), 2, tmp_path / "r.jsonl", avisar=lambda _: None)
+    )
+    filas[0] = _con_llamadas(filas[0], [_PRIMERA, _SEGUNDA])
+    filas[1] = {k: v for k, v in filas[1].items() if k != "llamadas_ia"}  # fila vieja
+    libro = openpyxl.load_workbook(pia.escribir_excel([CASO_SO], filas, tmp_path / "B.xlsx", []))
+    encabezado, uno, dos = list(libro["Detalle"].iter_rows(values_only=True))[:3]
+    assert encabezado[:8] == (
+        "Caso",
+        "Vuelta",
+        "Factura (inventada)",
+        "GL en la copia",
+        "Modelo",
+        "Segundos",
+        "NO LISTO",
+        "Error",
+    )
+    # 09-10-2026: detrás va la recomendación de plata (accion_ia).
+    assert encabezado[-3:] == ("Llamadas a la IA", "Segundo intento", "Recomendación (accion_ia)")
+    assert uno[-3] == 2 and uno[-2].endswith("el motor se quedó con la segunda")
+    assert dos[-2] == "sin registro"
+
+
+def test_el_encabezado_trae_las_banderas_del_motor(tmp_path, monkeypatch):
+    openpyxl = pytest.importorskip("openpyxl")
+    monkeypatch.setenv("QUALITY_GATE_ENABLED", "1")
+    monkeypatch.delenv("TOOL_USE_HABILITADO", raising=False)
+    carpeta = _main_con_motor_falso(tmp_path, monkeypatch, _falso_motor([]))
+    libro = openpyxl.load_workbook(carpeta / "BATERIA_IA_20261007.xlsx")
+    textos = [c for (c, *_) in libro["Resumen"].iter_rows(values_only=True) if c]
+    (banderas,) = [t for t in textos if t.startswith("Banderas del motor: ")]
+    assert "QUALITY_GATE_ENABLED=1" in banderas
+    assert "TOOL_USE_HABILITADO=(sin poner)" in banderas
+
+
+def test_el_segundo_intento_dice_lo_que_hizo_la_autocritica():
+    """La autocrítica corre después del segundo intento y puede reescribir el
+    escrito (08-10-2026: le pedía a la IA una cita entre comillas)."""
+    autocritica = {
+        "reintento": False,
+        "autocritica": True,
+        "segundos": 5.0,
+        "modelo": "g",
+        "error": "",
+    }
+    dice = pia.segundo_intento([_PRIMERA, _SEGUNDA, autocritica])
+    assert dice.endswith("el motor se quedó con la segunda; después la autocrítica lo reescribió")
+    descartada = "[AUTO-CRITICA] el refinamiento metió hallazgos graves de citas (0 → 1)"
+    assert pia.segundo_intento([_PRIMERA, autocritica], [descartada]) == (
+        "no se pidió; la autocrítica lo reescribió con citas graves y se descartó"
+    )
+
+
+def test_el_aviso_completo_del_reintento_llega_al_excel():
+    """El aviso real mide más de 400 caracteres: se cortaba la lista de la segunda."""
+    segunda = ", ".join(["'revision_de_citas_cita_literal_falsa'"] * 12)
+    aviso = (
+        "[VALIDACION-IA] Retry no mejoró — usando primera respuesta "
+        f"(primera: ['a']; segunda: [{segunda}, 'ultimo_defecto'])"
+    )
+    assert len(aviso) > 400
+    assert "ultimo_defecto" in pia.segundo_intento([_PRIMERA, _SEGUNDA], [aviso])
+
+
+def test_la_autocritica_sin_escrito_utilizable_se_dice():
+    autocritica = {
+        "reintento": False,
+        "autocritica": True,
+        "segundos": 2.0,
+        "modelo": "g",
+        "error": "",
+    }
+    aviso = "[AUTO-CRITICA] respuesta sin <argumento> utilizable (2 caracteres): se queda el escrito anterior"
+    assert pia.segundo_intento([_PRIMERA, autocritica], [aviso]) == (
+        "no se pidió; la autocrítica contestó sin un escrito utilizable y se descartó"
+    )
+
+
+def test_la_bateria_dice_por_que_se_descarto_la_reescritura_de_la_autocritica():
+    """09-10-2026 (batería 71cab92a, N10-1): la guarda descarta la reescritura
+    por varias razones, y la batería las decía todas «con citas graves»."""
+    autocritica = {
+        "reintento": False,
+        "autocritica": True,
+        "segundos": 3.0,
+        "modelo": "g",
+        "error": "",
+    }
+    sufijo = ": se queda el escrito anterior"
+    avisos = [
+        "[AUTO-CRITICA] el refinamiento metió el plan de las EPS a un régimen propio "
+        "(SUBSISTEMA DE SALUD POLICÍA NACIONAL)" + sufijo,
+        "[AUTO-CRITICA] el refinamiento quitó normas que el escrito citaba "
+        "(DECRETO 1795/2000)" + sufijo,
+        "[AUTO-CRITICA] el refinamiento quitó el CUPS 883101" + sufijo,
+    ]
+    dice = pia.segundo_intento([_PRIMERA, autocritica], avisos)
+    assert "citas graves" not in dice
+    assert dice == (
+        "no se pidió; la autocrítica metió el plan de las EPS a un régimen propio "
+        "(SUBSISTEMA DE SALUD POLICÍA NACIONAL) y quitó normas que el escrito citaba "
+        "(DECRETO 1795/2000) y quitó el CUPS 883101 y se descartó"
+    )
+    cifra = "[AUTO-CRITICA] el refinamiento quitó la cifra del valor objetado ($ 640.000)" + sufijo
+    assert pia.segundo_intento([_PRIMERA, autocritica], [cifra]) == (
+        "no se pidió; la autocrítica quitó la cifra del valor objetado ($ 640.000) y se descartó"
+    )
+    # El aviso de las citas graves se sigue diciendo como antes.
+    graves = "[AUTO-CRITICA] el refinamiento metió hallazgos graves de citas (0 → 1)" + sufijo
+    assert pia.segundo_intento([_PRIMERA, autocritica], [graves]) == (
+        "no se pidió; la autocrítica lo reescribió con citas graves y se descartó"
+    )
+
+
+def test_un_reintento_que_revento_no_se_resta_dos_veces():
+    """Revisión del 08-10: el segundo intento se aceptó y el tercero reventó (un
+    429). «Retry IA por validación falló» sale cuando la llamada misma falla, y
+    esa ya no cuenta como contestada: la batería decía «mejoró en 0»."""
+    llamadas = [
+        {"reintento": False, "segundos": 9.0, "modelo": "groq/x"},
+        {"reintento": True, "segundos": 6.0, "modelo": "groq/x"},
+        {"reintento": True, "segundos": 1.0, "error": "429 Too Many Requests"},
+    ]
+    dice = pia.segundo_intento(llamadas, ["Retry IA por validación falló: 429"])
+    assert "se pidió 2 veces: mejoró en 1, no mejoró en 0, falló en 1" in dice
+
+
+def _repo_con_un_commit(tmp_path):
+    import subprocess
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*a):
+        return subprocess.run(
+            ["git", "-C", str(repo), *a], check=True, capture_output=True, text=True
+        ).stdout
+
+    git("init", "-q")
+    (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+    git("add", "a.py")
+    git("-c", "user.name=prueba", "-c", "user.email=prueba@ejemplo.invalid", "commit", "-qm", "a")
+    return repo, git("rev-parse", "HEAD").strip()
+
+
+def _medir():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "medir_bateria_sin_ia_sello2", RAIZ / "tools" / "medir_bateria_sin_ia.py"
+    )
+    medir = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(medir)
+    return medir
+
+
+def test_si_git_no_responde_el_commit_sale_de_la_carpeta_git(tmp_path, monkeypatch):
+    """09-10-2026: la batería del PC salió con «Código del motor: no se pudo
+    saber» sin decir por qué. Si git contesta con un error (aquí, el de un
+    repositorio a nombre de otra cuenta), el commit se lee de .git y se dice."""
+    import subprocess
+
+    repo, commit = _repo_con_un_commit(tmp_path)
+    medir = _medir()
+    error = "fatal: detected dubious ownership in repository at 'C:/motor-glosas/repo'"
+
+    def git_que_falla(*a, **k):
+        return subprocess.CompletedProcess(a, 128, stdout="", stderr=error + "\nmás detalle")
+
+    monkeypatch.setattr(subprocess, "run", git_que_falla)
+    sello = pia.sello_del_codigo(repo)
+    assert sello.startswith(commit[:8]) and "dubious ownership" in sello
+    assert medir._commit(repo) == sello
+    assert pia.etiqueta_del_codigo(sello) == commit[:8]
+
+
+def test_sin_git_instalado_tambien_se_lee_la_carpeta(tmp_path, monkeypatch):
+    import subprocess
+
+    repo, commit = _repo_con_un_commit(tmp_path)
+    medir = _medir()
+
+    def sin_git(*a, **k):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", sin_git)
+    assert pia.sello_del_codigo(repo).startswith(commit[:8])
+    assert medir._commit(repo) == pia.sello_del_codigo(repo)
+
+
+def test_sin_git_ni_carpeta_git_no_inventa_un_sello(tmp_path, monkeypatch):
+    import subprocess
+
+    def sin_git(*a, **k):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", sin_git)
+    assert pia.sello_del_codigo(tmp_path) == ""

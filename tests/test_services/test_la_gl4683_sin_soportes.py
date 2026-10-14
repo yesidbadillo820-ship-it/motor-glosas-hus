@@ -79,9 +79,14 @@ ESCRITO_GL4683 = (
 # valor, sin razón clínica y sin nombrar documentos.
 PARRAFO_SIN_SOPORTES = (
     "FRENTE A LA GLOSA CL0601 POR $ 72.000, EL EQUIPO DE BOMBA DE INFUSIÓN (ESTÁNDAR) REF "
-    "14001 SE FACTURÓ POR LA CANTIDAD QUE LA ENTIDAD OBJETA; EL HOSPITAL OFRECE LOS "
-    "DOCUMENTOS DE LA ATENCIÓN Y SOLICITA A LA ENTIDAD PRECISAR CUÁL ECHA DE MENOS. "
+    "14001 SE FACTURÓ POR LA CANTIDAD QUE LA ENTIDAD OBJETA; LA ENTIDAD NO PRECISA EL "
+    "PROTOCOLO DE RECAMBIO NI LOS DÍAS DE ESTANCIA CON LOS QUE CALCULA ESA CANTIDAD. EL "
+    "HOSPITAL OFRECE LOS DOCUMENTOS DE LA ATENCIÓN Y SOLICITA A LA ENTIDAD PRECISAR CUÁL "
+    "ECHA DE MENOS. "
 )
+# 08-10-2026: contesta la objeción («PROTOCOLO DE RECAMBIO», «DÍAS DE ESTANCIA»).
+# Desde ese día el reintento también le devuelve a la IA la objeción que el
+# escrito no nombra, y esta prueba es de la regla ④, no de ese freno.
 
 # El caso 1 de la prueba del 30-09 (GL-4685): una glosa inventada para probar
 # el motor, sin paciente real, con una factura que no existe.

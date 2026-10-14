@@ -70,7 +70,15 @@ class TestElRevisorNoLeeLoQueEscribioElMotor:
 
         fuente = Path("app/services/glosa_service.py").read_text(encoding="utf-8")
         assert not re.findall(r"_vc\(\s*dictamen\b", fuente)
-        assert fuente.count("_vc(\n                _sin_la_voz_del_motor(dictamen)") >= 1
+        # 13-10-2026 (batería 9c39ebc3, CIT-1): el texto revisado se guarda en
+        # `_texto_revisado` para saber si el escrito cambió después y repetir
+        # la revisión. Cada llamada recibe ese texto o el mismo cálculo, y ese
+        # texto siempre sale de `_sin_la_voz_del_motor`.
+        llamadas = re.findall(r"_vc\(\s*([^,]+),", fuente)
+        assert len(llamadas) >= 4, llamadas
+        assert set(llamadas) <= {"_sin_la_voz_del_motor(dictamen)", "_texto_revisado"}, llamadas
+        guardados = re.findall(r"\b_texto_revisado = (?!None\b)([^\n]+)", fuente)
+        assert guardados and set(guardados) == {"_sin_la_voz_del_motor(dictamen)"}, guardados
 
 
 class TestElRellenoNoSeRepiteTresVeces:

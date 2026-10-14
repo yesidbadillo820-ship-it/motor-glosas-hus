@@ -88,6 +88,12 @@ class AutorizarDevolucionExtraIn(BaseModel):
     motivo: str = Field(..., min_length=3, max_length=4000)
 
 
+class AutorizarSinFeIn(BaseModel):
+    # Obligatorio: es lo que justifica radicar sin factura electrónica y queda
+    # en el historial como testigo de la excepción.
+    motivo: str = Field(..., min_length=3, max_length=4000)
+
+
 class ObservacionIn(BaseModel):
     # Anotar la observación de una factura ya auditada, sin revertir la decisión.
     observaciones: str = Field(..., max_length=4000)
@@ -175,6 +181,9 @@ def _factura_dict(db: Session, f: FacturaPreauditoriaRecord, fuente: dict = None
         # coordinación haya autorizado como excepción (con testigo).
         "max_devoluciones": svc.tope_devoluciones(f),
         "devoluciones_extra": int(getattr(f, "devoluciones_extra", 0) or 0),
+        # Motivo de la excepción «radicar sin factura electrónica» que autorizó
+        # coordinación (None = sin excepción: la regla aplica).
+        "excepcion_fe": getattr(f, "excepcion_fe", None),
         "pendiente_subsanacion": bool(f.pendiente_subsanacion),
         "en_limite": f.num_devoluciones >= svc.tope_devoluciones(f),
         "motivo_devolucion": f.motivo_ultima_devolucion,
@@ -921,6 +930,35 @@ def autorizar_devolucion_extra(
     if not f:
         raise HTTPException(404, "Factura no encontrada")
     res = svc.autorizar_devolucion_extra(db, f, _nombre_auditor(current_user), motivo=body.motivo)
+    if not res.get("ok"):
+        raise HTTPException(res.get("codigo", 400), res.get("mensaje", "No se pudo autorizar"))
+    db.refresh(f)
+    return _factura_dict(db, f)
+
+
+@router.post("/facturas/{factura_id}/autorizar-sin-fe")
+def autorizar_radicar_sin_fe(
+    factura_id: int,
+    body: AutorizarSinFeIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """Coordinación/administración autoriza radicar ESTA factura sin factura
+    electrónica (CORREO F.E. = NO).
+
+    Excepción puntual y con testigo, como la devolución extra: queda grabado
+    quién y por qué en el historial, y la regla no cambia para las demás.
+    """
+    f = db.get(FacturaPreauditoriaRecord, factura_id)
+    if not f:
+        raise HTTPException(404, "Factura no encontrada")
+    res = svc.autorizar_radicar_sin_fe(
+        db,
+        f,
+        _nombre_auditor(current_user),
+        motivo=body.motivo,
+        usuario_codigo=codigo_de_usuario(current_user),
+    )
     if not res.get("ok"):
         raise HTTPException(res.get("codigo", 400), res.get("mensaje", "No se pudo autorizar"))
     db.refresh(f)

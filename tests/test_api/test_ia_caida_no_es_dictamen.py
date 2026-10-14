@@ -35,7 +35,10 @@ class TestCausasLegibles:
         assert "clave" in m and "NO se guardó" in m and "ANTHROPIC_API_KEY" in m
 
     def test_saturacion_dice_reintentar(self):
-        assert "reintentá" in _mensaje_ia_caida(Exception("rate limit exceeded (429)")).lower()
+        assert (
+            "vuelva a intentarlo"
+            in _mensaje_ia_caida(Exception("rate limit exceeded (429)")).lower()
+        )
 
     def test_detector_de_firmas(self):
         assert texto_con_error_de_proveedor(ERROR_401)

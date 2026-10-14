@@ -205,3 +205,35 @@ class TestEnUnInsumoLaEdadEsUnaTalla:
             paciente={"sexo": "M", "edad_anios": 6},
         )
         assert regla_cruce_edad(p, CTX) == []
+
+
+# ═══════════════════════════════════════════════════════════════════════
+class TestLaTarifaDeSubespecialidad:
+    """09-10-2026. Con un CUPS sin sufijo rige el catálogo institucional
+    (decisión de Yesid): el 890402 vale $103.900. Pero la misma resolución
+    tarifa su variante de electrofisiología (890402H1) en $109.000, y el RIPS no
+    trae el sufijo. Bloquear el $109.000 sería adivinar cuál de las dos aplica."""
+
+    def test_lo_facturado_a_la_variante_no_se_bloquea(self, db):
+        p = _factura("NUEVA EPS", [_item(cups="890402", tipo="CONSULTA", valor_unitario=109_000)])
+        assert regla_topes_tarifarios(p, Contexto(db=db)) == []
+
+    def test_por_encima_de_toda_tarifa_oficial_se_sigue_bloqueando(self, db):
+        p = _factura("NUEVA EPS", [_item(cups="890402", tipo="CONSULTA", valor_unitario=150_000)])
+        alertas = regla_topes_tarifarios(p, Contexto(db=db))
+        assert len(alertas) == 1 and alertas[0].severidad == "BLOQUEO"
+
+    def test_con_contrato_manda_el_contrato(self, db):
+        """La tolerancia es solo para el catálogo del HUS, no para lo pactado."""
+        db.add(
+            TarifaContratadaRecord(
+                eps="NUEVA EPS",
+                codigo_cups="890402",
+                descripcion="INTERCONSULTA",
+                valor_pactado=90_000,
+                tipo_tarifa="VALOR_FIJO",
+            )
+        )
+        db.commit()
+        p = _factura("NUEVA EPS", [_item(cups="890402", tipo="CONSULTA", valor_unitario=109_000)])
+        assert len(regla_topes_tarifarios(p, Contexto(db=db))) == 1

@@ -30,6 +30,7 @@ from app.repositories.glosa_repository import GlosaRepository
 from app.services.glosa_ia_prompts import get_contrato
 from app.services.glosa_service import (
     DictamenSinArgumentoError,
+    GlosaSinDatosError,
     GlosaService,
     IANoDisponibleError,
     codigos_de_glosa,
@@ -663,6 +664,11 @@ def _agregar_banner_tarifa_post(
             valor_facturado=val_fact,
             valor_objetado=val_obj,
             valor_reconocido=val_rec,
+            # 06-10-2026 (GL-4961/4962): con el texto, la evaluación sabe si lo
+            # objetado es solo la diferencia y no supone que es lo facturado.
+            # La búsqueda previa ya se lo pasaba; ésta, que es la que pinta el
+            # panel, no.
+            motivo_glosa=tabla_excel or "",
         )
         if not info_tarifa.get("encontrada"):
             from app.services.tarifas_oficiales import tarifa_a_banner_dict
@@ -903,6 +909,88 @@ def _construir_dictamen_aceptacion(
     return tabla_codigos + argumento + tabla_valores
 
 
+def _la_parcial_ya_trae_su_defensa(dictamen: str, val_obj: float, val_ac: float) -> bool:
+    """¿El papel ya trae la aceptación parcial arriba y la defensa de la
+    diferencia debajo? Lo arma el servicio cuando le llega el valor aceptado
+    (decisión de Yesid del 06-10, ver `parrafo_aceptacion_parcial`). En ese
+    caso no hay nada que reemplazar: el veredicto ya es el de ese papel.
+    """
+    from html import unescape
+
+    diferencia = val_obj - val_ac
+    if diferencia <= 0:
+        return False
+    texto = unescape(re.sub(r"<[^>]+>", " ", dictamen or ""))
+    texto = re.sub(r"\s+", " ", texto).upper()
+    cifra = _pesos_col(diferencia).replace("$", "")
+    return bool(
+        re.search(
+            r"LA DIFERENCIA DE \$\s?" + re.escape(cifra) + r" NO ES ACEPTADA, POR LAS RAZONES",
+            texto,
+        )
+    )
+
+
+def _veredicto_de_la_aceptacion(
+    resultado, estado: str, dictamen: str, eps: str, val_obj: float, val_ac: float
+) -> None:
+    """El veredicto de una aceptación es el del papel que se entrega.
+
+    06-10-2026 (HUS0000538275, AU0601 de $804.000, prueba de Yesid). Con
+    «Valor aceptado» lleno, la IA redacta igual una defensa, los frenos y el
+    control de calidad la revisan, y después ese escrito se reemplaza por el
+    texto de aceptación del área. El veredicto se quedaba con lo que se había
+    medido sobre la defensa, que ya no está en el papel:
+      · GL-4960, aceptación total: «NO LISTO PARA RADICAR — Responde a otra
+        cosa: no contesta lo que la entidad objeta». Una aceptación no discute
+        la objeción; es la decisión del 28-09, que ya regía para los botones
+        «Aceptar 100 %» y «Aceptar parcial».
+      · GL-4959, aceptación parcial: «VALIDADO», con dos citas por revisar
+        (Ley 100 y Res. 2284) que no aparecen en el papel.
+
+    Ahora se revisa el papel que se entrega, con el mismo revisor de citas (no
+    llama a la IA). Se quitan los recuadros que hablaban de la defensa: el
+    riesgo de ratificación, la confianza, el piloto automático y sus avisos.
+
+    La aceptación parcial normalmente ya no llega aquí: el servicio la arma con
+    la defensa de la diferencia (decisión de Yesid del 06-10, ver
+    `_la_parcial_ya_trae_su_defensa`). Si llega —un papel que no pasó por la
+    IA—, queda NO LISTA: dice que la parte no aceptada «SE SUSTENTA EN LA
+    ARGUMENTACIÓN TÉCNICA Y JURÍDICA QUE SE ANEXA», y esa argumentación no va
+    en el papel. Radicada así, la entidad ratifica esa parte sin discutirla.
+    """
+    from app.services.glosa_service import _bloqueos_para_radicar
+
+    try:
+        from app.services.citation_verifier import verificar_citas
+
+        resultado.verificacion_citas = verificar_citas(dictamen, eps=eps or "")
+    except Exception as e:  # pragma: no cover - sin revisor no hay sello
+        logger.debug(f"[ACEPTACION] el revisor de citas no corrió: {e}")
+        resultado.verificacion_citas = None
+    resultado.riesgo_ratificacion = None
+    resultado.confianza = None
+    resultado.auto_pilot = None
+    motivos = _bloqueos_para_radicar(dictamen, resultado.verificacion_citas)
+    resultado.correcciones = []
+    if estado == "PARCIALMENTE_ACEPTADA":
+        falta = (
+            f"Dice que la parte no aceptada ({_pesos_col(val_obj - val_ac)}) se sustenta "
+            "en una argumentación que se anexa, y esa argumentación no va en el escrito"
+        )
+        motivos.append(falta)
+        resultado.correcciones = [
+            f"OJO: {falta}. Escríbala antes de radicar, o la entidad ratifica esa parte "
+            "sin discutirla: el dictamen quedó marcado como NO listo."
+        ]
+    from app.services.marcas_de_bloqueo import separar_datos_y_defectos
+
+    defectos, datos = separar_datos_y_defectos(motivos)
+    resultado.motivos_bloqueo = defectos
+    resultado.bloqueado_para_radicar = bool(defectos)
+    resultado.faltan_datos = datos or None
+
+
 async def _persistir_y_responder(
     db: Session,
     resultado,
@@ -926,6 +1014,12 @@ async def _persistir_y_responder(
     un renglón está pidiendo la respuesta de ESE renglón, no reabriendo una
     glosa ya contestada.
     """
+    # 06-10-2026 (GL-4965) — LA ENTIDAD DEL PAPEL. Cuando el texto de la glosa
+    # nombra otra entidad que la del desplegable, el motor la corrige en
+    # `data.eps` y el escrito sale a nombre de esa. La tarifa de aquí abajo, la
+    # aceptación y el registro de la base usaban la del desplegable: el papel
+    # decía MUTUAL SER y la base guardaba DISPENSARIO MEDICO.
+    eps = str(getattr(data, "eps", "") or eps)
     # Cinturón (incidente 04-08-2026): un texto con firma de error del
     # proveedor de IA jamás se persiste como dictamen, venga de donde venga
     # (caché envenenado, camino viejo, lo que sea).
@@ -967,7 +1061,7 @@ async def _persistir_y_responder(
             raise HTTPException(
                 503,
                 "El dictamen salió sin argumentación jurídica; NO se guardó. "
-                "Reintentá el análisis y si persiste avisá a administración.",
+                "Vuelva a intentar el análisis y, si persiste, avise a administración.",
             )
 
     if texto_con_error_de_proveedor(getattr(resultado, "dictamen", "") or "") or (
@@ -976,7 +1070,7 @@ async def _persistir_y_responder(
         raise HTTPException(
             503,
             "El resultado traía un error del proveedor de IA en el cuerpo; NO se "
-            "guardó. Reintentá el análisis y si persiste avisá a administración.",
+            "guardó. Vuelva a intentar el análisis y, si persiste, avise a administración.",
         )
 
     glosa_repo = GlosaRepository(db)
@@ -995,6 +1089,11 @@ async def _persistir_y_responder(
 
     val_obj = parse_valor_cop(resultado.valor_objetado)
     val_ac = parse_valor_cop(valor_aceptado)
+    # 06-10-2026 — el botón «◐ Aceptar parcial» manda su valor aparte del campo
+    # «Valor aceptado». Sin esto la base guardaba «aceptado $0» y el estado de
+    # una defensa, aunque el papel acepte una parte.
+    if val_ac <= 0 and str(getattr(data, "modo_respuesta", "") or "").lower() == "aceptar_parcial":
+        val_ac = float(getattr(data, "valor_aceptado_parcial", 0) or 0)
 
     # 20-08-2026 (caso real de Yesid, COMPAÑIA MUNDIAL DE SEGUROS). La glosa
     # decía "SO5801 - ausencia total de soporte de la curacion, VALOR GLOSADO
@@ -1047,7 +1146,10 @@ async def _persistir_y_responder(
     )
 
     dictamen_final = resultado.dictamen
-    if estado in ("ACEPTADA", "PARCIALMENTE_ACEPTADA"):
+    _parcial_defendida = estado == "PARCIALMENTE_ACEPTADA" and _la_parcial_ya_trae_su_defensa(
+        resultado.dictamen, val_obj, val_ac
+    )
+    if estado in ("ACEPTADA", "PARCIALMENTE_ACEPTADA") and not _parcial_defendida:
         dictamen_final = _construir_dictamen_aceptacion(
             eps=eps,
             codigo_glosa=resultado.codigo_glosa,
@@ -1059,6 +1161,7 @@ async def _persistir_y_responder(
             tabla_excel=tabla_excel,
             contexto_pdf=contexto_pdf,
         )
+        _veredicto_de_la_aceptacion(resultado, estado, dictamen_final, eps, val_obj, val_ac)
 
     tipo_final = f"RESPUESTA {cod_resp_acept}" if cod_resp_acept else resultado.tipo
     cup_ext, servicio_ext = _extraer_cups_servicio(
@@ -2557,9 +2660,16 @@ async def _analizar_impl(
         contrato_repo = ContratoRepository(db)
         contratos = contrato_repo.como_dict()
 
-        few_shots, plantillas_gold, cod_pref = _obtener_few_shots(db, eps, tabla_excel)
+        # 06-10-2026 (GL-4965) — los ejemplos y la tarifa se buscan con la
+        # entidad que va a usar el escrito, no con la del desplegable.
+        from app.services.tarifa_lookup_service import la_entidad_de_la_glosa
 
-        info_tarifa_pre = _pre_lookup_tarifa(db, cod_pref, eps, tabla_excel, contexto_pdf, req_id)
+        eps_del_caso = la_entidad_de_la_glosa(eps, tabla_excel)
+        few_shots, plantillas_gold, cod_pref = _obtener_few_shots(db, eps_del_caso, tabla_excel)
+
+        info_tarifa_pre = _pre_lookup_tarifa(
+            db, cod_pref, eps_del_caso, tabla_excel, contexto_pdf, req_id
+        )
         _publicar_progreso(
             _tid,
             "tarifa_lookup",
@@ -2638,6 +2748,12 @@ async def _analizar_impl(
         return respuesta
     except HTTPException:
         raise
+    except GlosaSinDatosError as e:
+        # 06-10-2026 (HUS0000468334): el concepto no trae la glosa. No es un
+        # fallo del sistema sino un dato que falta: 422 con lo que hay que hacer.
+        logger.warning(f"[{req_id}] concepto sin glosa: no se generó dictamen")
+        _publicar_progreso(_tid, "error", {"mensaje": e.mensaje[:200]})
+        raise HTTPException(status_code=422, detail=e.mensaje)
     except DictamenSinArgumentoError as e:
         # Carátula sin argumentación = no hay dictamen. 503 y nada guardado.
         logger.error(f"[{req_id}] dictamen sin argumento: {e.mensaje}")

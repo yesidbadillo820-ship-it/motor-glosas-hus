@@ -150,12 +150,16 @@ if errorlevel 1 (
   echo    Autodeploy cada 5 minutos: listo.
 )
 
+rem La copia diaria debe quedar en OTRO disco que la base: si el PC tiene
+rem D:, se propone D: (07-10-2026: en C: se lleno el disco del motor).
+set "PROPUESTO=C:\motor-glosas\copias"
+if exist "D:\" set "PROPUESTO=D:\motor-glosas\copias"
 if not exist "%REPO%\data\destino_backup.txt" (
   echo.
   echo   ^¿A que carpeta copiar la copia de seguridad diaria?
   echo   Ideal: el share del hospital o una carpeta de Drive/OneDrive.
-  set /p "DESTINO=   Carpeta destino (Enter = C:\motor-glosas\copias): "
-  if "!DESTINO!"=="" set "DESTINO=C:\motor-glosas\copias"
+  set /p "DESTINO=   Carpeta destino (Enter = %PROPUESTO%): "
+  if "!DESTINO!"=="" set "DESTINO=%PROPUESTO%"
   >"%REPO%\data\destino_backup.txt" echo !DESTINO!
 )
 schtasks /Create /F /TN "MotorGlosas_Backup" /SC DAILY /ST 09:00 ^

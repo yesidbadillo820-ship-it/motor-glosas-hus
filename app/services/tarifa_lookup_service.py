@@ -283,6 +283,30 @@ def _motivo_cuestiona_contrato(motivo_glosa: str) -> bool:
     return any(f in txt for f in _FRASES_CUESTIONA_CONTRATO)
 
 
+# 06-10-2026 (GL-4961 y GL-4962) — LO OBJETADO A VECES ES SOLO LA DIFERENCIA.
+# «SE GLOSA MAYOR VALOR COBRADO … SE RECONOCE SOAT UVB … SE AJUSTA LA
+# DIFERENCIA»: la entidad pagó una parte y objetó el resto. Ahí lo objetado
+# ($175.400) no es el renglón facturado ($254.500), y suponerlos iguales lleva
+# a concluir «facturó menos de lo pactado, la glosa es injustificada» sobre un
+# número que no es el de la factura. «DIFERENCIAS» en plural no cuenta: es la
+# definición de la causal TA0201 («presenta diferencias con los valores
+# pactados»). «NO SE RECONOCE» tampoco: ahí se objeta el renglón entero.
+_RE_LO_OBJETADO_ES_LA_DIFERENCIA = re.compile(
+    r"\bMAYOR VALOR\b|\bDIFERENCIA\b|(?<!\bNO )\bSE RECONOCEN?\b|\bEXCEDENTE\b|\bSOBRECOSTO\b"
+)
+
+
+def _lo_objetado_es_la_diferencia(motivo_glosa: str) -> bool:
+    """True si la glosa dice que objeta solo la diferencia, no el renglón entero."""
+    if not motivo_glosa:
+        return False
+    import unicodedata
+
+    nfkd = unicodedata.normalize("NFKD", motivo_glosa)
+    sin_tildes = "".join(c for c in nfkd if not unicodedata.combining(c))
+    return bool(_RE_LO_OBJETADO_ES_LA_DIFERENCIA.search(re.sub(r"\s+", " ", sin_tildes).upper()))
+
+
 def fila_se_contradice(modalidad: str, tipo: str, factor_pct: float) -> bool:
     """¿La fila del catálogo dice dos cosas que no pueden ser las dos ciertas?
 
@@ -601,8 +625,16 @@ def evaluar_glosa_tarifa(
     # que descansa sobre algo que nadie comprobó (HUS0000548808, concepto 5).
     # No se quita el supuesto —lo típico es que la entidad objete el renglón
     # completo—: se marca, para que la pantalla pueda decirlo.
+    #
+    # 06-10-2026 — salvo cuando la glosa dice que objeta solo la diferencia
+    # (`_lo_objetado_es_la_diferencia`): ahí el supuesto es falso de entrada,
+    # y el facturado se queda en «no se pudo leer».
     facturado_asumido = False
-    if valor_facturado <= 0 and valor_objetado > 0:
+    if (
+        valor_facturado <= 0
+        and valor_objetado > 0
+        and not _lo_objetado_es_la_diferencia(motivo_glosa)
+    ):
         valor_facturado = valor_objetado
         facturado_asumido = True
 
@@ -755,6 +787,27 @@ def evaluar_glosa_tarifa(
     }
 
 
+def la_entidad_de_la_glosa(eps: str, texto_glosa: str) -> str:
+    """La entidad con la que se busca el contrato: la misma que usará el escrito.
+
+    06-10-2026 (GL-4965). El desplegable decía DISPENSARIO MEDICO y la fila
+    pegada era de la ASOCIACION MUTUAL SER. El motor corrige la entidad con la
+    del texto (decisión del 30-06: el texto manda y se avisa), pero lo hace
+    adentro de `GlosaService.analizar`, y la tarifa ya se había buscado antes,
+    con la del desplegable: el escrito decía MUTUAL SER y el cuadro de tarifa,
+    el contrato 440-DIGSA del Dispensario, concluyendo «se facturó $18.989 por
+    encima de lo pactado» contra el contrato de otra entidad. Es la misma
+    corrección (`resolver_eps_efectiva`), hecha antes.
+    """
+    try:
+        from app.services.glosa_ia_prompts import resolver_eps_efectiva
+
+        efectiva, corregida, _ = resolver_eps_efectiva(eps or "", texto_glosa or "")
+        return efectiva if (corregida and efectiva) else eps
+    except Exception:  # noqa: BLE001 — sin la corrección se sigue como antes
+        return eps
+
+
 def pre_lookup_tarifa(
     db: Session,
     cod_pref: str,
@@ -778,6 +831,7 @@ def pre_lookup_tarifa(
     """
     if not (cod_pref or "").upper().startswith("TA"):
         return None
+    eps = la_entidad_de_la_glosa(eps, tabla_excel)
     try:
         from app.utils.parsers_glosa import _extraer_cups_servicio, _extraer_valores_glosa
 

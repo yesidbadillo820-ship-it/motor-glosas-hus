@@ -4871,6 +4871,9 @@ async def _procesar_fila_en_background(
             tabla_excel=texto_glosa,
             numero_factura=fila_data.get("factura"),
             numero_radicado=servicio_id,
+            # Las del lote (ver `importar_glosas_masiva`).
+            fecha_radicacion=fila_data.get("fecha_radicacion") or None,
+            fecha_recepcion=fila_data.get("fecha_recepcion") or None,
         )
 
         from app.services.tarifa_lookup_service import pre_lookup_tarifa
@@ -4939,6 +4942,7 @@ async def _procesar_fila_en_background(
                 score=resultado.score,
                 numero_radicado=servicio_id,
                 factura=fila_data.get("factura"),
+                fecha_recepcion=data.fecha_recepcion,
                 **kwargs_extra,
             )
         except TypeError:
@@ -4957,6 +4961,7 @@ async def _procesar_fila_en_background(
                 score=resultado.score,
                 numero_radicado=servicio_id,
                 factura=fila_data.get("factura"),
+                fecha_recepcion=data.fecha_recepcion,
             )
 
         logger.info(f"[{req_id}] Fila {fila_data['fila']} procesada: {resultado.codigo_glosa}")
@@ -5223,6 +5228,16 @@ async def importar_glosas_masiva(
         lote_id = None
 
     for fila_data in filas:
+        # 07-10-2026 (repetición de las glosas grabadas: 143 glosas del
+        # Dispensario sin fecha). Las fechas que el auditor escribe para el
+        # lote no le llegaban al motor: el análisis de cada fila salía sin
+        # ellas, el motor no sabía qué contrato regía y, desde el 05-10, cada
+        # glosa de tarifa quedaba NO LISTO por «falta la fecha del servicio».
+        # Van dentro de la fila para que también viajen en el reintento.
+        if request.fecha_radicacion:
+            fila_data["fecha_radicacion"] = request.fecha_radicacion
+        if request.fecha_recepcion:
+            fila_data["fecha_recepcion"] = request.fecha_recepcion
         background_tasks.add_task(
             _procesar_fila_en_background,
             fila_data,
@@ -6243,6 +6258,22 @@ def listar_duplicados_factura(
     }
 
 
+def _solo_la_fecha(valor) -> Optional[str]:
+    """La fecha guardada (columna con hora) como «AAAA-MM-DD», o None.
+
+    07-10-2026 (decisión de Yesid). «Re-analizar» mandaba la glosa al motor sin
+    sus fechas: «ya pasaron los chequeos al crear». Desde el 05-10 la fecha
+    también decide qué contrato rige y, sin ella, el escrito sale NO LISTO por
+    «falta la fecha del servicio». Ahora va con las guardadas, como en el
+    análisis de pendientes en lote. Si con ellas la glosa resulta
+    extemporánea, sale el texto de extemporaneidad (aprobado).
+    """
+    if not valor:
+        return None
+    a_fecha = getattr(valor, "date", None)
+    return (a_fecha() if callable(a_fecha) else valor).isoformat()
+
+
 @router.post("/{glosa_id}/reanalizar")
 async def reanalizar_glosa(
     glosa_id: int,
@@ -6328,8 +6359,8 @@ async def reanalizar_glosa(
         glosa_input = GlosaInput(
             eps=glosa.eps or "",
             etapa=glosa.etapa or "RESPUESTA",
-            fecha_radicacion=None,  # opcional, ya pasaron los chequeos al crear
-            fecha_recepcion=None,
+            fecha_radicacion=_solo_la_fecha(glosa.fecha_radicacion_factura),
+            fecha_recepcion=_solo_la_fecha(glosa.fecha_recepcion),
             valor_aceptado=str(int(glosa.valor_aceptado or 0)),
             tabla_excel=texto_para_ia,
             numero_factura=glosa.factura,
@@ -6337,6 +6368,24 @@ async def reanalizar_glosa(
             tono=data.tono or "conciliador",
             modo_respuesta=data.modo_respuesta or "defender",
         )
+    except ValueError as e:
+        # Fechas guardadas que no cuadran (la recepción antes de la
+        # radicación): se re-analiza como antes del 07-10, sin ellas, y el
+        # escrito dirá que falta la fecha. Mejor eso que negar el re-análisis.
+        logger.warning(f"[REANALIZAR] glosa {glosa.id}: fechas guardadas no válidas ({e})")
+        try:
+            glosa_input = GlosaInput(
+                eps=glosa.eps or "",
+                etapa=glosa.etapa or "RESPUESTA",
+                valor_aceptado=str(int(glosa.valor_aceptado or 0)),
+                tabla_excel=texto_para_ia,
+                numero_factura=glosa.factura,
+                numero_radicado=glosa.numero_radicado,
+                tono=data.tono or "conciliador",
+                modo_respuesta=data.modo_respuesta or "defender",
+            )
+        except Exception as e2:
+            raise HTTPException(422, f"No se pudo reconstruir el GlosaInput: {e2}")
     except Exception as e:
         raise HTTPException(422, f"No se pudo reconstruir el GlosaInput: {e}")
 
@@ -7258,7 +7307,8 @@ def validar_rapido_glosa(
       apertura, cups_real, sin_cifras_inventadas, normas_citadas,
       enumeracion, invitacion_conciliacion, extension,
       codigo_respuesta_coherente, contrato_mencionado, placeholders,
-      cita_literal_normativa, anti_rebatimiento.
+      anti_rebatimiento. (El de la cita literal entre comillas se retiró el
+      08-10-2026: contradecía el D7.)
 
     Devuelve score 0-100, total checks, aprobados, lista detallada.
     """

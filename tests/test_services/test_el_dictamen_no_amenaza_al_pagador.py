@@ -73,8 +73,19 @@ class TestNoSeLlevaLoLegitimo:
         assert "ART. 126 DE LA LEY 1438/2011" in salida
 
     def test_el_levantamiento_por_falta_de_respuesta_sigue_en_pie(self):
-        salida = _neutralizar_frases_absurdas(TEXTO_RATIFICADA)
+        # 09-10-2026: la NOTA ya no está en TEXTO_RATIFICADA (aprobado por Yesid),
+        # pero los textos reales de Salud Total la traen y la red no la toca.
+        nota = (
+            "NOTA: DE ACUERDO AL ARTÍCULO 57 DE LA LEY 1438 DE 2011, DE NO OBTENERSE "
+            "RATIFICACIÓN DE LA RESPUESTA A LA GLOSA EN LOS TÉRMINOS ESTABLECIDOS, "
+            "SE DARÁ POR LEVANTADA LA RESPECTIVA OBJECIÓN."
+        )
+        salida = _neutralizar_frases_absurdas(nota)
         assert "SE DARÁ POR LEVANTADA LA RESPECTIVA OBJECIÓN" in salida
+
+    def test_la_ratificacion_ya_no_trae_el_silencio_positivo(self):
+        assert "SE DARÁ POR LEVANTADA" not in TEXTO_RATIFICADA
+        assert "SUPERINTENDENCIA NACIONAL DE SALUD" in TEXTO_RATIFICADA
 
     def test_el_texto_de_ratificacion_no_se_toca(self):
         assert _neutralizar_frases_absurdas(TEXTO_RATIFICADA) == TEXTO_RATIFICADA

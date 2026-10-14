@@ -902,6 +902,26 @@ async function autorizarDevolucionExtra(id){
   }catch(e){ alert(e.message); }
 }
 
+// Excepción a «sin factura electrónica no se radica» (solo coordinación/admin).
+// Autoriza radicar ESA factura aunque el Formato F.E. diga NO, con motivo
+// obligatorio que queda en el historial. 13-10-2026: HUS0000400825 y
+// HUS0000573099. Al volver se recarga la ventana: Radicar queda habilitado.
+async function autorizarSinFE(id){
+  var motivo = prompt('Excepción: radicar sin factura electrónica.\n\n'+
+    'Escriba por qué se autoriza radicar esta factura aunque no tenga soporte '+
+    'de facturación electrónica. Quedará en el historial con su nombre.');
+  if(motivo === null) return;
+  motivo = motivo.trim();
+  if(!motivo){ alert('Debe escribir el motivo: es el testigo de la excepción.'); return; }
+  try{
+    var d = await api('/preauditoria/facturas/'+id+'/autorizar-sin-fe',
+      {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({motivo:motivo})});
+    alert('Listo: '+d.factura+' ya puede radicarse sin factura electrónica. '+
+      'La excepción quedó en el historial.');
+    abrirAuditar(id);
+  }catch(e){ alert(e.message); }
+}
+
 async function abrirAuditar(id){
   var cont=document.getElementById('ma-cuerpo');
   cont.innerHTML='<p class="leyenda">Cargando…</p>'; abrirModal('m-auditar');
@@ -909,10 +929,14 @@ async function abrirAuditar(id){
     var f=await api('/preauditoria/facturas/'+id);
     var limite=f.num_devoluciones>=f.max_devoluciones;
     var sinFE=(f.correo_fe||'NO')!=='SI';
+    // Coordinación autorizó radicarla sin factura electrónica (excepción).
+    var exceptuadaFE=sinFE && !!(f.excepcion_fe||'').trim();
+    var bloqueadaFE=sinFE && !exceptuadaFE;
     cont.innerHTML='<p class="mono" style="font-size:1rem"><b>'+esc(f.factura)+'</b> · Envío '+esc(f.envio)+' · '+cop(f.valor)+'</p>'+
       '<p>'+esc(f.entidad||'')+' · '+estadoChip(f.estado)+' · Correo F.E.: <b>'+esc(f.correo_fe||'NO')+'</b> · Devoluciones <b>'+f.num_devoluciones+' de '+f.max_devoluciones+'</b>'+(f.num_subsanacion?' · Subsanación '+f.num_subsanacion:'')+'</p>'+
       (limite?'<div class="aviso aviso-err">⚠️ Agotó las '+f.max_devoluciones+' devoluciones: debe radicarse o escalarse.</div>':'')+
-      (sinFE?'<div class="aviso aviso-err">🚫 Sin soporte de <b>facturación electrónica</b> (Correo F.E. = NO): solo puede DEVOLVERSE. Si el soporte ya existe, suba el Formato Facturación Electrónica actualizado en Fuentes.</div>':'')+
+      (bloqueadaFE?'<div class="aviso aviso-err">🚫 Sin soporte de <b>facturación electrónica</b> (Correo F.E. = NO): solo puede DEVOLVERSE. Si el soporte ya existe, suba el Formato Facturación Electrónica actualizado en Fuentes.</div>':'')+
+      (exceptuadaFE?'<div class="aviso aviso-warn">⚠️ Sin factura electrónica, pero coordinación <b>autorizó radicarla</b> (excepción). Motivo: '+esc(f.excepcion_fe)+'</div>':'')+
       // UN solo recuadro (antes eran dos y se prestaba a confusión): lo que
       // se escriba aquí se guarda siempre y, si la factura se DEVUELVE, es el
       // texto que sale en el oficio de devolución.
@@ -922,7 +946,10 @@ async function abrirAuditar(id){
       '<div id="au-atencion"></div>'+
       '<div id="au-msg"></div>'+
       '<div id="au-botones" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'+
-        '<button class="btn btn-verde" '+(sinFE?'disabled title="Sin facturación electrónica no se puede radicar"':'')+' onclick="auditar('+f.id+',\'RADICAR\')">✔ Soportes completos — radicar</button>'+
+        '<button class="btn btn-verde" '+(bloqueadaFE?'disabled title="Sin facturación electrónica no se puede radicar"':'')+' onclick="auditar('+f.id+',\'RADICAR\')">✔ Soportes completos — radicar</button>'+
+        // Excepción a la factura electrónica (solo coordinación/admin): deja
+        // radicar ESTA factura sin el soporte, con testigo. 13-10-2026.
+        ((bloqueadaFE && ES_ADMIN)?'<button class="btn btn-borde" title="Excepción: autorizar radicar sin factura electrónica (queda en el historial)" onclick="autorizarSinFE('+f.id+')">🔓 Autorizar radicar sin F.E.</button>':'')+
         '<button class="btn btn-rojo" '+(limite?'disabled':'')+' onclick="auditar('+f.id+',\'DEVUELTA\')">✖ Devolver</button>'+
         // Excepción al tope de 3 (solo coordinación/admin, y solo cuando ya se
         // agotó el cupo): autoriza UNA devolución más, con testigo. 07-09-2026.

@@ -83,11 +83,17 @@ def test_bloque_codigo_sin_familia_devuelve_vacio():
 
 
 def test_bloque_max_ejemplos_respeta_limite():
-    """max_ejemplos limita la cantidad inyectada."""
+    """max_ejemplos limita la cantidad inyectada.
+
+    13-10-2026 (batería 9c39ebc3): la AU tiene tres respuestas, pero la de la
+    autorización «TÁCITAMENTE APROBADA» ya no se sirve nunca; el límite de tres
+    se prueba con la CL, que sirve las tres.
+    """
     b1 = bloque_banco_respuestas("AU0301", max_ejemplos=1)
-    b3 = bloque_banco_respuestas("AU0301", max_ejemplos=3)
+    b3 = bloque_banco_respuestas("CL0301", max_ejemplos=3)
     assert b1.count("— EJEMPLO ") == 1
     assert b3.count("— EJEMPLO ") == 3
+    assert bloque_banco_respuestas("AU0301", max_ejemplos=3).count("— EJEMPLO ") == 2
 
 
 # ── Llama 4 Maverick como modelo primario Groq ───────────────────────

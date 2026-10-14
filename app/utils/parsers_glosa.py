@@ -39,10 +39,28 @@ def _detectar_servicio_desde_texto(texto_glosa: str, contexto_pdf: str = "") -> 
 
     Retorna una cadena tipo "ESTUDIO DE COLORACIÓN BÁSICA EN BIOPSIA (CUPS 898040)"
     cuando puede identificarlo; None en caso contrario.
+
+    06-10-2026 (HUS0000538275, AU0601 de $804.000, aceptación). El dictamen
+    decía «CORRESPONDIENTE AL SERVICIO FACTURADO CONSULTA DE (CUPS FMQ943)» y
+    lo glosado era «DRENAJE DE SILICONA X 19 FR SIN CONECTOR-REF: 2230». La
+    descripción salía de los soportes —una «CONSULTA DE CONTROL…» de la
+    historia clínica, que nombra muchos servicios—, cortada en «CON» porque el
+    corte no miraba la palabra entera. Desde ese día:
+      · manda el renglón del concepto, que es lo que la entidad glosó;
+      · la descripción se busca solo en el texto de la glosa, nunca en los
+        soportes;
+      · el corte es por palabra entera;
+      · «CUPS» solo si el código está en el catálogo; si no, «CÓDIGO». Es la
+        misma regla que ya aplica el escrito de defensa, porque la entidad cruza
+        los CUPS contra su sistema.
     """
     if not texto_glosa and not contexto_pdf:
         return None
-    fuente = f"{texto_glosa}\n{contexto_pdf}".upper()
+    renglon = _servicio_del_renglon_del_concepto(texto_glosa)
+    if renglon:
+        codigo, descripcion = renglon
+        return f"{descripcion.upper()} ({_etiqueta_del_codigo(codigo)} {codigo.upper()})"
+    fuente = (texto_glosa or "").upper()
 
     # 1. Buscar CUPS — reusando el extractor endurecido de este mismo módulo.
     #
@@ -90,7 +108,7 @@ def _detectar_servicio_desde_texto(texto_glosa: str, contexto_pdf: str = "") -> 
             desc = (m.group(1) if m.groups() else m.group(0)).strip()
             # Cortar en separadores que indican fin natural de la descripción
             desc = re.split(
-                r"\s+(?:COBRO|DIFERENCIA|VALOR|SIN|CON|POR\s+VALOR|MOTIVO|OBSERVACI)", desc
+                r"\s+(?:(?:COBRO|DIFERENCIA|VALOR|SIN|CON|POR\s+VALOR|MOTIVO)\b|OBSERVACI)", desc
             )[0]
             desc = re.sub(r"\s+", " ", desc).strip().rstrip(",-.")
             if 5 <= len(desc) <= 80:
@@ -98,12 +116,26 @@ def _detectar_servicio_desde_texto(texto_glosa: str, contexto_pdf: str = "") -> 
             desc = None
 
     if desc and cups:
-        return f"{desc} (CUPS {cups})"
+        return f"{desc} ({_etiqueta_del_codigo(cups)} {cups})"
     if desc:
         return desc
     if cups:
-        return f"CUPS {cups}"
+        return f"{_etiqueta_del_codigo(cups)} {cups}"
     return None
+
+
+def _etiqueta_del_codigo(codigo: str) -> str:
+    """«CUPS» si el código está en el catálogo del motor; si no, «CÓDIGO».
+
+    Usa la misma consulta que el escrito de defensa (`_cups_esta_en_catalogo`):
+    si el catálogo no carga, se queda «CUPS», como antes.
+    """
+    try:
+        from app.services.glosa_service import _cups_esta_en_catalogo
+
+        return "CUPS" if _cups_esta_en_catalogo(codigo) else "CÓDIGO"
+    except Exception:  # pragma: no cover - sin el servicio, como antes
+        return "CUPS"
 
 
 # Concepto oficial (Anexo Técnico 6 Res. 3047/2008) por código de glosa.
@@ -225,7 +257,10 @@ def _concepto_glosa(codigo_glosa: str) -> str:
 _ETIQUETAS_DE_CIFRA = re.compile(
     r"\bPACTAD[OA]S?\b|\bCONTRATAD[OA]S?\b|\bRECONOCID[OA]S?\b|"
     r"\bOBJETAD[OA]S?\b|\bGLOSAD[OA]S?\b|\bACEPTA(?:D[OA]S?|MOS|N)?\b|"
-    r"\bTARIFA\s+(?:PACTADA|CONTRATADA|VIGENTE)\b|\bDIFERENCIA\b",
+    r"\bTARIFA\s+(?:PACTADA|CONTRATADA|VIGENTE)\b|\bDIFERENCIA\b|"
+    # 13-10-2026 (batería 9c39ebc3, N16): «SE FACTURAN $ 57.300, SE RECONOCEN
+    # $ 45.000» también le pone nombre a cada cifra.
+    r"\bFACTURAN\b|\bSE\s+FACTURA\b|\bRECONOCEN?\b",
     re.IGNORECASE,
 )
 
@@ -444,6 +479,11 @@ def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
         # Ronda 30: '$' OBLIGATORIO — sin él "FACTURA 90228637" capturaba el
         # NÚMERO de factura como valor facturado ($90.228.637).
         r"FACTURA[:\s]+\$\s*([\d][\d\.,]{3,})",
+        # 13-10-2026 (batería 9c39ebc3, N16): en presente, «SE FACTURAN
+        # $ 57.300». Sin esto el prompt decía «Valor facturado: —» y la IA
+        # escribió que lo facturado era la tarifa institucional de $254.500.
+        # El «$» es obligatorio: «SE FACTURAN DOS CONSULTAS» (N18) no es plata.
+        r"\bSE\s+FACTURA(?:N)?\s+\$\s*([\d][\d\.,]{3,})",
     ]
     patrones_rec = [
         # Patrón Famisanar/similar: "VALOR UNITARIO CONTRATADO PARA LA FECHA
@@ -469,6 +509,8 @@ def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
         # así que esa frase daba cero. El «$» es obligatorio a propósito.
         r"RECONOCI(?:Ó|O)\s+(?:SOLO\s+)?(?:POR\s+|EN\s+)?\$\s*([\d][\d\.,]{3,})",
         r"ACEPT(?:Ó|O)\s+(?:SOLO\s+)?(?:POR\s+|EN\s+)?\$\s*([\d][\d\.,]{3,})",
+        # 13-10-2026 (N16): en presente, «SE RECONOCEN $ 45.000». Con «$».
+        r"\bSE\s+RECONOCE(?:N)?\s+(?:SOLO\s+)?\$\s*([\d][\d\.,]{3,})",
     ]
     patrones_obj = [
         r"OBJET[ÁA]NDOSE\s+(?:UNA\s+DIFERENCIA\s+DE\s+)?\$?\s*([\d][\d\.,]{3,})",
@@ -782,6 +824,37 @@ def _servicio_del_renglon_del_concepto(texto_glosa: str, cups: str = "") -> tupl
         if conocido and codigo.upper() == conocido:
             return codigo, descripcion
     return None
+
+
+# Un CUPS tiene seis caracteres: seis dígitos (895100) o tres dígitos, una
+# letra y dos dígitos (129A02, las estancias). Los códigos de material y de
+# medicamento del renglón (FMQ0899-1, 1982214-2) no tienen esa forma: esos se
+# siguen escribiendo como «código», no como CUPS (GL-4681, GL-4917).
+_FORMA_DE_CUPS_DEL_RENGLON = re.compile(r"\d{6}|\d{3}[A-Z]\d{2}")
+
+
+def tiene_forma_de_cups(codigo: str) -> bool:
+    """¿El código tiene la forma de un CUPS (895100, 129A02)?"""
+    return bool(_FORMA_DE_CUPS_DEL_RENGLON.fullmatch((codigo or "").strip().upper()))
+
+
+def cups_que_escribio_la_entidad(texto_glosa: str) -> str:
+    """El CUPS que la entidad puso en el renglón de su glosa, o «».
+
+    13-10-2026 (batería 9c39ebc3, N12-2). El «catálogo CUPS» con que el motor
+    verifica es la tabla de homologación CUPS-SOAT, y no trae el 895100
+    (electrocardiograma), que la FOMAG glosó con ese código. El revisor de
+    citas lo daba por inexistente y gastaba un segundo intento de la IA; la
+    red de los CUPS le quitaba el rótulo con un aviso falso, y la del código
+    de la glosa lo borraba si la IA escribía «CÓDIGO 895100».
+
+    Es el código del renglón del concepto («CUPS X - servicio - Valor
+    objetado…») y solo ese, no cualquier número del texto; y solo si tiene la
+    forma de un CUPS. Si la glosa trae varios renglones no se adivina cuál.
+    """
+    renglon = _servicio_del_renglon_del_concepto(texto_glosa or "")
+    codigo = (renglon[0] if renglon else "").strip().upper()
+    return codigo if tiene_forma_de_cups(codigo) else ""
 
 
 def _extraer_cups_servicio(

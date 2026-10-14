@@ -20,6 +20,8 @@ del caso concreto".
 
 from __future__ import annotations
 
+import re
+
 # ── 8 familias × 3 ejemplos = 24 respuestas modelo del HUS ──────────
 BANCO_HUS: dict[str, tuple[str, ...]] = {
     "AU": (
@@ -431,8 +433,33 @@ def familia_de_codigo(codigo: str) -> str:
     return _ALIAS_FAMILIA.get(prefijo, prefijo)
 
 
+# Ver `bloque_banco_respuestas` (13-10-2026, batería 9c39ebc3). Revisión en contra
+# del mismo día (R1-07): no bastaba «CONTRATO VIGENTE» y «PACTADO». N01 a N03
+# recibían «EL CONTRATO ES CLARO…», «TARIFAS ESTIPULADAS» y «EQUILIBRIO ECONÓMICO
+# DEL CONTRATO», y N04 «…DE CONFORMIDAD CON LOS ACUERDOS CONTRACTUALES VIGENTES»,
+# donde el BLOQUE 1 dice que no se escriba que hay contrato. Son las formas del
+# contrato que traen los ejemplos del banco. «BUENA FE CONTRACTUAL» no: es el
+# principio que el system prompt usa en cualquier glosa. «OBLIGACIÓN CONTRACTUAL Y
+# LEGAL DE PAGAR» (CO, la de la BDUA) tampoco, por ahora: con ella fuera, ninguna
+# glosa de cobertura de una EPS recibiría el banco, y con qué se completa es una
+# decisión pendiente.
+_RE_HABLA_DEL_CONTRATO = re.compile(
+    r"\bCONTRATOS?\b|\bPACTAD[OA]S?\b|\bCONTRACTUAL(?:ES)?\s+VIGENTES?\b"
+    r"|\bTARIFAS?\s+ESTIPULAD[OA]S?\b",
+    re.IGNORECASE,
+)
+_RE_SILENCIO_QUE_AUTORIZA = re.compile(
+    r"\bSILENCIO\s+ADMINISTRATIVO\b[^.]{0,200}?\bT[ÁA]CITAMENTE\s+APROBAD", re.IGNORECASE
+)
+
+
 def bloque_banco_respuestas(
-    codigo: str, max_ejemplos: int = 2, sin_regimen_de_salud: bool = False
+    codigo: str,
+    max_ejemplos: int = 2,
+    sin_regimen_de_salud: bool = False,
+    sin_soportes: bool = False,
+    sin_el_contrato: bool = False,
+    sin_valor_facturado: bool = False,
 ) -> str:
     """Bloque de few-shots para el user prompt según la familia del código.
 
@@ -449,6 +476,44 @@ def bloque_banco_respuestas(
     cobertura están escritas todas para las EPS (BDUA, pago global,
     portabilidad): no va ninguna. De las demás familias, solo las que no
     razonan con el plan de beneficios, la UPC, la BDUA o el ADRES.
+
+    `sin_soportes` (09-10-2026, batería 1775d4c6): la IA no tiene ningún
+    soporte a la vista. Las respuestas que afirman que un documento del caso
+    está (la SO: «EN EL EXPEDIENTE… SE ENCUENTRA LA TOTALIDAD DEL REGISTRO
+    CLÍNICO») no van: la IA las imitaba aunque el aviso de expediente vacío se lo
+    prohibiera, y el escrito quedaba NO LISTO (N13-2, dos veces seguidas). Es la
+    misma prueba (`few_shot_gold.afirma_soportes`) con que se apartan los
+    ejemplos del gestor desde el 30-09.
+
+    `sin_el_contrato` (13-10-2026, batería 9c39ebc3): el BLOQUE 1 no le da a la
+    IA el contrato como vigente (sin la fecha del servicio, sin contrato que
+    cubriera esa fecha, o una causal que no es de contrato ni de tarifa). Las
+    respuestas que hablan del «CONTRATO VIGENTE» o de la tarifa «PACTADA» no
+    van, y el cierre no pide adaptar el ejemplo «al contrato vigente»: en N16,
+    N17 y N25 el banco decía lo contrario del BLOQUE 1 (en N25, contra DS-09).
+    Revisión en contra del mismo día (R1-07): tampoco las otras formas del
+    contrato de los ejemplos («EL CONTRATO ES CLARO», «ACUERDOS CONTRACTUALES
+    VIGENTES»…, ver `_RE_HABLA_DEL_CONTRATO`), ni «contrato» en la lista de datos
+    del encabezado.
+
+    `sin_valor_facturado` (13-10-2026, R1-07): el BLOQUE 1 dice «no escribas un
+    valor facturado» (no está en los datos). El cierre no pide adaptar el ejemplo
+    al «valor facturado».
+
+    Tampoco va la respuesta que da la autorización por «TÁCITAMENTE APROBADA»
+    ante el silencio administrativo de la EPS. Si esa figura existe para las
+    autorizaciones es una pregunta jurídica abierta desde el 25-08
+    (`BITACORA.md`, «¿existe la autorización por silencio administrativo?»), y
+    el módulo AU del prompt la permite solo con los datos de la solicitud. Un
+    ejemplo sin esos datos la empujaba. (La red del silencio borra la
+    «AUTORIZACIÓN POR SILENCIO», no esta forma: lo encontró la revisión en
+    contra del 13-10.) Con dos ejemplos por familia, que es lo de siempre, esa
+    respuesta no llegaba nunca; solo pidiendo tres.
+
+    13-10-2026 (batería 9c39ebc3): primero se eligen los ejemplos y después se
+    aparta el que afirma soportes, sin rellenar el hueco. Al revés, el hueco de
+    la «FALTA DE EPICRISIS» lo llenaba el ejemplo del PAGARÉ, de otro tema y con
+    «EL REGISTRO DE TRIAGE Y LAS NOTAS DE ENFERMERÍA CERTIFICAN…».
     """
     familia = familia_de_codigo(codigo)
     ejemplos = BANCO_HUS.get(familia)
@@ -460,10 +525,20 @@ def bloque_banco_respuestas(
             if familia == "CO"
             else tuple(e for e in ejemplos if not habla_del_regimen_de_salud(e))
         )
+    if ejemplos:
+        ejemplos = tuple(e for e in ejemplos if not _RE_SILENCIO_QUE_AUTORIZA.search(e))
+    if ejemplos:
+        ejemplos = ejemplos[: max(1, max_ejemplos)]
+    if ejemplos and sin_soportes:
+        from app.services.few_shot_gold import afirma_soportes
+
+        ejemplos = tuple(e for e in ejemplos if not afirma_soportes(e))
+    if ejemplos and sin_el_contrato:
+        ejemplos = tuple(e for e in ejemplos if not _RE_HABLA_DEL_CONTRATO.search(e))
     if not ejemplos:
         return ""
-    n = min(max(1, max_ejemplos), len(ejemplos))
-    seleccion = ejemplos[:n]
+    n = len(ejemplos)
+    seleccion = ejemplos
     nombre_familia = {
         "AU": "AUTORIZACIONES",
         "TA": "TARIFAS",
@@ -484,7 +559,8 @@ def bloque_banco_respuestas(
         "Y TONO — NO LAS COPIES LITERALMENTE. Son respuestas GENÉRICAS que "
         "sirven de PUNTO DE PARTIDA: tu dictamen debe ser una versión más "
         "TÉCNICA y PULIDA que integre los datos reales del caso concreto "
-        "(EPS, contrato, valor, fechas, datos clínicos, CUPS, etc.).\n\n"
+        + ("(EPS, " if sin_el_contrato else "(EPS, contrato, ")
+        + "valor, fechas, datos clínicos, CUPS, etc.).\n\n"
         "OBSERVA Y REPLICA:\n"
         "  • Apertura: 'ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE…'\n"
         "  • Citas normativas con número EXACTO (Ley NNN de YYYY, "
@@ -498,8 +574,10 @@ def bloque_banco_respuestas(
         out += f"\n— EJEMPLO {i} —\n{ej}\n"
     out += (
         "\nAHORA REDACTA tu propio dictamen siguiendo este patrón pero "
-        f"adaptado al caso concreto (EPS específica, contrato vigente, valor "
-        f"facturado, datos clínicos, código {codigo}). No menciones que "
+        "adaptado al caso concreto (EPS específica, "
+        + ("" if sin_el_contrato else "contrato vigente, ")
+        + ("" if sin_valor_facturado else "valor facturado, ")
+        + f"datos clínicos, código {codigo}). No menciones que "
         "existe un 'banco de respuestas'.\n"
         "═══════════════════════════════════════════════════════════════════"
         "════════════════\n"

@@ -607,10 +607,14 @@ def get_contrato(eps: str, fecha_hecho=None) -> dict:
                 f"{c.hasta.isoformat() if c.hasta else 'sin fecha de cierre'})"
                 for c in otros
             )
-            ficha["numero"] = (
-                f"CONTRATO CON VIGENCIA TERMINADA: {_vencidos}. "
-                "VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR."
-            )
+            # 07-10-2026: sin «VERIFICAR LA FECHA DEL SERVICIO ANTES DE
+            # RADICAR». Esta ficha va en el renglón Contrato del papel que se
+            # radica, y una instrucción para el auditor ahí dejaba el escrito NO
+            # LISTO (freno del 05-10, GL-4895): el motor se frenaba a sí mismo.
+            # Que falta la fecha lo dice ahora el motor como dato pendiente, en
+            # su propio aviso (`analizar`, «FALTA LA FECHA DEL SERVICIO PARA
+            # SABER QUÉ CONTRATO RIGE»).
+            ficha["numero"] = f"CONTRATO CON VIGENCIA TERMINADA: {_vencidos}."
             # 31-08-2026 — «TARIFA PACTADA: SOAT PLENO» ERA UNA AFIRMACIÓN QUE
             # NADIE PODÍA HACER.
             #
@@ -647,8 +651,7 @@ def get_contrato(eps: str, fecha_hecho=None) -> dict:
                 + (f"El contrato vencido pactaba {_pactados}. " if _pactados else "")
                 + "Mientras no se conozca la fecha se liquida a SOAT pleno "
                 "(Circular Externa 047 de 2025 MinSalud, Manual SOAT 2026 "
-                "indexado a UVB), que es lo único sostenible sin ese dato. "
-                "CONFIRME LA FECHA DE PRESTACIÓN ANTES DE RADICAR."
+                "indexado a UVB), que es lo único sostenible sin ese dato."
             )
             ficha["_tarifa_indeterminada"] = True
             ficha["_vigencia_vencida"] = True
@@ -696,6 +699,119 @@ def get_contrato(eps: str, fecha_hecho=None) -> dict:
     if desde_bd is not None:
         return desde_bd
     return _contrato_sin_pacto()
+
+
+def _contrato_que_no_regia(eps: str, fecha_hecho) -> dict | None:
+    """El contrato de la malla que existe pero no regía el día del servicio.
+
+    13-10-2026 (batería 9c39ebc3, BB-3 y BA-07). Con la fecha conocida y ningún
+    contrato que la cubra, la ficha dice «SIN CONTRATO PACTADO» —a propósito,
+    ver `get_contrato`—, y el prompt le agregaba «la entidad no tiene contrato
+    identificado en el sistema». Con NUEVA EPS (contrato hasta el 31-03-2026),
+    COMPENSAR y el Dispensario eso es falso, y el párrafo del propio motor dice
+    lo contrario («EXISTE EL CONTRATO… NO SE NIEGA EL VÍNCULO»). N16-2 salió
+    «EN AUSENCIA DE CONTRATO PACTADO».
+
+    Devuelve el contrato y la fecha que lo deja por fuera —la de cierre si ya
+    había terminado, la de inicio si todavía no empezaba—, como lo dice
+    `malla_contractual.premisa_contractual`. None si no hay fecha, si un
+    contrato la cubría o si la malla no conoce al pagador: ahí sí es cierto que
+    no hay contrato identificado.
+    """
+    if fecha_hecho is None:
+        return None
+    try:
+        import datetime as _dt
+
+        from app.services import malla_contractual as _malla
+
+        dia = fecha_hecho
+        if isinstance(dia, str):
+            dia = _dt.datetime.strptime(dia.strip()[:10], "%Y-%m-%d").date()
+        elif isinstance(dia, _dt.datetime):
+            dia = dia.date()
+        contratos = _malla.contratos_de(eps or "")
+        if not contratos or _malla.vigente(eps or "", dia) is not None:
+            return None
+        # Los del pagador más específico, como `malla_contractual.vigente`: la
+        # Policía tiene el contrato general y el de oncología.
+        mas_especifico = contratos[0].pagador
+        contratos = [c for c in contratos if c.pagador == mas_especifico]
+        terminados = [c for c in contratos if c.hasta and c.hasta < dia]
+        por_empezar = [c for c in contratos if c.desde > dia]
+        if terminados:
+            c = max(terminados, key=lambda x: x.hasta)
+            fecha, termino = c.hasta, True
+        elif por_empezar:
+            c = min(por_empezar, key=lambda x: x.desde)
+            fecha, termino = c.desde, False
+        else:
+            return None
+        numero = (c.numero or "").strip()
+        return {
+            "vinculo": f"el contrato {numero}" if numero else "un vínculo contractual",
+            "fecha": fecha.strftime("%d/%m/%Y"),
+            "termino": termino,
+            "pagador": c.pagador,
+        }
+    except Exception:  # la malla nunca puede tumbar un dictamen
+        return None
+
+
+# Causales que no son de tarifa pero cuyo tema es lo pactado (paquetes, descuentos,
+# lista de precios, RIPS frente al contrato): ver `_la_glosa_toca_contrato_o_tarifa`.
+_TEMA_CONTRACTUAL = re.compile(r"PACTAD|CONTRAT|TARIF|LISTA DE PRECIOS|DESCUENTO")
+# 13-10-2026 (control del 44f12f37, GL-4646). Lo cobrado ya está INCLUIDO en otro
+# cobro: el procedimiento, el paquete, la estancia, los derechos de sala. Eso es
+# lo que cubre la tarifa o el contrato, aunque la causal sea de autorización:
+# «POLICLIOXANONA INCLUIDA DENTRO DE LOS MATERIALES DEL PROCEDIMIENTO LA SUTURA»
+# (AU0602 del Dispensario). Estrecho a propósito: lo incluido tiene que ser un
+# cobro, y no cruza «PLAN», «COBERTURA», «AUTORIZACIÓN», «RIPS» ni «SOPORTES»,
+# porque «NO INCLUIDO EN EL PLAN DE BENEFICIOS» es cobertura y no tarifa.
+_INCLUIDO_EN_OTRO_COBRO = re.compile(
+    r"\bPAQUETES?\b"
+    r"|\bMATERIALES\s+DEL\s+PROCEDIMIENTO\b"
+    r"|\b(?:INCLU[IÍ]D[OA]S?\s+(?:EN|DENTRO\s+DE)|HACEN?\s+PARTE\s+(?:INTEGRAL\s+)?DEL?)\b"
+    r"(?:\W+(?!(?:PLAN|COBERTURA|PBS|RIPS|SOPORTES?|AUTORIZACI\w*)\b)\w+){0,4}?\W+"
+    r"(?:PROCEDIMIENTO|CIRUG|QUIR[UÚ]RGIC|ESTANCIA|OBSERVACI[OÓ]N|INTERNACI|"
+    r"HOSPITALIZACI|DERECHOS?\s+DE\s+SALA|MATERIAL|HONORARIO|TARIFA|VALOR|"
+    r"ATENCI[OÓ]N\s+AGRUPADA|ACTO)"
+)
+
+
+def _la_glosa_toca_contrato_o_tarifa(
+    prefijo: str, codigos: list[str], concepto: str, texto_glosa: str
+) -> bool:
+    """¿El contrato y la tarifa vienen al caso en esta glosa?
+
+    13-10-2026 (batería 9c39ebc3, BA-07). El BLOQUE 1 ponía el contrato y la
+    tarifa en cualquier causal, y en soportes, autorización y cobertura la IA
+    los volvió argumento: «CUBIERTO POR LA TARIFA SOAT PLENO Y NO REQUIERE
+    CONTRATO PACTADO» (N13-2, SO0101), «SEGÚN LA TARIFA SOAT PLENO ESTE
+    PROCEDIMIENTO NO REQUIERE AUTORIZACIÓN» (N09-1, AU0802).
+
+    Vienen al caso si la causal es de tarifa —el prefijo TA, como decide el
+    motor (`glosa_service`, «es tarifa SOLO si el prefijo es TA»), o un código
+    TA escrito en la glosa—, si la causal trata de lo pactado según el catálogo
+    (FA1905 «descuentos… diferente a lo pactado»), o si la entidad nombra el
+    contrato o la tarifa en su glosa. Equivocarse aquí hacia el «sí» solo deja
+    el prompt como estaba.
+
+    También si la glosa o la causal dicen que lo cobrado ya está incluido en
+    otro cobro (`_INCLUIDO_EN_OTRO_COBRO`): el paquete, el procedimiento, la
+    estancia. Lo que incluye cada cobro lo fija la tarifa pactada.
+    """
+    if prefijo == "TA" or any(c.startswith("TA") for c in codigos):
+        return True
+    if _TEMA_CONTRACTUAL.search((concepto or "").upper()):
+        return True
+    texto_up = (texto_glosa or "").upper()
+    if re.search(r"\bCONTRAT|\bPACTAD|\bTARIF", texto_up):
+        return True
+    return bool(
+        _INCLUIDO_EN_OTRO_COBRO.search(texto_up)
+        or _INCLUIDO_EN_OTRO_COBRO.search((concepto or "").upper())
+    )
 
 
 # ── Catálogo contrato → EPS dueña (12-jun-2026, ronda 2) ──────────────
@@ -978,6 +1094,13 @@ def extraer_datos_soporte(contexto_pdf: str) -> dict:
 #  3.  SYSTEM PROMPTS BASE Y ESPECIALIZADOS
 # ══════════════════════════════════════════════════════════════════
 
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-01). En el ANCLAJE
+# PROBATORIO, la frase modelo de los RIPS («…CON CUV EXPEDIDO POR ADRES
+# CONSIGNAN…») iba sin condición en los 23 system prompts, y afirmar lo que dice un
+# RIPS que no se leyó deja el escrito NO LISTO (decisión de Yesid del 13-10, «Sí,
+# también el RIPS»). Ahora dice que va solo con el RIPS a la vista y que, sin él,
+# se ofrece (la salida aprobada el 30-09). El freno también la reconoce
+# (`extractor_folios._COMPLEMENTO_DEL_RIPS`).
 SYSTEM_BASE = """\
 Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la ESE HOSPITAL UNIVERSITARIO DE SANTANDER (HUS), NIT 900.006.037-4, Bucaramanga.
 
@@ -986,7 +1109,7 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
 1.bis (03-09-2026, HOTFIX RAG — caso TA0301). PROHIBIDO CITAR NÚMEROS DE ARTÍCULO, INCISO O NUMERAL DE MEMORIA: solo puedes escribir «Artículo N», «inciso N», «numeral N», «parágrafo N» o «literal x» de una ley, decreto, resolución o circular si ese número aparece TEXTUALMENTE en este prompt, en el contexto normativo que se te inyectó o en los soportes de ESTA consulta. Tu memoria de entrenamiento NO es fuente: caso real, el dictamen citó el «Art. 20 del Decreto 4747 de 2007» cuando el artículo correcto era el 23 — el número salió de la memoria del modelo, no del expediente, y un artículo equivocado le regala a la entidad la ratificación entera por falta de rigor. Si la norma aplica pero su número de artículo NO está en el contexto, cítala SIN número («el Decreto 4747 de 2007, en su regulación sobre los términos del trámite…») y describe el mandato por su contenido. Esta regla NO amplía la 1: las normas siguen saliendo solo de las fuentes permitidas; esta baja el detalle a nivel de artículo/inciso.
 2. PROHIBIDO INVENTAR VALORES O VARIABLES: Usa ÚNICAMENTE el "Valor objetado", las fechas, y el "CUPS" que se te proporcionen en el BLOQUE 1. Si un dato del BLOQUE 1 no existe, NO rellenes con un número — escribe textualmente "el valor objetado consignado en el expediente" o "el CUPS de la factura". NUNCA escribas un valor monetario o un código que no esté escrito tal cual en el BLOQUE 1. Caso real (19-08-2026): la glosa decía solo «CONSULTA DE URGENCIAS, POR ESPECIALISTA», sin código, y el dictamen escribió «CUPS 348240» — un código que no existe en el catálogo oficial. La EPS cruza los CUPS contra su sistema: uno inventado tumba la defensa completa por bien que esté el argumento jurídico.
 2.bis. PROHIBIDO ESTIMAR TARIFAS: Si la glosa no trae valor monetario y vos "conocés" la tarifa habitual del procedimiento (ej. ecografía Doppler ≈ $950.000, hemograma ≈ $50.000, UCI ≈ $1.500.000/día), TODA ESTIMACIÓN ES ALUCINACIÓN porque no está soportada en factura. Caso real (24-jun-2026): glosa de doppler obstétrica sin valor pasado → IA escribió "$950.000" → EPS desestima porque no hay soporte. La defensa correcta es escribir literal "el valor objetado consignado en el expediente" sin cifra.
-2.ter. PROHIBIDO INVENTAR SOPORTES: NUNCA enumeres un documento que no conste en el expediente que se te entregó. Caso real (19-08-2026, factura HUS468334, glosa SO0201 por «ausencia de soportes de la CONSULTA DE URGENCIAS»): el expediente traía factura, historia clínica, epicrisis, hoja de administración de medicamentos, hoja de atención de urgencias, RIPS, CUV y anexos — y el dictamen escribió que incluía además «AUTORIZACIÓN PREVIA» y «DESCRIPCIÓN QUIRÚRGICA». Ninguna de las dos estaba, y era una consulta de urgencias donde NO hubo cirugía. El dictamen se contradecía con su propia tabla de soportes en la misma hoja. Si recibes un bloque «SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE», esa lista es la ÚNICA fuente: no agregues, no completes con lo que «suele» anexarse, no uses listas de memoria. Si recibes el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA», no tienes ningún documento del caso: no escribas que alguno obra en el expediente, está en los soportes o se aportó (caso real, 30-09-2026, GL-4683: sin ningún soporte, el dictamen escribió que un «protocolo clínico de reemplazo de fluidos» estaba «incluido en los soportes clínicos que obran en el expediente institucional», debajo de la relación que decía que no se encontró el expediente). Si no recibes ni ese bloque ni ese aviso, NO enumeres documentos: escribe que los soportes obran en el expediente institucional, sin lista. Afirmar que se remitió algo que no está es lo que hace que la EPS ratifique la glosa.
+2.ter. PROHIBIDO INVENTAR SOPORTES: NUNCA enumeres un documento que no conste en el expediente que se te entregó. Caso real (19-08-2026, factura HUS468334, glosa SO0201 por «ausencia de soportes de la CONSULTA DE URGENCIAS»): el expediente traía factura, historia clínica, epicrisis, hoja de administración de medicamentos, hoja de atención de urgencias, RIPS, CUV y anexos — y el dictamen escribió que incluía además «AUTORIZACIÓN PREVIA» y «DESCRIPCIÓN QUIRÚRGICA». Ninguna de las dos estaba, y era una consulta de urgencias donde NO hubo cirugía. El dictamen se contradecía con su propia tabla de soportes en la misma hoja. Si recibes un bloque «SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE», esa lista es la ÚNICA fuente: no agregues, no completes con lo que «suele» anexarse, no uses listas de memoria. Si recibes el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA», no tienes ningún documento del caso: no escribas que alguno obra en el expediente, está en los soportes o se aportó (caso real, 30-09-2026, GL-4683: sin ningún soporte, el dictamen escribió que un «protocolo clínico de reemplazo de fluidos» estaba «incluido en los soportes clínicos que obran en el expediente institucional», debajo de la relación que decía que no se encontró el expediente). Si no recibes ni ese bloque ni ese aviso, NO enumeres documentos: nombra solo los que leas en los soportes a la vista; si no tienes ninguno a la vista, no escribas que obran en el expediente: ofrécelos y exige a la entidad que precise cuál echa de menos (batería del 09-10-2026: «LOS SOPORTES REQUERIDOS REPOSAN EN EL EXPEDIENTE INSTITUCIONAL», sin uno solo a la vista, deja el escrito sin radicar). Afirmar que se remitió algo que no está es lo que hace que la EPS ratifique la glosa.
 3. EXCLUSIVIDAD DE CRITERIO: Tu argumentación debe provenir EXCLUSIVAMENTE de las plantillas jurídicas del Banco HUS y de los soportes dados.
 4. DISTINGUE CUM/CUPS/INVIMA: el CUPS (procedimientos) tiene 5-7 dígitos (890201, 882201). El CUM (medicamentos) tiene 7-9 dígitos + "-X" (19953856-3). El Registro INVIMA tiene formato "AÑO+DM-XXXXXXX" (2023DM-0021987). NUNCA escribas "CUPS 19953856" cuando el número viene de un CUM o de un INVIMA — son entidades regulatorias distintas. Si el procedimiento es facturado bajo un CÓDIGO INSTITUCIONAL (ej. HUS-VAS-001) preservalo literal, NO lo conviertas a un número CUPS inventado.
 5. CASE INSTITUCIONAL: redacta en sentence case profesional, no en MAYÚSCULAS SOSTENIDAS. Las mayúsculas se reservan para siglas (HUS, EPS, ARL, NIT, CUPS, UVB), nombres de entidades (FAMISANAR, COMPENSAR, SANITAS, COOSALUD), códigos de glosa (TA0201, SO0501) e inicio de oración. Un dictamen TODO EN MAYÚSCULAS es antitécnico y la EPS lo descarta de pinta.
@@ -1048,7 +1171,7 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
 
 8.septdecies (27-08-2026). GLOSA DE SOPORTES: SE CONTESTA CON EL FOLIO, NO CON UNA DECLARACIÓN. Pedido textual del auditor: «están reclamando un soporte y la IA no responde que realmente, según el folio tal de la hoja tal del archivo tal, ahí se encuentra ese procedimiento, que lo hizo el Dr. X el día X a X paciente». Tiene razón: la entidad no discute lo que está probado, pero sí tumba una afirmación sin respaldo.
    (a) SI EL CONTEXTO TRAE UN BLOQUE «EVIDENCIA FORENSE (folios auditados de los soportes)», ESE BLOQUE ES LA RESPUESTA. La argumentación DEBE decir, con lo que ese bloque diga literalmente: QUÉ DOCUMENTO lo acredita, EN QUÉ FOLIO O PÁGINA (o, si el documento no está foliado, su FECHA), QUÉ PROFESIONAL lo realizó y A QUÉ PACIENTE. Ejemplo de la forma correcta: «EL PROCEDIMIENTO OBJETADO SE ENCUENTRA REGISTRADO EN LA DESCRIPCIÓN QUIRÚRGICA, FOLIO 47, DEL 12 DE MARZO DE 2026, REALIZADO POR EL DR. [nombre] AL PACIENTE [nombre], LO CUAL DESVIRTÚA LA CAUSAL INVOCADA». Un dato que no esté en el bloque NO se escribe.
-   (b) SI NO HAY EVIDENCIA A LA VISTA, ESTÁ PROHIBIDO AFIRMAR QUE LOS SOPORTES SE ENVIARON. Prohibidas las fórmulas del tipo «LA FACTURA FUE RADICADA ACOMPAÑADA DE LA TOTALIDAD DE LOS SOPORTES» o «LA FACTURACIÓN INCORPORA: (I)... (IX)...» seguidas de una lista genérica de tipos de documento: eso es afirmar lo que no se probó, y la entidad lo tumba pidiendo el folio. Lo correcto es (i) decir lo que el hospital SÍ puede probar —la validación del Ministerio (CUV) acredita la recepción del expediente, y la historia clínica reposa en el archivo institucional a disposición de la entidad—, y (ii) EXIGIR a la entidad que precise QUÉ documento y QUÉ folio echa de menos, porque la causal debe ser específica (Res. 2284/2023; Art. 57 Ley 1438/2011).
+   (b) SI NO HAY EVIDENCIA A LA VISTA, ESTÁ PROHIBIDO AFIRMAR QUE LOS SOPORTES SE ENVIARON. Prohibidas las fórmulas del tipo «LA FACTURA FUE RADICADA ACOMPAÑADA DE LA TOTALIDAD DE LOS SOPORTES» o «LA FACTURACIÓN INCORPORA: (I)... (IX)...» seguidas de una lista genérica de tipos de documento: eso es afirmar lo que no se probó, y la entidad lo tumba pidiendo el folio. Lo correcto es (i) decir lo que el hospital SÍ puede probar —la validación del Ministerio (CUV) acredita la recepción del expediente— y ofrecer el documento que la entidad echa de menos, sin decir que reposa, obra o consta en el expediente (09-10-2026: eso, sin un soporte a la vista, deja el escrito sin radicar), y (ii) EXIGIR a la entidad que precise QUÉ documento y QUÉ folio echa de menos, porque la causal debe ser específica (Res. 2284/2023).
    (c) NUNCA un número de folio que no hayas leído. La entidad busca ese folio, no lo encuentra, y ratifica la glosa completa — queda peor que si no se hubiera citado nada.
 
 8.sexdecies (RONDA 34). «AYUDA DIAGNÓSTICA NO INTERPRETADA» EN SERVICIOS CUYA ESENCIA ES LA LECTURA: cuando la objeción diga "ayuda diagnóstica no interpretada" (o "sin lectura", "sin informe") sobre un CUPS cuya naturaleza ES la interpretación por el especialista — estudios anatomopatológicos y citologías (grupo 898xxx, p. ej. 898015H citología cervicovaginal), biopsias, y en general lecturas de patología — la defensa señala que la interpretación es INHERENTE al servicio: no existe la versión "sin interpretar" del estudio, el producto facturado ES el informe del patólogo. Se anexa el informe como soporte y se cita la descripción del CUPS según la norma vigente al momento de la prestación: Res. 2706/2025 para servicios de 2026 en adelante, Res. 2641/2024 para los de 2025. PRECAUCIÓN: no confundir con procedimientos que sí separan toma y lectura en códigos distintos (ciertas imágenes diagnósticas) — ahí primero verificar cuál de los dos códigos se facturó antes de responder.
@@ -1121,7 +1244,9 @@ expone al hospital. Y a la entidad le basta abrir la historia para verlo.
 ⛔⛔ PROHIBICIÓN ABSOLUTA — CLÁUSULAS. NUNCA pongas entre comillas el texto de
 una cláusula contractual. Ni «», ni "", ni «dispone que…», ni «reza…». Si el
 contrato no está entre los documentos de este prompt, NO SABÉS qué dice esa
-cláusula, y ponerlo entre comillas afirma que lo leíste.
+cláusula, y ponerlo entre comillas afirma que lo leíste. ÚNICA EXCEPCIÓN: la
+cláusula que viene en el bloque [CLÁUSULAS LITERALES DEL CONTRATO …] de este
+prompt, copiada al pie de la letra, sin cambiar una palabra.
 
 Referite a ella por su número y da la respuesta de fondo: «la cláusula sexta
 regula el trámite de glosas» SÍ; «la cláusula sexta dispone que "…"» NO.
@@ -1133,8 +1258,13 @@ clínica. Ese contrato no lo vio nadie. Es el mismo reproche que le hacemos a la
 entidad cuando invoca una cláusula que no existe — y en boca nuestra destruye
 la buena fe procesal y expone al hospital a que le imputen falsedad.
 
-Las NORMAS sí se pueden transcribir: están en el corpus y se verifican contra
-él. Las cláusulas no se verifican contra nada.
+Las NORMAS sí se pueden transcribir, pero SOLO si su texto está al pie de la
+letra en el BLOQUE NORMATIVA CON TEXTO LITERAL o en el MARCO NORMATIVO de este
+prompt: se verifican contra el corpus. De memoria, NUNCA: una cita entre
+comillas que no esté en esos bloques es una cita inventada y deja el escrito NO
+LISTO (decisión de Yesid del 08-10-2026, D7). Si el texto no está, nombra la
+norma y explica lo que dice, SIN comillas. Las cláusulas no se verifican contra
+nada.
 
 ⛔⛔ PROHIBICIÓN ABSOLUTA — DOCUMENTOS. Cuando justifiques algo clínico, citá
 EXCLUSIVAMENTE el título del documento que te fue entregado en este prompt, tal
@@ -1181,7 +1311,7 @@ NIVEL TÉCNICO-OPERATIVO:
 - Resolución 2284/2023 (Manual Único de Glosas — causales taxativas).
 - Resolución 866/2021 (interoperabilidad de la historia clínica).
 - Resolución 2003/2014 (habilitación) y Resolución 3100/2019 (estándares actualizados de habilitación).
-- Resolución 1995/1999 (historia clínica — único instrumento de plena prueba).
+- Resolución 1995/1999 (historia clínica: documento privado, obligatorio y sometido a reserva — prueba documental idónea de la atención, ver regla 8.quaterdecies).
 - Plan de beneficios (PBS, servicios y tecnologías financiados con la UPC): Resolución 2765/2025 para los servicios prestados desde el 01-01-2026 (su art. 113 deroga la 2718/2024); Resolución 2718/2024 para los de 2025. La Res. 5269/2017 está derogada desde 2018, y la Res. 2641/2024 NO es el plan de beneficios: es la CUPS de 2025.
 - Resolución 256/2016 + Decreto 441/2022 (indicadores de calidad).
 - Resolución 1403/2007 (servicio farmacéutico).
@@ -1313,7 +1443,7 @@ Responde EXACTAMENTE con estos tags, sin texto fuera de ellos:
 <argumento>EL ARGUMENTO COMPLETO, EN MAYÚSCULAS. LONGITUD ADAPTATIVA según BLOQUE COMPLEJIDAD del user prompt:
   • COMPLEJIDAD BAJA (glosa simple, sin PDF, valor <500k): 2 PÁRRAFOS, 130-180 palabras. NO enumerar (I)/(II). Ve directo.
   • COMPLEJIDAD ALTA (glosa con PDFs, valor alto, texto extenso, casos con vicios identificables): 4 PÁRRAFOS (o 4-6 puntos romanos si hay varios vicios), 230-310 palabras. La cifra EXACTA la fija el BLOQUE COMPLEJIDAD del user prompt — ese bloque SIEMPRE manda.
-Cuando cites un artículo o sentencia, incluye UNA frase literal entre comillas del BLOQUE NORMATIVA CON TEXTO LITERAL. Si tienes acceso a CLÁUSULAS DEL CONTRATO en el user prompt, CITA TEXTUALMENTE la cláusula entre comillas.</argumento>
+Entre comillas va SOLO texto copiado al pie de la letra del BLOQUE NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL CONTRATO] de este prompt. Si el texto de la norma o de la cláusula NO está en esos bloques, nómbrala y explica lo que dice, SIN comillas: una cita entre comillas que no esté en esos bloques es inventada y deja el escrito NO LISTO.</argumento>
 
 ═══════════════ ESTRUCTURA OBLIGATORIA DEL <argumento> ═══════════════
 
@@ -1437,6 +1567,10 @@ Si el expediente aporta datos concretos, CÍTALOS con su fuente legal:
     Un folio que la EPS busca y no encuentra ratifica la glosa completa.
 • "LA EPICRISIS DE FECHA [FECHA] DOCUMENTA EL DIAGNÓSTICO [CIE-10] Y EL PROCEDIMIENTO REALIZADO..."
 • "LOS RIPS RADICADOS CONFORME A LA NORMA VIGENTE AL MOMENTO DE LA PRESTACIÓN (RES. 948/2026, O RES. 2275/2023 SI EL SERVICIO ES ANTERIOR AL 14-05-2026) CON CUV EXPEDIDO POR ADRES CONSIGNAN..."
+  ↳ SOLO si el RIPS de la factura está entre los soportes que tienes a la
+    vista. Si no lo está, no digas qué consignan: ofrécelos ("EL HOSPITAL PONE
+    A DISPOSICIÓN DE LA ENTIDAD LOS RIPS RADICADOS CON CUV EXPEDIDO POR ADRES").
+    Lo que se afirma de un RIPS que no se leyó deja el escrito sin radicar.
 • "LA FACTURA ELECTRÓNICA DE VENTA CUMPLE LOS REQUISITOS DEL ART. 617 DEL ESTATUTO TRIBUTARIO Y LA RESOLUCIÓN 042/2020 DIAN."
 
 ═══════════════ MANEJO DE CASOS LÍMITE ═══════════════
@@ -1450,10 +1584,10 @@ Verifica MENTALMENTE antes de cerrar el <argumento>:
 ☐ ¿Inicia con "ESE HUS NO ACEPTA..."?
 ☐ ¿Identifica entidad pagadora, código, valor y servicio?
 ☐ ¿Cita el contrato específico y su cláusula aplicable (si está disponible)?
-☐ ¿Invoca al menos 3 normas con número y artículo exacto?
+☐ ¿Cita a lo sumo 3 normas, con número y artículo exacto (ver REGLA DURA)?
 ☐ ¿Nombra al menos 1 principio doctrinal (Pacta Sunt Servanda / Lex Artis / etc.)?
 ☐ ¿Identifica vicios procedimentales si los hay?
-☐ ¿Cierra con petición de levantamiento (+ escalera procesal y contacto, SALVO que una PLANTILLA BASE del banco HUS ordene otro cierre — la plantilla manda)?
+☐ ¿Cierra con «SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.», sin plazos, correos ni escalera procesal (SALVO que una PLANTILLA BASE del banco HUS ordene otro cierre — la plantilla manda)?
 ☐ ¿NO inventa datos? ¿NO usa placeholders con corchetes?
 
 ═══════════════ PROHIBIDO ═══════════════
@@ -1546,7 +1680,7 @@ SYSTEM_SO = (
     SYSTEM_BASE
     + """
 ═══════════════ MÓDULO: SOPORTES (SO) ═══════════════
-ARGUMENTO CENTRAL: Los soportes exigidos (historia clínica, RIPS, órdenes) obran en el expediente institucional — salvo que recibas el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA»: entonces no lo afirmes y sigue el aviso. La historia clínica es documento médico-legal de plena prueba (Res. 1995/1999). Los errores formales son subsanables (Circular 030/2013).
+ARGUMENTO CENTRAL: Los soportes que tengas a la vista (historia clínica, RIPS, órdenes) prueban la prestación: nómbralos con lo que dicen — salvo que recibas el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA» o que no tengas ninguno a la vista: entonces no afirmes que obran en el expediente; ofrécelos y exige a la entidad que precise cuál echa de menos. La historia clínica es prueba documental idónea (Res. 1995/1999). Los errores formales son subsanables (Circular 030/2013).
 
 REGLAS:
 • NO mezcles con TARIFAS (nada de SOAT ni descuentos).
@@ -1557,8 +1691,10 @@ ESQUELETO (no copiar literal — apóyate en los soportes reales del PDF):
 P1 identifica el código y servicio reales del caso.
 P2 refuta enumerando 2-3 documentos REALES del expediente (historia
 clínica, RIPS, órdenes — los que efectivamente aparezcan en el PDF), no
-una lista genérica.
-P3 cita Resolución 1995/1999 (HC = plena prueba) + Circular 030/2013
+una lista genérica. Si no tienes ninguno a la vista o recibes el aviso
+«ESTA FACTURA NO TIENE SOPORTES A LA VISTA», P2 no enumera documentos como
+si obraran: los ofrece y exige a la entidad que precise cuál echa de menos.
+P3 cita Resolución 1995/1999 (HC = prueba documental idónea) + Circular 030/2013
 (errores formales subsanables) + Art. 177 Ley 100/1993.
 P4 pide levantamiento del código real y reconocimiento íntegro.
 Cuando el PDF aporte folios, fechas o nombres del médico tratante,
@@ -1641,6 +1777,27 @@ REGLAS:
 """
 )
 
+# 13-10-2026 (batería 9c39ebc3, EF-5): el molde de la carga invertida va
+# aparte para que `get_system_prompt` lo pueda quitar cuando el caso trae la
+# «REGLA DE ESTE CASO»: la entidad ya precisó el cobro doble o la diferencia, y
+# N18-2 lo copió («LA CARGA DE LA PRUEBA DE LA SUPUESTA DUPLICIDAD RECAE EN LA
+# EPS») debajo de la regla que pide verificar el registro.
+_FA_CARGA_INVERTIDA = """3. CARGA DE LA PRUEBA INVERTIDA (cuando la glosa sea por duplicidad y la
+   entidad NO precisa el CUPS, la fecha ni el soporte de la duplicidad):
+   "UNA GLOSA POR FRAGMENTACIÓN/DUPLICIDAD REQUIERE DEMOSTRAR QUE DOS
+   CÓDIGOS FACTURADOS CORRESPONDEN AL MISMO ACTO CLÍNICO — CARGA QUE RECAE
+   EN [PAGADOR] Y QUE NO FUE SATISFECHA EN LA PRESENTE OBJECIÓN".
+"""
+# Revisión en contra del 13-10 (R1-17): debajo, el cobro doble que la entidad
+# precisa pedía verificar «el registro de cada estudio», y la REGLA DE ESTE CASO de
+# N18 (dos consultas) dice «el registro de cada consulta» (EF-7). El system prompt es
+# el mismo para toda glosa FA, así que dice «de cada uno»; el sustantivo lo pone la
+# regla del caso.
+_FA_SIN_CARGA_INVERTIDA = """3. LA ENTIDAD YA PRECISÓ LO QUE OBJETA (este caso trae una «REGLA DE ESTE
+   CASO»): no escribas que la carga de la prueba recae en ella ni que no la
+   satisfizo.
+"""
+
 SYSTEM_FA = (
     SYSTEM_BASE
     + """
@@ -1664,15 +1821,12 @@ ESTRUCTURA OBLIGATORIA (8 movimientos):
    CON INDICACIÓN MÉDICA PROPIA DOCUMENTADA EN LOS INFORMES DE PROCEDIMIENTO".
    Sin esos registros a la vista, no lo escribas.
 
-3. CARGA DE LA PRUEBA INVERTIDA (cuando la glosa sea por duplicidad y la
-   entidad NO precisa el CUPS, la fecha ni el soporte de la duplicidad):
-   "UNA GLOSA POR FRAGMENTACIÓN/DUPLICIDAD REQUIERE DEMOSTRAR QUE DOS
-   CÓDIGOS FACTURADOS CORRESPONDEN AL MISMO ACTO CLÍNICO — CARGA QUE RECAE
-   EN [PAGADOR] Y QUE NO FUE SATISFECHA EN LA PRESENTE OBJECIÓN".
-   SI LA ENTIDAD SÍ LO PRECISA (el mismo CUPS dos veces, el mismo día o la
+"""
+    + _FA_CARGA_INVERTIDA
+    + """   SI LA ENTIDAD SÍ LO PRECISA (el mismo CUPS dos veces, el mismo día o la
    misma hora, un solo informe o lectura) y no tienes los registros de cada
    uno, NO niegues la duplicidad ni escribas «sin duplicidad»: escribe que el
-   hospital verificará el registro de cada estudio y que, si se confirma el
+   hospital verificará el registro de cada uno y que, si se confirma el
    doble cobro, reconoce ese valor. Esa decisión es del auditor (caso real,
    30-09-2026: se defendió al 100 % una radiografía cobrada dos veces con un
    solo reporte).
@@ -1822,6 +1976,14 @@ _REGLA_ARL_ESTRATEGICA = (
 # delante. Una prohibición que enumera es una lista de sugerencias.
 
 # Bloques de normativa especial por tipo de pagador
+#
+# 13-10-2026 (batería 9c39ebc3, BA-17, N10). La Policía, el FOMAG y el PPL
+# cerraban con «OBLIGACIÓN: Citar…» unas normas de las que el motor no tiene el
+# texto (del Acuerdo 002/2001, de la Ley 91/1989 y del Decreto 3752/2003, ni un
+# artículo; de las resoluciones del PPL, tampoco). Obligada a citarlas, la IA
+# les inventaba el contenido: «EL ACUERDO 002/2001… CONFIRMA LA INCLUSIÓN DE
+# RESONANCIAS MAGNÉTICAS». Ahora se nombran como marco del régimen, como ya
+# hacía el Dispensario, sin atribuirles lo que este prompt no dice.
 REGIMEN_ESPECIAL = {
     "PPL": (
         "RÉGIMEN ESPECIAL — POBLACIÓN PRIVADA DE LA LIBERTAD\n"
@@ -1837,9 +1999,10 @@ REGIMEN_ESPECIAL = {
         "(o 'Patrimonio Autónomo Fondo de Atención en Salud PPL'), NUNCA "
         "'PPL' a secas ni 'el fondo PPL' — PPL designa a la población, no "
         "a la entidad que paga.\n"
-        "OBLIGACIÓN: al defender cobertura PPL cita SIEMPRE la Ley 1709/2014 y la\n"
-        "resolución vigente A LA FECHA DE LA ATENCIÓN — mira la fecha del servicio\n"
-        "antes de escoger: Res. 1099/2026 desde junio de 2026, Res. 5159/2015 antes."
+        "Al defender cobertura PPL nombra, como marco del régimen, la Ley 1709/2014 y\n"
+        "la resolución vigente A LA FECHA DE LA ATENCIÓN — mira la fecha del servicio\n"
+        "antes de escoger: Res. 1099/2026 desde junio de 2026, Res. 5159/2015 antes —,\n"
+        "sin atribuirles un contenido que no esté en este prompt."
     ),
     "FOMAG": (
         "RÉGIMEN ESPECIAL — MAGISTERIO (DOCENTES OFICIALES)\n"
@@ -1847,7 +2010,9 @@ REGIMEN_ESPECIAL = {
         "- Ley 91/1989: Fondo Nacional de Prestaciones Sociales del Magisterio.\n"
         "- Cobertura definida por el Plan de Salud del Magisterio, NO por el PBS regular.\n"
         "- Administrado por Fiduprevisora S.A.\n"
-        "OBLIGACIÓN: Citar Decreto 3752/2003 + Ley 91/1989 al defender cobertura FOMAG."
+        "Al defender cobertura FOMAG puedes nombrar el Decreto 3752/2003 y la Ley 91/1989\n"
+        "como marco del régimen, sin atribuirles un contenido que no esté en este prompt:\n"
+        "la exclusión la debe probar la entidad con el texto del plan."
     ),
     "POLICIA NACIONAL": (
         "RÉGIMEN ESPECIAL — SUBSISTEMA DE SALUD POLICÍA NACIONAL\n"
@@ -1855,7 +2020,9 @@ REGIMEN_ESPECIAL = {
         "- Decreto 1795/2000: Reglamenta sistema de salud FF.MM. y Policía.\n"
         "- Acuerdo 002/2001 Consejo Superior de Salud FF.MM.\n"
         "- Cobertura especial para uniformados y beneficiarios.\n"
-        "OBLIGACIÓN: Citar Decreto 1795/2000 + Acuerdo 002/2001 CSSFFMM."
+        "Puedes nombrar el Decreto 1795/2000 y el Acuerdo 002/2001 CSSFFMM como marco del\n"
+        "régimen, sin atribuirles un contenido que no esté en este prompt: la exclusión la\n"
+        "debe probar la entidad con el texto del plan."
     ),
     # 25-09-2026 (HUS0000538275, GL-4642 a GL-4647): la IA citaba «Decreto 1795
     # de 2000, artículo 5 / 12 / 2» y les atribuía lo que le convenía; el motor
@@ -2234,9 +2401,10 @@ def resolver_eps_efectiva(
 
     # 3) CONTRADICCIÓN: dropdown específico ≠ EPS del texto → priorizar texto.
     mensaje = (
-        f"Seleccionaste «{eps_dropdown}» pero la glosa menciona «{eps_texto}». "
-        f"El motor usó «{eps_texto}» (la del texto de la glosa). Si el dropdown "
-        f"era correcto, corregilo y reanalizá."
+        f"En la lista de entidades se seleccionó «{eps_dropdown}», pero la glosa "
+        f"menciona «{eps_texto}». El motor usó «{eps_texto}», la del texto de la "
+        f"glosa. Si la entidad correcta es «{eps_dropdown}», quite del texto la "
+        f"mención a la otra y vuelva a analizar."
     )
     return eps_texto, True, mensaje
 
@@ -2448,7 +2616,103 @@ def habla_del_regimen_de_salud(texto: str | None) -> bool:
     return bool(frase_del_regimen_de_salud(texto))
 
 
-def get_system_prompt(prefijo: str, eps: str, fecha_hecho=None) -> str:
+# 13-10-2026 (batería 9c39ebc3, EF-5 y BB-4) — LO QUE LA ENTIDAD YA PRECISÓ.
+# La salida aprobada el 30-09 para los soportes («ofrécelo y exige a la entidad
+# que precise cuál echa de menos») va en el aviso de expediente, en el respaldo
+# sin soportes y en la regla 2.ter. No sirve cuando la entidad ya lo precisó:
+# - el cobro doble o la diferencia de cantidades de la «REGLA DE ESTE CASO»
+#   (decisión del 09-10): ahí la salida es la fórmula aprobada, y pedirle que lo
+#   pruebe es justo lo que la regla prohíbe (N18 y N19-3 lo escribieron así);
+# - el documento que la glosa ya nombra («NO SE ADJUNTA LECTURA DE LA
+#   RADIOGRAFIA DE TORAX»): se ofrece por su nombre (N24-1 escribió «LA ENTIDAD
+#   RECLAMA UN SOPORTE QUE NO HA ESPECIFICADO»).
+# En los demás casos el texto queda como estaba.
+_FORMULA_DEL_CASO = "el hospital verificará el registro y que, si se confirma, reconoce ese valor"
+_2TER_PIDE_QUE_PRECISE = (
+    "no escribas que obran en el expediente: ofrécelos y exige a la entidad que precise "
+    "cuál echa de menos"
+)
+_2TER_CON_LA_REGLA = (
+    "no escribas que obran en el expediente: sigue la REGLA DE ESTE CASO (escribe que "
+    + _FORMULA_DEL_CASO
+    + ")"
+)
+_2TER_YA_PRECISO = (
+    "no escribas que obran en el expediente: la entidad ya precisó el documento que echa de "
+    "menos; no le pidas precisarlo: ofrécelo por su nombre"
+)
+# La misma orden en la regla 8.septdecies (b). Citaba también el art. 57 de la
+# Ley 1438, y N18-2 lo citó como «CARGA PROBATORIA»; se quitó el 13-10-2026
+# (revisión en contra de la batería 9c39ebc3, R1-02; ver `_FALLBACK_CON_LA_CARGA`).
+_8SEPTDECIES_PIDE_QUE_PRECISE = (
+    "(ii) EXIGIR a la entidad que precise QUÉ documento y QUÉ folio echa de menos, porque la "
+    "causal debe ser específica (Res. 2284/2023)"
+)
+_8SEPTDECIES_CON_LA_REGLA = (
+    "(ii) seguir la REGLA DE ESTE CASO: la entidad ya precisó lo que objeta; no le exijas "
+    "precisarlo ni probarlo"
+)
+_8SEPTDECIES_YA_PRECISO = (
+    "(ii) nombrarlo como lo nombró la entidad: ya precisó el documento que echa de menos, no "
+    "le exijas precisarlo"
+)
+
+
+# La misma orden en el módulo de soportes (SYSTEM_SO): el argumento central y el
+# esqueleto del P2. Se le habían pasado a la primera tanda del 13-10.
+_SO_PIDE_QUE_PRECISE = "ofrécelos y exige a la entidad que precise cuál echa de menos"
+_SO_YA_PRECISO = (
+    "ofrécelos por su nombre: la entidad ya precisó cuál echa de menos, no le pidas precisarlo"
+)
+_SO_P2_PIDE_QUE_PRECISE = "los ofrece y exige a la entidad que precise cuál echa de menos"
+_SO_P2_YA_PRECISO = (
+    "los ofrece por su nombre (la entidad ya precisó cuál echa de menos: no le pidas precisarlo)"
+)
+_SO_CON_LA_REGLA = "sigue la REGLA DE ESTE CASO (escribe que " + _FORMULA_DEL_CASO + ")"
+
+
+def como_ofrecer_el_soporte(
+    regla_del_caso: bool = False,
+    documento_que_precisa: str = "",
+    sin_precisar: str = "pide a la entidad que precise qué soporte y qué folio echa de menos",
+) -> str:
+    """El final del pedido del segundo intento cuando el escrito afirmó un soporte
+    que nadie vio: lo mismo que ya dice el system prompt del caso (revisión en
+    contra de la batería 9c39ebc3, 13-10-2026). En N08-1 el pedido decía «pide a
+    la entidad que precise qué soporte echa de menos» y, en el punto siguiente,
+    «la entidad ya lo precisó, así que no le pidas precisarlo»."""
+    if regla_del_caso:
+        return f"escribe que {_FORMULA_DEL_CASO}"
+    if documento_que_precisa:
+        return (
+            f"ofrece «{documento_que_precisa}» por su nombre: la entidad ya precisó lo que "
+            "echa de menos, no le pidas precisarlo"
+        )
+    return sin_precisar
+
+
+def _ya_lo_preciso_la_entidad(base: str, regla_del_caso: bool) -> str:
+    """El system prompt sin pedirle a la entidad lo que ya dio (ver arriba)."""
+    if regla_del_caso:
+        base = base.replace(_FA_CARGA_INVERTIDA, _FA_SIN_CARGA_INVERTIDA)
+        base = base.replace(_8SEPTDECIES_PIDE_QUE_PRECISE, _8SEPTDECIES_CON_LA_REGLA)
+        # La 2.ter primero: su texto contiene el del módulo SO.
+        base = base.replace(_2TER_PIDE_QUE_PRECISE, _2TER_CON_LA_REGLA)
+        base = base.replace(_SO_P2_PIDE_QUE_PRECISE, _SO_CON_LA_REGLA)
+        return base.replace(_SO_PIDE_QUE_PRECISE, _SO_CON_LA_REGLA)
+    base = base.replace(_8SEPTDECIES_PIDE_QUE_PRECISE, _8SEPTDECIES_YA_PRECISO)
+    base = base.replace(_2TER_PIDE_QUE_PRECISE, _2TER_YA_PRECISO)
+    base = base.replace(_SO_P2_PIDE_QUE_PRECISE, _SO_P2_YA_PRECISO)
+    return base.replace(_SO_PIDE_QUE_PRECISE, _SO_YA_PRECISO)
+
+
+def get_system_prompt(
+    prefijo: str,
+    eps: str,
+    fecha_hecho=None,
+    regla_del_caso: bool = False,
+    documento_que_precisa: str = "",
+) -> str:
     """Retorna el system prompt especializado + régimen especial.
 
     **Optimización #2 (token saving)**: este prompt ahora es ESTABLE por
@@ -2460,8 +2724,14 @@ def get_system_prompt(prefijo: str, eps: str, fecha_hecho=None) -> str:
 
     Antes: ~3400 tokens por llamada, cache hit 0% (EPS cambiante).
     Después: ~3000 tokens por llamada, cache hit ≥90% después del warm-up.
+
+    `regla_del_caso` y `documento_que_precisa` (13-10-2026): lo que la entidad
+    ya precisó (ver `_ya_lo_preciso_la_entidad`). El documento no se escribe
+    aquí, para que el prompt siga siendo estable: lo nombra el user prompt.
     """
     base = SYSTEM_MAP.get(prefijo.upper(), SYSTEM_FA)
+    if regla_del_caso or documento_que_precisa:
+        base = _ya_lo_preciso_la_entidad(base, regla_del_caso)
     # La fecha del hecho decide QUÉ contrato aplica (la malla resuelve por
     # vigencia). Sin fecha se asume hoy, que era el comportamiento anterior.
     contrato = get_contrato(eps, fecha_hecho)
@@ -2471,7 +2741,18 @@ def get_system_prompt(prefijo: str, eps: str, fecha_hecho=None) -> str:
     bloque_calculo = ""
     if prefijo.upper() == "TA":
         factor = contrato.get("factor", 1.0)
-        if factor < 1.0:
+        if contrato.get("_tarifa_indeterminada"):
+            # 09-10-2026 (batería 71cab92a, C07): sin la fecha del servicio la
+            # ficha trae factor 1.00 porque mientras tanto se liquida a SOAT
+            # pleno, no porque no haya contrato. La versión de abajo («Sin
+            # contrato pactado… el descuento carece de soporte contractual») le
+            # hacía afirmar a la IA justo lo que no se sabe.
+            bloque_calculo = """
+CALCULADORA TARIFARIA OBLIGATORIA:
+- Falta la fecha del servicio: no se sabe qué contrato ni qué tarifa regían ese día. Mientras no se conozca, se liquida a SOAT PLENO (Manual Tarifario SOAT 2026 — Circular 047/2025 MinSalud, UVB 2026 = $12.110), SIN descuentos.
+- NO afirmes que hay o que no hay contrato pactado, ni que el descuento de la EPS tiene o no tiene respaldo en un contrato: sin la fecha no se sabe.
+"""
+        elif factor < 1.0:
             bloque_calculo = """
 CALCULADORA TARIFARIA OBLIGATORIA (USA EN EL ARGUMENTO):
 - Marco normativo       : Manual SOAT 2026 — Circular 047/2025 MinSalud (tarifas en UVB)
@@ -2719,19 +3000,58 @@ def build_contrato_context(eps: str, fecha_factura: str = "") -> str:
 # PDFs sí van adjuntos por vía multimodal en la misma llamada. Esta versión
 # es CONDICIONAL y siempre verdadera: cita solo lo que REALMENTE aparezca,
 # no inventes; sirva o no haya PDFs adjuntos.
+#
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-02): la carga de la
+# EPS se citaba con el «Ley 1438/2011 art. 57», que es el trámite y los plazos de
+# las glosas, no la carga de la prueba (lo dice la base de normas del motor y el
+# propio system prompt, en su punto G). La IA lo copiaba y el revisor de citas lo
+# marcaba como atribución falsa grave. Se quita el artículo, no la carga: quitarla
+# es la pregunta P-53, sin decidir. Igual en el aviso de expediente y en la regla
+# 8.septdecies.
+_FALLBACK_CON_LA_CARGA = (
+    ", la normativa y la "
+    "carga de la EPS de especificar y probar su objeción "
+    "(Res. 2284/2023 Anexo Técnico 1, sustituido por el Anexo 1 de la Res. 1885/2024)."
+)
+_FALLBACK_PIDE_QUE_PRECISE = "; ofrécelo y exige a la entidad que precise cuál echa de menos."
 FALLBACK_SIN_SOPORTES = (
     "SIN TEXTO OCR DE SOPORTES EN ESTE BLOQUE.\n"
     "⚠ REGLA ANTI-INVENCIÓN (aplica SIEMPRE):\n"
     "1. Si hay PDFs de soportes adjuntos, léelos y cita ÚNICAMENTE folios, "
     "fechas, hallazgos o médicos que APAREZCAN literalmente en ellos.\n"
     "2. Si no hay evidencia clínica a la vista, NO inventes folios ni "
-    "hallazgos: fundamenta en las cláusulas del contrato, la normativa y la "
-    "carga de la EPS de especificar y probar su objeción "
-    "(Res. 2284/2023 Anexo Técnico 1, sustituido por el Anexo 1 de la Res. 1885/2024; "
-    "Ley 1438/2011 art. 57).\n"
-    "3. La historia clínica (Res. 1995/1999) y los RIPS "
-    "reposan en el archivo institucional a disposición de la entidad."
+    "hallazgos: fundamenta en las cláusulas del contrato" + _FALLBACK_CON_LA_CARGA + "\n"
+    # 09-10-2026 (batería 1775d4c6): decía que la historia clínica y los RIPS
+    # «reposan en el archivo institucional», que es justo lo que el freno del
+    # final deja NO LISTO cuando el motor no leyó ningún soporte.
+    "3. Lo que no leas en un soporte adjunto no lo afirmes: no escribas que la "
+    "historia clínica, los RIPS u otro documento reposa, obra o consta en el "
+    "expediente" + _FALLBACK_PIDE_QUE_PRECISE
 )
+
+
+def fallback_sin_soportes(regla_del_caso: bool = False, documento_que_precisa: str = "") -> str:
+    """El respaldo sin soportes, sin pedirle a la entidad lo que ya precisó
+    (13-10-2026, ver `_ya_lo_preciso_la_entidad`). Sin nada de eso, el de siempre."""
+    if regla_del_caso:
+        return FALLBACK_SIN_SOPORTES.replace(
+            _FALLBACK_CON_LA_CARGA,
+            " y la normativa. No escribas que la entidad debe probar lo que precisa: sigue "
+            "la REGLA DE ESTE CASO.",
+        ).replace(_FALLBACK_PIDE_QUE_PRECISE, f"; escribe que {_FORMULA_DEL_CASO}.")
+    if documento_que_precisa:
+        # La carga de probar la objeción se queda: quitarla es la pregunta P-53,
+        # que no se ha decidido (revisión en contra del 13-10). Solo se va
+        # «especificar», porque ya especificó.
+        return FALLBACK_SIN_SOPORTES.replace(
+            _FALLBACK_CON_LA_CARGA,
+            _FALLBACK_CON_LA_CARGA.replace("de especificar y probar", "de probar"),
+        ).replace(
+            _FALLBACK_PIDE_QUE_PRECISE,
+            f". La entidad ya precisó «{documento_que_precisa}»: no le pidas precisarlo; "
+            "ofrécelo por su nombre.",
+        )
+    return FALLBACK_SIN_SOPORTES
 
 
 _NOMBRE_TIPO = {
@@ -2800,19 +3120,14 @@ def get_clausulas_para_glosa(eps: str, codigo_glosa: str, max_clausulas: int = 5
             # Ronda 23: emparejamiento FLEXIBLE de EPS (como get_contrato). La
             # glosa puede traer "AURORA" o "COMPENSAR" y las cláusulas estar
             # guardadas como "SEGUROS DE VIDA AURORA S.A." o "COMPENSAR EPS".
-            # El match exacto (== eps.upper()) las perdía.
-            eps_q = eps.upper().strip()
-            eps_match = eps_q
+            # El match exacto (== eps.upper()) las perdía. Desde el 07-10-2026
+            # la regla vive en el revisor de citas, que las busca igual.
+            from app.services.citation_verifier import eps_de_las_clausulas
+
+            eps_match = eps.upper().strip()
             try:
-                almacenadas = [
-                    r[0] for r in db.query(ClausulaContrato.eps).distinct().all() if r[0]
-                ]
-                if eps_q not in {a.upper() for a in almacenadas}:
-                    for stored in almacenadas:
-                        su = stored.upper()
-                        if su in eps_q or (len(eps_q) >= 4 and eps_q in su):
-                            eps_match = stored
-                            break
+                almacenadas = [r[0] for r in db.query(ClausulaContrato.eps).distinct().all()]
+                eps_match = eps_de_las_clausulas(eps, almacenadas)
             except Exception:
                 pass
             q = (
@@ -2894,6 +3209,23 @@ def _glosa_au_sin_tema_de_autorizacion(codigo: str, texto_glosa: str) -> bool:
     return not any(s in t for s in _SENALES_DE_AUTORIZACION)
 
 
+def _recortado_en_palabra(texto: str, tope: int) -> str:
+    """El texto hasta `tope` letras, sin partir una palabra y diciendo que sigue.
+
+    07-10-2026 (batería nueva del 06-10, N13-2). El bloque de normativa literal
+    cortaba cada artículo en la letra 300: el art. 5 de la Res. 2284 llegaba
+    como «…ni el envío previo d», y la IA lo citaba así entre comillas en el
+    escrito. De los 58 textos del corpus, 46 pasan de 300 letras. Con « […]»
+    la IA ve que el artículo sigue y el revisor de citas sabe que ahí termina el
+    pedazo; el tope es el mismo, así que el prompt no crece.
+    """
+    texto = (texto or "").strip()
+    if len(texto) <= tope:
+        return texto
+    corte = texto[:tope].rsplit(" ", 1)[0].rstrip(" ,;:")
+    return corte + " […]"
+
+
 def _sin_normas_de_otro_tema(claves: list, codigo: str, texto_glosa: str) -> list:
     """Quita del material del prompt las normas de un tema que la glosa no toca.
 
@@ -2913,6 +3245,30 @@ def _articulos_fuera_de_tema(codigo: str, texto_glosa: str) -> set:
     if _glosa_au_sin_tema_de_autorizacion(codigo, texto_glosa):
         return set(_ARTICULOS_DE_AUTORIZACION)
     return set()
+
+
+# 13-10-2026 (batería 9c39ebc3, BB-9). El art. 5 de la Res. 2284 de 2023 es el
+# único artículo literal de esa resolución en el corpus, y dice una sola cosa:
+# que la entidad no puede exigir auditoría previa ni paso por sus mallas para
+# RADICAR la factura. Se le ofrecía a toda glosa SO y FA, y la IA lo pegaba de
+# relleno o le atribuía otra cosa: «ART. 5… QUE DISPONE QUE LOS SOPORTES
+# EXIGIBLES SON LOS SEÑALADOS EN EL MANUAL ÚNICO» (N24-1). Ahora solo entra si
+# la glosa habla de eso, o si es una devolución (causal DE). El filtro va por
+# norma Y artículo: `_articulos_fuera_de_tema` devuelve solo números y se aplica
+# a todas las normas del bloque, así que un «5» ahí quitaría el art. 5 de otra.
+_ART_5_DE_LA_2284 = ("RESOLUCION 2284 DE 2023", "5")
+_SENALES_DE_RADICACION = re.compile(
+    r"RADICA|AUDITORIA\s+PREVI|PREAUDITORIA|PRE-AUDITORIA|MALLA|DEVOLU|DEVOLV|DEVUELV"
+)
+
+
+def _articulos_de_norma_fuera_de_tema(codigo: str, texto_glosa: str) -> set:
+    """Pares (norma, artículo) cuyo texto literal NO debe entrar al prompt de esta glosa."""
+    if (codigo or "").upper().startswith("DE"):
+        return set()
+    if _SENALES_DE_RADICACION.search(_sin_tildes(texto_glosa or "").upper()):
+        return set()
+    return {_ART_5_DE_LA_2284}
 
 
 # ── Objeciones que caben en una sola glosa (31-08-2026, prueba 2 CL4506) ──
@@ -2992,31 +3348,77 @@ def el_art_168_viene_al_caso(texto_glosa: Optional[str]) -> bool:
     texto literal, aunque fuera una cirugía programada que discutía la
     diferencia entre lo facturado y lo autorizado; la IA lo citaba y la red del
     art. 168 lo borraba a medias, dejando el texto de urgencias atribuido a
-    «las reglas generales del sistema».
+    «las reglas generales del sistema». Desde ese día se entregaba si la glosa
+    nombraba urgencias (plural incluido) o reclamaba la FALTA de autorización.
+    No se prohíbe nada: el módulo AU sigue diciendo cuándo aplica; solo se deja
+    de ofrecer.
 
-    Se entrega si la glosa nombra urgencias en cualquier forma, plural incluido
-    (la misma regla de las cláusulas anti-rebatimiento), si trae una de las
-    señales con que la red del art. 168 reconoce una urgencia (triaje, shock,
-    hemorragia, paro cardiorrespiratorio…: lo que la red deja pasar al papel se
-    sigue ofreciendo; lo cazó la revisión corta), o si reclama la FALTA de
-    autorización (la misma familia de objeción de este prompt). Si no, no se
-    empuja: no se prohíbe —el módulo AU sigue diciendo cuándo aplica—, solo se
-    deja de ofrecer. La red del art. 168 no cambia.
+    13-10-2026, UNA SOLA REGLA (decisión de Yesid, batería 9c39ebc3, CIT-3 y
+    CIT-4): «Cuenta lo que escribe la entidad, en singular o plural, y no el
+    nombre de la causal copiado del Manual. El prompt y la red deciden igual.»
+    Hasta ese día el prompt y la red del art. 168 tenían cada uno su regla. En
+    N19 («FA0101 - Estancia u observación de urgencias: el cargo… presenta
+    diferencia con las cantidades facturadas»), una glosa de cantidades, el
+    prompt lo ofrecía por el nombre de la causal y la red lo quitaba después,
+    dejando la oración sin verbo. Y en «PACIENTE ATENDIDO POR EL SERVICIO DE
+    URGENCIAS SIN AUTORIZACION» la red lo quitaba porque solo reconocía el
+    singular. Ahora esta función decide por los dos
+    (`_neutralizar_art_168_fuera_de_contexto` la llama):
+
+    - se lee lo que escribió la entidad, sin el nombre de la causal
+      (`_sin_el_nombre_de_la_causal`);
+    - viene al caso si ahí se nombra la urgencia (`_RE_URGENCIA_LEGITIMA`:
+      urgencia o urgencias, urgente, emergencia, triaje, shock, hemorragia,
+      paro cardiorrespiratorio…) y no se dice que el servicio fue ambulatorio,
+      programado, electivo ni ninguna otra de las marcas de servicio no urgente
+      de la red (`_RE_NO_ES_URGENCIA`).
+
+    La «falta de autorización» sin urgencia ya no basta. El 24-09 hacía que se
+    ofreciera, pero la red lo quitaba igual, así que el escrito final no lo
+    traía. Con una sola regla, lo prudente es no ofrecerlo. Si Yesid dice que
+    debe citarse, se agrega aquí, y entonces la red también lo dejará.
     """
-    from app.services.clausulas_anti_rebatimiento import _PAT_AU_URGENCIAS
-    from app.services.glosa_service import _RE_URGENCIA_LEGITIMA
+    from app.services.glosa_service import _RE_NO_ES_URGENCIA, _RE_URGENCIA_LEGITIMA
 
-    t = (texto_glosa or "").upper()
-    return bool(
-        _PAT_AU_URGENCIAS.search(t)
-        or _RE_URGENCIA_LEGITIMA.search(t)
-        or _FAMILIA_FALTA_DE_AUTORIZACION.search(t)
+    t = _sin_el_nombre_de_la_causal(texto_glosa or "")
+    return bool(_RE_URGENCIA_LEGITIMA.search(t)) and not _RE_NO_ES_URGENCIA.search(t)
+
+
+_FIN_DE_ORACION = re.compile(r"(?<=[.;])\s+")
+# Un texto del motor que cita el art. 168 («ART. 168 LEY 100/1993»).
+_CITA_EL_168 = re.compile(r"\bART(?:[ÍI]CULO|\.)?\s*168\b", re.IGNORECASE)
+
+
+def _sin_el_nombre_de_la_causal(texto_glosa: str) -> str:
+    """El texto de la glosa sin el nombre de la causal que la entidad copia del Manual.
+
+    13-10-2026. Los tramos que repiten la definición los encuentra
+    `catalogo_glosas.tramos_que_repiten_la_definicion`, pero ese tramo llega
+    hasta el siguiente « - », y a veces la entidad sigue escribiendo en él:
+    «CL0101 - ESTANCIA NO PERTINENTE. PACIENTE INGRESA POR URGENCIA, TRIAGE
+    II.». Por eso se quita solo la oración que repite la definición, y lo que la
+    entidad agrega en otra oración se queda.
+
+    Revisión R3 (R3-02), mismo día: y de esa oración, solo la definición. Lo que
+    la entidad escribe después en la misma oración («…CANTIDADES FACTURADAS,
+    PACIENTE INGRESA POR URGENCIAS EN TRIAGE II») también se queda.
+    """
+    from app.services.catalogo_glosas import (
+        la_definicion_al_comienzo,
+        tramos_que_repiten_la_definicion,
     )
 
+    texto = texto_glosa or ""
+    codigos = set(re.findall(r"\b[A-Z]{2}\d{4}\b", texto.upper()))
+    for tramo in tramos_que_repiten_la_definicion(texto):
+        for oracion in _FIN_DE_ORACION.split(tramo):
+            oracion = oracion.strip(" .,;:-–—")
+            definiciones = [la_definicion_al_comienzo(c, oracion) for c in sorted(codigos)]
+            definicion = max(definiciones, key=len, default="").strip(" .,;:-–—")
+            if oracion and definicion:
+                texto = texto.replace(definicion, " ")
+    return texto
 
-_FAMILIA_FALTA_DE_AUTORIZACION = next(
-    patron for nombre, _, patron, _ in FAMILIAS_DE_OBJECION if nombre == "autorización"
-)
 
 # Con qué palabras encadena una entidad la segunda objeción. Sin alguna de
 # ellas no se afirma que haya dos: una glosa puede nombrar la tarifa de paso.
@@ -3168,6 +3570,88 @@ def exige_nota_operatoria(codigo: str, texto_glosa: str, contexto_pdf: str) -> b
     return bool(RE_NOTA_OPERATORIA_EN_PDF.search(contexto_pdf or ""))
 
 
+def _codigo_del_ejemplo(codigo: str | None) -> str:
+    """El código de la glosa para los ejemplos del prompt; el marcador solo si no se sabe."""
+    cod = str(codigo or "").strip().upper()
+    return cod if re.fullmatch(r"[A-Z]{2}\d{2,4}", cod) else "[CÓDIGO DE GLOSA]"
+
+
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-08 b). El módulo AU
+# del system prompt le deja a la IA decidir si la glosa «menciona URGENCIAS», y
+# así cuenta el nombre de la causal: el AU3803 se llama «… (no aplica en
+# urgencias)», la IA citaba el art. 168 y la red lo quitaba, dejando su texto
+# («SU PRESTACIÓN NO REQUIERE CONTRATO NI ORDEN PREVIA») atribuido a «LAS REGLAS
+# GENERALES…». La decisión de Yesid del 13-10 es una sola regla para el prompt y
+# la red (`el_art_168_viene_al_caso`), así que el caso se lo dice. Va en el
+# mensaje del caso: el system prompt es igual para todas las glosas.
+_RE_NOMBRA_LA_URGENCIA = re.compile(r"URGENCI|EMERGENCI", re.IGNORECASE)
+
+
+def dato_del_art_168(codigo: Optional[str], texto_glosa: Optional[str]) -> str:
+    """El renglón que le dice a la IA si el art. 168 de la Ley 100 viene al caso.
+
+    Solo cuando la IA podría creer que sí: en las glosas AU (el módulo AU lo
+    ofrece en su caso (A)) o si el texto de la glosa, con el nombre de la
+    causal, nombra la urgencia. Que viene al caso se dice solo en las AU; en las
+    demás el prompt ya lo ofrece cuando viene.
+    """
+    es_au = str(codigo or "").strip().upper().startswith("AU")
+    if not es_au and not _RE_NOMBRA_LA_URGENCIA.search(texto_glosa or ""):
+        return ""
+    if el_art_168_viene_al_caso(texto_glosa):
+        if not es_au:
+            return ""
+        return (
+            "\n[ART. 168 DE LA LEY 100 (URGENCIAS) — VIENE AL CASO EN ESTA GLOSA]\n"
+            "La entidad escribe que el servicio fue de urgencias (lo decide el motor con "
+            "lo que escribe la entidad, no con el nombre de la causal): puedes citarlo.\n"
+        )
+    return (
+        "\n[ART. 168 DE LA LEY 100 (URGENCIAS) — NO VIENE AL CASO EN ESTA GLOSA]\n"
+        "Según lo que escribe la entidad, esta glosa no es de una urgencia. Lo decide el "
+        "motor con lo que escribe la entidad, no con el nombre de la causal copiado del "
+        "Manual (decisión del auditor del 13-10-2026). No cites el art. 168 de la Ley 100 "
+        "ni copies su texto, aunque el system prompt lo ofrezca para las urgencias: el "
+        "motor lo quitaría del escrito.\n"
+    )
+
+
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-09). Para la capa 3
+# del aviso «GLOSA MULTI-CONCEPTO»: el documento que la entidad usa como PRUEBA
+# de lo que objeta no es una objeción de soportes. «El cargo relacionado en los
+# soportes» y «LA EPICRISIS REGISTRA EGRESO AL TERCER DIA» (N19, cantidades) o
+# «POR NO TENER INDICACION EN LA HISTORIA CLINICA» (N04, pertinencia) daban SO
+# como segunda objeción, y el aviso pedía un «(ii) En relación con SO» con norma
+# propia, contra la regla del cobro doble o de las cantidades («no niegues la
+# diferencia») y contra la regla ④ de la plantilla («ese párrafo NO cita
+# normas»). Solo cuenta lo que la entidad dice que falta o está mal: «NO SE
+# ANEXA EPICRISIS» sigue siendo de soportes.
+_DOCUMENTO_DE_SOPORTE = r"(?:SOPORTES?(?:\s+DE\s+COBRO)?|HISTORIA\s+CL[ÍI]NICA|EPICRISIS|RIPS)"
+_RE_EL_DOCUMENTO_COMO_PRUEBA = re.compile(
+    # «relacionado(s) o justificado(s) en los soportes (de cobro)»
+    r"\b(?:RELACIONAD|JUSTIFICAD)[OA]S?(?:\s+[OY]\s+(?:RELACIONAD|JUSTIFICAD)[OA]S?)?"
+    r"\s+EN\s+(?:LOS\s+|LAS\s+)?SOPORTES?(?:\s+DE\s+COBRO)?\b"
+    # «según la historia clínica», «de acuerdo con la epicrisis»
+    r"|\b(?:SEG[ÚU]N|DE\s+ACUERDO\s+(?:CON|A)|CONFORME\s+(?:A|CON))\s+(?:(?:LA|EL|LOS|LAS)\s+)?"
+    + _DOCUMENTO_DE_SOPORTE
+    # «la epicrisis registra…», sin negación: «no registra» puede ser la objeción
+    + r"|\b"
+    + _DOCUMENTO_DE_SOPORTE
+    + r"\s+(?:REGISTRA|REPORTA|DESCRIBE|CONSIGNA|DOCUMENTA|INDICA|SEÑALA|MUESTRA|REFIERE)N?\b"
+    # «indicación en la historia clínica», «justificación clínica en la epicrisis»
+    + r"|\b(?:INDICACI[ÓO]N|JUSTIFICACI[ÓO]N)(?:\s+CL[ÍI]NICA)?\s+(?:EN|DENTRO\s+DE)\s+"
+    r"(?:LA|EL|LOS|LAS)\s+" + _DOCUMENTO_DE_SOPORTE,
+    re.IGNORECASE,
+)
+
+
+# 09-10-2026 (batería 71cab92a): lo que la IA recibe en los renglones Contrato,
+# Vigencia y Tarifa cuando falta la fecha del servicio (ver `build_user_prompt`).
+# `analizar` lo reconoce en las casillas <contrato> y <tarifa> de la respuesta:
+# ahí la IA no afirmó nada, solo devolvió lo que se le dio.
+NO_AFIRMAR_SIN_FECHA = "NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)"
+
+
 def build_user_prompt(
     texto_glosa: str,
     contexto_pdf: str,
@@ -3187,12 +3671,32 @@ def build_user_prompt(
     fecha_hecho=None,
     es_ratificacion: bool = False,
     sin_soportes: bool = False,
+    soportes_en_el_servidor: bool = False,
+    regla_del_caso: bool = False,
+    documento_que_precisa: str = "",
+    referencia_no_pactada: Optional[str] = None,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
+
+    `referencia_no_pactada` (13-10-2026, batería 9c39ebc3, BB-2): `valor_pactado`
+    no está pactado con la entidad; es del catálogo oficial del hospital. Trae
+    su fuente («Catálogo oficial HUS», «Catálogo oficial SOAT 2026») y el
+    renglón se llama «Tarifa de referencia (…, no pactada)».
 
     `sin_soportes` (30-09-2026, GL-4683): la factura no tiene ningún soporte a
     la vista. Solo cambia qué argumentos de réplica se ofrecen: no los que
     afirman soportes (ver `clausulas_para_codigo`).
+
+    `soportes_en_el_servidor` (09-10-2026): el índice del servidor conoce
+    soportes de la factura aunque su texto no venga en `contexto_pdf` (cargue
+    masivo, respuesta automática). Sin texto y sin eso, cuenta como sin
+    soportes: ver el comentario al comienzo de la función.
+
+    `regla_del_caso` y `documento_que_precisa` (13-10-2026, batería 9c39ebc3):
+    el caso trae la «REGLA DE ESTE CASO» (cobro doble o diferencia de
+    cantidades), o la glosa ya nombra el documento que falta. El aviso de
+    expediente y el respaldo sin soportes no le piden a la entidad precisar ni
+    probar lo que ya precisó (ver `_ya_lo_preciso_la_entidad`).
 
     Devuelve un prompt en 4 bloques claros:
       1. DATOS DEL CASO (estructurado, listo para usar textualmente)
@@ -3200,6 +3704,19 @@ def build_user_prompt(
       3. GLOSA ORIGINAL (texto exacto del motivo EPS)
       4. INSTRUCCIÓN (salida XML + estructura 4 párrafos)
     """
+    # 09-10-2026 (batería 1775d4c6; decisión de Yesid del 09-10: soportes
+    # afirmados sin soportes → NO LISTO). El freno del final mira si el motor
+    # leyó algún soporte (`tiene_pdf`), no si el servidor contestó: sin ninguno,
+    # el escrito que los afirma queda NO LISTO. Entonces el prompt tampoco puede
+    # pedir que se afirmen: ni las réplicas que los dan por aportados, ni el
+    # cierre «SE ANEXAN: …», ni los ejemplos del banco que dicen que están. No le
+    # dice a la IA que no los hay —eso solo lo dice el aviso, cuando se sabe—;
+    # solo deja de empujarla a afirmarlos. Si el servidor conoce el archivo
+    # aunque su texto no venga aquí, no: el motor sí sabe que está (revisión del
+    # 09-10; ver `anexos_soportes.el_servidor_tiene_soportes`).
+    sin_soportes = sin_soportes or (
+        not (contexto_pdf or "").strip() and not soportes_en_el_servidor
+    )
     # ─── Bug I (ronda 13, 24-jun-2026): auto-detección de EPS ─────────
     # Si el usuario dejó el dropdown en "OTRA / SIN DEFINIR" pero pegó
     # un texto que menciona literalmente la EPS / ARL ("La EPS Sanitas
@@ -3307,15 +3824,53 @@ def build_user_prompt(
         ("IN", [r"\bINSUMOS?\b", r"\bDISPOSITIVOS?\b"]),
         ("ME", [r"\bMEDICAMENTOS?\b", r"\bF[ÁA]RMACO(S)?\b"]),
     ]
+    # 13-10-2026 (batería 9c39ebc3, N01 y N02): las palabras no se buscan en la
+    # definición del Manual que la entidad pega después del código. «CO0601 -
+    # Los dispositivos médicos… en los soportes de cobro…» daba DISPOSITIVOS y
+    # SOPORTES como dos objeciones más, y el aviso salía con un solo código.
+    texto_capa3 = texto_up
+    try:
+        from app.services.catalogo_glosas import tramos_que_repiten_la_definicion
+
+        for _tramo_def in tramos_que_repiten_la_definicion(texto_glosa or ""):
+            texto_capa3 = texto_capa3.replace(_tramo_def.upper(), " ")
+    except Exception:  # noqa: BLE001 — sin el catálogo, se busca en todo como antes
+        texto_capa3 = texto_up
+    # 13-10-2026 (R1-09): ni el documento que la entidad usa como prueba.
+    texto_capa3 = _RE_EL_DOCUMENTO_COMO_PRUEBA.sub(" ", texto_capa3)
+    # 13-10-2026 (R1-09, N11): el medicamento o el insumo es lo que se facturó, no
+    # otra objeción, si la causal misma habla de él: «CO0701 - Medicamentos o APME
+    # no incluidos en la cobertura… MEDICAMENTO NO RELACIONADO CON EL ACCIDENTE»
+    # daba «(ii) En relación con ME (MEDICAMENTOS)».
+    _concepto_de_la_causal = ""
+    try:
+        from app.services.catalogo_glosas import obtener_concepto
+
+        _concepto_de_la_causal = " ".join(
+            obtener_concepto(c) or "" for c in {str(codigo or "").upper(), *codigos_completos} if c
+        )
+    except Exception:  # noqa: BLE001 — sin el catálogo, como antes
+        _concepto_de_la_causal = ""
     for fam, patrones in KEYWORDS_CONCEPTO:
-        if any(re.search(p, texto_up) for p in patrones):
+        if any(re.search(p, texto_capa3) for p in patrones):
+            if (
+                fam in ("ME", "IN")
+                and fam not in familias
+                and any(re.search(p, _concepto_de_la_causal, re.IGNORECASE) for p in patrones)
+            ):
+                continue
             familias.add(fam)
 
     bloque_multicodigo_str = ""
     if len(familias) >= 2:
         # Mostrar codigos completos si los hubo; si no, los prefijos detectados
-        if codigos_completos:
+        if len(codigos_completos) >= 2:
             etiquetas = codigos_completos
+        elif codigos_completos:
+            # Un solo código y otra objeción en el texto: el (ii) nombra la
+            # familia que se detectó, no «—» (13-10-2026, N01).
+            _fam_del_codigo = {c[:2] for c in codigos_completos}
+            etiquetas = codigos_completos + sorted(familias - _fam_del_codigo)
         else:
             etiquetas = sorted(familias)
         # Etiquetas legibles con el tipo (TARIFAS, SOPORTES, ...)
@@ -3347,9 +3902,17 @@ def build_user_prompt(
     bloque_segunda_objecion_str = ""
     _fams = familias_de_objecion_en(texto_glosa or "")
     if _fams:
+        # 13-10-2026: el fundamento de la falta de autorización es el art. 168
+        # (la urgencia no requiere autorización). Si no viene al caso, no se le
+        # ofrece a la IA (una sola regla con la red, ver el_art_168_viene_al_caso)
+        # y queda la remisión general de las familias sin fundamento propio.
+        _por_defecto = "la norma que le corresponde"
+        _fundamento = dict(FUNDAMENTO_POR_FAMILIA)
+        if not el_art_168_viene_al_caso(texto_glosa):
+            _fundamento["autorización"] = _por_defecto
         _lineas = "\n".join(
             f"  • ({chr(105) * (i + 1)}) EN CUANTO A {f[1].upper()}: "
-            f"resuélvala con {FUNDAMENTO_POR_FAMILIA.get(f[0], 'la norma que le corresponde')}."
+            f"resuélvala con {_fundamento.get(f[0], _por_defecto)}."
             for i, f in enumerate(_fams)
         )
         bloque_segunda_objecion_str = (
@@ -3621,6 +4184,7 @@ def build_user_prompt(
     # dentro de la vigencia del contrato. La IA no puede defenderse con un
     # contrato que ya estaba vencido en la fecha del servicio.
     _alerta_vigencia_block = ""
+    _dia_de_la_alerta = ""
     try:
         # Tomamos la fecha de factura desde numero_factura si trae fecha,
         # desde radicado, o desde los datos del PDF. Como heuristica usamos
@@ -3667,11 +4231,12 @@ def build_user_prompt(
             fecha_factura_str = fechas_candidatas[0]
             v = validar_factura_en_vigencia(eps, fecha_factura_str)
             if not v["en_vigencia"]:
+                _dia_de_la_alerta = v.get("fecha_factura") or ""
                 _alerta_vigencia_block = (
                     "\n\n⚠ ⚠ ⚠ ALERTA DE VIGENCIA ⚠ ⚠ ⚠\n"
                     f"  {v['diagnostico']}\n"
                     "  El contrato indicado arriba NO cubre esta factura.\n"
-                    "  NO cites ese contrato como base de defensa. Redactá:\n"
+                    "  NO cites ese contrato como base de defensa. Redacta:\n"
                     '  "el servicio se prestó fuera de la vigencia del contrato\n'
                     "  citado por la EPS; corresponde validar el contrato vigente\n"
                     '  para esa fecha o aplicar el marco normativo general".\n'
@@ -3760,7 +4325,7 @@ def build_user_prompt(
             nombre = n["nombre"]
             # Texto literal para citación con comillas
             if n.get("texto"):
-                texto_literal = n["texto"][:350]
+                texto_literal = _recortado_en_palabra(n["texto"], 350)
                 lineas.append(f"  • {nombre}: «{texto_literal}»")
             # Ratio decidendi (resumen) y extracto judicial (párrafo literal)
             if n.get("ratio_literal"):
@@ -3769,15 +4334,22 @@ def build_user_prompt(
                 lineas.append(f"      ↳ Extracto judicial citable: {n['extracto_judicial']}")
             # Artículos internos con texto literal
             _fuera = _articulos_fuera_de_tema(codigo, texto_glosa)
+            _fuera_de_esta = {
+                a
+                for c, a in _articulos_de_norma_fuera_de_tema(codigo, texto_glosa)
+                if c == str(clave).upper()
+            }
             _arts = [
-                (k, v) for k, v in n.get("articulos", {}).items() if str(k).strip() not in _fuera
+                (k, v)
+                for k, v in n.get("articulos", {}).items()
+                if str(k).strip() not in _fuera and str(k).strip() not in _fuera_de_esta
             ]
             for art_num, art in _arts[:2]:
                 # 24-09-2026: el art. 168 (urgencias) solo si viene al caso; no
                 # se pone otro artículo en su lugar (ver el_art_168_viene_al_caso).
                 if str(art_num).strip() == "168" and not el_art_168_viene_al_caso(texto_glosa):
                     continue
-                txt = art.get("texto", "")[:300]
+                txt = _recortado_en_palabra(art.get("texto", ""), 300)
                 lineas.append(f"  • Art. {art_num} {nombre}: «{txt}»")
         if lineas:
             bloque_normativa_str = (
@@ -3818,6 +4390,11 @@ def build_user_prompt(
             )
     except Exception:
         logger.warning("[TAXATIVA] definición taxativa del código no inyectada", exc_info=True)
+    # 13-10-2026 (R1-08 b): si el art. 168 viene al caso, junto a la causal.
+    try:
+        bloque_taxativo_str += dato_del_art_168(codigo, texto_glosa)
+    except Exception:  # noqa: BLE001 — sin el dato, como antes
+        logger.debug("[ART-168] dato del caso no inyectado", exc_info=True)
 
     # Cláusulas anti-rebatimiento típicas por tipo de glosa (pre-anulan
     # contra-argumentos comunes de la EPS). Ronda 2 (12-jun-2026): se pasa
@@ -3833,17 +4410,40 @@ def build_user_prompt(
         # beneficios: en riesgos laborales la cobertura es integral y ajena
         # al PBS, así que darle esas frases es empujarlo al régimen errado.
         _es_arl_prompt = "RIESGOS LABORALES" in (bloque_regimen or "").upper()
+        # 13-10-2026 (batería 9c39ebc3; decisión de Yesid: «Quitar el empuje»):
+        # si lo que pide la entidad está en la lista del anexo de ese servicio
+        # —la misma que ve la IA—, sin el argumento del soporte adicional.
+        _pide_lo_exigible = False
+        if (codigo or "").upper().startswith("SO") and documento_que_precisa:
+            try:
+                from app.services.anexos_soportes import lo_que_pide_es_exigible
+
+                _pide_lo_exigible = lo_que_pide_es_exigible(
+                    texto_glosa or "", documento_que_precisa
+                )
+            except Exception:  # noqa: BLE001 — sin el anexo, como antes
+                logger.debug("[ANEXO-SOPORTES] exigibilidad no calculada", exc_info=True)
         cls = (
             []
             if _es_arl_prompt
             else clausulas_para_codigo(
-                codigo, max_clausulas=2, texto_glosa=texto_glosa or "", sin_soportes=sin_soportes
+                codigo,
+                max_clausulas=2,
+                texto_glosa=texto_glosa or "",
+                sin_soportes=sin_soportes,
+                lo_que_pide_es_exigible=_pide_lo_exigible,
             )
         )
         # A un régimen propio, tampoco las que razonan con el PBS y el ADRES
         # (30-09-2026, batería de prueba).
         if _regimen_propio_no_arl:
             cls = [c for c in cls if not habla_del_regimen_de_salud(c)]
+        # 13-10-2026: ni el argumento que cita el art. 168 si no viene al caso
+        # (una sola regla con la red). Las cláusulas AU deciden «urgencias» con
+        # su propia regla, que lee también el nombre de la causal: el AU3803 se
+        # llama «… (no aplica en urgencias)» y recibía el de urgencia vital.
+        if not el_art_168_viene_al_caso(texto_glosa):
+            cls = [c for c in cls if not _CITA_EL_168.search(c)]
         if cls:
             lineas_cl = [f"  • {c}" for c in cls]
             # 25-09-2026 (GL-4643): el rótulo decía «CLÁUSULAS ANTI-REBATIMIENTO»,
@@ -3865,8 +4465,46 @@ def build_user_prompt(
     # haciendo la defensa "inatacable" (la EPS firmo el documento).
     # Las clausulas vienen filtradas por (eps, tema) desde el call site
     # — solo se inyectan las relevantes al codigo de glosa actual.
+    #
+    # 13-10-2026 (batería 9c39ebc3, informe del bloque 1). ¿Rige el contrato de la
+    # ficha para esta glosa, y viene al caso? Las mismas condiciones del BLOQUE 1
+    # (abajo), calculadas una vez para que las cláusulas y el contexto contractual
+    # no digan lo contrario de lo que dice el BLOQUE 1:
+    #   · falta la fecha del servicio y el contrato de hoy venció: no se sabe cuál
+    #     regía (decisión del 09-10);
+    #   · ningún contrato cubría la fecha del servicio («SIN CONTRATO PACTADO»): el
+    #     vencido, el que aún no empezaba, o el Dispensario desde el 31-07-2026
+    #     (DS-09: el escrito no menciona el contrato);
+    #   · la causal no es de contrato ni de tarifa («NO APLICA A ESTA CAUSAL»).
+    # En los dos primeros las cláusulas son de un contrato que no regía, o que no
+    # se sabe si regía, y no se dan para citar. En el tercero sí: el BLOQUE 1 deja
+    # usar una cláusula nombrándola por su número.
+    _contrato_sin_fecha = bool(
+        contrato.get("_tarifa_indeterminada") or contrato.get("_vigencia_vencida")
+    )
+    _sin_contrato_ese_dia = numero_contrato == "SIN CONTRATO PACTADO"
+    _el_contrato_rige = not (_contrato_sin_fecha or _sin_contrato_ese_dia)
+    _la_causal_toca_el_contrato = _la_glosa_toca_contrato_o_tarifa(
+        prefijo, codigos_completos, concepto_oficial, texto_glosa
+    )
+    # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-03). La ALERTA DE
+    # VIGENCIA (arriba) le dicta a la IA una frase sobre el contrato («…FUERA DE LA
+    # VIGENCIA DEL CONTRATO CITADO POR LA EPS…») y salía también donde el BLOQUE 1
+    # dice que no lo nombre: N25 con soportes (Dispensario, servicio del
+    # 15-09-2026) la recibía al lado de «NO NOMBRES EL CONTRATO» (DS-09), y el
+    # escrito que la siguió salió LISTO. Solo va cuando el BLOQUE 1 da el contrato,
+    # y nunca para el Dispensario con un día posterior al fin de su contrato (DS-09:
+    # desde el 31-07-2026 el escrito no lo menciona). La frase dictada no cambia.
+    if _alerta_vigencia_block:
+        _no_regia_ese_dia = _contrato_que_no_regia(eps, _dia_de_la_alerta or None)
+        if not (_el_contrato_rige and _la_causal_toca_el_contrato) or (
+            _no_regia_ese_dia
+            and _no_regia_ese_dia["pagador"] == "DISPENSARIO MEDICO"
+            and _no_regia_ese_dia["termino"]
+        ):
+            _alerta_vigencia_block = ""
     bloque_clausulas_contrato_str = ""
-    if clausulas_contrato:
+    if clausulas_contrato and _el_contrato_rige:
         lineas_cc = []
         for cl in clausulas_contrato[:5]:  # Max 5 para no saturar el prompt
             num = (cl.get("numero_clausula") or "").strip() or "—"
@@ -3886,14 +4524,28 @@ def build_user_prompt(
             pag_str = f" (pag. {pagina})" if pagina else ""
             lineas_cc.append(f"  • CLÁUSULA {num}{pag_str} — {titulo}:\n    «{texto}»")
         if lineas_cc:
-            bloque_clausulas_contrato_str = (
-                "\n[CLÁUSULAS LITERALES DEL CONTRATO CON "
-                + (eps or "ENTIDAD PAGADORA").upper()
-                + " — CITA TEXTUALMENTE]\n"
+            # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-13). En una
+            # causal que no es de contrato ni de tarifa (BLOQUE 1: «NO APLICA A
+            # ESTA CAUSAL», «no escribas número de contrato») las cláusulas del
+            # tema siguen yendo —el BLOQUE 1 deja nombrar una por su número—, pero
+            # sin la orden de citar una o dos: en N11 la que mandaba copiar decía
+            # «El objeto del contrato 0525 de 2017…».
+            _uso_de_las_clausulas = (
+                " — CITA TEXTUALMENTE]\n"
                 "IMPORTANTE: estas cláusulas son TEXTO LITERAL del contrato firmado. "
                 "Cuando defiendas, CITA UNA O DOS entre comillas usando su número de cláusula "
                 "para que la EPS no pueda rebatir (firmó el documento que se cita).\n"
-                "⚠ Usa el identificador EXACTO que se muestra (ej. «Acuerdo Tarifario 2025», "
+                if _la_causal_toca_el_contrato
+                else " — SOLO DE CONSULTA]\n"
+                "Esta glosa no es de tarifa ni de contrato (ver el BLOQUE 1): no es "
+                "obligatorio citar estas cláusulas. Si una viene al caso, nómbrala por su "
+                "número, como dice el BLOQUE 1, sin escribir el número del contrato.\n"
+            )
+            bloque_clausulas_contrato_str = (
+                "\n[CLÁUSULAS LITERALES DEL CONTRATO CON "
+                + (eps or "ENTIDAD PAGADORA").upper()
+                + _uso_de_las_clausulas
+                + "⚠ Usa el identificador EXACTO que se muestra (ej. «Acuerdo Tarifario 2025», "
                 "«Octava, numeral 3») — NO inventes numeraciones ('cláusula tercera') que no "
                 "estén en esta lista: la EPS verifica el número en segundos.\n"
                 + "\n".join(lineas_cc)
@@ -3919,7 +4571,11 @@ def build_user_prompt(
             fecha_hecho=fecha_hecho,
         )
         if not _ctx.es_vacio():
-            bloque_contexto_enriquecido_str = _ctx.a_bloque_prompt(sin_soportes=sin_soportes)
+            bloque_contexto_enriquecido_str = _ctx.a_bloque_prompt(
+                sin_soportes=sin_soportes,
+                sin_el_contrato=not (_el_contrato_rige and _la_causal_toca_el_contrato),
+                sin_las_clausulas=not _el_contrato_rige,
+            )
     except Exception as _e_cc:
         import logging as _lg
 
@@ -4002,6 +4658,12 @@ def build_user_prompt(
                             str((contrato or {}).get("tipo", "") or ""),
                         )
                     ),
+                    sin_soportes=sin_soportes,
+                    sin_el_contrato=not (_el_contrato_rige and _la_causal_toca_el_contrato),
+                    # Revisión en contra del 13-10 (R1-07): lo mismo que el renglón
+                    # «Valor facturado» del BLOQUE 1 y el molde del párrafo 1.
+                    sin_valor_facturado=not valor_facturado
+                    or _parsear_valor_cop(valor_facturado) <= 0,
                 )
                 if banco_str:
                     bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + banco_str
@@ -4120,7 +4782,11 @@ def build_user_prompt(
         _max_pdf_chars = _env_int("GLOSA_SOPORTES_MAX_CHARS_COMPLEJO", 40000)
     else:
         _max_pdf_chars = _env_int("GLOSA_SOPORTES_MAX_CHARS_SIMPLE", 12000)
-    pdf_texto = contexto_pdf[:_max_pdf_chars].strip() if contexto_pdf else FALLBACK_SIN_SOPORTES
+    pdf_texto = (
+        contexto_pdf[:_max_pdf_chars].strip()
+        if contexto_pdf
+        else fallback_sin_soportes(regla_del_caso, documento_que_precisa)
+    )
 
     # ─── Fase 2 Soportes (jul-2026): gate interactivo de expediente ───
     # El mismo detector determinista del auto-responder avisa DENTRO del
@@ -4142,8 +4808,69 @@ def build_user_prompt(
                 texto_glosa=texto_glosa,
                 contexto_pdf=contexto_pdf or "",
                 valor_objetado=float(_valor_numerico or 0),
+                regla_del_caso=regla_del_caso,
+                documento_que_precisa=documento_que_precisa,
             )
             if _eval_res.get("requiere"):
+                # 09-10-2026 (batería 1775d4c6, N13-2): sin ningún soporte en
+                # texto, la regla 3 le mandaba escribir que la historia clínica
+                # «reposa en el archivo institucional», que es lo que el freno del
+                # final deja NO LISTO (decisión de Yesid del 09-10). La IA lo
+                # escribió dos veces seguidas aunque el segundo intento se lo
+                # prohibía. Sin soportes, la salida del aviso de expediente vacío
+                # (aprobada el 30-09): ofrecer el documento y exigir que precisen.
+                # 13-10-2026 (batería 9c39ebc3, EF-5 y BB-4): sin pedirle a la
+                # entidad lo que ya precisó (ver `_ya_lo_preciso_la_entidad`).
+                _regla_2_del_aviso = (
+                    "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
+                    "     del contrato, la normativa y la carga de la EPS de especificar y\n"
+                    "     probar su objeción (Res. 2284/2023 Anexo Técnico 1).\n"
+                )
+                _cierre_de_la_regla_3 = (
+                    "; ofrécelo y exige a la entidad que precise cuál echa de menos.\n"
+                )
+                _regla_4_del_aviso = (
+                    "  4. Exige a la EPS precisar el folio/documento echado de menos, sin\n"
+                    "     aceptar la glosa."
+                )
+                if regla_del_caso:
+                    _regla_2_del_aviso = (
+                        "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
+                        "     del contrato y la normativa. No escribas que la entidad debe probar\n"
+                        "     lo que precisa: sigue la REGLA DE ESTE CASO.\n"
+                    )
+                    _cierre_de_la_regla_3 = (
+                        "; escribe que el hospital\n"
+                        "     verificará el registro y que, si se confirma, reconoce ese valor.\n"
+                    )
+                    _regla_4_del_aviso = (
+                        "  4. La entidad ya precisó lo que objeta: no le exijas precisarlo ni\n"
+                        "     probarlo."
+                    )
+                elif documento_que_precisa:
+                    # La carga de probar la objeción se queda (P-53, sin decidir);
+                    # solo se va «especificar», porque ya especificó.
+                    _regla_2_del_aviso = (
+                        "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
+                        "     del contrato, la normativa y la carga de la EPS de probar su\n"
+                        "     objeción (Res. 2284/2023 Anexo Técnico 1).\n"
+                    )
+                    _cierre_de_la_regla_3 = (
+                        f". La entidad ya precisó\n     «{documento_que_precisa}»: no le pidas "
+                        "precisarlo;\n     ofrécelo por su nombre.\n"
+                    )
+                    _regla_4_del_aviso = (
+                        f"  4. La entidad ya precisó «{documento_que_precisa}»: no le exijas\n"
+                        "     precisarlo; ofrécelo por su nombre, sin aceptar la glosa."
+                    )
+                _regla_3_del_aviso = (
+                    "  3. No tienes ningún soporte de este caso a la vista: no escribas que\n"
+                    "     la historia clínica u otro documento reposa, obra o consta en el\n"
+                    "     expediente" + _cierre_de_la_regla_3
+                    if sin_soportes
+                    else "  3. La historia clínica (Res. 1995/1999) reposa en el archivo\n"
+                    "     institucional a disposición de la entidad.\n"
+                )
                 _sugeridos = "".join(
                     f"\n    • {s}" for s in _eval_res.get("soportes_sugeridos", [])
                 )
@@ -4155,13 +4882,9 @@ def build_user_prompt(
                     "  1. Cita ÚNICAMENTE folios, fechas, hallazgos o médicos que APAREZCAN\n"
                     "     literalmente en los soportes a la vista (texto OCR o PDF adjunto).\n"
                     "     NO inventes evidencia clínica que no puedas verificar.\n"
-                    "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
-                    "     del contrato, la normativa y la carga de la EPS de especificar y\n"
-                    "     probar su objeción (Res. 2284/2023 Anexo Técnico 1; Ley 1438 art. 57).\n"
-                    "  3. La historia clínica (Res. 1995/1999) reposa en el archivo\n"
-                    "     institucional a disposición de la entidad.\n"
-                    "  4. Exige a la EPS precisar el folio/documento echado de menos, sin\n"
-                    "     aceptar la glosa."
+                    + _regla_2_del_aviso
+                    + _regla_3_del_aviso
+                    + _regla_4_del_aviso
                 )
                 # Dedup (fix jul-2026): si el bloque venía vacío, pdf_texto ya
                 # es el FALLBACK — reemplazar, no apilar. Si trae OCR real
@@ -4187,13 +4910,17 @@ def build_user_prompt(
             )
         )
     else:
+        # 06-10-2026 (GL-4962) — el ejemplo lleva el código real. Con el
+        # marcador «[CÓDIGO DE GLOSA]» la IA lo copió como texto: «SOBRE EL
+        # CÓDIGO DE LA GLOSA» y «EL LEVANTAMIENTO DE LA GLOSA CÓDIGO DE LA GLOSA».
         bloque_complejidad_str = (
             f"\n[COMPLEJIDAD DETECTADA: BAJA — puntaje {_puntos_complejidad}]\n"
             f"  LONGITUD DE RESPUESTA OBLIGATORIA: SOLO 2 PÁRRAFOS, 130-180 palabras total.\n"
             f"  Estructura condensada:\n"
             f"    • P1 (60-80 palabras): Identificación + refutación del motivo en una sola oración enumerada\n"
-            f"      ('ESE HUS NO ACEPTA LA GLOSA [CÓDIGO DE GLOSA] POR CONCEPTO DE [TIPO]... DADO QUE...').\n"
-            f"      NO escribas 'SOBRE [CÓDIGO]': el código va pegado a la palabra GLOSA.\n"
+            f"      ('ESE HUS NO ACEPTA LA GLOSA {_codigo_del_ejemplo(codigo)} POR CONCEPTO DE [TIPO]... DADO QUE...').\n"
+            f"      NO escribas 'SOBRE {_codigo_del_ejemplo(codigo)}' ni 'EL CÓDIGO DE LA GLOSA': el código va\n"
+            f"      pegado a la palabra GLOSA.\n"
             f"    • P2 (70-100 palabras): Fundamento normativo (2 normas clave) + petición conciliadora\n"
             f"      + contacto. TODO en un solo párrafo fluido.\n"
             f"  ⚠ NO uses 'EN PRIMER LUGAR/SEGUNDO LUGAR/TERCER LUGAR' ni enumeración larga.\n"
@@ -4210,7 +4937,7 @@ def build_user_prompt(
             "  Este caso es ratificación. Sube la intensidad argumentativa SIN cruzar a hostil:\n"
             "  • Abre con REFERENCIA EXPRESA a la respuesta inicial:\n"
             "    'Como se expuso en nuestra comunicación inicial radicada ante esa Entidad\n"
-            "     Pagadora, la GLOSA [CÓDIGO] fue ampliamente desvirtuada con fundamento en...'\n"
+            f"     Pagadora, la GLOSA {_codigo_del_ejemplo(codigo)} fue ampliamente desvirtuada con fundamento en...'\n"
             "  • Reforzar citas normativas con jurisprudencia reciente (2018-2026).\n"
             "  • Usa expresiones como 'NO SE AJUSTA A DERECHO', 'CARECE DE RESPALDO NORMATIVO',\n"
             "    'CONFIGURA UN DESCONOCIMIENTO DEL MARCO CONTRACTUAL', 'SE INSTA AL PRONUNCIAMIENTO\n"
@@ -4250,7 +4977,10 @@ def build_user_prompt(
                 r"que\s+(?:cite|aborde|invoque|incluya|mencione|fundamente)\s+([^.]{20,400}\.)",
                 re.IGNORECASE,
             ),
+            # 08-10-2026: con sujeto. Sin él, «LA IPS DEBE INCLUIR LA HISTORIA
+            # CLÍNICA…» —el texto de la EPS— salía como orden del gestor.
             re.compile(
+                r"(?:defensa|respuesta|argumentaci[óo]n|argumento|escrito|dictamen)\s+"
                 r"(?:debe|deber[áa])\s+(?:citar|invocar|incluir|fundamentar)\s+([^.]{20,400}\.)",
                 re.IGNORECASE,
             ),
@@ -4274,13 +5004,21 @@ def build_user_prompt(
             for _i_ins, _ins in enumerate(instrucciones_capturadas[:5], 1):
                 bloque_instrucciones_usuario_str += f"  {_i_ins}. {_ins}\n"
             bloque_instrucciones_usuario_str += (
-                "\nEn la argumentación DEBES citar TEXTUALMENTE las normas/sentencias/conceptos\n"
-                "que el gestor pidió. NO digas que 'la jurisprudencia respalda' — CITÁ EL NÚMERO.\n\n"
+                "\nEn la argumentación NOMBRA por su número cada norma, sentencia o concepto que\n"
+                "el gestor pidió y di con tus palabras lo que sostiene, SIN comillas: entre\n"
+                "comillas va solo texto copiado al pie de la letra del bloque NORMATIVA CON TEXTO\n"
+                "LITERAL o de [CLÁUSULAS LITERALES DEL CONTRATO] (D7, 08-10-2026). NO digas que\n"
+                "'la jurisprudencia respalda': CITA EL NÚMERO.\n\n"
             )
     except Exception:
         pass
 
     bloque_excedente_str = ""
+    # Revisión en contra del 13-10 (decisión de Yesid del 09-10: la institucional,
+    # «como referencia»): con la tarifa del catálogo y no del contrato, este
+    # bloque también la llamaba «Pactado», al lado del BLOQUE 1 que dice «no
+    # pactada». La acción que sugiere sigue igual: es la pregunta P-43.
+    _rotulo_pactado = "Referencia " if referencia_no_pactada else "Pactado    "
     _vf = _parsear_valor_cop(valor_facturado)
     _vp = _parsear_valor_cop(valor_pactado)
     _vo = _parsear_valor_cop(valor_objetado)
@@ -4294,7 +5032,7 @@ def build_user_prompt(
                 bloque_excedente_str = (
                     f"\n⚠ EXCEDENTE FACTURADO DETECTADO\n"
                     f"  Facturado  : {_fmt_cop(_vf)}\n"
-                    f"  Pactado    : {_fmt_cop(_vp)}\n"
+                    f"  {_rotulo_pactado}: {_fmt_cop(_vp)}\n"
                     f"  Excedente  : {_fmt_cop(_excedente)}  (> objetado {_fmt_cop(_vo)})\n"
                     f"  DECISIÓN: ACEPTAR_TOTAL — el excedente real supera el monto objetado.\n"
                     f"  Acepta íntegramente {_fmt_cop(_vo)} (ACEPTACIÓN TOTAL).\n"
@@ -4308,7 +5046,7 @@ def build_user_prompt(
                 bloque_excedente_str = (
                     f"\n⚠ EXCEDENTE FACTURADO DETECTADO\n"
                     f"  Facturado  : {_fmt_cop(_vf)}\n"
-                    f"  Pactado    : {_fmt_cop(_vp)}\n"
+                    f"  {_rotulo_pactado}: {_fmt_cop(_vp)}\n"
                     f"  Excedente  : {_fmt_cop(_excedente)}  (< objetado {_fmt_cop(_vo)})\n"
                     f"  DECISIÓN: ACEPTAR_PARCIAL\n"
                     f"  Acepta      : {_fmt_cop(_excedente)}  (solo el excedente real)\n"
@@ -4324,12 +5062,105 @@ def build_user_prompt(
     # arrastraba números de contrato de OTRAS EPS desde ejemplos/históricos.
     # Instrucción explícita: sin contrato identificado NO se cita ninguno.
     _nota_contrato = ""
-    if numero_contrato == "SIN CONTRATO PACTADO":
-        _nota_contrato = (
-            "\n  ⚠ NO cites números de contrato: la entidad no tiene contrato "
-            "identificado en el sistema. Cualquier número de contrato que recuerdes "
-            "de otros casos pertenece a OTRA entidad y citarlo invalida el dictamen."
+    _etiqueta_tarifa = "Tarifa pactada    "
+    if _sin_contrato_ese_dia:
+        # 13-10-2026 (batería 9c39ebc3, BB-2): sin contrato no hay nada pactado;
+        # la tarifa de este renglón es la que rige a falta de pacto.
+        _etiqueta_tarifa = "Tarifa supletoria "
+        _no_regia = _contrato_que_no_regia(eps, fecha_hecho)
+        if _no_regia is None:
+            _nota_contrato = (
+                "\n  ⚠ NO cites números de contrato: la entidad no tiene contrato "
+                "identificado en el sistema. Cualquier número de contrato que recuerdes "
+                "de otros casos pertenece a OTRA entidad y citarlo invalida el dictamen."
+            )
+        else:
+            # 13-10-2026 (batería 9c39ebc3, BA-07 b y BB-3). La malla conoce al
+            # pagador y ningún contrato suyo cubría la fecha: la etiqueta «SIN
+            # CONTRATO PACTADO» se queda (ver `get_contrato`), pero la nota de
+            # arriba era falsa. Ahora dice lo que dice el párrafo del motor.
+            # Revisión en contra del 13-10: con las dos decisiones que ya hay
+            # (MG-06): el 07-10, «SOAT: dejar los dos» (tarifas propias y el
+            # Manual SOAT supletorio), y el 09-10, la institucional «como
+            # referencia». Decía «no escribas SOAT PLENO a secas» al lado de un
+            # renglón «Tarifa supletoria: SOAT PLENO».
+            _tarifa_sin_pacto = (
+                " Tarifa: ese día no regía una tarifa pactada. La del hospital es la "
+                "institucional, como referencia y nunca como «pactada», y el Manual SOAT "
+                "rige supletoriamente (decisiones del 07-10 y del 09-10-2026): no presentes "
+                "el SOAT pleno como si fuera lo pactado."
+            )
+            if _no_regia["pagador"] == "DISPENSARIO MEDICO" and _no_regia["termino"]:
+                # DS-09 (docs/DECISIONES_DEL_AUDITOR.md, aprobado el 05-10): desde
+                # el 31-07-2026 el escrito no menciona el contrato del Dispensario,
+                # porque decir que venció le da el argumento a la entidad. Solo
+                # después de que terminó: antes de que empezara (30-12-2025) regía
+                # otro contrato que la malla no tiene (DS-26, pregunta P-44), y
+                # DS-09 no habla de eso (revisión en contra del 13-10).
+                _nota_contrato = (
+                    "\n  ⚠ NO NIEGUES EL VÍNCULO Y NO NOMBRES EL CONTRATO: con esta entidad "
+                    "hay un vínculo contractual que no regía en la fecha del servicio. En el "
+                    "<argumento> no escribas su número ni sus fechas, ni que venció, ni que no "
+                    "hay contrato o «en ausencia de contrato»." + _tarifa_sin_pacto
+                )
+            else:
+                _por_que = (
+                    f"existió {_no_regia['vinculo']} y su plazo terminó el "
+                    f"{_no_regia['fecha']}, antes de la fecha del servicio"
+                    if _no_regia["termino"]
+                    else f"existe {_no_regia['vinculo']}, pero su plazo empezó el "
+                    f"{_no_regia['fecha']}, después de la fecha del servicio"
+                )
+                _nota_contrato = (
+                    f"\n  ⚠ NO NIEGUES EL CONTRATO: con esta entidad {_por_que}. No "
+                    "escribas que no hay o que no hubo contrato, ni «en ausencia de "
+                    "contrato», ni que regía ese día; tampoco cites contratos de otras "
+                    "entidades." + _tarifa_sin_pacto
+                )
+
+    # 13-10-2026 (batería 9c39ebc3, BB-2; decisión de Yesid del 09-10:
+    # «institucional, como referencia»). Sin el CUPS en el anexo del contrato, el
+    # valor viene del catálogo oficial del hospital, y este renglón lo llamaba
+    # «Valor pactado»: N17-1 escribió «Y EL VALOR PACTADO ES $662.400», y en N22
+    # quedaba al lado del contrato vigente a SOAT −5 %. Ya se corrigió en el
+    # BLOQUE EXTRA de `glosa_service`; faltaba aquí.
+    _renglon_valor_pactado = f"• Valor pactado     : {valor_pactado or '—'}"
+    if valor_pactado and referencia_no_pactada:
+        _f_ref = referencia_no_pactada.upper()
+        _de_ref = (
+            "institucional HUS"
+            if "HUS" in _f_ref
+            else ("SOAT pleno 2026" if "SOAT" in _f_ref else "catálogo oficial")
         )
+        _renglon_valor_pactado = f"• Tarifa de referencia ({_de_ref}, no pactada): {valor_pactado}"
+
+    # 13-10-2026 (batería 9c39ebc3, BA-16). El molde del párrafo 1 sin la frase
+    # de la tarifa ni la del contrato. Pedía siempre «…FACTURADO A [VALOR FACT].»,
+    # también sin valor facturado, y la IA puso lo objetado: N10-1 «VALOR
+    # OBJETADO DE $ 640.000, FACTURADO A $ 640.000». Lo facturado puede ser más.
+    if _vf > 0:
+        _fin_parrafo_1 = "termina en el valor facturado («…FACTURADO A [VALOR FACT].»)"
+    else:
+        _obj_p1 = valor_fmt if valor_fmt != "EL VALOR INDICADO EN EL EXPEDIENTE" else "[VALOR]"
+        _fin_parrafo_1 = (
+            "no lleva valor facturado (no está en los datos: no lo iguales a lo "
+            f"objetado) y termina en lo objetado («…VALOR OBJETADO {_obj_p1}.»)"
+        )
+    _molde_sin_contrato = (
+        f"  En este caso el párrafo de identificación {_fin_parrafo_1}, sin la frase de "
+        "la tarifa ni la del contrato, y la petición final es «POR LO EXPUESTO Y CON "
+        "BASE EN [norma1, norma2 si aplica], SE SOLICITA EL LEVANTAMIENTO DE LA "
+        "GLOSA.», sin nombrar contrato."
+    )
+    # El mismo defecto fuera de ese molde: el de SYSTEM_BASE también pide
+    # «FACTURADO A [VALOR FACT]», y N17-3 escribió «FACTURADO DE $1.234.500», que
+    # es lo objetado. El dato vacío lo dice.
+    _renglon_valor_facturado = (
+        f"• Valor facturado   : {valor_facturado}"
+        if valor_facturado
+        else "• Valor facturado   : — (no está en los datos: no escribas un valor "
+        "facturado ni lo iguales a lo objetado)"
+    )
 
     # NO LE ENTREGUES UNA CONTRADICCIÓN A LA IA (25-08-2026).
     #
@@ -4345,15 +5176,58 @@ def build_user_prompt(
     # Si la EPS lo revisa, tumba la respuesta entera. Ahora el renglón se
     # llama por lo que es y la prohibición va escrita.
     _etiqueta_contrato = "Contrato vigente "
-    if contrato.get("_vigencia_vencida"):
-        _etiqueta_contrato = "Contrato (VENCIDO)"
+    _vigencia_contrato = contrato.get("vigencia", "—")
+    # 09-10-2026 (batería 71cab92a, C07) — SIN LA FECHA DEL SERVICIO NO HAY
+    # CONTRATO NI TARIFA QUE AFIRMAR.
+    #
+    # La ficha sin fecha («CONTRATO CON VIGENCIA TERMINADA: …», «TARIFA NO
+    # DETERMINADA — …») es el texto del recuadro del papel, y entraba aquí como
+    # dato. El molde del párrafo 1 (la tarifa pactada en el contrato vigente
+    # entre tal y tal fecha) y el de la petición (con base en el contrato
+    # vigente) le piden a la IA llenar justo esos huecos, y los llenaba con la
+    # ficha: seis escritos LISTO de la batería dijeron «VIGENTE EN EL MOMENTO DE
+    # LA PRESTACIÓN», «VENCIDO EN EL PERIODO DE ATENCIÓN» o «FACTURADO CONFORME A
+    # LA TARIFA NO DETERMINADA», sin que nadie supiera qué contrato regía.
+    #
+    # Los moldes viven en SYSTEM_BASE, que es igual para todas las glosas (así se
+    # aprovecha la memoria del proveedor) y con fecha siguen haciendo falta: no
+    # se tocan. La orden de quitar esos huecos va aquí, con los datos del caso,
+    # y sin repetir las palabras que no se quieren en el escrito. El recuadro
+    # del papel sigue con la ficha (`analizar` pisa con ella <contrato> y
+    # <tarifa>) y el aviso «FALTA LA FECHA DEL SERVICIO» le dice al auditor qué
+    # completar.
+    #
+    # Reemplaza la nota del 25-08 («Contrato (VENCIDO)», «nómbralo como el que
+    # rigió la relación»): esa ficha solo se arma cuando falta la fecha, y sin
+    # fecha no se sabe si el contrato regía o no.
+    if _contrato_sin_fecha:
+        _etiqueta_contrato = "Contrato         "
+        numero_contrato = tarifa = _vigencia_contrato = NO_AFIRMAR_SIN_FECHA
         _nota_contrato = (
-            "\n  ⚠ PROHIBIDO afirmar que este contrato está vigente, que "
-            "«permanece vigente» o que «se encuentra en ejecución»: su vigencia "
-            "YA TERMINÓ. Puedes nombrarlo como el contrato que rigió la relación, "
-            "pero NO como fundamento de una tarifa pactada hoy. Si el servicio se "
-            "prestó mientras estuvo vigente, dilo condicionado a la fecha del "
-            "servicio; si no consta la fecha, pídela en vez de afirmar cobertura."
+            "\n  ⚠ FALTA LA FECHA DEL SERVICIO: sin ella no se sabe qué contrato ni qué "
+            "tarifa regían. En el <argumento> NO escribas número de contrato, ni que un "
+            "contrato está vigente o vencido, ni que no lo hay, ni qué tarifa se pactó o "
+            "si está determinada: el recuadro del papel lleva la ficha contractual. En "
+            f"<contrato> y <tarifa> escribe «{NO_AFIRMAR_SIN_FECHA}».\n"
+            + _molde_sin_contrato
+            + " Defiende la glosa con los hechos y las normas."
+        )
+    elif not _la_causal_toca_el_contrato:
+        # 13-10-2026 (batería 9c39ebc3, BA-07 a). En soportes, autorización,
+        # cobertura o pertinencia, sin que la glosa hable del contrato ni de la
+        # tarifa, esos datos no vienen al caso y la IA los volvía argumento:
+        # «CUBIERTO POR LA TARIFA SOAT PLENO Y NO REQUIERE CONTRATO PACTADO»
+        # (N13-2), «FACTURADO CONFORME A LA TARIFA SOAT -15% Y AL CONTRATO NO.
+        # 12076-359-2025» (N12-2). Tampoco se le da para que lo niegue.
+        _etiqueta_contrato = "Contrato         "
+        _etiqueta_tarifa = "Tarifa            "
+        numero_contrato = tarifa = _vigencia_contrato = f"NO APLICA A ESTA CAUSAL ({nombre_tipo})"
+        _nota_contrato = (
+            "\n  ⚠ Esta glosa no es de tarifa ni de contrato: en el <argumento> no "
+            "escribas número de contrato, ni que hay o que no hay contrato, ni que se "
+            "facturó conforme a un contrato o a una tarifa, ni el manual tarifario. Si "
+            "usas una cláusula del bloque de cláusulas literales, nómbrala por su número. "
+            "Deja vacíos <contrato> y <tarifa>.\n" + _molde_sin_contrato
         )
 
     # Regla de oro para la IA: los datos del BLOQUE 1 son AUTORITATIVOS.
@@ -4367,16 +5241,16 @@ def build_user_prompt(
 • Tipo de glosa     : {nombre_tipo} ({codigo})
 • Entidad pagadora  : {eps}
 • {_etiqueta_contrato} : {numero_contrato}{_nota_contrato}
-• Vigencia contrato : {contrato.get("vigencia", "—")}
-• Tarifa pactada    : {tarifa}
+• Vigencia contrato : {_vigencia_contrato}
+• {_etiqueta_tarifa}: {tarifa}
 • {_etiqueta_codigo:<18}: {cups}  ← USA ESTE CÓDIGO, no el que la EPS mencione como alternativa{_nota_cups}
   ⚠ DOS LETRAS + 4 DÍGITOS (TA, SO, FA, CO, CL, PE, AU, IN, ME, SE, EX, SA, RE
     y DE de devoluciones — Res. 2284/2023) es SIEMPRE un código de glosa o de
     devolución, NUNCA un CUPS. Si aparece en el texto, no lo escribas como CUPS
     ni como nombre del servicio, ni inventes qué procedimiento sería.
 • Valor objetado    : {valor_fmt}  ← USA ESTE VALOR; si no es "EL VALOR INDICADO EN…", úsalo TEXTUALMENTE
-• Valor facturado   : {valor_facturado or "—"}
-• Valor pactado     : {valor_pactado or "—"}
+{_renglon_valor_facturado}
+{_renglon_valor_pactado}
 • Trazabilidad      : {trazabilidad}
 • Tiempo transcurrido: {contexto_tiempo}{_alerta_vigencia_block}
 
@@ -4422,7 +5296,7 @@ Responde EXACTAMENTE en XML según el contrato definido en el system prompt:
 <contrato>...</contrato>
 <tarifa>...</tarifa>
 <normas_clave>Norma1 | Norma2 | Norma3</normas_clave>
-<argumento>[EN MAYÚSCULAS, TONO CONCILIADOR. LONGITUD SEGÚN BLOQUE COMPLEJIDAD: simple=2 párrafos 130-180 palabras, complejo=4 párrafos 230-310 palabras. DENSO, SIN RELLENO, SIN REPETIR información. Cita literal entre comillas del BLOQUE NORMATIVA cuando aplique]</argumento>
+<argumento>[EN MAYÚSCULAS, TONO CONCILIADOR. LONGITUD SEGÚN BLOQUE COMPLEJIDAD: simple=2 párrafos 130-180 palabras, complejo=4 párrafos 230-310 palabras. DENSO, SIN RELLENO, SIN REPETIR información. Entre comillas, solo texto copiado al pie de la letra del BLOQUE NORMATIVA o de las cláusulas literales; si no está ahí, sin comillas]</argumento>
 
 RECUERDA:
 1. El <argumento> debe seguir la estructura de 4 párrafos del system prompt (Identificación → Refutación → Fundamento → Petición conciliadora).

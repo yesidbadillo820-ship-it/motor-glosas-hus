@@ -182,6 +182,15 @@ def test_la_pantalla_de_verdad(tmp_path):
         fallas.append("la pestaña «Por qué este veredicto» no abre primero")
     if capas["piezas_que_faltan"]:
         fallas.append(f"se perdieron piezas del resultado: {capas['piezas_que_faltan']}")
+    # Decisión de Yesid (06-10): con el escrito «NO LISTO PARA RADICAR» no se
+    # ofrece «Marcar respondida»; con cualquier otro veredicto, sí.
+    if capas["veredicto"] is None:
+        fallas.append("el resultado no trae la franja del veredicto")
+    elif capas["ofrece_marcar_respondida"] == (capas["veredicto"] == "bloqueado"):
+        fallas.append(
+            f"con el veredicto «{capas['veredicto']}», «Marcar respondida» "
+            f"{'sale' if capas['ofrece_marcar_respondida'] else 'no sale'}"
+        )
 
     # Etapa 4 — una sola espera, y errores que no se borran (06-10).
     if gestor["espera"]["indicadores"] != ["espera en el resultado"]:
@@ -636,6 +645,12 @@ class TestEnElCodigo:
         formulario = html.split('id="p-analizar"', 1)[1].split('id="result-area"', 1)[0]
         for palabra in ("Claude", "Anthropic", "Gemini", "Groq", "tokens", "binarios", "fonts"):
             assert palabra not in formulario, palabra
+
+    def test_con_el_escrito_no_listo_no_se_ofrece_marcar_respondida(self, html):
+        """Decisión de Yesid (06-10): mientras haya conceptos «NO LISTO PARA
+        RADICAR», no se ofrece marcarlos como respondidos. En el resultado de
+        una sola glosa el botón salía al lado del sello «NO LISTO»."""
+        assert "if(CURRENT_GLOSA_ID && !qgBloqueado){" in html
 
     def test_en_el_celular_el_formulario_va_arriba(self, html):
         partes = html.split("@media (max-width:760px){\n  #p-analizar.panel.active{", 1)

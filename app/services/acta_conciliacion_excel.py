@@ -73,6 +73,13 @@ class LineaActa:
     centro_costo: str = ""
     cuenta_contable: str = ""
     valor_refacturar: float = 0.0
+    # La nota crédito que la factura YA tiene, según la hoja de trabajo
+    # («CONCEPTO DE NOTA CREDITO» y «VALOR NC»). Es de la factura, no de la
+    # glosa: la hoja la repite en todos sus renglones. No va al acta; se
+    # muestra en la mesa para que el gestor no acepte dos veces lo mismo
+    # (pedido de Yesid, 13-10-2026).
+    nota_credito_previa: str = ""
+    valor_nc_previa: float = 0.0
 
     @property
     def repartido(self) -> float:
@@ -391,13 +398,17 @@ def leer_acta(contenido: bytes) -> Acta:
     cols_marca = sorted(set(range(1, 13)) | set(columnas.values()))
     for r in range(fila_hdr + 1, ws.max_row + 1):
         marcas = {_norm(ws.cell(row=r, column=c).value) for c in cols_marca}
-        if any(m.startswith("TOTAL") for m in marcas if m):
+        factura = _texto(ws.cell(row=r, column=col_factura).value)
+        # La fila TOTAL no trae factura. Un renglón de glosa cuyo motivo o
+        # texto empieza por «TOTAL» («TOTAL FACTURADO NO CORRESPONDE…») sí la
+        # trae, y no corta la lectura: antes, el PDF perdía lo que seguía.
+        es_total = not factura or _norm(factura).startswith("TOTAL")
+        if es_total and any(m.startswith("TOTAL") for m in marcas if m):
             acta.fila_total = r
             for campo in _CAMPOS_DINERO:
                 if campo in columnas:
                     acta.total_excel[campo] = _dinero(ws.cell(row=r, column=columnas[campo]).value)
             break
-        factura = _texto(ws.cell(row=r, column=col_factura).value)
         item = _texto(ws.cell(row=r, column=col_item).value) if col_item else ""
         # Una línea del acta tiene factura, o al menos un ITEM numérico;
         # los textos sueltos de cierre no son líneas de glosa.
@@ -458,6 +469,24 @@ def leer_acta(contenido: bytes) -> Acta:
 
 
 # ─── Revisión: los hallazgos que hoy se buscan a ojo ─────────────────────
+
+
+def _acepta_sin_concepto(texto: str) -> bool:
+    """La frase que arma la mesa («EN CONCILIACION ESE HUS ACEPTA GLOSA…»)
+    sin la parte «POR CONCEPTO DE»."""
+    plano = _norm(texto).replace("Ó", "O")
+    return plano.startswith("EN CONCILIACION ESE HUS ACEPTA") and "POR CONCEPTO DE" not in plano
+
+
+def _frase_contradice(texto: str, acepta: float) -> bool:
+    """La frase de la mesa dice que el hospital no acepta nada («SE RATIFICA»,
+    «EPS LEVANTA GLOSA») y el renglón acepta algo, o al revés."""
+    plano = _norm(texto).replace("Ó", "O")
+    no_acepta = plano.startswith(
+        ("EN CONCILIACION SE RATIFICA GLOSA", "EN CONCILIACION EPS LEVANTA GLOSA")
+    )
+    si_acepta = plano.startswith("EN CONCILIACION ESE HUS ACEPTA")
+    return (no_acepta and acepta > _TOL) or (si_acepta and acepta <= _TOL)
 
 
 def revisar(acta: Acta) -> dict[str, Any]:
@@ -539,6 +568,18 @@ def revisar(acta: Acta) -> dict[str, Any]:
             continue
         if ln.repartido > _TOL and not ln.texto_conciliacion.strip():
             h(ln, "conciliada sin texto", "tiene valores de mesa pero no dice qué se acordó")
+        elif _frase_contradice(ln.texto_conciliacion, ln.acepta_ips):
+            # Un acta que se cambió en Excel: la frase de la mesa quedó con
+            # los valores de antes (13-10-2026).
+            h(
+                ln,
+                "la frase no cuadra con los valores",
+                f"la frase dice otra cosa de lo que acepta la IPS (${ln.acepta_ips:,.0f})",
+            )
+        elif ln.acepta_ips > _TOL and _acepta_sin_concepto(ln.texto_conciliacion):
+            # Desde el 13-10-2026 la mesa arma la frase sola: un renglón
+            # aceptado sin concepto ya no queda vacío, pero tampoco dice por qué.
+            h(ln, "aceptada sin concepto", "la frase dice cuánto se acepta pero no por qué")
         if ln.repartido > _TOL:
             conciliadas += 1
         else:

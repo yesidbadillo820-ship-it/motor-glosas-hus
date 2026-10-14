@@ -50,6 +50,11 @@ la escribió la entidad y se usa tal cual.
   que nombrar al menos la mitad de las que quedan (con tres basta). Con una
   sola, como en las fórmulas, bastaba la palabra «MATERIAL» para dar por
   contestada la sutura.
+- Si la observación solo vuelve a nombrar el producto del renglón («SERVICIO
+  SIN COBERTURA DEXTROSA AL 10% SOLUCION INYECTABLE…»), lo que objeta es ese
+  producto: el escrito tiene que nombrarlo, con una de sus palabras basta.
+  No todo escrito lo trae: la plantilla de cobertura del banco no lo nombra
+  (09-10-2026, batería 71cab92a).
 """
 
 from __future__ import annotations
@@ -146,8 +151,27 @@ _PALABRAS_DE_RELLENO = frozenset(
     VIENEN RESPECTIVA RESPECTIVO PRESUNTA PRESUNTO
     LOS LAS DEL QUE UNA UNO SUS ENTRE SOBRE COMO ESTE ESTA ESTOS ESTAS
     OBJETA OBJETAN GLOSADO GLOSADA TANTO DENTRO MEDIO SIEMPRE PORCIENTO
-    RECONOCE RECONOCEN RECONOCIDO""".split()
+    RECONOCE RECONOCEN RECONOCIDO UNITARIO UNITARIA""".split()
 )
+# 08-10-2026 (batería 55f35501, N02, las tres vueltas): la presentación del
+# medicamento. En «SERVICIO SIN COBERTURA DEXTROSA AL 10% (BXT) SOLUCION
+# INYECTABLE BOLSA…» la entidad vuelve a describir el producto del renglón, y
+# SOLUCIÓN e INYECTABLE eran las dos únicas palabras que no estaban en él: el
+# escrito que contestaba la cobertura de la dextrosa salía «responde a otra
+# cosa» por no decirlas. No van en el relleno de arriba: cuando la objeción es
+# justo la presentación («SE FACTURA TABLETA Y SE ADMINISTRÓ AMPOLLA») son lo
+# que hay que contestar (revisión del 08-10). Solo se apartan cuando la
+# observación nombra el producto del renglón (`_nombra_el_producto`).
+_PRESENTACION = frozenset(
+    """SOLUCION SOLUCIONES INYECTABLE INYECTABLES TABLETA TABLETAS CAPSULA CAPSULAS
+    AMPOLLA AMPOLLAS JARABE SUSPENSION CREMA UNGUENTO VIAL VIALES FRASCO POLVO
+    BOLSA RECUBIERTA EFERVESCENTE ORAL TOPICO TOPICA OFTALMICA""".split()
+)
+# 07-10-2026 (batería nueva del 06-10, N01): «UNITARIO» es del rótulo con que
+# FAMISANAR cierra cada renglón —«CÓDIGO VALOR UNITARIO FACTURADO POR IPS
+# $5900»—, no de lo que objeta. En «SERVICIO SIN COBERTURA FMQ0899-1 CANULA
+# NASAL…» era la única palabra que quedaba, y el escrito que contestaba la
+# cobertura de la cánula salía «responde a otra cosa» si no decía «unitario».
 # 28-09-2026 (revisión del cambio de la observación):
 # - «INCLUIDO» salió de la lista: en «POLICLIOXANONA INCLUIDA DENTRO DE LOS
 #   MATERIALES» es justo lo que la entidad alega.
@@ -204,6 +228,10 @@ def _formas_del_texto(texto: str) -> set[str]:
 
 
 _FORMAS_DE_RELLENO = frozenset(f for p in _PALABRAS_DE_RELLENO for f in _formas(p))
+_FORMAS_DE_PRESENTACION = frozenset(f for p in _PRESENTACION for f in _formas(p))
+# «… - CUPS 1982214-2 - DEXTROSA A.D. AL 10% BOLSA X 500ML - » (lo que va antes
+# del valor, como lo arma la pantalla).
+_SERVICIO_DEL_RENGLON = re.compile(r"\b(?:CUPS|CUM)\s+\S+\s+[-–—]\s+(?P<serv>.+?)\s+[-–—]\s*$")
 
 
 def _palabras_que_importan(frase: str) -> list[str]:
@@ -223,6 +251,43 @@ def _palabras_que_importan(frase: str) -> list[str]:
         vistas.append(palabra)
         formas_vistas |= formas
     return vistas
+
+
+def _producto_del_renglon(cabeza: str) -> str:
+    """El servicio del renglón, como lo arma la pantalla («CANULA NASAL PARA
+    OXIGENO NEONATAL»), sin tildes y en mayúscula. Vacío si no lo trae."""
+    m = _SERVICIO_DEL_RENGLON.search(_normalizar(cabeza))
+    return m.group("serv").strip() if m else ""
+
+
+def _palabras_del_producto(cabeza: str) -> list[str]:
+    """Las palabras propias del producto del renglón del servicio.
+
+    «CANULA NASAL PARA OXIGENO NEONATAL» → CANULA, NASAL, OXIGENO, NEONATAL;
+    «DEXTROSA A.D. AL 10% BOLSA X 500ML» → DEXTROSA. Sin el relleno ni la
+    presentación: «SOLUCIÓN INYECTABLE» la tienen cien medicamentos. Vacía si
+    el texto no trae el renglón como lo arma la pantalla.
+    """
+    return [
+        p
+        for p in _palabras_que_importan(_producto_del_renglon(cabeza))
+        if not _formas(p) & _FORMAS_DE_PRESENTACION
+    ]
+
+
+def _nombra_el_producto(observacion: str, cabeza: str) -> list[str]:
+    """Las palabras del producto del renglón que la observación vuelve a
+    nombrar (vacía si no lo nombra).
+
+    Por una palabra propia del producto (DEXTROSA), no por su presentación ni
+    por el relleno (`_palabras_del_producto`).
+    """
+    en_la_observacion = {
+        f
+        for p in re.findall(r"[A-ZÑ]{%d,}" % _MIN_LETRAS, _normalizar(observacion))
+        for f in _formas(p)
+    }
+    return [p for p in _palabras_del_producto(cabeza) if _formas(p) & en_la_observacion]
 
 
 # La pantalla arma el texto de cada concepto de la factura así (static/index.html,
@@ -341,18 +406,50 @@ def _por_observacion(observacion: str, cabeza: str) -> dict:
     claves = [
         p for p in _palabras_que_importan(observacion) if not _ya_estaba_antes(p, palabras_cabeza)
     ]
+    # La mitad, y con tres basta: una observación larga («SE OBJETA MEDIO DE
+    # CONTRASTE UTILIZADO SEGÚN NOTA OPERATORIA…», doce palabras propias) no
+    # exige que el escrito la copie entera.
+    minimo = min(3, (len(claves) + 1) // 2)
+    # Solo cuando la observación no dice nada más que el producto y su
+    # presentación (N02). «SE FACTURA DICLOFENACO TABLETA Y SE ADMINISTRÓ
+    # DICLOFENACO AMPOLLA» nombra el producto y discute la presentación: ahí se
+    # siguen exigiendo (revisión del 08-10).
+    #
+    # 09-10-2026 (batería 71cab92a, N01 y N02): en ese caso lo que la entidad
+    # objeta es ESE producto, y el escrito tiene que nombrarlo. Antes las claves
+    # quedaban vacías y mandaba la fórmula de la causal, cuya única clave es
+    # COBERTURA: la plantilla CO-G01 la trae por construcción («…POR RAZONES DE
+    # COBERTURA») y, copiada sin la cánula ni la dextrosa, pasaba por contestada.
+    # Con una palabra del producto basta («LA CÁNULA FACTURADA»).
+    #
+    # Solo si la causal es de cobertura (o no trae fórmula): con las claves
+    # vacías, en otra causal se sigue con su fórmula, como antes (revisión del
+    # mismo 09-10).
+    #
+    # 13-10-2026 (batería 9c39ebc3, N01-3 y N02-2): se marca con el nombre del
+    # producto, para que la instrucción de la IA diga cuál es (`producto`). Sin
+    # eso la IA copiaba la CO-G01 sin nombrarlo y el freno la paraba.
+    producto = ""
+    del_producto = _nombra_el_producto(observacion, cabeza)
+    if del_producto and all(_formas(p) & _FORMAS_DE_PRESENTACION for p in claves):
+        causal = _por_formula(cabeza)
+        if not causal or causal.get("formula") == "no está en la cobertura":
+            claves, minimo = del_producto, 1
+            producto = _producto_del_renglon(cabeza)
+        else:
+            claves = []
     if not claves:
         return {}
-    return {
+    reclamo = {
         "formula": "la observación de la entidad",
         "objeto": observacion,
         "claves": claves,
         "origen": "observacion",
-        # La mitad, y con tres basta: una observación larga («SE OBJETA MEDIO DE
-        # CONTRASTE UTILIZADO SEGÚN NOTA OPERATORIA…», doce palabras propias) no
-        # exige que el escrito la copie entera.
-        "minimo": min(3, (len(claves) + 1) // 2),
+        "minimo": minimo,
     }
+    if producto:
+        reclamo["producto"] = producto
+    return reclamo
 
 
 def lo_que_echa_de_menos(texto_glosa: str) -> dict:
@@ -364,6 +461,8 @@ def lo_que_echa_de_menos(texto_glosa: str) -> dict:
       · `claves`   — las palabras que de verdad distinguen este reclamo.
       · `origen` y `minimo` — solo cuando sale de la observación: «observacion»
         y cuántas de las claves tiene que nombrar el escrito.
+      · `producto` — solo cuando lo que objeta es el producto del renglón: su
+        nombre, como lo trae el renglón.
 
     Con la observación de la caja de conceptos, el reclamo sale solo de ella: la
     causal del catálogo que va antes es la misma para todas las glosas del
@@ -381,6 +480,74 @@ def lo_que_echa_de_menos(texto_glosa: str) -> dict:
         # propio. Queda lo de antes, la fórmula sobre el texto entero (la
         # SO0101 nombra la epicrisis en la causal).
     return _por_formula(texto)
+
+
+# Las fórmulas que nombran un documento que falta. «Mayor valor cobrado» y «no
+# está en la cobertura» nombran otra cosa (una tarifa, un plan de beneficios).
+_FORMULAS_DE_DOCUMENTO = frozenset(
+    {
+        "sin el soporte que piden",
+        "no se evidencia",
+        "ausencia o inconsistencia",
+        "falta el documento",
+    }
+)
+
+
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-17). El «NI» es la
+# negación de la glosa, no parte del nombre: en N08 («NO SE ANEXA ORDEN MEDICA NI
+# RESULTADO DEL HEMOGRAMA») el prompt decía «ofrece «ORDEN MEDICA NI RESULTADO DEL
+# HEMOGRAMA» por su nombre». Se ofrecen la orden Y el resultado.
+_NI_DE_LA_NEGACION = re.compile(r"\s+(NI)\s+(?=(H?I(?!E)|[^\W\d_]))", re.IGNORECASE)
+
+
+def _sin_la_negacion(objeto: str) -> str:
+    """«ORDEN MEDICA NI RESULTADO» → «ORDEN MEDICA Y RESULTADO» («E» delante de
+    «I» o «HI»), y sin el «NI» del comienzo."""
+    objeto = re.sub(r"^\s*NI\s+", "", objeto, flags=re.IGNORECASE)
+
+    def _y_o_e(m: re.Match) -> str:
+        conjuncion = "E" if (m.group(2) or "").upper() in ("I", "HI") else "Y"
+        return " " + (conjuncion if m.group(1).isupper() else conjuncion.lower()) + " "
+
+    return _NI_DE_LA_NEGACION.sub(_y_o_e, objeto)
+
+
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-05). En una glosa del
+# RIPS la entidad precisa el CAMPO que objeta: N14, «EL RIPS NO CUMPLE LA
+# ESTRUCTURA…, EL CAMPO DE FINALIDAD NO CORRESPONDE». Ninguna fórmula lo leía, y el
+# prompt le decía a la IA ocho veces que exigiera precisar lo que ya estaba dicho.
+# Solo con el campo nombrado, negado y el RIPS en la glosa. No cambia
+# `lo_que_echa_de_menos` (el freno de «responde a otra cosa» sigue igual).
+_CAMPO_DEL_RIPS_QUE_OBJETA = re.compile(
+    r"\bCAMPOS?\s+(?:DE(?:L)?\s+)?(?P<campo>[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{2,40}?)\s+"
+    r"(?:DEL\s+RIPS\s+)?NO\s+(?:CORRESPONDE|CUMPLE|COINCIDE|CONCUERDA)",
+    re.IGNORECASE,
+)
+
+
+def documento_que_ya_preciso(texto_glosa: str) -> str:
+    """El documento que la entidad dice que falta, con sus palabras, o "".
+
+    13-10-2026 (batería 9c39ebc3, BB-4). Si la glosa ya lo nombra («NO SE
+    ADJUNTA LECTURA DE LA RADIOGRAFIA DE TORAX»), el prompt no le pide a la IA
+    exigirle a la entidad que precise cuál echa de menos: N24-1 escribió «LA
+    ENTIDAD RECLAMA UN SOPORTE QUE NO HA ESPECIFICADO». Lo mismo que lee
+    `lo_que_echa_de_menos`, solo cuando es un documento. Sin el «NI» de la
+    negación, y el campo del RIPS que la entidad objeta (ver arriba).
+    """
+    reclamo = lo_que_echa_de_menos(texto_glosa)
+    if reclamo.get("formula") in _FORMULAS_DE_DOCUMENTO:
+        objeto = _sin_la_negacion(str(reclamo.get("objeto") or "").strip())
+        return _recortada(objeto, 120)
+    if re.search(r"\bRIPS\b", texto_glosa or "", re.IGNORECASE):
+        m = _CAMPO_DEL_RIPS_QUE_OBJETA.search(texto_glosa or "")
+        if m:
+            campo = re.sub(r"\s+", " ", m.group("campo")).strip().upper()
+            if campo != "RIPS":
+                # Lo que se ofrece es el RIPS; lo que precisó, el campo.
+                return f"EL RIPS (CAMPO DE {campo})"
+    return ""
 
 
 def claves_que_nombra(dictamen: str, reclamo: dict) -> list[str]:
@@ -438,6 +605,19 @@ def instruccion_para_la_ia(reclamo: dict) -> str:
     if not reclamo:
         return ""
     if reclamo.get("origen") == "observacion":
+        # 13-10-2026 (batería 9c39ebc3): cuando lo objetado es el producto del
+        # renglón, se dice cuál, con las palabras que exige el freno
+        # (`el_escrito_contesta`: una de las claves basta).
+        producto = (
+            (
+                f"LO QUE OBJETA ES EL PRODUCTO DE ESTE RENGLÓN: «{reclamo['producto']}». El "
+                "escrito tiene que nombrarlo, con sus palabras "
+                f"({', '.join(reclamo.get('claves') or [])}): hablar del servicio o de la "
+                "cobertura en general no contesta esta glosa.\n"
+            )
+            if reclamo.get("producto")
+            else ""
+        )
         return (
             "═══ LO QUE LA ENTIDAD OBJETA EN ESTE SERVICIO — CONTESTÁ ESTO ═══\n"
             # Es texto de la entidad: se muestra como lo que ella alega, nunca como
@@ -447,13 +627,16 @@ def instruccion_para_la_ia(reclamo: dict) -> str:
             "ESA ES LA OBJECIÓN. El código de la glosa dice de qué familia es; esta frase "
             "dice qué discute la entidad en este servicio. No la cambies por otra parecida "
             "ni contestes solo el código.\n"
-            "1. El escrito la contesta nombrando lo que objeta con las palabras de la "
+            + producto
+            + "1. El escrito la contesta nombrando lo que objeta con las palabras de la "
             "entidad: si dice que algo está incluido en el paquete, el escrito dice si está "
             "incluido o no y por qué. Sin plantilla del banco HUS, eso va antes de citar una "
             "sola norma. Si la respuesta lleva plantilla del banco HUS, va en un solo lugar "
             "y sin un segundo encabezado «ESE HUS NO ACEPTA…»: en una glosa CL, en el "
             "párrafo de la razón clínica (el que empieza «FRENTE A LA GLOSA…»); en las "
-            "demás, en un párrafo corto justo antes del cierre, sin normas nuevas.\n"
+            "demás, en un párrafo corto justo antes del cierre que empieza «FRENTE A LA "
+            "GLOSA <código> POR <valor objetado>, …», sin normas nuevas y sin cambiar la "
+            "plantilla.\n"
             "2. Citar normas NO es contestar. Un escrito que no contesta lo que objetaron es "
             "un escrito que la entidad da por no contestado, y descuenta.\n"
             "3. Si los soportes a la vista no permiten contestarla, decilo. No contestes "

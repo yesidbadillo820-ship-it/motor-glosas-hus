@@ -38,10 +38,24 @@ Automatiza los pasos manuales que siguen después de organizar el ZIP con
                      si no hay CL, va la de mayor valor (TA2901, ...)
          SLNSERPRO   codigo_servicio del DETALLE; si se pasa la base DGH y la
                      fila cruza, manda el código DGH (con sufijo H si lo trae).
-                     El OBJECIONES.xlsx queda con UNA sola hoja, ya limpio para
-                     el cargue; lo que DGH no acepta (servicio ausente, o valor
-                     por encima del servicio/saldo) se deja FUERA y se lista en
-                     un archivo aparte "REVISAR (no van en el cargue).xlsx".
+                     Con la base DGH, nunca va un código que la factura no
+                     tenga en DGH (regla 3 de CLAUDE.md):
+                     - el servicio que DGH no tiene en la factura se COMPLETA
+                       con otro renglón de DGH de esa misma factura (hoja
+                       COMPLETADOS del REVISAR, para confirmarlo);
+                     - si el renglón que dio el cruce ya no tiene cupo, la
+                       glosa entera pasa a otro renglón del MISMO servicio en
+                       la factura (mismo CUPS o mismo código con otro sufijo),
+                       si le cabe completa (hoja REUBICADOS);
+                     - si el valor pasa del servicio o del saldo, se CAPA
+                       (hoja VALOR_AJUSTADO).
+                     Solo queda FUERA lo que no tiene de dónde salir: la
+                     factura que no viene en la base DGH, o sin cupo en ningún
+                     renglón (saldo $0, copago, servicio ya cubierto). Eso va
+                     en la hoja NO_INCLUIDOS del archivo aparte
+                     "REVISAR (no van en el cargue).xlsx", que no se sube.
+                     Al final, el OBJECIONES terminado se revisa con
+                     verificar_objeciones_dgh.py y el resultado sale en pantalla.
          CROVALOBJ   valor_glosado del servicio (número)
          CRDOBSERV   OBSERVACION FINAL combinada (una línea por glosa)
          CROTIPOBJ   por FACTURA, según el CRNCONOBJ escrito (no las glosas
@@ -50,7 +64,10 @@ Automatiza los pasos manuales que siguen después de organizar el ZIP con
                      otros no). TODAS las filas de la factura llevan el mismo tipo.
   6. CONSOLIDADO RESPUESTAS GLOSAS.xlsx  (respuestas predeterminadas del área)
        - Una fila por glosa con: numero_factura2 (HUS0000...), FECHA RADICACION
-         (de la cabecera de factura), FECHA GLOSA (= --fecha), FECHA DE
+         (de la cabecera de factura), FECHA GLOSA (la fecha_glosa que trae
+         cada glosa del portal; --fecha solo si el archivo no trae esa columna;
+         si la celda viene vacía o ilegible, la glosa se contesta de fondo y
+         nunca como extemporánea, con EXTEMPORANEA = SIN FECHA), FECHA DE
          VENCIMIENTO (+15 días hábiles), DIA (días hábiles radicación->glosa,
          festivos de Colombia incluidos), EXTEMPORANEA (>20 días hábiles,
          art. 57 Ley 1438/2011), COD RESPUESTA GLOSA / COD (RE9502 extemporánea
@@ -404,6 +421,104 @@ def norm_codigo(s: object) -> str:
     return txt
 
 
+def _rareza_codigo(crudo: object) -> str:
+    """Lo raro que trae un código de la base DGH, dicho en palabras ('' si nada).
+
+    `norm_texto` le quita los espacios de los bordes, así que el OBJECIONES
+    escribe el código limpio. Con un espacio común al final no pasa nada. Con
+    el espacio duro (carácter 160) DGH NO reconoce el código limpio: el 09-10-2026
+    rechazó el 37915AV de la HUS362378 con «la cuenta por cobrar no tiene
+    asociado el servicio» y tumbó el LOTE 01. Por eso `cargar_base_dgh` deja
+    esos renglones fuera del cruce (ver `ESPACIO_DURO`).
+    """
+    if not isinstance(crudo, str):
+        return ""
+    nombres: list[str] = []
+    for c in crudo:
+        if c == " ":
+            nombre = "espacio"
+        elif c == "\xa0":
+            nombre = "espacio duro (carácter 160)"
+        elif c in "\t\r\n":
+            nombre = "tabulador o salto de línea"
+        elif ord(c) < 32 or ord(c) > 126:
+            nombre = f"carácter raro (número {ord(c)})"
+        else:
+            continue
+        if nombre not in nombres:
+            nombres.append(nombre)
+    if not nombres:
+        return ""
+    sitios = []
+    if crudo != crudo.lstrip():
+        sitios.append("al principio")
+    if crudo != crudo.rstrip():
+        sitios.append("al final")
+    if crudo.strip() != "".join(crudo.split()):
+        sitios.append("en medio")
+    return f"{repr(crudo)}: {', '.join(nombres)} {' y '.join(sitios)}".strip()
+
+
+# Lo que DGH contesta cuando el OBJECIONES trae un servicio que la cuenta no
+# tiene: «Consecutivo (59), fila (2564), cuenta por cobrar (HUS0000362378),
+# servicio (37915AV): la cuenta por cobrar no tiene asociado el servicio.»
+RE_NO_ASOCIADO = re.compile(
+    r"cuenta por cobrar\s*\(([^)]+)\)\s*,\s*servicio\s*\(([^)]*)\)\s*:\s*"
+    r"la cuenta por cobrar no tiene asociado el servicio",
+    re.IGNORECASE,
+)
+ESPACIO_DURO = "\xa0"
+# Por qué un renglón de la base no se usa en el cruce (hoja NO_ACEPTADOS_DGH).
+NO_ACEPTADO_RECHAZO = (
+    "DGH contestó que la cuenta no tiene ese servicio (archivo de errores del cargue)"
+)
+NO_ACEPTADO_ESPACIO_DURO = (
+    "en la base viene con espacio duro (carácter 160): DGH no lo reconoce escrito "
+    "limpio (así cayó el LOTE 01 del 09-10-2026 con el 37915AV)"
+)
+
+
+def leer_rechazados_dgh(rutas: list[Path], otros: list[str] | None = None) -> set[tuple[str, str]]:
+    """(factura, código) que DGH dijo que la cuenta no tiene, leídos de los
+    archivos de errores que devuelve el cargue del OBJECIONES.
+
+    Es la respuesta de la propia DGH, así que manda sobre la base: ese código
+    no se vuelve a escribir en esa factura. La glosa se completa con otro
+    servicio de la misma factura (regla 3) y queda en el REVISAR. Se busca el
+    mensaje en cualquier celda de cualquier hoja, venga el archivo en el
+    formato que venga. Los demás errores de DGH que traiga el archivo (valor
+    mayor al del servicio, factura ya objetada...) se devuelven en `otros`,
+    para avisarlos: esos no los arregla esta opción.
+    """
+    hallados: set[tuple[str, str]] = set()
+    for ruta in rutas:
+        try:
+            wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+        except Exception as exc:  # .xls, .csv, archivo dañado o abierto
+            raise ValueError(
+                f"no se pudo leer el archivo de errores de DGH '{Path(ruta).name}': {exc}. "
+                "Tiene que ser el Excel (.xlsx) que devuelve DGH al cargar el OBJECIONES."
+            ) from exc
+        try:
+            for ws in wb.worksheets:
+                for fila in ws.iter_rows(values_only=True):
+                    for celda in fila:
+                        if not isinstance(celda, str):
+                            continue
+                        if "asociado" not in celda.lower():
+                            if otros is not None and "consecutivo (" in celda.lower():
+                                otros.append(celda.strip())
+                            continue
+                        for m in RE_NO_ASOCIADO.finditer(celda):
+                            fact = norm_factura(m.group(1))
+                            cod = norm_codigo(m.group(2))
+                            if fact and cod:
+                                hallados.add((fact, cod))
+        finally:
+            wb.close()
+    return hallados
+
+
 def norm_desc(s: object) -> str:
     """Descripción de servicio para cruce de respaldo: mayúsculas, sin acentos,
     sin espacios/puntuación duplicados (para comparar portal vs DGH)."""
@@ -498,9 +613,10 @@ def cruzar_por_principio_desc(cruces: dict, fact: str, descripcion: object) -> s
 
     Solo cruza si dentro de ESA factura hay UN único servicio cuya descripción
     empiece igual. Si hay varios —"OXIGENO" también empieza la de "OXIGENO
-    MEDICINAL" pero no la de "CANULA NASAL PARA OXIGENO"— se deja quieto y la
-    fila va a NO_CRUZADOS para revisarla a mano. Mejor perder una objeción que
-    objetarle a DGH un servicio que no es.
+    MEDICINAL" pero no la de "CANULA NASAL PARA OXIGENO"— no cruza por aquí:
+    se completa con un renglón de la factura y queda en la hoja COMPLETADOS
+    del REVISAR para confirmarlo (regla 3), o va a NO_INCLUIDOS si no hay de
+    dónde. Mejor eso que darle por seguro a DGH un servicio que no es.
     """
     d = norm_desc(descripcion)
     if len(d) < MIN_DESC_PRINCIPIO:
@@ -761,7 +877,8 @@ def sumar_dias_habiles(desde, n: int):
 
 
 def a_fecha(v):
-    """Fecha desde celda Excel: datetime/date o texto dd/mm/aaaa · aaaa-mm-dd."""
+    """Fecha desde celda Excel: datetime/date, número de serie de Excel, o texto
+    que empiece por la fecha (dd/mm/aaaa · aaaa-mm-dd · aaaa/mm/dd, con o sin hora)."""
     from datetime import date as _date
     from datetime import datetime as _dt
 
@@ -769,13 +886,86 @@ def a_fecha(v):
         return v.date()
     if isinstance(v, _date):
         return v
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and 36526 <= v <= 55153:
+        # Número de serie de Excel (días desde el 30-12-1899) entre el 01-01-2000
+        # y el 31-12-2050: 46285 = 20-09-2026. Fuera de ahí no es una fecha.
+        from datetime import timedelta
+
+        return _date(1899, 12, 30) + timedelta(days=int(v))
     s = norm_texto(v)[:19]
     for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M:%S"):
         try:
             return _dt.strptime(s, fmt).date()
         except ValueError:
             continue
-    return None
+    # La fecha al comienzo del texto, con o sin hora en cualquier forma:
+    # "2026-09-20T12:07:14", "2026/09/20", "20/09/2026 12:07 p. m.".
+    m = re.match(r"\s*(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?!\d)", s)
+    if m:
+        anio, mes, dia = (int(x) for x in m.groups())
+    else:
+        m = re.match(r"\s*(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?!\d)", s)
+        if not m:
+            return None
+        dia, mes, anio = (int(x) for x in m.groups())
+    try:
+        return _date(anio, mes, dia)
+    except ValueError:
+        return None
+
+
+def _hdr_plano(valor: object) -> str:
+    """'FECHA RADICACION' / 'DIAS \\nRADICACION VS RECEPCION' -> solo letras."""
+    return re.sub(r"[^A-Z]", "", str(valor or "").upper())
+
+
+def leer_hoja_control(ruta: Path) -> dict[str, tuple[object, int | None]]:
+    """factura_norm -> (FECHA RADICACION, DIAS RADICACION VS RECEPCION) de la hoja
+    de control de Cartera (GLOSAS_Y_DEVOLUCIONES_<fecha>.xlsx, hoja INICIAL).
+
+    Es la cuenta del área para la extemporaneidad (CO-04, Yesid, 13-10-2026): la
+    radicación del HOSPITAL —no la del portal VCO, que en las facturas viejas o
+    devueltas es la del cargue en VCO— contra la fecha en que se RECIBIÓ la
+    glosa. Los días se toman tal cual los trae la hoja; si no trae esa columna,
+    se cuentan hasta su FECHA RECEPCION. Sin ninguna de las dos, la factura
+    queda con su radicación y sin días (se cuenta con la fecha de cada glosa).
+    """
+    out: dict[str, tuple[object, int | None]] = {}
+    try:
+        wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    except Exception:
+        return out
+    try:
+        for ws in wb.worksheets:
+            filas = ws.iter_rows(values_only=True)
+            hdr = next(filas, None)
+            if not hdr:
+                continue
+            hs = [_hdr_plano(c) for c in hdr]
+            i_f = next((i for i, h in enumerate(hs) if h in ("NUMEROFACTURA", "FACTURA")), None)
+            i_r = next((i for i, h in enumerate(hs) if h == "FECHARADICACION"), None)
+            i_d = next((i for i, h in enumerate(hs) if h == "DIASRADICACIONVSRECEPCION"), None)
+            i_rec = next((i for i, h in enumerate(hs) if h == "FECHARECEPCION"), None)
+            if i_f is None or i_r is None:
+                continue
+            for r in filas:
+                if not r or i_f >= len(r) or i_r >= len(r):
+                    continue
+                f = norm_factura(r[i_f])
+                rad = a_fecha(r[i_r])
+                if not f or rad is None or f in out:
+                    continue
+                dias = None
+                if i_d is not None and i_d < len(r) and isinstance(r[i_d], (int, float)):
+                    dias = int(r[i_d])
+                elif i_rec is not None and i_rec < len(r) and a_fecha(r[i_rec]):
+                    dias = dias_habiles_entre(rad, a_fecha(r[i_rec]))
+                out[f] = (rad, dias)
+            if out:
+                break
+    finally:
+        wb.close()
+    return out
 
 
 def generar_respuestas_glosas(
@@ -784,18 +974,35 @@ def generar_respuestas_glosas(
     h_fact: list[str],
     f_fact: list[list],
     fecha_masivo,
+    control: dict[str, tuple[object, int | None]] | None = None,
 ) -> tuple[list[str], list[list], dict]:
     """Arma el consolidado de RESPUESTAS a las glosas (respuestas predeterminadas).
+
+    `control` = `leer_hoja_control(...)`: si la factura está en la hoja de
+    Cartera con sus días, MANDA esa cuenta (CO-04, 13-10-2026): su radicación y
+    sus días de radicación a recepción, para TODAS sus glosas. Lo de abajo es lo
+    que se hace con las facturas que no están en la hoja.
 
     Por cada glosa: si la EPS la formuló pasados los 20 días hábiles desde la
     radicación de la factura (art. 57, Ley 1438/2011) va con RE9502 y el texto
     de extemporaneidad; si fue a tiempo, va con RE9901 y el texto del área
     según el tipo de glosa (TARIFAS, AUTORIZACION, FACTURACION, SOPORTES).
+
+    Sin la hoja de Cartera, los días se cuentan desde la radicación del portal
+    hasta la fecha de la glosa que trae cada renglón (columna fecha_glosa), y
+    `fecha_masivo` (el --fecha) solo se usa para la glosa que no trae esa
+    fecha. OJO, lección del paquete del 09-10-2026: así salía todo a tiempo,
+    porque en las facturas viejas o devueltas la radicación de VCO es la del
+    cargue en el portal; con la hoja de Cartera (radicación del hospital a la
+    recepción) las 379 facturas pasaban de 20 días y eran RE9502. Por eso la
+    hoja manda (`control`).
     """
     mapa_g = {norm_header(h): i for i, h in enumerate(h_glosas)}
     idx_fact_g = mapa_g.get(norm_header("numero_factura"))
     idx_cod = mapa_g.get(norm_header("codigo_glosa"))
     idx_tipo = mapa_g.get(norm_header("tipo_glosa"))
+    idx_fecha_g = mapa_g.get(norm_header("fecha_glosa"))
+    idx_id_g = mapa_g.get(norm_header("id_glosa"))
     idx_obs_final = mapa_g.get(norm_header("OBSERVACION FINAL"))
 
     # radicación por factura (viene en la cabecera HUS*.xlsx del portal)
@@ -811,7 +1018,12 @@ def generar_respuestas_glosas(
                 radicacion[f] = fec
 
     fecha_glosa_masivo = fecha_masivo.date() if hasattr(fecha_masivo, "date") else fecha_masivo
-    vencimiento = sumar_dias_habiles(fecha_glosa_masivo, DIAS_HABILES_RESPUESTA)
+    vencimientos: dict = {}
+
+    def vence(fecha_g):
+        if fecha_g not in vencimientos:
+            vencimientos[fecha_g] = sumar_dias_habiles(fecha_g, DIAS_HABILES_RESPUESTA)
+        return vencimientos[fecha_g]
 
     # encabezados: los del portal + numero_factura2 tras numero_factura,
     # sin OBSERVACION FINAL (esa es del archivo de OBJECIONES), + las nuevas.
@@ -829,11 +1041,22 @@ def generar_respuestas_glosas(
     filas_sin_rad = 0
     sin_texto: dict[str, int] = {}
     n_ext = 0
+    sin_fecha_glosa = 0
+    fecha_ilegible: list = []
     pos2 = headers.index("numero_factura2")
     for r in f_glosas:
         fact = r[idx_fact_g] if idx_fact_g is not None else ""
         fkey = norm_factura(fact)
         rad = radicacion.get(fkey)
+        ctl = (control or {}).get(fkey)
+        if ctl is not None:
+            rad = ctl[0]
+        fecha_g = a_fecha(r[idx_fecha_g]) if idx_fecha_g is not None else None
+        if fecha_g is None and idx_fecha_g is None:
+            # El archivo no trae la columna: se cuenta hasta el --fecha y se avisa.
+            sin_fecha_glosa += 1
+            fecha_g = fecha_glosa_masivo
+        vencimiento = vence(fecha_g) if fecha_g is not None else None
         codigo = norm_texto(r[idx_cod]) if idx_cod is not None else ""
         tipo = norm_texto(r[idx_tipo]).upper() if idx_tipo is not None else ""
         if not tipo:
@@ -846,11 +1069,29 @@ def generar_respuestas_glosas(
         if rad is None:
             sin_radicacion.add(fkey)
             filas_sin_rad += 1
-            filas.append(base + [None, fecha_glosa_masivo, vencimiento, "NO", None, "", "", "", ""])
+            filas.append(base + [None, fecha_g, vencimiento, "NO", None, "", "", "", ""])
             continue
-
-        dia = dias_habiles_entre(rad, fecha_glosa_masivo)
-        extemporanea = dia > DIAS_HABILES_EPS
+        if ctl is not None and ctl[1] is not None:
+            # La cuenta de la hoja de Cartera: radicación del hospital contra la
+            # recepción de la glosa, tal cual la trae la hoja.
+            dia = ctl[1]
+            extemporanea = dia > DIAS_HABILES_EPS
+        elif fecha_g is None:
+            # El portal trae la columna, pero esta celda viene vacía o no se pudo
+            # leer. No se supone ninguna fecha: suponer el --fecha puede volver
+            # extemporánea (RE9502) una glosa que llegó a tiempo. Sin fecha no se
+            # puede afirmar la extemporaneidad, así que se contesta de fondo
+            # (RE9901 y el texto de su tipo) y se avisa con la factura y la glosa.
+            # Dejarla en blanco no sirve: el bot de VCO ignora la glosa sin
+            # respuesta y la factura se perdería de la corrida sin aviso.
+            fecha_ilegible.append(
+                (fkey, r[idx_id_g] if idx_id_g is not None else None, r[idx_fecha_g])
+            )
+            dia = None
+            extemporanea = False
+        else:
+            dia = dias_habiles_entre(rad, fecha_g)
+            extemporanea = dia > DIAS_HABILES_EPS
         if extemporanea:
             n_ext += 1
             cod, desc = COD_RTA_EXTEMPORANEA, DESC_RTA_EXTEMPORANEA
@@ -870,11 +1111,11 @@ def generar_respuestas_glosas(
             base
             + [
                 rad,
-                fecha_glosa_masivo,
+                fecha_g,
                 vencimiento,
                 devol,
                 dia,
-                "SI" if extemporanea else "NO",
+                "SI" if extemporanea else ("NO" if fecha_g is not None else "SIN FECHA"),
                 desc,
                 cod,
                 obs,
@@ -886,6 +1127,8 @@ def generar_respuestas_glosas(
         "a_tiempo": len(filas) - n_ext - filas_sin_rad,
         "sin_radicacion": sin_radicacion,
         "sin_texto": sin_texto,
+        "sin_fecha_glosa": sin_fecha_glosa,
+        "fecha_glosa_ilegible": fecha_ilegible,
     }
     return headers, filas, resumen
 
@@ -1008,6 +1251,7 @@ def consolidar_detalles(
         idx_desc = mapa_h.get("DESCRIPCION")
         idx_vt = mapa_h.get(norm_header("valor_total"))
         idx_cm = mapa_h.get(norm_header("valor_cuota_moderadora"))
+        idx_vu = mapa_h.get(norm_header("valor_unitario"))
 
         for row in rows:
             id_det = norm_codigo(row[idx["id_detalle"]])
@@ -1030,6 +1274,9 @@ def consolidar_detalles(
                         "valor_glosado": valor_o_numero(row[idx["valor_glosado"]]),
                         "valor_servicio": row[idx_vt] if idx_vt is not None else None,
                         "copago": row[idx_cm] if idx_cm is not None else None,
+                        # Para reconocer el renglón de DGH de una sola unidad
+                        # cuando la glosa trae varias (ver _completar_de_la_factura).
+                        "valor_unitario": row[idx_vu] if idx_vu is not None else None,
                         "observacion": obs,
                         "conceptos": g["conceptos"],
                         "codigo_mayor": g["codigo_mayor"],
@@ -1099,13 +1346,21 @@ def _iterar_base(path: Path) -> Iterator[list]:
 
 
 def cargar_base_dgh(
-    path: Path, facturas_trabajadas: set[str]
+    path: Path,
+    facturas_trabajadas: set[str],
+    rechazados: set[tuple[str, str]] | None = None,
 ) -> tuple[list[list], dict[tuple[str, str], str]]:
     """Lee la base DGH en streaming, filtra las facturas trabajadas y la "arregla".
 
     El arreglo (igual al proceso manual): en las filas de medicamentos, que
     vienen con SLNSERPRO_SERVICIO vacío, se rellenan SERVICIO/CUPS y sus
     descripciones con CODIGO_MEDICAMENTO / NOMBRE_MEDICAMENTO.
+
+    Quedan FUERA del cruce (no se objeta sobre ellos; la glosa se completa con
+    otro renglón de la factura, regla 3) y se listan en cruces["no_aceptados"]:
+      - los (factura, código) que DGH ya contestó que la cuenta no tiene
+        (`rechazados`, leídos con `leer_rechazados_dgh`);
+      - los códigos que en la base traen espacio duro (carácter 160).
 
     Devuelve:
       - filas para SERVICIOS FACTURADOS (solo COLS_SERVICIOS, ya arregladas)
@@ -1157,6 +1412,16 @@ def cargar_base_dgh(
     #   base      = misma base, presentación distinta (conjunto de códigos DGH)
     #   desc      = por descripción, solo si es inequívoca
     #   valor     = suma de Vr_SERVICIO por código   ·   saldo = SALDO_FACT por factura
+    #   renglones = Vr_SERVICIO de CADA renglón del código (DGH suele traer un
+    #               medicamento en N renglones, uno por unidad: la glosa de una
+    #               unidad nunca es igual a la suma, sí a un renglón)
+    #   codigos_fila = todos los códigos de las filas de ese código DGH
+    #               (SERVICIO, CUPS, medicamento): sus "hermanos" comparten CUPS
+    #   raros     = códigos que en la base traen espacios o caracteres raros
+    #               (el OBJECIONES los escribe limpios; se avisan en REVISAR)
+    #   meds      = (factura, código DGH) que son medicamento o insumo: solo
+    #               entre ellos vale «misma base, otra presentación»
+    #   no_aceptados = renglones fuera del cruce, con el porqué
     cruce_srv_exact: dict[tuple[str, str], str] = {}
     cruce_exact: dict[tuple[str, str], str] = {}
     cruce_sufijo: dict[tuple[str, str], set] = {}
@@ -1164,7 +1429,15 @@ def cargar_base_dgh(
     desc_a_cod: dict[tuple[str, str], set] = {}
     nom_med_idx: dict[str, set] = {}  # factura -> {(nombre_medicamento_norm, código DGH)}
     valor: dict[tuple[str, str], float] = {}
+    renglones: dict[tuple[str, str], list[float]] = {}
+    codigos_fila: dict[tuple[str, str], set[str]] = {}
+    raros: dict[tuple[str, str], str] = {}
+    meds: set[tuple[str, str]] = set()
+    no_aceptados: dict[tuple[str, str], str] = {}
+    con_espacio_duro: set[tuple[str, str]] = set()
+    rechazados = rechazados or set()
     saldo: dict[str, float] = {}
+    lineas: dict[str, dict[str, str]] = {}  # factura -> {código DGH: descripción}
     facturas_en_base: set[str] = set()
     total = 0
     for row in it:
@@ -1195,10 +1468,33 @@ def cargar_base_dgh(
         # --- Cruce: cualquier código conocido de la fila -> código DGH efectivo ---
         slnserpro = valores["SLNSERPRO_SERVICIO"]
         if slnserpro:
+            # La celda tal como viene (antes de quitarle los espacios): de ahí
+            # salió el código que se escribe en el OBJECIONES.
+            crudo = row[idx_srv] if servicio and idx_srv is not None else None
+            if crudo is None and not servicio and idx_cod_med is not None:
+                crudo = row[idx_cod_med] if idx_cod_med < len(row) else None
+            rareza = _rareza_codigo(crudo)
+            if rareza and (fact, slnserpro) not in raros:
+                raros[(fact, slnserpro)] = rareza
+            # El renglón queda en la base (SERVICIOS FACTURADOS), pero fuera
+            # del cruce. Lo que DGH rechazó sale con todos sus renglones; el
+            # espacio duro se decide renglón por renglón (si la factura trae
+            # el mismo código también limpio, ese sí se usa).
+            if (fact, slnserpro) in rechazados:
+                no_aceptados.setdefault((fact, slnserpro), NO_ACEPTADO_RECHAZO)
+                slnserpro = ""
+            elif isinstance(crudo, str) and ESPACIO_DURO in crudo:
+                con_espacio_duro.add((fact, slnserpro))
+                slnserpro = ""
+        if slnserpro:
+            if cod_med and (not servicio or servicio == cod_med):
+                meds.add((fact, slnserpro))
             cruce_srv_exact.setdefault((fact, slnserpro), slnserpro)
+            codigos_de_esta = codigos_fila.setdefault((fact, slnserpro), set())
             for i in (idx_srv, idx_cups, idx_cod_med, idx_cod_med_fact):
                 cod = norm_codigo(celda(row, i))
                 if cod:
+                    codigos_de_esta.add(cod)
                     cruce_exact.setdefault((fact, cod), slnserpro)
                     cruce_sufijo.setdefault((fact, _cod_sufijo_norm(cod)), set()).add(slnserpro)
                     cruce_base.setdefault((fact, _cod_base(cod)), set()).add(slnserpro)
@@ -1207,6 +1503,12 @@ def cargar_base_dgh(
                 desc = norm_desc(celda(row, i))
                 if desc:
                     desc_a_cod.setdefault((fact, desc), set()).add(slnserpro)
+            desc_linea = norm_texto(valores.get("DESCRIPCION INSTITUCIONAL")) or norm_texto(
+                valores.get("DESCRIPCION CUPS")
+            )
+            lineas_fact = lineas.setdefault(fact, {})
+            if slnserpro not in lineas_fact or (desc_linea and not lineas_fact[slnserpro]):
+                lineas_fact[slnserpro] = desc_linea
             # nombre del medicamento (para separar meds con base+cero a la
             # izquierda). Se indexa por cod_med, que identifica a un medicamento
             # tanto en la base cruda (SLNSERPRO vacío) como en la ya "arreglada".
@@ -1218,9 +1520,14 @@ def cargar_base_dgh(
             v = a_numero(celda(row, idx_vr))
             if v is not None:
                 valor[(fact, slnserpro)] = valor.get((fact, slnserpro), 0.0) + v
+                renglones.setdefault((fact, slnserpro), []).append(v)
         s = a_numero(celda(row, idx_saldo))
         if s is not None:
             saldo[fact] = s
+
+    for fact_ed, cod_ed in con_espacio_duro:
+        if cod_ed not in lineas.get(fact_ed, {}):
+            no_aceptados.setdefault((fact_ed, cod_ed), NO_ACEPTADO_ESPACIO_DURO)
 
     # La descripción solo sirve de cruce si es inequívoca (un único código DGH).
     cruce_desc = {k: next(iter(v)) for k, v in desc_a_cod.items() if len(v) == 1}
@@ -1239,8 +1546,24 @@ def cargar_base_dgh(
         "desc_lista": desc_por_fact,
         "nom_med": {f: tuple(s) for f, s in nom_med_idx.items()},
         "valor": valor,
+        "renglones": renglones,
+        "codigos_fila": codigos_fila,
+        "raros": raros,
+        "meds": meds,
+        "no_aceptados": no_aceptados,
         "saldo": saldo,
+        "lineas": lineas,
+        "facturas": facturas_en_base,
     }
+    if no_aceptados:
+        logger.warning(
+            "  %d servicio(s) de la base quedan FUERA del cruce porque DGH no los "
+            "acepta (hoja NO_ACEPTADOS_DGH del REVISAR): %s%s. Sus glosas se "
+            "completan con otro renglón de la misma factura (regla 3).",
+            len(no_aceptados),
+            " · ".join(f"{f} {c}" for f, c in sorted(no_aceptados)[:6]),
+            " …" if len(no_aceptados) > 6 else "",
+        )
 
     logger.info(
         "Base DGH: %d filas leídas · %d renglones de %d de las %d facturas trabajadas.",
@@ -1253,7 +1576,9 @@ def cargar_base_dgh(
     if faltan:
         logger.warning(
             "  OJO: %d factura(s) del cargue NO están en la base DGH: %s%s. "
-            "Sus servicios saldrán sin SLNSERPRO (hay que completarlos a mano en DGH).",
+            "Sus servicios quedan FUERA del OBJECIONES, en la hoja NO_INCLUIDOS del "
+            "REVISAR: sin la base no hay de dónde sacar el código (regla 3). Para "
+            "subirlas, baje de DGH la base que las traiga y vuelva a correr.",
             len(faltan),
             " · ".join(faltan[:8]),
             " …" if len(faltan) > 8 else "",
@@ -1267,19 +1592,353 @@ def cargar_base_dgh(
     return filas_filtradas, cruces
 
 
+# Motivos de la hoja NO_INCLUIDOS del REVISAR. Los que empiezan por
+# MOTIVO_NO_ESTA son servicios que DGH no tiene en la factura; los demás sí
+# están, pero DGH no deja objetar más (el resumen de pantalla los cuenta aparte).
+MOTIVO_NO_ESTA = "no está en DGH"
+MOTIVO_NO_ESTA_SIN_CUPO = (
+    "no está en DGH, y a la factura no le queda cupo en ningún renglón para completarlo"
+)
+MOTIVO_COPAGO = (
+    "sin cupo: el COPAGO (cuota moderadora) cubre todo el servicio "
+    "— esa parte la paga el paciente, no la EPS"
+)
+MOTIVO_SALDO_CERO = "sin cupo: la factura tiene SALDO $0 en DGH (¿ya pagada u objetada?)"
+MOTIVO_SOLO_NO_ACEPTADOS = (
+    "sin código que DGH acepte: la factura sí está en la base DGH, pero DGH no acepta "
+    "ninguno de sus servicios (hoja NO_ACEPTADOS_DGH)"
+)
+MOTIVO_SALDO = "sin cupo: el SALDO de la factura en DGH ya quedó cubierto por otras glosas"
+MOTIVO_SERVICIO = (
+    "sin cupo en DGH: servicio ya cubierto por otras glosas (y ningún otro renglón "
+    "del mismo servicio en la factura la recibe completa)"
+)
+
+
+def es_motivo_no_esta(motivo: object) -> bool:
+    """¿El renglón quedó fuera porque DGH no tiene el servicio (y no por cupo)?"""
+    return str(motivo or "").startswith(MOTIVO_NO_ESTA)
+
+
+def _codigo_dgh(cruces: dict, fkey: str, srv: dict) -> str | None:
+    """El renglón de DGH que le corresponde al servicio del portal, o None.
+
+    Los cruces de siempre, en orden: el código (`cruzar_codigo`), la
+    descripción exacta (rescata códigos totalmente distintos, p. ej. DERECHOS
+    DE SALA PARA CURACIONES) y el PRINCIPIO de la descripción si es inequívoco
+    dentro de la factura (OXIGENO -> OXIGENO MEDICINAL).
+    """
+    desc = srv.get("descripcion", "")
+    return (
+        cruzar_codigo(cruces, fkey, srv["codigo_servicio"], desc)
+        or cruces["desc"].get((fkey, norm_desc(desc)))
+        or cruzar_por_principio_desc(cruces, fkey, desc)
+    )
+
+
+def _mismo_valor(cruces: dict, fkey: str, cod: str, valobj: float, vunit: float | None) -> str:
+    """¿El valor de la glosa delata el renglón? '' si no; si sí, en palabras.
+
+    DGH trae muchas veces un medicamento en N renglones, uno por unidad (la
+    HUS425350 tiene el 141001 NEPRO en 8 renglones de $20.600). La glosa de
+    una unidad es igual a UN renglón, nunca a la suma del código: compararla
+    contra la suma hacía que el completado no reconociera el NEPRO y repartiera
+    las glosas entre estancias, laboratorios y terapias (paquete del 09-10).
+    """
+    filas = (cruces.get("renglones") or {}).get((fkey, cod), ())
+    if any(abs(v - valobj) < 1 for v in filas):
+        return "mismo valor que un renglón de DGH"
+    if vunit is not None and vunit > 0.5 and any(abs(v - vunit) < 1 for v in filas):
+        return "mismo valor unitario que un renglón de DGH"
+    vlin = cruces["valor"].get((fkey, cod))
+    if vlin is not None and abs(vlin - valobj) < 1:
+        return "mismo valor"
+    return ""
+
+
+def _valor_renglon(
+    cruces: dict, fkey: str, cod: str, valor_entidad: dict[tuple[str, str], float] | None
+) -> float | None:
+    """Lo que DGH deja objetar en ese código: el valor de la base, pero nunca
+    más de lo que la factura le cobró a la EPS por esos servicios.
+
+    La base de DGH trae el valor UNITARIO (Vr_SERVICIO) y DGH valida la
+    objeción contra lo que paga la entidad (VR ENT de la factura). Casi siempre
+    son iguales, pero no siempre: en la HUS362378 el 030226B vale $4.613.232 en
+    la base y a COOSALUD se le cobraron $1.533.442. El catéter se completó ahí
+    creyendo que quedaban $3.079.790 libres, y DGH contestó «El VALOR OBJECION
+    no puede ser mayor al valor del servicio (1.533.442,00)» (13-10-2026). Lo
+    cobrado sale del valor_total del DETALLE del portal (`valor_entidad`).
+    """
+    v = cruces["valor"].get((fkey, cod))
+    e = (valor_entidad or {}).get((fkey, cod))
+    if v is None:
+        return e
+    return v if e is None else min(v, e)
+
+
+def valor_cobrado_a_la_eps(cruces: dict, servicios: list[dict]) -> dict[tuple[str, str], float]:
+    """(factura, código DGH) -> suma del valor_total que el portal trae para los
+    servicios que cruzan con ese código. Si a alguno le falta el valor, ese
+    código no se topa (mejor no topar que topar con una suma incompleta)."""
+    total: dict[tuple[str, str], float] = {}
+    incompletos: set[tuple[str, str]] = set()
+    for srv in servicios:
+        fkey = norm_factura(srv["factura"])
+        cod = _codigo_dgh(cruces, fkey, srv)
+        if not cod:
+            continue
+        v = a_numero(srv.get("valor_servicio"))
+        if v is None:
+            incompletos.add((fkey, cod))
+            continue
+        total[(fkey, cod)] = total.get((fkey, cod), 0.0) + v
+    for k in incompletos:
+        total.pop(k, None)
+    return total
+
+
+def servicios_del_portal(headers: list, filas: list[list]) -> list[dict]:
+    """Todos los servicios del DETALLE del portal (glosados o no), con lo que
+    se le cobró a la EPS: insumo de `valor_cobrado_a_la_eps`."""
+    mapa = {norm_header(h): i for i, h in enumerate(headers or [])}
+    i_f = mapa.get(norm_header("numero_factura"))
+    i_c = mapa.get(norm_header("codigo_servicio"))
+    i_d = mapa.get(norm_header("descripcion"))
+    i_v = mapa.get(norm_header("valor_total"))
+    if i_f is None or i_c is None:
+        return []
+
+    def celda(fila: list, i: int | None) -> object:
+        return fila[i] if i is not None and i < len(fila) else None
+
+    return [
+        {
+            "factura": norm_texto(celda(f, i_f)),
+            "codigo_servicio": norm_texto(celda(f, i_c)),
+            "descripcion": norm_texto(celda(f, i_d)),
+            "valor_servicio": celda(f, i_v),
+        }
+        for f in filas
+    ]
+
+
+def _completar_de_la_factura(
+    cruces: dict,
+    fkey: str,
+    srv: dict,
+    acum_cod: dict[tuple[str, str], float],
+    acum_fac: dict[str, float],
+    usos: dict[tuple[str, str], int],
+    reserva: dict[tuple[str, str], float] | None = None,
+    valor_entidad: dict[tuple[str, str], float] | None = None,
+) -> tuple[str, str, str] | None:
+    """Regla 3 del área (CLAUDE.md): el servicio que DGH no tiene en la factura
+    no se deja por fuera ni con un código inventado. Se completa con un
+    renglón de DGH **de esa misma factura** y queda en la hoja COMPLETADOS del
+    REVISAR, para que el auditor lo confirme.
+
+    Se escoge entre los renglones de la factura que todavía tienen cupo (valor
+    del servicio menos lo ya objetado y menos el copago que ya se reservó en
+    ese código —`reserva`—, y saldo de la cuenta), en este orden:
+    1) que le quepa la glosa completa, 2) más palabras en común con la
+    descripción del portal, 3) mismo valor (`_mismo_valor`: la glosa, o su
+    valor unitario, es igual a UN renglón de DGH de ese código, o a la suma
+    del código), 4) el menos usado para completar, 5) el de más cupo.
+    Devuelve (código DGH, descripción DGH, por qué) o None si la factura no
+    está en la base o no le queda cupo en ningún renglón.
+    """
+    lineas = (cruces.get("lineas") or {}).get(fkey) or {}
+    if not lineas:
+        return None
+    reserva = reserva or {}
+    valobj = a_numero(srv.get("valor_glosado")) or 0.0
+    vunit = a_numero(srv.get("valor_unitario"))
+    lim_sal = cruces["saldo"].get(fkey)
+    cupo_fac = float("inf") if lim_sal is None else lim_sal - acum_fac.get(fkey, 0.0)
+    if cupo_fac <= 0.5:
+        return None
+    palabras = {w for w in norm_desc(srv.get("descripcion", "")).split() if len(w) >= 4}
+    mejor = None
+    for cod, desc in lineas.items():
+        vlin = _valor_renglon(cruces, fkey, cod, valor_entidad)
+        cupo = (
+            float("inf")
+            if vlin is None
+            else vlin - acum_cod.get((fkey, cod), 0.0) - reserva.get((fkey, cod), 0.0)
+        )
+        cupo = min(cupo, cupo_fac)
+        if cupo <= 0.5:
+            continue
+        comunes = len(palabras & {w for w in norm_desc(desc).split() if len(w) >= 4})
+        igual = _mismo_valor(cruces, fkey, cod, valobj, vunit)
+        cabe = cupo + 0.5 >= valobj
+        clave = (cabe, comunes, bool(igual), -usos.get((fkey, cod), 0), cupo, cod)
+        if mejor is None or clave > mejor[0]:
+            mejor = (clave, cod, desc, comunes, igual, cabe)
+    if mejor is None:
+        return None
+    _clave, cod, desc, comunes, igual, cabe = mejor
+    razones = []
+    if comunes:
+        razones.append(f"comparte {comunes} palabra(s) con la descripción")
+    if igual:
+        razones.append(igual)
+    if not razones:
+        razones.append("renglón de la factura con cupo (la descripción no se parece)")
+    if not cabe:
+        razones.append("no le cabe la glosa completa: se capa")
+    return cod, desc, "; ".join(razones)
+
+
+def _tiene_renglon_de(cruces: dict, fkey: str, cod: str, valor: float) -> bool:
+    """¿El código DGH tiene en esa factura algún renglón que valga eso?"""
+    return any(abs(v - valor) < 1 for v in (cruces.get("renglones") or {}).get((fkey, cod), ()))
+
+
+def _reubicar_en_la_factura(
+    cruces: dict,
+    fkey: str,
+    cod_dgh: str,
+    cod_portal: str,
+    valobj: float,
+    acum_cod: dict[tuple[str, str], float],
+    reserva: dict[tuple[str, str], float],
+    pendiente: dict[tuple[str, str], float],
+    exige_mismo_valor: bool = False,
+    propio: float = 0.0,
+    valor_entidad: dict[tuple[str, str], float] | None = None,
+) -> tuple[str, str] | None:
+    """¿Hay otro renglón del MISMO servicio en esa factura que reciba la glosa
+    completa? Se pregunta en dos casos:
+    - el renglón que dio el cruce ya no tiene cupo para la glosa completa;
+    - o el renglón del cruce no tiene ningún renglón de DGH del valor de la
+      glosa y otro del mismo servicio sí (`exige_mismo_valor`): la HUS377597
+      trae el 903859 (potasio) en un renglón de $47.967 y el 19792G (mismo
+      CUPS) en uno de $47.785. La glosa de $47.785 se comía el de $47.967 y la
+      de $47.967 quedaba recortada a $182; cada una va a su renglón.
+
+    Caso real del paquete del 09-10: la HUS358506 trae en DGH el 881437 y el
+    31126F, los dos con CUPS 881437. El portal glosó dos renglones de 881437;
+    el cruce amarraba los dos al renglón 881437, el segundo quedaba «sin
+    cupo» por fuera y el 31126F, del mismo valor, quedaba libre. Así quedaron
+    31 renglones por fuera y 10 recortados ($3.697.166), contra la regla 5.
+
+    Es el mismo servicio si comparte con el renglón del cruce, o con el código
+    del portal, algún código de la fila de DGH (SERVICIO, CUPS o medicamento),
+    igual o con el sufijo sin ceros (19932754-03 = 19932754-3); y, si no hay
+    de esos, la misma base de medicamento con otra presentación. Esto último
+    vale SOLO entre medicamentos: el 39140H-29 (interconsulta de nefrología) y
+    el 39140H-12 (de gastroenterología) comparten «base» y no son el mismo
+    servicio. Solo sirve
+    un renglón al que le quepa la glosa COMPLETA (una glosa nunca se parte en
+    dos filas), descontando lo ya objetado, el copago reservado y lo que van a
+    pedir los servicios de la factura que todavía faltan por cruzar con ese
+    renglón (`pendiente`): el reubicado no le quita el cupo al servicio que
+    es de ahí. `propio` es el copago de la misma glosa, que se muda con ella
+    y también tiene que caber. Entre varios, el que tenga un renglón del mismo
+    valor de la glosa y luego el de más cupo. Devuelve (código DGH, por qué) o
+    None.
+    """
+    portal = norm_codigo(cod_portal)
+    claves = set(cruces.get("codigos_fila", {}).get((fkey, cod_dgh), ())) | {cod_dgh}
+    if portal:
+        claves.add(portal)
+    candidatos: dict[str, tuple[int, str]] = {}
+    for k in sorted(claves):
+        k_norm = _cod_sufijo_norm(k)
+        for c in sorted(cruces["sufijo"].get((fkey, k_norm), ())):
+            candidatos.setdefault(c, (0, f"mismo código {k_norm}"))
+    meds = cruces.get("meds") or set()
+    if (fkey, cod_dgh) in meds:
+        for k in sorted({portal, cod_dgh} - {""}):
+            base = _cod_base(k)
+            for c in sorted(cruces["base"].get((fkey, base), ())):
+                if (fkey, c) in meds:
+                    candidatos.setdefault(c, (1, f"misma base {base}, otra presentación"))
+    candidatos.pop(cod_dgh, None)
+    mejor = None
+    for c, (nivel, porque) in candidatos.items():
+        vlin = _valor_renglon(cruces, fkey, c, valor_entidad)
+        if vlin is None:
+            continue
+        cupo = (
+            vlin
+            - acum_cod.get((fkey, c), 0.0)
+            - reserva.get((fkey, c), 0.0)
+            - max(pendiente.get((fkey, c), 0.0), 0.0)
+        )
+        if cupo + 0.5 < valobj + propio:
+            continue
+        igual = _tiene_renglon_de(cruces, fkey, c, valobj)
+        if exige_mismo_valor and not igual:
+            continue
+        clave = (nivel, not igual, -cupo, c)
+        if mejor is None or clave < mejor[0]:
+            mejor = (clave, c, porque, igual)
+    if mejor is None:
+        return None
+    _clave, c, porque, igual = mejor
+    if igual:
+        porque += "; un renglón de DGH tiene el mismo valor de la glosa"
+    return c, porque
+
+
+def codigos_con_caracteres_raros(filas: list[list], cruces: dict | None) -> list[list]:
+    """Los SLNSERPRO del OBJECIONES que en la base DGH traen espacios o
+    caracteres raros (el '37915AV' + espacio duro del 09-10).
+
+    El OBJECIONES los escribe limpios y no se cambian solos: si DGH tiene el
+    código guardado con el espacio, el cargue diría «la cuenta por cobrar no
+    tiene asociado el servicio». Es el auditor quien lo mira en DGH y decide.
+    Una fila por (factura, código): [factura, SLNSERPRO escrito, cómo viene en
+    la base, renglones del OBJECIONES, valor objetado].
+    """
+    raros = (cruces or {}).get("raros") or {}
+    if not raros:
+        return []
+    vistos: dict[tuple[str, str], list] = {}
+    for fila in filas:
+        k = (norm_factura(fila[2]), fila[10])
+        if k in raros:
+            v = vistos.setdefault(k, [fila[2], fila[10], raros[k], 0, 0.0])
+            v[3] += 1
+            v[4] += a_numero(fila[13]) or 0.0
+    return [v for v in vistos.values()]
+
+
 def generar_objeciones(
     glosados: list[dict],
     fecha: datetime,
     cruces: dict | None,
     excluir_no_cruzados: bool = True,
-) -> tuple[list[list], list[list]]:
+    completados: list | None = None,
+    reubicados: list | None = None,
+    portal: list[dict] | None = None,
+) -> tuple[list[list], list[list], list[list]]:
     """Arma las filas del archivo de OBJECIONES (una por servicio glosado).
 
-    Si hay base DGH y `excluir_no_cruzados` (por defecto), los servicios que DGH
-    no tiene en la factura NO se agregan al OBJECIONES (irían con error de
-    "servicio no asociado"); quedan solo en la lista de NO_CRUZADOS.
+    Con base DGH, ningún renglón lleva un código que la factura no tenga en DGH
+    (regla 3 de CLAUDE.md):
+    - el servicio que cruza va con el código DGH de su renglón;
+    - si ese renglón ya no tiene cupo para la glosa completa, y no es por el
+      copago ni por el saldo de la factura, la glosa ENTERA pasa a otro renglón
+      del mismo servicio en esa factura, si le cabe (`_reubicar_en_la_factura`),
+      y se anota en `reubicados` (hoja REUBICADOS del REVISAR);
+    - el servicio que DGH no tiene en la factura se completa con un renglón de
+      DGH de esa misma factura (`_completar_de_la_factura`) y se anota en
+      `completados` (hoja COMPLETADOS del REVISAR).
+    Dentro de cada factura se objetan primero los servicios que cruzan, para
+    que el completado no les quite cupo, y cada factura sale en un solo bloque
+    (un solo CDCONSEC), con o sin base.
 
-    Devuelve (filas_objeciones, filas_no_cruzadas, filas_ajustadas_por_valor).
+    Lo que aun así no tiene de dónde salir (factura que no está en la base, o
+    sin cupo en ningún renglón) va a la lista de no incluidos (hoja
+    NO_INCLUIDOS del REVISAR) y, con `excluir_no_cruzados` (por defecto), NO
+    entra al OBJECIONES: DGH lo rechazaría. Con `excluir_no_cruzados=False`
+    (--incluir-no-cruzados) entra igual, con el código del portal.
+
+    Devuelve (filas_objeciones, filas_no_incluidas, filas_ajustadas_por_valor).
     """
     filas: list[list] = []
     no_cruzados: list[list] = []
@@ -1287,11 +1946,18 @@ def generar_objeciones(
     malformadas: set[str] = set()
     por_respaldo = 0
     capados_copago = 0
-    excluidos = 0
+    excluidos_no_esta = 0
+    excluidos_sin_cupo = 0
     # Guardián de valor: lo ya objetado por (factura, código DGH) y por factura,
     # para no pasarse del valor del servicio ni del saldo de la cuenta.
     acum_cod: dict[tuple[str, str], float] = {}
     acum_fac: dict[str, float] = {}
+    # Copago ya reservado por (factura, código DGH). Vr_SERVICIO de DGH es el
+    # valor BRUTO (trae el copago adentro) y DGH no deja objetar la parte que
+    # paga el paciente. El servicio del portal ya se capa a (valor - copago),
+    # pero esa plata quedaba como «cupo» del código y el completado o el
+    # reubicado podían llenarla. Ellos ven el cupo con el copago descontado.
+    reserva_copago: dict[tuple[str, str], float] = {}
     consecutivo = 0
     factura_actual: str | None = None
 
@@ -1315,59 +1981,104 @@ def generar_objeciones(
     for _k in _sin_valor:
         topes_portal.pop(_k, None)
 
-    for srv in glosados:
+    # Cada factura en un solo bloque, en el orden en que llegan (así sale con
+    # un solo CDCONSEC aunque la entrada la traiga partida). Con base DGH,
+    # dentro de cada factura primero los servicios que cruzan con DGH y al
+    # final los que hay que completar: así el completado solo usa el cupo que
+    # sobra. El cruce se calcula UNA vez por servicio.
+    orden_fact: dict[str, int] = {}
+    for _s in glosados:
+        orden_fact.setdefault(norm_factura(_s["factura"]), len(orden_fact))
+    items: list[tuple[dict, str | None]] = [
+        (_s, _codigo_dgh(cruces, norm_factura(_s["factura"]), _s) if cruces is not None else None)
+        for _s in glosados
+    ]
+    items.sort(
+        key=lambda _it: (
+            orden_fact[norm_factura(_it[0]["factura"])],
+            cruces is not None and not _it[1],
+        )
+    )
+    # Lo que todavía van a pedir los servicios que cruzan directo con cada
+    # renglón DGH: el reubicado no se lo puede quitar.
+    pendiente: dict[tuple[str, str], float] = {}
+    for _s, _d in items:
+        if _d:
+            _k = (norm_factura(_s["factura"]), _d)
+            pendiente[_k] = pendiente.get(_k, 0.0) + (a_numero(_s["valor_glosado"]) or 0.0)
+            # El copago de los servicios que cruzan se reserva DESDE EL
+            # PRINCIPIO en su renglón: si se reservaba al llegar a ese
+            # servicio, un reubicado o un completado que venía antes en la
+            # factura ya se había comido esa plata (revisión del 09-10).
+            _c = a_numero(_s.get("copago")) or 0.0
+            if _c > 0.5:
+                _v = a_numero(_s.get("valor_servicio"))
+                reserva_copago[_k] = reserva_copago.get(_k, 0.0) + (
+                    min(_c, _v) if _v is not None else _c
+                )
+    usos_completar: dict[tuple[str, str], int] = {}
+    # Lo que la factura le cobró a la EPS por cada código DGH (DETALLE del
+    # portal, todos sus servicios): el completado y el reubicado no pueden
+    # pasar de eso aunque la base diga un valor mayor (`_valor_renglon`).
+    valor_entidad = (
+        valor_cobrado_a_la_eps(cruces, portal if portal is not None else glosados)
+        if cruces is not None
+        else {}
+    )
+
+    for srv, del_dgh in items:
         fact = srv["factura"]
         if _num_factura(fact) is None:
             malformadas.add(fact)
 
         # SLNSERPRO: el codigo_servicio del DETALLE; si hay base DGH y la fila
         # cruza (código exacto, sufijo sin ceros, misma base o descripción),
-        # manda el código DGH. Si NO cruza, o el valor se pasa, va a NO_CRUZADOS.
+        # manda el código DGH. Si NO cruza, se completa; si no hay de dónde,
+        # va a NO_INCLUIDOS.
         cod_portal = norm_codigo(srv["codigo_servicio"])
         slnserpro = cod_portal or None
         valor_final = srv["valor_glosado"]
         motivo = None
         fkey = norm_factura(fact)
+        completado = None
+        reubicado = None
         if cruces is not None:
-            del_dgh = cruzar_codigo(
-                cruces, fkey, srv["codigo_servicio"], srv.get("descripcion", "")
-            )
-            if not del_dgh:
-                # Respaldo por descripción exacta (rescata códigos totalmente
-                # distintos, p. ej. DERECHOS DE SALA PARA CURACIONES).
-                del_dgh = cruces["desc"].get((fkey, norm_desc(srv.get("descripcion", ""))))
-            if not del_dgh:
-                # Y por el PRINCIPIO de la descripción, si es inequívoco dentro
-                # de la factura (OXIGENO -> OXIGENO MEDICINAL).
-                del_dgh = cruzar_por_principio_desc(cruces, fkey, srv.get("descripcion", ""))
             if del_dgh:
+                _k = (fkey, del_dgh)
+                pendiente[_k] = pendiente.get(_k, 0.0) - (a_numero(srv["valor_glosado"]) or 0.0)
                 if del_dgh != cod_portal:
                     por_respaldo += 1
                 slnserpro = del_dgh
             else:
-                motivo = "no está en DGH"
+                completado = _completar_de_la_factura(
+                    cruces,
+                    fkey,
+                    srv,
+                    acum_cod,
+                    acum_fac,
+                    usos_completar,
+                    reserva_copago,
+                    valor_entidad,
+                )
+                if completado:
+                    slnserpro = completado[0]
+                elif (cruces.get("lineas") or {}).get(fkey):
+                    motivo = MOTIVO_NO_ESTA_SIN_CUPO
+                elif fkey in (cruces.get("facturas") or ()):
+                    motivo = MOTIVO_SOLO_NO_ACEPTADOS
+                else:
+                    motivo = MOTIVO_NO_ESTA
 
         # --- Guardián de valor/saldo ---
         # DGH no acepta objetar más que el valor del servicio ni más que el
         # saldo de la cuenta. Se CAPA la objeción a lo que quede disponible
         # (para no perder la objeción entera) y se reporta el ajuste. Si ya
-        # no queda cupo, se manda a NO_CRUZADOS.
+        # no queda cupo, se manda a NO_INCLUIDOS.
         # CON base DGH el tope es el de DGH; SIN base DGH se usa el del propio
         # detalle de COOSALUD (topes_portal), que ya ataja el error del COPAGO.
         if motivo is None:
             valobj = a_numero(srv["valor_glosado"])
             if valobj is not None:
-                if cruces is not None:
-                    lim_cod = cruces["valor"].get((fkey, slnserpro))
-                    lim_sal = cruces["saldo"].get(fkey)
-                else:
-                    lim_cod = topes_portal.get((fkey, cod_portal))
-                    lim_sal = None
-                cupo = float("inf")
-                if lim_cod is not None:
-                    cupo = min(cupo, lim_cod - acum_cod.get((fkey, slnserpro), 0.0))
-                if lim_sal is not None:
-                    cupo = min(cupo, lim_sal - acum_fac.get(fkey, 0.0))
                 # Copago (cuota moderadora): DGH descuenta el copago del
                 # valor del servicio, así que el máximo objetable de esta
                 # línea es (valor del servicio - copago). La cuota la paga
@@ -1376,12 +2087,132 @@ def generar_objeciones(
                 # servicio". Se capa la línea a lo que DGH sí acepta.
                 vserv = a_numero(srv.get("valor_servicio"))
                 copago = a_numero(srv.get("copago")) or 0.0
+                tope_copago = vserv - copago if vserv is not None and copago > 0.5 else None
+
+                def _cupos(cod: str | None, ve_reserva: bool) -> tuple[float, float]:
+                    """(cupo del código, cupo del saldo de la factura)."""
+                    if cruces is not None:
+                        # El completado y el reubicado ven además el tope de lo
+                        # cobrado a la EPS; lo que cruza directo, como siempre.
+                        lim_cod = (
+                            _valor_renglon(cruces, fkey, cod, valor_entidad)
+                            if ve_reserva
+                            else cruces["valor"].get((fkey, cod))
+                        )
+                        lim_sal = cruces["saldo"].get(fkey)
+                    else:
+                        lim_cod = topes_portal.get((fkey, cod_portal))
+                        lim_sal = None
+                    c_cod = (
+                        float("inf")
+                        if lim_cod is None
+                        else lim_cod - acum_cod.get((fkey, cod), 0.0)
+                    )
+                    if ve_reserva:
+                        c_cod -= reserva_copago.get((fkey, cod), 0.0)
+                    c_sal = float("inf") if lim_sal is None else lim_sal - acum_fac.get(fkey, 0.0)
+                    return c_cod, c_sal
+
+                cupo_cod, cupo_sal = _cupos(slnserpro, bool(completado))
+                cupo = min(cupo_cod, cupo_sal)
                 cupo_por_copago = False
-                if vserv is not None and copago > 0.5:
-                    tope_copago = vserv - copago
-                    if tope_copago < cupo:
-                        cupo = tope_copago
-                        cupo_por_copago = True
+                if tope_copago is not None and tope_copago < cupo:
+                    cupo = tope_copago
+                    cupo_por_copago = True
+                # La glosa entera puede ir a otro renglón del MISMO servicio en
+                # la factura (`_reubicar_en_la_factura`) cuando:
+                # 1) el renglón del cruce no tiene cupo para lo que DGH sí
+                #    aceptaría de la glosa (`objetable`: ni más que el valor
+                #    menos el copago, ni más que el saldo); o
+                # 2) el renglón del cruce no tiene ninguno del valor de la glosa
+                #    y otro del mismo servicio sí. Si el cruce fue EXACTO (el
+                #    código del portal es el SLNSERPRO), manda la regla 6
+                #    —«nombre exacto y único manda, aunque el valor difiera»— y
+                #    la glosa se queda, salvo que ese renglón no alcance para
+                #    todas las glosas que cruzan con él (HUS377597: 903859 de
+                #    $47.967 y 19792G de $47.785, dos glosas del 903859).
+                objetable = min(
+                    valobj, cupo_sal, tope_copago if tope_copago is not None else float("inf")
+                )
+                copago_propio = (
+                    (min(copago, vserv) if vserv is not None else copago) if copago > 0.5 else 0.0
+                )
+                if cruces is not None and del_dgh and objetable > 0.5:
+                    no_cabe = objetable > cupo_cod + 0.5
+                    sin_valor = not _tiene_renglon_de(cruces, fkey, slnserpro, valobj)
+                    # 20055559-01 y 20055559-1 son el mismo código (sufijo
+                    # sin ceros), igual que en el cruce.
+                    exacto = _cod_sufijo_norm(del_dgh) == _cod_sufijo_norm(cod_portal)
+                    disputado = cupo_cod + 0.5 < objetable + max(
+                        pendiente.get((fkey, slnserpro), 0.0), 0.0
+                    )
+                    otro = None
+                    if (
+                        sin_valor
+                        and not no_cabe
+                        and objetable + 0.5 >= valobj
+                        and (not exacto or disputado)
+                    ):
+                        otro = _reubicar_en_la_factura(
+                            cruces,
+                            fkey,
+                            slnserpro,
+                            cod_portal,
+                            valobj,
+                            acum_cod,
+                            reserva_copago,
+                            pendiente,
+                            exige_mismo_valor=True,
+                            propio=copago_propio,
+                            valor_entidad=valor_entidad,
+                        )
+                    if not otro and no_cabe:
+                        otro = _reubicar_en_la_factura(
+                            cruces,
+                            fkey,
+                            slnserpro,
+                            cod_portal,
+                            objetable,
+                            acum_cod,
+                            reserva_copago,
+                            pendiente,
+                            propio=copago_propio,
+                            valor_entidad=valor_entidad,
+                        )
+                    if otro:
+                        if no_cabe and sin_valor:
+                            por = (
+                                "al renglón del cruce no le cabía completa y no tiene "
+                                "ninguno de ese valor"
+                            )
+                        elif no_cabe:
+                            por = "al renglón del cruce no le cabía completa"
+                        elif exacto:
+                            por = (
+                                "el renglón del cruce no alcanza para todas las glosas "
+                                "que cruzan con él, y esta tiene el valor de otro"
+                            )
+                        else:
+                            por = "el renglón del cruce no tiene ninguno de ese valor (sí le cabía)"
+                        otro = (otro[0], f"{por}; {otro[1]}")
+                    if otro:
+                        reubicado = (slnserpro, max(cupo_cod, 0.0), otro[0], otro[1])
+                        # Su copago (reservado de entrada en el renglón del
+                        # cruce) se va con ella al renglón nuevo. Allí ve el
+                        # copago reservado de todos, el suyo incluido: lo que se
+                        # objete más el copago no puede pasar del valor bruto.
+                        if copago_propio > 0.5:
+                            _k0, _k1 = (fkey, slnserpro), (fkey, otro[0])
+                            reserva_copago[_k0] = max(
+                                reserva_copago.get(_k0, 0.0) - copago_propio, 0.0
+                            )
+                            reserva_copago[_k1] = reserva_copago.get(_k1, 0.0) + copago_propio
+                        slnserpro = otro[0]
+                        cupo_cod, cupo_sal = _cupos(slnserpro, True)
+                        cupo = min(cupo_cod, cupo_sal)
+                        if tope_copago is not None and tope_copago < cupo:
+                            cupo = tope_copago
+                            cupo_por_copago = True
                 if cupo <= 0.5:
                     if cupo_por_copago:
                         # El copago se comió el servicio entero: esa plata la
@@ -1389,12 +2220,16 @@ def generar_objeciones(
                         # ni que cargar a mano — antes decía "ya cubierto por
                         # otras glosas" y mandaba al auditor a buscar glosas
                         # que no existían (caso de los electrodos del 15-09).
+                        motivo = MOTIVO_COPAGO
+                    elif cupo_sal <= cupo_cod:
+                        lim_sal = cruces["saldo"].get(fkey) if cruces is not None else None
                         motivo = (
-                            "sin cupo: el COPAGO (cuota moderadora) cubre todo el servicio "
-                            "— esa parte la paga el paciente, no la EPS"
+                            MOTIVO_SALDO_CERO
+                            if lim_sal is not None and lim_sal <= 0.5
+                            else MOTIVO_SALDO
                         )
                     else:
-                        motivo = "sin cupo en DGH (servicio o saldo ya cubierto por otras glosas)"
+                        motivo = MOTIVO_SERVICIO
                 elif valobj > cupo + 0.5:
                     # Capar al máximo que DGH acepta y registrar el ajuste.
                     capado = int(round(cupo))
@@ -1418,8 +2253,54 @@ def generar_objeciones(
                     )
                     valor_final = capado
                     valobj = float(capado)
-                acum_cod[(fkey, slnserpro)] = acum_cod.get((fkey, slnserpro), 0.0) + (valobj or 0.0)
-                acum_fac[fkey] = acum_fac.get(fkey, 0.0) + (valobj or 0.0)
+                # Solo consume cupo lo que de verdad entra al OBJECIONES: lo
+                # que queda por fuera no le puede quitar el saldo de la factura
+                # a los servicios que vienen detrás.
+                if motivo is None or (not excluir_no_cruzados and not completado):
+                    acum_cod[(fkey, slnserpro)] = acum_cod.get((fkey, slnserpro), 0.0) + valobj
+                    acum_fac[fkey] = acum_fac.get(fkey, 0.0) + valobj
+
+        if completado:
+            if motivo is None:
+                # El uso se cuenta solo si el completado SÍ quedó en el archivo.
+                usos_completar[(fkey, slnserpro)] = usos_completar.get((fkey, slnserpro), 0) + 1
+                if completados is not None:
+                    completados.append(
+                        [
+                            factura_dgh(fact),
+                            srv["id_detalle"],
+                            srv["codigo_servicio"],
+                            srv.get("descripcion", ""),
+                            srv["valor_glosado"],
+                            valor_final,
+                            slnserpro,
+                            completado[1],
+                            completado[2],
+                            srv["observacion"][:90],
+                        ]
+                    )
+            else:
+                # No cupo: queda con el código del portal, igual que en
+                # NO_INCLUIDOS (con --incluir-no-cruzados entra así, a la vista).
+                slnserpro = cod_portal or None
+
+        if reubicado and motivo is None and reubicados is not None:
+            reubicados.append(
+                [
+                    factura_dgh(fact),
+                    srv["id_detalle"],
+                    srv["codigo_servicio"],
+                    srv.get("descripcion", ""),
+                    srv["valor_glosado"],
+                    valor_final,
+                    reubicado[0],
+                    int(round(reubicado[1])),
+                    slnserpro,
+                    ((cruces or {}).get("lineas") or {}).get(fkey, {}).get(slnserpro, ""),
+                    reubicado[3],
+                    srv["observacion"][:90],
+                ]
+            )
 
         if motivo:
             no_cruzados.append(
@@ -1435,14 +2316,19 @@ def generar_objeciones(
             )
             if excluir_no_cruzados:
                 # No se agrega al OBJECIONES (DGH lo marcaría con error).
-                excluidos += 1
+                if es_motivo_no_esta(motivo):
+                    excluidos_no_esta += 1
+                else:
+                    excluidos_sin_cupo += 1
                 continue
 
         # El consecutivo solo avanza para las filas que SÍ quedan en el archivo,
-        # para no dejar huecos cuando se excluyen los no cruzados.
-        if fact != factura_actual:
+        # para no dejar huecos cuando se excluyen los no cruzados. Se compara
+        # la factura normalizada (HUS347159 = HUS0000347159): es la misma clave
+        # con la que se agruparon arriba.
+        if fkey != factura_actual:
             consecutivo += 1
-            factura_actual = fact
+            factura_actual = fkey
 
         filas.append(
             [
@@ -1490,11 +2376,19 @@ def generar_objeciones(
             "  %d servicios tomaron el código DGH por respaldo (sufijo/base/descripción).",
             por_respaldo,
         )
-    if excluidos:
+    if excluidos_no_esta or excluidos_sin_cupo:
         logger.info(
-            "  %d servicios NO están en DGH: se dejaron FUERA del OBJECIONES "
-            "(quedan en la hoja NO_CRUZADOS).",
-            excluidos,
+            "  %d servicios quedaron FUERA del OBJECIONES (hoja NO_INCLUIDOS del REVISAR): "
+            "%d no están en DGH · %d sin cupo (saldo $0, copago o servicio ya cubierto).",
+            excluidos_no_esta + excluidos_sin_cupo,
+            excluidos_no_esta,
+            excluidos_sin_cupo,
+        )
+    if not excluir_no_cruzados and no_cruzados:
+        logger.warning(
+            "  OJO: %d servicios que DGH no acepta van DENTRO del OBJECIONES "
+            "(--incluir-no-cruzados): DGH los va a rechazar. Están en la hoja NO_INCLUIDOS.",
+            len(no_cruzados),
         )
     if ajustados:
         logger.info(
@@ -1529,7 +2423,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--fecha",
         required=True,
-        help="Fecha del día que se revisa, DD/MM/AAAA (ej: 04/07/2026). Va en CDFECDOC y CROFECOBJ.",
+        help=(
+            "Fecha del día que se revisa, DD/MM/AAAA (ej: 04/07/2026). Va en CDFECDOC y "
+            "CROFECOBJ. La extemporaneidad NO se cuenta hasta esta fecha sino hasta la "
+            "fecha_glosa de cada glosa del portal."
+        ),
     )
     p.add_argument(
         "--servicios",
@@ -1539,8 +2437,31 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--incluir-no-cruzados",
         action="store_true",
-        help="Deja en el OBJECIONES los servicios que DGH no tiene (marcarán error). "
-        "Por defecto se dejan FUERA (solo en la hoja NO_CRUZADOS) para que el cargue pase.",
+        help="Deja DENTRO del OBJECIONES, con el código del portal, lo que DGH no acepta "
+        "(marcará error y rompe la regla 3). Por defecto, con la base DGH, el servicio que "
+        "DGH no tiene se COMPLETA con un renglón de su misma factura (hoja COMPLETADOS) y "
+        "solo queda FUERA (hoja NO_INCLUIDOS) lo que no tiene de dónde salir: factura que "
+        "no viene en la base, o sin cupo en ningún renglón.",
+    )
+    p.add_argument(
+        "--rechazados",
+        action="append",
+        default=None,
+        metavar="ERRORES.xlsx",
+        help="Archivo de errores que devolvió DGH al cargar el OBJECIONES (repetible). "
+        "Los servicios que DGH contestó «la cuenta por cobrar no tiene asociado el "
+        "servicio» no se vuelven a escribir en esa factura: su glosa se completa con otro "
+        "renglón de la misma factura (regla 3) y queda en el REVISAR. Se vuelve a generar "
+        "el archivo COMPLETO, como pide la regla del área.",
+    )
+    p.add_argument(
+        "--glosas-y-devoluciones",
+        default=None,
+        metavar="XLSX",
+        help="La hoja de control de Cartera (GLOSAS_Y_DEVOLUCIONES_<fecha>.xlsx): su FECHA "
+        "RADICACION (la del hospital) y sus DIAS RADICACION VS RECEPCION MANDAN para la "
+        "extemporaneidad de las respuestas (CO-04, 13-10-2026). Sin ella se cuenta con la "
+        "radicación del portal VCO, que en las facturas viejas o devueltas es la del cargue.",
     )
     p.add_argument(
         "--omitir-facturas",
@@ -1591,6 +2512,32 @@ def main(argv: list[str] | None = None) -> int:
             "Se omitirán del OBJECIONES %d facturas ya objetadas en DGH (%s).",
             len(omitidas),
             p_omit.name,
+        )
+
+    # La hoja de control de Cartera manda en la extemporaneidad (CO-04).
+    control: dict[str, tuple[object, int | None]] = {}
+    if args.glosas_y_devoluciones:
+        p_ctl = Path(args.glosas_y_devoluciones)
+        if not p_ctl.is_file():
+            logger.error("ERROR: no existe el archivo de --glosas-y-devoluciones: %s", p_ctl)
+            return 1
+        control = leer_hoja_control(p_ctl)
+        if not control:
+            logger.error("ERROR: %s no trae FACTURA y FECHA RADICACION.", p_ctl.name)
+            return 1
+        logger.info(
+            "Hoja de Cartera %s: %d facturas, %d pasan de %d días hábiles de la radicación a "
+            "la recepción (esa cuenta manda en la extemporaneidad).",
+            p_ctl.name,
+            len(control),
+            sum(1 for _, d in control.values() if d is not None and d > DIAS_HABILES_EPS),
+            DIAS_HABILES_EPS,
+        )
+    else:
+        logger.warning(
+            "OJO: sin --glosas-y-devoluciones la extemporaneidad se cuenta con la radicación "
+            "del portal VCO, que en las facturas viejas o devueltas es la del cargue en VCO "
+            "(el 09-10 eso dejó en RE9901 lo que era RE9502). Pida la hoja de Cartera."
         )
 
     lotes = descubrir_lotes(carpeta)
@@ -1692,8 +2639,37 @@ def main(argv: list[str] | None = None) -> int:
             facturas_trabajadas = {
                 norm_factura(s["factura"]) for d in datos.values() for s in d["glosados"]
             }
+            rechazados: set[tuple[str, str]] = set()
+            for r_err in args.rechazados or []:
+                p_err = Path(r_err.strip().strip('"'))
+                if not p_err.is_file():
+                    raise ValueError(f"No existe el archivo de errores de DGH: {p_err}")
+                otros_errores: list[str] = []
+                de_este = leer_rechazados_dgh([p_err], otros_errores)
+                logger.info(
+                    "Errores de DGH (%s): %d servicio(s) que la cuenta no tiene.",
+                    p_err.name,
+                    len(de_este),
+                )
+                if not de_este:
+                    logger.warning(
+                        "  OJO: %s no trae ningún «la cuenta por cobrar no tiene asociado el "
+                        "servicio». ¿Es el archivo de errores que devolvió DGH?",
+                        p_err.name,
+                    )
+                if otros_errores:
+                    logger.warning(
+                        "  OJO: %s trae además %d error(es) de DGH de otro tipo, que esta "
+                        "opción no corrige (valor, factura ya objetada...). Ejemplo: %s",
+                        p_err.name,
+                        len(otros_errores),
+                        otros_errores[0][:200],
+                    )
+                rechazados |= de_este
             try:
-                f_serv, cruces = cargar_base_dgh(Path(args.servicios), facturas_trabajadas)
+                f_serv, cruces = cargar_base_dgh(
+                    Path(args.servicios), facturas_trabajadas, rechazados
+                )
                 base_ok = True
             except ValueError as exc:
                 logger.warning(
@@ -1707,7 +2683,7 @@ def main(argv: list[str] | None = None) -> int:
         # Cada lote queda en CONSOLIDADOS\LOTE XX\ con su propio OBJECIONES
         # (máx 300 facturas, que es lo que soporta el cargue de DGH). El
         # consecutivo CDCONSEC arranca en 1 dentro de cada archivo.
-        resumen: list[tuple[str, int, int, int, int]] = []
+        resumen: list[dict] = []
         for nombre, d in datos.items():
             salida_lote = salida / nombre if nombre else salida
             salida_lote.mkdir(parents=True, exist_ok=True)
@@ -1726,15 +2702,63 @@ def main(argv: list[str] | None = None) -> int:
                         "  %d facturas omitidas (ya objetadas en DGH, no van al OBJECIONES).",
                         quitadas,
                     )
+            completados: list[list] = []
+            reubicados: list[list] = []
             f_obj, no_cruzados, ajustados = generar_objeciones(
-                glosados_lote, fecha, cruces, excluir_no_cruzados=not args.incluir_no_cruzados
+                glosados_lote,
+                fecha,
+                cruces,
+                excluir_no_cruzados=not args.incluir_no_cruzados,
+                completados=completados,
+                reubicados=reubicados,
+                portal=servicios_del_portal(d["h_det"], d["f_det"]),
             )
+            if completados:
+                logger.warning(
+                    "  %d servicios que DGH no tiene en su factura se COMPLETARON con otro "
+                    "renglón de DGH de esa misma factura (regla 3): van en el OBJECIONES y "
+                    "en la hoja COMPLETADOS del archivo REVISAR, para confirmarlos.",
+                    len(completados),
+                )
+            if reubicados:
+                logger.warning(
+                    "  %d glosas pasaron ENTERAS a otro renglón del mismo servicio en su "
+                    "factura (al renglón del cruce no le cabían, o no tenía ninguno de ese "
+                    "valor y el otro sí): van en el OBJECIONES y en la hoja REUBICADOS del "
+                    "archivo REVISAR, para confirmarlas.",
+                    len(reubicados),
+                )
+            raros_lote = codigos_con_caracteres_raros(f_obj, cruces)
+            facturas_lote = {norm_factura(s_["factura"]) for s_ in glosados_lote}
+            no_aceptados_lote = [
+                [factura_dgh(f_), c_, porque_]
+                for (f_, c_), porque_ in sorted(((cruces or {}).get("no_aceptados") or {}).items())
+                if f_ in facturas_lote
+            ]
+            if raros_lote:
+                logger.warning(
+                    "  OJO: %d código(s) del OBJECIONES vienen en la base DGH con espacios o "
+                    "caracteres raros (%s). Se escribieron limpios: mírelos en DGH antes de "
+                    "subir (hoja CODIGO_CON_ESPACIOS del REVISAR).",
+                    len(raros_lote),
+                    " · ".join(f"{r[0]} {r[1]}" for r in raros_lote[:5]),
+                )
             n_facturas_obj = int(f_obj[-1][0]) if f_obj else 0
             logger.info("  %d filas de objeciones · %d facturas", len(f_obj), n_facturas_obj)
+            n_no_esta = sum(1 for r in no_cruzados if es_motivo_no_esta(r[5]))
+            n_no_aceptados = sum(1 for r in no_cruzados if r[5] == MOTIVO_SOLO_NO_ACEPTADOS)
+            n_sin_cupo = len(no_cruzados) - n_no_esta - n_no_aceptados
             if no_cruzados:
                 logger.warning(
-                    "  %d servicios NO cruzaron con la base DGH (van al archivo REVISAR)",
+                    "  %d servicios en la hoja NO_INCLUIDOS del archivo REVISAR: %d no están "
+                    "en DGH · %d sin cupo (saldo $0, copago o servicio ya cubierto)%s%s",
                     len(no_cruzados),
+                    n_no_esta,
+                    n_sin_cupo,
+                    f" · {n_no_aceptados} de facturas cuyos servicios DGH no acepta"
+                    if n_no_aceptados
+                    else "",
+                    "" if args.incluir_no_cruzados else ". NO van en el OBJECIONES.",
                 )
 
             logger.info("  Escribiendo en %s ...", salida_lote)
@@ -1766,7 +2790,7 @@ def main(argv: list[str] | None = None) -> int:
             # área para TODAS las glosas del lote (RE9502 extemporánea / RE9901
             # a tiempo con el texto según tipo de glosa).
             h_rta, f_rta, res_rta = generar_respuestas_glosas(
-                d["h_glosas"], d["f_glosas"], d["h_fact"], d["f_fact"], fecha
+                d["h_glosas"], d["f_glosas"], d["h_fact"], d["f_fact"], fecha, control
             )
             formatos_rta: list[str | None] = [None] * len(h_rta)
             for col_fecha in ("FECHA RADICACION", "FECHA GLOSA", "FECHA DE VENCIMIENTO"):
@@ -1790,6 +2814,34 @@ def main(argv: list[str] | None = None) -> int:
                 res_rta["extemporaneas"],
                 COD_RTA_EXTEMPORANEA,
             )
+            if res_rta["sin_fecha_glosa"]:
+                logger.warning(
+                    "  OJO: los archivos de glosas no traen la columna fecha_glosa: para "
+                    "%d glosa(s) se contó hasta el --fecha (%s). Revisar que esa sea la "
+                    "fecha de la glosa.",
+                    res_rta["sin_fecha_glosa"],
+                    fecha.strftime("%d/%m/%Y") if hasattr(fecha, "strftime") else fecha,
+                )
+            if res_rta["fecha_glosa_ilegible"]:
+                ilegibles = res_rta["fecha_glosa_ilegible"]
+                facts_ileg = list(dict.fromkeys(f for f, _i, _c in ilegibles))
+                celdas = list(
+                    dict.fromkeys(
+                        "(vacía)" if not norm_texto(c) else repr(c) for _f, _i, c in ilegibles
+                    )
+                )
+                logger.warning(
+                    "  OJO: %d glosa(s) con la fecha_glosa vacía o que no se pudo leer, en "
+                    "%d factura(s): %s. Se contestaron de fondo (%s y el texto de su tipo), "
+                    "NO como extemporáneas: sin fecha no se puede afirmar. En el consolidado "
+                    "de respuestas van con EXTEMPORANEA = SIN FECHA. Revisar si alguna lo era. "
+                    "Lo que traía la celda: %s",
+                    len(ilegibles),
+                    len(facts_ileg),
+                    ", ".join(facts_ileg[:10]) + (" …" if len(facts_ileg) > 10 else ""),
+                    COD_RTA_NORMAL,
+                    ", ".join(celdas[:5]),
+                )
             if res_rta["sin_radicacion"]:
                 logger.warning(
                     "  OJO: %d factura(s) sin fecha de radicación (la respuesta queda "
@@ -1839,7 +2891,14 @@ def main(argv: list[str] | None = None) -> int:
 
             # Lo que quedó fuera / ajustado va a un archivo APARTE (no se sube
             # a DGH), solo para tu control. El OBJECIONES no lo lleva.
-            if no_cruzados or ajustados:
+            if (
+                no_cruzados
+                or ajustados
+                or completados
+                or reubicados
+                or raros_lote
+                or no_aceptados_lote
+            ):
                 wb_rev = openpyxl.Workbook()
                 ws_nc = wb_rev.active
                 ws_nc.title = "NO_INCLUIDOS"
@@ -1871,10 +2930,115 @@ def main(argv: list[str] | None = None) -> int:
                         ],
                         ajustados,
                     )
+                if completados:
+                    ws_co = wb_rev.create_sheet("COMPLETADOS")
+                    escribir_hoja(
+                        ws_co,
+                        [
+                            "factura",
+                            "id_detalle",
+                            "codigo_portal",
+                            "descripcion_portal",
+                            "valor_glosado_portal",
+                            "valor_objetado",
+                            "SLNSERPRO (renglón DGH elegido)",
+                            "descripcion DGH",
+                            "por qué ese renglón",
+                            "observacion (inicio)",
+                        ],
+                        completados,
+                    )
+                if reubicados:
+                    ws_re = wb_rev.create_sheet("REUBICADOS")
+                    escribir_hoja(
+                        ws_re,
+                        [
+                            "factura",
+                            "id_detalle",
+                            "codigo_portal",
+                            "descripcion_portal",
+                            "valor_glosado_portal",
+                            "valor_objetado",
+                            "SLNSERPRO que dio el cruce",
+                            "cupo que le quedaba",
+                            "SLNSERPRO (renglón DGH donde va)",
+                            "descripcion DGH",
+                            "por qué ese renglón",
+                            "observacion (inicio)",
+                        ],
+                        reubicados,
+                    )
+                if raros_lote:
+                    ws_ra = wb_rev.create_sheet("CODIGO_CON_ESPACIOS")
+                    escribir_hoja(
+                        ws_ra,
+                        [
+                            "factura",
+                            "SLNSERPRO escrito (limpio)",
+                            "cómo viene en la base DGH",
+                            "renglones del OBJECIONES",
+                            "valor objetado",
+                            "qué hacer",
+                        ],
+                        [
+                            r
+                            + [
+                                "Un espacio común al final no molesta a DGH. Si DGH contesta "
+                                "que la cuenta no tiene ese servicio, vuelva a correr con "
+                                "--rechazados y el archivo de errores."
+                            ]
+                            for r in raros_lote
+                        ],
+                    )
+                if no_aceptados_lote:
+                    ws_na = wb_rev.create_sheet("NO_ACEPTADOS_DGH")
+                    escribir_hoja(
+                        ws_na,
+                        ["factura", "código de la base que NO se usó", "por qué"],
+                        no_aceptados_lote,
+                    )
                 wb_rev.save(salida_lote / f"REVISAR (no van en el cargue){sufijo}.xlsx")
 
+            # El OBJECIONES TERMINADO se revisa contra las reglas fijas (CLAUDE.md)
+            # y la base DGH, leyendo el archivo que quedó en disco.
+            verificacion = None
+            if base_ok:
+                # Import aquí: el verificador toma de este módulo el formato de
+                # las 16 columnas (una sola definición). Si no lo copiaron junto
+                # al bot, se avisa y se sigue: los archivos ya están escritos.
+                try:
+                    import verificar_objeciones_dgh
+                except ImportError:
+                    verificar_objeciones_dgh = None
+                    logger.error(
+                        "  NO SE VERIFICÓ el OBJECIONES: falta verificar_objeciones_dgh.py "
+                        "en la misma carpeta que este bot. Cópielo y vuelva a correr antes "
+                        "de subir."
+                    )
+                if verificar_objeciones_dgh is not None:
+                    verificacion = verificar_objeciones_dgh.verificar(
+                        salida_lote / f"OBJECIONES{sufijo}.xlsx",
+                        verificar_objeciones_dgh.indice_desde_cruces(cruces),
+                    )
+                    for linea in verificacion.lineas():
+                        (logger.info if verificacion.verde else logger.error)("  %s", linea)
+
             resumen.append(
-                (nombre, len(f_obj), n_facturas_obj, len(no_cruzados), len(d["f_glosas"]))
+                {
+                    "nombre": nombre,
+                    "filas": len(f_obj),
+                    "facturas": n_facturas_obj,
+                    "glosas": len(d["f_glosas"]),
+                    "no_esta": n_no_esta,
+                    "sin_cupo": n_sin_cupo,
+                    "solo_no_aceptados": n_no_aceptados,
+                    "completados": len(completados),
+                    "reubicados": len(reubicados),
+                    "ajustados": len(ajustados),
+                    "raros": len(raros_lote),
+                    "no_aceptados": len(no_aceptados_lote),
+                    "verificacion": verificacion,
+                }
             )
 
     except ValueError as exc:
@@ -1884,18 +3048,65 @@ def main(argv: list[str] | None = None) -> int:
     logger.info("\n===== LISTO =====")
     if not base_ok and args.servicios:
         logger.info("  (SIN base DGH: SLNSERPRO salió del codigo_servicio del detalle)")
-    for nombre, n_obj, n_fact_obj, n_nc, n_glosas in resumen:
+    for r in resumen:
+        nombre = r["nombre"]
         etiqueta = f"{nombre}\\OBJECIONES {nombre}.xlsx" if nombre else "OBJECIONES.xlsx"
         logger.info(
-            "  %-38s %d filas · %d facturas · %d glosas%s",
+            "  %-38s %d filas · %d facturas · %d glosas",
             etiqueta,
-            n_obj,
-            n_fact_obj,
-            n_glosas,
-            f" · {n_nc} sin cruce DGH" if n_nc else "",
+            r["filas"],
+            r["facturas"],
+            r["glosas"],
         )
-    total_obj = sum(r[1] for r in resumen)
-    total_fact = sum(r[2] for r in resumen)
+        detalle = []
+        if r["no_esta"]:
+            detalle.append(f"{r['no_esta']} fuera porque no están en DGH")
+        if r["sin_cupo"]:
+            detalle.append(f"{r['sin_cupo']} fuera por falta de cupo")
+        if r.get("solo_no_aceptados"):
+            detalle.append(
+                f"{r['solo_no_aceptados']} fuera porque DGH no acepta ningún servicio de su factura"
+            )
+        if r["completados"]:
+            detalle.append(f"{r['completados']} COMPLETADOS (confirmar)")
+        if r["reubicados"]:
+            detalle.append(f"{r['reubicados']} REUBICADOS (confirmar)")
+        if r["ajustados"]:
+            detalle.append(f"{r['ajustados']} con VALOR_AJUSTADO")
+        if r["raros"]:
+            detalle.append(f"{r['raros']} código(s) con espacios (mirar en DGH)")
+        if r.get("no_aceptados"):
+            detalle.append(f"{r['no_aceptados']} código(s) que DGH no acepta (NO_ACEPTADOS_DGH)")
+        if detalle:
+            logger.info("  %-38s %s", "", " · ".join(detalle))
+        if r["verificacion"] is not None:
+            logger.info("  %-38s %s", "", r["verificacion"].veredicto())
+        elif base_ok:
+            logger.error(
+                "  %-38s NO SE VERIFICÓ: falta verificar_objeciones_dgh.py junto al bot", ""
+            )
+    # CO-04 (13-10-2026): sin la hoja de Cartera las respuestas salen con la
+    # radicación del portal VCO, y así el paquete del 09-10 se contestó en VCO
+    # con RE9901 cuando todo era RE9502. Se repite al final para que no se pase.
+    facturas_paquete = {norm_factura(s["factura"]) for d in datos.values() for s in d["glosados"]}
+    if not control:
+        logger.error(
+            "  OJO: RESPUESTAS SIN LA HOJA DE CARTERA (GLOSAS_Y_DEVOLUCIONES). La "
+            "extemporaneidad se contó con la radicación del portal VCO. NO entregue la "
+            "planilla de VCO así: pida la hoja del día y vuelva a correr con "
+            "--glosas-y-devoluciones (CO-04)."
+        )
+    else:
+        faltan = sorted(facturas_paquete - set(control))
+        if faltan:
+            logger.warning(
+                "  OJO: %d factura(s) del paquete no están en la hoja de Cartera y se "
+                "contaron con la radicación del portal VCO: %s",
+                len(faltan),
+                ", ".join(faltan[:10]) + (" …" if len(faltan) > 10 else ""),
+            )
+    total_obj = sum(r["filas"] for r in resumen)
+    total_fact = sum(r["facturas"] for r in resumen)
     if len(resumen) > 1:
         logger.info(
             "  TOTAL: %d lotes · %d filas · %d facturas (cada OBJECIONES se sube por separado)",

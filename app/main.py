@@ -468,6 +468,9 @@ async def lifespan(app: FastAPI):
         # Pre-auditoría (07-09-2026): devoluciones extra autorizadas por
         # coordinación por encima del tope de 3 (excepción con testigo).
         ("preaud_facturas", "devoluciones_extra", "INTEGER DEFAULT 0"),
+        # Pre-auditoría (13-10-2026): radicar sin factura electrónica,
+        # autorizado por coordinación para una factura puntual (con testigo).
+        ("preaud_facturas", "excepcion_fe", "TEXT"),
     ]
     for tabla, col_name, col_ddl in _ADRES_MISSING_COLUMNS:
         try:
@@ -983,6 +986,20 @@ async def lifespan(app: FastAPI):
 
     # IM F1.3: tabla nueva `lotes_importacion` — la crea Base.metadata
     # .create_all automaticamente si no existe. No requiere ALTER TABLE.
+
+    # 07-10-2026 — el piloto de 1 factura de los lotes de Excel que se suben
+    # desde «Radicar en portales». La tabla `lotes` ya existía sin la columna.
+    try:
+        if _tiene_tabla("lotes") and not _tiene_columna("lotes", "solo_factura"):
+            logger.warning("MIGRACIÓN: Agregando columna 'solo_factura' a lotes")
+            db.execute(text("ALTER TABLE lotes ADD COLUMN solo_factura VARCHAR(60)"))
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN solo_factura: {e}")
 
     # La mesa de conciliación enlaza cada renglón con su glosa del motor,
     # para poder abrir el historial y los comentarios desde la audiencia.
@@ -1876,6 +1893,7 @@ from app.api.routers.auth_router import router as auth_router
 from app.api.routers.glosas import router as glosas_router
 from app.api.routers.glosas_adres import router as glosas_adres_router
 from app.api.routers.automatizaciones import router as automatizaciones_router
+from app.api.routers.herramientas_pdf import router as herramientas_pdf_router
 from app.api.routers.objeciones_dgh import router as objeciones_dgh_router
 from app.api.routers.inteligencia import router as inteligencia_router
 from app.api.routers.bots import router as bots_router
@@ -1924,6 +1942,7 @@ from app.api.routers.sistema import router as sistema_router
 
 from app.api.routers.autopilot import router as autopilot_router
 from app.api.routers.radicacion import router as radicacion_router
+from app.api.routers.informe_radicacion_y import router as informe_radicacion_y_router
 from app.api.routers.pre_auditoria import router as pre_auditoria_router
 from app.api.routers.auditor_forense import router as auditor_forense_router
 from app.api.routers.push import router as push_router
@@ -1951,6 +1970,7 @@ app.include_router(quality_gate_stats_router)  # Ola 1: estado del Quality Gate
 app.include_router(glosas_router)
 app.include_router(glosas_adres_router)  # Paquetes de glosas del ADRES
 app.include_router(automatizaciones_router)
+app.include_router(herramientas_pdf_router)  # 07-10-2026: lo de iLovePDF, en el motor
 app.include_router(objeciones_dgh_router)
 app.include_router(inteligencia_router)
 app.include_router(bots_router)
@@ -1995,6 +2015,7 @@ app.include_router(anomalias_router)
 app.include_router(sistema_router)
 app.include_router(autopilot_router)
 app.include_router(radicacion_router)
+app.include_router(informe_radicacion_y_router)  # 08-10-2026: lo radicado en Y:
 app.include_router(pre_auditoria_router)
 # control_center_router: stub removido
 app.include_router(notificaciones_router)

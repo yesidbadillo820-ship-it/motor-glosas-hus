@@ -94,6 +94,11 @@ def _preparar_entorno(monkeypatch):
 
     monkeypatch.setattr(vd, "detectar_defectos_criticos", lambda *a, **k: [])
     monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
+    # 08-10-2026: el reintento también devuelve la objeción que el escrito no
+    # nombra, y la respuesta de prueba es genérica («SIN APORTAR EVIDENCIA…»).
+    import app.services.lo_que_pide_la_entidad as lpe
+
+    monkeypatch.setattr(lpe, "el_escrito_contesta", lambda *a, **k: True)
 
 
 def _servicio():

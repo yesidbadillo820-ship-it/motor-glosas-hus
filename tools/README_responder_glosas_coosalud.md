@@ -294,6 +294,8 @@ PDX), el bot:
 | `--evidencias <dir>` | Carpeta de los `*_cierre.png`. Default `EVIDENCIA`. |
 | `--reporte <csv>` | CSV de salida. Default `reporte_coosalud.csv`. |
 | `--log <ruta>` | Guarda log adicional al archivo. |
+| `--cerrar-residuales` | Responde las glosas que el portal sigue mostrando SIN RESPUESTA con RE9901 y el texto genérico de pertinencia, y Termina la factura. Funciona con o sin `--excel`. |
+| `--texto-residuales <txt>` | Solo con `--cerrar-residuales`: usa el texto del TXT en vez del genérico (por ejemplo, la respuesta que escribió la médica). Vale para todas las facturas de la corrida: úselo con `--solo`. |
 
 ---
 
@@ -361,6 +363,21 @@ py tools\responder_glosas_coosalud.py ^
   --lista "D:\...\pendientes.txt" ^
   --reporte "D:\...\reporte_calidad_full.csv"
 ```
+
+### Cerrar una factura médica con la respuesta que ya escribió la médica
+
+Cuando la respuesta de pertinencia ya existe (por ejemplo, la que quedó en el
+trámite de DGH) y la factura sigue en la Bolsa con glosas SIN RESPUESTA:
+
+```cmd
+py tools\responder_glosas_coosalud.py --cerrar-residuales --solo HUS545287 ^
+  --texto-residuales "D:\...\RESPUESTA MEDICA HUS0000545287.txt" ^
+  --evidencias "D:\...\CIERRES" --reporte "D:\...\reporte_545287.csv" --con-cabeza
+```
+
+Ojo: responde **todas** las glosas que sigan SIN RESPUESTA con ese texto. No lo
+use en una factura que todavía tenga glosas de SOPORTES o de tarifas sin
+contestar: esas van primero con la planilla (`--excel`) y su PDF.
 
 ### Reanudar lote saltando lo ya hecho
 

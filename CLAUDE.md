@@ -9,6 +9,25 @@ todas las sesiones y todos los chats de Claude Code.
   los archivos de la carpeta **`bitacora/`**, del más nuevo al más viejo. Ahí
   está el resumen de todo lo trabajado, lo que quedó pendiente y lo que sigue.
   En la carpeta está lo más reciente, que todavía no se pasó a `BITACORA.md`.
+- **Antes de preguntarle algo al auditor, lee
+  `docs/DECISIONES_DEL_AUDITOR.md`**: la sección 1 completa, la sección del
+  frente en el que se va a trabajar, la 3 si se tocan OBJECIONES para DGH y
+  los pendientes de ese frente en la sección 7. Ahí están las decisiones que
+  Yesid ya tomó: fechas, rutas reales del PC, nombres de archivo, textos y
+  qué se entrega siempre. **Lo que está ahí no se vuelve a preguntar: se
+  hace.** Si los datos sugieren otra cosa, se avisa en una línea y se aplica
+  lo del registro. Lo pidió Yesid el 09-10-2026: «para que no me ande
+  preguntando la misma chingadera cada vez que suba un trabajo». Claude no
+  guarda memoria de un chat a otro, y lo que se sube a un chat se pierde; lo
+  que debe recordarse va a ese registro.
+- **En ese registro solo entra como decisión lo que dijo Yesid, con su frase y
+  su fecha.** Lo que deduce Claude se marca «lo propuso Claude», o va a la
+  sección 7 (pendiente) hasta que él lo confirme. El 09-10 se anotó como
+  decisión suya una regla inventada: contar la extemporaneidad con la
+  radicación del portal VCO. Con eso, el paquete COOSALUD se contestó en VCO
+  con RE9901, cuando según su hoja de Cartera GLOSAS_Y_DEVOLUCIONES todo era
+  RE9502 (CO-04). Lo pidió el 14-10-2026: «A LA PROXIMA QUE PIDA UN TRABAJO NO
+  SE VUELVA A REPETIR ESTO».
 - **Al TERMINAR la sesión (y al cerrar cada frente):** anota en **TU propio
   archivo** de `bitacora/`, uno por cada tema que se cierre (nunca en el de
   otro chat). Se crea con
@@ -21,6 +40,10 @@ todas las sesiones y todos los chats de Claude Code.
   para ya mismo, no para mañana»—. Lo que se anote ahí es trabajo
   pendiente de hacer, no trabajo aplazado.
   Incluye ese archivo en el commit final (y push).
+  Si en la sesión el auditor tomó una decisión permanente (un valor por
+  defecto, un formato, una ruta, algo que no quiere que se le vuelva a
+  preguntar), anótala también en `docs/DECISIONES_DEL_AUDITOR.md`, en el
+  mismo commit, con fecha y fuente.
 - **No escribas a mano en `BITACORA.md` ni en `CHANGELOG.md`.** Cuando dos
   chats escribían ahí a la vez, en el mismo renglón, GitHub marcaba el PR
   con «Esta rama tiene conflictos». La regla `merge=union` de `.gitattributes`
@@ -194,9 +217,11 @@ incumplieron por vivir sólo en el chat. Los bots que las aplican son
 y `verificar_reglas()` las comprueba **sobre el archivo terminado** en cada
 corrida.
 
-> **Ojo con la regla 3 (ninguna celda vacía):** hoy la implementa
-> `organizar_objeciones_adres_base.py`. Los bots de las demás entidades todavía
-> entregan la celda en blanco cuando el cruce no resuelve. A cada uno se le pone
+> **Ojo con la regla 3 (ninguna celda vacía):** hoy la implementan
+> `organizar_objeciones_adres_base.py` y, desde el 09-10-2026, el consolidado de
+> COOSALUD (`consolidar_coosalud.py`, hoja COMPLETADOS del REVISAR). Los bots de
+> las demás entidades todavía entregan la celda en blanco cuando el cruce no
+> resuelve. A cada uno se le pone
 > cuando llegue su próximo lote, que es cuando hay datos reales contra los
 > cuales comprobarlo — no antes, y no a ciegas.
 

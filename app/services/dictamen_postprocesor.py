@@ -40,6 +40,21 @@ _CIERRE_ANCLA = re.compile(
 # detrás de otra letra abreviada.
 _RE_FIN_ORACION = re.compile(r"(?<!\.\w)\.(?!\w)(?!\s*\d)", re.UNICODE)
 
+# El espacio que de verdad separa dos oraciones (06-10-2026, GL-4966): después
+# de un punto que no es el de una abreviatura con número («ART. 1602», «NO.
+# 12») ni el último de una sigla («E.S.E.», «C.C.»). Las dos redes de citas de
+# abajo partían en cualquier punto seguido de espacio: «…EN EL PRINCIPIO PACTA
+# SUNT SERVANDA (CÓDIGO CIVIL ART. 1602) Y EN LA BUENA FE…» quedaba en dos
+# «oraciones», se borraba la primera por la cita inventada que traía, y el
+# escrito decía «…ADJUNTOS. 1602) Y EN LA BUENA FE CONTRACTUAL…».
+_RE_ENTRE_ORACIONES = re.compile(r"(?<=[.!?])(?<!\.\w\.)\s+(?!\d)")
+
+
+def partir_en_oraciones(texto: str) -> list[str]:
+    """Las oraciones de un texto, partidas solo donde de verdad termina una."""
+    return _RE_ENTRE_ORACIONES.split(texto or "")
+
+
 # discrepancias, se invita a mesa de conciliación..."). Si un marcador
 # aparece ANTES del primer punto de la cola, se corta en el ancla.
 _MARCADORES_CODA = re.compile(
@@ -167,7 +182,7 @@ def quitar_parrafos_con_citas_inventadas(texto: str) -> str:
         return texto
 
     # Split por oraciones (puntos + espacio). Mantiene puntos finales.
-    oraciones = re.split(r"(?<=\.)\s+", texto)
+    oraciones = partir_en_oraciones(texto)
     oraciones_limpias: list[str] = []
     eliminadas = 0
     for o in oraciones:
@@ -296,7 +311,7 @@ def quitar_citas_invalidas_dinamico(texto: str, eps: str | None = None) -> str:
         return False
 
     # Split por oraciones, eliminar las que mencionan alguna cita problemática
-    oraciones = re.split(r"(?<=\.)\s+", texto)
+    oraciones = partir_en_oraciones(texto)
     oraciones_limpias: list[str] = []
     eliminadas = 0
     for o in oraciones:

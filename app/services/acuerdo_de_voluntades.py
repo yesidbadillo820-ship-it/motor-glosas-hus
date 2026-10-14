@@ -94,6 +94,49 @@ def parrafo() -> str:
     return TEXTO
 
 
+# Lo que cierra una cita o un paréntesis: va con su oración, como en
+# `glosa_service._antes_de_la_peticion`.
+_CIERRES_DE_CITA = "”\"»’')]"
+
+
+def con_el_parrafo(argumento: str) -> str:
+    """El argumento con el párrafo del área en su lugar: cerrando la argumentación.
+
+    06-10-2026 (GL-4961 y GL-4962). Se pegaba al final de todo, y el escrito
+    quedaba con dos peticiones —la del motor o la IA y la del área— y con el
+    párrafo después de «COMUNICACIONES: CARTERA@HUS.GOV.CO…». El texto del área
+    termina en su propia petición («Por lo expuesto, se solicita el
+    levantamiento…»), así que va en el lugar de la petición del escrito, y lo
+    que venga después de ella —la mesa de conciliación, los correos— queda
+    después, como cierre.
+
+    La petición se ubica con el mismo ancla y el mismo fin de oración que usa
+    `truncar_despues_de_levantamiento`, que no cortan en «$ 12.300.000», en
+    «E.S.E.» ni en «ART. 57». Si el escrito no trae petición, el párrafo va al
+    final, como antes.
+    """
+    from app.services.dictamen_postprocesor import _CIERRE_ANCLA, _RE_FIN_ORACION
+
+    anclas = list(_CIERRE_ANCLA.finditer(argumento or ""))
+    if not anclas:
+        return (argumento or "").rstrip() + " " + TEXTO
+    ancla = anclas[-1]
+    fines_antes = list(_RE_FIN_ORACION.finditer(argumento, 0, ancla.start()))
+    inicio = fines_antes[-1].end() if fines_antes else 0
+    # 07-10-2026 (repetición de las glosas grabadas, #226, Dispensario). La
+    # oración de antes terminaba en una cita: «…SOAT VIGENTE.” EN ESE ORDEN DE
+    # IDEAS, SE SOLICITA…». El fin de oración es el punto, y la comilla que
+    # cierra la cita se iba con la petición que se cambia: la cita quedaba
+    # abierta y el revisor de citas dejaba de verla. La comilla es de su oración.
+    while inicio < len(argumento) and argumento[inicio] in _CIERRES_DE_CITA:
+        inicio += 1
+    fin_peticion = _RE_FIN_ORACION.search(argumento, ancla.end())
+    fin = fin_peticion.end() if fin_peticion else len(argumento)
+    antes = argumento[:inicio].rstrip()
+    despues = argumento[fin:].strip()
+    return " ".join(p for p in (antes, TEXTO, despues) if p)
+
+
 def sin_la_concesion(argumento: str) -> str:
     """Saca del escrito la frase con la que el motor concedía la premisa.
 
@@ -110,7 +153,10 @@ def sin_la_concesion(argumento: str) -> str:
     """
     if not argumento or not _CONCESION.search(argumento):
         return argumento
-    frases = re.split(r"(?<=[.!?])\s+", argumento)
+    # Solo donde de verdad termina una oración: no en «ART. 1602» (GL-4966).
+    from app.services.dictamen_postprocesor import partir_en_oraciones
+
+    frases = partir_en_oraciones(argumento)
     quedan, quitadas = [], 0
     for f in frases:
         if _CONCESION.search(f) and not _REBATE.search(f) and len(f) < 240:

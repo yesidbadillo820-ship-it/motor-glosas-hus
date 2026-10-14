@@ -77,6 +77,27 @@ _CUADROS_DE_TRABAJO = (
     # revisión del cambio lo encontró dentro de la celda del Excel radicable.
     "el escrito no habla de lo que la entidad pidió",
     "el escrito no habla de lo que la entidad pidio",
+    # 07-10-2026 — el recuadro de soportes cuando no hay expediente le pide al
+    # auditor «antes de radicarlo, anexe la relación real de lo aportado»; el
+    # de cuando el índice se está armando, que espere y vuelva a analizar.
+    # Son para el auditor, no para la entidad.
+    "relación de soportes — por verificar",
+    "relación de soportes — el índice se está reconstruyendo",
+    # 08-10-2026 (revisión del cambio del 07-10). Más recuadros que le hablan
+    # al auditor y llegaban al papel de la entidad. El de la cuenta que
+    # favorece a la entidad, además, le confesaba «el motor no recomienda
+    # defender el 100 %».
+    "la cuenta de la tarifa favorece a la entidad",
+    "cobro doble señalado: lo decide el auditor",
+    "aceptación parcial declarada en el texto de la glosa",
+    "la glosa supera el valor facturado",
+    "la cuenta soat del motor",
+    "esto es una devolución, no una glosa",
+    "no pudieron procesarse automáticamente",
+    "escalado por quality gate",
+    # La nota que acompaña a la relación de soportes cuando el auditor adjuntó
+    # archivos: remite a «el aviso siguiente», que ya no sale.
+    "el aviso siguiente es sobre el expediente",
 )
 _PAT_DIV = re.compile(r"<div\b[^>]*>|</div\s*>", re.IGNORECASE)
 _PAT_DIV_ABRE = re.compile(r"<div\b[^>]*>", re.IGNORECASE)
@@ -111,12 +132,69 @@ def _texto_plano_de(bloque: str) -> str:
     return _PAT_TAG.sub(" ", bloque).lower()
 
 
+def _marcas_del_motor() -> tuple[str, ...]:
+    """Los títulos de los avisos con que el motor frena un escrito.
+
+    07-10-2026. La lista de arriba tenía 9 títulos y el motor pega muchos más
+    avisos («NO RADICAR TODAVÍA», «FALTA LA FECHA DEL SERVICIO…», «COMPLETE LA
+    CUENTA DE TARIFA…», «NO SE IDENTIFICÓ LA ENTIDAD PAGADORA»): llegaban a la
+    celda del Excel radicable que lee la entidad. Ahora se toman de la misma
+    lista con que el motor decide el NO LISTO (`marcas_de_bloqueo`). Van los
+    títulos y no los emojis sueltos: un «⚠» también lo trae el recuadro que
+    lleva adentro el escrito.
+    """
+    try:
+        from app.services.marcas_de_bloqueo import MARCAS_DE_BLOQUEO
+
+        return tuple(m.lower() for m, _ in MARCAS_DE_BLOQUEO)
+    except Exception:  # noqa: BLE001 — sin la lista, los recuadros de siempre
+        return ()
+
+
 def _tiene_marca_de_cuadro(bloque: str) -> bool:
     texto = _texto_plano_de(bloque)
-    return any(marca in texto for marca in _CUADROS_DE_TRABAJO)
+    return any(marca in texto for marca in _CUADROS_DE_TRABAJO + _marcas_del_motor())
+
+
+_EMOJIS_DE_AVISO = ("⛔", "⚠", "🚨")
+
+
+def _sin_renglones_del_motor(html: str) -> str:
+    """Quita los avisos del motor que viajan como texto suelto, sin recuadro.
+
+    El motor pega muchos al final del dictamen, o del escrito, como párrafo de
+    texto plano («\n\n⛔ NO RADICAR TODAVÍA: …», «\n\n⚠ ANTES DE RADICAR,
+    LÉALO COMO EL AUDITOR…» con sus viñetas debajo): no están en un <div>, así
+    que la búsqueda por recuadros no los veía. Se quita el párrafo que empieza
+    con el emoji de un aviso, hasta la primera etiqueta HTML: lo que venga
+    pegado detrás con etiquetas (otro recuadro, el cierre del escrito) se queda
+    y lo resuelven los recuadros. Un párrafo que empieza con una etiqueta no se
+    toca aunque adentro diga «⚠»: el recuadro de los conceptos sin responder
+    va en el mismo renglón que la tabla del dictamen, y quitar el renglón se
+    llevaba el escrito entero.
+    """
+    if not any(e in html for e in _EMOJIS_DE_AVISO):
+        return html
+    parrafos = html.split("\n\n")
+    for i, parrafo in enumerate(parrafos):
+        texto, etiqueta, resto = parrafo.partition("<")
+        if texto.lstrip().startswith(_EMOJIS_DE_AVISO):
+            parrafos[i] = etiqueta + resto
+    return "\n\n".join(p for p in parrafos if p.strip())
+
+
+# 08-10-2026 (revisión del cambio del 07-10). El escrito va en un <div> con
+# «white-space:pre-wrap» (`_generar_dictamen_html` y `multi_codigo`), y ese div
+# NO lleva «argumentación» ni «código glosa»: esas palabras están en el título
+# de afuera. Con las marcas del freno en la lista, un escrito que decía «LA
+# ENTIDAD AFIRMA SIN PROBAR…» (una marca) se borraba entero del papel. Un
+# bloque que trae el escrito nunca se borra completo: se mira adentro.
+_PAT_ESCRITO = re.compile(r"white-space\s*:\s*pre-wrap", re.IGNORECASE)
 
 
 def _contiene_el_escrito(bloque: str) -> bool:
+    if _PAT_ESCRITO.search(bloque):
+        return True
     texto = _texto_plano_de(bloque)
     return any(senal in texto for senal in _SENALES_DEL_ESCRITO)
 
@@ -127,7 +205,10 @@ def quitar_cuadros_de_trabajo(html: str) -> str:
     Se usa en los documentos que SALEN del hospital. En pantalla no: ahi los
     avisos son justamente lo que el auditor necesita ver antes de radicar.
     """
-    if not html or not any(m in html.lower() for m in _CUADROS_DE_TRABAJO):
+    if not html:
+        return html
+    html = _sin_renglones_del_motor(html)
+    if not any(m in html.lower() for m in _CUADROS_DE_TRABAJO + _marcas_del_motor()):
         return html
     partes: list[str] = []
     i, n = 0, len(html)

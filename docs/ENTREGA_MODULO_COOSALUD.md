@@ -133,15 +133,21 @@ del repo tiene su BD, pero este módulo no la usa.)
   - `desc` (por descripción, solo si es inequívoca)
   - **`nom_med`** (factura → {(nombre_medicamento_normalizado, código DGH)}) — se indexa por `cod_med`, funciona con base cruda Y ya-arreglada. *Decisión documentada: primero se puso el guard `if not servicio and cod_med` y no poblaba con bases ya arregladas; se cambió a `if cod_med:`.*
   - `valor` (suma Vr_SERVICIO por (factura, código)) y `saldo` (SALDO_FACT por factura) para el guardián.
+  - `renglones` (Vr_SERVICIO de **cada** renglón por (factura, código)), `codigos_fila` (todos los códigos de las filas de ese código DGH: SERVICIO, CUPS, medicamento) y `raros` (códigos que en la base traen espacios o caracteres raros). *Desde el 09-10-2026: DGH trae muchas veces un medicamento en N renglones, uno por unidad, y la glosa de una unidad nunca es igual a la suma del código.*
 - **`cruzar_codigo(cruces, factura, codigo_portal, descripcion)`** — cruce en niveles, en orden: exacto-servicio → exacto-cualquier-columna → **por NOMBRE de medicamento** → sufijo sin ceros → misma base → (último respaldo, fuera de la función) por descripción. *Por qué existe el nivel por nombre:* dos medicamentos distintos compartían base+cero a la izquierda (portal `20048691-1` = KETAMINA vs `20048691-01` = SALBUTAMOL) y se robaban el código; el nombre único (prefijo bidireccional, mínimo 4 caracteres) los separa — el DGH real de SALBUTAMOL era otra base (`20083667-1`).
 - `_cod_sufijo_norm`, `_cod_base`, `_cruzar_por_nombre_med` — auxiliares de lo anterior.
 
 **Generación de OBJECIONES (`generar_objeciones`)**
-- Formato exacto de la plantilla DGH — 16 columnas: `CDCONSEC` (texto, consecutivo por factura **sin huecos** aunque se excluyan filas), `CDFECDOC`/`CROFECOBJ` (fecha Excel de `--fecha`), `CRNCXC` (`HUS0000nnnnnn`), `CROREFERE`/`CROOBSERV`/`CRNCLAOBJ`/`IDRIPS`/`CTNCENCOS` vacíos, `CROCLAOBJ`=0, `GENUSUARIO4`="999" (texto), `CRNCONOBJ`, `SLNSERPRO`, `CROVALOBJ` (número), `CRDOBSERV` (observación, recortada a 90), `CROTIPOBJ`.
+- Formato exacto de la plantilla DGH — 16 columnas: `CDCONSEC` (texto, consecutivo por factura **sin huecos** aunque se excluyan filas), `CDFECDOC`/`CROFECOBJ` (fecha Excel de `--fecha`), `CRNCXC` (`HUS0000nnnnnn`), `CROREFERE`/`CROOBSERV`/`CRNCLAOBJ`/`IDRIPS`/`CTNCENCOS` vacíos, `CROCLAOBJ`=0, `GENUSUARIO4`="999" (texto), `CRNCONOBJ`, `SLNSERPRO`, `CROVALOBJ` (número), `CRDOBSERV` (la observación completa; el recorte a 90 caracteres es solo en las hojas del REVISAR), `CROTIPOBJ`.
 - **`CRNCONOBJ` — regla de prioridad CL**: si la factura/ítem tiene glosa CL (médica), **CL manda sobre cualquier administrativa sin importar el valor**; entre glosas del mismo tipo gana la de mayor valor; empate conserva la primera. *(Cambio de enfoque documentado: primero era "mayor valor"; el área corrigió: "SI TIENE CL GANA POR ENCIMA DE TODO".)*
 - **`CROTIPOBJ` por FACTURA completa**: solo CL → 1 en todas sus filas; CL + otros → 2 (mixta) en todas; sin CL → 0.
-- **Servicios que no cruzan** → hoja/archivo **REVISAR ("no está en DGH")** y por defecto quedan FUERA del archivo (DGH marcaría error); `--incluir-no-cruzados` los deja.
-- **Guardián de valor/saldo**: DGH no acepta objetar más que el valor del servicio ni más que el saldo de la cuenta. Se acumula lo objetado por (factura, código) y por factura; si la objeción excede el cupo se **CAPA** (no se pierde) y se registra en VALOR_AJUSTADO; si no queda cupo → REVISAR "sin cupo en DGH".
+- **Servicios que DGH no tiene en la factura** (regla 3 de CLAUDE.md, desde el 09-10-2026): con la base DGH se **completan** con un renglón de DGH de esa misma factura (`_completar_de_la_factura`: que le quepa, más palabras en común, mismo valor que **un renglón** de DGH o que el valor unitario del portal, el menos usado, el de más cupo) y quedan en la hoja **COMPLETADOS** del REVISAR para confirmarlos. Solo quedan FUERA, en **NO_INCLUIDOS** («no está en DGH»), los de facturas que no vienen en la base o sin cupo en ningún renglón. `--incluir-no-cruzados` los deja dentro con el código del portal (marcarán error).
+- **Reubicación en el mismo servicio** (`_reubicar_en_la_factura`, desde el 09-10-2026): si el renglón que dio el cruce no tiene cupo para la glosa completa, o no tiene ningún renglón de ese valor y otro del mismo servicio sí, la glosa pasa **entera** a otro renglón de la misma factura que comparta código (SERVICIO, CUPS o medicamento, igual o con el sufijo sin ceros) o, si no hay, la misma base de medicamento. Solo si le cabe completa (lo que DGH aceptaría de la glosa —ni más que valor menos copago, ni más que el saldo— más su propio copago, que se muda con ella), descontando el copago reservado y lo que todavía piden los servicios que cruzan directo con ese renglón. Queda en la hoja **REUBICADOS**. Cuando limitan el copago o el saldo, entra recortada a lo que DGH acepta (regla 5). **Regla 6:** si el cruce fue exacto (el código del portal es el SLNSERPRO, contando `-01` = `-1`), la glosa no se mueve por el valor, salvo que ese renglón no alcance para todas las glosas que cruzan con él. «Otra presentación» vale solo entre medicamentos. *Evidencia: el paquete del 09-10 dejó $3.697.166 sin objetar (31 renglones fuera y 10 recortados) con el renglón del mismo CUPS libre (HUS358506: 881437 y 31126F).*
+- **Guardián de valor/saldo**: DGH no acepta objetar más que el valor del servicio ni más que el saldo de la cuenta. Se acumula lo objetado por (factura, código) y por factura (solo lo que entra al archivo); si la objeción excede el cupo se **CAPA** (no se pierde) y se registra en VALOR_AJUSTADO; si no queda cupo → NO_INCLUIDOS con el motivo: saldo $0, saldo ya cubierto, copago o «servicio ya cubierto por otras glosas».
+- **Copago reservado** (09-10-2026): `Vr_SERVICIO` de DGH es el valor bruto. El copago de cada servicio que cruza se reserva **desde el principio** en su renglón DGH (si se reservaba al llegar a ese servicio, un reubicado o un completado anterior ya se lo había comido). Lo completado y lo reubicado ven el cupo con ese copago descontado, y si una glosa con copago se reubica, su copago se muda con ella.
+- **Códigos que DGH no acepta** (09-10-2026): el `37915AV` + espacio duro (carácter 160) se escribió limpio y DGH rechazó el LOTE 01 con «la cuenta por cobrar no tiene asociado el servicio». Desde entonces el renglón con espacio duro queda **fuera del cruce** (si la factura trae el mismo código limpio, ese sí se usa). Con `--rechazados "<Excel de errores de DGH>"`, lo que DGH dijo que la cuenta no tiene tampoco se vuelve a escribir en esa factura. Sus glosas se completan con otro renglón de la factura (regla 3) y todo queda en la hoja **NO_ACEPTADOS_DGH**. Un espacio **común** al final sí se escribe limpio y solo se avisa en **CODIGO_CON_ESPACIOS**.
+- **Tope de lo que se le cobró a la EPS** (13-10-2026): DGH rechazó el documento 59 del LOTE 01 (HUS0000362378) con «El VALOR OBJECION no puede ser mayor al valor del servicio (1.533.442,00)». La glosa del catéter ($1.587.222) se había completado en el 030226B, cuyo valor unitario en la base es $4.613.232, pero a COOSALUD solo se le cobran $1.533.442 (VR ENT de la factura de DGH), ya objetados por su propia glosa. DGH valida contra VR ENT y la base de DGH no lo trae. Desde entonces `generar_objeciones(..., portal=servicios_del_portal(h_det, f_det))` suma el `valor_total` de **todo** el DETALLE por código DGH (`valor_cobrado_a_la_eps`) y `_valor_renglon` toma el menor entre eso y el valor de la base al completar, al reubicar y en los cupos de esos renglones. Lo que cruza directo con su propio código sigue con el valor de la base, como antes (DGH ya lo aceptó así en el LOTE 01). Si un renglón del portal no trae valor, ese código no se topa (no se adivina). El verificador no ve este tope: solo tiene la base.
+- **Verificación del archivo terminado** (`tools/verificar_objeciones_dgh.py`, 09-10-2026): al final de cada lote, si hay base, se lee el OBJECIONES que quedó en disco y se revisa: 16 columnas y formatos del modelo, CDCONSEC 1..N y uno por factura, reglas 1 a 4, y topes de valor y saldo de DGH. La pantalla dice VERDE o ROJO. A mano: `py tools\verificar_objeciones_dgh.py <OBJECIONES o carpeta> --base <base DGH> --modelo <OBJECIONES.xlsx del auditor> --rechazados <Excel de errores de DGH>`; también da ROJO con un código que DGH no acepta.
 - **Corrección de COPAGO (17/07)**: DGH descuenta la cuota moderadora del valor del servicio; el máximo objetable por línea es `valor_total − valor_cuota_moderadora`. El generador lee ambas columnas del DETALLE y capa automáticamente (contador `capados_copago` + log). *Evidencia que motivó el fix:* 8 errores DGH "El VALOR OBJECION no puede ser mayor al valor del servicio" en HUS517650; la resta cuadró al peso en las 8 (p. ej. 711.889 − 81.872 = 630.017).*
 - Aviso previo de **facturas con copago** (top 5 por valor) al consolidar, porque son la causa típica de errores de valor.
 - Facturas con patrón raro (no HUS) se reportan como malformadas.
@@ -152,7 +158,7 @@ del repo tiene su BD, pero este módulo no la usa.)
 - Produce **CONSOLIDADO RESPUESTAS GLOSAS** por lote: hoja BASE = todas las glosas + columnas `FECHA RADICACION`, `FECHA GLOSA`, `FECHA DE VENCIMIENTO` (+15 hábiles), `DEVOLUCIONES`, `DIA` (hábiles rad→glosa), `EXTEMPORANEA` (SI/NO), `COD RESPUESTA GLOSA`, `COD`, `OBSERVACION RTA GLOSA`; hoja FACTURAS. Regla: DIA>20 → RE9502+texto extemporánea para TODO; a tiempo → RE9901+texto del área según tipo; **CALIDAD a tiempo → código y observación EN BLANCO** (las responden las doctoras — "ESO NO LO PODEMOS SACAR NOSOTROS").
 
 **Por lotes**
-- `descubrir_lotes(carpeta)` agrupa archivos por subcarpeta LOTE de cada categoría; `main()` itera por lote y escribe TODO en `CONSOLIDADOS\LOTE XX\`: `CONSOLIDADO GLOSAS/DETALLE/FACTURAS`, `SERVICIOS FACTURADOS COOSALUD` (base filtrada/arreglada, si `--servicios`), `OBJECIONES LOTE XX`, `REVISAR (no van en el cargue)`, `CONSOLIDADO RESPUESTAS GLOSAS`. *Razón: DGH solo acepta 300 facturas por cargue → un OBJECIONES por lote.*
+- `descubrir_lotes(carpeta)` agrupa archivos por subcarpeta LOTE de cada categoría; `main()` itera por lote y escribe TODO en `CONSOLIDADOS\LOTE XX\`: `CONSOLIDADO GLOSAS/DETALLE/FACTURAS`, `SERVICIOS FACTURADOS COOSALUD` (base filtrada/arreglada, si `--servicios`), `OBJECIONES LOTE XX`, `REVISAR (no van en el cargue)` (hojas NO_INCLUIDOS, VALOR_AJUSTADO, COMPLETADOS, REUBICADOS y CODIGO_CON_ESPACIOS; las de completados, reubicados y valor ajustado SÍ van en el OBJECIONES), `CONSOLIDADO RESPUESTAS GLOSAS`. *Razón: DGH solo acepta 300 facturas por cargue → un OBJECIONES por lote.*
 - `--omitir-facturas archivo.txt` — excluye del OBJECIONES facturas ya objetadas (si van, **DGH rechaza el cargue COMPLETO**). Los consolidados sí las conservan.
 - CLI: `--carpeta` `--fecha DD/MM/AAAA` `--servicios` `--incluir-no-cruzados` `--omitir-facturas` `--salida` `-v`.
 
@@ -170,14 +176,45 @@ TODO-EN-UNO interactivo sin argumentos (doble clic en `HACER TODO COOSALUD.bat`)
 
 ### 3.5 `tools/respuesta_tramites_dgh.py`
 
-- **`cargar_radicaciones(carpeta)`** — factura → fecha_radicacion desde las cabeceras `HUS*.xlsx` de la carpeta FACTURAS del masivo.
-- **`procesar(plantilla, carpeta, fecha_cargue, salida, max_facturas=499, omitir=None)`** — dos pasadas:
-  - **PASADA 1**: por cada fila del export calcula la respuesta. `dias_habiles_entre(radicación, FechaObjecion) > 20` → RE9502 + OBS extemporánea para TODOS los ítems (incluidos CL). A tiempo → RE9901 + `OBS_POR_TIPO[tipo]`; si el tipo no tiene texto (CALIDAD/COBERTURA) o no hay radicación → la factura se marca **incompleta**. `omitir` (ya subidas) se salta contando.
-  - **PASADA 2 — REGLA DE FACTURA COMPLETA**: las facturas incompletas se quitan **ENTERAS** del archivo (no solo el concepto CL) — "se suben después, cuando las doctoras respondan"; su lista queda en TXT `... - FACTURAS PENDIENTES AUDITORIA MEDICA.txt`.
-  - **Partición en LOTES de máx. 499 facturas** (límite del cargue de trámites de DGH ~500), sin partir jamás una factura entre lotes; 1 solo lote → sin sufijo, varios → `LOTE 01, 02…`.
-- Columnas agregadas **exactamente** (`COLS_NUEVAS`): `"FECHA DE CARGUE "`, `"CODIGO RESPUESTA "` (⚠️ **con espacio final**, así lo trae el ejemplo real del área), `"VALOR ACEPTADO"` (=0 siempre: el HUS no acepta), `"OBSERVACION"`. Si la plantilla ya las trae (re-corrida) no se duplican. Formato fecha `DD/MM/YYYY`.
-- Conserva TODAS las columnas base y el **nombre de hoja** del export.
-- CLI: `--plantilla --carpeta --fecha-cargue --salida --omitir-facturas --max-facturas-lote`; sin argumentos pregunta todo (acepta rutas arrastradas). `RESPUESTA TRAMITES DGH.bat`.
+Rehecho el 13-10-2026 (CO-04, CO-25, CO-27, CO-29 del registro de decisiones).
+
+- **Fuentes**:
+  - `cargar_radicaciones_fuentes` y `cargar_glosas_fuentes`: las cabeceras y
+    las glosas del portal, de `--carpeta` (FACTURAS/GLOSAS) y de
+    `--radicaciones` (CONSOLIDADO FACTURAS / RESPUESTAS / GLOSAS).
+  - `consolidar_coosalud.leer_hoja_control`: la hoja de Cartera de
+    `--glosas-y-devoluciones` (FECHA RADICACION y DIAS RADICACION VS
+    RECEPCION), que **manda**.
+- **`respuestas_por_factura`**: calcula la respuesta de cada glosa con
+  `consolidar_coosalud.generar_respuestas_glosas`, la misma función que arma la
+  planilla de VCO, con la hoja de Cartera si la hay.
+- **`respuesta_concepto`**:
+  - cada concepto del export se amarra a sus glosas por la línea
+    «CÓDIGO justificación$valor» de `ListadoConceptos.Observaciones`;
+  - lo que no amarra no es del paquete (`SIN_AMARRE`) y va a
+    NO_VAN_EN_EL_MASIVO;
+  - todas extemporáneas: RE9502 con `obs_extemporanea(días, radicación)`;
+  - extemporáneas mezcladas con a tiempo: en blanco y al REVISAR;
+  - a tiempo: RE9901 con `OBS_POR_TIPO` del tipo del concepto;
+  - CL a tiempo: el texto de `--texto-calidad`, o en blanco y al REVISAR
+    (P-10);
+  - glosa sin fecha: de fondo y al REVISAR.
+- **La factura nunca se saca del archivo** (la «pasada 2» se quitó, CO-29).
+  Las anuladas en DGH, las de `--omitir-facturas` y las que no son del paquete
+  van a la hoja NO_VAN_EN_EL_MASIVO de `… - REVISAR (no se sube).xlsx`.
+- **Lotes de máx. 400 facturas** (`MAX_FACTURAS_LOTE`, CO-27), sin partir una
+  factura.
+- **Columnas agregadas** exactamente (`COLS_NUEVAS`): `"FECHA DE CARGUE "`,
+  `"CODIGO RESPUESTA "` (⚠️ **con espacio final**), `"VALOR ACEPTADO"` (=0) y
+  `"OBSERVACION"`. En una re-corrida se comparan sin el espacio, así que no
+  se duplican. La hoja conserva el nombre del export y las 34 columnas.
+- **Observaciones de más de 32.767 caracteres** (el tope de Excel; el 13-10
+  fueron 1.387): quedan cortadas y se avisa. DGH pega por
+  `ListadoConceptos.Oid`.
+- **CLI**: `--plantilla --carpeta --radicaciones --glosas-y-devoluciones
+  --fecha-cargue --salida --omitir-facturas --max-facturas-lote
+  --texto-calidad`. `RESPUESTA TRAMITES DGH.bat`.
+- **Pruebas**: `tests/test_tools/test_respuesta_tramites_fecha_de_cada_glosa.py`.
 
 ### 3.6 `tools/responder_glosas_coosalud.py` (previo — conocimiento operativo generado aquí)
 
@@ -211,7 +248,7 @@ TODO-EN-UNO interactivo sin argumentos (doble clic en `HACER TODO COOSALUD.bat`)
 4. **Respuesta en portal VCO**: `responder_glosas_coosalud.py` con el CONSOLIDADO RESPUESTAS (masivo unificado si son varios lotes) — en paralelo con listas si el volumen lo pide. Reanudación con `--saltar-csv`. Las que salgan NO_EN_BOLSA se reintentan después (la plataforma da la lista de pendientes).
 5. **Evidencias**: lista de `HUS*_cierre.png` → Word (`CARGUE PLATAFORMA GI-33-XXXX-2026.docx`) → PDF (`GI-33-XXXX-2026.pdf`) → carpeta `GI-33-XXXX-2026` en Z: con subcarpeta `EVIDENCIAS SUBIDAS`.
 6. **Export de trámites de DGH**: pantalla de **SEGUIMIENTO** (hoja `CRRPSEGUIMIENTORECEPCIONOBJECIO`, 34 columnas, con `Oid` de trámite y **`ListadoConceptos.Oid`** por concepto). ⚠️ La cuadrícula **solo exporta lo cargado en pantalla**: bajar el scroll hasta el final o exportar por tandas.
-7. **`RESPUESTA TRAMITES DGH.bat`** → `MASIVO COOSALUD <ddmmaaaa> LOTE 01..NN.xlsx` (≤499/archivo, 34+4 columnas) + TXT de facturas apartadas (CL/CO a tiempo). Se envía por correo al Ing. de sistemas DGH indicando **facturas e ítems totales y por archivo** (plantilla de correo documentada en la conversación).
+7. **`RESPUESTA TRAMITES DGH.bat`** → `MASIVO COOSALUD <ddmmaaaa> LOTE 01..NN.xlsx` (≤400/archivo, 34+4 columnas) + `… - REVISAR (no se sube).xlsx`. Desde el 13-10-2026 lleva la hoja de Cartera GLOSAS_Y_DEVOLUCIONES (`--glosas-y-devoluciones`) para la extemporaneidad. Se envía por correo al Ing. de sistemas DGH indicando **facturas e ítems totales y por archivo** (plantilla de correo documentada en la conversación).
 8. **Bitácora**: actualizar `BITACORA.md` (hecho/pendiente/mañana con fecha).
 
 ### Conocimiento crítico de los formatos DGH (descubierto y validado aquí)
@@ -264,7 +301,7 @@ No se modificó nada de `static/` de la app web.
 | HACER TODO COOSALUD.bat | organiza ZIP + consolida + OBJECIONES por lote | manual, doble clic, interactivo |
 | ORGANIZAR / CONSOLIDAR .bat | cada paso por separado | manual |
 | CORREGIR ERRORES DGH.bat | reintento completo desde el Excel de errores | manual, tras rechazo de DGH |
-| RESPUESTA TRAMITES DGH.bat | archivo de trámites en lotes de 499 | manual, tras export de seguimiento |
+| RESPUESTA TRAMITES DGH.bat | archivo de trámites en lotes de 400 (CO-27) | manual, tras export de seguimiento |
 | responder_glosas_coosalud.py | respuesta masiva en portal + evidencias + reporte | manual; paralelizable en N ventanas con listas disjuntas |
 | evidencias_a_word/pdf | unificación de pantallazos | manual, fin de jornada |
 | auto-instalación openpyxl | pip install si falta | dentro de coosalud_todo.py |
@@ -311,7 +348,7 @@ Ninguna librería nueva en `requirements.txt` del repo. En el equipo del analist
 - **Variables de entorno** (equipo del analista, vía `setx`, nunca en código): `COOSALUD_USER`, `COOSALUD_PASSWORD`.
 - **Sin tokens ni secretos en el repo** (regla de docs/CONTEXTO_COOSALUD.md).
 - **Rutas operativas** (equipo/red del analista): `D:\USUARIO CARTERA\Desktop\CARGUE MASIVO COOSALUD\` (masivo), `D:\USUARIO CARTERA\Desktop\RESPUESTA COOSALUD 1600\{R1..R4}\` (paralelo, EVIDENCIA, reportes), `D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt` (índice factura→carpeta de soportes), `C:\temp-notas\tools\` (bot portal), `Z:\SERVIDOR GLOSAS\...\GI-33-XXXX-2026\` (evidencias oficiales).
-- **Parámetros clave**: 300 (objeciones/lote), 499 (trámites/lote), 20 y 15 días hábiles, fecha de cargue `DD/MM/AAAA`, radicado GI del mes (ej. GI-33-5181-2026 para julio/COOSALUD).
+- **Parámetros clave**: 300 (objeciones/lote), 400 (trámites/lote, CO-27), 20 y 15 días hábiles, fecha de cargue `DD/MM/AAAA`, radicado GI del mes (ej. GI-33-5181-2026 para julio/COOSALUD).
 - CI del repo: `SECRET_KEY` y `DATABASE_URL=sqlite:///./test_ci.db` de prueba, `DISABLE_SCHEDULERS=1`.
 
 ---

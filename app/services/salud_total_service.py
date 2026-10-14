@@ -61,18 +61,21 @@ OBS_EXTEMPORANEA = "ESE HUS RECHAZA LA GLOSA COMO EXTEMPORÁNEA E IMPROCEDENTE. 
 # El texto canonico completo (TEXTO_RATIFICADA, 883 chars) se usa en PDF y
 # UI via _dictamen_ratificada. Aqui se adapta para caber en el campo
 # Observacion IPS del TXT que exige max 500 chars.
-# Mantiene los 4 puntos clave:
+# Mantiene los puntos clave:
 #   1. No acepta la glosa ratificada, mantiene respuesta inicial.
 #   2. Cita normativa (Art. 57 Ley 1438, Art. 23 Dec. 4747, Res. 2284/2023).
 #   3. Solicita mesa de conciliacion.
-#   4. Advierte levantamiento tacito + correo institucional.
+#   4. Correo institucional.
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3): sin «DE NO OBTENERSE
+# RESPUESTA, OPERA EL LEVANTAMIENTO TÁCITO DE LA OBJECIÓN». La nota del silencio
+# positivo en la ratificación se borra: lo decidió Yesid el 09-10 («Borrarla»,
+# MG-07), y en el texto del motor ya se había quitado ese día.
 OBS_RATIFICADA = (
     "ESE HUS NO ACEPTA GLOSA RATIFICADA Y MANTIENE LA RESPUESTA DE LA GLOSA "
     "INICIAL, SUFICIENTEMENTE SUSTENTADA. ART. 57 LEY 1438/2011, ART. 20 DEC. "
     "4747/2007 Y RES. 2284/2023 (MANUAL ÚNICO DE GLOSAS): SE SOLICITA MESA DE "
     "CONCILIACIÓN DE AUDITORÍA MÉDICA/TÉCNICA PARA LLEGAR A UN ACUERDO EN "
-    "TÉRMINOS LEGALES. DE NO OBTENERSE RESPUESTA, OPERA EL LEVANTAMIENTO "
-    "TÁCITO DE LA OBJECIÓN. CONTACTO: CARTERA@HUS.GOV.CO, "
+    "TÉRMINOS LEGALES. CONTACTO: CARTERA@HUS.GOV.CO, "
     "GLOSASYDEVOLUCIONES@HUS.GOV.CO. VENTANILLA: CRA. 33 NO. 28-126 "
     "BUCARAMANGA."
 )

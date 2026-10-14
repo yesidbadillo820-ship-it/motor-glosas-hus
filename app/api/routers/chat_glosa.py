@@ -125,15 +125,22 @@ def _respuesta_rapida(texto: str, glosa: GlosaRecord) -> str:
             "Manual Único (Res. 2284/2023): la EPS tiene 20 días hábiles "
             "para formular la glosa, la IPS 15 días hábiles para responder, "
             "y la EPS 10 días hábiles para pronunciarse sobre la respuesta. "
-            "Pasado ese plazo sin respuesta, opera el silencio favorable al "
-            "prestador (levantamiento tácito)."
+            "Si la EPS no responde en ese plazo, se acude a la conciliación y, "
+            "de ser necesario, a la Superintendencia Nacional de Salud: el "
+            "silencio de la entidad no se toma como aceptación."
         )
+    # 13-10-2026 (batería 9c39ebc3): el chat le decía al auditor que el silencio
+    # de la EPS «levanta» la glosa y que es «una herramienta fuerte para
+    # cobrar». Va contra lo que fijó Yesid: la nota del silencio positivo se
+    # borra de la ratificación (09-10) y la frase del silencio es la de la
+    # conciliación y la Superintendencia (05-10).
     if "silencio" in t:
         return (
-            "El silencio administrativo favorable ocurre cuando la EPS no "
-            "responde en el plazo legal (Art. 57 Ley 1438/2011 y Art. 56 "
-            "para la aceptación tácita de glosa extemporánea). Es una "
-            "herramienta fuerte para cobrar lo facturado."
+            "Si la EPS no responde la respuesta a la glosa en el plazo del "
+            "Art. 57 de la Ley 1438/2011, el HUS no da la glosa por levantada: "
+            "se acude a la conciliación y, de ser necesario, a la "
+            "Superintendencia Nacional de Salud. Así lo fijó el área "
+            "(05-10-2026 y 09-10-2026)."
         )
     return ""
 

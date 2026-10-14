@@ -23,8 +23,14 @@ trae tres bloques, con su título en la fila de arriba, y una columna suelta:
 - **No toca** el bloque FACTURA DGH ni el Excel original (escribe
   `*_AUDITADO.xlsx`).
 - **Colores:** en rojo lo que no cuadra (documento del FEV o del PDE distinto
-  al del JSON, autorizaciones distintas); en amarillo, el JSON con alguna
-  autorización en `null`.
+  al del JSON, el mismo número con otro tipo de documento, autorizaciones
+  distintas); en amarillo, el JSON con alguna autorización en `null`.
+- **`?` en un TIPO:** el documento está, pero el bot no reconoció su tipo. Se
+  mira en el PDF (FUENTES lo dice).
+- **Lo que el bot no supo leer se dice en FUENTES** («en el FEV no se halló
+  el documento del paciente», «en el PDE no se halló ninguna autorización»),
+  y al final la ventana dice cuántos fueron: un número alto quiere decir que
+  hay una forma de factura o de PDE que el bot todavía no conoce.
 - **Hojas nuevas:**
   - **FUENTES:** de qué carpeta y de qué archivo salió cada dato, y lo que no
     cuadra, en palabras;
@@ -33,7 +39,12 @@ trae tres bloques, con su título en la fila de arriba, y una columna suelta:
 - **Prueba primero:** al arrancar pregunta cuántas facturas. Escriba `10`,
   revise ese Excel y después corra todas (Enter). Lo ya leído se guarda en
   `*_cache_lectura.json`: volver a correrlo no relee los PDF, y un corte a la
-  mitad no pierde lo hecho. Ese archivo se puede borrar.
+  mitad no pierde lo hecho. Ese archivo se puede borrar: el bot vuelve a
+  leer todo.
+- **El caché guarda el texto de cada PDF, no lo que el bot concluye de él.**
+  El paciente, las autorizaciones y el SAT se vuelven a sacar del texto en
+  cada corrida, en segundos. Así, si mañana se corrige cómo se lee una
+  factura, no hay que repetir el OCR.
 
 - **Lee varias facturas a la vez:** una por núcleo del PC, sin pasar de 4.
   Los soportes de la radicación están escaneados, y casi todas las páginas
@@ -42,6 +53,68 @@ trae tres bloques, con su título en la fila de arriba, y una columna suelta:
   verdad sobre 24 PDF escaneados: 18,1 s una por una y 6,6 s con tres a la vez.
 - Los avisos de MuPDF «cmsOpenProfileFromMem failed» ya no salen en la ventana.
   Son un perfil de color dañado dentro del PDF y el texto se lee igual.
+- **Memoria:** cuántos PDF lee a la vez depende de los núcleos y de la memoria
+  disponible (700 MB por lector, sacados de lo que se midió en el PC del HUS);
+  la ventana lo dice. La hoja va al OCR en gris y con un tope de 2.500 píxeles
+  por lado: un escaneo que declara la hoja gigante gastaba 1,2 GB por sí solo,
+  y el 06-10 el PC se quedó sin memoria («MemoryError»).
+- **Lo que falla no se guarda:** si el OCR de una hoja falla o un PDF no abre,
+  esa lectura se usa en la corrida, FUENTES lo dice, y la próxima corrida la
+  vuelve a intentar (solo esas).
+- **El Excel que propone al arrancar** es el más reciente junto al `.cmd`,
+  primero el de NUEVA EPS; nunca el `_AUDITADO`.
+
+### Cómo se lee la factura (FEV) del DGH
+
+Se vio por primera vez en la corrida real del 06-10-2026, donde el lector
+anterior (que buscaba «CC 123…») dejó vacío el bloque FEV de las 1.569
+facturas. La factura del DGH escribe al paciente así:
+
+```
+Paciente 63000222                       (con capa de texto: un dato por renglón)
+NOMBRE COMPLETO DEL PACIENTE
+Tipo Subsidiado
+Tipo Doc
+...
+CédulaCiudadanía
+
+Paciente 1098000111 | NOMBRE COMPLETO DEL PACIENTE Tipo Subsidiado   (escaneada, con OCR)
+Tipo Doc CédulaCiudadania Fecha Nac ...
+```
+
+- El **número** es el que sigue a «Paciente»; el **nombre**, lo que sigue en
+  ese renglón o en el de abajo; el **tipo**, la palabra del DGH pasada a su
+  sigla (`CédulaCiudadanía` → `CC`).
+- **Comprobado con facturas reales solo la cédula de ciudadanía.** Las demás
+  (`TarjetaIdentidad` → TI, `RegistroCivil` → RC, `CertificadoNacidoVivo` →
+  CN…) siguen la misma forma, pero falta verlas en una factura real.
+- Una factura de otra forma se sigue leyendo como antes (el documento con su
+  tipo, «CC 123…»).
+
+### El OCR y el idioma español
+
+Al arrancar, la ventana dice con qué idioma lee el OCR. Si dice **«El OCR lee
+en inglés»**, a Tesseract le falta el español: en los PDF escaneados las
+tildes y la Ñ salen cambiadas («Autorizacién», «Afios» por «Años»), y los
+nombres con Ñ o tilde pueden quedar mal escritos. El bot ya tolera esos
+cambios para encontrar las autorizaciones y el tipo de documento, pero el
+nombre sale como lo leyó el OCR.
+
+Lo más probable es que venga del propio bot: cuando Tesseract no está, el
+`.cmd` lo instala en silencio, y así el instalador deja solo el inglés (no
+comprobado en el PC del HUS).
+
+Para leer en español se pone el archivo del idioma, `spa.traineddata` (del
+repositorio `tesseract-ocr/tessdata` en GitHub), en la carpeta `tessdata` de
+Tesseract:
+
+- `C:\Program Files\Tesseract-OCR\tessdata` — ahí hace falta administrador;
+- `%LOCALAPPDATA%\Programs\Tesseract-OCR\tessdata` — si el bot lo instaló
+  para el usuario; ahí no.
+
+Al arrancar, la ventana del bot dice si ya lee con español. **Ojo con el
+costo:** después de instalarlo, la siguiente corrida vuelve a pasar el OCR de
+todos los escaneados, porque lo leído en inglés deja de usarse.
 
 Lo que sigue abajo es el **formato viejo**, que funciona igual que antes.
 

@@ -115,5 +115,8 @@ async def test_la_auto_critica_ya_no_pide_una_clausula(monkeypatch):
     )
     await servicio.analizar(data, contexto_pdf="", contratos_db={})
     assert pedidos, "la auto-crítica no corrió"
-    assert "Argumento que anticipa la réplica de la entidad" in pedidos[0]
+    # 09-10-2026 (batería 71cab92a, C03): en la respuesta inicial ya no se le
+    # pide «anticipar la réplica»: la IA inventaba objeciones que la entidad no
+    # hizo («ANTICIPAMOS QUE LA ENTIDAD…»). Sigue contando en la calificación.
+    assert "Argumento que anticipa la réplica de la entidad" not in pedidos[0]
     assert not _PIDE_CLAUSULA.search(pedidos[0])

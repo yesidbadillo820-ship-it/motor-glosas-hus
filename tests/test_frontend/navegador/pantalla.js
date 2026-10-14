@@ -224,8 +224,11 @@ async function medirCapas(page) {
       'LO QUE USTED VA A AUDITAR', 'LOS SOPORTES DE ESTA GLOSA', 'INDICADOR DE RIESGO',
       'Desglose de confianza', 'PILOTO AUTOMÁTICO', 'Auditor Forense', 'Validar', 'Refinar con IA',
       'Versiones', 'Guardar como Gold', 'Nueva glosa', 'Imprimir / PDF radicable', 'Copiar texto',
-      'Marcar respondida',
     ];
+    // «Marcar respondida» depende del veredicto (decisión de Yesid, 06-10):
+    // con el escrito «NO LISTO PARA RADICAR» no se ofrece.
+    const franja = zona.querySelector('.res-veredicto');
+    const estado = franja && /res-veredicto-(bloqueado|listo|revisar)/.exec(franja.className);
     const pestanas = Array.from(zona.querySelectorAll('.res-pestana')).map((b) => ({
       texto: b.textContent.trim(),
       elegida: b.getAttribute('aria-selected') === 'true',
@@ -247,6 +250,8 @@ async function medirCapas(page) {
       motivos: zona.querySelectorAll('.res-veredicto-motivos li').length,
       pestanas,
       piezas_que_faltan: piezas.filter((t) => !texto.toUpperCase().includes(t.toUpperCase())),
+      veredicto: estado ? estado[1] : null,
+      ofrece_marcar_respondida: !!zona.querySelector('#btn-indiv-respondida'),
     };
     // Al bajar hasta el final, la franja sigue a la vista.
     if (caja && caja !== document.body) caja.scrollTop = caja.scrollHeight;

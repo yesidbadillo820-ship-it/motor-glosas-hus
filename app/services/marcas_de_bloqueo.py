@@ -1,0 +1,204 @@
+"""Las marcas con que el motor deja un escrito sin radicar, y qué clase de motivo es cada una.
+
+07-10-2026 — pedido de Yesid: «implementar todas las mejoras necesarias para
+que ya se deje de salir respuestas con NO LISTO» (la batería del 06-10 en el
+PC: 72 de 78 escritos NO LISTO). Con una IA de prueba que contesta la objeción
+(`tools/medir_bateria_sin_ia.py`), el motor de ese día dejaba 51 de los 58
+casos de la batería NO LISTO: el NO LISTO lo ponían sobre todo los datos que
+faltan, no el escrito.
+
+Por eso los motivos se separan en dos clases:
+- **defecto del escrito**: el texto dice algo que no se puede radicar (una cita
+  inventada, un soporte que nadie vio, no contesta lo objetado) o hay que
+  volver a analizar (la glosa es de otra factura, la entidad no se sabe). Eso
+  es NO LISTO.
+- **dato que falta**: el escrito está bien, pero antes de radicar el auditor
+  completa algo que el motor no tiene: anexar el soporte que no está en la
+  carpeta del servidor, la fecha del servicio, la cifra de la tarifa. Eso es
+  «LISTO — antes de radicar, complete…»: no es un error del texto.
+
+Ante la duda, un motivo se queda como defecto: radicar un escrito malo cuesta
+más que revisarlo dos veces.
+
+Vive aparte de `glosa_service` para que el Excel y el PDF radicables (que
+quitan los avisos del motor antes de entregar el papel a la entidad) usen la
+misma lista que el freno, sin cargar el motor entero.
+"""
+
+from __future__ import annotations
+
+MARCAS_DE_BLOQUEO = (
+    ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
+    ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
+    # 06-10-2026 (GL-4964). Ver `factura_de_otra_fila`.
+    ("LA FILA PEGADA ES DE OTRA FACTURA", "La glosa pegada es de otra factura"),
+    (
+        "AFIRMA CONTENIDO DE DOCUMENTOS QUE NO SE ADJUNTARON",
+        "Afirma lo que dice un documento que no se adjuntó",
+    ),
+    (
+        "DICE QUÉ CONTIENE UN DOCUMENTO QUE NO SE APORTÓ",
+        "Afirma lo que dice un documento que no se aportó",
+    ),
+    (
+        "CONTRADICE LA TARIFA PACTADA QUE TIENE EL MOTOR",
+        "El escrito contradice el contrato que el motor tiene cargado",
+    ),
+    # 08-09-2026 (caso 2). El escrito enumeraba los nueve soportes con los
+    # que «se radicó» la factura sin señalar un folio y sin un solo PDF
+    # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.
+    ("AFIRMA SIN PROBAR", "Dice que aportó soportes pero no señala ninguno"),
+    # 30-09-2026 (caso 5 de la prueba, FA0801; aprobado por Yesid).
+    (
+        "NIEGA UN COBRO DOBLE SIN PRUEBA",
+        "Niega el cobro doble que precisa la entidad sin un registro que lo pruebe",
+    ),
+    # 09-10-2026 (batería 71cab92a, N19; decisión de Yesid: «REVISAR + NO LISTO»).
+    (
+        "NIEGA UNA DIFERENCIA DE CANTIDADES SIN PRUEBA",
+        "Niega la diferencia de cantidades que precisa la entidad sin un registro que lo pruebe",
+    ),
+    # 13-10-2026 (batería 9c39ebc3, N08 y N23; decisión de Yesid: «Quitar el
+    # empuje y frenar»). El documento que pide la entidad está en la lista del
+    # Anexo 1 de la Res. 1885 de 2024 para ese servicio y el escrito dice que
+    # no es exigible, que es adicional o que no está previsto.
+    (
+        "DICE QUE NO ES EXIGIBLE UN SOPORTE QUE EL ANEXO SÍ EXIGE",
+        "Dice que no es exigible un soporte que el Anexo 1 sí exige",
+    ),
+    (
+        "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA",
+        "Afirma que el valor se ajusta a la tarifa sin exhibir la liquidación",
+    ),
+    # 15-09-2026 (tanda 5). La de arriba se conformaba con una cifra cualquiera
+    # —y el valor objetado, repetido, contaba—. Esta exige la liquidación que el
+    # propio motor calculó y le entregó a la IA.
+    # 07-10-2026: es un dato que falta, no un defecto del texto. Sale cuando el
+    # motor no pudo hacer la cuenta con el contrato que rige (sin fecha, con el
+    # contrato vencido, sin contrato o sin el CUPS en el anexo): con contrato
+    # vigente y el CUPS en el anexo, el motor pone su propio párrafo con la
+    # cuenta y este aviso no sale.
+    (
+        "COMPLETE LA CUENTA DE TARIFA ANTES DE RADICAR",
+        "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
+    ),
+    # 08-10-2026 (revisión del 07-10): el recuadro rojo de antes sigue para el
+    # caso en que el motor SÍ hizo la cuenta con el contrato vigente y le da la
+    # razón a la entidad. Ese escrito pide el 100 % contra la cuenta del motor:
+    # es un defecto, no un dato que falta. Es también el título de los
+    # dictámenes guardados antes del 07-10, que se siguen leyendo igual.
+    (
+        "EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA",
+        "El motor liquidó el CUPS y el escrito no exhibe ninguna de esas cifras",
+    ),
+    # 15-09-2026 — LA MADRE DE TODAS. Un escrito puede tener las normas bien, las
+    # citas verificadas y el sello verde, y perder la glosa igual porque no
+    # contesta lo que preguntaron. Es el defecto que más caro sale y el único que
+    # ninguna otra malla veía.
+    (
+        "EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ",
+        "Responde a otra cosa: no contesta lo que la entidad objeta",
+    ),
+    # 15-09-2026 (tanda 6, Dispensario). El texto fijo del DMBUG cierra pidiendo
+    # «el reconocimiento del valor pactado en el Anexo No. 1» sin mirar nunca
+    # cuánto es ese valor ni cuánto pagó ya la entidad. Si el contrato paga menos
+    # de lo que la entidad reconoció, el escrito le está firmando un descuento.
+    (
+        "EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA RECONOCIÓ",
+        "Reclama la tarifa del contrato, que es menor a lo que ya le pagaron",
+    ),
+    (
+        "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
+        "Jura cumplir un anexo técnico de soportes que no está cargado",
+    ),
+    (
+        "LA CIFRA DEL ESCRITO NO ES LA DE LA GLOSA",
+        "El valor que dice el escrito no es el valor objetado",
+    ),
+    # 06-10-2026 (caso N17 de la batería nueva; decisión de Yesid).
+    (
+        "EL VALOR DE LA GLOSA NO SE PUEDE LEER SIN ADIVINAR",
+        "El valor de la glosa no se puede leer sin adivinar",
+    ),
+    # 09-09-2026 (caso 4). El texto de ratificación dice «se mantiene la
+    # respuesta dada en trámite de la glosa inicial» sobre una factura que
+    # no tiene ninguna respuesta previa registrada. Es lo primero que la
+    # entidad va a pedir, y no existe.
+    (
+        "NO HAY RESPUESTA INICIAL REGISTRADA",
+        "Dice que mantiene una respuesta anterior que no aparece",
+    ),
+    # 29-09-2026 (GL-4675). El texto del 17-09 dice que lo facturado es
+    # «EXACTAMENTE» el precio del Anexo No. 9. Si lo objetado no cuadra con ese
+    # precio (más de una unidad, otro porcentaje), eso no está probado.
+    (
+        "CONFIRME ESTE DATO ANTES DE RADICAR",
+        "El escrito da por cierto un dato que el motor no pudo confirmar",
+    ),
+    # 05-10-2026 (batería del 05-10, aprobado por Yesid). Los tres escritos del
+    # PPL (B32) salieron «LISTO» razonando con el plan de las EPS.
+    (
+        "LE CONTESTA A UN RÉGIMEN PROPIO CON EL PLAN DE LAS EPS",
+        "Le contesta a un régimen propio con el plan de beneficios de las EPS",
+    ),
+    # 05-10-2026 (batería del 05-10, aprobado por Yesid). B05-3 salió «LISTO» con
+    # «(≈55 PALABRAS)» adentro: instrucciones del prompt que la IA copió.
+    (
+        "EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR",
+        "El escrito trae anotaciones del prompt o marcas sin llenar",
+    ),
+    # 05-10-2026 (pruebas a mano; aprobado por Yesid). B18-1 de la batería.
+    (
+        "DICE QUE ADJUNTA DOCUMENTOS Y NO HAY NINGUNO",
+        "Dice que adjunta documentos y el expediente está vacío",
+    ),
+    # 07-10-2026: cada aviso con su propia marca. El de la factura de compra y
+    # el de la ratificación sin respuesta inicial llevaban «NO RADICAR
+    # TODAVÍA» y salían como «Falta el soporte de la causal».
+    (
+        "FALTA UN DATO PARA EL TEXTO DE FACTURA DE COMPRA",
+        "Falta un dato que necesita el texto de la factura de compra",
+    ),
+    (
+        "FALTA LA FECHA DEL SERVICIO PARA SABER QUÉ CONTRATO RIGE",
+        "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
+    ),
+    # 05-10-2026 (pruebas a mano, GL-4895; aprobado por Yesid).
+    (
+        "EL DOCUMENTO LE DA INSTRUCCIONES AL AUDITOR",
+        "Falta la fecha del servicio: el documento trae instrucciones para el auditor",
+    ),
+)
+
+
+# Los motivos que son un dato que completa el auditor, no un defecto del texto.
+# Se quedan como defecto, a propósito:
+# - «La glosa pegada es de otra factura» y «No se sabe a qué entidad se le
+#   responde»: el escrito se armó con el expediente, el contrato o las normas
+#   de otro; hay que volver a analizar, no completar.
+# - «El valor de la glosa no se puede leer sin adivinar»: decisión de Yesid del
+#   06-10 (N17), el escrito queda NO LISTO y el auditor pone la cifra.
+# - «Dice que mantiene una respuesta anterior que no aparece»: si nunca se
+#   respondió, la primera frase del escrito es falsa (caso 4, 09-09).
+# - «El escrito da por cierto un dato que el motor no pudo confirmar»: lo que
+#   el texto de factura de compra no contesta, o lo que afirma sin poderlo
+#   comprobar («EXACTAMENTE el precio del anexo»).
+MOTIVOS_QUE_SON_DATOS = frozenset(
+    {
+        "Falta el soporte de la causal en el expediente",
+        "Falta un dato que necesita el texto de la factura de compra",
+        "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
+        "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
+    }
+)
+
+
+def separar_datos_y_defectos(motivos) -> tuple[list[str], list[str]]:
+    """(defectos del escrito, datos que faltan), cada lista en su orden y sin repetir."""
+    defectos: list[str] = []
+    datos: list[str] = []
+    for m in motivos or []:
+        destino = datos if m in MOTIVOS_QUE_SON_DATOS else defectos
+        if m not in destino:
+            destino.append(m)
+    return defectos, datos

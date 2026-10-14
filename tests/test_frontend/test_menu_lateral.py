@@ -260,5 +260,7 @@ class TestLaPestanaActivaEsNaranja:
         assert "body.dark .sn-item.active{background:rgba(230,81,0" in texto
 
     def test_usa_el_token_de_la_paleta_y_no_un_color_suelto(self):
-        """Si mañana se ajusta la paleta, el menú va con ella."""
-        assert "--c-amber:#E65100" in _html(), "desapareció el token de naranja"
+        """Si mañana se ajusta la paleta, el menú va con ella. Y se ajustó: el
+        06-10-2026 el naranja pasó de #E65100 a #C44500, el mismo tono un poco
+        más oscuro, para que se lea (decisión de Yesid)."""
+        assert "--c-amber:#C44500" in _html(), "desapareció el token de naranja"

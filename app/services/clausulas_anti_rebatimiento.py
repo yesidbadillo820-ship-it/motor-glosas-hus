@@ -11,7 +11,10 @@ Uso:
 
 import re
 
-# Contra-argumentos típicos EPS y cláusula de pre-anulación por tipo de glosa
+# Contra-argumentos típicos EPS y cláusula de pre-anulación por tipo de glosa.
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-15): la historia
+# clínica ya no se llama «PLENA PRUEBA» (SO y CL), sino «PRUEBA DOCUMENTAL
+# IDÓNEA», como manda la regla 8.quaterdecies (d) del system prompt.
 CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
     "TA": [
         {
@@ -30,12 +33,16 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
     "SO": [
         {
             "contra": "La EPS alega que los soportes 'no son legibles' o 'no son suficientes'.",
-            "preanulacion": "SIN QUE SEA ADMISIBLE RECHAZAR SOPORTES QUE OBRAN EN EL EXPEDIENTE INSTITUCIONAL BAJO ARGUMENTOS DE LEGIBILIDAD O FORMATO, PUES LA HISTORIA CLÍNICA CONSTITUYE DOCUMENTO MÉDICO-LEGAL DE PLENA PRUEBA (RES. 1995/1999) Y LOS ERRORES FORMALES SON SUBSANABLES (CIRCULAR 030/2013).",
+            "preanulacion": "SIN QUE SEA ADMISIBLE RECHAZAR SOPORTES QUE OBRAN EN EL EXPEDIENTE INSTITUCIONAL BAJO ARGUMENTOS DE LEGIBILIDAD O FORMATO, PUES LA HISTORIA CLÍNICA CONSTITUYE DOCUMENTO MÉDICO-LEGAL Y PRUEBA DOCUMENTAL IDÓNEA (RES. 1995/1999) Y LOS ERRORES FORMALES SON SUBSANABLES (CIRCULAR 030/2013).",
             "afirma_soportes": True,
         },
         {
             "contra": "La EPS exige soportes adicionales no contemplados en la Res. 2284/2023.",
             "preanulacion": "LOS SOPORTES EXIGIBLES A LA IPS SON TAXATIVAMENTE LOS SEÑALADOS EN LA RESOLUCIÓN 2284 DE 2023 (MANUAL ÚNICO DE GLOSAS), NO SIENDO ADMISIBLE EXIGIR DOCUMENTACIÓN ADICIONAL NO PREVISTA NORMATIVAMENTE.",
+            # 13-10-2026 (batería 9c39ebc3; decisión de Yesid: «Quitar el
+            # empuje»): solo si lo que pide la entidad NO está en la lista del
+            # anexo de ese servicio (ver `clausulas_para_codigo`).
+            "niega_exigibilidad": True,
         },
     ],
     "AU": [
@@ -65,7 +72,7 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
         },
         {
             "contra": "La EPS alega 'falta de indicación clínica' pese a la historia clínica.",
-            "preanulacion": "LA HISTORIA CLÍNICA, CON EL VALOR PROBATORIO QUE LE CONFIERE LA RESOLUCIÓN 1995 DE 1999, DOCUMENTA LA INDICACIÓN CLÍNICA CON VALOR DE PLENA PRUEBA, NO SIENDO ADMISIBLE DESCONOCERLA POR REVISIÓN DOCUMENTAL ADMINISTRATIVA.",
+            "preanulacion": "LA HISTORIA CLÍNICA, CON EL VALOR PROBATORIO QUE LE CONFIERE LA RESOLUCIÓN 1995 DE 1999, DOCUMENTA LA INDICACIÓN CLÍNICA CON VALOR DE PRUEBA DOCUMENTAL IDÓNEA, NO SIENDO ADMISIBLE DESCONOCERLA POR REVISIÓN DOCUMENTAL ADMINISTRATIVA.",
             "afirma_soportes": True,
         },
     ],
@@ -231,7 +238,11 @@ def _clausulas_au_segun_supuesto(texto_glosa: str) -> list[dict]:
 
 
 def clausulas_para_codigo(
-    codigo: str, max_clausulas: int = 2, texto_glosa: str = "", sin_soportes: bool = False
+    codigo: str,
+    max_clausulas: int = 2,
+    texto_glosa: str = "",
+    sin_soportes: bool = False,
+    lo_que_pide_es_exigible: bool = False,
 ) -> list[str]:
     """Retorna las cláusulas anti-rebatimiento aplicables a un código de glosa.
 
@@ -247,6 +258,12 @@ def clausulas_para_codigo(
             las que afirman que los soportes obran o lo que dice la historia
             clínica (`afirma_soportes`): serían justo lo que el aviso prohíbe
             (30-09-2026, revisión de la GL-4683).
+        lo_que_pide_es_exigible: el documento que pide la entidad figura en
+            la lista del Anexo 1 de la Res. 1885 de 2024 para ese servicio
+            (`anexos_soportes.lo_que_pide_es_exigible`). Ahí no se ofrece la
+            que dice que pedirlo es exigir documentación adicional
+            (`niega_exigibilidad`): la IA la escribía sobre la orden médica y
+            el resultado de un hemograma (13-10-2026, batería 9c39ebc3, N08).
 
     Ejemplo:
         clausulas_para_codigo("TA0801", 2)  # → 2 cláusulas TA más relevantes
@@ -258,6 +275,8 @@ def clausulas_para_codigo(
         cls = CLAUSULAS_POR_TIPO.get(prefijo, [])
     if sin_soportes:
         cls = [c for c in cls if not c.get("afirma_soportes")]
+    if lo_que_pide_es_exigible:
+        cls = [c for c in cls if not c.get("niega_exigibilidad")]
     return [c["preanulacion"] for c in cls[:max_clausulas]]
 
 

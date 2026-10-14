@@ -94,6 +94,9 @@ class Repeticion:
     graves_antes: int = 0
     graves_ahora: int = 0
     hallazgos_nuevos: list[str] = field(default_factory=list)
+    # El porqué de cada hallazgo nuevo, en el mismo orden (07-10-2026: sin él,
+    # una cita marcada no decía si era inventada o tenía una palabra cambiada).
+    por_que_de_los_nuevos: list[str] = field(default_factory=list)
     hallazgos_que_se_fueron: list[str] = field(default_factory=list)
     decisiones: list[str] = field(default_factory=list)
     correcciones_nuevas: list[str] = field(default_factory=list)
@@ -222,7 +225,32 @@ def comparar(viejo: dict, nuevo: dict, r: Repeticion) -> Repeticion:
     r.graves_ahora = _graves(nuevo.get("verificacion_citas"))
     h_antes = _hallazgos(viejo.get("verificacion_citas"))
     h_ahora = _hallazgos(nuevo.get("verificacion_citas"))
-    r.hallazgos_nuevos = [limpiar(h) for h in (h_ahora - h_antes).elements()]
+    nuevos = list((h_ahora - h_antes).elements())
+    r.hallazgos_nuevos = [limpiar(h) for h in nuevos]
+
+    # El porqué de las apariciones que de verdad sobran: se resta por (llave,
+    # detalle), no solo por llave. La cita va recortada a 140 letras, y dos
+    # hallazgos distintos pueden compartir la llave (revisión del 07-10).
+    def _con_detalle(v: Any) -> collections.Counter:
+        return collections.Counter(
+            (_clave_del_hallazgo(i), str(i.get("detalle") or ""))
+            for i in _issues(v)
+            if str(i.get("severidad", "")).upper() in ("ALTA", "MEDIA")
+        )
+
+    sobran = list(
+        (
+            _con_detalle(nuevo.get("verificacion_citas"))
+            - _con_detalle(viejo.get("verificacion_citas"))
+        ).elements()
+    )
+    por_que: list[str] = []
+    for h in nuevos:
+        d = next((x for x in sobran if x[0] == h), None)
+        if d is not None:
+            sobran.remove(d)
+        por_que.append(limpiar(d[1]) if d else "")
+    r.por_que_de_los_nuevos = por_que
     r.hallazgos_que_se_fueron = [limpiar(h) for h in (h_antes - h_ahora).elements()]
     for campo in _CAMPOS_DE_DECISION:
         antes, ahora = _valor(viejo.get(campo)), _valor(nuevo.get(campo))
@@ -277,15 +305,20 @@ _BLOQUEO_DE_CITAS = re.compile(r"hallazgo.{0,6}GRAVE", re.IGNORECASE)
 
 
 def _bloqueos(resultado: dict) -> list[str]:
-    from app.services.glosa_service import _bloqueos_para_radicar
+    """Los defectos que dejan el escrito NO LISTO, sin los datos que faltan.
 
-    return [
-        b
-        for b in _bloqueos_para_radicar(
-            resultado.get("dictamen") or "", resultado.get("verificacion_citas")
-        )
-        if not _BLOQUEO_DE_CITAS.search(b)
-    ]
+    08-10-2026: desde el 07-10 un dato que completa el auditor (el soporte, la
+    fecha, la cifra de la tarifa) no es NO LISTO (`marcas_de_bloqueo`). Contado
+    como bloqueo, un escrito que pasó de NO LISTO a «listo con un dato» salía
+    PEOR en la repetición.
+    """
+    from app.services.glosa_service import _bloqueos_para_radicar
+    from app.services.marcas_de_bloqueo import separar_datos_y_defectos
+
+    defectos, _datos = separar_datos_y_defectos(
+        _bloqueos_para_radicar(resultado.get("dictamen") or "", resultado.get("verificacion_citas"))
+    )
+    return [b for b in defectos if not _BLOQUEO_DE_CITAS.search(b)]
 
 
 def _issues(verificacion: Any) -> list[dict]:
@@ -317,10 +350,14 @@ def _hallazgos(verificacion: Any) -> collections.Counter:
     distinto deja la misma cuenta y es un hallazgo nuevo (revisión del 28-09).
     """
     return collections.Counter(
-        f"{str(i.get('severidad', '')).upper()} · {i.get('tipo', '')} · {i.get('cita', '')}"
+        _clave_del_hallazgo(i)
         for i in _issues(verificacion)
         if str(i.get("severidad", "")).upper() in ("ALTA", "MEDIA")
     )
+
+
+def _clave_del_hallazgo(i: dict) -> str:
+    return f"{str(i.get('severidad', '')).upper()} · {i.get('tipo', '')} · {i.get('cita', '')}"
 
 
 def _valor(v: Any) -> str:
@@ -368,6 +405,19 @@ _NO_ES_NOMBRE = {
     "PACIENTE",
 }
 _PALABRAS_QUE_NO_SON_NOMBRE = {"DE", "DEL", "LA", "LAS", "LOS", "Y", "SAN", "SANTA"}
+# 07-10-2026: cuando el campo del paciente dice «VER SOPORTES», la repetición
+# tapaba «soportes» en todo el informe («entre los <PACIENTE>»,
+# «LISTA_DE_<PACIENTE>_SIN_RESPALDO»).
+_PALABRAS_QUE_NO_SON_NOMBRE |= {
+    "VER",
+    "SEGUN",
+    "SOPORTE",
+    "SOPORTES",
+    "ANEXO",
+    "ANEXOS",
+    "ADJUNTO",
+    "ADJUNTOS",
+}
 _VARIANTES = {
     "A": "AÁÀÄ",
     "E": "EÉÈË",
@@ -378,6 +428,9 @@ _VARIANTES = {
 }
 _NUMERO_O_PLATA = re.compile(r"(\$\s?[\d.,]+)|(\d[\d.\-/ ]*\d)")
 _FECHA = re.compile(r"\d{1,4}[-/]\d{1,2}[-/]\d{1,4}")
+# El número de un artículo del Decreto 780 («2.5.3.4.3.3») no es un documento:
+# tapado, el informe decía «ARTÍCULO <NÚMERO> DEL DECRETO 780» (07-10-2026).
+_NUMERAL_DE_NORMA = re.compile(r"\d{1,2}(?:\.\d{1,2}){2,}")
 
 
 def _sin_tildes(texto: str) -> str:
@@ -397,7 +450,7 @@ def _sin_numeros_largos(texto: str) -> str:
         if m.group(1):  # plata: se queda
             return m.group(1)
         trozo = m.group(2)
-        if _FECHA.fullmatch(trozo.strip()):
+        if _FECHA.fullmatch(trozo.strip()) or _NUMERAL_DE_NORMA.fullmatch(trozo.strip()):
             return trozo
         return "<NÚMERO>" if len(re.sub(r"\D", "", trozo)) >= 6 else trozo
 
@@ -479,7 +532,11 @@ def _detalle(r: Repeticion) -> list[str]:
         renglones.append(
             f"    hallazgos GRAVES del verificador: {r.graves_antes} → {r.graves_ahora}"
         )
-    renglones += [f"    + hallazgo nuevo del verificador: {h}" for h in r.hallazgos_nuevos]
+    for n, h in enumerate(r.hallazgos_nuevos):
+        renglones.append(f"    + hallazgo nuevo del verificador: {h}")
+        por_que = r.por_que_de_los_nuevos[n] if n < len(r.por_que_de_los_nuevos) else ""
+        if por_que:
+            renglones.append(f"        por qué: {' '.join(por_que.split())[:400]}")
     renglones += [f"    - se fue el hallazgo: {h}" for h in r.hallazgos_que_se_fueron]
     renglones += [f"    decisión: {d}" for d in r.decisiones]
     renglones += [f"    + aviso nuevo en pantalla: {c}" for c in r.correcciones_nuevas]

@@ -271,6 +271,23 @@ ENTIDADES: tuple[Entidad, ...] = (
         ),
     ),
     Entidad(
+        id="familiar",
+        nombre="FAMILIAR",
+        corto="FAMILIAR",
+        modulo="organizar_objeciones_familiar",
+        # Encabezados con guion bajo (VALOR_GLOSA, COD_GLOSA) y NOMBRE/CANT: no
+        # los usa ninguna otra entidad junta. SAVIA también trae VALOR_GLOSA,
+        # pero con NUMERO_FACTURA y COD_SERVICIO.
+        senas=("FACTURA", "NOMBRE", "CANT", "VALOR_GLOSA", "COD_GLOSA", "CONCEPTO"),
+        columnas=6,
+        ayuda=(
+            "Consolidado de glosas de FAMILIAR (FACTURA, NOMBRE, CANT, VALOR_GLOSA, "
+            "COD_GLOSA, CONCEPTO). No manda el código del servicio, sólo el nombre: el "
+            "renglón se ubica por el porcentaje de la glosa sobre lo facturado y, donde "
+            "varios dan ese valor, por el nombre."
+        ),
+    ),
+    Entidad(
         id="capital",
         nombre="CAPITAL SALUD",
         corto="CAPITAL_SALUD",
@@ -724,6 +741,18 @@ def _filas_norsalud(
     return bot.construir_filas(objeciones, fecha, servicios, trazas)
 
 
+def _filas_familiar(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+) -> list[dict]:
+    omitidos: list[dict] = []
+    objeciones = bot.leer_familiar(_uno(rutas), omitidos=omitidos)
+    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
+    # Que la pantalla diga cómo glosó FAMILIAR: el 08-10 repartió el saldo
+    # entero de cada factura al 38 % de cada renglón.
+    avisos.extend(bot.avisos_del_lote(objeciones, servicios))
+    return bot.construir_filas(objeciones, fecha, servicios, trazas)
+
+
 _ARMADORES = {
     "famisanar": _filas_famisanar,
     "dispensario": _filas_dispensario,
@@ -737,6 +766,7 @@ _ARMADORES = {
     "capital": _filas_capital,
     "cajacopi": _filas_cajacopi,
     "norsalud": _filas_norsalud,
+    "familiar": _filas_familiar,
 }
 
 
@@ -867,6 +897,7 @@ def _escribir_objeciones(bot, entidad_id: str, filas: list[dict], salida: Path) 
         "capital",
         "cajacopi",
         "norsalud",
+        "familiar",
     ):
         bot.escribir_objeciones(filas, salida)
     elif entidad_id == "vco":
