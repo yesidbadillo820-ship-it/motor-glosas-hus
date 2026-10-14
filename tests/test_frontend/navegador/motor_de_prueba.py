@@ -65,7 +65,11 @@ sas.get_indexer = lambda: _SinSoportes()
 gs._fechas_del_rips = lambda data: None
 
 ESCRITO = (
-    "LA E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER NO ACEPTA LA GLOSA. EL VALOR "
+    # 14-10-2026: con la cifra, como la escribe un escrito bueno. Sin ella el
+    # motor pone el aviso «el escrito no dice el valor objetado» encima del
+    # escrito, y esta prueba mide el resultado de siempre.
+    "LA E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER NO ACEPTA LA GLOSA POR VALOR "
+    "DE $ 85.000. EL VALOR "
     "FACTURADO CORRESPONDE A LA TARIFA PACTADA EN EL CONTRATO VIGENTE PARA LA FECHA "
     "DE LA PRESTACIÓN, Y LA ENTIDAD NO SEÑALA CUÁL ES LA DIFERENCIA NI CON QUÉ "
     "TARIFA LA CALCULA, COMO LO EXIGE EL MANUAL ÚNICO DE GLOSAS, DEVOLUCIONES Y "
