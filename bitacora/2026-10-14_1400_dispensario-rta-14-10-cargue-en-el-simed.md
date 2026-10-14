@@ -172,24 +172,51 @@ pantallazo para el GI quedó en
 `evidencias_glosa\HUS552402_20261014_155633.png`. Es la primera nota de
 aceptación cargada completa desde «Nota Credito Rta Glosa».
 
+**HUS557907 cerrada por los robots (16:01 a 16:03). Con eso quedan las 22.**
+- `responder_glosas_simed.py --solo HUS0000557907 --rehacer` terminó en
+  FALTA_NC, y el portal dijo «valor aceptado 1894519.00». Eso es 822.030 +
+  1.072.489, así que las dos objeciones quedaron con su valor exacto. Esta
+  vez la ventana de la #2 sí cerró. Por qué no cerraba antes quedó sin saberse.
+- `cargar_soportes_simed.py --solo 336132 --pantalla rta-glosa` comprobó el
+  aceptado ($1.894.519 = nota), escribió NCDGH336132 y subió los tres
+  soportes con ese número. Guardó la nota, pulsó el botón verde y el portal
+  dijo «Registro de respuesta a glosa completado». El pantallazo quedó en
+  `evidencias_glosa\HUS557907_20261014_160319.png`.
+- **Lo que no cuadra (sin comprobar todavía):**
+  - El robot sí pulsó «Iniciar subida» (16:01:43). Después, en 60 segundos,
+    nunca vio los tres archivos «Activo»: siguieron en la cola. Al minuto el
+    segundo clic ya no se dejó dar, y aun así el portal dio el registro por
+    completado. Lo mismo pasó a las 15:18 con la 552402, y el pantallazo de
+    Yesid mostró luego ese PDF y ese XML «Activo» con hora 15:19.
+  - Lo más probable, sin comprobar: mientras la ventana sigue abierta, la
+    tabla de arriba no se refresca. Si es así, el aviso «No quedaron Activo»
+    es una falsa alarma. Antes de tocar el robot hay que ver la ventana
+    «Soportes NC» de la 557907.
+  - De ahí sale también que en la 552402 quedaron PDF y XML repetidos
+    (14:48, 15:19 y 15:28).
+- Yesid pidió el PDF con la evidencia de lo cargado. Se le dio el comando
+  de `evidencias_a_pdf.py` con la lista de los pantallazos de cierre
+  (`HUS<n>_<fecha>_<hora>.png`). El comando, antes de armar el PDF, dice qué
+  factura del reporte de la pasada masiva quedó sin pantallazo. Para este
+  lote no ha dado el GI (DS-20): sin él, el PDF sale sin carátula ni pie.
+
 #### PENDIENTE
 
-- **Terminar la HUS557907** (la 552402 ya quedó). En cada una hay que corregir el
-  valor aceptado (557907: #1 = 822.030 y #2 = 1.072.489; 552402: #1 =
-  115.365), cargar la nota en «Nota Credito Rta Glosa» (336132 y 336292) con
-  sus 3 archivos en «Soportes NC», Confirmar y pulsar el botón verde. Se
-  puede a mano ya, o con los robots arreglados cuando se fusionen (piloto de
-  una).
+- **El GI de este lote** (DS-20): con él se rehace el PDF con `--gi`, con
+  carátula y pie, y queda como `<GI>.pdf` (DS-21).
 - **Pantallazos del GI** de la 555832 y la 557404 (NO_PENDIENTE: el robot no
-  los tomó).
-- **Piloto real de los robots arreglados** con la próxima factura que acepte
-  valor, si estas dos se terminan a mano.
-- **Si el modal de la 557907 no cerraba por otra causa:** mirar los
-  pantallazos `*_modal_no_cierra.png` del PC.
+  los tomó). Se capturan a mano y se meten en `evidencias_glosa\` con el
+  mismo formato de nombre, para que entren al PDF.
+- **Ver la ventana «Soportes NC» de la 557907**, para saber si los tres
+  quedaron «Activo» y si el aviso del robot es falsa alarma. Si lo es,
+  corregir cómo lee la ventana; si no, cargar lo que falte.
+- **PDF y XML repetidos en la 552402:** decidir si se quitan (lo decide
+  Yesid).
+- **Por qué no cerraba la ventana de la #2 de la 557907** (13:48 a 14:53):
+  hoy cerró y no se sabe por qué. Los `*_modal_no_cierra.png` siguen en
+  el PC.
 - **La 557404, «SUTURAS MENISCALES» ($5.369.500):** confirmar con el cirujano
   que es el anclaje Corkscrew de la factura de compra adjunta.
-- **Por qué el CUV no sube en «Nota Credito Rta Glosa»:** correr otra vez la
-  nota 336292 con el robot nuevo y leer lo que dice junto al CUV.
 - **Las pruebas con navegador se saltan en el CI de GitHub** (no tiene
   playwright ni Chromium). Para que corran ahí habría que agregarlos a
   `requirements-dev.txt` y a `scripts/preparar_entorno_pruebas.sh`. Lo
@@ -198,8 +225,8 @@ aceptación cargada completa desde «Nota Credito Rta Glosa».
 
 #### LO QUE SIGUE
 
-Que Yesid termine la 557907 y la 552402 (a mano, o con el robot como piloto)
-y pegue el resultado.
+El PDF de evidencias del lote (con el GI cuando lo dé), los dos pantallazos
+a mano y la revisión de la ventana «Soportes NC» de la 557907.
 
 #### CHANGELOG
 
