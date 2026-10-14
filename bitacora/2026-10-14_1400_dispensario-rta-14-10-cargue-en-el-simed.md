@@ -153,6 +153,16 @@ Ministerio – HUS552402».
   sacado del XML. Además, si el portal abre su «RESULTADO DE ERRORES»,
   para con SOPORTE_RECHAZADO en vez de seguir.
 
+**Confirmado (15:28).** Yesid escribió «NCDGH336292» en el campo y subió
+los soportes renombrados con ese número (CUV_NCDGH336292_HUS552402.json y
+NC_/XML_ igual). Resultado: «Archivos cargados correctamente», los tres en
+«Activo». Como cambió las dos cosas a la vez, no se sabe cuál de las dos
+hacía falta: el robot hace las dos (número completo del XML y copias con
+ese nombre). Además, el robot ahora reconoce una carpeta con los archivos
+renombrados así, carga una sola vez la nota que tenga los dos nombres y
+guarda el pantallazo de «Registro completado» para el GI
+(`--evidencias-dir`). Quedó en DS-23 del registro.
+
 #### PENDIENTE
 
 - **Terminar la HUS557907 y la HUS552402.** En cada una hay que corregir el

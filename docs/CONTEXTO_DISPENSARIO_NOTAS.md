@@ -206,6 +206,19 @@ El orden es:
    `ACEPTADO_NO_CUADRA` sin tocar nada: hay que corregir antes las
    respuestas. Después hace las mismas 3 pasadas de siempre.
 
+   Lo que se aprendió el 14-10-2026 con la HUS552402:
+   - **El número va completo, como en el XML** («NCDGH336292»). Con
+     «336292» el portal rechaza el CUV con su «RESULTADO DE ERRORES»: «3690
+     – El Numero de la NC no corresponde con el reportado ante el
+     Ministerio». El robot lo toma del XML y sube copias de los soportes
+     nombradas igual (`CUV_NCDGH336292_HUS552402.json`…), sin tocar los de la
+     carpeta.
+   - **El modal «Cargar Soportes Rta IPS»** muestra arriba lo subido (tipo,
+     fecha, «Activo») y abajo la cola. Lo agregado no sube hasta pulsar
+     «Iniciar subida», y solo cuenta lo que sale «Activo».
+   - Con `--evidencias-dir "$d\evidencias_glosa"` guarda el pantallazo de
+     «Registro completado» como `HUS<n>_<fecha>_<hora>.png`, para el GI.
+
 Ojo: este modo se armó sin el código de esa pantalla, solo con el pantallazo.
 Si en el piloto no halla el campo, deja en `debug_screenshots\` el
 pantallazo y la lista de campos visibles (`*_campos_nota_rta_glosa.txt`), que

@@ -476,3 +476,81 @@ def test_el_pdf_de_errores_del_portal_para_el_cargue(monkeypatch):
     lista.click = lambda timeout=0: None  # el portal no lo deja «Activo»
     with pytest.raises(bot.SoporteRechazado, match="RESULTADO DE ERRORES"):
         bot.subir_y_esperar_los_tres(pagina, lista, lista, _info_tres(), segundos=5)
+
+
+# ─── Soportes con el número completo (lo que pasó el 14-10 a las 15:28) ──────
+
+
+def _carpeta(base: Path, numero: str, factura: str = "HUS552402") -> Path:
+    carpeta = base / "336292"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    for pref, ext in (("NC", "pdf"), ("XML", "xml"), ("CUV", "json")):
+        (carpeta / f"{pref}_{numero}_{factura}.{ext}").write_text(pref, encoding="utf-8")
+    return carpeta
+
+
+def test_la_carpeta_con_el_numero_completo_tambien_se_reconoce(tmp_path):
+    _carpeta(tmp_path, "NCDGH336292")
+    (info,) = bot.buscar_carpetas(tmp_path, solo="336292")
+    assert info["nota"] == "NCDGH336292" and info["xml"] and info["json"]
+    assert bot.numero_para_el_portal(info, "rta-glosa") == "NCDGH336292"
+    assert bot.numero_para_el_portal(info, "conciliadas") == "336292"
+
+
+def test_la_misma_nota_con_los_dos_nombres_se_carga_una_vez(tmp_path):
+    _carpeta(tmp_path, "336292")
+    _carpeta(tmp_path, "NCDGH336292")
+    assert len(bot.buscar_carpetas(tmp_path, solo_set={"336292"})) == 1
+
+
+def test_se_suben_copias_con_el_numero_completo_sin_tocar_las_originales(tmp_path):
+    carpeta = _carpeta(tmp_path, "336292")
+    (info,) = bot.buscar_carpetas(tmp_path, solo="336292")
+    copia = bot.soportes_con_numero(info, "NCDGH336292")
+    assert [Path(copia[k]).name for k in ("pdf", "xml", "json")] == [
+        "NC_NCDGH336292_HUS552402.pdf",
+        "XML_NCDGH336292_HUS552402.xml",
+        "CUV_NCDGH336292_HUS552402.json",
+    ]
+    assert Path(copia["json"]).read_text(encoding="utf-8") == "CUV"
+    assert sorted(p.name for p in carpeta.iterdir()) == [
+        "CUV_336292_HUS552402.json",
+        "NC_336292_HUS552402.pdf",
+        "XML_336292_HUS552402.xml",
+    ]
+
+
+def test_si_ya_tienen_el_nombre_no_se_copian(tmp_path):
+    _carpeta(tmp_path, "NCDGH336292")
+    (info,) = bot.buscar_carpetas(tmp_path, solo="336292")
+    assert bot.soportes_con_numero(info, "NCDGH336292") is info
+
+
+def test_al_volver_a_correr_la_552402_no_se_sube_nada(tmp_path):
+    """Como quedó a las 15:28: los tres con el número completo, «Activo»."""
+    _carpeta(tmp_path, "336292")
+    (info,) = bot.buscar_carpetas(tmp_path, solo="336292")
+    copia = bot.soportes_con_numero(info, "NCDGH336292")
+    lista = _Lista(
+        [
+            "NC_336292_HUS552402.pdf",
+            "XML_336292_HUS552402.xml",
+            "CUV_NCDGH336292_HUS552402.json",
+            "NC_NCDGH336292_HUS552402.pdf",
+            "XML_NCDGH336292_HUS552402.xml",
+        ]
+    )
+    bot.subir_y_esperar_los_tres(_Reloj(), lista, lista, copia, segundos=3)
+    assert lista.subidos == []
+
+
+class _PaginaFoto:
+    def screenshot(self, path: str, full_page: bool = False) -> None:
+        Path(path).write_bytes(b"png")
+
+
+def test_el_registro_completado_deja_pantallazo_para_el_gi(tmp_path):
+    bot._evidencia_registro(_PaginaFoto(), "552402", tmp_path / "evidencias_glosa")
+    (foto,) = (tmp_path / "evidencias_glosa").glob("HUS552402_*.png")
+    assert foto.read_bytes() == b"png"
+    bot._evidencia_registro(_PaginaFoto(), "552402", None)  # sin carpeta, no se toma

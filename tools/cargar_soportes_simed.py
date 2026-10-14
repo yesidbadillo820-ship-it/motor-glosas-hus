@@ -75,7 +75,9 @@ import html
 import logging
 import os
 import re
+import shutil
 import sys
+import tempfile
 import time
 import unicodedata
 from pathlib import Path
@@ -96,7 +98,15 @@ PORTAL_LOGIN = "https://auditool25.tool.com.co/gamexamplelogin.aspx"
 PORTAL_FACTURAS = "https://auditool25.tool.com.co/glosasfacturaconww.aspx"
 PORTAL_RTA_GLOSA = "https://auditool25.tool.com.co/glosasfacturaww.aspx"
 
-RE_PDF = re.compile(r"^NC_(\d{4,})_(HUS\d{6,12})\.pdf$", re.IGNORECASE)
+# El número de la carpeta puede venir solo (336292) o completo (NCDGH336292):
+# el 14-10-2026 hubo que renombrar así los soportes de la 552402.
+RE_PDF = re.compile(r"^NC_([A-Z]{0,10}\d{4,})_(HUS\d{6,12})\.pdf$", re.IGNORECASE)
+
+
+def solo_digitos(nota: str) -> str:
+    """«NCDGH336292» y «336292» son la misma nota."""
+    return re.sub(r"\D", "", str(nota or ""))
+
 
 # Reutilizar los lectores de notas (Excel/CSV/TSV) de extraer_notas_credito.py
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -192,20 +202,27 @@ def buscar_carpetas(
     las notas presentes en ese set (lote nuevo).
     """
     carpetas = []
+    vistas: set[tuple[str, str]] = set()
+    solo_set_num = {solo_digitos(n) for n in solo_set} if solo_set is not None else None
     # Recorre <base>/<GESTOR>/<NOTA>/  y <base>/<NOTA>/ por si no se organizó por gestor
-    for sub in base.rglob("NC_*_HUS*.pdf"):
+    for sub in sorted(base.rglob("NC_*_HUS*.pdf")):
         if not sub.is_file():
             continue
         m = RE_PDF.match(sub.name)
         if not m:
             continue
-        nota = m.group(1)
-        factura = m.group(2)  # HUS0000466879
+        nota = m.group(1).upper()
+        factura = m.group(2).upper()  # HUS0000466879
         factura_corta = factura.replace("HUS", "").lstrip("0") or "0"
-        if solo and nota != solo:
+        if solo and solo_digitos(nota) != solo_digitos(solo):
             continue
-        if solo_set is not None and nota not in solo_set:
+        if solo_set_num is not None and solo_digitos(nota) not in solo_set_num:
             continue
+        # Una misma nota con los soportes en dos nombres (336292 y NCDGH336292)
+        # se carga una sola vez.
+        if (solo_digitos(nota), factura) in vistas:
+            continue
+        vistas.add((solo_digitos(nota), factura))
         carpeta = sub.parent
         xml = carpeta / f"XML_{nota}_{factura}.xml"
         cuv = carpeta / f"CUV_{nota}_{factura}.json"
@@ -363,7 +380,9 @@ def numero_para_el_portal(info: dict, pantalla: str) -> str:
     """
     nota = str(info["nota"])
     if pantalla != "rta-glosa":
-        return nota
+        return solo_digitos(nota) or nota
+    if not nota.isdigit():
+        return nota.upper()  # la carpeta ya trae el número completo
     completo = numero_nota_xml(info.get("xml"), nota)
     if completo:
         return completo
@@ -790,7 +809,7 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
 
     file_input = iframe.locator("input[type='file']").first
     if pantalla == "rta-glosa":
-        subir_y_esperar_los_tres(page, iframe, file_input, info)
+        subir_y_esperar_los_tres(page, iframe, file_input, soportes_con_numero(info, nota))
         _confirmar_modal_soportes(page, iframe, nota)
         return "soportes_subidos"
 
@@ -915,6 +934,32 @@ def _iniciar_subida(iframe) -> bool:
             logger.info(f"  «Iniciar subida» ({sel}) no se dejó pulsar: {type(e).__name__}")
     logger.warning("  No encontré un «Iniciar subida» que se dejara pulsar en el modal")
     return False
+
+
+def soportes_con_numero(info: dict, numero: str) -> dict:
+    """Los tres soportes nombrados con el número que va en el campo.
+
+    El 14-10-2026 la 552402 solo pasó cuando el campo decía «NCDGH336292» Y los
+    soportes se llamaban «CUV_NCDGH336292_HUS552402.json» (y NC_/XML_ igual):
+    se cambiaron las dos cosas a la vez, así que se repiten las dos. Se suben
+    copias con ese nombre, hechas en una carpeta temporal: los archivos de la
+    carpeta de la nota no se tocan.
+    """
+    factura = str(info.get("factura") or "")
+    nuevos = {
+        "pdf": f"NC_{numero}_{factura}.pdf",
+        "xml": f"XML_{numero}_{factura}.xml",
+        "json": f"CUV_{numero}_{factura}.json",
+    }
+    if all(Path(info[k]).name == v for k, v in nuevos.items()):
+        return info
+    destino = Path(tempfile.mkdtemp(prefix=f"nota_{solo_digitos(numero)}_"))
+    copia = dict(info)
+    for clave, nombre in nuevos.items():
+        copia[clave] = destino / nombre
+        shutil.copyfile(info[clave], copia[clave])
+    logger.info(f"  Soportes con el número {numero}: {', '.join(nuevos.values())}")
+    return copia
 
 
 def _pdf_de_errores(page) -> str:
@@ -1078,7 +1123,12 @@ def guardar_nc_segunda_pasada(page: Page, info: dict, pantalla: str = "conciliad
     logger.info("  ✓ Pasada 2: NC guardada")
 
 
-def enviar_y_confirmar(page: Page, factura_corta: str, pantalla: str = "conciliadas") -> str:
+def enviar_y_confirmar(
+    page: Page,
+    factura_corta: str,
+    pantalla: str = "conciliadas",
+    evidencias_dir: Path | None = None,
+) -> str:
     """Vuelve a la grilla, clickea el botón verde (Enviar/Finalizar) de la fila
     y confirma el popup 'Registro completado'.
 
@@ -1169,6 +1219,10 @@ def enviar_y_confirmar(page: Page, factura_corta: str, pantalla: str = "concilia
             pass
         return f"SIN_CONFIRMAR: {' '.join(msg_txt.split())[:120]}"
 
+    # Pantallazo para el GI con el «Registro completado» todavía a la vista,
+    # con el mismo nombre que deja el robot de respuestas (HUS<n>_<fecha>_<hora>).
+    _evidencia_registro(page, factura_corta, evidencias_dir)
+
     # 6. Es el popup de éxito — click en Confirmar (con retries)
     cerrado = False
     for intento in range(1, 4):
@@ -1200,6 +1254,17 @@ def enviar_y_confirmar(page: Page, factura_corta: str, pantalla: str = "concilia
     logger.warning("  Popup quedó abierto")
     _screenshot_debug(page, "popup_no_cerrado")
     return "OK_POPUP_ABIERTO"
+
+
+def _evidencia_registro(page: Page, factura_corta: str, evidencias_dir: Path | None) -> None:
+    if evidencias_dir is None:
+        return
+    try:
+        from responder_glosas_simed import _screenshot_evidencia
+    except Exception as e:  # pragma: no cover - el módulo vive al lado
+        logger.warning(f"  No pude cargar el pantallazo de evidencia ({e})")
+        return
+    _screenshot_evidencia(page, factura_corta, evidencias_dir)
 
 
 _TITULOS = {"INFORMACION", "MENSAJE", "MENSAJES", "ADVERTENCIA", "AVISO"}
@@ -1250,7 +1315,12 @@ def mensaje_de_exito(texto: str) -> bool:
 # ─── Orquestación ───────────────────────────────────────────────────────────
 
 
-def procesar_una(page: Page, info: dict, pantalla: str = "conciliadas") -> dict:
+def procesar_una(
+    page: Page,
+    info: dict,
+    pantalla: str = "conciliadas",
+    evidencias_dir: Path | None = None,
+) -> dict:
     nota = info["nota"]
     factura = info["factura"]
     factura_corta = info["factura_corta"]
@@ -1289,7 +1359,7 @@ def procesar_una(page: Page, info: dict, pantalla: str = "conciliadas") -> dict:
         guardar_nc_segunda_pasada(page, info, pantalla)
 
         # PASADA 3: click botón verde + confirmar popup 'Registro completado'
-        estado = enviar_y_confirmar(page, factura_corta, pantalla)
+        estado = enviar_y_confirmar(page, factura_corta, pantalla, evidencias_dir)
         registro["estado"] = estado
     except ValorNoCuadra as e:
         registro["estado"] = "ACEPTADO_NO_CUADRA"
@@ -1355,6 +1425,14 @@ def main() -> int:
     )
     parser.add_argument("--lento", action="store_true", help="Frenar 500ms entre acciones (debug)")
     parser.add_argument("--reporte", type=Path, default=Path("reporte_carga_simed.csv"))
+    parser.add_argument(
+        "--evidencias-dir",
+        type=Path,
+        default=None,
+        help="Carpeta para el pantallazo de «Registro completado» de cada factura "
+        "(HUS<n>_<fecha>_<hora>.png, el mismo nombre del robot de respuestas). "
+        "Por defecto no se toma.",
+    )
     parser.add_argument("--log", type=Path, default=None)
     args = parser.parse_args()
 
@@ -1399,8 +1477,8 @@ def main() -> int:
     # PDF — antes se omitían en silencio y podían quedar facturas sin cargar.
     faltan_carpeta: list[dict] = []
     if solo_set is not None:
-        notas_con_carpeta = {c["nota"] for c in carpetas}
-        sin_carpeta = sorted(solo_set - notas_con_carpeta)
+        notas_con_carpeta = {solo_digitos(c["nota"]) for c in carpetas}
+        sin_carpeta = sorted(n for n in solo_set if solo_digitos(n) not in notas_con_carpeta)
         if sin_carpeta:
             logger.warning(
                 f"{len(sin_carpeta)} notas de la lista NO tienen carpeta con PDF "
@@ -1437,7 +1515,7 @@ def main() -> int:
                 logger.info(
                     f"[{i}/{len(carpetas)}] nota {info['nota']} ({info['factura']}) — gestor: {info['gestor']}"
                 )
-                r = procesar_una(page, info, args.pantalla)
+                r = procesar_una(page, info, args.pantalla, args.evidencias_dir)
                 logger.info(f"  → {r['estado']} {('— ' + r['detalle']) if r['detalle'] else ''}")
                 resultados.append(r)
                 # Pequeña pausa entre facturas para no saturar
