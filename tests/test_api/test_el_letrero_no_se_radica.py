@@ -448,3 +448,282 @@ class TestLasPantallasAvisan:
         assert "contéstelas antes de radicar" in cuerpo
         # Un 409 trae el porqué en «detail»: la pantalla lo muestra, no solo el número.
         assert "detail" in cuerpo
+
+
+# ─── 7. Lo que encontró la revisión en contra (14-10-2026) ─────────────────
+
+
+def _conceptos(db, glosa: GlosaRecord, cuantos: int, primer_id: int) -> None:
+    """Conceptos sin respuesta propia, como llegan de la recepción."""
+    for i in range(cuantos):
+        db.add(
+            ConceptoGlosaRecord(
+                id=primer_id + i,
+                glosa_id=glosa.id,
+                factura=glosa.factura,
+                codigo_glosa="TA0801",
+                cups_codigo=str(890000 + primer_id + i),
+                valor_objetado=1000.0,
+                dictamen_html=None,
+            )
+        )
+    db.commit()
+
+
+class TestElRadicableRevisaCadaDictamenUnaSolaVez:
+    """El mismo dictamen se revisaba dos veces en CADA renglón de su glosa.
+
+    Revisar un dictamen es pasarlo entero a mayúsculas y buscar las frases del
+    letrero. Con un lote de COOSALUD ya contestado (dictamen de ~9 KB, ~99
+    renglones por glosa, 37.536 renglones) eran 9 s más en la misma ruta que el
+    túnel corta hacia los 100 s. Se decide una vez por glosa.
+    """
+
+    def test_una_revision_por_glosa_no_una_por_renglon(self, db_session, monkeypatch):
+        import app.services.excel_radicable as er
+        from app.services.detector_requiere_soportes import sin_dictamen_real
+
+        revisados: list = []
+
+        def contar(texto):
+            revisados.append(texto)
+            return sin_dictamen_real(texto)
+
+        monkeypatch.setattr(er, "sin_dictamen_real", contar)
+
+        real = _glosa(db_session, 1)
+        letrero = _con_letrero(db_session, 2)
+        _conceptos(db_session, real, 6, primer_id=100)
+        _conceptos(db_session, letrero, 6, primer_id=200)
+
+        contenido, _ = er.generar_excel_radicable_con_nombre(
+            db_session, glosa_ids=[real.id, letrero.id]
+        )
+        assert len(_filas_de_datos(_hoja(contenido))) == 6
+        assert revisados.count(DICTAMEN_REAL) == 1, revisados.count(DICTAMEN_REAL)
+        assert revisados.count(LETRERO_IMPORTADOR) == 1, revisados.count(LETRERO_IMPORTADOR)
+        # A lo sumo una por glosa más una por concepto; nunca varias por renglón.
+        assert len(revisados) <= 2 + 12, len(revisados)
+
+
+class TestRefinarSobreElLetrero:
+    """«🧠 Refinar» sobre una glosa que solo tiene el letrero.
+
+    Antes: el texto refinado se pegaba AL FINAL del letrero, la glosa seguía
+    contando como sin respuesta y el PDF y el Excel radicable decían que no
+    tenía dictamen. Ahora se trata igual que el dictamen vacío: no se refina
+    lo que todavía no se ha analizado (y no se gasta la IA en eso).
+    """
+
+    @pytest.fixture
+    def ia_falsa(self, monkeypatch):
+        from app.main import app
+        from app.services.glosa_service import GlosaService
+        from app.services.rate_limit_ia import consumir_cupo_ia
+
+        app.dependency_overrides[consumir_cupo_ia] = lambda: None
+        llamadas: list = []
+
+        async def refinar(self, **kw):
+            llamadas.append(kw)
+            return "LA TARIFA FACTURADA CORRESPONDE A LA PACTADA EN EL ANEXO."
+
+        monkeypatch.setattr(GlosaService, "refinar_dictamen", refinar)
+        return llamadas
+
+    def test_refinar_el_letrero_no_lo_deja_pegado(self, client, db_session, ia_falsa):
+        g = _con_letrero(db_session, 1)
+        r = client.post(
+            f"/glosas/{g.id}/refinar",
+            json={"mensaje": "responder que la tarifa es la pactada", "guardar": True},
+        )
+        assert r.status_code == 400, r.text
+        assert "Analizar" in r.json()["detail"]
+        db_session.refresh(g)
+        assert g.dictamen == LETRERO_IMPORTADOR
+        assert ia_falsa == [], "Se gastó la IA refinando un letrero."
+
+    def test_refinar_un_dictamen_de_verdad_sigue_igual(self, client, db_session, ia_falsa):
+        g = _glosa(db_session, 1)
+        r = client.post(
+            f"/glosas/{g.id}/refinar",
+            json={"mensaje": "responder que la tarifa es la pactada", "guardar": True},
+        )
+        assert r.status_code == 200, r.text
+        assert len(ia_falsa) == 1
+        db_session.refresh(g)
+        assert "LA TARIFA FACTURADA CORRESPONDE A LA PACTADA" in g.dictamen
+
+    def test_los_avisos_no_dicen_que_solo_esta_el_letrero(self):
+        """`es_placeholder` reconoce el letrero en cualquier parte del texto: el
+        aviso no puede afirmar que el dictamen «solo» tiene eso."""
+        from app.services.excel_radicable import mensaje_sin_respuestas
+
+        for n in (1, 3):
+            assert "solo tiene" not in mensaje_sin_respuestas(n)
+            assert "Pendiente de análisis" in mensaje_sin_respuestas(n)
+
+
+class TestElZipNoPisaArchivos:
+    def test_dos_entidades_con_la_misma_sigla_tienen_su_propio_archivo(self, client, db_session):
+        """Caso real (Excel 2 del 14-10): «AXA COLPATRIA … SOAT - UVT» y «… SOAT
+        UVB» daban los dos RESPUESTA_GLOSAS_AXA_…_HUS.xlsx; al descomprimir, uno
+        pisaba al otro y el radicable de una entidad se perdía sin aviso."""
+        uvt = _glosa(db_session, 1, eps="AXA COLPATRIA SEGUROS S.A. SOAT - UVT")
+        uvb = _glosa(db_session, 2, eps="AXA COLPATRIA SEGUROS S.A. SOAT UVB")
+        rec = _importacion(db_session, [uvt, uvb])
+        r = client.get(f"/glosas/importar-recepcion/{rec}/excel-radicable")
+        assert r.status_code == 200, r.text
+        zf = zipfile.ZipFile(io.BytesIO(r.content))
+        nombres = zf.namelist()
+        assert len(nombres) == 2 and len(set(nombres)) == 2, nombres
+        por_entidad = {n: [f[1] for f in _filas_de_datos(_hoja(zf.read(n)))] for n in nombres}
+        (n_uvt,) = [n for n in nombres if "UVT" in n]
+        (n_uvb,) = [n for n in nombres if "UVB" in n]
+        assert por_entidad[n_uvt] == ["FAC-LET-1"]
+        assert por_entidad[n_uvb] == ["FAC-LET-2"]
+
+    def test_el_nombre_largo_conserva_lo_que_distingue_a_la_entidad(self):
+        """Lo que distingue a las dos va al final de la razón social («… SOAT -
+        UVT» / «… SOAT - UVB»): el nombre no puede cortarlo."""
+        from app.services.excel_radicable import NombresDelZip, _entidad_corta
+
+        ents = [
+            "LA PREVISORA S A COMPAÑIA DE SEGUROS SOAT - UVT",
+            "LA PREVISORA S A COMPAÑIA DE SEGUROS SOAT - UVB",
+            "COOSALUD EPS",
+        ]
+        entidades = [{"eps": e, "sigla": _entidad_corta(e), "glosas": 1} for e in ents]
+        nombres = NombresDelZip(entidades)
+        sigla = _entidad_corta(ents[0])
+        n1 = nombres.para(f"RESPUESTA_GLOSAS_{sigla}_30SEP2026_HUS.xlsx", entidades[0])
+        n2 = nombres.para(f"RESPUESTA_GLOSAS_{sigla}_30SEP2026_HUS.xlsx", entidades[1])
+        n3 = nombres.para("RESPUESTA_GLOSAS_COOSALUD_30SEP2026_HUS.xlsx", entidades[2])
+        assert "SOAT_UVT_30SEP2026" in n1 and "SOAT_UVB_30SEP2026" in n2, (n1, n2)
+        assert "COMPANIA" in n1, "Sin tildes ni Ñ en el nombre del archivo."
+        # La que no comparte sigla conserva su nombre de siempre.
+        assert n3 == "RESPUESTA_GLOSAS_COOSALUD_30SEP2026_HUS.xlsx"
+        # Y si aun así coinciden, el segundo no pisa al primero.
+        assert nombres.para(n3, {"eps": "OTRA", "sigla": "OTRA"}) != n3
+
+
+def test_la_pantalla_de_radicacion_no_ofrece_un_letrero(db_session):
+    """«Radicar en portales» ofrecía como lista una glosa RESPONDIDA que solo
+    tenía el letrero, y al encolarla la rechazaba con «No tiene dictamen»."""
+    from app.services.radicacion_eps import listas_para_radicar
+
+    real = _glosa(db_session, 1, workflow_state="RESPONDIDA")
+    _con_letrero(db_session, 2, workflow_state="RESPONDIDA")
+    d = listas_para_radicar(db_session)
+    assert [x["glosa_id"] for x in d["glosas"]] == [real.id]
+    assert d["resumen"]["sin_dictamen"] == 1
+
+
+class TestLaAuditoriaDiceLoQueSeExporto:
+    @staticmethod
+    def _registros(db) -> list[str]:
+        from app.models.db import AuditLogRecord
+
+        return [
+            a.detalle
+            for a in db.query(AuditLogRecord).filter(AuditLogRecord.accion == "EXPORTAR_XLSX")
+        ]
+
+    def test_sin_archivo_no_cuenta_exportadas(self, client, db_session):
+        for i in (1, 2, 3):
+            _con_letrero(db_session, i)
+        r = client.get("/glosas/exportar-xlsx")
+        assert r.status_code == 409, r.text
+        (detalle,) = self._registros(db_session)
+        assert "Registros exportados: 0" in detalle, detalle
+        assert "3 glosas sin respuesta" in detalle, detalle
+
+    def test_cuenta_solo_lo_que_va_en_el_archivo(self, client, db_session):
+        _glosa(db_session, 1)
+        _con_letrero(db_session, 2)
+        r = client.get("/glosas/exportar-xlsx")
+        assert r.status_code == 200, r.text
+        (detalle,) = self._registros(db_session)
+        assert "Registros exportados: 1" in detalle, detalle
+        assert "1 glosa sin respuesta" in detalle, detalle
+
+
+class TestElAvisoDeLaImportacionNoSeBorra:
+    """El aviso se pegaba dentro de la lista que `cargarHistorial()` rehace cada
+    3 s mientras se procesa otra importación: se borraba solo. Y un 409 dejaba
+    el aviso viejo con un número que ya no aplicaba."""
+
+    def test_el_servidor_dice_que_entidades_se_quedaron_sin_archivo(self, client, db_session):
+        import json
+        from urllib.parse import unquote
+
+        from app.services.excel_radicable import ENCABEZADO_ENTIDADES_SIN_RESPUESTA
+
+        gl = [
+            _glosa(db_session, 1),
+            _con_letrero(db_session, 2, eps="COOSALUD EPS"),
+            _con_letrero(db_session, 3, eps="COMPAÑIA DE SEGUROS BOLIVAR"),
+        ]
+        rec = _importacion(db_session, gl)
+        r = client.get(f"/glosas/importar-recepcion/{rec}/excel-radicable")
+        assert r.status_code == 200, r.text
+        entidades = json.loads(unquote(r.headers[ENCABEZADO_ENTIDADES_SIN_RESPUESTA]))
+        assert sorted(entidades) == ["COMPAÑIA DE SEGUROS BOLIVAR", "COOSALUD EPS"]
+
+    @staticmethod
+    def _funcion(html: str, nombre: str) -> str:
+        inicio = html.index(f"function {nombre}(")
+        return html[inicio : html.index("\n}\n", inicio)]
+
+    def test_la_lista_pinta_el_aviso_cada_vez_que_se_rehace(self):
+        html = (RAIZ / "static" / "importar-recepcion.html").read_text(encoding="utf-8")
+        assert "htmlAvisoRadicable(im.id)" in self._funcion(html, "cargarHistorial")
+
+    def test_un_409_actualiza_el_aviso(self):
+        html = (RAIZ / "static" / "importar-recepcion.html").read_text(encoding="utf-8")
+        cuerpo = self._funcion(html, "descargarExcelRadicable")
+        rama_error = cuerpo[cuerpo.index("if(!rr.ok)") : cuerpo.index("let nombre")]
+        assert "pintarAvisoRadicable(id)" in rama_error
+
+    def test_la_pantalla_nombra_las_entidades_sin_archivo(self):
+        from app.services.excel_radicable import ENCABEZADO_ENTIDADES_SIN_RESPUESTA
+
+        html = (RAIZ / "static" / "importar-recepcion.html").read_text(encoding="utf-8")
+        cuerpo = self._funcion(html, "descargarExcelRadicable")
+        assert ENCABEZADO_ENTIDADES_SIN_RESPUESTA in cuerpo
+
+    def test_el_texto_del_aviso_corrido_en_node(self, tmp_path):
+        """Las funciones de verdad de la página, corridas en node: el aviso dice
+        cuántas y qué entidades, escapa los nombres y no aparece con cero."""
+        import json
+        import shutil
+        import subprocess
+
+        if not shutil.which("node"):  # pragma: no cover
+            pytest.skip("node no está instalado en este entorno")
+        html = (RAIZ / "static" / "importar-recepcion.html").read_text(encoding="utf-8")
+        piezas = [
+            self._funcion(html, "esc") + "\n}",
+            "const _avisosRadicable = {};",
+            self._funcion(html, "textoAvisoRadicable") + "\n}",
+            self._funcion(html, "htmlAvisoRadicable") + "\n}",
+        ]
+        programa = "\n".join(piezas) + (
+            "\nconst r = {};"
+            "\nr.cero = textoAvisoRadicable(0, ['X']);"
+            "\nr.una = textoAvisoRadicable(1, []);"
+            "\n_avisosRadicable[7] = textoAvisoRadicable(3, ['COOSALUD EPS', 'A<b>B']);"
+            "\nr.html = htmlAvisoRadicable(7);"
+            "\nr.vacio = htmlAvisoRadicable(8);"
+            "\nconsole.log(JSON.stringify(r));"
+        )
+        archivo = tmp_path / "aviso.js"
+        archivo.write_text(programa, encoding="utf-8")
+        salida = subprocess.run(["node", str(archivo)], capture_output=True, text=True)
+        assert salida.returncode == 0, salida.stderr
+        r = json.loads(salida.stdout)
+        assert r["cero"] == "" and r["vacio"] == ""
+        assert r["una"].startswith("1 glosa sigue sin respuesta")
+        assert "3 glosas siguen sin respuesta" in r["html"]
+        assert "COOSALUD EPS" in r["html"] and "A&lt;b&gt;B" in r["html"]
+        assert "<b>" not in r["html"]

@@ -278,6 +278,8 @@ def listas_para_radicar(db: Any, portal: Optional[str] = None, limite: int = 300
     from sqlalchemy import func
     from sqlalchemy.orm import load_only
 
+    from app.services.ia_auditora_proactiva import sin_dictamen_de_verdad
+
     ya_en_libro = {
         gid
         for (gid,) in db.query(RadicacionEpsRecord.glosa_id)
@@ -299,7 +301,13 @@ def listas_para_radicar(db: Any, portal: Optional[str] = None, limite: int = 300
             )
         )
         .filter(GlosaRecord.workflow_state == ESTADO_GLOSA_EXIGIDO)
-        .filter(GlosaRecord.dictamen.isnot(None))
+        # 14-10-2026 (revisión en contra): el letrero «Pendiente de análisis»
+        # del importador cuenta igual que el dictamen vacío, como en
+        # `motivo_no_radicable`. Antes esta lista ofrecía como «lista para
+        # radicar» una glosa RESPONDIDA que solo tenía el letrero, no la
+        # contaba en «sin dictamen» y al encolarla la rechazaba con «No tiene
+        # dictamen». Es la misma condición SQL que usa el rescate de las 6 a. m.
+        .filter(~sin_dictamen_de_verdad())
         .filter(func.length(func.trim(GlosaRecord.dictamen)) > 0)
         .order_by(GlosaRecord.dictamen_generado_en.desc().nulls_last(), GlosaRecord.id.desc())
         .limit(5000)

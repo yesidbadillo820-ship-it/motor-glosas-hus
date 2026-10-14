@@ -763,6 +763,13 @@ async function descargarExcelRadicable(id, btn){
     if(rr.status === 401){ sesionExpirada(); return; }
     if(!rr.ok){
       let de={}; try{ de = await rr.json(); }catch(_e){}
+      // 14-10-2026: un 409 es «todas siguen sin respuesta». El aviso de abajo
+      // pasa a decir eso, en vez de quedarse con el número de una descarga
+      // anterior que ya no aplica.
+      if(rr.status === 409){
+        _avisosRadicable[id] = de.detail || 'Las glosas de esta importación siguen sin respuesta: contéstelas antes de radicar.';
+        pintarAvisoRadicable(id);
+      }
       alert('No se pudo descargar: '+(de.detail || ('Error '+rr.status)));
       return;
     }
@@ -781,7 +788,11 @@ async function descargarExcelRadicable(id, btn){
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    avisarSinRespuesta(btn, parseInt(rr.headers.get('X-Glosas-Sin-Respuesta') || '0', 10));
+    let sinArchivo = [];
+    try{ sinArchivo = JSON.parse(decodeURIComponent(rr.headers.get('X-Entidades-Sin-Respuesta') || '%5B%5D')); }catch(_e){}
+    _avisosRadicable[id] = textoAvisoRadicable(
+      parseInt(rr.headers.get('X-Glosas-Sin-Respuesta') || '0', 10), sinArchivo);
+    pintarAvisoRadicable(id);
   }catch(e){
     alert('Error de red al descargar: '+e.message);
   }finally{
@@ -861,22 +872,46 @@ async function retomarIA(id, btn){
 // en el encabezado X-Glosas-Sin-Respuesta, y acá se deja escrito debajo de la
 // importación —no en un aviso que se borra solo— para que nadie radique
 // creyendo que el archivo lleva el lote completo.
-function avisarSinRespuesta(btn, n){
-  const fila = btn.parentElement && btn.parentElement.parentElement;
-  if(!fila) return;
-  let aviso = fila.querySelector('.aviso-sin-respuesta');
-  if(!(n > 0)){ if(aviso) aviso.remove(); return; }
-  if(!aviso){
-    aviso = document.createElement('div');
-    aviso.className = 'aviso-sin-respuesta';
-    aviso.style.cssText = 'flex-basis:100%;margin-top:8px;padding:7px 10px;background:#fffbeb;'
-      + 'border-left:3px solid #d97706;border-radius:6px;font-size:12px;color:#7c2d12';
-    fila.style.flexWrap = 'wrap';
-    fila.appendChild(aviso);
-  }
-  aviso.textContent = '⚠ ' + (n === 1
+//
+// Revisión en contra (14-10-2026): el aviso se pegaba dentro de la lista que
+// cargarHistorial() rehace cada 3 s mientras se procesa otra importación, y
+// se borraba solo. Ahora el texto se guarda por importación en
+// _avisosRadicable y la lista lo vuelve a pintar cada vez que se rehace. Si
+// en el .zip alguna entidad se quedó sin archivo (no tiene nada contestado),
+// el aviso dice cuál.
+const _avisosRadicable = {};
+
+function textoAvisoRadicable(n, entidadesSinArchivo){
+  if(!(n > 0)) return '';
+  let t = n === 1
     ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
-    : n + ' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.');
+    : n + ' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.';
+  const ents = (entidadesSinArchivo || []).filter(Boolean);
+  if(ents.length){
+    t += ents.length === 1
+      ? ' Esta entidad se quedó sin archivo porque no tiene nada contestado: ' + ents[0] + '.'
+      : ' Estas ' + ents.length + ' entidades se quedaron sin archivo porque no tienen nada contestado: ' + ents.join(' · ') + '.';
+  }
+  return t;
+}
+
+function htmlAvisoRadicable(id){
+  const t = _avisosRadicable[id];
+  if(!t) return '';
+  return '<div class="aviso-sin-respuesta" style="flex-basis:100%;margin-top:8px;padding:7px 10px;'
+    + 'background:#fffbeb;border-left:3px solid #d97706;border-radius:6px;font-size:12px;color:#7c2d12">⚠ '
+    + esc(t) + '</div>';
+}
+
+function pintarAvisoRadicable(id){
+  if(!_avisosRadicable[id]) delete _avisosRadicable[id];
+  const fila = document.querySelector('[data-imp="' + id + '"]');
+  if(!fila) return;
+  const viejo = fila.querySelector('.aviso-sin-respuesta');
+  if(viejo) viejo.remove();
+  const html = htmlAvisoRadicable(id);
+  fila.style.flexWrap = html ? 'wrap' : '';
+  if(html) fila.insertAdjacentHTML('beforeend', html);
 }
 
 async function cargarHistorial(){
@@ -975,13 +1010,17 @@ async function cargarHistorial(){
       const btnIA = ((im.por_retomar||0) > 0 && !im.lote_en_curso)
         ? `<button onclick="retomarIA(${im.id}, this)" style="background:var(--sinac-blue-700);color:#fff;border:0;border-radius:7px;padding:.45rem .9rem;font-weight:700;cursor:pointer;font-size:13px">🤖 Retomar la IA (${im.por_retomar} sin respuesta)</button>`
         : '';
-      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:8px;flex-wrap:wrap">
+      // 14-10-2026: el aviso de glosas sin respuesta se vuelve a pintar cada
+      // vez que se rehace la lista (ver _avisosRadicable).
+      const aviso = htmlAvisoRadicable(im.id);
+      return `<div data-imp="${im.id}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:8px;flex-wrap:wrap">
         <div style="font-size:13px;color:#374151">
           <b>#${im.id}</b> · ${fecha} · ${estadoBadge(im)}${iaTrabaja}<br>
           <span style="color:#6b7280">${esc(im.archivo_nombre||'recepcion.xlsx')} · ${im.total_glosas} glosa(s) · ${esc(im.usuario_email||'')}</span>
           ${iaInfo?'<br>'+iaInfo:''}
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${btnIA}${dl}${dlRad}</div>
+        ${aviso}
       </div>`;
     }).join('');
     // Mientras la IA trabaja en alguna importación, la lista se vuelve a

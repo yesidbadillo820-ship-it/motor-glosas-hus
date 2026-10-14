@@ -503,19 +503,33 @@ def exportar_xlsx(
     glosas = sorted(visto.values(), key=lambda x: x.creado_en or 0, reverse=True)
     glosa_ids = [g.id for g in glosas]
 
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="EXPORTAR_XLSX",
-        tabla="historial",
-        detalle=f"Registros exportados: {len(glosas)} (formato radicable)",
-    )
+    # 14-10-2026 (revisión en contra): la auditoría se escribe DESPUÉS de armar
+    # el archivo y con lo que de verdad va en él. Antes se escribía con todas
+    # las glosas filtradas, contaba como exportadas las que quedaron por fuera
+    # por seguir sin respuesta, y decía «exportado» aunque la respuesta fuera
+    # un 409 sin archivo. Así cada número del registro se puede rastrear.
+    def _auditar(exportadas: int, sin_respuesta: int, hubo_archivo: bool = True) -> None:
+        detalle = f"Registros exportados: {exportadas} (formato radicable)"
+        if sin_respuesta == 1:
+            detalle += " · 1 glosa sin respuesta quedó por fuera"
+        elif sin_respuesta:
+            detalle += f" · {sin_respuesta} glosas sin respuesta quedaron por fuera"
+        if not hubo_archivo:
+            detalle += " · no se generó archivo"
+        AuditRepository(db).registrar(
+            usuario_email=current_user.email,
+            usuario_rol=current_user.rol,
+            accion="EXPORTAR_XLSX",
+            tabla="historial",
+            detalle=detalle,
+        )
 
     try:
         resultado = generar_excel_radicable_detallado(db, glosa_ids=glosa_ids)
     except SinRespuestasParaRadicar as e:
         # 14-10-2026: todas las glosas filtradas siguen sin respuesta (dictamen
         # vacío o con el letrero del importador). No se baja un archivo vacío.
+        _auditar(0, e.glosas_sin_respuesta, hubo_archivo=False)
         raise HTTPException(status_code=409, detail=str(e)) from e
     except Exception as e:
         # Si el generador radicable falla por cualquier razón (lote vacío,
@@ -526,6 +540,7 @@ def exportar_xlsx(
             detail=f"No se pudo generar el Excel radicable: {e}",
         ) from e
 
+    _auditar(resultado.glosas_en_el_archivo, resultado.glosas_sin_respuesta)
     return StreamingResponse(
         BytesIO(resultado.contenido),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1495,8 +1510,19 @@ async def refinar_dictamen_endpoint(
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
-    if not glosa.dictamen:
-        raise HTTPException(400, "La glosa no tiene dictamen generado aún")
+    # 14-10-2026 (revisión en contra): el letrero «Pendiente de análisis» del
+    # importador cuenta igual que el dictamen vacío (`sin_dictamen_real`). Antes
+    # se refinaba: la IA escribía el argumento, no encontraba dónde ponerlo y lo
+    # pegaba AL FINAL del letrero; la glosa seguía contando como sin respuesta
+    # y el PDF y el Excel radicable decían que no tenía dictamen. Refinar es
+    # ajustar un análisis que ya existe; sin análisis, primero se analiza (y no
+    # se gasta la IA en refinar un letrero).
+    if sin_dictamen_real(glosa.dictamen):
+        raise HTTPException(
+            400,
+            "La glosa no tiene dictamen generado aún (el campo está vacío o tiene el "
+            "aviso «Pendiente de análisis»): use «Analizar» o «Reanalizar» antes de refinar.",
+        )
 
     cfg = get_settings()
     service = GlosaService(
@@ -6200,11 +6226,14 @@ def descargar_excel_radicable_recepcion(
     from fastapi.responses import StreamingResponse
 
     from app.services.excel_radicable import (
+        ENCABEZADO_ENTIDADES_SIN_RESPUESTA,
         ENCABEZADO_SIN_RESPUESTA,
+        NombresDelZip,
         SinRespuestasParaRadicar,
         entidades_del_lote,
         generar_excel_radicable_detallado,
         mensaje_sin_respuestas,
+        valor_encabezado_entidades,
     )
 
     # 20-08-2026 (caso real de Yesid). El lote del 19 de agosto traía 29
@@ -6247,6 +6276,11 @@ def descargar_excel_radicable_recepcion(
 
     sin_respuesta = 0
     archivos = 0
+    # 14-10-2026 (revisión en contra): las entidades que se quedan sin archivo
+    # se nombran en ENCABEZADO_ENTIDADES_SIN_RESPUESTA, y dos entidades con la
+    # misma sigla ya no comparten nombre de archivo (`NombresDelZip`).
+    entidades_sin_archivo: list[str] = []
+    nombres = NombresDelZip(entidades)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         for ent in entidades:
@@ -6257,9 +6291,10 @@ def descargar_excel_radicable_recepcion(
             except SinRespuestasParaRadicar as e:
                 # Esa entidad no tiene nada contestado: no se le arma archivo.
                 sin_respuesta += e.glosas_sin_respuesta
+                entidades_sin_archivo.append(ent["eps"])
                 continue
             sin_respuesta += r.glosas_sin_respuesta
-            z.writestr(r.nombre, r.contenido)
+            z.writestr(nombres.para(r.nombre, ent), r.contenido)
             archivos += 1
     if not archivos:
         raise HTTPException(409, mensaje_sin_respuestas(sin_respuesta))
@@ -6269,6 +6304,7 @@ def descargar_excel_radicable_recepcion(
         f"[excel-radicable] lote {rec_id} con {len(entidades)} entidades → "
         + ", ".join(f"{e['sigla']}:{e['glosas']}" for e in entidades)
         + f" · {sin_respuesta} glosas sin respuesta, por fuera"
+        + (f" · sin archivo: {', '.join(entidades_sin_archivo)}" if entidades_sin_archivo else "")
     )
     return StreamingResponse(
         iter([buffer.getvalue()]),
@@ -6276,6 +6312,7 @@ def descargar_excel_radicable_recepcion(
         headers={
             "Content-Disposition": f'attachment; filename="{zip_nombre}"',
             ENCABEZADO_SIN_RESPUESTA: str(sin_respuesta),
+            ENCABEZADO_ENTIDADES_SIN_RESPUESTA: valor_encabezado_entidades(entidades_sin_archivo),
         },
     )
 
@@ -6940,7 +6977,8 @@ def descargar_dictamen_pdf_radicable(
     if sin_dictamen_real(glosa.dictamen):
         raise HTTPException(
             404,
-            "La glosa no tiene dictamen generado — genera la respuesta antes de descargar el PDF radicable",
+            "La glosa no tiene dictamen generado (el campo está vacío o tiene el aviso "
+            "«Pendiente de análisis») — genera la respuesta antes de descargar el PDF radicable",
         )
 
     pdf_bytes = generar_pdf_dictamen(glosa)

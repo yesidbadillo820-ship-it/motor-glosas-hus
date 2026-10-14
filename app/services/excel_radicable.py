@@ -36,10 +36,12 @@ Reutiliza (no duplica):
 
 import json
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
+from urllib.parse import quote
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -249,9 +251,15 @@ def _respuesta_fila(
     glosa: GlosaRecord,
     concepto: ConceptoGlosaRecord | None,
     multi_concepto: bool = False,
+    glosa_respondida: bool | None = None,
+    concepto_respondido: bool | None = None,
 ) -> str:
     """RESPUESTA ESE HUS de la fila: dictamen del concepto si está
     poblado; si no, dictamen de la glosa; si tampoco, marca PENDIENTE.
+
+    `glosa_respondida` y `concepto_respondido` los pasa `_filas_del_lote`,
+    que ya los decidió una vez por glosa (14-10-2026); si no llegan, se
+    deciden aquí mismo con el mismo criterio.
 
     Regresión 12-jun-2026 (export del dueño): en glosas con VARIOS
     conceptos el campo por-concepto casi nunca viene, así que todas las
@@ -265,9 +273,13 @@ def _respuesta_fila(
     # 14-10-2026: «tiene respuesta» se decide con `sin_dictamen_real`, el mismo
     # criterio de todos los radicables: el letrero del importador cuenta como
     # vacío, no como la respuesta del hospital.
-    if concepto is not None and not sin_dictamen_real(concepto.dictamen_html):
+    if concepto_respondido is None:
+        concepto_respondido = concepto is not None and not sin_dictamen_real(concepto.dictamen_html)
+    if concepto_respondido:
         return _texto_para_la_entidad(concepto.dictamen_html)
-    if not sin_dictamen_real(glosa.dictamen):
+    if glosa_respondida is None:
+        glosa_respondida = not sin_dictamen_real(glosa.dictamen)
+    if glosa_respondida:
         if concepto is not None and multi_concepto:
             cod_glosa = (glosa.codigo_glosa or "").strip().upper()
             # Mismo fallback que la columna CÓD. GLOSA: un concepto sin
@@ -471,6 +483,13 @@ def _filas_del_lote(
         # Con 2+ conceptos la columna RESPUESTA se divide por código (fix
         # 12-jun-2026: filas duplicadas); con uno solo, status quo.
         multi = len(conceptos) > 1
+        # 14-10-2026 (revisión en contra): si la glosa tiene respuesta se
+        # decide UNA vez aquí, no en cada renglón. Revisar el dictamen es
+        # pasarlo entero a mayúsculas y buscar el letrero; en un lote de
+        # COOSALUD ya contestado (~9 KB por dictamen, ~99 renglones por
+        # glosa) hacerlo dos veces por renglón sumaba ~9 s a una ruta que el
+        # túnel corta hacia los 100 s.
+        glosa_respondida = not sin_dictamen_real(g.dictamen)
         for c in conceptos:
             # 14-10-2026 — un renglón SIN RESPUESTA no va en el radicable.
             # Antes, la glosa con el letrero del importador («Glosa importada
@@ -484,9 +503,8 @@ def _filas_del_lote(
             # fuera mientras Yesid no diga qué debe llevar ese renglón, y la
             # descarga dice cuántas glosas quedaron así
             # (`RadicableGenerado.glosas_sin_respuesta`).
-            tiene_respuesta = not sin_dictamen_real(g.dictamen) or (
-                c is not None and not sin_dictamen_real(c.dictamen_html)
-            )
+            concepto_respondido = c is not None and not sin_dictamen_real(c.dictamen_html)
+            tiene_respuesta = glosa_respondida or concepto_respondido
             if not tiene_respuesta:
                 sin_respuesta.add(g.id)
                 continue
@@ -521,7 +539,13 @@ def _filas_del_lote(
                         or ""
                     ),
                     "decision": decision,
-                    "respuesta": _respuesta_fila(g, c, multi_concepto=multi),
+                    "respuesta": _respuesta_fila(
+                        g,
+                        c,
+                        multi_concepto=multi,
+                        glosa_respondida=glosa_respondida,
+                        concepto_respondido=concepto_respondido,
+                    ),
                 }
             )
     return filas, sin_respuesta
@@ -870,6 +894,60 @@ def entidades_del_lote(db, recepcion_import_id: int | None = None, glosa_ids=Non
     ]
 
 
+def _distintivo_entidad(eps: str) -> str:
+    """«AXA COLPATRIA SEGUROS S.A. SOAT - UVT» → «AXA_COLPATRIA_SEGUROS_S_A_SOAT_UVT».
+
+    La razón social completa, escrita como se puede escribir en un nombre de
+    archivo (sin tildes, sin signos), hasta 60 caracteres. No menos: lo que
+    distingue a dos entidades suele ir al final («… SOAT - UVT» / «… SOAT -
+    UVB»), y con 40 «LA PREVISORA S A COMPAÑIA DE SEGUROS SOAT - UVB» quedaba
+    en «…_SEGUROS_SOA», sin el UVB (caso real del Excel 2, 14-10-2026).
+    """
+    t = unicodedata.normalize("NFKD", (eps or "").upper())
+    t = "".join(ch for ch in t if not unicodedata.combining(ch))
+    return re.sub(r"[^A-Z0-9]+", "_", t).strip("_")[:60].rstrip("_") or "ENTIDAD"
+
+
+class NombresDelZip:
+    """Un nombre de archivo distinto para cada entidad dentro del .zip.
+
+    14-10-2026 (revisión en contra, con el Excel real 2 de Yesid). El nombre
+    del radicable lleva la sigla de la entidad, y dos pagadores distintos
+    pueden tener la misma: «AXA COLPATRIA SEGUROS S.A. SOAT - UVT» y «… SOAT
+    UVB» daban los dos RESPUESTA_GLOSAS_AXA_30SEP2026_HUS.xlsx. Dentro del .zip
+    quedaban dos archivos con el mismo nombre y, al descomprimir, uno pisaba al
+    otro: el radicable de una de las dos entidades se perdía sin aviso.
+
+    Cuando la sigla se repite en el lote, TODAS las entidades que la comparten
+    llevan su razón social en el nombre (así se sabe cuál es cuál, no solo que
+    son distintas). Si aun así dos nombres coinciden, el segundo lleva _2, _3…
+    """
+
+    def __init__(self, entidades: list[dict]):
+        cuenta = Counter(e.get("sigla") for e in entidades)
+        self._repetidas = {s for s, n in cuenta.items() if n > 1}
+        self._usados: set[str] = set()
+
+    def para(self, nombre: str, entidad: dict) -> str:
+        sigla = entidad.get("sigla") or ""
+        if sigla in self._repetidas:
+            distintivo = _distintivo_entidad(entidad.get("eps") or "")
+            prefijo = f"RESPUESTA_GLOSAS_{sigla}_"
+            if nombre.startswith(prefijo):
+                nombre = f"RESPUESTA_GLOSAS_{distintivo}_{nombre[len(prefijo) :]}"
+            else:
+                base, _, ext = nombre.rpartition(".")
+                nombre = f"{base}_{distintivo}.{ext}"
+        if nombre in self._usados:
+            base, _, ext = nombre.rpartition(".")
+            n = 2
+            while f"{base}_{n}.{ext}" in self._usados:
+                n += 1
+            nombre = f"{base}_{n}.{ext}"
+        self._usados.add(nombre)
+        return nombre
+
+
 def _ids_del_lote(db, recepcion_import_id: int | None, glosa_ids) -> list[int]:
     """Los IDs de glosa del lote, vengan de una importación o de una lista."""
     if recepcion_import_id is not None:
@@ -894,19 +972,40 @@ def _ids_del_lote(db, recepcion_import_id: int | None, glosa_ids) -> list[int]:
 # rutas mandan la cantidad en este encabezado HTTP y la pantalla la muestra.
 ENCABEZADO_SIN_RESPUESTA = "X-Glosas-Sin-Respuesta"
 
+# 14-10-2026 (revisión en contra). En el .zip de una importación con varias
+# entidades, la que no tiene nada contestado se queda sin archivo. Con el lote
+# real 1 de Yesid fueron 5, y la pantalla solo decía cuántas glosas quedaron
+# por fuera, no a qué entidades les faltó su radicable. Este encabezado lleva
+# los nombres; va codificado (JSON y luego %XX) porque un encabezado HTTP no
+# admite cualquier carácter y las razones sociales traen Ñ, tildes y guiones.
+ENCABEZADO_ENTIDADES_SIN_RESPUESTA = "X-Entidades-Sin-Respuesta"
+
+
+def valor_encabezado_entidades(entidades: list[str]) -> str:
+    """Nombres de entidad → valor seguro para el encabezado HTTP.
+
+    La pantalla lo lee con `JSON.parse(decodeURIComponent(valor))`.
+    """
+    return quote(json.dumps(entidades, ensure_ascii=False), safe="")
+
 
 def mensaje_sin_respuestas(cantidad: int) -> str:
-    """El porqué de no entregar un radicable vacío, en palabras del auditor."""
+    """El porqué de no entregar un radicable vacío, en palabras del auditor.
+
+    Dice «tiene el aviso», no «solo tiene el aviso» (revisión del 14-10-2026):
+    `es_placeholder` reconoce el aviso en cualquier parte del dictamen, así que
+    afirmar que no hay nada más podría ser falso.
+    """
     if cantidad == 1:
         return (
             "La glosa que iba en este radicable sigue sin respuesta: el dictamen está "
-            "vacío o solo tiene el aviso «Pendiente de análisis». No se genera un "
-            "archivo vacío: contéstela antes de radicar."
+            "vacío o tiene el aviso «Pendiente de análisis». No se genera un archivo "
+            "vacío: contéstela antes de radicar."
         )
     return (
         f"Las {cantidad} glosas que iban en este radicable siguen sin respuesta: el "
-        "dictamen está vacío o solo tiene el aviso «Pendiente de análisis». No se "
-        "genera un archivo vacío: contéstelas antes de radicar."
+        "dictamen está vacío o tiene el aviso «Pendiente de análisis». No se genera "
+        "un archivo vacío: contéstelas antes de radicar."
     )
 
 
@@ -924,6 +1023,9 @@ class RadicableGenerado:
     nombre: str
     # Glosas con algún renglón por fuera por seguir sin respuesta.
     glosas_sin_respuesta: int = 0
+    # Glosas que SÍ van en el archivo (14-10-2026: para que la auditoría del
+    # «Exportar Excel» registre lo que de verdad se exportó).
+    glosas_en_el_archivo: int = 0
 
 
 def generar_excel_radicable_con_nombre(
@@ -1013,7 +1115,7 @@ def generar_excel_radicable_detallado(
         f"[excel-radicable] generado {nombre}: {len(glosas)} glosas → {len(filas)} filas"
         f" ({len(sin_respuesta)} glosas sin respuesta, por fuera)"
     )
-    return RadicableGenerado(out.getvalue(), nombre, len(sin_respuesta))
+    return RadicableGenerado(out.getvalue(), nombre, len(sin_respuesta), len(en_el_archivo))
 
 
 def generar_excel_radicable(
