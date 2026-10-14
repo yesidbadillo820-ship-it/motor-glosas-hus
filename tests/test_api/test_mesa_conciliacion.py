@@ -711,7 +711,12 @@ class TestElActaQueSaleDeLaMesa:
         )
         r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsx")
         assert r.status_code == 200
-        assert 'filename="ACTA_SINAC_710.xlsx"' in r.headers["content-disposition"]
+        # Como manda la gestión documental de SINAC (14-10-2026).
+        assert (
+            "filename*=UTF-8''ACTA%20N%C2%BA%20710%20ESE%20HUS%20-%20"
+            in r.headers["content-disposition"]
+        )
+        assert r.headers["content-disposition"].endswith(".xlsx")
         assert not any("vbaProject" in n for n in zipfile.ZipFile(io.BytesIO(r.content)).namelist())
 
         from app.services.acta_conciliacion_excel import leer_acta, revisar
@@ -754,7 +759,8 @@ class TestElActaOptimizadaQueSaleDeLaMesa:
         m = self._mesa(cliente)
         r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsx")
         assert r.status_code == 200
-        assert "ACTA_SINAC_710_OPTIMIZADA.xlsx" in r.headers["content-disposition"]
+        assert "%20-%20OPTIMIZADA.xlsx" in r.headers["content-disposition"]
+        assert "ACTA%20N%C2%BA%20710%20ESE%20HUS" in r.headers["content-disposition"]
         wb = openpyxl.load_workbook(io.BytesIO(r.content))
         assert "REVISION" in wb.sheetnames
         encabezados = [c.value for c in wb["ACTA"][11]]
@@ -1480,7 +1486,8 @@ class TestElPdfDeLaMesa:
         r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.pdf")
         assert r.status_code == 200, r.text
         assert r.headers["content-type"] == "application/pdf"
-        assert 'filename="ACTA_SINAC_868.pdf"' in r.headers["content-disposition"]
+        assert "ACTA%20N%C2%BA%20868%20ESE%20HUS%20-%20" in r.headers["content-disposition"]
+        assert r.headers["content-disposition"].endswith(".pdf")
         with pdfplumber.open(io.BytesIO(r.content)) as doc:
             texto = "\n".join(p.extract_text() or "" for p in doc.pages)
             assert len(doc.pages[0].images) == 2  # los logos del modelo

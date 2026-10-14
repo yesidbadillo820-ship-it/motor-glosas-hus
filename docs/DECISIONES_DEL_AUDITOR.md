@@ -1505,6 +1505,21 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(13-10-2026)*
 - **MC-10 · La columna del motivo se llama «Motivo de la glosa»**, no
   «Servicio» (lo pidió así). *(13-10-2026)*
+- **MC-11 · El encabezado y el pie del Excel del acta, a la escala de los
+  renglones.** Sus palabras, con el acta 899: «la parte del encabezado sale
+  demasiado grande impidiendo que sea legible su lectura», y «vea cómo sale
+  la parte de abajo». Todo se achica en la proporción 10/17 (la letra de
+  los renglones contra la del modelo). La letra sigue siendo la del modelo
+  (Bookman, MC-06), y las firmas van todas en la misma. El acta se abre al
+  100 %, porque al 75 % el Arial 10 quedaba en 7,5 puntos. → *Sin
+  preguntar:* así. *(14-10-2026 · chat de ese día)*
+- **MC-12 · El nombre de los archivos del acta es el de la gestión
+  documental de SINAC:** `ACTA Nº <número> ESE HUS - <ENTIDAD>.xlsx` y
+  `.pdf`, solo con «Nº» (el documento prohíbe Nª, N, NUMERO, # y N.). La
+  entidad corta («CHICAMOCHA», «PREVISORA») se escribe en «Datos del acta»;
+  en blanco, va la razón social sin la forma legal. Fuente:
+  GESTION_DOCUMENTAL_SINAC_2026.pdf, página 4. → *Sin preguntar:* así.
+  *(14-10-2026)*
 
 ### Ya no se hace (cambiado después)
 

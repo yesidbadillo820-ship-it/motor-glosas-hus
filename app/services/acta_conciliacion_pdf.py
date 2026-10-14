@@ -481,7 +481,7 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
         lienzo.drawRightString(
             margen + ancho,
             margen - 15,
-            f"Acta N° {numero} · página {doc.page}" if numero else f"Página {doc.page}",
+            f"Acta Nº {numero} · página {doc.page}" if numero else f"Página {doc.page}",
         )
         lienzo.restoreState()
 
@@ -493,7 +493,7 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
         rightMargin=margen,
         topMargin=margen,
         bottomMargin=margen,
-        title=f"Acta de conciliación N° {numero} · {acta.razon_social}".strip(" ·"),
+        title=f"Acta de conciliación Nº {numero} · {acta.razon_social}".strip(" ·"),
         author=ENTIDAD_HOSPITAL,
     )
     doc.build(

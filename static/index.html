@@ -5017,7 +5017,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                 <label>Número de acta<input type="text" id="mesa-d-acta" maxlength="60" onchange="mesaGuardarDatosActa()"></label>
                 <label>Fecha de la conciliación<input type="date" id="mesa-d-fecha" onchange="mesaGuardarDatosActa()"></label>
                 <label>Periodo<input type="text" id="mesa-d-periodo" maxlength="60" placeholder="ej: 23/02/2025 - 21/07/2025" onchange="mesaGuardarDatosActa()"></label>
+                <!-- El nombre de los archivos que se descargan (14-10-2026), como
+                     manda la gestión documental de SINAC: «ACTA Nº 859 ESE HUS - PREVISORA». -->
+                <label title="Como va la entidad en el nombre del archivo, según la gestión documental de SINAC">Entidad en el nombre del archivo<input type="text" id="mesa-d-corto" maxlength="80" onchange="mesaGuardarDatosActa()"></label>
               </div>
+              <div id="mesa-d-archivo" style="font-size:.75rem;color:var(--text3);margin-top:.3rem"></div>
             </details>
             <!-- Pedido de Yesid (06-10-2026): «que sea más intuitiva, más
                  detallada… que le sugiera al gestor si debe aceptar o no». -->
@@ -29707,8 +29711,27 @@ function mesaFiltroCuenta(){
 // ── Los datos del acta (06-10-2026) ──
 var MESA_DATOS_ACTA = [
   ['mesa-d-nit', 'nit'], ['mesa-d-razon', 'razon_social'], ['mesa-d-acta', 'numero_acta'],
-  ['mesa-d-fecha', 'fecha_conciliacion'], ['mesa-d-periodo', 'periodo']
+  ['mesa-d-fecha', 'fecha_conciliacion'], ['mesa-d-periodo', 'periodo'], ['mesa-d-corto', 'nombre_corto']
 ];
+
+// El nombre con que salen el Excel y el PDF (14-10-2026). Lo arma el servidor
+// («ACTA Nº 899 ESE HUS - CHICAMOCHA»), y la pantalla solo lo muestra.
+function mesaPintarNombreDelArchivo(){
+  var caja = document.getElementById('mesa-d-archivo');
+  var corto = document.getElementById('mesa-d-corto');
+  if(corto) corto.placeholder = 'ej: ' + ((MESA && MESA.nombre_corto_sugerido) || 'CHICAMOCHA');
+  if(caja) caja.textContent = MESA && MESA.nombre_del_archivo
+    ? 'Los archivos salen como: ' + MESA.nombre_del_archivo + '.xlsx / .pdf' : '';
+}
+
+// El nombre que manda el servidor en la descarga, con su «Nº».
+function mesaNombreDescarga(r, porDefecto){
+  var cd = r.headers.get('content-disposition') || '';
+  var m = cd.match(/filename\*=UTF-8''([^;]+)/i);
+  if(m){ try{ return decodeURIComponent(m[1]); }catch(e){} }
+  m = cd.match(/filename="([^"]+)"/);
+  return m ? m[1] : porDefecto;
+}
 
 function mesaPintarDatosActa(){
   if(!MESA) return;
@@ -29716,6 +29739,7 @@ function mesaPintarDatosActa(){
     var i = document.getElementById(par[0]);
     if(i){ i.value = MESA[par[1]] || ''; i.disabled = false; }
   });
+  mesaPintarNombreDelArchivo();
   var faltan = MESA.faltan_en_el_acta || [];
   var res = document.getElementById('mesa-datos-resumen');
   if(res){
@@ -29748,6 +29772,9 @@ async function mesaGuardarDatosActa(){
     var d = await r.json();
     Object.assign(MESA, cuerpo);
     MESA.faltan_en_el_acta = d.faltan || [];
+    if(d.nombre_del_archivo) MESA.nombre_del_archivo = d.nombre_del_archivo;
+    if('nombre_corto' in d) MESA.nombre_corto = d.nombre_corto;
+    if('nombre_corto_sugerido' in d) MESA.nombre_corto_sugerido = d.nombre_corto_sugerido;
     mesaPintarDatosActa();
     mesaListar();
     mesaEstado('Datos del acta guardados.','auto-ok');
@@ -29771,7 +29798,7 @@ async function mesaDescargar(){
     if(!r.ok){ var e1 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el acta: ' + escHtml(e1.detail || (_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.xlsx';
+    a.href = url; a.download = mesaNombreDescarga(r, 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.xlsx');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     mesaEstado('Acta descargada.','auto-ok');
@@ -29787,7 +29814,7 @@ async function mesaDescargarPdf(){
     if(!r.ok){ var e4 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el PDF: ' + escHtml(e4.detail || _respuestaSinExplicacion(r.status)),'auto-error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.pdf';
+    a.href = url; a.download = mesaNombreDescarga(r, 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.pdf');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     var r0 = MESA.resumen || {};
@@ -29807,7 +29834,7 @@ async function mesaDescargarOptimizada(){
     var hallazgos = parseInt(r.headers.get('X-Hallazgos')||'0', 10) || 0;
     var pendientes = parseInt(r.headers.get('X-Renglones-Pendientes')||'0', 10) || 0;
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '_OPTIMIZADA.xlsx';
+    a.href = url; a.download = mesaNombreDescarga(r, 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '_OPTIMIZADA.xlsx');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     var msg = hallazgos

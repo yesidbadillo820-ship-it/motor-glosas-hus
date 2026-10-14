@@ -204,12 +204,23 @@ def _dinero(valor: Any) -> float:
         return 0.0
 
 
+def sin_retornos_de_excel(texto: str) -> str:
+    """Quita el «_x000D_» que deja Excel donde había un retorno de carro.
+
+    openpyxl lo lee literal, y Excel lo vuelve invisible al abrir; pero en
+    MAYÚSCULAS («_X000D_») Excel ya no lo reconoce y lo muestra. Así salió en
+    la descripción de la glosa del acta 899 de CHICAMOCHA (14-10-2026). El
+    salto de línea que lo acompaña se conserva."""
+    texto = re.sub(r"_x000d_", "", texto, flags=re.IGNORECASE)
+    return texto.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def _texto(valor: Any) -> str:
     if valor is None:
         return ""
     if isinstance(valor, float) and valor == int(valor):
         return str(int(valor))
-    s = str(valor).strip()
+    s = sin_retornos_de_excel(str(valor)).strip()
     return "" if s in ("0", "-", "None") else s
 
 

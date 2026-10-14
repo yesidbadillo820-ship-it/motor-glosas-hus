@@ -48,7 +48,7 @@ from datetime import date, datetime
 from io import BytesIO
 from typing import Any, Optional
 
-from app.services.acta_conciliacion_excel import Acta, LineaActa
+from app.services.acta_conciliacion_excel import Acta, LineaActa, sin_retornos_de_excel
 
 # ── El prefijo de las facturas del hospital y su ancho ──────────────────
 PREFIJO_HUS = "HUS"
@@ -472,7 +472,8 @@ def _filas_de_la_hoja(ws: Any) -> tuple[list[dict], dict[str, int]]:
 
         def dato(campo: str) -> Any:
             i = indice.get(campo)
-            return fila[i] if i is not None and i < len(fila) else None
+            valor = fila[i] if i is not None and i < len(fila) else None
+            return sin_retornos_de_excel(valor) if isinstance(valor, str) else valor
 
         if not dato("factura"):
             continue
@@ -934,7 +935,12 @@ _COLUMNAS_ACTA: tuple[tuple[str, str], ...] = (
 _MARCA_FALTA_HUMANO = "◄ DEFINIR"
 
 # Con cuánto zoom se abre el acta en Excel (ver `escribir_en_modelo`).
-ZOOM_DEL_ACTA = 75
+ZOOM_DEL_ACTA = 100
+
+# La letra para la que se dibujó el modelo 2026: sus renglones van en 17. Los
+# renglones del acta van en 10 (MC-06), y el encabezado y el pie se achican en
+# la misma proporción (ver `_encabezado_y_pie_a_escala`).
+_LETRA_DEL_MODELO = 17
 
 # Quién firma: la entidad del hospital va encima de las dos primeras firmas,
 # como en el acta N° 868 (el técnico de glosas y el auditor médico).
@@ -1295,6 +1301,81 @@ def _ajustar_el_texto(ws, filas: range, hasta_col: int) -> None:
         ws.row_dimensions[fila].height = alto
 
 
+def _encabezado_y_pie_a_escala(ws, fila_enc: int, fila_total: int) -> None:
+    """El encabezado (hasta los títulos de la tabla) y el pie (debajo de la
+    fila TOTAL) a la escala de los renglones.
+
+    Yesid, con el acta 899 de CHICAMOCHA (14-10-2026): «la parte del
+    encabezado sale demasiado grande impidiendo que sea legible su lectura».
+    El modelo se dibujó para renglones en letra 17: título en 34, rótulos en
+    16 y 17, alto de 470 puntos hasta la tabla. Con los renglones en Arial 10
+    (MC-06), el encabezado —que queda fijo al bajar— ocupaba casi toda la
+    pantalla, y el pie («Esta acta presta mérito…» en 24) se veía enorme.
+
+    Todo se achica en la proporción 10/17: letras (nunca de 10 para abajo),
+    altos de fila y los logos, sin deformarlos. La letra y la negrilla de cada
+    casilla siguen siendo las del modelo.
+    """
+    from copy import copy
+
+    from openpyxl.cell.cell import MergedCell
+    from openpyxl.drawing.spreadsheet_drawing import OneCellAnchor
+    from openpyxl.drawing.xdr import XDRPositiveSize2D
+    from openpyxl.utils import get_column_letter
+
+    escala = TAMANO_DE_LOS_RENGLONES / _LETRA_DEL_MODELO
+    filas = list(range(1, fila_enc + 1)) + list(range(fila_total + 1, ws.max_row + 1))
+
+    # Los logos van anclados de celda a celda: si solo se achicaran las
+    # filas, quedarían aplastados. Se pasan a un ancla de una celda con su
+    # tamaño de hoy, achicado igual en los dos sentidos.
+    _EMU_POR_PUNTO, _EMU_POR_PIXEL = 12700, 9525
+
+    def ancho_px(col: int) -> float:
+        w = ws.column_dimensions[get_column_letter(col + 1)].width or 8.43
+        return w * 7 + 5
+
+    def alto_pt(fila: int) -> float:
+        return ws.row_dimensions[fila + 1].height or 15.0
+
+    for imagen in getattr(ws, "_images", []):
+        ancla = imagen.anchor
+        if not hasattr(ancla, "to") or ancla.to is None:
+            continue
+        de, a = ancla._from, ancla.to
+        ancho = sum(ancho_px(c) for c in range(de.col, a.col)) * _EMU_POR_PIXEL
+        ancho += a.colOff - de.colOff
+        alto = sum(alto_pt(f) for f in range(de.row, a.row)) * _EMU_POR_PUNTO
+        alto += a.rowOff - de.rowOff
+        de.rowOff = int(de.rowOff * escala)
+        imagen.anchor = OneCellAnchor(
+            _from=de, ext=XDRPositiveSize2D(int(ancho * escala), int(alto * escala))
+        )
+
+    for fila in filas:
+        alto = ws.row_dimensions[fila].height
+        if alto:
+            ws.row_dimensions[fila].height = round(alto * escala, 2)
+        for col in range(1, ws.max_column + 1):
+            celda = ws.cell(fila, col)
+            if isinstance(celda, MergedCell) or not celda.font or not celda.font.sz:
+                continue
+            letra = copy(celda.font)
+            letra.sz = max(TAMANO_DE_LOS_RENGLONES, round(float(celda.font.sz) * escala))
+            celda.font = letra
+
+    # Los títulos de la tabla: el alto justo para que se lean enteros.
+    lineas = 1
+    for col in range(1, ws.max_column + 1):
+        celda = ws.cell(fila_enc, col)
+        if isinstance(celda.value, str) and celda.value.strip():
+            ancho = ws.column_dimensions[get_column_letter(col)].width or 8.43
+            por_linea = _letras_por_linea(ancho, float(celda.font.sz or 10), celda.font.name)
+            lineas = max(lineas, _lineas_de_texto(celda.value, por_linea))
+    tamano = TAMANO_DE_LOS_RENGLONES
+    ws.row_dimensions[fila_enc].height = lineas * max(tamano * 1.25, tamano + 3.25) + 8
+
+
 def _letra_de_los_renglones(
     ws, filas: range, desde_col: int, hasta_col: int, alto: Optional[float] = 15.0
 ) -> None:
@@ -1317,7 +1398,8 @@ def _letra_de_los_renglones(
             letra.sz = TAMANO_DE_LOS_RENGLONES
             celda.font = letra
             if isinstance(celda.value, str) and not celda.value.startswith("="):
-                celda.value = celda.value.upper()
+                # Sin el «_x000D_» de Excel: en mayúscula ya no se esconde.
+                celda.value = sin_retornos_de_excel(celda.value).upper()
         if alto is not None:
             ws.row_dimensions[fila].height = alto
 
@@ -1370,9 +1452,17 @@ def _escribir_firmas(ws, fila_total: int, firmas: list[dict], entidad: str) -> N
     )
 
     def poner(fila: int, col: int, valor: str) -> None:
+        from copy import copy
+
         celda = _celda_de(ws, fila, col)
         if not isinstance(celda.value, str) or not celda.value.strip().endswith(":"):
             celda.value = valor or None
+            # La letra del rótulo, sin negrilla: en el modelo la casilla del
+            # dato traía Calibri 11 y el nombre salía en otra letra que el
+            # cargo y el correo (acta 899 de CHICAMOCHA, 14-10-2026).
+            letra = copy(ws.cell(fila, col - 1).font)
+            letra.b = False
+            celda.font = letra
 
     for n, (fila, col) in enumerate(casillas):
         firma = firmas[n] if n < len(firmas) else {}
@@ -1531,6 +1621,7 @@ def escribir_en_modelo(
         alto=None,
     )
     _escribir_firmas(ws, fila_total, acta.firmas, encabezado.razon_social or acta.razon_social)
+    _encabezado_y_pie_a_escala(ws, fila_enc, fila_total)
     # El modelo viejo traía los paneles inmovilizados en la fila 268: el acta
     # se abría con la tabla escondida arriba y un mar de filas vacías. El
     # 2026 los trae bajo el encabezado de la tabla (A12), que sí sirve en un
@@ -1547,8 +1638,9 @@ def escribir_en_modelo(
     ws.sheet_view.topLeftCell = "A1"
     # El modelo se abre al 40 %: Yesid, con el acta 11 (06-10-2026), «siento
     # que todo está muy pequeño, que no se ve nada». Al 75 % la letra de 17
-    # del modelo se lee bien en pantalla; la impresión no cambia (va
-    # ajustada a la hoja) y para firmar está el PDF.
+    # del modelo se leía bien; con los renglones en Arial 10 (13-10-2026), al
+    # 75 % quedaba en 7,5 puntos, casi lo del 40 % de antes: se abre al 100 %.
+    # La impresión no cambia (va ajustada a la hoja) y para firmar está el PDF.
     ws.sheet_view.zoomScale = ZOOM_DEL_ACTA
     ws.sheet_view.zoomScaleNormal = ZOOM_DEL_ACTA
     # Los totales son fórmulas: que Excel las calcule apenas abra el libro.

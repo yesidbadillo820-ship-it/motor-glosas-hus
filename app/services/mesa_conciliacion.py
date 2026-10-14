@@ -992,6 +992,35 @@ _DATOS_DEL_ACTA: tuple[tuple[str, str, int], ...] = (
 )
 
 
+# ── El nombre del archivo del acta (14-10-2026) ──
+# La gestión documental de SINAC fija cómo se nombran las actas: «ACTA Nº 859
+# ESE HUS - PREVISORA.pdf», con el símbolo «Nº» y ningún otro («Queda
+# prohibido el uso de variantes como Nª, N, NUMERO, #, N.»). Yesid lo pidió
+# para lo que se descarga de la mesa, «tanto el PDF como el Excel».
+_FORMAS_LEGALES = re.compile(r"(?<![\w.])(S\.?\s?A\.?\s?S\.?|S\.?\s?A\.?|LTDA\.?)(?![\w.])", re.I)
+_PREFIJO_DEL_NUMERO = re.compile(r"^\s*(?:N\s*[º°ª.o]?|NO\.?|NUMERO|NÚMERO|#)\s*(?=\d)", re.I)
+_PROHIBIDO_EN_ARCHIVOS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+
+
+def nombre_corto_sugerido(razon_social: str) -> str:
+    """La razón social sin la forma legal: «CLINICA CHICAMOCHA S.A.» →
+    «CLINICA CHICAMOCHA». Lo demás no se adivina: el nombre corto que usa el
+    área («CHICAMOCHA», «PREVISORA») se escribe en «Datos del acta»."""
+    limpio = _FORMAS_LEGALES.sub(" ", _en_mayuscula(razon_social))
+    return re.sub(r"\s+", " ", limpio).strip(" .,-")
+
+
+def nombre_del_archivo(mesa: MesaConciliacionRecord, sufijo: str = "") -> str:
+    """«ACTA Nº 899 ESE HUS - CHICAMOCHA», sin la extensión."""
+    numero = _PREFIJO_DEL_NUMERO.sub("", (mesa.numero_acta or "").strip()) or "SIN NUMERO"
+    entidad = (mesa.nombre_corto or "").strip() or nombre_corto_sugerido(mesa.razon_social)
+    nombre = f"ACTA Nº {numero} ESE HUS - {entidad.upper() or 'ENTIDAD'}"
+    if sufijo:
+        nombre += f" - {sufijo}"
+    nombre = re.sub(r"\s+", " ", _PROHIBIDO_EN_ARCHIVOS.sub(" ", nombre)).strip(" .")
+    return nombre[:150]
+
+
 def faltan_en_el_acta(mesa: MesaConciliacionRecord) -> list[str]:
     """Los datos del encabezado que siguen en blanco, dichos en palabras."""
     return [rotulo for campo, rotulo, _ in _DATOS_DEL_ACTA if not getattr(mesa, campo)]
@@ -1014,9 +1043,17 @@ def guardar_encabezado(db: Any, mesa_id: int, datos: dict, usuario: str = "") ->
             )
         else:
             setattr(mesa, campo, str(valor or "").strip()[:largo] or None)
+    if "nombre_corto" in datos:
+        mesa.nombre_corto = _en_mayuscula(datos["nombre_corto"])[:80] or None
     db.commit()
     logger.info(f"[MESA] datos del acta de la mesa {mesa_id} por={usuario}")
-    return {"estado": "guardado", "faltan": faltan_en_el_acta(mesa)}
+    return {
+        "estado": "guardado",
+        "faltan": faltan_en_el_acta(mesa),
+        "nombre_del_archivo": nombre_del_archivo(mesa),
+        "nombre_corto": mesa.nombre_corto or "",
+        "nombre_corto_sugerido": nombre_corto_sugerido(mesa.razon_social or ""),
+    }
 
 
 def firmantes_usados(db: Any, nit: str = "", limite: int = 200) -> dict:
