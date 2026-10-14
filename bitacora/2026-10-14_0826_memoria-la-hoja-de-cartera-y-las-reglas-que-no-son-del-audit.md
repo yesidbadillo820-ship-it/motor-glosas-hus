@@ -51,6 +51,10 @@ lista de pantallazos que hay en
   pantallazos quedaron en la misma carpeta SOPORTES. Debe haber 395: las 303
   de antes más las 92. Se le pasó el comando que lo comprueba, y los del Word
   y el PDF.
+- **Word y PDF (14-10, 13:24):** quedaron armados, con **395 páginas cada
+  uno**, una factura por página: las 303 de antes más las 92. Están en
+  `D:\USUARIO CARTERA\Documents\CIERRES VCO 09-10-2026\`, con el nombre
+  `EVIDENCIAS VCO COOSALUD 09-10-2026.docx` y `.pdf`. El PDF va sin GI.
 - **Dónde guardó las entregas:** las dejó en
   `D:\USUARIO CARTERA\Documents\COOSALUD 09-10-2026\`, no en la subcarpeta
   `COOSALUD 1` que decía el LEEME. Por eso el primer piloto falló con «No such
@@ -58,8 +62,6 @@ lista de pantallazos que hay en
 
 #### PENDIENTE
 
-- Que Yesid confirme el conteo (395 pantallazos) y arme el Word y el PDF de
-  los cierres.
 - Las 4 sin radicación en la hoja.
 - El GI del paquete, si lleva.
 
