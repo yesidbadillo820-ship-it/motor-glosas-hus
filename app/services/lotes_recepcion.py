@@ -42,9 +42,10 @@ from typing import Any, Optional
 from app.core.logging_utils import logger
 from app.core.tz import a_utc, ahora_utc
 
-# Lo que tarda la IA en contestar una glosa, más o menos (medido en los lotes
-# de recepción del PC de cartera). Sirve sólo para avisarle al auditor cuánto
-# puede demorar retomar un lote; no frena ni corta nada.
+# Lo que tarda la IA en contestar una glosa, más o menos: es la cifra de
+# trabajo del 14-10-2026 (unos 40 s), no una medición hecha en este cambio.
+# Sirve sólo para avisarle al auditor cuánto puede demorar retomar un lote; no
+# frena ni corta nada. Si en el PC resulta distinta, se corrige aquí.
 SEGUNDOS_POR_GLOSA_IA = 40
 
 # Estados en los que una glosa sin respuesta se puede mandar a la IA.
