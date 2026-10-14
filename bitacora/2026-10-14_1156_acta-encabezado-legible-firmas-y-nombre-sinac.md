@@ -81,7 +81,24 @@ como acta empezada y se volvió a sacar:
 Se ajustaron 6 viejas que esperaban «ACTA_SINAC_…», el zoom de 75 % o la
 Bookman 17.
 
+**El registro de decisiones, al día con la regla nueva (14-10-2026).** El
+CLAUDE.md pide desde hoy que en `docs/DECISIONES_DEL_AUDITOR.md` solo vaya
+como decisión lo que dijo Yesid, con su frase y su fecha, y que lo que
+dedujo Claude se marque «lo propuso Claude». En MC-07 a MC-12 se separó así:
+- **Lo que dijo Yesid:** la frase fija del ratificado, «Por conciliar» sin
+  pasar de lo glosado, eliminar mesas, «Motivo de la glosa», el encabezado
+  menos grande y el nombre de SINAC.
+- **Lo que propuso Claude:**
+  - la frase exacta del ratificado;
+  - que lo que no entra a la mesa quede como aceptado en la glosa inicial;
+  - que eliminar no borre;
+  - la proporción 10/17 y el zoom al 100 %;
+  - la casilla de la entidad corta.
+
 #### PENDIENTE
+
+- Que Yesid confirme lo que propuso Claude en MC-07, MC-08, MC-09, MC-11 y
+  MC-12, o diga cómo lo quiere.
 
 - Que Yesid despliegue, escriba «CHICAMOCHA» en «Entidad en el nombre del
   archivo» y vuelva a descargar el acta 899.
