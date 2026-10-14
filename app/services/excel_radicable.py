@@ -34,10 +34,12 @@ Reutiliza (no duplica):
     normativas, descartando las instrucciones dirigidas a la IA.
 """
 
+import functools
 import json
 import re
 import unicodedata
 from collections import Counter
+from copy import copy
 from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
@@ -242,9 +244,24 @@ def _color_decision(decision: str) -> str:
 # (recepcion_excel_response.py) NO lleva este filtro a propósito. Ese va por
 # correo a los gestores del hospital, y ahí los avisos son justamente lo que
 # tienen que leer antes de radicar.
+@functools.lru_cache(maxsize=256)
 def _texto_para_la_entidad(html: str) -> str:
-    """HTML del dictamen → texto de celda, sin los recuadros internos."""
+    """HTML del dictamen → texto de celda, sin los recuadros internos.
+
+    14-10-2026 (importación #11 de Yesid): una glosa de COOSALUD trae cientos
+    de conceptos y cada renglón volvía a convertir el MISMO dictamen; el
+    radicable de ese lote tardaba 92 s y el túnel corta hacia los 100 s. Es
+    una función pura del texto: se recuerda el resultado."""
     return _truncar_para_celda(dictamen_a_texto_plano(quitar_cuadros_de_trabajo(html or "")))
+
+
+@functools.lru_cache(maxsize=2048)
+def _seccion_del_codigo(dictamen: str, codigo_concepto: str, codigo_principal: str | None):
+    """`extraer_seccion_por_codigo`, recordado: los conceptos de una glosa con
+    el mismo código piden la misma sección del mismo dictamen."""
+    return extraer_seccion_por_codigo(
+        dictamen, codigo_concepto=codigo_concepto, codigo_principal=codigo_principal
+    )
 
 
 def _respuesta_fila(
@@ -285,11 +302,7 @@ def _respuesta_fila(
             # Mismo fallback que la columna CÓD. GLOSA: un concepto sin
             # código hereda el de la glosa (y con él, su sección principal).
             cod_concepto = (concepto.codigo_glosa or "").strip().upper() or cod_glosa
-            seccion = extraer_seccion_por_codigo(
-                glosa.dictamen,
-                codigo_concepto=cod_concepto,
-                codigo_principal=cod_glosa or None,
-            )
+            seccion = _seccion_del_codigo(glosa.dictamen or "", cod_concepto, cod_glosa or None)
             if seccion:
                 return _texto_para_la_entidad(seccion)
             if cod_concepto and cod_glosa and cod_concepto != cod_glosa:
@@ -593,6 +606,7 @@ def _armar_hoja_respuesta(ws: Worksheet, ctx: _ContextoLote, filas: list[dict]) 
     align_texto = Alignment(vertical="top", wrap_text=True)
     align_num = Alignment(horizontal="right", vertical="top", wrap_text=True)
     fila_excel = 4
+    estilos_hechos: dict[tuple, object] = {}
     for f in filas:
         valores = [
             fila_excel - 3,  # No. consecutivo por fila
@@ -612,6 +626,14 @@ def _armar_hoja_respuesta(ws: Worksheet, ctx: _ContextoLote, filas: list[dict]) 
             # Ronda 30: sanear texto de EPS/dictamen (inyección de fórmulas
             # Excel + caracteres de control). Los números pasan intactos.
             celda = ws.cell(row=fila_excel, column=col, value=sanear_celda_excel(valor))
+            # 14-10-2026: el formato se arma una vez por tipo de celda y se
+            # copia a las demás (asignar Font/Alignment/Border a cada una de
+            # 37.000 filas era más de la mitad de los 92 s del radicable).
+            clave = (col, _color_decision(f["decision"]) if col == 11 else "")
+            modelo = estilos_hechos.get(clave)
+            if modelo is not None:
+                celda._style = copy(modelo)
+                continue
             celda.border = _BORDE_FINO
             if col in (5, 9):  # VR FACTURA / VR GLOSADO
                 celda.font = fuente_dato
@@ -625,6 +647,7 @@ def _armar_hoja_respuesta(ws: Worksheet, ctx: _ContextoLote, filas: list[dict]) 
             else:
                 celda.font = fuente_dato
                 celda.alignment = align_texto
+            estilos_hechos[clave] = copy(celda._style)
         ws.row_dimensions[fila_excel].height = _ALTO_FILA_DATOS
         fila_excel += 1
 

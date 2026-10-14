@@ -74,12 +74,24 @@ def _normalizar_clave(valor) -> str:
     return str(valor).strip().upper()
 
 
+# Lo que Excel cuenta doble (unidades UTF-16): los caracteres fuera del plano
+# básico, como los emojis.
+_FUERA_DEL_PLANO_BASICO = re.compile("[\U00010000-\U0010ffff]")
+
+
 def _truncar_para_celda(texto: str, max_chars: int = 32000) -> str:
     """Excel tiene un límite duro de 32767 caracteres por celda. Si el
     dictamen es más largo, lo cortamos avisando con sufijo."""
     if not texto:
         return ""
-    # Excel cuenta en unidades UTF-16: un emoji vale dos (14-10-2026).
+    sufijo = "\n\n[... TRUNCADO — VER DICTAMEN COMPLETO EN LA APP]"
+    # Excel cuenta en unidades UTF-16: un emoji vale dos (14-10-2026). Sin
+    # emojis, la cuenta es la de siempre y no se mide nada: el radicable de un
+    # lote grande pasa por aquí decenas de miles de veces.
+    if not _FUERA_DEL_PLANO_BASICO.search(texto):
+        if len(texto) <= max_chars:
+            return texto
+        return texto[: max_chars - 60] + sufijo
     if len(texto.encode("utf-16-le")) // 2 <= max_chars:
         return texto
     limite, usadas, corte = max_chars - 60, 0, 0
@@ -87,7 +99,7 @@ def _truncar_para_celda(texto: str, max_chars: int = 32000) -> str:
         usadas += 2 if ord(ch) > 0xFFFF else 1
         if usadas > limite:
             break
-    return texto[:corte] + "\n\n[... TRUNCADO — VER DICTAMEN COMPLETO EN LA APP]"
+    return texto[:corte] + sufijo
 
 
 def _color_por_estado(estado: str) -> Optional[PatternFill]:
