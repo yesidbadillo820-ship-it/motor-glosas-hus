@@ -163,9 +163,18 @@ renombrados así, carga una sola vez la nota que tenga los dos nombres y
 guarda el pantallazo de «Registro completado» para el GI
 (`--evidencias-dir`). Quedó en DS-23 del registro.
 
+**HUS552402 cerrada por el robot (15:56).** Con el robot ya arreglado
+(PR #966), `cargar_soportes_simed.py --solo 336292 --pantalla rta-glosa`
+comprobó el aceptado ($115.365 = nota), escribió NCDGH336292, encontró los
+tres soportes ya «Activo» y no subió nada. Después guardó la nota, pulsó el
+botón verde y el portal dijo «Registro de respuesta a glosa completado». El
+pantallazo para el GI quedó en
+`evidencias_glosa\HUS552402_20261014_155633.png`. Es la primera nota de
+aceptación cargada completa desde «Nota Credito Rta Glosa».
+
 #### PENDIENTE
 
-- **Terminar la HUS557907 y la HUS552402.** En cada una hay que corregir el
+- **Terminar la HUS557907** (la 552402 ya quedó). En cada una hay que corregir el
   valor aceptado (557907: #1 = 822.030 y #2 = 1.072.489; 552402: #1 =
   115.365), cargar la nota en «Nota Credito Rta Glosa» (336132 y 336292) con
   sus 3 archivos en «Soportes NC», Confirmar y pulsar el botón verde. Se
