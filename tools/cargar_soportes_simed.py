@@ -16,6 +16,29 @@ Para cada carpeta `<destino>/<GESTOR>/<NOTA>/` con los 3 archivos finales
      popup "Registro completado".
 3. Genera un reporte CSV con el estado de cada factura.
 
+DOS PANTALLAS (`--pantalla`):
+
+    conciliadas  (la de siempre) notas de un ACTA de conciliación: «Facturas
+                 Conciliadas», campo «Nota Credito Conciliacion».
+    rta-glosa    notas de ACEPTACIÓN que salen de un trámite de objeción (la
+                 médica o el auditor aceptan una glosa). Esas no aparecen en
+                 «Facturas Conciliadas» (14-10-2026: «No se encontraron
+                 registros»): van en «Respuesta Glosa Rad. WEB» → lápiz →
+                 «Glosas Factura», campo «Nota Credito Rta Glosa» y su botón
+                 «Soportes NC». Antes de tocar la nota, el robot comprueba que
+                 «Valor Aceptado Resp. Glosa» del portal sea el valor de la
+                 nota (del XML); si no, para con ACEPTADO_NO_CUADRA. Las
+                 objeciones se responden ANTES con responder_glosas_simed.py
+                 (el valor aceptado de cada una, exacto).
+
+    py cargar_soportes_simed.py --destino "<carpeta NOTAS>" --solo 336292 ^
+        --pantalla rta-glosa --con-cabeza
+
+    Ojo: el modo rta-glosa se armó el 14-10-2026 sin haber visto el código de
+    esa pantalla (solo un pantallazo). La primera corrida es un piloto de una
+    nota con --con-cabeza; si no halla el campo, deja en debug_screenshots/ el
+    pantallazo y la lista de campos visibles para ajustarlo.
+
 CREDENCIALES (en variables de entorno, NO en el código):
 
     setx SIMED_USER 900006037
@@ -48,6 +71,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import html
 import logging
 import os
 import re
@@ -62,22 +86,53 @@ try:
         sync_playwright,
     )
 except ImportError:
-    sys.stderr.write(
-        "ERROR: falta playwright.\n"
-        "Instalalo con:\n"
-        "    py -m pip install playwright\n"
-        "    py -m playwright install chromium\n"
-    )
-    sys.exit(2)
+    # Se puede importar sin playwright (pruebas, lectores); main() avisa.
+    Page = object  # type: ignore[assignment,misc]
+    PlaywrightTimeout = Exception  # type: ignore[assignment,misc]
+    sync_playwright = None  # type: ignore[assignment]
 
 PORTAL_LOGIN = "https://auditool25.tool.com.co/gamexamplelogin.aspx"
 PORTAL_FACTURAS = "https://auditool25.tool.com.co/glosasfacturaconww.aspx"
+PORTAL_RTA_GLOSA = "https://auditool25.tool.com.co/glosasfacturaww.aspx"
 
 RE_PDF = re.compile(r"^NC_(\d{4,})_(HUS\d{6,12})\.pdf$", re.IGNORECASE)
 
 # Reutilizar los lectores de notas (Excel/CSV/TSV) de extraer_notas_credito.py
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _dinero import a_numero, a_texto  # noqa: E402  (lector único de pesos)
 from extraer_notas_credito import leer_notas_delimitado, leer_notas_excel  # noqa: E402
+
+# Dónde se carga la nota, según de dónde salió.
+#   conciliadas: nota de un acta de conciliación → «Facturas Conciliadas»,
+#                campo «Nota Credito Conciliacion». Es el camino de siempre.
+#   rta-glosa:   nota de aceptación de un trámite de objeción → NO aparece en
+#                «Facturas Conciliadas» («No se encontraron registros», 14-10-
+#                2026). Va en la misma pantalla de la respuesta («Respuesta
+#                Glosa Rad. WEB» → lápiz → «Glosas Factura»), en «Nota Credito
+#                Rta Glosa» con su botón «Soportes NC». Lo mostró Yesid ese día:
+#                «EN ESA MISMA PARTE ES DONDE SE CARGARIAN ESTAS NOTAS CON LOS
+#                SOPORTES». Antes de tocar la nota se comprueba que el valor
+#                aceptado del portal sea el valor de la nota.
+PANTALLAS: dict[str, dict[str, str]] = {
+    "conciliadas": {
+        "url": PORTAL_FACTURAS,
+        "titulo": "Facturas Conciliadas",
+        "grilla": "**/glosasfacturaconww.aspx*",
+        "boton_soportes": "ultimo",
+    },
+    "rta-glosa": {
+        "url": PORTAL_RTA_GLOSA,
+        "titulo": "Respuesta a Glosas",
+        "grilla": "**/glosasfacturaww.aspx*",
+        "boton_soportes": "primero",
+    },
+}
+
+# La etiqueta del campo en «Glosas Factura». El id del campo no se conoce
+# todavía (no hay volcado del DOM de esa pantalla): por eso se busca primero
+# por la etiqueta que se ve, y después por el patrón de id del de conciliación.
+_RE_ETIQUETA_RTA = re.compile(r"^\s*Nota\s*Cr[eé]dito\s*Rta\.?\s*Glosa\s*$", re.IGNORECASE)
+_SEL_CAMPO_RTA_POR_ID = "input[id*='NOTCRE' i]:not([id*='CONGLO' i]):visible"
 
 logger = logging.getLogger("cargar_simed")
 
@@ -230,9 +285,170 @@ def login(page: Page, user: str, password: str) -> None:
 
 
 def ir_a_facturas_conciliadas(page: Page) -> None:
-    page.goto(PORTAL_FACTURAS, wait_until="networkidle")
+    ir_a_pantalla(page, "conciliadas")
+
+
+def ir_a_pantalla(page: Page, pantalla: str) -> None:
+    """Va a la grilla donde se carga la nota (ver PANTALLAS)."""
+    conf = PANTALLAS[pantalla]
+    page.goto(conf["url"], wait_until="networkidle")
     # Esperar la tabla
-    page.wait_for_selector("text=Facturas Conciliadas", timeout=15000)
+    page.wait_for_selector(f"text={conf['titulo']}", timeout=15000)
+
+
+class ValorNoCuadra(Exception):
+    """El valor aceptado del portal no es el valor de la nota: no se carga."""
+
+
+def valor_nota_xml(ruta: Path | None) -> float | None:
+    """Valor de la nota según su XML (LegalMonetaryTotal / PayableAmount).
+
+    El XML de la DIAN es un AttachedDocument que trae la nota adentro, a veces
+    escapada (&lt;cbc:…): por eso se desescapa antes de buscar.
+    """
+    if ruta is None:
+        return None
+    try:
+        texto = html.unescape(Path(ruta).read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return None
+    m = re.search(
+        r"LegalMonetaryTotal.*?<(?:\w+:)?PayableAmount[^>]*>\s*([^<]+?)\s*<",
+        texto,
+        re.DOTALL | re.IGNORECASE,
+    )
+    if not m or not any(c.isdigit() for c in m.group(1)):
+        return None
+    return a_numero(m.group(1))
+
+
+# «Valor Aceptado Resp. Glosa  83,00» en «Información General». El valor tiene
+# que venir pegado a su etiqueta (solo espacios en medio): si la celda está
+# vacía no se toma el número del renglón siguiente.
+_RE_ACEPTADO_PANTALLA = re.compile(
+    r"Valor\s+Aceptado\s+Resp\.?\s*Glosa[\s:$]*(\d[\d.,]*)", re.IGNORECASE
+)
+
+
+def valor_aceptado_en_pantalla(texto: str) -> float | None:
+    m = _RE_ACEPTADO_PANTALLA.search(texto or "")
+    return a_numero(m.group(1).strip(".,")) if m else None
+
+
+def comprobar_valor_aceptado(page: Page, info: dict) -> None:
+    """Antes de tocar la nota: el aceptado del portal tiene que ser su valor.
+
+    Si no cuadra, el botón verde la rechazaría igual («El valor reportado por el
+    CUV … no corresponde al valor aceptado …»); parar antes ahorra subir los
+    soportes a una factura cuyas respuestas hay que corregir primero.
+    """
+    valor_nc = valor_nota_xml(info.get("xml"))
+    try:
+        texto = page.locator("body").inner_text(timeout=3000)
+    except Exception:
+        texto = ""
+    aceptado = valor_aceptado_en_pantalla(texto)
+    if valor_nc is None or aceptado is None:
+        logger.warning(
+            "  No pude comparar el aceptado del portal con el valor de la nota "
+            f"(portal: {aceptado}, nota: {valor_nc}); el portal lo valida al final."
+        )
+        return
+    if abs(valor_nc - aceptado) >= 0.005:
+        _screenshot_debug(page, f"aceptado_no_cuadra_{info['nota']}")
+        raise ValorNoCuadra(
+            f"En el portal la factura {info['factura']} tiene aceptado {a_texto(aceptado)} "
+            f"y la nota {info['nota']} es por {a_texto(valor_nc)}. Corrija primero el "
+            "valor aceptado de las objeciones y vuelva a correr."
+        )
+    logger.info(f"  ✓ Aceptado en el portal {a_texto(aceptado)} = valor de la nota")
+
+
+def _dump_inputs(page: Page, etiqueta: str) -> None:
+    """Lista los campos visibles (id, name, valor) para ubicar el de la nota."""
+    out_dir = Path("debug_screenshots")
+    out_dir.mkdir(exist_ok=True)
+    ruta = out_dir / f"{time.strftime('%H%M%S')}_campos_{etiqueta}.txt"
+    lineas: list[str] = []
+    try:
+        els = page.locator("input:visible")
+        for i in range(min(els.count(), 80)):
+            e = els.nth(i)
+            try:
+                lineas.append(
+                    f"id={e.get_attribute('id') or ''} name={e.get_attribute('name') or ''} "
+                    f"type={e.get_attribute('type') or ''} valor={e.input_value(timeout=400)!r}"
+                )
+            except Exception:
+                continue
+        ruta.write_text("\n".join(lineas), encoding="utf-8")
+        logger.info(f"  Campos visibles → {ruta}")
+    except Exception:
+        pass
+
+
+def _es_campo_de_fecha(campo) -> bool:
+    """La fecha del recuadro («/ / 00:00»): ahí no va la nota."""
+    ident = (campo.get_attribute("id") or "").upper()
+    try:
+        valor = campo.input_value(timeout=800) or ""
+    except Exception:
+        valor = ""
+    return "FEC" in ident or "/" in valor or ":" in valor
+
+
+def campo_nota_de(page: Page, pantalla: str):
+    """El campo donde se escribe la nota en «Glosas Factura»."""
+    if pantalla == "conciliadas":
+        # Campo "Nota Credito Conciliación" — el del bloque "Conciliación Glosa".
+        # En este portal hay UN solo campo visible para esta nota (el de
+        # respuesta IPS no es editable; sólo Cartera tiene el de Conciliación).
+        campo = page.locator(
+            "input[name*='FCTNOTCRECONGLO']:visible, input[id*='FCTNOTCRECONGLO']:visible"
+        ).first
+        if campo.count() == 0:
+            # Fallback: buscar por label asociado
+            campo = page.locator("label:has-text('Nota Credito Conciliacion'):visible").locator(
+                "xpath=following::input[1]"
+            )
+        return campo
+
+    # rta-glosa: por la etiqueta que se ve en pantalla; si no, por el id.
+    # La ÚLTIMA que diga «Nota Credito Rta Glosa»: el título del recuadro dice
+    # lo mismo y va antes. Y de los campos que la siguen se salta la fecha
+    # («/ / 00:00»), que en el recuadro va primero.
+    etiqueta = (
+        page.locator("label:visible, span:visible, td:visible, div:visible")
+        .filter(has_text=_RE_ETIQUETA_RTA)
+        .last
+    )
+    grupos = [
+        etiqueta.locator("xpath=following::input[not(@type='hidden')][position()<=3]"),
+        page.locator(_SEL_CAMPO_RTA_POR_ID),
+    ]
+    for grupo in grupos:
+        try:
+            n = min(grupo.count(), 5)
+        except Exception:
+            continue
+        for i in range(n):
+            campo = grupo.nth(i)
+            try:
+                if (
+                    campo.is_visible()
+                    and campo.is_editable()
+                    and not _es_campo_de_fecha(campo)
+                    and "CONGLO" not in (campo.get_attribute("id") or "").upper()
+                ):
+                    return campo
+            except Exception:
+                continue
+    _dump_inputs(page, "nota_rta_glosa")
+    _screenshot_debug(page, "sin_campo_nota_rta_glosa")
+    raise PlaywrightTimeout(
+        "No encontré un campo editable «Nota Credito Rta Glosa» en «Glosas Factura». "
+        "Mirá debug_screenshots/ (pantallazo y lista de campos)."
+    )
 
 
 def _screenshot_debug(page: Page, etiqueta: str) -> Path:
@@ -379,7 +595,7 @@ def abrir_factura(page: Page, factura_corta: str) -> None:
         if no_resultados.is_visible(timeout=2000):
             raise FacturaYaProcesada(
                 f"Factura {factura_corta} no aparece en la grilla "
-                "(probablemente ya tiene NC asignada o no corresponde al NIT)"
+                "(probablemente ya tiene NC asignada o ya se envió, o no corresponde al NIT)"
             )
     except PlaywrightTimeout:
         pass  # no encontró el cartel, hay resultados
@@ -416,21 +632,13 @@ def abrir_factura(page: Page, factura_corta: str) -> None:
     page.wait_for_selector("text=Información General", timeout=10000)
 
 
-def ingresar_nota_y_subir(page: Page, info: dict) -> str:
-    """Llena Nota Crédito Conciliación, sube los 3 archivos en el iframe."""
+def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas") -> str:
+    """Llena el campo de la nota, sube los 3 archivos en el iframe."""
     nota = info["nota"]
 
-    # Campo "Nota Credito Conciliación" — el del bloque "Conciliación Glosa".
-    # En este portal hay UN solo campo visible para esta nota (el de respuesta
-    # IPS no es editable; sólo Cartera tiene el de Conciliación).
-    campo_nota = page.locator(
-        "input[name*='FCTNOTCRECONGLO']:visible, input[id*='FCTNOTCRECONGLO']:visible"
-    ).first
-    if campo_nota.count() == 0:
-        # Fallback: buscar por label asociado
-        campo_nota = page.locator("label:has-text('Nota Credito Conciliacion'):visible").locator(
-            "xpath=following::input[1]"
-        )
+    if pantalla == "rta-glosa":
+        comprobar_valor_aceptado(page, info)
+    campo_nota = campo_nota_de(page, pantalla)
 
     # Estrategia robusta para llenar el campo:
     # GeneXus valida la NC contra el CUV en el server-side cuando el campo
@@ -496,11 +704,16 @@ def ingresar_nota_y_subir(page: Page, info: dict) -> str:
         )
 
     # Click "Soportes NC" del bloque de Conciliación. Esperar a que se habilite.
-    soportes_btn = page.locator(
+    botones = page.locator(
         "button:has-text('Soportes NC'):not([disabled]), "
         "input[value='Soportes NC']:not([disabled]), "
         "a:has-text('Soportes NC'):not([disabled])"
-    ).last
+    )
+    # En conciliadas el de Conciliación es el último; en «Glosas Factura» de la
+    # respuesta solo está el del bloque «Nota Credito Rta Glosa».
+    soportes_btn = (
+        botones.last if PANTALLAS[pantalla]["boton_soportes"] == "ultimo" else botones.first
+    )
     try:
         soportes_btn.wait_for(state="visible", timeout=8000)
         soportes_btn.click(timeout=8000)
@@ -564,7 +777,7 @@ def ingresar_nota_y_subir(page: Page, info: dict) -> str:
     return "soportes_subidos"
 
 
-def guardar_nc_segunda_pasada(page: Page, info: dict) -> None:
+def guardar_nc_segunda_pasada(page: Page, info: dict, pantalla: str = "conciliadas") -> None:
     """Pasada 2: re-entra al editor tras subir soportes, retipea la NC y
     clickea Confirmar (form principal) para PERSISTIR la NC en la BD.
 
@@ -581,13 +794,7 @@ def guardar_nc_segunda_pasada(page: Page, info: dict) -> None:
     page.wait_for_selector("text=Información General", timeout=10000)
 
     # Localizar el campo NC (mismo selector que pasada 1)
-    campo_nota = page.locator(
-        "input[name*='FCTNOTCRECONGLO']:visible, input[id*='FCTNOTCRECONGLO']:visible"
-    ).first
-    if campo_nota.count() == 0:
-        campo_nota = page.locator("label:has-text('Nota Credito Conciliacion'):visible").locator(
-            "xpath=following::input[1]"
-        )
+    campo_nota = campo_nota_de(page, pantalla)
 
     # Tipear con eventos OS reales (igual que pasada 1)
     for intento in range(1, 4):
@@ -648,12 +855,19 @@ def guardar_nc_segunda_pasada(page: Page, info: dict) -> None:
         logger.info("  Pasada 2: Click Confirmar (fallback)")
 
     # Esperar a que vuelva a la grilla
-    page.wait_for_url("**/glosasfacturaconww.aspx*", timeout=15000)
+    try:
+        page.wait_for_url(PANTALLAS[pantalla]["grilla"], timeout=15000)
+    except PlaywrightTimeout:
+        if pantalla == "conciliadas":
+            raise
+        # En «Glosas Factura» de la respuesta no se sabe todavía si el
+        # Confirmar devuelve a la grilla; la pasada 3 navega a ella igual.
+        logger.warning("  Pasada 2: el Confirmar no volvió a la grilla; sigo a la pasada 3")
     page.wait_for_load_state("networkidle")
-    logger.info("  ✓ Pasada 2: vuelvo a la grilla con la NC guardada")
+    logger.info("  ✓ Pasada 2: NC guardada")
 
 
-def enviar_y_confirmar(page: Page, factura_corta: str) -> str:
+def enviar_y_confirmar(page: Page, factura_corta: str, pantalla: str = "conciliadas") -> str:
     """Vuelve a la grilla, clickea el botón verde (Enviar/Finalizar) de la fila
     y confirma el popup 'Registro completado'.
 
@@ -662,7 +876,7 @@ def enviar_y_confirmar(page: Page, factura_corta: str) -> str:
     """
     # 1. Volver a la grilla y re-filtrar (el modal pudo dejarnos en otra página)
     page.wait_for_timeout(1500)
-    ir_a_facturas_conciliadas(page)
+    ir_a_pantalla(page, pantalla)
     filtrar_por_factura(page, factura_corta)
     page.wait_for_timeout(1500)
 
@@ -721,8 +935,14 @@ def enviar_y_confirmar(page: Page, factura_corta: str) -> str:
     except PlaywrightTimeout:
         msg_txt = ""
     msg_lower = msg_txt.lower()
+    # «pendiente» también es rechazo: «glosas pendientes por contestar» o
+    # «pendiente por cargar soportes obligatorios» quieren decir que la factura
+    # NO quedó enviada (antes eso se contaba como OK).
     es_error = (
-        "no corresponde" in msg_lower or "ministerio de salud" in msg_lower or "error" in msg_lower
+        "no corresponde" in msg_lower
+        or "ministerio de salud" in msg_lower
+        or "error" in msg_lower
+        or "pendiente" in msg_lower
     )
     if es_error:
         logger.error(f"  ✗ El portal rechazó: {msg_txt[:200]}")
@@ -772,7 +992,7 @@ def enviar_y_confirmar(page: Page, factura_corta: str) -> str:
 # ─── Orquestación ───────────────────────────────────────────────────────────
 
 
-def procesar_una(page: Page, info: dict) -> dict:
+def procesar_una(page: Page, info: dict, pantalla: str = "conciliadas") -> dict:
     nota = info["nota"]
     factura = info["factura"]
     factura_corta = info["factura_corta"]
@@ -798,21 +1018,24 @@ def procesar_una(page: Page, info: dict) -> dict:
 
     try:
         # PASADA 1: subir los soportes
-        ir_a_facturas_conciliadas(page)
+        ir_a_pantalla(page, pantalla)
         filtrar_por_factura(page, factura_corta)
         abrir_factura(page, factura_corta)
-        ingresar_nota_y_subir(page, info)
+        ingresar_nota_y_subir(page, info, pantalla)
 
         # PASADA 2: re-entrar, retipear NC y guardar con Confirmar form principal.
         # GeneXus no persiste la NC en la pasada 1 — necesitamos este segundo paso.
-        ir_a_facturas_conciliadas(page)
+        ir_a_pantalla(page, pantalla)
         filtrar_por_factura(page, factura_corta)
         abrir_factura(page, factura_corta)
-        guardar_nc_segunda_pasada(page, info)
+        guardar_nc_segunda_pasada(page, info, pantalla)
 
         # PASADA 3: click botón verde + confirmar popup 'Registro completado'
-        estado = enviar_y_confirmar(page, factura_corta)
+        estado = enviar_y_confirmar(page, factura_corta, pantalla)
         registro["estado"] = estado
+    except ValorNoCuadra as e:
+        registro["estado"] = "ACEPTADO_NO_CUADRA"
+        registro["detalle"] = str(e)[:300]
     except FacturaYaProcesada as e:
         registro["estado"] = "YA_PROCESADA"
         registro["detalle"] = str(e)[:200]
@@ -861,12 +1084,28 @@ def main() -> int:
     parser.add_argument(
         "--con-cabeza", action="store_true", help="Mostrar el browser (no headless)"
     )
+    parser.add_argument(
+        "--pantalla",
+        choices=sorted(PANTALLAS),
+        default="conciliadas",
+        help="Dónde va la nota: 'conciliadas' (nota de un acta, la de siempre) o "
+        "'rta-glosa' (nota de aceptación de un trámite de objeción: va en "
+        "«Glosas Factura», campo «Nota Credito Rta Glosa»).",
+    )
     parser.add_argument("--lento", action="store_true", help="Frenar 500ms entre acciones (debug)")
     parser.add_argument("--reporte", type=Path, default=Path("reporte_carga_simed.csv"))
     parser.add_argument("--log", type=Path, default=None)
     args = parser.parse_args()
 
     setup_logging(args.log)
+    if sync_playwright is None:
+        sys.stderr.write(
+            "ERROR: falta playwright.\n"
+            "Instalalo con:\n"
+            "    py -m pip install playwright\n"
+            "    py -m playwright install chromium\n"
+        )
+        return 2
 
     if not args.solo and not args.todas and not args.lista:
         logger.error("Pasá --solo <NOTA> para test, --lista <archivo> para un lote, o --todas.")
@@ -893,7 +1132,7 @@ def main() -> int:
     if not carpetas:
         logger.error(f"No encontré carpetas con PDF NC_*_HUS*.pdf bajo {args.destino}")
         return 1
-    logger.info(f"Facturas a procesar: {len(carpetas)}")
+    logger.info(f"Facturas a procesar: {len(carpetas)} (pantalla: {args.pantalla})")
 
     # Si vino una lista, avisar (y registrar) las notas que NO tienen carpeta con
     # PDF — antes se omitían en silencio y podían quedar facturas sin cargar.
@@ -937,7 +1176,7 @@ def main() -> int:
                 logger.info(
                     f"[{i}/{len(carpetas)}] nota {info['nota']} ({info['factura']}) — gestor: {info['gestor']}"
                 )
-                r = procesar_una(page, info)
+                r = procesar_una(page, info, args.pantalla)
                 logger.info(f"  → {r['estado']} {('— ' + r['detalle']) if r['detalle'] else ''}")
                 resultados.append(r)
                 # Pequeña pausa entre facturas para no saturar
