@@ -148,6 +148,18 @@ archivos sí.
 - **Algo que no cuadra:** la plantilla de Positiva da **1423** como código de ARL Positiva, y los RIPS dicen 2415.
 - **El separador:** el portal pide el megaplano en .txt dentro de un .zip, y el instructivo no dice el separador.
 
+**El megaplano, corregido con la representación de la factura (14-10).** Yesid pasó `HUS573099.xlsx`, la representación de la FEV. Con ella:
+- **La fecha de la factura queda confirmada:** expedida el **08/10/2026 a las 09:35**. Ya no es un supuesto. Con esa fecha, la Res. 948/2026 pide el RIPS en JSON con su CUV.
+- **Las descripciones que faltaban:** 937000 es «TERAPIA FONOAUDIOLOGICA INTEGRAL SOD» y 960200 es «INSERCION DE VIA AEREA OROFARINGEA SOD». Ahora todas las descripciones salen de la factura cuando el código coincide.
+- **Las 3 cirugías van abiertas en sus componentes** (cirujano, anestesiólogo, ayudantía, sala, materiales), como las desglosa la factura:
+  - el procedimiento principal va en la columna AK y el componente en la AL;
+  - 012506, 013101 y 311302 suman exacto su valor;
+  - el «ejemplo 1» que cita la plantilla no vino, y 3 componentes van en $0, como en la factura.
+- **11 insumos traían en el AT de los RIPS otro código que el de la factura** (FMQ0182 → FMQ0182-1, FMQ3047 → FMQ2053, FMQ3609 → FMQ5223, FMQ3728 → FMQ5228, FMQ4339 → FMQ3608…), con la misma descripción, cantidad y valor. En el megaplano va el de la factura. **En los RIPS hay que corregirlo.**
+- **El cruce código por código con la factura da diferencia $0.** Quedan 23 códigos que son el mismo servicio con otro código (CUPS o CUM en los RIPS, SOAT o código interno en la factura).
+- **El megaplano tiene 716 renglones.** Lo único que no pasa la validación es la cantidad del oxígeno (358.560 en un campo de 5 dígitos). Así viene en la propia factura, así que cambiarla lo decide Facturación o Cartera.
+- **No cuadra la hora de ingreso:** el AH de los RIPS dice 11:08 y la factura dice 07:27.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
