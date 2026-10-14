@@ -243,6 +243,22 @@ Lo que se encontró:
   - un pantallazo de la pantalla de cargue, con las opciones de tipo de archivo.
 - **Camino alterno:** el megaplano (plano IPS) sí pasó la revisión de nombre en ese mismo portal. Se puede armar el de la HUS573286 como el de la HUS573099.
 
+**La prueba con `.TXT` en mayúscula también falló, y se armó el megaplano de la HUS573286 (14-10).** El portal dio dos errores: «La extensión del archivo debe ser .txt» y «El formato del nombre del archivo no es válido».
+- **Conclusión, por descarte:** la carga por lotes de Positiva no recibe los RIPS en TXT, con ningún nombre de zip ni de archivo interno. Lo único que ha pasado la revisión de nombre ahí es el megaplano: un zip con un solo `.txt` que se llama como la factura. No se confirmó con Positiva; se dedujo de las cinco pruebas fallidas.
+- **El megaplano de la HUS573286 se armó como el de la HUS573099.** Las fuentes fueron los RIPS corregidos del envío 237022 y la representación PDF de la factura electrónica.
+  - **La factura PDF se pasó a tabla:** 230 renglones que suman **$108.238.884**, igual que el total de la factura. Las 8 cirugías traen sus componentes, y cada una suma exacto.
+  - **El megaplano:** 602 renglones de 60 campos. La suma es $108.238.884; diferencia con la factura: **$0**.
+  - **Los insumos llevan el código de la factura**, no el de los RIPS. Ejemplos: FMQ0176 pasa a FMQ0176-1; FMQ3047, a FMQ2053; FMQ3728, a FMQ5228.
+  - **Cobra los 22 días de habitación (129A01) que dice la factura.** Los RIPS dicen 21.
+  - **Se revisó con la misma validación** que el de la HUS573099, en las tres versiones del separador: ninguna falla.
+- **Lo entregado:**
+  - `HUS573286.zip`, con `HUS573286.txt` separado por pipe (`|`): se sube primero, porque la coma ya falló con la HUS573099;
+  - un paquete con las versiones en punto y coma y en coma, el Excel de la plantilla llena, el CONTROL y un LEAME.
+- **Antes de radicar, Cartera decide:**
+  - los $611.651 de diferencia: 22 días según la factura o 21 según los RIPS (si son 21, nota crédito y se rearma el megaplano);
+  - que la HUS346538 esté anulada.
+- **Falta anotar qué separador aceptó el portal**, para dejarlo como regla fija.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
@@ -267,6 +283,9 @@ Lo que se encontró:
 
 #### LO QUE SIGUE
 
+- Subir `HUS573286.zip` (pipe) y anotar qué separador aceptó el portal. Si
+  falla, probar el de punto y coma. Con lo que pase, ajustar también el de la
+  HUS573099.
 - Si se confirma que va en JSON: armar el RIPS JSON desde estos TXT, con lo
   que sí está, y dejar marcados los datos que debe poner el hospital.
 - Revisar el diccionario de `homologador_cups.py` contra la tabla CUPS
