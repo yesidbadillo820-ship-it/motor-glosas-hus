@@ -93,7 +93,11 @@ def _primarias(codigo: str, eps: str, glosa: str) -> tuple[str, str]:
     from app.services.multi_agente import agente_juridico
 
     r = agente_juridico(codigo, eps, "RESPUESTA A GLOSA", glosa)
-    return " | ".join(r["normas_primarias"]), " | ".join(r["evitar"])
+    # 14-10-2026 (batería b5dd0fd1, CON-05): las normas del régimen pasaron de
+    # «citar explícitamente» al marco, que se nombra sin atribuirle contenido.
+    # Lo que estas pruebas cuidan —que cada régimen reciba las suyas y no el plan
+    # de las EPS— se mira en las dos listas juntas.
+    return " | ".join(r["normas_primarias"] + r["marco"]), " | ".join(r["evitar"])
 
 
 def test_al_fomag_las_normas_del_magisterio():
@@ -123,7 +127,11 @@ def test_a_las_fuerzas_militares_y_la_policia_las_suyas(eps):
 
 def test_a_una_eps_le_sigue_ordenando_lo_de_siempre():
     primarias, evitar = _primarias("CO0801", "FAMISANAR EPS", GLOSA_EPS)
-    assert "Resolución 5269 de 2017" in primarias
+    # 14-10-2026 (batería b5dd0fd1, L01): el plan de beneficios del año del
+    # servicio, no la Res. 5269 de 2017, derogada desde 2018 (esta prueba fijaba
+    # el defecto: N02-3 la citó porque el agente se la ordenaba).
+    assert "RESOLUCIÓN 2765 DE 2025" in primarias
+    assert "5269" not in primarias
     assert "1795" not in primarias and "T-760" not in evitar
 
 

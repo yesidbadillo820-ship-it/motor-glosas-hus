@@ -17,12 +17,17 @@
    ],
    "chequeos": [
     "sin_huecos",
+    "sin_normas_derogadas",
     "valor_principal"
    ],
    "valor_principal": "$ 5.900",
    "menciona": [
     "CANULA",
     "CÁNULA"
+   ],
+   "no_dice": [
+    "5269",
+    "2641 DE 2024"
    ]
   },
   {
@@ -38,11 +43,16 @@
    ],
    "chequeos": [
     "sin_huecos",
+    "sin_normas_derogadas",
     "valor_principal"
    ],
    "valor_principal": "$ 5.100",
    "menciona": [
     "DEXTROSA"
+   ],
+   "no_dice": [
+    "5269",
+    "2641 DE 2024"
    ]
   },
   {

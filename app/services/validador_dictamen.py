@@ -123,10 +123,14 @@ def check_normas_citadas(texto: str, codigo_glosa: str) -> dict:
     peso = 15
     t = texto.upper()
     # Conteo de referencias normativas
+    # 14-10-2026 (batería b5dd0fd1, H04): también la forma «LEY 1562/2012». Sin
+    # ella, un escrito con tres normas así decía «0 referencia(s)», y la
+    # sugerencia («cita artículos») empujaba a la autocrítica a ponerles uno.
     patrones = [
         r"LEY\s+\d+\s+DE\s+\d{4}",
         r"DECRETO\s+\d+\s+DE\s+\d{4}",
         r"RESOLUCI[ÓO]N\s+\d+\s+DE\s+\d{4}",
+        r"(?:LEY|DECRETO|RESOLUCI[ÓO]N|RES\.)\s*\d+\s*/\s*\d{4}",
         r"ART[ÍI]?CULO\s+\d+",
         r"ART\.\s*\d+",
         r"CIRCULAR\s+\d+",
@@ -143,7 +147,12 @@ def check_normas_citadas(texto: str, codigo_glosa: str) -> dict:
         "peso": peso,
         "aprobado": aprobado,
         "mensaje": msg,
-        "sugerencia": "" if aprobado else "Cita al menos 3 normas: artículos, leyes o sentencias",
+        "sugerencia": ""
+        if aprobado
+        else (
+            "Cita al menos 3 normas por su número (leyes, decretos, resoluciones o "
+            "sentencias); el artículo, solo si el prompt lo trae con su texto"
+        ),
     }
 
 

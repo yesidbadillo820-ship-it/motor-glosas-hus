@@ -111,11 +111,14 @@ PERFILES_EPS: dict[str, dict] = {
         # 30-09-2026 (batería de prueba, B32): decía «Citar Ley 1709/2014 y Res.
         # 5159/2015» sin la fecha, al lado del bloque de régimen que dice que la
         # 5159 quedó derogada por la 1099 de 2026 desde junio de 2026.
+        # 14-10-2026 (batería b5dd0fd1, CON-05): «Nombrar… como marco», no
+        # «Citar»: del texto de esas normas el motor no tiene casi nada.
         "tactica_recomendada": (
-            "Usar 'ENTIDAD PAGADORA' o 'FONDO' en vez de 'EPS'. Citar "
-            "Ley 1709/2014 y la resolución del modelo de atención vigente a la "
-            "fecha del servicio (Res. 1099/2026 desde junio de 2026; Res. "
-            "5159/2015 antes)."
+            "Usar 'ENTIDAD PAGADORA' o 'FONDO' en vez de 'EPS'. Nombrar como "
+            "marco del régimen la Ley 1709/2014 y la resolución del modelo de "
+            "atención vigente a la fecha del servicio (Res. 1099/2026 desde junio "
+            "de 2026; Res. 5159/2015 antes), sin atribuirles un contenido que no "
+            "esté en este prompt."
         ),
         "evitar": "Decir 'EPS' o citar T-760/2008.",
         "cierre_preferido": "invitación a conciliación con el Fondo",
@@ -126,8 +129,13 @@ PERFILES_EPS: dict[str, dict] = {
             "Fondo Nacional de Prestaciones Sociales del Magisterio "
             "administrado por Fiduprevisora. Docentes oficiales."
         ),
+        # 14-10-2026 (batería b5dd0fd1, CON-05): decía «Citar Ley 91/1989 y Dec.
+        # 3752/2003». El motor no tiene el texto de ninguna de las dos, y obligada
+        # a citarlas la IA les atribuyó la exención de autorización (N12-2, N12-3).
         "tactica_recomendada": (
-            "Citar Ley 91/1989 y Dec. 3752/2003. Referir al Patrimonio Autónomo FOMAG."
+            "Nombrar la Ley 91/1989 y el Dec. 3752/2003 como marco del régimen, sin "
+            "atribuirles un contenido que no esté en este prompt. Referir al Patrimonio "
+            "Autónomo FOMAG."
         ),
         "evitar": "Normativa de EPS regulares, tono confrontativo.",
         "cierre_preferido": "conciliación con el Patrimonio Autónomo",

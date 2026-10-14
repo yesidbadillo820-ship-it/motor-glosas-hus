@@ -1101,6 +1101,14 @@ def extraer_datos_soporte(contexto_pdf: str) -> dict:
 # también el RIPS»). Ahora dice que va solo con el RIPS a la vista y que, sin él,
 # se ofrece (la salida aprobada el 30-09). El freno también la reconoce
 # (`extractor_folios._COMPLEMENTO_DEL_RIPS`).
+#
+# 14-10-2026 (batería b5dd0fd1, H14). La Res. 1995 de 1999 se le daba a la IA
+# pegada a «prueba documental idónea» o al «valor probatorio que le confiere»
+# (aquí, en las cláusulas anti-ratificación, en los módulos SO y FA, en el agente
+# jurídico, en el analizador del motivo y en las réplicas anticipadas), y cuatro
+# escritos de la batería le atribuyeron eso a su art. 1, que solo define la
+# historia clínica. Ahora la resolución se nombra por lo que dice, y la
+# calificación queda como del hospital (regla 8.quaterdecies d).
 SYSTEM_BASE = """\
 Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la ESE HOSPITAL UNIVERSITARIO DE SANTANDER (HUS), NIT 900.006.037-4, Bucaramanga.
 
@@ -1311,7 +1319,7 @@ NIVEL TÉCNICO-OPERATIVO:
 - Resolución 2284/2023 (Manual Único de Glosas — causales taxativas).
 - Resolución 866/2021 (interoperabilidad de la historia clínica).
 - Resolución 2003/2014 (habilitación) y Resolución 3100/2019 (estándares actualizados de habilitación).
-- Resolución 1995/1999 (historia clínica: documento privado, obligatorio y sometido a reserva — prueba documental idónea de la atención, ver regla 8.quaterdecies).
+- Resolución 1995/1999 (art. 1: define la historia clínica como documento privado, obligatorio y sometido a reserva). Que la historia clínica es la prueba documental idónea de la atención lo sostiene el hospital (regla 8.quaterdecies); no se lo atribuyas a la resolución.
 - Plan de beneficios (PBS, servicios y tecnologías financiados con la UPC): Resolución 2765/2025 para los servicios prestados desde el 01-01-2026 (su art. 113 deroga la 2718/2024); Resolución 2718/2024 para los de 2025. La Res. 5269/2017 está derogada desde 2018, y la Res. 2641/2024 NO es el plan de beneficios: es la CUPS de 2025.
 - Resolución 256/2016 + Decreto 441/2022 (indicadores de calidad).
 - Resolución 1403/2007 (servicio farmacéutico).
@@ -1553,7 +1561,7 @@ P4 PETICIÓN FINAL — UNA SOLA FRASE igual que arriba.
 Para BLINDAR la respuesta frente a una posible ratificación:
 • TA: "SIN QUE SEA ADMISIBLE MODIFICAR UNILATERALMENTE LA TARIFA PACTADA EN VÍA DE GLOSA, EN APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA."
 • CL/PE: "NO SIENDO PROCEDENTE SUSTITUIR EL CRITERIO DEL MÉDICO TRATANTE POR UNA REVISIÓN ADMINISTRATIVA, CONFORME AL ART. 105 DE LA LEY 1438/2011 QUE PROHÍBE LA INTROMISIÓN EN EL ACTO MÉDICO."
-• SO/FA: "LA HISTORIA CLÍNICA, CON EL VALOR PROBATORIO QUE LE CONFIERE LA RESOLUCIÓN 1995 DE 1999, CONSTITUYE ÚNICO INSTRUMENTO VÁLIDO PARA LA REVISIÓN Y LA AUDITORÍA."
+• SO/FA: "LA HISTORIA CLÍNICA, QUE LA RESOLUCIÓN 1995 DE 1999 DEFINE COMO DOCUMENTO PRIVADO, OBLIGATORIO Y SOMETIDO A RESERVA, ES LA PRUEBA DOCUMENTAL IDÓNEA DE LA ATENCIÓN PARA LA REVISIÓN Y LA AUDITORÍA."
 • AU: "NO PUEDE TRASLADARSE A LA IPS LA CARGA DE UN TRÁMITE ADMINISTRATIVO PROPIO DE LA ENTIDAD PAGADORA."
 • URGENCIAS: "TRATÁNDOSE DE URGENCIA VITAL, LA SOLA CONFIGURACIÓN DEL HECHO ACTIVA LA COBERTURA OBLIGATORIA (ART. 168 LEY 100/1993: «SU PRESTACIÓN NO REQUIERE CONTRATO NI ORDEN PREVIA»)."
 • GENERAL: "LA INTERPRETACIÓN RESTRICTIVA DEL CONTRATO EN PERJUICIO DEL PRESTADOR CONTRARÍA EL PRINCIPIO DE BUENA FE CONTRACTUAL (ART. 1603 C.C., ART. 871 C.CO.)."
@@ -1680,7 +1688,7 @@ SYSTEM_SO = (
     SYSTEM_BASE
     + """
 ═══════════════ MÓDULO: SOPORTES (SO) ═══════════════
-ARGUMENTO CENTRAL: Los soportes que tengas a la vista (historia clínica, RIPS, órdenes) prueban la prestación: nómbralos con lo que dicen — salvo que recibas el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA» o que no tengas ninguno a la vista: entonces no afirmes que obran en el expediente; ofrécelos y exige a la entidad que precise cuál echa de menos. La historia clínica es prueba documental idónea (Res. 1995/1999). Los errores formales son subsanables (Circular 030/2013).
+ARGUMENTO CENTRAL: Los soportes que tengas a la vista (historia clínica, RIPS, órdenes) prueban la prestación: nómbralos con lo que dicen — salvo que recibas el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA» o que no tengas ninguno a la vista: entonces no afirmes que obran en el expediente; ofrécelos y exige a la entidad que precise cuál echa de menos. La historia clínica es, para el hospital, la prueba documental idónea de la atención; la Res. 1995/1999 (art. 1) la define como documento privado, obligatorio y sometido a reserva, y no dice más que eso. Los errores formales son subsanables (Circular 030/2013).
 
 REGLAS:
 • NO mezcles con TARIFAS (nada de SOAT ni descuentos).
@@ -1694,8 +1702,9 @@ clínica, RIPS, órdenes — los que efectivamente aparezcan en el PDF), no
 una lista genérica. Si no tienes ninguno a la vista o recibes el aviso
 «ESTA FACTURA NO TIENE SOPORTES A LA VISTA», P2 no enumera documentos como
 si obraran: los ofrece y exige a la entidad que precise cuál echa de menos.
-P3 cita Resolución 1995/1999 (HC = prueba documental idónea) + Circular 030/2013
-(errores formales subsanables) + Art. 177 Ley 100/1993.
+P3 cita Resolución 1995/1999 (art. 1: define la historia clínica) + Circular 030/2013
+(errores formales subsanables) + Art. 177 Ley 100/1993. Que la historia clínica
+es la prueba documental idónea lo sostiene el hospital, no la resolución.
 P4 pide levantamiento del código real y reconocimiento íntegro.
 Cuando el PDF aporte folios, fechas o nombres del médico tratante,
 INCORPÓRALOS al argumento — eso es lo que hace única la respuesta.
@@ -1798,6 +1807,11 @@ _FA_SIN_CARGA_INVERTIDA = """3. LA ENTIDAD YA PRECISÓ LO QUE OBJETA (este caso 
    satisfizo.
 """
 
+# 14-10-2026 (batería b5dd0fd1, H15): el punto 7 de la NORMATIVA BASE ya no
+# ordena el art. 177 de la Ley 100 (define qué es una EPS y no sostiene nada en
+# una glosa FA; N15-1 lo copió de relleno). Va con la Ley 100 fuera de la lista
+# FA de `normativa_completa.normas_relevantes_para_codigo`: si solo se quitara el
+# texto literal, la IA lo citaría de memoria entre comillas (MG-08).
 SYSTEM_FA = (
     SYSTEM_BASE
     + """
@@ -1831,11 +1845,11 @@ ESTRUCTURA OBLIGATORIA (8 movimientos):
    30-09-2026: se defendió al 100 % una radiografía cobrada dos veces con un
    solo reporte).
 
-4. RES. 1995/1999 (HC = prueba) — NO digas "ÚNICO MEDIO" (sobreafirmación
-   inexistente en la norma; en derecho probatorio rige libre valoración
-   Art. 176 CGP): "LA HISTORIA CLÍNICA INSTITUCIONAL, CON EL VALOR
-   PROBATORIO QUE LE CONFIERE LA RESOLUCIÓN 1995 DE 1999, ACREDITA LA
-   INDIVIDUALIDAD DE CADA PROCEDIMIENTO EJECUTADO".
+4. RES. 1995/1999 (art. 1: define la historia clínica) — NO digas "ÚNICO
+   MEDIO" (sobreafirmación inexistente en la norma; en derecho probatorio
+   rige libre valoración Art. 176 CGP), ni le atribuyas a la resolución un
+   valor probatorio: "LA HISTORIA CLÍNICA INSTITUCIONAL (RES. 1995 DE 1999)
+   ACREDITA LA INDIVIDUALIDAD DE CADA PROCEDIMIENTO EJECUTADO".
 
 5. CONTRATO + ANEXO ESPECÍFICO (con datos del bloque enriquecido): "EL CUPS
    [####] SE ENCUENTRA PACTADO EN [ANEXO REAL — Anexo 1 Tarifas / Anexo 05
@@ -1847,8 +1861,8 @@ ESTRUCTURA OBLIGATORIA (8 movimientos):
    REALIZADO. LA AUDITORÍA RETROSPECTIVA NO PUEDE SUSTITUIR EL CRITERIO
    CLÍNICO EX ANTE DEL MÉDICO TRATANTE".
 
-7. NORMATIVA BASE: Res. 1995/1999 + Art. 177 Ley 100/1993. NO Art. 56/57
-   L1438 salvo plazo. Régimen especial solo si aplica al pagador real.
+7. NORMATIVA BASE: Res. 1995/1999. NO Art. 56/57 L1438 salvo plazo.
+   Régimen especial solo si aplica al pagador real.
 
 8. CIERRE: "SE ANEXAN: [LISTA REAL DEL BLOQUE ENRIQUECIDO]" — descripción
    operatoria, hoja de gastos con sticker del implante, evoluciones por
@@ -3271,6 +3285,89 @@ def _articulos_de_norma_fuera_de_tema(codigo: str, texto_glosa: str) -> set:
     return {_ART_5_DE_LA_2284}
 
 
+# 14-10-2026 (batería b5dd0fd1, H12): la glosa que aplica un porcentaje que no
+# está en el Manual (el vicio GLOSA ATÍPICA que detecta el motor). La comparten
+# esa detección y el dato «esta causal SÍ está en el Manual».
+_RE_GLOSA_POR_PORCENTAJE = re.compile(r"SE GLOSA EL \d+\s*%|GLOSA DEL? \d+\s*%")
+
+
+# 14-10-2026 (batería b5dd0fd1, N09-A, la parte que no necesita decisión). A una
+# glosa AU le llegaban los arts. 11 y 20 del Decreto 4747 solo porque son los
+# dos primeros del corpus, y ninguno trata de autorizaciones: el corpus mismo
+# (campo `aplicacion`) dice que el 20 es el del RIPS y que el 11 sirve en
+# urgencias por su parágrafo 1, que el recorte en la letra 300 dejaba fuera.
+# En N09 (autorización de un estudio distinto, sin urgencia) la IA le atribuyó
+# al art. 11 lo que no dice. Ahora:
+# - el art. 20 no entra nunca a una glosa AU;
+# - el art. 11 entra solo cuando la urgencia viene al caso (MG-05, la misma
+#   regla del art. 168), y entonces con su parágrafo 1 (`_PEDAZO_QUE_VIENE_AL_CASO`);
+# - en su lugar no entra otro artículo: solo se quita, nunca se agrega.
+_DECRETO_4747 = "DECRETO 4747 DE 2007"
+_PEDAZO_QUE_VIENE_AL_CASO = {(_DECRETO_4747, "11"): "Parágrafo 1."}
+
+
+def _articulos_que_no_vienen_al_caso_en_au(codigo: str, texto_glosa: str) -> set:
+    """Pares (norma, artículo) del Decreto 4747 que no van a una glosa AU (N09-A)."""
+    if not (codigo or "").upper().startswith("AU"):
+        return set()
+    fuera = {(_DECRETO_4747, "20")}
+    if not el_art_168_viene_al_caso(texto_glosa):
+        fuera.add((_DECRETO_4747, "11"))
+    return fuera
+
+
+def _texto_del_articulo_para_el_prompt(clave: str, art_num, texto: str) -> str:
+    """El texto literal que va al prompt: desde el pedazo que viene al caso, si lo hay.
+
+    El art. 11 del Decreto 4747 se le da a una urgencia por su parágrafo 1, que
+    empieza en la letra 358: con el recorte de 300 letras no llegaba nunca.
+    """
+    marca = _PEDAZO_QUE_VIENE_AL_CASO.get((str(clave).upper(), str(art_num).strip()))
+    if marca and marca in (texto or ""):
+        # El parágrafo trae «triage» entre comillas angulares; dentro de la cita
+        # del prompt van rectas, para no partirla en dos (el revisor de citas
+        # compara sin puntuación, así que la cita sigue siendo literal).
+        pedazo = texto[texto.index(marca) :].replace("«", '"').replace("»", '"')
+        return "[…] " + _recortado_en_palabra(pedazo, 300)
+    return _recortado_en_palabra(texto or "", 300)
+
+
+# 14-10-2026 (batería b5dd0fd1, CON-05). En una glosa AU del FOMAG la IA recibe la
+# Circular Externa 004 de 2025 (no exigir autorización a los docentes), pero el
+# agente jurídico y el perfil le ordenaban citar el Decreto 3752 y la Ley 91, y le
+# atribuyó a ese decreto y a la Res. 2284 la exención (N12-2, N12-3). Se le dice,
+# en positivo, de dónde sale. No va si el servicio es anterior a la circular.
+_CIRCULAR_004_DE_2025 = "CIRCULAR EXTERNA 004 DE 2025"
+_DESDE_LA_CIRCULAR_004 = (2025, 3, 27)
+
+
+def _quien_trae_la_exencion_de_autorizacion(clausulas, prefijo: str, fecha_hecho) -> str:
+    """La línea que dice que la exención la trae la Circular Externa 004 de 2025, o ""."""
+    if str(prefijo or "").upper() != "AU":
+        return ""
+    if not any(
+        _CIRCULAR_004_DE_2025 in str((cl or {}).get("numero_clausula") or "").upper()
+        for cl in clausulas or []
+    ):
+        return ""
+    import datetime as _dt
+
+    dia = fecha_hecho
+    if isinstance(dia, str):
+        try:
+            dia = _dt.date.fromisoformat(dia.strip()[:10])
+        except ValueError:
+            dia = None
+    if isinstance(dia, _dt.datetime):
+        dia = dia.date()
+    if isinstance(dia, _dt.date) and dia < _dt.date(*_DESDE_LA_CIRCULAR_004):
+        return ""
+    return (
+        "La exención de autorización a los docentes la trae la Circular Externa 004 de "
+        "2025 de FOMAG (arriba): si la usas, nómbrala a ella.\n"
+    )
+
+
 # ── Objeciones que caben en una sola glosa (31-08-2026, prueba 2 CL4506) ──
 # El código de la glosa dice cuál es el motivo PRINCIPAL, no el único. La
 # CL4506 objetaba pertinencia Y «ADICIONALMENTE EL VALOR UNITARIO DEL CLAVO
@@ -4020,7 +4117,7 @@ def build_user_prompt(
             }
         )
     # Glosa atipica (porcentaje no taxativo)
-    if re.search(r"SE GLOSA EL \d+\s*%|GLOSA DEL? \d+\s*%", texto_up):
+    if _RE_GLOSA_POR_PORCENTAJE.search(texto_up):
         vicios_detectados.append(
             {
                 "nombre": "GLOSA ATIPICA",
@@ -4344,12 +4441,21 @@ def build_user_prompt(
                 for k, v in n.get("articulos", {}).items()
                 if str(k).strip() not in _fuera and str(k).strip() not in _fuera_de_esta
             ]
+            # 14-10-2026 (N09-A): se quitan DESPUÉS de escoger los dos, para que
+            # en su lugar no entre otro (`_articulos_que_no_vienen_al_caso_en_au`).
+            _no_vienen = {
+                a
+                for c, a in _articulos_que_no_vienen_al_caso_en_au(codigo, texto_glosa)
+                if c == str(clave).upper()
+            }
             for art_num, art in _arts[:2]:
                 # 24-09-2026: el art. 168 (urgencias) solo si viene al caso; no
                 # se pone otro artículo en su lugar (ver el_art_168_viene_al_caso).
                 if str(art_num).strip() == "168" and not el_art_168_viene_al_caso(texto_glosa):
                     continue
-                txt = _recortado_en_palabra(art.get("texto", ""), 300)
+                if str(art_num).strip() in _no_vienen:
+                    continue
+                txt = _texto_del_articulo_para_el_prompt(clave, art_num, art.get("texto", ""))
                 lineas.append(f"  • Art. {art_num} {nombre}: «{txt}»")
         if lineas:
             bloque_normativa_str = (
@@ -4388,6 +4494,19 @@ def build_user_prompt(
                 f"supuesto fáctico de la causal NO concurre en el caso (o sí concurre "
                 f"parcialmente), punto por punto.\n"
             )
+            # 14-10-2026 (batería b5dd0fd1, H12): N14-2 contestó una SO6101 con
+            # «INEXISTENCIA DE VÍNCULO CON EL MANUAL» y «NO SE FUNDAMENTA EN
+            # NINGUNA NORMATIVA VIGENTE», cuando la causal está en el catálogo. Es
+            # un dato del catálogo, no una red: solo cuando el código está en él y
+            # la glosa no aplica un porcentaje fuera del Manual (el vicio GLOSA
+            # ATÍPICA que el motor sí detecta).
+            if not _RE_GLOSA_POR_PORCENTAJE.search(str(texto_glosa or "").upper()):
+                bloque_taxativo_str += (
+                    f"Esta causal SÍ está en el Manual Único (Res. 2284/2023, Anexo Técnico "
+                    f"3), que está vigente: no digas que {codigo} es atípica, que no está "
+                    f"tipificada, que no tiene vínculo con el Manual ni que la objeción carece "
+                    f"de norma vigente; discute si el hecho que alega la entidad se configura.\n"
+                )
     except Exception:
         logger.warning("[TAXATIVA] definición taxativa del código no inyectada", exc_info=True)
     # 13-10-2026 (R1-08 b): si el art. 168 viene al caso, junto a la causal.
@@ -4550,6 +4669,9 @@ def build_user_prompt(
                 "estén en esta lista: la EPS verifica el número en segundos.\n"
                 + "\n".join(lineas_cc)
                 + "\n"
+                + _quien_trae_la_exencion_de_autorizacion(
+                    clausulas_contrato[:5], prefijo, fecha_hecho
+                )
             )
 
     # Contexto contractual ENRIQUECIDO — auditoría 10-jun-2026: la "otra IA"

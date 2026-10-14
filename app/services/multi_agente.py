@@ -32,7 +32,12 @@ import re
 
 
 def agente_juridico(
-    codigo_glosa: str, eps: str, etapa: str, texto_glosa: str | None = None, fecha_hecho=None
+    codigo_glosa: str,
+    eps: str,
+    etapa: str,
+    texto_glosa: str | None = None,
+    fecha_hecho=None,
+    anio_del_servicio: int | None = None,
 ) -> dict:
     """Devuelve citas normativas especializadas según tipo de glosa + contexto.
 
@@ -41,6 +46,11 @@ def agente_juridico(
       - normas_secundarias: refuerzos opcionales
       - jurisprudencia: sentencias relevantes
       - evitar: citas prohibidas para este caso (ej. NO T-760 en FF.MM.)
+      - marco: normas que se NOMBRAN por su materia, sin atribuirles contenido
+        (14-10-2026, batería b5dd0fd1, H03 y CON-05)
+
+    `anio_del_servicio` es el año de la primera atención del RIPS, el único que
+    lo prueba (14-10-2026, L01): con él se escoge el plan de beneficios.
     """
     prefijo = (codigo_glosa or "")[:2].upper()
     eps_up = (eps or "").upper()
@@ -76,6 +86,7 @@ def agente_juridico(
         "normas_secundarias": [],
         "jurisprudencia": [],
         "evitar": [],
+        "marco": [],
     }
 
     # Base común para toda glosa: el Manual Único.
@@ -86,8 +97,18 @@ def agente_juridico(
     # cita solo si el plazo es el argumento (regla 8.quaterdecies del system
     # prompt, que ya los describe bien). En una ratificada el plazo lo pide el
     # agente conciliador.
-    resultado["normas_primarias"].append(
-        "Resolución 2284/2023 MinSalud (Manual Único de Glosas — códigos taxativos)"
+    #
+    # 14-10-2026 (batería b5dd0fd1, H03): iba como norma PRIMARIA, «citar
+    # explícitamente», en toda causal, y la IA, obligada a citarla, le inventaba
+    # el contenido para que viniera al caso: «REGULA LA COBERTURA DE
+    # MEDICAMENTOS» (N11-1), «PROHÍBE EXIGIR AUTORIZACIONES PREVIAS» (N12-3),
+    # «PROHÍBE EXIGIR DOCUMENTACIÓN ADICIONAL» (N13-3). Ahora va como lo que es,
+    # con la misma fórmula de la PROHIBICIÓN ABSOLUTA del system prompt.
+    resultado["marco"].append(
+        "Resolución 2284/2023 MinSalud (Manual Único de Devoluciones, Glosas y "
+        "Respuestas): define los códigos de glosa y de respuesta y el trámite; no "
+        "establece coberturas, exclusiones ni reglas de pago. Nómbrala para la causal y "
+        "el trámite, y no le atribuyas nada más"
     )
 
     # Especializado por tipo
@@ -113,9 +134,15 @@ def agente_juridico(
         # copiaba. El art. 3 es el de las características, y ninguno de los
         # dos dice «plena prueba»; la regla 8.quaterdecies lo prohíbe. Ahora,
         # lo que dice el art. 1, que llega literal en el prompt.
+        # 14-10-2026 (batería b5dd0fd1, H14): decía «…sometido a reserva: prueba
+        # documental idónea de la atención», y los dos puntos hacían pasar la
+        # calificación por texto del artículo: «ART. 1, QUE RECONOCE LA
+        # HISTORIA CLÍNICA COMO PRUEBA DOCUMENTAL IDÓNEA» (N08-2, N14-1). El
+        # art. 1 solo la define; que sea la prueba idónea lo sostiene el
+        # hospital (regla 8.quaterdecies d), no la resolución.
         resultado["normas_primarias"].append(
-            "Resolución 1995 de 1999 Art. 1 (la historia clínica es un documento privado, "
-            "obligatorio y sometido a reserva: prueba documental idónea de la atención)"
+            "Resolución 1995 de 1999 Art. 1 (define la historia clínica: documento "
+            "privado, obligatorio y sometido a reserva)"
         )
         resultado["normas_primarias"].append(
             "Res. 948/2026 (RIPS como soporte de la factura electrónica; "
@@ -148,17 +175,28 @@ def agente_juridico(
         # 30-09-2026 (batería de prueba): a un régimen propio no se le ordena
         # el plan de beneficios de las EPS; su bloque dice «NO por el PBS
         # regular». Van las normas de su régimen, abajo.
+        # 14-10-2026 (batería b5dd0fd1, L01): decía «Resolución 5269 de 2017
+        # (PBS)», derogada desde 2018, al lado del system prompt que dice que
+        # está derogada; N02-3 la citó. Ahora, el plan de beneficios del año
+        # del servicio, como las plantillas del banco (decisión de Yesid del
+        # 05-10: «según el año del servicio»); sin el año probado, las dos.
         if not con_regimen_propio:
-            resultado["normas_primarias"].append(
-                "Resolución 5269 de 2017 (PBS — Plan de Beneficios en Salud)"
-            )
+            resultado["normas_primarias"].append(_plan_de_beneficios(anio_del_servicio))
         resultado["normas_primarias"].append(
             "Art. 2 Ley 1751/2015 (derecho fundamental a la salud)"
         )
     elif prefijo == "FA":  # Facturación
-        resultado["normas_primarias"].append(
-            "Resolución 2275 de 2023 (factura electrónica de venta)"
-        )
+        # 14-10-2026 (batería b5dd0fd1, H15): iba «Resolución 2275 de 2023» sin
+        # la Res. 948 de 2026 que la derogó, y en toda glosa FA. Ahora la misma
+        # regla de fecha que en SO, y solo cuando la FA es de la forma de la
+        # factura: en una de cantidades o de cobro doble no viene al caso (N15).
+        from app.services.few_shot_gold import objecion_fa_que_no_es_de_forma
+
+        if not objecion_fa_que_no_es_de_forma(codigo_glosa, texto_glosa):
+            resultado["normas_primarias"].append(
+                "Res. 948/2026 (factura electrónica de venta; Res. 2275/2023 si el "
+                "servicio es anterior al 14-05-2026)"
+            )
         resultado["normas_secundarias"].append(
             "Circular 030 de 2013 (errores formales subsanables)"
         )
@@ -187,25 +225,33 @@ def agente_juridico(
     # Militares y la Policía. Cada uno lleva ahora las normas de SU régimen,
     # las mismas que ordenan su bloque (`glosa_ia_prompts.REGIMEN_ESPECIAL`) y
     # el módulo de cobertura del system prompt.
+    #
+    # 14-10-2026 (batería b5dd0fd1, CON-05 y H03): pasan de «citar
+    # explícitamente» a marco del régimen, que se nombra sin atribuirle
+    # contenido. Del texto de esas normas el motor no tiene nada (del Decreto
+    # 1795 y de la Ley 1709, un artículo cada uno), y obligada a citarlas la IA
+    # les inventaba lo que necesitaba: «EL DECRETO 3752… CONFIRMA QUE LOS
+    # DOCENTES… NO ESTÁN SUJETOS A TRÁMITES DE AUTORIZACIÓN» (N12-2). Es la
+    # misma lección del 13-10 (BA-17) en el bloque del régimen del prompt.
     if es_magisterio:
-        resultado["normas_primarias"].append(
+        resultado["marco"].append(
             "Ley 91 de 1989 (Fondo Nacional de Prestaciones Sociales del Magisterio)"
         )
-        resultado["normas_primarias"].append("Decreto 3752 de 2003 (Plan de Salud del Magisterio)")
+        resultado["marco"].append("Decreto 3752 de 2003 (Plan de Salud del Magisterio)")
     elif es_ppl:
-        resultado["normas_primarias"].append(
+        resultado["marco"].append(
             "Ley 1709 de 2014 (respaldo legal de la atención en salud de la población "
             "privada de la libertad)"
         )
-        resultado["normas_primarias"].append(
+        resultado["marco"].append(
             "La resolución del modelo de atención en salud PPL vigente a la fecha del "
             "servicio: Res. 1099 de 2026 desde junio de 2026; Res. 5159 de 2015 antes"
         )
     elif es_ffmm_o_policia:
-        resultado["normas_primarias"].append(
+        resultado["marco"].append(
             "Decreto 1795 de 2000 (Subsistema de Salud de las Fuerzas Militares)"
         )
-        resultado["normas_primarias"].append(
+        resultado["marco"].append(
             "Acuerdo 002 de 2001 Consejo Superior de Salud de las Fuerzas Militares"
         )
     if con_regimen_propio:
@@ -227,6 +273,29 @@ def agente_juridico(
         )
 
     return resultado
+
+
+def _plan_de_beneficios(anio_del_servicio: int | None) -> str:
+    """La norma del plan de beneficios del año del servicio (14-10-2026, L01).
+
+    La misma tabla que las plantillas del banco (`few_shot_gold`), para que el
+    agente jurídico y la plantilla digan lo mismo.
+    """
+    from app.services.few_shot_gold import (
+        _PLAN_DE_BENEFICIOS_DE_OTRO_ANIO,
+        _PLAN_DE_BENEFICIOS_POR_ANIO,
+        PLAN_DE_BENEFICIOS_SIN_FECHA,
+    )
+
+    if anio_del_servicio is None:
+        return (
+            f"{PLAN_DE_BENEFICIOS_SIN_FECHA} — Plan de Beneficios en Salud del año del "
+            "servicio; el motor no tiene ese año probado"
+        )
+    norma = _PLAN_DE_BENEFICIOS_POR_ANIO.get(int(anio_del_servicio))
+    if norma:
+        return f"{norma} (Plan de Beneficios en Salud de {int(anio_del_servicio)})"
+    return _PLAN_DE_BENEFICIOS_DE_OTRO_ANIO.capitalize()
 
 
 # ─── Agente Clínico ─────────────────────────────────────────────────────────
@@ -591,6 +660,7 @@ def orquestar_dictamen(
     texto_glosa: str | None = None,
     fecha_hecho=None,
     sin_soportes: bool = False,
+    anio_del_servicio: int | None = None,
 ) -> str:
     """Combina la salida de los 4 agentes en un bloque de contexto que se
     inyecta al user_prompt del LLM. El LLM recibe toda esta info curada
@@ -602,7 +672,14 @@ def orquestar_dictamen(
 
     Retorna un string listo para concatenar al user_prompt.
     """
-    jur = agente_juridico(codigo_glosa, eps, etapa, texto_glosa, fecha_hecho=fecha_hecho)
+    jur = agente_juridico(
+        codigo_glosa,
+        eps,
+        etapa,
+        texto_glosa,
+        fecha_hecho=fecha_hecho,
+        anio_del_servicio=anio_del_servicio,
+    )
     clin = agente_clinico(cups, servicio, tipo_servicio)
     tar = agente_tarifario(
         modalidad=modalidad,
@@ -618,9 +695,19 @@ def orquestar_dictamen(
 
     # Agente Jurídico
     bloque.append("\n[AGENTE JURÍDICO]")
-    bloque.append("Normas PRIMARIAS (citar explícitamente):")
-    for n in jur["normas_primarias"]:
-        bloque.append(f"  • {n}")
+    if jur["normas_primarias"]:
+        bloque.append("Normas PRIMARIAS (citar explícitamente):")
+        for n in jur["normas_primarias"]:
+            bloque.append(f"  • {n}")
+    # 14-10-2026 (batería b5dd0fd1, H03 y CON-05): las que se nombran por su
+    # materia, sin la orden de citarlas y sin atribuirles contenido.
+    if jur.get("marco"):
+        bloque.append(
+            "Marco (nómbralas por su materia, sin atribuirles un contenido que no esté "
+            "en este prompt):"
+        )
+        for n in jur["marco"]:
+            bloque.append(f"  • {n}")
     if jur["normas_secundarias"]:
         bloque.append("Normas SECUNDARIAS (refuerzos):")
         for n in jur["normas_secundarias"]:

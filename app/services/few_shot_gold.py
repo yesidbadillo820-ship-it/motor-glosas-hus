@@ -520,6 +520,23 @@ _RE_PLAN_DE_BENEFICIOS_DEL_BANCO = re.compile(
 )
 
 
+# 14-10-2026 (batería b5dd0fd1, L04): el escrito que nombra el plan de beneficios
+# de 2025 o de 2026, con las dos normas o con una sola. Lo usa el aviso «antes de
+# radicar» cuando el motor no tiene el año de la atención.
+_RE_PLAN_DE_BENEFICIOS_NOMBRADO = re.compile(
+    r"RESOLUCI[ÓO]N\s+2765\s+DE\s+2025(?:\s*\(RESOLUCI[ÓO]N\s+2718\s+DE\s+2024\s+SI\s+EL\s+"
+    r"SERVICIO\s+ES\s+DE\s+2025\))?|RES(?:OLUCI[ÓO]N|\.)?\s*2765\s*/\s*2025"
+    r"|RESOLUCI[ÓO]N\s+2718\s+DE\s+2024|RES(?:OLUCI[ÓO]N|\.)?\s*2718\s*/\s*2024",
+    re.IGNORECASE,
+)
+
+
+def plan_de_beneficios_que_nombra(escrito: str) -> str:
+    """La primera mención del plan de beneficios de 2025 o 2026 en el escrito, o ""."""
+    m = _RE_PLAN_DE_BENEFICIOS_NOMBRADO.search(escrito or "")
+    return m.group(0) if m else ""
+
+
 def con_el_plan_de_beneficios_del_anio(argumento: str, anio: int | None) -> str:
     """La plantilla del banco con la norma del plan de beneficios de ese año.
 

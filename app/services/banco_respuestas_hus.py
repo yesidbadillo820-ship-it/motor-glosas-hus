@@ -563,8 +563,11 @@ def bloque_banco_respuestas(
         + "valor, fechas, datos clínicos, CUPS, etc.).\n\n"
         "OBSERVA Y REPLICA:\n"
         "  • Apertura: 'ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE…'\n"
-        "  • Citas normativas con número EXACTO (Ley NNN de YYYY, "
-        "Resolución NNNN de YYYY, Decreto NNN de YYYY, Art. N)\n"
+        # 14-10-2026 (batería b5dd0fd1, H04): sin «Art. N» a secas. El artículo,
+        # solo si el prompt lo trae; si no, la IA lo rellenaba (N15-2).
+        "  • Citas normativas con su número (Ley NNN de YYYY, "
+        "Resolución NNNN de YYYY, Decreto NNN de YYYY); el artículo, solo si este "
+        "prompt lo trae — si no, la norma sin artículo\n"
         "  • Tono firme y resolutivo, sin condicionales débiles\n"
         "  • Cierre exigiendo el levantamiento total + pago inmediato\n"
         "  • Terminología jurídico-médica precisa\n\n"

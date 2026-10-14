@@ -248,6 +248,102 @@ def _citas_de_articulo(texto: str):
             yield cita
 
 
+# ── El artículo que no existe, usado como fundamento (14-10-2026) ──
+#
+# Batería b5dd0fd1, SM-04. «CONFORME AL ARTÍCULO 30 DE LA LEY 1751 DE 2015, QUE
+# ESTABLECE QUE LAS CONSULTAS DE CONTROL NO ESTÁN SUJETAS A LÍMITE…» salía LISTO,
+# con el mismo aviso BAJA que la refutación correcta («la entidad invoca el
+# artículo 30, que no existe»). El aviso BAJA es a propósito (Yesid, 05-10): la
+# refutación no se puede borrar. Pero el escrito que se apoya en un artículo que
+# no existe le está inventando una norma al documento que se radica.
+#
+# Se distinguen así, y solo marca (no reescribe nada):
+# - es refutación si la oración, o la que sigue, dice que no existe («NO EXISTE»,
+#   «INEXISTENTE», «SUPUESTO», «TERMINA EN EL ARTÍCULO 26»…);
+# - es lo que dijo la entidad si, antes de la cita, la oración nombra a la entidad,
+#   a la glosa o lo que alega («LA ENTIDAD SOSTIENE QUE EL ARTÍCULO 30…»), o si
+#   detrás dice «INVOCADO POR…»;
+# - es fundamento del hospital si la cita va detrás de «CONFORME AL», «DE ACUERDO
+#   CON», «EN VIRTUD DEL», «CON FUNDAMENTO EN», «AL TENOR DEL», «SEGÚN»… o si el
+#   artículo es el sujeto de un verbo de contenido («EL ARTÍCULO 30… DISPONE QUE»).
+_NIEGA_EL_ARTICULO = re.compile(
+    r"\bNO\s+EXISTEN?\b|\bINEXISTENTES?\b|\bNO\s+CONSTA|\bNO\s+CONTIENE"
+    r"|\bNO\s+TIENE\s+(?:UN\s+|EL\s+|NING[ÚU]N\s+)?ART|\bNO\s+HAY\s+(?:TAL|UN|NING)"
+    r"|\bSUPUEST[OA]S?\b|\bPRETENDID[OA]S?\b|\bTERMINA\s+EN\s+EL\s+ART"
+    r"|\bLLEGA\s+(?:SOLO\s+|S[ÓO]LO\s+)?HASTA\s+EL\s+ART|\b[ÚU]LTIMO\s+ART[ÍI]CULO"
+    r"|\bCONSTA\s+DE\s+\d+\s+ART",
+    re.IGNORECASE,
+)
+_LO_DICE_LA_ENTIDAD = re.compile(
+    r"\b(?:LA\s+ENTIDAD|LA\s+EPS|LA\s+ARL|LA\s+GLOSA|LA\s+OBJECI[ÓO]N|LA\s+AUDITOR[ÍI]A"
+    r"|LA\s+ASEGURADORA|LA\s+PAGADORA|EL\s+PAGADOR|EL\s+AUDITOR|LA\s+ADMINISTRADORA)\b"
+    r"|\b(?:SOSTIENE|AFIRMA|ALEGA|INVOCA|ADUCE|FUNDA|FUNDAMENTA|PRETENDE|ARGUMENTA"
+    r"|ESGRIME|CITA|MENCIONA)\b",
+    re.IGNORECASE,
+)
+_LO_INVOCO_OTRO = re.compile(
+    r"^[^.;]{0,40}?\b(?:INVOCAD|CITAD|ALEGAD|ADUCID|ESGRIMID|MENCIONAD)[OA]S?\s+POR\b"
+    r"|^[^.;]{0,40}?\bQUE\s+(?:INVOCA|CITA|ALEGA|ADUCE|ESGRIME|MENCIONA)\b",
+    re.IGNORECASE,
+)
+_FUNDAMENTO_DELANTE = re.compile(
+    r"(?:CONFORME\s+(?:AL?|CON)|DE\s+ACUERDO\s+(?:CON|AL?)|EN\s+VIRTUD\s+DEL?"
+    r"|CON\s+FUNDAMENTO\s+EN|AL\s+TENOR\s+DEL?|CON\s+BASE\s+EN|EN\s+LOS\s+T[ÉE]RMINOS\s+DEL?"
+    r"|SEG[ÚU]N|AMPARAD[OA]S?\s+EN|EN\s+APLICACI[ÓO]N\s+DEL?|LO\s+DISPUESTO\s+(?:EN|POR))"
+    r"\s+(?:LO\s+DISPUESTO\s+(?:EN|POR)\s+)?(?:EL\s+|LA\s+|LOS\s+)?$",
+    re.IGNORECASE,
+)
+
+
+def _verbo_de_contenido_detras() -> "re.Pattern[str]":
+    """«…DE 2015 DISPONE QUE», «…DE 2015, QUE ESTABLECE»: el artículo dice algo."""
+    return re.compile(
+        r"^[^.;]{0,40}?(?:[,\s]+)(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r"|LIMITAN?"
+        r"|RESTRINGEN?|EXIMEN?|AMPARAN?)\b",
+        re.IGNORECASE,
+    )
+
+
+def _tramo_de_la_oracion(texto: str, ini: int, fin: int) -> tuple[int, int]:
+    """Dónde empieza y termina la oración que contiene [ini, fin)."""
+    desde = 0
+    for m in _FIN_DE_ORACION.finditer(texto, 0, ini):
+        desde = m.end()
+    m = _FIN_DE_ORACION.search(texto, fin)
+    return desde, (m.start() if m else len(texto))
+
+
+def _lo_usa_como_fundamento(texto: str, ini: int, fin: int) -> bool:
+    """¿La cita en [ini, fin) es fundamento propio del escrito? (SM-04)."""
+    desde, hasta = _tramo_de_la_oracion(texto, ini, fin)
+    oracion = texto[desde:hasta]
+    siguiente = _oracion_de(texto, hasta + 1, hasta + 1) if hasta < len(texto) else ""
+    if _NIEGA_EL_ARTICULO.search(oracion) or _NIEGA_EL_ARTICULO.search(siguiente):
+        return False
+    antes, despues = texto[desde:ini], texto[fin:hasta]
+    if _LO_DICE_LA_ENTIDAD.search(antes) or _LO_INVOCO_OTRO.search(despues):
+        return False
+    return bool(_FUNDAMENTO_DELANTE.search(antes) or _verbo_de_contenido_detras().search(despues))
+
+
+def _oracion_que_lo_usa_como_fundamento(texto: str, art, tipo, num, anio) -> Optional[str]:
+    """La primera oración que usa ese artículo como fundamento propio, o None."""
+    llave = _llave_de_la_cita(art, tipo, num, anio)
+    tramos = [
+        m.span()
+        for m in PAT_ARTICULO.finditer(texto)
+        if m.group(2) and _llave_de_la_cita(m.group(1), m.group(2), m.group(3), m.group(4)) == llave
+    ] + [
+        m.span()
+        for m in PAT_ARTICULO_DESPUES.finditer(texto)
+        if _llave_de_la_cita(m.group(4), m.group(1), m.group(2), m.group(3)) == llave
+    ]
+    for ini, fin in sorted(tramos):
+        if _lo_usa_como_fundamento(texto, ini, fin):
+            return re.sub(r"\s+", " ", _oracion_de(texto, ini, fin)).strip()
+    return None
+
+
 # Texto entrecomillado — chevrones franceses « » preferidos en el motor
 PAT_CITA_LITERAL = re.compile(r"«([^«»]{15,800})»")
 # 18-08-2026 — LA COMILLA VACÍA NO LA VEÍA NADIE.
@@ -2149,7 +2245,14 @@ PAT_CUPS = re.compile(
     re.IGNORECASE,
 )
 _PAT_ANIO_MANUAL = re.compile(r"^(?:19|20)\d{2}$")
-_FORMA_INSTITUCIONAL_HUS = re.compile(r"^(?:FMQ|FMO|AGMO|S|M)\d{2,6}[A-Z]?\d{0,2}$", re.IGNORECASE)
+# 14-10-2026 (batería b5dd0fd1, L03): con el sufijo «-N» de la casa
+# (FMQ0899-1, FMQ0178-5). Sin él, el código caía en «codigo de otro sistema», el
+# segundo intento le ordenaba a la IA escribir esa etiqueta falsa y la red de
+# CUPS ya no lo podía arreglar, porque la frase no llevaba la palabra CUPS. Los
+# CUM («1982214-2») siguen fuera: empiezan por número.
+_FORMA_INSTITUCIONAL_HUS = re.compile(
+    r"^(?:FMQ|FMO|AGMO|S|M)\d{2,6}[A-Z]?\d{0,2}(?:-\d{1,2})?$", re.IGNORECASE
+)
 _FORMA_CUM = re.compile(r"^\d{4,9}-\d{1,3}$")
 _FORMA_CUPS = re.compile(r"^[0-9A-Z]{6}(?:[A-Z]\d{0,2}|-\d{2})?$", re.IGNORECASE)
 
@@ -2771,9 +2874,12 @@ _VERBOS_DE_ATRIBUCION = (
 _NORMAS_CITABLES = r"LEY|DECRETO|RESOLUCI[ÓO]N|CIRCULAR|ACUERDO"
 
 # Forma 1: «Art. 57 de la Ley 1438 de 2011, que establece que ...»
+# 14-10-2026 (batería b5dd0fd1, N09-C): también con la contracción «DEL»
+# («EL ARTÍCULO 22 DEL DECRETO 4747 DE 2007, QUE PROHÍBE…»). Sin ella la
+# atribución a un decreto o a un acuerdo no se revisaba nunca. Solo marca.
 PAT_ATRIBUCION_ART_PRIMERO = re.compile(
     r"(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})\s*"
-    r"(?:DE\s+)?(?:LA\s+|EL\s+)?"
+    r"(?:DEL\s+|DE\s+)?(?:LA\s+|EL\s+)?"
     r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
     r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
@@ -3265,6 +3371,39 @@ def verificar_citas(
                     # haría que `quitar_citas_invalidas_dinamico` borrara esa
                     # oración, que es la respuesta correcta.
                     _de = "Del" if str(norma_tipo).upper().startswith(("DEC", "ACU")) else "De la"
+                    # 14-10-2026 (batería b5dd0fd1, SM-04): si el escrito lo usa
+                    # como fundamento propio, es una norma inventada en el papel:
+                    # hallazgo grave, con su tipo propio para que la red de citas
+                    # no borre nada (ni la refutación que lo acompañe). El segundo
+                    # intento y, si insiste, el NO LISTO salen solos (MG-08).
+                    _como_fundamento = _oracion_que_lo_usa_como_fundamento(
+                        texto, art_num, norma_tipo, norma_num, norma_anio
+                    )
+                    if _como_fundamento:
+                        _usada = _como_fundamento[:200] + (
+                            "…" if len(_como_fundamento) > 200 else ""
+                        )
+                        issues.append(
+                            {
+                                "tipo": "ARTICULO_INEXISTENTE_COMO_SUSTENTO",
+                                "severidad": "ALTA",
+                                "cita": f"Art. {art_num} {norma_tipo} {norma_num}/{norma_anio}",
+                                "detalle": (
+                                    f"{_de} {norma_tipo} {norma_num}/{norma_anio} el último "
+                                    f"artículo es el {n['ultimo_articulo']}: el {art_num} no "
+                                    "existe, y el escrito lo usa como fundamento propio: "
+                                    f"«{_usada}». Fuente: "
+                                    f"{n.get('ultimo_articulo_fuente', '')}."
+                                ),
+                                "sugerencia": (
+                                    "Ese artículo no existe: no lo uses como fundamento ni "
+                                    "le atribuyas contenido. Si la entidad lo invocó, di solo "
+                                    "que no existe, porque esa norma termina en el artículo "
+                                    f"{n['ultimo_articulo']}."
+                                ),
+                            }
+                        )
+                        continue
                     issues.append(
                         {
                             "tipo": "ARTICULO_INEXISTENTE",
@@ -3292,6 +3431,20 @@ def verificar_citas(
                         else "no tiene cargado el texto de ningún artículo"
                     )
                     _de = "Del" if str(norma_tipo).upper().startswith(("DEC", "ACU")) else "De la"
+                    # 14-10-2026 (batería b5dd0fd1, H04): si el motor tiene el título
+                    # oficial del artículo (`normativa_completa`, campo aparte
+                    # «titulos_articulos»), se lo dice al auditor. Sigue en BAJA y
+                    # no juzga la paráfrasis: la compara una persona.
+                    _titulo = str(
+                        (n.get("titulos_articulos") or {}).get(str(art_num).strip()) or ""
+                    )
+                    _segun_el_titulo = (
+                        f" Según el texto oficial, el art. {art_num} se titula «{_titulo}» "
+                        f"({n.get('titulos_articulos_fuente', '')}): compruebe que eso es lo "
+                        "que el escrito le atribuye."
+                        if _titulo
+                        else ""
+                    )
                     issues.append(
                         {
                             "tipo": "ARTICULO_NO_VERIFICABLE",
@@ -3301,6 +3454,7 @@ def verificar_citas(
                                 f"{_de} {norma_tipo} {norma_num}/{norma_anio} el sistema "
                                 f"{_cuantos}. Puede ser correcto: no hay con qué "
                                 "comprobarlo. Verifíquelo a mano antes de radicar."
+                                + _segun_el_titulo
                             ),
                             "sugerencia": (
                                 "Confirme el número contra el texto oficial de la norma, o "

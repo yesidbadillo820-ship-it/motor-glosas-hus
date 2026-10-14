@@ -163,6 +163,12 @@ MARCAS_DE_BLOQUEO = (
         "FALTA LA FECHA DEL SERVICIO PARA SABER QUÉ CONTRATO RIGE",
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
     ),
+    # 14-10-2026 (batería b5dd0fd1, L04): el escrito nombra el plan de
+    # beneficios y el motor no tiene el año de la atención (sin el RIPS).
+    (
+        "FALTA EL AÑO DE LA ATENCIÓN PARA SABER QUÉ PLAN DE BENEFICIOS RIGE",
+        "Falta el año de la atención para saber qué plan de beneficios rige",
+    ),
     # 05-10-2026 (pruebas a mano, GL-4895; aprobado por Yesid).
     (
         "EL DOCUMENTO LE DA INSTRUCCIONES AL AUDITOR",
@@ -189,6 +195,7 @@ MOTIVOS_QUE_SON_DATOS = frozenset(
         "Falta un dato que necesita el texto de la factura de compra",
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
         "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
+        "Falta el año de la atención para saber qué plan de beneficios rige",
     }
 )
 

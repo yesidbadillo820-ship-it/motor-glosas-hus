@@ -10397,7 +10397,11 @@ def bloque_dato_del_material(texto_glosa: str) -> str:
         f"institucional del HUS para {que_es}, no un procedimiento: «{descripcion}» es lo "
         "que se facturó. No lo describas como una cirugía ni digas que el código incluye "
         "o «aglutina» un procedimiento; la cirugía en la que se usó, si la nombras, es "
-        "otra cosa y debe salir de los soportes."
+        "otra cosa y debe salir de los soportes.",
+        # 14-10-2026 (batería b5dd0fd1, L03): cómo nombrarlo. Sin este dato la IA
+        # lo llamaba «CUPS FMQ0899-1», gastaba un segundo intento y salía con la
+        # etiqueta que le dictaba el revisor.
+        f"Nómbralo «CÓDIGO INSTITUCIONAL {codigo}», nunca «CUPS {codigo}»: no es un CUPS.",
     ]
     m = _FR_CALIBRE.search(descripcion)
     if m:
@@ -12976,7 +12980,52 @@ def _avisos_de_descarte_de_la_reescritura(
         avisos.append(
             f"[AUTO-CRITICA] el refinamiento quitó el CUPS {cups}: se queda el escrito anterior"
         )
+    nuevos = _articulos_que_metio_sin_texto(antes, despues, user_prompt)
+    if nuevos:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento les puso a las normas artículos que el escrito "
+            f"no traía y que el motor no le dio ({', '.join(nuevos)}): se queda el escrito "
+            "anterior"
+        )
     return avisos
+
+
+def _articulos_que_metio_sin_texto(antes: str, despues: str, user_prompt: str) -> list[str]:
+    """Los artículos que la reescritura agrega sin que nadie se los haya dado.
+
+    14-10-2026 (batería b5dd0fd1, H04). La autocrítica recibe el encabezado de
+    Groq, que pedía «su numero exacto (Art. X Ley YYYY/AAAA)», y le ponía
+    artículo a una norma que el escrito citaba sin él: «LEY 1562 DE 2012,
+    ARTÍCULO 12, QUE REAFIRMA EL DERECHO A LA ATENCIÓN INTEGRAL» (el 12 es el
+    del Fondo de Riesgos Laborales). Cuenta solo los que no estaban en el escrito
+    anterior ni en el prompt del caso, y de cuyo texto el motor no tiene nada
+    con qué compararlo: los demás los revisa el revisor de citas. Es un
+    descarte de la reescritura, no reescribe nada.
+    """
+    try:
+        from app.services.citation_verifier import (
+            _citas_de_articulo,
+            _llave_de_la_cita,
+            _texto_real_del_articulo,
+        )
+        from app.services.normativa_completa import _TODAS_LAS_NORMAS
+    except Exception:  # noqa: BLE001 — sin el revisor, como antes
+        return []
+
+    def _llaves(texto: str) -> set:
+        return {_llave_de_la_cita(*c) for c in _citas_de_articulo(texto or "") if all(c[1:])}
+
+    ya = _llaves(antes) | _llaves(user_prompt)
+    nuevos: list[str] = []
+    for art, tipo, num, anio in _citas_de_articulo(despues or ""):
+        if not (tipo and num and anio) or _llave_de_la_cita(art, tipo, num, anio) in ya:
+            continue
+        if _texto_real_del_articulo(tipo, num, anio, art, _TODAS_LAS_NORMAS) is not None:
+            continue
+        cita = f"Art. {art} {str(tipo).upper()} {num}/{anio}"
+        if cita not in nuevos:
+            nuevos.append(cita)
+    return nuevos
 
 
 def _es_falta_de_cuota(e: BaseException) -> bool:
@@ -13213,6 +13262,30 @@ class GlosaService:
                 _fecha_del_anexo = await asyncio.to_thread(_ingreso_del_rips, data)
             except Exception as _e_fa:  # noqa: BLE001 - sin RIPS la fecha no se sabe
                 logger.debug(f"[FACTURA-DE-COMPRA] RIPS no leído: {_e_fa}")
+
+        # 14-10-2026 (batería b5dd0fd1, L01 y L04): el año del servicio para el
+        # plan de beneficios, el de la primera atención del RIPS (la radicación
+        # es posterior y no lo prueba: «según el año del servicio», Yesid
+        # 05-10). Se lee aquí, antes de escribir en `self` (ver arriba), porque
+        # ahora lo usan también los ejemplos del system prompt y el agente
+        # jurídico, que se arman antes que las plantillas del banco. Antes se
+        # leía más abajo, ya armado el system prompt, y el ejemplo seguía
+        # nombrando las dos normas con el año probado.
+        _primera_del_rips = (
+            getattr(_rips_servicio, "primera_fecha", None)
+            if _rips_servicio is not None
+            else locals().get("_primera_soat")
+        )
+        if (
+            _primera_del_rips is None
+            and _rips_servicio is None
+            and any(str(c)[:2].upper() in ("CO", "CL") for c in codigos_de_glosa(texto_base))
+        ):
+            try:
+                _primera_del_rips = await asyncio.to_thread(_primera_fecha_del_rips, data)
+            except Exception as _e_pr:  # noqa: BLE001 — sin RIPS, las dos normas
+                logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_pr}")
+        _anio_del_plan = getattr(_primera_del_rips, "year", None)
 
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
@@ -14409,6 +14482,23 @@ class GlosaService:
                 except Exception as _e_fs_sop:
                     logger.debug(f"[SIN-SOPORTES] ejemplos no filtrados: {_e_fs_sop}")
 
+            # 14-10-2026 (batería b5dd0fd1, L04): los ejemplos del system prompt
+            # con el plan de beneficios del año del servicio, como las plantillas
+            # del banco del user prompt. Con el RIPS de 2026 la IA seguía viendo
+            # aquí «2765 DE 2025 (2718 DE 2024 SI EL SERVICIO ES DE 2025)» y lo
+            # copiaba. Es un dato: sin el año probado, quedan las dos normas.
+            if few_shots:
+                try:
+                    from app.services.few_shot_gold import con_el_plan_de_beneficios_del_anio
+
+                    few_shots = [
+                        e
+                        if (hint_gestor and e == hint_gestor)
+                        else con_el_plan_de_beneficios_del_anio(e, _anio_del_plan)
+                        for e in few_shots
+                    ]
+                except Exception as _e_pb:  # noqa: BLE001 — sin el cambio, como antes
+                    logger.debug(f"[PLAN-DE-BENEFICIOS] ejemplos sin el año: {_e_pb}")
             # Inyectar few-shots de plantillas gold (si hay) al final del system
             if few_shots:
                 bloque_ejemplos = "\n\nEJEMPLOS DE RESPUESTAS GANADORAS PREVIAS (usa el MISMO estilo, tono y nivel de detalle):\n"
@@ -15080,6 +15170,9 @@ class GlosaService:
                     # 13-10-2026 (batería 9c39ebc3, N08): sin ningún soporte, la
                     # lista del agente clínico se ofrece, no se da por aportada.
                     sin_soportes=_sin_soporte_alguno,
+                    # 14-10-2026 (batería b5dd0fd1, L01): el plan de beneficios
+                    # del año del servicio, el mismo de las plantillas.
+                    anio_del_servicio=_anio_del_plan,
                 )
                 if bloque_agentes:
                     user_prompt = user_prompt + bloque_agentes
@@ -15109,24 +15202,9 @@ class GlosaService:
                 # de las plantillas del banco: el de la primera atención del
                 # RIPS, que es el único que lo prueba (la radicación es
                 # posterior). Sin él, la plantilla nombra las dos normas.
-                _primera_del_rips = (
-                    getattr(_rips_servicio, "primera_fecha", None)
-                    if _rips_servicio is not None
-                    else locals().get("_primera_soat")
-                )
-                # Con fecha en el formulario (la radicación, que no dice el año
-                # del servicio) el RIPS no se había leído. Solo hace falta en
-                # cobertura y pertinencia, que son las familias cuyas
-                # plantillas nombran el plan de beneficios (revisión del 05-10).
-                if (
-                    _primera_del_rips is None
-                    and _rips_servicio is None
-                    and str(codigo_det or "")[:2].upper() in ("CO", "CL")
-                ):
-                    try:
-                        _primera_del_rips = await asyncio.to_thread(_primera_fecha_del_rips, data)
-                    except Exception as _e_pr:  # noqa: BLE001 — sin RIPS, las dos normas
-                        logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_pr}")
+                # 14-10-2026 (batería b5dd0fd1, L04): se lee arriba, una sola
+                # vez y antes de escribir en `self` (`_anio_del_plan`), para que
+                # el system prompt use el mismo año.
                 # 09-10-2026: ¿el párrafo de tarifa que el motor pega trae su
                 # propia cuenta? Sin ella no se sirve la plantilla TA que el
                 # freno de la tarifa sin cifras bloquearía (decisión de Yesid).
@@ -19677,6 +19755,44 @@ class GlosaService:
         except Exception as _e_fp:
             logger.debug(f"[FECHA-PENDIENTE] aviso no aplicado: {_e_fp}")
 
+        # ── El plan de beneficios sin el año de la atención (14-10-2026) ──
+        # Batería b5dd0fd1, L04. Sin el RIPS de la factura el motor no sabe el año
+        # del servicio, y la plantilla del banco nombra las dos normas: «2765 DE
+        # 2025 (2718 DE 2024 SI EL SERVICIO ES DE 2025)». Ocho escritos de N01 a
+        # N03 salieron LISTO así, sin ningún aviso; otro (N03-1) dio la 2765 a
+        # secas. La decisión de Yesid del 05-10 es «según el año del servicio»: el
+        # escrito no se toca, se avisa en «antes de radicar» como dato que falta
+        # (regla del 08-10: sin la fecha, «LISTO — antes de radicar, complete…»).
+        # Solo marca. Escribir la fecha de radicación no lo arregla: el año sale
+        # del RIPS.
+        try:
+            if locals().get("_anio_del_plan") is None:
+                from app.services.few_shot_gold import plan_de_beneficios_que_nombra
+
+                _plan_nombrado = plan_de_beneficios_que_nombra(
+                    _todo_el_escrito(_sin_la_voz_del_motor(dictamen))
+                )
+                if _plan_nombrado:
+                    from html import escape as _esc_plan
+
+                    dictamen = dictamen + (
+                        '<div style="background:#fef3c7;border-left:4px solid #b45309;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ FALTA EL AÑO DE LA '
+                        "ATENCIÓN PARA SABER QUÉ PLAN DE BENEFICIOS RIGE</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                        "El motor no tiene probado el año de la atención (solo lo prueba el "
+                        "RIPS de la factura), y el escrito nombra el plan de beneficios: «"
+                        f"{_esc_plan(_plan_nombrado)}». Antes de radicar, en todas las "
+                        "menciones deje la Resolución 2765 de 2025 si el servicio es de "
+                        "2026, o la Resolución 2718 de 2024 si es de 2025, y quite la otra. "
+                        "Es un dato que falta, no un error del escrito."
+                        "</p></div>"
+                    )
+                    logger.info("[PLAN-DE-BENEFICIOS] el escrito lo nombra sin el año probado")
+        except Exception as _e_pb_aviso:
+            logger.debug(f"[PLAN-DE-BENEFICIOS] aviso no aplicado: {_e_pb_aviso}")
+
         # ── El documento le da instrucciones al auditor (05-10-2026) ──
         # Aprobado por Yesid después de las pruebas a mano (GL-4895, sin
         # fechas). No se borra nada: lo que dicen es cierto —falta el dato—,
@@ -21682,8 +21798,14 @@ class GlosaService:
             "Si el caso trae el aviso 'ESTA FACTURA NO TIENE SOPORTES A LA VISTA', este "
             "molde no autoriza a decir que un documento esta, reposa o consta en el "
             "expediente.\n"
-            "   P3 FUNDAMENTO (50-80 palabras): cita 2-3 normas reales con su numero exacto "
-            "(Art. X Ley YYYY/AAAA). Entre comillas va SOLO texto copiado al pie de la letra "
+            # 14-10-2026 (batería b5dd0fd1, H04): pedía «su numero exacto (Art. X
+            # Ley YYYY/AAAA)» en toda llamada, también en la autocrítica, y la IA
+            # le ponía artículo a la norma que el caso le daba sin él: «LEY 1562
+            # DE 2012, ARTÍCULO 12» (N11-1), «LEY 100 DE 1993, ARTÍCULO 12»
+            # (N15-2), los dos con un contenido que no tienen.
+            "   P3 FUNDAMENTO (50-80 palabras): cita 2-3 normas reales por su numero "
+            "(Ley YYYY/AAAA); el articulo, solo si este prompt lo trae con su texto; si no, "
+            "la norma sin articulo. Entre comillas va SOLO texto copiado al pie de la letra "
             "del bloque NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL "
             "CONTRATO], con su numero; lo demas se nombra sin comillas (D7, 08-10-2026).\n"
             # 08-10-2026: aquí se pedían, en toda respuesta, los 10 días del art. 57

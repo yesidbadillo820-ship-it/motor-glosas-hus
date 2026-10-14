@@ -3766,6 +3766,46 @@ for _clave, (_ultimo, _encabezado, _pagina) in ULTIMO_ARTICULO.items():
 
 
 # ═══════════════════════════════════════════════════════════════════
+#  LOS TÍTULOS DE LOS ARTÍCULOS (14-10-2026)
+# ═══════════════════════════════════════════════════════════════════
+#
+# Batería b5dd0fd1, H04. Dos escritos le atribuyeron al art. 12 de la Ley 1562
+# («reafirma el derecho a la atención integral») y al art. 12 de la Ley 100 («el
+# reembolso de servicios médicos») lo que no dicen: el primero es el «OBJETO DEL
+# FONDO DE RIESGOS LABORALES» y el segundo, los «RÉGIMENES DEL SISTEMA GENERAL
+# DE PENSIONES». El revisor solo podía decir «no verificable». Con el título
+# oficial le dice al auditor de qué trata el artículo, para que lo compruebe.
+#
+# Van en un campo APARTE («titulos_articulos»), nunca en «articulos»: un título
+# no es el texto del artículo. Puesto allá, el artículo pasaría por «cargado», se
+# le daría a la IA como texto literal y el revisor lo usaría para comparar citas.
+# Fuente: app/data/titulos_articulos_senado.json (Secretaría del Senado, basedoc,
+# consultado el 14-10-2026). El motor no juzga si la paráfrasis «trata de otra
+# cosa»: comparar una frase con un título da falsos positivos.
+def _cargar_titulos_de_los_articulos() -> None:
+    import json
+    from pathlib import Path
+
+    ruta = Path(__file__).resolve().parent.parent / "data" / "titulos_articulos_senado.json"
+    try:
+        datos = json.loads(ruta.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 — sin el archivo, el aviso sale como antes
+        return
+    for clave, norma_titulos in (datos.get("normas") or {}).items():
+        norma = LEYES.get(clave) or DECRETOS.get(clave)
+        if norma is None:
+            continue
+        norma["titulos_articulos"] = dict(norma_titulos.get("titulos") or {})
+        norma["titulos_articulos_fuente"] = (
+            f"Secretaría del Senado, {(norma_titulos.get('paginas') or [''])[0]} "
+            f"(consultada el {datos.get('consultado', '')})"
+        )
+
+
+_cargar_titulos_de_los_articulos()
+
+
+# ═══════════════════════════════════════════════════════════════════
 #  ÍNDICE UNIFICADO (para búsquedas)
 # ═══════════════════════════════════════════════════════════════════
 
@@ -3991,8 +4031,10 @@ def normas_relevantes_para_codigo(codigo_glosa: str) -> List[str]:
             "RESOLUCION 1995 DE 1999",
         ],
         "PE": ["LEY 1751 DE 2015", "SENTENCIA T-171 DE 2018", "RESOLUCION 1995 DE 1999"],
+        # 14-10-2026 (batería b5dd0fd1, H15): sin la Ley 100. El bloque literal le
+        # daba a toda glosa FA el art. 177 (la definición de EPS) y, si se quitaba
+        # ese, entraba el 178; ninguno viene al caso en una glosa de facturación.
         "FA": [
-            "LEY 100 DE 1993",
             "RESOLUCION 1995 DE 1999",
             "RESOLUCION 2284 DE 2023",
             "CODIGO DE COMERCIO - ARTICULO 871",

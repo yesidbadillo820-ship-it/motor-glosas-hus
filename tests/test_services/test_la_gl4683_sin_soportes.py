@@ -311,7 +311,9 @@ class TestLasReplicasQueAfirmanSoportes:
         "codigo, frase",
         [
             ("SO0101", "RECHAZAR SOPORTES QUE OBRAN EN EL EXPEDIENTE"),
-            ("CL0101", "LA HISTORIA CLÍNICA, CON EL VALOR PROBATORIO"),
+            # 14-10-2026 (batería b5dd0fd1, H14): la réplica ya no le atribuye a
+            # la Res. 1995 «el valor probatorio»; empieza distinto.
+            ("CL0101", "DOCUMENTA LA INDICACIÓN CLÍNICA"),
             ("FA0101", "LA HISTORIA CLÍNICA (RES. 1995/1999) ACREDITAN"),
             ("ME0101", "LA FÓRMULA MÉDICA EXPEDIDA POR EL MÉDICO TRATANTE"),
         ],
@@ -453,7 +455,7 @@ async def test_el_caso_1_de_la_prueba_avisa_que_falta_la_razon_clinica(monkeypat
     system, user = llamadas[0]
     assert ENCABEZADO in system
     # Sin soportes no se le ofrece la réplica de la historia clínica.
-    assert "LA HISTORIA CLÍNICA, CON EL VALOR PROBATORIO" not in user
+    assert "DOCUMENTA LA INDICACIÓN CLÍNICA" not in user  # (H14, 14-10-2026)
     assert any("no trae la razón clínica" in c for c in (resultado.correcciones or []))
 
 
