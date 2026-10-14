@@ -62,6 +62,23 @@ comando para forzar la actualización
 corrigieron las dos guías de SIIFA, que todavía mandaban a `cd C:\temp-notas`
 con `git pull`.
 
+**Socorro de enero a abril no bajó (14-10, tarde).** Desde
+`C:\motor-glosas\repo`, SIIFA no contestó ninguna consulta. Cada intento se
+quedaba un minuto esperando, y el bot siguió partiendo cada mes en pedazos de
+dos días: 53 períodos fallidos, horas de pantalla y 176 registros. **Se
+arregló el bot:** si SIIFA no contesta 6 consultas seguidas, para, guarda lo
+bajado y dice desde qué fecha repetir.
+
+**«¿Por qué salió tanto?»** El auditor vio en la hoja RESUMEN del informe de
+Socorro $3.487 millones en devoluciones de SANITAS. Eran 224 facturas por
+$102.142.747. SIIFA trae cada devolución en muchos renglones, cada uno con
+el valor de la factura entera (DHMB1105004 venía en 171), y el RESUMEN los
+sumaba todos. **Se arregló:** ahora cuenta cada devolución una vez, trae
+columna de facturas y una fila TOTAL, y aclara que es todo lo registrado, no
+solo lo del mes. Comprobado con el informe real de Socorro del 13-10: total
+$1.907.038.841 en 39.608 renglones y 12.678 facturas. Ese informe todavía
+está incompleto: le falta enero a abril.
+
 #### PENDIENTE
 - Hay unas 40 guías y avisos de uso de otros frentes (COOSALUD, ADRES,
   Dispensario, Mutual Ser…) que todavía dicen `desde C:\temp-notas`. Sólo
@@ -71,7 +88,10 @@ con `git pull`.
 - Averiguar qué pasó con `D:\USUARIO CARTERA\Documents\motor-glosas-hus`: se
   le dio al auditor un comando para buscarla en la Papelera.
 - **Socorro:** volver a bajar sólo de enero a abril (`--por-meses --desde
-  2026-01-01 --hasta 2026-04-30`) y juntarlo con el del 13-10.
+  2026-01-01 --hasta 2026-04-30`) y juntarlo con el del 13-10. El intento del
+  14-10 en la tarde no trajo casi nada, porque SIIFA no contestaba: hay que
+  repetirlo temprano en la mañana o en la noche, cuando el bot ya tenga el
+  arreglo (llega solo con el autodespliegue).
 - **Socorro:** cargar las 526 glosas con fecha 09-10-2026 ($29.881.076), que
   ya se pueden cargar y vencen el 30-10. Para armar el cargue hace falta
   `CARGAR_SOCORRO_785.xlsx` (hoja FECHA_FUTURA), que está en el PC del
@@ -101,3 +121,16 @@ con `git pull`.
   `docs/CARGUE_SIIFA_PASO_A_PASO.md` (paso 0): `cd C:\motor-glosas\repo` en
   vez de `cd C:\temp-notas` y `git pull`. Explican por qué y cómo ver si ya
   llegó un arreglo (`git -C C:\motor-glosas\repo log -1`).
+- `tools/siifa_reporte_seguimientos.py`:
+  - `_resumen()` y la hoja RESUMEN cuentan cada devolución una vez por
+    factura, con `valor_total()` de `siifa_novedades`. La hoja trae columna
+    «Facturas», fila TOTAL y una nota de qué abarca.
+  - `_bajar_rango()` lleva una racha de consultas caídas y lanza
+    `SiifaNoContesta` a las 6 seguidas (`SIN_RESPUESTA_SEGUIDAS`).
+    `_bajar_por_meses()` reemplaza los dos bucles de meses de `main()`: para,
+    anota el tramo que faltó y dice con qué `--desde` y `--hasta` repetir.
+- `tests/test_tools/test_siifa_reporte_seguimientos.py`: 5 pruebas nuevas.
+  Cuatro fallan con el código anterior. La quinta comprueba que un mes pesado
+  que sí sale en pedazos no haga parar el bot.
+- `tools/README_siifa.md`: qué hace el bot si SIIFA no contesta, y qué dice
+  la hoja RESUMEN.
