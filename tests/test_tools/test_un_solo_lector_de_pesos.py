@@ -59,9 +59,6 @@ _PERMITIDAS: dict[str, str] = {
     "tools/txt_a_excel.py::valor_celda": (
         "decide el tipo de celda de Excel; protege el texto de facturación"
     ),
-    "tools/responder_glosas_simed.py::leer_excel_respuestas": (
-        "lee la columna de respuesta, que es texto libre"
-    ),
     # ── Extracción desde texto libre: otro problema ──────────────────────
     # Estas no leen una celda: barren un PDF o un correo buscando cifras con
     # una expresión regular. Aplican la misma regla de los tres dígitos, pero

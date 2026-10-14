@@ -99,13 +99,32 @@ Bot Playwright que recorre las objeciones una por una en el portal SIMED:
    - Click en el lápiz → abre "Glosas Factura".
    - Para cada objeción 1..N del Excel:
      - Click en el ícono de la fila → abre modal "Respuesta Glosa Ips Web".
-     - Tab "Información Glosa": escribe Aceptado, deja NC vacío, escribe el
-       Detalle Respuesta sanitizado.
+     - Tab "Información Glosa": escribe el Aceptado **de una vez y lee lo
+       que quedó** (si no es el valor del Excel, no confirma la objeción),
+       deja vacío el campo NC del modal, escribe el Detalle Respuesta
+       sanitizado.
      - Tab "Soportes": sube el PDF de soporte + archivos del share.
-     - Click "Confirmar" del modal.
+     - Click "Confirmar" del modal. Si la objeción acepta valor, compara el
+       "Vl Aceptado" de la grilla con el Excel.
    - Click "Confirmar" del form principal.
    - Click botón verde (Enviar/Finalizar) → espera "Registro completado".
 3. Genera reporte CSV con estado por factura.
+
+**Facturas que aceptan valor (desde el 14-10-2026).** Hasta ese día el robot
+solo había subido aceptados en 0. El primer lote con aceptaciones mostró dos
+cosas:
+
+1. El robot tecleaba el valor dígito por dígito y el campo del portal, que le
+   pone los decimales apenas entra el primero, se tragaba el resto: 822.030
+   quedó en 82, y 1.072.489 y 115.365 quedaron en 1. Ya no: ver arriba.
+2. El portal no deja enviar una factura con valor aceptado sin su nota
+   crédito. Al botón verde contesta «El valor reportado por el CUV ante el
+   Ministerio de Salud 0.00, no corresponde al valor aceptado …». Esa nota
+   **no va en «Facturas Conciliadas»** (no aparece ahí): va en esta misma
+   pantalla «Glosas Factura», recuadro **«Nota Credito Rta Glosa»**, con su
+   botón **«Soportes NC»**. La carga `cargar_soportes_simed.py --pantalla
+   rta-glosa` (ver `CONTEXTO_DISPENSARIO_NOTAS.md`), después de que este robot
+   deja las objeciones con el aceptado exacto.
 
 Flags:
 
@@ -128,10 +147,18 @@ Flags:
 
 | Estado | Significado |
 |---|---|
-| OK | "X respondidas, Y omitidas" |
-| NO_PENDIENTE | "Factura no está en pendientes" (ya finalizada) |
-| MENSAJE: <texto> | el portal devolvió un mensaje informativo |
-| ERROR | excepción no clasificada |
+| OK | "Registro completado": enviada, con pantallazo de evidencia |
+| OK_SIN_DIALOGO | se pulsó el botón verde y el portal no mostró mensaje; revisar |
+| NO_PENDIENTE | "Factura no está en pendientes": ya estaba enviada |
+| SIN_PENDIENTES | todas sus objeciones ya estaban contestadas; **no** se pulsó el botón verde |
+| PENDIENTES: <texto> | el portal dice que quedan glosas sin contestar |
+| FALTA_NC: <texto> | acepta valor y el portal no ve la nota crédito: cargarla con `--pantalla rta-glosa` |
+| NC_NO_CUADRA: <texto> | hay nota, pero su valor no es el aceptado de la factura |
+| VALOR_ERRADO | una objeción quedó guardada con otro aceptado; no se envió. Corregir a mano o con `--rehacer` |
+| PILOTO_PARCIAL | corrida con `--max-obj`: no se envía |
+| SIN_SOPORTES | se pidieron soportes y la factura no tiene |
+| MENSAJE: <texto> | otro mensaje del portal, tal cual |
+| ERROR | excepción no clasificada (ver `debug_screenshots\`) |
 
 ## 6) Reglas críticas
 

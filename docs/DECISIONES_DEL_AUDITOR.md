@@ -1108,8 +1108,15 @@ fue precisando. Lo propio de cada entidad está en su frente.
      `--solo <NE> --con-cabeza`.
 
   La `--lista` lleva solo las notas aprobadas, y solo las del acta. Nunca se usa
-  `--todas` si hay notas rechazadas en la carpeta. → *Sin preguntar:* seguir ese
-  orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
+  `--todas` si hay notas rechazadas en la carpeta.
+
+  **Nota de aceptación de un trámite de objeción (no de acta):** no aparece en
+  «Facturas Conciliadas». Va en la misma pantalla de la respuesta («Glosas
+  Factura»), en «Nota Credito Rta Glosa» con «Soportes NC», después de dejar
+  el valor aceptado exacto en cada objeción. Lo mostró Yesid el 14-10-2026 con
+  el pantallazo de la HUS557907: «EN ESA MISMA PARTE ES DONDE SE CARGARIAN
+  ESTAS NOTAS CON LOS SOPORTES». El robot lo hace con `--pantalla rta-glosa`.
+  → *Sin preguntar:* seguir ese orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
   `docs/CONTEXTO_DISPENSARIO_NOTAS.md:45-66` y `:196-206`)*
 - **DS-24 · Rechazos del CUV.**
   - RVG01 por «Execution Timeout Expired», y TOT003: son fallas del validador.

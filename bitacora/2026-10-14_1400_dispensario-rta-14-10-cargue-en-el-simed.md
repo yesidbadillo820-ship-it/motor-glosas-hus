@@ -24,42 +24,99 @@ lote va en este archivo y viaja con el siguiente cambio de código.
 Si eso vale para todos los lotes que lleguen ya confirmados en el DGH, no lo
 dijo él: lo propuso Claude y quedó como pregunta en P-59.
 
-**El robot ya lee el mensaje completo del portal** (PR #958, fusionado). En
-el piloto de la HUS555832 solo había leído el título «Información».
+**Cómo salió el cargue (corrido por Yesid entre las 13:46 y las 14:07).**
+Ojo: corrió con el robot de antes del arreglo del mensaje (#958): ese PR se
+fusionó a las 13:45 y el PC todavía no lo había bajado. Por eso dos facturas
+buenas salieron como «MENSAJE: Información».
+- **20 de 22 facturas quedaron enviadas:**
+  - 18 con «OK» y su pantallazo en `evidencias_glosa\`;
+  - la 555832 (el piloto) y la 557404 (las 7 objeciones con la factura de
+    compra adjunta) quedaron NO_PENDIENTE en la pasada masiva, o sea ya
+    enviadas. Esas dos no tienen pantallazo del robot: para el GI hay que
+    capturarlo a mano en el SIMED (DS-19);
+  - entre ellas van las dos CL médicas de la 556930 y la 557618.
+- **Las 2 facturas con aceptación NO quedaron enviadas:**
+  - el robot escribió mal el valor aceptado: 822.030 quedó en 82 y
+    1.072.489 quedó en 1 (HUS557907), y 115.365 quedó en 1 (HUS552402).
+    Tecleaba dígito por dígito y el campo del portal, que pone los decimales
+    apenas entra el primero, se tragó el resto. Lo vio Yesid: «TOMO LAS
+    DECIMAS»;
+  - el botón verde contestó «El valor reportado por el CUV ante el
+    Ministerio de Salud 0.00, no corresponde al valor aceptado 1.00» (y 83.00
+    en la 557907): el portal exige la nota crédito antes de enviar.
+- **Las 2 notas:** el robot las buscó en «Facturas Conciliadas» y el portal
+  dijo «No se encontraron registros». Yesid mostró dónde van: en la misma
+  pantalla de la respuesta, «Nota Credito Rta Glosa» con «Soportes NC» —
+  «EN ESA MISMA PARTE ES DONDE SE CARGARIAN ESTAS NOTAS CON LOS SOPORTES».
+  Quedó en DS-23 del registro.
+- El orden de la grilla de la 557907 quedó confirmado con su pantallazo:
+  #1 = $822.030 y #2 = $1.072.489, como en el Excel.
+- En la 557907 y la 557955 el portal tardó en cerrar algunas ventanas de
+  objeción; el reintento lo resolvió en la 557955. En la 557907 no se sabe si
+  fue por el valor mal escrito: los pantallazos quedaron en el PC, en
+  `C:\motor-glosas\repo\debug_screenshots\` (13:48 a 14:02).
+
+**Lo que se arregló en los robots** (en el PR de este cambio):
+- `responder_glosas_simed.py` escribe el valor aceptado de una vez, lee lo
+  que quedó en el campo y, si no es el del Excel, no confirma la objeción.
+  Después de confirmar, si la objeción acepta valor, lo compara con la
+  grilla; si quedó otro, la factura no se envía (VALOR_ERRADO). El mensaje
+  del CUV ahora sale como FALTA_NC (o NC_NO_CUADRA si hay nota y no cuadra).
+  Y un valor aceptado que no se entiende en el Excel detiene el cargue: antes
+  «1.072.489» escrito como texto se leía 0 sin avisar.
+- `cargar_soportes_simed.py` tiene `--pantalla rta-glosa`: carga la nota en
+  «Nota Credito Rta Glosa». Antes de tocarla compara «Valor Aceptado Resp.
+  Glosa» con el valor de la nota (del XML) y, si no son iguales, para sin
+  tocar nada (ACEPTADO_NO_CUADRA). Además, si al final el portal dice
+  «pendiente», ya no lo cuenta como enviado.
+- **Lo que está probado y lo que no.** Las dos cosas se probaron en un
+  Chromium de verdad con páginas armadas: un campo que se traga los dígitos
+  como el del SIMED (el método viejo falla y el nuevo deja 822.030, 1.072.489
+  y 115.365 completos) y el recuadro «Nota Credito Rta Glosa» del pantallazo.
+  **Contra el SIMED real todavía no se han corrido.** El modo `rta-glosa` se
+  armó sin el código de esa pantalla, solo con el pantallazo.
 
 #### PENDIENTE
 
-- **Terminar el cargue, en este orden**, y anotar aquí lo que imprima cada
-  paso:
-  1. Confirmar el piloto de la HUS555832 (`--solo HUS0000555832
-     --sin-soportes`). NO_PENDIENTE = quedó enviada; SIN_PENDIENTES con «1 ya
-     contestadas» = falta el botón verde.
-  2. HUS0000552402 con `--con-cabeza`. Si el portal exige la nota crédito
-     para poder enviar, parar y avisar.
-  3. HUS0000557907, revisando antes en la grilla que la #1 sea la de $822.030
-     (cuidado intermedio) y la #2 la de $1.072.489 (cuidado intensivo).
-  4. HUS0000557404 con `--soportes-glosa`, con la factura de compra en
-     `SOPORTES\HUS557404.pdf` (un solo PDF).
-  5. Todas las demás con `--todas --sin-soportes`, y la segunda pasada.
-  6. Las 2 notas con `cargar_soportes_simed.py`, una por una (`--solo 336292`
-     y luego `--solo 336132`), revisando antes si las facturas aparecen en
-     «Facturas Conciliadas».
-- **Canal de la nota.** Es la primera nota crédito que sale de un trámite de
-  objeción y no de un acta. Si las facturas no aparecen en «Facturas
-  Conciliadas», preguntarle al gestor del Dispensario por dónde la recibe.
-- **557404, «SUTURAS MENISCALES» ($5.369.500):** confirmar con el cirujano que
-  es el anclaje Corkscrew; la factura de compra que se adjunte tiene que ser
-  la de ese anclaje.
+- **Terminar la HUS557907 y la HUS552402.** En cada una hay que corregir el
+  valor aceptado (557907: #1 = 822.030 y #2 = 1.072.489; 552402: #1 =
+  115.365), cargar la nota en «Nota Credito Rta Glosa» (336132 y 336292) con
+  sus 3 archivos en «Soportes NC», Confirmar y pulsar el botón verde. Se
+  puede a mano ya, o con los robots arreglados cuando se fusionen (piloto de
+  una).
+- **Pantallazos del GI** de la 555832 y la 557404 (NO_PENDIENTE: el robot no
+  los tomó).
+- **Piloto real de los robots arreglados** con la próxima factura que acepte
+  valor, si estas dos se terminan a mano.
+- **Si el modal de la 557907 no cerraba por otra causa:** mirar los
+  pantallazos `*_modal_no_cierra.png` del PC.
+- **La 557404, «SUTURAS MENISCALES» ($5.369.500):** confirmar con el cirujano
+  que es el anclaje Corkscrew de la factura de compra adjunta.
 - **La clave del SIMED sigue sin cambiarse** (DS-17).
 
 #### LO QUE SIGUE
 
-El paso 1: que Yesid pegue lo que imprime el robot con la HUS555832.
+Que Yesid termine la 557907 y la 552402 (a mano, o con el robot como piloto)
+y pegue el resultado.
 
 #### CHANGELOG
 
-- `docs/DECISIONES_DEL_AUDITOR.md`: DS-27 (lo que decidió Yesid el 14-10 para
-  este lote) y P-59 (si vale para los lotes siguientes; lo propuso Claude).
-- Sin cambios de código en este archivo. El arreglo del robot del SIMED
-  (`leer_mensaje_portal` en `tools/responder_glosas_simed.py`, con 5 pruebas en
-  `tests/test_tools/test_simed_mensaje_portal.py`) ya entró con el PR #958.
+- `tools/responder_glosas_simed.py`: `escribir_valor_aceptado` (de una vez,
+  con lectura de comprobación y cuatro maneras de escribir),
+  `verificar_aceptado_guardado` / `aceptado_en_grilla` (estado VALOR_ERRADO),
+  `clasificar_mensaje_final` (FALTA_NC, NC_NO_CUADRA), y `leer_excel_respuestas`
+  con el lector único `_dinero.a_entero` (para con ValueError si el valor es
+  ilegible o negativo).
+- `tools/cargar_soportes_simed.py`: `--pantalla conciliadas|rta-glosa`
+  (`PANTALLAS`, `campo_nota_de`, `comprobar_valor_aceptado`, `valor_nota_xml`,
+  ACEPTADO_NO_CUADRA); «pendiente» en el mensaje final = RECHAZADA; se puede
+  importar sin playwright.
+- Pruebas: `tests/test_tools/test_simed_valor_aceptado.py` y
+  `tests/test_tools/test_simed_nota_rta_glosa.py` (con Chromium real si está;
+  si no, se saltan), y las fixtures `navegador_real` / `pagina_real` en
+  `tests/test_tools/conftest.py`. Se quitó de `test_un_solo_lector_de_pesos.py`
+  la excepción de `leer_excel_respuestas`, que ya usa el lector único.
+- Guías: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md` (tabla de estados al día y
+  facturas que aceptan valor) y `docs/CONTEXTO_DISPENSARIO_NOTAS.md` (notas
+  de aceptación). Registro: DS-23, DS-27 y P-59 en
+  `docs/DECISIONES_DEL_AUDITOR.md`.

@@ -177,6 +177,39 @@ Flags:
 - `--todas`: procesa todas las carpetas encontradas.
 - `--con-cabeza`: browser visible (default headless).
 - `--reporte <csv>`: salida.
+- `--pantalla conciliadas|rta-glosa`: dónde va la nota (por defecto
+  `conciliadas`, la de siempre). Ver abajo.
+
+### Notas de aceptación de un trámite de objeción (`--pantalla rta-glosa`)
+
+Las notas de las **actas** de conciliación van en «Facturas Conciliadas».
+Las notas de **aceptación** que salen de un trámite de objeción (la médica o
+el auditor aceptan una glosa, como en el lote DISPENSARIO_RTA_14102026) **no
+aparecen ahí**: el 14-10-2026 el robot las buscó y el portal dijo «No se
+encontraron registros». Yesid mostró dónde van: «EN ESA MISMA PARTE ES DONDE
+SE CARGARIAN ESTAS NOTAS CON LOS SOPORTES», es decir, en «Respuesta Glosa
+Rad. WEB» → lápiz → «Glosas Factura», recuadro **«Nota Credito Rta Glosa»**,
+con su botón **«Soportes NC»**.
+
+El orden es:
+
+1. Responder las objeciones con `responder_glosas_simed.py`, con el valor
+   aceptado exacto de cada una. El botón verde contestará que falta la nota:
+   el reporte lo deja como `FALTA_NC`.
+2. Cargar la nota en esa pantalla (piloto de una, con la cabeza):
+
+       py tools\cargar_soportes_simed.py --destino "$d\NOTAS" --solo 336292 ^
+           --pantalla rta-glosa --con-cabeza --reporte "$d\rep_nc_336292.csv"
+
+   Antes de escribir la nota, el robot compara «Valor Aceptado Resp. Glosa»
+   del portal con el valor de la nota (del XML). Si no son iguales, para con
+   `ACEPTADO_NO_CUADRA` sin tocar nada: hay que corregir antes las
+   respuestas. Después hace las mismas 3 pasadas de siempre.
+
+Ojo: este modo se armó sin el código de esa pantalla, solo con el pantallazo.
+Si en el piloto no halla el campo, deja en `debug_screenshots\` el
+pantallazo y la lista de campos visibles (`*_campos_nota_rta_glosa.txt`), que
+es lo que se necesita para ajustarlo.
 
 ### Estados posibles del cargue
 
@@ -187,7 +220,8 @@ Flags:
 | FALTAN_ARCHIVOS | falta PDF, XML o JSON en la carpeta |
 | NO_EN_GRILLA | el filtro no devolvió la factura (ya procesada o no existe) |
 | AMBIGUO | filtro devolvió >1 fila |
-| RECHAZADA: <motivo> | el portal rechazó la NC (típico: "no corresponde con el CUV") |
+| RECHAZADA: <motivo> | el portal rechazó la NC (típico: "no corresponde con el CUV"). Desde el 14-10-2026 también si el mensaje del botón verde dice "pendiente": la factura no quedó enviada |
+| ACEPTADO_NO_CUADRA | (`rta-glosa`) el aceptado del portal no es el valor de la nota; no se tocó nada |
 | TIMEOUT | algún paso superó el límite |
 | ERROR | excepción no clasificada (ver debug_screenshots\) |
 
@@ -198,9 +232,11 @@ Flags:
 - El bot escribe la NC con `page.keyboard.type()` (NO `fill()`) porque
   GeneXus valida la NC contra el CUV mediante eventos `keyup` reales.
 - El modal "Mensajes" del portal con texto **"pendiente por cargar soportes
-  obligatorios correspondientes a la NC. CUV, NC, XML,"** es INFORMATIVO,
-  no error — el bot lo cierra automáticamente con Confirmar (fix del commit
-  `1c590b4`).
+  obligatorios correspondientes a la NC. CUV, NC, XML,"** es INFORMATIVO
+  cuando sale al escribir la NC (antes de subir los soportes) — el bot lo
+  cierra automáticamente con Confirmar (fix del commit `1c590b4`). Si sale
+  **después del botón verde**, la factura NO quedó enviada: el reporte dice
+  RECHAZADA.
 - **Validar CUV ANTES de cargar.** Si `ResultState:false`, el portal acepta
   el upload pero la NC queda inválida. Hay que esperar a que SISTEMAS arregle
   el RIPS y MinSalud emita un nuevo CUV con `ResultState:true`.
