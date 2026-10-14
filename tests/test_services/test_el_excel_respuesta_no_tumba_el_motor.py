@@ -439,3 +439,153 @@ def test_el_correo_arma_el_excel_fuera_del_motor(monkeypatch):
         )
     )
     assert "generar_excel_con_respuestas" in en_hilo
+
+
+# ── Lo que encontró la revisión en contra (14-10-2026) ─────────────────────
+
+
+def _xml_de(contenido: bytes, hoja: str) -> str:
+    return _partes(contenido)[_ruta_de_la_hoja(contenido, hoja)].decode("utf-8")
+
+
+def test_un_rango_de_columnas_que_cubre_las_nuevas_se_parte(monkeypatch):
+    """Excel escribe min="3" max="16384" cuando se cambia toda la hoja: la
+    columna RESPUESTA IA no puede heredar ese ancho ni quedar oculta."""
+    _sin_openpyxl(monkeypatch)
+
+    def _rango(xml: str) -> str:
+        xml = re.sub(r"<cols>.*?</cols>", "", xml, flags=re.S)
+        return xml.replace(
+            "<sheetData>",
+            '<cols><col min="1" max="2" width="20" customWidth="1"/>'
+            '<col min="3" max="16384" width="11.42578125" style="0" hidden="1"/></cols><sheetData>',
+        )
+
+    original = _rehacer(_libro(filas_dgh=5), "INICIAL", _rango)
+    salida = generar_excel_con_respuestas(original, _respuestas())
+    cols = re.findall(r"<col [^>]*/>", _xml_de(salida, "INICIAL"))
+    rangos = [
+        (int(re.search(r'min="(\d+)"', c).group(1)), int(re.search(r'max="(\d+)"', c).group(1)), c)
+        for c in cols
+    ]
+    assert [r[:2] for r in rangos] == [
+        (1, 2),
+        (3, 7),
+        (8, 8),
+        (9, 9),
+        (10, 10),
+        (11, 11),
+        (12, 16384),
+    ]
+    nuevas = {a: c for a, _b, c in rangos if a in (8, 9, 10, 11)}
+    assert 'width="80"' in nuevas[8] and "hidden" not in nuevas[8]
+    assert 'hidden="1"' in dict((a, c) for a, _b, c in rangos)[12]
+    ws = load_workbook(BytesIO(salida))["INICIAL"]
+    assert ws.column_dimensions["H"].width == 80
+
+
+def test_dos_cols_en_la_misma_hoja_cae_al_camino_de_antes():
+    def _dos(xml: str) -> str:
+        xml = re.sub(r"<cols>.*?</cols>", "", xml, flags=re.S)
+        return xml.replace(
+            "<sheetData>",
+            '<cols><col min="1" max="2" width="20" customWidth="1"/></cols>'
+            '<cols><col min="8" max="9" width="5" customWidth="1"/></cols><sheetData>',
+        )
+
+    original = _rehacer(_libro(filas_dgh=5), "INICIAL", _dos)
+    with pytest.raises(rer._NoSeAnotaEnSitio):
+        rer._anotar_en_sitio(original, _respuestas(), None)
+
+
+def test_un_hipervinculo_en_celda_vacia_corre_las_columnas_nuevas(monkeypatch):
+    _sin_openpyxl(monkeypatch)
+
+    def _con_link(xml: str) -> str:
+        return xml.replace(
+            "</sheetData>",
+            '</sheetData><hyperlinks><hyperlink ref="H3" display="portal"/></hyperlinks>',
+        )
+
+    original = _rehacer(_libro(filas_dgh=5), "INICIAL", _con_link)
+    salida = generar_excel_con_respuestas(original, _respuestas())
+    ws = load_workbook(BytesIO(salida))["INICIAL"]
+    assert ws.cell(2, 9).value == "RESPUESTA IA"  # una más a la derecha que sin el vínculo
+
+
+def test_una_nota_en_celda_vacia_corre_las_columnas_nuevas(monkeypatch):
+    from openpyxl.comments import Comment
+
+    _sin_openpyxl(monkeypatch)
+    wb = load_workbook(BytesIO(_libro(filas_dgh=5)))
+    wb["INICIAL"]["I3"].comment = Comment("revisar con cartera", "recepción")
+    out = BytesIO()
+    wb.save(out)
+    salida = generar_excel_con_respuestas(out.getvalue(), _respuestas())
+    ws = load_workbook(BytesIO(salida))["INICIAL"]
+    assert ws.cell(2, 10).value == "RESPUESTA IA"
+    assert ws["I3"].comment is not None and ws["I3"].value is None
+
+
+def test_un_renglon_con_extlst_lleva_las_celdas_antes(monkeypatch):
+    _sin_openpyxl(monkeypatch)
+
+    def _ext(xml: str) -> str:
+        return re.sub(
+            r'(<row r="3"[^>]*>)(.*?)</row>',
+            r'\1\2<extLst><ext uri="{X}"/></extLst></row>',
+            xml,
+            count=1,
+            flags=re.S,
+        )
+
+    original = _rehacer(_libro(filas_dgh=5), "INICIAL", _ext)
+    salida = generar_excel_con_respuestas(original, _respuestas())
+    fila = re.search(r'<row r="3"[^>]*>(.*?)</row>', _xml_de(salida, "INICIAL"), re.S).group(1)
+    assert fila.index("<extLst>") > fila.rindex("<c ")
+
+
+def test_un_texto_con_forma_de_clave_de_caracter_sale_tal_cual():
+    resp = _respuestas()
+    resp[("HUS0000000001", "100001")]["dictamen"] = "SE ANEXA _x000D_ COMO TEXTO"
+    salida = rer._anotar_en_sitio(_libro(filas_dgh=5), resp, None)
+    assert "SE ANEXA _x005F_x000D_ COMO TEXTO" in _xml_de(salida, "INICIAL")
+
+
+def test_el_recorte_cuenta_como_excel_los_emojis():
+    texto = "🙂" * 20000  # 40.000 unidades UTF-16 para Excel
+    recortado = rer._truncar_para_celda(texto)
+    assert len(recortado.encode("utf-16-le")) // 2 <= 32000
+    assert recortado.endswith("[... TRUNCADO — VER DICTAMEN COMPLETO EN LA APP]")
+    corto = "Á" * 31999
+    assert rer._truncar_para_celda(corto) == corto
+
+
+def test_el_camino_de_antes_no_se_cae_con_una_hoja_de_grafico():
+    from openpyxl.chart import BarChart, Reference
+
+    wb = load_workbook(BytesIO(_libro(filas_dgh=5)))
+    cs = wb.create_chartsheet("GRAFICO")
+    grafico = BarChart()
+    grafico.add_data(Reference(wb["i"], min_col=5, min_row=1, max_row=5), titles_from_data=True)
+    cs.add_chart(grafico)
+    out = BytesIO()
+    wb.save(out)
+    for anotar in (rer._anotar_en_sitio, rer._anotar_con_openpyxl):
+        salida = anotar(out.getvalue(), _respuestas(), None)
+        assert _celdas(salida, "INICIAL")[2][-3:] == ["RESPONDIDA", 11, "ana@hus.gov.co"]
+
+
+def test_no_se_pasa_de_la_ultima_columna_de_excel():
+    def _al_final(xml: str) -> str:
+        return re.sub(
+            r'(<row r="3"[^>]*>)(.*?)</row>',
+            r'\1\2<c r="XFA3" s="0"/></row>',
+            xml,
+            count=1,
+            flags=re.S,
+        )
+
+    original = _rehacer(_libro(filas_dgh=5), "INICIAL", _al_final)
+    with pytest.raises(rer._NoSeAnotaEnSitio):
+        rer._anotar_en_sitio(original, _respuestas(), None)

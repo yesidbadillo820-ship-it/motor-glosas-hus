@@ -79,9 +79,15 @@ def _truncar_para_celda(texto: str, max_chars: int = 32000) -> str:
     dictamen es más largo, lo cortamos avisando con sufijo."""
     if not texto:
         return ""
-    if len(texto) <= max_chars:
+    # Excel cuenta en unidades UTF-16: un emoji vale dos (14-10-2026).
+    if len(texto.encode("utf-16-le")) // 2 <= max_chars:
         return texto
-    return texto[: max_chars - 60] + "\n\n[... TRUNCADO — VER DICTAMEN COMPLETO EN LA APP]"
+    limite, usadas, corte = max_chars - 60, 0, 0
+    for corte, ch in enumerate(texto):
+        usadas += 2 if ord(ch) > 0xFFFF else 1
+        if usadas > limite:
+            break
+    return texto[:corte] + "\n\n[... TRUNCADO — VER DICTAMEN COMPLETO EN LA APP]"
 
 
 def _color_por_estado(estado: str) -> Optional[PatternFill]:
@@ -213,6 +219,8 @@ def _anotar_con_openpyxl(
 
     for nombre_hoja in wb.sheetnames:
         ws = wb[nombre_hoja]
+        if not hasattr(ws, "iter_rows"):
+            continue  # hoja de gráfico
         # Localizar encabezados RECEPCION en esta hoja. Ventana de 20
         # filas, igual que el parser de importación: los export reales
         # del DGH traen fila título + filas de banner antes del header
@@ -357,6 +365,7 @@ _TIPO_LIBRO_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.
 
 # Lo que XML no admite dentro de un texto (openpyxl lo rechaza con
 # IllegalCharacterError): controles, mitades de pares sustitutos y U+FFFE/F.
+_CLAVE_DE_CARACTER = re.compile(r"_(x[0-9A-Fa-f]{4}_)")
 _NO_CABE_EN_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff￾￿]")
 
 _FUENTE = '<{p}name val="Calibri"/><{p}family val="2"/>'
@@ -518,6 +527,10 @@ def _celda_texto(p: str, ref: str, estilo: int, texto) -> str:
     texto = _NO_CABE_EN_XML.sub("", str(texto) if texto not in (None, "") else "")
     if not texto:
         return f'<{p}c r="{ref}" s="{estilo}"/>'
+    # En un .xlsx, «_x000D_» dentro de un texto es un carácter escrito en
+    # clave (aquí, un salto de línea). Si el dictamen trae eso tal cual, se
+    # protege el guion bajo («_x005F_») para que Excel lo muestre como está.
+    texto = _CLAVE_DE_CARACTER.sub(r"_x005F_\1", texto)
     return (
         f'<{p}c r="{ref}" s="{estilo}" t="inlineStr"><{p}is>'
         f'<{p}t xml:space="preserve">{escape(texto)}</{p}t></{p}is></{p}c>'
@@ -626,32 +639,83 @@ def _estilos_nuevos(xml: str, para_resaltar: set[int]) -> tuple[str, dict, dict[
     return xml, estilo, resaltado
 
 
-def _ultima_columna(sheet_data: str, xml: str, p: str) -> int:
+_RE_REF = re.compile(r'\sr="([A-Z]{1,3})(\d+)"')
+_RE_ESTILO = re.compile(r'\ss="(\d+)"')
+_MAX_COLUMNAS_EXCEL = 16384
+
+
+def _aperturas_de_celda(texto: str, p: str):
+    """Las etiquetas de apertura de cada celda (<c …> o <c …/>)."""
+    return re.finditer(rf"<{p}c\b[^>]*>", texto)
+
+
+def _ultima_columna(sheet_data: str, xml: str, p: str, extra: set[int]) -> int:
     """La última columna con algo, como la cuenta openpyxl (max_column):
-    celdas y celdas combinadas."""
-    refs = re.findall(rf'<{p}c\b[^>]*?\br="([A-Z]{{1,3}})\d+"', sheet_data)
-    if len(refs) != len(re.findall(rf"<{p}c\b", sheet_data)):
-        raise _NoSeAnotaEnSitio("hay celdas sin referencia (r=…)")
-    columnas = {column_index_from_string(c) for c in set(refs)}
-    for _ini, fin in re.findall(rf'<{p}mergeCell\b[^>]*\bref="([A-Z]+\d+):([A-Z]+)\d+"', xml):
+    celdas, celdas combinadas, hipervínculos y notas (openpyxl crea la
+    celda de una nota o un hipervínculo aunque esté vacía)."""
+    columnas: set[int] = set(extra)
+    for m in _aperturas_de_celda(sheet_data, p):
+        r = _RE_REF.search(m.group(0))
+        if not r:
+            raise _NoSeAnotaEnSitio("hay celdas sin referencia (r=…)")
+        columnas.add(column_index_from_string(r.group(1)))
+    for fin in re.findall(rf'<{p}mergeCell\b[^>]*\bref="[A-Z]+\d+:([A-Z]+)\d+"', xml):
         columnas.add(column_index_from_string(fin))
+    for ini, fin in re.findall(rf'<{p}hyperlink\b[^>]*\bref="([A-Z]+)\d+(?::([A-Z]+)\d+)?"', xml):
+        columnas.add(column_index_from_string(fin or ini))
     return max(columnas) if columnas else 1
 
 
-def _estilo_de_la_celda(fila_xml: str, p: str, ref: str) -> int:
-    m = re.search(rf'<{p}c\b[^>]*?\br="{ref}"[^>]*?/?>', fila_xml)
-    if not m:
-        return -1
-    s = re.search(r'\ss="(\d+)"', m.group(0))
-    return int(s.group(1)) if s else 0
+def _estilos_de_las_celdas(sheet_data: str, p: str) -> dict[str, int]:
+    """{referencia: estilo} de todas las celdas de la hoja, en una pasada."""
+    estilos: dict[str, int] = {}
+    for m in _aperturas_de_celda(sheet_data, p):
+        r = _RE_REF.search(m.group(0))
+        if r:
+            s_ = _RE_ESTILO.search(m.group(0))
+            estilos[r.group(1) + r.group(2)] = int(s_.group(1)) if s_ else 0
+    return estilos
+
+
+def _columnas_de_las_notas(zin: zipfile.ZipFile, ruta_hoja: str) -> set[int]:
+    """Columnas donde la hoja tiene notas o comentarios (viven en otro XML)."""
+    rels = posixpath.join(
+        posixpath.dirname(ruta_hoja), "_rels", posixpath.basename(ruta_hoja) + ".rels"
+    )
+    if rels not in zin.namelist():
+        return set()
+    columnas: set[int] = set()
+    for rel in ET.fromstring(zin.read(rels)).iter(f"{{{_NS_REL_PAQUETE}}}Relationship"):
+        tipo = rel.get("Type", "")
+        if not (tipo.endswith("/comments") or tipo.endswith("/threadedComment")):
+            continue
+        destino = rel.get("Target", "")
+        destino = (
+            destino.lstrip("/")
+            if destino.startswith("/")
+            else posixpath.normpath(posixpath.join(posixpath.dirname(ruta_hoja), destino))
+        )
+        if destino in zin.namelist():
+            texto = zin.read(destino).decode("utf-8", "replace")
+            columnas |= {
+                column_index_from_string(c) for c in re.findall(r'\sref="([A-Z]{1,3})\d+"', texto)
+            }
+    return columnas
 
 
 def _con_anchos(xml: str, p: str, anchos: dict[int, float]) -> str:
-    """Los anchos de las columnas nuevas, sin pisar los que ya define el archivo."""
+    """Los anchos de las columnas nuevas.
+
+    Si el archivo ya trae un rango que las cubre (Excel escribe
+    min="3" max="16384" cuando se selecciona toda la hoja y se cambia algo),
+    el rango se parte: lo de antes y lo de después conservan lo suyo, y la
+    columna nueva lleva su ancho, sin quedar oculta."""
+    if len(re.findall(rf"<{p}cols\b", xml)) > 1:
+        raise _NoSeAnotaEnSitio("la hoja trae más de un <cols>")
     m = re.search(rf"<{p}cols\b[^>]*>(.*?)</{p}cols>", xml, re.S)
     if m is None and re.search(rf"<{p}cols\b", xml):
         raise _NoSeAnotaEnSitio("<cols> vacío")
-    actuales = []
+    actuales: list[tuple[int, int, str]] = []
     if m:
         piezas = re.findall(rf"<{p}col\b[^>]*?(?:/>|>.*?</{p}col>)", m.group(1), re.S)
         if re.sub(rf"<{p}col\b[^>]*?(?:/>|>.*?</{p}col>)", "", m.group(1), flags=re.S).strip():
@@ -659,17 +723,28 @@ def _con_anchos(xml: str, p: str, anchos: dict[int, float]) -> str:
         for pieza in piezas:
             mi = re.search(r'\smin="(\d+)"', pieza)
             ma = re.search(r'\smax="(\d+)"', pieza)
-            if not mi or not ma:
-                raise _NoSeAnotaEnSitio("<col> sin min o max")
+            if not mi or not ma or not pieza.endswith("/>"):
+                raise _NoSeAnotaEnSitio("<col> que no se sabe partir")
             actuales.append((int(mi.group(1)), int(ma.group(1)), pieza))
-    nuevas = [
-        (c, c, f'<{p}col min="{c}" max="{c}" width="{w}" customWidth="1"/>')
-        for c, w in sorted(anchos.items())
-        if not any(a <= c <= b for a, b, _ in actuales)
-    ]
-    if not nuevas:
-        return xml
-    todas = "".join(pieza for *_, pieza in sorted(actuales + nuevas, key=lambda t: t[0]))
+    for c, ancho in sorted(anchos.items()):
+        nueva = f'<{p}col min="{c}" max="{c}" width="{ancho}" customWidth="1"/>'
+        cubre = next((t for t in actuales if t[0] <= c <= t[1]), None)
+        if cubre:
+            a, b, pieza = cubre
+            actuales.remove(cubre)
+            estilo = re.search(r'\sstyle="\d+"', pieza)
+            if estilo:
+                nueva = nueva[:-2] + estilo.group(0) + "/>"
+            if a < c:
+                actuales.append(
+                    (a, c - 1, _con_atributos(pieza, {"min": str(a), "max": str(c - 1)}))
+                )
+            if c < b:
+                actuales.append(
+                    (c + 1, b, _con_atributos(pieza, {"min": str(c + 1), "max": str(b)}))
+                )
+        actuales.append((c, c, nueva))
+    todas = "".join(pieza for *_, pieza in sorted(actuales, key=lambda t: t[0]))
     if m:
         return xml[: m.start(1)] + todas + xml[m.end(1) :]
     i = xml.find(f"<{p}sheetData")
@@ -685,6 +760,7 @@ def _anotar_hoja(
     respuestas_por_clave: dict[tuple[str, str], dict],
     primera_por_factura: dict[str, dict],
     gestor_norm: str,
+    columnas_de_notas: set[int],
 ) -> str:
     """El XML de una hoja de recepción con las cuatro columnas nuevas."""
     ini = xml.find(f"<{p}sheetData>")
@@ -694,8 +770,11 @@ def _anotar_hoja(
     ini += len(f"<{p}sheetData>")
     datos = xml[ini:fin]
 
-    col_existentes = _ultima_columna(datos, xml, p)
+    col_existentes = _ultima_columna(datos, xml, p, columnas_de_notas)
     cols = [col_existentes + i for i in range(1, 5)]
+    if cols[-1] > _MAX_COLUMNAS_EXCEL:
+        raise _NoSeAnotaEnSitio("no caben cuatro columnas más en la hoja")
+    estilos_celda = _estilos_de_las_celdas(datos, p)
     letras = [get_column_letter(c) for c in cols]
 
     idx = hoja["idx"]
@@ -759,18 +838,22 @@ def _anotar_hoja(
         vistas.add(num)
         contenido = m.group(3) or ""
         ref = resaltar.get(num)
-        if ref:
-            s = _estilo_de_la_celda(contenido, p, ref)
-            contenido = re.sub(
-                rf'<{p}c\b[^>]*?\br="{ref}"[^>]*?/?>',
-                lambda c: _con_atributos(c.group(0), {"s": str(resaltado[s])}),
-                contenido,
-                count=1,
-            )
+        if ref and ref in estilos_celda:
+            for c in _aperturas_de_celda(contenido, p):
+                r = _RE_REF.search(c.group(0))
+                if r and r.group(1) + r.group(2) == ref:
+                    etiqueta = _con_atributos(c.group(0), {"s": str(resaltado[estilos_celda[ref]])})
+                    contenido = contenido[: c.start()] + etiqueta + contenido[c.end() :]
+                    break
         # «spans» es solo una pista de qué columnas usa el renglón; con
         # columnas nuevas quedaría corta, y es opcional: se quita.
         atributos = re.sub(r'\sspans="[^"]*"', "", atributos)
-        return f"<{p}row{atributos}>{contenido}{nuevas.get(num, '')}</{p}row>"
+        # Las celdas van antes del <extLst> del renglón, si lo trae.
+        pos = contenido.find(f"<{p}extLst")
+        if pos < 0:
+            pos = len(contenido)
+        contenido = contenido[:pos] + nuevas.get(num, "") + contenido[pos:]
+        return f"<{p}row{atributos}>{contenido}</{p}row>"
 
     datos = re.sub(rf"<{p}row\b([^>]*?)(/>|>(.*?)</{p}row>)", _fila, datos, flags=re.S)
     if vistas != set(nuevas) | set(resaltar):
@@ -821,16 +904,14 @@ def _anotar_en_sitio(
             col_gestor_idx = hoja["idx"].get("gestor")
             if gestor_norm and col_gestor_idx is not None:
                 letra = get_column_letter(col_gestor_idx + 1)
+                estilos_celda = _estilos_de_las_celdas(xml, p)
                 for num, valores in hoja["filas"]:
                     if col_gestor_idx < len(valores) and _es_el_gestor(
                         valores[col_gestor_idx], gestor_norm
                     ):
-                        fila = re.search(
-                            rf'<{p}row\b[^>]*\sr="{num}"[^>]*>(.*?)</{p}row>', xml, re.S
-                        )
-                        s = _estilo_de_la_celda(fila.group(1), p, f"{letra}{num}") if fila else -1
-                        if s >= 0:
-                            para_resaltar.add(s)
+                        s_ = estilos_celda.get(f"{letra}{num}")
+                        if s_ is not None:
+                            para_resaltar.add(s_)
 
         xml_estilos, estilo, resaltado = _estilos_nuevos(
             _texto_xml(zin.read(ruta_estilos), ruta_estilos), para_resaltar
@@ -847,6 +928,7 @@ def _anotar_en_sitio(
                 respuestas_por_clave,
                 primera_por_factura,
                 gestor_norm,
+                _columnas_de_las_notas(zin, partes[hoja["nombre"]]),
             ).encode("utf-8")
         for ruta, datos in cambiados.items():
             ET.fromstring(datos)  # que lo que se escribió sea XML bien formado
