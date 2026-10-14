@@ -118,6 +118,26 @@ lo siguiente, y quedó corregido:
 - la pasada 2 de la nota decía «NC guardada» aunque el portal no hubiera
   vuelto a la grilla.
 
+**Tercer intento de la nota 336292 (15:18).** Sirvió para ver por dentro el
+modal «Cargar Soportes Rta IPS»:
+- Arriba están los archivos ya subidos, con su tipo, su fecha y «Activo».
+- Abajo, después de los botones «Agregar archivos… / Iniciar subida /
+  Cancelar subida», queda la cola, que solo muestra nombre y tamaño.
+- Lo agregado se queda en cola hasta que se pulsa «Iniciar subida». Al minuto
+  los tres seguían ahí, con 80,74 KB, 41,36 KB y 1,42 KB.
+
+El robot no logró pulsar «Iniciar subida». Además leyó mal la lista:
+esperaba cada archivo en un solo renglón, no reconoció el PDF y el XML ya
+«Activo» y los volvió a poner en cola. Puede haber quedado un PDF y un XML
+repetidos. Error de Claude, ya corregido: ahora lee la tabla de arriba y la
+cola por separado, y pulsa «Iniciar subida» de tres maneras distintas,
+diciendo cuál falló. La prueba usa el texto exacto que mostró el portal.
+
+Sigue sin saberse si esa ventana acepta el CUV (.json). En el primer
+intento, al Confirmar, subieron el PDF y el XML pero el CUV no. Se le pidió
+a Yesid una prueba de un minuto: agregar solo el CUV, pulsar «Iniciar
+subida» y mandar el pantallazo.
+
 #### PENDIENTE
 
 - **Terminar la HUS557907 y la HUS552402.** En cada una hay que corregir el

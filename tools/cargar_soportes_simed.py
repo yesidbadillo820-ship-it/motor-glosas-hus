@@ -800,19 +800,42 @@ def _texto_iframe(iframe) -> str:
         return ""
 
 
-def soportes_que_faltan(texto_lista: str, archivos: list[Path]) -> list[Path]:
-    """Los soportes que el portal todavía no tiene: los que no salen en una
-    fila «Activo» de la lista del modal.
+_RE_NOMBRE_ARCHIVO = re.compile(r"[\w.-]+\.(?:pdf|xml|json|zip|txt)\b", re.IGNORECASE)
 
-    La lista muestra también los archivos EN COLA (agregados y aún no subidos)
-    con el mismo nombre, así que ver el nombre no basta. Un archivo subido sale
-    con su tipo de documento, su fecha y «Activo» (pantallazo de la HUS552402,
-    14-10-2026: XML y PDF «Activo» y el CUV en ninguna parte).
+
+def _tramos_por_archivo(texto: str) -> list[tuple[str, str]]:
+    """[(nombre, lo que sigue hasta el próximo nombre)], con espacios normalizados."""
+    t = " ".join((texto or "").split())
+    nombres = list(_RE_NOMBRE_ARCHIVO.finditer(t))
+    tramos = []
+    for i, m in enumerate(nombres):
+        fin = nombres[i + 1].start() if i + 1 < len(nombres) else len(t)
+        tramos.append((m.group(0).upper(), t[m.end() : fin].upper()))
+    return tramos
+
+
+def _seccion_subidos(texto: str) -> str:
+    """Lo ya subido: la tabla de arriba, antes de «Agregar archivos… / Iniciar
+    subida». Lo de después de esos botones es la cola (nombre y tamaño)."""
+    m = re.search(r"agregar archivos", texto or "", re.IGNORECASE)
+    return (texto or "")[: m.start()] if m else (texto or "")
+
+
+def soportes_que_faltan(texto_lista: str, archivos: list[Path]) -> list[Path]:
+    """Los soportes que el portal todavía no tiene: los que no salen «Activo»
+    en la tabla de lo subido.
+
+    Lo que mostró el modal «Cargar Soportes Rta IPS» de la HUS552402
+    (14-10-2026, 15:19): «Nombre original Tipo de Documento Fecha Estado
+    XML_… Radicación de Factura 14/10/26 14:48 Activo NC_… … Activo Agregar
+    archivos... Iniciar subida Cancelar subida NC_… 80.74 KB XML_… 41.36 KB
+    CUV_… 1.42 KB». Arriba lo subido; después de los botones, la cola. Un
+    nombre en la cola no está subido.
     """
-    lineas = [ln.upper() for ln in (texto_lista or "").splitlines()]
+    tramos = _tramos_por_archivo(_seccion_subidos(texto_lista))
 
     def subido(a: Path) -> bool:
-        return any(a.stem.upper() in ln and "ACTIVO" in ln for ln in lineas)
+        return any(n.startswith(a.stem.upper()) and "ACTIVO" in resto for n, resto in tramos)
 
     return [a for a in archivos if not subido(a)]
 
@@ -822,29 +845,32 @@ _ERROR_EN_FILA = ("ERROR", "NO PERMITID", "NO SE PERMITE", "INVALID", "INVÁLID"
 
 def errores_de_subida(texto_lista: str, archivos: list[Path]) -> dict[str, str]:
     """Lo que la lista dice junto a un archivo que no subió (tipo no permitido…)."""
-    lineas = [ln.strip() for ln in (texto_lista or "").splitlines() if ln.strip()]
     errores: dict[str, str] = {}
-    for a in archivos:
-        for i, ln in enumerate(lineas):
-            if a.stem.upper() not in ln.upper():
-                continue
-            cerca = " ".join(lineas[i : i + 3])
-            if any(e in cerca.upper() for e in _ERROR_EN_FILA):
-                errores[a.name] = cerca[:200]
+    for nombre, resto in _tramos_por_archivo(texto_lista):
+        for a in archivos:
+            if nombre.startswith(a.stem.upper()) and any(e in resto for e in _ERROR_EN_FILA):
+                errores[a.name] = resto.strip()[:200]
     return errores
 
 
 def _iniciar_subida(iframe) -> bool:
-    """Pulsa «Iniciar subida» del modal si está a la vista (si el portal no
-    sube solo lo que se agrega, los archivos se quedan en cola)."""
-    try:
-        boton = iframe.locator("button:has-text('Iniciar subida'), button.start").first
-        if boton.count() and boton.is_visible() and boton.is_enabled():
+    """Pulsa «Iniciar subida»: en esta ventana lo agregado se queda en cola
+    hasta que se pulsa (15:19 del 14-10: los tres seguían en cola al minuto)."""
+    for sel in (
+        "button:has-text('Iniciar subida')",
+        "text=Iniciar subida",
+        ".fileupload-buttonbar .start",
+    ):
+        try:
+            boton = iframe.locator(sel).first
+            if not boton.count():
+                continue
             boton.click(timeout=3000)
             logger.info("  Click «Iniciar subida»")
             return True
-    except Exception:
-        pass
+        except Exception as e:
+            logger.info(f"  «Iniciar subida» ({sel}) no se dejó pulsar: {type(e).__name__}")
+    logger.warning("  No encontré un «Iniciar subida» que se dejara pulsar en el modal")
     return False
 
 
