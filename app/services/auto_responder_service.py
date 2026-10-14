@@ -207,9 +207,17 @@ async def procesar_glosa_id(glosa_id: int) -> dict:
         # están disponibles para que la IA los referencie.
         soportes_count = 0
         try:
-            from app.services.soportes_autodiscovery_service import get_indexer
+            from app.services.soportes_autodiscovery_service import (
+                get_indexer,
+                indice_caliente_sin_congelar,
+            )
 
             if g.factura:
+                # 14-10-2026 — con el índice frío, esta consulta lo reconstruía
+                # en el hilo del motor y la página se caía mientras el lote
+                # corría. Se calienta antes en un hilo aparte; las glosas del
+                # lote que lleguen a la vez esperan la misma reconstrucción.
+                await indice_caliente_sin_congelar()
                 soportes_count = len(get_indexer().lookup(g.factura) or [])
         except Exception as e:
             logger.debug(f"[auto-responder] indexer lookup falló glosa={glosa_id}: {e}")

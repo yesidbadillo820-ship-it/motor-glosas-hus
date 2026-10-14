@@ -14151,6 +14151,20 @@ class GlosaService:
         # folios: un folio que Groq se inventara no puede servir de respaldo.
         _evidencia_leida = sin_mapa_con_texto((contexto_pdf or "") + "\n" + texto_base)
 
+        # 14-10-2026 — EL ÍNDICE DE SOPORTES, CALIENTE ANTES DE PREGUNTARLE.
+        # Más abajo se le pregunta al índice del servidor de radicación cinco o
+        # seis veces, con funciones normales. Si estaba frío (más de 6 h sin
+        # recorrer, casi todo el día), la primera pregunta lo reconstruía en el
+        # único hilo del motor: minutos sin contestarle a nadie y el
+        # autodespliegue reiniciándolo por «muerto». Se calienta aquí, en un
+        # hilo aparte, y se espera: las preguntas de abajo ven los mismos
+        # soportes de siempre. Sin factura nadie le pregunta y no se recorre.
+        # Va antes de escribir en `self`, por lo que explica la nota de abajo.
+        if str(getattr(data, "numero_factura", "") or "").strip():
+            from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
+
+            await indice_caliente_sin_congelar()
+
         # 25-09-2026 — LA FECHA DEL SERVICIO, UNA SOLA VEZ POR ANÁLISIS: la del
         # formulario o, sin ella, la de ingreso del RIPS del expediente. Con
         # ella se escogen el contrato y la tarifa en TODOS los caminos (texto
