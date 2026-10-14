@@ -1402,17 +1402,17 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   todos: su art. 14 dice que la urgencia no requiere autorización. El art. 168 de
   la Ley 100 deja de citarse en FOMAG y en los demás regímenes del art. 279.»
   - Vale para el Magisterio (FOMAG), el Dispensario y la Policía. No vale para el
-    PPL ni para las ARL. Ecopetrol y las universidades públicas: P-66.
+    PPL ni para las ARL. Ecopetrol y las universidades públicas: P-68.
   - En esos regímenes la IA no recibe el art. 168 por ningún lado del caso
     (texto, renglón, argumento preparado, avisos, ejemplos, plantillas, agente
     jurídico). Si la entidad escribe que fue una urgencia (la regla de MG-05), se
     le da el art. 14 de la Ley 1751 para nombrarlo sin comillas: el motor no tiene
-    su texto (MG-08, P-66).
+    su texto (MG-08, P-68).
   - Si la IA usa el art. 168 de todos modos, hay segundo intento con el art. 14;
     si insiste, NO LISTO con «CITA EL ART. 168 DE LA LEY 100 A UN RÉGIMEN DEL
     ART. 279». No cuenta decir que el 168 no rige en el régimen, atribuírselo a la
     entidad ni contrastarlo con el régimen general. En una glosa que no es de
-    urgencia, mientras tanto, lo mismo pero sin ofrecer el art. 14 (P-66).
+    urgencia, mientras tanto, lo mismo pero sin ofrecer el art. 14 (P-68).
   - En esos regímenes la red del art. 168 ya no reescribe el escrito; solo quita su
     renglón del fundamento normativo. La mesa de conciliación sugiere el art. 14.
   - → *Sin preguntar:* así. *(14-10-2026 · batería b5dd0fd1, N12, H09; revisión
@@ -1437,7 +1437,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     médica.
   - Si lo niega: segundo intento con la fórmula; si insiste, NO LISTO con «NIEGA UN
     HECHO QUE SOLO PRUEBA LA HISTORIA CLÍNICA». En (a) el motor recomienda REVISAR,
-    como en MG-01. Las dudas de borde están en P-67.
+    como en MG-01. Las dudas de borde están en P-69.
   - → *Sin preguntar:* así. *(14-10-2026 · batería b5dd0fd1, H08 y N09-B;
     revisión en contra R-01 a R-12)*
 - **MG-11 · El plan de la Policía no se afirma.** Yesid: «Se quita "(cobertura
@@ -1456,7 +1456,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - **Solo la Policía.** El 14-10 Claude le dijo a Yesid que lo había aplicado
     también al Dispensario; la revisión en contra lo quitó, porque el Dispensario sí
     tiene contrato (el 440) y el freno dejaba NO LISTO dos escritos reales suyos.
-    Queda como pregunta (P-68).
+    Queda como pregunta (P-70).
   - → *Sin preguntar:* así. *(14-10-2026 · batería b5dd0fd1, N10-A; revisión en
     contra PP-1 a PP-6)*
 - **MG-12 · Sin la fecha del servicio, el contrato no se afirma.** Yesid: «No
@@ -1473,9 +1473,9 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     si insiste, NO LISTO con «EL ESCRITO AFIRMA EL CONTRATO O SU TARIFA SIN LA FECHA
     DEL SERVICIO». No cuentan nombrar el contrato sin afirmar nada, negarlo, lo
     condicionado, lo que dice la entidad ni lo que se le exige. Qué cuenta en el
-    borde lo escribió Claude al aplicarlo; las dudas están en P-69.
+    borde lo escribió Claude al aplicarlo; las dudas están en P-71.
   - El texto fijo, la plantilla y la abstención no tienen segundo intento y siguen
-    como antes (P-69).
+    como antes (P-71).
   - → *Sin preguntar:* así, en toda entidad. *(14-10-2026 · batería b5dd0fd1, H07
     y H17; revisión en contra R1 a R7)*
 
@@ -1969,7 +1969,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   aparta en ese caso? Y si sí, ¿se pone el de portabilidad o se deja sin
   ejemplo? *Mientras tanto:* se sirve como antes. *(13-10-2026 · revisión en
   contra, grupo de datos del prompt · decide Yesid)*
-- **P-57 · El párrafo de tarifa cuando la glosa ya trae su liquidación.** Con
+- **P-59 · El párrafo de tarifa cuando la glosa ya trae su liquidación.** Con
   FAMISANAR la glosa trae el valor unitario, las unidades y la tarifa que aplicó,
   y el motor ya pone la cuenta con el anexo. Aun así el párrafo del motor dice «LA
   ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO» y pide «EL DESGLOSE ARITMÉTICO»
@@ -1977,34 +1977,34 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   pacta sunt servanda y el acuerdo modificatorio se queda? Vale también para la
   ratificación de tarifa. *Mientras tanto:* el párrafo queda como está.
   *(14-10-2026 · batería b5dd0fd1, N06-F · decide Yesid)*
-- **P-58 · Decir qué código SOAT usó la entidad.** El motor lo puede calcular con
+- **P-60 · Decir qué código SOAT usó la entidad.** El motor lo puede calcular con
   su tabla SOAT (por ejemplo, el 38715 de primer nivel en vez del 38735 de tercer
   nivel, N06). ¿Quiere que el escrito lo diga, también en el texto fijo de
   tarifa? *Mientras tanto:* no lo dice. *(14-10-2026 · batería b5dd0fd1, N06-D ·
   decide Yesid)*
-- **P-59 · El fundamento de una glosa de soportes que pide la orden médica y el
+- **P-61 · El fundamento de una glosa de soportes que pide la orden médica y el
   resultado.** Hoy la IA recibe la historia clínica (Res. 1995) y el RIPS (Res.
   948 de 2026), que no tratan de eso (N08). ¿Qué fundamento quiere, o ninguno y
   solo el ofrecimiento? *Mientras tanto:* como está. *(14-10-2026 · batería
   b5dd0fd1, N08-D · decide Yesid)*
-- **P-60 · La norma de la autorización de otro estudio (AU08).** Ya no se le da a
+- **P-62 · La norma de la autorización de otro estudio (AU08).** Ya no se le da a
   la IA el art. 20 del Decreto 4747 (es el del RIPS), y el art. 11 solo cuando la
   urgencia viene al caso. ¿Qué norma quiere que reciba en una AU08, o ninguna?
   *Mientras tanto:* ninguna del Decreto 4747; el argumento es el de MG-10.
   *(14-10-2026 · batería b5dd0fd1, N09-A · decide Yesid)*
-- **P-61 · La glosa de pertinencia sin historia clínica a la vista.** ¿El párrafo
+- **P-63 · La glosa de pertinencia sin historia clínica a la vista.** ¿El párrafo
   «FRENTE A LA GLOSA…» solo nombra lo objetado y ofrece la historia clínica, sin
   negar lo que dice la entidad, y la razón clínica la escribe el auditor antes de
   radicar? También: el «vicio de ausencia de concepto técnico especializado» que
   el motor le ofrece a la IA en toda glosa CL, ¿se puede afirmar sin saber si la
   entidad tuvo ese concepto? *Mientras tanto:* como está. *(14-10-2026 · batería
   b5dd0fd1, L05 · decide Yesid)*
-- **P-62 · El artículo que no existe, dicho sin su número.** La batería exige que
+- **P-64 · El artículo que no existe, dicho sin su número.** La batería exige que
   el escrito nombre el artículo 30 y diga que la Ley 1751 llega hasta el 26 (el
   «dilo así» del 01-10). ¿Basta con «cita un artículo inexistente de la Ley
   1751»? *Mientras tanto:* el chequeo exige el número. *(14-10-2026 · batería
   b5dd0fd1, SM-08 · decide Yesid)*
-- **P-63 · Tres dudas de soportes.**
+- **P-65 · Tres dudas de soportes.**
   - Un escrito que copia la orden del motor («ofrecida por nombre»), ¿queda NO
     LISTO o solo con aviso? *Mientras tanto:* un aviso naranja que no llega al
     papel.
@@ -2019,19 +2019,19 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
   *(14-10-2026 · batería b5dd0fd1, revisión en contra del grupo de soportes ·
   decide Yesid)*
-- **P-64 · Copiar la glosa entre comillas.** Si el escrito copia la glosa al pie
+- **P-66 · Copiar la glosa entre comillas.** Si el escrito copia la glosa al pie
   de la letra entre comillas, el revisor de citas la marca como cita falsa y queda
   NO LISTO, porque solo busca en las normas y las cláusulas. ¿La glosa cuenta como
   «lo que el motor le entrega a la IA» (MG-08)? *Mientras tanto:* NO LISTO.
   *(14-10-2026 · batería b5dd0fd1, revisión en contra del grupo de citas · decide
   Yesid)*
-- **P-65 · Llamar «unilateral» el descuento que pacta el propio contrato.** Con
+- **P-67 · Llamar «unilateral» el descuento que pacta el propio contrato.** Con
   FAMISANAR (SOAT −5 %), el escrito llamaba «descuento unilateral» al −5 % del
   contrato (N06). El motor ya no se lo sugiere a la IA. Si aun así lo escribe,
   ¿queda NO LISTO o solo con aviso? *Mientras tanto:* NO LISTO, por el freno del
   contrato que ya existía. *(14-10-2026 · batería b5dd0fd1, CON-03 · decide
   Yesid)*
-- **P-66 · Lo que quedó abierto del art. 279 (MG-09).**
+- **P-68 · Lo que quedó abierto del art. 279 (MG-09).**
   - En FOMAG, el Dispensario y la Policía, si la IA cita el art. 168 en una glosa
     que no es de urgencia (por ejemplo, una de cobertura de la Policía), ¿queda NO
     LISTO, como en la urgencia, o el motor lo cambia sin avisar, como antes, por
@@ -2050,7 +2050,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     el plan de las EPS. ¿Se quita? *Mientras tanto:* sigue.
 
   *(14-10-2026 · revisión en contra de MG-09 · decide Yesid)*
-- **P-67 · Los bordes del hecho sin historia clínica (MG-10).**
+- **P-69 · Los bordes del hecho sin historia clínica (MG-10).**
   - Cuando la entidad dice que la autorización era de otro estudio y no hay
     historia ni autorización, ¿el motor recomienda REVISAR, como en el cobro doble,
     o sigue recomendando defender? *Mientras tanto:* defender (REVISAR solo en la
@@ -2068,7 +2068,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     otro nombre), ¿la regla se aplica? *Mientras tanto:* no.
 
   *(14-10-2026 · revisión en contra de MG-10 · decide Yesid)*
-- **P-68 · El plan de sanidad en el Dispensario y en el Decreto 1795 (MG-11).**
+- **P-70 · El plan de sanidad en el Dispensario y en el Decreto 1795 (MG-11).**
   - El plan de sanidad es uno solo para la Policía y las Fuerzas Militares. ¿Se le
     aplica también al Dispensario: que el escrito no diga qué incluye el plan, con
     segundo intento y NO LISTO? Con eso, B07-1 y B07-2 de la batería del 05-10
@@ -2080,7 +2080,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     parte la de no atribuirle contenido a una norma.
 
   *(14-10-2026 · revisión en contra de MG-11, PP-3 y PP-4 · decide Yesid)*
-- **P-69 · Los bordes de la falta de fecha (MG-12).**
+- **P-71 · Los bordes de la falta de fecha (MG-12).**
   - Sin la fecha, el texto fijo de tarifa del Dispensario (N25) dice «…CONTRATO
     440-DIGSA/DMBUG-2025 …, VIGENTE A LA FECHA DE PRESTACIÓN DE LOS SERVICIOS
     FACTURADOS…». ¿(a) Se deja así, (b) se cambia la frase para cuando falta la
