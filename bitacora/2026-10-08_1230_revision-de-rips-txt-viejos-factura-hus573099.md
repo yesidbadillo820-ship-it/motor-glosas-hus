@@ -264,7 +264,10 @@ Lo que se encontró:
 - **Lo que se entregó:** `HUS573286.zip` con los mismos RIPS corregidos, renombrados con la remisión **102026** (octubre de 2026, el mes de la fecha de remisión del CT y de la factura): CT102026.txt, AF102026.txt, US102026.txt, AC, AP, AM, AT y AH. En el CT se cambió solo el campo 3. Los demás archivos no cambiaron.
 - **El nombre con la remisión MMAAAA pasó (14-10).** El portal ya abrió cada archivo: CT102026, AH102026 y AM102026 dicen «Este archivo se procesó correctamente, pero el cargue falló por errores en otros archivos del mismo paquete» (batch.related.failure). Queda confirmada la regla del nombre: tipo de archivo + mes y año de la remisión.
   - Revisados aquí, los 8 archivos cuadran entre sí: los registros que dice el CT; la suma de AC, AP, AM y AT igual al valor neto del AF ($107.627.233); la misma factura, el mismo prestador y el mismo documento del paciente en todos; las fechas dentro del periodo del AF.
-  - Falta ver cuál archivo trae el error de verdad (AF, US, AC, AP o AT). Candidato sin confirmar: que el portal compare el AF con la factura electrónica, que dice $108.238.884 (la diferencia de $611.651 que debe decidir Cartera).
+  - **El error de verdad estaba en el AF:** «Valor neto no corresponde a la facturación electrónica» (línea 1, columna 5). Los otros 7 decían «se procesó correctamente». **El portal compara el AF con la factura electrónica.**
+  - **Arreglo entregado:** el RIPS se igualó a la factura. En el AT, la habitación 129A01 de $611.651 pasó de 21 a 22 días ($13.456.322, renglón 94 de la factura). En el AF, el valor neto pasó a **$108.238.884**. No cambió nada más; la suma del detalle cuadra con el AF.
+  - Si Cartera decide que eran 21 días, primero va la nota crédito por $611.651 a la factura, y después el RIPS con 21.
+  - **Falta anotar si el portal lo aceptó.**
 - Los agentes que se lanzaron para buscar el separador del plano IPS se pararon: Yesid no quiere esperar.
 
 #### PENDIENTE
