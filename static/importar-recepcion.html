@@ -826,7 +826,7 @@ async function retomarIA(id, btn){
     + (im.estado === 'LISTO'
         ? 'Al terminar se manda el Excel-respuesta por correo a los gestores, como en una importación normal.'
         : 'No se vuelve a mandar correo: el de esta importación ya se procesó antes.')
-    + (otras ? '\n\nHay ' + otras + ' más sin respuesta que están cerradas o en manos de un gestor: la IA no las toca.' : '');
+    + (otras ? '\n\nHay ' + otras + ' más sin respuesta que la IA no toca desde aquí: esperan soportes o al gestor, están cerradas o ya las está trabajando otra importación.' : '');
   if(!confirm(msg)) return;
   const txt = btn.textContent;
   btn.disabled = true;
@@ -875,15 +875,31 @@ async function cargarHistorial(){
       return;
     }
     const pill = (m, title)=>`<span${title?` title="${esc(title)}"`:''} style="background:${m[0]};color:${m[1]};font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px">${m[2]}</span>`;
+    // Cuántas glosas guardó la importación (listas + las demás): con 0 es que
+    // el Excel no trajo ninguna.
+    const totalDe = (im)=> (im.dictamenes_listos||0) + (im.dictamenes_pendientes||0);
+    // 14-10-2026 (revisión en contra): un Excel sin glosas (dañado, hoja
+    // equivocada…) no tiene lote ni correo. Antes quedaba en LISTO y aquí
+    // decía «el correo no salió» culpando a un reinicio que no hubo. Las
+    // nuevas quedan en SIN_GLOSAS; las viejas siguen en LISTO con 0 glosas.
+    const sinGlosas = (im)=> pill(['#fee2e2','#991b1b','✗ sin glosas: revise el archivo'],
+      'No se leyó ninguna glosa de este archivo (Excel dañado, hoja equivocada o un formato que no se reconoce). '
+      + (im.motivo_sin_glosas ? 'Lo que dijo la lectura: ' + im.motivo_sin_glosas + '. ' : '')
+      + 'Revise el archivo y vuelva a subirlo.');
     const estadoBadge = (im)=>{
       const e = im.estado;
+      if(e === 'SIN_GLOSAS') return sinGlosas(im);
       // LISTO es el paso entre «se leyó el Excel» y «salió el correo». Ya no
       // dice «procesando…» siempre: sólo hay trabajo si hay un lote corriendo.
       if(e === 'LISTO'){
         if(im.lote_en_curso) return pill(['#dbeafe','#1e40af','IA trabajando…'], 'La IA está contestando las glosas de esta importación. Al terminar se manda el Excel-respuesta por correo.');
-        if((im.sin_respuesta||0) > 0) return pill(['#fee2e2','#991b1b','✗ la IA se detuvo'], 'El motor se reinició o se cayó mientras la IA trabajaba en esta importación: quedaron glosas sin respuesta y el correo con el Excel-respuesta no salió. '
-          + ((im.por_retomar||0) > 0 ? 'Use «Retomar la IA».' : 'Las que faltan están cerradas o en manos de un gestor, así que la IA no las retoma.'));
-        return pill(['#fef3c7','#92400e','✗ el correo no salió'], 'Todas las glosas tienen respuesta, pero el motor se reinició antes de mandar el Excel-respuesta por correo. Descárguelo con el botón «Excel-respuesta».');
+        if(totalDe(im) === 0) return sinGlosas(im);
+        // «Se detuvo» sólo si le quedan glosas a la IA. Las que esperan
+        // soportes o al gestor no son trabajo de la IA (14-10-2026).
+        if((im.por_retomar||0) > 0) return pill(['#fee2e2','#991b1b','✗ la IA se detuvo'], 'El motor se reinició o se cayó mientras la IA trabajaba en esta importación: quedaron glosas sin respuesta y el correo con el Excel-respuesta no salió. Use «Retomar la IA».');
+        return pill(['#fef3c7','#92400e','✗ el correo no salió'], 'A la IA ya no le quedan glosas por contestar en esta importación'
+          + ((im.sin_respuesta||0) > 0 ? ' (las que siguen sin respuesta esperan soportes o al gestor, están cerradas o ya las trabaja otra importación)' : '')
+          + ', pero el motor se reinició o se cayó antes de mandar el Excel-respuesta por correo. Descárguelo con el botón «Excel-respuesta».');
       }
       if(e === 'PROCESANDO'){
         if(im.lote_en_curso) return pill(['#dbeafe','#1e40af','leyendo el Excel…']);
@@ -913,19 +929,30 @@ async function cargarHistorial(){
       // archivo original de la importación ya haya sido purgado.
       const dlRad = `<button onclick="descargarExcelRadicable(${im.id}, this)" style="background:var(--sinac-green-700);color:#fff;border:0;border-radius:7px;padding:.45rem .9rem;font-weight:700;cursor:pointer;font-size:13px">📄 Excel radicable</button>`;
       const listos = im.dictamenes_listos||0;
-      const total = listos + (im.dictamenes_pendientes||0);
+      const total = totalDe(im);
       const sinResp = im.sin_respuesta||0;
+      // 14-10-2026 (revisión en contra): la cuenta cuadra —con respuesta +
+      // sin respuesta + borradas = total— y dice aparte cuántas de las que
+      // faltan esperan soportes o al gestor (la IA no las toca).
+      const esperan = im.esperan_gestor||0;
+      const borradas = im.ya_no_existen||0;
+      const detalle = (sinResp > 0 ? ` · ${sinResp} sin respuesta` + (esperan > 0 ? ` (${esperan} esperan soportes o al gestor)` : '') : '')
+        + (borradas > 0 ? ` · ${borradas} borradas (papelera)` : '');
       const iaInfo = total > 0
-        ? (sinResp > 0
-            ? `<span style="color:#b45309;font-size:12px">🤖 IA: ${listos} con respuesta de ${total} · ${sinResp} sin respuesta</span>`
-            : `<span style="color:#166534;font-size:12px">🤖 IA: ${listos} con respuesta de ${total}</span>`)
+        ? `<span style="color:${sinResp > 0 ? '#b45309' : '#166534'};font-size:12px">🤖 IA: ${listos} con respuesta de ${total}${detalle}</span>`
+        : '';
+      // Con la importación ya pasada de LISTO (correo enviado, parcial…), la
+      // insignia es la del correo; si además la IA está trabajando en ella
+      // (se retomó), se dice al lado (14-10-2026, revisión en contra).
+      const iaTrabaja = (im.lote_en_curso && im.estado !== 'LISTO' && im.estado !== 'PROCESANDO')
+        ? ' ' + pill(['#dbeafe','#1e40af','IA trabajando…'], 'La IA está contestando las glosas que quedaron sin respuesta en esta importación. No se vuelve a mandar correo: el de esta importación ya se procesó antes.')
         : '';
       const btnIA = ((im.por_retomar||0) > 0 && !im.lote_en_curso)
         ? `<button onclick="retomarIA(${im.id}, this)" style="background:var(--sinac-blue-700);color:#fff;border:0;border-radius:7px;padding:.45rem .9rem;font-weight:700;cursor:pointer;font-size:13px">🤖 Retomar la IA (${im.por_retomar} sin respuesta)</button>`
         : '';
       return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:8px;flex-wrap:wrap">
         <div style="font-size:13px;color:#374151">
-          <b>#${im.id}</b> · ${fecha} · ${estadoBadge(im)}<br>
+          <b>#${im.id}</b> · ${fecha} · ${estadoBadge(im)}${iaTrabaja}<br>
           <span style="color:#6b7280">${esc(im.archivo_nombre||'recepcion.xlsx')} · ${im.total_glosas} glosa(s) · ${esc(im.usuario_email||'')}</span>
           ${iaInfo?'<br>'+iaInfo:''}
         </div>

@@ -5738,7 +5738,7 @@ async def _procesar_recepcion_bg(
 
         glosas_para_auto = list(getattr(resumen, "glosas_ids_para_auto_responder", []) or [])
         glosas_todas = list(getattr(resumen, "glosas_ids_todas", []) or [])
-        lotes_recepcion.anotar_glosas(rec_id, len(glosas_para_auto))
+        lotes_recepcion.anotar_glosas(rec_id, len(glosas_para_auto), glosas_para_auto)
 
         resumen_dict = resumen.to_dict()
         resumen_dict["recepcion_import_id"] = rec_id
@@ -5756,8 +5756,12 @@ async def _procesar_recepcion_bg(
             rec.glosa_ids = _json.dumps(glosas_todas)
             # PROCESANDO → LISTO; el envío del Excel luego lo pasa a
             # ENVIADO/PARCIAL/SIN_DESTINATARIOS (no pisar SIN_ARCHIVO).
+            # 14-10-2026 (revisión en contra): si el Excel no trajo ninguna
+            # glosa (dañado, hoja equivocada, formato que no se reconoce) no
+            # hay lote que la saque de LISTO, y la página decía «el correo no
+            # salió» culpando a un reinicio. Queda en SIN_GLOSAS.
             if rec.estado == "PROCESANDO":
-                rec.estado = "LISTO"
+                rec.estado = "LISTO" if glosas_todas else lotes_recepcion.SIN_GLOSAS
             db.commit()
 
         # El resumen ya es mostrable al usuario (procesar_excel terminó).
@@ -6021,7 +6025,16 @@ async def retomar_ia_recepcion(
         r = lotes_recepcion.retomar_ia(db, rec_id)
     except lotes_recepcion.ImportacionNoEncontrada:
         raise HTTPException(404, "Importación no encontrada")
-    except lotes_recepcion.LoteYaEnCurso:
+    except lotes_recepcion.LoteYaEnCurso as e:
+        if e.otras:
+            # 14-10-2026: las mismas glosas están en otra importación (el mismo
+            # Excel subido dos veces) y su lote ya las está trabajando.
+            otras = ", ".join(f"#{n}" for n in e.otras)
+            raise HTTPException(
+                409,
+                f"Esas glosas ya las está trabajando la IA en la importación {otras}. "
+                "Espere a que termine y vuelva a mirar el historial.",
+            )
         raise HTTPException(
             409,
             "La IA ya está trabajando en esta importación. Espere a que termine "

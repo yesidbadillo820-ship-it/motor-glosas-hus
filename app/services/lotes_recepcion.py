@@ -54,14 +54,27 @@ SEGUNDOS_POR_GLOSA_IA = 40
 # ya es una respuesta de verdad. Si se le mandara una glosa ACEPTADA,
 # CONCILIADA o ya radicada en la EPS que todavía tiene el letrero, la IA le
 # escribiría un dictamen y la dejaría en RESPONDIDA: reabriría lo que alguien
-# ya cerró. Por eso se retoman solamente los estados en que el propio motor
-# deja una glosa que sigue esperando respuesta: RADICADA (así la deja el
-# importador), EN_REVISION y BORRADOR (los mismos del rescate de las 6 a. m.),
-# REQUIERE_SOPORTES (la dejó el detector; si ya subieron los soportes, ahora sí
-# va a la IA) y PENDIENTE_MANUAL (la dejó la política IA_SOLO_COMPLEJAS).
-ESTADOS_QUE_SE_RETOMAN = frozenset(
-    {"RADICADA", "EN_REVISION", "BORRADOR", "REQUIERE_SOPORTES", "PENDIENTE_MANUAL"}
-)
+# ya cerró. Por eso se retoman solamente los estados en que la glosa sigue
+# esperando a la IA: RADICADA (así la deja el importador), EN_REVISION y
+# BORRADOR (los mismos del rescate de las 6 a. m.).
+#
+# 14-10-2026 (revisión en contra): REQUIERE_SOPORTES y PENDIENTE_MANUAL
+# estaban en esta lista y salieron. Su dictamen dice «pendiente de análisis»,
+# así que contaban como «por retomar», pero al relanzarlas el detector
+# gratuito las devolvía igual sin llamar a la IA —toda glosa de $2.000.000 o
+# más vuelve a REQUIERE_SOPORTES, sin condición—, y el botón «Retomar la IA»
+# no desaparecía nunca, prometiendo créditos y minutos que no se gastaban
+# (11 de las 41 con letrero de la #12 son de $2M o más). Esas glosas esperan
+# soportes o al gestor, que las relanza una por una con «Re-analizar con IA»
+# cuando sube los soportes: se cuentan aparte (`esperan_gestor`).
+ESTADOS_QUE_SE_RETOMAN = frozenset({"RADICADA", "EN_REVISION", "BORRADOR"})
+ESTADOS_QUE_ESPERAN_AL_GESTOR = frozenset({"REQUIERE_SOPORTES", "PENDIENTE_MANUAL"})
+
+# El estado de una importación cuyo Excel no trajo ninguna glosa (dañado, hoja
+# equivocada o formato que no se reconoce). 14-10-2026 (revisión en contra):
+# antes quedaba en LISTO para siempre —no hay lote que la saque de ahí— y la
+# pantalla decía «el correo no salió» culpando a un reinicio del motor.
+SIN_GLOSAS = "SIN_GLOSAS"
 
 
 class ImportacionNoEncontrada(LookupError):
@@ -69,34 +82,54 @@ class ImportacionNoEncontrada(LookupError):
 
 
 class LoteYaEnCurso(RuntimeError):
-    """Esa importación ya tiene un lote de la IA corriendo."""
+    """Esa importación ya tiene un lote de la IA corriendo, o sus glosas ya
+    las está trabajando el lote de otra importación (`otras` dice cuáles)."""
+
+    def __init__(self, rec_id: int, otras: Optional[list[int]] = None):
+        super().__init__(rec_id)
+        self.rec_id = rec_id
+        self.otras = sorted(otras or [])
 
 
 # ───────────────────────── Registro en memoria ─────────────────────────
 
 _CANDADO = threading.Lock()
+# rec_id → {"glosas": cuántas lleva, "desde": hora UTC, "ids": cuáles}
 _EN_CURSO: dict[int, dict[str, Any]] = {}
 
 
-def reservar(rec_id: int, glosas: int = 0) -> bool:
+def reservar(rec_id: int, glosas: int = 0, ids: Optional[list[int]] = None) -> bool:
     """Anota que la importación `rec_id` tiene un lote corriendo.
 
     Devuelve False si ya estaba anotada: quien la anotó primero es el dueño y
     el único que la quita. Así dos lotes de la misma importación no pueden
     correr a la vez, y uno no le borra el registro al otro.
+
+    `ids` son las glosas que lleva el lote. 14-10-2026 (revisión en contra):
+    el mismo Excel subido dos veces deja las mismas glosas en dos
+    importaciones, y el candado por importación dejaba lanzar dos lotes sobre
+    ellas; con los ids anotados, «Retomar la IA» no repite las que ya trabaja
+    otro lote (`glosas_ocupadas`).
     """
     with _CANDADO:
         if rec_id in _EN_CURSO:
             return False
-        _EN_CURSO[rec_id] = {"glosas": int(glosas or 0), "desde": ahora_utc().isoformat()}
+        _EN_CURSO[rec_id] = {
+            "glosas": int(glosas or 0),
+            "desde": ahora_utc().isoformat(),
+            "ids": frozenset(ids or ()),
+        }
         return True
 
 
-def anotar_glosas(rec_id: int, glosas: int) -> None:
-    """Corrige cuántas glosas lleva el lote (se sabe al terminar de leer el Excel)."""
+def anotar_glosas(rec_id: int, glosas: int, ids: Optional[list[int]] = None) -> None:
+    """Corrige cuántas glosas lleva el lote, y cuáles (se sabe al terminar de
+    leer el Excel)."""
     with _CANDADO:
         if rec_id in _EN_CURSO:
             _EN_CURSO[rec_id]["glosas"] = int(glosas or 0)
+            if ids is not None:
+                _EN_CURSO[rec_id]["ids"] = frozenset(ids)
 
 
 def soltar(rec_id: int) -> None:
@@ -108,7 +141,21 @@ def en_curso(rec_id: int) -> Optional[dict[str, Any]]:
     """{'glosas', 'desde'} si la importación tiene un lote corriendo; si no, None."""
     with _CANDADO:
         info = _EN_CURSO.get(rec_id)
-        return dict(info) if info else None
+        if not info:
+            return None
+        return {"glosas": info["glosas"], "desde": info["desde"]}
+
+
+def glosas_ocupadas(excepto: Optional[int] = None) -> dict[int, int]:
+    """{glosa: importación} de las glosas que algún lote en curso está
+    trabajando, sin contar el lote de la importación `excepto`."""
+    with _CANDADO:
+        return {
+            gid: rec_id
+            for rec_id, info in _EN_CURSO.items()
+            if rec_id != excepto
+            for gid in info.get("ids", ())
+        }
 
 
 def cuantos() -> int:
@@ -169,42 +216,81 @@ def estado_ia_de_importaciones(db, regs) -> dict[int, dict[str, Any]]:
                             extemporánea/ratificada o dictamen de la IA o del
                             gestor). El letrero del importador NO cuenta.
       sin_respuesta         glosas con el letrero o sin dictamen.
+      esperan_gestor        de las sin respuesta, las que el detector dejó en
+                            REQUIERE_SOPORTES o PENDIENTE_MANUAL: la IA no las
+                            toca hasta que el gestor suba soportes o decida.
+      ya_no_existen         glosas de la importación que se borraron del motor
+                            (papelera). Con ellas la cuenta cuadra:
+                            listas + sin respuesta + borradas = total.
       dictamenes_pendientes total de la importación menos las listas (como
                             antes; incluye glosas que ya no existen).
-      por_retomar           las sin respuesta que el botón mandaría a la IA.
+      por_retomar           las sin respuesta que el botón mandaría a la IA (no
+                            cuenta las que ya trabaja el lote de otra
+                            importación).
       lote_en_curso         si ahora mismo corre un lote de esa importación.
+      motivo_sin_glosas     si el Excel no trajo glosas, el primer error que
+                            dejó la lectura (para que la pantalla diga por qué).
     """
     ids_por_rec = {r.id: ids_de_la_importacion(r) for r in regs}
     todas: set[int] = set()
     for ids in ids_por_rec.values():
         todas.update(ids)
     estado = _estado_de_las_glosas(db, todas)
+    ocupadas = glosas_ocupadas()
 
     out: dict[int, dict[str, Any]] = {}
-    for rec_id, ids in ids_por_rec.items():
-        listos = sin_resp = retomar = 0
+    for r in regs:
+        ids = ids_por_rec[r.id]
+        listos = sin_resp = retomar = esperan = borradas = 0
         for gid in ids:
             if gid not in estado:
+                borradas += 1
                 continue
             est, sin = estado[gid]
             if not sin:
                 listos += 1
                 continue
             sin_resp += 1
-            if (est or "") in ESTADOS_QUE_SE_RETOMAN:
+            est = est or ""
+            if est in ESTADOS_QUE_ESPERAN_AL_GESTOR:
+                esperan += 1
+            elif est in ESTADOS_QUE_SE_RETOMAN and ocupadas.get(gid, r.id) == r.id:
                 retomar += 1
-        lote = en_curso(rec_id)
-        out[rec_id] = {
+        lote = en_curso(r.id)
+        out[r.id] = {
             "dictamenes_listos": listos,
             "dictamenes_pendientes": max(0, len(ids) - listos),
             "sin_respuesta": sin_resp,
+            "esperan_gestor": esperan,
+            "ya_no_existen": borradas,
             "por_retomar": retomar,
             "retomar_minutos_aprox": minutos_aprox(retomar),
             "lote_en_curso": lote is not None,
             "lote_glosas": lote["glosas"] if lote else None,
             "lote_desde": lote["desde"] if lote else None,
+            "motivo_sin_glosas": (
+                motivo_sin_glosas(r.id)
+                if not ids and r.estado in (SIN_GLOSAS, "LISTO") and lote is None
+                else None
+            ),
         }
     return out
+
+
+def motivo_sin_glosas(rec_id: int) -> Optional[str]:
+    """El primer error (o aviso) que dejó la lectura de un Excel sin glosas.
+
+    Sólo se lee para las importaciones que no trajeron ninguna glosa, así que
+    son pocos archivos chicos aunque la página pida el historial cada minuto.
+    """
+    resumen = _leer_resumen(rec_id)
+    for clave in ("errores", "advertencias"):
+        lista = resumen.get(clave)
+        if isinstance(lista, list) and lista:
+            return str(lista[0])[:300]
+    if resumen.get("error"):
+        return str(resumen["error"])[:300]
+    return None
 
 
 def minutos_aprox(glosas: int) -> int:
@@ -226,15 +312,20 @@ def hora_utc(dt) -> Optional[str]:
 # ───────────────────────────── Retomar la IA ─────────────────────────────
 
 
+def _ruta_recepcion() -> str:
+    return os.path.join(os.getenv("SOPORTES_ROOT", "/data"), "recepcion")
+
+
 def carpeta_recepcion() -> str:
     """Donde quedan el Excel original y el resumen de cada importación."""
-    d = os.path.join(os.getenv("SOPORTES_ROOT", "/data"), "recepcion")
+    d = _ruta_recepcion()
     os.makedirs(d, exist_ok=True)
     return d
 
 
 def _leer_resumen(rec_id: int) -> dict:
-    ruta = os.path.join(carpeta_recepcion(), f"{rec_id}.resumen.json")
+    # Leer no crea la carpeta: el historial lo llama cada minuto (14-10-2026).
+    ruta = os.path.join(_ruta_recepcion(), f"{rec_id}.resumen.json")
     try:
         with open(ruta, encoding="utf-8") as fh:
             data = json.load(fh)
@@ -255,7 +346,8 @@ def _leer_original(ruta: Optional[str]) -> bytes:
 
 def glosas_por_retomar(db, rec) -> list[int]:
     """Las glosas de la importación que siguen sin respuesta y que la IA sí
-    va a procesar (no las que `procesar_glosa_id` se saltaría)."""
+    va a procesar (no las que `procesar_glosa_id` se saltaría, ni las que
+    esperan soportes o al gestor: ver `ESTADOS_QUE_SE_RETOMAN`)."""
     from app.models.db import GlosaRecord
     from app.services.auto_responder_service import dictamen_ya_es_respuesta
     from app.services.ia_auditora_proactiva import sin_dictamen_de_verdad
@@ -299,9 +391,19 @@ def retomar_ia(db, rec_id: int) -> dict[str, Any]:
     if not pendientes:
         return {"recepcion_import_id": rec_id, "relanzadas": 0, "manda_correo": False}
 
+    # 14-10-2026 (revisión en contra): el mismo Excel subido dos veces deja las
+    # mismas glosas en dos importaciones. Las que ya está trabajando el lote de
+    # otra importación no se vuelven a mandar a la IA; si son todas, 409 con
+    # el número de esa importación.
+    ocupadas = glosas_ocupadas(excepto=rec_id)
+    libres = [gid for gid in pendientes if gid not in ocupadas]
+    if not libres:
+        raise LoteYaEnCurso(rec_id, otras=list({ocupadas[gid] for gid in pendientes}))
+    pendientes = libres
+
     # Se anota YA, antes de contestar: un segundo clic recibe 409 en vez de
     # lanzar la IA dos veces sobre las mismas glosas.
-    if not reservar(rec_id, len(pendientes)):
+    if not reservar(rec_id, len(pendientes), pendientes):
         raise LoteYaEnCurso(rec_id)
 
     mandar_correo = rec.estado == "LISTO"

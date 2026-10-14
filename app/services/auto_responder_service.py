@@ -702,10 +702,13 @@ async def procesar_lote_y_enviar_excel(
 
     propio = False
     if rec_id:
-        n = len(glosa_ids if ids_ia is None else ids_ia)
-        propio = lotes_recepcion.reservar(rec_id, n)
+        # Las glosas que van a la IA quedan anotadas con el lote, para que
+        # «Retomar la IA» de otra importación con las mismas glosas no las
+        # repita (14-10-2026, revisión en contra).
+        ids_lote = list(glosa_ids if ids_ia is None else ids_ia)
+        propio = lotes_recepcion.reservar(rec_id, len(ids_lote), ids_lote)
         if not propio:
-            lotes_recepcion.anotar_glosas(rec_id, n)
+            lotes_recepcion.anotar_glosas(rec_id, len(ids_lote), ids_lote)
     try:
         return await _procesar_lote_y_enviar_excel(
             glosa_ids, excel_original, resumen, ids_ia=ids_ia, rec_id=rec_id
