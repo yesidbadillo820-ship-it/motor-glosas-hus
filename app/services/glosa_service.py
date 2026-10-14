@@ -1048,6 +1048,25 @@ _EPS_PALABRAS_NO_NOMBRE: frozenset[str] = frozenset(
 )
 
 
+# ── Con qué se reemplaza el contrato que una red quita (14-10-2026) ──
+# Decisión de Yesid del 14-10 (batería b5dd0fd1, H07): «Si el escrito afirma la
+# vigencia o la tarifa del contrato, segundo intento y NO LISTO.» Las tres redes que
+# quitan un contrato inventado, uno ajeno o una cláusula sin respaldo
+# (`_neutralizar_contratos_inventados`, `_neutralizar_contratos_ajenos`,
+# `_neutralizar_clausulas_sin_respaldo`) ponían «EL CONTRATO VIGENTE ENTRE LAS
+# PARTES». Sin la fecha del servicio eso es afirmar la vigencia, y el freno del
+# final (`contrato_sin_fecha`) dejaba NO LISTO un texto que escribió el motor, sin
+# segundo intento posible porque la IA nunca lo escribió (R1 de la revisión en
+# contra). Sin la fecha, el reemplazo dice «SUSCRITO»: esa ficha solo se arma cuando
+# hubo un contrato que terminó, así que haberlo suscrito es cierto. No es una red
+# nueva: cambia el texto que ponen las que ya existen. Con la fecha, todo igual.
+def _el_contrato_entre_las_partes(sin_fecha: bool = False) -> str:
+    """«CONTRATO VIGENTE ENTRE LAS PARTES», o «SUSCRITO» sin la fecha del servicio."""
+    if sin_fecha:
+        return "CONTRATO SUSCRITO ENTRE LAS PARTES"
+    return "CONTRATO VIGENTE ENTRE LAS PARTES"
+
+
 # ── El número de contrato inventado de cero (OT-027) ──
 # La red de contratos ajenos solo caza los números CONOCIDOS que pertenecen
 # a otra entidad. Un número que no existe en ninguna parte —ni en el
@@ -1067,13 +1086,18 @@ _PAT_CONTRATO_NOMBRADO = re.compile(
 )
 
 
-def _neutralizar_contratos_inventados(texto: str, eps: str = "", texto_glosa: str = "") -> str:
+def _neutralizar_contratos_inventados(
+    texto: str, eps: str = "", texto_glosa: str = "", sin_fecha: bool = False
+) -> str:
     """Sustituye el número de contrato que no existe en ninguna fuente.
 
     Se conserva cuando está en el catálogo (de quien sea: si es de otra
     entidad, esa es tarea de _neutralizar_contratos_ajenos, que corre
     antes), cuando lo citó la propia entidad en su glosa, o cuando aparece
     en el contrato registrado de ese pagador.
+
+    `sin_fecha` (14-10-2026, decisión de Yesid del 14-10): sin la fecha del
+    servicio el reemplazo no dice «VIGENTE» (`_el_contrato_entre_las_partes`).
     """
     if not texto:
         return texto
@@ -1148,8 +1172,8 @@ def _neutralizar_contratos_inventados(texto: str, eps: str = "", texto_glosa: st
             m.string[max(0, m.start() - 7) : m.start()],
             re.IGNORECASE,
         ):
-            return "CONTRATO VIGENTE ENTRE LAS PARTES"
-        return "EL CONTRATO VIGENTE ENTRE LAS PARTES"
+            return _el_contrato_entre_las_partes(sin_fecha)
+        return "EL " + _el_contrato_entre_las_partes(sin_fecha)
 
     resultado = _PAT_CONTRATO_NOMBRADO.sub(_sub, texto)
     if not inventados:
@@ -2999,7 +3023,9 @@ def _solo_normas_citables(normas_clave: str | None, argumento: str = "") -> str:
     return " | ".join(citables)
 
 
-def _no_afirmar_contrato_vencido(dictamen: str, eps: str = "", fecha_servicio=None) -> str:
+def _no_afirmar_contrato_vencido(
+    dictamen: str, eps: str = "", fecha_servicio=None, escrito_de_la_ia: bool = True
+) -> str:
     """Quita del dictamen la afirmación de que un contrato vencido sigue vigente.
 
     POR QUÉ (25-08-2026). Los dictámenes GL-118 y GL-119 salieron diciendo que
@@ -3026,10 +3052,16 @@ def _no_afirmar_contrato_vencido(dictamen: str, eps: str = "", fecha_servicio=No
     `contrato_sin_fecha` (segundo intento y NO LISTO), y el escrito queda como lo
     escribió la IA para que el auditor vea qué corregir. Con la fecha, todo sigue
     como antes.
+
+    `escrito_de_la_ia` (14-10-2026, R2 de la revisión en contra): el texto fijo, la
+    plantilla y la abstención no tienen segundo intento ni pasan por ese freno.
+    Para ellos la red sigue como hasta 2f9e0868 también sin la fecha: el papel del
+    texto fijo no se toca sin la palabra de Yesid (regla del 07-10, P-48), y qué
+    dice sin la fecha es pregunta abierta.
     """
     if not dictamen:
         return dictamen
-    if fecha_servicio is None:
+    if fecha_servicio is None and escrito_de_la_ia:
         return dictamen
     try:
         from app.services.glosa_ia_prompts import get_contrato
@@ -5977,13 +6009,16 @@ def _cerrar_truncamiento(texto: str) -> str:
     return texto
 
 
-def _neutralizar_contratos_ajenos(texto: str, eps: str) -> str:
+def _neutralizar_contratos_ajenos(texto: str, eps: str, sin_fecha: bool = False) -> str:
     """Elimina menciones a números de contrato que pertenecen a OTRA EPS.
 
     Evidencia ronda 3 (caso 5, DISPENSARIO MEDICO): el dictamen citó
     "cláusula tercera del contrato 440-DIGSA/DMBUG-2025" cuando ese
     contrato es del régimen militar (DMBUG), no de DISPENSARIO MEDICO.
     Citar contrato ajeno invalida el dictamen completo ante la EPS.
+
+    `sin_fecha` (14-10-2026, decisión de Yesid del 14-10): sin la fecha del
+    servicio el reemplazo no dice «VIGENTE» (`_el_contrato_entre_las_partes`).
     """
     if not texto or not eps:
         return texto
@@ -6005,7 +6040,7 @@ def _neutralizar_contratos_ajenos(texto: str, eps: str) -> str:
             r"(?:(?:CONTRATO|EL\s+CONTRATO)\s+(?:N[ÚU]MERO\s+)?)?" + re.escape(tok),
             re.IGNORECASE,
         )
-        nuevo, n = pat.subn("EL CONTRATO VIGENTE ENTRE LAS PARTES", resultado)
+        nuevo, n = pat.subn("EL " + _el_contrato_entre_las_partes(sin_fecha), resultado)
         if n:
             resultado = nuevo
             n_sub += n
@@ -6103,8 +6138,13 @@ def _clausulas_cargadas(eps: str = "") -> set[str]:
         return set()
 
 
-def _neutralizar_clausulas_sin_respaldo(texto: str, eps: str = "", texto_glosa: str = "") -> str:
+def _neutralizar_clausulas_sin_respaldo(
+    texto: str, eps: str = "", texto_glosa: str = "", sin_fecha: bool = False
+) -> str:
     """Quita del dictamen las cláusulas numeradas que nada respalda.
+
+    `sin_fecha` (14-10-2026, decisión de Yesid del 14-10): sin la fecha del
+    servicio el reemplazo no dice «VIGENTE» (`_el_contrato_entre_las_partes`).
 
     Se conserva la cláusula cuando: (a) está cargada en la base para esa
     EPS, o (b) la citó la propia EPS en el texto de su glosa — ahí el
@@ -6177,7 +6217,7 @@ def _neutralizar_clausulas_sin_respaldo(texto: str, eps: str = "", texto_glosa: 
         # LAS PARTES..."): basta con que se caiga la cláusula.
         if contrato_previo:
             return ""
-        return "EL CONTRATO VIGENTE ENTRE LAS PARTES"
+        return "EL " + _el_contrato_entre_las_partes(sin_fecha)
 
     resultado = _PAT_CLAUSULA_NUM_CON_CONTRATO.sub(_sub_con_contrato, texto)
     resultado = _PAT_CLAUSULA_NUM_SOLA.sub(_sub_sola, resultado)
@@ -13768,7 +13808,8 @@ def _avisos_de_descarte_de_la_reescritura(
     from app.services.contrato_sin_fecha import afirmaciones_del_contrato, es_ficha_sin_fecha
 
     if es_ficha_sin_fecha(ficha_contrato) and (
-        afirmaciones_del_contrato(despues) and not afirmaciones_del_contrato(antes)
+        afirmaciones_del_contrato(despues, eps=eps)
+        and not afirmaciones_del_contrato(antes, eps=eps)
     ):
         avisos.append(
             "[AUTO-CRITICA] el refinamiento afirma la vigencia o la tarifa del contrato "
@@ -16833,6 +16874,10 @@ class GlosaService:
                     # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
                     # H07): sin la fecha del servicio, la ficha del contrato, para el
                     # freno de abajo. Es la misma que lee el recuadro del papel.
+                    from app.services.contrato_sin_fecha import (
+                        es_ficha_sin_fecha as _es_ficha_sf_reintento,
+                    )
+
                     try:
                         from app.services.glosa_ia_prompts import get_contrato as _get_ctr_sf
 
@@ -16872,8 +16917,18 @@ class GlosaService:
                                     "sugerencia": (
                                         "Quita esa afirmación y no escribas cifras de tarifa: la "
                                         "cuenta la pone el motor cuando tiene las cifras "
-                                        "comprobadas. Di qué contrato o tarifa rige, sin "
-                                        "cifras, y pide a la entidad que exhiba la liquidación "
+                                        "comprobadas. "
+                                        # 14-10-2026 — decisión de Yesid del 14-10 (H07):
+                                        # sin la fecha del servicio el escrito no dice qué
+                                        # contrato ni qué tarifa rige; pedírselo aquí
+                                        # chocaba con el freno de abajo.
+                                        + (
+                                            "Falta la fecha del servicio: no digas qué "
+                                            "contrato ni qué tarifa rige,"
+                                            if _es_ficha_sf_reintento(_ficha_sf_ia)
+                                            else "Di qué contrato o tarifa rige, sin cifras,"
+                                        )
+                                        + " y pide a la entidad que exhiba la liquidación "
                                         "con que calcula su objeción."
                                     ),
                                 }
@@ -17197,7 +17252,9 @@ class GlosaService:
                             )
 
                             if _es_ficha_sf(_ficha_sf_ia):
-                                _frases_sf = _afirma_ctr_sf(re.sub(r"<[^>]+>", " ", _arg))
+                                _frases_sf = _afirma_ctr_sf(
+                                    re.sub(r"<[^>]+>", " ", _arg), eps=str(data.eps or "")
+                                )
                                 if _frases_sf:
                                     _bloq.append(
                                         {
@@ -18943,6 +19000,26 @@ class GlosaService:
             #  sin usar, por si se decide volver.
             # ═══════════════════════════════════════════════════════════
 
+            # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H07; R1 y R2
+            # de la revisión en contra). ¿El escrito lo escribió la IA, y falta la
+            # fecha del servicio? Sin la fecha, las redes de abajo que quitan un
+            # contrato no ponen «VIGENTE» (`_el_contrato_entre_las_partes`), el freno
+            # del final mira lo que afirma el escrito y la red del contrato vencido
+            # deja el escrito como lo escribió la IA. El texto fijo, la plantilla y la
+            # abstención no tienen segundo intento: siguen como antes.
+            _escrito_de_la_ia = str(locals().get("modelo_usado") or "") not in (
+                "texto_fijo",
+                "abstencion",
+                "plantilla",
+            )
+            _sin_fecha_de_la_ia = False
+            try:
+                from app.services.contrato_sin_fecha import es_ficha_sin_fecha as _es_sf_redes
+
+                _sin_fecha_de_la_ia = _escrito_de_la_ia and _es_sf_redes(locals().get("_ficha_vig"))
+            except Exception as _e_sfr:  # noqa: BLE001 — sin el dato, como antes
+                logger.debug(f"[CONTRATO-SIN-FECHA] redes: {_e_sfr}")
+
             # ═══════════════════════════════════════════════════════════
             #  Ronda 3 (16-jun-2026) — RED FINAL contratos ajenos.
             #  Evidencia caso 5 (DISPENSARIO MEDICO citando "440-DIGSA/
@@ -18952,7 +19029,9 @@ class GlosaService:
             #  contrato vigente entre las partes" antes de entregar.
             # ═══════════════════════════════════════════════════════════
             try:
-                _dictamen_sin_ajeno = _neutralizar_contratos_ajenos(dictamen, str(data.eps or ""))
+                _dictamen_sin_ajeno = _neutralizar_contratos_ajenos(
+                    dictamen, str(data.eps or ""), sin_fecha=_sin_fecha_de_la_ia
+                )
                 if _dictamen_sin_ajeno != dictamen:
                     dictamen = _dictamen_sin_ajeno
             except Exception as _e_ca:
@@ -18968,7 +19047,10 @@ class GlosaService:
             # ═══════════════════════════════════════════════════════════
             try:
                 _dictamen_sin_inventado = _neutralizar_contratos_inventados(
-                    dictamen, str(data.eps or ""), texto_glosa=texto_base
+                    dictamen,
+                    str(data.eps or ""),
+                    texto_glosa=texto_base,
+                    sin_fecha=_sin_fecha_de_la_ia,
                 )
                 if _dictamen_sin_inventado != dictamen:
                     dictamen = _dictamen_sin_inventado
@@ -18985,7 +19067,7 @@ class GlosaService:
             # ═══════════════════════════════════════════════════════════
             try:
                 _dictamen_sin_clausula = _neutralizar_clausulas_sin_respaldo(
-                    dictamen, str(data.eps or ""), texto_base
+                    dictamen, str(data.eps or ""), texto_base, sin_fecha=_sin_fecha_de_la_ia
                 )
                 if _dictamen_sin_clausula != dictamen:
                     dictamen = _dictamen_sin_clausula
@@ -19257,14 +19339,9 @@ class GlosaService:
                     es_ficha_sin_fecha as _es_ficha_fin,
                 )
 
-                _de_la_ia_sf = str(locals().get("modelo_usado") or "") not in (
-                    "texto_fijo",
-                    "abstencion",
-                    "plantilla",
-                )
                 _frases_ctr = (
-                    _afirma_ctr_fin(_todo_el_escrito(dictamen))
-                    if _de_la_ia_sf and _es_ficha_fin(locals().get("_ficha_vig"))
+                    _afirma_ctr_fin(_todo_el_escrito(dictamen), eps=str(data.eps or ""))
+                    if _escrito_de_la_ia and _es_ficha_fin(locals().get("_ficha_vig"))
                     else []
                 )
                 if _frases_ctr:
@@ -20227,11 +20304,13 @@ class GlosaService:
                 # 25-08-2026: un contrato vencido no «permanece vigente». Ver
                 # _no_afirmar_contrato_vencido — GL-118 y GL-119.
                 # 14-10-2026 (decisión de Yesid del 14-10, H07): con la fecha del
-                # servicio, para que sin ella la red no reescriba (ver la función).
+                # servicio, para que sin ella la red no reescriba lo que escribió
+                # la IA (ver la función). El texto fijo sigue como antes (R2).
                 _dict_y = _no_afirmar_contrato_vencido(
                     _dict_y,
                     eps=str(data.eps or ""),
                     fecha_servicio=locals().get("_fecha_servicio"),
+                    escrito_de_la_ia=_escrito_de_la_ia,
                 )
                 # Ronda 18 (Bug Z): audita cláusulas evadidas (no modifica;
                 # registra warning para que el gestor revise).

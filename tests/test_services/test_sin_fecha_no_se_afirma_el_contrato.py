@@ -28,8 +28,10 @@ Lo que se probó y por qué:
    lo negado, lo condicionado, lo que se le atribuye a la entidad, lo citado entre
    comillas y lo genérico («SEGÚN CONTRATO»).
 3. La red del contrato vencido (`_no_afirmar_contrato_vencido`) medía contra hoy y
-   no recibía la fecha. Ahora la recibe y, sin ella, no reescribe: su texto («EL
-   CONTRATO QUE RIGIÓ LA RELACIÓN…») también afirmaba que el contrato rigió.
+   no recibía la fecha. Ahora la recibe y, sin ella, no reescribe lo que escribió la
+   IA: su texto («EL CONTRATO QUE RIGIÓ LA RELACIÓN…») también afirmaba que el
+   contrato rigió. El texto fijo sigue como antes (revisión en contra, R2: ver
+   `test_sin_fecha_no_se_afirma_el_contrato_revision.py`).
 4. La autocrítica no puede meter la afirmación en un escrito que no la traía.
 
 «Sin la fecha del servicio» es lo que el motor ya trataba así (la ficha de
