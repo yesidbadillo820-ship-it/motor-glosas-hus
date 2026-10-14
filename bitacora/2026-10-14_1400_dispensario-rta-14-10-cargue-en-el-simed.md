@@ -138,6 +138,21 @@ intento, al Confirmar, subieron el PDF y el XML pero el CUV no. Se le pidió
 a Yesid una prueba de un minuto: agregar solo el CUV, pulsar «Iniciar
 subida» y mandar el pantallazo.
 
+**La prueba de Yesid con el CUV (15:22).** Agregó solo el CUV en «Soportes
+NC» y pulsó «Iniciar subida». El portal abrió un PDF «RESULTADO DE ERRORES»:
+«3690 – El Numero de la NC no corresponde con el reportado ante el
+Ministerio – HUS552402».
+- El CUV estaba bien; lo que no cuadra es el número escrito en «Nota
+  Credito Rta Glosa». El robot escribe 336292 y en el XML de la DIAN la nota
+  es NCDGH336292.
+- En «Facturas Conciliadas» el número solo sí sirvió (actas 858 y 869),
+  pero esta pantalla lo compara con el Ministerio cuando se sube el CUV.
+- **Lo propuso Claude, sin confirmar todavía:** en esta pantalla va el
+  número completo. Se le pidió a Yesid probarlo a mano con NCDGH336292.
+- Se dejó listo en el robot: en rta-glosa escribe el número completo
+  sacado del XML. Además, si el portal abre su «RESULTADO DE ERRORES»,
+  para con SOPORTE_RECHAZADO en vez de seguir.
+
 #### PENDIENTE
 
 - **Terminar la HUS557907 y la HUS552402.** En cada una hay que corregir el
