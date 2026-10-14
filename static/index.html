@@ -28652,7 +28652,7 @@ async function armarDescargar(){
     var blob = await r.blob();
     var url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url;
-    a.download = 'ACTA_SINAC_' + ((document.getElementById('armar-acta').value||'NUEVA').trim() || 'NUEVA') + '.xlsx';
+    a.download = mesaNombreDescarga(r, 'ACTA_SINAC_' + ((document.getElementById('armar-acta').value||'NUEVA').trim() || 'NUEVA') + '.xlsx');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     var aviso = parte.total_avisos

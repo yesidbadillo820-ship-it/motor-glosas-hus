@@ -130,6 +130,57 @@ class TestElEncabezadoYElPie:
             )
         assert celdas["NOMBRE: "].font.sz == 10 and celdas["NOMBRE: "].font.b
 
+    def test_ninguna_fila_queda_mas_baja_que_su_letra(self, cliente):  # noqa: F811
+        """Revisión del 14-10: en el pie del modelo había filas justas para su
+        Bookman 16 (20,25 pt); achicadas ×10/17 quedaban en 11,9 con letra 10."""
+        m = _mesa(cliente)
+        firmas = [
+            {"nombre": f"PERSONA {n}", "cargo": "CARGO DE PRUEBA", "correo": f"{n}@b.co"}
+            for n in range(4)
+        ]
+        cliente.put(f"/conciliaciones/mesa/{m['id']}/firmas", json={"firmas": firmas})
+        _, ws = _acta(cliente, m)
+        for fila in list(range(1, 12)) + list(range(19, ws.max_row + 1)):
+            letras = [float(c.font.sz) for c in ws[fila] if c.value not in (None, "") and c.font.sz]
+            alto = ws.row_dimensions[fila].height
+            if letras and alto:
+                assert alto >= max(letras) * 1.35 - 0.01, (fila, alto, max(letras))
+
+    def test_los_logos_siguen_centrados(self, cliente):  # noqa: F811
+        from openpyxl.utils import get_column_letter
+
+        def x(hoja, col, off):
+            ancho = lambda c: (
+                (hoja.column_dimensions[get_column_letter(c + 1)].width or 8.43) * 7 + 5
+            )  # noqa: E731
+            return sum(ancho(c) for c in range(col)) * 9525 + off
+
+        modelo = openpyxl.load_workbook(MODELO)["ACTA"]
+        centros_modelo = sorted(
+            (
+                x(modelo, im.anchor._from.col, im.anchor._from.colOff)
+                + x(modelo, im.anchor.to.col, im.anchor.to.colOff)
+            )
+            / 2
+            for im in modelo._images
+        )
+        _, ws = _acta(cliente, _mesa(cliente))
+        centros = sorted(
+            x(ws, im.anchor._from.col, im.anchor._from.colOff) + im.anchor.ext.width / 2
+            for im in ws._images
+        )
+        for centro, esperado in zip(centros, centros_modelo):
+            assert abs(centro - esperado) < 10 * 9525  # menos de 10 píxeles
+
+    def test_el_dato_de_la_firma_a_la_altura_de_su_rotulo(self, cliente):  # noqa: F811
+        m = _mesa(cliente)
+        firmas = [{"nombre": "PERSONA DE PRUEBA", "cargo": "TECNICO", "correo": "a@b.co"}]
+        cliente.put(f"/conciliaciones/mesa/{m['id']}/firmas", json={"firmas": firmas})
+        _, ws = _acta(cliente, m)
+        celda = next(c for f in ws.iter_rows(min_row=18) for c in f if c.value == "TECNICO")
+        rotulo = ws.cell(celda.row, celda.column - 1)
+        assert celda.alignment.vertical == rotulo.alignment.vertical
+
     def test_los_renglones_siguen_en_arial_10(self, cliente):  # noqa: F811
         _, ws = _acta(cliente, _mesa(cliente))
         assert (ws["E12"].font.name, ws["E12"].font.sz) == ("Arial", 10)
@@ -144,6 +195,9 @@ class TestElRetornoDeExcel:
             ("DE LA UNIDAD DE_X000D_\nCONCENTRADO", "DE LA UNIDAD DE\nCONCENTRADO"),
             ("UNO\r\nDOS\rTRES", "UNO\nDOS\nTRES"),
             ("UNO_X000A_DOS_x0009_TRES", "UNO\nDOS\tTRES"),
+            # El salto que se pega desde Word, y otros códigos de control.
+            ("FALTA SOPORTE_x000B_DE LA ORDEN", "FALTA SOPORTE\nDE LA ORDEN"),
+            ("UNO_x0001_DOS", "UNO DOS"),
             ("SIN NADA", "SIN NADA"),
         ],
     )
@@ -157,6 +211,23 @@ class TestElRetornoDeExcel:
         r, ws = _acta(cliente, m)
         assert ws["J12"].value == "SE GLOSA DE LA UNIDAD DE\nCONCENTRADO"
         assert "_X000D_" not in leer_acta(r.content).lineas[0].descripcion
+
+    def test_en_mayuscula_los_codigos_de_excel_no_se_rompen(self):
+        from app.services.acta_conciliacion_excel import en_mayuscula_para_excel
+
+        assert en_mayuscula_para_excel("dato_x00e9_fin") == "DATO_x00E9_FIN"
+        assert en_mayuscula_para_excel("falta_x000B_orden") == "FALTA\nORDEN"
+
+    def test_el_panel_del_renglon_tambien_sale_limpio(self, cliente, db):  # noqa: F811
+        """Una mesa abierta antes del arreglo tiene el «_x000D_» guardado."""
+        from app.models.db import MesaLineaRecord
+
+        m = _mesa(cliente)
+        renglon = db.query(MesaLineaRecord).filter_by(id=m["lineas"][0]["id"]).first()
+        renglon.descripcion = "SE GLOSA DE LA UNIDAD DE_x000D_\nCONCENTRADO"
+        db.commit()
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}")
+        assert r.json()["descripcion"] == "SE GLOSA DE LA UNIDAD DE\nCONCENTRADO"
 
     def test_un_acta_que_ya_lo_trae_en_mayuscula_se_lee_limpia(self):
         """El acta 899 salió del motor con «_X000D_»: al volver a subirla, se
@@ -196,6 +267,35 @@ class TestElNombreDelArchivo:
     def test_como_manda_sinac(self, numero, corto, razon, nombre):
         m = SimpleNamespace(numero_acta=numero, nombre_corto=corto, razon_social=razon)
         assert mesa.nombre_del_archivo(m) == nombre
+
+    def test_un_nombre_largo_no_pierde_el_optimizada(self):
+        nombre = mesa.nombre_de_archivo_del_acta(
+            "899",
+            "UNION TEMPORAL " + "SERVICIOS DE SALUD INTEGRALES " * 6 + "S.A.S.",
+            "",
+            "OPTIMIZADA",
+        )
+        assert nombre.endswith(" - OPTIMIZADA") and len(nombre) <= 150
+        assert nombre.startswith("ACTA Nº 899 ESE HUS - UNION TEMPORAL")
+
+    def test_el_pdf_no_repite_el_simbolo(self, cliente):  # noqa: F811
+        if not MODELO.is_file():
+            pytest.skip("falta el modelo del acta")
+        import pdfplumber
+
+        m = _mesa(cliente)
+        r = cliente.put(
+            f"/conciliaciones/mesa/{m['id']}/encabezado", json={"numero_acta": "N° 899"}
+        )
+        assert cliente.get(f"/conciliaciones/mesa/{m['id']}").json()["numero_acta"] == "899"
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.pdf")
+        with pdfplumber.open(io.BytesIO(r.content)) as doc:
+            texto = doc.pages[0].extract_text() or ""
+        assert "Acta Nº 899 · página 1" in texto and "N° 899" not in texto
+
+    def test_armar_y_descargar_acta_tambien(self):
+        armar = HTML[HTML.index("/conciliaciones/acta-excel/armar'") :][:2000]
+        assert "a.download = mesaNombreDescarga(r," in armar
 
     def test_el_excel_el_pdf_y_el_optimizado(self, cliente):  # noqa: F811
         if not MODELO.is_file():

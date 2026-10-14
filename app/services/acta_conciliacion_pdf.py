@@ -27,7 +27,12 @@ import io
 from datetime import date, datetime
 from typing import Any, Optional
 
-from app.services.acta_conciliacion_excel import Acta, LineaActa, _fecha_de
+from app.services.acta_conciliacion_excel import (
+    Acta,
+    LineaActa,
+    _fecha_de,
+    numero_de_acta_limpio,
+)
 
 AZUL = "#033783"  # el azul de las franjas del modelo 2026
 TITULO = (
@@ -470,7 +475,8 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
     )
 
     # ── El marco de la hoja y el pie de página ──
-    numero = acta.numero_acta or ""
+    # «Nº» lo pone el pie: un «N° 899» escrito en la mesa no sale doble.
+    numero = numero_de_acta_limpio(acta.numero_acta)
 
     def decorar(lienzo, doc) -> None:
         lienzo.saveState()

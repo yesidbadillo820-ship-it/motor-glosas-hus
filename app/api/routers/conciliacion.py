@@ -1723,14 +1723,22 @@ async def acta_excel_armar(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo escribir el acta sobre el modelo: {e}") from e
 
-    nombre = f"ACTA_SINAC_{encabezado.numero_acta or 'NUEVA'}.xlsx".replace(" ", "_")
+    from app.services import mesa_conciliacion as svc_mesa
+
+    # El nombre de la gestión documental de SINAC, como en la mesa (14-10-2026).
+    nombre = (
+        svc_mesa.nombre_de_archivo_del_acta(
+            encabezado.numero_acta or "", encabezado.razon_social or ""
+        )
+        + ".xlsx"
+    )
     import json as _json
 
     return StreamingResponse(
         _io.BytesIO(libro),
         media_type=_XLSX,
         headers={
-            "Content-Disposition": f'attachment; filename="{nombre}"',
+            "Content-Disposition": _descarga(nombre),
             "X-Acta-Parte": _json.dumps(
                 {k: parte[k] for k in ("lineas", "facturas_con_glosa", "total_avisos")}
             ),

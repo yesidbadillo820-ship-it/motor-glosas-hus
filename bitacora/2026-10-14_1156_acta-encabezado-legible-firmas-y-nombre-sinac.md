@@ -45,6 +45,27 @@ que se instaló en el contenedor para eso):
   - Lo que se escriba antes del número («N°», «#») sobra y se quita.
   - El pie de cada hoja del PDF dice «Acta Nº 899».
 
+**La revisión en contra (agentes que buscan fallas) encontró, y se arregló:**
+- Algunas filas del pie quedaban más bajas que su letra: el alto bajaba
+  ×10/17 y la letra no baja de 10. Ahora ninguna fila queda más baja que lo
+  que pide su letra.
+- Los logos quedaban corridos a la izquierda de su recuadro. Ahora siguen
+  centrados donde estaban.
+- El dato de la firma quedaba más abajo que su rótulo. Ahora va a la misma
+  altura.
+- «Armar y descargar acta», en el mismo panel, seguía bajando
+  «ACTA_SINAC_899.xlsx». Ahora usa el mismo nombre de SINAC.
+- Con «N° 899» escrito en la mesa, el PDF decía «Acta Nº N° 899». Ahora el
+  número se guarda limpio («899»), y el Excel, el PDF y el nombre lo usan
+  así.
+- Con una razón social muy larga se cortaba «- OPTIMIZADA». Ahora se recorta
+  la entidad.
+- Otros códigos de Excel («_x000B_», el salto que se pega desde Word) se
+  veían en mayúscula. Ahora se cambian por un salto o un espacio, y los que
+  quedan conservan la «x» minúscula.
+- En el panel del renglón («Gestionar») las mesas viejas seguían mostrando
+  «_x000D_». Ya no.
+
 **Comprobado con el acta 899 real**, que no se sube al repositorio. Se abrió
 como acta empezada y se volvió a sacar:
 - encabezado en Bookman 10, 16 y 20; altos de 17,65, 10,59, 67,5 … 34,5
@@ -56,8 +77,8 @@ como acta empezada y se volvió a sacar:
 - renderizado antes y después: el encabezado ya va a la escala de los
   renglones.
 
-**Pruebas:** 25 nuevas, en `tests/test_api/test_mesa_encabezado_y_nombre.py`.
-Se ajustaron 5 viejas que esperaban «ACTA_SINAC_…», el zoom de 75 % o la
+**Pruebas:** 36 nuevas, en `tests/test_api/test_mesa_encabezado_y_nombre.py`.
+Se ajustaron 6 viejas que esperaban «ACTA_SINAC_…», el zoom de 75 % o la
 Bookman 17.
 
 #### PENDIENTE
@@ -84,12 +105,18 @@ Bookman 17.
   - `ZOOM_DEL_ACTA = 100`;
   - `_escribir_firmas.poner` copia la letra del rótulo sin negrilla;
   - `dato()` y `_letra_de_los_renglones` usan `sin_retornos_de_excel`.
-- **`acta_conciliacion_excel.py`:** `sin_retornos_de_excel()`, usada en
-  `_texto`.
+- **`acta_conciliacion_excel.py`:**
+  - `sin_retornos_de_excel()`, usada en `_texto`, con los códigos de control;
+  - `en_mayuscula_para_excel()`;
+  - `numero_de_acta_limpio()`.
 - **`acta_conciliacion_pdf.py`:** «Acta Nº» en el pie y en el título.
-- **`mesa_conciliacion.py`:** `nombre_corto_sugerido()` y
-  `nombre_del_archivo()`; `guardar_encabezado` guarda `nombre_corto` y
-  devuelve el nombre.
+- **`mesa_conciliacion.py`:**
+  - `nombre_corto_sugerido()`, `nombre_de_archivo_del_acta()` y
+    `nombre_del_archivo()`;
+  - `guardar_encabezado` guarda `nombre_corto` y el número limpio, y
+    devuelve el nombre;
+  - `detalle_linea` devuelve la descripción limpia.
+- **`/acta-excel/armar`:** el nombre de SINAC con `_descarga()`.
 - **`models/db.py`:** la columna `nombre_corto` en `mesas_conciliacion`
   (`COLUMNAS_NUEVAS_MESA`).
 - **Rutas:**

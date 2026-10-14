@@ -223,7 +223,9 @@ se aceptó antes».
   optimizado termina en «- OPTIMIZADA». Solo el símbolo «Nº». La entidad se
   escribe en «Datos del acta» → «Entidad en el nombre del archivo»; si se
   deja en blanco, va la razón social sin «S.A.», «S.A.S.» ni «LTDA». La
-  mesa muestra cómo saldrá el nombre.
+  mesa muestra cómo saldrá el nombre. «Armar y descargar acta» usa el mismo
+  nombre. Lo que se escriba delante del número («N° 899», «# 899») se quita
+  al guardarlo: el «Nº» lo pone el acta.
 - **Cada renglón tiene el alto que pide su texto** («que todo se pueda ver
   bien», 06-10-2026). Si un texto no cabe ni en el renglón más alto que
   permite Excel (409 puntos), la letra de ESA celda baja, hasta un mínimo

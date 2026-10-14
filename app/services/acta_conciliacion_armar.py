@@ -48,7 +48,13 @@ from datetime import date, datetime
 from io import BytesIO
 from typing import Any, Optional
 
-from app.services.acta_conciliacion_excel import Acta, LineaActa, sin_retornos_de_excel
+from app.services.acta_conciliacion_excel import (
+    Acta,
+    LineaActa,
+    en_mayuscula_para_excel,
+    numero_de_acta_limpio,
+    sin_retornos_de_excel,
+)
 
 # ── El prefijo de las facturas del hospital y su ancho ──────────────────
 PREFIJO_HUS = "HUS"
@@ -1348,14 +1354,19 @@ def _encabezado_y_pie_a_escala(ws, fila_enc: int, fila_total: int) -> None:
         alto = sum(alto_pt(f) for f in range(de.row, a.row)) * _EMU_POR_PUNTO
         alto += a.rowOff - de.rowOff
         de.rowOff = int(de.rowOff * escala)
+        # Las columnas no se achican: el logo se corre la mitad de lo que se
+        # achicó, para que siga centrado donde estaba.
+        corrido = de.colOff + int(ancho * (1 - escala) / 2)
+        while corrido >= ancho_px(de.col) * _EMU_POR_PIXEL:
+            corrido -= int(ancho_px(de.col) * _EMU_POR_PIXEL)
+            de.col += 1
+        de.colOff = corrido
         imagen.anchor = OneCellAnchor(
             _from=de, ext=XDRPositiveSize2D(int(ancho * escala), int(alto * escala))
         )
 
     for fila in filas:
-        alto = ws.row_dimensions[fila].height
-        if alto:
-            ws.row_dimensions[fila].height = round(alto * escala, 2)
+        mayor = 0.0  # la letra más grande con texto en la fila, ya achicada
         for col in range(1, ws.max_column + 1):
             celda = ws.cell(fila, col)
             if isinstance(celda, MergedCell) or not celda.font or not celda.font.sz:
@@ -1363,6 +1374,13 @@ def _encabezado_y_pie_a_escala(ws, fila_enc: int, fila_total: int) -> None:
             letra = copy(celda.font)
             letra.sz = max(TAMANO_DE_LOS_RENGLONES, round(float(celda.font.sz) * escala))
             celda.font = letra
+            if celda.value not in (None, ""):
+                mayor = max(mayor, float(letra.sz))
+        alto = ws.row_dimensions[fila].height
+        if alto:
+            # Nunca más bajo que su letra: la letra no baja de 10, y en el
+            # pie del modelo había filas justas para su Bookman 16 (20,25).
+            ws.row_dimensions[fila].height = round(max(alto * escala, mayor * 1.35), 2)
 
     # Los títulos de la tabla: el alto justo para que se lean enteros.
     lineas = 1
@@ -1399,7 +1417,7 @@ def _letra_de_los_renglones(
             celda.font = letra
             if isinstance(celda.value, str) and not celda.value.startswith("="):
                 # Sin el «_x000D_» de Excel: en mayúscula ya no se esconde.
-                celda.value = sin_retornos_de_excel(celda.value).upper()
+                celda.value = en_mayuscula_para_excel(celda.value)
         if alto is not None:
             ws.row_dimensions[fila].height = alto
 
@@ -1460,9 +1478,14 @@ def _escribir_firmas(ws, fila_total: int, firmas: list[dict], entidad: str) -> N
             # La letra del rótulo, sin negrilla: en el modelo la casilla del
             # dato traía Calibri 11 y el nombre salía en otra letra que el
             # cargo y el correo (acta 899 de CHICAMOCHA, 14-10-2026).
-            letra = copy(ws.cell(fila, col - 1).font)
+            rotulo = ws.cell(fila, col - 1)
+            letra = copy(rotulo.font)
             letra.b = False
             celda.font = letra
+            # Y a la misma altura que su rótulo (el modelo lo traía abajo).
+            alineacion = copy(celda.alignment)
+            alineacion.vertical = rotulo.alignment.vertical
+            celda.alignment = alineacion
 
     for n, (fila, col) in enumerate(casillas):
         firma = firmas[n] if n < len(firmas) else {}
@@ -1534,7 +1557,8 @@ def escribir_en_modelo(
         "nit": encabezado.nit,
         "razon_social": encabezado.razon_social,
         "fecha_conciliacion": encabezado.fecha_conciliacion,
-        "numero_acta": encabezado.numero_acta,
+        # Sin el «N°» que se haya escrito delante (el rótulo ya dice NUMERO).
+        "numero_acta": numero_de_acta_limpio(encabezado.numero_acta),
         "periodo": encabezado.periodo,
         "cantidad_facturas": acta.cantidad_facturas_declarada,
         "valor_a_conciliar": acta.valor_a_conciliar_declarado,
