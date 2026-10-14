@@ -35,6 +35,17 @@ PERFILES_EPS: dict[str, dict] = {
             "sobre 'la EPS se equivoca'."
         ),
         "cierre_preferido": "invitación a conciliación técnica",
+        # 14-10-2026 (batería b5dd0fd1, SM-06): sin soportes a la vista (ver
+        # `bloque_perfil_para_prompt`).
+        "caracteristicas_sin_soportes": (
+            "Auditoría enfocada en revisión normativa (Res. 2284/2023). "
+            "Responden bien a argumentos que delimitan la causal con la norma."
+        ),
+        "tactica_recomendada_sin_soportes": (
+            "Referencia explícita a Res. 2284/2023 para desvirtuar la causal de "
+            "glosa. No tienes la historia clínica a la vista: no digas qué "
+            "contiene; ofrécela."
+        ),
     },
     "COOSALUD": {
         "estilo": "administrativo",
@@ -63,6 +74,19 @@ PERFILES_EPS: dict[str, dict] = {
         ),
         "evitar": "Argumentos exclusivamente contractuales sin soporte clínico.",
         "cierre_preferido": "invitación a mesa de auditoría médica conjunta",
+        # 14-10-2026 (batería b5dd0fd1, SM-06): sin soportes a la vista (ver
+        # `bloque_perfil_para_prompt`).
+        "caracteristicas_sin_soportes": (
+            "Auditoría con fuerte componente clínico, que revisa la causal con detalle."
+        ),
+        "tactica_recomendada_sin_soportes": (
+            "No tienes la historia clínica a la vista: cita la norma y la causal, "
+            "y ofrece la historia clínica; nada de folios, médico tratante, "
+            "diagnóstico ni hallazgos clínicos."
+        ),
+        "evitar_sin_soportes": (
+            "Decir qué contiene la historia clínica o cualquier documento que no tienes a la vista."
+        ),
     },
     "DISPENSARIO MEDICO": {
         "estilo": "institucional-militar",
@@ -182,17 +206,33 @@ def perfil_para_eps(eps: str) -> dict | None:
     return None
 
 
-def bloque_perfil_para_prompt(eps: str) -> str:
-    """Retorna bloque formateado para inyectar al user prompt de la IA."""
+def bloque_perfil_para_prompt(eps: str, sin_soportes_a_la_vista: bool = False) -> str:
+    """Retorna bloque formateado para inyectar al user prompt de la IA.
+
+    `sin_soportes_a_la_vista` (14-10-2026, batería b5dd0fd1, SM-06): la IA no
+    tiene el texto de ningún soporte. El perfil de NUEVA EPS pedía «anclaje en
+    historia clínica» y el de COMPENSAR «cita de historia clínica con folios,
+    médico tratante, CIE-10» y «EVITAR argumentos sin soporte clínico», en el
+    mismo prompt que le prohíbe afirmar lo que no recibió (MG-02): N15-2 escribió
+    «EL REGISTRO DE ATENCIÓN INDICA…». Esas dos entidades traen una versión sin
+    soportes de lo que nombra la historia clínica (`*_sin_soportes`); las demás
+    no la nombran y quedan igual. Es un dato: no se agrega ningún freno.
+    """
     p = perfil_para_eps(eps)
     if not p:
         return ""
+
+    def _campo(nombre: str) -> str:
+        if sin_soportes_a_la_vista and p.get(f"{nombre}_sin_soportes"):
+            return p[f"{nombre}_sin_soportes"]
+        return p[nombre]
+
     return (
         f"\n[PERFIL DE ESTILO DE LA ENTIDAD PAGADORA — {p['nombre']}]\n"
         f"  • Estilo: {p['estilo']}\n"
-        f"  • Características: {p['caracteristicas']}\n"
-        f"  • Táctica recomendada: {p['tactica_recomendada']}\n"
-        f"  • EVITAR: {p['evitar']}\n"
+        f"  • Características: {_campo('caracteristicas')}\n"
+        f"  • Táctica recomendada: {_campo('tactica_recomendada')}\n"
+        f"  • EVITAR: {_campo('evitar')}\n"
         f"  • Cierre preferido: {p['cierre_preferido']}\n"
         f"⚠ Adapta la respuesta al estilo de auditoría de esta entidad.\n"
     )

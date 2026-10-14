@@ -327,8 +327,12 @@ _EL_RIPS_COMO_SUJETO = (
 # Los verbos con que se dice qué trae el RIPS o cómo está. Solo formas conjugadas
 # (el infinitivo es lo que la norma pide: «DEBE CUMPLIR»), y el pasado con tilde:
 # «REGISTRO», «REPORTE» y «DOCUMENTO» son sustantivos.
+# 14-10-2026 (batería b5dd0fd1, H01): «EL RIPS PRESENTA LA ESTRUCTURA ESTABLECIDA»
+# (N14-3). Solo «presenta(n)» sin «SE» delante: «EL RIPS SE PRESENTÓ CON LA
+# CUENTA» habla de la radicación, no de lo que trae.
 _VERBO_DEL_RIPS = (
     r"(?:cumpl(?:e|en|i[óo])|correspond(?:e|en|i[óo])|coincid(?:e|en|i[óo])|concuerd(?:a|an)"
+    r"|(?<!\bse\s)present(?:a|an)"
     r"|reflej(?:a|an|ó)|contien(?:e|en)|inclu(?:ye|yen|y[óo])|registr(?:a|an|ó)"
     r"|consign(?:a|an|ó)|report(?:a|an|ó)|acredit(?:a|an|ó)|certific(?:a|an|ó)"
     r"|demuestra[n]?|demostr[óo]|document(?:a|an|ó)|describ(?:e|en|i[óo])|indic(?:a|an|ó)"
@@ -366,10 +370,20 @@ _COMPLEMENTO_DEL_RIPS = (
     r"|\s+con\s+(?:el\s+)?(?:cuv|c[óo]digo\s+[úu]nico\s+de\s+validaci[óo]n)\b"
     rf"(?:\s*\(\s*cuv\s*\))?(?:{_PALABRA_DE_LA_MISMA_ORACION}){{0,4}}?)"
 )
+# 14-10-2026 (batería b5dd0fd1, H01): «EL RIPS CORRESPONDIENTE A LA ATENCIÓN ESTÁ
+# DISPONIBLE Y CUMPLE CON LA ESTRUCTURA REQUERIDA» (N14-1). La «Y» abre otra
+# oración en el hueco de cinco palabras, y «ESTÁ DISPONIBLE» no es lo que trae el
+# RIPS. Justo antes del verbo, y fuera de las cinco palabras, cabe «ESTÁ (o SE
+# ENCUENTRA) <una palabra> Y». No entra «ESTÁ DISPONIBLE PARA QUE…» ni «ESTÁ A
+# DISPOSICIÓN Y SE OFRECE» (lo que sigue no es un verbo de lo que trae).
+_ESTA_DISPONIBLE_Y = (
+    r"(?:\s+(?:est[áa]n?|se\s+encuentran?)\s+(?!(?:a|para|en|de|que)\b)[^\s,;:.()«»\"“”<>]+"
+    r"\s+(?:y|e))?"
+)
 _AFIRMACION_DEL_RIPS = re.compile(
     rf"{_EL_RIPS_COMO_SUJETO}{_HUECO_DE_LA_MISMA_ORACION}"
     rf"(?:{_COMPLEMENTO_DEL_RIPS}{_HUECO_DE_LA_MISMA_ORACION}){{0,3}}"
-    rf"(?:\s+que)?\s+{_VERBO_DEL_RIPS}"
+    rf"{_ESTA_DISPONIBLE_Y}(?:\s+que)?\s+{_VERBO_DEL_RIPS}"
     # «EL RIPS Y LA FACTURA ELECTRÓNICA QUE ATESTIGUAN LA ESTANCIA» (N23-3).
     rf"|{_EL_RIPS_COMO_SUJETO}\s*(?:,|\by\b)\s*(?:el|la|los|las)(?:\s+[^\s,;:.]+){{1,3}}?"
     rf"\s+que\s+{_VERBO_DEL_RIPS_EN_PLURAL}"
@@ -462,9 +476,14 @@ def afirmaciones_del_rips(texto: str, glosa: str = "") -> list[str]:
 def _la_frase_hasta_lo_que_afirma(frase: str, inicio: int) -> str:
     """La frase en 300 letras, como siempre; si lo que afirma queda después del
     corte, desde un poco antes de eso (13-10-2026, N14-1: el encabezado del
-    cuadro queda pegado a la primera oración y el aviso no mostraba el RIPS)."""
+    cuadro queda pegado a la primera oración y el aviso no mostraba el RIPS).
+
+    14-10-2026 (batería b5dd0fd1, H02 d): el revisor de citas muestra las
+    primeras 160 letras, y eso es lo que lee la IA en el segundo intento. En
+    N14-1 lo que afirmaba («EL RIPS… ESTÁ DISPONIBLE Y CUMPLE…») quedaba después
+    de las 160: se corta desde un poco antes de eso cuando no cabe en ellas."""
     limpia = re.sub(r"\s+", " ", frase).strip()
-    if len(re.sub(r"\s+", " ", frase[:inicio]).lstrip()) + 60 <= 300:
+    if len(re.sub(r"\s+", " ", frase[:inicio]).lstrip()) + 60 <= 160:
         return limpia[:300]
     desde = frase.rfind(" ", 0, max(0, inicio - 80)) + 1
     return ("…" + re.sub(r"\s+", " ", frase[desde:]).strip())[:300]

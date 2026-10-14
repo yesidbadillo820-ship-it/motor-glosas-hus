@@ -1398,7 +1398,7 @@ H) DEBIDO PROCESO Y MOTIVACIÓN DE ACTOS (C.P. Art. 29, CPACA Art. 42).
 I) TIPICIDAD DE LAS CAUSALES DE GLOSA (Res. 2284/2023 Anexo Técnico 3 — Manual Único). Solo si el servicio es anterior al 01-04-2026 aplica el Anexo Técnico No. 6 de la Res. 3047/2008, hoy derogada.
 J) PROHIBICIÓN DE INTROMISIÓN EN EL ACTO MÉDICO (Ley 1438/2011 Art. 105).
 
-CUANDO CITES un principio, NOMBRALO ("EN APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA…") + su norma de respaldo. Esto eleva el registro frente a la mesa de conciliación.
+CUANDO CITES un principio, NOMBRALO ("EN APLICACIÓN DEL PRINCIPIO DEL DEBIDO PROCESO…") + su norma de respaldo. Esto eleva el registro frente a la mesa de conciliación. PACTA SUNT SERVANDA y los demás principios del contrato solo cuando la glosa discute la tarifa o el contrato.
 
 ═══════════════ REGLAS ABSOLUTAS ═══════════════
 1. NO INVENTES NADA. Si un dato (CUPS, valor, médico, paciente, contrato) no está en los DATOS DEL CASO, redacta FLUIDO con frases naturales en minúsculas tipo "el procedimiento facturado conforme al CUPS detallado en la factura", "el valor objetado consignado en el expediente", "el paciente identificado en el expediente", "el médico tratante". NUNCA copies frases con mayúsculas tipo placeholder como "CUPS INDICADO EN EL EXPEDIENTE" — se ve a copia-pega. Nunca cifras, nombres ni números inventados.
@@ -1639,7 +1639,7 @@ Verifica MENTALMENTE antes de cerrar el <argumento>:
 ☐ ¿Identifica entidad pagadora, código, valor y servicio?
 ☐ ¿Cita el contrato específico y su cláusula aplicable (si está disponible)?
 ☐ ¿Cita a lo sumo 3 normas, con número y artículo exacto (ver REGLA DURA)?
-☐ ¿Nombra al menos 1 principio doctrinal (Pacta Sunt Servanda / Lex Artis / etc.)?
+☐ ¿Nombra al menos 1 principio doctrinal que venga al caso (debido proceso, tipicidad, Lex Artis…; Pacta Sunt Servanda solo si la glosa es de tarifa o de contrato)?
 ☐ ¿Identifica vicios procedimentales si los hay?
 ☐ ¿Cierra con «SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.», sin plazos, correos ni escalera procesal (SALVO que una PLANTILLA BASE del banco HUS ordene otro cierre — la plantilla manda)?
 ☐ ¿NO inventa datos? ¿NO usa placeholders con corchetes?
@@ -2709,10 +2709,95 @@ _2TER_CON_LA_REGLA = (
     + _FORMULA_DEL_CASO
     + ")"
 )
-_2TER_YA_PRECISO = (
-    "no escribas que obran en el expediente: la entidad ya precisó el documento que echa de "
-    "menos; no le pidas precisarlo: ofrécelo por su nombre"
-)
+# 14-10-2026 (batería b5dd0fd1, SM-05, N08-C y H10). La orden «ofrécelo por su
+# nombre» llegaba hasta nueve veces en una llamada, y la IA la copió tal cual en
+# el escrito que se radica: «OFRECEMOS LA HOJA DE ATENCIÓN DE URGENCIAS POR SU
+# NOMBRE» (N13-1), «PUEDE SER OFRECIDA POR NOMBRE» (N13-2), «PUEDEN SER
+# PROPORCIONADOS DE INMEDIATO POR NOMBRE» (N08-2). MG-02 decide QUE el documento
+# se ofrece; las palabras son las del ofrecimiento aprobado el 30-09, que el
+# prompt ya da como modelo para el RIPS y que los frenos ya reconocen como
+# ofrecimiento: «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…». Ahora la IA
+# recibe la oración lista, con el documento como lo nombró la entidad, y todos
+# los sitios la sacan de aquí. Sin comillas (MG-08) y sin plazos ni condiciones.
+_PONE_A_DISPOSICION = "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD"
+# El artículo del documento, solo cuando la primera palabra es una de estas: lo
+# demás va como lo escribió la entidad.
+_ARTICULO_DEL_DOCUMENTO = {
+    "LA": (
+        "HOJA",
+        "ORDEN",
+        "HISTORIA",
+        "EPICRISIS",
+        "LECTURA",
+        "FACTURA",
+        "AUTORIZACION",
+        "AUTORIZACIÓN",
+        "DESCRIPCION",
+        "DESCRIPCIÓN",
+        "NOTA",
+        "EVOLUCION",
+        "EVOLUCIÓN",
+        "FORMULA",
+        "FÓRMULA",
+        "PRESCRIPCION",
+        "PRESCRIPCIÓN",
+        "CERTIFICACION",
+        "CERTIFICACIÓN",
+        "CONSTANCIA",
+        "INTERPRETACION",
+        "INTERPRETACIÓN",
+    ),
+    "LAS": ("HOJAS", "ORDENES", "ÓRDENES", "NOTAS", "FACTURAS", "AUTORIZACIONES"),
+    "EL": (
+        "RESULTADO",
+        "REGISTRO",
+        "REPORTE",
+        "INFORME",
+        "SOPORTE",
+        "DOCUMENTO",
+        "CERTIFICADO",
+        "CONSENTIMIENTO",
+        "KARDEX",
+        "RECORD",
+    ),
+    "LOS": ("RESULTADOS", "REGISTROS", "REPORTES", "INFORMES", "SOPORTES", "DOCUMENTOS", "RIPS"),
+}
+
+
+def oracion_que_lo_ofrece(documento_que_precisa: str) -> str:
+    """La oración con que el escrito ofrece el documento que la entidad ya precisó.
+
+    14-10-2026 (batería b5dd0fd1, SM-05): «EL HOSPITAL PONE A DISPOSICIÓN DE LA
+    ENTIDAD LA HOJA DE ATENCION DE URGENCIAS». El documento va con las palabras
+    de la entidad; si su primera palabra es un sustantivo conocido y no trae
+    artículo, se le pone el que corresponde."""
+    doc = re.sub(r"\s+", " ", str(documento_que_precisa or "")).strip().rstrip(" .,;:")
+    doc = doc.strip('«»"“” ').upper()
+    if not doc:
+        return _PONE_A_DISPOSICION + " EL DOCUMENTO QUE ECHA DE MENOS"
+    primera = doc.split(" ", 1)[0]
+    if primera not in ("EL", "LA", "LOS", "LAS", "UN", "UNA", "SU", "SUS"):
+        for articulo, palabras in _ARTICULO_DEL_DOCUMENTO.items():
+            if primera in palabras:
+                doc = f"{articulo} {doc}"
+                break
+    return f"{_PONE_A_DISPOSICION} {doc}"
+
+
+def ofrecelo_con_la_oracion(documento_que_precisa: str) -> str:
+    """La orden para la IA: la oración que va en el escrito, sin comillas (SM-05)."""
+    return "ofrécelo con esta oración, sin comillas: " + oracion_que_lo_ofrece(
+        documento_que_precisa
+    )
+
+
+def _2ter_ya_preciso(documento_que_precisa: str) -> str:
+    return (
+        "no escribas que obran en el expediente: la entidad ya precisó el documento que echa "
+        "de menos; no le pidas precisarlo y " + ofrecelo_con_la_oracion(documento_que_precisa)
+    )
+
+
 # La misma orden en la regla 8.septdecies (b). Citaba también el art. 57 de la
 # Ley 1438, y N18-2 lo citó como «CARGA PROBATORIA»; se quitó el 13-10-2026
 # (revisión en contra de la batería 9c39ebc3, R1-02; ver `_FALLBACK_CON_LA_CARGA`).
@@ -2733,14 +2818,23 @@ _8SEPTDECIES_YA_PRECISO = (
 # La misma orden en el módulo de soportes (SYSTEM_SO): el argumento central y el
 # esqueleto del P2. Se le habían pasado a la primera tanda del 13-10.
 _SO_PIDE_QUE_PRECISE = "ofrécelos y exige a la entidad que precise cuál echa de menos"
-_SO_YA_PRECISO = (
-    "ofrécelos por su nombre: la entidad ya precisó cuál echa de menos, no le pidas precisarlo"
-)
 _SO_P2_PIDE_QUE_PRECISE = "los ofrece y exige a la entidad que precise cuál echa de menos"
-_SO_P2_YA_PRECISO = (
-    "los ofrece por su nombre (la entidad ya precisó cuál echa de menos: no le pidas precisarlo)"
-)
 _SO_CON_LA_REGLA = "sigue la REGLA DE ESTE CASO (escribe que " + _FORMULA_DEL_CASO + ")"
+
+
+def _so_ya_preciso(documento_que_precisa: str) -> str:
+    return (
+        "la entidad ya precisó cuál echa de menos, no le pidas precisarlo; "
+        + ofrecelo_con_la_oracion(documento_que_precisa)
+    )
+
+
+def _so_p2_ya_preciso(documento_que_precisa: str) -> str:
+    return (
+        "lo ofrece con esta oración, sin comillas: "
+        + oracion_que_lo_ofrece(documento_que_precisa)
+        + " (la entidad ya precisó cuál echa de menos: no le pidas precisarlo)"
+    )
 
 
 def como_ofrecer_el_soporte(
@@ -2756,15 +2850,22 @@ def como_ofrecer_el_soporte(
     if regla_del_caso:
         return f"escribe que {_FORMULA_DEL_CASO}"
     if documento_que_precisa:
+        # 14-10-2026 (batería b5dd0fd1, SM-05): la oración lista, no «por su
+        # nombre», que la IA copiaba en el escrito.
         return (
-            f"ofrece «{documento_que_precisa}» por su nombre: la entidad ya precisó lo que "
-            "echa de menos, no le pidas precisarlo"
+            "la entidad ya precisó lo que echa de menos, no le pidas precisarlo; "
+            + ofrecelo_con_la_oracion(documento_que_precisa)
         )
     return sin_precisar
 
 
-def _ya_lo_preciso_la_entidad(base: str, regla_del_caso: bool) -> str:
-    """El system prompt sin pedirle a la entidad lo que ya dio (ver arriba)."""
+def _ya_lo_preciso_la_entidad(
+    base: str, regla_del_caso: bool, documento_que_precisa: str = ""
+) -> str:
+    """El system prompt sin pedirle a la entidad lo que ya dio (ver arriba).
+
+    14-10-2026 (batería b5dd0fd1, SM-05): con el documento que precisó, para
+    darle a la IA la oración que lo ofrece."""
     if regla_del_caso:
         base = base.replace(_FA_CARGA_INVERTIDA, _FA_SIN_CARGA_INVERTIDA)
         base = base.replace(_8SEPTDECIES_PIDE_QUE_PRECISE, _8SEPTDECIES_CON_LA_REGLA)
@@ -2773,9 +2874,9 @@ def _ya_lo_preciso_la_entidad(base: str, regla_del_caso: bool) -> str:
         base = base.replace(_SO_P2_PIDE_QUE_PRECISE, _SO_CON_LA_REGLA)
         return base.replace(_SO_PIDE_QUE_PRECISE, _SO_CON_LA_REGLA)
     base = base.replace(_8SEPTDECIES_PIDE_QUE_PRECISE, _8SEPTDECIES_YA_PRECISO)
-    base = base.replace(_2TER_PIDE_QUE_PRECISE, _2TER_YA_PRECISO)
-    base = base.replace(_SO_P2_PIDE_QUE_PRECISE, _SO_P2_YA_PRECISO)
-    return base.replace(_SO_PIDE_QUE_PRECISE, _SO_YA_PRECISO)
+    base = base.replace(_2TER_PIDE_QUE_PRECISE, _2ter_ya_preciso(documento_que_precisa))
+    base = base.replace(_SO_P2_PIDE_QUE_PRECISE, _so_p2_ya_preciso(documento_que_precisa))
+    return base.replace(_SO_PIDE_QUE_PRECISE, _so_ya_preciso(documento_que_precisa))
 
 
 def get_system_prompt(
@@ -2798,12 +2899,15 @@ def get_system_prompt(
     Después: ~3000 tokens por llamada, cache hit ≥90% después del warm-up.
 
     `regla_del_caso` y `documento_que_precisa` (13-10-2026): lo que la entidad
-    ya precisó (ver `_ya_lo_preciso_la_entidad`). El documento no se escribe
-    aquí, para que el prompt siga siendo estable: lo nombra el user prompt.
+    ya precisó (ver `_ya_lo_preciso_la_entidad`). 14-10-2026 (batería b5dd0fd1,
+    SM-05 y N08-C): el documento sí se escribe aquí, dentro de la oración que lo
+    ofrece; sin él, la IA copiaba «por su nombre» en el escrito. El bloque del
+    anexo y el aviso de expediente vacío, que van en este mismo system prompt,
+    ya lo nombraban.
     """
     base = SYSTEM_MAP.get(prefijo.upper(), SYSTEM_FA)
     if regla_del_caso or documento_que_precisa:
-        base = _ya_lo_preciso_la_entidad(base, regla_del_caso)
+        base = _ya_lo_preciso_la_entidad(base, regla_del_caso, documento_que_precisa)
     # La fecha del hecho decide QUÉ contrato aplica (la malla resuelve por
     # vigencia). Sin fecha se asume hoy, que era el comportamiento anterior.
     contrato = get_contrato(eps, fecha_hecho)
@@ -3108,9 +3212,28 @@ FALLBACK_SIN_SOPORTES = (
 )
 
 
-def fallback_sin_soportes(regla_del_caso: bool = False, documento_que_precisa: str = "") -> str:
+def fallback_sin_soportes(
+    regla_del_caso: bool = False, documento_que_precisa: str = "", sin_el_contrato: bool = False
+) -> str:
     """El respaldo sin soportes, sin pedirle a la entidad lo que ya precisó
-    (13-10-2026, ver `_ya_lo_preciso_la_entidad`). Sin nada de eso, el de siempre."""
+    (13-10-2026, ver `_ya_lo_preciso_la_entidad`). Sin nada de eso, el de siempre.
+
+    `sin_el_contrato` (14-10-2026, batería b5dd0fd1, H11): la causal no es de
+    contrato ni de tarifa (MG-06). La regla 2 no manda fundar en «las cláusulas
+    del contrato», que el BLOQUE 1 del mismo prompt dice que no aplican. La carga
+    de la EPS se queda (P-53)."""
+    if sin_el_contrato:
+        return (
+            fallback_sin_soportes(regla_del_caso, documento_que_precisa)
+            .replace(
+                "fundamenta en las cláusulas del contrato, la normativa",
+                "fundamenta en la normativa",
+            )
+            .replace(
+                "fundamenta en las cláusulas del contrato y la normativa",
+                "fundamenta en la normativa",
+            )
+        )
     if regla_del_caso:
         return FALLBACK_SIN_SOPORTES.replace(
             _FALLBACK_CON_LA_CARGA,
@@ -3121,13 +3244,16 @@ def fallback_sin_soportes(regla_del_caso: bool = False, documento_que_precisa: s
         # La carga de probar la objeción se queda: quitarla es la pregunta P-53,
         # que no se ha decidido (revisión en contra del 13-10). Solo se va
         # «especificar», porque ya especificó.
+        # 14-10-2026 (batería b5dd0fd1, SM-05): la oración que lo ofrece, no «por
+        # su nombre», que la IA copiaba en el escrito.
         return FALLBACK_SIN_SOPORTES.replace(
             _FALLBACK_CON_LA_CARGA,
             _FALLBACK_CON_LA_CARGA.replace("de especificar y probar", "de probar"),
         ).replace(
             _FALLBACK_PIDE_QUE_PRECISE,
             f". La entidad ya precisó «{documento_que_precisa}»: no le pidas precisarlo; "
-            "ofrécelo por su nombre.",
+            + ofrecelo_con_la_oracion(documento_que_precisa)
+            + ".",
         )
     return FALLBACK_SIN_SOPORTES
 
@@ -4958,7 +5084,14 @@ def build_user_prompt(
     try:
         from app.services.perfil_eps import bloque_perfil_para_prompt
 
-        bloque_perfil_str = bloque_perfil_para_prompt(str(eps or ""))
+        # 14-10-2026 (batería b5dd0fd1, SM-06): sin el texto de un soporte a la
+        # vista, el perfil no pide citar la historia clínica. Se mira el texto y
+        # no solo `sin_soportes`: si el servidor conoce el archivo pero su texto
+        # no llegó, la IA tampoco lo leyó.
+        bloque_perfil_str = bloque_perfil_para_prompt(
+            str(eps or ""),
+            sin_soportes_a_la_vista=sin_soportes or not (contexto_pdf or "").strip(),
+        )
     except Exception:
         pass
 
@@ -5046,7 +5179,9 @@ def build_user_prompt(
     pdf_texto = (
         contexto_pdf[:_max_pdf_chars].strip()
         if contexto_pdf
-        else fallback_sin_soportes(regla_del_caso, documento_que_precisa)
+        else fallback_sin_soportes(
+            regla_del_caso, documento_que_precisa, sin_el_contrato=not _la_causal_toca_el_contrato
+        )
     )
 
     # ─── Fase 2 Soportes (jul-2026): gate interactivo de expediente ───
@@ -5116,13 +5251,30 @@ def build_user_prompt(
                         "     del contrato, la normativa y la carga de la EPS de probar su\n"
                         "     objeción (Res. 2284/2023 Anexo Técnico 1).\n"
                     )
+                    # 14-10-2026 (batería b5dd0fd1, SM-05): la oración que lo
+                    # ofrece; «ofrécelo por su nombre» salía copiado en el escrito.
                     _cierre_de_la_regla_3 = (
                         f". La entidad ya precisó\n     «{documento_que_precisa}»: no le pidas "
-                        "precisarlo;\n     ofrécelo por su nombre.\n"
+                        "precisarlo;\n     "
+                        + ofrecelo_con_la_oracion(documento_que_precisa)
+                        + ".\n"
                     )
                     _regla_4_del_aviso = (
                         f"  4. La entidad ya precisó «{documento_que_precisa}»: no le exijas\n"
-                        "     precisarlo; ofrécelo por su nombre, sin aceptar la glosa."
+                        "     precisarlo ni aceptes la glosa; "
+                        + ofrecelo_con_la_oracion(documento_que_precisa)
+                        + "."
+                    )
+                # 14-10-2026 (batería b5dd0fd1, H11): en una causal que no es de
+                # contrato ni de tarifa, sin «las cláusulas del contrato» (MG-06;
+                # el BLOQUE 1 dice que no aplican). La carga se queda (P-53).
+                if not _la_causal_toca_el_contrato:
+                    _regla_2_del_aviso = _regla_2_del_aviso.replace(
+                        "fundamenta en las cláusulas\n     del contrato, la normativa",
+                        "fundamenta en la normativa",
+                    ).replace(
+                        "fundamenta en las cláusulas\n     del contrato y la normativa",
+                        "fundamenta en la normativa",
                     )
                 _regla_3_del_aviso = (
                     "  3. No tienes ningún soporte de este caso a la vista: no escribas que\n"
@@ -5499,10 +5651,14 @@ def build_user_prompt(
         _etiqueta_contrato = "Contrato         "
         _etiqueta_tarifa = "Tarifa            "
         numero_contrato = tarifa = _vigencia_contrato = f"NO APLICA A ESTA CAUSAL ({nombre_tipo})"
+        # 14-10-2026 (batería b5dd0fd1, H11): ni los principios del contrato.
+        # N13-2 (SO0101) cerró «EN APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA, SE
+        # RECHAZA LA GLOSA» con este mismo renglón delante.
         _nota_contrato = (
             "\n  ⚠ Esta glosa no es de tarifa ni de contrato: en el <argumento> no "
             "escribas número de contrato, ni que hay o que no hay contrato, ni que se "
-            "facturó conforme a un contrato o a una tarifa, ni el manual tarifario. Si "
+            "facturó conforme a un contrato o a una tarifa, ni el manual tarifario, ni "
+            "invoques principios del contrato (pacta sunt servanda). Si "
             "usas una cláusula del bloque de cláusulas literales, nómbrala por su número. "
             "Deja vacíos <contrato> y <tarifa>.\n" + _molde_sin_contrato
         )

@@ -9793,11 +9793,32 @@ _RE_CODIGO_SIN_LLENAR = re.compile(
 )
 
 
+# 14-10-2026 (batería b5dd0fd1, H10, SM-05 y N08-C) — la orden copiada. El
+# prompt le decía a la IA «ofrécelo por su nombre», y cuatro de los seis escritos
+# de los casos en que la entidad nombró el documento lo copiaron tal cual:
+# «OFRECEMOS LA HOJA DE ATENCIÓN DE URGENCIAS POR SU NOMBRE» (N13-1), «PUEDE SER
+# OFRECIDA POR NOMBRE» (N13-2), «PUEDEN SER PROPORCIONADOS DE INMEDIATO POR
+# NOMBRE» (N08-2), «PUEDE OFRECER DICHOS DOCUMENTOS POR SU NOMBRE» (N08-3). Tres
+# salieron LISTO. El prompt ya no lo dice (le da la oración que ofrece el
+# documento), pero eso no garantiza que la IA no lo vuelva a escribir: es una
+# anotación del prompt como «(≈55 PALABRAS)» y se marca igual. Solo marca, no
+# borra nada. Solo junto al verbo de ofrecer o entregar: «SE CITA POR SU NOMBRE
+# GENÉRICO» o el principio que se invoca por su nombre no son esto.
+_RE_ORDEN_DE_OFRECERLO_POR_NOMBRE = re.compile(
+    r"\b(?:OFREC\w*|OFERT\w*|PROPORCION\w*|APORT\w*|ALLEG\w*|ENTREG\w*|REMIT\w*|SUMINISTR\w*"
+    r"|PONE\s+A\s+DISPOSICI[ÓO]N)[^.;]{0,90}?\bPOR\s+(?:SU\s+)?NOMBRE\b"
+    r"(?!\s+(?:GEN[ÉE]RIC|COMERCIAL|T[ÉE]CNIC|CIENT[ÍI]FIC|PROPIO|COMPLETO))",
+    re.IGNORECASE,
+)
+
+
 def anotaciones_del_prompt(texto: str) -> list[str]:
     """Anotaciones del prompt y marcas sin llenar que quedaron en el escrito.
 
     «(≈55 PALABRAS)» y las marcas como «[RELEVANTE]» que el motor no supo
-    llenar. «[SIC]» no cuenta: es legítimo en un escrito.
+    llenar. «[SIC]» no cuenta: es legítimo en un escrito. 14-10-2026 (batería
+    b5dd0fd1, H10): y la orden «ofrécelo por su nombre» copiada («…OFRECIDA POR
+    NOMBRE»).
     """
     halladas: list[str] = []
     for m in _RE_LONGITUD_DEL_PROMPT.finditer(texto or ""):
@@ -9816,6 +9837,14 @@ def anotaciones_del_prompt(texto: str) -> list[str]:
 
     if NO_AFIRMAR_SIN_FECHA in (texto or "").upper() and NO_AFIRMAR_SIN_FECHA not in halladas:
         halladas.append(NO_AFIRMAR_SIN_FECHA)
+    for m in _RE_ORDEN_DE_OFRECERLO_POR_NOMBRE.finditer(texto or ""):
+        # Desde «POR (SU) NOMBRE» hacia atrás, unas palabras: es lo que el
+        # auditor busca en el escrito.
+        pedazo = re.sub(r"\s+", " ", m.group(0)).strip()
+        if len(pedazo) > 60:
+            pedazo = "…" + pedazo[-60:].split(" ", 1)[-1]
+        if pedazo not in halladas:
+            halladas.append(pedazo)
     return halladas
 
 
@@ -11291,17 +11320,95 @@ def _contradiccion_no_prestado_vs_tarifa(texto: str) -> bool:
 # que la glosa que se estaba discutiendo.
 #
 # La regla no aplica cuando SÍ hay soportes: ahí el motor los leyó.
-_PAT_AFIRMACION_CLINICA = re.compile(
+#
+# 14-10-2026 (batería b5dd0fd1, SM-03, H02 y H08). MG-02: «el escrito no dice
+# que un documento… respalda algo, si la IA no lo recibió». La lista cerrada de
+# nombres dejaba pasar los nombres genéricos de la historia, y N15-2 y N11-2
+# salieron LISTO con el expediente vacío:
+#   «EL REGISTRO DE ATENCIÓN INDICA QUE EL PACIENTE RECIBIÓ UNA CONSULTA DE
+#    SEGUIMIENTO» (la Res. 1995 de 1999 llama así a las partes de la historia),
+#   «LA DOCUMENTACIÓN DE SOPORTE QUE RESPALDA LA PRESTACIÓN» (N15-2),
+#   «…SEGÚN LA NORMATIVA VIGENTE Y LA DOCUMENTACIÓN CLÍNICA CORRESPONDIENTE» (N11-2).
+# Se agregan esos nombres, el verbo «respalda» que nombra MG-02 y la forma con el
+# documento detrás («SEGÚN LA…», también en una enumeración con «Y»). Las notas
+# de evolución entran solo con las exclusiones de `_no_lo_afirma_el_hospital`:
+# sin ellas, los tres escritos de N18 de la batería b938 quedaban NO LISTO por
+# un verbo de otra parte de la frase o por lo que dice la entidad.
+_DOC_CLINICO_GENERICO = (
+    r"REGISTROS?\s+DE\s+(?:LA\s+)?ATENCI[ÓO]N|REGISTROS?\s+(?:CL[ÍI]NICOS?|ASISTENCIAL(?:ES)?)"
+    r"|(?:NOTAS?|HOJAS?|REGISTROS?)\s+DE\s+EVOLUCI[ÓO]N"
+    r"|DOCUMENTACI[ÓO]N\s+(?:CL[ÍI]NICA|(?:DE\s+)?SOPORTE)|SOPORTES?\s+CL[ÍI]NICOS?"
+)
+_DOC_DE_LA_AFIRMACION_CLINICA = (
     r"(?:HISTORIA\s+CL[ÍI]NICA|HISTORIAL\s+M[ÉE]DICO|EPICRISIS|"
     r"INFORME\s+DE\s+(?:RADIOLOG[ÍI]A|PATOLOG[ÍI]A|IMAGENOLOG[ÍI]A)|"
     r"REPORTE\s+DE\s+(?:LABORATORIO|PATOLOG[ÍI]A|IM[ÁA]GENES)|"
-    r"NOTA\s+(?:OPERATORIA|DE\s+ENFERMER[ÍI]A)|DESCRIPCI[ÓO]N\s+QUIR[ÚU]RGICA)"
-    r"[^.<]{0,90}?"
+    r"NOTA\s+(?:OPERATORIA|DE\s+ENFERMER[ÍI]A)|DESCRIPCI[ÓO]N\s+QUIR[ÚU]RGICA|"
+    + _DOC_CLINICO_GENERICO
+    + r")"
+)
+_PAT_AFIRMACION_CLINICA = re.compile(
+    rf"(?P<doc>{_DOC_DE_LA_AFIRMACION_CLINICA})"
+    r"(?P<hueco>[^.<]{0,90}?)"
     r"\b(?:DETALLA|DETALLAN|DESCRIBE|DESCRIBEN|REGISTRA|REGISTRAN|CONSIGNA|"
     r"CONSIGNAN|REPORTA|REPORTAN|INDICA|INDICAN|EVIDENCIA|EVIDENCIAN|"
-    r"DEMUESTRA|DEMUESTRAN)\b",
+    r"DEMUESTRA|DEMUESTRAN|RESPALDA|RESPALDAN)\b"
+    # «SEGÚN LA HISTORIA CLÍNICA…», «SEGÚN LA NORMATIVA VIGENTE Y LA
+    # DOCUMENTACIÓN CLÍNICA…»: con artículo, para no tomar el renglón «facturado
+    # según historia clínica» del juego dorado.
+    r"|\b(?:SEG[ÚU]N|COMO\s+CONSTA\s+EN|DE\s+ACUERDO\s+CON)\s+(?:EL|LA|LOS|LAS)\s+"
+    r"(?:[^.;:,<]{1,50}?\s+Y\s+(?:EL|LA|LOS|LAS)\s+)?"
+    rf"(?P<doc_detras>{_DOC_DE_LA_AFIRMACION_CLINICA})",
     re.IGNORECASE,
 )
+# Lo que corta la frase entre el documento y el verbo: el verbo es de otra parte
+# («…UNA NOTA DE EVOLUCIÓN…; 2) NO SE EVIDENCIA…», N18-1 de la batería b938).
+# El numeral solo cuenta detrás de un signo («…: 1) …, 2) …»): «LA HISTORIA
+# CLÍNICA (FOLIO 5) REGISTRA…» es una sola frase.
+_RE_OTRA_PARTE_DE_LA_FRASE = re.compile(
+    r";|\bSIN\s+EMBARGO\b|\bNO\s+OBSTANTE\b|\bPERO\b|[,:]\s*\(?(?:\d{1,2}|[IVX]{1,4})[).]\s",
+    re.IGNORECASE,
+)
+# La negación entre el documento y el verbo («LA HISTORIA CLÍNICA NO REGISTRA…»):
+# MG-03 dice que lo negado no cuenta. La de delante del documento no se mira: en
+# «NO CONSIDERÓ LA NORMATIVA NI LA DOCUMENTACIÓN DE SOPORTE QUE RESPALDA LA
+# PRESTACIÓN» (N15-2) el «NI» niega otro verbo, y la frase sí afirma.
+_RE_NIEGA_EN_EL_HUECO = re.compile(r"\b(?:NO|NI|NUNCA|TAMPOCO)\b", re.IGNORECASE)
+# Lo que se pone como condición: «SI LA HISTORIA CLÍNICA REGISTRA…».
+_RE_CONDICION_DELANTE = re.compile(
+    r"\b(?:SI|EN\s+CASO\s+DE\s+QUE|SIEMPRE\s+QUE|A\s+MENOS\s+QUE)\b", re.IGNORECASE
+)
+# Lo que dice la entidad con un verbo en infinitivo: «LA EPS PODRÁ SOSTENER QUE
+# LA ÚNICA NOTA DE EVOLUCIÓN INDICA…» (N18-2 de b938). Las formas conjugadas las
+# reconoce `few_shot_gold._lo_dice_la_norma_o_la_entidad`.
+_RE_LA_ENTIDAD_PODRA_DECIR = re.compile(
+    r"\b(?:ENTIDAD|EPS|ERP|AUDITOR[ÍI]A|ASEGURADORA|ARL)\b(?:\s+\w+){0,3}?\s+"
+    r"(?:SOSTENER|ALEGAR|AFIRMAR|ARGUMENTAR|SE[ÑN]ALAR|INDICAR|ADUCIR|PLANTEAR|CONSIDERAR"
+    r"|DECIR|OBJETAR|RECLAMAR)\s+QUE\b",
+    re.IGNORECASE,
+)
+
+
+def _no_lo_afirma_el_hospital(texto: str, m: re.Match) -> bool:
+    """¿La coincidencia del freno clínico no es el hospital diciendo qué contiene
+    el documento? (14-10-2026, batería b5dd0fd1, SM-03: las exclusiones que ya
+    tiene `few_shot_gold.donde_afirma_soportes`).
+
+    No cuenta si entre el documento y el verbo la frase se corta o va una
+    negación, si va como condición, ni si lo dice la entidad o la norma."""
+    from app.services.few_shot_gold import _lo_dice_la_norma_o_la_entidad
+
+    hueco = m.group("hueco") or ""
+    if hueco and (_RE_OTRA_PARTE_DE_LA_FRASE.search(hueco) or _RE_NIEGA_EN_EL_HUECO.search(hueco)):
+        return True
+    inicio = m.start("doc") if m.group("doc") else m.start()
+    delante = re.split(r"[.;:](?=\s)", texto[:inicio])[-1]
+    # Desde lo último que vuelve a hablar el hospital («…, SIN EMBARGO, …»).
+    for corte in _RE_OTRA_PARTE_DE_LA_FRASE.finditer(delante):
+        delante = delante[corte.end() :]
+    if _RE_CONDICION_DELANTE.search(delante[-60:]) or _RE_LA_ENTIDAD_PODRA_DECIR.search(delante):
+        return True
+    return _lo_dice_la_norma_o_la_entidad(texto, inicio)
 
 
 # 31-08-2026 — EL GUARDIÁN ERA TODO O NADA, Y ASÍ SE COLABA LO PEOR.
@@ -11322,9 +11429,11 @@ _PAT_AFIRMACION_CLINICA = re.compile(
 # motor de verdad leyó. Cada familia trae las palabras con que ese documento
 # se anuncia a sí mismo en su primera página.
 _FAMILIAS_DOCUMENTALES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    # 14-10-2026 (batería b5dd0fd1, SM-03): el «registro de atención» es la
+    # historia clínica (así la llama la Res. 1995 de 1999).
     (
         "historia clínica",
-        r"HISTORIA\s+CL[ÍI]NICA|HISTORIAL\s+M[ÉE]DICO",
+        r"HISTORIA\s+CL[ÍI]NICA|HISTORIAL\s+M[ÉE]DICO|REGISTROS?\s+DE\s+(?:LA\s+)?ATENCI[ÓO]N",
         (
             "HISTORIA CLINICA",
             "HISTORIA CLÍNICA",
@@ -11409,6 +11518,27 @@ _FAMILIAS_DOCUMENTALES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ),
 )
 
+# 14-10-2026 (batería b5dd0fd1, H08): lo genérico, «SEGÚN LA NORMATIVA VIGENTE Y
+# LA DOCUMENTACIÓN CLÍNICA CORRESPONDIENTE» (N11-2). Cuenta como leído si entre
+# lo que se leyó hay cualquier documento clínico (las huellas de las familias de
+# arriba, sin el RIPS ni el certificado de la aseguradora).
+_FAMILIAS_DOCUMENTALES = _FAMILIAS_DOCUMENTALES + (
+    (
+        "documentación clínica",
+        r"DOCUMENTACI[ÓO]N\s+(?:CL[ÍI]NICA|(?:DE\s+)?SOPORTE)|SOPORTES?\s+CL[ÍI]NICOS?"
+        r"|REGISTROS?\s+(?:CL[ÍI]NICOS?|ASISTENCIAL(?:ES)?)",
+        tuple(
+            dict.fromkeys(
+                huella
+                for nombre, _patron, huellas in _FAMILIAS_DOCUMENTALES
+                if nombre not in ("RIPS", "certificado de agotamiento del SOAT")
+                for huella in huellas
+            )
+        )
+        + ("EVOLUCION", "EVOLUCIÓN"),
+    ),
+)
+
 _VERBOS_DE_LECTURA = (
     r"\b(?:DETALLA|DETALLAN|DESCRIBE|DESCRIBEN|REGISTRA|REGISTRAN|CONSIGNA|"
     r"CONSIGNAN|REPORTA|REPORTAN|INDICA|INDICAN|EVIDENCIA|EVIDENCIAN|"
@@ -11422,9 +11552,12 @@ _VERBOS_DE_LECTURA = (
 # «SEGÚN EL CERTIFICADO…», «COMO CONSTA EN LA HISTORIA CLÍNICA…», «CONFORME
 # A LA EPICRISIS…». Es la misma afirmación con las palabras al revés, y la
 # red no la veía. Vale para todas las familias, no solo para el certificado.
+# 14-10-2026 (batería b5dd0fd1, H08): también con otro nombre delante, en una
+# enumeración: «SEGÚN LA NORMATIVA VIGENTE Y LA DOCUMENTACIÓN CLÍNICA» (N11-2).
 _INTRODUCE_LECTURA = (
     r"\b(?:SEG[ÚU]N|COMO\s+CONSTA\s+EN|CONFORME\s+A|DE\s+ACUERDO\s+CON|"
-    r"TAL\s+COMO\s+(?:LO\s+)?(?:REGISTRA|SE[ÑN]ALA|INDICA))\s+(?:EL|LA|LOS|LAS)?\s*"
+    r"TAL\s+COMO\s+(?:LO\s+)?(?:REGISTRA|SE[ÑN]ALA|INDICA))\s+"
+    r"(?:(?:EL|LA|LOS|LAS)\s+[^.;:,<]{1,50}?\s+Y\s+)?(?:EL|LA|LOS|LAS)?\s*"
 )
 
 
@@ -11510,6 +11643,16 @@ def _afirma_hechos_clinicos_sin_soporte(
     """
     if tiene_soportes or not dictamen:
         return False
+    return donde_afirma_hechos_clinicos(dictamen, texto_glosa) is not None
+
+
+def donde_afirma_hechos_clinicos(dictamen: str, texto_glosa: str = "") -> re.Match | None:
+    """Dónde dice el texto qué contiene un documento clínico (sin mirar si se
+    leyó), o None. Sin la definición legal, sin lo copiado de la glosa y sin lo
+    que no afirma el hospital (14-10-2026, batería b5dd0fd1, SM-03). La usa la
+    batería (`tools/probar_ia.py`) para ver lo mismo que el freno."""
+    if not dictamen:
+        return None
     texto = _sin_la_definicion_legal_del_documento(dictamen)
     if texto_glosa:
         from app.services.extractor_folios import _sin_lo_que_dice_la_glosa
@@ -11518,7 +11661,10 @@ def _afirma_hechos_clinicos_sin_soporte(
             _sin_lo_que_dice_la_glosa(frase, texto_glosa)
             for frase in re.split(r"(?<=[.;])\s+", texto)
         )
-    return bool(_PAT_AFIRMACION_CLINICA.search(texto))
+    for m in _PAT_AFIRMACION_CLINICA.finditer(texto):
+        if not _no_lo_afirma_el_hospital(texto, m):
+            return m
+    return None
 
 
 # ── La segunda objeción que nadie contestó (PRUEBA 2 DE ESTRÉS, 31-08-2026) ──
@@ -13125,6 +13271,38 @@ def _trae_el_valor(texto: str, valor) -> bool:
     return False
 
 
+def _datos_para_la_autocritica(texto_glosa: str, sin_soportes: bool) -> str:
+    """Los renglones de datos que la autocrítica necesita para no deshacer lo que
+    el caso no permite decir (14-10-2026, batería b5dd0fd1, SM-02).
+
+    La autocrítica es una llamada corta que solo recibe el puntaje, los defectos
+    y el dictamen. No sabía que el caso no tiene soportes ni que la entidad cita
+    un artículo que no existe, y su reescritura de N15-2 afirmó «EL REGISTRO DE
+    ATENCIÓN INDICA…». Son los mismos datos que ya recibe la primera llamada
+    (aviso de expediente y `citation_verifier.articulos_que_no_existen`)."""
+    lineas: list[str] = []
+    if sin_soportes:
+        lineas.append(
+            "No tienes ningún soporte de este caso a la vista: no digas qué contiene un "
+            "documento (historia clínica, epicrisis, registro de atención, notas, RIPS) ni "
+            "que un documento respalda, consta u obra; si hace falta, ofrécelo."
+        )
+    try:
+        from app.services.citation_verifier import articulos_que_no_existen
+
+        for a in articulos_que_no_existen(texto_glosa or ""):
+            de = "del" if a["norma"].startswith(("DECRETO", "ACUERDO")) else "de la"
+            lineas.append(
+                "DATO VERIFICADO POR EL MOTOR (texto oficial de la Secretaría del Senado): "
+                f"la entidad cita el ARTÍCULO {a['articulo']} {de} {a['norma']}, que NO "
+                f"EXISTE: esa norma termina en el artículo {a['ultimo']}. Si el dictamen lo "
+                "dice, consérvalo."
+            )
+    except Exception as e:  # noqa: BLE001 — sin el dato, el pedido de siempre
+        logger.debug(f"[AUTO-CRITICA] artículos inexistentes no calculados: {e}")
+    return "".join(f"\n- {linea}" for linea in lineas)
+
+
 def _avisos_de_descarte_de_la_reescritura(
     antes: str,
     despues: str,
@@ -13136,6 +13314,7 @@ def _avisos_de_descarte_de_la_reescritura(
     valor: str,
     cups: str,
     system_prompt: str = "",
+    sin_soportes: bool = False,
 ) -> list[str]:
     """Por qué la reescritura de la autocrítica no reemplaza el escrito anterior.
 
@@ -13152,10 +13331,26 @@ def _avisos_de_descarte_de_la_reescritura(
     conservó, seis tenían la cifra y el CUPS cambiados por frases neutras. Una
     norma se da por conservada si su número sigue en la reescritura, con
     cualquier formato.
+    14-10-2026 (batería b5dd0fd1, SM-02): sin soportes, tampoco se queda la
+    reescritura que afirma un soporte o lo que dice un documento, si el escrito
+    anterior no lo hacía (las pruebas de los frenos del final).
     """
     from app.services.normativa import extraer_citas
 
     avisos: list[str] = []
+    if sin_soportes:
+        from app.services.few_shot_gold import afirma_soportes
+
+        def _afirma(texto: str) -> bool:
+            return afirma_soportes(texto) or (
+                donde_afirma_hechos_clinicos(texto or "", texto_glosa) is not None
+            )
+
+        if _afirma(despues) and not _afirma(antes):
+            avisos.append(
+                "[AUTO-CRITICA] el refinamiento afirma soportes o lo que dice un documento "
+                "que no se recibió: se queda el escrito anterior"
+            )
     graves_antes, graves_despues = (
         _cuantas_citas_graves(t, eps=eps, evidencia=evidencia, user_prompt=user_prompt)
         for t in (antes, despues)
@@ -14588,6 +14783,8 @@ class GlosaService:
                         texto_ia,
                         hay_soportes_adjuntos=bool((contexto_pdf or "").strip()),
                         documento_que_precisa=_documento_precisado,
+                        # 14-10-2026 (batería b5dd0fd1, H05): y lo que nombra la causal.
+                        codigo_glosa=str(codigo_det or ""),
                     )
                     if ctx_anexo:
                         system_prompt += (
@@ -15632,6 +15829,9 @@ class GlosaService:
                     texto_ia,
                     parrafo_frente=_pide_frente(_ejemplos_gold, codigo_det, _objecion_entidad),
                     contrato_que_rige=_ficha_pts,
+                    # 14-10-2026 (batería b5dd0fd1, N08-C): el mismo documento
+                    # que nombra el resto del prompt.
+                    documento_que_precisa=_documento_precisado,
                 )
                 if bloque_motivo:
                     user_prompt = user_prompt + bloque_motivo
@@ -16355,8 +16555,13 @@ class GlosaService:
                                     por_que_es_exigible as _por_que_ex,
                                 )
 
+                                # 14-10-2026 (batería b5dd0fd1, H05): con el
+                                # código, también lo que nombra la causal.
                                 _hallazgo_ex = _no_exigible(
-                                    _arg, texto_ia or "", _documento_precisado
+                                    _arg,
+                                    texto_ia or "",
+                                    _documento_precisado,
+                                    str(codigo_det or ""),
                                 )
                                 if _hallazgo_ex:
                                     _bloq.append(
@@ -17321,6 +17526,11 @@ class GlosaService:
                             f"no está en el dictamen actual: aquí no tienes el texto de las normas. "
                             f"Si nombras una norma, hazlo sin comillas."
                         )
+                        # 14-10-2026 (batería b5dd0fd1, SM-02): lo que la
+                        # primera llamada sabía y esta no (ver la función).
+                        _datos_ac = _datos_para_la_autocritica(texto_base or "", not tiene_pdf)
+                        if _datos_ac:
+                            _refine_prompt += "\n\nDATOS DE ESTE CASO:" + _datos_ac
                         _sys_refine = (
                             "Eres un revisor de calidad de dictámenes médicos del ESE HUS. "
                             "Tu única tarea es corregir los defectos señalados y devolver "
@@ -17416,6 +17626,7 @@ class GlosaService:
                                     valor=str(valor_raw or ""),
                                     cups=str(cups_verificado or ""),
                                     system_prompt=str(locals().get("system_prompt") or ""),
+                                    sin_soportes=not tiene_pdf,
                                 )
                                 for _aviso_descarte in _descartes:
                                     logger.warning(_aviso_descarte)
@@ -20005,12 +20216,15 @@ class GlosaService:
         # condición, queda NO LISTO. No se reescribe nada. Es la misma prueba del
         # segundo intento, con la misma lista y el mismo documento que vio la IA
         # (`texto_ia`, `_documento_precisado`): solo cuando escribió la IA.
+        # 14-10-2026 (batería b5dd0fd1, H05): también sin documento precisado,
+        # porque la causal puede nombrar uno (la epicrisis en la SO0101). Que la
+        # IA escribió lo dice que `_documento_precisado` exista, aunque esté vacío.
         try:
             if (
                 str(prefijo or "").upper() == "SO"
                 and modo_resp == "defender"
                 and not argumento_fijo
-                and locals().get("_documento_precisado")
+                and "_documento_precisado" in locals()
             ):
                 from html import escape as html_escape
 
@@ -20023,6 +20237,7 @@ class GlosaService:
                     _todo_el_escrito(dictamen),
                     str(locals().get("texto_ia") or texto_base or ""),
                     str(locals().get("_documento_precisado") or ""),
+                    str(codigo_det or ""),
                 )
                 if _hallazgo_exigible:
                     dictamen = dictamen + (
@@ -20032,8 +20247,11 @@ class GlosaService:
                         "EXIGIBLE UN SOPORTE QUE EL ANEXO SÍ EXIGE</h4>"
                         '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
                         f"{html_escape(por_que_es_exigible(_hallazgo_exigible))} Quite esa "
-                        "frase antes de radicar: ofrezca el documento por su nombre, o "
-                        "nómbrelo con su folio si está en el expediente."
+                        # 14-10-2026 (batería b5dd0fd1, SM-05): las mismas palabras
+                        # que recibe la IA.
+                        "frase antes de radicar: ofrezca el documento («EL HOSPITAL PONE A "
+                        "DISPOSICIÓN DE LA ENTIDAD…»), o nómbrelo con su folio si está en el "
+                        "expediente."
                         "</p></div>"
                     )
                     logger.warning(

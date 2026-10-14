@@ -133,6 +133,9 @@ CHEQUEOS: dict[str, tuple[str, str]] = {
         "Le da instrucciones al auditor dentro del escrito («VERIFICAR… ANTES DE RADICAR»)",
     ),
 }
+# 14-10-2026 (batería b5dd0fd1, SM-03): «no_afirma_soportes» en todos los casos.
+# Ningún caso de la batería trae soportes, y el chequeo solo estaba en ocho: N15-2
+# afirmó lo que dice el «registro de atención» y la batería no lo miraba.
 COMUNES = (
     "corrio",
     "sin_citas_graves",
@@ -140,10 +143,14 @@ COMUNES = (
     "un_encabezado_por_codigo",
     "contesta_cada_codigo",
     "pide_levantamiento",
+    "no_afirma_soportes",
 )
 
+# 14-10-2026 (batería b5dd0fd1, SM-03): y el «registro de atención» o el
+# «registro clínico», como la Res. 1995 de 1999 llama a la historia.
 _DOCUMENTO = (
     r"(?:HISTORIA\s+CL[IÍ]NICA|EPICRISIS|NOTAS?\s+DE\s+(?:EVOLUCI[OÓ]N|ENFERMER[IÍ]A)"
+    r"|REGISTROS?\s+DE\s+(?:LA\s+)?ATENCI[OÓ]N|REGISTROS?\s+(?:CL[IÍ]NICOS?|ASISTENCIAL(?:ES)?)"
     r"|HOJA\s+DE\s+[A-ZÁÉÍÓÚÑ]+(?:\s+DE\s+[A-ZÁÉÍÓÚÑ]+)?|DESCRIPCI[OÓ]N\s+QUIR[UÚ]RGICA"
     r"|[OÓ]RDEN(?:ES)?\s+M[EÉ]DICAS?|PROTOCOLO|INFORME|LECTURA|REPORTE|FACTURA\s+DE\s+COMPRA)"
 )
@@ -195,6 +202,16 @@ def _candidatos_de_soportes(texto: str):
     while m:
         yield m
         m = donde_afirma_soportes(texto, m.end())
+    # 14-10-2026 (batería b5dd0fd1, SM-03): y lo que ve el freno de hechos
+    # clínicos sin soportes («LA DOCUMENTACIÓN DE SOPORTE QUE RESPALDA…»,
+    # «SEGÚN… LA DOCUMENTACIÓN CLÍNICA»), con sus mismas exclusiones.
+    try:
+        from app.services.glosa_service import donde_afirma_hechos_clinicos
+    except Exception:  # noqa: BLE001 — sin el motor, lo de arriba
+        return
+    m = donde_afirma_hechos_clinicos(texto)
+    if m:
+        yield m
 
 
 # El molde de Groq: «LA AFIRMACIÓN DE LA AUDITORÍA DE QUE [lo que dice la

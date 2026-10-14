@@ -530,9 +530,14 @@ def bloque_banco_respuestas(
     if ejemplos:
         ejemplos = ejemplos[: max(1, max_ejemplos)]
     if ejemplos and sin_soportes:
-        from app.services.few_shot_gold import afirma_soportes
+        from app.services.few_shot_gold import afirma_soportes, afirma_lo_que_dice_un_documento
 
-        ejemplos = tuple(e for e in ejemplos if not afirma_soportes(e))
+        # 14-10-2026 (batería b5dd0fd1, SM-03): también el que dice qué contiene
+        # un documento clínico («LAS NOTAS DE EVOLUCIÓN DIARIA DEMUESTRAN…», el
+        # ejemplo CL de estancia), con la misma prueba del freno del final.
+        ejemplos = tuple(
+            e for e in ejemplos if not afirma_soportes(e) and not afirma_lo_que_dice_un_documento(e)
+        )
     if ejemplos and sin_el_contrato:
         ejemplos = tuple(e for e in ejemplos if not _RE_HABLA_DEL_CONTRATO.search(e))
     if not ejemplos:

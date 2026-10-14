@@ -322,7 +322,10 @@ def es_el_descuento_del_contrato(
 
 
 def bloque_puntos_a_refutar(
-    puntos: dict, parrafo_frente: bool = False, contrato_que_rige: dict | None = None
+    puntos: dict,
+    parrafo_frente: bool = False,
+    contrato_que_rige: dict | None = None,
+    documento_que_precisa: str = "",
 ) -> str:
     """Construye el bloque a anexar al user_prompt para que el LLM
     sepa qué debe atacar punto por punto.
@@ -338,6 +341,10 @@ def bloque_puntos_a_refutar(
     `contrato_que_rige` (14-10-2026, batería b5dd0fd1): la ficha del BLOQUE 1,
     solo cuando el contrato rige y la causal es de tarifa o de contrato (ver
     `es_el_descuento_del_contrato`).
+
+    `documento_que_precisa` (14-10-2026, batería b5dd0fd1): el documento que la
+    glosa ya nombra (`lo_que_pide_la_entidad.documento_que_ya_preciso`), el mismo
+    que reciben el system prompt y el aviso de expediente.
     """
     donde = (
         "Con la plantilla del banco HUS no hay «párrafo 2»: el párrafo corto «FRENTE A LA "
@@ -460,12 +467,23 @@ def bloque_puntos_a_refutar(
             for doc in puntos["soportes_faltantes"]
             if not re.match(r"(?:SOPORTE|DOCUMENTO)", doc)
         ]
-        _ofrecer = (
-            "ofrécelo por su nombre: la entidad ya dijo cuál echa de menos, no le "
-            "pidas precisarlo. "
-            if _nombrados
-            else "ofrécelo y exige a la entidad que precise cuál echa de menos. "
-        )
+        _ofrecer = "ofrécelo y exige a la entidad que precise cuál echa de menos. "
+        # 14-10-2026 (batería b5dd0fd1, SM-05 y N08-C): «ofrécelo por su nombre»
+        # salía copiado en el escrito («PUEDEN SER PROPORCIONADOS DE INMEDIATO POR
+        # NOMBRE», N08-2). Ahora la oración que lo ofrece, con el documento que
+        # precisó la entidad: el mismo de todo el prompt (`documento_que_precisa`),
+        # no el pedazo que lee este analizador («faltan: ORDEN MEDICA» cuando el
+        # resto del prompt decía «ORDEN MEDICA Y RESULTADO DEL HEMOGRAMA»).
+        if documento_que_precisa or _nombrados:
+            from app.services.glosa_ia_prompts import ofrecelo_con_la_oracion
+
+            _doc = documento_que_precisa or " Y ".join(_nombrados[:3])
+            soportes = documento_que_precisa or soportes
+            _ofrecer = (
+                "la entidad ya dijo cuál echa de menos, no le pidas precisarlo; "
+                + ofrecelo_con_la_oracion(_doc)
+                + ". "
+            )
         partes.append(
             f"  {n}. La EPS dice que faltan: {soportes} — si no tienes ese "
             "documento a la vista, no digas que está en el expediente: "
@@ -545,14 +563,20 @@ def bloque_puntos_a_refutar(
 
 
 def construir_bloque_motivo_eps(
-    texto_glosa: str, parrafo_frente: bool = False, contrato_que_rige: dict | None = None
+    texto_glosa: str,
+    parrafo_frente: bool = False,
+    contrato_que_rige: dict | None = None,
+    documento_que_precisa: str = "",
 ) -> str:
-    """Helper de un solo paso: parsea y formatea (`parrafo_frente` y
-    `contrato_que_rige`: ver `bloque_puntos_a_refutar`)."""
+    """Helper de un solo paso: parsea y formatea (`parrafo_frente`,
+    `contrato_que_rige` y `documento_que_precisa`: ver `bloque_puntos_a_refutar`)."""
     try:
         puntos = extraer_puntos_eps(texto_glosa)
         return bloque_puntos_a_refutar(
-            puntos, parrafo_frente=parrafo_frente, contrato_que_rige=contrato_que_rige
+            puntos,
+            parrafo_frente=parrafo_frente,
+            contrato_que_rige=contrato_que_rige,
+            documento_que_precisa=documento_que_precisa,
         )
     except Exception:
         return ""

@@ -113,7 +113,7 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # SOPORTES», «SE ADJUNTARON LOS DOCUMENTOS».
     # 13-10-2026 (batería 9c39ebc3, N23-3 de la anterior): también dentro de otro
     # documento: «LA EPICRISIS SE ENCUENTRA INTEGRADA EN LA HISTORIA CLÍNICA».
-    rf"|INTEGRAD[OA]S?\s+(?:EN|AL?)\s+(?:(?:EL|LA|LOS|LAS)\s+)?{_DOC_ENTERO_DEL_CASO}"
+    rf"|(?P<integrado>INTEGRAD)[OA]S?\s+(?:EN|AL?)\s+(?:(?:EL|LA|LOS|LAS)\s+)?{_DOC_ENTERO_DEL_CASO}"
     # 13-10-2026 (batería 9c39ebc3, N13-1; antes N13-3): «EL SERVICIO… SE ENCUENTRA
     # RESPALDADO POR LOS DOCUMENTOS REQUERIDOS», «…RESPALDADO POR LA HISTORIA
     # CLÍNICA INSTITUCIONAL». Solo documentos del caso: «RESPALDADAS POR LA
@@ -207,10 +207,13 @@ _RE_LA_OBJECION_PEGADA = re.compile(
 )
 # Desde aquí vuelve a hablar el hospital: «…, PERO / DADO QUE / YA QUE…», «…NO SE
 # AJUSTA…», «EL HOSPITAL…».
+# 14-10-2026 (batería b5dd0fd1, SM-10): y «CUANDO» y «SIENDO QUE»: «LA EPS SEÑALA
+# QUE FALTA LA EPICRISIS, CUANDO EL SERVICIO ESTÁ RESPALDADO POR LA HISTORIA
+# CLÍNICA» es el hospital afirmando, y salía libre como si lo dijera la entidad.
 _RE_VUELVE_EL_HOSPITAL = re.compile(
     r"\b(?:PERO|SIN\s+EMBARGO|NO\s+OBSTANTE|EMPERO|EN\s+CAMBIO|MIENTRAS\s+QUE|DADO\s+QUE"
     r"|PUESTO\s+QUE|YA\s+QUE|PORQUE|TODA\s+VEZ\s+QUE|PUES|NO\s+SE\s+AJUSTA|EL\s+HOSPITAL"
-    r"|ESE\s+HUS|EL\s+HUS)\b",
+    r"|ESE\s+HUS|EL\s+HUS|CUANDO|SIENDO\s+QUE)\b",
     re.IGNORECASE,
 )
 
@@ -249,6 +252,15 @@ def donde_afirma_soportes(argumento: str | None, desde: int = 0) -> "re.Match[st
         # (revisión en contra de la batería 9c39ebc3, 13-10-2026).
         if m.group("participio") and _lo_dice_la_norma_o_la_entidad(texto, m.start()):
             continue
+        # 14-10-2026 (batería b5dd0fd1, SM-10): «LOS DOCUMENTOS DEBEN ESTAR
+        # INTEGRADOS EN LA HISTORIA CLÍNICA» es lo que exige la norma (MG-03), no
+        # el hospital diciendo que están. En esta forma solo se aparta lo que
+        # exige la norma: lo que dice la entidad no, porque «INTEGRADO» es la
+        # forma con que más afirmaciones reales se han frenado.
+        if m.group("integrado") and _RE_LO_EXIGE_LA_NORMA.search(
+            re.split(r"[.;:](?=\s)", texto[: m.start()])[-1]
+        ):
+            continue
         return m
     return None
 
@@ -256,6 +268,19 @@ def donde_afirma_soportes(argumento: str | None, desde: int = 0) -> "re.Match[st
 def afirma_soportes(argumento: str | None) -> bool:
     """¿El texto afirma que un documento del caso está, se remitió o consta?"""
     return donde_afirma_soportes(argumento) is not None
+
+
+def afirma_lo_que_dice_un_documento(argumento: str | None) -> bool:
+    """¿El texto dice qué contiene un documento clínico («LAS NOTAS DE EVOLUCIÓN
+    DIARIA DEMUESTRAN…»)? La misma prueba del freno de hechos clínicos sin
+    soportes (`glosa_service.donde_afirma_hechos_clinicos`), para apartar los
+    ejemplos que la IA imitaría sin tener el documento (14-10-2026, batería
+    b5dd0fd1, SM-03)."""
+    try:
+        from app.services.glosa_service import donde_afirma_hechos_clinicos
+    except Exception:  # noqa: BLE001 — sin el motor no se aparta nada
+        return False
+    return donde_afirma_hechos_clinicos(argumento or "") is not None
 
 
 # 30-09-2026 (aprobado por Yesid, «Plantilla FA según la objeción»). Las diez
@@ -723,8 +748,9 @@ def obtener_ejemplos_gold(
                 "plan de beneficios de las EPS y el pagador tiene régimen propio"
             )
             return True
-        # Sin ningún soporte a la vista, tampoco los que afirman soportes.
-        if sin_soportes and afirma_soportes(arg):
+        # Sin ningún soporte a la vista, tampoco los que afirman soportes (ni,
+        # desde el 14-10-2026, los que dicen qué contiene un documento clínico).
+        if sin_soportes and (afirma_soportes(arg) or afirma_lo_que_dice_un_documento(arg)):
             logger.info(
                 f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — afirma soportes "
                 "y la factura no tiene ninguno a la vista"

@@ -2749,12 +2749,27 @@ def _verificar_afirmaciones_documentales(
     # leído, lo que se tuvo a la vista (`evidencia`) es el texto de la glosa.
     # Solo se pregunta cuando hay hallazgo: con soportes leídos no lo hay.
     def _ya_lo_preciso() -> bool:
+        return bool(_lo_que_precisa())
+
+    # 14-10-2026 (batería b5dd0fd1, SM-05): la sugerencia de la lista de
+    # soportes va tal cual al segundo intento, y «ofrezca por su nombre» salía
+    # copiado en el escrito. Ahora lleva la oración que lo ofrece, la misma que
+    # recibe la IA en el prompt (`glosa_ia_prompts.oracion_que_lo_ofrece`).
+    def _lo_que_precisa() -> str:
         try:
             from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
 
-            return bool(documento_que_ya_preciso(evidencia or ""))
+            return documento_que_ya_preciso(evidencia or "")
         except Exception:  # noqa: BLE001 — sin saberlo, la sugerencia de siempre
-            return False
+            return ""
+
+    def _ofrezcalo() -> str:
+        from app.services.glosa_ia_prompts import oracion_que_lo_ofrece
+
+        return (
+            "ofrezca el documento que la entidad echa de menos con esta oración, sin "
+            f"comillas: {oracion_que_lo_ofrece(_lo_que_precisa())}. Ella ya lo precisó."
+        )
 
     # 01-10-2026 (aprobado por Yesid): la lista de documentos que la factura
     # «incorpora» (la plantilla SO-G02), sin un solo soporte leído. Antes solo
@@ -2776,8 +2791,7 @@ def _verificar_afirmaciones_documentales(
                     "Diga lo que el hospital sí puede probar —la validación del Ministerio "
                     "(CUV) acredita la recepción del expediente— y "
                     + (
-                        "ofrezca por su nombre el documento que la entidad echa de menos: "
-                        "ella ya lo precisó."
+                        _ofrezcalo()
                         if _ya_lo_preciso()
                         else "exija a la entidad que precise qué documento y qué folio echa "
                         "de menos."
@@ -2838,8 +2852,7 @@ def _verificar_afirmaciones_documentales(
                 "Adjunte el soporte y vuelva a analizar —así la afirmación queda "
                 "respaldada—, o redacte sin afirmar contenido: "
                 + (
-                    "ofrezca por su nombre el documento que la entidad echa de menos (ella "
-                    "ya lo precisó), sin decir qué dice."
+                    _ofrezcalo()[:-1] + ", sin decir qué dice."
                     if _ya_lo_preciso()
                     else "pida a la EPS que precise qué echa de menos y ofrezca el documento, "
                     "sin decir qué dice."

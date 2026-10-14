@@ -430,7 +430,11 @@ async def test_el_texto_refinado_por_la_auto_critica_tambien(monkeypatch):
     )
     refinado = (
         f"<argumento>ESE HUS NO ACEPTA LA GLOSA AU0602 SOBRE EL CONTRATO 440{G}DIGSA/DMBUG{G}"
-        "2025. EL MATERIAL SE USÓ EN LA CIRUGÍA SEGÚN LA NOTA OPERATORIA. ESTA RESPUESTA SE "
+        # 14-10-2026 (batería b5dd0fd1, SM-02): la marca del texto refinado era
+        # «SEGÚN LA NOTA OPERATORIA». Sin soportes (contexto_pdf=""), desde ese
+        # día una reescritura que dice lo que trae un documento no se queda, y la
+        # prueba es del guion y de la cláusula, no de eso: otra marca.
+        "2025. EL MATERIAL SE USÓ EN LA CIRUGÍA PROGRAMADA. ESTA RESPUESTA SE "
         f"EMITE BAJO LA CLÁUSULA ANTI{G}REBATIMIENTO ESTABLECIDA EN EL ARTÍCULO 12 DEL "
         f"CONTRATO, PROHIBIENDO CUALQUIER INTENTO DE REABRIR LA PRESENTE DECISIÓN. {CIERRE}"
         "</argumento>"
@@ -458,7 +462,7 @@ async def test_el_texto_refinado_por_la_auto_critica_tambien(monkeypatch):
     assert "440-DIGSA/DMBUG-2025" in final
     i = final.index("white-space:pre-wrap;")
     argumento = final[final.index(">", i) + 1 : final.index("</div>", i)]
-    assert "SEGÚN LA NOTA OPERATORIA" in argumento  # sí es el texto refinado
+    assert "CIRUGÍA PROGRAMADA" in argumento  # sí es el texto refinado
     assert "REBATIMIENTO" not in argumento
     assert "ESTA RESPUESTA SE EMITE BAJO" not in argumento
     assert PETICION in argumento

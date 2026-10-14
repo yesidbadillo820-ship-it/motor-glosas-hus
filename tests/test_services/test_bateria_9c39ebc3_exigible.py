@@ -259,7 +259,11 @@ class TestLaListaQueVeLaIA:
     def test_n08_sin_pedirle_precisar_lo_que_ya_preciso(self):
         ctx = an.contexto_para_la_ia(GLOSA_N08, documento_que_precisa=DOC_N08)
         assert "exige que la entidad precise CUÁL echa de menos" not in ctx
-        assert f"ofrece «{DOC_N08}» por su nombre" in ctx
+        # 14-10-2026 (batería b5dd0fd1, SM-05): esta prueba fijaba «ofrece … por su
+        # nombre», y la IA copiaba esas palabras en el escrito. Ahora va la oración
+        # que lo ofrece.
+        assert f"EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA {DOC_N08}" in ctx
+        assert "por su nombre" not in ctx
 
     def test_lo_condicional_se_dice_condicional(self):
         ctx = an.contexto_para_la_ia(GLOSA_N23, documento_que_precisa="DESCRIPCION QUIRURGICA")
@@ -281,15 +285,20 @@ class TestLaListaQueVeLaIA:
     def test_si_no_empareja_solo_cambia_el_pedido_de_precisar(self, glosa, documento):
         """Sin un emparejamiento seguro no se dice que figure, y la regla 1 (el
         soporte adicional) sigue igual. Lo único que cambia es la regla 4: la
-        entidad ya precisó el documento, y se ofrece por su nombre (como en el
-        aviso de expediente vacío, primera tanda)."""
+        entidad ya precisó el documento, y se ofrece con la oración que lo nombra
+        (como en el aviso de expediente vacío, primera tanda)."""
+        from app.services.glosa_ia_prompts import ofrecelo_con_la_oracion
+
         con = an.contexto_para_la_ia(glosa, documento_que_precisa=documento)
         sin = an.contexto_para_la_ia(glosa)
         assert "SÍ FIGURA" not in con and "figura con una condición" not in con
+        # 14-10-2026 (batería b5dd0fd1, SM-05): fijaba «ofrece … por su nombre»,
+        # que la IA copiaba en el escrito; ahora la oración que lo ofrece.
         nueva = (
+            ofrecelo_con_la_oracion(documento)
+            + ". La entidad ya lo precisó, así que no le pidas precisarlo"
             # Revisión en contra del 13-10: la carga se queda (P-53).
-            f"ofrece «{documento}» por su nombre: la entidad ya lo precisó, así que no le "
-            "pidas precisarlo — probar la ausencia le toca a ella."
+            + " — probar la ausencia le toca a ella."
         )
         assert nueva in con
         assert con.replace(nueva, an._PIDE_QUE_PRECISE) == sin
@@ -460,11 +469,14 @@ def test_n08_3_si_insiste_queda_no_listo(monkeypatch):
     # Sin el «NI» de la negación de la glosa (revisión en contra del 13-10, R1-17).
     assert "ORDEN MEDICA Y RESULTADO DEL HEMOGRAMA" in r.dictamen
     assert "Copia de la orden o prescripción facultativa" in r.dictamen
-    # Y hubo segundo intento, con la salida aprobada: ofrecerlo por su nombre.
+    # Y hubo segundo intento, con la salida aprobada: ofrecerlo.
     assert len(recibido) >= 2
     _system, user_retry = recibido[1]
     assert "Anexo 1 de la Resolución 1885 de 2024" in user_retry
-    assert "ofrécelo por su nombre" in user_retry
+    # 14-10-2026 (batería b5dd0fd1, SM-05): fijaba «ofrécelo por su nombre», que
+    # la IA copiaba en el escrito; ahora la oración que lo ofrece.
+    assert "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD" in user_retry
+    assert "por su nombre" not in user_retry.lower()
 
 
 def test_n08_3_con_el_segundo_intento_bien_no_queda_por_esto(monkeypatch):

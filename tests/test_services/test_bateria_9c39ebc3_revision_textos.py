@@ -42,7 +42,10 @@ def test_como_ofrecer_el_soporte_segun_lo_que_ya_preciso():
 
     assert "si se confirma, reconoce ese valor" in como_ofrecer_el_soporte(regla_del_caso=True)
     con = como_ofrecer_el_soporte(documento_que_precisa="EPICRISIS")
-    assert "«EPICRISIS» por su nombre" in con
+    # 14-10-2026 (batería b5dd0fd1, SM-05): fijaba «ofrece «EPICRISIS» por su
+    # nombre», que la IA copiaba en el escrito; ahora la oración que lo ofrece.
+    assert "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA EPICRISIS" in con
+    assert "por su nombre" not in con
     assert "precise qué soporte" not in con
     assert "precise qué soporte y qué folio" in como_ofrecer_el_soporte()
 
@@ -109,7 +112,10 @@ def test_el_analizador_ofrece_por_su_nombre_lo_que_la_eps_nombro(glosa, nombrado
     from app.services.analizador_motivo_eps import bloque_puntos_a_refutar, extraer_puntos_eps
 
     bloque = bloque_puntos_a_refutar(extraer_puntos_eps(glosa))
-    assert ("ofrécelo por su nombre" in bloque) is nombrado
+    # 14-10-2026 (batería b5dd0fd1, SM-05): fijaba «ofrécelo por su nombre», que
+    # la IA copiaba en el escrito; ahora la oración que lo ofrece.
+    assert ("EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD" in bloque) is nombrado
+    assert "por su nombre" not in bloque
     assert ("exige a la entidad que precise cuál echa de menos" in bloque) is not nombrado
 
 

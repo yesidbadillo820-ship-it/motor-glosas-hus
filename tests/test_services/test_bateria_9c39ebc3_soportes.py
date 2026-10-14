@@ -192,9 +192,12 @@ class TestElPromptSinSoportes:
 
         b = construir_bloque_motivo_eps(GLOSA_N08.upper())
         assert "La EPS dice que faltan" in b
-        # La EPS nombró la orden médica: se ofrece por su nombre, como dice el
+        # La EPS nombró la orden médica: se ofrece nombrándola, como dice el
         # system prompt del caso (revisión en contra del 13-10).
-        assert "ofrécelo por su nombre" in b and "precise cuál echa de menos" not in b
+        # 14-10-2026 (batería b5dd0fd1, SM-05): fijaba «ofrécelo por su nombre»,
+        # que la IA copiaba en el escrito; ahora la oración que lo ofrece.
+        assert "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD" in b
+        assert "por su nombre" not in b and "precise cuál echa de menos" not in b
         assert "plena prueba" not in b.lower()
         assert "prueba documental idónea" in b
         assert "EN PRIMER LUGAR" not in b
@@ -276,10 +279,18 @@ class TestElBancoSinSoportes:
         """TA [no, sí, sí] y CL [no, no, sí] (afirma_soportes en sus tres
         ejemplos): elegir dos y después filtrar da lo mismo que antes."""
         from app.services.banco_respuestas_hus import BANCO_HUS, bloque_banco_respuestas
-        from app.services.few_shot_gold import afirma_soportes
+        from app.services.few_shot_gold import afirma_lo_que_dice_un_documento, afirma_soportes
 
         familia = codigo[:2]
-        antes = tuple(e for e in BANCO_HUS[familia] if not afirma_soportes(e))[:2]
+        # 14-10-2026 (batería b5dd0fd1, SM-03): sin soportes también se aparta el
+        # ejemplo que dice qué contiene un documento (el de estancia de CL: «LAS
+        # NOTAS DE EVOLUCIÓN DIARIA DEMUESTRAN…»). La cuenta sigue igual: elegir
+        # dos y después filtrar da lo mismo.
+        antes = tuple(
+            e
+            for e in BANCO_HUS[familia]
+            if not afirma_soportes(e) and not afirma_lo_que_dice_un_documento(e)
+        )[:2]
         sin = bloque_banco_respuestas(codigo, sin_soportes=True)
         for ejemplo in antes:
             assert ejemplo in sin
