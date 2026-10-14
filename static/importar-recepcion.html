@@ -881,7 +881,8 @@ async function cargarHistorial(){
       // dice «procesando…» siempre: sólo hay trabajo si hay un lote corriendo.
       if(e === 'LISTO'){
         if(im.lote_en_curso) return pill(['#dbeafe','#1e40af','IA trabajando…'], 'La IA está contestando las glosas de esta importación. Al terminar se manda el Excel-respuesta por correo.');
-        if((im.sin_respuesta||0) > 0) return pill(['#fee2e2','#991b1b','✗ la IA se detuvo'], 'El motor se reinició o se cayó mientras la IA trabajaba en esta importación: quedaron glosas sin respuesta y el correo con el Excel-respuesta no salió. Use «Retomar la IA».');
+        if((im.sin_respuesta||0) > 0) return pill(['#fee2e2','#991b1b','✗ la IA se detuvo'], 'El motor se reinició o se cayó mientras la IA trabajaba en esta importación: quedaron glosas sin respuesta y el correo con el Excel-respuesta no salió. '
+          + ((im.por_retomar||0) > 0 ? 'Use «Retomar la IA».' : 'Las que faltan están cerradas o en manos de un gestor, así que la IA no las retoma.'));
         return pill(['#fef3c7','#92400e','✗ el correo no salió'], 'Todas las glosas tienen respuesta, pero el motor se reinició antes de mandar el Excel-respuesta por correo. Descárguelo con el botón «Excel-respuesta».');
       }
       if(e === 'PROCESANDO'){
