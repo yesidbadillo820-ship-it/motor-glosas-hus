@@ -143,6 +143,7 @@ class TestElRetornoDeExcel:
             ("DE LA UNIDAD DE_x000D_\nCONCENTRADO", "DE LA UNIDAD DE\nCONCENTRADO"),
             ("DE LA UNIDAD DE_X000D_\nCONCENTRADO", "DE LA UNIDAD DE\nCONCENTRADO"),
             ("UNO\r\nDOS\rTRES", "UNO\nDOS\nTRES"),
+            ("UNO_X000A_DOS_x0009_TRES", "UNO\nDOS\tTRES"),
             ("SIN NADA", "SIN NADA"),
         ],
     )

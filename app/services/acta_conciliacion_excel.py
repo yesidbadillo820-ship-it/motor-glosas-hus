@@ -210,8 +210,12 @@ def sin_retornos_de_excel(texto: str) -> str:
     openpyxl lo lee literal, y Excel lo vuelve invisible al abrir; pero en
     MAYÚSCULAS («_X000D_») Excel ya no lo reconoce y lo muestra. Así salió en
     la descripción de la glosa del acta 899 de CHICAMOCHA (14-10-2026). El
-    salto de línea que lo acompaña se conserva."""
+    salto de línea que lo acompaña se conserva. Igual el salto («_x000A_») y
+    el tabulador («_x0009_»); otros códigos no se tocan: algunos son letras
+    que Excel no deja guardar."""
     texto = re.sub(r"_x000d_", "", texto, flags=re.IGNORECASE)
+    texto = re.sub(r"_x000a_", "\n", texto, flags=re.IGNORECASE)
+    texto = re.sub(r"_x0009_", "\t", texto, flags=re.IGNORECASE)
     return texto.replace("\r\n", "\n").replace("\r", "\n")
 
 
