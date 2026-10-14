@@ -6437,6 +6437,52 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-10-2026 — Dispensario: 22 respuestas con 2 notas crédito de aceptación, listas para el SIMED
+
+**Lo que llegó.** Yesid mandó dos archivos para subirlos de una vez:
+- `DISPENSARIO_RTA_A_GLOSA.xlsx`: el export del DGH con las respuestas ya
+  confirmadas. Son 22 facturas y 44 objeciones, por **$36.128.174** objetado.
+  En 41 objeciones el hospital no acepta (RE9901). En 3 acepta (RE9702), por
+  **$2.009.884**.
+- `notas_credito.zip`: las 2 notas crédito de esas aceptaciones.
+
+**Las notas cuadran al peso**, con el CUV aprobado y validadas por la DIAN:
+
+| Nota | Factura | Valor | Qué cubre |
+|---|---|---|---|
+| NCDGH336132 | HUS557907 | $1.894.519 | Las dos CL0101 aceptadas ($822.030 + $1.072.489) |
+| NCDGH336292 | HUS552402 | $115.365 | La TA5801 aceptada |
+
+**Lo que se entregó.** El paquete `DISPENSARIO_RTA_14102026`:
+- el Excel de respuestas para `tools/responder_glosas_simed.py`, con las
+  objeciones numeradas en el orden de la recepción;
+- las notas ya organizadas como las pide `tools/cargar_soportes_simed.py`
+  (`NOTAS\<nota>\NC_`, `XML_` y `CUV_`);
+- `lista_notas.csv`.
+
+Tres revisiones independientes lo rearmaron desde cero: cuadra celda por
+celda. Ninguna de las 22 facturas aparece cargada antes.
+
+**Lo que decidió Yesid:**
+- La 557404 ($25.188.900, el 70% del lote) se sube con su factura de compra
+  adjunta, porque el texto la promete.
+- Los textos del contrato 440 se suben igual que en el DGH, aunque chocan con
+  la regla DS-09. La aceptación de la 552402 dice que el contrato «venció», y
+  15 facturas de tarifas dicen que estaba «vigente a la fecha de prestación».
+- Las 4 objeciones CL de glosas médicas (556930, 557618 y las dos de la
+  557907) las sube el robot, con el texto de la médica.
+
+**El piloto (HUS555832).** El robot respondió la objeción, pero de la ventana
+del portal solo alcanzó a leer el título «Información», no el mensaje. Se
+arregló el robot (PR #958) para que espere el mensaje completo y lo escriba en
+pantalla. La verificación local dio VERDE: 19.034 pruebas.
+
+**Lo nuevo de este lote:**
+- Es la primera vez que el robot sube un valor aceptado mayor que cero.
+- Es la primera nota crédito que va por trámite de objeción y no por acta de
+  conciliación. No se sabe todavía si la factura aparece en «Facturas
+  Conciliadas», que es la pantalla donde el robot sube la nota.
+
 ### 05-10-2026 — ADRES 31068: trámite de las 175 glosas faltantes, con la nota del 31/08
 
 Yesid pasó `RTA_FALTANTES_31068.xlsx` (export de seguimiento de DGH, hoja
@@ -23656,6 +23702,26 @@ varios revisores independientes:
 
 ## 3) PENDIENTE
 
+### Dispensario — lote DISPENSARIO_RTA_14102026 (14-10)
+
+- **Terminar el cargue en este orden:**
+  1. confirmar el piloto de la HUS555832;
+  2. la 552402, con el navegador a la vista;
+  3. la 557907, revisando antes que la #1 sea la de $822.030;
+  4. la 557404, con la factura de compra en `SOPORTES\HUS557404.pdf`;
+  5. todas las demás;
+  6. las 2 notas.
+
+  Los comandos están en el chat del 14-10. Hay que anotar aquí el resultado.
+- **Si la 552402 o la 557907 no aparecen en «Facturas Conciliadas»:**
+  preguntarle al gestor del Dispensario por qué canal recibe una nota crédito
+  que sale de un trámite de objeción y no de un acta.
+- **557404:** confirmar con el cirujano que «SUTURAS MENISCALES» ($5.369.500)
+  es el anclaje Corkscrew. Es la alerta del 30-09, y la factura de compra que
+  se adjunte tiene que ser la de ese anclaje.
+- **Textos del contrato 440 en el DGH:** chocan con la regla DS-09. Revisarlos
+  con quien los redacta antes del próximo lote.
+
 ### La mesa de conciliación con un solo archivo — lo que decide Yesid (05-10, noche)
 
 Ver la entrada «La mesa de conciliación arma el acta con UN solo archivo».
@@ -25945,6 +26011,10 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > Se llamaba «PARA MAÑANA» hasta el 17-09-2026, cuando Yesid lo dijo claro:
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
+
+**Dispensario, 14-10 — ya mismo:** terminar el cargue del lote
+DISPENSARIO_RTA_14102026 (22 respuestas y 2 notas crédito) y anotar el
+resultado. Ver PENDIENTE.
 
 **Conciliación, 05-10 (noche) — ya mismo:**
 - Fusionar el PR de «La mesa de conciliación arma el acta con UN solo
