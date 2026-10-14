@@ -1398,40 +1398,91 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   así. *(08-10-2026 · `bitacora/2026-10-08_0910_…:137-142` y
   `bitacora/2026-10-08_1343_…:57-70`)*
 - **MG-09 · La urgencia en los regímenes del art. 279 de la Ley 100: el art. 14
-  de la Ley 1751.** Yesid: «La Ley Estatutaria 1751 rige para todos: su art. 14
-  dice que la urgencia no requiere autorización. El art. 168 de la Ley 100 deja
-  de citarse en FOMAG y en los demás regímenes del art. 279.» Esos regímenes
-  son las Fuerzas Militares y la Policía (el Dispensario Médico y la Policía), el
-  Magisterio (FOMAG) y los demás que el art. 279 deja por fuera de la Ley 100. No
-  lo son el PPL ni las ARL. Para ellos, el art. 168 no viene al caso, ni en el
-  prompt ni en la red (MG-05). → *Sin preguntar:* así. *(14-10-2026 · batería
-  b5dd0fd1, N12, H09)*
-- **MG-10 · Un hecho que el escrito no puede desmentir sin la historia clínica
-  se trata como el cobro doble.** Yesid: «No niega el hecho: ofrece la historia
-  clínica y discute la consecuencia ("si se confirma, se reconoce"; la falta de
-  autorización no exime del pago de lo prestado). Si lo niega, segundo intento y
-  NO LISTO, como en MG-01.» Los casos que lo trajeron: la ARL que dice que el
-  medicamento no se relaciona con el accidente de trabajo (N11), y la
-  autorización de otro estudio (N09). Vale solo sin la historia clínica a la
-  vista. → *Sin preguntar:* así. *(14-10-2026 · batería b5dd0fd1, H08 y N09-B)*
+  de la Ley 1751, no el art. 168.** Yesid: «La Ley Estatutaria 1751 rige para
+  todos: su art. 14 dice que la urgencia no requiere autorización. El art. 168 de
+  la Ley 100 deja de citarse en FOMAG y en los demás regímenes del art. 279.»
+  - Vale para el Magisterio (FOMAG), el Dispensario y la Policía. No vale para el
+    PPL ni para las ARL. Ecopetrol y las universidades públicas: P-66.
+  - En esos regímenes la IA no recibe el art. 168 por ningún lado del caso
+    (texto, renglón, argumento preparado, avisos, ejemplos, plantillas, agente
+    jurídico). Si la entidad escribe que fue una urgencia (la regla de MG-05), se
+    le da el art. 14 de la Ley 1751 para nombrarlo sin comillas: el motor no tiene
+    su texto (MG-08, P-66).
+  - Si la IA usa el art. 168 de todos modos, hay segundo intento con el art. 14;
+    si insiste, NO LISTO con «CITA EL ART. 168 DE LA LEY 100 A UN RÉGIMEN DEL
+    ART. 279». No cuenta decir que el 168 no rige en el régimen, atribuírselo a la
+    entidad ni contrastarlo con el régimen general. En una glosa que no es de
+    urgencia, mientras tanto, lo mismo pero sin ofrecer el art. 14 (P-66).
+  - En esos regímenes la red del art. 168 ya no reescribe el escrito; solo quita su
+    renglón del fundamento normativo. La mesa de conciliación sugiere el art. 14.
+  - → *Sin preguntar:* así. *(14-10-2026 · batería b5dd0fd1, N12, H09; revisión
+    en contra R279-01 a R279-04)*
+- **MG-10 · El hecho que solo prueba la historia clínica no se niega.** Yesid:
+  «Como el cobro doble — No niega el hecho: ofrece la historia clínica y discute
+  la consecuencia ("si se confirma, se reconoce"; la falta de autorización no
+  exime del pago de lo prestado). Si lo niega, segundo intento y NO LISTO, como en
+  MG-01.»
+  - Vale sin «Valor aceptado» y sin historia clínica a la vista (no se leyó ningún
+    soporte, o todo lo leído es de facturación: factura, comprobante, RIPS, CUV).
+  - Dos hechos: (a) la entidad dice que el servicio no se relaciona con el
+    accidente de trabajo o de tránsito, la enfermedad laboral o el ATEL (o, en una
+    glosa de una ARL o del SOAT, con el evento, la lesión o el siniestro, o que es
+    de origen común); (b) en una causal AU, la entidad nombra como autorizado otro
+    servicio.
+  - El escrito no lo niega en ningún párrafo, ni dice que la entidad no lo probó o
+    que la carga es suya. Usa la fórmula: (a) el hospital pone la historia clínica
+    a disposición, verificará la relación y, si se confirma que no la hay, reconoce
+    ese valor; (b) la pone a disposición y dice que la falta de autorización, o la
+    autorización de otro estudio, no exime del pago de lo prestado con pertinencia
+    médica.
+  - Si lo niega: segundo intento con la fórmula; si insiste, NO LISTO con «NIEGA UN
+    HECHO QUE SOLO PRUEBA LA HISTORIA CLÍNICA». En (a) el motor recomienda REVISAR,
+    como en MG-01. Las dudas de borde están en P-67.
+  - → *Sin preguntar:* así. *(14-10-2026 · batería b5dd0fd1, H08 y N09-B;
+    revisión en contra R-01 a R-12)*
 - **MG-11 · El plan de la Policía no se afirma.** Yesid: «Se quita "(cobertura
   integral)" y el escrito no afirma qué incluye el plan de la Policía mientras no
-  tengamos su texto. Se defiende con la norma del régimen y la carga de la
-  entidad de probar la exclusión.» Se aplicó también a las Fuerzas Militares (el
-  Dispensario), porque es el mismo plan, el del Acuerdo 002 de 2001; esto lo
-  supuso Claude y Yesid lo puede corregir. Si el escrito lo afirma, hay segundo
-  intento y, si insiste, NO LISTO, que es la forma de siempre de hacer cumplir lo
-  que el escrito no puede decir. → *Sin preguntar:* así. *(14-10-2026 · batería
-  b5dd0fd1, N10-A)*
-- **MG-12 · Sin la fecha del servicio, el contrato y su tarifa quedan «no
-  determinados».** Yesid: «El recuadro dice "no determinado (falta la fecha del
+  tengamos su texto. Se defiende con la norma del régimen y la carga de la entidad
+  de probar la exclusión.»
+  - El «(cobertura integral)» se quitó para la Policía y las Fuerzas Militares,
+    porque era el mismo renglón. A la Policía se le dice además que no tiene el
+    texto del plan y que la exclusión la prueba la entidad (eso no sale en el Excel
+    radicable).
+  - Si el escrito de un pagador de la Policía dice que el plan, su cobertura o el
+    Acuerdo 002 de 2001 incluye o cubre el servicio, hay segundo intento; si
+    insiste, NO LISTO con «AFIRMA QUÉ INCLUYE EL PLAN DE SANIDAD SIN TENER SU
+    TEXTO». No cuentan la negación, la condición, lo que dice la entidad ni la
+    carga de la prueba.
+  - **Solo la Policía.** El 14-10 Claude le dijo a Yesid que lo había aplicado
+    también al Dispensario; la revisión en contra lo quitó, porque el Dispensario sí
+    tiene contrato (el 440) y el freno dejaba NO LISTO dos escritos reales suyos.
+    Queda como pregunta (P-68).
+  - → *Sin preguntar:* así. *(14-10-2026 · batería b5dd0fd1, N10-A; revisión en
+    contra PP-1 a PP-6)*
+- **MG-12 · Sin la fecha del servicio, el contrato no se afirma.** Yesid: «No
+  determinado, y NO LISTO — El recuadro dice "no determinado (falta la fecha del
   servicio)", sin liquidación. Si el escrito afirma la vigencia o la tarifa del
-  contrato, segundo intento y NO LISTO.» Tomar la fecha de radicación como fecha
-  del servicio sigue siendo la pregunta P-45. → *Sin preguntar:* así.
-  *(14-10-2026 · batería b5dd0fd1, H07 y H17)*
+  contrato, segundo intento y NO LISTO.»
+  - Vale cuando falta la fecha del servicio y el contrato de la entidad ya terminó
+    a hoy. En las causales de contrato o de tarifa, el recuadro dice «Contrato: NO
+    DETERMINADO (FALTA LA FECHA DEL SERVICIO)» y «Tarifa: NO DETERMINADA (FALTA LA
+    FECHA DEL SERVICIO)». Qué tarifa rige y la cuenta no cambian (MG-06, P-43).
+    Tomar la fecha de radicación como fecha del servicio sigue siendo P-45.
+  - Si el escrito afirma que un contrato está vigente, rige o cubre la atención,
+    que se facturó conforme a él, o cuál es la tarifa pactada, hay segundo intento;
+    si insiste, NO LISTO con «EL ESCRITO AFIRMA EL CONTRATO O SU TARIFA SIN LA FECHA
+    DEL SERVICIO». No cuentan nombrar el contrato sin afirmar nada, negarlo, lo
+    condicionado, lo que dice la entidad ni lo que se le exige. Qué cuenta en el
+    borde lo escribió Claude al aplicarlo; las dudas están en P-69.
+  - El texto fijo, la plantilla y la abstención no tienen segundo intento y siguen
+    como antes (P-69).
+  - → *Sin preguntar:* así, en toda entidad. *(14-10-2026 · batería b5dd0fd1, H07
+    y H17; revisión en contra R1 a R7)*
 
 ### Ya no se hace (cambiado después)
 
+- «Para FF.MM./Dispensario: el anclaje de urgencias es el Art. 168» (system
+  prompt, PR #711, 11-09): desde el 14-10 vale MG-09.
 - Las versiones viejas del código del ADRES: el código interno de DGH (21-08),
   «el código SOAT que la propia glosa nombra» (17-09) y «un código del export de
   DGH pasa» (21-09). Se cayeron con los cargues del 18 y del 21-09; vale AD-01.
@@ -1980,3 +2031,67 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   ¿queda NO LISTO o solo con aviso? *Mientras tanto:* NO LISTO, por el freno del
   contrato que ya existía. *(14-10-2026 · batería b5dd0fd1, CON-03 · decide
   Yesid)*
+- **P-66 · Lo que quedó abierto del art. 279 (MG-09).**
+  - En FOMAG, el Dispensario y la Policía, si la IA cita el art. 168 en una glosa
+    que no es de urgencia (por ejemplo, una de cobertura de la Policía), ¿queda NO
+    LISTO, como en la urgencia, o el motor lo cambia sin avisar, como antes, por
+    «las reglas generales del Sistema General de Seguridad Social en Salud»?
+    *Mientras tanto:* segundo intento sin ofrecer el art. 14 y, si insiste, NO
+    LISTO. En las tres baterías ningún escrito así citaba el 168.
+  - ¿Se carga el texto del art. 14 de la Ley 1751 (Secretaría del Senado) para
+    que la IA lo pueda citar entre comillas? *Mientras tanto:* se nombra sin
+    comillas, con un aviso BAJA que no bloquea.
+  - ¿Ecopetrol y las universidades públicas (la UIS) se tratan como regímenes del
+    art. 279? *Mientras tanto:* no; el motor no los reconoce como régimen.
+  - En esos regímenes todavía llegan el texto del art. 177 de la Ley 100 (glosas
+    AU) y el parágrafo 1 del art. 11 del Decreto 4747. ¿Se quitan también?
+    *Mientras tanto:* siguen.
+  - La mesa de conciliación les sigue sugiriendo la Res. 5269/2017 (PBS), que es
+    el plan de las EPS. ¿Se quita? *Mientras tanto:* sigue.
+
+  *(14-10-2026 · revisión en contra de MG-09 · decide Yesid)*
+- **P-67 · Los bordes del hecho sin historia clínica (MG-10).**
+  - Cuando la entidad dice que la autorización era de otro estudio y no hay
+    historia ni autorización, ¿el motor recomienda REVISAR, como en el cobro doble,
+    o sigue recomendando defender? *Mientras tanto:* defender (REVISAR solo en la
+    relación con el accidente).
+  - La diferencia entre lo autorizado y lo facturado en una AU («se autorizaron 3
+    días y se facturan 5»), ¿va como el cobro doble? *Mientras tanto:* queda fuera
+    de la regla.
+  - «No pertinente para el manejo de las lesiones del accidente» en una ARL, ¿es
+    el mismo hecho (fórmula «si se confirma, se reconoce») o es pertinencia?
+    *Mientras tanto:* queda fuera.
+  - ¿Cuenta como glosa del SOAT toda aseguradora, o solo cuando el nombre o la
+    glosa dicen SOAT o accidente de tránsito? *Mientras tanto:* solo con SOAT o el
+    accidente a la vista.
+  - Si se leyó un documento que el motor no sabe qué es (un PDF subido a mano con
+    otro nombre), ¿la regla se aplica? *Mientras tanto:* no.
+
+  *(14-10-2026 · revisión en contra de MG-10 · decide Yesid)*
+- **P-68 · El plan de sanidad en el Dispensario y en el Decreto 1795 (MG-11).**
+  - El plan de sanidad es uno solo para la Policía y las Fuerzas Militares. ¿Se le
+    aplica también al Dispensario: que el escrito no diga qué incluye el plan, con
+    segundo intento y NO LISTO? Con eso, B07-1 y B07-2 de la batería del 05-10
+    («…ESTÁ INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD MILITAR Y CUBIERTO POR EL
+    CONTRATO 440…») pasarían a NO LISTO. *Mientras tanto:* no; solo la Policía.
+  - ¿También cuenta cuando el escrito se lo atribuye al Decreto 1795 o al «régimen
+    de salud de la Policía» («EL DECRETO 1795/2000 ESTABLECE QUE LA COBERTURA DE
+    LOS UNIFORMADOS INCLUYE…»)? *Mientras tanto:* no por esta regla; lo cubre en
+    parte la de no atribuirle contenido a una norma.
+
+  *(14-10-2026 · revisión en contra de MG-11, PP-3 y PP-4 · decide Yesid)*
+- **P-69 · Los bordes de la falta de fecha (MG-12).**
+  - Sin la fecha, el texto fijo de tarifa del Dispensario (N25) dice «…CONTRATO
+    440-DIGSA/DMBUG-2025 …, VIGENTE A LA FECHA DE PRESTACIÓN DE LOS SERVICIOS
+    FACTURADOS…». ¿(a) Se deja así, (b) se cambia la frase para cuando falta la
+    fecha, o (c) queda NO LISTO? *Mientras tanto:* (a), por P-48.
+  - Sin la fecha, en una glosa de tope, el párrafo del motor dice «EL CONTRATO
+    CSS009-2024 NO SE ENCUENTRA VIGENTE…» y el recuadro del mismo papel dice «NO
+    DETERMINADO». ¿El párrafo pasa a decir «SIN LA FECHA DEL SERVICIO NO SE SABE QUÉ
+    CONTRATO REGÍA…»? *Mientras tanto:* no se tocó.
+  - ¿El escrito de la IA puede decir sin la fecha que el contrato «venció» o «no se
+    encuentra vigente», o eso también es NO LISTO? *Mientras tanto:* no se frena.
+  - «EL VALOR FACTURADO NO SUPERA LA TARIFA PACTADA» (sin número ni porcentaje),
+    ¿cuenta como afirmar la tarifa? *Mientras tanto:* cuenta.
+
+  *(14-10-2026 · revisión en contra de MG-12 · decide Yesid)*
