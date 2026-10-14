@@ -1779,11 +1779,46 @@ INCORPÓRALOS al argumento — eso es lo que hace única la respuesta.
 """
 )
 
+# 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del 14-10). El argumento
+# central del módulo de cobertura, con nombre propio para poder cambiarlo en el
+# régimen de las Fuerzas Militares y de la Policía (`get_system_prompt`).
+_CO_ARGUMENTO_CENTRAL_DEL_PLAN = (
+    "ARGUMENTO CENTRAL: El servicio está incluido en el Plan de Beneficios (Res. 2765/2025 "
+    "para servicios de 2026; Res. 2718/2024 para los de 2025) o en el régimen especial "
+    "aplicable. Las exclusiones son taxativas (Art. 15 Ley 1751/2015)."
+)
+# 14-10-2026 (batería b5dd0fd1, N10-A). Decisión de Yesid del 14-10, a la pregunta
+# «Policía: el motor le dice a la IA que su plan es de "cobertura integral", y la IA
+# escribe que el plan de la Policía incluye el servicio, sin tener el texto del
+# plan»: «Quitarlo y no afirmar — Se quita "(cobertura integral)" y el escrito no
+# afirma qué incluye el plan de la Policía mientras no tengamos su texto. Se
+# defiende con la norma del régimen y la carga de la entidad de probar la
+# exclusión.»
+# El argumento de arriba le ordenaba a la IA justo lo contrario («El servicio está
+# incluido… en el régimen especial aplicable»), y los tres escritos de N10 lo
+# hicieron: «EL PLAN DE SERVICIOS DE SANIDAD DE LA POLICIA NACIONAL INCLUYE ESE
+# PROCEDIMIENTO» (N10-1), «EL PROCEDIMIENTO ESTÁ INCLUIDO EN EL PLAN…» (N10-3).
+# El plan es el mismo para las Fuerzas Militares (el Dispensario): el Plan de
+# Servicios de Sanidad Militar y Policial, que aprueba el Consejo Superior de Salud
+# de las dos (Ley 352 de 1997, art. 7, y Acuerdo 002 de 2001), y del que el motor
+# tampoco tiene el texto. Por eso vale para los dos regímenes (falta que Yesid lo
+# confirme para el Dispensario).
+_CO_ARGUMENTO_CENTRAL_DE_LAS_FUERZAS = (
+    "ARGUMENTO CENTRAL (Fuerzas Militares y Policía Nacional): no tienes el texto del Plan "
+    "de Servicios de Sanidad Militar y Policial, así que no afirmes qué incluye ese plan ni "
+    "que el servicio está incluido en él. Se defiende con la norma del régimen, nombrada "
+    "como marco (Decreto 1795/2000 y Acuerdo 002/2001), y con la carga de la entidad de "
+    "probar la exclusión: es ella la que debe mostrar, con el texto del plan, que el "
+    "servicio está excluido."
+)
+
 SYSTEM_CO = (
     SYSTEM_BASE
     + """
 ═══════════════ MÓDULO: COBERTURA (CO) ═══════════════
-ARGUMENTO CENTRAL: El servicio está incluido en el Plan de Beneficios (Res. 2765/2025 para servicios de 2026; Res. 2718/2024 para los de 2025) o en el régimen especial aplicable. Las exclusiones son taxativas (Art. 15 Ley 1751/2015).
+"""
+    + _CO_ARGUMENTO_CENTRAL_DEL_PLAN
+    + """
 
 REGLAS:
 • Si la entidad es PPL/FOMAG/FF.MM./POLICÍA: NO uses "EPS"; usa "ENTIDAD PAGADORA" o "FONDO". Nombra como marco del régimen el Dec. 1795/2000 + Acuerdo 002/2001 (FF.MM.), la Ley 1709/2014 + la resolución de PPL vigente al momento de la atención (Res. 1099/2026 desde junio de 2026; Res. 5159/2015 antes) o el Dec. 3752/2003 (FOMAG), sin atribuirles un contenido que no esté en este prompt.
@@ -2777,6 +2812,158 @@ def habla_del_regimen_de_salud(texto: str | None) -> bool:
     return bool(frase_del_regimen_de_salud(texto))
 
 
+# ── 14-10-2026 (batería b5dd0fd1, N10-A) — LO QUE INCLUYE EL PLAN DE SANIDAD ──
+# Decisión de Yesid del 14-10: «Quitarlo y no afirmar — Se quita "(cobertura
+# integral)" y el escrito no afirma qué incluye el plan de la Policía mientras no
+# tengamos su texto. Se defiende con la norma del régimen y la carga de la entidad
+# de probar la exclusión.» El Plan de Servicios de Sanidad Militar y Policial es
+# uno solo para las dos fuerzas: vale también para el Dispensario (falta que Yesid
+# lo confirme). Los dos regímenes, con el nombre que les da `regimen_propio`.
+REGIMENES_DE_LAS_FUERZAS = frozenset(
+    REGIMEN_ESPECIAL[_clave].strip().splitlines()[0].split("—", 1)[-1].strip()
+    for _clave in ("POLICIA NACIONAL", "DISPENSARIO")
+)
+
+
+def es_regimen_de_las_fuerzas(regimen: str | None) -> bool:
+    """¿El régimen (el nombre que da `regimen_propio`, o su bloque entero) es el de
+    las Fuerzas Militares y la Policía Nacional?"""
+    renglones = (regimen or "").strip().splitlines()
+    return bool(renglones) and renglones[0].split("—", 1)[-1].strip() in REGIMENES_DE_LAS_FUERZAS
+
+
+# Las palabras del nombre del plan, entre «PLAN» y lo que se dice de él: «PLAN DE
+# SERVICIOS DE SANIDAD DE LA POLICÍA NACIONAL», «PLAN DE SANIDAD», «PLAN SERVICIOS
+# DE SANIDAD» (b941, N10-2), «PLAN DE SALUD DEL SSMP». Sin «BENEFICIOS»: el plan de
+# las EPS dicho a un régimen propio ya lo frena `frase_del_regimen_de_salud`.
+_PALABRA_DEL_PLAN = (
+    r"(?:DE|DEL|LA|LAS|LOS|EL|Y|E|SERVICIOS|SALUD|ATENCI[ÓO]N|SANIDAD|MILITAR(?:ES)?"
+    r"|POLICIAL|POLIC[ÍI]A|NACIONAL|FUERZAS?|FF\.?\s?MM\.?|SSMP|SSFFMM|CSSMP|SUBSISTEMA"
+    r"|SISTEMA|R[ÉE]GIMEN|ESPECIAL|EJ[ÉE]RCITO|ARMADA|A[ÉE]REA|DISPENSARIO|M[ÉE]DICO"
+    r"|COMPLEMENTARIOS?)(?!\w)"
+)
+_NOMBRE_DEL_PLAN = rf"\bPLAN(?P<nombre>(?:\s+{_PALABRA_DEL_PLAN}){{0,12}})"
+# El nombre dice que es el plan de las Fuerzas Militares y la Policía. Sin eso,
+# basta «PLAN DE SERVICIOS» o «PLAN DE SALUD», porque el freno solo corre con un
+# pagador de ese régimen. «PLAN» solo no: puede ser el plan de manejo.
+_ES_EL_PLAN_DE_LAS_FUERZAS = re.compile(
+    r"SANIDAD|POLIC|MILITAR|FUERZA|FF\.?\s?MM|SSMP|SSFFMM|CSSMP|SUBSISTEMA|ESPECIAL"
+    r"|EJ[ÉE]RCITO|ARMADA|DISPENSARIO|^\s+DE\s+(?:SERVICIOS|SALUD)\b",
+    re.IGNORECASE,
+)
+# «EL PLAN … INCLUYE / CUBRE / CONTEMPLA / COMPRENDE…» (N10-1). Entre el nombre y
+# el verbo cabe la negación, que se mira aparte, o el pronombre («LO INCLUYE»).
+_EL_PLAN_INCLUYE = re.compile(
+    _NOMBRE_DEL_PLAN
+    + r"(?P<entre>(?:\s+(?:NO|NI|YA|TAMBI[ÉE]N|S[ÍI]|EXPRESAMENTE|CLARAMENTE|LO|LA|LOS|LAS"
+    r"|LE|LES)(?!\w)){0,3})\s+(?:INCLUYEN?|CUBREN?|CONTEMPLAN?|COMPRENDEN?|ABARCAN?"
+    r"|INCORPORAN?|AMPARAN?|GARANTIZAN?)(?!\w)",
+    re.IGNORECASE,
+)
+# «…ESTÁ INCLUIDO EN EL PLAN…» (N10-3), «…INTEGRADO EN EL PLAN…» (b1013 y b941),
+# «…COMPRENDIDO DENTRO (DEL) PLAN…», «…HACE PARTE DEL PLAN…».
+_INCLUIDO_EN_EL_PLAN = re.compile(
+    r"\b(?:(?:INCLUID|CUBIERT|CONTEMPLAD|COMPRENDID|ABARCAD|INCORPORAD|AMPARAD|INTEGRAD"
+    r"|GARANTIZAD)[OA]S?(?:\s+(?:EXPRESAMENTE|TAMBI[ÉE]N|PLENAMENTE))?"
+    r"\s+(?:EN\s+EL\s+MARCO\s+DEL?|EN|POR|BAJO|DENTRO(?:\s+DEL?)?)"
+    r"|(?:HACEN?|FORMAN?)\s+PARTE(?:\s+INTEGRAL)?\s+DEL?)"
+    r"(?:\s+(?:EL|LA|LOS|LAS))?(?:\s+(?:COBERTURA|CONTENIDO)\s+DEL?)?\s+" + _NOMBRE_DEL_PLAN,
+    re.IGNORECASE,
+)
+# Lo que dice el pagador y no el hospital: «LA POLICÍA NACIONAL SOSTIENE QUE…»,
+# «LA ENTIDAD RECONOCE QUE…». Se suma a lo que ya sabe reconocer el freno de los
+# soportes (`few_shot_gold._RE_LO_DICE_LA_ENTIDAD`).
+_LO_DICE_EL_PAGADOR = re.compile(
+    r"\b(?:POLIC[ÍI]A|DISPENSARIO|DIRECCI[ÓO]N\s+DE\s+SANIDAD|PAGADOR[AE]?S?|ENTIDAD|EPS"
+    r"|AUDITOR[ÍI]A)\b(?:\s+[^\s,;:.]+){0,3}?\s+(?:SOSTIENE|AFIRMA|ALEGA|SE[ÑN]ALA|ARGUMENTA"
+    r"|MANIFIESTA|INDICA|CONSIDERA|ADUCE|PLANTEA|RECONOCE|ADMITE|ACEPTA|AFIRM[ÓO]|ALEG[ÓO]"
+    r"|SE[ÑN]AL[ÓO]|RECONOCI[ÓO]|ADMITI[ÓO])\b"
+    r"|\bSEG[ÚU]N\s+(?:LA|EL)\s+(?:POLIC[ÍI]A|DISPENSARIO|PAGADOR|DIRECCI[ÓO]N)\b",
+    re.IGNORECASE,
+)
+_PALABRAS_QUE_NIEGAN = frozenset({"NO", "NI", "SIN", "NUNCA", "TAMPOCO", "JAMAS"})
+_CONECTORES_DEL_FINAL = frozenset({"DE", "DEL", "LA", "LAS", "LOS", "EL", "Y", "E"})
+
+
+def _palabras(texto: str) -> list[str]:
+    return re.findall(r"\w+", _sin_tildes(texto or "").upper())
+
+
+def _lo_repite_de_la_glosa(fragmento: str, glosa: str) -> bool:
+    """¿El escrito copia `fragmento` de la glosa, y en la glosa no iba negado?
+
+    En N10 la glosa dice «EL ESTUDIO NO ESTA INCLUIDO EN EL PLAN…»: el escrito que le
+    quita el «NO» no la está repitiendo."""
+    palabras = _palabras(fragmento)
+    while palabras and palabras[-1] in _CONECTORES_DEL_FINAL:
+        palabras.pop()
+    if len(palabras) < 4 or not glosa:
+        return False
+    de_la_glosa = _palabras(glosa)
+    n = len(palabras)
+    return any(
+        de_la_glosa[k : k + n] == palabras
+        and not _PALABRAS_QUE_NIEGAN.intersection(de_la_glosa[max(0, k - 4) : k])
+        for k in range(len(de_la_glosa) - n + 1)
+    )
+
+
+def _no_lo_afirma_el_hospital(texto: str, m: re.Match, glosa: str) -> bool:
+    """¿Lo que marcó `m` es negación, condición, lo que dice el pagador o lo que
+    repite la glosa, y no el hospital afirmando qué incluye el plan?"""
+    from app.services.few_shot_gold import _RE_LO_DICE_LA_ENTIDAD, _RE_VUELVE_EL_HOSPITAL
+
+    oracion = re.split(r"[.;:](?=\s)", texto[: m.start()])[-1]
+    # La negación pegada, en el mismo inciso: «NO ESTÁ INCLUIDO», «NO SE ENCUENTRA
+    # INCLUIDO», «EL PLAN NO LO INCLUYE».
+    if _PALABRAS_QUE_NIEGAN.intersection(_palabras(oracion.split(",")[-1])[-4:]):
+        return True
+    if "entre" in m.groupdict() and _PALABRAS_QUE_NIEGAN.intersection(_palabras(m["entre"])):
+        return True
+    # La condición: «EL HOSPITAL VERIFICARÁ SI EL SERVICIO ESTÁ INCLUIDO…» («SÍ», con
+    # tilde, es afirmar).
+    if re.search(r"\bSI\b|\bEN\s+CASO\s+DE\s+QUE\b", " ".join(oracion.split()[-8:]), re.I):
+        return True
+    tramo = oracion
+    for v in _RE_VUELVE_EL_HOSPITAL.finditer(oracion):
+        tramo = oracion[v.end() :]
+    if _RE_LO_DICE_LA_ENTIDAD.search(tramo) or _LO_DICE_EL_PAGADOR.search(tramo):
+        return True
+    return _lo_repite_de_la_glosa(m.group(0), glosa)
+
+
+def frase_que_afirma_lo_que_incluye_el_plan(texto: str | None, texto_glosa: str | None = "") -> str:
+    """La oración de `texto` que afirma qué incluye el plan de servicios de sanidad
+    de las Fuerzas Militares y la Policía, o "" (14-10-2026, N10-A).
+
+    No cuentan la negación («NO ESTÁ INCLUIDO EN EL PLAN…»), la condición, lo que
+    dice el pagador ni lo que el escrito repite de la glosa. No mira quién es el
+    pagador: eso lo decide quien la llama. Si lo que afirma queda lejos del comienzo
+    de la oración, la frase empieza un poco antes de eso: el segundo intento y el
+    aviso muestran 260 letras (en N10-1 la afirmación iba después de la letra 200)."""
+    texto = texto or ""
+    hallazgos = sorted(
+        [*_EL_PLAN_INCLUYE.finditer(texto), *_INCLUIDO_EN_EL_PLAN.finditer(texto)],
+        key=lambda m: m.start(),
+    )
+    for m in hallazgos:
+        if not _ES_EL_PLAN_DE_LAS_FUERZAS.search(m["nombre"] or ""):
+            continue
+        if _no_lo_afirma_el_hospital(texto, m, texto_glosa or ""):
+            continue
+        inicio = max(texto.rfind(". ", 0, m.start()), texto.rfind("; ", 0, m.start()))
+        inicio = 0 if inicio < 0 else inicio + 2
+        fin = min(
+            (p for p in (texto.find(". ", m.end()), texto.find("; ", m.end())) if p >= 0),
+            default=len(texto),
+        )
+        if m.start() - inicio > 120:
+            corte = texto.rfind(" ", inicio, m.start() - 60) + 1
+            return "…" + re.sub(r"\s+", " ", texto[corte:fin]).strip()[:259]
+        return re.sub(r"\s+", " ", texto[inicio:fin]).strip()[:260]
+    return ""
+
+
 # 13-10-2026 (batería 9c39ebc3, EF-5 y BB-4) — LO QUE LA ENTIDAD YA PRECISÓ.
 # La salida aprobada el 30-09 para los soportes («ofrécelo y exige a la entidad
 # que precise cuál echa de menos») va en el aviso de expediente, en el respaldo
@@ -3141,6 +3328,12 @@ CALCULADORA TARIFARIA OBLIGATORIA:
 """
 
     bloque_regimen = _detectar_regimen_especial(eps, contrato.get("tipo", ""))
+    # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del 14-10): en el
+    # régimen de las Fuerzas Militares y de la Policía, la cobertura no se defiende
+    # diciendo que el plan incluye el servicio, porque el motor no tiene su texto.
+    # Sigue siendo texto estático por régimen: no rompe la caché.
+    if prefijo.upper() == "CO" and es_regimen_de_las_fuerzas(bloque_regimen):
+        base = base.replace(_CO_ARGUMENTO_CENTRAL_DEL_PLAN, _CO_ARGUMENTO_CENTRAL_DE_LAS_FUERZAS)
     if bloque_regimen:
         bloque_regimen = (
             "\n══════════════════════════════════════════════\n"

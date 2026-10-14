@@ -795,11 +795,17 @@ def _regimen_especial_texto(eps: str, contrato_md: dict) -> str:
         # PAGADORA del Subsistema de Salud Militar») le llegaba también a la Policía,
         # y N10-2 escribió «EN EL CONTEXTO DEL RÉGIMEN MILITAR». Va solo al Dispensario.
         _es_dispensario = any(k in eu for k in ("DISPENSARIO", "DIGSA", "DMBUG"))
+        # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del 14-10: «Se quita
+        # "(cobertura integral)" y el escrito no afirma qué incluye el plan de la
+        # Policía mientras no tengamos su texto»). La IA volvía el paréntesis un
+        # hecho: «EL PLAN DE SERVICIOS DE SANIDAD DE LA POLICIA NACIONAL INCLUYE ESE
+        # PROCEDIMIENTO» (N10-1). El plan es el mismo para las Fuerzas Militares.
         return (
             "Régimen especial Subsistema de Salud de las Fuerzas Militares y de la Policía Nacional:\n"
             "  • Decreto 1795 de 2000 (régimen especial SSMP)\n"
             "  • Acuerdo 002 del 27 de abril de 2001 (Consejo Superior de Salud FF.MM. y Policía Nacional)\n"
-            "  • Plan de Servicios de Sanidad Militar y Policial (cobertura integral)\n"
+            "  • Plan de Servicios de Sanidad Militar y Policial: no tienes su texto; no afirmes "
+            "qué incluye. La exclusión la debe probar la entidad con el texto del plan.\n"
             "  • NO cites Ley 100/1993 como fuente principal; tampoco T-760/2008 (no aplica)."
             + (
                 "\n  • Cuando la entidad sea un Dispensario Médico (DMBUG), refiérete como "

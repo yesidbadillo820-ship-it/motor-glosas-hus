@@ -13595,6 +13595,34 @@ def _el_168_a_un_regimen_del_279(eps: str, texto_glosa: str, texto: str) -> tupl
     return (regimen, oracion) if oracion else ("", "")
 
 
+def _lo_que_incluye_el_plan_de_las_fuerzas(
+    eps: str, texto_glosa: str, texto: str
+) -> tuple[str, str]:
+    """(régimen del pagador, primera oración de `texto` que afirma qué incluye el
+    plan de servicios de sanidad), o ("", "") si no hay nada que marcar.
+
+    14-10-2026 (batería b5dd0fd1, N10-A). Decisión de Yesid del 14-10: «Quitarlo y
+    no afirmar — Se quita "(cobertura integral)" y el escrito no afirma qué incluye
+    el plan de la Policía mientras no tengamos su texto. Se defiende con la norma
+    del régimen y la carga de la entidad de probar la exclusión.» Solo con un
+    pagador de la Policía o de las Fuerzas Militares (el Dispensario): el plan es
+    el mismo. Una sola prueba para el segundo intento, la guarda de la autocrítica
+    y el freno del final, como `_plan_de_las_eps_a_un_regimen_propio`. No reescribe
+    nada: si la IA insiste, el escrito queda NO LISTO.
+    """
+    from app.services.glosa_ia_prompts import (
+        es_regimen_de_las_fuerzas,
+        frase_que_afirma_lo_que_incluye_el_plan,
+        regimen_propio,
+    )
+
+    regimen = regimen_propio(eps or "", texto_glosa or "")
+    if not es_regimen_de_las_fuerzas(regimen):
+        return "", ""
+    frase = frase_que_afirma_lo_que_incluye_el_plan(texto or "", texto_glosa or "")
+    return (regimen, frase) if frase else ("", "")
+
+
 # 09-10-2026 (batería 71cab92a, C03): dos puntos de la calificación que la
 # autocrítica no le pide a la IA en la respuesta inicial; siguen contando en la
 # calificación. La invitación a conciliar contradice la REGLA DURA del prompt
@@ -13754,6 +13782,16 @@ def _avisos_de_descarte_de_la_reescritura(
         avisos.append(
             "[AUTO-CRITICA] el refinamiento le citó el art. 168 de la Ley 100 a un régimen "
             f"del art. 279 ({regimen_279}): se queda el escrito anterior"
+        )
+    # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del 14-10): tampoco se
+    # queda la reescritura que dice qué incluye el plan de sanidad, si el escrito
+    # anterior no lo decía. «metió», para que la batería lo cuente como los demás
+    # descartes (`tools/probar_ia.py`, AVISOS_DEL_REINTENTO).
+    regimen, frase = _lo_que_incluye_el_plan_de_las_fuerzas(eps, texto_glosa, despues)
+    if frase and not _lo_que_incluye_el_plan_de_las_fuerzas(eps, texto_glosa, antes)[1]:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento metió lo que incluye el plan de sanidad "
+            f"({regimen}), cuyo texto no tiene el motor: se queda el escrito anterior"
         )
     quitadas = [
         c
@@ -16912,6 +16950,31 @@ class GlosaService:
                                     ),
                                 }
                             )
+                        # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del
+                        # 14-10: «el escrito no afirma qué incluye el plan de la
+                        # Policía mientras no tengamos su texto»). La misma prueba
+                        # del freno del final; si la IA insiste, queda NO LISTO.
+                        _regimen_pf, _frase_pf = _lo_que_incluye_el_plan_de_las_fuerzas(
+                            str(data.eps or ""), texto_base or "", _arg
+                        )
+                        if _frase_pf:
+                            _bloq.append(
+                                {
+                                    "regla": "afirma_lo_que_incluye_el_plan",
+                                    "mensaje": (
+                                        "El escrito afirma qué incluye el plan de servicios de "
+                                        f"sanidad del pagador ({_regimen_pf}), y no tienes el "
+                                        f"texto de ese plan: «{_frase_pf[:260]}»."
+                                    ),
+                                    "sugerencia": (
+                                        "No afirmes qué incluye ese plan ni que el servicio "
+                                        "está incluido en él. Defiende con la norma del "
+                                        "régimen, nombrada como marco y sin atribuirle "
+                                        "contenido, y con que a la entidad le toca probar la "
+                                        "exclusión con el texto del plan."
+                                    ),
+                                }
+                            )
                         # 09-10-2026 (batería 71cab92a; decisión de Yesid: «NO
                         # LISTO»): con el expediente vacío, el escrito que dice
                         # que un soporte está ahí queda NO LISTO al final; se le
@@ -17215,6 +17278,9 @@ class GlosaService:
                                 "niega_un_soporte_exigible",
                                 # 14-10-2026 (decisión de Yesid, H08 y N09-B).
                                 _hecho_sin_hc.REGLA_DEL_SEGUNDO_INTENTO,
+                                # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de
+                                # Yesid): lo que incluye el plan de sanidad.
+                                "afirma_lo_que_incluye_el_plan",
                             )
 
                         # Revisión del 08-10: una respuesta sin escrito pesaba (0, 1)
@@ -20924,6 +20990,41 @@ class GlosaService:
                 logger.warning(f"[ART-168-REGIMEN-279] el escrito cita el art. 168: {_reg_279}")
         except Exception as _e_279:
             logger.debug(f"[ART-168-REGIMEN-279] freno no aplicado: {_e_279}")
+
+        # ── Lo que incluye el plan de sanidad, sin su texto (14-10-2026) ──
+        # Batería b5dd0fd1 (N10-A). Decisión de Yesid del 14-10: «Quitarlo y no
+        # afirmar — Se quita "(cobertura integral)" y el escrito no afirma qué
+        # incluye el plan de la Policía mientras no tengamos su texto. Se defiende
+        # con la norma del régimen y la carga de la entidad de probar la
+        # exclusión.» Los tres escritos de N10 decían que el plan incluía la
+        # resonancia y salieron LISTOS. Vale también para el Dispensario: el plan
+        # es el mismo. No se reescribe nada: queda NO LISTO y se dice cuál frase.
+        # La prueba es la misma del segundo intento y de la guarda de la autocrítica.
+        try:
+            _reg_pf, _frase_pf = _lo_que_incluye_el_plan_de_las_fuerzas(
+                str(data.eps or ""), texto_base or "", _todo_el_escrito(dictamen)
+            )
+            if _frase_pf:
+                from html import escape as html_escape
+
+                dictamen = dictamen + (
+                    '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ AFIRMA QUÉ INCLUYE EL '
+                    "PLAN DE SANIDAD SIN TENER SU TEXTO</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                    "El pagador es del régimen de las Fuerzas Militares y de la Policía "
+                    f"({html_escape(_reg_pf)}) y el escrito afirma qué incluye su plan de "
+                    f"servicios: «{html_escape(_frase_pf[:260])}». El motor no tiene el "
+                    "texto de ese plan. Se defiende con la norma del régimen y con que a la "
+                    "entidad le toca probar la exclusión. Corrija esa frase antes de radicar."
+                    "</p></div>"
+                )
+                logger.warning(
+                    f"[PLAN-DE-SANIDAD] el escrito afirma qué incluye el plan: {_reg_pf}"
+                )
+        except Exception as _e_pf:
+            logger.debug(f"[PLAN-DE-SANIDAD] freno no aplicado: {_e_pf}")
 
         # ── Instrucciones del motor copiadas en el escrito (05-10-2026) ──
         # Aprobado por Yesid después de la batería del 05-10: B05-3 salió
