@@ -68,6 +68,16 @@ produce sí tiene datos, y queda solo en el PC.
 
 #### PENDIENTE
 
+- **El bot del 05-10 no se perdió (14-10).** Está en el PC de Cartera, en
+  `D:\USUARIO CARTERA\Downloads\BOT_ESTADO_RECLAMACIONES_ADRES` (bat, py,
+  plan B en js, perfil de navegador propio). Tiene Excel del 05-10 y del
+  08-10 a las 09:05, así que sí corrió contra el SIA real. El 14-10, la
+  ventana que abre ese bot quedó con la consulta en blanco, aunque había
+  sesión iniciada (NI 900006037). En el Chrome normal de Yesid la misma
+  dirección sí mostraba la tabla. Causa sin comprobar. Se le indicó el plan B
+  en el Chrome normal. Conviene traer ese `.py` para compararlo con el del
+  repositorio.
+
 - **Piloto real de Yesid:**
   1. `ABRIR_CHROME_ADRES.cmd`;
   2. iniciar sesión;
