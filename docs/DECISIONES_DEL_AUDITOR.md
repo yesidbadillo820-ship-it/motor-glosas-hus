@@ -1116,6 +1116,11 @@ fue precisando. Lo propio de cada entidad está en su frente.
   el valor aceptado exacto en cada objeción. Lo mostró Yesid el 14-10-2026 con
   el pantallazo de la HUS557907: «EN ESA MISMA PARTE ES DONDE SE CARGARIAN
   ESTAS NOTAS CON LOS SOPORTES». El robot lo hace con `--pantalla rta-glosa`.
+  En esa pantalla el número va **completo, como en el XML («NCDGH336292»)**:
+  con «336292» el portal rechazó el CUV («3690 – El Numero de la NC no
+  corresponde con el reportado ante el Ministerio»). Con el número completo
+  y los soportes nombrados igual, el portal dijo «Archivos cargados
+  correctamente» (prueba de Yesid en la HUS552402, 14-10-2026, 15:28).
   → *Sin preguntar:* seguir ese orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
   `docs/CONTEXTO_DISPENSARIO_NOTAS.md:45-66` y `:196-206`)*
 - **DS-24 · Rechazos del CUV.**
