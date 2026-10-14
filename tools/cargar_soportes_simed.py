@@ -801,43 +801,94 @@ def _texto_iframe(iframe) -> str:
 
 
 def soportes_que_faltan(texto_lista: str, archivos: list[Path]) -> list[Path]:
-    """Los soportes cuyo nombre (sin extensión) no aparece en la lista del modal."""
-    t = (texto_lista or "").upper()
-    return [a for a in archivos if a.stem.upper() not in t]
+    """Los soportes que el portal todavía no tiene: los que no salen en una
+    fila «Activo» de la lista del modal.
+
+    La lista muestra también los archivos EN COLA (agregados y aún no subidos)
+    con el mismo nombre, así que ver el nombre no basta. Un archivo subido sale
+    con su tipo de documento, su fecha y «Activo» (pantallazo de la HUS552402,
+    14-10-2026: XML y PDF «Activo» y el CUV en ninguna parte).
+    """
+    lineas = [ln.upper() for ln in (texto_lista or "").splitlines()]
+
+    def subido(a: Path) -> bool:
+        return any(a.stem.upper() in ln and "ACTIVO" in ln for ln in lineas)
+
+    return [a for a in archivos if not subido(a)]
+
+
+_ERROR_EN_FILA = ("ERROR", "NO PERMITID", "NO SE PERMITE", "INVALID", "INVÁLID", "DENEGAD")
+
+
+def errores_de_subida(texto_lista: str, archivos: list[Path]) -> dict[str, str]:
+    """Lo que la lista dice junto a un archivo que no subió (tipo no permitido…)."""
+    lineas = [ln.strip() for ln in (texto_lista or "").splitlines() if ln.strip()]
+    errores: dict[str, str] = {}
+    for a in archivos:
+        for i, ln in enumerate(lineas):
+            if a.stem.upper() not in ln.upper():
+                continue
+            cerca = " ".join(lineas[i : i + 3])
+            if any(e in cerca.upper() for e in _ERROR_EN_FILA):
+                errores[a.name] = cerca[:200]
+    return errores
+
+
+def _iniciar_subida(iframe) -> bool:
+    """Pulsa «Iniciar subida» del modal si está a la vista (si el portal no
+    sube solo lo que se agrega, los archivos se quedan en cola)."""
+    try:
+        boton = iframe.locator("button:has-text('Iniciar subida'), button.start").first
+        if boton.count() and boton.is_visible() and boton.is_enabled():
+            boton.click(timeout=3000)
+            logger.info("  Click «Iniciar subida»")
+            return True
+    except Exception:
+        pass
+    return False
 
 
 def subir_y_esperar_los_tres(
     page: Page, iframe, file_input, info: dict, segundos: int = 60
 ) -> None:
-    """Sube lo que falte de NC, XML y CUV y espera a verlos los tres en la lista.
+    """Sube lo que falte de NC, XML y CUV y espera a verlos «Activo» los tres.
 
-    14-10-2026, nota 336292: el robot vio el PDF en la lista al segundo, pulsó
-    Confirmar y el CUV no alcanzó a subir; al botón verde el portal dijo
-    «pendiente por cargar soportes obligatorios correspondientes a la NC. CUV
-    de nota 336292». Ahora se espera a los tres nombres. Si al volver a correr
-    ya hay alguno en la lista, solo se sube el que falta (sin duplicar).
+    14-10-2026, nota 336292: el robot confirmaba apenas veía los nombres en la
+    lista, pero un nombre en la lista puede ser un archivo todavía en cola. El
+    CUV nunca quedó subido y el portal, al botón verde, dijo «pendiente por
+    cargar soportes obligatorios correspondientes a la NC. CUV de nota 336292».
+    Ahora solo cuenta lo que sale «Activo»; si al volver a correr ya hay alguno,
+    solo se sube el que falta (sin duplicar). Si la lista muestra un error junto
+    a un archivo, se dice cuál y qué dice.
     """
     archivos = [Path(info["pdf"]), Path(info["xml"]), Path(info["json"])]
     faltan = soportes_que_faltan(_texto_iframe(iframe), archivos)
     ya = [a.name for a in archivos if a not in faltan]
     if ya:
-        logger.info(f"  Ya estaban en la lista del modal: {', '.join(ya)}")
+        logger.info(f"  Ya estaban subidos (Activo): {', '.join(ya)}")
     if not faltan:
         return
     file_input.set_input_files([str(a) for a in faltan])
     logger.info(f"  Subiendo: {', '.join(a.name for a in faltan)}")
+    _iniciar_subida(iframe)
     for espera in range(1, segundos + 1):
         page.wait_for_timeout(1000)
-        faltan = soportes_que_faltan(_texto_iframe(iframe), archivos)
+        texto = _texto_iframe(iframe)
+        faltan = soportes_que_faltan(texto, archivos)
         if not faltan:
-            page.wait_for_timeout(2000)  # que termine de asentarse la última
-            logger.info(f"  Subida lista: los 3 en la lista (después de {espera}s)")
+            logger.info(f"  Subida lista: los 3 «Activo» (después de {espera}s)")
             return
+        errores = errores_de_subida(texto, faltan)
+        if errores:
+            for nombre, que in errores.items():
+                logger.warning(f"  El portal no aceptó {nombre}: {que!r}")
+            break
+        if espera == 10:
+            _iniciar_subida(iframe)  # por si el primer clic no tomó
     texto = " ".join(_texto_iframe(iframe).split())
     logger.warning(
-        f"  Tras {segundos}s no veo en la lista del modal: "
-        f"{', '.join(a.name for a in faltan)}. Sigo; si el portal dice «pendiente», "
-        f"vuelva a correr esta nota. Lista del modal: {texto[:300]!r}"
+        f"  No quedaron «Activo»: {', '.join(a.name for a in faltan)}. Sigo; el portal "
+        f"lo dirá al botón verde. Lista del modal: {texto[:400]!r}"
     )
 
 
@@ -925,8 +976,16 @@ def guardar_nc_segunda_pasada(page: Page, info: dict, pantalla: str = "conciliad
         if pantalla == "conciliadas":
             raise
         # En «Glosas Factura» de la respuesta no se sabe todavía si el
-        # Confirmar devuelve a la grilla; la pasada 3 navega a ella igual.
+        # Confirmar devuelve a la grilla. Si el portal dejó un mensaje, se lee:
+        # un rechazo para aquí; si no, la pasada 3 navega a la grilla igual.
+        txt = _cerrar_modal_mensajes(page, contexto="pasada2-sin-volver")
+        if mensaje_de_rechazo(txt):
+            _screenshot_debug(page, f"pasada2_rechazada_{nota}")
+            raise PlaywrightTimeout(f"Pasada 2: el portal no guardó la NC {nota}: {txt[:200]}")
         logger.warning("  Pasada 2: el Confirmar no volvió a la grilla; sigo a la pasada 3")
+        page.wait_for_load_state("networkidle")
+        logger.info("  Pasada 2: Confirmar pulsado (sin volver a la grilla)")
+        return
     page.wait_for_load_state("networkidle")
     logger.info("  ✓ Pasada 2: NC guardada")
 
@@ -998,17 +1057,7 @@ def enviar_y_confirmar(page: Page, factura_corta: str, pantalla: str = "concilia
     iframe_msj = page.frame_locator("iframe[src*='mensajes']")
     msg_txt = leer_mensaje_completo(page, iframe_msj)
     logger.info(f"  Mensaje del portal: {' '.join(msg_txt.split())[:200] or '(vacío)'}")
-    msg_lower = msg_txt.lower()
-    # «pendiente» también es rechazo: «glosas pendientes por contestar» o
-    # «pendiente por cargar soportes obligatorios» quieren decir que la factura
-    # NO quedó enviada (antes eso se contaba como OK).
-    es_error = (
-        "no corresponde" in msg_lower
-        or "ministerio de salud" in msg_lower
-        or "error" in msg_lower
-        or "pendiente" in msg_lower
-    )
-    if es_error:
+    if mensaje_de_rechazo(msg_txt):
         logger.error(f"  ✗ El portal rechazó: {msg_txt[:200]}")
         _screenshot_debug(page, f"validacion_rechazada_{factura_corta}")
         # Cerrar el popup para no contaminar la próxima factura
@@ -1089,6 +1138,17 @@ def leer_mensaje_completo(page: Page, iframe_msj, segundos: float = 12) -> str:
             anterior = texto
         page.wait_for_timeout(300)
     return anterior
+
+
+def mensaje_de_rechazo(texto: str) -> bool:
+    """El portal no dejó enviar la factura.
+
+    «pendiente» también es rechazo: «glosas pendientes por contestar» o
+    «pendiente por cargar soportes obligatorios» quieren decir que la factura
+    NO quedó enviada (hasta el 14-10-2026 eso se contaba como OK).
+    """
+    t = (texto or "").lower()
+    return any(k in t for k in ("no corresponde", "ministerio de salud", "error", "pendiente"))
 
 
 def mensaje_de_exito(texto: str) -> bool:

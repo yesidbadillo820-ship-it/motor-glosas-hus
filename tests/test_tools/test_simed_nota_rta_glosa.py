@@ -129,6 +129,8 @@ def test_si_no_se_puede_comparar_avisa_y_sigue(tmp_path):
 
 def test_la_pantalla_se_elige_por_linea_de_comandos(tmp_path, monkeypatch):
     assert set(bot.PANTALLAS) == {"conciliadas", "rta-glosa"}
+    # Sin playwright, main() avisa y sale antes de mirar --destino.
+    monkeypatch.setattr(bot, "sync_playwright", lambda: None)
     monkeypatch.setattr(
         sys,
         "argv",
@@ -170,8 +172,10 @@ def test_el_campo_se_halla_por_su_etiqueta(pagina_real):
 
 
 def test_sin_etiqueta_se_halla_por_el_id(pagina_real):
-    html = _GLOSAS_FACTURA.replace("{id_campo}", "W0010FCTNOTCRERTAGLO").replace(
-        "<span>Nota Credito Rta Glosa</span>", "<span>NC</span>"
+    html = (
+        _GLOSAS_FACTURA.replace("{id_campo}", "W0010FCTNOTCRERTAGLO")
+        .replace("<span>Nota Credito Rta Glosa</span>", "<span>NC</span>")
+        .replace('<div class="titulo">Nota Credito Rta Glosa</div>', "<div>Nota</div>")
     )
     pagina_real.set_content(html)
     campo = bot.campo_nota_de(pagina_real, "rta-glosa")
@@ -214,32 +218,80 @@ _TRES = [
 ]
 
 
-def test_se_sabe_que_soporte_falta_en_la_lista():
-    lista = "Archivo\nNC_336292_HUS552402.pdf\nXML_336292_HUS552402.xml"
+def _activo(nombre: str) -> str:
+    """Una fila subida, como en el pantallazo de la HUS552402 del 14-10."""
+    return f"{nombre}\tRadicación de Factura\t14/10/26 14:48\tActivo"
+
+
+def test_un_nombre_en_cola_no_cuenta_como_subido():
+    """El 14-10 el CUV salió en la lista (en cola) pero nunca quedó «Activo»."""
+    lista = "\n".join(
+        [
+            "Nombre original\tTipo de Documento\tFecha\tEstado",
+            _activo("XML_336292_HUS552402.xml"),
+            _activo("NC_336292_HUS552402.pdf"),
+            "CUV_336292_HUS552402.json",
+            "Iniciar subida",
+        ]
+    )
     assert bot.soportes_que_faltan(lista, _TRES) == [_TRES[2]]
     assert bot.soportes_que_faltan("", _TRES) == _TRES
 
 
+def test_el_error_junto_a_un_archivo_se_dice():
+    lista = "CUV_336292_HUS552402.json\n12 KB\nTipo de archivo no permitido"
+    errores = bot.errores_de_subida(lista, [_TRES[2]])
+    assert "no permitido" in errores["CUV_336292_HUS552402.json"]
+    assert bot.errores_de_subida(_activo("NC_336292_HUS552402.pdf"), [_TRES[0]]) == {}
+
+
 class _Lista:
-    """El iframe del modal: muestra lo subido, un archivo por lectura."""
+    """El iframe del modal. Lo agregado sale primero en cola (solo el nombre) y
+    en la lectura siguiente queda «Activo», salvo los que el portal rechaza."""
 
-    def __init__(self, ya: list[str]):
-        self.listados = list(ya)
-        self.pendientes: list[str] = []
+    def __init__(self, ya: list[str], rechaza: tuple[str, ...] = ()):
+        self.filas = [_activo(n) for n in ya]
+        self.cola: list[str] = []
+        self.rechaza = rechaza
         self.subidos: list[list[str]] = []
+        self.inicios = 0
 
-    def locator(self, selector: str):  # iframe.locator("body")
+    def locator(self, selector: str):  # iframe.locator(...)
         return self
 
+    @property
+    def first(self):
+        return self
+
+    def count(self) -> int:
+        return 1
+
+    def is_visible(self) -> bool:
+        return True
+
+    def is_enabled(self) -> bool:
+        return True
+
+    def click(self, timeout: int = 0) -> None:  # «Iniciar subida»
+        self.inicios += 1
+
     def inner_text(self, timeout: int = 0) -> str:
-        if self.pendientes:
-            self.listados.append(self.pendientes.pop(0))
-        return "\n".join(self.listados)
+        texto = "\n".join(self.filas + self.cola)
+        quedan = []
+        for n in self.cola:
+            if n in self.rechaza:
+                quedan.append(n)
+            else:
+                self.filas.append(_activo(n))
+        self.cola = [f"{n}\nTipo de archivo no permitido" for n in quedan if "\n" not in n] or [
+            n for n in quedan
+        ]
+        return texto
 
     def set_input_files(self, rutas: list[str]) -> None:  # el <input type=file>
         nombres = [Path(r).name for r in rutas]
         self.subidos.append(nombres)
-        self.pendientes.extend(nombres)
+        self.cola.extend(nombres)
 
 
 class _Reloj:
@@ -251,15 +303,17 @@ def _info_tres() -> dict:
     return {"pdf": _TRES[0], "xml": _TRES[1], "json": _TRES[2]}
 
 
-def test_se_espera_a_ver_los_tres_antes_de_confirmar():
+def test_se_espera_a_ver_los_tres_activo_antes_de_confirmar(caplog):
+    caplog.set_level("INFO", logger="cargar_simed")
     lista = _Lista([])
     bot.subir_y_esperar_los_tres(_Reloj(), lista, lista, _info_tres(), segundos=10)
     assert lista.subidos == [[a.name for a in _TRES]]
-    assert not lista.pendientes  # no se soltó hasta ver el CUV en la lista
+    assert lista.inicios >= 1  # se pulsó «Iniciar subida»
+    assert "los 3 «Activo»" in caplog.text
 
 
 def test_al_volver_a_correr_solo_se_sube_lo_que_falta():
-    """La 336292 del 14-10: quedaron el PDF y el XML; faltaba el CUV."""
+    """La 336292 del 14-10: quedaron el PDF y el XML «Activo»; faltaba el CUV."""
     lista = _Lista(["NC_336292_HUS552402.pdf", "XML_336292_HUS552402.xml"])
     bot.subir_y_esperar_los_tres(_Reloj(), lista, lista, _info_tres(), segundos=10)
     assert lista.subidos == [["CUV_336292_HUS552402.json"]]
@@ -271,11 +325,15 @@ def test_si_ya_estan_los_tres_no_se_sube_nada():
     assert lista.subidos == []
 
 
-def test_si_no_aparecen_avisa_y_sigue(caplog):
-    lista = _Lista([])
-    lista.set_input_files = lambda rutas: lista.subidos.append(rutas)  # nunca aparecen
-    bot.subir_y_esperar_los_tres(_Reloj(), lista, lista, _info_tres(), segundos=3)
-    assert "no veo en la lista" in caplog.text
+def test_si_el_portal_rechaza_uno_se_dice_cual_y_por_que(caplog):
+    lista = _Lista(
+        ["NC_336292_HUS552402.pdf", "XML_336292_HUS552402.xml"],
+        rechaza=("CUV_336292_HUS552402.json",),
+    )
+    bot.subir_y_esperar_los_tres(_Reloj(), lista, lista, _info_tres(), segundos=10)
+    assert "El portal no aceptó CUV_336292_HUS552402.json" in caplog.text
+    assert "no permitido" in caplog.text
+    assert "No quedaron «Activo»: CUV_336292_HUS552402.json" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -306,3 +364,58 @@ class _Mensaje:
 def test_el_mensaje_final_se_lee_despues_del_titulo():
     msj = _Mensaje(["Información", "Información", "Información\nRegistro completado"])
     assert bot.leer_mensaje_completo(_Reloj(), msj, segundos=2).endswith("Registro completado")
+
+
+def test_el_campo_de_conciliacion_nunca_se_toma_por_el_de_la_respuesta(pagina_real):
+    """Aunque esté editable y justo después de la etiqueta."""
+    pagina_real.set_content(
+        "<table><tr><td><span>Nota Credito Rta Glosa</span></td>"
+        "<td><input id='W0010FCTNOTCRECONGLO' type='text'></td></tr></table>"
+    )
+    with pytest.raises(bot.PlaywrightTimeout):
+        bot.campo_nota_de(pagina_real, "rta-glosa")
+
+
+def test_la_nota_no_se_toca_si_el_aceptado_no_cuadra(tmp_path, monkeypatch):
+    """El caso real del 14-10: 83 aceptado en el portal y una nota de 1.894.519."""
+    monkeypatch.setattr(bot, "_screenshot_debug", lambda *a, **k: None)
+
+    def _no_debe_tocarse(*a, **k):
+        raise AssertionError("no se debe buscar el campo de la nota")
+
+    monkeypatch.setattr(bot, "campo_nota_de", _no_debe_tocarse)
+    pagina = _Pagina("Valor Aceptado Resp. Glosa\t83,00")
+    with pytest.raises(bot.ValorNoCuadra):
+        bot.ingresar_nota_y_subir(pagina, _info(tmp_path), "rta-glosa")
+
+
+def test_el_reporte_dice_aceptado_no_cuadra(tmp_path, monkeypatch):
+    for nombre in ("ir_a_pantalla", "filtrar_por_factura", "abrir_factura"):
+        monkeypatch.setattr(bot, nombre, lambda *a, **k: None)
+
+    def _no_cuadra(page, info, pantalla):
+        raise bot.ValorNoCuadra("aceptado $83 y nota $1.894.519")
+
+    monkeypatch.setattr(bot, "ingresar_nota_y_subir", _no_cuadra)
+    info = dict(_info(tmp_path), factura_corta="557907", gestor="", carpeta=tmp_path)
+    info["pdf"] = info["json"] = tmp_path / "x"
+    reg = bot.procesar_una(object(), info, "rta-glosa")
+    assert reg["estado"] == "ACEPTADO_NO_CUADRA"
+    assert "$1.894.519" in reg["detalle"]
+
+
+@pytest.mark.parametrize(
+    "texto, rechazo",
+    [
+        (
+            "Información\npendiente por cargar soportes obligatorios correspondientes "
+            "a la NC. CUV de nota 336292,",
+            True,
+        ),
+        ("Información\nCantidad de glosas pendientes por contestar de la factura: 1", True),
+        ("El numero de la NC por el CUV ante el Ministerio de Salud no corresponde", True),
+        ("Información\nRegistro completado", False),
+    ],
+)
+def test_pendiente_es_rechazo_en_las_dos_pantallas(texto, rechazo):
+    assert bot.mensaje_de_rechazo(texto) is rechazo
