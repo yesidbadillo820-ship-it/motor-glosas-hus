@@ -533,8 +533,43 @@ def lo_que_pide_es_exigible(texto_glosa: str, documento: str) -> bool:
     Entonces no se le da a la IA el argumento de que es un soporte adicional
     (`clausulas_anti_rebatimiento`, `niega_exigibilidad`). Con «si aplica»
     también: figura, y lo que se discute es si aplica (regla 2 del bloque).
+
+    14-10-2026 (batería b5dd0fd1, H13): sin saber el servicio, también cuando el
+    documento figura en TODAS las listas del anexo (`_figura_en_todas_las_listas`):
+    sea cual sea el servicio, está en su lista. Es el RIPS de N14 («consulta de
+    control por especialista», que el motor no reconoce). P-54 pregunta por lo
+    que el motor no puede saber; esto sí lo sabe.
     """
-    return bool(lo_que_pide_y_esta_en_la_lista(texto_glosa, documento))
+    if lo_que_pide_y_esta_en_la_lista(texto_glosa, documento):
+        return True
+    return not tipo_de_servicio(texto_glosa) and _figura_en_todas_las_listas(documento)
+
+
+def _figura_en_todas_las_listas(documento: str) -> bool:
+    """¿Lo que pide la entidad figura, con o sin condición, en cada una de las
+    listas del anexo? (14-10-2026, H13). El RIPS figura en las doce; en la de
+    dispositivos de uso ambulatorio trae una condición que habla de proveedores
+    que no atienden personas, y por eso cuenta «con o sin condición», el mismo
+    criterio de `lo_que_pide_es_exigible`."""
+    if not documento or not anexo_cargado():
+        return False
+    servicios = ((_cargar().get("anexos") or {}).get("1885-2024-A1") or {}).get("servicios") or {}
+    if not servicios:
+        return False
+    pedido = _mayusculas_sin_tildes(documento)
+    for _concepto, patron, del_anexo in _DOCUMENTOS_DEL_ANEXO:
+        if not patron.search(pedido):
+            continue
+        if all(
+            any(
+                p.search(_mayusculas_sin_tildes(str(r)))
+                for r in (lista or [])
+                for p, _ in del_anexo
+            )
+            for lista in servicios.values()
+        ):
+            return True
+    return False
 
 
 def _lo_que_pide_si_figura(texto_glosa: str, documento: str) -> str:
@@ -548,10 +583,14 @@ def _lo_que_pide_si_figura(texto_glosa: str, documento: str) -> str:
     partes = []
     if sin_condicion:
         renglones = " y ".join(f"«{x['soporte']}» (n.º {x['renglon']})" for x in sin_condicion)
+        # 14-10-2026 (batería b5dd0fd1, N08-A): y que su falta «no configura una
+        # causa de glosa válida», que es lo mismo con otras palabras (N08-1). El
+        # prompt, el segundo intento y el freno dicen lo mismo.
         partes.append(
             f"LO QUE PIDE LA ENTIDAD SÍ FIGURA EN ESTA LISTA: {renglones}. Es exigible: "
-            "no escribas que es adicional, que no es exigible, que no está previsto ni que "
-            "no es imperativo presentarlo, ni enumeres como «los documentos exigibles» otros "
+            "no escribas que es adicional, que no es exigible, que no está previsto, que "
+            "no es imperativo presentarlo ni que su falta no configura una causa de glosa "
+            "válida, ni enumeres como «los documentos exigibles» otros "
             "que lo dejen por fuera. El motor deja sin radicar el escrito que lo diga."
         )
     if con_condicion:
@@ -563,8 +602,40 @@ def _lo_que_pide_si_figura(texto_glosa: str, documento: str) -> str:
     return "\n".join(partes) + "\n\n"
 
 
+def _lo_que_nombra_la_causal_si_figura(
+    texto_glosa: str, documento_que_precisa: str, codigo_glosa: str
+) -> str:
+    """El renglón del bloque que le dice a la IA que lo que nombra la causal SÍ
+    figura en la lista (14-10-2026, batería b5dd0fd1, H05; vacío si no hay nada).
+
+    N13-1 recibió el argumento de la «documentación adicional» —legítimo para la
+    hoja de urgencias que pidió la entidad, que la lista de internación no trae— y
+    lo aplicó a la epicrisis, que nombra la causal SO0101 y la lista sí trae. Ese
+    argumento se queda (lo que pide la entidad no figura); solo se dice que no
+    vale para lo que nombra la causal. Lo que ya dice `_lo_que_pide_si_figura` no
+    se repite."""
+    ya = {x["concepto"] for x in lo_que_pide_y_esta_en_la_lista(texto_glosa, documento_que_precisa)}
+    de_la_causal = [
+        x
+        for x in _lo_que_nombra_la_causal_y_esta(texto_glosa, codigo_glosa)
+        if x["concepto"] not in ya
+    ]
+    if not de_la_causal:
+        return ""
+    renglones = " y ".join(f"«{x['soporte']}» (n.º {x['renglon']})" for x in de_la_causal)
+    nombres = " y ".join(dict.fromkeys(f"«{x['como_lo_pide']}»" for x in de_la_causal))
+    return (
+        f"LA CAUSAL {str(codigo_glosa).strip().upper()} NOMBRA {nombres}, QUE SÍ FIGURA EN ESTA "
+        f"LISTA: {renglones}. No escribas que es adicional, que no es exigible ni que no está "
+        "previsto: la regla 1 vale para lo que pide la entidad, no para esto.\n\n"
+    )
+
+
 def contexto_para_la_ia(
-    texto_glosa: str, hay_soportes_adjuntos: bool = False, documento_que_precisa: str = ""
+    texto_glosa: str,
+    hay_soportes_adjuntos: bool = False,
+    documento_que_precisa: str = "",
+    codigo_glosa: str = "",
 ) -> str:
     """Lo que la IA necesita saber del anexo para responder una glosa de soportes.
 
@@ -581,6 +652,9 @@ def contexto_para_la_ia(
     nombra. Si figura en la lista del servicio, el bloque se lo dice a la IA
     (`lo_que_pide_y_esta_en_la_lista`), y la regla 4 lo ofrece por su nombre en
     vez de pedirle a la entidad que precise.
+
+    `codigo_glosa` (14-10-2026, batería b5dd0fd1, H05): con el código, también
+    se dice que lo que nombra la causal figura (`_lo_que_nombra_la_causal_si_figura`).
     """
     if not anexo_cargado():
         return ""
@@ -594,6 +668,7 @@ def contexto_para_la_ia(
             f"(la enumeración es taxativa):\n"
             f"{_relacion(exigidos)}\n\n"
             f"{_lo_que_pide_si_figura(texto_glosa, documento_que_precisa)}"
+            f"{_lo_que_nombra_la_causal_si_figura(texto_glosa, documento_que_precisa, codigo_glosa)}"
             f"CÓMO SE USA ESTA LISTA:\n"
             f"{_REGLA_DEL_SOPORTE_ADICIONAL}\n"
             f"{_REGLA_DEL_SI_APLICA}\n"
@@ -619,11 +694,16 @@ def contexto_para_la_ia(
     if not hay_soportes_adjuntos:
         regla = _REGLA_SIN_ADJUNTOS
         if documento_que_precisa:
+            from app.services.glosa_ia_prompts import ofrecelo_con_la_oracion
+
             regla = regla.replace(
                 _PIDE_QUE_PRECISE,
-                f"ofrece «{documento_que_precisa}» por su nombre: la entidad ya lo precisó, "
+                # 14-10-2026 (batería b5dd0fd1, SM-05): la oración que lo ofrece;
+                # «ofrece … por su nombre» salía copiado en el escrito.
+                ofrecelo_con_la_oracion(documento_que_precisa)
+                + ". La entidad ya lo precisó, así que no le pidas precisarlo"
                 # La carga se queda: quitarla es la pregunta P-53, sin decidir.
-                "así que no le pidas precisarlo — probar la ausencia le toca a ella.",
+                + " — probar la ausencia le toca a ella.",
             )
         bloque += regla + "\n"
     return bloque
@@ -719,6 +799,36 @@ _OTRO_DOCUMENTO = re.compile(
     r"|\bNOTAS?\s+DE\s+(?:EVOLUCION|ENFERMERIA)\b"
 )
 _FIN_DE_ORACION = re.compile(r"(?<=[.;:])\s+(?=[A-Z«\"(])")
+# 14-10-2026 (batería b5dd0fd1, N08-A). N08-1 salió LISTO con «LA AUSENCIA DE LA
+# ORDEN MÉDICA Y DEL RESULTADO DEL HEMOGRAMA NO CONFIGURA UNA CAUSA DE GLOSA
+# VÁLIDA», y la IA tenía delante que los dos son exigibles. Decir que su falta no
+# es causal es decir que no hay fundamento para pedirlos (MG-04; el mismo
+# «mientras tanto» de P-51 con N24-1). Amarrado a la falta DE ESE documento: nada
+# cabe entre «AUSENCIA DE» y el documento («LA AUSENCIA DE FIRMA EN LA ORDEN
+# MÉDICA…» habla de la firma, y no se frena).
+_LA_FALTA_DE_ANTES = re.compile(
+    r"\b(?:AUSENCIA|FALTA|CARENCIA|OMISION|NO\s+PRESENTACION|NO\s+APORTE)\s+"
+    r"(?:DE\s+(?:LA|EL|LOS|LAS)\s+|DEL\s+|DE\s+)$"
+)
+# 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-05): como lo pidió el
+# AJUSTE de N08-A, y no más ancho. CAUSA(L), «DE GLOSA» (u «OBJECIÓN») y el
+# adjetivo VÁLIDA, LEGÍTIMA o PROCEDENTE, antes o después, los tres. Sin
+# «MOTIVO», «SUFICIENTE» ni «JUSTIFICADO»: «LA AUSENCIA DE LA ORDEN MÉDICA NO ES
+# MOTIVO SUFICIENTE PARA DESCONOCER UN SERVICIO QUE SÍ SE PRESTÓ» no dice que el
+# documento no sea exigible, y si se frena o no está en la pregunta P-51. Y nada
+# que siga con «DE DEVOLUCIÓN» o «SINO»: «…NO ES CAUSAL DE DEVOLUCIÓN DE LA
+# FACTURA, SINO A LO SUMO DE GLOSA» dice que sí es causal de glosa.
+_ADJETIVO_DE_LA_CAUSAL = r"(?:VALID[OA]S?|LEGITIM[OA]S?|PROCEDENTES?)"
+_DE_GLOSA = r"(?:DE|PARA)\s+(?:LA\s+|UNA\s+)?(?:GLOSA|OBJECION)\b"
+_NO_ES_CAUSAL = re.compile(
+    r"\bNO\s+(?:CONFIGURAN?|CONSTITUYEN?|ES|SON)\s+(?:UNA?\s+)?CAUSAL?(?:ES)?\s+"
+    rf"(?:{_ADJETIVO_DE_LA_CAUSAL}\s+{_DE_GLOSA}|{_DE_GLOSA}\s+{_ADJETIVO_DE_LA_CAUSAL}\b)"
+    r"(?!\s*,?\s*(?:SINO|DE\s+DEVOLUCION)\b)"
+)
+# Entre el documento y «NO CONFIGURA»: sus palabras («DEL HEMOGRAMA») y otro
+# documento de la misma lista («Y DEL RESULTADO…»), sin cortar la oración.
+_ANTES_DE_NO_ES_CAUSAL = re.compile(r"^[^.;:,«»\"]{0,90}$")
+_OTRA_ORACION_ANTES_DE_NO_ES_CAUSAL = re.compile(r"\b(?:PERO|SINO|AUNQUE|MIENTRAS|CUANDO)\b")
 
 
 def _documentos(texto: str) -> list[re.Match[str]]:
@@ -733,8 +843,14 @@ def _algun_documento(texto: str) -> re.Match[str] | None:
     return min(encontrados, key=lambda m: m.start()) if encontrados else None
 
 
-def _forma_que_lo_niega(oracion: str, pedidos: list[re.Pattern[str]]) -> re.Match[str] | None:
-    """Dónde la oración (en mayúsculas y sin tildes) llama no exigible a lo que se pide."""
+def _forma_que_lo_niega(
+    oracion: str, pedidos: list[re.Pattern[str]], solo_pegadas: bool = False
+) -> re.Match[str] | None:
+    """Dónde la oración (en mayúsculas y sin tildes) llama no exigible a lo que se pide.
+
+    `solo_pegadas` (14-10-2026, batería b5dd0fd1, H05): solo las formas en que
+    la negación va pegada al documento (1, 2 y 5), para los documentos que nombra
+    la causal y que la entidad no pidió con sus palabras."""
 
     def _nombra_lo_pedido(texto: str) -> bool:
         return any(p.search(texto) for p in pedidos)
@@ -768,6 +884,23 @@ def _forma_que_lo_niega(oracion: str, pedidos: list[re.Pattern[str]]) -> re.Matc
                 if re.match(r"\s+QUE\b", ventana[e.end() :]):
                     continue
                 return e
+    # 5. «LA AUSENCIA DE LA ORDEN MÉDICA Y DEL RESULTADO DEL HEMOGRAMA NO
+    #    CONFIGURA UNA CAUSA DE GLOSA VÁLIDA» (N08-1, 14-10-2026): la falta de
+    #    ese documento y, en seguida, que no es causal de glosa.
+    for p in pedidos:
+        for d in p.finditer(oracion):
+            if not _LA_FALTA_DE_ANTES.search(oracion[max(0, d.start() - 40) : d.start()]):
+                continue
+            ventana = oracion[d.end() : d.end() + 140]
+            e = _NO_ES_CAUSAL.search(ventana)
+            if (
+                e
+                and _ANTES_DE_NO_ES_CAUSAL.search(ventana[: e.start()])
+                and not _OTRA_ORACION_ANTES_DE_NO_ES_CAUSAL.search(ventana[: e.start()])
+            ):
+                return e
+    if solo_pegadas:
+        return None
     # 3. «LA ENTIDAD RECLAMA DOCUMENTOS NO ESPECIFICADOS» y «SIN QUE EXISTAN
     #    FUNDAMENTOS… QUE JUSTIFIQUEN DICHA EXIGENCIA», en la oración que nombra
     #    lo que se pide.
@@ -818,7 +951,37 @@ def _pedazo(original: str, ini: int, fin: int, m_ini: int, m_fin: int) -> str:
     return ("…" if desde > ini else "") + pedazo + ("…" if hasta < fin else "")
 
 
-def frase_que_lo_llama_no_exigible(escrito: str, texto_glosa: str, documento: str) -> dict:
+# 14-10-2026 (batería b5dd0fd1, H05). Los documentos que nombra la causal misma,
+# del catálogo (`catalogo_glosas.SOPORTE_QUE_PIDE_LA_CAUSAL`), solo por su código
+# de cuatro caracteres: la regla de la familia («SO» → historia y epicrisis) es
+# una ayuda del panel, no lo que la causal nombra. En una SO0101 («ausencia o
+# inconsistencia en la epicrisis…») la epicrisis no la pide la entidad con sus
+# palabras: la nombra la causal. N13-1 escribió «LA NORMATIVA VIGENTE NO EXIGE
+# EPICRISIS PARA EL SERVICIO DE INTERNACIÓN GENERAL», y la lista de internación
+# la trae sin condición (n.º 3).
+def _lo_que_nombra_la_causal_y_esta(texto_glosa: str, codigo_glosa: str) -> list[dict]:
+    """Lo que nombra la causal y la lista del servicio trae SIN condición."""
+    codigo = str(codigo_glosa or "").strip().upper()
+    if len(codigo) < 4:
+        return []
+    try:
+        from app.services.catalogo_glosas import SOPORTE_QUE_PIDE_LA_CAUSAL
+    except Exception:  # noqa: BLE001 — sin el catálogo no se decide nada
+        return []
+    encontrados: list[dict] = []
+    for clave in SOPORTE_QUE_PIDE_LA_CAUSAL.get(codigo[:4], ()):
+        nombre = re.sub(r"^(?:la|el|los|las)\s+", "", _COMO_SE_LLAMA.get(clave, "")).upper()
+        if not nombre:
+            continue
+        for x in lo_que_pide_y_esta_en_la_lista(texto_glosa, nombre):
+            if not x["condicional"]:
+                encontrados.append(dict(x, como_lo_pide=nombre))
+    return encontrados
+
+
+def frase_que_lo_llama_no_exigible(
+    escrito: str, texto_glosa: str, documento: str, codigo_glosa: str = ""
+) -> dict:
     """La frase del escrito que llama no exigible un documento que el anexo exige.
 
     Diccionario vacío si no la hay, o si no se sabe: sin documento, sin
@@ -826,26 +989,58 @@ def frase_que_lo_llama_no_exigible(escrito: str, texto_glosa: str, documento: st
     con un renglón SIN condición de la lista del servicio. Si la trae: `frase`
     (como la escribió la IA), `documento` (lo que pide la entidad, con sus
     palabras), `servicio` y `exigibles` (los renglones del anexo).
+
+    `codigo_glosa` (14-10-2026, batería b5dd0fd1, H05): también los documentos
+    que nombra la causal (`_lo_que_nombra_la_causal_y_esta`), solo con la
+    negación pegada al documento. Cuando la entidad pide un documento que NO
+    está en la lista, el argumento general («no se puede exigir documentación
+    adicional») es el legítimo que MG-04 le da a la IA, y ese no se frena. Si la
+    frase es de esos documentos, el hallazgo trae además `causal` (el código) y
+    `precisado` (lo que pidió la entidad, que es lo que se le sigue ofreciendo).
     """
+    if not escrito:
+        return {}
     exigibles = [
         x for x in lo_que_pide_y_esta_en_la_lista(texto_glosa, documento) if not x["condicional"]
     ]
-    if not exigibles or not escrito:
-        return {}
     conceptos = {x["concepto"] for x in exigibles}
+    de_la_causal = [
+        x
+        for x in _lo_que_nombra_la_causal_y_esta(texto_glosa, codigo_glosa)
+        if x["concepto"] not in conceptos
+    ]
+    if not exigibles and not de_la_causal:
+        return {}
     pedidos = [p for c, p, _ in _DOCUMENTOS_DEL_ANEXO if c in conceptos]
+    conceptos_causal = {x["concepto"] for x in de_la_causal}
+    pedidos_causal = [p for c, p, _ in _DOCUMENTOS_DEL_ANEXO if c in conceptos_causal]
     original = re.sub(r"\s+", " ", escrito)
     plano = _mayusculas_sin_tildes(original)
     inicio = 0
     for corte in [*_FIN_DE_ORACION.finditer(plano), None]:
         fin = corte.start() if corte else len(plano)
-        m = _forma_que_lo_niega(plano[inicio:fin], pedidos)
+        oracion = plano[inicio:fin]
+        m = _forma_que_lo_niega(oracion, pedidos) if pedidos else None
         if m:
             return {
                 "frase": _pedazo(original, inicio, fin, inicio + m.start(), inicio + m.end()),
                 "documento": documento,
                 "servicio": exigibles[0]["servicio"],
                 "exigibles": exigibles,
+            }
+        m = (
+            _forma_que_lo_niega(oracion, pedidos_causal, solo_pegadas=True)
+            if pedidos_causal
+            else None
+        )
+        if m:
+            return {
+                "frase": _pedazo(original, inicio, fin, inicio + m.start(), inicio + m.end()),
+                "documento": " Y ".join(dict.fromkeys(x["como_lo_pide"] for x in de_la_causal)),
+                "servicio": de_la_causal[0]["servicio"],
+                "exigibles": de_la_causal,
+                "causal": str(codigo_glosa or "").strip().upper(),
+                "precisado": documento,
             }
         inicio = corte.end() if corte else fin
     return {}
@@ -859,6 +1054,15 @@ def por_que_es_exigible(hallazgo: dict) -> str:
     renglones = " y ".join(
         f"«{x['soporte']}» (n.º {x['renglon']})" for x in hallazgo.get("exigibles") or []
     )
+    # 14-10-2026 (batería b5dd0fd1, H05): lo nombra la causal, no lo pidió la
+    # entidad con sus palabras.
+    if hallazgo.get("causal"):
+        return (
+            f"La causal {hallazgo['causal']} nombra «{hallazgo['documento']}», y el "
+            f"{meta['anexo']} de la {meta['norma']} lo exige para «{hallazgo['servicio']}»: "
+            f"{renglones}. El escrito dice que no es exigible, que es adicional o que no está "
+            f"previsto: «{str(hallazgo['frase']).rstrip(' .')}»."
+        )
     return (
         f"La entidad pide «{hallazgo['documento']}», y el {meta['anexo']} de la "
         f"{meta['norma']} sí lo exige para «{hallazgo['servicio']}»: {renglones}. El escrito "
@@ -872,14 +1076,37 @@ def como_corregirlo(hallazgo: dict) -> str:
     se ofrece el documento; la entidad ya lo precisó, así que por su nombre)."""
     if not hallazgo:
         return ""
+    from app.services.glosa_ia_prompts import ofrecelo_con_la_oracion
+
     meta = ANEXOS_QUE_DECIDEN["1885-2024-A1"]
+    # 14-10-2026 (batería b5dd0fd1, H05): lo nombra la causal. Se sigue ofreciendo
+    # lo que precisó la entidad, si precisó algo.
+    if hallazgo.get("causal"):
+        ofrecer = (
+            ofrecelo_con_la_oracion(hallazgo["precisado"])
+            + " (es lo que la entidad echa de menos: no le pidas precisarlo)"
+            if hallazgo.get("precisado")
+            else ofrecelo_con_la_oracion(hallazgo["documento"])
+        )
+        return (
+            f"Quita esa frase. No escribas que «{hallazgo['documento']}» es adicional, que no "
+            "es exigible, que no está previsto, que no es imperativo ni que su falta no "
+            f"configura una causa de glosa válida: la causal {hallazgo['causal']} lo nombra y el "
+            f"{meta['anexo']} de la {meta['norma']} lo exige para este servicio. Si está entre "
+            "los soportes a la vista, nómbralo; si no, " + ofrecer + "."
+        )
+    # 14-10-2026 (batería b5dd0fd1): la oración que lo ofrece, no «por su
+    # nombre», que la IA copiaba (SM-05); y la forma de N08-1, «no configura una
+    # causa de glosa válida», que también lo llama no exigible (N08-A).
     return (
         f"Quita esa frase. No escribas que «{hallazgo['documento']}» es adicional, que no es "
-        "exigible, que no está previsto ni que no es imperativo, ni enumeres como «los "
+        "exigible, que no está previsto, que no es imperativo ni que su falta no configura "
+        "una causa de glosa válida, ni enumeres como «los "
         f"documentos exigibles» otros que lo dejen por fuera: el {meta['anexo']} de la "
         f"{meta['norma']} lo exige para este servicio. Si está entre los soportes a la vista, "
-        "nómbralo; si no, ofrécelo por su nombre: la entidad ya lo precisó, así que no le "
-        "pidas precisarlo."
+        "nómbralo; si no, "
+        + ofrecelo_con_la_oracion(hallazgo["documento"])
+        + ". La entidad ya lo precisó, así que no le pidas precisarlo."
     )
 
 
@@ -1071,10 +1298,18 @@ def aviso_de_expediente_vacio(
             "reconoce ese valor"
         )
     elif documento_que_precisa:
+        from app.services.glosa_ia_prompts import ofrecelo_con_la_oracion, oracion_que_lo_ofrece
+
+        # 14-10-2026 (batería b5dd0fd1, SM-05): la oración que lo ofrece, no
+        # «por su nombre», que la IA copiaba en el escrito. Sin un nombre limpio
+        # (revisión en contra, R-01), la orden que no se copia.
+        _oracion = oracion_que_lo_ofrece(documento_que_precisa)
         ofrecer = (
-            f"ofrecer «{documento_que_precisa}» por su nombre: la entidad ya lo precisó, así "
-            "que no le pidas precisarlo"
-        )
+            f"ofrecer «{documento_que_precisa}» con esta oración, sin comillas: " + _oracion
+            if _oracion
+            else "ofrecer lo que la entidad echa de menos: "
+            + ofrecelo_con_la_oracion(documento_que_precisa)
+        ) + " (la entidad ya lo precisó, así que no le pidas precisarlo)"
     return (
         f"═══ {TITULO_SIN_SOPORTES} ═══\n"
         f"El motor buscó la factura {factura} en el servidor de radicación y no "

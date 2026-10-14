@@ -255,6 +255,61 @@ def check_citas_no_truncadas(texto: str) -> PostCheckResult:
     return PostCheckResult(ok=True, severidad="INFO", razon="citas literales completas")
 
 
+# 14-10-2026 (batería b5dd0fd1, N10-C). La cita literal pegada a la referencia de
+# la norma, sin un verbo que la presente: «…, Y EL ARTÍCULO 2 DE LA LEY 1751 DE
+# 2015, «EL DERECHO FUNDAMENTAL…», LA NEGATIVA ES IMPROCEDENTE» (N10-3, LISTO).
+# Es una frase rota que la entidad lee como descuido. Estrecho a propósito: solo
+# «ARTÍCULO N DE LA LEY/DECRETO/RESOLUCIÓN X, «…»», y solo si ni el pedazo de
+# antes (desde la última coma) ni la palabra de después traen el verbo o la
+# preposición que introduce la cita. Un detector general de «frase sin verbo»
+# daría falsos avisos. Solo marca (WARN): no reescribe ni bloquea.
+_PAT_CITA_SIN_VERBO = re.compile(
+    r"(?P<antes>[^.,;:«»“”]{0,60})"
+    r"\bART[ÍI]CULO\s+\d+[A-Z]?\s+(?:DE\s+(?:LA\s+|EL\s+)?)?"
+    r"(?:LEY|DECRETO|RESOLUCI[ÓO]N|C[ÓO]DIGO)\b[^«»“”.,;]{0,40},\s*"
+    r"(?:«[^«»]{3,1200}»|“[^“”]{3,1200}”)"
+    r"(?P<despues>\s*,?\s*[^\s,.;]+)",
+    re.IGNORECASE,
+)
+# Raíces del verbo (o su participio: «LO ESTABLECIDO POR…») y las preposiciones
+# que presentan una cita.
+#
+# 14-10-2026 (R-09 de la revisión en contra): también «DE CONFORMIDAD CON», «AL
+# TENOR DEL», «CON FUNDAMENTO EN», «EN ARMONÍA CON» y «EN ATENCIÓN AL», que
+# presentan la cita igual de bien y quedaban marcados. Este aviso no bloquea,
+# pero sí pesa: en el Quality Gate (el camino de las secciones adicionales de
+# una glosa con varios códigos) cada WARN le quita 10 puntos al escrito, y con
+# menos de 70 se vuelve a generar.
+_PRESENTA_LA_CITA = re.compile(
+    r"\b(?:SEG[ÚU]N|CONFORME|CONFORMIDAD|DE\s+ACUERDO|T[ÉE]RMINOS|TENOR|FUNDAMENTO"
+    r"|ARMON|ATENCI|A\s+LA\s+LUZ|TAL\s+COMO|COMO\s+LO"
+    r"|EN\s+VIRTUD|ESTABLEC|DISPON|DISPUEST|SE[ÑN]AL|PRESCRIB|INDIC|CONSAGR|REZA|DICE"
+    r"|PRECEPT|ORDEN|DETERMIN|EXPRES|PREV[ÉEI]|DEFIN|MANDA|RECONOC|GARANTIZ)",
+    re.IGNORECASE,
+)
+# La cita como sujeto de la oración que sigue: «EL ARTÍCULO 2 DE LA LEY 1751 DE
+# 2015, «…», ES CLARO EN…». Ahí el verbo viene detrás y la frase no está rota.
+_VERBO_DETRAS_DE_LA_CITA = re.compile(r"^\s*,?\s*(?:ES|SON|RESULTA|RESULTAN)\b", re.IGNORECASE)
+
+
+def check_cita_sin_verbo(texto: str) -> PostCheckResult:
+    """Cita literal pegada a «ARTÍCULO N DE LA LEY X,» sin verbo que la presente."""
+    for m in _PAT_CITA_SIN_VERBO.finditer(texto or ""):
+        if (
+            _PRESENTA_LA_CITA.search(m.group("antes"))
+            or _PRESENTA_LA_CITA.search(m.group("despues"))
+            or _VERBO_DETRAS_DE_LA_CITA.match(m.group("despues"))
+        ):
+            continue
+        muestra = re.sub(r"\s+", " ", m.group(0))[:120]
+        return PostCheckResult(
+            ok=False,
+            severidad="WARN",
+            razon=f"cita pegada a la norma sin verbo que la presente: {muestra!r}",
+        )
+    return PostCheckResult(ok=True, severidad="INFO", razon="citas con verbo")
+
+
 def _normalizar_numero(s: str) -> str:
     """Quita separadores de miles y decimales para comparar cifras como
     secuencias de dígitos. "1.200.000" → "1200000", "1'200.000" → "1200000"."""
@@ -846,6 +901,10 @@ def post_validar_dictamen(
             texto_glosa_input=texto_glosa_input,
             fuentes_adicionales=fuentes_adicionales,
         )
+
+        # 14. La cita literal pegada a la norma sin verbo (14-10-2026, N10-3):
+        #     WARN, baja el puntaje y no bloquea.
+        checks["cita_sin_verbo"] = check_cita_sin_verbo(texto)
 
     # Score: 100 - 30 por cada ERROR, -10 por cada WARN
     score = 100

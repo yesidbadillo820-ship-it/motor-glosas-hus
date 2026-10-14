@@ -30,6 +30,7 @@ ENV, mes, tamaño) lista para inyectar en el flujo de análisis.
 
 from __future__ import annotations
 
+import asyncio
 import gc
 import json
 import logging
@@ -39,7 +40,7 @@ import threading
 import time
 from dataclasses import dataclass, asdict
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 logger = logging.getLogger("motor_glosas.soportes")
 
@@ -786,15 +787,57 @@ class SoportesIndexer:
             self._construyendo = False
             self._lock.release()
 
+    # Cuándo se avisó por última vez que una consulta del hilo del motor
+    # encontró el índice frío (para no llenar el registro con el mismo aviso).
+    _ultimo_aviso_en_el_motor: float = 0.0
+
+    def _puede_reconstruir_aqui(self) -> bool:
+        """False si quien pregunta es el hilo que atiende las pantallas.
+
+        14-10-2026 — EL ÍNDICE FRÍO CONGELABA EL MOTOR. El motor del hospital
+        atiende TODAS las pantallas con un solo hilo (el «event loop»). Una
+        consulta que encontraba el índice frío lo reconstruía en el hilo de
+        quien preguntaba, y desde el análisis de una glosa o el lote de la
+        recepción ese hilo era el del motor: con 426.405 archivos por red,
+        minutos sin contestarle a nadie —ni a /sistema/ocupacion—, el
+        autodespliegue lo daba por muerto y lo reiniciaba, y la página se caía.
+
+        Esas rutas ahora lo calientan ANTES en un hilo aparte
+        (`indice_caliente_sin_congelar`) y llegan aquí con el índice caliente.
+        Si alguna ruta del motor no lo hizo, o si ese recorrido falló (servidor
+        de archivos caído), aquí se responde con el índice que ya hay en vez de
+        congelar el motor reintentándolo. Fuera del hilo del motor —pantallas
+        que corren en hilos aparte, programas de consola— todo sigue igual.
+        """
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return True
+        ahora = time.monotonic()
+        if ahora - self._ultimo_aviso_en_el_motor > 60:
+            self._ultimo_aviso_en_el_motor = ahora
+            logger.warning(
+                "[SOPORTES] Una consulta desde el hilo del motor encontró el índice frío: "
+                "se responde con el índice que hay, sin reconstruirlo ahí (congelaría el "
+                "motor entero). Ver indice_caliente_sin_congelar()."
+            )
+        return False
+
     def lookup(self, factura: str, auto_rebuild: bool = True) -> list[dict]:
         """Devuelve los soportes detectados para una factura.
 
         Acepta cualquier formato (`HUS0000495050`, `495050`, etc.) y
-        reconstruye el índice si está frío y `auto_rebuild=True`.
+        reconstruye el índice si está frío y `auto_rebuild=True` — salvo en el
+        hilo del motor (ver `_puede_reconstruir_aqui`).
         """
         # Si hay una reconstrucción en curso se responde con lo que ya haya
         # en el índice: esperar a que termine deja la pantalla colgada.
-        if auto_rebuild and not self._construyendo and not self._esta_caliente():
+        if (
+            auto_rebuild
+            and not self._construyendo
+            and not self._esta_caliente()
+            and self._puede_reconstruir_aqui()
+        ):
             self.rebuild()
         norm = normalizar_factura(factura)
         if not norm:
@@ -867,8 +910,14 @@ class SoportesIndexer:
             ]
         """
         # Igual que en lookup: con una reconstrucción en curso se responde con
-        # lo que ya hay, nunca se hace esperar a la pantalla.
-        if auto_rebuild and not self._construyendo and not self._esta_caliente():
+        # lo que ya hay, nunca se hace esperar a la pantalla. Y tampoco se
+        # reconstruye en el hilo del motor (14-10-2026).
+        if (
+            auto_rebuild
+            and not self._construyendo
+            and not self._esta_caliente()
+            and self._puede_reconstruir_aqui()
+        ):
             self.rebuild()
         if not query or len(query.strip()) < 2:
             return []
@@ -990,3 +1039,136 @@ def get_indexer() -> SoportesIndexer:
             if _indexer_singleton is None:
                 _indexer_singleton = SoportesIndexer()
     return _indexer_singleton
+
+
+# ── El índice frío se calienta en un hilo aparte (14-10-2026) ─────────────
+#
+# El índice se enfría a las 6 horas del último recorrido y solo se recorre solo
+# a las 2 a. m.: casi todo el día laboral está frío. La primera glosa que
+# preguntaba por sus soportes lo reconstruía en el hilo del motor (ver
+# `SoportesIndexer._puede_reconstruir_aqui`) y el motor entero se quedaba mudo
+# mientras recorría el servidor de archivos. Lo vio Yesid el 14-10: subió el
+# Excel de la recepción, el lote empezó a analizar, y cada vez que le dio
+# «descargar» la página se cayó.
+#
+# La reconstrucción en curso, compartida por todas las glosas que la esperan.
+_calentando: Optional[asyncio.Task] = None
+# Cuántas consultas la están esperando ahora mismo (para el registro).
+_esperando: int = 0
+# Cada cuántos segundos se avisa que la espera sigue (revisión del 14-10-2026).
+# Va por debajo de los 60 s con los que el canal de pasos en vivo de /analizar
+# se da por terminado cuando no oye nada (`eventos_live.sse_analizar`): sin
+# avisos, la pantalla dejaba de narrar y parecía que el motor se había caído.
+_AVISO_CADA_S: float = 30.0
+
+
+def _avisar(al_esperar: Optional[Callable[[int], None]], segundos: int) -> None:
+    """Le cuenta a quien espera cuánto lleva. Un aviso que falla (la pantalla ya
+    se cerró, por ejemplo) no detiene la espera."""
+    if al_esperar is None:
+        return
+    try:
+        al_esperar(segundos)
+    except Exception as e:  # noqa: BLE001 — el aviso es un extra, la espera sigue
+        logger.debug(f"[SOPORTES] No se pudo avisar la espera del índice: {e}")
+
+
+def _hace_falta_calentarlo(indexador) -> bool:
+    """¿La próxima consulta iría a reconstruir el índice?
+
+    La misma prueba que hace `lookup()`: frío y nadie reconstruyéndolo. Un
+    índice de mentiras (las pruebas) que no tiene esas piezas cuenta como
+    listo: no hay nada que reconstruir.
+    """
+    esta_caliente = getattr(indexador, "_esta_caliente", None)
+    if not callable(esta_caliente) or not callable(getattr(indexador, "rebuild", None)):
+        return False
+    if getattr(indexador, "_construyendo", False):
+        return False
+    return not esta_caliente()
+
+
+async def indice_caliente_sin_congelar(
+    al_esperar: Optional[Callable[[int], None]] = None,
+) -> bool:
+    """Deja el índice de soportes caliente sin tomarse el hilo del motor.
+
+    Se llama al empezar el análisis de una glosa, en el lote de la recepción y
+    en las demás rutas del motor que le preguntan al índice, ANTES de esas
+    preguntas. Así ellas lo encuentran caliente y ven exactamente los mismos
+    soportes que veían antes —el escrito no puede quedar diciendo «no hay
+    soportes» porque el índice estaba frío—, pero el recorrido corre en un hilo
+    aparte y el motor sigue atendiendo a todos mientras tanto.
+
+    - Caliente: no hace nada.
+    - Reconstruyéndose ya por otro lado (turno de las 2 a. m., «Reindexar
+      ahora»): no espera, igual que la consulta («todavía no sé» no es «no hay»).
+    - Frío: lo reconstruye en un hilo aparte y espera a que termine. Si llegan
+      varias glosas a la vez, todas esperan esa MISMA reconstrucción, aunque
+      ya vaya por la mitad.
+    - La primera vez, abrir el índice guardado en disco (14,6 s medidos el
+      11-09) también va al hilo aparte.
+    - Nunca revienta: sin índice se sigue como antes.
+
+    Devuelve True si tuvo que esperar una reconstrucción. Mientras espera
+    —pueden ser minutos con el servidor real— llama `al_esperar(segundos)` al
+    empezar y cada `_AVISO_CADA_S`, para que la pantalla diga que el motor
+    sigue vivo (revisión del 14-10-2026, mandamiento 6); y deja en el registro
+    cuántas consultas esperan y cuánto va.
+    """
+    global _calentando, _esperando
+    espero = False
+    try:
+        if _indexer_singleton is None:
+            await asyncio.to_thread(get_indexer)
+        indexador = get_indexer()
+        loop = asyncio.get_running_loop()
+        tarea = _calentando
+        # Ojo con el orden: la reconstrucción que arrancó OTRA glosa de este
+        # mismo lote pone «construyendo» apenas empieza, y con esa bandera
+        # `_hace_falta_calentarlo` diría que no hace falta. Esa se espera
+        # siempre; solo la de otro (2 a. m., «Reindexar ahora») no se espera.
+        ya_en_curso = tarea is not None and not tarea.done() and tarea.get_loop() is loop
+        if not ya_en_curso:
+            if not _hace_falta_calentarlo(indexador):
+                return False
+            logger.info(
+                "[SOPORTES] El índice está frío: se reconstruye en un hilo aparte; "
+                "el motor sigue atendiendo mientras tanto."
+            )
+            tarea = loop.create_task(asyncio.to_thread(indexador.rebuild))
+            _calentando = tarea
+        espero = True
+        _esperando += 1
+        inicio = time.monotonic()
+        try:
+            if ya_en_curso:
+                logger.info(
+                    "[SOPORTES] Otra consulta espera la misma actualización del índice "
+                    f"({_esperando} esperando)."
+                )
+            while True:
+                segundos = int(time.monotonic() - inicio)
+                if segundos and not ya_en_curso:
+                    # Solo quien la arrancó lo anota: un renglón por vuelta, no
+                    # uno por cada glosa que espera.
+                    logger.info(
+                        f"[SOPORTES] El índice sigue actualizándose ({segundos} s, "
+                        f"{_esperando} consulta(s) esperando); el motor sigue atendiendo."
+                    )
+                _avisar(al_esperar, segundos)
+                # `asyncio.wait` no cancela la reconstrucción si se cancela quien
+                # espera (la pantalla se cerró): sigue para las demás glosas,
+                # igual que antes con `shield`.
+                await asyncio.wait({tarea}, timeout=_AVISO_CADA_S)
+                if tarea.done():
+                    break
+        finally:
+            _esperando -= 1
+        tarea.result()  # si el recorrido falló, se anota abajo
+        return True
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:  # noqa: BLE001 — sin índice se sigue como antes
+        logger.warning(f"[SOPORTES] No se pudo calentar el índice en un hilo aparte: {e}")
+        return espero

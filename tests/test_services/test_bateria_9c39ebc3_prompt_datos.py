@@ -393,6 +393,13 @@ class TestLasClausulasSinObligacion:
 # ═══════════════════════════════════════════════════════════════════════
 
 
+# Un soporte a la vista, para las pruebas del banco que no son de soportes.
+_UN_SOPORTE_A_LA_VISTA = (
+    "═══ SOPORTE AUTO (HEV): HEV_PRUEBA.pdf ═══\nHISTORIA CLINICA - EVOLUCION. Paciente "
+    "con control por especialista; plan: seguimiento.\n"
+)
+
+
 class TestElBancoSigueAlBloque1:
     def test_cobertura_sin_el_contrato(self):
         from app.services.banco_respuestas_hus import bloque_banco_respuestas
@@ -432,10 +439,16 @@ class TestElBancoSigueAlBloque1:
         b = bloque_banco_respuestas("AU0101", sin_el_contrato=True)
         assert "BUENA FE CONTRACTUAL" in b
 
+    # 14-10-2026 (batería b5dd0fd1, SM-03): estas dos pruebas armaban N04 sin
+    # soportes, y desde ese día, sin soportes, el banco CL no lleva el ejemplo de
+    # estancia («LAS NOTAS DE EVOLUCIÓN DIARIA DEMUESTRAN…», lo que dice un
+    # documento que la IA no tiene) y el otro habla del contrato: no queda ningún
+    # ejemplo. Lo que cuidan (el cierre del banco sigue al BLOQUE 1) se mira con
+    # un soporte a la vista, donde el ejemplo de estancia sí va.
     def test_n04_de_punta_a_punta(self):
         p = build_user_prompt(
             GLOSA_N04,
-            "",
+            _UN_SOPORTE_A_LA_VISTA,
             "CL0701",
             "NUEVA EPS",
             valor_objetado="48600",
@@ -461,7 +474,7 @@ class TestElBancoSigueAlBloque1:
     def test_control_con_valor_facturado_lo_pide(self):
         p = build_user_prompt(
             GLOSA_N04,
-            "",
+            _UN_SOPORTE_A_LA_VISTA,
             "CL0701",
             "NUEVA EPS",
             valor_objetado="48600",
@@ -515,7 +528,15 @@ class TestLoQueYaPreciso:
             documento_que_precisa="ORDEN MEDICA Y RESULTADO DEL HEMOGRAMA",
         )
         assert "se le exige precisar" not in r["motivo"]
-        assert "ofrece «ORDEN MEDICA Y RESULTADO DEL HEMOGRAMA» por su nombre" in r["motivo"]
+        # 14-10-2026 (batería b5dd0fd1, SM-05): esta prueba fijaba «ofrece … por su
+        # nombre», y la IA copiaba esas palabras en el escrito. Ahora va la oración
+        # que lo ofrece (con tildes y el artículo de cada documento desde la
+        # revisión en contra, R-01).
+        assert (
+            "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA ORDEN MÉDICA Y EL RESULTADO DEL "
+            "HEMOGRAMA" in r["motivo"]
+        )
+        assert "por su nombre" not in r["motivo"]
 
     def test_el_motivo_del_aviso_con_la_regla_del_caso(self):
         from app.services.detector_requiere_soportes import evaluar

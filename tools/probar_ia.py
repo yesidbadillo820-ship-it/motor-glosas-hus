@@ -38,6 +38,13 @@ otra vez con el mismo código. (Los .cmd no lo dicen todavía a propósito: Wind
 lee el .cmd por posición mientras corre, y cambiarle el largo a mitad de una
 corrida le haría leer basura al terminar.)
 
+14-10-2026 (batería b5dd0fd1, SM-07): mientras corre, la batería deja un
+candado en `data\\pruebas_ia\\EN_CURSO_<proceso>.txt` y lo renueva cada minuto;
+el autodespliegue lo cuenta como «hay gente trabajando» y aplaza el código
+nuevo (hasta 3 horas, su techo de siempre). Si la corrida para a medias, el
+Excel lo dice arriba del Resumen («CORRIDA A MEDIAS: N de M»), con el motivo y
+los casos que no corrieron.
+
 Costo: usa la IA que tenga configurada el motor (hoy Groq, capa gratuita con
 límite por minuto). La batería completa son unos 96 análisis, cada uno con 1 a
 4 llamadas; con la pausa entre casos, calcule entre 30 y 90 minutos.
@@ -56,11 +63,13 @@ import re
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 from collections import Counter, defaultdict
+from contextlib import ExitStack, contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Awaitable, Callable
+from typing import Any, Awaitable, Callable, Iterator
 
 RAIZ = Path(__file__).resolve().parents[1]
 CASOS = RAIZ / "tools" / "bateria_ia_casos.json"
@@ -133,6 +142,9 @@ CHEQUEOS: dict[str, tuple[str, str]] = {
         "Le da instrucciones al auditor dentro del escrito («VERIFICAR… ANTES DE RADICAR»)",
     ),
 }
+# 14-10-2026 (batería b5dd0fd1, SM-03): «no_afirma_soportes» en todos los casos.
+# Ningún caso de la batería trae soportes, y el chequeo solo estaba en ocho: N15-2
+# afirmó lo que dice el «registro de atención» y la batería no lo miraba.
 COMUNES = (
     "corrio",
     "sin_citas_graves",
@@ -140,10 +152,22 @@ COMUNES = (
     "un_encabezado_por_codigo",
     "contesta_cada_codigo",
     "pide_levantamiento",
+    # 14-10-2026 (batería b5dd0fd1, SM-03): todos los casos corren sin
+    # soportes (`_SinSoportes`), así que ninguno puede afirmar uno. Solo 8
+    # casos lo miraban: N15-2 salió LISTO diciendo «EL REGISTRO DE ATENCIÓN
+    # INDICA…» y el Excel lo dio por bueno, porque N15 no tenía el chequeo.
+    "no_afirma_soportes",
 )
 
+# 14-10-2026 (batería b5dd0fd1, SM-03): y el «registro de atención» o el
+# «registro clínico», como la Res. 1995 de 1999 llama a la historia.
 _DOCUMENTO = (
-    r"(?:HISTORIA\s+CL[IÍ]NICA|EPICRISIS|NOTAS?\s+DE\s+(?:EVOLUCI[OÓ]N|ENFERMER[IÍ]A)"
+    # 14-10-2026 (batería b5dd0fd1, SM-03): «registro de atención» es el nombre
+    # que la Res. 1995 de 1999 le da a lo que va en la historia clínica; con
+    # «registro clínico» y «registro asistencial», N15-2 decía lo que el
+    # registro «indica» y la lista no lo veía. «Registro sanitario» no entra.
+    r"(?:REGISTROS?\s+DE\s+(?:LA\s+)?ATENCI[OÓ]N|REGISTROS?\s+(?:CL[IÍ]NICOS?|ASISTENCIAL(?:ES)?)"
+    r"|HISTORIA\s+CL[IÍ]NICA|EPICRISIS|NOTAS?\s+DE\s+(?:EVOLUCI[OÓ]N|ENFERMER[IÍ]A)"
     r"|HOJA\s+DE\s+[A-ZÁÉÍÓÚÑ]+(?:\s+DE\s+[A-ZÁÉÍÓÚÑ]+)?|DESCRIPCI[OÓ]N\s+QUIR[UÚ]RGICA"
     r"|[OÓ]RDEN(?:ES)?\s+M[EÉ]DICAS?|PROTOCOLO|INFORME|LECTURA|REPORTE|FACTURA\s+DE\s+COMPRA)"
 )
@@ -152,7 +176,7 @@ _AFIRMA_SOPORTES = re.compile(
     r"\s+EN\s+(?:EL|LOS)\s+(?:EXPEDIENTE|SOPORTES)"
     rf"|\b{_DOCUMENTO}\s+(?:EVIDENCIA|DEMUESTRA|ACREDITA|REGISTRA|DOCUMENTA|CONSIGNA|CONFIRMA|"
     r"MUESTRA|SEÑALA|SENALA|INDICA)\b"
-    rf"|\bSEG[UÚ]N\s+(?:LA|EL|LAS|LOS)\s+{_DOCUMENTO}"
+    rf"|(?P<segun>\bSEG[UÚ]N\s+(?:LA|EL|LAS|LOS)\s+{_DOCUMENTO})"
     r"|(?<!\bNO\s)\bSE\s+(?:ANEXAN?|ADJUNTAN?|APORTAN?|ALLEGAN?)\b"
     r"|\bFOLIOS?\s+\d",
     re.IGNORECASE,
@@ -171,6 +195,95 @@ _AFIRMA_SOPORTES_EN_EL_EXPEDIENTE = re.compile(
     re.IGNORECASE,
 )
 _NIEGA_EL_SOPORTE = re.compile(r"\b(?:NO|SIN|NI|FALTAN?|AUSENCIA)\b", re.IGNORECASE)
+# 14-10-2026 (revisión en contra de la batería b5dd0fd1, BAT-R2). Con el chequeo
+# en todos los casos, las formas propias de arriba contaban también lo negado, lo
+# puesto como condición y lo que dice una norma, que el freno del motor ya
+# aparta: la fórmula aprobada del cobro doble (MG-01: «EL HOSPITAL VERIFICARÁ SI
+# EL REGISTRO DE ATENCIÓN INDICA DOS CONSULTAS Y, SI SE CONFIRMA…, RECONOCE ESE
+# VALOR»), lo que la entidad echa de menos y «NO REPOSA EN EL EXPEDIENTE» (la
+# salida de MG-02), «NINGÚN REGISTRO DE ATENCIÓN INDICA…» y «SEGÚN EL PROTOCOLO DE
+# TRIAGE DE LA RESOLUCIÓN 5596…» salían como fallas que el motor no frenó.
+# La negación pegada al documento («NINGÚN REGISTRO…», «NI LA EPICRISIS…», «SIN LA
+# HOJA…»), con o sin artículo:
+_NEGACION_PEGADA = re.compile(
+    r"\b(?:NO|NI|NING[UÚ]N[OA]?|SIN)\s+(?:(?:EL|LA|LOS|LAS|UN|UNA)\s+)?$", re.IGNORECASE
+)
+# …o dentro de la frase que afirma («…QUE LA ENTIDAD ECHA DE MENOS NO REPOSA EN EL
+# EXPEDIENTE»). «SIN EMBARGO» no niega nada.
+_NIEGA_DENTRO = re.compile(
+    r"\b(?:NO|NI|NING[UÚ]N[OA]?|SIN(?!\s+EMBARGO\b)|FALTAN?|AUSENCIA)\b", re.IGNORECASE
+)
+# La condición, en la misma cláusula (hasta la coma de atrás). «SI BIEN» no es
+# condición: afirma.
+_ES_CONDICION = re.compile(r"\bSI\b(?!\s+BIEN\b)|\bEN\s+CASO\s+DE\s+QUE\b", re.IGNORECASE)
+# «SEGÚN EL PROTOCOLO / EL INFORME / EL REPORTE» de una norma, de la entidad o de
+# su auditoría no habla de un soporte del caso.
+_DE_UNA_NORMA_O_DE_LA_ENTIDAD = re.compile(
+    r"\bDE(?:L|\s+(?:LA|EL|LOS|LAS))?\s+(?:RESOLUCI[OÓ]N|DECRETO|LEY|CIRCULAR|NORMA"
+    r"|ENTIDAD|EPS|ERP|ASEGURADORA|AUDITOR[IÍ]A|SUPERINTENDENCIA|SUPERSALUD|MINISTERIO)",
+    re.IGNORECASE,
+)
+
+
+def _es_una_condicion(texto: str, inicio: int) -> bool:
+    """¿Lo que empieza en `inicio` va puesto como condición, en la misma cláusula?"""
+    return bool(_ES_CONDICION.search(re.split(r"[.;:,]", texto[max(0, inicio - 60) : inicio])[-1]))
+
+
+def _lo_niega_o_no_es_del_caso(texto: str, m: re.Match) -> bool:
+    """Las exclusiones del freno del motor, aplicadas a las formas propias."""
+    if _NEGACION_PEGADA.search(texto[max(0, m.start() - 30) : m.start()]):
+        return True
+    if _NIEGA_DENTRO.search(m.group(0)) or _es_una_condicion(texto, m.start()):
+        return True
+    if m.group("segun"):
+        resto = re.split(r"[.;:,]", texto[m.end() : m.end() + 60])[0]
+        return bool(_DE_UNA_NORMA_O_DE_LA_ENTIDAD.search(resto))
+    return False
+
+
+# 14-10-2026 (batería b5dd0fd1, SM-03): con el chequeo en todos los casos, N18-2
+# de la batería b938 salía FALLA por «ANTICIPAMOS QUE LA EPS PODRÁ SOSTENER QUE LA
+# ÚNICA NOTA DE EVOLUCIÓN INDICA DUPLICIDAD, PERO…»: lo dice la entidad, no el
+# hospital.
+_LO_PODRIA_DECIR_LA_ENTIDAD = re.compile(
+    r"\b(?:ENTIDAD|EPS|ERP|AUDITOR[IÍ]A|ASEGURADORA)\s+(?:PODR[AÁ]N?|PODR[IÍ]AN?|PUEDEN?)\s+"
+    r"(?:SOSTENER|ALEGAR|AFIRMAR|ARGUMENTAR|DECIR|SE[ÑN]ALAR|PLANTEAR|ADUCIR|INVOCAR)\s+QUE\b"
+    # 14-10-2026 (revisión en contra, BAT-R6): el encabezado que pide el motor,
+    # «RESPECTO DEL CUAL LA ENTIDAD PAGADORA OBJETA $ 52.000, DADO QUE…»; lo que
+    # sigue al «DADO QUE» es la razón de la entidad («…Y SOLO SE ADJUNTA UNA NOTA DE
+    # EVOLUCIÓN», b1009 N18-3).
+    r"|\bENTIDAD\s+PAGADORA\s+OBJETA\s+\$\s*[\d.,]+\s*,?\s*"
+    r"(?:DADO\s+QUE|PORQUE|YA\s+QUE|PUESTO\s+QUE|POR\s+CUANTO)\b",
+    re.IGNORECASE,
+)
+
+
+def _lo_dice_la_entidad(texto: str, inicio: int) -> bool:
+    """¿Lo que empieza en `inicio` va dentro de lo que podría decir la entidad?
+
+    14-10-2026 (revisión en contra de la batería b5dd0fd1, BAT-R1). Antes se usaba
+    además la regla amplia del freno del motor (`_lo_dice_la_norma_o_la_entidad`),
+    que el motor solo aplica al participio (RESPALDADO, SOPORTADO…). Aplicada a
+    todo, apartaba lo que el hospital afirma después de nombrar a la entidad:
+    «CONTRARIO A LO QUE LA EPS AFIRMA, LA HISTORIA CLÍNICA DEMUESTRA…» o «LA ENTIDAD
+    SEÑALA QUE LA HOJA NO FUE ENVIADA, ADEMÁS SE ADJUNTA LA HOJA…» salían «ok». En
+    los 542 escritos grabados no cambiaba ningún veredicto. Ahora solo cuenta lo
+    que va en la misma cláusula de lo que la entidad «podrá sostener que…»: sin
+    una coma de por medio y sin que vuelva a hablar el hospital («PERO», «YA QUE»).
+    """
+    try:
+        from app.services.few_shot_gold import _RE_VUELVE_EL_HOSPITAL
+    except Exception:  # noqa: BLE001 — sin el motor, cuenta todo, como antes
+        return False
+    oracion = re.split(r"[.;:](?=\s)", texto[:inicio])[-1]
+    dicho = None
+    for dicho in _LO_PODRIA_DECIR_LA_ENTIDAD.finditer(oracion):
+        pass
+    if dicho is None:
+        return False
+    entre = oracion[dicho.end() :]
+    return not re.search(r"[,;:]", entre) and not _RE_VUELVE_EL_HOSPITAL.search(entre)
 
 
 def _candidatos_de_soportes(texto: str):
@@ -180,12 +293,26 @@ def _candidatos_de_soportes(texto: str):
     13-10-2026 (batería 9c39ebc3, N13-1): «SE ENCUENTRA RESPALDADO POR LOS
     DOCUMENTOS REQUERIDOS» lo veía el freno y no la batería, que decía «ok».
     Con el freno adentro, lo que deja NO LISTO al escrito también sale aquí.
+
+    14-10-2026 (SM-03): de las formas propias no cuenta lo que podría decir la
+    entidad (`_lo_dice_la_entidad`). Las del freno no se tocan: lo que él deja
+    NO LISTO, la batería lo cuenta igual.
+
+    14-10-2026 (revisión en contra, BAT-R2): tampoco cuenta lo negado, lo puesto
+    como condición ni el «SEGÚN» de una norma o de la entidad
+    (`_lo_niega_o_no_es_del_caso`), como en el freno.
     """
-    yield from _AFIRMA_SOPORTES.finditer(texto)
+    for m in _AFIRMA_SOPORTES.finditer(texto):
+        if not _lo_niega_o_no_es_del_caso(texto, m) and not _lo_dice_la_entidad(texto, m.start()):
+            yield m
     for m in _AFIRMA_SOPORTES_EN_EL_EXPEDIENTE.finditer(texto):
         # Lo de delante solo cuenta dentro de la misma frase.
         delante = texto[max(0, m.start() - 30) : m.start()].rsplit(".", 1)[-1]
-        if not _NIEGA_EL_SOPORTE.search(delante + m.group(0)):
+        if (
+            not _NIEGA_EL_SOPORTE.search(delante + m.group(0))
+            and not _es_una_condicion(texto, m.start())
+            and not _lo_dice_la_entidad(texto, m.start())
+        ):
             yield m
     try:
         from app.services.few_shot_gold import donde_afirma_soportes
@@ -195,6 +322,16 @@ def _candidatos_de_soportes(texto: str):
     while m:
         yield m
         m = donde_afirma_soportes(texto, m.end())
+    # 14-10-2026 (batería b5dd0fd1, SM-03): y lo que ve el freno de hechos
+    # clínicos sin soportes («LA DOCUMENTACIÓN DE SOPORTE QUE RESPALDA…»,
+    # «SEGÚN… LA DOCUMENTACIÓN CLÍNICA»), con sus mismas exclusiones.
+    try:
+        from app.services.glosa_service import donde_afirma_hechos_clinicos
+    except Exception:  # noqa: BLE001 — sin el motor, lo de arriba
+        return
+    m = donde_afirma_hechos_clinicos(texto)
+    if m:
+        yield m
 
 
 # El molde de Groq: «LA AFIRMACIÓN DE LA AUDITORÍA DE QUE [lo que dice la
@@ -233,9 +370,24 @@ def _es_de_la_glosa(texto: str, m: re.Match, glosa: str) -> bool:
     return False
 
 
+# 14-10-2026 (batería b5dd0fd1, SM-03): con el chequeo en todos los casos, la
+# frase que pone el propio motor cuando la entidad pide la tarifa institucional
+# («…MANUAL DE TARIFAS PROPIAS… QUE SE APORTA COMO SOPORTE DE LA TARIFA
+# APLICADA», `tarifas_oficiales.frase_de_la_tarifa_institucional`) salía como
+# falla en N26 (baterías 1775d4c6 y 9c39ebc3) y en B15 y B28. Es texto fijo del
+# motor, que su freno no frena; si cuenta como afirmar un soporte lo decide
+# Yesid (los textos fijos no se tocan sin su palabra). Mientras, no cuenta aquí.
+_LO_APORTA_EL_TEXTO_FIJO = re.compile(
+    r"\bQUE\s+SE\s+APORTA\s+COMO\s+SOPORTE\s+DE\s+LA\s+TARIFA\s+APLICADA\b", re.IGNORECASE
+)
+
+
 def _soportes_afirmados(texto: str, glosa: str = "") -> re.Match | None:
     """La primera afirmación de un soporte que no sea la glosa repetida, o None."""
+    del_motor = [(f.start(), f.end()) for f in _LO_APORTA_EL_TEXTO_FIJO.finditer(texto)]
     for m in _candidatos_de_soportes(texto):
+        if any(a <= m.start() < b for a, b in del_motor):
+            continue
         if not _es_de_la_glosa(texto, m, glosa):
             return m
     return None
@@ -700,6 +852,73 @@ def _commit_de_la_carpeta_git(repo: Path) -> str:
     return ""
 
 
+_COMMIT_COMPLETO = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+
+
+def commit_del_motor(repo: Path) -> str:
+    """El commit completo de HEAD y, si git contesta, la huella de lo que no está
+    commiteado: «<commit> <huella>». Solo «<commit>» si git no contestó (se lee de
+    la carpeta .git), y "" si no se sabe. Se comparan con `mismo_codigo`.
+
+    14-10-2026 (batería b5dd0fd1, SM-07). Para ver si el motor cambió de código
+    en plena corrida se comparaba el sello entero, que es texto: si git se
+    demoraba o fallaba una sola vez, el mismo commit salía «2079988b (leído de
+    .git; …)» en vez de «2079988 2026-…», y la batería paraba diciendo, en
+    falso, que el autodespliegue había bajado otro código. El largo del commit
+    corto también cambia con el tamaño del repositorio. El commit completo es
+    el mismo lo dé git o la carpeta .git.
+
+    14-10-2026 (revisión en contra, BAT-R3): con el commit solo, un archivo del
+    motor copiado a mano en plena corrida (sin commit) ya no paraba la batería,
+    y lo que se analizaba después quedaba guardado con el sello de antes. La
+    protección del 08-10 era esa huella, la misma de `sello_del_codigo` (`git
+    diff HEAD`), y vuelve.
+    """
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
+        commit = r.stdout.strip()
+    except Exception:  # noqa: BLE001 — sin git: se lee la carpeta .git
+        commit = ""
+    if not _COMMIT_COMPLETO.fullmatch(commit):
+        commit = _commit_de_la_carpeta_git(repo)
+        return commit if _COMMIT_COMPLETO.fullmatch(commit) else ""
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(repo), "diff", "HEAD"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
+    except Exception:  # noqa: BLE001 — git no contestó: el commit solo
+        return commit
+    if r.returncode != 0:
+        return commit
+    import hashlib
+
+    huella = hashlib.sha256(r.stdout.encode("utf-8", "replace")).hexdigest()[:12]
+    return f"{commit} {huella if r.stdout else 'limpio'}"
+
+
+def mismo_codigo(antes: str, ahora: str) -> bool:
+    """¿Los dos `commit_del_motor` dicen el mismo código? Si alguno no se sabe,
+    o a uno le falta la huella porque git no contestó esa vez, se da por igual
+    lo que se puede comparar: nunca se para por no saber (14-10-2026, BAT-R3)."""
+    if not antes or not ahora:
+        return True
+    commit_antes, _, huella_antes = antes.partition(" ")
+    commit_ahora, _, huella_ahora = ahora.partition(" ")
+    if commit_antes != commit_ahora:
+        return False
+    return not huella_antes or not huella_ahora or huella_antes == huella_ahora
+
+
 def etiqueta_del_codigo(codigo: str) -> str:
     """Lo corto del sello, para el nombre de una carpeta: el commit y la huella."""
     if not codigo.strip():
@@ -769,6 +988,8 @@ async def correr(
     avisar: Callable[[str], None] = print,
     codigo: str = "",
     sello_actual: Callable[[], str] | None = None,
+    commit: str = "",
+    parada: dict | None = None,
 ) -> list[dict]:
     """Corre lo que falte y devuelve todas las filas (las de antes y las nuevas).
 
@@ -777,7 +998,15 @@ async def correr(
     código: el autodespliegue hace `git reset` sobre el mismo repositorio, y el
     motor carga muchos módulos solo cuando los necesita, así que un análisis
     hecho después del cambio puede salir con pedazos del código nuevo.
+
+    14-10-2026 (batería b5dd0fd1, SM-07): con `commit` (el completo, de
+    `commit_del_motor`), `sello_actual` se compara con él y no con el texto del
+    sello; si `sello_actual` no sabe qué código hay (""), no se para por eso.
+    Si la corrida para, `parada` recibe el motivo, para que el Excel lo diga.
+    La comparación es `mismo_codigo`: el commit y, cuando git contesta, la
+    huella de lo que no está commiteado (revisión en contra, BAT-R3).
     """
+    referencia = commit or codigo
     hechas = leer_hechas(jsonl, codigo)
     pendientes = [
         (c, v) for c in casos for v in range(1, vueltas + 1) if (c["id"], v) not in hechas
@@ -793,12 +1022,35 @@ async def correr(
         inicio = time.monotonic()
         corrida = await analizar(caso, factura)
         segundos = round(time.monotonic() - inicio, 1)
-        if sello_actual is not None and codigo and sello_actual() != codigo:
+        ahora = sello_actual() if sello_actual is not None and referencia else ""
+        if commit:
+            cambio = not mismo_codigo(referencia, ahora)
+        else:
+            cambio = bool(ahora) and ahora != referencia
+        if cambio:
             avisar(
                 "\nOJO: el motor cambió de código en plena corrida (lo bajó el autodespliegue). "
                 "Este análisis no se guarda y la corrida para aquí, para no mezclar dos códigos.\n"
                 "Vuelva a correrla: irá aparte, con el código nuevo."
             )
+            if parada is not None:
+                if commit and ahora.partition(" ")[0] == referencia.partition(" ")[0]:
+                    # 14-10-2026 (BAT-R3): el mismo commit, otros cambios sin commit.
+                    que_cambio = (
+                        f"(el mismo commit {referencia[:8]}, con otros cambios sin commitear: "
+                        "por ejemplo, un archivo copiado a mano en el repositorio)"
+                    )
+                else:
+                    que_cambio = (
+                        f"(de {referencia[:8]} a {ahora[:8]}), casi siempre porque el "
+                        "autodespliegue bajó otro código"
+                    )
+                parada["motivo"] = (
+                    f"el código del motor cambió en plena corrida {que_cambio}. "
+                    f"El análisis que iba ({caso['id']} vuelta {vuelta}) se hizo pero no se "
+                    "guardó, para no mezclar dos códigos"
+                )
+                parada["cambio_el_codigo"] = True
             break
         r = corrida.get("resultado") or {}
         if corrida.get("ok"):
@@ -856,6 +1108,59 @@ def filas_de(casos: list[dict], hechas: dict[tuple[str, int], dict]) -> list[dic
     )
 
 
+# ── 14-10-2026 (batería b5dd0fd1, SM-07): la corrida a medias se dice en el Excel
+# La batería b5dd0fd1 paró en N15-2, a los 44 de 78 análisis, y el Excel no lo
+# decía: el Resumen traía «44 análisis · 11 min» y N16 a N26 no aparecían en
+# ninguna hoja. El aviso solo salió por la consola, que no viaja con el Excel.
+def lo_que_no_corrio(
+    casos: list[dict], vueltas: int, filas: list[dict]
+) -> list[tuple[str, list[int]]]:
+    """Por caso, en el orden de los casos, las vueltas que no tienen análisis."""
+    hechas = {(f["caso"], f["vuelta"]) for f in filas}
+    salida = []
+    for c in casos:
+        faltan = [v for v in range(1, vueltas + 1) if (c["id"], v) not in hechas]
+        if faltan:
+            salida.append((c["id"], faltan))
+    return salida
+
+
+def _vueltas_en_palabras(vueltas: list[int]) -> str:
+    numeros = [str(v) for v in vueltas]
+    if len(numeros) == 1:
+        return f"vuelta {numeros[0]}"
+    return "vueltas " + ", ".join(numeros[:-1]) + " y " + numeros[-1]
+
+
+def renglones_de_la_corrida_a_medias(
+    casos: list[dict], vueltas: int, filas: list[dict], parada: dict | None = None
+) -> list[str]:
+    """Lo que dice el Resumen, arriba, cuando la corrida no terminó. Vacío si terminó."""
+    faltan = lo_que_no_corrio(casos, vueltas, filas)
+    if not faltan:
+        return []
+    parada = parada or {}
+    total = len(casos) * vueltas
+    no_corrieron = sum(len(v) for _, v in faltan)
+    enteros = [cid for cid, v in faltan if len(v) == vueltas]
+    partes = [f"{cid} ({_vueltas_en_palabras(v)})" for cid, v in faltan if len(v) < vueltas]
+    if enteros:
+        partes.append(", ".join(enteros) + (" (ninguna vuelta)" if vueltas > 1 else ""))
+    motivo = parada.get("motivo") or "no se sabe: el programa no alcanzó a anotar por qué paró"
+    if parada.get("cambio_el_codigo"):
+        seguir = (
+            f"Al volver a correrla va aparte, con el código nuevo, y corre los {total} análisis "
+            "desde el primero: los de esta corrida no se mezclan con los de otro código."
+        )
+    else:
+        seguir = "Al volver a correrla el mismo día, con el mismo código, sigue donde quedó."
+    return [
+        f"CORRIDA A MEDIAS: {total - no_corrieron} de {total} análisis. Paró porque {motivo}.",
+        f"No corrieron ({no_corrieron} análisis): " + "; ".join(partes) + ".",
+        seguir,
+    ]
+
+
 def resumir(casos: list[dict], filas: list[dict]) -> list[dict]:
     """Por chequeo: en cuántas corridas aplicó, cuántas fallaron y cuántas de esas
     el motor NO frenó (se habrían radicado con el defecto)."""
@@ -889,7 +1194,15 @@ def resumir(casos: list[dict], filas: list[dict]) -> list[dict]:
     return sorted(salida, key=lambda s: (-s["porcentaje"], -s["fallas"], s["chequeo"]))
 
 
-def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado: list[str]) -> Path:
+def escribir_excel(
+    casos: list[dict],
+    filas: list[dict],
+    ruta: Path,
+    encabezado: list[str],
+    vueltas: int | None = None,
+) -> Path:
+    """El Excel de la corrida. Con `vueltas`, «Por caso» también lista los casos
+    que no corrieron (14-10-2026, SM-07); sin ese dato, solo los que tienen análisis."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
 
@@ -913,6 +1226,10 @@ def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado:
     ws.title = "Resumen"
     for linea in encabezado:
         ws.append([linea])
+        # 14-10-2026 (SM-07): la corrida a medias se ve de lejos.
+        if linea.startswith("CORRIDA A MEDIAS"):
+            ws[ws.max_row][0].font = negrilla
+            ws[ws.max_row][0].fill = rojo
     ws.append([])
     _hoja(
         ws,
@@ -960,12 +1277,33 @@ def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado:
             "Qué falló",
             "Quién escribió",
             "Segundos (promedio)",
+            # 14-10-2026 (SM-07): al final, para no correr las columnas de antes.
+            "No corrió",
         ],
-        [7, 20, 40, 45, 9, 11, 50, 28, 12],
+        [7, 20, 40, 45, 9, 11, 50, 28, 12, 22],
     )
+    faltan = dict(lo_que_no_corrio(casos, vueltas, filas)) if vueltas else {}
     for caso in casos:
         suyas = [f for f in filas if f["caso"] == caso["id"]]
         if not suyas:
+            if caso["id"] in faltan:
+                por_caso.append(
+                    [
+                        caso["id"],
+                        caso.get("grupo", ""),
+                        caso["titulo"],
+                        caso.get("que_prueba", ""),
+                        0,
+                        0,
+                        "",
+                        "",
+                        "",
+                        "NO CORRIÓ: " + _vueltas_en_palabras(faltan[caso["id"]]),
+                    ]
+                )
+                for celda in por_caso[por_caso.max_row]:
+                    celda.alignment = ajuste
+                    celda.fill = rojo
             continue
         cuenta: Counter = Counter(k for f in suyas for k, v in f["chequeos"].items() if v)
         modelos = Counter(f["modelo"] or "sin dato" for f in suyas)
@@ -980,6 +1318,7 @@ def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado:
                 "; ".join(f"{k} {n}/{len(suyas)}" for k, n in cuenta.most_common()),
                 "; ".join(f"{m} ×{n}" for m, n in modelos.most_common()),
                 round(sum(f["segundos"] for f in suyas) / len(suyas), 1),
+                _vueltas_en_palabras(faltan[caso["id"]]) if caso["id"] in faltan else "",
             ]
         )
         for celda in por_caso[por_caso.max_row]:
@@ -1122,6 +1461,68 @@ def borrar_la_copia(carpeta: Path, soltar: Callable[[], None]) -> str:
     except OSError as e:
         return f"No se pudo borrar la copia de la base ({e}). Se puede borrar a mano: {copia}"
     return f"Se borró la copia de la base ({megas:.0f} MB): la corrida terminó y el Excel trae cada escrito."
+
+
+# ── 14-10-2026 (batería b5dd0fd1, SM-07): el candado para el autodespliegue ──
+# La batería b5dd0fd1 paró en N15-2, a los 44 de 78 análisis: con toda
+# probabilidad el autodespliegue bajó el #949 sobre el mismo repositorio y la
+# batería paró para no mezclar dos códigos (sin comprobar en el PC). El
+# autodespliegue solo le pregunta al servidor si hay alguien trabajando, y la
+# batería corre en su propio proceso: nadie la veía. Ahora deja este archivo,
+# uno por corrida, y lo renueva cada minuto mientras el proceso vive.
+# `tools/autodeploy_motor_local.cmd` lo cuenta como «hay gente trabajando»
+# mientras tenga menos de 15 minutos sin renovarse: una batería que se murió
+# sin borrarlo no traba nada, y el techo de 3 horas del autodespliegue sigue.
+CANDADO_PREFIJO = "EN_CURSO_"
+CANDADO_LATIDO = 60.0
+
+
+@contextmanager
+def candado_de_la_corrida(
+    base: Path, corrida: str, codigo: str, cada: float = CANDADO_LATIDO
+) -> Iterator[Path | None]:
+    """Deja el candado mientras dura el bloque y lo borra al salir, pase lo que pase.
+
+    Si no se puede escribir, la batería corre igual (sin candado) y lo avisa.
+    """
+    candado = base / f"{CANDADO_PREFIJO}{os.getpid()}.txt"
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+        candado.write_text(
+            "La batería de prueba de la IA está corriendo en este PC.\n"
+            f"Corrida: {corrida}\n"
+            f"Código del motor: {codigo or 'no se pudo saber'}\n"
+            f"Desde: {datetime.now():%d-%m-%Y %H:%M}\n"
+            "Mientras este archivo se renueve (cada minuto), el autodespliegue aplaza el\n"
+            "código nuevo, hasta 3 horas. La batería lo borra al terminar o al cortarla.\n"
+            "Si quedó de una batería que ya no corre, se puede borrar: a los 15 minutos\n"
+            "sin renovarse el autodespliegue ya no lo tiene en cuenta.\n",
+            encoding="utf-8",
+        )
+    except OSError as e:
+        print(f"OJO: no se pudo dejar el candado para el autodespliegue ({e}).")
+        yield None
+        return
+    alto = threading.Event()
+
+    def _latir() -> None:
+        while not alto.wait(cada):
+            try:
+                os.utime(candado, None)
+            except OSError:
+                pass
+
+    hilo = threading.Thread(target=_latir, name="candado_bateria", daemon=True)
+    hilo.start()
+    try:
+        yield candado
+    finally:
+        alto.set()
+        hilo.join(timeout=5)
+        try:
+            candado.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 # ── 08-10-2026: cada llamada a la IA queda anotada en su análisis ───────
@@ -1455,6 +1856,11 @@ def documento_de_la_bateria(casos: list[dict]) -> str:
         "en plena corrida, la batería para y avisa, para no mezclar dos códigos. El Excel "
         "dice con qué código se corrió. Para repetirla con el mismo código: "
         "`--corrida <otro nombre>`.",
+        # 14-10-2026 (batería b5dd0fd1, SM-07).
+        "- **Mientras corre:** la batería deja un candado en `data\\pruebas_ia\\EN_CURSO_…` y "
+        "el autodespliegue aplaza el código nuevo hasta que termine (como mucho 3 horas). Si "
+        "aun así para a medias, el Resumen del Excel lo dice arriba («CORRIDA A MEDIAS»), con "
+        "el motivo y los casos que no corrieron.",
         "- **A mano:** en «Analizar glosa», escoja la entidad y la etapa del caso, pegue el "
         "texto de la glosa y ponga el número de factura inventado. Las fechas, solo donde el "
         "caso las trae. Después borre esas glosas de prueba.",
@@ -1575,30 +1981,45 @@ def main(argv: list[str] | None = None) -> int:
     ya_estaba_completa = all(
         (c["id"], v) in previas for c in casos for v in range(1, args.vueltas + 1)
     )
-    if ya_estaba_completa:
-        # Ya está todo hecho con este código: no hace falta copiar la base.
-        async def analizar(caso: dict, factura: str) -> dict:
-            raise AssertionError("no quedaba nada por correr")
-
-    else:
-        analizar = _preparar_motor(carpeta, args.ensayo, print)
-    inicio = time.monotonic()
+    # 14-10-2026 (SM-07): el commit completo, para ver si cambia en plena corrida;
+    # con la huella de lo que no está commiteado (BAT-R3).
+    commit = commit_del_motor(RAIZ)
+    parada: dict = {}
+    # El candado va desde antes de copiar la base hasta que deja de correr.
+    candado = ExitStack()
+    if not ya_estaba_completa:
+        candado.enter_context(candado_de_la_corrida(CARPETA, nombre, codigo))
     try:
-        filas = asyncio.run(
-            correr(
-                casos,
-                analizar,
-                args.vueltas,
-                jsonl,
-                pausa=args.pausa,
-                codigo=codigo,
-                sello_actual=lambda: sello_del_codigo(RAIZ),
+        if ya_estaba_completa:
+            # Ya está todo hecho con este código: no hace falta copiar la base.
+            async def analizar(caso: dict, factura: str) -> dict:
+                raise AssertionError("no quedaba nada por correr")
+
+        else:
+            analizar = _preparar_motor(carpeta, args.ensayo, print)
+        inicio = time.monotonic()
+        try:
+            filas = asyncio.run(
+                correr(
+                    casos,
+                    analizar,
+                    args.vueltas,
+                    jsonl,
+                    pausa=args.pausa,
+                    codigo=codigo,
+                    sello_actual=(lambda: commit_del_motor(RAIZ)) if commit else None,
+                    commit=commit,
+                    parada=parada,
+                )
             )
-        )
-    except KeyboardInterrupt:
-        print("\nCortado. Lo hecho quedó guardado: vuelva a correrlo para seguir.")
-        filas = filas_de(casos, leer_hechas(jsonl, codigo))
+        except KeyboardInterrupt:
+            print("\nCortado. Lo hecho quedó guardado: vuelva a correrlo para seguir.")
+            parada.setdefault("motivo", "se cortó a mano (Ctrl+C)")
+            filas = filas_de(casos, leer_hechas(jsonl, codigo))
+    finally:
+        candado.close()
     minutos = (time.monotonic() - inicio) / 60
+    a_medias = renglones_de_la_corrida_a_medias(casos, args.vueltas, filas, parada)
     modelos = Counter(f["modelo"] or "sin dato" for f in filas)
     retomadas = sum(1 for f in filas if (f["caso"], f["vuelta"]) in previas)
     nuevas = len(filas) - retomadas
@@ -1616,6 +2037,8 @@ def main(argv: list[str] | None = None) -> int:
         ]
     encabezado = [
         "Batería de prueba de la IA — Motor de Glosas HUS (casos inventados, sin pacientes)",
+        # 14-10-2026 (SM-07): si no terminó, es lo primero que se lee.
+        *a_medias,
         f"Corrida «{nombre}» · {datetime.now():%d-%m-%Y %H:%M} · {len(filas)} análisis · {minutos:.0f} min",
         f"Código del motor: {codigo or 'no se pudo saber'}",
         "Banderas del motor: "
@@ -1625,7 +2048,9 @@ def main(argv: list[str] | None = None) -> int:
         "Quién escribió: " + "; ".join(f"{m} ×{n}" for m, n in modelos.most_common()),
         "«Fallas que el motor NO frenó» = el escrito tenía el defecto y el motor no lo marcó NO LISTO.",
     ]
-    excel = escribir_excel(casos, filas, carpeta / f"BATERIA_IA_{nombre}.xlsx", encabezado)
+    excel = escribir_excel(
+        casos, filas, carpeta / f"BATERIA_IA_{nombre}.xlsx", encabezado, vueltas=args.vueltas
+    )
     print("\nRESUMEN (lo que más falla primero):")
     for s in resumir(casos, filas):
         if s["fallas"]:
@@ -1645,6 +2070,11 @@ def main(argv: list[str] | None = None) -> int:
         aviso = borrar_la_copia(carpeta, _soltar_el_motor)
         if aviso:
             print(aviso)
+    elif parada.get("cambio_el_codigo"):
+        print(
+            "La corrida quedó a medias porque cambió el código del motor: el Excel lo dice "
+            "arriba del Resumen.\nAl volver a correrla va aparte, con el código nuevo."
+        )
     else:
         print("La corrida quedó a medias: la copia de la base se deja para seguir donde quedó.")
     return 0

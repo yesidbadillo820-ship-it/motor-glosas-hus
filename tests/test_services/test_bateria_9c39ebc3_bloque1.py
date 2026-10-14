@@ -169,8 +169,24 @@ class TestDondeSiVienenAlCasoNadaCambia:
         assert "NO APLICA A ESTA CAUSAL" not in b1
 
     def test_sin_fecha_manda_el_aviso_de_la_fecha(self):
-        """Sin fecha ya no se afirma nada; ese aviso no se toca."""
+        """Sin fecha ya no se afirma nada; ese aviso no se toca.
+
+        14-10-2026 (batería b5dd0fd1, H17 a): esta prueba fijaba que, sin fecha,
+        el aviso de la fecha le ganaba a «NO APLICA A ESTA CAUSAL» también en una
+        causal que no toca el contrato (CO0801). Con ese aviso la IA escribe «NO
+        AFIRMAR…» en <contrato> y <tarifa>, y el motor las pisaba con la ficha
+        del contrato vencido: el recuadro del papel de N15 (FA0201) salió con
+        «CONTRATO CON VIGENCIA TERMINADA» y «SE LIQUIDA A SOAT PLENO». En esa
+        causal ahora manda «NO APLICA» (casillas vacías), con fecha o sin ella; en
+        una de tarifa sin fecha sigue el aviso (ver la prueba de abajo).
+        """
         b1 = _bloque_1(_prompt(N10, "CO0801", "POLICIA NACIONAL", fecha=None))
+        assert "NO APLICA A ESTA CAUSAL" in b1
+        assert NO_AFIRMAR_SIN_FECHA not in b1
+
+    def test_sin_fecha_en_una_glosa_de_tarifa_sigue_el_aviso_de_la_fecha(self):
+        """14-10-2026 (H17 a): en la causal de tarifa sin fecha no cambia nada."""
+        b1 = _bloque_1(_prompt(N10, "TA0801", "POLICIA NACIONAL", fecha=None))
         assert NO_AFIRMAR_SIN_FECHA in b1
         assert "NO APLICA A ESTA CAUSAL" not in b1
 

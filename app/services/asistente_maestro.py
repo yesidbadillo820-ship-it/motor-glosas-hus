@@ -274,6 +274,17 @@ async def execute_tool_asistente(name: str, args: dict, db, current_user) -> str
     """Ejecuta una tool y devuelve el resultado como string JSON.
     Cada tool envuelve servicios existentes del motor."""
     try:
+        if name in (
+            "buscar_soportes_por_factura",
+            "buscar_facturas_por_query",
+            "auditar_factura_forense",
+        ):
+            # 14-10-2026 — con el índice frío, la consulta lo reconstruía en el
+            # hilo del motor y la página se caía. Se calienta en un hilo aparte.
+            from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
+
+            await indice_caliente_sin_congelar()
+
         if name == "buscar_soportes_por_factura":
             from app.services.soportes_autodiscovery_service import get_indexer
 

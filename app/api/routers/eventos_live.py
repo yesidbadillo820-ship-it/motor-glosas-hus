@@ -134,6 +134,9 @@ async def sse_analizar(
     Eventos emitidos por el endpoint /analizar (orden típico):
       - inicio          {fecha, eps, codigo_glosa}
       - pdfs_extraidos  {n_archivos, n_caracteres}
+      - indice_soportes {segundos} — solo si el índice de soportes estaba viejo
+                        y hay que esperar a que se recorra el servidor; se
+                        repite cada 30 s mientras dura (14-10-2026)
       - tarifa_lookup   {encontrada: bool, valor_pactado?}
       - few_shots       {n_plantillas}
       - ia_iniciada     {proveedor, modelo}

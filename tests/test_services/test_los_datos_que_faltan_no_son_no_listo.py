@@ -38,9 +38,17 @@ FACTURA_DE_COMPRA = "Falta un dato que necesita el texto de la factura de compra
 # ── 1. La clasificación ───────────────────────────────────────────────────
 class TestLaClasificacion:
     def test_son_cuatro_los_motivos_que_son_datos(self):
+        """14-10-2026 (batería b5dd0fd1, L04): cinco. El año de la atención para el
+        plan de beneficios es un dato que falta, como la fecha del servicio."""
         from app.services.marcas_de_bloqueo import MOTIVOS_QUE_SON_DATOS
 
-        assert MOTIVOS_QUE_SON_DATOS == {SOPORTE, CUENTA, FECHA, FACTURA_DE_COMPRA}
+        assert MOTIVOS_QUE_SON_DATOS == {
+            SOPORTE,
+            CUENTA,
+            FECHA,
+            FACTURA_DE_COMPRA,
+            "Falta el año de la atención para saber qué plan de beneficios rige",
+        }
 
     def test_cada_dato_tiene_su_marca(self):
         """Un motivo de dato sin marca que lo dispare sería letra muerta."""

@@ -17,6 +17,7 @@ from cachetools import TTLCache
 from fastapi import HTTPException
 from groq import AsyncGroq
 
+from app.services.analizador_motivo_eps import porcentaje_pactado as _porcentaje_pactado
 from app.services.auditor_forense import sin_mapa_con_texto
 from app.services.citation_verifier import CITA_DE_CLAUSULA
 from app.services import grabadora_glosas as _grab
@@ -229,10 +230,13 @@ def _mensaje_ia_caida(error, fallos=None) -> str:
 
 
 from app.services.glosa_ia_prompts import (
+    _CITA_EL_168,
     build_user_prompt,
     como_ofrecer_el_soporte,
     el_art_168_viene_al_caso,
     get_system_prompt,
+    la_urgencia_viene_al_caso,
+    regimen_del_art_279,
 )
 
 _CACHE_IA: TTLCache = TTLCache(maxsize=500, ttl=3600)
@@ -1044,6 +1048,25 @@ _EPS_PALABRAS_NO_NOMBRE: frozenset[str] = frozenset(
 )
 
 
+# ── Con qué se reemplaza el contrato que una red quita (14-10-2026) ──
+# Decisión de Yesid del 14-10 (batería b5dd0fd1, H07): «Si el escrito afirma la
+# vigencia o la tarifa del contrato, segundo intento y NO LISTO.» Las tres redes que
+# quitan un contrato inventado, uno ajeno o una cláusula sin respaldo
+# (`_neutralizar_contratos_inventados`, `_neutralizar_contratos_ajenos`,
+# `_neutralizar_clausulas_sin_respaldo`) ponían «EL CONTRATO VIGENTE ENTRE LAS
+# PARTES». Sin la fecha del servicio eso es afirmar la vigencia, y el freno del
+# final (`contrato_sin_fecha`) dejaba NO LISTO un texto que escribió el motor, sin
+# segundo intento posible porque la IA nunca lo escribió (R1 de la revisión en
+# contra). Sin la fecha, el reemplazo dice «SUSCRITO»: esa ficha solo se arma cuando
+# hubo un contrato que terminó, así que haberlo suscrito es cierto. No es una red
+# nueva: cambia el texto que ponen las que ya existen. Con la fecha, todo igual.
+def _el_contrato_entre_las_partes(sin_fecha: bool = False) -> str:
+    """«CONTRATO VIGENTE ENTRE LAS PARTES», o «SUSCRITO» sin la fecha del servicio."""
+    if sin_fecha:
+        return "CONTRATO SUSCRITO ENTRE LAS PARTES"
+    return "CONTRATO VIGENTE ENTRE LAS PARTES"
+
+
 # ── El número de contrato inventado de cero (OT-027) ──
 # La red de contratos ajenos solo caza los números CONOCIDOS que pertenecen
 # a otra entidad. Un número que no existe en ninguna parte —ni en el
@@ -1063,13 +1086,18 @@ _PAT_CONTRATO_NOMBRADO = re.compile(
 )
 
 
-def _neutralizar_contratos_inventados(texto: str, eps: str = "", texto_glosa: str = "") -> str:
+def _neutralizar_contratos_inventados(
+    texto: str, eps: str = "", texto_glosa: str = "", sin_fecha: bool = False
+) -> str:
     """Sustituye el número de contrato que no existe en ninguna fuente.
 
     Se conserva cuando está en el catálogo (de quien sea: si es de otra
     entidad, esa es tarea de _neutralizar_contratos_ajenos, que corre
     antes), cuando lo citó la propia entidad en su glosa, o cuando aparece
     en el contrato registrado de ese pagador.
+
+    `sin_fecha` (14-10-2026, decisión de Yesid del 14-10): sin la fecha del
+    servicio el reemplazo no dice «VIGENTE» (`_el_contrato_entre_las_partes`).
     """
     if not texto:
         return texto
@@ -1144,8 +1172,8 @@ def _neutralizar_contratos_inventados(texto: str, eps: str = "", texto_glosa: st
             m.string[max(0, m.start() - 7) : m.start()],
             re.IGNORECASE,
         ):
-            return "CONTRATO VIGENTE ENTRE LAS PARTES"
-        return "EL CONTRATO VIGENTE ENTRE LAS PARTES"
+            return _el_contrato_entre_las_partes(sin_fecha)
+        return "EL " + _el_contrato_entre_las_partes(sin_fecha)
 
     resultado = _PAT_CONTRATO_NOMBRADO.sub(_sub, texto)
     if not inventados:
@@ -2593,6 +2621,7 @@ def _sin_el_art_168_en_el_fundamento(html: str, pat_art168: "re.Pattern[str]") -
 def _neutralizar_art_168_fuera_de_contexto(
     dictamen: str,
     texto_glosa: str | None = None,
+    eps: str | None = None,
 ) -> str:
     """Bug D (ronda 13): si el dictamen cita Art. 168 Ley 100 pero el texto
     de la glosa NO tiene marcadores de urgencia (o sí los tiene PERO también
@@ -2605,10 +2634,23 @@ def _neutralizar_art_168_fuera_de_contexto(
     decide si se la ofrece a la IA: lo que escribe la entidad, sin el nombre de
     la causal copiado del Manual, y «URGENCIAS» en plural también cuenta. Cómo
     se quita la cita no cambió.
+
+    14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1): con `eps` de un
+    régimen del art. 279 de la Ley 100 (`regimen_del_art_279`: FOMAG,
+    Dispensario, Policía), el art. 168 no viene al caso nunca, como dice el
+    prompt. Pero esta red no lo reescribe en el escrito: su frase de reemplazo
+    («LAS REGLAS GENERALES DEL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD»)
+    es justo el sistema del que el art. 279 deja por fuera a esos regímenes, y
+    quitar la cita sin poner el art. 14 de la Ley 1751 dejaba la urgencia sin
+    fundamento sin que nadie se enterara. Ahí la cita la marca el freno
+    (`_el_168_a_un_regimen_del_279`: segundo intento y, si la IA insiste, NO
+    LISTO). Esta red solo quita el renglón del FUNDAMENTO NORMATIVO, que no es
+    texto del escrito. Sin `eps`, como antes.
     """
     if not dictamen:
         return dictamen
-    if el_art_168_viene_al_caso(texto_glosa):
+    regimen_279 = regimen_del_art_279(eps, texto_glosa) if eps else ""
+    if not regimen_279 and el_art_168_viene_al_caso(texto_glosa):
         return dictamen  # cita es aplicable, no tocar
 
     # Patrón: cualquier mención de Art. 168 Ley 100 (variantes)
@@ -2642,6 +2684,14 @@ def _neutralizar_art_168_fuera_de_contexto(
         r"(?:ART[ÍI]?CULO|ART\.?)\s*168\b(?!\s*(?:,|Y\b|E\b)\s*\d))",
         re.IGNORECASE,
     )
+    if regimen_279:
+        nuevo, n0 = _sin_el_art_168_en_el_fundamento(dictamen, pat_art168)
+        if n0:
+            logger.warning(
+                f"[ART-168-REGIMEN-279] {n0} renglón(es) del art. 168 fuera del fundamento "
+                f"({regimen_279}); el escrito lo revisa el freno"
+            )
+        return nuevo
     # 25-08-2026 (2.ª auditoría). El reemplazo decía «LA NORMATIVA DE
     # CONTINUIDAD Y COBERTURA DEL SISTEMA GENERAL DE SALUD» — y eso se lee
     # como el TÍTULO de una norma concreta que nadie puede ir a buscar: no
@@ -2973,7 +3023,9 @@ def _solo_normas_citables(normas_clave: str | None, argumento: str = "") -> str:
     return " | ".join(citables)
 
 
-def _no_afirmar_contrato_vencido(dictamen: str, eps: str = "") -> str:
+def _no_afirmar_contrato_vencido(
+    dictamen: str, eps: str = "", fecha_servicio=None, escrito_de_la_ia: bool = True
+) -> str:
     """Quita del dictamen la afirmación de que un contrato vencido sigue vigente.
 
     POR QUÉ (25-08-2026). Los dictámenes GL-118 y GL-119 salieron diciendo que
@@ -2989,8 +3041,27 @@ def _no_afirmar_contrato_vencido(dictamen: str, eps: str = "") -> str:
 
     NO se borra la mención del contrato: nombrarlo es correcto y muchas veces
     necesario. Lo que se quita es el «sigue vigente».
+
+    14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H07): «Si el
+    escrito afirma la vigencia o la tarifa del contrato, segundo intento y NO
+    LISTO.» `fecha_servicio` es la del análisis (`_fecha_servicio` en `analizar`;
+    antes esta red no la recibía y medía siempre contra hoy). Sin ella, esta red
+    ya no reescribe nada: lo que ponía («EL CONTRATO QUE RIGIÓ LA RELACIÓN ENTRE
+    LAS PARTES») también afirma que el contrato rigió, y de ahí salió la frase de
+    N15-2. Sin la fecha, lo que afirme el escrito del contrato lo frena
+    `contrato_sin_fecha` (segundo intento y NO LISTO), y el escrito queda como lo
+    escribió la IA para que el auditor vea qué corregir. Con la fecha, todo sigue
+    como antes.
+
+    `escrito_de_la_ia` (14-10-2026, R2 de la revisión en contra): el texto fijo, la
+    plantilla y la abstención no tienen segundo intento ni pasan por ese freno.
+    Para ellos la red sigue como hasta 2f9e0868 también sin la fecha: el papel del
+    texto fijo no se toca sin la palabra de Yesid (regla del 07-10, P-48), y qué
+    dice sin la fecha es pregunta abierta.
     """
     if not dictamen:
+        return dictamen
+    if fecha_servicio is None and escrito_de_la_ia:
         return dictamen
     try:
         from app.services.glosa_ia_prompts import get_contrato
@@ -3144,12 +3215,28 @@ def _neutralizar_art_177_relleno(
         nuevo,
     )
     n += n_bare
-    # Limpieza: "Asimismo,  Conforme..." → "Conforme..." después de borrar
-    nuevo = re.sub(
-        r"\b(ASIMISMO|AS[ÍI]\s+MISMO)[,\s]+(CONFORME|EL\s+ART)", r"\2", nuevo, flags=re.IGNORECASE
-    )
-    nuevo = re.sub(r"\.\s*\.", ".", nuevo)
-    nuevo = re.sub(r"\s{3,}", " ", nuevo)
+    # 14-10-2026 (batería b5dd0fd1, N06-E). Las tres limpiezas corrían sobre todo el
+    # dictamen aunque no se hubiera quitado ningún art. 177: N06-3 citó la cláusula
+    # del anexo con «LOS SERVICIOS SE LIQUIDAN ...»» y el papel quedó con
+    # «LIQUIDAN ..»» (los puntos suspensivos de la IA, comidos), que además el aviso
+    # de cita recortada ya no reconoce; «ASIMISMO, EL ARTÍCULO 871…» perdía su
+    # «ASIMISMO,» y tres saltos de renglón se volvían un espacio. Ahora solo
+    # limpian lo que dejó el borrado, y el punto doble no toca unos puntos
+    # suspensivos (tres o más puntos, o «…»).
+    if n:
+        # Limpieza: "Asimismo,  Conforme..." → "Conforme..." después de borrar
+        nuevo = re.sub(
+            r"\b(ASIMISMO|AS[ÍI]\s+MISMO)[,\s]+(CONFORME|EL\s+ART)",
+            r"\2",
+            nuevo,
+            flags=re.IGNORECASE,
+        )
+        nuevo = re.sub(
+            r"[.…](?:\s*[.…])+",
+            lambda m: "." if m.group(0).count(".") == 2 and "…" not in m.group(0) else m.group(0),
+            nuevo,
+        )
+        nuevo = re.sub(r"\s{3,}", " ", nuevo)
     if n:
         logger.warning(
             f"[ART-177-RELLENO] {n} cita(s) de Art. 177 Ley 100 (POS) "
@@ -3820,9 +3907,44 @@ def _cifra_del_escrito_no_es_la_de_la_glosa(
 # «SOAT PLENO», «SOAT PLENA», «TARIFA SOAT PLENO».
 _RE_DICE_SOAT_PLENO = re.compile(r"\bSOAT\s+PLEN[AO]\b", re.IGNORECASE)
 # «NO EXISTE CONTRATO PACTADO», «SIN CONTRATO PACTADO», «no media contrato».
+#
+# 14-10-2026 (batería b5dd0fd1, CON-01, CON-02 y H06). Con la palabra de atrás
+# opcional, cualquier «SIN CONTRATO …» o «SIN ACUERDO …» contaba como negar el
+# contrato, y dejó NO LISTO dos escritos que no lo niegan:
+#   · N12-3 (FOMAG, AU2302) resumió el art. 168 de la Ley 100 —que el mismo
+#     motor le da a la IA—: «LA ATENCIÓN INICIAL DE URGENCIAS SE PRESTA SIN
+#     CONTRATO NI ORDEN PREVIA». Esa fórmula («contrato [previo] ni orden» o
+#     «ni autorización») ya no cuenta; «SIN CONTRATO NI ACUERDO DE TARIFAS» o
+#     «SIN CONTRATO PREVIO CON LA ENTIDAD» sí siguen contando.
+#   · N06-1 (FAMISANAR, TA5801) dijo que la entidad «IMPONE UN DESCUENTO SIN
+#     ACUERDO MUTUO», y el mismo escrito nombra el contrato vigente dos veces.
+#     «SIN ACUERDO …» dice cómo se hizo algo, no si hay contrato: después de
+#     «SIN», el acuerdo cuenta solo si la palabra de atrás habla del contrato
+#     (pactado, suscrito, vigente, contractual, de voluntades, tarifario, de
+#     tarifas). Así tampoco cuenta el cierre que el propio prompt manda en la
+#     ratificación: «DE PERSISTIR LA RATIFICACIÓN SIN ACUERDO EN MESA DE
+#     CONCILIACIÓN…».
+#   · Después de NO EXISTE, NO MEDIA o NO SE SUSCRIBIÓ, el acuerdo sigue
+#     contando a secas («NO EXISTE ACUERDO ENTRE LAS PARTES SOBRE LA TARIFA»),
+#     menos el mutuo y el modificatorio, que hablan de cambiar lo pactado.
+#
+# 14-10-2026 (R-06 de la revisión en contra). La fórmula del art. 168 se excluye
+# solo detrás de «SIN», que es como la dice la norma, y con «NI», «U», «O» o «Y
+# SIN» («SIN CONTRATO U ORDEN PREVIA» dejaba NO LISTO el mismo escrito de N12).
+# Detrás de NO EXISTE, NO MEDIA o NO SE SUSCRIBIÓ ya no se excluye nada: «NO
+# EXISTE CONTRATO NI ORDEN DE SERVICIO CON LA ENTIDAD» sí niega el contrato. La
+# exclusión va pegada a CONTRATO, antes del espacio, para que dos espacios no la
+# salten.
 _RE_DICE_SIN_CONTRATO = re.compile(
-    r"\b(?:NO\s+EXISTE|SIN|NO\s+MEDIA|NO\s+SE\s+SUSCRIBI[ÓO])\s+"
-    r"(?:NING[ÚU]N\s+)?(?:ACUERDO|CONTRATO)\s+(?:PACTAD[OA]|SUSCRITO|VIGENTE)?",
+    r"\b(?:"
+    r"SIN\s+(?:NING[ÚU]N\s+)?ACUERDO\s+(?:PACTAD[OA]|SUSCRITO|VIGENTE|CONTRACTUAL"
+    r"|DE\s+VOLUNTADES|TARIFARIO|DE\s+TARIFAS?)\b"
+    r"|(?:NO\s+EXISTE|NO\s+MEDIA|NO\s+SE\s+SUSCRIBI[ÓO])\s+(?:NING[ÚU]N\s+)?"
+    r"ACUERDO\s+(?!(?:MUTUO|MODIFICATORIO)\b)"
+    r"|SIN\s+(?:NING[ÚU]N\s+)?CONTRATO"
+    r"(?!\s+(?:PREVI[OA]\s+)?(?:NI|U|O|Y\s+SIN)\s+(?:ORDEN|AUTORIZACI))\s+"
+    r"|(?:NO\s+EXISTE|NO\s+MEDIA|NO\s+SE\s+SUSCRIBI[ÓO])\s+(?:NING[ÚU]N\s+)?CONTRATO\s+"
+    r")",
     re.IGNORECASE,
 )
 # «NO HA APORTADO … TARIFA PACTADA DISTINTA O INFERIOR» — la entidad no tiene
@@ -3852,6 +3974,97 @@ _RE_EXIGE_PRUEBA_DEL_PACTO = re.compile(
 )
 
 
+# 14-10-2026 (batería b5dd0fd1, N06-A y CON-03). «LA EPS APLICA UN DESCUENTO
+# UNILATERAL DEL -5% SIN FUNDAMENTO CONTRACTUAL» (N06-2 y N06-3, LISTO) con el
+# contrato de FAMISANAR pactado a SOAT UVB −5 %: ese −5 % es el del contrato, no
+# uno que la entidad se inventó. Es la misma contradicción con la ficha que este
+# freno ya caza, con otra cara. Solo cuenta si el porcentaje va pegado al
+# descuento calificado de unilateral, no pactado o sin fundamento, y es el mismo
+# del contrato; el de otro porcentaje no cuenta, porque ahí el escrito sí puede
+# tener razón.
+#
+# 14-10-2026 (R-03 de la revisión en contra). Se estrecha, sin red nueva: el freno
+# dejaba NO LISTO escritos correctos. Se lee oración por oración (hasta el punto,
+# el punto y coma o los dos puntos) y no cuenta:
+#   · la negación antes del descuento en la misma oración: «EL -5% NO CONSTITUYE
+#     UN DESCUENTO UNILATERAL», «NO SE TRATA DE UN DESCUENTO UNILATERAL DEL 5%»
+#     (es lo que el prompt le pide a la IA);
+#   · la oración que habla de un descuento adicional o encima de lo pactado, en
+#     cualquier lugar de ella: ADICIONAL, ADEMÁS, OTRO DESCUENTO, SOBRE LA/EL/LO,
+#     POR ENCIMA, MÁS ALLÁ, EXTRA;
+#   · un porcentaje con decimales («5,5 %» no es el 5 del contrato);
+#   · el medicamento o el suministro cuando la ficha reparte la tarifa por tipo
+#     (FAMISANAR: «-5 % (servicios CUPS) / VALOR FIJO (medicamentos y
+#     suministros)»): a ellos no les toca el −5 %.
+_PCT = r"(?<![\d.,])[-−–]?\s*(\d{1,2})(?!\s*[.,]\d)\s*%"
+_CALIFICA_DE_INDEBIDO = (
+    r"(?:UNILATERAL|ARBITRARIO|INJUSTIFICADO|NO\s+(?:PACTADO|CONVENIDO|ACORDADO)"
+    r"|SIN\s+(?:FUNDAMENTO|SOPORTE|SUSTENTO)(?:\s+CONTRACTUAL|\s+LEGAL)?)"
+)
+_RE_DESCUENTO_INDEBIDO_CON_PCT = re.compile(
+    r"\bDESCUENTO\s+"
+    + _CALIFICA_DE_INDEBIDO
+    + r"\s+(?:DEL?\s+|EQUIVALENTE\s+AL?\s+)?"
+    + _PCT
+    + r"|\bDESCUENTO\s+(?:DEL?\s+)?"
+    + _PCT
+    + r"\s*,?\s*(?:QUE\s+(?:ES|RESULTA)\s+)?"
+    + _CALIFICA_DE_INDEBIDO,
+    re.IGNORECASE,
+)
+# Dónde termina una oración: el punto, el punto y coma o los dos puntos seguidos de
+# algo que no es un número («ART. 871» y «NO. 28» no la cortan).
+_RE_FIN_DE_ORACION = re.compile(r"[.;:!?…](?:\s+(?=[^\d\s])|\s*$)")
+_RE_NEGACION = re.compile(r"\bN[OI]\b(?!\s*\.)", re.IGNORECASE)
+_RE_SOBRE_LO_PACTADO = re.compile(
+    r"\b(?:ADICIONAL\w*|ADEM[ÁA]S|OTRO\s+(?:\w+\s+)?DESCUENTO|SOBRE\s+(?:LA|EL|LO)"
+    r"|POR\s+ENCIMA|M[ÁA]S\s+ALL[ÁA]|EXTRA)\b",
+    re.IGNORECASE,
+)
+# La ficha reparte la tarifa por tipo: «… (servicios CUPS) / VALOR FIJO
+# (medicamentos y suministros)».
+_RE_TARIFA_POR_TIPO = re.compile(r"\((?:[^)]*\W)?(?:MEDICAMENT|SUMINISTR|INSUM)", re.IGNORECASE)
+_RE_MEDICAMENTO_O_SUMINISTRO = re.compile(
+    r"\b(?:MEDICAMENT\w*|SUMINISTR\w*|INSUMO\w*|CUM)\b", re.IGNORECASE
+)
+
+
+def _oraciones(texto: str):
+    ini = 0
+    for b in _RE_FIN_DE_ORACION.finditer(texto):
+        yield texto[ini : b.end()]
+        ini = b.end()
+    if ini < len(texto):
+        yield texto[ini:]
+
+
+def _llama_indebido_el_descuento_pactado(texto: str, ficha, texto_glosa: str = "") -> bool:
+    """¿El escrito llama unilateral o no pactado el mismo descuento del contrato?
+
+    `texto_glosa` (opcional): con la tarifa repartida por tipo, una glosa de un
+    medicamento o un suministro no cuenta (R-03, 14-10-2026).
+    """
+    pct = _porcentaje_pactado(ficha)
+    if not texto or pct is None:
+        return False
+    por_tipo = bool(_RE_TARIFA_POR_TIPO.search(str((ficha or {}).get("tarifa") or "")))
+    if por_tipo and _RE_MEDICAMENTO_O_SUMINISTRO.search(texto_glosa or ""):
+        return False
+    for oracion in _oraciones(texto):
+        if _RE_SOBRE_LO_PACTADO.search(oracion):
+            continue
+        if por_tipo and _RE_MEDICAMENTO_O_SUMINISTRO.search(oracion):
+            continue
+        for m in _RE_DESCUENTO_INDEBIDO_CON_PCT.finditer(oracion):
+            numero = m.group(1) or m.group(2)
+            if not numero or int(numero) != pct:
+                continue
+            if _RE_NEGACION.search(oracion[: m.start()]):
+                continue
+            return True
+    return False
+
+
 def _hay_tarifa_pactada_de_verdad(ficha) -> bool:
     """¿La ficha del motor trae un pacto con descuento, cierto y vigente?
 
@@ -3878,12 +4091,13 @@ def _hay_tarifa_pactada_de_verdad(ficha) -> bool:
     return bool(0 < factor < 1) or bool(re.search(r"-\s*\d+\s*%", tarifa))
 
 
-def _contradice_la_ficha_contractual(argumento: str, ficha) -> list[str]:
+def _contradice_la_ficha_contractual(argumento: str, ficha, texto_glosa: str = "") -> list[str]:
     """Frases del escrito que se dan de bruces con el contrato del motor.
 
     Lista vacía = no hay contradicción, o no hay pacto contra el cual
     contradecirse. Solo se leen frases del argumento, no del recuadro: el
-    recuadro es dato del motor y ya está bien.
+    recuadro es dato del motor y ya está bien. `texto_glosa` (opcional) solo lo
+    usa el descuento pactado (`_llama_indebido_el_descuento_pactado`).
     """
     if not argumento or not _hay_tarifa_pactada_de_verdad(ficha):
         return []
@@ -3897,6 +4111,11 @@ def _contradice_la_ficha_contractual(argumento: str, ficha) -> list[str]:
         hallazgos.append(f"dice que no hay contrato pactado y el motor tiene el {numero}")
     if _RE_EXIGE_PRUEBA_DEL_PACTO.search(texto):
         hallazgos.append("le exige a la entidad probar una tarifa pactada que el hospital ya tiene")
+    if _llama_indebido_el_descuento_pactado(texto, ficha, texto_glosa):
+        hallazgos.append(
+            f"llama unilateral o no pactado el descuento del {_porcentaje_pactado(ficha)} % "
+            f"que pacta el contrato («{pactada}»)"
+        )
     if _RE_NORMA_DEL_VACIO_TARIFARIO.search(texto):
         hallazgos.append(
             "se apoya en la norma de los servicios SIN tarifa asignada (art. 87 del "
@@ -4235,6 +4454,12 @@ from app.services.marcas_de_bloqueo import (  # noqa: E402
     MARCAS_DE_BLOQUEO as _MARCAS_DE_BLOQUEO,
     separar_datos_y_defectos,
 )
+
+# 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08 y N09-B): el
+# hecho que afirma la entidad y que el escrito no puede desmentir sin la
+# historia clínica (la ARL que dice que el servicio no se relaciona con el
+# accidente; la autorización que es de otro estudio). Como MG-01.
+from app.services import hecho_sin_historia_clinica as _hecho_sin_hc  # noqa: E402
 
 _RE_FACTURA_HUS = re.compile(r"\bHUS\d{4,12}\b", re.IGNORECASE)
 
@@ -5784,13 +6009,16 @@ def _cerrar_truncamiento(texto: str) -> str:
     return texto
 
 
-def _neutralizar_contratos_ajenos(texto: str, eps: str) -> str:
+def _neutralizar_contratos_ajenos(texto: str, eps: str, sin_fecha: bool = False) -> str:
     """Elimina menciones a números de contrato que pertenecen a OTRA EPS.
 
     Evidencia ronda 3 (caso 5, DISPENSARIO MEDICO): el dictamen citó
     "cláusula tercera del contrato 440-DIGSA/DMBUG-2025" cuando ese
     contrato es del régimen militar (DMBUG), no de DISPENSARIO MEDICO.
     Citar contrato ajeno invalida el dictamen completo ante la EPS.
+
+    `sin_fecha` (14-10-2026, decisión de Yesid del 14-10): sin la fecha del
+    servicio el reemplazo no dice «VIGENTE» (`_el_contrato_entre_las_partes`).
     """
     if not texto or not eps:
         return texto
@@ -5812,7 +6040,7 @@ def _neutralizar_contratos_ajenos(texto: str, eps: str) -> str:
             r"(?:(?:CONTRATO|EL\s+CONTRATO)\s+(?:N[ÚU]MERO\s+)?)?" + re.escape(tok),
             re.IGNORECASE,
         )
-        nuevo, n = pat.subn("EL CONTRATO VIGENTE ENTRE LAS PARTES", resultado)
+        nuevo, n = pat.subn("EL " + _el_contrato_entre_las_partes(sin_fecha), resultado)
         if n:
             resultado = nuevo
             n_sub += n
@@ -5910,8 +6138,13 @@ def _clausulas_cargadas(eps: str = "") -> set[str]:
         return set()
 
 
-def _neutralizar_clausulas_sin_respaldo(texto: str, eps: str = "", texto_glosa: str = "") -> str:
+def _neutralizar_clausulas_sin_respaldo(
+    texto: str, eps: str = "", texto_glosa: str = "", sin_fecha: bool = False
+) -> str:
     """Quita del dictamen las cláusulas numeradas que nada respalda.
+
+    `sin_fecha` (14-10-2026, decisión de Yesid del 14-10): sin la fecha del
+    servicio el reemplazo no dice «VIGENTE» (`_el_contrato_entre_las_partes`).
 
     Se conserva la cláusula cuando: (a) está cargada en la base para esa
     EPS, o (b) la citó la propia EPS en el texto de su glosa — ahí el
@@ -5984,7 +6217,7 @@ def _neutralizar_clausulas_sin_respaldo(texto: str, eps: str = "", texto_glosa: 
         # LAS PARTES..."): basta con que se caiga la cláusula.
         if contrato_previo:
             return ""
-        return "EL CONTRATO VIGENTE ENTRE LAS PARTES"
+        return "EL " + _el_contrato_entre_las_partes(sin_fecha)
 
     resultado = _PAT_CLAUSULA_NUM_CON_CONTRATO.sub(_sub_con_contrato, texto)
     resultado = _PAT_CLAUSULA_NUM_SOLA.sub(_sub_sola, resultado)
@@ -6096,6 +6329,67 @@ def _el_facturado_es_de_una_sola_unidad(texto: str) -> bool:
     if not texto:
         return False
     return bool(_RE_FACTURADO_UNITARIO.search(texto)) and not _RE_FACTURADO_TOTAL.search(texto)
+
+
+# Lo reconocido es de una unidad cuando la glosa lo dice: «VALOR UNITARIO
+# CONTRATADO… 279,900» (FAMISANAR). «VALOR CONTRATADO» a secas no basta.
+_RE_RECONOCIDO_UNITARIO = re.compile(
+    r"\bUNITARI[OA]\s+(?:CONTRATAD[OA]|RECONOCID[OA]|PACTAD[OA])", re.IGNORECASE
+)
+
+
+def _con_las_unidades(info_tarifa, texto_glosa: str, valor_objetado) -> dict | None:
+    """`info_tarifa` con lo que la glosa dice de las unidades, como dato.
+
+    14-10-2026 (batería b5dd0fd1, N06-C; regla de Yesid del 05-10, GL-4919: «la
+    cifra que se compara con la tarifa del contrato siempre es la de una
+    unidad»). La incubadora de N06: «SE OBJETA DIFERENCIA DE $ 660300 DE 3
+    UNIDAD(ES)… VALOR UNITARIO CONTRATADO… 279,900… VALOR UNITARIO FACTURADO POR
+    IPS $ 500,000». La cuenta, el BLOQUE 1 y el BLOQUE EXTRA decían «Valor
+    facturado: $ 500.000» sin decir que es de un día, y N06-2 escribió que «EL
+    MONTO RECONOCIDO [$660.300] SUPERA EL VALOR FACTURADO DE $500.000».
+
+    Tres campos que leen todos por igual, sin red:
+    - `facturado_es_unitario`: la glosa dice que lo facturado es por unidad y
+      no trae un total (`_el_facturado_es_de_una_sola_unidad`);
+    - `reconocido_es_unitario`: la glosa dice «valor unitario contratado»;
+    - `unidades`: solo si la glosa trae un único número de unidades y la cuenta
+      cierra exacta: unidades × (facturado − reconocido) = objetado. Si no
+      cuadra, 0: se dice «unitario» sin número. Los totales no se escriben.
+    """
+    if not isinstance(info_tarifa, dict) or not info_tarifa.get("encontrada") or not texto_glosa:
+        return info_tarifa
+    try:
+        facturado = float(info_tarifa.get("valor_facturado") or 0)
+        reconocido = float(info_tarifa.get("valor_reconocido") or 0)
+    except (TypeError, ValueError):
+        return info_tarifa
+    fact_unit = bool(
+        facturado > 0
+        and not info_tarifa.get("facturado_asumido")
+        and _el_facturado_es_de_una_sola_unidad(texto_glosa)
+    )
+    rec_unit = bool(reconocido > 0 and _RE_RECONOCIDO_UNITARIO.search(texto_glosa))
+    unidades = 0
+    cantidades = {
+        int(n) for m in _RE_CANTIDAD_DE_UNIDADES.finditer(texto_glosa) for n in m.groups() if n
+    }
+    if fact_unit and rec_unit and len(cantidades) == 1:
+        q = next(iter(cantidades))
+        try:
+            from app.utils.moneda import parse_valor_cop
+
+            objetado = float(parse_valor_cop(valor_objetado) or 0) if valor_objetado else 0.0
+        except Exception:  # noqa: BLE001
+            objetado = 0.0
+        if q > 1 and objetado > 0 and abs(q * (facturado - reconocido) - objetado) <= 1.0:
+            unidades = q
+    return {
+        **info_tarifa,
+        "facturado_es_unitario": fact_unit,
+        "reconocido_es_unitario": rec_unit,
+        "unidades": unidades,
+    }
 
 
 def _pide_menos_de_lo_que_ya_le_pagaron(info_tarifa, texto_glosa: str) -> tuple:
@@ -9583,11 +9877,68 @@ _RE_CODIGO_SIN_LLENAR = re.compile(
 )
 
 
+# 14-10-2026 (batería b5dd0fd1, H10, SM-05 y N08-C) — la orden copiada. El
+# prompt le decía a la IA «ofrécelo por su nombre», y cuatro de los seis escritos
+# de los casos en que la entidad nombró el documento lo copiaron tal cual:
+# «OFRECEMOS LA HOJA DE ATENCIÓN DE URGENCIAS POR SU NOMBRE» (N13-1), «PUEDE SER
+# OFRECIDA POR NOMBRE» (N13-2), «PUEDEN SER PROPORCIONADOS DE INMEDIATO POR
+# NOMBRE» (N08-2), «PUEDE OFRECER DICHOS DOCUMENTOS POR SU NOMBRE» (N08-3). Tres
+# salieron LISTO. El prompt ya no lo dice (le da la oración que ofrece el
+# documento), pero eso no garantiza que la IA no lo vuelva a escribir. Solo
+# marca, no borra nada.
+# 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-02). La primera
+# versión miraba hasta 90 letras después del verbo y marcaba escritos correctos:
+# «EL HOSPITAL OFRECE LOS SOPORTES… Y EXIGE A LA ENTIDAD QUE PRECISE, POR SU
+# NOMBRE Y FOLIO, CUÁL…» (la salida aprobada en MG-02), «…LA EPICRISIS, DOCUMENTO
+# QUE LA ENTIDAD SEÑALÓ POR SU NOMBRE», «…FACTURADO POR SU NOMBRE Y CÓDIGO CUM».
+# Ahora solo la forma copiada: el verbo de ofrecer o aportar, lo que se ofrece
+# (sin coma, sin «QUE», sin la entidad ni el verbo de quien precisa) y «POR (SU)
+# NOMBRE» pegado, que no siga con «Y FOLIO», «Y CÓDIGO»…
+_PALABRA_DE_LO_QUE_SE_OFRECE = (
+    r"\s+(?!(?:QUE|CUAL(?:ES)?|CUY[OA]S?|DONDE|ENTIDAD|EPS|ERP|AUDITOR[ÍI]A|ASEGURADORA"
+    r"|GLOSA|PRECIS\w*|IDENTIFIC\w*|SE[ÑN]AL\w*|INDIC\w*|NOMBR\w*|FACTUR\w*"
+    r"|CIT(?:A|AN|E|EN|[ÓO]|AD[OA]S?)"
+    r"|DESIGN\w*|MENCION\w*|ESPECIFIC\w*|RELACION\w*|EXIG\w*|SOLICIT\w*|PID\w*|PIDE)\b)"
+    r"[^\s,;:.()«»\"“”<>…]+"
+)
+_RE_ORDEN_DE_OFRECERLO_POR_NOMBRE = re.compile(
+    r"\b(?:OFREC\w*|OFERT\w*|PROPORCION\w*|APORT\w*|ALLEG\w*|ENTREG\w*|REMIT\w*|SUMINISTR\w*"
+    r"|PONE\s+A\s+DISPOSICI[ÓO]N)"
+    r"(?:\s+(?:DE|A)\s+LA\s+(?:ENTIDAD|EPS|ASEGURADORA))?"
+    rf"(?:{_PALABRA_DE_LO_QUE_SE_OFRECE}){{0,10}}?"
+    r"\s+POR\s+(?:SU\s+)?NOMBRE\b"
+    r"(?!\s+(?:GEN[ÉE]RIC|COMERCIAL|T[ÉE]CNIC|CIENT[ÍI]FIC|PROPIO|COMPLETO)"
+    r"|\s*,?\s*(?:Y|E)\s+(?:C[ÓO]DIGO|FOLIO|CUM|N[ÚU]MERO|REFERENCIA|FECHA))",
+    re.IGNORECASE,
+)
+
+
+def orden_de_ofrecerlo_por_nombre(texto: str) -> list[str]:
+    """La orden «ofrécelo por su nombre» copiada en el escrito («…OFRECIDA POR
+    NOMBRE»), desde unas palabras antes de «POR (SU) NOMBRE».
+
+    14-10-2026 (batería b5dd0fd1, H10). Hasta el 14-10 iba en
+    `anotaciones_del_prompt` y dejaba el escrito NO LISTO; la revisión en contra
+    (R-02) la volvió aviso: que sea NO LISTO es la pregunta de H11 que Yesid
+    todavía no contesta."""
+    halladas: list[str] = []
+    for m in _RE_ORDEN_DE_OFRECERLO_POR_NOMBRE.finditer(texto or ""):
+        # Desde «POR (SU) NOMBRE» hacia atrás, unas palabras: es lo que el
+        # auditor busca en el escrito.
+        pedazo = re.sub(r"\s+", " ", m.group(0)).strip()
+        if len(pedazo) > 60:
+            pedazo = "…" + pedazo[-60:].split(" ", 1)[-1]
+        if pedazo not in halladas:
+            halladas.append(pedazo)
+    return halladas
+
+
 def anotaciones_del_prompt(texto: str) -> list[str]:
     """Anotaciones del prompt y marcas sin llenar que quedaron en el escrito.
 
     «(≈55 PALABRAS)» y las marcas como «[RELEVANTE]» que el motor no supo
-    llenar. «[SIC]» no cuenta: es legítimo en un escrito.
+    llenar. «[SIC]» no cuenta: es legítimo en un escrito. La orden «por su
+    nombre» copiada va aparte, como aviso (`orden_de_ofrecerlo_por_nombre`).
     """
     halladas: list[str] = []
     for m in _RE_LONGITUD_DEL_PROMPT.finditer(texto or ""):
@@ -10397,7 +10748,11 @@ def bloque_dato_del_material(texto_glosa: str) -> str:
         f"institucional del HUS para {que_es}, no un procedimiento: «{descripcion}» es lo "
         "que se facturó. No lo describas como una cirugía ni digas que el código incluye "
         "o «aglutina» un procedimiento; la cirugía en la que se usó, si la nombras, es "
-        "otra cosa y debe salir de los soportes."
+        "otra cosa y debe salir de los soportes.",
+        # 14-10-2026 (batería b5dd0fd1, L03): cómo nombrarlo. Sin este dato la IA
+        # lo llamaba «CUPS FMQ0899-1», gastaba un segundo intento y salía con la
+        # etiqueta que le dictaba el revisor.
+        f"Nómbralo «CÓDIGO INSTITUCIONAL {codigo}», nunca «CUPS {codigo}»: no es un CUPS.",
     ]
     m = _FR_CALIBRE.search(descripcion)
     if m:
@@ -11077,17 +11432,151 @@ def _contradiccion_no_prestado_vs_tarifa(texto: str) -> bool:
 # que la glosa que se estaba discutiendo.
 #
 # La regla no aplica cuando SÍ hay soportes: ahí el motor los leyó.
-_PAT_AFIRMACION_CLINICA = re.compile(
+#
+# 14-10-2026 (batería b5dd0fd1, SM-03, H02 y H08). MG-02: «el escrito no dice
+# que un documento… respalda algo, si la IA no lo recibió». La lista cerrada de
+# nombres dejaba pasar los nombres genéricos de la historia, y N15-2 y N11-2
+# salieron LISTO con el expediente vacío:
+#   «EL REGISTRO DE ATENCIÓN INDICA QUE EL PACIENTE RECIBIÓ UNA CONSULTA DE
+#    SEGUIMIENTO» (la Res. 1995 de 1999 llama así a las partes de la historia),
+#   «LA DOCUMENTACIÓN DE SOPORTE QUE RESPALDA LA PRESTACIÓN» (N15-2),
+#   «…SEGÚN LA NORMATIVA VIGENTE Y LA DOCUMENTACIÓN CLÍNICA CORRESPONDIENTE» (N11-2).
+# Se agregan esos nombres, el verbo «respalda» que nombra MG-02 y la forma con el
+# documento detrás («SEGÚN LA…», también en una enumeración con «Y»). Las notas
+# de evolución entran solo con las exclusiones de `_no_lo_afirma_el_hospital`:
+# sin ellas, los tres escritos de N18 de la batería b938 quedaban NO LISTO por
+# un verbo de otra parte de la frase o por lo que dice la entidad.
+_DOC_CLINICO_GENERICO = (
+    r"REGISTROS?\s+DE\s+(?:LA\s+)?ATENCI[ÓO]N|REGISTROS?\s+(?:CL[ÍI]NICOS?|ASISTENCIAL(?:ES)?)"
+    r"|(?:NOTAS?|HOJAS?|REGISTROS?)\s+DE\s+EVOLUCI[ÓO]N"
+    r"|DOCUMENTACI[ÓO]N\s+(?:CL[ÍI]NICA|(?:DE\s+)?SOPORTE)|SOPORTES?\s+CL[ÍI]NICOS?"
+)
+_DOC_DE_LA_AFIRMACION_CLINICA = (
     r"(?:HISTORIA\s+CL[ÍI]NICA|HISTORIAL\s+M[ÉE]DICO|EPICRISIS|"
     r"INFORME\s+DE\s+(?:RADIOLOG[ÍI]A|PATOLOG[ÍI]A|IMAGENOLOG[ÍI]A)|"
     r"REPORTE\s+DE\s+(?:LABORATORIO|PATOLOG[ÍI]A|IM[ÁA]GENES)|"
-    r"NOTA\s+(?:OPERATORIA|DE\s+ENFERMER[ÍI]A)|DESCRIPCI[ÓO]N\s+QUIR[ÚU]RGICA)"
-    r"[^.<]{0,90}?"
+    r"NOTA\s+(?:OPERATORIA|DE\s+ENFERMER[ÍI]A)|DESCRIPCI[ÓO]N\s+QUIR[ÚU]RGICA|"
+    + _DOC_CLINICO_GENERICO
+    + r")"
+)
+_PAT_AFIRMACION_CLINICA = re.compile(
+    rf"(?P<doc>{_DOC_DE_LA_AFIRMACION_CLINICA})"
+    r"(?P<hueco>[^.<]{0,90}?)"
     r"\b(?:DETALLA|DETALLAN|DESCRIBE|DESCRIBEN|REGISTRA|REGISTRAN|CONSIGNA|"
     r"CONSIGNAN|REPORTA|REPORTAN|INDICA|INDICAN|EVIDENCIA|EVIDENCIAN|"
-    r"DEMUESTRA|DEMUESTRAN)\b",
+    r"DEMUESTRA|DEMUESTRAN|RESPALDA|RESPALDAN)\b"
+    # «SEGÚN LA HISTORIA CLÍNICA…», «SEGÚN LA NORMATIVA VIGENTE Y LA
+    # DOCUMENTACIÓN CLÍNICA…»: con artículo, para no tomar el renglón «facturado
+    # según historia clínica» del juego dorado.
+    r"|\b(?:SEG[ÚU]N|COMO\s+CONSTA\s+EN|DE\s+ACUERDO\s+CON)\s+(?:EL|LA|LOS|LAS)\s+"
+    r"(?:[^.;:,<]{1,50}?\s+Y\s+(?:EL|LA|LOS|LAS)\s+)?"
+    rf"(?P<doc_detras>{_DOC_DE_LA_AFIRMACION_CLINICA})",
     re.IGNORECASE,
 )
+# Lo que corta la frase entre el documento y el verbo: el verbo es de otra parte
+# («…UNA NOTA DE EVOLUCIÓN…; 2) NO SE EVIDENCIA…», N18-1 de la batería b938).
+# El numeral solo cuenta detrás de un signo («…: 1) …, 2) …»): «LA HISTORIA
+# CLÍNICA (FOLIO 5) REGISTRA…» es una sola frase.
+_RE_OTRA_PARTE_DE_LA_FRASE = re.compile(
+    r";|\bSIN\s+EMBARGO\b|\bNO\s+OBSTANTE\b|\bPERO\b|[,:]\s*\(?(?:\d{1,2}|[IVX]{1,4})[).]\s",
+    re.IGNORECASE,
+)
+# La negación entre el documento y el verbo («LA HISTORIA CLÍNICA NO REGISTRA…»):
+# MG-03 dice que lo negado no cuenta. La de delante del documento no se mira: en
+# «NO CONSIDERÓ LA NORMATIVA NI LA DOCUMENTACIÓN DE SOPORTE QUE RESPALDA LA
+# PRESTACIÓN» (N15-2) el «NI» niega otro verbo, y la frase sí afirma.
+_RE_NIEGA_EN_EL_HUECO = re.compile(r"\b(?:NO|NI|NUNCA|TAMPOCO)\b", re.IGNORECASE)
+# Lo que se pone como condición: «SI LA HISTORIA CLÍNICA REGISTRA…».
+_RE_CONDICION_DELANTE = re.compile(
+    r"\b(?:SI|EN\s+CASO\s+DE\s+QUE|SIEMPRE\s+QUE|A\s+MENOS\s+QUE)\b", re.IGNORECASE
+)
+# Lo que dice la entidad con un verbo en infinitivo: «LA EPS PODRÁ SOSTENER QUE
+# LA ÚNICA NOTA DE EVOLUCIÓN INDICA…» (N18-2 de b938). Las formas conjugadas las
+# reconoce `few_shot_gold._lo_dice_la_norma_o_la_entidad`.
+_RE_LA_ENTIDAD_PODRA_DECIR = re.compile(
+    r"\b(?:ENTIDAD|EPS|ERP|AUDITOR[ÍI]A|ASEGURADORA|ARL)\b(?:\s+\w+){0,3}?\s+"
+    r"(?:SOSTENER|ALEGAR|AFIRMAR|ARGUMENTAR|SE[ÑN]ALAR|INDICAR|ADUCIR|PLANTEAR|CONSIDERAR"
+    r"|DECIR|OBJETAR|RECLAMAR)\s+QUE\b",
+    re.IGNORECASE,
+)
+
+
+# 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-03 y R-04). En el
+# hueco, otro sujeto con su propio verbo: la norma. «LA DOCUMENTACIÓN DE SOPORTE
+# EXIGIBLE SE RELACIONA EN EL ANEXO 1 DE LA RESOLUCIÓN 1885 DE 2024, QUE INDICA…»
+# (el que indica es el anexo), «…REÚNE TODOS LOS REGISTROS DE LA ATENCIÓN, Y LA
+# LEY 1438 DE 2011, ARTÍCULO 57, ESTABLECE…» (b938 N24-2), «EL REGISTRO CLÍNICO,
+# SEGÚN LA RESOLUCIÓN 1995…, Y LA NORMA INDICA…», «LOS SOPORTES CLÍNICOS
+# EXIGIBLES SON LOS QUE LA RESOLUCIÓN 1885… INDICA». Cuenta cuando la norma abre
+# otra parte de la frase («Y LA LEY…», «QUE LA RESOLUCIÓN…») o el verbo es de una
+# frase que empieza en ella («…DE 2024, QUE INDICA»). En «LA HISTORIA CLÍNICA,
+# CONFORME A LA RESOLUCIÓN 1995, REGISTRA…» la norma va con preposición y el
+# verbo sigue siendo de la historia: esa sí cuenta.
+_LA_NORMA_COMO_SUJETO = (
+    r"(?:NORMA(?:TIVA)?|LEY|RESOLUCI[ÓO]N|DECRETO|CIRCULAR|ANEXO|ART[ÍI]CULO|MANUAL"
+    r"|REGLAMENTO|ACUERDO)"
+)
+_RE_LA_NORMA_EN_EL_HUECO = re.compile(
+    rf"\b(?:Y|E|QUE)\s+(?:EL|LA|LOS|LAS|SU|SUS)\s+{_LA_NORMA_COMO_SUJETO}\b[^.;]*$"
+    rf"|\b{_LA_NORMA_COMO_SUJETO}\b[^.;]*?,?\s*\bQUE\s*$",
+    re.IGNORECASE,
+)
+# «LA DOCUMENTACIÓN DE SOPORTE EXIGIBLE ES LA QUE…», «LOS SOPORTES CLÍNICOS
+# REQUERIDOS SON…»: dice cuáles exige la norma, no qué contiene el del caso.
+# Solo con el verbo que define la lista: «LOS SOPORTES CLÍNICOS REQUERIDOS
+# RESPALDAN LA PRESTACIÓN» sí es el hospital afirmando (MG-02).
+_DOC_GENERICO_DE_LA_LISTA = re.compile(
+    r"^(?:DOCUMENTACI[ÓO]N\s+(?:CL[ÍI]NICA|(?:DE\s+)?SOPORTE)|SOPORTES?\s+CL[ÍI]NICOS?)$",
+    re.IGNORECASE,
+)
+_RE_LO_EXIGIBLE_SE_DEFINE = re.compile(
+    r"^\s*(?:EXIGIBLES?|REQUERID[OA]S?|EXIGID[OA]S?)\b[^.;]*?\b(?:ES|SON|SE\s+RELACIONAN?"
+    r"|SE\s+ENUMERAN?|SE\s+LISTAN?|EST[ÁA]N?\s+(?:EN|RELACIONAD|ENUMERAD|PREVIST|DEFINID"
+    r"|SE[ÑN]ALAD)\w*)\b",
+    re.IGNORECASE,
+)
+
+
+def _no_lo_afirma_el_hospital(texto: str, m: re.Match) -> bool:
+    """¿La coincidencia del freno clínico no es el hospital diciendo qué contiene
+    el documento? (14-10-2026, batería b5dd0fd1, SM-03: las exclusiones que ya
+    tiene `few_shot_gold.donde_afirma_soportes`).
+
+    No cuenta si entre el documento y el verbo la frase se corta, va una
+    negación o va la norma como otro sujeto (R-03), si va como condición, ni si
+    lo dice la entidad o la norma. Sirve para cualquier coincidencia con los
+    grupos `doc`, `hueco` y `doc_detras` (también la de
+    `_familias_afirmadas_sin_respaldo`, R-04)."""
+    hueco = m.group("hueco") or ""
+    if hueco and (
+        _RE_OTRA_PARTE_DE_LA_FRASE.search(hueco)
+        or _RE_NIEGA_EN_EL_HUECO.search(hueco)
+        or _RE_LA_NORMA_EN_EL_HUECO.search(hueco)
+    ):
+        return True
+    doc = m.group("doc") or m.group("doc_detras") or ""
+    if _DOC_GENERICO_DE_LA_LISTA.match(re.sub(r"\s+", " ", doc.strip())):
+        fin = m.end("doc") if m.group("doc") else m.end("doc_detras")
+        if _RE_LO_EXIGIBLE_SE_DEFINE.match(texto[fin : fin + 120]):
+            return True
+    inicio = m.start("doc") if m.group("doc") else m.start()
+    return no_lo_dice_el_hospital(texto, inicio)
+
+
+def no_lo_dice_el_hospital(texto: str, inicio: int) -> bool:
+    """¿Lo que empieza en `inicio` va como condición, o lo dice la entidad o la
+    norma, y no el hospital? Lo de delante, en la misma frase (14-10-2026,
+    batería b5dd0fd1, SM-03). La usa también la batería (`tools/probar_ia.py`,
+    revisión en contra R-09) para no contar lo que el motor no cuenta."""
+    from app.services.few_shot_gold import _lo_dice_la_norma_o_la_entidad
+
+    delante = re.split(r"[.;:](?=\s)", texto[:inicio])[-1]
+    # Desde lo último que vuelve a hablar el hospital («…, SIN EMBARGO, …»).
+    for corte in _RE_OTRA_PARTE_DE_LA_FRASE.finditer(delante):
+        delante = delante[corte.end() :]
+    if _RE_CONDICION_DELANTE.search(delante[-60:]) or _RE_LA_ENTIDAD_PODRA_DECIR.search(delante):
+        return True
+    return _lo_dice_la_norma_o_la_entidad(texto, inicio)
 
 
 # 31-08-2026 — EL GUARDIÁN ERA TODO O NADA, Y ASÍ SE COLABA LO PEOR.
@@ -11108,9 +11597,11 @@ _PAT_AFIRMACION_CLINICA = re.compile(
 # motor de verdad leyó. Cada familia trae las palabras con que ese documento
 # se anuncia a sí mismo en su primera página.
 _FAMILIAS_DOCUMENTALES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    # 14-10-2026 (batería b5dd0fd1, SM-03): el «registro de atención» es la
+    # historia clínica (así la llama la Res. 1995 de 1999).
     (
         "historia clínica",
-        r"HISTORIA\s+CL[ÍI]NICA|HISTORIAL\s+M[ÉE]DICO",
+        r"HISTORIA\s+CL[ÍI]NICA|HISTORIAL\s+M[ÉE]DICO|REGISTROS?\s+DE\s+(?:LA\s+)?ATENCI[ÓO]N",
         (
             "HISTORIA CLINICA",
             "HISTORIA CLÍNICA",
@@ -11195,6 +11686,27 @@ _FAMILIAS_DOCUMENTALES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ),
 )
 
+# 14-10-2026 (batería b5dd0fd1, H08): lo genérico, «SEGÚN LA NORMATIVA VIGENTE Y
+# LA DOCUMENTACIÓN CLÍNICA CORRESPONDIENTE» (N11-2). Cuenta como leído si entre
+# lo que se leyó hay cualquier documento clínico (las huellas de las familias de
+# arriba, sin el RIPS ni el certificado de la aseguradora).
+_FAMILIAS_DOCUMENTALES = _FAMILIAS_DOCUMENTALES + (
+    (
+        "documentación clínica",
+        r"DOCUMENTACI[ÓO]N\s+(?:CL[ÍI]NICA|(?:DE\s+)?SOPORTE)|SOPORTES?\s+CL[ÍI]NICOS?"
+        r"|REGISTROS?\s+(?:CL[ÍI]NICOS?|ASISTENCIAL(?:ES)?)",
+        tuple(
+            dict.fromkeys(
+                huella
+                for nombre, _patron, huellas in _FAMILIAS_DOCUMENTALES
+                if nombre not in ("RIPS", "certificado de agotamiento del SOAT")
+                for huella in huellas
+            )
+        )
+        + ("EVOLUCION", "EVOLUCIÓN"),
+    ),
+)
+
 _VERBOS_DE_LECTURA = (
     r"\b(?:DETALLA|DETALLAN|DESCRIBE|DESCRIBEN|REGISTRA|REGISTRAN|CONSIGNA|"
     r"CONSIGNAN|REPORTA|REPORTAN|INDICA|INDICAN|EVIDENCIA|EVIDENCIAN|"
@@ -11208,9 +11720,12 @@ _VERBOS_DE_LECTURA = (
 # «SEGÚN EL CERTIFICADO…», «COMO CONSTA EN LA HISTORIA CLÍNICA…», «CONFORME
 # A LA EPICRISIS…». Es la misma afirmación con las palabras al revés, y la
 # red no la veía. Vale para todas las familias, no solo para el certificado.
+# 14-10-2026 (batería b5dd0fd1, H08): también con otro nombre delante, en una
+# enumeración: «SEGÚN LA NORMATIVA VIGENTE Y LA DOCUMENTACIÓN CLÍNICA» (N11-2).
 _INTRODUCE_LECTURA = (
     r"\b(?:SEG[ÚU]N|COMO\s+CONSTA\s+EN|CONFORME\s+A|DE\s+ACUERDO\s+CON|"
-    r"TAL\s+COMO\s+(?:LO\s+)?(?:REGISTRA|SE[ÑN]ALA|INDICA))\s+(?:EL|LA|LOS|LAS)?\s*"
+    r"TAL\s+COMO\s+(?:LO\s+)?(?:REGISTRA|SE[ÑN]ALA|INDICA))\s+"
+    r"(?:(?:EL|LA|LOS|LAS)\s+[^.;:,<]{1,50}?\s+Y\s+)?(?:EL|LA|LOS|LAS)?\s*"
 )
 
 
@@ -11263,12 +11778,31 @@ def _familias_afirmadas_sin_respaldo(
     soportes_up = (texto_soportes or "").upper()
     faltan: list[str] = []
     for nombre, patron_doc, huellas in _FAMILIAS_DOCUMENTALES:
-        afirma = re.search(
-            rf"(?:{patron_doc})[^.<]{{0,90}}?{_VERBOS_DE_LECTURA}"
-            rf"|{_INTRODUCE_LECTURA}(?:{patron_doc})",
-            dictamen,
+        afirma = False
+        patron = re.compile(
+            rf"(?P<doc>{patron_doc})(?P<hueco>[^.<]{{0,90}}?){_VERBOS_DE_LECTURA}"
+            rf"|{_INTRODUCE_LECTURA}(?P<doc_detras>{patron_doc})",
             re.IGNORECASE,
         )
+        pos = 0
+        # Desde cada coincidencia apartada, no desde su final (ver
+        # `donde_afirma_hechos_clinicos`).
+        while (m := patron.search(dictamen, pos)) is not None:
+            pos = m.start() + 1
+            # 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-04): los
+            # nombres genéricos que se agregaron ese día («registro de atención»,
+            # «documentación clínica»…) llevan las mismas exclusiones del freno
+            # sin soportes. En b938 N24-2 («…REÚNE TODOS LOS REGISTROS DE LA
+            # ATENCIÓN, Y LA LEY 1438 DE 2011, ARTÍCULO 57, ESTABLECE…») el verbo
+            # es de la ley, y con la factura leída el escrito quedaba NO LISTO.
+            # Los nombres de antes se quedan como estaban.
+            doc = re.sub(r"\s+", " ", (m.group("doc") or m.group("doc_detras") or "").strip())
+            if re.fullmatch(_DOC_CLINICO_GENERICO, doc, re.IGNORECASE) and (
+                _no_lo_afirma_el_hospital(dictamen, m)
+            ):
+                continue
+            afirma = True
+            break
         if not afirma and nombre == "RIPS":
             from app.services.extractor_folios import afirmaciones_del_rips as _del_rips
 
@@ -11296,6 +11830,16 @@ def _afirma_hechos_clinicos_sin_soporte(
     """
     if tiene_soportes or not dictamen:
         return False
+    return donde_afirma_hechos_clinicos(dictamen, texto_glosa) is not None
+
+
+def donde_afirma_hechos_clinicos(dictamen: str, texto_glosa: str = "") -> re.Match | None:
+    """Dónde dice el texto qué contiene un documento clínico (sin mirar si se
+    leyó), o None. Sin la definición legal, sin lo copiado de la glosa y sin lo
+    que no afirma el hospital (14-10-2026, batería b5dd0fd1, SM-03). La usa la
+    batería (`tools/probar_ia.py`) para ver lo mismo que el freno."""
+    if not dictamen:
+        return None
     texto = _sin_la_definicion_legal_del_documento(dictamen)
     if texto_glosa:
         from app.services.extractor_folios import _sin_lo_que_dice_la_glosa
@@ -11304,7 +11848,31 @@ def _afirma_hechos_clinicos_sin_soporte(
             _sin_lo_que_dice_la_glosa(frase, texto_glosa)
             for frase in re.split(r"(?<=[.;])\s+", texto)
         )
-    return bool(_PAT_AFIRMACION_CLINICA.search(texto))
+    # 14-10-2026 (revisión en contra de la batería b5dd0fd1): se busca desde
+    # cada coincidencia apartada, y no desde su final. En «…FALTA LA EPICRISIS,
+    # PERO LA HISTORIA CLÍNICA REGISTRA EL EGRESO…» la primera coincidencia va de
+    # la epicrisis al verbo y se aparta por el «PERO»; la de la historia clínica,
+    # que es el hospital afirmando, quedaba adentro y no se miraba.
+    pos = 0
+    while (m := _PAT_AFIRMACION_CLINICA.search(texto, pos)) is not None:
+        if not _no_lo_afirma_el_hospital(texto, m):
+            return m
+        pos = m.start() + 1
+    return None
+
+
+def pedazo_de_la_afirmacion_clinica(m: re.Match) -> str:
+    """La frase que marcó el freno clínico, para citarla en el pedido del segundo
+    intento (14-10-2026, revisión en contra de la batería b5dd0fd1, R-10): desde
+    un poco antes del documento hasta el verbo, sin pasar de la oración."""
+    texto = m.string
+    ini = max(texto.rfind(".", 0, m.start()), texto.rfind(";", 0, m.start())) + 1
+    ini = max(ini, texto.rfind(" ", 0, max(0, m.start() - 40)) + 1)
+    fin = m.end()
+    pedazo = re.sub(r"\s+", " ", texto[ini:fin]).strip(" ,")
+    if len(pedazo) > 200:
+        pedazo = pedazo[:200].rsplit(" ", 1)[0]
+    return ("…" if ini > 0 else "") + pedazo + "…"
 
 
 # ── La segunda objeción que nadie contestó (PRUEBA 2 DE ESTRÉS, 31-08-2026) ──
@@ -12874,6 +13442,240 @@ def _plan_de_las_eps_a_un_regimen_propio(eps: str, texto_glosa: str, texto: str)
     return (regimen, frase) if frase else ("", "")
 
 
+# 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1; revisión en contra
+# R279-01 y R279-02). Cómo reconoce el freno que el escrito usa el art. 168 de la
+# Ley 100, y cuándo lo nombra sin usarlo.
+#
+# LA CITA. El 168 pegado a la Ley 100, en cualquier orden: «ART. 168 DE LA LEY
+# 100», «ARTÍCULOS 168 Y 177 DE LA LEY 100», «ARTÍCULO 168º», «(ART. 168 LEY
+# 100/1993)», «LA LEY 100 DE 1993, EN SU ARTÍCULO 168», «LEY 100 DE 1993.
+# ARTÍCULO 168:» (la cita partida en dos oraciones). También el «ART. 168» suelto
+# cuando la última norma nombrada antes es la Ley 100 («SU ARTÍCULO 168», «EL ART.
+# 168 DE LA MISMA LEY»), o cuando la oración trae su texto («ATENCIÓN INICIAL DE
+# URGENCIAS», «CONTRATO NI ORDEN PREVIA»). El 168 de otra norma no cuenta («DEL
+# CÓDIGO GENERAL DEL PROCESO», «DEL CPACA»), aunque la oración nombre la Ley 100
+# en otra parte. Antes bastaba con que la oración nombrara la Ley 100.
+_RE_ART_168 = re.compile(
+    r"\bART(?:[ÍI]CULOS?|S?\.)?\s*168(?:\s*[º°])?(?!\d)"
+    r"|\bART(?:[ÍI]CULOS|S\.?)\s*\d{1,3}(?:\s*[º°])?(?:\s*(?:,|\bY\b|\bE\b)\s*\d{1,3}(?:\s*[º°])?)*"
+    r"\s*(?:,|\bY\b|\bE\b)\s*168(?:\s*[º°])?(?!\d)",
+    re.IGNORECASE,
+)
+_LEY_100 = r"LEY\s+100\b(?:\s*(?:DE\s+|/\s*|-\s*)(?:19)?93\b)?"
+_RE_LEY_100_DETRAS = re.compile(
+    r"(?:\s*(?:,|\bY\b|\bE\b)\s*\d{1,3}(?:\s*[º°])?(?!\d))*\s*\)?\s*,?\s*(?:DE\s+)?(?:LA\s+)?"
+    + _LEY_100,
+    re.IGNORECASE,
+)
+_RE_LEY_100_DELANTE = re.compile(
+    r"\b" + _LEY_100 + r"\s*[,.:;]?\s*\(?\s*(?:EN\s+SU\s+|SU\s+|EL\s+)?$", re.IGNORECASE
+)
+_RE_LA_MISMA_LEY_DETRAS = re.compile(
+    r"\s*,?\s*(?:(?:DE\s+)?(?:LA\s+)?(?:MISMA|DICHA|ESA|ESTA|CITADA|REFERIDA|MENCIONADA|"
+    r"PRECITADA)\s+LEY\b|IB[ÍI]DEM\b)",
+    re.IGNORECASE,
+)
+_RE_OTRA_NORMA_DETRAS = re.compile(
+    r"\s*,?\s*(?:DEL?\s+)?(?:LA\s+|EL\s+|LOS\s+)?(?:C[ÓO]DIGO|DECRETO|RESOLUCI[ÓO]N|"
+    r"CONSTITUCI[ÓO]N|CPACA|C\.?\s*G\.?\s*P\b|ESTATUTO|ACUERDO|CIRCULAR|ACTO\s+LEGISLATIVO|"
+    r"LEY\s+(?:ESTATUTARIA\s+)?(?!100\b)\d+)",
+    re.IGNORECASE,
+)
+_RE_NORMA_NOMBRADA = re.compile(
+    r"\bLEY\s+(?:ESTATUTARIA\s+)?(\d+)|\b(?:DECRETO|RESOLUCI[ÓO]N|C[ÓO]DIGO|CIRCULAR|"
+    r"ACUERDO|CONSTITUCI[ÓO]N|CPACA)\b",
+    re.IGNORECASE,
+)
+_RE_TEXTO_DEL_168 = re.compile(
+    r"ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIA|CONTRATO\s+NI\s+ORDEN\s+PREVIA", re.IGNORECASE
+)
+# CUÁNDO LA NOMBRA SIN USARLA. Se mira cada cita, no la oración entera.
+# - Lo que la vuelve fundamento, justo delante («CONFORME AL», «SEGÚN EL», «EN
+#   VIRTUD DEL», «DE ACUERDO CON EL», «CON BASE EN EL», «SIN PERJUICIO DEL»…):
+#   ahí siempre se marca. En «CONFORME AL ART. 168 DE LA LEY 100, NO APLICA LA
+#   EXIGENCIA DE AUTORIZACIÓN» lo que no aplica es la autorización (R279-01).
+_RE_168_FUNDAMENTO_DELANTE = re.compile(
+    r"(?:\bCONFORME\s+(?:AL?|CON)|\bDE\s+CONFORMIDAD\s+CON|\bSEG[ÚU]N|\bEN\s+VIRTUD\s+DEL?"
+    r"|\bDE\s+ACUERDO\s+(?:CON|AL?)|\bCON\s+(?:BASE|FUNDAMENTO|SUSTENTO|APOYO)\s+EN"
+    r"|\bAL\s+TENOR\s+DEL?|\bA\s+LA\s+LUZ\s+DEL?|\bEN\s+APLICACI[ÓO]N\s+DEL?"
+    r"|\bEN\s+LOS\s+T[ÉE]RMINOS\s+DEL?|\bPOR\s+MANDATO\s+DEL?|\bSIN\s+PERJUICIO\s+DEL?"
+    r"|\b(?:AMPARAD|FUNDAD|SUSTENTAD|RESPALDAD)[OA]S?\s+EN"
+    r"|\b(?:COMO|AS[ÍI])\s+LO\s+(?:DISPONE|ESTABLECE|SE[ÑN]ALA|PREV[ÉE]|INDICA|ORDENA|"
+    r"CONSAGRA|EXIGE|MANDA))"
+    r"\s+(?:LO\s+(?:DISPUESTO|ESTABLECIDO|PREVISTO|SE[ÑN]ALADO|ORDENADO|CONSAGRADO)\s+"
+    r"(?:EN|POR)\s+)?(?:(?:EL|LOS|LA|SU)\s+)?\(?\s*$",
+    re.IGNORECASE,
+)
+# - Lo que dice, justo delante, que no se usa: «NO SE INVOCA EL», «NO LE APLICA
+#   EL», «NO ES EL», «SIN QUE LE SEA APLICABLE EL», «EN LUGAR DEL», «Y NO EL»; lo
+#   que se le atribuye a la entidad («LA ENTIDAD SE APOYA EN EL», «LA EPS
+#   INVOCA EL»), y el contraste con el régimen general («A DIFERENCIA DEL
+#   RÉGIMEN GENERAL (ART. 168 LEY 100)») (R279-02).
+_RE_168_NEGADO_DELANTE = re.compile(
+    r"(?:\bNO\s+(?:LE\s+|LES\s+|SE\s+)?(?:APLICAN?|RIGEN?|INVOCA(?:MOS)?|CITA(?:MOS)?|USA|"
+    r"UTILIZA|EMPLEA|ACUDE|RECURRE|FUNDA(?:MENTA)?|DEFIENDE|APOYA|AMPARA|ES|SON|RESULTA|"
+    r"SER[ÍI]A)(?:\s+(?:APLICABLES?|EL\s+FUNDAMENTO))?"
+    r"|\bSIN\s+QUE\s+(?:LE\s+|LES\s+|SE\s+)?(?:SEA\s+APLICABLE|APLIQUE|RIJA|INVOQUE|CITE)"
+    r"|\bNI\s+SE\s+(?:INVOCA|CITA|APLICA)|\bEN\s+(?:LUGAR|VEZ)\s+DEL?|\bY\s+NO|\bNO\s+AS[ÍI]"
+    r"|\bA\s+DIFERENCIA\s+DEL?\s+(?:LO\s+QUE\s+(?:OCURRE|SUCEDE|PASA)\s+EN\s+)?"
+    r"(?:EL\s+|LAS\s+|LOS\s+)?(?:R[ÉE]GIMEN\s+(?:GENERAL|CONTRIBUTIVO|SUBSIDIADO)|SISTEMA\s+"
+    r"GENERAL(?:\s+DE\s+SEGURIDAD\s+SOCIAL(?:\s+EN\s+SALUD)?)?|SGSSS|EPS)\s*,?"
+    r"(?:\s*(?:DONDE|EN\s+EL\s+(?:QUE|CUAL)|REGIDO\s+POR|QUE\s+SE\s+RIGE\s+POR)\b)?"
+    r"|(?:\bLA\s+ENTIDAD|\bLA\s+EPS|\bLA\s+AUDITOR[ÍI]A|\bEL\s+AUDITOR|\bEL\s+PAGADOR|"
+    r"\bLA\s+GLOSA|\bEL\s+FOMAG|\bLA\s+FIDUPREVISORA|\bEL\s+DISPENSARIO|\bLA\s+POLIC[ÍI]A)"
+    r"[^.;]{0,40}?\b(?:INVOC[AÓ]|CIT[AÓ]|MENCION[AÓ]|ALEG[AÓ]|ADUC[EI]|ADUJO|SE\s+APOY[AÓ]|"
+    r"SE\s+FUND(?:AMENT)?[AÓ]|SE\s+AMPAR[AÓ]|SE\s+REMIT[EI]Ó?|ACUD[EI]Ó?|RECURR[EI]Ó?|"
+    r"TRAE\s+A\s+COLACI[ÓO]N))"
+    r"(?:\s+(?:EN|CON|A|AL|POR|EL|LA|LOS|LAS))*\s*\(?\s*$",
+    re.IGNORECASE,
+)
+# - Lo que dice, justo detrás, que el artículo no rige o no se usa: «NO RIGE PARA
+#   EL MAGISTERIO», «NO LE APLICA A ESTE RÉGIMEN», «, QUE NO RIGE», «NO SE
+#   INVOCA», «NO ES EL FUNDAMENTO», «NO LE SEA APLICABLE», «ES INAPLICABLE», «(ART.
+#   168) NO RIGE», «TAMPOCO». Con un inciso en el medio solo si nombra el art. 279
+#   («…, POR EXPRESA EXCLUSIÓN DEL ART. 279, NO RIGE…»); nombrar el art. 279 ya no
+#   basta por sí solo (R279-01). No cuenta si el «NO APLICA» tiene detrás la
+#   autorización («NO APLICA LA EXIGENCIA DE AUTORIZACIÓN») ni si dice que no aplica
+#   solo en parte («NO APLICA DIRECTAMENTE»).
+_RE_168_NEGADO_DETRAS = re.compile(
+    r"\s*\)?\s*,?\s*(?:[^,.;]{0,100}\b279\b[^,.;]{0,60},\s*)?"
+    r"(?:(?:QUE|EL\s+CUAL|LA\s+CUAL)\s+)?"
+    r"(?:(?:TAMBI[ÉE]N|AQU[ÍI]|EN\s+ESTE\s+(?:CASO|R[ÉE]GIMEN)|EN\s+EL\s+MAGISTERIO|"
+    r"PARA\s+ESTE\s+R[ÉE]GIMEN)\s*,?\s*)?"
+    r"(?:NO\s+(?:LE\s+|LES\s+|SE\s+)?(?:APLICAN?|APLIQUEN?|RIGEN?|RIJAN?|INVOCA|CITA|USA|"
+    r"UTILIZA|EMPLEA|OPERA|COBIJA|CUBRE)\b"
+    r"|NO\s+(?:LE\s+|LES\s+)?(?:ES|SON|SEA|SEAN|RESULTA|RESULTAN|SER[ÍI]A)\s+(?:APLICABLES?|"
+    r"OPONIBLES?|(?:EL\s+)?(?:FUNDAMENTO|SUSTENTO|ANCLAJE))\b"
+    r"|NO\s+CONSTITUYE\s+(?:EL\s+)?(?:FUNDAMENTO|SUSTENTO)\b"
+    r"|NO\s+(?:PUEDE|DEBE|PROCEDE|CABE)\s+(?:SER\s+)?(?:INVOCA|CITA|APLICA)\w*"
+    r"|(?:ES|SON|RESULTA|RESULTAN|SER[ÍI]A|DEVIENE)\s+INAPLICABLES?\b"
+    r"|TAMPOCO(?:\s+(?:LE\s+|LES\s+|SE\s+)?(?:APLICAN?|RIGEN?|ES\s+APLICABLE)\b|\s*(?:[.,;)]|$)))"
+    r"(?!\s+(?:LA|EL|LOS|LAS|NINGUNA?|NING[ÚU]N)\s+(?:EXIGENCIA|REQUISITO|AUTORIZACI|ORDEN|"
+    r"TR[ÁA]MITE|CONTRATO|SOLICITUD|PERMISO|APROBACI))"
+    r"(?!\s+(?:DIRECTAMENTE|PLENAMENTE|EN\s+SU\s+TOTALIDAD|DE\s+(?:MANERA|FORMA)\s+"
+    r"(?:DIRECTA|PLENA|EXCLUSIVA)|EN\s+FORMA\s+DIRECTA|S[ÓO]LO|[ÚU]NICAMENTE|EXCLUSIVAMENTE))",
+    re.IGNORECASE,
+)
+# - Y aunque lo niegue, si en la misma oración lo aplica por analogía o por su
+#   principio, se marca.
+_RE_168_LO_USA_DE_TODOS_MODOS = re.compile(
+    r"ANALOG|POR\s+EXTENSI[ÓO]N|ORIENTADOR|POR\s+REMISI[ÓO]N|SU\s+ESP[ÍI]RITU|SU\s+PRINCIPIO|"
+    r"MISMO\s+PRINCIPIO|MISMA\s+REGLA",
+    re.IGNORECASE,
+)
+
+
+def _oracion_que_usa_el_168(texto: str) -> str:
+    """La primera oración de `texto` que usa el art. 168 de la Ley 100, o "".
+
+    14-10-2026 (decisión de Yesid, H09; revisión en contra R279-01 y R279-02).
+    Usarlo es citarlo como fundamento, o como apoyo («SIN PERJUICIO DEL…»); no lo
+    es decir que no rige o no se invoca en el régimen, atribuírselo a la entidad
+    o contrastarlo con el régimen general. Ver los patrones de arriba.
+    """
+    from app.services.dictamen_postprocesor import partir_en_oraciones
+
+    # Dónde empieza y termina cada oración (partidas como en el resto del motor).
+    tramos: list[tuple[int, int]] = []
+    pos = 0
+    for o in partir_en_oraciones(texto):
+        i = texto.find(o, pos)
+        i = pos if i < 0 else i
+        tramos.append((i, i + len(o)))
+        pos = i + len(o)
+
+    def _oracion_de(p: int) -> tuple[int, int]:
+        for a, b in tramos:
+            if a <= p < b:
+                return a, b
+        return 0, len(texto)
+
+    for m in _RE_ART_168.finditer(texto):
+        ini, fin = m.start(), m.end()
+        o_ini, o_fin = _oracion_de(ini)
+        detras = _RE_LEY_100_DETRAS.match(texto, fin)
+        ventana = texto[max(0, ini - 60) : ini]
+        delante = _RE_LEY_100_DELANTE.search(ventana)
+        if detras:
+            fin = detras.end()
+        elif _RE_OTRA_NORMA_DETRAS.match(texto, fin):
+            continue  # «…LEY 100 DE 1993. EL ARTÍCULO 168 DEL CÓDIGO…»: es de otra norma
+        elif delante:
+            ini -= len(ventana) - delante.start()
+        else:
+            normas = list(_RE_NORMA_NOMBRADA.finditer(texto[max(0, ini - 400) : ini]))
+            de_la_100 = bool(normas) and normas[-1].group(1) == "100"
+            misma = _RE_LA_MISMA_LEY_DETRAS.match(texto, fin)
+            if misma and de_la_100:
+                fin = misma.end()
+            elif not de_la_100 and not _RE_TEXTO_DEL_168.search(texto[o_ini:o_fin]):
+                continue
+        o_ini = _oracion_de(ini)[0]
+        antes, resto = texto[o_ini:ini], texto[fin:o_fin]
+        if not _RE_168_FUNDAMENTO_DELANTE.search(antes):
+            negado = _RE_168_NEGADO_DELANTE.search(antes) or _RE_168_NEGADO_DETRAS.match(resto)
+            if negado and not _RE_168_LO_USA_DE_TODOS_MODOS.search(resto):
+                continue
+        oracion = texto[o_ini:o_fin].strip()
+        # Una oración larga se muestra desde un poco antes de la cita, para que el
+        # aviso (que recorta en 260 letras) deje ver el art. 168.
+        if len(oracion) > 260 and m.start() - o_ini > 100:
+            oracion = "…" + texto[m.start() - 100 : o_fin].strip()
+        return oracion
+    return ""
+
+
+def _el_168_a_un_regimen_del_279(eps: str, texto_glosa: str, texto: str) -> tuple[str, str]:
+    """(régimen del art. 279 del pagador, primera oración de `texto` que usa el art.
+    168 de la Ley 100), o ("", "") si no hay nada que marcar.
+
+    14-10-2026, decisión de Yesid (H09): «Art. 14 de la Ley 1751 — La Ley
+    Estatutaria 1751 rige para todos: su art. 14 dice que la urgencia no requiere
+    autorización. El art. 168 de la Ley 100 deja de citarse en FOMAG y en los
+    demás regímenes del art. 279.» El prompt ya no se lo ofrece a la IA en el
+    caso concreto (`glosa_ia_prompts.el_art_168_viene_al_caso` con el régimen), y
+    los textos comunes del system prompt dicen que en esos regímenes no se cita.
+    Si la IA lo cita de todos modos, es la misma prueba para el segundo intento,
+    la guarda de la autocrítica y el freno del final, como
+    `_plan_de_las_eps_a_un_regimen_propio`. No reescribe nada. El PPL y las ARL no
+    son del art. 279: no entran. Qué cuenta como usarlo lo dice
+    `_oracion_que_usa_el_168` (revisión en contra del 14-10, R279-01 y R279-02).
+    """
+    regimen = regimen_del_art_279(eps or "", texto_glosa or "")
+    if not regimen or not texto:
+        return "", ""
+    oracion = _oracion_que_usa_el_168(texto)
+    return (regimen, oracion) if oracion else ("", "")
+
+
+def _lo_que_incluye_el_plan_sin_su_texto(eps: str, texto_glosa: str, texto: str) -> tuple[str, str]:
+    """(régimen del pagador, primera oración de `texto` que afirma qué incluye el
+    plan de servicios de sanidad), o ("", "") si no hay nada que marcar.
+
+    14-10-2026 (batería b5dd0fd1, N10-A). Decisión de Yesid del 14-10: «Quitarlo y
+    no afirmar — Se quita "(cobertura integral)" y el escrito no afirma qué incluye
+    el plan de la Policía mientras no tengamos su texto. Se defiende con la norma
+    del régimen y la carga de la entidad de probar la exclusión.» Solo con un
+    pagador de la Policía: para el Dispensario, que tiene el mismo plan, Yesid no
+    lo ha decidido (revisión en contra del 14-10, PP-4; ver
+    `glosa_ia_prompts._CLAVES_DEL_PLAN_SIN_SU_TEXTO`). Una sola prueba para el
+    segundo intento, la guarda de la autocrítica y el freno del final, como
+    `_plan_de_las_eps_a_un_regimen_propio`. No reescribe nada: si la IA insiste, el
+    escrito queda NO LISTO.
+    """
+    from app.services.glosa_ia_prompts import (
+        es_regimen_del_plan_sin_su_texto,
+        frase_que_afirma_lo_que_incluye_el_plan,
+        regimen_propio,
+    )
+
+    regimen = regimen_propio(eps or "", texto_glosa or "")
+    if not es_regimen_del_plan_sin_su_texto(regimen):
+        return "", ""
+    frase = frase_que_afirma_lo_que_incluye_el_plan(texto or "", texto_glosa or "")
+    return (regimen, frase) if frase else ("", "")
+
+
 # 09-10-2026 (batería 71cab92a, C03): dos puntos de la calificación que la
 # autocrítica no le pide a la IA en la respuesta inicial; siguen contando en la
 # calificación. La invitación a conciliar contradice la REGLA DURA del prompt
@@ -12911,6 +13713,38 @@ def _trae_el_valor(texto: str, valor) -> bool:
     return False
 
 
+def _datos_para_la_autocritica(texto_glosa: str, sin_soportes: bool) -> str:
+    """Los renglones de datos que la autocrítica necesita para no deshacer lo que
+    el caso no permite decir (14-10-2026, batería b5dd0fd1, SM-02).
+
+    La autocrítica es una llamada corta que solo recibe el puntaje, los defectos
+    y el dictamen. No sabía que el caso no tiene soportes ni que la entidad cita
+    un artículo que no existe, y su reescritura de N15-2 afirmó «EL REGISTRO DE
+    ATENCIÓN INDICA…». Son los mismos datos que ya recibe la primera llamada
+    (aviso de expediente y `citation_verifier.articulos_que_no_existen`)."""
+    lineas: list[str] = []
+    if sin_soportes:
+        lineas.append(
+            "No tienes ningún soporte de este caso a la vista: no digas qué contiene un "
+            "documento (historia clínica, epicrisis, registro de atención, notas, RIPS) ni "
+            "que un documento respalda, consta u obra; si hace falta, ofrécelo."
+        )
+    try:
+        from app.services.citation_verifier import articulos_que_no_existen
+
+        for a in articulos_que_no_existen(texto_glosa or ""):
+            de = "del" if a["norma"].startswith(("DECRETO", "ACUERDO")) else "de la"
+            lineas.append(
+                "DATO VERIFICADO POR EL MOTOR (texto oficial de la Secretaría del Senado): "
+                f"la entidad cita el ARTÍCULO {a['articulo']} {de} {a['norma']}, que NO "
+                f"EXISTE: esa norma termina en el artículo {a['ultimo']}. Si el dictamen lo "
+                "dice, consérvalo."
+            )
+    except Exception as e:  # noqa: BLE001 — sin el dato, el pedido de siempre
+        logger.debug(f"[AUTO-CRITICA] artículos inexistentes no calculados: {e}")
+    return "".join(f"\n- {linea}" for linea in lineas)
+
+
 def _avisos_de_descarte_de_la_reescritura(
     antes: str,
     despues: str,
@@ -12921,6 +13755,12 @@ def _avisos_de_descarte_de_la_reescritura(
     user_prompt: str,
     valor: str,
     cups: str,
+    system_prompt: str = "",
+    sin_soportes: bool = False,
+    hechos_sin_hc: Optional[list[str]] = None,
+    glosa_sin_hc: str = "",
+    codigos_sin_hc: Optional[list[str]] = None,
+    ficha_contrato=None,
 ) -> list[str]:
     """Por qué la reescritura de la autocrítica no reemplaza el escrito anterior.
 
@@ -12937,10 +13777,57 @@ def _avisos_de_descarte_de_la_reescritura(
     conservó, seis tenían la cifra y el CUPS cambiados por frases neutras. Una
     norma se da por conservada si su número sigue en la reescritura, con
     cualquier formato.
+    14-10-2026 (batería b5dd0fd1, SM-02): sin soportes, tampoco se queda la
+    reescritura que afirma un soporte o lo que dice un documento, si el escrito
+    anterior no lo hacía (las pruebas de los frenos del final).
+    14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B): tampoco la que niega
+    el hecho que afirma la entidad y que solo prueba la historia clínica
+    (`hechos_sin_hc`), si el escrito anterior no lo negaba. En N11-1 la
+    autocrítica reescribió el escrito. Revisión en contra del 14-10 (R-01): con la
+    parte de la glosa y la causal del código principal (`glosa_sin_hc`,
+    `codigos_sin_hc`), como el segundo intento.
+    14-10-2026 (decisión de Yesid del 14-10, H07): sin la fecha del servicio
+    (`ficha_contrato`, la del recuadro), tampoco se queda la que afirma la
+    vigencia o la tarifa del contrato si el escrito anterior no lo hacía. N15-2
+    pasó por la autocrítica; el segundo intento limpio no se pierde por ella.
     """
     from app.services.normativa import extraer_citas
 
     avisos: list[str] = []
+    if hechos_sin_hc:
+        _glosa_hc = glosa_sin_hc or texto_glosa
+        if _hecho_sin_hc.donde_niega_el_hecho(
+            despues or "", hechos_sin_hc, _glosa_hc, codigos_sin_hc
+        ) and not _hecho_sin_hc.donde_niega_el_hecho(
+            antes or "", hechos_sin_hc, _glosa_hc, codigos_sin_hc
+        ):
+            avisos.append(
+                "[AUTO-CRITICA] el refinamiento niega el hecho que afirma la entidad sin la "
+                "historia clínica: se queda el escrito anterior"
+            )
+    from app.services.contrato_sin_fecha import afirmaciones_del_contrato, es_ficha_sin_fecha
+
+    if es_ficha_sin_fecha(ficha_contrato) and (
+        afirmaciones_del_contrato(despues, eps=eps)
+        and not afirmaciones_del_contrato(antes, eps=eps)
+    ):
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento afirma la vigencia o la tarifa del contrato "
+            "sin la fecha del servicio: se queda el escrito anterior"
+        )
+    if sin_soportes:
+        from app.services.few_shot_gold import afirma_soportes
+
+        def _afirma(texto: str) -> bool:
+            return afirma_soportes(texto) or (
+                donde_afirma_hechos_clinicos(texto or "", texto_glosa) is not None
+            )
+
+        if _afirma(despues) and not _afirma(antes):
+            avisos.append(
+                "[AUTO-CRITICA] el refinamiento afirma soportes o lo que dice un documento "
+                "que no se recibió: se queda el escrito anterior"
+            )
     graves_antes, graves_despues = (
         _cuantas_citas_graves(t, eps=eps, evidencia=evidencia, user_prompt=user_prompt)
         for t in (antes, despues)
@@ -12955,6 +13842,24 @@ def _avisos_de_descarte_de_la_reescritura(
         avisos.append(
             "[AUTO-CRITICA] el refinamiento metió el plan de las EPS a un régimen propio "
             f"({regimen}): se queda el escrito anterior"
+        )
+    # 14-10-2026 (decisión de Yesid, H09): ni el art. 168 de la Ley 100 a un
+    # régimen del art. 279, si el escrito anterior no lo citaba.
+    regimen_279, frase_168 = _el_168_a_un_regimen_del_279(eps, texto_glosa, despues)
+    if frase_168 and not _el_168_a_un_regimen_del_279(eps, texto_glosa, antes)[1]:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento le citó el art. 168 de la Ley 100 a un régimen "
+            f"del art. 279 ({regimen_279}): se queda el escrito anterior"
+        )
+    # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del 14-10): tampoco se
+    # queda la reescritura que dice qué incluye el plan de sanidad, si el escrito
+    # anterior no lo decía. «metió», para que la batería lo cuente como los demás
+    # descartes (`tools/probar_ia.py`, AVISOS_DEL_REINTENTO).
+    regimen, frase = _lo_que_incluye_el_plan_sin_su_texto(eps, texto_glosa, despues)
+    if frase and not _lo_que_incluye_el_plan_sin_su_texto(eps, texto_glosa, antes)[1]:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento metió lo que incluye el plan de sanidad "
+            f"({regimen}), cuyo texto no tiene el motor: se queda el escrito anterior"
         )
     quitadas = [
         c
@@ -12976,7 +13881,95 @@ def _avisos_de_descarte_de_la_reescritura(
         avisos.append(
             f"[AUTO-CRITICA] el refinamiento quitó el CUPS {cups}: se queda el escrito anterior"
         )
+    # 14-10-2026 (revisión en contra, R-H04-a): lo que el motor le dio a la IA
+    # también está en el system prompt («Art. 8 de la Ley 1751/2015» en CL, «Art.
+    # 14 Ley 1751/2015» en la base). Solo para esta cuenta: las citas graves se
+    # siguen midiendo con el user prompt, como antes.
+    nuevos = _articulos_que_metio_sin_texto(
+        antes, despues, f"{user_prompt or ''}\n{system_prompt or ''}"
+    )
+    if nuevos:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento les puso a las normas artículos que el escrito "
+            f"no traía y que el motor no le dio ({', '.join(nuevos)}): se queda el escrito "
+            "anterior"
+        )
     return avisos
+
+
+def _articulos_que_metio_sin_texto(antes: str, despues: str, prompt: str) -> list[str]:
+    """Los artículos que la reescritura agrega sin que nadie se los haya dado.
+
+    14-10-2026 (batería b5dd0fd1, H04). La autocrítica recibe el encabezado de
+    Groq, que pedía «su numero exacto (Art. X Ley YYYY/AAAA)», y le ponía
+    artículo a una norma que el escrito citaba sin él: «LEY 1562 DE 2012,
+    ARTÍCULO 12, QUE REAFIRMA EL DERECHO A LA ATENCIÓN INTEGRAL» (el 12 es el
+    del Fondo de Riesgos Laborales). Cuenta solo los que no estaban en el escrito
+    anterior ni en el prompt del caso, y de cuyo texto el motor no tiene nada
+    con qué compararlo: los demás los revisa el revisor de citas. Es un
+    descarte de la reescritura, no reescribe nada.
+
+    `prompt` es todo lo que el motor le dio a la IA: el user y el system
+    (revisión en contra del 14-10, R-H04-a). Ahí los artículos también vienen en
+    lista detrás de la norma («Ley 1751/2015 (Estatutaria en Salud): Art. 6,
+    Art. 8…», «Ley 1751/2015 Art. 6 y 8»), y cuentan todos (`_articulos_en_lista`).
+    """
+    try:
+        from app.services.citation_verifier import (
+            _citas_de_articulo,
+            _llave_de_la_cita,
+            _texto_real_del_articulo,
+        )
+        from app.services.normativa_completa import _TODAS_LAS_NORMAS
+    except Exception:  # noqa: BLE001 — sin el revisor, como antes
+        return []
+
+    def _llaves(texto: str) -> set:
+        return {_llave_de_la_cita(*c) for c in _citas_de_articulo(texto or "") if all(c[1:])}
+
+    ya = _llaves(antes) | _llaves(prompt) | _articulos_en_lista(prompt, _llave_de_la_cita)
+    nuevos: list[str] = []
+    for art, tipo, num, anio in _citas_de_articulo(despues or ""):
+        if not (tipo and num and anio) or _llave_de_la_cita(art, tipo, num, anio) in ya:
+            continue
+        if _texto_real_del_articulo(tipo, num, anio, art, _TODAS_LAS_NORMAS) is not None:
+            continue
+        cita = f"Art. {art} {str(tipo).upper()} {num}/{anio}"
+        if cita not in nuevos:
+            nuevos.append(cita)
+    return nuevos
+
+
+# Una norma con su número y año, y detrás, en el mismo renglón, sus artículos.
+_NORMA_CON_ANIO = re.compile(
+    r"\b(LEY|DECRETO|RESOLUCI[ÓO]N|RES\.|CIRCULAR|ACUERDO)\s+(?:N[oº°.]?\s*)?(\d{1,5})"
+    r"\s*(?:/|\s+DE\s+)\s*(\d{4})",
+    re.IGNORECASE,
+)
+_ARTICULOS_EN_LISTA = re.compile(
+    r"\bART(?:[ÍI]CULOS?|S?\.)\s*(\d{1,4})\b(?!\.\d)"
+    r"((?:\s*(?:,|\bY\b)\s*\d{1,4}\b(?!\.\d))*)",
+    re.IGNORECASE,
+)
+
+
+def _articulos_en_lista(texto: str, llave) -> set:
+    """Llaves de los artículos que el texto da en lista detrás de su norma.
+
+    «Ley 1751/2015 (Estatutaria en Salud): Art. 6, Art. 8 (continuidad)…» o
+    «(Ley 1751/2015 Art. 6 y 8)»: cada artículo, hasta la siguiente norma del
+    renglón. Solo para saber qué le dio el motor a la IA (R-H04-a, 14-10-2026).
+    """
+    llaves: set = set()
+    for renglon in (texto or "").splitlines():
+        normas = list(_NORMA_CON_ANIO.finditer(renglon))
+        for i, m in enumerate(normas):
+            hasta = normas[i + 1].start() if i + 1 < len(normas) else len(renglon)
+            tipo = "RESOLUCION" if m.group(1).upper() == "RES." else m.group(1)
+            for a in _ARTICULOS_EN_LISTA.finditer(renglon[m.end() : hasta]):
+                for num in [a.group(1), *re.findall(r"\d{1,4}", a.group(2) or "")]:
+                    llaves.add(llave(num, tipo, m.group(2), m.group(3)))
+    return llaves
 
 
 def _es_falta_de_cuota(e: BaseException) -> bool:
@@ -13138,6 +14131,9 @@ class GlosaService:
             if few_shots is None:
                 few_shots = []
             few_shots = list(few_shots) + [hint_gestor]
+        # 14-10-2026 (batería b5dd0fd1, R-02): si el segundo intento pidió el valor
+        # objetado. Lo lee el aviso de la cifra del final; el texto fijo no lo pide.
+        _pidio_la_cifra = False
         texto_base = str(data.tabla_excel).strip().upper()
         # Caso K (02-09-2026): texto basura. Antes de extraer código, CUPS y
         # valor, se limpian los separadores basura (&&& /// _ ::: $$$) que
@@ -13154,6 +14150,25 @@ class GlosaService:
         # 28-09-2026 — el mapa que armó Groq con el texto no es evidencia de
         # folios: un folio que Groq se inventara no puede servir de respaldo.
         _evidencia_leida = sin_mapa_con_texto((contexto_pdf or "") + "\n" + texto_base)
+
+        # 14-10-2026 — EL ÍNDICE DE SOPORTES, CALIENTE ANTES DE PREGUNTARLE.
+        # Más abajo se le pregunta al índice del servidor de radicación cinco o
+        # seis veces, con funciones normales. Si estaba frío (más de 6 h sin
+        # recorrer, casi todo el día), la primera pregunta lo reconstruía en el
+        # único hilo del motor: minutos sin contestarle a nadie y el
+        # autodespliegue reiniciándolo por «muerto». Se calienta aquí, en un
+        # hilo aparte, y se espera: las preguntas de abajo ven los mismos
+        # soportes de siempre. Sin factura nadie le pregunta y no se recorre.
+        # Va antes de escribir en `self`, por lo que explica la nota de abajo.
+        # Un cambio que trae (revisión del 14-10): la fecha del RIPS de abajo
+        # usa `auto_rebuild=False` y antes leía el índice viejo; ahora lo lee
+        # al día, y un RIPS radicado después del último recorrido sí fija la
+        # fecha del servicio (contrato, tarifa, vigencia de las normas), igual
+        # que ya lo veían los soportes del escrito.
+        if str(getattr(data, "numero_factura", "") or "").strip():
+            from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
+
+            await indice_caliente_sin_congelar()
 
         # 25-09-2026 — LA FECHA DEL SERVICIO, UNA SOLA VEZ POR ANÁLISIS: la del
         # formulario o, sin ella, la de ingreso del RIPS del expediente. Con
@@ -13214,6 +14229,32 @@ class GlosaService:
             except Exception as _e_fa:  # noqa: BLE001 - sin RIPS la fecha no se sabe
                 logger.debug(f"[FACTURA-DE-COMPRA] RIPS no leído: {_e_fa}")
 
+        # 14-10-2026 (batería b5dd0fd1, L01 y L04): el año del servicio para el
+        # plan de beneficios, el de la primera atención del RIPS (la radicación
+        # es posterior y no lo prueba: «según el año del servicio», Yesid
+        # 05-10). Se lee aquí, antes de escribir en `self` (ver arriba), porque
+        # ahora lo usan también los ejemplos del system prompt y el agente
+        # jurídico, que se arman antes que las plantillas del banco. Antes se
+        # leía más abajo, ya armado el system prompt, y el ejemplo seguía
+        # nombrando las dos normas con el año probado.
+        _primera_del_rips = (
+            getattr(_rips_servicio, "primera_fecha", None)
+            if _rips_servicio is not None
+            else locals().get("_primera_soat")
+        )
+        _rips_del_plan_leido = False
+        if (
+            _primera_del_rips is None
+            and _rips_servicio is None
+            and any(str(c)[:2].upper() in ("CO", "CL") for c in codigos_de_glosa(texto_base))
+        ):
+            _rips_del_plan_leido = True
+            try:
+                _primera_del_rips = await asyncio.to_thread(_primera_fecha_del_rips, data)
+            except Exception as _e_pr:  # noqa: BLE001 — sin RIPS, las dos normas
+                logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_pr}")
+        _anio_del_plan = getattr(_primera_del_rips, "year", None)
+
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
         # glosa (caso real: dropdown="DISPENSARIO MEDICO" militar pero la
@@ -13271,6 +14312,23 @@ class GlosaService:
                         f"[FEW-SHOT] régimen propio: {_antes_fs - len(few_shots)} ejemplo(s) "
                         "del plan de beneficios de las EPS no se usan"
                     )
+                # 14-10-2026 (decisión de Yesid, H09): en un régimen del art. 279 de
+                # la Ley 100, tampoco los que citan su art. 168: el freno dejaría
+                # el escrito NO LISTO. La pista del gestor se queda.
+                if regimen_del_art_279(
+                    str(data.eps or ""), texto_base, fecha_hecho=_fecha_servicio
+                ):
+                    _antes_fs = len(few_shots)
+                    few_shots = [
+                        f
+                        for f in few_shots
+                        if (hint_gestor and f == hint_gestor) or not _CITA_EL_168.search(f)
+                    ]
+                    if len(few_shots) != _antes_fs:
+                        logger.info(
+                            f"[FEW-SHOT] régimen del art. 279: {_antes_fs - len(few_shots)} "
+                            "ejemplo(s) que citan el art. 168 de la Ley 100 no se usan"
+                        )
 
         # Mejora #3: flag de salida estructurada, leído una vez. Gobierna
         # tanto la inyección al prompt (abajo) como el parseo/validación
@@ -13383,6 +14441,16 @@ class GlosaService:
                     _texto_del_cups = tramo_del_principal
             except Exception as _e_tc:
                 logger.debug(f"[CUPS-TRAMO] no aplicado: {_e_tc}")
+
+        # 14-10-2026 (batería b5dd0fd1, N06-C): si lo facturado y lo reconocido son
+        # de una unidad, y de cuántas es lo objetado (`_con_las_unidades`). Lo leen
+        # igual la cuenta del motor, el BLOQUE 1 y el BLOQUE EXTRA.
+        try:
+            info_tarifa = _con_las_unidades(
+                info_tarifa, tramo_del_principal or texto_base, valor_raw
+            )
+        except Exception as _e_un:  # noqa: BLE001 — sin el dato, como antes
+            logger.debug(f"[UNIDADES] no aplicado: {_e_un}")
 
         # 06-10-2026 (HUS0000468334, GL-4373) — SIN GLOSA NO HAY DICTAMEN. Ver
         # `concepto_sin_glosa`: no se llama a la IA y no se guarda nada.
@@ -14165,6 +15233,25 @@ class GlosaService:
                     )
                 except Exception as _e_ra:
                     logger.debug(f"[COBRO-DOBLE/CANTIDADES] regla no calculada: {_e_ra}")
+            # 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08 y
+            # N09-B): «Como el cobro doble — No niega el hecho: ofrece la historia
+            # clínica y discute la consecuencia». En las mismas condiciones de la
+            # regla de arriba, y solo sin la historia clínica a la vista.
+            # 14-10-2026 (revisión en contra, R-04): «a la vista» lo decide lo que
+            # se leyó, en texto o en PDF directo: con solo la factura o el RIPS, la
+            # regla vale (`historia_a_la_vista`).
+            _hechos_sin_hc: list[str] = []
+            if (
+                modo_resp == "defender"
+                and not _parcial
+                and not _hecho_sin_hc.historia_a_la_vista(contexto_pdf, pdfs_raw_para_multimodal)
+            ):
+                try:
+                    _hechos_sin_hc = _hecho_sin_hc.hechos_del_caso(
+                        texto_ia or "", [str(codigo_det or "")], str(data.eps or "")
+                    )
+                except Exception as _e_hc:
+                    logger.debug(f"[HECHO-SIN-HC] hechos no leídos: {_e_hc}")
             _documento_precisado = ""
             try:
                 from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
@@ -14246,6 +15333,8 @@ class GlosaService:
                         texto_ia,
                         hay_soportes_adjuntos=bool((contexto_pdf or "").strip()),
                         documento_que_precisa=_documento_precisado,
+                        # 14-10-2026 (batería b5dd0fd1, H05): y lo que nombra la causal.
+                        codigo_glosa=str(codigo_det or ""),
                     )
                     if ctx_anexo:
                         system_prompt += (
@@ -14295,6 +15384,35 @@ class GlosaService:
                 )
             elif es_asegura_soat:
                 nombre_real = _extraer_nombre_entidad_real(texto_base) or str(data.eps)
+                # 14-10-2026 (batería b5dd0fd1, H16). A POSITIVA (CO0701, cobertura)
+                # este aviso le ordenaba «argumentar que NO HAY CONTRATO PACTADO, por
+                # lo que rige SOAT PLENO», y el motor tiene el contrato 525 (SOAT
+                # −15 %); el BLOQUE 1 del mismo prompt decía «NO APLICA A ESTA
+                # CAUSAL». Lo mismo con HDI y Seguros Mundial (SOAT UVB −3 %) y con
+                # un contrato que existe pero no cubría la fecha («NO NIEGUES EL
+                # CONTRATO»). Si la IA obedecía, el freno de la ficha la dejaba NO
+                # LISTO. Los puntos del «sin contrato» (1, 2 y 4) van solo cuando la
+                # causal toca el contrato y la entidad de verdad no tiene uno: con
+                # pacto vigente, con uno que no regía ese día, sin la fecha del
+                # servicio (`get_contrato` lo da vencido o indeterminado) o en otra
+                # causal, no. Es la regla del freno y del BLOQUE 1 (MG-06).
+                try:
+                    from app.services.glosa_ia_prompts import (
+                        _contrato_que_no_regia as _no_regia_ase,
+                        get_contrato as _get_ctr_ase,
+                        la_causal_toca_el_contrato as _toca_ase,
+                    )
+
+                    _ficha_ase = _get_ctr_ase(str(data.eps or ""), _fecha_servicio)
+                    _sin_contrato_de_verdad = bool(
+                        _toca_ase(codigo_det, texto_ia or texto_base)
+                        and not _ficha_ase.get("_vigencia_vencida")
+                        and not _ficha_ase.get("_tarifa_indeterminada")
+                        and not _hay_tarifa_pactada_de_verdad(_ficha_ase)
+                        and _no_regia_ase(str(data.eps or ""), _fecha_servicio) is None
+                    )
+                except Exception:  # noqa: BLE001 — sin la ficha, el aviso de siempre
+                    _sin_contrato_de_verdad = True
                 # Una ARL no es una aseguradora SOAT: este aviso las mete en
                 # la misma bolsa y le ordenaba citar el Art. 177 de la Ley
                 # 100 — justo la norma que el bloque ARL prohíbe. El prompt
@@ -14311,25 +15429,57 @@ class GlosaService:
                     if _es_arl_caso
                     else "3. Citar Art. 177 Ley 100/1993 (deber de reconocimiento).\n"
                 )
-                hint_aseguradora = (
-                    "\n\n═══════════════════════════════════════════════════════\n"
-                    "⚠ ALERTA CRÍTICA: ASEGURADORA SOAT / ARL / PÓLIZA SIN CONTRATO\n"
-                    f"Entidad detectada: {nombre_real}\n"
-                    "═══════════════════════════════════════════════════════\n"
-                    "Esta entidad paga bajo MANUAL TARIFARIO SOAT VIGENTE. DEBES:\n"
-                    "1. Citar EXPLÍCITAMENTE la Resolución 054 de 2026 (vigente,\n"
-                    "   tarifas SOAT 2026) y el Decreto 2423 de 1996 (manual base).\n"
-                    "2. Argumentar que NO HAY CONTRATO PACTADO, por lo que rige\n"
-                    "   SOAT PLENO y no es admisible descontar UVB/UVT sin soporte.\n"
-                    f"{_punto_3}"
-                    "4. NO aceptar descuentos unilaterales — Art. 871 C.Comercio\n"
-                    "   exige consentimiento mutuo para modificar tarifas.\n"
-                    "5. Para régimen especial FF.MM./Policía: Decreto 1795/2000.\n"
+                _punto_5 = (
+                    "Para régimen especial FF.MM./Policía: Decreto 1795/2000.\n"
                     "   Para FOMAG/PPL: Decreto 1398/2020.\n"
-                    "6. Usar el nombre EXACTO de la entidad en la respuesta\n"
-                    f'   ("{nombre_real}"), no genéricos como "LA ENTIDAD PAGADORA".\n'
-                    "═══════════════════════════════════════════════════════"
                 )
+                _punto_6 = (
+                    "Usar el nombre EXACTO de la entidad en la respuesta\n"
+                    f'   ("{nombre_real}"), no genéricos como "LA ENTIDAD PAGADORA".\n'
+                )
+                if _sin_contrato_de_verdad:
+                    hint_aseguradora = (
+                        "\n\n═══════════════════════════════════════════════════════\n"
+                        "⚠ ALERTA CRÍTICA: ASEGURADORA SOAT / ARL / PÓLIZA SIN CONTRATO\n"
+                        f"Entidad detectada: {nombre_real}\n"
+                        "═══════════════════════════════════════════════════════\n"
+                        "Esta entidad paga bajo MANUAL TARIFARIO SOAT VIGENTE. DEBES:\n"
+                        "1. Citar EXPLÍCITAMENTE la Resolución 054 de 2026 (vigente,\n"
+                        "   tarifas SOAT 2026) y el Decreto 2423 de 1996 (manual base).\n"
+                        "2. Argumentar que NO HAY CONTRATO PACTADO, por lo que rige\n"
+                        "   SOAT PLENO y no es admisible descontar UVB/UVT sin soporte.\n"
+                        f"{_punto_3}"
+                        "4. NO aceptar descuentos unilaterales — Art. 871 C.Comercio\n"
+                        "   exige consentimiento mutuo para modificar tarifas.\n"
+                        f"5. {_punto_5}"
+                        f"6. {_punto_6}"
+                        "═══════════════════════════════════════════════════════"
+                    )
+                else:
+                    # 14-10-2026 (R-08 de la revisión en contra). Con contrato, la
+                    # orden de citar el art. 177 solo va si la red del art. 177
+                    # (`_neutralizar_art_177_relleno`) no lo borra del escrito: en
+                    # una glosa de tarifa lo borra, y quedaba como única orden
+                    # algo que el motor quita. Y los puntos van numerados desde 1
+                    # (antes «3, 5, 6»). A la ARL su marco de riesgos laborales
+                    # le llega siempre.
+                    _sonda_177 = "CONFORME AL ARTÍCULO 177 DE LA LEY 100 DE 1993."
+                    _el_177_se_queda = (
+                        _neutralizar_art_177_relleno(_sonda_177, texto_base, codigo_det)
+                        == _sonda_177
+                    )
+                    _puntos_con = (
+                        [_punto_3.split(". ", 1)[1]] if (_es_arl_caso or _el_177_se_queda) else []
+                    ) + [_punto_5, _punto_6]
+                    hint_aseguradora = (
+                        "\n\n═══════════════════════════════════════════════════════\n"
+                        "⚠ ASEGURADORA SOAT / ARL / PÓLIZA\n"
+                        f"Entidad detectada: {nombre_real}\n"
+                        "═══════════════════════════════════════════════════════\n"
+                        "Lo del contrato y la tarifa está en el BLOQUE 1: síguelo. DEBES:\n"
+                        + "".join(f"{_i}. {_p}" for _i, _p in enumerate(_puntos_con, start=1))
+                        + "═══════════════════════════════════════════════════════"
+                    )
                 system_prompt = system_prompt + hint_aseguradora
                 logger.info(f"[ASEGURADORA SOAT] detectada: {nombre_real} — prompt reforzado")
             # 21-08-2026. La plantilla TA-G01 del banco dice «EN AUSENCIA DE
@@ -14409,6 +15559,23 @@ class GlosaService:
                 except Exception as _e_fs_sop:
                     logger.debug(f"[SIN-SOPORTES] ejemplos no filtrados: {_e_fs_sop}")
 
+            # 14-10-2026 (batería b5dd0fd1, L04): los ejemplos del system prompt
+            # con el plan de beneficios del año del servicio, como las plantillas
+            # del banco del user prompt. Con el RIPS de 2026 la IA seguía viendo
+            # aquí «2765 DE 2025 (2718 DE 2024 SI EL SERVICIO ES DE 2025)» y lo
+            # copiaba. Es un dato: sin el año probado, quedan las dos normas.
+            if few_shots:
+                try:
+                    from app.services.few_shot_gold import con_el_plan_de_beneficios_del_anio
+
+                    few_shots = [
+                        e
+                        if (hint_gestor and e == hint_gestor)
+                        else con_el_plan_de_beneficios_del_anio(e, _anio_del_plan)
+                        for e in few_shots
+                    ]
+                except Exception as _e_pb:  # noqa: BLE001 — sin el cambio, como antes
+                    logger.debug(f"[PLAN-DE-BENEFICIOS] ejemplos sin el año: {_e_pb}")
             # Inyectar few-shots de plantillas gold (si hay) al final del system
             if few_shots:
                 bloque_ejemplos = "\n\nEJEMPLOS DE RESPUESTAS GANADORAS PREVIAS (usa el MISMO estilo, tono y nivel de detalle):\n"
@@ -14565,6 +15732,15 @@ class GlosaService:
             # arriba, antes del system prompt).
             if _regla_auditor:
                 system_prompt = system_prompt + "\n\n" + _regla_auditor
+            # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B): el hecho que la
+            # IA no puede negar sin la historia clínica, en el mismo lugar.
+            # 14-10-2026 (revisión en contra, R-08): y sin la «REGLA ESTRATÉGICA» de
+            # la ARL que empuja al «pago del 100 %» (`con_la_regla`).
+            if _hechos_sin_hc:
+                system_prompt = _hecho_sin_hc.con_la_regla(
+                    system_prompt, texto_ia or "", _hechos_sin_hc, str(data.eps or "")
+                )
+                logger.info(f"[HECHO-SIN-HC] {codigo_det}: regla del caso {_hechos_sin_hc}")
 
             # 15-09-2026 — LO ÚLTIMO QUE LEE LA IA ES LA PREGUNTA. Señalado por el
             # auditor sobre la glosa del traslado en ambulancia: la entidad pedía
@@ -14630,6 +15806,10 @@ class GlosaService:
                 soportes_en_el_servidor=not tiene_pdf and not _sin_soporte_alguno,
                 regla_del_caso=bool(_regla_auditor),
                 documento_que_precisa=_documento_precisado,
+                hecho_sin_historia=bool(_hechos_sin_hc),
+                # 14-10-2026 (batería b5dd0fd1, N06-C): ver `_con_las_unidades`.
+                facturado_es_unitario=bool((info_tarifa or {}).get("facturado_es_unitario")),
+                unidades=int((info_tarifa or {}).get("unidades") or 0),
             )
             # 09-10-2026: la instrucción multi-código del principal (vacía si lee
             # la glosa entera; ver `texto_ia`).
@@ -14912,6 +16092,17 @@ class GlosaService:
                 val_fact = info_tarifa.get("valor_facturado") or 0.0
                 val_rec = info_tarifa.get("valor_reconocido") or 0.0
                 modalidad_real = t.get("modalidad") or ""
+                # 14-10-2026 (batería b5dd0fd1, N06-C): «unitario» y las unidades,
+                # solo cuando la glosa lo dice (`_con_las_unidades`).
+                _uni_fact = " (valor UNITARIO)" if info_tarifa.get("facturado_es_unitario") else ""
+                _uni_rec = " (valor UNITARIO)" if info_tarifa.get("reconocido_es_unitario") else ""
+                _n_uni = int(info_tarifa.get("unidades") or 0)
+                _uni_linea = (
+                    f"  • Unidades objetadas: {_n_uni} (lo objetado es la diferencia por "
+                    f"unidad × {_n_uni}; no escribas el valor de una unidad como el total)\n"
+                    if _n_uni > 1
+                    else ""
+                )
                 contrato_real = t.get("contrato_numero") or ""
                 cups_real = t.get("codigo_cups") or cups_verificado or ""
                 tipo_t = t.get("tipo_tarifa", "VALOR_FIJO")
@@ -14942,15 +16133,16 @@ class GlosaService:
                         f"  • Fuente           : {t.get('fuente_archivo') or 'catálogo oficial'}"
                         f" ({modalidad_real})\n"
                         + (
-                            f"  • Valor facturado HUS: ${val_fact:,.0f}\n"
+                            f"  • Valor facturado HUS: ${val_fact:,.0f}{_uni_fact}\n"
                             if val_fact > 0
                             else "  • Valor facturado HUS: NO REGISTRADO en el caso\n"
                         )
                         + (
-                            f"  • Valor reconocido EPS: ${val_rec:,.0f}\n"
+                            f"  • Valor reconocido EPS: ${val_rec:,.0f}{_uni_rec}\n"
                             if val_rec > 0
                             else "  • Valor reconocido EPS: NO REGISTRADO en el caso\n"
                         )
+                        + _uni_linea
                         + "\nREGLAS OBLIGATORIAS:\n"
                         "  1. NO la llames «tarifa pactada» ni nombres un contrato por ella:\n"
                         "     es la tarifa institucional del HUS (o la SOAT), de referencia.\n"
@@ -14973,15 +16165,16 @@ class GlosaService:
                         # pactado (ver el dictamen GL-204). Si no hay cifra, se le
                         # dice a la IA que no la hay.
                         + (
-                            f"  • Valor facturado HUS: ${val_fact:,.0f}\n"
+                            f"  • Valor facturado HUS: ${val_fact:,.0f}{_uni_fact}\n"
                             if val_fact > 0
                             else "  • Valor facturado HUS: NO REGISTRADO en el caso\n"
                         )
                         + (
-                            f"  • Valor reconocido EPS: ${val_rec:,.0f}\n"
+                            f"  • Valor reconocido EPS: ${val_rec:,.0f}{_uni_rec}\n"
                             if val_rec > 0
                             else "  • Valor reconocido EPS: NO REGISTRADO en el caso\n"
                         )
+                        + _uni_linea
                         + f"  • Recomendación sistema: {rec.get('titulo', '')}\n\n"
                         + "REGLAS OBLIGATORIAS:\n"
                         "  1. Cita SIEMPRE el contrato y la modalidad REALES del catálogo,\n"
@@ -15080,6 +16273,9 @@ class GlosaService:
                     # 13-10-2026 (batería 9c39ebc3, N08): sin ningún soporte, la
                     # lista del agente clínico se ofrece, no se da por aportada.
                     sin_soportes=_sin_soporte_alguno,
+                    # 14-10-2026 (batería b5dd0fd1, L01): el plan de beneficios
+                    # del año del servicio, el mismo de las plantillas.
+                    anio_del_servicio=_anio_del_plan,
                 )
                 if bloque_agentes:
                     user_prompt = user_prompt + bloque_agentes
@@ -15109,24 +16305,9 @@ class GlosaService:
                 # de las plantillas del banco: el de la primera atención del
                 # RIPS, que es el único que lo prueba (la radicación es
                 # posterior). Sin él, la plantilla nombra las dos normas.
-                _primera_del_rips = (
-                    getattr(_rips_servicio, "primera_fecha", None)
-                    if _rips_servicio is not None
-                    else locals().get("_primera_soat")
-                )
-                # Con fecha en el formulario (la radicación, que no dice el año
-                # del servicio) el RIPS no se había leído. Solo hace falta en
-                # cobertura y pertinencia, que son las familias cuyas
-                # plantillas nombran el plan de beneficios (revisión del 05-10).
-                if (
-                    _primera_del_rips is None
-                    and _rips_servicio is None
-                    and str(codigo_det or "")[:2].upper() in ("CO", "CL")
-                ):
-                    try:
-                        _primera_del_rips = await asyncio.to_thread(_primera_fecha_del_rips, data)
-                    except Exception as _e_pr:  # noqa: BLE001 — sin RIPS, las dos normas
-                        logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_pr}")
+                # 14-10-2026 (batería b5dd0fd1, L04): se lee arriba, una sola
+                # vez y antes de escribir en `self` (`_anio_del_plan`), para que
+                # el system prompt use el mismo año.
                 # 09-10-2026: ¿el párrafo de tarifa que el motor pega trae su
                 # propia cuenta? Sin ella no se sirve la plantilla TA que el
                 # freno de la tarifa sin cifras bloquearía (decisión de Yesid).
@@ -15187,12 +16368,30 @@ class GlosaService:
                     pide_el_parrafo_frente_a_la_glosa as _pide_frente,
                 )
 
+                from app.services.glosa_ia_prompts import (
+                    el_contrato_rige as _rige_pts,
+                    get_contrato as _get_ctr_pts,
+                    la_causal_toca_el_contrato as _toca_pts,
+                )
+
+                # 14-10-2026 (batería b5dd0fd1, CON-03 y N06-A): la ficha de la
+                # entidad del papel —la misma del freno de la ficha— solo si el
+                # contrato rige ese día y la causal es de tarifa o de contrato,
+                # con las condiciones del BLOQUE 1 (MG-06). Con ella, el «-5 %»
+                # que es el del contrato no se manda refutar como unilateral.
+                _ficha_pts = _get_ctr_pts(str(data.eps or ""), _fecha_servicio)
+                if not (_rige_pts(_ficha_pts) and _toca_pts(codigo_det, texto_ia or "")):
+                    _ficha_pts = None
                 # 13-10-2026 (batería 9c39ebc3, MEN-4): con la plantilla del banco
                 # no hay «párrafo 2»; lo que la EPS objeta va en el párrafo
                 # «FRENTE A LA GLOSA…» que pide el bloque de la plantilla.
                 bloque_motivo = construir_bloque_motivo_eps(
                     texto_ia,
                     parrafo_frente=_pide_frente(_ejemplos_gold, codigo_det, _objecion_entidad),
+                    contrato_que_rige=_ficha_pts,
+                    # 14-10-2026 (batería b5dd0fd1, N08-C): el mismo documento
+                    # que nombra el resto del prompt.
+                    documento_que_precisa=_documento_precisado,
                 )
                 if bloque_motivo:
                     user_prompt = user_prompt + bloque_motivo
@@ -15691,6 +16890,21 @@ class GlosaService:
                                 _previsto.append("")
                         return _previsto[0]
 
+                    # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
+                    # H07): sin la fecha del servicio, la ficha del contrato, para el
+                    # freno de abajo. Es la misma que lee el recuadro del papel.
+                    from app.services.contrato_sin_fecha import (
+                        es_ficha_sin_fecha as _es_ficha_sf_reintento,
+                    )
+
+                    try:
+                        from app.services.glosa_ia_prompts import get_contrato as _get_ctr_sf
+
+                        _ficha_sf_ia = _get_ctr_sf(str(data.eps or ""), _fecha_servicio)
+                    except Exception as _e_sf:  # noqa: BLE001 — sin la ficha, sin el freno
+                        logger.debug(f"[CONTRATO-SIN-FECHA] ficha no leída: {_e_sf}")
+                        _ficha_sf_ia = None
+
                     def _defectos_que_bloquean(_texto: str) -> list[dict]:
                         # Solo en una defensa, como los frenos del final: en la
                         # auditoría previa la IA no contesta una objeción.
@@ -15722,21 +16936,42 @@ class GlosaService:
                                     "sugerencia": (
                                         "Quita esa afirmación y no escribas cifras de tarifa: la "
                                         "cuenta la pone el motor cuando tiene las cifras "
-                                        "comprobadas. Di qué contrato o tarifa rige, sin "
-                                        "cifras, y pide a la entidad que exhiba la liquidación "
+                                        "comprobadas. "
+                                        # 14-10-2026 — decisión de Yesid del 14-10 (H07):
+                                        # sin la fecha del servicio el escrito no dice qué
+                                        # contrato ni qué tarifa rige; pedírselo aquí
+                                        # chocaba con el freno de abajo.
+                                        + (
+                                            "Falta la fecha del servicio: no digas qué "
+                                            "contrato ni qué tarifa rige,"
+                                            if _es_ficha_sf_reintento(_ficha_sf_ia)
+                                            else "Di qué contrato o tarifa rige, sin cifras,"
+                                        )
+                                        + " y pide a la entidad que exhiba la liquidación "
                                         "con que calcula su objeción."
                                     ),
                                 }
                             )
                         # La historia clínica que «indica» algo sin un solo soporte
                         # adjunto (N19-3: «LA EPICRISIS INDICA EGRESO AL TERCER DÍA»).
-                        if _afirma_hechos_clinicos_sin_soporte(_arg, tiene_pdf, texto_base or ""):
+                        _m_clinico = (
+                            None
+                            if tiene_pdf
+                            else donde_afirma_hechos_clinicos(_arg, texto_base or "")
+                        )
+                        if _m_clinico:
                             _bloq.append(
                                 {
                                     "regla": "hecho_clinico_sin_soporte",
+                                    # 14-10-2026 (revisión en contra de la batería
+                                    # b5dd0fd1, R-10): con la frase que el freno
+                                    # marcó, y los nombres genéricos y el «según…»
+                                    # que conoce desde ese día (N11-2, N15-2).
                                     "mensaje": (
-                                        "Dices qué contiene la historia clínica, la epicrisis o "
-                                        "un informe, y a este análisis no se le adjuntó ningún "
+                                        "Dices qué contiene un documento clínico que no "
+                                        "recibiste («"
+                                        + pedazo_de_la_afirmacion_clinica(_m_clinico)
+                                        + "»), y a este análisis no se le adjuntó ningún "
                                         "soporte."
                                     ),
                                     # Sin nombrar el documento junto a «indica»,
@@ -15744,11 +16979,14 @@ class GlosaService:
                                     # sea para pedirlo (revisión del 08-10).
                                     "sugerencia": (
                                         "No digas lo que contiene un documento clínico que no "
-                                        "recibiste: ninguna frase en la que la historia "
-                                        "clínica, la epicrisis o un informe «indica», "
-                                        "«registra», «evidencia», «describe», «reporta» o "
-                                        "«demuestra» algo. Contesta con lo que sí está en el "
-                                        "caso y "
+                                        "recibiste (la historia clínica, la epicrisis, el "
+                                        "registro de atención, las notas de evolución, la "
+                                        "documentación clínica o de soporte, un informe): "
+                                        "ninguna frase en la que alguno de ellos «indica», "
+                                        "«registra», «evidencia», «describe», «reporta», "
+                                        "«demuestra» o «respalda» algo, y no pongas ninguno "
+                                        "como fuente con «según» o «de acuerdo con». Contesta "
+                                        "con lo que sí está en el caso y "
                                         + como_ofrecer_el_soporte(
                                             bool(_regla_auditor),
                                             _documento_precisado,
@@ -15782,6 +17020,71 @@ class GlosaService:
                                         "trae el bloque RÉGIMEN ESPECIAL, sin el plan de "
                                         "beneficios de las EPS (PBS, POS, UPC, ADRES, BDUA) ni "
                                         "sus resoluciones."
+                                    ),
+                                }
+                            )
+                        # 14-10-2026 (decisión de Yesid, H09): el art. 168 de la
+                        # Ley 100 no se cita en un régimen del art. 279; la
+                        # urgencia, con el art. 14 de la Ley 1751. La misma
+                        # prueba del freno del final.
+                        _regimen_279, _frase_168 = _el_168_a_un_regimen_del_279(
+                            str(data.eps or ""), texto_base or "", _arg
+                        )
+                        if _frase_168:
+                            _bloq.append(
+                                {
+                                    "regla": "art_168_en_regimen_del_279",
+                                    "mensaje": (
+                                        f"El pagador es del régimen {_regimen_279}, que el "
+                                        "art. 279 de la Ley 100 deja por fuera de esa ley, y "
+                                        "el escrito cita su art. 168: "
+                                        f"«{_frase_168[:260]}»."
+                                    ),
+                                    # Sin comillas para el art. 14: el motor no
+                                    # tiene su texto literal (MG-08). 14-10-2026
+                                    # (revisión en contra, R279-04): el art. 14 solo
+                                    # si la entidad escribe que fue una urgencia
+                                    # (MG-05), como el renglón del caso
+                                    # (`dato_del_art_168`); si no, se le ofrecía el
+                                    # art. 14 en una glosa de cobertura (N10).
+                                    "sugerencia": (
+                                        "No cites el art. 168 de la Ley 100 ni copies su "
+                                        "texto. Si defiendes que la urgencia no requería "
+                                        "autorización, fúndalo en el art. 14 de la Ley "
+                                        "Estatutaria 1751 de 2015, que rige para todos los "
+                                        "regímenes: la atención de urgencia no requiere "
+                                        "autorización. Nómbralo sin comillas."
+                                        if la_urgencia_viene_al_caso(texto_base)
+                                        else "No cites el art. 168 de la Ley 100 ni copies su "
+                                        "texto: según lo que escribe la entidad, esta glosa "
+                                        "no es de una urgencia. Defiende con lo que la glosa "
+                                        "discute, sin esa norma."
+                                    ),
+                                }
+                            )
+                        # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del
+                        # 14-10: «el escrito no afirma qué incluye el plan de la
+                        # Policía mientras no tengamos su texto»). La misma prueba
+                        # del freno del final; si la IA insiste, queda NO LISTO.
+                        _regimen_pf, _frase_pf = _lo_que_incluye_el_plan_sin_su_texto(
+                            str(data.eps or ""), texto_base or "", _arg
+                        )
+                        if _frase_pf:
+                            _bloq.append(
+                                {
+                                    "regla": "afirma_lo_que_incluye_el_plan",
+                                    "mensaje": (
+                                        "El escrito afirma qué incluye el plan de servicios de "
+                                        f"sanidad del pagador ({_regimen_pf}), y no tienes el "
+                                        f"texto de ese plan: «{_frase_pf[:260]}»."
+                                    ),
+                                    "sugerencia": (
+                                        "No afirmes qué incluye ese plan ni que el servicio "
+                                        "está incluido en él, ni se lo atribuyas al Acuerdo "
+                                        "002/2001 ni a otra norma. Defiende con la norma del "
+                                        "régimen, nombrada como marco y sin atribuirle "
+                                        "contenido, y con que a la entidad le toca probar la "
+                                        "exclusión con el texto del plan."
                                     ),
                                 }
                             )
@@ -15853,6 +17156,25 @@ class GlosaService:
                                         ),
                                     }
                                 )
+                        # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B):
+                        # negar el hecho que afirma la entidad sin la historia
+                        # clínica a la vista. La misma prueba del freno del final,
+                        # con la fórmula de la regla del caso.
+                        if _hechos_sin_hc:
+                            # R-01: con la parte de la glosa y la causal del
+                            # código principal.
+                            _m_hecho = _hecho_sin_hc.niega_el_hecho(
+                                _arg, _hechos_sin_hc, texto_ia or "", [str(codigo_det or "")]
+                            )
+                            if _m_hecho:
+                                _bloq.append(
+                                    _hecho_sin_hc.defecto_del_segundo_intento(
+                                        _hechos_sin_hc,
+                                        _m_hecho,
+                                        texto_ia or "",
+                                        str(data.eps or ""),
+                                    )
+                                )
                         if not es_extemporanea:
                             try:
                                 from app.services.lo_que_pide_la_entidad import (
@@ -15916,8 +17238,13 @@ class GlosaService:
                                     por_que_es_exigible as _por_que_ex,
                                 )
 
+                                # 14-10-2026 (batería b5dd0fd1, H05): con el
+                                # código, también lo que nombra la causal.
                                 _hallazgo_ex = _no_exigible(
-                                    _arg, texto_ia or "", _documento_precisado
+                                    _arg,
+                                    texto_ia or "",
+                                    _documento_precisado,
+                                    str(codigo_det or ""),
                                 )
                                 if _hallazgo_ex:
                                     _bloq.append(
@@ -15929,6 +17256,45 @@ class GlosaService:
                                     )
                             except Exception as _e_ex:
                                 logger.debug(f"[SOPORTE-EXIGIBLE] no revisado: {_e_ex}")
+                        # ── 14-10-2026 — decisión de Yesid del 14-10 (batería
+                        # b5dd0fd1, H07, N15-2): «Si el escrito afirma la vigencia o
+                        # la tarifa del contrato, segundo intento y NO LISTO.» Sin la
+                        # fecha del servicio no se sabe qué contrato ni qué tarifa
+                        # regían, y el BLOQUE 1 ya se lo dice a la IA; N15-2 salió
+                        # LISTO con «EL VALOR TARIFADO POR EL CONTRATO QUE RIGIÓ LA
+                        # RELACIÓN ENTRE LAS PARTES». La misma prueba del freno del
+                        # final (`contrato_sin_fecha.afirmaciones_del_contrato`).
+                        try:
+                            from app.services.contrato_sin_fecha import (
+                                afirmaciones_del_contrato as _afirma_ctr_sf,
+                                es_ficha_sin_fecha as _es_ficha_sf,
+                            )
+
+                            if _es_ficha_sf(_ficha_sf_ia):
+                                _frases_sf = _afirma_ctr_sf(
+                                    re.sub(r"<[^>]+>", " ", _arg), eps=str(data.eps or "")
+                                )
+                                if _frases_sf:
+                                    _bloq.append(
+                                        {
+                                            "regla": "afirma_el_contrato_sin_fecha",
+                                            "mensaje": (
+                                                "Falta la fecha del servicio y sin ella no se "
+                                                "sabe qué contrato ni qué tarifa regían, pero "
+                                                "el escrito afirma la vigencia o la tarifa del "
+                                                "contrato: «" + " / ".join(_frases_sf)[:400] + "»."
+                                            ),
+                                            "sugerencia": (
+                                                "Quita esas frases. No digas que un contrato "
+                                                "está vigente, que rige o rigió la atención, ni "
+                                                "que la cubre o la ampara, ni cuál es su tarifa "
+                                                "o su valor pactado. Defiende la glosa con los "
+                                                "hechos y las normas."
+                                            ),
+                                        }
+                                    )
+                        except Exception as _e_sf2:  # noqa: BLE001 — sin el freno, como antes
+                            logger.debug(f"[CONTRATO-SIN-FECHA] no revisado: {_e_sf2}")
                         return _bloq
 
                     _defectos.extend(_defectos_que_bloquean(res_ia))
@@ -16055,11 +17421,18 @@ class GlosaService:
                                 "no_contesta_la_objecion",
                                 "hecho_clinico_sin_soporte",
                                 "regimen_propio_con_plan_eps",
+                                # 14-10-2026 (decisión de Yesid, H09).
+                                "art_168_en_regimen_del_279",
                                 "afirma_soportes_sin_soportes",
                                 "niega_lo_que_decide_el_auditor",
                                 # 13-10-2026 (batería 9c39ebc3): el soporte que el
                                 # anexo exige, llamado no exigible.
                                 "niega_un_soporte_exigible",
+                                # 14-10-2026 (decisión de Yesid, H08 y N09-B).
+                                _hecho_sin_hc.REGLA_DEL_SEGUNDO_INTENTO,
+                                # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de
+                                # Yesid): lo que incluye el plan de sanidad.
+                                "afirma_lo_que_incluye_el_plan",
                             )
 
                         # Revisión del 08-10: una respuesta sin escrito pesaba (0, 1)
@@ -16102,6 +17475,21 @@ class GlosaService:
                             if instr_retry == _pedido_anterior and not _sin_escrito(_defectos):
                                 break
                             _pedido_anterior = instr_retry
+                            # 14-10-2026 (batería b5dd0fd1, R-02 de la revisión en
+                            # contra): el aviso de la cifra del final sale solo si
+                            # aquí se pidió la cifra. Con la plantilla del banco no:
+                            # si se le agrega «FRENTE A LA GLOSA <código> POR
+                            # <valor>» es P-47, abierta, y mientras tanto las
+                            # plantillas siguen como están.
+                            if any(_d.get("regla") == "valor_no_textual" for _d in _pedir):
+                                try:
+                                    from app.services.few_shot_gold import (
+                                        es_modo_plantilla as _es_plantilla_cifra,
+                                    )
+
+                                    _pidio_la_cifra = not _es_plantilla_cifra(_ejemplos_gold)
+                                except Exception:  # noqa: BLE001 — sin saberlo, sin aviso
+                                    _pidio_la_cifra = False
                             user_retry = user_prompt + instr_retry
                             try:
                                 with _grab.rol_de_llamada(_grab.ROL_REINTENTO):
@@ -16298,40 +17686,102 @@ class GlosaService:
             # mandando como hasta hoy.
             _correcciones_previas: list[str] = list(locals().get("_correcciones_previas") or [])
             try:
-                from app.services.glosa_ia_prompts import NO_AFIRMAR_SIN_FECHA
+                from app.services.glosa_ia_prompts import (
+                    CONTRATO_SIN_FECHA,
+                    NO_AFIRMAR_SIN_FECHA,
+                    TARIFA_SIN_FECHA,
+                )
                 from app.services.glosa_ia_prompts import get_contrato as _get_ctr_v
+
+                from app.services.glosa_ia_prompts import (
+                    la_causal_toca_el_contrato as _toca_v,
+                )
 
                 _ficha_vig = _get_ctr_v(
                     str(getattr(data, "eps", "") or ""),
                     _fecha_servicio,
                 )
                 if _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
-                    _num_ficha = str(_ficha_vig.get("numero") or "").strip()
-                    _tar_ficha = str(_ficha_vig.get("tarifa") or "").strip()
+                    # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
+                    # H17): «El recuadro dice "no determinado (falta la fecha del
+                    # servicio)", sin liquidación.» Esta ficha solo se arma sin la
+                    # fecha del servicio, y su texto («CONTRATO CON VIGENCIA
+                    # TERMINADA: …», «TARIFA NO DETERMINADA — … SE LIQUIDA A SOAT
+                    # PLENO…») ya no va al papel que se radica: las dos casillas
+                    # dicen que no están determinadas. Lo que la ficha nombra (el
+                    # contrato que terminó y lo que pactaba) lo sigue diciendo el
+                    # aviso del auditor, «FALTA LA FECHA DEL SERVICIO…», que no se
+                    # radica. Qué tarifa rige y la cuenta no cambian (MG-06, P-43).
+                    _num_ficha = CONTRATO_SIN_FECHA
+                    _tar_ficha = TARIFA_SIN_FECHA
 
                     # 09-10-2026 (batería 71cab92a, C07): sin fecha, la IA ya no
                     # recibe la ficha sino «NO AFIRMAR (FALTA LA FECHA…)», y eso
-                    # devuelve en las casillas. Se pisan igual con la ficha, pero
-                    # no se anota que el dictamen afirmaba algo: no afirmó nada.
+                    # devuelve en las casillas. Se pisan igual, pero no se anota
+                    # que el dictamen afirmaba algo: no afirmó nada. Tampoco si
+                    # devolvió lo mismo que va al papel.
                     def _no_afirmo(casilla: str) -> bool:
-                        return NO_AFIRMAR_SIN_FECHA in str(casilla or "").upper()
+                        _c = str(casilla or "").upper()
+                        return any(
+                            marca in _c
+                            for marca in (
+                                NO_AFIRMAR_SIN_FECHA,
+                                CONTRATO_SIN_FECHA,
+                                TARIFA_SIN_FECHA,
+                            )
+                        )
+
+                    # 14-10-2026 (batería b5dd0fd1, H17 a). En una causal que no
+                    # toca el contrato ni la tarifa (N15, FA0201 de COMPENSAR, sin
+                    # fecha) el recuadro del papel salía con «CONTRATO CON VIGENCIA
+                    # TERMINADA» y «SE LIQUIDA A SOAT PLENO»; con fecha, la misma
+                    # glosa sale sin esos renglones, porque el BLOQUE 1 pide dejarlos
+                    # vacíos. Ahora sale igual sin fecha (MG-06): no se pisan con la
+                    # ficha, y la marca para la IA, si la devolvió, no llega al
+                    # papel. En las causales de tarifa sin fecha las casillas dicen
+                    # «NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)» (decisión de
+                    # Yesid del 14-10, arriba).
+                    #
+                    # 14-10-2026 (R-05 de la revisión en contra): las dos casillas
+                    # se vacían SIEMPRE, no solo cuando traen la marca. Si la IA
+                    # escribía «CONTRATO CSS009-2024 VIGENTE», antes la ficha lo
+                    # tapaba y quedaba la nota de corrección; con el arreglo de
+                    # arriba esa afirmación llegaba al recuadro del papel, y sin
+                    # fecha el contrato no se da como vigente (MG-06). Es lo que
+                    # pide el BLOQUE 1 en esa causal: casillas vacías.
+                    _toca_la_causal = _toca_v(codigo_det, texto_ia or texto_base)
+                    if not _toca_la_causal:
+                        _num_ficha = _tar_ficha = ""
+                        # La nota, solo si la casilla afirmaba algo (un número, un
+                        # contrato vigente o una tarifa), no si decía «NO APLICA».
+                        if any(
+                            not _no_afirmo(_c)
+                            and re.search(r"\d|VIGENTE|PACTAD|SOAT|UVB|%", str(_c or "").upper())
+                            for _c in (contrato_ia, tarifa_ia)
+                        ):
+                            _correcciones_previas.append(
+                                "El recuadro traía el contrato o la tarifa en una causal "
+                                "que no es de contrato ni de tarifa, sin la fecha del "
+                                "servicio: esas casillas se dejaron vacías."
+                            )
+                        contrato_ia = tarifa_ia = ""
 
                     if _num_ficha and _num_ficha != contrato_ia:
-                        if not _no_afirmo(contrato_ia):
+                        if contrato_ia and not _no_afirmo(contrato_ia):
                             _correcciones_previas.append(
-                                "El dictamen citaba el contrato como si estuviera "
-                                "vigente. Su vigencia ya terminó: se reemplazó por "
-                                "la advertencia y la fecha de vencimiento."
+                                "El recuadro citaba un contrato sin la fecha del "
+                                "servicio, y sin ella no se sabe cuál regía: la casilla "
+                                f"dice «{CONTRATO_SIN_FECHA}»."
                             )
                         contrato_ia = _num_ficha
                     if _tar_ficha and _tar_ficha != tarifa_ia:
-                        _afirmo_tarifa = not _no_afirmo(tarifa_ia)
+                        _afirmo_tarifa = bool(tarifa_ia) and not _no_afirmo(tarifa_ia)
                         tarifa_ia = _tar_ficha
                         if _afirmo_tarifa:
                             _correcciones_previas.append(
-                                "El dictamen afirmaba una tarifa pactada que nadie "
-                                "puede sostener sin la fecha del servicio: se "
-                                "reemplazó por «TARIFA NO DETERMINADA»."
+                                "El recuadro afirmaba una tarifa que nadie puede "
+                                "sostener sin la fecha del servicio: la casilla dice "
+                                f"«{TARIFA_SIN_FECHA}»."
                             )
             except Exception as _e_vv:
                 logger.debug(f"[VIGENCIA-VENCIDA] guarda no aplicada: {_e_vv}")
@@ -16829,6 +18279,11 @@ class GlosaService:
                             f"no está en el dictamen actual: aquí no tienes el texto de las normas. "
                             f"Si nombras una norma, hazlo sin comillas."
                         )
+                        # 14-10-2026 (batería b5dd0fd1, SM-02): lo que la
+                        # primera llamada sabía y esta no (ver la función).
+                        _datos_ac = _datos_para_la_autocritica(texto_base or "", not tiene_pdf)
+                        if _datos_ac:
+                            _refine_prompt += "\n\nDATOS DE ESTE CASO:" + _datos_ac
                         _sys_refine = (
                             "Eres un revisor de calidad de dictámenes médicos del ESE HUS. "
                             "Tu única tarea es corregir los defectos señalados y devolver "
@@ -16923,6 +18378,12 @@ class GlosaService:
                                     user_prompt=str(locals().get("user_prompt") or ""),
                                     valor=str(valor_raw or ""),
                                     cups=str(cups_verificado or ""),
+                                    system_prompt=str(locals().get("system_prompt") or ""),
+                                    sin_soportes=not tiene_pdf,
+                                    hechos_sin_hc=list(locals().get("_hechos_sin_hc") or []),
+                                    glosa_sin_hc=str(locals().get("texto_ia") or ""),
+                                    codigos_sin_hc=[str(codigo_det or "")],
+                                    ficha_contrato=locals().get("_ficha_vig"),
                                 )
                                 for _aviso_descarte in _descartes:
                                     logger.warning(_aviso_descarte)
@@ -17558,6 +19019,26 @@ class GlosaService:
             #  sin usar, por si se decide volver.
             # ═══════════════════════════════════════════════════════════
 
+            # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H07; R1 y R2
+            # de la revisión en contra). ¿El escrito lo escribió la IA, y falta la
+            # fecha del servicio? Sin la fecha, las redes de abajo que quitan un
+            # contrato no ponen «VIGENTE» (`_el_contrato_entre_las_partes`), el freno
+            # del final mira lo que afirma el escrito y la red del contrato vencido
+            # deja el escrito como lo escribió la IA. El texto fijo, la plantilla y la
+            # abstención no tienen segundo intento: siguen como antes.
+            _escrito_de_la_ia = str(locals().get("modelo_usado") or "") not in (
+                "texto_fijo",
+                "abstencion",
+                "plantilla",
+            )
+            _sin_fecha_de_la_ia = False
+            try:
+                from app.services.contrato_sin_fecha import es_ficha_sin_fecha as _es_sf_redes
+
+                _sin_fecha_de_la_ia = _escrito_de_la_ia and _es_sf_redes(locals().get("_ficha_vig"))
+            except Exception as _e_sfr:  # noqa: BLE001 — sin el dato, como antes
+                logger.debug(f"[CONTRATO-SIN-FECHA] redes: {_e_sfr}")
+
             # ═══════════════════════════════════════════════════════════
             #  Ronda 3 (16-jun-2026) — RED FINAL contratos ajenos.
             #  Evidencia caso 5 (DISPENSARIO MEDICO citando "440-DIGSA/
@@ -17567,7 +19048,9 @@ class GlosaService:
             #  contrato vigente entre las partes" antes de entregar.
             # ═══════════════════════════════════════════════════════════
             try:
-                _dictamen_sin_ajeno = _neutralizar_contratos_ajenos(dictamen, str(data.eps or ""))
+                _dictamen_sin_ajeno = _neutralizar_contratos_ajenos(
+                    dictamen, str(data.eps or ""), sin_fecha=_sin_fecha_de_la_ia
+                )
                 if _dictamen_sin_ajeno != dictamen:
                     dictamen = _dictamen_sin_ajeno
             except Exception as _e_ca:
@@ -17583,7 +19066,10 @@ class GlosaService:
             # ═══════════════════════════════════════════════════════════
             try:
                 _dictamen_sin_inventado = _neutralizar_contratos_inventados(
-                    dictamen, str(data.eps or ""), texto_glosa=texto_base
+                    dictamen,
+                    str(data.eps or ""),
+                    texto_glosa=texto_base,
+                    sin_fecha=_sin_fecha_de_la_ia,
                 )
                 if _dictamen_sin_inventado != dictamen:
                     dictamen = _dictamen_sin_inventado
@@ -17600,7 +19086,7 @@ class GlosaService:
             # ═══════════════════════════════════════════════════════════
             try:
                 _dictamen_sin_clausula = _neutralizar_clausulas_sin_respaldo(
-                    dictamen, str(data.eps or ""), texto_base
+                    dictamen, str(data.eps or ""), texto_base, sin_fecha=_sin_fecha_de_la_ia
                 )
                 if _dictamen_sin_clausula != dictamen:
                     dictamen = _dictamen_sin_clausula
@@ -17823,10 +19309,21 @@ class GlosaService:
             # dictamen salió igual con el sello verde.
             try:
                 _contra = _contradice_la_ficha_contractual(
-                    _solo_texto_argumento(dictamen) or "", locals().get("_ficha_vig")
+                    _solo_texto_argumento(dictamen) or "",
+                    locals().get("_ficha_vig"),
+                    texto_glosa=str(locals().get("texto_ia") or texto_base or ""),
                 )
                 if _contra:
                     _detalle = "; ".join(_contra)
+                    # 14-10-2026 (b5dd0fd1, CON-01 y H06): «En una glosa de tarifa…»
+                    # solo si lo es (N12-3 es AU2302). El título no cambia: es la marca.
+                    _fin_cf = (
+                        "En una glosa de tarifa, eso es concederle lo que objetó. <b>Corrija "
+                        "la argumentación para que hable de la tarifa pactada real antes "
+                        "de radicar.</b>"
+                        if str(locals().get("codigo_det") or "").upper().startswith("TA")
+                        else "<b>Corrija la argumentación antes de radicar.</b>"
+                    )
                     dictamen = dictamen.rstrip() + (
                         '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
                         'padding:16px;margin:15px 0;border-radius:8px;">'
@@ -17836,10 +19333,7 @@ class GlosaService:
                         f"La argumentación {_detalle}. El contrato está cargado en el "
                         "motor y sale impreso en el recuadro de este mismo dictamen: a "
                         "la entidad le basta leerlo —o abrir su copia del contrato— "
-                        "para tumbar la respuesta sin discutir el fondo. En una glosa "
-                        "de tarifa, eso es concederle lo que objetó. <b>Corrija la "
-                        "argumentación para que hable de la tarifa pactada real antes "
-                        "de radicar.</b></p></div>"
+                        f"para tumbar la respuesta sin discutir el fondo. {_fin_cf}</p></div>"
                     )
                     _correcciones.append(
                         "OJO: la argumentación contradice el contrato que el motor "
@@ -17849,6 +19343,53 @@ class GlosaService:
                     logger.warning(f"[CONTRADICE-FICHA] {_detalle}")
             except Exception as _e_cf3:
                 logger.debug(f"[CONTRADICE-FICHA] red no aplicada: {_e_cf3}")
+
+            # ── Sin la fecha del servicio no se afirma el contrato (14-10-2026) ──
+            # Decisión de Yesid del 14-10 (batería b5dd0fd1, H07 y H17): «No
+            # determinado, y NO LISTO — El recuadro dice "no determinado (falta la
+            # fecha del servicio)", sin liquidación. Si el escrito afirma la vigencia
+            # o la tarifa del contrato, segundo intento y NO LISTO.» El segundo
+            # intento ya se pidió (`_defectos_que_bloquean`); si el escrito sigue
+            # afirmándolo, esto lo deja NO LISTO. Solo lo que escribió la IA: el
+            # texto fijo y la plantilla no tienen segundo intento. No reescribe nada.
+            try:
+                from app.services.contrato_sin_fecha import (
+                    afirmaciones_del_contrato as _afirma_ctr_fin,
+                    es_ficha_sin_fecha as _es_ficha_fin,
+                )
+
+                _frases_ctr = (
+                    _afirma_ctr_fin(_todo_el_escrito(dictamen), eps=str(data.eps or ""))
+                    if _escrito_de_la_ia and _es_ficha_fin(locals().get("_ficha_vig"))
+                    else []
+                )
+                if _frases_ctr:
+                    from html import escape as _esc_sf
+
+                    _detalle_sf = " / ".join(f"«{f}»" for f in _frases_ctr)
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO AFIRMA EL '
+                        "CONTRATO O SU TARIFA SIN LA FECHA DEL SERVICIO</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        # Sin la palabra «argumentación»: con ella el papel que se
+                        # radica (`quitar_cuadros_de_trabajo`) toma el recuadro por
+                        # el escrito y no lo quita.
+                        "Sin la fecha del servicio no se sabe qué contrato ni qué tarifa "
+                        "regían, y el escrito afirma la vigencia o la tarifa del "
+                        f"contrato: {_esc_sf(_detalle_sf)}. <b>Quite esas frases, o escriba "
+                        "la fecha del servicio en el formulario y vuelva a analizar.</b>"
+                        "</p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: falta la fecha del servicio y el escrito afirma la "
+                        "vigencia o la tarifa del contrato. El dictamen quedó marcado como "
+                        "NO listo para radicar."
+                    )
+                    logger.warning(f"[CONTRATO-SIN-FECHA] {_detalle_sf[:300]}")
+            except Exception as _e_sf3:
+                logger.debug(f"[CONTRATO-SIN-FECHA] freno no aplicado: {_e_sf3}")
 
             # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
             # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y
@@ -18755,8 +20296,11 @@ class GlosaService:
             # ═══════════════════════════════════════════════════════════
             try:
                 _texto_glosa_input_md = str(getattr(data, "tabla_excel", "") or "")
+                # 14-10-2026 (decisión de Yesid, H09): con la entidad, para que en
+                # un régimen del art. 279 la red no reescriba el art. 168 (lo marca
+                # el freno `_el_168_a_un_regimen_del_279`).
                 _dict_d = _neutralizar_art_168_fuera_de_contexto(
-                    dictamen, texto_glosa=_texto_glosa_input_md
+                    dictamen, texto_glosa=_texto_glosa_input_md, eps=str(data.eps or "")
                 )
                 _dict_f = _refutar_evento_adverso_prevenible(
                     _dict_d, texto_glosa=_texto_glosa_input_md
@@ -18778,7 +20322,15 @@ class GlosaService:
                 _dict_y = _reescribir_negacion_contrato(_dict_u, texto_glosa=_texto_glosa_input_md)
                 # 25-08-2026: un contrato vencido no «permanece vigente». Ver
                 # _no_afirmar_contrato_vencido — GL-118 y GL-119.
-                _dict_y = _no_afirmar_contrato_vencido(_dict_y, eps=str(data.eps or ""))
+                # 14-10-2026 (decisión de Yesid del 14-10, H07): con la fecha del
+                # servicio, para que sin ella la red no reescriba lo que escribió
+                # la IA (ver la función). El texto fijo sigue como antes (R2).
+                _dict_y = _no_afirmar_contrato_vencido(
+                    _dict_y,
+                    eps=str(data.eps or ""),
+                    fecha_servicio=locals().get("_fecha_servicio"),
+                    escrito_de_la_ia=_escrito_de_la_ia,
+                )
                 # Ronda 18 (Bug Z): audita cláusulas evadidas (no modifica;
                 # registra warning para que el gestor revise).
                 try:
@@ -19496,6 +21048,87 @@ class GlosaService:
         except Exception as _e_dc:
             logger.debug(f"[CANTIDADES] aviso no agregado: {_e_dc}")
 
+        # ── El hecho que solo prueba la historia clínica (14-10-2026) ──
+        # Decisión de Yesid del 14-10 (batería b5dd0fd1, H08 y N09-B): «Si lo
+        # niega, segundo intento y NO LISTO, como en MG-01». Si después del
+        # segundo intento el escrito sigue negando el hecho que afirma la entidad
+        # (la relación con el accidente, la autorización de otro estudio) y no se
+        # leyó la historia clínica, queda NO LISTO. Solo cuando escribió la IA y
+        # en las condiciones de la regla del caso. No se reescribe nada.
+        #
+        # Revisión en contra del 14-10 (R-01 y R-07): cada causal por su lado. El
+        # bloque del código principal con lo que leyó su IA (`texto_ia`), y cada
+        # sección de otro código con su pedazo de la glosa, como la sección misma.
+        # Antes se leía el escrito entero con los hechos de toda la glosa: la
+        # sección de tarifa que decía de su propia causal «EL SUPUESTO FÁCTICO…
+        # NO CONCURRE» dejaba NO LISTO el escrito por el hecho de la autorización.
+        # La sección no depende del texto fijo del código principal (R-07): la
+        # escribió la IA aunque el principal sea un texto fijo.
+        #
+        # R-03 (como MG-01): en la ARL la fórmula compromete a reconocer el valor;
+        # el motor recomienda REVISAR y lo dice en un aviso. En la autorización
+        # no: la consecuencia que decidió Yesid es defender el pago de lo prestado.
+        try:
+            _principal_con_regla_hc = (
+                modo_resp == "defender"
+                and not _parcial
+                and not argumento_fijo
+                and not _hecho_sin_hc.historia_a_la_vista(contexto_pdf, pdfs_raw_para_multimodal)
+            )
+            # Las secciones solo leen el texto de los soportes (`multi_codigo`).
+            _secciones_con_regla_hc = (
+                modo_resp == "defender"
+                and not _parcial
+                and not _hecho_sin_hc.historia_a_la_vista(contexto_pdf)
+            )
+            _causales_hc = (
+                _hecho_sin_hc.causales_con_el_hecho(
+                    dictamen,
+                    texto_glosa=texto_base or "",
+                    codigos=list(codigos_detectados or [codigo_det]),
+                    codigo_principal=str(codigo_det or ""),
+                    texto_del_principal=str(locals().get("texto_ia") or texto_base or ""),
+                    eps=str(data.eps or ""),
+                    con_el_principal=_principal_con_regla_hc,
+                    con_las_secciones=_secciones_con_regla_hc,
+                )
+                if _principal_con_regla_hc or _secciones_con_regla_hc
+                else []
+            )
+            _causal_arl = next(
+                (c for c in _causales_hc if _hecho_sin_hc.HECHO_EVENTO in c.hechos), None
+            )
+            if _causal_arl is not None and not argumento_fijo:
+                accion_ia = "REVISAR"
+                valor_defender_ia = 0.0
+                valor_aceptar_ia = 0.0
+                dictamen = dictamen + _hecho_sin_hc.aviso_lo_decide_el_auditor(
+                    _causal_arl.glosa,
+                    str(data.eps or ""),
+                    _causal_arl.codigo if len(codigos_detectados or []) > 1 else "",
+                )
+                logger.info(
+                    f"[HECHO-SIN-HC] {_causal_arl.codigo}: la entidad afirma que el servicio no "
+                    "se relaciona con el evento — decide el auditor"
+                )
+            for _causal_hc in _causales_hc:
+                _m_hecho_fin = _causal_hc.donde_niega()
+                if _m_hecho_fin:
+                    dictamen = dictamen + _hecho_sin_hc.recuadro_no_listo(
+                        _causal_hc.hechos,
+                        _m_hecho_fin,
+                        _causal_hc.glosa,
+                        str(data.eps or ""),
+                        _causal_hc.codigo if len(codigos_detectados or []) > 1 else "",
+                    )
+                    logger.info(
+                        f"[HECHO-SIN-HC] {_causal_hc.codigo}: el escrito niega "
+                        f"{_causal_hc.hechos} sin la historia clínica"
+                    )
+                    break
+        except Exception as _e_hf:
+            logger.debug(f"[HECHO-SIN-HC] freno no aplicado: {_e_hf}")
+
         # ── El soporte que el anexo SÍ exige, llamado «no exigible» (13-10-2026) ──
         # Batería 9c39ebc3 (N08-2, N08-3, N23-3); decisión de Yesid: «Quitar el
         # empuje y frenar». Si el escrito llama «no exigible», «adicional», «no
@@ -19504,12 +21137,15 @@ class GlosaService:
         # condición, queda NO LISTO. No se reescribe nada. Es la misma prueba del
         # segundo intento, con la misma lista y el mismo documento que vio la IA
         # (`texto_ia`, `_documento_precisado`): solo cuando escribió la IA.
+        # 14-10-2026 (batería b5dd0fd1, H05): también sin documento precisado,
+        # porque la causal puede nombrar uno (la epicrisis en la SO0101). Que la
+        # IA escribió lo dice que `_documento_precisado` exista, aunque esté vacío.
         try:
             if (
                 str(prefijo or "").upper() == "SO"
                 and modo_resp == "defender"
                 and not argumento_fijo
-                and locals().get("_documento_precisado")
+                and "_documento_precisado" in locals()
             ):
                 from html import escape as html_escape
 
@@ -19522,6 +21158,7 @@ class GlosaService:
                     _todo_el_escrito(dictamen),
                     str(locals().get("texto_ia") or texto_base or ""),
                     str(locals().get("_documento_precisado") or ""),
+                    str(codigo_det or ""),
                 )
                 if _hallazgo_exigible:
                     dictamen = dictamen + (
@@ -19531,8 +21168,11 @@ class GlosaService:
                         "EXIGIBLE UN SOPORTE QUE EL ANEXO SÍ EXIGE</h4>"
                         '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
                         f"{html_escape(por_que_es_exigible(_hallazgo_exigible))} Quite esa "
-                        "frase antes de radicar: ofrezca el documento por su nombre, o "
-                        "nómbrelo con su folio si está en el expediente."
+                        # 14-10-2026 (batería b5dd0fd1, SM-05): las mismas palabras
+                        # que recibe la IA.
+                        "frase antes de radicar: ofrezca el documento («EL HOSPITAL PONE A "
+                        "DISPOSICIÓN DE LA ENTIDAD…»), o nómbrelo con su folio si está en el "
+                        "expediente."
                         "</p></div>"
                     )
                     logger.warning(
@@ -19576,6 +21216,74 @@ class GlosaService:
         except Exception as _e_rp:
             logger.debug(f"[REGIMEN-PROPIO] freno no aplicado: {_e_rp}")
 
+        # ── El art. 168 de la Ley 100 a un régimen del art. 279 (14-10-2026) ──
+        # Decisión de Yesid (H09 de la batería b5dd0fd1): «Art. 14 de la Ley 1751
+        # — La Ley Estatutaria 1751 rige para todos: su art. 14 dice que la
+        # urgencia no requiere autorización. El art. 168 de la Ley 100 deja de
+        # citarse en FOMAG y en los demás regímenes del art. 279.» No se reescribe
+        # nada: queda NO LISTO y se dice cuál frase. La prueba es
+        # `_el_168_a_un_regimen_del_279`, la misma del segundo intento.
+        try:
+            _reg_279, _frase_168 = _el_168_a_un_regimen_del_279(
+                str(data.eps or ""), texto_base or "", _todo_el_escrito(dictamen)
+            )
+            if _frase_168:
+                from html import escape as html_escape
+
+                dictamen = dictamen + (
+                    '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ CITA EL ART. 168 DE LA '
+                    "LEY 100 A UN RÉGIMEN DEL ART. 279</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                    f"El pagador es del régimen {html_escape(_reg_279)}, que el art. 279 de "
+                    "la Ley 100 deja por fuera de esa ley, y el escrito cita su art. 168: «"
+                    f"{html_escape(_frase_168[:260])}». En una urgencia sin autorización, "
+                    "el fundamento es el art. 14 de la Ley Estatutaria 1751 de 2015 "
+                    "(decisión del auditor del 14-10-2026). Corrija esa parte antes de "
+                    "radicar."
+                    "</p></div>"
+                )
+                logger.warning(f"[ART-168-REGIMEN-279] el escrito cita el art. 168: {_reg_279}")
+        except Exception as _e_279:
+            logger.debug(f"[ART-168-REGIMEN-279] freno no aplicado: {_e_279}")
+
+        # ── Lo que incluye el plan de sanidad, sin su texto (14-10-2026) ──
+        # Batería b5dd0fd1 (N10-A). Decisión de Yesid del 14-10: «Quitarlo y no
+        # afirmar — Se quita "(cobertura integral)" y el escrito no afirma qué
+        # incluye el plan de la Policía mientras no tengamos su texto. Se defiende
+        # con la norma del régimen y la carga de la entidad de probar la
+        # exclusión.» Los tres escritos de N10 decían que el plan incluía la
+        # resonancia y salieron LISTOS. Solo la Policía: para el Dispensario, que
+        # tiene el mismo plan, Yesid no lo ha decidido (revisión en contra del
+        # 14-10, PP-4). No se reescribe nada: queda NO LISTO y se dice cuál frase.
+        # La prueba es la misma del segundo intento y de la guarda de la autocrítica.
+        try:
+            _reg_pf, _frase_pf = _lo_que_incluye_el_plan_sin_su_texto(
+                str(data.eps or ""), texto_base or "", _todo_el_escrito(dictamen)
+            )
+            if _frase_pf:
+                from html import escape as html_escape
+
+                dictamen = dictamen + (
+                    '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ AFIRMA QUÉ INCLUYE EL '
+                    "PLAN DE SANIDAD SIN TENER SU TEXTO</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                    "El pagador es del régimen de las Fuerzas Militares y de la Policía "
+                    f"({html_escape(_reg_pf)}) y el escrito afirma qué incluye su plan de "
+                    f"servicios: «{html_escape(_frase_pf[:260])}». El motor no tiene el "
+                    "texto de ese plan. Se defiende con la norma del régimen y con que a la "
+                    "entidad le toca probar la exclusión. Corrija esa frase antes de radicar."
+                    "</p></div>"
+                )
+                logger.warning(
+                    f"[PLAN-DE-SANIDAD] el escrito afirma qué incluye el plan: {_reg_pf}"
+                )
+        except Exception as _e_pf:
+            logger.debug(f"[PLAN-DE-SANIDAD] freno no aplicado: {_e_pf}")
+
         # ── Instrucciones del motor copiadas en el escrito (05-10-2026) ──
         # Aprobado por Yesid después de la batería del 05-10: B05-3 salió
         # «LISTO» con «(≈55 PALABRAS)», «(≈85 PALABRAS)» y «(≈78 PALABRAS)»
@@ -19601,6 +21309,32 @@ class GlosaService:
                 logger.warning(f"[ANOTACIONES-DEL-PROMPT] en el escrito: {_anotaciones[:4]}")
         except Exception as _e_ap:
             logger.debug(f"[ANOTACIONES-DEL-PROMPT] freno no aplicado: {_e_ap}")
+
+        # ── La orden «por su nombre» copiada en el escrito (14-10-2026) ──
+        # Batería b5dd0fd1 (H10); revisión en contra, R-02: solo avisa. Que deje
+        # el escrito NO LISTO es la pregunta de H11, que Yesid no ha contestado.
+        try:
+            _por_nombre = orden_de_ofrecerlo_por_nombre(_todo_el_escrito(dictamen))
+            if _por_nombre:
+                from html import escape as html_escape
+
+                dictamen = dictamen + (
+                    '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ EL ESCRITO REPITE UNA '
+                    "ORDEN DEL MOTOR («POR SU NOMBRE»)</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                    "Dentro del escrito quedó "
+                    + ", ".join(f"«{html_escape(a)}»" for a in _por_nombre[:3])
+                    + ": es una orden que el motor le daba a la IA, no una frase para la "
+                    "entidad. Antes de radicar, cámbiela por el ofrecimiento del documento: "
+                    "«EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…» y el nombre del "
+                    "documento que echa de menos."
+                    "</p></div>"
+                )
+                logger.warning(f"[ORDEN-POR-SU-NOMBRE] en el escrito: {_por_nombre[:3]}")
+        except Exception as _e_pn:
+            logger.debug(f"[ORDEN-POR-SU-NOMBRE] aviso no agregado: {_e_pn}")
 
         # ── «SE ADJUNTA…» con el expediente vacío (05-10-2026) ──
         # Aprobado por Yesid después de las pruebas a mano del 05-10 (B18-1 de
@@ -19676,6 +21410,78 @@ class GlosaService:
                 logger.info("[FECHA-PENDIENTE] glosa sin fecha del servicio")
         except Exception as _e_fp:
             logger.debug(f"[FECHA-PENDIENTE] aviso no aplicado: {_e_fp}")
+
+        # ── El plan de beneficios sin el año de la atención (14-10-2026) ──
+        # Batería b5dd0fd1, L04. Sin el RIPS de la factura el motor no sabe el año
+        # del servicio, y la plantilla del banco nombra las dos normas: «2765 DE
+        # 2025 (2718 DE 2024 SI EL SERVICIO ES DE 2025)». Ocho escritos de N01 a
+        # N03 salieron LISTO así, sin ningún aviso; otro (N03-1) dio la 2765 a
+        # secas. La decisión de Yesid del 05-10 es «según el año del servicio»: el
+        # escrito no se toca, se avisa en «antes de radicar» como dato que falta
+        # (regla del 08-10: sin la fecha, «LISTO — antes de radicar, complete…»).
+        # Solo marca. Escribir la fecha de radicación no lo arregla: el año sale
+        # del RIPS.
+        #
+        # 14-10-2026 (revisión en contra, R-L04-a y R-L04-b):
+        # - a un régimen propio o a una ARL no se le da: el plan de las EPS no les
+        #   aplica, y la marca le decía al auditor que dejara la 2765 (N12 del
+        #   FOMAG, N11 de POSITIVA). La mención que dice que el plan no aplica
+        #   tampoco cuenta (`plan_de_beneficios_que_nombra`);
+        # - arriba el RIPS solo se lee para CO y CL; si el escrito de otra familia
+        #   nombra el plan y la fecha vino del formulario, se lee aquí, como para
+        #   NORMA_DEROGADA, antes de decir que el motor no tiene el año.
+        try:
+            if locals().get("_anio_del_plan") is None:
+                from app.services.few_shot_gold import plan_de_beneficios_que_nombra
+                from app.services.glosa_ia_prompts import regimen_es_arl as _es_arl_plan
+                from app.services.glosa_ia_prompts import regimen_propio as _propio_plan
+
+                _plan_nombrado = plan_de_beneficios_que_nombra(
+                    _todo_el_escrito(_sin_la_voz_del_motor(dictamen))
+                )
+                _eps_del_plan = str(data.eps or "")
+                _fecha_del_plan = locals().get("_fecha_servicio")
+                if _plan_nombrado and (
+                    _es_arl_plan(_eps_del_plan, texto_base or "", fecha_hecho=_fecha_del_plan)
+                    or _propio_plan(_eps_del_plan, texto_base or "", fecha_hecho=_fecha_del_plan)
+                ):
+                    _plan_nombrado = ""
+                if _plan_nombrado:
+                    _primer_del_plan = locals().get("_primer_dia")
+                    if (
+                        _primer_del_plan is None
+                        and locals().get("_rips_servicio") is None
+                        and _fecha_del_plan
+                        and not locals().get("_rips_del_plan_leido")
+                    ):
+                        try:
+                            _primer_del_plan = await asyncio.to_thread(
+                                _primera_fecha_del_rips, data
+                            )
+                        except Exception as _e_rp_plan:  # noqa: BLE001 — sin RIPS, la marca
+                            logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_rp_plan}")
+                    if getattr(_primer_del_plan, "year", None) is not None:
+                        _plan_nombrado = ""
+                if _plan_nombrado:
+                    from html import escape as _esc_plan
+
+                    dictamen = dictamen + (
+                        '<div style="background:#fef3c7;border-left:4px solid #b45309;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ FALTA EL AÑO DE LA '
+                        "ATENCIÓN PARA SABER QUÉ PLAN DE BENEFICIOS RIGE</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                        "El motor no tiene probado el año de la atención (solo lo prueba el "
+                        "RIPS de la factura), y el escrito nombra el plan de beneficios: «"
+                        f"{_esc_plan(_plan_nombrado)}». Antes de radicar, en todas las "
+                        "menciones deje la Resolución 2765 de 2025 si el servicio es de "
+                        "2026, o la Resolución 2718 de 2024 si es de 2025, y quite la otra. "
+                        "Es un dato que falta, no un error del escrito."
+                        "</p></div>"
+                    )
+                    logger.info("[PLAN-DE-BENEFICIOS] el escrito lo nombra sin el año probado")
+        except Exception as _e_pb_aviso:
+            logger.debug(f"[PLAN-DE-BENEFICIOS] aviso no aplicado: {_e_pb_aviso}")
 
         # ── El documento le da instrucciones al auditor (05-10-2026) ──
         # Aprobado por Yesid después de las pruebas a mano (GL-4895, sin
@@ -19933,6 +21739,34 @@ class GlosaService:
                 score = round(min(float(score), _conf_bloq * 100.0 + 10.0), 1)
         except Exception as _e_cb:
             logger.debug(f"[CONFIANZA-BLOQUEO] no aplicado: {_e_cb}")
+
+        # 14-10-2026 (batería b5dd0fd1, H06). El segundo intento que pide el valor
+        # objetado («valor_no_textual») puede volver sin él, y el motor se queda con
+        # la primera respuesta sin decir nada: N12-3 y N08-1 salieron sin la cifra.
+        # Es un aviso, no un NO LISTO: endurecerlo es decisión de Yesid.
+        #
+        # Solo cuando el motor pidió ese segundo intento (`_pidio_la_cifra`; R-02 de
+        # la revisión en contra). Antes salía en cualquier escrito sin la cifra, y le
+        # pedía al auditor editar a mano textos fijos aprobados que no pasan por la
+        # IA —la ratificación (N20) y la extemporánea (N21)— y las plantillas del
+        # banco, que P-47 deja como están mientras Yesid decide.
+        try:
+            _dig_obj = re.sub(r"[^\d]", "", str(valor_raw or ""))
+            _arg_final = _solo_texto_argumento(dictamen or "") or ""
+            if (
+                _pidio_la_cifra
+                and len(_dig_obj) >= 4
+                and not str(valor_raw or "").upper().startswith("EL VALOR")
+                and _arg_final.strip()
+                and _dig_obj not in re.sub(r"[^\d]", "", _arg_final)
+            ):
+                _correcciones = list(locals().get("_correcciones") or []) + [
+                    f"OJO: el escrito no dice el valor objetado ({valor_raw}). La entidad "
+                    "lee primero la cifra: escríbala en el párrafo de la glosa antes de "
+                    "radicar."
+                ]
+        except Exception as _e_vo:  # noqa: BLE001 — sin el aviso, como antes
+            logger.debug(f"[VALOR-AUSENTE] aviso no aplicado: {_e_vo}")
 
         # 25-09-2026 — La nota de la fecha del RIPS va por todos los caminos,
         # también los de salida temprana: el texto fijo y el dictamen directo
@@ -21678,12 +23512,22 @@ class GlosaService:
             # soportes, y este punto se activaba en los 23 casos.
             "Si el caso trae la 'REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN' "
             "(cobro doble o diferencia de cantidades), esa manda sobre este molde. "
+            # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B): la misma regla,
+            # para el hecho que no se puede desmentir sin la historia clínica.
+            "Lo mismo si la regla es la de un hecho que afirma la entidad y que no se "
+            "puede desmentir sin la historia clinica: ese hecho no se niega. "
             # 13-10-2026 (pedido del grupo de soportes de la batería 9c39ebc3).
             "Si el caso trae el aviso 'ESTA FACTURA NO TIENE SOPORTES A LA VISTA', este "
             "molde no autoriza a decir que un documento esta, reposa o consta en el "
             "expediente.\n"
-            "   P3 FUNDAMENTO (50-80 palabras): cita 2-3 normas reales con su numero exacto "
-            "(Art. X Ley YYYY/AAAA). Entre comillas va SOLO texto copiado al pie de la letra "
+            # 14-10-2026 (batería b5dd0fd1, H04): pedía «su numero exacto (Art. X
+            # Ley YYYY/AAAA)» en toda llamada, también en la autocrítica, y la IA
+            # le ponía artículo a la norma que el caso le daba sin él: «LEY 1562
+            # DE 2012, ARTÍCULO 12» (N11-1), «LEY 100 DE 1993, ARTÍCULO 12»
+            # (N15-2), los dos con un contenido que no tienen.
+            "   P3 FUNDAMENTO (50-80 palabras): cita 2-3 normas reales por su numero "
+            "(Ley YYYY/AAAA); el articulo, solo si este prompt lo trae con su texto; si no, "
+            "la norma sin articulo. Entre comillas va SOLO texto copiado al pie de la letra "
             "del bloque NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL "
             "CONTRATO], con su numero; lo demas se nombra sin comillas (D7, 08-10-2026).\n"
             # 08-10-2026: aquí se pedían, en toda respuesta, los 10 días del art. 57

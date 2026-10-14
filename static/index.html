@@ -8237,6 +8237,9 @@ function iniciarNarracion(traceId){
     var COPY = {
       inicio: function(d){ return '🔎 Preparando el análisis' + (d.eps ? ' para ' + d.eps : '') + '…'; },
       pdfs_extraidos: function(d){ return '📄 Leí ' + (d.n_archivos||0) + ' soporte(s) del expediente…'; },
+      // 14-10-2026 — el índice de soportes estaba viejo y se está volviendo a
+      // recorrer el servidor (minutos). Llega al empezar y cada 30 s.
+      indice_soportes: function(d){ var min = Math.floor((d.segundos||0) / 60); return '🗂️ Actualizando el índice de soportes del servidor (puede tardar unos minutos; el motor sigue atendiendo)…' + (min ? ' Van ' + min + ' min.' : ''); },
       auditor_forense_inicio: function(d){ return '🕵️ Leyendo ' + (d.pdfs||0) + ' soporte(s) del expediente folio por folio… (1-2 min)'; },
       auditor_forense: function(){ return '🕵️ Revisé los soportes (folios, historia clínica)…'; },
       tarifa_lookup: function(d){ return d.encontrada ? '💲 Verifiqué la tarifa pactada del contrato…' : '💲 Revisé el contrato de la EPS…'; },
@@ -8250,9 +8253,18 @@ function iniciarNarracion(traceId){
       sin_narracion: function(){ return '📡 La narración en vivo no volvió. El dictamen sigue generándose y aparecerá aquí al terminar.'; },
       sin_canal: function(){ return '📡 Los pasos en vivo no están disponibles ahora. El análisis sigue y el dictamen aparecerá aquí al terminar.'; }
     };
+    // 14-10-2026 — los avisos que se repiten mientras dura una espera larga se
+    // actualizan en su propio renglón en vez de apilar uno nuevo cada 30 s.
+    var EN_SU_RENGLON = { indice_soportes: true };
     function agregar(tipo, datos){
       var fn = COPY[tipo]; if(!fn || !steps) return;
+      var ultima = steps.lastElementChild;
+      if(EN_SU_RENGLON[tipo] && ultima && ultima.getAttribute('data-paso') === tipo){
+        ultima.textContent = fn(datos||{});
+        return;
+      }
       var line = document.createElement('div');
+      line.setAttribute('data-paso', tipo);
       line.style.cssText = 'opacity:0;transition:opacity .3s;margin:3px 0;';
       line.textContent = fn(datos||{});
       steps.appendChild(line);
@@ -25449,7 +25461,12 @@ async function exportXLSX(){
   try{
     showLoading();
     var r=await fetch(url,{headers:authH()});
-    if(!r.ok){ hideLoading(); toast('Error','No se pudo exportar: '+r.status,'error'); return; }
+    if(!r.ok){
+      // 14-10-2026: un 409 dice por qué no hay archivo (todas las glosas siguen
+      // sin respuesta). Se muestra ese porqué, no solo el número del error.
+      var de={}; try{ de=await r.json(); }catch(_e){}
+      hideLoading(); toast('No se pudo exportar', de.detail || ('Error '+r.status),'error'); return;
+    }
     var blob=await r.blob();
     var a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
@@ -25457,7 +25474,18 @@ async function exportXLSX(){
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){URL.revokeObjectURL(a.href);}, 2000);
     hideLoading();
-    toast('Descarga lista','Excel generado correctamente','success');
+    // 14-10-2026: el Excel radicable deja por fuera las glosas sin respuesta
+    // (dictamen vacío o con el aviso «Pendiente de análisis» del importador).
+    // El servidor dice cuántas en X-Glosas-Sin-Respuesta.
+    var sinResp=parseInt(r.headers.get('X-Glosas-Sin-Respuesta')||'0',10)||0;
+    if(sinResp>0){
+      toast('Descarga lista, pero incompleta',
+        (sinResp===1 ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
+                     : sinResp+' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.'),
+        'warning',{duracion:15000});
+    } else {
+      toast('Descarga lista','Excel generado correctamente','success');
+    }
   }catch(e){ hideLoading(); toast('Error','Conexión: '+e.message,'error'); }
 }
 

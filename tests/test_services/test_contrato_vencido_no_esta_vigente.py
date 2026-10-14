@@ -35,6 +35,15 @@ import pytest
 
 from app.services.glosa_service import _no_afirmar_contrato_vencido
 
+# 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H07): «Si el escrito
+# afirma la vigencia o la tarifa del contrato, segundo intento y NO LISTO.» Sin la
+# fecha del servicio la red ya no reescribe (lo que ponía, «QUE RIGIÓ LA RELACIÓN
+# ENTRE LAS PARTES», también afirma que el contrato rigió): lo frena
+# `contrato_sin_fecha`. Estas pruebas fijaban la red sin fecha; ahora le pasan una
+# fecha del servicio para seguir probando lo que hace con ella, que no cambió. Lo
+# de sin fecha está en `test_sin_fecha_no_se_afirma_el_contrato.py`.
+CON_FECHA = "2026-09-15"
+
 
 @pytest.fixture
 def vencido(monkeypatch):
@@ -65,7 +74,9 @@ class TestYaNoAfirmaQueSigueVigente:
     )
 
     def test_la_frase_exacta_del_expediente(self, vencido):
-        r = _no_afirmar_contrato_vencido(self.FRASE_GL118, eps="DISPENSARIO MEDICO")
+        r = _no_afirmar_contrato_vencido(
+            self.FRASE_GL118, eps="DISPENSARIO MEDICO", fecha_servicio=CON_FECHA
+        )
         assert "PERMANECE VIGENTE" not in r.upper()
         assert "RIGIÓ LA RELACIÓN ENTRE LAS PARTES" in r
 
@@ -79,27 +90,34 @@ class TestYaNoAfirmaQueSigueVigente:
         ],
     )
     def test_las_otras_formas_de_decirlo(self, vencido, frase):
-        r = _no_afirmar_contrato_vencido(frase, eps="DISPENSARIO MEDICO")
+        r = _no_afirmar_contrato_vencido(frase, eps="DISPENSARIO MEDICO", fecha_servicio=CON_FECHA)
         assert r != frase, f"se escapó: {frase}"
         assert "VIGENTE" not in r.upper() or "RIGIÓ" in r.upper()
 
     def test_el_numero_del_contrato_no_se_borra(self, vencido):
         """Nombrar el contrato es correcto; lo que sobra es el «sigue vigente»."""
-        r = _no_afirmar_contrato_vencido(self.FRASE_GL118, eps="DISPENSARIO MEDICO")
+        r = _no_afirmar_contrato_vencido(
+            self.FRASE_GL118, eps="DISPENSARIO MEDICO", fecha_servicio=CON_FECHA
+        )
         assert "440-DIGSA/DMBUG-2025" in r
 
 
 class TestNoSeTocaLoQueEstaBien:
     def test_con_contrato_al_dia_no_cambia_nada(self, vigente):
         frase = "EL CONTRATO CSS009-2024 PERMANECE VIGENTE Y RIGE LA TARIFA."
-        assert _no_afirmar_contrato_vencido(frase, eps="COMPENSAR") == frase
+        assert (
+            _no_afirmar_contrato_vencido(frase, eps="COMPENSAR", fecha_servicio=CON_FECHA) == frase
+        )
 
     def test_sin_eps_no_hace_nada(self):
         frase = "EL CONTRATO PERMANECE VIGENTE."
-        assert _no_afirmar_contrato_vencido(frase, eps="") == frase
+        assert _no_afirmar_contrato_vencido(frase, eps="", fecha_servicio=CON_FECHA) == frase
 
     def test_dictamen_vacio_no_rompe(self, vencido):
-        assert _no_afirmar_contrato_vencido("", eps="DISPENSARIO MEDICO") == ""
+        assert (
+            _no_afirmar_contrato_vencido("", eps="DISPENSARIO MEDICO", fecha_servicio=CON_FECHA)
+            == ""
+        )
 
 
 class TestElPromptYaNoSeContradice:

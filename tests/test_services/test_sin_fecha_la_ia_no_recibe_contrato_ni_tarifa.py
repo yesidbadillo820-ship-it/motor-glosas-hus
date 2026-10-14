@@ -21,11 +21,18 @@ Los moldes viven en SYSTEM_BASE, un texto fijo que se arma igual para todas las
 glosas (así se aprovecha la memoria del proveedor de IA). No se tocó: la orden
 de quitar esos huecos va en los datos del caso, que es lo que cambia de glosa a
 glosa. El recuadro del papel sigue saliendo con la ficha.
+
+14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H17): «El recuadro
+dice "no determinado (falta la fecha del servicio)", sin liquidación.» Desde ese
+día el recuadro ya no sale con la ficha: dice «NO DETERMINADO (FALTA LA FECHA DEL
+SERVICIO)». La ficha (el contrato que terminó) la sigue nombrando el aviso del
+auditor, que no se radica. Ver `test_sin_fecha_no_se_afirma_el_contrato.py`.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import re
 
 import pytest
 
@@ -116,7 +123,12 @@ class TestLaCalculadoraDeTarifasTampocoAfirma:
         from app.services.glosa_ia_prompts import get_system_prompt
 
         sistema = get_system_prompt("TA", "NUEVA EPS", dt.date(2026, 3, 15))
-        assert "SOAT_pleno × factor_contractual" in sistema
+        # 14-10-2026 (batería b5dd0fd1, R-07): antes se fijaba «SOAT_pleno ×
+        # factor_contractual». Con un pacto vigente esa palabra deja NO LISTO el
+        # escrito (freno de la ficha), y la calculadora ya no la dice; lo que esta
+        # prueba cuida —que con contrato siga la cuenta con el factor— no cambia.
+        assert "valor SOAT del servicio × factor_contractual" in sistema
+        assert "SOAT pleno" not in sistema and "SOAT_pleno" not in sistema
 
     def test_sin_contrato_de_verdad_sigue_igual(self):
         from app.services.glosa_ia_prompts import get_system_prompt
@@ -183,6 +195,13 @@ async def test_el_recuadro_del_papel_sigue_con_la_ficha(monkeypatch):
     monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
     prompts: list[str] = []
 
+    # 14-10-2026 (batería b5dd0fd1, H17 a): esta prueba usaba una CL0101 que no
+    # nombra el contrato ni la tarifa, y fijaba que su recuadro salía con la ficha
+    # del contrato vencido. Eso es justo lo que se corrigió: con fecha esa causal
+    # sale con las casillas vacías, y ahora sin fecha también (MG-06; ver
+    # test_lo_que_mostro_la_bateria_b5dd_contrato.py). Lo que esta prueba cuida
+    # —que el recuadro siga con la ficha— vale cuando la glosa sí toca el contrato,
+    # y así se prueba ahora: la misma CL0101, que invoca «lo pactado en el contrato».
     async def fake_ia(self, system, user, eps="", codigo="", **k):
         prompts.append(user)
         # La IA obedece: en las casillas escribe lo que recibió.
@@ -200,14 +219,27 @@ async def test_el_recuadro_del_papel_sigue_con_la_ficha(monkeypatch):
     data = GlosaInput(
         eps="NUEVA EPS",
         etapa="RESPUESTA A GLOSA",
-        tabla_excel=("CL0101 - NO SE JUSTIFICA LA ESTANCIA ADICIONAL - VALOR OBJETADO: $ 300.000"),
+        tabla_excel=(
+            "CL0101 - NO SE JUSTIFICA LA ESTANCIA ADICIONAL SEGUN LO PACTADO EN EL CONTRATO "
+            "- VALOR OBJETADO: $ 300.000"
+        ),
         valor_aceptado="0",
         numero_factura="HUS0000999925",
     )
     resultado = await gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={})
     assert prompts and NO_AFIRMAR_SIN_FECHA in prompts[0]
     papel = resultado.dictamen or ""
-    # El recuadro: la ficha, como siempre.
-    assert "VIGENCIA TERMINADA" in papel
-    assert "02-01-06-00077-2017" in papel
+    # 14-10-2026 (decisión de Yesid del 14-10, H17): esta prueba fijaba que el
+    # recuadro salía con la ficha («CONTRATO CON VIGENCIA TERMINADA…», «…SE LIQUIDA A
+    # SOAT PLENO…»), y pasaba también porque el aviso del auditor nombra el
+    # contrato. Eso es justo lo que la decisión cambió: el recuadro dice «NO
+    # DETERMINADO (FALTA LA FECHA DEL SERVICIO)», sin liquidación. El contrato que
+    # terminó lo sigue nombrando el aviso del auditor («FALTA LA FECHA DEL
+    # SERVICIO…»), que no se radica.
+    from app.services.glosa_ia_prompts import CONTRATO_SIN_FECHA, TARIFA_SIN_FECHA
+
+    contrato = re.findall(r"<div><b>Contrato:</b>\s*([^<]*)</div>", papel)
+    tarifa = re.findall(r"<div><b>Tarifa [a-z]+:</b>\s*([^<]*)</div>", papel)
+    assert contrato == [CONTRATO_SIN_FECHA] and tarifa == [TARIFA_SIN_FECHA]
+    assert "VIGENCIA TERMINADA" in papel and "02-01-06-00077-2017" in papel  # el aviso
     assert NO_AFIRMAR_SIN_FECHA not in papel, "la marca para la IA llegó al papel"

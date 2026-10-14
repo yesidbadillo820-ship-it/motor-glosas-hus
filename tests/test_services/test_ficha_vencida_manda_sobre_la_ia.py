@@ -69,9 +69,17 @@ class TestElMotorNoLeCreeAlModelo:
         assert "contrato_ia = _num_ficha" in MOTOR.split("_vigencia_vencida")[-1]
 
     def test_el_gestor_se_entera_de_la_correccion(self):
+        # 14-10-2026 — decisión de Yesid del 14-10 (H17) y R7 de la revisión en
+        # contra. La nota decía «…se reemplazó por "TARIFA NO DETERMINADA"»; desde
+        # la decisión dice lo que dice la casilla, TARIFA_SIN_FECHA («NO DETERMINADA
+        # (FALTA LA FECHA DEL SERVICIO)»). Esta prueba seguía buscando la frase vieja
+        # y pasaba solo porque quedaba en los comentarios del motor.
+        from app.services.glosa_ia_prompts import TARIFA_SIN_FECHA
+
         assert "_correcciones_previas" in MOTOR
         assert 'locals().get("_correcciones_previas") or []' in MOTOR
-        assert "TARIFA NO DETERMINADA" in MOTOR
+        assert "NO DETERMINADA" in TARIFA_SIN_FECHA
+        assert 'f"«{TARIFA_SIN_FECHA}»."' in MOTOR
 
     def test_la_guarda_nunca_tumba_el_dictamen(self):
         assert "[VIGENCIA-VENCIDA] guarda no aplicada" in MOTOR

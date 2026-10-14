@@ -530,9 +530,14 @@ def bloque_banco_respuestas(
     if ejemplos:
         ejemplos = ejemplos[: max(1, max_ejemplos)]
     if ejemplos and sin_soportes:
-        from app.services.few_shot_gold import afirma_soportes
+        from app.services.few_shot_gold import afirma_soportes, afirma_lo_que_dice_un_documento
 
-        ejemplos = tuple(e for e in ejemplos if not afirma_soportes(e))
+        # 14-10-2026 (batería b5dd0fd1, SM-03): también el que dice qué contiene
+        # un documento clínico («LAS NOTAS DE EVOLUCIÓN DIARIA DEMUESTRAN…», el
+        # ejemplo CL de estancia), con la misma prueba del freno del final.
+        ejemplos = tuple(
+            e for e in ejemplos if not afirma_soportes(e) and not afirma_lo_que_dice_un_documento(e)
+        )
     if ejemplos and sin_el_contrato:
         ejemplos = tuple(e for e in ejemplos if not _RE_HABLA_DEL_CONTRATO.search(e))
     if not ejemplos:
@@ -563,8 +568,11 @@ def bloque_banco_respuestas(
         + "valor, fechas, datos clínicos, CUPS, etc.).\n\n"
         "OBSERVA Y REPLICA:\n"
         "  • Apertura: 'ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE…'\n"
-        "  • Citas normativas con número EXACTO (Ley NNN de YYYY, "
-        "Resolución NNNN de YYYY, Decreto NNN de YYYY, Art. N)\n"
+        # 14-10-2026 (batería b5dd0fd1, H04): sin «Art. N» a secas. El artículo,
+        # solo si el prompt lo trae; si no, la IA lo rellenaba (N15-2).
+        "  • Citas normativas con su número (Ley NNN de YYYY, "
+        "Resolución NNNN de YYYY, Decreto NNN de YYYY); el artículo, solo si este "
+        "prompt lo trae — si no, la norma sin artículo\n"
         "  • Tono firme y resolutivo, sin condicionales débiles\n"
         "  • Cierre exigiendo el levantamiento total + pago inmediato\n"
         "  • Terminología jurídico-médica precisa\n\n"

@@ -12,8 +12,11 @@ recepción). Este módulo lo construye 100 % desde la BD:
     fila 3  header de 12 columnas (No., FACTURA, …, RESPUESTA ESE HUS)
     filas   UNA POR CONCEPTO/SERVICIO glosado (ConceptoGlosaRecord);
             si la glosa no tiene conceptos cargados, una fila con los
-            datos de la propia GlosaRecord.
-    última  TOTAL GLOSADO (suma de VR GLOSADO)
+            datos de la propia GlosaRecord. Desde el 14-10-2026 un
+            renglón SIN RESPUESTA (dictamen vacío o con el letrero
+            «Pendiente de análisis» del importador) no va: la descarga
+            dice cuántas glosas quedaron por fuera.
+    última  TOTAL GLOSADO (suma de VR GLOSADO de lo que va en el archivo)
 
   Hoja «FUNDAMENTO JURÍDICO»
     6 secciones numeradas generadas desde ContratoRecord (NITs, SECOP,
@@ -31,11 +34,16 @@ Reutiliza (no duplica):
     normativas, descartando las instrucciones dirigidas a la IA.
 """
 
+import functools
 import json
 import re
+import unicodedata
 from collections import Counter
+from copy import copy
+from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
+from urllib.parse import quote
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -52,6 +60,7 @@ from app.models.db import (
     ImportacionRecepcionRecord,
 )
 from app.services.contexto_contractual_enriquecido import _regimen_especial_texto
+from app.services.detector_requiere_soportes import sin_dictamen_real
 from app.services.dictamen_secciones import extraer_seccion_por_codigo
 from app.services.glosa_ia_prompts import get_contrato
 from app.services.recepcion_excel_response import _truncar_para_celda
@@ -235,18 +244,39 @@ def _color_decision(decision: str) -> str:
 # (recepcion_excel_response.py) NO lleva este filtro a propósito. Ese va por
 # correo a los gestores del hospital, y ahí los avisos son justamente lo que
 # tienen que leer antes de radicar.
+@functools.lru_cache(maxsize=256)
 def _texto_para_la_entidad(html: str) -> str:
-    """HTML del dictamen → texto de celda, sin los recuadros internos."""
+    """HTML del dictamen → texto de celda, sin los recuadros internos.
+
+    14-10-2026 (importación #11 de Yesid): una glosa de COOSALUD trae cientos
+    de conceptos y cada renglón volvía a convertir el MISMO dictamen; el
+    radicable de ese lote tardaba 92 s y el túnel corta hacia los 100 s. Es
+    una función pura del texto: se recuerda el resultado."""
     return _truncar_para_celda(dictamen_a_texto_plano(quitar_cuadros_de_trabajo(html or "")))
+
+
+@functools.lru_cache(maxsize=2048)
+def _seccion_del_codigo(dictamen: str, codigo_concepto: str, codigo_principal: str | None):
+    """`extraer_seccion_por_codigo`, recordado: los conceptos de una glosa con
+    el mismo código piden la misma sección del mismo dictamen."""
+    return extraer_seccion_por_codigo(
+        dictamen, codigo_concepto=codigo_concepto, codigo_principal=codigo_principal
+    )
 
 
 def _respuesta_fila(
     glosa: GlosaRecord,
     concepto: ConceptoGlosaRecord | None,
     multi_concepto: bool = False,
+    glosa_respondida: bool | None = None,
+    concepto_respondido: bool | None = None,
 ) -> str:
     """RESPUESTA ESE HUS de la fila: dictamen del concepto si está
     poblado; si no, dictamen de la glosa; si tampoco, marca PENDIENTE.
+
+    `glosa_respondida` y `concepto_respondido` los pasa `_filas_del_lote`,
+    que ya los decidió una vez por glosa (14-10-2026); si no llegan, se
+    deciden aquí mismo con el mismo criterio.
 
     Regresión 12-jun-2026 (export del dueño): en glosas con VARIOS
     conceptos el campo por-concepto casi nunca viene, así que todas las
@@ -257,19 +287,22 @@ def _respuesta_fila(
     separadores «═══ RESPUESTA AL CÓDIGO … ═══» (multi_codigo.py) y cada
     fila recibe SOLO su sección — el flujo de análisis no se toca.
     """
-    if concepto is not None and (concepto.dictamen_html or "").strip():
+    # 14-10-2026: «tiene respuesta» se decide con `sin_dictamen_real`, el mismo
+    # criterio de todos los radicables: el letrero del importador cuenta como
+    # vacío, no como la respuesta del hospital.
+    if concepto_respondido is None:
+        concepto_respondido = concepto is not None and not sin_dictamen_real(concepto.dictamen_html)
+    if concepto_respondido:
         return _texto_para_la_entidad(concepto.dictamen_html)
-    if (glosa.dictamen or "").strip():
+    if glosa_respondida is None:
+        glosa_respondida = not sin_dictamen_real(glosa.dictamen)
+    if glosa_respondida:
         if concepto is not None and multi_concepto:
             cod_glosa = (glosa.codigo_glosa or "").strip().upper()
             # Mismo fallback que la columna CÓD. GLOSA: un concepto sin
             # código hereda el de la glosa (y con él, su sección principal).
             cod_concepto = (concepto.codigo_glosa or "").strip().upper() or cod_glosa
-            seccion = extraer_seccion_por_codigo(
-                glosa.dictamen,
-                codigo_concepto=cod_concepto,
-                codigo_principal=cod_glosa or None,
-            )
+            seccion = _seccion_del_codigo(glosa.dictamen or "", cod_concepto, cod_glosa or None)
             if seccion:
                 return _texto_para_la_entidad(seccion)
             if cod_concepto and cod_glosa and cod_concepto != cod_glosa:
@@ -449,27 +482,54 @@ def _orden_glosa(g: GlosaRecord):
 def _filas_del_lote(
     glosas: list[GlosaRecord],
     conceptos_por_glosa: dict[int, list[ConceptoGlosaRecord]],
-) -> list[dict]:
+) -> tuple[list[dict], set[int]]:
     """Aplana glosas → una fila por concepto (o una por glosa sin
-    conceptos). Cada dict trae las 12 columnas ya resueltas."""
+    conceptos). Cada dict trae las 12 columnas ya resueltas.
+
+    Devuelve también los IDs de las glosas que dejaron algún renglón por
+    fuera porque siguen sin respuesta (ver la nota de abajo).
+    """
     filas: list[dict] = []
+    sin_respuesta: set[int] = set()
     for g in sorted(glosas, key=_orden_glosa):
         conceptos = conceptos_por_glosa.get(g.id) or [None]
         # Con 2+ conceptos la columna RESPUESTA se divide por código (fix
         # 12-jun-2026: filas duplicadas); con uno solo, status quo.
         multi = len(conceptos) > 1
+        # 14-10-2026 (revisión en contra): si la glosa tiene respuesta se
+        # decide UNA vez aquí, no en cada renglón. Revisar el dictamen es
+        # pasarlo entero a mayúsculas y buscar el letrero; en un lote de
+        # COOSALUD ya contestado (~9 KB por dictamen, ~99 renglones por
+        # glosa) hacerlo dos veces por renglón sumaba ~9 s a una ruta que el
+        # túnel corta hacia los 100 s.
+        glosa_respondida = not sin_dictamen_real(g.dictamen)
         for c in conceptos:
+            # 14-10-2026 — un renglón SIN RESPUESTA no va en el radicable.
+            # Antes, la glosa con el letrero del importador («Glosa importada
+            # desde recepción. Pendiente de análisis…») salía con DECISIÓN «NO
+            # ACEPTA» y el letrero como RESPUESTA ESE HUS; y la que el detector
+            # de soportes dejó sin dictamen, como «NO ACEPTA (VALIDAR SOPORTE
+            # HC…)». Ninguna de las dos tiene una sola razón escrita: radicarlas
+            # es decirle «no acepto» a la entidad sin decirle por qué. El
+            # letrero cuenta EXACTAMENTE igual que el dictamen vacío (que hasta
+            # hoy salía como renglón gris «PENDIENTE»): los dos quedan por
+            # fuera mientras Yesid no diga qué debe llevar ese renglón, y la
+            # descarga dice cuántas glosas quedaron así
+            # (`RadicableGenerado.glosas_sin_respuesta`).
+            concepto_respondido = c is not None and not sin_dictamen_real(c.dictamen_html)
+            tiene_respuesta = glosa_respondida or concepto_respondido
+            if not tiene_respuesta:
+                sin_respuesta.add(g.id)
+                continue
             decision = _decision_hus(
                 g.codigo_respuesta,
                 g.estado,
                 g.score,
-                tiene_respuesta=bool(
-                    (g.dictamen or "").strip()
-                    or (c is not None and (c.dictamen_html or "").strip())
-                ),
+                tiene_respuesta=tiene_respuesta,
             )
             filas.append(
                 {
+                    "glosa_id": g.id,
                     "factura": g.factura or "",
                     "consec": _consec_celda(g.consecutivo_dgh),
                     "fecha_factura": (
@@ -492,10 +552,16 @@ def _filas_del_lote(
                         or ""
                     ),
                     "decision": decision,
-                    "respuesta": _respuesta_fila(g, c, multi_concepto=multi),
+                    "respuesta": _respuesta_fila(
+                        g,
+                        c,
+                        multi_concepto=multi,
+                        glosa_respondida=glosa_respondida,
+                        concepto_respondido=concepto_respondido,
+                    ),
                 }
             )
-    return filas
+    return filas, sin_respuesta
 
 
 def _armar_hoja_respuesta(ws: Worksheet, ctx: _ContextoLote, filas: list[dict]) -> None:
@@ -540,6 +606,7 @@ def _armar_hoja_respuesta(ws: Worksheet, ctx: _ContextoLote, filas: list[dict]) 
     align_texto = Alignment(vertical="top", wrap_text=True)
     align_num = Alignment(horizontal="right", vertical="top", wrap_text=True)
     fila_excel = 4
+    estilos_hechos: dict[tuple, object] = {}
     for f in filas:
         valores = [
             fila_excel - 3,  # No. consecutivo por fila
@@ -559,6 +626,14 @@ def _armar_hoja_respuesta(ws: Worksheet, ctx: _ContextoLote, filas: list[dict]) 
             # Ronda 30: sanear texto de EPS/dictamen (inyección de fórmulas
             # Excel + caracteres de control). Los números pasan intactos.
             celda = ws.cell(row=fila_excel, column=col, value=sanear_celda_excel(valor))
+            # 14-10-2026: el formato se arma una vez por tipo de celda y se
+            # copia a las demás (asignar Font/Alignment/Border a cada una de
+            # 37.000 filas era más de la mitad de los 92 s del radicable).
+            clave = (col, _color_decision(f["decision"]) if col == 11 else "")
+            modelo = estilos_hechos.get(clave)
+            if modelo is not None:
+                celda._style = copy(modelo)
+                continue
             celda.border = _BORDE_FINO
             if col in (5, 9):  # VR FACTURA / VR GLOSADO
                 celda.font = fuente_dato
@@ -572,6 +647,7 @@ def _armar_hoja_respuesta(ws: Worksheet, ctx: _ContextoLote, filas: list[dict]) 
             else:
                 celda.font = fuente_dato
                 celda.alignment = align_texto
+            estilos_hechos[clave] = copy(celda._style)
         ws.row_dimensions[fila_excel].height = _ALTO_FILA_DATOS
         fila_excel += 1
 
@@ -841,6 +917,60 @@ def entidades_del_lote(db, recepcion_import_id: int | None = None, glosa_ids=Non
     ]
 
 
+def _distintivo_entidad(eps: str) -> str:
+    """«AXA COLPATRIA SEGUROS S.A. SOAT - UVT» → «AXA_COLPATRIA_SEGUROS_S_A_SOAT_UVT».
+
+    La razón social completa, escrita como se puede escribir en un nombre de
+    archivo (sin tildes, sin signos), hasta 60 caracteres. No menos: lo que
+    distingue a dos entidades suele ir al final («… SOAT - UVT» / «… SOAT -
+    UVB»), y con 40 «LA PREVISORA S A COMPAÑIA DE SEGUROS SOAT - UVB» quedaba
+    en «…_SEGUROS_SOA», sin el UVB (caso real del Excel 2, 14-10-2026).
+    """
+    t = unicodedata.normalize("NFKD", (eps or "").upper())
+    t = "".join(ch for ch in t if not unicodedata.combining(ch))
+    return re.sub(r"[^A-Z0-9]+", "_", t).strip("_")[:60].rstrip("_") or "ENTIDAD"
+
+
+class NombresDelZip:
+    """Un nombre de archivo distinto para cada entidad dentro del .zip.
+
+    14-10-2026 (revisión en contra, con el Excel real 2 de Yesid). El nombre
+    del radicable lleva la sigla de la entidad, y dos pagadores distintos
+    pueden tener la misma: «AXA COLPATRIA SEGUROS S.A. SOAT - UVT» y «… SOAT
+    UVB» daban los dos RESPUESTA_GLOSAS_AXA_30SEP2026_HUS.xlsx. Dentro del .zip
+    quedaban dos archivos con el mismo nombre y, al descomprimir, uno pisaba al
+    otro: el radicable de una de las dos entidades se perdía sin aviso.
+
+    Cuando la sigla se repite en el lote, TODAS las entidades que la comparten
+    llevan su razón social en el nombre (así se sabe cuál es cuál, no solo que
+    son distintas). Si aun así dos nombres coinciden, el segundo lleva _2, _3…
+    """
+
+    def __init__(self, entidades: list[dict]):
+        cuenta = Counter(e.get("sigla") for e in entidades)
+        self._repetidas = {s for s, n in cuenta.items() if n > 1}
+        self._usados: set[str] = set()
+
+    def para(self, nombre: str, entidad: dict) -> str:
+        sigla = entidad.get("sigla") or ""
+        if sigla in self._repetidas:
+            distintivo = _distintivo_entidad(entidad.get("eps") or "")
+            prefijo = f"RESPUESTA_GLOSAS_{sigla}_"
+            if nombre.startswith(prefijo):
+                nombre = f"RESPUESTA_GLOSAS_{distintivo}_{nombre[len(prefijo) :]}"
+            else:
+                base, _, ext = nombre.rpartition(".")
+                nombre = f"{base}_{distintivo}.{ext}"
+        if nombre in self._usados:
+            base, _, ext = nombre.rpartition(".")
+            n = 2
+            while f"{base}_{n}.{ext}" in self._usados:
+                n += 1
+            nombre = f"{base}_{n}.{ext}"
+        self._usados.add(nombre)
+        return nombre
+
+
 def _ids_del_lote(db, recepcion_import_id: int | None, glosa_ids) -> list[int]:
     """Los IDs de glosa del lote, vengan de una importación o de una lista."""
     if recepcion_import_id is not None:
@@ -856,6 +986,69 @@ def _ids_del_lote(db, recepcion_import_id: int | None, glosa_ids) -> list[int]:
         except (ValueError, TypeError):
             return []
     return list(glosa_ids or [])
+
+
+# ─── Las glosas que siguen sin respuesta (14-10-2026) ────────────────────────
+#
+# El radicable deja por fuera los renglones sin respuesta (ver
+# `_filas_del_lote`). Quien lo descarga tiene que saberlo antes de radicar: las
+# rutas mandan la cantidad en este encabezado HTTP y la pantalla la muestra.
+ENCABEZADO_SIN_RESPUESTA = "X-Glosas-Sin-Respuesta"
+
+# 14-10-2026 (revisión en contra). En el .zip de una importación con varias
+# entidades, la que no tiene nada contestado se queda sin archivo. Con el lote
+# real 1 de Yesid fueron 5, y la pantalla solo decía cuántas glosas quedaron
+# por fuera, no a qué entidades les faltó su radicable. Este encabezado lleva
+# los nombres; va codificado (JSON y luego %XX) porque un encabezado HTTP no
+# admite cualquier carácter y las razones sociales traen Ñ, tildes y guiones.
+ENCABEZADO_ENTIDADES_SIN_RESPUESTA = "X-Entidades-Sin-Respuesta"
+
+
+def valor_encabezado_entidades(entidades: list[str]) -> str:
+    """Nombres de entidad → valor seguro para el encabezado HTTP.
+
+    La pantalla lo lee con `JSON.parse(decodeURIComponent(valor))`.
+    """
+    return quote(json.dumps(entidades, ensure_ascii=False), safe="")
+
+
+def mensaje_sin_respuestas(cantidad: int) -> str:
+    """El porqué de no entregar un radicable vacío, en palabras del auditor.
+
+    Dice «tiene el aviso», no «solo tiene el aviso» (revisión del 14-10-2026):
+    `es_placeholder` reconoce el aviso en cualquier parte del dictamen, así que
+    afirmar que no hay nada más podría ser falso.
+    """
+    if cantidad == 1:
+        return (
+            "La glosa que iba en este radicable sigue sin respuesta: el dictamen está "
+            "vacío o tiene el aviso «Pendiente de análisis». No se genera un archivo "
+            "vacío: contéstela antes de radicar."
+        )
+    return (
+        f"Las {cantidad} glosas que iban en este radicable siguen sin respuesta: el "
+        "dictamen está vacío o tiene el aviso «Pendiente de análisis». No se genera "
+        "un archivo vacío: contéstelas antes de radicar."
+    )
+
+
+class SinRespuestasParaRadicar(ValueError):
+    """Todas las glosas del radicable siguen sin respuesta: no hay qué radicar."""
+
+    def __init__(self, glosas_sin_respuesta: int):
+        self.glosas_sin_respuesta = glosas_sin_respuesta
+        super().__init__(mensaje_sin_respuestas(glosas_sin_respuesta))
+
+
+@dataclass
+class RadicableGenerado:
+    contenido: bytes
+    nombre: str
+    # Glosas con algún renglón por fuera por seguir sin respuesta.
+    glosas_sin_respuesta: int = 0
+    # Glosas que SÍ van en el archivo (14-10-2026: para que la auditoría del
+    # «Exportar Excel» registre lo que de verdad se exportó).
+    glosas_en_el_archivo: int = 0
 
 
 def generar_excel_radicable_con_nombre(
@@ -874,7 +1067,24 @@ def generar_excel_radicable_con_nombre(
 
     Returns:
       (bytes del .xlsx, nombre tipo RESPUESTA_GLOSAS_DMBUG_10JUN2026_HUS.xlsx)
+
+    Raises:
+      SinRespuestasParaRadicar: había glosas, pero ninguna con respuesta.
     """
+    r = generar_excel_radicable_detallado(
+        db, recepcion_import_id=recepcion_import_id, glosa_ids=glosa_ids, eps_filtro=eps_filtro
+    )
+    return r.contenido, r.nombre
+
+
+def generar_excel_radicable_detallado(
+    db,
+    recepcion_import_id: int | None = None,
+    glosa_ids: list[int] | None = None,
+    eps_filtro: str | None = None,
+) -> RadicableGenerado:
+    """Lo mismo que `generar_excel_radicable_con_nombre`, y además cuántas
+    glosas quedaron por fuera por seguir sin respuesta (para avisarlo)."""
     glosa_ids = _ids_del_lote(db, recepcion_import_id, glosa_ids)
     glosas = db.query(GlosaRecord).filter(GlosaRecord.id.in_(glosa_ids)).all() if glosa_ids else []
 
@@ -901,8 +1111,13 @@ def generar_excel_radicable_con_nombre(
         for con in conceptos:
             conceptos_por_glosa.setdefault(con.glosa_id, []).append(con)
 
-    ctx = _ContextoLote(db, glosas)
-    filas = _filas_del_lote(glosas, conceptos_por_glosa)
+    filas, sin_respuesta = _filas_del_lote(glosas, conceptos_por_glosa)
+    if glosas and not filas:
+        raise SinRespuestasParaRadicar(len(sin_respuesta))
+    # El encabezado y el fundamento describen lo que VA en el archivo (las
+    # facturas «de abril a mayo», la fecha de entrega), no lo que quedó afuera.
+    en_el_archivo = {f["glosa_id"] for f in filas}
+    ctx = _ContextoLote(db, [g for g in glosas if g.id in en_el_archivo])
 
     wb = Workbook()
     ws1 = wb.active
@@ -919,8 +1134,11 @@ def generar_excel_radicable_con_nombre(
 
     fecha_dt = ctx.fecha_entrega if isinstance(ctx.fecha_entrega, datetime) else ahora_utc()
     nombre = f"RESPUESTA_GLOSAS_{ctx.entidad_corta}_{_fecha_archivo(fecha_dt)}_HUS.xlsx"
-    logger.info(f"[excel-radicable] generado {nombre}: {len(glosas)} glosas → {len(filas)} filas")
-    return out.getvalue(), nombre
+    logger.info(
+        f"[excel-radicable] generado {nombre}: {len(glosas)} glosas → {len(filas)} filas"
+        f" ({len(sin_respuesta)} glosas sin respuesta, por fuera)"
+    )
+    return RadicableGenerado(out.getvalue(), nombre, len(sin_respuesta), len(en_el_archivo))
 
 
 def generar_excel_radicable(

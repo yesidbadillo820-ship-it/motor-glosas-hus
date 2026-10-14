@@ -17,6 +17,7 @@ from app.core.config import get_settings
 from app.core.logging_utils import set_request_id, logger
 from app.api.deps import get_usuario_actual, get_auditor_o_superior, get_coordinador_o_admin
 from app.services.rate_limit_ia import consumir_cupo_ia as _consumir_cupo_ia
+from app.services.detector_requiere_soportes import sin_dictamen_real
 from app.models.db import (
     UsuarioRecord,
     GlosaRecord,
@@ -467,7 +468,11 @@ def exportar_xlsx(
 
     from fastapi.responses import StreamingResponse
 
-    from app.services.excel_radicable import generar_excel_radicable_con_nombre
+    from app.services.excel_radicable import (
+        ENCABEZADO_SIN_RESPUESTA,
+        SinRespuestasParaRadicar,
+        generar_excel_radicable_detallado,
+    )
 
     repo = GlosaRepository(db)
     glosas_raw = repo.listar_para_export(
@@ -498,31 +503,53 @@ def exportar_xlsx(
     glosas = sorted(visto.values(), key=lambda x: x.creado_en or 0, reverse=True)
     glosa_ids = [g.id for g in glosas]
 
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="EXPORTAR_XLSX",
-        tabla="historial",
-        detalle=f"Registros exportados: {len(glosas)} (formato radicable)",
-    )
+    # 14-10-2026 (revisión en contra): la auditoría se escribe DESPUÉS de armar
+    # el archivo y con lo que de verdad va en él. Antes se escribía con todas
+    # las glosas filtradas, contaba como exportadas las que quedaron por fuera
+    # por seguir sin respuesta, y decía «exportado» aunque la respuesta fuera
+    # un 409 sin archivo. Así cada número del registro se puede rastrear.
+    def _auditar(exportadas: int, sin_respuesta: int, hubo_archivo: bool = True) -> None:
+        detalle = f"Registros exportados: {exportadas} (formato radicable)"
+        if sin_respuesta == 1:
+            detalle += " · 1 glosa sin respuesta quedó por fuera"
+        elif sin_respuesta:
+            detalle += f" · {sin_respuesta} glosas sin respuesta quedaron por fuera"
+        if not hubo_archivo:
+            detalle += " · no se generó archivo"
+        AuditRepository(db).registrar(
+            usuario_email=current_user.email,
+            usuario_rol=current_user.rol,
+            accion="EXPORTAR_XLSX",
+            tabla="historial",
+            detalle=detalle,
+        )
 
     try:
-        contenido, filename = generar_excel_radicable_con_nombre(db, glosa_ids=glosa_ids)
+        resultado = generar_excel_radicable_detallado(db, glosa_ids=glosa_ids)
+    except SinRespuestasParaRadicar as e:
+        # 14-10-2026: todas las glosas filtradas siguen sin respuesta (dictamen
+        # vacío o con el letrero del importador). No se baja un archivo vacío.
+        _auditar(0, e.glosas_sin_respuesta, hubo_archivo=False)
+        raise HTTPException(status_code=409, detail=str(e)) from e
     except Exception as e:
         # Si el generador radicable falla por cualquier razón (lote vacío,
         # datos inconsistentes) devolvemos 422 con la causa — el cliente
         # decide si reintenta con filtros distintos.
-        from fastapi import HTTPException
-
         raise HTTPException(
             status_code=422,
             detail=f"No se pudo generar el Excel radicable: {e}",
         ) from e
 
+    _auditar(resultado.glosas_en_el_archivo, resultado.glosas_sin_respuesta)
     return StreamingResponse(
-        BytesIO(contenido),
+        BytesIO(resultado.contenido),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{resultado.nombre}"',
+            # Cuántas glosas quedaron por fuera por seguir sin respuesta: la
+            # pantalla del historial lo avisa después de descargar.
+            ENCABEZADO_SIN_RESPUESTA: str(resultado.glosas_sin_respuesta),
+        },
     )
 
 
@@ -1483,8 +1510,19 @@ async def refinar_dictamen_endpoint(
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
-    if not glosa.dictamen:
-        raise HTTPException(400, "La glosa no tiene dictamen generado aún")
+    # 14-10-2026 (revisión en contra): el letrero «Pendiente de análisis» del
+    # importador cuenta igual que el dictamen vacío (`sin_dictamen_real`). Antes
+    # se refinaba: la IA escribía el argumento, no encontraba dónde ponerlo y lo
+    # pegaba AL FINAL del letrero; la glosa seguía contando como sin respuesta
+    # y el PDF y el Excel radicable decían que no tenía dictamen. Refinar es
+    # ajustar un análisis que ya existe; sin análisis, primero se analiza (y no
+    # se gasta la IA en refinar un letrero).
+    if sin_dictamen_real(glosa.dictamen):
+        raise HTTPException(
+            400,
+            "La glosa no tiene dictamen generado aún (el campo está vacío o tiene el "
+            "aviso «Pendiente de análisis»): use «Analizar» o «Reanalizar» antes de refinar.",
+        )
 
     cfg = get_settings()
     service = GlosaService(
@@ -2921,7 +2959,9 @@ def descargar_consolidado_de_la_factura(
     if not glosas:
         raise HTTPException(404, "Ninguna glosa encontrada")
 
-    con_escrito = [g for g in glosas if (g.dictamen or "").strip()]
+    # 14-10-2026: el letrero «Pendiente de análisis» del importador cuenta como
+    # sin dictamen; esos conceptos salen en la portada como no respondidos.
+    con_escrito = [g for g in glosas if not sin_dictamen_real(g.dictamen)]
     if not con_escrito:
         raise HTTPException(404, "Ninguno de los conceptos tiene dictamen generado")
 
@@ -3027,7 +3067,8 @@ def exportar_pdfs_radicables_zip(
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for g in glosas:
-            if not (g.dictamen or "").strip():
+            # 14-10-2026: el letrero del importador cuenta como sin dictamen.
+            if sin_dictamen_real(g.dictamen):
                 sin_dictamen.append(g.id)
                 continue
             try:
@@ -5650,11 +5691,11 @@ def check_lote_duplicado(
 
 
 def _recepcion_base_dir() -> str:
-    import os as _os
+    # 14-10-2026: la carpeta se arma en el servicio, que también la lee al
+    # retomar la IA de una importación (el resumen y el Excel original).
+    from app.services.lotes_recepcion import carpeta_recepcion
 
-    d = _os.path.join(_os.getenv("SOPORTES_ROOT", "/data"), "recepcion")
-    _os.makedirs(d, exist_ok=True)
-    return d
+    return carpeta_recepcion()
 
 
 def _guardar_resumen_json(rec_id: int, data: dict) -> None:
@@ -5699,8 +5740,15 @@ async def _procesar_recepcion_bg(
     from app.services.email_service import enviar_resumen_importacion_recepcion
     from app.repositories.audit_repository import AuditRepository
     from app.models.db import ImportacionRecepcionRecord
+    from app.services import lotes_recepcion
 
+    # 14-10-2026: la importación queda anotada como «lote en curso» desde que
+    # empieza (leer un Excel grande tarda minutos) hasta que sale el último
+    # correo, y se quita pase lo que pase (finally). El autodespliegue lo ve
+    # en /sistema/ocupacion y no reinicia el motor en medio: eso dejaba las
+    # importaciones en «procesando…» para siempre.
     db = SessionLocal()
+    propio = lotes_recepcion.reservar(rec_id)
     try:
         servicio = RecepcionService(db)
         resumen = await _asyncio.to_thread(servicio.procesar_excel, contenido)
@@ -5731,6 +5779,7 @@ async def _procesar_recepcion_bg(
 
         glosas_para_auto = list(getattr(resumen, "glosas_ids_para_auto_responder", []) or [])
         glosas_todas = list(getattr(resumen, "glosas_ids_todas", []) or [])
+        lotes_recepcion.anotar_glosas(rec_id, len(glosas_para_auto), glosas_para_auto)
 
         resumen_dict = resumen.to_dict()
         resumen_dict["recepcion_import_id"] = rec_id
@@ -5748,8 +5797,12 @@ async def _procesar_recepcion_bg(
             rec.glosa_ids = _json.dumps(glosas_todas)
             # PROCESANDO → LISTO; el envío del Excel luego lo pasa a
             # ENVIADO/PARCIAL/SIN_DESTINATARIOS (no pisar SIN_ARCHIVO).
+            # 14-10-2026 (revisión en contra): si el Excel no trajo ninguna
+            # glosa (dañado, hoja equivocada, formato que no se reconoce) no
+            # hay lote que la saque de LISTO, y la página decía «el correo no
+            # salió» culpando a un reinicio. Queda en SIN_GLOSAS.
             if rec.estado == "PROCESANDO":
-                rec.estado = "LISTO"
+                rec.estado = "LISTO" if glosas_todas else lotes_recepcion.SIN_GLOSAS
             db.commit()
 
         # El resumen ya es mostrable al usuario (procesar_excel terminó).
@@ -5833,6 +5886,8 @@ async def _procesar_recepcion_bg(
         )
     finally:
         db.close()
+        if propio:
+            lotes_recepcion.soltar(rec_id)
 
 
 @router.post("/importar-recepcion")
@@ -5952,9 +6007,16 @@ def historial_importaciones_recepcion(
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
     """Últimas importaciones de recepción, para listar y ofrecer la
-    descarga del Excel-respuesta anotado de cada una."""
-    import json as _json
-    from app.models.db import ImportacionRecepcionRecord, GlosaRecord
+    descarga del Excel-respuesta anotado de cada una.
+
+    14-10-2026 (importaciones #11 a #13 de Yesid): decía «IA: 454/454
+    listas» con 41 glosas que sólo tenían el letrero del importador, y la
+    hora salía corrida cinco horas. Ahora el letrero no cuenta como
+    respuesta, la hora va con su zona (UTC) y cada importación dice si tiene
+    un lote de la IA corriendo. La cuenta la hace `lotes_recepcion`.
+    """
+    from app.models.db import ImportacionRecepcionRecord
+    from app.services import lotes_recepcion
 
     regs = (
         db.query(ImportacionRecepcionRecord)
@@ -5962,38 +6024,78 @@ def historial_importaciones_recepcion(
         .limit(30)
         .all()
     )
+    ia = lotes_recepcion.estado_ia_de_importaciones(db, regs)
     out = []
     for r in regs:
-        try:
-            ids = _json.loads(r.glosa_ids or "[]")
-        except (ValueError, TypeError):
-            ids = []
-        listos = 0
-        if ids:
-            listos = (
-                db.query(GlosaRecord.id)
-                .filter(
-                    GlosaRecord.id.in_(ids),
-                    GlosaRecord.dictamen.isnot(None),
-                    GlosaRecord.dictamen != "",
-                )
-                .count()
-            )
-        pendientes = max(0, len(ids) - listos)
         out.append(
             {
                 "id": r.id,
-                "creado_en": r.creado_en.isoformat() if r.creado_en else None,
+                "creado_en": lotes_recepcion.hora_utc(r.creado_en),
                 "usuario_email": r.usuario_email,
                 "archivo_nombre": r.archivo_nombre,
                 "total_glosas": r.total_glosas,
                 "estado": r.estado,
                 "descargable": bool(r.ruta_original),
-                "dictamenes_listos": listos,
-                "dictamenes_pendientes": pendientes,
+                **ia[r.id],
             }
         )
     return {"importaciones": out}
+
+
+@router.post("/importar-recepcion/{rec_id}/retomar-ia")
+async def retomar_ia_recepcion(
+    rec_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Relanza la IA de las glosas de una importación que quedaron sin respuesta.
+
+    14-10-2026: el lote de la IA se moría cuando el motor se reiniciaba y no
+    había cómo volver a lanzarlo. Corre en segundo plano (el túnel corta las
+    peticiones de más de ~100 s) y gasta créditos de la IA: sólo lo dispara
+    una persona con el botón de la página. Si la importación sigue en LISTO,
+    al terminar manda el Excel-respuesta por correo como el lote original; si
+    ya pasó de LISTO, no se vuelve a mandar correo.
+
+    Es `async` a propósito: la tarea se crea en el bucle del motor, que es
+    donde corren los lotes.
+    """
+    from app.services import lotes_recepcion
+
+    try:
+        r = lotes_recepcion.retomar_ia(db, rec_id)
+    except lotes_recepcion.ImportacionNoEncontrada:
+        raise HTTPException(404, "Importación no encontrada")
+    except lotes_recepcion.LoteYaEnCurso as e:
+        if e.otras:
+            # 14-10-2026: las mismas glosas están en otra importación (el mismo
+            # Excel subido dos veces) y su lote ya las está trabajando.
+            otras = ", ".join(f"#{n}" for n in e.otras)
+            raise HTTPException(
+                409,
+                f"Esas glosas ya las está trabajando la IA en la importación {otras}. "
+                "Espere a que termine y vuelva a mirar el historial.",
+            )
+        raise HTTPException(
+            409,
+            "La IA ya está trabajando en esta importación. Espere a que termine "
+            "y vuelva a mirar el historial.",
+        )
+    if r["relanzadas"]:
+        try:
+            AuditRepository(db).registrar(
+                usuario_email=current_user.email,
+                usuario_rol=current_user.rol,
+                accion="RETOMAR_IA_RECEPCION",
+                tabla="importaciones_recepcion",
+                registro_id=rec_id,
+                detalle=(
+                    f"glosas={r['relanzadas']} correo_al_terminar={'si' if r['manda_correo'] else 'no'}"
+                ),
+            )
+        except Exception as e:
+            logger.warning(f"[retomar-ia] no se pudo anotar en auditoría rec_id={rec_id}: {e}")
+    return r
 
 
 @router.get("/importar-recepcion/{rec_id}/status")
@@ -6124,8 +6226,14 @@ def descargar_excel_radicable_recepcion(
     from fastapi.responses import StreamingResponse
 
     from app.services.excel_radicable import (
+        ENCABEZADO_ENTIDADES_SIN_RESPUESTA,
+        ENCABEZADO_SIN_RESPUESTA,
+        NombresDelZip,
+        SinRespuestasParaRadicar,
         entidades_del_lote,
-        generar_excel_radicable_con_nombre,
+        generar_excel_radicable_detallado,
+        mensaje_sin_respuestas,
+        valor_encabezado_entidades,
     )
 
     # 20-08-2026 (caso real de Yesid). El lote del 19 de agosto traía 29
@@ -6145,33 +6253,67 @@ def descargar_excel_radicable_recepcion(
     if not entidades:
         raise HTTPException(404, "Esa importación no tiene glosas para radicar")
 
+    # 14-10-2026. Las glosas que siguen sin respuesta —dictamen vacío o con el
+    # letrero «Pendiente de análisis» del importador— no van en el radicable
+    # (antes salían como «NO ACEPTA» con el letrero por respuesta). El
+    # encabezado ENCABEZADO_SIN_RESPUESTA dice cuántas quedaron por fuera, y la
+    # pantalla lo muestra; si no queda ninguna con respuesta, 409 con el porqué.
     if len(entidades) == 1:
-        xlsx, nombre = generar_excel_radicable_con_nombre(
-            db, recepcion_import_id=rec_id, eps_filtro=entidades[0]["eps"]
-        )
+        try:
+            r = generar_excel_radicable_detallado(
+                db, recepcion_import_id=rec_id, eps_filtro=entidades[0]["eps"]
+            )
+        except SinRespuestasParaRadicar as e:
+            raise HTTPException(409, str(e)) from e
         return StreamingResponse(
-            iter([xlsx]),
+            iter([r.contenido]),
             media_type=("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
-            headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="{r.nombre}"',
+                ENCABEZADO_SIN_RESPUESTA: str(r.glosas_sin_respuesta),
+            },
         )
 
+    sin_respuesta = 0
+    archivos = 0
+    # 14-10-2026 (revisión en contra): las entidades que se quedan sin archivo
+    # se nombran en ENCABEZADO_ENTIDADES_SIN_RESPUESTA, y dos entidades con la
+    # misma sigla ya no comparten nombre de archivo (`NombresDelZip`).
+    entidades_sin_archivo: list[str] = []
+    nombres = NombresDelZip(entidades)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         for ent in entidades:
-            xlsx, nombre = generar_excel_radicable_con_nombre(
-                db, recepcion_import_id=rec_id, eps_filtro=ent["eps"]
-            )
-            z.writestr(nombre, xlsx)
+            try:
+                r = generar_excel_radicable_detallado(
+                    db, recepcion_import_id=rec_id, eps_filtro=ent["eps"]
+                )
+            except SinRespuestasParaRadicar as e:
+                # Esa entidad no tiene nada contestado: no se le arma archivo.
+                sin_respuesta += e.glosas_sin_respuesta
+                entidades_sin_archivo.append(ent["eps"])
+                continue
+            sin_respuesta += r.glosas_sin_respuesta
+            z.writestr(nombres.para(r.nombre, ent), r.contenido)
+            archivos += 1
+    if not archivos:
+        raise HTTPException(409, mensaje_sin_respuestas(sin_respuesta))
     buffer.seek(0)
-    zip_nombre = f"RADICABLES_{len(entidades)}_ENTIDADES_HUS.zip"
+    zip_nombre = f"RADICABLES_{archivos}_ENTIDADES_HUS.zip"
     logger.info(
         f"[excel-radicable] lote {rec_id} con {len(entidades)} entidades → "
         + ", ".join(f"{e['sigla']}:{e['glosas']}" for e in entidades)
+        + f" · {sin_respuesta} glosas sin respuesta, por fuera"
+        + (f" · sin archivo: {', '.join(entidades_sin_archivo)}" if entidades_sin_archivo else "")
     )
     return StreamingResponse(
         iter([buffer.getvalue()]),
         media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{zip_nombre}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{zip_nombre}"',
+            ENCABEZADO_SIN_RESPUESTA: str(sin_respuesta),
+            ENCABEZADO_ENTIDADES_SIN_RESPUESTA: valor_encabezado_entidades(entidades_sin_archivo),
+        },
     )
 
 
@@ -6830,10 +6972,13 @@ def descargar_dictamen_pdf_radicable(
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
-    if not (glosa.dictamen or "").strip():
+    # 14-10-2026: el letrero «Pendiente de análisis» del importador no es un
+    # dictamen: se trata igual que el campo vacío (`sin_dictamen_real`).
+    if sin_dictamen_real(glosa.dictamen):
         raise HTTPException(
             404,
-            "La glosa no tiene dictamen generado — genera la respuesta antes de descargar el PDF radicable",
+            "La glosa no tiene dictamen generado (el campo está vacío o tiene el aviso "
+            "«Pendiente de análisis») — genera la respuesta antes de descargar el PDF radicable",
         )
 
     pdf_bytes = generar_pdf_dictamen(glosa)

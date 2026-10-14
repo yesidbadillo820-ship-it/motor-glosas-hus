@@ -113,7 +113,7 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # SOPORTES», «SE ADJUNTARON LOS DOCUMENTOS».
     # 13-10-2026 (batería 9c39ebc3, N23-3 de la anterior): también dentro de otro
     # documento: «LA EPICRISIS SE ENCUENTRA INTEGRADA EN LA HISTORIA CLÍNICA».
-    rf"|INTEGRAD[OA]S?\s+(?:EN|AL?)\s+(?:(?:EL|LA|LOS|LAS)\s+)?{_DOC_ENTERO_DEL_CASO}"
+    rf"|(?P<integrado>INTEGRAD)[OA]S?\s+(?:EN|AL?)\s+(?:(?:EL|LA|LOS|LAS)\s+)?{_DOC_ENTERO_DEL_CASO}"
     # 13-10-2026 (batería 9c39ebc3, N13-1; antes N13-3): «EL SERVICIO… SE ENCUENTRA
     # RESPALDADO POR LOS DOCUMENTOS REQUERIDOS», «…RESPALDADO POR LA HISTORIA
     # CLÍNICA INSTITUCIONAL». Solo documentos del caso: «RESPALDADAS POR LA
@@ -207,10 +207,37 @@ _RE_LA_OBJECION_PEGADA = re.compile(
 )
 # Desde aquí vuelve a hablar el hospital: «…, PERO / DADO QUE / YA QUE…», «…NO SE
 # AJUSTA…», «EL HOSPITAL…».
+# 14-10-2026 (batería b5dd0fd1, SM-10): y «, CUANDO» y «SIENDO QUE»: «LA EPS SEÑALA
+# QUE FALTA LA EPICRISIS, CUANDO EL SERVICIO ESTÁ RESPALDADO POR LA HISTORIA
+# CLÍNICA» es el hospital afirmando, y salía libre como si lo dijera la entidad.
+# Revisión en contra (R-07): «CUANDO» solo después de coma, que es cuando el
+# hospital le contesta a la entidad. Sin coma es la condición que pone la
+# entidad: «LA EPS ALEGA QUE LA ESTANCIA SOLO SE RECONOCE CUANDO ESTÁ RESPALDADA
+# POR LA EPICRISIS» es lo que dice ella, y quedaba NO LISTO.
 _RE_VUELVE_EL_HOSPITAL = re.compile(
     r"\b(?:PERO|SIN\s+EMBARGO|NO\s+OBSTANTE|EMPERO|EN\s+CAMBIO|MIENTRAS\s+QUE|DADO\s+QUE"
     r"|PUESTO\s+QUE|YA\s+QUE|PORQUE|TODA\s+VEZ\s+QUE|PUES|NO\s+SE\s+AJUSTA|EL\s+HOSPITAL"
-    r"|ESE\s+HUS|EL\s+HUS)\b",
+    r"|ESE\s+HUS|EL\s+HUS|SIENDO\s+QUE)\b"
+    r"|,\s*CUANDO\b",
+    re.IGNORECASE,
+)
+# 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-03). Lo que dice la
+# entidad cuando el escrito repite su objeción con el porqué: «LA AUDITORÍA OBJETA
+# DOS DÍAS PORQUE, SEGÚN LA EPICRISIS, EL EGRESO FUE AL TERCER DÍA», «LA EPS GLOSA
+# LA ESTANCIA PORQUE…», «LA GLOSA SE FUNDA EN QUE…». Ese «PORQUE» es de la
+# entidad, no el hospital que vuelve a hablar (MG-03: lo que repite la glosa no
+# cuenta). «QUE» solo pegado al verbo («ALEGA QUE», «SE FUNDA EN QUE»): en «LA EPS
+# OBJETA EL SERVICIO QUE ESTÁ RESPALDADO POR…» el que habla es el hospital.
+_RE_LA_ENTIDAD_OBJETA_PORQUE = re.compile(
+    rf"\b(?:{_QUIEN_OBJETA}|GLOSA|OBJECI[ÓO]N)\b(?:\s+[^\s,;:.]+){{0,3}}?\s+"
+    r"(?:OBJETA|OBJET[ÓO]|GLOSA|GLOS[ÓO]|SE\s+FUNDA(?:MENTA)?|SE\s+BASA|SE\s+SUSTENTA"
+    r"|ARGUMENTA|ALEGA|ADUCE|DEVUELVE|DESCUENTA|ALEGANDO|ARGUMENTANDO|ADUCIENDO|SOSTENIENDO"
+    r"|SE[ÑN]ALANDO|INDICANDO)\b"
+    # Entre el verbo y el porqué, lo objetado: palabras sueltas, y la cifra con
+    # sus puntos de miles («OBJETA $ 52.000, DADO QUE…»).
+    r"(?:\s*,?\s*(?:EN\s+)?QUE\b"
+    r"|(?:\s+(?:[^\s,;:.]|\.(?=\d))+){0,6}?\s*,?\s*(?:PORQUE|YA\s+QUE|DADO\s+QUE"
+    r"|PUESTO\s+QUE|TODA\s+VEZ\s+QUE)\b)",
     re.IGNORECASE,
 )
 
@@ -224,7 +251,14 @@ def _lo_dice_la_norma_o_la_entidad(texto: str, inicio: int) -> bool:
     tramo = oracion
     for m in _RE_VUELVE_EL_HOSPITAL.finditer(oracion):
         tramo = oracion[m.end() :]
-    return bool(_RE_LO_DICE_LA_ENTIDAD.search(tramo))
+    if _RE_LO_DICE_LA_ENTIDAD.search(tramo):
+        return True
+    # La objeción repetida con su porqué (R-03): de la entidad, si después del
+    # «PORQUE» no vuelve a hablar el hospital.
+    ultima = None
+    for ultima in _RE_LA_ENTIDAD_OBJETA_PORQUE.finditer(oracion):
+        pass
+    return bool(ultima) and not _RE_VUELVE_EL_HOSPITAL.search(oracion[ultima.end() :])
 
 
 def donde_afirma_soportes(argumento: str | None, desde: int = 0) -> "re.Match[str] | None":
@@ -249,6 +283,15 @@ def donde_afirma_soportes(argumento: str | None, desde: int = 0) -> "re.Match[st
         # (revisión en contra de la batería 9c39ebc3, 13-10-2026).
         if m.group("participio") and _lo_dice_la_norma_o_la_entidad(texto, m.start()):
             continue
+        # 14-10-2026 (batería b5dd0fd1, SM-10): «LOS DOCUMENTOS DEBEN ESTAR
+        # INTEGRADOS EN LA HISTORIA CLÍNICA» es lo que exige la norma (MG-03), no
+        # el hospital diciendo que están. En esta forma solo se aparta lo que
+        # exige la norma: lo que dice la entidad no, porque «INTEGRADO» es la
+        # forma con que más afirmaciones reales se han frenado.
+        if m.group("integrado") and _RE_LO_EXIGE_LA_NORMA.search(
+            re.split(r"[.;:](?=\s)", texto[: m.start()])[-1]
+        ):
+            continue
         return m
     return None
 
@@ -256,6 +299,19 @@ def donde_afirma_soportes(argumento: str | None, desde: int = 0) -> "re.Match[st
 def afirma_soportes(argumento: str | None) -> bool:
     """¿El texto afirma que un documento del caso está, se remitió o consta?"""
     return donde_afirma_soportes(argumento) is not None
+
+
+def afirma_lo_que_dice_un_documento(argumento: str | None) -> bool:
+    """¿El texto dice qué contiene un documento clínico («LAS NOTAS DE EVOLUCIÓN
+    DIARIA DEMUESTRAN…»)? La misma prueba del freno de hechos clínicos sin
+    soportes (`glosa_service.donde_afirma_hechos_clinicos`), para apartar los
+    ejemplos que la IA imitaría sin tener el documento (14-10-2026, batería
+    b5dd0fd1, SM-03)."""
+    try:
+        from app.services.glosa_service import donde_afirma_hechos_clinicos
+    except Exception:  # noqa: BLE001 — sin el motor no se aparta nada
+        return False
+    return donde_afirma_hechos_clinicos(argumento or "") is not None
 
 
 # 30-09-2026 (aprobado por Yesid, «Plantilla FA según la objeción»). Las diez
@@ -419,7 +475,7 @@ def _el_articulo_87_no_va(argumento: str, texto_glosa: str, eps: str) -> bool:
         return False
 
 
-def _cita_el_168_sin_venir_al_caso(argumento: str, texto_glosa: str) -> bool:
+def _cita_el_168_sin_venir_al_caso(argumento: str, texto_glosa: str, eps: str = "") -> bool:
     """¿La plantilla cita el art. 168 de la Ley 100 y la glosa no es de urgencias?
 
     13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-08 a). La decisión
@@ -431,13 +487,22 @@ def _cita_el_168_sin_venir_al_caso(argumento: str, texto_glosa: str) -> bool:
     red quitaba la cita y el escrito de N01 salía LISTO con «CONFORME A LAS
     REGLAS GENERALES DEL SISTEMA…». Es la regla del 30-09: no se sirve la
     plantilla que el propio motor corregiría.
+
+    14-10-2026 (decisión de Yesid, H09): tampoco si el pagador (`eps`) es de un
+    régimen del art. 279 de la Ley 100, aunque la glosa sea de una urgencia: ahí
+    el art. 168 no se cita y el freno lo dejaría NO LISTO.
     """
     try:
-        from app.services.glosa_ia_prompts import _CITA_EL_168, el_art_168_viene_al_caso
-
-        return bool(_CITA_EL_168.search(argumento or "")) and not el_art_168_viene_al_caso(
-            texto_glosa
+        from app.services.glosa_ia_prompts import (
+            _CITA_EL_168,
+            el_art_168_viene_al_caso,
+            regimen_del_art_279,
         )
+
+        if not _CITA_EL_168.search(argumento or ""):
+            return False
+        regimen = regimen_del_art_279(eps, texto_glosa) if eps else ""
+        return not el_art_168_viene_al_caso(texto_glosa, regimen)
     except Exception:  # noqa: BLE001 — sin la regla, como antes
         return False
 
@@ -474,8 +539,11 @@ def por_que_la_plantilla_no_aplica(
             return "contesta algo de lo que la glosa no habla"
     if _el_articulo_87_no_va(argumento, texto, eps):
         return "cita el art. 87 del Decreto 2423 y el CUPS tiene tarifa SOAT (DS-11, Dispensario)"
-    if _cita_el_168_sin_venir_al_caso(argumento, texto):
-        return "cita el art. 168 de la Ley 100 y la glosa no es de urgencias (una sola regla)"
+    if _cita_el_168_sin_venir_al_caso(argumento, texto, eps):
+        return (
+            "cita el art. 168 de la Ley 100 y la glosa no es de urgencias, o el pagador es de "
+            "un régimen del art. 279 (una sola regla)"
+        )
     return ""
 
 
@@ -518,6 +586,53 @@ _RE_PLAN_DE_BENEFICIOS_DEL_BANCO = re.compile(
     r"|RESOLUCI[ÓO]N 2641 DE 2024",
     re.IGNORECASE,
 )
+
+
+# 14-10-2026 (batería b5dd0fd1, L04): el escrito que nombra el plan de beneficios
+# de 2025 o de 2026, con las dos normas o con una sola. Lo usa el aviso «antes de
+# radicar» cuando el motor no tiene el año de la atención.
+_RE_PLAN_DE_BENEFICIOS_NOMBRADO = re.compile(
+    r"RESOLUCI[ÓO]N\s+2765\s+DE\s+2025(?:\s*\(RESOLUCI[ÓO]N\s+2718\s+DE\s+2024\s+SI\s+EL\s+"
+    r"SERVICIO\s+ES\s+DE\s+2025\))?|RES(?:OLUCI[ÓO]N|\.)?\s*2765\s*/\s*2025"
+    r"|RESOLUCI[ÓO]N\s+2718\s+DE\s+2024|RES(?:OLUCI[ÓO]N|\.)?\s*2718\s*/\s*2024",
+    re.IGNORECASE,
+)
+
+
+# 14-10-2026 (revisión en contra, R-L04-a): la mención que dice que el plan NO
+# aplica («AL QUE NO LE APLICA EL PLAN DE BENEFICIOS DE LAS EPS (RESOLUCIÓN 2765
+# DE 2025)», N12 del FOMAG; «LA COBERTURA DE LA ARL NO SE RIGE POR EL PLAN DE
+# BENEFICIOS DE LA RESOLUCIÓN 2765 DE 2025», N11) no pide escoger el año: el
+# aviso le decía al auditor que dejara la 2765, lo contrario de lo que toca.
+# La negación tiene que caer sobre el plan («NO LE APLICA EL PLAN…», «NO SE RIGE
+# POR EL PLAN…», «AJENA AL PLAN…»): «LA EXCLUSIÓN NO APLICA, PUES EL SERVICIO
+# ESTÁ EN EL PLAN DE BENEFICIOS (RESOLUCIÓN 2765…)» sí nombra el plan.
+_NIEGA_QUE_EL_PLAN_APLIQUE = re.compile(
+    r"(?:\bNO\s+(?:LE\s+|LES\s+)?(?:APLICAN?|ES\s+APLICABLE|SON\s+APLICABLES|RESULTA\s+APLICABLE"
+    r"|SE\s+RIGEN?|RIGEN?|COBIJAN?|GOBIERNAN?|EST[ÁA]N?\s+SUJET[OA]S?)"
+    r"|\bAJEN[OA]S?|\bAL\s+MARGEN)"
+    r"\s+(?:POR\s+|AL?\s+|DEL?\s+)?(?:EL\s+|LA\s+|LOS\s+|LAS\s+|ESE\s+|ESA\s+|DICHO\s+|DICHA\s+)?"
+    r"(?:PLAN|PBS|RESOLUCI[ÓO]N|RES\.)",
+    re.IGNORECASE,
+)
+_FIN_DE_LA_ORACION_DEL_PLAN = re.compile(r"(?<!\bRES)(?<!\bART)\.\s|\n")
+
+
+def plan_de_beneficios_que_nombra(escrito: str) -> str:
+    """La primera mención del plan de beneficios de 2025 o 2026 en el escrito, o "".
+
+    No cuenta la mención que, en su misma oración y antes de ella, dice que el
+    plan no aplica (el régimen propio o la ARL que el escrito separa del plan).
+    """
+    texto = escrito or ""
+    for m in _RE_PLAN_DE_BENEFICIOS_NOMBRADO.finditer(texto):
+        desde = 0
+        for f in _FIN_DE_LA_ORACION_DEL_PLAN.finditer(texto, 0, m.start()):
+            desde = f.end()
+        if _NIEGA_QUE_EL_PLAN_APLIQUE.search(texto[max(desde, m.start() - 160) : m.start()]):
+            continue
+        return m.group(0)
+    return ""
 
 
 def con_el_plan_de_beneficios_del_anio(argumento: str, anio: int | None) -> str:
@@ -676,8 +791,9 @@ def obtener_ejemplos_gold(
                 "plan de beneficios de las EPS y el pagador tiene régimen propio"
             )
             return True
-        # Sin ningún soporte a la vista, tampoco los que afirman soportes.
-        if sin_soportes and afirma_soportes(arg):
+        # Sin ningún soporte a la vista, tampoco los que afirman soportes (ni,
+        # desde el 14-10-2026, los que dicen qué contiene un documento clínico).
+        if sin_soportes and (afirma_soportes(arg) or afirma_lo_que_dice_un_documento(arg)):
             logger.info(
                 f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — afirma soportes "
                 "y la factura no tiene ninguno a la vista"

@@ -83,7 +83,11 @@ def test_que_cuenta_como_plan_de_las_eps():
         "SERVICIO INCLUIDO EN EL PLAN DE BENEFICIOS CON CARGO A LA UPC"
     )
     assert habla_del_regimen_de_salud("VERIFICACIÓN EN LA BDUA Y EL PORTAL ADRES")
-    # La Ley 100 no: su art. 168 es el anclaje de urgencias también en FF.MM.
+    # La Ley 100 no. 14-10-2026: la razón ya no es que el art. 168 sea el anclaje
+    # de urgencias en FF.MM. (decisión de Yesid de ese día, H09: en los regímenes
+    # del art. 279 no se cita, ver test_la_urgencia_en_los_regimenes_del_279.py),
+    # sino que esta prueba también vale para el PPL, que no es del art. 279. El
+    # art. 168 en FOMAG, el Dispensario y la Policía lo frena otra prueba.
     assert not habla_del_regimen_de_salud("ART. 168 LEY 100 DE 1993: LA URGENCIA NO REQUIERE")
     assert not habla_del_regimen_de_salud("")
 
@@ -93,7 +97,11 @@ def _primarias(codigo: str, eps: str, glosa: str) -> tuple[str, str]:
     from app.services.multi_agente import agente_juridico
 
     r = agente_juridico(codigo, eps, "RESPUESTA A GLOSA", glosa)
-    return " | ".join(r["normas_primarias"]), " | ".join(r["evitar"])
+    # 14-10-2026 (batería b5dd0fd1, CON-05): las normas del régimen pasaron de
+    # «citar explícitamente» al marco, que se nombra sin atribuirle contenido.
+    # Lo que estas pruebas cuidan —que cada régimen reciba las suyas y no el plan
+    # de las EPS— se mira en las dos listas juntas.
+    return " | ".join(r["normas_primarias"] + r["marco"]), " | ".join(r["evitar"])
 
 
 def test_al_fomag_las_normas_del_magisterio():
@@ -123,7 +131,11 @@ def test_a_las_fuerzas_militares_y_la_policia_las_suyas(eps):
 
 def test_a_una_eps_le_sigue_ordenando_lo_de_siempre():
     primarias, evitar = _primarias("CO0801", "FAMISANAR EPS", GLOSA_EPS)
-    assert "Resolución 5269 de 2017" in primarias
+    # 14-10-2026 (batería b5dd0fd1, L01): el plan de beneficios del año del
+    # servicio, no la Res. 5269 de 2017, derogada desde 2018 (esta prueba fijaba
+    # el defecto: N02-3 la citó porque el agente se la ordenaba).
+    assert "RESOLUCIÓN 2765 DE 2025" in primarias
+    assert "5269" not in primarias
     assert "1795" not in primarias and "T-760" not in evitar
 
 

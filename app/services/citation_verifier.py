@@ -248,6 +248,248 @@ def _citas_de_articulo(texto: str):
             yield cita
 
 
+# ── El artículo que no existe, usado como fundamento (14-10-2026) ──
+#
+# Batería b5dd0fd1, SM-04. «CONFORME AL ARTÍCULO 30 DE LA LEY 1751 DE 2015, QUE
+# ESTABLECE QUE LAS CONSULTAS DE CONTROL NO ESTÁN SUJETAS A LÍMITE…» salía LISTO,
+# con el mismo aviso BAJA que la refutación correcta («la entidad invoca el
+# artículo 30, que no existe»). El aviso BAJA es a propósito (Yesid, 05-10): la
+# refutación no se puede borrar. Pero el escrito que se apoya en un artículo que
+# no existe le está inventando una norma al documento que se radica.
+#
+# Se distinguen así, y solo marca (no reescribe nada):
+# - es refutación si la oración, o la que sigue, dice que ESE ARTÍCULO no existe
+#   («QUE NO EXISTE», «ESE ARTÍCULO NO EXISTE», «INEXISTENTE», «EL SUPUESTO
+#   ARTÍCULO», «LA LEY TERMINA EN EL 26», «TIENE 26 ARTÍCULOS»…);
+# - es lo que dijo la entidad si la entidad es quien lo cita («LA ENTIDAD
+#   SOSTIENE QUE EL ARTÍCULO 30…», «LA GLOSA SE FUNDA EN…»), si la oración se lo
+#   atribuye («SEGÚN LA ENTIDAD», «…, DICE LA ENTIDAD,»), si detrás dice
+#   «INVOCADO POR…» o «ADUCIDO EN LA OBJECIÓN», o si la cita va entre comillas
+#   y lo de adentro es de la glosa;
+# - es fundamento del hospital si la cita va detrás de «CONFORME AL», «DE
+#   CONFORMIDAD CON», «A LA LUZ DEL», «TAL COMO LO ESTABLECE», «CONSAGRADO EN»…
+#   o si el artículo es el sujeto de un verbo de contenido («EL ARTÍCULO 30…
+#   DISPONE QUE»).
+#
+# 14-10-2026, revisión en contra del arreglo (R-SM04-a y R-SM04-b). La primera
+# versión miraba palabras sueltas y se equivocaba para los dos lados:
+# - cualquier «NO EXISTE» o «NO HAY UN» de la oración contaba como refutación,
+#   y en N15 eso es justo lo que el hospital le atribuiría al artículo
+#   («CONFORME AL ARTÍCULO 30…, NO EXISTE LÍMITE MENSUAL»): salía LISTO;
+# - «LA GLOSA», «LA EPS» o «CITA» en cualquier lugar antes de la cita la daban
+#   por dicha de la entidad («LA GLOSA ES IMPROCEDENTE CONFORME AL ARTÍCULO
+#   30…»): salía LISTO;
+# - «ESA LEY VA HASTA EL ARTÍCULO 26», «TERMINA EN EL 26» o «, DICE LA ENTIDAD,»
+#   no se reconocían, y una refutación correcta gastaba el segundo intento.
+# Ahora la negación tiene que hablar del artículo o de la norma, y la entidad
+# tiene que ser la que lo cita.
+_NIEGA_EL_ARTICULO = re.compile(
+    r"\bINEXISTENTES?\b"
+    # «ESE ARTÍCULO NO EXISTE», «TAL DISPOSICIÓN NO FORMA PARTE DE LA LEY»
+    r"|\b(?:ESE|ESTE|DICHO|TAL|AQUEL|EL\s+(?:CITADO|MENCIONADO|REFERIDO|INVOCADO|ALUDIDO))\s+"
+    r"(?:ART[ÍI]CULO|ART\.|PRECEPTO|NUMERAL|DISPOSICI[ÓO]N)(?![A-ZÁÉÍÓÚÑ])[^.;]{0,60}?"
+    r"\bNO\s+(?:EXISTE|FIGURA|CONSTA|APARECE|FORMA\s+PARTE|HACE\s+PARTE|SE\s+ENCUENTRA|EST[ÁA])"
+    # «NO EXISTE TAL ARTÍCULO», «ESA NORMA NO TIENE ESE ARTÍCULO»
+    r"|\bNO\s+(?:EXISTE|HAY|FIGURA|APARECE|TIENE|CONTIENE|TRAE|INCLUYE)\s+"
+    r"(?:UN\s+|EL\s+|ESE\s+|ESTE\s+|TAL\s+|DICHO\s+|NING[ÚU]N\s+)?(?:ART[ÍI]CULO|ART\.|PRECEPTO)"
+    # «EL ARTÍCULO 30 NO FIGURA EN ESA LEY»
+    r"|\bNO\s+(?:EXISTE|FIGURA|APARECE|CONSTA|SE\s+ENCUENTRA)\s+EN\s+(?:LA|ESA|DICHA|ESTA|TAL)\s+"
+    r"(?:LEY|NORMA|RESOLUCI[ÓO]N|DECRETO)"
+    # Dónde termina la norma: «TERMINA EN EL 26», «VA HASTA EL ARTÍCULO 26»,
+    # «TIENE 26 ARTÍCULOS», «SU ÚLTIMO ARTÍCULO ES EL 26».
+    r"|\b(?:TERMINA|CULMINA|CONCLUYE|FINALIZA|ACABA)\s+EN\s+EL\s+(?:ART|\d)"
+    r"|\b(?:LLEGA|VA|SE\s+EXTIENDE|ALCANZA)\s+(?:SOLO\s+|S[ÓO]LO\s+|[ÚU]NICAMENTE\s+|APENAS\s+)?"
+    r"HASTA\s+EL\s+(?:ART|\d)"
+    r"|\b(?:TIENEN?|CONSTAN?\s+DE|CUENTAN?\s+CON|CONTIENEN?)\s+"
+    r"(?:SOLO\s+|S[ÓO]LO\s+|[ÚU]NICAMENTE\s+|APENAS\s+)?"
+    r"(?:\d{1,4}|VEINTI\w+|DIECI\w+|TREINTA|CUARENTA|CINCUENTA|SESENTA|SETENTA|OCHENTA"
+    r"|NOVENTA|CIENTO|CIEN|DOSCIENT\w+|TRESCIENT\w+)(?:\s+Y\s+\w+)?\s+ART[ÍI]CULOS\b"
+    r"|\b[ÚU]LTIMO\s+ART[ÍI]CULO\b[^.;]{0,40}?\bES\s+EL\s+(?:ART[ÍI]CULO\s+)?\d",
+    re.IGNORECASE,
+)
+# «EL SUPUESTO ARTÍCULO 30»: el adjetivo pegado a la cita.
+_SUPUESTO_DELANTE = re.compile(
+    r"\b(?:SUPUEST|PRETENDID|PRESUNT)[OA]S?\s+(?:[A-ZÁÉÍÓÚÑ]+\s+)?$", re.IGNORECASE
+)
+# «…DE 2015, QUE NO EXISTE», «…, EL CUAL NO EXISTE EN EL REGLAMENTO»
+_RELATIVA_QUE_LO_NIEGA = re.compile(
+    r"^\s*[,(]?\s*(?:QUE|EL\s+CUAL|LA\s+CUAL)\s+(?:[A-ZÁÉÍÓÚÑ]+\s+){0,2}?"
+    r"NO\s+(?:EXISTE|FIGURA|CONSTA|APARECE|FORMA\s+PARTE|HACE\s+PARTE|SE\s+ENCUENTRA)\b",
+    re.IGNORECASE,
+)
+# El artículo como sujeto de «NO EXISTE»: detrás no viene un sustantivo («NO
+# EXISTE LÍMITE» es otra cosa), sino un signo o «EN…», «PUES…».
+_NO_EXISTE_COMO_SUJETO = re.compile(
+    r"\bNO\s+(?:EXISTE|FIGURA|CONSTA|APARECE|FORMA\s+PARTE|HACE\s+PARTE|SE\s+ENCUENTRA)\b"
+    r"(?=\s*(?:[,.;:)]|$)|\s+(?:EN|DENTRO|COMO|PUES|PORQUE|YA\s+QUE|DADO\s+QUE"
+    r"|JUR[ÍI]DICAMENTE|NORMATIVAMENTE|Y)\b)",
+    re.IGNORECASE,
+)
+_QUIEN_GLOSA = (
+    r"(?:LA\s+ENTIDAD(?:\s+PAGADORA|\s+RESPONSABLE\s+DEL?\s+PAGO)?|LA\s+EPS|LA\s+ARL"
+    r"|LA\s+GLOSA|LA\s+OBJECI[ÓO]N|LA\s+AUDITOR[ÍI]A|LA\s+ASEGURADORA|LA\s+PAGADORA"
+    r"|EL\s+PAGADOR|EL\s+AUDITOR|LA\s+ADMINISTRADORA|LA\s+OBSERVACI[ÓO]N|EL\s+FONDO"
+    r"|EL\s+MOTIVO(?:\s+DE\s+(?:LA\s+)?(?:GLOSA|OBJECI[ÓO]N))?)"
+)
+# La entidad como sujeto del verbo con el que cita: «LA ENTIDAD SOSTIENE QUE…»,
+# «LA GLOSA SE FUNDA EN…», «LA EPS FUNDAMENTA SU RECLAMO EN…». El verbo no puede
+# llevar artículo delante («LA GLOSA», «LA CITA» son sustantivos) ni «LO»
+# («COMO LO SEÑALA» es lo que dice la norma).
+_LA_ENTIDAD_LO_CITA = re.compile(
+    r"\b" + _QUIEN_GLOSA + r"\b[^.;]{0,40}?"
+    r"(?<!\bLA\s)(?<!\bUNA\s)(?<!\bSU\s)(?<!\bESTA\s)(?<!\bESA\s)(?<!\bLO\s)"
+    r"\b(?:SE\s+)?(?:SOSTIENE|SOSTUVO|AFIRMA|AFIRM[ÓO]|ALEGA|ALEG[ÓO]|INVOCA|INVOC[ÓO]|ADUCE"
+    r"|ADUJO|FUNDA|FUND[ÓO]|FUNDAMENTA|FUNDAMENT[ÓO]|PRETENDE|ARGUMENTA|ARGUMENT[ÓO]|ESGRIME"
+    r"|CITA|CIT[ÓO]|MENCIONA|MENCION[ÓO]|INDICA|INDIC[ÓO]|SE[ÑN]ALA|SE[ÑN]AL[ÓO]|DICE|DIJO"
+    r"|EXPRESA|MANIFIESTA|ASEGURA|CONSIDERA|ESTIMA|OBJETA|OBJET[ÓO]|GLOSA|GLOS[ÓO]|RECLAMA"
+    r"|APOYA|BASA|SUSTENTA|AMPARA|ESCUDA|INTERPRETA|ENTIENDE|REFIERE|PLANTEA|EXPONE|REMITE)\b",
+    re.IGNORECASE,
+)
+# Entre el verbo de la entidad y la cita, lo que dice que ya habla el hospital.
+_YA_HABLA_EL_HOSPITAL = re.compile(
+    r";|\b(?:PERO|SIN\s+EMBARGO|NO\s+OBSTANTE|EMPERO|EN\s+CAMBIO|POR\s+EL\s+CONTRARIO"
+    r"|AL\s+CONTRARIO|CONTRARIO\s+A|MIENTRAS\s+QUE|PUES|PORQUE|YA\s+QUE|DADO\s+QUE"
+    r"|TODA\s+VEZ\s+QUE|PUESTO\s+QUE|COMOQUIERA\s+QUE|LO\s+CIERTO\s+ES|EN\s+REALIDAD"
+    r"|DESCONOCE|OLVIDA|IGNORA)\b",
+    re.IGNORECASE,
+)
+# En cualquier lugar de la oración: «SEGÚN LA ENTIDAD», «A DECIR DE LA EPS»,
+# «…, DICE LA ENTIDAD,», «SEGÚN ELLA».
+_SE_LO_ATRIBUYE_A_LA_ENTIDAD = re.compile(
+    r"\b(?:SEG[ÚU]N|A\s+DECIR\s+DE|EN\s+PALABRAS\s+DE|A\s+JUICIO\s+DE|EN\s+CRITERIO\s+DE"
+    r"|EN\s+CONCEPTO\s+DE|EN\s+SENTIR\s+DE|EN\s+LA\s+VERSI[ÓO]N\s+DE)\s+(?:"
+    + _QUIEN_GLOSA
+    + r"|ELLA)\b"
+    r"|[,(]\s*(?:DICE|DIJO|AFIRMA|SOSTIENE|ALEGA|ADUCE|ARGUMENTA|PRETENDE|INDICA|SE[ÑN]ALA"
+    r"|MANIFIESTA|ASEGURA)\s+" + _QUIEN_GLOSA + r"\b",
+    re.IGNORECASE,
+)
+# Detrás de la cita: «INVOCADO POR LA ENTIDAD», «(ADUCIDO EN LA OBJECIÓN)»,
+# «QUE LA ENTIDAD ALEGA», «EN EL QUE SE FUNDA LA GLOSA».
+_LO_INVOCO_OTRO = re.compile(
+    r"^[^.;]{0,40}?\b(?:INVOCAD|CITAD|ALEGAD|ADUCID|ESGRIMID|MENCIONAD)[OA]S?\s+(?:POR|EN)\b"
+    r"|^[^.;]{0,40}?\bQUE\s+(?:" + _QUIEN_GLOSA + r"\s+)?(?:INVOCA|CITA|ALEGA|ADUCE|ESGRIME"
+    r"|MENCIONA)\b"
+    r"|^[^.;]{0,40}?\b(?:EN|SOBRE)\s+(?:EL\s+|LA\s+)?(?:QUE|CUAL)\s+(?:SE\s+)?(?:FUNDA"
+    r"|FUNDAMENTA|APOYA|BASA|SUSTENTA)\s+" + _QUIEN_GLOSA + r"\b",
+    re.IGNORECASE,
+)
+# La voz de la glosa transcrita: «SE GLOSA CONFORME AL…», «MOTIVO DE OBJECIÓN: …».
+_TRANSCRIBE_LA_GLOSA = re.compile(
+    r"\bSE\s+GLOS[AÓ]\b|\b(?:MOTIVO|OBSERVACI[ÓO]N)\b[^.;:]{0,30}:", re.IGNORECASE
+)
+_FUNDAMENTO_DELANTE = re.compile(
+    r"(?:CONFORME\s+(?:AL?|CON)|DE\s+CONFORMIDAD\s+(?:CON|AL?)|DE\s+ACUERDO\s+(?:CON|AL?)"
+    r"|ACORDE\s+(?:CON|AL?)|EN\s+VIRTUD\s+DEL?|CON\s+FUNDAMENTO\s+EN|CON\s+SUSTENTO\s+EN"
+    r"|AL\s+TENOR\s+DEL?|CON\s+BASE\s+EN|EN\s+LOS\s+T[ÉE]RMINOS\s+DEL?|SEG[ÚU]N"
+    r"|A\s+LA\s+LUZ\s+DEL?|AL\s+AMPARO\s+DEL?|POR\s+MANDATO\s+DEL?|EN\s+CONCORDANCIA\s+CON"
+    r"|EN\s+ARMON[ÍI]A\s+CON|EN\s+APLICACI[ÓO]N\s+DEL?|LO\s+DISPUESTO\s+(?:EN|POR)"
+    r"|(?:AMPARAD|CONSAGRAD|PREVIST|ESTABLECID|CONTEMPLAD|DISPUEST|RECOGID|REGULAD"
+    r"|GARANTIZAD|RECONOCID|ORDENAD|SUSTENTAD|FUNDAD|FUNDAMENTAD|RESPALDAD|APOYAD)[OA]S?"
+    r"\s+(?:EN|POR)"
+    r"|(?:TAL\s+)?(?:Y\s+)?COMO\s+LO\s+(?:ESTABLECE|DISPONE|SE[ÑN]ALA|PREV[ÉE]|CONSAGRA"
+    r"|ORDENA|INDICA|PRESCRIBE|CONTEMPLA|DETERMINA|EXIGE|GARANTIZA|RECONOCE)"
+    r"|(?:SE\s+)?(?:FUNDAMENTA|FUNDA|APOYA|BASA|SUSTENTA|AMPARA)\b[^.;,]{0,40}?\s+EN)"
+    r"\s+(?:LO\s+DISPUESTO\s+(?:EN|POR)\s+)?(?:EL\s+|LA\s+|LOS\s+|LAS\s+)?$",
+    re.IGNORECASE,
+)
+
+
+def _verbo_de_contenido_detras() -> "re.Pattern[str]":
+    """«…DE 2015 DISPONE QUE», «…DE 2015, QUE ESTABLECE»: el artículo dice algo."""
+    return re.compile(
+        r"^[^.;]{0,40}?(?:[,\s]+)(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r"|LIMITAN?"
+        r"|RESTRINGEN?|EXIMEN?|AMPARAN?)\b",
+        re.IGNORECASE,
+    )
+
+
+def _tramo_de_la_oracion(texto: str, ini: int, fin: int) -> tuple[int, int]:
+    """Dónde empieza y termina la oración que contiene [ini, fin)."""
+    desde = 0
+    for m in _FIN_DE_ORACION.finditer(texto, 0, ini):
+        desde = m.end()
+    m = _FIN_DE_ORACION.search(texto, fin)
+    return desde, (m.start() if m else len(texto))
+
+
+def _entre_comillas_de_la_glosa(texto: str, ini: int, fin: int, evidencia: Optional[str]) -> bool:
+    """¿La cita va dentro de «…» (o “…”) y lo de adentro está en la glosa?
+
+    Sin la evidencia (el revisor corrido suelto) no se puede comprobar; la
+    transcripción la juzga entonces el revisor de citas literales (MG-08).
+    """
+    for abre, cierra in (("«", "»"), ("“", "”")):
+        a = texto.rfind(abre, 0, ini)
+        if a < 0 or texto.rfind(cierra, 0, ini) > a:
+            continue
+        c = texto.find(cierra, fin)
+        if c < 0:
+            continue
+        if evidencia is None:
+            return True
+        adentro = _normalizar(texto[a + 1 : c])
+        return bool(adentro) and adentro in _normalizar(evidencia)
+    return False
+
+
+def _lo_usa_como_fundamento(
+    texto: str, ini: int, fin: int, evidencia: Optional[str] = None
+) -> bool:
+    """¿La cita en [ini, fin) es fundamento propio del escrito? (SM-04)."""
+    desde, hasta = _tramo_de_la_oracion(texto, ini, fin)
+    oracion = texto[desde:hasta]
+    siguiente = _oracion_de(texto, hasta + 1, hasta + 1) if hasta < len(texto) else ""
+    antes, despues = texto[desde:ini], texto[fin:hasta]
+    fundamento_delante = bool(_FUNDAMENTO_DELANTE.search(antes))
+    # 1) Lo refuta: la oración, o la que sigue, dice que el artículo no existe.
+    if _NIEGA_EL_ARTICULO.search(oracion) or _NIEGA_EL_ARTICULO.search(siguiente):
+        return False
+    if _SUPUESTO_DELANTE.search(antes) or _RELATIVA_QUE_LO_NIEGA.search(despues):
+        return False
+    if not fundamento_delante:
+        # «EL ARTÍCULO 30…, QUE LIMITARÍA LAS CONSULTAS, NO FIGURA EN ESA LEY»: el
+        # artículo es el sujeto del «NO FIGURA», si antes no dijo lo que dispone.
+        niega = _NO_EXISTE_COMO_SUJETO.search(despues)
+        dice = _verbo_de_contenido_detras().search(despues)
+        if niega and (not dice or niega.start() < dice.end()):
+            return False
+    # 2) Lo cita la entidad, o es la glosa transcrita.
+    if _entre_comillas_de_la_glosa(texto, ini, fin, evidencia):
+        return False
+    if _SE_LO_ATRIBUYE_A_LA_ENTIDAD.search(oracion) or _LO_INVOCO_OTRO.search(despues):
+        return False
+    # «LA ENTIDAD SOSTIENE QUE…», «SE GLOSA CONFORME AL…»: siempre que entre eso y
+    # la cita no haya vuelto a hablar el hospital («…, PERO CONFORME AL…»).
+    for patron in (_LA_ENTIDAD_LO_CITA, _TRANSCRIBE_LA_GLOSA):
+        for m in patron.finditer(antes):
+            tramo = antes[m.end() :]
+            if len(tramo) <= 120 and not _YA_HABLA_EL_HOSPITAL.search(tramo):
+                return False
+    # 3) El hospital se apoya en él.
+    return fundamento_delante or bool(_verbo_de_contenido_detras().search(despues))
+
+
+def _oracion_que_lo_usa_como_fundamento(
+    texto: str, art, tipo, num, anio, evidencia: Optional[str] = None
+) -> Optional[str]:
+    """La primera oración que usa ese artículo como fundamento propio, o None."""
+    llave = _llave_de_la_cita(art, tipo, num, anio)
+    tramos = [
+        m.span()
+        for m in PAT_ARTICULO.finditer(texto)
+        if m.group(2) and _llave_de_la_cita(m.group(1), m.group(2), m.group(3), m.group(4)) == llave
+    ] + [
+        m.span()
+        for m in PAT_ARTICULO_DESPUES.finditer(texto)
+        if _llave_de_la_cita(m.group(4), m.group(1), m.group(2), m.group(3)) == llave
+    ]
+    for ini, fin in sorted(tramos):
+        if _lo_usa_como_fundamento(texto, ini, fin, evidencia):
+            return re.sub(r"\s+", " ", _oracion_de(texto, ini, fin)).strip()
+    return None
+
+
 # Texto entrecomillado — chevrones franceses « » preferidos en el motor
 PAT_CITA_LITERAL = re.compile(r"«([^«»]{15,800})»")
 # 18-08-2026 — LA COMILLA VACÍA NO LA VEÍA NADIE.
@@ -2149,7 +2391,14 @@ PAT_CUPS = re.compile(
     re.IGNORECASE,
 )
 _PAT_ANIO_MANUAL = re.compile(r"^(?:19|20)\d{2}$")
-_FORMA_INSTITUCIONAL_HUS = re.compile(r"^(?:FMQ|FMO|AGMO|S|M)\d{2,6}[A-Z]?\d{0,2}$", re.IGNORECASE)
+# 14-10-2026 (batería b5dd0fd1, L03): con el sufijo «-N» de la casa
+# (FMQ0899-1, FMQ0178-5). Sin él, el código caía en «codigo de otro sistema», el
+# segundo intento le ordenaba a la IA escribir esa etiqueta falsa y la red de
+# CUPS ya no lo podía arreglar, porque la frase no llevaba la palabra CUPS. Los
+# CUM («1982214-2») siguen fuera: empiezan por número.
+_FORMA_INSTITUCIONAL_HUS = re.compile(
+    r"^(?:FMQ|FMO|AGMO|S|M)\d{2,6}[A-Z]?\d{0,2}(?:-\d{1,2})?$", re.IGNORECASE
+)
 _FORMA_CUM = re.compile(r"^\d{4,9}-\d{1,3}$")
 _FORMA_CUPS = re.compile(r"^[0-9A-Z]{6}(?:[A-Z]\d{0,2}|-\d{2})?$", re.IGNORECASE)
 
@@ -2500,12 +2749,48 @@ def _verificar_afirmaciones_documentales(
     # leído, lo que se tuvo a la vista (`evidencia`) es el texto de la glosa.
     # Solo se pregunta cuando hay hallazgo: con soportes leídos no lo hay.
     def _ya_lo_preciso() -> bool:
+        return bool(_lo_que_precisa())
+
+    # 14-10-2026 (batería b5dd0fd1, SM-05): la sugerencia de la lista de
+    # soportes va tal cual al segundo intento, y «ofrezca por su nombre» salía
+    # copiado en el escrito. Ahora lleva la oración que lo ofrece, la misma que
+    # recibe la IA en el prompt (`glosa_ia_prompts.oracion_que_lo_ofrece`).
+    def _lo_que_precisa() -> str:
         try:
             from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
 
-            return bool(documento_que_ya_preciso(evidencia or ""))
+            return documento_que_ya_preciso(evidencia or "")
         except Exception:  # noqa: BLE001 — sin saberlo, la sugerencia de siempre
-            return False
+            return ""
+
+    def _ofrezcalo() -> str:
+        from app.services.glosa_ia_prompts import _OFRECELO_SIN_LA_ORACION, oracion_que_lo_ofrece
+
+        # 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-01): sin un
+        # nombre limpio, la orden que no se copia.
+        oracion = oracion_que_lo_ofrece(_lo_que_precisa())
+        if not oracion:
+            return (
+                _OFRECELO_SIN_LA_ORACION.replace("ofrece ", "ofrezca ", 1) + ". Ella ya lo precisó."
+            )
+        return (
+            "ofrezca el documento que la entidad echa de menos con esta oración, sin "
+            f"comillas: {oracion}. Ella ya lo precisó."
+        )
+
+    # 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-08): la sugerencia
+    # de AFIRMACION_SIN_SOPORTE la lee el auditor (`validador_dictamen` la cambia
+    # antes del segundo intento). Iba recortada de la de arriba («…Ella ya lo
+    # precisó, sin decir qué dice») y con «con esta oración, sin comillas», que es
+    # una orden para la IA. Se arma entera para este sitio.
+    def _ofrezcalo_sin_decir_que_dice() -> str:
+        from app.services.glosa_ia_prompts import oracion_que_lo_ofrece
+
+        oracion = oracion_que_lo_ofrece(_lo_que_precisa())
+        return (
+            "ofrezca el documento que la entidad echa de menos, sin decir qué dice (ella ya lo precisó)"
+            + (f"; por ejemplo: {oracion}." if oracion else ".")
+        )
 
     # 01-10-2026 (aprobado por Yesid): la lista de documentos que la factura
     # «incorpora» (la plantilla SO-G02), sin un solo soporte leído. Antes solo
@@ -2527,8 +2812,7 @@ def _verificar_afirmaciones_documentales(
                     "Diga lo que el hospital sí puede probar —la validación del Ministerio "
                     "(CUV) acredita la recepción del expediente— y "
                     + (
-                        "ofrezca por su nombre el documento que la entidad echa de menos: "
-                        "ella ya lo precisó."
+                        _ofrezcalo()
                         if _ya_lo_preciso()
                         else "exija a la entidad que precise qué documento y qué folio echa "
                         "de menos."
@@ -2589,8 +2873,7 @@ def _verificar_afirmaciones_documentales(
                 "Adjunte el soporte y vuelva a analizar —así la afirmación queda "
                 "respaldada—, o redacte sin afirmar contenido: "
                 + (
-                    "ofrezca por su nombre el documento que la entidad echa de menos (ella "
-                    "ya lo precisó), sin decir qué dice."
+                    _ofrezcalo_sin_decir_que_dice()
                     if _ya_lo_preciso()
                     else "pida a la EPS que precise qué echa de menos y ofrezca el documento, "
                     "sin decir qué dice."
@@ -2771,9 +3054,12 @@ _VERBOS_DE_ATRIBUCION = (
 _NORMAS_CITABLES = r"LEY|DECRETO|RESOLUCI[ÓO]N|CIRCULAR|ACUERDO"
 
 # Forma 1: «Art. 57 de la Ley 1438 de 2011, que establece que ...»
+# 14-10-2026 (batería b5dd0fd1, N09-C): también con la contracción «DEL»
+# («EL ARTÍCULO 22 DEL DECRETO 4747 DE 2007, QUE PROHÍBE…»). Sin ella la
+# atribución a un decreto o a un acuerdo no se revisaba nunca. Solo marca.
 PAT_ATRIBUCION_ART_PRIMERO = re.compile(
     r"(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})\s*"
-    r"(?:DE\s+)?(?:LA\s+|EL\s+)?"
+    r"(?:DEL\s+|DE\s+)?(?:LA\s+|EL\s+)?"
     r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
     r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
@@ -3265,6 +3551,39 @@ def verificar_citas(
                     # haría que `quitar_citas_invalidas_dinamico` borrara esa
                     # oración, que es la respuesta correcta.
                     _de = "Del" if str(norma_tipo).upper().startswith(("DEC", "ACU")) else "De la"
+                    # 14-10-2026 (batería b5dd0fd1, SM-04): si el escrito lo usa
+                    # como fundamento propio, es una norma inventada en el papel:
+                    # hallazgo grave, con su tipo propio para que la red de citas
+                    # no borre nada (ni la refutación que lo acompañe). El segundo
+                    # intento y, si insiste, el NO LISTO salen solos (MG-08).
+                    _como_fundamento = _oracion_que_lo_usa_como_fundamento(
+                        texto, art_num, norma_tipo, norma_num, norma_anio, evidencia
+                    )
+                    if _como_fundamento:
+                        _usada = _como_fundamento[:200] + (
+                            "…" if len(_como_fundamento) > 200 else ""
+                        )
+                        issues.append(
+                            {
+                                "tipo": "ARTICULO_INEXISTENTE_COMO_SUSTENTO",
+                                "severidad": "ALTA",
+                                "cita": f"Art. {art_num} {norma_tipo} {norma_num}/{norma_anio}",
+                                "detalle": (
+                                    f"{_de} {norma_tipo} {norma_num}/{norma_anio} el último "
+                                    f"artículo es el {n['ultimo_articulo']}: el {art_num} no "
+                                    "existe, y el escrito lo usa como fundamento propio: "
+                                    f"«{_usada}». Fuente: "
+                                    f"{n.get('ultimo_articulo_fuente', '')}."
+                                ),
+                                "sugerencia": (
+                                    "Ese artículo no existe: no lo uses como fundamento ni "
+                                    "le atribuyas contenido. Si la entidad lo invocó, di solo "
+                                    "que no existe, porque esa norma termina en el artículo "
+                                    f"{n['ultimo_articulo']}."
+                                ),
+                            }
+                        )
+                        continue
                     issues.append(
                         {
                             "tipo": "ARTICULO_INEXISTENTE",
@@ -3292,6 +3611,32 @@ def verificar_citas(
                         else "no tiene cargado el texto de ningún artículo"
                     )
                     _de = "Del" if str(norma_tipo).upper().startswith(("DEC", "ACU")) else "De la"
+                    # 14-10-2026 (batería b5dd0fd1, H04): si el motor tiene el título
+                    # oficial del artículo (`normativa_completa`, campo aparte
+                    # «titulos_articulos»), se lo dice al auditor. Sigue en BAJA y
+                    # no juzga la paráfrasis: la compara una persona.
+                    # 14-10-2026 (revisión en contra, R-H04-b): con la página del
+                    # Senado donde está ESE artículo, no la primera de la ley, y
+                    # sin paréntesis dentro de paréntesis.
+                    _titulo = str(
+                        (n.get("titulos_articulos") or {}).get(str(art_num).strip()) or ""
+                    )
+                    _pagina_del_titulo = str(
+                        (n.get("titulos_articulos_pagina") or {}).get(str(art_num).strip()) or ""
+                    )
+                    _fuente_del_titulo = (
+                        f"Secretaría del Senado, {_pagina_del_titulo}, consultada el "
+                        f"{n.get('titulos_articulos_consultado', '')}"
+                        if _pagina_del_titulo
+                        else str(n.get("titulos_articulos_fuente", ""))
+                    )
+                    _segun_el_titulo = (
+                        f" Según el texto oficial ({_fuente_del_titulo}), el art. {art_num} se "
+                        f"titula «{_titulo}»: compruebe que eso es lo que el escrito le "
+                        "atribuye."
+                        if _titulo
+                        else ""
+                    )
                     issues.append(
                         {
                             "tipo": "ARTICULO_NO_VERIFICABLE",
@@ -3301,6 +3646,7 @@ def verificar_citas(
                                 f"{_de} {norma_tipo} {norma_num}/{norma_anio} el sistema "
                                 f"{_cuantos}. Puede ser correcto: no hay con qué "
                                 "comprobarlo. Verifíquelo a mano antes de radicar."
+                                + _segun_el_titulo
                             ),
                             "sugerencia": (
                                 "Confirme el número contra el texto oficial de la norma, o "

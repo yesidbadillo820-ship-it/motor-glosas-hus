@@ -65,9 +65,14 @@ _PATRONES = (
         "Cita Res. 2284/2023 (Manual Único de Glosas).",
         "Res. 2284",
     ),
+    # 14-10-2026 (batería b5dd0fd1, H14; revisión en contra R-H14-a): decía
+    # «(historia clínica como plena prueba)», la atribución que H14 quitó del
+    # resto del prompt y que la regla 8.quaterdecies (d) prohíbe. Esta pista le
+    # llega a la IA cuando el auditor ha pedido la Res. 1995 en sus refinamientos.
     (
         r"\bres\.?\s*1995\b|1995\s*/?\s*1999",
-        "Cita Res. 1995/1999 (historia clínica como plena prueba).",
+        "Cita Res. 1995/1999 (art. 1: define la historia clínica). Que es la prueba "
+        "idónea de la atención lo sostiene el hospital, no la resolución.",
         "Res. 1995",
     ),
     (

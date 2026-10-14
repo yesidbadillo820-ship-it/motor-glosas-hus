@@ -132,6 +132,7 @@ rem ---------------------------------------------------------------
 set "ESPERA=%REPO%\data\deploy_aplazado.txt"
 set "OCUPADO="
 for /f "usebackq delims=" %%O in (`powershell -NoProfile -Command "try{$r=Invoke-RestMethod -Uri 'http://127.0.0.1:8080/sistema/ocupacion' -TimeoutSec 5; if($r.hay_gente_trabajando){'SI'}else{'NO'}}catch{'SINMOTOR'}"`) do set "OCUPADO=%%O"
+call :bateria_cuenta_ocupado
 
 rem
 rem  LA ORDEN DEL AUDITOR LE GANA A LA ESPERA (25-08-2026).
@@ -218,7 +219,7 @@ if "%REVISION%"=="NOCORRIO" (
 call :esperar_el_analisis_en_curso
 rem  RELLENO DE LA REGLA DEL BYTE (ver la explicacion despues del git
 rem  reset): si se agrega texto arriba, se quita de aqui, y al reves.
-rem ------------------------------------------------------------------
+rem ------------------------------------
 echo [%date% %time%] codigo nuevo detectado: %REMOTO:~0,7% — aplicando... >> "%LOG%"
 git reset --hard origin/motor-glosas >> "%LOG%" 2>&1
 rem ---------------------------------------------------------------
@@ -255,6 +256,11 @@ rem  LA LLAVE DE GITHUB, si el repositorio es privado: se pone en
 rem  data\github_token.txt (ese archivo NO se sube al repositorio) o en
 rem  la variable GITHUB_TOKEN. Sin llave, y si el repositorio es
 rem  publico, la consulta funciona igual.
+rem
+rem  LA BATERIA DE PRUEBA DE LA IA CUENTA COMO GENTE TRABAJANDO
+rem  (14-10-2026): es el renglon "call :bateria_cuenta_ocupado", justo
+rem  despues de preguntarle al servidor. La explicacion esta en la
+rem  subrutina, al final de este archivo.
 rem ---------------------------------------------------------------
 rem ---------------------------------------------------------------
 rem  SOLO DOCUMENTACION: LOS ARCHIVOS SE BAJAN, EL MOTOR NO SE APAGA
@@ -444,8 +450,13 @@ rem ---------------------------------------------------------------
 rem  ¿El motor esta corriendo un analisis ahora mismo? (05-10-2026)
 rem  Devuelve 0 = si, hay uno · 1 = no, o el motor no contesta.
 rem  Un motor viejo no trae el dato: cuenta como cero.
+rem  La bateria de prueba de la IA cuenta como un analisis corriendo
+rem  (14-10-2026, ver :bateria_corriendo): asi, cumplida la hora de
+rem  espera, se le sigue esperando hasta el techo de 3 horas.
 rem ---------------------------------------------------------------
 :hay_un_analisis_corriendo
+call :bateria_corriendo
+if not errorlevel 1 exit /b 0
 set "CORRIENDO=0"
 for /f "usebackq delims=" %%C in (`powershell -NoProfile -Command "try{$r=Invoke-RestMethod -Uri 'http://127.0.0.1:8080/sistema/ocupacion' -TimeoutSec 5; [int]$r.analisis_en_curso}catch{0}"`) do set "CORRIENDO=%%C"
 if not defined CORRIENDO set "CORRIENDO=0"
@@ -484,3 +495,36 @@ if %ESPERAS% GEQ 36 (
 )
 ping -n 6 127.0.0.1 >nul
 goto :esperar_el_analisis_otra_vez
+
+rem ---------------------------------------------------------------
+rem  LA BATERIA DE PRUEBA DE LA IA (14-10-2026, bateria b5dd0fd1).
+rem
+rem  tools\probar_ia.py corre en su propio proceso sobre este mismo
+rem  repositorio, y el servidor no la ve: la pregunta de arriba
+rem  decia OCUPADO=NO, el git reset le cambiaba el codigo debajo y
+rem  la bateria paraba a medias para no mezclar dos codigos. La
+rem  b5dd0fd1 paro a los 44 de 78 analisis, con lo ya pagado a la IA.
+rem
+rem  Mientras corre, la bateria deja data\pruebas_ia\EN_CURSO_*.txt y
+rem  lo renueva cada minuto. Si alguno se renovo hace menos de 15
+rem  minutos, la bateria esta corriendo y cuenta como gente
+rem  trabajando: se aplaza con la misma espera de siempre, el techo
+rem  de 3 horas y la salida con YA. El de una bateria que se murio
+rem  sin borrarlo deja de contar solo, a los 15 minutos.
+rem
+rem  :bateria_corriendo devuelve 0 = si esta corriendo · 1 = no, o
+rem  no se pudo saber. :bateria_cuenta_ocupado pone OCUPADO=SI si
+rem  esta corriendo, y lo anota.
+rem ---------------------------------------------------------------
+:bateria_corriendo
+set "BATERIA=NO"
+for /f "usebackq delims=" %%B in (`powershell -NoProfile -Command "$n=0; try{foreach($f in @(Get-ChildItem -Path '%REPO%\data\pruebas_ia' -Filter 'EN_CURSO_*' -ErrorAction Stop)){if(((Get-Date)-$f.LastWriteTime).TotalMinutes -lt 15){$n++}}}catch{}; if($n -gt 0){'SI'}else{'NO'}"`) do set "BATERIA=%%B"
+if "%BATERIA%"=="SI" exit /b 0
+exit /b 1
+
+:bateria_cuenta_ocupado
+call :bateria_corriendo
+if errorlevel 1 exit /b 0
+echo [%date% %time%] la bateria de prueba de la IA esta corriendo: cuenta como gente trabajando >> "%LOG%"
+set "OCUPADO=SI"
+exit /b 0
