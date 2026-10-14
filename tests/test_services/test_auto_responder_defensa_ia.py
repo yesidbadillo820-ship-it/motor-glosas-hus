@@ -187,8 +187,11 @@ class TestExportHistorialUsaFormatoRadicable:
 
         src = Path("app/api/routers/glosas.py").read_text()
         # El endpoint /exportar-xlsx debe llamar al generador radicable.
-        assert "generar_excel_radicable_con_nombre" in src, (
-            "el export del historial debe usar el generador radicable (PR #111)"
-        )
+        # 14-10-2026: lo llama en su variante «detallado», que además dice
+        # cuántas glosas quedaron por fuera por seguir sin respuesta.
+        assert (
+            "generar_excel_radicable_con_nombre" in src
+            or "generar_excel_radicable_detallado" in src
+        ), "el export del historial debe usar el generador radicable (PR #111)"
         # Y no debe truncar el dictamen — lo emite completo el generador.
         assert "dictamen_txt[:800]" not in src, "el cap de 800 chars debe estar eliminado"

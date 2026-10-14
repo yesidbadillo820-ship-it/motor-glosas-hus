@@ -259,6 +259,12 @@ def test_decision_hus_en_filas(db_session):
 
 
 def test_glosa_pendiente_sin_dictamen(db_session):
+    """14-10-2026: una glosa sin dictamen ya NO sale como renglón gris
+    «PENDIENTE» del radicable: queda por fuera, igual que la que tiene el
+    letrero del importador (ver test_el_letrero_no_se_radica.py). Si es la
+    única del lote, no se baja un archivo vacío: error con el porqué."""
+    from app.services.excel_radicable import SinRespuestasParaRadicar, _respuesta_fila
+
     db_session.add(
         GlosaRecord(
             id=3,
@@ -273,10 +279,12 @@ def test_glosa_pendiente_sin_dictamen(db_session):
         )
     )
     db_session.commit()
-    wb = _abrir(generar_excel_radicable(db_session, glosa_ids=[3]))
-    ws = wb["RESPUESTA GLOSAS"]
-    assert ws.cell(4, 12).value == "PENDIENTE DE ANÁLISIS — RADICADA"
-    assert ws.cell(4, 11).value == "PENDIENTE"
+    with pytest.raises(SinRespuestasParaRadicar, match="sigue sin respuesta"):
+        generar_excel_radicable(db_session, glosa_ids=[3])
+    # El texto de la celda para una glosa sin respuesta no cambió; lo que
+    # cambió es que ese renglón ya no entra al archivo.
+    g = db_session.get(GlosaRecord, 3)
+    assert _respuesta_fila(g, None) == "PENDIENTE DE ANÁLISIS — RADICADA"
 
 
 def test_mapeo_decision_codigos_re():

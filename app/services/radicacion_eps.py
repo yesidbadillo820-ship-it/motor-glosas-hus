@@ -41,6 +41,7 @@ from app.models.db import (
     GlosaRecord,
     RadicacionEpsRecord,
 )
+from app.services.detector_requiere_soportes import sin_dictamen_real
 
 ACTOR_BOT = "radicador-rpa"
 
@@ -154,7 +155,9 @@ def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
     if estado != ESTADO_GLOSA_EXIGIDO:
         return f"Su estado es {estado or 'desconocido'}, y solo se radica lo que está {ESTADO_GLOSA_EXIGIDO}."
 
-    if not str(getattr(glosa, "dictamen", "") or "").strip():
+    # 14-10-2026: el letrero del importador («Pendiente de análisis…») cuenta
+    # igual que el dictamen vacío — mismo criterio que los demás radicables.
+    if sin_dictamen_real(str(getattr(glosa, "dictamen", "") or "")):
         return "No tiene dictamen: no hay nada que radicar."
 
     # Escudos 2 + 3 — si la propuso la máquina, exige la liberación humana.

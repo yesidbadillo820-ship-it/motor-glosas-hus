@@ -24,6 +24,7 @@ from io import BytesIO
 from xml.sax.saxutils import escape as _xml_escape
 
 from app.core.tz import ahora_bogota
+from app.services.detector_requiere_soportes import sin_dictamen_real
 from app.utils.html_a_texto import (
     dictamen_a_texto_plano,
     extraer_tabla_cabecera,
@@ -109,9 +110,10 @@ def generar_pdf_dictamen(glosa) -> bytes:
         bytes del PDF (empiezan con %PDF).
 
     Raises:
-        ValueError: si la glosa no tiene dictamen registrado.
+        ValueError: si la glosa no tiene dictamen registrado (o solo tiene el
+            letrero de «pendiente de análisis», que cuenta igual: 14-10-2026).
     """
-    if not (getattr(glosa, "dictamen", None) or "").strip():
+    if sin_dictamen_real(getattr(glosa, "dictamen", None)):
         raise ValueError("La glosa no tiene dictamen registrado — nada que radicar")
 
     from reportlab.lib import colors
@@ -663,7 +665,7 @@ def generar_pdf_consolidado(
     """
     import pymupdf
 
-    con_escrito = [g for g in glosas if (getattr(g, "dictamen", None) or "").strip()]
+    con_escrito = [g for g in glosas if not sin_dictamen_real(getattr(g, "dictamen", None))]
     if not con_escrito:
         raise ValueError("Ninguna de las glosas tiene dictamen — nada que radicar")
 

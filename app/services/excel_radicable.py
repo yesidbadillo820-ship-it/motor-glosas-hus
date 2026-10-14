@@ -12,8 +12,11 @@ recepción). Este módulo lo construye 100 % desde la BD:
     fila 3  header de 12 columnas (No., FACTURA, …, RESPUESTA ESE HUS)
     filas   UNA POR CONCEPTO/SERVICIO glosado (ConceptoGlosaRecord);
             si la glosa no tiene conceptos cargados, una fila con los
-            datos de la propia GlosaRecord.
-    última  TOTAL GLOSADO (suma de VR GLOSADO)
+            datos de la propia GlosaRecord. Desde el 14-10-2026 un
+            renglón SIN RESPUESTA (dictamen vacío o con el letrero
+            «Pendiente de análisis» del importador) no va: la descarga
+            dice cuántas glosas quedaron por fuera.
+    última  TOTAL GLOSADO (suma de VR GLOSADO de lo que va en el archivo)
 
   Hoja «FUNDAMENTO JURÍDICO»
     6 secciones numeradas generadas desde ContratoRecord (NITs, SECOP,
@@ -34,6 +37,7 @@ Reutiliza (no duplica):
 import json
 import re
 from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
 
@@ -52,6 +56,7 @@ from app.models.db import (
     ImportacionRecepcionRecord,
 )
 from app.services.contexto_contractual_enriquecido import _regimen_especial_texto
+from app.services.detector_requiere_soportes import sin_dictamen_real
 from app.services.dictamen_secciones import extraer_seccion_por_codigo
 from app.services.glosa_ia_prompts import get_contrato
 from app.services.recepcion_excel_response import _truncar_para_celda
@@ -257,9 +262,12 @@ def _respuesta_fila(
     separadores «═══ RESPUESTA AL CÓDIGO … ═══» (multi_codigo.py) y cada
     fila recibe SOLO su sección — el flujo de análisis no se toca.
     """
-    if concepto is not None and (concepto.dictamen_html or "").strip():
+    # 14-10-2026: «tiene respuesta» se decide con `sin_dictamen_real`, el mismo
+    # criterio de todos los radicables: el letrero del importador cuenta como
+    # vacío, no como la respuesta del hospital.
+    if concepto is not None and not sin_dictamen_real(concepto.dictamen_html):
         return _texto_para_la_entidad(concepto.dictamen_html)
-    if (glosa.dictamen or "").strip():
+    if not sin_dictamen_real(glosa.dictamen):
         if concepto is not None and multi_concepto:
             cod_glosa = (glosa.codigo_glosa or "").strip().upper()
             # Mismo fallback que la columna CÓD. GLOSA: un concepto sin
@@ -449,27 +457,48 @@ def _orden_glosa(g: GlosaRecord):
 def _filas_del_lote(
     glosas: list[GlosaRecord],
     conceptos_por_glosa: dict[int, list[ConceptoGlosaRecord]],
-) -> list[dict]:
+) -> tuple[list[dict], set[int]]:
     """Aplana glosas → una fila por concepto (o una por glosa sin
-    conceptos). Cada dict trae las 12 columnas ya resueltas."""
+    conceptos). Cada dict trae las 12 columnas ya resueltas.
+
+    Devuelve también los IDs de las glosas que dejaron algún renglón por
+    fuera porque siguen sin respuesta (ver la nota de abajo).
+    """
     filas: list[dict] = []
+    sin_respuesta: set[int] = set()
     for g in sorted(glosas, key=_orden_glosa):
         conceptos = conceptos_por_glosa.get(g.id) or [None]
         # Con 2+ conceptos la columna RESPUESTA se divide por código (fix
         # 12-jun-2026: filas duplicadas); con uno solo, status quo.
         multi = len(conceptos) > 1
         for c in conceptos:
+            # 14-10-2026 — un renglón SIN RESPUESTA no va en el radicable.
+            # Antes, la glosa con el letrero del importador («Glosa importada
+            # desde recepción. Pendiente de análisis…») salía con DECISIÓN «NO
+            # ACEPTA» y el letrero como RESPUESTA ESE HUS; y la que el detector
+            # de soportes dejó sin dictamen, como «NO ACEPTA (VALIDAR SOPORTE
+            # HC…)». Ninguna de las dos tiene una sola razón escrita: radicarlas
+            # es decirle «no acepto» a la entidad sin decirle por qué. El
+            # letrero cuenta EXACTAMENTE igual que el dictamen vacío (que hasta
+            # hoy salía como renglón gris «PENDIENTE»): los dos quedan por
+            # fuera mientras Yesid no diga qué debe llevar ese renglón, y la
+            # descarga dice cuántas glosas quedaron así
+            # (`RadicableGenerado.glosas_sin_respuesta`).
+            tiene_respuesta = not sin_dictamen_real(g.dictamen) or (
+                c is not None and not sin_dictamen_real(c.dictamen_html)
+            )
+            if not tiene_respuesta:
+                sin_respuesta.add(g.id)
+                continue
             decision = _decision_hus(
                 g.codigo_respuesta,
                 g.estado,
                 g.score,
-                tiene_respuesta=bool(
-                    (g.dictamen or "").strip()
-                    or (c is not None and (c.dictamen_html or "").strip())
-                ),
+                tiene_respuesta=tiene_respuesta,
             )
             filas.append(
                 {
+                    "glosa_id": g.id,
                     "factura": g.factura or "",
                     "consec": _consec_celda(g.consecutivo_dgh),
                     "fecha_factura": (
@@ -495,7 +524,7 @@ def _filas_del_lote(
                     "respuesta": _respuesta_fila(g, c, multi_concepto=multi),
                 }
             )
-    return filas
+    return filas, sin_respuesta
 
 
 def _armar_hoja_respuesta(ws: Worksheet, ctx: _ContextoLote, filas: list[dict]) -> None:
@@ -858,6 +887,45 @@ def _ids_del_lote(db, recepcion_import_id: int | None, glosa_ids) -> list[int]:
     return list(glosa_ids or [])
 
 
+# ─── Las glosas que siguen sin respuesta (14-10-2026) ────────────────────────
+#
+# El radicable deja por fuera los renglones sin respuesta (ver
+# `_filas_del_lote`). Quien lo descarga tiene que saberlo antes de radicar: las
+# rutas mandan la cantidad en este encabezado HTTP y la pantalla la muestra.
+ENCABEZADO_SIN_RESPUESTA = "X-Glosas-Sin-Respuesta"
+
+
+def mensaje_sin_respuestas(cantidad: int) -> str:
+    """El porqué de no entregar un radicable vacío, en palabras del auditor."""
+    if cantidad == 1:
+        return (
+            "La glosa que iba en este radicable sigue sin respuesta: el dictamen está "
+            "vacío o solo tiene el aviso «Pendiente de análisis». No se genera un "
+            "archivo vacío: contéstela antes de radicar."
+        )
+    return (
+        f"Las {cantidad} glosas que iban en este radicable siguen sin respuesta: el "
+        "dictamen está vacío o solo tiene el aviso «Pendiente de análisis». No se "
+        "genera un archivo vacío: contéstelas antes de radicar."
+    )
+
+
+class SinRespuestasParaRadicar(ValueError):
+    """Todas las glosas del radicable siguen sin respuesta: no hay qué radicar."""
+
+    def __init__(self, glosas_sin_respuesta: int):
+        self.glosas_sin_respuesta = glosas_sin_respuesta
+        super().__init__(mensaje_sin_respuestas(glosas_sin_respuesta))
+
+
+@dataclass
+class RadicableGenerado:
+    contenido: bytes
+    nombre: str
+    # Glosas con algún renglón por fuera por seguir sin respuesta.
+    glosas_sin_respuesta: int = 0
+
+
 def generar_excel_radicable_con_nombre(
     db,
     recepcion_import_id: int | None = None,
@@ -874,7 +942,24 @@ def generar_excel_radicable_con_nombre(
 
     Returns:
       (bytes del .xlsx, nombre tipo RESPUESTA_GLOSAS_DMBUG_10JUN2026_HUS.xlsx)
+
+    Raises:
+      SinRespuestasParaRadicar: había glosas, pero ninguna con respuesta.
     """
+    r = generar_excel_radicable_detallado(
+        db, recepcion_import_id=recepcion_import_id, glosa_ids=glosa_ids, eps_filtro=eps_filtro
+    )
+    return r.contenido, r.nombre
+
+
+def generar_excel_radicable_detallado(
+    db,
+    recepcion_import_id: int | None = None,
+    glosa_ids: list[int] | None = None,
+    eps_filtro: str | None = None,
+) -> RadicableGenerado:
+    """Lo mismo que `generar_excel_radicable_con_nombre`, y además cuántas
+    glosas quedaron por fuera por seguir sin respuesta (para avisarlo)."""
     glosa_ids = _ids_del_lote(db, recepcion_import_id, glosa_ids)
     glosas = db.query(GlosaRecord).filter(GlosaRecord.id.in_(glosa_ids)).all() if glosa_ids else []
 
@@ -901,8 +986,13 @@ def generar_excel_radicable_con_nombre(
         for con in conceptos:
             conceptos_por_glosa.setdefault(con.glosa_id, []).append(con)
 
-    ctx = _ContextoLote(db, glosas)
-    filas = _filas_del_lote(glosas, conceptos_por_glosa)
+    filas, sin_respuesta = _filas_del_lote(glosas, conceptos_por_glosa)
+    if glosas and not filas:
+        raise SinRespuestasParaRadicar(len(sin_respuesta))
+    # El encabezado y el fundamento describen lo que VA en el archivo (las
+    # facturas «de abril a mayo», la fecha de entrega), no lo que quedó afuera.
+    en_el_archivo = {f["glosa_id"] for f in filas}
+    ctx = _ContextoLote(db, [g for g in glosas if g.id in en_el_archivo])
 
     wb = Workbook()
     ws1 = wb.active
@@ -919,8 +1009,11 @@ def generar_excel_radicable_con_nombre(
 
     fecha_dt = ctx.fecha_entrega if isinstance(ctx.fecha_entrega, datetime) else ahora_utc()
     nombre = f"RESPUESTA_GLOSAS_{ctx.entidad_corta}_{_fecha_archivo(fecha_dt)}_HUS.xlsx"
-    logger.info(f"[excel-radicable] generado {nombre}: {len(glosas)} glosas → {len(filas)} filas")
-    return out.getvalue(), nombre
+    logger.info(
+        f"[excel-radicable] generado {nombre}: {len(glosas)} glosas → {len(filas)} filas"
+        f" ({len(sin_respuesta)} glosas sin respuesta, por fuera)"
+    )
+    return RadicableGenerado(out.getvalue(), nombre, len(sin_respuesta))
 
 
 def generar_excel_radicable(

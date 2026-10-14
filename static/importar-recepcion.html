@@ -781,6 +781,7 @@ async function descargarExcelRadicable(id, btn){
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+    avisarSinRespuesta(btn, parseInt(rr.headers.get('X-Glosas-Sin-Respuesta') || '0', 10));
   }catch(e){
     alert('Error de red al descargar: '+e.message);
   }finally{
@@ -852,6 +853,30 @@ async function retomarIA(id, btn){
     btn.textContent = txt;
     cargarHistorial();
   }
+}
+
+// 14-10-2026. El radicable deja por fuera las glosas que siguen sin respuesta
+// (dictamen vacío o con el aviso «Pendiente de análisis» del importador): antes
+// salían como «NO ACEPTA» con ese aviso por respuesta. El servidor dice cuántas
+// en el encabezado X-Glosas-Sin-Respuesta, y acá se deja escrito debajo de la
+// importación —no en un aviso que se borra solo— para que nadie radique
+// creyendo que el archivo lleva el lote completo.
+function avisarSinRespuesta(btn, n){
+  const fila = btn.parentElement && btn.parentElement.parentElement;
+  if(!fila) return;
+  let aviso = fila.querySelector('.aviso-sin-respuesta');
+  if(!(n > 0)){ if(aviso) aviso.remove(); return; }
+  if(!aviso){
+    aviso = document.createElement('div');
+    aviso.className = 'aviso-sin-respuesta';
+    aviso.style.cssText = 'flex-basis:100%;margin-top:8px;padding:7px 10px;background:#fffbeb;'
+      + 'border-left:3px solid #d97706;border-radius:6px;font-size:12px;color:#7c2d12';
+    fila.style.flexWrap = 'wrap';
+    fila.appendChild(aviso);
+  }
+  aviso.textContent = '⚠ ' + (n === 1
+    ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
+    : n + ' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.');
 }
 
 async function cargarHistorial(){

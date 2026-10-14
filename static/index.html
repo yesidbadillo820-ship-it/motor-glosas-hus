@@ -25424,7 +25424,12 @@ async function exportXLSX(){
   try{
     showLoading();
     var r=await fetch(url,{headers:authH()});
-    if(!r.ok){ hideLoading(); toast('Error','No se pudo exportar: '+r.status,'error'); return; }
+    if(!r.ok){
+      // 14-10-2026: un 409 dice por qué no hay archivo (todas las glosas siguen
+      // sin respuesta). Se muestra ese porqué, no solo el número del error.
+      var de={}; try{ de=await r.json(); }catch(_e){}
+      hideLoading(); toast('No se pudo exportar', de.detail || ('Error '+r.status),'error'); return;
+    }
     var blob=await r.blob();
     var a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
@@ -25432,7 +25437,18 @@ async function exportXLSX(){
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){URL.revokeObjectURL(a.href);}, 2000);
     hideLoading();
-    toast('Descarga lista','Excel generado correctamente','success');
+    // 14-10-2026: el Excel radicable deja por fuera las glosas sin respuesta
+    // (dictamen vacío o con el aviso «Pendiente de análisis» del importador).
+    // El servidor dice cuántas en X-Glosas-Sin-Respuesta.
+    var sinResp=parseInt(r.headers.get('X-Glosas-Sin-Respuesta')||'0',10)||0;
+    if(sinResp>0){
+      toast('Descarga lista, pero incompleta',
+        (sinResp===1 ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
+                     : sinResp+' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.'),
+        'warning',{duracion:15000});
+    } else {
+      toast('Descarga lista','Excel generado correctamente','success');
+    }
   }catch(e){ hideLoading(); toast('Error','Conexión: '+e.message,'error'); }
 }
 
