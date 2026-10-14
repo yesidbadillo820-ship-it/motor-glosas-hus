@@ -76,6 +76,24 @@ buenas salieron como «MENSAJE: Información».
   **Contra el SIMED real todavía no se han corrido.** El modo `rta-glosa` se
   armó sin el código de esa pantalla, solo con el pantallazo.
 
+**El piloto con los robots arreglados (14:42 a 14:54).**
+- HUS552402 con `--rehacer`: el valor **quedó en 115.365** (lo muestra el
+  portal), pero el robot avisó VALOR_ERRADO porque la grilla, al editar una
+  objeción ya contestada, no se refresca y seguía mostrando el 1. Falsa
+  alarma, del lado seguro: no envió. Ahora recarga antes de comparar.
+- Nota 336292 con `--pantalla rta-glosa`: el aceptado cuadró ($115.365), el
+  portal aceptó el número 336292 en «Nota Credito Rta Glosa» y quedaron el
+  PDF y el XML. Faltó el CUV: el robot vio el PDF en la lista al segundo y
+  confirmó antes de que subiera el CUV. Al botón verde el portal dijo
+  «pendiente por cargar soportes obligatorios correspondientes a la NC. CUV
+  de nota 336292», y el robot lo reportó RECHAZADA (con el código de antes
+  habría dicho OK). Ahora espera a ver los tres en la lista y, al volver a
+  correr, sube solo el que falta.
+- HUS557907 con `--rehacer`: la #1 se escribió con 822.030 (la grilla otra
+  vez sin refrescar). La #2 (1.072.489) no cerró la ventana tras Confirmar,
+  igual que en el cargue de la tarde: falta ver el pantallazo
+  `145330_modal_no_cierra.png` para saber por qué.
+
 #### PENDIENTE
 
 - **Terminar la HUS557907 y la HUS552402.** En cada una hay que corregir el

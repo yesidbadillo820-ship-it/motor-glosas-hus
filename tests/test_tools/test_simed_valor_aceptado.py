@@ -205,6 +205,15 @@ def test_si_el_campo_no_queda_bien_no_se_confirma(pagina_real):
         bot.escribir_valor_aceptado(campo, pagina_real, 822030)
 
 
+def test_por_js_no_se_escribe_en_un_campo_bloqueado(pagina_real):
+    """Por JS se puede cambiar lo que se ve en un campo de solo lectura, pero eso
+    no se guarda: no puede darse por bueno."""
+    pagina_real.set_content('<input id="vACEPTADO" value="1,00" readonly>')
+    with pytest.raises(bot.ValorAceptadoMalEscrito):
+        bot.escribir_valor_aceptado(pagina_real.locator("#vACEPTADO"), pagina_real, 115365)
+    assert pagina_real.locator("#vACEPTADO").input_value() == "1,00"
+
+
 def test_llenar_la_objecion_sin_campo_aceptado_no_sigue_si_acepta_valor(pagina_real):
     pagina_real.set_content("<html><body><textarea></textarea></body></html>")
     with pytest.raises(bot.ValorAceptadoMalEscrito, match="no la confirmo"):
@@ -212,6 +221,19 @@ def test_llenar_la_objecion_sin_campo_aceptado_no_sigue_si_acepta_valor(pagina_r
 
 
 # ─── La grilla después de confirmar ─────────────────────────────────────────
+
+
+def _servir(pagina, versiones: list[str]) -> None:
+    """Sirve la pantalla desde una URL falsa: cada carga entrega la siguiente
+    versión (así una recarga trae lo que el portal tiene guardado)."""
+    cola = list(versiones)
+
+    def _responder(ruta):
+        html = cola.pop(0) if len(cola) > 1 else cola[0]
+        ruta.fulfill(body=html, content_type="text/html")
+
+    pagina.route("http://simed.prueba/**", _responder)
+    pagina.goto("http://simed.prueba/glosasfactura.aspx")
 
 
 def _grilla(aceptados: list[str], titulos: list[str] | None = None) -> str:
@@ -231,7 +253,10 @@ def _grilla(aceptados: list[str], titulos: list[str] | None = None) -> str:
         for i, a in enumerate(aceptados, start=1)
     )
     ths = "".join(f"<th>{t}</th>" for t in titulos)
-    return f"<html><body><table><tr>{ths}</tr>{filas}</table></body></html>"
+    return (
+        "<html><body><h3>Respuesta Glosa Ips</h3>"
+        f"<table><tr>{ths}</tr>{filas}</table></body></html>"
+    )
 
 
 def test_la_grilla_dice_lo_que_quedo_guardado(pagina_real):
@@ -248,9 +273,16 @@ def test_si_la_grilla_no_se_puede_leer_no_se_acusa_nada(pagina_real):
 
 
 def test_un_valor_guardado_distinto_para_la_factura(pagina_real):
-    pagina_real.set_content(_grilla(["82,00"]))
+    _servir(pagina_real, [_grilla(["82,00"])])  # ni recargando cambia
     with pytest.raises(bot.ValorGuardadoErrado, match=r"\$82"):
         bot.verificar_aceptado_guardado(pagina_real, 1, 822030, segundos=0.3)
+
+
+def test_si_la_grilla_no_se_refresco_se_recarga_antes_de_acusar(pagina_real):
+    """HUS552402, 14-10-2026: el valor quedó en 115.365 y la grilla seguía en 1."""
+    _servir(pagina_real, [_grilla(["1,00"]), _grilla(["115.365,00"])])
+    bot.verificar_aceptado_guardado(pagina_real, 1, 115365, segundos=0.3)
+    assert bot.aceptado_en_grilla(pagina_real, 1) == 115365
 
 
 def test_un_valor_guardado_igual_pasa(pagina_real):
@@ -323,3 +355,35 @@ def test_un_valor_mal_escrito_no_se_confirma(monkeypatch):
     reg = bot.procesar_factura(_PaginaQuieta(), "557907", "HUS0000557907", objeciones, [])
     assert confirmadas == [2]  # la #1 nunca se confirmó, ni en el reintento
     assert "fallaron: [1]" in reg["detalle"]
+
+
+def test_con_rehacer_una_objecion_no_reescrita_no_se_envia(monkeypatch):
+    """Con --rehacer, la que falla conserva su respuesta vieja: no se manda."""
+    for nombre in ("ir_a_respuesta_glosa_web", "filtrar_por_factura", "abrir_factura"):
+        monkeypatch.setattr(bot, nombre, lambda *a, **k: None)
+    monkeypatch.setattr(bot, "abrir_modal_objecion", lambda page, num, rehacer: num)
+    monkeypatch.setattr(bot, "_cerrar_popup_forzado", lambda page: None)
+    monkeypatch.setattr(bot, "_screenshot_debug", lambda *a, **k: None)
+    monkeypatch.setattr(bot, "verificar_aceptado_guardado", lambda *a, **k: None)
+
+    def _llenar(ctx, page, aceptado, detalle):
+        if ctx == 2:
+            raise bot.ValorAceptadoMalEscrito("quedó 1,00")
+
+    monkeypatch.setattr(bot, "llenar_informacion_glosa", _llenar)
+    monkeypatch.setattr(bot, "confirmar_modal", lambda ctx, page: None)
+
+    def _no_debe_llamarse(*a, **k):
+        raise AssertionError("no se debe pulsar Confirmar ni el botón verde")
+
+    monkeypatch.setattr(bot, "confirmar_form_principal", _no_debe_llamarse)
+    monkeypatch.setattr(bot, "enviar_finalizar", _no_debe_llamarse)
+    objeciones = [
+        {"num": 1, "aceptado": 822030, "detalle": "A"},
+        {"num": 2, "aceptado": 1072489, "detalle": "B"},
+    ]
+    reg = bot.procesar_factura(
+        _PaginaQuieta(), "557907", "HUS0000557907", objeciones, [], rehacer=True
+    )
+    assert reg["estado"] == "ERROR"
+    assert "no se envió" in reg["detalle"] and "[2]" in reg["detalle"]

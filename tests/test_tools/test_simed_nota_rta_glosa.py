@@ -56,6 +56,12 @@ def test_el_valor_de_la_nota_sale_de_su_xml_escapado(tmp_path):
     assert bot.valor_nota_xml(ruta) == 1894519
 
 
+def test_el_punto_del_xml_siempre_es_decimal(tmp_path):
+    """«115365.000» son 115.365 pesos, no 115 millones."""
+    nota = _NOTA.replace("1894519.00</cbc:PayableAmount>", "115365.000</cbc:PayableAmount>")
+    assert bot.valor_nota_xml(_xml(tmp_path, nota)) == 115365
+
+
 def test_sin_xml_o_sin_valor_no_se_inventa(tmp_path):
     assert bot.valor_nota_xml(None) is None
     assert bot.valor_nota_xml(tmp_path / "no_existe.xml") is None
@@ -185,3 +191,118 @@ def test_en_conciliadas_sigue_siendo_el_campo_de_siempre(pagina_real):
     )
     campo = bot.campo_nota_de(pagina_real, "conciliadas")
     assert campo.get_attribute("id") == "W0010FCTNOTCRECONGLO"
+
+
+def test_un_boton_no_es_el_campo_de_la_nota(pagina_real):
+    """Con el campo bloqueado, el botón «Soportes NC» (un <input type=button>)
+    no puede tomarse por el campo: se para y se deja la lista de campos."""
+    pagina_real.set_content(
+        "<table><tr><td><span>Nota Credito Rta Glosa</span></td>"
+        "<td><input id='vNOTA' type='text' readonly></td>"
+        "<td><input id='BTNSOPORTESNC' type='button' value='Soportes NC'></td></tr></table>"
+    )
+    with pytest.raises(bot.PlaywrightTimeout):
+        bot.campo_nota_de(pagina_real, "rta-glosa")
+
+
+# ─── Los tres soportes de la nota ────────────────────────────────────────────
+
+_TRES = [
+    Path("NC_336292_HUS552402.pdf"),
+    Path("XML_336292_HUS552402.xml"),
+    Path("CUV_336292_HUS552402.json"),
+]
+
+
+def test_se_sabe_que_soporte_falta_en_la_lista():
+    lista = "Archivo\nNC_336292_HUS552402.pdf\nXML_336292_HUS552402.xml"
+    assert bot.soportes_que_faltan(lista, _TRES) == [_TRES[2]]
+    assert bot.soportes_que_faltan("", _TRES) == _TRES
+
+
+class _Lista:
+    """El iframe del modal: muestra lo subido, un archivo por lectura."""
+
+    def __init__(self, ya: list[str]):
+        self.listados = list(ya)
+        self.pendientes: list[str] = []
+        self.subidos: list[list[str]] = []
+
+    def locator(self, selector: str):  # iframe.locator("body")
+        return self
+
+    def inner_text(self, timeout: int = 0) -> str:
+        if self.pendientes:
+            self.listados.append(self.pendientes.pop(0))
+        return "\n".join(self.listados)
+
+    def set_input_files(self, rutas: list[str]) -> None:  # el <input type=file>
+        nombres = [Path(r).name for r in rutas]
+        self.subidos.append(nombres)
+        self.pendientes.extend(nombres)
+
+
+class _Reloj:
+    def wait_for_timeout(self, ms: int) -> None:
+        pass
+
+
+def _info_tres() -> dict:
+    return {"pdf": _TRES[0], "xml": _TRES[1], "json": _TRES[2]}
+
+
+def test_se_espera_a_ver_los_tres_antes_de_confirmar():
+    lista = _Lista([])
+    bot.subir_y_esperar_los_tres(_Reloj(), lista, lista, _info_tres(), segundos=10)
+    assert lista.subidos == [[a.name for a in _TRES]]
+    assert not lista.pendientes  # no se soltó hasta ver el CUV en la lista
+
+
+def test_al_volver_a_correr_solo_se_sube_lo_que_falta():
+    """La 336292 del 14-10: quedaron el PDF y el XML; faltaba el CUV."""
+    lista = _Lista(["NC_336292_HUS552402.pdf", "XML_336292_HUS552402.xml"])
+    bot.subir_y_esperar_los_tres(_Reloj(), lista, lista, _info_tres(), segundos=10)
+    assert lista.subidos == [["CUV_336292_HUS552402.json"]]
+
+
+def test_si_ya_estan_los_tres_no_se_sube_nada():
+    lista = _Lista([a.name for a in _TRES])
+    bot.subir_y_esperar_los_tres(_Reloj(), lista, lista, _info_tres(), segundos=10)
+    assert lista.subidos == []
+
+
+def test_si_no_aparecen_avisa_y_sigue(caplog):
+    lista = _Lista([])
+    lista.set_input_files = lambda rutas: lista.subidos.append(rutas)  # nunca aparecen
+    bot.subir_y_esperar_los_tres(_Reloj(), lista, lista, _info_tres(), segundos=3)
+    assert "no veo en la lista" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "texto, exito",
+    [
+        ("Información\nRegistro completado", True),
+        ("Información\nRespuesta cargada con éxito", True),
+        ("Información", False),
+        ("Información\nDatos incompletos", False),
+        ("Información\npendiente por cargar soportes obligatorios", False),
+    ],
+)
+def test_solo_es_exito_lo_que_el_portal_dice_que_lo_es(texto, exito):
+    assert bot.mensaje_de_exito(texto) is exito
+
+
+class _Mensaje:
+    def __init__(self, textos: list[str]):
+        self.textos = textos
+
+    def locator(self, selector: str):
+        return self
+
+    def inner_text(self, timeout: int = 0) -> str:
+        return self.textos.pop(0) if len(self.textos) > 1 else self.textos[0]
+
+
+def test_el_mensaje_final_se_lee_despues_del_titulo():
+    msj = _Mensaje(["Información", "Información", "Información\nRegistro completado"])
+    assert bot.leer_mensaje_completo(_Reloj(), msj, segundos=2).endswith("Registro completado")
