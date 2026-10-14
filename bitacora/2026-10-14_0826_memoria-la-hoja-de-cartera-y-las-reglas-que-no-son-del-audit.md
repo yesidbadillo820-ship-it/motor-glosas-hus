@@ -33,7 +33,26 @@ Cartera GLOSAS_Y_DEVOLUCIONES todo era RE9502.
   que él lo confirme. Quedó también como el punto 14 de «Lo que más le ha
   molestado».
 
+**Cierres de VCO del paquete del 09-10 (14-10, más tarde).** Yesid mandó la
+lista de pantallazos que hay en
+`D:\USUARIO CARTERA\Documents\CIERRES VCO 09-10-2026\SOPORTES\`:
+- **303 facturas** tienen su `HUS…_cierre.png`, y todas son del paquete.
+- **Faltan 96**, entre ellas las 79 con calidad, que ninguna se había cerrado.
+- Se le entregaron 4 listas de 23 con las **92** que se suben ya con RE9502, la
+  misma planilla del 13-10. Se usa la misma carpeta de pantallazos.
+- **4** no están en la hoja de Cartera y les falta la fecha de radicación:
+  HUS356346, 366393, 366738 y 366960.
+- Los comandos del **Word y el PDF** de los cierres van con
+  `evidencias_a_word.py` y `evidencias_a_pdf.py` sobre esa carpeta, después
+  de subir las 92.
+- **El PDF va sin GI:** no se dio número, y no se inventa uno.
+
 #### PENDIENTE
+
+- Subir las 92 a VCO (piloto HUS349193 y 4 ventanas), y después armar el Word
+  y el PDF de los cierres.
+- Las 4 sin radicación en la hoja.
+- El GI del paquete, si lleva.
 
 - Sigue igual que en la nota del 13-10 (`bitacora/2026-10-13_1742_…`):
   - VCO con la planilla RE9502 (piloto HUS349193 y 4 ventanas);
