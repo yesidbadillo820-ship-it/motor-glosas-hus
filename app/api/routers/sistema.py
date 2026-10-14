@@ -55,7 +55,7 @@ def ocupacion():
     dice nada delicado — ni quien, ni que estaba haciendo, ni cuantos son. Solo
     cuantos segundos lleva el portal en silencio.
     """
-    from app.services import actividad, resultados_analisis
+    from app.services import actividad, lotes_recepcion, resultados_analisis
 
     segundos = actividad.segundos_inactivo()
     # 05-10-2026 (factura HUS0000549506): un análisis corriendo también es
@@ -63,11 +63,20 @@ def ocupacion():
     # reinició el servidor en pleno «Analizar todos» y se perdieron 20 de 22
     # conceptos. Con `analisis_en_curso` el autodespliegue espera a que
     # termine, aun cuando ya cumplió su hora de espera.
-    en_curso = resultados_analisis.en_curso()
+    #
+    # 14-10-2026: el lote de la IA de una importación de recepción también.
+    # No aparecía aquí, y el autodespliegue reiniciaba el motor en pleno
+    # lote: todas las importaciones desde el 09-09 quedaron en «procesando…».
+    # Se suma a `analisis_en_curso` porque es el único dato que lee
+    # tools/autodeploy_motor_local.cmd (así no hubo que tocar el .cmd);
+    # `lotes_recepcion_en_curso` lo dice aparte, para quien mire.
+    lotes = lotes_recepcion.cuantos()
+    en_curso = resultados_analisis.en_curso() + lotes
     return {
         "segundos_inactivo": int(segundos),
         "hay_gente_trabajando": actividad.hay_gente_trabajando() or en_curso > 0,
         "analisis_en_curso": en_curso,
+        "lotes_recepcion_en_curso": lotes,
         "umbral_segundos": actividad.SEGUNDOS_DE_SILENCIO,
     }
 

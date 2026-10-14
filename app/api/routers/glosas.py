@@ -5650,11 +5650,11 @@ def check_lote_duplicado(
 
 
 def _recepcion_base_dir() -> str:
-    import os as _os
+    # 14-10-2026: la carpeta se arma en el servicio, que también la lee al
+    # retomar la IA de una importación (el resumen y el Excel original).
+    from app.services.lotes_recepcion import carpeta_recepcion
 
-    d = _os.path.join(_os.getenv("SOPORTES_ROOT", "/data"), "recepcion")
-    _os.makedirs(d, exist_ok=True)
-    return d
+    return carpeta_recepcion()
 
 
 def _guardar_resumen_json(rec_id: int, data: dict) -> None:
@@ -5699,8 +5699,15 @@ async def _procesar_recepcion_bg(
     from app.services.email_service import enviar_resumen_importacion_recepcion
     from app.repositories.audit_repository import AuditRepository
     from app.models.db import ImportacionRecepcionRecord
+    from app.services import lotes_recepcion
 
+    # 14-10-2026: la importación queda anotada como «lote en curso» desde que
+    # empieza (leer un Excel grande tarda minutos) hasta que sale el último
+    # correo, y se quita pase lo que pase (finally). El autodespliegue lo ve
+    # en /sistema/ocupacion y no reinicia el motor en medio: eso dejaba las
+    # importaciones en «procesando…» para siempre.
     db = SessionLocal()
+    propio = lotes_recepcion.reservar(rec_id)
     try:
         servicio = RecepcionService(db)
         resumen = await _asyncio.to_thread(servicio.procesar_excel, contenido)
@@ -5731,6 +5738,7 @@ async def _procesar_recepcion_bg(
 
         glosas_para_auto = list(getattr(resumen, "glosas_ids_para_auto_responder", []) or [])
         glosas_todas = list(getattr(resumen, "glosas_ids_todas", []) or [])
+        lotes_recepcion.anotar_glosas(rec_id, len(glosas_para_auto))
 
         resumen_dict = resumen.to_dict()
         resumen_dict["recepcion_import_id"] = rec_id
@@ -5833,6 +5841,8 @@ async def _procesar_recepcion_bg(
         )
     finally:
         db.close()
+        if propio:
+            lotes_recepcion.soltar(rec_id)
 
 
 @router.post("/importar-recepcion")
@@ -5952,9 +5962,16 @@ def historial_importaciones_recepcion(
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
     """Últimas importaciones de recepción, para listar y ofrecer la
-    descarga del Excel-respuesta anotado de cada una."""
-    import json as _json
-    from app.models.db import ImportacionRecepcionRecord, GlosaRecord
+    descarga del Excel-respuesta anotado de cada una.
+
+    14-10-2026 (importaciones #11 a #13 de Yesid): decía «IA: 454/454
+    listas» con 41 glosas que sólo tenían el letrero del importador, y la
+    hora salía corrida cinco horas. Ahora el letrero no cuenta como
+    respuesta, la hora va con su zona (UTC) y cada importación dice si tiene
+    un lote de la IA corriendo. La cuenta la hace `lotes_recepcion`.
+    """
+    from app.models.db import ImportacionRecepcionRecord
+    from app.services import lotes_recepcion
 
     regs = (
         db.query(ImportacionRecepcionRecord)
@@ -5962,38 +5979,69 @@ def historial_importaciones_recepcion(
         .limit(30)
         .all()
     )
+    ia = lotes_recepcion.estado_ia_de_importaciones(db, regs)
     out = []
     for r in regs:
-        try:
-            ids = _json.loads(r.glosa_ids or "[]")
-        except (ValueError, TypeError):
-            ids = []
-        listos = 0
-        if ids:
-            listos = (
-                db.query(GlosaRecord.id)
-                .filter(
-                    GlosaRecord.id.in_(ids),
-                    GlosaRecord.dictamen.isnot(None),
-                    GlosaRecord.dictamen != "",
-                )
-                .count()
-            )
-        pendientes = max(0, len(ids) - listos)
         out.append(
             {
                 "id": r.id,
-                "creado_en": r.creado_en.isoformat() if r.creado_en else None,
+                "creado_en": lotes_recepcion.hora_utc(r.creado_en),
                 "usuario_email": r.usuario_email,
                 "archivo_nombre": r.archivo_nombre,
                 "total_glosas": r.total_glosas,
                 "estado": r.estado,
                 "descargable": bool(r.ruta_original),
-                "dictamenes_listos": listos,
-                "dictamenes_pendientes": pendientes,
+                **ia[r.id],
             }
         )
     return {"importaciones": out}
+
+
+@router.post("/importar-recepcion/{rec_id}/retomar-ia")
+async def retomar_ia_recepcion(
+    rec_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Relanza la IA de las glosas de una importación que quedaron sin respuesta.
+
+    14-10-2026: el lote de la IA se moría cuando el motor se reiniciaba y no
+    había cómo volver a lanzarlo. Corre en segundo plano (el túnel corta las
+    peticiones de más de ~100 s) y gasta créditos de la IA: sólo lo dispara
+    una persona con el botón de la página. Si la importación sigue en LISTO,
+    al terminar manda el Excel-respuesta por correo como el lote original; si
+    ya pasó de LISTO, no se vuelve a mandar correo.
+
+    Es `async` a propósito: la tarea se crea en el bucle del motor, que es
+    donde corren los lotes.
+    """
+    from app.services import lotes_recepcion
+
+    try:
+        r = lotes_recepcion.retomar_ia(db, rec_id)
+    except lotes_recepcion.ImportacionNoEncontrada:
+        raise HTTPException(404, "Importación no encontrada")
+    except lotes_recepcion.LoteYaEnCurso:
+        raise HTTPException(
+            409,
+            "La IA ya está trabajando en esta importación. Espere a que termine "
+            "y vuelva a mirar el historial.",
+        )
+    if r["relanzadas"]:
+        try:
+            AuditRepository(db).registrar(
+                usuario_email=current_user.email,
+                usuario_rol=current_user.rol,
+                accion="RETOMAR_IA_RECEPCION",
+                tabla="importaciones_recepcion",
+                registro_id=rec_id,
+                detalle=(
+                    f"glosas={r['relanzadas']} correo_al_terminar={'si' if r['manda_correo'] else 'no'}"
+                ),
+            )
+        except Exception as e:
+            logger.warning(f"[retomar-ia] no se pudo anotar en auditoría rec_id={rec_id}: {e}")
+    return r
 
 
 @router.get("/importar-recepcion/{rec_id}/status")

@@ -45,11 +45,14 @@ class TestLaPreguntaSeContesta:
         d = client.get("/sistema/ocupacion").json()
         # 05-10-2026: y cuántos análisis están corriendo, para no reiniciar el
         # motor con uno a medias (test_el_lote_aguanta_un_reinicio.py).
+        # 14-10-2026: y cuántos lotes de recepción corren (también suman en
+        # analisis_en_curso, que es lo que lee el autodespliegue).
         assert set(d) == {
             "segundos_inactivo",
             "hay_gente_trabajando",
             "umbral_segundos",
             "analisis_en_curso",
+            "lotes_recepcion_en_curso",
         }
         assert isinstance(d["hay_gente_trabajando"], bool)
         assert isinstance(d["segundos_inactivo"], int)
