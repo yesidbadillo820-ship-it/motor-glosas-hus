@@ -13677,6 +13677,8 @@ def _avisos_de_descarte_de_la_reescritura(
     system_prompt: str = "",
     sin_soportes: bool = False,
     hechos_sin_hc: Optional[list[str]] = None,
+    glosa_sin_hc: str = "",
+    codigos_sin_hc: Optional[list[str]] = None,
 ) -> list[str]:
     """Por qué la reescritura de la autocrítica no reemplaza el escrito anterior.
 
@@ -13699,15 +13701,20 @@ def _avisos_de_descarte_de_la_reescritura(
     14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B): tampoco la que niega
     el hecho que afirma la entidad y que solo prueba la historia clínica
     (`hechos_sin_hc`), si el escrito anterior no lo negaba. En N11-1 la
-    autocrítica reescribió el escrito.
+    autocrítica reescribió el escrito. Revisión en contra del 14-10 (R-01): con la
+    parte de la glosa y la causal del código principal (`glosa_sin_hc`,
+    `codigos_sin_hc`), como el segundo intento.
     """
     from app.services.normativa import extraer_citas
 
     avisos: list[str] = []
     if hechos_sin_hc:
+        _glosa_hc = glosa_sin_hc or texto_glosa
         if _hecho_sin_hc.donde_niega_el_hecho(
-            despues or "", hechos_sin_hc, texto_glosa
-        ) and not _hecho_sin_hc.donde_niega_el_hecho(antes or "", hechos_sin_hc, texto_glosa):
+            despues or "", hechos_sin_hc, _glosa_hc, codigos_sin_hc
+        ) and not _hecho_sin_hc.donde_niega_el_hecho(
+            antes or "", hechos_sin_hc, _glosa_hc, codigos_sin_hc
+        ):
             avisos.append(
                 "[AUTO-CRITICA] el refinamiento niega el hecho que afirma la entidad sin la "
                 "historia clínica: se queda el escrito anterior"
@@ -15104,14 +15111,15 @@ class GlosaService:
             # 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08 y
             # N09-B): «Como el cobro doble — No niega el hecho: ofrece la historia
             # clínica y discute la consecuencia». En las mismas condiciones de la
-            # regla de arriba, y solo sin la historia clínica a la vista: el motor
-            # no leyó ningún soporte, ni en texto ni en PDF directo.
+            # regla de arriba, y solo sin la historia clínica a la vista.
+            # 14-10-2026 (revisión en contra, R-04): «a la vista» lo decide lo que
+            # se leyó, en texto o en PDF directo: con solo la factura o el RIPS, la
+            # regla vale (`historia_a_la_vista`).
             _hechos_sin_hc: list[str] = []
             if (
                 modo_resp == "defender"
                 and not _parcial
-                and not tiene_pdf
-                and not pdfs_raw_para_multimodal
+                and not _hecho_sin_hc.historia_a_la_vista(contexto_pdf, pdfs_raw_para_multimodal)
             ):
                 try:
                     _hechos_sin_hc = _hecho_sin_hc.hechos_del_caso(
@@ -15601,13 +15609,11 @@ class GlosaService:
                 system_prompt = system_prompt + "\n\n" + _regla_auditor
             # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B): el hecho que la
             # IA no puede negar sin la historia clínica, en el mismo lugar.
+            # 14-10-2026 (revisión en contra, R-08): y sin la «REGLA ESTRATÉGICA» de
+            # la ARL que empuja al «pago del 100 %» (`con_la_regla`).
             if _hechos_sin_hc:
-                system_prompt = (
-                    system_prompt
-                    + "\n\n"
-                    + _hecho_sin_hc.regla_para_la_ia(
-                        texto_ia or "", _hechos_sin_hc, str(data.eps or "")
-                    )
+                system_prompt = _hecho_sin_hc.con_la_regla(
+                    system_prompt, texto_ia or "", _hechos_sin_hc, str(data.eps or "")
                 )
                 logger.info(f"[HECHO-SIN-HC] {codigo_det}: regla del caso {_hechos_sin_hc}")
 
@@ -16979,8 +16985,10 @@ class GlosaService:
                         # clínica a la vista. La misma prueba del freno del final,
                         # con la fórmula de la regla del caso.
                         if _hechos_sin_hc:
+                            # R-01: con la parte de la glosa y la causal del
+                            # código principal.
                             _m_hecho = _hecho_sin_hc.niega_el_hecho(
-                                _arg, _hechos_sin_hc, texto_ia or ""
+                                _arg, _hechos_sin_hc, texto_ia or "", [str(codigo_det or "")]
                             )
                             if _m_hecho:
                                 _bloq.append(
@@ -18131,6 +18139,8 @@ class GlosaService:
                                     system_prompt=str(locals().get("system_prompt") or ""),
                                     sin_soportes=not tiene_pdf,
                                     hechos_sin_hc=list(locals().get("_hechos_sin_hc") or []),
+                                    glosa_sin_hc=str(locals().get("texto_ia") or ""),
+                                    codigos_sin_hc=[str(codigo_det or "")],
                                 )
                                 for _aviso_descarte in _descartes:
                                     logger.warning(_aviso_descarte)
@@ -20722,29 +20732,77 @@ class GlosaService:
         # (la relación con el accidente, la autorización de otro estudio) y no se
         # leyó la historia clínica, queda NO LISTO. Solo cuando escribió la IA y
         # en las condiciones de la regla del caso. No se reescribe nada.
+        #
+        # Revisión en contra del 14-10 (R-01 y R-07): cada causal por su lado. El
+        # bloque del código principal con lo que leyó su IA (`texto_ia`), y cada
+        # sección de otro código con su pedazo de la glosa, como la sección misma.
+        # Antes se leía el escrito entero con los hechos de toda la glosa: la
+        # sección de tarifa que decía de su propia causal «EL SUPUESTO FÁCTICO…
+        # NO CONCURRE» dejaba NO LISTO el escrito por el hecho de la autorización.
+        # La sección no depende del texto fijo del código principal (R-07): la
+        # escribió la IA aunque el principal sea un texto fijo.
+        #
+        # R-03 (como MG-01): en la ARL la fórmula compromete a reconocer el valor;
+        # el motor recomienda REVISAR y lo dice en un aviso. En la autorización
+        # no: la consecuencia que decidió Yesid es defender el pago de lo prestado.
         try:
-            if (
+            _principal_con_regla_hc = (
                 modo_resp == "defender"
                 and not _parcial
                 and not argumento_fijo
-                and not tiene_pdf
-                and not pdfs_raw_para_multimodal
-            ):
-                _hechos_fin = _hecho_sin_hc.hechos_del_caso(
-                    texto_base or "", codigos_detectados or [codigo_det], str(data.eps or "")
+                and not _hecho_sin_hc.historia_a_la_vista(contexto_pdf, pdfs_raw_para_multimodal)
+            )
+            # Las secciones solo leen el texto de los soportes (`multi_codigo`).
+            _secciones_con_regla_hc = (
+                modo_resp == "defender"
+                and not _parcial
+                and not _hecho_sin_hc.historia_a_la_vista(contexto_pdf)
+            )
+            _causales_hc = (
+                _hecho_sin_hc.causales_con_el_hecho(
+                    dictamen,
+                    texto_glosa=texto_base or "",
+                    codigos=list(codigos_detectados or [codigo_det]),
+                    codigo_principal=str(codigo_det or ""),
+                    texto_del_principal=str(locals().get("texto_ia") or texto_base or ""),
+                    eps=str(data.eps or ""),
+                    con_el_principal=_principal_con_regla_hc,
+                    con_las_secciones=_secciones_con_regla_hc,
                 )
-                _m_hecho_fin = (
-                    _hecho_sin_hc.niega_el_hecho(dictamen, _hechos_fin, texto_base or "")
-                    if _hechos_fin
-                    else None
+                if _principal_con_regla_hc or _secciones_con_regla_hc
+                else []
+            )
+            _causal_arl = next(
+                (c for c in _causales_hc if _hecho_sin_hc.HECHO_EVENTO in c.hechos), None
+            )
+            if _causal_arl is not None and not argumento_fijo:
+                accion_ia = "REVISAR"
+                valor_defender_ia = 0.0
+                valor_aceptar_ia = 0.0
+                dictamen = dictamen + _hecho_sin_hc.aviso_lo_decide_el_auditor(
+                    _causal_arl.glosa,
+                    str(data.eps or ""),
+                    _causal_arl.codigo if len(codigos_detectados or []) > 1 else "",
                 )
+                logger.info(
+                    f"[HECHO-SIN-HC] {_causal_arl.codigo}: la entidad afirma que el servicio no "
+                    "se relaciona con el evento — decide el auditor"
+                )
+            for _causal_hc in _causales_hc:
+                _m_hecho_fin = _causal_hc.donde_niega()
                 if _m_hecho_fin:
                     dictamen = dictamen + _hecho_sin_hc.recuadro_no_listo(
-                        _hechos_fin, _m_hecho_fin, texto_base or "", str(data.eps or "")
+                        _causal_hc.hechos,
+                        _m_hecho_fin,
+                        _causal_hc.glosa,
+                        str(data.eps or ""),
+                        _causal_hc.codigo if len(codigos_detectados or []) > 1 else "",
                     )
                     logger.info(
-                        f"[HECHO-SIN-HC] el escrito niega {_hechos_fin} sin la historia clínica"
+                        f"[HECHO-SIN-HC] {_causal_hc.codigo}: el escrito niega "
+                        f"{_causal_hc.hechos} sin la historia clínica"
                     )
+                    break
         except Exception as _e_hf:
             logger.debug(f"[HECHO-SIN-HC] freno no aplicado: {_e_hf}")
 

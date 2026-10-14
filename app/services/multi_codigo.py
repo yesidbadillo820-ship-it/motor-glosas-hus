@@ -703,14 +703,20 @@ async def _generar_seccion_codigo(
     # 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08 y N09-B): el
     # hecho que la entidad afirma en ESTA causal y que no se puede desmentir sin
     # la historia clínica, con la misma regla del código principal. Esta sección
-    # solo lee el texto de los soportes: sin texto, no tiene la historia clínica.
+    # solo lee el texto de los soportes. Revisión en contra del 14-10 (R-04):
+    # con solo la factura o el RIPS leídos, tampoco tiene la historia clínica.
     _hechos: list[str] = []
     _regla_hecho = ""
-    if con_regla_del_auditor and not (contexto_pdf or "").strip():
+    if con_regla_del_auditor:
         try:
-            from app.services.hecho_sin_historia_clinica import hechos_del_caso, regla_para_la_ia
+            from app.services.hecho_sin_historia_clinica import (
+                hechos_del_caso,
+                historia_a_la_vista,
+                regla_para_la_ia,
+            )
 
-            _hechos = hechos_del_caso(_tramo or texto_glosa, [codigo], eps)
+            if not historia_a_la_vista(contexto_pdf or ""):
+                _hechos = hechos_del_caso(_tramo or texto_glosa, [codigo], eps)
             _regla_hecho = regla_para_la_ia(_tramo or texto_glosa, _hechos, eps) if _hechos else ""
         except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
             logger.debug(f"[MULTI-CODIGO] {codigo}: hecho sin historia clínica no leído: {e}")
@@ -784,7 +790,10 @@ async def _generar_seccion_codigo(
     if _regla:
         system_prompt = system_prompt + "\n\n" + _regla
     if _regla_hecho:
-        system_prompt = system_prompt + "\n\n" + _regla_hecho
+        # R-08: y sin el «pago del 100 %» de la ARL que empuja a negarlo.
+        from app.services.hecho_sin_historia_clinica import con_la_regla
+
+        system_prompt = con_la_regla(system_prompt, _tramo or texto_glosa, _hechos, eps)
 
     # Cláusulas literales del contrato filtradas por la familia del código
     # ADICIONAL (no la del principal) — el QG también las necesita para no
@@ -963,6 +972,72 @@ async def _generar_seccion_codigo(
                     logger.warning(
                         f"[MULTI-CODIGO] {codigo}: el segundo intento no la quitó; se queda "
                         "el primero"
+                    )
+            except Exception as e:  # noqa: BLE001 — se queda la primera, como antes
+                logger.warning(f"[MULTI-CODIGO] {codigo}: segundo intento falló: {e}")
+
+    # 14-10-2026 (decisión de Yesid del 14-10, «Si lo niega, segundo intento y NO
+    # LISTO»; revisión en contra, R-07). La sección que niega el hecho de SU
+    # causal quedaba NO LISTO de una vez, sin el segundo intento que sí recibe el
+    # código principal. Se pide una vez, con la misma frase y la misma fórmula, y
+    # solo se cambia si la nueva ya no lo niega (ni afirma un soporte, si no hay
+    # ninguno). Si insiste, el freno del final la deja NO LISTO.
+    if _hechos:
+        from app.services.hecho_sin_historia_clinica import (
+            defecto_del_segundo_intento,
+            donde_niega_el_hecho,
+        )
+        from app.services.validador_dictamen import construir_instruccion_retry
+
+        _glosa_hecho = _tramo or texto_glosa
+
+        def _niega(dictamen_final: str):
+            return donde_niega_el_hecho(
+                re.sub(r"<[^>]+>", " ", _limpio(dictamen_final)), _hechos, _glosa_hecho, [codigo]
+            )
+
+        _m_hecho = _niega(resultado.dictamen_final)
+        if _m_hecho:
+            logger.warning(
+                f"[MULTI-CODIGO] {codigo}: la sección niega el hecho que afirma la entidad sin "
+                "la historia clínica — se le pide corregirlo"
+            )
+            correccion = construir_instruccion_retry(
+                [defecto_del_segundo_intento(_hechos, _m_hecho, _glosa_hecho, eps)]
+            )
+            try:
+                segundo = await ejecutar_con_quality_gate(
+                    servicio=servicio,
+                    eps=eps,
+                    codigo_glosa=codigo,
+                    valor_objetado=_valor_sec,
+                    texto_glosa=texto_glosa,
+                    es_ratificacion=es_ratificacion,
+                    es_extemporanea=es_extemporanea,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt + correccion,
+                    glosa_id=None,
+                    proveedores_disponibles=proveedores_disponibles,
+                    clausulas_contrato=clausulas,
+                    modelo_override_forzado=_modelo_forzado,
+                    contexto_pdf=contexto_pdf or "",
+                )
+                _vale = (
+                    segundo.estado != "RECHAZADO_PRE"
+                    and (segundo.dictamen_final or "").strip()
+                    and not _niega(segundo.dictamen_final)
+                )
+                if _vale and _sin_soporte_alguno:
+                    from app.services.few_shot_gold import afirma_soportes
+
+                    _vale = not afirma_soportes(_limpio(segundo.dictamen_final))
+                if _vale:
+                    resultado = segundo
+                    logger.info(f"[MULTI-CODIGO] {codigo}: el segundo intento ya no niega el hecho")
+                else:
+                    logger.warning(
+                        f"[MULTI-CODIGO] {codigo}: el segundo intento sigue negando el hecho; se "
+                        "queda el primero"
                     )
             except Exception as e:  # noqa: BLE001 — se queda la primera, como antes
                 logger.warning(f"[MULTI-CODIGO] {codigo}: segundo intento falló: {e}")

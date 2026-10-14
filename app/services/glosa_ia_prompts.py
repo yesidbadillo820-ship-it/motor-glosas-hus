@@ -2058,6 +2058,27 @@ _REGLA_ARL_ESTRATEGICA = (
     " laborales la cobertura es integral y ajena al plan de beneficios. NO lo"
     " copies ni lo adaptes, y NO cites las resoluciones de ese plan."
 )
+# 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08; revisión en
+# contra, R-08): con la «REGLA DE ESTE CASO» del hecho que solo prueba la
+# historia clínica (la ARL que dice que el servicio no se relaciona con el
+# accidente), «el pago del 100 %» empujaba a negar la relación: así lo hicieron
+# N11-1, N11-2 y N11-3. Se condiciona, no se borra; sin esa regla, como siempre.
+_ARL_PAGO_DEL_100 = (
+    "REGLA ESTRATÉGICA: la ARL que recibe FURAT debe garantizar el pago del 100% al prestador."
+)
+_ARL_PAGO_DEL_100_CON_LA_REGLA = (
+    "REGLA ESTRATÉGICA: la ARL que recibe FURAT debe garantizar al prestador el pago del 100%"
+    " de lo que se relaciona con el evento; si la entidad afirma que un servicio no se"
+    " relaciona, manda la REGLA DE ESTE CASO y ese hecho no se niega."
+)
+
+
+def con_la_regla_del_hecho(texto: str) -> str:
+    """El texto (system prompt o bloque de régimen) con la «REGLA ESTRATÉGICA» de
+    la ARL condicionada a lo que se relaciona con el evento (ver arriba)."""
+    return (texto or "").replace(_ARL_PAGO_DEL_100, _ARL_PAGO_DEL_100_CON_LA_REGLA)
+
+
 # OJO al redactar esta regla: NO nombrar resoluciones concretas del plan de
 # beneficios, ni para prohibirlas. La primera versión (05-08-2026) decía
 # «no razones con la Res. 5269/2017 ni la Res. 2641/2024» — y el dictamen
@@ -4856,6 +4877,11 @@ def build_user_prompt(
     bloque_regimen = _detectar_regimen_especial(
         eps, contrato.get("tipo", ""), texto_glosa=texto_glosa
     )
+    # 14-10-2026 (decisión de Yesid del 14-10; revisión en contra, R-08): con la
+    # regla del hecho que solo prueba la historia clínica, la «REGLA ESTRATÉGICA»
+    # de la ARL va condicionada (`con_la_regla_del_hecho`).
+    if hecho_sin_historia and bloque_regimen:
+        bloque_regimen = con_la_regla_del_hecho(bloque_regimen)
     bloque_regimen_str = (
         f"\n[RÉGIMEN ESPECIAL APLICABLE]\n{bloque_regimen}\n" if bloque_regimen else ""
     )
@@ -4992,8 +5018,11 @@ def build_user_prompt(
             # supuesto de la causal no concurre es pedir que se niegue el hecho.
             # En N09 y N11, cinco de los seis escritos lo negaron. Ahí se pide la
             # consecuencia, como dice la regla.
+            # 14-10-2026 (revisión en contra, R-08): «en ningún párrafo», no solo
+            # en el 2. Las nueve negaciones de las baterías estaban en el «DADO
+            # QUE…» del párrafo 1.
             orden_del_parrafo_2 = (
-                "En el párrafo 2 no niegues el hecho que afirma la entidad: no tienes la "
+                "En ningún párrafo niegues el hecho que afirma la entidad: no tienes la "
                 "historia clínica a la vista. Sigue la REGLA DE ESTE CASO: ofrece la historia "
                 "clínica y discute la consecuencia."
                 if hecho_sin_historia
@@ -5635,19 +5664,32 @@ def build_user_prompt(
         # 06-10-2026 (GL-4962) — el ejemplo lleva el código real. Con el
         # marcador «[CÓDIGO DE GLOSA]» la IA lo copió como texto: «SOBRE EL
         # CÓDIGO DE LA GLOSA» y «EL LEVANTAMIENTO DE LA GLOSA CÓDIGO DE LA GLOSA».
+        # 14-10-2026 (decisión de Yesid del 14-10; revisión en contra, R-08): con la
+        # regla del hecho que solo prueba la historia clínica, el P1 no pide
+        # «refutación del motivo… DADO QUE…»: ahí negaron el hecho N11-1, N11-2,
+        # N11-3 y N09-2. Pide la identificación y la consecuencia.
+        _p1_condensado = (
+            f"    • P1 (60-80 palabras): Identificación + la consecuencia del hecho que afirma la\n"
+            f"      entidad, sin negarlo (sigue la REGLA DE ESTE CASO)\n"
+            f"      ('ESE HUS NO ACEPTA LA GLOSA {_codigo_del_ejemplo(codigo)} POR CONCEPTO DE [TIPO]...').\n"
+            if hecho_sin_historia
+            else f"    • P1 (60-80 palabras): Identificación + refutación del motivo en una sola oración enumerada\n"
+            f"      ('ESE HUS NO ACEPTA LA GLOSA {_codigo_del_ejemplo(codigo)} POR CONCEPTO DE [TIPO]... DADO QUE...').\n"
+        )
         bloque_complejidad_str = (
             f"\n[COMPLEJIDAD DETECTADA: BAJA — puntaje {_puntos_complejidad}]\n"
             f"  LONGITUD DE RESPUESTA OBLIGATORIA: SOLO 2 PÁRRAFOS, 130-180 palabras total.\n"
             f"  Estructura condensada:\n"
-            f"    • P1 (60-80 palabras): Identificación + refutación del motivo en una sola oración enumerada\n"
-            f"      ('ESE HUS NO ACEPTA LA GLOSA {_codigo_del_ejemplo(codigo)} POR CONCEPTO DE [TIPO]... DADO QUE...').\n"
-            f"      NO escribas 'SOBRE {_codigo_del_ejemplo(codigo)}' ni 'EL CÓDIGO DE LA GLOSA': el código va\n"
-            f"      pegado a la palabra GLOSA.\n"
-            f"    • P2 (70-100 palabras): Fundamento normativo (2 normas clave) + petición conciliadora\n"
-            f"      + contacto. TODO en un solo párrafo fluido.\n"
-            f"  ⚠ NO uses 'EN PRIMER LUGAR/SEGUNDO LUGAR/TERCER LUGAR' ni enumeración larga.\n"
-            f"  ⚠ NO repitas el código de glosa ni el servicio entre párrafos.\n"
-            f"  ⚠ Ve directo al punto. Cada frase debe aportar argumento único.\n"
+            + _p1_condensado
+            + (
+                f"      NO escribas 'SOBRE {_codigo_del_ejemplo(codigo)}' ni 'EL CÓDIGO DE LA GLOSA': el código va\n"
+                f"      pegado a la palabra GLOSA.\n"
+                f"    • P2 (70-100 palabras): Fundamento normativo (2 normas clave) + petición conciliadora\n"
+                f"      + contacto. TODO en un solo párrafo fluido.\n"
+                f"  ⚠ NO uses 'EN PRIMER LUGAR/SEGUNDO LUGAR/TERCER LUGAR' ni enumeración larga.\n"
+                f"  ⚠ NO repitas el código de glosa ni el servicio entre párrafos.\n"
+                f"  ⚠ Ve directo al punto. Cada frase debe aportar argumento único.\n"
+            )
         )
 
     # Ajuste de tono según configuración (conciliador, neutral, firme)
