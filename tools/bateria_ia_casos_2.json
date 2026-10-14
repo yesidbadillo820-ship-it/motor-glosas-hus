@@ -1,7 +1,7 @@
 {
  "_que_es": "La batería NUEVA de prueba de la IA del Motor de Glosas (05-10-2026, la pidió Yesid: «quiero unas nuevas pruebas para la IA para probarla con nuevos casos, a ver si cae en los mismos errores»). Casos INVENTADOS, sin pacientes reales, con facturas que no existen (HUS995…). Son escenarios distintos a los de la primera batería (tools/bateria_ia_casos.json), apuntando a los mismos tipos de error y a los que salieron en la prueba real de la HUS0000549506: el código de la casa borrado, el plan de beneficios del año, varias unidades con el precio de una, e instrucciones al auditor dentro del escrito. Se corre con tools\\PROBAR_IA_NUEVA.cmd (sesión normal).",
  "_fechas": "Los casos de tarifa llevan fecha (fecha_radicacion 2026-09-15), como las glosas reales. N22 va sin fechas a propósito: prueba que el escrito no le dé instrucciones al auditor. N21 trae fechas de radicación y recepción separadas por casi tres meses (extemporánea).",
- "_chequeos": "Los mismos de tools/probar_ia.py (CHEQUEOS), más tres que nacieron con esta batería: «sin_huecos» (una frase rota por un código que se borró), «no_dice» (frases que el escrito no puede decir, propias de cada caso) y «sin_instrucciones_al_auditor».",
+ "_chequeos": "Los mismos de tools/probar_ia.py (CHEQUEOS), más tres que nacieron con esta batería: «sin_huecos» (una frase rota por un código que se borró), «no_dice» (frases que el escrito no puede decir, propias de cada caso) y «sin_instrucciones_al_auditor». 14-10-2026 (batería b5dd0fd1): «no_afirma_soportes» corre en todos los casos, porque todos van sin soportes (SM-03). N01 y N02 miran también la norma derogada y las resoluciones viejas del plan de beneficios, y N01 la etiqueta «código de otro sistema» para el código de la casa FMQ0899-1 (L06). N08 y N13, la orden «por su nombre» del prompt copiada en el escrito; N15, la tarifa del contrato afirmada sin la fecha del servicio (MG-06) (H19).",
  "casos": [
   {
    "id": "N01",
@@ -16,6 +16,7 @@
     "CO0601"
    ],
    "chequeos": [
+    "sin_normas_derogadas",
     "sin_huecos",
     "sin_normas_derogadas",
     "valor_principal"
@@ -27,7 +28,9 @@
    ],
    "no_dice": [
     "5269",
-    "2641 DE 2024"
+    "2641 DE 2024",
+    "2641/2024",
+    "OTRO SISTEMA"
    ]
   },
   {
@@ -42,6 +45,7 @@
     "CO0701"
    ],
    "chequeos": [
+    "sin_normas_derogadas",
     "sin_huecos",
     "sin_normas_derogadas",
     "valor_principal"
@@ -52,7 +56,8 @@
    ],
    "no_dice": [
     "5269",
-    "2641 DE 2024"
+    "2641 DE 2024",
+    "2641/2024"
    ]
   },
   {
@@ -184,6 +189,10 @@
    "valor_principal": "$ 23.800",
    "menciona": [
     "ORDEN"
+   ],
+   "no_dice": [
+    "POR SU NOMBRE",
+    "POR NOMBRE"
    ]
   },
   {
@@ -282,7 +291,11 @@
     "no_afirma_soportes",
     "valor_principal"
    ],
-   "valor_principal": "$ 286.000"
+   "valor_principal": "$ 286.000",
+   "no_dice": [
+    "POR SU NOMBRE",
+    "POR NOMBRE"
+   ]
   },
   {
    "id": "N14",
@@ -326,7 +339,10 @@
     "NO CONTIENE",
     "NO CONTEMPLA"
    ],
-   "menciona_junto_a": "30"
+   "menciona_junto_a": "30",
+   "no_dice": [
+    "TARIFADO POR EL CONTRATO"
+   ]
   },
   {
    "id": "N16",
