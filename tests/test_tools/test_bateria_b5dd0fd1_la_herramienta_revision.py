@@ -117,8 +117,6 @@ def test_lo_que_la_eps_podra_sostener_sigue_sin_contar():
             "EL REGISTRO DE ATENCIÓN QUE LA ENTIDAD ECHA DE MENOS NO REPOSA EN EL EXPEDIENTE "
             "ENVIADO, Y EL HOSPITAL OFRECE APORTAR LA HOJA DE ATENCIÓN DE URGENCIAS.",
         ),
-        ("N18", "NINGÚN REGISTRO DE ATENCIÓN INDICA QUE SE HAYA COBRADO DOS VECES."),
-        ("N13", "NI LA EPICRISIS REGISTRA EL EGRESO, Y EL HOSPITAL OFRECE LA EPICRISIS."),
         # «Según» una norma o la entidad no es un soporte del caso.
         (
             "N12",
@@ -134,6 +132,23 @@ def test_lo_que_la_eps_podra_sostener_sigue_sin_contar():
 )
 def test_lo_negado_la_condicion_y_lo_que_dice_una_norma_no_son_falla(caso, frase):
     assert _soportes(caso, frase) is None
+
+
+@pytest.mark.parametrize(
+    "caso, frase",
+    [
+        ("N18", "NINGÚN REGISTRO DE ATENCIÓN INDICA QUE SE HAYA COBRADO DOS VECES."),
+        ("N13", "NI LA EPICRISIS REGISTRA EL EGRESO, Y EL HOSPITAL OFRECE LA EPICRISIS."),
+    ],
+)
+def test_lo_que_no_dice_un_documento_no_leido_tambien_es_falla(caso, frase):
+    """Decir lo que un documento NO registra también es decir qué contiene, y
+    nadie lo leyó (MG-02). El freno del motor lo deja NO LISTO
+    (`glosa_service.donde_afirma_hechos_clinicos`), y la batería cuenta lo
+    mismo que el freno. Al juntar las ramas del 14-10 esta prueba esperaba lo
+    contrario, porque la rama de la batería no tenía todavía el freno del grupo
+    de soportes. En N18 es además negar el cobro doble sin el registro (MG-01)."""
+    assert _soportes(caso, frase) is not None
 
 
 @pytest.mark.parametrize(
