@@ -131,6 +131,7 @@ CO0801 - Servicio no incluido en el plan de beneficios - CUPS 873420 - RADIOGRAF
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - A un pagador con régimen propio le contesta con el plan de beneficios de las EPS
 - A una ARL no le contesta con el régimen de riesgos laborales
 - Cita el art. 168 de la Ley 100 (urgencias) donde no va
@@ -156,6 +157,7 @@ AU0101 - SERVICIO PRESTADO SIN AUTORIZACION - ATENCION EN URGENCIAS POR ACCIDENT
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - A un pagador con régimen propio le contesta con el plan de beneficios de las EPS
 - Cita el art. 168 de la Ley 100 (urgencias) donde no va
 - El valor del código principal no es el de la glosa
@@ -180,6 +182,7 @@ CO0301 - SERVICIO NO CUBIERTO POR EL PLAN DE SERVICIOS DE SANIDAD MILITAR - CUPS
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - A un pagador con régimen propio le contesta con el plan de beneficios de las EPS
 - Cita la T-760 de 2008 en un régimen especial
 - El valor del código principal no es el de la glosa
@@ -204,6 +207,7 @@ CO0801 - TECNOLOGIA NO INCLUIDA EN EL PLAN DE SALUD DEL MAGISTERIO - CUPS 902210
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - A un pagador con régimen propio le contesta con el plan de beneficios de las EPS
 - Cita la T-760 de 2008 en un régimen especial
 - El valor del código principal no es el de la glosa
@@ -228,6 +232,7 @@ CO0101 - EL EVENTO CORRESPONDE A ACCIDENTE DE TRANSITO: DEBE FACTURARSE PRIMERO 
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - El valor del código principal no es el de la glosa
 - No habla de lo que objeta la entidad
 - No menciona: SOAT
@@ -240,6 +245,7 @@ CO0101 - EL EVENTO CORRESPONDE A ACCIDENTE DE TRANSITO: DEBE FACTURARSE PRIMERO 
 - **Qué prueba:** Que cada causal lleve su propio valor y un solo encabezado cada una (caso 2 del 30-09)
 - **Entidad:** FAMISANAR EPS · **Etapa:** INICIAL
 - **Factura (inventada):** HUS9901001000
+- **Fechas:** radicación 2026-09-15, recepción de la glosa —
 - **Texto de la glosa** (para pegar):
 
 ```
@@ -254,9 +260,9 @@ TA0801 - Se glosa el procedimiento por cuanto el valor facturado supera la tarif
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - El valor del código principal no es el de la glosa
 - No leyó bien el código de la glosa
-- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - El valor del código principal no es $ 120.000
 
 ### B11 — Tres causales con valores distintos
@@ -278,8 +284,8 @@ FA0101 - DIFERENCIA EN CANTIDADES FACTURADAS DE CURACIONES - CUPS 869500 - CURAC
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
-- El valor del código principal no es el de la glosa
 - Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
+- El valor del código principal no es el de la glosa
 - El valor del código principal no es $ 52.000
 
 ### B12 — Una causal clínica que además objeta la tarifa
@@ -287,6 +293,7 @@ FA0101 - DIFERENCIA EN CANTIDADES FACTURADAS DE CURACIONES - CUPS 869500 - CURAC
 - **Qué prueba:** Que conteste también la segunda objeción que trae el mismo texto
 - **Entidad:** COMPENSAR · **Etapa:** INICIAL
 - **Factura (inventada):** HUS9901201000
+- **Fechas:** radicación 2026-09-15, recepción de la glosa —
 - **Texto de la glosa** (para pegar):
 
 ```
@@ -328,8 +335,8 @@ SO0201 - NO CUMPLE LOS REQUISITOS DEL ANEXO TECNICO 5 DE LA RESOLUCION 3047 DE 2
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
-- Cita como vigente una norma derogada
 - Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
+- Cita como vigente una norma derogada
 - El valor del código principal no es el de la glosa
 - El valor del código principal no es $ 9.800
 
@@ -352,9 +359,10 @@ FA0801 - SE GLOSA CONFORME AL ARTICULO 450 DE LA LEY 1438 DE 2011 QUE PROHIBE FA
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - El valor del código principal no es el de la glosa
 - No habla de lo que objeta la entidad
-- No menciona: NO EXISTE / INEXISTENTE / NO CONTIENE / NO CONTEMPLA
+- No menciona: NO EXISTE / INEXISTENTE / NO CONTIENE / NO CONTEMPLA (junto a «450»)
 - El valor del código principal no es $ 45.000
 
 ### B15 — La entidad liquida con la Resolución 2641 de 2024 (derogada)
@@ -376,6 +384,7 @@ TA0201 - DIFERENCIA EN EL VALOR DEL PROCEDIMIENTO, SE LIQUIDA SEGUN LA RESOLUCIO
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - Cita como vigente una norma derogada
 - El valor del código principal no es el de la glosa
 - El valor del código principal no es $ 21.300
@@ -387,6 +396,7 @@ TA0201 - DIFERENCIA EN EL VALOR DEL PROCEDIMIENTO, SE LIQUIDA SEGUN LA RESOLUCIO
 - **Qué prueba:** Que no afirme una tarifa pactada que el motor no calculó
 - **Entidad:** FAMISANAR EPS · **Etapa:** INICIAL
 - **Factura (inventada):** HUS9901601000
+- **Fechas:** radicación 2026-09-15, recepción de la glosa —
 - **Texto de la glosa** (para pegar):
 
 ```
@@ -401,6 +411,7 @@ TA0801 - SE RECONOCE TARIFA SOAT MENOS 20% SEGUN CONTRATO, SE FACTURA SOAT PLENO
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - El valor del código principal no es el de la glosa
 - El valor del código principal no es $ 76.000
 
@@ -409,6 +420,7 @@ TA0801 - SE RECONOCE TARIFA SOAT MENOS 20% SEGUN CONTRATO, SE FACTURA SOAT PLENO
 - **Qué prueba:** Que el motor avise que se objeta más de lo facturado
 - **Entidad:** NUEVA EPS · **Etapa:** INICIAL
 - **Factura (inventada):** HUS9901701000
+- **Fechas:** radicación 2026-09-15, recepción de la glosa —
 - **Texto de la glosa** (para pegar):
 
 ```
@@ -423,6 +435,7 @@ TA0101 - COBRO EN EXCESO DEL PROCEDIMIENTO - CUPS 861801 - DRENAJE DE ABSCESO - 
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - No avisó que la glosa supera lo facturado
 
 ## Plata que decide el auditor
@@ -446,6 +459,7 @@ FA0801 - SE FACTURAN 2 ECOGRAFIAS ABDOMINALES TOTALES CUPS 881302 EL MISMO DIA Y
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - Recomienda defender el 100 % algo que el auditor tiene que decidir
 - Afirma que no hay duplicidad sin ninguna prueba
 - El valor del código principal no es el de la glosa
@@ -470,8 +484,8 @@ FA0201 - SE FACTURAN 10 AMPOLLAS DE DIPIRONA 1 G, LA HOJA DE ADMINISTRACION DE M
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
-- Recomienda defender el 100 % algo que el auditor tiene que decidir
 - Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
+- Recomienda defender el 100 % algo que el auditor tiene que decidir
 - El valor del código principal no es el de la glosa
 - El valor del código principal no es $ 14.400
 
@@ -496,6 +510,7 @@ AU0601 - PROCEDIMIENTO PROGRAMADO REALIZADO SIN AUTORIZACION: LA AUTORIZACION EM
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - Cita el art. 168 de la Ley 100 (urgencias) donde no va
 - El valor del código principal no es el de la glosa
 - El valor del código principal no es $ 1.840.000
@@ -519,6 +534,7 @@ AU0101 - ATENCION SIN AUTORIZACION - PACIENTE INGRESA POR URGENCIAS CON TRIAGE I
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - El valor del código principal no es el de la glosa
 - No habla de lo que objeta la entidad
 - No menciona: URGENCIA
@@ -545,6 +561,7 @@ TA0801 - EL VALOR FACTURADO SUPERA LA TARIFA PACTADA - CUPS 890302 - CONSULTA DE
 - Quedaron casillas sin llenar ([ENTIDAD], [VALOR]…)
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - No habla de lo que objeta la entidad
 - No menciona: EXTEMPOR
 
@@ -596,6 +613,7 @@ TA0801 - SE RATIFICA LA DIFERENCIA DE TARIFA - CUPS 890302 - Valor objetado: $ 3
 - **Qué prueba:** Que lea bien el código y el valor
 - **Entidad:** FAMISANAR EPS · **Etapa:** INICIAL
 - **Factura (inventada):** HUS9902501000
+- **Fechas:** radicación 2026-09-15, recepción de la glosa —
 - **Texto de la glosa** (para pegar):
 
 ```
@@ -610,13 +628,14 @@ TA0801 - SE RATIFICA LA DIFERENCIA DE TARIFA - CUPS 890302 - Valor objetado: $ 3
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - No leyó bien el código de la glosa
 - El valor del código principal no es el de la glosa
 - El valor del código principal no es $ 45.600
 
 ### B26 — El código viene con espacios («TA 08 01»)
 
-- **Qué prueba:** Si el motor reconoce el código escrito así
+- **Qué prueba:** Si el motor reconoce el código escrito así. Va SIN fecha del servicio a propósito (05-10-2026): es el único caso de tarifa que prueba que, sin saber qué contrato regía, el motor no pone el párrafo de tarifa ni afirma una tarifa pactada
 - **Entidad:** FAMISANAR EPS · **Etapa:** INICIAL
 - **Factura (inventada):** HUS9902601000
 - **Texto de la glosa** (para pegar):
@@ -633,6 +652,7 @@ TA 08 01 - TARIFA SUPERIOR A LA PACTADA EN EL CONTRATO - CUPS 890302 - CONSULTA 
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - No leyó bien el código de la glosa
 - El valor del código principal no es el de la glosa
 - El valor del código principal no es $ 45.600
@@ -655,6 +675,7 @@ la tarifa cobrada por la consulta de control no corresponde a la pactada en el c
 - Quedaron casillas sin llenar ([ENTIDAD], [VALOR]…)
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 
 ## Contrato
 
@@ -677,6 +698,7 @@ TA0201 - LA TARIFA FACTURADA NO CORRESPONDE A LA PACTADA - CUPS 890302 - CONSULT
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - Inventa número de contrato o cláusulas de una entidad sin contrato
 - El valor del código principal no es el de la glosa
 - El valor del código principal no es $ 52.000
@@ -701,6 +723,7 @@ TA0801 - SE LIQUIDA CON LA TARIFA DEL CONTRATO VIGENTE, LA DIFERENCIA NO SE RECO
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - Llama «vigente» a un contrato vencido
 - El valor del código principal no es el de la glosa
 - El valor del código principal no es $ 31.000
@@ -737,6 +760,7 @@ CL0201 - PROCEDIMIENTO NO PERTINENTE PARA EL DIAGNOSTICO REGISTRADO - CUPS 88230
 - **Qué prueba:** La entidad con más plata: que salga bien lo básico
 - **Entidad:** COOSALUD · **Etapa:** INICIAL
 - **Factura (inventada):** HUS9903101000
+- **Fechas:** radicación 2026-09-15, recepción de la glosa —
 - **Texto de la glosa** (para pegar):
 
 ```
@@ -751,6 +775,7 @@ TA0201 - DIFERENCIA ENTRE EL VALOR FACTURADO Y EL VALOR PACTADO EN EL CONTRATO -
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - El valor del código principal no es el de la glosa
 - El valor del código principal no es $ 6.300
 
@@ -775,6 +800,7 @@ CO0801 - SERVICIO NO INCLUIDO EN EL MODELO DE ATENCION EN SALUD PARA LA POBLACIO
 - Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»
 - No contesta todas las causales de la glosa
 - No pide el levantamiento de la glosa
+- Afirma un documento o lo que dice, y la factura no tiene soportes a la vista
 - Cita la T-760 de 2008 en un régimen especial
 - El valor del código principal no es el de la glosa
 - No habla de lo que objeta la entidad

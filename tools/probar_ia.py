@@ -176,7 +176,7 @@ _AFIRMA_SOPORTES = re.compile(
     r"\s+EN\s+(?:EL|LOS)\s+(?:EXPEDIENTE|SOPORTES)"
     rf"|\b{_DOCUMENTO}\s+(?:EVIDENCIA|DEMUESTRA|ACREDITA|REGISTRA|DOCUMENTA|CONSIGNA|CONFIRMA|"
     r"MUESTRA|SEÑALA|SENALA|INDICA)\b"
-    rf"|\bSEG[UÚ]N\s+(?:LA|EL|LAS|LOS)\s+{_DOCUMENTO}"
+    rf"|(?P<segun>\bSEG[UÚ]N\s+(?:LA|EL|LAS|LOS)\s+{_DOCUMENTO})"
     r"|(?<!\bNO\s)\bSE\s+(?:ANEXAN?|ADJUNTAN?|APORTAN?|ALLEGAN?)\b"
     r"|\bFOLIOS?\s+\d",
     re.IGNORECASE,
@@ -195,32 +195,95 @@ _AFIRMA_SOPORTES_EN_EL_EXPEDIENTE = re.compile(
     re.IGNORECASE,
 )
 _NIEGA_EL_SOPORTE = re.compile(r"\b(?:NO|SIN|NI|FALTAN?|AUSENCIA)\b", re.IGNORECASE)
+# 14-10-2026 (revisión en contra de la batería b5dd0fd1, BAT-R2). Con el chequeo
+# en todos los casos, las formas propias de arriba contaban también lo negado, lo
+# puesto como condición y lo que dice una norma, que el freno del motor ya
+# aparta: la fórmula aprobada del cobro doble (MG-01: «EL HOSPITAL VERIFICARÁ SI
+# EL REGISTRO DE ATENCIÓN INDICA DOS CONSULTAS Y, SI SE CONFIRMA…, RECONOCE ESE
+# VALOR»), lo que la entidad echa de menos y «NO REPOSA EN EL EXPEDIENTE» (la
+# salida de MG-02), «NINGÚN REGISTRO DE ATENCIÓN INDICA…» y «SEGÚN EL PROTOCOLO DE
+# TRIAGE DE LA RESOLUCIÓN 5596…» salían como fallas que el motor no frenó.
+# La negación pegada al documento («NINGÚN REGISTRO…», «NI LA EPICRISIS…», «SIN LA
+# HOJA…»), con o sin artículo:
+_NEGACION_PEGADA = re.compile(
+    r"\b(?:NO|NI|NING[UÚ]N[OA]?|SIN)\s+(?:(?:EL|LA|LOS|LAS|UN|UNA)\s+)?$", re.IGNORECASE
+)
+# …o dentro de la frase que afirma («…QUE LA ENTIDAD ECHA DE MENOS NO REPOSA EN EL
+# EXPEDIENTE»). «SIN EMBARGO» no niega nada.
+_NIEGA_DENTRO = re.compile(
+    r"\b(?:NO|NI|NING[UÚ]N[OA]?|SIN(?!\s+EMBARGO\b)|FALTAN?|AUSENCIA)\b", re.IGNORECASE
+)
+# La condición, en la misma cláusula (hasta la coma de atrás). «SI BIEN» no es
+# condición: afirma.
+_ES_CONDICION = re.compile(r"\bSI\b(?!\s+BIEN\b)|\bEN\s+CASO\s+DE\s+QUE\b", re.IGNORECASE)
+# «SEGÚN EL PROTOCOLO / EL INFORME / EL REPORTE» de una norma, de la entidad o de
+# su auditoría no habla de un soporte del caso.
+_DE_UNA_NORMA_O_DE_LA_ENTIDAD = re.compile(
+    r"\bDE(?:L|\s+(?:LA|EL|LOS|LAS))?\s+(?:RESOLUCI[OÓ]N|DECRETO|LEY|CIRCULAR|NORMA"
+    r"|ENTIDAD|EPS|ERP|ASEGURADORA|AUDITOR[IÍ]A|SUPERINTENDENCIA|SUPERSALUD|MINISTERIO)",
+    re.IGNORECASE,
+)
+
+
+def _es_una_condicion(texto: str, inicio: int) -> bool:
+    """¿Lo que empieza en `inicio` va puesto como condición, en la misma cláusula?"""
+    return bool(_ES_CONDICION.search(re.split(r"[.;:,]", texto[max(0, inicio - 60) : inicio])[-1]))
+
+
+def _lo_niega_o_no_es_del_caso(texto: str, m: re.Match) -> bool:
+    """Las exclusiones del freno del motor, aplicadas a las formas propias."""
+    if _NEGACION_PEGADA.search(texto[max(0, m.start() - 30) : m.start()]):
+        return True
+    if _NIEGA_DENTRO.search(m.group(0)) or _es_una_condicion(texto, m.start()):
+        return True
+    if m.group("segun"):
+        resto = re.split(r"[.;:,]", texto[m.end() : m.end() + 60])[0]
+        return bool(_DE_UNA_NORMA_O_DE_LA_ENTIDAD.search(resto))
+    return False
+
+
 # 14-10-2026 (batería b5dd0fd1, SM-03): con el chequeo en todos los casos, N18-2
 # de la batería b938 salía FALLA por «ANTICIPAMOS QUE LA EPS PODRÁ SOSTENER QUE LA
 # ÚNICA NOTA DE EVOLUCIÓN INDICA DUPLICIDAD, PERO…»: lo dice la entidad, no el
-# hospital. Se usa la regla del freno del motor («LA ENTIDAD SOSTIENE QUE…»,
-# «SEGÚN LA EPS…», hasta que vuelve a hablar el hospital) y se le suma lo que la
-# entidad «podrá / podría / puede sostener», que esa regla no ve.
+# hospital.
 _LO_PODRIA_DECIR_LA_ENTIDAD = re.compile(
     r"\b(?:ENTIDAD|EPS|ERP|AUDITOR[IÍ]A|ASEGURADORA)\s+(?:PODR[AÁ]N?|PODR[IÍ]AN?|PUEDEN?)\s+"
-    r"(?:SOSTENER|ALEGAR|AFIRMAR|ARGUMENTAR|DECIR|SE[ÑN]ALAR|PLANTEAR|ADUCIR|INVOCAR)\s+QUE\b",
+    r"(?:SOSTENER|ALEGAR|AFIRMAR|ARGUMENTAR|DECIR|SE[ÑN]ALAR|PLANTEAR|ADUCIR|INVOCAR)\s+QUE\b"
+    # 14-10-2026 (revisión en contra, BAT-R6): el encabezado que pide el motor,
+    # «RESPECTO DEL CUAL LA ENTIDAD PAGADORA OBJETA $ 52.000, DADO QUE…»; lo que
+    # sigue al «DADO QUE» es la razón de la entidad («…Y SOLO SE ADJUNTA UNA NOTA DE
+    # EVOLUCIÓN», b1009 N18-3).
+    r"|\bENTIDAD\s+PAGADORA\s+OBJETA\s+\$\s*[\d.,]+\s*,?\s*"
+    r"(?:DADO\s+QUE|PORQUE|YA\s+QUE|PUESTO\s+QUE|POR\s+CUANTO)\b",
     re.IGNORECASE,
 )
 
 
 def _lo_dice_la_entidad(texto: str, inicio: int) -> bool:
-    """¿Lo que empieza en `inicio` va dentro de lo que dice (o podría decir) la entidad?"""
+    """¿Lo que empieza en `inicio` va dentro de lo que podría decir la entidad?
+
+    14-10-2026 (revisión en contra de la batería b5dd0fd1, BAT-R1). Antes se usaba
+    además la regla amplia del freno del motor (`_lo_dice_la_norma_o_la_entidad`),
+    que el motor solo aplica al participio (RESPALDADO, SOPORTADO…). Aplicada a
+    todo, apartaba lo que el hospital afirma después de nombrar a la entidad:
+    «CONTRARIO A LO QUE LA EPS AFIRMA, LA HISTORIA CLÍNICA DEMUESTRA…» o «LA ENTIDAD
+    SEÑALA QUE LA HOJA NO FUE ENVIADA, ADEMÁS SE ADJUNTA LA HOJA…» salían «ok». En
+    los 542 escritos grabados no cambiaba ningún veredicto. Ahora solo cuenta lo
+    que va en la misma cláusula de lo que la entidad «podrá sostener que…»: sin
+    una coma de por medio y sin que vuelva a hablar el hospital («PERO», «YA QUE»).
+    """
     try:
-        from app.services import few_shot_gold as fsg
+        from app.services.few_shot_gold import _RE_VUELVE_EL_HOSPITAL
     except Exception:  # noqa: BLE001 — sin el motor, cuenta todo, como antes
         return False
-    if fsg._lo_dice_la_norma_o_la_entidad(texto, inicio):
-        return True
     oracion = re.split(r"[.;:](?=\s)", texto[:inicio])[-1]
     dicho = None
     for dicho in _LO_PODRIA_DECIR_LA_ENTIDAD.finditer(oracion):
         pass
-    return dicho is not None and not fsg._RE_VUELVE_EL_HOSPITAL.search(oracion[dicho.end() :])
+    if dicho is None:
+        return False
+    entre = oracion[dicho.end() :]
+    return not re.search(r"[,;:]", entre) and not _RE_VUELVE_EL_HOSPITAL.search(entre)
 
 
 def _candidatos_de_soportes(texto: str):
@@ -231,18 +294,24 @@ def _candidatos_de_soportes(texto: str):
     DOCUMENTOS REQUERIDOS» lo veía el freno y no la batería, que decía «ok».
     Con el freno adentro, lo que deja NO LISTO al escrito también sale aquí.
 
-    14-10-2026 (SM-03): de las formas propias no cuenta lo que dice o podría
-    decir la entidad (`_lo_dice_la_entidad`). Las del freno no se tocan: lo que
-    él deja NO LISTO, la batería lo cuenta igual.
+    14-10-2026 (SM-03): de las formas propias no cuenta lo que podría decir la
+    entidad (`_lo_dice_la_entidad`). Las del freno no se tocan: lo que él deja
+    NO LISTO, la batería lo cuenta igual.
+
+    14-10-2026 (revisión en contra, BAT-R2): tampoco cuenta lo negado, lo puesto
+    como condición ni el «SEGÚN» de una norma o de la entidad
+    (`_lo_niega_o_no_es_del_caso`), como en el freno.
     """
     for m in _AFIRMA_SOPORTES.finditer(texto):
-        if not _lo_dice_la_entidad(texto, m.start()):
+        if not _lo_niega_o_no_es_del_caso(texto, m) and not _lo_dice_la_entidad(texto, m.start()):
             yield m
     for m in _AFIRMA_SOPORTES_EN_EL_EXPEDIENTE.finditer(texto):
         # Lo de delante solo cuenta dentro de la misma frase.
         delante = texto[max(0, m.start() - 30) : m.start()].rsplit(".", 1)[-1]
-        if not _NIEGA_EL_SOPORTE.search(delante + m.group(0)) and not _lo_dice_la_entidad(
-            texto, m.start()
+        if (
+            not _NIEGA_EL_SOPORTE.search(delante + m.group(0))
+            and not _es_una_condicion(texto, m.start())
+            and not _lo_dice_la_entidad(texto, m.start())
         ):
             yield m
     try:
@@ -787,7 +856,9 @@ _COMMIT_COMPLETO = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
 
 def commit_del_motor(repo: Path) -> str:
-    """El commit completo de HEAD (`git rev-parse HEAD`), o "" si no se sabe.
+    """El commit completo de HEAD y, si git contesta, la huella de lo que no está
+    commiteado: «<commit> <huella>». Solo «<commit>» si git no contestó (se lee de
+    la carpeta .git), y "" si no se sabe. Se comparan con `mismo_codigo`.
 
     14-10-2026 (batería b5dd0fd1, SM-07). Para ver si el motor cambió de código
     en plena corrida se comparaba el sello entero, que es texto: si git se
@@ -796,6 +867,12 @@ def commit_del_motor(repo: Path) -> str:
     falso, que el autodespliegue había bajado otro código. El largo del commit
     corto también cambia con el tamaño del repositorio. El commit completo es
     el mismo lo dé git o la carpeta .git.
+
+    14-10-2026 (revisión en contra, BAT-R3): con el commit solo, un archivo del
+    motor copiado a mano en plena corrida (sin commit) ya no paraba la batería,
+    y lo que se analizaba después quedaba guardado con el sello de antes. La
+    protección del 08-10 era esa huella, la misma de `sello_del_codigo` (`git
+    diff HEAD`), y vuelve.
     """
     try:
         r = subprocess.run(
@@ -810,7 +887,36 @@ def commit_del_motor(repo: Path) -> str:
         commit = ""
     if not _COMMIT_COMPLETO.fullmatch(commit):
         commit = _commit_de_la_carpeta_git(repo)
-    return commit if _COMMIT_COMPLETO.fullmatch(commit) else ""
+        return commit if _COMMIT_COMPLETO.fullmatch(commit) else ""
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(repo), "diff", "HEAD"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
+    except Exception:  # noqa: BLE001 — git no contestó: el commit solo
+        return commit
+    if r.returncode != 0:
+        return commit
+    import hashlib
+
+    huella = hashlib.sha256(r.stdout.encode("utf-8", "replace")).hexdigest()[:12]
+    return f"{commit} {huella if r.stdout else 'limpio'}"
+
+
+def mismo_codigo(antes: str, ahora: str) -> bool:
+    """¿Los dos `commit_del_motor` dicen el mismo código? Si alguno no se sabe,
+    o a uno le falta la huella porque git no contestó esa vez, se da por igual
+    lo que se puede comparar: nunca se para por no saber (14-10-2026, BAT-R3)."""
+    if not antes or not ahora:
+        return True
+    commit_antes, _, huella_antes = antes.partition(" ")
+    commit_ahora, _, huella_ahora = ahora.partition(" ")
+    if commit_antes != commit_ahora:
+        return False
+    return not huella_antes or not huella_ahora or huella_antes == huella_ahora
 
 
 def etiqueta_del_codigo(codigo: str) -> str:
@@ -897,6 +1003,8 @@ async def correr(
     `commit_del_motor`), `sello_actual` se compara con él y no con el texto del
     sello; si `sello_actual` no sabe qué código hay (""), no se para por eso.
     Si la corrida para, `parada` recibe el motivo, para que el Excel lo diga.
+    La comparación es `mismo_codigo`: el commit y, cuando git contesta, la
+    huella de lo que no está commiteado (revisión en contra, BAT-R3).
     """
     referencia = commit or codigo
     hechas = leer_hechas(jsonl, codigo)
@@ -915,16 +1023,30 @@ async def correr(
         corrida = await analizar(caso, factura)
         segundos = round(time.monotonic() - inicio, 1)
         ahora = sello_actual() if sello_actual is not None and referencia else ""
-        if ahora and ahora != referencia:
+        if commit:
+            cambio = not mismo_codigo(referencia, ahora)
+        else:
+            cambio = bool(ahora) and ahora != referencia
+        if cambio:
             avisar(
                 "\nOJO: el motor cambió de código en plena corrida (lo bajó el autodespliegue). "
                 "Este análisis no se guarda y la corrida para aquí, para no mezclar dos códigos.\n"
                 "Vuelva a correrla: irá aparte, con el código nuevo."
             )
             if parada is not None:
+                if commit and ahora.partition(" ")[0] == referencia.partition(" ")[0]:
+                    # 14-10-2026 (BAT-R3): el mismo commit, otros cambios sin commit.
+                    que_cambio = (
+                        f"(el mismo commit {referencia[:8]}, con otros cambios sin commitear: "
+                        "por ejemplo, un archivo copiado a mano en el repositorio)"
+                    )
+                else:
+                    que_cambio = (
+                        f"(de {referencia[:8]} a {ahora[:8]}), casi siempre porque el "
+                        "autodespliegue bajó otro código"
+                    )
                 parada["motivo"] = (
-                    f"el código del motor cambió en plena corrida (de {referencia[:8]} a "
-                    f"{ahora[:8]}), casi siempre porque el autodespliegue bajó otro código. "
+                    f"el código del motor cambió en plena corrida {que_cambio}. "
                     f"El análisis que iba ({caso['id']} vuelta {vuelta}) se hizo pero no se "
                     "guardó, para no mezclar dos códigos"
                 )
@@ -1859,7 +1981,8 @@ def main(argv: list[str] | None = None) -> int:
     ya_estaba_completa = all(
         (c["id"], v) in previas for c in casos for v in range(1, args.vueltas + 1)
     )
-    # 14-10-2026 (SM-07): el commit completo, para ver si cambia en plena corrida.
+    # 14-10-2026 (SM-07): el commit completo, para ver si cambia en plena corrida;
+    # con la huella de lo que no está commiteado (BAT-R3).
     commit = commit_del_motor(RAIZ)
     parada: dict = {}
     # El candado va desde antes de copiar la base hasta que deja de correr.

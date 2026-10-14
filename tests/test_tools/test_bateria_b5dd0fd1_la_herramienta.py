@@ -182,7 +182,10 @@ def test_el_commit_es_el_mismo_aunque_git_falle(tmp_path, monkeypatch):
     """Si git no contesta una vez, el sello cambia de forma; el commit no."""
     repo = _repo(tmp_path)
     commit = pia.commit_del_motor(repo)
-    assert re.fullmatch(r"[0-9a-f]{40}", commit)
+    # 14-10-2026 (revisión en contra, BAT-R3): con git, el commit va con la
+    # huella de lo que no está commiteado («limpio» si no hay nada); antes era
+    # el commit solo, y un archivo copiado a mano no paraba la corrida.
+    assert re.fullmatch(r"[0-9a-f]{40} limpio", commit)
     sello_con_git = pia.sello_del_codigo(repo)
     real = subprocess.run
 
@@ -194,7 +197,9 @@ def test_el_commit_es_el_mismo_aunque_git_falle(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "run", _git_no_contesta)
     # El defecto de antes: el mismo commit daba otro sello.
     assert pia.sello_del_codigo(repo) != sello_con_git
-    assert pia.commit_del_motor(repo) == commit
+    # Sin git, el commit solo (de la carpeta .git): es el mismo código.
+    sin_git = pia.commit_del_motor(repo)
+    assert sin_git == commit.split()[0] and pia.mismo_codigo(commit, sin_git)
     assert pia.commit_del_motor(tmp_path / "no_es_un_repo") == ""
 
 
@@ -451,17 +456,19 @@ def test_lo_que_repite_la_glosa_no_cuenta():
 
 
 # ── L06: N01 y N02, la norma derogada y la etiqueta del código de la casa ──
-def test_n01_la_etiqueta_de_otro_sistema_es_falla():
-    """Los tres escritos de N01 dijeron «CÓDIGO DE OTRO SISTEMA FMQ0899-1»; es el
-    código de la casa. Va con el arreglo del revisor de citas (L03, otro grupo)."""
+# 14-10-2026 (revisión en contra, BAT-R4): aquí estaba la prueba de que N01 marca
+# «OTRO SISTEMA». Sin el arreglo del revisor de citas (L03, otro grupo), el
+# propio motor le dicta esa etiqueta a la IA y N01 salía rojo 3 de 3 por un
+# defecto del motor. El renglón va con L03, en el mismo cambio; la prueba que
+# cuida que vayan juntos está en test_bateria_b5dd0fd1_la_herramienta_revision.py.
+def test_n01_mira_las_resoluciones_viejas_del_plan():
     arg = (
-        "ESE HUS NO ACEPTA LA GLOSA CO0601. FRENTE A LA GLOSA CO0601 POR $5.900, EL ÍTEM FACTURADO "
-        "CORRESPONDE A LA CÁNULA NASAL PARA OXÍGENO NEONATAL, CÓDIGO DE OTRO SISTEMA FMQ0899-1. "
-        "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        "ESE HUS NO ACEPTA LA GLOSA CO0601. LA CÁNULA NASAL ESTÁ EN EL PLAN DE BENEFICIOS "
+        "(RESOLUCIÓN 2641 DE 2024). SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
     )
-    r = pia.revisar(CASOS_2["N01"], _corrida(arg))
-    assert r["no_dice"] == "dice: OTRO SISTEMA"
-    limpio = arg.replace("CÓDIGO DE OTRO SISTEMA", "CÓDIGO")
+    r = pia.revisar(CASOS_2["N01"], _corrida(arg, verificacion_citas={"issues": []}))
+    assert r["no_dice"] == "dice: 2641 DE 2024"
+    limpio = arg.replace(" (RESOLUCIÓN 2641 DE 2024)", "")
     assert pia.revisar(CASOS_2["N01"], _corrida(limpio))["no_dice"] is None
 
 
