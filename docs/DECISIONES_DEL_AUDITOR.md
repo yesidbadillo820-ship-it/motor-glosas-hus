@@ -1487,39 +1487,52 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 - **MC-07 · Todo ratificado: frase fija.** Sus palabras: «cuando se le dé
   ratificado salga una respuesta fija, que diga se ratifica y una frase corta
   que veas pertinente». Si el hospital no acepta nada y la EPS no levanta
-  nada, sale `EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES`
-  y la casilla no se deja escribir, como en MC-03. La frase la propuso
-  Claude, con la forma de la de MC-03 (sin valor y sin punto final), y se
-  cambia en una línea (`FRASE_RATIFICA`). Las frases de MC-01 a MC-04 no
-  cambian. → *Sin preguntar:* así. *(13-10-2026 · chat de ese día)*
+  nada, la frase es fija y la casilla no se deja escribir, como en MC-03.
+  Las frases de MC-01 a MC-04 no cambian. → *Sin preguntar:* así.
+  *(13-10-2026 · chat de ese día)*
+  - **Lo propuso Claude** (Yesid le dejó escoger la frase y no la ha
+    confirmado): `EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS
+    PARTES`, con la forma de la de MC-03 (sin valor y sin punto final). Se
+    cambia en una línea (`FRASE_RATIFICA`).
 - **MC-08 · «Por conciliar» se escribe, sin pasar de lo glosado.** Sus
   palabras: «que se deje modificar el valor sin exceder el valor del ítem
-  glosado». Va de $0 a lo glosado; lo glosado no cambia. Lo que no entra a
-  la mesa queda como aceptado en la glosa inicial (columna T), porque el acta
-  no tiene otra casilla para eso y así cuadra. Esa parte la decidió Claude y
-  se le avisó. «Completar con la hoja» no pisa lo escrito a mano.
-  → *Sin preguntar:* así. *(13-10-2026)*
-- **MC-09 · Eliminar una mesa no la borra.** Sus palabras: «quiero tener la
-  opción para eliminar actas que ya he subido». La mesa sale de la lista y
-  se recupera en «Mesas eliminadas» como estaba. → *Sin preguntar:* así.
-  *(13-10-2026)*
+  glosado». Va de $0 a lo glosado, y lo glosado no cambia. → *Sin
+  preguntar:* así. *(13-10-2026)*
+  - **Lo propuso Claude** (se le avisó; falta que lo confirme): lo que no
+    entra a la mesa queda como aceptado en la glosa inicial (columna T),
+    porque el acta no tiene otra casilla para eso y así cuadra. El renglón
+    queda marcado «escrito a mano» y «Completar con la hoja» no lo pisa.
+- **MC-09 · Eliminar una mesa.** Sus palabras: «quiero tener la opción para
+  eliminar actas que ya he subido». → *Sin preguntar:* así. *(13-10-2026)*
+  - **Lo propuso Claude** (falta que lo confirme): eliminar no borra nada.
+    La mesa sale de la lista, queda en la auditoría y se recupera en «Mesas
+    eliminadas» como estaba.
 - **MC-10 · La columna del motivo se llama «Motivo de la glosa»**, no
-  «Servicio» (lo pidió así). *(13-10-2026)*
-- **MC-11 · El encabezado y el pie del Excel del acta, a la escala de los
-  renglones.** Sus palabras, con el acta 899: «la parte del encabezado sale
-  demasiado grande impidiendo que sea legible su lectura», y «vea cómo sale
-  la parte de abajo». Todo se achica en la proporción 10/17 (la letra de
-  los renglones contra la del modelo). La letra sigue siendo la del modelo
-  (Bookman, MC-06), y las firmas van todas en la misma. El acta se abre al
-  100 %, porque al 75 % el Arial 10 quedaba en 7,5 puntos. → *Sin
-  preguntar:* así. *(14-10-2026 · chat de ese día)*
+  «Servicio». Sus palabras: «que en donde dice SERVICIO salga MOTIVO DE LA
+  GLOSA». *(13-10-2026)*
+- **MC-11 · El encabezado y el pie del Excel del acta, más chicos.** Sus
+  palabras, con el acta 899: «la parte del encabezado sale demasiado grande
+  impidiendo que sea legible su lectura», y «vea cómo sale la parte de
+  abajo». → *Sin preguntar:* que no salgan grandes. *(14-10-2026 · chat de
+  ese día)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - todo se achica en la proporción 10/17 (la letra de los renglones
+      contra la del modelo), con la letra del modelo (Bookman, MC-06);
+    - las firmas van todas en la misma letra;
+    - el acta se abre al 100 %, porque al 75 % el Arial 10 quedaba en 7,5
+      puntos.
 - **MC-12 · El nombre de los archivos del acta es el de la gestión
   documental de SINAC:** `ACTA Nº <número> ESE HUS - <ENTIDAD>.xlsx` y
-  `.pdf`, solo con «Nº» (el documento prohíbe Nª, N, NUMERO, # y N.). La
-  entidad corta («CHICAMOCHA», «PREVISORA») se escribe en «Datos del acta»;
-  en blanco, va la razón social sin la forma legal. Fuente:
+  `.pdf`, solo con «Nº» (el documento prohíbe Nª, N, NUMERO, # y N.). Sus
+  palabras: «le pasé el pdf de cómo tenemos en sinac estructurado para
+  colocar el nombre cuando descarguen tanto el pdf como el excel». Fuente:
   GESTION_DOCUMENTAL_SINAC_2026.pdf, página 4. → *Sin preguntar:* así.
   *(14-10-2026)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - la entidad corta («CHICAMOCHA», «PREVISORA») se escribe en «Datos del
+      acta»;
+    - si se deja en blanco, va la razón social sin la forma legal;
+    - el número se guarda sin el «N°» que se escriba delante.
 
 ### Ya no se hace (cambiado después)
 
