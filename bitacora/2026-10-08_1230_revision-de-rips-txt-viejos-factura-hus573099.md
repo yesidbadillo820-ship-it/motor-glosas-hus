@@ -259,6 +259,12 @@ Lo que se encontró:
   - que la HUS346538 esté anulada.
 - **Falta anotar qué separador aceptó el portal**, para dejarlo como regla fija.
 
+**Corrección: el portal sí recibe RIPS en TXT, por la opción «Plano RIPS» (14-10).** Yesid subió el megaplano por esa opción y salieron 7 errores: «Archivo AF / CT / US no encontrado», «el número de archivos debe ser entre 3 y 11», «8 caracteres más la extensión .txt», «el periodo del reporte es inválido» y «el formato del nombre del archivo no es válido». Son las revisiones del RIPS viejo. Lo anotado arriba —«la carga por lotes no recibe RIPS en TXT»— estaba mal. Yesid aclaró: «estamos trabajando en rips txt».
+- **Lo que pide el nombre, muy probable y sin confirmar con Positiva:** el número de remisión (los 6 dígitos después de AF, CT, US…) es el **periodo, mes y año (MMAAAA)**. Lo dice el instructivo de RIPS de Colsanitas: «Número de remisión: corresponde al periodo reportado… noviembre de 2020… 112020, primero el mes y posterior el año, según como lo indica la resolución». Con 237022, el mes sería 23: por eso el portal decía que el nombre no era válido.
+- **Lo que se entregó:** `HUS573286.zip` con los mismos RIPS corregidos, renombrados con la remisión **102026** (octubre de 2026, el mes de la fecha de remisión del CT y de la factura): CT102026.txt, AF102026.txt, US102026.txt, AC, AP, AM, AT y AH. En el CT se cambió solo el campo 3. Los demás archivos no cambiaron.
+- **Falta anotar si el portal lo aceptó.**
+- Los agentes que se lanzaron para buscar el separador del plano IPS se pararon: Yesid no quiere esperar.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
