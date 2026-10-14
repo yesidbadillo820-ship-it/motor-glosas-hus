@@ -416,10 +416,18 @@ def _pintar(importaciones: list[dict]) -> str:
     pagina = PAGINA.read_text(encoding="utf-8")
     piezas = [
         _bloque(pagina, n)
-        for n in ("function esc(", "function horaColombia(", "async function cargarHistorial(")
+        for n in (
+            "function esc(",
+            "function horaColombia(",
+            "function htmlAvisoRadicable(",
+            "async function cargarHistorial(",
+        )
     ]
     banco = (
         "var TOKEN = 'x'; var window = {}; var _relojHistorial = null;\n"
+        # El aviso de las glosas que el radicable deja por fuera (rama de los
+        # radicables, 14-10-2026): la lista lo vuelve a pintar en cada vuelta.
+        "var _avisosRadicable = {};\n"
         "var _cont = { innerHTML: '' };\n"
         "var document = { getElementById: function(id){ return id === 'historial-lista' ? _cont : null; } };\n"
         "function sesionExpirada(){}\n"
