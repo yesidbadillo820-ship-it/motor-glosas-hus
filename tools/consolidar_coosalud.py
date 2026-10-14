@@ -3085,6 +3085,26 @@ def main(argv: list[str] | None = None) -> int:
             logger.error(
                 "  %-38s NO SE VERIFICÓ: falta verificar_objeciones_dgh.py junto al bot", ""
             )
+    # CO-04 (13-10-2026): sin la hoja de Cartera las respuestas salen con la
+    # radicación del portal VCO, y así el paquete del 09-10 se contestó en VCO
+    # con RE9901 cuando todo era RE9502. Se repite al final para que no se pase.
+    facturas_paquete = {norm_factura(s["factura"]) for d in datos.values() for s in d["glosados"]}
+    if not control:
+        logger.error(
+            "  OJO: RESPUESTAS SIN LA HOJA DE CARTERA (GLOSAS_Y_DEVOLUCIONES). La "
+            "extemporaneidad se contó con la radicación del portal VCO. NO entregue la "
+            "planilla de VCO así: pida la hoja del día y vuelva a correr con "
+            "--glosas-y-devoluciones (CO-04)."
+        )
+    else:
+        faltan = sorted(facturas_paquete - set(control))
+        if faltan:
+            logger.warning(
+                "  OJO: %d factura(s) del paquete no están en la hoja de Cartera y se "
+                "contaron con la radicación del portal VCO: %s",
+                len(faltan),
+                ", ".join(faltan[:10]) + (" …" if len(faltan) > 10 else ""),
+            )
     total_obj = sum(r["filas"] for r in resumen)
     total_fact = sum(r["facturas"] for r in resumen)
     if len(resumen) > 1:
