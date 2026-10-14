@@ -220,38 +220,55 @@ _TRES = [
 
 def _activo(nombre: str) -> str:
     """Una fila subida, como en el pantallazo de la HUS552402 del 14-10."""
-    return f"{nombre}\tRadicación de Factura\t14/10/26 14:48\tActivo"
+    return f"{nombre}\nRadicación de Factura\n14/10/26 14:48\nActivo"
 
 
-def test_un_nombre_en_cola_no_cuenta_como_subido():
-    """El 14-10 el CUV salió en la lista (en cola) pero nunca quedó «Activo»."""
-    lista = "\n".join(
-        [
-            "Nombre original\tTipo de Documento\tFecha\tEstado",
-            _activo("XML_336292_HUS552402.xml"),
-            _activo("NC_336292_HUS552402.pdf"),
-            "CUV_336292_HUS552402.json",
-            "Iniciar subida",
-        ]
-    )
-    assert bot.soportes_que_faltan(lista, _TRES) == [_TRES[2]]
+# Lo que el robot leyó del modal a las 15:19 del 14-10, tal cual.
+_LISTA_REAL_1519 = (
+    "Nombre original Tipo de Documento Fecha Estado XML_336292_HUS552402.xml "
+    "Radicación de Factura 14/10/26 14:48 Activo NC_336292_HUS552402.pdf Radicación "
+    "de Factura 14/10/26 14:48 Activo Agregar archivos... Iniciar subida Cancelar "
+    "subida NC_336292_HUS552402.pdf 80.74 KB XML_336292_HUS552402.xml 41.36 KB "
+    "CUV_336292_HUS552402.json 1.42 KB"
+)
+
+
+def test_lo_de_la_cola_no_cuenta_como_subido_caso_real():
+    """Arriba lo subido (PDF y XML «Activo»); después de los botones, la cola."""
+    assert bot.soportes_que_faltan(_LISTA_REAL_1519, _TRES) == [_TRES[2]]
     assert bot.soportes_que_faltan("", _TRES) == _TRES
 
 
+def test_un_nombre_en_cola_no_cuenta_como_subido_por_renglones():
+    lista = "\n".join(
+        [
+            "Nombre original\tTipo de Documento\tFecha\tEstado",
+            "XML_336292_HUS552402.xml\tRadicación de Factura\t14/10/26 14:48\tActivo",
+            _activo("NC_336292_HUS552402.pdf"),
+            "Agregar archivos...",
+            "CUV_336292_HUS552402.json",
+            "1.42 KB",
+        ]
+    )
+    assert bot.soportes_que_faltan(lista, _TRES) == [_TRES[2]]
+
+
 def test_el_error_junto_a_un_archivo_se_dice():
-    lista = "CUV_336292_HUS552402.json\n12 KB\nTipo de archivo no permitido"
+    lista = "CUV_336292_HUS552402.json\n1.42 KB\nTipo de archivo no permitido"
     errores = bot.errores_de_subida(lista, [_TRES[2]])
-    assert "no permitido" in errores["CUV_336292_HUS552402.json"]
+    assert "NO PERMITIDO" in errores["CUV_336292_HUS552402.json"]
     assert bot.errores_de_subida(_activo("NC_336292_HUS552402.pdf"), [_TRES[0]]) == {}
 
 
 class _Lista:
-    """El iframe del modal. Lo agregado sale primero en cola (solo el nombre) y
-    en la lectura siguiente queda «Activo», salvo los que el portal rechaza."""
+    """El modal «Cargar Soportes Rta IPS». Como el de verdad: lo agregado se
+    queda en cola hasta que se pulsa «Iniciar subida»; ahí queda «Activo»,
+    salvo lo que el portal rechace."""
 
     def __init__(self, ya: list[str], rechaza: tuple[str, ...] = ()):
         self.filas = [_activo(n) for n in ya]
         self.cola: list[str] = []
+        self.errores: list[str] = []
         self.rechaza = rechaza
         self.subidos: list[list[str]] = []
         self.inicios = 0
@@ -266,27 +283,21 @@ class _Lista:
     def count(self) -> int:
         return 1
 
-    def is_visible(self) -> bool:
-        return True
-
-    def is_enabled(self) -> bool:
-        return True
-
     def click(self, timeout: int = 0) -> None:  # «Iniciar subida»
         self.inicios += 1
-
-    def inner_text(self, timeout: int = 0) -> str:
-        texto = "\n".join(self.filas + self.cola)
-        quedan = []
         for n in self.cola:
             if n in self.rechaza:
-                quedan.append(n)
+                self.errores.append(f"{n}\n1.42 KB\nTipo de archivo no permitido")
             else:
                 self.filas.append(_activo(n))
-        self.cola = [f"{n}\nTipo de archivo no permitido" for n in quedan if "\n" not in n] or [
-            n for n in quedan
-        ]
-        return texto
+        self.cola = []
+
+    def inner_text(self, timeout: int = 0) -> str:
+        botones = "Agregar archivos...\nIniciar subida\nCancelar subida"
+        cola = [f"{n}\n1 KB" for n in self.cola] + self.errores
+        return "\n".join(
+            ["Nombre original\tTipo de Documento\tFecha\tEstado"] + self.filas + [botones] + cola
+        )
 
     def set_input_files(self, rutas: list[str]) -> None:  # el <input type=file>
         nombres = [Path(r).name for r in rutas]
@@ -301,6 +312,15 @@ class _Reloj:
 
 def _info_tres() -> dict:
     return {"pdf": _TRES[0], "xml": _TRES[1], "json": _TRES[2]}
+
+
+def test_sin_iniciar_subida_nada_sube(caplog):
+    """Lo que pasó a las 15:19: los tres se quedaron en cola."""
+    lista = _Lista([])
+    lista.click = lambda timeout=0: (_ for _ in ()).throw(TimeoutError("no se deja"))
+    bot.subir_y_esperar_los_tres(_Reloj(), lista, lista, _info_tres(), segundos=3)
+    assert "No quedaron «Activo»" in caplog.text
+    assert "Iniciar subida" in caplog.text  # dice que no lo pudo pulsar
 
 
 def test_se_espera_a_ver_los_tres_activo_antes_de_confirmar(caplog):
