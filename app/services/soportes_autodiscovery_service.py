@@ -40,7 +40,7 @@ import threading
 import time
 from dataclasses import dataclass, asdict
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 logger = logging.getLogger("motor_glosas.soportes")
 
@@ -1053,6 +1053,24 @@ def get_indexer() -> SoportesIndexer:
 #
 # La reconstrucción en curso, compartida por todas las glosas que la esperan.
 _calentando: Optional[asyncio.Task] = None
+# Cuántas consultas la están esperando ahora mismo (para el registro).
+_esperando: int = 0
+# Cada cuántos segundos se avisa que la espera sigue (revisión del 14-10-2026).
+# Va por debajo de los 60 s con los que el canal de pasos en vivo de /analizar
+# se da por terminado cuando no oye nada (`eventos_live.sse_analizar`): sin
+# avisos, la pantalla dejaba de narrar y parecía que el motor se había caído.
+_AVISO_CADA_S: float = 30.0
+
+
+def _avisar(al_esperar: Optional[Callable[[int], None]], segundos: int) -> None:
+    """Le cuenta a quien espera cuánto lleva. Un aviso que falla (la pantalla ya
+    se cerró, por ejemplo) no detiene la espera."""
+    if al_esperar is None:
+        return
+    try:
+        al_esperar(segundos)
+    except Exception as e:  # noqa: BLE001 — el aviso es un extra, la espera sigue
+        logger.debug(f"[SOPORTES] No se pudo avisar la espera del índice: {e}")
 
 
 def _hace_falta_calentarlo(indexador) -> bool:
@@ -1070,7 +1088,9 @@ def _hace_falta_calentarlo(indexador) -> bool:
     return not esta_caliente()
 
 
-async def indice_caliente_sin_congelar() -> None:
+async def indice_caliente_sin_congelar(
+    al_esperar: Optional[Callable[[int], None]] = None,
+) -> bool:
     """Deja el índice de soportes caliente sin tomarse el hilo del motor.
 
     Se llama al empezar el análisis de una glosa, en el lote de la recepción y
@@ -1089,8 +1109,15 @@ async def indice_caliente_sin_congelar() -> None:
     - La primera vez, abrir el índice guardado en disco (14,6 s medidos el
       11-09) también va al hilo aparte.
     - Nunca revienta: sin índice se sigue como antes.
+
+    Devuelve True si tuvo que esperar una reconstrucción. Mientras espera
+    —pueden ser minutos con el servidor real— llama `al_esperar(segundos)` al
+    empezar y cada `_AVISO_CADA_S`, para que la pantalla diga que el motor
+    sigue vivo (revisión del 14-10-2026, mandamiento 6); y deja en el registro
+    cuántas consultas esperan y cuánto va.
     """
-    global _calentando
+    global _calentando, _esperando
+    espero = False
     try:
         if _indexer_singleton is None:
             await asyncio.to_thread(get_indexer)
@@ -1104,17 +1131,44 @@ async def indice_caliente_sin_congelar() -> None:
         ya_en_curso = tarea is not None and not tarea.done() and tarea.get_loop() is loop
         if not ya_en_curso:
             if not _hace_falta_calentarlo(indexador):
-                return
+                return False
             logger.info(
                 "[SOPORTES] El índice está frío: se reconstruye en un hilo aparte; "
                 "el motor sigue atendiendo mientras tanto."
             )
             tarea = loop.create_task(asyncio.to_thread(indexador.rebuild))
             _calentando = tarea
-        # `shield`: si se cancela quien espera (la pantalla se cerró), la
-        # reconstrucción sigue para las demás glosas que la esperan.
-        await asyncio.shield(tarea)
+        espero = True
+        _esperando += 1
+        inicio = time.monotonic()
+        try:
+            if ya_en_curso:
+                logger.info(
+                    "[SOPORTES] Otra consulta espera la misma actualización del índice "
+                    f"({_esperando} esperando)."
+                )
+            while True:
+                segundos = int(time.monotonic() - inicio)
+                if segundos and not ya_en_curso:
+                    # Solo quien la arrancó lo anota: un renglón por vuelta, no
+                    # uno por cada glosa que espera.
+                    logger.info(
+                        f"[SOPORTES] El índice sigue actualizándose ({segundos} s, "
+                        f"{_esperando} consulta(s) esperando); el motor sigue atendiendo."
+                    )
+                _avisar(al_esperar, segundos)
+                # `asyncio.wait` no cancela la reconstrucción si se cancela quien
+                # espera (la pantalla se cerró): sigue para las demás glosas,
+                # igual que antes con `shield`.
+                await asyncio.wait({tarea}, timeout=_AVISO_CADA_S)
+                if tarea.done():
+                    break
+        finally:
+            _esperando -= 1
+        tarea.result()  # si el recorrido falló, se anota abajo
+        return True
     except asyncio.CancelledError:
         raise
     except Exception as e:  # noqa: BLE001 — sin índice se sigue como antes
         logger.warning(f"[SOPORTES] No se pudo calentar el índice en un hilo aparte: {e}")
+        return espero

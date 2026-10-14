@@ -217,7 +217,17 @@ async def procesar_glosa_id(glosa_id: int) -> dict:
                 # en el hilo del motor y la página se caía mientras el lote
                 # corría. Se calienta antes en un hilo aparte; las glosas del
                 # lote que lleguen a la vez esperan la misma reconstrucción.
-                await indice_caliente_sin_congelar()
+                # Revisión del 14-10: queda en el registro qué glosa espera, para
+                # que se sepa por qué el lote no avanza (pueden ser minutos).
+                def _anotar_la_espera(segundos: int) -> None:
+                    if segundos == 0:
+                        logger.info(
+                            f"[auto-responder] glosa={glosa_id} espera a que termine de "
+                            "actualizarse el índice de soportes del servidor (el motor "
+                            "sigue atendiendo)."
+                        )
+
+                await indice_caliente_sin_congelar(al_esperar=_anotar_la_espera)
                 soportes_count = len(get_indexer().lookup(g.factura) or [])
         except Exception as e:
             logger.debug(f"[auto-responder] indexer lookup falló glosa={glosa_id}: {e}")

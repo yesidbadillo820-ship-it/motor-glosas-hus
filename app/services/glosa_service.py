@@ -14160,6 +14160,11 @@ class GlosaService:
         # hilo aparte, y se espera: las preguntas de abajo ven los mismos
         # soportes de siempre. Sin factura nadie le pregunta y no se recorre.
         # Va antes de escribir en `self`, por lo que explica la nota de abajo.
+        # Un cambio que trae (revisión del 14-10): la fecha del RIPS de abajo
+        # usa `auto_rebuild=False` y antes leía el índice viejo; ahora lo lee
+        # al día, y un RIPS radicado después del último recorrido sí fija la
+        # fecha del servicio (contrato, tarifa, vigencia de las normas), igual
+        # que ya lo veían los soportes del escrito.
         if str(getattr(data, "numero_factura", "") or "").strip():
             from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
 
