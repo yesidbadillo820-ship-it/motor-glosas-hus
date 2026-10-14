@@ -301,6 +301,10 @@ class ValorNoCuadra(Exception):
     """El valor aceptado del portal no es el valor de la nota: no se carga."""
 
 
+class SoporteRechazado(Exception):
+    """El portal rechazó un soporte de la nota (abrió su «RESULTADO DE ERRORES»)."""
+
+
 def valor_nota_xml(ruta: Path | None) -> float | None:
     """Valor de la nota según su XML (LegalMonetaryTotal / PayableAmount).
 
@@ -326,6 +330,45 @@ def valor_nota_xml(ruta: Path | None) -> float | None:
         return float(m.group(1))
     except ValueError:
         return None
+
+
+def numero_nota_xml(ruta: Path | None, nota: str) -> str | None:
+    """El número completo de la nota en su XML (cbc:ID), p. ej. «NCDGH336292».
+
+    Solo se acepta un ID que sea letras + el mismo número de la carpeta, para
+    no tomar otro ID del documento (el del emisor, el de la factura…).
+    """
+    if ruta is None:
+        return None
+    try:
+        texto = html.unescape(Path(ruta).read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return None
+    patron = re.compile(rf"^[A-Z]{{1,10}}0*{re.escape(str(nota))}$")
+    for crudo in re.findall(r"<(?:\w+:)?ID[^>]*>\s*([^<]+?)\s*<", texto):
+        if patron.match(crudo.strip().upper()):
+            return crudo.strip().upper()
+    return None
+
+
+def numero_para_el_portal(info: dict, pantalla: str) -> str:
+    """Lo que se escribe en el campo de la nota.
+
+    En «Facturas Conciliadas» va el número solo (336292), como siempre: así se
+    cargaron las actas 858 y 869. En «Nota Credito Rta Glosa» el portal lo
+    valida contra el Ministerio al subir el CUV, y el 14-10-2026 rechazó
+    «336292» con «3690 – El Numero de la NC no corresponde con el reportado
+    ante el Ministerio – HUS552402». Ahí va el número completo del XML
+    («NCDGH336292»).
+    """
+    nota = str(info["nota"])
+    if pantalla != "rta-glosa":
+        return nota
+    completo = numero_nota_xml(info.get("xml"), nota)
+    if completo:
+        return completo
+    logger.warning(f"  No hallé en el XML el número completo de la nota {nota}; escribo {nota}.")
+    return nota
 
 
 # «Valor Aceptado Resp. Glosa  83,00» en «Información General». El valor tiene
@@ -640,7 +683,7 @@ def abrir_factura(page: Page, factura_corta: str) -> None:
 
 def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas") -> str:
     """Llena el campo de la nota, sube los 3 archivos en el iframe."""
-    nota = info["nota"]
+    nota = numero_para_el_portal(info, pantalla)
 
     if pantalla == "rta-glosa":
         comprobar_valor_aceptado(page, info)
@@ -874,6 +917,17 @@ def _iniciar_subida(iframe) -> bool:
     return False
 
 
+def _pdf_de_errores(page) -> str:
+    """URL del «RESULTADO DE ERRORES» que el portal abre cuando rechaza un soporte
+    (14-10-2026: «Errores_Ar…», «3690 – El Numero de la NC no corresponde con el
+    reportado ante el Ministerio»). Cadena vacía si no hay."""
+    for fr in getattr(page, "frames", None) or []:
+        url = getattr(fr, "url", "") or ""
+        if "errores" in url.lower():
+            return url
+    return ""
+
+
 def subir_y_esperar_los_tres(
     page: Page, iframe, file_input, info: dict, segundos: int = 60
 ) -> None:
@@ -904,6 +958,14 @@ def subir_y_esperar_los_tres(
         if not faltan:
             logger.info(f"  Subida lista: los 3 «Activo» (después de {espera}s)")
             return
+        url_errores = _pdf_de_errores(page)
+        if url_errores:
+            _screenshot_debug(page, f"soporte_rechazado_{info.get('nota', '')}")
+            raise SoporteRechazado(
+                "El portal rechazó un soporte y abrió su «RESULTADO DE ERRORES» "
+                f"(míralo en pantalla; {url_errores[-80:]}). Sin subir: "
+                f"{', '.join(a.name for a in faltan)}"
+            )
         errores = errores_de_subida(texto, faltan)
         if errores:
             for nombre, que in errores.items():
@@ -929,7 +991,7 @@ def guardar_nc_segunda_pasada(page: Page, info: dict, pantalla: str = "conciliad
     3 (botón verde) ya valida contra la NC guardada y dispara el popup
     'Registro completado'.
     """
-    nota = info["nota"]
+    nota = numero_para_el_portal(info, pantalla)
 
     # Esperar a que cargue el edit page
     page.wait_for_selector("text=Información General", timeout=10000)
@@ -1231,6 +1293,9 @@ def procesar_una(page: Page, info: dict, pantalla: str = "conciliadas") -> dict:
         registro["estado"] = estado
     except ValorNoCuadra as e:
         registro["estado"] = "ACEPTADO_NO_CUADRA"
+        registro["detalle"] = str(e)[:300]
+    except SoporteRechazado as e:
+        registro["estado"] = "SOPORTE_RECHAZADO"
         registro["detalle"] = str(e)[:300]
     except FacturaYaProcesada as e:
         registro["estado"] = "YA_PROCESADA"

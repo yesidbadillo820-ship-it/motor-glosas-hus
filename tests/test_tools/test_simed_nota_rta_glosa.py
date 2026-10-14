@@ -439,3 +439,40 @@ def test_el_reporte_dice_aceptado_no_cuadra(tmp_path, monkeypatch):
 )
 def test_pendiente_es_rechazo_en_las_dos_pantallas(texto, rechazo):
     assert bot.mensaje_de_rechazo(texto) is rechazo
+
+
+# ─── El número de la nota que se escribe ─────────────────────────────────────
+
+
+def test_en_rta_glosa_va_el_numero_completo_del_xml(tmp_path):
+    """14-10-2026: con «336292» el portal dijo «3690 – El Numero de la NC no
+    corresponde con el reportado ante el Ministerio – HUS552402»."""
+    info = _info(tmp_path)
+    assert bot.numero_nota_xml(info["xml"], "336132") == "NCDGH336132"
+    assert bot.numero_para_el_portal(info, "rta-glosa") == "NCDGH336132"
+
+
+def test_en_conciliadas_sigue_el_numero_solo(tmp_path):
+    """Así se cargaron las actas 858 y 869: no se toca."""
+    assert bot.numero_para_el_portal(_info(tmp_path), "conciliadas") == "336132"
+
+
+def test_un_id_que_no_es_el_de_la_nota_no_se_toma(tmp_path):
+    xml = _xml(tmp_path, "<x><cbc:ID>HUS557907</cbc:ID><cbc:ID>NCDGH999999</cbc:ID></x>")
+    assert bot.numero_nota_xml(xml, "336132") is None
+    info = {"nota": "336132", "xml": xml}
+    assert bot.numero_para_el_portal(info, "rta-glosa") == "336132"  # avisa y sigue
+
+
+class _PaginaConPdf(_Reloj):
+    def __init__(self, url: str):
+        self.frames = [type("F", (), {"url": url})()]
+
+
+def test_el_pdf_de_errores_del_portal_para_el_cargue(monkeypatch):
+    monkeypatch.setattr(bot, "_screenshot_debug", lambda *a, **k: None)
+    pagina = _PaginaConPdf("https://auditool25.tool.com.co/archivos/Errores_Archivo_552402.pdf")
+    lista = _Lista(["NC_336292_HUS552402.pdf", "XML_336292_HUS552402.xml"])
+    lista.click = lambda timeout=0: None  # el portal no lo deja «Activo»
+    with pytest.raises(bot.SoporteRechazado, match="RESULTADO DE ERRORES"):
+        bot.subir_y_esperar_los_tres(pagina, lista, lista, _info_tres(), segundos=5)
