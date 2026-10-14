@@ -376,11 +376,14 @@ Contexto adicional por flujo de trabajo (léelos cuando el tema aplique):
   de la Suite Cartera HUS van en `config/entidades.credenciales.json` (local,
   no versionado).
 - **Dónde está el repositorio en el PC de cartera: `C:\motor-glosas\repo`**
-  (lo fijó el auditor el 14-10-2026). Es la copia del Motor, y el
-  autodespliegue (`tools/autodeploy_motor_local.cmd`) la deja al día sola:
-  revisa cada 5 minutos y espera hasta una hora si alguien está usando la
-  página. Los comandos para el auditor arrancan con `cd C:\motor-glosas\repo`,
-  **sin `git pull` ni `git switch`**. Lo que produzcan los bots se guarda
+  (G-09 de `docs/DECISIONES_DEL_AUDITOR.md`: desde el 15-09; el auditor lo
+  repitió el 14-10-2026). Es la copia del Motor, y el autodespliegue
+  (`tools/autodeploy_motor_local.cmd`) la deja al día sola: revisa cada 5
+  minutos y espera hasta una hora si alguien está usando la página. Si un
+  comando necesita ya un arreglo recién fusionado, primero se corre
+  `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal, sin
+  bots corriendo). Los comandos para el auditor arrancan con
+  `cd C:\motor-glosas\repo`, **sin `git pull` ni `git switch`**. Lo que produzcan los bots se guarda
   **fuera** del repositorio (por ejemplo `D:\USUARIO CARTERA\Documents\SIIFA\…`),
   porque el autodespliegue hace `git reset --hard`. Muchas guías viejas todavía
   dicen `cd C:\temp-notas`, y el 14-10 desapareció

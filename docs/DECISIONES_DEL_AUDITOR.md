@@ -183,8 +183,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   → *Sin preguntar:* revisar cada bloque contra esta lista. *(20-08 a
   07-10-2026 · `BITACORA.md:21744-21750` y `:4543-4552`; chat L1573 y L1684)*
-- **G-09 · Repositorio y actualización.** El repositorio está en
-  `C:\motor-glosas\repo` desde el 15-09. Se actualiza con
+- **G-09 · Repositorio y actualización** (lo repitió). El repositorio está en
+  `C:\motor-glosas\repo` desde el 15-09. El 14-10 lo repitió, el día que
+  desapareció `D:\USUARIO CARTERA\Documents\motor-glosas-hus`: el chat de SIIFA
+  todavía daba los comandos desde esa carpeta. Las copias que se encontraron
+  en `D:\temp-notas` y en `D:\USUARIO CARTERA\Downloads` son de julio a
+  septiembre y no se usan. Se actualiza con
   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`, con la sesión
   normal y sin bots corriendo. Nunca con `git pull` a mano, porque no reinicia el
   motor; si ya se hizo, se corre `tools\ACTUALIZAR_PAGINA.cmd`. Si un comando
@@ -192,7 +196,9 @@ decida (mandamiento 9 de `CLAUDE.md`).
   le dice qué línea de la salida prueba que ya tiene la versión nueva (el 16-09
   perdió horas corriendo código viejo). → *Sin preguntar:* ese comando, de
   primero, cuando haga falta. *(15-09 y 24-09-2026 · `BITACORA.md:8293-8297`,
-  `:4112-4128` y `:4249-4252`)*
+  `:4112-4128` y `:4249-4252`; 14-10-2026 · chat de SIIFA: «ahora vamos a
+  manejar esta ruta "C:\motor-glosas"»;
+  `bitacora/2026-10-14_0835_siifa-novedades-13-10-y-parciales.md`)*
 - **G-10 · Rutas fijas del PC de cartera.**
   - Descargas: `D:\USUARIO CARTERA\Downloads`.
   - Paquetes de COOSALUD: `D:\USUARIO CARTERA\Documents\COOSALUD <DD-MM-AAAA>\`
