@@ -157,8 +157,8 @@ MARCAS_DE_BLOQUEO = (
         "Cita el art. 168 de la Ley 100 a un régimen que el art. 279 deja por fuera de esa ley",
     ),
     # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid: «el escrito no afirma
-    # qué incluye el plan de la Policía mientras no tengamos su texto»). También el
-    # Dispensario: el plan de sanidad es el mismo.
+    # qué incluye el plan de la Policía mientras no tengamos su texto»). Solo la
+    # Policía: para el Dispensario Yesid no lo ha decidido (revisión en contra, PP-4).
     (
         "AFIRMA QUÉ INCLUYE EL PLAN DE SANIDAD SIN TENER SU TEXTO",
         "Afirma qué incluye el plan de sanidad militar y policial, cuyo texto no tiene el motor",

@@ -13595,9 +13595,7 @@ def _el_168_a_un_regimen_del_279(eps: str, texto_glosa: str, texto: str) -> tupl
     return (regimen, oracion) if oracion else ("", "")
 
 
-def _lo_que_incluye_el_plan_de_las_fuerzas(
-    eps: str, texto_glosa: str, texto: str
-) -> tuple[str, str]:
+def _lo_que_incluye_el_plan_sin_su_texto(eps: str, texto_glosa: str, texto: str) -> tuple[str, str]:
     """(régimen del pagador, primera oración de `texto` que afirma qué incluye el
     plan de servicios de sanidad), o ("", "") si no hay nada que marcar.
 
@@ -13605,19 +13603,21 @@ def _lo_que_incluye_el_plan_de_las_fuerzas(
     no afirmar — Se quita "(cobertura integral)" y el escrito no afirma qué incluye
     el plan de la Policía mientras no tengamos su texto. Se defiende con la norma
     del régimen y la carga de la entidad de probar la exclusión.» Solo con un
-    pagador de la Policía o de las Fuerzas Militares (el Dispensario): el plan es
-    el mismo. Una sola prueba para el segundo intento, la guarda de la autocrítica
-    y el freno del final, como `_plan_de_las_eps_a_un_regimen_propio`. No reescribe
-    nada: si la IA insiste, el escrito queda NO LISTO.
+    pagador de la Policía: para el Dispensario, que tiene el mismo plan, Yesid no
+    lo ha decidido (revisión en contra del 14-10, PP-4; ver
+    `glosa_ia_prompts._CLAVES_DEL_PLAN_SIN_SU_TEXTO`). Una sola prueba para el
+    segundo intento, la guarda de la autocrítica y el freno del final, como
+    `_plan_de_las_eps_a_un_regimen_propio`. No reescribe nada: si la IA insiste, el
+    escrito queda NO LISTO.
     """
     from app.services.glosa_ia_prompts import (
-        es_regimen_de_las_fuerzas,
+        es_regimen_del_plan_sin_su_texto,
         frase_que_afirma_lo_que_incluye_el_plan,
         regimen_propio,
     )
 
     regimen = regimen_propio(eps or "", texto_glosa or "")
-    if not es_regimen_de_las_fuerzas(regimen):
+    if not es_regimen_del_plan_sin_su_texto(regimen):
         return "", ""
     frase = frase_que_afirma_lo_que_incluye_el_plan(texto or "", texto_glosa or "")
     return (regimen, frase) if frase else ("", "")
@@ -13787,8 +13787,8 @@ def _avisos_de_descarte_de_la_reescritura(
     # queda la reescritura que dice qué incluye el plan de sanidad, si el escrito
     # anterior no lo decía. «metió», para que la batería lo cuente como los demás
     # descartes (`tools/probar_ia.py`, AVISOS_DEL_REINTENTO).
-    regimen, frase = _lo_que_incluye_el_plan_de_las_fuerzas(eps, texto_glosa, despues)
-    if frase and not _lo_que_incluye_el_plan_de_las_fuerzas(eps, texto_glosa, antes)[1]:
+    regimen, frase = _lo_que_incluye_el_plan_sin_su_texto(eps, texto_glosa, despues)
+    if frase and not _lo_que_incluye_el_plan_sin_su_texto(eps, texto_glosa, antes)[1]:
         avisos.append(
             "[AUTO-CRITICA] el refinamiento metió lo que incluye el plan de sanidad "
             f"({regimen}), cuyo texto no tiene el motor: se queda el escrito anterior"
@@ -16954,7 +16954,7 @@ class GlosaService:
                         # 14-10: «el escrito no afirma qué incluye el plan de la
                         # Policía mientras no tengamos su texto»). La misma prueba
                         # del freno del final; si la IA insiste, queda NO LISTO.
-                        _regimen_pf, _frase_pf = _lo_que_incluye_el_plan_de_las_fuerzas(
+                        _regimen_pf, _frase_pf = _lo_que_incluye_el_plan_sin_su_texto(
                             str(data.eps or ""), texto_base or "", _arg
                         )
                         if _frase_pf:
@@ -16968,7 +16968,8 @@ class GlosaService:
                                     ),
                                     "sugerencia": (
                                         "No afirmes qué incluye ese plan ni que el servicio "
-                                        "está incluido en él. Defiende con la norma del "
+                                        "está incluido en él, ni se lo atribuyas al Acuerdo "
+                                        "002/2001 ni a otra norma. Defiende con la norma del "
                                         "régimen, nombrada como marco y sin atribuirle "
                                         "contenido, y con que a la entidad le toca probar la "
                                         "exclusión con el texto del plan."
@@ -20997,11 +20998,12 @@ class GlosaService:
         # incluye el plan de la Policía mientras no tengamos su texto. Se defiende
         # con la norma del régimen y la carga de la entidad de probar la
         # exclusión.» Los tres escritos de N10 decían que el plan incluía la
-        # resonancia y salieron LISTOS. Vale también para el Dispensario: el plan
-        # es el mismo. No se reescribe nada: queda NO LISTO y se dice cuál frase.
+        # resonancia y salieron LISTOS. Solo la Policía: para el Dispensario, que
+        # tiene el mismo plan, Yesid no lo ha decidido (revisión en contra del
+        # 14-10, PP-4). No se reescribe nada: queda NO LISTO y se dice cuál frase.
         # La prueba es la misma del segundo intento y de la guarda de la autocrítica.
         try:
-            _reg_pf, _frase_pf = _lo_que_incluye_el_plan_de_las_fuerzas(
+            _reg_pf, _frase_pf = _lo_que_incluye_el_plan_sin_su_texto(
                 str(data.eps or ""), texto_base or "", _todo_el_escrito(dictamen)
             )
             if _frase_pf:

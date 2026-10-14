@@ -1781,7 +1781,7 @@ INCORPÓRALOS al argumento — eso es lo que hace única la respuesta.
 
 # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del 14-10). El argumento
 # central del módulo de cobertura, con nombre propio para poder cambiarlo en el
-# régimen de las Fuerzas Militares y de la Policía (`get_system_prompt`).
+# régimen de la Policía (`get_system_prompt`).
 _CO_ARGUMENTO_CENTRAL_DEL_PLAN = (
     "ARGUMENTO CENTRAL: El servicio está incluido en el Plan de Beneficios (Res. 2765/2025 "
     "para servicios de 2026; Res. 2718/2024 para los de 2025) o en el régimen especial "
@@ -1798,18 +1798,24 @@ _CO_ARGUMENTO_CENTRAL_DEL_PLAN = (
 # incluido… en el régimen especial aplicable»), y los tres escritos de N10 lo
 # hicieron: «EL PLAN DE SERVICIOS DE SANIDAD DE LA POLICIA NACIONAL INCLUYE ESE
 # PROCEDIMIENTO» (N10-1), «EL PROCEDIMIENTO ESTÁ INCLUIDO EN EL PLAN…» (N10-3).
-# El plan es el mismo para las Fuerzas Militares (el Dispensario): el Plan de
-# Servicios de Sanidad Militar y Policial, que aprueba el Consejo Superior de Salud
-# de las dos (Ley 352 de 1997, art. 7, y Acuerdo 002 de 2001), y del que el motor
-# tampoco tiene el texto. Por eso vale para los dos regímenes (falta que Yesid lo
-# confirme para el Dispensario).
-_CO_ARGUMENTO_CENTRAL_DE_LAS_FUERZAS = (
-    "ARGUMENTO CENTRAL (Fuerzas Militares y Policía Nacional): no tienes el texto del Plan "
-    "de Servicios de Sanidad Militar y Policial, así que no afirmes qué incluye ese plan ni "
-    "que el servicio está incluido en él. Se defiende con la norma del régimen, nombrada "
-    "como marco (Decreto 1795/2000 y Acuerdo 002/2001), y con la carga de la entidad de "
-    "probar la exclusión: es ella la que debe mostrar, con el texto del plan, que el "
-    "servicio está excluido."
+# Revisión en contra del 14-10:
+# - PP-4: solo la Policía, que es lo que decidió Yesid. El plan es el mismo para el
+#   Dispensario, pero para él no lo ha decidido (va en la pregunta del informe).
+# - PP-6: la carga de la entidad vale cuando la glosa dice que el servicio no está
+#   en el plan. En el accidente de tránsito (CO4601) la carga es de la IPS, y el
+#   mismo módulo lo dice más abajo: aquí se aclara para que no se contradigan.
+# - PP-3: la IA les atribuía el contenido del plan a las normas que nombra
+#   («EL ACUERDO 002/2001… CONFIRMA LA INCLUSIÓN DE RESONANCIAS MAGNÉTICAS», batería
+#   9c39ebc3, N10-1); se dice aquí también, al lado del marco.
+_CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA = (
+    "ARGUMENTO CENTRAL (Policía Nacional): no tienes el texto del Plan de Servicios de "
+    "Sanidad Militar y Policial, así que no afirmes qué incluye ese plan ni que el servicio "
+    "está incluido en él, ni se lo atribuyas a las normas del régimen. Cuando la glosa dice "
+    "que el servicio no está incluido o está excluido del plan, se defiende con la norma del "
+    "régimen, nombrada como marco (Decreto 1795/2000 y Acuerdo 002/2001), y con la carga de "
+    "la entidad de probar la exclusión: es ella la que debe mostrar, con el texto del plan, "
+    "que el servicio está excluido. En el accidente de tránsito (CO4601, topes SOAT/ADRES) "
+    "esa carga no aplica: manda la regla de ese código, más abajo."
 )
 
 SYSTEM_CO = (
@@ -2816,20 +2822,30 @@ def habla_del_regimen_de_salud(texto: str | None) -> bool:
 # Decisión de Yesid del 14-10: «Quitarlo y no afirmar — Se quita "(cobertura
 # integral)" y el escrito no afirma qué incluye el plan de la Policía mientras no
 # tengamos su texto. Se defiende con la norma del régimen y la carga de la entidad
-# de probar la exclusión.» El Plan de Servicios de Sanidad Militar y Policial es
-# uno solo para las dos fuerzas: vale también para el Dispensario (falta que Yesid
-# lo confirme). Los dos regímenes, con el nombre que les da `regimen_propio`.
-REGIMENES_DE_LAS_FUERZAS = frozenset(
+# de probar la exclusión.»
+# Revisión en contra del 14-10 (PP-4): la decisión es de la Policía. El plan es uno
+# solo para las dos fuerzas (el Plan de Servicios de Sanidad Militar y Policial),
+# pero para el Dispensario Yesid no lo ha decidido, y el freno dejaba NO LISTO dos
+# escritos reales suyos (B07-1 y B07-2 de la batería del 05-10). Queda solo la
+# Policía. Si Yesid lo confirma para el Dispensario, se agrega "DISPENSARIO" a
+# esta tupla y se le pone la orden («No tienes el texto de ese plan…») en
+# `contexto_contractual_enriquecido._regimen_especial_texto`.
+_CLAVES_DEL_PLAN_SIN_SU_TEXTO = ("POLICIA NACIONAL",)
+# Los regímenes, con el nombre que les da `regimen_propio`.
+REGIMENES_DEL_PLAN_SIN_SU_TEXTO = frozenset(
     REGIMEN_ESPECIAL[_clave].strip().splitlines()[0].split("—", 1)[-1].strip()
-    for _clave in ("POLICIA NACIONAL", "DISPENSARIO")
+    for _clave in _CLAVES_DEL_PLAN_SIN_SU_TEXTO
 )
 
 
-def es_regimen_de_las_fuerzas(regimen: str | None) -> bool:
-    """¿El régimen (el nombre que da `regimen_propio`, o su bloque entero) es el de
-    las Fuerzas Militares y la Policía Nacional?"""
+def es_regimen_del_plan_sin_su_texto(regimen: str | None) -> bool:
+    """¿El régimen (el nombre que da `regimen_propio`, o su bloque entero) es uno de
+    los que no afirman qué incluye el plan de sanidad? Hoy, solo la Policía."""
     renglones = (regimen or "").strip().splitlines()
-    return bool(renglones) and renglones[0].split("—", 1)[-1].strip() in REGIMENES_DE_LAS_FUERZAS
+    return (
+        bool(renglones)
+        and renglones[0].split("—", 1)[-1].strip() in REGIMENES_DEL_PLAN_SIN_SU_TEXTO
+    )
 
 
 # Las palabras del nombre del plan, entre «PLAN» y lo que se dice de él: «PLAN DE
@@ -2842,34 +2858,100 @@ _PALABRA_DEL_PLAN = (
     r"|SISTEMA|R[ÉE]GIMEN|ESPECIAL|EJ[ÉE]RCITO|ARMADA|A[ÉE]REA|DISPENSARIO|M[ÉE]DICO"
     r"|COMPLEMENTARIOS?)(?!\w)"
 )
-_NOMBRE_DEL_PLAN = rf"\bPLAN(?P<nombre>(?:\s+{_PALABRA_DEL_PLAN}){{0,12}})"
+# El plan, dicho como plan («PLAN DE SERVICIOS DE SANIDAD…»), por su sigla («PSSMP»)
+# o como la cobertura de la Policía («LA COBERTURA BÁSICA DE LA POLICÍA NACIONAL»).
+# Revisión en contra del 14-10 (PP-3 y PP-5): «LOS SERVICIOS DE DIAGNÓSTICO POR
+# IMAGEN ESTÁN INTEGRADOS EN LA COBERTURA BÁSICA DE LA POLICÍA NACIONAL» (batería
+# 9c39ebc3, N10-1) salía LISTO.
+_NOMBRE_DEL_PLAN = (
+    rf"(?:\bPLAN(?P<nombre>(?:\s+{_PALABRA_DEL_PLAN}){{0,12}})"
+    rf"|\bCOBERTURA(?:\s+(?:B[ÁA]SICA|INTEGRAL))?(?P<cobertura>(?:\s+{_PALABRA_DEL_PLAN}){{1,10}})"
+    r"|\bPSSMP\b)"
+)
 # El nombre dice que es el plan de las Fuerzas Militares y la Policía. Sin eso,
 # basta «PLAN DE SERVICIOS» o «PLAN DE SALUD», porque el freno solo corre con un
-# pagador de ese régimen. «PLAN» solo no: puede ser el plan de manejo.
-_ES_EL_PLAN_DE_LAS_FUERZAS = re.compile(
+# pagador de ese régimen. «PLAN» solo no: puede ser el plan de manejo. La
+# cobertura, solo con el nombre de la fuerza: «LA COBERTURA DE SALUD» no es el plan.
+_ES_DE_LAS_FUERZAS = re.compile(
     r"SANIDAD|POLIC|MILITAR|FUERZA|FF\.?\s?MM|SSMP|SSFFMM|CSSMP|SUBSISTEMA|ESPECIAL"
-    r"|EJ[ÉE]RCITO|ARMADA|DISPENSARIO|^\s+DE\s+(?:SERVICIOS|SALUD)\b",
+    r"|EJ[ÉE]RCITO|ARMADA|DISPENSARIO",
     re.IGNORECASE,
 )
-# «EL PLAN … INCLUYE / CUBRE / CONTEMPLA / COMPRENDE…» (N10-1). Entre el nombre y
-# el verbo cabe la negación, que se mira aparte, o el pronombre («LO INCLUYE»).
+# Lo que va entre el plan y el verbo, entre comas o entre paréntesis (PP-5): «EL
+# PLAN DE SERVICIOS DE SANIDAD, ADOPTADO POR EL ACUERDO 002 DE 2001, INCLUYE…».
+_INCISO = r"(?P<inciso>\s*\([^()]{1,100}\)|\s*,[^,;:.()]{1,100},)?"
+# «EL PLAN … INCLUYE / CUBRE / CONTEMPLA / COMPRENDE / CONTIENE…» (N10-1). Entre el
+# nombre y el verbo cabe la negación, que se mira aparte, o el pronombre («LO
+# INCLUYE»). «INCLUYE O EXCLUYE» no dice qué incluye.
 _EL_PLAN_INCLUYE = re.compile(
     _NOMBRE_DEL_PLAN
+    + _INCISO
     + r"(?P<entre>(?:\s+(?:NO|NI|YA|TAMBI[ÉE]N|S[ÍI]|EXPRESAMENTE|CLARAMENTE|LO|LA|LOS|LAS"
     r"|LE|LES)(?!\w)){0,3})\s+(?:INCLUYEN?|CUBREN?|CONTEMPLAN?|COMPRENDEN?|ABARCAN?"
-    r"|INCORPORAN?|AMPARAN?|GARANTIZAN?)(?!\w)",
+    r"|INCORPORAN?|AMPARAN?|GARANTIZAN?|CONTIENEN?)(?!\w)(?!\s+O\s+(?:NO\s+)?EXCLUYEN?\b)",
     re.IGNORECASE,
 )
 # «…ESTÁ INCLUIDO EN EL PLAN…» (N10-3), «…INTEGRADO EN EL PLAN…» (b1013 y b941),
-# «…COMPRENDIDO DENTRO (DEL) PLAN…», «…HACE PARTE DEL PLAN…».
+# «…COMPRENDIDO DENTRO (DEL) PLAN…», «…HACE PARTE DEL PLAN…». Revisión en contra
+# del 14-10 (PP-5): «…FIGURA EN EL PLAN…», «…DENTRO DE LA COBERTURA DEL PLAN…» y
+# «…INCLUIDO DENTRO DE LOS SERVICIOS DEL PLAN…».
 _INCLUIDO_EN_EL_PLAN = re.compile(
-    r"\b(?:(?:INCLUID|CUBIERT|CONTEMPLAD|COMPRENDID|ABARCAD|INCORPORAD|AMPARAD|INTEGRAD"
-    r"|GARANTIZAD)[OA]S?(?:\s+(?:EXPRESAMENTE|TAMBI[ÉE]N|PLENAMENTE))?"
+    r"(?P<participio>\b(?:INCLUID|CUBIERT|CONTEMPLAD|COMPRENDID|ABARCAD|INCORPORAD|AMPARAD"
+    r"|INTEGRAD|GARANTIZAD)[OA]S?(?:\s+(?:EXPRESAMENTE|TAMBI[ÉE]N|PLENAMENTE))?"
     r"\s+(?:EN\s+EL\s+MARCO\s+DEL?|EN|POR|BAJO|DENTRO(?:\s+DEL?)?)"
-    r"|(?:HACEN?|FORMAN?)\s+PARTE(?:\s+INTEGRAL)?\s+DEL?)"
-    r"(?:\s+(?:EL|LA|LOS|LAS))?(?:\s+(?:COBERTURA|CONTENIDO)\s+DEL?)?\s+" + _NOMBRE_DEL_PLAN,
+    r"|\b(?:HACEN?|FORMAN?)\s+PARTE(?:\s+INTEGRAL)?\s+DEL?"
+    r"|\bFIGURAN?\s+(?:EN|DENTRO\s+DEL?)"
+    r"|\bDENTRO\s+DE(?=\s+(?:LA\s+COBERTURA|LOS\s+SERVICIOS|LAS\s+PRESTACIONES"
+    r"|LOS\s+BENEFICIOS)\s+DEL?\s))"
+    r"(?:\s+(?:EL|LA|LOS|LAS))?(?:\s+(?:COBERTURA|CONTENIDO|SERVICIOS|PRESTACIONES"
+    r"|BENEFICIOS)\s+DEL?)?\s+" + _NOMBRE_DEL_PLAN,
     re.IGNORECASE,
 )
+# Revisión en contra del 14-10 (PP-3). El Acuerdo 002 de 2001 es del Consejo
+# Superior de Salud de las Fuerzas Militares y de la Policía, el que aprueba el plan
+# (Ley 352 de 1997, art. 7, literal d), y el motor no tiene su texto: decir que
+# «CONFIRMA LA INCLUSIÓN» de un servicio es decir qué incluye el plan de la Policía.
+# Así salían LISTOS: «EL ACUERDO 002/2001 DEL CONSEJO SUPERIOR DE SALUD CONFIRMA LA
+# INCLUSIÓN DE RESONANCIAS MAGNÉTICAS» y «EL ACUERDO 002/2001 REAFIRMA ESTA
+# INCLUSIÓN» (batería 9c39ebc3, N10-1); «EL ACUERDO 002 DE 2001 ESTABLECE
+# EXPRESAMENTE LA COBERTURA DE RESONANCIAS MAGNÉTICAS» (batería del 06-10, N10-2).
+# Nombrarlo como marco sigue libre: «EL ACUERDO 002 DE 2001 ESTABLECE EL PLAN…»,
+# «…LA COBERTURA DEL SUBSISTEMA» no dicen qué incluye. El Decreto 1795 de 2000 no
+# entra aquí: es la norma del régimen, no la del plan (va en la pregunta a Yesid).
+_EL_ACUERDO_INCLUYE = re.compile(
+    r"(?P<acuerdo>\bACUERDO\s+(?:N[°ºO]\.?\s*)?0{0,2}2(?!\d)"
+    r"(?:\s*(?:/|DE|DEL)\s*(?:\d{1,2}\s+DE\s+[A-ZÁÉÍÓÚ]+\s+DE\s+)?(?P<anio>\d{4}))?"
+    r"(?:\s+(?:DEL\s+)?(?:CONSEJO\s+SUPERIOR\s+DE\s+SALUD(?:\s+" + _PALABRA_DEL_PLAN + r")*"
+    r"|CSSMP|CSSFFMM))?)"
+    + _INCISO
+    + r"(?P<entre>(?:\s+(?:NO|NI|YA|TAMBI[ÉE]N|S[ÍI]|EXPRESAMENTE|CLARAMENTE|LO|LA|LOS|LAS"
+    r"|LE|LES)(?!\w)){0,3})\s+(?:(?:INCLUYEN?|CUBREN?|CONTEMPLAN?|COMPRENDEN?|CONTIENEN?"
+    r"|ABARCAN?|INCORPORAN?)(?!\w)(?!\s+O\s+(?:NO\s+)?EXCLUYEN?\b)"
+    r"|(?:ESTABLECEN?|CONFIRMAN?|REAFIRMAN?|RECONOCEN?|CONSAGRAN?|DISPONEN?|PREV[ÉE]N?"
+    r"|ORDENAN?|GARANTIZAN?)(?:\s+(?:EXPRESAMENTE|CLARAMENTE|TAMBI[ÉE]N|PLENAMENTE))?"
+    r"\s+(?:LA|ESTA|DICHA|SU|TAL|ESA)\s+(?:INCLUSI[ÓO]N|COBERTURA(?!\s+(?:DEL?\s+)?"
+    r"(?:EL\s+|LA\s+|LOS\s+|LAS\s+)?(?:PLAN|SUBSISTEMA|SISTEMA|R[ÉE]GIMEN|AFILIAD|USUARI"
+    r"|BENEFICIARI|UNIFORMAD|POBLACI|PERSONAL)))(?!\w))",
+    re.IGNORECASE,
+)
+
+
+def _es_el_plan(m: re.Match) -> bool:
+    """¿Lo que marcó `m` habla del plan de sanidad de las Fuerzas Militares y la
+    Policía (por su nombre, su sigla, su cobertura o el Acuerdo 002 de 2001)?"""
+    g = m.groupdict()
+    if g.get("acuerdo"):
+        return g.get("anio") in (None, "2001")
+    if g.get("nombre") is not None:
+        return bool(
+            _ES_DE_LAS_FUERZAS.search(g["nombre"])
+            or re.match(r"\s+DE\s+(?:SERVICIOS|SALUD)\b", g["nombre"], re.IGNORECASE)
+        )
+    if g.get("cobertura") is not None:
+        return bool(_ES_DE_LAS_FUERZAS.search(g["cobertura"]))
+    return True  # «PSSMP»
+
+
 # Lo que dice el pagador y no el hospital: «LA POLICÍA NACIONAL SOSTIENE QUE…»,
 # «LA ENTIDAD RECONOCE QUE…». Se suma a lo que ya sabe reconocer el freno de los
 # soportes (`few_shot_gold._RE_LO_DICE_LA_ENTIDAD`).
@@ -2878,15 +2960,29 @@ _LO_DICE_EL_PAGADOR = re.compile(
     r"|AUDITOR[ÍI]A)\b(?:\s+[^\s,;:.]+){0,3}?\s+(?:SOSTIENE|AFIRMA|ALEGA|SE[ÑN]ALA|ARGUMENTA"
     r"|MANIFIESTA|INDICA|CONSIDERA|ADUCE|PLANTEA|RECONOCE|ADMITE|ACEPTA|AFIRM[ÓO]|ALEG[ÓO]"
     r"|SE[ÑN]AL[ÓO]|RECONOCI[ÓO]|ADMITI[ÓO])\b"
-    r"|\bSEG[ÚU]N\s+(?:LA|EL)\s+(?:POLIC[ÍI]A|DISPENSARIO|PAGADOR|DIRECCI[ÓO]N)\b",
+    r"|\bSEG[ÚU]N\s+(?:LA|EL)\s+(?:POLIC[ÍI]A|DISPENSARIO|PAGADOR|DIRECCI[ÓO]N)\b"
+    r"|\bA\s+JUICIO\s+DE\s+LA\s+(?:ENTIDAD|POLIC[ÍI]A|AUDITOR[ÍI]A)\b",
     re.IGNORECASE,
 )
 _PALABRAS_QUE_NIEGAN = frozenset({"NO", "NI", "SIN", "NUNCA", "TAMPOCO", "JAMAS"})
 _CONECTORES_DEL_FINAL = frozenset({"DE", "DEL", "LA", "LAS", "LOS", "EL", "Y", "E"})
+# Revisión en contra del 14-10 (PP-5). Lo que lleva «NO» o «SIN» y no niega lo que
+# sigue: «SIN DUDA ESTÁ INCLUIDO…», «SIN EMBARGO ESTÁ INCLUIDO…», «NO HAY DUDA…»,
+# «NO SOLO ES PERTINENTE…», «NO OBSTANTE ESTÁ INCLUIDO…».
+_NO_NIEGA = re.compile(
+    r"\bSIN\s+(?:NINGUNA\s+|LUGAR\s+A\s+)?DUDAS?(?:\s+ALGUNA)?\b|\bSIN\s+EMBARGO\b"
+    r"|\bSIN\s+DISCUSI[ÓO]N\b|\bNO\s+(?:HAY|CABE|QUEDA|EXISTE)\s+(?:NINGUNA\s+)?DUDA\b"
+    r"|\bNO\s+S[ÓO]LO\b|\bNO\s+OBSTANTE\b",
+    re.IGNORECASE,
+)
 
 
 def _palabras(texto: str) -> list[str]:
     return re.findall(r"\w+", _sin_tildes(texto or "").upper())
+
+
+def _palabras_que_niegan(texto: str) -> set[str]:
+    return _PALABRAS_QUE_NIEGAN.intersection(_palabras(_NO_NIEGA.sub(" ", texto or "")))
 
 
 def _lo_repite_de_la_glosa(fragmento: str, glosa: str) -> bool:
@@ -2908,22 +3004,220 @@ def _lo_repite_de_la_glosa(fragmento: str, glosa: str) -> bool:
     )
 
 
+# ── Revisión en contra del 14-10 (PP-5): la condición y el «SI» sin tilde ──
+# «SI» es condición («SI EL SERVICIO ESTÁ INCLUIDO…») o pregunta («VERIFICARÁ SI ESTÁ
+# INCLUIDO…»). «SI BIEN» es concesión, y lo que sigue sí se afirma. El «SI» sin tilde
+# que va después del sujeto y pegado al verbo es el «SÍ» que afirma: «EL SERVICIO SI
+# ESTA INCLUIDO EN EL PLAN…».
+_ANTES_DEL_SI_QUE_PREGUNTA = frozenset(
+    {"Y", "E", "O", "U", "NI", "PERO", "AUN", "SOLO", "SOLAMENTE", "INCLUSO", "QUE"}
+    | {"SOBRE", "DE", "PORQUE", "PUES", "ENTONCES", "ASI", "MAS", "COMO", "VER", "SABER"}
+)
+_VERBO_QUE_PREGUNTA = re.compile(
+    r"^(?:VERIFIC|SABE|SABR|DETERMIN|ESTABLEC|DESCONOC|IGNOR|PREGUNT|CONSTAT|EVALU|REVIS"
+    r"|VALID|DEFIN|ANALIZ|CONSULT|ACLAR|PRECIS|INDIC|DUD|IMPORT|DEPEND|DECID|COMPROB"
+    r"|AVERIGU|EXAMIN|CONFIRM|SENAL|DIG|DIC|DIJ|MOSTR|EXPLIC|PRONUNCI|ESPECIFIC|IDENTIFIC"
+    r"|CUESTION|DISCUT|MIRA|CHEQUE|AUDIT|CONOC|SEPA|INFORM|ADVIRT|ADVIERT|ADVERT|DEMOSTR"
+    r"|DEMUESTR|ACREDIT|PROBAR)"
+)
+_VERBO_DESPUES_DEL_SI = frozenset(
+    {"ESTA", "ESTAN", "SE", "HACE", "HACEN", "FORMA", "FORMAN", "ES", "SON", "QUEDA"}
+    | {"QUEDAN", "RESULTA", "RESULTAN", "FIGURA", "FIGURAN", "LO", "LA", "LOS", "LAS"}
+    | {"LE", "INCLUYE", "INCLUYEN", "CUBRE", "CUBREN", "CONTEMPLA", "COMPRENDE", "CONTIENE"}
+)
+
+
+def _hay_condicion(oracion: str) -> bool:
+    """¿En las últimas ocho palabras de `oracion` hay una condición o una pregunta
+    («SI…», «EN CASO DE QUE…») de la que depende lo que sigue?"""
+    if re.search(r"\bEN\s+CASO\s+DE\s+QUE\b", " ".join(oracion.split()[-8:]), re.I):
+        return True
+    fichas = re.findall(r"[^\W\d_]+|\d+|,", (oracion or "").upper())
+    n_palabras = 0
+    for i in range(len(fichas) - 1, -1, -1):
+        if fichas[i] == ",":
+            continue
+        n_palabras += 1
+        if n_palabras > 8:
+            break
+        if fichas[i] != "SI":  # «SÍ», con tilde, es afirmar
+            continue
+        siguiente = _sin_tildes(fichas[i + 1]) if i + 1 < len(fichas) else ""
+        if siguiente == "BIEN":
+            continue
+        anterior = _sin_tildes(fichas[i - 1]) if i > 0 else ""
+        if (
+            siguiente in _VERBO_DESPUES_DEL_SI
+            and anterior not in ("", ",")
+            and anterior not in _ANTES_DEL_SI_QUE_PREGUNTA
+            and not _VERBO_QUE_PREGUNTA.match(anterior)
+        ):
+            continue  # «EL SERVICIO SI ESTA INCLUIDO»: afirma
+        return True
+    return False
+
+
+# ── Revisión en contra del 14-10 (PP-1): la carga de la prueba y el «no afirma» ──
+# Lo que el escrito dice que alguien tendría que probar, o lo que dice que el
+# hospital no afirma, no es el hospital afirmando qué incluye el plan: «NO LE
+# CORRESPONDE AL HOSPITAL DEMOSTRAR QUE EL ESTUDIO ESTÁ INCLUIDO EN EL PLAN…», «LA
+# ENTIDAD PRETENDE TRASLADAR AL HOSPITAL LA CARGA DE PROBAR QUE…», «SIN AFIRMAR QUE
+# EL ESTUDIO ESTÉ INCLUIDO…», «EL HOSPITAL NO PUEDE AFIRMAR QUE…». Es la defensa
+# que pidió Yesid, y la que empuja el segundo intento («no afirmes qué incluye ese
+# plan»); el freno la dejaba NO LISTO. Siempre en la misma cláusula: el «QUE» del
+# que depende la frase, y el verbo pegado a ese «QUE».
+_VERBO_DE_AFIRMAR = re.compile(
+    r"^(?:AFIRM\w*|SOSTEN\w*|SOSTIEN\w*|ASEGUR\w*|MANIFEST\w*|ARGUMENT\w*|DECIR|DICE|DICEN"
+    r"|DIJO|DECLAR\w*|SENAL\w*|ALEG\w*|ADUC\w*|ADUJ\w*|PLANTE\w*)$"
+)
+# El infinitivo y el subjuntivo: «DEMOSTRAR QUE», «EXIGE QUE EL HOSPITAL DEMUESTRE QUE».
+_VERBO_DE_PROBAR = re.compile(
+    r"^(?:(?:PROBAR|DEMOSTRAR|ACREDITAR|JUSTIFICAR)(?:LO|LA|LOS|LAS)?|DEMUESTREN?|PRUEBEN?"
+    r"|ACREDITEN?|JUSTIFIQUEN?)$"
+)
+_VERBO_DE_PROBAR_CONJUGADO = re.compile(
+    r"^(?:DEMUESTR\w*|DEMOSTR\w+|PRUEB[AE]N?|PROBO|PROBAD[OA]S?|PROBARON|ACREDIT\w+"
+    r"|JUSTIFIC\w+)$"
+)
+# A quién le toca probar: «LA CARGA DE PROBAR QUE», «LE CORRESPONDE DEMOSTRAR QUE»,
+# «DEBE ACREDITAR QUE», «EXIGE AL HOSPITAL DEMOSTRAR QUE», «OBLIGADO A DEMOSTRAR QUE».
+_PALABRA_DE_LA_CARGA = re.compile(
+    r"^(?:CARGA|ONUS|TOCA|TOCARIA|INCUMBE|COMPETE|RECAE|DEBER|PEDIR|CORRESPOND\w*|DEBEN?"
+    r"|DEBER[AI]\w*|DEBIO|DEBIERON|DEBIERAN?|EXIG\w*|OBLIG\w*|PRETEND\w*|TRASLAD\w*|PIDE\w*|SOLICIT\w*"
+    r"|REQUIER\w*|REQUIR\w*)$"
+)
+# Donde empieza otra cláusula: «PERO», «PORQUE», «Y EL…», «DADO QUE»…
+_CORTA_LA_CLAUSULA = frozenset(
+    {"PERO", "SINO", "PORQUE", "PUES", "AUNQUE", "ADEMAS", "EMBARGO", "OBSTANTE", "EMPERO"}
+    | {"CONSECUENCIA", "TANTO", "CUAL", "MIENTRAS", "CUANDO"}
+)
+_ABRE_OTRA_CLAUSULA_TRAS_Y = frozenset(
+    {"EL", "LA", "LOS", "LAS", "ESTE", "ESTA", "ESE", "ESA", "ESOS", "ESAS", "SU", "SUS"}
+    | {"NO", "NI", "POR", "ASI", "ADEMAS", "EN", "LO", "ELLO", "AL", "SE"}
+)
+_ANTES_DE_QUE_QUE_CORTA = frozenset({"DADO", "YA", "PUESTO", "VEZ", "ASI", "MODO", "LO"})
+
+
+def _corta(fichas: list[str], i: int) -> bool:
+    """¿En la ficha `i` empieza otra cláusula?"""
+    f = fichas[i]
+    if f in _CORTA_LA_CLAUSULA:
+        return True
+    siguiente = fichas[i + 1] if i + 1 < len(fichas) else ""
+    if f in ("Y", "E") and siguiente in _ABRE_OTRA_CLAUSULA_TRAS_Y:
+        return True
+    return f == "QUE" and i > 0 and fichas[i - 1] in _ANTES_DE_QUE_QUE_CORTA
+
+
+def _lo_pone_como_carga_o_no_lo_afirma(oracion: str) -> bool:
+    """¿Lo que viene después de `oracion` depende de un «… QUE» que no lo afirma?
+
+    Cuenta: un verbo de afirmar o de probar negado («NO AFIRMA QUE», «SIN AFIRMAR
+    QUE», «NO LE CORRESPONDE … DEMOSTRAR QUE»), el infinitivo de probar con la carga
+    («LA CARGA DE PROBAR QUE», «LE CORRESPONDE DEMOSTRAR QUE», «EXIGE … DEMOSTRAR
+    QUE») y el que afirma sin ser nadie («QUIEN AFIRMA QUE»). No cuenta «LA
+    AUTORIZACIÓN DEMUESTRA QUE…» ni «EL HOSPITAL PUEDE DEMOSTRAR QUE…»: ahí el
+    hospital sí lo afirma."""
+    fichas = re.findall(r"\w+|,", _sin_tildes(_NO_NIEGA.sub(" ", oracion or "")).upper())
+    for q in range(len(fichas) - 1, -1, -1):
+        if fichas[q] != "QUE":
+            continue
+        cola = fichas[q + 1 :]
+        if sum(f != "," for f in cola) > 25 or any(
+            _corta(fichas, k) for k in range(q + 1, len(fichas))
+        ):
+            return False
+        if q > 0 and fichas[q - 1] in _ANTES_DE_QUE_QUE_CORTA:
+            return False
+        # El verbo pegado al «QUE», con hasta tres palabras en medio y sin coma
+        # («PROBAR QUE», «DEMOSTRAR ANTE LA ENTIDAD QUE»).
+        verbo = -1
+        for v in range(q - 1, max(-1, q - 5), -1):
+            if fichas[v] == ",":
+                break
+            if (
+                _VERBO_DE_AFIRMAR.match(fichas[v])
+                or _VERBO_DE_PROBAR.match(fichas[v])
+                or _VERBO_DE_PROBAR_CONJUGADO.match(fichas[v])
+            ):
+                verbo = v
+                break
+        if verbo < 0:
+            continue  # un «QUE» relativo («EL ESTUDIO, QUE FUE AUTORIZADO, …»)
+        # Lo que va antes del verbo, en su cláusula: hasta diez palabras.
+        antes: list[str] = []
+        for k in range(verbo - 1, -1, -1):
+            if _corta(fichas, k) or len(antes) >= 10:
+                break
+            if fichas[k] != ",":
+                antes.insert(0, fichas[k])
+        # La negación del verbo conjugado va pegada («NO AFIRMA», «NO HA DEMOSTRADO»,
+        # «NI PUEDE AFIRMAR»); la del infinitivo puede ir más lejos («NO LE
+        # CORRESPONDE AL HOSPITAL DEMOSTRAR»).
+        negado_cerca = bool(_PALABRAS_QUE_NIEGAN.intersection(antes[-4:]))
+        negado = bool(_PALABRAS_QUE_NIEGAN.intersection(antes))
+        v = fichas[verbo]
+        if _VERBO_DE_PROBAR.match(v):
+            hay_carga = any(_PALABRA_DE_LA_CARGA.match(p) for p in antes) or any(
+                a in ("TIENE", "TIENEN", "TENDRIA", "TENDRA", "HA", "HAN") and b in ("QUE", "DE")
+                for a, b in zip(antes, antes[1:])
+            )
+            return negado or hay_carga
+        if _VERBO_DE_AFIRMAR.match(v):
+            sujeto = [p for p in antes if p != "SE"][-1:]
+            return negado_cerca or sujeto in (["QUIEN"], ["QUIENES"])
+        return negado_cerca
+    return False
+
+
+# El subjuntivo después de un verbo negado tampoco afirma (PP-1): «EL HOSPITAL NO
+# AFIRMA QUE EL ESTUDIO ESTÉ INCLUIDO…», «NO SE HA PROBADO QUE ESTÉ CUBIERTO…».
+_SUBJUNTIVO_AL_FINAL = re.compile(
+    r"\b(?:EST[ÉE]N?|ESTUVIER(?:A|AN|E|EN)|ESTUVIESEN?|ENCUENTREN?|ENCONTRAR[AE]N?"
+    r"|ENCONTRASEN?|RESULTEN?|QUEDEN?|SEAN?|FUERAN?)\s*$",
+    re.IGNORECASE,
+)
+
+
 def _no_lo_afirma_el_hospital(texto: str, m: re.Match, glosa: str) -> bool:
-    """¿Lo que marcó `m` es negación, condición, lo que dice el pagador o lo que
-    repite la glosa, y no el hospital afirmando qué incluye el plan?"""
+    """¿Lo que marcó `m` es negación, condición, carga de la prueba, lo que dice el
+    pagador o lo que repite la glosa, y no el hospital afirmando qué incluye el plan?"""
     from app.services.few_shot_gold import _RE_LO_DICE_LA_ENTIDAD, _RE_VUELVE_EL_HOSPITAL
 
     oracion = re.split(r"[.;:](?=\s)", texto[: m.start()])[-1]
     # La negación pegada, en el mismo inciso: «NO ESTÁ INCLUIDO», «NO SE ENCUENTRA
-    # INCLUIDO», «EL PLAN NO LO INCLUYE».
-    if _PALABRAS_QUE_NIEGAN.intersection(_palabras(oracion.split(",")[-1])[-4:]):
+    # INCLUIDO», «EL PLAN NO LO INCLUYE». «SIN DUDA» no niega (PP-5).
+    if _PALABRAS_QUE_NIEGAN.intersection(
+        _palabras(_NO_NIEGA.sub(" ", oracion.split(",")[-1]))[-4:]
+    ):
         return True
-    if "entre" in m.groupdict() and _PALABRAS_QUE_NIEGAN.intersection(_palabras(m["entre"])):
+    if m.groupdict().get("entre") and _palabras_que_niegan(m["entre"]):
+        return True
+    # Lo que dice el pagador, dicho entre comas: «EL PLAN DE SANIDAD, SEGÚN LA
+    # POLICÍA, INCLUYE SOLO LA CONSULTA».
+    inciso = m.groupdict().get("inciso") or ""
+    if inciso and (_RE_LO_DICE_LA_ENTIDAD.search(inciso) or _LO_DICE_EL_PAGADOR.search(inciso)):
         return True
     # La condición: «EL HOSPITAL VERIFICARÁ SI EL SERVICIO ESTÁ INCLUIDO…» («SÍ», con
-    # tilde, es afirmar).
-    if re.search(r"\bSI\b|\bEN\s+CASO\s+DE\s+QUE\b", " ".join(oracion.split()[-8:]), re.I):
+    # tilde, es afirmar; «SI BIEN», también).
+    if _hay_condicion(oracion):
         return True
+    # La carga de la prueba y lo que el hospital dice que no afirma (PP-1).
+    if _lo_pone_como_carga_o_no_lo_afirma(oracion):
+        return True
+    if m.groupdict().get("participio") and _SUBJUNTIVO_AL_FINAL.search(oracion):
+        sub = _SUBJUNTIVO_AL_FINAL.search(oracion)
+        fichas = re.findall(
+            r"\w+|,", _sin_tildes(_NO_NIEGA.sub(" ", oracion[: sub.start()])).upper()
+        )
+        antes: list[str] = []
+        for k in range(len(fichas) - 1, -1, -1):
+            if _corta(fichas, k) or len(antes) >= 12:
+                break
+            if fichas[k] != ",":
+                antes.append(fichas[k])
+        if _PALABRAS_QUE_NIEGAN.intersection(antes):
+            return True
     tramo = oracion
     for v in _RE_VUELVE_EL_HOSPITAL.finditer(oracion):
         tramo = oracion[v.end() :]
@@ -2936,18 +3230,23 @@ def frase_que_afirma_lo_que_incluye_el_plan(texto: str | None, texto_glosa: str 
     """La oración de `texto` que afirma qué incluye el plan de servicios de sanidad
     de las Fuerzas Militares y la Policía, o "" (14-10-2026, N10-A).
 
-    No cuentan la negación («NO ESTÁ INCLUIDO EN EL PLAN…»), la condición, lo que
-    dice el pagador ni lo que el escrito repite de la glosa. No mira quién es el
-    pagador: eso lo decide quien la llama. Si lo que afirma queda lejos del comienzo
-    de la oración, la frase empieza un poco antes de eso: el segundo intento y el
-    aviso muestran 260 letras (en N10-1 la afirmación iba después de la letra 200)."""
+    No cuentan la negación («NO ESTÁ INCLUIDO EN EL PLAN…»), la condición, la carga
+    de la prueba («NO LE CORRESPONDE AL HOSPITAL DEMOSTRAR QUE…»), lo que dice el
+    pagador ni lo que el escrito repite de la glosa. No mira quién es el pagador: eso
+    lo decide quien la llama. Si lo que afirma queda lejos del comienzo de la
+    oración, la frase empieza un poco antes de eso: el segundo intento y el aviso
+    muestran 260 letras (en N10-1 la afirmación iba después de la letra 200)."""
     texto = texto or ""
     hallazgos = sorted(
-        [*_EL_PLAN_INCLUYE.finditer(texto), *_INCLUIDO_EN_EL_PLAN.finditer(texto)],
+        [
+            *_EL_PLAN_INCLUYE.finditer(texto),
+            *_INCLUIDO_EN_EL_PLAN.finditer(texto),
+            *_EL_ACUERDO_INCLUYE.finditer(texto),
+        ],
         key=lambda m: m.start(),
     )
     for m in hallazgos:
-        if not _ES_EL_PLAN_DE_LAS_FUERZAS.search(m["nombre"] or ""):
+        if not _es_el_plan(m):
             continue
         if _no_lo_afirma_el_hospital(texto, m, texto_glosa or ""):
             continue
@@ -3329,11 +3628,11 @@ CALCULADORA TARIFARIA OBLIGATORIA:
 
     bloque_regimen = _detectar_regimen_especial(eps, contrato.get("tipo", ""))
     # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del 14-10): en el
-    # régimen de las Fuerzas Militares y de la Policía, la cobertura no se defiende
-    # diciendo que el plan incluye el servicio, porque el motor no tiene su texto.
+    # régimen de la Policía, la cobertura no se defiende diciendo que el plan
+    # incluye el servicio, porque el motor no tiene su texto.
     # Sigue siendo texto estático por régimen: no rompe la caché.
-    if prefijo.upper() == "CO" and es_regimen_de_las_fuerzas(bloque_regimen):
-        base = base.replace(_CO_ARGUMENTO_CENTRAL_DEL_PLAN, _CO_ARGUMENTO_CENTRAL_DE_LAS_FUERZAS)
+    if prefijo.upper() == "CO" and es_regimen_del_plan_sin_su_texto(bloque_regimen):
+        base = base.replace(_CO_ARGUMENTO_CENTRAL_DEL_PLAN, _CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA)
     if bloque_regimen:
         bloque_regimen = (
             "\n══════════════════════════════════════════════\n"

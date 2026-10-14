@@ -20,20 +20,41 @@ marco.)
 
 Lo que se hace, sin red nueva:
 
-1. Con un dato: el bloque de régimen ya no dice «(cobertura integral)», y dice
-   que la IA no tiene el texto del plan. En una glosa de cobertura de la Policía
-   o de las Fuerzas Militares, el argumento central es la norma del régimen y la
+1. Con un dato: el bloque de régimen ya no dice «(cobertura integral)», y a la
+   Policía le dice que la IA no tiene el texto del plan. En una glosa de
+   cobertura de la Policía, el argumento central es la norma del régimen y la
    carga de la entidad de probar la exclusión, no que el plan incluye el
-   servicio. El plan es uno solo para las dos fuerzas (el Plan de Servicios de
-   Sanidad Militar y Policial): vale también para el Dispensario, y falta que
-   Yesid lo confirme.
+   servicio.
 2. Para hacerlo cumplir, el mecanismo de siempre: si el escrito dice que el plan
    incluye, cubre, contempla o comprende el servicio (o que el servicio está
    incluido, integrado o comprendido en él), hay un segundo intento; si la IA
    insiste, queda NO LISTO. No cuentan la negación, lo que dice la entidad, lo
    que el escrito repite de la glosa ni la condición.
 
-Textos de la batería: inventados, sin pacientes.
+Revisión en contra del mismo 14-10 (PP-1 a PP-6), lo que se corrigió:
+
+- PP-1: la defensa que pidió Yesid quedaba NO LISTO cuando la IA la escribía con
+  la palabra INCLUIDO: «NO LE CORRESPONDE AL HOSPITAL DEMOSTRAR QUE EL ESTUDIO
+  ESTÁ INCLUIDO…», «SIN AFIRMAR QUE EL ESTUDIO ESTÉ INCLUIDO…». La carga de la
+  prueba y el «no afirma» ya no cuentan como afirmar.
+- PP-2: la orden a la IA («no tienes su texto; no afirmes…») salía en la hoja
+  FUNDAMENTO JURÍDICO del Excel radicable, que va a la entidad. El renglón del
+  plan queda solo con su nombre y la orden va en otro.
+- PP-3: «EL ACUERDO 002/2001… CONFIRMA LA INCLUSIÓN DE RESONANCIAS MAGNÉTICAS» y
+  «…INTEGRADOS EN LA COBERTURA BÁSICA DE LA POLICÍA NACIONAL» (batería 9c39ebc3,
+  N10-1) salían LISTOS. El Acuerdo 002 de 2001 es del consejo que aprueba el
+  plan, y el motor no tiene su texto.
+- PP-4: el freno y el argumento central se habían extendido al Dispensario, que
+  Yesid no decidió, y dejaban NO LISTO dos escritos reales suyos (B07-1 y B07-2,
+  05-10). Queda solo la Policía, hasta que Yesid lo confirme.
+- PP-5: formas comunes que se escapaban: «SI BIEN», el inciso entre comas o el
+  paréntesis, «FIGURA EN», «CONTIENE», «DENTRO DE LA COBERTURA DEL PLAN»,
+  «SIN DUDA ESTÁ INCLUIDO», el «SI» sin tilde.
+- PP-6: el argumento central de la carga de la entidad no vale en el accidente
+  de tránsito (CO4601), donde la carga es de la IPS.
+
+Textos de la batería: inventados o copiados de los escritos de la IA, sin
+pacientes.
 """
 
 from __future__ import annotations
@@ -73,31 +94,166 @@ CON_LA_CARGA = (
     "PAGADOR ES EL DEL DECRETO 1795 DE 2000 Y EL ACUERDO 002 DE 2001. POR LO EXPUESTO, SE "
     "SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
 )
+# PP-1: la misma defensa, con la palabra INCLUIDO. Es lo natural después del
+# segundo intento, que le dice a la IA «No afirmes qué incluye ese plan ni que el
+# servicio está incluido en él».
+CON_LA_CARGA_E_INCLUIDO = (
+    "ESE HUS NO ACEPTA LA GLOSA CO0801 POR CONCEPTO DE APOYO DIAGNÓSTICO, INTERPUESTA POR LA "
+    "POLICÍA NACIONAL, RESPECTO DEL ESTUDIO DE RESONANCIA MAGNÉTICA DE CEREBRO CON CUPS 883101, "
+    "POR VALOR OBJETADO DE $ 640.000. NO LE CORRESPONDE AL HOSPITAL DEMOSTRAR QUE EL ESTUDIO "
+    "ESTÁ INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD DE LA POLICÍA NACIONAL; ES LA ENTIDAD LA "
+    "QUE DEBE PROBAR LA EXCLUSIÓN CON EL TEXTO DEL PLAN. EL RÉGIMEN DEL PAGADOR ES EL DEL "
+    "DECRETO 1795 DE 2000 Y EL ACUERDO 002 DE 2001. POR LO EXPUESTO, SE SOLICITA EL "
+    "LEVANTAMIENTO DE LA GLOSA."
+)
+SIN_AFIRMAR = (
+    "ESE HUS NO ACEPTA LA GLOSA CO0801 POR CONCEPTO DE APOYO DIAGNÓSTICO, INTERPUESTA POR LA "
+    "POLICÍA NACIONAL, RESPECTO DEL ESTUDIO DE RESONANCIA MAGNÉTICA DE CEREBRO CON CUPS 883101, "
+    "POR VALOR OBJETADO DE $ 640.000. EL HOSPITAL NO AFIRMA QUE EL ESTUDIO ESTÉ INCLUIDO EN EL "
+    "PLAN DE SERVICIOS DE SANIDAD DE LA POLICÍA NACIONAL, PORQUE NO TIENE SU TEXTO; SIN AFIRMAR "
+    "QUE ESTÉ INCLUIDO, SEÑALA QUE LA ENTIDAD NO HA MOSTRADO LA DISPOSICIÓN DEL PLAN QUE LO "
+    "EXCLUYE. POR LO EXPUESTO, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+)
+# PP-3: batería 9c39ebc3, N10-1, tal cual lo escribió la IA (salía LISTO): el
+# Acuerdo 002 de 2001, que adopta el plan, «CONFIRMA LA INCLUSIÓN».
+B1013_N10_1 = (
+    "ESE HUS NO ACEPTA LA GLOSA CO0801 POR CONCEPTO DE APOYO DIAGNÓSTICO NO INCLUIDO EN LA "
+    "COBERTURA, INTERPUESTA POR LA POLICIA NACIONAL, RESPECTO DEL ESTUDIO DE RESONANCIA "
+    "MAGNÉTICA DE CEREBRO FACTURADO CON CUPS 883101, VALOR OBJETADO DE $ 640.000, FACTURADO A "
+    "$ 640.000. LA AFIRMACIÓN DE LA AUDITORÍA DE QUE EL ESTUDIO NO ESTÁ INCLUIDO EN EL PLAN DE "
+    "SERVICIOS DE SANIDAD DE LA POLICÍA NACIONAL NO SE AJUSTA A LA NORMATIVA VIGENTE, PORQUE "
+    "(I) EL DECRETO 1795/2000 ESTABLECE QUE LA COBERTURA DE LOS UNIFORMADOS INCLUYE LOS "
+    "ESTUDIOS DE DIAGNÓSTICO POR IMAGEN NECESARIOS; (II) EL ACUERDO 002/2001 DEL CONSEJO "
+    "SUPERIOR DE SALUD CONFIRMA LA INCLUSIÓN DE RESONANCIAS MAGNÉTICAS; (III) LA LEY "
+    "1751/2015, ARTÍCULO 2, RECONOCE EL DERECHO A SERVICIOS DE SALUD OPORTUNOS Y DE CALIDAD. "
+    "EN APLICACIÓN DEL DECRETO 1795/2000, LOS SERVICIOS DE DIAGNÓSTICO POR IMAGEN ESTÁN "
+    "INTEGRADOS EN LA COBERTURA BÁSICA DE LA POLICÍA NACIONAL. EL ACUERDO 002/2001 REAFIRMA "
+    "ESTA INCLUSIÓN. POR LO EXPUESTO Y CON BASE EN EL DECRETO 1795/2000, EL ACUERDO 002/2001 Y "
+    "EL ARTÍCULO 2 DE LA LEY 1751 DE 2015, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+)
+# PP-4: batería del 05-10, B07-2 (Dispensario, CO0301), con lo que el freno
+# marcaba: salía LISTO y con el freno extendido al Dispensario quedaba NO LISTO.
+B07_2 = (
+    "ESE HUS NO ACEPTA LA GLOSA CO0301 POR CONCEPTO DE COBERTURA, INTERPUESTA POR EL "
+    "DISPENSARIO MÉDICO, RESPECTO DE LA ECOGRAFÍA DE TEJIDOS BLANDOS POR VALOR OBJETADO DE "
+    "$ 86.200. LA AFIRMACIÓN DE LA AUDITORÍA DE QUE EL SERVICIO NO ESTÁ CUBIERTO NO SE AJUSTA "
+    "A LA REALIDAD, EN PRIMER LUGAR, PORQUE EL PLAN DE SANIDAD MILITAR INCLUYE EXPRESAMENTE "
+    "LAS ECOGRAFÍAS DE TEJIDOS BLANDOS. POR LO EXPUESTO, SE SOLICITA EL LEVANTAMIENTO DE LA "
+    "GLOSA."
+)
 MARCA = "AFIRMA QUÉ INCLUYE EL PLAN DE SANIDAD SIN TENER SU TEXTO"
 MOTIVO = "Afirma qué incluye el plan de sanidad militar y policial, cuyo texto no tiene el motor"
 MARCA_AUTOCRITICA = "El dictamen que generaste tiene un score de calidad"
 
 
 # ── 1. El dato: lo que recibe la IA ───────────────────────────────────────
-@pytest.mark.parametrize("eps", ["POLICIA NACIONAL", "DISPENSARIO MEDICO"])
-def test_el_bloque_del_regimen_ya_no_dice_cobertura_integral(eps):
+_LA_ORDEN = (
+    "  • No tienes el texto de ese plan: no afirmes qué incluye. La exclusión la debe "
+    "probar la entidad con el texto del plan."
+)
+
+
+@pytest.mark.parametrize(
+    "eps, lleva_la_orden",
+    [
+        ("POLICIA NACIONAL", True),
+        ("POLICÍA NACIONAL", True),
+        # PP-4: para el Dispensario Yesid no lo ha decidido. El «(cobertura
+        # integral)» se le quita también, porque el renglón es el mismo.
+        ("DISPENSARIO MEDICO", False),
+        ("EJERCITO NACIONAL", False),
+    ],
+)
+def test_el_bloque_del_regimen_ya_no_dice_cobertura_integral(eps, lleva_la_orden):
     from app.services.contexto_contractual_enriquecido import _regimen_especial_texto
 
     bloque = _regimen_especial_texto(eps, {})
+    renglones = bloque.splitlines()
     assert "cobertura integral" not in bloque.lower()
-    assert "Plan de Servicios de Sanidad Militar y Policial" in bloque
-    assert "no tienes su texto; no afirmes qué incluye" in bloque
-    assert "La exclusión la debe probar la entidad con el texto del plan" in bloque
+    # PP-2: el renglón del plan es solo el nombre, sin instrucciones.
+    assert "  • Plan de Servicios de Sanidad Militar y Policial" in renglones
+    assert (_LA_ORDEN in renglones) is lleva_la_orden
+    assert ("no afirmes" in bloque) is lleva_la_orden
     # Lo demás del bloque sigue igual.
     assert "Decreto 1795 de 2000" in bloque
     assert "NO cites Ley 100/1993 como fuente principal" in bloque
 
 
+@pytest.mark.parametrize("eps", ["POLICIA NACIONAL", "DISPENSARIO MEDICO"])
+def test_las_normas_del_excel_radicable_no_traen_la_orden_a_la_ia(eps):
+    """PP-2: `_normas_regimen` se queda con los renglones que empiezan por
+    «Plan», y la orden a la IA salía en la hoja que va a la entidad."""
+    from app.services.excel_radicable import _normas_regimen
+
+    normas = _normas_regimen(eps)
+    assert "Plan de Servicios de Sanidad Militar y Policial" in normas
+    assert not any("tienes" in n.lower() or "afirmes" in n.lower() for n in normas), normas
+    assert not any("cobertura integral" in n.lower() for n in normas), normas
+
+
+@pytest.fixture
+def db_excel():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from app.database import Base
+
+    engine = create_engine(
+        "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    sesion = sessionmaker(bind=engine)()
+    try:
+        yield sesion
+    finally:
+        sesion.close()
+        engine.dispose()
+
+
+@pytest.mark.parametrize("eps", ["POLICIA NACIONAL", "DISPENSARIO MEDICO"])
+def test_la_hoja_fundamento_juridico_no_le_habla_a_la_ia(db_excel, eps):
+    """PP-2, de punta a punta: la sección 5 de la hoja FUNDAMENTO JURÍDICO del
+    Excel que se radica nombra el plan y no trae la orden que va a la IA."""
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from app.models.db import GlosaRecord
+    from app.services.excel_radicable import generar_excel_radicable
+
+    db_excel.add(
+        GlosaRecord(
+            id=1,
+            eps=eps,
+            paciente="N/A",
+            factura="FAC-TEST-901",
+            consecutivo_dgh="900901",
+            codigo_glosa="CO0801",
+            valor_objetado=640000.0,
+            estado="RESPONDIDA",
+            dictamen="<p>Defensa.</p>",
+            codigo_respuesta="RE9901",
+        )
+    )
+    db_excel.commit()
+    hoja = load_workbook(BytesIO(generar_excel_radicable(db_excel, glosa_ids=[1])))[
+        "FUNDAMENTO JURÍDICO"
+    ]
+    assert hoja.cell(7, 1).value.startswith("5.")
+    seccion5 = hoja.cell(7, 2).value.upper()
+    assert "PLAN DE SERVICIOS DE SANIDAD MILITAR Y POLICIAL" in seccion5
+    for prohibido in ("NO TIENES", "NO AFIRMES", "COBERTURA INTEGRAL", "NO CITES"):
+        assert prohibido not in seccion5, prohibido
+
+
 _CENTRAL_DEL_PLAN = "ARGUMENTO CENTRAL: El servicio está incluido en el Plan de Beneficios"
 
 
-@pytest.mark.parametrize("eps", ["POLICIA NACIONAL", "POLICÍA NACIONAL", "DISPENSARIO MEDICO"])
-def test_en_cobertura_el_argumento_central_de_las_fuerzas_no_afirma_el_plan(eps):
+@pytest.mark.parametrize(
+    "eps", ["POLICIA NACIONAL", "POLICÍA NACIONAL", "DIRECCION DE SANIDAD POLICIA NACIONAL"]
+)
+def test_en_cobertura_el_argumento_central_de_la_policia_no_afirma_el_plan(eps):
     from app.services.glosa_ia_prompts import get_system_prompt
 
     system = get_system_prompt("CO", eps)
@@ -105,17 +261,34 @@ def test_en_cobertura_el_argumento_central_de_las_fuerzas_no_afirma_el_plan(eps)
     assert "no afirmes qué incluye ese plan ni que el servicio está incluido en él" in system
     assert "la carga de la entidad de probar la exclusión" in system
     assert "Decreto 1795/2000 y Acuerdo 002/2001" in system
+    # PP-3: tampoco por la boca de la norma que se nombra como marco.
+    assert "ni se lo atribuyas a las normas del régimen" in system
+    # PP-6: la carga de la entidad es para la glosa que dice que el servicio no
+    # está en el plan; en el accidente de tránsito manda la regla del CO4601.
+    assert "Cuando la glosa dice que el servicio no está incluido o está excluido" in system
+    assert "En el accidente de tránsito (CO4601, topes SOAT/ADRES) esa carga no aplica" in system
     # Solo cambia esa línea del módulo: las reglas siguen.
     assert "Si la entidad es PPL/FOMAG/FF.MM./POLICÍA" in system
     assert "TOPES SOAT/ADRES (CO4601" in system
+    assert "QUIÉN LO PRUEBA: la IPS" in system
 
 
 @pytest.mark.parametrize(
-    "eps", ["NUEVA EPS", "FAMISANAR EPS", "FOMAG", "PPL", "POSITIVA COMPAÑIA DE SEGUROS ARL"]
+    "eps",
+    [
+        "NUEVA EPS",
+        "FAMISANAR EPS",
+        "FOMAG",
+        "PPL",
+        "POSITIVA COMPAÑIA DE SEGUROS ARL",
+        # PP-4: el Dispensario y las Fuerzas Militares, hasta que Yesid decida.
+        "DISPENSARIO MEDICO",
+        "EJERCITO NACIONAL",
+    ],
 )
 def test_en_las_demas_entidades_el_argumento_central_sigue_igual(eps):
-    """La decisión es de la Policía (y del Dispensario, por el mismo plan). Las
-    EPS, el FOMAG, el PPL y la ARL siguen como estaban."""
+    """La decisión es de la Policía. Las EPS, el FOMAG, el PPL, la ARL y, por
+    ahora, el Dispensario, siguen como estaban."""
     from app.services.glosa_ia_prompts import get_system_prompt
 
     system = get_system_prompt("CO", eps)
@@ -179,6 +352,43 @@ async def test_el_prompt_completo_de_n10(monkeypatch, banco_hus):
         "EL SERVICIO, QUE NO REQUIERE AUTORIZACIÓN, ESTÁ CUBIERTO POR EL PLAN DE SANIDAD.",
         # La glosa dice «NO ESTA INCLUIDO»: quitarle el «NO» no es repetirla.
         "EL ESTUDIO ESTA INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD DE LA POLICIA NACIONAL.",
+        # PP-3: batería 9c39ebc3, N10-1, y batería del 06-10, N10-2 (salían LISTOS).
+        "(II) EL ACUERDO 002/2001 DEL CONSEJO SUPERIOR DE SALUD CONFIRMA LA INCLUSIÓN DE "
+        "RESONANCIAS MAGNÉTICAS.",
+        "EL ACUERDO 002/2001 REAFIRMA ESTA INCLUSIÓN.",
+        "EN APLICACIÓN DEL DECRETO 1795/2000, LOS SERVICIOS DE DIAGNÓSTICO POR IMAGEN ESTÁN "
+        "INTEGRADOS EN LA COBERTURA BÁSICA DE LA POLICÍA NACIONAL.",
+        "SEGUNDO, EL ACUERDO 002 DE 2001 ESTABLECE EXPRESAMENTE LA COBERTURA DE RESONANCIAS "
+        "MAGNÉTICAS DENTRO DEL RÉGIMEN DE SALUD.",
+        "EL ACUERDO 002 DEL 27 DE ABRIL DE 2001 CUBRE LOS APOYOS DIAGNÓSTICOS.",
+        "LA COBERTURA DE LA POLICÍA NACIONAL INCLUYE LA RESONANCIA MAGNÉTICA.",
+        # PP-5: formas que se escapaban.
+        "SI BIEN SE OBJETA, EL ESTUDIO ESTÁ INCLUIDO EN EL PLAN DE SANIDAD POLICIAL.",
+        "EL PLAN DE SERVICIOS DE SANIDAD, ADOPTADO POR EL ACUERDO 002 DE 2001, INCLUYE LA "
+        "RESONANCIA.",
+        "EL PLAN DE SERVICIOS DE SANIDAD MILITAR Y POLICIAL (ACUERDO 002 DE 2001) INCLUYE LOS "
+        "APOYOS DIAGNÓSTICOS.",
+        "LA RESONANCIA FIGURA EN EL PLAN DE SERVICIOS DE SANIDAD DE LA POLICÍA NACIONAL.",
+        "EL PLAN DE SERVICIOS DE SANIDAD CONTIENE LA RESONANCIA MAGNÉTICA.",
+        "EL ESTUDIO SE ENCUENTRA DENTRO DE LA COBERTURA DEL PLAN DE SERVICIOS DE SANIDAD.",
+        "EL ESTUDIO ESTÁ INCLUIDO DENTRO DE LOS SERVICIOS DEL PLAN DE SANIDAD.",
+        "SIN DUDA ESTÁ INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD.",
+        "SIN LUGAR A DUDAS ESTÁ INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD.",
+        "EL SERVICIO SI ESTA INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD.",
+        "EL SERVICIO ESTÁ INCLUIDO EN EL PSSMP.",
+        # PP-1, el otro lado: lo que el hospital sí afirma, aunque haya un «QUE».
+        "LA AUTORIZACIÓN EMITIDA POR LA ENTIDAD DEMUESTRA QUE EL ESTUDIO ESTÁ CUBIERTO POR EL "
+        "PLAN DE SANIDAD.",
+        "EL HOSPITAL PUEDE DEMOSTRAR QUE EL ESTUDIO ESTÁ INCLUIDO EN EL PLAN DE SANIDAD.",
+        "EL HOSPITAL AFIRMA QUE EL ESTUDIO ESTÁ INCLUIDO EN EL PLAN DE SANIDAD.",
+        "NO SE DISCUTE QUE EL ESTUDIO ESTÁ INCLUIDO EN EL PLAN DE SANIDAD.",
+        "NO HAY DUDA DE QUE EL ESTUDIO ESTÁ INCLUIDO EN EL PLAN DE SANIDAD.",
+        "LA ENTIDAD NO DEMOSTRÓ LA EXCLUSIÓN, POR LO QUE EL SERVICIO ESTÁ INCLUIDO EN EL PLAN DE "
+        "SANIDAD.",
+        "LA ENTIDAD NO PAGÓ Y EL HOSPITAL SOSTIENE QUE EL ESTUDIO ESTÁ INCLUIDO EN EL PLAN DE "
+        "SANIDAD.",
+        "EL ESTUDIO NO SOLO ESTÁ INCLUIDO EN EL PLAN DE SANIDAD SINO QUE FUE AUTORIZADO.",
+        "NO OBSTANTE ESTÁ INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD.",
     ],
 )
 def test_lo_que_afirma_lo_que_incluye_el_plan(texto):
@@ -224,6 +434,87 @@ def test_lo_que_afirma_lo_que_incluye_el_plan(texto):
             "",
         ),
         ("", ""),
+        # PP-1: la carga de la prueba y el «no afirma», con la palabra INCLUIDO.
+        (
+            "NO LE CORRESPONDE AL HOSPITAL DEMOSTRAR QUE EL ESTUDIO ESTÁ INCLUIDO EN EL PLAN DE "
+            "SERVICIOS DE SANIDAD; ES LA ENTIDAD LA QUE DEBE PROBAR LA EXCLUSIÓN.",
+            GLOSA_N10,
+        ),
+        (
+            "EL HOSPITAL NO TIENE LA CARGA DE PROBAR QUE EL SERVICIO ESTÁ INCLUIDO EN EL PLAN DE "
+            "SERVICIOS DE SANIDAD.",
+            GLOSA_N10,
+        ),
+        (
+            "SIN AFIRMAR QUE EL ESTUDIO ESTÉ INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD, EL "
+            "HOSPITAL SEÑALA QUE LA ENTIDAD DEBE PROBAR LA EXCLUSIÓN.",
+            GLOSA_N10,
+        ),
+        (
+            "EL HOSPITAL NO AFIRMA QUE EL ESTUDIO ESTÉ INCLUIDO EN EL PLAN DE SANIDAD, PORQUE NO "
+            "TIENE SU TEXTO.",
+            GLOSA_N10,
+        ),
+        (
+            "LA ENTIDAD PRETENDE TRASLADAR AL HOSPITAL LA CARGA DE PROBAR QUE EL ESTUDIO ESTÁ "
+            "INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD.",
+            GLOSA_N10,
+        ),
+        (
+            "QUIEN AFIRMA QUE EL PLAN DE SANIDAD INCLUYE O EXCLUYE UN SERVICIO DEBE PROBARLO.",
+            GLOSA_N10,
+        ),
+        (
+            "EL HOSPITAL NO PUEDE AFIRMAR QUE EL ESTUDIO ESTÉ INCLUIDO EN EL PLAN DE SANIDAD, "
+            "PORQUE NO TIENE SU TEXTO; A LA ENTIDAD LE TOCA PROBAR LA EXCLUSIÓN.",
+            GLOSA_N10,
+        ),
+        (
+            "NO ES AL HOSPITAL A QUIEN LE CORRESPONDE PROBAR QUE EL ESTUDIO ESTÁ INCLUIDO EN EL "
+            "PLAN DE SANIDAD.",
+            GLOSA_N10,
+        ),
+        (
+            "LA POLICÍA NACIONAL EXIGE AL HOSPITAL DEMOSTRAR QUE EL ESTUDIO ESTÁ INCLUIDO EN EL "
+            "PLAN DE SANIDAD, LO CUAL NO LE CORRESPONDE.",
+            GLOSA_N10,
+        ),
+        (
+            "LA ENTIDAD EXIGE QUE EL HOSPITAL DEMUESTRE QUE EL ESTUDIO ESTÁ INCLUIDO EN EL PLAN "
+            "DE SANIDAD, LO QUE NO LE CORRESPONDE.",
+            GLOSA_N10,
+        ),
+        (
+            "NO SE PRETENDE SOSTENER QUE LA RESONANCIA ESTÉ CUBIERTA POR EL PLAN DE SANIDAD, SINO "
+            "QUE LA EXCLUSIÓN DEBE PROBARLA LA ENTIDAD.",
+            GLOSA_N10,
+        ),
+        (
+            "NO LE CORRESPONDE AL HOSPITAL DEMOSTRAR QUE EL ESTUDIO, QUE FUE AUTORIZADO, ESTÁ "
+            "INCLUIDO EN EL PLAN DE SANIDAD.",
+            GLOSA_N10,
+        ),
+        # PP-3: el Acuerdo 002 nombrado como marco, sin decir qué incluye.
+        (
+            "EL ACUERDO 002 DE 2001 ESTABLECE EL PLAN DE SERVICIOS DE SANIDAD MILITAR Y POLICIAL.",
+            "",
+        ),
+        ("EL ACUERDO 002 DE 2001 REGULA LA COBERTURA DEL SUBSISTEMA DE SALUD.", ""),
+        ("EL ACUERDO 002 DE 2001 ESTABLECE LA COBERTURA DEL PLAN DE SERVICIOS DE SANIDAD.", ""),
+        ("CONFORME AL ACUERDO 002 DE 2001, LA EXCLUSIÓN DEBE CONSTAR EN EL TEXTO DEL PLAN.", ""),
+        # Otro acuerdo, de otro año.
+        ("EL ACUERDO 002 DE 2019 INCLUYE LA RESONANCIA.", ""),
+        # La cobertura que no es de la Policía, y la de la glosa repetida.
+        ("LA COBERTURA DE SALUD INCLUYE LA RESONANCIA.", ""),
+        (
+            "ESE HUS NO ACEPTA LA GLOSA CO0801 POR CONCEPTO DE APOYOS DIAGNÓSTICOS NO INCLUIDOS EN "
+            "LA COBERTURA, INTERPUESTA POR POLICIA NACIONAL.",
+            GLOSA_N10,
+        ),
+        # PP-5: lo que dice el pagador, entre comas; la condición sin «SI BIEN».
+        ("EL PLAN DE SANIDAD, SEGÚN LA POLICÍA, INCLUYE SOLO LA CONSULTA.", ""),
+        ("EL HOSPITAL VERIFICARÁ SI ESTÁ INCLUIDO EN EL PLAN DE SANIDAD.", ""),
+        ("SI ESTÁ INCLUIDO EN EL PLAN DE SANIDAD, LA ENTIDAD DEBE PAGARLO.", ""),
     ],
 )
 def test_lo_que_no_es_afirmar_lo_que_incluye_el_plan(texto, glosa):
@@ -246,19 +537,40 @@ def test_la_frase_muestra_lo_que_afirma_aunque_vaya_lejos():
     "eps, glosa, marca",
     [
         ("POLICIA NACIONAL", GLOSA_N10, True),
-        ("DISPENSARIO MEDICO", GLOSA_DISPENSARIO, True),
+        ("POLICÍA NACIONAL", GLOSA_N10, True),
+        # PP-4: el Dispensario no, hasta que Yesid lo decida.
+        ("DISPENSARIO MEDICO", GLOSA_DISPENSARIO, False),
+        ("EJERCITO NACIONAL", GLOSA_DISPENSARIO, False),
         ("NUEVA EPS", GLOSA_N10, False),
         ("FOMAG", GLOSA_N10, False),
         ("PPL", GLOSA_N10, False),
         ("POSITIVA COMPAÑIA DE SEGUROS ARL", "CO0801 - ACCIDENTE DE TRABAJO", False),
     ],
 )
-def test_el_freno_solo_corre_con_un_pagador_de_las_fuerzas(eps, glosa, marca):
-    from app.services.glosa_service import _lo_que_incluye_el_plan_de_las_fuerzas
+def test_el_freno_solo_corre_con_un_pagador_de_la_policia(eps, glosa, marca):
+    from app.services.glosa_service import _lo_que_incluye_el_plan_sin_su_texto
 
-    regimen, frase = _lo_que_incluye_el_plan_de_las_fuerzas(eps, glosa, N10_1)
+    regimen, frase = _lo_que_incluye_el_plan_sin_su_texto(eps, glosa, N10_1)
     assert bool(frase) is marca
     assert bool(regimen) is marca
+
+
+def test_los_escritos_reales_del_dispensario_no_se_frenan_por_esto():
+    """PP-4: B07-1 y B07-2 de la batería del 05-10 (Dispensario) salían LISTOS y,
+    con el freno extendido al Dispensario, quedaban NO LISTO. El detector sí ve
+    la frase; el freno no corre porque Yesid no lo decidió para el Dispensario."""
+    from app.services.glosa_ia_prompts import frase_que_afirma_lo_que_incluye_el_plan
+    from app.services.glosa_service import _lo_que_incluye_el_plan_sin_su_texto
+
+    b07_1 = (
+        "DADO QUE EL SERVICIO DE ECOGRAFÍA DE TEJIDOS BLANDOS ESTÁ INCLUIDO EN EL PLAN DE "
+        "SERVICIOS DE SANIDAD MILITAR Y CUBIERTO POR EL CONTRATO 440-DIGSA/DMBUG-2025."
+    )
+    for escrito in (b07_1, B07_2):
+        assert frase_que_afirma_lo_que_incluye_el_plan(escrito, GLOSA_DISPENSARIO)
+        assert _lo_que_incluye_el_plan_sin_su_texto(
+            "DISPENSARIO MEDICO", GLOSA_DISPENSARIO, escrito
+        ) == ("", "")
 
 
 def test_la_marca_deja_el_escrito_no_listo():
@@ -283,7 +595,12 @@ def _xml(argumento: str) -> str:
 
 
 async def _motor(
-    monkeypatch, *, respuestas: list[str], refinada: str | None = None, eps="POLICIA NACIONAL"
+    monkeypatch,
+    *,
+    respuestas: list[str],
+    refinada: str | None = None,
+    eps="POLICIA NACIONAL",
+    glosa=GLOSA_N10,
 ):
     """Las llamadas normales devuelven `respuestas` en orden (la última se repite);
     la de la autocrítica devuelve `refinada`."""
@@ -314,7 +631,7 @@ async def _motor(
     data = GlosaInput(
         eps=eps,
         etapa="INICIAL",
-        tabla_excel=GLOSA_N10,
+        tabla_excel=glosa,
         valor_aceptado="0",
         numero_factura="HUS9951001000",
     )
@@ -360,6 +677,56 @@ async def test_el_escrito_que_defiende_con_la_carga_no_se_toca(monkeypatch):
     assert MARCA not in (r.dictamen or "")
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("escrito", [CON_LA_CARGA_E_INCLUIDO, SIN_AFIRMAR])
+async def test_la_defensa_con_la_carga_que_nombra_lo_incluido_no_se_toca(monkeypatch, escrito):
+    """PP-1: «NO LE CORRESPONDE AL HOSPITAL DEMOSTRAR QUE EL ESTUDIO ESTÁ
+    INCLUIDO…» y «EL HOSPITAL NO AFIRMA QUE EL ESTUDIO ESTÉ INCLUIDO…» son la
+    defensa que pidió Yesid: ni segundo intento ni NO LISTO por esto."""
+    r, pedidos = await _motor(monkeypatch, respuestas=[escrito], refinada=escrito)
+    assert not _pedidos_del_plan(pedidos)
+    assert MOTIVO not in (r.motivos_bloqueo or [])
+    assert MARCA not in (r.dictamen or "")
+
+
+@pytest.mark.asyncio
+async def test_si_el_segundo_intento_contesta_con_el_mismo_giro_no_se_bloquea(monkeypatch):
+    """PP-1: el segundo intento le dice a la IA «No afirmes qué incluye ese plan ni
+    que el servicio está incluido en él»; si contesta con ese giro, queda listo."""
+    r, pedidos = await _motor(monkeypatch, respuestas=[N10_1, SIN_AFIRMAR], refinada=SIN_AFIRMAR)
+    assert _pedidos_del_plan(pedidos)
+    assert MOTIVO not in (r.motivos_bloqueo or [])
+    assert MARCA not in (r.dictamen or "")
+
+
+@pytest.mark.asyncio
+async def test_el_acuerdo_002_con_lo_que_incluye_queda_no_listo(monkeypatch):
+    """PP-3: batería 9c39ebc3, N10-1. Salía LISTO con «EL ACUERDO 002/2001… CONFIRMA
+    LA INCLUSIÓN DE RESONANCIAS MAGNÉTICAS»; si la IA insiste, NO LISTO."""
+    r, pedidos = await _motor(monkeypatch, respuestas=[B1013_N10_1])
+    reintentos = _pedidos_del_plan(pedidos)
+    assert reintentos
+    assert "CONFIRMA LA INCLUSIÓN DE RESONANCIAS" in reintentos[0]
+    assert "ni se lo atribuyas al Acuerdo 002/2001" in reintentos[0]
+    assert r.bloqueado_para_radicar
+    assert MOTIVO in (r.motivos_bloqueo or [])
+
+
+@pytest.mark.asyncio
+async def test_el_dispensario_no_tiene_segundo_intento_ni_no_listo_por_esto(monkeypatch):
+    """PP-4, de punta a punta: B07-2 (05-10), Dispensario."""
+    r, pedidos = await _motor(
+        monkeypatch,
+        respuestas=[B07_2],
+        refinada=B07_2,
+        eps="DISPENSARIO MEDICO",
+        glosa=GLOSA_DISPENSARIO,
+    )
+    assert not _pedidos_del_plan(pedidos)
+    assert MOTIVO not in (r.motivos_bloqueo or [])
+    assert MARCA not in (r.dictamen or "")
+
+
 def _descartes(antes: str, despues: str, eps: str = "POLICIA NACIONAL") -> list[str]:
     from app.services.glosa_service import _avisos_de_descarte_de_la_reescritura
 
@@ -395,6 +762,15 @@ def test_la_autocritica_que_no_lo_mete_no_se_descarta_por_esto():
 
 
 _AFIRMA = " EL ESTUDIO ESTÁ INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD. POR LO EXPUESTO"
+
+
+def test_la_autocritica_que_defiende_con_la_carga_no_se_descarta():
+    """PP-1: la guarda de la autocrítica usa la misma prueba; la reescritura que
+    defiende con la carga, nombrando lo incluido, no se descarta por esto."""
+    assert not any(
+        "plan de sanidad" in a for a in _descartes(CON_LA_CARGA, CON_LA_CARGA_E_INCLUIDO)
+    )
+    assert not any("plan de sanidad" in a for a in _descartes(CON_LA_CARGA, SIN_AFIRMAR))
 
 
 def test_la_bateria_cuenta_el_descarte_de_la_autocritica():
