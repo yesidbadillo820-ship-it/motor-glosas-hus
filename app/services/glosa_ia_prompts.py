@@ -814,6 +814,49 @@ def _la_glosa_toca_contrato_o_tarifa(
     )
 
 
+# Los códigos de causal escritos en la glosa («TA0201», «SO 0501»): la capa 1 de
+# la detección multi-concepto de `build_user_prompt`.
+_RE_CODIGO_DE_CAUSAL = re.compile(r"\b(TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX)\s*\d{2,4}\b")
+
+
+def el_contrato_rige(contrato: dict | None) -> bool:
+    """¿La ficha da un contrato que regía el día del servicio?
+
+    Las condiciones del BLOQUE 1 (`build_user_prompt`): no rige si falta la
+    fecha y el contrato de hoy venció (`_vigencia_vencida`), si la tarifa no se
+    puede determinar, o si ningún contrato cubría esa fecha («SIN CONTRATO
+    PACTADO»).
+    """
+    c = contrato or {}
+    if c.get("_tarifa_indeterminada") or c.get("_vigencia_vencida"):
+        return False
+    return str(c.get("numero") or "") != "SIN CONTRATO PACTADO"
+
+
+def la_causal_toca_el_contrato(codigo: str, texto_glosa: str) -> bool:
+    """`_la_glosa_toca_contrato_o_tarifa` con lo que tiene quien no arma el prompt.
+
+    14-10-2026 (batería b5dd0fd1, CON-03, H16 y H17). El bloque de los puntos de
+    la EPS, el aviso de aseguradora y el recuadro del papel se arman en
+    `glosa_service`, fuera del BLOQUE 1, y tienen que decidir igual que él. El
+    prefijo, los códigos escritos en la glosa y el concepto del catálogo se sacan
+    como allá.
+    """
+    codigo = str(codigo or "").strip().upper()
+    prefijo = codigo[:2] if len(codigo) >= 2 else "FA"
+    codigos = [
+        re.sub(r"\s+", "", m.group(0))
+        for m in _RE_CODIGO_DE_CAUSAL.finditer((texto_glosa or "").upper())
+    ]
+    try:
+        from app.services.catalogo_glosas import obtener_concepto
+
+        concepto = obtener_concepto(codigo) or ""
+    except Exception:  # noqa: BLE001 — sin catálogo decide el resto
+        concepto = ""
+    return _la_glosa_toca_contrato_o_tarifa(prefijo, codigos, concepto, texto_glosa)
+
+
 # ── Catálogo contrato → EPS dueña (12-jun-2026, ronda 2) ──────────────
 # Para el check `check_contrato_de_otra_eps` del post_validator y el filtro
 # de few-shots: 3 casos de producción citaron contratos de OTRA entidad
@@ -2040,9 +2083,13 @@ REGIMEN_ESPECIAL = {
         "RÉGIMEN ESPECIAL — SUBSISTEMA DE SALUD POLICÍA NACIONAL\n"
         "- Ley 352/1997: Régimen de Salud de las Fuerzas Militares y Policía.\n"
         "- Decreto 1795/2000: Reglamenta sistema de salud FF.MM. y Policía.\n"
-        "- Acuerdo 002/2001 Consejo Superior de Salud FF.MM.\n"
+        # 14-10-2026 (batería b5dd0fd1, N10-C): «Consejo Superior de Salud FF.MM.» y
+        # «CSSFFMM» a la Policía; N10-2 escribió «RÉGIMEN MILITAR». El nombre
+        # completo del consejo es el de las dos fuerzas (Ley 352 de 1997).
+        "- Acuerdo 002/2001 del Consejo Superior de Salud de las Fuerzas Militares y de\n"
+        "  la Policía Nacional (CSSMP).\n"
         "- Cobertura especial para uniformados y beneficiarios.\n"
-        "Puedes nombrar el Decreto 1795/2000 y el Acuerdo 002/2001 CSSFFMM como marco del\n"
+        "Puedes nombrar el Decreto 1795/2000 y el Acuerdo 002/2001 del CSSMP como marco del\n"
         "régimen, sin atribuirles un contenido que no esté en este prompt: la exclusión la\n"
         "debe probar la entidad con el texto del plan."
     ),
@@ -3796,8 +3843,15 @@ def build_user_prompt(
     regla_del_caso: bool = False,
     documento_que_precisa: str = "",
     referencia_no_pactada: Optional[str] = None,
+    facturado_es_unitario: bool = False,
+    unidades: int = 0,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
+
+    `facturado_es_unitario` y `unidades` (14-10-2026, batería b5dd0fd1, N06-C):
+    la glosa dice que `valor_facturado` es de una unidad y, si la cuenta cierra,
+    de cuántas unidades es lo objetado. Solo cambian el renglón «Valor
+    facturado» del BLOQUE 1.
 
     `referencia_no_pactada` (13-10-2026, batería 9c39ebc3, BB-2): `valor_pactado`
     no está pactado con la entidad; es del catálogo oficial del hospital. Trae
@@ -4636,7 +4690,9 @@ def build_user_prompt(
         contrato.get("_tarifa_indeterminada") or contrato.get("_vigencia_vencida")
     )
     _sin_contrato_ese_dia = numero_contrato == "SIN CONTRATO PACTADO"
-    _el_contrato_rige = not (_contrato_sin_fecha or _sin_contrato_ese_dia)
+    # 14-10-2026: la misma regla que usan, fuera de aquí, los puntos de la EPS y
+    # el recuadro del papel (`el_contrato_rige`).
+    _el_contrato_rige = el_contrato_rige(contrato)
     _la_causal_toca_el_contrato = _la_glosa_toca_contrato_o_tarifa(
         prefijo, codigos_completos, concepto_oficial, texto_glosa
     )
@@ -4839,13 +4895,42 @@ def build_user_prompt(
     factor = contrato.get("factor", 1.0) if contrato else 1.0
     if prefijo_upper == "TA" and factor and factor < 1.0:
         descuento_pct = int(round((1 - factor) * 100))
+        # 14-10-2026 (batería b5dd0fd1, CON-03 y N06-A). Dos empujes que el propio
+        # motor frena o desmiente:
+        #   · la frase de ejemplo decía «SOAT PLENO × 0.95», y el freno de la ficha
+        #     deja NO LISTO todo escrito que diga «SOAT PLENO» con un pacto vigente
+        #     (`_contradice_la_ficha_contractual`). Es la misma cuenta, dicha sin esa
+        #     palabra;
+        #   · con FAMISANAR la glosa cita el −5 % del propio contrato, y el ejemplo
+        #     le daba a la IA «UN DESCUENTO UNILATERAL NO PACTADO»: las tres vueltas
+        #     de N06 llamaron unilateral el −5 % pactado. Si el porcentaje de la glosa
+        #     es el del contrato, la frase no lo llama así.
+        try:
+            from app.services.analizador_motivo_eps import (
+                es_el_descuento_del_contrato,
+                extraer_puntos_eps,
+            )
+
+            _desc_es_el_pactado = es_el_descuento_del_contrato(
+                extraer_puntos_eps(texto_glosa or "").get("descuento_aplicado"), contrato
+            )
+        except Exception:  # noqa: BLE001 — sin el analizador, la frase de siempre
+            _desc_es_el_pactado = False
+        _cierre_calculo = (
+            f"  ENTIDAD PAGADORA RECONOCIÓ $X; LA DIFERENCIA ES DE $Y.»\n"
+            f"  El -{descuento_pct}% que cita la glosa es el del contrato: no lo llames "
+            "descuento unilateral ni no pactado.\n"
+            if _desc_es_el_pactado
+            else "  ENTIDAD PAGADORA RECONOCIÓ $X, APLICANDO UN DESCUENTO UNILATERAL NO PACTADO DE $Y.»\n"
+        )
         bloque_calculo_str = (
             f"\n[CÁLCULO TARIFARIO OPCIONAL — usa SOLO si el texto de la glosa trae cifras exactas]\n"
             f"  El contrato pactó factor {factor} (descuento -{descuento_pct}%).\n"
-            f"  Si conoces VALOR SOAT PLENO y VALOR RECONOCIDO POR LA EPS, puedes incluir en P3 una frase\n"
-            f"  tipo: «LA LIQUIDACIÓN CORRECTA CORRESPONDE A SOAT PLENO × {factor} = VALOR PACTADO. LA\n"
-            f"  ENTIDAD PAGADORA RECONOCIÓ $X, APLICANDO UN DESCUENTO UNILATERAL NO PACTADO DE $Y.»\n"
-            f"  🚫 Si NO tienes las cifras exactas, NO hagas cálculo — describe sin números.\n"
+            f"  Si conoces el VALOR SOAT DEL SERVICIO (sin el descuento) y el VALOR RECONOCIDO POR LA\n"
+            f"  EPS, puedes incluir en P3 una frase tipo: «LA LIQUIDACIÓN CORRECTA CORRESPONDE AL\n"
+            f"  VALOR SOAT DEL SERVICIO × {factor} = VALOR PACTADO. LA\n"
+            + _cierre_calculo
+            + "  🚫 Si NO tienes las cifras exactas, NO hagas cálculo — describe sin números.\n"
         )
 
     # Perfil de estilo de la EPS (adapta tono y enfoque argumental)
@@ -5317,6 +5402,17 @@ def build_user_prompt(
         else "• Valor facturado   : — (no está en los datos: no escribas un valor "
         "facturado ni lo iguales a lo objetado)"
     )
+    # 14-10-2026 (batería b5dd0fd1, N06-C; regla de Yesid del 05-10, GL-4919). La
+    # incubadora de N06 facturó $ 500.000 por día, tres días, y el renglón decía
+    # «Valor facturado: $500.000» a secas: la IA escribió que el servicio «FUE
+    # VALORADO EN $500.000» y que lo reconocido lo superaba. Solo cuando la glosa
+    # dice que es de una unidad (`glosa_service._con_las_unidades`).
+    if valor_facturado and facturado_es_unitario:
+        _renglon_valor_facturado += (
+            " (valor de UNA unidad"
+            + (f"; lo objetado es por {unidades} unidades" if unidades > 1 else "")
+            + ": si lo escribes, di que es el valor unitario, no el total)"
+        )
 
     # NO LE ENTREGUES UNA CONTRADICCIÓN A LA IA (25-08-2026).
     #
@@ -5356,7 +5452,12 @@ def build_user_prompt(
     # Reemplaza la nota del 25-08 («Contrato (VENCIDO)», «nómbralo como el que
     # rigió la relación»): esa ficha solo se arma cuando falta la fecha, y sin
     # fecha no se sabe si el contrato regía o no.
-    if _contrato_sin_fecha:
+    #
+    # 14-10-2026 (batería b5dd0fd1, H17 a): en una causal que no toca el
+    # contrato ni la tarifa gana la rama de abajo («NO APLICA A ESTA CAUSAL»,
+    # casillas vacías), con fecha o sin ella: N15 (FA0201, sin fecha) recibía
+    # esta y el recuadro del papel salía con la ficha del contrato vencido.
+    if _contrato_sin_fecha and _la_causal_toca_el_contrato:
         _etiqueta_contrato = "Contrato         "
         numero_contrato = tarifa = _vigencia_contrato = NO_AFIRMAR_SIN_FECHA
         _nota_contrato = (

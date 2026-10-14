@@ -183,6 +183,13 @@ async def test_el_recuadro_del_papel_sigue_con_la_ficha(monkeypatch):
     monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
     prompts: list[str] = []
 
+    # 14-10-2026 (batería b5dd0fd1, H17 a): esta prueba usaba una CL0101 que no
+    # nombra el contrato ni la tarifa, y fijaba que su recuadro salía con la ficha
+    # del contrato vencido. Eso es justo lo que se corrigió: con fecha esa causal
+    # sale con las casillas vacías, y ahora sin fecha también (MG-06; ver
+    # test_lo_que_mostro_la_bateria_b5dd_contrato.py). Lo que esta prueba cuida
+    # —que el recuadro siga con la ficha— vale cuando la glosa sí toca el contrato,
+    # y así se prueba ahora: la misma CL0101, que invoca «lo pactado en el contrato».
     async def fake_ia(self, system, user, eps="", codigo="", **k):
         prompts.append(user)
         # La IA obedece: en las casillas escribe lo que recibió.
@@ -200,7 +207,10 @@ async def test_el_recuadro_del_papel_sigue_con_la_ficha(monkeypatch):
     data = GlosaInput(
         eps="NUEVA EPS",
         etapa="RESPUESTA A GLOSA",
-        tabla_excel=("CL0101 - NO SE JUSTIFICA LA ESTANCIA ADICIONAL - VALOR OBJETADO: $ 300.000"),
+        tabla_excel=(
+            "CL0101 - NO SE JUSTIFICA LA ESTANCIA ADICIONAL SEGUN LO PACTADO EN EL CONTRATO "
+            "- VALOR OBJETADO: $ 300.000"
+        ),
         valor_aceptado="0",
         numero_factura="HUS0000999925",
     )

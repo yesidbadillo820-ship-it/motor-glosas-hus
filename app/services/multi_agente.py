@@ -248,11 +248,17 @@ def agente_juridico(
             "servicio: Res. 1099 de 2026 desde junio de 2026; Res. 5159 de 2015 antes"
         )
     elif es_ffmm_o_policia:
+        # 14-10-2026 (batería b5dd0fd1): como marco, sin atribuirles contenido
+        # (CON-05), y con el nombre que trae el corpus (Ley 352 de 1997), que es el
+        # del sistema de las dos: a la Policía le llegaba «Subsistema de Salud de
+        # las Fuerzas Militares» y N10-2 escribió «RÉGIMEN MILITAR» (N10-C).
         resultado["marco"].append(
-            "Decreto 1795 de 2000 (Subsistema de Salud de las Fuerzas Militares)"
+            "Decreto 1795 de 2000 (Sistema de Salud de las Fuerzas Militares y de la "
+            "Policía Nacional, SSMP)"
         )
         resultado["marco"].append(
-            "Acuerdo 002 de 2001 Consejo Superior de Salud de las Fuerzas Militares"
+            "Acuerdo 002 de 2001 del Consejo Superior de Salud de las Fuerzas Militares y "
+            "de la Policía Nacional (CSSMP)"
         )
     if con_regimen_propio:
         resultado["evitar"].append(

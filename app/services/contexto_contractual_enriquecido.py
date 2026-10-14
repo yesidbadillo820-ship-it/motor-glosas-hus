@@ -791,14 +791,23 @@ def _regimen_especial_texto(eps: str, contrato_md: dict) -> str:
             "FUERZA AÉREA",
         )
     ):
+        # 14-10-2026 (batería b5dd0fd1, N10-C): la línea del Dispensario («ENTIDAD
+        # PAGADORA del Subsistema de Salud Militar») le llegaba también a la Policía,
+        # y N10-2 escribió «EN EL CONTEXTO DEL RÉGIMEN MILITAR». Va solo al Dispensario.
+        _es_dispensario = any(k in eu for k in ("DISPENSARIO", "DIGSA", "DMBUG"))
         return (
             "Régimen especial Subsistema de Salud de las Fuerzas Militares y de la Policía Nacional:\n"
             "  • Decreto 1795 de 2000 (régimen especial SSMP)\n"
             "  • Acuerdo 002 del 27 de abril de 2001 (Consejo Superior de Salud FF.MM. y Policía Nacional)\n"
             "  • Plan de Servicios de Sanidad Militar y Policial (cobertura integral)\n"
-            "  • NO cites Ley 100/1993 como fuente principal; tampoco T-760/2008 (no aplica).\n"
-            "  • Cuando la entidad sea un Dispensario Médico (DMBUG), refiérete como 'CONTRATANTE'\n"
-            "    o 'ENTIDAD PAGADORA del Subsistema de Salud Militar', NO como 'EPS'."
+            "  • NO cites Ley 100/1993 como fuente principal; tampoco T-760/2008 (no aplica)."
+            + (
+                "\n  • Cuando la entidad sea un Dispensario Médico (DMBUG), refiérete como "
+                "'CONTRATANTE'\n    o 'ENTIDAD PAGADORA del Subsistema de Salud Militar', NO "
+                "como 'EPS'."
+                if _es_dispensario
+                else ""
+            )
         )
     if "FOMAG" in eu:
         return (

@@ -3144,12 +3144,28 @@ def _neutralizar_art_177_relleno(
         nuevo,
     )
     n += n_bare
-    # Limpieza: "Asimismo,  Conforme..." → "Conforme..." después de borrar
-    nuevo = re.sub(
-        r"\b(ASIMISMO|AS[ÍI]\s+MISMO)[,\s]+(CONFORME|EL\s+ART)", r"\2", nuevo, flags=re.IGNORECASE
-    )
-    nuevo = re.sub(r"\.\s*\.", ".", nuevo)
-    nuevo = re.sub(r"\s{3,}", " ", nuevo)
+    # 14-10-2026 (batería b5dd0fd1, N06-E). Las tres limpiezas corrían sobre todo el
+    # dictamen aunque no se hubiera quitado ningún art. 177: N06-3 citó la cláusula
+    # del anexo con «LOS SERVICIOS SE LIQUIDAN ...»» y el papel quedó con
+    # «LIQUIDAN ..»» (los puntos suspensivos de la IA, comidos), que además el aviso
+    # de cita recortada ya no reconoce; «ASIMISMO, EL ARTÍCULO 871…» perdía su
+    # «ASIMISMO,» y tres saltos de renglón se volvían un espacio. Ahora solo
+    # limpian lo que dejó el borrado, y el punto doble no toca unos puntos
+    # suspensivos (tres o más puntos, o «…»).
+    if n:
+        # Limpieza: "Asimismo,  Conforme..." → "Conforme..." después de borrar
+        nuevo = re.sub(
+            r"\b(ASIMISMO|AS[ÍI]\s+MISMO)[,\s]+(CONFORME|EL\s+ART)",
+            r"\2",
+            nuevo,
+            flags=re.IGNORECASE,
+        )
+        nuevo = re.sub(
+            r"[.…](?:\s*[.…])+",
+            lambda m: "." if m.group(0).count(".") == 2 and "…" not in m.group(0) else m.group(0),
+            nuevo,
+        )
+        nuevo = re.sub(r"\s{3,}", " ", nuevo)
     if n:
         logger.warning(
             f"[ART-177-RELLENO] {n} cita(s) de Art. 177 Ley 100 (POS) "
@@ -3820,9 +3836,35 @@ def _cifra_del_escrito_no_es_la_de_la_glosa(
 # «SOAT PLENO», «SOAT PLENA», «TARIFA SOAT PLENO».
 _RE_DICE_SOAT_PLENO = re.compile(r"\bSOAT\s+PLEN[AO]\b", re.IGNORECASE)
 # «NO EXISTE CONTRATO PACTADO», «SIN CONTRATO PACTADO», «no media contrato».
+#
+# 14-10-2026 (batería b5dd0fd1, CON-01, CON-02 y H06). Con la palabra de atrás
+# opcional, cualquier «SIN CONTRATO …» o «SIN ACUERDO …» contaba como negar el
+# contrato, y dejó NO LISTO dos escritos que no lo niegan:
+#   · N12-3 (FOMAG, AU2302) resumió el art. 168 de la Ley 100 —que el mismo
+#     motor le da a la IA—: «LA ATENCIÓN INICIAL DE URGENCIAS SE PRESTA SIN
+#     CONTRATO NI ORDEN PREVIA». Esa fórmula («contrato [previo] ni orden» o
+#     «ni autorización») ya no cuenta; «SIN CONTRATO NI ACUERDO DE TARIFAS» o
+#     «SIN CONTRATO PREVIO CON LA ENTIDAD» sí siguen contando.
+#   · N06-1 (FAMISANAR, TA5801) dijo que la entidad «IMPONE UN DESCUENTO SIN
+#     ACUERDO MUTUO», y el mismo escrito nombra el contrato vigente dos veces.
+#     «SIN ACUERDO …» dice cómo se hizo algo, no si hay contrato: después de
+#     «SIN», el acuerdo cuenta solo si la palabra de atrás habla del contrato
+#     (pactado, suscrito, vigente, contractual, de voluntades, tarifario, de
+#     tarifas). Así tampoco cuenta el cierre que el propio prompt manda en la
+#     ratificación: «DE PERSISTIR LA RATIFICACIÓN SIN ACUERDO EN MESA DE
+#     CONCILIACIÓN…».
+#   · Después de NO EXISTE, NO MEDIA o NO SE SUSCRIBIÓ, el acuerdo sigue
+#     contando a secas («NO EXISTE ACUERDO ENTRE LAS PARTES SOBRE LA TARIFA»),
+#     menos el mutuo y el modificatorio, que hablan de cambiar lo pactado.
 _RE_DICE_SIN_CONTRATO = re.compile(
-    r"\b(?:NO\s+EXISTE|SIN|NO\s+MEDIA|NO\s+SE\s+SUSCRIBI[ÓO])\s+"
-    r"(?:NING[ÚU]N\s+)?(?:ACUERDO|CONTRATO)\s+(?:PACTAD[OA]|SUSCRITO|VIGENTE)?",
+    r"\b(?:"
+    r"SIN\s+(?:NING[ÚU]N\s+)?ACUERDO\s+(?:PACTAD[OA]|SUSCRITO|VIGENTE|CONTRACTUAL"
+    r"|DE\s+VOLUNTADES|TARIFARIO|DE\s+TARIFAS?)\b"
+    r"|(?:NO\s+EXISTE|NO\s+MEDIA|NO\s+SE\s+SUSCRIBI[ÓO])\s+(?:NING[ÚU]N\s+)?"
+    r"ACUERDO\s+(?!(?:MUTUO|MODIFICATORIO)\b)"
+    r"|(?:NO\s+EXISTE|SIN|NO\s+MEDIA|NO\s+SE\s+SUSCRIBI[ÓO])\s+(?:NING[ÚU]N\s+)?"
+    r"CONTRATO\s+(?!(?:PREVI[OA]\s+)?NI\s+(?:ORDEN(?:ES)?|AUTORIZACI[ÓO]N(?:ES)?)\b)"
+    r")",
     re.IGNORECASE,
 )
 # «NO HA APORTADO … TARIFA PACTADA DISTINTA O INFERIOR» — la entidad no tiene
@@ -3850,6 +3892,63 @@ _RE_EXIGE_PRUEBA_DEL_PACTO = re.compile(
     r"(?:(?!\.).){0,120}?TARIFA\s+(?:PACTADA|CONTRACTUAL|CONVENIDA|ACORDADA)",
     re.IGNORECASE | re.DOTALL,
 )
+
+
+# 14-10-2026 (batería b5dd0fd1, N06-A y CON-03). «LA EPS APLICA UN DESCUENTO
+# UNILATERAL DEL -5% SIN FUNDAMENTO CONTRACTUAL» (N06-2 y N06-3, LISTO) con el
+# contrato de FAMISANAR pactado a SOAT UVB −5 %: ese −5 % es el del contrato, no
+# uno que la entidad se inventó. Es la misma contradicción con la ficha que este
+# freno ya caza, con otra cara. Solo cuenta si el porcentaje va pegado al
+# descuento calificado de unilateral, no pactado o sin fundamento, y es el mismo
+# del contrato; «un descuento unilateral del 5 % ADICIONAL al pactado» o el de
+# otro porcentaje no cuentan, porque ahí el escrito sí puede tener razón.
+_PCT = r"[-−–]?\s*(\d{1,2})(?:[.,]\d+)?\s*%"
+_CALIFICA_DE_INDEBIDO = (
+    r"(?:UNILATERAL|ARBITRARIO|INJUSTIFICADO|NO\s+(?:PACTADO|CONVENIDO|ACORDADO)"
+    r"|SIN\s+(?:FUNDAMENTO|SOPORTE|SUSTENTO)(?:\s+CONTRACTUAL|\s+LEGAL)?)"
+)
+_RE_DESCUENTO_INDEBIDO_CON_PCT = re.compile(
+    r"\bDESCUENTO\s+"
+    + _CALIFICA_DE_INDEBIDO
+    + r"\s+(?:DEL?\s+|EQUIVALENTE\s+AL?\s+)?"
+    + _PCT
+    + r"|\bDESCUENTO\s+(?:DEL?\s+)?"
+    + _PCT
+    + r"\s*,?\s*(?:QUE\s+(?:ES|RESULTA)\s+)?"
+    + _CALIFICA_DE_INDEBIDO,
+    re.IGNORECASE,
+)
+_RE_SOBRE_LO_PACTADO = re.compile(
+    r"\s*,?\s*(?:ADICIONAL|ADEM[ÁA]S|SOBRE\s+EL|POR\s+ENCIMA|M[ÁA]S\s+ALL[ÁA]|EXTRA\b)",
+    re.IGNORECASE,
+)
+
+
+def _porcentaje_pactado(ficha) -> int | None:
+    """El descuento del contrato en puntos (factor 0,95 → 5), o None."""
+    try:
+        factor = float((ficha or {}).get("factor") or 0)
+    except (TypeError, ValueError):
+        factor = 0.0
+    if 0 < factor < 1:
+        return int(round((1 - factor) * 100))
+    m = re.search(r"-\s*(\d{1,2})\s*%", str((ficha or {}).get("tarifa") or ""))
+    return int(m.group(1)) if m else None
+
+
+def _llama_indebido_el_descuento_pactado(texto: str, ficha) -> bool:
+    """¿El escrito llama unilateral o no pactado el mismo descuento del contrato?"""
+    pct = _porcentaje_pactado(ficha)
+    if not texto or pct is None:
+        return False
+    for m in _RE_DESCUENTO_INDEBIDO_CON_PCT.finditer(texto):
+        numero = m.group(1) or m.group(2)
+        if not numero or int(numero) != pct:
+            continue
+        if _RE_SOBRE_LO_PACTADO.match(texto, m.end()):
+            continue
+        return True
+    return False
 
 
 def _hay_tarifa_pactada_de_verdad(ficha) -> bool:
@@ -3897,6 +3996,11 @@ def _contradice_la_ficha_contractual(argumento: str, ficha) -> list[str]:
         hallazgos.append(f"dice que no hay contrato pactado y el motor tiene el {numero}")
     if _RE_EXIGE_PRUEBA_DEL_PACTO.search(texto):
         hallazgos.append("le exige a la entidad probar una tarifa pactada que el hospital ya tiene")
+    if _llama_indebido_el_descuento_pactado(texto, ficha):
+        hallazgos.append(
+            f"llama unilateral o no pactado el descuento del {_porcentaje_pactado(ficha)} % "
+            f"que pacta el contrato («{pactada}»)"
+        )
     if _RE_NORMA_DEL_VACIO_TARIFARIO.search(texto):
         hallazgos.append(
             "se apoya en la norma de los servicios SIN tarifa asignada (art. 87 del "
@@ -6098,6 +6202,67 @@ def _el_facturado_es_de_una_sola_unidad(texto: str) -> bool:
     return bool(_RE_FACTURADO_UNITARIO.search(texto)) and not _RE_FACTURADO_TOTAL.search(texto)
 
 
+# Lo reconocido es de una unidad cuando la glosa lo dice: «VALOR UNITARIO
+# CONTRATADO… 279,900» (FAMISANAR). «VALOR CONTRATADO» a secas no basta.
+_RE_RECONOCIDO_UNITARIO = re.compile(
+    r"\bUNITARI[OA]\s+(?:CONTRATAD[OA]|RECONOCID[OA]|PACTAD[OA])", re.IGNORECASE
+)
+
+
+def _con_las_unidades(info_tarifa, texto_glosa: str, valor_objetado) -> dict | None:
+    """`info_tarifa` con lo que la glosa dice de las unidades, como dato.
+
+    14-10-2026 (batería b5dd0fd1, N06-C; regla de Yesid del 05-10, GL-4919: «la
+    cifra que se compara con la tarifa del contrato siempre es la de una
+    unidad»). La incubadora de N06: «SE OBJETA DIFERENCIA DE $ 660300 DE 3
+    UNIDAD(ES)… VALOR UNITARIO CONTRATADO… 279,900… VALOR UNITARIO FACTURADO POR
+    IPS $ 500,000». La cuenta, el BLOQUE 1 y el BLOQUE EXTRA decían «Valor
+    facturado: $ 500.000» sin decir que es de un día, y N06-2 escribió que «EL
+    MONTO RECONOCIDO [$660.300] SUPERA EL VALOR FACTURADO DE $500.000».
+
+    Tres campos que leen todos por igual, sin red:
+    - `facturado_es_unitario`: la glosa dice que lo facturado es por unidad y
+      no trae un total (`_el_facturado_es_de_una_sola_unidad`);
+    - `reconocido_es_unitario`: la glosa dice «valor unitario contratado»;
+    - `unidades`: solo si la glosa trae un único número de unidades y la cuenta
+      cierra exacta: unidades × (facturado − reconocido) = objetado. Si no
+      cuadra, 0: se dice «unitario» sin número. Los totales no se escriben.
+    """
+    if not isinstance(info_tarifa, dict) or not info_tarifa.get("encontrada") or not texto_glosa:
+        return info_tarifa
+    try:
+        facturado = float(info_tarifa.get("valor_facturado") or 0)
+        reconocido = float(info_tarifa.get("valor_reconocido") or 0)
+    except (TypeError, ValueError):
+        return info_tarifa
+    fact_unit = bool(
+        facturado > 0
+        and not info_tarifa.get("facturado_asumido")
+        and _el_facturado_es_de_una_sola_unidad(texto_glosa)
+    )
+    rec_unit = bool(reconocido > 0 and _RE_RECONOCIDO_UNITARIO.search(texto_glosa))
+    unidades = 0
+    cantidades = {
+        int(n) for m in _RE_CANTIDAD_DE_UNIDADES.finditer(texto_glosa) for n in m.groups() if n
+    }
+    if fact_unit and rec_unit and len(cantidades) == 1:
+        q = next(iter(cantidades))
+        try:
+            from app.utils.moneda import parse_valor_cop
+
+            objetado = float(parse_valor_cop(valor_objetado) or 0) if valor_objetado else 0.0
+        except Exception:  # noqa: BLE001
+            objetado = 0.0
+        if q > 1 and objetado > 0 and abs(q * (facturado - reconocido) - objetado) <= 1.0:
+            unidades = q
+    return {
+        **info_tarifa,
+        "facturado_es_unitario": fact_unit,
+        "reconocido_es_unitario": rec_unit,
+        "unidades": unidades,
+    }
+
+
 def _pide_menos_de_lo_que_ya_le_pagaron(info_tarifa, texto_glosa: str) -> tuple:
     """¿El escrito reclama la tarifa del contrato habiendo cobrado ya más?
 
@@ -7841,6 +8006,28 @@ def _parrafo_cobertura_soat(eps: str, con_certificado: bool) -> str:
     )
 
 
+def _la_glosa_trae_su_liquidacion(texto_glosa: str) -> bool:
+    """¿La glosa ya dice cuánto reconoce, de cuántas unidades y con qué tarifa?
+
+    14-10-2026 (batería b5dd0fd1, N06-F). Los tres datos con los lectores que ya
+    tiene el motor, sin uno nuevo: lo reconocido (`_extraer_valores_glosa`, que
+    lee «VALOR UNITARIO CONTRATADO… 279,900»), las unidades
+    (`_RE_CANTIDAD_DE_UNIDADES`, «DE 3 UNIDAD(ES)») y la tarifa con que liquida
+    (`analizador_motivo_eps`, «TARIFA SOAT_UVB-2026 + -5%»). Falta uno, y no.
+    """
+    if not texto_glosa:
+        return False
+    try:
+        from app.services.analizador_motivo_eps import extraer_puntos_eps
+        from app.utils.parsers_glosa import _extraer_valores_glosa
+
+        reconocido = float(_extraer_valores_glosa(texto_glosa).get("reconocido") or 0)
+        base = extraer_puntos_eps(texto_glosa).get("descuento_aplicado")
+    except Exception:  # noqa: BLE001 — sin los lectores, como antes
+        return False
+    return bool(reconocido > 0 and base and _RE_CANTIDAD_DE_UNIDADES.search(texto_glosa))
+
+
 # Un tope de verdad, para las causales que no son de tarifa (revisión 30-09).
 _RE_TOPE_DE_VERDAD = re.compile(
     r"TOPE\s+(?:CONTRACTUAL|PACTADO|M[ÁA]XIMO)|SUPERA\s+EL\s+TOPE|EXCEDE\s+EL\s+TOPE",
@@ -7966,11 +8153,26 @@ def _parrafo_tarifario_determinista(
         _texto_cuenta = ""
     if _texto_cuenta.strip():
         partes.append(_texto_cuenta.strip())
+    # 14-10-2026 (batería b5dd0fd1, N06-F). La glosa de FAMISANAR ya trae el valor
+    # unitario que reconoce (279.900), las unidades (3) y la tarifa con que liquida
+    # («TARIFA SOAT_UVB-2026 + -5%»), y el párrafo le decía que «NO IDENTIFICA LA
+    # CLÁUSULA NI EL ANEXO» y le pedía el «DESGLOSE ARITMÉTICO… VALOR UNITARIO
+    # RECONOCIDO»: pedirle lo que ya dijo. Esas dos cosas se dicen siempre desde la
+    # revisión del 30-09, y esa elección no fue de Yesid. Ahora solo cuando la glosa
+    # no trae esos tres datos. La oración del pacta sunt servanda y del acuerdo
+    # modificatorio se queda mientras Yesid decide (pregunta en el informe del
+    # 14-10).
+    _trae_su_liquidacion = _la_glosa_trae_su_liquidacion(texto_glosa)
     if habla_de_tope:
         partes.append(
-            "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE CONSTARÍA EL "
-            "TOPE QUE ALEGA. SE SOLICITA QUE LO PRECISE: UN TOPE QUE NO CONSTA POR "
-            "ESCRITO EN EL ACUERDO NO ES OPONIBLE AL PRESTADOR. LA SUSTITUCIÓN "
+            (
+                ""
+                if _trae_su_liquidacion
+                else "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE CONSTARÍA EL "
+                "TOPE QUE ALEGA. SE SOLICITA QUE LO PRECISE: UN TOPE QUE NO CONSTA POR "
+                "ESCRITO EN EL ACUERDO NO ES OPONIBLE AL PRESTADOR. "
+            )
+            + "LA SUSTITUCIÓN "
             "UNILATERAL DE LA TARIFA EN VÍA DE GLOSA VULNERA EL PRINCIPIO PACTA "
             "SUNT SERVANDA (ART. 1602 DEL CÓDIGO CIVIL) Y LA BUENA FE CONTRACTUAL "
             "(ART. 871 DEL CÓDIGO DE COMERCIO), Y REQUIERE ACUERDO MODIFICATORIO "
@@ -7978,7 +8180,7 @@ def _parrafo_tarifario_determinista(
         )
     # Sin cifra no se pide el desglose de «$ 0.00 OBJETADOS» (revisión 30-09).
     _hay_valor = str(valor_objetado or "").strip() not in ("", "$ 0.00", "$0.00", "$ 0", "0")
-    if _hay_valor:
+    if _hay_valor and not _trae_su_liquidacion:
         partes.append(
             f"SE SOLICITA EL DESGLOSE ARITMÉTICO DE LOS {valor_objetado} OBJETADOS: "
             + (
@@ -13503,6 +13705,16 @@ class GlosaService:
             except Exception as _e_tc:
                 logger.debug(f"[CUPS-TRAMO] no aplicado: {_e_tc}")
 
+        # 14-10-2026 (batería b5dd0fd1, N06-C): si lo facturado y lo reconocido son
+        # de una unidad, y de cuántas es lo objetado (`_con_las_unidades`). Lo leen
+        # igual la cuenta del motor, el BLOQUE 1 y el BLOQUE EXTRA.
+        try:
+            info_tarifa = _con_las_unidades(
+                info_tarifa, tramo_del_principal or texto_base, valor_raw
+            )
+        except Exception as _e_un:  # noqa: BLE001 — sin el dato, como antes
+            logger.debug(f"[UNIDADES] no aplicado: {_e_un}")
+
         # 06-10-2026 (HUS0000468334, GL-4373) — SIN GLOSA NO HAY DICTAMEN. Ver
         # `concepto_sin_glosa`: no se llama a la IA y no se guarda nada.
         if concepto_sin_glosa(texto_base, codigo_det, valor_raw):
@@ -14414,6 +14626,35 @@ class GlosaService:
                 )
             elif es_asegura_soat:
                 nombre_real = _extraer_nombre_entidad_real(texto_base) or str(data.eps)
+                # 14-10-2026 (batería b5dd0fd1, H16). A POSITIVA (CO0701, cobertura)
+                # este aviso le ordenaba «argumentar que NO HAY CONTRATO PACTADO, por
+                # lo que rige SOAT PLENO», y el motor tiene el contrato 525 (SOAT
+                # −15 %); el BLOQUE 1 del mismo prompt decía «NO APLICA A ESTA
+                # CAUSAL». Lo mismo con HDI y Seguros Mundial (SOAT UVB −3 %) y con
+                # un contrato que existe pero no cubría la fecha («NO NIEGUES EL
+                # CONTRATO»). Si la IA obedecía, el freno de la ficha la dejaba NO
+                # LISTO. Los puntos del «sin contrato» (1, 2 y 4) van solo cuando la
+                # causal toca el contrato y la entidad de verdad no tiene uno: con
+                # pacto vigente, con uno que no regía ese día, sin la fecha del
+                # servicio (`get_contrato` lo da vencido o indeterminado) o en otra
+                # causal, no. Es la regla del freno y del BLOQUE 1 (MG-06).
+                try:
+                    from app.services.glosa_ia_prompts import (
+                        _contrato_que_no_regia as _no_regia_ase,
+                        get_contrato as _get_ctr_ase,
+                        la_causal_toca_el_contrato as _toca_ase,
+                    )
+
+                    _ficha_ase = _get_ctr_ase(str(data.eps or ""), _fecha_servicio)
+                    _sin_contrato_de_verdad = bool(
+                        _toca_ase(codigo_det, texto_ia or texto_base)
+                        and not _ficha_ase.get("_vigencia_vencida")
+                        and not _ficha_ase.get("_tarifa_indeterminada")
+                        and not _hay_tarifa_pactada_de_verdad(_ficha_ase)
+                        and _no_regia_ase(str(data.eps or ""), _fecha_servicio) is None
+                    )
+                except Exception:  # noqa: BLE001 — sin la ficha, el aviso de siempre
+                    _sin_contrato_de_verdad = True
                 # Una ARL no es una aseguradora SOAT: este aviso las mete en
                 # la misma bolsa y le ordenaba citar el Art. 177 de la Ley
                 # 100 — justo la norma que el bloque ARL prohíbe. El prompt
@@ -14431,19 +14672,28 @@ class GlosaService:
                     else "3. Citar Art. 177 Ley 100/1993 (deber de reconocimiento).\n"
                 )
                 hint_aseguradora = (
-                    "\n\n═══════════════════════════════════════════════════════\n"
-                    "⚠ ALERTA CRÍTICA: ASEGURADORA SOAT / ARL / PÓLIZA SIN CONTRATO\n"
-                    f"Entidad detectada: {nombre_real}\n"
-                    "═══════════════════════════════════════════════════════\n"
-                    "Esta entidad paga bajo MANUAL TARIFARIO SOAT VIGENTE. DEBES:\n"
-                    "1. Citar EXPLÍCITAMENTE la Resolución 054 de 2026 (vigente,\n"
-                    "   tarifas SOAT 2026) y el Decreto 2423 de 1996 (manual base).\n"
-                    "2. Argumentar que NO HAY CONTRATO PACTADO, por lo que rige\n"
-                    "   SOAT PLENO y no es admisible descontar UVB/UVT sin soporte.\n"
-                    f"{_punto_3}"
-                    "4. NO aceptar descuentos unilaterales — Art. 871 C.Comercio\n"
-                    "   exige consentimiento mutuo para modificar tarifas.\n"
-                    "5. Para régimen especial FF.MM./Policía: Decreto 1795/2000.\n"
+                    (
+                        "\n\n═══════════════════════════════════════════════════════\n"
+                        "⚠ ALERTA CRÍTICA: ASEGURADORA SOAT / ARL / PÓLIZA SIN CONTRATO\n"
+                        f"Entidad detectada: {nombre_real}\n"
+                        "═══════════════════════════════════════════════════════\n"
+                        "Esta entidad paga bajo MANUAL TARIFARIO SOAT VIGENTE. DEBES:\n"
+                        "1. Citar EXPLÍCITAMENTE la Resolución 054 de 2026 (vigente,\n"
+                        "   tarifas SOAT 2026) y el Decreto 2423 de 1996 (manual base).\n"
+                        "2. Argumentar que NO HAY CONTRATO PACTADO, por lo que rige\n"
+                        "   SOAT PLENO y no es admisible descontar UVB/UVT sin soporte.\n"
+                        f"{_punto_3}"
+                        "4. NO aceptar descuentos unilaterales — Art. 871 C.Comercio\n"
+                        "   exige consentimiento mutuo para modificar tarifas.\n"
+                        if _sin_contrato_de_verdad
+                        else "\n\n═══════════════════════════════════════════════════════\n"
+                        "⚠ ASEGURADORA SOAT / ARL / PÓLIZA\n"
+                        f"Entidad detectada: {nombre_real}\n"
+                        "═══════════════════════════════════════════════════════\n"
+                        "Lo del contrato y la tarifa está en el BLOQUE 1: síguelo. DEBES:\n"
+                        f"{_punto_3}"
+                    )
+                    + "5. Para régimen especial FF.MM./Policía: Decreto 1795/2000.\n"
                     "   Para FOMAG/PPL: Decreto 1398/2020.\n"
                     "6. Usar el nombre EXACTO de la entidad en la respuesta\n"
                     f'   ("{nombre_real}"), no genéricos como "LA ENTIDAD PAGADORA".\n'
@@ -14766,6 +15016,9 @@ class GlosaService:
                 soportes_en_el_servidor=not tiene_pdf and not _sin_soporte_alguno,
                 regla_del_caso=bool(_regla_auditor),
                 documento_que_precisa=_documento_precisado,
+                # 14-10-2026 (batería b5dd0fd1, N06-C): ver `_con_las_unidades`.
+                facturado_es_unitario=bool((info_tarifa or {}).get("facturado_es_unitario")),
+                unidades=int((info_tarifa or {}).get("unidades") or 0),
             )
             # 09-10-2026: la instrucción multi-código del principal (vacía si lee
             # la glosa entera; ver `texto_ia`).
@@ -15048,6 +15301,17 @@ class GlosaService:
                 val_fact = info_tarifa.get("valor_facturado") or 0.0
                 val_rec = info_tarifa.get("valor_reconocido") or 0.0
                 modalidad_real = t.get("modalidad") or ""
+                # 14-10-2026 (batería b5dd0fd1, N06-C): «unitario» y las unidades,
+                # solo cuando la glosa lo dice (`_con_las_unidades`).
+                _uni_fact = " (valor UNITARIO)" if info_tarifa.get("facturado_es_unitario") else ""
+                _uni_rec = " (valor UNITARIO)" if info_tarifa.get("reconocido_es_unitario") else ""
+                _n_uni = int(info_tarifa.get("unidades") or 0)
+                _uni_linea = (
+                    f"  • Unidades objetadas: {_n_uni} (lo objetado es la diferencia por "
+                    f"unidad × {_n_uni}; no escribas el valor de una unidad como el total)\n"
+                    if _n_uni > 1
+                    else ""
+                )
                 contrato_real = t.get("contrato_numero") or ""
                 cups_real = t.get("codigo_cups") or cups_verificado or ""
                 tipo_t = t.get("tipo_tarifa", "VALOR_FIJO")
@@ -15078,15 +15342,16 @@ class GlosaService:
                         f"  • Fuente           : {t.get('fuente_archivo') or 'catálogo oficial'}"
                         f" ({modalidad_real})\n"
                         + (
-                            f"  • Valor facturado HUS: ${val_fact:,.0f}\n"
+                            f"  • Valor facturado HUS: ${val_fact:,.0f}{_uni_fact}\n"
                             if val_fact > 0
                             else "  • Valor facturado HUS: NO REGISTRADO en el caso\n"
                         )
                         + (
-                            f"  • Valor reconocido EPS: ${val_rec:,.0f}\n"
+                            f"  • Valor reconocido EPS: ${val_rec:,.0f}{_uni_rec}\n"
                             if val_rec > 0
                             else "  • Valor reconocido EPS: NO REGISTRADO en el caso\n"
                         )
+                        + _uni_linea
                         + "\nREGLAS OBLIGATORIAS:\n"
                         "  1. NO la llames «tarifa pactada» ni nombres un contrato por ella:\n"
                         "     es la tarifa institucional del HUS (o la SOAT), de referencia.\n"
@@ -15109,15 +15374,16 @@ class GlosaService:
                         # pactado (ver el dictamen GL-204). Si no hay cifra, se le
                         # dice a la IA que no la hay.
                         + (
-                            f"  • Valor facturado HUS: ${val_fact:,.0f}\n"
+                            f"  • Valor facturado HUS: ${val_fact:,.0f}{_uni_fact}\n"
                             if val_fact > 0
                             else "  • Valor facturado HUS: NO REGISTRADO en el caso\n"
                         )
                         + (
-                            f"  • Valor reconocido EPS: ${val_rec:,.0f}\n"
+                            f"  • Valor reconocido EPS: ${val_rec:,.0f}{_uni_rec}\n"
                             if val_rec > 0
                             else "  • Valor reconocido EPS: NO REGISTRADO en el caso\n"
                         )
+                        + _uni_linea
                         + f"  • Recomendación sistema: {rec.get('titulo', '')}\n\n"
                         + "REGLAS OBLIGATORIAS:\n"
                         "  1. Cita SIEMPRE el contrato y la modalidad REALES del catálogo,\n"
@@ -15311,12 +15577,27 @@ class GlosaService:
                     pide_el_parrafo_frente_a_la_glosa as _pide_frente,
                 )
 
+                from app.services.glosa_ia_prompts import (
+                    el_contrato_rige as _rige_pts,
+                    get_contrato as _get_ctr_pts,
+                    la_causal_toca_el_contrato as _toca_pts,
+                )
+
+                # 14-10-2026 (batería b5dd0fd1, CON-03 y N06-A): la ficha de la
+                # entidad del papel —la misma del freno de la ficha— solo si el
+                # contrato rige ese día y la causal es de tarifa o de contrato,
+                # con las condiciones del BLOQUE 1 (MG-06). Con ella, el «-5 %»
+                # que es el del contrato no se manda refutar como unilateral.
+                _ficha_pts = _get_ctr_pts(str(data.eps or ""), _fecha_servicio)
+                if not (_rige_pts(_ficha_pts) and _toca_pts(codigo_det, texto_ia or "")):
+                    _ficha_pts = None
                 # 13-10-2026 (batería 9c39ebc3, MEN-4): con la plantilla del banco
                 # no hay «párrafo 2»; lo que la EPS objeta va en el párrafo
                 # «FRENTE A LA GLOSA…» que pide el bloque de la plantilla.
                 bloque_motivo = construir_bloque_motivo_eps(
                     texto_ia,
                     parrafo_frente=_pide_frente(_ejemplos_gold, codigo_det, _objecion_entidad),
+                    contrato_que_rige=_ficha_pts,
                 )
                 if bloque_motivo:
                     user_prompt = user_prompt + bloque_motivo
@@ -16425,6 +16706,10 @@ class GlosaService:
                 from app.services.glosa_ia_prompts import NO_AFIRMAR_SIN_FECHA
                 from app.services.glosa_ia_prompts import get_contrato as _get_ctr_v
 
+                from app.services.glosa_ia_prompts import (
+                    la_causal_toca_el_contrato as _toca_v,
+                )
+
                 _ficha_vig = _get_ctr_v(
                     str(getattr(data, "eps", "") or ""),
                     _fecha_servicio,
@@ -16439,6 +16724,23 @@ class GlosaService:
                     # no se anota que el dictamen afirmaba algo: no afirmó nada.
                     def _no_afirmo(casilla: str) -> bool:
                         return NO_AFIRMAR_SIN_FECHA in str(casilla or "").upper()
+
+                    # 14-10-2026 (batería b5dd0fd1, H17 a). En una causal que no
+                    # toca el contrato ni la tarifa (N15, FA0201 de COMPENSAR, sin
+                    # fecha) el recuadro del papel salía con «CONTRATO CON VIGENCIA
+                    # TERMINADA» y «SE LIQUIDA A SOAT PLENO»; con fecha, la misma
+                    # glosa sale sin esos renglones, porque el BLOQUE 1 pide dejarlos
+                    # vacíos. Ahora sale igual sin fecha (MG-06): no se pisan con la
+                    # ficha, y la marca para la IA, si la devolvió, no llega al
+                    # papel. En las causales de tarifa sin fecha la ficha sigue
+                    # pisando: qué dice ahí el papel es pregunta para Yesid (P-45).
+                    _toca_la_causal = _toca_v(codigo_det, texto_ia or texto_base)
+                    if not _toca_la_causal:
+                        _num_ficha = _tar_ficha = ""
+                        if _no_afirmo(contrato_ia):
+                            contrato_ia = ""
+                        if _no_afirmo(tarifa_ia):
+                            tarifa_ia = ""
 
                     if _num_ficha and _num_ficha != contrato_ia:
                         if not _no_afirmo(contrato_ia):
@@ -17952,6 +18254,15 @@ class GlosaService:
                 )
                 if _contra:
                     _detalle = "; ".join(_contra)
+                    # 14-10-2026 (b5dd0fd1, CON-01 y H06): «En una glosa de tarifa…»
+                    # solo si lo es (N12-3 es AU2302). El título no cambia: es la marca.
+                    _fin_cf = (
+                        "En una glosa de tarifa, eso es concederle lo que objetó. <b>Corrija "
+                        "la argumentación para que hable de la tarifa pactada real antes "
+                        "de radicar.</b>"
+                        if str(locals().get("codigo_det") or "").upper().startswith("TA")
+                        else "<b>Corrija la argumentación antes de radicar.</b>"
+                    )
                     dictamen = dictamen.rstrip() + (
                         '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
                         'padding:16px;margin:15px 0;border-radius:8px;">'
@@ -17961,10 +18272,7 @@ class GlosaService:
                         f"La argumentación {_detalle}. El contrato está cargado en el "
                         "motor y sale impreso en el recuadro de este mismo dictamen: a "
                         "la entidad le basta leerlo —o abrir su copia del contrato— "
-                        "para tumbar la respuesta sin discutir el fondo. En una glosa "
-                        "de tarifa, eso es concederle lo que objetó. <b>Corrija la "
-                        "argumentación para que hable de la tarifa pactada real antes "
-                        "de radicar.</b></p></div>"
+                        f"para tumbar la respuesta sin discutir el fondo. {_fin_cf}</p></div>"
                     )
                     _correcciones.append(
                         "OJO: la argumentación contradice el contrato que el motor "
@@ -20130,6 +20438,27 @@ class GlosaService:
                 score = round(min(float(score), _conf_bloq * 100.0 + 10.0), 1)
         except Exception as _e_cb:
             logger.debug(f"[CONFIANZA-BLOQUEO] no aplicado: {_e_cb}")
+
+        # 14-10-2026 (batería b5dd0fd1, H06). El segundo intento que pide el valor
+        # objetado («valor_no_textual») puede volver sin él, y el motor se queda con
+        # la primera respuesta sin decir nada: N12-3, N03-3 y N08-1 salieron sin la
+        # cifra. Es un aviso, no un NO LISTO: endurecerlo es decisión de Yesid.
+        try:
+            _dig_obj = re.sub(r"[^\d]", "", str(valor_raw or ""))
+            _arg_final = _solo_texto_argumento(dictamen or "") or ""
+            if (
+                len(_dig_obj) >= 4
+                and not str(valor_raw or "").upper().startswith("EL VALOR")
+                and _arg_final.strip()
+                and _dig_obj not in re.sub(r"[^\d]", "", _arg_final)
+            ):
+                _correcciones = list(locals().get("_correcciones") or []) + [
+                    f"OJO: el escrito no dice el valor objetado ({valor_raw}). La entidad "
+                    "lee primero la cifra: escríbala en el párrafo de la glosa antes de "
+                    "radicar."
+                ]
+        except Exception as _e_vo:  # noqa: BLE001 — sin el aviso, como antes
+            logger.debug(f"[VALOR-AUSENTE] aviso no aplicado: {_e_vo}")
 
         # 25-09-2026 — La nota de la fecha del RIPS va por todos los caminos,
         # también los de salida temprana: el texto fijo y el dictamen directo

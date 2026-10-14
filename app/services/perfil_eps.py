@@ -87,7 +87,9 @@ PERFILES_EPS: dict[str, dict] = {
         "cierre_preferido": "solicitud de conciliación interadministrativa",
     },
     "POLICIA NACIONAL": {
-        "estilo": "institucional-militar",
+        # 14-10-2026 (batería b5dd0fd1, N10-C): «institucional-militar», con la
+        # orden de adaptar el escrito al estilo, y N10-2 habló del «RÉGIMEN MILITAR».
+        "estilo": "institucional-policial",
         "caracteristicas": (
             "Subsistema de Salud Policía Nacional. Similar a FF.MM. pero con "
             "particularidades: UVB y Resoluciones específicas (00011/2025)."
