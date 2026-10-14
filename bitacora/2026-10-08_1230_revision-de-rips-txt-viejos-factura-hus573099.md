@@ -127,6 +127,27 @@ archivos sí.
   - 42 días cobrados por 41 noches;
   - la fecha de 2026 con el RIPS en TXT.
 
+**Megaplano de Positiva para la HUS573099 (14-10).** Yesid pasó tres cosas: el instructivo del portal de cuentas médicas de Positiva (PDF, MIS-4-1-3-FR07 v13), la plantilla `megaplano_template.xlsx` y los RIPS del envío 236971 (`AP236971.zip`). Pidió llenar la plantilla con los RIPS, «lo más rápido posible».
+- **El zip:** los archivos son los de la tercera revisión, salvo el AP. En el AP ya repartieron las fechas día por día, por ejemplo 5 terapias diarias durante 22 días. Era un pendiente de la tercera revisión.
+- **Lo que se entregó** (en la máquina de trabajo, no en el repositorio, porque lleva datos del paciente):
+  - `MEGAPLANO_POSITIVA_HUS573099.xlsx`: la plantilla con 706 renglones, uno por servicio (AC 24, AP 526, AM 64, AT 92);
+  - `CONTROL_MEGAPLANO_HUS573099.xlsx`: de dónde salió cada dato y qué hay que confirmar.
+- **Cómo se comprobó:**
+  - la suma de los renglones da $131.291.212, igual que el AF;
+  - en todos, cantidad × valor unitario = total;
+  - todas las columnas se revisaron contra la longitud y la obligatoriedad de la plantilla.
+- **Descripciones de consultas y procedimientos:** salen del catálogo de tarifas propias del HUS y de la homologación CUPS del motor.
+- **Lo que falta (marcado en amarillo):**
+  - la descripción de los códigos 937000 y 960200 (2 renglones cada uno): las tablas del motor no los tienen y no se inventó;
+  - la cantidad del oxígeno: 358.560 no cabe en los 5 dígitos de la columna.
+- **Lo que se supuso y hay que confirmar:**
+  - código regional 28 (Oriente);
+  - discapacidad «N»;
+  - el código de detalle de las cirugías, vacío;
+  - la fecha de la factura, 08/10/2026.
+- **Algo que no cuadra:** la plantilla de Positiva da **1423** como código de ARL Positiva, y los RIPS dicen 2415.
+- **El separador:** el portal pide el megaplano en .txt dentro de un .zip, y el instructivo no dice el separador.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
