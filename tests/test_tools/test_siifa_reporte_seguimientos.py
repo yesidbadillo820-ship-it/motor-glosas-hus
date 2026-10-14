@@ -380,3 +380,107 @@ def test_por_meses_completo_se_guarda_con_su_nombre(monkeypatch, entorno):
 
     assert _filas_del_excel(salida) == meses
     assert not (entorno / "informe_PARCIAL.xlsx").exists()
+
+
+# ── SIIFA que no contesta (14-10-2026, Socorro de enero a abril) ─────────────
+
+
+def _sin_respuesta_nunca(ini, fin):
+    raise SiifaApiError(0, "The read operation timed out")
+    yield  # pragma: no cover
+
+
+def test_si_siifa_no_contesta_nada_el_bot_para_pronto(monkeypatch, entorno):
+    """El 14-10 SIIFA no contestó ni una consulta de Socorro, y el bot siguió
+    partiendo cada mes en pedazos: 53 períodos fallidos y horas de pantalla
+    (cada consulta caída gasta unos 3 minutos). Debe parar a las pocas."""
+    cliente = ClienteFalso(_sin_respuesta_nunca)
+    _correr(monkeypatch, cliente, entorno / "informe.xlsx", ["--por-meses"])
+
+    assert len(cliente.consultas) == rep.SIN_RESPUESTA_SEGUIDAS
+
+
+def test_al_parar_queda_anotado_todo_lo_que_falto():
+    """Lo que ya salió se guarda, y lo que falta va desde el primer día sin
+    respuesta hasta el final del rango, para repetir solo ese tramo."""
+
+    def guion(ini, fin):
+        if ini.startswith("2026-01"):
+            yield _registro(1, 1)
+            return
+        raise SiifaApiError(0, "The read operation timed out")
+
+    cliente = ClienteFalso(guion)
+    filas, fallidos = [], []
+    rep._bajar_por_meses(cliente, {}, date(2026, 1, 1), date(2026, 4, 30), filas, fallidos)
+
+    assert len(filas) == 1
+    # Febrero se parte hasta un pedazo de dos días que también se cae; con la
+    # consulta siguiente se completa la racha y se para.
+    assert fallidos == ["2026-02-01 a 2026-02-02", "2026-02-03 a 2026-04-30"]
+    assert len(cliente.consultas) == 1 + rep.SIN_RESPUESTA_SEGUIDAS
+
+
+def test_un_mes_pesado_que_sale_en_pedazos_no_hace_parar(monkeypatch, entorno):
+    """Lo normal con un mes pesado: el mes, la mitad, el cuarto y el octavo se
+    caen, y los pedazos de dos días sí salen. Eso no es SIIFA caído."""
+
+    def guion(ini, fin):
+        d_ini, d_fin = date.fromisoformat(ini), date.fromisoformat(fin)
+        if (d_fin - d_ini).days > 2:
+            raise SiifaApiError(0, "The read operation timed out")
+        yield _registro(d_ini.toordinal(), d_ini.month)
+
+    cliente = ClienteFalso(guion)
+    salida = entorno / "informe.xlsx"
+    _correr(monkeypatch, cliente, salida, ["--por-meses"])
+
+    assert salida.exists(), "un mes pesado que salió completo no es un informe PARCIAL"
+    assert _filas_del_excel(salida) > 30
+
+
+# ── El RESUMEN cuenta cada devolución una vez ───────────────────────────────
+
+
+def _fila(factura: str, tipo: str, valor: int, respuesta: str = "SI") -> dict:
+    return {
+        "razon_social_eps": "SANITAS",
+        "nit_eps": "800251440",
+        "tipo_seguimiento": tipo,
+        "numero_factura": factura,
+        "valor_glosa": valor,
+        "tiene_respuesta": respuesta,
+    }
+
+
+def test_el_resumen_cuenta_cada_devolucion_una_vez():
+    """En SIIFA cada renglón de una devolución trae el valor de la factura
+    entera. Sumados renglón por renglón, las 236 facturas devueltas de Socorro
+    daban $3.489 millones en vez de $104 millones (13-10-2026)."""
+    filas = [_fila("DHMB1", "DEVOLUCION", 1_000_000) for _ in range(171)]
+    filas += [_fila("DHMB2", "GLOSA", 300, "NO"), _fila("DHMB2", "GLOSA", 200)]
+
+    resumen = {(r[0], r[1]): r for r in rep._resumen(filas)}
+
+    devolucion = resumen[("SANITAS", "DEVOLUCION")]
+    assert devolucion[2:] == (171, 1, 0, 1_000_000)
+    glosa = resumen[("SANITAS", "GLOSA")]
+    assert glosa[2:] == (2, 1, 1, 500)
+
+
+def test_la_hoja_resumen_trae_el_total_y_explica_el_valor(tmp_path):
+    filas = [_fila("DHMB1", "DEVOLUCION", 1_000_000) for _ in range(3)]
+    filas.append(_fila("DHMB2", "GLOSA", 500, "NO"))
+    for f in filas:
+        f.setdefault("id_seguimiento_factura_glosa", id(f))
+    ruta = tmp_path / "informe.xlsx"
+
+    rep.escribir_xlsx(filas, ruta)
+
+    from openpyxl import load_workbook
+
+    ws = load_workbook(ruta)["RESUMEN"]
+    valores = [[c.value for c in fila] for fila in ws.iter_rows()]
+    total = next(v for v in valores if v[0] == "TOTAL")
+    assert total[2:6] == [4, 2, 1, 1_000_500]
+    assert any("una sola vez" in str(v[0]) for v in valores)

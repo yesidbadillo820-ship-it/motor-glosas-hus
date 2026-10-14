@@ -57,6 +57,7 @@ from siifa_client import (  # noqa: E402
     buscar_clave,
 )
 import siifa_perfiles as perfiles  # noqa: E402
+from siifa_novedades import valor_total  # noqa: E402
 
 logger = logging.getLogger("siifa_reporte")
 
@@ -164,7 +165,16 @@ def _fila_reporte(fila: dict) -> dict:
 
 
 def _resumen(filas: list[dict]) -> list[tuple]:
-    agg: dict[tuple, dict] = defaultdict(lambda: {"cant": 0, "valor": 0.0, "sin_respuesta": 0})
+    """Por EPS y tipo: renglones, facturas, sin respuesta y valor.
+
+    El valor se cuenta con valor_total(): una DEVOLUCIÓN vale lo de la
+    factura UNA vez, aunque SIIFA la traiga en muchos renglones. Antes se
+    sumaba renglón por renglón, y cada renglón de una devolución trae la
+    factura entera: en Socorro (13-10-2026) dio $3.489 millones por 236
+    facturas devueltas que valen $104 millones —DHMB1105004 venía en 171
+    renglones—. El auditor preguntó, con razón, por qué salía tanto.
+    """
+    grupos: dict[tuple, list[dict]] = defaultdict(list)
     for f in filas:
         # Agrupado por EPS (adquiriente): es lo que el auditor necesita para
         # saber a quién reclamarle y por cuánto.
@@ -172,17 +182,19 @@ def _resumen(filas: list[dict]) -> list[tuple]:
             f["razon_social_eps"] or f["nit_eps"] or "SIN EPS IDENTIFICADA",
             f["tipo_seguimiento"] or "?",
         )
-        agg[clave]["cant"] += 1
-        try:
-            agg[clave]["valor"] += float(f["valor_glosa"] or 0)
-        except (TypeError, ValueError):
-            pass
-        if f["tiene_respuesta"] == "NO":
-            agg[clave]["sin_respuesta"] += 1
-    return [
-        (emisor, tipo, d["cant"], d["sin_respuesta"], d["valor"])
-        for (emisor, tipo), d in sorted(agg.items(), key=lambda kv: -kv[1]["valor"])
+        grupos[clave].append(f)
+    resumen = [
+        (
+            emisor,
+            tipo,
+            len(grupo),
+            len({f["numero_factura"] for f in grupo}),
+            sum(1 for f in grupo if f["tiene_respuesta"] == "NO"),
+            valor_total(grupo),
+        )
+        for (emisor, tipo), grupo in grupos.items()
     ]
+    return sorted(resumen, key=lambda r: -r[5])
 
 
 def escribir_xlsx(filas: list[dict], ruta: Path) -> None:
@@ -229,15 +241,44 @@ def escribir_xlsx(filas: list[dict], ruta: Path) -> None:
     ws.freeze_panes = "A2"
 
     ws2 = wb.create_sheet("RESUMEN")
-    encabezado = ["EPS (adquiriente)", "Tipo", "Cantidad", "Sin respuesta", "Valor total glosado"]
+    encabezado = [
+        "EPS (adquiriente)",
+        "Tipo",
+        "Renglones",
+        "Facturas",
+        "Sin respuesta",
+        "Valor (cada devolución una vez)",
+    ]
     ws2.append(encabezado)
     for c in range(1, len(encabezado) + 1):
         ws2.cell(row=1, column=c).fill = header_fill
         ws2.cell(row=1, column=c).font = header_font
-    for emisor, tipo, cant, sin_resp, valor in _resumen(filas):
-        ws2.append([emisor, tipo, cant, sin_resp, round(valor, 0)])
-    for col, ancho in (("A", 34), ("B", 12), ("C", 10), ("D", 14), ("E", 20)):
+    for fila_resumen in _resumen(filas):
+        ws2.append(list(fila_resumen))
+    ws2.append(
+        [
+            "TOTAL",
+            "",
+            len(filas),
+            len({f["numero_factura"] for f in filas}),
+            sum(1 for f in filas if f["tiene_respuesta"] == "NO"),
+            valor_total(filas),
+        ]
+    )
+    for c in range(1, len(encabezado) + 1):
+        ws2.cell(row=ws2.max_row, column=c).font = Font(bold=True)
+    ws2.append([])
+    ws2.append(
+        [
+            "Es TODO lo que SIIFA tiene registrado de la IPS (respondido y sin "
+            "responder), no solo lo del mes. Una devolución vale lo de la factura "
+            "una sola vez, aunque SIIFA la traiga en muchos renglones."
+        ]
+    )
+    for col, ancho in (("A", 34), ("B", 12), ("C", 11), ("D", 10), ("E", 14), ("F", 30)):
         ws2.column_dimensions[col].width = ancho
+    for r in range(2, ws2.max_row + 1):
+        ws2.cell(row=r, column=6).number_format = '"$"#,##0'
 
     ruta.parent.mkdir(parents=True, exist_ok=True)
     wb.save(str(ruta))
@@ -297,6 +338,35 @@ def _meses(ini: date, fin: date) -> list[tuple[date, date]]:
     return tramos
 
 
+# Consultas seguidas sin respuesta antes de rendirse. Un mes pesado que sí sale
+# en pedazos falla a lo sumo 4 veces seguidas (el mes, la mitad, el cuarto, el
+# octavo) antes de que un pedazo de dos días traiga algo. Seis seguidas
+# —incluidos dos pedazos de dos días— ya no es un período pesado: es SIIFA que
+# no está contestando.
+SIN_RESPUESTA_SEGUIDAS = 6
+
+
+class SiifaNoContesta(Exception):
+    """SIIFA lleva varias consultas seguidas sin contestar nada.
+
+    Cada consulta que se cae gasta unos 3 minutos (tres intentos de un minuto).
+    El 14-10-2026, con Socorro de enero a abril, el bot siguió partiendo y
+    reintentando: 53 períodos fallidos, horas de pantalla, y 176 registros.
+    Parar y decir desde dónde falta ahorra esas horas.
+    """
+
+    def __init__(self, desde: date) -> None:
+        super().__init__(desde.isoformat())
+        self.desde = desde
+
+
+class _Racha:
+    """Cuenta las consultas que se caen una tras otra, sin ninguna buena en medio."""
+
+    def __init__(self) -> None:
+        self.fallas = 0
+
+
 def _bajar_rango(
     cliente: SiifaClient,
     filtros: dict,
@@ -305,12 +375,15 @@ def _bajar_rango(
     filas: list[dict],
     fallidos: list[str],
     profundidad: int = 0,
+    racha: _Racha | None = None,
 ) -> None:
     """Baja un período. Si el servidor no aguanta, lo parte en dos y reintenta.
 
     Lo bajado se acumula aparte y sólo se suma al informe si el período salió
     completo: así, al partir y reintentar, ningún registro queda duplicado.
+    Si SIIFA deja de contestar del todo, lanza SiifaNoContesta (ver arriba).
     """
+    racha = racha or _Racha()
     etiqueta = f"{ini} a {fin}"
     parcial: list[dict] = []
     try:
@@ -321,13 +394,16 @@ def _bajar_rango(
         ):
             parcial.append(_fila_reporte(cruda))
     except SiifaApiError as exc:
+        racha.fallas += 1
+        if racha.fallas >= SIN_RESPUESTA_SEGUIDAS:
+            raise SiifaNoContesta(ini) from exc
         # Igual que arriba: quedarse sin respuesta (status 0) significa lo mismo
         # que un 500 — el tramo pedido es demasiado pesado y hay que partirlo.
         pesado = exc.status_code >= 500 or exc.status_code == 0
         if pesado and profundidad < 4 and (fin - ini).days >= 1:
             medio = ini + (fin - ini) / 2
             logger.warning("El período %s es muy pesado para SIIFA; lo parto en dos.", etiqueta)
-            _bajar_rango(cliente, filtros, ini, medio, filas, fallidos, profundidad + 1)
+            _bajar_rango(cliente, filtros, ini, medio, filas, fallidos, profundidad + 1, racha)
             _bajar_rango(
                 cliente,
                 filtros,
@@ -336,16 +412,48 @@ def _bajar_rango(
                 filas,
                 fallidos,
                 profundidad + 1,
+                racha,
             )
             return
         logger.error("No se pudo traer el período %s: %s", etiqueta, exc)
         fallidos.append(etiqueta)
         return
 
+    racha.fallas = 0
     filas.extend(parcial)
     if parcial:
         logger.info(
             "Período %s: %d registros (total acumulado: %d).", etiqueta, len(parcial), len(filas)
+        )
+
+
+def _bajar_por_meses(
+    cliente: SiifaClient,
+    filtros: dict,
+    ini: date,
+    fin: date,
+    filas: list[dict],
+    fallidos: list[str],
+) -> None:
+    """Recorre el rango mes por mes. Si SIIFA deja de contestar, para y anota
+    todo lo que faltó, desde el primer día sin respuesta hasta el final."""
+    racha = _Racha()
+    try:
+        for mes_ini, mes_fin in _meses(ini, fin):
+            _bajar_rango(cliente, filtros, mes_ini, mes_fin, filas, fallidos, racha=racha)
+    except SiifaNoContesta as corte:
+        fallidos.append(f"{corte.desde} a {fin}")
+        # Para repetir de una sola vez todo lo que faltó, desde el primer
+        # período caído (puede ser anterior al corte) hasta el final.
+        primero = min(f[:10] for f in fallidos)
+        logger.error(
+            "SIIFA no contestó %d consultas seguidas, y cada una espera unos 3 minutos. "
+            "Paro aquí para no gastar horas. Vuelva a correrlo más tarde (temprano en "
+            "la mañana o en la noche suele contestar), solo lo que faltó: "
+            "--por-meses --desde %s --hasta %s",
+            SIN_RESPUESTA_SEGUIDAS,
+            primero,
+            fin,
         )
 
 
@@ -547,8 +655,7 @@ def main() -> None:
                 logger.info(
                     "Bajando por meses, de %s a %s (cada mes es una consulta liviana).", ini, fin
                 )
-                for mes_ini, mes_fin in _meses(ini, fin):
-                    _bajar_rango(cliente, filtros, mes_ini, mes_fin, filas, periodos_fallidos)
+                _bajar_por_meses(cliente, filtros, ini, fin, filas, periodos_fallidos)
             else:
                 for cruda in cliente.listar_seguimientos(
                     fecha_creacion_inicio=args.desde,
@@ -597,8 +704,7 @@ def main() -> None:
                     logger.info("Y bajo la tanda de %d a 200 registros, que es lo liviano.", tam)
                     filtros["registros_por_pagina"] = 200
                 try:
-                    for mes_ini, mes_fin in _meses(ini, fin):
-                        _bajar_rango(cliente, filtros, mes_ini, mes_fin, filas, periodos_fallidos)
+                    _bajar_por_meses(cliente, filtros, ini, fin, filas, periodos_fallidos)
                 except KeyboardInterrupt:
                     interrumpido = True
                     logger.warning("Cancelado por el usuario — guardo lo bajado.")

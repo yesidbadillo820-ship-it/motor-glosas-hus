@@ -164,6 +164,24 @@ consultas, un mes que no cayó en el rango—, el Excel se guarda como
 hasta el **31 de diciembre** del año, para no dejar por fuera lo que una EPS
 registró con fecha futura.
 
+**Si SIIFA deja de contestar, el bot para** (desde el 14-10-2026). Cada
+consulta que se cae gasta unos 3 minutos. Cuando se caen 6 seguidas, sin
+ninguna buena en medio, ya no es un mes pesado: es SIIFA que no está
+contestando. El bot guarda lo que alcanzó a bajar y dice desde qué fecha
+repetir (`--por-meses --desde … --hasta …`). Antes seguía partiendo cada mes
+en pedazos. El 14-10, con Socorro de enero a abril, gastó horas, dejó 53
+períodos fallidos y trajo 176 registros.
+
+### Qué dice la hoja RESUMEN del informe
+
+Es **todo** lo que SIIFA tiene registrado de la IPS, respondido y sin
+responder; no es solo lo del mes. Lo pendiente es la columna «Sin respuesta».
+El valor de una **devolución** se cuenta **una vez por factura**, porque en
+SIIFA cada renglón de una devolución trae el valor de la factura entera.
+Antes del 14-10-2026 se sumaba renglón por renglón. En Socorro eso daba
+$3.487 millones por las devoluciones de SANITAS, que son 224 facturas por
+$102 millones (DHMB1105004 venía en 171 renglones).
+
 ### Ver todo lo que SIIFA manda de una factura (no guarda nada)
 
 ```powershell
