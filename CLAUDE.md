@@ -375,6 +375,18 @@ Contexto adicional por flujo de trabajo (léelos cuando el tema aplique):
 - **Secretos:** nunca subir contraseñas ni claves. Las claves de los portales
   de la Suite Cartera HUS van en `config/entidades.credenciales.json` (local,
   no versionado).
+- **Dónde está el repositorio en el PC de cartera: `C:\motor-glosas\repo`**
+  (lo fijó el auditor el 14-10-2026). Es la copia del Motor, y el
+  autodespliegue (`tools/autodeploy_motor_local.cmd`) la deja al día sola:
+  revisa cada 5 minutos y espera hasta una hora si alguien está usando la
+  página. Los comandos para el auditor arrancan con `cd C:\motor-glosas\repo`,
+  **sin `git pull` ni `git switch`**. Lo que produzcan los bots se guarda
+  **fuera** del repositorio (por ejemplo `D:\USUARIO CARTERA\Documents\SIIFA\…`),
+  porque el autodespliegue hace `git reset --hard`. Muchas guías viejas todavía
+  dicen `cd C:\temp-notas`, y el 14-10 desapareció
+  `D:\USUARIO CARTERA\Documents\motor-glosas-hus`. Las copias que se
+  encontraron en `D:\temp-notas` y en `D:\USUARIO CARTERA\Downloads` son de
+  julio a septiembre: no se usan para correr un bot.
 - **Privilegios en las instrucciones de despliegue:** toda indicación para
   correr un bot debe decir CON QUÉ PERMISOS se corre. Nunca decir «doble clic»
   a secas si el bot necesita más. En concreto:

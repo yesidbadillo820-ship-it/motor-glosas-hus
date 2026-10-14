@@ -44,7 +44,27 @@ RESUMEN. El de Socorro trae además la hoja FECHA_FUTURA_YA_RESPONDIDAS, con
 las 748. También quedó `ESTADO_TRAMITE_<IPS>_14OCT.xlsx`, el semáforo de
 cada IPS.
 
+**La carpeta del programa cambió (14-10).** Al ir a bajar Socorro, la
+carpeta `D:\USUARIO CARTERA\Documents\motor-glosas-hus` ya no existía. El
+30-09 estaba y el 13-10 todavía se usó. Se buscaron otras copias en D: y en
+`C:\Users\cartera`. Aparecieron cinco, en `D:\temp-notas` y en
+`D:\USUARIO CARTERA\Downloads`, todas de julio a principios de septiembre y
+ninguna con los arreglos del 30-09. **El auditor decidió trabajar desde
+`C:\motor-glosas`**: los comandos se corren desde `C:\motor-glosas\repo`, la
+copia del Motor, que el autodespliegue pone al día solo. Ahí no se hace
+`git pull`, y los informes se siguen guardando en
+`D:\USUARIO CARTERA\Documents\SIIFA`. Quedó escrito en `CLAUDE.md`, para los
+demás chats, y en las dos guías de SIIFA, que todavía mandaban a
+`cd C:\temp-notas` con `git pull`.
+
 #### PENDIENTE
+- Hay unas 40 guías y avisos de uso de otros frentes (COOSALUD, ADRES,
+  Dispensario, Mutual Ser…) que todavía dicen `desde C:\temp-notas`. Sólo
+  se corrigieron las de SIIFA. Las carpetas `C:\temp-notas\zonaser-chrome` y
+  `pdfs_mutualser` son carpetas de datos de los bots de Mutual Ser, no el
+  repositorio: esas no se tocan.
+- Averiguar qué pasó con `D:\USUARIO CARTERA\Documents\motor-glosas-hus`: se
+  le dio al auditor un comando para buscarla en la Papelera.
 - **Socorro:** volver a bajar sólo de enero a abril (`--por-meses --desde
   2026-01-01 --hasta 2026-04-30`) y juntarlo con el del 13-10.
 - **Socorro:** cargar las 526 glosas con fecha 09-10-2026 ($29.881.076), que
@@ -67,3 +87,12 @@ cada IPS.
   Socorro.
 - Armar los cargues a medida que las clínicas devuelvan las listas
   respondidas.
+
+#### CHANGELOG
+- `CLAUDE.md` (Notas técnicas útiles): en el PC de cartera, el repositorio
+  es `C:\motor-glosas\repo`. Ahí no se hace `git pull` ni `git switch`, y lo
+  que producen los bots se guarda fuera del repositorio.
+- `tools/README_siifa.md` («Ir a la carpeta del repo») y
+  `docs/CARGUE_SIIFA_PASO_A_PASO.md` (paso 0): `cd C:\motor-glosas\repo` en
+  vez de `cd C:\temp-notas` y `git pull`. Explican por qué y cómo ver si ya
+  llegó un arreglo (`git -C C:\motor-glosas\repo log -1`).
