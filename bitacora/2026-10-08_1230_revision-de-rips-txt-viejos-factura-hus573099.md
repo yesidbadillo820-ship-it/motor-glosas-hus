@@ -207,6 +207,26 @@ Se agregó una tercera versión separada por punto y coma, el separador que usa 
   - confirmar que $107.627.233 es el valor de la FEV, o que hay nota crédito por $611.651;
   - la fecha de 2026 con el RIPS en TXT, que decide Cartera.
 
+**Soportes de la HUS573286 (14-10).** Yesid pasó `RAN_900006037_HUS573286.zip`, con 8 PDF (CRC, EPI, FEV, HAM, HEV, PDE, PDX y RAN). Se entregaron, en la máquina de trabajo:
+- `HUS_573286.zip`, listo para el cargue masivo de Positiva;
+- `REVISION_SOPORTES_HUS573286.xlsx`;
+- `US237022.zip`, actualizado.
+
+Lo que se encontró:
+- **La factura y los RIPS no cuadran.** La FEV vale **$108.238.884** y cobra 22 días de 129A01. Los RIPS 237022 dicen 21 días y $107.627.233. Diferencia: $611.651. Lo decide Cartera: o los RIPS vuelven a 22 días, o se hace nota crédito.
+- **Riesgo de doble cobro.** El PDE traía la lista de chequeo de la factura **HUS346538** (29/01/2025, $114.334.166), de la misma hospitalización. La HUS573286 es una refacturación. Hay que confirmar que la HUS346538 está anulada.
+- **Lo que se corrigió:**
+  - se quitaron del PDE las 3 páginas de esa lista;
+  - se sacó la descripción quirúrgica (DQX) de la HEV, páginas 1228 a 1233: 2 cirugías, el 22/12/2024 y el 02/01/2025;
+  - la HEV se comprimió de 18,9 a 8,98 MB, sin perder páginas, porque Positiva admite máximo 10 MB por PDF;
+  - los soportes van en la carpeta HUS_573286, como pide el cargue masivo;
+  - la hora de ingreso del AH pasó de 01:18 a 00:13, según la epicrisis y la FEV.
+- **Para revisar:**
+  - fechas y códigos de las cirugías del AP frente a la descripción quirúrgica (021106, 867001 frente a 867002, 866701, 389105);
+  - el diagnóstico de egreso de la epicrisis (Z018, J189…) frente al S069 del AH;
+  - el motivo de consulta es una herida por arma de fuego causada por un tercero, y se cobra como accidente de trabajo: no viene el reporte del accidente;
+  - los nombres de los PDF deben coincidir con los del módulo «Configuración» del portal.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
