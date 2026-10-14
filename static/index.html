@@ -1183,6 +1183,24 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .mesa-firma input{width:100%;margin-bottom:.25rem;border:1px solid var(--border);border-radius:var(--r-sm,6px);padding:.2rem .35rem;font-size:.76rem;background:var(--bg-card);color:var(--text)}
 .mesa-todo button:hover{border-color:var(--c-teal2);color:var(--text)}
 .mesa-nc{font-size:.68rem;color:var(--text3);white-space:nowrap}
+/* Lo que ya se aceptó antes (13-10-2026): lo aceptado en la glosa inicial y
+   la nota crédito que la factura ya tiene. En ámbar: es lo que no se debe
+   volver a aceptar. */
+.mesa-previo{color:var(--c-amber,#d97706);font-weight:700}
+.mesa-ncp{display:block;max-width:260px;white-space:normal;font-size:.68rem;line-height:1.3;color:var(--text);cursor:help;
+  border-left:3px solid var(--c-amber,#d97706);padding-left:.35rem;max-height:3.9em;overflow:hidden}
+.mesa-ncp b{color:var(--c-amber,#d97706)}
+.mesa-falta-concepto{display:block;font-size:.64rem;color:var(--c-amber,#d97706);font-weight:600;margin-top:.1rem}
+/* La frase completa que va al acta, debajo de la casilla del concepto. */
+.mesa-frase{display:block;max-width:320px;white-space:normal;font-size:.66rem;line-height:1.3;color:var(--text);margin-top:.15rem}
+.mesa-tabla td.txt{min-width:240px}
+/* «Por conciliar» se escribe (13-10-2026): en negrilla, como antes. */
+.mesa-tabla input.mesa-porc{font-weight:700;min-width:7.5rem}
+.mesa-eliminadas{margin-top:.6rem;font-size:.78rem}
+/* .btn trae display:inline-flex, que le gana al atributo hidden. */
+#mesa-eliminar[hidden]{display:none}
+.mesa-eliminadas li{margin:.2rem 0}
+.mesa-tabla .txt input[disabled]{background:var(--bg);color:var(--text3)}
 /* Limpieza de la tabla: filas alternas y menos peso visual en las líneas.
    Con 146 renglones, la cuadrícula completa cansa y se pierde el renglón. */
 .mesa-tabla tbody tr:nth-child(even){background:color-mix(in srgb,var(--text3) 3%,transparent)}
@@ -4977,8 +4995,13 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                 <option value="">Retomar una mesa…</option>
               </select>
               <button class="btn btn-ghost btn-sm" onclick="mesaListar()">Actualizar</button>
+              <!-- Eliminar una mesa (13-10-2026): sale de la lista, no se borra. -->
+              <button class="btn btn-ghost btn-sm" id="mesa-eliminar" onclick="mesaEliminar()" hidden
+                title="Quita esta mesa de la lista. No se borra nada: se recupera en «Mesas eliminadas».">Eliminar esta mesa</button>
+              <button class="btn btn-ghost btn-sm" onclick="mesaVerEliminadas()" title="Las mesas que se quitaron de la lista, para recuperarlas">Mesas eliminadas</button>
             </div>
           </div>
+          <div id="mesa-eliminadas" class="mesa-eliminadas" hidden></div>
 
           <div id="mesa-cuerpo" style="display:none;margin-top:.8rem">
             <div id="mesa-cifras" class="mesa-cifras"></div>
@@ -4994,7 +5017,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                 <label>Número de acta<input type="text" id="mesa-d-acta" maxlength="60" onchange="mesaGuardarDatosActa()"></label>
                 <label>Fecha de la conciliación<input type="date" id="mesa-d-fecha" onchange="mesaGuardarDatosActa()"></label>
                 <label>Periodo<input type="text" id="mesa-d-periodo" maxlength="60" placeholder="ej: 23/02/2025 - 21/07/2025" onchange="mesaGuardarDatosActa()"></label>
+                <!-- El nombre de los archivos que se descargan (14-10-2026), como
+                     manda la gestión documental de SINAC: «ACTA Nº 859 ESE HUS - PREVISORA». -->
+                <label title="Como va la entidad en el nombre del archivo, según la gestión documental de SINAC">Entidad en el nombre del archivo<input type="text" id="mesa-d-corto" maxlength="80" onchange="mesaGuardarDatosActa()"></label>
               </div>
+              <div id="mesa-d-archivo" style="font-size:.75rem;color:var(--text3);margin-top:.3rem"></div>
             </details>
             <!-- Pedido de Yesid (06-10-2026): «que sea más intuitiva, más
                  detallada… que le sugiera al gestor si debe aceptar o no». -->
@@ -5005,12 +5032,14 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                   (lo que el hospital ya respondió en el trámite, los soportes de la factura, la posición del motor según el tipo de glosa).
                   <b>Es una sugerencia: decide usted.</b> Pulse la sugerencia o «Gestionar» para ver las razones.</li>
                 <li>A la mesa entra lo <b>Por conciliar</b>: lo glosado menos lo que el hospital ya aceptó al responder la glosa inicial (lo trae la hoja del ingeniero).
+                  Se puede escribir a mano, de $0 a lo glosado: lo que no entra a la mesa queda como aceptado en la glosa inicial, para que el acta cuadre.
                   Repártalo en dos casillas:
                   <b>Acepta IPS</b> = lo que el hospital reconoce (se descuenta con nota crédito) ·
                   <b>Levanta EPS</b> = lo que la EPS retira de la glosa (se paga).
                   El <b>Ratificado</b> se calcula solo, como en el modelo del acta: es lo que no se acepta ni se levanta.
                   Se escribe como en Colombia: <code>25.100</code>. Los botones «Acepta todo», «Levanta todo» y «Ratifica todo» ponen todo lo por conciliar en esa casilla.</li>
-                <li>Un renglón está <b>sin decidir</b> hasta que se escriba algo en él. Escriba en <b>Texto de la conciliación</b> lo que se acordó; si el hospital acepta, ese texto va también a la observación de la nota crédito. <b>Refacturar</b> es lo que se vuelve a facturar.</li>
+                <li>Un renglón está <b>sin decidir</b> hasta que se escriba algo en él. En <b>Texto de la conciliación</b> escriba <b>solo el concepto</b> (ej: <code>MAYOR MVC SEGUN CONTRATO</code>): el motor arma la frase en mayúsculas con el valor que acepta el hospital —«EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL (o TOTAL) POR EL VALOR DE $2.000 POR CONCEPTO DE, …»—, y si la EPS levanta el resto agrega «EPS LEVANTA LA DIFERENCIA POR EL VALOR DE …». Si el hospital no acepta nada y la EPS levanta, la frase es fija: «EN CONCILIACION EPS LEVANTA GLOSA»; si queda todo ratificado, también: «EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES». Si el hospital acepta, esa frase va también a la observación de la nota crédito del acta. <b>Refacturar</b> es lo que se vuelve a facturar.</li>
+                <li><b>Aceptado glosa inicial</b> y <b>Nota crédito</b> (en ámbar) son lo que ya se aceptó antes: al responder la glosa inicial o en un acta anterior. No se vuelve a aceptar. Con «Mostrar → Solo los que ya tienen algo aceptado o nota crédito» se ven todos juntos.</li>
                 <li>Si la mesa trae varias facturas, use el <b>filtro</b> de arriba de la tabla para trabajar una por una, o ver solo lo que falta decidir.</li>
                 <li>Antes de descargar, escriba <b>quién firma el acta</b> (abajo de la tabla). Al terminar: <b>Descargar acta completa</b> (el Excel del acta), <b>Descargar acta en PDF</b> (para firmar, como el acta N° 868) o <b>Descargar Excel optimizado</b> (con el resultado de cada renglón y la hoja de revisión).</li>
               </ol>
@@ -5023,7 +5052,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                 <select id="mesa-f-factura" onchange="mesaFiltrar()"><option value="">Todas las facturas</option></select>
               </label>
               <label>Buscar
-                <input type="search" id="mesa-f-texto" placeholder="Factura, código o servicio" oninput="mesaFiltrar()">
+                <input type="search" id="mesa-f-texto" placeholder="Factura, código o motivo" oninput="mesaFiltrar()">
               </label>
               <label>Mostrar
                 <select id="mesa-f-estado" onchange="mesaFiltrar()">
@@ -5031,6 +5060,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                   <option value="sin">Solo los sin decidir</option>
                   <option value="hechos">Solo los ya decididos</option>
                   <option value="aviso">Solo los que falta definir (ámbar)</option>
+                  <option value="previo">Solo los que ya tienen algo aceptado o nota crédito</option>
                 </select>
               </label>
               <button class="btn btn-ghost btn-sm" type="button" onclick="mesaFiltroLimpiar()">Quitar filtro</button>
@@ -5039,17 +5069,19 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             <div class="mesa-tabla-wrap">
               <table class="mesa-tabla" id="mesa-tabla">
                 <thead><tr>
-                  <th></th><th>#</th><th>Factura</th><th>Código</th><th>Servicio</th>
+                  <th></th><th>#</th><th>Factura</th><th>Código</th><th>Motivo de la glosa</th>
                   <th title="Soportes de la factura en el archivo del hospital">📎</th>
                   <th class="num">Glosado</th>
-                  <th class="num" title="Lo glosado menos lo que el hospital ya aceptó al responder la glosa inicial: es lo que se reparte en la mesa">Por conciliar</th>
+                  <th class="num" title="Lo que el hospital ya aceptó al responder la glosa inicial (lo trae la hoja de trabajo). No se vuelve a aceptar.">Aceptado glosa inicial</th>
+                  <th class="num" title="Lo glosado menos lo que el hospital ya aceptó al responder la glosa inicial: es lo que se reparte en la mesa. Se puede cambiar, sin pasar de lo glosado.">Por conciliar</th>
                   <th>Tipo</th>
                   <th title="Lo que sugiere el motor y por qué. Decide el gestor.">Sugerencia del motor</th>
                   <th class="num" title="Lo que el hospital reconoce: se descuenta con nota crédito">Acepta IPS</th>
                   <th class="num" title="Lo que la EPS retira de la glosa: se paga">Levanta EPS</th>
                   <th class="num" title="Se calcula solo: por conciliar − acepta IPS − levanta EPS. Es lo que la EPS sostiene.">Ratificado</th>
                   <th class="num" title="Lo que se vuelve a facturar">Refacturar</th>
-                  <th>Texto de la conciliación</th><th>Nota crédito</th><th></th>
+                  <th title="Escriba solo el concepto: el motor arma la frase del acta con el valor que acepta el hospital">Texto de la conciliación</th>
+                  <th title="La nota crédito que la factura YA tiene según la hoja de trabajo (de la glosa inicial o de un acta anterior), y la cuenta contable">Nota crédito</th><th></th>
                 </tr></thead>
                 <tbody id="mesa-filas"></tbody>
               </table>
@@ -5067,8 +5099,12 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <button class="btn btn-sm" style="background:#033783;color:#fff" onclick="mesaDescargarPdf()" title="El acta para firmar, en PDF, como el acta N° 868: con los logos, el encabezado, la tabla, el total y las firmas">Descargar acta en PDF</button>
               <button class="btn btn-sm" onclick="mesaDescargarOptimizada()" title="La misma acta con el resultado de cada renglón y la hoja REVISION con lo que falta antes de firmar">Descargar Excel optimizado</button>
               <button class="btn btn-sm" style="background:#059669;color:#fff" onclick="mesaCerrar()">Cerrar la mesa</button>
+              <button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('mesa-completar-archivo').click()"
+                title="Vuelve a leer la hoja de trabajo y llena lo que la mesa no tenía: lo aceptado en la glosa inicial y la nota crédito de cada factura. Lo decidido en la mesa no se borra.">Completar con la hoja de trabajo</button>
+              <input type="file" id="mesa-completar-archivo" accept=".xlsx,.xlsm" hidden onchange="mesaCompletarConHoja(this)">
               <span id="mesa-estado" class="auto-estado" style="align-self:center"></span>
             </div>
+            <div id="mesa-completar-res" class="mesa-guia" hidden></div>
           </div>
         </div>
 
@@ -7785,6 +7821,7 @@ var fmt = new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',minimum
 function cop(v){return (window.SDS_FMT ? window.SDS_FMT.cop(v) : fmt.format(v||0))}
 function fmtCOP(v){return (window.SDS_FMT ? window.SDS_FMT.cop(v) : (v?fmt.format(v):'$0'))}
 function fmtNum(v){return (window.SDS_FMT ? window.SDS_FMT.num(v) : String(v==null?0:v))}
+function fmtNumCentavos(v){return (window.SDS_FMT && window.SDS_FMT.numCentavos ? window.SDS_FMT.numCentavos(v) : fmtNum(v))}
 // El respaldo NO puede volver a llamarse a sí mismo: si sinac-ux.js no cargó,
 // la recursión tumba la pantalla entera en vez de degradarse.
 function fmtFecha(v){if(window.SDS_FMT) return window.SDS_FMT.fecha(v); if(!v) return '—'; var d=new Date(v); return isNaN(d.getTime())?'—':d.toLocaleString('es-CO');}
@@ -28643,7 +28680,7 @@ async function armarDescargar(){
     var blob = await r.blob();
     var url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url;
-    a.download = 'ACTA_SINAC_' + ((document.getElementById('armar-acta').value||'NUEVA').trim() || 'NUEVA') + '.xlsx';
+    a.download = mesaNombreDescarga(r, 'ACTA_SINAC_' + ((document.getElementById('armar-acta').value||'NUEVA').trim() || 'NUEVA') + '.xlsx');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     var aviso = parte.total_avisos
@@ -28712,6 +28749,10 @@ function mesaPintar(){
   if(!MESA) return;
   var cerrada = MESA.estado === 'CERRADA';
   document.getElementById('mesa-cuerpo').style.display = 'block';
+  document.getElementById('mesa-eliminar').hidden = false;
+  // El resumen de «Completar» es de una mesa: al abrir otra, se esconde.
+  var completada = document.getElementById('mesa-completar-res');
+  if(completada && completada.getAttribute('data-mesa') !== String(MESA.id)) completada.hidden = true;
   document.getElementById('mesa-titulo').textContent =
     '· acta ' + (MESA.numero_acta || '—') + ' · ' + (MESA.razon_social || '') + (cerrada ? ' · CERRADA' : '');
   document.getElementById('mesa-sub').textContent = cerrada
@@ -28733,15 +28774,17 @@ function mesaPintar(){
       + '<td><button class="mesa-abrir" title="Ver el motivo completo" onclick="mesaDesplegar(' + l.id + ', this)">▸</button></td>'
       + '<td>' + escHtml(l.item) + '</td>'
       + '<td class="cod">' + escHtml(l.factura)
-        + (l.abogado ? '<span class="mesa-nota" title="Abogado asignado">Abog.: ' + escHtml(l.abogado) + '</span>' : '') + '</td>'
+        + (l.abogado && l.abogado.trim() !== '-' ? '<span class="mesa-nota" title="Abogado asignado">Abog.: ' + escHtml(l.abogado) + '</span>' : '') + '</td>'
       + '<td class="cod">' + escHtml(l.cod_glosa) + '<br><small style="color:var(--text3)">' + escHtml(l.tipificacion) + '</small></td>'
       + '<td><span class="serv" title="' + escHtml(l.descripcion) + '">' + escHtml(l.descripcion) + '</span></td>'
       + '<td data-celda="sop">' + mesaInsigniaSoportes(l.factura) + '</td>'
-      + '<td class="num">' + fmtCOP(l.glosa_inicial)
-        + ((l.valor_aceptado_tramite || 0) > 0
-            ? '<span class="mesa-nota" title="Lo que el hospital ya aceptó al responder la glosa inicial">− ' + fmtCOP(l.valor_aceptado_tramite) + ' en trámite</span>'
-            : '') + '</td>'
-      + '<td class="num"><b>' + fmtCOP(porConciliar) + '</b></td>'
+      + '<td class="num">' + fmtCOP(l.glosa_inicial) + '</td>'
+      // Lo ya aceptado en la glosa inicial (13-10-2026): en su propia
+      // columna, para que el gestor no lo vuelva a aceptar.
+      + '<td class="num" data-previo="' + l.id + '">' + mesaCeldaPrevio(l) + '</td>'
+      // «Por conciliar» se escribe (13-10-2026), de $0 a lo glosado. Lo que
+      // no entra a la mesa queda como aceptado en la glosa inicial.
+      + '<td class="num" data-porc="' + l.id + '">' + mesaCeldaPorConciliar(l, cerrada) + '</td>'
       + '<td><select onchange="mesaGuardar(' + l.id + ', {tipo_glosa: this.value})"' + ro + '>'
         + tipos.map(function(t){
             return '<option value="' + escHtml(t) + '"' + (t === l.tipo_glosa ? ' selected' : '') + '>' + escHtml(t||'— definir —') + '</option>';
@@ -28767,15 +28810,15 @@ function mesaPintar(){
         + '</td>'
       + '<td class="num"><input type="text" inputmode="decimal" class="num" value="' + fmtNum(l.valor_refacturar||0) + '"'
         + ' title="Lo que se vuelve a facturar" onchange="mesaGuardar(' + l.id + ', {valor_refacturar: this.value}, this)"' + ro + '></td>'
-      + '<td class="txt"><input type="text" value="' + escHtml(l.texto_conciliacion) + '"'
-        + ' onchange="mesaGuardar(' + l.id + ', {texto_conciliacion: this.value})"' + ro + '></td>'
-      + '<td class="mesa-nc">' + nc + '</td>'
+      + '<td class="txt" data-txt-celda="' + l.id + '">' + mesaCeldaTexto(l, cerrada) + '</td>'
+      + '<td class="mesa-nc">' + mesaCeldaNotaPrevia(l) + (l.nota_credito_previa && nc === '—' ? '' : nc) + '</td>'
       + '<td><button class="btn btn-ghost btn-sm" style="padding:.15rem .45rem;font-size:.7rem"'
         + ' onclick="mesaGestionar(' + l.id + ')">Gestionar</button></td>'
       + '</tr>'
-      + '<tr class="mesa-detalle" id="mesa-det-' + l.id + '" hidden><td colspan="17">'
+      + '<tr class="mesa-detalle" id="mesa-det-' + l.id + '" hidden><td colspan="18">'
         + escHtml(l.descripcion || '(sin motivo)')
         + (l.aviso ? '\n\n⚠ ' + escHtml(l.aviso) : '')
+        + (l.nota_credito_previa ? '\n\nNota crédito que la factura ya tiene (' + fmtCOP(l.valor_nc_previa || 0) + '): ' + escHtml(l.nota_credito_previa) : '')
       + '</td></tr>';
   }).join('');
   document.getElementById('mesa-filas').innerHTML = filas;
@@ -28785,6 +28828,22 @@ function mesaPintar(){
   mesaPintarFirmas();
   mesaTraerSoportes();
   mesaTraerSugerencias();
+}
+
+// Lo ya aceptado en la glosa inicial (13-10-2026), en ámbar.
+function mesaCeldaPrevio(l){
+  return (l.valor_aceptado_tramite || 0) > 0
+    ? '<span class="mesa-previo" title="Ya se aceptó al responder la glosa inicial: no entra a la mesa">' + fmtCOP(l.valor_aceptado_tramite) + '</span>'
+    : '<span style="color:var(--text3)">$ 0</span>';
+}
+
+// La casilla de «Por conciliar» (13-10-2026). Con centavos se muestran: si
+// se redondeara, la casilla diría más de lo glosado y no se dejaría guardar.
+function mesaCeldaPorConciliar(l, cerrada){
+  return '<input type="text" inputmode="decimal" class="num mesa-porc" value="' + escHtml(fmtNumCentavos(mesaPorConciliar(l))) + '"'
+    + ' title="' + escHtml('Lo que entra a la mesa. Se puede cambiar, de $0 a lo glosado (' + fmtCOP(l.glosa_inicial) + '): lo que no entra queda como aceptado en la glosa inicial.') + '"'
+    + ' onchange="mesaGuardarPorConciliar(' + l.id + ', this)"' + (cerrada ? ' disabled' : '') + '>'
+    + (l.por_conciliar_a_mano ? '<span class="mesa-nota" title="Lo escribió una persona en la mesa: «Completar con la hoja» no lo cambia">escrito a mano</span>' : '');
 }
 
 // Lo que entra a la mesa: lo glosado menos lo aceptado en el trámite.
@@ -28804,6 +28863,70 @@ function mesaCeldaRatificado(l){
   if((l.pendiente || 0) < -0.009)
     return '<span class="mesa-pend-x" title="Lo aceptado y lo levantado suman más de lo que entró a la mesa">reparte ' + fmtCOP(-l.pendiente) + ' de más</span>';
   return '<span class="mesa-pend-0">' + fmtCOP(l.ratificado || 0) + '</span>';
+}
+
+// El texto de la conciliación (13-10-2026). El gestor escribe solo el
+// concepto y el servidor arma la frase del acta, en mayúsculas, con el valor
+// de «Acepta IPS». Si el hospital no acepta nada y la EPS levanta, la frase
+// es fija («EN CONCILIACION EPS LEVANTA GLOSA») y la casilla no se escribe;
+// lo mismo si queda todo ratificado («EN CONCILIACION SE RATIFICA GLOSA, SIN
+// ACUERDO ENTRE LAS PARTES»).
+function mesaCeldaTexto(l, cerrada){
+  var bloqueado = !!l.texto_bloqueado;
+  var frase = l.texto_conciliacion || '';
+  var escrito = bloqueado ? '' : (l.concepto_conciliacion || (mesaFraseArmada(frase) ? '' : frase));
+  var ayuda = bloqueado
+    ? 'El hospital no acepta nada (la EPS levanta o queda ratificado): la frase es fija'
+    : 'Escriba solo el concepto (ej: MAYOR MVC SEGUN CONTRATO). El motor arma la frase con el valor que acepta el hospital.';
+  return '<input type="text" data-txt="' + l.id + '" value="' + escHtml(escrito) + '"'
+      + ' placeholder="' + (bloqueado ? 'frase fija' : 'Escriba el concepto') + '" title="' + escHtml(ayuda) + '"'
+      + ' onchange="mesaGuardar(' + l.id + ', {texto_conciliacion: this.value})"'
+      + ((cerrada || bloqueado) ? ' disabled' : '') + '>'
+    + '<span data-txt-info>' + mesaInfoTexto(l, cerrada) + '</span>';
+}
+
+// La frase que armó el motor (13-10-2026), con o sin tilde. Las fijas, enteras
+// (como las reconoce el servidor): un texto a mano que solo empiece igual no
+// es la frase fija y se deja en la casilla.
+function mesaFraseArmada(frase){
+  var f = (frase || '').trim();
+  return /^EN CONCILIACI[OÓ]N ESE HUS ACEPTA (LA )?GLOSA/i.test(f)
+    || /^EN CONCILIACI[OÓ]N (EPS LEVANTA GLOSA|SE RATIFICA GLOSA,? SIN ACUERDO ENTRE LAS PARTES)\.?$/i.test(f);
+}
+
+// Lo que va debajo de la casilla: la frase como sale en el acta y los avisos.
+// Si el renglón está bloqueado, se muestra lo que tenga guardado, sea la
+// frase fija o un texto de antes: el acta imprime eso (nada escondido).
+function mesaInfoTexto(l, cerrada){
+  var frase = l.texto_conciliacion || '';
+  var visible = mesaFraseArmada(frase) || (l.texto_bloqueado && frase);
+  return (visible ? '<span class="mesa-frase" title="Así sale en el acta">' + escHtml(frase) + '</span>' : '')
+    + (l.falta_concepto && !cerrada ? '<span class="mesa-falta-concepto">falta escribir el concepto</span>' : '')
+    + (l.texto_a_mano && !cerrada ? '<span class="mesa-falta-concepto" title="Este texto no lo armó el motor: el valor que se acepta no se pone solo. Escriba solo el concepto para que la frase salga sola.">texto escrito a mano: revise el valor</span>' : '');
+}
+
+// La nota crédito que la factura YA tiene (13-10-2026). Es de la factura,
+// no de la glosa: la hoja la repite en todos sus renglones.
+function mesaCeldaNotaPrevia(l){
+  if(!l.nota_credito_previa) return '';
+  return '<span class="mesa-ncp" title="' + escHtml('Nota crédito de la factura: ' + l.nota_credito_previa) + '">'
+    + '<b>NC de la factura ' + fmtCOP(l.valor_nc_previa || 0) + ':</b> ' + escHtml(l.nota_credito_previa) + '</span>';
+}
+
+// Después de guardar, la casilla del texto muestra la frase como quedó.
+// Si el gestor está escribiendo en ella (guardó otra casilla del renglón y
+// pasó a esta), la casilla no se reemplaza: se le cortaría lo que escribe.
+function mesaRepintarTexto(linea){
+  var celda = document.querySelector('[data-txt-celda="' + linea.id + '"]');
+  if(!celda) return;
+  var cerrada = MESA && MESA.estado === 'CERRADA';
+  var casilla = celda.querySelector('input[data-txt]');
+  if(casilla && document.activeElement === casilla && !linea.texto_bloqueado){
+    var info = celda.querySelector('[data-txt-info]');
+    if(info) info.innerHTML = mesaInfoTexto(linea, cerrada);
+    return;
+  }
+  celda.innerHTML = mesaCeldaTexto(linea, cerrada);
 }
 
 // ── El filtro de la mesa (06-10-2026). Solo esconde renglones en pantalla:
@@ -28837,7 +28960,8 @@ function mesaFiltrar(){
             .join(' ').toUpperCase().indexOf(texto) >= 0)
       && (estado !== 'sin' || mesaSinDecidir(l))
       && (estado !== 'hechos' || !mesaSinDecidir(l))
-      && (estado !== 'aviso' || !!l.aviso);
+      && (estado !== 'aviso' || !!l.aviso)
+      && (estado !== 'previo' || (l.valor_aceptado_tramite || 0) > 0 || !!l.nota_credito_previa);
     var tr = document.querySelector('#mesa-filas tr[data-id="' + l.id + '"]');
     if(tr) tr.hidden = !ve;
     var det = document.getElementById('mesa-det-' + l.id);
@@ -28948,7 +29072,8 @@ function mesaCifras(){
     ['Renglones', r.lineas], ['Facturas', r.facturas],
     ['Glosado', fmtCOP(r.glosado)]
   ];
-  if(r.aceptado_en_tramite) c.push(['Aceptado en trámite', fmtCOP(r.aceptado_en_tramite)]);
+  if(r.aceptado_en_tramite) c.push(['Aceptado glosa inicial', fmtCOP(r.aceptado_en_tramite)]);
+  if(r.facturas_con_nota_credito) c.push(['Facturas con nota crédito', r.facturas_con_nota_credito]);
   c = c.concat([
     ['Por conciliar', fmtCOP(r.por_conciliar != null ? r.por_conciliar : r.glosado)],
     ['Acepta IPS', fmtCOP(r.acepta_ips)],
@@ -29420,13 +29545,31 @@ async function mesaGuardar(lineaId, cambios, casilla){
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
       mesaEstado('No se guardó: ' + escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error');
-      return;
+      return false;
     }
     var d = await r.json();
     var linea = MESA.lineas.filter(function(l){ return l.id === lineaId; })[0];
     // La plata se toma como la guardó el servidor (d.valores), no como se
     // escribió: así la casilla muestra al instante cómo se entendió.
-    if(linea){ Object.assign(linea, cambios, d.valores || {}); linea.pendiente = d.pendiente; }
+    if(linea){
+      Object.assign(linea, cambios, d.valores || {});
+      linea.pendiente = d.pendiente;
+      // Lo que entra a la mesa, como lo guardó el servidor (no el texto).
+      if('por_conciliar' in d){
+        linea.por_conciliar = d.por_conciliar;
+        linea.valor_aceptado_tramite = d.valor_aceptado_tramite;
+        linea.por_conciliar_a_mano = d.por_conciliar_a_mano;
+      }
+      // La frase la arma el servidor: se muestra como quedó (13-10-2026).
+      if('texto_conciliacion' in d){
+        linea.texto_conciliacion = d.texto_conciliacion;
+        linea.concepto_conciliacion = d.concepto_conciliacion;
+        linea.texto_bloqueado = d.texto_bloqueado;
+        linea.falta_concepto = d.falta_concepto;
+        linea.texto_a_mano = d.texto_a_mano;
+        mesaRepintarTexto(linea);
+      }
+    }
     if(casilla && d.valores){
       var campo = Object.keys(cambios)[0];
       if(campo in d.valores) casilla.value = fmtNum(d.valores[campo]);
@@ -29438,7 +29581,144 @@ async function mesaGuardar(lineaId, cambios, casilla){
     mesaCifras();
     mesaFiltroCuenta();
     mesaEstado('Guardado.','auto-ok');
-  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+    return true;
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); return false; }
+}
+
+// «Por conciliar» escrito a mano (13-10-2026). El servidor no deja pasar de
+// lo glosado ni guardar lo que no se lea limpio en pesos; si no se guarda, la
+// casilla vuelve a lo que tenía. Si se guarda, se repinta SOLO ese renglón
+// (el ratificado y la frase ya los repinta mesaGuardar): repintar la tabla
+// entera borraría lo que el gestor ya esté escribiendo en otra casilla.
+async function mesaGuardarPorConciliar(lineaId, casilla){
+  var l = MESA && MESA.lineas.filter(function(x){ return x.id === lineaId; })[0];
+  if(!l) return;
+  var antes = mesaCeldaPorConciliar(l, false);
+  var ok = await mesaGuardar(lineaId, {por_conciliar: casilla.value});
+  if(!ok){
+    var previa = document.createElement('div'); previa.innerHTML = antes;
+    casilla.value = previa.querySelector('input').value;
+    return;
+  }
+  var previo = document.querySelector('[data-previo="' + lineaId + '"]');
+  if(previo) previo.innerHTML = mesaCeldaPrevio(l);
+  // Los botones «… todo» dicen cuánto ponen: lo nuevo por conciliar.
+  var fila = document.querySelector('tr[data-id="' + lineaId + '"]');
+  if(fila) fila.querySelectorAll('.mesa-todo button').forEach(function(b){
+    b.title = b.title.replace(/pone .+? (en esta casilla|como ratificado)/, function(_, cola){
+      return 'pone ' + fmtCOP(mesaPorConciliar(l)) + ' ' + cola;  // función: un «$1» en la plata no es un grupo
+    });
+  });
+  var celda = document.querySelector('[data-porc="' + lineaId + '"]');
+  if(celda && document.activeElement !== casilla) celda.innerHTML = mesaCeldaPorConciliar(l, false);
+}
+
+// Eliminar una mesa (Yesid, 13-10-2026: «quiero tener la opción para
+// eliminar actas que ya he subido»). Sale de la lista; no se borra nada.
+async function mesaEliminar(){
+  if(!MESA) return;
+  var nombre = '#' + MESA.id + ' · acta ' + (MESA.numero_acta || '—') + ' · ' + (MESA.razon_social || '')
+    + ' · ' + ((MESA.resumen || {}).lineas || 0) + ' renglones';
+  if(!confirm('¿Eliminar la mesa ' + nombre + '?\n\nSale de la lista, pero no se borra nada: se recupera en «Mesas eliminadas».')) return;
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id, {method:'DELETE', headers: authH()});
+    if(!r.ok){
+      var e = await r.json().catch(function(){return {}});
+      toast('No se eliminó', escHtml(e.detail || _respuestaSinExplicacion(r.status)), 'error');
+      return;
+    }
+    MESA = null;
+    document.getElementById('mesa-cuerpo').style.display = 'none';
+    document.getElementById('mesa-titulo').textContent = '';
+    document.getElementById('mesa-eliminar').hidden = true;
+    document.getElementById('mesa-sub').textContent = 'Se eliminó la mesa ' + nombre + '. Se recupera en «Mesas eliminadas».';
+    mesaListar();
+    if(!document.getElementById('mesa-eliminadas').hidden) mesaVerEliminadas(true);
+  }catch(e){ toast('Error de conexión', escHtml(e.message), 'error'); }
+}
+
+// Las mesas eliminadas, con el botón para recuperarlas.
+async function mesaVerEliminadas(abrir){
+  var caja = document.getElementById('mesa-eliminadas');
+  if(!abrir && !caja.hidden){ caja.hidden = true; return; }
+  caja.hidden = false;
+  caja.innerHTML = 'Buscando las mesas eliminadas…';
+  try{
+    var r = await fetch('/conciliaciones/mesa?estado=ELIMINADA&limite=200', {headers: authH()});
+    if(!r.ok){ caja.innerHTML = 'No se pudo traer la lista (' + escHtml(_respuestaSinExplicacion(r.status)) + ').'; return; }
+    var ms = await r.json();
+    if(!ms.length){ caja.innerHTML = 'No hay mesas eliminadas.'; return; }
+    caja.innerHTML = '<b>Mesas eliminadas</b> (no se borró nada; «Recuperar» la devuelve a la lista como estaba):<ul>'
+      + ms.map(function(m){
+          var cuando = m.eliminada_en ? fmtFechaCorta(m.eliminada_en) : '';
+          return '<li>' + escHtml('#' + m.id + ' · acta ' + (m.numero_acta || '—') + ' · ' + (m.razon_social || '')
+              + ' · ' + m.resumen.lineas + ' renglones · eliminada ' + cuando + (m.eliminada_por ? ' por ' + m.eliminada_por : ''))
+            + ' <button class="btn btn-ghost btn-sm" onclick="mesaRestaurar(' + m.id + ')">Recuperar</button></li>';
+        }).join('') + '</ul>';
+  }catch(e){ caja.innerHTML = 'Error de conexión: ' + escHtml(e.message); }
+}
+
+async function mesaRestaurar(id){
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + id + '/restaurar', {method:'POST', headers: authH()});
+    if(!r.ok){
+      var e = await r.json().catch(function(){return {}});
+      toast('No se recuperó', escHtml(e.detail || _respuestaSinExplicacion(r.status)), 'error');
+      return;
+    }
+    mesaListar();
+    mesaVerEliminadas(true);
+    mesaCargar(id);
+  }catch(e){ toast('Error de conexión', escHtml(e.message), 'error'); }
+}
+
+// Completar una mesa ya abierta con la hoja de trabajo (13-10-2026): la
+// mesa de NUEVA EPS se abrió sin lo aceptado en la glosa inicial, y volver
+// a abrirla obligaba a repetir lo ya trabajado.
+async function mesaCompletarConHoja(input){
+  if(!MESA || !input.files || !input.files[0]) return;
+  var archivo = input.files[0];
+  input.value = '';
+  var caja = document.getElementById('mesa-completar-res');
+  caja.hidden = true;
+  mesaEstado('Leyendo ' + escHtml(archivo.name) + '… (una hoja grande puede tardar un minuto)', 'auto-run');
+  var fd = new FormData();
+  fd.append('archivo', archivo);
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/completar-con-hoja', {method:'POST', headers: authH(), body: fd});
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok){
+      mesaEstado('No se completó: ' + escHtml(typeof d.detail === 'string' ? d.detail : _respuestaSinExplicacion(r.status)), 'auto-error');
+      return;
+    }
+    MESA = d.mesa;
+    mesaPintar();
+    var html = '<b>Mesa completada con la hoja «' + escHtml(d.hoja || archivo.name) + '».</b> '
+      + d.actualizados + ' renglón(es) cambiaron · ' + d.con_aceptado_en_glosa_inicial + ' renglón(es) con aceptado en la glosa inicial ('
+      + fmtCOP(d.aceptado_en_glosa_inicial) + ') · ' + d.facturas_con_nota_credito + ' factura(s) con nota crédito'
+      + (d.codigos_completados ? ' · ' + d.codigos_completados + ' código(s) de glosa completados' : '') + '.';
+    if(d.total_revisar){
+      html += '<br><b style="color:var(--c-red,#dc2626)">Revisar ' + d.total_revisar + ' renglón(es):</b> lo que se acepta y se levanta en la mesa ya suma más de lo que queda por conciliar. Puede ser algo que se iba a aceptar dos veces.<ul>'
+        + d.revisar.map(function(x){
+            return '<li>Ítem ' + escHtml(x.item) + ' · ' + escHtml(x.factura) + ' · ' + escHtml(x.cod_glosa)
+              + ': ya aceptado en la glosa inicial ' + fmtCOP(x.aceptado_en_glosa_inicial) + ', reparte ' + fmtCOP(x.de_mas) + ' de más</li>';
+          }).join('') + '</ul>';
+    }
+    if(d.total_a_mano){
+      html += '<br>' + d.total_a_mano + ' renglón(es) tienen «Por conciliar» escrito a mano y la hoja dice otro aceptado en la glosa inicial: se dejó lo escrito en la mesa.<ul>'
+        + d.a_mano.map(function(x){
+            return '<li>Ítem ' + escHtml(x.item) + ' · ' + escHtml(x.factura) + ' · ' + escHtml(x.cod_glosa)
+              + ': la hoja dice aceptado ' + fmtCOP(x.aceptado_en_la_hoja) + '; en la mesa entra ' + fmtCOP(x.por_conciliar_en_la_mesa) + '</li>';
+          }).join('') + '</ul>';
+    }
+    if(d.total_sin_pareja){
+      html += '<br>' + d.total_sin_pareja + ' renglón(es) de la mesa no aparecen en esa hoja (quedaron como estaban).';
+    }
+    caja.innerHTML = html;
+    caja.hidden = false;
+    caja.setAttribute('data-mesa', MESA.id);
+    mesaEstado('Completada.', 'auto-ok');
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message), 'auto-error'); }
 }
 
 function mesaTodo(lineaId, campo){
@@ -29459,8 +29739,27 @@ function mesaFiltroCuenta(){
 // ── Los datos del acta (06-10-2026) ──
 var MESA_DATOS_ACTA = [
   ['mesa-d-nit', 'nit'], ['mesa-d-razon', 'razon_social'], ['mesa-d-acta', 'numero_acta'],
-  ['mesa-d-fecha', 'fecha_conciliacion'], ['mesa-d-periodo', 'periodo']
+  ['mesa-d-fecha', 'fecha_conciliacion'], ['mesa-d-periodo', 'periodo'], ['mesa-d-corto', 'nombre_corto']
 ];
+
+// El nombre con que salen el Excel y el PDF (14-10-2026). Lo arma el servidor
+// («ACTA Nº 899 ESE HUS - CHICAMOCHA»), y la pantalla solo lo muestra.
+function mesaPintarNombreDelArchivo(){
+  var caja = document.getElementById('mesa-d-archivo');
+  var corto = document.getElementById('mesa-d-corto');
+  if(corto) corto.placeholder = 'ej: ' + ((MESA && MESA.nombre_corto_sugerido) || 'CHICAMOCHA');
+  if(caja) caja.textContent = MESA && MESA.nombre_del_archivo
+    ? 'Los archivos salen como: ' + MESA.nombre_del_archivo + '.xlsx / .pdf' : '';
+}
+
+// El nombre que manda el servidor en la descarga, con su «Nº».
+function mesaNombreDescarga(r, porDefecto){
+  var cd = r.headers.get('content-disposition') || '';
+  var m = cd.match(/filename\*=UTF-8''([^;]+)/i);
+  if(m){ try{ return decodeURIComponent(m[1]); }catch(e){} }
+  m = cd.match(/filename="([^"]+)"/);
+  return m ? m[1] : porDefecto;
+}
 
 function mesaPintarDatosActa(){
   if(!MESA) return;
@@ -29468,6 +29767,7 @@ function mesaPintarDatosActa(){
     var i = document.getElementById(par[0]);
     if(i){ i.value = MESA[par[1]] || ''; i.disabled = false; }
   });
+  mesaPintarNombreDelArchivo();
   var faltan = MESA.faltan_en_el_acta || [];
   var res = document.getElementById('mesa-datos-resumen');
   if(res){
@@ -29500,6 +29800,9 @@ async function mesaGuardarDatosActa(){
     var d = await r.json();
     Object.assign(MESA, cuerpo);
     MESA.faltan_en_el_acta = d.faltan || [];
+    if(d.nombre_del_archivo) MESA.nombre_del_archivo = d.nombre_del_archivo;
+    if('nombre_corto' in d) MESA.nombre_corto = d.nombre_corto;
+    if('nombre_corto_sugerido' in d) MESA.nombre_corto_sugerido = d.nombre_corto_sugerido;
     mesaPintarDatosActa();
     mesaListar();
     mesaEstado('Datos del acta guardados.','auto-ok');
@@ -29523,7 +29826,7 @@ async function mesaDescargar(){
     if(!r.ok){ var e1 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el acta: ' + escHtml(e1.detail || (_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.xlsx';
+    a.href = url; a.download = mesaNombreDescarga(r, 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.xlsx');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     mesaEstado('Acta descargada.','auto-ok');
@@ -29539,7 +29842,7 @@ async function mesaDescargarPdf(){
     if(!r.ok){ var e4 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el PDF: ' + escHtml(e4.detail || _respuestaSinExplicacion(r.status)),'auto-error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.pdf';
+    a.href = url; a.download = mesaNombreDescarga(r, 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.pdf');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     var r0 = MESA.resumen || {};
@@ -29559,7 +29862,7 @@ async function mesaDescargarOptimizada(){
     var hallazgos = parseInt(r.headers.get('X-Hallazgos')||'0', 10) || 0;
     var pendientes = parseInt(r.headers.get('X-Renglones-Pendientes')||'0', 10) || 0;
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '_OPTIMIZADA.xlsx';
+    a.href = url; a.download = mesaNombreDescarga(r, 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '_OPTIMIZADA.xlsx');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     var msg = hallazgos

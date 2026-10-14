@@ -1885,6 +1885,10 @@ class ConciliacionTipificacionRecord(Base):
 
 MESA_ABIERTA = "ABIERTA"
 MESA_CERRADA = "CERRADA"
+# Una mesa que alguien quitó de la lista (13-10-2026, Yesid: «quiero tener la
+# opción para eliminar actas que ya he subido»). No se borra nada: queda
+# guardada con quién y cuándo, y se puede recuperar.
+MESA_ELIMINADA = "ELIMINADA"
 
 
 class MesaConciliacionRecord(Base):
@@ -1927,6 +1931,15 @@ class MesaConciliacionRecord(Base):
     # técnico de glosas, auditor médico y dos por la entidad.
     firmas = Column(Text)
 
+    # Quién la eliminó y cuándo (ver MESA_ELIMINADA).
+    eliminada_en = Column(DateTime(timezone=True))
+    eliminada_por = Column(String(200))
+
+    # La entidad como va en el nombre del archivo, según la gestión
+    # documental de SINAC: «ACTA Nº 859 ESE HUS - PREVISORA.pdf» (14-10-2026).
+    # Vacío: la razón social sin «S.A.», «S.A.S.» ni «LTDA».
+    nombre_corto = Column(String(80))
+
 
 # Las columnas que se agregaron a la mesa después de creada la tabla
 # (06-10-2026, modelo de acta 2026). `create_all()` no agrega columnas a una
@@ -1934,11 +1947,26 @@ class MesaConciliacionRecord(Base):
 # a partir de esta lista, y `tests/test_models/test_migracion_mesa_2026.py`
 # comprueba que con ellas la base vieja vuelve a funcionar.
 COLUMNAS_NUEVAS_MESA: dict[str, list[tuple[str, str]]] = {
-    "mesas_conciliacion": [("firmas", "TEXT")],
+    "mesas_conciliacion": [
+        ("firmas", "TEXT"),
+        # 13-10-2026: eliminar una mesa sin borrarla.
+        ("eliminada_en", "TIMESTAMP WITH TIME ZONE"),
+        ("eliminada_por", "VARCHAR(200)"),
+        # 14-10-2026: la entidad en el nombre del archivo del acta.
+        ("nombre_corto", "VARCHAR(80)"),
+    ],
     "mesa_conciliacion_lineas": [
         ("valor_aceptado_tramite", "FLOAT DEFAULT 0"),
         ("abogado", "VARCHAR(200)"),
         ("valor_refacturar", "FLOAT DEFAULT 0"),
+        # 13-10-2026: la nota crédito que la factura ya tiene, y el concepto
+        # que el gestor escribe para armar el texto de la conciliación.
+        ("nota_credito_previa", "TEXT"),
+        ("valor_nc_previa", "FLOAT DEFAULT 0"),
+        ("concepto_conciliacion", "TEXT"),
+        # 13-10-2026: «Por conciliar» escrito a mano en la mesa. «Completar
+        # con la hoja» no lo vuelve a cambiar.
+        ("por_conciliar_a_mano", "INTEGER DEFAULT 0"),
     ],
 }
 
@@ -1985,7 +2013,18 @@ class MesaLineaRecord(Base):
     # Lo que el hospital ya aceptó al responder la glosa inicial (la hoja
     # del ingeniero lo trae): no vuelve a la mesa. Y el abogado asignado.
     valor_aceptado_tramite = Column(Float, default=0.0)
+    # 1 si una persona escribió «Por conciliar» en la mesa (13-10-2026). Lo
+    # glosado no cambia: lo que no entra a la mesa queda como aceptado en la
+    # glosa inicial, para que el acta siga cuadrando (glosa = aceptado + por
+    # conciliar). «Completar con la hoja» no lo pisa.
+    por_conciliar_a_mano = Column(Integer, default=0)
     abogado = Column(String(200))
+    # La nota crédito que la FACTURA ya tiene según la hoja de trabajo (texto
+    # y valor). La hoja la repite en cada renglón de la factura. Puede venir
+    # de la glosa inicial o de un acta anterior (13-10-2026): se muestra para
+    # que no se acepte dos veces lo mismo, y no va al acta.
+    nota_credito_previa = Column(Text)
+    valor_nc_previa = Column(Float, default=0.0)
 
     # ── Lo que se escribe EN la mesa ──
     acepta_ips = Column(Float, default=0.0)
@@ -1994,6 +2033,10 @@ class MesaLineaRecord(Base):
     # la mesa menos lo que acepta la IPS y lo que levanta la EPS.
     ratificado = Column(Float, default=0.0)
     texto_conciliacion = Column(Text)
+    # Lo que el gestor escribió como «por concepto de…». El texto de la
+    # conciliación se arma con él y con los valores (13-10-2026), y se vuelve
+    # a armar si los valores cambian: por eso se guarda aparte.
+    concepto_conciliacion = Column(Text)
     valor_refacturar = Column(Float, default=0.0)
 
     # ── Lo contable, para la nota crédito ──

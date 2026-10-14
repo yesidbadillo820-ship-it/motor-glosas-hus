@@ -77,22 +77,56 @@ dejó el resultado en `D:\diagnostico_espacio_C.txt`.
 - Acá no hay Windows, así que los .cmd se revisaron por su texto. La prueba de
   verdad es el log del PC.
 
+**Después: C: volvió a bajar a 6 GB libres (07-10, 10:20 a.m.).** Se midió
+otra vez, solo leyendo.
+- **Fue la paginación de Windows (`C:\pagefile.sys`):** pasó de 7,25 GB a
+  11,54 GB a las 10:04 a.m. Con C: lleno no tenía dónde crecer, y tomó el
+  espacio apenas se liberó.
+- No fue el motor: su base creció 0,15 GB, que es normal. Tampoco las
+  actualizaciones de Windows ni los puntos de restauración, que están en 0.
+- **La causa de fondo es la memoria:**
+  - el PC tiene 15,8 GB de RAM y quedaban 2,1 GB libres;
+  - Chrome sola usaba 6,7 GB;
+  - lo máximo que Windows ha usado de la paginación es 3,1 GB.
+- C: es un SSD de 112 GB y D: es un disco mecánico de 932 GB.
+
+**Lo que decidió Yesid:** «pasar la paginación a D». Se hizo así:
+- C: queda con 4 GB fijos, que no crecen. Alcanzan para lo que Windows de
+  verdad usa y quedan en el disco rápido.
+- D: queda con la paginación que maneja Windows, para cuando haga falta más.
+- La alternativa de dejar C: en cero se le explicó: todo iría al disco
+  mecánico, más lento.
+- Yesid corrió el comando y la configuración quedó como se esperaba:
+  `c:\pagefile.sys` 4096/4096 y `D:\pagefile.sys` 0/0.
+- **Después de reiniciar (comprobado por Yesid):**
+  - `C:\pagefile.sys` mide 4,0 GB y `D:\pagefile.sys` mide 4,8 GB;
+  - **C: quedó con 14,30 GB libres**, frente a 0,81 GB esta mañana.
+  - el motor arrancó solo y abrió normal («el motor abrió normal»).
+
+**La copia diaria ya va sola a D: (comprobado el 08-10).** La tarea de las 9:00
+dejó en `data\autodeploy.log` la línea «[jue 08/10/2026 9:00:03,14] BACKUP:
+motorglosas-20261008-030003.db copiado a D:\motor-glosas\copias». Corre con
+la sesión normal («cartera», Interactive) y puede escribir en D:. Este frente
+queda cerrado.
+
 #### PENDIENTE
 
-- Mañana después de las 9:00 a.m., mirar en `data\autodeploy.log` que la
-  línea «BACKUP: … copiado a D:\motor-glosas\copias» la escribió la tarea
-  sola. Así se sabe que la sesión normal puede escribir en D:.
+- **Decisión de Yesid (no es urgente):** la tarea `MotorGlosas_Backup` tiene
+  `StartWhenAvailable = False`. Si a las 9:00 el PC está apagado o sin la
+  sesión de «cartera», la copia de ese día no se hace; las de las 3 a.m.
+  siguen en C: por 14 días. Se le pasó el renglón de PowerShell que la activa
+  (sesión normal); falta que diga si lo corre.
 - Lo opcional del disco C:, que decide Yesid:
   - la limpieza de Windows y el caché de Chrome;
   - el modelo de IA de Chrome (2,67 GB);
-  - la paginación (7,25 GB);
   - opencode (2,27 GB);
   - las herramientas de programación (~3,6 GB).
 
 #### LO QUE SIGUE
 
-- Desplegar: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`
-  (sesión normal, sin «Ejecutar como administrador»).
+- Dentro de unos 40 días, cuando D: llegue a 61 copias, mirar en el log la
+  primera línea «copia vieja … borrada». Será la primera vez que se vea
+  funcionar en Windows el límite de 60.
 
 #### CHANGELOG
 

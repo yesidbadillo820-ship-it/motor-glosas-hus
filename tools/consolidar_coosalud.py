@@ -914,26 +914,88 @@ def a_fecha(v):
         return None
 
 
+def _hdr_plano(valor: object) -> str:
+    """'FECHA RADICACION' / 'DIAS \\nRADICACION VS RECEPCION' -> solo letras."""
+    return re.sub(r"[^A-Z]", "", str(valor or "").upper())
+
+
+def leer_hoja_control(ruta: Path) -> dict[str, tuple[object, int | None]]:
+    """factura_norm -> (FECHA RADICACION, DIAS RADICACION VS RECEPCION) de la hoja
+    de control de Cartera (GLOSAS_Y_DEVOLUCIONES_<fecha>.xlsx, hoja INICIAL).
+
+    Es la cuenta del área para la extemporaneidad (CO-04, Yesid, 13-10-2026): la
+    radicación del HOSPITAL —no la del portal VCO, que en las facturas viejas o
+    devueltas es la del cargue en VCO— contra la fecha en que se RECIBIÓ la
+    glosa. Los días se toman tal cual los trae la hoja; si no trae esa columna,
+    se cuentan hasta su FECHA RECEPCION. Sin ninguna de las dos, la factura
+    queda con su radicación y sin días (se cuenta con la fecha de cada glosa).
+    """
+    out: dict[str, tuple[object, int | None]] = {}
+    try:
+        wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    except Exception:
+        return out
+    try:
+        for ws in wb.worksheets:
+            filas = ws.iter_rows(values_only=True)
+            hdr = next(filas, None)
+            if not hdr:
+                continue
+            hs = [_hdr_plano(c) for c in hdr]
+            i_f = next((i for i, h in enumerate(hs) if h in ("NUMEROFACTURA", "FACTURA")), None)
+            i_r = next((i for i, h in enumerate(hs) if h == "FECHARADICACION"), None)
+            i_d = next((i for i, h in enumerate(hs) if h == "DIASRADICACIONVSRECEPCION"), None)
+            i_rec = next((i for i, h in enumerate(hs) if h == "FECHARECEPCION"), None)
+            if i_f is None or i_r is None:
+                continue
+            for r in filas:
+                if not r or i_f >= len(r) or i_r >= len(r):
+                    continue
+                f = norm_factura(r[i_f])
+                rad = a_fecha(r[i_r])
+                if not f or rad is None or f in out:
+                    continue
+                dias = None
+                if i_d is not None and i_d < len(r) and isinstance(r[i_d], (int, float)):
+                    dias = int(r[i_d])
+                elif i_rec is not None and i_rec < len(r) and a_fecha(r[i_rec]):
+                    dias = dias_habiles_entre(rad, a_fecha(r[i_rec]))
+                out[f] = (rad, dias)
+            if out:
+                break
+    finally:
+        wb.close()
+    return out
+
+
 def generar_respuestas_glosas(
     h_glosas: list[str],
     f_glosas: list[list],
     h_fact: list[str],
     f_fact: list[list],
     fecha_masivo,
+    control: dict[str, tuple[object, int | None]] | None = None,
 ) -> tuple[list[str], list[list], dict]:
     """Arma el consolidado de RESPUESTAS a las glosas (respuestas predeterminadas).
+
+    `control` = `leer_hoja_control(...)`: si la factura está en la hoja de
+    Cartera con sus días, MANDA esa cuenta (CO-04, 13-10-2026): su radicación y
+    sus días de radicación a recepción, para TODAS sus glosas. Lo de abajo es lo
+    que se hace con las facturas que no están en la hoja.
 
     Por cada glosa: si la EPS la formuló pasados los 20 días hábiles desde la
     radicación de la factura (art. 57, Ley 1438/2011) va con RE9502 y el texto
     de extemporaneidad; si fue a tiempo, va con RE9901 y el texto del área
     según el tipo de glosa (TARIFAS, AUTORIZACION, FACTURACION, SOPORTES).
 
-    Los días se cuentan hasta la fecha de la glosa que trae el portal en cada
-    renglón (columna fecha_glosa). `fecha_masivo` (el --fecha) solo se usa
-    para la glosa que no trae esa fecha. Lección del paquete del 09-10-2026:
-    las glosas eran del 12-09 al 07-10 y se trabajaron el 09-10. Contando
-    hasta el --fecha salían 37.054 de 48.801 como extemporáneas, y con la
-    fecha de cada glosa no lo era ninguna.
+    Sin la hoja de Cartera, los días se cuentan desde la radicación del portal
+    hasta la fecha de la glosa que trae cada renglón (columna fecha_glosa), y
+    `fecha_masivo` (el --fecha) solo se usa para la glosa que no trae esa
+    fecha. OJO, lección del paquete del 09-10-2026: así salía todo a tiempo,
+    porque en las facturas viejas o devueltas la radicación de VCO es la del
+    cargue en el portal; con la hoja de Cartera (radicación del hospital a la
+    recepción) las 379 facturas pasaban de 20 días y eran RE9502. Por eso la
+    hoja manda (`control`).
     """
     mapa_g = {norm_header(h): i for i, h in enumerate(h_glosas)}
     idx_fact_g = mapa_g.get(norm_header("numero_factura"))
@@ -986,6 +1048,9 @@ def generar_respuestas_glosas(
         fact = r[idx_fact_g] if idx_fact_g is not None else ""
         fkey = norm_factura(fact)
         rad = radicacion.get(fkey)
+        ctl = (control or {}).get(fkey)
+        if ctl is not None:
+            rad = ctl[0]
         fecha_g = a_fecha(r[idx_fecha_g]) if idx_fecha_g is not None else None
         if fecha_g is None and idx_fecha_g is None:
             # El archivo no trae la columna: se cuenta hasta el --fecha y se avisa.
@@ -1006,7 +1071,12 @@ def generar_respuestas_glosas(
             filas_sin_rad += 1
             filas.append(base + [None, fecha_g, vencimiento, "NO", None, "", "", "", ""])
             continue
-        if fecha_g is None:
+        if ctl is not None and ctl[1] is not None:
+            # La cuenta de la hoja de Cartera: radicación del hospital contra la
+            # recepción de la glosa, tal cual la trae la hoja.
+            dia = ctl[1]
+            extemporanea = dia > DIAS_HABILES_EPS
+        elif fecha_g is None:
             # El portal trae la columna, pero esta celda viene vacía o no se pudo
             # leer. No se supone ninguna fecha: suponer el --fecha puede volver
             # extemporánea (RE9502) una glosa que llegó a tiempo. Sin fecha no se
@@ -2385,6 +2455,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "el archivo COMPLETO, como pide la regla del área.",
     )
     p.add_argument(
+        "--glosas-y-devoluciones",
+        default=None,
+        metavar="XLSX",
+        help="La hoja de control de Cartera (GLOSAS_Y_DEVOLUCIONES_<fecha>.xlsx): su FECHA "
+        "RADICACION (la del hospital) y sus DIAS RADICACION VS RECEPCION MANDAN para la "
+        "extemporaneidad de las respuestas (CO-04, 13-10-2026). Sin ella se cuenta con la "
+        "radicación del portal VCO, que en las facturas viejas o devueltas es la del cargue.",
+    )
+    p.add_argument(
         "--omitir-facturas",
         default=None,
         help="Archivo de texto con facturas que YA están objetadas en DGH (una por "
@@ -2433,6 +2512,32 @@ def main(argv: list[str] | None = None) -> int:
             "Se omitirán del OBJECIONES %d facturas ya objetadas en DGH (%s).",
             len(omitidas),
             p_omit.name,
+        )
+
+    # La hoja de control de Cartera manda en la extemporaneidad (CO-04).
+    control: dict[str, tuple[object, int | None]] = {}
+    if args.glosas_y_devoluciones:
+        p_ctl = Path(args.glosas_y_devoluciones)
+        if not p_ctl.is_file():
+            logger.error("ERROR: no existe el archivo de --glosas-y-devoluciones: %s", p_ctl)
+            return 1
+        control = leer_hoja_control(p_ctl)
+        if not control:
+            logger.error("ERROR: %s no trae FACTURA y FECHA RADICACION.", p_ctl.name)
+            return 1
+        logger.info(
+            "Hoja de Cartera %s: %d facturas, %d pasan de %d días hábiles de la radicación a "
+            "la recepción (esa cuenta manda en la extemporaneidad).",
+            p_ctl.name,
+            len(control),
+            sum(1 for _, d in control.values() if d is not None and d > DIAS_HABILES_EPS),
+            DIAS_HABILES_EPS,
+        )
+    else:
+        logger.warning(
+            "OJO: sin --glosas-y-devoluciones la extemporaneidad se cuenta con la radicación "
+            "del portal VCO, que en las facturas viejas o devueltas es la del cargue en VCO "
+            "(el 09-10 eso dejó en RE9901 lo que era RE9502). Pida la hoja de Cartera."
         )
 
     lotes = descubrir_lotes(carpeta)
@@ -2685,7 +2790,7 @@ def main(argv: list[str] | None = None) -> int:
             # área para TODAS las glosas del lote (RE9502 extemporánea / RE9901
             # a tiempo con el texto según tipo de glosa).
             h_rta, f_rta, res_rta = generar_respuestas_glosas(
-                d["h_glosas"], d["f_glosas"], d["h_fact"], d["f_fact"], fecha
+                d["h_glosas"], d["f_glosas"], d["h_fact"], d["f_fact"], fecha, control
             )
             formatos_rta: list[str | None] = [None] * len(h_rta)
             for col_fecha in ("FECHA RADICACION", "FECHA GLOSA", "FECHA DE VENCIMIENTO"):
@@ -2979,6 +3084,26 @@ def main(argv: list[str] | None = None) -> int:
         elif base_ok:
             logger.error(
                 "  %-38s NO SE VERIFICÓ: falta verificar_objeciones_dgh.py junto al bot", ""
+            )
+    # CO-04 (13-10-2026): sin la hoja de Cartera las respuestas salen con la
+    # radicación del portal VCO, y así el paquete del 09-10 se contestó en VCO
+    # con RE9901 cuando todo era RE9502. Se repite al final para que no se pase.
+    facturas_paquete = {norm_factura(s["factura"]) for d in datos.values() for s in d["glosados"]}
+    if not control:
+        logger.error(
+            "  OJO: RESPUESTAS SIN LA HOJA DE CARTERA (GLOSAS_Y_DEVOLUCIONES). La "
+            "extemporaneidad se contó con la radicación del portal VCO. NO entregue la "
+            "planilla de VCO así: pida la hoja del día y vuelva a correr con "
+            "--glosas-y-devoluciones (CO-04)."
+        )
+    else:
+        faltan = sorted(facturas_paquete - set(control))
+        if faltan:
+            logger.warning(
+                "  OJO: %d factura(s) del paquete no están en la hoja de Cartera y se "
+                "contaron con la radicación del portal VCO: %s",
+                len(faltan),
+                ", ".join(faltan[:10]) + (" …" if len(faltan) > 10 else ""),
             )
     total_obj = sum(r["filas"] for r in resumen)
     total_fact = sum(r["facturas"] for r in resumen)

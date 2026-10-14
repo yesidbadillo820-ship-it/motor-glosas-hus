@@ -55,6 +55,10 @@ decida (mandamiento 9 de `CLAUDE.md`).
    documentos de identidad ni identificadores de modelos de IA.
 7. Si una decisión contradice a `CLAUDE.md` o a un `docs/CONTEXTO_*.md`, se
    corrige allá en el mismo commit. Mientras tanto queda anotada en la sección 6.
+8. **Lo que deduce o propone Claude NO se anota como decisión del auditor.** Va
+   a la sección 7 (pendiente) hasta que él lo confirme, o se escribe «lo
+   propuso Claude» al lado. La fuente de una decisión es una frase suya, con
+   su fecha, nunca «lo que dicen los datos» (G-35).
 
 ---
 
@@ -80,13 +84,19 @@ decida (mandamiento 9 de `CLAUDE.md`).
 12. Que falte el OBJECIONES de recepción «con todos los códigos completos» de
     DGH (CO-16, DGH-15).
 13. Que un trabajo «para ya» se vuelva horas (G-17, G-09).
+14. Que Claude anote como decisión de él una regla que se inventó, y que con
+    eso salga mal lo que se sube al portal. El 09-10 se anotó «contar con la
+    radicación de VCO» como si fuera de él. Con eso, el paquete COOSALUD se
+    contestó en VCO con RE9901, cuando según su hoja de Cartera todo era RE9502
+    (CO-04, G-35). «ESTO YA LO SABIAS, VEZ LO QUE PASA CUANDO TE DIGO GUARDA
+    ESTO EN TU MEMORIA» (13-10-2026).
 
 ### 1.1 Las cuatro decisiones del 09-10-2026
 
 - **G-01 · CROFECOBJ (y CDFECDOC) del OBJECIONES para DGH = la fecha del
   cargue.** Lo escogió Yesid el 09-10, cuando se le preguntó; la otra opción era
-  la fecha de la glosa. Así se ha hecho siempre. La extemporaneidad no se cuenta
-  con esta fecha, sino con la de cada glosa (CO-04, CO-25). → *Sin preguntar:*
+  la fecha de la glosa. Así se ha hecho siempre. La extemporaneidad no sale de
+  esta fecha, sino de la hoja de Cartera GLOSAS_Y_DEVOLUCIONES (CO-04, CO-25). → *Sin preguntar:*
   poner la fecha del cargue. Si él avisa que lo sube otro día, se rehace el
   archivo completo con esa fecha (esto último lo propuso Claude). *(09-10-2026 ·
   chat L3231 y L3239: «Fecha del cargue (Recomendado)»;
@@ -173,8 +183,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   → *Sin preguntar:* revisar cada bloque contra esta lista. *(20-08 a
   07-10-2026 · `BITACORA.md:21744-21750` y `:4543-4552`; chat L1573 y L1684)*
-- **G-09 · Repositorio y actualización.** El repositorio está en
-  `C:\motor-glosas\repo` desde el 15-09. Se actualiza con
+- **G-09 · Repositorio y actualización** (lo repitió). El repositorio está en
+  `C:\motor-glosas\repo` desde el 15-09. El 14-10 lo repitió, el día que
+  desapareció `D:\USUARIO CARTERA\Documents\motor-glosas-hus`: el chat de SIIFA
+  todavía daba los comandos desde esa carpeta. Las copias que se encontraron
+  en `D:\temp-notas` y en `D:\USUARIO CARTERA\Downloads` son de julio a
+  septiembre y no se usan. Se actualiza con
   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`, con la sesión
   normal y sin bots corriendo. Nunca con `git pull` a mano, porque no reinicia el
   motor; si ya se hizo, se corre `tools\ACTUALIZAR_PAGINA.cmd`. Si un comando
@@ -182,7 +196,9 @@ decida (mandamiento 9 de `CLAUDE.md`).
   le dice qué línea de la salida prueba que ya tiene la versión nueva (el 16-09
   perdió horas corriendo código viejo). → *Sin preguntar:* ese comando, de
   primero, cuando haga falta. *(15-09 y 24-09-2026 · `BITACORA.md:8293-8297`,
-  `:4112-4128` y `:4249-4252`)*
+  `:4112-4128` y `:4249-4252`; 14-10-2026 · chat de SIIFA: «ahora vamos a
+  manejar esta ruta "C:\motor-glosas"»;
+  `bitacora/2026-10-14_0835_siifa-novedades-13-10-y-parciales.md`)*
 - **G-10 · Rutas fijas del PC de cartera.**
   - Descargas: `D:\USUARIO CARTERA\Downloads`.
   - Paquetes de COOSALUD: `D:\USUARIO CARTERA\Documents\COOSALUD <DD-MM-AAAA>\`
@@ -207,9 +223,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
   se guardan las 60 más recientes. Lo pidió así: «liberar espacio sin borrar
   cosas importantes», «pueden ser llevados al disco D». → *Sin preguntar:*
   proponer D: para lo pesado (es una práctica que se dedujo de eso) y, antes de
-  borrar o mover algo, dar un comando que solo mida. Falta comprobar que la copia
-  diaria ya escribe en D:. *(07-10-2026 · `bitacora/2026-10-07_0937_espacio-…:3-9`
-  y `:51-64`)*
+  borrar o mover algo, dar un comando que solo mida. Ya está comprobado que la
+  copia diaria escribe sola en D:: el 08-10 a las 9:00 la tarea dejó en el log
+  «BACKUP: motorglosas-20261008-030003.db copiado a D:\motor-glosas\copias».
+  Desde el 07-10 la paginación de Windows también está en D:, y C: queda con 4
+  GB fijos. *(07-10 y 08-10-2026 · `bitacora/2026-10-07_0937_espacio-…:3-9`,
+  `:51-64` y `:106-110`)*
 - **G-12 · Procesos colgados.** No se matan sin preguntar, salvo que él lo pida o
   que lleven más de 10 minutos colgados. → *Sin preguntar:* en esos casos, el
   `Stop-Process` de `docs/CONTEXTO_COOSALUD.md:317-322`. *(julio de 2026 ·
@@ -362,10 +381,17 @@ decida (mandamiento 9 de `CLAUDE.md`).
   - Subir al repositorio Excel o PDF con datos de pacientes.
   - Inventar datos, códigos, Oid, fechas, tarifas o artículos. Sin evidencia se
     dice «no existe evidencia suficiente».
+  - Inventar una regla y anotarla en este registro como si fuera del auditor.
+    Lo que deduce Claude se marca «lo propuso Claude», o va a la sección 7
+    hasta que él lo confirme. Cuando los datos contradicen lo que él dice, se
+    le avisa en una línea y manda lo que él dijo. El 13-10 pasó al revés: su
+    hoja de Cartera decía RE9502 y la regla inventada decía RE9901 (CO-04).
 
   → *Sin preguntar:* revisar lo que se guarda antes de cada commit. Si a un bot
   le faltan sus variables, indicar el `setx` sin escribir ningún valor.
-  *(vigente · `CLAUDE.md:149-151`, `:335` y `:352-354`)*
+  *(vigente · `CLAUDE.md:149-151`, `:335` y `:352-354`; 13-10-2026 · «ESTO YA
+  LO SABIAS… GUARDA ESTO EN TU MEMORIA»; 14-10-2026 · «DEJAR TODO ESTO EN LA
+  MEMORIA Y A LA PROXIMA QUE PIDA UN TRABAJO NO SE VUELVA A REPETIR ESTO»)*
 
 ### Ya no se hace (cambiado después)
 
@@ -389,7 +415,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
   repitió). Con un ZIP nuevo del portal se entrega de una vez lo que dice la
   sección 3.1 de `docs/CONTEXTO_COOSALUD.md`:
   1. organizar el ZIP (`organizar_cargue_masivo_coosalud.py`) y consolidar
-     (`consolidar_coosalud.py --fecha <día del cargue>`);
+     (`consolidar_coosalud.py --fecha <día del cargue> --glosas-y-devoluciones
+     "<hoja de Cartera del día>"`). Sin la hoja GLOSAS_Y_DEVOLUCIONES no se
+     entrega la planilla de VCO, porque la extemporaneidad sale de ella
+     (CO-04). Si no vino con el paquete, se pide en una línea al empezar, no
+     al final. Lo propuso Claude el 14-10, para cumplir su pedido: «A LA
+     PROXIMA QUE PIDA UN TRABAJO NO SE VUELVA A REPETIR ESTO»;
   2. los plazos (CO-03);
   3. la planilla de VCO (CO-06), con las listas para 4 ventanas, el piloto, la
      lista de SOPORTES y el Excel de CALIDAD;
@@ -416,16 +447,25 @@ decida (mandamiento 9 de `CLAUDE.md`).
   glosa que vence primero. → *Sin preguntar:* la tabla de plazos va al comienzo
   de la entrega, con primero las que vencen hoy. *(09-10-2026 ·
   `docs/CONTEXTO_COOSALUD.md:42-44`)*
-- **CO-04 · Extemporánea (RE9502), contada con la fecha de cada glosa.** Si
-  pasan más de 20 días hábiles entre la radicación y la fecha de ESA glosa (art.
-  57 de la Ley 1438 de 2011), va RE9502 con la plantilla del área del 07-09,
-  incluida la calidad. Si está a tiempo, va RE9901 con el texto de su tipo, y la
-  CALIDAD en blanco. Si la fecha de la glosa no se puede leer, se contesta de
-  fondo y queda EXTEMPORANEA = SIN FECHA. Si falta la fecha de radicación, la
-  glosa queda sin respuesta. La opción `--fecha` solo se usa si falta toda la
-  columna de fecha de glosa. → *Sin preguntar:* contar siempre con la fecha de
-  cada glosa. *(07-09 y 09-10-2026 · `tools/consolidar_coosalud.py`;
-  `bitacora/2026-10-09_1117_…:14-28`)*
+- **CO-04 · Extemporánea (RE9502): radicación del HOSPITAL contra la recepción de
+  la glosa** (lo repitió). La cuenta es la de la hoja de control de Cartera
+  `GLOSAS_Y_DEVOLUCIONES_<DD>_<MES>.xlsx`, hoja INICIAL, y se toma tal cual:
+  - su FECHA RADICACION, la del hospital. NO la del portal VCO: en las
+    facturas viejas o devueltas, la de VCO es la del cargue en el portal (el
+    09-10, 147 de 379 facturas eran de 2025 y en VCO decían septiembre de 2026);
+  - su columna DIAS RADICACION VS RECEPCION.
+
+  Si pasan de 20 días hábiles (art. 57 de la Ley 1438 de 2011), TODAS las
+  glosas de la factura van con RE9502 y la plantilla de extemporaneidad del
+  área, con esos días y esa fecha. Eso incluye la calidad, y vale en VCO y en
+  DGH. Si no pasan, va RE9901 con el texto de su tipo, y la CALIDAD queda para
+  las médicas. En el bot de trámites, la hoja entra con `--glosas-y-devoluciones`.
+  → *Sin preguntar:* contar con esa hoja. Si no vino con el paquete, se pide en
+  una línea, porque es la de cada recepción. Nunca se cuenta con la radicación
+  de VCO. *(13-10-2026 · «no la de VCO de 2026… ESTO YA LO SABIAS, VEZ LO QUE
+  PASA CUANDO TE DIGO GUARDA ESTO EN TU MEMORIA… DEBEN IR TODAS CON LA RESPUESTA
+  RE9502 EL CODIGO DE EXTEMPORANEDAD Y LA RESPUESTA DE ESTA»;
+  `bitacora/2026-10-13_1012_valor-que-paga-…`)*
 - **CO-05 · Archivos con varias entidades.** COOSALUD (VCO, vco.ctamedicas.com) y
   SIMED (Dispensario) son plataformas distintas. Si el pedido nombra COOSALUD, se
   trabaja solo eso. Si hay duda entre las dos, o sobre qué hoja usar, se pregunta
@@ -436,7 +476,10 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
 - **CO-06 · Planilla única para VCO.**
   `RESPUESTAS GLOSAS COOSALUD <DD-MM-AAAA>.xlsx`, con todos los lotes juntos en
-  la hoja BASE (el tope de 300 es de DGH, no de VCO). → *Sin preguntar:*
+  la hoja BASE (el tope de 300 es de DGH, no de VCO). La extemporaneidad sale
+  de la hoja de Cartera (CO-04). Si el resumen LISTO del consolidado dice
+  «RESPUESTAS SIN LA HOJA DE CARTERA», no se entrega. Lo que ya quedó
+  RESPONDIDA en VCO no lo cambia el bot: se lo salta (P-58). → *Sin preguntar:*
   verificarla glosa por glosa contra los archivos del portal y con el lector del
   bot, y entregarla con el conteo. *(15-09-2026 · `docs/CONTEXTO_COOSALUD.md:45-51`;
   `BITACORA.md:8414-8416`)*
@@ -586,11 +629,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
   `docs/CONTEXTO_COOSALUD.md:112-128`; `bitacora/2026-10-09_1514_…:37-42` y
   `:68`; `bitacora/2026-10-09_1601_errores-…:29-34`; 13-10-2026 ·
   `bitacora/2026-10-13_1012_valor-que-paga-…`)*
-- **CO-25 · El bot de trámites no se corre con paquetes trabajados días después
-  de llegar.** `respuesta_tramites_dgh.py` cuenta la extemporaneidad con la fecha
-  del cargue, y marcaría RE9502 que no son (33.164 en el paquete del 09-10). →
-  *Sin preguntar:* no correrlo hasta que cuente con la fecha de cada glosa, y
-  decirlo en una línea. *(09-10-2026 · `docs/CONTEXTO_COOSALUD.md:137-140`)*
+- **CO-25 · El bot de trámites cuenta con la hoja de Cartera.**
+  `respuesta_tramites_dgh.py --glosas-y-devoluciones "<hoja del día>"` hace la
+  cuenta de CO-04. Sin la hoja, usa la radicación de VCO contra la fecha de cada
+  glosa, y avisa. Ya no usa la FechaObjecion de DGH, que es la fecha del cargue.
+  → *Sin preguntar:* correrlo con la hoja. *(13-10-2026 · MASIVO del paquete del
+  09-10: 379 facturas, todas RE9502)*
 
 ### 2.4 MASIVO de trámites para el Ing. de DGH
 
@@ -648,9 +692,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
 ### Ya no se hace (cambiado después)
 
-- Contar la extemporaneidad hasta la fecha de `--fecha` (salían 37.054 RE9502
-  que no eran) y dejar en blanco la glosa con fecha ilegible: desde el 09-10 vale
-  CO-04.
+- Contar la extemporaneidad con la radicación del portal VCO hasta la fecha de
+  cada glosa (CO-04 del 09-10-2026). Esa regla la escribió Claude, no el
+  auditor. Con ella, el paquete del 09-10 se contestó en VCO con RE9901, cuando
+  según la hoja de Cartera las 379 facturas pasaban de 20 días hábiles (de 25 a
+  380). Desde el 13-10 vale el nuevo CO-04.
+- Dejar en blanco la glosa con fecha ilegible (antes del 09-10).
 - Armar el OBJECIONES sin base de DGH para no demorar (22-09): vale CO-16.
 - Juntar a mano varios exports de DGH en una sola base (09-10: quedaron 54
   servicios repetidos y DGH rechazó 7 renglones): vale G-03.
@@ -1479,6 +1526,99 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - → *Sin preguntar:* así, en toda entidad. *(14-10-2026 · batería b5dd0fd1, H07
     y H17; revisión en contra R1 a R7)*
 
+### 5.7 Mesa de conciliación y acta (todas las entidades)
+
+- **MC-01 · La frase del acta la arma el motor.** En TEXTO DE LA CONCILIACIÓN
+  el gestor escribe solo el concepto, y sale:
+  «EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR
+  CONCEPTO DE, <CONCEPTO>.» Si acepta todo, dice TOTAL. Todo va en mayúsculas.
+  Sus palabras: «porque hay veces que aceptan y colocan valores sueltos o que
+  no son y la idea es que todo salga limpio». → *Sin preguntar:* armar así la
+  frase, con el valor de «Acepta IPS». *(13-10-2026 · chat de ese día;
+  `app/services/mesa_conciliacion.py`, `texto_de_la_conciliacion`)*
+- **MC-02 · TOTAL quiere decir todo lo que está POR CONCILIAR en la mesa.**
+  Vale aunque en la glosa inicial ya se hubiera aceptado una parte: glosa
+  $15.700, ya aceptado $600, se aceptan los $15.100 → TOTAL. Escogió «TOTAL
+  (Recomendado)». → *Sin preguntar:* TOTAL si acepta ≥ por conciliar; si no,
+  PARCIAL. *(13-10-2026 · respuesta a la pregunta «Total/parcial»)*
+- **MC-03 · Si el hospital no acepta nada y la EPS levanta,** la frase es fija
+  y la casilla no se deja escribir. Sus palabras: «SI LA EPS LEVANTA NO SE
+  DEJA COLOCAR OBSERVACION Y SALE UNA FRASE AUTOMATICA QUE DIGA, EN
+  CONCILIACION EPS LEVANTA GLOSA». → *Sin preguntar:* escribir exactamente
+  `EN CONCILIACION EPS LEVANTA GLOSA`. *(13-10-2026 · respuesta a la pregunta
+  «Si levanta»)*
+- **MC-04 · Mixto: van las dos frases.** Si acepta una parte y la EPS levanta
+  el resto: «… POR CONCEPTO DE, X. EPS LEVANTA LA DIFERENCIA POR EL VALOR DE
+  $1.000.» Escogió «Las dos frases (Recomendado)». Si además queda algo
+  ratificado, ya no es «la diferencia»: el motor escribe «EPS LEVANTA GLOSA
+  POR EL VALOR DE …». Esa variante la puso Claude y se le avisó.
+  → *Sin preguntar:* las dos frases. *(13-10-2026)*
+- **MC-05 · Lo ya aceptado se ve en la mesa** (lo pidió así: «eso nos puede
+  llevar a que el gestor acepte algo que ya había aceptado»).
+  - «Aceptado glosa inicial» va en su propia columna.
+  - La nota crédito que la factura ya tiene va en la columna Nota crédito, en
+    TODOS los renglones de esa factura. Escogió «En toda la factura
+    (Recomendado)». La nota no va al acta.
+
+  → *Sin preguntar:* leerlas de la hoja de trabajo, con estos títulos: «VALOR
+  ACEPTADO POR IPS EN RTA TRAMITE GLOSA INICIAL», «CONCEPTO DE NOTA
+  CREDITO» y «VALOR NC». *(13-10-2026)*
+- **MC-06 · El Excel del acta: todos los renglones en MAYÚSCULAS y Arial 10.**
+  Sus palabras: «todo esto debe salir en mayúsculas y en un formato de Arial
+  y tamaño de 10». Escogió «Todos los renglones (Recomendado)»: entran también
+  la fila TOTAL y todas las columnas de la tabla. El encabezado, los títulos de
+  las columnas y las firmas quedan como el modelo (Bookman). El PDF sigue con
+  la cara del acta 868. → *Sin preguntar:* así. *(13-10-2026)*
+- **MC-07 · Todo ratificado: frase fija.** Sus palabras: «cuando se le dé
+  ratificado salga una respuesta fija, que diga se ratifica y una frase corta
+  que veas pertinente». Si el hospital no acepta nada y la EPS no levanta
+  nada, la frase es fija y la casilla no se deja escribir, como en MC-03.
+  Las frases de MC-01 a MC-04 no cambian. → *Sin preguntar:* así.
+  *(13-10-2026 · chat de ese día)*
+  - **Lo propuso Claude** (Yesid le dejó escoger la frase y no la ha
+    confirmado): `EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS
+    PARTES`, con la forma de la de MC-03 (sin valor y sin punto final). Se
+    cambia en una línea (`FRASE_RATIFICA`).
+- **MC-08 · «Por conciliar» se escribe, sin pasar de lo glosado.** Sus
+  palabras: «que se deje modificar el valor sin exceder el valor del ítem
+  glosado». Va de $0 a lo glosado, y lo glosado no cambia. → *Sin
+  preguntar:* así. *(13-10-2026)*
+  - **Lo propuso Claude** (se le avisó; falta que lo confirme): lo que no
+    entra a la mesa queda como aceptado en la glosa inicial (columna T),
+    porque el acta no tiene otra casilla para eso y así cuadra. El renglón
+    queda marcado «escrito a mano» y «Completar con la hoja» no lo pisa.
+- **MC-09 · Eliminar una mesa.** Sus palabras: «quiero tener la opción para
+  eliminar actas que ya he subido». → *Sin preguntar:* así. *(13-10-2026)*
+  - **Lo propuso Claude** (falta que lo confirme): eliminar no borra nada.
+    La mesa sale de la lista, queda en la auditoría y se recupera en «Mesas
+    eliminadas» como estaba.
+- **MC-10 · La columna del motivo se llama «Motivo de la glosa»**, no
+  «Servicio». Sus palabras: «que en donde dice SERVICIO salga MOTIVO DE LA
+  GLOSA». *(13-10-2026)*
+- **MC-11 · El encabezado y el pie del Excel del acta, más chicos.** Sus
+  palabras, con el acta 899: «la parte del encabezado sale demasiado grande
+  impidiendo que sea legible su lectura», y «vea cómo sale la parte de
+  abajo». → *Sin preguntar:* que no salgan grandes. *(14-10-2026 · chat de
+  ese día)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - todo se achica en la proporción 10/17 (la letra de los renglones
+      contra la del modelo), con la letra del modelo (Bookman, MC-06);
+    - las firmas van todas en la misma letra;
+    - el acta se abre al 100 %, porque al 75 % el Arial 10 quedaba en 7,5
+      puntos.
+- **MC-12 · El nombre de los archivos del acta es el de la gestión
+  documental de SINAC:** `ACTA Nº <número> ESE HUS - <ENTIDAD>.xlsx` y
+  `.pdf`, solo con «Nº» (el documento prohíbe Nª, N, NUMERO, # y N.). Sus
+  palabras: «le pasé el pdf de cómo tenemos en sinac estructurado para
+  colocar el nombre cuando descarguen tanto el pdf como el excel». Fuente:
+  GESTION_DOCUMENTAL_SINAC_2026.pdf, página 4. → *Sin preguntar:* así.
+  *(14-10-2026)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - la entidad corta («CHICAMOCHA», «PREVISORA») se escribe en «Datos del
+      acta»;
+    - si se deja en blanco, va la razón social sin la forma legal;
+    - el número se guarda sin el «N°» que se escriba delante.
+
 ### Ya no se hace (cambiado después)
 
 - «Para FF.MM./Dispensario: el anclaje de urgencias es el Art. 168» (system
@@ -1512,8 +1652,6 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - línea 180: COBERTURA sin texto (CO-08);
   - líneas 182 y 219: lotes de 499 (CO-27);
   - líneas 60 y 220: «actualizar BITACORA.md» (G-33).
-- `tools/respuesta_tramites_dgh.py`: trae 499 por defecto (CO-27), la pasada 2
-  (CO-29) y la extemporaneidad contada con la fecha del cargue (CO-25).
 - `docs/OBJECIONES_DGH_WEB.md:60` y `:76-78`: la celda vacía (DGH-06). Además
   lista 10 entidades, y hoy son 13.
 - `tools/README_respuesta_tramites_dgh_adres.md:65-70`: el sobrante (AD-08).
@@ -1659,6 +1797,19 @@ aquí y pasa a su frente.
   paquete del 09-10 no hubo ningún caso así. *Mientras tanto:* como hoy. Se
   pregunta cuando aparezca un caso real. *(09-10-2026 · revisión en contra de la
   entrega 3 · decide Yesid)*
+
+- **P-58 · Corregir en VCO el paquete del 09-10 (RE9901 → RE9502).** En VCO se
+  contestó con RE9901. Según la hoja de Cartera, las 379 facturas que pasaron a
+  DGH eran extemporáneas: de 25 a 380 días hábiles (CO-04). El MASIVO de DGH
+  del 13-10 va todo RE9502, así que VCO y DGH no dicen lo mismo. Falta saber:
+  - si el portal deja cambiar una respuesta ya enviada;
+  - qué hacer con las otras 20 facturas del paquete. No están en la hoja, y
+    por eso falta su radicación del hospital: 12 sin base de DGH (LOTE 03) y 8
+    con saldo $0.
+
+  *Mientras tanto:* si VCO deja corregir, se arma la planilla con RE9502 con el
+  consolidado y `--glosas-y-devoluciones`. *(13-10-2026 · «SE SUBIO AL SISTEMA
+  UNA RESPUESTA QUE NO DEBIO SUBIRSE EN VCO» · decide Yesid)*
 
 ### OBJECIONES para DGH
 
@@ -2095,3 +2246,14 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     ¿cuenta como afirmar la tarifa? *Mientras tanto:* cuenta.
 
   *(14-10-2026 · revisión en contra de MG-12 · decide Yesid)*
+
+### Mesa de conciliación
+
+- **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,
+  el ratificado es una fórmula (por conciliar − acepta − levanta). Por eso un
+  renglón que nadie decidió sale como RATIFICADO completo; pasó en el acta 14,
+  con $426.500 en 5 renglones. Falta que decida si sale así, como en el modelo,
+  o como pendiente, con el ratificado en cero. *Mientras tanto:* como el
+  modelo. La mesa avisa al cerrar cuántos quedan sin decidir, y la hoja
+  REVISION los cuenta aparte. *(06-10-2026 ·
+  `bitacora/2026-10-06_1318_datos-del-acta-…:30-40` · decide Yesid)*

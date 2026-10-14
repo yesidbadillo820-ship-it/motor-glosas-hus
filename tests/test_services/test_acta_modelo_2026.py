@@ -251,8 +251,10 @@ def _acta_de_la_mesa(firmas=None, n: int = 0) -> tuple[bytes, Acta]:
             glosa_inicial=819900,
             acepta_ips=635100,
             levanta_entidad=184800,
-            texto_conciliacion="EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL",
-            observacion_nc="EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL",
+            # Con su concepto: desde el 13-10-2026 la revisión marca el
+            # renglón aceptado cuya frase no dice por qué.
+            texto_conciliacion="EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR CONCEPTO DE, MAYOR VALOR",
+            observacion_nc="EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR CONCEPTO DE, MAYOR VALOR",
             abogado="GROW",
             centro_costo="N/A",
             cuenta_contable="N/A",
@@ -315,9 +317,10 @@ class TestLasColumnasQueDebenIrLlenas:
 
     def test_se_abre_con_letra_que_se_lee(self):
         """Yesid, con el acta 11 (06-10-2026): «siento que todo está muy
-        pequeño, que no se ve nada». El modelo se abría al 40 %."""
+        pequeño, que no se ve nada». El modelo se abría al 40 %; con los
+        renglones en Arial 10, al 75 % quedaban en 7,5 puntos (14-10-2026)."""
         ws = _hoja(_acta_de_la_mesa()[0])
-        assert ws.sheet_view.zoomScale == armador.ZOOM_DEL_ACTA == 75
+        assert ws.sheet_view.zoomScale == armador.ZOOM_DEL_ACTA == 100
 
     def test_la_factura_no_se_pierde_al_correrse_a_la_derecha(self):
         """21 columnas: quedan fijos los títulos y las columnas hasta la
@@ -502,8 +505,11 @@ class TestTodoElTextoSeVe:
 
     def test_el_renglon_crece_con_el_texto(self):
         largo = "SE GLOSA 19491 - GLUCOSA |||| SE GLOSA 19498 - MAGNESIO " * 3
+        corto = self._con("CORTA").row_dimensions[12].height
         ws = self._con(largo)
-        assert ws.row_dimensions[12].height > 120
+        # Desde el 13-10-2026 los renglones van en Arial 10: el texto ocupa
+        # menos que con la Bookman 17 del modelo, pero igual pide varias líneas.
+        assert ws.row_dimensions[12].height > 2 * corto
         assert ws["J12"].alignment.wrap_text
 
     def test_un_texto_que_no_cabe_baja_la_letra_de_esa_celda(self):
@@ -511,8 +517,8 @@ class TestTodoElTextoSeVe:
         texto, la letra de esa celda baja (hasta 8)."""
         ws = self._con("PALABRA " * 400)
         assert ws.row_dimensions[12].height <= 409
-        assert ws["J12"].font.sz < 17
-        assert ws["E12"].font.sz == 17  # las demás celdas no se tocan
+        assert ws["J12"].font.sz < 10
+        assert ws["E12"].font.sz == 10  # las demás celdas no se tocan
 
     @pytest.mark.parametrize(
         "texto,letras,lineas",

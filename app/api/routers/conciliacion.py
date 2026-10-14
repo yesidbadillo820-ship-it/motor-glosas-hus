@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictFloat, StrictInt, StrictStr
 from typing import Optional, Union
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from app.core.tz import a_utc, ahora_utc
 from app.models.schemas import ConciliacionesPagina
@@ -813,17 +813,33 @@ def _lista_y_eps(crudo_facturas: bytes, crudo_eps: bytes) -> tuple[list[str], li
 # ══ La mesa: el acta vive en el motor mientras se trabaja ═══════════════
 
 
+def _descarga(nombre: str) -> str:
+    """La cabecera de descarga con el nombre tal cual («ACTA Nº 899 …»), y uno
+    en ASCII para el navegador que no lea `filename*`."""
+    import unicodedata
+    from urllib.parse import quote as _urlquote
+
+    ascii_ = unicodedata.normalize("NFKD", nombre).encode("ascii", "ignore").decode()
+    ascii_ = ascii_.replace('"', "").replace("\\", "") or "acta"
+    return f"attachment; filename=\"{ascii_}\"; filename*=UTF-8''{_urlquote(nombre)}"
+
+
 def _mesa_o_404(db, mesa_id: int):
-    from app.models.db import MesaConciliacionRecord
+    from app.models.db import MESA_ELIMINADA, MesaConciliacionRecord
 
     mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
     if mesa is None:
         raise HTTPException(404, "Esa mesa de conciliación no existe.")
+    if mesa.estado == MESA_ELIMINADA:
+        raise HTTPException(
+            404, "Esa mesa se eliminó. Se recupera en «Mesas eliminadas», junto a la lista."
+        )
     return mesa
 
 
 def _mesa_json(db, mesa) -> dict:
     from app.services import mesa_conciliacion as svc_mesa
+    from app.services.acta_conciliacion_excel import sin_retornos_de_excel
 
     lineas = svc_mesa.lineas_de(db, mesa.id)
     return {
@@ -833,6 +849,9 @@ def _mesa_json(db, mesa) -> dict:
         "razon_social": mesa.razon_social or "",
         "numero_acta": mesa.numero_acta or "",
         "periodo": mesa.periodo or "",
+        "nombre_corto": mesa.nombre_corto or "",
+        "nombre_corto_sugerido": svc_mesa.nombre_corto_sugerido(mesa.razon_social or ""),
+        "nombre_del_archivo": svc_mesa.nombre_del_archivo(mesa),
         "fecha_conciliacion": (
             mesa.fecha_conciliacion.date().isoformat() if mesa.fecha_conciliacion else None
         ),
@@ -852,7 +871,8 @@ def _mesa_json(db, mesa) -> dict:
                 "factura": x.factura or "",
                 "fecha_factura": x.fecha_factura or "",
                 "cod_glosa": x.cod_glosa or "",
-                "descripcion": x.descripcion or "",
+                # Sin el «_x000D_» de Excel (mesas abiertas antes del 14-10-2026).
+                "descripcion": sin_retornos_de_excel(x.descripcion or ""),
                 "tipificacion": x.tipificacion or "",
                 "tipo_glosa": x.tipo_glosa or "",
                 "aviso": x.aviso or "",
@@ -860,13 +880,20 @@ def _mesa_json(db, mesa) -> dict:
                 "glosa_inicial": x.glosa_inicial or 0.0,
                 "valor_aceptado_tramite": x.valor_aceptado_tramite or 0.0,
                 "por_conciliar": x.por_conciliar,
+                "por_conciliar_a_mano": bool(x.por_conciliar_a_mano),
                 "abogado": x.abogado or "",
                 "acepta_ips": x.acepta_ips or 0.0,
                 "levanta_entidad": x.levanta_entidad or 0.0,
                 "ratificado": x.ratificado or 0.0,
                 "pendiente": x.pendiente,
                 "valor_refacturar": x.valor_refacturar or 0.0,
-                "texto_conciliacion": x.texto_conciliacion or "",
+                # Lo que sale en el acta (ver `texto_del_acta`).
+                "texto_conciliacion": svc_mesa.texto_del_acta(x),
+                "concepto_conciliacion": x.concepto_conciliacion or "",
+                **svc_mesa.estado_del_texto(x),
+                # La nota crédito que la factura ya tiene (13-10-2026).
+                "nota_credito_previa": x.nota_credito_previa or "",
+                "valor_nc_previa": x.valor_nc_previa or 0.0,
                 "centro_costo": x.centro_costo or "",
                 "cuenta_contable": x.cuenta_contable or "",
                 "concepto_nota": x.concepto_nota or "",
@@ -955,9 +982,14 @@ def mesa_listar(
     from app.models.db import MesaConciliacionRecord
     from app.services import mesa_conciliacion as svc_mesa
 
+    from app.models.db import MESA_ELIMINADA
+
     q = db.query(MesaConciliacionRecord)
     if estado:
         q = q.filter(MesaConciliacionRecord.estado == estado.strip().upper())
+    else:
+        # Las eliminadas no salen en la lista: se piden con estado=ELIMINADA.
+        q = q.filter(MesaConciliacionRecord.estado != MESA_ELIMINADA)
     filas = q.order_by(MesaConciliacionRecord.id.desc()).limit(limite).all()
     return [
         {
@@ -967,6 +999,14 @@ def mesa_listar(
             "razon_social": m.razon_social or "",
             "creado_en": m.creado_en.isoformat() if m.creado_en else None,
             "creado_por": m.creado_por or "",
+            # En UTC y dicho: SQLite la devuelve sin zona, y el navegador la
+            # leería como hora de Colombia (después de las 7 p. m., otro día).
+            "eliminada_en": (
+                m.eliminada_en.replace(tzinfo=m.eliminada_en.tzinfo or timezone.utc).isoformat()
+                if m.eliminada_en
+                else None
+            ),
+            "eliminada_por": m.eliminada_por or "",
             "resumen": svc_mesa.resumen(db, m.id),
         }
         for m in filas
@@ -1009,6 +1049,8 @@ def mesa_guardar_firmas(
     """Quién firma el acta (06-10-2026). Salen en el Excel y en el PDF."""
     from app.services import mesa_conciliacion as svc_mesa
 
+    _mesa_o_404(db, mesa_id)  # una eliminada dice que se eliminó
+
     r = svc_mesa.guardar_firmas(
         db,
         mesa_id,
@@ -1029,6 +1071,8 @@ class EncabezadoMesaIn(BaseModel):
     numero_acta: Optional[str] = Field(default=None, max_length=60)
     periodo: Optional[str] = Field(default=None, max_length=60)
     fecha_conciliacion: Optional[date] = None
+    # La entidad en el nombre del archivo (14-10-2026).
+    nombre_corto: Optional[str] = Field(default=None, max_length=80)
 
 
 @router.put("/mesa/{mesa_id}/encabezado")
@@ -1042,6 +1086,8 @@ def mesa_guardar_encabezado(
     acta 14 salió con todo el encabezado en blanco y no había dónde
     escribirlo después de abrir la mesa)."""
     from app.services import mesa_conciliacion as svc_mesa
+
+    _mesa_o_404(db, mesa_id)  # una eliminada dice que se eliminó
 
     r = svc_mesa.guardar_encabezado(
         db,
@@ -1083,6 +1129,9 @@ class LineaMesaIn(BaseModel):
     cuenta_contable: Optional[str] = None
     concepto_nota: Optional[str] = None
     valor_refacturar: Optional[Union[str, float]] = None
+    # Lo que entra a la mesa (13-10-2026): de $0 a lo glosado. Estricto: un
+    # `true` no se vuelve $1 (el servicio valida el resto).
+    por_conciliar: Optional[Union[StrictStr, StrictInt, StrictFloat]] = None
 
 
 @router.patch("/mesa/{mesa_id}/linea/{linea_id}")
@@ -1095,6 +1144,8 @@ def mesa_guardar_linea(
 ):
     """Guarda un renglón mientras se negocia. Se llama a cada cambio."""
     from app.services import mesa_conciliacion as svc_mesa
+
+    _mesa_o_404(db, mesa_id)  # una eliminada dice que se eliminó
 
     r = svc_mesa.guardar_linea(
         db,
@@ -1109,8 +1160,46 @@ def mesa_guardar_linea(
         raise HTTPException(404, "Ese renglón no es de esta mesa.")
     if r.get("estado") == "cerrada":
         raise HTTPException(409, r.get("detalle", "La mesa está cerrada."))
+    if r.get("estado") == "invalido":
+        raise HTTPException(422, r.get("detalle", "Ese valor no se puede guardar."))
     r["resumen"] = svc_mesa.resumen(db, mesa_id)
     return r
+
+
+@router.post("/mesa/{mesa_id}/completar-con-hoja")
+async def mesa_completar_con_hoja(
+    mesa_id: int,
+    archivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Completa una mesa ya abierta con la hoja de trabajo: lo aceptado en la
+    glosa inicial y la nota crédito que cada factura ya tiene. Lo decidido en
+    la mesa no se borra (ver `mesa_conciliacion.completar_con_hoja`)."""
+    from app.services import acta_conciliacion_armar as armador
+    from app.services import mesa_conciliacion as svc_mesa
+
+    _mesa_o_404(db, mesa_id)
+    crudo, _con_macros = await _leer_upload_acta(archivo)
+    try:
+        entrada = armador.preparar_un_archivo(crudo, armador.Encabezado())
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except Exception as e:  # noqa: BLE001 - un libro dañado: se dice cuál fue el motivo
+        raise HTTPException(400, f"No se pudo leer el archivo: {e}") from e
+    if entrada.forma != armador.FORMA_HOJA_DE_TRABAJO:
+        # El acta que descarga la mesa no trae la nota crédito de la factura:
+        # completar con ella la dejaría en blanco en toda la mesa.
+        raise HTTPException(
+            422,
+            f"Ese archivo es un acta (hoja «{entrada.hoja}»), no la hoja de trabajo de la "
+            "EPS. Para completar la mesa se sube la hoja de trabajo con la que se abrió.",
+        )
+    r = svc_mesa.completar_con_hoja(db, mesa_id, entrada.resultado.acta.lineas)
+    if r.get("estado") == "cerrada":
+        raise HTTPException(409, r.get("detalle", "La mesa está cerrada."))
+    r["hoja"] = entrada.hoja
+    return {**r, "mesa": _mesa_json(db, _mesa_o_404(db, mesa_id))}
 
 
 @router.post("/mesa/{mesa_id}/cerrar")
@@ -1138,6 +1227,57 @@ def mesa_reabrir(
 
     _mesa_o_404(db, mesa_id)
     return svc_mesa.reabrir(db, mesa_id, usuario=str(getattr(current_user, "email", "") or ""))
+
+
+@router.delete("/mesa/{mesa_id}")
+def mesa_eliminar(
+    mesa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Quita la mesa de la lista sin borrar nada: se recupera con
+    `/restaurar` (ver `mesa_conciliacion.eliminar`)."""
+    from app.services import mesa_conciliacion as svc_mesa
+
+    mesa = _mesa_o_404(db, mesa_id)
+    acta = f"Acta {mesa.numero_acta or '—'} · {mesa.razon_social or ''} · estaba {mesa.estado}"
+    r = svc_mesa.eliminar(db, mesa_id, usuario=str(getattr(current_user, "email", "") or ""))
+    # Queda en la auditoría, como quitar un soporte: un acta cerrada no sale
+    # de la lista sin rastro.
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="MESA_ELIMINAR",
+        tabla="mesas_conciliacion",
+        registro_id=mesa_id,
+        detalle=acta,
+    )
+    return r
+
+
+@router.post("/mesa/{mesa_id}/restaurar")
+def mesa_restaurar(
+    mesa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Devuelve a la lista una mesa eliminada, como estaba."""
+    from app.services import mesa_conciliacion as svc_mesa
+
+    r = svc_mesa.restaurar(db, mesa_id, usuario=str(getattr(current_user, "email", "") or ""))
+    if r.get("estado") == "no_existe":
+        raise HTTPException(404, "Esa mesa de conciliación no existe.")
+    if not r.get("restaurada"):
+        return r  # no estaba eliminada: nada cambió, nada que auditar
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="MESA_RESTAURAR",
+        tabla="mesas_conciliacion",
+        registro_id=mesa_id,
+        detalle=f"Volvió como {r.get('estado')}",
+    )
+    return r
 
 
 @router.get("/mesa/{mesa_id}/soportes")
@@ -1421,11 +1561,10 @@ def mesa_descargar(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo generar el acta: {e}") from e
 
-    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}.xlsx".replace(" ", "_")
     return StreamingResponse(
         _io.BytesIO(libro),
         media_type=_XLSX,
-        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+        headers={"Content-Disposition": _descarga(svc_mesa.nombre_del_archivo(mesa) + ".xlsx")},
     )
 
 
@@ -1457,11 +1596,10 @@ def mesa_descargar_pdf(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo generar el PDF del acta: {e}") from e
 
-    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}.pdf".replace(" ", "_")
     return StreamingResponse(
         _io.BytesIO(pdf),
         media_type=_PDF,
-        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+        headers={"Content-Disposition": _descarga(svc_mesa.nombre_del_archivo(mesa) + ".pdf")},
     )
 
 
@@ -1497,12 +1635,12 @@ def mesa_descargar_optimizada(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo generar el acta optimizada: {e}") from e
 
-    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}_OPTIMIZADA.xlsx".replace(" ", "_")
+    nombre = svc_mesa.nombre_del_archivo(mesa, sufijo="OPTIMIZADA") + ".xlsx"
     return StreamingResponse(
         _io.BytesIO(optimizado),
         media_type=_XLSX,
         headers={
-            "Content-Disposition": f'attachment; filename="{nombre}"',
+            "Content-Disposition": _descarga(nombre),
             "X-Hallazgos": str(len(resumen["hallazgos"])),
             "X-Lista-Para-Firmar": "1" if resumen["lista_para_firmar"] else "0",
             # «Lista para firmar» quiere decir que el acta CUADRA, no que
@@ -1585,14 +1723,22 @@ async def acta_excel_armar(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo escribir el acta sobre el modelo: {e}") from e
 
-    nombre = f"ACTA_SINAC_{encabezado.numero_acta or 'NUEVA'}.xlsx".replace(" ", "_")
+    from app.services import mesa_conciliacion as svc_mesa
+
+    # El nombre de la gestión documental de SINAC, como en la mesa (14-10-2026).
+    nombre = (
+        svc_mesa.nombre_de_archivo_del_acta(
+            encabezado.numero_acta or "", encabezado.razon_social or ""
+        )
+        + ".xlsx"
+    )
     import json as _json
 
     return StreamingResponse(
         _io.BytesIO(libro),
         media_type=_XLSX,
         headers={
-            "Content-Disposition": f'attachment; filename="{nombre}"',
+            "Content-Disposition": _descarga(nombre),
             "X-Acta-Parte": _json.dumps(
                 {k: parte[k] for k in ("lineas", "facturas_con_glosa", "total_avisos")}
             ),

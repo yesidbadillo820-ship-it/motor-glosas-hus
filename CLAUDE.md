@@ -20,6 +20,14 @@ todas las sesiones y todos los chats de Claude Code.
   preguntando la misma chingadera cada vez que suba un trabajo». Claude no
   guarda memoria de un chat a otro, y lo que se sube a un chat se pierde; lo
   que debe recordarse va a ese registro.
+- **En ese registro solo entra como decisión lo que dijo Yesid, con su frase y
+  su fecha.** Lo que deduce Claude se marca «lo propuso Claude», o va a la
+  sección 7 (pendiente) hasta que él lo confirme. El 09-10 se anotó como
+  decisión suya una regla inventada: contar la extemporaneidad con la
+  radicación del portal VCO. Con eso, el paquete COOSALUD se contestó en VCO
+  con RE9901, cuando según su hoja de Cartera GLOSAS_Y_DEVOLUCIONES todo era
+  RE9502 (CO-04). Lo pidió el 14-10-2026: «A LA PROXIMA QUE PIDA UN TRABAJO NO
+  SE VUELVA A REPETIR ESTO».
 - **Al TERMINAR la sesión (y al cerrar cada frente):** anota en **TU propio
   archivo** de `bitacora/`, uno por cada tema que se cierre (nunca en el de
   otro chat). Se crea con
@@ -367,6 +375,21 @@ Contexto adicional por flujo de trabajo (léelos cuando el tema aplique):
 - **Secretos:** nunca subir contraseñas ni claves. Las claves de los portales
   de la Suite Cartera HUS van en `config/entidades.credenciales.json` (local,
   no versionado).
+- **Dónde está el repositorio en el PC de cartera: `C:\motor-glosas\repo`**
+  (G-09 de `docs/DECISIONES_DEL_AUDITOR.md`: desde el 15-09; el auditor lo
+  repitió el 14-10-2026). Es la copia del Motor, y el autodespliegue
+  (`tools/autodeploy_motor_local.cmd`) la deja al día sola: revisa cada 5
+  minutos y espera hasta una hora si alguien está usando la página. Si un
+  comando necesita ya un arreglo recién fusionado, primero se corre
+  `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal, sin
+  bots corriendo). Los comandos para el auditor arrancan con
+  `cd C:\motor-glosas\repo`, **sin `git pull` ni `git switch`**. Lo que produzcan los bots se guarda
+  **fuera** del repositorio (por ejemplo `D:\USUARIO CARTERA\Documents\SIIFA\…`),
+  porque el autodespliegue hace `git reset --hard`. Muchas guías viejas todavía
+  dicen `cd C:\temp-notas`, y el 14-10 desapareció
+  `D:\USUARIO CARTERA\Documents\motor-glosas-hus`. Las copias que se
+  encontraron en `D:\temp-notas` y en `D:\USUARIO CARTERA\Downloads` son de
+  julio a septiembre: no se usan para correr un bot.
 - **Privilegios en las instrucciones de despliegue:** toda indicación para
   correr un bot debe decir CON QUÉ PERMISOS se corre. Nunca decir «doble clic»
   a secas si el bot necesita más. En concreto:

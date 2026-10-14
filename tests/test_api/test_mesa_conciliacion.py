@@ -398,7 +398,10 @@ class TestTrabajarLaMesa:
         # Como si el auditor cerrara el navegador y volviera.
         linea = cliente.get(f"/conciliaciones/mesa/{mid}").json()["lineas"][0]
         assert linea["levanta_entidad"] == 6685
-        assert linea["texto_conciliacion"] == "SE LEVANTA LA GLOSA"
+        # Si la EPS levanta y el hospital no acepta nada, la frase es fija
+        # (decisión de Yesid, 13-10-2026): lo escrito no reemplaza la frase.
+        assert linea["texto_conciliacion"] == "EN CONCILIACION EPS LEVANTA GLOSA"
+        assert linea["texto_bloqueado"] is True
 
     def test_lo_que_trajo_la_eps_no_se_puede_cambiar(self, cliente):
         """El valor objetado y el código son de la EPS. Si se pudieran editar,
@@ -708,7 +711,12 @@ class TestElActaQueSaleDeLaMesa:
         )
         r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsx")
         assert r.status_code == 200
-        assert 'filename="ACTA_SINAC_710.xlsx"' in r.headers["content-disposition"]
+        # Como manda la gestión documental de SINAC (14-10-2026).
+        assert (
+            "filename*=UTF-8''ACTA%20N%C2%BA%20710%20ESE%20HUS%20-%20"
+            in r.headers["content-disposition"]
+        )
+        assert r.headers["content-disposition"].endswith(".xlsx")
         assert not any("vbaProject" in n for n in zipfile.ZipFile(io.BytesIO(r.content)).namelist())
 
         from app.services.acta_conciliacion_excel import leer_acta, revisar
@@ -751,7 +759,8 @@ class TestElActaOptimizadaQueSaleDeLaMesa:
         m = self._mesa(cliente)
         r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsx")
         assert r.status_code == 200
-        assert "ACTA_SINAC_710_OPTIMIZADA.xlsx" in r.headers["content-disposition"]
+        assert "%20-%20OPTIMIZADA.xlsx" in r.headers["content-disposition"]
+        assert "ACTA%20N%C2%BA%20710%20ESE%20HUS" in r.headers["content-disposition"]
         wb = openpyxl.load_workbook(io.BytesIO(r.content))
         assert "REVISION" in wb.sheetnames
         encabezados = [c.value for c in wb["ACTA"][11]]
@@ -1324,7 +1333,15 @@ class TestElActa2026QueSaleDeLaMesa:
         assert ws["M12"].value == 20000  # pendiente por conciliar
         assert ws["N12"].value == 12000 and ws["O12"].value == 8000
         assert ws["P12"].value == "=M12-N12-O12"
-        assert ws["R12"].value == "ESE HUS ACEPTA PARCIAL"  # obs. nota crédito
+        # La frase del acta se arma con el concepto (13-10-2026) y va también
+        # a la observación de la nota crédito, como en el acta N° 868.
+        frase = (
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $12.000 POR "
+            "CONCEPTO DE, ESE HUS ACEPTA PARCIAL. EPS LEVANTA LA DIFERENCIA POR EL VALOR "
+            "DE $8.000."
+        )
+        assert ws["Q12"].value == frase
+        assert ws["R12"].value == frase  # obs. nota crédito
         assert ws["S12"].value == "GROW"
         assert ws["T12"].value == 5100
         assert (ws["U12"].value, ws["V12"].value) == ("N/A", "N/A")
@@ -1336,7 +1353,8 @@ class TestElActa2026QueSaleDeLaMesa:
         cliente.patch(ruta, json={"levanta_entidad": "20.000", "texto_conciliacion": "LEVANTA"})
         r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsx")
         ws = openpyxl.load_workbook(io.BytesIO(r.content))["ACTA"]
-        assert ws["Q12"].value == "LEVANTA" and ws["R12"].value is None
+        assert ws["Q12"].value == "EN CONCILIACION EPS LEVANTA GLOSA"
+        assert ws["R12"].value is None
 
     def test_cuadra_al_leerla_de_vuelta(self, cliente):
         from app.services.acta_conciliacion_excel import leer_acta, revisar
@@ -1468,7 +1486,8 @@ class TestElPdfDeLaMesa:
         r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.pdf")
         assert r.status_code == 200, r.text
         assert r.headers["content-type"] == "application/pdf"
-        assert 'filename="ACTA_SINAC_868.pdf"' in r.headers["content-disposition"]
+        assert "ACTA%20N%C2%BA%20868%20ESE%20HUS%20-%20" in r.headers["content-disposition"]
+        assert r.headers["content-disposition"].endswith(".pdf")
         with pdfplumber.open(io.BytesIO(r.content)) as doc:
             texto = "\n".join(p.extract_text() or "" for p in doc.pages)
             assert len(doc.pages[0].images) == 2  # los logos del modelo

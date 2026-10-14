@@ -37,8 +37,12 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
 
 1. **Organizar y consolidar** con `organizar_cargue_masivo_coosalud.py` (entra
    solo en los zips anidados) y `consolidar_coosalud.py --fecha <día del
-   cargue>`. La extemporaneidad se cuenta con la `fecha_glosa` de cada glosa,
-   no con el `--fecha`.
+   cargue> --glosas-y-devoluciones "<hoja de Cartera del día>"`. La
+   extemporaneidad sale de esa hoja (GLOSAS_Y_DEVOLUCIONES, hoja INICIAL): la
+   FECHA RADICACION del hospital y los DIAS RADICACION VS RECEPCION, tal cual
+   (CO-04, 13-10-2026). Nunca de la radicación del portal VCO, que en las
+   facturas viejas o devueltas es la del cargue en VCO: así el paquete del
+   09-10 se contestó en VCO con RE9901 cuando las 379 pasaban de 20 días.
 2. **Avisar de una vez los plazos** del hospital: 15 días hábiles desde cada
    glosa, con festivos. Agrupar las facturas por su glosa que vence primero:
    vencidas, vencen hoy, vencen en los próximos días.
@@ -142,10 +146,22 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
    sesión normal, y lo que quedó por fuera con su motivo.
 6. **Bitácora** del frente en `bitacora/`.
 
-**Pendiente conocido:** el bot de trámites (`respuesta_tramites_dgh.py`) cuenta
-la extemporaneidad con la FechaObjecion de DGH, que es la fecha del cargue.
-Antes de usarlo con un paquete trabajado días después de llegar, hay que
-ajustarlo para que cuente con la fecha de cada glosa.
+**MASIVO de trámites** (`respuesta_tramites_dgh.py`), con el export de
+SEGUIMIENTO de DGH (34 columnas, con `ListadoConceptos.Oid`):
+
+```
+py tools\respuesta_tramites_dgh.py --plantilla "<export SEGUIMIENTO>.xlsx" --carpeta "<CARGUE MASIVO COOSALUD del paquete>" --glosas-y-devoluciones "<GLOSAS_Y_DEVOLUCIONES del día>.xlsx" --fecha-cargue <DD/MM/AAAA>
+```
+
+- La extemporaneidad, con la hoja de Cartera (CO-04). Ya no usa la
+  FechaObjecion de DGH, que es la fecha del cargue.
+- La calidad va dentro del lote (CO-29). Si está a tiempo, lleva el texto de
+  `--texto-calidad`; sin él queda en blanco y en el REVISAR (P-10).
+- Máximo 400 facturas por archivo (CO-27).
+- Lo que no es del paquete (otras recepciones, anuladas) va a la hoja
+  NO_VAN_EN_EL_MASIVO del REVISAR.
+- Así salió el MASIVO del 13-10-2026: 379 facturas y 37.536 ítems, todos
+  RE9502.
 
 ## 4) Credenciales
 
