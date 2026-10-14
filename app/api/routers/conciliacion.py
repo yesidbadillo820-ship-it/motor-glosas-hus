@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictFloat, StrictInt, StrictStr
 from typing import Optional, Union
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from app.core.tz import a_utc, ahora_utc
 from app.models.schemas import ConciliacionesPagina
@@ -814,11 +814,15 @@ def _lista_y_eps(crudo_facturas: bytes, crudo_eps: bytes) -> tuple[list[str], li
 
 
 def _mesa_o_404(db, mesa_id: int):
-    from app.models.db import MesaConciliacionRecord
+    from app.models.db import MESA_ELIMINADA, MesaConciliacionRecord
 
     mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
     if mesa is None:
         raise HTTPException(404, "Esa mesa de conciliación no existe.")
+    if mesa.estado == MESA_ELIMINADA:
+        raise HTTPException(
+            404, "Esa mesa se eliminó. Se recupera en «Mesas eliminadas», junto a la lista."
+        )
     return mesa
 
 
@@ -860,13 +864,15 @@ def _mesa_json(db, mesa) -> dict:
                 "glosa_inicial": x.glosa_inicial or 0.0,
                 "valor_aceptado_tramite": x.valor_aceptado_tramite or 0.0,
                 "por_conciliar": x.por_conciliar,
+                "por_conciliar_a_mano": bool(x.por_conciliar_a_mano),
                 "abogado": x.abogado or "",
                 "acepta_ips": x.acepta_ips or 0.0,
                 "levanta_entidad": x.levanta_entidad or 0.0,
                 "ratificado": x.ratificado or 0.0,
                 "pendiente": x.pendiente,
                 "valor_refacturar": x.valor_refacturar or 0.0,
-                "texto_conciliacion": x.texto_conciliacion or "",
+                # Lo que sale en el acta (ver `texto_del_acta`).
+                "texto_conciliacion": svc_mesa.texto_del_acta(x),
                 "concepto_conciliacion": x.concepto_conciliacion or "",
                 **svc_mesa.estado_del_texto(x),
                 # La nota crédito que la factura ya tiene (13-10-2026).
@@ -960,9 +966,14 @@ def mesa_listar(
     from app.models.db import MesaConciliacionRecord
     from app.services import mesa_conciliacion as svc_mesa
 
+    from app.models.db import MESA_ELIMINADA
+
     q = db.query(MesaConciliacionRecord)
     if estado:
         q = q.filter(MesaConciliacionRecord.estado == estado.strip().upper())
+    else:
+        # Las eliminadas no salen en la lista: se piden con estado=ELIMINADA.
+        q = q.filter(MesaConciliacionRecord.estado != MESA_ELIMINADA)
     filas = q.order_by(MesaConciliacionRecord.id.desc()).limit(limite).all()
     return [
         {
@@ -972,6 +983,14 @@ def mesa_listar(
             "razon_social": m.razon_social or "",
             "creado_en": m.creado_en.isoformat() if m.creado_en else None,
             "creado_por": m.creado_por or "",
+            # En UTC y dicho: SQLite la devuelve sin zona, y el navegador la
+            # leería como hora de Colombia (después de las 7 p. m., otro día).
+            "eliminada_en": (
+                m.eliminada_en.replace(tzinfo=m.eliminada_en.tzinfo or timezone.utc).isoformat()
+                if m.eliminada_en
+                else None
+            ),
+            "eliminada_por": m.eliminada_por or "",
             "resumen": svc_mesa.resumen(db, m.id),
         }
         for m in filas
@@ -1014,6 +1033,8 @@ def mesa_guardar_firmas(
     """Quién firma el acta (06-10-2026). Salen en el Excel y en el PDF."""
     from app.services import mesa_conciliacion as svc_mesa
 
+    _mesa_o_404(db, mesa_id)  # una eliminada dice que se eliminó
+
     r = svc_mesa.guardar_firmas(
         db,
         mesa_id,
@@ -1047,6 +1068,8 @@ def mesa_guardar_encabezado(
     acta 14 salió con todo el encabezado en blanco y no había dónde
     escribirlo después de abrir la mesa)."""
     from app.services import mesa_conciliacion as svc_mesa
+
+    _mesa_o_404(db, mesa_id)  # una eliminada dice que se eliminó
 
     r = svc_mesa.guardar_encabezado(
         db,
@@ -1088,6 +1111,9 @@ class LineaMesaIn(BaseModel):
     cuenta_contable: Optional[str] = None
     concepto_nota: Optional[str] = None
     valor_refacturar: Optional[Union[str, float]] = None
+    # Lo que entra a la mesa (13-10-2026): de $0 a lo glosado. Estricto: un
+    # `true` no se vuelve $1 (el servicio valida el resto).
+    por_conciliar: Optional[Union[StrictStr, StrictInt, StrictFloat]] = None
 
 
 @router.patch("/mesa/{mesa_id}/linea/{linea_id}")
@@ -1100,6 +1126,8 @@ def mesa_guardar_linea(
 ):
     """Guarda un renglón mientras se negocia. Se llama a cada cambio."""
     from app.services import mesa_conciliacion as svc_mesa
+
+    _mesa_o_404(db, mesa_id)  # una eliminada dice que se eliminó
 
     r = svc_mesa.guardar_linea(
         db,
@@ -1114,6 +1142,8 @@ def mesa_guardar_linea(
         raise HTTPException(404, "Ese renglón no es de esta mesa.")
     if r.get("estado") == "cerrada":
         raise HTTPException(409, r.get("detalle", "La mesa está cerrada."))
+    if r.get("estado") == "invalido":
+        raise HTTPException(422, r.get("detalle", "Ese valor no se puede guardar."))
     r["resumen"] = svc_mesa.resumen(db, mesa_id)
     return r
 
@@ -1179,6 +1209,57 @@ def mesa_reabrir(
 
     _mesa_o_404(db, mesa_id)
     return svc_mesa.reabrir(db, mesa_id, usuario=str(getattr(current_user, "email", "") or ""))
+
+
+@router.delete("/mesa/{mesa_id}")
+def mesa_eliminar(
+    mesa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Quita la mesa de la lista sin borrar nada: se recupera con
+    `/restaurar` (ver `mesa_conciliacion.eliminar`)."""
+    from app.services import mesa_conciliacion as svc_mesa
+
+    mesa = _mesa_o_404(db, mesa_id)
+    acta = f"Acta {mesa.numero_acta or '—'} · {mesa.razon_social or ''} · estaba {mesa.estado}"
+    r = svc_mesa.eliminar(db, mesa_id, usuario=str(getattr(current_user, "email", "") or ""))
+    # Queda en la auditoría, como quitar un soporte: un acta cerrada no sale
+    # de la lista sin rastro.
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="MESA_ELIMINAR",
+        tabla="mesas_conciliacion",
+        registro_id=mesa_id,
+        detalle=acta,
+    )
+    return r
+
+
+@router.post("/mesa/{mesa_id}/restaurar")
+def mesa_restaurar(
+    mesa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Devuelve a la lista una mesa eliminada, como estaba."""
+    from app.services import mesa_conciliacion as svc_mesa
+
+    r = svc_mesa.restaurar(db, mesa_id, usuario=str(getattr(current_user, "email", "") or ""))
+    if r.get("estado") == "no_existe":
+        raise HTTPException(404, "Esa mesa de conciliación no existe.")
+    if not r.get("restaurada"):
+        return r  # no estaba eliminada: nada cambió, nada que auditar
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="MESA_RESTAURAR",
+        tabla="mesas_conciliacion",
+        registro_id=mesa_id,
+        detalle=f"Volvió como {r.get('estado')}",
+    )
+    return r
 
 
 @router.get("/mesa/{mesa_id}/soportes")

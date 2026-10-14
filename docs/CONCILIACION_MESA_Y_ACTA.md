@@ -74,6 +74,16 @@ se aceptó antes».
     anterior, no de la glosa inicial.
 
   El filtro «Solo los que ya tienen algo aceptado o nota crédito» los junta.
+- **«Por conciliar» se puede escribir** (13-10-2026), de $0 a lo glosado.
+  Lo glosado no cambia: lo que no entra a la mesa queda como *aceptado en la
+  glosa inicial*, para que el acta siga cuadrando (glosa = aceptado en la
+  glosa inicial + por conciliar; columnas M y T). Si el renglón ya estaba
+  decidido, el ratificado y la frase se recalculan. La casilla queda marcada
+  «escrito a mano» y «Completar con la hoja» ya no la cambia; si la hoja
+  dice otro aceptado, «Completar» lo avisa en una lista. No se deja pasar
+  de lo glosado, ni un valor negativo, ni nada que no esté escrito limpio en
+  pesos («25.100», «$ 25.100,50»): «1O0.000» o «189.945,00.» se habrían leído
+  como otro valor, y la diferencia habría pasado a «aceptado».
 - **Completar una mesa ya abierta.** El botón «Completar con la hoja de
   trabajo» vuelve a leer la hoja y llena lo aceptado en la glosa inicial, la
   nota crédito, el abogado y el código de glosa que falten. Solo llena: no
@@ -98,7 +108,8 @@ se aceptó antes».
   | Acepta una parte y la EPS levanta el resto | la de arriba y `EPS LEVANTA LA DIFERENCIA POR EL VALOR DE $1.000.` |
   | Acepta, la EPS levanta una parte y queda algo ratificado | la de arriba con `EPS LEVANTA GLOSA POR EL VALOR DE …` |
   | El hospital no acepta nada y la EPS levanta | `EN CONCILIACION EPS LEVANTA GLOSA` (la casilla no se deja escribir) |
-  | Nada aceptado ni levantado | lo escrito, en mayúsculas |
+  | El hospital no acepta nada, la EPS no levanta nada: todo ratificado | `EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES` (la casilla no se deja escribir) |
+  | Nada aceptado, levantado ni ratificado | lo escrito, en mayúsculas |
 
   Las reglas son estas:
   - **TOTAL** quiere decir todo lo que está por conciliar, aunque en la
@@ -114,13 +125,32 @@ se aceptó antes».
     dos valores. La casilla avisa «texto escrito a mano: revise el valor»;
     al escribir el concepto, la frase sale sola.
   - La revisión del acta marca «aceptada sin concepto» el renglón aceptado
-    cuya frase no dice por qué.
+    cuya frase no dice por qué, y «la frase no cuadra con los valores»
+    cuando dice que no se acepta nada y el renglón acepta (o al revés), como
+    pasa con un acta cambiada en Excel.
+  - **La frase que se ve y la que sale en el acta se arma siempre con los
+    valores de hoy**; lo guardado solo da el concepto. Así un renglón
+    decidido antes, o un acta cambiada en Excel y vuelta a subir, nunca sale
+    con una frase que contradiga las cifras. Un texto escrito a mano se
+    respeta cuando el hospital acepta algo; si el renglón queda levantado o
+    ratificado, la frase fija lo tapa pero no lo borra.
+  - La frase de «SE RATIFICA» va solo cuando lo ratificado cubre todo lo por
+    conciliar; un ratificado parcial deja plata por decidir.
 - **Los códigos del manual anterior** (208, 545…), que la hoja trae en tres
   números, se escriben tal cual. Si el renglón no trae tipificación, el aviso
   dice que el código es del manual anterior y que hay que escribirla a mano.
   En la hoja de NUEVA EPS (13-10-2026), eso bajó los renglones en ámbar de
   1.135 a 160.
 
+- **La columna «Motivo de la glosa»** (antes decía «Servicio») muestra el
+  motivo que escribió la EPS. El buscador también busca ahí.
+- **Eliminar una mesa** (13-10-2026). El botón «Eliminar esta mesa» la quita
+  de la lista; no se borra nada. Queda guardada con quién la eliminó y
+  cuándo (también en la auditoría), y en «Mesas eliminadas» se recupera
+  como estaba: abierta, o cerrada si se había cerrado. Mientras está eliminada no se abre, no se
+  edita y no se descarga; no sirve de antecedente para la sugerencia del
+  motor ni propone sus firmantes. Lo que una mesa cerrada ya enseñó al
+  cerrarse (la tipificación que decidió una persona) se conserva.
 - **Los datos del acta** (NIT, razón social, número de acta, fecha y
   periodo) se escriben en la mesa, en «Datos del acta», también después de
   abrirla. Lo que falte sale en ámbar, y antes de descargar el Excel o el
@@ -208,9 +238,12 @@ una, y un renglón más alto que una hoja se parte en dos. Sale de la mesa
 - `app/services/acta_conciliacion_excel.py`: lee un acta, la revisa y la
   optimiza.
 - `app/services/mesa_conciliacion.py`: la mesa (guardar, ratificado
-  automático, firmas, `a_pdf`).
+  automático, la frase del acta —`texto_de_la_conciliacion`,
+  `texto_del_acta`—, «Por conciliar» a mano —`_leer_por_conciliar`—,
+  eliminar y restaurar, firmas, `a_pdf`).
 - `app/services/acta_conciliacion_pdf.py`: el PDF con la cara del acta 868.
-- `app/api/routers/conciliacion.py`: las rutas `/conciliaciones/mesa/…` y
+- `app/api/routers/conciliacion.py`: las rutas `/conciliaciones/mesa/…`
+  (entre ellas `DELETE /mesa/{id}` y `POST /mesa/{id}/restaurar`) y
   `/conciliaciones/acta-excel/…`.
 - `static/index.html`: la pantalla (busque `mesaPintar` y `mesaVisorMostrar`).
 

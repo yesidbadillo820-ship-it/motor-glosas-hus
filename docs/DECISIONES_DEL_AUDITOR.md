@@ -1453,6 +1453,27 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   la fila TOTAL y todas las columnas de la tabla. El encabezado, los títulos de
   las columnas y las firmas quedan como el modelo (Bookman). El PDF sigue con
   la cara del acta 868. → *Sin preguntar:* así. *(13-10-2026)*
+- **MC-07 · Todo ratificado: frase fija.** Sus palabras: «cuando se le dé
+  ratificado salga una respuesta fija, que diga se ratifica y una frase corta
+  que veas pertinente». Si el hospital no acepta nada y la EPS no levanta
+  nada, sale `EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES`
+  y la casilla no se deja escribir, como en MC-03. La frase la propuso
+  Claude, con la forma de la de MC-03 (sin valor y sin punto final), y se
+  cambia en una línea (`FRASE_RATIFICA`). Las frases de MC-01 a MC-04 no
+  cambian. → *Sin preguntar:* así. *(13-10-2026 · chat de ese día)*
+- **MC-08 · «Por conciliar» se escribe, sin pasar de lo glosado.** Sus
+  palabras: «que se deje modificar el valor sin exceder el valor del ítem
+  glosado». Va de $0 a lo glosado; lo glosado no cambia. Lo que no entra a
+  la mesa queda como aceptado en la glosa inicial (columna T), porque el acta
+  no tiene otra casilla para eso y así cuadra. Esa parte la decidió Claude y
+  se le avisó. «Completar con la hoja» no pisa lo escrito a mano.
+  → *Sin preguntar:* así. *(13-10-2026)*
+- **MC-09 · Eliminar una mesa no la borra.** Sus palabras: «quiero tener la
+  opción para eliminar actas que ya he subido». La mesa sale de la lista y
+  se recupera en «Mesas eliminadas» como estaba. → *Sin preguntar:* así.
+  *(13-10-2026)*
+- **MC-10 · La columna del motivo se llama «Motivo de la glosa»**, no
+  «Servicio» (lo pidió así). *(13-10-2026)*
 
 ### Ya no se hace (cambiado después)
 

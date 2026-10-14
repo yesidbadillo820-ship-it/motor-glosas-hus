@@ -38,6 +38,7 @@ from app.core.logging_utils import logger
 from app.models.db import (
     MESA_ABIERTA,
     MESA_CERRADA,
+    MESA_ELIMINADA,
     MesaConciliacionRecord,
     MesaLineaRecord,
 )
@@ -45,6 +46,47 @@ from app.services import acta_conciliacion_armar as armador
 from app.services import conceptos_nota_hus as conceptos
 from app.services.acta_conciliacion_excel import Acta, LineaActa
 from app.utils.moneda import parse_valor_cop
+
+
+# Pesos escritos como en Colombia, y nada más: «25.100», «$ 25.100,50»,
+# «25100». El lector general de pesos perdona mucho («1O0.000» → 10.000,
+# «1e9» → 19); aquí un error de tecleo movería plata al «aceptado».
+_PESOS_ESCRITOS = re.compile(r"-?\$?\s*(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?")
+
+
+def _leer_por_conciliar(valor: Any, glosa: float) -> tuple[Optional[float], str]:
+    """«Por conciliar» escrito en la mesa: `(valor, problema)`. Va de $0 a lo
+    glosado. Lo que no se lea limpio NO es cero: leído como $0, toda la glosa
+    pasaría a «aceptado en la glosa inicial» por un error de digitación."""
+    no_se_lee = "Escriba el valor que entra a la mesa en pesos, como 25.100 o 25.100,50."
+    if isinstance(valor, str):
+        if not _PESOS_ESCRITOS.fullmatch(valor.strip()):
+            return None, no_se_lee
+        numero = parse_valor_cop(valor.strip())
+    elif isinstance(valor, (int, float)) and not isinstance(valor, bool):
+        numero = float(valor)
+        if numero != numero or numero in (float("inf"), float("-inf")):
+            return None, no_se_lee
+    else:
+        return None, no_se_lee
+    if numero < 0:
+        return None, "«Por conciliar» no puede ser negativo."
+    if numero > glosa + _TOL:
+        return None, (
+            f"«Por conciliar» no puede pasar de lo glosado en este renglón "
+            f"({pesos_del_texto(glosa)})."
+        )
+    return round(min(numero, glosa), 2), ""
+
+
+def _mesa_viva(db: Any, mesa_id: int) -> Optional[MesaConciliacionRecord]:
+    """La mesa, si existe y no se eliminó. Una mesa eliminada no se trabaja:
+    primero se recupera (`restaurar`)."""
+    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    if mesa is None or mesa.estado == MESA_ELIMINADA:
+        return None
+    return mesa
+
 
 # Las columnas que el auditor puede tocar en la pantalla. Todo lo demás
 # viene del archivo de la EPS o del catálogo y no se edita a mano: si el
@@ -107,11 +149,26 @@ def _dinero(valor: Any) -> float:
 #     LEVANTA GLOSA»;
 #   · si acepta una parte y la EPS levanta el resto, van las dos frases;
 #   · todo en mayúsculas.
+#   · si queda todo ratificado (ni acepta ni levanta), también una frase
+#     fija (Yesid, 13-10-2026: «cuando se le dé ratificado salga una
+#     respuesta fija, que diga se ratifica y una frase corta que veas
+#     pertinente»). La frase la propuso Claude, en la forma de la de «EPS
+#     LEVANTA»: ratificar es que no hubo acuerdo y la glosa sigue en disputa.
 # El valor de la frase sale de la casilla «Acepta IPS»: si esa casilla
 # cambia, la frase se vuelve a armar con el mismo concepto.
 
 _TOL = 0.009
 FRASE_EPS_LEVANTA = "EN CONCILIACION EPS LEVANTA GLOSA"
+FRASE_RATIFICA = "EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES"
+_FRASES_FIJAS = (FRASE_EPS_LEVANTA, FRASE_RATIFICA)
+
+
+def _sin_puntuacion(texto: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[.,;:]", " ", texto)).strip()
+
+
+# Las frases fijas se reconocen aunque les falte la coma o les sobre el punto.
+_FIJAS_SIN_PUNTUACION = {_sin_puntuacion(f) for f in _FRASES_FIJAS}
 # La frase armada, leída sin tildes. Admite lo que se le escapa a quien la
 # copia o la retoca a mano (el punto final, la coma, «ACEPTA LA GLOSA»):
 # si no la reconociera, la frase quedaría congelada con un valor viejo.
@@ -162,7 +219,7 @@ def leer_lo_escrito(texto: Any) -> tuple[Optional[str], Optional[str]]:
     if not escrito:
         return None, None
     plano = _sin_tildes(escrito)
-    if plano.rstrip(".") == FRASE_EPS_LEVANTA:
+    if _sin_puntuacion(plano) in _FIJAS_SIN_PUNTUACION:
         return None, None
     hallado = _PATRON_ACEPTA.match(plano)
     if hallado:
@@ -175,7 +232,7 @@ def leer_lo_escrito(texto: Any) -> tuple[Optional[str], Optional[str]]:
 def es_frase_armada(texto: Any) -> bool:
     """El texto es una frase que arma el motor (con o sin concepto)."""
     plano = _sin_tildes(_en_mayuscula(texto))
-    return bool(_PATRON_ACEPTA.match(plano)) or plano.rstrip(".") == FRASE_EPS_LEVANTA
+    return bool(_PATRON_ACEPTA.match(plano)) or _sin_puntuacion(plano) in _FIJAS_SIN_PUNTUACION
 
 
 def _lo_guardado(linea: Any) -> tuple[Optional[str], Optional[str]]:
@@ -224,17 +281,36 @@ def texto_de_la_conciliacion(
         return frase
     if levanta > _TOL:
         return FRASE_EPS_LEVANTA
+    if _todo_ratificado(acepta, levanta, ratificado, por_conciliar):
+        return FRASE_RATIFICA
     return concepto or (libre or "")
+
+
+def _todo_ratificado(
+    acepta: float, levanta: float, ratificado: float, por_conciliar: float
+) -> bool:
+    """Ni acepta ni levanta, y lo ratificado cubre todo lo por conciliar. Un
+    ratificado parcial (de un acta empezada) deja plata por decidir: ahí no
+    va la frase fija de «sin acuerdo»."""
+    return (
+        (acepta or 0.0) <= _TOL
+        and (levanta or 0.0) <= _TOL
+        and (ratificado or 0.0) > _TOL
+        and (ratificado or 0.0) >= (por_conciliar or 0.0) - _TOL
+    )
 
 
 def estado_del_texto(linea: Any) -> dict:
     """Lo que la pantalla necesita saber de la casilla del texto."""
     acepta = linea.acepta_ips or 0.0
     levanta = linea.levanta_entidad or 0.0
+    ratificado = linea.ratificado or 0.0
     concepto, libre = _lo_guardado(linea)
     return {
-        # Si la EPS levanta y el hospital no acepta nada, la frase es fija.
-        "texto_bloqueado": acepta <= _TOL and levanta > _TOL,
+        # Si el hospital no acepta nada y la EPS levanta, o queda todo
+        # ratificado, la frase es fija.
+        "texto_bloqueado": acepta <= _TOL
+        and (levanta > _TOL or _todo_ratificado(acepta, levanta, ratificado, linea.por_conciliar)),
         "falta_concepto": acepta > _TOL and not concepto and not libre,
         # Un texto que no armó el motor: no lleva solo el valor aceptado.
         "texto_a_mano": acepta > _TOL and bool(libre) and not concepto,
@@ -253,7 +329,37 @@ def _rehacer_texto(linea: Any) -> None:
         linea.por_conciliar,
         libre=libre,
     )
+    if libre and not concepto and texto in _FRASES_FIJAS:
+        # La frase fija tapa lo escrito a mano, pero no lo borra: si el
+        # renglón deja de estar levantado o ratificado, lo escrito vuelve.
+        # Lo que se ve y lo que sale en el acta lo da `texto_del_acta`.
+        return
     linea.texto_conciliacion = texto[:2000] or None
+
+
+def texto_del_acta(linea: Any) -> str:
+    """Lo que sale en el acta como texto de la conciliación: SIEMPRE la frase
+    que toca a los valores de hoy, con el concepto guardado.
+
+    Lo guardado es solo de dónde sale el concepto. Así una frase del motor
+    nunca contradice las cifras: un renglón decidido antes de que la frase
+    se armara sola (vacío, o con el concepto suelto), o un acta que se
+    cambió en Excel y se volvió a subir («SE RATIFICA…» con $1.000
+    aceptados), sale con la frase de sus valores. Un texto escrito a mano se
+    respeta cuando el hospital acepta algo (ver `_lo_guardado`). Un renglón
+    sin decidir sigue en blanco (P-57).
+    """
+    if not _decidido(linea):
+        return ""
+    concepto, libre = _lo_guardado(linea)
+    return texto_de_la_conciliacion(
+        concepto,
+        linea.acepta_ips,
+        linea.levanta_entidad,
+        linea.ratificado,
+        linea.por_conciliar,
+        libre=libre,
+    )[:2000]
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -495,7 +601,7 @@ def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> d
     por conciliar, el renglón se devuelve en `revisar` para que una persona
     decida, porque puede ser una glosa que se iba a aceptar dos veces.
     """
-    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    mesa = _mesa_viva(db, mesa_id)
     if mesa is None:
         return {"estado": "no_existe"}
     if mesa.estado == MESA_CERRADA:
@@ -512,6 +618,7 @@ def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> d
     codigos = 0
     sin_pareja: list[dict] = []
     revisar: list[dict] = []
+    a_mano: list[dict] = []
     for linea in lineas_de(db, mesa_id):
         candidatos = de_la_hoja.get(clave(linea.factura, linea.glosa_inicial)) or []
         cod = (linea.cod_glosa or "").upper()
@@ -545,8 +652,25 @@ def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> d
         # Completar es llenar, nunca borrar: una hoja que no trae la columna
         # (otra versión, otro formato) no pone en cero lo que ya se sabía.
         aceptado = _dinero(min(hoja.valor_aceptado_tramite, hoja.glosa_inicial))
-        if aceptado > _TOL:
+        # Lo que una persona escribió en «Por conciliar» manda sobre la hoja;
+        # si la hoja dice otra cosa, se avisa (no se descarta en silencio).
+        if aceptado > _TOL and not linea.por_conciliar_a_mano:
             linea.valor_aceptado_tramite = aceptado
+        elif (
+            linea.por_conciliar_a_mano
+            # Una hoja sin la columna (aceptado en cero) no dice nada.
+            and aceptado > _TOL
+            and abs(aceptado - (linea.valor_aceptado_tramite or 0.0)) > _TOL
+        ):
+            a_mano.append(
+                {
+                    "item": linea.item,
+                    "factura": linea.factura,
+                    "cod_glosa": linea.cod_glosa,
+                    "aceptado_en_la_hoja": aceptado,
+                    "por_conciliar_en_la_mesa": linea.por_conciliar,
+                }
+            )
         if hoja.nota_credito_previa:
             linea.nota_credito_previa = hoja.nota_credito_previa[:4000]
         if (hoja.valor_nc_previa or 0) > _TOL:
@@ -610,6 +734,10 @@ def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> d
         "total_sin_pareja": len(sin_pareja),
         "revisar": revisar[:200],
         "total_revisar": len(revisar),
+        # «Por conciliar» escrito en la mesa que no se cambió, aunque la
+        # hoja diga otro aceptado (13-10-2026).
+        "a_mano": a_mano[:200],
+        "total_a_mano": len(a_mano),
     }
 
 
@@ -639,7 +767,7 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
     Lo que sí se devuelve es el pendiente al instante, para que el descuadre
     se vea mientras pasa — y el `revisar()` del acta lo atrapa al cerrar.
     """
-    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    mesa = _mesa_viva(db, mesa_id)
     if mesa is None:
         return {"estado": "no_existe"}
     if mesa.estado == MESA_CERRADA:
@@ -653,6 +781,17 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
     )
     if linea is None:
         return {"estado": "no_existe_linea"}
+
+    # «Por conciliar» escrito a mano (Yesid, 13-10-2026: «que se deje
+    # modificar el valor sin exceder el valor del ítem glosado»). Se valida
+    # antes de tocar nada: un error no deja el renglón a medio guardar.
+    por_conciliar_nuevo: Optional[float] = None
+    if "por_conciliar" in cambios:
+        por_conciliar_nuevo, problema = _leer_por_conciliar(
+            cambios["por_conciliar"], linea.glosa_inicial or 0.0
+        )
+        if problema:
+            return {"estado": "invalido", "detalle": problema}
 
     for campo in CAMPOS_EDITABLES:
         if campo not in cambios:
@@ -670,13 +809,27 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
             texto = str(valor or "").strip()
             setattr(linea, campo, texto[:200] or None)
 
+    # Lo glosado no cambia: lo que no entra a la mesa queda como aceptado en
+    # la glosa inicial, y el acta sigue cuadrando (glosa = aceptado + por
+    # conciliar). La marca evita que «Completar con la hoja» lo vuelva atrás.
+    cambia_lo_que_entra = False
+    if por_conciliar_nuevo is not None:
+        aceptado = round((linea.glosa_inicial or 0.0) - por_conciliar_nuevo, 2)
+        cambia_lo_que_entra = abs(aceptado - (linea.valor_aceptado_tramite or 0.0)) > _TOL
+        # Escribir el mismo valor no lo vuelve «a mano»: la hoja sigue mandando.
+        if cambia_lo_que_entra:
+            linea.valor_aceptado_tramite = aceptado
+            linea.por_conciliar_a_mano = 1
+
     # El ratificado se calcula solo, como en el modelo 2026 (decisión de
     # Yesid, 06-10-2026): lo que entró a la mesa menos lo que acepta la IPS y
     # lo que levanta la EPS. Se calcula apenas se escribe algo en el renglón
     # —un valor o el texto de lo acordado—, y solo si no lo mandaron escrito
-    # («Ratifica todo» sí lo manda). Un renglón sin tocar sigue sin decidir.
+    # («Ratifica todo» sí lo manda). Un renglón sin tocar sigue sin decidir;
+    # si ya estaba decidido y cambia lo que entra a la mesa, se recalcula.
     decide = ("acepta_ips", "levanta_entidad", "texto_conciliacion")
-    if any(c in cambios for c in decide) and "ratificado" not in cambios:
+    recalcula = any(c in cambios for c in decide) or (cambia_lo_que_entra and _decidido(linea))
+    if recalcula and "ratificado" not in cambios:
         linea.ratificado = round(
             max(
                 0.0,
@@ -687,7 +840,7 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
 
     # La frase del acta se vuelve a armar cada vez que cambia lo decidido
     # o lo escrito (13-10-2026): el valor de la frase es el de «Acepta IPS».
-    if any(c in cambios for c in decide + ("ratificado",)):
+    if recalcula or "ratificado" in cambios:
         _rehacer_texto(linea)
 
     # Si el auditor resolvió lo que faltaba, el aviso ya no aplica.
@@ -701,12 +854,15 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
         # Lo que quedó guardado, ya leído en pesos: la pantalla lo muestra
         # así para que el auditor vea al instante cómo se entendió lo escrito.
         "valores": {c: getattr(linea, c) or 0.0 for c in _CAMPOS_DINERO},
+        "por_conciliar": linea.por_conciliar,
+        "valor_aceptado_tramite": linea.valor_aceptado_tramite or 0.0,
+        "por_conciliar_a_mano": bool(linea.por_conciliar_a_mano),
         "pendiente": linea.pendiente,
         "repartido": round(
             (linea.acepta_ips or 0) + (linea.levanta_entidad or 0) + (linea.ratificado or 0), 2
         ),
-        # La frase como quedó: la pantalla la muestra en la casilla.
-        "texto_conciliacion": linea.texto_conciliacion or "",
+        # La frase como sale en el acta, igual que en el JSON de la mesa.
+        "texto_conciliacion": texto_del_acta(linea),
         "concepto_conciliacion": linea.concepto_conciliacion or "",
         **estado_del_texto(linea),
     }
@@ -760,13 +916,13 @@ def a_acta(db: Any, mesa: MesaConciliacionRecord) -> Acta:
             acepta_ips=x.acepta_ips or 0.0,
             levanta_entidad=x.levanta_entidad or 0.0,
             ratificado=x.ratificado or 0.0,
-            texto_conciliacion=x.texto_conciliacion or "",
+            texto_conciliacion=texto_del_acta(x),
             # Las columnas del modelo 2026 que deben ir llenas (Yesid,
             # 06-10-2026). La observación de la nota crédito es el texto de
             # la conciliación cuando el hospital acepta algo, como en el
             # acta N° 868; el centro de costo y la cuenta salen del DGH, y
             # si no se saben se escribe N/A, como en esa misma acta.
-            observacion_nc=(x.texto_conciliacion or "") if (x.acepta_ips or 0) > 0 else "",
+            observacion_nc=texto_del_acta(x) if (x.acepta_ips or 0) > 0 else "",
             abogado=x.abogado or "",
             valor_aceptado_tramite=x.valor_aceptado_tramite or 0.0,
             centro_costo=x.centro_costo or "N/A",
@@ -811,7 +967,7 @@ def firmas_de(mesa: MesaConciliacionRecord) -> list[dict]:
 def guardar_firmas(db: Any, mesa_id: int, firmas: list[dict], usuario: str = "") -> dict:
     """Quién firma el acta. Se puede escribir también con la mesa cerrada:
     las firmas no cambian ninguna cifra, y a veces se saben al final."""
-    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    mesa = _mesa_viva(db, mesa_id)
     if mesa is None:
         return {"estado": "no_existe"}
     mesa.firmas = _firmas_a_texto(firmas)
@@ -845,7 +1001,7 @@ def guardar_encabezado(db: Any, mesa_id: int, datos: dict, usuario: str = "") ->
     """Escribe los datos del acta. Solo cambia los que llegan; un texto vacío
     deja la casilla en blanco. Se puede también con la mesa cerrada: no
     cambian ninguna cifra, y el acta se firma después de cerrar."""
-    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    mesa = _mesa_viva(db, mesa_id)
     if mesa is None:
         return {"estado": "no_existe"}
     for campo, _rotulo, largo in _DATOS_DEL_ACTA:
@@ -873,6 +1029,8 @@ def firmantes_usados(db: Any, nit: str = "", limite: int = 200) -> dict:
     mesas = (
         db.query(MesaConciliacionRecord.nit, MesaConciliacionRecord.firmas)
         .filter(MesaConciliacionRecord.firmas.isnot(None))
+        # Una mesa eliminada (de prueba, repetida) no propone firmantes.
+        .filter(MesaConciliacionRecord.estado != MESA_ELIMINADA)
         .order_by(MesaConciliacionRecord.id.desc())
         .limit(limite)
         .all()
@@ -900,7 +1058,7 @@ def cerrar(db: Any, mesa_id: int, usuario: str = "") -> dict:
     renglones pendientes a propósito, para una segunda sesión. Lo que sí se
     hace es decir cuántos quedaron, para que nadie cierre sin enterarse.
     """
-    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    mesa = _mesa_viva(db, mesa_id)
     if mesa is None:
         return {"estado": "no_existe"}
     if mesa.estado == MESA_CERRADA:
@@ -925,7 +1083,7 @@ def cerrar(db: Any, mesa_id: int, usuario: str = "") -> dict:
             pass
         error_memoria = f"{type(e).__name__}: {e}"
         logger.error(f"[MESA] no se pudo aprender al cerrar {mesa_id}: {error_memoria}")
-        mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+        mesa = _mesa_viva(db, mesa_id)
         if mesa is None:
             return {"estado": "no_existe"}
 
@@ -949,7 +1107,7 @@ def reabrir(db: Any, mesa_id: int, usuario: str = "") -> dict:
     Existe porque una audiencia se puede reanudar, o porque alguien cerró
     antes de tiempo. No borra lo aprendido: lo que ya se sabe, se sabe.
     """
-    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    mesa = _mesa_viva(db, mesa_id)
     if mesa is None:
         return {"estado": "no_existe"}
     mesa.estado = MESA_ABIERTA
@@ -958,6 +1116,42 @@ def reabrir(db: Any, mesa_id: int, usuario: str = "") -> dict:
     db.commit()
     logger.info(f"[MESA] reabierta id={mesa_id} por={usuario}")
     return {"estado": MESA_ABIERTA}
+
+
+def eliminar(db: Any, mesa_id: int, usuario: str = "") -> dict:
+    """Quita la mesa de la lista (Yesid, 13-10-2026: «quiero tener la opción
+    para eliminar actas que ya he subido»: la lista tenía la misma mesa
+    abierta dos veces y las de prueba).
+
+    No se borra nada: renglones, soportes y comentarios quedan guardados, con
+    quién la eliminó y cuándo, y `restaurar` la devuelve como estaba. Una
+    mesa con trabajo de una audiencia no se pierde por un clic.
+    """
+    mesa = _mesa_viva(db, mesa_id)
+    if mesa is None:
+        return {"estado": "no_existe"}
+    mesa.estado = MESA_ELIMINADA
+    mesa.eliminada_en = datetime.now(timezone.utc)
+    mesa.eliminada_por = (usuario or "")[:200]
+    db.commit()
+    logger.info(f"[MESA] eliminada id={mesa_id} acta={mesa.numero_acta} por={usuario}")
+    return {"estado": MESA_ELIMINADA}
+
+
+def restaurar(db: Any, mesa_id: int, usuario: str = "") -> dict:
+    """Devuelve una mesa eliminada a la lista, como estaba: cerrada si se
+    había cerrado, abierta si no."""
+    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    if mesa is None:
+        return {"estado": "no_existe"}
+    if mesa.estado != MESA_ELIMINADA:
+        return {"estado": mesa.estado, "restaurada": False}
+    mesa.estado = MESA_CERRADA if mesa.cerrado_en else MESA_ABIERTA
+    mesa.eliminada_en = None
+    mesa.eliminada_por = None
+    db.commit()
+    logger.info(f"[MESA] restaurada id={mesa_id} por={usuario}")
+    return {"estado": mesa.estado, "restaurada": True}
 
 
 def a_excel(db: Any, mesa: MesaConciliacionRecord, modelo: bytes) -> bytes:
@@ -1043,7 +1237,7 @@ def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
     # Lo primero que el auditor ve en el panel: qué sugiere el motor y por qué.
     from app.services import sugerencia_mesa
 
-    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    mesa = _mesa_viva(db, mesa_id)
     salida["sugerencia"] = sugerencia_mesa.sugerencia_de_la_linea(
         db, mesa, linea, salida["soportes"]
     )

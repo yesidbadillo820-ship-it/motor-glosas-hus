@@ -275,7 +275,9 @@ class TestLaFraseDelActa:
         )
 
     def test_sin_decidir_queda_lo_escrito_en_mayuscula(self):
-        assert mesa.texto_de_la_conciliacion("se ratifica", 0, 0, 3000, 3000) == "SE RATIFICA"
+        # Sin valores en el renglón. Si queda ratificado, la frase es fija
+        # (ver test_mesa_eliminar_ratifica_y_por_conciliar.py).
+        assert mesa.texto_de_la_conciliacion("en revision", 0, 0, 0, 3000) == "EN REVISION"
         assert mesa.texto_de_la_conciliacion(None, 0, 0, 0, 3000) == ""
 
     def test_el_concepto_no_repite_por_concepto_de_ni_el_punto(self):
@@ -564,7 +566,10 @@ class TestCompletarLaMesaConLaHoja:
         d = self._completar(cliente, m).json()
         linea = d["mesa"]["lineas"][0]
         assert linea["nota_credito_previa"] == NC_DE_LA_FACTURA
-        assert linea["texto_conciliacion"] == "se acepta $2.000 por mayor valor"
+        # Lo guardado no se tocó; en la pantalla y en el acta va en mayúscula.
+        db.refresh(renglon)
+        assert renglon.texto_conciliacion == "se acepta $2.000 por mayor valor"
+        assert linea["texto_conciliacion"] == "SE ACEPTA $2.000 POR MAYOR VALOR"
 
     def test_un_renglon_que_la_hoja_no_trae_queda_como_estaba(self, cliente):  # noqa: F811
         m = self._mesa_vieja(cliente)
@@ -732,7 +737,7 @@ class TestLaPantallaDeLaMesa:
     def test_el_resumen_de_completar_es_de_su_mesa(self):
         pintar = self.HTML[self.HTML.index("function mesaPintar()") :][:900]
         assert "getAttribute('data-mesa') !== String(MESA.id)" in pintar
-        cuerpo = self.HTML[self.HTML.index("async function mesaCompletarConHoja") :][:2500]
+        cuerpo = self.HTML[self.HTML.index("async function mesaCompletarConHoja") :][:5000]
         assert "caja.hidden = true" in cuerpo and "setAttribute('data-mesa', MESA.id)" in cuerpo
 
     def test_el_filtro_muestra_lo_que_ya_tiene_algo_aceptado(self):
