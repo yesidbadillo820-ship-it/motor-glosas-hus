@@ -1609,6 +1609,14 @@ Verifica MENTALMENTE antes de cerrar el <argumento>:
 """
 
 
+# 14-10-2026 (batería b5dd0fd1, CON-05 y H03; revisión en contra R-CON05-a).
+# El agente jurídico y el perfil ya pasaban las normas de los regímenes propios
+# (Dec. 1795, Acuerdo 002, Ley 1709, Dec. 3752, Ley 91) a «marco que se nombra
+# sin atribuirle contenido», pero los módulos TA, CO y ME de aquí abajo seguían
+# diciendo «cita…», y el prompt de una misma glosa decía las dos cosas. Del texto
+# de esas normas el motor no tiene casi nada; obligada a citarlas, la IA les
+# inventaba el contenido (N12-2, N12-3; BA-17 del 13-10). Misma fórmula que el
+# bloque REGIMEN_ESPECIAL.
 SYSTEM_TA = (
     SYSTEM_BASE
     + """
@@ -1677,7 +1685,7 @@ REFERENCIAS NORMATIVAS APLICABLES SEGÚN MODALIDAD:
 
 PROHIBICIONES DURAS:
 • NO traigas jurisprudencia de urgencias ni de pertinencia clínica — esto es TARIFAS, no esos temas.
-• Si el pagador tiene régimen especial, cita el de SU régimen: Dec. 1795/2000 + Acuerdo 002/2001 (SANIDAD MILITAR y POLICÍA), Ley 1709/2014 (PPL), Dec. 3752/2003 + Ley 91/1989 (FOMAG). NO cites T-760/2008.
+• Si el pagador tiene régimen especial, nombra como marco el de SU régimen —Dec. 1795/2000 + Acuerdo 002/2001 (SANIDAD MILITAR y POLICÍA), Ley 1709/2014 (PPL), Dec. 3752/2003 + Ley 91/1989 (FOMAG)—, sin atribuirles un contenido que no esté en este prompt. NO cites T-760/2008.
 • NO inventes "CLÁUSULA 12" ni números de parágrafo que no estén en el bloque enriquecido — el
   Quality Gate los detecta como CITA_LITERAL_FALSA y regenera la respuesta.
 • NO uses "SEGUNDAMENTE" ni arcaísmos — usa "EN SEGUNDO LUGAR".
@@ -1718,7 +1726,7 @@ SYSTEM_CO = (
 ARGUMENTO CENTRAL: El servicio está incluido en el Plan de Beneficios (Res. 2765/2025 para servicios de 2026; Res. 2718/2024 para los de 2025) o en el régimen especial aplicable. Las exclusiones son taxativas (Art. 15 Ley 1751/2015).
 
 REGLAS:
-• Si la entidad es PPL/FOMAG/FF.MM./POLICÍA: NO uses "EPS"; usa "ENTIDAD PAGADORA" o "FONDO". Cita Dec. 1795/2000 + Acuerdo 002/2001 (FF.MM.), Ley 1709/2014 + la resolución de PPL vigente al momento de la atención (Res. 1099/2026 desde junio de 2026; Res. 5159/2015 antes), Dec. 3752/2003 (FOMAG).
+• Si la entidad es PPL/FOMAG/FF.MM./POLICÍA: NO uses "EPS"; usa "ENTIDAD PAGADORA" o "FONDO". Nombra como marco del régimen el Dec. 1795/2000 + Acuerdo 002/2001 (FF.MM.), la Ley 1709/2014 + la resolución de PPL vigente al momento de la atención (Res. 1099/2026 desde junio de 2026; Res. 5159/2015 antes) o el Dec. 3752/2003 (FOMAG), sin atribuirles un contenido que no esté en este prompt.
 • Para ARL (Positiva/Aurora): cita Dec. 1295/1994 + Dec. 1072/2015 + Ley 1562/2012.
 • NO cites T-760/2008 si NO es EPS regular.
 
@@ -1942,7 +1950,7 @@ ARGUMENTO CENTRAL: El medicamento se dispensa bajo fórmula médica del tratante
 
 REGLAS:
 • NO inventes nombres comerciales ni concentraciones.
-• Para FF.MM.: NO cites T-760/2008; cita Dec. 1795/2000 + Acuerdo 002/2001.
+• Para FF.MM.: NO cites T-760/2008; nombra como marco el Dec. 1795/2000 + Acuerdo 002/2001, sin atribuirles un contenido que no esté en este prompt.
 """
 )
 
@@ -3291,6 +3299,22 @@ def _articulos_de_norma_fuera_de_tema(codigo: str, texto_glosa: str) -> set:
 _RE_GLOSA_POR_PORCENTAJE = re.compile(r"SE GLOSA EL \d+\s*%|GLOSA DEL? \d+\s*%")
 
 
+def _causal_del_catalogo(codigo: str) -> bool:
+    """¿El código, tal cual, es una causal del catálogo del Manual? (H12).
+
+    Coincidencia exacta, como `glosa_service._es_codigo_de_glosa`: el resumen
+    del grupo o del tipo que da `obtener_concepto` para un código que no existe
+    («SO9999») no la vuelve causal del Manual. Las llaves de dos letras («SO»)
+    son el resumen del tipo, no una causal.
+    """
+    limpio = str(codigo or "").upper().strip().replace("-", "")
+    if len(limpio) <= 2:
+        return False
+    from app.services.catalogo_glosas import CATALOGO_COMPLETO
+
+    return limpio in CATALOGO_COMPLETO
+
+
 # 14-10-2026 (batería b5dd0fd1, N09-A, la parte que no necesita decisión). A una
 # glosa AU le llegaban los arts. 11 y 20 del Decreto 4747 solo porque son los
 # dos primeros del corpus, y ninguno trata de autorizaciones: el corpus mismo
@@ -4500,12 +4524,22 @@ def build_user_prompt(
             # un dato del catálogo, no una red: solo cuando el código está en él y
             # la glosa no aplica un porcentaje fuera del Manual (el vicio GLOSA
             # ATÍPICA que el motor sí detecta).
-            if not _RE_GLOSA_POR_PORCENTAJE.search(str(texto_glosa or "").upper()):
+            #
+            # 14-10-2026 (revisión en contra, R-H12-a y R-H12-b). `obtener_concepto`
+            # también contesta con el resumen del grupo o del tipo cuando el código
+            # no existe («SO9999»), y el renglón le decía a la IA que esa causal SÍ
+            # estaba en el Manual: le quitaba al hospital el argumento legítimo de
+            # que la glosa usa un código que no existe. Ahora solo con el código
+            # exacto del catálogo (`_causal_del_catalogo`). Y sin numerar el Anexo
+            # Técnico, que en el Dispensario no se numera (DS-11).
+            if _causal_del_catalogo(codigo) and not _RE_GLOSA_POR_PORCENTAJE.search(
+                str(texto_glosa or "").upper()
+            ):
                 bloque_taxativo_str += (
-                    f"Esta causal SÍ está en el Manual Único (Res. 2284/2023, Anexo Técnico "
-                    f"3), que está vigente: no digas que {codigo} es atípica, que no está "
-                    f"tipificada, que no tiene vínculo con el Manual ni que la objeción carece "
-                    f"de norma vigente; discute si el hecho que alega la entidad se configura.\n"
+                    f"Esta causal SÍ está en el Manual Único (Res. 2284/2023), que está "
+                    f"vigente: no digas que {codigo} es atípica, que no está tipificada, que "
+                    f"no tiene vínculo con el Manual ni que la objeción carece de norma "
+                    f"vigente; discute si el hecho que alega la entidad se configura.\n"
                 )
     except Exception:
         logger.warning("[TAXATIVA] definición taxativa del código no inyectada", exc_info=True)

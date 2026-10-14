@@ -633,6 +633,12 @@ class TestLaResolucion1995PorLoQueDice:
         textos["réplicas"] = " ".join(
             c["preanulacion"] for lista in CLAUSULAS_POR_TIPO.values() for c in lista
         )
+        # 14-10-2026 (revisión en contra, R-H14-a): las pistas de la memoria del
+        # gestor también le llegan a la IA, y la de la Res. 1995 decía «plena
+        # prueba». Esta lista no las revisaba.
+        from app.services.memoria_gestor import _PATRONES
+
+        textos["memoria del gestor"] = " ".join(pista for _rex, pista, _e in _PATRONES)
         return textos
 
     def test_ninguna_referencia_le_atribuye_la_calificacion(self):

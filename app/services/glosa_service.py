@@ -12925,6 +12925,7 @@ def _avisos_de_descarte_de_la_reescritura(
     user_prompt: str,
     valor: str,
     cups: str,
+    system_prompt: str = "",
 ) -> list[str]:
     """Por qué la reescritura de la autocrítica no reemplaza el escrito anterior.
 
@@ -12980,7 +12981,13 @@ def _avisos_de_descarte_de_la_reescritura(
         avisos.append(
             f"[AUTO-CRITICA] el refinamiento quitó el CUPS {cups}: se queda el escrito anterior"
         )
-    nuevos = _articulos_que_metio_sin_texto(antes, despues, user_prompt)
+    # 14-10-2026 (revisión en contra, R-H04-a): lo que el motor le dio a la IA
+    # también está en el system prompt («Art. 8 de la Ley 1751/2015» en CL, «Art.
+    # 14 Ley 1751/2015» en la base). Solo para esta cuenta: las citas graves se
+    # siguen midiendo con el user prompt, como antes.
+    nuevos = _articulos_que_metio_sin_texto(
+        antes, despues, f"{user_prompt or ''}\n{system_prompt or ''}"
+    )
     if nuevos:
         avisos.append(
             "[AUTO-CRITICA] el refinamiento les puso a las normas artículos que el escrito "
@@ -12990,7 +12997,7 @@ def _avisos_de_descarte_de_la_reescritura(
     return avisos
 
 
-def _articulos_que_metio_sin_texto(antes: str, despues: str, user_prompt: str) -> list[str]:
+def _articulos_que_metio_sin_texto(antes: str, despues: str, prompt: str) -> list[str]:
     """Los artículos que la reescritura agrega sin que nadie se los haya dado.
 
     14-10-2026 (batería b5dd0fd1, H04). La autocrítica recibe el encabezado de
@@ -13001,6 +13008,11 @@ def _articulos_que_metio_sin_texto(antes: str, despues: str, user_prompt: str) -
     anterior ni en el prompt del caso, y de cuyo texto el motor no tiene nada
     con qué compararlo: los demás los revisa el revisor de citas. Es un
     descarte de la reescritura, no reescribe nada.
+
+    `prompt` es todo lo que el motor le dio a la IA: el user y el system
+    (revisión en contra del 14-10, R-H04-a). Ahí los artículos también vienen en
+    lista detrás de la norma («Ley 1751/2015 (Estatutaria en Salud): Art. 6,
+    Art. 8…», «Ley 1751/2015 Art. 6 y 8»), y cuentan todos (`_articulos_en_lista`).
     """
     try:
         from app.services.citation_verifier import (
@@ -13015,7 +13027,7 @@ def _articulos_que_metio_sin_texto(antes: str, despues: str, user_prompt: str) -
     def _llaves(texto: str) -> set:
         return {_llave_de_la_cita(*c) for c in _citas_de_articulo(texto or "") if all(c[1:])}
 
-    ya = _llaves(antes) | _llaves(user_prompt)
+    ya = _llaves(antes) | _llaves(prompt) | _articulos_en_lista(prompt, _llave_de_la_cita)
     nuevos: list[str] = []
     for art, tipo, num, anio in _citas_de_articulo(despues or ""):
         if not (tipo and num and anio) or _llave_de_la_cita(art, tipo, num, anio) in ya:
@@ -13026,6 +13038,38 @@ def _articulos_que_metio_sin_texto(antes: str, despues: str, user_prompt: str) -
         if cita not in nuevos:
             nuevos.append(cita)
     return nuevos
+
+
+# Una norma con su número y año, y detrás, en el mismo renglón, sus artículos.
+_NORMA_CON_ANIO = re.compile(
+    r"\b(LEY|DECRETO|RESOLUCI[ÓO]N|RES\.|CIRCULAR|ACUERDO)\s+(?:N[oº°.]?\s*)?(\d{1,5})"
+    r"\s*(?:/|\s+DE\s+)\s*(\d{4})",
+    re.IGNORECASE,
+)
+_ARTICULOS_EN_LISTA = re.compile(
+    r"\bART(?:[ÍI]CULOS?|S?\.)\s*(\d{1,4})\b(?!\.\d)"
+    r"((?:\s*(?:,|\bY\b)\s*\d{1,4}\b(?!\.\d))*)",
+    re.IGNORECASE,
+)
+
+
+def _articulos_en_lista(texto: str, llave) -> set:
+    """Llaves de los artículos que el texto da en lista detrás de su norma.
+
+    «Ley 1751/2015 (Estatutaria en Salud): Art. 6, Art. 8 (continuidad)…» o
+    «(Ley 1751/2015 Art. 6 y 8)»: cada artículo, hasta la siguiente norma del
+    renglón. Solo para saber qué le dio el motor a la IA (R-H04-a, 14-10-2026).
+    """
+    llaves: set = set()
+    for renglon in (texto or "").splitlines():
+        normas = list(_NORMA_CON_ANIO.finditer(renglon))
+        for i, m in enumerate(normas):
+            hasta = normas[i + 1].start() if i + 1 < len(normas) else len(renglon)
+            tipo = "RESOLUCION" if m.group(1).upper() == "RES." else m.group(1)
+            for a in _ARTICULOS_EN_LISTA.finditer(renglon[m.end() : hasta]):
+                for num in [a.group(1), *re.findall(r"\d{1,4}", a.group(2) or "")]:
+                    llaves.add(llave(num, tipo, m.group(2), m.group(3)))
+    return llaves
 
 
 def _es_falta_de_cuota(e: BaseException) -> bool:
@@ -13276,11 +13320,13 @@ class GlosaService:
             if _rips_servicio is not None
             else locals().get("_primera_soat")
         )
+        _rips_del_plan_leido = False
         if (
             _primera_del_rips is None
             and _rips_servicio is None
             and any(str(c)[:2].upper() in ("CO", "CL") for c in codigos_de_glosa(texto_base))
         ):
+            _rips_del_plan_leido = True
             try:
                 _primera_del_rips = await asyncio.to_thread(_primera_fecha_del_rips, data)
             except Exception as _e_pr:  # noqa: BLE001 — sin RIPS, las dos normas
@@ -17001,6 +17047,7 @@ class GlosaService:
                                     user_prompt=str(locals().get("user_prompt") or ""),
                                     valor=str(valor_raw or ""),
                                     cups=str(cups_verificado or ""),
+                                    system_prompt=str(locals().get("system_prompt") or ""),
                                 )
                                 for _aviso_descarte in _descartes:
                                     logger.warning(_aviso_descarte)
@@ -19765,13 +19812,47 @@ class GlosaService:
         # (regla del 08-10: sin la fecha, «LISTO — antes de radicar, complete…»).
         # Solo marca. Escribir la fecha de radicación no lo arregla: el año sale
         # del RIPS.
+        #
+        # 14-10-2026 (revisión en contra, R-L04-a y R-L04-b):
+        # - a un régimen propio o a una ARL no se le da: el plan de las EPS no les
+        #   aplica, y la marca le decía al auditor que dejara la 2765 (N12 del
+        #   FOMAG, N11 de POSITIVA). La mención que dice que el plan no aplica
+        #   tampoco cuenta (`plan_de_beneficios_que_nombra`);
+        # - arriba el RIPS solo se lee para CO y CL; si el escrito de otra familia
+        #   nombra el plan y la fecha vino del formulario, se lee aquí, como para
+        #   NORMA_DEROGADA, antes de decir que el motor no tiene el año.
         try:
             if locals().get("_anio_del_plan") is None:
                 from app.services.few_shot_gold import plan_de_beneficios_que_nombra
+                from app.services.glosa_ia_prompts import regimen_es_arl as _es_arl_plan
+                from app.services.glosa_ia_prompts import regimen_propio as _propio_plan
 
                 _plan_nombrado = plan_de_beneficios_que_nombra(
                     _todo_el_escrito(_sin_la_voz_del_motor(dictamen))
                 )
+                _eps_del_plan = str(data.eps or "")
+                _fecha_del_plan = locals().get("_fecha_servicio")
+                if _plan_nombrado and (
+                    _es_arl_plan(_eps_del_plan, texto_base or "", fecha_hecho=_fecha_del_plan)
+                    or _propio_plan(_eps_del_plan, texto_base or "", fecha_hecho=_fecha_del_plan)
+                ):
+                    _plan_nombrado = ""
+                if _plan_nombrado:
+                    _primer_del_plan = locals().get("_primer_dia")
+                    if (
+                        _primer_del_plan is None
+                        and locals().get("_rips_servicio") is None
+                        and _fecha_del_plan
+                        and not locals().get("_rips_del_plan_leido")
+                    ):
+                        try:
+                            _primer_del_plan = await asyncio.to_thread(
+                                _primera_fecha_del_rips, data
+                            )
+                        except Exception as _e_rp_plan:  # noqa: BLE001 — sin RIPS, la marca
+                            logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_rp_plan}")
+                    if getattr(_primer_del_plan, "year", None) is not None:
+                        _plan_nombrado = ""
                 if _plan_nombrado:
                     from html import escape as _esc_plan
 

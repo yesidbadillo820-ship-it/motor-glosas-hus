@@ -258,39 +258,139 @@ def _citas_de_articulo(texto: str):
 # no existe le está inventando una norma al documento que se radica.
 #
 # Se distinguen así, y solo marca (no reescribe nada):
-# - es refutación si la oración, o la que sigue, dice que no existe («NO EXISTE»,
-#   «INEXISTENTE», «SUPUESTO», «TERMINA EN EL ARTÍCULO 26»…);
-# - es lo que dijo la entidad si, antes de la cita, la oración nombra a la entidad,
-#   a la glosa o lo que alega («LA ENTIDAD SOSTIENE QUE EL ARTÍCULO 30…»), o si
-#   detrás dice «INVOCADO POR…»;
-# - es fundamento del hospital si la cita va detrás de «CONFORME AL», «DE ACUERDO
-#   CON», «EN VIRTUD DEL», «CON FUNDAMENTO EN», «AL TENOR DEL», «SEGÚN»… o si el
-#   artículo es el sujeto de un verbo de contenido («EL ARTÍCULO 30… DISPONE QUE»).
+# - es refutación si la oración, o la que sigue, dice que ESE ARTÍCULO no existe
+#   («QUE NO EXISTE», «ESE ARTÍCULO NO EXISTE», «INEXISTENTE», «EL SUPUESTO
+#   ARTÍCULO», «LA LEY TERMINA EN EL 26», «TIENE 26 ARTÍCULOS»…);
+# - es lo que dijo la entidad si la entidad es quien lo cita («LA ENTIDAD
+#   SOSTIENE QUE EL ARTÍCULO 30…», «LA GLOSA SE FUNDA EN…»), si la oración se lo
+#   atribuye («SEGÚN LA ENTIDAD», «…, DICE LA ENTIDAD,»), si detrás dice
+#   «INVOCADO POR…» o «ADUCIDO EN LA OBJECIÓN», o si la cita va entre comillas
+#   y lo de adentro es de la glosa;
+# - es fundamento del hospital si la cita va detrás de «CONFORME AL», «DE
+#   CONFORMIDAD CON», «A LA LUZ DEL», «TAL COMO LO ESTABLECE», «CONSAGRADO EN»…
+#   o si el artículo es el sujeto de un verbo de contenido («EL ARTÍCULO 30…
+#   DISPONE QUE»).
+#
+# 14-10-2026, revisión en contra del arreglo (R-SM04-a y R-SM04-b). La primera
+# versión miraba palabras sueltas y se equivocaba para los dos lados:
+# - cualquier «NO EXISTE» o «NO HAY UN» de la oración contaba como refutación,
+#   y en N15 eso es justo lo que el hospital le atribuiría al artículo
+#   («CONFORME AL ARTÍCULO 30…, NO EXISTE LÍMITE MENSUAL»): salía LISTO;
+# - «LA GLOSA», «LA EPS» o «CITA» en cualquier lugar antes de la cita la daban
+#   por dicha de la entidad («LA GLOSA ES IMPROCEDENTE CONFORME AL ARTÍCULO
+#   30…»): salía LISTO;
+# - «ESA LEY VA HASTA EL ARTÍCULO 26», «TERMINA EN EL 26» o «, DICE LA ENTIDAD,»
+#   no se reconocían, y una refutación correcta gastaba el segundo intento.
+# Ahora la negación tiene que hablar del artículo o de la norma, y la entidad
+# tiene que ser la que lo cita.
 _NIEGA_EL_ARTICULO = re.compile(
-    r"\bNO\s+EXISTEN?\b|\bINEXISTENTES?\b|\bNO\s+CONSTA|\bNO\s+CONTIENE"
-    r"|\bNO\s+TIENE\s+(?:UN\s+|EL\s+|NING[ÚU]N\s+)?ART|\bNO\s+HAY\s+(?:TAL|UN|NING)"
-    r"|\bSUPUEST[OA]S?\b|\bPRETENDID[OA]S?\b|\bTERMINA\s+EN\s+EL\s+ART"
-    r"|\bLLEGA\s+(?:SOLO\s+|S[ÓO]LO\s+)?HASTA\s+EL\s+ART|\b[ÚU]LTIMO\s+ART[ÍI]CULO"
-    r"|\bCONSTA\s+DE\s+\d+\s+ART",
+    r"\bINEXISTENTES?\b"
+    # «ESE ARTÍCULO NO EXISTE», «TAL DISPOSICIÓN NO FORMA PARTE DE LA LEY»
+    r"|\b(?:ESE|ESTE|DICHO|TAL|AQUEL|EL\s+(?:CITADO|MENCIONADO|REFERIDO|INVOCADO|ALUDIDO))\s+"
+    r"(?:ART[ÍI]CULO|ART\.|PRECEPTO|NUMERAL|DISPOSICI[ÓO]N)(?![A-ZÁÉÍÓÚÑ])[^.;]{0,60}?"
+    r"\bNO\s+(?:EXISTE|FIGURA|CONSTA|APARECE|FORMA\s+PARTE|HACE\s+PARTE|SE\s+ENCUENTRA|EST[ÁA])"
+    # «NO EXISTE TAL ARTÍCULO», «ESA NORMA NO TIENE ESE ARTÍCULO»
+    r"|\bNO\s+(?:EXISTE|HAY|FIGURA|APARECE|TIENE|CONTIENE|TRAE|INCLUYE)\s+"
+    r"(?:UN\s+|EL\s+|ESE\s+|ESTE\s+|TAL\s+|DICHO\s+|NING[ÚU]N\s+)?(?:ART[ÍI]CULO|ART\.|PRECEPTO)"
+    # «EL ARTÍCULO 30 NO FIGURA EN ESA LEY»
+    r"|\bNO\s+(?:EXISTE|FIGURA|APARECE|CONSTA|SE\s+ENCUENTRA)\s+EN\s+(?:LA|ESA|DICHA|ESTA|TAL)\s+"
+    r"(?:LEY|NORMA|RESOLUCI[ÓO]N|DECRETO)"
+    # Dónde termina la norma: «TERMINA EN EL 26», «VA HASTA EL ARTÍCULO 26»,
+    # «TIENE 26 ARTÍCULOS», «SU ÚLTIMO ARTÍCULO ES EL 26».
+    r"|\b(?:TERMINA|CULMINA|CONCLUYE|FINALIZA|ACABA)\s+EN\s+EL\s+(?:ART|\d)"
+    r"|\b(?:LLEGA|VA|SE\s+EXTIENDE|ALCANZA)\s+(?:SOLO\s+|S[ÓO]LO\s+|[ÚU]NICAMENTE\s+|APENAS\s+)?"
+    r"HASTA\s+EL\s+(?:ART|\d)"
+    r"|\b(?:TIENEN?|CONSTAN?\s+DE|CUENTAN?\s+CON|CONTIENEN?)\s+"
+    r"(?:SOLO\s+|S[ÓO]LO\s+|[ÚU]NICAMENTE\s+|APENAS\s+)?"
+    r"(?:\d{1,4}|VEINTI\w+|DIECI\w+|TREINTA|CUARENTA|CINCUENTA|SESENTA|SETENTA|OCHENTA"
+    r"|NOVENTA|CIENTO|CIEN|DOSCIENT\w+|TRESCIENT\w+)(?:\s+Y\s+\w+)?\s+ART[ÍI]CULOS\b"
+    r"|\b[ÚU]LTIMO\s+ART[ÍI]CULO\b[^.;]{0,40}?\bES\s+EL\s+(?:ART[ÍI]CULO\s+)?\d",
     re.IGNORECASE,
 )
-_LO_DICE_LA_ENTIDAD = re.compile(
-    r"\b(?:LA\s+ENTIDAD|LA\s+EPS|LA\s+ARL|LA\s+GLOSA|LA\s+OBJECI[ÓO]N|LA\s+AUDITOR[ÍI]A"
-    r"|LA\s+ASEGURADORA|LA\s+PAGADORA|EL\s+PAGADOR|EL\s+AUDITOR|LA\s+ADMINISTRADORA)\b"
-    r"|\b(?:SOSTIENE|AFIRMA|ALEGA|INVOCA|ADUCE|FUNDA|FUNDAMENTA|PRETENDE|ARGUMENTA"
-    r"|ESGRIME|CITA|MENCIONA)\b",
+# «EL SUPUESTO ARTÍCULO 30»: el adjetivo pegado a la cita.
+_SUPUESTO_DELANTE = re.compile(
+    r"\b(?:SUPUEST|PRETENDID|PRESUNT)[OA]S?\s+(?:[A-ZÁÉÍÓÚÑ]+\s+)?$", re.IGNORECASE
+)
+# «…DE 2015, QUE NO EXISTE», «…, EL CUAL NO EXISTE EN EL REGLAMENTO»
+_RELATIVA_QUE_LO_NIEGA = re.compile(
+    r"^\s*[,(]?\s*(?:QUE|EL\s+CUAL|LA\s+CUAL)\s+(?:[A-ZÁÉÍÓÚÑ]+\s+){0,2}?"
+    r"NO\s+(?:EXISTE|FIGURA|CONSTA|APARECE|FORMA\s+PARTE|HACE\s+PARTE|SE\s+ENCUENTRA)\b",
     re.IGNORECASE,
 )
+# El artículo como sujeto de «NO EXISTE»: detrás no viene un sustantivo («NO
+# EXISTE LÍMITE» es otra cosa), sino un signo o «EN…», «PUES…».
+_NO_EXISTE_COMO_SUJETO = re.compile(
+    r"\bNO\s+(?:EXISTE|FIGURA|CONSTA|APARECE|FORMA\s+PARTE|HACE\s+PARTE|SE\s+ENCUENTRA)\b"
+    r"(?=\s*(?:[,.;:)]|$)|\s+(?:EN|DENTRO|COMO|PUES|PORQUE|YA\s+QUE|DADO\s+QUE"
+    r"|JUR[ÍI]DICAMENTE|NORMATIVAMENTE|Y)\b)",
+    re.IGNORECASE,
+)
+_QUIEN_GLOSA = (
+    r"(?:LA\s+ENTIDAD(?:\s+PAGADORA|\s+RESPONSABLE\s+DEL?\s+PAGO)?|LA\s+EPS|LA\s+ARL"
+    r"|LA\s+GLOSA|LA\s+OBJECI[ÓO]N|LA\s+AUDITOR[ÍI]A|LA\s+ASEGURADORA|LA\s+PAGADORA"
+    r"|EL\s+PAGADOR|EL\s+AUDITOR|LA\s+ADMINISTRADORA|LA\s+OBSERVACI[ÓO]N|EL\s+FONDO"
+    r"|EL\s+MOTIVO(?:\s+DE\s+(?:LA\s+)?(?:GLOSA|OBJECI[ÓO]N))?)"
+)
+# La entidad como sujeto del verbo con el que cita: «LA ENTIDAD SOSTIENE QUE…»,
+# «LA GLOSA SE FUNDA EN…», «LA EPS FUNDAMENTA SU RECLAMO EN…». El verbo no puede
+# llevar artículo delante («LA GLOSA», «LA CITA» son sustantivos) ni «LO»
+# («COMO LO SEÑALA» es lo que dice la norma).
+_LA_ENTIDAD_LO_CITA = re.compile(
+    r"\b" + _QUIEN_GLOSA + r"\b[^.;]{0,40}?"
+    r"(?<!\bLA\s)(?<!\bUNA\s)(?<!\bSU\s)(?<!\bESTA\s)(?<!\bESA\s)(?<!\bLO\s)"
+    r"\b(?:SE\s+)?(?:SOSTIENE|SOSTUVO|AFIRMA|AFIRM[ÓO]|ALEGA|ALEG[ÓO]|INVOCA|INVOC[ÓO]|ADUCE"
+    r"|ADUJO|FUNDA|FUND[ÓO]|FUNDAMENTA|FUNDAMENT[ÓO]|PRETENDE|ARGUMENTA|ARGUMENT[ÓO]|ESGRIME"
+    r"|CITA|CIT[ÓO]|MENCIONA|MENCION[ÓO]|INDICA|INDIC[ÓO]|SE[ÑN]ALA|SE[ÑN]AL[ÓO]|DICE|DIJO"
+    r"|EXPRESA|MANIFIESTA|ASEGURA|CONSIDERA|ESTIMA|OBJETA|OBJET[ÓO]|GLOSA|GLOS[ÓO]|RECLAMA"
+    r"|APOYA|BASA|SUSTENTA|AMPARA|ESCUDA|INTERPRETA|ENTIENDE|REFIERE|PLANTEA|EXPONE|REMITE)\b",
+    re.IGNORECASE,
+)
+# Entre el verbo de la entidad y la cita, lo que dice que ya habla el hospital.
+_YA_HABLA_EL_HOSPITAL = re.compile(
+    r";|\b(?:PERO|SIN\s+EMBARGO|NO\s+OBSTANTE|EMPERO|EN\s+CAMBIO|POR\s+EL\s+CONTRARIO"
+    r"|AL\s+CONTRARIO|CONTRARIO\s+A|MIENTRAS\s+QUE|PUES|PORQUE|YA\s+QUE|DADO\s+QUE"
+    r"|TODA\s+VEZ\s+QUE|PUESTO\s+QUE|COMOQUIERA\s+QUE|LO\s+CIERTO\s+ES|EN\s+REALIDAD"
+    r"|DESCONOCE|OLVIDA|IGNORA)\b",
+    re.IGNORECASE,
+)
+# En cualquier lugar de la oración: «SEGÚN LA ENTIDAD», «A DECIR DE LA EPS»,
+# «…, DICE LA ENTIDAD,», «SEGÚN ELLA».
+_SE_LO_ATRIBUYE_A_LA_ENTIDAD = re.compile(
+    r"\b(?:SEG[ÚU]N|A\s+DECIR\s+DE|EN\s+PALABRAS\s+DE|A\s+JUICIO\s+DE|EN\s+CRITERIO\s+DE"
+    r"|EN\s+CONCEPTO\s+DE|EN\s+SENTIR\s+DE|EN\s+LA\s+VERSI[ÓO]N\s+DE)\s+(?:"
+    + _QUIEN_GLOSA
+    + r"|ELLA)\b"
+    r"|[,(]\s*(?:DICE|DIJO|AFIRMA|SOSTIENE|ALEGA|ADUCE|ARGUMENTA|PRETENDE|INDICA|SE[ÑN]ALA"
+    r"|MANIFIESTA|ASEGURA)\s+" + _QUIEN_GLOSA + r"\b",
+    re.IGNORECASE,
+)
+# Detrás de la cita: «INVOCADO POR LA ENTIDAD», «(ADUCIDO EN LA OBJECIÓN)»,
+# «QUE LA ENTIDAD ALEGA», «EN EL QUE SE FUNDA LA GLOSA».
 _LO_INVOCO_OTRO = re.compile(
-    r"^[^.;]{0,40}?\b(?:INVOCAD|CITAD|ALEGAD|ADUCID|ESGRIMID|MENCIONAD)[OA]S?\s+POR\b"
-    r"|^[^.;]{0,40}?\bQUE\s+(?:INVOCA|CITA|ALEGA|ADUCE|ESGRIME|MENCIONA)\b",
+    r"^[^.;]{0,40}?\b(?:INVOCAD|CITAD|ALEGAD|ADUCID|ESGRIMID|MENCIONAD)[OA]S?\s+(?:POR|EN)\b"
+    r"|^[^.;]{0,40}?\bQUE\s+(?:" + _QUIEN_GLOSA + r"\s+)?(?:INVOCA|CITA|ALEGA|ADUCE|ESGRIME"
+    r"|MENCIONA)\b"
+    r"|^[^.;]{0,40}?\b(?:EN|SOBRE)\s+(?:EL\s+|LA\s+)?(?:QUE|CUAL)\s+(?:SE\s+)?(?:FUNDA"
+    r"|FUNDAMENTA|APOYA|BASA|SUSTENTA)\s+" + _QUIEN_GLOSA + r"\b",
     re.IGNORECASE,
+)
+# La voz de la glosa transcrita: «SE GLOSA CONFORME AL…», «MOTIVO DE OBJECIÓN: …».
+_TRANSCRIBE_LA_GLOSA = re.compile(
+    r"\bSE\s+GLOS[AÓ]\b|\b(?:MOTIVO|OBSERVACI[ÓO]N)\b[^.;:]{0,30}:", re.IGNORECASE
 )
 _FUNDAMENTO_DELANTE = re.compile(
-    r"(?:CONFORME\s+(?:AL?|CON)|DE\s+ACUERDO\s+(?:CON|AL?)|EN\s+VIRTUD\s+DEL?"
-    r"|CON\s+FUNDAMENTO\s+EN|AL\s+TENOR\s+DEL?|CON\s+BASE\s+EN|EN\s+LOS\s+T[ÉE]RMINOS\s+DEL?"
-    r"|SEG[ÚU]N|AMPARAD[OA]S?\s+EN|EN\s+APLICACI[ÓO]N\s+DEL?|LO\s+DISPUESTO\s+(?:EN|POR))"
-    r"\s+(?:LO\s+DISPUESTO\s+(?:EN|POR)\s+)?(?:EL\s+|LA\s+|LOS\s+)?$",
+    r"(?:CONFORME\s+(?:AL?|CON)|DE\s+CONFORMIDAD\s+(?:CON|AL?)|DE\s+ACUERDO\s+(?:CON|AL?)"
+    r"|ACORDE\s+(?:CON|AL?)|EN\s+VIRTUD\s+DEL?|CON\s+FUNDAMENTO\s+EN|CON\s+SUSTENTO\s+EN"
+    r"|AL\s+TENOR\s+DEL?|CON\s+BASE\s+EN|EN\s+LOS\s+T[ÉE]RMINOS\s+DEL?|SEG[ÚU]N"
+    r"|A\s+LA\s+LUZ\s+DEL?|AL\s+AMPARO\s+DEL?|POR\s+MANDATO\s+DEL?|EN\s+CONCORDANCIA\s+CON"
+    r"|EN\s+ARMON[ÍI]A\s+CON|EN\s+APLICACI[ÓO]N\s+DEL?|LO\s+DISPUESTO\s+(?:EN|POR)"
+    r"|(?:AMPARAD|CONSAGRAD|PREVIST|ESTABLECID|CONTEMPLAD|DISPUEST|RECOGID|REGULAD"
+    r"|GARANTIZAD|RECONOCID|ORDENAD|SUSTENTAD|FUNDAD|FUNDAMENTAD|RESPALDAD|APOYAD)[OA]S?"
+    r"\s+(?:EN|POR)"
+    r"|(?:TAL\s+)?(?:Y\s+)?COMO\s+LO\s+(?:ESTABLECE|DISPONE|SE[ÑN]ALA|PREV[ÉE]|CONSAGRA"
+    r"|ORDENA|INDICA|PRESCRIBE|CONTEMPLA|DETERMINA|EXIGE|GARANTIZA|RECONOCE)"
+    r"|(?:SE\s+)?(?:FUNDAMENTA|FUNDA|APOYA|BASA|SUSTENTA|AMPARA)\b[^.;,]{0,40}?\s+EN)"
+    r"\s+(?:LO\s+DISPUESTO\s+(?:EN|POR)\s+)?(?:EL\s+|LA\s+|LOS\s+|LAS\s+)?$",
     re.IGNORECASE,
 )
 
@@ -313,20 +413,66 @@ def _tramo_de_la_oracion(texto: str, ini: int, fin: int) -> tuple[int, int]:
     return desde, (m.start() if m else len(texto))
 
 
-def _lo_usa_como_fundamento(texto: str, ini: int, fin: int) -> bool:
+def _entre_comillas_de_la_glosa(texto: str, ini: int, fin: int, evidencia: Optional[str]) -> bool:
+    """¿La cita va dentro de «…» (o “…”) y lo de adentro está en la glosa?
+
+    Sin la evidencia (el revisor corrido suelto) no se puede comprobar; la
+    transcripción la juzga entonces el revisor de citas literales (MG-08).
+    """
+    for abre, cierra in (("«", "»"), ("“", "”")):
+        a = texto.rfind(abre, 0, ini)
+        if a < 0 or texto.rfind(cierra, 0, ini) > a:
+            continue
+        c = texto.find(cierra, fin)
+        if c < 0:
+            continue
+        if evidencia is None:
+            return True
+        adentro = _normalizar(texto[a + 1 : c])
+        return bool(adentro) and adentro in _normalizar(evidencia)
+    return False
+
+
+def _lo_usa_como_fundamento(
+    texto: str, ini: int, fin: int, evidencia: Optional[str] = None
+) -> bool:
     """¿La cita en [ini, fin) es fundamento propio del escrito? (SM-04)."""
     desde, hasta = _tramo_de_la_oracion(texto, ini, fin)
     oracion = texto[desde:hasta]
     siguiente = _oracion_de(texto, hasta + 1, hasta + 1) if hasta < len(texto) else ""
+    antes, despues = texto[desde:ini], texto[fin:hasta]
+    fundamento_delante = bool(_FUNDAMENTO_DELANTE.search(antes))
+    # 1) Lo refuta: la oración, o la que sigue, dice que el artículo no existe.
     if _NIEGA_EL_ARTICULO.search(oracion) or _NIEGA_EL_ARTICULO.search(siguiente):
         return False
-    antes, despues = texto[desde:ini], texto[fin:hasta]
-    if _LO_DICE_LA_ENTIDAD.search(antes) or _LO_INVOCO_OTRO.search(despues):
+    if _SUPUESTO_DELANTE.search(antes) or _RELATIVA_QUE_LO_NIEGA.search(despues):
         return False
-    return bool(_FUNDAMENTO_DELANTE.search(antes) or _verbo_de_contenido_detras().search(despues))
+    if not fundamento_delante:
+        # «EL ARTÍCULO 30…, QUE LIMITARÍA LAS CONSULTAS, NO FIGURA EN ESA LEY»: el
+        # artículo es el sujeto del «NO FIGURA», si antes no dijo lo que dispone.
+        niega = _NO_EXISTE_COMO_SUJETO.search(despues)
+        dice = _verbo_de_contenido_detras().search(despues)
+        if niega and (not dice or niega.start() < dice.end()):
+            return False
+    # 2) Lo cita la entidad, o es la glosa transcrita.
+    if _entre_comillas_de_la_glosa(texto, ini, fin, evidencia):
+        return False
+    if _SE_LO_ATRIBUYE_A_LA_ENTIDAD.search(oracion) or _LO_INVOCO_OTRO.search(despues):
+        return False
+    # «LA ENTIDAD SOSTIENE QUE…», «SE GLOSA CONFORME AL…»: siempre que entre eso y
+    # la cita no haya vuelto a hablar el hospital («…, PERO CONFORME AL…»).
+    for patron in (_LA_ENTIDAD_LO_CITA, _TRANSCRIBE_LA_GLOSA):
+        for m in patron.finditer(antes):
+            tramo = antes[m.end() :]
+            if len(tramo) <= 120 and not _YA_HABLA_EL_HOSPITAL.search(tramo):
+                return False
+    # 3) El hospital se apoya en él.
+    return fundamento_delante or bool(_verbo_de_contenido_detras().search(despues))
 
 
-def _oracion_que_lo_usa_como_fundamento(texto: str, art, tipo, num, anio) -> Optional[str]:
+def _oracion_que_lo_usa_como_fundamento(
+    texto: str, art, tipo, num, anio, evidencia: Optional[str] = None
+) -> Optional[str]:
     """La primera oración que usa ese artículo como fundamento propio, o None."""
     llave = _llave_de_la_cita(art, tipo, num, anio)
     tramos = [
@@ -339,7 +485,7 @@ def _oracion_que_lo_usa_como_fundamento(texto: str, art, tipo, num, anio) -> Opt
         if _llave_de_la_cita(m.group(4), m.group(1), m.group(2), m.group(3)) == llave
     ]
     for ini, fin in sorted(tramos):
-        if _lo_usa_como_fundamento(texto, ini, fin):
+        if _lo_usa_como_fundamento(texto, ini, fin, evidencia):
             return re.sub(r"\s+", " ", _oracion_de(texto, ini, fin)).strip()
     return None
 
@@ -3377,7 +3523,7 @@ def verificar_citas(
                     # no borre nada (ni la refutación que lo acompañe). El segundo
                     # intento y, si insiste, el NO LISTO salen solos (MG-08).
                     _como_fundamento = _oracion_que_lo_usa_como_fundamento(
-                        texto, art_num, norma_tipo, norma_num, norma_anio
+                        texto, art_num, norma_tipo, norma_num, norma_anio, evidencia
                     )
                     if _como_fundamento:
                         _usada = _como_fundamento[:200] + (
@@ -3435,13 +3581,25 @@ def verificar_citas(
                     # oficial del artículo (`normativa_completa`, campo aparte
                     # «titulos_articulos»), se lo dice al auditor. Sigue en BAJA y
                     # no juzga la paráfrasis: la compara una persona.
+                    # 14-10-2026 (revisión en contra, R-H04-b): con la página del
+                    # Senado donde está ESE artículo, no la primera de la ley, y
+                    # sin paréntesis dentro de paréntesis.
                     _titulo = str(
                         (n.get("titulos_articulos") or {}).get(str(art_num).strip()) or ""
                     )
+                    _pagina_del_titulo = str(
+                        (n.get("titulos_articulos_pagina") or {}).get(str(art_num).strip()) or ""
+                    )
+                    _fuente_del_titulo = (
+                        f"Secretaría del Senado, {_pagina_del_titulo}, consultada el "
+                        f"{n.get('titulos_articulos_consultado', '')}"
+                        if _pagina_del_titulo
+                        else str(n.get("titulos_articulos_fuente", ""))
+                    )
                     _segun_el_titulo = (
-                        f" Según el texto oficial, el art. {art_num} se titula «{_titulo}» "
-                        f"({n.get('titulos_articulos_fuente', '')}): compruebe que eso es lo "
-                        "que el escrito le atribuye."
+                        f" Según el texto oficial ({_fuente_del_titulo}), el art. {art_num} se "
+                        f"titula «{_titulo}»: compruebe que eso es lo que el escrito le "
+                        "atribuye."
                         if _titulo
                         else ""
                     )

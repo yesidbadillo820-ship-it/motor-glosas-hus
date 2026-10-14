@@ -3796,9 +3796,15 @@ def _cargar_titulos_de_los_articulos() -> None:
         if norma is None:
             continue
         norma["titulos_articulos"] = dict(norma_titulos.get("titulos") or {})
+        # 14-10-2026 (revisión en contra, R-H04-b): la fuente era siempre la
+        # primera página de la ley, aunque el título estuviera en otra de las
+        # siete de la Ley 100 (el art. 153 está en la _pr003): el número no se
+        # podía rastrear hasta su página. Ahora, la página de cada artículo.
+        norma["titulos_articulos_pagina"] = dict(norma_titulos.get("pagina_de_cada_articulo") or {})
+        norma["titulos_articulos_consultado"] = str(datos.get("consultado", ""))
         norma["titulos_articulos_fuente"] = (
-            f"Secretaría del Senado, {(norma_titulos.get('paginas') or [''])[0]} "
-            f"(consultada el {datos.get('consultado', '')})"
+            f"Secretaría del Senado, {(norma_titulos.get('paginas') or [''])[0]}, "
+            f"consultada el {datos.get('consultado', '')}"
         )
 
 

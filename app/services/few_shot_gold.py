@@ -531,10 +531,40 @@ _RE_PLAN_DE_BENEFICIOS_NOMBRADO = re.compile(
 )
 
 
+# 14-10-2026 (revisión en contra, R-L04-a): la mención que dice que el plan NO
+# aplica («AL QUE NO LE APLICA EL PLAN DE BENEFICIOS DE LAS EPS (RESOLUCIÓN 2765
+# DE 2025)», N12 del FOMAG; «LA COBERTURA DE LA ARL NO SE RIGE POR EL PLAN DE
+# BENEFICIOS DE LA RESOLUCIÓN 2765 DE 2025», N11) no pide escoger el año: el
+# aviso le decía al auditor que dejara la 2765, lo contrario de lo que toca.
+# La negación tiene que caer sobre el plan («NO LE APLICA EL PLAN…», «NO SE RIGE
+# POR EL PLAN…», «AJENA AL PLAN…»): «LA EXCLUSIÓN NO APLICA, PUES EL SERVICIO
+# ESTÁ EN EL PLAN DE BENEFICIOS (RESOLUCIÓN 2765…)» sí nombra el plan.
+_NIEGA_QUE_EL_PLAN_APLIQUE = re.compile(
+    r"(?:\bNO\s+(?:LE\s+|LES\s+)?(?:APLICAN?|ES\s+APLICABLE|SON\s+APLICABLES|RESULTA\s+APLICABLE"
+    r"|SE\s+RIGEN?|RIGEN?|COBIJAN?|GOBIERNAN?|EST[ÁA]N?\s+SUJET[OA]S?)"
+    r"|\bAJEN[OA]S?|\bAL\s+MARGEN)"
+    r"\s+(?:POR\s+|AL?\s+|DEL?\s+)?(?:EL\s+|LA\s+|LOS\s+|LAS\s+|ESE\s+|ESA\s+|DICHO\s+|DICHA\s+)?"
+    r"(?:PLAN|PBS|RESOLUCI[ÓO]N|RES\.)",
+    re.IGNORECASE,
+)
+_FIN_DE_LA_ORACION_DEL_PLAN = re.compile(r"(?<!\bRES)(?<!\bART)\.\s|\n")
+
+
 def plan_de_beneficios_que_nombra(escrito: str) -> str:
-    """La primera mención del plan de beneficios de 2025 o 2026 en el escrito, o ""."""
-    m = _RE_PLAN_DE_BENEFICIOS_NOMBRADO.search(escrito or "")
-    return m.group(0) if m else ""
+    """La primera mención del plan de beneficios de 2025 o 2026 en el escrito, o "".
+
+    No cuenta la mención que, en su misma oración y antes de ella, dice que el
+    plan no aplica (el régimen propio o la ARL que el escrito separa del plan).
+    """
+    texto = escrito or ""
+    for m in _RE_PLAN_DE_BENEFICIOS_NOMBRADO.finditer(texto):
+        desde = 0
+        for f in _FIN_DE_LA_ORACION_DEL_PLAN.finditer(texto, 0, m.start()):
+            desde = f.end()
+        if _NIEGA_QUE_EL_PLAN_APLIQUE.search(texto[max(desde, m.start() - 160) : m.start()]):
+            continue
+        return m.group(0)
+    return ""
 
 
 def con_el_plan_de_beneficios_del_anio(argumento: str, anio: int | None) -> str:
