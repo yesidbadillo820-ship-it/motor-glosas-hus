@@ -46,11 +46,20 @@ lista de pantallazos que hay en
   `evidencias_a_word.py` y `evidencias_a_pdf.py` sobre esa carpeta, después
   de subir las 92.
 - **El PDF va sin GI:** no se dio número, y no se inventa uno.
+- **Resultado (14-10, 11:47):** Yesid corrió el piloto y las 4 ventanas. La
+  lista 4 terminó «OK: 23» en 25,7 minutos, y él dice que ya tiene todas. Los
+  pantallazos quedaron en la misma carpeta SOPORTES. Debe haber 395: las 303
+  de antes más las 92. Se le pasó el comando que lo comprueba, y los del Word
+  y el PDF.
+- **Dónde guardó las entregas:** las dejó en
+  `D:\USUARIO CARTERA\Documents\COOSALUD 09-10-2026\`, no en la subcarpeta
+  `COOSALUD 1` que decía el LEEME. Por eso el primer piloto falló con «No such
+  file». Los comandos se rehicieron con `$d` en esa carpeta.
 
 #### PENDIENTE
 
-- Subir las 92 a VCO (piloto HUS349193 y 4 ventanas), y después armar el Word
-  y el PDF de los cierres.
+- Que Yesid confirme el conteo (395 pantallazos) y arme el Word y el PDF de
+  los cierres.
 - Las 4 sin radicación en la hoja.
 - El GI del paquete, si lleva.
 

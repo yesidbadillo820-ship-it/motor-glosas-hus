@@ -440,8 +440,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
   QUIERO QUE ME QUEDE TODO ES: D:\USUARIO CARTERA\Documents\COOSALUD
   22-09-2026\…». La subcarpeta cambia (el 09-10 fue `…\COOSALUD 1`). → *Sin
   preguntar:* la variable `$d` apunta ahí, no a Descargas (el 09-10 el piloto
-  falló por eso). *(15-09 y 22-09-2026 · `BITACORA.md:8385-8389`; resumen del
-  chat L2; chat L2833 y L2840)*
+  falló por eso). Los archivos que se le entregan los guarda en la carpeta del
+  paquete (`…\COOSALUD 09-10-2026\`), no en la subcarpeta. El 14-10 el piloto
+  falló porque el LEEME decía `…\COOSALUD 1`. En la entrega siguiente, `$d` va
+  donde él dejó la anterior: es la ruta de la última salida que pegó (G-02).
+  *(15-09 y 22-09-2026 · `BITACORA.md:8385-8389`; resumen del chat L2; chat
+  L2833 y L2840; 14-10-2026 · su salida de PowerShell, «No such file … \COOSALUD
+  1\RESPUESTAS GLOSAS…»)*
 - **CO-03 · Plazos.** El hospital tiene 15 días hábiles desde la fecha de cada
   glosa, sin contar sábados, domingos ni festivos. Cada factura se agrupa por la
   glosa que vence primero. → *Sin preguntar:* la tabla de plazos va al comienzo
