@@ -191,6 +191,22 @@ En el archivo la columna 55 sí tiene la fecha (07/11/2024). Que el portal la ve
 
 Se agregó una tercera versión separada por punto y coma, el separador que usa el propio reporte de Positiva. El orden para probar es pipe y después punto y coma. Los datos no cambian.
 
+**RIPS del envío 237022, factura HUS573286 (14-10): revisados y corregidos.** Yesid pidió «revisar estos RIPS y corregir los errores». Es la HUS573286 otra vez, ahora con los archivos del envío 237022. Se entregaron, en la máquina de trabajo, `US237022.zip` corregido y `REVISION_RIPS_US237022.xlsx`.
+- **Lo que ellos ya corrigieron:**
+  - la consulta del renglón 9 ya cae dentro de la hospitalización;
+  - la habitación bajó de 22 a 21 días: ahora son 41 días por 41 noches, y el AF bajó a $107.627.233;
+  - el AH ya tiene causa externa 01 y diagnóstico S069.
+- **Lo que se corrigió aquí**, sin tocar valores, fechas, códigos de servicio ni diagnósticos:
+  - el CT nombraba los archivos con 573286 y los archivos se llaman 237022: el validador no los habría encontrado;
+  - el código de la entidad pasó de 2415 a 1423, el de ARL Positiva en el Anexo 2 de su plantilla. **Sin confirmar** en el validador de RIPS;
+  - los textos quedaron sin tildes, «Ñ» ni «°».
+- **Lo que falta:**
+  - el CUM del oxígeno (V03AN01);
+  - el CUM completo del Ensure Clinical (20109427 viene sin el consecutivo);
+  - el diagnóstico Z018 de las 61 consultas, para el médico auditor;
+  - confirmar que $107.627.233 es el valor de la FEV, o que hay nota crédito por $611.651;
+  - la fecha de 2026 con el RIPS en TXT, que decide Cartera.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
