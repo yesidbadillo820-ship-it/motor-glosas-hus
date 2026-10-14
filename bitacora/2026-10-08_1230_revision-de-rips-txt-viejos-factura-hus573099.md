@@ -233,6 +233,16 @@ Lo que se encontró:
 - **Lo que se entregó:** el mismo contenido con tres nombres, para probar en orden: `HUS573286.zip`, `CT237022.zip` y `237022.zip`.
 - **Falta anotar cuál acepta el portal**, para dejarlo como regla fija.
 
+**Los tres nombres de zip fallaron (14-10).** `HUS573286.zip`, `CT237022.zip` y `237022.zip` dieron el mismo «El formato del nombre del archivo no es válido». **Entonces no es el nombre del zip:** el portal objeta lo que va adentro.
+- **Hipótesis, sin confirmar:**
+  - el portal nuevo de Positiva (2026) no recibe el RIPS en TXT del formato viejo (Res. 3374), o espera otros nombres internos;
+  - con la FEV de 2026, la Res. 948 pide el RIPS en JSON con su CUV.
+- **Lo que se mandó:** una última prueba con los archivos internos en `.TXT` en mayúscula.
+- **Lo que se le pidió a Yesid:**
+  - la «lista de errores» que descarga el portal;
+  - un pantallazo de la pantalla de cargue, con las opciones de tipo de archivo.
+- **Camino alterno:** el megaplano (plano IPS) sí pasó la revisión de nombre en ese mismo portal. Se puede armar el de la HUS573286 como el de la HUS573099.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
