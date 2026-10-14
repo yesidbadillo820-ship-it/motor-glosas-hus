@@ -162,10 +162,22 @@ def extraer_puntos_eps(texto_glosa: str) -> dict:
         valor_reconocido = "$" + m.group(1).strip().rstrip(".,")
 
     # Descuento aplicado
-    descuento_aplicado = None
-    m = _PAT_DESCUENTO.search(texto)
-    if m:
-        descuento_aplicado = m.group(1).strip().upper()
+    # 14-10-2026 (batería b5dd0fd1, R-04 de la revisión en contra): todas las
+    # coincidencias, no solo la primera. En «SE LIQUIDA A TARIFA UVB CON DESCUENTO
+    # DEL 20%» la primera es «TARIFA UVB», y con ella el −20 % quedaba escondido:
+    # el prompt lo daba como lo que pacta el contrato de FAMISANAR (−5 %). El punto
+    # que se le muestra a la IA es el primero que trae un número (porcentaje o
+    # factor); la UVB sola, si no hay otro. `descuentos_citados` los trae todos,
+    # para compararlos con el contrato (`es_el_descuento_del_contrato`).
+    descuentos_citados: list[str] = []
+    for m in _PAT_DESCUENTO.finditer(texto):
+        d = re.sub(r"\s+", " ", m.group(1).strip().upper())
+        if d not in descuentos_citados:
+            descuentos_citados.append(d)
+    descuento_aplicado = next(
+        (d for d in descuentos_citados if re.search(r"\d", d)),
+        descuentos_citados[0] if descuentos_citados else None,
+    )
 
     # CUPS alternativo
     # 09-10-2026 (batería 71cab92a, N22 y N25): «SE RECONOCE TARIFA SOAT… -
@@ -219,6 +231,7 @@ def extraer_puntos_eps(texto_glosa: str) -> dict:
         "motivo_principal": motivo_principal,
         "valor_reconocido": valor_reconocido,
         "descuento_aplicado": descuento_aplicado,
+        "descuentos_citados": descuentos_citados,
         "cups_alternativo": cups_alternativo,
         "soportes_faltantes": soportes_faltantes,
         "exige_devolucion": exige_devolucion,
@@ -234,6 +247,7 @@ def _vacio() -> dict:
         "motivo_principal": None,
         "valor_reconocido": None,
         "descuento_aplicado": None,
+        "descuentos_citados": [],
         "cups_alternativo": None,
         "soportes_faltantes": [],
         "exige_devolucion": False,
@@ -242,7 +256,29 @@ def _vacio() -> dict:
     }
 
 
-def es_el_descuento_del_contrato(descuento: str | None, contrato: dict | None) -> bool:
+def porcentaje_pactado(contrato: dict | None) -> int | None:
+    """El descuento que pacta el contrato, en puntos enteros (factor 0,95 → 5), o None.
+
+    14-10-2026 (batería b5dd0fd1, R-10 de la revisión en contra): una sola cuenta
+    para el bloque de los puntos de la EPS, el cálculo de ejemplo del prompt y el
+    freno de la ficha (`glosa_service._llama_indebido_el_descuento_pactado`). Del
+    factor de la ficha; sin factor, del «-X %» de la tarifa pactada.
+    """
+    if not isinstance(contrato, dict):
+        return None
+    try:
+        factor = float(contrato.get("factor") or 0)
+    except (TypeError, ValueError):
+        factor = 0.0
+    if 0 < factor < 1:
+        return int(round((1 - factor) * 100))
+    m = re.search(r"-\s*(\d{1,2})\s*%", str(contrato.get("tarifa") or ""))
+    return int(m.group(1)) if m else None
+
+
+def es_el_descuento_del_contrato(
+    descuento: str | list[str] | tuple[str, ...] | None, contrato: dict | None
+) -> bool:
     """¿El «-X %» (o la UVB) que cita la glosa es lo que pacta el propio contrato?
 
     14-10-2026 (batería b5dd0fd1, CON-03 y N06-A). `contrato` es la ficha del
@@ -250,26 +286,39 @@ def es_el_descuento_del_contrato(descuento: str | None, contrato: dict | None) -
     el contrato rige y la causal es de tarifa o de contrato. Con FAMISANAR
     (factor 0,95, «SOAT UVB VIGENTE -5 %») la glosa dice «EQUIVALENTE A TARIFA
     SOAT_UVB-2026 + -5%»: ese −5 % es el del contrato.
+
+    `descuento` puede ser uno solo o todos los que cita la glosa
+    (`extraer_puntos_eps()["descuentos_citados"]`; R-04, 14-10-2026). Si la glosa
+    trae algún porcentaje o factor, todos tienen que ser el del contrato: en
+    «TARIFA UVB CON DESCUENTO DEL 20%» el −20 % no es lo pactado aunque la UVB sí
+    lo sea. «TARIFA UVB» o «UVB VIGENTE» cuentan como lo pactado solo si la
+    glosa no trae otro porcentaje.
     """
     if not descuento or not isinstance(contrato, dict):
         return False
-    desc = descuento.upper()
+    citados = [descuento] if isinstance(descuento, str) else list(descuento)
+    citados = [str(c).upper() for c in citados if c]
+    if not citados:
+        return False
     tarifa = str(contrato.get("tarifa") or "").upper()
     try:
         factor = float(contrato.get("factor") or 0)
     except (TypeError, ValueError):
         factor = 0.0
-    m = re.search(r"FACTOR\s+(\d+\.\d+)", desc)
-    if m:
-        return 0 < factor < 1 and abs(float(m.group(1)) - factor) < 0.0005
-    m = re.search(r"(\d{1,2})\s*%", desc)
-    if m:
-        if 0 < factor < 1:
-            return int(m.group(1)) == int(round((1 - factor) * 100))
-        pactado = re.search(r"-\s*(\d{1,2})\s*%", tarifa)
-        return bool(pactado) and int(m.group(1)) == int(pactado.group(1))
+    pactado = porcentaje_pactado(contrato)
+    con_numero: list[bool] = []
+    for desc in citados:
+        m = re.search(r"FACTOR\s+(\d+\.\d+)", desc)
+        if m:
+            con_numero.append(0 < factor < 1 and abs(float(m.group(1)) - factor) < 0.0005)
+            continue
+        m = re.search(r"(\d{1,2})\s*%", desc)
+        if m:
+            con_numero.append(pactado is not None and int(m.group(1)) == pactado)
+    if con_numero:
+        return all(con_numero)
     # «TARIFA UVB», «UVB VIGENTE»: la UVB es la base del contrato que la pacta.
-    return "UVB" in desc and "UVB" in tarifa
+    return any("UVB" in desc for desc in citados) and "UVB" in tarifa
 
 
 def bloque_puntos_a_refutar(
@@ -306,7 +355,7 @@ def bloque_puntos_a_refutar(
     # refuta: va como nota, sin decir dónde está la diferencia (la base, el código
     # o la cantidad), que eso lo dicen los datos.
     _desc_pactado = es_el_descuento_del_contrato(
-        puntos.get("descuento_aplicado"), contrato_que_rige
+        puntos.get("descuentos_citados") or puntos.get("descuento_aplicado"), contrato_que_rige
     )
     nota_descuento = (
         f"⚠ El «{puntos['descuento_aplicado']}» que cita la glosa es lo que pacta el "

@@ -19,9 +19,9 @@ reales). Lo que se arregló, en palabras del área de Cartera:
    objetado de tres: la cuenta y el prompt lo dicen ahora.
 5. N06-E — la limpieza del art. 177 se comía los puntos suspensivos de una cita
    aunque no hubiera ningún art. 177 que quitar.
-6. N06-F (la parte sin decisión) — el párrafo del motor le decía a FAMISANAR que
-   «NO IDENTIFICA LA CLÁUSULA NI EL ANEXO» y le pedía el desglose, cuando la glosa
-   ya trae el valor unitario, las unidades y la tarifa.
+6. N06-F — NO se toca: quitar del párrafo del motor «NO IDENTIFICA LA CLÁUSULA
+   NI EL ANEXO» y el desglose es decisión de Yesid (revisión en contra del
+   14-10, R-01). El párrafo sigue como en 13d9d10b mientras él decide.
 7. H16 — a POSITIVA el aviso de aseguradora le ordenaba «NO HAY CONTRATO PACTADO,
    rige SOAT PLENO», teniendo el motor el contrato 525.
 8. H17 (a) — sin fecha y en una causal que no toca el contrato, el recuadro del
@@ -29,7 +29,10 @@ reales). Lo que se arregló, en palabras del área de Cartera:
 9. N10-C — a la Policía le llegaba el «régimen militar» por cuatro lados, y la
    cita pegada a la norma sin verbo («Y EL ARTÍCULO 2 DE LA LEY 1751 DE 2015,
    «…»,») no la marcaba nadie.
-10. H06 (la cifra) — el escrito que no dice el valor objetado sale con un aviso.
+10. H06 (la cifra) — si el segundo intento le pidió a la IA el valor objetado y
+    la respuesta final sigue sin él, el escrito sale con un aviso (desde la
+    revisión en contra del 14-10, R-02, solo en ese caso: nunca en un texto fijo
+    ni en una plantilla del banco).
 """
 
 from __future__ import annotations
@@ -53,7 +56,6 @@ from app.services.glosa_ia_prompts import (
 from app.services.glosa_service import (
     _con_las_unidades,
     _contradice_la_ficha_contractual,
-    _la_glosa_trae_su_liquidacion,
     _neutralizar_art_177_relleno,
     _parrafo_tarifario_determinista,
 )
@@ -397,19 +399,21 @@ def _parrafo(glosa, codigo="TA5801", valor="$ 660.300"):
 
 
 class TestElParrafoDelMotor:
+    # 14-10-2026 (revisión en contra, R-01): aquí se fijaba que, con la glosa de
+    # FAMISANAR, el párrafo ya no decía «NO IDENTIFICA LA CLÁUSULA» ni pedía el
+    # desglose. Eso quita argumentos jurídicos de un texto fijo que va al papel, y
+    # es decisión de Yesid (N06-F, dec=True; precedente P-53). Ahora se fija lo
+    # contrario: el párrafo sigue como en 13d9d10b mientras él decide.
     @pytest.mark.parametrize("glosa", [N05, N06, N07])
-    def test_la_glosa_de_famisanar_ya_trae_su_liquidacion(self, glosa):
-        assert _la_glosa_trae_su_liquidacion(glosa)
+    def test_el_parrafo_sigue_como_estaba_mientras_yesid_decide(self, glosa):
         p = _parrafo(glosa)
-        assert "NO IDENTIFICA LA CLÁUSULA" not in p
-        assert "DESGLOSE ARITMÉTICO" not in p
-        # La oración del pacta sunt servanda se queda mientras Yesid decide.
+        assert "NO IDENTIFICA LA CLÁUSULA NI EL ANEXO" in p
+        assert "DESGLOSE ARITMÉTICO" in p
         assert "PACTA SUNT SERVANDA" in p
         assert "ACUERDO MODIFICATORIO" in p
 
     def test_sin_esos_datos_se_sigue_pidiendo(self):
         glosa = "TA0801 - MAYOR VALOR COBRADO FRENTE A LA TARIFA PACTADA - VALOR OBJETADO: $ 45.600"
-        assert not _la_glosa_trae_su_liquidacion(glosa)
         p = _parrafo(glosa, codigo="TA0801", valor="$ 45.600")
         assert "NO IDENTIFICA LA CLÁUSULA" in p
         assert "DESGLOSE ARITMÉTICO" in p
@@ -604,9 +608,9 @@ async def test_n06_el_prompt_y_el_papel(monkeypatch):
     papel = res.dictamen or ""
     assert "EL VALOR UNITARIO FACTURADO, $ 500.000" in papel
     assert "LO OBJETADO CORRESPONDE A 3 UNIDADES." in papel
-    # N06-F
-    assert "NO IDENTIFICA LA CLÁUSULA NI EL ANEXO" not in papel
-    assert "DESGLOSE ARITMÉTICO" not in papel
+    # N06-F (R-01, 14-10-2026): sin decisión de Yesid el párrafo no cambia.
+    assert "NO IDENTIFICA LA CLÁUSULA NI EL ANEXO" in papel
+    assert "DESGLOSE ARITMÉTICO" in papel
 
 
 @pytest.mark.asyncio
@@ -625,12 +629,17 @@ async def test_h16_a_positiva_no_se_le_ordena_negar_su_contrato(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_h16_sin_ningun_contrato_el_aviso_sigue(monkeypatch):
+    # 14-10-2026 (revisión en contra, R-08): esta prueba usaba a COMPAÑÍA MUNDIAL
+    # DE SEGUROS como aseguradora sin contrato, y la malla le tiene SOAT UVB −3 %:
+    # dejaba como correcto ordenar «NO HAY CONTRATO PACTADO» a una entidad con
+    # contrato. Ahora es SEGUROS DEL ESTADO, que de verdad no tiene uno en la malla.
     glosa = (
-        "U220154 - COMPAÑIA MUNDIAL DE SEGUROS S.A. SOAT UVB. Diferencia tarifaria en "
+        "U220154 - SEGUROS DEL ESTADO S.A. SOAT UVB. Diferencia tarifaria en "
         "atención inicial de urgencias por accidente de tránsito. Valor objetado: $ 120.000"
     )
+    assert get_contrato("SEGUROS DEL ESTADO", SERVICIO)["numero"] == "SIN CONTRATO PACTADO"
     escrito = "ESE HUS NO ACEPTA LA GLOSA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
-    _, llamadas = await _analizar(monkeypatch, "OTRA / SIN DEFINIR", glosa, escrito)
+    _, llamadas = await _analizar(monkeypatch, "SEGUROS DEL ESTADO", glosa, escrito)
     assert "NO HAY CONTRATO PACTADO, por lo que rige" in llamadas[0][0]
 
 

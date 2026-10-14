@@ -116,7 +116,12 @@ class TestLaCalculadoraDeTarifasTampocoAfirma:
         from app.services.glosa_ia_prompts import get_system_prompt
 
         sistema = get_system_prompt("TA", "NUEVA EPS", dt.date(2026, 3, 15))
-        assert "SOAT_pleno × factor_contractual" in sistema
+        # 14-10-2026 (batería b5dd0fd1, R-07): antes se fijaba «SOAT_pleno ×
+        # factor_contractual». Con un pacto vigente esa palabra deja NO LISTO el
+        # escrito (freno de la ficha), y la calculadora ya no la dice; lo que esta
+        # prueba cuida —que con contrato siga la cuenta con el factor— no cambia.
+        assert "valor SOAT del servicio × factor_contractual" in sistema
+        assert "SOAT pleno" not in sistema and "SOAT_pleno" not in sistema
 
     def test_sin_contrato_de_verdad_sigue_igual(self):
         from app.services.glosa_ia_prompts import get_system_prompt

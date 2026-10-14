@@ -844,6 +844,9 @@ def la_causal_toca_el_contrato(codigo: str, texto_glosa: str) -> bool:
     """
     codigo = str(codigo or "").strip().upper()
     prefijo = codigo[:2] if len(codigo) >= 2 else "FA"
+    # Como `build_user_prompt`: un prefijo que no es de causal cuenta como FA.
+    if prefijo not in _NOMBRE_TIPO:
+        prefijo = "FA"
     codigos = [
         re.sub(r"\s+", "", m.group(0))
         for m in _RE_CODIGO_DE_CAUSAL.finditer((texto_glosa or "").upper())
@@ -2822,12 +2825,18 @@ CALCULADORA TARIFARIA OBLIGATORIA:
 - NO afirmes que hay o que no hay contrato pactado, ni que el descuento de la EPS tiene o no tiene respaldo en un contrato: sin la fecha no se sabe.
 """
         elif factor < 1.0:
+            # 14-10-2026 (batería b5dd0fd1, R-07 de la revisión en contra): sin
+            # «SOAT pleno». Con un pacto vigente el freno de la ficha deja NO LISTO
+            # todo escrito que diga «SOAT PLENO», y esta calculadora le mandaba a
+            # la IA mostrar la «Fórmula SOAT pleno» en el argumento. Es la misma
+            # cuenta, dicha como en el CÁLCULO TARIFARIO OPCIONAL del user prompt.
+            # Sigue siendo texto estático: no rompe la caché.
             bloque_calculo = """
 CALCULADORA TARIFARIA OBLIGATORIA (USA EN EL ARGUMENTO):
 - Marco normativo       : Manual SOAT 2026 — Circular 047/2025 MinSalud (tarifas en UVB)
 - UVB 2026              : $12.110 (Res. MinHacienda 31/12/2025)
-- Fórmula SOAT pleno    : valor = Tarifa_UVB_del_CUPS × $12.110 → centena más próxima
-- Valor pactado         = SOAT_pleno × factor_contractual (usa el factor indicado en DATOS DEL CASO)
+- Valor SOAT del servicio (sin el descuento): Tarifa_UVB_del_CUPS × $12.110 → centena más próxima
+- Valor pactado         = valor SOAT del servicio × factor_contractual (usa el factor indicado en DATOS DEL CASO)
 - Diferencia adeudada   = Valor pactado - Valor reconocido por la EPS
 - DEBES mostrar este cálculo en el argumento si la EPS aplicó otro descuento.
 """
@@ -3967,7 +3976,11 @@ def build_user_prompt(
 
     # Capa 1: codigos completos
     codigos_completos = []
-    for m in re.finditer(r"\b(TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX)\s*\d{2,4}\b", texto_up):
+    # 14-10-2026 (batería b5dd0fd1, R-10): el mismo patrón que lee
+    # `la_causal_toca_el_contrato`, para que el BLOQUE 1 y quienes deciden fuera
+    # de él (los puntos de la EPS, el aviso de aseguradora, el recuadro) no se
+    # separen si alguien lo toca.
+    for m in _RE_CODIGO_DE_CAUSAL.finditer(texto_up):
         cstr = re.sub(r"\s+", "", m.group(0))
         if cstr not in codigos_completos:
             codigos_completos.append(cstr)
@@ -4911,15 +4924,22 @@ def build_user_prompt(
                 extraer_puntos_eps,
             )
 
-            _desc_es_el_pactado = es_el_descuento_del_contrato(
-                extraer_puntos_eps(texto_glosa or "").get("descuento_aplicado"), contrato
+            # 14-10-2026 (R-04 de la revisión en contra): con todo lo que cita la
+            # glosa, no solo lo primero, y la frase nombra lo que la glosa cita,
+            # no el porcentaje del contrato: con «TARIFA UVB CON DESCUENTO DEL 20%»
+            # decía «El -5% que cita la glosa es el del contrato».
+            _puntos_calc = extraer_puntos_eps(texto_glosa or "")
+            _desc_de_la_glosa = str(_puntos_calc.get("descuento_aplicado") or "")
+            _desc_es_el_pactado = bool(_desc_de_la_glosa) and es_el_descuento_del_contrato(
+                _puntos_calc.get("descuentos_citados") or _desc_de_la_glosa, contrato
             )
         except Exception:  # noqa: BLE001 — sin el analizador, la frase de siempre
             _desc_es_el_pactado = False
+            _desc_de_la_glosa = ""
         _cierre_calculo = (
             f"  ENTIDAD PAGADORA RECONOCIÓ $X; LA DIFERENCIA ES DE $Y.»\n"
-            f"  El -{descuento_pct}% que cita la glosa es el del contrato: no lo llames "
-            "descuento unilateral ni no pactado.\n"
+            f"  El «{_desc_de_la_glosa}» que cita la glosa es lo que pacta el contrato: no lo "
+            "llames descuento unilateral ni no pactado.\n"
             if _desc_es_el_pactado
             else "  ENTIDAD PAGADORA RECONOCIÓ $X, APLICANDO UN DESCUENTO UNILATERAL NO PACTADO DE $Y.»\n"
         )

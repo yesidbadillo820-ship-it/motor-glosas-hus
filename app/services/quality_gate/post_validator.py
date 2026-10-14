@@ -273,19 +273,32 @@ _PAT_CITA_SIN_VERBO = re.compile(
 )
 # Raíces del verbo (o su participio: «LO ESTABLECIDO POR…») y las preposiciones
 # que presentan una cita.
+#
+# 14-10-2026 (R-09 de la revisión en contra): también «DE CONFORMIDAD CON», «AL
+# TENOR DEL», «CON FUNDAMENTO EN», «EN ARMONÍA CON» y «EN ATENCIÓN AL», que
+# presentan la cita igual de bien y quedaban marcados. Este aviso no bloquea,
+# pero sí pesa: en el Quality Gate (el camino de las secciones adicionales de
+# una glosa con varios códigos) cada WARN le quita 10 puntos al escrito, y con
+# menos de 70 se vuelve a generar.
 _PRESENTA_LA_CITA = re.compile(
-    r"\b(?:SEG[ÚU]N|CONFORME|DE\s+ACUERDO|T[ÉE]RMINOS|A\s+LA\s+LUZ|TAL\s+COMO|COMO\s+LO"
+    r"\b(?:SEG[ÚU]N|CONFORME|CONFORMIDAD|DE\s+ACUERDO|T[ÉE]RMINOS|TENOR|FUNDAMENTO"
+    r"|ARMON|ATENCI|A\s+LA\s+LUZ|TAL\s+COMO|COMO\s+LO"
     r"|EN\s+VIRTUD|ESTABLEC|DISPON|DISPUEST|SE[ÑN]AL|PRESCRIB|INDIC|CONSAGR|REZA|DICE"
     r"|PRECEPT|ORDEN|DETERMIN|EXPRES|PREV[ÉEI]|DEFIN|MANDA|RECONOC|GARANTIZ)",
     re.IGNORECASE,
 )
+# La cita como sujeto de la oración que sigue: «EL ARTÍCULO 2 DE LA LEY 1751 DE
+# 2015, «…», ES CLARO EN…». Ahí el verbo viene detrás y la frase no está rota.
+_VERBO_DETRAS_DE_LA_CITA = re.compile(r"^\s*,?\s*(?:ES|SON|RESULTA|RESULTAN)\b", re.IGNORECASE)
 
 
 def check_cita_sin_verbo(texto: str) -> PostCheckResult:
     """Cita literal pegada a «ARTÍCULO N DE LA LEY X,» sin verbo que la presente."""
     for m in _PAT_CITA_SIN_VERBO.finditer(texto or ""):
-        if _PRESENTA_LA_CITA.search(m.group("antes")) or _PRESENTA_LA_CITA.search(
-            m.group("despues")
+        if (
+            _PRESENTA_LA_CITA.search(m.group("antes"))
+            or _PRESENTA_LA_CITA.search(m.group("despues"))
+            or _VERBO_DETRAS_DE_LA_CITA.match(m.group("despues"))
         ):
             continue
         muestra = re.sub(r"\s+", " ", m.group(0))[:120]
