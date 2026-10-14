@@ -55,6 +55,10 @@ decida (mandamiento 9 de `CLAUDE.md`).
    documentos de identidad ni identificadores de modelos de IA.
 7. Si una decisión contradice a `CLAUDE.md` o a un `docs/CONTEXTO_*.md`, se
    corrige allá en el mismo commit. Mientras tanto queda anotada en la sección 6.
+8. **Lo que deduce o propone Claude NO se anota como decisión del auditor.** Va
+   a la sección 7 (pendiente) hasta que él lo confirme, o se escribe «lo
+   propuso Claude» al lado. La fuente de una decisión es una frase suya, con
+   su fecha, nunca «lo que dicen los datos» (G-35).
 
 ---
 
@@ -80,6 +84,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
 12. Que falte el OBJECIONES de recepción «con todos los códigos completos» de
     DGH (CO-16, DGH-15).
 13. Que un trabajo «para ya» se vuelva horas (G-17, G-09).
+14. Que Claude anote como decisión de él una regla que se inventó, y que con
+    eso salga mal lo que se sube al portal. El 09-10 se anotó «contar con la
+    radicación de VCO» como si fuera de él. Con eso, el paquete COOSALUD se
+    contestó en VCO con RE9901, cuando según su hoja de Cartera todo era RE9502
+    (CO-04, G-35). «ESTO YA LO SABIAS, VEZ LO QUE PASA CUANDO TE DIGO GUARDA
+    ESTO EN TU MEMORIA» (13-10-2026).
 
 ### 1.1 Las cuatro decisiones del 09-10-2026
 
@@ -365,10 +375,17 @@ decida (mandamiento 9 de `CLAUDE.md`).
   - Subir al repositorio Excel o PDF con datos de pacientes.
   - Inventar datos, códigos, Oid, fechas, tarifas o artículos. Sin evidencia se
     dice «no existe evidencia suficiente».
+  - Inventar una regla y anotarla en este registro como si fuera del auditor.
+    Lo que deduce Claude se marca «lo propuso Claude», o va a la sección 7
+    hasta que él lo confirme. Cuando los datos contradicen lo que él dice, se
+    le avisa en una línea y manda lo que él dijo. El 13-10 pasó al revés: su
+    hoja de Cartera decía RE9502 y la regla inventada decía RE9901 (CO-04).
 
   → *Sin preguntar:* revisar lo que se guarda antes de cada commit. Si a un bot
   le faltan sus variables, indicar el `setx` sin escribir ningún valor.
-  *(vigente · `CLAUDE.md:149-151`, `:335` y `:352-354`)*
+  *(vigente · `CLAUDE.md:149-151`, `:335` y `:352-354`; 13-10-2026 · «ESTO YA
+  LO SABIAS… GUARDA ESTO EN TU MEMORIA»; 14-10-2026 · «DEJAR TODO ESTO EN LA
+  MEMORIA Y A LA PROXIMA QUE PIDA UN TRABAJO NO SE VUELVA A REPETIR ESTO»)*
 
 ### Ya no se hace (cambiado después)
 
@@ -392,7 +409,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
   repitió). Con un ZIP nuevo del portal se entrega de una vez lo que dice la
   sección 3.1 de `docs/CONTEXTO_COOSALUD.md`:
   1. organizar el ZIP (`organizar_cargue_masivo_coosalud.py`) y consolidar
-     (`consolidar_coosalud.py --fecha <día del cargue>`);
+     (`consolidar_coosalud.py --fecha <día del cargue> --glosas-y-devoluciones
+     "<hoja de Cartera del día>"`). Sin la hoja GLOSAS_Y_DEVOLUCIONES no se
+     entrega la planilla de VCO, porque la extemporaneidad sale de ella
+     (CO-04). Si no vino con el paquete, se pide en una línea al empezar, no
+     al final. Lo propuso Claude el 14-10, para cumplir su pedido: «A LA
+     PROXIMA QUE PIDA UN TRABAJO NO SE VUELVA A REPETIR ESTO»;
   2. los plazos (CO-03);
   3. la planilla de VCO (CO-06), con las listas para 4 ventanas, el piloto, la
      lista de SOPORTES y el Excel de CALIDAD;
@@ -448,7 +470,10 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
 - **CO-06 · Planilla única para VCO.**
   `RESPUESTAS GLOSAS COOSALUD <DD-MM-AAAA>.xlsx`, con todos los lotes juntos en
-  la hoja BASE (el tope de 300 es de DGH, no de VCO). → *Sin preguntar:*
+  la hoja BASE (el tope de 300 es de DGH, no de VCO). La extemporaneidad sale
+  de la hoja de Cartera (CO-04). Si el resumen LISTO del consolidado dice
+  «RESPUESTAS SIN LA HOJA DE CARTERA», no se entrega. Lo que ya quedó
+  RESPONDIDA en VCO no lo cambia el bot: se lo salta (P-58). → *Sin preguntar:*
   verificarla glosa por glosa contra los archivos del portal y con el lector del
   bot, y entregarla con el conteo. *(15-09-2026 · `docs/CONTEXTO_COOSALUD.md:45-51`;
   `BITACORA.md:8414-8416`)*

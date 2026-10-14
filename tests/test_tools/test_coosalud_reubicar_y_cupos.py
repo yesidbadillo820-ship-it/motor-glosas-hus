@@ -653,6 +653,45 @@ def test_de_punta_a_punta_revisar_resumen_y_verificacion(coo, tmp_path, caplog):
     assert "VERIFICADO OBJECIONES LOTE 01.xlsx: VERDE" in caplog.text
 
 
+@pytest.mark.parametrize(
+    "hoja,aviso",
+    [
+        (None, "RESPUESTAS SIN LA HOJA DE CARTERA"),
+        ([["HUS999999", "2025-03-26", 375]], "1 factura(s) del paquete no están en la hoja"),
+        ([["HUS0000358506", "2025-03-26", 375]], None),
+    ],
+)
+def test_el_resumen_grita_si_falta_la_hoja_de_cartera(coo, tmp_path, caplog, hoja, aviso):
+    # El 09-10 la planilla de VCO salió sin la hoja de Cartera y se contestó
+    # RE9901 lo que era RE9502 (CO-04). El LISTO lo dice al final, donde se lee.
+    carpeta, base = _armar_paquete(coo, tmp_path)
+    extra = []
+    if hoja is not None:
+        ruta = tmp_path / "GLOSAS_Y_DEVOLUCIONES_14_OCTUBRE.xlsx"
+        _xlsx(ruta, ["FACTURA", "FECHA RADICACION", "DIAS RADICACION VS RECEPCION"], hoja)
+        extra = ["--glosas-y-devoluciones", str(ruta)]
+
+    with caplog.at_level(logging.INFO):
+        rc = coo.main(
+            [
+                "--carpeta",
+                str(carpeta),
+                "--fecha",
+                "09/10/2026",
+                "--salida",
+                str(tmp_path / "SALIDA"),
+                *extra,
+            ]
+        )
+
+    assert rc == 0
+    listo = caplog.text.split("===== LISTO =====")[1]
+    if aviso:
+        assert aviso in listo
+    else:
+        assert "HOJA DE CARTERA" not in listo and "no están en la hoja" not in listo
+
+
 # ─── Revisión del 09-10 (casos T1 a T6 del revisor) ──────────────────────────
 
 
