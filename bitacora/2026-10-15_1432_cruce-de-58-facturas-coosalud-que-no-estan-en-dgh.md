@@ -19,10 +19,24 @@ armar todavía. Necesita el `ListadoConceptos.Oid`, y ese número lo pone DGH
 cuando recibe las OBJECIONES. Ninguna de las 58 está en la recepción de DGH
 (CO-26: los Oid nunca se inventan).
 
+**LOTE 03 entregado (15-10).** Yesid subió
+`BASE_DGH_FACTURAS_12_SIN_BASE_DGH.xlsx`: 11 de las 12, sacadas del export de
+DGH del 13-08-2026. Con eso se armó el `OBJECIONES COOSALUD 09-10-2026 LOTE
+03.xlsx`, con el consolidado solo para esas facturas:
+- 11 facturas, 490 renglones y $50.360.041. Cada factura cuadra al peso con el
+  glosado del CRUCE.
+- Fecha 15/10/2026.
+- 3 REUBICADOS de paracetamol para confirmar.
+- La HUS356346 quedó por fuera (52 servicios): no está en ninguna base.
+- El verificador dio VERDE, revisado contra la base, el modelo y los errores
+  del 09-10.
+
 #### PENDIENTE
 
-- Grupo 1: la base de DGH de las 12. Con ella sale el OBJECIONES LOTE 03, y
-  después del cargue, el export de SEGUIMIENTO y su MASIVO.
+- Grupo 1: que Yesid suba el LOTE 03 a DGH. Después, el export de SEGUIMIENTO
+  y la hoja GLOSAS_Y_DEVOLUCIONES que traiga estas facturas, para armar su
+  MASIVO.
+- La HUS356346: hay que bajarla de DGH por su número.
 - Grupo 2: que Yesid confirme en DGH el saldo de las 8.
 - Grupo 3: las 9 a mano en DGH.
 - Grupo 4: el ZIP de VCO de las 3.
