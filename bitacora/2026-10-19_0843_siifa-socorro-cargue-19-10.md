@@ -62,10 +62,21 @@ bot terminó con «2720 OK, 0 con error» (`reporte_socorro_19oct.csv`, en
 `D:\USUARIO CARTERA\Documents\SIIFA\SOCORRO`). Con el piloto suman las
 2.721 de la hoja RESPUESTAS.
 
+**Verificado en SIIFA el 19-10 a las 10:01** con `siifa_verificar_cargue.py`
+(OT-03): 2.721 registradas, 0 con diferencias, 0 sin respuesta y 0 que no
+aparecen. Quedaron 964 constancias en PDF en
+`D:\USUARIO CARTERA\Documents\SIIFA\SOCORRO\EVIDENCIAS_19OCT`. Se entregó
+el informe en Word, `CARGUE_SIIFA_SOCORRO_19OCT.docx`, con lo cargado, la
+verificación, el plazo y lo pendiente. Contando 15 días hábiles desde la
+formulación, 625 glosas por $16.025.319 se respondieron después del plazo.
+Contando desde el día en que la EPS las subió a SIIFA, todas quedaron a tiempo.
+
 #### PENDIENTE
-- **Confirmar en SIIFA lo cargado** con `siifa_verificar_cargue.py`, como dice
-  OT-03. Revisa 964 facturas, una consulta por cada una. Hay que saber también
-  con cuál de los dos archivos se cargó: la fecha de respuesta queda en SIIFA.
+- Confirmar con cuál de los dos archivos se cargó. Con los comandos que se
+  dieron fue `CARGAR_SOCORRO_19OCT.xlsx`, sin fecha, así que en SIIFA queda la
+  del 19-10. La verificación no compara fechas cuando el archivo va sin fecha:
+  la que quedó en SIIFA está en la columna FECHA_EN_SIIFA de
+  `verificacion_socorro_19oct.xlsx`.
 - **Cargar las 222 de fecha 09-11-2026** desde el 09-11.
 - **Las 8 devoluciones de Socorro** siguen sin respuesta de la clínica.
 - **DHMB1034921** (EPS SURA, $423.000): la glosa se formuló el 13-03 y la EPS
