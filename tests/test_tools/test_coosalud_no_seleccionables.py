@@ -416,3 +416,15 @@ def test_el_listo_dice_cuantas_van_a_mano_y_cuantas_quedan_fuera(coo):
         "de sus 18 facturas, 9 van A MANO en DGH y las otras 9 quedaron fuera (hoja NO_INCLUIDOS)"
     )
     assert coo._sin_cargue_txt(3, 3) == "sus 3 factura(s) van A MANO en DGH"
+
+
+def test_la_carpeta_sin_objeciones_no_se_confunde_con_una_ruta_mala(ver, tmp_path, capsys):
+    # Todo el lote fue a mano: el consolidado no dejó OBJECIONES en la carpeta.
+    carpeta = tmp_path / "CONSOLIDADOS"
+    (carpeta / "LOTE 04").mkdir(parents=True)
+
+    assert ver.main([str(carpeta)]) == 1
+
+    salida = capsys.readouterr().out
+    assert "no hay ningún OBJECIONES para subir" in salida
+    assert "no encontré" not in salida

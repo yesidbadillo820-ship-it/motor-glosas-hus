@@ -500,6 +500,14 @@ def main(argv: list[str] | None = None) -> int:
 
     rutas = _archivos(args.archivos)
     faltan = [str(r) for r in rutas if not r.is_file()]
+    if not rutas and all(Path(e).is_dir() for e in args.archivos):
+        # La carpeta existe pero no tiene OBJECIONES: el consolidado no lo
+        # escribe cuando todo el lote va a mano (--sacar-no-seleccionables).
+        print(
+            f"En {', '.join(args.archivos)} no hay ningún OBJECIONES para subir. Si el lote "
+            "fue todo a mano, mire la hoja A_MANO_EN_DGH del REVISAR."
+        )
+        return 1
     if not rutas or faltan:
         print(f"ERROR: no encontré los archivos: {', '.join(faltan) or args.archivos}")
         return 1
