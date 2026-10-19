@@ -347,7 +347,7 @@ Deja dos archivos: el de cargue (sólo lo que sube sin problemas) y
 | Qué mira | Por qué |
 |---|---|
 | Que el archivo sea de esa IPS | Cargarlo con las credenciales de otra no se deshace |
-| Lo ya respondido en SIIFA | Volver a cargarlo **pisa** la respuesta y su fecha |
+| Lo ya respondido en SIIFA | SIIFA no deja cambiar una respuesta enviada: volver a cargarla sale en ERROR («ya tiene un registro previo») |
 | Textos de más de 1.500 caracteres | SIIFA los rechaza; se recortan y quedan marcados |
 | Respuestas sin texto | Un código sin sustento no defiende nada |
 | Código contra tipo | RE99xx es de glosa, RE95/96/97xx de devolución |

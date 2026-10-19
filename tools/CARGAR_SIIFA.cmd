@@ -37,7 +37,7 @@ echo.
 :deps_pdf
 REM Para las constancias en PDF de la verificacion. Si no queda, el resto
 REM funciona igual: solo no salen los PDF.
-%PYEXE% -c "import reportlab" >nul 2>&1 && goto credenciales
+%PYEXE% -c "import reportlab" >nul 2>&1 && goto elegirips
 %PYEXE% -m pip install --quiet --user reportlab >nul 2>&1
 
 :elegirips

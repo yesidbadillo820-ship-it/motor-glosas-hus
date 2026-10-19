@@ -11,9 +11,11 @@ QUÉ REVISA, y por qué cada cosa:
   1. QUE EL ARCHIVO SEA DE ESA IPS. Se compara el NIT del emisor contra el de
      la IPS elegida. Cargar el archivo de una clínica con las credenciales de
      otra no se puede deshacer.
-  2. LO QUE YA ESTÁ RESPONDIDO EN SIIFA. Volver a cargarlo PISA la respuesta
-     que ya está registrada —y con ella su fecha, que es la que prueba que se
-     respondió a tiempo—. Se deja fuera salvo que se pida lo contrario.
+  2. LO QUE YA ESTÁ RESPONDIDO EN SIIFA. SIIFA no deja cambiar una respuesta
+     ya enviada: volver a cargarla sale en ERROR («ya tiene un registro
+     previo», como la glosa del piloto que se repitió en el cargue de Socorro
+     del 30-09) y ensucia el reporte. Se deja fuera salvo que se pida lo
+     contrario.
   3. OBSERVACIONES DE MÁS DE 1.500 CARACTERES. SIIFA las rechaza con un
      HTTP 500 que no dice la causa. Se recortan en el último punto y quedan
      marcadas para revisarlas.
@@ -143,7 +145,9 @@ def revisar(
 
         ya = _v(f, "tiene_respuesta").upper() == "SI"
         if ya and not incluir_ya_respondidas:
-            motivos.append("Ya está respondida en SIIFA: volver a cargarla pisaría esa respuesta")
+            motivos.append(
+                "Ya está respondida en SIIFA: no deja cambiarla y volver a cargarla sale en ERROR"
+            )
 
         recortada = len(obs) > LIMITE_OBSERVACION
         salida = {
@@ -274,7 +278,7 @@ def main() -> None:
     ap.add_argument(
         "--incluir-ya-respondidas",
         action="store_true",
-        help="Cargar también las que YA tienen respuesta en SIIFA (las PISA).",
+        help="Incluir también las que YA tienen respuesta en SIIFA (SIIFA las rechaza).",
     )
     perfiles.agregar_argumento(ap)
     args = ap.parse_args()
