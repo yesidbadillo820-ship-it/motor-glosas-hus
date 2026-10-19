@@ -2163,10 +2163,24 @@ aquí y pasa a su frente.
 
   Con `--errores` el bot no vuelve a usar los códigos que DGH no deja, y esa
   plata se completa en otros suministros con cupo (OT-06). Falta que Yesid lo
-  confirme, y se comprueba con el tercer cargue: si DGH contesta «El VALOR
-  OBJECION no puede ser mayor…» en el 14330, el 13881 o el 5160, la cuenta no
-  tiene la cirugía entera en ese código. *(19-10-2026 · `errorres_axa.xlsx` y
-  `errores_axaa.xlsx` · decide Yesid)*
+  confirme. El tercer cargue (19-10, `errores_axa_1.xlsx`, errores al grabar)
+  ya no rechazó ningún código, y ninguno de sus 54 topes es de un
+  procedimiento: el 5160 recibió un renglón de $1.513.500, más que el honorario
+  del cirujano ($980.500), así que la cuenta sí tiene la cirugía entera en el
+  código del procedimiento. *(19-10-2026 · `errorres_axa.xlsx`,
+  `errores_axaa.xlsx` y `errores_axa_1.xlsx` · decide Yesid)*
+- **P-82 · AXA: el valor de cada servicio para AXA (VR ENT).** El tercer cargue
+  devolvió 54 «El VALOR OBJECION no puede ser mayor al valor del servicio (X)»,
+  todos en medicamentos y materiales. DGH mide cada renglón contra lo que AXA
+  paga por ESE servicio, línea por línea, y no contra lo facturado. El export de
+  servicios facturados sólo trae lo facturado: suma $42.741.986 y la factura
+  vale $36.749.788 para AXA. 24 de los topes son $0, de servicios que no se le
+  cobran a AXA. El archivo de errores al grabar dice el tope, pero no el
+  renglón. *Mientras tanto:* se le pide a Yesid, de la factura en DGH, el
+  export de la pantalla de glosas (Tipo · Id RIPS · Servicio · Valor) o el PDF
+  de la factura a la entidad (FCRPFacturaEntidad, con VR ENT), y con eso cada
+  renglón se topa línea por línea (lo propuso Claude). *(19-10-2026 ·
+  `errores_axa_1.xlsx` · lo consigue Yesid)*
 
 - **P-14 · Largo máximo de CRDOBSERV.** No se sabe cuánto texto acepta DGH en
   esa columna. FAMILIAR dejó 887 caracteres, y el LOTE 02 de COOSALUD del 09-10
