@@ -2073,6 +2073,10 @@ app.include_router(health_router)
 from app.api.routers.analizar import router as analizar_router
 
 app.include_router(analizar_router)
+# P-80 (MP-09, 19-10-2026): preguntarle a los PDF desde la caja de «Analizar glosa».
+from app.api.routers.consulta_soportes import router as consulta_soportes_router
+
+app.include_router(consulta_soportes_router)
 from app.api.routers.firma import router as firma_router
 
 app.include_router(firma_router)

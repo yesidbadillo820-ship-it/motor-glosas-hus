@@ -2801,6 +2801,39 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
   .pa-caja-pie{gap:.3rem}
   .pa-menu,.pa-menu-modelo{left:0;right:0;min-width:0;max-width:none}
 }
+
+/* ── PREGUNTAS A LOS PDF (P-80, 19-10-2026) ─────────────────────────────
+   La tarjeta con lo que dicen los soportes: el archivo, la página, la fecha,
+   el médico y la cita comprobada en la página. Variables del motor y del
+   sistema de diseño (cambian con el tema). */
+.pa-pastilla.pa-pregunta{border-color:var(--sinac-blue-500)}
+.pa-resp-pdf{max-width:860px;margin:var(--sds-sp-3,12px) auto;padding:var(--sds-sp-4,16px);
+  background:var(--bg-card);border:1px solid var(--border2);border-radius:var(--sds-radius-lg,16px);
+  box-shadow:var(--sds-shadow-sm,0 1px 2px rgba(15,23,42,.06));color:var(--text)}
+.pa-resp-cab{display:flex;align-items:center;justify-content:space-between;gap:var(--sds-sp-2,8px);flex-wrap:wrap}
+.pa-resp-espera .pa-resp-cab{justify-content:flex-start}
+.pa-resp-titulo{font-weight:700;font-size:1rem}
+.pa-resp-cerrar{margin-left:auto;background:none;border:0;color:var(--text3);font-size:.8rem;cursor:pointer;text-decoration:underline}
+.pa-resp-pregunta{margin-top:var(--sds-sp-2,8px);font-size:.84rem;color:var(--text2);font-style:italic}
+.pa-resp-frase{margin:var(--sds-sp-3,12px) 0;font-size:.95rem;line-height:1.5}
+.pa-resp-lista{margin:var(--sds-sp-3,12px) 0 0;padding-left:1.2rem;display:flex;flex-direction:column;gap:var(--sds-sp-3,12px)}
+.pa-resp-item{padding:var(--sds-sp-3,12px);border:1px solid var(--border);border-radius:var(--sds-radius-md,10px);background:var(--bg-subtle)}
+.pa-resp-donde{font-size:.88rem;word-break:break-word}
+.pa-resp-origen{color:var(--text3);font-size:.78rem}
+.pa-resp-datos{display:grid;grid-template-columns:auto 1fr;gap:.2rem .7rem;margin:var(--sds-sp-2,8px) 0;font-size:.86rem}
+.pa-resp-datos dt{color:var(--text3);font-weight:600}
+.pa-resp-datos dd{margin:0;word-break:break-word}
+.pa-resp-datos i,.pa-resp-notas i{color:var(--text3)}
+.pa-resp-cita{margin:var(--sds-sp-2,8px) 0;padding:.4rem .75rem;border-left:3px solid var(--sds-blue-500,#1e88e5);
+  background:var(--bg-card);font-size:.86rem;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.pa-resp-notas{margin:var(--sds-sp-3,12px) 0 0;padding-left:1.1rem;font-size:.82rem;color:var(--text2)}
+.pa-resp-leidos,.pa-resp-pie,.pa-resp-admin,.pa-resp-vacio{margin-top:var(--sds-sp-3,12px);font-size:.78rem;color:var(--text3)}
+.pa-resp-acciones{display:flex;gap:var(--sds-sp-2,8px);flex-wrap:wrap}
+.pa-resp-giro{width:16px;height:16px;flex-shrink:0;border-radius:999px;border:2px solid var(--border2);
+  border-top-color:var(--sinac-blue-500);animation:pa-resp-giro .9s linear infinite}
+@keyframes pa-resp-giro{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pa-resp-giro{animation:none}}
+@media (max-width:760px){.pa-resp-pdf{margin:var(--sds-sp-2,8px) 0;padding:var(--sds-sp-3,12px)}}
 </style>
 <!-- SINAC Design System 2.0 — Plan de Transformación, Ola 3 -->
 <link rel="stylesheet" href="/static/sinac-ds.css">
@@ -3228,6 +3261,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                 <span>Subir soportes en PDF<small>Hasta 10, de 15 MB cada uno</small></span>
               </button>
+              <button type="button" role="menuitem" id="pa-menu-preguntar" onclick="paMenuCerrar(); paModoPregunta(true);">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h5"/><path d="M14 2v6h6"/><circle cx="16.5" cy="16.5" r="3"/><path d="M21 21l-2.4-2.4"/></svg>
+                <span>Preguntarle a los PDF<small>Dónde dice algo: el archivo, la página, la fecha y el médico</small></span>
+              </button>
               <button type="button" role="menuitem" onclick="paMenuCerrar(); fotoGlosaOCR();">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                 <span>Foto de la glosa<small>El motor transcribe el texto de la imagen</small></span>
@@ -3262,6 +3299,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
           <!-- Lo que el motor sabe de esta glosa: lo reconocido y lo que se
                escoge. Cada pastilla se cambia con un clic. -->
+          <!-- P-80: si la flecha le va a preguntar a los PDF, se dice aquí (y se vuelve a glosa con un clic). -->
+          <div class="pa-pastillas" id="pa-pregunta-pastilla" aria-live="polite"></div>
           <div class="pa-pastillas" id="pa-pastillas" aria-live="polite"></div>
           <div id="pa-preview-vivo">
             <div class="pa-prev-card" id="pa-prev-detec-card">
@@ -18375,6 +18414,7 @@ function paEnviar(){
     if(typeof toast === 'function') toast('Ya se está analizando', 'Espere a que termine el análisis en curso.', 'info');
     return;
   }
+  if(paDebePreguntar()) return paPreguntarALosSoportes();
   // Una glosa abierta desde Mis glosas se rehace con lo que está guardado
   // (POST /glosas/{id}/reanalizar solo recibe el tono): no se pregunta nada
   // que después no se vaya a usar.
@@ -18903,6 +18943,330 @@ function paVigilarResultado(){
 
 document.addEventListener('DOMContentLoaded', function(){
   try{ paPintarPastillas(); paVigilarResultado(); }catch(e){}
+});
+
+
+// ─── PREGUNTAS A LOS PDF (P-80, 19-10-2026) ───
+// Yesid: «debe el motor tambien permitir en ese mismo consultas, ejemplo le
+// subo un pdf y le pregunto en donde dice que se le realiza el procediendo y
+// debe decir la fecha el medico y todo» (MP-09).
+//
+// En la misma caja: si lo escrito es una pregunta (o el gestor escoge
+// «Preguntarle a los PDF» en el «+»), la flecha no analiza una glosa: le
+// pregunta a los PDF subidos y a los del servidor de radicación de la factura
+// (POST /consultas/soportes). El motor contesta con el archivo, la página, la
+// fecha, el médico y una cita copiada de la página, comprobada en Python.
+// No llama a /analizar/async ni guarda nada en Mis glosas.
+
+// activa: el gestor escogió el modo en el «+». apagada: dijo «es una glosa»
+// (vale hasta que vacíe la caja).
+var PA_PREGUNTA = { activa: false, apagada: false };
+var _paPlaceholderGlosa = null;
+
+// Los códigos de glosa, los mismos que reconoce el servidor
+// (`codigos_de_glosa`): «TA0201», «so3401» o «TA08 01». Con un código, el
+// texto es una glosa, aunque traiga signos de pregunta.
+var PA_RE_CODIGO_GLOSA = /\b(?:TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX|DE)\d{4}\b/i;
+var PA_RE_CODIGO_GLOSA_SEPARADO = /\b(?:TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX|DE)\d{2} \d{2}\b/;
+var PA_RE_PALABRA_PREGUNTA = new RegExp('^(?:' + [
+  'en donde', 'donde', 'en que', 'que', 'cual', 'cuales', 'cuando', 'quien', 'quienes',
+  'como', 'cuanto', 'cuantos', 'cuanta', 'cuantas', 'por que', 'hay', 'existe', 'existen',
+  'aparece', 'aparecen', 'busque', 'buscar', 'busca', 'buscame', 'muestreme', 'muestre',
+  'muestrame', 'digame', 'dime', 'indique', 'encuentre', 'ubique'
+].join('|') + ')(?![a-z0-9])');
+
+function _paSinTildes(t){
+  return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+// Puro: ¿lo escrito es una pregunta a los soportes y no una glosa? Sin código
+// de glosa, de menos de 500 caracteres, y que empiece por «¿», termine en «?»
+// o empiece por una palabra de pregunta («dónde», «qué», «muéstreme»…).
+function paEsPregunta(texto){
+  var t = String(texto || '').trim();
+  if(t.length < 5 || t.length >= 500) return false;
+  if(PA_RE_CODIGO_GLOSA.test(t) || PA_RE_CODIGO_GLOSA_SEPARADO.test(t)) return false;
+  if(t.charAt(0) === '¿' || t.charAt(t.length - 1) === '?') return true;
+  return PA_RE_PALABRA_PREGUNTA.test(_paSinTildes(t).replace(/^[\s¡"'«(]+/, ''));
+}
+
+// ¿La flecha le pregunta a los PDF? Con el modo del «+», siempre; si no,
+// cuando el texto parece pregunta y el gestor no dijo «es una glosa».
+function paDebePreguntar(texto, estado){
+  if(texto === undefined) texto = _paVal('f-glosa');
+  estado = estado || PA_PREGUNTA;
+  if(estado.activa) return true;
+  return !estado.apagada && paEsPregunta(texto);
+}
+
+var PA_IC_PREGUNTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h5"/><path d="M14 2v6h6"/><circle cx="16.5" cy="16.5" r="3"/><path d="M21 21l-2.4-2.4"/></svg>';
+
+// Puro: la pastilla que dice qué va a hacer la flecha. Siempre se vuelve a
+// glosa con un clic.
+function paPastillaPreguntaHTML(texto, estado){
+  estado = estado || PA_PREGUNTA;
+  if(estado.activa){
+    return _paPastilla('paModoPregunta(false)', PA_IC_PREGUNTA + '<span><b>Pregunta a los soportes</b> <i>· es una glosa</i></span>',
+      'pa-bien pa-pregunta', 'La flecha le pregunta a los PDF. Clic si lo que escribió es una glosa para responder.');
+  }
+  if(!estado.apagada && paEsPregunta(texto)){
+    return _paPastilla('paModoPregunta(false)', PA_IC_PREGUNTA + '<span>Esto parece una pregunta a los soportes <i>· es una glosa</i></span>',
+      'pa-pregunta', 'La flecha le va a preguntar a los PDF. Clic si es una glosa para responder.');
+  }
+  return '';
+}
+
+function paModoPregunta(on){
+  PA_PREGUNTA.activa = !!on;
+  PA_PREGUNTA.apagada = !on;
+  paAjustarCajaPregunta();
+  if(on){ var c = document.getElementById('f-glosa'); if(c) c.focus(); }
+}
+
+// La caja dice qué va a hacer la flecha: la pastilla, el texto de ayuda y el
+// nombre del botón.
+function paAjustarCajaPregunta(){
+  var texto = _paVal('f-glosa');
+  if(!texto) PA_PREGUNTA.apagada = false;
+  var pregunta = paDebePreguntar(texto);
+  var caja = document.getElementById('f-glosa');
+  if(caja){
+    if(_paPlaceholderGlosa === null) _paPlaceholderGlosa = caja.getAttribute('placeholder') || '';
+    caja.setAttribute('placeholder', PA_PREGUNTA.activa
+      ? 'Escriba su pregunta sobre los PDF. Por ejemplo: ¿en dónde dice que se le hizo el procedimiento, en qué fecha y qué médico lo hizo?'
+      : _paPlaceholderGlosa);
+  }
+  var boton = document.getElementById('btn-analizar');
+  if(boton){
+    boton.setAttribute('aria-label', pregunta ? 'Preguntarle a los PDF' : 'Analizar la glosa');
+    boton.setAttribute('title', pregunta ? 'Preguntarle a los PDF (Ctrl+Enter)' : 'Analizar la glosa (Ctrl+Enter)');
+  }
+  var cont = document.getElementById('pa-pregunta-pastilla');
+  if(cont){
+    var h = paPastillaPreguntaHTML(texto);
+    if(cont.getAttribute('data-html') !== h){ cont.innerHTML = h; cont.setAttribute('data-html', h); }
+  }
+}
+
+function _paE(v){ return escHtml(v === null || v === undefined ? '' : String(v)); }
+
+// «3, 4, 5, 9» → «3 a 5, 9».
+function _paRangos(nums){
+  var n = (nums || []).map(Number).filter(function(x){ return x > 0; }).sort(function(a, b){ return a - b; });
+  var out = [], i = 0;
+  while(i < n.length){
+    var j = i;
+    while(j + 1 < n.length && n[j + 1] === n[j] + 1) j++;
+    out.push(j - i >= 2 ? (n[i] + ' a ' + n[j]) : (j > i ? n[i] + ', ' + n[j] : String(n[i])));
+    i = j + 1;
+  }
+  return out.join(', ');
+}
+
+var PA_ORIGEN_SOPORTE = { subido: 'subido por usted', servidor: 'servidor de radicación' };
+
+// Puro: la tarjeta con la respuesta. TODO lo que viene del servidor va
+// escapado: la cita la copió la IA de un PDF, y un PDF puede traer marcado
+// HTML. `op.subidos` son los nombres de los PDF subidos, en el orden de
+// `window._paPreguntaArchivos` (para «Ver la página»).
+function paRespuestaSoportesHTML(d, op){
+  d = d || {}; op = op || {};
+  var subidos = op.subidos || [];
+  var hallazgos = Array.isArray(d.hallazgos) ? d.hallazgos : [];
+  var h = '<section class="pa-resp-pdf" aria-label="Lo que dicen los soportes">';
+  // «No aparece» solo si de verdad se leyó: si la IA no contestó, se dice eso.
+  var estado = d.estado || (d.encontrado ? 'encontrado' : 'sin_respuesta');
+  var sello = {
+    encontrado: '<span class="sds-estado es-probado">Comprobado en el texto del PDF</span>',
+    no_aparece: '<span class="sds-estado es-revisar">No aparece</span>'
+  }[estado] || '<span class="sds-estado es-contradicho">Sin respuesta</span>';
+  h += '<div class="pa-resp-cab"><span class="pa-resp-titulo">Lo que dicen los soportes</span>' + sello
+    + '<button type="button" class="pa-resp-cerrar" onclick="paCerrarRespuestaPdf()">Cerrar</button></div>';
+  if(op.pregunta) h += '<div class="pa-resp-pregunta">' + _paE(op.pregunta) + '</div>';
+  h += '<p class="pa-resp-frase">' + _paE(d.respuesta || 'No aparece en los documentos leídos.') + '</p>';
+  if(d.aviso) h += '<div class="pa-aviso pa-aviso-falta" role="alert">' + _paE(d.aviso) + '</div>';
+  if(hallazgos.length){
+    h += '<ol class="pa-resp-lista">';
+    hallazgos.forEach(function(x){
+      var pag = Number(x.pagina) || 0;
+      var i = x.origen === 'subido' ? subidos.indexOf(x.archivo) : -1;
+      h += '<li class="pa-resp-item">'
+        + '<div class="pa-resp-donde"><b>' + _paE(x.archivo) + '</b> · ' + _paE(x.ubicacion || ('pág. ' + pag + ' del archivo'))
+        + ' <span class="pa-resp-origen">(' + _paE(PA_ORIGEN_SOPORTE[x.origen] || x.origen || '') + ')</span></div>'
+        + '<dl class="pa-resp-datos">'
+        + '<dt>Fecha</dt><dd>' + (x.fecha ? _paE(x.fecha) : '<i>no aparece en esa página</i>') + '</dd>'
+        + '<dt>Médico</dt><dd>' + (x.medico ? _paE(x.medico) : '<i>no aparece en esa página</i>') + '</dd>'
+        + '</dl>'
+        + '<blockquote class="pa-resp-cita">«' + _paE(x.cita) + '»</blockquote>'
+        + (i >= 0 && pag > 0
+          ? '<button type="button" class="btn-sm ghost" onclick="paVerPaginaSubida(' + i + ',' + pag + ')">Ver la página ' + pag + '</button>'
+          : '')
+        + '</li>';
+    });
+    h += '</ol>';
+  }
+  var notas = [];
+  var nc = Number(d.no_comprobados) || 0;
+  if(nc > 0){
+    notas.push(nc + (nc === 1 ? ' hallazgo que dio la inteligencia artificial no se pudo' : ' hallazgos que dio la inteligencia artificial no se pudieron')
+      + ' comprobar en el texto de la página que nombró, y no se ' + (nc === 1 ? 'muestra' : 'muestran') + '.');
+  }
+  (d.paginas_sin_texto || []).forEach(function(p){
+    var lista = p.paginas || [];
+    notas.push('Sin texto (parece escaneado), no se pudo leer: <b>' + _paE(p.archivo) + '</b>, '
+      + (lista.length === 1 ? 'pág. ' : 'págs. ') + _paE(_paRangos(lista)) + '. Revísela' + (lista.length === 1 ? '' : 's') + ' a ojo.');
+  });
+  (d.soportes_omitidos || []).forEach(function(o){
+    notas.push('No se leyó <b>' + _paE(o.nombre_archivo) + '</b>: ' + _paE(o.motivo) + '.');
+  });
+  if(notas.length) h += '<ul class="pa-resp-notas">' + notas.map(function(t){ return '<li>' + t + '</li>'; }).join('') + '</ul>';
+  var docs = d.documentos || [];
+  if(docs.length){
+    h += '<div class="pa-resp-leidos">Se leyeron ' + docs.length + ' PDF: '
+      + docs.map(function(x){
+        var n = Number(x.paginas) || 0;
+        return _paE(x.archivo) + ' (' + n + (n === 1 ? ' pág., ' : ' págs., ') + _paE(PA_ORIGEN_SOPORTE[x.origen] || x.origen || '') + ')';
+      }).join(' · ')
+      + '. La inteligencia artificial vio ' + (Number(d.paginas_enviadas) || 0) + ' de esas páginas: las que nombran lo que preguntó y sus vecinas.</div>';
+  } else {
+    h += '<div class="pa-resp-vacio">No hubo ningún PDF para leer. Súbalo con «+» o escriba la factura para que el motor busque sus soportes en el servidor de radicación.</div>';
+  }
+  if(op.admin && d.modelo) h += '<div class="pa-resp-admin">Lo que ve el administrador: ' + _paE(d.modelo) + '</div>';
+  h += '<div class="pa-resp-pie">Esta consulta no se guarda en Mis glosas. Para responder una glosa, pegue su texto en la caja (o toque «es una glosa»).</div>';
+  return h + '</section>';
+}
+
+// Puro: la espera, el error y lo que falta para poder preguntar.
+function paPreguntaEsperaHTML(nPdf, factura){
+  var de = [];
+  if(nPdf) de.push(nPdf + (nPdf === 1 ? ' PDF subido' : ' PDF subidos'));
+  if(factura) de.push('los soportes de la factura <b>' + _paE(factura) + '</b> en el servidor de radicación');
+  return '<section class="pa-resp-pdf pa-resp-espera" role="status" aria-live="polite">'
+    + '<div class="pa-resp-cab"><span class="pa-resp-giro" aria-hidden="true"></span><span class="pa-resp-titulo">Leyendo los soportes página por página…</span></div>'
+    + '<p class="pa-resp-frase">' + (de.length ? 'Se leen ' + de.join(' y ') + '. ' : '') + 'Puede tardar hasta un minuto y medio.</p></section>';
+}
+
+function paPreguntaErrorHTML(motivo){
+  return '<div class="res-error" role="alert">'
+    + '<div class="res-error-titulo">⚠ No se pudo preguntarle a los soportes</div>'
+    + '<div class="res-error-motivo">' + _paE(motivo || 'El servidor no explicó el error.') + '</div>'
+    + '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="paPreguntarALosSoportes()">↻ Volver a intentar</button></div>'
+    + '<div class="res-error-nota">La pregunta y los PDF siguen ahí: puede corregirlos antes de volver a intentar.</div>'
+    + '</div>';
+}
+
+function paPreguntaSinFuentesHTML(){
+  return '<section class="pa-resp-pdf" role="status">'
+    + '<div class="pa-resp-cab"><span class="pa-resp-titulo">¿En qué PDF busco?</span>'
+    + '<button type="button" class="pa-resp-cerrar" onclick="paCerrarRespuestaPdf()">Cerrar</button></div>'
+    + '<p class="pa-resp-frase">Para preguntarle a los soportes, súbalos con «+» → «Subir soportes en PDF», o escriba el número de la factura (por ejemplo HUS0000541440) para que el motor busque sus soportes en el servidor de radicación.</p>'
+    + '<div class="pa-resp-acciones">'
+    + '<button type="button" class="btn-sm btn-primary" onclick="document.getElementById(\'f-pdf\').click()">Subir soportes en PDF</button>'
+    + '<button type="button" class="btn-sm ghost" onclick="paEditar(\'factura\')">Escribir la factura</button>'
+    + '</div></section>';
+}
+
+// Puro: el motivo del error, en palabras del gestor.
+function paPreguntaMotivo(estado, detalle){
+  if(estado === 401) return 'Su sesión venció. Vuelva a entrar al motor y pregunte otra vez.';
+  if(estado === 403) return 'Su usuario no puede consultar soportes: hace falta el rol de auditor o uno superior.';
+  if(estado === 429) return 'Se hicieron muchas preguntas seguidas. Espere un minuto y vuelva a intentar.';
+  if(estado === 413) return 'Los PDF pesan demasiado para mandarlos juntos. Pregunte con menos archivos.';
+  if(estado === 502 || estado === 504 || estado === 524) return 'El motor tardó demasiado en contestar. Vuelva a intentar; si sigue igual, pregunte con un solo PDF.';
+  if(typeof detalle === 'string' && detalle) return detalle;
+  return 'El motor no pudo contestar (error ' + estado + '). Vuelva a intentar en un momento.';
+}
+
+// La respuesta va ARRIBA del resultado, sin borrar el dictamen que haya
+// debajo (puede tener cambios sin guardar).
+function _paPintarRespuestaPdf(html){
+  var area = document.getElementById('result-area');
+  if(!area) return;
+  paCerrarRespuestaPdf();
+  var caja = document.createElement('div');
+  caja.id = 'pa-resp-pdf-caja';
+  caja.innerHTML = html;
+  area.insertBefore(caja, area.firstChild);
+  try{ caja.scrollIntoView({block:'start', behavior:'smooth'}); }catch(e){}
+}
+
+function paCerrarRespuestaPdf(){
+  var viejo = document.getElementById('pa-resp-pdf-caja');
+  if(viejo && viejo.parentNode) viejo.parentNode.removeChild(viejo);
+}
+
+// «Ver la página»: abre el PDF subido en esa página, en otra pestaña.
+function paVerPaginaSubida(i, pagina){
+  var f = (window._paPreguntaArchivos || [])[i];
+  if(!f || typeof URL === 'undefined' || !URL.createObjectURL){
+    if(typeof toast === 'function') toast('No se pudo abrir el PDF', 'Vuelva a subirlo y pregunte otra vez.', 'warning');
+    return;
+  }
+  var base = URL.createObjectURL(f);
+  var w = window.open(base + '#page=' + (Number(pagina) || 1), '_blank');
+  if(!w && typeof toast === 'function') toast('No se abrió la página', 'El navegador bloqueó la pestaña nueva: permita las ventanas emergentes de este sitio.', 'warning');
+  setTimeout(function(){ try{ URL.revokeObjectURL(base); }catch(e){} }, 300000);
+}
+
+async function paPreguntarALosSoportes(){
+  var pregunta = _paVal('f-glosa');
+  var caja = document.getElementById('f-glosa');
+  if(pregunta.length < 5 || pregunta.length > 1000){
+    if(typeof toast === 'function') toast(pregunta.length < 5 ? 'Escriba la pregunta' : 'La pregunta es muy larga',
+      pregunta.length < 5 ? 'Por ejemplo: ¿en dónde dice que se le hizo el procedimiento, en qué fecha y qué médico?' : 'Escríbala en menos de 1.000 caracteres.', 'info');
+    if(caja) caja.focus();
+    return;
+  }
+  var input = document.getElementById('f-pdf');
+  var archivos = (input && input.files) ? Array.prototype.slice.call(input.files) : [];
+  if(archivos.length > 10){
+    _paPintarRespuestaPdf(paPreguntaErrorHTML('Se pueden mandar hasta 10 PDF por pregunta y hay ' + archivos.length + '. Quite los que no necesite.'));
+    return;
+  }
+  var factura = _paVal('f-factura') || paFacturaDelTexto(pregunta);
+  if(!archivos.length && !factura){
+    _paPintarRespuestaPdf(paPreguntaSinFuentesHTML());
+    return;
+  }
+  var fd = new FormData();
+  fd.append('pregunta', pregunta);
+  if(factura) fd.append('factura', factura);
+  archivos.forEach(function(f){ fd.append('archivos', f, f.name); });
+  window._paPreguntaArchivos = archivos;
+  var boton = document.getElementById('btn-analizar');
+  if(boton){ boton.disabled = true; boton.classList.add('loading'); }
+  _paPintarRespuestaPdf(paPreguntaEsperaHTML(archivos.length, factura));
+  try{
+    var r = await fetch('/consultas/soportes', {method:'POST', headers: authH(), body: fd});
+    var d = null;
+    try{ d = await r.json(); }catch(e){ d = null; }
+    if(!r.ok){
+      _paPintarRespuestaPdf(paPreguntaErrorHTML(paPreguntaMotivo(r.status, d && d.detail)));
+      return;
+    }
+    var admin = String(window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN';
+    _paPintarRespuestaPdf(paRespuestaSoportesHTML(d || {}, {
+      subidos: archivos.map(function(f){ return f.name; }), admin: admin, pregunta: pregunta
+    }));
+  }catch(e){
+    _paPintarRespuestaPdf(paPreguntaErrorHTML('No se pudo conectar con el motor. Revise la conexión; si el motor se estaba actualizando, en un minuto vuelve a contestar.'));
+  }finally{
+    if(boton){ boton.disabled = false; boton.classList.remove('loading'); }
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+  try{
+    var caja = document.getElementById('f-glosa');
+    if(caja) caja.addEventListener('input', paAjustarCajaPregunta);
+    // El texto que llega por código (un concepto, «Nueva glosa») no dispara
+    // «input», pero sí repinta las pastillas: con eso se repinta también esta.
+    var pastillas = document.getElementById('pa-pastillas');
+    if(pastillas && typeof MutationObserver !== 'undefined'){
+      new MutationObserver(function(){ paAjustarCajaPregunta(); }).observe(pastillas, {childList:true});
+    }
+    paAjustarCajaPregunta();
+  }catch(e){}
 });
 
 
