@@ -1399,6 +1399,24 @@ def _soportes_de(factura: str) -> dict:
     return leer_soportes(factura).model_dump(mode="json")
 
 
+def _respuesta_enviada(factura: str, con_archivos: bool = True) -> dict:
+    """Los soportes de la respuesta de glosa que ya se envió (MC-16). Nunca
+    lanza: si algo falla, se dice que no se pudo mirar."""
+    from app.services import respuestas_glosa_enviadas as enviadas
+
+    try:
+        return enviadas.de_la_factura(factura, con_archivos=con_archivos)
+    except Exception as e:  # noqa: BLE001 — una ayuda, nunca un bloqueo de la mesa
+        logger.warning(f"[MESA] respuestas enviadas de {factura}: {type(e).__name__}: {e}")
+        return {
+            "estado": enviadas.SIN_CARPETA,
+            "cuantos": 0,
+            "archivos": [],
+            "consecutivos": [],
+            "detalle": "No se pudo consultar la carpeta de las respuestas enviadas.",
+        }
+
+
 def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
     """Todo lo que el auditor necesita ver de un renglón sin salir de la mesa.
 
@@ -1427,6 +1445,9 @@ def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
         "descripcion": sin_retornos_de_excel(linea.descripcion or ""),
         "glosa_id": linea.glosa_id,
         "soportes": _soportes_de(linea.factura or ""),
+        # Lo que ya se le envió a la entidad en la respuesta de glosa
+        # (19-10-2026, MC-16): RESPUESTA GLOSAS (GI-GR-DEV).
+        "respuesta_glosa": _respuesta_enviada(linea.factura or ""),
         "glosa": None,
         "comentarios": [],
     }
@@ -1496,7 +1517,18 @@ def soportes_de_la_mesa(db: Any, mesa_id: int) -> dict:
     doce veces para la misma respuesta.
     """
     facturas = {x.factura for x in lineas_de(db, mesa_id) if x.factura}
-    return {f: _soportes_de(f) for f in sorted(facturas)}
+    salida = {}
+    for f in sorted(facturas):
+        salida[f] = _soportes_de(f)
+        # Solo la cuenta: la lista va en el detalle del renglón (MC-16).
+        enviada = _respuesta_enviada(f, con_archivos=False)
+        salida[f]["respuesta_glosa"] = {
+            "estado": enviada["estado"],
+            "cuantos": enviada["cuantos"],
+            "consecutivos": enviada["consecutivos"],
+            "detalle": enviada["detalle"],
+        }
+    return salida
 
 
 # ═══════════════════════════════════════════════════════════════════════

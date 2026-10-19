@@ -1303,6 +1303,66 @@ def mesa_soportes(
     return svc_mesa.soportes_de_la_mesa(db, mesa_id)
 
 
+@router.get("/mesa/{mesa_id}/respuesta-glosa/archivo")
+def mesa_archivo_de_la_respuesta(
+    mesa_id: int,
+    factura: str = Query(..., min_length=3, max_length=60),
+    archivo: int = Query(..., ge=0),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Abre un archivo de la respuesta de glosa que ya se envió (19-10-2026,
+    MC-16), en el mismo visor de los soportes.
+
+    La ruta del disco nunca viene de la pantalla: se recibe la factura y el
+    número del archivo, y solo se sirve si la factura está en esta mesa, el
+    archivo es de esa factura y está dentro de RESPUESTA GLOSAS (GI-GR-DEV).
+    Abrirlo queda en la auditoría, como un soporte de radicación.
+    """
+    from pathlib import Path
+
+    from fastapi.responses import FileResponse
+
+    from app.services import mesa_conciliacion as svc_mesa
+    from app.services import respuestas_glosa_enviadas as enviadas
+
+    _mesa_o_404(db, mesa_id)
+    if not any((x.factura or "") == factura for x in svc_mesa.lineas_de(db, mesa_id)):
+        raise HTTPException(404, "Esa factura no está en esta mesa.")
+    ruta = enviadas.ruta_del_archivo(factura, archivo)
+    if ruta is None:
+        raise HTTPException(
+            404,
+            "Ese archivo no está entre lo enviado de esa factura, o ya no está en la carpeta.",
+        )
+    try:
+        AuditRepository(db).registrar(
+            usuario_email=current_user.email,
+            usuario_rol=getattr(current_user, "rol", "") or "",
+            accion="VER_RESPUESTA_GLOSA_ENVIADA",
+            tabla="respuestas_glosa_share",
+            detalle=f"mesa={mesa_id} factura={factura[:50]} archivo={Path(ruta).name[:120]}",
+        )
+    except Exception:
+        pass  # nunca tumbar la respuesta por fallo de auditoría
+    media = {
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".xml": "application/xml",
+        ".json": "application/json",
+        ".txt": "text/plain; charset=utf-8",
+    }.get(Path(ruta).suffix.lower(), "application/octet-stream")
+    return FileResponse(
+        ruta,
+        media_type=media,
+        filename=Path(ruta).name,
+        content_disposition_type="inline",
+        headers={"Cache-Control": "private, max-age=300"},
+    )
+
+
 class SugerenciaOut(BaseModel):
     """Lo que el motor sugiere para un renglón. Sugiere, no decide."""
 

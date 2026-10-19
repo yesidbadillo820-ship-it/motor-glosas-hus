@@ -1508,7 +1508,9 @@ class TestElVisorDeSoportes:
 
     def test_cada_soporte_tiene_su_boton_ver(self):
         lista = self.HTML[self.HTML.index("function mesaPintarSoportes") :][:3000]
-        assert "mesaVisorAbrir(' + i + ')" in lista and "👁 Ver" in lista
+        # 19-10-2026: el visor tiene dos listas (radicación y lo enviado en la
+        # respuesta de glosa, MC-16); cada botón abre la suya.
+        assert "mesaVisorAbrirLista(\\'rad\\', ' + i + ')" in lista and "👁 Ver" in lista
         assert "mesaPintarSoportes(d.soportes, d.factura)" in self.HTML
 
     def test_usa_la_ruta_que_solo_sirve_lo_que_el_indice_conoce(self):
