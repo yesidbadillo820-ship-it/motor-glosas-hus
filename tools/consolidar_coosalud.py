@@ -1013,6 +1013,29 @@ def leer_hoja_control(ruta: Path) -> dict[str, tuple[object, int | None]]:
     return out
 
 
+def resumen_hoja_control(nombre: str, control: dict[str, tuple[object, int | None]]) -> list[str]:
+    """Lo que se le dice al auditor de la hoja de Cartera (CO-04), igual en los
+    dos bots. Las facturas sin días ni FECHA RECEPCION van aparte: contarlas en
+    «N pasan de 20 días» decía «0» de las 11 del LOTE 03 de COOSALUD, que salían
+    RE9502 contadas hasta cada glosa (19-10-2026)."""
+    n_sin = sum(1 for _, d in control.values() if d is None)
+    n_ext = sum(1 for _, d in control.values() if d is not None and d > DIAS_HABILES_EPS)
+    linea = f"Hoja de Cartera {nombre}: {len(control)} facturas"
+    if n_sin < len(control):
+        de_cuantas = f" de las {len(control) - n_sin} con días" if n_sin else ""
+        linea += (
+            f"; {n_ext}{de_cuantas} pasan de {DIAS_HABILES_EPS} días hábiles de la radicación "
+            "a la recepción (esa cuenta manda en la extemporaneidad)"
+        )
+    lineas = [linea + "."]
+    if n_sin:
+        lineas.append(
+            f"{n_sin} sin días ni FECHA RECEPCION en esa hoja: se cuenta desde esa radicación "
+            "hasta la fecha de cada glosa del portal."
+        )
+    return lineas
+
+
 def generar_respuestas_glosas(
     h_glosas: list[str],
     f_glosas: list[list],
@@ -2618,14 +2641,8 @@ def main(argv: list[str] | None = None) -> int:
         if not control:
             logger.error("ERROR: %s no trae FACTURA y FECHA RADICACION.", p_ctl.name)
             return 1
-        logger.info(
-            "Hoja de Cartera %s: %d facturas, %d pasan de %d días hábiles de la radicación a "
-            "la recepción (esa cuenta manda en la extemporaneidad).",
-            p_ctl.name,
-            len(control),
-            sum(1 for _, d in control.values() if d is not None and d > DIAS_HABILES_EPS),
-            DIAS_HABILES_EPS,
-        )
+        for linea in resumen_hoja_control(p_ctl.name, control):
+            logger.info(linea)
     else:
         logger.warning(
             "OJO: sin --glosas-y-devoluciones la extemporaneidad se cuenta con la radicación "

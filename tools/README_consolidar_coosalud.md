@@ -89,6 +89,23 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
      facturas viejas o devueltas es la del cargue en VCO, y así el paquete
      del 09-10 quedó en VCO con RE9901 cuando era RE9502. Lo que sigue es lo
      que se hace con una factura que no está en la hoja.
+   - **Factura que no está en la hoja del día:** se le pide la hoja al
+     auditor en una línea (CO-04). Con el LOTE 03 (19-10-2026) él mandó sacar
+     la radicación de la BD de Cartera (`BD GLOSAS Y RADICACION A SEPT
+     2026.xlsx`). Lo demás lo propuso Claude y está pendiente de que él lo
+     confirme (P-82):
+     - **El renglón:** sirve el de la hoja BD RADICACION cuya columna FACTURA
+       es esa factura y cuyo NIT es 900226715. Uno donde el número solo sale
+       en «Valor Factura» es de otra factura.
+     - **La hoja que se arma:** FACTURA, FECHA RADICACION y FECHA RECEPCION.
+       Esta última es la que traen en la hoja de Cartera las demás facturas
+       de esa misma recepción; en el LOTE 03 fue el 09-10-2026, que es
+       también la FechaDocumento de DGH.
+     - **Los días:** con la FECHA RECEPCION, el bot cuenta hasta ahí con su
+       calendario, que en facturas de 2025 da 1 o 2 días más que la hoja de
+       Cartera. Si la hoja no trae ni días ni FECHA RECEPCION, cuenta hasta
+       cada glosa, y el resumen lo dice («N sin días ni FECHA RECEPCION en esa
+       hoja»).
    - **Sin la hoja, la fecha que cuenta es la de cada glosa, no la `--fecha`**
      (el consolidado avisa que falta la hoja). Por eso:
      - si el archivo **no trae** la columna `fecha_glosa`, se cuenta hasta la

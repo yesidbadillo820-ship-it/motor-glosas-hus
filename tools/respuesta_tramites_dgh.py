@@ -108,10 +108,10 @@ try:
         buscar_archivos,
         consolidar_facturas,
         consolidar_glosas,
-        DIAS_HABILES_EPS,
         fmt_valor,
         generar_respuestas_glosas,
         leer_hoja_control,
+        resumen_hoja_control,
         norm_codigo,
         norm_factura,
         norm_header,
@@ -790,22 +790,8 @@ def main(argv: list[str] | None = None) -> int:
                 f for f, (v, _) in control.items() if f in radicacion and radicacion[f] != v
             )
             radicacion.update({f: v for f, (v, _) in control.items()})
-            n_ext = sum(1 for _, d in control.values() if d is not None and d > DIAS_HABILES_EPS)
-            n_sin_dias = sum(1 for _, d in control.values() if d is None)
-            linea = f"  {p_ctl.name}: {len(control)} facturas"
-            if n_sin_dias < len(control):
-                linea += (
-                    f"; {n_ext} pasan de {DIAS_HABILES_EPS} días hábiles (radicación vs "
-                    "recepción). Esta cuenta manda"
-                )
-            print(linea + ".")
-            if n_sin_dias:
-                # 19-10-2026: con una hoja de solo FACTURA y FECHA RADICACION decía
-                # «0 pasan de 20 días» y las 11 facturas salieron RE9502.
-                print(
-                    f"  {n_sin_dias} sin días ni FECHA RECEPCION en esa hoja: se cuenta desde "
-                    "esa radicación hasta la fecha de cada glosa del portal."
-                )
+            for linea in resumen_hoja_control(p_ctl.name, control):
+                print(f"  {linea}")
             if distintas:
                 print(
                     f"  OJO: {len(distintas)} facturas tienen en esa hoja otra radicación que "

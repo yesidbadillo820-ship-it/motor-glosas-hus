@@ -450,6 +450,42 @@ def test_hoja_de_solo_radicacion_cuenta_hasta_cada_glosa_y_lo_dice(tmp_path, cap
     assert fila["OBSERVACION"] == coo.obs_extemporanea(dias, rad)
 
 
+def test_el_resumen_de_la_hoja_separa_las_que_no_traen_dias():
+    rad = datetime(2025, 4, 23).date()
+    assert coo.resumen_hoja_control("H.xlsx", {"HUS1": (rad, None), "HUS2": (rad, None)}) == [
+        "Hoja de Cartera H.xlsx: 2 facturas.",
+        "2 sin días ni FECHA RECEPCION en esa hoja: se cuenta desde esa radicación hasta "
+        "la fecha de cada glosa del portal.",
+    ]
+    mezcla = coo.resumen_hoja_control("H.xlsx", {"HUS1": (rad, 358), "HUS2": (rad, None)})
+    assert mezcla[0].startswith("Hoja de Cartera H.xlsx: 2 facturas; 1 de las 1 con días pasan")
+    assert mezcla[1].startswith("1 sin días")
+    (todas,) = coo.resumen_hoja_control("H.xlsx", {"HUS1": (rad, 358), "HUS2": (rad, 12)})
+    assert "; 1 pasan de 20 días hábiles" in todas
+
+
+def test_el_consolidado_de_vco_tampoco_dice_cero_con_hoja_de_solo_radicacion(tmp_path, caplog):
+    # El mismo aviso estaba en el bot hermano, el que arma la planilla de VCO
+    # y el OBJECIONES (revisión en contra del PR #979, 19-10-2026).
+    hoja = _xlsx(
+        tmp_path / "RADICACION HOSPITAL.xlsx",
+        ["FACTURA", "FECHA RADICACION"],
+        [["HUS0000000113", datetime(2025, 4, 23)], ["HUS0000000114", datetime(2025, 4, 23)]],
+        hoja="INICIAL",
+    )
+    vacia = tmp_path / "CARGUE MASIVO COOSALUD"
+    vacia.mkdir()
+    caplog.set_level("INFO", logger="consolidar_coosalud")
+
+    coo.main(
+        ["--carpeta", str(vacia), "--fecha", "13/10/2026", "--glosas-y-devoluciones", str(hoja)]
+    )
+
+    assert "0 pasan de" not in caplog.text
+    assert "Hoja de Cartera RADICACION HOSPITAL.xlsx: 2 facturas." in caplog.text
+    assert "2 sin días ni FECHA RECEPCION" in caplog.text
+
+
 def test_hoja_que_no_existe_o_no_sirve_se_rechaza(tmp_path):
     carpeta, export = _paquete(tmp_path, {}), _export(tmp_path, [])
     assert (

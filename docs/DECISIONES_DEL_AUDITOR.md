@@ -475,12 +475,25 @@ decida (mandamiento 9 de `CLAUDE.md`).
     estaban en la hoja del 13-10, Yesid mandó sacar la radicación de la BD de
     Cartera: «REVISAR ACA EN ESTE ARCHIVO QUE FECHA LLEVAN "Z:\SERVIDOR
     GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR CARPETA)\BD GLOSAS Y RADICACION A
-    SEPT 2026.xlsx"». Se usó la hoja BD RADICACION, en el renglón de la factura
-    con NIT 900226715.
-    - Lo propuso Claude: esa BD no trae la recepción de la glosa, así que los
-      días se cuentan hasta la fecha de cada glosa en VCO;
-    - lo propuso Claude: hacer lo mismo con cualquier otra factura que falte
-      en la hoja, antes de pedirle otra.
+    SEPT 2026.xlsx"».
+    Él no nombró la hoja, el renglón ni la fecha de recepción. Esto lo
+    propuso Claude, y Yesid no lo ha confirmado:
+    - **El renglón que sirve.** En la hoja BD RADICACION, sirve el renglón
+      cuya columna FACTURA es esa factura y cuyo NIT es 900226715. Si el
+      número solo sale en «Valor Factura», el renglón es de otra factura: así
+      apareció uno de 2021, de COOSALUD, para la HUS520200.
+    - **Los días.** Se cuentan contra la recepción, como en el título de esta
+      regla. Para las 11 se tomó la del paquete: el 09-10-2026 es la FECHA
+      RECEPCION de las otras 379 en la hoja del 13-10 y la FechaDocumento de
+      DGH de estas 11. La cuenta la hace el bot, y en las facturas de 2025
+      suele dar 1 o 2 días más que la hoja de Cartera.
+    - **Hacer lo mismo con otra factura** que falte en la hoja. Mientras él no
+      lo confirme (P-82), vale lo de arriba: la hoja se pide en una línea, y
+      la BD se ofrece como en el LOTE 03.
+    - **Ya no:** el primer MASIVO del 19-10 contó hasta la fecha de cada glosa
+      en VCO, «porque la BD no trae la recepción». Eso lo propuso Claude, y la
+      revisión en contra lo corrigió el mismo día, porque la recepción del
+      paquete sí se conoce.
 
     *(19-10-2026 · chat; `bitacora/2026-10-19_1515_masivo-lote-03-…`)*
 - **CO-05 · Archivos con varias entidades.** COOSALUD (VCO, vco.ctamedicas.com) y
@@ -2108,13 +2121,31 @@ aquí y pasa a su frente.
   UNA RESPUESTA QUE NO DEBIO SUBIRSE EN VCO» · decide Yesid)*
 
   El 19-10 apareció en la BD de Cartera la radicación del hospital de las 11
-  del LOTE 03 (CO-04). Todas pasan de 20 días hábiles: van de 329 a 354.
-  - En DGH, el MASIVO del 19-10 va todo con RE9502.
-  - En VCO, 3 van con RE9502: la HUS366393, la HUS366738 y la HUS366960.
-  - Las otras 8 quedaron con RE9901 en VCO, y eso sigue pendiente.
+  del LOTE 03 (CO-04). Contadas hasta la recepción del 09-10, todas pasan de
+  20 días hábiles: van de 344 a 359.
+  - En DGH, el MASIVO del 19-10 va todo con RE9502 y con esa radicación.
+  - En VCO, la planilla del 14-10 tiene 3 con RE9502: la HUS366393, la
+    HUS366738 y la HUS366960. Pero el texto no es el mismo: ahí la
+    «radicación» es la fecha de la factura (07 y 08-04-2025, con 368 y 367
+    días), porque entonces no se tenía la del hospital. La de la BD es el 23,
+    el 26 y el 30-04-2025, con 358, 356 y 353 días.
+  - Las otras 8 quedaron con RE9901 en VCO.
+
+  Si VCO deja corregir, las 11 se rehacen con la radicación de la BD.
 
   La duodécima, HUS356346, no entra: está anulada (P-74).
   *(`bitacora/2026-10-19_1515_masivo-lote-03-…`)*
+- **P-82 · Factura que no está en la hoja de Cartera: ¿qué recepción?** Con
+  las 11 del LOTE 03, Claude tomó como recepción la del paquete (09-10-2026),
+  y como radicación el renglón de la BD cuya columna FACTURA es la factura
+  (CO-04). Falta que Yesid diga:
+  - si es así;
+  - si para otra factura que falte en la hoja se hace lo mismo, sin
+    pedirle la hoja.
+
+  *Mientras tanto:* el MASIVO del LOTE 03 va con el 09-10. Para otra factura
+  se le pide la hoja en una línea (CO-04). *(19-10-2026 · revisión en contra
+  del MASIVO v2; `bitacora/2026-10-19_1515_masivo-lote-03-…` · decide Yesid)*
 
 ### OBJECIONES para DGH
 
