@@ -117,6 +117,19 @@ tope de 2.000 caracteres. Contra el SIMED real todavía no se han corrido.
 - **Las notas:** Yesid no había corrido el comando que las trae, así que la
   carpeta `NOTAS` no existía y el robot de notas paró sin tocar nada.
 
+**Segunda vuelta (09:58 a 10:01).**
+- Con el Excel «según SIMED», la HUS561308 y la HUS566084 quedaron OK, con
+  pantallazo.
+  - Los dos supuestos eran ciertos: la #2 de la 561308 es de $49.581 y la
+    #7 de la 566084 es de $89.179.
+- La HUS560553, con `--rehacer`: OK, con pantallazo.
+- **Van 27 de las 30 facturas enviadas.** 26 tienen pantallazo del robot; la
+  560227 ya estaba enviada y su pantallazo se toma a mano.
+- **Faltan las 3 que aceptan valor.** Las tres esperan algo de Yesid y su
+  nota:
+  - HUS560489: cómo se contesta la objeción única del SIMED.
+  - HUS561225 y HUS561333: el texto de la objeción sin respuesta en el DGH.
+
 #### PENDIENTE
 
 - **El código y el texto de la SO0401 de la HUS561225 y de la TA0101 de la
@@ -124,8 +137,6 @@ tope de 2.000 caracteres. Contra el SIMED real todavía no se han corrido.
 - **Las 3 notas del share:** la salida del comando que las busca.
 - **La HUS560489:** decide Yesid cómo se contesta la única objeción del
   SIMED. Después, su nota.
-- **La 561308 y la 566084**, con el Excel «según SIMED»; **la 560553**, con
-  `--rehacer`.
 - **Comprobar que los 3 PDF quedaron en Soportes de la HUS564583.**
 - **El pantallazo a mano de la HUS560227 para el GI** (NO_PENDIENTE).
 - Del 14-10 siguen abiertos: el GI de ese lote (para el PDF de evidencias),
