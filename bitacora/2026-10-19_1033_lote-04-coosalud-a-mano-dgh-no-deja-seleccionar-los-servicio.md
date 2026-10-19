@@ -201,18 +201,17 @@ no sirve, y los Oid no se inventan. Se le pidieron en un solo mensaje:
 
 #### PENDIENTE
 
-- **El resultado de la búsqueda en Z:**, es decir, el CSV `BUSQUEDA Z 155
-  FACTURAS COOSALUD.csv`, para decir de cada factura qué llegó y cuándo.
+*(Revisado el 19-10 en la noche. Se quitó lo que Yesid ya mandó: el CSV de la
+búsqueda en Z:, el SEGUIMIENTO del LOTE 03 y la radicación de las 11. El
+MASIVO del LOTE 03 está en `bitacora/2026-10-19_1515_masivo-lote-03-…`.)*
+
 - **P-74:** qué se hace con las 9 «sin servicios» y con las 9 de saldo cero.
-- ~~**El MASIVO del LOTE 03 para el Ing. Nelson.**~~ Hecho el 19-10, con la
-  radicación de la BD de Cartera: ver `bitacora/2026-10-19_1515_masivo-lote-03-…`.
-- **Las 97 que no están en el CRUCE:** su estado en VCO (si tienen glosa y
-  cuánto) y, si la tienen, en qué recepción de DGH quedaron.
-- **Para el MASIVO del Ing. Nelson:**
-  - el export de SEGUIMIENTO de las 11 del LOTE 03, y el de las 9 cuando DGH
-    les muestre los servicios;
-  - la hoja GLOSAS_Y_DEVOLUCIONES del día que las traiga (ninguna está en la
-    del 13-10).
+- **Las 122 devueltas:** se contestan subsanando y radicando otra vez, no con
+  un OBJECIONES. Entre ellas están 94 de las 97 que no estaban en el CRUCE.
+  Las otras 3 (HUS341899, HUS345502 y HUS346909) no tienen nada en Z:.
+- **Para un MASIVO de las 9 «sin servicios»:** su export de SEGUIMIENTO,
+  cuando DGH les muestre los servicios. La radicación sale de la BD de
+  Cartera (CO-04).
 - **La HUS0000350361:** ver en DGH qué pasó con ella.
 - **El LOTE 05:** el ZIP de VCO de la HUS357770, la HUS364022 y la HUS364044.
   La HUS356346 ya no va: está en saldo cero.
