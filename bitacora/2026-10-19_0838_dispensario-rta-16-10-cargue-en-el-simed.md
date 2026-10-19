@@ -74,13 +74,60 @@ tope de 2.000 caracteres. Contra el SIMED real todavía no se han corrido.
   reales o el robot ya para del lado seguro. Se agregaron de todos modos la
   prueba con `--rehacer` y que una celda de objetado en blanco no se compare.
 
+**El cargue (09:11 a 09:24, con el robot del PR #971 ya fusionado).**
+- **Piloto:** la HUS560227 salió NO_PENDIENTE: ya estaba enviada. Para el
+  GI hay que tomarle pantallazo a mano (DS-19).
+- **HUS564583, con sus soportes:** OK, «Registro de respuesta a glosa
+  completado», pantallazo `HUS564583_20261019_091345.png`.
+  - El robot avisó «Sin botón 'Iniciar subida' visible» en las 4
+    objeciones, así que **falta comprobar** que los PDF quedaron en la
+    pestaña Soportes. Se le pidió a Yesid un pantallazo.
+- **La pasada masiva:** 22 OK, cada una con su pantallazo.
+  - Entre las OK van las 4 de textos largos (2.359 a 2.609 caracteres): el
+    control del texto las leyó completas, así que el SIMED admite al menos
+    2.609 caracteres.
+  - La 560553 salió SIN_PENDIENTES: su objeción ya estaba contestada, pero
+    la factura no se había enviado. Se envía con `--rehacer`.
+- **El control del valor objetado frenó 3 facturas en su primera corrida
+  real.** En las tres, el DGH y el SIMED no reparten igual lo objetado:
+  - HUS561308: el DGH tiene un renglón de $99.162; la #1 del SIMED es de
+    $49.581, la mitad.
+  - HUS566084: la #4 del DGH ($136.938) en el SIMED son dos objeciones de
+    $68.469, la #4 y la #5. Por eso todo lo de después corre un puesto: la
+    #6 del SIMED es $1.880, que es la #5 del DGH. La #1 a la #3 quedaron
+    contestadas; la factura no se envió.
+  - HUS560489: el DGH tiene dos objeciones ($4.613.969 de UCI, con
+    $2.485.566 aceptados, y $1.279.443 de habitación). El SIMED tiene **una
+    sola**, de $2.946.706, que es justo la mitad de la suma del DGH. No se
+    contestó.
+  - Sin el control, el robot habría puesto el texto y el aceptado en la
+    objeción que no era. En la 560489 le habría puesto 2.485.566 aceptados
+    a otra objeción.
+- **Lo que se armó para la 561308 y la 566084** (lo propuso Claude):
+  `RESPUESTAS_DISPENSARIO_RTA_16102026_SEGUN_SIMED.xlsx`, con las
+  objeciones como están en el SIMED. Todas llevan el mismo texto de tarifas
+  y $0 aceptados, que es lo mismo que dice el DGH en todos sus renglones de
+  esas dos facturas.
+  - Dos renglones son supuestos: la #2 de la 561308 ($49.581) y la #7 de la
+    566084 ($89.179). El robot los compara antes de contestar y, si no
+    existen, los descarta.
+- **La 560489 la decide Yesid:** cómo se contesta en el SIMED una sola
+  objeción de $2.946.706 con dos respuestas del DGH. Se le pidió el
+  pantallazo de esa grilla.
+- **Las notas:** Yesid no había corrido el comando que las trae, así que la
+  carpeta `NOTAS` no existía y el robot de notas paró sin tocar nada.
+
 #### PENDIENTE
 
 - **El código y el texto de la SO0401 de la HUS561225 y de la TA0101 de la
   HUS561333.** Los pasa Yesid; con eso se arma el Excel de esas dos facturas.
 - **Las 3 notas del share:** la salida del comando que las busca.
-- **El cargue:** piloto de una factura, la HUS564583 con sus soportes, la
-  HUS560489 con su nota y después las demás.
+- **La HUS560489:** decide Yesid cómo se contesta la única objeción del
+  SIMED. Después, su nota.
+- **La 561308 y la 566084**, con el Excel «según SIMED»; **la 560553**, con
+  `--rehacer`.
+- **Comprobar que los 3 PDF quedaron en Soportes de la HUS564583.**
+- **El pantallazo a mano de la HUS560227 para el GI** (NO_PENDIENTE).
 - Del 14-10 siguen abiertos: el GI de ese lote (para el PDF de evidencias),
   los pantallazos a mano de la 555832 y la 557404, la ventana «Soportes NC»
   de la 557907 y el PDF y el XML repetidos en la 552402.
