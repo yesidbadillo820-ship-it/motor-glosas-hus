@@ -85,11 +85,15 @@ REGLAS FIJAS DEL FORMATO (ver CLAUDE.md, valen para todas las entidades):
 4. **Lo que AXA paga por cada servicio** (P-82, tercer cargue del 19-10-2026).
    DGH no mide contra lo facturado sino contra la cuenta de AXA: la factura de
    la entidad en DGH (`--factura-dgh`, con VR ENT) dice qué códigos son de AXA
-   y cuánto paga por cada uno; lo que no está ahí no se usa. Y DGH junta los
-   renglones del mismo servicio con el mismo código de glosa y los compara con
-   UNA línea de la cuenta: ese tope se aprende de lo que DGH contestó al
-   grabar (`--errores-al-grabar`). El MVC se mide con las unidades que se le
-   cobraron a AXA.
+   y cuánto paga por cada uno; lo que no está ahí no se usa. DGH junta los
+   renglones del mismo servicio con el mismo código de glosa y reparte la suma
+   entre las líneas de ese servicio en la cuenta (la importación del cuarto
+   archivo partió la tomografía de $2.217.000 en dos líneas de $1.108.500): el
+   tope es todo el VR ENT del código. El valor del mensaje al grabar es sólo
+   la última línea, donde cayó lo que sobraba (la ENOXAPARINA: $9.672). Si DGH
+   rechaza algo que cabía en el VR ENT, ese código queda topado en lo que dijo
+   (`--errores-al-grabar`). El MVC se mide con las unidades que se le cobraron
+   a AXA.
 
 Lo del código SOAT en los procedimientos, `--errores`, `--factura-dgh` y
 `--errores-al-grabar` lo propuso Claude con los cargues del 19-10-2026; falta
@@ -651,11 +655,13 @@ def leer_rechazados(rutas: list[Path]) -> dict[str, set[str]]:
 # está en la factura de la entidad en DGH (reporte FCRPFacturaEntidad,
 # columnas CANT, VR UNIT, VR PAC y VR ENT), que Yesid exportó a Excel.
 #
-# Y DGH no mide contra todo el código: junta los renglones del mismo servicio
-# con el mismo código de glosa y los compara con el valor de UNA línea de la
-# cuenta (la PIPERACILINA vale $231.000 para AXA y el tope fue $77.000). Ese
-# valor sólo lo sabe DGH: se aprende de lo que contestó al grabar
-# (`topes_al_grabar`), como en el ADRES se aprende de los errores (AD-01).
+# DGH junta los renglones del mismo servicio con el mismo código de glosa y
+# reparte la suma entre las líneas de ese código en la cuenta de AXA: el tope
+# es todo el VR ENT. Lo comprobaron el 19-10 los 54 mensajes (fallan justo los
+# grupos que pasan el VR ENT o que no son de AXA) y la importación del cuarto
+# archivo, que partió solita la tomografía de $2.217.000 en sus dos líneas de
+# $1.108.500. El valor del mensaje es la última línea, donde cayó lo que
+# sobraba: la PIPERACILINA vale $231.000 para AXA y el mensaje dijo $77.000.
 
 _RE_CODIGO_FACTURA = re.compile(r"^[0-9A-Z][0-9A-Z-]{2,}$")
 _RE_NUMERO_FACTURA = re.compile(r"^HUS\d{3,}$")
@@ -766,22 +772,13 @@ def _lineas_posibles(info: dict) -> list[int]:
     return sorted(posibles)
 
 
-def tope_en_la_cuenta(
-    codigo: str, info: dict, tope_dgh: int | None = None, paso: int | None = None
-) -> int:
-    """Lo más que se puede objetar en ese código sin que DGH lo rechace.
-
-    - Si DGH ya dijo el tope al grabar, ése.
-    - Si DGH ya aceptó una suma en ese código, la línea más pequeña que la
-      cubre: es seguro, aunque la línea real sea más grande (el TORNILLO pasó
-      con $2.626.400, y su línea es de 3 o de 4 unidades).
-    - Si no hay respuesta de DGH, lo que AXA paga por todo el código. Si DGH lo
-      topa al grabar, el próximo archivo ya lo sabe (`topes_al_grabar`).
-    """
+def tope_en_la_cuenta(codigo: str, info: dict, tope_dgh: int | None = None) -> int:
+    """Lo más que se puede objetar en ese código sin que DGH lo rechace: lo que
+    AXA paga por todo el código (VR ENT), porque DGH reparte lo objetado entre
+    todas sus líneas. Sólo si DGH rechazó al grabar algo que cabía en el VR ENT,
+    lo que dijo (`topes_al_grabar`)."""
     if tope_dgh is not None:
         return min(tope_dgh, info["ent"])
-    if paso is not None and info["cant"] > 1:
-        return next((x for x in _lineas_posibles(info) if x >= paso), info["ent"])
     return info["ent"]
 
 
@@ -905,17 +902,19 @@ def _alinear(detalles: list[tuple[str, int]], topes: list[int], items: dict[str,
 
 def topes_al_grabar(
     errores: Path, subido: Path, facturas: dict[str, dict[str, dict]]
-) -> tuple[dict[str, dict[str, int]], dict[str, dict[str, int]], list[str]]:
-    """(topes, lo que pasó, avisos) de un cargue que DGH devolvió al grabar.
+) -> tuple[dict[str, dict[str, int]], list[str]]:
+    """(topes, avisos) de un cargue que DGH devolvió al grabar.
 
     `errores` es la hoja VALIDACIONIMPORTACION y `subido` el OBJECIONES que se
-    subió: la hoja sólo dice el documento y el tope, no el servicio. Con la
+    subió: la hoja sólo dice el documento y un valor, no el servicio. Con la
     factura de DGH (`leer_factura_dgh`) se sabe a qué servicio le toca cada
-    tope (`_alinear`). Lo que DGH no rechazó pasó: esa suma es segura.
+    mensaje (`_alinear`). Si lo objetado pasaba el VR ENT, el mensaje no enseña
+    nada: el valor es la última línea, donde cayó lo que sobraba, y el tope
+    sigue siendo el VR ENT (así se explicaron los 54 del tercer cargue). Sólo
+    si DGH rechazó algo que cabía en el VR ENT, su valor es un tope de verdad.
     """
     mensajes, otros = _mensajes_al_grabar(errores)
     topes: dict[str, dict[str, int]] = defaultdict(dict)
-    pasaron: dict[str, dict[str, int]] = defaultdict(dict)
     avisos: list[str] = []
     documentos = _detalles_del_archivo(subido)
     sueltos = sorted(set(mensajes) - set(documentos))
@@ -940,31 +939,34 @@ def topes_al_grabar(
                 "certeza entre sus servicios: no se usaron."
             )
             continue
-        # Un código que no está en la factura sale con tope 0: ya no se usa. Si
-        # un código falló en dos grupos, vale el tope menor.
-        malos: dict[str, int] = {}
+        # Un código que no está en la factura sale con 0: ya no se usa. Uno que
+        # pasaba el VR ENT no enseña nada, contando todos sus grupos (con dos
+        # códigos de glosa, el segundo puede caer en lo que sobró del primero).
+        # Uno que cabía entero y aun así falló queda topado en lo que dijo DGH
+        # (si falló en dos grupos, el menor).
+        del_codigo: dict[str, int] = defaultdict(int)
+        for codigo, suma in detalles:
+            del_codigo[codigo] += suma
         for k, j in enumerate(puestos):
-            codigo = detalles[j][0]
-            if codigo in items:
-                malos[codigo] = min(dichos[k], malos.get(codigo, dichos[k]))
-        topes[factura].update(malos)
+            codigo, suma = detalles[j]
+            if codigo not in items or del_codigo[codigo] > items[codigo]["ent"]:
+                continue
+            topes[factura][codigo] = min(dichos[k], topes[factura].get(codigo, dichos[k]))
+            avisos.append(
+                f"{factura}: DGH rechazó {a_texto(suma)} en el {codigo}, que cabía en lo que "
+                f"AXA paga por él ({a_texto(items[codigo]['ent'])}), y dijo "
+                f"{a_texto(dichos[k])}: queda topado ahí. No es lo que se esperaba (P-82): "
+                "avisar."
+            )
         if otros.get(doc):
             avisos.append(
-                f"{factura}: DGH devolvió además {otros[doc]} error(es) de otra clase: lo que "
-                "no falló por valor no se toma como aceptado."
+                f"{factura}: DGH devolvió además {otros[doc]} error(es) que no son de valor: "
+                "este bot no los lee; revisarlos en el archivo de errores."
             )
-            continue
-        # Lo que pasó: DGH valida cada grupo (servicio y código de glosa) por
-        # separado, así que lo seguro es el grupo más grande que pasó, no la
-        # suma de los grupos.
-        fallados = {detalles[j][0] for j in puestos}
-        for codigo, valor in detalles:
-            if codigo in items and codigo not in fallados:
-                pasaron[factura][codigo] = max(valor, pasaron[factura].get(codigo, 0))
-    return dict(topes), dict(pasaron), avisos
+    return dict(topes), avisos
 
 
-def ajustar_a_la_cuenta(s: Servicio, info: dict, tope_dgh: int | None, paso: int | None) -> None:
+def ajustar_a_la_cuenta(s: Servicio, info: dict, tope_dgh: int | None) -> None:
     """El servicio, como lo tiene la cuenta de AXA: lo que AXA paga por él
     (la cantidad y el VR ENT de la factura) y su tope."""
     codigos = set().union(*(x.codigos for x in s.lineas)) if s.lineas else set()
@@ -975,7 +977,7 @@ def ajustar_a_la_cuenta(s: Servicio, info: dict, tope_dgh: int | None, paso: int
     s._facturado = info["ent"]
     s.cantidad = info["cant"]
     s.lineas = [linea]
-    s.valor = tope_en_la_cuenta(s.codigo, info, tope_dgh, paso)
+    s.valor = tope_en_la_cuenta(s.codigo, info, tope_dgh)
 
 
 # ─── Lectura del Excel de AXA ────────────────────────────────────────────────
@@ -2342,8 +2344,8 @@ def construir_filas(
     de `leer_rechazados`).
 
     `cuentas` es lo que se sabe de la cuenta de AXA en DGH, por factura:
-    {"items": la factura de la entidad (`leer_factura_dgh`), "topes" y
-    "pasaron": lo que DGH contestó al grabar (`topes_al_grabar`)}. Con ella,
+    {"items": la factura de la entidad (`leer_factura_dgh`), "topes": lo que
+    DGH contestó al grabar (`topes_al_grabar`)}. Con ella,
     un código que no está en la factura no se usa, y ningún servicio recibe
     más de su tope (`ajustar_a_la_cuenta`).
     """
@@ -2371,9 +2373,7 @@ def construir_filas(
         if cuenta:
             # El servicio, como lo tiene la cuenta de AXA: el VR ENT y el tope.
             for c, s in servicios.items():
-                ajustar_a_la_cuenta(
-                    s, items[c], cuenta.get("topes", {}).get(c), cuenta.get("pasaron", {}).get(c)
-                )
+                ajustar_a_la_cuenta(s, items[c], cuenta.get("topes", {}).get(c))
         lineas = [x for x in todas if x.codigo in servicios]
         servicios_por_factura[cxc] = servicios
         destinos = codigos_en_la_cuenta(suyas, todas, fuera, set(items) if items else None)
@@ -2387,9 +2387,7 @@ def construir_filas(
                 s.valor += max(0, o["cobrado"] or o["valor"])
         if cuenta:
             for c, s in soat_axa.items():
-                ajustar_a_la_cuenta(
-                    s, items[c], cuenta.get("topes", {}).get(c), cuenta.get("pasaron", {}).get(c)
-                )
+                ajustar_a_la_cuenta(s, items[c], cuenta.get("topes", {}).get(c))
         if not todas:
             for o in suyas:
                 codigo, _ = codigo_de_glosa(o)
@@ -2740,32 +2738,20 @@ def avisos_del_lote(
                     f"entidad y AXA dice que la factura vale {a_texto(valor_factura)}: ¿es la "
                     "factura correcta?"
                 )
-            sin_prueba = sorted(
-                {f["SLNSERPRO"] for f in filas if f["CRNCXC"] == cxc}
-                & {c for c, d in items.items() if d["cant"] > 1}
-                - set(cuenta.get("topes", {}))
-                - set(cuenta.get("pasaron", {}))
-            )
-            if sin_prueba:
-                avisos.append(
-                    f"{cxc}: {len(sin_prueba)} servicio(s) de varias unidades van con todo lo "
-                    f"que AXA paga (VR ENT) sin que DGH haya dicho su tope "
-                    f"({', '.join(sin_prueba[:8])}). Si DGH los topa al grabar, se corre otra "
-                    "vez con --errores-al-grabar."
-                )
             # Los procedimientos están en la factura por su SOAT: se cuentan
             # sólo los medicamentos, materiales y OPF que no son de AXA.
             fuera = sorted(
                 {x.codigo for x in lineas if clase_del_servicio(x.codigo) != CLASE_SERVICIO}
                 - set(cuenta["items"])
             )
+            topados = len(cuenta.get("topes", {}))
             avisos.append(
-                f"{cxc}: cada servicio se topó con la factura de AXA en DGH "
-                f"({a_texto(sum(d['ent'] for d in cuenta['items'].values()))}, VR ENT) y con lo "
-                f"que DGH dijo al grabar ({len(cuenta.get('topes', {}))} tope(s)). "
-                f"{len(fuera)} medicamento(s) y material(es) del export no son de la cuenta de "
-                "AXA y no se usan. "
-                "Lo que no cupo es lo que dice NO CUADRA."
+                f"{cxc}: cada servicio se topó con lo que AXA paga por él en la factura de DGH "
+                f"({a_texto(vr_ent)} en total, VR ENT)"
+                + (f", y {topados} con lo que DGH dijo al grabar" if topados else "")
+                + f". {len(fuera)} medicamento(s) y material(es) del export no son de la "
+                "cuenta de AXA y no se usan."
+                + (" Lo que no cupo es lo que dice NO CUADRA." if va < glosado else "")
             )
         elif lineas and valor_factura and not _mismo(facturado, valor_factura):
             avisos.append(
@@ -2942,7 +2928,8 @@ def main(argv: list[str] | None = None) -> int:
         default=[],
         metavar=("VALIDACIONIMPORTACION", "SUBIDO"),
         help="Los errores al GRABAR en DGH (la hoja VALIDACIONIMPORTACION) y el OBJECIONES que se "
-        "subió. Con la factura de DGH, el bot aprende el tope de cada servicio. Se puede repetir",
+        "subió. Con la factura de DGH se sabe a qué servicio le toca cada error; si DGH rechazó "
+        "algo que cabía en lo que AXA paga, ese servicio queda topado ahí. Se puede repetir",
     )
     ap.add_argument("--fecha", default=None, help="Fecha de la objeción (YYYY-MM-DD)")
     ap.add_argument("--log", type=Path, default=None, help="Guarda un log adicional a archivo")
@@ -3008,7 +2995,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         for ruta in args.factura_dgh:
             factura, items = leer_factura_dgh(ruta)
-            cuentas[factura] = {"items": items, "topes": {}, "pasaron": {}}
+            cuentas[factura] = {"items": items, "topes": {}}
             logger.info(
                 "  %s: factura de DGH con %d servicios y %s para AXA (VR ENT).",
                 factura,
@@ -3016,22 +3003,17 @@ def main(argv: list[str] | None = None) -> int:
                 a_texto(sum(d["ent"] for d in items.values())),
             )
         for errores, subido in args.errores_al_grabar:
-            topes, pasaron, dichos = topes_al_grabar(
+            topes, dichos = topes_al_grabar(
                 errores, subido, {f: c["items"] for f, c in cuentas.items()}
             )
             for aviso in dichos:
                 logger.warning("  ⚠ %s", aviso)
-            # Lo que dicen varios cargues se junta: el tope menor y lo más grande
-            # que pasó, nunca el último que se leyó.
+            # Lo que dicen varios cargues se junta: el tope menor, nunca el
+            # último que se leyó.
             for factura, suyos in topes.items():
                 ya = cuentas[factura]["topes"]
                 for codigo, x in suyos.items():
                     ya[codigo] = min(x, ya.get(codigo, x))
-                    logger.info("  %s: DGH topó el %s en %s.", factura, codigo, a_texto(x))
-            for factura, suyos in pasaron.items():
-                ya = cuentas[factura]["pasaron"]
-                for codigo, x in suyos.items():
-                    ya[codigo] = max(x, ya.get(codigo, 0))
     except (ValueError, KeyError) as e:
         logger.error(str(e))
         return 1

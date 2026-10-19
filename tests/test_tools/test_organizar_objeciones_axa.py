@@ -1598,8 +1598,9 @@ class TestLecturaYAvisosDeLaSegundaRevision:
 #
 # DGH devolvió al grabar 54 «El VALOR OBJECION no puede ser mayor al valor del
 # servicio (X)». 24 eran códigos que no están en la factura de AXA (tope 0) y
-# 30 pasaban el tope de su servicio: DGH junta los renglones del mismo servicio
-# con el mismo código de glosa y los mide contra UNA línea de la cuenta.
+# 30 pasaban lo que AXA paga por su servicio: DGH junta los renglones del mismo
+# servicio con el mismo código de glosa y reparte la suma entre todas sus líneas
+# de la cuenta. El valor del mensaje es sólo la última línea.
 
 
 def _factura_dgh(tmp_path, renglones, total=None, numero="HUS554411"):
@@ -1671,16 +1672,19 @@ class TestLaFacturaDeAXAenDGH:
             bot.leer_factura_dgh(ruta)
 
     @pytest.mark.parametrize(
-        ("info", "tope_dgh", "paso", "tope"),
+        ("info", "tope_dgh", "tope"),
         [
-            ({"cant": 1, "unitario": 4110700, "ent": 4110700}, None, None, 4110700),
-            ({"cant": 4, "unitario": 943600, "ent": 3774400}, None, 2626400, 2830800),
-            ({"cant": 15, "unitario": 15400, "ent": 231000}, 77000, None, 77000),
-            ({"cant": 5, "unitario": 13978, "ent": 65584}, None, None, 65584),
+            ({"cant": 1, "unitario": 4110700, "ent": 4110700}, None, 4110700),
+            ({"cant": 4, "unitario": 943600, "ent": 3774400}, None, 3774400),
+            ({"cant": 15, "unitario": 15400, "ent": 231000}, None, 231000),
+            ({"cant": 15, "unitario": 15400, "ent": 231000}, 77000, 77000),
+            ({"cant": 5, "unitario": 13978, "ent": 65584}, None, 65584),
         ],
     )  # fmt: skip
-    def test_el_tope_de_cada_servicio(self, info, tope_dgh, paso, tope):
-        assert bot.tope_en_la_cuenta("X", info, tope_dgh, paso) == tope
+    def test_el_tope_de_cada_servicio(self, info, tope_dgh, tope):
+        """Todo lo que AXA paga por el código (DGH lo reparte entre sus
+        líneas), salvo que DGH haya rechazado algo que cabía."""
+        assert bot.tope_en_la_cuenta("X", info, tope_dgh) == tope
 
     def test_la_ultima_linea_cortada_es_un_tope_posible(self):
         """La ENOXAPARINA: AXA paga $65.584 = 4 × $13.978 + $9.672."""
@@ -1695,9 +1699,10 @@ class TestLoQueDGHDijoAlGrabar:
         ("20013906-1", "MORFINA", 1, 4388, 4388),
     ]
 
-    def test_cada_tope_va_a_su_servicio(self, tmp_path):
-        """Las dos DIPIRONAS tienen la misma unidad: el tope de $1.700 es de la
-        que pasa lo que AXA paga por todo el código; la otra pasó."""
+    def test_lo_que_pasaba_el_vr_ent_no_deja_tope(self, tmp_path):
+        """Como el tercer cargue: el TRAMADOL ($1.800 contra $900) y la DIPIRONA
+        ($6.800 contra $5.100) pasaban lo que AXA paga por el código. El valor
+        del mensaje es la última línea, no un tope: queda el VR ENT."""
         _, items = bot.leer_factura_dgh(_factura_dgh(tmp_path, self._FACTURA))
         subido = _subido(tmp_path, [
             ("19924285-25", "TA0701", 1564),
@@ -1708,17 +1713,22 @@ class TestLoQueDGHDijoAlGrabar:
             ("19993029-4", "TA0701", 2100),
             ("20007276-2", "TA0701", 2800),
         ])  # fmt: skip
-        topes, pasaron, avisos = bot.topes_al_grabar(
+        topes, avisos = bot.topes_al_grabar(
             _al_grabar(tmp_path, [900, 1700, 0]), subido, {F: items}
         )
-        assert topes == {F: {"19924285-25": 900, "20007276-2": 1700}}
-        assert pasaron[F] == {"19993029-4": 5100, "20013906-1": 2588}
-        assert avisos == []
+        assert topes == {} and avisos == []
+
+    def test_lo_que_cabia_y_dgh_rechazo_queda_topado_y_se_avisa(self, tmp_path):
+        _, items = bot.leer_factura_dgh(_factura_dgh(tmp_path, self._FACTURA))
+        subido = _subido(tmp_path, [("19993029-4", "TA0701", 3000), ("20013906-1", "TA0701", 2588)])
+        topes, avisos = bot.topes_al_grabar(_al_grabar(tmp_path, [1700]), subido, {F: items})
+        assert topes == {F: {"19993029-4": 1700}}
+        assert len(avisos) == 1 and "cabía" in avisos[0]
 
     def test_si_no_se_puede_saber_con_certeza_no_se_usa(self, tmp_path):
         _, items = bot.leer_factura_dgh(_factura_dgh(tmp_path, self._FACTURA))
         subido = _subido(tmp_path, [("19993029-4", "TA0701", 3000), ("20007276-2", "TA0701", 3000)])
-        topes, _, avisos = bot.topes_al_grabar(_al_grabar(tmp_path, [1700]), subido, {F: items})
+        topes, avisos = bot.topes_al_grabar(_al_grabar(tmp_path, [1700]), subido, {F: items})
         assert topes == {} and "con certeza" in avisos[0]
 
 
@@ -1738,7 +1748,7 @@ class TestElArchivoConLaCuentaDeAXA:
             "19969105-7": {"cant": 15, "unitario": 15400, "ent": 231000, "nombre": "PIPE"},
             "20013906-1": {"cant": 1, "unitario": 4388, "ent": 4388, "nombre": "MORFINA"},
             "FMO00974": {"cant": 1, "unitario": 4110700, "ent": 4110700, "nombre": "PLACA"},
-        }, "topes": {"19969105-7": 77000}, "pasaron": {}}}  # fmt: skip
+        }, "topes": {"19969105-7": 77000}}}  # fmt: skip
         objeciones = bot.leer_axa(_crear(tmp_path / "GLOSA_AXA.xlsx", filas, detalle))
         trazas: list[dict] = []
         filas_obj = bot.construir_filas(
@@ -1858,46 +1868,48 @@ class TestLaFacturaSeLeeBienONoSeLee:
 class TestLaEvidenciaDeDGHSeJuntaBien:
     _FACTURA = [("XA1", "DIPIRONA", 3, 1700, 5100), ("XA2", "MORFINA", 1, 4388, 4388)]
 
-    def test_lo_que_paso_es_el_grupo_mas_grande_no_la_suma(self, tmp_path):
-        """Dos grupos de $1.500 (dos códigos de glosa) sólo prueban que la línea
-        es de al menos $1.500: el tope seguro es $1.700, no $3.400."""
-        _, items = bot.leer_factura_dgh(_factura_dgh(tmp_path, self._FACTURA))
-        subido = _subido(tmp_path, [("XA1", "TA0701", 1500), ("XA1", "CL0701", 1500)])
-        _, pasaron, _ = bot.topes_al_grabar(_al_grabar(tmp_path, []), subido, {F: items})
-        assert pasaron[F]["XA1"] == 1500
-        assert bot.tope_en_la_cuenta("XA1", items["XA1"], None, pasaron[F]["XA1"]) == 1700
+    def test_dos_grupos_que_cabian_y_fallaron_dejan_el_tope_menor(self, tmp_path):
+        factura = _factura_dgh(tmp_path, [("XB1", "SUERO", 10, 1000, 10000)])
+        _, items = bot.leer_factura_dgh(factura)
+        subido = _subido(tmp_path, [("XB1", "TA0701", 4000), ("XB1", "CL0701", 5000)])
+        topes, avisos = bot.topes_al_grabar(_al_grabar(tmp_path, [3000, 2000]), subido, {F: items})
+        assert topes[F] == {"XB1": 2000}
+        assert len(avisos) == 2 and all("cabía" in a for a in avisos)
 
-    def test_dos_grupos_que_fallan_dejan_el_tope_menor(self, tmp_path):
+    def test_dos_grupos_que_entre_los_dos_pasan_el_vr_ent_no_dejan_tope(self, tmp_path):
+        """$4.000 y $4.500 caben cada uno en los $5.100, pero juntos no: el
+        segundo pudo caer en lo que sobró del primero. Eso no es un tope."""
         _, items = bot.leer_factura_dgh(_factura_dgh(tmp_path, self._FACTURA))
-        subido = _subido(tmp_path, [("XA1", "TA0701", 5200), ("XA1", "CL0701", 5300)])
-        topes, _, _ = bot.topes_al_grabar(_al_grabar(tmp_path, [1700, 3400]), subido, {F: items})
-        assert topes[F]["XA1"] == 1700
+        subido = _subido(tmp_path, [("XA1", "TA0701", 4000), ("XA1", "CL0701", 4500)])
+        topes, avisos = bot.topes_al_grabar(_al_grabar(tmp_path, [1700, 1700]), subido, {F: items})
+        assert topes == {} and avisos == []
 
     def test_errores_de_un_documento_que_no_esta_en_el_archivo_se_dicen(self, tmp_path):
         _, items = bot.leer_factura_dgh(_factura_dgh(tmp_path, self._FACTURA))
         subido = _subido(tmp_path, [("XA1", "TA0701", 4000)])
-        topes, pasaron, avisos = bot.topes_al_grabar(
+        topes, avisos = bot.topes_al_grabar(
             _al_grabar(tmp_path, [1700], documento="2"), subido, {F: items}
         )
-        assert any("no está en" in a for a in avisos)
+        assert topes == {} and any("no está en" in a for a in avisos)
 
-    def test_con_errores_de_otra_clase_nada_se_da_por_aceptado(self, tmp_path):
+    def test_los_errores_que_no_son_de_valor_se_dicen(self, tmp_path):
         _, items = bot.leer_factura_dgh(_factura_dgh(tmp_path, self._FACTURA))
         subido = _subido(tmp_path, [("XA1", "TA0701", 4000), ("XA2", "TA0701", 1000)])
         errores = _al_grabar(tmp_path, [1700])
         wb = openpyxl.load_workbook(str(errores))
         wb.active.append(["1", "Detalle", "No se encontraron servicios seleccionables", None])
         wb.save(str(errores))
-        topes, pasaron, avisos = bot.topes_al_grabar(errores, subido, {F: items})
-        assert topes[F] == {"XA1": 1700} and pasaron.get(F, {}) == {}
-        assert any("otra clase" in a for a in avisos)
+        topes, avisos = bot.topes_al_grabar(errores, subido, {F: items})
+        assert topes[F] == {"XA1": 1700}
+        assert any("no son de valor" in a for a in avisos)
 
     def test_un_servicio_en_cero_en_la_cuenta_no_tumba_lo_demas(self, tmp_path):
         _, items = bot.leer_factura_dgh(_factura_dgh(tmp_path, self._FACTURA))
         items["XA3"] = {"cant": 1, "unitario": 0, "ent": 0, "nombre": "EN CERO"}
         subido = _subido(tmp_path, [("XA3", "TA0701", 500), ("XA1", "TA0701", 4000)])
-        topes, _, avisos = bot.topes_al_grabar(_al_grabar(tmp_path, [0, 1700]), subido, {F: items})
-        assert topes[F] == {"XA3": 0, "XA1": 1700} and avisos == []
+        topes, avisos = bot.topes_al_grabar(_al_grabar(tmp_path, [0, 1700]), subido, {F: items})
+        assert topes[F] == {"XA1": 1700} and len(avisos) == 1
+        assert bot.tope_en_la_cuenta("XA3", items["XA3"]) == 0
 
     def test_un_documento_muy_grande_no_se_cae(self):
         items = {
@@ -1912,15 +1924,36 @@ class TestLaEvidenciaDeDGHSeJuntaBien:
         (s,) = bot.servicios_de_la_factura(
             _dgh([(F, "XA1", "DIPIRONA", 3, 6800, "861301")])[F]
         ).values()
-        bot.ajustar_a_la_cuenta(
-            s, {"cant": 3, "unitario": 1700, "ent": 5100, "nombre": ""}, None, None
-        )
+        bot.ajustar_a_la_cuenta(s, {"cant": 3, "unitario": 1700, "ent": 5100, "nombre": ""}, None)
         assert "861301" in s.cups() and (s.valor, s.facturado) == (5100, 5100)
 
 
-def test_con_dos_cargues_la_evidencia_se_junta(tmp_path):
-    """El TORNILLO pasó con $2.626.400 en un cargue y con $900.000 en otro: lo
-    que prueba es lo más grande, no el último que se leyó."""
+def test_el_valor_del_mensaje_no_es_el_tope_del_servicio(tmp_path):
+    """La PIPERACILINA del tercer cargue (19-10-2026): AXA paga $231.000 por
+    15 unidades, el archivo llevaba $384.800 y DGH dijo $77.000, que es su
+    última línea. El cuarto archivo la topó en $77.000 y no cuadró. DGH reparte
+    lo objetado entre todas las líneas (así partió la tomografía de $2.217.000
+    en dos de $1.108.500): el MVC va completo, $231.000 − 15 × $5.000."""
+    filas = [_glosa(77705, "…", 9_000_000, 156000, "MVC medicamentos")]
+    detalle = [
+        _item(1, 77705, "PIPERACILINA/TAZOBACTAM 4.5 G", "SE OBJETA MVC", "Termómetro", 5000)
+    ]
+    lineas = [(F, "19969105-7", "PIPERACILINA TAZOBACTAM AMP X 4.5 GR", 37, 569800)]
+    _, items = bot.leer_factura_dgh(
+        _factura_dgh(tmp_path, [("19969105-7", "PIPERACILINA TAZOBACTAM", 15, 15400, 231000)])
+    )
+    subido = _subido(tmp_path, [("19969105-7", "TA0701", 384800)])
+    topes, avisos = bot.topes_al_grabar(_al_grabar(tmp_path, [77000]), subido, {F: items})
+    assert topes == {} and avisos == []
+    objeciones = bot.leer_axa(_crear(tmp_path / "GLOSA_AXA.xlsx", filas, detalle))
+    cuentas = {F: {"items": items, "topes": {}}}
+    filas_obj = bot.construir_filas(objeciones, _FECHA, _dgh(lineas), [], [], cuentas=cuentas)
+    assert _por_codigo(filas_obj) == {"19969105-7": 156000}
+
+
+def test_con_dos_cargues_vale_el_tope_menor(tmp_path):
+    """Dos cargues en los que DGH rechazó algo que cabía en lo que AXA paga por
+    el TORNILLO: vale lo menor que dijo, no el último que se leyó."""
     glosa = _crear(tmp_path / "GLOSA_AXA.xlsx",
                    [_glosa(777100, "SOBRECOSTO", 3774400, 2700000, "Sobrecosto mercado – OPF",
                            desc="TORNILLO DE 3,5 PARA PELVIS EXTRA LARGO")])  # fmt: skip
@@ -1934,26 +1967,38 @@ def test_con_dos_cargues_la_evidencia_se_junta(tmp_path):
     wb.save(str(dgh))
     factura = _factura_dgh(tmp_path, [("FMO01753", "TORNILLO", 4, 943600, 3774400)])
     pares = []
-    for n, valor in enumerate((2626400, 900000)):
+    for n, (valor, dicho) in enumerate([(1000000, 943600), (2000000, 1887200)]):
         carpeta = tmp_path / f"c{n}"
         carpeta.mkdir()
-        pares += ["--errores-al-grabar", str(_al_grabar(carpeta, [])),
+        pares += ["--errores-al-grabar", str(_al_grabar(carpeta, [dicho])),
                   str(_subido(carpeta, [("FMO01753", "TA0601", valor)]))]  # fmt: skip
     salida = tmp_path / "O.xlsx"
     assert bot.main(["--entrada", str(glosa), "--servicios-dgh", str(dgh), "--salida", str(salida),
                      "--factura-dgh", str(factura), *pares]) == 0  # fmt: skip
     filas = list(openpyxl.load_workbook(str(salida)).active.values)[1:]
-    assert sum(f[13] for f in filas) == 2700000, "cabe en las 3 unidades que ya se probaron"
+    assert sum(f[13] for f in filas) == 943600
 
 
-def test_avisa_cuando_la_factura_no_es_la_de_axa_o_falta_la_respuesta_de_dgh(tmp_path):
+def test_sin_rechazos_el_tornillo_va_hasta_lo_que_axa_paga(tmp_path):
+    """Sin nada rechazado, el tope es todo el VR ENT: la glosa de $2.700.000
+    cabe en los $3.774.400 que AXA paga por el TORNILLO."""
+    filas = [_glosa(777100, "SOBRECOSTO", 3774400, 2700000, "Sobrecosto mercado – OPF",
+                    desc="TORNILLO DE 3,5 PARA PELVIS EXTRA LARGO")]  # fmt: skip
+    objeciones = bot.leer_axa(_crear(tmp_path / "GLOSA_AXA.xlsx", filas))
+    lineas = [(F, "FMO01753", "TORNILLO DE 3,5 PARA PELVIS EXTRA LARGO", 4, 3774400)]
+    cuentas = {F: {"items": {"FMO01753": {"cant": 4, "unitario": 943600, "ent": 3774400,
+                                          "nombre": "TORNILLO"}}, "topes": {}}}  # fmt: skip
+    filas_obj = bot.construir_filas(objeciones, _FECHA, _dgh(lineas), [], [], cuentas=cuentas)
+    assert _por_codigo(filas_obj) == {"FMO01753": 2700000}
+
+
+def test_avisa_cuando_la_factura_no_es_la_de_axa(tmp_path):
     filas = [_glosa(77705, "…", 9_000_000, 10000, "MVC medicamentos")]
     detalle = [_item(1, 77705, "DIPIRONA SODICA 2.5G/5ML", "SE OBJETA MVC", "Termómetro", 500)]
     objeciones = bot.leer_axa(_crear(tmp_path / "GLOSA_AXA.xlsx", filas, detalle))
     lineas = [(F, "X1", "DIPIRONA SODICA AMP X 2.5 G/5 ML", 3, 5100)]
     cuentas = {F: {"items": {"X1": {"cant": 3, "unitario": 1700, "ent": 5100, "nombre": ""}},
-                   "topes": {}, "pasaron": {}}}  # fmt: skip
+                   "topes": {}}}  # fmt: skip
     avisos: list[str] = []
     bot.construir_filas(objeciones, _FECHA, _dgh(lineas), [], avisos, cuentas=cuentas)
     assert any("¿es la factura correcta?" in a for a in avisos)
-    assert any("sin que DGH haya dicho su tope" in a and "X1" in a for a in avisos)
