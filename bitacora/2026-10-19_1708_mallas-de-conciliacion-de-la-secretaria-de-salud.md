@@ -50,17 +50,18 @@ trabajo, rellene los datos y deje lista el acta solo para descargar».
 - **No se inventó nada:** el número de acta, la fecha de la conciliación, el
   periodo y las firmas no vienen en las mallas. Los pone Yesid en el motor.
 
+**Lo que contestó Yesid (19-10):**
+- **Renglón 1:** «el renglón 1 va levantado, como dice la malla». Queda como
+  en el acta entregada.
+- **La palabra de la frase:** «EPS LEVANTA». Ya estaba decidido en MC-15, y
+  no se le debió volver a preguntar.
+- **Número de acta, fecha, periodo y firmas:** «ya los pongo».
+- Quedó anotado en `docs/DECISIONES_DEL_AUDITOR.md` como MC-18.
+
 #### PENDIENTE
 
-- **Renglón 1 (HUS0000365865, CL0801, $161.300).** En la mesa #24 del motor
-  estaba marcado RATIFICADO. La malla de esa factura dice «SSS LEVANTA GLOSA,
-  LA IPS ANEXA SOPORTE», y en el acta entregada va LEVANTADO. Que Yesid
-  confirme.
-- **La frase dice «EPS LEVANTA GLOSA»,** porque la mesa solo distingue EPS y
-  ASEGURADORA. La Secretaría no es una EPS. Falta que Yesid diga si quiere
-  otra palabra.
-- **Número de acta, fecha, periodo y firmas:** se ponen en el motor antes de
-  descargar.
+- Que Yesid confirme lo que propuso Claude en MC-18: no pisar solo lo ya
+  decidido en la mesa, y el recorte del concepto.
 
 #### LO QUE SIGUE
 
