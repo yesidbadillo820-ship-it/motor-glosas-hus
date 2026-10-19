@@ -292,15 +292,22 @@ ENTIDADES: tuple[Entidad, ...] = (
         nombre="AXA COLPATRIA (SOAT)",
         corto="AXA",
         modulo="organizar_objeciones_axa",
-        # «Código proce. (SOAT)», «Cobrado» y «Liquidado (reconocido AXA)» no los
-        # usa ninguna otra entidad: son los que separan este archivo del de
-        # NORSALUD o CAPITAL, que también traen VALOR GLOSA.
+        # El código SOAT, lo cobrado y lo liquidado no los usa ninguna otra
+        # entidad: son los que separan este archivo del de NORSALUD o CAPITAL,
+        # que también traen VALOR GLOSA. Van también los nombres cortos que el
+        # bot ya lee («Código SOAT», «Liquidado»): sin ellos, un archivo con
+        # FACTURA y OBSERVACIONES se iba a SALUD TOTAL y salía en ceros.
         senas=(
             "NO. FACTURA",
             "CODIGO PROCE. (SOAT)",
+            "CODIGO SOAT",
+            "COD. SOAT",
             "OBSERVACIONES DE AXA (TEXTO LITERAL DEL PDF)",
             "COBRADO",
+            "VALOR COBRADO",
             "LIQUIDADO (RECONOCIDO AXA)",
+            "LIQUIDADO",
+            "VALOR LIQUIDADO",
             "VALOR GLOSA",
         ),
         columnas=9,
@@ -350,7 +357,11 @@ def _encabezados(datos: bytes) -> list[str]:
                 "No pude abrir el archivo: ¿seguro que es un Excel (.xlsx)?"
             ) from exc
         try:
-            for ws in wb.worksheets:
+            # Una hoja que se llama GLOSA va primero: en el archivo de AXA la de
+            # los ítems (DETALLE ITEMS) puede quedar adelante, y con ésa el
+            # archivo no se reconocía.
+            hojas = sorted(wb.worksheets, key=lambda w: cruce.norm_header(w.title) != "GLOSA")
+            for ws in hojas:
                 fila = next(ws.iter_rows(values_only=True), None)
                 if fila and any(fila):
                     return [cruce.norm_header(c) for c in fila if c is not None]

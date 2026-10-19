@@ -1193,7 +1193,10 @@ def escribir_reporte_cruce(trazas: list[dict], salida: Path, entidad: str = "la 
     for factura in sorted(por_factura):
         grupo = por_factura[factura]
         cuenta = {k: sum(1 for t in grupo if t["confianza"] == k) for k in COLORES_CONFIANZA}
-        pendiente = cuenta["BAJA"] + cuenta["SIN CRUCE"]
+        # 19-10-2026: lo mismo que va a la hoja REVISAR. Antes contaba sólo BAJA
+        # y SIN CRUCE, y decía «Revisar 8» con 12 renglones en REVISAR (o
+        # «Listo para subir» con una MEDIA marcada esperando).
+        pendiente = sum(1 for t in grupo if t["aviso"] or t["confianza"] in ("BAJA", "SIN CRUCE"))
         estado = "Listo para subir" if not pendiente else f"Revisar {pendiente} objeción(es)"
         valores = [
             factura,

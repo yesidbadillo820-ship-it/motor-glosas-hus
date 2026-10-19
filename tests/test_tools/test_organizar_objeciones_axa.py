@@ -195,7 +195,7 @@ class TestLectura:
         detalle = [_item(2, 77705, "METOCLOPRAMIDA", "SE OBJETA MVC", "Termómetro", 1000)]
         o1, o2 = bot.leer_axa(_crear(tmp_path / "g.xlsx", filas, detalle))
         assert o1["items"] == [] and [i["item"] for i in o2["items"]] == ["METOCLOPRAMIDA"]
-        assert o2["items"][0]["reconocido"] == 1000 and o2["items_de"] == "DETALLE"
+        assert o2["items"][0]["reconocido"] == 1000 and o2["items"][0]["de"] == "DETALLE"
 
     def test_una_linea_equivocada_se_pega_por_el_codigo_y_se_avisa(self, tmp_path):
         filas = [
@@ -205,7 +205,7 @@ class TestLectura:
         detalle = [_item(1, 77705, "METOCLOPRAMIDA", "SE OBJETA MVC", "Termómetro", 1000)]
         _, o2 = bot.leer_axa(_crear(tmp_path / "g.xlsx", filas, detalle))
         assert [i["item"] for i in o2["items"]] == ["METOCLOPRAMIDA"]
-        assert "línea 1" in o2["avisos_lectura"][0]
+        assert "línea 1" in o2["items"][0]["aviso_lectura"]
 
     def test_sin_hoja_de_detalle_los_items_salen_del_texto(self, tmp_path):
         texto = (
@@ -217,7 +217,7 @@ class TestLectura:
         (o,) = bot.leer_axa(
             _crear(tmp_path / "g.xlsx", [_glosa(77705, texto, 9000, 8000, "MVC medicamentos")])
         )
-        assert o["items_de"] == "TEXTO"
+        assert {i["de"] for i in o["items"]} == {"TEXTO"}
         assert [(i["item"], i["reconocido"]) for i in o["items"]] == [
             ("TRAMADOL 50 MG AMPOLLA", 118),
             ("IOHEXOL 300MG", 90000),
@@ -253,13 +253,16 @@ class TestCodigosAprobados:
         assert bot.codigo_de_glosa(o)[0] == codigo
 
     def test_angiotac_no_vuelve_imagen_la_reconstruccion_vascular(self):
-        """Sin la causal de trabajo, manda el texto, y «ANGIOTAC» no es «TAC»."""
-        o = {
-            "tipo": "",
-            "observacion": "NO ES PERTINENTE. " + _VASCULAR,
-            "soat": "39304",
-            "codigo": "",
-        }
+        """Sin la causal de trabajo, manda lo que AXA dice que objeta, y
+        «ANGIOTAC» (o «ANGIO TAC») no es un «TAC»."""
+        obs = (
+            "NO ES PERTINENTE EL COBRO DE RECONSTRUCCIÓN DE VASO PERIFÉRICO, YA QUE EL "
+            "ANGIOTAC APORTADO DOCUMENTA OCLUSIÓN"
+        )
+        o = {"tipo": "", "observacion": obs, "soat": "39304", "codigo": ""}
+        assert bot.codigo_de_glosa(o)[0] == "CL5801"
+        o = {"tipo": "Pertinencia – reconstrucción vascular (angio TAC sin lesión)", "observacion": "",
+             "soat": "39304", "codigo": ""}  # fmt: skip
         assert bot.codigo_de_glosa(o)[0] == "CL5801"
 
     def test_la_capsulorrafia_es_incluida_aunque_diga_no_pertinencia(self):
@@ -440,7 +443,7 @@ class TestQueItemEsCadaServicio:
     )
     def test_el_nombre_de_axa_encuentra_su_producto(self, item, codigos):
         servicios = bot.servicios_de_la_factura(_dgh(_MEDICAMENTOS)[F])
-        suyos, firme = bot.servicios_del_item(item, servicios)
+        suyos, firme, _ = bot.servicios_del_item(item, servicios, bot.GRUPO_MEDICAMENTOS)
         assert {s.codigo for s in suyos} == codigos
         if codigos:
             assert firme
@@ -457,7 +460,9 @@ class TestQueItemEsCadaServicio:
         servicios = bot.servicios_de_la_factura(_dgh(lineas)[F])
 
         def cuales(nombre):
-            return {s.codigo for s in bot.servicios_del_item(nombre, servicios)[0]}
+            return {
+                s.codigo for s in bot.servicios_del_item(nombre, servicios, bot.GRUPO_MATERIALES)[0]
+            }
 
         assert cuales("EQUIPO DE VENOCLISIS") == {"FMQ0164"}
         assert cuales("CATETER PARA EMBOLECTOMIA FOGARTY") == {"FMQ0149"}
@@ -681,3 +686,396 @@ def test_el_export_con_servicio_dgh_en_singular_conserva_el_sufijo(tmp_path):
     (linea,) = cd.leer_servicios_dgh(ruta, avisar=avisos.append)[F]
     assert linea.codigo == "831207A"
     assert not avisos, "no debe avisar que se usará el CUPS"
+
+
+# ─── Lo que encontró la revisión en contra (19-10-2026) ──────────────────────
+#
+# Cuatro revisores corrieron el bot con lotes armados a propósito. El lote real
+# salió bien, pero estas fallas habrían aparecido en el próximo lote de AXA.
+
+
+def _todo(filas_obj, trazas):
+    """(lo que va al archivo, lo que no va) en pesos."""
+    va = sum(f["CROVALOBJ"] for f in filas_obj)
+    no_va = sum(t["valor"] for t in trazas if t["confianza"] == "SIN CRUCE")
+    return va, no_va
+
+
+class TestUnItemQueNoEstaNoCaeEnOtroProducto:
+    """Si las cifras de AXA no están en el nombre del DGH, es otro producto; y
+    si varios productos distintos empatan, no se adivina."""
+
+    @pytest.mark.parametrize(
+        ("item", "grupo", "lineas"),
+        [
+            ("TRAMADOL 50 MG AMPOLLA", "M", [("T100", "TRAMADOL AMP X 100 MG/2 ML", 3, 2400)]),
+            ("SOLUCION SALINA 0.9 X250 ML", "M", [("S100", "SOLUCION SALINA NORMAL BOLSA X 100 ML", 4, 14000),
+                                                  ("S500", "SOLUCION SALINA NORMAL BOLSA X 500 ML", 4, 14000)]),
+            ("OMEPRAZOL 20 MG CAPSUL", "M", [("O40", "OMEPRAZOL AMP X 40 MG", 3, 16200)]),
+            ("LACTATO RINGER BOLSA X 1000ML", "M", [("L500", "SOLUCION LACTATO DE RINGER BOLSA X 500ML", 4, 16800)]),
+            ("HEPARINA SODICA 5.000 UI/ML", "M", [("ENX", "HEPARINA DE BAJO PESO MOLECULAR ENOXAPARINA AMP X 40MG/0.4ML", 10, 139780)]),
+            ("AGUA ESTERIL 500ML", "M", [("AO", "AGUA OXIGENADA FRASCO X 120ML", 2, 9000)]),
+            ("CATETER PARA EMBOLECTOMIA FOGARTY", "X", [("C18", "CATETER INTRAVENOSO 18", 2, 11600),
+                                                        ("C20", "CATETER INTRAVENOSO 20", 1, 5800)]),
+            ("EQUIPO DE VENOCLISIS", "X", [("EXT", "EQUIPO EXTENSION DE ANESTESIA", 1, 8000),
+                                           ("BOM", "EQUIPO DE BOMBA DE INFUSION", 3, 128400)]),
+            ("AGUJA", "X", [("A18", "AGUJA DESECHABLE NO. 18 X 1 PULGADA", 4, 800),
+                            ("STI", "AGUJA STIMUPLEX 22G X80MM CANULA BISEL", 1, 63396)]),
+        ],
+    )  # fmt: skip
+    def test_no_se_carga(self, item, grupo, lineas):
+        g = bot.GRUPO_MEDICAMENTOS if grupo == "M" else bot.GRUPO_MATERIALES
+        servicios = bot.servicios_de_la_factura(_dgh([(F, *x) for x in lineas])[F])
+        suyos, _, _ = bot.servicios_del_item(item, servicios, g)
+        assert suyos == []
+
+    def test_el_empate_queda_en_revisar_sin_cargarse(self, tmp_path):
+        filas = [_glosa(77702, "…", 9_000_000, 500_000, "Pertinencia y MVC – materiales")]
+        detalle = [_item(1, 77702, "CATETER PARA EMBOLECTOMIA FOGARTY", "NO ES PERTINENTE EL PAGO",
+                         "Pertinencia", None)]  # fmt: skip
+        lineas = [
+            (F, "C18", "CATETER INTRAVENOSO 18", 2, 11600),
+            (F, "C20", "CATETER INTRAVENOSO 20", 1, 5800),
+        ]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle)
+        assert filas_obj == []
+        assert any("No se adivina" in t["aviso"] for t in trazas)
+
+    def test_el_que_no_esta_trae_la_pista_de_lo_mas_parecido(self, tmp_path):
+        filas = [_glosa(77705, "…", 9_000_000, 500_000, "MVC medicamentos")]
+        detalle = [
+            _item(1, 77705, "IOHEXOL 300MG I/M SOLUCION INY", "SE OBJETA MVC", "Termómetro", 90000)
+        ]
+        lineas = [(F, "224249-2", "IOBITRIDOL 300MG/50ML (XENETIX)", 2, 206000)]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle)
+        assert filas_obj == []
+        (t,) = [t for t in trazas if "IOHEXOL" in t["desc_entidad"]]
+        assert "no está en el DGH" in t["aviso"] and "224249-2 IOBITRIDOL" in t["aviso"]
+
+
+class TestElCupoPrimeroParaLoSeguro:
+    def test_un_renglon_dudoso_no_le_quita_el_cupo_a_uno_seguro(self, tmp_path):
+        """El renglón dudoso viene primero en el archivo, pero el seguro (el
+        21722 por homologación y valor exacto) se queda con su servicio."""
+        filas = [
+            _glosa(
+                99999,
+                "NO ES PERTINENTE EL PROCEDIMIENTO",
+                50000,
+                50000,
+                "Pertinencia – procedimiento",
+            ),
+            _glosa(21722, "TAC 3D NO APORTA", 50000, 50000, "Pertinencia – TAC 3D"),
+        ]
+        lineas = [
+            (
+                F,
+                "879910",
+                "TOMOGRAFIA COMPUTADA EN RECONSTRUCCION TRIDIMENSIONAL",
+                1,
+                50000,
+                "879910",
+            ),
+            (F, "890701", "CONSULTA DE CONTROL", 1, 200000, "890701"),
+        ]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas)
+        seguro = next(f for f in filas_obj if f["CRNCONOBJ"] == "CL0801")
+        assert seguro["SLNSERPRO"] == "879910" and seguro["CROVALOBJ"] == 50000
+        assert _todo(filas_obj, trazas) == (100000, 0)
+
+    def test_lo_que_no_es_seguro_siempre_va_a_revisar(self, tmp_path):
+        filas = [
+            _glosa(
+                99999,
+                "NO ES PERTINENTE EL PROCEDIMIENTO",
+                50000,
+                50000,
+                "Pertinencia – procedimiento",
+            ),
+            _glosa(21722, "TAC 3D NO APORTA", 50000, 50000, "Pertinencia – TAC 3D"),
+        ]
+        lineas = [
+            (
+                F,
+                "879910",
+                "TOMOGRAFIA COMPUTADA EN RECONSTRUCCION TRIDIMENSIONAL",
+                1,
+                50000,
+                "879910",
+            ),
+            (F, "890701", "CONSULTA DE CONTROL", 1, 200000, "890701"),
+        ]
+        _, trazas, _, _ = _armar(tmp_path, filas, lineas)
+        assert all(t["aviso"] for t in trazas if t["confianza"] in ("MEDIA", "BAJA"))
+
+
+class TestLosPedazosNoLeGananAUnCruceExacto:
+    def test_los_laboratorios_van_cada_uno_a_lo_suyo(self, tmp_path):
+        """Los dos laboratorios tienen el mismo texto y suman lo que vale la
+        transfusión, pero cada uno cruza exacto por sí solo."""
+        texto = "NO ES PERTINENTE COBRO DE LABORATORIOS TRANSFUSION SANGUINEA YA QUE HB 11.1"
+        filas = [
+            _glosa(19509, texto, 48400, 48400, "Pertinencia – laboratorios"),
+            _glosa(19261, texto, 34000, 34000, "Pertinencia – laboratorios"),
+        ]
+        lineas = [
+            (F, "911015", "HEMOCLASIFICACION SISTEMA RH [ANTIGENO RH D] POR MICROTECNICA", 1, 48400, "911015"),
+            (F, "911003", "ANTICUERPOS IRREGULARES DETECCION (COOMBS INDIRECTO)", 1, 34000, "911003"),
+            (F, "912004", "TRANSFUSION DE GLOBULOS ROJOS", 1, 82400, "912004"),
+        ]  # fmt: skip
+        filas_obj, _, _, _ = _armar(tmp_path, filas, lineas)
+        assert [f["SLNSERPRO"] for f in filas_obj] == ["911015", "911003"]
+
+    def test_la_placa_y_los_tornillos_no_se_juntan_por_casualidad(self, tmp_path):
+        filas = [
+            _glosa(777100, "SOBRECOSTO MERCADO", 4110700, 1235700, "Sobrecosto mercado – OPF",
+                   desc="PLACA DE RECONSTRUCCION ACETABULAR RECTA BAJO PERFIL"),
+            _glosa(777100, "SOBRECOSTO MERCADO", 3774400, 2626400, "Sobrecosto mercado – OPF",
+                   desc="TORNILLO DE 3,5 PARA PELVIS EXTRA LARGO"),
+        ]  # fmt: skip
+        lineas = [
+            (F, "FMO00974", "PLACA DE RECONSTRUCCION ACETABULAR RECTA BAJO PERFIL", 1, 4110700),
+            (F, "FMO01753", "TORNILLO DE 3,5 PARA PELVIS EXTRA LARGO", 4, 3774400),
+            (F, "795301A", "REDUCCION ABIERTA DE FRACTURA DE ACETABULO", 1, 7885100),
+        ]
+        filas_obj, _, _, _ = _armar(tmp_path, filas, lineas)
+        assert [f["SLNSERPRO"] for f in filas_obj] == ["FMO00974", "FMO01753"]
+
+
+class TestNiUnPesoDeMasNiDeMenos:
+    def _lote(self, valor, items):
+        filas = [_glosa(77705, "…", 9_000_000, valor, "MVC medicamentos")]
+        return filas, [_item(1, 77705, *i) for i in items]
+
+    def test_al_rebajar_ningun_item_pasa_su_propia_glosa(self, tmp_path):
+        filas, detalle = self._lote(
+            4000,
+            [
+                ("PARACETAMOL", "NO ES PERTINENTE PAGO", "Pertinencia", None),
+                ("MORFINA 10 MG SOLUCION INYECTABLE", "SE OBJETA MVC", "Termómetro", 750),
+            ],
+        )
+        lineas = [
+            (F, "PAR", "PARACETAMOL (ACETAMINOFEN) 1G/100ML", 1, 1000),
+            (F, "MOR", "MORFINA CLORHIDRATO AMP X 10 MG/ML", 10, 10000),
+        ]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle)
+        por = _por_codigo(filas_obj)
+        assert por["PAR"] <= 1000 and por["MOR"] <= 10000 - 750 * 10
+        assert sum(por.values()) == 3500, "los ítems dan $3.500: no se rebaja nada"
+
+    def test_la_rebaja_en_proporcion_no_pierde_ni_crea_un_peso(self, tmp_path):
+        filas, detalle = self._lote(
+            1000,
+            [
+                ("PARACETAMOL", "NO ES PERTINENTE PAGO", "Pertinencia", None),
+                ("DIPIRONA", "NO ES PERTINENTE PAGO", "Pertinencia", None),
+                ("MORFINA", "NO ES PERTINENTE PAGO", "Pertinencia", None),
+            ],
+        )
+        lineas = [
+            (F, "PAR", "PARACETAMOL 1G", 1, 1000),
+            (F, "DIP", "DIPIRONA SODICA AMP", 1, 1000),
+            (F, "MOR", "MORFINA CLORHIDRATO AMP", 1, 1000),
+        ]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle)
+        assert sum(f["CROVALOBJ"] for f in filas_obj) == 1000
+        en_el_reporte = sum(t["valor"] for t in trazas if t["confianza"] != "SIN CRUCE")
+        assert en_el_reporte == 1000, "el reporte de cruce suma lo mismo que el archivo"
+
+    def test_lo_que_no_cabe_no_se_cuenta_dos_veces(self, tmp_path):
+        filas, detalle = self._lote(
+            100_000,
+            [
+                ("MORFINA 10 MG", "SE OBJETA MVC", "Termómetro", 1800),
+                ("MORFINA", "NO ES PERTINENTE PAGO", "Pertinencia", None),
+            ],
+        )
+        lineas = [(F, "MOR", "MORFINA CLORHIDRATO AMP X 10 MG/ML", 10, 30000)]
+        filas_obj, trazas, avisos, _ = _armar(tmp_path, filas, lineas, detalle)
+        va, no_va = _todo(filas_obj, trazas)
+        assert va == 30000 and va + no_va == 100_000
+        assert any("NO CUADRA por $70.000" in a for a in avisos)
+
+
+class TestLecturaRobusta:
+    def test_el_total_del_pie_con_la_factura_repetida_no_entra(self, tmp_path):
+        filas = [
+            _glosa(21722, "TAC 3D", 50000, 50000, "Pertinencia – TAC 3D"),
+            [F, None, None, "TOTAL", None, 50000, 0, None, 50000],
+        ]
+        omitidos: list[dict] = []
+        objeciones = bot.leer_axa(_crear(tmp_path / "g.xlsx", filas), omitidos=omitidos)
+        assert len(objeciones) == 1 and omitidos[0]["motivo"] == cd.OMITIDO_TOTAL
+
+    def test_con_dos_facturas_un_item_con_la_linea_mala_no_se_pega_a_ciegas(self, tmp_path):
+        filas = [
+            _glosa(77705, "…", 9_000_000, 100_000, "MVC medicamentos"),
+            _glosa(77705, "…", 9_000_000, 100_000, "MVC medicamentos", factura=F2),
+        ]
+        detalle = [_item(9, 77705, "MORFINA 10 MG", "SE OBJETA MVC", "Termómetro", 1800)]
+        objeciones = bot.leer_axa(_crear(tmp_path / "g.xlsx", filas, detalle))
+        assert all(o["items"] == [] or o["items"][0].get("de") == "TEXTO" for o in objeciones)
+        avisos = bot.avisos_del_lote(objeciones, [], [])
+        assert any("no se pudieron pegar" in a and "MORFINA" in a for a in avisos)
+
+    def test_un_item_sin_codigo_no_se_pega_a_un_renglon_que_no_es_de_grupo(self, tmp_path):
+        filas = [
+            _glosa(39118, _CAPSULORRAFIA, 54100, 54100, "Incluido en procedimiento principal"),
+            _glosa(77705, "…", 9_000_000, 100_000, "MVC medicamentos"),
+        ]
+        detalle = [_item(1, None, "MORFINA 10 MG", "SE OBJETA MVC", "Termómetro", 1800)]
+        o1, _ = bot.leer_axa(_crear(tmp_path / "g.xlsx", filas, detalle))
+        assert o1["items"] == []
+
+    def test_la_hoja_de_items_con_otros_nombres_se_lee(self, tmp_path):
+        ruta = _crear(
+            tmp_path / "g.xlsx", [_glosa(77705, "…", 9_000_000, 100_000, "MVC medicamentos")]
+        )
+        wb = openpyxl.load_workbook(str(ruta))
+        ws = wb.create_sheet("ITEMS")
+        ws.append(["Línea", "Nombre del ítem (según AXA)", "Qué objeta AXA",
+                   "Valor reconocido por AXA (tarifa SOAT)"])  # fmt: skip
+        ws.append([1, "MORFINA 10 MG", "SE OBJETA MVC", 1800])
+        wb.save(str(ruta))
+        (o,) = bot.leer_axa(ruta)
+        assert [(i["item"], i["reconocido"]) for i in o["items"]] == [("MORFINA 10 MG", 1800)]
+
+    def test_el_codigo_de_glosa_que_trae_el_archivo_va_limpio(self, tmp_path):
+        assert bot.codigo_limpio("CL08 01 PERTINENCIA-APOYO DX") == "CL0801"
+        assert bot.codigo_limpio("N/A") == ""
+        wb = openpyxl.Workbook()
+        wb.active.title = "GLOSA"
+        wb.active.append([*_GLOSA, "Código glosa"])
+        wb.active.append([*_glosa(21722, "TAC", 100, 100, "Pertinencia – TAC"), "N/A"])
+        ruta = tmp_path / "g.xlsx"
+        wb.save(str(ruta))
+        (o,) = bot.leer_axa(ruta)
+        assert o["codigo"] == "" and "no es un código" in o["avisos_lectura"][0]
+
+    def test_un_codigo_soat_con_decimal_se_lee_entero(self):
+        assert bot._codigo_de_celda(39140.0) == "39140"
+        assert bot._codigo_de_celda(777100) == "777100"
+
+    def test_una_causal_que_menciona_insumos_no_vuelve_grupo_al_renglon(self, tmp_path):
+        filas = [_glosa(21722, "TAC 3D NO APORTA", 50000, 50000,
+                        "Pertinencia – TAC 3D sin hallazgos (incluye medio de contraste e insumos)")]  # fmt: skip
+        lineas = [
+            (
+                F,
+                "879910",
+                "TOMOGRAFIA COMPUTADA EN RECONSTRUCCION TRIDIMENSIONAL",
+                1,
+                50000,
+                "879910",
+            )
+        ]
+        filas_obj, _, _, _ = _armar(tmp_path, filas, lineas)
+        assert [(f["SLNSERPRO"], f["CROVALOBJ"]) for f in filas_obj] == [("879910", 50000)]
+
+    def test_un_renglon_con_glosa_en_cero_queda_en_el_reporte(self, tmp_path):
+        filas = [_glosa(21722, "TAC 3D", 50000, 0, "Pertinencia – TAC 3D", liquidado=50000)]
+        lineas = [
+            (
+                F,
+                "879910",
+                "TOMOGRAFIA COMPUTADA EN RECONSTRUCCION TRIDIMENSIONAL",
+                1,
+                50000,
+                "879910",
+            )
+        ]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas)
+        assert filas_obj == [] and "$0" in trazas[0]["aviso"]
+
+    def test_el_texto_sin_hoja_detalle_lee_el_nombre_entero(self):
+        texto = (
+            "NO ES PERTINENTE PAGO DE ACIDO TRANEXAMICO YA QUE NO HAY SANGRADO\n"
+            "SE OBJETA EL COBRO DE PROTESIS VASCULAR BIFURCADA POR FALTA DE PERTINENCIA\n"
+            "NO ES PERTINENTE EL PAGO, YA QUE SE EVIDENCIA ART 49 DECRETO 2423 … AUNQUE ESTOS NO "
+            "SEAN REUTILIZABLES BOLSA RECOLECTORA DE ORINA ADULTO,ELECTRODO ECG ADULTO"
+        )
+        assert [i["item"] for i in bot.items_del_texto(texto)] == [
+            "ACIDO TRANEXAMICO",
+            "PROTESIS VASCULAR BIFURCADA",
+            "BOLSA RECOLECTORA DE ORINA ADULTO",
+            "ELECTRODO ECG ADULTO",
+        ]
+
+
+class TestNingunaCausalNuevaRecibeCodigo:
+    @pytest.mark.parametrize(
+        ("tipo", "obs"),
+        [
+            ("Pertinencia – estancia en UCI no justificada", ""),
+            ("", "NO ES PERTINENTE LA INTERCONSULTA POR PSIQUIATRIA"),
+            ("", "NO ES PERTINENTE EL TRASLADO EN AMBULANCIA"),
+            ("Sobrecosto – honorarios de anestesiología", ""),
+            ("", "SE AJUSTA A TARIFA SOAT EL VALOR DE LA CONSULTA"),
+        ],
+    )
+    def test_queda_sin_codigo(self, tipo, obs):
+        o = {"tipo": tipo, "observacion": obs, "soat": "38110", "codigo": "", "descripcion": ""}
+        assert bot.codigo_de_glosa(o) == ("", "")
+
+    def test_la_neurolisis_sin_causal_de_trabajo_sigue_siendo_cirugia(self):
+        """El texto de AXA dice «NO SE APORTAN… IMÁGENES DIAGNÓSTICAS»: eso es lo
+        que faltó, no lo que se objeta."""
+        obs = (
+            "NO ES PERTINENTE EL COBRO DE LOS PROCEDIMIENTOS DE NEUROLISIS, YA QUE NO SE EVIDENCIA "
+            "EN LA HISTORIA CLÍNICA. NO SE APORTAN AYUDAS DIAGNÓSTICAS IMÁGENES DIAGNÓSTICAS"
+        )
+        o = {"tipo": "", "observacion": obs, "soat": "39106", "codigo": ""}
+        assert bot.codigo_de_glosa(o)[0] == "CL5801"
+
+    def test_la_urgencia_reliquidada_a_otra_tarifa_es_pertinencia(self):
+        o = {"tipo": "Pertinencia – consulta de urgencias (reliquida a tarifa 39141)",
+             "observacion": "", "soat": "39145", "codigo": ""}  # fmt: skip
+        assert bot.codigo_de_glosa(o)[0] == "CL5301"
+
+    def test_un_material_solo_en_su_renglon_va_con_el_codigo_de_su_item(self):
+        o = {"tipo": "", "observacion": "NO ES PERTINENTE EL PAGO, ART 49 DECRETO 2423 DERECHOS DE SALA",
+             "soat": "77702", "codigo": "", "descripcion": "GUANTES ESTERILES"}  # fmt: skip
+        assert bot.codigo_de_glosa(o)[0] == "FA0502"
+
+    @pytest.mark.parametrize(
+        ("item", "causa"),
+        [
+            ({"que": "NO ES PERTINENTE PAGO", "texto": "PARACETAMOL, NO ESTA INCLUIDO EN EL ESCALONAMIENTO"},
+             "PERTINENCIA"),
+            ({"que": "NO ES PERTINENTE EL PAGO", "referencia": "Artículo 49 Decreto 2423"}, "SALA"),
+            ({"que": "SE OBJETA MAYOR VALOR COBRADO", "reconocido": 1920}, "MVC"),
+            ({"que": "OTRA COSA"}, ""),
+        ],
+    )  # fmt: skip
+    def test_la_causa_de_cada_item(self, item, causa):
+        assert bot.causa_del_item(item) == causa
+
+    def test_un_item_sin_causa_no_se_carga(self):
+        s = bot.servicios_de_la_factura(_dgh([(F, "MOR", "MORFINA", 1, 1000)])[F])["MOR"]
+        assert bot.glosa_del_item({"que": "OTRA COSA"}, s)[0] == 0
+
+
+class TestAvisosNuevos:
+    def test_el_export_del_dgh_que_no_suma_la_factura_se_avisa(self, tmp_path):
+        filas = [_glosa(21722, "TAC 3D", 50000, 50000, "Pertinencia – TAC 3D")]
+        lineas = [
+            (
+                F,
+                "879910",
+                "TOMOGRAFIA COMPUTADA EN RECONSTRUCCION TRIDIMENSIONAL",
+                1,
+                50000,
+                "879910",
+            ),
+            (F, "890701", "CONSULTA", 1, 40_000_000, "890701"),
+        ]
+        _, _, avisos, _ = _armar(tmp_path, filas, lineas)
+        assert any("VR ENT" in a and "$36.749.788" in a for a in avisos)
+
+    def test_crdobserv_separa_el_precio_de_axa_del_valor(self):
+        texto = "SE OBJETA MVC EN CATETER SE RECONOCE A PRECIO DE TERMOMETRO MINSALUD $ 90.000"
+        assert bot.construir_crdobserv("TA0601", "CATETER", texto, 566800).endswith(
+            "90.000 $566800"
+        )
+        assert bot.construir_crdobserv("CL0801", "TAC", "NO APORTA", 100).endswith("NO APORTA$100")

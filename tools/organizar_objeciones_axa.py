@@ -21,33 +21,39 @@ CÓMO VIENE EL ARCHIVO DE AXA (lote del 19-10-2026):
 LO QUE AXA NO MANDA, Y CÓMO SE RESUELVE:
 
 1. **El código de glosa (TA, SO, CL…).** AXA escribe la causal en palabras.
-   El código sale de la clasificación que aprobó Yesid el 19-10-2026
-   (`CODIGO_POR_CAUSAL`, abajo). Una causal que no esté en esa lista no se
+   El código sale de la clasificación que aprobó Yesid el 19-10-2026 (registro
+   OT-05; las constantes de abajo). Una causal que no esté en esa lista no se
    inventa: el renglón sale sin código y el bot lo avisa.
 
 2. **El servicio del DGH.** AXA cobra por el tarifario SOAT y parte cada
    cirugía en sus pedazos (cirujano, anestesiólogo, ayudante, sala,
    materiales). El DGH tiene la cirugía en un solo renglón. El renglón se
    ubica así, de más firme a menos:
-     a. **Varios renglones de AXA con el mismo texto** suman exactamente un
-        servicio del DGH: son los pedazos de esa cirugía (39118 + 39105 +
-        14330 = la CAPSULORRAFIA DE CADERA, $380.400).
-     b. **El código SOAT de AXA es el de un servicio del DGH**, según la
+     a. **El código SOAT de AXA es el de un servicio del DGH**, según la
         homologación CUPS→SOAT del Ministerio (21722 = la tomografía en
-        reconstrucción tridimensional, 879910), y el valor cobrado cuadra.
-     c. **El motor común** (`_cruce_dgh`), con el nombre (el del PDF, o el del
-        manual SOAT para ese código) y el valor cobrado.
-     d. Si varios servicios empatan, **no se adivina**: se completa con uno de
-        ellos (regla 3, ninguna celda vacía) y va a `REVISAR`.
+        reconstrucción tridimensional, 879910), y el valor cobrado cuadra; o
+        el motor común (`_cruce_dgh`) lo encuentra con certeza por el nombre y
+        el valor.
+     b. **Varios renglones de AXA con el mismo texto**, que no se resolvieron
+        solos, suman exactamente un servicio del DGH: son los pedazos de esa
+        cirugía (39118 + 39105 + 14330 = la CAPSULORRAFIA DE CADERA, $380.400).
+     c. Lo demás, con menos certeza (MEDIA o BAJA, siempre en `REVISAR`). Si
+        varios servicios empatan, **no se adivina**: se completa con uno de
+        ellos (regla 3, ninguna celda vacía) y se dice entre cuáles.
+   El cupo de cada servicio se reparte en ese orden: primero lo seguro. Un
+   renglón dudoso nunca le quita el cupo a uno seguro.
 
 3. **Medicamentos y materiales: ítem por ítem** (lo escogió Yesid el
-   19-10-2026). Cada ítem que nombra AXA va a su renglón del DGH:
+   19-10-2026, registro OT-06). Cada ítem que nombra AXA va a su renglón del
+   DGH:
      - MVC (precio): lo facturado menos lo que AXA dice que reconoce por
        unidad × las unidades facturadas;
      - no pertinente, incluido en el procedimiento, o en los derechos de sala
        (Art. 49 del Decreto 2423): el valor completo del renglón.
-   Lo que AXA glosó de más de lo que eso da **no se carga**: se lista como
-   NO CUADRA, para aclararlo con AXA.
+   El ítem se busca por el nombre, nunca por el valor (AXA no lo da por
+   ítem). Si las cifras que da AXA (50 MG, X500 ML) no están en el nombre del
+   DGH, es otro producto y no se usa. Lo que AXA glosó de más de lo que dan
+   los ítems **no se carga**: se lista como NO CUADRA, para aclararlo con AXA.
 
 REGLAS FIJAS DEL FORMATO (ver CLAUDE.md, valen para todas las entidades):
     CTNCENCOS  → siempre vacía
@@ -60,16 +66,17 @@ REGLAS FIJAS DEL FORMATO (ver CLAUDE.md, valen para todas las entidades):
                  los servicios que le corresponden; lo que no cabe en ninguno
                  se lista como NO CUADRA (regla DGH-09).
 
-OJO, sin comprobar contra el DGH: AXA es un seguro SOAT, como el ADRES, y en
-el ADRES el DGH sólo aceptó el código del tarifario SOAT en SLNSERPRO. Este bot
-pone el código del DGH, que es la regla para las demás entidades. Si el cargue
-contesta «la cuenta por cobrar no tiene asociado el servicio», es eso.
+OJO, sin comprobar contra el DGH (registro P-80): AXA es un seguro SOAT, como
+el ADRES, y en el ADRES el DGH sólo aceptó el código del tarifario SOAT en
+SLNSERPRO. Este bot pone el código del DGH, que es la regla para las demás
+entidades. Si el cargue contesta «la cuenta por cobrar no tiene asociado el
+servicio», es eso.
 
 USO:
     py tools\\organizar_objeciones_axa.py ^
         --entrada       "D:\\...\\GLOSA_AXA.xlsx" ^
         --servicios-dgh "D:\\...\\SERVICIOS_FACTURADOS_DGH.xlsx" ^
-        --salida        "D:\\...\\OBJECIONES_AXA_19102026.xlsx" --consolidado ^
+        --salida        "D:\\...\\OBJECIONES_AXA_19102026.xlsx" ^
         --reporte-cruce "D:\\...\\CRUCE_AXA_19102026.xlsx" ^
         --fecha 2026-10-19
 
@@ -163,7 +170,7 @@ GENUSUARIO4_CONST = "999"
 GRUPO_CLINICO = "CL"
 
 
-# ─── Los códigos de glosa que aprobó Yesid (19-10-2026) ──────────────────────
+# ─── Los códigos de glosa que aprobó Yesid (19-10-2026, registro OT-05) ──────
 #
 # AXA no manda el código del Manual Único: escribe la causal en palabras. Esta
 # es la clasificación que se le propuso y que aprobó, por causal. Una causal
@@ -201,19 +208,35 @@ CODIGO_DEL_ITEM: dict[tuple[str, str], str] = {
     (GRUPO_MATERIALES, CAUSA_SALA): INCLUIDO_EN_SALA,
 }
 
-# Palabras enteras que dicen que la glosa es de un apoyo diagnóstico. Enteras:
-# «ANGIOTAC» aparece en el texto de la reconstrucción vascular y no la vuelve
-# una glosa de imágenes.
+# Qué se objeta, en palabras enteras. «ANGIOTAC» aparece en el texto de la
+# reconstrucción vascular y no la vuelve una glosa de imágenes; «IMÁGENES
+# DIAGNÓSTICAS» aparece en el de la neurolisis como lo que faltó, y tampoco.
 _APOYO_DX = re.compile(
-    r"\b(TAC|RX|RADIOGRAF\w*|TOMOGRAF\w*|LABORATORIO\w*|ECOGRAF\w*|RESONANCIA\w*|IMAGEN\w*)\b"
+    r"(?<!ANGIO )\b(TAC|RX|RADIOGRAF\w*|TOMOGRAF\w*|LABORATORIO\w*|ECOGRAF\w*|RESONANCIA\w*)\b"
+)
+_CIRUGIA = re.compile(
+    r"\b(NEUROLISIS|RECONSTRUCCION\w*|ANASTOMOSIS|CIRUGI\w*|QUIRURGIC\w*|PROCEDIMIENTOS?"
+    r"|CAPSULORRAFIA|OSTEOSINTESIS|REDUCCION\s+ABIERTA)\b"
 )
 _URGENCIAS = re.compile(r"\bCONSULTA\s+DE\s+URGENCIAS?\b")
-_ART_75 = re.compile(r"\bART(ICULO)?\.?\s*75\b|\bINCLUID[OA]S?\s+EN\s+(LOS\s+)?HONORARIOS\b")
+_ART_75 = re.compile(
+    r"\bART(ICULO)?\s*75\b|\bINCLUID[OA]S?\s+EN\s+(LOS\s+)?HONORARIOS\b"
+    r"|\bINCLUIDOS\s+EN\s+LAS\s+TARIFAS\s+DE\s+SERVICIOS\s+PROFESIONALES\b"
+)
 _INCLUIDO_EN_PRINCIPAL = re.compile(
     r"\bINCLUID[OA]S?\s+(EN|DENTRO\s+DEL?)\s+(EL\s+)?PROCEDIMIENTO\s+(QUIRURGICO\s+)?PRINCIPAL\b"
 )
-_TARIFA = re.compile(r"\b(SOBRECOSTO|MVC|TARIFA\w*)\b")
-_PERTINENCIA = re.compile(r"\b(PERTINEN\w*|NO\s+PERTINENTE)\b")
+_TARIFA = re.compile(r"\b(SOBRECOSTO|MVC|MAYOR\s+VALOR\s+COBRADO|TARIFA\w*)\b")
+_DISPOSITIVO = re.compile(
+    r"\b(OPF|MATERIAL\w*|OSTEOSINTESIS|DISPOSITIVO\w*|INSUMO\w*|PLACA\w*|TORNILLO\w*|PROTESIS)\b"
+)
+_MEDICAMENTO = re.compile(r"\bMEDICAMENTO\w*\b")
+_PERTINENCIA = re.compile(r"\bPERTINEN\w*\b")
+# Hasta dónde llega «lo que se objeta» en el texto de AXA: lo que sigue es la
+# justificación («…NEUROLISIS, YA QUE NO SE APORTAN IMÁGENES DIAGNÓSTICAS»).
+_FIN_DEL_OBJETO = re.compile(
+    r"\s(YA\s+QUE|DADO\s+QUE|PORQUE|PUES|POR\s+(FALTA|INSUFICIENCIA|NO)|SIN\s|AL\s+ESTAR)\b|[,.;:]"
+)
 
 
 def _grande(texto: object) -> str:
@@ -221,33 +244,73 @@ def _grande(texto: object) -> str:
     return norm_desc(texto)
 
 
+def _objeto(texto: object) -> str:
+    """La primera parte del texto de AXA: QUÉ objeta, sin el porqué."""
+    t = norm_header(texto)
+    m = _FIN_DEL_OBJETO.search(t)
+    return _grande(t[: m.start()] if m else t)
+
+
+def _primera_clausula(texto: object) -> str:
+    """El texto de AXA hasta la primera coma o punto («SE GLOSA POR NO
+    PERTINENCIA EL COBRO DE CAPSULORRAFIA»): ahí nombra lo que cobra."""
+    return _grande(re.split(r"[,.;:]", norm_header(texto), maxsplit=1)[0])
+
+
+_RE_CODIGO_GLOSA = re.compile(r"^([A-Z]{2})\s*(\d{2})\s*(\d{2})\b")
+
+
+def codigo_limpio(valor: object) -> str:
+    """«CL08 01 PERTINENCIA…» → «CL0801». Lo que no tiene esa forma → «»."""
+    m = _RE_CODIGO_GLOSA.match(norm_header(valor))
+    return f"{m.group(1)}{m.group(2)}{m.group(3)}" if m else ""
+
+
+def _causa_de_la_pertinencia(objeto: str) -> tuple[str, str]:
+    if _URGENCIAS.search(objeto):
+        return PERTINENCIA_URGENCIAS, "consulta de urgencias no pertinente"
+    if _APOYO_DX.search(objeto):
+        return PERTINENCIA_APOYO_DX, "apoyo diagnóstico no pertinente"
+    if _CIRUGIA.search(objeto):
+        return PERTINENCIA_CIRUGIA, "procedimiento quirúrgico no pertinente"
+    return "", ""
+
+
 def codigo_de_glosa(o: dict) -> tuple[str, str]:
     """(código, por qué) para un renglón de la hoja GLOSA que no se parte en ítems.
 
-    Manda la causal de trabajo («Tipo de objeción»); si viene vacía, el texto de
-    AXA. El orden importa: la capsulorrafia dice «NO PERTINENCIA» y también
-    «INCLUIDOS DENTRO DEL PROCEDIMIENTO QUIRÚRGICO PRINCIPAL», y es lo segundo.
+    Manda la causal de trabajo («Tipo de objeción»); si viene vacía, lo que
+    AXA dice que objeta (la primera parte de su texto, sin el porqué). Sólo da
+    los códigos que aprobó Yesid el 19-10-2026, cada uno para su causal: si la
+    causal es otra (una estancia, un traslado, una tarifa de honorarios),
+    devuelve («», «») y el bot avisa. El orden importa: la capsulorrafia dice
+    «NO PERTINENCIA» y también «INCLUIDOS DENTRO DEL PROCEDIMIENTO QUIRÚRGICO
+    PRINCIPAL», y es lo segundo.
     """
     if o.get("codigo"):
         return o["codigo"], "el código que trae el archivo"
-    for texto in (o.get("tipo"), o.get("observacion")):
-        t = _grande(texto)
-        if not t:
-            continue
-        if _ART_75.search(t):
-            return INCLUIDO_EN_HONORARIOS, "incluido en los honorarios (Art. 75)"
-        if _INCLUIDO_EN_PRINCIPAL.search(t):
-            return INCLUIDO_EN_CIRUGIA, "incluido en el procedimiento principal"
-        if _TARIFA.search(t):
-            if grupo_del_renglon(o) == GRUPO_MEDICAMENTOS:
-                return TARIFA_MEDICAMENTO, "tarifa de medicamentos"
+    grupo = CODIGOS_GRUPO.get(str(o.get("soat") or "").strip(), "")
+    if grupo:
+        # Un medicamento o un material solo en su renglón: va con su ítem.
+        causa = causa_del_item(
+            {"que": o.get("tipo"), "referencia": "", "texto": o.get("observacion")}
+        )
+        codigo = CODIGO_DEL_ITEM.get((grupo, causa), "")
+        return (codigo, f"{grupo.lower()}, {causa.lower()}") if codigo else ("", "")
+    completo = _grande(f"{o.get('tipo') or ''} {o.get('observacion') or ''}")
+    if _ART_75.search(completo):
+        return INCLUIDO_EN_HONORARIOS, "incluido en los honorarios (Art. 75)"
+    if _INCLUIDO_EN_PRINCIPAL.search(completo):
+        return INCLUIDO_EN_CIRUGIA, "incluido en el procedimiento principal"
+    objeto = _grande(o.get("tipo")) or _objeto(o.get("observacion"))
+    if _PERTINENCIA.search(objeto):
+        return _causa_de_la_pertinencia(objeto)
+    if _TARIFA.search(objeto):
+        cosa = f"{objeto} {_grande(o.get('descripcion'))}"
+        if _MEDICAMENTO.search(cosa):
+            return TARIFA_MEDICAMENTO, "tarifa de medicamentos"
+        if _DISPOSITIVO.search(cosa):
             return TARIFA_DISPOSITIVO, "tarifa de dispositivos (OPF, materiales)"
-        if _PERTINENCIA.search(t):
-            if _URGENCIAS.search(t):
-                return PERTINENCIA_URGENCIAS, "consulta de urgencias no pertinente"
-            if _APOYO_DX.search(t):
-                return PERTINENCIA_APOYO_DX, "apoyo diagnóstico no pertinente"
-            return PERTINENCIA_CIRUGIA, "procedimiento no pertinente"
     return "", ""
 
 
@@ -255,31 +318,49 @@ def causa_del_item(item: dict) -> str:
     """Qué objeta AXA de un ítem: MVC, derechos de sala, incluido o pertinencia.
 
     El orden importa: los ítems del Art. 49 dicen «NO ES PERTINENTE EL PAGO» y
-    lo que los define es que van en los derechos de sala.
+    lo que los define es que van en los derechos de sala. «Incluido» sólo
+    cuenta si es en el procedimiento («no está incluido en el escalonamiento»
+    no es eso). Si no se reconoce, «»: el ítem no se carga y va a REVISAR.
     """
     t = _grande(" ".join(str(item.get(k) or "") for k in ("que", "referencia", "texto")))
-    if re.search(r"\bMVC\b", t):
+    if re.search(r"\bMVC\b|\bMAYOR\s+VALOR\s+COBRADO\b", t):
         return CAUSA_MVC
-    if re.search(r"\bART\s*49\b|\bDERECHOS\s+DE\s+SALA\b", t):
+    if item.get("reconocido") is not None and re.search(r"\bA\s+PRECIO\s+DE\b", t):
+        return CAUSA_MVC
+    if re.search(r"\bART(ICULO)?\s*49\b|\bDERECHOS\s+DE\s+SALA\b", t):
         return CAUSA_SALA
-    if re.search(r"\bINCLUID[OA]S?\b", t) or re.search(r"\bCOBRO\s+ADICIONAL\b", t):
+    if re.search(r"\bCOBRO\s+ADICIONAL\b", t) or re.search(
+        r"\bINCLUID[OA]S?\s+(EN|DENTRO\s+DEL?)\s+(EL\s+)?(PROCEDIMIENTO|CIRUGIA|ACTO\s+QUIRURGICO)\b",
+        t,
+    ):
         return CAUSA_INCLUIDO
     if _PERTINENCIA.search(t):
         return CAUSA_PERTINENCIA
     return ""
 
 
+def _grupo_de_texto(texto: object) -> str:
+    t = _grande(texto)
+    if t.startswith("MEDICAMENTO"):
+        return GRUPO_MEDICAMENTOS
+    if t.startswith("MATERIAL") or t.startswith("INSUMO") or t.startswith("DISPOSITIVO"):
+        return GRUPO_MATERIALES
+    return ""
+
+
 def grupo_del_renglon(o: dict) -> str:
-    """MEDICAMENTOS o MATERIALES si el renglón de AXA junta varios ítems."""
+    """MEDICAMENTOS o MATERIALES si el renglón de AXA junta varios ítems.
+
+    Por el código de grupo de AXA (77705, 77702) o, si el renglón trae ítems de
+    la hoja DETALLE, por la columna «Grupo» de esos ítems. Nunca por una
+    palabra suelta de la causal: «TAC 3D… (incluye medio de contraste e
+    insumos)» no es un renglón de materiales.
+    """
     grupo = CODIGOS_GRUPO.get(str(o.get("soat") or "").strip())
     if grupo:
         return grupo
-    t = _grande(f"{o.get('tipo') or ''} {o.get('grupo') or ''}")
-    if re.search(r"\bMEDICAMENTO", t):
-        return GRUPO_MEDICAMENTOS
-    if re.search(r"\b(MATERIAL\w*|INSUMO\w*)\b", t) and not re.search(r"\bOPF\b", t):
-        return GRUPO_MATERIALES
-    return ""
+    grupos = {_grupo_de_texto(i.get("grupo")) for i in o.get("items") or []} - {""}
+    return grupos.pop() if len(grupos) == 1 else ""
 
 
 def crotipobj_factura(codigos: set[str]) -> int:
@@ -298,11 +379,16 @@ def crotipobj_factura(codigos: set[str]) -> int:
 
 
 def construir_crdobserv(codigo: str, nombre: str, texto: str, valor: int) -> str:
-    """CRDOBSERV = ``<código> <servicio>: <texto de AXA>$<valor>``."""
+    """CRDOBSERV = ``<código> <servicio>: <texto de AXA>$<valor>``.
+
+    Si el texto de AXA termina en una cifra («…MINSALUD $ 90.000»), va un
+    espacio antes del valor: «$ 90.000$566800» se leía como una sola cifra.
+    """
     partes = [p for p in (_texto(nombre), _texto(texto)) if p]
     cuerpo = ": ".join(partes)
     prefijo = f"{codigo} " if codigo else ""
-    return f"{prefijo}{cuerpo}${valor}"
+    separa = " " if cuerpo[-1:].isdigit() else ""
+    return f"{prefijo}{cuerpo}{separa}${valor}"
 
 
 # ─── Los catálogos del Ministerio que ya están en el repositorio ─────────────
@@ -350,6 +436,13 @@ def _texto(v: object) -> str:
     return " ".join(str(v if v is not None else "").split())
 
 
+def _codigo_de_celda(v: object) -> str:
+    """Un código leído de una celda: 39140.0 (número con decimal) → «39140»."""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return _texto(v)
+
+
 def _clave(h: object) -> str:
     """Encabezado sin tildes ni puntuación: «Código proce. (SOAT)» → «CODIGO PROCE SOAT»."""
     return norm_desc(h)
@@ -389,29 +482,33 @@ OBLIGATORIAS_GLOSA = ("factura", "soat", "valor")
 
 
 def _detalle_campo(clave: str) -> str:
-    """El campo de la hoja DETALLE ITEMS que corresponde a un encabezado."""
+    """El campo de la hoja DETALLE ITEMS que corresponde a un encabezado.
+
+    El orden importa: «Valor reconocido por AXA (tarifa SOAT)» es el precio,
+    no el código SOAT.
+    """
     if clave.startswith("LINEA"):
         return "linea"
-    if "SOAT" in clave:
-        return "soat"
-    if clave.startswith("ITEM"):
-        return "item"
+    if "RECONOCIDO" in clave:
+        return "reconocido"
     if clave.startswith("QUE OBJETA"):
         return "que"
     if clave.startswith("REFERENCIA"):
         return "referencia"
-    if "RECONOCIDO" in clave:
-        return "reconocido"
     if clave.startswith("TEXTO"):
         return "texto"
     if clave.startswith("NOTA"):
         return "nota"
     if clave.startswith("GRUPO"):
         return "grupo"
+    if "ITEM" in clave.split() or clave.startswith("NOMBRE"):
+        return "item"
+    if "SOAT" in clave:
+        return "soat"
     return ""
 
 
-def mapear_columnas(encabezados: tuple) -> dict[str, int]:
+def mapear_columnas(encabezados: tuple, estricto: bool = True) -> dict[str, int]:
     """{campo: posición} de la hoja GLOSA. Si falta alguna indispensable se
     detiene diciendo cuál, en vez de entregar un archivo incompleto."""
     claves = [_clave(h) for h in encabezados]
@@ -421,7 +518,7 @@ def mapear_columnas(encabezados: tuple) -> dict[str, int]:
         if pos is not None:
             indices[campo] = pos
     faltan = [c for c in OBLIGATORIAS_GLOSA if c not in indices]
-    if faltan:
+    if faltan and estricto:
         raise ValueError(
             "El archivo de AXA no trae las columnas "
             f"{', '.join(faltan)}. Encabezados leídos: {[h for h in claves if h]}. "
@@ -431,7 +528,12 @@ def mapear_columnas(encabezados: tuple) -> dict[str, int]:
     return indices
 
 
+def _encabezados(ws) -> tuple:
+    return next(ws.iter_rows(values_only=True, max_row=1), ()) or ()
+
+
 def _hoja_glosa(wb, hoja: str | None):
+    """La hoja GLOSA por su nombre; si no, la que tenga las columnas de la glosa."""
     if hoja:
         objetivo = _texto(hoja).upper()
         ws = next((x for x in wb.worksheets if _texto(x.title).upper() == objetivo), None)
@@ -439,11 +541,36 @@ def _hoja_glosa(wb, hoja: str | None):
             raise ValueError(f"La hoja '{hoja}' no existe en el archivo de AXA.")
         return ws
     con_nombre = next((x for x in wb.worksheets if norm_header(x.title) == "GLOSA"), None)
-    return con_nombre or wb.active
+    if con_nombre is not None:
+        return con_nombre
+    for ws in wb.worksheets:
+        idx = mapear_columnas(_encabezados(ws), estricto=False)
+        if all(c in idx for c in OBLIGATORIAS_GLOSA):
+            return ws
+    return wb.active
 
 
-def _hoja_detalle(wb):
-    return next((x for x in wb.worksheets if "DETALLE" in norm_header(x.title)), None)
+def _hoja_detalle(wb, glosa):
+    """La hoja de los ítems: por el nombre (DETALLE, ITEMS) o porque trae la
+    columna del ítem y la de la línea o el precio."""
+    for ws in wb.worksheets:
+        if ws is glosa:
+            continue
+        campos = {_detalle_campo(_clave(h)) for h in _encabezados(ws)}
+        nombre = norm_header(ws.title)
+        if "item" in campos and ("DETALLE" in nombre or "ITEM" in nombre):
+            return ws
+        if "item" in campos and ({"linea", "reconocido"} & campos):
+            return ws
+    return next(
+        (
+            x
+            for x in wb.worksheets
+            if x is not glosa
+            and ("DETALLE" in norm_header(x.title) or "ITEM" in norm_header(x.title))
+        ),
+        None,
+    )
 
 
 def _precio(valor: object) -> int | None:
@@ -453,18 +580,26 @@ def _precio(valor: object) -> int | None:
     return a_entero(valor)
 
 
-def leer_detalle(ws) -> list[dict]:
-    """Los ítems de la hoja DETALLE ITEMS, cada uno con la línea de la hoja GLOSA
-    a la que pertenece (la posición del renglón, sin contar el encabezado)."""
+def leer_detalle(ws) -> tuple[list[dict], str]:
+    """(ítems de la hoja DETALLE ITEMS, aviso si la hoja no se pudo leer).
+
+    Cada ítem lleva la línea de la hoja GLOSA a la que pertenece (el puesto del
+    renglón, sin contar el encabezado).
+    """
     filas = list(ws.iter_rows(values_only=True))
     if not filas:
-        return []
+        return [], ""
     campos = [_detalle_campo(_clave(h)) for h in filas[0]]
+    if "item" not in campos:
+        return [], (
+            f"la hoja «{ws.title}» parece el detalle de los ítems, pero no tiene una "
+            "columna con el nombre del ítem: no se leyó"
+        )
     items: list[dict] = []
     for n, fila in enumerate(filas[1:], start=2):
         if not any(fila):
             continue
-        d: dict = {"fila_detalle": n}
+        d: dict = {}
         for campo, valor in zip(campos, fila):
             if campo and campo not in d:
                 d[campo] = valor
@@ -475,36 +610,60 @@ def leer_detalle(ws) -> list[dict]:
             {
                 "fila_detalle": n,
                 "linea": a_entero(d.get("linea")) or None,
-                "soat": _texto(d.get("soat")),
+                "soat": _codigo_de_celda(d.get("soat")),
+                "grupo": _texto(d.get("grupo")),
                 "item": nombre,
                 "que": _texto(d.get("que")),
                 "referencia": _texto(d.get("referencia")),
                 "reconocido": _precio(d.get("reconocido")),
                 "texto": _texto(d.get("texto")),
                 "nota": _texto(d.get("nota")),
+                "de": "DETALLE",
             }
         )
-    return items
+    return items, ""
 
 
 # Lo que dice AXA de cada medicamento o insumo en el texto de un renglón de
-# grupo, por si el archivo llega sin la hoja DETALLE ITEMS.
+# grupo, por si el archivo llega sin la hoja DETALLE ITEMS. El nombre llega
+# hasta donde empieza el porqué («…DE ACIDO TRANEXAMICO YA QUE…»).
+_HASTA_EL_PORQUE = r"(?=\s+(?:YA\s+QUE|DADO\s+QUE|PORQUE|PUES|POR\s|INCLUID|SIN\s)|\s*[,.;]|$)"
 _RE_ITEM_MVC = re.compile(
     r"^(?:SE\s+OBJETA|NO\s+SE\s+RECONOCE)\s+MVC\s+(?:EN\s+)?(?P<item>.+?)\s*"
     r"SE\s+RECONOC\w*\s+A\s+PRECIO\b.*?\$\s*(?P<precio>[\d.,]+)"
 )
-_RE_ITEM_NO_PERTINENTE = re.compile(r"^NO\s+ES\s+PERTINENTE\s+(?:EL\s+)?PAGO\s+DE\s+(?P<item>\S+)")
-_RE_ITEM_INCLUIDO = re.compile(
-    r"^NO\s+SE\s+RECONOCE\s+COBRO\s+ADICIONAL\s+DE\s+(?P<item>.+?)\s+INCLUID"
+_RE_ITEM_NO_PERTINENTE = re.compile(
+    r"^NO\s+ES\s+PERTINENTE\s+(?:EL\s+)?PAGO\s*,?\s+DE(?:L)?\s+(?P<item>.+?)" + _HASTA_EL_PORQUE
 )
+_RE_ITEM_OBJETA_COBRO = re.compile(
+    r"^SE\s+OBJETA\s+EL\s+COBRO\s+DE(?:L)?\s+(?P<item>.+?)\s+POR\s+(?:FALTA\s+DE\s+)?PERTINENCIA"
+)
+_RE_ITEM_INCLUIDO = re.compile(
+    r"^NO\s+SE\s+RECONOCE\s+COBRO\s+ADICIONAL\s+DE(?:L)?\s+(?P<item>.+?)\s+INCLUID"
+)
+_RE_LISTA_ART_49 = re.compile(r"\bART(?:ICULO)?\.?\s*49\b.*\bREUTILIZABLES\b\s*(?P<lista>.+)$")
+
+
+def _item_de_texto(nombre: str, que: str, referencia: str, crudo: str, precio=None) -> dict:
+    return {
+        "item": _texto(nombre),
+        "que": que,
+        "referencia": referencia,
+        "reconocido": precio,
+        "texto": _texto(crudo),
+        "nota": "",
+        "grupo": "",
+        "de": "TEXTO",
+    }
 
 
 def items_del_texto(observacion: str) -> list[dict]:
     """Los ítems que AXA nombra uno por renglón en el texto de un grupo.
 
-    Sólo los de forma fija (MVC con su precio, «no es pertinente el pago de…»,
-    «no se reconoce cobro adicional de… incluida…»). Lo que no tiene esa forma
-    no se adivina: queda fuera y el renglón lo dice.
+    Sólo los de forma fija (MVC con su precio, «no es pertinente el pago
+    de…», «se objeta el cobro de… por falta de pertinencia», «no se reconoce
+    cobro adicional de… incluida…» y la lista del Art. 49). Lo que no tiene
+    esa forma no se adivina: queda fuera y el renglón lo dice.
     """
     items: list[dict] = []
     for crudo in str(observacion or "").splitlines():
@@ -514,42 +673,42 @@ def items_del_texto(observacion: str) -> list[dict]:
         m = _RE_ITEM_MVC.match(renglon)
         if m:
             items.append(
-                {
-                    "item": m.group("item").strip(),
-                    "que": "SE OBJETA MVC",
-                    "referencia": "",
-                    "reconocido": a_entero(m.group("precio")),
-                    "texto": _texto(crudo),
-                    "nota": "",
-                }
+                _item_de_texto(
+                    m.group("item"), "SE OBJETA MVC", "", crudo, a_entero(m.group("precio"))
+                )
             )
             continue
         m = _RE_ITEM_INCLUIDO.match(renglon)
         if m:
             items.append(
-                {
-                    "item": m.group("item").strip(),
-                    "que": "NO SE RECONOCE COBRO ADICIONAL",
-                    "referencia": "INCLUIDA DENTRO DEL PROCEDIMIENTO",
-                    "reconocido": None,
-                    "texto": _texto(crudo),
-                    "nota": "",
-                }
+                _item_de_texto(
+                    m.group("item"),
+                    "NO SE RECONOCE COBRO ADICIONAL",
+                    "INCLUIDA DENTRO DEL PROCEDIMIENTO",
+                    crudo,
+                )
             )
             continue
-        m = _RE_ITEM_NO_PERTINENTE.match(renglon)
+        m = _RE_LISTA_ART_49.search(renglon)
+        if m:
+            for nombre in m.group("lista").split(","):
+                if _texto(nombre):
+                    items.append(
+                        _item_de_texto(
+                            nombre, "NO ES PERTINENTE EL PAGO", "ART. 49 DERECHOS DE SALA", crudo
+                        )
+                    )
+            continue
+        m = _RE_ITEM_NO_PERTINENTE.match(renglon) or _RE_ITEM_OBJETA_COBRO.match(renglon)
         if m:
             items.append(
-                {
-                    "item": m.group("item").strip(),
-                    "que": "NO ES PERTINENTE PAGO",
-                    "referencia": "PERTINENCIA",
-                    "reconocido": None,
-                    "texto": _texto(crudo),
-                    "nota": "",
-                }
+                _item_de_texto(m.group("item"), "NO ES PERTINENTE PAGO", "PERTINENCIA", crudo)
             )
     return items
+
+
+def _es_total(*celdas: object) -> bool:
+    return any(es_renglon_de_total(_texto(c)) for c in celdas if c is not None)
 
 
 def leer_axa(ruta: Path, hoja: str | None = None, omitidos: list[dict] | None = None) -> list[dict]:
@@ -568,8 +727,8 @@ def leer_axa(ruta: Path, hoja: str | None = None, omitidos: list[dict] | None = 
         if not filas:
             raise ValueError(f"La hoja '{ws.title}' de {ruta.name} está vacía.")
         idx = mapear_columnas(filas[0])
-        detalle_ws = _hoja_detalle(wb)
-        detalle = leer_detalle(detalle_ws) if detalle_ws is not None else []
+        detalle_ws = _hoja_detalle(wb, ws)
+        detalle, aviso_detalle = leer_detalle(detalle_ws) if detalle_ws is not None else ([], "")
 
         objeciones: list[dict] = []
         linea = 0
@@ -584,35 +743,44 @@ def leer_axa(ruta: Path, hoja: str | None = None, omitidos: list[dict] | None = 
 
             factura = _texto(dato("factura"))
             valor = a_entero(dato("valor"))
-            if es_renglon_de_total(factura) or (
-                not factura and es_renglon_de_total(_texto(dato("soat")))
-            ):
-                anotar_omitido(omitidos, n, OMITIDO_TOTAL, valor, factura or _texto(dato("soat")))
+            # El pie de TOTAL: puede repetir la factura y decir TOTAL en otra
+            # columna, o no traer ni código SOAT ni texto.
+            if _es_total(dato("factura"), dato("soat"), dato("descripcion"), dato("observacion")):
+                anotar_omitido(omitidos, n, OMITIDO_TOTAL, valor, "TOTAL")
                 continue
             if not factura:
                 if valor:
                     anotar_omitido(omitidos, n, OMITIDO_SIN_FACTURA, valor, _texto(dato("soat")))
                 continue
+            crudo_codigo = dato("codigo")
             o = {
                 "fila_excel": n,
                 "linea": linea,
                 "cxc": factura_larga(factura),
                 "valor_factura": a_entero(dato("valor_factura")),
-                "soat": _texto(dato("soat")),
+                "soat": _codigo_de_celda(dato("soat")),
                 "descripcion": _texto(dato("descripcion")),
                 "observacion": str(dato("observacion") or "").strip(),
                 "cobrado": a_entero(dato("cobrado")),
                 "liquidado": a_entero(dato("liquidado")),
                 "tipo": _texto(dato("tipo")),
                 "valor": valor,
-                "codigo": re.sub(r"\s+", "", norm_header(dato("codigo"))),
+                "codigo": codigo_limpio(crudo_codigo),
                 "items": [],
-                "items_de": "",
                 "avisos_lectura": [],
             }
+            if _texto(crudo_codigo) and not o["codigo"]:
+                o["avisos_lectura"].append(
+                    f"la celda del código de glosa dice «{_texto(crudo_codigo)}», que no es un "
+                    "código del Manual Único: no se usó"
+                )
             objeciones.append(o)
 
         _pegar_items(objeciones, detalle)
+        if aviso_detalle:
+            for o in objeciones:
+                if grupo_del_renglon(o):
+                    o["avisos_lectura"].append(aviso_detalle)
         return objeciones
     finally:
         wb.close()
@@ -621,32 +789,46 @@ def leer_axa(ruta: Path, hoja: str | None = None, omitidos: list[dict] | None = 
 def _pegar_items(objeciones: list[dict], detalle: list[dict]) -> None:
     """Cada ítem de la hoja DETALLE va con su renglón de grupo de la hoja GLOSA.
 
-    La hoja DETALLE dice la línea (el puesto del renglón en la hoja GLOSA). Si
-    esa línea no es un renglón de grupo con el mismo código SOAT, el ítem no se
-    pega a ciegas: se avisa en el renglón.
+    La hoja DETALLE dice la línea (el puesto del renglón en la hoja GLOSA) y no
+    dice la factura. El ítem se pega a esa línea sólo si es un renglón de grupo
+    y el código SOAT coincide. Si no, sólo si hay UN renglón de grupo con ese
+    código (o con ese grupo): con dos, sería adivinar la factura. Lo que no se
+    pega no se pierde en silencio: queda en `huerfanos` del primer renglón para
+    el aviso del lote.
     """
     por_linea = {o["linea"]: o for o in objeciones}
+
+    def es_de_grupo(o: dict) -> bool:
+        return bool(CODIGOS_GRUPO.get(o["soat"]))
+
     for item in detalle:
         o = por_linea.get(item["linea"])
-        if o is None or (item["soat"] and item["soat"] != o["soat"]):
-            destino = next(
-                (x for x in objeciones if grupo_del_renglon(x) and x["soat"] == item["soat"]),
-                None,
-            )
-            if destino is None:
+        bueno = o is not None and (item["soat"] == o["soat"] if item["soat"] else es_de_grupo(o))
+        if not bueno:
+            grupo_item = _grupo_de_texto(item.get("grupo"))
+            posibles = [
+                x
+                for x in objeciones
+                if es_de_grupo(x)
+                and (
+                    x["soat"] == item["soat"]
+                    if item["soat"]
+                    else CODIGOS_GRUPO[x["soat"]] == grupo_item
+                )
+            ]
+            if len(posibles) != 1:
+                if objeciones:
+                    objeciones[0].setdefault("huerfanos", []).append(item)
                 continue
-            destino["avisos_lectura"].append(
-                f"el ítem «{item['item']}» de la hoja DETALLE dice la línea "
-                f"{item['linea']}, que no es este renglón: se pegó por el código "
-                f"SOAT {item['soat']}"
+            o = posibles[0]
+            item["aviso_lectura"] = (
+                f"la hoja DETALLE dice la línea {item['linea']}, que no es este renglón: "
+                f"se pegó al único renglón de grupo {o['soat']}"
             )
-            o = destino
         o["items"].append(item)
-        o["items_de"] = "DETALLE"
     for o in objeciones:
-        if grupo_del_renglon(o) and not o["items"]:
+        if CODIGOS_GRUPO.get(o["soat"]) and not o["items"]:
             o["items"] = items_del_texto(o["observacion"])
-            o["items_de"] = "TEXTO" if o["items"] else ""
 
 
 # ─── El DGH de la factura, por servicio ──────────────────────────────────────
@@ -703,6 +885,13 @@ def _mismo(a: int, b: int) -> bool:
 
 _RE_NUMERO = re.compile(r"\d+(?:[.,]\d+)?")
 
+# En un medicamento, estas palabras dicen cómo viene, no qué es («ENOXAPARINA
+# 40 MG/0.4 ML SOLUCION INYECTABLE JERINGA PRELLENADA»). En los materiales no:
+# allá una JERINGA es el producto.
+_PRESENTACION_MEDICAMENTO = frozenset(
+    {"JERINGA", "PRELLENADA", "LIOFILI", "LIOFILIZADA", "CAPSUL", "AMPOLLACAPSUL", "AMPOLLAS"}
+)
+
 
 def _cifras(texto: str) -> set[str]:
     """Las cifras de un nombre: «5.000 UI» → 5000, «2.5G/5ML» → 2.5 y 5.
@@ -714,11 +903,13 @@ def _cifras(texto: str) -> set[str]:
     return {f"{a_numero(m):g}" for m in _RE_NUMERO.findall(str(texto or ""))}
 
 
-def _palabras_que_nombran(texto: str) -> list[str]:
+def _palabras_que_nombran(texto: str, grupo: str = "") -> list[str]:
     """Las palabras que dicen QUÉ es (no cómo viene), en orden."""
     vistas: list[str] = []
     for w in norm_desc(texto).split():
         if w.isdigit() or len(w) < 3 or w in PRESENTACION_DESC:
+            continue
+        if grupo == GRUPO_MEDICAMENTOS and w in _PRESENTACION_MEDICAMENTO:
             continue
         if any(ch.isdigit() for ch in w):
             continue
@@ -738,49 +929,81 @@ def _contiene(palabra: str, palabras: set[str]) -> bool:
     )
 
 
-def servicios_del_item(nombre: str, servicios: dict[str, Servicio]) -> tuple[list[Servicio], bool]:
-    """(servicios del DGH que son el ítem que nombra AXA, ¿el cruce es firme?).
+def servicios_del_item(
+    nombre: str, servicios: dict[str, Servicio], grupo: str = ""
+) -> tuple[list[Servicio], bool, list[Servicio]]:
+    """(servicios del DGH que son el ítem, ¿es firme?, empatados si no se pudo decidir).
 
     Pueden ser varios códigos del mismo producto: la DIPIRONA viene con dos,
-    los GUANTES con cinco tallas.
+    los GUANTES con cinco tallas, la CEFAZOLINA en vial y en ampolla.
 
-    Manda la primera palabra que nombra (el principio activo o el insumo): sin
-    ella no hay cruce. Entre los que la tienen, ganan los que comparten más
-    palabras con el nombre de AXA, y si AXA da cifras (50 MG, X500 ML) las que
-    más cifras comparten. Nunca se escoge por el valor: AXA no lo da por ítem.
+    1. Manda la primera palabra que nombra (el principio activo o el insumo):
+       sin ella no hay cruce. Si alguno de los servicios EMPIEZA por ella, se
+       prefieren ésos («AGUJA STIMUPLEX» y no «TAPÓN LIBRE DE AGUJA»).
+    2. Si AXA da cifras (50 MG, X500 ML) y el nombre del DGH trae otras, es
+       otro producto: TRAMADOL 50 no es el de 100.
+    3. Ganan los que comparten más palabras y, a igual, más cifras.
 
-    Es firme si esa primera palabra sólo está en los escogidos (la ENOXAPARINA
-    es una sola en la factura, aunque AXA agregue «JERINGA PRELLENADA»), si
-    comparten más de una palabra, o si las cifras de AXA están todas en el
-    nombre del DGH. Si no, el cruce queda en MEDIA y va a REVISAR.
+    Es firme si están todas las palabras de AXA, o si queda un solo producto y
+    comparte al menos la mitad. Si no es firme y quedan productos distintos,
+    no se adivina: se devuelven como empatados y el ítem no se carga.
     """
-    nombran = _palabras_que_nombran(nombre)
+    nombran = _palabras_que_nombran(nombre, grupo)
     if not nombran:
-        return [], False
+        return [], False, []
     primera = nombran[0]
-    candidatos = []
+    cifras = _cifras(norm_header(nombre))
+    candidatos: list[tuple[int, Servicio]] = []
     for s in servicios.values():
         palabras = set(norm_desc(s.descripcion).split())
         if not _contiene(primera, palabras):
             continue
+        suyas = _cifras(norm_header(s.descripcion))
+        if cifras and suyas and not (cifras & suyas):
+            continue
         comunes = sum(1 for w in nombran if _contiene(w, palabras))
         candidatos.append((comunes, s))
     if not candidatos:
-        return [], False
+        return [], False, []
+    empiezan = [
+        (c, s)
+        for c, s in candidatos
+        if (_palabras_que_nombran(s.descripcion, grupo)[:1] or [""])[0] in (primera,)
+        or _contiene(primera, set(_palabras_que_nombran(s.descripcion, grupo)[:1]))
+    ]
+    if empiezan:
+        candidatos = empiezan
     mejor = max(c for c, _ in candidatos)
     elegidos = [s for c, s in candidatos if c == mejor]
-    cifras = _cifras(norm_header(nombre))
     if cifras and len(elegidos) > 1:
         puntos = [(len(cifras & _cifras(norm_header(s.descripcion))), s) for s in elegidos]
         tope = max(p for p, _ in puntos)
         if tope:
             elegidos = [s for p, s in puntos if p == tope]
-    unica = len(elegidos) == len(candidatos)
-    cifras_completas = bool(cifras) and all(
-        cifras <= _cifras(norm_header(s.descripcion)) for s in elegidos
-    )
-    firme = unica or mejor >= 2 or len(nombran) == 1 or cifras_completas
-    return elegidos, firme
+    productos = {norm_desc(s.descripcion) for s in elegidos}
+    todas = mejor == len(nombran)
+    generica = len(nombran) == 1 and grupo == GRUPO_MATERIALES and len(productos) > 1
+    firme = (todas and not generica) or (len(productos) == 1 and 2 * mejor >= len(nombran))
+    if not firme and len(productos) > 1:
+        return [], False, elegidos
+    return elegidos, firme, []
+
+
+def _parecidos(nombre: str, servicios: dict[str, Servicio], grupo: str) -> list[Servicio]:
+    """Lo más parecido en la factura a un ítem que no está: mismas cifras y el
+    nombre empieza igual (IOHEXOL 300 MG → IOBITRIDOL 300MG/50ML). Sólo como
+    pista para el auditor: nunca se carga."""
+    nombran = _palabras_que_nombran(nombre, grupo)
+    cifras = _cifras(norm_header(nombre))
+    if not nombran or not cifras:
+        return []
+    raiz = nombran[0][:2]
+    salida = []
+    for s in servicios.values():
+        suyas = _palabras_que_nombran(s.descripcion, grupo)
+        if suyas and suyas[0][:2] == raiz and cifras & _cifras(norm_header(s.descripcion)):
+            salida.append(s)
+    return salida[:3]
 
 
 def glosa_del_item(item: dict, servicio: Servicio) -> tuple[int, str]:
@@ -788,9 +1011,10 @@ def glosa_del_item(item: dict, servicio: Servicio) -> tuple[int, str]:
 
     MVC: lo facturado menos lo que AXA reconoce por unidad, renglón por renglón
     (un renglón nunca queda negativo). Lo demás (no pertinente, incluido, Art.
-    49): el valor completo.
+    49): el valor completo. Si no se sabe qué objeta AXA, 0: no se carga.
     """
-    if causa_del_item(item) == CAUSA_MVC:
+    causa = causa_del_item(item)
+    if causa == CAUSA_MVC:
         precio = item.get("reconocido")
         if precio is None:
             return 0, "AXA no dice a qué precio lo reconoce"
@@ -799,10 +1023,12 @@ def glosa_del_item(item: dict, servicio: Servicio) -> tuple[int, str]:
             f"MVC: facturado {a_texto(servicio.valor)} ({servicio.cantidad} und) menos "
             f"{a_texto(precio)} por unidad que reconoce AXA"
         )
+    if not causa:
+        return 0, "no se reconoce qué objeta AXA de este ítem"
     return servicio.valor, "AXA no reconoce el valor completo"
 
 
-# ─── El cruce de cada renglón de AXA ─────────────────────────────────────────
+# ─── Textos del reporte ──────────────────────────────────────────────────────
 
 MOTIVO_PEDAZOS = (
     "los {n} renglones de AXA con este mismo texto suman {total}, que es lo que vale "
@@ -816,12 +1042,22 @@ AVISO_EMPATE = (
     "No se adivina: confirmar antes de subir"
 )
 AVISO_COMPLETADO = "lo completó el bot con un servicio de esta factura: confirmar antes de subir"
+AVISO_RECOMPLETADO = (
+    "el servicio que daba ese valor ya lo ocupa un cruce seguro: lo completó el bot con "
+    "otro servicio de esta factura. Confirmar antes de subir"
+)
+AVISO_SIN_CONFIRMAR = "cruce sin confirmar por el nombre: confirmar antes de subir"
 AVISO_NO_CABE = (
-    "NO VA EN EL ARCHIVO DE OBJECIONES: AXA glosa {total} y {donde} no tiene con "
-    "qué ({cabe} de cupo en el DGH). Aclarar con AXA"
+    "NO VA EN EL ARCHIVO DE OBJECIONES: {quien} glosa {total} y {donde} ya no tiene "
+    "con qué ({cabe} cupieron en el DGH). Aclarar con AXA"
 )
 AVISO_SIN_DGH = (
-    "NO VA EN EL ARCHIVO DE OBJECIONES: «{item}» no está en el DGH de esta factura. Aclarar con AXA"
+    "NO VA EN EL ARCHIVO DE OBJECIONES: «{item}» no está en el DGH de esta factura{pista}. "
+    "Aclarar con AXA"
+)
+AVISO_ITEM_EMPATE = (
+    "NO VA EN EL ARCHIVO DE OBJECIONES: «{item}» puede ser cualquiera de estos servicios "
+    "({cuales}). No se adivina: si es uno de ellos, decirlo y se carga"
 )
 AVISO_ITEM_EN_CERO = (
     "NO VA EN EL ARCHIVO DE OBJECIONES: «{item}» — {cuenta}: no queda glosa ({cuanto})"
@@ -831,39 +1067,139 @@ AVISO_GRUPO_DE_MAS = (
     "nombra dan {items} en el DGH. La diferencia ({resto}) no está en ningún ítem. "
     "Aclarar con AXA"
 )
+AVISO_SIN_DETALLE = (
+    "NO VA EN EL ARCHIVO DE OBJECIONES: AXA glosó {total} en {grupo} sin decir qué "
+    "ítems: el archivo no trae la hoja DETALLE ni se pudieron leer del texto"
+)
+AVISO_GLOSA_CERO = "NO VA EN EL ARCHIVO DE OBJECIONES: la glosa de este renglón es $0"
+AVISO_SIN_FACTURA_DGH = "NO VA EN EL ARCHIVO DE OBJECIONES: la factura no está en el export del DGH"
 AVISO_SIN_CODIGO = (
     "la causal de AXA no está en la clasificación aprobada el 19-10-2026: falta el "
     "código de glosa (no se inventa)"
 )
-AVISO_NOMBRE_PARCIAL = "el nombre de AXA no coincide del todo con el del DGH: confirmar"
 AVISO_NOTA = "nota de la transcripción: {nota}"
+AVISO_DEL_TEXTO = "ítem leído del texto de AXA (no venía en la hoja DETALLE): confirmar"
 AVISO_VALOR_COBRADO = (
     "AXA dice cobrado {cobrado} y el DGH tiene {dgh} en este servicio: confirmar el renglón"
 )
+AVISO_REBAJA = "rebajado en proporción: los ítems daban más de lo que AXA glosó"
+
+_RANGO = {"ALTA": 0, "MEDIA": 1, "BAJA": 2}
 
 
-def _pedazos_de_cirugia(suyas: list[dict], servicios: dict[str, Servicio]) -> dict[int, tuple]:
+def _juntar(*avisos: str) -> str:
+    return " — ".join(a for a in avisos if a)
+
+
+def _nombre_del_soat(soat: str) -> str:
+    nombre = nombre_soat().get(soat, "")
+    return f"SOAT {soat} {nombre}".strip()
+
+
+# ─── Paso 1: lo que cada renglón pide, sin tocar el cupo ─────────────────────
+#
+# Un «pedido» es un pedazo de glosa que quiere ir a uno de sus candidatos (en
+# orden). Una «nota» es algo que va sólo al reporte (lo que no se carga).
+
+
+def _pedido(o, valor, candidatos, codigo, confianza, motivo, aviso, nombre, texto, unitario=0):
+    return {
+        "o": o,
+        "valor": valor,
+        "candidatos": candidatos,
+        "codigo": codigo,
+        "confianza": confianza,
+        "motivo": motivo,
+        "aviso": aviso,
+        "nombre": nombre,
+        "texto": texto,
+        "unitario": unitario,
+        "completar": False,
+    }
+
+
+def _nota(o, codigo, valor, nombre, servicio, motivo, aviso, texto, unitario=0):
+    return {
+        "o": o,
+        "codigo": codigo,
+        "valor": valor,
+        "nombre": nombre,
+        "servicio": servicio,
+        "motivo": motivo,
+        "aviso": aviso,
+        "texto": texto,
+        "unitario": unitario,
+    }
+
+
+def _resolver_solo(o: dict, lineas, servicios) -> tuple[list[Servicio], str, str, str, bool]:
+    """(candidatos, confianza, motivo, aviso, ¿es completar?) de un renglón solo."""
+    cups = soat_a_cups().get(o["soat"], frozenset())
+    suyos = [s for s in servicios.values() if cups and s.cups() & cups]
+    motivo_hom = MOTIVO_HOMOLOGACION.format(soat=o["soat"])
+    if suyos and o["cobrado"]:
+        exactos = [s for s in suyos if _mismo(s.valor, o["cobrado"])]
+        if len(exactos) != 1:
+            exactos = [s for s in suyos if any(_mismo(x.valor, o["cobrado"]) for x in s.lineas)]
+        if len(exactos) == 1:
+            return exactos, "ALTA", motivo_hom + MOTIVO_VALOR, "", False
+
+    nombre = o["descripcion"] or nombre_soat().get(o["soat"], "")
+    cruce = resolver_servicio(lineas, descripcion=nombre, valor=o["cobrado"] or o["valor"])
+    s = servicios.get(cruce.linea.codigo) if cruce.linea is not None else None
+    if s is not None and (not suyos or s in suyos):
+        aviso = cruce.aviso
+        if (
+            o["cobrado"]
+            and not _mismo(s.valor, o["cobrado"])
+            and not any(_mismo(x.valor, o["cobrado"]) for x in s.lineas)
+        ):
+            aviso = _juntar(
+                aviso,
+                AVISO_VALOR_COBRADO.format(cobrado=a_texto(o["cobrado"]), dgh=a_texto(s.valor)),
+            )
+        return [s], cruce.confianza, cruce.motivos, aviso, False
+    if len(suyos) == 1:
+        return (
+            suyos,
+            "MEDIA",
+            motivo_hom,
+            AVISO_VALOR_COBRADO.format(cobrado=a_texto(o["cobrado"]), dgh=a_texto(suyos[0].valor)),
+            False,
+        )
+    if suyos:
+        return suyos, "BAJA", motivo_hom, "", False
+    # Regla 3: ninguna celda vacía. Se escoge al repartir, con el cupo que
+    # quede, el servicio cuyo valor más se acerca a lo cobrado.
+    objetivo = o["cobrado"] or o["valor"]
+    todos = sorted(servicios.values(), key=lambda x: abs(x.valor - objetivo))
+    return todos, "BAJA", "", AVISO_COMPLETADO, True
+
+
+def _pedazos_de_cirugia(suyas: list[dict], servicios, firmes: set[int]) -> dict[int, tuple]:
     """Renglones de AXA con el MISMO texto que, juntos, son un servicio del DGH.
 
     AXA parte cada cirugía en cirujano, anestesiólogo, ayudante, sala y
     materiales, y les pone el mismo texto a todos. Si la suma de lo cobrado es
-    exactamente lo que vale UN servicio del DGH, son los pedazos de ése. Se
-    confirma con el nombre (la palabra del DGH está en el texto de AXA) o con la
-    homologación (uno de los códigos SOAT es ese CUPS); sin confirmación el
-    cruce queda en MEDIA.
+    exactamente lo que vale UN servicio del DGH, son los pedazos de ése. Sólo
+    entran los renglones que no se resolvieron solos con certeza (`firmes`):
+    así una coincidencia de la suma no le gana a un cruce exacto. Se confirma
+    con la homologación (uno de los códigos SOAT es ese CUPS) o con el nombre
+    del servicio en la primera cláusula del texto de AXA o en la causal; sin
+    eso queda en MEDIA.
 
     Devuelve {id(renglón): (Servicio, confianza, motivo)}.
     """
     grupos: dict[str, list[dict]] = defaultdict(list)
     for o in suyas:
-        if o["items"] or grupo_del_renglon(o):
+        if id(o) in firmes or grupo_del_renglon(o) or not o["valor"]:
             continue
         clave = norm_desc(o["observacion"])
         if clave:
             grupos[clave].append(o)
     hom = soat_a_cups()
     salida: dict[int, tuple] = {}
-    for clave, rs in grupos.items():
+    for rs in grupos.values():
         if len(rs) < 2:
             continue
         total = sum(r["cobrado"] for r in rs)
@@ -873,10 +1209,10 @@ def _pedazos_de_cirugia(suyas: list[dict], servicios: dict[str, Servicio]) -> di
         if len(cuadran) != 1:
             continue
         s = cuadran[0]
-        palabras = set(clave.split())
-        por_nombre = any(
-            len(w) >= 6 and w in palabras for w in _palabras_que_nombran(s.descripcion)
+        objeto = set(_primera_clausula(rs[0]["observacion"]).split()) | set(
+            _grande(rs[0]["tipo"]).split()
         )
+        por_nombre = any(len(w) >= 6 and w in objeto for w in _palabras_que_nombran(s.descripcion))
         por_hom = any(s.cups() & hom.get(r["soat"], frozenset()) for r in rs)
         confianza = "ALTA" if (por_nombre or por_hom) else "MEDIA"
         motivo = MOTIVO_PEDAZOS.format(n=len(rs), total=a_texto(total))
@@ -885,46 +1221,182 @@ def _pedazos_de_cirugia(suyas: list[dict], servicios: dict[str, Servicio]) -> di
     return salida
 
 
-def _por_homologacion(o: dict, servicios: dict[str, Servicio]) -> tuple[list[Servicio], str, str]:
-    """Los servicios del DGH cuyo CUPS es el código SOAT de AXA.
+def _planear_renglon(o, lineas, servicios, solos, pedazos) -> tuple[list[dict], list[dict]]:
+    codigo, _ = codigo_de_glosa(o)
+    aviso_codigo = "" if codigo else AVISO_SIN_CODIGO
+    nombre = o["descripcion"] or _nombre_del_soat(o["soat"])
+    texto = o["observacion"]
+    lectura = _juntar(*o.get("avisos_lectura", []))
+    if not o["valor"]:
+        return [], [
+            _nota(o, codigo, 0, nombre, None, "", _juntar(AVISO_GLOSA_CERO, lectura), texto)
+        ]
+    if id(o) in pedazos:
+        s, confianza, motivo = pedazos[id(o)]
+        pedido = _pedido(
+            o,
+            o["valor"],
+            [s],
+            codigo,
+            confianza,
+            motivo,
+            _juntar(aviso_codigo, lectura),
+            nombre,
+            texto,
+        )
+        return [pedido], []
+    candidatos, confianza, motivo, aviso, completar = solos[id(o)]
+    pedido = _pedido(
+        o,
+        o["valor"],
+        candidatos,
+        codigo,
+        confianza,
+        motivo,
+        _juntar(aviso, aviso_codigo, lectura),
+        nombre,
+        texto,
+    )
+    pedido["completar"] = completar
+    pedido["objetivo"] = o["cobrado"] or o["valor"]
+    return [pedido], []
 
-    Si con el valor cobrado queda uno, es ése (ALTA). Si quedan varios, se
-    devuelven todos y el que llama decide sin adivinar.
+
+def _repartir_en_proporcion(valores: list[int], total: int) -> list[int]:
+    """Rebaja los valores para que sumen `total`, en proporción y sin perder
+    ni crear un peso (los pesos de redondeo van a los de mayor fracción, y
+    ninguno pasa su valor original)."""
+    suma = sum(valores)
+    if suma <= total or not suma:
+        return list(valores)
+    exactos = [v * total / suma for v in valores]
+    base = [int(x) for x in exactos]
+    falta = total - sum(base)
+    orden = sorted(range(len(valores)), key=lambda i: exactos[i] - base[i], reverse=True)
+    for i in orden:
+        if falta <= 0:
+            break
+        if base[i] < valores[i]:
+            base[i] += 1
+            falta -= 1
+    return base
+
+
+def _planear_grupo(o: dict, servicios: dict[str, Servicio]) -> tuple[list[dict], list[dict]]:
+    """Un renglón de AXA que junta medicamentos o materiales: ítem por ítem."""
+    grupo = grupo_del_renglon(o)
+    nombre_grupo = "medicamentos" if grupo == GRUPO_MEDICAMENTOS else "materiales"
+    lectura = _juntar(*o.get("avisos_lectura", []))
+    pedidos: list[dict] = []
+    notas: list[dict] = []
+    if not o["valor"]:
+        return [], [
+            _nota(o, "", 0, nombre_grupo.upper(), None, "", AVISO_GLOSA_CERO, o["observacion"])
+        ]
+    if not o["items"]:
+        notas.append(
+            _nota(
+                o, "", o["valor"], f"{nombre_grupo.upper()} (renglón {o['soat']} de AXA)", None, "",
+                _juntar(AVISO_SIN_DETALLE.format(total=a_texto(o["valor"]), grupo=nombre_grupo), lectura),
+                o["observacion"],
+            )
+        )  # fmt: skip
+        return pedidos, notas
+
+    for item in o["items"]:
+        causa = causa_del_item(item)
+        codigo = CODIGO_DEL_ITEM.get((grupo, causa), "")
+        texto = item.get("texto") or o["observacion"]
+        unitario = item.get("reconocido") or 0
+        extra = _juntar(
+            AVISO_NOTA.format(nota=item["nota"]) if item.get("nota") else "",
+            AVISO_DEL_TEXTO if item.get("de") == "TEXTO" else "",
+            item.get("aviso_lectura", ""),
+            "" if codigo else AVISO_SIN_CODIGO,
+        )
+        suyos, firme, empatados = servicios_del_item(item["item"], servicios, grupo)
+        if empatados:
+            cuales = ", ".join(f"{s.codigo} {s.descripcion[:40]}" for s in empatados[:6])
+            notas.append(
+                _nota(o, codigo, 0, item["item"], None, "",
+                      _juntar(AVISO_ITEM_EMPATE.format(item=item["item"], cuales=cuales), extra),
+                      texto, unitario)
+            )  # fmt: skip
+            continue
+        if not suyos:
+            pista = _parecidos(item["item"], servicios, grupo)
+            pista_txt = (
+                "; lo más parecido: "
+                + ", ".join(f"{s.codigo} {s.descripcion[:40]} ({a_texto(s.valor)})" for s in pista)
+                if pista
+                else ""
+            )
+            notas.append(
+                _nota(o, codigo, 0, item["item"], None, "",
+                      _juntar(AVISO_SIN_DGH.format(item=item["item"], pista=pista_txt), extra),
+                      texto, unitario)
+            )  # fmt: skip
+            continue
+        for s in suyos:
+            valor, cuenta = glosa_del_item(item, s)
+            if valor <= 0:
+                notas.append(
+                    _nota(o, codigo, 0, item["item"], s, cuenta,
+                          _juntar(AVISO_ITEM_EN_CERO.format(item=item["item"], cuenta=cuenta,
+                                                            cuanto=f"facturado {a_texto(s.valor)}"),
+                                  extra),
+                          texto, unitario)
+                )  # fmt: skip
+                continue
+            confianza = "ALTA" if firme else "MEDIA"
+            aviso = _juntar("" if firme else AVISO_SIN_CONFIRMAR, extra)
+            pedidos.append(
+                _pedido(o, valor, [s], codigo, confianza, f"{MOTIVO_ITEM}; {cuenta}", aviso,
+                        item["item"], texto, unitario)
+            )  # fmt: skip
+
+    # Lo que dan los ítems nunca pasa lo que AXA glosó en el grupo: si pasa,
+    # se rebaja en proporción, sin perder ni crear un peso.
+    suma = sum(p["valor"] for p in pedidos)
+    if suma > o["valor"]:
+        nuevos = _repartir_en_proporcion([p["valor"] for p in pedidos], o["valor"])
+        for p, v in zip(pedidos, nuevos):
+            p["valor"] = v
+            p["aviso"] = _juntar(p["aviso"], AVISO_REBAJA)
+        pedidos = [p for p in pedidos if p["valor"] > 0]
+    resto = o["valor"] - sum(p["valor"] for p in pedidos)
+    if resto > 0:
+        notas.append(
+            _nota(
+                o, "", resto, f"{nombre_grupo.upper()} (renglón {o['soat']} de AXA)", None, "",
+                _juntar(
+                    AVISO_GRUPO_DE_MAS.format(
+                        total=a_texto(o["valor"]), grupo=nombre_grupo,
+                        items=a_texto(o["valor"] - resto), resto=a_texto(resto),
+                    ),
+                    lectura,
+                ),
+                o["observacion"],
+            )
+        )  # fmt: skip
+    return pedidos, notas
+
+
+# ─── Paso 2: el cupo, de lo más seguro a lo menos ────────────────────────────
+
+
+def _asignar(pedido: dict) -> tuple[list[tuple[Servicio, int]], int]:
+    """Pone el pedido en sus candidatos sin pasar el cupo de ninguno.
+
+    Un pedido de completar (regla 3) va a UN solo servicio: el primero de su
+    lista que tenga cupo para todo, o el de más cupo.
     """
-    cups = soat_a_cups().get(o["soat"], frozenset())
-    if not cups:
-        return [], "", ""
-    suyos = [s for s in servicios.values() if s.cups() & cups]
-    if not suyos:
-        return [], "", ""
-    motivo = MOTIVO_HOMOLOGACION.format(soat=o["soat"])
-    if o["cobrado"]:
-        exactos = [s for s in suyos if _mismo(s.valor, o["cobrado"])]
-        if len(exactos) == 1:
-            return exactos, "ALTA", motivo + MOTIVO_VALOR
-        por_renglon = [s for s in suyos if any(_mismo(x.valor, o["cobrado"]) for x in s.lineas)]
-        if len(por_renglon) == 1:
-            return por_renglon, "ALTA", motivo + MOTIVO_VALOR
-    if len(suyos) == 1:
-        return suyos, "MEDIA", motivo
-    return suyos, "EMPATE", motivo
-
-
-def _por_el_motor(o: dict, lineas: list[LineaDgh], servicios: dict[str, Servicio]) -> tuple:
-    """El motor común, con el nombre del PDF o el del manual SOAT y el cobrado."""
-    nombre = o["descripcion"] or nombre_soat().get(o["soat"], "")
-    cruce = resolver_servicio(lineas, descripcion=nombre, valor=o["cobrado"] or o["valor"])
-    if cruce.linea is None:
-        return None, cruce
-    return servicios.get(cruce.linea.codigo), cruce
-
-
-def _repartir(valor: int, candidatos: list[Servicio]) -> tuple[list[tuple[Servicio, int]], int]:
-    """Pone el valor en los servicios, en orden, sin pasar el cupo de ninguno.
-
-    Devuelve ([(servicio, pedazo)], lo que no cupo).
-    """
-    pedazos: list[tuple[Servicio, int]] = []
+    valor = pedido["valor"]
+    candidatos = pedido["candidatos"]
+    if pedido["completar"]:
+        entero = next((s for s in candidatos if s.libre >= valor), None)
+        candidatos = [entero] if entero else sorted(candidatos, key=lambda s: -s.libre)[:1]
+    puestos: list[tuple[Servicio, int]] = []
     resto = valor
     for s in candidatos:
         if resto <= 0:
@@ -933,9 +1405,9 @@ def _repartir(valor: int, candidatos: list[Servicio]) -> tuple[list[tuple[Servic
         if cabe <= 0:
             continue
         s.usado += cabe
-        pedazos.append((s, cabe))
+        puestos.append((s, cabe))
         resto -= cabe
-    return pedazos, resto
+    return puestos, resto
 
 
 def _fila(
@@ -958,7 +1430,7 @@ def _fila(
         "CRNCLAOBJ": "",
         "GENUSUARIO4": GENUSUARIO4_CONST,
         "CRNCONOBJ": codigo,
-        "SLNSERPRO": servicio.codigo if servicio is not None else "",
+        "SLNSERPRO": servicio.codigo,
         "IDRIPS": "",
         "CTNCENCOS": "",
         "CROVALOBJ": valor,
@@ -968,34 +1440,23 @@ def _fila(
 
 
 def _rastro(
-    o: dict,
-    codigo: str,
-    valor: int,
-    nombre: str,
-    servicio: Servicio | None,
-    confianza: str,
-    motivos: str,
-    aviso: str,
-    texto: str,
-    unitario_axa: int = 0,
+    o, codigo, valor, nombre, servicio, confianza, motivos, aviso, texto, unitario=0
 ) -> dict:
     """Una fila del reporte de cruce (la de los demás bots)."""
+    if confianza in ("MEDIA", "BAJA") and not aviso:
+        # Lo que no es seguro siempre va a REVISAR, con su porqué.
+        aviso = AVISO_SIN_CONFIRMAR
     linea = servicio.lineas[0] if servicio is not None and servicio.lineas else None
-    tz = traza(
+    return traza(
         factura=o["cxc"],
         codigo_objecion=codigo,
         valor=valor,
         cod_entidad=o["soat"],
         desc_entidad=nombre,
-        unitario_entidad=unitario_axa,
+        unitario_entidad=unitario,
         observacion=texto,
         cruce=Cruce(linea=linea, confianza=confianza, motivos=motivos, aviso=aviso),
     )
-    return tz
-
-
-def _juntar(*avisos: str) -> str:
-    return " — ".join(a for a in avisos if a)
 
 
 def construir_filas(
@@ -1007,25 +1468,148 @@ def construir_filas(
 ) -> list[dict]:
     """Los renglones del formato OBJECIONES.
 
-    Un renglón de AXA puede volverse varios (los ítems de un grupo, o una glosa
-    que pasa el valor de un servicio y se reparte), y lo que no cabe en el DGH
-    no se carga: va al reporte con su motivo y a `avisos`.
+    Tres pasos: (1) lo que pide cada renglón de AXA, sin tocar el cupo; (2) el
+    cupo de cada servicio, primero para lo seguro (ALTA), después MEDIA y al
+    final lo que se completa (BAJA); (3) las filas, en el orden del archivo de
+    AXA. Lo que no cabe en el DGH no se carga: va al reporte con su motivo y a
+    `avisos`.
     """
     servicios_dgh = servicios_dgh or {}
-    trazas_locales: list[dict] = []
     por_factura: dict[str, list[dict]] = defaultdict(list)
     for o in objeciones:
         por_factura[o["cxc"]].append(o)
 
-    filas: list[dict] = []
+    planes: list[tuple[dict, list[dict], list[dict]]] = []  # (o, pedidos, notas)
+    servicios_por_factura: dict[str, dict[str, Servicio]] = {}
     for cxc, suyas in por_factura.items():
         lineas = servicios_dgh.get(cxc, [])
         servicios = servicios_de_la_factura(lineas)
-        pedazos = _pedazos_de_cirugia(suyas, servicios)
+        servicios_por_factura[cxc] = servicios
+        if not lineas:
+            for o in suyas:
+                codigo, _ = codigo_de_glosa(o)
+                nombre = o["descripcion"] or _nombre_del_soat(o["soat"])
+                planes.append(
+                    (
+                        o,
+                        [],
+                        [
+                            _nota(
+                                o,
+                                codigo,
+                                o["valor"],
+                                nombre,
+                                None,
+                                "",
+                                AVISO_SIN_FACTURA_DGH,
+                                o["observacion"],
+                            )
+                        ],
+                    )
+                )
+            continue
+        solos: dict[int, tuple] = {}
+        firmes: set[int] = set()
         for o in suyas:
-            nuevas, rastros = _armar_renglon(o, fecha, lineas, servicios, pedazos)
-            filas.extend(nuevas)
-            trazas_locales.extend(rastros)
+            if grupo_del_renglon(o) and (o["items"] or not o["descripcion"]):
+                continue
+            solos[id(o)] = _resolver_solo(o, lineas, servicios)
+            if solos[id(o)][1] == "ALTA":
+                firmes.add(id(o))
+        pedazos = _pedazos_de_cirugia(suyas, servicios, firmes)
+        for o in suyas:
+            if id(o) in solos:
+                pedidos, notas = _planear_renglon(o, lineas, servicios, solos, pedazos)
+            else:
+                pedidos, notas = _planear_grupo(o, servicios)
+            planes.append((o, pedidos, notas))
+
+    # Paso 2: el cupo, de lo más seguro a lo menos (y en el orden del archivo).
+    todos = [p for _, pedidos, _ in planes for p in pedidos]
+    orden = sorted(range(len(todos)), key=lambda i: (_RANGO.get(todos[i]["confianza"], 2), i))
+    puestos: dict[int, tuple[list, int]] = {}
+    recompletados: dict[int, list[tuple[Servicio, int]]] = {}
+    for i in orden:
+        p = todos[i]
+        colocados, resto = _asignar(p)
+        if resto > 0 and p.get("objetivo") and p["confianza"] != "ALTA" and not p["completar"]:
+            # Un cruce que no era seguro y cuyo servicio ya lo ocupó uno seguro:
+            # era otro servicio. Regla 3: se completa con uno de la factura que
+            # tenga cupo, marcado, en vez de dejar la plata por fuera.
+            otros = sorted(
+                servicios_por_factura[p["o"]["cxc"]].values(),
+                key=lambda s, obj=p["objetivo"]: abs(s.valor - obj),
+            )
+            otros_puestos, resto = _asignar(
+                {"valor": resto, "candidatos": otros, "completar": True}
+            )
+            recompletados[id(p)] = otros_puestos
+        puestos[id(p)] = (colocados, resto)
+
+    # Paso 3: las filas y el reporte, en el orden del archivo de AXA.
+    filas: list[dict] = []
+    rastros: list[dict] = []
+    for o, pedidos, notas in planes:
+        for p in pedidos:
+            colocados, resto = puestos[id(p)]
+            aviso = p["aviso"]
+            confianza = p["confianza"]
+            if len(p["candidatos"]) > 1 and not p["completar"] and colocados:
+                aviso = _juntar(
+                    aviso,
+                    AVISO_EMPATE.format(
+                        cuales=", ".join(
+                            f"{s.codigo} {s.descripcion[:40]}" for s in p["candidatos"][:6]
+                        ),
+                        elegidos=", ".join(s.codigo for s, _ in colocados),
+                    ),
+                )
+                confianza = "BAJA"
+            for s, valor in colocados:
+                filas.append(_fila(o, fecha, p["codigo"], s, valor, p["nombre"], p["texto"]))
+                rastros.append(
+                    _rastro(
+                        o,
+                        p["codigo"],
+                        valor,
+                        p["nombre"],
+                        s,
+                        confianza,
+                        p["motivo"],
+                        aviso,
+                        p["texto"],
+                        p["unitario"],
+                    )
+                )
+            for s, valor in recompletados.get(id(p), []):
+                filas.append(_fila(o, fecha, p["codigo"], s, valor, p["nombre"], p["texto"]))
+                rastros.append(
+                    _rastro(o, p["codigo"], valor, p["nombre"], s, "BAJA", "",
+                            _juntar(AVISO_RECOMPLETADO, p["aviso"]), p["texto"], p["unitario"])
+                )  # fmt: skip
+            if resto > 0:
+                if p["completar"]:
+                    donde = "ningún servicio de la factura"
+                elif len(p["candidatos"]) == 1:
+                    donde = f"el servicio {p['candidatos'][0].codigo}"
+                else:
+                    donde = "ninguno de los servicios que le corresponden"
+                rastros.append(
+                    _rastro(
+                        o, p["codigo"], resto, p["nombre"], None, "SIN CRUCE", p["motivo"],
+                        AVISO_NO_CABE.format(
+                            quien="AXA" if p["nombre"] == o["descripcion"] else f"«{p['nombre']}»",
+                            total=a_texto(p["valor"]), donde=donde,
+                            cabe=a_texto(p["valor"] - resto),
+                        ),
+                        p["texto"], p["unitario"],
+                    )
+                )  # fmt: skip
+        for n in notas:
+            rastros.append(
+                _rastro(o, n["codigo"], n["valor"], n["nombre"], n["servicio"], "SIN CRUCE",
+                        n["motivo"], n["aviso"], n["texto"], n["unitario"])
+            )  # fmt: skip
 
     # CROTIPOBJ por factura, con los códigos que quedaron escritos.
     codigos: dict[str, set[str]] = defaultdict(set)
@@ -1042,298 +1626,21 @@ def construir_filas(
         f["CDCONSEC"] = str(consec[f["CRNCXC"]])
 
     if trazas is not None:
-        trazas.extend(trazas_locales)
+        trazas.extend(rastros)
     if avisos is not None:
-        avisos.extend(avisos_del_lote(objeciones, filas, trazas_locales))
+        avisos.extend(avisos_del_lote(objeciones, filas, rastros, servicios_dgh))
     return filas
-
-
-def _armar_renglon(o: dict, fecha, lineas, servicios, pedazos) -> tuple[list[dict], list[dict]]:
-    """Las filas y el rastro de UN renglón de la hoja GLOSA."""
-    if grupo_del_renglon(o) and (o["items"] or not o["descripcion"]):
-        return _armar_grupo(o, fecha, servicios)
-
-    codigo, _ = codigo_de_glosa(o)
-    aviso_codigo = "" if codigo else AVISO_SIN_CODIGO
-    nombre = o["descripcion"] or _nombre_del_soat(o["soat"])
-    texto = o["observacion"]
-    if not lineas:
-        tz = _rastro(
-            o,
-            codigo,
-            o["valor"],
-            nombre,
-            None,
-            "SIN CRUCE",
-            "",
-            _juntar(
-                "NO VA EN EL ARCHIVO DE OBJECIONES: la factura no está en el export del DGH",
-                aviso_codigo,
-            ),
-            texto,
-        )
-        return [], [tz]
-
-    candidatos: list[Servicio] = []
-    confianza, motivo, aviso = "SIN CRUCE", "", ""
-    if id(o) in pedazos:
-        s, confianza, motivo = pedazos[id(o)]
-        candidatos = [s]
-    else:
-        suyos, conf, mot = _por_homologacion(o, servicios)
-        if suyos and conf != "EMPATE":
-            candidatos, confianza, motivo = suyos, conf, mot
-        else:
-            s, cruce = _por_el_motor(o, lineas, servicios)
-            if s is not None:
-                candidatos, confianza, motivo = [s], cruce.confianza, cruce.motivos
-                aviso = cruce.aviso
-            elif suyos:
-                # Varios servicios son ese código SOAT y el valor no desempata:
-                # no se adivina, se completa con ellos y va a REVISAR.
-                candidatos, confianza, motivo = suyos, "BAJA", mot
-            else:
-                # Regla 3: ninguna celda vacía. El servicio de la factura con
-                # cupo cuyo valor más se acerca a lo cobrado, marcado.
-                objetivo = o["cobrado"] or o["valor"]
-                con_cupo = [x for x in servicios.values() if x.libre >= min(o["valor"], 1)]
-                con_cupo.sort(key=lambda x: (abs(x.valor - objetivo), -x.libre))
-                candidatos = con_cupo[:1]
-                confianza, aviso = "BAJA", AVISO_COMPLETADO
-
-    if (
-        candidatos
-        and o["cobrado"]
-        and confianza in ("ALTA", "MEDIA")
-        and len(candidatos) == 1
-        and id(o) not in pedazos
-        and not _mismo(candidatos[0].valor, o["cobrado"])
-        and not any(_mismo(x.valor, o["cobrado"]) for x in candidatos[0].lineas)
-    ):
-        aviso = _juntar(
-            aviso,
-            AVISO_VALOR_COBRADO.format(
-                cobrado=a_texto(o["cobrado"]), dgh=a_texto(candidatos[0].valor)
-            ),
-        )
-
-    colocados, resto = _repartir(o["valor"], candidatos)
-    if len(candidatos) > 1 and colocados:
-        aviso = _juntar(
-            aviso,
-            AVISO_EMPATE.format(
-                cuales=", ".join(f"{s.codigo} {s.descripcion[:40]}" for s in candidatos[:6]),
-                elegidos=", ".join(s.codigo for s, _ in colocados),
-            ),
-        )
-        confianza = "BAJA"
-
-    filas, rastros = [], []
-    for s, valor in colocados:
-        filas.append(_fila(o, fecha, codigo, s, valor, nombre, texto))
-        rastros.append(
-            _rastro(
-                o, codigo, valor, nombre, s, confianza, motivo, _juntar(aviso, aviso_codigo), texto
-            )
-        )
-    if resto > 0:
-        donde = (
-            (
-                f"el servicio {candidatos[0].codigo}"
-                if len(candidatos) == 1
-                else "ninguno de los servicios que le corresponden"
-            )
-            if candidatos
-            else "la factura"
-        )
-        cabe = sum(v for _, v in colocados)
-        rastros.append(
-            _rastro(
-                o,
-                codigo,
-                resto,
-                nombre,
-                None,
-                "SIN CRUCE",
-                motivo,
-                AVISO_NO_CABE.format(total=a_texto(o["valor"]), donde=donde, cabe=a_texto(cabe)),
-                texto,
-            )
-        )
-    return filas, rastros
-
-
-def _nombre_del_soat(soat: str) -> str:
-    nombre = nombre_soat().get(soat, "")
-    return f"SOAT {soat} {nombre}".strip()
-
-
-def _armar_grupo(o: dict, fecha, servicios: dict[str, Servicio]) -> tuple[list[dict], list[dict]]:
-    """Un renglón de AXA que junta medicamentos o materiales: ítem por ítem."""
-    grupo = grupo_del_renglon(o)
-    filas: list[dict] = []
-    rastros: list[dict] = []
-    colocado = 0
-    pendientes: list[dict] = []
-
-    for item in o["items"]:
-        causa = causa_del_item(item)
-        codigo = CODIGO_DEL_ITEM.get((grupo, causa), "")
-        aviso_codigo = "" if codigo else AVISO_SIN_CODIGO
-        nota = AVISO_NOTA.format(nota=item["nota"]) if item.get("nota") else ""
-        texto = item.get("texto") or o["observacion"]
-        suyos, firme = servicios_del_item(item["item"], servicios)
-        if not suyos:
-            rastros.append(
-                _rastro(
-                    o,
-                    codigo,
-                    0,
-                    item["item"],
-                    None,
-                    "SIN CRUCE",
-                    "",
-                    _juntar(AVISO_SIN_DGH.format(item=item["item"]), nota, aviso_codigo),
-                    texto,
-                    item.get("reconocido") or 0,
-                )
-            )
-            continue
-        for s in suyos:
-            valor, cuenta = glosa_del_item(item, s)
-            if valor <= 0:
-                rastros.append(
-                    _rastro(
-                        o,
-                        codigo,
-                        0,
-                        item["item"],
-                        s,
-                        "SIN CRUCE",
-                        cuenta,
-                        _juntar(
-                            AVISO_ITEM_EN_CERO.format(
-                                item=item["item"],
-                                cuenta=cuenta,
-                                cuanto=f"facturado {a_texto(s.valor)}",
-                            ),
-                            nota,
-                        ),
-                        texto,
-                        item.get("reconocido") or 0,
-                    )
-                )
-                continue
-            aviso = _juntar("" if firme else AVISO_NOMBRE_PARCIAL, nota, aviso_codigo)
-            confianza = "ALTA" if firme else "MEDIA"
-            pendientes.append(
-                {
-                    "item": item,
-                    "servicio": s,
-                    "valor": valor,
-                    "codigo": codigo,
-                    "cuenta": cuenta,
-                    "confianza": confianza,
-                    "aviso": aviso,
-                }
-            )
-
-    # Lo que dan los ítems nunca pasa lo que AXA glosó en el grupo: si pasa, se
-    # rebaja en proporción (y se dice).
-    suma_items = sum(p["valor"] for p in pendientes)
-    factor = 1.0
-    if suma_items > o["valor"] and suma_items:
-        factor = o["valor"] / suma_items
-    for p in pendientes:
-        item, s, valor, codigo = p["item"], p["servicio"], p["valor"], p["codigo"]
-        cuenta, confianza, aviso = p["cuenta"], p["confianza"], p["aviso"]
-        if factor < 1.0:
-            valor = int(valor * factor)
-            aviso = _juntar(
-                aviso, "rebajado en proporción: los ítems daban más de lo que AXA glosó"
-            )
-        cabe = min(valor, s.libre)
-        if cabe <= 0:
-            continue
-        s.usado += cabe
-        colocado += cabe
-        filas.append(_fila(o, fecha, codigo, s, cabe, item["item"], item.get("texto") or ""))
-        rastros.append(
-            _rastro(
-                o,
-                codigo,
-                cabe,
-                item["item"],
-                s,
-                confianza,
-                f"{MOTIVO_ITEM}; {cuenta}",
-                aviso,
-                item.get("texto") or "",
-                item.get("reconocido") or 0,
-            )
-        )
-        if cabe < valor:
-            rastros.append(
-                _rastro(
-                    o,
-                    codigo,
-                    valor - cabe,
-                    item["item"],
-                    None,
-                    "SIN CRUCE",
-                    cuenta,
-                    AVISO_NO_CABE.format(
-                        total=a_texto(valor), donde=f"el servicio {s.codigo}", cabe=a_texto(cabe)
-                    ),
-                    item.get("texto") or "",
-                )
-            )
-
-    if factor < 1.0 and colocado < o["valor"]:
-        # Redondeo de la proporción: el peso que falta va al pedazo más grande.
-        falta = o["valor"] - colocado
-        mayor = max(filas, key=lambda f: f["CROVALOBJ"], default=None)
-        if mayor is not None:
-            s = servicios.get(mayor["SLNSERPRO"])
-            extra = min(falta, s.libre if s else 0)
-            if extra > 0:
-                s.usado += extra
-                mayor["CROVALOBJ"] += extra
-                colocado += extra
-    resto = o["valor"] - colocado
-    if resto > 0:
-        nombre_grupo = "medicamentos" if grupo == GRUPO_MEDICAMENTOS else "materiales"
-        rastros.append(
-            _rastro(
-                o,
-                "",
-                resto,
-                f"{nombre_grupo.upper()} (renglón {o['soat']} de AXA)",
-                None,
-                "SIN CRUCE",
-                "",
-                _juntar(
-                    AVISO_GRUPO_DE_MAS.format(
-                        total=a_texto(o["valor"]),
-                        grupo=nombre_grupo,
-                        items=a_texto(colocado),
-                        resto=a_texto(resto),
-                    ),
-                    "" if o["items"] else "el archivo no trae el detalle de los ítems",
-                ),
-                o["observacion"],
-            )
-        )
-    # CRDOBSERV con el valor final de cada pedazo.
-    for f in filas:
-        f["CRDOBSERV"] = re.sub(r"\$\d+$", f"${f['CROVALOBJ']}", f["CRDOBSERV"])
-    return filas, rastros
 
 
 # ─── Avisos del lote ─────────────────────────────────────────────────────────
 
 
-def avisos_del_lote(objeciones: list[dict], filas: list[dict], rastros: list[dict]) -> list[str]:
+def avisos_del_lote(
+    objeciones: list[dict],
+    filas: list[dict],
+    rastros: list[dict],
+    servicios_dgh: dict | None = None,
+) -> list[str]:
     """Lo que el auditor tiene que ver antes de subir, con la cifra."""
     avisos: list[str] = []
     por_factura: dict[str, list[dict]] = defaultdict(list)
@@ -1362,6 +1669,17 @@ def avisos_del_lote(objeciones: list[dict], filas: list[dict], rastros: list[dic
                 f"tiene en los servicios que AXA nombra ({desglose}). Está en la hoja REVISAR "
                 "con «NO VA EN EL ARCHIVO». Se aclara con AXA; no se infla otro renglón."
             )
+        lineas = (servicios_dgh or {}).get(cxc, [])
+        facturado = sum(x.valor for x in lineas)
+        valor_factura = next((o["valor_factura"] for o in suyas if o["valor_factura"]), 0)
+        if lineas and valor_factura and not _mismo(facturado, valor_factura):
+            avisos.append(
+                f"{cxc}: el export del DGH suma {a_texto(facturado)} y AXA dice que la factura "
+                f"vale {a_texto(valor_factura)}. El tope de cada renglón se midió con el export; "
+                "DGH lo mide con lo que paga la entidad (VR ENT). Si el cargue dice «El VALOR "
+                "OBJECION no puede ser mayor al valor del servicio», es eso: mirar el VR ENT de "
+                "ese servicio en DGH."
+            )
         for o in suyas:
             if o["cobrado"] and o["valor"] and o["cobrado"] - o["liquidado"] != o["valor"]:
                 avisos.append(
@@ -1371,6 +1689,14 @@ def avisos_del_lote(objeciones: list[dict], filas: list[dict], rastros: list[dic
                 )
             for a in o.get("avisos_lectura") or []:
                 avisos.append(f"{cxc} fila {o['fila_excel']}: {a}.")
+    huerfanos = [i for o in objeciones for i in o.get("huerfanos", [])]
+    if huerfanos:
+        avisos.append(
+            f"{len(huerfanos)} ítem(s) de la hoja DETALLE no se pudieron pegar a un renglón de "
+            "la hoja GLOSA (la línea no cuadra y hay más de un renglón posible): "
+            + ", ".join(f"«{i['item']}» (línea {i['linea']})" for i in huerfanos[:6])
+            + ". No se cargaron: corregir la línea en la hoja DETALLE."
+        )
     sin_codigo = sum(1 for f in filas if not f["CRNCONOBJ"])
     if sin_codigo:
         avisos.append(
