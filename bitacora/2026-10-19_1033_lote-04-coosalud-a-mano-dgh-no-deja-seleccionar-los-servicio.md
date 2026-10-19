@@ -204,9 +204,8 @@ no sirve, y los Oid no se inventan. Se le pidieron en un solo mensaje:
 - **El resultado de la búsqueda en Z:**, es decir, el CSV `BUSQUEDA Z 155
   FACTURAS COOSALUD.csv`, para decir de cada factura qué llegó y cuándo.
 - **P-74:** qué se hace con las 9 «sin servicios» y con las 9 de saldo cero.
-- **El MASIVO del LOTE 03 para el Ing. Nelson:** faltan el export de SEGUIMIENTO
-  (34 columnas) de los consecutivos 196260 a 196270 y la hoja
-  GLOSAS_Y_DEVOLUCIONES que traiga las 11 facturas.
+- ~~**El MASIVO del LOTE 03 para el Ing. Nelson.**~~ Hecho el 19-10, con la
+  radicación de la BD de Cartera: ver `bitacora/2026-10-19_1515_masivo-lote-03-…`.
 - **Las 97 que no están en el CRUCE:** su estado en VCO (si tienen glosa y
   cuánto) y, si la tienen, en qué recepción de DGH quedaron.
 - **Para el MASIVO del Ing. Nelson:**

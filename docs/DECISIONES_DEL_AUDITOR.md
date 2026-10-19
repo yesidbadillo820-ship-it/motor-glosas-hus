@@ -471,6 +471,18 @@ decida (mandamiento 9 de `CLAUDE.md`).
   PASA CUANDO TE DIGO GUARDA ESTO EN TU MEMORIA… DEBEN IR TODAS CON LA RESPUESTA
   RE9502 EL CODIGO DE EXTEMPORANEDAD Y LA RESPUESTA DE ESTA»;
   `bitacora/2026-10-13_1012_valor-que-paga-…`)*
+  - **La factura que no está en esa hoja.** Con las 11 del LOTE 03, que no
+    estaban en la hoja del 13-10, Yesid mandó sacar la radicación de la BD de
+    Cartera: «REVISAR ACA EN ESTE ARCHIVO QUE FECHA LLEVAN "Z:\SERVIDOR
+    GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR CARPETA)\BD GLOSAS Y RADICACION A
+    SEPT 2026.xlsx"». Se usó la hoja BD RADICACION, en el renglón de la factura
+    con NIT 900226715.
+    - Lo propuso Claude: esa BD no trae la recepción de la glosa, así que los
+      días se cuentan hasta la fecha de cada glosa en VCO;
+    - lo propuso Claude: hacer lo mismo con cualquier otra factura que falte
+      en la hoja, antes de pedirle otra.
+
+    *(19-10-2026 · chat; `bitacora/2026-10-19_1515_masivo-lote-03-…`)*
 - **CO-05 · Archivos con varias entidades.** COOSALUD (VCO, vco.ctamedicas.com) y
   SIMED (Dispensario) son plataformas distintas. Si el pedido nombra COOSALUD, se
   trabaja solo eso. Si hay duda entre las dos, o sobre qué hoja usar, se pregunta
@@ -2010,6 +2022,15 @@ aquí y pasa a su frente.
   *Mientras tanto:* si VCO deja corregir, se arma la planilla con RE9502 con el
   consolidado y `--glosas-y-devoluciones`. *(13-10-2026 · «SE SUBIO AL SISTEMA
   UNA RESPUESTA QUE NO DEBIO SUBIRSE EN VCO» · decide Yesid)*
+
+  El 19-10 apareció en la BD de Cartera la radicación del hospital de las 11
+  del LOTE 03 (CO-04). Todas pasan de 20 días hábiles: van de 329 a 354.
+  - En DGH, el MASIVO del 19-10 va todo con RE9502.
+  - En VCO, 3 van con RE9502: la HUS366393, la HUS366738 y la HUS366960.
+  - Las otras 8 quedaron con RE9901 en VCO, y eso sigue pendiente.
+
+  La duodécima, HUS356346, no entra: está anulada (P-74).
+  *(`bitacora/2026-10-19_1515_masivo-lote-03-…`)*
 
 ### OBJECIONES para DGH
 
