@@ -178,12 +178,20 @@ Lo rehízo a ciegas otro revisor desde los archivos, y salieron iguales:
 - 304 radicaciones;
 - 274 devoluciones.
 
+**LOTE 03 otra vez (19-10, 14:35).** Yesid lo pidió para subirlo de nuevo.
+Se rehízo con los mismos insumos del 15-10 y la fecha del cargue 19/10/2026
+(G-01). Salió idéntico renglón por renglón: solo cambian CDFECDOC y
+CROFECOBJ. Son 11 facturas, 490 renglones y $50.360.041, y el verificador
+dio VERDE, revisado contra el modelo, la base, ERRORES_LOTE_1 y ERRORES_3.
+Lleva el mismo nombre para que reemplace al del 15-10.
+
 #### PENDIENTE
 
 - **El resultado de la búsqueda en Z:**, es decir, el CSV `BUSQUEDA Z 155
   FACTURAS COOSALUD.csv`, para decir de cada factura qué llegó y cuándo.
 - **P-74:** qué se hace con las 9 «sin servicios» y con las 9 de saldo cero.
-- **Que Yesid confirme si subió el LOTE 03.**
+- **El resultado del cargue del LOTE 03 del 19-10**, y si da error, el Excel de
+  errores de DGH.
 - **Las 97 que no están en el CRUCE:** su estado en VCO (si tienen glosa y
   cuánto) y, si la tienen, en qué recepción de DGH quedaron.
 - **Para el MASIVO del Ing. Nelson:**
