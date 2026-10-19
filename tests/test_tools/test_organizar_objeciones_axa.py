@@ -1592,3 +1592,212 @@ class TestLecturaYAvisosDeLaSegundaRevision:
 
     def test_el_recompletado_no_dice_que_el_otro_era_seguro(self):
         assert "otro cruce" in bot.AVISO_RECOMPLETADO and "seguro" not in bot.AVISO_RECOMPLETADO
+
+
+# ─── Lo que AXA paga por cada servicio (tercer cargue, 19-10-2026) ──────────
+#
+# DGH devolvió al grabar 54 «El VALOR OBJECION no puede ser mayor al valor del
+# servicio (X)». 24 eran códigos que no están en la factura de AXA (tope 0) y
+# 30 pasaban el tope de su servicio: DGH junta los renglones del mismo servicio
+# con el mismo código de glosa y los mide contra UNA línea de la cuenta.
+
+
+def _factura_dgh(tmp_path, renglones, total=None, numero="HUS554411"):
+    """La factura de la entidad en DGH exportada a Excel, con su forma real:
+    el ítem, el código y el nombre, y al final CANT, VR UNIT, VR PAC y VR ENT;
+    las partes de una cirugía sin número de ítem; y los datos del paciente."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append([None] * 5 + ["FACTURA ELECTRONICA DE VENTA"] + [None] * 20 + [numero])
+    ws.append([None] * 5 + ["Paciente", None, None, "123", None, "NOMBRE DE PRUEBA"])
+    ws.append([None, None, "CÓDIGO"] + [None] * 10 + ["NOMBRE"] + [None] * 15 + ["CANT"])
+    n = 0
+    for codigo, nombre, cant, unit, ent, *partes in renglones:
+        n += 1
+        ws.append([None] * 4 + [n, None, None, codigo] + [None] * 5 + [nombre]
+                  + [None] * 15 + [cant, None, None, unit] + [None] * 8 + [0] + [None] * 8 + [ent])  # fmt: skip
+        for p_cod, p_nom, p_val in partes[0] if partes else []:
+            ws.append([None] * 7 + [p_cod] + [None] * 5 + [p_nom] + [None] * 16 + [1, None, None, p_val]
+                      + [None] * 10 + [0] + [None] * 12 + [p_val])  # fmt: skip
+    suma = sum(r[4] for r in renglones)
+    ws.append([None] * 5 + ["VALOR TOTAL ORDEN DE SERVICIO"] + [None] * 46 + [total or suma])
+    ruta = tmp_path / "HUS0000554411.xlsx"
+    wb.save(str(ruta))
+    return ruta
+
+
+def _al_grabar(tmp_path, topes, documento="1"):
+    wb = openpyxl.Workbook()
+    wb.active.append(["Documento", "Validacion", "MensajeValidacion", "FilaValidacion"])
+    for x in topes:
+        wb.active.append([documento, "Detalle Objeción 1",
+                          "ENTIDAD: (DG.Entidades.Cartera.CRENRecepcionObjecionDetalle)  _x000d_\n"
+                          f"El VALOR OBJECION no puede ser mayor al valor del servicio ({x:,}.00)"
+                          .replace(",", "X").replace(".", ",").replace("X", "."), None])  # fmt: skip
+    ruta = tmp_path / "errores_al_grabar.xlsx"
+    wb.save(str(ruta))
+    return ruta
+
+
+def _subido(tmp_path, renglones):
+    """El OBJECIONES que se subió: (SLNSERPRO, CRNCONOBJ, CROVALOBJ) por renglón."""
+    wb = openpyxl.Workbook()
+    wb.active.append(list(bot.COLUMNAS_OBJECIONES))
+    for cod, concepto, valor in renglones:
+        fila = dict.fromkeys(bot.COLUMNAS_OBJECIONES, None)
+        fila.update(CDCONSEC="1", CRNCXC=F, SLNSERPRO=cod, CRNCONOBJ=concepto, CROVALOBJ=valor)
+        wb.active.append(list(fila.values()))
+    ruta = tmp_path / "subido.xlsx"
+    wb.save(str(ruta))
+    return ruta
+
+
+class TestLaFacturaDeAXAenDGH:
+    def test_lee_lo_que_axa_paga_por_cada_servicio(self, tmp_path):
+        ruta = _factura_dgh(tmp_path, [
+            ("19969105-7", "PIPERACILINA TAZOBACTAM", 15, 15400, 231000),
+            ("14330", "CAPSULORRAFIA", 1, 380400, 380400,
+             [("39005", "CIRUJANO GRUPO 07", 205300), ("39118", "AYUDANTIA GRUPO 07", 54100)]),
+        ])  # fmt: skip
+        factura, items = bot.leer_factura_dgh(ruta)
+        assert factura == F
+        assert items["19969105-7"] == {"cant": 15, "unitario": 15400, "ent": 231000,
+                                       "nombre": "PIPERACILINA TAZOBACTAM"}  # fmt: skip
+        assert set(items) == {"19969105-7", "14330"}, "las partes de la cirugía no son servicios"
+
+    def test_si_los_renglones_no_dan_el_total_se_para(self, tmp_path):
+        ruta = _factura_dgh(tmp_path, [("FMQ0158", "BOMBA", 4, 42800, 171200)], total=999)
+        with pytest.raises(ValueError, match="leyó bien"):
+            bot.leer_factura_dgh(ruta)
+
+    @pytest.mark.parametrize(
+        ("info", "tope_dgh", "paso", "tope"),
+        [
+            ({"cant": 1, "unitario": 4110700, "ent": 4110700}, None, None, 4110700),
+            ({"cant": 4, "unitario": 943600, "ent": 3774400}, None, 2626400, 2830800),
+            ({"cant": 15, "unitario": 15400, "ent": 231000}, 77000, None, 77000),
+            ({"cant": 5, "unitario": 13978, "ent": 65584}, None, None, 65584),
+        ],
+    )  # fmt: skip
+    def test_el_tope_de_cada_servicio(self, info, tope_dgh, paso, tope):
+        assert bot.tope_en_la_cuenta("X", info, tope_dgh, paso) == tope
+
+    def test_la_ultima_linea_cortada_es_un_tope_posible(self):
+        """La ENOXAPARINA: AXA paga $65.584 = 4 × $13.978 + $9.672."""
+        assert 9672 in bot._lineas_posibles({"cant": 5, "unitario": 13978, "ent": 65584})
+
+
+class TestLoQueDGHDijoAlGrabar:
+    _FACTURA = [
+        ("19924285-25", "TRAMADOL 50", 1, 900, 900),
+        ("20007276-2", "DIPIRONA", 3, 1700, 5100),
+        ("19993029-4", "DIPIRONA", 3, 1700, 5100),
+        ("20013906-1", "MORFINA", 1, 4388, 4388),
+    ]
+
+    def test_cada_tope_va_a_su_servicio(self, tmp_path):
+        """Las dos DIPIRONAS tienen la misma unidad: el tope de $1.700 es de la
+        que pasa lo que AXA paga por todo el código; la otra pasó."""
+        _, items = bot.leer_factura_dgh(_factura_dgh(tmp_path, self._FACTURA))
+        subido = _subido(tmp_path, [
+            ("19924285-25", "TA0701", 1564),
+            ("19993029-4", "TA0701", 3000),
+            ("20007276-2", "TA0701", 4000),
+            ("FMQ0016-1", "TA0601", 128800),
+            ("20013906-1", "TA0701", 2588),
+            ("19993029-4", "TA0701", 2100),
+            ("20007276-2", "TA0701", 2800),
+        ])  # fmt: skip
+        topes, pasaron, avisos = bot.topes_al_grabar(
+            _al_grabar(tmp_path, [900, 1700, 0]), subido, {F: items}
+        )
+        assert topes == {F: {"19924285-25": 900, "20007276-2": 1700}}
+        assert pasaron[F] == {"19993029-4": 5100, "20013906-1": 2588}
+        assert avisos == []
+
+    def test_si_no_se_puede_saber_con_certeza_no_se_usa(self, tmp_path):
+        _, items = bot.leer_factura_dgh(_factura_dgh(tmp_path, self._FACTURA))
+        subido = _subido(tmp_path, [("19993029-4", "TA0701", 3000), ("20007276-2", "TA0701", 3000)])
+        topes, _, avisos = bot.topes_al_grabar(_al_grabar(tmp_path, [1700]), subido, {F: items})
+        assert topes == {} and "con certeza" in avisos[0]
+
+
+class TestElArchivoConLaCuentaDeAXA:
+    def test_lo_que_no_es_de_axa_no_se_usa_y_nada_pasa_su_tope(self, tmp_path):
+        filas = [_glosa(77705, "…", 9_000_000, 300000, "MVC medicamentos")]
+        detalle = [
+            _item(1, 77705, "PIPERACILINA/TAZOBACTAM 4.5 G", "SE OBJETA MVC", "Termómetro", 5000)
+        ]
+        lineas = [
+            (F, "19969105-7", "PIPERACILINA TAZOBACTAM AMP X 4.5 GR", 37, 569800),
+            (F, "32662-4", "OTRO MEDICAMENTO", 2, 45600),
+            (F, "20013906-1", "MORFINA CLORHIDRATO AMP X 10 MG/ML", 1, 4388),
+            (F, "FMO00974", "PLACA DE RECONSTRUCCION", 1, 4110700),
+        ]
+        cuentas = {F: {"items": {
+            "19969105-7": {"cant": 15, "unitario": 15400, "ent": 231000, "nombre": "PIPE"},
+            "20013906-1": {"cant": 1, "unitario": 4388, "ent": 4388, "nombre": "MORFINA"},
+            "FMO00974": {"cant": 1, "unitario": 4110700, "ent": 4110700, "nombre": "PLACA"},
+        }, "topes": {"19969105-7": 77000}, "pasaron": {}}}  # fmt: skip
+        objeciones = bot.leer_axa(_crear(tmp_path / "GLOSA_AXA.xlsx", filas, detalle))
+        trazas: list[dict] = []
+        filas_obj = bot.construir_filas(
+            objeciones, _FECHA, _dgh(lineas), trazas, [], cuentas=cuentas
+        )
+        por = _por_codigo(filas_obj)
+        assert "32662-4" not in por, "no está en la factura de AXA"
+        assert por["19969105-7"] == 77000, "el tope que dijo DGH"
+        assert por["20013906-1"] <= 4388
+        assert sum(por.values()) == 300000
+        # El MVC se mide con lo que se le cobró a AXA: 15 unidades, no 37.
+        (t,) = [t for t in trazas if t["cod_dgh"] == "19969105-7" and "MVC" in t["motivos"]]
+        assert "$231.000 (15 und)" in t["motivos"]
+
+    def test_lo_que_axa_reconoce_completo_no_recibe_el_resto_de_otro_grupo(self, tmp_path):
+        """El resto de los materiales caía en el TRAMADOL 100, que AXA dijo que
+        reconoce a un precio mayor que el facturado."""
+        filas = [
+            _glosa(77705, "…", 9_000_000, 900, "MVC medicamentos"),
+            _glosa(77702, "…", 9_000_000, 50000, "MVC materiales"),
+        ]
+        detalle = [
+            _item(1, 77705, "TRAMADOL CLORHIDRATO 100MG", "SE OBJETA MVC", "Termómetro", 5000),
+            _item(1, 77705, "MORFINA 10 MG", "SE OBJETA MVC", "Termómetro", 1000),
+            _item(2, 77702, "EQUIPO DE VENOCLISIS", "SE OBJETA MVC", "Termómetro", 1000),
+        ]
+        lineas = [
+            (F, "20045072-4", "TRAMADOL AMP X 100 MG/2 ML", 3, 2400),
+            (F, "20013906-1", "MORFINA CLORHIDRATO AMP X 10 MG/ML", 1, 4388),
+            (F, "FMQ0164", "EQUIPO MACROGOTEO VENOCLISIS", 1, 6500),
+        ]
+        filas_obj, _, _, _ = _armar(tmp_path, filas, lineas, detalle)
+        assert "20045072-4" not in _por_codigo(filas_obj)
+
+
+def test_por_la_linea_de_comandos_con_la_factura_y_los_errores_al_grabar(tmp_path):
+    glosa = _crear(
+        tmp_path / "GLOSA_AXA.xlsx",
+        [_glosa(77705, "…", 9_000_000, 2000, "MVC medicamentos")],
+        [_item(1, 77705, "TRAMADOL 50 MG AMPOLLA", "SE OBJETA MVC", "Termómetro", 100)],
+    )
+    wb = openpyxl.Workbook()
+    wb.active.append(["SERVICIO DGH", "DESCRIPCION INSTITUCIONAL", "SLNSERPRO_CUPS",
+                      "DESCRIPCION CUPS", "CODIGO_MEDICAMENTO", "FACTURA", "CAT_SERVICIOS",
+                      "Vr_SERVICIO", "SALDO_FACT"])  # fmt: skip
+    wb.active.append(["19924285-25", "TRAMADOL AMP X 50 MG/1 ML", "19924285-25", "", "19924285-25",
+                      F, 2, 1800, 1])  # fmt: skip
+    wb.active.append(["FMQ0016-1", "SET DE SUCCION", "FMQ0016-1", "", "FMQ0016-1", F, 2, 128800, 1])
+    dgh = tmp_path / "dgh.xlsx"
+    wb.save(str(dgh))
+    factura = _factura_dgh(tmp_path, [("19924285-25", "TRAMADOL 50", 1, 900, 900)])
+    subido = _subido(tmp_path, [("19924285-25", "TA0701", 1600), ("FMQ0016-1", "TA0701", 400)])
+    errores = _al_grabar(tmp_path, [900, 0])
+    salida = tmp_path / "OBJECIONES_AXA.xlsx"
+    codigo = bot.main(["--entrada", str(glosa), "--servicios-dgh", str(dgh), "--salida", str(salida),
+                       "--factura-dgh", str(factura), "--errores-al-grabar", str(errores), str(subido),
+                       "--fecha", "2026-10-08"])  # fmt: skip
+    assert codigo == 0
+    filas = list(openpyxl.load_workbook(str(salida)).active.values)[1:]
+    # El MVC sobre la unidad que se le cobró a AXA ($800), y para cuadrar sólo
+    # hasta el tope que dijo DGH ($900); el SET no es de AXA y no se usa.
+    assert [(f[10], f[13]) for f in filas] == [("19924285-25", 800), ("19924285-25", 100)]

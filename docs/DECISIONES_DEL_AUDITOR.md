@@ -2176,11 +2176,27 @@ aquí y pasa a su frente.
   servicios facturados sólo trae lo facturado: suma $42.741.986 y la factura
   vale $36.749.788 para AXA. 24 de los topes son $0, de servicios que no se le
   cobran a AXA. El archivo de errores al grabar dice el tope, pero no el
-  renglón. *Mientras tanto:* se le pide a Yesid, de la factura en DGH, el
-  export de la pantalla de glosas (Tipo · Id RIPS · Servicio · Valor) o el PDF
-  de la factura a la entidad (FCRPFacturaEntidad, con VR ENT), y con eso cada
-  renglón se topa línea por línea (lo propuso Claude). *(19-10-2026 ·
-  `errores_axa_1.xlsx` · lo consigue Yesid)*
+  renglón. Yesid mandó la factura de la entidad en DGH exportada a Excel
+  (`HUS0000554411.xlsx`, con CANT, VR UNIT, VR PAC y VR ENT). Con ella se vio
+  que:
+  - los 24 de $0 son medicamentos y materiales que no están en la factura de
+    AXA;
+  - DGH junta los renglones del mismo servicio con el mismo código de glosa y
+    compara la suma con el valor de UNA línea de la cuenta, no con todo el
+    código (la PIPERACILINA vale $231.000 para AXA y el tope fue $77.000);
+  - con eso, los 54 mensajes se reparten entre los servicios de una sola
+    manera.
+
+  *Mientras tanto (lo propuso Claude):* el bot lee la factura
+  (`--factura-dgh`) y los errores al grabar con el archivo que se subió
+  (`--errores-al-grabar`). Ningún servicio recibe más que su tope, ni más de
+  lo que DGH ya aceptó si es de varias unidades. El cuarto archivo carga
+  $22.905.576: NO CUADRA por $690.312, porque con los topes seguros no queda
+  cupo en los suministros de AXA. Para cuadrar sin arriesgar falta el Id RIPS
+  de cada línea (P-34), que sale del export de la pantalla de glosas de DGH.
+  Decide Yesid: subirlo así, o poner los $690.312 en el TORNILLO (que DGH
+  rechaza si lo tiene en dos líneas). *(19-10-2026 · `errores_axa_1.xlsx` y
+  `HUS0000554411.xlsx` · decide Yesid)*
 
 - **P-14 · Largo máximo de CRDOBSERV.** No se sabe cuánto texto acepta DGH en
   esa columna. FAMILIAR dejó 887 caracteres, y el LOTE 02 de COOSALUD del 09-10
