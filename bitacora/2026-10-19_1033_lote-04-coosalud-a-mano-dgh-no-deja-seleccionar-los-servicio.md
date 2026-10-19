@@ -128,6 +128,13 @@ con un Excel que reproduce la trampa.
   cuyo archivo es del 30-10-2025. Muy probablemente es lo que la dejó en saldo
   cero en DGH, y después COOSALUD la glosó en el paquete del 09-10. Esto es
   deducción, sin comprobar en DGH.
+- **La carpeta `FACTURAS NC` de esa devolución del 16-06-2025 trae 20
+  facturas.** Entre ellas hay 6 de las 9 de saldo cero: 349873, 356346,
+  358726, 358730, 359780 y 360053. Es una pista de que el saldo cero viene de
+  notas crédito, sin comprobar. Solo la HUS356346 lleva «NC» en el nombre del
+  archivo.
+
+Lo revisó a ciegas otro revisor desde el CSV: 155 de 155 iguales.
 
 Se entregaron:
 - `RASTRO EN Z 155 FACTURAS COOSALUD 19-10-2026.xlsx`;
