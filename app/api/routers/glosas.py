@@ -134,10 +134,16 @@ class ValidarRequest(BaseModel):
 
 class ReanalizarRequest(BaseModel):
     """R60 P2: petición de re-análisis sobre glosa existente.
-    Sin duplicar la fila — actualiza el dictamen de la glosa actual."""
+    Sin duplicar la fila — actualiza el dictamen de la glosa actual.
+
+    19-10-2026 (Yesid: «P-79 - debe respectar», MP-08): también el valor
+    aceptado y, para «Aceptar parcial», cuánto. Sin `valor_aceptado` vale el
+    guardado en la fila."""
 
     tono: Optional[str] = "conciliador"
     modo_respuesta: Optional[str] = "defender"
+    valor_aceptado: Optional[str] = None
+    valor_aceptado_parcial: Optional[float] = None
 
 
 class BulkActualizarEstadoRequest(BaseModel):
@@ -6419,6 +6425,99 @@ def _solo_la_fecha(valor) -> Optional[str]:
     return (a_fecha() if callable(a_fecha) else valor).isoformat()
 
 
+# Estados con veredicto de la EPS o cerrados: re-analizar cambia el papel,
+# no el estado (el veredicto lo selló alguien a mano).
+_ESTADOS_QUE_NO_PISA_UN_REANALISIS = frozenset({"LEVANTADA", "RATIFICADA", "CONCILIADA"})
+
+
+def _pesos_para_el_input(valor: float) -> str:
+    """El valor aceptado como lo lee `GlosaInput` (sin perder los centavos)."""
+    v = float(valor or 0)
+    return str(int(v)) if v == int(v) else f"{v:.2f}"
+
+
+def _estado_tras_reanalizar(glosa, estado_de_la_plata: str) -> str:
+    """El estado que queda después de re-analizar (MP-08).
+
+    Igual que /analizar: ACEPTADA o PARCIALMENTE_ACEPTADA si se acepta, y una
+    defensa queda RESPONDIDA. Lo que ya tiene veredicto de la EPS o está
+    cerrado no se pisa.
+    """
+    actual = (glosa.estado or "").upper()
+    if getattr(glosa, "decision_eps", None) or actual in _ESTADOS_QUE_NO_PISA_UN_REANALISIS:
+        return glosa.estado
+    if estado_de_la_plata in ("ACEPTADA", "PARCIALMENTE_ACEPTADA"):
+        return estado_de_la_plata
+    if actual in ("ACEPTADA", "PARCIALMENTE_ACEPTADA", "RADICADA", ""):
+        return "RESPONDIDA"
+    return glosa.estado
+
+
+def _frenar_plata_del_reanalisis(
+    db, glosa, modo: str, valor: float, parcial: float, explicito: bool = True
+) -> None:
+    """Lo que no se adivina al re-analizar con plata de por medio (MP-08).
+
+    - Una glosa con varios conceptos no se acepta en bloque: el valor de cada
+      concepto es distinto y aceptar «todo» aceptaría la factura entera. Se
+      escoge el concepto en la lista de conceptos de la factura.
+    - «Aceptar parcial» necesita un valor mayor que $0 y menor que el
+      objetado (el «$0» del panel viejo salía como «SE RECONOCE LA SUMA DE $0»).
+    - Si ya hay nota crédito, el valor aceptado no se cambia por aquí: la nota
+      y la aceptación quedarían distintas.
+    - Tampoco si la EPS ya decidió (levantada, ratificada, conciliada): el
+      estado no se pisa y la plata quedaría contradiciendo el veredicto.
+    """
+    # Solo frena lo que el gestor PIDE ahora. Re-analizar con lo guardado,
+    # sin tocar el modo ni el valor, sigue como siempre.
+    acepta = modo in ("aceptar_total", "aceptar_parcial") or (valor or 0) > 0
+    if not acepta or not explicito:
+        return
+    try:
+        from app.models.db import ConceptoGlosaRecord
+
+        n_conceptos = (
+            db.query(ConceptoGlosaRecord).filter(ConceptoGlosaRecord.glosa_id == glosa.id).count()
+        )
+    except Exception:
+        n_conceptos = 0
+    if n_conceptos > 1:
+        raise HTTPException(
+            422,
+            f"Esta glosa tiene {n_conceptos} conceptos y cada uno tiene su valor. Para "
+            "aceptar uno, escójalo en la lista de conceptos de la factura.",
+        )
+    objetado = float(glosa.valor_objetado or 0)
+    if modo == "aceptar_parcial":
+        if parcial <= 0:
+            raise HTTPException(
+                422, "Para aceptar una parte, escriba cuánto se acepta (más de $0)."
+            )
+        if objetado > 0 and parcial >= objetado:
+            raise HTTPException(
+                422,
+                "Lo aceptado en parte tiene que ser menos que lo objetado. Para aceptar "
+                "todo, use «Aceptar 100 %».",
+            )
+    nuevo = (
+        parcial if modo == "aceptar_parcial" else (objetado if modo == "aceptar_total" else valor)
+    )
+    veredicto = (getattr(glosa, "decision_eps", None) or "").strip().upper()
+    if veredicto or (glosa.estado or "").upper() in _ESTADOS_QUE_NO_PISA_UN_REANALISIS:
+        raise HTTPException(
+            422,
+            f"Esta glosa ya tiene la decisión de la EPS ({veredicto or glosa.estado}). Lo "
+            "aceptado no se cambia al re-analizar.",
+        )
+    nota = (getattr(glosa, "numero_nota_credito", None) or "").strip()
+    if nota and abs(float(nuevo or 0) - float(glosa.valor_aceptado or 0)) > 0.5:
+        raise HTTPException(
+            422,
+            f"Esta glosa ya tiene la nota crédito {nota}. El valor aceptado no se cambia "
+            "al re-analizar: primero hay que revisar la nota.",
+        )
+
+
 @router.post("/{glosa_id}/reanalizar")
 async def reanalizar_glosa(
     glosa_id: int,
@@ -6497,6 +6596,29 @@ async def reanalizar_glosa(
                 + ". Defender con argumentos generales aplicables al código."
             )
 
+    # 19-10-2026 (MP-08): lo que el gestor marcó al re-analizar. Antes solo
+    # viajaba el tono y el escrito salía siempre como defensa.
+    modo_pedido = (data.modo_respuesta or "defender").strip().lower()
+    valor_anterior = float(glosa.valor_aceptado or 0)
+    if data.valor_aceptado is not None:
+        valor_pedido = parse_valor_cop(data.valor_aceptado)
+        if valor_pedido < 0:
+            raise HTTPException(422, "El valor aceptado no puede ser negativo.")
+    else:
+        valor_pedido = valor_anterior
+    parcial_pedida = float(data.valor_aceptado_parcial or 0)
+    _frenar_plata_del_reanalisis(
+        db,
+        glosa,
+        modo_pedido,
+        valor_pedido,
+        parcial_pedida,
+        explicito=(
+            modo_pedido in ("aceptar_total", "aceptar_parcial")
+            or (data.valor_aceptado is not None and abs(valor_pedido - valor_anterior) > 0.5)
+        ),
+    )
+
     # Construir GlosaInput a partir de los campos persistidos
     from app.models.schemas import GlosaInput
 
@@ -6506,12 +6628,13 @@ async def reanalizar_glosa(
             etapa=glosa.etapa or "RESPUESTA",
             fecha_radicacion=_solo_la_fecha(glosa.fecha_radicacion_factura),
             fecha_recepcion=_solo_la_fecha(glosa.fecha_recepcion),
-            valor_aceptado=str(int(glosa.valor_aceptado or 0)),
+            valor_aceptado=_pesos_para_el_input(valor_pedido),
             tabla_excel=texto_para_ia,
             numero_factura=glosa.factura,
             numero_radicado=glosa.numero_radicado,
             tono=data.tono or "conciliador",
-            modo_respuesta=data.modo_respuesta or "defender",
+            modo_respuesta=modo_pedido,
+            valor_aceptado_parcial=parcial_pedida,
         )
     except ValueError as e:
         # Fechas guardadas que no cuadran (la recepción antes de la
@@ -6522,12 +6645,13 @@ async def reanalizar_glosa(
             glosa_input = GlosaInput(
                 eps=glosa.eps or "",
                 etapa=glosa.etapa or "RESPUESTA",
-                valor_aceptado=str(int(glosa.valor_aceptado or 0)),
+                valor_aceptado=_pesos_para_el_input(valor_pedido),
                 tabla_excel=texto_para_ia,
                 numero_factura=glosa.factura,
                 numero_radicado=glosa.numero_radicado,
                 tono=data.tono or "conciliador",
-                modo_respuesta=data.modo_respuesta or "defender",
+                modo_respuesta=modo_pedido,
+                valor_aceptado_parcial=parcial_pedida,
             )
         except Exception as e2:
             raise HTTPException(422, f"No se pudo reconstruir el GlosaInput: {e2}")
@@ -6594,10 +6718,33 @@ async def reanalizar_glosa(
         hint_gestor=hint_gestor,
     )
 
+    # La plata, con la MISMA regla de /analizar (MP-08): el valor aceptado,
+    # el estado, el código y el papel de aceptación salen de aquí.
+    from app.api.routers.analizar import _plata_del_escrito
+
+    plata = _plata_del_escrito(
+        resultado,
+        glosa_input,
+        eps=glosa.eps or "",
+        valor_aceptado=glosa_input.valor_aceptado,
+        tabla_excel=texto_para_ia,
+        contexto_pdf="",
+        req_id=f"reanalizar-{glosa.id}",
+        db=db,
+        con_banner_tarifa=False,
+        objetado_guardado=float(glosa.valor_objetado or 0),
+    )
+
     # Sobreescribir dictamen + metadata. NO crear nueva fila.
     from datetime import datetime, timezone as _tz
 
-    glosa.dictamen = resultado.dictamen
+    glosa.dictamen = plata["dictamen_final"]
+    glosa.valor_aceptado = plata["val_ac"]
+    _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
+    if _cod or plata["cod_resp_acept"]:
+        glosa.codigo_respuesta = _cod.group(0) if _cod else plata["cod_resp_acept"]
+    estado_anterior = glosa.estado
+    glosa.estado = _estado_tras_reanalizar(glosa, plata["estado"])
     glosa.dictamen_generado_en = datetime.now(_tz.utc)
     glosa.tipo_analisis = resultado.tipo if hasattr(glosa, "tipo_analisis") else None
     glosa.modelo_ia = resultado.modelo_ia
@@ -6614,7 +6761,7 @@ async def reanalizar_glosa(
         guardar_version(
             db=db,
             glosa_id=glosa.id,
-            dictamen_html=resultado.dictamen,
+            dictamen_html=plata["dictamen_final"],
             accion="REANALIZAR",
             autor_email=current_user.email,
         )
@@ -6627,17 +6774,26 @@ async def reanalizar_glosa(
         accion="REANALIZAR_GLOSA",
         tabla="glosas",
         registro_id=glosa.id,
-        detalle=f"tono={data.tono} modo={data.modo_respuesta}",
+        campo="valor_aceptado",
+        valor_anterior=str(valor_anterior),
+        valor_nuevo=str(plata["val_ac"]),
+        detalle=(
+            f"tono={data.tono} modo={modo_pedido} estado={estado_anterior}->{glosa.estado} "
+            f"codigo={glosa.codigo_respuesta or ''}"
+        ),
     )
 
     return {
         "message": "Glosa reanalizada",
         "glosa_id": glosa.id,
-        "modo": data.modo_respuesta,
+        "modo": modo_pedido,
         "tono": data.tono,
         "modelo_ia": resultado.modelo_ia,
-        "dictamen": resultado.dictamen,
-        "tipo": resultado.tipo,
+        "dictamen": plata["dictamen_final"],
+        "tipo": plata["tipo_final"],
+        "valor_aceptado": plata["val_ac"],
+        "estado": glosa.estado,
+        "codigo_respuesta": glosa.codigo_respuesta,
     }
 
 

@@ -456,15 +456,24 @@ class TestLaPlataQueSeManda:
 
 
 class TestLaGlosaAbiertaDesdeMisGlosas:
-    """El re-análisis (POST /glosas/{id}/reanalizar) solo recibe el tono."""
+    """El re-análisis (POST /glosas/{id}/reanalizar) recibe el tono, el modo y el
+    valor aceptado desde el 19-10. Yesid: «P-79 - debe respectar» (MP-08)."""
 
-    def test_no_se_preguntan_datos_que_no_se_van_a_usar(self):
+    FIRMA = "async function reanalizarConIA(glosaId, yaConfirmado, plata){"
+
+    def _reanalizar(self):
+        return HTML.split(self.FIRMA, 1)[1].split("\n}\n", 1)[0]
+
+    def test_solo_se_pregunta_el_valor(self):
+        """Lo demás (factura, fechas, entidad) es lo guardado y no se usa."""
         cuerpo = HTML.split("function paEnviar(){", 1)[1].split("\n}\n", 1)[0]
-        assert cuerpo.index("if(window._glosa_id_actual) return analizar();") < cuerpo.index(
-            "paQueFalta("
-        )
+        abierta = cuerpo.split("if(window._glosa_id_actual){", 1)[1].split("return analizar();", 1)[
+            0
+        ]
+        assert "cola:['valor']" in abierta
+        assert cuerpo.index("if(window._glosa_id_actual){") < cuerpo.index("paQueFalta(")
 
-    def test_las_pastillas_no_ofrecen_cambiar_lo_guardado(self, tmp_path):
+    def test_las_pastillas_ofrecen_solo_el_valor_y_el_tono(self, tmp_path):
         html = _pastillas(
             {
                 "texto": "x",
@@ -475,38 +484,47 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
             },
             tmp_path,
         )
-        assert "Glosa #7 abierta" in html
-        for paso in ("factura", "fechas", "etapa", "valor"):
+        assert "Glosa #7 abierta" in html and "valor aceptado que se ve aquí" in html
+        for paso in ("factura", "fechas", "etapa"):
             assert "paEditar('" + paso + "')" not in html, paso
-        assert "paEditar('tono')" in html, "El tono sí viaja en el re-análisis."
+        assert "paEditar('valor')" in html, "El valor viaja en el re-análisis (MP-08)."
+        assert "paEditar('tono')" in html, "El tono también."
 
-    def test_el_reanalisis_manda_el_tono_que_se_ve(self):
-        cuerpo = HTML.split("async function reanalizarConIA(glosaId, yaConfirmado){", 1)[1].split(
-            "\n}\n", 1
-        )[0]
+    def test_el_reanalisis_manda_lo_que_se_ve(self):
+        cuerpo = self._reanalizar()
         assert "getElementById('tono-v')" in cuerpo
-        assert 'document.querySelector(\'input[name="tono"]' not in cuerpo
+        assert "cuerpo.valor_aceptado = String(plata.valor || 0);" in cuerpo
+        assert "cuerpo.valor_aceptado_parcial = Number(plata.parcial || 0);" in cuerpo
+        assert "modo_respuesta: (plata && plata.modo) || 'defender'" in cuerpo
+        assert "body: JSON.stringify(cuerpo)" in cuerpo
 
-    def test_no_se_pregunta_dos_veces(self):
-        assert "return reanalizarConIA(idActivo, true);" in HTML
+    def test_la_flecha_le_pasa_la_plata_de_la_caja(self):
+        assert "return reanalizarConIA(idActivo, true, plataAbierta);" in HTML
+        trozo = HTML.split("var plataAbierta = {", 1)[1].split("};", 1)[0]
+        assert "window._concepto_modo_actual" in trozo and "f-valacp" in trozo
+
+    def test_abrir_la_glosa_trae_su_valor_aceptado(self):
+        assert "if(_vaGuardado) _vaGuardado.value = String(Number(g.valor_aceptado || 0));" in HTML
 
     @pytest.mark.parametrize("modo", ["aceptar_total", "aceptar_parcial"])
-    def test_no_promete_una_aceptacion_que_el_reanalisis_no_manda(self, tmp_path, modo):
-        """/reanalizar manda siempre «defender»: la pastilla no dice «Acepta: todo»."""
+    def test_la_pastilla_dice_la_aceptacion_que_se_manda(self, tmp_path, modo):
         html = _pastillas(
             {"texto": "x", "factura": "HUS1", "glosa_abierta": 7, "modo": modo, "parcial": 5000},
             tmp_path,
         )
-        assert "marcado en la lista de conceptos" not in html
-        assert "se defiende todo" in html
+        assert "marcado en la lista de conceptos" in html
+        assert "se defiende todo" not in html
 
     def test_mientras_se_rehace_la_flecha_no_lanza_otro(self):
         """Lo encontró la revisión: Ctrl+Enter abría otro análisis de la misma factura."""
-        cuerpo = HTML.split("async function reanalizarConIA(glosaId, yaConfirmado){", 1)[1].split(
-            "\n}\n", 1
-        )[0]
+        cuerpo = self._reanalizar()
         assert cuerpo.index("_flecha.disabled = true") < cuerpo.index("fetch('/glosas/")
         assert "if(_laApague) _flecha.disabled = false;" in cuerpo.split("}finally{", 1)[1]
+
+    def test_el_panel_viejo_pide_cuanto_en_la_parcial(self):
+        cuerpo = HTML.split("async function aplicarReanalizar(){", 1)[1].split("\n}\n", 1)[0]
+        assert "if(modo === 'aceptar_parcial'){" in cuerpo
+        assert "cuerpo.valor_aceptado_parcial = pesos;" in cuerpo
 
 
 class TestUnSoloAnalisisALaVez:
@@ -850,5 +868,77 @@ class TestLaUltimaVueltaDeLaRevision:
         assert "body.dark #f-factura-conceptos{ background:#F5F7FA !important; }" in HTML
 
     def test_los_avisos_dicen_lo_que_hace_el_servidor(self):
-        assert "Si lo que subió trae más de 1.000 letras" in HTML
+        # MP-04 (19-10, «P-75 - se suma»): lo subido ya no reemplaza.
+        assert "Lo que subió se suma a los " in HTML
+        assert "<b>en lugar</b> del texto de los soportes del servidor" not in HTML
         assert "Sin número de factura el motor no puede mirar el servidor" not in HTML
+
+
+def _funcion(nombre: str) -> str:
+    """El código de una función de la página que queda fuera del tramo de `correr()`."""
+    i = HTML.index("function " + nombre + "(")
+    return HTML[i : HTML.index("\n}\n", i) + 3]
+
+
+class TestLaEtapaYElValorSinTrampas:
+    """MP-03 (P-74), lo que encontró el mapa de la revisión del 19-10."""
+
+    @pytest.mark.parametrize(
+        "cola,esperado",
+        [
+            (
+                ["etapa", "valor"],
+                "Antes de analizar le confirmo <b>la etapa y el valor aceptado</b>.",
+            ),
+            (["valor"], "Antes de analizar le confirmo <b>el valor aceptado</b>."),
+            (["eps", "fechas", "etapa", "valor"], "me faltan <b>2 datos</b> y le confirmo"),
+            (["factura"], "Antes de analizar me falta <b>un dato</b>."),
+        ],
+    )
+    def test_la_etapa_y_el_valor_se_confirman_no_faltan(self, tmp_path, cola, esperado):
+        assert esperado in correr("paGuiaEncabezado(" + json.dumps(cola) + ")", tmp_path)
+
+    def test_manda_la_etapa_que_leyo_el_servidor(self, tmp_path):
+        """El servidor reconoce «mantiene la glosa»; la regla corta de la pantalla no
+        tiene por qué saberlo todo."""
+        texto = "COOSALUD SE MANTIENE LA GLOSA SO3401 POR FALTA DE EPICRISIS"
+        antes = "PA_ETAPA_SUGERIDA = {texto: " + json.dumps(texto) + ", etapa: 'RATIFICACION'};"
+        assert correr("paEtapaDelTexto(" + json.dumps(texto) + ")", tmp_path, antes) == (
+            "RATIFICACION"
+        )
+        antes = "PA_ETAPA_SUGERIDA = {texto: " + json.dumps(texto) + ", etapa: 'INICIAL'};"
+        assert correr("paEtapaDelTexto(" + json.dumps(texto) + ")", tmp_path, antes) == ""
+
+    def test_la_conciliacion_no_se_marca_como_ratificacion(self, tmp_path):
+        texto = "ACTA DE CONCILIACION COOSALUD RATIFICA"
+        antes = "PA_ETAPA_SUGERIDA = {texto: " + json.dumps(texto) + ", etapa: 'CONCILIACION'};"
+        assert correr("paEtapaDelTexto(" + json.dumps(texto) + ")", tmp_path, antes) == ""
+
+    def test_cada_concepto_arranca_con_el_valor_en_cero(self):
+        """Plata: «Analizar todos» mandaba a todos los conceptos el valor aceptado
+        que había quedado en el campo, y el servidor cambiaba la defensa por una
+        aceptación."""
+        cuerpo = _funcion("cargarConceptoDeFactura")
+        assert (
+            "var vacp = document.getElementById('f-valacp'); if(vacp) vacp.value = '0';" in cuerpo
+        )
+        assert cuerpo.index("vacp.value = '0'") < cuerpo.index("window._concepto_modo_actual =")
+
+    def test_marcar_aceptar_en_el_concepto_cargado_se_ve_y_se_manda(self, tmp_path):
+        js = (
+            "var window = globalThis; var _pintado = 0;"
+            "function paPintarPastillas(){ _pintado++; }"
+            "function paLeerPesos(v){ return Number(String(v).replace(/\\./g, '')) || null; }"
+            + _funcion("paSincronizarModo")
+            + "window._concepto_modos = {c7: 'aceptar_parcial'}; window._concepto_parciales = {c7: '80.000'};"
+            "window._conceptoClaveActual = 'c7'; paSincronizarModo('c7');"
+            "var r1 = [window._concepto_modo_actual, window._concepto_valor_parcial, _pintado];"
+            "window._concepto_modos.c9 = 'aceptar_total'; paSincronizarModo('c9');"
+            "var r2 = [window._concepto_modo_actual, _pintado];"
+            "window._glosa_id_actual = 12; window._concepto_modos.g12 = 'aceptar_total'; paSincronizarModo('g12');"
+            "var r3 = [window._concepto_modo_actual, _pintado];"
+        )
+        r = _json("[r1, r2, r3]", tmp_path, js)
+        assert r[0] == ["aceptar_parcial", 80000, 1]
+        assert r[1] == ["aceptar_parcial", 1], "otra fila de la lista no cambia el concepto cargado"
+        assert r[2] == ["aceptar_total", 2], "la fila de la glosa abierta sí (MP-08)"

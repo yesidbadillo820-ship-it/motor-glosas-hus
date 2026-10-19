@@ -558,7 +558,7 @@ class TestEnElCodigo:
                 assert trozo.endswith("if(!_enLote) "), aviso
         # 19-10-2026: reanalizarConIA recibe además si ya se confirmó (antes
         # salían dos ventanas seguidas).
-        regenerar = html.split("async function reanalizarConIA(glosaId, yaConfirmado){", 1)[
+        regenerar = html.split("async function reanalizarConIA(glosaId, yaConfirmado, plata){", 1)[
             1
         ].split("\n}\n", 1)[0]
         assert "showLoading" not in regenerar and "_esperaEnResultado(" in regenerar

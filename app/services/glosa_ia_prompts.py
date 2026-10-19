@@ -4733,6 +4733,39 @@ CONTRATO_SIN_FECHA = "NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)"
 TARIFA_SIN_FECHA = "NO DETERMINADA (FALTA LA FECHA DEL SERVICIO)"
 
 
+# Parte del cupo de los soportes que se guarda para los del servidor cuando
+# además hay PDF subidos (lo propuso Claude el 19-10, MP-04).
+_CUPO_DEL_SERVIDOR = 0.4
+
+
+def recortar_soportes_con_reparto(contexto: str, tope: int) -> str:
+    """Corta el bloque de soportes dejándole cupo a los del servidor (MP-04).
+
+    Yesid, 19-10-2026: «P-75 - se suma». Lo subido va primero y los
+    `SOPORTE AUTO` del servidor después. El corte iba desde el comienzo: con
+    un PDF subido de más de 12.000 letras, lo del servidor nunca llegaba a la
+    IA aunque se «sumara». Ahora, si hay PDF subidos y no cabe todo, el
+    servidor se queda con hasta el 40 % del cupo, o con más si lo subido no lo
+    usa. Sin PDF subidos el corte es el de siempre.
+    """
+    if not contexto or len(contexto) <= tope:
+        return (contexto or "").strip()
+    i = contexto.find("═══ SOPORTE AUTO")
+    cabeza = contexto[:i] if i > 0 else ""
+    if i <= 0 or "═══ DOCUMENTO:" not in cabeza:
+        return contexto[:tope].strip()
+    cola = contexto[i:]
+    para_la_cola = min(len(cola), max(tope - len(cabeza), int(tope * _CUPO_DEL_SERVIDOR)))
+    para_la_cabeza = max(0, tope - para_la_cola)
+    if len(cabeza) <= para_la_cabeza:
+        return (cabeza + cola[: tope - len(cabeza)]).strip()
+    return (
+        cabeza[:para_la_cabeza].rstrip()
+        + "\n[… lo subido sigue; se recorta para dejar lugar a los soportes del servidor …]\n\n"
+        + cola[:para_la_cola]
+    ).strip()
+
+
 def build_user_prompt(
     texto_glosa: str,
     contexto_pdf: str,
@@ -6020,7 +6053,7 @@ def build_user_prompt(
     else:
         _max_pdf_chars = _env_int("GLOSA_SOPORTES_MAX_CHARS_SIMPLE", 12000)
     pdf_texto = (
-        contexto_pdf[:_max_pdf_chars].strip()
+        recortar_soportes_con_reparto(contexto_pdf, _max_pdf_chars)
         if contexto_pdf
         else fallback_sin_soportes(
             regla_del_caso, documento_que_precisa, sin_el_contrato=not _la_causal_toca_el_contrato

@@ -42,7 +42,7 @@ from app.services.pdf_service import (
     ErrorOCR,
     texto_sin_marcas_de_pagina,
 )
-from app.services.reglas_casos_fno import limpiar_ruido_glosa
+from app.services.reglas_casos_fno import clasificar_etapa_procesal, limpiar_ruido_glosa
 from app.utils.moneda import parse_valor_cop
 from app.utils.parsers_glosa import (
     _concepto_glosa,
@@ -326,8 +326,10 @@ async def _extraer_soportes_del_servidor(
     codigo_glosa: str = "",
 ) -> str:
     """Lee PDFs del servidor de archivos (soportes auto-detectados) y los
-    inyecta al contexto IA. Solo se usan si el gestor NO subió archivos
-    manualmente — para no duplicar contenido.
+    inyecta al contexto IA. Se SUMAN a lo que subió el gestor: Yesid, 19-10,
+    «P-75 - se suma» (MP-04). Antes, con más de 1.000 letras subidas, la IA
+    dejaba de leer los del servidor. Un archivo que ya vino subido (mismo
+    nombre) no se lee dos veces.
 
     Primero van los que exige la causal de `codigo_glosa` (28-09-2026).
 
@@ -336,14 +338,11 @@ async def _extraer_soportes_del_servidor(
     """
     if not numero_factura:
         return ""
-    if contexto_pdf_existente and len(contexto_pdf_existente) > 1000:
-        # El gestor ya subió PDFs manualmente — esos pesan más que los
-        # auto-detectados, mejor no duplicar contexto.
-        logger.info(
-            f"[{req_id}] Soportes auto-detectados: omitidos (gestor subió "
-            f"{len(contexto_pdf_existente)} chars manualmente)"
-        )
-        return ""
+    # Los que el gestor ya subió, por su nombre: no se repiten (MP-04).
+    ya_subidos = {
+        n.strip().lower()
+        for n in re.findall(r"═══ DOCUMENTO: (.+?) ═══", contexto_pdf_existente or "")
+    }
     try:
         from app.services.soportes_autodiscovery_service import get_indexer
 
@@ -377,6 +376,9 @@ async def _extraer_soportes_del_servidor(
         tipo = s.get("tipo_codigo") or "OTRO"
         tipo_ia = s.get("tipo_para_la_ia") or "otro"
         if not ruta:
+            continue
+        if nombre.strip().lower() in ya_subidos:
+            logger.info(f"[{req_id}] Soporte auto ya subido por el gestor, no se repite: {nombre}")
             continue
         if tipo_ia == "xml_cufe":
             # El XML es el respaldo de la factura (decisión de Yesid, 28-09):
@@ -991,6 +993,137 @@ def _veredicto_de_la_aceptacion(
     resultado.faltan_datos = datos or None
 
 
+def _plata_del_escrito(
+    resultado,
+    data,
+    *,
+    eps: str,
+    valor_aceptado,
+    tabla_excel: str,
+    contexto_pdf: str,
+    req_id: str,
+    db=None,
+    con_banner_tarifa: bool = True,
+    objetado_guardado: float = 0.0,
+) -> dict:
+    """Lo que se acepta, el estado, el código y el papel final de una respuesta.
+
+    Es el tramo de `_persistir_y_responder` que decide la plata, sacado aparte
+    el 19-10-2026 para que «Re-analizar» use la MISMA regla (Yesid: «P-79 -
+    debe respectar», MP-08). Antes re-analizar se lo saltaba: siempre
+    defendía y nunca tocaba el valor aceptado ni el código guardados.
+    """
+    val_obj = parse_valor_cop(getattr(resultado, "valor_objetado", "") or "")
+    val_ac = parse_valor_cop(valor_aceptado)
+    # 06-10-2026 — el botón «◐ Aceptar parcial» manda su valor aparte del campo
+    # «Valor aceptado». Sin esto la base guardaba «aceptado $0» y el estado de
+    # una defensa, aunque el papel acepte una parte.
+    _modo = str(getattr(data, "modo_respuesta", "") or "").lower()
+    if val_ac <= 0 and _modo == "aceptar_parcial":
+        val_ac = float(getattr(data, "valor_aceptado_parcial", 0) or 0)
+
+    # 20-08-2026 (caso real de Yesid, COMPAÑIA MUNDIAL DE SEGUROS). La glosa
+    # decía "SO5801 - ausencia total de soporte de la curacion, VALOR GLOSADO
+    # 100000" y el gestor aceptó $40.000 en el formulario. El dictamen salió:
+    #
+    #     GLOSA ACEPTADA AL 100%  ·  RE9702  ·  Valor objetado $40.000
+    #
+    # Era una aceptación PARCIAL: se objetaron cien mil y se aceptaron
+    # cuarenta. Al no traer la IA el valor objetado, quedaba en cero, y el
+    # respaldo de abajo lo daba por aceptación total igualando objetado a
+    # aceptado. Radicado así, el hospital renuncia a los $60.000 que sí estaba
+    # defendiendo, y encima lo certifica con un RE9702 «aceptada al 100%».
+    #
+    # El dato estaba escrito en la propia glosa. `_extraer_valores_glosa` ya
+    # sabía leerlo —"valor glosado 100000" → objetado 100000—; nadie le
+    # preguntaba. Solo se consulta cuando la IA no trajo el valor, así que
+    # cuando sí lo trae manda la IA y esto no cambia nada.
+    if val_obj <= 0:
+        objetado_en_texto = _extraer_valores_glosa(tabla_excel or "").get("objetado", 0.0)
+        if objetado_en_texto > 0:
+            val_obj = objetado_en_texto
+            logger.info(
+                f"[{req_id}] valor objetado tomado del texto de la glosa: "
+                f"{_pesos_col(objetado_en_texto)} (la IA no lo extrajo)"
+            )
+
+    # 30-09-2026 (caso 2 de la prueba) — en una glosa de varios códigos, el
+    # escrito y el cuadro de tarifa van con el valor del código principal; el
+    # estado, la aceptación y el registro siguen con el de la glosa entera,
+    # como antes (`GlosaResult.valor_objetado_glosa`).
+    val_obj_codigo = val_obj
+    _val_glosa = parse_valor_cop(getattr(resultado, "valor_objetado_glosa", None) or "")
+    if _val_glosa > 0:
+        val_obj = _val_glosa
+
+    # Re-analizar: si la IA no trajo el objetado y el texto no lo dice, el
+    # guardado en la fila manda.
+    if val_obj <= 0 and objetado_guardado and float(objetado_guardado) > 0:
+        val_obj = float(objetado_guardado)
+        val_obj_codigo = val_obj_codigo if val_obj_codigo > 0 else val_obj
+    # «Aceptar 100 %» (19-10-2026, MP-08): el escrito acepta todo el objetado
+    # y la base guardaba «aceptado $0» con RE9702 (el valor solo se ponía
+    # para la parcial). Ahora la base dice lo mismo que el papel.
+    _total_por_el_modo = False
+    if _modo == "aceptar_total" and val_ac <= 0 and val_obj > 0:
+        val_ac = val_obj
+        _total_por_el_modo = True
+
+    if con_banner_tarifa:
+        _agregar_banner_tarifa_post(
+            db,
+            resultado,
+            eps,
+            tabla_excel,
+            contexto_pdf,
+            val_obj_codigo,
+            val_ac,
+            req_id,
+        )
+
+    val_obj, estado, cod_resp_acept, desc_resp_acept = _decidir_estado_y_codigo(
+        val_obj,
+        val_ac,
+    )
+
+    dictamen_final = resultado.dictamen
+    _parcial_defendida = estado == "PARCIALMENTE_ACEPTADA" and _la_parcial_ya_trae_su_defensa(
+        resultado.dictamen, val_obj, val_ac
+    )
+    # Con «Aceptar 100 %» el motor ya redactó la aceptación con su plantilla
+    # (la del 28-09): se queda ese papel; solo cambian el valor y el código.
+    if (
+        estado in ("ACEPTADA", "PARCIALMENTE_ACEPTADA")
+        and not _parcial_defendida
+        and not _total_por_el_modo
+    ):
+        dictamen_final = _construir_dictamen_aceptacion(
+            eps=eps,
+            codigo_glosa=getattr(resultado, "codigo_glosa", "") or "",
+            val_obj=val_obj,
+            val_ac=val_ac,
+            estado=estado,
+            cod_resp=cod_resp_acept,
+            desc_resp=desc_resp_acept,
+            tabla_excel=tabla_excel,
+            contexto_pdf=contexto_pdf,
+        )
+        _veredicto_de_la_aceptacion(resultado, estado, dictamen_final, eps, val_obj, val_ac)
+
+    tipo_final = f"RESPUESTA {cod_resp_acept}" if cod_resp_acept else getattr(resultado, "tipo", "")
+
+    return {
+        "val_obj": val_obj,
+        "val_obj_codigo": val_obj_codigo,
+        "val_ac": val_ac,
+        "estado": estado,
+        "cod_resp_acept": cod_resp_acept,
+        "desc_resp_acept": desc_resp_acept,
+        "dictamen_final": dictamen_final,
+        "tipo_final": tipo_final,
+    }
+
+
 async def _persistir_y_responder(
     db: Session,
     resultado,
@@ -1087,83 +1220,23 @@ async def _persistir_y_responder(
     if numero_factura and (not resultado.factura or resultado.factura == "N/A"):
         resultado.factura = numero_factura
 
-    val_obj = parse_valor_cop(resultado.valor_objetado)
-    val_ac = parse_valor_cop(valor_aceptado)
-    # 06-10-2026 — el botón «◐ Aceptar parcial» manda su valor aparte del campo
-    # «Valor aceptado». Sin esto la base guardaba «aceptado $0» y el estado de
-    # una defensa, aunque el papel acepte una parte.
-    if val_ac <= 0 and str(getattr(data, "modo_respuesta", "") or "").lower() == "aceptar_parcial":
-        val_ac = float(getattr(data, "valor_aceptado_parcial", 0) or 0)
-
-    # 20-08-2026 (caso real de Yesid, COMPAÑIA MUNDIAL DE SEGUROS). La glosa
-    # decía "SO5801 - ausencia total de soporte de la curacion, VALOR GLOSADO
-    # 100000" y el gestor aceptó $40.000 en el formulario. El dictamen salió:
-    #
-    #     GLOSA ACEPTADA AL 100%  ·  RE9702  ·  Valor objetado $40.000
-    #
-    # Era una aceptación PARCIAL: se objetaron cien mil y se aceptaron
-    # cuarenta. Al no traer la IA el valor objetado, quedaba en cero, y el
-    # respaldo de abajo lo daba por aceptación total igualando objetado a
-    # aceptado. Radicado así, el hospital renuncia a los $60.000 que sí estaba
-    # defendiendo, y encima lo certifica con un RE9702 «aceptada al 100%».
-    #
-    # El dato estaba escrito en la propia glosa. `_extraer_valores_glosa` ya
-    # sabía leerlo —"valor glosado 100000" → objetado 100000—; nadie le
-    # preguntaba. Solo se consulta cuando la IA no trajo el valor, así que
-    # cuando sí lo trae manda la IA y esto no cambia nada.
-    if val_obj <= 0:
-        objetado_en_texto = _extraer_valores_glosa(tabla_excel or "").get("objetado", 0.0)
-        if objetado_en_texto > 0:
-            val_obj = objetado_en_texto
-            logger.info(
-                f"[{req_id}] valor objetado tomado del texto de la glosa: "
-                f"{_pesos_col(objetado_en_texto)} (la IA no lo extrajo)"
-            )
-
-    # 30-09-2026 (caso 2 de la prueba) — en una glosa de varios códigos, el
-    # escrito y el cuadro de tarifa van con el valor del código principal; el
-    # estado, la aceptación y el registro siguen con el de la glosa entera,
-    # como antes (`GlosaResult.valor_objetado_glosa`).
-    val_obj_codigo = val_obj
-    _val_glosa = parse_valor_cop(getattr(resultado, "valor_objetado_glosa", None) or "")
-    if _val_glosa > 0:
-        val_obj = _val_glosa
-
-    _agregar_banner_tarifa_post(
-        db,
+    _plata = _plata_del_escrito(
         resultado,
-        eps,
-        tabla_excel,
-        contexto_pdf,
-        val_obj_codigo,
-        val_ac,
-        req_id,
+        data,
+        eps=eps,
+        valor_aceptado=valor_aceptado,
+        tabla_excel=tabla_excel,
+        contexto_pdf=contexto_pdf,
+        req_id=req_id,
+        db=db,
     )
-
-    val_obj, estado, cod_resp_acept, desc_resp_acept = _decidir_estado_y_codigo(
-        val_obj,
-        val_ac,
-    )
-
-    dictamen_final = resultado.dictamen
-    _parcial_defendida = estado == "PARCIALMENTE_ACEPTADA" and _la_parcial_ya_trae_su_defensa(
-        resultado.dictamen, val_obj, val_ac
-    )
-    if estado in ("ACEPTADA", "PARCIALMENTE_ACEPTADA") and not _parcial_defendida:
-        dictamen_final = _construir_dictamen_aceptacion(
-            eps=eps,
-            codigo_glosa=resultado.codigo_glosa,
-            val_obj=val_obj,
-            val_ac=val_ac,
-            estado=estado,
-            cod_resp=cod_resp_acept,
-            desc_resp=desc_resp_acept,
-            tabla_excel=tabla_excel,
-            contexto_pdf=contexto_pdf,
-        )
-        _veredicto_de_la_aceptacion(resultado, estado, dictamen_final, eps, val_obj, val_ac)
-
-    tipo_final = f"RESPUESTA {cod_resp_acept}" if cod_resp_acept else resultado.tipo
+    val_obj = _plata["val_obj"]
+    val_obj_codigo = _plata["val_obj_codigo"]
+    val_ac = _plata["val_ac"]
+    estado = _plata["estado"]
+    cod_resp_acept = _plata["cod_resp_acept"]
+    dictamen_final = _plata["dictamen_final"]
+    tipo_final = _plata["tipo_final"]
     cup_ext, servicio_ext = _extraer_cups_servicio(
         tabla_excel or "", contexto_pdf, montos_excluir=[val_obj, val_obj_codigo, val_ac]
     )
@@ -2554,7 +2627,7 @@ async def _analizar_impl(
             await indice_caliente_sin_congelar(al_esperar=_narrar_la_espera_del_indice)
 
         # Soportes auto-detectados del servidor (\\Prime\radicacion_2026):
-        # si el gestor NO subió PDFs manualmente, leemos directo del indexador
+        # se suman a lo que subió el gestor (MP-04, 19-10); leemos del indexador
         # los soportes asociados a esta factura (HEV, RIPS, FEV, etc.) y los
         # inyectamos como contexto IA. Esto permite que el dictamen mencione
         # paciente, servicios y fechas reales sin que el gestor tenga que
@@ -2931,6 +3004,9 @@ async def preview_glosa(
         "descripcion_servicio": descripcion,
         "contrato": contrato_info,
         "patron_auto": patron_auto,
+        # La etapa que dice el texto, con la MISMA regla que usa el motor al
+        # analizar: la guía la trae marcada al preguntarla (MP-03, 19-10).
+        "etapa_sugerida": clasificar_etapa_procesal(texto),
         "longitud_texto": len(texto),
     }
 
