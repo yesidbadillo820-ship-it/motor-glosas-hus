@@ -185,13 +185,28 @@ CROFECOBJ. Son 11 facturas, 490 renglones y $50.360.041, y el verificador
 dio VERDE, revisado contra el modelo, la base, ERRORES_LOTE_1 y ERRORES_3.
 Lleva el mismo nombre para que reemplace al del 15-10.
 
+**El LOTE 03 entró a DGH (19-10, tarde).** Yesid mandó `RECEPCIÓN DE OBJECIÓN
+N° 196260.xlsx`:
+- 11 facturas, consecutivos 196260 a 196270, todas Confirmado;
+- 486 conceptos por $50.360.041, igual al peso que el OBJECIONES;
+- DGH las registró con FechaDocumento y FechaObjecion del 09-10-2026, no del
+  19-10.
+
+Pidió el MASIVO para el Ing. Nelson, pero ese archivo es el reporte de
+RECEPCIÓN (26 columnas, `CRRPRECEPCIONOBJECION`). Trae un Oid por factura
+(633913 a 633923), no el `ListadoConceptos.Oid` de cada concepto. Por CO-26
+no sirve, y los Oid no se inventan. Se le pidieron en un solo mensaje:
+- el export de SEGUIMIENTO (34 columnas) de esos consecutivos;
+- la hoja GLOSAS_Y_DEVOLUCIONES que traiga las 11 (CO-04).
+
 #### PENDIENTE
 
 - **El resultado de la búsqueda en Z:**, es decir, el CSV `BUSQUEDA Z 155
   FACTURAS COOSALUD.csv`, para decir de cada factura qué llegó y cuándo.
 - **P-74:** qué se hace con las 9 «sin servicios» y con las 9 de saldo cero.
-- **El resultado del cargue del LOTE 03 del 19-10**, y si da error, el Excel de
-  errores de DGH.
+- **El MASIVO del LOTE 03 para el Ing. Nelson:** faltan el export de SEGUIMIENTO
+  (34 columnas) de los consecutivos 196260 a 196270 y la hoja
+  GLOSAS_Y_DEVOLUCIONES que traiga las 11 facturas.
 - **Las 97 que no están en el CRUCE:** su estado en VCO (si tienen glosa y
   cuánto) y, si la tienen, en qué recepción de DGH quedaron.
 - **Para el MASIVO del Ing. Nelson:**
