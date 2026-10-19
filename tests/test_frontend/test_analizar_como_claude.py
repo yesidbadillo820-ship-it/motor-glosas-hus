@@ -500,7 +500,10 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
 
     def test_la_flecha_le_pasa_la_plata_de_la_caja(self):
         assert "return reanalizarConIA(idActivo, true, plataAbierta);" in HTML
-        trozo = HTML.split("var plataAbierta = {", 1)[1].split("};", 1)[0]
+        # 19-10 (revisión de la pantalla): la plata de las pastillas sale de una
+        # función, para que los demás botones de re-analizar manden lo mismo.
+        assert "var plataAbierta = paPlataDeLaGlosaAbierta();" in HTML
+        trozo = HTML.split("function paPlataDeLaGlosaAbierta(){", 1)[1].split("\n}\n", 1)[0]
         assert "window._concepto_modo_actual" in trozo and "f-valacp" in trozo
 
     def test_la_caja_vacia_no_frena_el_reanalisis(self):
@@ -528,7 +531,9 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
         assert "if(_laApague) _flecha.disabled = false;" in cuerpo.split("}finally{", 1)[1]
 
     def test_el_panel_viejo_pide_cuanto_en_la_parcial(self):
-        cuerpo = HTML.split("async function aplicarReanalizar(){", 1)[1].split("\n}\n", 1)[0]
+        cuerpo = HTML.split("async function aplicarReanalizar(loAceptado){", 1)[1].split(
+            "\n}\n", 1
+        )[0]
         assert "if(modo === 'aceptar_parcial'){" in cuerpo
         assert "cuerpo.valor_aceptado_parcial = pesos;" in cuerpo
 
@@ -546,11 +551,14 @@ class TestUnSoloAnalisisALaVez:
 
 class TestLoSaltadoValeParaEseTexto:
     def test_otra_glosa_vuelve_a_preguntar(self):
+        # 19-10 (revisión de la pantalla): con el texto cambiado se renueva lo
+        # saltado, salvo la etapa y el valor (una vez por glosa, MP-03); otra
+        # glosa lo vacía todo. El comportamiento está en
+        # test_revision_pantalla_1910.py::TestUnaVezPorGlosa.
         cuerpo = HTML.split("function paEnviar(){", 1)[1].split("\n}\n", 1)[0]
-        assert (
-            "if(PA_SALTADOS._texto !== datos.texto) PA_SALTADOS = { _texto: datos.texto };"
-            in cuerpo
-        )
+        assert "paSaltadosDelTexto(datos.texto);" in cuerpo
+        limpia = HTML.split("function paOlvidarLaGlosaAnterior(){", 1)[1].split("\n}\n", 1)[0]
+        assert "PA_SALTADOS = {};" in limpia
 
 
 class TestOtraGlosaNoHeredaLaEntidad:
@@ -940,6 +948,7 @@ class TestLaEtapaYElValorSinTrampas:
             "var window = globalThis; var _pintado = 0;"
             "function paPintarPastillas(){ _pintado++; }"
             "function paLeerPesos(v){ return Number(String(v).replace(/\\./g, '')) || null; }"
+            + _funcion("paModoDeLaFila")
             + _funcion("paSincronizarModo")
             + "window._concepto_modos = {c7: 'aceptar_parcial'}; window._concepto_parciales = {c7: '80.000'};"
             "window._conceptoClaveActual = 'c7'; paSincronizarModo('c7');"
@@ -1025,7 +1034,16 @@ class TestAutomaticoOPensarAFondo:
         assert "if(PA_IA.modo === 'profundo') fd.append('modo_ia', 'profundo');" in cuerpo
         assert "if(PA_IA.modelo) fd.append('modelo_groq', PA_IA.modelo);" in cuerpo
         assert "!(window._lote && window._lote.activo)" in cuerpo, "«Analizar todos» no lo usa"
-        assert "PA_IA.modo = 'automatico'; paIAReflejar();" in cuerpo
+        # 19-10 (revisión de la pantalla): vuelve a «Automático» cuando el
+        # servidor recibe el análisis (202), no al armar el formulario: si un
+        # freno de tamaño lo paraba, la opción ya se había perdido.
+        assert "_iaFondo = PA_IA.modo === 'profundo';" in cuerpo
+        analizar = HTML.split("async function analizar(modoOverride){", 1)[1].split("\n}\n", 1)[0]
+        vuelta = analizar.index(
+            "if(_iaFondo && PA_IA.modo === 'profundo'){ PA_IA.modo = 'automatico'; paIAReflejar(); }"
+        )
+        assert analizar.index("if(!r0.ok){") < vuelta
+        assert analizar.index("if(files.length > 10){") < vuelta
 
 
 class TestLaPreguntaNoMuestraLoDeLaGlosa:
