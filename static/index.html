@@ -13723,8 +13723,14 @@ async function extraerMetadataSoportes(files){
     var r = await fetch('/analizar/extraer-soportes', {method:'POST', body:fd, headers: authH()});
     if(!r.ok){ panel.style.display = 'none'; return; }
     var d = await r.json();
-    if(!d.archivos_procesados || d.confianza_global === 0){
-      panel.innerHTML = '<span style="color:var(--text3)">ℹ Los PDFs no tienen texto plano (puede que requieran OCR — se hará al analizar).</span>';
+    // 19-10: decía «no tienen texto plano» también cuando el PDF sí tenía
+    // texto pero no traía factura, paciente ni CUPS que sugerir.
+    if(!d.archivos_procesados){
+      panel.innerHTML = '<span style="color:var(--text3)">ℹ No se pudo leer el texto de los PDF (puede que sean escaneados).</span>';
+      return;
+    }
+    if(d.confianza_global === 0){
+      panel.innerHTML = '<span style="color:var(--text3)">ℹ En los PDF no aparecen la factura, el paciente ni el CUPS para sugerirlos.</span>';
       return;
     }
     panel.innerHTML = renderPrefillSoportes(d);
@@ -18764,6 +18770,15 @@ function paPastillasHTML(d){
   } else if(d.texto){
     h.push(_paPastilla("paEditar('factura')", ic.factura + '<span>Sin factura <i>· el motor solo mira el servidor de radicación si el texto trae una factura que el servidor reconozca</i></span>', 'pa-falta', ''));
   }
+  // Una pregunta a los PDF (MP-09) no usa fechas, etapa, valor ni tono: solo
+  // la factura (abre los soportes del servidor) y los PDF.
+  if(d.pregunta){
+    (d.pdfs || []).forEach(function(nombre, i){
+      h.push('<span class="pa-pastilla pa-bien">' + ic.clip + '<span>' + escHtml(nombre) + '</span>'
+        + '<button type="button" class="pa-pastilla-x" onclick="paQuitarPdf(' + i + ')" aria-label="Quitar ' + _paArg(nombre) + '">×</button></span>');
+    });
+    return h.join('');
+  }
   // Las dos fechas.
   if(fija){
     h.push(_paPastilla('', ic.fecha + '<span>Radicada <b>' + (_paFecha(d.f_rad) || '—') + '</b> · recibida <b>' + (_paFecha(d.f_rec) || '—') + '</b></span>', 'pa-fija', ''));
@@ -18831,6 +18846,7 @@ function paPintarPastillas(){
     valor: _paVal('f-valacp'), tono: _paVal('tono-v'), pdfs: pdfs,
     modo: window._concepto_modo_actual || '', parcial: window._concepto_valor_parcial || 0,
     glosa_abierta: window._glosa_id_actual || null,
+    pregunta: (typeof paDebePreguntar === 'function') ? paDebePreguntar(texto) : false,
     eps: eps, eps_en_texto: paEntidadQueChoca()
   });
   // Solo si cambió: la región se lee en voz alta (aria-live) y se pintaba en
@@ -19240,7 +19256,7 @@ function paRespuestaSoportesHTML(d, op){
   if(notas.length) h += '<ul class="pa-resp-notas">' + notas.map(function(t){ return '<li>' + t + '</li>'; }).join('') + '</ul>';
   var docs = d.documentos || [];
   if(docs.length){
-    h += '<div class="pa-resp-leidos">Se leyeron ' + docs.length + ' PDF: '
+    h += '<div class="pa-resp-leidos">' + (docs.length === 1 ? 'Se leyó 1 PDF: ' : 'Se leyeron ' + docs.length + ' PDF: ')
       + docs.map(function(x){
         var n = Number(x.paginas) || 0;
         return _paE(x.archivo) + ' (' + n + (n === 1 ? ' pág., ' : ' págs., ') + _paE(PA_ORIGEN_SOPORTE[x.origen] || x.origen || '') + ')';

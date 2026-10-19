@@ -292,7 +292,7 @@ class TestLaTarjeta:
             tmp_path,
         )
         assert ">No aparece<" in h
-        assert "Se leyeron 1 PDF: HC.pdf (10 págs., subido por usted)" in h
+        assert "Se leyó 1 PDF: HC.pdf (10 págs., subido por usted)" in h
         assert "vio 3 de esas páginas" in h
 
     def test_dice_las_paginas_escaneadas_y_lo_no_comprobado(self, tmp_path):

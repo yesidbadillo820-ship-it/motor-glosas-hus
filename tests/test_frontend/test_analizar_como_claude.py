@@ -1021,3 +1021,21 @@ class TestAutomaticoOPensarAFondo:
         assert "if(PA_IA.modelo) fd.append('modelo_groq', PA_IA.modelo);" in cuerpo
         assert "!(window._lote && window._lote.activo)" in cuerpo, "«Analizar todos» no lo usa"
         assert "PA_IA.modo = 'automatico'; paIAReflejar();" in cuerpo
+
+
+class TestLaPreguntaNoMuestraLoDeLaGlosa:
+    """MP-09: con una pregunta a los PDF, las pastillas de la glosa (fechas,
+    etapa, valor, tono) no aplican y estorbaban (visto en el navegador, 19-10)."""
+
+    def test_solo_la_factura_y_los_pdf(self, tmp_path):
+        html = _pastillas(
+            {"texto": "¿dónde dice?", "factura": "HUS1", "pregunta": True, "pdfs": ["HC.pdf"]},
+            tmp_path,
+        )
+        assert "HUS1" in html and "HC.pdf" in html
+        for fuera in ("Faltan las fechas", "Etapa:", "Acepta:", "Tono:"):
+            assert fuera not in html, fuera
+
+    def test_el_aviso_de_los_pdf_dice_la_verdad(self):
+        assert "Los PDFs no tienen texto plano (puede que requieran OCR" not in HTML
+        assert "En los PDF no aparecen la factura, el paciente ni el CUPS" in HTML
