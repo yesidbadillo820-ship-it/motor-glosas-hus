@@ -364,16 +364,22 @@ def diagnostico_completo(
             "data": {},
         }
     else:
-        # Cadena de modelos Groq desde Settings (12-jun-2026): primario +
-        # 2 fallbacks internos antes de saltar a Anthropic. Espejo de
-        # GlosaService._modelos_groq (dedupe por si un override por env
-        # repite un modelo). Mismo patrón que la sección Anthropic, que ya
-        # muestra su modelo activo.
+        # Cadena de modelos Groq que se agota antes de saltar a Anthropic.
+        # 19-10-2026: la misma de GlosaService._modelos_groq, pasada por el
+        # catálogo (app/services/modelos_groq.py): completa, sin retirados y
+        # sin los que Groq ya no tiene activos. Antes cortaba en 3 y mostraba
+        # como respaldo modelos que Groq ya había apagado.
+        from app.services import modelos_groq
+
         cfg = get_settings()
-        cadena_groq: list[str] = []
-        for _m in (cfg.groq_model, cfg.groq_model_fallback_1, cfg.groq_model_fallback_2):
-            if _m and _m not in cadena_groq:
-                cadena_groq.append(_m)
+        cadena_groq = modelos_groq.cadena(
+            (
+                cfg.groq_model,
+                cfg.groq_model_fallback_1,
+                cfg.groq_model_fallback_2,
+                cfg.groq_model_fallback_3,
+            )
+        )
         partes_cadena = [f"Primario: {cadena_groq[0]}"] + [
             f"Fallback {i}: {m}" for i, m in enumerate(cadena_groq[1:], start=1)
         ]

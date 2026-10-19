@@ -53,12 +53,19 @@ class TestLaCadenaDeGroq:
         assert s.groq_model == "openai/gpt-oss-120b"
 
     def test_la_cadena_no_repite_modelos(self):
-        cadena = self._cadena()
+        # 19-10-2026: los renglones vacíos (respaldos 2 y 3) no cuentan.
+        cadena = [m for m in self._cadena() if m]
         assert len(set(cadena)) == len(cadena), f"modelo repetido en la cadena: {cadena}"
 
-    def test_hay_al_menos_tres_escalones(self):
-        """Si el proveedor retira uno, tiene que quedar a quién llamar."""
-        assert len([m for m in self._cadena() if m]) >= 3
+    def test_hay_al_menos_dos_escalones(self):
+        """Si el proveedor retira uno, tiene que quedar a quién llamar.
+
+        19-10-2026: antes pedía tres, y los que hacían el número eran qwen3-32b y
+        llama-3.3/3.1, que Groq retiró. Groq gratis tiene hoy dos modelos de
+        texto vigentes (gpt-oss-120b y gpt-oss-20b); un tercero solo saldría de
+        la vista previa, que Groq puede apagar «con poco aviso».
+        """
+        assert len([m for m in self._cadena() if m]) >= 2
 
 
 class TestElPanelNoAsustaDeMas:

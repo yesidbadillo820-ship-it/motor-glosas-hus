@@ -242,7 +242,10 @@ class TestSeLeeEnLosDosTemas:
 
     def _css(self) -> str:
         t = INDEX.read_text(encoding="utf-8", errors="ignore")
-        return t[t.index(".pa-modos{") : t.index("@media (max-width:640px){.pa-hilo")]
+        # 19-10-2026: las pestañas Guiado / Formulario (.pa-modos) ya no están;
+        # el CSS de la guía arranca en su comentario.
+        ini = t.index("/* ── GUÍA CONVERSACIONAL AL ANALIZAR (10-09-2026)")
+        return t[ini : t.index("@media (max-width:640px){.pa-hilo")]
 
     def test_la_burbuja_del_gestor_tiene_contraste_suficiente(self):
         css = self._css()

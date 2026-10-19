@@ -1707,6 +1707,17 @@ async def lifespan(app: FastAPI):
     # (motor_vencimientos.evaluar → vencimiento_dinamico), cruzando la fecha
     # de radicación contra hoy con días hábiles y festivos colombianos.
 
+    # 19-10-2026 — le pregunta a Groq qué modelos tiene activos, en un hilo
+    # aparte (no frena el arranque). Sin GROQ_API_KEY, con DISABLE_SCHEDULERS o
+    # en las pruebas no sale. Se vuelve a pedir cuando el motor arma una cadena
+    # y ya pasaron 6 h (30 min si falló). Ver app/services/modelos_groq.py.
+    try:
+        from app.services import modelos_groq
+
+        modelos_groq.programar_verificacion()
+    except Exception as _e:
+        logger.warning(f"No se pudo pedir la lista de modelos de Groq: {_e}")
+
     # 14-10-2026 — vigía del bucle: si el motor se traba 90 s, deja dicho
     # dónde (data/bucle_trabado.log) y se cierra para que el vigilante lo
     # levante. La página se caía «a cada rato» y quedaba caída hasta que

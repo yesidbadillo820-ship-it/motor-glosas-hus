@@ -105,18 +105,25 @@ def test_gpt_oss_como_primario():
     assert s.groq_model == "openai/gpt-oss-120b"  # llama-4-scout salió del catálogo
 
 
-def test_qwen_queda_de_fallback_1():
-    """qwen3-32b queda de respaldo inmediato del nuevo primario."""
+def test_gpt_oss_20b_queda_de_fallback_1():
+    """gpt-oss-20b queda de respaldo inmediato del primario.
+
+    19-10-2026: antes era qwen3-32b, que Groq retiró el 17-07-2026.
+    """
     from app.core.config import Settings
 
     s = Settings()
-    assert s.groq_model_fallback_1 == "qwen/qwen3-32b"
+    assert s.groq_model_fallback_1 == "openai/gpt-oss-20b"
 
 
-def test_cadena_groq_tiene_4_modelos():
-    """La cadena ahora tiene 4 modelos antes de saltar a Anthropic."""
+def test_cadena_groq_conserva_los_4_campos():
+    """Los 4 campos siguen existiendo (los .env viejos los traen).
+
+    19-10-2026: el cuarto era llama-3.1-8b-instant, que Groq retiró el
+    16-08-2026. Hoy va vacío: Groq gratis solo tiene dos modelos vigentes.
+    """
     from app.core.config import Settings
 
     s = Settings()
     assert hasattr(s, "groq_model_fallback_3")
-    assert s.groq_model_fallback_3 == "llama-3.1-8b-instant"
+    assert s.groq_model_fallback_3 == ""

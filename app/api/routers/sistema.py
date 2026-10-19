@@ -35,6 +35,7 @@ from app.models.db import (
     PlantillaRecord,
     UsuarioRecord,
 )
+from app.services.estado_ia_modelos import EstadoIAModelos, armar_estado
 from app.services.health_monitor import checar_salud
 
 router = APIRouter(prefix="/sistema", tags=["sistema"])
@@ -902,6 +903,21 @@ def ia_presence_publica():
     }
 
 
+@router.get("/ia-modelos", response_model=EstadoIAModelos)
+def ia_modelos(
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+) -> EstadoIAModelos:
+    """¿Está lista la redacción automática? (19-10-2026)
+
+    Para todos: `estado` (LISTA / CON_PROBLEMAS / SIN_IA) y un `mensaje` sin
+    nombres de proveedor ni de modelo. Para el administrador (SUPER_ADMIN),
+    además, `detalle`: la cadena de modelos de Groq, lo descartado, la
+    comprobación en vivo y cómo están Claude y Gemini. No llama a ninguna IA.
+    La lógica vive en `app/services/estado_ia_modelos.py`.
+    """
+    return armar_estado(current_user.rol)
+
+
 def _commit_del_repo() -> str:
     """El commit que hay en disco (ver `app/core/version.py`). Nunca revienta."""
     from app.core.version import commit_del_repo
@@ -1708,7 +1724,7 @@ def info_about(
             "framework": "FastAPI + Pydantic v2",
             "orm": "SQLAlchemy",
             "db": "PostgreSQL",
-            "llm": "Claude Sonnet 4.6 (Anthropic) + Groq (gpt-oss-120b → qwen3-32b → llama-3.3)",
+            "llm": "Claude Sonnet 4.6 (Anthropic) + Groq (gpt-oss-120b → gpt-oss-20b)",
             "auth": "JWT + 2FA TOTP",
             "hosting": "Render",
         },
@@ -1970,7 +1986,7 @@ def info_inventario_funcionalidades(
             "framework": "FastAPI + Pydantic v2",
             "orm": "SQLAlchemy",
             "db_prod": "PostgreSQL",
-            "llm": "Claude Sonnet 4.6 + Groq (gpt-oss-120b → qwen3-32b → llama-3.3)",
+            "llm": "Claude Sonnet 4.6 + Groq (gpt-oss-120b → gpt-oss-20b)",
             "auth": "JWT + 2FA TOTP",
             "hosting": "Render",
         },
@@ -2924,7 +2940,7 @@ def info_feature_flags(
         {
             "nombre": "ia_groq",
             "activo": bool(cfg.groq_api_key),
-            "descripcion": "Groq (cadena gpt-oss-120b → qwen3-32b → llama-3.3) como LLM fallback",
+            "descripcion": "Groq (cadena gpt-oss-120b → gpt-oss-20b) como LLM fallback",
         },
         {
             "nombre": "firma_digital_rsa",

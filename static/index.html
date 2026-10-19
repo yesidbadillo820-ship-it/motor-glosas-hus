@@ -2577,12 +2577,6 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
 .search-trigger .kbd{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.15);color:rgba(255,255,255,.8)}
 
 /* ── GUÍA CONVERSACIONAL AL ANALIZAR (10-09-2026) ─────────────────────── */
-.pa-modos{display:flex;gap:var(--sds-sp-1);margin-bottom:var(--sds-sp-3)}
-.pa-modo{flex:1;padding:var(--sds-sp-2);border:1px solid var(--border,#e2e8f0);
-  background:transparent;border-radius:var(--sds-radius-md);cursor:pointer;
-  font-size:.74rem;font-weight:600;color:var(--text3,#64748b);
-  transition:var(--sds-transition-fast)}
-.pa-modo.sel{background:var(--sds-blue-50);border-color:var(--sds-blue-500);color:var(--sds-blue-700)}
 .pa-hilo{max-height:46vh;overflow-y:auto;padding-right:var(--sds-sp-1);
   margin-bottom:var(--sds-sp-3);display:flex;flex-direction:column;gap:var(--sds-sp-2)}
 .pa-burbuja{padding:var(--sds-sp-2) var(--sds-sp-3);border-radius:var(--sds-radius-lg);
@@ -2632,6 +2626,167 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
 .pa-aviso-revisar{background:var(--sds-revisar-bg);color:var(--sds-revisar)}
 .pa-aviso-falta{background:var(--sds-amber-bg);color:var(--sds-amber)}
 @media (max-width:640px){.pa-hilo{max-height:38vh}.pa-burbuja{max-width:100%}}
+
+/* ── ANALIZAR AL ESTILO CLAUDE (19-10-2026) ─────────────────────────────
+   Pedido de Yesid: «que ese apartado me salga así tal cual», con la
+   pantalla de inicio de Claude como modelo. Una columna centrada: el
+   saludo, una caja, las pastillas y, debajo, el resultado. Arranca en
+   claro (decisión del 06-10); en oscuro usa el azul del motor, no el gris
+   de Claude. Solo variables del motor, que cambian con el tema. */
+#p-analizar.panel.active{flex-direction:column;overflow-y:auto;overflow-x:hidden}
+#p-analizar > .sidebar{width:100%;max-width:860px;margin:0 auto;flex-shrink:0;
+  background:transparent;border-right:0;overflow:visible}
+#p-analizar > .sidebar > .sb-body.pa-compact{overflow:visible;flex:none;
+  padding:2.2rem 1.25rem .5rem !important;gap:.7rem !important}
+#p-analizar > .result-area{flex:none;width:100%;max-width:1100px;margin:0 auto;
+  overflow:visible;min-height:0;padding-top:.5rem}
+#p-analizar.pa-con-resultado .pa-inicio,
+#p-analizar.pa-con-resultado .pa-accesos{display:none}
+#p-analizar.pa-con-resultado > .sidebar > .sb-body.pa-compact{padding-top:1rem !important}
+.pa-solo-lector{position:absolute !important;width:1px;height:1px;overflow:hidden;
+  clip:rect(0 0 0 0);white-space:nowrap;margin:0 !important}
+.pa-inicio{text-align:center;margin:1.2rem 0 .6rem}
+.pa-saludo{margin:0;font-family:var(--font-display);font-size:2.1rem;font-weight:600;
+  letter-spacing:-.01em;color:var(--text);display:flex;justify-content:center;align-items:center;gap:.6rem}
+.pa-saludo-icono{font-size:1.9rem;line-height:1}
+.pa-festivo{margin:.4rem auto 0;max-width:520px;font-size:.85rem;color:var(--text2)}
+.pa-vence{display:inline-flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:center;
+  margin:.7rem auto 0;padding:.35rem .85rem;border-radius:999px;font-size:.84rem;
+  border:1px solid var(--border2);color:var(--text2);background:var(--bg-card)}
+.pa-vence b{color:var(--text)}
+.pa-vence button{background:none;border:0;padding:0 .1rem;font:inherit;font-weight:700;
+  color:var(--sinac-blue-700);text-decoration:underline;cursor:pointer}
+.pa-vence-rojo{border-color:rgba(185,28,28,.4);background:rgba(185,28,28,.07);color:#991b1b}
+.pa-vence-rojo b{color:#991b1b}
+.pa-vence-ambar{border-color:rgba(196,69,0,.4);background:rgba(196,69,0,.07);color:#8a3500}
+.pa-vence-ambar b{color:#8a3500}
+.pa-vence-bien{border-color:rgba(4,120,87,.35);color:var(--c-verde)}
+body.dark .pa-vence-rojo,body.dark .pa-vence-rojo b{color:#fca5a5}
+body.dark .pa-vence-ambar,body.dark .pa-vence-ambar b{color:#fdba74}
+body.dark .pa-vence button{color:#90CAF9}
+
+/* La caja */
+.pa-caja{position:relative;background:var(--bg-card);border:1px solid var(--border2);
+  border-radius:20px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 24px rgba(15,23,42,.06);
+  padding:.85rem .85rem .6rem;transition:border-color .15s ease,box-shadow .15s ease}
+.pa-caja:focus-within{border-color:var(--sinac-blue-500);box-shadow:0 0 0 3px rgba(30,136,229,.15)}
+#p-analizar .pa-caja textarea#f-glosa{display:block;width:100%;min-height:4.6rem;max-height:42vh;
+  resize:none;border:0 !important;outline:0;box-shadow:none !important;background:transparent !important;
+  padding:.15rem .35rem !important;font-size:1rem !important;line-height:1.55;color:var(--text) !important;
+  font-family:var(--font) !important;overflow-y:auto}
+#p-analizar .pa-caja textarea#f-glosa::placeholder{color:var(--text3)}
+.pa-caja-pie{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.45rem}
+.pa-caja-lado{display:flex;align-items:center;gap:.4rem;min-width:0}
+.pa-redondo{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;
+  flex-shrink:0;border-radius:999px;border:1px solid var(--border2);background:transparent;
+  color:var(--text2);cursor:pointer;transition:background .15s ease,color .15s ease}
+.pa-redondo:hover,.pa-redondo[aria-expanded="true"]{background:var(--bg-subtle);color:var(--text)}
+.pa-redondo svg{width:18px;height:18px}
+.pa-redondo.recording{color:#fff;background:#b91c1c;border-color:#b91c1c}
+.pa-modelo{display:inline-flex;align-items:center;gap:.35rem;height:34px;padding:0 .7rem;
+  border-radius:10px;border:0;background:transparent;color:var(--text2);font-size:.86rem;
+  font-weight:600;cursor:pointer;white-space:nowrap}
+.pa-modelo:hover,.pa-modelo[aria-expanded="true"]{background:var(--bg-subtle);color:var(--text)}
+.pa-punto{width:8px;height:8px;border-radius:999px;background:var(--text4);flex-shrink:0}
+.pa-punto.lista{background:#16a34a}
+.pa-punto.problema{background:#d97706}
+.pa-punto.sin-ia{background:#b91c1c}
+.pa-flecha{width:14px;height:14px;opacity:.7;flex-shrink:0}
+.pa-enviar{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;
+  flex-shrink:0;border-radius:12px;border:0;background:var(--c-amber);color:#fff;cursor:pointer;
+  transition:filter .15s ease,opacity .15s ease}
+.pa-enviar:hover{filter:brightness(1.08)}
+.pa-enviar:disabled{opacity:.45;cursor:not-allowed}
+.pa-enviar svg{width:20px;height:20px}
+.pa-enviar:focus-visible,.pa-redondo:focus-visible,.pa-modelo:focus-visible,.pa-pastilla:focus-visible,
+.pa-acceso:focus-visible,.pa-menu button:focus-visible{outline:2px solid var(--sinac-blue-600);outline-offset:2px}
+
+/* Los menús del «+» y del modelo */
+.pa-menu{position:absolute;top:calc(100% + 6px);left:.5rem;z-index:40;min-width:290px;max-width:min(420px,calc(100vw - 2rem));
+  background:var(--bg-card);border:1px solid var(--border2);border-radius:14px;padding:.35rem;
+  box-shadow:0 12px 32px rgba(15,23,42,.16)}
+.pa-menu[hidden]{display:none}
+.pa-menu-modelo{left:auto;right:.5rem;min-width:300px}
+.pa-menu button{display:flex;align-items:flex-start;gap:.65rem;width:100%;padding:.55rem .65rem;
+  border:0;background:transparent;border-radius:10px;text-align:left;cursor:pointer;
+  color:var(--text);font-size:.86rem;line-height:1.35}
+.pa-menu button:hover{background:var(--bg-subtle)}
+.pa-menu button svg{width:17px;height:17px;flex-shrink:0;margin-top:.1rem;color:var(--text2)}
+.pa-menu button small,.pa-modelo-fila span{display:block;font-size:.74rem;color:var(--text3);margin-top:.1rem}
+.pa-menu-raya{height:1px;background:var(--border);margin:.3rem .4rem}
+.pa-modelo-fila{padding:.55rem .65rem;font-size:.86rem;color:var(--text)}
+.pa-modelo-fila + .pa-modelo-fila{border-top:1px solid var(--border)}
+.pa-modelo-fila em{font-style:normal;font-size:.72rem;font-weight:700;color:var(--text3)}
+.pa-modelo-tabla{width:100%;border-collapse:collapse;margin-top:.35rem;font-size:.78rem}
+.pa-modelo-tabla td{padding:.25rem .2rem;border-top:1px solid var(--border);color:var(--text2);vertical-align:top}
+.pa-modelo-tabla td:first-child{color:var(--text);font-weight:600}
+
+/* Las pastillas: lo que el motor sabe y lo que el gestor cambia con un clic */
+.pa-pastillas{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;min-height:0}
+.pa-pastillas:empty{display:none}
+.pa-pastilla{display:inline-flex;align-items:center;gap:.35rem;max-width:100%;min-height:32px;
+  padding:.25rem .7rem;border-radius:999px;border:1px solid var(--border2);background:var(--bg-card);
+  color:var(--text);font-size:.82rem;cursor:pointer;text-align:left;
+  transition:border-color .15s ease,background .15s ease}
+.pa-pastilla:hover{border-color:var(--sinac-blue-500);background:var(--bg-subtle)}
+.pa-pastilla > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pa-pastilla svg{width:15px;height:15px;flex-shrink:0;color:var(--text3)}
+.pa-pastilla i{font-style:normal;color:var(--text3);font-size:.76rem}
+.pa-pastilla-caja{border-color:transparent;background:var(--bg-subtle);color:var(--text2);max-width:300px}
+.pa-pastilla-caja:hover{color:var(--text)}
+.pa-pastilla.pa-falta{border-color:rgba(196,69,0,.55);color:#8a3500;background:rgba(196,69,0,.06)}
+.pa-pastilla.pa-falta svg,.pa-pastilla.pa-falta i{color:#8a3500}
+body.dark .pa-pastilla.pa-falta,body.dark .pa-pastilla.pa-falta svg,body.dark .pa-pastilla.pa-falta i{color:#fdba74}
+.pa-pastilla.pa-bien svg{color:var(--c-verde)}
+.pa-pastilla-x{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;
+  margin-left:.1rem;border-radius:999px;color:var(--text3)}
+.pa-pastilla-x:hover{background:var(--border);color:var(--text)}
+
+/* Lo leído en la glosa, en una línea de pastillas sin borde */
+#p-analizar #pa-preview-vivo{padding:0;margin:0;max-width:none}
+#p-analizar #pa-preview-vivo.active{display:flex;flex-direction:column;gap:.3rem}
+#p-analizar #pa-preview-vivo .pa-prev-card{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .45rem;
+  padding:0;margin:0;border:0;background:transparent;box-shadow:none}
+#p-analizar #pa-preview-vivo .pa-prev-title{margin:0 .15rem 0 0;font-family:var(--font);font-size:.74rem;
+  font-weight:600;text-transform:none;letter-spacing:0;color:var(--text3)}
+#p-analizar #pa-preview-vivo .pa-prev-row{display:inline-flex;gap:.3rem;align-items:baseline;padding:.12rem .55rem;
+  border:0;border-radius:999px;background:var(--bg-subtle);font-size:.78rem}
+#p-analizar #pa-preview-vivo .pa-prev-row .value{font-weight:600}
+#p-analizar #pa-preview-vivo .pa-prev-row.pa-sin-dato{display:none}
+
+/* Atajos debajo de la caja, como las sugerencias de Claude */
+.pa-accesos{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem;margin-top:.4rem}
+.pa-acceso{padding:.42rem .8rem;border-radius:10px;border:1px solid var(--border2);background:transparent;
+  color:var(--text2);font-size:.82rem;cursor:pointer;transition:background .15s ease,color .15s ease}
+.pa-acceso:hover{background:var(--bg-card);color:var(--text)}
+
+/* La guía, debajo de la caja: una pregunta a la vez */
+#p-analizar #pa-guia{border:1px solid var(--border2);border-radius:16px;background:var(--bg-card);
+  padding:.8rem .9rem}
+#p-analizar #pa-guia[hidden]{display:none}
+#p-analizar #pa-guia .pa-paso{max-width:520px}
+.pa-guia-cerrar{float:right}
+
+/* «Ver todos los campos» */
+#p-analizar #pa-form-clasico{border:1px solid var(--border2);border-radius:16px;background:var(--bg-card);
+  padding:.8rem .9rem;display:flex;flex-direction:column;gap:.6rem}
+#p-analizar #pa-form-clasico[hidden]{display:none}
+.pa-form-cab{display:flex;align-items:center;justify-content:space-between;font-size:.9rem;color:var(--text)}
+@media (min-width:761px){
+  #p-analizar #pa-form-clasico .pa-row-2.pa-row-etapa{grid-template-columns:1fr 1fr}
+}
+@media (max-width:760px){
+  #p-analizar > .sidebar > .sb-body.pa-compact{padding:1.1rem 1rem .5rem !important}
+  .pa-saludo{font-size:1.55rem}
+  .pa-redondo{width:40px;height:40px}
+  .pa-modelo{height:40px}
+  .pa-enviar{width:40px;height:40px}
+  .pa-pastilla-caja{max-width:120px}
+  /* En el celular no cabe la palabra «Automático»: queda el punto de color. */
+  #pa-modelo-txt{display:none}
+  .pa-caja-pie{gap:.3rem}
+  .pa-menu,.pa-menu-modelo{left:0;right:0;min-width:0;max-width:none}
+}
 </style>
 <!-- SINAC Design System 2.0 — Plan de Transformación, Ola 3 -->
 <link rel="stylesheet" href="/static/sinac-ds.css">
@@ -2998,34 +3153,151 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
 
     <!-- ANALIZAR -->
     <div class="panel active" id="p-analizar">
+      <!-- 19-10-2026 · ANALIZAR EN UNA SOLA CAJA ─────────────────────────────
+           Pedido de Yesid, con sus palabras: «que ese apartado me salga así tal
+           cual osea quitar todo ese ruido visual y se vuelva mas intuitivo …
+           que coloquen la glosa, como ya se a radicado y el ya recorre todas
+           las carpetas de radicacion entonces si se requiere subir un soporte
+           se sube». Mandó como modelo la pantalla de inicio de un asistente
+           de conversación: un saludo, una caja y nada más.
+
+           Una sola caja. Debajo, en pastillas, lo que el motor reconoció y lo
+           que el gestor puede cambiar con un clic. Al enviar, el motor pregunta
+           UNO POR UNO solo los datos que faltan: las reglas de la guía del
+           10-09 siguen (un dato a la vez, nada se supone a escondidas, no se
+           analiza hasta tenerlo). Los campos de siempre siguen aquí, en «Ver
+           todos los campos» (#pa-form-clasico): la caja y las pastillas
+           escriben en ellos y el análisis sale por el mismo `analizar()`.
+
+           Lo que había a la derecha (cifras del mes, entidades y causales,
+           estado del sistema) ya está en Tablero, Vencimientos y Mi día. Aquí
+           queda una sola línea con lo que vence, que es lo que no se puede
+           esconder: el caso de los $20.054.751 vistos 45 días tarde. -->
       <div class="sidebar">
         <div class="sb-body pa-compact">
 
-          <!-- 10-09-2026 · GUÍA CONVERSACIONAL ─────────────────────────────
-               Pedido de Yesid: que el motor acompañe al gestor paso a paso
-               en vez de mostrarle diez casillas de una. Un dato a la vez, y
-               NADA de análisis hasta tener el contexto completo.
-
-               No reemplaza el formulario: lo LLENA. Cada respuesta escribe
-               en el mismo campo de siempre (#eps-sel, #f-rad, #f-glosa…) y
-               al final se dispara el mismo `analizar()`. Quien prefiera el
-               formulario de toda la vida lo tiene a un clic, con todo lo
-               que ya haya contestado adentro. -->
-          <div class="pa-modos">
-            <button type="button" class="pa-modo sel" id="pa-modo-guia" onclick="paCambiarModo('guia')">Guiado</button>
-            <button type="button" class="pa-modo" id="pa-modo-form" onclick="paCambiarModo('form')">Formulario</button>
+          <div class="pa-inicio" id="pa-inicio">
+            <h1 class="pa-saludo"><span class="pa-saludo-icono" id="pa-saludo-icono" aria-hidden="true">⚖️</span><span id="pa-saludo-texto">Buen día</span></h1>
+            <div class="pa-festivo" id="pa-festivo" hidden></div>
+            <div class="pa-vence" id="pa-vence" hidden></div>
           </div>
-          <div id="pa-guia">
+
+          <label for="f-glosa" class="pa-solo-lector">Texto de la glosa (obligatorio)</label>
+          <div class="pa-caja" id="pa-caja">
+            <textarea id="f-glosa" rows="3" placeholder="Pegue aquí la glosa de la entidad: el texto, la fila de Excel o el correo. El motor reconoce la entidad, el código y el valor, y busca los soportes de la factura en el servidor de radicación." required oninput="paPreviewLiveDebounced(); detectarEpsEnGlosa(); paPintarPastillas();" onpaste="setTimeout(detectarEpsEnGlosa, 50);" onkeydown="paTeclaEnLaCaja(event)"></textarea>
+            <div class="pa-caja-pie">
+              <div class="pa-caja-lado">
+                <button type="button" class="pa-redondo" id="pa-mas" aria-haspopup="menu" aria-expanded="false" aria-controls="pa-menu-mas" onclick="paMenu('pa-menu-mas', this)" title="Subir soportes, foto de la glosa, correo y más">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                </button>
+                <button type="button" class="pa-pastilla pa-pastilla-caja" id="pa-chip-eps" onclick="paEditar('eps')" title="La entidad que glosa: cámbiela con un clic">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M10 10h4M12 8v4"/></svg>
+                  <span id="pa-chip-eps-txt">Entidad</span>
+                  <svg class="pa-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <button type="button" class="pa-redondo" id="pa-btn-voz" onclick="paToggleVoz()" title="Dictar la glosa con la voz (Chrome o Edge)" aria-label="Dictar la glosa con la voz">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
+                </button>
+              </div>
+              <div class="pa-caja-lado">
+                <button type="button" class="pa-modelo" id="pa-modelo" aria-haspopup="dialog" aria-expanded="false" aria-controls="pa-menu-modelo" onclick="paMenu('pa-menu-modelo', this)" title="Quién redacta la respuesta">
+                  <span class="pa-punto" id="pa-modelo-punto" aria-hidden="true"></span><span id="pa-modelo-txt">Automático</span>
+                  <svg class="pa-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <button type="button" class="pa-enviar" id="btn-analizar" onclick="paEnviar()" aria-label="Analizar la glosa" title="Analizar la glosa (Ctrl+Enter)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="pa-menu" id="pa-menu-mas" role="menu" aria-label="Más opciones" hidden>
+              <button type="button" role="menuitem" onclick="paMenuCerrar(); document.getElementById('f-pdf').click();">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                <span>Subir soportes en PDF<small>Hasta 10, de 15 MB cada uno</small></span>
+              </button>
+              <button type="button" role="menuitem" onclick="paMenuCerrar(); fotoGlosaOCR();">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span>Foto de la glosa<small>El motor transcribe el texto de la imagen</small></span>
+              </button>
+              <button type="button" role="menuitem" onclick="paMenuCerrar(); paPegarCorreoEPS();">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg>
+                <span>Pegar el correo de la entidad<small>Saca la entidad, la factura y el radicado</small></span>
+              </button>
+              <button type="button" role="menuitem" onclick="paMenuCerrar(); paAbrirCampo('cups-buscador-input');">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                <span>Buscar un CUPS por su nombre</span>
+              </button>
+              <div class="pa-menu-raya" role="separator"></div>
+              <button type="button" role="menuitem" onclick="paMenuCerrar(); paGuiaArrancar();">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span>Que el motor me pregunte dato por dato</span>
+              </button>
+              <button type="button" role="menuitem" onclick="paMenuCerrar(); paCambiarModo('form');">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                <span>Ver todos los campos</span>
+              </button>
+              <button type="button" role="menuitem" onclick="paMenuCerrar(); paLimpiarFormulario();">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                <span>Empezar de nuevo</span>
+              </button>
+            </div>
+            <div class="pa-menu pa-menu-modelo" id="pa-menu-modelo" role="dialog" aria-label="Quién redacta la respuesta" hidden>
+              <div id="pa-modelo-cuerpo"><div class="pa-modelo-fila"><b>Automático</b><span>El motor usa el mejor modelo de inteligencia artificial que esté funcionando. Si falla, pasa solo al respaldo.</span></div></div>
+            </div>
+          </div>
+          <input type="file" id="f-foto-glosa" accept="image/*" capture="environment" style="display:none" onchange="_procesarFotoGlosa(this)"/>
+
+          <!-- Lo que el motor sabe de esta glosa: lo reconocido y lo que se
+               escoge. Cada pastilla se cambia con un clic. -->
+          <div class="pa-pastillas" id="pa-pastillas" aria-live="polite"></div>
+          <div id="pa-preview-vivo">
+            <div class="pa-prev-card" id="pa-prev-detec-card">
+              <div class="pa-prev-title">Lo que el motor leyó en la glosa</div>
+              <div id="pa-prev-detec"></div>
+            </div>
+            <div class="pa-prev-card" id="pa-prev-contrato-card" style="display:none">
+              <div class="pa-prev-title">Contrato y tarifa</div>
+              <div id="pa-prev-contrato"></div>
+            </div>
+            <div class="pa-prev-card" id="pa-prev-patron-card" style="display:none">
+              <div class="pa-prev-title">Patrón</div>
+              <div id="pa-prev-patron"></div>
+            </div>
+          </div>
+          <!-- Los conceptos de la factura (Defender / Aceptar / «Analizar
+               todos»). Vivía debajo del N° de factura, dentro del formulario:
+               en el modo Guiado quedaba escondido. -->
+          <div id="f-factura-conceptos" style="display:none;margin-top:.5rem;padding:.6rem .8rem;background:rgba(20,184,166,.06);border:1px solid rgba(20,184,166,.25);border-radius:8px;"></div>
+
+          <!-- La guía (10-09-2026): una pregunta a la vez. La usan el botón de
+               enviar (solo pregunta lo que falta), las pastillas (para cambiar
+               un dato) y «Que el motor me pregunte dato por dato» (la guía
+               completa, como antes). -->
+          <div id="pa-guia" hidden>
             <div id="pa-guia-hilo" class="pa-hilo" aria-live="polite"></div>
             <div id="pa-guia-paso" class="pa-paso"></div>
           </div>
 
+          <!-- 🤖 Asistente por glosa (R370) — se muestra cuando hay una cargada -->
+          <div id="ficha-asistente-ia" style="display:none;margin:1rem 0"></div>
+
+          <div class="pa-accesos" id="pa-accesos">
+            <button type="button" class="pa-acceso" onclick="sidebarTab(document.querySelector('.sn-item[onclick*=\'mis-glosas\']'),'mis-glosas')" title="Las glosas asignadas a usted">📋 Mis glosas</button>
+            <button type="button" class="pa-acceso" onclick="prepararElDia()" title="Aplica el texto fijo y marca respondidas las ratificadas y extemporáneas en un clic">⚡ Preparar el día</button>
+            <button type="button" class="pa-acceso" onclick="verBorradoresAutoPilot()" title="Bandeja de salida del piloto automático: lo que el motor dejó esperando su aprobación. Nada sale sin su clic.">📤 Borradores del piloto automático</button>
+            <button type="button" class="pa-acceso" onclick="verBandejaEsperaEPS()" title="Libro de radicación: lo que ya se subió al portal de la EPS con su comprobante, y lo que quedó atorado esperando que usted mire el portal.">📮 En espera de EPS</button>
+            <button type="button" class="pa-acceso" onclick="window.location.href='/importar-recepcion'" title="Subir un Excel con muchas glosas: el motor procesa cada una">📥 Importar Excel masivo</button>
+          </div>
+
           <div id="pa-form-clasico" hidden>
+          <div class="pa-form-cab">
+            <b>Todos los campos</b>
+            <button type="button" class="pa-link" onclick="paCambiarModo('guia')">Cerrar</button>
+          </div>
           <!-- BLOQUE 1 · PAGADOR + PROCESO (unificado, compacto) -->
           <div class="sb-section pa-sec-clean">
             <div class="field pa-field-tight">
               <label for="eps-sel" class="pa-lbl-tiny">EPS / Entidad Pagadora <span style="color:#ef4444">*</span></label>
-              <select id="eps-sel" required></select>
+              <select id="eps-sel" required onchange="paPintarPastillas()"></select>
             </div>
             <!-- 15-09-2026 · ESTE CAMPO ESTABA ESCONDIDO Y ES EL QUE MÁS PESA.
                  Vivía en el acordeón «Facturación (opcional)», cerrado por
@@ -3035,9 +3307,8 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                  tiene nada: es lo que convierte una afirmación en una prueba. -->
             <div class="field pa-field-tight">
               <label for="f-factura" class="pa-lbl-tiny">N° Factura <span style="color:#14b8a6" title="Con este número el motor lee los soportes del servidor de radicación">· enciende los soportes</span></label>
-              <input type="text" id="f-factura" placeholder="HUS0000487175" oninput="buscarConceptosFactura(this.value)"/>
+              <input type="text" id="f-factura" placeholder="HUS0000487175" oninput="buscarConceptosFactura(this.value); paPintarPastillas();"/>
               <div id="f-factura-hint" style="font-size:.7rem;color:var(--text3);margin-top:.2rem;min-height:1em;"></div>
-              <div id="f-factura-conceptos" style="display:none;margin-top:.5rem;padding:.6rem .8rem;background:rgba(20,184,166,.06);border:1px solid rgba(20,184,166,.25);border-radius:8px;"></div>
             </div>
             <div class="pa-row-2 pa-row-etapa">
               <div class="field pa-field-tight">
@@ -3063,53 +3334,22 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               </div>
             </div>
             <div class="pa-row-2">
-              <div class="field pa-field-tight"><label for="f-rad" class="pa-lbl-tiny">F. Radicación</label><input type="date" id="f-rad"/></div>
-              <div class="field pa-field-tight"><label for="f-rec" class="pa-lbl-tiny">F. Recepción</label><input type="date" id="f-rec"/></div>
+              <div class="field pa-field-tight"><label for="f-rad" class="pa-lbl-tiny">F. Radicación</label><input type="date" id="f-rad" onchange="paPintarPastillas()"/></div>
+              <div class="field pa-field-tight"><label for="f-rec" class="pa-lbl-tiny">F. Recepción</label><input type="date" id="f-rec" onchange="paPintarPastillas()"/></div>
             </div>
           </div>
 
-          <!-- BLOQUE 2 · FACTURACION (COLAPSADA por default) -->
-          <details class="pa-accordion">
-            <summary class="pa-acc-summary">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pa-chev"><polyline points="9 18 15 12 9 6"/></svg>
-              <span>Facturación</span>
-              <span class="pa-acc-hint">opcional</span>
-            </summary>
-            <div class="pa-acc-body">
-              <div class="pa-row-2">
-                <div class="field pa-field-tight"><label for="f-radicado" class="pa-lbl-tiny">N° Radicado</label><input type="text" id="f-radicado" placeholder="GLS-2024-00001"/></div>
-                <div class="field pa-field-tight"><label for="f-valacp" class="pa-lbl-tiny">Valor aceptado</label><input type="number" id="f-valacp" value="0" min="0" placeholder="0"/></div>
-              </div>
+          <!-- BLOQUE 2 · FACTURACION -->
+          <div class="sb-section pa-sec-clean">
+            <div class="pa-row-2">
+              <div class="field pa-field-tight"><label for="f-radicado" class="pa-lbl-tiny">N° Radicado</label><input type="text" id="f-radicado" placeholder="GLS-2024-00001"/></div>
+              <div class="field pa-field-tight"><label for="f-valacp" class="pa-lbl-tiny">Valor aceptado</label><input type="number" id="f-valacp" value="0" min="0" placeholder="0" onchange="paPintarPastillas()"/></div>
             </div>
-          </details>
+          </div>
 
-          <!-- BLOQUE 3 · CONTENIDO (lo esencial, siempre visible) -->
+          <!-- BLOQUE 3 · CUPS Y SOPORTES -->
           <div class="sb-section pa-sec-clean">
             <div class="field pa-field-tight">
-              <label for="f-glosa" class="pa-lbl-tiny">Texto de la glosa <span style="color:#ef4444">*</span></label>
-              <div class="pa-glosa-toolbar pa-tb-clean">
-                <button type="button" class="pa-tbtn" onclick="paPegarCorreoEPS()" title="Pegue el correo crudo de la EPS y la app extrae EPS, código, valor, factura, radicado y motivo">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M16 2v4M8 2v4M4 10h16"/></svg>
-                  Correo
-                </button>
-                <button type="button" class="pa-tbtn" id="pa-btn-voz" onclick="paToggleVoz()" title="Dicte la glosa con su voz (Chrome o Edge)">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>
-                  Voz
-                </button>
-                <button type="button" class="pa-tbtn" onclick="fotoGlosaOCR()" title="Tome una foto de la glosa (o suba una imagen) y la app transcribe el texto">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                  Foto
-                </button>
-                <input type="file" id="f-foto-glosa" accept="image/*" capture="environment" style="display:none" onchange="_procesarFotoGlosa(this)"/>
-                <button type="button" class="pa-tbtn" onclick="paLimpiarFormulario()" title="Limpiar todos los campos del formulario">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-                  Limpiar
-                </button>
-              </div>
-              <textarea id="f-glosa" rows="6" placeholder="Pegue el texto de la glosa tal como aparece en el formato de la EPS. Incluya código, descripción, valores y justificación." required oninput="paPreviewLiveDebounced(); detectarEpsEnGlosa();" onpaste="setTimeout(detectarEpsEnGlosa, 50);"></textarea>
-              <div id="eps-detectada-badge" style="display:none;margin-top:.4rem;padding:.3rem .6rem;background:#dcfce7;color:#166534;border-radius:6px;font-size:.78rem;font-weight:600;">✓ EPS detectada automáticamente: <span id="eps-detectada-nombre"></span></div>
-            </div>
-            <div class="field pa-field-tight" style="margin-top:.5rem;">
               <label for="cups-buscador-input" class="pa-lbl-tiny">CUPS (buscar por descripción)</label>
               <input type="text" id="cups-buscador-input" placeholder='hemograma, TAC cráneo, etc.' autocomplete="off"/>
               <div id="cups-buscador-sugerencias" style="display:none;margin-top:.3rem;border:1px solid var(--border);border-radius:6px;background:var(--card-bg, #fff);max-height:240px;overflow-y:auto;"></div>
@@ -3118,7 +3358,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <label for="f-pdf" class="pa-lbl-tiny">Soportes PDF <span style="font-weight:400;color:var(--text3);text-transform:none;letter-spacing:0;">hasta 10 / 15MB c/u</span></label>
               <div style="display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;">
                 <input type="file" id="f-pdf" multiple accept=".pdf" onchange="validarPDFs(this)" style="flex:1;min-width:160px;padding:.35rem .55rem;font-size:.72rem"/>
-                <button type="button" class="pa-tbtn" onclick="limpiarSoportesPDF()" title="Quitar todos los PDFs">
+                <button type="button" class="pa-tbtn" onclick="limpiarSoportesPDF()" title="Quitar todos los PDF" aria-label="Quitar todos los PDF">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
                 </button>
               </div>
@@ -3126,8 +3366,10 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             </div>
           </div>
 
-          <!-- BLOQUE 4 · OPCIONES AVANZADAS (COLAPSADA por default) -->
-          <details class="pa-accordion">
+          <!-- BLOQUE 4 · OPCIONES AVANZADAS. Solo el administrador: la lectura
+               avanzada es de pago, y Yesid decidió el 30-09 no gastar en IA de
+               pago hasta que el motor funcione al 100 % (G-24). -->
+          <details class="pa-accordion" data-solo-admin="1" style="display:none">
             <summary class="pa-acc-summary">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pa-chev"><polyline points="9 18 15 12 9 6"/></svg>
               <span>Opciones avanzadas</span>
@@ -3135,150 +3377,20 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             <div class="pa-acc-body">
               <label style="display:flex;align-items:flex-start;gap:.45rem;cursor:pointer;font-size:.72rem;color:var(--text2);text-transform:none;letter-spacing:0;font-weight:400;line-height:1.4;">
                 <input type="checkbox" id="f-multimodal" style="margin-top:.15rem;flex-shrink:0;width:14px;height:14px;cursor:pointer;"/>
-                <span><b>Lectura PDF avanzada</b> — le manda a la IA los PDF completos, no solo el texto. Lee mejor las tablas, los escaneos y las letras raras, pero cuesta de 3 a 5 veces más. Úsela cuando el dictamen sale flojo en lo documental.</span>
+                <span><b>Lectura PDF avanzada</b> — le manda a la IA los PDF completos, no solo el texto. Lee mejor las tablas, los escaneos y las letras raras, pero es de pago y cuesta de 3 a 5 veces más.</span>
               </label>
             </div>
           </details>
           </div><!-- /#pa-form-clasico -->
         </div>
-        <div class="sb-footer">
-          <button class="btn btn-primary" id="btn-analizar" onclick="analizar()" style="width:100%;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;">
-            <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true" style="flex-shrink:0;">
-              <path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zM11.5 9.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25z"/>
-            </svg>
-            <span>Analizar con IA</span>
-          </button>
-          <!-- R-UI 27-abr-2026: quité "Pre-auditar gratis" y "Auditoría previa
-               diagnóstico neutral" — el auditor pre-IA ya corre internamente
-               en cada análisis, no hace falta dispararlo a mano. La pantalla
-               queda con UNA sola acción primaria. -->
-        </div>
       </div>
       <div class="result-area" id="result-area">
-        <!-- PREVIEW VIVO (rediseno mayo 2026): se llena mientras el usuario escribe -->
-        <div id="pa-preview-vivo">
-          <div class="pa-prev-card pa-glass">
-            <div class="pa-prev-title">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 21l-4.35-4.35"/><circle cx="11" cy="11" r="8"/></svg>
-              Deteccion automatica
-            </div>
-            <div id="pa-prev-detec"></div>
-          </div>
-          <div class="pa-prev-card pa-glass" id="pa-prev-contrato-card" style="display:none">
-            <div class="pa-prev-title">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
-              Contrato y tarifa
-            </div>
-            <div id="pa-prev-contrato"></div>
-          </div>
-          <div class="pa-prev-card pa-glass" id="pa-prev-patron-card" style="display:none">
-            <div class="pa-prev-title">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-              Patron detectado
-            </div>
-            <div id="pa-prev-patron"></div>
-          </div>
-        </div>
-
-        <!-- PIPELINE MULTI-AGENTE (visible durante analisis) -->
+        <!-- PIPELINE MULTI-AGENTE (no se muestra: la espera es la narración en
+             vivo, dentro del resultado — etapa 4 del 06-10) -->
         <div id="pa-pipeline" style="display:none; padding:1.25rem 1.5rem; max-width:780px; margin:1rem auto;">
           <div class="pa-glass" style="padding:1.1rem 1.3rem;">
-            <div class="pa-prev-title">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-              Pipeline de analisis · en curso
-            </div>
+            <div class="pa-prev-title">Análisis en curso</div>
             <div class="pa-agent-list" id="pa-agent-list"></div>
-          </div>
-        </div>
-
-        <div id="landing-hero" style="padding:1.5rem 2rem;">
-          <!-- Saludo personal + resumen contextual -->
-          <div id="land-saludo" class="land-saludo">
-            <div>
-              <div class="land-saludo-title" id="land-saludo-title">Buen día</div>
-              <div class="land-saludo-sub" id="land-saludo-sub">
-                <span class="pill" id="land-saludo-pill-vencen">— glosas vencen pronto</span>
-                <span class="pill" id="land-saludo-pill-contratos">— contratos cargados</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Mini-dashboard KPIs -->
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem;margin-bottom:1rem;">
-            <div class="stat-card">
-              <div class="stat-card-accent"></div>
-              <div class="stat-card-label">Glosas del mes</div>
-              <div class="stat-card-value" id="land-total">—</div>
-              <div class="stat-card-delta neutral" id="land-total-delta">este mes</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-accent"></div>
-              <div class="stat-card-label">Valor objetado</div>
-              <div class="stat-card-value" id="land-valor">—</div>
-              <div class="stat-card-delta neutral" id="land-valor-delta">acumulado mensual</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-accent"></div>
-              <div class="stat-card-label">Tasa de éxito</div>
-              <div class="stat-card-value" id="land-tasa">—</div>
-              <div class="stat-card-delta up" id="land-tasa-delta">&nbsp;</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-accent"></div>
-              <div class="stat-card-label">Próximas a vencer</div>
-              <div class="stat-card-value" id="land-alertas">—</div>
-              <div class="stat-card-delta neutral" id="land-alertas-delta">en 5 días</div>
-            </div>
-          </div>
-
-          <!-- Top entidades + Top causales (insights premium) -->
-          <div class="land-insights" id="land-insights" style="display:none;">
-            <div class="land-insight-card">
-              <div class="land-insight-hdr">Top entidades del mes <span style="font-weight:600;color:var(--text3);text-transform:none;letter-spacing:0;font-size:.7rem" id="land-top-eps-total"></span></div>
-              <div id="land-top-eps"><div class="land-empty-mini">Sin datos suficientes este mes.</div></div>
-            </div>
-            <div class="land-insight-card">
-              <div class="land-insight-hdr">Top causales</div>
-              <div id="land-top-causales"><div class="land-empty-mini">Sin glosas analizadas aún.</div></div>
-            </div>
-          </div>
-
-          <!-- 🤖 Asistente IA por glosa (R370) — se muestra cuando hay una cargada -->
-          <div id="ficha-asistente-ia" style="display:none;margin:1rem 0"></div>
-
-          <!-- 🎯 R400: Copilot ejecutivo (estado del sistema) -->
-          <div id="copilot-banner" style="display:none;margin:1rem 0"></div>
-          <div id="anthropic-billing-banner" style="display:none;margin:1rem 0"></div>
-
-          <!-- 12-features-premium: Empty state rico (dashboard del dia)
-               Se llena con paCargarEmptyStateRico() al cargar el panel.
-               Si los fetches fallan, el landing-empty-state de abajo queda visible como fallback. -->
-          <div id="pa-empty-rich" class="pre-empty-rich" style="display:none"></div>
-
-          <!-- Empty state con logo SINAC de fondo + tema festivo dinámico (fallback) -->
-          <div class="empty-state" id="landing-empty-state" style="margin:1rem auto;position:relative;overflow:hidden;">
-            <img src="/static/sinac-logo.png" alt=""
-                 style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
-                        width:min(60%,380px);opacity:.07;pointer-events:none;z-index:0;
-                        filter:grayscale(.3);"/>
-            <div id="landing-festivo" style="position:absolute;top:12px;right:12px;font-size:2.2rem;opacity:.35;z-index:0;pointer-events:none;"></div>
-            <div style="position:relative;z-index:1;">
-              <div class="empty-state-icon" id="landing-icon">⚖️</div>
-              <h3 id="landing-title">IA GLOSAS SINAC SC</h3>
-              <p id="landing-desc">Complete los datos en el panel izquierdo y presione <b>Analizar</b> para generar la defensa técnico-jurídica. Las estadísticas superiores se actualizan automáticamente con los datos de su gestión.</p>
-              <div id="landing-festivo-msg" style="display:none;margin:.8rem auto;padding:.7rem 1.2rem;border-radius:10px;font-size:.9rem;font-weight:600;max-width:420px;"></div>
-              <div class="empty-state-actions" style="flex-wrap:wrap;gap:.5rem;justify-content:center;">
-                <!-- R-UI 27-abr-2026: limpieza de landing — quité Tour guiado, Caso de ejemplo,
-                     Refrescar (Ctrl+R nativo) y Voz por contaminación visual; solo dejé las
-                     acciones que el gestor usa día a día. -->
-                <button style="padding:.55rem 1.1rem;background:linear-gradient(90deg,#047857,#10b981);color:#fff;border:0;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 8px rgba(4,120,87,.35);" onclick="prepararElDia()" title="Aplica texto fijo + marca RESPONDIDAS las RATIFICADAS/EXTEMPORÁNEAS en 1 click">⚡ Preparar el día</button>
-                <button style="padding:.55rem 1.1rem;background:#fff7ed;color:#9a3412;border:1px solid #f59e0b;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;" onclick="verBorradoresAutoPilot()" title="Bandeja de salida del piloto automático: lo que el motor dejó esperando su aprobación. Nada sale sin su clic.">📤 Borradores del piloto automático</button>
-                <button style="padding:.55rem 1.1rem;background:#eff6ff;color:#1e40af;border:1px solid #60a5fa;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;" onclick="verBandejaEsperaEPS()" title="Libro de radicación: lo que ya se subió al portal de la EPS con su comprobante, y lo que quedó atorado esperando que usted mire el portal.">📮 En espera de EPS</button>
-                <button class="btn-secondary" onclick="window.location.href='/importar-recepcion'" title="Subir Excel masivo — la IA auto-procesa cada glosa">📥 Importar Excel masivo</button>
-                <button class="btn-secondary" onclick="sidebarTab(document.querySelector('.sn-item[onclick*=\'mis-glosas\']'),'mis-glosas')" title="Ver glosas asignadas pendientes">📋 Mis glosas</button>
-                <button class="btn-secondary" onclick="nuevaGlosa()" title="Glosa nueva (Ctrl+N)">🆕 Nueva glosa</button>
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -8535,8 +8647,8 @@ async function initApp(){
   try{ ordenarMenuDelGestor(); }catch(e){}
   // Filtrar acciones soloAdmin del command palette para no-admins
   if(typeof filtrarAccionesPorRol === 'function') filtrarAccionesPorRol();
-  // Poblar KPIs del landing hero del panel Analizar
-  if(typeof poblarLandingKPIs === 'function') poblarLandingKPIs();
+  // El saludo, lo que vence y el estado de la IA de la pantalla de Analizar.
+  if(typeof paPrepararInicio === 'function') paPrepararInicio();
   // Capa de Vida (ronda 32): saludo cálido + celebración de logros.
   if(typeof iniciarCapaDeVida === 'function') iniciarCapaDeVida();
   // Hash routing — si el usuario llega a /#importacion-masiva, abrir
@@ -9381,6 +9493,7 @@ function detectarEpsEnGlosa(){
     var match = candidatos[0].valor;
     if(sel.value !== match){
       sel.value = match;
+      sel.setAttribute('data-reconocida', match);
       // Disparar evento change por si hay listeners que dependen del valor
       try { sel.dispatchEvent(new Event('change', { bubbles: true })); } catch(_){}
     }
@@ -11639,14 +11752,14 @@ var ONB_PASOS = [
     target: null,  // sin target = centrado
   },
   {
-    titulo: '📝 1. Panel de datos',
-    texto: 'Aquí se ingresan los datos de la glosa: entidad, etapa, fechas, número de factura y radicado. Puede adjuntar hasta 10 PDF como soporte.',
-    target: '#p-analizar .sidebar',
+    titulo: '📝 1. La caja',
+    texto: 'Pegue aquí la glosa de la entidad: el texto, la fila de Excel o el correo. Con «+» sube soportes en PDF o una foto, y la entidad se escoge en su botón. Debajo, en pastillas, ve lo que el motor reconoció y lo cambia con un clic.',
+    target: '#pa-caja',
   },
   {
     titulo: '⚖️ 2. Análisis',
-    texto: 'Pegue el texto de la glosa y presione «Analizar». El motor arma la respuesta: dos párrafos si el caso es simple, cuatro si es complejo.',
-    target: '.result-area',
+    texto: 'Toque la flecha (o Ctrl+Enter). Si falta un dato, el motor se lo pide, uno por uno. La respuesta sale debajo: dos párrafos si el caso es simple, cuatro si es complejo.',
+    target: '#btn-analizar',
   },
   {
     titulo: '🔎 3. Buscador (Ctrl+K)',
@@ -12892,18 +13005,14 @@ function aplicarTemaFestivo(){
       if(!tema) tema = getTemaFestivoHoy();
     }
     if(!tema) return;
-    // Pintar landing (si existe el empty-state)
-    var fest = document.getElementById('landing-festivo');
-    var icon = document.getElementById('landing-icon');
-    var msg = document.getElementById('landing-festivo-msg');
-    if(fest) fest.textContent = tema.emoji;
+    // Pintar el saludo de Analizar (19-10-2026: el ícono va junto al saludo,
+    // como el de Claude, y el mensaje del día debajo).
+    var icon = document.getElementById('pa-saludo-icono');
+    var msg = document.getElementById('pa-festivo');
     if(icon) icon.textContent = tema.icono;
     if(msg){
-      msg.style.display = 'block';
-      msg.style.background = tema.bg;
-      msg.style.color = tema.color;
-      msg.style.border = '1px solid ' + tema.color + '33';
-      msg.innerHTML = '<b>'+tema.titulo+'</b><br><span style="font-weight:400;font-size:.82rem;">'+tema.mensaje+'</span>';
+      msg.hidden = false;
+      msg.innerHTML = '<b>'+tema.titulo+'</b> · '+tema.mensaje;
     }
     // Banner global visible en toda la app (sticky arriba del todo)
     _mostrarBannerFestivoGlobal(tema);
@@ -13031,12 +13140,10 @@ function cambiarTemaFestivo(clave){
       _quitarColoresTema();
       _detenerParticulasFestivas();
       // Restaurar landing
-      var msg = document.getElementById('landing-festivo-msg');
-      var icon = document.getElementById('landing-icon');
-      var fest = document.getElementById('landing-festivo');
-      if(msg) msg.style.display = 'none';
+      var msg = document.getElementById('pa-festivo');
+      var icon = document.getElementById('pa-saludo-icono');
+      if(msg){ msg.hidden = true; msg.innerHTML = ''; }
       if(icon) icon.textContent = '⚖️';
-      if(fest) fest.textContent = '';
       toast('Tema desactivado','Volvió a la detección automática por fecha','info');
       // Si hoy cae en festividad, aplicar de nuevo
       aplicarTemaFestivo();
@@ -13117,204 +13224,10 @@ document.addEventListener('DOMContentLoaded', function(){
   setTimeout(aplicarTemaFestivo, 800);
 });
 
-async function poblarLandingKPIs(){
-  var $ = function(id){ return document.getElementById(id); };
-
-  // ─── Saludo personal: "Buen día, Yesid" ───
-  try{
-    var nombreCompleto = (USER_NAME || window._user_nombre || '').trim();
-    var primerNombre = nombreCompleto.split(/\s+/)[0] || '';
-    var hora = new Date().getHours();
-    var saludo = hora < 12 ? 'Buen día' : (hora < 19 ? 'Buenas tardes' : 'Buenas noches');
-    var titleEl = $('land-saludo-title');
-    if(titleEl){
-      titleEl.innerHTML = primerNombre
-        ? saludo + ', <b>' + escHtml(primerNombre) + '</b>'
-        : saludo;
-    }
-  }catch(e){}
-
-  // ─── Lanzamos todo en paralelo ───
-  var pAnalytics = fetch('/analytics/',        {headers: authH()}).then(r => r.ok ? r.json() : null).catch(()=>null);
-  var pMetrics   = fetch('/analytics/metrics', {headers: authH()}).then(r => r.ok ? r.json() : null).catch(()=>null);
-  var pTend      = fetch('/analytics/tendencias?meses=3', {headers: authH()}).then(r => r.ok ? r.json() : null).catch(()=>null);
-  var pAlertas   = fetch('/glosas/alertas',    {headers: authH()}).then(r => r.ok ? r.json() : null).catch(()=>null);
-  var pContratos = fetch('/contratos/',        {headers: authH()}).then(r => r.ok ? r.json() : null).catch(()=>null);
-
-  var a = await pAnalytics;
-  var metrics = await pMetrics;
-  var tend = await pTend;
-  var alertas = await pAlertas;
-  var contratos = await pContratos;
-
-  // ─── KPIs principales ───
-  if(a){
-    if($('land-total')) $('land-total').textContent = fmtNum(a.glosas_mes||0);
-    if($('land-valor')) $('land-valor').textContent = cop(a.valor_objetado_mes||0);
-    if($('land-tasa')){
-      var tasa = a.tasa_exito_pct||0;
-      $('land-tasa').textContent = tasa + '%';
-      var delta = $('land-tasa-delta');
-      if(delta){
-        delta.textContent = tasa >= 70 ? '↗ Excelente desempeño' : (tasa >= 50 ? '→ Estable' : (tasa > 0 ? '↘ Mejorable' : 'sin glosas decididas'));
-        delta.className = 'stat-card-delta ' + (tasa >= 70 ? 'up' : (tasa >= 50 ? 'neutral' : (tasa > 0 ? 'down' : 'neutral')));
-      }
-    }
-    // Delta "vs mes anterior" en glosas y valor objetado
-    try{
-      var serie = Array.isArray(tend) ? tend : [];
-      if(serie.length >= 2){
-        var curr = serie[serie.length-1];
-        var prev = serie[serie.length-2];
-        var pctCnt = prev.count > 0 ? Math.round(((curr.count - prev.count) / prev.count) * 100) : null;
-        var pctObj = prev.objetado > 0 ? Math.round(((curr.objetado - prev.objetado) / prev.objetado) * 100) : null;
-        var dCnt = $('land-total-delta');
-        if(dCnt && pctCnt !== null){
-          dCnt.textContent = (pctCnt >= 0 ? '↗ +' : '↘ ') + pctCnt + '% vs mes anterior';
-          dCnt.className = 'stat-card-delta ' + (pctCnt > 0 ? 'up' : (pctCnt < 0 ? 'down' : 'neutral'));
-        }
-        var dObj = $('land-valor-delta');
-        if(dObj && pctObj !== null){
-          dObj.textContent = (pctObj >= 0 ? '↗ +' : '↘ ') + pctObj + '% vs mes anterior';
-          dObj.className = 'stat-card-delta ' + (pctObj > 0 ? 'up' : (pctObj < 0 ? 'down' : 'neutral'));
-        }
-      }
-    }catch(e){}
-  }
-
-  // ─── Alertas: número + texto del pill ───
-  // La lista ahora trae también las YA VENCIDAS (antes el repositorio las
-  // escondía con `dias_restantes > 0`). Se cuentan aparte porque no es lo
-  // mismo "vence pronto" que "ya se venció": decirle al gestor que algo
-  // vence pronto cuando el plazo ya pasó es tranquilizarlo al revés.
-  //
-  // 31-08-2026 — NINGÚN ESTADO QUE MIENTA. El caso que más cuesta.
-  //
-  // La consulta de alertas se pide con `.catch(()=>null)`, así que si falla
-  // llega `null`. Y este bloque igual escribía **0** en la tarjeta y pintaba
-  // el pill verde de «sin glosas próximas a vencer».
-  //
-  // Eso no es cierto: no es que no haya ninguna, es que NO SE PUDO
-  // PREGUNTAR. Y aquí la diferencia cuesta plata — una glosa que no se
-  // contesta a tiempo se da por aceptada (Art. 57 Ley 1438 de 2011). El
-  // auditor abre el motor, ve un cero tranquilizador y se dedica a otra cosa.
-  //
-  // Cuando no se sabe, se dice que no se sabe.
-  var _hayAlertas = !!(alertas && Array.isArray(alertas.alertas));
-  var nVencen = 0, nVencidas = 0, nCriticas = 0;
-  if(_hayAlertas){
-    nVencen = alertas.alertas.length;
-    nVencidas = alertas.alertas.filter(function(a){ return (a.dias_restantes||0) <= 0; }).length;
-    // 03-09-2026 (V2, Pilar 4) — ROJO ANTES DE QUE SE VENZA. Hasta ahora solo
-    // se avisaba de lo YA vencido, que es cuando ya no hay nada que hacer. A
-    // 3 días hábiles o menos todavía se alcanza a responder: eso va en rojo.
-    // El plazo llega calculado EN CALIENTE por la API (radicación vs hoy,
-    // hábiles sin festivos); antes venía congelado desde el día del análisis.
-    nCriticas = alertas.alertas.filter(function(a){
-      var d = a.dias_restantes; return d != null && d > 0 && d <= 3;
-    }).length;
-  }
-  if($('land-alertas')) $('land-alertas').textContent = _hayAlertas ? nVencen : '—';
-  var deltaA = $('land-alertas-delta');
-  if(deltaA){
-    if(!_hayAlertas){
-      deltaA.textContent = 'no se pudo consultar';
-      deltaA.className = 'stat-card-delta down';
-    } else {
-      deltaA.textContent = nVencidas > 0
-        ? (nVencidas + ' ya vencida' + (nVencidas===1?'':'s'))
-        : nCriticas > 0
-          ? ('⚠ ' + nCriticas + ' crítica' + (nCriticas===1?'':'s') + ' — vence' + (nCriticas===1?'':'n') + ' en ≤3 días')
-          : 'en 5 días';
-      deltaA.className = 'stat-card-delta ' + ((nVencidas > 0 || nCriticas > 0) ? 'down' : 'neutral');
-    }
-  }
-
-  // ─── Saludo: pills de contexto ───
-  var nContratos = (contratos && Array.isArray(contratos) ? contratos.length : 0);
-  var pillV = $('land-saludo-pill-vencen');
-  if(pillV){
-    if(nVencidas > 0){
-      pillV.innerHTML = '🔴 <b>' + nVencidas + '</b> glosa' + (nVencidas===1?'':'s') + ' con el plazo <b>ya vencido</b>';
-      pillV.className = 'pill warn';
-    } else if(nVencen > 0){
-      pillV.innerHTML = '⏰ <b>' + nVencen + '</b> glosa' + (nVencen===1?'':'s') + ' vence' + (nVencen===1?'':'n') + ' pronto';
-      pillV.className = 'pill warn';
-    } else if(_hayAlertas){
-      pillV.innerHTML = '✓ sin glosas próximas a vencer';
-      pillV.className = 'pill good';
-    } else {
-      // El verde de «todo en orden» es justo lo que no se puede decir cuando
-      // no se pudo preguntar.
-      pillV.innerHTML = '⚠ no se pudo revisar si hay glosas próximas a vencer';
-      pillV.className = 'pill warn';
-    }
-  }
-  var pillC = $('land-saludo-pill-contratos');
-  if(pillC){
-    // Mismo caso: sin respuesta, «0 contratos cargados» es falso.
-    if(!contratos){
-      pillC.innerHTML = '⚠ no se pudo consultar cuántos contratos hay cargados';
-      pillC.className = 'pill warn';
-    } else {
-      pillC.innerHTML = '📄 <b>' + nContratos + '</b> contrato' + (nContratos===1?'':'s') + ' cargado' + (nContratos===1?'':'s');
-      pillC.className = 'pill' + (nContratos > 0 ? ' good' : '');
-    }
-  }
-
-  // ─── Top entidades + Top causales ───
-  poblarLandingInsights(metrics);
-}
-
-function poblarLandingInsights(metrics){
-  var $ = function(id){ return document.getElementById(id); };
-  if(!metrics){ return; }
-  var byEps = Array.isArray(metrics.by_eps) ? metrics.by_eps.slice() : [];
-  var byTipo = Array.isArray(metrics.by_tipo) ? metrics.by_tipo.slice() : [];
-
-  // Top entidades por # glosas (top 5)
-  byEps.sort(function(a,b){ return (b.count||0) - (a.count||0); });
-  var totalGlosas = byEps.reduce(function(s,r){ return s + (r.count||0); }, 0);
-  var top = byEps.slice(0, 5);
-  var elEps = $('land-top-eps');
-  if(elEps){
-    if(top.length === 0){
-      elEps.innerHTML = '<div class="land-empty-mini">Sin datos suficientes este mes.</div>';
-    } else {
-      var max = top[0].count || 1;
-      elEps.innerHTML = top.map(function(r){
-        var pct = Math.round(((r.count||0) / max) * 100);
-        return '<div class="land-eps-row">' +
-          '<span class="eps-name" title="'+escHtml(r.eps||'—')+'">'+escHtml(r.eps||'—')+'</span>' +
-          '<div class="land-eps-bar"><span style="width:'+pct+'%"></span></div>' +
-          '<span class="eps-count">'+(r.count||0)+'</span>' +
-        '</div>';
-      }).join('');
-    }
-  }
-  var elTot = $('land-top-eps-total');
-  if(elTot && totalGlosas > 0) elTot.textContent = '· ' + fmtNum(totalGlosas) + ' glosas';
-
-  // Top causales por tipo (chips coloreados)
-  byTipo.sort(function(a,b){ return (b.count||0) - (a.count||0); });
-  var elCau = $('land-top-causales');
-  if(elCau){
-    if(byTipo.length === 0){
-      elCau.innerHTML = '<div class="land-empty-mini">Sin glosas analizadas aún.</div>';
-    } else {
-      elCau.innerHTML = byTipo.slice(0, 8).map(function(r){
-        var t = (r.tipo||'OTROS').toUpperCase();
-        return '<span class="land-causal-chip t-'+escHtml(t)+'" title="'+(r.obj ? cop(r.obj) : '')+'">'+
-          escHtml(t)+' <span class="n">·'+(r.count||0)+'</span>'+
-        '</span>';
-      }).join('');
-    }
-  }
-
-  // Mostrar el bloque solo si hay algo que mostrar
-  var box = $('land-insights');
-  if(box && (top.length > 0 || byTipo.length > 0)) box.style.display = '';
-}
+// 19-10-2026: el saludo, las cuatro tarjetas y «Top entidades / Top causales»
+// que había a la derecha de Analizar ya no están: lo mismo vive en Tablero,
+// Mi día y Vencimientos. El saludo y la línea de lo que vence los pinta ahora
+// `paPrepararInicio()`, con la misma fuente que la pantalla Vencimientos.
 
 // ─── DIAGNÓSTICO DE CALIDAD (solo SUPER_ADMIN) ──────────────────
 // 09-09-2026. El endpoint /admin/diagnostico-calidad existe desde ayer,
@@ -13651,6 +13564,7 @@ function limpiarSoportesPDF(){
     form.remove();
   }
   if(info){ info.textContent = ''; info.style.color = ''; }
+  if(typeof paPintarPastillas === 'function') paPintarPastillas();
   if(typeof toast === 'function'){
     toast('Soportes eliminados', 'Puede subir nuevos archivos PDF', 'info');
   }
@@ -13659,6 +13573,7 @@ function limpiarSoportesPDF(){
 function validarPDFs(input){
   var info = document.getElementById('pdf-info');
   var files = input.files || [];
+  if(typeof paPintarPastillas === 'function') paPintarPastillas();
   if(!files.length){
     info.textContent = '';
     info.style.color='';
@@ -13689,8 +13604,9 @@ function validarPDFs(input){
 async function extraerMetadataSoportes(files){
   var panel = document.getElementById('soportes-prefill');
   if(!panel){
-    // Crear el panel debajo de #pdf-info la primera vez
-    var info = document.getElementById('pdf-info');
+    // Crear el panel debajo de las pastillas la primera vez (19-10-2026:
+    // antes iba debajo del campo de PDF, que ahora está en «Ver todos los campos»).
+    var info = document.getElementById('pa-pastillas') || document.getElementById('pdf-info');
     if(!info || !info.parentNode) return;
     panel = document.createElement('div');
     panel.id = 'soportes-prefill';
@@ -13761,7 +13677,7 @@ function confirmarPrefillSoporte(targetId, value, campo, btn){
     if(el){
       var prev = (el.value || '').trim();
       if(prev && prev !== value){
-        if(!confirm('Ya escribiste "'+prev+'" en este campo. ¿Reemplazar por "'+value+'"?')) return;
+        if(!confirm('Ya escribió "'+prev+'" en este campo. ¿Reemplazarlo por "'+value+'"?')) return;
       }
       el.value = value;
       // Disparar eventos para que listeners (preview, etc.) se enteren
@@ -14496,13 +14412,11 @@ setTimeout(function(){
   if(t){
     cargarAsistenteProactivo();
     cargarDonutProgreso();
-    cargarCopilotBanner();
     setInterval(function(){
       var t2 = (typeof TOKEN !== 'undefined' ? TOKEN : null) || localStorage.getItem('hus_token');
       if(t2){
         cargarAsistenteProactivo();
         cargarDonutProgreso();
-        cargarCopilotBanner();
       }
     }, 5 * 60 * 1000);
     // 06-10-2026 (plan de estética, etapa 5; aprobado por Yesid): «Qué hay de
@@ -14510,47 +14424,6 @@ setTimeout(function(){
     // pantalla de trabajo. Se abre desde el buscador (Ctrl+K).
   }
 }, 1500);
-
-// 🎯 R400: Banner del copilot ejecutivo
-async function cargarCopilotBanner(){
-  var box = document.getElementById('copilot-banner');
-  if(!box) return;
-  try{
-    var r = await fetch('/sistema/copilot-resumen', {headers: authH()});
-    if(!r.ok){ box.style.display = 'none'; return; }
-    var d = await r.json();
-    if(!d.frase_ejecutiva){ box.style.display = 'none'; return; }
-    var hilColors = {
-      ATENCION: {bg:'#fef2f2', fg:'#991b1b', border:'#fecaca'},
-      POSITIVO: {bg:'#f0fdf4', fg:'#166534', border:'#86efac'},
-      NEUTRAL:  {bg:'#eff6ff', fg:'#1e40af', border:'#bfdbfe'},
-      INFO:     {bg:'#f5f3ff', fg:'#5b21b6', border:'#ddd6fe'}
-    };
-    box.style.display = 'block';
-    box.innerHTML =
-      '<div style="background:linear-gradient(135deg,#0b1220,#1e293b);color:#fff;border-radius:12px;padding:1.1rem 1.4rem;box-shadow:0 4px 14px rgba(11,18,32,.18)">'+
-        '<div style="display:flex;align-items:center;gap:.7rem;margin-bottom:.85rem;flex-wrap:wrap">'+
-          '<div style="font-size:1.5rem">🎯</div>'+
-          '<div style="flex:1;min-width:200px">'+
-            '<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.5px;opacity:.65;font-weight:700">Copilot · estado del sistema</div>'+
-            '<div style="font-weight:700;font-size:1rem;margin-top:.15rem">'+escHtml(d.frase_ejecutiva)+'</div>'+
-          '</div>'+
-          '<button onclick="document.getElementById(\'copilot-banner\').style.display=\'none\'" '+
-            'style="background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:.95rem">×</button>'+
-        '</div>'+
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.5rem">'+
-          (d.highlights||[]).map(function(h){
-            var c = hilColors[h.tipo] || hilColors.NEUTRAL;
-            return '<div style="background:'+c.bg+';color:'+c.fg+';border:1px solid '+c.border+';border-radius:9px;padding:.6rem .8rem">'+
-              '<div style="font-size:.7rem;font-weight:600;opacity:.85">'+escHtml(h.titulo)+'</div>'+
-              '<div style="font-weight:800;font-size:1.1rem;margin-top:.15rem">'+escHtml(h.valor)+'</div>'+
-              '<div style="font-size:.66rem;opacity:.85;margin-top:.15rem">'+escHtml(h.detalle||'')+'</div>'+
-            '</div>';
-          }).join('')+
-        '</div>'+
-      '</div>';
-  } catch(e){ console.error('copilot-banner:', e); box.style.display = 'none'; }
-}
 
 // 🎯 R387: hidrata donut de progreso del mes
 async function cargarDonutProgreso(){
@@ -17883,54 +17756,99 @@ function paGuiaPintarResumen(d){
   return h;
 }
 
+// 19-10-2026 — «Ver todos los campos». Antes había dos pestañas, Guiado y
+// Formulario; ahora la caja es la entrada y el formulario completo se abre
+// debajo cuando se pide. `modo` sigue llamándose igual para no romper a
+// quien lo usa: 'form' lo abre y cualquier otro valor lo cierra.
 function paCambiarModo(modo){
-  var guia = document.getElementById('pa-guia');
   var form = document.getElementById('pa-form-clasico');
-  var bg = document.getElementById('pa-modo-guia'), bf = document.getElementById('pa-modo-form');
-  if(!guia || !form) return;
-  var esGuia = (modo === 'guia');
-  guia.hidden = !esGuia;
-  form.hidden = esGuia;
-  if(bg) bg.classList.toggle('sel', esGuia);
-  if(bf) bf.classList.toggle('sel', !esGuia);
-  if(esGuia && !PA_GUIA.arrancada) paGuiaArrancar();
+  if(!form) return;
+  form.hidden = (modo !== 'form');
+  if(!form.hidden){
+    try{ form.scrollIntoView({block:'nearest'}); }catch(e){}
+  }
 }
 
+// La guía de siempre, completa y en orden: «Que el motor me pregunte dato por
+// dato», en el menú del «+».
 function paGuiaArrancar(){
-  PA_GUIA = { i:0, datos:{}, arrancada:true };
+  PA_GUIA = { i:0, datos:{}, arrancada:true, modo:'lineal' };
+  var caja = document.getElementById('pa-guia');
+  if(caja) caja.hidden = false;
   paGuiaRender();
+}
+
+// El tono no está en la guía del 10-09 (Yesid no lo pidió en ese orden), pero
+// su pastilla se cambia con la misma tarjeta de una sola pregunta.
+function paPasoTono(){
+  return { id:'tono', campo:'tono-v', tipo:'tono', pregunta:'¿Con qué tono le contestamos a la entidad?',
+    ayuda:'Conciliador busca que levanten la glosa sin pelear; firme es para la ratificación.' };
+}
+
+function paGuiaPaso(id){
+  if(id === 'tono') return paPasoTono();
+  var pasos = paGuiaPasos();
+  for(var k = 0; k < pasos.length; k++){ if(pasos[k].id === id) return pasos[k]; }
+  return null;
 }
 
 function paGuiaRender(){
   var hilo = document.getElementById('pa-guia-hilo');
   var caja = document.getElementById('pa-guia-paso');
   if(!hilo || !caja) return;
-  var pasos = paGuiaPasos();
-  if(PA_GUIA.i >= pasos.length){
-    hilo.innerHTML = paGuiaPintarHilo(PA_GUIA) + paGuiaPintarResumen(PA_GUIA.datos);
-    caja.innerHTML =
-      '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaLanzar()">Analizar con IA</button>' +
-      '<button type="button" class="pa-link" onclick="paGuiaAtras()">Corregir el último dato</button>';
-    hilo.scrollTop = hilo.scrollHeight;
-    return;
+  var foco;
+  if(PA_GUIA.modo === 'faltan' || PA_GUIA.modo === 'editar'){
+    var p = paGuiaPaso(PA_GUIA.paso);
+    if(!p) return;
+    var previo = '';
+    if(PA_GUIA.modo === 'faltan'){
+      previo = '<div class="pa-burbuja pa-bot">Antes de analizar '
+        + (PA_GUIA.cola.length > 1 ? 'me faltan <b>' + PA_GUIA.cola.length + ' datos</b>. Se los pido uno por uno.' : 'me falta <b>un dato</b>.')
+        + '</div>';
+    }
+    hilo.innerHTML = previo + '<div class="pa-burbuja pa-bot pa-actual">' + escHtml(p.pregunta)
+      + (p.ayuda ? '<span class="pa-ayuda">' + escHtml(p.ayuda) + '</span>' : '') + '</div>';
+    caja.innerHTML = paGuiaControl(p);
+    var pe = document.getElementById('pg-eps'), se = document.getElementById('eps-sel');
+    if(pe && se) pe.value = se.value;
+  } else {
+    var pasos = paGuiaPasos();
+    if(PA_GUIA.i >= pasos.length){
+      hilo.innerHTML = paGuiaPintarHilo(PA_GUIA) + paGuiaPintarResumen(PA_GUIA.datos);
+      caja.innerHTML =
+        '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaLanzar()">Analizar con IA</button>' +
+        '<button type="button" class="pa-link" onclick="paGuiaAtras()">Corregir el último dato</button>';
+      hilo.scrollTop = hilo.scrollHeight;
+      return;
+    }
+    hilo.innerHTML = paGuiaPintarHilo(PA_GUIA);
+    caja.innerHTML = paGuiaControl(pasos[PA_GUIA.i]);
   }
-  hilo.innerHTML = paGuiaPintarHilo(PA_GUIA);
-  caja.innerHTML = paGuiaControl(pasos[PA_GUIA.i]);
   hilo.scrollTop = hilo.scrollHeight;
-  var foco = caja.querySelector('input,textarea,select');
+  foco = caja.querySelector('input,textarea,select');
   if(foco && foco.type !== 'file') foco.focus();
 }
 
 function paGuiaControl(p){
-  var saltar = p.opcional
-    ? '<button type="button" class="pa-link" onclick="paGuiaResponder(null)">Seguir sin este dato</button>' : '';
-  var atras = PA_GUIA.i > 0
+  var lineal = (PA_GUIA.modo !== 'faltan' && PA_GUIA.modo !== 'editar');
+  var saltar = '';
+  if(p.opcional){
+    saltar = '<button type="button" class="pa-link" onclick="paGuiaResponder(null)">Seguir sin este dato</button>';
+  } else if(PA_GUIA.modo === 'faltan' && p.tipo === 'factura'){
+    // Sin factura se puede analizar, como desde el formulario; pero se dice
+    // lo que se pierde (15-09: es lo que enciende los soportes).
+    saltar = '<button type="button" class="pa-link" onclick="paGuiaSaltar()">Seguir sin la factura</button>';
+  }
+  var atras = (lineal && PA_GUIA.i > 0)
     ? '<button type="button" class="pa-link" onclick="paGuiaAtras()">Atrás</button>' : '';
-  var pie = '<div class="pa-pie">' + saltar + atras + '</div>';
+  var cerrar = lineal ? '' : '<button type="button" class="pa-link" onclick="paGuiaCerrar()">Cancelar</button>';
+  var pie = '<div class="pa-pie">' + saltar + atras + cerrar + '</div>';
+  function _val(id){ var e = document.getElementById(id); return e ? (e.value || '') : ''; }
+  function _attr(v){ return escHtml(String(v || '')).replace(/"/g, '&quot;'); }
   if(p.tipo === 'eps'){
     var sel = document.getElementById('eps-sel');
     var ops = sel ? sel.innerHTML : '<option value="">(no se pudieron cargar las entidades)</option>';
-    return '<select id="pg-eps" class="pa-input">' + ops + '</select>'
+    return '<select id="pg-eps" class="pa-input" aria-label="Entidad">' + ops + '</select>'
          + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-eps\').value)">Continuar</button>' + pie;
   }
   if(p.tipo === 'etapa'){
@@ -17940,26 +17858,36 @@ function paGuiaControl(p){
       + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'RESPUESTA\')">Segunda respuesta</button>'
       + '</div>' + pie;
   }
+  if(p.tipo === 'tono'){
+    return '<div class="pa-ops">'
+      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'conciliador\')">Conciliador</button>'
+      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'neutral\')">Neutral, solo técnico</button>'
+      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'firme\')">Firme</button>'
+      + '</div>' + pie;
+  }
   if(p.tipo === 'fechas'){
     return '<div class="pa-dos">'
-      + '<label class="pa-lbl-tiny">Radicación de la factura<input type="date" id="pg-rad" class="pa-input"/></label>'
-      + '<label class="pa-lbl-tiny">Recepción de la glosa<input type="date" id="pg-rec" class="pa-input"/></label>'
+      + '<label class="pa-lbl-tiny">Radicación de la factura<input type="date" id="pg-rad" class="pa-input" value="' + _attr(_val('f-rad')) + '"/></label>'
+      + '<label class="pa-lbl-tiny">Recepción de la glosa<input type="date" id="pg-rec" class="pa-input" value="' + _attr(_val('f-rec')) + '"/></label>'
       + '</div>'
       + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder({rad:document.getElementById(\'pg-rad\').value,rec:document.getElementById(\'pg-rec\').value})">Continuar</button>' + pie;
   }
   if(p.tipo === 'factura'){
+    // Si el texto trae un solo número de factura del HUS, se ofrece escrito:
+    // el gestor lo ve y lo confirma (cero suposiciones, 10-09).
+    var fac = _val('f-factura') || (lineal ? '' : (paFacturaDelTexto() || ''));
     return '<div class="pa-dos">'
-      + '<label class="pa-lbl-tiny">N.º de factura<input type="text" id="pg-fac" class="pa-input" placeholder="HUS0000541440"/></label>'
-      + '<label class="pa-lbl-tiny">N.º de radicado <span class="pa-opc">opcional</span><input type="text" id="pg-radic" class="pa-input"/></label>'
+      + '<label class="pa-lbl-tiny">N.º de factura<input type="text" id="pg-fac" class="pa-input" placeholder="HUS0000541440" value="' + _attr(fac) + '"/></label>'
+      + '<label class="pa-lbl-tiny">N.º de radicado <span class="pa-opc">opcional</span><input type="text" id="pg-radic" class="pa-input" value="' + _attr(_val('f-radicado')) + '"/></label>'
       + '</div>'
       + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder({factura:document.getElementById(\'pg-fac\').value,radicado:document.getElementById(\'pg-radic\').value})">Continuar</button>' + pie;
   }
   if(p.tipo === 'valor'){
-    return '<input type="number" id="pg-val" class="pa-input" min="0" placeholder="0"/>'
+    return '<input type="number" id="pg-val" class="pa-input" min="0" placeholder="0" aria-label="Valor aceptado" value="' + _attr(lineal ? '' : _val('f-valacp')) + '"/>'
       + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-val\').value)">Continuar</button>' + pie;
   }
   if(p.tipo === 'texto'){
-    return '<textarea id="pg-txt" class="pa-input" rows="7" placeholder="Pegue aquí el texto de la glosa…"></textarea>'
+    return '<textarea id="pg-txt" class="pa-input" rows="7" placeholder="Pegue aquí el texto de la glosa…" aria-label="Texto de la glosa"></textarea>'
       + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-txt\').value)">Continuar</button>' + pie;
   }
   // soportes: se reusa el input de archivos de siempre, sin moverlo de sitio.
@@ -17971,7 +17899,8 @@ function paGuiaControl(p){
 // Cada respuesta se escribe en el campo de siempre. Si el gestor la salta,
 // el campo se queda como estaba: nada se inventa.
 function paGuiaResponder(v){
-  var p = paGuiaPasos()[PA_GUIA.i];
+  var p = (PA_GUIA.modo === 'faltan' || PA_GUIA.modo === 'editar')
+    ? paGuiaPaso(PA_GUIA.paso) : paGuiaPasos()[PA_GUIA.i];
   if(!p) return;
   var d = PA_GUIA.datos, eco = null;
   function _set(id, val){ var e = document.getElementById(id); if(e) e.value = val; }
@@ -17981,6 +17910,7 @@ function paGuiaResponder(v){
       d.etapa = v; _set('etapa-v', v);
       eco = {INICIAL:'Respuesta inicial', RATIFICACION:'Ratificación', RESPUESTA:'Segunda respuesta'}[v] || escHtml(v);
     }
+    else if(p.tipo === 'tono'){ d.tono = v; _set('tono-v', v); eco = escHtml(v); }
     else if(p.tipo === 'fechas'){
       d.f_rad = v.rad || ''; d.f_rec = v.rec || '';
       _set('f-rad', d.f_rad); _set('f-rec', d.f_rec);
@@ -18013,12 +17943,39 @@ function paGuiaResponder(v){
     var caja = document.getElementById('pa-guia-paso');
     if(caja && !caja.querySelector('.pa-aviso')){
       caja.insertAdjacentHTML('afterbegin',
-        '<div class="pa-aviso pa-aviso-revisar">Ese dato hace falta para el análisis. Si no lo tiene, cámbiese al formulario y sígalo a mano.</div>');
+        '<div class="pa-aviso pa-aviso-revisar">Ese dato hace falta para el análisis. Si no lo tiene, ábralo en «Ver todos los campos» y sígalo a mano.</div>');
     }
+    return;
+  }
+  if(eco) paGuiaReflejar(p.tipo);
+  if(PA_GUIA.modo === 'faltan' || PA_GUIA.modo === 'editar'){
+    // Lo que ya se preguntó en esta glosa no se vuelve a preguntar, aunque
+    // la respuesta haya sido «seguir sin el dato» u «OTRA / SIN DEFINIR».
+    if(PA_GUIA.modo === 'faltan') PA_SALTADOS[p.id] = true;
+    paGuiaSiguiente();
     return;
   }
   PA_GUIA.i++;
   paGuiaRender();
+}
+
+// Lo que la guía escribió, que se note en el resto de la pantalla: el botón
+// de Etapa o Tono marcado, los conceptos de la factura y las pastillas.
+function paGuiaReflejar(tipo){
+  if(typeof document === 'undefined') return;
+  if(tipo === 'etapa' || tipo === 'tono'){
+    var v = (document.getElementById(tipo === 'etapa' ? 'etapa-v' : 'tono-v') || {}).value;
+    var grupo = document.querySelector('[aria-labelledby="lbl-' + tipo + '"]');
+    if(grupo) _marcarElegido(grupo, grupo.querySelector('.etapa-btn[data-v="' + v + '"]'));
+  }
+  if(tipo === 'eps'){
+    var sel = document.getElementById('eps-sel');
+    if(sel) sel.removeAttribute('data-reconocida');
+  }
+  if(tipo === 'factura' && typeof buscarConceptosFactura === 'function'){
+    try{ buscarConceptosFactura((document.getElementById('f-factura') || {}).value || ''); }catch(e){}
+  }
+  if(typeof paPintarPastillas === 'function') paPintarPastillas();
 }
 
 function paGuiaAtras(){
@@ -18027,7 +17984,57 @@ function paGuiaAtras(){
 }
 
 function paGuiaLanzar(){
+  paGuiaCerrar();
+  PA_SALTADOS = {};
   if(typeof analizar === 'function') analizar();
+}
+
+// ─── Lo que falta antes de analizar (19-10-2026) ─────────────────────────
+// Al tocar «enviar», el motor pregunta uno por uno SOLO lo que falta. Lo
+// demás ya está a la vista en las pastillas, cada una con su valor: la
+// entidad, la factura, las fechas, la etapa, el valor aceptado y el tono.
+var PA_SALTADOS = {};
+
+// Puro: recibe lo que hay y devuelve, en el orden de la guía, lo que falta.
+// Entidad: obligatoria. Factura: enciende los soportes (15-09). Fechas: sin
+// ellas no se revisa la extemporaneidad. Lo que el gestor ya saltó en esta
+// glosa no se vuelve a preguntar.
+function paQueFalta(d, saltados){
+  saltados = saltados || {};
+  var falta = [];
+  var eps = String(d.eps || '').trim().toUpperCase();
+  if((!eps || eps === 'OTRA / SIN DEFINIR' || eps === 'OTRA') && !saltados.eps) falta.push('eps');
+  if(!String(d.factura || '').trim() && !saltados.factura) falta.push('factura');
+  if((!d.f_rad || !d.f_rec) && !saltados.fechas) falta.push('fechas');
+  return falta;
+}
+
+function paGuiaSiguiente(){
+  if(PA_GUIA.modo === 'faltan' && PA_GUIA.cola.length){
+    PA_GUIA.cola.shift();
+    if(PA_GUIA.cola.length){
+      PA_GUIA.paso = PA_GUIA.cola[0];
+      paGuiaRender();
+      return;
+    }
+    paGuiaCerrar();
+    paEnviar();
+    return;
+  }
+  paGuiaCerrar();
+}
+
+function paGuiaSaltar(){
+  var p = PA_GUIA.paso;
+  if(p) PA_SALTADOS[p] = true;
+  PA_GUIA.datos['_eco_' + p] = null;
+  paGuiaSiguiente();
+}
+
+function paGuiaCerrar(){
+  var caja = document.getElementById('pa-guia');
+  if(caja) caja.hidden = true;
+  PA_GUIA = { i:0, datos:{}, arrancada:false };
 }
 
 // ─── CONTRATOS ────────────────────────────────────────────────────────────
@@ -18069,10 +18076,465 @@ async function loadContratos(){
   }catch(e){ avisarNoCargo('los contratos', e); }
 }
 
-// La guía arranca sola: la pantalla de Analizar abre en modo Guiado.
-document.addEventListener('DOMContentLoaded', function(){
-  try{ if(document.getElementById('pa-guia')) paGuiaArrancar(); }catch(e){}
+// ─── ANALIZAR AL ESTILO CLAUDE (19-10-2026) ──────────────────────────────
+// La caja, el «+», las pastillas, el saludo, lo que vence y quién redacta.
+// Pedido de Yesid el 19-10: «quitar todo ese ruido visual y se vuelva mas
+// intuitivo … que coloquen la glosa … si se requiere subir un soporte se
+// sube … y siempre tener el mejor modelo de IA».
+//
+// Nada de esto guarda datos aparte: todo se escribe en los campos de siempre
+// (#eps-sel, #f-factura, #f-rad…) y el análisis sale por `analizar()`.
+
+// Para meter un valor dentro de un onclick="…('…')" sin romper el atributo.
+function _paArg(v){ return escHtml(String(v || '')).replace(/['"\\]/g, ''); }
+
+function _paVal(id){ var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; }
+
+// «2026-04-02» → «02/04/2026», sin pasar por Date: new Date('2026-04-02') es
+// la medianoche de Londres, que en Colombia todavía es el 1.º de abril.
+function _paFecha(iso){
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  return m ? (m[3] + '/' + m[2] + '/' + m[1]) : String(iso || '');
+}
+
+// El botón de enviar (la flecha) y Ctrl+Enter.
+function paEnviar(){
+  var form = document.getElementById('pa-form-clasico');
+  // Con «Ver todos los campos» abierto el gestor ve y llena todo: la flecha
+  // analiza de una, como el formulario de siempre.
+  if(form && !form.hidden) return analizar();
+  // Sin texto, el mismo aviso de siempre (mínimo 15 caracteres).
+  if(_paVal('f-glosa').length < 15) return analizar();
+  var datos = {
+    eps: _paVal('eps-sel'), factura: _paVal('f-factura'),
+    f_rad: _paVal('f-rad'), f_rec: _paVal('f-rec'), texto: _paVal('f-glosa')
+  };
+  var falta = paQueFalta(datos, PA_SALTADOS);
+  if(falta.length){
+    PA_GUIA = { i:0, datos:{}, arrancada:true, modo:'faltan', cola:falta.slice(), paso:falta[0] };
+    var caja = document.getElementById('pa-guia');
+    if(caja){ caja.hidden = false; }
+    paGuiaRender();
+    try{ caja.scrollIntoView({block:'nearest', behavior:'smooth'}); }catch(e){}
+    return;
+  }
+  // Lo que no cuadra (fechas al revés, un concepto de tres palabras) se dice
+  // una vez antes de analizar. La guía nunca declara la glosa extemporánea:
+  // eso lo cuenta el motor, que tiene los festivos.
+  var revisar = paGuiaAvisos(datos).filter(function(a){ return a.t === 'revisar'; });
+  if(revisar.length && !PA_SALTADOS._avisos){
+    paMostrarAvisos(revisar);
+    return;
+  }
+  paGuiaLanzar();
+}
+
+function paMostrarAvisos(avisos){
+  var caja = document.getElementById('pa-guia');
+  var hilo = document.getElementById('pa-guia-hilo');
+  var paso = document.getElementById('pa-guia-paso');
+  if(!caja || !hilo || !paso) return;
+  PA_GUIA = { i:0, datos:{}, arrancada:true, modo:'avisos' };
+  var h = '<div class="pa-burbuja pa-bot pa-actual">Antes de analizar, revise esto:</div>';
+  avisos.forEach(function(a){ h += '<div class="pa-aviso pa-aviso-' + a.t + '">' + escHtml(a.txt) + '</div>'; });
+  hilo.innerHTML = h;
+  var fechas = avisos.some(function(a){ return /fecha/i.test(a.txt); });
+  paso.innerHTML =
+    '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="PA_SALTADOS._avisos = true; paEnviar();">Está bien así: analizar</button>' +
+    '<div class="pa-pie">' +
+      (fechas ? '<button type="button" class="pa-link" onclick="paEditar(\'fechas\')">Corregir las fechas</button>' : '') +
+      '<button type="button" class="pa-link" onclick="paGuiaCerrar(); document.getElementById(\'f-glosa\').focus();">Corregir el texto</button>' +
+    '</div>';
+  caja.hidden = false;
+}
+
+// Una pastilla abre la misma tarjeta de una sola pregunta que usa la guía.
+function paEditar(id){
+  if(!paGuiaPaso(id)) return;
+  PA_GUIA = { i:0, datos:{}, arrancada:true, modo:'editar', cola:[], paso:id };
+  var caja = document.getElementById('pa-guia');
+  if(caja) caja.hidden = false;
+  paGuiaRender();
+  try{ caja.scrollIntoView({block:'nearest', behavior:'smooth'}); }catch(e){}
+}
+
+function paTeclaEnLaCaja(ev){
+  if((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter'){
+    ev.preventDefault();
+    paEnviar();
+  }
+}
+
+// ─── Los menús del «+» y de «Automático» ────────────────────────────────
+function paMenuCerrar(){
+  ['pa-menu-mas', 'pa-menu-modelo'].forEach(function(id){
+    var m = document.getElementById(id);
+    if(m) m.hidden = true;
+  });
+  ['pa-mas', 'pa-modelo'].forEach(function(id){
+    var b = document.getElementById(id);
+    if(b) b.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function paMenu(id, boton){
+  var m = document.getElementById(id);
+  if(!m) return;
+  var abrir = m.hidden;
+  paMenuCerrar();
+  if(!abrir) return;
+  m.hidden = false;
+  if(boton) boton.setAttribute('aria-expanded', 'true');
+  if(id === 'pa-menu-modelo') paModeloEstado();
+  var primero = m.querySelector('button');
+  if(primero) primero.focus();
+}
+
+document.addEventListener('click', function(ev){
+  var t = ev.target;
+  if(!t || !t.closest) return;
+  if(t.closest('.pa-menu') || t.closest('#pa-mas') || t.closest('#pa-modelo')) return;
+  paMenuCerrar();
 });
+document.addEventListener('keydown', function(ev){
+  if(ev.key === 'Escape'){
+    var abierto = document.querySelector('.pa-menu:not([hidden])');
+    if(abierto){
+      paMenuCerrar();
+      var ta = document.getElementById('f-glosa');
+      if(ta) ta.focus();
+    }
+  }
+});
+
+// «Buscar un CUPS» y demás: abre «Ver todos los campos» en el campo pedido.
+function paAbrirCampo(id){
+  paCambiarModo('form');
+  setTimeout(function(){
+    var e = document.getElementById(id);
+    if(!e) return;
+    try{ e.scrollIntoView({block:'center', behavior:'smooth'}); }catch(_){}
+    e.focus();
+  }, 60);
+}
+
+// ─── La factura escrita en la glosa ─────────────────────────────────────
+// Solo si el texto trae UN solo número de factura del HUS. Se ofrece, no se
+// escribe solo: el gestor la confirma con un clic (cero suposiciones, 10-09).
+// Si trae dos, no se escoge ninguna (el servidor tampoco: analizar.py, solo
+// usa la que el servidor de radicación reconoce y si es una sola).
+function paFacturaDelTexto(texto){
+  if(texto === undefined) texto = _paVal('f-glosa');
+  var re = /\bHUS[\s-]?(\d{4,12})\b/gi, m, vistas = {}, primera = '';
+  while((m = re.exec(String(texto || ''))) !== null){
+    var clave = String(Number(m[1]));
+    if(!vistas[clave]){
+      vistas[clave] = true;
+      if(!primera) primera = 'HUS' + m[1];
+    }
+  }
+  return Object.keys(vistas).length === 1 ? primera : '';
+}
+
+function paUsarFactura(f){
+  var e = document.getElementById('f-factura');
+  if(!e) return;
+  e.value = f;
+  try{ buscarConceptosFactura(f); }catch(_){}
+  paPintarPastillas();
+}
+
+// ─── Los soportes que el servidor de radicación tiene de la factura ─────
+// Se pregunta una sola vez por factura: cada consulta queda en el registro
+// de acceso a datos del paciente (LISTAR_SOPORTES_FACTURA).
+var PA_SOPORTES = {};
+var _paSoportesTimer = null;
+var PA_TIPOS_SOPORTE = {
+  'FEV':'factura electrónica', 'HEV':'historia clínica', 'CRC':'comprobante de recibido',
+  'RIPS':'RIPS', 'OPF':'otros procedimientos', 'PDE':'PDE', 'PDX':'PDX', 'FURIPS':'FURIPS',
+  'RESULTADOSMSPS':'validador MSPS', 'AD':'XML de la factura'
+};
+
+function _paClaveFactura(f){ return String(f || '').toUpperCase().replace(/[\s-]/g, ''); }
+
+function paSoportesDelServidor(f){
+  var k = _paClaveFactura(f);
+  if(!k || k.length < 5 || PA_SOPORTES[k]) return;
+  if(_paSoportesTimer) clearTimeout(_paSoportesTimer);
+  _paSoportesTimer = setTimeout(async function(){
+    if(_paClaveFactura(_paVal('f-factura')) !== k || PA_SOPORTES[k]) return;
+    PA_SOPORTES[k] = { estado:'buscando' };
+    paPintarPastillas();
+    try{
+      var r = await fetch('/soportes-auto/factura/' + encodeURIComponent(_paVal('f-factura')), {headers: authH()});
+      if(!r.ok) throw new Error('respuesta ' + r.status);
+      var d = await r.json();
+      PA_SOPORTES[k] = { estado:'listo', total: d.total || 0, tipos: d.tipos_detectados || [], construyendo: !!d.construyendo };
+    }catch(e){
+      // Se puede volver a intentar: no se deja guardado el error.
+      PA_SOPORTES[k] = { estado:'error' };
+      setTimeout(function(){ if(PA_SOPORTES[k] && PA_SOPORTES[k].estado === 'error') delete PA_SOPORTES[k]; }, 60000);
+    }
+    paPintarPastillas();
+  }, 700);
+}
+
+// ─── Las pastillas ──────────────────────────────────────────────────────
+function _paPastilla(onclick, contenido, clase, titulo){
+  return '<button type="button" class="pa-pastilla' + (clase ? ' ' + clase : '') + '" onclick="' + onclick + '"'
+    + (titulo ? ' title="' + escHtml(titulo) + '"' : '') + '>' + contenido + '</button>';
+}
+
+// Puro: con lo que hay en los campos, el HTML de las pastillas. Separado para
+// poderlo probar sin navegador.
+function paPastillasHTML(d){
+  var h = [];
+  var ic = {
+    factura:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
+    carpeta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+    fecha:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+    clip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>'
+  };
+  // La factura: la que está escrita, la que se leyó en el texto o ninguna.
+  if(d.factura){
+    h.push(_paPastilla("paEditar('factura')", ic.factura + '<span>Factura <b>' + escHtml(d.factura) + '</b></span>', 'pa-bien', 'Cambiar la factura'));
+    var s = d.soportes || {};
+    var fac = _paArg(d.factura);
+    if(s.estado === 'buscando'){
+      h.push(_paPastilla('', ic.carpeta + '<span>Buscando sus soportes en el servidor…</span>', '', ''));
+    } else if(s.estado === 'error'){
+      h.push(_paPastilla("paSoportesDelServidor('" + fac + "')", ic.carpeta + '<span>No se pudo mirar el servidor de radicación</span>', 'pa-falta', 'Volver a intentar'));
+    } else if(s.estado === 'listo' && s.total > 0){
+      var tipos = (s.tipos || []).map(function(t){ return PA_TIPOS_SOPORTE[t] || t; }).slice(0, 4).join(', ');
+      h.push(_paPastilla("_verSoportesDetalle('" + fac + "')", ic.carpeta + '<span><b>' + s.total + '</b> soporte' + (s.total === 1 ? '' : 's') + ' en el servidor' + (tipos ? ' <i>(' + escHtml(tipos) + ')</i>' : '') + '</span>', 'pa-bien', 'El motor los lee solos al analizar. Clic para ver cuáles son.'));
+    } else if(s.estado === 'listo'){
+      h.push(_paPastilla("paMenu('pa-menu-mas', document.getElementById('pa-mas'))", ic.carpeta + '<span>' + (s.construyendo ? 'El índice del servidor se está armando: todavía no se sabe' : 'El servidor no tiene soportes de esta factura') + ' <i>· súbalos con «+»</i></span>', 'pa-falta', ''));
+    }
+  } else if(d.factura_sugerida){
+    var sug = _paArg(d.factura_sugerida);
+    h.push(_paPastilla("paUsarFactura('" + sug + "')", ic.factura + '<span>¿Es la factura <b>' + sug + '</b>? <i>Clic para usarla</i></span>', 'pa-falta', 'Es el número de factura que trae el texto'));
+  } else if(d.texto){
+    h.push(_paPastilla("paEditar('factura')", ic.factura + '<span>Sin factura <i>· sin ella el motor no mira el servidor de radicación</i></span>', 'pa-falta', ''));
+  }
+  // Las dos fechas.
+  if(d.f_rad && d.f_rec){
+    h.push(_paPastilla("paEditar('fechas')", ic.fecha + '<span>Radicada <b>' + _paFecha(d.f_rad) + '</b> · recibida <b>' + _paFecha(d.f_rec) + '</b></span>', '', 'Cambiar las fechas'));
+  } else {
+    h.push(_paPastilla("paEditar('fechas')", ic.fecha + '<span>' + (d.f_rad || d.f_rec ? 'Falta una fecha' : 'Faltan las fechas') + ' <i>· deciden si llegó a tiempo</i></span>', 'pa-falta', ''));
+  }
+  // Etapa, valor aceptado y tono: siempre a la vista, con lo que va a salir.
+  var etapas = {INICIAL:'Inicial', RATIFICACION:'Ratificación', RESPUESTA:'Segunda respuesta'};
+  h.push(_paPastilla("paEditar('etapa')", '<span>Etapa: <b>' + escHtml(etapas[d.etapa] || d.etapa || 'Inicial') + '</b></span>', '', 'Cambiar la etapa'));
+  var valor = Number(d.valor || 0);
+  h.push(_paPastilla("paEditar('valor')", '<span>Acepta: <b>' + fmtCOP(valor) + '</b>' + (valor > 0 ? '' : ' <i>· se defiende todo</i>') + '</span>', '', 'Cambiar el valor aceptado'));
+  var tonos = {conciliador:'Conciliador', neutral:'Neutral', firme:'Firme'};
+  h.push(_paPastilla("paEditar('tono')", '<span>Tono: <b>' + escHtml(tonos[d.tono] || d.tono || 'Conciliador') + '</b></span>', '', 'Cambiar el tono'));
+  // Los PDF que subió el gestor, cada uno con su ×.
+  (d.pdfs || []).forEach(function(nombre, i){
+    h.push('<span class="pa-pastilla pa-bien">' + ic.clip + '<span>' + escHtml(nombre) + '</span>'
+      + '<button type="button" class="pa-pastilla-x" onclick="paQuitarPdf(' + i + ')" aria-label="Quitar ' + _paArg(nombre) + '">×</button></span>');
+  });
+  return h.join('');
+}
+
+function paPintarPastillas(){
+  var cont = document.getElementById('pa-pastillas');
+  if(!cont) return;
+  var sel = document.getElementById('eps-sel');
+  var eps = _paVal('eps-sel'), texto = _paVal('f-glosa'), fac = _paVal('f-factura');
+  var input = document.getElementById('f-pdf');
+  var pdfs = [];
+  if(input && input.files){ for(var i = 0; i < input.files.length; i++) pdfs.push(input.files[i].name); }
+  // La entidad, dentro de la caja.
+  var chip = document.getElementById('pa-chip-eps'), chipTxt = document.getElementById('pa-chip-eps-txt');
+  var sinEps = !eps || /^OTRA/i.test(eps);
+  if(chipTxt) chipTxt.textContent = sinEps ? 'Entidad' : eps;
+  if(chip){
+    chip.classList.toggle('pa-falta', sinEps && texto.length >= 15);
+    var reconocida = sel && sel.getAttribute('data-reconocida') === eps;
+    chip.title = sinEps ? 'Escoja la entidad que glosa' : (reconocida ? eps + ' — reconocida en el texto. Clic para cambiarla.' : eps + ' — clic para cambiarla');
+  }
+  // Pantalla de inicio limpia: sin texto ni factura no hay pastillas.
+  if(!texto && !fac && !pdfs.length){ cont.innerHTML = ''; return; }
+  if(fac) paSoportesDelServidor(fac);
+  cont.innerHTML = paPastillasHTML({
+    texto: texto, factura: fac, factura_sugerida: fac ? '' : paFacturaDelTexto(texto),
+    soportes: PA_SOPORTES[_paClaveFactura(fac)] || {},
+    f_rad: _paVal('f-rad'), f_rec: _paVal('f-rec'), etapa: _paVal('etapa-v'),
+    valor: _paVal('f-valacp'), tono: _paVal('tono-v'), pdfs: pdfs
+  });
+  // Lo que pasa hoy cuando se sube un PDF (analizar.py, _extraer_soportes_del_servidor):
+  // la IA lee lo subido EN LUGAR de lo del servidor, no además. Se dice.
+  var s = PA_SOPORTES[_paClaveFactura(fac)];
+  if(pdfs.length && s && s.estado === 'listo' && s.total > 0){
+    cont.insertAdjacentHTML('beforeend', '<div class="pa-aviso pa-aviso-falta" style="flex-basis:100%">Con PDF subidos, la IA lee esos <b>en lugar</b> de los ' + s.total + ' del servidor. Si solo quería sumar uno, súbalo junto con los demás que necesite.</div>');
+  }
+}
+
+function paQuitarPdf(i){
+  var input = document.getElementById('f-pdf');
+  if(!input || !input.files) return;
+  try{
+    var dt = new DataTransfer();
+    for(var k = 0; k < input.files.length; k++){ if(k !== i) dt.items.add(input.files[k]); }
+    input.files = dt.files;
+  }catch(e){
+    // Navegador sin DataTransfer: se quitan todos.
+    limpiarSoportesPDF();
+  }
+  if(typeof validarPDFs === 'function') validarPDFs(input);
+  paPintarPastillas();
+}
+
+// ─── El saludo, lo que vence y quién redacta ────────────────────────────
+function paSaludo(){
+  var el = document.getElementById('pa-saludo-texto');
+  if(!el) return;
+  var nombre = (typeof USER_NAME !== 'undefined' && USER_NAME) || window._user_nombre || '';
+  var primero = String(nombre).trim().split(/\s+/)[0] || '';
+  if(primero) primero = primero.charAt(0).toUpperCase() + primero.slice(1).toLowerCase();
+  var hora = new Date().getHours();
+  var saludo = hora < 12 ? 'Buen día' : (hora < 19 ? 'Buenas tardes' : 'Buenas noches');
+  el.textContent = primero ? (saludo + ', ' + primero) : saludo;
+}
+
+// Puro. Lo que vence, en una línea. 31-08-2026: si no se pudo preguntar, se
+// dice que no se pudo — nunca un cero tranquilizador (una glosa sin contestar
+// a tiempo se da por aceptada, art. 57 de la Ley 1438 de 2011).
+function paVencimientosHTML(d){
+  if(d === null || d === undefined){
+    return { clase:'pa-vence-ambar', html:'⚠ No se pudo revisar si hay glosas por vencer · <button type="button" onclick="paVencimientos()">Volver a intentar</button>' };
+  }
+  var c = d.conteos || {};
+  var u = d.umbrales || {};
+  var vencidas = c.VENCIDA || 0, criticas = c.CRITICA || 0, pronto = (c.ALTA || 0) + (c.PREVENTIVO || 0);
+  var ver = ' · <button type="button" onclick="paVerVencimientos()">Ver</button>';
+  function n(k, uno, varios){ return '<b>' + k + '</b> ' + (k === 1 ? uno : varios); }
+  if(vencidas > 0){
+    return { clase:'pa-vence-rojo', html:'🔴 ' + n(vencidas, 'glosa con el plazo ya vencido', 'glosas con el plazo ya vencido')
+      + (criticas > 0 ? ' · ' + n(criticas, 'vence', 'vencen') + ' en ' + (u.critica || 2) + ' días o menos' : '') + ver };
+  }
+  if(criticas > 0){
+    return { clase:'pa-vence-rojo', html:'⏰ ' + n(criticas, 'glosa vence', 'glosas vencen') + ' en ' + (u.critica || 2) + ' días o menos' + ver };
+  }
+  if(pronto > 0){
+    return { clase:'pa-vence-ambar', html:'⏰ ' + n(pronto, 'glosa vence', 'glosas vencen') + ' en los próximos ' + (u.preventivo || 10) + ' días' + ver };
+  }
+  return { clase:'pa-vence-bien', html:'✓ Ninguna glosa por vencer' };
+}
+
+async function paVencimientos(){
+  var caja = document.getElementById('pa-vence');
+  if(!caja) return;
+  var datos = null;
+  try{
+    var r = await fetch('/alertas/vencimientos', {headers: authH()});
+    // Quien no puede ver el tablero de vencimientos (lector) no ve la línea.
+    if(r.status === 401 || r.status === 403){ caja.hidden = true; return; }
+    if(r.ok) datos = await r.json();
+  }catch(e){ datos = null; }
+  var v = paVencimientosHTML(datos);
+  caja.className = 'pa-vence ' + v.clase;
+  caja.innerHTML = v.html;
+  caja.hidden = false;
+}
+
+function paVerVencimientos(){
+  var b = document.getElementById('sn-vencimientos');
+  if(b) sidebarTab(b, 'vencimientos'); else tab(null, 'vencimientos');
+}
+
+// «Automático»: el motor usa el mejor modelo que esté funcionando y pasa
+// solo al respaldo. El gestor ve si la IA está lista; el nombre del
+// proveedor y del modelo solo lo ve el administrador (decisión del 06-10).
+var _paModeloVisto = 0;
+async function paModeloEstado(){
+  var punto = document.getElementById('pa-modelo-punto');
+  var cuerpo = document.getElementById('pa-modelo-cuerpo');
+  if(!punto || !cuerpo) return;
+  if(Date.now() - _paModeloVisto < 60000 && cuerpo.getAttribute('data-listo') === '1') return;
+  var d = null;
+  try{
+    var r = await fetch('/sistema/ia-modelos', {headers: authH()});
+    if(r.ok) d = await r.json();
+  }catch(e){ d = null; }
+  _paModeloVisto = Date.now();
+  cuerpo.setAttribute('data-listo', d ? '1' : '0');
+  cuerpo.innerHTML = paModeloHTML(d);
+  punto.className = 'pa-punto ' + (!d ? '' : ({LISTA:'lista', CON_PROBLEMAS:'problema', SIN_IA:'sin-ia'}[d.estado] || ''));
+  var boton = document.getElementById('pa-modelo');
+  if(boton) boton.title = d ? ('Quién redacta la respuesta — ' + (d.mensaje || '')) : 'No se pudo consultar el estado de la IA';
+}
+
+// Puro: el contenido del menú de «Automático».
+function paModeloHTML(d){
+  if(!d){
+    return '<div class="pa-modelo-fila"><b>Automático</b><span>No se pudo consultar el estado de la inteligencia artificial. El análisis igual usa el mejor modelo que responda.</span></div>';
+  }
+  var h = '<div class="pa-modelo-fila"><b>Automático</b> <em>RECOMENDADO</em><span>' + escHtml(d.mensaje || '') + '</span></div>';
+  var det = d.detalle;
+  if(!det) return h;
+  h += '<div class="pa-modelo-fila"><b>Lo que ve el administrador</b>';
+  if(det.escribe_hoy){
+    h += '<span>Hoy redacta <b>' + escHtml(det.escribe_hoy.nombre) + '</b> (' + escHtml(det.proveedor || '') + ').</span>';
+  }
+  h += '<table class="pa-modelo-tabla"><tbody>';
+  (det.cadena || []).forEach(function(m){
+    var estado = m.disponible === true ? 'disponible' : (m.disponible === false ? 'no disponible' : 'sin comprobar');
+    h += '<tr><td>' + escHtml(m.nombre) + '</td><td>' + (m.rol === 'principal' ? 'principal' : 'respaldo') + '</td><td>'
+      + estado + (m.motivo ? ' — ' + escHtml(m.motivo) : '') + '</td></tr>';
+  });
+  (det.descartados || []).forEach(function(m){
+    h += '<tr><td>' + escHtml(m.id) + '</td><td>descartado</td><td>' + escHtml(m.motivo || '') + '</td></tr>';
+  });
+  (det.de_pago || []).forEach(function(m){
+    h += '<tr><td>' + escHtml(m.nombre) + '</td><td>de pago</td><td>' + escHtml(m.estado || '') + '</td></tr>';
+  });
+  h += '</tbody></table>';
+  var verif = {EN_VIVO:'Comprobado contra la lista del proveedor', SIN_VERIFICAR:'Sin comprobar todavía contra la lista del proveedor', FALLO:'No se pudo comprobar contra la lista del proveedor'}[det.verificacion] || '';
+  if(verif) h += '<span>' + verif + (det.verificado_en ? ' (' + escHtml(String(det.verificado_en).replace('T', ' ').slice(0, 16)) + ')' : '') + '.</span>';
+  if(det.aviso) h += '<span>' + escHtml(det.aviso) + '</span>';
+  h += '</div>';
+  return h;
+}
+
+// Todo lo de arriba, al entrar.
+function paPrepararInicio(){
+  paSaludo();
+  paVencimientos();
+  paModeloEstado();
+  paPintarPastillas();
+}
+
+// Cuando aparece algo en el resultado (la espera, el dictamen, el lote), se
+// esconde el saludo y la pantalla baja hasta allá, como en una conversación.
+// Al volver a quedar vacío (Nueva glosa), vuelve el saludo.
+function paVigilarResultado(){
+  var area = document.getElementById('result-area');
+  var panel = document.getElementById('p-analizar');
+  if(!area || !panel || typeof MutationObserver === 'undefined') return;
+  var habia = false;
+  function revisar(){
+    var hay = false;
+    for(var k = 0; k < area.children.length; k++){
+      var c = area.children[k];
+      if(c.id === 'pa-pipeline' && c.style.display === 'none') continue;
+      hay = true; break;
+    }
+    panel.classList.toggle('pa-con-resultado', hay);
+    if(hay && !habia){
+      try{ area.scrollIntoView({block:'start'}); }catch(e){}
+    }
+    habia = hay;
+  }
+  new MutationObserver(revisar).observe(area, {childList:true});
+  revisar();
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+  try{ paPintarPastillas(); paVigilarResultado(); }catch(e){}
+});
+
 
 // ─── CONTRATOS · Metadatos enriquecidos (editor admin) ───────────────────
 // Llena las 12 columnas del PR #106 que consume el inyector
@@ -18989,6 +19451,9 @@ async function chequearEstadoAnthropic(){
   try{
     var rol = (window.USER_ROL || '').toUpperCase();
     if(['SUPER_ADMIN'].indexOf(rol) === -1) return;
+    // 19-10-2026: Analizar ya no tiene este recuadro (el estado de la IA está
+    // en «Automático»). Sin recuadro no se le pregunta nada al servidor.
+    if(!document.getElementById('anthropic-billing-banner')) return;
     var r = await fetch('/admin/diagnostico', {headers: authH()});
     if(!r.ok) return;
     var data = await r.json();
@@ -20927,24 +21392,14 @@ function nuevaGlosa(){
   document.getElementById('f-valacp').value='0';
   document.getElementById('f-factura').value='';
   document.getElementById('f-radicado').value='';
-  // 12-features-premium: en vez del empty state viejo, recargar el rico.
-  // El landing-empty-state queda como fallback dentro de #landing-hero, pero
-  // intentamos primero cargar el dashboard del dia.
+  // 19-10-2026: los PDF de la glosa anterior son de otra factura (y de otro
+  // paciente). Antes se quedaban adjuntos y viajaban con la siguiente.
+  var fp = document.getElementById('f-pdf');
+  if(fp){ try{ fp.value = ''; }catch(e){} if(typeof validarPDFs === 'function') validarPDFs(fp); }
+  try{ buscarConceptosFactura(''); }catch(e){}
+  // El resultado queda vacío y vuelve el saludo (paVigilarResultado).
   const area = document.getElementById('result-area');
-  if(area){
-    // Restaurar la estructura original (con landing-hero + pa-empty-rich)
-    // para que paCargarEmptyStateRico encuentre los containers.
-    area.innerHTML =
-      '<div id="pa-empty-rich" class="pre-empty-rich" style="display:none"></div>'+
-      '<div class="empty-state" id="landing-empty-state" style="margin:1rem auto">'+
-        '<div class="empty-state-icon">⚖️</div>'+
-        '<h3>IA GLOSAS SINAC SC</h3>'+
-        '<p>Complete los datos y presione <b>Analizar</b></p>'+
-      '</div>';
-    if(typeof paCargarEmptyStateRico === 'function'){
-      paCargarEmptyStateRico();
-    }
-  }
+  if(area) area.innerHTML = '';
   lastResult=null;
   window._glosa_id_actual = null;
   if(typeof _draftClear === 'function') _draftClear('nueva');
@@ -20952,6 +21407,14 @@ function nuevaGlosa(){
   if(typeof _paLastPreviewText !== 'undefined') _paLastPreviewText = '';
   const prev = document.getElementById('pa-preview-vivo');
   if(prev) prev.classList.remove('active');
+  PA_SALTADOS = {};
+  if(typeof paGuiaCerrar === 'function') paGuiaCerrar();
+  if(typeof paPintarPastillas === 'function') paPintarPastillas();
+  if(typeof paVencimientos === 'function') paVencimientos();
+  var panel = document.getElementById('p-analizar');
+  if(panel) panel.scrollTop = 0;
+  var ta = document.getElementById('f-glosa');
+  if(ta) ta.focus();
 }
 
 // ─── IA STATUS: 3 proveedores + roles + health-check ─────────────
@@ -22037,9 +22500,12 @@ function _draftCheckRestore(){
       '<button class="btn btn-sm" onclick="_draftRestoreClick()" style="background:var(--c-teal2);color:#fff;border:0">Restaurar</button>'+
       '<button class="btn btn-sm btn-ghost" onclick="_draftDismissClick()">Descartar</button>'+
     '</div>';
-    var existente = area.querySelector('.empty-state');
-    if(existente){
-      existente.insertAdjacentHTML('beforebegin', html);
+    // 19-10-2026: el aviso va encima de la caja, donde se restaura. En el
+    // resultado escondía el saludo y bajaba la pantalla como si hubiera un
+    // dictamen.
+    var caja = document.getElementById('pa-caja');
+    if(caja){
+      caja.insertAdjacentHTML('beforebegin', html);
     } else {
       area.insertAdjacentHTML('afterbegin', html);
     }
@@ -22051,6 +22517,8 @@ function _draftRestoreClick(){
     _draftRestore(snap);
     var b = document.getElementById('draft-restore-banner');
     if(b) b.remove();
+    if(typeof paPintarPastillas === 'function') paPintarPastillas();
+    if(typeof paPreviewLiveDebounced === 'function') paPreviewLiveDebounced();
     toast('Restaurado','Borrador recuperado','success');
   }catch(_){}
 }
@@ -31425,16 +31893,11 @@ function paPreviewLiveDebounced(){
 // borraba (la zona se reescribe entera): desde la segunda glosa de la sesión
 // ya no salía, ni en la espera. Se guarda el recuadro al cargar la página y se
 // vuelve a poner arriba cuando hace falta.
-var _paPreviewNodo = null;
+// 19-10-2026: ahora vive debajo de la caja, fuera del resultado, y ya no se
+// pierde; la función queda para quien la llama.
 function _paPreviewPanel(){
-  var p = document.getElementById('pa-preview-vivo');
-  if(p){ _paPreviewNodo = p; return p; }
-  var area = document.getElementById('result-area');
-  if(!_paPreviewNodo || !area) return null;
-  area.insertBefore(_paPreviewNodo, area.firstChild);
-  return _paPreviewNodo;
+  return document.getElementById('pa-preview-vivo');
 }
-document.addEventListener('DOMContentLoaded', function(){ try{ _paPreviewPanel(); }catch(e){} });
 
 async function paPreviewLive(){
   const ta = document.getElementById('f-glosa');
@@ -31478,21 +31941,13 @@ function paFmtCOP(v){
 function paRenderPreview(d){
   const detec = document.getElementById('pa-prev-detec');
   const filas = [];
-  filas.push(paPrevRow('Codigo de glosa', d.codigo || '', !d.codigo));
+  // 19-10-2026: la entidad ya no va aquí; está en la pastilla de la caja.
+  filas.push(paPrevRow('Código de glosa', d.codigo || '', !d.codigo));
   if(d.concepto){
     filas.push(paPrevRow('Concepto', (d.concepto.length > 80 ? d.concepto.slice(0,80)+'…' : d.concepto), false));
   }
   filas.push(paPrevRow('Valor objetado', paFmtCOP(d.valor_objetado), !d.valor_objetado));
   if(d.valor_facturado > 0) filas.push(paPrevRow('Valor facturado', paFmtCOP(d.valor_facturado), false));
-  // Fix EPS: si el usuario ya eligio en el dropdown, mostralo. Si no, lo detectado del texto.
-  let epsParaPreview = d.eps_detectada || '';
-  if(!epsParaPreview){
-    const epsSel = document.getElementById('eps-sel');
-    if(epsSel && epsSel.value && epsSel.value !== 'OTRA / SIN DEFINIR'){
-      epsParaPreview = epsSel.value + ' (seleccionada)';
-    }
-  }
-  filas.push(paPrevRow('EPS', epsParaPreview || '(elija en la lista)', !epsParaPreview));
   if(d.cups) filas.push(paPrevRow('CUPS', d.cups, false));
   if(d.descripcion_servicio) filas.push(paPrevRow('Servicio', d.descripcion_servicio.slice(0,70), false));
   detec.innerHTML = filas.join('');
@@ -31514,9 +31969,9 @@ function paRenderPreview(d){
   const patronCard = document.getElementById('pa-prev-patron-card');
   if(d.patron_auto){
     const desc = {
-      'RATIFICACION': 'Glosa ratificada por la EPS. Plantilla deterministica (0 tokens) puede aplicar.',
-      'EXTEMPORANEA': 'Glosa fuera del termino. Plantilla deterministica (0 tokens) puede aplicar.',
-      'ACEPTADA': 'Glosa ya conciliada. Verifique que sea correcto antes de analizar.'
+      'RATIFICACION': 'La entidad ratifica la glosa: el motor tiene un texto fijo para esto.',
+      'EXTEMPORANEA': 'La glosa parece fuera de término: el motor tiene un texto fijo para esto.',
+      'ACEPTADA': 'La glosa parece ya conciliada. Revíselo antes de analizar.'
     }[d.patron_auto] || '';
     document.getElementById('pa-prev-patron').innerHTML =
       '<div style="display:flex;align-items:center;gap:.65rem;padding:.3rem 0;">'+
@@ -31532,7 +31987,7 @@ function paRenderPreview(d){
 function paPrevRow(label, value, empty){
   const cls = empty ? 'value empty' : 'value';
   const v = empty ? '(no detectado)' : value;
-  return '<div class="pa-prev-row"><span class="label">'+escHtml(label)+'</span><span class="'+cls+'">'+escHtml(v)+'</span></div>';
+  return '<div class="pa-prev-row'+(empty ? ' pa-sin-dato' : '')+'"><span class="label">'+escHtml(label)+'</span><span class="'+cls+'">'+escHtml(v)+'</span></div>';
 }
 
 // ─── PEGAR CORREO DE EPS ─────────────────────────────────────────
@@ -31633,21 +32088,34 @@ function paToggleVoz(){
   _paRecognition.start();
   _paRecording = true;
   if(btn) btn.classList.add('recording');
-  toast('Grabando', 'Dictá la glosa. Click Voz de nuevo para parar.', 'info');
+  toast('Grabando', 'Dicte la glosa. Toque el micrófono otra vez para parar.', 'info');
 }
 
 // ─── LIMPIAR FORMULARIO ──────────────────────────────────────────
 function paLimpiarFormulario(){
-  if(!confirm('Limpiar todos los campos del formulario?')) return;
+  if(!confirm('¿Empezar de nuevo? Se borran el texto, la factura, las fechas y los PDF adjuntos.')) return;
   const ids = ['f-glosa','f-factura','f-radicado','cups-buscador-input'];
   ids.forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
   const v = document.getElementById('f-valacp'); if(v) v.value = '0';
   const fR = document.getElementById('f-rad'); if(fR) fR.value = '';
   const fX = document.getElementById('f-rec'); if(fX) fX.value = '';
-  const epsSel = document.getElementById('eps-sel'); if(epsSel && epsSel.options.length > 0) epsSel.value = epsSel.options[0].value;
+  const epsSel = document.getElementById('eps-sel'); if(epsSel && epsSel.options.length > 0){ epsSel.value = epsSel.options[0].value; epsSel.removeAttribute('data-reconocida'); }
+  // 19-10-2026: antes quedaban los PDF, la etapa y el tono de la glosa anterior.
+  const fp = document.getElementById('f-pdf');
+  if(fp){ try{ fp.value = ''; }catch(e){} if(typeof validarPDFs === 'function') validarPDFs(fp); }
+  ['etapa', 'tono'].forEach(function(g){
+    var grupo = document.querySelector('[aria-labelledby="lbl-' + g + '"]');
+    var primero = grupo ? grupo.querySelector('.etapa-btn') : null;
+    if(primero) (g === 'etapa' ? setEtapa : setTono)(primero);
+  });
+  try{ buscarConceptosFactura(''); }catch(e){}
   const panel = document.getElementById('pa-preview-vivo');
   if(panel) panel.classList.remove('active');
   _paLastPreviewText = '';
+  PA_SALTADOS = {};
+  if(typeof paGuiaCerrar === 'function') paGuiaCerrar();
+  if(typeof paPintarPastillas === 'function') paPintarPastillas();
+  const ta = document.getElementById('f-glosa'); if(ta) ta.focus();
 }
 
 // ─── PIPELINE MULTI-AGENTE VISIBLE ───────────────────────────────
@@ -32029,289 +32497,11 @@ function paMarcarCitasEnDictamen(){
   });
 }
 
-// ─── AUTO-SUGGEST SOPORTES FALTANTES (pre-analisis) ───────────────
-// Cuando el preview vivo detecta tipo de glosa, sugiere los soportes
-// tipicamente necesarios para reforzar la defensa.
-const PA_SOPORTES_POR_TIPO = {
-  'TA': ['Tarifario pactado vigente', 'Acta de conciliación de tarifas si existe', 'Comprobante de tarifa SOAT'],
-  'FA': ['Factura electrónica (FEV)', 'RIPS detallado', 'Comprobante de pago a IPS si aplica'],
-  'SO': ['Autorización previa de la EPS', 'Solicitud de autorización con número'],
-  'AU': ['Autorización electrónica MIPRES o equivalente', 'Cadena de tramite de autorización'],
-  'CO': ['Historia clínica evolutiva', 'Notas médicas del periodo glosado'],
-  'PE': ['Pertinencia médica firmada por especialista', 'Protocolo clínico aplicado'],
-  'CL': ['Constancia de afiliación vigente', 'Consulta BDUA del paciente'],
-  'SE': ['Soporte de servicio entregado', 'Firma del paciente / acudiente'],
-  'IN': ['Insumos / medicamentos: factura del proveedor', 'Trazabilidad lote'],
-  'ME': ['Receta médica firmada', 'Vademécum si es no-POS'],
-  'EX': ['Excedente: tabla comparativa POS vs pactado'],
-};
-
-function paSugerirSoportes(prefijoTipo){
-  if(!prefijoTipo || prefijoTipo.length < 2) return;
-  const tipo = prefijoTipo.substring(0,2).toUpperCase();
-  const sugeridos = PA_SOPORTES_POR_TIPO[tipo];
-  if(!sugeridos) return;
-
-  // Solo sugerir si no hay PDFs ya cargados
-  const fpdf = document.getElementById('f-pdf');
-  if(fpdf && fpdf.files && fpdf.files.length > 0) return;
-
-  // Renderizar tarjeta de sugerencia en el preview (etapa 9: dentro del
-  // recuadro, que puede haber estado fuera de la página).
-  const _pv = _paPreviewPanel();
-  let box = _pv ? _pv.querySelector('#pa-prev-soportes-card') : null;
-  if(!box){
-    const panel = _pv;
-    if(!panel) return;
-    box = document.createElement('div');
-    box.id = 'pa-prev-soportes-card';
-    box.className = 'pa-prev-card pa-glass';
-    box.innerHTML = '<div class="pa-prev-title">'+
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>'+
-      'Soportes recomendados</div><div id="pa-prev-soportes"></div>';
-    panel.appendChild(box);
-  }
-  const cont = document.getElementById('pa-prev-soportes');
-  if(!cont) return;
-  cont.innerHTML = sugeridos.map(s =>
-    '<div style="display:flex;align-items:center;gap:.5rem;padding:.35rem 0;font-size:.78rem;color:var(--text2,#d1d5db)">'+
-      '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.6"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'+
-      '<span>'+escHtml(s)+'</span>'+
-    '</div>'
-  ).join('');
-}
-
-// Hook al renderPreview existente para llamar a sugerencia
-(function hookRenderPreview(){
-  const origRender = window.paRenderPreview;
-  if(typeof origRender !== 'function') return;
-  window.paRenderPreview = function(d){
-    origRender(d);
-    if(d && d.prefijo) paSugerirSoportes(d.prefijo);
-  };
-})();
-
-// ═══════════════════════════════════════════════════════════════════
-// 12 FEATURES PREMIUM (mayo 2026) — JS implementación
-// ═══════════════════════════════════════════════════════════════════
-
-// ─── 1. EMPTY STATE RICO — dashboard del día ─────────────────────
-async function paCargarEmptyStateRico(){
-  const box = document.getElementById('pa-empty-rich');
-  const landing = document.getElementById('landing-empty-state');
-  if(!box) return;
-
-  // Estructura inicial (placeholder cargando)
-  box.innerHTML =
-    '<div class="pre-card"><div class="pre-empty-blurb">Cargando dashboard…</div></div>';
-  box.style.display = 'flex';
-
-  try{
-    // 4 fetches paralelos a endpoints existentes
-    const [vencenR, analyticsR, presenceR, tendR] = await Promise.allSettled([
-      fetch('/glosas/vencen-24h', { headers: authH() }),
-      fetch('/analytics/', { headers: authH() }),
-      fetch('/sistema/ia-presence'),
-      fetch('/analytics/tendencias?meses=3', { headers: authH() }),
-    ]);
-
-    const vencen = vencenR.status === 'fulfilled' && vencenR.value.ok
-      ? await vencenR.value.json() : null;
-    const analytics = analyticsR.status === 'fulfilled' && analyticsR.value.ok
-      ? await analyticsR.value.json() : null;
-    const presence = presenceR.status === 'fulfilled' && presenceR.value.ok
-      ? await presenceR.value.json() : null;
-    const tend = tendR.status === 'fulfilled' && tendR.value.ok
-      ? await tendR.value.json() : null;
-
-    // Si TODO falló, mostrar landing original como fallback
-    if(!vencen && !analytics && !presence){
-      box.style.display = 'none';
-      if(landing) landing.style.display = '';
-      return;
-    }
-
-    // Ocultar el landing original
-    if(landing) landing.style.display = 'none';
-
-    box.innerHTML = paBuildEmptyStateHTML({ vencen, analytics, presence, tend });
-  }catch(e){
-    box.style.display = 'none';
-    if(landing) landing.style.display = '';
-  }
-}
-
-function paBuildEmptyStateHTML(data){
-  const { vencen, analytics, presence, tend } = data;
-  const partes = [];
-
-  // ─── PULSE del sistema (modelo IA + estado) ───
-  if(presence){
-    const proveedores = [];
-    if(presence.anthropic && presence.anthropic.cargada) proveedores.push('Anthropic');
-    if(presence.gemini && presence.gemini.cargada) proveedores.push('Gemini');
-    if(presence.groq && presence.groq.cargada) proveedores.push('Groq');
-    const primary = (presence.primary_ai || 'auto').toLowerCase();
-    const primaryLabel = {anthropic:'Anthropic Claude', gemini:'Google Gemini', groq:'Groq'}[primary] || primary.toUpperCase();
-    partes.push(
-      '<div class="pa-pulse">'+
-        '<span class="pa-pulse-dot"></span>'+
-        '<span class="pa-pulse-text">'+
-          // 06-10-2026 (plan de estética, etapa 2): el proveedor de la IA es
-          // cosa del administrador; el gestor solo necesita saber que funciona.
-          ((window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN'
-            ? 'Motor de IA activo · <b>'+escHtml(primaryLabel)+'</b> · '+
-              proveedores.length+' proveedor'+(proveedores.length===1?'':'es')+' cargado'+(proveedores.length===1?'':'s')
-            : 'Motor de IA activo')+
-        '</span>'+
-      '</div>'
-    );
-  }
-
-  // KPI duplicados: removidos en R-UI premium-landing-2026 — los stat-cards
-  // de #landing-hero ya muestran Glosas del mes, Valor objetado, Tasa de éxito
-  // y Próximas a vencer con deltas vs mes anterior. Evitamos repetir aquí.
-
-  // ─── Glosas que vencen HOY/MAÑANA ───
-  if(vencen && Array.isArray(vencen.glosas) && vencen.glosas.length > 0){
-    const rows = vencen.glosas.slice(0, 5).map(g => {
-      const horas = g.horas_restantes != null ? Math.round(g.horas_restantes) : (g.dias_restantes != null ? Math.round(g.dias_restantes*24) : null);
-      const urgent = horas != null && horas < 6;
-      const horasLabel = horas != null ? (horas <= 0 ? 'venció' : horas < 24 ? horas+'h' : Math.round(horas/24)+'d') : '';
-      const fact = g.numero_factura || g.factura || '—';
-      const val = g.valor_objetado != null ? paFmtCOP(g.valor_objetado) : '—';
-      const eps = g.eps || '—';
-      return '<div class="pre-row" onclick="paAbrirGlosa('+(g.id||0)+')">'+
-        '<div style="display:flex;flex-direction:column;gap:.15rem;flex:1;min-width:0">'+
-          '<span class="pre-eps">'+escHtml(eps)+'</span>'+
-          '<span class="pre-fact">'+escHtml(fact)+'</span>'+
-        '</div>'+
-        '<span class="pre-val">'+val+'</span>'+
-        (horasLabel ? '<span class="pre-h'+(urgent?' urgent':'')+'">'+horasLabel+'</span>' : '')+
-      '</div>';
-    }).join('');
-    partes.push(
-      '<div class="pre-card">'+
-        '<div class="pre-card-hdr">'+
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'+
-          'Glosas que vencen pronto'+
-          '<span class="pre-counter">'+vencen.glosas.length+'</span>'+
-        '</div>'+
-        rows+
-      '</div>'
-    );
-  }
-
-  // ─── Sugerencia del día ───
-  const sug = paGenerarSugerencia(presence, analytics);
-  if(sug){
-    partes.push(
-      '<div class="pre-sug-card">'+
-        '<div class="pre-sug-icon">'+
-          '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21h6M12 17v4M12 3a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-1.26A7 7 0 0 0 12 3Z"/></svg>'+
-        '</div>'+
-        '<div class="pre-sug-body">'+sug.html+'</div>'+
-      '</div>'
-    );
-  }
-
-  // ─── Acciones rápidas (mismas que había en empty original) ───
-  partes.push(
-    '<div class="pre-card" style="text-align:center">'+
-      '<div class="pre-card-hdr" style="justify-content:center">Acciones rápidas</div>'+
-      '<div style="display:flex;flex-wrap:wrap;gap:.55rem;justify-content:center">'+
-        '<button class="pa-tbtn" onclick="prepararElDia()" style="background:linear-gradient(90deg,#047857,#10b981);color:#fff;border-color:#10b981;font-weight:700">⚡ Preparar el día</button>'+
-        '<button class="pa-tbtn" onclick="sidebarTab(null,\'mis-glosas\')">📋 Mis glosas</button>'+
-        '<button class="pa-tbtn" onclick="nuevaGlosa()">🆕 Nueva glosa</button>'+
-        '<button class="pa-tbtn" onclick="window.location.href=\'/importar-recepcion\'">📥 Importar Excel</button>'+
-      '</div>'+
-    '</div>'
-  );
-
-  return partes.join('');
-}
-
-function paBuildKpi(label, value, sparkVals, delta){
-  let spark = '';
-  if(sparkVals && sparkVals.length >= 2){
-    spark = '<div style="margin-top:.4rem">'+paRenderSparkline(sparkVals, 100, 24)+'</div>';
-  }
-  let deltaHtml = '';
-  if(delta){
-    deltaHtml = '<span class="pre-kpi-delta '+(delta.cls||'neutral')+'">'+escHtml(delta.label)+'</span>';
-  }
-  return '<div class="pre-kpi">'+
-    '<div class="pre-kpi-label">'+escHtml(label)+'</div>'+
-    '<div class="pre-kpi-row">'+
-      '<span class="pre-kpi-value">'+value+'</span>'+
-      deltaHtml+
-    '</div>'+
-    spark+
-  '</div>';
-}
-
-function paRenderSparkline(vals, w, h){
-  if(!vals || vals.length < 2) return '';
-  const min = Math.min.apply(null, vals);
-  const max = Math.max.apply(null, vals);
-  const range = max - min || 1;
-  const dx = w / (vals.length - 1);
-  const pts = vals.map((v, i) => [i*dx, h - ((v - min) / range) * (h-2) - 1]);
-  const d = 'M' + pts.map(p => p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L');
-  const dFill = d + ' L'+w+','+h+' L0,'+h+' Z';
-  return '<svg class="pre-kpi-spark" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none">'+
-    '<path class="spark-fill" d="'+dFill+'"/>'+
-    '<path d="'+d+'"/>'+
-  '</svg>';
-}
-
-function paGenerarSugerencia(presence, analytics){
-  // Sugerencias contextuales según estado. 06-10-2026 (plan de estética,
-  // etapa 2): las claves de la IA son del administrador; al gestor no se le
-  // muestran.
-  if(presence && (window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN'){
-    if(!presence.anthropic || !presence.anthropic.cargada){
-      return { html: '<b>Anthropic Claude</b> no está cargado. Ponga <code>ANTHROPIC_API_KEY</code> en el archivo .env del motor para tener un segundo proveedor. <a class="pre-sug-cta" href="https://console.anthropic.com" target="_blank">Obtener API key</a>' };
-    }
-    if(!presence.gemini || !presence.gemini.cargada){
-      return { html: '<b>Google Gemini</b> sería un excelente fallback gratis (1500 reqs/dia). <a class="pre-sug-cta" href="https://aistudio.google.com/app/apikey" target="_blank">Crear la clave</a>' };
-    }
-  }
-  if(analytics && analytics.top_eps && analytics.top_eps.length > 0){
-    const top = analytics.top_eps[0];
-    return { html: 'Su entidad con más glosas es <b>'+escHtml(top.eps||top.nombre||'—')+'</b> ('+(top.count||top.total||0)+' glosas). Subir su PDF de contrato al módulo Contratos le daría cláusulas literales para citar en cada dictamen.' };
-  }
-  return { html: 'Suba los PDFs de los contratos firmados en <b>Contratos</b>. Cada contrato extrae 10-20 cláusulas literales que el motor citará textualmente en las defensas — <i>la EPS firmó el documento que se cita</i>.' };
-}
-
-function paFmtCOP(v){
-  if(!v || v <= 0) return '$0';
-  return fmtCOP(Number(v));
-}
-
-function paAbrirGlosa(id){
-  if(!id) return;
-  // Navegar a Mis glosas con la glosa específica abierta
-  try{ sidebarTab(null, 'mis-glosas'); }catch(_){}
-  setTimeout(() => {
-    if(typeof verGlosa === 'function') verGlosa(id);
-  }, 250);
-}
-
-// Disparar al cargar el panel de analizar
-(function autoCargarEmptyStateRico(){
-  // Cargar 1.5s después del DOM ready para no competir con carga inicial
-  const fire = () => {
-    if(document.getElementById('p-analizar') && document.getElementById('p-analizar').classList.contains('active')){
-      paCargarEmptyStateRico();
-    }
-  };
-  if(document.readyState === 'loading'){
-    document.addEventListener('DOMContentLoaded', () => setTimeout(fire, 1500));
-  } else {
-    setTimeout(fire, 1500);
-  }
-})();
+// 19-10-2026: aquí vivían «Soportes recomendados» (una lista fija por familia
+// de glosa, con CL y CO cruzados y familias que no salen del manual) y el
+// tablero del día de la derecha. Lo que exige cada causal lo dice el motor
+// después de analizar, en «La evidencia de los soportes»; lo que hay en el
+// servidor de la factura sale en las pastillas, debajo de la caja.
 
 // ─── 2. INDICADOR MODELO IA ACTIVO (polling cada 5min) ───────────
 async function paActualizarIABadge(){
@@ -32502,7 +32692,7 @@ const PA_TOUR_STEPS = [
   {
     target: '#f-glosa',
     title: 'Texto de la glosa',
-    text: 'Pegue el texto de la glosa de la EPS. Mientras escribe, el panel derecho le muestra el análisis en vivo.',
+    text: 'Pegue el texto de la glosa de la EPS. Mientras escribe, debajo de la caja aparece lo que el motor leyó.',
     pos: 'right',
   },
 ];
@@ -32587,9 +32777,15 @@ function paTourTerminar(completado){
     if(!btn || btn.dataset.paFeedback === '1') return;
     btn.dataset.paFeedback = '1';
     btn.addEventListener('click', () => {
-      btn.classList.add('loading');
-      // Cuando aparezca el dictamen, MutationObserver del PR anterior lo quita
-      setTimeout(() => btn.classList.remove('loading'), 60000); // safety net 60s
+      // 19-10-2026: la flecha también abre la guía cuando falta un dato, y ahí
+      // no se analiza nada. Solo se pinta «cargando» si `analizar()` arrancó
+      // (deshabilita el botón); si no, quedaba sin poderse tocar un minuto.
+      setTimeout(() => {
+        if(!btn.disabled) return;
+        btn.classList.add('loading');
+        // Cuando aparezca el dictamen, MutationObserver del PR anterior lo quita
+        setTimeout(() => btn.classList.remove('loading'), 60000); // safety net 60s
+      }, 0);
     });
     // Observer que quita 'loading' cuando el dictamen aparece
     const area = document.getElementById('result-area');

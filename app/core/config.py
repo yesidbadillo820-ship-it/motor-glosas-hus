@@ -114,42 +114,41 @@ class Settings(BaseSettings):
     #   groq      -> groq -> anthropic
     #   anthropic -> anthropic -> groq
     primary_ai: str = "groq"
-    # Modelos Groq para dictamenes — decision 16-jun-2026 (ronda 8 — dueño
-    # pidió Llama 4 Maverick + banco de respuestas HUS como few-shots):
-    #   1. meta-llama/llama-4-scout-17b-16e-instruct   PRIMARIO —
-    #      Llama 4 (abr-2026), arquitectura 17B activos / 128 expertos MoE.
-    #      Mejor seguidor de instrucciones largas (system + few-shots) que
-    #      gpt-oss-120b; no es razonador con CoT (no agota max_tokens en
-    #      razonamiento), respuesta directa. Soporta hasta 8M tokens
-    #      contexto — perfecto para el banco de respuestas + contratos +
-    #      datos clínicos en el prompt.
-    #   2. openai/gpt-oss-120b      FALLBACK 1 — 120B MoE razonador, el
-    #      primario anterior. Sigue útil para casos donde Llama no llegue.
-    #   3. qwen/qwen3-32b           FALLBACK 2 — razonamiento en español.
-    #   4. llama-3.3-70b-versatile  FALLBACK 3 — último recurso.
-    # La cadena se aplica en GlosaService._llamar_groq_con_retry: si un
-    # modelo falla (429 / error transitorio / deprecado) se prueba el
-    # siguiente modelo Groq SIN saltar todavia a Anthropic. Overrideables
-    # por env: GROQ_MODEL, GROQ_MODEL_FALLBACK_1, GROQ_MODEL_FALLBACK_2,
-    # GROQ_MODEL_FALLBACK_3.
-    # 05-08-2026: llama-4-scout SALIÓ del catálogo de Groq. El diagnóstico
-    # del hospital devolvía «Error code: 404 — the model
-    # meta-llama/llama-4-scout-17b-16e-instruct does not exist or you do not
-    # have access to it», y el panel avisaba «ningún proveedor responde»
-    # aunque el motor SÍ funcionaba: cada análisis gastaba un intento
-    # muerto y caía al respaldo. Todos los dictámenes de ese día salieron
-    # por gpt-oss-120b. Se promueve el que ya estaba haciendo el trabajo.
+    # Modelos Groq para dictámenes. La cadena se aplica en
+    # GlosaService._llamar_groq_con_retry: si un modelo falla (429 / error
+    # transitorio / retirado) se prueba el siguiente modelo Groq SIN saltar
+    # todavía a Anthropic. Se cambian por env: GROQ_MODEL,
+    # GROQ_MODEL_FALLBACK_1, GROQ_MODEL_FALLBACK_2, GROQ_MODEL_FALLBACK_3.
+    #
+    # 19-10-2026: Groq retiró para las claves gratis qwen/qwen3-32b (17-07) y
+    # llama-3.3-70b-versatile y llama-3.1-8b-instant (16-08). La cadena era
+    # gpt-oss-120b → qwen3-32b → llama-3.3 → llama-3.1: tres muertos detrás
+    # de un vivo. Hoy Groq gratis tiene en producción dos modelos de texto:
+    #   1. openai/gpt-oss-120b  PRINCIPAL — el que escribe desde el 05-08-2026
+    #      (ese día salió llama-4-scout, que era el primario).
+    #   2. openai/gpt-oss-20b   RESPALDO — más rápido y con su propio cupo por
+    #      minuto: un 429 del principal no lo alcanza.
+    # Los respaldos 2 y 3 quedan vacíos: no hay un tercer modelo vigente que
+    # no sea de vista previa. Si el .env del PC todavía trae un modelo
+    # retirado, no pasa nada: `app/services/modelos_groq.py` lo saca de la
+    # cadena (y lo dice una vez en el registro). Ese mismo archivo le pregunta
+    # a Groq cada 6 h qué modelos tiene activos, para que la próxima retirada
+    # no vuelva a tomar a nadie por sorpresa.
     groq_model: str = "openai/gpt-oss-120b"
-    groq_model_fallback_1: str = "qwen/qwen3-32b"
-    groq_model_fallback_2: str = "llama-3.3-70b-versatile"
-    groq_model_fallback_3: str = "llama-3.1-8b-instant"
+    groq_model_fallback_1: str = "openai/gpt-oss-20b"
+    groq_model_fallback_2: str = ""
+    groq_model_fallback_3: str = ""
 
     # Modelo del cruce clínico de la PRE-AUDITORÍA CONCURRENTE (V3, Pilar 2).
-    # A propósito NO es `groq_model`: ese es un razonador (gpt-oss-120b) y su
-    # cadena de pensamiento se descuenta del tiempo. La pre-auditoría le
-    # responde al facturador mientras espera frente a la pantalla y tiene un
-    # techo duro de 10 segundos, así que usa un modelo rápido de una pasada.
-    preauditoria_modelo: str = "llama-3.3-70b-versatile"
+    # Le responde al facturador mientras espera frente a la pantalla, con un
+    # techo duro de pocos segundos. Antes era llama-3.3-70b-versatile, un
+    # modelo de una pasada, justamente para no gastar tiempo razonando; Groq
+    # lo retiró el 16-08-2026 y desde entonces el cruce daba ERROR siempre.
+    # 19-10-2026: el más rápido vigente es gpt-oss-20b (unos 1.000 tokens por
+    # segundo). Es razonador, así que la llamada le pide razonar poco
+    # (`reasoning_effort: low`) y no devolver el razonamiento — ver
+    # app/services/preauditoria_cruce_clinico.py.
+    preauditoria_modelo: str = "openai/gpt-oss-20b"
     anthropic_model: str = "claude-sonnet-5"
     # Modelo Gemini para OCR de PDF escaneados (no escribe dictamenes).
     #

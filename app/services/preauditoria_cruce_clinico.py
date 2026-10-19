@@ -44,6 +44,12 @@ MINIMO_IA_S = 1.5
 # cabe en el presupuesto de tiempo.
 MAX_ITEMS_AL_MODELO = 40
 MAX_EPICRISIS = 6000
+# Lo que se deja escribir: 900 alcanzan para el JSON de hallazgos. Un modelo
+# razonador gasta además su razonamiento del mismo cupo, así que lleva más
+# (con `reasoning_effort: low` suelen ser unos cientos; gpt-oss-20b escribe
+# unos 1.000 por segundo, así que no se pasa del techo de tiempo).
+MAX_TOKENS_RESPUESTA = 900
+MAX_TOKENS_RAZONADOR = 2500
 
 SYSTEM = (
     "Eres auditor médico de cuentas de un hospital público colombiano. Revisas una "
@@ -151,6 +157,36 @@ def _a_alertas(datos: dict[str, Any], payload: PayloadFactura) -> list[Alerta]:
     return alertas
 
 
+def _cuerpo_de_la_pregunta(payload: PayloadFactura, modelo: str) -> dict[str, Any]:
+    """Lo que se le manda a Groq.
+
+    19-10-2026: el modelo de antes (llama-3.3-70b) contestaba de una pasada y
+    Groq lo retiró. Los vigentes (gpt-oss) son razonadores: piensan antes de
+    contestar, y ese pensamiento sale del mismo `max_tokens` y del mismo reloj.
+    Por eso, según la documentación de Groq (console.groq.com/docs/reasoning):
+      · `reasoning_effort: "low"` — que piense poco; el facturador espera.
+      · `include_reasoning: false` — que no devuelva el razonamiento (en
+        gpt-oss Groq no acepta `reasoning_format`, que es el de otros modelos).
+      · `max_tokens` más alto — que el razonamiento no se coma la respuesta y
+        llegue un JSON cortado a la mitad.
+    """
+    es_razonador = modelo.startswith("openai/gpt-oss")
+    cuerpo: dict[str, Any] = {
+        "model": modelo,
+        "temperature": 0.0,
+        "max_tokens": MAX_TOKENS_RAZONADOR if es_razonador else MAX_TOKENS_RESPUESTA,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": _prompt(payload)},
+        ],
+    }
+    if es_razonador:
+        cuerpo["reasoning_effort"] = "low"
+        cuerpo["include_reasoning"] = False
+    return cuerpo
+
+
 async def _llamar_groq(payload: PayloadFactura, presupuesto_s: float, modelo: str) -> str:
     import httpx
 
@@ -163,16 +199,7 @@ async def _llamar_groq(payload: PayloadFactura, presupuesto_s: float, modelo: st
         resp = await cliente.post(
             URL_GROQ,
             headers={"Authorization": f"Bearer {clave}", "Content-Type": "application/json"},
-            json={
-                "model": modelo,
-                "temperature": 0.0,
-                "max_tokens": 900,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": SYSTEM},
-                    {"role": "user", "content": _prompt(payload)},
-                ],
-            },
+            json=_cuerpo_de_la_pregunta(payload, modelo),
         )
     if resp.status_code != 200:
         raise RuntimeError(f"Groq HTTP {resp.status_code}: {resp.text[:200]}")
@@ -223,7 +250,13 @@ async def cruzar_cups_contra_epicrisis(
     if not payload.items:
         return [], CruceClinico(estado="OMITIDO_SIN_IA", detalle="La factura no trae ítems.")
 
-    modelo = getattr(get_settings(), "preauditoria_modelo", "llama-3.3-70b-versatile")
+    from app.services import modelos_groq
+
+    # 19-10-2026: pasa por el catálogo de Groq, como la cadena de los
+    # dictámenes. Si el .env del PC todavía dice un modelo retirado, se usa el
+    # más rápido vigente en vez de devolver ERROR en cada factura.
+    configurado = getattr(get_settings(), "preauditoria_modelo", "") or ""
+    modelo = modelos_groq.cadena([configurado, modelos_groq.RAPIDO])[0]
     arranque = time.monotonic()
     try:
         contenido = await asyncio.wait_for(

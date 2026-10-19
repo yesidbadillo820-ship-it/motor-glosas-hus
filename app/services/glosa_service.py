@@ -23342,25 +23342,28 @@ class GlosaService:
 
     def _modelos_groq(self) -> list[str]:
         """Cadena de modelos Groq a intentar EN ORDEN antes de saltar a
-        Anthropic (decision 16-jun-2026 ronda 8, ver app/core/config.py):
+        Anthropic. Los cuatro campos salen de app/core/config.py (o del .env):
 
-          1. groq_model            (default: meta-llama/llama-4-scout-17b-16e-instruct)
-          2. groq_model_fallback_1 (default: openai/gpt-oss-120b)
-          3. groq_model_fallback_2 (default: qwen/qwen3-32b)
-          4. groq_model_fallback_3 (default: llama-3.3-70b-versatile)
+          1. groq_model            (por defecto openai/gpt-oss-120b)
+          2. groq_model_fallback_1 (por defecto openai/gpt-oss-20b)
+          3. groq_model_fallback_2 (por defecto vacío)
+          4. groq_model_fallback_3 (por defecto vacío)
 
-        Dedupe preservando orden: si un override por env (p.ej.
-        GROQ_MODEL=llama-3.3-70b-versatile) coincide con un fallback, ese
-        modelo no se intenta dos veces.
+        19-10-2026: pasa por `modelos_groq.cadena`, que quita los vacíos, los
+        repetidos, los que Groq retiró (aunque los pida el .env del PC) y los
+        que la lista en vivo de Groq ya no tiene activos, y completa con el
+        catálogo vigente si tuvo que quitar alguno.
         """
-        vistos: set[str] = set()
-        candidatos = (
-            self.groq_model,
-            self.groq_model_fallback_1,
-            self.groq_model_fallback_2,
-            getattr(self, "groq_model_fallback_3", None),
+        from app.services import modelos_groq
+
+        return modelos_groq.cadena(
+            (
+                self.groq_model,
+                self.groq_model_fallback_1,
+                self.groq_model_fallback_2,
+                getattr(self, "groq_model_fallback_3", None),
+            )
         )
-        return [m for m in candidatos if m and not (m in vistos or vistos.add(m))]
 
     async def _llamar_gemini_con_retry(
         self, system: str, user: str, max_intentos: int = 3, llamada_corta: bool = False
@@ -23467,6 +23470,7 @@ class GlosaService:
             antes de ceder al siguiente modelo de la cadena.
         """
         ultimo_error: Exception = Exception("Groq: sin intentos")
+        primer_error: Optional[Exception] = None
 
         _ANTI_COPIA_PREFIX = (
             "ATENCION CRITICA — INSTRUCCIONES OBLIGATORIAS PARA EL MODELO:\n\n"
@@ -23581,12 +23585,9 @@ class GlosaService:
                             {"role": "system", "content": system_reforzado},
                             {"role": "user", "content": user},
                         ],
-                        # Modelo de la cadena Groq (12-jun-2026, ver
-                        # app/core/config.py): gpt-oss-120b primario →
-                        # qwen3-32b → llama-3.3-70b. El SDK de Groq acepta el
-                        # id como string (endpoint compatible OpenAI), incl.
-                        # prefijos "openai/" y "qwen/". Overrideable por env
-                        # GROQ_MODEL / GROQ_MODEL_FALLBACK_1 / _2.
+                        # Modelo de la cadena Groq (ver _modelos_groq y
+                        # app/services/modelos_groq.py): gpt-oss-120b
+                        # principal → gpt-oss-20b respaldo (19-10-2026).
                         model=modelo,
                         temperature=0.2,
                         # 3000 tokens bastan para argumentos de 500-700
@@ -23721,11 +23722,23 @@ class GlosaService:
                     # No reintentable o presupuesto agotado → siguiente
                     # modelo de la cadena (o raise final si era el último).
                     break
+            if primer_error is None:
+                primer_error = ultimo_error
             if not es_ultimo_modelo:
                 logger.warning(
                     f"[GROQ-FALLBACK] model={modelo} agotado ({ultimo_error}); "
                     f"probando siguiente modelo Groq: {modelos[idx + 1]}"
                 )
+        # 19-10-2026: se propaga la causa del PRIMER modelo de la cadena, no la
+        # del último. Con el principal en 429 y tres respaldos retirados, el
+        # aviso decía «model not found» del último muerto y escondía el 429
+        # que de verdad había pasado.
+        if primer_error is not None and primer_error is not ultimo_error:
+            logger.warning(
+                f"[GROQ-AGOTADO] primera causa: {str(primer_error)[:200]} · "
+                f"última: {str(ultimo_error)[:200]}"
+            )
+            raise primer_error
         raise ultimo_error
 
     async def _llamar_anthropic(

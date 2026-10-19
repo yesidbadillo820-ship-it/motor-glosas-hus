@@ -453,10 +453,27 @@ class TestLaIaNuncaBloquea:
         assert fila.modelo_utilizado
         assert fila.cruce_clinico_estado == "OK"
 
-    def test_el_cruce_clinico_no_usa_un_modelo_razonador(self):
+    def test_el_cruce_clinico_le_pide_al_razonador_pensar_poco(self):
         """Un razonador gasta el presupuesto de tiempo pensando en voz alta.
-        Acá se responde con el facturador esperando."""
-        assert not get_settings().preauditoria_modelo.startswith("openai/gpt-oss")
+        Acá se responde con el facturador esperando.
+
+        19-10-2026: esta prueba pedía que el modelo NO fuera razonador, y el
+        que cumplía (llama-3.3-70b-versatile) Groq lo retiró el 16-08-2026:
+        desde entonces el cruce daba ERROR en cada factura. En Groq gratis ya no
+        queda un modelo vigente que no razone. Lo que se exige ahora es que, si
+        el modelo razona, se le pida razonar poco y no devolver el razonamiento.
+        """
+        import app.services.preauditoria_cruce_clinico as cruce
+        from app.services.preauditoria_contrato import PayloadFactura
+
+        from app.services.modelos_groq import RETIRADOS
+
+        modelo = get_settings().preauditoria_modelo
+        assert modelo not in RETIRADOS
+        cuerpo = cruce._cuerpo_de_la_pregunta(PayloadFactura(**FACTURA_SANA), modelo)
+        if modelo.startswith("openai/gpt-oss"):
+            assert cuerpo["reasoning_effort"] == "low"
+            assert cuerpo["include_reasoning"] is False
 
 
 # ═══════════════════════════════════════════════════════════════════════

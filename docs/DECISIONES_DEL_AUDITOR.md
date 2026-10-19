@@ -1733,6 +1733,65 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - **Lo propuso Claude** (falta que lo confirme): buscar desde 2025 hasta el
     año en curso con las dos formas, para que 2027 entre solo.
 
+### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
+
+- **MP-01 · «Analizar glosa» es una sola caja, como la pantalla de inicio de un
+  asistente de conversación.** Yesid, con la captura de esa pantalla al lado:
+  «quiero lo siguiente, que ese apartado me salga así tal cual osea quitar todo
+  ese ruido visual y se vuelva mas intuitivo asi que tenga las mismas funciones
+  opsea que coloquen la glosa, como ya se a radicado y el ya recorre todas las
+  carpetas de radicacion entonces si se requiere subir un soporte se sube mirar
+  grop sus modelos y siempre tener el mejor modelo de IA, pero quiero que sea algo
+  realmente intuitivo y detallado y muy funcional». *(19-10-2026 · chat de la
+  mesa de conciliación)*
+  - *Lo que sigue es cómo lo armó Claude el 19-10: lo propuso Claude, Yesid no lo
+    ha revisado.*
+  - **Arriba:** el saludo y una línea con lo que vence, de la misma fuente que
+    la pantalla Vencimientos.
+  - **La caja:** el «+» (PDF, foto, correo, CUPS, guía completa, todos los
+    campos, empezar de nuevo), la entidad, el micrófono, «Automático» y la
+    flecha de analizar (también Ctrl+Enter).
+  - **Debajo, en pastillas:** la factura y cuántos soportes tiene en el
+    servidor de radicación, las fechas, la etapa, el valor aceptado, el tono y
+    los PDF. Cada una se cambia con un clic.
+  - **Lo que se fue a otras pantallas:** el tablero de la derecha (cifras del
+    mes, entidades, causales y el «Copilot») ya está en Tablero, Mi día y
+    Vencimientos. Los atajos «Preparar el día», «Borradores del piloto»,
+    «En espera de EPS» e «Importar Excel» quedan debajo de la caja.
+  - **El modo de color** sigue arrancando en claro (06-10). En oscuro se usa el
+    azul del motor.
+  - **La guía del 10-09 sigue.** Al tocar la flecha, el motor pregunta uno por
+    uno solo lo que falta: la entidad, la factura y las fechas. La etapa
+    (Inicial), el valor aceptado ($0) y el tono (Conciliador) no se preguntan,
+    porque se ven en las pastillas con el valor que va a salir (P-74). La guía
+    completa, dato por dato, sigue en el «+».
+  - **«Automático»:** el gestor ve si la IA está lista, sin el nombre del
+    proveedor (06-10). El administrador ve qué modelo escribe y cuál es el
+    respaldo. No se ofrece escoger un modelo de pago (G-24, P-77).
+  - **«Lectura PDF avanzada»,** que es de pago, solo la ve el administrador
+    (G-24).
+  - → *Sin preguntar:* así, hasta que Yesid la revise en el PC.
+
+- **MP-02 · «Siempre el mejor modelo de IA».** Es la última parte de la frase de
+  MP-01: «mirar grop sus modelos y siempre tener el mejor modelo de IA».
+  *(19-10-2026)*
+  - *Lo que sigue lo propuso Claude; Yesid no lo ha revisado.*
+  - **Lo que estaba mal.** Groq retiró tres de los cuatro modelos de la cadena
+    del motor: qwen3-32b el 17-07-2026, y llama-3.3-70b y llama-3.1-8b el
+    16-08-2026, para las claves gratis y Developer. También retiró el de la
+    pre-auditoría (llama-3.3-70b). El motor seguía con un solo modelo vivo.
+  - **La cadena.** Queda gpt-oss-120b, el mejor de Groq en producción, y de
+    respaldo gpt-oss-20b, el reemplazo que indica Groq. La pre-auditoría usa
+    gpt-oss-20b y le pide razonar poco, para caber en sus 10 segundos.
+  - **La lista de retirados vive en el código.** Un retirado escrito en el
+    `.env` del PC no entra a la cadena.
+  - **Comprobación en vivo.** Cada 6 horas, sin frenar el motor, se le pregunta
+    a Groq qué modelos tiene activos; si un modelo ya no está, se salta.
+  - **Nunca sube solo a un modelo nuevo.** Si Groq publica uno mejor, primero se
+    mide con el juego dorado y lo aprueba Yesid.
+  - **Sin gasto nuevo.** No se prende ningún proveedor de pago (G-24).
+  - → *Sin preguntar:* así.
+
 ### Ya no se hace (cambiado después)
 
 - «EN CONCILIACION ESE HUS ACEPTA GLOSA…» (MC-01, 13-10): desde el 19-10 vale
@@ -2373,6 +2432,39 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     ¿cuenta como afirmar la tarifa? *Mientras tanto:* cuenta.
 
   *(14-10-2026 · revisión en contra de MG-12 · decide Yesid)*
+
+- **P-74 · ¿La guía pregunta siempre la etapa y el valor aceptado? (MP-01)**
+  - El 10-09 la guía los preguntaba siempre.
+  - Desde el 19-10 van en pastillas: Inicial y $0, «se defiende todo».
+  - Si la glosa dice RATIFICACIÓN, la línea de lo leído lo muestra, pero la
+    etapa no cambia sola.
+  - *Mientras tanto:* no se preguntan; se ven y se cambian con un clic.
+- **P-75 · Un PDF que sube el gestor, ¿se suma a los soportes del servidor o
+  los reemplaza?**
+  - Hoy los reemplaza en lo que lee la IA: con más de 1.000 caracteres subidos,
+    la IA no lee los del servidor (`analizar.py`,
+    `_extraer_soportes_del_servidor`).
+  - Su frase del 19-10, «si se requiere subir un soporte se sube», suena a
+    sumar.
+  - **Lo propuso Claude:** sumar, con el mismo tope de 5 documentos, primero lo
+    subido.
+  - *Mientras tanto:* no se tocó; la pantalla lo avisa cuando pasa.
+- **P-76 · El gasto en Claude que el motor hace solo en los casos complejos.**
+  - Con `PRIMARY_AI=groq`, un caso complejo (≥ $10M, tres códigos, tutela…) se
+    manda a Claude Sonnet o a Opus (`glosa_service.py`, «R-CEREBRO #5»).
+  - Hoy no cuesta porque la red del HUS bloquea Anthropic. El día que Sistemas
+    lo abra, empieza a gastar sin que nadie lo escoja, y G-24 dice que no se
+    paga IA.
+  - *Mientras tanto:* no se tocó. ¿Se apaga hasta que Yesid diga?
+- **P-77 · ¿Escoger modelo y «pensar a fondo»?**
+  - En la caja solo está «Automático», el mejor modelo gratis que esté
+    funcionando.
+  - ¿Los gestores, o solo el administrador, deben poder escoger otro modelo o
+    pedir que «piense a fondo»? Eso cuesta más cupo y, en el plan pagado de
+    Groq, más plata.
+  - *Mientras tanto:* solo «Automático».
+
+  *(19-10-2026 · rediseño de «Analizar glosa» · decide Yesid)*
 
 ### Mesa de conciliación
 
