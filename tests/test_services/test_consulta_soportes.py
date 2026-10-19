@@ -9,11 +9,16 @@ Lo que estas pruebas fijan:
     justo donde suele estar la nota operatoria.
   · Python escoge las páginas que nombran lo preguntado, y sus vecinas.
   · Python comprueba cada hallazgo contra la página que nombra la IA: la cita
-    inventada se descarta; la fecha y el médico que no están en esa página
-    quedan vacíos. Lo que no aparece no se inventa.
+    inventada no se da por comprobada; la fecha y el médico que no están en
+    esa página quedan vacíos. Lo que no aparece no se inventa.
   · Ante un 429 pasa al siguiente modelo; una respuesta vacía o rota da un
     aviso, no revienta. Al gestor nunca se le nombra el proveedor.
   · El registro del servidor solo lleva conteos: ni la pregunta ni el texto.
+
+Y lo que fijó la revisión del 19-10 (cada clase nombra su hallazgo): la
+respuesta nunca dice algo que el PDF no dice, y nunca dice «No aparece»
+cuando no se leyó todo lo que podía tenerlo. Ante la duda, «para revisar» o
+«incompleto».
 """
 
 from __future__ import annotations
@@ -21,6 +26,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import threading
+import time
 from io import BytesIO
 
 import httpx
@@ -40,6 +47,8 @@ PAGINA_QX = [
     "Folio 59",
 ]
 CITA_REAL = "Se realiza colecistectomía laparoscópica sin complicaciones"
+# Lo que dice la página (sin tildes): eso es lo que se muestra.
+CITA_EN_LA_PAGINA = "Se realiza colecistectomia laparoscopica sin complicaciones"
 RELLENO = [
     f"Nota de enfermeria: control de signos vitales renglon {i}, sin novedades en el turno"
     for i in range(45)
@@ -67,10 +76,41 @@ def _pdf(paginas: list[list[str] | None]) -> bytes:
     return buf.getvalue()
 
 
+def _pagina_escaneada(pdf, encabezado: str) -> None:
+    """Una página como la del escáner del hospital: una imagen que la tapa
+    casi toda y, encima, un encabezado impreso en texto."""
+    import pymupdf
+
+    p = pdf.new_page()
+    imagen = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 60, 80), 0)
+    imagen.clear_with(230)
+    p.insert_image(pymupdf.Rect(0, 40, p.rect.width, p.rect.height), pixmap=imagen)
+    p.insert_text((30, 25), encabezado, fontsize=9)
+
+
+ENCABEZADO_HUS = "E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER - HISTORIA CLINICA"
+
+
 def _historia_de_10_paginas() -> bytes:
     """10 páginas; la descripción quirúrgica en la 6, en medio."""
     paginas: list[list[str] | None] = [RELLENO[:] for _ in range(10)]
     paginas[5] = PAGINA_QX
+    return _pdf(paginas)
+
+
+KARDEX = [
+    f"Fecha 0{(i % 9) + 1}/05/2026 hora 08:{i:02d} ranitidina 50 mg IV aplicado por jefe"
+    for i in range(50)
+]
+
+
+def _kardex(n: int, especiales: dict[int, list[str]] | None = None) -> bytes:
+    """Una hoja de administración de medicamentos de `n` páginas densas
+    (~3.300 letras cada una): todas dicen «Fecha», «hora» y «aplicado».
+    `especiales` cambia el texto entero de alguna página."""
+    paginas: list[list[str] | None] = [KARDEX[:] for _ in range(n)]
+    for k, lineas in (especiales or {}).items():
+        paginas[k - 1] = lineas
     return _pdf(paginas)
 
 
@@ -86,7 +126,7 @@ def _hallazgo(**k) -> dict:
     return base
 
 
-def _contenido(hallazgos: list[dict], encontrado: bool = True) -> str:
+def _contenido(hallazgos, encontrado: bool = True) -> str:
     return json.dumps(
         {"encontrado": encontrado, "respuesta": "frase de la IA", "hallazgos": hallazgos}
     )
@@ -128,8 +168,50 @@ def ia(monkeypatch):
     return estado
 
 
+@pytest.fixture
+def ia_que_lee(monkeypatch):
+    """Groq simulado que contesta con lo que de verdad ve: un hallazgo por
+    cada página enviada que traiga la colecistectomía, con el rótulo exacto."""
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-prueba")
+    from app.services import modelos_groq
+
+    monkeypatch.setattr(modelos_groq, "cadena", lambda c: ["openai/gpt-oss-120b"])
+    vistos: list[str] = []
+
+    async def _post(self, url, **k):
+        usuario = k["json"]["messages"][1]["content"]
+        vistos.append(usuario)
+        hallazgos = []
+        for bloque in usuario.split("=== ARCHIVO ")[1:]:
+            cabeza, _, cuerpo = bloque.partition(" ===\n")
+            archivo, _, pagina = cabeza.partition(" — PÁG ")
+            if "colecistectomia" in cuerpo.lower():
+                hallazgos.append(
+                    {
+                        "archivo": archivo,
+                        "pagina": int(pagina),
+                        "fecha": "12/07/2026",
+                        "medico": "DR. JUAN CARLOS PEREZ GOMEZ",
+                        "cita": CITA_REAL,
+                    }
+                )
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": _contenido(hallazgos, bool(hallazgos))}}]},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", _post)
+    return vistos
+
+
 def _preguntar(pregunta: str, archivos, **k) -> dict:
     return asyncio.run(cs.preguntar_a_los_soportes(pregunta, archivos, **k))
+
+
+def _elegidas(seleccion) -> list:
+    """Las páginas elegidas (antes `escoger_paginas` devolvía una tupla)."""
+    return seleccion.elegidas if hasattr(seleccion, "elegidas") else seleccion[0]
 
 
 # ── 1. La lectura, página por página ────────────────────────────────────────
@@ -195,9 +277,10 @@ class TestEscogerPaginas:
     def test_la_que_nombra_lo_preguntado_y_sus_vecinas(self):
         paginas: list[list[str] | None] = [RELLENO[:] for _ in range(10)]
         paginas[5] = PAGINA_QX
-        elegidas, hubo = cs.escoger_paginas(_docs(paginas), PREGUNTA_DE_YESID)
-        assert hubo is True
-        assert elegidas == [(0, 4), (0, 5), (0, 6)]
+        sel = cs.escoger_paginas(_docs(paginas), PREGUNTA_DE_YESID)
+        assert sel.hubo_aciertos is True
+        assert sel.elegidas == [(0, 4), (0, 5), (0, 6)]
+        assert sel.por_fuera == [] and sel.recortadas == []
 
     def test_procediendo_mal_escrito_tambien_encuentra_la_cirugia(self):
         """Así lo escribió Yesid. «proced» dispara los sinónimos del
@@ -224,24 +307,26 @@ class TestEscogerPaginas:
                 [("A.pdf", datos, cs.ORIGEN_SUBIDO), ("B.pdf", otro, cs.ORIGEN_SERVIDOR)]
             )
         )
-        elegidas, hubo = cs.escoger_paginas(docs, "tomografia de torax con contraste")
-        assert hubo is False
-        assert (0, 0) in elegidas and (1, 0) in elegidas
+        sel = cs.escoger_paginas(docs, "tomografia de torax con contraste")
+        assert sel.hubo_aciertos is False
+        assert (0, 0) in sel.elegidas and (1, 0) in sel.elegidas
         ia.respuestas = [_contenido([], encontrado=False)]
         r = _preguntar(
             "tomografia de torax con contraste",
             [("A.pdf", datos, cs.ORIGEN_SUBIDO), ("B.pdf", otro, cs.ORIGEN_SERVIDOR)],
         )
         assert "Ninguna página nombra lo que preguntó" in r["aviso"]
+        assert "leyó todas las páginas con texto" in r["aviso"]
+        # Se leyeron las 4 páginas: ahí sí se puede decir que no aparece.
         assert r["estado"] == cs.ESTADO_NO_APARECE
         assert r["respuesta"] == cs.NO_APARECE
 
     def test_respeta_el_tope_de_texto(self):
         largas = [[f"descripcion quirurgica {i} " + "x" * 90 for i in range(60)]] * 40
         docs = _docs(largas)
-        elegidas, _ = cs.escoger_paginas(docs, "descripcion quirurgica")
-        assert len(cs.armar_texto(docs, elegidas)) <= cs.TOPE_TEXTO
-        assert 0 < len(elegidas) < 40
+        sel = cs.escoger_paginas(docs, "descripcion quirurgica")
+        assert len(cs.armar_texto(docs, sel)) <= cs.TOPE_TEXTO
+        assert 0 < len(sel.elegidas) < 40
 
     def test_cada_pagina_lleva_su_rotulo(self):
         paginas: list[list[str] | None] = [RELLENO[:5], PAGINA_QX]
@@ -270,25 +355,24 @@ class TestLaComprobacion:
         assert h["medico"] == "DR. JUAN CARLOS PEREZ GOMEZ"
         assert h["ubicacion"] == "pág. 6 del archivo · folio impreso 59"
         assert r["no_comprobados"] == 0
+        assert r["para_revisar"] == [] and r["sin_comprobar"] == []
         assert "12/07/2026" in r["respuesta"] and "pág. 6" in r["respuesta"]
 
-    def test_la_cita_inventada_se_descarta(self, ia):
+    def test_la_cita_inventada_no_se_da_por_comprobada(self, ia):
         r = self._r(ia, [_hallazgo(cita="Se realiza apendicectomía abierta con drenaje")])
         assert r["hallazgos"] == []
         assert r["no_comprobados"] == 1
         assert r["encontrado"] is False
-        assert "No se pudo comprobar" in r["respuesta"]
-        assert cs.NO_APARECE in r["respuesta"]
 
     def test_fecha_y_medico_que_no_estan_en_la_pagina_quedan_vacios(self, ia):
         r = self._r(ia, [_hallazgo(fecha="01/01/2020", medico="Dra. María Inventada")])
         h = r["hallazgos"][0]
         assert h["fecha"] == "" and h["medico"] == ""
-        assert h["cita"] == CITA_REAL
+        assert h["cita"] == CITA_EN_LA_PAGINA
         assert "Inventada" not in r["respuesta"] and "2020" not in r["respuesta"]
 
     def test_la_cita_de_otra_pagina_no_vale(self, ia):
-        """La cita existe, pero en la 6: si la IA dice la 5, se descarta."""
+        """La cita existe, pero en la 6: si la IA dice la 5, no se comprueba."""
         r = self._r(ia, [_hallazgo(pagina=5)])
         assert r["hallazgos"] == [] and r["no_comprobados"] == 1
 
@@ -296,7 +380,7 @@ class TestLaComprobacion:
         r = self._r(ia, [_hallazgo(pagina=1, cita="control de signos vitales renglon 3")])
         assert r["hallazgos"] == [] and r["no_comprobados"] == 1
 
-    def test_un_archivo_que_no_existe_se_descarta(self, ia):
+    def test_un_archivo_que_no_existe_no_se_comprueba(self, ia):
         r = self._r(ia, [_hallazgo(archivo="OTRO.pdf")])
         assert r["hallazgos"] == [] and r["no_comprobados"] == 1
 
@@ -322,10 +406,12 @@ class TestLaComprobacion:
         assert not cs.fecha_en_pagina("13-07-2026", plana)
 
     def test_el_titulo_del_medico_no_estorba(self, ia):
+        """El médico se muestra como está escrito en la página, con su
+        título, aunque la IA lo escriba con tildes o con «Doctor»."""
         r = self._r(ia, [_hallazgo(medico="Dr. Juan Carlos Pérez Gómez")])
-        assert r["hallazgos"][0]["medico"] == "Dr. Juan Carlos Pérez Gómez"
+        assert r["hallazgos"][0]["medico"] == "DR. JUAN CARLOS PEREZ GOMEZ"
         r = self._r(ia, [_hallazgo(medico="Doctor Juan Carlos Perez Gomez")])
-        assert r["hallazgos"][0]["medico"] == "Juan Carlos Perez Gomez"
+        assert r["hallazgos"][0]["medico"] == "DR. JUAN CARLOS PEREZ GOMEZ"
 
     @pytest.mark.parametrize(
         "texto,folio",
@@ -414,10 +500,10 @@ class TestLaIA:
         assert ia.llamadas == []
         assert "no está configurada" in r["aviso"]
 
-    def test_sin_tiempo_no_se_pregunta(self, ia):
-        ia.respuestas = [_contenido([_hallazgo()])]
-        r = _preguntar(PREGUNTA_DE_YESID, self._archivos(), presupuesto_s=1.0)
-        assert ia.llamadas == []
+    def test_si_la_ia_no_contesto_a_tiempo_lo_dice(self, ia):
+        ia.respuestas = [httpx.ReadTimeout(""), httpx.ReadTimeout("")]
+        r = _preguntar(PREGUNTA_DE_YESID, self._archivos())
+        assert len(ia.llamadas) == 2
         assert "no contestó a tiempo" in r["aviso"]
 
     @pytest.mark.parametrize("motivo", sorted(cs.AVISOS_IA) + ["http_500"])
@@ -480,20 +566,25 @@ class TestLosDelServidor:
         ]
 
         class _Indice:
+            hilos: list[int] = []
+
             def lookup(self, factura, auto_rebuild=True):
+                _Indice.hilos.append(threading.get_ident())
                 return list(soportes) if "538275" in factura else []
+
+        _Indice.hilos = []
 
         async def _caliente(al_esperar=None):
             return False
 
-        monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
+        indice = _Indice()
+        monkeypatch.setattr(sas, "get_indexer", lambda: indice)
+        monkeypatch.setattr(sas, "_indexer_singleton", indice)
         monkeypatch.setattr(sas, "indice_caliente_sin_congelar", _caliente)
-        return soportes
+        return {"soportes": soportes, "hc": hc, "indice": _Indice}
 
-    def _traer(self, factura="HUS0000538275", ya=(), cupo=10):
-        return asyncio.run(
-            cs.soportes_del_servidor(factura, set(ya), cupo, 15_000_000, espera_s=10.0)
-        )
+    def _traer(self, factura="HUS0000538275", cupo=10):
+        return asyncio.run(cs.soportes_del_servidor(factura, cupo, 15_000_000, espera_s=10.0))
 
     def test_trae_los_pdf_y_dice_lo_que_no_abrio(self, servidor):
         s = self._traer()
@@ -505,9 +596,21 @@ class TestLosDelServidor:
         # Sin la ruta del servidor en lo que se le devuelve al gestor.
         assert all("ruta" not in o for o in s["omitidos"])
 
-    def test_no_repite_lo_que_ya_vino_subido(self, servidor):
-        s = self._traer(ya={"hev_hus538275.PDF"})
-        assert [n for n, _ in s["documentos"]] == ["EPI_HUS538275.pdf"]
+    def test_el_mismo_archivo_subido_y_en_el_servidor_se_lee_una_vez(self, servidor, ia):
+        """Antes se quitaba por NOMBRE (sin leerlo); ahora por CONTENIDO."""
+        s = self._traer()
+        subido = ("HEV_HUS538275.pdf", servidor["hc"].read_bytes(), cs.ORIGEN_SUBIDO, 0)
+        ia.respuestas = [_contenido([_hallazgo()])]
+        r = _preguntar(
+            PREGUNTA_DE_YESID,
+            [subido] + [(n, d, cs.ORIGEN_SERVIDOR) for n, d in s["documentos"]],
+        )
+        assert [(d["archivo"], d["origen"]) for d in r["documentos"]] == [
+            ("HEV_HUS538275.pdf", "subido"),
+            ("EPI_HUS538275.pdf", "servidor"),
+        ]
+        repetido = [o for o in r["soportes_omitidos"] if "mismo contenido" in o["motivo"]]
+        assert [o["nombre_archivo"] for o in repetido] == ["HEV_HUS538275.pdf"]
 
     def test_con_el_cupo_lleno_no_abre_nada_y_lo_dice(self, servidor):
         s = self._traer(cupo=0)
@@ -525,8 +628,576 @@ class TestLosDelServidor:
             await asyncio.sleep(60)
 
         monkeypatch.setattr(sas, "indice_caliente_sin_congelar", _eterno)
-        s = asyncio.run(
-            cs.soportes_del_servidor("HUS0000538275", set(), 10, 15_000_000, espera_s=2.0)
-        )
+        s = asyncio.run(cs.soportes_del_servidor("HUS0000538275", 10, 15_000_000, espera_s=2.0))
         assert "se estaba actualizando" in s["aviso"]
         assert len(s["documentos"]) == 2  # con lo que el índice ya tenía
+
+
+# ── Revisión del 19-10: lo que la respuesta nunca puede hacer ───────────────
+
+
+def _doc(nombre: str, paginas: list[str]) -> cs.Documento:
+    return cs.Documento(archivo=nombre, origen=cs.ORIGEN_SUBIDO, paginas=paginas)
+
+
+class TestLaCitaSaleDeLaPagina:
+    """Hallazgo 1: una cita «comprobada» podía decir lo contrario de la
+    página (se cortaba el «NO», o se cosían pedazos lejanos con «...»)."""
+
+    EVOLUCION = [
+        "EVOLUCION MEDICA CIRUGIA GENERAL",
+        "Fecha: 12/07/2026 08:30",
+        "Paciente estable. NO se realiza colecistectomia",
+        "laparoscopica, se reprograma por falta de sala.",
+        "DR. JUAN CARLOS PEREZ GOMEZ RM 12345",
+    ]
+
+    def test_la_cita_sin_el_no_queda_para_revisar_con_el_contexto(self, ia):
+        ia.respuestas = [
+            _contenido(
+                [
+                    _hallazgo(
+                        archivo="EVO.pdf", pagina=1, cita="se realiza colecistectomia laparoscopica"
+                    )
+                ]
+            )
+        ]
+        r = _preguntar(
+            "¿dónde dice que se le realizó el procedimiento, la fecha y el médico?",
+            [("EVO.pdf", _pdf([self.EVOLUCION]), cs.ORIGEN_SUBIDO)],
+        )
+        assert r["estado"] == cs.ESTADO_PARA_REVISAR
+        assert r["encontrado"] is False and r["hallazgos"] == []
+        x = r["para_revisar"][0]
+        assert x["contexto_antes"].endswith("NO")
+        assert "«NO»" in x["motivo"]
+        assert not r["respuesta"].startswith("Sí aparece")
+        assert "Para revisar" in r["respuesta"]
+
+    def test_se_solicita_o_pendiente_justo_antes_lo_pone_en_duda(self):
+        pagina = "ORDEN MEDICA\nSe solicita colecistectomia laparoscopica, pendiente autorizacion."
+        c = cs.ubicar_cita("colecistectomia laparoscopica pendiente autorizacion", pagina)
+        assert c is not None and c.alerta == "solicita"
+
+    def test_no_se_cosen_pedazos_lejanos(self):
+        lejos = (
+            "ORDEN MEDICA\nSe realiza valoracion por cirugia general. "
+            + "Texto de relleno. " * 40
+            + "Se solicita colecistectomia laparoscopica, pendiente autorizacion."
+        )
+        assert not cs.cita_en_pagina("Se realiza ... colecistectomia laparoscopica", lejos)
+        cerca = "Se realiza colecistectomia por via laparoscopica sin complicaciones"
+        assert cs.cita_en_pagina("Se realiza colecistectomia ... laparoscopica sin", cerca)
+
+    def test_una_sola_palabra_larga_no_prueba_nada(self):
+        assert not cs.cita_en_pagina("procedimiento", cs.normalizar("Sin procedimiento"))
+
+    def test_con_bordes_de_palabra(self):
+        assert not cs.cita_en_pagina(
+            "realiza colecistectomia laparoscopica total",
+            "se irrealiza colecistectomia laparoscopica total",
+        )
+
+    def test_una_coma_o_unos_dos_puntos_no_tumban_una_cita_verdadera(self):
+        pagina = "Procedimiento realizado: Colecistectomía laparoscópica sin complicaciones"
+        assert cs.cita_en_pagina("Procedimiento realizado Colecistectomia laparoscopica", pagina)
+
+    def test_lo_que_se_muestra_es_el_texto_de_la_pagina_con_su_contexto(self, ia):
+        ia.respuestas = [
+            _contenido(
+                [_hallazgo(cita="se realiza COLECISTECTOMÍA, laparoscópica sin complicaciones")]
+            )
+        ]
+        r = _preguntar(
+            PREGUNTA_DE_YESID,
+            [("HEV_HUS538275.pdf", _historia_de_10_paginas(), cs.ORIGEN_SUBIDO)],
+        )
+        h = r["hallazgos"][0]
+        assert h["cita"] == CITA_EN_LA_PAGINA
+        assert h["contexto_antes"].endswith("Registro medico 12345")
+        assert h["contexto_despues"].startswith(". Sangrado escaso")
+
+    def test_otra_frase_antes_o_sin_complicaciones_despues_no_la_ponen_en_duda(self):
+        pagina = "Paciente sin dolor. Se realiza colecistectomia laparoscopica sin complicaciones"
+        c = cs.ubicar_cita("Se realiza colecistectomia laparoscopica", pagina)
+        assert c is not None and c.alerta == ""
+
+    def test_no_de_numero_no_es_una_negacion(self):
+        pagina = "No. de autorizacion 778899 para colecistectomia laparoscopica"
+        c = cs.ubicar_cita("No. de autorizacion 778899 para colecistectomia", pagina)
+        assert c is not None and c.alerta == ""
+
+    def test_si_esta_dos_veces_se_prefiere_donde_nada_la_contradice(self):
+        pagina = (
+            "Dia 1: NO se realiza colecistectomia laparoscopica por falta de sala.\n"
+            "Dia 2: se realiza colecistectomia laparoscopica sin complicaciones."
+        )
+        c = cs.ubicar_cita("se realiza colecistectomia laparoscopica", pagina)
+        assert c is not None and c.alerta == ""
+
+
+class TestFechaYMedicoConBordes:
+    """Hallazgo 2: «1/03/2026» pasaba con «11/03/2026» escrito, y «Rios» con
+    «Barrios»; el nombre del paciente pasaba como médico."""
+
+    PAGINA = (
+        "DESCRIPCION QUIRURGICA\nFecha: 11/03/2026 08:45\n"
+        "Cirujano: DR. JUAN CARLOS BARRIOS GOMEZ\n"
+        "se realiza colecistectomia laparoscopica sin complicaciones"
+    )
+
+    @pytest.mark.parametrize(
+        "fecha", ["1/03/2026", "11/03/20", "1/03/202", "08:4", "2026", "03/2026"]
+    )
+    def test_una_fecha_a_medias_o_dentro_de_otra_no_vale(self, fecha):
+        assert not cs.fecha_en_pagina(fecha, cs.normalizar(self.PAGINA))
+
+    @pytest.mark.parametrize("fecha", ["11/03/2026", "11-03-2026", "11/03/2026 08:45"])
+    def test_la_fecha_completa_si(self, fecha):
+        assert cs.fecha_en_pagina(fecha, self.PAGINA)
+
+    def test_la_fecha_en_letras_tambien_con_bordes(self):
+        pagina = "Fecha: 12 de marzo de 2026"
+        assert not cs.fecha_en_pagina("2 de marzo de 2026", pagina)
+        assert cs.ubicar_fecha("12 de Marzo de 2026", pagina) == "12 de marzo de 2026"
+
+    def test_un_apellido_dentro_de_otro_no_es_el_medico(self):
+        comp = cs.comprobar_hallazgos(
+            [
+                {
+                    "archivo": "HC.pdf",
+                    "pagina": 1,
+                    "fecha": "1/03/2026",
+                    "medico": "Dr. Rios",
+                    "cita": "se realiza colecistectomia laparoscopica sin complicaciones",
+                }
+            ],
+            [_doc("HC.pdf", [self.PAGINA])],
+        )
+        h = comp.hallazgos[0]
+        assert h["fecha"] == "" and h["medico"] == ""
+        frase = cs._frase_encontrado(comp)
+        assert "Rios" not in frase and "1/03/2026" not in frase
+
+    def test_el_paciente_no_es_el_medico(self):
+        pagina = (
+            "EPICRISIS\nPaciente: MARIA FERNANDA LOPEZ RUIZ\nFecha de ingreso: 01/03/2026\n"
+            "Medico tratante: DR. PEDRO GOMEZ DIAZ"
+        )
+        assert cs.ubicar_medico("MARIA FERNANDA LOPEZ RUIZ", pagina) == ""
+        assert cs.ubicar_medico("Pedro Gomez Diaz", pagina) == "DR. PEDRO GOMEZ DIAZ"
+
+    def test_un_nombre_sin_marca_de_profesional_cerca_no_es_el_medico(self):
+        pagina = (
+            "EPICRISIS\nFamiliar responsable JORGE ENRIQUE DIAZ MORA telefono 3001234567\n"
+            "Se realiza colecistectomia laparoscopica el dia 03/03/2026."
+        )
+        comp = cs.comprobar_hallazgos(
+            [
+                {
+                    "archivo": "EPI.pdf",
+                    "pagina": 1,
+                    "medico": "JORGE ENRIQUE DIAZ MORA",
+                    "cita": "Se realiza colecistectomia laparoscopica el dia",
+                }
+            ],
+            [_doc("EPI.pdf", [pagina])],
+        )
+        assert comp.hallazgos[0]["medico"] == ""
+
+
+class TestNoApareceSoloSiSeLeyoTodo:
+    """Hallazgo 3: «No aparece en los documentos leídos» aunque la IA solo
+    vio 5 de las 30 páginas que nombraban lo preguntado."""
+
+    PREGUNTA = "¿dónde dice que se le aplicó la vacuna antitetánica y en qué fecha?"
+
+    def test_con_candidatas_por_fuera_es_incompleto_y_dice_cuales(self, ia):
+        datos = _kardex(30, {27: ["TOXOIDE TETANICO 0.5 ML IM aplicado en deltoides"] + KARDEX})
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(self.PREGUNTA, [("KARDEX.pdf", datos, cs.ORIGEN_SUBIDO)])
+        assert r["estado"] == cs.ESTADO_INCOMPLETO
+        assert r["respuesta"] != cs.NO_APARECE
+        por_fuera = r["paginas_por_fuera"][0]
+        assert por_fuera["archivo"] == "KARDEX.pdf" and 27 in por_fuera["paginas"]
+        assert len(por_fuera["paginas"]) + r["paginas_enviadas"] == 30
+        assert "no alcanzaron a entrar" in r["respuesta"]
+        assert "«KARDEX.pdf», págs." in r["respuesta"]
+
+    def test_un_termino_que_sale_en_casi_todas_las_paginas_pesa_poco(self):
+        tomografia = ["TOMOGRAFIA DE TORAX SIMPLE: parenquima pulmonar sin lesiones"] * 50
+        docs = asyncio.run(
+            cs.leer_documentos([("HC.pdf", _kardex(10, {10: tomografia}), cs.ORIGEN_SUBIDO)])
+        )
+        elegidas = _elegidas(cs.escoger_paginas(docs, "¿en qué fecha se hizo la tomografía?"))
+        assert (0, 9) in elegidas
+
+    def test_sin_aciertos_y_con_paginas_sin_leer_es_incompleto(self, ia):
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(
+            "tomografia de torax con contraste",
+            [("HC.pdf", _pdf([RELLENO[:] for _ in range(30)]), cs.ORIGEN_SUBIDO)],
+        )
+        assert r["estado"] == cs.ESTADO_INCOMPLETO
+        assert "leyó solo las primeras" in r["respuesta"]
+        assert "se leyeron solo las primeras páginas" in r["aviso"]
+
+    def test_si_la_ia_leyo_todo_lo_que_lo_nombra_si_dice_no_aparece(self, ia):
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(
+            PREGUNTA_DE_YESID,
+            [("HEV.pdf", _historia_de_10_paginas(), cs.ORIGEN_SUBIDO)],
+        )
+        assert r["estado"] == cs.ESTADO_NO_APARECE
+        assert r["respuesta"] == cs.NO_APARECE
+
+
+class TestLasEscaneadasConEncabezado:
+    """Hallazgo 4: una página escaneada con un encabezado impreso contaba
+    como página con texto, y la respuesta era «No aparece»."""
+
+    def test_se_dice_escaneada_y_no_dice_no_aparece(self, ia):
+        pymupdf = pytest.importorskip("pymupdf")
+        pdf = pymupdf.open()
+        _pagina_escaneada(pdf, ENCABEZADO_HUS)
+        r = _preguntar(
+            "¿dónde dice que se le hizo el procedimiento?",
+            [("HC_ESCANEADA.pdf", pdf.tobytes(), cs.ORIGEN_SUBIDO)],
+        )
+        assert r["paginas_sin_texto"] == [{"archivo": "HC_ESCANEADA.pdf", "paginas": [1]}]
+        assert r["estado"] == cs.ESTADO_SIN_RESPUESTA
+        assert "escaneados" in r["respuesta"] and "Revíselas a ojo" in r["aviso"]
+        assert ia.llamadas == []
+
+    def test_con_una_escaneada_y_sin_hallazgos_es_incompleto(self, ia):
+        pymupdf = pytest.importorskip("pymupdf")
+        pdf = pymupdf.open()
+        p = pdf.new_page()
+        p.insert_textbox(pymupdf.Rect(30, 30, 560, 800), "\n".join(RELLENO[:20]), fontsize=9)
+        _pagina_escaneada(pdf, ENCABEZADO_HUS)
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(
+            "¿dónde dice que se le hizo el procedimiento?",
+            [("HC.pdf", pdf.tobytes(), cs.ORIGEN_SUBIDO)],
+        )
+        assert r["paginas_sin_texto"] == [{"archivo": "HC.pdf", "paginas": [2]}]
+        assert r["estado"] == cs.ESTADO_INCOMPLETO
+        assert "parecen escaneadas" in r["respuesta"] and "revíselas a ojo" in r["respuesta"]
+
+
+class TestElMotorNoSeCongela:
+    """Hallazgo 5: un PDF grande dejaba el hilo del motor bloqueado y el
+    aviso le echaba la culpa a la IA, aunque nunca se le preguntó."""
+
+    def test_normalizar_y_escoger_corren_fuera_del_hilo_del_motor(self, ia, monkeypatch):
+        hilos: dict[str, set[int]] = {"normalizar": set(), "escoger": set()}
+        normalizar, escoger = cs.normalizar, cs.escoger_paginas
+
+        def _normalizar(texto):
+            if len(str(texto or "")) > 300:
+                hilos["normalizar"].add(threading.get_ident())
+            return normalizar(texto)
+
+        def _escoger(*a, **k):
+            hilos["escoger"].add(threading.get_ident())
+            return escoger(*a, **k)
+
+        monkeypatch.setattr(cs, "normalizar", _normalizar)
+        monkeypatch.setattr(cs, "escoger_paginas", _escoger)
+        ia.respuestas = [_contenido([_hallazgo()])]
+
+        async def _todo():
+            return threading.get_ident(), await cs.preguntar_a_los_soportes(
+                PREGUNTA_DE_YESID,
+                [("HEV_HUS538275.pdf", _historia_de_10_paginas(), cs.ORIGEN_SUBIDO)],
+            )
+
+        hilo_del_motor, r = asyncio.run(_todo())
+        assert r["encontrado"] is True
+        assert hilos["normalizar"] and hilo_del_motor not in hilos["normalizar"]
+        assert hilos["escoger"] and hilo_del_motor not in hilos["escoger"]
+
+    def test_mas_paginas_que_el_tope_se_dice_y_no_es_no_aparece(self, ia, monkeypatch):
+        monkeypatch.setattr(cs, "TOPE_PAGINAS", 5)
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(
+            PREGUNTA_DE_YESID, [("HEV.pdf", _historia_de_10_paginas(), cs.ORIGEN_SUBIDO)]
+        )
+        assert r["paginas_sin_leer"] == [
+            {"archivo": "HEV.pdf", "desde": 6, "hasta": 10, "motivo": cs.CORTE_TOPE}
+        ]
+        assert r["documentos"][0]["paginas"] == 10 and r["documentos"][0]["paginas_leidas"] == 5
+        assert r["estado"] == cs.ESTADO_INCOMPLETO
+        assert "no se alcanzaron a leer 5 páginas" in r["respuesta"]
+        assert "«HEV.pdf», págs. 6 a 10" in r["respuesta"]
+
+    def test_la_lectura_para_a_tiempo_para_dejarle_tiempo_a_la_ia(self, ia, monkeypatch):
+        """Con el reloj de lectura vencido se lee solo la primera página, la
+        IA alcanza a contestar y la respuesta dice que el resto no se leyó por
+        tiempo."""
+        monkeypatch.setattr(cs, "RESERVA_IA_S", 1000.0)
+        monkeypatch.setattr(cs, "MINIMO_LECTURA_S", 0.0)
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(
+            PREGUNTA_DE_YESID,
+            [("HEV.pdf", _historia_de_10_paginas(), cs.ORIGEN_SUBIDO)],
+            presupuesto_s=60.0,
+        )
+        assert len(ia.llamadas) == 1
+        assert r["paginas_sin_leer"][0]["motivo"] == cs.CORTE_TIEMPO
+        assert r["estado"] == cs.ESTADO_INCOMPLETO
+        assert "muy grandes para leerlos a tiempo" in r["respuesta"]
+
+    def test_si_no_alcanzo_a_preguntar_no_le_echa_la_culpa_a_la_ia(self, ia):
+        ia.respuestas = [_contenido([_hallazgo()])]
+        r = _preguntar(
+            PREGUNTA_DE_YESID,
+            [("HEV_HUS538275.pdf", _historia_de_10_paginas(), cs.ORIGEN_SUBIDO)],
+            presupuesto_s=1.0,
+        )
+        assert ia.llamadas == []
+        assert "No alcanzó el tiempo para preguntarle" in r["aviso"]
+        assert "no contestó a tiempo" not in r["aviso"]
+
+    def test_el_lector_para_cuando_se_vence_el_reloj(self):
+        lectura = cs._leer_pdf(_historia_de_10_paginas(), 100, time.monotonic() - 1.0)
+        assert (len(lectura.paginas), lectura.total, lectura.corte) == (1, 10, cs.CORTE_TIEMPO)
+
+
+class TestLoQueLaIADijoNoSeVuelveNoAparece:
+    """Hallazgo 6: la IA lo encontraba, la comprobación fallaba por una coma o
+    por el nombre, y la respuesta era «No aparece»."""
+
+    def _r(self, ia, contenido: str, nombre: str = "HEV_HUS538275.pdf") -> dict:
+        ia.respuestas = [contenido]
+        return _preguntar(
+            PREGUNTA_DE_YESID, [(nombre, _historia_de_10_paginas(), cs.ORIGEN_SUBIDO)]
+        )
+
+    def test_la_ia_dijo_que_si_pero_no_dijo_donde(self, ia):
+        r = self._r(ia, _contenido([], encontrado=True))
+        assert r["estado"] == cs.ESTADO_PARA_REVISAR
+        assert cs.NO_APARECE not in r["respuesta"]
+        assert "no dijo en qué archivo" in r["respuesta"]
+
+    def test_lo_que_no_se_pudo_comprobar_se_muestra_marcado(self, ia):
+        cita = "Se realiza apendicectomía abierta con drenaje"
+        r = self._r(ia, _contenido([_hallazgo(cita=cita)]))
+        assert r["estado"] == cs.ESTADO_PARA_REVISAR
+        assert cs.NO_APARECE not in r["respuesta"]
+        assert r["sin_comprobar"] == [
+            {
+                "archivo": "HEV_HUS538275.pdf",
+                "pagina": 6,
+                "cita": cita,
+                "motivo": "lo que copió no está escrito así en esa página",
+            }
+        ]
+        assert "no se pudo comprobar" in r["respuesta"]
+
+    @pytest.mark.parametrize("pagina", ["PÁG 6", 6.0, "6", "pág. 6"])
+    def test_la_pagina_escrita_de_otra_forma(self, ia, pagina):
+        r = self._r(ia, _contenido([_hallazgo(pagina=pagina)]))
+        assert r["estado"] == cs.ESTADO_ENCONTRADO and r["hallazgos"][0]["pagina"] == 6
+
+    def test_el_nombre_del_archivo_sin_tildes(self, ia):
+        r = self._r(
+            ia,
+            _contenido([_hallazgo(archivo="Descripcion Quirurgica.pdf")]),
+            nombre="Descripción Quirúrgica.pdf",
+        )
+        assert r["estado"] == cs.ESTADO_ENCONTRADO
+        assert r["hallazgos"][0]["archivo"] == "Descripción Quirúrgica.pdf"
+
+    def test_los_hallazgos_como_un_objeto_y_no_una_lista(self, ia):
+        r = self._r(
+            ia, json.dumps({"encontrado": True, "respuesta": "x", "hallazgos": _hallazgo()})
+        )
+        assert r["estado"] == cs.ESTADO_ENCONTRADO
+
+
+class TestElFolioImpreso:
+    """Hallazgo 7: «ver el folio 12» o «Folio 3 de 15» se volvían «folio
+    impreso»."""
+
+    @pytest.mark.parametrize(
+        "texto,folio",
+        [
+            ("Ver descripcion quirurgica en el folio 12 de la historia.", None),
+            ("Folio 3 de 15", None),
+            ("Se aplica FL 500 cc de lactato", None),
+            ("Hoja de evolucion. Folio 59", 59),
+            ("Folio: 59", 59),
+            ("Fl. 12", 12),
+            ("NOTA\nuno\ndos\ntres\nFolio 12\ncuatro\ncinco\nseis\nfin", None),
+        ],
+    )
+    def test_solo_el_rotulo_de_la_pagina(self, texto, folio):
+        assert cs.folio_impreso(texto) == folio
+
+
+class TestDosArchivosConElMismoNombre:
+    """Hallazgo 8: dos soportes con el mismo nombre (radicado y vuelto a
+    radicar): la cita se revisaba contra el que no era."""
+
+    def _dos(self) -> list:
+        primero = _pdf([RELLENO[:5]] * 6)
+        return [
+            ("HEV_HUS538275.pdf", primero, cs.ORIGEN_SERVIDOR),
+            ("HEV_HUS538275.pdf", _historia_de_10_paginas(), cs.ORIGEN_SERVIDOR),
+        ]
+
+    def test_se_rotulan_distinto_y_se_comprueba_contra_el_correcto(self, ia_que_lee):
+        r = _preguntar(PREGUNTA_DE_YESID, self._dos())
+        assert [d["archivo"] for d in r["documentos"]] == [
+            "HEV_HUS538275.pdf",
+            "HEV_HUS538275.pdf (2)",
+        ]
+        assert "=== ARCHIVO HEV_HUS538275.pdf (2) — PÁG 6 ===" in ia_que_lee[0]
+        assert r["estado"] == cs.ESTADO_ENCONTRADO
+        h = r["hallazgos"][0]
+        assert (h["archivo"], h["nombre_archivo"], h["pagina"]) == (
+            "HEV_HUS538275.pdf (2)",
+            "HEV_HUS538275.pdf",
+            6,
+        )
+
+    def test_si_la_ia_le_quita_el_2_se_busca_en_el_otro_del_mismo_nombre(self, ia):
+        ia.respuestas = [_contenido([_hallazgo()])]
+        r = _preguntar(PREGUNTA_DE_YESID, self._dos())
+        assert r["estado"] == cs.ESTADO_ENCONTRADO
+        assert r["hallazgos"][0]["archivo"] == "HEV_HUS538275.pdf (2)"
+
+    def test_el_mismo_archivo_dos_veces_se_lee_una_y_se_dice(self, ia):
+        datos = _historia_de_10_paginas()
+        ia.respuestas = [_contenido([_hallazgo()])]
+        r = _preguntar(
+            PREGUNTA_DE_YESID,
+            [
+                ("HEV_HUS538275.pdf", datos, cs.ORIGEN_SUBIDO, 0),
+                ("copia.pdf", datos, cs.ORIGEN_SUBIDO, 1),
+            ],
+        )
+        assert [d["archivo"] for d in r["documentos"]] == ["HEV_HUS538275.pdf"]
+        assert r["documentos"][0]["posicion_subido"] == 0
+        assert r["soportes_omitidos"] == [
+            {
+                "nombre_archivo": "copia.pdf",
+                "motivo": (
+                    "es el mismo archivo que «HEV_HUS538275.pdf» (mismo contenido): se leyó una "
+                    "sola vez"
+                ),
+            }
+        ]
+
+
+class TestElIndiceQueSeEstaAbriendo:
+    """Hallazgo 9: con el índice todavía sin abrir, la espera se cortaba y
+    `get_indexer()` dejaba el hilo del motor esperando el candado."""
+
+    def test_no_congela_el_motor_y_lo_dice(self, monkeypatch):
+        import app.services.soportes_autodiscovery_service as sas
+
+        class _Lento:
+            def __init__(self):
+                time.sleep(2.5)  # abrir el índice guardado en disco
+
+            def _esta_caliente(self):
+                return True
+
+            def lookup(self, factura, auto_rebuild=True):
+                return []
+
+        monkeypatch.setattr(sas, "SoportesIndexer", _Lento)
+        monkeypatch.setattr(sas, "_indexer_singleton", None)
+
+        async def _todo():
+            peor, corriendo = 0.0, True
+
+            async def _latido():
+                nonlocal peor
+                while corriendo:
+                    t = time.monotonic()
+                    await asyncio.sleep(0.05)
+                    peor = max(peor, time.monotonic() - t - 0.05)
+
+            tarea = asyncio.create_task(_latido())
+            s = await cs.soportes_del_servidor("HUS0000538275", 5, 15_000_000, espera_s=2.0)
+            corriendo = False
+            await tarea
+            return s, peor
+
+        s, peor = asyncio.run(_todo())
+        assert peor < 0.5, f"el hilo del motor se quedó quieto {peor:.1f} s"
+        assert "se está abriendo" in s["aviso"]
+        assert s["documentos"] == []
+
+    def test_la_consulta_al_indice_corre_fuera_del_hilo_del_motor(self, tmp_path, monkeypatch):
+        import app.services.soportes_autodiscovery_service as sas
+
+        hilos: list[int] = []
+
+        class _Indice:
+            def lookup(self, factura, auto_rebuild=True):
+                hilos.append(threading.get_ident())
+                return []
+
+        async def _caliente(al_esperar=None):
+            return False
+
+        monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
+        monkeypatch.setattr(sas, "indice_caliente_sin_congelar", _caliente)
+
+        async def _todo():
+            await cs.soportes_del_servidor("HUS0000538275", 5, 15_000_000, espera_s=5.0)
+            return threading.get_ident()
+
+        hilo_del_motor = asyncio.run(_todo())
+        assert hilos and hilo_del_motor not in hilos
+
+
+class TestLaPaginaLarga:
+    """Hallazgo nuevo de la revisión: la página se escogía por su texto
+    completo, pero a la IA le llegaban solo los primeros 5.000 caracteres."""
+
+    @staticmethod
+    def _hoja_densa() -> bytes:
+        pymupdf = pytest.importorskip("pymupdf")
+        notas = "".join(
+            f"08:{i:02d} Enfermeria: paciente en sala, signos vitales estables, sin dolor, "
+            "tolera via oral.\n"
+            for i in range(70)
+        )
+        texto = (
+            notas + "DESCRIPCION QUIRURGICA Fecha: 12/07/2026 Se realiza colecistectomia "
+            "laparoscopica sin complicaciones. Cirujano DR PEREZ\n"
+        )
+        pdf = pymupdf.open()
+        p = pdf.new_page(width=842, height=1191)  # A3, letra chica
+        p.insert_textbox(pymupdf.Rect(20, 20, 822, 1171), texto, fontsize=7)
+        return pdf.tobytes()
+
+    def test_a_la_ia_le_llega_el_pedazo_donde_estan_los_terminos(self, ia):
+        datos = self._hoja_densa()
+        docs = asyncio.run(cs.leer_documentos([("HC.pdf", datos, cs.ORIGEN_SUBIDO)]))
+        assert len(docs[0].paginas[0]) > cs.TOPE_POR_PAGINA
+        assert docs[0].paginas[0].lower().find("colecistectomia") > cs.TOPE_POR_PAGINA
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(
+            "¿dónde dice que se le hizo el procedimiento?", [("HC.pdf", datos, cs.ORIGEN_SUBIDO)]
+        )
+        enviado = ia.llamadas[0]["messages"][1]["content"]
+        assert "colecistectomia laparoscopica" in enviado.lower()
+        assert cs.NOTA_PEDAZO in enviado
+        assert r["paginas_recortadas"] == [{"archivo": "HC.pdf", "paginas": [1]}]
+        # La IA dijo que no y la página se leyó a medias: no es «no aparece».
+        assert r["estado"] == cs.ESTADO_INCOMPLETO
+        assert "leyó solo el pedazo" in r["respuesta"]
+
+    def test_y_la_ia_que_lo_ve_lo_encuentra(self, ia_que_lee):
+        r = _preguntar(
+            "¿dónde dice que se le hizo el procedimiento?",
+            [("HC.pdf", self._hoja_densa(), cs.ORIGEN_SUBIDO)],
+        )
+        assert r["estado"] == cs.ESTADO_ENCONTRADO
+        assert r["hallazgos"][0]["cita"] == CITA_EN_LA_PAGINA
