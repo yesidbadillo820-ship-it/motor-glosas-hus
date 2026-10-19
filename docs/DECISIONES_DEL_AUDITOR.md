@@ -1784,6 +1784,16 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     respaldo. No se ofrece escoger un modelo de pago (G-24, P-77).
   - **«Lectura PDF avanzada»,** que es de pago, solo la ve el administrador
     (G-24).
+  - **Otra glosa pegada encima de la anterior** (o la caja borrada) es otra
+    glosa: se quitan la entidad, la factura, las fechas, la etapa, el valor
+    aceptado, los PDF y el concepto marcado de la anterior, y se avisa. Si el
+    texto nombra otra entidad que la elegida, una pastilla lo dice y la flecha
+    pregunta. Salió del caso del 19-10: en una glosa de COOSALUD, Yesid: «mire
+    este erro garrafal, dice contracto de dispensario y no el de coosalud».
+  - **Con una glosa de Mis glosas abierta** (la caja queda vacía), lo que se
+    pegue es lo que se analiza; la flecha ya no rehace la glosa abierta.
+    - Si nombra otra factura u otra entidad, es otra glosa, como arriba.
+    - Si no, es un concepto de esa factura: va con su factura y sus fechas.
   - → *Sin preguntar:* así, hasta que Yesid la revise en el PC.
 
 - **MP-02 · «Siempre el mejor modelo de IA».** Es la última parte de la frase de
@@ -2498,7 +2508,26 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     Groq, más plata.
   - *Mientras tanto:* solo «Automático».
 
+- **P-78 · «Seguir sin la factura»: ¿el servidor deja de buscarla en el texto?**
+  - Con el campo vacío, el servidor busca en el texto un número de factura (HUS
+    o, si no, de 5 a 9 cifras). Si el servidor de radicación reconoce uno
+    solo, lee sus soportes (`analizar.py`, `_factura_que_reconoce_el_servidor`).
+  - El gestor que toca «Seguir sin la factura» puede creer que no se mira nada.
+  - *Mientras tanto:* la pastilla lo dice así: «el motor solo mira el servidor
+    de radicación si el texto trae una factura que el servidor reconozca».
+
   *(19-10-2026 · rediseño de «Analizar glosa» · decide Yesid)*
+
+- **P-79 · Re-analizar una glosa de Mis glosas: ¿respeta el «Aceptar» del concepto?**
+  - Hoy `POST /glosas/{id}/reanalizar` rehace siempre una **defensa** con lo
+    guardado. Solo recibe el tono.
+  - Que también reciba el modo («Aceptar 100 %», «Aceptar parcial») y el valor
+    aceptado cambia la plata del escrito.
+  - *Mientras tanto:* con la glosa abierta, la pastilla no dice «Acepta». Para
+    aceptar un concepto se escoge en la lista de conceptos, que lo analiza
+    como glosa nueva.
+
+  *(19-10-2026 · revisión en contra de «Analizar glosa» · decide Yesid)*
 
 ### Mesa de conciliación
 

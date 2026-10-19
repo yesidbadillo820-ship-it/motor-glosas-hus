@@ -341,7 +341,9 @@ class TestEnElCodigo:
 
     def test_una_glosa_nueva_no_se_lleva_los_pdf_de_la_anterior(self):
         cuerpo = HTML.split("function nuevaGlosa(){", 1)[1].split("\n}\n", 1)[0]
-        assert "fp.value = ''" in cuerpo
+        assert "paOlvidarLaGlosaAnterior()" in cuerpo
+        limpia = HTML.split("function paOlvidarLaGlosaAnterior(){", 1)[1].split("\n}\n", 1)[0]
+        assert "fp.value = ''" in limpia
 
     def test_el_mismo_campo_de_siempre(self, panel):
         """La caja ES el campo del texto: «Responder», el lote y el análisis
@@ -353,3 +355,457 @@ class TestEnElCodigo:
         caja = panel.split('id="pa-caja"', 1)[1].split('id="pa-pastillas"', 1)[0]
         for p in PROVEEDORES:
             assert p not in caja, p
+
+
+class TestLaPlataQueSeManda:
+    """Revisión en contra del 19-10, después de fusionar el #975: lo que la
+    pastilla dice que se acepta tiene que ser lo que se manda."""
+
+    @pytest.mark.parametrize(
+        "escrito,pesos",
+        [
+            ("1.200.000", 1200000),
+            ("1200000", 1200000),
+            ("$ 85.000", 85000),
+            ("85.000,50", 85000.5),
+            ("1,200,000", 1200000),
+            ("85000,5", 85000.5),
+            ("85000.50", 85000.5),
+            ("0", 0),
+        ],
+    )
+    def test_la_cifra_se_lee_en_pesos_colombianos(self, tmp_path, escrito, pesos):
+        """«1.200.000» quedaba en 1,2: el campo numérico dejaba un solo punto."""
+        assert _json("paLeerPesos(" + json.dumps(escrito) + ")", tmp_path) == pesos
+
+    @pytest.mark.parametrize("escrito", ["1.2.3", "doce mil", "1.20", "12.5", "12,3456", ""])
+    def test_lo_que_no_se_deja_leer_no_se_escribe(self, tmp_path, escrito):
+        assert _json("paLeerPesos(" + json.dumps(escrito) + ")", tmp_path) is None
+
+    def test_la_aceptacion_total_marcada_en_el_concepto_se_ve(self, tmp_path):
+        """Con «Aceptar 100 %» marcado, analizar() manda aceptar_total: la
+        pastilla no puede decir «se defiende todo»."""
+        html = _pastillas({"texto": "x", "modo": "aceptar_total", "valor": "0"}, tmp_path)
+        assert "todo el concepto" in html
+        assert "se defiende todo" not in html
+
+    def test_la_aceptacion_parcial_marcada_dice_cuanto(self, tmp_path):
+        html = _pastillas({"texto": "x", "modo": "aceptar_parcial", "parcial": 40000}, tmp_path)
+        assert "40.000" in html and "parcial" in html
+
+    def test_una_glosa_nueva_no_hereda_el_concepto_anterior(self):
+        """Nueva glosa, Empezar de nuevo y otra glosa pegada encima usan la misma
+        limpieza: el concepto marcado (y su «Aceptar 100 %») no pasa a la siguiente."""
+        limpia = HTML.split("function paOlvidarLaGlosaAnterior(){", 1)[1].split("\n}\n", 1)[0]
+        for borra in (
+            "window._concepto_modo_actual = null;",
+            "window._concepto_valor_parcial = 0;",
+            "window._conceptoEnCurso = null;",
+            "window._glosa_id_actual = null;",
+        ):
+            assert borra in limpia, borra
+        for funcion in ("function nuevaGlosa(){", "function paCambioDeTexto(ev){"):
+            cuerpo = HTML.split(funcion, 1)[1].split("\n}\n", 1)[0]
+            assert "paOlvidarLaGlosaAnterior()" in cuerpo, funcion
+        # «Empezar de nuevo» es «Nueva glosa» y algo más (tono y buscador de CUPS).
+        limpiar = HTML.split("function paLimpiarFormulario(){", 1)[1].split("\n}\n", 1)[0]
+        assert "nuevaGlosa();" in limpiar
+
+
+class TestLaGlosaAbiertaDesdeMisGlosas:
+    """El re-análisis (POST /glosas/{id}/reanalizar) solo recibe el tono."""
+
+    def test_no_se_preguntan_datos_que_no_se_van_a_usar(self):
+        cuerpo = HTML.split("function paEnviar(){", 1)[1].split("\n}\n", 1)[0]
+        assert cuerpo.index("if(window._glosa_id_actual) return analizar();") < cuerpo.index(
+            "paQueFalta("
+        )
+
+    def test_las_pastillas_no_ofrecen_cambiar_lo_guardado(self, tmp_path):
+        html = _pastillas(
+            {
+                "texto": "x",
+                "factura": "HUS1",
+                "f_rad": "2026-01-02",
+                "f_rec": "2026-02-03",
+                "glosa_abierta": 7,
+            },
+            tmp_path,
+        )
+        assert "Glosa #7 abierta" in html
+        for paso in ("factura", "fechas", "etapa", "valor"):
+            assert "paEditar('" + paso + "')" not in html, paso
+        assert "paEditar('tono')" in html, "El tono sí viaja en el re-análisis."
+
+    def test_el_reanalisis_manda_el_tono_que_se_ve(self):
+        cuerpo = HTML.split("async function reanalizarConIA(glosaId, yaConfirmado){", 1)[1].split(
+            "\n}\n", 1
+        )[0]
+        assert "getElementById('tono-v')" in cuerpo
+        assert 'document.querySelector(\'input[name="tono"]' not in cuerpo
+
+    def test_no_se_pregunta_dos_veces(self):
+        assert "return reanalizarConIA(idActivo, true);" in HTML
+
+    @pytest.mark.parametrize("modo", ["aceptar_total", "aceptar_parcial"])
+    def test_no_promete_una_aceptacion_que_el_reanalisis_no_manda(self, tmp_path, modo):
+        """/reanalizar manda siempre «defender»: la pastilla no dice «Acepta: todo»."""
+        html = _pastillas(
+            {"texto": "x", "factura": "HUS1", "glosa_abierta": 7, "modo": modo, "parcial": 5000},
+            tmp_path,
+        )
+        assert "marcado en la lista de conceptos" not in html
+        assert "se defiende todo" in html
+
+    def test_mientras_se_rehace_la_flecha_no_lanza_otro(self):
+        """Lo encontró la revisión: Ctrl+Enter abría otro análisis de la misma factura."""
+        cuerpo = HTML.split("async function reanalizarConIA(glosaId, yaConfirmado){", 1)[1].split(
+            "\n}\n", 1
+        )[0]
+        assert cuerpo.index("_flecha.disabled = true") < cuerpo.index("fetch('/glosas/")
+        assert "if(_laApague) _flecha.disabled = false;" in cuerpo.split("}finally{", 1)[1]
+
+
+class TestUnSoloAnalisisALaVez:
+    def test_ctrl_enter_no_lanza_otro_encima(self):
+        cuerpo = HTML.split("function paEnviar(){", 1)[1].split("\n}\n", 1)[0]
+        guarda = cuerpo.index("(boton && boton.disabled) || (window._lote && window._lote.activo)")
+        assert guarda < cuerpo.index("analizar()")
+
+    def test_la_flecha_no_queda_muerta_tras_un_error(self):
+        cuerpo = HTML.split("(function bootBotonAnalizar(){", 1)[1].split("})();", 1)[0]
+        assert "if(!btn.disabled) btn.classList.remove('loading');" in cuerpo
+
+
+class TestLoSaltadoValeParaEseTexto:
+    def test_otra_glosa_vuelve_a_preguntar(self):
+        cuerpo = HTML.split("function paEnviar(){", 1)[1].split("\n}\n", 1)[0]
+        assert (
+            "if(PA_SALTADOS._texto !== datos.texto) PA_SALTADOS = { _texto: datos.texto };"
+            in cuerpo
+        )
+
+
+class TestOtraGlosaNoHeredaLaEntidad:
+    """19-10-2026, Yesid: «mire este erro garrafal, dice contracto de dispensario
+    y no el de coosalud». Pegó una glosa de COOSALUD encima de una del
+    Dispensario: la entidad siguió siendo el Dispensario y el recuadro mostró
+    el contrato 440-DIGSA/DMBUG-2025."""
+
+    def test_pegar_otra_glosa_encima_es_otra_glosa(self, tmp_path):
+        viejo = "DISPENSARIO MEDICO. TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA."
+        nuevo = "COOSALUD ENTIDAD PROMOTORA DE SALUD S.A. CL0101 1461112 EL CARGO POR ESTANCIA"
+        js = "paEsOtraGlosa(" + json.dumps(viejo) + "," + json.dumps(nuevo) + ", 'insertFromPaste')"
+        assert correr(js, tmp_path) == "true"
+
+    def test_borrar_todo_es_otra_glosa(self, tmp_path):
+        viejo = "DISPENSARIO MEDICO. TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA."
+        assert (
+            correr(
+                "paEsOtraGlosa(" + json.dumps(viejo) + ", '', 'deleteContentBackward')", tmp_path
+            )
+            == "true"
+        )
+
+    @pytest.mark.parametrize(
+        "nuevo",
+        [
+            "DISPENSARIO MEDICO. TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA. Y ALGO MAS",
+            "DISPENSARIO MEDICO. TA0201 DIFERENCIA EN EL VALOR DE LA CONSULT",
+            "URGENTE. DISPENSARIO MEDICO. TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA.",
+        ],
+    )
+    def test_escribir_o_corregir_no_es_otra_glosa(self, tmp_path, nuevo):
+        viejo = "DISPENSARIO MEDICO. TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA."
+        assert (
+            correr("paEsOtraGlosa(" + json.dumps(viejo) + "," + json.dumps(nuevo) + ")", tmp_path)
+            == "false"
+        )
+
+    def test_la_primera_glosa_no_borra_nada(self, tmp_path):
+        """Con la caja vacía (o casi), escoger la entidad y después pegar no la pierde."""
+        assert (
+            correr(
+                "paEsOtraGlosa('', 'COOSALUD EPS. TA0201 DIFERENCIA', 'insertFromPaste')", tmp_path
+            )
+            == "false"
+        )
+
+    def test_la_entidad_que_nombra_el_texto(self, tmp_path):
+        norm = "function(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();}"
+        opciones = json.dumps(["OTRA / SIN DEFINIR", "DISPENSARIO MEDICO", "COOSALUD", "NUEVA EPS"])
+        texto = json.dumps("COOSALUD ENTIDAD PROMOTORA DE SALUD S.A. CL0101")
+        assert (
+            correr("paEntidadDelTexto(" + texto + "," + opciones + "," + norm + ")", tmp_path)
+            == "COOSALUD"
+        )
+
+    def test_la_entidad_que_choca_con_el_texto_se_pregunta(self, tmp_path):
+        falta = _json(
+            "paQueFalta({eps:'DISPENSARIO MEDICO', eps_en_texto:'COOSALUD', factura:'X',"
+            " f_rad:'2026-01-01', f_rec:'2026-01-02'}, {})",
+            tmp_path,
+        )
+        assert falta == ["eps"]
+
+    def test_el_choque_se_ve_y_se_arregla_con_un_clic(self, tmp_path):
+        html = _pastillas(
+            {"texto": "x", "eps": "DISPENSARIO MEDICO", "eps_en_texto": "COOSALUD"}, tmp_path
+        )
+        assert (
+            "La glosa dice <b>COOSALUD</b> y la entidad elegida es <b>DISPENSARIO MEDICO</b>"
+            in html
+        )
+        assert "paUsarEntidad('COOSALUD')" in html
+
+    def test_el_recuadro_del_contrato_se_pide_otra_vez_si_cambia_la_entidad(self):
+        cuerpo = HTML.split("async function paPreviewLive(){", 1)[1].split("\n}\n", 1)[0]
+        assert "const clave = texto + '\\u0001' + eps;" in cuerpo
+        pintar = HTML.split("function paPintarPastillas(){", 1)[1].split("\n}\n", 1)[0]
+        assert "paPreviewLiveDebounced()" in pintar
+
+    def test_la_caja_avisa_cuando_llega_otra_glosa(self):
+        assert 'oninput="paCambioDeTexto(event); ' in HTML
+        cuerpo = HTML.split("function paCambioDeTexto(ev){", 1)[1].split("\n}\n", 1)[0]
+        assert "paOlvidarLaGlosaAnterior();" in cuerpo
+        limpia = HTML.split("function paOlvidarLaGlosaAnterior(){", 1)[1].split("\n}\n", 1)[0]
+        for borra in (
+            "sel.options[0].value",
+            "'f-factura'",
+            "'f-rad'",
+            "window._glosa_id_actual = null;",
+            "ficha-asistente-ia",
+        ):
+            assert borra in limpia, borra
+
+
+class TestUnaTeclaNoEsOtraGlosa:
+    """Revisión en contra del 19-10: corregir una letra al comienzo («TA0201»
+    → «TA0202») se tomaba como otra glosa y borraba la factura, las fechas, el
+    valor aceptado y los PDF."""
+
+    VIEJO = "TA0201 - CONSULTA, INTERCONSULTA O ATENCION DOMICILIARIA - CUPS 890202"
+
+    @pytest.mark.parametrize(
+        "tipo", ["insertText", "deleteContentBackward", "deleteContentForward", ""]
+    )
+    def test_escribir_al_comienzo_no_borra_nada(self, tmp_path, tipo):
+        nuevo = "X" + self.VIEJO[1:]
+        js = (
+            "paEsOtraGlosa("
+            + json.dumps(self.VIEJO)
+            + ","
+            + json.dumps(nuevo)
+            + ","
+            + json.dumps(tipo)
+            + ")"
+        )
+        assert correr(js, tmp_path) == "false"
+
+    def test_pegar_algo_que_empieza_igual_tampoco(self, tmp_path):
+        nuevo = self.VIEJO + " Y LA OBSERVACION DE LA ENTIDAD"
+        js = (
+            "paEsOtraGlosa("
+            + json.dumps(self.VIEJO)
+            + ","
+            + json.dumps(nuevo)
+            + ", 'insertFromPaste')"
+        )
+        assert correr(js, tmp_path) == "false"
+
+
+# Una página de mentira para correr en Node lo que lee y escribe los campos.
+_PAGINA = r"""
+var window = globalThis;
+var _el = {};
+function _campo(id, valor, opciones){
+  var attrs = {};
+  _el[id] = {id: id, value: valor, innerHTML: '', options: (opciones || []).map(function(v){ return {value: v}; }),
+    getAttribute: function(k){ return (k in attrs) ? attrs[k] : null; },
+    setAttribute: function(k, v){ attrs[k] = String(v); },
+    removeAttribute: function(k){ delete attrs[k]; },
+    classList: {toggle: function(){}}};
+  return _el[id];
+}
+document.getElementById = function(id){ return _el[id] || null; };
+function _normalizarParaMatch(s){ return String(s || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+var _avisos = [];
+function toast(t, m){ _avisos.push(t); }
+"""
+
+
+class TestLasPastillasVuelven:
+    """Lo encontró la revisión en contra (19-10): tras «Nueva glosa», si la glosa
+    siguiente daba las mismas pastillas, la región quedaba en blanco para
+    siempre, porque se vaciaba sin olvidar lo último pintado."""
+
+    def test_vaciar_y_volver_a_pintar_lo_mismo(self, tmp_path):
+        antes = (
+            _PAGINA
+            + "_campo('pa-pastillas', ''); _campo('eps-sel', 'OTRA / SIN DEFINIR', ['OTRA / SIN DEFINIR']);"
+            + "_campo('f-glosa', 'COOSALUD EPS. TA0201 DIFERENCIA EN EL VALOR $ 85.000');"
+            + "paPintarPastillas();"
+            + "var primera = _el['pa-pastillas'].innerHTML;"
+            + "_el['f-glosa'].value = ''; paPintarPastillas();"
+            + "var vacia = _el['pa-pastillas'].innerHTML;"
+            + "_el['f-glosa'].value = 'COOSALUD EPS. SO3401 FALTA LA EPICRISIS $ 230.000'; paPintarPastillas();"
+        )
+        r = _json(
+            "{primera: primera.length, vacia: vacia, otra: _el['pa-pastillas'].innerHTML}",
+            tmp_path,
+            antes,
+        )
+        assert r["primera"] > 0 and r["vacia"] == ""
+        assert "Faltan las fechas" in r["otra"], "la glosa siguiente se quedó sin pastillas"
+
+
+class TestLoPegadoConUnaGlosaAbierta:
+    """Lo encontró la revisión en contra (19-10). Al abrir una glosa de Mis glosas
+    la caja queda vacía; lo que se pegaba ahí se botaba, porque la flecha
+    rehacía la glosa abierta con lo guardado."""
+
+    def _pegar(self, tmp_path, texto, tipo="insertFromPaste"):
+        antes = (
+            _PAGINA
+            + "var _olvidos = 0;"
+            + "function paOlvidarLaGlosaAnterior(){ _olvidos++; window._glosa_id_actual = null; }"
+            + "_campo('eps-sel', 'COOSALUD', ['OTRA / SIN DEFINIR', 'COOSALUD', 'NUEVA EPS']);"
+            + "_campo('f-factura', 'HUS0000541440');"
+            + "_campo('f-glosa', "
+            + json.dumps(texto)
+            + ");"
+            + "window._glosa_id_actual = 4; _paTextoPrevio = '';"
+            + "paCambioDeTexto({inputType: "
+            + json.dumps(tipo)
+            + "});"
+        )
+        return _json(
+            "{abierta: window._glosa_id_actual, olvidos: _olvidos, avisos: _avisos,"
+            " factura: _el['f-factura'].value}",
+            tmp_path,
+            antes,
+        )
+
+    def test_un_concepto_de_la_misma_factura_se_analiza_con_sus_datos(self, tmp_path):
+        r = self._pegar(tmp_path, "TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA $ 85.000")
+        assert r["abierta"] is None, "la flecha seguiría rehaciendo la #4 y botando lo pegado"
+        assert r["olvidos"] == 0 and r["factura"] == "HUS0000541440"
+        assert r["avisos"] == ["Se analiza lo pegado"]
+
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            "NUEVA EPS. FACTURA HUS0000888888. TA0201 DIFERENCIA EN EL VALOR",
+            "NUEVA EPS. TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA",
+        ],
+    )
+    def test_otra_factura_u_otra_entidad_es_otra_glosa(self, tmp_path, texto):
+        r = self._pegar(tmp_path, texto)
+        assert r["olvidos"] == 1 and r["abierta"] is None
+
+    def test_escribir_no_suelta_la_glosa_abierta(self, tmp_path):
+        r = self._pegar(tmp_path, "TA0201 DIFERENCIA EN EL VALOR", tipo="insertText")
+        assert r["abierta"] == 4 and r["olvidos"] == 0
+
+    def test_la_etapa_que_se_ve_es_la_que_usa_el_servidor(self):
+        cuerpo = HTML.split("function paPintarPastillas(){", 1)[1].split("\n}\n", 1)[0]
+        assert "(window._glosa_id_actual && window._glosa_abierta_etapa)" in cuerpo
+        assert "window._glosa_abierta_etapa = g.etapa || 'RESPUESTA';" in HTML
+
+    def test_con_la_glosa_abierta_no_se_ofrece_lo_que_no_se_usa(self, tmp_path):
+        html = _pastillas(
+            {
+                "texto": "NUEVA EPS HUS0000888888",
+                "factura_sugerida": "HUS0000888888",
+                "eps": "COOSALUD",
+                "eps_en_texto": "NUEVA EPS",
+                "glosa_abierta": 4,
+            },
+            tmp_path,
+        )
+        assert "paUsarEntidad(" not in html and "paUsarFactura(" not in html
+
+    def test_el_correo_pegado_tampoco_hereda(self):
+        cuerpo = HTML.split("async function paPegarCorreoEPS(){", 1)[1].split("\n}\n", 1)[0]
+        assert cuerpo.index("paOlvidarLaGlosaAnterior();") < cuerpo.index(
+            "epsSel.value = opt.value"
+        )
+
+    def test_el_caso_de_ejemplo_se_ve_en_la_caja(self):
+        cuerpo = HTML.split("function cargarCasoEjemplo(){", 1)[1].split("\n}\n", 1)[0]
+        assert "paOlvidarLaGlosaAnterior();" in cuerpo and "paPintarPastillas();" in cuerpo
+
+
+class TestLaUltimaVueltaDeLaRevision:
+    """Lo que confirmaron los verificadores al cerrar la revisión en contra (19-10)."""
+
+    @pytest.mark.parametrize(
+        "nuevo",
+        [
+            # Se seleccionó «TA0202» y se pegó «TA0203» con Ctrl+V.
+            "TA0203 - CONSULTA, INTERCONSULTA O ATENCION DOMICILIARIA - CUPS 890202",
+            # El corrector cambió una palabra cerca del comienzo.
+            "TA0202 - CONSULTAS, INTERCONSULTA O ATENCION DOMICILIARIA - CUPS 890202",
+            # Se pegó otro CUPS encima del CUPS.
+            "TA0202 - CONSULTA, INTERCONSULTA O ATENCION DOMICILIARIA - CUPS 890301",
+        ],
+    )
+    def test_pegar_un_codigo_encima_del_codigo_no_es_otra_glosa(self, tmp_path, nuevo):
+        viejo = "TA0202 - CONSULTA, INTERCONSULTA O ATENCION DOMICILIARIA - CUPS 890202"
+        js = "paEsOtraGlosa(" + json.dumps(viejo) + "," + json.dumps(nuevo) + ", 'insertFromPaste')"
+        assert correr(js, tmp_path) == "false"
+
+    def _pegar_encima(self, tmp_path, viejo, nuevo):
+        antes = (
+            _PAGINA
+            + "var _olvidos = 0;"
+            + "function paOlvidarLaGlosaAnterior(){ _olvidos++; }"
+            + "_campo('eps-sel', 'COOSALUD', ['OTRA / SIN DEFINIR', 'COOSALUD']);"
+            + "_campo('f-factura', 'HUS0000541440');"
+            + "_campo('f-glosa', "
+            + json.dumps(nuevo)
+            + ");"
+            + "_paTextoPrevio = "
+            + json.dumps(viejo)
+            + ";"
+            + "paCambioDeTexto({inputType: 'insertFromPaste'});"
+        )
+        return _json("{olvidos: _olvidos}", tmp_path, antes)["olvidos"]
+
+    PLANTILLA = (
+        "COOSALUD EPS. GLOSA TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA DE LA FACTURA {f}."
+        " SE OBJETA EL MAYOR VALOR COBRADO FRENTE A LA TARIFA PACTADA EN EL CONTRATO."
+    )
+
+    def test_la_misma_plantilla_con_otra_factura_es_otra_glosa(self, tmp_path):
+        """El texto casi igual no basta: si nombra otra factura, los campos son de otra."""
+        viejo = self.PLANTILLA.format(f="HUS0000541440")
+        nuevo = self.PLANTILLA.format(f="HUS0000549506")
+        assert self._pegar_encima(tmp_path, viejo, nuevo) == 1
+
+    def test_la_misma_plantilla_con_la_misma_factura_no(self, tmp_path):
+        viejo = self.PLANTILLA.format(f="HUS0000541440")
+        nuevo = viejo.replace("TA0201", "TA0202")
+        assert self._pegar_encima(tmp_path, viejo, nuevo) == 0
+
+    def test_los_centavos_se_ven_como_se_mandan(self, tmp_path):
+        antes = (
+            "function fmtNumCentavos(v){ return Number(v).toLocaleString('es-CO',"
+            " {minimumFractionDigits: 2, maximumFractionDigits: 2}); }"
+        )
+        html = correr(
+            "paPastillasHTML({texto: 'x', factura: 'HUS1', valor: 85000.5})", tmp_path, antes
+        )
+        assert "85.000,50" in html and "85.001" not in html
+
+    def test_el_menu_automatico_se_cierra_al_salir_con_tab(self):
+        cuerpo = HTML.split("function paMenu(id, boton){", 1)[1].split("\n}\n", 1)[0]
+        assert "document.addEventListener('focusin'" in cuerpo
+        assert "document.querySelector('.pa-menu:not([hidden])')" in cuerpo
+
+    def test_la_caja_de_conceptos_se_lee_en_oscuro(self):
+        assert "body.dark #f-factura-conceptos{ background:#F5F7FA !important; }" in HTML
+
+    def test_los_avisos_dicen_lo_que_hace_el_servidor(self):
+        assert "Si lo que subió trae más de 1.000 letras" in HTML
+        assert "Sin número de factura el motor no puede mirar el servidor" not in HTML

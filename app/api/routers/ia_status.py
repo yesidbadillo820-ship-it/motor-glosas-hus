@@ -11,6 +11,9 @@ GET /ia-status/proveedores
 GET /ia-status/health-check
     Ping ligero a cada proveedor (1 token c/u) para verificar que
     realmente responden, no solo que la key existe.
+
+Las dos son solo del SUPER_ADMIN desde el 19-10-2026: el proveedor y el
+modelo de IA solo los ve el administrador (regla del 06-10).
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ import asyncio
 import httpx
 from fastapi import APIRouter, Depends
 
-from app.api.deps import get_usuario_actual
+from app.api.deps import get_admin
 from app.core.logging_utils import clave_para_log
 from app.core.config import get_settings
 from app.models.db import UsuarioRecord
@@ -99,7 +102,9 @@ PROVEEDORES_INFO = {
 
 @router.get("/proveedores")
 def listar_proveedores(
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    # El proveedor y el modelo de IA solo los ve el administrador (regla del
+    # 06-10); el gestor llegaba aquí con Ctrl+K → «Estado de IAs» (19-10).
+    current_user: UsuarioRecord = Depends(get_admin),
 ):
     """Lista los 3 proveedores con su configuracion y disponibilidad
     actual (solo basado en env vars, no hace ping)."""
@@ -194,7 +199,7 @@ def _calcular_fallback_chain(cfg, primary: str) -> list[str]:
 
 @router.get("/health-check")
 async def health_check(
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_admin),
 ):
     """Ping ligero a cada proveedor (~1 token c/u) para verificar
     conectividad real. Mide latencia. Usa asyncio.gather para hacerlos
@@ -259,12 +264,15 @@ async def health_check(
         import time
 
         t0 = time.time()
+        # 19-10-2026: el ping va al modelo que de verdad escribe (el primero de
+        # la cadena del catálogo), no a GROQ_MODEL tal cual.
+        modelo_ping = _cadena_groq()[0]
         try:
             from groq import AsyncGroq
 
             g = AsyncGroq(api_key=cfg.groq_api_key, timeout=10.0)
             r = await g.chat.completions.create(
-                model=cfg.groq_model,
+                model=modelo_ping,
                 messages=[{"role": "user", "content": "ping"}],
                 max_tokens=3,
                 temperature=0,
@@ -273,7 +281,7 @@ async def health_check(
             return {
                 "ok": True,
                 "latency_ms": ms,
-                "modelo": cfg.groq_model,
+                "modelo": modelo_ping,
                 "respuesta": (r.choices[0].message.content or "")[:50],
             }
         except Exception as e:

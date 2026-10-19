@@ -120,3 +120,14 @@ def mock_feriados():
         "2026-12-08",
         "2026-12-25",
     ]
+
+
+@pytest.fixture(autouse=True)
+def _anthropic_sin_marca_de_caido():
+    """19-10-2026: el dictamen recuerda 10 minutos que Anthropic no tuvo red
+    (`glosa_service._anthropic_sin_red`). Una prueba que simule un corte no
+    puede dejarle esa marca a la siguiente: cada una empieza sin ella."""
+    m = sys.modules.get("app.services.glosa_service")
+    if m is not None and hasattr(m, "_olvidar_anthropic_sin_red"):
+        m._olvidar_anthropic_sin_red()
+    yield
