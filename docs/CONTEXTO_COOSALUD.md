@@ -43,6 +43,9 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
    (CO-04, 13-10-2026). Nunca de la radicación del portal VCO, que en las
    facturas viejas o devueltas es la del cargue en VCO: así el paquete del
    09-10 se contestó en VCO con RE9901 cuando las 379 pasaban de 20 días.
+   Si una factura no está en esa hoja, se arma una con su FACTURA, la FECHA
+   RADICACION de la BD de Cartera y la FECHA RECEPCION del paquete (CO-04,
+   19-10-2026; detalle en `tools/README_consolidar_coosalud.md`).
 2. **Avisar de una vez los plazos** del hospital: 15 días hábiles desde cada
    glosa, con festivos. Agrupar las facturas por su glosa que vence primero:
    vencidas, vencen hoy, vencen en los próximos días.
