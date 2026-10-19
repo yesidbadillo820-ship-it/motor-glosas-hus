@@ -431,6 +431,21 @@ def cuenta_de_tarifa(
 
     comparaciones: list[str] = []
     a_favor_de_la_entidad: list[str] = []
+    # 14-10-2026 (batería b5dd0fd1, N06-C; regla de Yesid del 05-10, GL-4919): si
+    # la glosa dice que lo facturado y lo reconocido son de una unidad, la cuenta
+    # lo dice, y dice de cuántas unidades es lo objetado cuando la cuenta cierra
+    # exacta (`glosa_service._con_las_unidades`). La incubadora de N06 decía «EL
+    # VALOR FACTURADO, $ 500.000», y eran tres días. Los totales no se escriben.
+    _fact_txt = (
+        "EL VALOR UNITARIO FACTURADO"
+        if info_tarifa.get("facturado_es_unitario")
+        else "EL VALOR FACTURADO"
+    )
+    _rec_txt = "UN VALOR UNITARIO DE " if info_tarifa.get("reconocido_es_unitario") else ""
+    try:
+        _unidades = int(info_tarifa.get("unidades") or 0)
+    except (TypeError, ValueError):
+        _unidades = 0
     if facturado > 0:
         if facturado > pactado + tolerancia:
             a_favor_de_la_entidad.append(
@@ -438,15 +453,13 @@ def cuenta_de_tarifa(
                 f"la diferencia, {_pesos(facturado - pactado)}, favorece a la entidad"
             )
         elif facturado < pactado - tolerancia:
-            comparaciones.append(
-                f"EL VALOR FACTURADO, {_pesos(facturado)}, ES INFERIOR AL PACTADO."
-            )
+            comparaciones.append(f"{_fact_txt}, {_pesos(facturado)}, ES INFERIOR AL PACTADO.")
         else:
-            comparaciones.append(f"EL VALOR FACTURADO, {_pesos(facturado)}, ES EL PACTADO.")
+            comparaciones.append(f"{_fact_txt}, {_pesos(facturado)}, ES EL PACTADO.")
     if reconocido > 0:
         if reconocido < pactado - tolerancia:
             comparaciones.append(
-                f"LA ENTIDAD RECONOCIÓ {_pesos(reconocido)}, "
+                f"LA ENTIDAD RECONOCIÓ {_rec_txt}{_pesos(reconocido)}, "
                 f"{_pesos(pactado - reconocido)} POR DEBAJO DE LO PACTADO."
             )
         else:
@@ -466,6 +479,8 @@ def cuenta_de_tarifa(
                 f"cobrado pasa lo pactado ({_pesos(pactado)}) en "
                 f"{_pesos(reconocido + objetado - pactado)}"
             )
+    if comparaciones and _unidades > 1:
+        comparaciones.append(f"LO OBJETADO CORRESPONDE A {_unidades} UNIDADES.")
 
     if a_favor_de_la_entidad:
         return CuentaDeTarifa(

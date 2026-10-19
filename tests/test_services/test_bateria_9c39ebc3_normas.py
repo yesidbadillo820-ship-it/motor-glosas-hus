@@ -142,10 +142,17 @@ class TestLaLey1438YaNoVaEnTodaGlosa:
         assert not _LEY_1438_PARA_GLOSAS.search(bloque), bloque
 
     def test_el_manual_unico_sigue_en_la_base_comun(self):
-        """Control: lo otro de la base común se queda."""
+        """Control: lo otro de la base común se queda.
+
+        14-10-2026 (batería b5dd0fd1, H03): sigue en toda causal, pero ya no
+        entre las PRIMARIAS («citar explícitamente») sino en el marco, que se
+        nombra sin atribuirle contenido. Esta prueba exigía la orden de citarla,
+        y esa orden era la que hacía que la IA le inventara el contenido.
+        """
         for codigo in ("SO0801", "TA0801", "CO0801"):
             jur = agente_juridico(codigo, "NUEVA EPS", "INICIAL")
-            assert any("2284" in n for n in jur["normas_primarias"]), codigo
+            assert any("2284" in n for n in jur["marco"]), codigo
+            assert not any("2284" in n for n in jur["normas_primarias"]), codigo
 
 
 # ── BA-12 / BB-10: la historia clínica no es «plena prueba» ──────────────

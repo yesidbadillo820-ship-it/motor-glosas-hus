@@ -98,6 +98,9 @@ _CUADROS_DE_TRABAJO = (
     # La nota que acompaña a la relación de soportes cuando el auditor adjuntó
     # archivos: remite a «el aviso siguiente», que ya no sale.
     "el aviso siguiente es sobre el expediente",
+    # 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-02): el aviso de
+    # la orden «por su nombre» copiada es para el auditor.
+    "el escrito repite una orden del motor",
 )
 _PAT_DIV = re.compile(r"<div\b[^>]*>|</div\s*>", re.IGNORECASE)
 _PAT_DIV_ABRE = re.compile(r"<div\b[^>]*>", re.IGNORECASE)

@@ -77,8 +77,13 @@ class TestLaInsigniaDeSoportes:
     def test_distingue_no_tiene_de_no_se_sabe(self):
         """Decir «no tiene soportes» mientras el índice se arma manda a
         aceptar una glosa que sí estaba soportada."""
-        cuerpo = _funcion("mesaInsigniaSoportes")
+        # 19-10-2026: la insignia se partió en dos, la de radicación y la de
+        # lo enviado en la respuesta de glosa (MC-16); se leen las dos.
+        cuerpo = _funcion("mesaInsigniaSoportes") + _funcion("mesaInsigniaRadicacion")
         assert "CON_SOPORTES" in cuerpo and "SIN_SOPORTES" in cuerpo
+        # Lo enviado tampoco dice «no hay» mientras no se sabe.
+        enviada = _funcion("mesaInsigniaEnviada")
+        assert "SIN_RESPUESTA" in enviada and "📨?" in enviada
         assert "mesa-sop duda" in cuerpo, "falta el estado «todavía no sé»"
         # Los tres estados tienen color propio.
         for clase in (".mesa-sop.si", ".mesa-sop.no", ".mesa-sop.duda"):

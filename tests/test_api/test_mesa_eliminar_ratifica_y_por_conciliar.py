@@ -156,8 +156,7 @@ class TestLaFraseDelRatificado:
             == "EN CONCILIACION EPS LEVANTA GLOSA"
         )
         assert mesa.texto_de_la_conciliacion("x", 2000, 0, 1000, 3000) == (
-            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR "
-            "CONCEPTO DE, X."
+            "EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR CONCEPTO DE, X."
         )
 
     def test_se_reconoce_como_frase_del_motor(self):
@@ -180,7 +179,7 @@ class TestLaFraseDelRatificado:
         assert d["texto_conciliacion"] == FRASE_RATIFICA and d["texto_bloqueado"] is True
         d = _guardar(cliente, m, 1, {"acepta_ips": "189.945"})
         assert d["texto_conciliacion"] == (
-            "EN CONCILIACION ESE HUS ACEPTA GLOSA TOTAL POR EL VALOR DE $189.945 POR CONCEPTO "
+            "EN CONCILIACION EPS ACEPTA GLOSA TOTAL POR EL VALOR DE $189.945 POR CONCEPTO "
             "DE, MAYOR MVC."
         )
         assert d["texto_bloqueado"] is False
@@ -240,7 +239,7 @@ class TestLaFraseSaleDeLosValores:
         )
         linea = _linea(cliente, m, 1)
         assert linea["texto_conciliacion"] == (
-            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $1.000."
+            "EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $1.000."
         )
         assert linea["falta_concepto"] is True
 

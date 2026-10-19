@@ -256,6 +256,13 @@ def fechas_del_expediente(factura: str) -> Optional[FechasAtencion]:
     reconstruirlo: si está frío, no hay fecha y todo sigue como antes. Espera
     el archivo a lo sumo ESPERA_MAXIMA_S y recuerda lo leído VIGENCIA_S por
     factura. No lanza excepciones.
+
+    14-10-2026: en el análisis de una glosa ya no llega frío. `GlosaService.
+    analizar` lo calienta antes (`indice_caliente_sin_congelar`), así que un
+    RIPS radicado después del último recorrido del servidor ahora sí da la
+    fecha del servicio —con la que se escogen el contrato, la tarifa y la
+    vigencia de las normas—, igual que ya lo veían los soportes del escrito.
+    Antes, con el índice frío, esta consulta leía el índice viejo y no la daba.
     """
     if not factura:
         return None

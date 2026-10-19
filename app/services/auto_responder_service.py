@@ -157,6 +157,23 @@ def _texto_glosa_para_ia(db, glosa) -> str:
     return (glosa.concepto_glosa or "").strip() or (glosa.dictamen or "").strip()
 
 
+def dictamen_ya_es_respuesta(dictamen: str | None) -> bool:
+    """¿`procesar_glosa_id` se saltaría esta glosa porque ya tiene respuesta?
+
+    14-10-2026: la regla vivía escrita dentro de `procesar_glosa_id`. Salió a
+    su propia función para que «Retomar la IA» de la página de recepción
+    (`lotes_recepcion.glosas_por_retomar`) use exactamente la misma y no
+    mande a la IA glosas que de todos modos se van a saltar. Sin cambios en
+    la regla.
+    """
+    texto = (dictamen or "").strip()
+    return (
+        len(texto) > 200
+        and "PENDIENTE DE ANÁLISIS" not in texto.upper()
+        and "REQUIERE SOPORTES" not in texto.upper()
+    )
+
+
 async def procesar_glosa_id(glosa_id: int) -> dict:
     """Procesa una sola glosa en una NUEVA sesión DB.
 
@@ -178,12 +195,7 @@ async def procesar_glosa_id(glosa_id: int) -> dict:
             return {"glosa_id": glosa_id, "estado": "NO_ENCONTRADA"}
 
         # Idempotencia: si ya tiene dictamen útil, no re-procesar
-        dict_actual = (g.dictamen or "").strip()
-        if (
-            len(dict_actual) > 200
-            and "PENDIENTE DE ANÁLISIS" not in dict_actual.upper()
-            and "REQUIERE SOPORTES" not in dict_actual.upper()
-        ):
+        if dictamen_ya_es_respuesta(g.dictamen):
             return {
                 "glosa_id": glosa_id,
                 "estado": "YA_PROCESADA",
@@ -195,9 +207,27 @@ async def procesar_glosa_id(glosa_id: int) -> dict:
         # están disponibles para que la IA los referencie.
         soportes_count = 0
         try:
-            from app.services.soportes_autodiscovery_service import get_indexer
+            from app.services.soportes_autodiscovery_service import (
+                get_indexer,
+                indice_caliente_sin_congelar,
+            )
 
             if g.factura:
+                # 14-10-2026 — con el índice frío, esta consulta lo reconstruía
+                # en el hilo del motor y la página se caía mientras el lote
+                # corría. Se calienta antes en un hilo aparte; las glosas del
+                # lote que lleguen a la vez esperan la misma reconstrucción.
+                # Revisión del 14-10: queda en el registro qué glosa espera, para
+                # que se sepa por qué el lote no avanza (pueden ser minutos).
+                def _anotar_la_espera(segundos: int) -> None:
+                    if segundos == 0:
+                        logger.info(
+                            f"[auto-responder] glosa={glosa_id} espera a que termine de "
+                            "actualizarse el índice de soportes del servidor (el motor "
+                            "sigue atendiendo)."
+                        )
+
+                await indice_caliente_sin_congelar(al_esperar=_anotar_la_espera)
                 soportes_count = len(get_indexer().lookup(g.factura) or [])
         except Exception as e:
             logger.debug(f"[auto-responder] indexer lookup falló glosa={glosa_id}: {e}")
@@ -677,7 +707,43 @@ async def procesar_lote_y_enviar_excel(
     Logging agresivo en cada checkpoint para que si falla en producción
     Fly logs muestre exactamente dónde se cayó (lote IA, generación del
     .xlsx, o envío SMTP).
+
+    14-10-2026: mientras corre, el lote queda anotado en
+    `lotes_recepcion` con el número de la importación, y se quita al final
+    pase lo que pase (try/finally). Así `GET /sistema/ocupacion` lo ve y el
+    autodespliegue no reinicia el motor en pleno lote — eso dejó todas las
+    importaciones desde el 09-09 en «procesando…». Si quien llama ya lo
+    anotó (la importación en segundo plano, o «Retomar la IA»), el dueño
+    del registro es ese y es quien lo quita.
     """
+    from app.services import lotes_recepcion
+
+    propio = False
+    if rec_id:
+        # Las glosas que van a la IA quedan anotadas con el lote, para que
+        # «Retomar la IA» de otra importación con las mismas glosas no las
+        # repita (14-10-2026, revisión en contra).
+        ids_lote = list(glosa_ids if ids_ia is None else ids_ia)
+        propio = lotes_recepcion.reservar(rec_id, len(ids_lote), ids_lote)
+        if not propio:
+            lotes_recepcion.anotar_glosas(rec_id, len(ids_lote), ids_lote)
+    try:
+        return await _procesar_lote_y_enviar_excel(
+            glosa_ids, excel_original, resumen, ids_ia=ids_ia, rec_id=rec_id
+        )
+    finally:
+        if propio:
+            lotes_recepcion.soltar(rec_id)
+
+
+async def _procesar_lote_y_enviar_excel(
+    glosa_ids: list[int],
+    excel_original: bytes,
+    resumen: dict,
+    ids_ia: list[int] | None = None,
+    rec_id: int | None = None,
+) -> dict:
+    """El lote y el correo, sin el registro (ver `procesar_lote_y_enviar_excel`)."""
     # ids_ia = subconjunto a procesar con IA (creadas/actualizadas). Si es
     # None se usa glosa_ids (compat). En una reimportación 100% duplicada
     # ids_ia llega vacío: NO se re-corre la IA (los dictámenes ya existen)

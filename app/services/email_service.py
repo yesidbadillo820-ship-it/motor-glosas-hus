@@ -1,3 +1,4 @@
+import asyncio
 import html as _html
 import re
 import smtplib
@@ -1086,7 +1087,10 @@ async def enviar_excel_recepcion_con_respuestas(
     if cfg.alertas_email:
         try:
             logger.info("[EXCEL-EMAIL] generando broadcast sin resaltado...")
-            xlsx_broadcast = generar_excel_con_respuestas(
+            # En un hilo aparte: armar el Excel no puede dejar al motor sin
+            # atender a nadie mientras tanto (14-10-2026).
+            xlsx_broadcast = await asyncio.to_thread(
+                generar_excel_con_respuestas,
                 excel_original,
                 respuestas_por_clave,
                 gestor_destacar=None,
@@ -1148,7 +1152,8 @@ async def enviar_excel_recepcion_con_respuestas(
         logger.info(f"[EXCEL-EMAIL] Gestor '{nombre_gestor}' → emails={emails}")
 
         try:
-            xlsx_bytes = generar_excel_con_respuestas(
+            xlsx_bytes = await asyncio.to_thread(
+                generar_excel_con_respuestas,
                 excel_original,
                 respuestas_por_clave,
                 gestor_destacar=nombre_gestor,

@@ -71,12 +71,18 @@ async def auditar_factura(
     Auditoria: cada llamada queda registrada (PHI: revisar historias
     clínicas es sensible).
     """
-    from app.services.soportes_autodiscovery_service import get_indexer
+    from app.services.soportes_autodiscovery_service import (
+        get_indexer,
+        indice_caliente_sin_congelar,
+    )
     from app.services.auditor_forense import auditar_forense, escoger_soportes_para_forense
 
     factura = payload.factura.strip().upper()
     pregunta = payload.pregunta.strip()
 
+    # 14-10-2026 — con el índice frío, la consulta lo reconstruía en el hilo
+    # del motor y la página se caía. Se calienta antes en un hilo aparte.
+    await indice_caliente_sin_congelar()
     indexer = get_indexer()
     soportes = indexer.lookup(factura)
     if not soportes:

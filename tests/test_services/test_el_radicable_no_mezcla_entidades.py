@@ -31,6 +31,8 @@ from app.services.excel_radicable import (
 COOSALUD = "C240031 - COOSALUD ENTIDAD PROMOTORA DE SALUD S.A. SUBSIDIADO"
 EJERCITO = "U220311 - DIRECCION DE SANIDAD EJERCITO - DISPENSARIO MEDICO BUCARAMANGA"
 
+RESPUESTA = "<p>La tarifa facturada es la pactada en el contrato.</p>"
+
 # Las 6 facturas del Ejército que se colaban en el radicable de COOSALUD.
 FACTURAS_EJERCITO = [
     ("HUS0000538907", 2_319_514),
@@ -48,6 +50,9 @@ def db():
     Base.metadata.create_all(engine)
     sesion = sessionmaker(bind=engine)()
     # 29 de COOSALUD (mayoría) + las 6 del Ejército, como el lote real.
+    # 14-10-2026: todas con respuesta escrita. Una glosa sin respuesta ya no
+    # va en el radicable (test_el_letrero_no_se_radica.py), y lo que se mide
+    # acá es que cada entidad reciba lo suyo, no eso.
     for i in range(29):
         sesion.add(
             GlosaRecord(
@@ -55,6 +60,7 @@ def db():
                 factura=f"HUS000053{i:04d}",
                 valor_objetado=20_000,
                 codigo_glosa="TA2901",
+                dictamen=RESPUESTA,
             )
         )
     for factura, valor in FACTURAS_EJERCITO:
@@ -64,6 +70,7 @@ def db():
                 factura=factura,
                 valor_objetado=valor,
                 codigo_glosa="FA5801",
+                dictamen=RESPUESTA,
             )
         )
     sesion.commit()

@@ -15,6 +15,11 @@ import re
 # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-15): la historia
 # clínica ya no se llama «PLENA PRUEBA» (SO y CL), sino «PRUEBA DOCUMENTAL
 # IDÓNEA», como manda la regla 8.quaterdecies (d) del system prompt.
+# 14-10-2026 (batería b5dd0fd1, H14): y esa calificación ya no va pegada a la
+# Res. 1995 («… IDÓNEA (RES. 1995/1999)», «EL VALOR PROBATORIO QUE LE CONFIERE»):
+# su art. 1 solo define la historia clínica, y la IA le atribuía lo otro.
+# 14-10-2026 (N09-A y CON-05): la réplica de urgencias ya no cita el art. 20 del
+# Decreto 4747, que es el del RIPS.
 CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
     "TA": [
         {
@@ -33,7 +38,7 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
     "SO": [
         {
             "contra": "La EPS alega que los soportes 'no son legibles' o 'no son suficientes'.",
-            "preanulacion": "SIN QUE SEA ADMISIBLE RECHAZAR SOPORTES QUE OBRAN EN EL EXPEDIENTE INSTITUCIONAL BAJO ARGUMENTOS DE LEGIBILIDAD O FORMATO, PUES LA HISTORIA CLÍNICA CONSTITUYE DOCUMENTO MÉDICO-LEGAL Y PRUEBA DOCUMENTAL IDÓNEA (RES. 1995/1999) Y LOS ERRORES FORMALES SON SUBSANABLES (CIRCULAR 030/2013).",
+            "preanulacion": "SIN QUE SEA ADMISIBLE RECHAZAR SOPORTES QUE OBRAN EN EL EXPEDIENTE INSTITUCIONAL BAJO ARGUMENTOS DE LEGIBILIDAD O FORMATO, PUES LA HISTORIA CLÍNICA, QUE LA RESOLUCIÓN 1995 DE 1999 DEFINE COMO DOCUMENTO PRIVADO, OBLIGATORIO Y SOMETIDO A RESERVA, ES PRUEBA DOCUMENTAL IDÓNEA, Y LOS ERRORES FORMALES SON SUBSANABLES (CIRCULAR 030/2013).",
             "afirma_soportes": True,
         },
         {
@@ -48,7 +53,7 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
     "AU": [
         {
             "contra": "La EPS alega que 'no se solicitó autorización previa' pese a ser urgencia.",
-            "preanulacion": "LA AUTORIZACIÓN PREVIA NO CONSTITUYE REQUISITO LEGAL EN LA ATENCIÓN DE URGENCIAS (ART. 168 LEY 100/1993; ART. 20 DECRETO 4747/2007), SIENDO LA SOLA CONFIGURACIÓN DEL HECHO VITAL LA QUE ACTIVA LA COBERTURA OBLIGATORIA.",
+            "preanulacion": "LA AUTORIZACIÓN PREVIA NO CONSTITUYE REQUISITO LEGAL EN LA ATENCIÓN DE URGENCIAS (ART. 168 LEY 100/1993), SIENDO LA SOLA CONFIGURACIÓN DEL HECHO VITAL LA QUE ACTIVA LA COBERTURA OBLIGATORIA.",
         },
         {
             "contra": "La EPS argumenta que 'el paciente debió ser remitido a red contratada'.",
@@ -72,7 +77,7 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
         },
         {
             "contra": "La EPS alega 'falta de indicación clínica' pese a la historia clínica.",
-            "preanulacion": "LA HISTORIA CLÍNICA, CON EL VALOR PROBATORIO QUE LE CONFIERE LA RESOLUCIÓN 1995 DE 1999, DOCUMENTA LA INDICACIÓN CLÍNICA CON VALOR DE PRUEBA DOCUMENTAL IDÓNEA, NO SIENDO ADMISIBLE DESCONOCERLA POR REVISIÓN DOCUMENTAL ADMINISTRATIVA.",
+            "preanulacion": "LA HISTORIA CLÍNICA, QUE LA RESOLUCIÓN 1995 DE 1999 DEFINE COMO DOCUMENTO PRIVADO, OBLIGATORIO Y SOMETIDO A RESERVA, DOCUMENTA LA INDICACIÓN CLÍNICA Y ES PRUEBA DOCUMENTAL IDÓNEA, NO SIENDO ADMISIBLE DESCONOCERLA POR REVISIÓN DOCUMENTAL ADMINISTRATIVA.",
             "afirma_soportes": True,
         },
     ],

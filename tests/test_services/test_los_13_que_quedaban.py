@@ -128,7 +128,12 @@ class TestN23LasPalabrasDeLaGlosa:
         from app.services.glosa_service import _afirma_hechos_clinicos_sin_soporte
 
         assert not _afirma_hechos_clinicos_sin_soporte(FRASE_N23, False, GLOSA_N23)
-        assert _afirma_hechos_clinicos_sin_soporte(FRASE_N23, False)
+        # 14-10-2026 (batería b5dd0fd1, SM-03): sin la glosa también queda libre.
+        # Esta línea fijaba que sin la glosa sí se marcaba, y era una marca de más:
+        # el verbo es el «NO SE EVIDENCIA» del punto (3), negado y de otra parte de
+        # la enumeración, y desde ese día el freno no lo cuenta (MG-03: lo negado
+        # no cuenta).
+        assert not _afirma_hechos_clinicos_sin_soporte(FRASE_N23, False)
 
     def test_una_afirmacion_de_verdad_se_sigue_marcando(self):
         from app.services.extractor_folios import afirmaciones_documentales_sin_respaldo
@@ -386,7 +391,11 @@ def test_la_sugerencia_del_hecho_clinico_no_lleva_al_mismo_freno():
         "SE SOLICITA A LA ENTIDAD QUE PRECISE QUÉ SOPORTE ECHA DE MENOS, PUES SU GLOSA NO LO "
         "INDICA."
     )
-    assert _afirma_hechos_clinicos_sin_soporte(vieja, False)
+    # 14-10-2026 (batería b5dd0fd1, SM-03): fijaba que el freno marcaba la vieja
+    # por «…DE LA HISTORIA CLÍNICA… SU GLOSA NO LO INDICA». Era una marca de más
+    # (el «INDICA» va negado y habla de la glosa), y desde ese día el freno no la
+    # cuenta. Lo que cuida la prueba sigue: la nueva no lleva al mismo freno.
+    assert not _afirma_hechos_clinicos_sin_soporte(vieja, False)
     assert not _afirma_hechos_clinicos_sin_soporte(nueva, False)
 
 
@@ -408,7 +417,10 @@ async def test_el_reintento_del_hecho_clinico_pide_el_soporte_sin_nombrar_el_doc
     # Revisión en contra del 13-10: la SO0101 ya dice cuál es (la epicrisis), y
     # el prompt del caso dice «no le pidas precisarlo». El pedido dice lo mismo:
     # ofrecerla por su nombre, sin un verbo clínico al lado.
-    assert "«epicrisis» por su nombre" in pedido.lower()
+    # 14-10-2026 (batería b5dd0fd1, SM-05): fijaba «ofrece «epicrisis» por su
+    # nombre», que la IA copiaba en el escrito; ahora la oración que la ofrece.
+    assert "pone a disposición de la entidad la epicrisis" in pedido.lower()
+    assert "por su nombre" not in pedido.lower()
     assert "precise qué" not in pedido
     assert "exige a la EPS que precise" not in pedido
     assert "qué documento y qué folio" not in pedido

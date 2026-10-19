@@ -26,8 +26,16 @@ import re
 # ──────────────────────────────────────────────────────────────────────
 
 # Valor reconocido por la EPS
+# 14-10-2026 (batería b5dd0fd1, CON-04 y N06-B). En el formato de FAMISANAR,
+# «SE RECONOCE LO AUTORIZADO; SE OBJETA DIFERENCIA DE $ 660300» mide justo los 40
+# caracteres que se dejaban entre «SE RECONOCE» y la cifra, y el patrón se quedaba
+# con lo OBJETADO: el prompt le decía a la IA «La EPS reconoce solo $660300»
+# (N05 $4500, N06 $660300, N07 $307000), y N06-2 escribió que «EL VALOR
+# RECONOCIDO POR LA EPS ES $660.300». El tramo ya no cruza el «;» ni una cifra
+# que viene detrás de OBJET…, GLOS… o DIFERENCIA: sin cifra no se inventa ninguna.
 _PAT_RECONOCE = re.compile(
-    r"(?:SE\s+RECONOCE|RECONOCEMOS|SE\s+PAGA|RECONOCIDO)[^$]{0,40}?"
+    r"(?:SE\s+RECONOCE|RECONOCEMOS|SE\s+PAGA|RECONOCIDO)"
+    r"(?:(?!OBJET|GLOS|DIFERENCIA|;)[^$]){0,40}?"
     r"\$\s*([\d.,]+)",
     re.IGNORECASE,
 )
@@ -154,10 +162,22 @@ def extraer_puntos_eps(texto_glosa: str) -> dict:
         valor_reconocido = "$" + m.group(1).strip().rstrip(".,")
 
     # Descuento aplicado
-    descuento_aplicado = None
-    m = _PAT_DESCUENTO.search(texto)
-    if m:
-        descuento_aplicado = m.group(1).strip().upper()
+    # 14-10-2026 (batería b5dd0fd1, R-04 de la revisión en contra): todas las
+    # coincidencias, no solo la primera. En «SE LIQUIDA A TARIFA UVB CON DESCUENTO
+    # DEL 20%» la primera es «TARIFA UVB», y con ella el −20 % quedaba escondido:
+    # el prompt lo daba como lo que pacta el contrato de FAMISANAR (−5 %). El punto
+    # que se le muestra a la IA es el primero que trae un número (porcentaje o
+    # factor); la UVB sola, si no hay otro. `descuentos_citados` los trae todos,
+    # para compararlos con el contrato (`es_el_descuento_del_contrato`).
+    descuentos_citados: list[str] = []
+    for m in _PAT_DESCUENTO.finditer(texto):
+        d = re.sub(r"\s+", " ", m.group(1).strip().upper())
+        if d not in descuentos_citados:
+            descuentos_citados.append(d)
+    descuento_aplicado = next(
+        (d for d in descuentos_citados if re.search(r"\d", d)),
+        descuentos_citados[0] if descuentos_citados else None,
+    )
 
     # CUPS alternativo
     # 09-10-2026 (batería 71cab92a, N22 y N25): «SE RECONOCE TARIFA SOAT… -
@@ -211,6 +231,7 @@ def extraer_puntos_eps(texto_glosa: str) -> dict:
         "motivo_principal": motivo_principal,
         "valor_reconocido": valor_reconocido,
         "descuento_aplicado": descuento_aplicado,
+        "descuentos_citados": descuentos_citados,
         "cups_alternativo": cups_alternativo,
         "soportes_faltantes": soportes_faltantes,
         "exige_devolucion": exige_devolucion,
@@ -226,6 +247,7 @@ def _vacio() -> dict:
         "motivo_principal": None,
         "valor_reconocido": None,
         "descuento_aplicado": None,
+        "descuentos_citados": [],
         "cups_alternativo": None,
         "soportes_faltantes": [],
         "exige_devolucion": False,
@@ -234,7 +256,77 @@ def _vacio() -> dict:
     }
 
 
-def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
+def porcentaje_pactado(contrato: dict | None) -> int | None:
+    """El descuento que pacta el contrato, en puntos enteros (factor 0,95 → 5), o None.
+
+    14-10-2026 (batería b5dd0fd1, R-10 de la revisión en contra): una sola cuenta
+    para el bloque de los puntos de la EPS, el cálculo de ejemplo del prompt y el
+    freno de la ficha (`glosa_service._llama_indebido_el_descuento_pactado`). Del
+    factor de la ficha; sin factor, del «-X %» de la tarifa pactada.
+    """
+    if not isinstance(contrato, dict):
+        return None
+    try:
+        factor = float(contrato.get("factor") or 0)
+    except (TypeError, ValueError):
+        factor = 0.0
+    if 0 < factor < 1:
+        return int(round((1 - factor) * 100))
+    m = re.search(r"-\s*(\d{1,2})\s*%", str(contrato.get("tarifa") or ""))
+    return int(m.group(1)) if m else None
+
+
+def es_el_descuento_del_contrato(
+    descuento: str | list[str] | tuple[str, ...] | None, contrato: dict | None
+) -> bool:
+    """¿El «-X %» (o la UVB) que cita la glosa es lo que pacta el propio contrato?
+
+    14-10-2026 (batería b5dd0fd1, CON-03 y N06-A). `contrato` es la ficha del
+    BLOQUE 1 (`glosa_ia_prompts.get_contrato`), y quien llama la pasa solo si
+    el contrato rige y la causal es de tarifa o de contrato. Con FAMISANAR
+    (factor 0,95, «SOAT UVB VIGENTE -5 %») la glosa dice «EQUIVALENTE A TARIFA
+    SOAT_UVB-2026 + -5%»: ese −5 % es el del contrato.
+
+    `descuento` puede ser uno solo o todos los que cita la glosa
+    (`extraer_puntos_eps()["descuentos_citados"]`; R-04, 14-10-2026). Si la glosa
+    trae algún porcentaje o factor, todos tienen que ser el del contrato: en
+    «TARIFA UVB CON DESCUENTO DEL 20%» el −20 % no es lo pactado aunque la UVB sí
+    lo sea. «TARIFA UVB» o «UVB VIGENTE» cuentan como lo pactado solo si la
+    glosa no trae otro porcentaje.
+    """
+    if not descuento or not isinstance(contrato, dict):
+        return False
+    citados = [descuento] if isinstance(descuento, str) else list(descuento)
+    citados = [str(c).upper() for c in citados if c]
+    if not citados:
+        return False
+    tarifa = str(contrato.get("tarifa") or "").upper()
+    try:
+        factor = float(contrato.get("factor") or 0)
+    except (TypeError, ValueError):
+        factor = 0.0
+    pactado = porcentaje_pactado(contrato)
+    con_numero: list[bool] = []
+    for desc in citados:
+        m = re.search(r"FACTOR\s+(\d+\.\d+)", desc)
+        if m:
+            con_numero.append(0 < factor < 1 and abs(float(m.group(1)) - factor) < 0.0005)
+            continue
+        m = re.search(r"(\d{1,2})\s*%", desc)
+        if m:
+            con_numero.append(pactado is not None and int(m.group(1)) == pactado)
+    if con_numero:
+        return all(con_numero)
+    # «TARIFA UVB», «UVB VIGENTE»: la UVB es la base del contrato que la pacta.
+    return any("UVB" in desc for desc in citados) and "UVB" in tarifa
+
+
+def bloque_puntos_a_refutar(
+    puntos: dict,
+    parrafo_frente: bool = False,
+    contrato_que_rige: dict | None = None,
+    documento_que_precisa: str = "",
+) -> str:
     """Construye el bloque a anexar al user_prompt para que el LLM
     sepa qué debe atacar punto por punto.
 
@@ -245,6 +337,14 @@ def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
     antes del cierre (`few_shot_gold.pide_el_parrafo_frente_a_la_glosa`). La
     plantilla es de un solo párrafo: pedir un «párrafo 2» contradecía la
     regla de copiarla, y lo que la EPS objeta va en ese párrafo.
+
+    `contrato_que_rige` (14-10-2026, batería b5dd0fd1): la ficha del BLOQUE 1,
+    solo cuando el contrato rige y la causal es de tarifa o de contrato (ver
+    `es_el_descuento_del_contrato`).
+
+    `documento_que_precisa` (14-10-2026, batería b5dd0fd1): el documento que la
+    glosa ya nombra (`lo_que_pide_la_entidad.documento_que_ya_preciso`), el mismo
+    que reciben el system prompt y el aviso de expediente.
     """
     donde = (
         "Con la plantilla del banco HUS no hay «párrafo 2»: el párrafo corto «FRENTE A LA "
@@ -254,10 +354,30 @@ def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
     )
     if not puntos:
         return ""
+    # 14-10-2026 (batería b5dd0fd1, CON-03 y N06-A). Con FAMISANAR el «-5%» de la
+    # glosa es el factor del contrato que el BLOQUE 1 da como pactado, y este
+    # bloque le mandaba a la IA refutarlo como descuento unilateral con los arts.
+    # 871 y 1602: las tres vueltas de N06 escribieron «UN DESCUENTO UNILATERAL
+    # DEL -5% SIN FUNDAMENTO CONTRACTUAL». Ese descuento ya no es un punto que se
+    # refuta: va como nota, sin decir dónde está la diferencia (la base, el código
+    # o la cantidad), que eso lo dicen los datos.
+    _desc_pactado = es_el_descuento_del_contrato(
+        puntos.get("descuentos_citados") or puntos.get("descuento_aplicado"), contrato_que_rige
+    )
+    nota_descuento = (
+        f"⚠ El «{puntos['descuento_aplicado']}» que cita la glosa es lo que pacta el "
+        "contrato del BLOQUE 1 "
+        f"(«{str((contrato_que_rige or {}).get('tarifa') or '').strip()}»): no lo llames "
+        "descuento unilateral ni no pactado. Si la cifra que reconoce la entidad no cuadra "
+        "con lo pactado, discute la base o el código sobre el que se aplicó, con los datos "
+        "del BLOQUE 1."
+        if _desc_pactado
+        else ""
+    )
     tiene_algo = any(
         [
             puntos.get("valor_reconocido"),
-            puntos.get("descuento_aplicado"),
+            puntos.get("descuento_aplicado") and not _desc_pactado,
             puntos.get("cups_alternativo"),
             puntos.get("soportes_faltantes"),
             puntos.get("exige_devolucion"),
@@ -288,8 +408,9 @@ def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
                 f"{donde} DEBE contestar ESA afirmación, no otra. Si respondes",
                 "sobre un tema distinto —aunque sea correcto— la EPS ratifica la",
                 "glosa: lo que no se contesta se da por aceptado.",
-                "",
             ]
+            + ([nota_descuento] if nota_descuento else [])
+            + [""]
         )
 
     partes = [
@@ -313,7 +434,7 @@ def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
             "VALOR FACTURADO según el contrato/manual aplicable."
         )
         n += 1
-    if puntos.get("descuento_aplicado"):
+    if puntos.get("descuento_aplicado") and not _desc_pactado:
         partes.append(
             f"  {n}. La EPS aplica un descuento unilateral "
             f'("{puntos["descuento_aplicado"]}") — invoca Art. 871 '
@@ -346,18 +467,32 @@ def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
             for doc in puntos["soportes_faltantes"]
             if not re.match(r"(?:SOPORTE|DOCUMENTO)", doc)
         ]
-        _ofrecer = (
-            "ofrécelo por su nombre: la entidad ya dijo cuál echa de menos, no le "
-            "pidas precisarlo. "
-            if _nombrados
-            else "ofrécelo y exige a la entidad que precise cuál echa de menos. "
-        )
+        _ofrecer = "ofrécelo y exige a la entidad que precise cuál echa de menos. "
+        # 14-10-2026 (batería b5dd0fd1, SM-05 y N08-C): «ofrécelo por su nombre»
+        # salía copiado en el escrito («PUEDEN SER PROPORCIONADOS DE INMEDIATO POR
+        # NOMBRE», N08-2). Ahora la oración que lo ofrece, con el documento que
+        # precisó la entidad: el mismo de todo el prompt (`documento_que_precisa`),
+        # no el pedazo que lee este analizador («faltan: ORDEN MEDICA» cuando el
+        # resto del prompt decía «ORDEN MEDICA Y RESULTADO DEL HEMOGRAMA»).
+        if documento_que_precisa or _nombrados:
+            from app.services.glosa_ia_prompts import ofrecelo_con_la_oracion
+
+            _doc = documento_que_precisa or " Y ".join(_nombrados[:3])
+            soportes = documento_que_precisa or soportes
+            _ofrecer = (
+                "la entidad ya dijo cuál echa de menos, no le pidas precisarlo; "
+                + ofrecelo_con_la_oracion(_doc)
+                + ". "
+            )
         partes.append(
             f"  {n}. La EPS dice que faltan: {soportes} — si no tienes ese "
             "documento a la vista, no digas que está en el expediente: "
             + _ofrecer
-            + "Fundamento: Resolución 1995/1999 (la historia clínica como "
-            "prueba documental idónea), la norma de RIPS vigente al momento "
+            # 14-10-2026 (batería b5dd0fd1, H14): la calificación es del
+            # hospital, no de la resolución (su art. 1 solo define la historia).
+            + "Fundamento: la historia clínica, que la Resolución 1995/1999 define "
+            "(documento privado, obligatorio y sometido a reserva) y que es, para el "
+            "hospital, la prueba documental idónea, la norma de RIPS vigente al momento "
             "de la prestación (Res. 948/2026; Res. 2275/2023 si el servicio "
             "es anterior al 14-05-2026), y Circular "
             "030/2013 si son errores formales subsanables."
@@ -408,6 +543,9 @@ def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
             "según convenga): " + ", ".join(puntos["normas_citadas_eps"])
         )
 
+    if nota_descuento:
+        partes.append("")
+        partes.append(nota_descuento)
     partes.append("")
     # 13-10-2026 (batería 9c39ebc3, N12): sin pedir «EN PRIMER LUGAR / EN SEGUNDO
     # LUGAR…», que el bloque de complejidad baja prohíbe en el mismo prompt.
@@ -424,11 +562,21 @@ def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
     return "\n".join(partes)
 
 
-def construir_bloque_motivo_eps(texto_glosa: str, parrafo_frente: bool = False) -> str:
-    """Helper de un solo paso: parsea y formatea (`parrafo_frente`: ver
-    `bloque_puntos_a_refutar`)."""
+def construir_bloque_motivo_eps(
+    texto_glosa: str,
+    parrafo_frente: bool = False,
+    contrato_que_rige: dict | None = None,
+    documento_que_precisa: str = "",
+) -> str:
+    """Helper de un solo paso: parsea y formatea (`parrafo_frente`,
+    `contrato_que_rige` y `documento_que_precisa`: ver `bloque_puntos_a_refutar`)."""
     try:
         puntos = extraer_puntos_eps(texto_glosa)
-        return bloque_puntos_a_refutar(puntos, parrafo_frente=parrafo_frente)
+        return bloque_puntos_a_refutar(
+            puntos,
+            parrafo_frente=parrafo_frente,
+            contrato_que_rige=contrato_que_rige,
+            documento_que_precisa=documento_que_precisa,
+        )
     except Exception:
         return ""

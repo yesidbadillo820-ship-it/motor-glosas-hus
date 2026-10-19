@@ -98,7 +98,12 @@
      negro el color no existe. */
   --sds-probado:         var(--sds-success);
   --sds-probado-bg:      var(--sds-success-bg);
-  --sds-revisar:         #A67500;
+  /* 14-10-2026: #A67500 → #8A6200, el mismo tono más oscuro. La etiqueta
+     «Revise» (letra --sds-revisar sobre --sds-revisar-bg) tenía contraste 3,71
+     y el mínimo de la pantalla es 4,5; ahora 5,0. Lo encontró la prueba de la
+     pantalla de verdad cuando el motor empezó a avisar «el escrito no dice el
+     valor objetado». */
+  --sds-revisar:         #8A6200;
   --sds-revisar-bg:      var(--sds-amber-bg);
   --sds-contradicho:     var(--sds-rose);
   --sds-contradicho-bg:  #FBE9E9;

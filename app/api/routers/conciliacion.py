@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field, StrictFloat, StrictInt, StrictStr
-from typing import Optional, Union
+from typing import Literal, Optional, Union
 from datetime import date, datetime, timezone
 
 from app.core.tz import a_utc, ahora_utc
@@ -842,6 +842,8 @@ def _mesa_json(db, mesa) -> dict:
     from app.services.acta_conciliacion_excel import sin_retornos_de_excel
 
     lineas = svc_mesa.lineas_de(db, mesa.id)
+    quien = svc_mesa.tipo_de_entidad(mesa)
+    cerrada = mesa.estado == svc_mesa.MESA_CERRADA
     return {
         "id": mesa.id,
         "estado": mesa.estado,
@@ -852,6 +854,7 @@ def _mesa_json(db, mesa) -> dict:
         "nombre_corto": mesa.nombre_corto or "",
         "nombre_corto_sugerido": svc_mesa.nombre_corto_sugerido(mesa.razon_social or ""),
         "nombre_del_archivo": svc_mesa.nombre_del_archivo(mesa),
+        **svc_mesa.datos_del_tipo_de_entidad(mesa),
         "fecha_conciliacion": (
             mesa.fecha_conciliacion.date().isoformat() if mesa.fecha_conciliacion else None
         ),
@@ -888,7 +891,10 @@ def _mesa_json(db, mesa) -> dict:
                 "pendiente": x.pendiente,
                 "valor_refacturar": x.valor_refacturar or 0.0,
                 # Lo que sale en el acta (ver `texto_del_acta`).
-                "texto_conciliacion": svc_mesa.texto_del_acta(x),
+                "texto_conciliacion": svc_mesa.texto_del_acta(x, quien, cerrada),
+                "frase_armada": svc_mesa.es_frase_armada(
+                    svc_mesa.texto_del_acta(x, quien, cerrada)
+                ),
                 "concepto_conciliacion": x.concepto_conciliacion or "",
                 **svc_mesa.estado_del_texto(x),
                 # La nota crédito que la factura ya tiene (13-10-2026).
@@ -1073,6 +1079,9 @@ class EncabezadoMesaIn(BaseModel):
     fecha_conciliacion: Optional[date] = None
     # La entidad en el nombre del archivo (14-10-2026).
     nombre_corto: Optional[str] = Field(default=None, max_length=80)
+    # EPS o ASEGURADORA en la frase del acta (19-10-2026, MC-15). Vacío: la
+    # que sugiere la razón social.
+    tipo_entidad: Optional[Literal["EPS", "ASEGURADORA", ""]] = None
 
 
 @router.put("/mesa/{mesa_id}/encabezado")
@@ -1298,6 +1307,68 @@ def mesa_soportes(
     return svc_mesa.soportes_de_la_mesa(db, mesa_id)
 
 
+@router.get("/mesa/{mesa_id}/respuesta-glosa/archivo")
+def mesa_archivo_de_la_respuesta(
+    mesa_id: int,
+    factura: str = Query(..., min_length=3, max_length=60),
+    # El número estable del archivo (sale de su ruta): no cambia si el índice
+    # se rehace con el renglón abierto.
+    archivo: str = Query(..., pattern="^[0-9a-f]{16}$"),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Abre un archivo de la respuesta de glosa que ya se envió (19-10-2026,
+    MC-16), en el mismo visor de los soportes.
+
+    La ruta del disco nunca viene de la pantalla: se recibe la factura y el
+    número del archivo, y solo se sirve si la factura está en esta mesa, el
+    archivo es de esa factura y está dentro de RESPUESTA GLOSAS (GI-GR-DEV).
+    Abrirlo queda en la auditoría, como un soporte de radicación.
+    """
+    from pathlib import Path
+
+    from fastapi.responses import FileResponse
+
+    from app.services import mesa_conciliacion as svc_mesa
+    from app.services import respuestas_glosa_enviadas as enviadas
+
+    _mesa_o_404(db, mesa_id)
+    if not any((x.factura or "") == factura for x in svc_mesa.lineas_de(db, mesa_id)):
+        raise HTTPException(404, "Esa factura no está en esta mesa.")
+    ruta = enviadas.ruta_del_archivo(factura, archivo)
+    if ruta is None:
+        raise HTTPException(
+            404,
+            "Ese archivo no está entre lo enviado de esa factura, o ya no está en la carpeta.",
+        )
+    try:
+        AuditRepository(db).registrar(
+            usuario_email=current_user.email,
+            usuario_rol=getattr(current_user, "rol", "") or "",
+            accion="VER_RESPUESTA_GLOSA_ENVIADA",
+            tabla="respuestas_glosa_share",
+            detalle=f"mesa={mesa_id} factura={factura[:50]} archivo={Path(ruta).name[:120]}",
+        )
+    except Exception:
+        pass  # nunca tumbar la respuesta por fallo de auditoría
+    media = {
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".xml": "application/xml",
+        ".json": "application/json",
+        ".txt": "text/plain; charset=utf-8",
+    }.get(Path(ruta).suffix.lower(), "application/octet-stream")
+    return FileResponse(
+        ruta,
+        media_type=media,
+        filename=Path(ruta).name,
+        content_disposition_type="inline",
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
 class SugerenciaOut(BaseModel):
     """Lo que el motor sugiere para un renglón. Sugiere, no decide."""
 
@@ -1324,7 +1395,7 @@ def mesa_sugerencias(
 
     mesa = _mesa_o_404(db, mesa_id)
     return sugerencia_mesa.sugerencias_de_la_mesa(
-        db, mesa, svc_mesa.soportes_de_la_mesa(db, mesa_id)
+        db, mesa, svc_mesa.soportes_de_la_mesa(db, mesa_id, con_enviadas=False)
     )
 
 

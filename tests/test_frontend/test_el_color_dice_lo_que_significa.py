@@ -70,7 +70,9 @@ class TestSeLlamanPorSuPapel:
 class TestLosTonosSeDistinguen:
     def test_revisar_se_separo_del_rojo(self):
         """21 grados era muy poco; ahora son 42."""
-        separacion = abs(_tono("#A67500") - _tono("#C62828"))
+        # 14-10-2026: #A67500 pasó a #8A6200 (el mismo tono, más oscuro, para
+        # que «Revise» llegue a 4,5 de contraste); la separación no cambia.
+        separacion = abs(_tono("#8A6200") - _tono("#C62828"))
         assert separacion > 35, f"solo {separacion:.0f}° de separación"
 
     def test_el_ambar_viejo_si_estaba_pegado(self):
@@ -78,7 +80,7 @@ class TestLosTonosSeDistinguen:
         assert abs(_tono("#E65100") - _tono("#C62828")) < 25
 
     def test_revisar_no_hereda_el_ambar_viejo(self):
-        assert "#A67500" in _valor("--sds-revisar")
+        assert "#8A6200" in _valor("--sds-revisar")
 
 
 class TestLaPlataNoEsUnError:

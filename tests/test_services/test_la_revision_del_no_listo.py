@@ -324,11 +324,15 @@ def test_el_aviso_de_la_cuenta_no_sale_reescrito_por_la_red_del_contrato_vencido
         "hacer la cuenta con el contrato que regía el día del servicio, y por eso no la "
         "escribió.</p></div>"
     )
+    # 14-10-2026 (decisión de Yesid del 14-10, H07): sin la fecha del servicio la
+    # red ya no reescribe nada; el control de abajo necesita una fecha.
     for eps in ("NUEVA EPS", "DISPENSARIO MEDICO"):
-        assert _no_afirmar_contrato_vencido(aviso, eps) == aviso
+        assert _no_afirmar_contrato_vencido(aviso, eps, fecha_servicio="2026-09-15") == aviso
         # El control: la frase vieja sí la reescribía.
         viejo = aviso.replace("el contrato que regía el día", "un contrato vigente a la fecha")
-        assert "RIGIÓ LA RELACIÓN ENTRE LAS PARTES" in _no_afirmar_contrato_vencido(viejo, eps)
+        assert "RIGIÓ LA RELACIÓN ENTRE LAS PARTES" in _no_afirmar_contrato_vencido(
+            viejo, eps, fecha_servicio="2026-09-15"
+        )
 
 
 # ── 5. El piloto automático y la repetición ──────────────────────────────

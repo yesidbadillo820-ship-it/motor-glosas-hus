@@ -222,12 +222,21 @@ class TestElPrompt:
 # ── El motor completo: lo que de verdad recibe la IA ─────────────────────────
 
 
+# 14-10-2026: la fila de urgencias se probaba con el Dispensario, que desde la
+# decisión de Yesid de ese día (H09: «El art. 168 de la Ley 100 deja de citarse en
+# FOMAG y en los demás regímenes del art. 279») no recibe el art. 168 nunca. La
+# regla de esta prueba (el plural cuenta) se sigue probando con una EPS, y el
+# Dispensario queda como control de la decisión.
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "fila,recibe",
-    [(AU0602, False), (URGENCIAS_EN_PLURAL, True)],
+    "fila,recibe,eps",
+    [
+        (AU0602, False, "DISPENSARIO MEDICO"),
+        (URGENCIAS_EN_PLURAL, True, "NUEVA EPS"),
+        (URGENCIAS_EN_PLURAL, False, "DISPENSARIO MEDICO"),
+    ],
 )
-async def test_el_motor_completo(monkeypatch, fila, recibe):
+async def test_el_motor_completo(monkeypatch, fila, recibe, eps):
     import app.services.dictamen_directo as dd
     import app.services.validador_dictamen as vd
     from app.models.schemas import GlosaInput
@@ -250,9 +259,7 @@ async def test_el_motor_completo(monkeypatch, fila, recibe):
         )
 
     monkeypatch.setattr(GlosaService, "_llamar_ia", fake)
-    data = GlosaInput(
-        eps="DISPENSARIO MEDICO", etapa="RESPUESTA A GLOSA", tabla_excel=fila, valor_aceptado="0"
-    )
+    data = GlosaInput(eps=eps, etapa="RESPUESTA A GLOSA", tabla_excel=fila, valor_aceptado="0")
     await GlosaService(groq_api_key=None).analizar(data, contexto_pdf="", contratos_db={})
     user = capturado["user"]
     assert (TEXTO_DEL_168 in user) is recibe

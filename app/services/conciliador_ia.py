@@ -104,6 +104,19 @@ _CONTRAARGUMENTOS_PLANTILLA = {
 }
 
 
+# 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1; revisión en contra
+# R279-03). En FOMAG, el Dispensario y la Policía (los regímenes que el art. 279 de
+# la Ley 100 deja por fuera de esa ley) la urgencia sin autorización se defiende con
+# el art. 14 de la Ley Estatutaria 1751 de 2015, no con el art. 168 de la Ley 100.
+_CITA_EL_168_LEY_100 = "Art. 168 Ley 100"
+_URGENCIA_EN_UN_REGIMEN_DEL_279 = (
+    "Atención por urgencia vital — Art. 14 Ley 1751/2015 (ley estatutaria, rige para "
+    "todos los regímenes): la atención de urgencia no requiere autorización. En este "
+    "régimen no se cita el Art. 168 de la Ley 100. Mostrar registro de triage."
+)
+_NORMA_DE_LA_URGENCIA_EN_EL_279 = "Art. 14 Ley 1751/2015 (urgencias sin autorización previa)"
+
+
 def preparar_audiencia(
     db,
     glosa_id: int,
@@ -165,7 +178,22 @@ def preparar_audiencia(
     else:
         patron = "indecisa"
 
-    contras = list(_CONTRAARGUMENTOS_PLANTILLA.get(tipo, []))
+    # Copias: la frecuencia de abajo se marcaba sobre los renglones de la plantilla.
+    contras = [dict(c) for c in _CONTRAARGUMENTOS_PLANTILLA.get(tipo, [])]
+    # 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1; revisión en contra
+    # R279-03): «El art. 168 de la Ley 100 deja de citarse en FOMAG y en los demás
+    # regímenes del art. 279.» A esos pagadores, también lo que se le sugiere al
+    # auditor para la audiencia va con el art. 14 de la Ley 1751. Los demás, igual.
+    try:
+        from app.services.glosa_ia_prompts import regimen_del_art_279
+
+        del_279 = bool(regimen_del_art_279(eps, ""))
+    except Exception:  # noqa: BLE001 — sin el régimen, como antes
+        del_279 = False
+    if del_279:
+        for c in contras:
+            if _CITA_EL_168_LEY_100 in c.get("respuesta_sugerida", ""):
+                c["respuesta_sugerida"] = _URGENCIA_EN_UN_REGIMEN_DEL_279
     # Marcar frecuencia estimada según patrón
     for c in contras:
         c["frecuencia_estimada"] = (
@@ -229,6 +257,23 @@ def preparar_audiencia(
         ],
     }
 
+    normas_clave = list(
+        normas_por_tipo.get(
+            tipo,
+            [
+                "Art. 57 Ley 1438/2011",
+                "Art. 23 Decreto 4747/2007",
+                "Res. 2284/2023 (Manual Único)",
+            ],
+        )
+    )
+    # 14-10-2026 (decisión de Yesid, H09; R279-03): sin el art. 168 en un régimen
+    # del art. 279, con el art. 14 de la Ley 1751 en su lugar.
+    if del_279 and any(_CITA_EL_168_LEY_100 in n for n in normas_clave):
+        normas_clave = [_NORMA_DE_LA_URGENCIA_EN_EL_279] + [
+            n for n in normas_clave if _CITA_EL_168_LEY_100 not in n
+        ]
+
     return {
         "glosa_id": g.id,
         "codigo_glosa": codigo,
@@ -244,12 +289,5 @@ def preparar_audiencia(
         "contraargumentos": contras,
         "valor_minimo_aceptable": valor_min,
         "recomendacion_tactica": recomendacion,
-        "normas_clave": normas_por_tipo.get(
-            tipo,
-            [
-                "Art. 57 Ley 1438/2011",
-                "Art. 23 Decreto 4747/2007",
-                "Res. 2284/2023 (Manual Único)",
-            ],
-        ),
+        "normas_clave": normas_clave,
     }

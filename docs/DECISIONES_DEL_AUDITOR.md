@@ -1113,8 +1113,20 @@ fue precisando. Lo propio de cada entidad está en su frente.
      `--solo <NE> --con-cabeza`.
 
   La `--lista` lleva solo las notas aprobadas, y solo las del acta. Nunca se usa
-  `--todas` si hay notas rechazadas en la carpeta. → *Sin preguntar:* seguir ese
-  orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
+  `--todas` si hay notas rechazadas en la carpeta.
+
+  **Nota de aceptación de un trámite de objeción (no de acta):** no aparece en
+  «Facturas Conciliadas». Va en la misma pantalla de la respuesta («Glosas
+  Factura»), en «Nota Credito Rta Glosa» con «Soportes NC», después de dejar
+  el valor aceptado exacto en cada objeción. Lo mostró Yesid el 14-10-2026 con
+  el pantallazo de la HUS557907: «EN ESA MISMA PARTE ES DONDE SE CARGARIAN
+  ESTAS NOTAS CON LOS SOPORTES». El robot lo hace con `--pantalla rta-glosa`.
+  En esa pantalla el número va **completo, como en el XML («NCDGH336292»)**:
+  con «336292» el portal rechazó el CUV («3690 – El Numero de la NC no
+  corresponde con el reportado ante el Ministerio»). Con el número completo
+  y los soportes nombrados igual, el portal dijo «Archivos cargados
+  correctamente» (prueba de Yesid en la HUS552402, 14-10-2026, 15:28).
+  → *Sin preguntar:* seguir ese orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
   `docs/CONTEXTO_DISPENSARIO_NOTAS.md:45-66` y `:196-206`)*
 - **DS-24 · Rechazos del CUV.**
   - RVG01 por «Execution Timeout Expired», y TOT003: son fallas del validador.
@@ -1143,6 +1155,34 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   → *Sin preguntar:* aplicarlas siempre. *(julio y agosto de 2026 ·
   `docs/MODULO_CONCILIACION_DISPENSARIO.md:319-323`, `:924` y `:1068`)*
+
+### 4.6 Lote que llega ya confirmado en el DGH
+
+- **DS-27 · El lote del 14-10 (`DISPENSARIO_RTA_A_GLOSA.xlsx`, 44 renglones y 2
+  notas de aceptación).** Las respuestas ya venían confirmadas en el DGH. Se le
+  preguntaron tres cosas y contestó:
+  - HUS0000557404, cuyas 7 respuestas dicen «SE SOPORTA CON FACTURA DE
+    COMPRA» y el paquete no traía esa factura: «Tengo la factura de compra».
+    Se sube aparte, con ese PDF como soporte.
+  - Textos del contrato 440 que no cumplen DS-09 (la aceptación de la 552402
+    dice que «venció», y 30 renglones de tarifas dicen «vigente a la fecha de
+    prestación» en servicios de agosto): «Igual que en el DGH».
+  - 4 objeciones CL de glosas médicas cuyo texto escribió la médica y ya está
+    confirmado en el DGH: «Que las suba el robot». No choca con DS-04: allí el
+    bot no las redacta; aquí solo sube lo que ya escribió la médica.
+
+  Que esto valga para los lotes siguientes **lo propuso Claude**; está en P-59.
+  *(14-10-2026 · respuestas de Yesid en el chat ·
+  `bitacora/2026-10-14_1400_dispensario-rta-14-10-cargue-en-el-simed.md`)*
+- **El lote del 16-10 (`RTA_DISPENSARIO__16_OCT.xlsx`, 44 renglones, 30
+  facturas).** 17 objeciones de tarifas traían del DGH el texto dañado: sin
+  tildes y con palabras pegadas («SESUSCRIBI», «PRESTACIN», «CLUSULA»). Las
+  otras 11 traían ese mismo texto bien escrito, y se comprobó que es el mismo
+  letra por letra. Ante la pregunta, Yesid eligió «El bien escrito» (opción
+  que le propuso Claude). Para la HUS561225 (SO0401) y la HUS561333 (TA0101),
+  confirmadas en el DGH sin código ni texto, eligió «Le paso código y texto».
+  *(19-10-2026 · respuestas de Yesid en el chat ·
+  `bitacora/2026-10-19_0838_dispensario-rta-16-10-cargue-en-el-simed.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1372,7 +1412,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   LISTO. La salida aprobada es ofrecer el documento y exigirle a la entidad que
   precise cuál echa de menos. Si la entidad ya lo precisó, se ofrece por su
   nombre: pedirle que precise lo que ya precisó no tiene sentido (esto lo escribió
-  Claude el 13-10). → *Sin preguntar:* así en toda entidad. *(30-09-2026 ·
+  Claude el 13-10). Desde el 14-10 a la IA se le da la frase con que se ofrece,
+  la misma aprobada el 30-09: «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD <el
+  documento>», porque la orden «ofrécelo por su nombre» la copiaba tal cual al
+  escrito (batería b5dd0fd1). → *Sin preguntar:* así en toda entidad. *(30-09-2026 ·
   `BITACORA.md:1806-1810`; 09-10-2026: «NO LISTO» ·
   `bitacora/2026-10-09_1336_…:24-27`)*
 - **MG-03 · El RIPS es un soporte como los demás.** Si la IA no recibió el RIPS,
@@ -1409,9 +1452,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   tenía (ABA, TEA, trasplante, ecografía, rehabilitación…). Con esa misma regla se
   decide si la IA recibe el artículo y si la red lo deja en el escrito. La glosa
   que solo dice «sin autorización», sin nombrar la urgencia, quedó pendiente
-  (P-42): mientras tanto, ni se ofrece ni se deja. → *Sin preguntar:* así.
-  *(13-10-2026 · batería 9c39ebc3, N01 y N02; reemplaza la del 24-09, ver «Ya no
-  se hace»)*
+  (P-42): mientras tanto, ni se ofrece ni se deja. En los regímenes del art. 279
+  de la Ley 100 el art. 168 no viene al caso (MG-09, 14-10). → *Sin preguntar:*
+  así. *(13-10-2026 · batería 9c39ebc3, N01 y N02; reemplaza la del 24-09, ver
+  «Ya no se hace»)*
 - **MG-06 · Sin contrato que cubra el servicio, la tarifa del hospital es la
   institucional, como referencia.** Con el contrato vencido o sin el CUPS en el
   anexo, nunca se llama «pactada». El Manual SOAT rige supletoriamente: el 07-10
@@ -1445,6 +1489,91 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   lista de lo que sí puede citar, y si sigue, queda NO LISTO. → *Sin preguntar:*
   así. *(08-10-2026 · `bitacora/2026-10-08_0910_…:137-142` y
   `bitacora/2026-10-08_1343_…:57-70`)*
+- **MG-09 · La urgencia en los regímenes del art. 279 de la Ley 100: el art. 14
+  de la Ley 1751, no el art. 168.** Yesid: «La Ley Estatutaria 1751 rige para
+  todos: su art. 14 dice que la urgencia no requiere autorización. El art. 168 de
+  la Ley 100 deja de citarse en FOMAG y en los demás regímenes del art. 279.»
+  - *Lo que sigue es cómo la aplicó Claude el 14-10: lo propuso Claude, Yesid no lo ha revisado.*
+  - Vale para el Magisterio (FOMAG), el Dispensario y la Policía. No vale para el
+    PPL ni para las ARL. Ecopetrol y las universidades públicas: P-68.
+  - En esos regímenes la IA no recibe el art. 168 por ningún lado del caso
+    (texto, renglón, argumento preparado, avisos, ejemplos, plantillas, agente
+    jurídico). Si la entidad escribe que fue una urgencia (la regla de MG-05), se
+    le da el art. 14 de la Ley 1751 para nombrarlo sin comillas: el motor no tiene
+    su texto (MG-08, P-68).
+  - Si la IA usa el art. 168 de todos modos, hay segundo intento con el art. 14;
+    si insiste, NO LISTO con «CITA EL ART. 168 DE LA LEY 100 A UN RÉGIMEN DEL
+    ART. 279». No cuenta decir que el 168 no rige en el régimen, atribuírselo a la
+    entidad ni contrastarlo con el régimen general. En una glosa que no es de
+    urgencia, mientras tanto, lo mismo pero sin ofrecer el art. 14 (P-68).
+  - En esos regímenes la red del art. 168 ya no reescribe el escrito; solo quita su
+    renglón del fundamento normativo. La mesa de conciliación sugiere el art. 14.
+  - → *Sin preguntar:* así. *(14-10-2026 · batería b5dd0fd1, N12, H09; revisión
+    en contra R279-01 a R279-04)*
+- **MG-10 · El hecho que solo prueba la historia clínica no se niega.** Yesid:
+  «Como el cobro doble — No niega el hecho: ofrece la historia clínica y discute
+  la consecuencia ("si se confirma, se reconoce"; la falta de autorización no
+  exime del pago de lo prestado). Si lo niega, segundo intento y NO LISTO, como en
+  MG-01.»
+  - *Lo que sigue es cómo la aplicó Claude el 14-10: lo propuso Claude, Yesid no lo ha revisado.*
+  - Vale sin «Valor aceptado» y sin historia clínica a la vista (no se leyó ningún
+    soporte, o todo lo leído es de facturación: factura, comprobante, RIPS, CUV).
+  - Dos hechos: (a) la entidad dice que el servicio no se relaciona con el
+    accidente de trabajo o de tránsito, la enfermedad laboral o el ATEL (o, en una
+    glosa de una ARL o del SOAT, con el evento, la lesión o el siniestro, o que es
+    de origen común); (b) en una causal AU, la entidad nombra como autorizado otro
+    servicio.
+  - El escrito no lo niega en ningún párrafo, ni dice que la entidad no lo probó o
+    que la carga es suya. Usa la fórmula: (a) el hospital pone la historia clínica
+    a disposición, verificará la relación y, si se confirma que no la hay, reconoce
+    ese valor; (b) la pone a disposición y dice que la falta de autorización, o la
+    autorización de otro estudio, no exime del pago de lo prestado con pertinencia
+    médica.
+  - Si lo niega: segundo intento con la fórmula; si insiste, NO LISTO con «NIEGA UN
+    HECHO QUE SOLO PRUEBA LA HISTORIA CLÍNICA». En (a) el motor recomienda REVISAR,
+    como en MG-01. Las dudas de borde están en P-69.
+  - → *Sin preguntar:* así. *(14-10-2026 · batería b5dd0fd1, H08 y N09-B;
+    revisión en contra R-01 a R-12)*
+- **MG-11 · El plan de la Policía no se afirma.** Yesid: «Se quita "(cobertura
+  integral)" y el escrito no afirma qué incluye el plan de la Policía mientras no
+  tengamos su texto. Se defiende con la norma del régimen y la carga de la entidad
+  de probar la exclusión.»
+  - *Lo que sigue es cómo la aplicó Claude el 14-10: lo propuso Claude, Yesid no lo ha revisado.*
+  - El «(cobertura integral)» se quitó para la Policía y las Fuerzas Militares,
+    porque era el mismo renglón. A la Policía se le dice además que no tiene el
+    texto del plan y que la exclusión la prueba la entidad (eso no sale en el Excel
+    radicable).
+  - Si el escrito de un pagador de la Policía dice que el plan, su cobertura o el
+    Acuerdo 002 de 2001 incluye o cubre el servicio, hay segundo intento; si
+    insiste, NO LISTO con «AFIRMA QUÉ INCLUYE EL PLAN DE SANIDAD SIN TENER SU
+    TEXTO». No cuentan la negación, la condición, lo que dice la entidad ni la
+    carga de la prueba.
+  - **Solo la Policía.** El 14-10 Claude le dijo a Yesid que lo había aplicado
+    también al Dispensario; la revisión en contra lo quitó, porque el Dispensario sí
+    tiene contrato (el 440) y el freno dejaba NO LISTO dos escritos reales suyos.
+    Queda como pregunta (P-70).
+  - → *Sin preguntar:* así. *(14-10-2026 · batería b5dd0fd1, N10-A; revisión en
+    contra PP-1 a PP-6)*
+- **MG-12 · Sin la fecha del servicio, el contrato no se afirma.** Yesid: «No
+  determinado, y NO LISTO — El recuadro dice "no determinado (falta la fecha del
+  servicio)", sin liquidación. Si el escrito afirma la vigencia o la tarifa del
+  contrato, segundo intento y NO LISTO.»
+  - *Lo que sigue es cómo la aplicó Claude el 14-10: lo propuso Claude, Yesid no lo ha revisado.*
+  - Vale cuando falta la fecha del servicio y el contrato de la entidad ya terminó
+    a hoy. En las causales de contrato o de tarifa, el recuadro dice «Contrato: NO
+    DETERMINADO (FALTA LA FECHA DEL SERVICIO)» y «Tarifa: NO DETERMINADA (FALTA LA
+    FECHA DEL SERVICIO)». Qué tarifa rige y la cuenta no cambian (MG-06, P-43).
+    Tomar la fecha de radicación como fecha del servicio sigue siendo P-45.
+  - Si el escrito afirma que un contrato está vigente, rige o cubre la atención,
+    que se facturó conforme a él, o cuál es la tarifa pactada, hay segundo intento;
+    si insiste, NO LISTO con «EL ESCRITO AFIRMA EL CONTRATO O SU TARIFA SIN LA FECHA
+    DEL SERVICIO». No cuentan nombrar el contrato sin afirmar nada, negarlo, lo
+    condicionado, lo que dice la entidad ni lo que se le exige. Qué cuenta en el
+    borde lo escribió Claude al aplicarlo; las dudas están en P-71.
+  - El texto fijo, la plantilla y la abstención no tienen segundo intento y siguen
+    como antes (P-71).
+  - → *Sin preguntar:* así, en toda entidad. *(14-10-2026 · batería b5dd0fd1, H07
+    y H17; revisión en contra R1 a R7)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -1456,6 +1585,8 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   no son y la idea es que todo salga limpio». → *Sin preguntar:* armar así la
   frase, con el valor de «Acepta IPS». *(13-10-2026 · chat de ese día;
   `app/services/mesa_conciliacion.py`, `texto_de_la_conciliacion`)*
+  **Cambió el 19-10-2026 (MC-14):** donde decía «ESE HUS ACEPTA» ahora dice
+  «EPS ACEPTA» o «ASEGURADORA ACEPTA». El resto de la regla sigue igual.
 - **MC-02 · TOTAL quiere decir todo lo que está POR CONCILIAR en la mesa.**
   Vale aunque en la glosa inicial ya se hubiera aceptado una parte: glosa
   $15.700, ya aceptado $600, se aceptan los $15.100 → TOTAL. Escogió «TOTAL
@@ -1492,42 +1623,128 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 - **MC-07 · Todo ratificado: frase fija.** Sus palabras: «cuando se le dé
   ratificado salga una respuesta fija, que diga se ratifica y una frase corta
   que veas pertinente». Si el hospital no acepta nada y la EPS no levanta
-  nada, sale `EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES`
-  y la casilla no se deja escribir, como en MC-03. La frase la propuso
-  Claude, con la forma de la de MC-03 (sin valor y sin punto final), y se
-  cambia en una línea (`FRASE_RATIFICA`). Las frases de MC-01 a MC-04 no
-  cambian. → *Sin preguntar:* así. *(13-10-2026 · chat de ese día)*
+  nada, la frase es fija y la casilla no se deja escribir, como en MC-03.
+  Las frases de MC-01 a MC-04 no cambian. → *Sin preguntar:* así.
+  *(13-10-2026 · chat de ese día)*
+  - **Lo propuso Claude** (Yesid le dejó escoger la frase y no la ha
+    confirmado): `EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS
+    PARTES`, con la forma de la de MC-03 (sin valor y sin punto final). Se
+    cambia en una línea (`FRASE_RATIFICA`).
 - **MC-08 · «Por conciliar» se escribe, sin pasar de lo glosado.** Sus
   palabras: «que se deje modificar el valor sin exceder el valor del ítem
-  glosado». Va de $0 a lo glosado; lo glosado no cambia. Lo que no entra a
-  la mesa queda como aceptado en la glosa inicial (columna T), porque el acta
-  no tiene otra casilla para eso y así cuadra. Esa parte la decidió Claude y
-  se le avisó. «Completar con la hoja» no pisa lo escrito a mano.
-  → *Sin preguntar:* así. *(13-10-2026)*
-- **MC-09 · Eliminar una mesa no la borra.** Sus palabras: «quiero tener la
-  opción para eliminar actas que ya he subido». La mesa sale de la lista y
-  se recupera en «Mesas eliminadas» como estaba. → *Sin preguntar:* así.
-  *(13-10-2026)*
+  glosado». Va de $0 a lo glosado, y lo glosado no cambia. → *Sin
+  preguntar:* así. *(13-10-2026)*
+  - **Lo propuso Claude** (se le avisó; falta que lo confirme): lo que no
+    entra a la mesa queda como aceptado en la glosa inicial (columna T),
+    porque el acta no tiene otra casilla para eso y así cuadra. El renglón
+    queda marcado «escrito a mano» y «Completar con la hoja» no lo pisa.
+- **MC-09 · Eliminar una mesa.** Sus palabras: «quiero tener la opción para
+  eliminar actas que ya he subido». → *Sin preguntar:* así. *(13-10-2026)*
+  - **Lo propuso Claude** (falta que lo confirme): eliminar no borra nada.
+    La mesa sale de la lista, queda en la auditoría y se recupera en «Mesas
+    eliminadas» como estaba.
 - **MC-10 · La columna del motivo se llama «Motivo de la glosa»**, no
-  «Servicio» (lo pidió así). *(13-10-2026)*
-- **MC-11 · El encabezado y el pie del Excel del acta, a la escala de los
-  renglones.** Sus palabras, con el acta 899: «la parte del encabezado sale
-  demasiado grande impidiendo que sea legible su lectura», y «vea cómo sale
-  la parte de abajo». Todo se achica en la proporción 10/17 (la letra de
-  los renglones contra la del modelo). La letra sigue siendo la del modelo
-  (Bookman, MC-06), y las firmas van todas en la misma. El acta se abre al
-  100 %, porque al 75 % el Arial 10 quedaba en 7,5 puntos. → *Sin
-  preguntar:* así. *(14-10-2026 · chat de ese día)*
+  «Servicio». Sus palabras: «que en donde dice SERVICIO salga MOTIVO DE LA
+  GLOSA». *(13-10-2026)*
+- **MC-11 · El encabezado y el pie del Excel del acta, más chicos.** Sus
+  palabras, con el acta 899: «la parte del encabezado sale demasiado grande
+  impidiendo que sea legible su lectura», y «vea cómo sale la parte de
+  abajo». → *Sin preguntar:* que no salgan grandes. *(14-10-2026 · chat de
+  ese día)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - todo se achica en la proporción 10/17 (la letra de los renglones
+      contra la del modelo), con la letra del modelo (Bookman, MC-06);
+    - las firmas van todas en la misma letra;
+    - el acta se abre al 100 %, porque al 75 % el Arial 10 quedaba en 7,5
+      puntos.
 - **MC-12 · El nombre de los archivos del acta es el de la gestión
   documental de SINAC:** `ACTA Nº <número> ESE HUS - <ENTIDAD>.xlsx` y
-  `.pdf`, solo con «Nº» (el documento prohíbe Nª, N, NUMERO, # y N.). La
-  entidad corta («CHICAMOCHA», «PREVISORA») se escribe en «Datos del acta»;
-  en blanco, va la razón social sin la forma legal. Fuente:
+  `.pdf`, solo con «Nº» (el documento prohíbe Nª, N, NUMERO, # y N.). Sus
+  palabras: «le pasé el pdf de cómo tenemos en sinac estructurado para
+  colocar el nombre cuando descarguen tanto el pdf como el excel». Fuente:
   GESTION_DOCUMENTAL_SINAC_2026.pdf, página 4. → *Sin preguntar:* así.
   *(14-10-2026)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - la entidad corta («CHICAMOCHA», «PREVISORA») se escribe en «Datos del
+      acta»;
+    - si se deja en blanco, va la razón social sin la forma legal;
+    - el número se guarda sin el «N°» que se escriba delante.
+- **MC-13 · «Refacturar» va en la frase.** Sus palabras: «en el botón
+  cuando le den refacturar salga un mensaje como el que tenemos ya
+  disponible». A la pregunta de qué frase sale, escogió «Se agrega a la
+  frase»: a la frase de siempre se le pone al final «SE REFACTURA POR EL
+  VALOR DE $X.», y si solo hay refacturar sale «EN CONCILIACION SE
+  REFACTURA POR EL VALOR DE $X». El texto de las dos frases lo propuso
+  Claude en la pregunta y él lo escogió. → *Sin preguntar:* así.
+  *(19-10-2026 · chat de ese día, con la mesa del acta 897 de POSITIVA)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - con solo refacturar, la casilla del texto se bloquea, como con las
+      otras frases fijas;
+    - pegado a una frase fija va con punto: «EN CONCILIACION EPS LEVANTA
+      GLOSA. SE REFACTURA POR EL VALOR DE $X.»;
+    - un texto escrito a mano no se toca: no se le agrega la cola;
+    - la cola también va a la observación de la nota crédito, porque esa
+      observación es la misma frase del acta (MC-01);
+    - solo refacturar no decide el renglón: no lo deja RATIFICADO ni lo
+      saca de «sin decidir»;
+    - con un ratificado parcial (un acta empezada), la casilla sigue
+      abierta con el concepto, sin la frase de solo refacturar.
+- **MC-14 · La frase nombra a la entidad: EPS o ASEGURADORA, también al
+  aceptar.** Sus palabras: «al momento de que le de refacturar, tambien hay
+  de desprecesiar cuando son aseguradoras y eps para tener esas dos
+  respuestas una, EN CONCILIACION EPS ACEPTA GLOSA O LEVANTA GLOSA Y LA OTRA
+  QUE DIGA EN CONCILIACION ASEGURADORA ACPETA O LEVANTA GLOSA». A la pregunta de qué cambia, escogió «También el
+  "acepta"», sabiendo que cambia MC-01. Salen así:
+  - «EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR
+    CONCEPTO DE, X.»
+  - «EN CONCILIACION ASEGURADORA ACEPTA GLOSA…»
+  - «EN CONCILIACION ASEGURADORA LEVANTA GLOSA»
+  - «… ASEGURADORA LEVANTA LA DIFERENCIA POR EL VALOR DE $X.»
+
+  → *Sin preguntar:* así. *(19-10-2026)*
+  - **Lo propuso Claude** (falta que lo confirme): la opción que escogió
+    traía «EPS ACEPTA GLOSA…» y «ASEGURADORA ACEPTA GLOSA…»; los demás
+    ejemplos («… ASEGURADORA LEVANTA LA DIFERENCIA…») y que la frase del
+    ratificado (MC-07) no nombre a nadie los puso Claude.
+- **MC-15 · EPS o aseguradora: una casilla en «Datos del acta».** Escogió
+  «Casilla en Datos del acta (Recomendado)»: el motor marca ASEGURADORA
+  cuando la razón social dice SEGUROS o ASEGURADORA, y el gestor la puede
+  cambiar. Para las que no son ni EPS ni aseguradora (ADRES, Dispensario,
+  Policía, FOMAG, secretarías) escogió «EPS, como hoy (Recomendado)».
+  → *Sin preguntar:* así. *(19-10-2026)*
+  - Esto decide **cómo** se escoge para la frase del acta (una casilla con
+    sugerencia), no **qué** es una aseguradora: eso sigue en P-25 y P-73.
+- **MC-16 · En la mesa se ven los soportes de la respuesta de glosa ya
+  enviada.** Sus palabras: «me gustaria que esos soportes aparte de la carpeta
+  de radicacion y aparte los soportes de lo que se les contesta a la eps en
+  glosas que quedan en las carpetas de Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\0-INFORMACION
+  COORDINACION\0. GESTION ENTIDADES\2. TRAMITE DE GLOSAS\2026\RESPUESTA
+  GLOSAS (GI-GR-DEV)\10. OCTUBRE… para asi poder esos soportes que se han
+  enviado ya en respuesta a la eps». Ahí hay una carpeta por mes, una por entidad dentro
+  de cada mes y una por consecutivo dentro de cada entidad
+  (`GI-13-5588-2026\SOPORTES\RGI_HUS547353.pdf`). Además hay un Excel por
+  mes, con las hojas INICIAL, RATIFICADA y DEVOLUCIONES, que relacionan la
+  factura con su consecutivo GI, GR o DEV. → *Sin preguntar:* leer de ahí.
+  *(19-10-2026 · chat de ese día; la estructura salió de los listados que
+  él corrió)*
+  - **2025 también.** A la pregunta «¿la mesa también debe buscar en las
+    respuestas de 2025?» contestó: «en 2025 tambien». La carpeta de 2025
+    tiene otra forma: `2025\01-CONSOLIDADOS TRAMITE GLOSA\02 - RESPUESTA
+    GLOSAS (GI-GR-DEV)\<mes>\<entidad>\<consecutivo>`, con archivos como
+    `HUS314238 TRAMITE RESPUESTA GLOSA.pdf`. Hay Excel de mes solo para abril,
+    mayo y junio; el consolidado del año (`2025 (DESDE ENERO) CONSOLIDADO
+    RADICACION  RTA GLOSAS.xlsx`, hojas GLOSA INICIAL y GLOSA RATIFICADA)
+    relaciona factura y consecutivo. *(19-10-2026 · listados de ese día)*
+  - **Lo propuso Claude** (falta que lo confirme): buscar desde 2025 hasta el
+    año en curso con las dos formas, para que 2027 entre solo.
 
 ### Ya no se hace (cambiado después)
 
+- «EN CONCILIACION ESE HUS ACEPTA GLOSA…» (MC-01, 13-10): desde el 19-10 vale
+  MC-14, con «EPS ACEPTA» o «ASEGURADORA ACEPTA». Las actas de antes se
+  siguen leyendo.
+- «Para FF.MM./Dispensario: el anclaje de urgencias es el Art. 168» (system
+  prompt, PR #711, 11-09): desde el 14-10 vale MG-09.
 - Las versiones viejas del código del ADRES: el código interno de DGH (21-08),
   «el código SOAT que la propia glosa nombra» (17-09) y «un código del export de
   DGH pasa» (21-09). Se cayeron con los cargues del 18 y del 21-09; vale AD-01.
@@ -1778,7 +1995,10 @@ aquí y pasa a su frente.
   `BITACORA.md:24039-24044` y `:24540-24569` · lo entregan Costos y el área)*
 - **P-25 · Quién cuenta como «aseguradora» (DS-13).** *Mientras tanto:* las de
   aseguradoras y ARL se analizan, y las del Dispensario van con plantilla.
-  *(25-08-2026 · `BITACORA.md:25412-25414` · decide el área)*
+  *(25-08-2026 · `BITACORA.md:25412-25414` · decide el área)* Para la frase
+  del acta de conciliación, Yesid escogió el 19-10-2026 una casilla que el
+  gestor puede cambiar (MC-15). Qué cuenta como aseguradora (las ARL, por
+  ejemplo) sigue abierto: P-73.
 - **P-26 · Una sola apertura para los escritos.** Hoy conviven tres: la del bot de
   lotes, la del banco del motor web («…GLOSA POR CONCEPTO DE…») y la del texto
   fijo del DMBUG. *Mientras tanto:* cada camino con la suya.
@@ -1814,6 +2034,13 @@ aquí y pasa a su frente.
 
   *Mientras tanto:* presentarle las evidencias para que decida. *(julio y agosto
   de 2026 · `BITACORA.md:25648-25663` y `:19845-19897` · decide Yesid)*
+- **P-59 · ¿Lo del 14-10 vale para todo lote que llegue ya confirmado en el
+  DGH?** El 14-10 decidió subir al SIMED el mismo texto del DGH, aunque choque
+  con DS-09, y que el robot suba las CL médicas ya escritas por la médica
+  (DS-27). No dijo si es para siempre. *Mientras tanto:* en el próximo lote así,
+  hacer lo mismo y avisarle en una línea que se aplicó DS-27; si lo confirma,
+  DS-27 pasa a regla y este punto sale de aquí. *(14-10-2026 · lo propuso
+  Claude · decide Yesid)*
 
 ### ADRES y demás
 
@@ -1927,6 +2154,9 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   - Con plantilla y sin observación de la entidad (N03, N06, N22): ¿se agrega el
     párrafo corto «FRENTE A LA GLOSA <código> POR <valor>», o se deja la plantilla
     pura y el motor deja de pedir un segundo intento por el código y el valor?
+  - Y fuera de las plantillas (14-10, N09-2): si después del segundo intento el
+    escrito sigue sin el valor objetado, ¿queda NO LISTO o solo con un aviso? Hoy
+    sale un aviso «antes de radicar», solo cuando se le pidió la cifra a la IA.
 
   *Mientras tanto:* las plantillas siguen como están. *(13-10-2026 · batería
   9c39ebc3, BB-15, BA-18, MEN-3 y BA-21 · decide Yesid; las citas, Jurídica)*
@@ -2022,6 +2252,132 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   aparta en ese caso? Y si sí, ¿se pone el de portabilidad o se deja sin
   ejemplo? *Mientras tanto:* se sirve como antes. *(13-10-2026 · revisión en
   contra, grupo de datos del prompt · decide Yesid)*
+- **P-59 · El párrafo de tarifa cuando la glosa ya trae su liquidación.** Con
+  FAMISANAR la glosa trae el valor unitario, las unidades y la tarifa que aplicó,
+  y el motor ya pone la cuenta con el anexo. Aun así el párrafo del motor dice «LA
+  ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO» y pide «EL DESGLOSE ARITMÉTICO»
+  (N06). ¿Se quitan esas dos frases cuando la glosa trae su liquidación? ¿Y la de
+  pacta sunt servanda y el acuerdo modificatorio se queda? Vale también para la
+  ratificación de tarifa. *Mientras tanto:* el párrafo queda como está.
+  *(14-10-2026 · batería b5dd0fd1, N06-F · decide Yesid)*
+- **P-60 · Decir qué código SOAT usó la entidad.** El motor lo puede calcular con
+  su tabla SOAT (por ejemplo, el 38715 de primer nivel en vez del 38735 de tercer
+  nivel, N06). ¿Quiere que el escrito lo diga, también en el texto fijo de
+  tarifa? *Mientras tanto:* no lo dice. *(14-10-2026 · batería b5dd0fd1, N06-D ·
+  decide Yesid)*
+- **P-61 · El fundamento de una glosa de soportes que pide la orden médica y el
+  resultado.** Hoy la IA recibe la historia clínica (Res. 1995) y el RIPS (Res.
+  948 de 2026), que no tratan de eso (N08). ¿Qué fundamento quiere, o ninguno y
+  solo el ofrecimiento? *Mientras tanto:* como está. *(14-10-2026 · batería
+  b5dd0fd1, N08-D · decide Yesid)*
+- **P-62 · La norma de la autorización de otro estudio (AU08).** Ya no se le da a
+  la IA el art. 20 del Decreto 4747 (es el del RIPS), y el art. 11 solo cuando la
+  urgencia viene al caso. ¿Qué norma quiere que reciba en una AU08, o ninguna?
+  *Mientras tanto:* ninguna del Decreto 4747; el argumento es el de MG-10.
+  *(14-10-2026 · batería b5dd0fd1, N09-A · decide Yesid)*
+- **P-63 · La glosa de pertinencia sin historia clínica a la vista.** ¿El párrafo
+  «FRENTE A LA GLOSA…» solo nombra lo objetado y ofrece la historia clínica, sin
+  negar lo que dice la entidad, y la razón clínica la escribe el auditor antes de
+  radicar? También: el «vicio de ausencia de concepto técnico especializado» que
+  el motor le ofrece a la IA en toda glosa CL, ¿se puede afirmar sin saber si la
+  entidad tuvo ese concepto? *Mientras tanto:* como está. *(14-10-2026 · batería
+  b5dd0fd1, L05 · decide Yesid)*
+- **P-64 · El artículo que no existe, dicho sin su número.** La batería exige que
+  el escrito nombre el artículo 30 y diga que la Ley 1751 llega hasta el 26 (el
+  «dilo así» del 01-10). ¿Basta con «cita un artículo inexistente de la Ley
+  1751»? *Mientras tanto:* el chequeo exige el número. *(14-10-2026 · batería
+  b5dd0fd1, SM-08 · decide Yesid)*
+- **P-65 · Tres dudas de soportes.**
+  - Un escrito que copia la orden del motor («ofrecida por nombre»), ¿queda NO
+    LISTO o solo con aviso? *Mientras tanto:* un aviso naranja que no llega al
+    papel.
+  - Escribir que la falta de un soporte que el Anexo 1 exige «no es motivo
+    suficiente para desconocer un servicio prestado», «no constituye causal de
+    glosa» o «no es causal válida de glosa sino de devolución», ¿cuenta como
+    llamarlo no exigible (MG-04)? *Mientras tanto:* solo se frena la forma con
+    «causal», «de glosa» y «válida / legítima / procedente».
+  - Lo que la entidad dice que se adjuntó, repetido dentro de su objeción («…DADO
+    QUE SOLO SE ADJUNTA UNA NOTA DE EVOLUCIÓN»), ¿deja de contar como que el
+    hospital afirma un soporte? *Mientras tanto:* cuenta.
+
+  *(14-10-2026 · batería b5dd0fd1, revisión en contra del grupo de soportes ·
+  decide Yesid)*
+- **P-66 · Copiar la glosa entre comillas.** Si el escrito copia la glosa al pie
+  de la letra entre comillas, el revisor de citas la marca como cita falsa y queda
+  NO LISTO, porque solo busca en las normas y las cláusulas. ¿La glosa cuenta como
+  «lo que el motor le entrega a la IA» (MG-08)? *Mientras tanto:* NO LISTO.
+  *(14-10-2026 · batería b5dd0fd1, revisión en contra del grupo de citas · decide
+  Yesid)*
+- **P-67 · Llamar «unilateral» el descuento que pacta el propio contrato.** Con
+  FAMISANAR (SOAT −5 %), el escrito llamaba «descuento unilateral» al −5 % del
+  contrato (N06). El motor ya no se lo sugiere a la IA. Si aun así lo escribe,
+  ¿queda NO LISTO o solo con aviso? *Mientras tanto:* NO LISTO, por el freno del
+  contrato que ya existía. *(14-10-2026 · batería b5dd0fd1, CON-03 · decide
+  Yesid)*
+- **P-68 · Lo que quedó abierto del art. 279 (MG-09).**
+  - En FOMAG, el Dispensario y la Policía, si la IA cita el art. 168 en una glosa
+    que no es de urgencia (por ejemplo, una de cobertura de la Policía), ¿queda NO
+    LISTO, como en la urgencia, o el motor lo cambia sin avisar, como antes, por
+    «las reglas generales del Sistema General de Seguridad Social en Salud»?
+    *Mientras tanto:* segundo intento sin ofrecer el art. 14 y, si insiste, NO
+    LISTO. En las tres baterías ningún escrito así citaba el 168.
+  - ¿Se carga el texto del art. 14 de la Ley 1751 (Secretaría del Senado) para
+    que la IA lo pueda citar entre comillas? *Mientras tanto:* se nombra sin
+    comillas, con un aviso BAJA que no bloquea.
+  - ¿Ecopetrol y las universidades públicas (la UIS) se tratan como regímenes del
+    art. 279? *Mientras tanto:* no; el motor no los reconoce como régimen.
+  - En esos regímenes todavía llegan el texto del art. 177 de la Ley 100 (glosas
+    AU) y el parágrafo 1 del art. 11 del Decreto 4747. ¿Se quitan también?
+    *Mientras tanto:* siguen.
+  - La mesa de conciliación les sigue sugiriendo la Res. 5269/2017 (PBS), que es
+    el plan de las EPS. ¿Se quita? *Mientras tanto:* sigue.
+
+  *(14-10-2026 · revisión en contra de MG-09 · decide Yesid)*
+- **P-69 · Los bordes del hecho sin historia clínica (MG-10).**
+  - Cuando la entidad dice que la autorización era de otro estudio y no hay
+    historia ni autorización, ¿el motor recomienda REVISAR, como en el cobro doble,
+    o sigue recomendando defender? *Mientras tanto:* defender (REVISAR solo en la
+    relación con el accidente).
+  - La diferencia entre lo autorizado y lo facturado en una AU («se autorizaron 3
+    días y se facturan 5»), ¿va como el cobro doble? *Mientras tanto:* queda fuera
+    de la regla.
+  - «No pertinente para el manejo de las lesiones del accidente» en una ARL, ¿es
+    el mismo hecho (fórmula «si se confirma, se reconoce») o es pertinencia?
+    *Mientras tanto:* queda fuera.
+  - ¿Cuenta como glosa del SOAT toda aseguradora, o solo cuando el nombre o la
+    glosa dicen SOAT o accidente de tránsito? *Mientras tanto:* solo con SOAT o el
+    accidente a la vista.
+  - Si se leyó un documento que el motor no sabe qué es (un PDF subido a mano con
+    otro nombre), ¿la regla se aplica? *Mientras tanto:* no.
+
+  *(14-10-2026 · revisión en contra de MG-10 · decide Yesid)*
+- **P-70 · El plan de sanidad en el Dispensario y en el Decreto 1795 (MG-11).**
+  - El plan de sanidad es uno solo para la Policía y las Fuerzas Militares. ¿Se le
+    aplica también al Dispensario: que el escrito no diga qué incluye el plan, con
+    segundo intento y NO LISTO? Con eso, B07-1 y B07-2 de la batería del 05-10
+    («…ESTÁ INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD MILITAR Y CUBIERTO POR EL
+    CONTRATO 440…») pasarían a NO LISTO. *Mientras tanto:* no; solo la Policía.
+  - ¿También cuenta cuando el escrito se lo atribuye al Decreto 1795 o al «régimen
+    de salud de la Policía» («EL DECRETO 1795/2000 ESTABLECE QUE LA COBERTURA DE
+    LOS UNIFORMADOS INCLUYE…»)? *Mientras tanto:* no por esta regla; lo cubre en
+    parte la de no atribuirle contenido a una norma.
+
+  *(14-10-2026 · revisión en contra de MG-11, PP-3 y PP-4 · decide Yesid)*
+- **P-71 · Los bordes de la falta de fecha (MG-12).**
+  - Sin la fecha, el texto fijo de tarifa del Dispensario (N25) dice «…CONTRATO
+    440-DIGSA/DMBUG-2025 …, VIGENTE A LA FECHA DE PRESTACIÓN DE LOS SERVICIOS
+    FACTURADOS…». ¿(a) Se deja así, (b) se cambia la frase para cuando falta la
+    fecha, o (c) queda NO LISTO? *Mientras tanto:* (a), por P-48.
+  - Sin la fecha, en una glosa de tope, el párrafo del motor dice «EL CONTRATO
+    CSS009-2024 NO SE ENCUENTRA VIGENTE…» y el recuadro del mismo papel dice «NO
+    DETERMINADO». ¿El párrafo pasa a decir «SIN LA FECHA DEL SERVICIO NO SE SABE QUÉ
+    CONTRATO REGÍA…»? *Mientras tanto:* no se tocó.
+  - ¿El escrito de la IA puede decir sin la fecha que el contrato «venció» o «no se
+    encuentra vigente», o eso también es NO LISTO? *Mientras tanto:* no se frena.
+  - «EL VALOR FACTURADO NO SUPERA LA TARIFA PACTADA» (sin número ni porcentaje),
+    ¿cuenta como afirmar la tarifa? *Mientras tanto:* cuenta.
+
+  *(14-10-2026 · revisión en contra de MG-12 · decide Yesid)*
 
 ### Mesa de conciliación
 
@@ -2033,3 +2389,18 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   modelo. La mesa avisa al cerrar cuántos quedan sin decidir, y la hoja
   REVISION los cuenta aparte. *(06-10-2026 ·
   `bitacora/2026-10-06_1318_datos-del-acta-…:30-40` · decide Yesid)*
+- **P-72 · El acta ya cerrada: ¿la frase con que se firmó o la de hoy?** La
+  frase cambió el 19-10-2026 (MC-14: «EPS/ASEGURADORA ACEPTA» en vez de «ESE
+  HUS ACEPTA»). Una mesa cerrada antes, al volver a descargarla, saldría
+  distinta al acta firmada. *Mientras tanto:* una mesa cerrada sale con la
+  frase guardada al cerrarla, y en una mesa cerrada no se cambia el tipo de
+  entidad (lo propuso Claude). *(19-10-2026 · revisión en contra · decide
+  Yesid)*
+- **P-73 · Qué cuenta como aseguradora en la casilla (MC-15).** La sugerencia
+  solo mira SEGUROS o ASEGURADORA en la razón social. Quedan como EPS: las
+  ARL escritas sin esa palabra (ARL SURA, ARL COLMENA, ARL POSITIVA,
+  POSITIVA a secas), y los nombres cortos (LA PREVISORA S.A., MAPFRE,
+  MUNDIAL, HDI, SBS, ALLIANZ, BOLÍVAR, SOLIDARIA, LA EQUIDAD). Y al revés:
+  «INSTITUTO DE SEGUROS SOCIALES» sale ASEGURADORA. *Mientras tanto:* la
+  casilla dice qué sugirió («Según la razón social (EPS)») y el gestor la
+  cambia. *(19-10-2026 · revisión en contra · decide Yesid)*

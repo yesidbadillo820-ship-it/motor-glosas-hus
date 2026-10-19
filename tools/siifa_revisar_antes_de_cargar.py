@@ -11,9 +11,11 @@ QUÉ REVISA, y por qué cada cosa:
   1. QUE EL ARCHIVO SEA DE ESA IPS. Se compara el NIT del emisor contra el de
      la IPS elegida. Cargar el archivo de una clínica con las credenciales de
      otra no se puede deshacer.
-  2. LO QUE YA ESTÁ RESPONDIDO EN SIIFA. Volver a cargarlo PISA la respuesta
-     que ya está registrada —y con ella su fecha, que es la que prueba que se
-     respondió a tiempo—. Se deja fuera salvo que se pida lo contrario.
+  2. LO QUE YA ESTÁ RESPONDIDO EN SIIFA. SIIFA no deja cambiar una respuesta
+     ya enviada: volver a cargarla sale en ERROR («ya tiene un registro
+     previo», como la glosa del piloto que se repitió en el cargue de Socorro
+     del 30-09) y ensucia el reporte. Se deja fuera salvo que se pida lo
+     contrario.
   3. OBSERVACIONES DE MÁS DE 1.500 CARACTERES. SIIFA las rechaza con un
      HTTP 500 que no dice la causa. Se recortan en el último punto y quedan
      marcadas para revisarlas.
@@ -105,8 +107,14 @@ def es_devolucion(fila: dict) -> bool:
     return _v(fila, "tipo_seguimiento").upper().startswith("DEVOL")
 
 
-def revisar(filas: list[dict], ips, incluir_ya_respondidas: bool = False) -> tuple[list, list]:
-    """Separa lo que se puede cargar de lo que hay que mirar primero."""
+def revisar(
+    filas: list[dict], ips, incluir_ya_respondidas: bool = False, hoy: date | None = None
+) -> tuple[list, list]:
+    """Separa lo que se puede cargar de lo que hay que mirar primero.
+
+    `hoy` es el día del cargue: sin fecha de respuesta, el bot pone esa.
+    """
+    hoy = hoy or date.today()
     listas, aparte = [], []
     for f in filas:
         codigo = _v(f, "codigo_respuesta").upper()
@@ -126,10 +134,20 @@ def revisar(filas: list[dict], ips, incluir_ya_respondidas: bool = False) -> tup
         f_resp, f_form = _fecha(_v(f, "fecha_respuesta")), _fecha(_v(f, "fecha_formulacion"))
         if f_resp and f_form and f_resp < f_form:
             motivos.append(f"La respuesta ({f_resp}) es anterior a la glosa ({f_form})")
+        if not f_resp and f_form and f_form > hoy:
+            # Sin fecha, el bot pone la del día del cargue, que aquí es ANTERIOR
+            # a la formulación. Pasó con SANITAS en Socorro: 748 glosas con día
+            # y mes invertidos (09-10 y 09-11-2026). SIIFA las rechaza.
+            motivos.append(
+                f"Formulada con fecha futura ({f_form:%d-%m-%Y}): SIIFA rechaza una "
+                "respuesta anterior; se carga desde ese día"
+            )
 
         ya = _v(f, "tiene_respuesta").upper() == "SI"
         if ya and not incluir_ya_respondidas:
-            motivos.append("Ya está respondida en SIIFA: volver a cargarla pisaría esa respuesta")
+            motivos.append(
+                "Ya está respondida en SIIFA: no deja cambiarla y volver a cargarla sale en ERROR"
+            )
 
         recortada = len(obs) > LIMITE_OBSERVACION
         salida = {
@@ -260,7 +278,7 @@ def main() -> None:
     ap.add_argument(
         "--incluir-ya-respondidas",
         action="store_true",
-        help="Cargar también las que YA tienen respuesta en SIIFA (las PISA).",
+        help="Incluir también las que YA tienen respuesta en SIIFA (SIIFA las rechaza).",
     )
     perfiles.agregar_argumento(ap)
     args = ap.parse_args()

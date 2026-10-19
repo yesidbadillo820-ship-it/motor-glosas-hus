@@ -124,7 +124,12 @@ def test_el_modulo_so_no_pide_precisar_lo_ya_precisado():
 
     con = get_system_prompt("SO", "FAMISANAR", documento_que_precisa="EPICRISIS")
     assert "que precise cuál echa de menos" not in con
-    assert "ofrécelos por su nombre" in con
+    # 14-10-2026 (batería b5dd0fd1, SM-05): fijaba «ofrécelos por su nombre», que
+    # la IA copiaba en el escrito; ahora la oración que lo ofrece.
+    assert "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA EPICRISIS" in con
+    # («Por su nombre» sigue para citar normas: lo que ya no está es la orden de
+    # ofrecer el documento así.)
+    assert "ofrécelos por su nombre" not in con and "los ofrece por su nombre" not in con
     # Sin el documento precisado, la salida aprobada el 30-09 sigue igual.
     sin = get_system_prompt("SO", "FAMISANAR")
     assert "ofrécelos y exige a la entidad que precise cuál echa de menos" in sin

@@ -44,6 +44,14 @@ MARCAS_DE_BLOQUEO = (
         "CONTRADICE LA TARIFA PACTADA QUE TIENE EL MOTOR",
         "El escrito contradice el contrato que el motor tiene cargado",
     ),
+    # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H07): «Si el
+    # escrito afirma la vigencia o la tarifa del contrato, segundo intento y NO
+    # LISTO.» Es un defecto del texto, no la fecha que falta: aunque el auditor
+    # complete la fecha, la frase hay que quitarla o volver a analizar.
+    (
+        "EL ESCRITO AFIRMA EL CONTRATO O SU TARIFA SIN LA FECHA DEL SERVICIO",
+        "Afirma la vigencia o la tarifa del contrato sin la fecha del servicio",
+    ),
     # 08-09-2026 (caso 2). El escrito enumeraba los nueve soportes con los
     # que «se radicó» la factura sin señalar un folio y sin un solo PDF
     # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.
@@ -57,6 +65,15 @@ MARCAS_DE_BLOQUEO = (
     (
         "NIEGA UNA DIFERENCIA DE CANTIDADES SIN PRUEBA",
         "Niega la diferencia de cantidades que precisa la entidad sin un registro que lo pruebe",
+    ),
+    # 14-10-2026 (batería b5dd0fd1, H08 y N09-B; decisión de Yesid: «Como el
+    # cobro doble… Si lo niega, segundo intento y NO LISTO, como en MG-01»). La
+    # entidad afirma un hecho que solo la historia clínica prueba o desmiente
+    # (el servicio no se relaciona con el accidente; la autorización es de otro
+    # estudio), y el escrito lo niega sin haberla leído.
+    (
+        "NIEGA UN HECHO QUE SOLO PRUEBA LA HISTORIA CLÍNICA",
+        "Niega el hecho que afirma la entidad sin la historia clínica a la vista",
     ),
     # 13-10-2026 (batería 9c39ebc3, N08 y N23; decisión de Yesid: «Quitar el
     # empuje y frenar»). El documento que pide la entidad está en la lista del
@@ -141,6 +158,19 @@ MARCAS_DE_BLOQUEO = (
         "LE CONTESTA A UN RÉGIMEN PROPIO CON EL PLAN DE LAS EPS",
         "Le contesta a un régimen propio con el plan de beneficios de las EPS",
     ),
+    # 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1): «El art. 168 de
+    # la Ley 100 deja de citarse en FOMAG y en los demás regímenes del art. 279.»
+    (
+        "CITA EL ART. 168 DE LA LEY 100 A UN RÉGIMEN DEL ART. 279",
+        "Cita el art. 168 de la Ley 100 a un régimen que el art. 279 deja por fuera de esa ley",
+    ),
+    # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid: «el escrito no afirma
+    # qué incluye el plan de la Policía mientras no tengamos su texto»). Solo la
+    # Policía: para el Dispensario Yesid no lo ha decidido (revisión en contra, PP-4).
+    (
+        "AFIRMA QUÉ INCLUYE EL PLAN DE SANIDAD SIN TENER SU TEXTO",
+        "Afirma qué incluye el plan de sanidad militar y policial, cuyo texto no tiene el motor",
+    ),
     # 05-10-2026 (batería del 05-10, aprobado por Yesid). B05-3 salió «LISTO» con
     # «(≈55 PALABRAS)» adentro: instrucciones del prompt que la IA copió.
     (
@@ -162,6 +192,12 @@ MARCAS_DE_BLOQUEO = (
     (
         "FALTA LA FECHA DEL SERVICIO PARA SABER QUÉ CONTRATO RIGE",
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
+    ),
+    # 14-10-2026 (batería b5dd0fd1, L04): el escrito nombra el plan de
+    # beneficios y el motor no tiene el año de la atención (sin el RIPS).
+    (
+        "FALTA EL AÑO DE LA ATENCIÓN PARA SABER QUÉ PLAN DE BENEFICIOS RIGE",
+        "Falta el año de la atención para saber qué plan de beneficios rige",
     ),
     # 05-10-2026 (pruebas a mano, GL-4895; aprobado por Yesid).
     (
@@ -189,6 +225,7 @@ MOTIVOS_QUE_SON_DATOS = frozenset(
         "Falta un dato que necesita el texto de la factura de compra",
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
         "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
+        "Falta el año de la atención para saber qué plan de beneficios rige",
     }
 )
 

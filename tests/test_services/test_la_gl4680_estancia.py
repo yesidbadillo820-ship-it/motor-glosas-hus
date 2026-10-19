@@ -280,7 +280,14 @@ class TestElAvisoDeLosDosEncabezados:
     @pytest.mark.asyncio
     async def test_el_motor_lo_dice_y_no_toca_el_escrito(self, monkeypatch):
         resultado, llamadas = await _motor(monkeypatch, ESCRITO)
-        assert len(llamadas) == 1, "no hay reintento por esto"
+        # 14-10-2026 (batería b5dd0fd1, SM-03): fijaba que no hubiera ningún
+        # segundo intento. En este arnés el motor no lee el texto de los soportes
+        # (el índice solo da los nombres), y desde ese día «SEGÚN LA HISTORIA
+        # CLÍNICA… SE REGISTRA TRIAJE III» cuenta como decir qué dice un documento
+        # no leído (MG-02), que pide su propio segundo intento. Lo que esta prueba
+        # cuida es que los dos encabezados no lo pidan.
+        pedidos = [ll.split("TU RESPUESTA ANTERIOR TUVO DEFECTOS")[-1] for ll in llamadas[1:]]
+        assert not any("ENCABEZADO" in p.upper() for p in pedidos), "no hay reintento por esto"
         assert _avisa_dos_encabezados(resultado), resultado.correcciones
         # La razón clínica sigue en el escrito: el auditor decide cómo unirlo.
         assert "EGRESO EL MISMO DÍA" in _texto(resultado.dictamen)

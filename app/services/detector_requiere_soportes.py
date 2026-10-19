@@ -77,6 +77,28 @@ def es_placeholder(texto: Optional[str]) -> bool:
     return any(f in t for f in FRASES_PLACEHOLDER)
 
 
+def sin_dictamen_real(dictamen: Optional[str]) -> bool:
+    """¿La glosa sigue sin respuesta? Sí, si el dictamen está vacío o es un letrero.
+
+    14-10-2026. Es EL criterio de todo lo que se radica ante la entidad: el
+    Excel radicable (de la importación y del historial), el PDF de una glosa,
+    el ZIP de PDF, el PDF consolidado de la factura y el bot que radica en los
+    portales. Antes cada uno preguntaba solo «¿está vacío?», y el letrero que
+    deja el importador —«Glosa importada desde recepción. Pendiente de
+    análisis…»— no está vacío: el Excel radicable lo escribía en RESPUESTA ESE
+    HUS con la decisión «NO ACEPTA». En las dos importaciones del 14-10 había
+    41 + 153 glosas así. Lo mismo el letrero del detector de soportes («GLOSA
+    REQUIERE SOPORTES — pendiente de análisis con IA»), que salía como «NO
+    ACEPTA (VALIDAR SOPORTE HC…)» sin una sola razón escrita.
+
+    Con el letrero la glosa está tan sin contestar como con el campo vacío, y
+    por eso los dos se tratan igual. Un solo lugar para la regla: si mañana
+    aparece otro letrero, se agrega su frase a `FRASES_PLACEHOLDER` y todos los
+    documentos lo reconocen a la vez.
+    """
+    return not (dictamen or "").strip() or es_placeholder(dictamen)
+
+
 def evaluar(
     *,
     codigo_glosa: Optional[str],

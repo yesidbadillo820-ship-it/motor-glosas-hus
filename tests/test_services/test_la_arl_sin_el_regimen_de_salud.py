@@ -71,7 +71,11 @@ def test_a_una_eps_le_sigue_ordenando_lo_de_siempre():
 
     jur = agente_juridico("CO0801", "FAMISANAR EPS", "RESPUESTA A GLOSA", GLOSA_EPS)
     primarias = " | ".join(jur["normas_primarias"])
-    assert "Resolución 5269 de 2017" in primarias
+    # 14-10-2026 (batería b5dd0fd1, L01): el plan de beneficios del año del
+    # servicio; la Res. 5269 de 2017 está derogada desde 2018 y esta prueba la
+    # exigía (N02-3 la citó porque el agente se la ordenaba).
+    assert "RESOLUCIÓN 2765 DE 2025" in primarias
+    assert "5269" not in primarias
     assert "1295" not in primarias
 
 
@@ -263,7 +267,9 @@ async def test_el_prompt_de_una_eps_sigue_igual(monkeypatch, banco_hus):
     user = await _prompt_del_motor(monkeypatch, banco_hus, "FAMISANAR EPS", GLOSA_EPS)
     assert "PLANTILLA BASE" in user
     assert "BANCO DE RESPUESTAS DEL HUS" in user
-    assert "Resolución 5269" in user
+    # 14-10-2026 (L01): el plan de beneficios del año, no la Res. 5269.
+    assert "RESOLUCIÓN 2765 DE 2025" in user
+    assert "Resolución 5269" not in user
     # La lista de soportes a anexar ya no va sin soportes a la vista, para
     # nadie (30-09-2026, «SE ANEXAN»). La de una ARL se prueba arriba, directa.
 
@@ -279,9 +285,9 @@ def test_un_pagador_con_regimen_propio_sigue_con_el_suyo():
         ("DISPENSARIO MEDICO", GLOSA_EPS + " - ACCIDENTE DE TRABAJO", "Decreto 1795 de 2000"),
         ("FOMAG", GLOSA_EPS + " - ENFERMEDAD LABORAL", None),
     ):
-        primarias = " | ".join(
-            agente_juridico("CO0801", eps, "RESPUESTA A GLOSA", glosa)["normas_primarias"]
-        )
+        _jur = agente_juridico("CO0801", eps, "RESPUESTA A GLOSA", glosa)
+        # 14-10-2026 (batería b5dd0fd1, CON-05): las del régimen van en el marco.
+        primarias = " | ".join(_jur["normas_primarias"] + _jur["marco"])
         assert "1295" not in primarias and "1562" not in primarias, (eps, primarias)
         if propia:
             assert propia in primarias

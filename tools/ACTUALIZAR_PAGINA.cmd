@@ -77,7 +77,7 @@ powershell -NoProfile -Command "$p=Start-Process -FilePath 'git' -ArgumentList '
 if errorlevel 1 (
   echo  [X] No se pudo consultar GitHub ^(sin internet, o tardo demasiado^).
   echo      El PC se queda con la version que tiene. Intente mas tarde.
-  goto :final
+  goto :nogit
 )
 
 for /f %%a in ('git rev-parse HEAD') do set "LOCAL=%%a"
@@ -127,6 +127,27 @@ REM  psycopg2 es solo para PostgreSQL: aca la base es SQLite, se salta.
 findstr /v /i "psycopg2" "%REPO%\requirements.txt" > "%REPO%\data\requirements_local.txt"
 "%REPO%\venv\Scripts\python.exe" -m pip install -r "%REPO%\data\requirements_local.txt" -q
 
+goto :reiniciar
+
+:nogit
+REM  14-10-2026. Yesid: "LA PAGINA SE ME ESTA CAYENDO A CADA RATO". Ese dia
+REM  GitHub no contestaba y este bot se despedia arriba, sin mirar el
+REM  motor, con la pagina caida (502 de Cloudflare). Ahora, aunque GitHub
+REM  no conteste, se revisa que el motor atienda; si no atiende, se
+REM  reinicia con la version que ya tiene el PC.
+REM  OJO: todo lo nuevo va DEBAJO del git reset (la regla del byte, ver
+REM  tests/test_tools/test_actualizar_pagina.py).
+echo.
+echo  Revisando que el motor este atendiendo, aunque GitHub no conteste...
+powershell -NoProfile -Command "try{ $r=Invoke-WebRequest -Uri 'http://127.0.0.1:8080/health' -TimeoutSec 15 -UseBasicParsing; exit 0 }catch{ exit 1 }"
+if not errorlevel 1 (
+  echo  [OK] El motor esta atendiendo, con la version que ya tenia el PC.
+  goto :final
+)
+echo  [!] El motor NO contesta: se reinicia con la version que ya tiene el PC.
+echo [%date% %time%] GitHub sin contestar y motor caido: reinicio desde ACTUALIZAR_PAGINA >> "%LOG%"
+set "SIN_GITHUB=1"
+
 :reiniciar
 echo  [5/5] Reiniciando el motor de la pagina ^(puerto 8080^)...
 REM  Se le pide que se cierre y solo si no hace caso en 8 segundos se
@@ -161,6 +182,11 @@ if errorlevel 1 (
 
 :arriba
 echo.
+if defined SIN_GITHUB (
+  echo  [OK] La pagina volvio, con la version que ya tenia el PC.
+  echo       GitHub no contesto: lo nuevo entra cuando vuelva a contestar.
+  goto :final
+)
 echo  ============================================================
 echo    LISTO. La pagina ya esta con la version nueva:
 echo  ============================================================

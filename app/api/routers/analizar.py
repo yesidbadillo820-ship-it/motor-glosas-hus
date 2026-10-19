@@ -2531,6 +2531,28 @@ async def _analizar_impl(
             {"n_archivos": archivos_procesados, "n_caracteres": len(contexto_pdf or "")},
         )
 
+        # 14-10-2026 — el índice de soportes, caliente ANTES de preguntarle: si
+        # estaba frío, la primera pregunta de abajo lo reconstruía en el único
+        # hilo del motor y la página se caía (ver
+        # `soportes_autodiscovery_service.indice_caliente_sin_congelar`). Solo
+        # si de verdad se le va a preguntar: hay factura, o un número que el
+        # rescate de abajo va a buscar.
+        # Revisión del 14-10: esa espera puede durar minutos y la pantalla se
+        # quedaba en «Leí N soporte(s)…» sin decir nada más (y el canal de pasos
+        # en vivo se cierra solo tras 60 s mudo). Ahora se narra mientras dura.
+        _texto_para_rescatar = str(tabla_excel or "")
+        if (
+            (numero_factura or "").strip()
+            or _RE_FACTURA_CON_PREFIJO.search(_texto_para_rescatar)
+            or _RE_FACTURA_SUELTA.search(_texto_para_rescatar)
+        ):
+            from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
+
+            def _narrar_la_espera_del_indice(segundos: int) -> None:
+                _publicar_progreso(_tid, "indice_soportes", {"segundos": segundos})
+
+            await indice_caliente_sin_congelar(al_esperar=_narrar_la_espera_del_indice)
+
         # Soportes auto-detectados del servidor (\\Prime\radicacion_2026):
         # si el gestor NO subió PDFs manualmente, leemos directo del indexador
         # los soportes asociados a esta factura (HEV, RIPS, FEV, etc.) y los

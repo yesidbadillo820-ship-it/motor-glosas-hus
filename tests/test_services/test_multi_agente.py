@@ -65,9 +65,13 @@ class TestAgenteJuridico:
         # 30-09-2026 (batería de prueba, B08): pedía «1795» —el Decreto 1795 de
         # 2000, del sistema de salud de las Fuerzas Militares— al FOMAG. Su
         # régimen es el del Magisterio, el que ordena su bloque del prompt.
-        joined_pri = " ".join(r["normas_primarias"])
+        # 14-10-2026 (batería b5dd0fd1, CON-05): las del Magisterio van como marco
+        # del régimen, no como «citar explícitamente» (la IA les inventaba el
+        # contenido). Siguen siendo las suyas, y no el 1795.
+        joined_pri = " ".join(r["normas_primarias"] + r["marco"])
         assert "Ley 91 de 1989" in joined_pri and "Decreto 3752 de 2003" in joined_pri
         assert "1795" not in joined_pri
+        assert "Decreto 3752 de 2003" not in " ".join(r["normas_primarias"])
 
     def test_ratificacion_agrega_dec_4747(self):
         r = agente_juridico("TA0201", "NUEVA EPS", "RATIFICADA")

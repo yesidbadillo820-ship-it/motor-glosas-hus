@@ -81,7 +81,7 @@ Columnas del Excel generado:
 | `# Objeción` | 1, 2, 3, ... |
 | `Cód.` | código de la glosa (ej. TA020, FA0203) |
 | `Servicio` | descripción del servicio glosado |
-| `Valor Objetado` | valor que la EPS objetó |
+| `Valor Objetado` | valor que la EPS objetó. Si está, el robot lo compara con el «Vl Glosa Inicial» del SIMED antes de contestar (ver abajo) |
 | `Valor Aceptado` | valor que el HUS acepta (típicamente $0 si rechaza) |
 | `Detalle Respuesta` | texto del HUS, sanitizado (sin tildes/ñ) |
 
@@ -98,14 +98,48 @@ Bot Playwright que recorre las objeciones una por una en el portal SIMED:
    - Filtra por `# Factura`.
    - Click en el lápiz → abre "Glosas Factura".
    - Para cada objeción 1..N del Excel:
+     - Si el Excel trae `Valor Objetado`, lo compara con el «Vl Glosa
+       Inicial» de esa fila. Si no es el mismo, **no la contesta** y la
+       factura no se envía (OBJECION_NO_CUADRA).
      - Click en el ícono de la fila → abre modal "Respuesta Glosa Ips Web".
-     - Tab "Información Glosa": escribe Aceptado, deja NC vacío, escribe el
-       Detalle Respuesta sanitizado.
+     - Tab "Información Glosa": escribe el Aceptado **de una vez y lee lo
+       que quedó** (si no es el valor del Excel, no confirma la objeción),
+       deja vacío el campo NC del modal, escribe el Detalle Respuesta
+       sanitizado **y lee lo que quedó**: si el portal lo cortó, no confirma
+       (TEXTO_CORTADO). Un texto de más de 4.000 caracteres tampoco se
+       escribe.
      - Tab "Soportes": sube el PDF de soporte + archivos del share.
-     - Click "Confirmar" del modal.
+     - Click "Confirmar" del modal. Si la objeción acepta valor, compara el
+       "Vl Aceptado" de la grilla con el Excel.
    - Click "Confirmar" del form principal.
    - Click botón verde (Enviar/Finalizar) → espera "Registro completado".
 3. Genera reporte CSV con estado por factura.
+
+**Facturas que aceptan valor (desde el 14-10-2026).** Hasta ese día el robot
+solo había subido aceptados en 0. El primer lote con aceptaciones mostró dos
+cosas:
+
+1. El robot tecleaba el valor dígito por dígito y el campo del portal, que le
+   pone los decimales apenas entra el primero, se tragaba el resto: 822.030
+   quedó en 82, y 1.072.489 y 115.365 quedaron en 1. Ya no: ver arriba.
+2. El portal no deja enviar una factura con valor aceptado sin su nota
+   crédito. Al botón verde contesta «El valor reportado por el CUV ante el
+   Ministerio de Salud 0.00, no corresponde al valor aceptado …». Esa nota
+   **no va en «Facturas Conciliadas»** (no aparece ahí): va en esta misma
+   pantalla «Glosas Factura», recuadro **«Nota Credito Rta Glosa»**, con su
+   botón **«Soportes NC»**. La carga `cargar_soportes_simed.py --pantalla
+   rta-glosa` (ver `CONTEXTO_DISPENSARIO_NOTAS.md`), después de que este robot
+   deja las objeciones con el aceptado exacto.
+
+**Los dos controles del 19-10-2026** (lote DISPENSARIO_RTA_16102026).
+- *El orden de las objeciones.* El `# Objeción` del Excel sale del orden del
+  detalle en el DGH. Que ese orden sea el del SIMED se comprobó una sola vez
+  (HUS557907, 14-10). Si no lo fuera, el texto y el aceptado de una objeción
+  quedarían en otra, y el portal no se daría cuenta, porque el total aceptado
+  seguiría cuadrando con la nota. Por eso se compara el valor objetado.
+- *El texto completo.* Hasta el 14-10 el texto más largo subido fue de 1.481
+  caracteres; ese lote trae cuatro de 2.359 a 2.609. Si el campo del portal
+  tiene un tope, el navegador corta el texto sin avisar.
 
 Flags:
 
@@ -128,10 +162,20 @@ Flags:
 
 | Estado | Significado |
 |---|---|
-| OK | "X respondidas, Y omitidas" |
-| NO_PENDIENTE | "Factura no está en pendientes" (ya finalizada) |
-| MENSAJE: <texto> | el portal devolvió un mensaje informativo |
-| ERROR | excepción no clasificada |
+| OK | "Registro completado": enviada, con pantallazo de evidencia |
+| OK_SIN_DIALOGO | se pulsó el botón verde y el portal no mostró mensaje; revisar |
+| NO_PENDIENTE | "Factura no está en pendientes": ya estaba enviada |
+| SIN_PENDIENTES | todas sus objeciones ya estaban contestadas; **no** se pulsó el botón verde |
+| PENDIENTES: <texto> | el portal dice que quedan glosas sin contestar |
+| FALTA_NC: <texto> | acepta valor y el portal no ve la nota crédito: cargarla con `--pantalla rta-glosa` |
+| NC_NO_CUADRA: <texto> | hay nota, pero su valor no es el aceptado de la factura |
+| VALOR_ERRADO | una objeción quedó guardada con otro aceptado; no se envió. Corregir a mano o con `--rehacer` |
+| OBJECION_NO_CUADRA | una objeción del SIMED tiene otro valor objetado que la del Excel; no se contestó ni se envió. Revisar el orden de las objeciones |
+| TEXTO_CORTADO | el portal cortó el texto de una objeción (o tiene más de 4.000 caracteres); no se confirmó ni se envió. Acortarlo en el Excel |
+| PILOTO_PARCIAL | corrida con `--max-obj`: no se envía |
+| SIN_SOPORTES | se pidieron soportes y la factura no tiene |
+| MENSAJE: <texto> | otro mensaje del portal, tal cual |
+| ERROR | excepción no clasificada (ver `debug_screenshots\`) |
 
 ## 6) Reglas críticas
 

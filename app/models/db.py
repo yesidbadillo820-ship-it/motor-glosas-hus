@@ -1940,6 +1940,11 @@ class MesaConciliacionRecord(Base):
     # Vacío: la razón social sin «S.A.», «S.A.S.» ni «LTDA».
     nombre_corto = Column(String(80))
 
+    # EPS o ASEGURADORA (19-10-2026, MC-15): la palabra de la frase del acta
+    # («EN CONCILIACION ASEGURADORA LEVANTA GLOSA»). Vacío: la que sugiere la
+    # razón social (`mesa_conciliacion.tipo_de_entidad`).
+    tipo_entidad = Column(String(20))
+
 
 # Las columnas que se agregaron a la mesa después de creada la tabla
 # (06-10-2026, modelo de acta 2026). `create_all()` no agrega columnas a una
@@ -1954,6 +1959,8 @@ COLUMNAS_NUEVAS_MESA: dict[str, list[tuple[str, str]]] = {
         ("eliminada_por", "VARCHAR(200)"),
         # 14-10-2026: la entidad en el nombre del archivo del acta.
         ("nombre_corto", "VARCHAR(80)"),
+        # 19-10-2026: EPS o ASEGURADORA en la frase del acta (MC-15).
+        ("tipo_entidad", "VARCHAR(20)"),
     ],
     "mesa_conciliacion_lineas": [
         ("valor_aceptado_tramite", "FLOAT DEFAULT 0"),
