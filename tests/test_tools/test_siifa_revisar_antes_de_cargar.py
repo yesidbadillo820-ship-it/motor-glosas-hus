@@ -9,6 +9,7 @@ de largo y 16 sin texto.
 from __future__ import annotations
 
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -123,9 +124,30 @@ def test_una_respuesta_anterior_a_la_glosa_queda_fuera():
 
 
 def test_sin_fecha_de_respuesta_no_se_bloquea():
-    """48.766 filas de Socorro venían sin fecha: el bot pone la de hoy, que
-    siempre es posterior a la formulación."""
+    """48.766 filas de Socorro venían sin fecha: el bot pone la de hoy."""
     listas, aparte = _revisar([_fila(fecha_respuesta="")])
+
+    assert len(listas) == 1 and aparte == []
+
+
+def test_sin_fecha_y_formulada_en_el_futuro_queda_fuera():
+    """La fecha de hoy no siempre es posterior a la formulación: SANITAS
+    registró en Socorro 748 glosas con día y mes invertidos (09-10 y
+    09-11-2026). Respondidas el 19-10, las del 09-11 las rechaza SIIFA."""
+    listas, aparte = _revisar(
+        [_fila(fecha_respuesta="", fecha_formulacion="2026-11-09T00:00:00")],
+        hoy=date(2026, 10, 19),
+    )
+
+    assert listas == []
+    assert "fecha futura (09-11-2026)" in aparte[0]["MOTIVO"]
+
+
+def test_sin_fecha_y_formulada_hoy_o_antes_pasa():
+    listas, aparte = _revisar(
+        [_fila(fecha_respuesta="", fecha_formulacion="2026-10-09T00:00:00")],
+        hoy=date(2026, 10, 19),
+    )
 
     assert len(listas) == 1 and aparte == []
 
