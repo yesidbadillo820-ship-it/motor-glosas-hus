@@ -112,8 +112,67 @@ ya lo decía.
     parcial» sin pedir cuánto y salía «SE RECONOCE LA SUMA DE $0»; ahora lo
     pregunta.
 
-**7. Preguntas a los PDF (MP-09, P-80).** En curso aparte. Ver el
-`#### PENDIENTE`.
+**7. Preguntas a los PDF (MP-09, P-80).**
+
+- **Cómo se usa:** en la misma caja se sube el PDF con «+» (o se usa lo del
+  servidor de radicación de esa factura) y se escribe la pregunta, por
+  ejemplo «¿en dónde dice que se le realizó el procedimiento, la fecha y el
+  médico?». La flecha contesta en una tarjeta: el archivo, la página, la
+  fecha, el médico y la cita, y un botón «Ver la página».
+- **Qué es pregunta:** signos de pregunta o palabras como «dónde», «quién»,
+  «cuándo», «necesito saber»… Un texto con código de glosa es glosa. Si el
+  motor duda, en el «+» está «Preguntarle a los PDF».
+- **No inventa:**
+  - cada cita se busca en el texto de la página que se nombra; si no está,
+    se descarta y la tarjeta lo dice;
+  - «No aparece» solo si se leyó todo; si quedaron páginas sin leer que
+    podían tenerlo, dice «No se leyó todo» y cuáles;
+  - si la cita está, pero justo antes dice «no», «se solicita» o
+    «pendiente», sale «Para revisar a ojo»;
+  - la fecha, el médico y la cita salen tal como están escritos.
+- **La glosa no se pierde:** vaciar la caja o escribir una pregunta ya no
+  borra la entidad, la factura, las fechas, los PDF ni la glosa abierta. La
+  pregunta no toca el dictamen.
+- **Rápido con PDF grandes:** uno de 12.000 páginas pasó de 75,7 s a 7,9 s, y
+  el motor no se queda quieto mientras abre el índice del servidor.
+
+**8. La revisión en contra.** Dos revisiones buscaron defectos en todo lo de
+arriba: 38 hallazgos confirmados en lo de MP-03 a MP-08 y 22 en P-80. Cada
+uno se comprobó contra el código antes de arreglarlo. Lo más grave era de
+plata, y quedó así:
+
+- **El freno de la nota crédito y del veredicto de la EPS** solo frenaba al
+  SUBIR lo aceptado: con la pastilla en 0, una glosa con la nota NC-77 por
+  $100.000 quedaba en $0 y RE9901. Ahora frena subir y bajar.
+- **«Analizar todos»** sobre una glosa ya guardada (sin conceptos) le borraba
+  lo aceptado, con la nota crédito puesta, y una LEVANTADA quedaba
+  RESPONDIDA. Ahora aplica el mismo freno y no pisa el veredicto.
+- **El modo manda:** con «Aceptar 100 %» marcado, la cifra escondida del
+  campo «Valor aceptado» ganaba y salía una parcial con otra cifra.
+- **Sin valor objetado no se acepta:** «Aceptar parcial» se volvía una
+  aceptación TOTAL, y «Aceptar 100 %» quedaba con $0 y RE9702. Ahora el motor
+  dice que falta el objetado y no guarda nada.
+- **Un cero de más:** se podía aceptar $8.040.000 de una glosa de $804.000.
+  Re-analizar lo niega; un análisis nuevo queda NO LISTO.
+- **Varias causales pegadas** (TA0801 + SO0801): «Aceptar 100 %» guardaba una
+  cifra y el papel aceptaba otra, nombrando solo la TA0801. Ahora no se
+  acepta en bloque.
+- **El papel de aceptación salía mutilado:** «ESE HUS ACEPTA LA GLOSA
+  APLICADA BAJO POR $ 804.000». Se arregló la plantilla («…LA GLOSA AU0601
+  POR…»), sin agregar otra red.
+- **«Auditoría previa»** del panel viejo cerraba la glosa (RESPONDIDA +
+  RE9901) y, en una aceptada, cambiaba el diagnóstico por la tabla de
+  aceptación. Ahora solo cambia el papel.
+- **La marca «ACEPTADA»** del cambio manual de estado se tomaba como decisión
+  de la EPS y no dejaba ponerle el valor.
+- **«Pensar a fondo»** no llegaba al re-análisis y quedaba prendido para el
+  análisis siguiente. Ahora llega, y vuelve a «Automático» solo cuando el
+  análisis salió.
+- **Lo demás de la IA:** escoger el modelo que ya va primero no gasta cupo de
+  más; en un caso complejo, «a fondo» no obliga a pagar otra llamada; el
+  texto del administrador vuelve a decir que Claude entra de respaldo si Groq
+  no responde (eso cuesta).
+- **La etapa:** «LA EPS RATIFICÓ LA GLOSA» salía como respuesta inicial.
 
 **Comprobado en el navegador** con el motor de prueba:
 
@@ -127,15 +186,34 @@ ya lo decía.
 
 #### PENDIENTE
 
-- **P-80 (preguntas a los PDF):** se está construyendo en una rama aparte.
-  Lo que quede se anota aquí antes del PR.
-- **Revisión en contra, control local VERDE y PR** de todo esto.
+- **Preguntas nuevas para Yesid** (sección 7 del registro, «Analizar glosa»):
+  - **P-81:** ¿las ACEPTADAS y PARCIALMENTE ACEPTADAS van en el Excel del
+    DGH? Hoy no salen (solo RESPONDIDAS y LEVANTADAS). Mientras tanto, se
+    filtra el Historial por ese estado antes de descargarlo.
+  - **P-82:** ¿se puede aceptar al contestar una glosa ratificada? Hoy está
+    frenado.
+  - **P-83:** con «Pensar a fondo», ¿Claude puede entrar de respaldo? Es
+    plata.
+  - **P-84:** ¿las preguntas a los PDF pueden buscar con otras palabras
+    (vacuna → toxoide)?
 - **Propuestas de Claude que Yesid puede cambiar:**
   - MP-06: quién escoge el modelo, y que «Pensar a fondo» valga para un solo
     análisis;
   - MP-04: el reparto del 40 % del cupo;
-  - MP-08: lo que se niega (varios conceptos, nota crédito, veredicto de la
-    EPS).
+  - MP-08: lo que se niega (varios conceptos o causales, sin objetado, más de
+    lo objetado, nota crédito, veredicto de la EPS);
+  - MP-01: vaciar la caja ya no es «otra glosa».
+- **P-80 todavía no se probó con un PDF real** del hospital: solo con PDF
+  armados a propósito.
+- **Preguntas a los PDF, lo que no se resolvió:**
+  - una pregunta sin signos ni palabra de pregunta («la fecha de la cirugía y
+    el médico que operó») se toma por glosa: para eso está «+» → «Preguntarle
+    a los PDF»;
+  - la fecha se comprueba escrita, pero no a qué evento corresponde (la de
+    ingreso puede salir como la de la cirugía);
+  - un «NO» en medio de la cita no se detecta.
+- **El valor objetado de una glosa con varias causales** que guarda el motor
+  es el del código mayor, no la suma (venía de antes; lo vio la revisión).
 - **Lo que no se tocó, venía de antes:**
   - re-analizar no lee los PDF ni los soportes del servidor: rehace con el
     texto guardado;
@@ -144,12 +222,14 @@ ya lo decía.
 
 #### LO QUE SIGUE
 
-- **Juntar P-80.** Después: revisión en contra, control local, bitácora al
-  día y PR.
 - **En el PC, después del autodespliegue:**
-  - analizar una glosa que diga «ratifica»;
+  - analizar una glosa que diga «ratifica» o «ratificó»;
   - abrir una de Mis glosas, poner el valor aceptado y re-analizar;
-  - subir un PDF con una factura que tenga soportes en el servidor.
+  - marcar «Aceptar 100 %» en una glosa abierta y re-analizar;
+  - subir un PDF con una factura que tenga soportes en el servidor;
+  - subir una historia clínica real y preguntarle dónde dice que se hizo el
+    procedimiento, la fecha y el médico.
+- **Contestar P-81 a P-84.**
 
 #### CHANGELOG
 
@@ -195,7 +275,33 @@ ya lo decía.
     sin él si la API lo rechaza;
   - la clave de la caché lo distingue.
 - `app/services/estado_ia_modelos.py`: el texto de Claude para el
-  administrador (MP-05).
+  administrador (MP-05), que vuelve a decir que entra de respaldo.
+- P-80:
+  - `app/services/consulta_soportes.py` (nuevo): lee el PDF página por página
+    (PyMuPDF), escoge las páginas que nombran lo preguntado, le pregunta a
+    Groq en JSON y comprueba cada cita contra el texto de su página. Estados
+    `encontrado`, `no_aparece`, `incompleto`, `para_revisar` y
+    `sin_respuesta`; listas `para_revisar`, `sin_comprobar`,
+    `paginas_por_fuera`, `paginas_recortadas` y `paginas_sin_leer`.
+  - `app/api/routers/consulta_soportes.py` (nuevo): `POST /consultas/soportes`.
+  - `static/index.html`: `paDebePreguntar`, `paPreguntarALosSoportes`, la
+    tarjeta de la respuesta, el modo «Preguntarle a los PDF» del «+», y
+    `paDecidirGlosaEscrita` (vaciar la caja ya no es otra glosa).
+- Revisión en contra (plata, servidor):
+  - `glosas.py`: `_veredicto_de_la_eps`, `freno_de_lo_ya_cerrado` (sube y
+    baja), `_objetado_de_la_glosa`; `_frenar_plata_del_reanalisis` niega
+    varias causales, sin objetado y más de lo objetado; «auditoria_previa»
+    solo cambia el papel; `ReanalizarRequest` con `modo_ia` y `modelo_groq`;
+    se quita el sello `decision_eps='ACEPTADA'` si la glosa deja de estarlo.
+  - `analizar.py`: en `_plata_del_escrito` el modo manda, 422 sin objetado y
+    NO LISTO si lo aceptado pasa lo objetado o hay varias causales con
+    «Aceptar 100 %»; el anti-duplicado aplica `freno_de_lo_ya_cerrado` y no
+    pisa el veredicto.
+  - `glosa_service.py`: plantillas `generar_texto_aceptacion_total` y
+    `_parcial` con «LA GLOSA {cod}»; la clave de la caché solo lleva lo
+    escogido si el primer intento es Groq.
+  - `preferencia_ia.py`: escoger el principal es lo de siempre.
+  - `reglas_casos_fno.py`: `RATIFIC\w*`.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MP-03 a MP-09; sin P-74…P-79 de
   «Analizar glosa» en la sección 7.
 - Pruebas:
@@ -207,4 +313,11 @@ ya lo decía.
   - en `tests/test_frontend/test_analizar_como_claude.py`, las de la guía, la
     glosa abierta y el modelo, reescritas según las decisiones;
   - ajustada `test_todo_se_lee_y_se_entra_sin_estorbos.py`, por la firma
-    nueva de `reanalizarConIA`.
+    nueva de `reanalizarConIA`;
+  - P-80: `tests/test_services/test_consulta_soportes.py`,
+    `tests/test_api/test_consulta_soportes_ruta.py` y
+    `tests/test_frontend/test_preguntas_a_los_pdf.py`;
+  - revisión en contra: `tests/test_api/test_analizar_no_pisa_lo_cerrado.py`
+    (nueva, corre el motor de verdad con la IA fija) y más casos en
+    `test_reanalizar_respeta_el_aceptar.py`,
+    `test_pensar_a_fondo_y_el_modelo.py` y `test_preview_dice_la_etapa.py`.

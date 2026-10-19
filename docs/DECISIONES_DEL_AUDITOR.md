@@ -1783,12 +1783,16 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     respaldo. *(Cambió el 19-10: se puede escoger, MP-06.)*
   - **«Lectura PDF avanzada»,** que es de pago, solo la ve el administrador
     (G-24).
-  - **Otra glosa pegada encima de la anterior** (o la caja borrada) es otra
+  - **Otra glosa pegada encima de la anterior** es otra
     glosa: se quitan la entidad, la factura, las fechas, la etapa, el valor
     aceptado, los PDF y el concepto marcado de la anterior, y se avisa. Si el
     texto nombra otra entidad que la elegida, una pastilla lo dice y la flecha
     pregunta. Salió del caso del 19-10: en una glosa de COOSALUD, Yesid: «mire
     este erro garrafal, dice contracto de dispensario y no el de coosalud».
+    *(Cambió el 19-10, después de la revisión en contra; lo propuso Claude:
+    vaciar la caja o escribir una pregunta a los PDF ya no borra nada. Cuando
+    vuelve una glosa, se compara con la última: al pegarla, en el momento; al
+    escribirla, al tocar la flecha.)*
   - **Con una glosa de Mis glosas abierta** (la caja queda vacía), lo que se
     pegue es lo que se analiza; la flecha ya no rehace la glosa abierta.
     - Si nombra otra factura u otra entidad, es otra glosa, como arriba.
@@ -1868,9 +1872,14 @@ pregunta eso.
   - «Pensar a fondo» le pide a la IA que razone más: tarda más y gasta más
     cupo. «Automático» queda igual que antes.
   - *También lo propuso Claude:*
-    - «Pensar a fondo» vale para un análisis y vuelve solo a «Automático»;
+    - «Pensar a fondo» vale para un análisis (también para re-analizar una
+      glosa de Mis glosas) y vuelve solo a «Automático» cuando el análisis
+      salió;
     - «Analizar todos» no lo usa;
-    - nunca manda el caso a Claude.
+    - no escala el caso a Claude. Si Groq falla, el respaldo es el mismo de
+      «Automático»: con clave de Anthropic, Claude entra de respaldo en los
+      dos (P-83). Antes aquí decía «nunca manda el caso a Claude», y el código
+      no lo cumplía (revisión en contra del 19-10).
   - → *Sin preguntar:* así, hasta que Yesid diga otra cosa sobre quién escoge.
 
 - **MP-07 · «Seguir sin la factura» no le quita al servidor buscarla en el
@@ -1891,6 +1900,22 @@ pregunta eso.
     - es una parcial sin valor, o con un valor igual o mayor al objetado;
     - ya hay nota crédito;
     - la EPS ya decidió (levantada, ratificada, conciliada).
+  - *Lo propuso Claude después de la revisión en contra del 19-10:*
+    - el freno de la nota crédito y del veredicto vale para subir y para bajar
+      lo aceptado (poner $0 también cambia la plata), y lo usa también un
+      análisis nuevo que cae sobre la misma fila guardada («Analizar todos»);
+    - tampoco se acepta en bloque una glosa con varias causales en el texto
+      (el papel de aceptación solo nombra la primera);
+    - sin valor objetado no se acepta nada: no se sabe si es total o parcial;
+    - lo aceptado no puede pasar lo objetado;
+    - con «Aceptar 100 %» o «Aceptar parcial» marcados, manda el modo, no la
+      cifra escondida del campo «Valor aceptado»;
+    - la marca «ACEPTADA» que pone el cambio manual de estado es del HUS, no
+      un veredicto de la EPS;
+    - «Auditoría previa» (panel viejo) solo cambia el papel: no cierra la glosa
+      ni le toca la plata.
+  - Aceptar al contestar una glosa RATIFICADA queda frenado mientras Yesid
+    decide (P-82).
   - → *Sin preguntar:* así.
 
 - **MP-09 · En la misma caja se le pueden hacer preguntas a los PDF.** Yesid:
@@ -1901,6 +1926,13 @@ pregunta eso.
     escribe la pregunta y el motor contesta: el archivo y la página, la fecha,
     el médico y lo demás que diga el documento.
   - Lo que el documento no diga no se inventa: se contesta que no aparece.
+  - *Lo propuso Claude después de la revisión en contra del 19-10:*
+    - «No aparece» solo si se leyó todo. Si quedaron páginas sin leer que
+      podían tenerlo, dice «No se leyó todo» y cuáles;
+    - si la IA dice dónde pero el texto de la página no lo confirma del todo
+      (por ejemplo, justo antes dice «no» o «se solicita»), sale «Para revisar
+      a ojo», con el porqué;
+    - la fecha, el médico y la cita salen tal como están escritos en la página.
   - → *Sin preguntar:* así.
 
 ### Ya no se hace (cambiado después)
@@ -2589,3 +2621,31 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   «INSTITUTO DE SEGUROS SOCIALES» sale ASEGURADORA. *Mientras tanto:* la
   casilla dice qué sugirió («Según la razón social (EPS)») y el gestor la
   cambia. *(19-10-2026 · revisión en contra · decide Yesid)*
+
+### Analizar glosa
+
+- **P-81 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale
+  de la pantalla trae solo las RESPONDIDAS y LEVANTADAS. Las ACEPTADAS y
+  PARCIALMENTE ACEPTADAS, que son justo las que llevan RE9702/RE9801 y el
+  valor aceptado, se quedan por fuera. Desde el 19-10 «Aceptar 100 %» y
+  re-analizar con «Aceptar» las dejan así (antes quedaban RESPONDIDAS, con la
+  plata mal). *Mientras tanto:* no se cambió el Excel; para sacarlas, se
+  filtra el Historial por ese estado. *(19-10-2026 · revisión en contra ·
+  decide Yesid)*
+- **P-82 · ¿Se puede aceptar al contestar una glosa ratificada?** En el motor,
+  RATIFICADA es también la etapa en que el HUS todavía contesta (así se
+  importa la hoja R de recepción). Hoy re-analizar no deja cambiar lo aceptado
+  de una RATIFICADA (MP-08), y un análisis nuevo que cae sobre esa misma fila
+  tampoco. *Mientras tanto:* frenado: el motor dice por qué y no guarda nada.
+  Defender (sin cambiar lo aceptado) sí se puede. *(19-10-2026 · revisión en
+  contra · decide Yesid)*
+- **P-83 · Con «Pensar a fondo», ¿Claude puede entrar de respaldo?** Si hay
+  clave de Anthropic y la red la deja pasar, cuando Groq no contesta escribe
+  Claude, y eso cuesta. Pasa igual en «Automático»; «a fondo» tarda más, así
+  que puede pasar más seguido. *Mientras tanto:* igual que «Automático».
+  *(19-10-2026 · revisión en contra · decide Yesid; es plata)*
+- **P-84 · Preguntas a los PDF con otras palabras.** «¿Dónde se aplicó la
+  vacuna antitetánica?» no encuentra la página que dice «toxoide tetánico».
+  ¿El motor puede buscar también con palabras que el gestor no escribió
+  (vacuna → toxoide)? *Mientras tanto:* no; si no se leyó todo, la respuesta
+  lo dice. *(19-10-2026 · revisión en contra · decide Yesid)*
