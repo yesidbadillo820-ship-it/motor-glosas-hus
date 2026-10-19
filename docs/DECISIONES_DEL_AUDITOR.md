@@ -2062,6 +2062,14 @@ aquí y pasa a su frente.
   la hoja `A_MANO_EN_DGH` y en `NO_INCLUIDOS`. *(19-10-2026 · «ESTAN ASI EN
   DGH, Y LAS OTRAS QUE HACEN FALTA?» · decide Yesid)*
 
+- **P-81 · SALUD TOTAL manda el código de glosa de 4 caracteres: ¿se completa
+  con «01»?** En el lote del 13-10 vino TA02, SO34, CO07. El archivo que subió
+  Yesid los llevaba completados (TA0201, SO3401, CO0701) y DGH los aceptó. El
+  bot de SALUD TOTAL los pasa tal cual, así que desde el botón salen de 4.
+  *Mientras tanto:* no se cambia el bot; revisar esa columna antes de subir. Es
+  lo mismo que P-22 en SAVIA, que completa con «01». *(19-10-2026 ·
+  `bitacora/2026-10-19_1410_salud-total-…` · decide Yesid)*
+
 - **P-80 · AXA: ¿el DGH le acepta el código del hospital en SLNSERPRO, o sólo
   el SOAT, como al ADRES?** AXA es un seguro SOAT, y al ADRES el DGH sólo le
   aceptó el código SOAT (AD-01). Para AXA no se ha probado. *Mientras tanto:*

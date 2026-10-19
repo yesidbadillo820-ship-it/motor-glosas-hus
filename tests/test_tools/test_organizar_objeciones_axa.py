@@ -671,12 +671,16 @@ class TestAvisosDelLote:
 # ─── El export del DGH con «SERVICIO DGH» en singular ────────────────────────
 
 
-def test_el_export_con_servicio_dgh_en_singular_conserva_el_sufijo(tmp_path):
-    """El export del 19-10 trae «SERVICIO DGH». Sin el alias, el lector se iba
-    por el CUPS y escribía 831207 donde el DGH tiene 831207A."""
+@pytest.mark.parametrize("encabezado", ["SERVICIO DGH", "SERVICIOS FACTURADOS DGH"])
+def test_el_export_con_otro_nombre_de_columna_conserva_el_sufijo(tmp_path, encabezado):
+    """El export de AXA del 19-10 trae «SERVICIO DGH»; el de SALUD TOTAL del
+    13-10, «SERVICIOS FACTURADOS DGH». Sin el alias, el lector se iba por el
+    CUPS y escribía 831207 donde el DGH tiene 831207A: el 13-10 DGH rechazó así
+    15 renglones de SALUD TOTAL («la cuenta por cobrar no tiene asociado el
+    servicio»)."""
     wb = openpyxl.Workbook()
     wb.active.append(
-        ["SERVICIO DGH", "DESCRIPCION INSTITUCIONAL", "SLNSERPRO_CUPS", "DESCRIPCION CUPS",
+        [encabezado, "DESCRIPCION INSTITUCIONAL", "SLNSERPRO_CUPS", "DESCRIPCION CUPS",
          "CODIGO_MEDICAMENTO", "FACTURA", "CAT_SERVICIOS", "Vr_SERVICIO", "SALDO_FACT"]
     )  # fmt: skip
     wb.active.append(["831207A", "CAPSULORRAFIA DE CADERA", "831207", "", None, F, 1, 380400, 1])

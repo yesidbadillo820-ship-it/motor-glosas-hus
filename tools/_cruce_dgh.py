@@ -44,8 +44,12 @@ COLUMNAS_DGH_SERVICIOS = {
     # 903883H y 881302 donde tiene 881302AMB, y esos renglones no se pueden
     # cargar. Por eso la lista se amplía en vez de corregirse.
     # 19-10-2026: el export de AXA trae «SERVICIO DGH», en singular. Sin el
-    # alias, el 831207A de la capsulorrafia salía como 831207.
+    # alias, el 831207A de la capsulorrafia salía como 831207. Y el de SALUD
+    # TOTAL del 13-10 trae «SERVICIOS FACTURADOS DGH»: sin él, DGH rechazó 15
+    # renglones (129A02 por 129A02H, 903883 por 903883H, 890475 por 39140H-11…).
     "codigo": {
+        "SERVICIOS FACTURADOS DGH",
+        "SERVICIOS_FACTURADOS_DGH",
         "SERVICIO DGH",
         "SERVICIO_DGH",
         "SERVICIOS DGH",
