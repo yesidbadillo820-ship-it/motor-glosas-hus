@@ -149,6 +149,19 @@ tope de 2.000 caracteres. Contra el SIMED real todavía no se han corrido.
   valor de esa nota cambia. Por eso esas dos notas se piden cuando él
   decida esas objeciones.
 
+**El informe del cargue (19-10).** Yesid pidió el informe de lo subido y de
+lo pendiente. Se le entregó `INFORME_CARGUE_DISPENSARIO_RTA_16102026.xlsx`,
+con cuatro hojas:
+- RESUMEN: facturas y valores por estado, todos con fórmulas, y las fuentes.
+- POR FACTURA: las 30 facturas, con estado, hora y pantallazo.
+- PENDIENTES: 9 puntos, con quién los resuelve y el siguiente paso.
+- POR OBJECION: los 44 renglones del DGH, con su objeción en el SIMED y de
+  dónde salió el texto.
+
+Las cifras: 26 facturas enviadas ($2.583.180 objetados) y 1 que ya estaba
+enviada ($43.279). Quedan 3 pendientes ($9.329.827 objetados y $3.734.976
+aceptados), que suman el lote completo: $11.956.286.
+
 #### PENDIENTE
 
 - **El código y el texto de la SO0401 de la HUS561225 y de la TA0101 de la
