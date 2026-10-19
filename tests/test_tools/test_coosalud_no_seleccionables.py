@@ -15,9 +15,11 @@ entregó el LOTE 04 del 19-10, que se iba a caer igual.
 Ahora:
 - `leer_rechazados_dgh(..., a_mano=...)` reconoce el mensaje y devuelve las
   facturas;
-- el consolidado las saca del OBJECIONES, vuelve a numerar el CDCONSEC y las
-  deja en la hoja A_MANO_EN_DGH del REVISAR, con lo que se digita;
-- si todo el lote va a mano, no deja OBJECIONES para subir;
+- sin más orden, siguen en el OBJECIONES (del reintento solo sale lo que el
+  auditor ordene, DGH-01), el consolidado lo avisa y el verificador da ROJO;
+- con la orden `--sacar-no-seleccionables`, el consolidado las saca, vuelve a
+  numerar el CDCONSEC y las deja en la hoja A_MANO_EN_DGH del REVISAR, con lo
+  que se digita; si todo el lote va a mano, no deja OBJECIONES para subir;
 - el verificador, con `--rechazados`, da ROJO si una de esas facturas está en
   el archivo.
 """
@@ -227,13 +229,38 @@ def _correr(coo, carpeta, salida, *extra):
     )
 
 
-def test_el_consolidado_deja_por_fuera_lo_que_dgh_no_deja_seleccionar(coo, tmp_path, caplog):
+def test_sin_la_orden_siguen_en_el_archivo_y_el_verificador_da_rojo(coo, tmp_path, caplog):
+    # DGH-01: del reintento solo sale lo que el auditor ordene sacar.
     carpeta, base = _paquete(coo, tmp_path)
     errores = _errores(tmp_path, [MENSAJE.format(c=1, n=2, f=F1, s="881302")])
     salida = tmp_path / "SALIDA"
 
     with caplog.at_level(logging.INFO):
         rc = _correr(coo, carpeta, salida, "--servicios", str(base), "--rechazados", str(errores))
+
+    assert rc == 0
+    obj = openpyxl.load_workbook(salida / "LOTE 04" / "OBJECIONES LOTE 04.xlsx").active
+    assert [f[2] for f in obj.iter_rows(min_row=2, values_only=True)] == [F1, F2, F3]
+    assert "--sacar-no-seleccionables" in caplog.text
+    assert "VERIFICADO OBJECIONES LOTE 04.xlsx: ROJO" in caplog.text
+
+
+def test_el_consolidado_deja_por_fuera_lo_que_dgh_no_deja_seleccionar(coo, tmp_path, caplog):
+    carpeta, base = _paquete(coo, tmp_path)
+    errores = _errores(tmp_path, [MENSAJE.format(c=1, n=2, f=F1, s="881302")])
+    salida = tmp_path / "SALIDA"
+
+    with caplog.at_level(logging.INFO):
+        rc = _correr(
+            coo,
+            carpeta,
+            salida,
+            "--servicios",
+            str(base),
+            "--rechazados",
+            str(errores),
+            "--sacar-no-seleccionables",
+        )
 
     assert rc == 0
     obj = openpyxl.load_workbook(salida / "LOTE 04" / "OBJECIONES LOTE 04.xlsx").active
@@ -261,7 +288,16 @@ def test_si_todo_va_a_mano_no_queda_archivo_para_subir(coo, tmp_path, caplog):
     viejo.write_bytes(b"viejo")
 
     with caplog.at_level(logging.INFO):
-        rc = _correr(coo, carpeta, salida, "--servicios", str(base), "--rechazados", str(errores))
+        rc = _correr(
+            coo,
+            carpeta,
+            salida,
+            "--servicios",
+            str(base),
+            "--rechazados",
+            str(errores),
+            "--sacar-no-seleccionables",
+        )
 
     assert rc == 0
     assert not viejo.exists()
@@ -278,7 +314,10 @@ def test_sin_la_base_tambien_las_saca(coo, tmp_path):
     errores = _errores(tmp_path, [MENSAJE.format(c=2, n=5, f=F2, s="881302")])
     salida = tmp_path / "SALIDA"
 
-    assert _correr(coo, carpeta, salida, "--rechazados", str(errores)) == 0
+    assert (
+        _correr(coo, carpeta, salida, "--rechazados", str(errores), "--sacar-no-seleccionables")
+        == 0
+    )
 
     obj = openpyxl.load_workbook(salida / "LOTE 04" / "OBJECIONES LOTE 04.xlsx").active
     facturas = [f[2] for f in obj.iter_rows(min_row=2, values_only=True)]
@@ -302,3 +341,78 @@ def test_el_verificador_da_rojo_con_una_factura_que_va_a_mano(ver, coo, tmp_path
     salida_txt = capsys.readouterr().out
     assert "no se encontraron servicios seleccionables" in salida_txt
     assert "ROJO" in salida_txt
+
+
+# ─── Lo que encontró la revisión en contra del 19-10 ─────────────────────────
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        # tal cual, con salto de línea en medio y el _x000d_ que deja Excel
+        MENSAJE.format(c=1, n=2, f=F1, s="881302").replace(", pero", ",\npero"),
+        MENSAJE.format(c=1, n=2, f=F1, s="881302") + "_x000d_\n",
+        # en mayúsculas, con tildes y espacios dobles
+        "CONSECUTIVO (1), FILA (2), CUENTA POR COBRAR (HUS0000347999), SERVICIO (881302): "
+        "EL SERVICIO EXISTE EN LA CUENTA POR COBRAR, PERO  NO SE ENCONTRARON SERVICIOS "
+        "SELECCIONABLES PARA LA FACTURA.",
+        "Cuenta por cobrar (HUS347999): no se encontraron servicios seleccionables.",
+    ],
+)
+def test_el_mensaje_se_reconoce_aunque_cambie_la_forma(coo, tmp_path, texto):
+    errores = _errores(tmp_path, [texto])
+    a_mano: set[str] = set()
+
+    coo.leer_rechazados_dgh([errores], [], a_mano)
+
+    assert a_mano == {"HUS347999"}
+
+
+def test_una_celda_con_los_dos_errores_no_pierde_ninguno(coo, tmp_path):
+    celda = (
+        MENSAJE.format(c=1, n=2, f=F1, s="881302")
+        + " Consecutivo (2), fila (5), cuenta por cobrar (HUS0000362378), servicio "
+        "(37915AV): la cuenta por cobrar no tiene asociado el servicio."
+    )
+    errores = _errores(tmp_path, [celda])
+    a_mano: set[str] = set()
+
+    rechazados = coo.leer_rechazados_dgh([errores], [], a_mano)
+
+    # La factura del «no tiene asociado» no se cuela como «no seleccionable».
+    assert a_mano == {"HUS347999"}
+    assert rechazados == {("HUS362378", "37915AV")}
+
+
+def test_con_un_verificador_de_otra_version_el_bot_no_se_cae(coo, tmp_path, caplog, monkeypatch):
+    carpeta, base = _paquete(coo, tmp_path)
+    errores = _errores(tmp_path, [MENSAJE.format(c=1, n=2, f=F1, s="881302")])
+    ver = importlib.import_module("verificar_objeciones_dgh")
+    verificar_nuevo = ver.verificar
+
+    def verificar_viejo(path, indice=None, modelo=None):
+        return verificar_nuevo(path, indice, modelo)
+
+    monkeypatch.setattr(ver, "verificar", verificar_viejo)
+
+    with caplog.at_level(logging.INFO):
+        rc = _correr(
+            coo,
+            carpeta,
+            tmp_path / "SALIDA",
+            "--servicios",
+            str(base),
+            "--rechazados",
+            str(errores),
+        )
+
+    assert rc == 0
+    assert "es de otra versión" in caplog.text
+    assert "===== LISTO =====" in caplog.text
+
+
+def test_el_listo_dice_cuantas_van_a_mano_y_cuantas_quedan_fuera(coo):
+    assert coo._sin_cargue_txt(9, 18) == (
+        "de sus 18 facturas, 9 van A MANO en DGH y las otras 9 quedaron fuera (hoja NO_INCLUIDOS)"
+    )
+    assert coo._sin_cargue_txt(3, 3) == "sus 3 factura(s) van A MANO en DGH"

@@ -853,10 +853,11 @@ fue precisando. Lo propio de cada entidad está en su frente.
     Ningún código lo arregla: las mismas 9 facturas viejas de COOSALUD
     (HUS347999 a HUS356219) cayeron así el 22-09 y otra vez en el cargue con
     fecha 09-10 (`ERRORES_3.xlsx`, que Yesid mandó el 19-10). Desde el 19-10
-    el consolidado lo aplica solo *(lo propuso Claude)*: con `--rechazados`
-    saca esas facturas del OBJECIONES y las deja en la hoja `A_MANO_EN_DGH`
-    del REVISAR, con lo que se digita. El verificador da ROJO si una de
-    ellas vuelve al archivo. Ese mismo día Yesid las miró en DGH y aparecen
+    el consolidado, con `--rechazados`, las reconoce y lo avisa, y el
+    verificador da ROJO si siguen en el archivo. Sacarlas del reintento lo
+    ordena Yesid (DGH-01): con esa orden se corre con
+    `--sacar-no-seleccionables` y quedan en la hoja `A_MANO_EN_DGH` del
+    REVISAR, con lo que se digita. Cómo lo hace el bot *lo propuso Claude*. Ese mismo día Yesid las miró en DGH y aparecen
     «SIN SERVICIOS EN DGH»: tampoco se ven para digitarlas a mano (P-74).
 
   Se le piden, en un solo mensaje, el archivo de errores (VALIDACIONIMPORTACION)
