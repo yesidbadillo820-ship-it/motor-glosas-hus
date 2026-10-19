@@ -312,3 +312,125 @@ class TestEnLaMesa:
         assert s.status_code == 200
         assert s.json()["HUS0000900001"]["respuesta_glosa"]["estado"] == enviadas.SIN_CARPETA
         assert mesa._respuesta_enviada("HUS1")["estado"] == enviadas.SIN_CARPETA
+
+
+# ══ 4. 2025 (Yesid, 19-10-2026: «en 2025 tambien») ══════════════════════
+def _año_2025(base: Path) -> None:
+    """La forma de 2025, como la mostró el listado de Yesid ese día."""
+    r25 = base / "2025" / "01-CONSOLIDADOS TRAMITE GLOSA" / "02 - RESPUESTA GLOSAS (GI-GR-DEV)"
+    gi = r25 / "1. ENERO" / "CAPITAL SALUD" / "GI-10-3173-2025"
+    gi.mkdir(parents=True)
+    for nombre in (
+        "Enviados _ Correo _ SOGo.pdf",
+        "HUS314238 FACTURA Y SOPORTES.pdf",
+        "HUS314238 TRAMITE RESPUESTA GLOSA.pdf",
+        "REMISION DE GLOSAS INICIAL CAPITAL SALUD GI-10-3173-2025.pdf",
+        "TRAMITE DE GLOSA FACTURA HUS314238.xlsx",
+    ):
+        (gi / nombre).write_bytes(b"x")
+    gr = r25 / "1. ENERO" / "CAPITAL SALUD" / "GR-10-1313-2025"
+    gr.mkdir(parents=True)
+    (gr / "Correo.pdf").write_bytes(b"x")
+    # Un nivel más («RESPUESTA GLOSA INICIAL») entre la entidad y el consecutivo.
+    otro = r25 / "8. AGOSTO" / "ALIANZA MEDELLIN" / "RESPUESTA GLOSA INICIAL" / "GI-05-3933-2025"
+    otro.mkdir(parents=True)
+    (otro / "HUS400001.pdf").write_bytes(b"x")
+    libro = Workbook()
+    ini = libro.active
+    ini.title = "GLOSA INICIAL"
+    ini.append(
+        ["GESTOR", "FECHA OBJECION ", "ENTIDAD ", "FACTURA", "VALOR", "VENCE", "CONSECUTIVO GI"]
+    )
+    ini.append(["X", "2025-01-02", "CAPITAL", "HUS0000314238", 1, "2025-01-24", "GI-10-3173-2025"])
+    rat = libro.create_sheet("GLOSA RATIFICADA")
+    rat.append(
+        ["GESTOR", "FECHA OBJECION ", "ENTIDAD ", "FACTURA", "VALOR", "VENCE", "CONSECUTIVO GR"]
+    )
+    rat.append(["X", "2025-01-03", "CAPITAL", "HUS0000315730", 1, "2025-01-15", "GR-10-1313-2025"])
+    hoja1 = libro.create_sheet("Hoja1")
+    hoja1.append([None, None, "HUS0000305294"])
+    libro.save(base / "2025" / "2025 (DESDE ENERO) CONSOLIDADO RADICACION  RTA GLOSAS.xlsx")
+
+
+@pytest.fixture
+def base(tmp_path, monkeypatch):
+    b = tmp_path / "2. TRAMITE DE GLOSAS"
+    _año_2025(b)
+    _carpeta(b / "2026" / "RESPUESTA GLOSAS (GI-GR-DEV)")
+    monkeypatch.delenv("RESPUESTAS_GLOSA_RAIZ", raising=False)
+    monkeypatch.setenv("RESPUESTAS_GLOSA_BASE", str(b))
+    monkeypatch.setenv("RESPUESTAS_GLOSA_INDICE", str(tmp_path / "indice.json"))
+    enviadas.olvidar()
+    yield b
+    enviadas.olvidar()
+
+
+class TestDosMil25:
+    def test_busca_desde_2025_con_las_dos_formas(self, base):
+        r = [str(x.relative_to(base)) for x in enviadas.raices()]
+        assert "2025/01-CONSOLIDADOS TRAMITE GLOSA/02 - RESPUESTA GLOSAS (GI-GR-DEV)" in r
+        assert "2026/RESPUESTA GLOSAS (GI-GR-DEV)" in r
+        assert all(int(x.split("/")[0]) >= 2025 for x in r)
+
+    def test_la_factura_de_2025_trae_su_respuesta_y_el_envio(self, base):
+        enviadas.construir()
+        r = enviadas.de_la_factura("HUS0000314238")
+        nombres = {a["nombre"]: a for a in r["archivos"]}
+        assert {
+            "HUS314238 FACTURA Y SOPORTES.pdf",
+            "HUS314238 TRAMITE RESPUESTA GLOSA.pdf",
+            "TRAMITE DE GLOSA FACTURA HUS314238.xlsx",
+        } <= {n for n, a in nombres.items() if a["por"] == "factura"}
+        assert {
+            "Enviados _ Correo _ SOGo.pdf",
+            "REMISION DE GLOSAS INICIAL CAPITAL SALUD GI-10-3173-2025.pdf",
+        } <= {n for n, a in nombres.items() if a["por"] == "consecutivo"}
+        a = nombres["HUS314238 TRAMITE RESPUESTA GLOSA.pdf"]
+        assert (a["anio"], a["mes"], a["entidad"], a["consecutivo"]) == (
+            "2025",
+            "1. ENERO",
+            "CAPITAL SALUD",
+            "GI-10-3173-2025",
+        )
+
+    def test_el_consolidado_del_año_lleva_al_consecutivo(self, base):
+        enviadas.construir()
+        r = enviadas.de_la_factura("HUS0000315730")
+        assert r["consecutivos"] == ["GR-10-1313-2025"]
+        assert [a["nombre"] for a in r["archivos"]] == ["Correo.pdf"]
+
+    def test_la_carpeta_de_mas_en_el_camino(self, base):
+        enviadas.construir()
+        a = enviadas.de_la_factura("HUS0000400001")["archivos"][0]
+        assert (a["entidad"], a["consecutivo"]) == ("ALIANZA MEDELLIN", "GI-05-3933-2025")
+
+    def test_2025_y_2026_juntos(self, base):
+        enviadas.construir()
+        assert enviadas.de_la_factura("HUS0000900001")["archivos"][0]["anio"] == "2026"
+        assert enviadas.de_la_factura("HUS0000314238")["cuantos"] == 5
+
+    def test_se_abre_un_archivo_de_2025(self, base):
+        enviadas.construir()
+        a = enviadas.de_la_factura("HUS0000314238")["archivos"][0]
+        assert enviadas.ruta_del_archivo("HUS0000314238", a["id"]) is not None
+
+
+class TestLaRutaLarga:
+    """En Windows las rutas de esas carpetas pasan de 260 caracteres: el
+    listado de Yesid no pudo abrir una carpeta de agosto de 2025."""
+
+    def test_red(self):
+        assert (
+            enviadas.ruta_larga(r"\\Prime\servidor\2025\a b ", es_windows=True)
+            == r"\\?\UNC\Prime\servidor\2025\a b "
+        )
+
+    def test_disco(self):
+        assert enviadas.ruta_larga(r"D:\x\y", es_windows=True) == r"\\?\D:\x\y"
+
+    def test_ya_larga_no_se_toca(self):
+        larga = r"\\?\UNC\Prime\x"
+        assert enviadas.ruta_larga(larga, es_windows=True) == larga
+
+    def test_fuera_de_windows_no_cambia(self):
+        assert enviadas.ruta_larga("/tmp/x", es_windows=False) == "/tmp/x"

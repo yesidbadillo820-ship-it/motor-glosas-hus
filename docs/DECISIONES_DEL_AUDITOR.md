@@ -1704,6 +1704,16 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   factura con su consecutivo GI, GR o DEV. → *Sin preguntar:* leer de ahí.
   *(19-10-2026 · chat de ese día; la estructura salió de los listados que
   él corrió)*
+  - **2025 también.** A la pregunta «¿la mesa también debe buscar en las
+    respuestas de 2025?» contestó: «en 2025 tambien». La carpeta de 2025
+    tiene otra forma: `2025\01-CONSOLIDADOS TRAMITE GLOSA\02 - RESPUESTA
+    GLOSAS (GI-GR-DEV)\<mes>\<entidad>\<consecutivo>`, con archivos como
+    `HUS314238 TRAMITE RESPUESTA GLOSA.pdf`. Hay Excel de mes solo para abril,
+    mayo y junio; el consolidado del año (`2025 (DESDE ENERO) CONSOLIDADO
+    RADICACION  RTA GLOSAS.xlsx`, hojas GLOSA INICIAL y GLOSA RATIFICADA)
+    relaciona factura y consecutivo. *(19-10-2026 · listados de ese día)*
+  - **Lo propuso Claude** (falta que lo confirme): buscar desde 2025 hasta el
+    año en curso con las dos formas, para que 2027 entre solo.
 
 ### Ya no se hace (cambiado después)
 

@@ -29328,13 +29328,14 @@ function mesaPintarEnviada(r, factura){
   if(r.estado === 'CON_RESPUESTA'){
     var lista = (r.archivos || []).filter(function(a){ return a && a.nombre; });
     MESA_VISOR_LISTAS.env = lista.map(function(a){
-      return {nombre: a.nombre, tipo: [a.consecutivo, a.mes].filter(Boolean).join(' · '),
+      return {nombre: a.nombre, tipo: [a.consecutivo, [a.mes, a.anio].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
               url: '/conciliaciones/mesa/' + MESA.id + '/respuesta-glosa/archivo?factura='
                    + encodeURIComponent(factura || '') + '&archivo=' + encodeURIComponent(a.id)};
     });
     var h = lista.map(function(a, i){
       var kb = a.kb ? ' · ' + Math.round(a.kb) + ' KB' : '';
-      var donde = [a.consecutivo, a.mes, a.entidad].filter(Boolean).join(' · ');
+      // El año va con el mes: «1. ENERO» puede ser de 2025 o de 2026.
+      var donde = [a.consecutivo, [a.mes, a.anio].filter(Boolean).join(' '), a.entidad].filter(Boolean).join(' · ');
       var cual = a.por === 'factura' ? '' : ' · del envío';
       return '<div class="mesa-dr-arch"><span class="nombre">' + escHtml(a.nombre) + '</span>'
            + '<small style="color:var(--text3)">' + escHtml(donde + cual) + kb + '</small>'

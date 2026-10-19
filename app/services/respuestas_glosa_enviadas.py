@@ -32,8 +32,28 @@ bucle del motor: el 14-10-2026 el motor se trabó y la página se cayó
 primera consulta lanza el recorrido en otro hilo y contesta con lo que haya,
 diciendo que todavía no se sabe.
 
-La carpeta se cambia con la variable RESPUESTAS_GLOSA_RAIZ (varias,
-separadas por «;»).
+2025 también (Yesid, 19-10-2026: «en 2025 tambien»), y su carpeta tiene otra
+forma (listados de ese día):
+
+    2. TRAMITE DE GLOSAS\\2025\\
+        01-CONSOLIDADOS TRAMITE GLOSA\\02 - RESPUESTA GLOSAS (GI-GR-DEV)\\
+            1. ENERO\\CAPITAL SALUD\\GI-10-3173-2025\\
+                HUS314238 TRAMITE RESPUESTA GLOSA.pdf
+                REMISION DE GLOSAS INICIAL CAPITAL SALUD GI-10-3173-2025.pdf
+            04 ABRIL.xlsx (solo hay Excel de abril, mayo y junio)
+        2025 (DESDE ENERO) CONSOLIDADO RADICACION  RTA GLOSAS.xlsx
+            (GLOSA INICIAL y GLOSA RATIFICADA: factura → CONSECUTIVO GI/GR)
+
+Se busca desde 2025 hasta el año en curso, con las dos formas, y se lee
+también el consolidado del año. Cuando exista 2027 se toma solo.
+
+Las rutas de esas carpetas pasan de los 260 caracteres que Windows aguanta por
+defecto: el listado de Yesid no pudo abrir «…\\8. AGOSTO\\ALIANZA MEDELLIN\\
+RESPUESTA GLOSA INICIAL\\GI-05-3933-2025». En Windows se recorren con la forma
+larga (la que empieza con «\\\\?»), que no tiene ese tope.
+
+Las carpetas se cambian con RESPUESTAS_GLOSA_RAIZ (varias, separadas por
+«;») o con RESPUESTAS_GLOSA_BASE (la carpeta «2. TRAMITE DE GLOSAS»).
 """
 
 from __future__ import annotations
@@ -43,16 +63,22 @@ import os
 import re
 import threading
 import time
+from datetime import date
 from pathlib import Path
 from typing import Any, Optional
 
 from app.core.logging_utils import logger
 
-RAIZ_POR_DEFECTO = (
+BASE_POR_DEFECTO = (
     r"\\Prime\servidor_cartera_glosas\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS"
-    r"\0-INFORMACION COORDINACION\0. GESTION ENTIDADES\2. TRAMITE DE GLOSAS\2026"
-    r"\RESPUESTA GLOSAS (GI-GR-DEV)"
+    r"\0-INFORMACION COORDINACION\0. GESTION ENTIDADES\2. TRAMITE DE GLOSAS"
 )
+# Dentro de la carpeta de cada año: la forma de 2026 y la de 2025.
+FORMAS = (
+    ("RESPUESTA GLOSAS (GI-GR-DEV)",),
+    ("01-CONSOLIDADOS TRAMITE GLOSA", "02 - RESPUESTA GLOSAS (GI-GR-DEV)"),
+)
+DESDE = 2025
 INDICE_POR_DEFECTO = Path(__file__).resolve().parents[2] / "data" / "indice_respuestas_glosa.json"
 VIGENCIA_S = 12 * 3600
 _TOPE_POR_FACTURA = 40
@@ -69,15 +95,62 @@ SIN_CARPETA = "SIN_CARPETA"
 _FACTURA_EN_NOMBRE = re.compile(r"HUS[\s_-]*0*(\d{3,12})", re.IGNORECASE)
 _CONSECUTIVO = re.compile(r"\b(GI|GR|DEV)[\s_-]*\d{1,3}[\s_-]+\d{1,7}[\s_-]+\d{4}\b", re.IGNORECASE)
 _EXCEL_DEL_MES = re.compile(r"^\d{1,2}\.?\s*[A-ZÁÉÍÓÚÑ ]+\.xlsx$", re.IGNORECASE)
+# El consolidado del año: «2025 (DESDE ENERO) CONSOLIDADO RADICACION  RTA GLOSAS.xlsx».
+_EXCEL_DEL_AÑO = re.compile(r"CONSOLIDADO.*\.xlsx$", re.IGNORECASE)
 
 _lock = threading.Lock()
 _estado: dict[str, Any] = {"indice": None, "cargado_de": None, "hilo": None, "error": ""}
 
 
 def raices() -> list[Path]:
-    """Las carpetas donde están las respuestas enviadas."""
-    texto = os.getenv("RESPUESTAS_GLOSA_RAIZ", "").strip() or RAIZ_POR_DEFECTO
-    return [Path(r.strip()) for r in texto.split(";") if r.strip()]
+    """Las carpetas donde pueden estar las respuestas enviadas (no todas
+    existen: la forma de 2025 no está en 2026 y al revés)."""
+    texto = os.getenv("RESPUESTAS_GLOSA_RAIZ", "").strip()
+    if texto:
+        return [Path(r.strip()) for r in texto.split(";") if r.strip()]
+    base = Path(os.getenv("RESPUESTAS_GLOSA_BASE", "").strip() or BASE_POR_DEFECTO)
+    return [
+        base.joinpath(str(año), *forma)
+        for año in range(DESDE, max(DESDE, date.today().year) + 1)
+        for forma in FORMAS
+    ]
+
+
+def ruta_larga(ruta: Path | str, es_windows: Optional[bool] = None) -> str:
+    """En Windows, la forma larga de la ruta («\\\\?\\UNC\\…»), que no tiene el
+    tope de 260 caracteres ni se come los espacios del final de un nombre.
+    En otro sistema, la ruta tal cual."""
+    texto = str(ruta)
+    if not (os.name == "nt" if es_windows is None else es_windows):
+        return texto
+    if texto.startswith("\\\\?\\"):
+        return texto
+    if texto.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + texto[2:]
+    return "\\\\?\\" + texto
+
+
+def _año_de(raiz: Path) -> tuple[str, Optional[Path]]:
+    """El año de la carpeta (2025, 2026…) y la carpeta de ese año."""
+    for carpeta in (raiz, *list(raiz.parents)[:3]):
+        if re.fullmatch(r"(19|20)\d\d", carpeta.name):
+            return carpeta.name, carpeta
+    return "", None
+
+
+_alcance: dict[str, Any] = {"cuando": 0.0, "hay": False, "de": ()}
+
+
+def _alguna_raiz_existe() -> bool:
+    """¿Se llega a alguna carpeta? Se recuerda un minuto: con la red caída,
+    preguntarlo por cada factura de la mesa sería esperar una vez por cada una.
+    Lo recordado vale solo para esas mismas carpetas."""
+    de = tuple(str(r) for r in raices())
+    if _alcance["de"] == de and time.monotonic() - _alcance["cuando"] < 60:
+        return _alcance["hay"]
+    hay = any(Path(ruta_larga(r)).is_dir() for r in raices())
+    _alcance.update(cuando=time.monotonic(), hay=hay, de=de)
+    return hay
 
 
 def archivo_del_indice() -> Path:
@@ -124,17 +197,38 @@ def _columnas(fila: tuple) -> tuple[Optional[int], Optional[int]]:
     return col_factura, col_consec
 
 
-def _consecutivos_de_los_excel(raiz: Path, errores: list[str]) -> dict[str, set[str]]:
-    """factura → consecutivos (GI, GR, DEV), según los Excel de cada mes."""
+def excels_de(raiz: Path, errores: list[str]) -> list[Path]:
+    """Los Excel que relacionan factura y consecutivo: los de cada mes, en la
+    carpeta de las respuestas, y el consolidado del año, en la carpeta del año
+    (2025: «2025 (DESDE ENERO) CONSOLIDADO RADICACION  RTA GLOSAS.xlsx»)."""
+    salida: list[Path] = []
+    try:
+        salida += [
+            p
+            for p in Path(ruta_larga(raiz)).iterdir()
+            if p.is_file() and _EXCEL_DEL_MES.match(p.name)
+        ]
+    except OSError as e:
+        errores.append(f"{raiz}: {e}"[:300])
+    _año, carpeta_del_año = _año_de(raiz)
+    if carpeta_del_año is not None:
+        try:
+            salida += [
+                p
+                for p in Path(ruta_larga(carpeta_del_año)).iterdir()
+                if p.is_file() and not p.name.startswith("~$") and _EXCEL_DEL_AÑO.search(p.name)
+            ]
+        except OSError as e:
+            errores.append(f"{carpeta_del_año}: {e}"[:300])
+    return sorted(salida)
+
+
+def _consecutivos_de_los_excel(excels: list[Path], errores: list[str]) -> dict[str, set[str]]:
+    """factura → consecutivos (GI, GR, DEV), según los Excel."""
     from openpyxl import load_workbook
 
     salida: dict[str, set[str]] = {}
-    try:
-        excels = [p for p in raiz.iterdir() if p.is_file() and _EXCEL_DEL_MES.match(p.name)]
-    except OSError as e:
-        errores.append(f"{raiz}: {e}")
-        return salida
-    for excel in sorted(excels):
+    for excel in excels:
         try:
             libro = load_workbook(excel, read_only=True, data_only=True)
         except Exception as e:  # noqa: BLE001 — un Excel dañado no tumba los demás
@@ -170,17 +264,23 @@ def construir(destino: Optional[Path] = None) -> dict:
     errores: list[str] = []
     raices_vistas: list[str] = []
 
+    excels_leidos: set[str] = set()
     for raiz in raices():
-        if not raiz.is_dir():
-            errores.append(f"No se llega a la carpeta: {raiz}")
+        larga = ruta_larga(raiz)
+        # La forma de 2025 no está en 2026 y al revés: la que no existe no es
+        # un error. Si no existe ninguna, sí (abajo).
+        if not Path(larga).is_dir():
             continue
         raices_vistas.append(str(raiz))
-        for clave, cons in _consecutivos_de_los_excel(raiz, errores).items():
+        año, _ = _año_de(raiz)
+        excels = [e for e in excels_de(raiz, errores) if str(e) not in excels_leidos]
+        excels_leidos.update(str(e) for e in excels)
+        for clave, cons in _consecutivos_de_los_excel(excels, errores).items():
             consecutivos_de_factura.setdefault(clave, set()).update(cons)
         for carpeta, _subcarpetas, nombres in os.walk(
-            raiz, onerror=lambda e: errores.append(str(e)[:300])
+            larga, onerror=lambda e: errores.append(str(e)[:300])
         ):
-            relativa = Path(carpeta).relative_to(raiz)
+            relativa = Path(carpeta).relative_to(larga)
             partes = relativa.parts
             if not partes:
                 continue  # los Excel de la raíz ya se leyeron
@@ -209,6 +309,7 @@ def construir(destino: Optional[Path] = None) -> dict:
                         "nombre": nombre,
                         "kb": kb,
                         "mes": partes[0],
+                        "anio": año,
                         "entidad": partes[1] if len(partes) > 1 else "",
                         "consecutivo": propio,
                         "facturas": facturas,
@@ -219,6 +320,10 @@ def construir(destino: Optional[Path] = None) -> dict:
                 if not facturas and propio:
                     generales.setdefault(propio, []).append(i)
 
+    if not raices_vistas:
+        errores.insert(
+            0, "No se llega a ninguna carpeta de respuestas: " + "; ".join(map(str, raices()))
+        )
     indice = {
         "construido_en": time.time(),
         "duracion_s": round(time.monotonic() - inicio, 1),
@@ -291,7 +396,7 @@ def _indice() -> Optional[dict]:
                 logger.warning(f"[RESPUESTAS-GLOSA] el índice guardado no se pudo leer: {e}")
                 indice = None
     viejo = indice is None or time.time() - float(indice.get("construido_en") or 0) > VIGENCIA_S
-    if viejo and any(r.is_dir() for r in raices()):
+    if viejo and _alguna_raiz_existe():
         actualizar_en_segundo_plano()
     return indice
 
@@ -316,6 +421,7 @@ def _archivos_de(indice: dict, clave: str) -> tuple[list[dict], list[str]]:
                 "nombre": a["nombre"],
                 "kb": a.get("kb") or 0,
                 "mes": a.get("mes") or "",
+                "anio": a.get("anio") or "",
                 "entidad": a.get("entidad") or "",
                 "consecutivo": a.get("consecutivo") or "",
                 # «factura»: lleva el número de la factura en el nombre;
@@ -350,7 +456,7 @@ def de_la_factura(factura: str, con_archivos: bool = True) -> dict:
         }
     indice = _indice()
     if indice is None:
-        if not any(r.is_dir() for r in raices()):
+        if not _alguna_raiz_existe():
             return {
                 "estado": SIN_CARPETA,
                 "cuantos": 0,
@@ -402,14 +508,16 @@ def ruta_del_archivo(factura: str, archivo_id: int) -> Optional[Path]:
     archivos, _ = _archivos_de(indice, clave_factura(factura))
     if not any(a["id"] == archivo_id for a in archivos):
         return None
-    ruta = Path((indice.get("archivos") or [])[archivo_id]["ruta"])
-    try:
-        real = ruta.resolve()
-        if not any(real.is_relative_to(r.resolve()) for r in raices()):
-            return None
-    except (OSError, ValueError):
+    # Solo dentro de las carpetas de las respuestas, comparando las rutas
+    # largas tal cual (en Windows, sin distinguir mayúsculas).
+    ruta = Path(ruta_larga((indice.get("archivos") or [])[archivo_id]["ruta"]))
+    if ".." in ruta.parts:
         return None
-    return ruta if ruta.is_file() else None
+    propia = os.path.normcase(str(ruta))
+    dentro = any(
+        propia.startswith(os.path.normcase(ruta_larga(r)).rstrip("\\/") + os.sep) for r in raices()
+    )
+    return ruta if dentro and ruta.is_file() else None
 
 
 def olvidar() -> None:
@@ -417,3 +525,4 @@ def olvidar() -> None:
     with _lock:
         _estado["indice"] = None
         _estado["cargado_de"] = None
+    _alcance.update(cuando=0.0, hay=False, de=())
