@@ -1919,6 +1919,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   código del grupo en cualquier servicio (TA0701 en materiales y en la placa) y
   el paso 3 podía caer en un procedimiento. Desde la noche del mismo día, cada
   clase con su código y nunca en un procedimiento (OT-06).
+- AXA, 19-10-2026 (cuarto archivo): cada medicamento y material topado en el
+  valor del mensaje al grabar, como si DGH midiera contra UNA línea. Daba
+  $22.905.576 y no cuadraba. La importación mostró que DGH reparte entre todas
+  las líneas del código: desde el quinto archivo el tope es el VR ENT (P-82).
 - AXA, 19-10-2026: los procedimientos con el código del DGH (831207A, 879910…).
   El cargue los rechazó todos; desde ese día van con el SOAT que nombra AXA
   (P-80).
@@ -2224,39 +2228,44 @@ aquí y pasa a su frente.
   `errores_axaa.xlsx` y `errores_axa_1.xlsx` · decide Yesid)*
 - **P-82 · AXA: el valor de cada servicio para AXA (VR ENT).** El tercer cargue
   devolvió 54 «El VALOR OBJECION no puede ser mayor al valor del servicio (X)»,
-  todos en medicamentos y materiales. DGH mide cada renglón contra lo que AXA
-  paga por ESE servicio, línea por línea, y no contra lo facturado. El export de
-  servicios facturados sólo trae lo facturado: suma $42.741.986 y la factura
-  vale $36.749.788 para AXA. 24 de los topes son $0, de servicios que no se le
-  cobran a AXA. El archivo de errores al grabar dice el tope, pero no el
-  renglón. Yesid mandó la factura de la entidad en DGH exportada a Excel
-  (`HUS0000554411.xlsx`, con CANT, VR UNIT, VR PAC y VR ENT). Con ella se vio
-  que:
-  - los 24 de $0 son medicamentos y materiales que no están en la factura de
-    AXA;
-  - DGH junta los renglones del mismo servicio con el mismo código de glosa y
-    compara la suma con un tope: la PIPERACILINA vale $231.000 para AXA y el
-    tope que dijo fue $77.000, el valor de una línea;
-  - con eso, los 54 mensajes se reparten entre los servicios de una sola
-    manera.
+  todos en medicamentos y materiales. DGH no mide contra lo facturado sino
+  contra la cuenta de AXA: la factura de la entidad en DGH
+  (`HUS0000554411.xlsx`, que mandó Yesid, con CANT, VR UNIT, VR PAC y VR ENT)
+  vale $36.749.788, y el export de servicios facturados suma $42.741.986. El
+  archivo de errores al grabar dice un valor, pero no el renglón.
 
-  *Lo propuso Claude, sin comprobar:* que el tope es UNA línea de la cuenta.
-  Los mensajes también encajan con otra regla: que DGH mida contra todo el VR
-  ENT del código y el mensaje sólo muestre una línea. Con esa otra regla, los
-  $690.312 sí cabrían.
+  *Lo que se comprobó con los datos (19-10, en la noche):* DGH junta los
+  renglones del mismo servicio con el mismo código de glosa y reparte la suma
+  entre TODAS las líneas de ese código en la cuenta de AXA. El tope es el VR
+  ENT del código, y el valor del mensaje es sólo la última línea, donde cayó
+  lo que sobraba. Lo muestran tres cosas:
+  - Con esa regla salen exactamente los 54 mensajes, en su orden: 24 de
+    códigos que no son de AXA y 30 de grupos que pasaban el VR ENT. Ningún
+    grupo que cabía recibió error.
+  - Nueve grupos pasaban una sola línea y DGH no les puso error. Entre ellos,
+    la CEFAZOLINA ($20.400 en líneas de $13.600 y $6.800) y la tomografía
+    21722 ($2.217.000 en dos líneas de $1.108.500).
+  - La pantalla de importación del cuarto archivo (captura de Yesid) partió la
+    tomografía de $2.217.000 en sus dos líneas (Id RIPS 1-2-4 y 1-2-13), y
+    también las radiografías, las interconsultas y el Coombs.
 
-  *Mientras tanto (lo propuso Claude):* el bot lee la factura
-  (`--factura-dgh`) y los errores al grabar con el archivo que se subió
-  (`--errores-al-grabar`). Ningún servicio recibe más que el tope que dijo
-  DGH. Uno de varias unidades sin tope dicho recibe a lo más la línea más
-  chica que alcanza lo que DGH ya le aceptó (el TORNILLO pasó con $2.626.400:
-  va hasta 3 unidades, $2.830.800). El cuarto archivo carga
-  $22.905.576: NO CUADRA por $690.312, porque con los topes seguros no queda
-  cupo en los suministros de AXA. Para cuadrar sin arriesgar falta el Id RIPS
-  de cada línea (P-34), que sale del export de la pantalla de glosas de DGH.
-  Decide Yesid: subirlo así, o poner los $690.312 en el TORNILLO (que DGH
-  rechaza si lo tiene en dos líneas). *(19-10-2026 · `errores_axa_1.xlsx` y
-  `HUS0000554411.xlsx` · decide Yesid)*
+  Así que el cuarto archivo, que topaba cada medicamento en el valor del
+  mensaje, se quedó corto por $690.312 sin necesidad. La regla de «UNA línea»
+  la había supuesto Claude, y no era. Yesid preguntó: «si son 23.595.888
+  porque me salieron» los $22.905.576 (19-10-2026, con la captura). El quinto
+  archivo (110 renglones, $23.595.888) topa cada servicio con su VR ENT y
+  cuadra. Lo revisaron seis revisores independientes: ninguno le encontró un
+  renglón que DGH deba rechazar.
+
+  *Falta que el quinto cargue lo confirme.* Ningún medicamento partido entre
+  AXA y el ADRES se ha grabado todavía con un valor entre el del mensaje y el
+  VR ENT. Si DGH rechaza alguno, se corre el bot con
+  `--errores-al-grabar` (los errores y el quinto archivo): ese código queda
+  topado en lo que diga DGH, y lo que no quepa se completa en otros
+  suministros con cupo (OT-06). El TORNILLO, por ejemplo, es una sola línea
+  de $3.774.400 y le quedan $920.200. *(19-10-2026 · `errores_axa_1.xlsx`,
+  `HUS0000554411.xlsx` y la captura de la importación · lo confirma el quinto
+  cargue)*
 
 - **P-14 · Largo máximo de CRDOBSERV.** No se sabe cuánto texto acepta DGH en
   esa columna. FAMILIAR dejó 887 caracteres, y el LOTE 02 de COOSALUD del 09-10
