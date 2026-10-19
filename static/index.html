@@ -18992,7 +18992,7 @@ function paPintarPastillas(){
   // a mano lo que el servidor ya tiene.
   var s = PA_SOPORTES[_paClaveFactura(fac)];
   if(pdfs.length && s && s.estado === 'listo' && s.total > 0 && !cont.querySelector('.pa-aviso-pdf')){
-    cont.insertAdjacentHTML('beforeend', '<div class="pa-aviso pa-aviso-pdf" style="flex-basis:100%">Lo que subió se suma a los ' + s.total + ' soportes del servidor: la IA lee primero lo suyo y después los del servidor. Un archivo con el mismo nombre no se lee dos veces.</div>');
+    cont.insertAdjacentHTML('beforeend', '<div class="pa-aviso pa-aviso-pdf" style="flex-basis:100%">Lo que subió se suma a los soportes del servidor. La IA lee primero lo suyo y después el texto de hasta 5 de los ' + s.total + ' del servidor, empezando por los que pide la causal; la lista completa de los ' + s.total + ' sí la recibe. Si lo suyo trae texto, a los escaneados del servidor no se les paga OCR. Si no cabe todo, lo suyo se queda con la mayor parte. Un archivo repetido (mismo nombre o mismo texto) no se lee dos veces.</div>');
   }
 }
 

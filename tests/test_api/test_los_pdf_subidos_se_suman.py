@@ -106,3 +106,517 @@ class TestElCorteLeDejaCupoAlServidor:
     def test_lo_que_cabe_no_se_toca(self):
         contexto = "═══ DOCUMENTO: A.pdf ═══\n\ncorto" + "\n\n═══ SOPORTE AUTO (EPI): B ═══\n\nx"
         assert recortar_soportes_con_reparto(contexto, 12_000) == contexto.strip()
+
+
+# ── Lo que encontró la revisión en contra de MP-04 (19-10-2026) ──────────────
+#
+# 1. El reparto le cobraba a lo subido el mapa forense y el inventario, que van
+#    antes: con el mapa de Groq y 25 soportes, de una orden médica de 50
+#    renglones llegaban 30; con un mapa HTML largo, ninguno, ni el rótulo.
+# 2. Con un PDF subido se pagaba OCR por los escaneados del servidor, y un
+#    corte de red en ese OCR detenía la glosa (lo propuso Claude: no se paga).
+# 3. La copia renombrada se leía dos veces, y el XML de respaldo entraba
+#    aunque el gestor hubiera subido la factura.
+# 4. El inventario decía «ni uno más» y dejaba por fuera lo subido.
+# 5. El aviso de la pantalla prometía más de lo que hace el motor.
+
+ORDEN = "═══ DOCUMENTO: ORDEN_MEDICA.pdf ═══\n\n" + (
+    "ORDEN MEDICA FIRMADA POR EL MEDICO TRATANTE QUE ORDENA EL PROCEDIMIENTO.\n" * 50
+)
+SO3401 = "SO3401 FALTA ORDEN MEDICA DEL PROCEDIMIENTO. VALOR OBJETADO $85.000"
+MAPA_HTML = (
+    "═══ EVIDENCIA FORENSE (folios auditados de los soportes) ═══\n"
+    + "• HISTORIA CLINICA FOLIO 3 (12/04/2026): registra la valoracion.\n" * 95
+    + "═══ FIN EVIDENCIA FORENSE ═══\n\n"
+)
+
+
+def _mapa_de_groq() -> str:
+    """Como lo arma `_analizar_impl` con el mapa de Groq (tope de 3.000)."""
+    from app.services.auditor_forense import ENCABEZADO_MAPA_CON_TEXTO, _recortar_por_renglones
+
+    evidencia = _recortar_por_renglones(
+        "• PÁG 3: nota de evolucion registra la valoracion.\n" * 200, 3000
+    )
+    return f"{ENCABEZADO_MAPA_CON_TEXTO}\n{evidencia}\n═══ FIN EVIDENCIA FORENSE ═══\n\n"
+
+
+def _soportes_auto(n: int) -> str:
+    return "".join(
+        f"\n\n═══ SOPORTE AUTO (EPI): EPI{k:02d}_900006037_HUS538275.pdf ═══\n\n"
+        + "texto nativo del servidor con su evolucion y su epicrisis.\n" * 85
+        for k in range(n)
+    )
+
+
+def _indice_de(monkeypatch, soportes: list[dict]) -> None:
+    class _Indice:
+        def lookup(self, factura, auto_rebuild=True):
+            return soportes if factura == FACTURA else []
+
+    monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
+
+
+@pytest.fixture
+def inventario_de_25(monkeypatch):
+    """El inventario real (`_inventario_de_soportes`) de 25 soportes."""
+    from app.api.routers.analizar import _inventario_de_soportes
+
+    tipos = ["epicrisis", "historia_clinica", "factura_electronica", "otro"]
+    _indice_de(
+        monkeypatch,
+        [
+            {
+                "nombre_archivo": f"SOP{k:02d}_900006037_HUS538275.pdf",
+                "ruta": f"/srv/SOP{k:02d}.pdf",
+                "tipo": tipos[k % 4],
+            }
+            for k in range(25)
+        ],
+    )
+    return _inventario_de_soportes(FACTURA, "t")
+
+
+def _prompt(contexto: str) -> str:
+    """Glosa simple (tope de 12.000 letras para los soportes)."""
+    from app.services.glosa_ia_prompts import build_user_prompt
+
+    return build_user_prompt(
+        texto_glosa=SO3401,
+        contexto_pdf=contexto,
+        codigo="SO3401",
+        eps="NUEVA EPS",
+        numero_factura=FACTURA,
+        dias_habiles=5,
+    )
+
+
+class TestElRepartoNoLeCobraALoSubidoElMapaNiElInventario:
+    """Hallazgo 1. El contexto se arma en el orden de `_analizar_impl`: mapa
+    forense + inventario + lo subido + SOPORTE AUTO."""
+
+    def test_con_el_mapa_de_groq_la_orden_llega_entera(self, inventario_de_25):
+        contexto = _mapa_de_groq() + inventario_de_25 + "\n" + ORDEN + "\n\n" + _soportes_auto(3)
+        prompt = _prompt(contexto)
+        assert prompt.count("ORDEN MEDICA FIRMADA") == 50, "antes llegaban 30 de 50"
+        assert "REGLA DE ESTE CASO" in prompt and "═══ FIN DEL INVENTARIO ═══" in prompt
+        assert "═══ SOPORTE AUTO (EPI)" in prompt
+
+    def test_con_un_mapa_html_largo_lo_subido_no_desaparece(self, inventario_de_25):
+        contexto = MAPA_HTML + inventario_de_25 + "\n" + ORDEN + "\n\n" + _soportes_auto(3)
+        prompt = _prompt(contexto)
+        assert "═══ DOCUMENTO: ORDEN_MEDICA.pdf ═══" in prompt, "antes no llegaba ni el rótulo"
+        assert prompt.count("ORDEN MEDICA FIRMADA") == 50
+        # El inventario va entero; el que se recorta es el mapa, y lo dice.
+        assert "REGLA DE ESTE CASO" in prompt and "═══ FIN DEL INVENTARIO ═══" in prompt
+        assert "═══ FIN EVIDENCIA FORENSE ═══" in prompt
+        assert "el mapa sigue" in prompt
+        assert "═══ SOPORTE AUTO (EPI)" in prompt
+
+    def test_el_mapa_que_cabe_no_se_toca(self, inventario_de_25):
+        """Si todo cabe con el mapa entero, el mapa no se recorta."""
+        contexto = MAPA_HTML + inventario_de_25 + "\n" + ORDEN
+        assert recortar_soportes_con_reparto(contexto, 40_000) == contexto.strip()
+
+    def test_el_aviso_de_lo_subido_solo_si_entro_algo(self):
+        """Un inventario descomunal (y sin mapa que recortar) no deja lugar a lo
+        subido: entonces no se dice «lo subido sigue»."""
+        inventario = (
+            "═══ SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE ═══\n"
+            + "  1. Anexo (ANX_900006037_HUS538275.pdf)\n" * 400
+            + "═══ FIN DEL INVENTARIO ═══\n"
+        )
+        texto = recortar_soportes_con_reparto(inventario + "\n" + ORDEN + _soportes_auto(2), 12_000)
+        assert "lo subido sigue" not in texto
+        assert len(texto) <= 12_000
+
+    def test_el_corte_no_parte_un_rotulo(self):
+        grande = "═══ DOCUMENTO: HC.pdf ═══\n\n" + "subido " * 4000
+        epi = "\n\n═══ SOPORTE AUTO (EPI): EPI_538275.pdf ═══\n\n"
+        hev = "\n\n═══ SOPORTE AUTO (HEV): HEV_538275.pdf ═══\n\n"
+        # El rótulo de la HEV queda justo donde caía el corte del servidor (4.800).
+        relleno = "e" * (4_800 - len(epi) - 12)
+        texto = recortar_soportes_con_reparto(grande + epi + relleno + hev + "h" * 5_000, 12_000)
+        for renglon in texto.splitlines():
+            if "═══" in renglon:
+                assert renglon.count("═══") == 2, f"rótulo partido: {renglon!r}"
+        assert "lo subido sigue" in texto
+
+
+def _servidor_con(monkeypatch, tmp_path, archivos, textos=None, ocr_falla=False):
+    """Monta el servidor de radicación con `archivos` [(nombre, código, tipo)].
+
+    `textos`: el texto propio de cada archivo («» = escaneado). Devuelve la
+    lista de los nombres que pasaron por el OCR, que se cobra.
+    """
+    from app.services.pdf_service import ErrorOCR
+
+    textos = dict(textos or {})
+    soportes = []
+    for nombre, codigo, tipo in archivos:
+        ruta = tmp_path / nombre
+        if nombre.lower().endswith(".pdf"):
+            ruta.write_bytes(b"%PDF-1.4\n" + nombre.encode() + b"|" + b"x" * 200)
+        else:
+            ruta.write_text(textos.get(nombre, '{"usuarios": []}'), encoding="utf-8")
+        soportes.append(
+            {"nombre_archivo": nombre, "ruta": str(ruta), "tipo_codigo": codigo, "tipo": tipo}
+        )
+    _indice_de(monkeypatch, soportes)
+
+    def _nombre(contenido: bytes) -> str:
+        return contenido[9:].split(b"|", 1)[0].decode()
+
+    async def _nativo(self, contenido):
+        nombre = _nombre(contenido)
+        return textos.get(nombre, f"{nombre}: " + "texto propio del servidor. " * 40)
+
+    con_ocr: list[str] = []
+
+    async def _ocr(self, contenido, **k):
+        texto = await _nativo(self, contenido)
+        if len(texto) >= 300:
+            return texto, "nativo"
+        con_ocr.append(_nombre(contenido))
+        if ocr_falla:
+            raise ErrorOCR("OCR de Gemini cortado por red (ReadTimeout)")
+        return "texto del OCR " * 50, "gemini-pdf"
+
+    monkeypatch.setattr("app.services.pdf_service.PdfService.extraer", _nativo)
+    monkeypatch.setattr("app.services.pdf_service.PdfService.extraer_con_ocr", _ocr)
+    return con_ocr
+
+
+HEV = "HEV_900006037_HUS538275.pdf"
+EPI = "EPI_900006037_HUS538275.pdf"
+FEV = "FEV_900006037_HUS538275.pdf"
+XML = "AD0900006037HUS538275.xml"
+HISTORIA_SUBIDA = "═══ DOCUMENTO: Historia clinica paciente.pdf ═══\n\n" + (
+    "historia subida por el gestor " * 120
+)
+
+
+class TestConLoSubidoNoSePagaElOcrDelServidor:
+    """Hallazgo 2 (lo propuso Claude, 19-10): si lo que subió el gestor trae
+    texto, del servidor se lee solo lo que trae texto propio."""
+
+    @pytest.mark.asyncio
+    async def test_el_escaneado_del_servidor_no_va_al_ocr(self, monkeypatch, tmp_path):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        con_ocr = _servidor_con(
+            monkeypatch,
+            tmp_path,
+            [(HEV, "HEV", "historia_clinica"), (EPI, "EPI", "epicrisis")],
+            textos={HEV: ""},
+            ocr_falla=True,
+        )
+        # Antes: el OCR de la HEV se cortaba por red y la glosa quedaba detenida.
+        contexto = await _extraer_soportes_del_servidor(
+            FACTURA, HISTORIA_SUBIDA, "t", codigo_glosa="CL0101"
+        )
+        assert con_ocr == []
+        assert "SOPORTE AUTO (EPI)" in contexto
+        assert HEV not in contexto
+
+    @pytest.mark.asyncio
+    async def test_sin_nada_subido_el_ocr_sigue_como_antes(self, monkeypatch, tmp_path):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        con_ocr = _servidor_con(
+            monkeypatch, tmp_path, [(HEV, "HEV", "historia_clinica")], textos={HEV: ""}
+        )
+        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="CL0101")
+        assert con_ocr == [HEV]
+        assert "SOPORTE AUTO (HEV)" in contexto
+
+    @pytest.mark.asyncio
+    async def test_si_lo_subido_no_trae_texto_el_servidor_si_paga_el_ocr(
+        self, monkeypatch, tmp_path
+    ):
+        """Lo subido escaneado y sin OCR no le quita al servidor lo de siempre."""
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        con_ocr = _servidor_con(
+            monkeypatch, tmp_path, [(HEV, "HEV", "historia_clinica")], textos={HEV: ""}
+        )
+        escaneado = "═══ DOCUMENTO: escaneo.pdf ═══\n\n--- PÁG 1 ---\n--- PÁG 2 ---\n"
+        contexto = await _extraer_soportes_del_servidor(
+            FACTURA, escaneado, "t", codigo_glosa="CL0101"
+        )
+        assert con_ocr == [HEV]
+        assert "SOPORTE AUTO (HEV)" in contexto
+
+
+class TestUnaCopiaNoSeLeeDosVeces:
+    """Hallazgo 3: ni por el nombre con otra forma ni por el mismo texto."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "subido",
+        [
+            "hev_900006037_hus538275.PDF",
+            "HEV_900006037_HUS538275.pdf.pdf",  # Windows con la extensión escondida
+            "HEV_900006037_HUS538275 (1).pdf",  # la copia que Chrome deja en Descargas
+            "HEV_900006037_HUS538275",
+        ],
+    )
+    async def test_el_mismo_nombre_con_otra_forma(self, monkeypatch, tmp_path, subido):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        _servidor_con(monkeypatch, tmp_path, [(HEV, "HEV", "historia_clinica")])
+        contexto = await _extraer_soportes_del_servidor(
+            FACTURA, f"═══ DOCUMENTO: {subido} ═══\n\n" + "otro texto " * 100, "t", "CL0101"
+        )
+        assert contexto == ""
+
+    @pytest.mark.asyncio
+    async def test_el_mismo_texto_con_otro_nombre(self, monkeypatch, tmp_path):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        texto_hev = "EVOLUCION MEDICA\n--- PÁG 1 ---\n" + "paciente estable, se da egreso. " * 80
+        _servidor_con(
+            monkeypatch,
+            tmp_path,
+            [(HEV, "HEV", "historia_clinica"), (EPI, "EPI", "epicrisis")],
+            textos={HEV: texto_hev},
+        )
+        # El mismo documento, con otro nombre, otras mayúsculas y otros espacios.
+        subido = "═══ DOCUMENTO: historia del paciente.pdf ═══\n\n" + texto_hev.upper().replace(
+            "ESTABLE, ", "ESTABLE ,\n   "
+        )
+        contexto = await _extraer_soportes_del_servidor(FACTURA, subido, "t", "CL0101")
+        assert HEV not in contexto, "antes se leía otra vez"
+        assert "SOPORTE AUTO (EPI)" in contexto
+
+    @pytest.mark.asyncio
+    async def test_el_mismo_membrete_no_hace_una_copia(self, monkeypatch, tmp_path):
+        """Dos documentos del mismo paciente empiezan igual (membrete del HUS y
+        datos del paciente): eso solo no los vuelve el mismo."""
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        membrete = (
+            "E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER NIT 900006037-4 "
+            "PACIENTE CC 1098000000 FECHA DE INGRESO 12/04/2026 SERVICIO URGENCIAS "
+        ) * 3
+        _servidor_con(
+            monkeypatch,
+            tmp_path,
+            [(EPI, "EPI", "epicrisis")],
+            textos={EPI: membrete + "EPICRISIS: egreso por mejoria clinica. " * 40},
+        )
+        subido = (
+            "═══ DOCUMENTO: orden.pdf ═══\n\n" + membrete + "ORDEN MEDICA del procedimiento. " * 40
+        )
+        contexto = await _extraer_soportes_del_servidor(FACTURA, subido, "t", "CL0101")
+        assert "SOPORTE AUTO (EPI)" in contexto
+
+    @pytest.mark.asyncio
+    async def test_un_rips_con_el_numero_de_la_factura_no_es_copia_del_pdf(
+        self, monkeypatch, tmp_path
+    ):
+        """El servidor nombra el RIPS y el XML solo con el número de la factura.
+        Un PDF subido con ese mismo número no es el RIPS: «sin importar la
+        extensión» vale entre PDF."""
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        _servidor_con(
+            monkeypatch,
+            tmp_path,
+            [("HUS538275.json", "RIPS", "rips")],
+            textos={"HUS538275.json": '{"usuarios": [{"consultas": []}]}'},
+        )
+        subido = "═══ DOCUMENTO: HUS538275.pdf ═══\n\n" + "cuenta de cobro " * 100
+        contexto = await _extraer_soportes_del_servidor(FACTURA, subido, "t", "FA0301")
+        assert "SOPORTE AUTO (RIPS): HUS538275.json" in contexto
+
+
+class TestElXmlDeRespaldoNoEntraSiSeSubioLaFactura:
+    """Hallazgo 3 (el XML). Decisión de Yesid del 28-09: el XML de la factura es
+    el respaldo, «solo si su PDF no se pudo leer»."""
+
+    @pytest.fixture(autouse=True)
+    def _xml_con_renglones(self, monkeypatch):
+        import app.services.factura_xml as fx
+
+        monkeypatch.setattr(
+            fx,
+            "resumen_de_la_factura_xml",
+            lambda ruta, maximo, factura=None: "RENGLON 890201 CONSULTA $35.000",
+        )
+
+    @pytest.mark.asyncio
+    async def test_la_factura_subida_con_el_mismo_nombre(self, monkeypatch, tmp_path):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        _servidor_con(
+            monkeypatch,
+            tmp_path,
+            [(FEV, "FEV", "factura_electronica"), (XML, "AD", "factura_electronica")],
+        )
+        subido = f"═══ DOCUMENTO: {FEV} ═══\n\n" + "factura subida " * 200
+        contexto = await _extraer_soportes_del_servidor(FACTURA, subido, "t", "TA0801")
+        assert XML not in contexto, "antes entraba el XML de respaldo"
+
+    @pytest.mark.asyncio
+    async def test_la_factura_subida_sin_su_pdf_en_el_servidor(self, monkeypatch, tmp_path):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        _servidor_con(monkeypatch, tmp_path, [(XML, "AD", "factura_electronica")])
+        subido = "═══ DOCUMENTO: FEV_900006037_HUS538275 (2).pdf ═══\n\n" + "factura " * 200
+        contexto = await _extraer_soportes_del_servidor(FACTURA, subido, "t", "TA0801")
+        assert XML not in contexto
+
+    @pytest.mark.asyncio
+    async def test_si_la_factura_subida_no_trae_texto_el_xml_si_entra(self, monkeypatch, tmp_path):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        _servidor_con(
+            monkeypatch,
+            tmp_path,
+            [(FEV, "FEV", "factura_electronica"), (XML, "AD", "factura_electronica")],
+        )
+        subido = f"═══ DOCUMENTO: {FEV} ═══\n\n"
+        contexto = await _extraer_soportes_del_servidor(FACTURA, subido, "t", "TA0801")
+        assert f"SOPORTE AUTO (AD): {XML}" in contexto
+
+    @pytest.mark.asyncio
+    async def test_sin_nada_subido_el_xml_no_entra_si_la_factura_se_leyo(
+        self, monkeypatch, tmp_path
+    ):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        _servidor_con(
+            monkeypatch,
+            tmp_path,
+            [(FEV, "FEV", "factura_electronica"), (XML, "AD", "factura_electronica")],
+        )
+        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", "TA0801")
+        assert f"SOPORTE AUTO (FEV): {FEV}" in contexto
+        assert XML not in contexto
+
+
+class TestElInventarioNombraLoSubido:
+    """Hallazgo 4: el inventario no puede decir «ni uno más» y callar lo que
+    subió el gestor."""
+
+    @pytest.fixture
+    def tres_del_servidor(self, monkeypatch):
+        _indice_de(
+            monkeypatch,
+            [
+                {"nombre_archivo": HEV, "ruta": "/srv/" + HEV, "tipo": "historia_clinica"},
+                {"nombre_archivo": EPI, "ruta": "/srv/" + EPI, "tipo": "epicrisis"},
+                {"nombre_archivo": FEV, "ruta": "/srv/" + FEV, "tipo": "factura_electronica"},
+            ],
+        )
+
+    def test_los_nombra_y_los_cuenta(self, tres_del_servidor):
+        from app.api.routers.analizar import _inventario_de_soportes
+
+        texto = _inventario_de_soportes(FACTURA, "t", adjuntados=["ORDEN_MEDICA.pdf"])
+        assert "ORDEN_MEDICA.pdf" in texto
+        assert "Son estos 3, ni uno más" not in texto
+        assert "Son estos 4" in texto
+        assert texto.index("ORDEN_MEDICA.pdf") < texto.index("REGLA DE ESTE CASO")
+
+    def test_lo_subido_que_ya_esta_en_la_lista_no_se_repite(self, tres_del_servidor):
+        from app.api.routers.analizar import _inventario_de_soportes
+
+        texto = _inventario_de_soportes(FACTURA, "t", adjuntados=[HEV.lower()])
+        assert texto.lower().count(HEV.lower()) == 1
+        assert "Son estos 3, ni uno más" in texto
+
+    def test_sin_nada_subido_queda_como_antes(self, tres_del_servidor):
+        from app.api.routers.analizar import _inventario_de_soportes
+
+        sin_nada = _inventario_de_soportes(FACTURA, "t")
+        assert sin_nada == _inventario_de_soportes(FACTURA, "t", adjuntados=[])
+        assert "Son estos 3, ni uno más" in sin_nada
+
+    def test_la_ruta_le_pasa_al_inventario_lo_que_subio_el_gestor(
+        self, client, monkeypatch, tres_del_servidor
+    ):
+        from unittest.mock import AsyncMock, MagicMock
+
+        from app.api.deps import get_usuario_actual
+        from app.api.routers import analizar as ruta
+        from app.main import app
+        from app.models.db import UsuarioRecord
+        from app.models.schemas import GlosaResult
+
+        monkeypatch.setenv("GLOSA_AUDITOR_FORENSE_PREPASS", "0")
+
+        async def _lo_subido(archivos, req_id, capturar_raw=False):
+            return ORDEN, 1, None
+
+        async def _sin_share(*a, **k):
+            return ""
+
+        monkeypatch.setattr(ruta, "_extraer_pdfs", _lo_subido)
+        monkeypatch.setattr(ruta, "_extraer_soportes_del_servidor", _sin_share)
+        servicio = MagicMock()
+        servicio.analizar = AsyncMock(
+            return_value=GlosaResult(
+                tipo="RESPUESTA RE9901",
+                resumen="Defensa técnica",
+                dictamen="<div>Dictamen</div>",
+                codigo_glosa="SO3401",
+                valor_objetado="$ 85.000",
+                paciente="N/A",
+                mensaje_tiempo="EN TÉRMINOS",
+                color_tiempo="green",
+                score=80.0,
+                dias_restantes=10,
+                modelo_ia="mock/test",
+            )
+        )
+        app.dependency_overrides[get_usuario_actual] = lambda: UsuarioRecord(
+            id=1, email="auditor@hus.gov.co", nombre="Auditor", rol="AUDITOR", activo=1
+        )
+        app.dependency_overrides[ruta.get_glosa_service] = lambda: servicio
+        try:
+            resp = client.post(
+                "/analizar",
+                data={
+                    "eps": "NUEVA EPS",
+                    "etapa": "RESPUESTA",
+                    "valor_aceptado": "0",
+                    "tabla_excel": SO3401,
+                    "numero_factura": FACTURA,
+                },
+            )
+        finally:
+            app.dependency_overrides.pop(get_usuario_actual, None)
+            app.dependency_overrides.pop(ruta.get_glosa_service, None)
+        assert resp.status_code == 200, resp.text
+        contexto = servicio.analizar.call_args.args[1]
+        inventario = contexto.split("═══ FIN DEL INVENTARIO ═══")[0]
+        assert "SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE" in inventario
+        assert "ORDEN_MEDICA.pdf" in inventario
+
+
+class TestElAvisoDeLaPantallaDiceLoQueHaceElMotor:
+    """Hallazgo 5. El aviso salía con el total del índice («se suma a los 23
+    soportes del servidor») y el motor lee el texto de a lo sumo 5."""
+
+    @staticmethod
+    def _aviso() -> str:
+        from pathlib import Path
+
+        html = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        i = html.index('class="pa-aviso pa-aviso-pdf"')
+        return html[i : html.index("</div>", i)]
+
+    def test_dice_cuantos_lee_y_en_que_orden(self):
+        from app.api.routers.analizar import MAX_SOPORTES_AUTO
+
+        aviso = self._aviso()
+        assert f"hasta {MAX_SOPORTES_AUTO}" in aviso
+        assert "pide la causal" in aviso
+        assert "primero lo suyo" in aviso
+        assert "la lista completa" in aviso
+        assert "OCR" in aviso
+        assert "la IA lee primero lo suyo y después los del servidor" not in aviso

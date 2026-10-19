@@ -168,7 +168,23 @@ def _mensaje_de_validacion(e: Exception) -> str:
     )
 
 
-def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
+def _clave_del_nombre(nombre: str) -> str:
+    """El nombre de un archivo, para saber si dos son el mismo (MP-04).
+
+    Sin mayúsculas, sin la extensión .pdf (aunque venga repetida, como la deja
+    Windows con las extensiones escondidas) y sin el « (1)» que el navegador le
+    pone a una copia. La extensión solo se le quita al PDF: el servidor nombra
+    el RIPS y el XML con el número de la factura («HUS538275.json»), y un PDF
+    subido con ese mismo número no es el RIPS.
+    """
+    n = re.sub(r"\s+", " ", str(nombre or "")).strip().lower()
+    n = re.sub(r"(?:\.pdf)+$", "", n).rstrip()
+    return re.sub(r"\s*\(\d{1,3}\)$", "", n).strip()
+
+
+def _inventario_de_soportes(
+    numero_factura: Optional[str], req_id: str, adjuntados: tuple[str, ...] | list[str] = ()
+) -> str:
     """La lista EXACTA de soportes del expediente, para el prompt del dictamen.
 
     19-08-2026, segunda vuelta. La tabla «RELACIÓN DE SOPORTES APORTADOS» ya
@@ -190,6 +206,12 @@ def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
 
     Devuelve "" si no hay factura o no hay expediente indexado — y ahí el
     dictamen no puede afirmar nada, que es lo correcto.
+
+    `adjuntados`: los PDF que el gestor subió en esta respuesta. Desde MP-04
+    (19-10, «P-75 - se suma») se suman a los del servidor, así que entran a la
+    lista: antes decía «ni uno más» y le prohibía a la IA nombrar el documento
+    que el gestor acababa de subir (revisión en contra de MP-04). Los que ya
+    están en el servidor con el mismo nombre no se repiten.
     """
     if not numero_factura:
         return ""
@@ -216,10 +238,26 @@ def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
         if etiqueta and etiqueta not in nombres:
             nombres.append(etiqueta)
 
+    del_servidor = {_clave_del_nombre(sop.get("nombre_archivo") or "") for sop in soportes}
+    de_mas = 0
+    for nombre in adjuntados or ():
+        clave = _clave_del_nombre(nombre)
+        if clave and clave not in del_servidor:
+            del_servidor.add(clave)
+            nombres.append(f"{nombre} (adjuntado por el gestor en esta respuesta)")
+            de_mas += 1
+
     listado = "\n".join(f"  {i}. {n}" for i, n in enumerate(nombres, 1))
+    origen = (
+        f"Verificado en el servidor de radicación para la factura {numero_factura}, "
+        f"más {'el PDF' if de_mas == 1 else f'los {de_mas} PDF'} que el gestor adjuntó a "
+        "esta respuesta. "
+        if de_mas
+        else f"Verificado en el servidor de radicación para la factura {numero_factura}. "
+    )
     return (
         "═══ SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE ═══\n"
-        f"Verificado en el servidor de radicación para la factura {numero_factura}. "
+        f"{origen}"
         f"Son estos {len(nombres)}, ni uno más:\n"
         f"{listado}\n\n"
         "REGLA DE ESTE CASO: cuando enumeres los soportes aportados, nombra "
@@ -319,6 +357,34 @@ async def _pdfs_del_servidor_para_forense(
     return crudos
 
 
+# Cuántas letras del comienzo del texto (ya normalizado) hacen la huella de un
+# documento. Con menos, dos documentos del mismo paciente se confundirían por
+# el membrete y los datos del paciente, que se repiten en todos.
+_LETRAS_DE_LA_HUELLA = 1_500
+
+
+def _huella_del_texto(texto: str) -> str:
+    """El comienzo del texto sin marcas de página, mayúsculas, tildes, espacios
+    ni signos: dos copias del mismo PDF dan la misma aunque se llamen distinto."""
+    import unicodedata
+
+    limpio = unicodedata.normalize("NFKD", texto_sin_marcas_de_pagina(texto or "")).lower()
+    return re.sub(r"[\W_]+", "", limpio)[:_LETRAS_DE_LA_HUELLA]
+
+
+def _documentos_subidos(contexto: str) -> list[tuple[str, str]]:
+    """(nombre, texto) de cada PDF que subió el gestor, de las marcas
+    «═══ DOCUMENTO: x ═══» que deja `_extraer_pdfs`."""
+    marcas = list(re.finditer(r"═══ DOCUMENTO: (.+?) ═══", contexto or ""))
+    return [
+        (
+            m.group(1).strip(),
+            contexto[m.end() : (marcas[k + 1].start() if k + 1 < len(marcas) else None)],
+        )
+        for k, m in enumerate(marcas)
+    ]
+
+
 async def _extraer_soportes_del_servidor(
     numero_factura: Optional[str],
     contexto_pdf_existente: str,
@@ -328,23 +394,36 @@ async def _extraer_soportes_del_servidor(
     """Lee PDFs del servidor de archivos (soportes auto-detectados) y los
     inyecta al contexto IA. Se SUMAN a lo que subió el gestor: Yesid, 19-10,
     «P-75 - se suma» (MP-04). Antes, con más de 1.000 letras subidas, la IA
-    dejaba de leer los del servidor. Un archivo que ya vino subido (mismo
-    nombre) no se lee dos veces.
+    dejaba de leer los del servidor.
 
     Primero van los que exige la causal de `codigo_glosa` (28-09-2026).
+
+    Lo que ajustó la revisión en contra de MP-04 (19-10):
+    - Un archivo que ya vino subido no se lee dos veces: ni con el mismo nombre
+      (sin importar mayúsculas, la extensión del PDF o el « (1)» de la copia)
+      ni con el mismo texto y otro nombre (`_huella_del_texto`).
+    - Lo subido con texto cuenta como leído: con la factura subida no entra el
+      XML de respaldo (decisión de Yesid del 28-09: «solo si su PDF no se pudo
+      leer»).
+    - Si lo subido trae texto, del servidor no se paga OCR: se leen solo los
+      que traen texto propio. Lo propuso Claude: antes de MP-04 ese OCR no se
+      pagaba, y un corte de red en él detenía la glosa (503) aunque el gestor
+      ya hubiera subido el documento con texto.
 
     Idempotente: si no hay factura o el indexador no encuentra nada,
     devuelve string vacío sin tirar error.
     """
     if not numero_factura:
         return ""
-    # Los que el gestor ya subió, por su nombre: no se repiten (MP-04).
-    ya_subidos = {
-        n.strip().lower()
-        for n in re.findall(r"═══ DOCUMENTO: (.+?) ═══", contexto_pdf_existente or "")
-    }
+    subidos = _documentos_subidos(contexto_pdf_existente)
+    ya_subidos = {_clave_del_nombre(n) for n, _t in subidos}
+    huellas_subidas = {h for _n, t in subidos if (h := _huella_del_texto(t))}
+    subidos_con_texto = [
+        n for n, t in subidos if len(texto_sin_marcas_de_pagina(t)) >= UMBRAL_TEXTO_MINIMO
+    ]
+    con_texto = {_clave_del_nombre(n) for n in subidos_con_texto}
     try:
-        from app.services.soportes_autodiscovery_service import get_indexer
+        from app.services.soportes_autodiscovery_service import _clasificar_archivo, get_indexer
 
         soportes = get_indexer().lookup(numero_factura) or []
     except Exception as e:
@@ -364,7 +443,11 @@ async def _extraer_soportes_del_servidor(
 
     contexto = ""
     leidos = 0
-    tipos_leidos: set[str] = set()
+    # Lo subido con texto cuenta como leído: si el gestor subió la factura
+    # («FEV_…pdf»), el XML de respaldo no entra aunque el servidor no tenga su PDF.
+    tipos_leidos: set[str] = {
+        clase[1] for n in subidos_con_texto if (clase := _clasificar_archivo(n))
+    }
     from app.services.pdf_service import PdfService
 
     pdf_svc = PdfService()
@@ -377,7 +460,9 @@ async def _extraer_soportes_del_servidor(
         tipo_ia = s.get("tipo_para_la_ia") or "otro"
         if not ruta:
             continue
-        if nombre.strip().lower() in ya_subidos:
+        if _clave_del_nombre(nombre) in ya_subidos:
+            if _clave_del_nombre(nombre) in con_texto:
+                tipos_leidos.add(tipo_ia)
             logger.info(f"[{req_id}] Soporte auto ya subido por el gestor, no se repite: {nombre}")
             continue
         if tipo_ia == "xml_cufe":
@@ -442,7 +527,7 @@ async def _extraer_soportes_del_servidor(
             # le cierra el paso al XML de respaldo. Las marcas de página no son
             # texto; un escaneado de 20 páginas pasaba el umbral solo con ellas
             # (revisión del 28-09).
-            if s.get("se_le_paga_ocr"):
+            if s.get("se_le_paga_ocr") and not con_texto:
                 texto, metodo = await pdf_svc.extraer_con_ocr(
                     contenido_bytes,
                     anthropic_api_key=cfg.anthropic_api_key,
@@ -457,11 +542,21 @@ async def _extraer_soportes_del_servidor(
             else:
                 texto, metodo = await pdf_svc.extraer(contenido_bytes), "nativo"
                 if len(texto_sin_marcas_de_pagina(texto)) < UMBRAL_TEXTO_MINIMO:
-                    logger.info(
-                        f"[{req_id}] Soporte auto sin OCR (escaneado y la causal no lo "
-                        f"exige): {nombre}"
+                    motivo = (
+                        "el gestor subió PDF con texto y del servidor no se paga OCR"
+                        if s.get("se_le_paga_ocr")
+                        else "la causal no lo exige"
                     )
+                    logger.info(f"[{req_id}] Soporte auto sin OCR (escaneado; {motivo}): {nombre}")
                     continue
+            if _huella_del_texto(texto) in huellas_subidas:
+                # El mismo documento que subió el gestor, con otro nombre.
+                tipos_leidos.add(tipo_ia)
+                logger.info(
+                    f"[{req_id}] Soporte auto con el mismo texto que un PDF subido, "
+                    f"no se repite: {nombre}"
+                )
+                continue
             texto_recortado = (texto or "")[:MAX_CHARS_POR_SOPORTE]
             if not texto_recortado.strip():
                 continue
@@ -2748,8 +2843,11 @@ async def _analizar_impl(
             archivos_procesados += contexto_soportes_auto.count("═══ SOPORTE AUTO")
 
         # El inventario verificado de soportes, para que la argumentación no
-        # nombre documentos que no están (ver `_inventario_de_soportes`).
-        _inventario = _inventario_de_soportes(numero_factura, req_id)
+        # nombre documentos que no están (ver `_inventario_de_soportes`). Lleva
+        # también los PDF que subió el gestor: se suman (MP-04).
+        _inventario = _inventario_de_soportes(
+            numero_factura, req_id, adjuntados=GlosaService._documentos_adjuntos(contexto_pdf)
+        )
         if _inventario:
             contexto_pdf = _inventario + "\n" + (contexto_pdf or "")
 
