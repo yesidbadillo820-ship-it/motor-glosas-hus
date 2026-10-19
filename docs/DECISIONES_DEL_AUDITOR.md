@@ -1827,16 +1827,23 @@ pregunta eso.
   10-09. *(19-10-2026)*
   - Al tocar la flecha, además de la entidad, la factura y las fechas, la guía
     pregunta la etapa y el valor aceptado, uno por uno, una vez por glosa.
-  - *Lo propuso Claude:* si el texto dice ratificación, la pregunta de la etapa
-    la trae marcada; el gestor confirma.
+  - *Lo propuso Claude:*
+    - si el texto dice ratificación (con la regla del motor: ratifica,
+      mantiene la glosa, insiste, reitera), la pregunta de la etapa la trae
+      marcada; el gestor confirma;
+    - con el concepto marcado «Aceptar», el valor no se pregunta;
+    - con una glosa abierta de Mis glosas solo se pregunta el valor (MP-08).
   - → *Sin preguntar:* así.
 
 - **MP-04 · Los PDF que sube el gestor se suman a los soportes del servidor.**
   Yesid: «P-75 - se suma». *(19-10-2026)*
   - Antes, si lo subido traía más de 1.000 letras, la IA dejaba de leer el
     texto de los soportes del servidor de radicación. Ahora lee las dos cosas.
-  - *Lo propuso Claude:* primero lo subido, y después los del servidor, con
-    su mismo tope.
+  - *Lo propuso Claude:*
+    - primero lo subido, y después los del servidor, con su mismo tope (5);
+    - un archivo con el mismo nombre no se lee dos veces;
+    - si no cabe todo en el texto que recibe la IA, el servidor se queda con
+      hasta el 40 % del cupo.
   - → *Sin preguntar:* así.
 
 - **MP-05 · Los casos complejos van primero a Claude, y si no, a Groq.** Yesid:
@@ -1860,6 +1867,10 @@ pregunta eso.
     - el administrador, además, escoge el modelo de la cadena de Groq.
   - «Pensar a fondo» le pide a la IA que razone más: tarda más y gasta más
     cupo. «Automático» queda igual que antes.
+  - *También lo propuso Claude:*
+    - «Pensar a fondo» vale para un análisis y vuelve solo a «Automático»;
+    - «Analizar todos» no lo usa;
+    - nunca manda el caso a Claude.
   - → *Sin preguntar:* así, hasta que Yesid diga otra cosa sobre quién escoge.
 
 - **MP-07 · «Seguir sin la factura» no le quita al servidor buscarla en el
@@ -1872,6 +1883,14 @@ pregunta eso.
   «P-79 - debe respectar». *(19-10-2026)*
   - El re-análisis manda el modo (defender, aceptar todo, aceptar una parte) y
     el valor aceptado que se ven en las pastillas. Antes siempre defendía.
+  - La plata sale con la misma regla de un análisis nuevo: se guardan el
+    valor aceptado, el estado y el código.
+  - *Lo propuso Claude* (no se adivina con plata). Re-analizar no cambia lo
+    aceptado si:
+    - la glosa tiene varios conceptos (se escoge el concepto en la lista);
+    - es una parcial sin valor, o con un valor igual o mayor al objetado;
+    - ya hay nota crédito;
+    - la EPS ya decidió (levantada, ratificada, conciliada).
   - → *Sin preguntar:* así.
 
 - **MP-09 · En la misma caja se le pueden hacer preguntas a los PDF.** Yesid:

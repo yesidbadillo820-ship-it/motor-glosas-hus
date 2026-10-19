@@ -19483,6 +19483,30 @@ async function analizar(modoOverride){
   // ya lo dicen, y en un lote de 22 eran 22 avisos tapando el resultado.
   var _enLote = !!(window._lote && window._lote.activo);
   window._servidorNoVolvio = false;
+  // 19-10-2026: la glosa abierta va PRIMERO. Al abrirla la caja queda vacía
+  // y el re-análisis usa el texto guardado; con la regla de los 15
+  // caracteres de abajo, la flecha nunca llegaba a re-analizar.
+  // R-UI 27-abr-2026: si el usuario está analizando una glosa que YA
+  // existe (vino de "Ver/Re-abrir" en Mis Glosas), redirigir el flujo
+  // a /glosas/{id}/reanalizar para SOBREESCRIBIR el dictamen actual
+  // en vez de crear una fila duplicada en historial. El servidor
+  // reusa los datos persistidos (texto_glosa_original, factura, etc.).
+  if(window._glosa_id_actual){
+    var idActivo = window._glosa_id_actual;
+    if(!confirm('Esto va a regenerar el dictamen de la glosa #' + idActivo + ' y reemplazar el actual. ¿Continuar?')){
+      return;
+    }
+    if(typeof reanalizarConIA === 'function'){
+      var plataAbierta = {
+        modo: window._concepto_modo_actual || 'defender',
+        valor: Number((document.getElementById('f-valacp') || {}).value) || 0,
+        parcial: Number(window._concepto_valor_parcial || 0)
+      };
+      // limpiar el flag para que la próxima glosa NO se confunda
+      window._glosa_id_actual = null;
+      return reanalizarConIA(idActivo, true, plataAbierta);
+    }
+  }
   var eps=document.getElementById('eps-sel').value;
   var glosa=document.getElementById('f-glosa').value.trim();
   if(!eps){
@@ -19508,27 +19532,6 @@ async function analizar(modoOverride){
     return;
   }
 
-  // R-UI 27-abr-2026: si el usuario está analizando una glosa que YA
-  // existe (vino de "Ver/Re-abrir" en Mis Glosas), redirigir el flujo
-  // a /glosas/{id}/reanalizar para SOBREESCRIBIR el dictamen actual
-  // en vez de crear una fila duplicada en historial. El servidor
-  // reusa los datos persistidos (texto_glosa_original, factura, etc.).
-  if(window._glosa_id_actual){
-    var idActivo = window._glosa_id_actual;
-    if(!confirm('Esto va a regenerar el dictamen de la glosa #' + idActivo + ' y reemplazar el actual. ¿Continuar?')){
-      return;
-    }
-    if(typeof reanalizarConIA === 'function'){
-      var plataAbierta = {
-        modo: window._concepto_modo_actual || 'defender',
-        valor: Number((document.getElementById('f-valacp') || {}).value) || 0,
-        parcial: Number(window._concepto_valor_parcial || 0)
-      };
-      // limpiar el flag para que la próxima glosa NO se confunda
-      window._glosa_id_actual = null;
-      return reanalizarConIA(idActivo, true, plataAbierta);
-    }
-  }
 
   // R59 P4: bloquea ambos botones (defender + auditoría) para evitar
   // doble click y feedback visual coherente

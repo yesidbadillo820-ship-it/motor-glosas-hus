@@ -503,6 +503,12 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
         trozo = HTML.split("var plataAbierta = {", 1)[1].split("};", 1)[0]
         assert "window._concepto_modo_actual" in trozo and "f-valacp" in trozo
 
+    def test_la_caja_vacia_no_frena_el_reanalisis(self):
+        """Al abrir la glosa la caja queda vacía y el re-análisis usa el texto
+        guardado; la regla de los 15 caracteres frenaba la flecha (19-10)."""
+        cuerpo = HTML.split("async function analizar(modoOverride){", 1)[1]
+        assert cuerpo.index("if(window._glosa_id_actual){") < cuerpo.index("if(glosa.length<15){")
+
     def test_abrir_la_glosa_trae_su_valor_aceptado(self):
         assert "if(_vaGuardado) _vaGuardado.value = String(Number(g.valor_aceptado || 0));" in HTML
 
