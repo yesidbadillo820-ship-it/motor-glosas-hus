@@ -358,7 +358,7 @@ def test_procesar_factura_no_envia_si_quedo_un_valor_errado(monkeypatch):
     llamadas: list[str] = []
     for nombre in ("ir_a_respuesta_glosa_web", "filtrar_por_factura", "abrir_factura"):
         monkeypatch.setattr(bot, nombre, lambda *a, **k: None)
-    monkeypatch.setattr(bot, "abrir_modal_objecion", lambda page, num, rehacer: object())
+    monkeypatch.setattr(bot, "abrir_modal_objecion", lambda page, num, rehacer, **k: object())
     monkeypatch.setattr(bot, "llenar_informacion_glosa", lambda *a, **k: None)
     monkeypatch.setattr(bot, "confirmar_modal", lambda *a, **k: None)
 
@@ -391,7 +391,7 @@ def test_un_valor_mal_escrito_no_se_confirma(monkeypatch):
     confirmadas: list[int] = []
     for nombre in ("ir_a_respuesta_glosa_web", "filtrar_por_factura", "abrir_factura"):
         monkeypatch.setattr(bot, nombre, lambda *a, **k: None)
-    monkeypatch.setattr(bot, "abrir_modal_objecion", lambda page, num, rehacer: num)
+    monkeypatch.setattr(bot, "abrir_modal_objecion", lambda page, num, rehacer, **k: num)
     monkeypatch.setattr(bot, "_cerrar_popup_forzado", lambda page: None)
     monkeypatch.setattr(bot, "_screenshot_debug", lambda *a, **k: None)
 
@@ -417,7 +417,7 @@ def test_con_rehacer_una_objecion_no_reescrita_no_se_envia(monkeypatch):
     """Con --rehacer, la que falla conserva su respuesta vieja: no se manda."""
     for nombre in ("ir_a_respuesta_glosa_web", "filtrar_por_factura", "abrir_factura"):
         monkeypatch.setattr(bot, nombre, lambda *a, **k: None)
-    monkeypatch.setattr(bot, "abrir_modal_objecion", lambda page, num, rehacer: num)
+    monkeypatch.setattr(bot, "abrir_modal_objecion", lambda page, num, rehacer, **k: num)
     monkeypatch.setattr(bot, "_cerrar_popup_forzado", lambda page: None)
     monkeypatch.setattr(bot, "_screenshot_debug", lambda *a, **k: None)
     monkeypatch.setattr(bot, "verificar_aceptado_guardado", lambda *a, **k: None)

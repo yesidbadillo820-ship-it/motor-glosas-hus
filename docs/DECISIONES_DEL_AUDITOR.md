@@ -1169,6 +1169,15 @@ fue precisando. Lo propio de cada entidad está en su frente.
   Que esto valga para los lotes siguientes **lo propuso Claude**; está en P-59.
   *(14-10-2026 · respuestas de Yesid en el chat ·
   `bitacora/2026-10-14_1400_dispensario-rta-14-10-cargue-en-el-simed.md`)*
+- **El lote del 16-10 (`RTA_DISPENSARIO__16_OCT.xlsx`, 44 renglones, 30
+  facturas).** 17 objeciones de tarifas traían del DGH el texto dañado: sin
+  tildes y con palabras pegadas («SESUSCRIBI», «PRESTACIN», «CLUSULA»). Las
+  otras 11 traían ese mismo texto bien escrito, y se comprobó que es el mismo
+  letra por letra. Ante la pregunta, Yesid eligió «El bien escrito» (opción
+  que le propuso Claude). Para la HUS561225 (SO0401) y la HUS561333 (TA0101),
+  confirmadas en el DGH sin código ni texto, eligió «Le paso código y texto».
+  *(19-10-2026 · respuestas de Yesid en el chat ·
+  `bitacora/2026-10-19_0838_dispensario-rta-16-10-cargue-en-el-simed.md`)*
 
 ### Ya no se hace (cambiado después)
 
