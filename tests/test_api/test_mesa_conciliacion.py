@@ -1337,7 +1337,7 @@ class TestElActa2026QueSaleDeLaMesa:
         # a la observación de la nota crédito, como en el acta N° 868. Desde
         # el 19-10-2026 lleva al final lo que se refactura (MC-13).
         frase = (
-            "EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $12.000 POR "
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $12.000 POR "
             "CONCEPTO DE, ESE HUS ACEPTA PARCIAL. EPS LEVANTA LA DIFERENCIA POR EL VALOR "
             "DE $8.000. SE REFACTURA POR EL VALOR DE $3.000."
         )

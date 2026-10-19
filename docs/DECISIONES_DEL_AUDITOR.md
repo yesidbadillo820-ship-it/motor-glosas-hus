@@ -471,6 +471,18 @@ decida (mandamiento 9 de `CLAUDE.md`).
   PASA CUANDO TE DIGO GUARDA ESTO EN TU MEMORIA… DEBEN IR TODAS CON LA RESPUESTA
   RE9502 EL CODIGO DE EXTEMPORANEDAD Y LA RESPUESTA DE ESTA»;
   `bitacora/2026-10-13_1012_valor-que-paga-…`)*
+  - **La factura que no está en esa hoja.** Con las 11 del LOTE 03, que no
+    estaban en la hoja del 13-10, Yesid mandó sacar la radicación de la BD de
+    Cartera: «REVISAR ACA EN ESTE ARCHIVO QUE FECHA LLEVAN "Z:\SERVIDOR
+    GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR CARPETA)\BD GLOSAS Y RADICACION A
+    SEPT 2026.xlsx"». Se usó la hoja BD RADICACION, en el renglón de la factura
+    con NIT 900226715.
+    - Lo propuso Claude: esa BD no trae la recepción de la glosa, así que los
+      días se cuentan hasta la fecha de cada glosa en VCO;
+    - lo propuso Claude: hacer lo mismo con cualquier otra factura que falte
+      en la hoja, antes de pedirle otra.
+
+    *(19-10-2026 · chat; `bitacora/2026-10-19_1515_masivo-lote-03-…`)*
 - **CO-05 · Archivos con varias entidades.** COOSALUD (VCO, vco.ctamedicas.com) y
   SIMED (Dispensario) son plataformas distintas. Si el pedido nombra COOSALUD, se
   trabaja solo eso. Si hay duda entre las dos, o sobre qué hoja usar, se pregunta
@@ -783,7 +795,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   un servicio de la misma factura, marcado en REVISAR: «no puede ir ninguna celda
   de SLNSERPRO vacía, por eso le envié los archivos necesarios para analizar la
   glosa y colocar el servicio». Ya lo cumplen los bots del ADRES (el de la base),
-  COOSALUD, NORSALUD y FAMILIAR. Todavía dejan la celda en blanco los de
+  COOSALUD, NORSALUD, FAMILIAR y AXA. Todavía dejan la celda en blanco los de
   FAMISANAR, MUTUAL, SALUD TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario,
   VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
@@ -859,6 +871,9 @@ fue precisando. Lo propio de cada entidad está en su frente.
     `--sacar-no-seleccionables` y quedan en la hoja `A_MANO_EN_DGH` del
     REVISAR, con lo que se digita. Cómo lo hace el bot *lo propuso Claude*. Ese mismo día Yesid las miró en DGH y aparecen
     «SIN SERVICIOS EN DGH»: tampoco se ven para digitarlas a mano (P-74).
+    En AXA (19-10) salió por servicio, no por factura: 24 renglones de una
+    factura cuyos demás servicios sí pasaron. Ahí el bot, con `--errores`, ya
+    no usa esos códigos y completa la plata en otros (P-80, lo propuso Claude).
 
   Se le piden, en un solo mensaje, el archivo de errores (VALIDACIONIMPORTACION)
   y el archivo que subió. Se ajusta el bot, no se corrige a mano, y los archivos
@@ -871,7 +886,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   correr (CO-25). → *Sin preguntar:* decir en una línea si el trámite queda para
   después. *(09-10-2026 · chat L3213)*
 - **DGH-16 · Pantalla «Objeciones DGH».** Está bien que no procese a ciegas un
-  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 13).
+  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 14).
   Si una entidad cambió los nombres de las columnas, se agregan los nuevos sin
   quitar los viejos. La entidad también se puede escoger a mano. → *Sin
   preguntar:* hacerlo con el lote real que trajo. *(08-09 a 08-10-2026 ·
@@ -1394,7 +1409,53 @@ fue precisando. Lo propio de cada entidad está en su frente.
   antes; y en el PC de cartera se corre con `--trabajadores 5`, porque con 7 se
   queda sin memoria. Estas reglas las escribió Claude. → *Sin preguntar:* hacerlo
   así. *(06-10-2026 · `bitacora/2026-10-06_1328_…:126-128` y `:150-162`)*
+- **OT-05 · AXA COLPATRIA (SOAT): el código de glosa sale de la causal.** AXA
+  no manda el código del Manual Único: escribe la causal en palabras. La
+  clasificación la propuso Claude y Yesid la aprobó el 19-10 («Usar la
+  propuesta»; la otra opción era darla él):
+  - cirugía no pertinente (neurolisis, reconstrucción vascular) → CL5801;
+  - TAC 3D, RX adicionales y laboratorios no pertinentes → CL0801;
+  - consulta de urgencias no pertinente (AXA la reliquida a 39141) → CL5301;
+  - capsulorrafia incluida en la cirugía principal → FA5802;
+  - interconsultas incluidas en los honorarios (Art. 75 Dec. 2423) → FA0202;
+  - sobrecosto de placa y tornillos (OPF) → TA0601;
+  - medicamentos: MVC → TA0701, no pertinente (paracetamol) → CL0701,
+    incluido en el procedimiento (bupivacaína) → FA0705;
+  - materiales: prótesis no pertinente → CL0601, MVC → TA0601, Art. 49
+    (derechos de sala) → FA0502.
 
+  Una causal que no está en la lista no recibe código: el bot lo avisa y se le
+  pregunta. → *Sin preguntar:* `tools/organizar_objeciones_axa.py` o el botón
+  «Objeciones DGH». *(19-10-2026 · chat, pregunta «AXA no trae código de
+  glosa…» → «Usar la propuesta»)*
+- **OT-06 · AXA: medicamentos y materiales, ítem por ítem, y el archivo por el
+  total de AXA.** AXA glosa los medicamentos (77705) y los materiales (77702) en
+  un solo renglón cada uno, y nombra los ítems en el texto. Cada ítem va a su
+  renglón del DGH: en MVC, lo facturado menos lo que AXA dice que reconoce por
+  unidad; si no es pertinente, está incluido o va en los derechos de sala, el
+  valor completo.
+
+  Lo que AXA glosa de más de lo que eso da **se completa con servicios de la
+  misma factura que tengan cupo**, para que el archivo dé el total de AXA:
+  1. lo que queda de los ítems que AXA nombra (con el código de su ítem);
+  2. los demás medicamentos o materiales de la factura;
+  3. lo que falte, en los demás suministros (medicamentos, materiales, OPF).
+
+  Cada servicio lleva el código aprobado de SU clase con la causal que más plata
+  lleva en el grupo: el resto de un MVC de medicamentos que cae en un material
+  va con TA0601, no con TA0701. No se completa en un procedimiento (no hay
+  código aprobado para eso, y su código del DGH no está en la cuenta de AXA,
+  P-80), ni donde AXA nombró el ítem y no dejó glosa, ni si la causal no es de
+  la lista de OT-05. Esto último lo propuso Claude el 19-10, después de la
+  segunda revisión.
+
+  Nunca se pasa el cupo de un servicio ni se infla un renglón. Va en BAJA, a
+  REVISAR. Si la factura no tiene cupo, lo que falta se dice como NO CUADRA. →
+  *Sin preguntar:* hacerlo así. *(19-10-2026 · chat. Primero escogió «Ítem por
+  ítem, según AXA», que dejaba por fuera lo de más como NO CUADRA. Ese mismo
+  día, al ver el archivo: «en mutual la glosa esta por 23.595.888 y el archivo
+  que usted me entrego da menos» —era AXA—. Cómo se completa lo propuso
+  Claude.)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -1594,8 +1655,9 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   no son y la idea es que todo salga limpio». → *Sin preguntar:* armar así la
   frase, con el valor de «Acepta IPS». *(13-10-2026 · chat de ese día;
   `app/services/mesa_conciliacion.py`, `texto_de_la_conciliacion`)*
-  **Cambió el 19-10-2026 (MC-14):** donde decía «ESE HUS ACEPTA» ahora dice
-  «EPS ACEPTA» o «ASEGURADORA ACEPTA». El resto de la regla sigue igual.
+  El 19-10-2026 la cambió MC-14 a «EPS ACEPTA» o «ASEGURADORA ACEPTA», y ese
+  mismo día Yesid la corrigió: **sigue valiendo «ESE HUS ACEPTA», fijo** (ver
+  MC-14).
 - **MC-02 · TOTAL quiere decir todo lo que está POR CONCILIAR en la mesa.**
   Vale aunque en la glosa inicial ya se hubiera aceptado una parte: glosa
   $15.700, ya aceptado $600, se aceptan los $15.100 → TOTAL. Escogió «TOTAL
@@ -1698,23 +1760,28 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       saca de «sin decidir»;
     - con un ratificado parcial (un acta empezada), la casilla sigue
       abierta con el concepto, sin la frase de solo refacturar.
-- **MC-14 · La frase nombra a la entidad: EPS o ASEGURADORA, también al
-  aceptar.** Sus palabras: «al momento de que le de refacturar, tambien hay
+- **MC-14 · Al levantar, la frase nombra a la entidad (EPS o ASEGURADORA);
+  al aceptar, siempre «ESE HUS ACEPTA».** Sus palabras: «al momento de que le de refacturar, tambien hay
   de desprecesiar cuando son aseguradoras y eps para tener esas dos
   respuestas una, EN CONCILIACION EPS ACEPTA GLOSA O LEVANTA GLOSA Y LA OTRA
   QUE DIGA EN CONCILIACION ASEGURADORA ACPETA O LEVANTA GLOSA». A la pregunta de qué cambia, escogió «También el
-  "acepta"», sabiendo que cambia MC-01. Salen así:
-  - «EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR
-    CONCEPTO DE, X.»
-  - «EN CONCILIACION ASEGURADORA ACEPTA GLOSA…»
-  - «EN CONCILIACION ASEGURADORA LEVANTA GLOSA»
-  - «… ASEGURADORA LEVANTA LA DIFERENCIA POR EL VALOR DE $X.»
+  "acepta"», sabiendo que cambia MC-01. **Ese mismo día lo corrigió**, sobre
+  una pantalla de la mesa que decía «EN CONCILIACION ASEGURADORA ACEPTA GLOSA
+  TOTAL…»: «tengo aca un problema y es que me habia equivocado y es EN
+  CONCILIACION ESE HUS ACEPTA GLOSA....», y enseguida «DEBE SER FIJO».
+  Salen así:
+  - «EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR
+    CONCEPTO DE, X.», con EPS y con aseguradora (MC-01, fijo).
+  - «EN CONCILIACION ASEGURADORA LEVANTA GLOSA» (o «EPS LEVANTA GLOSA»).
+  - «… ASEGURADORA LEVANTA LA DIFERENCIA POR EL VALOR DE $X.» (o «EPS…»).
 
-  → *Sin preguntar:* así. *(19-10-2026)*
-  - **Lo propuso Claude** (falta que lo confirme): la opción que escogió
-    traía «EPS ACEPTA GLOSA…» y «ASEGURADORA ACEPTA GLOSA…»; los demás
-    ejemplos («… ASEGURADORA LEVANTA LA DIFERENCIA…») y que la frase del
-    ratificado (MC-07) no nombre a nadie los puso Claude.
+  → *Sin preguntar:* así. *(19-10-2026 · la corrección, chat de ese día;
+  `app/services/mesa_conciliacion.py`, `texto_de_la_conciliacion`)*
+  - **Lo propuso Claude** (falta que lo confirme): que lo de levantar siga
+    nombrando a la entidad. La corrección habla solo del «acepta», y lo de
+    levantar sale de la frase que él pidió («… O LEVANTA GLOSA»). Los
+    ejemplos con «… ASEGURADORA LEVANTA LA DIFERENCIA…» y que la frase del
+    ratificado (MC-07) no nombre a nadie también los puso Claude.
 - **MC-15 · EPS o aseguradora: una casilla en «Datos del acta».** Escogió
   «Casilla en Datos del acta (Recomendado)»: el motor marca ASEGURADORA
   cuando la razón social dice SEGUROS o ASEGURADORA, y el gestor la puede
@@ -1746,6 +1813,20 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     relaciona factura y consecutivo. *(19-10-2026 · listados de ese día)*
   - **Lo propuso Claude** (falta que lo confirme): buscar desde 2025 hasta el
     año en curso con las dos formas, para que 2027 entre solo.
+
+- **MC-17 · Una mesa cerrada se queda con la frase con que se cerró.** Se le
+  dijo que las mesas cerradas el 19-10 con «ASEGURADORA ACEPTA» o «EPS
+  ACEPTA» se quedan con esa frase, y se le preguntó si había cerrado alguna o
+  si se ponía el botón «Reabrir» en la pantalla de la mesa. Contestó:
+  «dejarlas asi ya las proximas que salgan bien». → *Sin preguntar:* las
+  mesas ya cerradas no se tocan y no se pone botón «Reabrir»; las que se
+  cierren de aquí en adelante salen con «ESE HUS ACEPTA» (MC-14). Así quedó
+  resuelta la pregunta P-72. *(19-10-2026 · chat de ese día;
+  `app/services/mesa_conciliacion.py`, `texto_del_acta` y `cerrar`)*
+  - **Lo propuso Claude** (falta que lo confirme): que una mesa cerrada
+    tampoco cambie si la regla de la frase cambia otra vez, y que en una mesa
+    cerrada no se pueda cambiar el tipo de entidad (EPS o aseguradora). Así lo
+    hace hoy el motor.
 
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 
@@ -1937,9 +2018,24 @@ pregunta eso.
 
 ### Ya no se hace (cambiado después)
 
-- «EN CONCILIACION ESE HUS ACEPTA GLOSA…» (MC-01, 13-10): desde el 19-10 vale
-  MC-14, con «EPS ACEPTA» o «ASEGURADORA ACEPTA». Las actas de antes se
-  siguen leyendo.
+- AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
+  no se cargaba y se listaba como NO CUADRA. Desde la tarde del mismo día vale
+  OT-06: se completa hasta el total de AXA.
+- AXA, 19-10-2026 (tarde, primer archivo por el total): lo completado llevaba el
+  código del grupo en cualquier servicio (TA0701 en materiales y en la placa) y
+  el paso 3 podía caer en un procedimiento. Desde la noche del mismo día, cada
+  clase con su código y nunca en un procedimiento (OT-06).
+- AXA, 19-10-2026: los procedimientos con el código del DGH (831207A, 879910…).
+  El cargue los rechazó todos; desde ese día van con el SOAT que nombra AXA
+  (P-80).
+- AXA, 19-10-2026 (segundo archivo): cada honorario por grupo quirúrgico con su
+  propio SOAT (39118, 39105…). El segundo cargue los rechazó; desde ese día van
+  con el código del procedimiento de su cirugía (P-80).
+- «EN CONCILIACION EPS ACEPTA GLOSA…» y «EN CONCILIACION ASEGURADORA ACEPTA
+  GLOSA…» (MC-14, 19-10, en la mañana): lo corrigió Yesid el mismo día
+  («me habia equivocado y es EN CONCILIACION ESE HUS ACEPTA GLOSA....»,
+  «DEBE SER FIJO»). Vale MC-01 con MC-14 corregida. Las frases que salieron
+  así se siguen leyendo, y al abrir la mesa salen con «ESE HUS ACEPTA».
 - «Para FF.MM./Dispensario: el anclaje de urgencias es el Art. 168» (system
   prompt, PR #711, 11-09): desde el 14-10 vale MG-09.
 - Las versiones viejas del código del ADRES: el código interno de DGH (21-08),
@@ -1962,7 +2058,7 @@ pregunta eso.
 
 - `CLAUDE.md`:
   - la regla 3 se quedó corta para el ADRES (AD-01);
-  - la nota «Ojo con la regla 3» no nombra a NORSALUD ni a FAMILIAR (DGH-06);
+  - la nota «Ojo con la regla 3» no nombra a NORSALUD, FAMILIAR ni AXA (DGH-06);
   - el mandamiento 1 y el ítem 10 del mapa (`BITACORA.md:6368`) dicen que los
     bots no van al repositorio (P-02).
 - `docs/CONTEXTO_COOSALUD.md`: está escrito de «vos» (G-16). (El usuario del
@@ -1972,7 +2068,7 @@ pregunta eso.
   - líneas 182 y 219: lotes de 499 (CO-27);
   - líneas 60 y 220: «actualizar BITACORA.md» (G-33).
 - `docs/OBJECIONES_DGH_WEB.md:60` y `:76-78`: la celda vacía (DGH-06). Además
-  lista 10 entidades, y hoy son 13.
+  lista 10 entidades, y hoy son 14.
 - `tools/README_respuesta_tramites_dgh_adres.md:65-70`: el sobrante (AD-08).
 - `docs/GLOSAS_ADRES_WEB.md:112-113`: dice que solo un SUPER ADMIN reasigna la
   4506 (AD-13).
@@ -2130,6 +2226,15 @@ aquí y pasa a su frente.
   consolidado y `--glosas-y-devoluciones`. *(13-10-2026 · «SE SUBIO AL SISTEMA
   UNA RESPUESTA QUE NO DEBIO SUBIRSE EN VCO» · decide Yesid)*
 
+  El 19-10 apareció en la BD de Cartera la radicación del hospital de las 11
+  del LOTE 03 (CO-04). Todas pasan de 20 días hábiles: van de 329 a 354.
+  - En DGH, el MASIVO del 19-10 va todo con RE9502.
+  - En VCO, 3 van con RE9502: la HUS366393, la HUS366738 y la HUS366960.
+  - Las otras 8 quedaron con RE9901 en VCO, y eso sigue pendiente.
+
+  La duodécima, HUS356346, no entra: está anulada (P-74).
+  *(`bitacora/2026-10-19_1515_masivo-lote-03-…`)*
+
 ### OBJECIONES para DGH
 
 - **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
@@ -2144,6 +2249,11 @@ aquí y pasa a su frente.
       881302 con saldo de $313.191.
   - **9 «SALDO CERO»** ($35.191.657 glosados en VCO): las 8 del grupo 2 del
     CRUCE y la HUS356346.
+    - La HUS0000356346 ($26.320.822) está **anulada**. Lo dice su archivo en
+      Z: (carpeta `FACTURAS NC` de la devolución 849 del 16-06-2025):
+      «Anulación de Factura Nº:HUS0000356346 · NOTA Credito N° 171248». Aun
+      así se volvió a radicar en VCO el 12-09-2026 (RAD-609889), y COOSALUD la
+      glosó (19-10-2026, de los archivos de VCO).
 
   Falta decidir a quién se le pide que revise en DGH las 9 sin servicios, y
   qué se hace con la glosa de VCO de las 9 con saldo cero.
@@ -2151,6 +2261,90 @@ aquí y pasa a su frente.
   *Mientras tanto:* no van en ningún OBJECIONES. El consolidado las deja en
   la hoja `A_MANO_EN_DGH` y en `NO_INCLUIDOS`. *(19-10-2026 · «ESTAN ASI EN
   DGH, Y LAS OTRAS QUE HACEN FALTA?» · decide Yesid)*
+
+- **P-81 · SALUD TOTAL manda el código de glosa de 4 caracteres: ¿se completa
+  con «01»?** En el lote del 13-10 vino TA02, SO34, CO07. El archivo que subió
+  Yesid los llevaba completados (TA0201, SO3401, CO0701) y DGH los aceptó. El
+  bot de SALUD TOTAL los pasa tal cual, así que desde el botón salen de 4.
+  *Mientras tanto:* no se cambia el bot; revisar esa columna antes de subir. Es
+  lo mismo que P-22 en SAVIA, que completa con «01». *(19-10-2026 ·
+  `bitacora/2026-10-19_1410_salud-total-…` · decide Yesid)*
+
+- **P-80 · AXA: qué código va en SLNSERPRO.** El primer cargue (19-10,
+  `errorres_axa.xlsx`: 54 errores en 172 renglones, ninguno de valor) lo
+  contestó:
+  - **Procedimientos:** DGH rechazó con «la cuenta por cobrar no tiene
+    asociado el servicio» los 19 renglones que llevaban el código del DGH
+    (831207A, 042313, 383802A, 879910, 890426…). La cuenta de AXA los tiene por
+    el SOAT, como la del ADRES (AD-01).
+  - **Medicamentos, materiales y OPF:** el código del DGH pasó (FMO00974,
+    19924285-25, FMQ…), salvo 35 renglones cuyo código está en el export pero
+    DGH dice que no está en la cuenta (11) o que no se puede escoger (24).
+
+  El segundo cargue (19-10, `errores_axaa.xlsx`: 8 errores en 133 renglones)
+  aceptó el SOAT en los procedimientos (14330, 13881, 5160, 21722, 19509,
+  21106, 21108, 19261, 39140, 39145) y rechazó, otra vez con «no tiene
+  asociado el servicio», los 8 honorarios por grupo quirúrgico (39118, 39105,
+  39106, 39119, 39304, 39215, 39124, 39111; en el manual, «Grupo 07»,
+  «Grupo 13»…). En la cuenta, cada cirugía es UN servicio, el del código del
+  procedimiento, y esas tarifas son partes de él. En el ADRES, también SOAT,
+  pasaba lo mismo: DGH nunca aceptó un código por grupo y la cirugía se objeta
+  con el código del procedimiento (`BITACORA.md:7184-7188`;
+  `tools/respuesta_tramites_dgh_adres.py:551-553`).
+
+  *Mientras tanto (lo propuso Claude, y así salieron los archivos corregidos
+  del 19-10):*
+  - en los procedimientos, el código SOAT que nombra AXA, con lo que AXA dice
+    que se cobró como tope;
+  - en un honorario o una sala por grupo quirúrgico, el código del
+    procedimiento de su cirugía: el renglón de AXA con el mismo texto (los
+    pedazos de la capsulorrafia van con el 14330, por $380.400 entre los tres,
+    que es lo que vale la cirugía en el DGH);
+  - en lo demás, el del DGH.
+
+  Con `--errores` el bot no vuelve a usar los códigos que DGH no deja, y esa
+  plata se completa en otros suministros con cupo (OT-06). Falta que Yesid lo
+  confirme. El tercer cargue (19-10, `errores_axa_1.xlsx`, errores al grabar)
+  ya no rechazó ningún código, y ninguno de sus 54 topes es de un
+  procedimiento: el 5160 recibió un renglón de $1.513.500, más que el honorario
+  del cirujano ($980.500), así que la cuenta sí tiene la cirugía entera en el
+  código del procedimiento. *(19-10-2026 · `errorres_axa.xlsx`,
+  `errores_axaa.xlsx` y `errores_axa_1.xlsx` · decide Yesid)*
+- **P-82 · AXA: el valor de cada servicio para AXA (VR ENT).** El tercer cargue
+  devolvió 54 «El VALOR OBJECION no puede ser mayor al valor del servicio (X)»,
+  todos en medicamentos y materiales. DGH mide cada renglón contra lo que AXA
+  paga por ESE servicio, línea por línea, y no contra lo facturado. El export de
+  servicios facturados sólo trae lo facturado: suma $42.741.986 y la factura
+  vale $36.749.788 para AXA. 24 de los topes son $0, de servicios que no se le
+  cobran a AXA. El archivo de errores al grabar dice el tope, pero no el
+  renglón. Yesid mandó la factura de la entidad en DGH exportada a Excel
+  (`HUS0000554411.xlsx`, con CANT, VR UNIT, VR PAC y VR ENT). Con ella se vio
+  que:
+  - los 24 de $0 son medicamentos y materiales que no están en la factura de
+    AXA;
+  - DGH junta los renglones del mismo servicio con el mismo código de glosa y
+    compara la suma con un tope: la PIPERACILINA vale $231.000 para AXA y el
+    tope que dijo fue $77.000, el valor de una línea;
+  - con eso, los 54 mensajes se reparten entre los servicios de una sola
+    manera.
+
+  *Lo propuso Claude, sin comprobar:* que el tope es UNA línea de la cuenta.
+  Los mensajes también encajan con otra regla: que DGH mida contra todo el VR
+  ENT del código y el mensaje sólo muestre una línea. Con esa otra regla, los
+  $690.312 sí cabrían.
+
+  *Mientras tanto (lo propuso Claude):* el bot lee la factura
+  (`--factura-dgh`) y los errores al grabar con el archivo que se subió
+  (`--errores-al-grabar`). Ningún servicio recibe más que el tope que dijo
+  DGH. Uno de varias unidades sin tope dicho recibe a lo más la línea más
+  chica que alcanza lo que DGH ya le aceptó (el TORNILLO pasó con $2.626.400:
+  va hasta 3 unidades, $2.830.800). El cuarto archivo carga
+  $22.905.576: NO CUADRA por $690.312, porque con los topes seguros no queda
+  cupo en los suministros de AXA. Para cuadrar sin arriesgar falta el Id RIPS
+  de cada línea (P-34), que sale del export de la pantalla de glosas de DGH.
+  Decide Yesid: subirlo así, o poner los $690.312 en el TORNILLO (que DGH
+  rechaza si lo tiene en dos líneas). *(19-10-2026 · `errores_axa_1.xlsx` y
+  `HUS0000554411.xlsx` · decide Yesid)*
 
 - **P-14 · Largo máximo de CRDOBSERV.** No se sabe cuánto texto acepta DGH en
   esa columna. FAMILIAR dejó 887 caracteres, y el LOTE 02 de COOSALUD del 09-10
@@ -2606,13 +2800,6 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   modelo. La mesa avisa al cerrar cuántos quedan sin decidir, y la hoja
   REVISION los cuenta aparte. *(06-10-2026 ·
   `bitacora/2026-10-06_1318_datos-del-acta-…:30-40` · decide Yesid)*
-- **P-72 · El acta ya cerrada: ¿la frase con que se firmó o la de hoy?** La
-  frase cambió el 19-10-2026 (MC-14: «EPS/ASEGURADORA ACEPTA» en vez de «ESE
-  HUS ACEPTA»). Una mesa cerrada antes, al volver a descargarla, saldría
-  distinta al acta firmada. *Mientras tanto:* una mesa cerrada sale con la
-  frase guardada al cerrarla, y en una mesa cerrada no se cambia el tipo de
-  entidad (lo propuso Claude). *(19-10-2026 · revisión en contra · decide
-  Yesid)*
 - **P-73 · Qué cuenta como aseguradora en la casilla (MC-15).** La sugerencia
   solo mira SEGUROS o ASEGURADORA en la razón social. Quedan como EPS: las
   ARL escritas sin esa palabra (ARL SURA, ARL COLMENA, ARL POSITIVA,

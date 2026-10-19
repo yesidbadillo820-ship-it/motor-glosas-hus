@@ -167,9 +167,12 @@ def _dinero(valor: Any) -> float:
 # y eps para tener esas dos respuestas una, EN CONCILIACION EPS ACEPTA GLOSA
 # O LEVANTA GLOSA Y LA OTRA QUE DIGA EN CONCILIACION ASEGURADORA ACPETA O
 # LEVANTA GLOSA». Lo que escogió ese día (MC-13 a MC-15):
-#   · lo de aceptar también nombra a la entidad: «EN CONCILIACION EPS ACEPTA
-#     GLOSA…» o «EN CONCILIACION ASEGURADORA ACEPTA GLOSA…», en vez de «ESE
-#     HUS ACEPTA» (cambia MC-01). Lo de levantar, igual;
+#   · lo de levantar nombra a la entidad: «EN CONCILIACION EPS LEVANTA
+#     GLOSA» o «EN CONCILIACION ASEGURADORA LEVANTA GLOSA», y en la frase
+#     mixta «… ASEGURADORA LEVANTA LA DIFERENCIA…». Lo de aceptar también la
+#     nombró ese día, pero Yesid lo corrigió el mismo 19-10: «me había
+#     equivocado y es EN CONCILIACION ESE HUS ACEPTA GLOSA…», «DEBE SER
+#     FIJO». Quien acepta es el hospital: siempre «ESE HUS ACEPTA» (MC-01);
 #   · la entidad que no es ni EPS ni aseguradora (ADRES, Dispensario,
 #     Policía, FOMAG…) sigue con «EPS», como antes;
 #   · «Refacturar» se agrega a la frase: «… SE REFACTURA POR EL VALOR DE
@@ -177,9 +180,9 @@ def _dinero(valor: Any) -> float:
 #     VALOR DE $X»;
 #   · si es EPS o aseguradora lo dice una casilla de «Datos del acta», que
 #     el motor llena según la razón social y el gestor puede cambiar.
-# Las frases de antes («ESE HUS ACEPTA», actas subidas en Excel) se siguen
-# reconociendo: de ellas se saca el concepto y la frase sale con la palabra
-# de hoy.
+# Las frases que salieron entre el 19-10 y la corrección («EPS ACEPTA»,
+# «ASEGURADORA ACEPTA»), y las de actas subidas en Excel, se siguen
+# reconociendo: de ellas se saca el concepto y la frase sale como hoy.
 
 _TOL = 0.009
 ENTIDAD_EPS = "EPS"
@@ -353,7 +356,8 @@ def texto_de_la_conciliacion(
             return libre
         alcance = "TOTAL" if acepta >= (por_conciliar or 0.0) - _TOL else "PARCIAL"
         frase = (
-            f"EN CONCILIACION {quien} ACEPTA GLOSA {alcance} POR EL VALOR DE "
+            # Siempre el hospital: «DEBE SER FIJO» (Yesid, 19-10-2026).
+            f"EN CONCILIACION ESE HUS ACEPTA GLOSA {alcance} POR EL VALOR DE "
             + pesos_del_texto(acepta)
         )
         if concepto:
@@ -482,8 +486,9 @@ def texto_del_acta(linea: Any, quien: str = ENTIDAD_EPS, cerrada: bool = False) 
     """
     refacturar = getattr(linea, "valor_refacturar", 0.0) or 0.0
     # Una mesa cerrada es un acta que ya se firmó: sale con la frase guardada
-    # al cerrarla, no con la regla de hoy (P-72, lo decide Yesid; mientras
-    # tanto, así). Al cerrar, `cerrar` guarda la frase que se veía.
+    # al cerrarla, no con la regla de hoy. Yesid, 19-10-2026, de las cerradas
+    # con «ASEGURADORA ACEPTA»: «dejarlas asi ya las proximas que salgan
+    # bien» (MC-17). Al cerrar, `cerrar` guarda la frase que se veía.
     if cerrada and (linea.texto_conciliacion or "").strip():
         return linea.texto_conciliacion[:2000]
     # Solo «Refacturar» también lleva frase (MC-13), sin ser una decisión.

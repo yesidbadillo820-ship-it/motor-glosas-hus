@@ -3945,7 +3945,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem">
             <div>
               <label for="obj-file-entidad" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">1. Glosas de la entidad</label>
-              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El Excel que mandó la entidad (FAMISANAR, Dispensario, SAVIA, SALUD TOTAL, SANITAS, MUTUAL SER, CAPITAL SALUD, CAJACOPI, UT NORSALUD, FAMILIAR, ADRES o el acta del portal VCO). Se reconoce solo. De EMSSANAR son los PDF: se pueden marcar varios. Del ADRES se puede agregar el homologador CUPS↔SOAT.</div>
+              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El Excel que mandó la entidad (FAMISANAR, Dispensario, SAVIA, SALUD TOTAL, SANITAS, MUTUAL SER, CAPITAL SALUD, CAJACOPI, UT NORSALUD, FAMILIAR, AXA COLPATRIA (SOAT), ADRES o el acta del portal VCO). Se reconoce solo. De EMSSANAR son los PDF: se pueden marcar varios. Del ADRES se puede agregar el homologador CUPS↔SOAT.</div>
               <input type="file" id="obj-file-entidad" accept=".xlsx,.xlsm,.pdf" multiple onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
               <div id="obj-cuantos" style="font-size:.72rem;color:var(--text3);margin-top:.3rem"></div>
             </div>
@@ -5229,7 +5229,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                   <b>Levanta EPS</b> = lo que la EPS retira de la glosa (se paga).
                   El <b>Ratificado</b> se calcula solo, como en el modelo del acta: es lo que no se acepta ni se levanta.
                   Se escribe como en Colombia: <code>25.100</code>. Los botones «Acepta todo», «Levanta todo» y «Ratifica todo» ponen todo lo por conciliar en esa casilla.</li>
-                <li>Un renglón está <b>sin decidir</b> hasta que se escriba algo en él. En <b>Texto de la conciliación</b> escriba <b>solo el concepto</b> (ej: <code>MAYOR MVC SEGUN CONTRATO</code>): el motor arma la frase en mayúsculas con el valor que acepta el hospital —«EN CONCILIACION EPS ACEPTA GLOSA PARCIAL (o TOTAL) POR EL VALOR DE $2.000 POR CONCEPTO DE, …»—, y si la entidad levanta el resto agrega «EPS LEVANTA LA DIFERENCIA POR EL VALOR DE …». Si el hospital no acepta nada y la entidad levanta, la frase es fija: «EN CONCILIACION EPS LEVANTA GLOSA»; si queda todo ratificado, también: «EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES». Con una aseguradora la frase dice <b>ASEGURADORA</b> en vez de EPS: se escoge en «Datos del acta» → Tipo de entidad (el motor lo sugiere por la razón social). <b>Refacturar</b> es lo que se vuelve a facturar: al escribirlo, la frase termina en «SE REFACTURA POR EL VALOR DE $…», y si solo hay refacturar dice «EN CONCILIACION SE REFACTURA POR EL VALOR DE $…». Si el hospital acepta, la frase va también a la observación de la nota crédito del acta.</li>
+                <li>Un renglón está <b>sin decidir</b> hasta que se escriba algo en él. En <b>Texto de la conciliación</b> escriba <b>solo el concepto</b> (ej: <code>MAYOR MVC SEGUN CONTRATO</code>): el motor arma la frase en mayúsculas con el valor que acepta el hospital —«EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL (o TOTAL) POR EL VALOR DE $2.000 POR CONCEPTO DE, …»—, y si la entidad levanta el resto agrega «EPS LEVANTA LA DIFERENCIA POR EL VALOR DE …». Si el hospital no acepta nada y la entidad levanta, la frase es fija: «EN CONCILIACION EPS LEVANTA GLOSA»; si queda todo ratificado, también: «EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES». Quien acepta es siempre el hospital (<b>ESE HUS</b>); quien levanta es la entidad: con una aseguradora dice <b>ASEGURADORA LEVANTA</b> en vez de EPS, y se escoge en «Datos del acta» → Tipo de entidad (el motor lo sugiere por la razón social). <b>Refacturar</b> es lo que se vuelve a facturar: al escribirlo, la frase termina en «SE REFACTURA POR EL VALOR DE $…», y si solo hay refacturar dice «EN CONCILIACION SE REFACTURA POR EL VALOR DE $…». Si el hospital acepta, la frase va también a la observación de la nota crédito del acta.</li>
                 <li><b>Aceptado glosa inicial</b> y <b>Nota crédito</b> (en ámbar) son lo que ya se aceptó antes: al responder la glosa inicial o en un acta anterior. No se vuelve a aceptar. Con «Mostrar → Solo los que ya tienen algo aceptado o nota crédito» se ven todos juntos.</li>
                 <li>Si la mesa trae varias facturas, use el <b>filtro</b> de arriba de la tabla para trabajar una por una, o ver solo lo que falta decidir.</li>
                 <li>Antes de descargar, escriba <b>quién firma el acta</b> (abajo de la tabla). Al terminar: <b>Descargar acta completa</b> (el Excel del acta), <b>Descargar acta en PDF</b> (para firmar, como el acta N° 868) o <b>Descargar Excel optimizado</b> (con el resultado de cada renglón y la hoja de revisión).</li>
@@ -31642,10 +31642,11 @@ async function mesaGuardarDatosActa(){
       if(k in d) MESA[k] = d[k];
     });
     if(d.frases_cambian){
-      // «EN CONCILIACION EPS…» pasó a «… ASEGURADORA…» o al revés (MC-14).
+      // «EPS LEVANTA…» pasó a «ASEGURADORA LEVANTA…» o al revés (MC-14). Lo
+      // de aceptar no cambia: siempre «ESE HUS ACEPTA» (19-10-2026).
       mesaListar();
       await mesaCargar(MESA.id);
-      mesaEstado('Datos del acta guardados. Las frases del acta ahora dicen ' + escHtml(d.tipo_entidad_efectivo || 'EPS') + '.','auto-ok');
+      mesaEstado('Datos del acta guardados. Donde la entidad levanta, la frase ahora dice ' + escHtml(d.tipo_entidad_efectivo || 'EPS') + ' LEVANTA.','auto-ok');
       return;
     }
     mesaPintarDatosActa();

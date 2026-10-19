@@ -416,6 +416,23 @@ def _familiar() -> bytes:
     )  # fmt: skip
 
 
+def _axa() -> bytes:
+    """Glosa de AXA COLPATRIA (lote del 19-10): código SOAT, lo cobrado y lo
+    liquidado, la causal en palabras y sin código de glosa."""
+    return _excel(
+        "GLOSA",
+        ["No. factura", "Valor factura", "Código proce. (SOAT)", "Descripción (PDF)",
+         "Observaciones de AXA (texto literal del PDF)", "Cobrado", "Liquidado (reconocido AXA)",
+         "Tipo de objeción (clasificación de trabajo)", "VALOR GLOSA"],
+        [
+            ["HUS0000548556", 90000, 777100, "CATETER INTRAVENOSO 20", "SOBRECOSTO MERCADO",
+             5800, 1800, "Sobrecosto mercado – OPF / material de osteosíntesis", 4000],
+            ["HUS0000548556", 90000, 19412, "GLUCOMETRIA", "NO ES PERTINENTE LA GLUCOMETRIA",
+             4700, 0, "Pertinencia – laboratorios", 4700],
+        ],
+    )  # fmt: skip
+
+
 # ─── De quién es el archivo ─────────────────────────────────────────────────
 
 
@@ -475,6 +492,28 @@ class TestDetectarEntidad:
             (_mutual, "mutual"),
             (_mutual_corto, "mutual"),
             (_capital, "capital"),
+        ]:
+            assert svc.detectar_entidad(armar()).id == esperado
+
+    def test_axa(self):
+        assert svc.detectar_entidad(_axa()).id == "axa"
+
+    def test_axa_no_le_roba_el_archivo_a_nadie(self):
+        """AXA comparte VALOR GLOSA con NORSALUD y CAPITAL: cada archivo se
+        tiene que seguir yendo a su entidad."""
+        for armar, esperado in [
+            (_famisanar, "famisanar"),
+            (_dispensario, "dispensario"),
+            (_savia, "savia"),
+            (_saludtotal, "saludtotal"),
+            (_saludtotal_septiembre, "saludtotal"),
+            (_sanitas, "sanitas"),
+            (_vco, "vco"),
+            (_adres, "adres"),
+            (_mutual, "mutual"),
+            (_mutual_corto, "mutual"),
+            (_capital, "capital"),
+            (_familiar, "familiar"),
         ]:
             assert svc.detectar_entidad(armar()).id == esperado
 
@@ -545,6 +584,25 @@ class TestProcesar:
         assert any("38 %" in a for a in r.avisos), "la pantalla dice cómo glosó FAMILIAR"
         filas = list(openpyxl.load_workbook(io.BytesIO(r.objeciones_xlsx)).active.values)
         assert [f[10] for f in filas[1:]] == ["FMQ0113", "903883H"]
+
+    def test_axa_de_punta_a_punta(self):
+        """El lote real del 19-10 no lo reconocía el botón. Ahora: el material
+        con el código del DGH y el laboratorio con su código SOAT (P-80: el
+        cargue del 19-10 rechazó el código del DGH en los procedimientos),
+        código de glosa por la causal aprobada y CROTIPOBJ MIXTA (TA con CL).
+        Las reglas pasan: el SOAT que nombra AXA no es un código inventado."""
+        r = svc.procesar(_axa(), _dgh(), fecha="2026-10-19")
+        assert r.entidad_id == "axa"
+        assert r.objeciones == 2 and r.valor_total == 4000 + 4700
+        assert r.reglas_ok
+        assert r.nombre_objeciones == "OBJECIONES_AXA_19102026.xlsx"
+        assert r.nombre_cruce == "CRUCE_AXA_19102026.xlsx"
+        assert any(a.endswith("cuadra.") for a in r.avisos)
+        filas = list(openpyxl.load_workbook(io.BytesIO(r.objeciones_xlsx)).active.values)
+        assert [(f[9], f[10], f[15]) for f in filas[1:]] == [
+            ("TA0601", "FMQ0113", 2),
+            ("CL0801", "19412", 2),
+        ]
 
     def test_famisanar_de_punta_a_punta(self):
         r = svc.procesar(_famisanar(), _dgh(), fecha="2026-09-04")
