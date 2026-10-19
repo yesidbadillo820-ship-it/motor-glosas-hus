@@ -351,7 +351,7 @@ Deja dos archivos: el de cargue (sólo lo que sube sin problemas) y
 | Textos de más de 1.500 caracteres | SIIFA los rechaza; se recortan y quedan marcados |
 | Respuestas sin texto | Un código sin sustento no defiende nada |
 | Código contra tipo | RE99xx es de glosa, RE95/96/97xx de devolución |
-| Fecha anterior a la formulación | SIIFA la rechaza |
+| Fecha anterior a la formulación, o formulación con fecha futura cuando la respuesta va sin fecha (el bot pone la del día) | SIIFA la rechaza. Pasó con 222 glosas de SANITAS en Socorro fechadas 09-11-2026: se cargan desde ese día |
 
 ### El informe final del cargue (`siifa_informe_del_cargue.py`)
 

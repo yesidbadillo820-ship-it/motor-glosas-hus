@@ -105,8 +105,14 @@ def es_devolucion(fila: dict) -> bool:
     return _v(fila, "tipo_seguimiento").upper().startswith("DEVOL")
 
 
-def revisar(filas: list[dict], ips, incluir_ya_respondidas: bool = False) -> tuple[list, list]:
-    """Separa lo que se puede cargar de lo que hay que mirar primero."""
+def revisar(
+    filas: list[dict], ips, incluir_ya_respondidas: bool = False, hoy: date | None = None
+) -> tuple[list, list]:
+    """Separa lo que se puede cargar de lo que hay que mirar primero.
+
+    `hoy` es el día del cargue: sin fecha de respuesta, el bot pone esa.
+    """
+    hoy = hoy or date.today()
     listas, aparte = [], []
     for f in filas:
         codigo = _v(f, "codigo_respuesta").upper()
@@ -126,6 +132,14 @@ def revisar(filas: list[dict], ips, incluir_ya_respondidas: bool = False) -> tup
         f_resp, f_form = _fecha(_v(f, "fecha_respuesta")), _fecha(_v(f, "fecha_formulacion"))
         if f_resp and f_form and f_resp < f_form:
             motivos.append(f"La respuesta ({f_resp}) es anterior a la glosa ({f_form})")
+        if not f_resp and f_form and f_form > hoy:
+            # Sin fecha, el bot pone la del día del cargue, que aquí es ANTERIOR
+            # a la formulación. Pasó con SANITAS en Socorro: 748 glosas con día
+            # y mes invertidos (09-10 y 09-11-2026). SIIFA las rechaza.
+            motivos.append(
+                f"Formulada con fecha futura ({f_form:%d-%m-%Y}): SIIFA rechaza una "
+                "respuesta anterior; se carga desde ese día"
+            )
 
         ya = _v(f, "tiene_respuesta").upper() == "SI"
         if ya and not incluir_ya_respondidas:
