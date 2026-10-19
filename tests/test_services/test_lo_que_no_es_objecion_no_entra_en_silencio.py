@@ -138,6 +138,16 @@ ENTIDADES: dict[str, dict] = {
                     "En la revisión preliminar de la factura"],
         "factura": "FACTURA", "valor": "VALOR_GLOSA", "codigo": "COD_GLOSA",
     },
+    "axa": {
+        "headers": ["No. factura", "Valor factura", "Código proce. (SOAT)", "Descripción (PDF)",
+                    "Observaciones de AXA (texto literal del PDF)", "Cobrado",
+                    "Liquidado (reconocido AXA)", "Tipo de objeción (clasificación de trabajo)",
+                    "VALOR GLOSA"],
+        "renglon": [FACTURA, 90000, 777100, "CATETER INTRAVENOSO 20", "SOBRECOSTO MERCADO", 5800,
+                    0, "Sobrecosto mercado – OPF / material de osteosíntesis", 5800],
+        "factura": "No. factura", "valor": "VALOR GLOSA",
+        "codigo": "Tipo de objeción (clasificación de trabajo)",
+    },
     "vco": {
         "headers": ["CROOBSERV", "NUMERO FACTURA", "VALOR GLOSA", "CODIGO GLOSA ESPECIFICA",
                     "OBSERVACION", "CODIGO SERVICIO", "DESCRIPCION SERVICIO", "CANTIDAD",
@@ -152,6 +162,7 @@ ENTIDADES: dict[str, dict] = {
 # vacía, y la regla 4 la frena).
 SALTAN_LA_FILA_SIN_FACTURA = {
     "cajacopi", "capital", "mutual", "norsalud", "sanitas", "dispensario", "vco", "familiar",
+    "axa",
 }  # fmt: skip
 
 

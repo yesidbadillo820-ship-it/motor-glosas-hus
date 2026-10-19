@@ -288,6 +288,38 @@ ENTIDADES: tuple[Entidad, ...] = (
         ),
     ),
     Entidad(
+        id="axa",
+        nombre="AXA COLPATRIA (SOAT)",
+        corto="AXA",
+        modulo="organizar_objeciones_axa",
+        # El código SOAT, lo cobrado y lo liquidado no los usa ninguna otra
+        # entidad: son los que separan este archivo del de NORSALUD o CAPITAL,
+        # que también traen VALOR GLOSA. Van también los nombres cortos que el
+        # bot ya lee («Código SOAT», «Liquidado»): sin ellos, un archivo con
+        # FACTURA y OBSERVACIONES se iba a SALUD TOTAL y salía en ceros.
+        senas=(
+            "NO. FACTURA",
+            "CODIGO PROCE. (SOAT)",
+            "CODIGO SOAT",
+            "COD. SOAT",
+            "OBSERVACIONES DE AXA (TEXTO LITERAL DEL PDF)",
+            "COBRADO",
+            "VALOR COBRADO",
+            "LIQUIDADO (RECONOCIDO AXA)",
+            "LIQUIDADO",
+            "VALOR LIQUIDADO",
+            "VALOR GLOSA",
+        ),
+        columnas=9,
+        ayuda=(
+            "Glosa de AXA COLPATRIA (SOAT), hoja GLOSA, y si viene, la hoja DETALLE ITEMS "
+            "con los medicamentos y materiales. AXA no manda el código de glosa (sale de "
+            "la clasificación por causal que aprobó Yesid el 19-10-2026) y cobra por "
+            "código SOAT: cada renglón se ubica por la homologación CUPS→SOAT, por los "
+            "pedazos de cada cirugía o por el nombre."
+        ),
+    ),
+    Entidad(
         id="capital",
         nombre="CAPITAL SALUD",
         corto="CAPITAL_SALUD",
@@ -325,7 +357,11 @@ def _encabezados(datos: bytes) -> list[str]:
                 "No pude abrir el archivo: ¿seguro que es un Excel (.xlsx)?"
             ) from exc
         try:
-            for ws in wb.worksheets:
+            # Una hoja que se llama GLOSA va primero: en el archivo de AXA la de
+            # los ítems (DETALLE ITEMS) puede quedar adelante, y con ésa el
+            # archivo no se reconocía.
+            hojas = sorted(wb.worksheets, key=lambda w: cruce.norm_header(w.title) != "GLOSA")
+            for ws in hojas:
                 fila = next(ws.iter_rows(values_only=True), None)
                 if fila and any(fila):
                     return [cruce.norm_header(c) for c in fila if c is not None]
@@ -753,6 +789,21 @@ def _filas_familiar(
     return bot.construir_filas(objeciones, fecha, servicios, trazas)
 
 
+def _filas_axa(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+) -> list[dict]:
+    omitidos: list[dict] = []
+    objeciones = bot.leer_axa(_uno(rutas), omitidos=omitidos)
+    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
+    # La pantalla dice cuánto de la glosa de AXA no cabe en el DGH (NO CUADRA)
+    # y de dónde salen los códigos de glosa, que AXA no manda.
+    filas = bot.construir_filas(objeciones, fecha, servicios, trazas, avisos)
+    # Los procedimientos van con el código SOAT que nombra AXA (P-80): para
+    # las reglas, ése tampoco es un código inventado.
+    servicios.update(bot.lineas_para_verificar(objeciones, servicios))
+    return filas
+
+
 _ARMADORES = {
     "famisanar": _filas_famisanar,
     "dispensario": _filas_dispensario,
@@ -767,6 +818,7 @@ _ARMADORES = {
     "cajacopi": _filas_cajacopi,
     "norsalud": _filas_norsalud,
     "familiar": _filas_familiar,
+    "axa": _filas_axa,
 }
 
 
@@ -898,6 +950,7 @@ def _escribir_objeciones(bot, entidad_id: str, filas: list[dict], salida: Path) 
         "cajacopi",
         "norsalud",
         "familiar",
+        "axa",
     ):
         bot.escribir_objeciones(filas, salida)
     elif entidad_id == "vco":

@@ -783,7 +783,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   un servicio de la misma factura, marcado en REVISAR: «no puede ir ninguna celda
   de SLNSERPRO vacía, por eso le envié los archivos necesarios para analizar la
   glosa y colocar el servicio». Ya lo cumplen los bots del ADRES (el de la base),
-  COOSALUD, NORSALUD y FAMILIAR. Todavía dejan la celda en blanco los de
+  COOSALUD, NORSALUD, FAMILIAR y AXA. Todavía dejan la celda en blanco los de
   FAMISANAR, MUTUAL, SALUD TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario,
   VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
@@ -859,6 +859,9 @@ fue precisando. Lo propio de cada entidad está en su frente.
     `--sacar-no-seleccionables` y quedan en la hoja `A_MANO_EN_DGH` del
     REVISAR, con lo que se digita. Cómo lo hace el bot *lo propuso Claude*. Ese mismo día Yesid las miró en DGH y aparecen
     «SIN SERVICIOS EN DGH»: tampoco se ven para digitarlas a mano (P-74).
+    En AXA (19-10) salió por servicio, no por factura: 24 renglones de una
+    factura cuyos demás servicios sí pasaron. Ahí el bot, con `--errores`, ya
+    no usa esos códigos y completa la plata en otros (P-80, lo propuso Claude).
 
   Se le piden, en un solo mensaje, el archivo de errores (VALIDACIONIMPORTACION)
   y el archivo que subió. Se ajusta el bot, no se corrige a mano, y los archivos
@@ -871,7 +874,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   correr (CO-25). → *Sin preguntar:* decir en una línea si el trámite queda para
   después. *(09-10-2026 · chat L3213)*
 - **DGH-16 · Pantalla «Objeciones DGH».** Está bien que no procese a ciegas un
-  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 13).
+  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 14).
   Si una entidad cambió los nombres de las columnas, se agregan los nuevos sin
   quitar los viejos. La entidad también se puede escoger a mano. → *Sin
   preguntar:* hacerlo con el lote real que trajo. *(08-09 a 08-10-2026 ·
@@ -1394,7 +1397,53 @@ fue precisando. Lo propio de cada entidad está en su frente.
   antes; y en el PC de cartera se corre con `--trabajadores 5`, porque con 7 se
   queda sin memoria. Estas reglas las escribió Claude. → *Sin preguntar:* hacerlo
   así. *(06-10-2026 · `bitacora/2026-10-06_1328_…:126-128` y `:150-162`)*
+- **OT-05 · AXA COLPATRIA (SOAT): el código de glosa sale de la causal.** AXA
+  no manda el código del Manual Único: escribe la causal en palabras. La
+  clasificación la propuso Claude y Yesid la aprobó el 19-10 («Usar la
+  propuesta»; la otra opción era darla él):
+  - cirugía no pertinente (neurolisis, reconstrucción vascular) → CL5801;
+  - TAC 3D, RX adicionales y laboratorios no pertinentes → CL0801;
+  - consulta de urgencias no pertinente (AXA la reliquida a 39141) → CL5301;
+  - capsulorrafia incluida en la cirugía principal → FA5802;
+  - interconsultas incluidas en los honorarios (Art. 75 Dec. 2423) → FA0202;
+  - sobrecosto de placa y tornillos (OPF) → TA0601;
+  - medicamentos: MVC → TA0701, no pertinente (paracetamol) → CL0701,
+    incluido en el procedimiento (bupivacaína) → FA0705;
+  - materiales: prótesis no pertinente → CL0601, MVC → TA0601, Art. 49
+    (derechos de sala) → FA0502.
 
+  Una causal que no está en la lista no recibe código: el bot lo avisa y se le
+  pregunta. → *Sin preguntar:* `tools/organizar_objeciones_axa.py` o el botón
+  «Objeciones DGH». *(19-10-2026 · chat, pregunta «AXA no trae código de
+  glosa…» → «Usar la propuesta»)*
+- **OT-06 · AXA: medicamentos y materiales, ítem por ítem, y el archivo por el
+  total de AXA.** AXA glosa los medicamentos (77705) y los materiales (77702) en
+  un solo renglón cada uno, y nombra los ítems en el texto. Cada ítem va a su
+  renglón del DGH: en MVC, lo facturado menos lo que AXA dice que reconoce por
+  unidad; si no es pertinente, está incluido o va en los derechos de sala, el
+  valor completo.
+
+  Lo que AXA glosa de más de lo que eso da **se completa con servicios de la
+  misma factura que tengan cupo**, para que el archivo dé el total de AXA:
+  1. lo que queda de los ítems que AXA nombra (con el código de su ítem);
+  2. los demás medicamentos o materiales de la factura;
+  3. lo que falte, en los demás suministros (medicamentos, materiales, OPF).
+
+  Cada servicio lleva el código aprobado de SU clase con la causal que más plata
+  lleva en el grupo: el resto de un MVC de medicamentos que cae en un material
+  va con TA0601, no con TA0701. No se completa en un procedimiento (no hay
+  código aprobado para eso, y su código del DGH no está en la cuenta de AXA,
+  P-80), ni donde AXA nombró el ítem y no dejó glosa, ni si la causal no es de
+  la lista de OT-05. Esto último lo propuso Claude el 19-10, después de la
+  segunda revisión.
+
+  Nunca se pasa el cupo de un servicio ni se infla un renglón. Va en BAJA, a
+  REVISAR. Si la factura no tiene cupo, lo que falta se dice como NO CUADRA. →
+  *Sin preguntar:* hacerlo así. *(19-10-2026 · chat. Primero escogió «Ítem por
+  ítem, según AXA», que dejaba por fuera lo de más como NO CUADRA. Ese mismo
+  día, al ver el archivo: «en mutual la glosa esta por 23.595.888 y el archivo
+  que usted me entrego da menos» —era AXA—. Cómo se completa lo propuso
+  Claude.)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -1818,6 +1867,19 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
 ### Ya no se hace (cambiado después)
 
+- AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
+  no se cargaba y se listaba como NO CUADRA. Desde la tarde del mismo día vale
+  OT-06: se completa hasta el total de AXA.
+- AXA, 19-10-2026 (tarde, primer archivo por el total): lo completado llevaba el
+  código del grupo en cualquier servicio (TA0701 en materiales y en la placa) y
+  el paso 3 podía caer en un procedimiento. Desde la noche del mismo día, cada
+  clase con su código y nunca en un procedimiento (OT-06).
+- AXA, 19-10-2026: los procedimientos con el código del DGH (831207A, 879910…).
+  El cargue los rechazó todos; desde ese día van con el SOAT que nombra AXA
+  (P-80).
+- AXA, 19-10-2026 (segundo archivo): cada honorario por grupo quirúrgico con su
+  propio SOAT (39118, 39105…). El segundo cargue los rechazó; desde ese día van
+  con el código del procedimiento de su cirugía (P-80).
 - «EN CONCILIACION ESE HUS ACEPTA GLOSA…» (MC-01, 13-10): desde el 19-10 vale
   MC-14, con «EPS ACEPTA» o «ASEGURADORA ACEPTA». Las actas de antes se
   siguen leyendo.
@@ -1843,7 +1905,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
 - `CLAUDE.md`:
   - la regla 3 se quedó corta para el ADRES (AD-01);
-  - la nota «Ojo con la regla 3» no nombra a NORSALUD ni a FAMILIAR (DGH-06);
+  - la nota «Ojo con la regla 3» no nombra a NORSALUD, FAMILIAR ni AXA (DGH-06);
   - el mandamiento 1 y el ítem 10 del mapa (`BITACORA.md:6368`) dicen que los
     bots no van al repositorio (P-02).
 - `docs/CONTEXTO_COOSALUD.md`: está escrito de «vos» (G-16). (El usuario del
@@ -1853,7 +1915,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - líneas 182 y 219: lotes de 499 (CO-27);
   - líneas 60 y 220: «actualizar BITACORA.md» (G-33).
 - `docs/OBJECIONES_DGH_WEB.md:60` y `:76-78`: la celda vacía (DGH-06). Además
-  lista 10 entidades, y hoy son 13.
+  lista 10 entidades, y hoy son 14.
 - `tools/README_respuesta_tramites_dgh_adres.md:65-70`: el sobrante (AD-08).
 - `docs/GLOSAS_ADRES_WEB.md:112-113`: dice que solo un SUPER ADMIN reasigna la
   4506 (AD-13).
@@ -2032,6 +2094,53 @@ aquí y pasa a su frente.
   *Mientras tanto:* no van en ningún OBJECIONES. El consolidado las deja en
   la hoja `A_MANO_EN_DGH` y en `NO_INCLUIDOS`. *(19-10-2026 · «ESTAN ASI EN
   DGH, Y LAS OTRAS QUE HACEN FALTA?» · decide Yesid)*
+
+- **P-81 · SALUD TOTAL manda el código de glosa de 4 caracteres: ¿se completa
+  con «01»?** En el lote del 13-10 vino TA02, SO34, CO07. El archivo que subió
+  Yesid los llevaba completados (TA0201, SO3401, CO0701) y DGH los aceptó. El
+  bot de SALUD TOTAL los pasa tal cual, así que desde el botón salen de 4.
+  *Mientras tanto:* no se cambia el bot; revisar esa columna antes de subir. Es
+  lo mismo que P-22 en SAVIA, que completa con «01». *(19-10-2026 ·
+  `bitacora/2026-10-19_1410_salud-total-…` · decide Yesid)*
+
+- **P-80 · AXA: qué código va en SLNSERPRO.** El primer cargue (19-10,
+  `errorres_axa.xlsx`: 54 errores en 172 renglones, ninguno de valor) lo
+  contestó:
+  - **Procedimientos:** DGH rechazó con «la cuenta por cobrar no tiene
+    asociado el servicio» los 19 renglones que llevaban el código del DGH
+    (831207A, 042313, 383802A, 879910, 890426…). La cuenta de AXA los tiene por
+    el SOAT, como la del ADRES (AD-01).
+  - **Medicamentos, materiales y OPF:** el código del DGH pasó (FMO00974,
+    19924285-25, FMQ…), salvo 35 renglones cuyo código está en el export pero
+    DGH dice que no está en la cuenta (11) o que no se puede escoger (24).
+
+  El segundo cargue (19-10, `errores_axaa.xlsx`: 8 errores en 133 renglones)
+  aceptó el SOAT en los procedimientos (14330, 13881, 5160, 21722, 19509,
+  21106, 21108, 19261, 39140, 39145) y rechazó, otra vez con «no tiene
+  asociado el servicio», los 8 honorarios por grupo quirúrgico (39118, 39105,
+  39106, 39119, 39304, 39215, 39124, 39111; en el manual, «Grupo 07»,
+  «Grupo 13»…). En la cuenta, cada cirugía es UN servicio, el del código del
+  procedimiento, y esas tarifas son partes de él. En el ADRES, también SOAT,
+  pasaba lo mismo: DGH nunca aceptó un código por grupo y la cirugía se objeta
+  con el código del procedimiento (`BITACORA.md:7184-7188`;
+  `tools/respuesta_tramites_dgh_adres.py:551-553`).
+
+  *Mientras tanto (lo propuso Claude, y así salieron los archivos corregidos
+  del 19-10):*
+  - en los procedimientos, el código SOAT que nombra AXA, con lo que AXA dice
+    que se cobró como tope;
+  - en un honorario o una sala por grupo quirúrgico, el código del
+    procedimiento de su cirugía: el renglón de AXA con el mismo texto (los
+    pedazos de la capsulorrafia van con el 14330, por $380.400 entre los tres,
+    que es lo que vale la cirugía en el DGH);
+  - en lo demás, el del DGH.
+
+  Con `--errores` el bot no vuelve a usar los códigos que DGH no deja, y esa
+  plata se completa en otros suministros con cupo (OT-06). Falta que Yesid lo
+  confirme, y se comprueba con el tercer cargue: si DGH contesta «El VALOR
+  OBJECION no puede ser mayor…» en el 14330, el 13881 o el 5160, la cuenta no
+  tiene la cirugía entera en ese código. *(19-10-2026 · `errorres_axa.xlsx` y
+  `errores_axaa.xlsx` · decide Yesid)*
 
 - **P-14 · Largo máximo de CRDOBSERV.** No se sabe cuánto texto acepta DGH en
   esa columna. FAMILIAR dejó 887 caracteres, y el LOTE 02 de COOSALUD del 09-10
