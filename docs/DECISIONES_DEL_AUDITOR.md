@@ -1413,17 +1413,26 @@ fue precisando. Lo propio de cada entidad está en su frente.
   pregunta. → *Sin preguntar:* `tools/organizar_objeciones_axa.py` o el botón
   «Objeciones DGH». *(19-10-2026 · chat, pregunta «AXA no trae código de
   glosa…» → «Usar la propuesta»)*
-- **OT-06 · AXA: medicamentos y materiales, ítem por ítem.** AXA los glosa en un
-  solo renglón (77705 medicamentos, 77702 materiales) y nombra los ítems en el
-  texto. Cada ítem va a su renglón del DGH: en MVC, lo facturado menos lo que
-  AXA dice que reconoce por unidad; si no es pertinente, está incluido o va en
-  los derechos de sala, el valor completo. Lo que AXA glosa de más de lo que
-  eso da **no se carga**: se lista como NO CUADRA, para aclararlo con AXA. Lo
-  escogió Yesid el 19-10 («Ítem por ítem, según AXA»; la otra opción era el
-  100 % de cada ítem). → *Sin preguntar:* hacerlo así y decir el NO CUADRA con
-  su cifra. *(19-10-2026 · chat, pregunta «AXA glosa $4.225.172 en
-  medicamentos…» → «Ítem por ítem, según AXA»)*
+- **OT-06 · AXA: medicamentos y materiales, ítem por ítem, y el archivo por el
+  total de AXA.** AXA glosa los medicamentos (77705) y los materiales (77702) en
+  un solo renglón cada uno, y nombra los ítems en el texto. Cada ítem va a su
+  renglón del DGH: en MVC, lo facturado menos lo que AXA dice que reconoce por
+  unidad; si no es pertinente, está incluido o va en los derechos de sala, el
+  valor completo.
 
+  Lo que AXA glosa de más de lo que eso da **se completa con servicios de la
+  misma factura que tengan cupo**, para que el archivo dé el total de AXA:
+  1. lo que queda de los ítems que AXA nombra;
+  2. los demás medicamentos o materiales de la factura;
+  3. lo que falte, en otros servicios con cupo.
+
+  Nunca se pasa el cupo de un servicio ni se infla un renglón. Va en BAJA, a
+  REVISAR. Si la factura no tiene cupo, lo que falta se dice como NO CUADRA. →
+  *Sin preguntar:* hacerlo así. *(19-10-2026 · chat. Primero escogió «Ítem por
+  ítem, según AXA», que dejaba por fuera lo de más como NO CUADRA. Ese mismo
+  día, al ver el archivo: «en mutual la glosa esta por 23.595.888 y el archivo
+  que usted me entrego da menos» —era AXA—. Cómo se completa lo propuso
+  Claude.)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -1847,6 +1856,9 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
 ### Ya no se hace (cambiado después)
 
+- AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
+  no se cargaba y se listaba como NO CUADRA. Desde la tarde del mismo día vale
+  OT-06: se completa hasta el total de AXA.
 - «EN CONCILIACION ESE HUS ACEPTA GLOSA…» (MC-01, 13-10): desde el 19-10 vale
   MC-14, con «EPS ACEPTA» o «ASEGURADORA ACEPTA». Las actas de antes se
   siguen leyendo.

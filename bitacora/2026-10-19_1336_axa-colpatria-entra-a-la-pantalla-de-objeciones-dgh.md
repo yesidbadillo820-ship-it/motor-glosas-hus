@@ -100,6 +100,25 @@ viejos.
   - **El reporte de cruce (de todas las entidades)** decía «Revisar 8» con 12
     renglones en la hoja REVISAR. Ahora cuenta lo mismo.
 
+**El archivo por el total de AXA (la tarde del mismo día).** Al ver el archivo,
+Yesid dijo: «la glosa esta por 23.595.888 y el archivo que usted me entrego da
+menos». Lo de más ya no queda como NO CUADRA: se completa con servicios de la
+misma factura que tengan cupo, en este orden:
+
+1. lo que queda de los ítems que AXA nombra;
+2. los demás medicamentos o materiales;
+3. lo que falte, en otros servicios.
+
+Nunca se pasa el cupo de un servicio. Va en BAJA y a REVISAR. Quedó en el
+registro como OT-06.
+
+El archivo nuevo tiene **172 renglones y carga $23.595.888: cuadra.** Los 60 de
+antes quedaron iguales, y REVISAR quedó en 122 renglones.
+
+Los renglones completados llevan un CRDOBSERV corto («AXA glosó $X en
+medicamentos y los ítems que nombra dan $Y: se completa en este servicio…»),
+porque el texto entero del grupo pasaba de 2.000 caracteres (P-14).
+
 #### PENDIENTE
 
 - **SLNSERPRO de AXA sin comprobar (P-80).** AXA es SOAT, como el ADRES, y al
@@ -107,7 +126,9 @@ viejos.
   DGH, que es la regla general. Si el cargue contesta «la cuenta por cobrar no
   tiene asociado el servicio», es eso.
 - **Para la respuesta a AXA (decide Yesid):** los $3.901.303 que AXA glosa de
-  más de lo que el DGH tiene en los ítems que nombra.
+  más de lo que el DGH tiene en los ítems que nombra ahora van en servicios que
+  AXA no nombra (en REVISAR). Al responder, eso es lo que hay que defender o
+  aclarar.
 - La factura en el DGH suma $42.741.986 en el export, y AXA dice que vale
   $36.749.788. No se averiguó por qué: no cambia el archivo, pero conviene
   mirarlo antes de responder.

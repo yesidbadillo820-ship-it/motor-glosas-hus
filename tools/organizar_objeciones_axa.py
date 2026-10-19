@@ -1083,6 +1083,31 @@ AVISO_VALOR_COBRADO = (
     "AXA dice cobrado {cobrado} y el DGH tiene {dgh} en este servicio: confirmar el renglón"
 )
 AVISO_REBAJA = "rebajado en proporción: los ítems daban más de lo que AXA glosó"
+AVISO_PARA_CUADRAR = (
+    "completado para que el archivo cuadre con lo que glosó AXA ({porque}): puede no ser "
+    "un servicio que AXA nombre. Confirmar antes de subir"
+)
+
+CLASE_MEDICAMENTO = "MEDICAMENTO"
+CLASE_MATERIAL = "MATERIAL"
+CLASE_OPF = "OPF"
+CLASE_SERVICIO = "SERVICIO"
+_ORDEN_DE_CLASES = (CLASE_MEDICAMENTO, CLASE_MATERIAL, CLASE_OPF, CLASE_SERVICIO)
+
+
+def clase_del_servicio(codigo: str) -> str:
+    """Qué es un servicio del DGH por la forma de su código: FMQ/QX material,
+    FMO osteosíntesis, «19969105-7» o «1R1005521009100» medicamento; lo demás,
+    servicio. Sólo sirve para escoger dónde completar primero."""
+    c = str(codigo or "").upper()
+    if c.startswith(("FMQ", "QX")):
+        return CLASE_MATERIAL
+    if c.startswith("FMO"):
+        return CLASE_OPF
+    if re.fullmatch(r"\d+-\d+", c) or (len(c) >= 12 and c[0].isdigit() and c[1].isalpha()):
+        return CLASE_MEDICAMENTO
+    return CLASE_SERVICIO
+
 
 _RANGO = {"ALTA": 0, "MEDIA": 1, "BAJA": 2}
 
@@ -1294,13 +1319,18 @@ def _planear_grupo(o: dict, servicios: dict[str, Servicio]) -> tuple[list[dict],
             _nota(o, "", 0, nombre_grupo.upper(), None, "", AVISO_GLOSA_CERO, o["observacion"])
         ]
     if not o["items"]:
-        notas.append(
-            _nota(
-                o, "", o["valor"], f"{nombre_grupo.upper()} (renglón {o['soat']} de AXA)", None, "",
-                _juntar(AVISO_SIN_DETALLE.format(total=a_texto(o["valor"]), grupo=nombre_grupo), lectura),
-                o["observacion"],
-            )
+        nota = _nota(
+            o, "", o["valor"], f"{nombre_grupo.upper()} (renglón {o['soat']} de AXA)", None, "",
+            _juntar(AVISO_SIN_DETALLE.format(total=a_texto(o["valor"]), grupo=nombre_grupo), lectura),
+            o["observacion"],
         )  # fmt: skip
+        nota["faltante"] = {
+            "grupo": grupo,
+            "codigo": _codigo_dominante([], grupo),
+            "preferidos": [],
+            "porque": f"AXA glosó {a_texto(o['valor'])} en {nombre_grupo} sin decir qué ítems",
+        }
+        notas.append(nota)
         return pedidos, notas
 
     for item in o["items"]:
@@ -1366,20 +1396,38 @@ def _planear_grupo(o: dict, servicios: dict[str, Servicio]) -> tuple[list[dict],
         pedidos = [p for p in pedidos if p["valor"] > 0]
     resto = o["valor"] - sum(p["valor"] for p in pedidos)
     if resto > 0:
-        notas.append(
-            _nota(
-                o, "", resto, f"{nombre_grupo.upper()} (renglón {o['soat']} de AXA)", None, "",
-                _juntar(
-                    AVISO_GRUPO_DE_MAS.format(
-                        total=a_texto(o["valor"]), grupo=nombre_grupo,
-                        items=a_texto(o["valor"] - resto), resto=a_texto(resto),
-                    ),
-                    lectura,
+        nota = _nota(
+            o, "", resto, f"{nombre_grupo.upper()} (renglón {o['soat']} de AXA)", None, "",
+            _juntar(
+                AVISO_GRUPO_DE_MAS.format(
+                    total=a_texto(o["valor"]), grupo=nombre_grupo,
+                    items=a_texto(o["valor"] - resto), resto=a_texto(resto),
                 ),
-                o["observacion"],
-            )
+                lectura,
+            ),
+            o["observacion"],
         )  # fmt: skip
+        nota["faltante"] = {
+            "grupo": grupo,
+            "codigo": _codigo_dominante(pedidos, grupo),
+            "preferidos": [p["candidatos"][0] for p in pedidos],
+            "porque": f"AXA glosó {a_texto(o['valor'])} en {nombre_grupo} y los ítems que "
+            f"nombra dan {a_texto(o['valor'] - resto)}",
+        }
+        notas.append(nota)
     return pedidos, notas
+
+
+def _codigo_dominante(pedidos: list[dict], grupo: str) -> str:
+    """El código que más plata lleva entre los ítems del grupo (con lo que no
+    está en ningún ítem se completa con ése)."""
+    plata: dict[str, int] = defaultdict(int)
+    for p in pedidos:
+        if p["codigo"]:
+            plata[p["codigo"]] += p["valor"]
+    if plata:
+        return max(plata, key=lambda c: plata[c])
+    return TARIFA_MEDICAMENTO if grupo == GRUPO_MEDICAMENTOS else TARIFA_DISPOSITIVO
 
 
 # ─── Paso 2: el cupo, de lo más seguro a lo menos ────────────────────────────
@@ -1465,6 +1513,7 @@ def construir_filas(
     servicios_dgh: dict | None = None,
     trazas: list[dict] | None = None,
     avisos: list[str] | None = None,
+    cuadrar: bool = True,
 ) -> list[dict]:
     """Los renglones del formato OBJECIONES.
 
@@ -1546,6 +1595,53 @@ def construir_filas(
             recompletados[id(p)] = otros_puestos
         puestos[id(p)] = (colocados, resto)
 
+    # Paso 2b (19-10-2026, pedido de Yesid: «la glosa está por $23.595.888 y el
+    # archivo da menos»): lo que no cupo se completa con servicios de la misma
+    # factura que tengan cupo, para que el archivo cuadre con lo que glosó AXA.
+    # Nunca se pasa el cupo de un servicio ni se infla un renglón; va en BAJA y
+    # a REVISAR. Dos vueltas: primero cada faltante en sus propios ítems y en
+    # su clase (medicamentos con medicamentos), y sólo después en el resto de
+    # la factura, para que un grupo no le quite el cupo al otro.
+    completados: dict[int, tuple[list[tuple[Servicio, int]], int]] = {}
+    if cuadrar:
+        faltantes = []
+        for o, pedidos, notas in planes:
+            servicios = servicios_por_factura.get(o["cxc"], {})
+            for p in pedidos:
+                _, resto = puestos[id(p)]
+                if resto > 0 and servicios:
+                    clase = clase_del_servicio(p["candidatos"][0].codigo) if p["candidatos"] else ""
+                    faltantes.append((id(p), resto, list(p["candidatos"]), clase, servicios))
+            for n in notas:
+                f = n.get("faltante")
+                if f and n["valor"] > 0 and servicios:
+                    clase = (
+                        CLASE_MEDICAMENTO if f["grupo"] == GRUPO_MEDICAMENTOS else CLASE_MATERIAL
+                    )
+                    faltantes.append((id(n), n["valor"], list(f["preferidos"]), clase, servicios))
+
+        def por_cupo(servicios, clases):
+            return sorted(
+                (s for s in servicios.values() if clase_del_servicio(s.codigo) in clases),
+                key=lambda s: -s.libre,
+            )
+
+        for clave, valor, preferidos, clase, servicios in faltantes:
+            candidatos = preferidos + [
+                s for s in por_cupo(servicios, {clase}) if s not in preferidos
+            ]
+            completados[clave] = _asignar(
+                {"valor": valor, "candidatos": candidatos, "completar": False}
+            )
+        for clave, valor, preferidos, clase, servicios in faltantes:
+            ya, resto = completados[clave]
+            if resto <= 0:
+                continue
+            otras = [c for c in _ORDEN_DE_CLASES if c != clase]
+            candidatos = [s for c in otras for s in por_cupo(servicios, {c})]
+            mas, resto = _asignar({"valor": resto, "candidatos": candidatos, "completar": False})
+            completados[clave] = (ya + mas, resto)
+
     # Paso 3: las filas y el reporte, en el orden del archivo de AXA.
     filas: list[dict] = []
     rastros: list[dict] = []
@@ -1587,6 +1683,17 @@ def construir_filas(
                     _rastro(o, p["codigo"], valor, p["nombre"], s, "BAJA", "",
                             _juntar(AVISO_RECOMPLETADO, p["aviso"]), p["texto"], p["unitario"])
                 )  # fmt: skip
+            if id(p) in completados:
+                extra, resto = completados[id(p)]
+                porque = (
+                    f"«{p['nombre']}» glosa {a_texto(p['valor'])} y su servicio no tiene con qué"
+                )
+                for s, valor in extra:
+                    filas.append(_fila(o, fecha, p["codigo"], s, valor, p["nombre"], p["texto"]))
+                    rastros.append(
+                        _rastro(o, p["codigo"], valor, p["nombre"], s, "BAJA", "",
+                                AVISO_PARA_CUADRAR.format(porque=porque), p["texto"], p["unitario"])
+                    )  # fmt: skip
             if resto > 0:
                 if p["completar"]:
                     donde = "ningún servicio de la factura"
@@ -1606,6 +1713,21 @@ def construir_filas(
                     )
                 )  # fmt: skip
         for n in notas:
+            if id(n) in completados:
+                extra, resto = completados[id(n)]
+                f = n["faltante"]
+                # CRDOBSERV corto: el texto entero del grupo pasa de 2.000
+                # caracteres y no se sabe cuánto acepta DGH (P-14).
+                texto = f"{f['porque']}: se completa en este servicio para cuadrar con la glosa"
+                for s, valor in extra:
+                    filas.append(_fila(o, fecha, f["codigo"], s, valor, n["nombre"], texto))
+                    rastros.append(
+                        _rastro(o, f["codigo"], valor, n["nombre"], s, "BAJA", "",
+                                AVISO_PARA_CUADRAR.format(porque=f["porque"]), n["texto"])
+                    )  # fmt: skip
+                if resto <= 0:
+                    continue
+                n = {**n, "valor": resto}
             rastros.append(
                 _rastro(o, n["codigo"], n["valor"], n["nombre"], n["servicio"], "SIN CRUCE",
                         n["motivo"], n["aviso"], n["texto"], n["unitario"])
@@ -1656,6 +1778,18 @@ def avisos_del_lote(
             avisos.append(
                 f"{cxc}: AXA glosó {a_texto(glosado)} y el archivo lo carga completo: cuadra."
             )
+            completado = sum(
+                t["valor"]
+                for t in rastros
+                if t["factura"] == cxc
+                and t["aviso"].startswith("completado para que el archivo cuadre")
+            )
+            if completado:
+                avisos.append(
+                    f"{cxc}: de eso, {a_texto(completado)} se completaron en servicios de la "
+                    "factura con cupo, porque AXA glosa más de lo que el DGH tiene en lo que AXA "
+                    "nombra. Van en BAJA, en la hoja REVISAR: confirmar antes de subir."
+                )
         else:
             fuera = [
                 t
@@ -1782,6 +1916,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Excel de trabajo con el detalle del cruce (hojas CRUCE, REVISAR y RESUMEN)",
     )
+    ap.add_argument(
+        "--no-cuadrar",
+        action="store_true",
+        help="No completa con otros servicios lo que AXA glosa de más: lo deja como NO CUADRA",
+    )
     ap.add_argument("--fecha", default=None, help="Fecha de la objeción (YYYY-MM-DD)")
     ap.add_argument("--log", type=Path, default=None, help="Guarda un log adicional a archivo")
     args = ap.parse_args(argv)
@@ -1821,7 +1960,14 @@ def main(argv: list[str] | None = None) -> int:
 
     trazas: list[dict] = []
     avisos: list[str] = []
-    filas = construir_filas(objeciones, _parse_fecha(args.fecha), servicios_dgh, trazas, avisos)
+    filas = construir_filas(
+        objeciones,
+        _parse_fecha(args.fecha),
+        servicios_dgh,
+        trazas,
+        avisos,
+        cuadrar=not args.no_cuadrar,
+    )
 
     cuenta = {
         k: sum(1 for t in trazas if t["confianza"] == k)

@@ -128,12 +128,12 @@ def _dgh(lineas):
     return fuera
 
 
-def _armar(tmp_path, filas, lineas, detalle=None):
+def _armar(tmp_path, filas, lineas, detalle=None, cuadrar=True):
     objeciones = bot.leer_axa(_crear(tmp_path / "GLOSA_AXA.xlsx", filas, detalle))
     trazas: list[dict] = []
     avisos: list[str] = []
     servicios = _dgh(lineas)
-    filas_obj = bot.construir_filas(objeciones, _FECHA, servicios, trazas, avisos)
+    filas_obj = bot.construir_filas(objeciones, _FECHA, servicios, trazas, avisos, cuadrar=cuadrar)
     return filas_obj, trazas, avisos, servicios
 
 
@@ -480,7 +480,7 @@ class TestItemPorItem:
         filas, detalle = self._lote(
             1_000_000, [("SOLUCION SALINA 0.9 X100 ML", "SE OBJETA MVC", "Precio de mercado", 1300)]
         )
-        filas_obj, _, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        filas_obj, _, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle, cuadrar=False)
         (f,) = filas_obj
         assert f["SLNSERPRO"] == "29523-3"
         assert f["CROVALOBJ"] == 129500 - 37 * 1300
@@ -490,14 +490,14 @@ class TestItemPorItem:
         filas, detalle = self._lote(
             1_000_000, [("PARACETAMOL", "NO ES PERTINENTE PAGO", "Pertinencia", None)]
         )
-        (f,), _, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        (f,), _, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle, cuadrar=False)
         assert f["CROVALOBJ"] == 77700 and f["CRNCONOBJ"] == "CL0701"
 
     def test_el_mismo_producto_con_dos_codigos_se_reparte_entre_los_dos(self, tmp_path):
         filas, detalle = self._lote(
             1_000_000, [("DIPIRONA SODICA 2.5G/5ML AMPOLLA", "SE OBJETA MVC", "Termómetro", 700)]
         )
-        filas_obj, _, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        filas_obj, _, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle, cuadrar=False)
         assert _por_codigo(filas_obj) == {
             "20007276-2": 6800 - 4 * 700,
             "19993029-4": 5100 - 3 * 700,
@@ -507,7 +507,7 @@ class TestItemPorItem:
         filas, detalle = self._lote(
             1_000_000, [("TRAMADOL CLORHIDRATO 100MG", "SE OBJETA MVC", "Termómetro", 1000)]
         )
-        filas_obj, trazas, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle, cuadrar=False)
         assert filas_obj == []
         assert any("no queda glosa" in t["aviso"] for t in trazas)
 
@@ -515,7 +515,7 @@ class TestItemPorItem:
         filas, detalle = self._lote(
             1_000_000, [("IOHEXOL 300MG I/M SOLUCION INY", "SE OBJETA MVC", "Termómetro", 90000)]
         )
-        filas_obj, trazas, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle, cuadrar=False)
         assert filas_obj == []
         assert any("no está en el DGH" in t["aviso"] for t in trazas)
 
@@ -523,7 +523,9 @@ class TestItemPorItem:
         filas, detalle = self._lote(
             1_000_000, [("PARACETAMOL", "NO ES PERTINENTE PAGO", "Pertinencia", None)]
         )
-        filas_obj, trazas, avisos, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        filas_obj, trazas, avisos, _ = _armar(
+            tmp_path, filas, _MEDICAMENTOS, detalle, cuadrar=False
+        )
         assert sum(f["CROVALOBJ"] for f in filas_obj) == 77700
         resto = [t for t in trazas if t["confianza"] == "SIN CRUCE" and t["valor"]]
         assert [t["valor"] for t in resto] == [1_000_000 - 77700]
@@ -538,7 +540,9 @@ class TestItemPorItem:
                 ("HEPARINA SODICA 5.000 UI/ML", "SE OBJETA MVC", "Termómetro", 3538),
             ],
         )
-        filas_obj, trazas, avisos, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        filas_obj, trazas, avisos, _ = _armar(
+            tmp_path, filas, _MEDICAMENTOS, detalle, cuadrar=False
+        )
         assert sum(f["CROVALOBJ"] for f in filas_obj) == 50_000
         assert not any(t["confianza"] == "SIN CRUCE" and t["valor"] for t in trazas)
         assert any("cuadra" in a for a in avisos)
@@ -741,7 +745,7 @@ class TestUnItemQueNoEstaNoCaeEnOtroProducto:
             (F, "C18", "CATETER INTRAVENOSO 18", 2, 11600),
             (F, "C20", "CATETER INTRAVENOSO 20", 1, 5800),
         ]
-        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle)
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle, cuadrar=False)
         assert filas_obj == []
         assert any("No se adivina" in t["aviso"] for t in trazas)
 
@@ -751,7 +755,7 @@ class TestUnItemQueNoEstaNoCaeEnOtroProducto:
             _item(1, 77705, "IOHEXOL 300MG I/M SOLUCION INY", "SE OBJETA MVC", "Termómetro", 90000)
         ]
         lineas = [(F, "224249-2", "IOBITRIDOL 300MG/50ML (XENETIX)", 2, 206000)]
-        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle)
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle, cuadrar=False)
         assert filas_obj == []
         (t,) = [t for t in trazas if "IOHEXOL" in t["desc_entidad"]]
         assert "no está en el DGH" in t["aviso"] and "224249-2 IOBITRIDOL" in t["aviso"]
@@ -863,7 +867,7 @@ class TestNiUnPesoDeMasNiDeMenos:
             (F, "PAR", "PARACETAMOL (ACETAMINOFEN) 1G/100ML", 1, 1000),
             (F, "MOR", "MORFINA CLORHIDRATO AMP X 10 MG/ML", 10, 10000),
         ]
-        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle)
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle, cuadrar=False)
         por = _por_codigo(filas_obj)
         assert por["PAR"] <= 1000 and por["MOR"] <= 10000 - 750 * 10
         assert sum(por.values()) == 3500, "los ítems dan $3.500: no se rebaja nada"
@@ -1083,3 +1087,56 @@ class TestAvisosNuevos:
             "90.000 $566800"
         )
         assert bot.construir_crdobserv("CL0801", "TAC", "NO APORTA", 100).endswith("NO APORTA$100")
+
+
+class TestHastaElTotalDeAXA:
+    """19-10-2026, Yesid: «la glosa está por $23.595.888 y el archivo que usted
+    me entregó da menos». Lo que AXA glosa de más se completa con servicios de
+    la misma factura que tengan cupo, sin pasar el cupo de ninguno, en BAJA y
+    en REVISAR."""
+
+    def _lote(self, tmp_path, cuadrar=True):
+        filas = [_glosa(77705, "…", 9_000_000, 100_000, "MVC medicamentos")]
+        detalle = [_item(1, 77705, "PARACETAMOL", "NO ES PERTINENTE PAGO", "Pertinencia", None)]
+        lineas = [
+            (F, "20208549-1", "PARACETAMOL (ACETAMINOFEN) 1G/100ML", 1, 30000),
+            (F, "19993923-15", "METOCLOPRAMIDA AMP X 10MG/2ML", 10, 20000),
+            (F, "FMQ0158", "EQUIPO DE BOMBA DE INFUSION", 1, 40000),
+            (F, "890701", "CONSULTA DE URGENCIAS", 1, 90000),
+        ]
+        return _armar(tmp_path, filas, lineas, detalle, cuadrar=cuadrar)
+
+    def test_el_archivo_cuadra_con_lo_que_glosa_axa(self, tmp_path):
+        filas_obj, trazas, avisos, servicios = self._lote(tmp_path)
+        assert sum(f["CROVALOBJ"] for f in filas_obj) == 100_000
+        assert any(a.endswith("cuadra.") for a in avisos)
+        assert any("se completaron en servicios de la factura" in a for a in avisos)
+
+    def test_primero_su_clase_y_nunca_pasa_el_cupo(self, tmp_path):
+        filas_obj, _, _, _ = self._lote(tmp_path)
+        por = _por_codigo(filas_obj)
+        # 30.000 del ítem, 20.000 del otro medicamento, y lo demás en el
+        # material y la consulta, sin pasar lo que vale cada uno.
+        assert por["20208549-1"] == 30000 and por["19993923-15"] == 20000
+        assert por.get("FMQ0158", 0) <= 40000 and por.get("890701", 0) <= 90000
+        assert sum(por.values()) == 100_000
+
+    def test_lo_completado_va_en_baja_y_a_revisar(self, tmp_path):
+        _, trazas, _, _ = self._lote(tmp_path)
+        completados = [t for t in trazas if t["aviso"].startswith("completado para que")]
+        assert completados and all(t["confianza"] == "BAJA" for t in completados)
+        assert sum(t["valor"] for t in completados) == 70_000
+
+    def test_sin_cuadrar_queda_como_no_cuadra(self, tmp_path):
+        filas_obj, trazas, avisos, _ = self._lote(tmp_path, cuadrar=False)
+        assert sum(f["CROVALOBJ"] for f in filas_obj) == 30000
+        assert any("NO CUADRA por $70.000" in a for a in avisos)
+
+    def test_si_la_factura_no_tiene_cupo_lo_que_falta_se_dice(self, tmp_path):
+        filas = [_glosa(77705, "…", 9_000_000, 100_000, "MVC medicamentos")]
+        detalle = [_item(1, 77705, "PARACETAMOL", "NO ES PERTINENTE PAGO", "Pertinencia", None)]
+        lineas = [(F, "20208549-1", "PARACETAMOL (ACETAMINOFEN) 1G/100ML", 1, 30000)]
+        filas_obj, trazas, avisos, _ = _armar(tmp_path, filas, lineas, detalle)
+        va, no_va = _todo(filas_obj, trazas)
+        assert va == 30000 and va + no_va == 100_000
+        assert any("NO CUADRA por $70.000" in a for a in avisos)
