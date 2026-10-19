@@ -142,10 +142,32 @@ Se entregaron:
   confirma lo hallado por contenido y lo empaca en un ZIP, para leer el código
   y el motivo de cada devolución.
 
-#### PENDIENTE
+**Historia en VCO de las 155 (19-10, noche).** Yesid corrió
+`recoger_archivos_z.py` y mandó el ZIP: 638 archivos de VCO de 151 facturas.
+Lo confirmado por contenido son las mismas 151; las otras 4 (HUS341899,
+345502, 346909 y 410664) no salen en Z: por ningún lado. Con eso se armó
+`HISTORIA VCO 155 FACTURAS COOSALUD 19-10-2026.xlsx`, radicación por
+radicación. En su última radicación archivada en Z::
+- **122 están DEVUELTAS:** las 94 que no estaban en el CRUCE, 25 de las «sin
+  glosa» y las 3 de glosa nueva. Las causales son:
+  - 817 USUARIO RETIRADO O MOROSO: 94;
+  - 849 FACTURA NO CUMPLE REQUISITOS LEGALES: 22;
+  - DE1601, otro responsable de pago: 6.
 
-- **El ZIP de `recoger_archivos_z.py`**, para decir de cada factura qué
-  devolución tuvo (código, motivo y fecha).
+  Son devoluciones: se contestan subsanando y radicando otra vez, no con un
+  OBJECIONES de glosas.
+- **29 están GLOSADAS:** el LOTE 03, las de saldo cero y las «sin servicios».
+  Las del paquete del 09-10 se radicaron en abril de 2025, se las devolvieron
+  con 849 en junio de 2025, se radicaron otra vez el 11 y el 12-09-2026, y
+  ahí las glosaron.
+- **HUS0000356346 está anulada:** su archivo dice «Anulación de Factura
+  Nº:HUS0000356346 · NOTA Credito N° 171248». Se volvió a radicar en VCO y la
+  glosaron en $26.320.822. Quedó anotado en la P-74.
+- **Las 3 de glosa nueva** (HUS357770, 364022 y 364044): en Z: solo está su
+  devolución de junio de 2025, porque la glosa del 18-09-2026 no se archivó
+  allí. Sigue haciendo falta su ZIP de VCO.
+
+#### PENDIENTE
 
 - **El resultado de la búsqueda en Z:**, es decir, el CSV `BUSQUEDA Z 155
   FACTURAS COOSALUD.csv`, para decir de cada factura qué llegó y cuándo.

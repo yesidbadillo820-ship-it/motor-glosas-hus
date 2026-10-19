@@ -2025,6 +2025,11 @@ aquí y pasa a su frente.
       881302 con saldo de $313.191.
   - **9 «SALDO CERO»** ($35.191.657 glosados en VCO): las 8 del grupo 2 del
     CRUCE y la HUS356346.
+    - La HUS0000356346 ($26.320.822) está **anulada**. Lo dice su archivo en
+      Z: (carpeta `FACTURAS NC` de la devolución 849 del 16-06-2025):
+      «Anulación de Factura Nº:HUS0000356346 · NOTA Credito N° 171248». Aun
+      así se volvió a radicar en VCO el 12-09-2026 (RAD-609889), y COOSALUD la
+      glosó (19-10-2026, de los archivos de VCO).
 
   Falta decidir a quién se le pide que revise en DGH las 9 sin servicios, y
   qué se hace con la glosa de VCO de las 9 con saldo cero.
