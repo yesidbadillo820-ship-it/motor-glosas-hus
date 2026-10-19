@@ -58,6 +58,45 @@ trabajo, rellene los datos y deje lista el acta solo para descargar».
 - **Número de acta, fecha, periodo y firmas:** «ya los pongo».
 - Quedó anotado en `docs/DECISIONES_DEL_AUDITOR.md` como MC-18.
 
+**La segunda parte, ya en el motor: las mallas llenan la mesa (19-10).**
+- **Dónde:** en Conciliación → «Armar el acta (antes de la mesa)» hay una
+  casilla 3, «Trabajo de conciliación de la entidad». Ahí se sube la carpeta
+  de las mallas, varios Excel o un .zip. De una carpeta solo se suben los
+  Excel: los PDF se quedan en el PC.
+- **Cómo:** con la hoja de trabajo o el acta en la casilla 1, «Abrir mesa en
+  pantalla» abre la mesa ya llena y lista para descargar.
+- **En una mesa que ya está abierta,** el botón «Completar con las mallas de
+  la entidad» hace lo mismo.
+- **Qué hace el motor:**
+  - lee cada malla por los títulos de sus columnas, no por la letra;
+  - cruza cada glosa con su renglón por factura y valor;
+  - escribe como si el gestor lo hubiera escrito en la pantalla, con las
+    frases de siempre.
+- **Lo que no hace solo, y lo deja en el parte:**
+  - no pisa lo que una persona ya decidió;
+  - no adivina entre dos renglones del mismo valor;
+  - no reparte una malla que parte la plata entre aceptado y levantado;
+  - no usa datos de segunda o última instancia;
+  - no escribe cuando no cuadra con lo aceptado en la glosa inicial.
+- **Comprobado con el caso real.** Las 130 mallas contra el acta de 142
+  renglones: se llenan los 142, sin nada para revisar, con $52.500 aceptados
+  y $14.309.237 levantados. Renglón por renglón (valores, frase y radicado)
+  da lo mismo que el acta entregada en la primera parte: **0 diferencias**.
+- **Cómo se construyó:** con un equipo de agentes que construyó, dos que lo
+  revisaron buscando fallas (encontraron 17) y uno que las corrigió.
+- **Dos reglas que corregí al probar con las mallas reales.** La primera
+  versión solo llenaba 102 de los 142 renglones:
+  - **18 iban a revisar por el código.** Las mallas escriben el código del
+    manual anterior con su propia clasificación («6 08 - AYUDAS…» donde la
+    hoja dice CL0801). Ahora, si la factura tiene una sola glosa de ese
+    valor, es esa, y el parte dice el código de la malla.
+  - **22 renglones (11 facturas) quedaban sin llenar.** La malla junta 2 o 3
+    glosas en un solo bloque. Si la entidad mandó todo a una sola casilla
+    (aquí, todo levantado), cada renglón va completo a esa casilla; si parte
+    la plata, no se reparte solo.
+- **La verificación completa salió VERDE:** 20.725 pruebas pasan y 81 se
+  saltan. Hay 121 pruebas nuevas.
+
 #### PENDIENTE
 
 - Que Yesid confirme lo que propuso Claude en MC-18: no pisar solo lo ya
@@ -65,12 +104,36 @@ trabajo, rellene los datos y deje lista el acta solo para descargar».
 
 #### LO QUE SIGUE
 
-- **Segunda parte, en construcción:** en Conciliación, subir las mallas (una
-  carpeta, varios Excel o un .zip). El motor abre la mesa, la llena y deja el
-  acta lista para descargar. Se va a probar contra estas 130 mallas reales: el
-  resultado tiene que ser el mismo que el del acta entregada hoy.
+- **Después de fusionar y desplegar,** Yesid sube la carpeta `130 ACTAS PARA
+  FIRMA` en la casilla 3, con el acta en la casilla 1. La mesa debe abrir con
+  $52.500 aceptados y $14.309.237 levantados, sin nada para revisar. Así se
+  comprueba en su PC (mandamiento 12).
+- **El arrastre de una carpeta a la casilla 3** no se pudo probar con un
+  navegador en el contenedor. Los botones «Escoger carpeta» y «Escoger
+  archivos» son el camino seguro.
 
 #### CHANGELOG
 
-- Sin cambios de código todavía (la primera parte se hizo con un guion de
-  trabajo fuera del repositorio, sobre una copia del código de la mesa).
+- `app/services/mallas_conciliacion_entidad.py` (nuevo):
+  - `leer_mallas`: Excel y .zip, con topes contra el zip bomba y uno solo
+    para todo el envío;
+  - `ubicar_columnas`: por los rótulos de las filas 8 a 11;
+  - `aplicar_a_mesa`: cruce por factura, valor y código, que no adivina;
+    reparte la malla que junta glosas solo cuando todo va a una casilla;
+    escribe con `mesa_conciliacion.guardar_linea`;
+  - `concepto_de_la_observacion`: quita «EN CONCILIACION» e «IPS ACEPTA GLOSA
+    POR».
+- `app/api/routers/conciliacion.py`:
+  - campo opcional `mallas` en `POST /conciliacion/mesa/abrir`;
+  - ruta nueva `POST /conciliacion/mesa/{id}/completar-con-mallas`;
+  - la lectura corre en otro hilo.
+- `static/index.html`:
+  - casilla 3 en «Armar el acta», con carpeta, archivos y arrastre;
+  - botón «Completar con las mallas de la entidad» en la mesa;
+  - el parte con `fmtCOP` y las listas de lo que no cruzó.
+- `docs/CONCILIACION_MESA_Y_ACTA.md`: la sección «Las mallas de la entidad
+  (Secretaría de Salud)».
+- Pruebas:
+  - `tests/test_services/test_mallas_conciliacion_entidad.py`, con mallas
+    sintéticas de la misma forma de la real y datos inventados;
+  - `tests/test_api/test_mesa_completar_con_mallas.py`.
