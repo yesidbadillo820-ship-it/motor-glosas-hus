@@ -29,74 +29,99 @@ Comprobado corriendo en node los tres casos, no solo leyendo el código:
     consulta falla   → «—» + «no se pudo consultar» + pill ámbar
     responde vacía   → «0» + «en 5 días» + pill verde
     responde con 3   → «3» + «1 ya vencida» + pill rojo
+
+19-10-2026. Las cuatro tarjetas de la derecha de Analizar ya no existen (lo
+mismo está en Tablero, Mi día y Vencimientos). Queda una sola línea debajo
+del saludo, que pregunta a `/alertas/vencimientos`, la misma fuente de la
+pantalla Vencimientos. La regla sigue igual y ahora se prueba CORRIENDO la
+función con Node: la tarjeta vieja preguntaba `Array.isArray(alertas.alertas)`
+y `/glosas/alertas` devuelve una lista suelta, así que decía «no se pudo
+consultar» aunque el servidor contestara bien, y la prueba, que solo leía el
+texto, no lo vio.
 """
 
 from __future__ import annotations
 
-import re
+import json
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 HTML = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(encoding="utf-8")
 
 
-def _bloque() -> str:
-    i = HTML.index("var _hayAlertas = !!(alertas")
-    return HTML[i : HTML.index("// ─── Top entidades + Top causales ───", i)]
+def _linea(datos, tmp_path: Path) -> dict:
+    """Corre `paVencimientosHTML` en Node con lo que contestó el servidor."""
+    if not shutil.which("node"):  # pragma: no cover
+        pytest.skip("node no está instalado en este entorno")
+    i = HTML.index("function paVencimientosHTML(d){")
+    funcion = HTML[i : HTML.index("\n}\n", i) + 3]
+    guion = tmp_path / "vence.js"
+    guion.write_text(
+        funcion
+        + "\nprocess.stdout.write(JSON.stringify(paVencimientosHTML("
+        + json.dumps(datos)
+        + ")));\n",
+        encoding="utf-8",
+    )
+    r = subprocess.run(["node", str(guion)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
 
 
-class TestLaTarjetaNoInventaUnCero:
-    def test_distingue_no_hay_de_no_se(self):
-        assert "_hayAlertas" in _bloque()
-
-    def test_sin_respuesta_muestra_raya_y_no_cero(self):
-        b = _bloque()
-        assert "_hayAlertas ? nVencen : '—'" in b
-
-    def test_lo_dice_en_el_subtitulo(self):
-        assert "no se pudo consultar" in _bloque()
-
-    def test_el_subtitulo_no_se_pinta_tranquilizador(self):
-        """Si no se sabe, no puede salir en el gris de «todo normal»."""
-        b = _bloque()
-        i = b.index("no se pudo consultar")
-        assert "down" in b[i : i + 200]
+def _conteos(**k) -> dict:
+    base = {"VENCIDA": 0, "CRITICA": 0, "ALTA": 0, "PREVENTIVO": 0}
+    base.update(k)
+    return {"conteos": base, "umbrales": {"preventivo": 10, "alta": 5, "critica": 2}}
 
 
-class TestElPillVerdeEsUnaAfirmacion:
-    def test_solo_dice_sin_glosas_cuando_de_verdad_pregunto(self):
-        """El verde de «todo en orden» es justo lo que no se puede afirmar
-        cuando no se pudo preguntar."""
-        b = _bloque()
-        i = b.index("sin glosas próximas a vencer")
-        assert "else if(_hayAlertas)" in b[max(0, i - 200) : i]
+class TestCuandoNoSeSabeSeDiceQueNoSeSabe:
+    def test_sin_respuesta_no_dice_ninguna(self, tmp_path):
+        v = _linea(None, tmp_path)
+        assert "No se pudo revisar" in v["html"]
+        assert "Ninguna" not in v["html"]
 
-    def test_sin_respuesta_avisa_en_ambar(self):
-        b = _bloque()
-        assert "no se pudo revisar si hay glosas próximas a vencer" in b
-        i = b.index("no se pudo revisar si hay glosas")
-        assert "pill warn" in b[i : i + 200]
+    def test_sin_respuesta_avisa_en_ambar_y_deja_reintentar(self, tmp_path):
+        v = _linea(None, tmp_path)
+        assert v["clase"] == "pa-vence-ambar"
+        assert "paVencimientos()" in v["html"]
+
+    def test_la_falla_de_red_llega_como_sin_respuesta(self):
+        cuerpo = HTML.split("async function paVencimientos(){", 1)[1].split("\n}\n", 1)[0]
+        assert "catch(e){ datos = null; }" in cuerpo
 
 
-class TestElPillDeContratosTampocoMiente:
-    def test_sin_respuesta_no_dice_cero_contratos(self):
-        b = _bloque()
-        assert "no se pudo consultar cuántos contratos hay cargados" in b
-
-    def test_con_respuesta_sigue_contando_igual(self):
-        b = _bloque()
-        assert "contrato' + (nContratos===1?'':'s')" in b
+class TestElVerdeEsUnaAfirmacion:
+    def test_solo_dice_ninguna_cuando_de_verdad_pregunto(self, tmp_path):
+        v = _linea(_conteos(), tmp_path)
+        assert v["clase"] == "pa-vence-bien"
+        assert "Ninguna glosa por vencer" in v["html"]
 
 
 class TestNoSeRompioLoQueYaFuncionaba:
-    def test_sigue_contando_las_ya_vencidas_aparte(self):
+    def test_las_ya_vencidas_se_cuentan_aparte_y_en_rojo(self, tmp_path):
         """No es lo mismo «vence pronto» que «ya se venció»: decirle al gestor
         que algo vence pronto cuando el plazo ya pasó es tranquilizarlo al
         revés."""
-        b = _bloque()
-        assert "dias_restantes||0) <= 0" in b
-        assert "ya vencida" in b
+        v = _linea(_conteos(VENCIDA=1, CRITICA=2), tmp_path)
+        assert v["clase"] == "pa-vence-rojo"
+        assert "<b>1</b> glosa con el plazo ya vencido" in v["html"]
+        assert "<b>2</b> vencen en 2 días o menos" in v["html"]
 
-    def test_el_rojo_de_ya_vencida_manda_sobre_todo(self):
-        b = _bloque()
-        assert re.search(r"nVencidas\s*>\s*0", b)
-        assert "ya vencido" in b
+    def test_las_criticas_van_en_rojo_antes_de_vencerse(self, tmp_path):
+        v = _linea(_conteos(CRITICA=1), tmp_path)
+        assert v["clase"] == "pa-vence-rojo"
+        assert "<b>1</b> glosa vence en 2 días o menos" in v["html"]
+
+    def test_lo_que_vence_pronto_va_en_ambar(self, tmp_path):
+        v = _linea(_conteos(ALTA=2, PREVENTIVO=1), tmp_path)
+        assert v["clase"] == "pa-vence-ambar"
+        assert "<b>3</b> glosas vencen en los próximos 10 días" in v["html"]
+
+    def test_quien_no_puede_ver_vencimientos_no_ve_la_linea(self):
+        """El lector (VIEWER) no tiene /alertas/vencimientos: se le esconde la
+        línea en vez de decirle que falló."""
+        cuerpo = HTML.split("async function paVencimientos(){", 1)[1].split("\n}\n", 1)[0]
+        assert "r.status === 401 || r.status === 403" in cuerpo

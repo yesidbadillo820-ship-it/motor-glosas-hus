@@ -82,7 +82,10 @@ def test_el_codigo_no_usa_modelos_muertos(_clave, campo):
 
 def test_la_cadena_de_groq_no_repite_modelos():
     """Un fallback igual al primario no es respaldo: es el mismo error dos veces."""
+    # 19-10-2026: los respaldos 2 y 3 van vacíos (Groq retiró los modelos que
+    # había ahí). Un renglón vacío no es un respaldo repetido.
     groq = [_defecto(campo) for _clave, campo in CLAVES if _clave.startswith("GROQ")]
+    groq = [m for m in groq if m]
     assert len(groq) == len(set(groq)), groq
 
 

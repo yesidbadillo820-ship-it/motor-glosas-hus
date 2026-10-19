@@ -58,6 +58,9 @@ RUTAS_QUE_SE_PIDEN_SOLAS = frozenset(
         "/inteligencia/diagnostico",
         "/admin/diagnostico",
         "/sistema/ia-presence",
+        # 19-10-2026: el estado de la redacción automática, que la pantalla
+        # consulta sola (como el chip de la IA).
+        "/sistema/ia-modelos",
         "/sistema/version",
         "/sistema/salud",
         "/sistema/salud/publico",

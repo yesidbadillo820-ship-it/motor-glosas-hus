@@ -931,8 +931,14 @@ class TestFix8FechaFacturaComoCups:
 # ════════════════════════════════════════════════════════════════════
 
 GPT_OSS = "openai/gpt-oss-120b"
-QWEN = "qwen/qwen3-32b"
-LLAMA = "llama-3.3-70b-versatile"
+# 19-10-2026. Antes eran "qwen/qwen3-32b" y "llama-3.3-70b-versatile", y el
+# respaldo 1 por defecto era qwen. Groq los retiró (17-07 y 16-08-2026) y el
+# catálogo (app/services/modelos_groq.py) ya no los deja entrar a la cadena.
+# Lo que estas pruebas miden es la diferencia entre un razonador (gpt-oss) y
+# uno que no lo es, así que van nombres de prueba de modelos NO razonadores, y
+# el respaldo se pasa explícito.
+QWEN = "no-razonador-de-prueba-1"
+LLAMA = "no-razonador-de-prueba-2"
 DICTAMEN_OK = "<paciente>JUAN PEREZ</paciente><argumento>NO SE ACEPTA LA GLOSA</argumento>"
 # Acción que simula la respuesta de prod: content vacío, razonamiento
 # agotó el presupuesto (finish_reason='length').
@@ -1102,7 +1108,9 @@ class TestFix9RetryLength:
         """El salto a qwen queda como SEGUNDA línea: solo tras el retry con
         presupuesto duplicado. Y qwen conserva su max_tokens de siempre."""
         svc = svc_groq_f9(
-            {GPT_OSS: [VACIO_POR_LENGTH, VACIO_POR_LENGTH], QWEN: DICTAMEN_OK}, groq_model=GPT_OSS
+            {GPT_OSS: [VACIO_POR_LENGTH, VACIO_POR_LENGTH], QWEN: DICTAMEN_OK},
+            groq_model=GPT_OSS,
+            groq_model_fallback_1=QWEN,
         )
 
         content, modelo = await svc._llamar_groq_con_retry("sys", "user")
@@ -1121,7 +1129,11 @@ class TestFix9RetryLength:
     async def test_vacio_sin_length_no_gasta_retry(self, svc_groq_f9):
         """content vacío con finish_reason normal ('stop') NO es el caso del
         razonador: conserva el comportamiento previo (siguiente modelo ya)."""
-        svc = svc_groq_f9({GPT_OSS: ("", "stop"), QWEN: DICTAMEN_OK}, groq_model=GPT_OSS)
+        svc = svc_groq_f9(
+            {GPT_OSS: ("", "stop"), QWEN: DICTAMEN_OK},
+            groq_model=GPT_OSS,
+            groq_model_fallback_1=QWEN,
+        )
 
         content, modelo = await svc._llamar_groq_con_retry("sys", "user")
 

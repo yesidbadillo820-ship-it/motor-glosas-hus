@@ -32,8 +32,14 @@ from app.core.config import get_settings as _get_settings  # noqa: E402
 _CFG = _get_settings()
 PRIMARIO = _CFG.groq_model
 FALLBACK_1 = _CFG.groq_model_fallback_1
-FALLBACK_2 = _CFG.groq_model_fallback_2
-FALLBACK_3 = _CFG.groq_model_fallback_3
+# 19-10-2026. Los respaldos 2 y 3 de la configuración eran llama-3.3-70b y
+# llama-3.1-8b, que Groq retiró el 16-08-2026; hoy van vacíos porque Groq gratis
+# solo tiene dos modelos de texto vigentes. Esta prueba mide el COMPORTAMIENTO
+# de una cadena de cuatro, así que los dos últimos escalones son nombres de
+# prueba que no están en `modelos_groq.RETIRADOS` (y no empiezan por
+# `openai/gpt-oss`, para no cambiar el presupuesto de tokens).
+FALLBACK_2 = "respaldo-de-prueba-2"
+FALLBACK_3 = "respaldo-de-prueba-3"
 
 RESPUESTA_OK = "<paciente>JUAN PEREZ</paciente><argumento>NO SE ACEPTA LA GLOSA</argumento>"
 
@@ -110,7 +116,14 @@ def svc_factory(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 
     def _crear(**kwargs) -> GlosaService:
-        defaults = {"groq_api_key": "gsk_test", "anthropic_api_key": None, "primary_ai": "groq"}
+        defaults = {
+            "groq_api_key": "gsk_test",
+            "anthropic_api_key": None,
+            "primary_ai": "groq",
+            # Ver la nota de FALLBACK_2 / FALLBACK_3 arriba (19-10-2026).
+            "groq_model_fallback_2": FALLBACK_2,
+            "groq_model_fallback_3": FALLBACK_3,
+        }
         defaults.update(kwargs)
         return GlosaService(**defaults)
 
@@ -157,7 +170,7 @@ class TestCadenaModelos:
         assert svc.groq_model_fallback_3 == FALLBACK_3
 
     def test_override_que_coincide_con_fallback_no_duplica(self, svc_factory):
-        # GROQ_MODEL=llama-3.3-70b-versatile (override del usuario) — el
+        # GROQ_MODEL igual a un respaldo (override del usuario) — el
         # mismo modelo no debe intentarse dos veces.
         svc = svc_factory(groq_model=FALLBACK_3)
         assert svc._modelos_groq() == [FALLBACK_3, FALLBACK_1, FALLBACK_2]

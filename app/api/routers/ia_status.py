@@ -29,23 +29,26 @@ router = APIRouter(prefix="/ia-status", tags=["ia-status"])
 
 
 def _cadena_groq() -> list[str]:
-    """La cadena de modelos Groq, leída de la configuración y sin repetidos.
+    """La cadena de modelos Groq que de verdad se va a intentar.
 
-    Única fuente de verdad: `app/core/config.py`. Nunca escribir acá el nombre
-    de un modelo — ese fue el error que dejó a `llama-4-scout` figurando como
-    primario durante dos semanas después de que Groq lo retiró.
+    Única fuente de verdad: `app/core/config.py`, pasada por el catálogo
+    `app/services/modelos_groq.py` (el mismo filtro que usa GlosaService: sin
+    repetidos, sin retirados, sin los que Groq ya no tiene activos). Nunca
+    escribir acá el nombre de un modelo — ese fue el error que dejó a
+    `llama-4-scout` figurando como primario durante dos semanas después de que
+    Groq lo retiró.
     """
+    from app.services import modelos_groq
+
     c = get_settings()
-    cadena: list[str] = []
-    for modelo in (
-        c.groq_model,
-        c.groq_model_fallback_1,
-        c.groq_model_fallback_2,
-        c.groq_model_fallback_3,
-    ):
-        if modelo and modelo not in cadena:
-            cadena.append(modelo)
-    return cadena
+    return modelos_groq.cadena(
+        (
+            c.groq_model,
+            c.groq_model_fallback_1,
+            c.groq_model_fallback_2,
+            c.groq_model_fallback_3,
+        )
+    )
 
 
 PROVEEDORES_INFO = {
@@ -121,14 +124,11 @@ def listar_proveedores(
         else:  # groq
             info["api_key_configurada"] = bool(cfg.groq_api_key)
             info["modelo_actual"] = cfg.groq_model
-            # Cadena interna de modelos Groq (12-jun-2026): primario + 2
-            # fallbacks que se agotan ANTES de saltar a Anthropic (espejo
-            # de GlosaService._modelos_groq, con dedupe).
-            cadena: list[str] = []
-            for m in (cfg.groq_model, cfg.groq_model_fallback_1, cfg.groq_model_fallback_2):
-                if m and m not in cadena:
-                    cadena.append(m)
-            info["modelos_cadena"] = cadena
+            # Cadena interna de modelos Groq que se agota ANTES de saltar a
+            # Anthropic. 19-10-2026: completa (antes cortaba en 3) y pasada por
+            # el mismo catálogo que usa GlosaService._modelos_groq.
+            info["modelos_cadena"] = _cadena_groq()
+            info["modelos_disponibles"] = info["modelos_cadena"]
             info["clave"] = clave_para_log(cfg.groq_api_key)
         info["es_primary"] = clave == primary
         info["clave"] = clave

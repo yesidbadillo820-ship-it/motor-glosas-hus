@@ -1,15 +1,17 @@
 """Defaults y overrides por env de los modelos Groq.
 
-Decisión 16-jun-2026 ronda 8 (dueño + banco de respuestas HUS): la cadena
-de modelos Groq quedó en
+19-10-2026: Groq retiró para las claves gratis qwen/qwen3-32b (17-07-2026),
+llama-3.3-70b-versatile y llama-3.1-8b-instant (16-08-2026), que eran los
+respaldos 1, 2 y 3. La cadena quedó en
 
     openai/gpt-oss-120b (primario desde el 05-08-2026)
-    → qwen/qwen3-32b (fallback 1)
-    → qwen/qwen3-32b (fallback 2)
-    → llama-3.3-70b-versatile (fallback 3)
+    → openai/gpt-oss-20b (fallback 1, el reemplazo que indica Groq)
+    → vacío (fallback 2)
+    → vacío (fallback 3)
 
-Ver el comentario completo en app/core/config.py y la aplicación de la
-cadena en GlosaService._llamar_groq_con_retry.
+Ver el comentario completo en app/core/config.py, el catálogo en
+app/services/modelos_groq.py y la aplicación de la cadena en
+GlosaService._llamar_groq_con_retry.
 """
 
 from app.core.config import Settings, get_settings
@@ -43,17 +45,19 @@ class TestDefaultsModelosGroq:
         s = _settings_limpio(monkeypatch)
         assert s.groq_model != "llama-3.3-70b-versatile"
 
-    def test_fallback_1_es_qwen(self, monkeypatch):
+    # 19-10-2026: estas tres pruebas esperaban qwen3-32b, llama-3.3-70b y
+    # llama-3.1-8b, que Groq retiró. Ahora esperan lo vigente.
+    def test_fallback_1_es_gpt_oss_20b(self, monkeypatch):
         s = _settings_limpio(monkeypatch)
-        assert s.groq_model_fallback_1 == "qwen/qwen3-32b"
+        assert s.groq_model_fallback_1 == "openai/gpt-oss-20b"
 
-    def test_fallback_2_es_llama_33(self, monkeypatch):
+    def test_fallback_2_va_vacio(self, monkeypatch):
         s = _settings_limpio(monkeypatch)
-        assert s.groq_model_fallback_2 == "llama-3.3-70b-versatile"
+        assert s.groq_model_fallback_2 == ""
 
-    def test_fallback_3_es_llama_31_instant(self, monkeypatch):
+    def test_fallback_3_va_vacio(self, monkeypatch):
         s = _settings_limpio(monkeypatch)
-        assert s.groq_model_fallback_3 == "llama-3.1-8b-instant"
+        assert s.groq_model_fallback_3 == ""
 
     def test_cadena_sin_duplicados_por_default(self, monkeypatch):
         s = _settings_limpio(monkeypatch)
@@ -63,7 +67,9 @@ class TestDefaultsModelosGroq:
             s.groq_model_fallback_2,
             s.groq_model_fallback_3,
         ]
-        assert len(cadena) == len(set(cadena))
+        # Un renglón vacío no es un modelo repetido: es que no hay más.
+        llenos = [m for m in cadena if m]
+        assert len(llenos) == len(set(llenos))
 
 
 class TestOverridePorEnv:
