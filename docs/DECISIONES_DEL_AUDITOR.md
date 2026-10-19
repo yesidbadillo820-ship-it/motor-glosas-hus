@@ -2062,7 +2062,7 @@ aquí y pasa a su frente.
   la hoja `A_MANO_EN_DGH` y en `NO_INCLUIDOS`. *(19-10-2026 · «ESTAN ASI EN
   DGH, Y LAS OTRAS QUE HACEN FALTA?» · decide Yesid)*
 
-- **P-78 · AXA: ¿el DGH le acepta el código del hospital en SLNSERPRO, o sólo
+- **P-80 · AXA: ¿el DGH le acepta el código del hospital en SLNSERPRO, o sólo
   el SOAT, como al ADRES?** AXA es un seguro SOAT, y al ADRES el DGH sólo le
   aceptó el código SOAT (AD-01). Para AXA no se ha probado. *Mientras tanto:*
   el código del DGH, como en las demás entidades (DGH-06). Si el cargue

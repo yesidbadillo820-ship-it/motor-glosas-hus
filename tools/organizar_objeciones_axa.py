@@ -111,7 +111,7 @@ from _cruce_dgh import (  # noqa: E402
     traza,
     verificar_reglas,
 )
-from _dinero import a_entero, a_texto  # noqa: E402
+from _dinero import a_entero, a_numero, a_texto  # noqa: E402
 
 logger = logging.getLogger("organizar_axa")
 
@@ -704,19 +704,14 @@ def _mismo(a: int, b: int) -> bool:
 _RE_NUMERO = re.compile(r"\d+(?:[.,]\d+)?")
 
 
-def _numeros(texto: str) -> set[str]:
-    """Las cifras de un nombre, con «5.000» = 5000 y «2.5» = 2.5."""
-    salida = set()
-    for m in _RE_NUMERO.findall(str(texto or "")):
-        crudo = m.replace(",", ".")
-        if re.fullmatch(r"\d{1,3}\.\d{3}", crudo):
-            crudo = crudo.replace(".", "")
-        try:
-            valor = float(crudo)
-        except ValueError:
-            continue
-        salida.add(f"{valor:g}")
-    return salida
+def _cifras(texto: str) -> set[str]:
+    """Las cifras de un nombre: «5.000 UI» → 5000, «2.5G/5ML» → 2.5 y 5.
+
+    Cada cifra se lee con el lector único (`_dinero.a_numero`): su regla —un
+    separador seguido de tres dígitos es de miles— es justo la que separa
+    «HEPARINA 5.000 UI» de «DIPIRONA 2.5 G».
+    """
+    return {f"{a_numero(m):g}" for m in _RE_NUMERO.findall(str(texto or ""))}
 
 
 def _palabras_que_nombran(texto: str) -> list[str]:
@@ -774,15 +769,15 @@ def servicios_del_item(nombre: str, servicios: dict[str, Servicio]) -> tuple[lis
         return [], False
     mejor = max(c for c, _ in candidatos)
     elegidos = [s for c, s in candidatos if c == mejor]
-    cifras = _numeros(norm_header(nombre))
+    cifras = _cifras(norm_header(nombre))
     if cifras and len(elegidos) > 1:
-        puntos = [(len(cifras & _numeros(norm_header(s.descripcion))), s) for s in elegidos]
+        puntos = [(len(cifras & _cifras(norm_header(s.descripcion))), s) for s in elegidos]
         tope = max(p for p, _ in puntos)
         if tope:
             elegidos = [s for p, s in puntos if p == tope]
     unica = len(elegidos) == len(candidatos)
     cifras_completas = bool(cifras) and all(
-        cifras <= _numeros(norm_header(s.descripcion)) for s in elegidos
+        cifras <= _cifras(norm_header(s.descripcion)) for s in elegidos
     )
     firme = unica or mejor >= 2 or len(nombran) == 1 or cifras_completas
     return elegidos, firme

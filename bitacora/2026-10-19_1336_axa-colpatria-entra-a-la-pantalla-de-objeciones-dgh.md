@@ -70,7 +70,7 @@ viejos.
 
 #### PENDIENTE
 
-- **SLNSERPRO de AXA sin comprobar (P-78).** AXA es SOAT, como el ADRES, y al
+- **SLNSERPRO de AXA sin comprobar (P-80).** AXA es SOAT, como el ADRES, y al
   ADRES el DGH sólo le aceptó el código SOAT. El archivo lleva el código del
   DGH, que es la regla general. Si el cargue contesta «la cuenta por cobrar no
   tiene asociado el servicio», es eso.
@@ -102,7 +102,7 @@ viejos.
 - **`tools/_cruce_dgh.py`**: alias «SERVICIO DGH» de la columna del código.
 - **`app/services/objeciones_dgh_service.py`**: entidad `axa` y armador
   `_filas_axa`. **`static/index.html`**: la ayuda del botón nombra a AXA.
-- **`docs/DECISIONES_DEL_AUDITOR.md`**: OT-05, OT-06 y P-78. DGH-06 y DGH-16
+- **`docs/DECISIONES_DEL_AUDITOR.md`**: OT-05, OT-06 y P-80. DGH-06 y DGH-16
   pasan a 14 entidades.
 - Pruebas:
   - `tests/test_tools/test_organizar_objeciones_axa.py`: 61 pruebas.
