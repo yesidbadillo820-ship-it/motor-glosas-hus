@@ -4736,6 +4736,49 @@ TARIFA_SIN_FECHA = "NO DETERMINADA (FALTA LA FECHA DEL SERVICIO)"
 # Parte del cupo de los soportes que se guarda para los del servidor cuando
 # además hay PDF subidos (lo propuso Claude el 19-10, MP-04).
 _CUPO_DEL_SERVIDOR = 0.4
+# Lo que va antes de lo subido —el mapa del auditor forense y el inventario—
+# se conserva, pero no puede quedarse con más de esta parte del cupo: si pasa,
+# se recorta el mapa por renglones; el inventario nunca (revisión en contra de
+# MP-04, 19-10; lo propuso Claude). El mapa HTML no tiene tope propio.
+_CUPO_DE_LO_QUE_VA_ANTES = 1 / 3
+_AVISO_DE_LO_SUBIDO = (
+    "\n[… lo subido sigue; se recorta para dejar lugar a los soportes del servidor …]\n\n"
+)
+
+
+def _cortar_sin_partir_rotulos(texto: str, n: int) -> str:
+    """Lo que cabe de `texto` en `n` letras, cortado en un fin de renglón (en
+    una palabra si el renglón es muy largo), sin dejar al final un rótulo
+    «═══ … ═══» a medias o sin su texto."""
+    if len(texto) <= n:
+        return texto
+    corte = texto[: max(0, n)]
+    renglon = corte.rfind("\n")
+    if renglon >= 0 and n - renglon <= 400:
+        corte = corte[:renglon]
+    elif " " in corte:
+        corte = corte[: corte.rfind(" ")]
+    corte = corte.rstrip()
+    ultimo = corte.rsplit("\n", 1)[-1]
+    if "═══" in ultimo and not (ultimo.count("═══") >= 2 and " FIN " in ultimo):
+        corte = corte[: len(corte) - len(ultimo)].rstrip()
+    return corte
+
+
+def _recortar_el_mapa(prefijo: str, maximo: int) -> str:
+    """`prefijo` con el mapa forense recortado por renglones hasta caber en
+    `maximo`. Sin mapa, o si no hay cómo, se devuelve igual."""
+    inicio = prefijo.find("═══ EVIDENCIA FORENSE")
+    fin = prefijo.find("═══ FIN EVIDENCIA FORENSE ═══")
+    abre = prefijo.find("\n", inicio) if inicio >= 0 else -1
+    if abre < 0 or fin < 0 or abre >= fin:
+        return prefijo
+    from app.services.auditor_forense import _recortar_por_renglones
+
+    encabezado, cuerpo, resto = prefijo[: abre + 1], prefijo[abre + 1 : fin], prefijo[fin:]
+    # 80: la nota «(… el mapa sigue; …)» que agrega `_recortar_por_renglones`.
+    cabe = max(0, maximo - len(encabezado) - len(resto) - 1 - 80)
+    return encabezado + _recortar_por_renglones(cuerpo.rstrip("\n"), cabe) + "\n" + resto
 
 
 def recortar_soportes_con_reparto(contexto: str, tope: int) -> str:
@@ -4747,23 +4790,38 @@ def recortar_soportes_con_reparto(contexto: str, tope: int) -> str:
     IA aunque se «sumara». Ahora, si hay PDF subidos y no cabe todo, el
     servidor se queda con hasta el 40 % del cupo, o con más si lo subido no lo
     usa. Sin PDF subidos el corte es el de siempre.
+
+    Revisión en contra de MP-04 (19-10): el mapa forense y el inventario van
+    antes de lo subido y se comían su parte; con un mapa HTML largo el PDF del
+    gestor no llegaba, ni su rótulo. Ahora lo que va antes del primer
+    «═══ DOCUMENTO:» se conserva (si pasa de un tercio del cupo se recorta el
+    mapa, nunca el inventario) y el 60/40 se reparte sobre lo que queda. Los
+    cortes caen en fin de renglón, para no partir un rótulo.
     """
     if not contexto or len(contexto) <= tope:
         return (contexto or "").strip()
-    i = contexto.find("═══ SOPORTE AUTO")
-    cabeza = contexto[:i] if i > 0 else ""
-    if i <= 0 or "═══ DOCUMENTO:" not in cabeza:
+    j = contexto.find("═══ DOCUMENTO:")
+    if j < 0:
         return contexto[:tope].strip()
-    cola = contexto[i:]
-    para_la_cola = min(len(cola), max(tope - len(cabeza), int(tope * _CUPO_DEL_SERVIDOR)))
-    para_la_cabeza = max(0, tope - para_la_cola)
-    if len(cabeza) <= para_la_cabeza:
-        return (cabeza + cola[: tope - len(cabeza)]).strip()
-    return (
-        cabeza[:para_la_cabeza].rstrip()
-        + "\n[… lo subido sigue; se recorta para dejar lugar a los soportes del servidor …]\n\n"
-        + cola[:para_la_cola]
-    ).strip()
+    prefijo, documentos = contexto[:j], contexto[j:]
+    maximo_del_prefijo = int(tope * _CUPO_DE_LO_QUE_VA_ANTES)
+    if len(prefijo) > maximo_del_prefijo:
+        prefijo = _recortar_el_mapa(prefijo, maximo_del_prefijo)
+    cupo = tope - len(prefijo)
+    if cupo <= 0:
+        return _cortar_sin_partir_rotulos(prefijo, tope).strip()
+    i = documentos.find("═══ SOPORTE AUTO")
+    if i < 0:
+        return (prefijo + _cortar_sin_partir_rotulos(documentos, cupo)).strip()
+    subido, cola = documentos[:i], documentos[i:]
+    para_la_cola = min(len(cola), max(cupo - len(subido), int(cupo * _CUPO_DEL_SERVIDOR)))
+    para_lo_subido = cupo - para_la_cola
+    if len(subido) <= para_lo_subido:
+        return (prefijo + subido + _cortar_sin_partir_rotulos(cola, cupo - len(subido))).strip()
+    lo_que_cabe = _cortar_sin_partir_rotulos(subido, para_lo_subido)
+    # El aviso, solo si de verdad entró algo de lo subido.
+    aviso = _AVISO_DE_LO_SUBIDO if "═══ DOCUMENTO:" in lo_que_cabe else "\n\n"
+    return (prefijo + lo_que_cabe + aviso + _cortar_sin_partir_rotulos(cola, para_la_cola)).strip()
 
 
 def build_user_prompt(

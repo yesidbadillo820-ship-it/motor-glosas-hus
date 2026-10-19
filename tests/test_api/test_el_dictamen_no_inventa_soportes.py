@@ -21,6 +21,8 @@ verificado se le pasa como DATO DEL CASO, que es lo que es.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from app.api.routers.analizar import _inventario_de_soportes
@@ -95,7 +97,8 @@ class TestSeLeEntregaAlPrompt:
         fuente = (
             Path(__file__).resolve().parents[2] / "app" / "api" / "routers" / "analizar.py"
         ).read_text(encoding="utf-8")
-        assert "_inventario_de_soportes(numero_factura, req_id)" in fuente
+        # Desde la revisión en contra de MP-04 (19-10) también recibe lo subido.
+        assert re.search(r"_inventario_de_soportes\(\s*numero_factura,\s*req_id\b", fuente)
         assert "contexto_pdf = _inventario" in fuente
 
 
