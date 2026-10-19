@@ -76,42 +76,85 @@ def _pastillas(datos: dict, tmp_path: Path) -> str:
 
 
 class TestSoloPreguntaLoQueFalta:
-    """Al enviar, la guía pregunta uno por uno lo que falta, en el orden del 10-09."""
+    """Al enviar, la guía pregunta uno por uno lo que falta: la entidad, la
+    factura y las fechas, y desde el 19-10 también la etapa y el valor
+    aceptado. Yesid: «P-74 - debe preguntar» (MP-03)."""
 
-    def test_con_todo_no_pregunta_nada(self, tmp_path):
-        falta = _json(
-            "paQueFalta({eps:'COOSALUD EPS', factura:'HUS0000541440', f_rad:'2026-04-02',"
-            " f_rec:'2026-05-10'}, {})",
-            tmp_path,
-        )
+    TODO = "{eps:'COOSALUD EPS', factura:'HUS0000541440', f_rad:'2026-04-02', f_rec:'2026-05-10'}"
+
+    def test_con_todo_pregunta_la_etapa_y_el_valor(self, tmp_path):
+        assert _json("paQueFalta(" + self.TODO + ", {})", tmp_path) == ["etapa", "valor"]
+
+    def test_contestados_ya_no_pregunta_nada(self, tmp_path):
+        falta = _json("paQueFalta(" + self.TODO + ", {etapa:true, valor:true})", tmp_path)
         assert falta == []
 
-    def test_sin_nada_pregunta_entidad_factura_y_fechas_en_ese_orden(self, tmp_path):
-        assert _json("paQueFalta({}, {})", tmp_path) == ["eps", "factura", "fechas"]
+    def test_sin_nada_pregunta_en_este_orden(self, tmp_path):
+        assert _json("paQueFalta({}, {})", tmp_path) == [
+            "eps",
+            "factura",
+            "fechas",
+            "etapa",
+            "valor",
+        ]
 
     def test_otra_sin_definir_cuenta_como_sin_entidad(self, tmp_path):
         falta = _json(
             "paQueFalta({eps:'OTRA / SIN DEFINIR', factura:'X', f_rad:'2026-01-01',"
-            " f_rec:'2026-01-02'}, {})",
+            " f_rec:'2026-01-02'}, {etapa:true, valor:true})",
             tmp_path,
         )
         assert falta == ["eps"]
 
     def test_con_una_sola_fecha_todavia_faltan(self, tmp_path):
-        falta = _json("paQueFalta({eps:'SURA', factura:'X', f_rad:'2026-01-01'}, {})", tmp_path)
+        falta = _json(
+            "paQueFalta({eps:'SURA', factura:'X', f_rad:'2026-01-01'}, {etapa:true, valor:true})",
+            tmp_path,
+        )
         assert falta == ["fechas"]
 
     def test_lo_que_ya_se_pregunto_no_se_vuelve_a_preguntar(self, tmp_path):
         """Si el gestor dijo «seguir sin el dato» u «OTRA», no se le pregunta en
         bucle: la guía contesta y sigue."""
-        falta = _json("paQueFalta({}, {eps:true, factura:true, fechas:true})", tmp_path)
+        falta = _json(
+            "paQueFalta({}, {eps:true, factura:true, fechas:true, etapa:true, valor:true})",
+            tmp_path,
+        )
         assert falta == []
 
-    def test_la_guia_no_pregunta_etapa_valor_ni_tono(self, tmp_path):
-        """Esos tres van a la vista en pastillas, con el valor que va a salir;
-        se cambian con un clic. Preguntarlos siempre era el formulario de antes."""
-        falta = _json("paQueFalta({eps:'SURA', factura:'X', f_rad:'a', f_rec:'b'}, {})", tmp_path)
-        assert not {"etapa", "valor", "tono"} & set(falta)
+    @pytest.mark.parametrize("modo", ["aceptar_total", "aceptar_parcial"])
+    def test_con_el_concepto_marcado_el_valor_lo_pone_el_modo(self, tmp_path, modo):
+        falta = _json(
+            "paQueFalta(Object.assign(" + self.TODO + ", {modo:'" + modo + "'}), {})", tmp_path
+        )
+        assert falta == ["etapa"]
+
+    def test_el_tono_no_se_pregunta(self, tmp_path):
+        """El tono va a la vista en su pastilla; MP-03 solo nombra etapa y valor."""
+        falta = _json("paQueFalta({}, {})", tmp_path)
+        assert "tono" not in falta
+
+    def test_la_etapa_que_dice_la_glosa(self, tmp_path):
+        assert (
+            correr("paEtapaDelTexto('COOSALUD RATIFICA LA GLOSA TA0201')", tmp_path)
+            == "RATIFICACION"
+        )
+        assert correr("paEtapaDelTexto('COOSALUD TA0201 DIFERENCIA')", tmp_path) == ""
+
+    def test_la_guia_marca_la_etapa_que_dice_la_glosa(self, tmp_path):
+        antes = (
+            "document.getElementById = function(id){"
+            " return id === 'f-glosa' ? {value:'NUEVA EPS RATIFICA LA GLOSA SO3401'} :"
+            " (id === 'etapa-v' ? {value:'INICIAL'} : null); };"
+        )
+        html = correr("paGuiaControl(paGuiaPaso('etapa'))", tmp_path, antes)
+        marcada = html.split('pa-op-sugerida"', 1)[1].split("</button>", 1)[0]
+        assert "Ratificación" in marcada and "lo dice la glosa" in marcada
+        assert html.count("pa-op-sugerida") == 1
+
+    def test_cambiarla_en_su_pastilla_cuenta_como_contestada(self):
+        cuerpo = HTML.split("function paGuiaResponder(v){", 1)[1].split("\n}\n", 1)[0]
+        assert "else if(p.id === 'etapa' || p.id === 'valor') paYaContestado(p.id);" in cuerpo
 
 
 class TestLaFacturaDelTexto:
@@ -543,7 +586,7 @@ class TestOtraGlosaNoHeredaLaEntidad:
     def test_la_entidad_que_choca_con_el_texto_se_pregunta(self, tmp_path):
         falta = _json(
             "paQueFalta({eps:'DISPENSARIO MEDICO', eps_en_texto:'COOSALUD', factura:'X',"
-            " f_rad:'2026-01-01', f_rec:'2026-01-02'}, {})",
+            " f_rad:'2026-01-01', f_rec:'2026-01-02'}, {etapa:true, valor:true})",
             tmp_path,
         )
         assert falta == ["eps"]

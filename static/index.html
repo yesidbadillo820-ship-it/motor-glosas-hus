@@ -2612,6 +2612,9 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
   border-radius:var(--sds-radius-md);cursor:pointer;
   font-size:.8rem;text-align:left;transition:var(--sds-transition-fast)}
 .pa-op:hover{background:var(--sds-blue-50);border-color:var(--sds-blue-500)}
+/* La etapa que dice la glosa, o la que ya estaba: se ve marcada y el gestor confirma (MP-03). */
+.pa-op.pa-op-sugerida{border-color:var(--sds-blue-500);border-width:2px;font-weight:600}
+.pa-op-nota{font-weight:400;color:var(--text3,#64748b)}
 .pa-btn-ancho{width:100%}
 .pa-pie{display:flex;gap:var(--sds-sp-3);justify-content:center;flex-wrap:wrap}
 .pa-link{background:none;border:none;color:var(--text3,#64748b);font-size:.74rem;
@@ -17914,10 +17917,19 @@ function paGuiaControl(p){
          + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-eps\').value)">Continuar</button>' + pie;
   }
   if(p.tipo === 'etapa'){
+    // La que dice el texto, o la que ya está: se ve marcada, el gestor confirma (MP-03).
+    var delTexto = paEtapaDelTexto(_val('f-glosa'));
+    var marcada = delTexto || _val('etapa-v') || 'INICIAL';
+    var _op = function(v, rotulo){
+      var nota = (v === delTexto) ? ' <span class="pa-op-nota">· lo dice la glosa</span>' : '';
+      return '<button type="button" class="pa-op' + (v === marcada ? ' pa-op-sugerida' : '') + '"'
+        + (v === marcada ? ' aria-current="true"' : '')
+        + ' onclick="paGuiaResponder(\'' + v + '\')">' + rotulo + nota + '</button>';
+    };
     return '<div class="pa-ops">'
-      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'INICIAL\')">Respuesta inicial</button>'
-      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'RATIFICACION\')">Ratificación</button>'
-      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'RESPUESTA\')">Segunda respuesta</button>'
+      + _op('INICIAL', 'Respuesta inicial')
+      + _op('RATIFICACION', 'Ratificación')
+      + _op('RESPUESTA', 'Segunda respuesta')
       + '</div>' + pie;
   }
   if(p.tipo === 'tono'){
@@ -18029,6 +18041,8 @@ function paGuiaResponder(v){
     // Lo que ya se preguntó en esta glosa no se vuelve a preguntar, aunque
     // la respuesta haya sido «seguir sin el dato» u «OTRA / SIN DEFINIR».
     if(PA_GUIA.modo === 'faltan') PA_SALTADOS[p.id] = true;
+    // La etapa o el valor cambiados desde su pastilla ya están contestados.
+    else if(p.id === 'etapa' || p.id === 'valor') paYaContestado(p.id);
     paGuiaSiguiente();
     return;
   }
@@ -18126,15 +18140,34 @@ function paEntidadDelTexto(texto, opciones, normalizar){
 }
 
 // ─── Lo que falta antes de analizar (19-10-2026) ─────────────────────────
-// Al tocar «enviar», el motor pregunta uno por uno SOLO lo que falta. Lo
-// demás ya está a la vista en las pastillas, cada una con su valor: la
-// entidad, la factura, las fechas, la etapa, el valor aceptado y el tono.
+// Al tocar «enviar», el motor pregunta uno por uno lo que falta: la entidad,
+// la factura y las fechas. La etapa y el valor aceptado también, una vez por
+// glosa, aunque tengan su valor de siempre: Yesid, 19-10, «P-74 - debe
+// preguntar» (MP-03). El tono no se pregunta: se ve en su pastilla.
 var PA_SALTADOS = {};
+
+// Lo que el gestor ya contestó o saltó vale para ESTE texto (paEnviar lo
+// vacía cuando cambia). Al cambiar la etapa o el valor desde su pastilla
+// también cuenta como contestado.
+function paYaContestado(id){
+  var t = _paVal('f-glosa');
+  if(PA_SALTADOS._texto !== t) PA_SALTADOS = { _texto: t };
+  PA_SALTADOS[id] = true;
+}
+
+// La etapa que dice el texto de la glosa, si lo dice; si no, «».
+function paEtapaDelTexto(texto){
+  var t = String(texto || '').toUpperCase();
+  if(/RATIFIC/.test(t)) return 'RATIFICACION';
+  return '';
+}
 
 // Puro: recibe lo que hay y devuelve, en el orden de la guía, lo que falta.
 // Entidad: obligatoria. Factura: enciende los soportes (15-09). Fechas: sin
-// ellas no se revisa la extemporaneidad. Lo que el gestor ya saltó en esta
-// glosa no se vuelve a preguntar.
+// ellas no se revisa la extemporaneidad. Etapa y valor aceptado: MP-03. Si
+// el concepto ya está marcado «Aceptar» en la lista, el valor lo pone ese
+// modo y no se pregunta. Lo que el gestor ya contestó o saltó en esta glosa
+// no se vuelve a preguntar.
 function paQueFalta(d, saltados){
   saltados = saltados || {};
   var falta = [];
@@ -18145,6 +18178,8 @@ function paQueFalta(d, saltados){
   else if(d.eps_en_texto && String(d.eps_en_texto).toUpperCase() !== eps && !saltados.eps) falta.push('eps');
   if(!String(d.factura || '').trim() && !saltados.factura) falta.push('factura');
   if((!d.f_rad || !d.f_rec) && !saltados.fechas) falta.push('fechas');
+  if(!saltados.etapa) falta.push('etapa');
+  if(!saltados.valor && d.modo !== 'aceptar_total' && d.modo !== 'aceptar_parcial') falta.push('valor');
   return falta;
 }
 
@@ -18353,7 +18388,7 @@ function paEnviar(){
   var datos = {
     eps: _paVal('eps-sel'), factura: _paVal('f-factura'),
     f_rad: _paVal('f-rad'), f_rec: _paVal('f-rec'), texto: _paVal('f-glosa'),
-    eps_en_texto: paEntidadQueChoca()
+    eps_en_texto: paEntidadQueChoca(), modo: window._concepto_modo_actual || ''
   };
   // Lo saltado vale para ESTE texto. Si el gestor pega otra glosa, se vuelve
   // a preguntar (antes quedaba saltado hasta analizar o «Nueva glosa»).

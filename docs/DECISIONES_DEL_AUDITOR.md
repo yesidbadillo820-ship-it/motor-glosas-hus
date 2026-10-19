@@ -1775,13 +1775,12 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - **El modo de color** sigue arrancando en claro (06-10). En oscuro se usa el
     azul del motor.
   - **La guía del 10-09 sigue.** Al tocar la flecha, el motor pregunta uno por
-    uno solo lo que falta: la entidad, la factura y las fechas. La etapa
-    (Inicial), el valor aceptado ($0) y el tono (Conciliador) no se preguntan,
-    porque se ven en las pastillas con el valor que va a salir (P-74). La guía
-    completa, dato por dato, sigue en el «+».
+    uno solo lo que falta: la entidad, la factura y las fechas. La guía
+    completa, dato por dato, sigue en el «+». *(Cambió el 19-10: la etapa y el
+    valor aceptado también se preguntan, MP-03. El tono no.)*
   - **«Automático»:** el gestor ve si la IA está lista, sin el nombre del
     proveedor (06-10). El administrador ve qué modelo escribe y cuál es el
-    respaldo. No se ofrece escoger un modelo de pago (G-24, P-77).
+    respaldo. *(Cambió el 19-10: se puede escoger, MP-06.)*
   - **«Lectura PDF avanzada»,** que es de pago, solo la ve el administrador
     (G-24).
   - **Otra glosa pegada encima de la anterior** (o la caja borrada) es otra
@@ -1814,6 +1813,75 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - **Nunca sube solo a un modelo nuevo.** Si Groq publica uno mejor, primero se
     mide con el juego dorado y lo aprueba Yesid.
   - **Sin gasto nuevo.** No se prende ningún proveedor de pago (G-24).
+  - → *Sin preguntar:* así.
+
+Las seis que siguen son las respuestas de Yesid del 19-10-2026 a P-74…P-79 de
+«Analizar glosa», más un pedido nuevo que él mismo numeró P-80. Contestó por
+número, una línea cada una. El número P-74 también lo tiene otra pregunta de
+ese día (las facturas viejas de COOSALUD en DGH, en la sección 7), que sigue
+abierta: la respuesta «debe preguntar» es de la guía, la única de las dos que
+pregunta eso.
+
+- **MP-03 · La guía pregunta la etapa y el valor aceptado.** Yesid: «P-74 -
+  debe preguntar». La pregunta era si la guía los pregunta siempre, como el
+  10-09. *(19-10-2026)*
+  - Al tocar la flecha, además de la entidad, la factura y las fechas, la guía
+    pregunta la etapa y el valor aceptado, uno por uno, una vez por glosa.
+  - *Lo propuso Claude:* si el texto dice ratificación, la pregunta de la etapa
+    la trae marcada; el gestor confirma.
+  - → *Sin preguntar:* así.
+
+- **MP-04 · Los PDF que sube el gestor se suman a los soportes del servidor.**
+  Yesid: «P-75 - se suma». *(19-10-2026)*
+  - Antes, si lo subido traía más de 1.000 letras, la IA dejaba de leer el
+    texto de los soportes del servidor de radicación. Ahora lee las dos cosas.
+  - *Lo propuso Claude:* primero lo subido, y después los del servidor, con
+    su mismo tope.
+  - → *Sin preguntar:* así.
+
+- **MP-05 · Los casos complejos van primero a Claude, y si no, a Groq.** Yesid:
+  «P-76 - se van pero si no pasan a grok». *(19-10-2026)*
+  - Es lo que ya hace el motor: un caso complejo (desde $10 millones, tres
+    códigos, tutela…) se manda a Claude («R-CEREBRO #5»). Si Claude no
+    contesta (hoy la red del HUS lo corta), pasa a Groq. Desde el 19-10 no
+    insiste durante 10 minutos.
+  - El día que Sistemas abra Anthropic y haya clave, eso se paga. Es la
+    excepción a G-24 que Yesid dejó con esta respuesta.
+  - → *Sin preguntar:* así.
+
+- **MP-06 · Se puede escoger el modelo y pedir que «piense a fondo».** Yesid:
+  «P-77 - si». La pregunta era si los gestores, o solo el administrador, deben
+  poder escoger otro modelo o pedir que piense a fondo, sabiendo que eso
+  cuesta más cupo. *(19-10-2026)*
+  - *Lo propuso Claude, para no chocar con la regla del 06-10* (el proveedor y
+    el modelo solo los ve el administrador):
+    - el gestor escoge entre «Automático» y «Pensar a fondo», sin nombres de
+      proveedor;
+    - el administrador, además, escoge el modelo de la cadena de Groq.
+  - «Pensar a fondo» le pide a la IA que razone más: tarda más y gasta más
+    cupo. «Automático» queda igual que antes.
+  - → *Sin preguntar:* así, hasta que Yesid diga otra cosa sobre quién escoge.
+
+- **MP-07 · «Seguir sin la factura» no le quita al servidor buscarla en el
+  texto.** Yesid: «P-78 - no». *(19-10-2026)*
+  - Con el campo vacío, el servidor sigue buscando en el texto un número de
+    factura que el servidor de radicación reconozca. La pastilla lo dice.
+  - → *Sin preguntar:* así.
+
+- **MP-08 · Re-analizar una glosa de Mis glosas respeta el «Aceptar».** Yesid:
+  «P-79 - debe respectar». *(19-10-2026)*
+  - El re-análisis manda el modo (defender, aceptar todo, aceptar una parte) y
+    el valor aceptado que se ven en las pastillas. Antes siempre defendía.
+  - → *Sin preguntar:* así.
+
+- **MP-09 · En la misma caja se le pueden hacer preguntas a los PDF.** Yesid:
+  «P-80 - debe el motor tambien permitir en ese mismo consultas, ejemplo le
+  subo un pdf y le pregunto en donde dice que se le realiza el procediendo y
+  debe decir la fecha el medico y todo». *(19-10-2026)*
+  - Se sube el PDF (o se usa lo del servidor de radicación de esa factura), se
+    escribe la pregunta y el motor contesta: el archivo y la página, la fecha,
+    el médico y lo demás que diga el documento.
+  - Lo que el documento no diga no se inventa: se contesta que no aparece.
   - → *Sin preguntar:* así.
 
 ### Ya no se hace (cambiado después)
@@ -2476,58 +2544,6 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     ¿cuenta como afirmar la tarifa? *Mientras tanto:* cuenta.
 
   *(14-10-2026 · revisión en contra de MG-12 · decide Yesid)*
-
-- **P-74 · ¿La guía pregunta siempre la etapa y el valor aceptado? (MP-01)**
-  - El 10-09 la guía los preguntaba siempre.
-  - Desde el 19-10 van en pastillas: Inicial y $0, «se defiende todo».
-  - Si la glosa dice RATIFICACIÓN, la línea de lo leído lo muestra, pero la
-    etapa no cambia sola.
-  - *Mientras tanto:* no se preguntan; se ven y se cambian con un clic.
-- **P-75 · Un PDF que sube el gestor, ¿se suma a los soportes del servidor o
-  los reemplaza?**
-  - Hoy los reemplaza en lo que lee la IA: con más de 1.000 caracteres subidos,
-    la IA no lee los del servidor (`analizar.py`,
-    `_extraer_soportes_del_servidor`).
-  - Su frase del 19-10, «si se requiere subir un soporte se sube», suena a
-    sumar.
-  - **Lo propuso Claude:** sumar, con el mismo tope de 5 documentos, primero lo
-    subido.
-  - *Mientras tanto:* no se tocó; la pantalla lo avisa cuando pasa.
-- **P-76 · El gasto en Claude que el motor hace solo en los casos complejos.**
-  - Con `PRIMARY_AI=groq`, un caso complejo (≥ $10M, tres códigos, tutela…) se
-    manda a Claude Sonnet o a Opus (`glosa_service.py`, «R-CEREBRO #5»).
-  - Hoy no cuesta porque la red del HUS bloquea Anthropic. El día que Sistemas
-    lo abra, empieza a gastar sin que nadie lo escoja, y G-24 dice que no se
-    paga IA.
-  - *Mientras tanto:* no se tocó. ¿Se apaga hasta que Yesid diga?
-- **P-77 · ¿Escoger modelo y «pensar a fondo»?**
-  - En la caja solo está «Automático», el mejor modelo gratis que esté
-    funcionando.
-  - ¿Los gestores, o solo el administrador, deben poder escoger otro modelo o
-    pedir que «piense a fondo»? Eso cuesta más cupo y, en el plan pagado de
-    Groq, más plata.
-  - *Mientras tanto:* solo «Automático».
-
-- **P-78 · «Seguir sin la factura»: ¿el servidor deja de buscarla en el texto?**
-  - Con el campo vacío, el servidor busca en el texto un número de factura (HUS
-    o, si no, de 5 a 9 cifras). Si el servidor de radicación reconoce uno
-    solo, lee sus soportes (`analizar.py`, `_factura_que_reconoce_el_servidor`).
-  - El gestor que toca «Seguir sin la factura» puede creer que no se mira nada.
-  - *Mientras tanto:* la pastilla lo dice así: «el motor solo mira el servidor
-    de radicación si el texto trae una factura que el servidor reconozca».
-
-  *(19-10-2026 · rediseño de «Analizar glosa» · decide Yesid)*
-
-- **P-79 · Re-analizar una glosa de Mis glosas: ¿respeta el «Aceptar» del concepto?**
-  - Hoy `POST /glosas/{id}/reanalizar` rehace siempre una **defensa** con lo
-    guardado. Solo recibe el tono.
-  - Que también reciba el modo («Aceptar 100 %», «Aceptar parcial») y el valor
-    aceptado cambia la plata del escrito.
-  - *Mientras tanto:* con la glosa abierta, la pastilla no dice «Acepta». Para
-    aceptar un concepto se escoge en la lista de conceptos, que lo analiza
-    como glosa nueva.
-
-  *(19-10-2026 · revisión en contra de «Analizar glosa» · decide Yesid)*
 
 ### Mesa de conciliación
 
