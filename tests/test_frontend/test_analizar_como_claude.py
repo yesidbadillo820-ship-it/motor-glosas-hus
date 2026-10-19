@@ -942,3 +942,76 @@ class TestLaEtapaYElValorSinTrampas:
         assert r[0] == ["aceptar_parcial", 80000, 1]
         assert r[1] == ["aceptar_parcial", 1], "otra fila de la lista no cambia el concepto cargado"
         assert r[2] == ["aceptar_total", 2], "la fila de la glosa abierta sí (MP-08)"
+
+
+class TestAutomaticoOPensarAFondo:
+    """MP-06 (19-10-2026, Yesid: «P-77 - si»). El gestor escoge «Automático» o
+    «Pensar a fondo», sin nombres de proveedor; el modelo, solo el administrador."""
+
+    GESTOR = {
+        "estado": "LISTA",
+        "mensaje": "La redacción automática está lista.",
+        "es_admin": False,
+    }
+
+    def test_el_gestor_ve_las_dos_opciones_sin_proveedor(self, tmp_path):
+        html = correr("paModeloHTML(" + json.dumps(self.GESTOR) + ")", tmp_path)
+        assert "Automático" in html and "Pensar a fondo" in html and "gasta más cupo" in html
+        for nombre in PROVEEDORES:
+            assert nombre not in html, nombre
+        assert "SOLO ADMINISTRADOR" not in html
+
+    def test_la_escogida_se_ve_marcada(self, tmp_path):
+        antes = "PA_IA.modo = 'profundo';"
+        html = correr("paModeloHTML(" + json.dumps(self.GESTOR) + ")", tmp_path, antes)
+        marcada = html.split('pa-sel" aria-pressed="true"', 1)[1].split("</button>", 1)[0]
+        assert "Pensar a fondo" in marcada
+
+    def test_sin_ia_no_se_ofrece_pensar_a_fondo(self, tmp_path):
+        d = dict(self.GESTOR, estado="SIN_IA")
+        html = correr("paModeloHTML(" + json.dumps(d) + ")", tmp_path)
+        assert "paIAEscoger('profundo')" in html
+        boton = html.split("paIAEscoger('profundo')", 1)[0].rsplit("<button", 1)[1]
+        assert " disabled" in boton
+
+    def test_el_administrador_escoge_el_modelo(self, tmp_path):
+        d = dict(
+            self.GESTOR,
+            es_admin=True,
+            detalle={
+                "proveedor": "Groq",
+                "escribe_hoy": {"id": "openai/gpt-oss-120b", "nombre": "GPT-OSS 120B"},
+                "cadena": [
+                    {
+                        "id": "openai/gpt-oss-120b",
+                        "nombre": "GPT-OSS 120B",
+                        "rol": "principal",
+                        "disponible": True,
+                    },
+                    {
+                        "id": "openai/gpt-oss-20b",
+                        "nombre": "GPT-OSS 20B",
+                        "rol": "respaldo",
+                        "disponible": False,
+                    },
+                ],
+                "descartados": [],
+                "verificacion": "EN_VIVO",
+                "de_pago": [],
+            },
+        )
+        html = correr("paModeloHTML(" + json.dumps(d) + ")", tmp_path)
+        assert "SOLO ADMINISTRADOR" in html
+        assert "paIAEscoger(null, 'openai/gpt-oss-120b')" in html
+        assert "paIAEscoger(null, 'openai/gpt-oss-20b')" not in html, (
+            "el que no está disponible no se ofrece"
+        )
+
+    def test_viaja_al_servidor_y_vuelve_a_automatico(self):
+        cuerpo = HTML.split("var multimodalEl = document.getElementById('f-multimodal');", 1)[1][
+            :1400
+        ]
+        assert "if(PA_IA.modo === 'profundo') fd.append('modo_ia', 'profundo');" in cuerpo
+        assert "if(PA_IA.modelo) fd.append('modelo_groq', PA_IA.modelo);" in cuerpo
+        assert "!(window._lote && window._lote.activo)" in cuerpo, "«Analizar todos» no lo usa"
+        assert "PA_IA.modo = 'automatico'; paIAReflejar();" in cuerpo

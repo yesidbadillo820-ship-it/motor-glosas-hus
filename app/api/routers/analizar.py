@@ -1453,6 +1453,36 @@ def get_glosa_service() -> GlosaService:
     )
 
 
+def _fijar_preferencia_ia(
+    modo_ia: Optional[str], modelo_groq: Optional[str], current_user, req_id: str
+) -> None:
+    """MP-06 (19-10-2026, «P-77 - si»): lo escogido para este análisis.
+
+    El modelo solo lo escoge el administrador (regla del 06-10) y solo si está
+    en la cadena vigente; si no, se ignora y queda anotado.
+    """
+    from app.services import modelos_groq, preferencia_ia
+    from app.services.estado_ia_modelos import es_admin
+
+    cadena = modelos_groq.resolver(
+        (
+            getattr(cfg, "groq_model", ""),
+            getattr(cfg, "groq_model_fallback_1", ""),
+            getattr(cfg, "groq_model_fallback_2", ""),
+            getattr(cfg, "groq_model_fallback_3", ""),
+        )
+    ).cadena
+    admin = es_admin(getattr(current_user, "rol", ""))
+    modo, modelo = preferencia_ia.fijar(modo_ia, modelo_groq, es_admin=admin, cadena=cadena)
+    if (modelo_groq or "").strip() and not modelo:
+        logger.info(
+            f"[{req_id}] [IA-ESCOGIDA] modelo pedido sin efecto ({'admin' if admin else 'sin permiso'}"
+            f"; fuera de la cadena o sin rol): {(modelo_groq or '')[:60]}"
+        )
+    if modo != preferencia_ia.AUTOMATICO or modelo:
+        logger.info(f"[{req_id}] [IA-ESCOGIDA] modo={modo} modelo={modelo or 'cadena'}")
+
+
 @router.post(
     "/analizar/async",
     status_code=202,
@@ -1479,6 +1509,10 @@ async def analizar_async(
     valor_aceptado_parcial: Optional[float] = Form(0.0),
     usar_pdf_nativo_soportes: Optional[bool] = Form(False),
     trace_id: Optional[str] = Form(None),
+    # MP-06 (19-10-2026): «Automático» o «Pensar a fondo»; el modelo, solo
+    # del administrador.
+    modo_ia: Optional[str] = Form(None),
+    modelo_groq: Optional[str] = Form(None),
     # 17-09-2026 — cuál renglón de la factura es este. Sin el dato, el
     # anti-duplicado junta en una sola fila los renglones que comparten
     # factura, código de glosa y CUPS, y en una factura eso pasa de verdad.
@@ -1522,6 +1556,8 @@ async def analizar_async(
         _res.cerrar_error(_tid, f"No se pudieron leer los soportes adjuntos: {str(e)[:150]}", 400)
         raise
     _overrides = dict(getattr(request.app, "dependency_overrides", {}) or {})
+    # Se fija ANTES de crear la tarea: `create_task` copia el contexto.
+    _fijar_preferencia_ia(modo_ia, modelo_groq, current_user, _tid)
     asyncio.create_task(
         _correr_analisis_en_fondo(
             trace_id=_tid,
@@ -2081,6 +2117,8 @@ async def analizar(
     valor_aceptado_parcial: Optional[float] = Form(0.0),
     usar_pdf_nativo_soportes: Optional[bool] = Form(False),
     trace_id: Optional[str] = Form(None),
+    modo_ia: Optional[str] = Form(None),
+    modelo_groq: Optional[str] = Form(None),
     archivos: Optional[list[UploadFile]] = File(None),
     db: Session = Depends(get_db),
     service: GlosaService = Depends(get_glosa_service),
@@ -2093,6 +2131,7 @@ async def analizar(
     duplicarla. Esta ruta se conserva intacta para los clientes que la usan
     (el agente de lotes, las pruebas, las herramientas).
     """
+    _fijar_preferencia_ia(modo_ia, modelo_groq, current_user, trace_id or "")
     return await _analizar_impl(
         eps=eps,
         etapa=etapa,

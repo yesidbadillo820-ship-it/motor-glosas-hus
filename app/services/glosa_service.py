@@ -23391,14 +23391,18 @@ class GlosaService:
         que la lista en vivo de Groq ya no tiene activos, y completa con el
         catálogo vigente si tuvo que quitar alguno.
         """
-        from app.services import modelos_groq
+        from app.services import modelos_groq, preferencia_ia
 
-        return modelos_groq.cadena(
-            (
-                self.groq_model,
-                self.groq_model_fallback_1,
-                self.groq_model_fallback_2,
-                getattr(self, "groq_model_fallback_3", None),
+        # MP-06 (19-10): el modelo que escogió el administrador va primero; el
+        # resto de la cadena queda detrás, de respaldo.
+        return preferencia_ia.ordenar_cadena(
+            modelos_groq.cadena(
+                (
+                    self.groq_model,
+                    self.groq_model_fallback_1,
+                    self.groq_model_fallback_2,
+                    getattr(self, "groq_model_fallback_3", None),
+                )
             )
         )
 
@@ -23605,6 +23609,13 @@ class GlosaService:
             # para no repetir el TypeError en cada llamada.
             global _GROQ_SDK_SOPORTA_REASONING_EFFORT
             deshabilitar_reasoning = not _GROQ_SDK_SOPORTA_REASONING_EFFORT
+            # «Pensar a fondo» (MP-06, 19-10): solo en la llamada principal y
+            # su reintento, nunca en las cortas (autocrítica, refinamiento,
+            # chequeo). Va por `extra_body` porque groq==0.13.1 no acepta
+            # `reasoning_effort` como argumento (lo de siempre no cambia).
+            from app.services import preferencia_ia as _pref
+
+            profundo = es_gpt_oss and _pref.pensar_a_fondo() and not llamada_corta
             # while (no for): el retry-por-length repite el MISMO modelo con
             # max_tokens duplicado SIN consumir presupuesto de intentos.
             intento = 0
@@ -23612,7 +23623,9 @@ class GlosaService:
                 t0 = time.monotonic()
                 try:
                     kwargs_razonador: dict = {}
-                    if es_gpt_oss and not deshabilitar_reasoning:
+                    if profundo:
+                        kwargs_razonador["extra_body"] = {"reasoning_effort": "high"}
+                    elif es_gpt_oss and not deshabilitar_reasoning:
                         # gpt-oss acepta 'low'/'medium'/'high' (default
                         # medium). 'low' acota el chain-of-thought en las
                         # llamadas cortas (auto-critica/refinamiento).
@@ -23709,6 +23722,15 @@ class GlosaService:
                         f"intento={intento + 1}/{max_intentos} "
                         f"reasoning_off={deshabilitar_reasoning} msg={str(e)[:300]}"
                     )
+                    # «Pensar a fondo» rechazado por la API: el mismo intento,
+                    # con el razonamiento de siempre (MP-06).
+                    if profundo and any(k in error_msg for k in _MARCAS_RECHAZO_DEL_PARAMETRO):
+                        profundo = False
+                        logger.warning(
+                            f"[GROQ-PROFUNDO-RECHAZADO] model={modelo} — se sigue sin "
+                            "«pensar a fondo»"
+                        )
+                        continue
                     # Ronda 3: reasoning_effort rechazado (400 BadRequest
                     # con mensaje que menciona el parámetro o "unrecognized"/
                     # "extra inputs"). Reintentar el MISMO modelo SIN el
@@ -24264,9 +24286,14 @@ class GlosaService:
         # silencioso. Bumpear _PROMPT_CACHE_VERSION invalida todos los
         # registros viejos y este hash incluye explícitamente la longitud
         # del user (defensa adicional contra truncados).
+        # MP-06 (19-10): «Pensar a fondo» y el modelo escogido no se sirven de
+        # la caché de lo automático. En lo de siempre no agrega nada.
+        from app.services import preferencia_ia as _pref_clave
+
         clave_cache = hashlib.sha256(
             (
-                f"{_PROMPT_CACHE_VERSION}|{self.primary_ai}|{modelo_para_clave}|"
+                f"{_PROMPT_CACHE_VERSION}|{self.primary_ai}|{modelo_para_clave}"
+                f"{_pref_clave.para_la_clave()}|"
                 f"{eps}|{codigo}|len={len(system)}+{len(user)}|{system}|{user}"
             ).encode()
         ).hexdigest()

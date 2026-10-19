@@ -2722,6 +2722,14 @@ body.dark .pa-vence button{color:#90CAF9}
 .pa-menu button small,.pa-modelo-fila span{display:block;font-size:.74rem;color:var(--text3);margin-top:.1rem}
 .pa-menu-raya{height:1px;background:var(--border);margin:.3rem .4rem}
 .pa-modelo-fila{padding:.55rem .65rem;font-size:.86rem;color:var(--text)}
+/* Las opciones de «Automático» (MP-06, 19-10). */
+.pa-modelo-ops{display:flex;flex-direction:column;gap:.25rem}
+.pa-modelo-op{display:block;width:100%;text-align:left;padding:.45rem .55rem;border:1px solid var(--border);
+  border-radius:var(--sds-radius-md);background:var(--bg-card,#fff);color:var(--text);font:inherit;cursor:pointer}
+.pa-modelo-op:hover{border-color:var(--sds-blue-500)}
+.pa-modelo-op.pa-sel{border-color:var(--sds-blue-500);border-width:2px}
+.pa-modelo-op[disabled]{opacity:.55;cursor:not-allowed}
+.pa-modelo.pa-modelo-fondo .pa-punto{box-shadow:0 0 0 2px var(--sds-blue-500)}
 .pa-modelo-fila + .pa-modelo-fila{border-top:1px solid var(--border)}
 .pa-modelo-fila em{font-style:normal;font-size:.72rem;font-weight:700;color:var(--text3)}
 .pa-modelo-tabla{width:100%;border-collapse:collapse;margin-top:.35rem;font-size:.78rem}
@@ -18879,6 +18887,30 @@ function paVerVencimientos(){
 // solo al respaldo. El gestor ve si la IA está lista; el nombre del
 // proveedor y del modelo solo lo ve el administrador (decisión del 06-10).
 var _paModeloVisto = 0;
+var _paModeloDato = null;
+
+// Lo escogido para el próximo análisis (MP-06, «P-77 - si», 19-10). El gestor
+// escoge «Automático» o «Pensar a fondo»; el modelo, solo el administrador.
+var PA_IA = { modo: 'automatico', modelo: '' };
+
+function paIAEscoger(modo, modelo){
+  if(modo === 'automatico' || modo === 'profundo') PA_IA.modo = modo;
+  if(modelo !== undefined) PA_IA.modelo = modelo || '';
+  paIAReflejar();
+  var cuerpo = document.getElementById('pa-modelo-cuerpo');
+  if(cuerpo) cuerpo.innerHTML = paModeloHTML(_paModeloDato);
+}
+
+// El botón de la caja dice lo escogido (en el celular el texto se esconde:
+// la clase cambia también el punto).
+function paIAReflejar(){
+  var txt = document.getElementById('pa-modelo-txt');
+  var boton = document.getElementById('pa-modelo');
+  var fondo = PA_IA.modo === 'profundo';
+  if(txt) txt.textContent = fondo ? 'Pensar a fondo' : 'Automático';
+  if(boton) boton.classList.toggle('pa-modelo-fondo', fondo);
+}
+
 async function paModeloEstado(){
   var punto = document.getElementById('pa-modelo-punto');
   var cuerpo = document.getElementById('pa-modelo-cuerpo');
@@ -18890,6 +18922,7 @@ async function paModeloEstado(){
     if(r.ok) d = await r.json();
   }catch(e){ d = null; }
   _paModeloVisto = Date.now();
+  _paModeloDato = d;
   cuerpo.setAttribute('data-listo', d ? '1' : '0');
   cuerpo.innerHTML = paModeloHTML(d);
   punto.className = 'pa-punto ' + (!d ? '' : ({LISTA:'lista', CON_PROBLEMAS:'problema', SIN_IA:'sin-ia'}[d.estado] || ''));
@@ -18897,14 +18930,36 @@ async function paModeloEstado(){
   if(boton) boton.title = d ? ('Quién redacta la respuesta — ' + (d.mensaje || '')) : 'No se pudo consultar el estado de la IA';
 }
 
-// Puro: el contenido del menú de «Automático».
+// Puro: el contenido del menú de «Automático». Dos opciones para todos
+// (MP-06) y, solo para el administrador, el modelo de la cadena.
 function paModeloHTML(d){
-  if(!d){
-    return '<div class="pa-modelo-fila"><b>Automático</b><span>No se pudo consultar el estado de la inteligencia artificial. El análisis igual usa el mejor modelo que responda.</span></div>';
-  }
-  var h = '<div class="pa-modelo-fila"><b>Automático</b> <em>RECOMENDADO</em><span>' + escHtml(d.mensaje || '') + '</span></div>';
-  var det = d.detalle;
+  var ia = (typeof PA_IA !== 'undefined') ? PA_IA : { modo: 'automatico', modelo: '' };
+  var sinIA = !!(d && d.estado === 'SIN_IA');
+  var _op = function(modo, titulo, extra, desc){
+    var sel = ia.modo === modo;
+    return '<button type="button" class="pa-modelo-op' + (sel ? ' pa-sel' : '') + '" aria-pressed="' + sel + '"'
+      + (sinIA && modo === 'profundo' ? ' disabled' : '')
+      + ' onclick="paIAEscoger(\'' + modo + '\')"><b>' + titulo + '</b>' + (extra ? ' <em>' + extra + '</em>' : '')
+      + '<span>' + desc + '</span></button>';
+  };
+  var estado = d ? escHtml(d.mensaje || '')
+    : 'No se pudo consultar el estado de la inteligencia artificial. El análisis igual usa el mejor modelo que responda.';
+  var h = '<div class="pa-modelo-fila pa-modelo-ops">'
+    + _op('automatico', 'Automático', 'RECOMENDADO', estado)
+    + _op('profundo', 'Pensar a fondo', '', 'Razona más antes de escribir: tarda más y gasta más cupo. Vale para el próximo análisis.')
+    + '</div>';
+  var det = d ? d.detalle : null;
   if(!det) return h;
+  // El modelo, solo el administrador (regla del 06-10).
+  h += '<div class="pa-modelo-fila"><b>Modelo</b> <em>SOLO ADMINISTRADOR</em><div class="pa-modelo-ops">';
+  h += '<button type="button" class="pa-modelo-op' + (!ia.modelo ? ' pa-sel' : '') + '" aria-pressed="' + (!ia.modelo) + '" onclick="paIAEscoger(null, \'\')"><b>La cadena</b><span>El principal y, si falla, el respaldo.</span></button>';
+  (det.cadena || []).forEach(function(m){
+    if(m.disponible === false) return;
+    var sel = ia.modelo === m.id;
+    h += '<button type="button" class="pa-modelo-op' + (sel ? ' pa-sel' : '') + '" aria-pressed="' + sel + '" onclick="paIAEscoger(null, \'' + _paArg(m.id) + '\')"><b>'
+      + escHtml(m.nombre) + '</b><span>Primero este; el resto de la cadena queda de respaldo.</span></button>';
+  });
+  h += '</div></div>';
   h += '<div class="pa-modelo-fila"><b>Lo que ve el administrador</b>';
   if(det.escribe_hoy){
     h += '<span>Hoy redacta <b>' + escHtml(det.escribe_hoy.nombre) + '</b> (' + escHtml(det.proveedor || '') + ').</span>';
@@ -19535,6 +19590,15 @@ async function analizar(modoOverride){
   var multimodalEl = document.getElementById('f-multimodal');
   if(multimodalEl && multimodalEl.checked){
     fd.append('usar_pdf_nativo_soportes', 'true');
+  }
+  // MP-06 (19-10, «P-77 - si»): lo escogido en «Automático». «Analizar todos»
+  // no lo usa (cada concepto iría con más cupo sin que nadie lo vea).
+  if(typeof PA_IA !== 'undefined' && !(window._lote && window._lote.activo)){
+    if(PA_IA.modo === 'profundo') fd.append('modo_ia', 'profundo');
+    if(PA_IA.modelo) fd.append('modelo_groq', PA_IA.modelo);
+    // «Pensar a fondo» vale para ESTE análisis y vuelve a «Automático» (lo
+    // propuso Claude: que el cupo no se gaste de más sin que nadie lo note).
+    if(PA_IA.modo === 'profundo'){ PA_IA.modo = 'automatico'; paIAReflejar(); }
   }
   if(files.length > 10){
     window._ultimoErrorAnalisis = 'más de 10 soportes adjuntos';
