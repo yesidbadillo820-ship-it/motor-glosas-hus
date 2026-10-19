@@ -18852,7 +18852,7 @@ function paAvisarPdfDeLaAbierta(){
   var paso = document.getElementById('pa-guia-paso');
   if(!caja || !hilo || !paso) return;
   PA_GUIA = { i:0, datos:{}, arrancada:true, modo:'avisos' };
-  hilo.innerHTML = '<div class="pa-burbuja pa-bot pa-actual">Re-analizar usa el texto y los soportes guardados; para que lea este PDF, use «Nueva glosa».'
+  hilo.innerHTML = '<div class="pa-burbuja pa-bot pa-actual">Re-analizar rehace la glosa con el texto guardado y no lee los PDF que se suban aquí; para que lea este PDF, use «Nueva glosa».'
     + '<span class="pa-ayuda">«Nueva glosa» limpia la caja: pegue el concepto y vuelva a subir el PDF con «+».</span></div>';
   paso.innerHTML =
     '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="PA_SALTADOS._pdfNoSeLee = true; paGuiaCerrar(); paEnviar();">Re-analizar sin leer el PDF</button>' +
@@ -19956,6 +19956,13 @@ async function paPreguntarALosSoportes(){
   if(!archivos.length && !factura){
     _paPintarRespuestaPdf(paPreguntaSinFuentesHTML());
     return;
+  }
+  // La pregunta no usa «Pensar a fondo» (revisión del 19-10): el botón lo
+  // seguía mostrando y el análisis siguiente se lo llevaba. Se dice y vuelve.
+  if(typeof PA_IA !== 'undefined' && PA_IA.modo === 'profundo'){
+    PA_IA.modo = 'automatico';
+    if(typeof paIAReflejar === 'function') paIAReflejar();
+    if(typeof toast === 'function') toast('La pregunta va en Automático', '«Pensar a fondo» es para analizar una glosa. Si lo quiere para la próxima, escójalo otra vez.', 'info');
   }
   var fd = new FormData();
   fd.append('pregunta', pregunta);

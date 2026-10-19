@@ -888,9 +888,19 @@ class TestElPdfQueNoSeLee:
     def test_el_aviso_dice_que_hacer(self):
         cuerpo = _funcion("paAvisarPdfDeLaAbierta")
         assert (
-            "Re-analizar usa el texto y los soportes guardados; para que lea este PDF,"
-            " use «Nueva glosa»." in cuerpo
+            "Re-analizar rehace la glosa con el texto guardado y no lee los PDF que se"
+            " suban aquí; para que lea este PDF, use «Nueva glosa»." in cuerpo
         )
+        # Re-analizar no lee el texto de los soportes del servidor
+        # (`reanalizar_glosa` llama al motor con contexto_pdf=""): el aviso no
+        # puede decir que los usa.
+        assert "soportes guardados" not in cuerpo
+
+    def test_la_pregunta_a_los_pdf_vuelve_a_automatico(self):
+        cuerpo = _funcion("paPreguntarALosSoportes")
+        i = cuerpo.index("PA_IA.modo === 'profundo'")
+        assert "PA_IA.modo = 'automatico'" in cuerpo[i : i + 200]
+        assert i < cuerpo.index("fetch('/consultas/soportes'")
 
     def test_la_tarjeta_ya_no_ofrece_agregar_pdf_al_reanalizar(self):
         cuerpo = _funcion("responderGlosa")
