@@ -72,8 +72,8 @@ def test_el_none_del_excel_no_se_toma_por_dato():
 
 
 def test_lo_ya_respondido_en_siifa_queda_fuera():
-    """Volver a cargarlo PISA la respuesta registrada y su fecha —que es la
-    que prueba que se respondió dentro del término—."""
+    """SIIFA no deja cambiar una respuesta enviada: volver a cargarla sale en
+    ERROR («ya tiene un registro previo», cargue de Socorro del 30-09)."""
     listas, aparte = _revisar([_fila(tiene_respuesta="SI")])
 
     assert listas == []

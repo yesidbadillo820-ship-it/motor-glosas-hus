@@ -84,6 +84,21 @@ def test_elegir_la_ips_es_lo_primero_que_hace_el_bot():
     assert "title SIIFA - %IPS%" in texto, "el título distingue una ventana de otra"
 
 
+def test_ningun_salto_se_brinca_la_eleccion_de_la_ips():
+    """Con reportlab ya instalado, el bot saltaba de una a :credenciales y
+    nunca preguntaba la IPS: el bot de cargue recibía --ips vacío (lo encontró
+    la revisión del cargue de Socorro del 19-10-2026). Antes de :elegirips
+    ningún salto puede caer en los pasos que vienen después de elegirla. Los
+    desvíos que vuelven atrás, como instalar Python, sí se permiten."""
+    import re
+
+    texto = CMD.read_text(encoding="utf-8")
+    antes = texto[: texto.index(":elegirips")]
+    saltos = {d.lower() for d in re.findall(r"goto\s+:?(\w+)", antes, flags=re.IGNORECASE)}
+
+    assert not saltos & {"credenciales", "carpeta", "menu"}, saltos
+
+
 def test_cada_ips_trabaja_en_su_propia_carpeta():
     """Compartir carpeta haría que el informe de una pisara al de otra: todos
     los archivos se llaman igual."""
