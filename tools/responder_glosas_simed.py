@@ -167,7 +167,12 @@ _RE_MONTO_TEXTO = re.compile(r"^(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?$")
 
 
 def valor_aceptado_de_celda(crudo: object, factura: str, num: int) -> int:
-    """El Valor Aceptado de una celda, en pesos enteros, o ValueError.
+    """El Valor Aceptado de una celda, en pesos enteros, o ValueError."""
+    return _monto_de_celda(crudo, factura, num, "Valor Aceptado")
+
+
+def _monto_de_celda(crudo: object, factura: str, num: int, campo: str) -> int:
+    """Un monto del Excel (Valor Aceptado u Objetado), en pesos enteros, o ValueError.
 
     Hasta el 14-10-2026 un texto como «1.072.489» se leía 0 en silencio (y
     «822.030» como 822): el robot habría respondido sin aceptar nada. Ahora lo
@@ -181,7 +186,7 @@ def valor_aceptado_de_celda(crudo: object, factura: str, num: int) -> int:
         return 0
     if isinstance(crudo, bool) or not isinstance(crudo, (int, float, str)):
         raise ValueError(
-            f"{donde}: el Valor Aceptado no es un número ({crudo!r}; ¿celda con "
+            f"{donde}: el {campo} no es un número ({crudo!r}; ¿celda con "
             "formato de fecha?). Corríjalo en el Excel y vuelva a correr."
         )
     if isinstance(crudo, str):
@@ -190,15 +195,15 @@ def valor_aceptado_de_celda(crudo: object, factura: str, num: int) -> int:
             return 0
         if not _RE_MONTO_TEXTO.match(texto):
             raise ValueError(
-                f"{donde}: no entiendo el Valor Aceptado {crudo!r}. Corríjalo en el "
+                f"{donde}: no entiendo el {campo} {crudo!r}. Corríjalo en el "
                 "Excel (solo el número) y vuelva a correr."
             )
     pesos = a_numero(crudo)
     if pesos < 0:
-        raise ValueError(f"{donde}: el Valor Aceptado es negativo ({crudo!r}). Corríjalo.")
+        raise ValueError(f"{donde}: el {campo} es negativo ({crudo!r}). Corríjalo.")
     if abs(pesos - round(pesos)) > 0.005:
         raise ValueError(
-            f"{donde}: el Valor Aceptado tiene centavos ({crudo!r}); la nota crédito "
+            f"{donde}: el {campo} tiene centavos ({crudo!r}); la nota crédito "
             "tiene que ser por el mismo valor, al peso. Corríjalo en el Excel."
         )
     return int(round(pesos))
@@ -229,6 +234,12 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, list[dict]]:
         "detalle": {"DETALLE RESPUESTA", "RESPUESTA", "OBSERVACIONES", "DETALLE"},
     }
 
+    # Opcional: si está, el robot compara cada objeción con el «Vl Glosa
+    # Inicial» de la grilla antes de contestarla (ver comprobar_objetado).
+    alias_opcional = {
+        "objetado": {"VALOR OBJETADO", "OBJETADO", "VL GLOSA INICIAL", "VALOR GLOSA INICIAL"},
+    }
+
     wb = load_workbook(filename=str(ruta), data_only=True)
     # Preferir la hoja por nombre: si el auditor revisó el Excel y guardó con
     # otra pestaña activa (p. ej. "Control"), wb.active apuntaría a la equivocada.
@@ -248,6 +259,11 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, list[dict]]:
                 f"No encontre la columna '{clave}'. Acepto cualquiera de {sorted(opciones)}. "
                 f"Headers detectados: {headers}"
             )
+    for clave, opciones in alias_opcional.items():
+        for i, h in enumerate(headers_norm):
+            if h in opciones:
+                idx[clave] = i
+                break
 
     filas: list[dict] = []
     for row in rows:
@@ -264,6 +280,9 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, list[dict]]:
             continue
         aceptado = valor_aceptado_de_celda(row[idx["aceptado"]], factura, num)
         detalle = sanitizar(str(row[idx["detalle"]] or ""))
+        objetado = None
+        if "objetado" in idx and str(row[idx["objetado"]] or "").strip(" $") != "":
+            objetado = _monto_de_celda(row[idx["objetado"]], factura, num, "Valor Objetado")
         filas.append(
             {
                 "factura": factura,
@@ -271,6 +290,7 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, list[dict]]:
                 "num": num,
                 "aceptado": aceptado,
                 "detalle": detalle,
+                "objetado": objetado,
             }
         )
 
@@ -558,6 +578,11 @@ class FacturaNoPendiente(Exception):
 
 class ObjecionNoEnGrilla(Exception):
     """La objeción del Excel no existe en la grilla del portal (no reintentar)."""
+
+
+class ObjecionNoCuadra(Exception):
+    """La objeción N del portal tiene otro valor objetado que la N del Excel:
+    no se contesta (no reintentar)."""
 
 
 def abrir_factura(page: Page, factura_corta: str) -> None:
@@ -890,13 +915,18 @@ def _dump_diagnostico(page: Page, fila, num_objecion: int) -> None:
         logger.warning(f"  No pude volcar el DOM: {e}")
 
 
-def abrir_modal_objecion(page: Page, num_objecion: int, rehacer: bool = False):
+def abrir_modal_objecion(
+    page: Page, num_objecion: int, rehacer: bool = False, objetado: int | None = None
+):
     """Abre el modal 'Respuesta Glosa Ips Web' de la objeción N y devuelve el
     contexto (Page o Frame) donde está el formulario.
 
     Si la objeción ya está contestada y `rehacer` es False, devuelve el
     sentinel 'YA_CONTESTADA' sin abrir nada (para no re-subir soportes ni
     pisar respuestas existentes).
+
+    Con `objetado` (el Valor Objetado del Excel), antes de abrir compara con el
+    «Vl Glosa Inicial» de esa fila y, si no es el mismo, lanza ObjecionNoCuadra.
     """
     page.wait_for_selector("text=Respuesta Glosa Ips", timeout=10000)
 
@@ -935,6 +965,9 @@ def abrir_modal_objecion(page: Page, num_objecion: int, rehacer: bool = False):
     # Si ya está contestada y no pedimos rehacer, omitir (no re-subir soportes).
     if not rehacer and _fila_contestada(fila):
         return "YA_CONTESTADA"
+
+    if objetado is not None:
+        comprobar_objetado(page, fila, num_objecion, objetado)
 
     # Estrategias de click, en orden — la PRIMERA que haga aparecer el modal gana.
     # El botón real es img[id*='vBTNRESPUESTA'][title='Dar Respuesta']: matchear
@@ -1054,6 +1087,41 @@ class ValorGuardadoErrado(RuntimeError):
     """La objeción se guardó y la grilla muestra otro valor aceptado: no se envía."""
 
 
+class TextoCortado(RuntimeError):
+    """El campo de la respuesta no quedó con el texto completo: no se confirma."""
+
+
+# Lo más largo que el robot escribe en 'Detalle Respuesta'.
+MAX_DETALLE = 4000
+
+
+def comprobar_texto_escrito(campo, escrito: str) -> None:
+    """Lee el campo de la respuesta y, si no quedó el texto completo, lanza
+    TextoCortado.
+
+    Hasta el 14-10-2026 el texto más largo subido fue de 1.481 caracteres. El
+    lote del 16-10 trae cuatro de 2.359 a 2.609. Si el portal tiene un tope,
+    el navegador corta el texto sin avisar, y la objeción quedaría contestada
+    a medias.
+    """
+    try:
+        leido = campo.input_value(timeout=2000) or ""
+    except Exception as e:
+        logger.warning(f"  No pude leer el texto escrito ({e}); sigo.")
+        return
+    if " ".join(leido.split()) == " ".join(escrito.split()):
+        return
+    try:
+        tope = campo.get_attribute("maxlength")
+    except Exception:
+        tope = None
+    raise TextoCortado(
+        f"El campo de la respuesta quedó con {len(leido)} de {len(escrito)} caracteres"
+        + (f" (el portal admite {tope})" if tope else "")
+        + ": no confirmo esta objeción. Hay que acortar el texto en el Excel."
+    )
+
+
 # El 14-10-2026 el robot tecleaba el valor dígito por dígito y el campo del
 # portal, que le pone los decimales apenas entra el primero, se tragaba el
 # resto: 822.030 quedó en 82, y 1.072.489 y 115.365 quedaron en 1. Con 0 —un
@@ -1167,16 +1235,13 @@ def _sin_tildes_mayus(texto: str) -> str:
     return "".join(c for c in t if not unicodedata.combining(c)).upper()
 
 
-def aceptado_en_grilla(page: Page, num_objecion: int) -> float | None:
-    """Lo que la grilla muestra en 'Vl Aceptado' para la objeción N.
+def _monto_en_columna(fila, es_la_columna) -> float | None:
+    """El monto de la celda de `fila` cuya columna cumple `es_la_columna(título)`.
 
-    None si no se puede leer con certeza: fila no visible, títulos y celdas que
-    no cuadran en cantidad, o ninguna/más de una columna 'Aceptado'. Con None
-    no se acusa nada: solo se compara lo que se leyó de verdad.
+    None si no se puede leer con certeza: títulos y celdas que no cuadran en
+    cantidad, o ninguna/más de una columna que cumpla. Con None no se acusa
+    nada: solo se compara lo que se leyó de verdad.
     """
-    fila = _localizar_fila_objecion(page, num_objecion)
-    if fila is None:
-        return None
     try:
         titulos = fila.locator("xpath=ancestor::table[1]//th")
         celdas = fila.locator("xpath=./td")
@@ -1186,7 +1251,7 @@ def aceptado_en_grilla(page: Page, num_objecion: int) -> float | None:
         cols = [
             i
             for i in range(n)
-            if "ACEPTADO" in _sin_tildes_mayus(titulos.nth(i).text_content() or "")
+            if es_la_columna(_sin_tildes_mayus(titulos.nth(i).text_content() or ""))
         ]
         if len(cols) != 1:
             return None
@@ -1196,6 +1261,46 @@ def aceptado_en_grilla(page: Page, num_objecion: int) -> float | None:
     if not any(c.isdigit() for c in texto):
         return None
     return a_numero(texto)
+
+
+def aceptado_en_grilla(page: Page, num_objecion: int) -> float | None:
+    """Lo que la grilla muestra en 'Vl Aceptado' para la objeción N (o None)."""
+    fila = _localizar_fila_objecion(page, num_objecion)
+    if fila is None:
+        return None
+    return _monto_en_columna(fila, lambda t: "ACEPTADO" in t)
+
+
+def objetado_de_fila(fila) -> float | None:
+    """Lo que la fila muestra en 'Vl Glosa Inicial' (no 'Fecha Glosa Inicial')."""
+    return _monto_en_columna(fila, lambda t: "GLOSA INICIAL" in t and "FECHA" not in t)
+
+
+def comprobar_objetado(page: Page, fila, num_objecion: int, objetado: int) -> None:
+    """Antes de contestar la objeción N, su valor objetado en el portal tiene que
+    ser el del Excel.
+
+    El «# Objeción» del Excel sale del orden del detalle en el DGH. Que ese
+    orden sea el del SIMED se comprobó una sola vez (HUS557907, 14-10-2026). Si
+    no lo fuera, el texto y el aceptado de una objeción quedarían en otra, y el
+    portal no se daría cuenta: el total aceptado de la factura seguiría
+    cuadrando con la nota crédito. Si no se puede leer, se dice y se sigue.
+    """
+    visto = objetado_de_fila(fila)
+    if visto is None:
+        logger.warning(
+            f"  No pude leer 'Vl Glosa Inicial' de la objecion #{num_objecion}; sigo sin comparar."
+        )
+        return
+    if abs(visto - objetado) < 0.005:
+        logger.info(f"  ✓ objecion #{num_objecion}: objetado {a_texto(objetado)} = Excel")
+        return
+    _screenshot_debug(page, f"objetado_no_cuadra_{num_objecion}")
+    raise ObjecionNoCuadra(
+        f"La objeción #{num_objecion} en el SIMED es de {a_texto(visto)} y en el Excel "
+        f"de {a_texto(objetado)}: no la contesto. ¿El orden de las objeciones no es el "
+        "mismo del DGH?"
+    )
 
 
 def verificar_aceptado_guardado(
@@ -1290,7 +1395,13 @@ def llenar_informacion_glosa(ctx, page: Page, aceptado: int, detalle: str) -> No
     if detalle_input is None:
         _screenshot_debug(page, "sin_textarea_detalle")
         raise RuntimeError("No encontré el textarea de 'Detalle Respuesta' en el modal.")
-    detalle_input.fill(detalle[:4000])
+    if len(detalle) > MAX_DETALLE:
+        raise TextoCortado(
+            f"El texto tiene {len(detalle)} caracteres y el robot no escribe más de "
+            f"{MAX_DETALLE}: no confirmo esta objeción. Hay que acortarlo en el Excel."
+        )
+    detalle_input.fill(detalle)
+    comprobar_texto_escrito(detalle_input, detalle)
 
     # Fecha Respuesta IPS (OBLIGATORIO — rojo si queda vacío). Se setea AL FINAL
     # y de forma atómica, sólo si está vacío.
@@ -1685,6 +1796,8 @@ def procesar_factura(
     omitidas = 0
     fallidas: list[int] = []
     valor_errado: list[int] = []
+    no_cuadra: list[int] = []
+    texto_cortado: list[int] = []
     try:
         ir_a_respuesta_glosa_web(page)
         filtrar_por_factura(page, factura_corta)
@@ -1698,7 +1811,9 @@ def procesar_factura(
             no_en_portal = False
             for intento in range(2):
                 try:
-                    res = abrir_modal_objecion(page, ob["num"], rehacer)
+                    res = abrir_modal_objecion(
+                        page, ob["num"], rehacer, objetado=ob.get("objetado")
+                    )
                     if res == "YA_CONTESTADA":
                         omitidas += 1
                         logger.info(
@@ -1728,6 +1843,22 @@ def procesar_factura(
                     logger.error(f"  ✗ {e}")
                     valor_errado.append(ob["num"])
                     ok = True  # no reintentar; se cuenta abajo como errada
+                    break
+                except ObjecionNoCuadra as e:
+                    # Otro valor objetado: contestarla dejaría la respuesta en la
+                    # objeción equivocada. Ni se abre ni se reintenta.
+                    logger.error(f"  ✗ {e}")
+                    no_cuadra.append(ob["num"])
+                    ok = True
+                    break
+                except TextoCortado as e:
+                    # El modal quedó abierto sin confirmar: se cierra sin
+                    # guardar. Reintentar daría lo mismo.
+                    logger.error(f"  ✗ objecion #{ob['num']}: {e}")
+                    texto_cortado.append(ob["num"])
+                    _cerrar_popup_forzado(page)
+                    page.wait_for_timeout(600)
+                    ok = True
                     break
                 except ObjecionNoEnGrilla as e:
                     # No existe en el portal: no tiene sentido reintentar.
@@ -1759,14 +1890,30 @@ def procesar_factura(
                     )
                 break
 
-        if valor_errado:
-            # Una objeción guardada con otro valor aceptado: el botón verde la
-            # mandaría así. Se para aquí y el reporte dice cuáles corregir.
-            reg["estado"] = "VALOR_ERRADO"
-            reg["detalle"] = (
-                f"objeciones {valor_errado} quedaron con otro valor aceptado en el portal "
-                f"(corregirlas a mano o con --rehacer); {respondidas} respondidas bien"
-            )
+        if valor_errado or no_cuadra or texto_cortado:
+            # La factura queda sin enviar, y el reporte dice TODO lo que la
+            # frenó. VALOR_ERRADO manda: esa objeción ya quedó guardada mal y
+            # en la corrida siguiente saldría «ya contestada» si no se usa
+            # --rehacer (revisión del 19-10-2026).
+            if valor_errado:
+                reg["estado"] = "VALOR_ERRADO"
+            elif no_cuadra:
+                reg["estado"] = "OBJECION_NO_CUADRA"
+            else:
+                reg["estado"] = "TEXTO_CORTADO"
+            partes = []
+            if valor_errado:
+                partes.append(
+                    f"objeciones {valor_errado} quedaron con otro valor aceptado en el portal "
+                    "(corregirlas a mano o con --rehacer)"
+                )
+            if no_cuadra:
+                partes.append(f"objeciones {no_cuadra} con otro valor objetado en el SIMED")
+            if texto_cortado:
+                partes.append(f"objeciones {texto_cortado} con el texto cortado por el portal")
+            if fallidas:
+                partes.append(f"objeciones {fallidas[:10]} fallaron")
+            reg["detalle"] = "no se envió: " + "; ".join(partes) + f"; {respondidas} respondidas"
             return reg
 
         if respondidas == 0:
