@@ -586,9 +586,11 @@ class TestProcesar:
         assert [f[10] for f in filas[1:]] == ["FMQ0113", "903883H"]
 
     def test_axa_de_punta_a_punta(self):
-        """El lote real del 19-10 no lo reconocía el botón. Ahora: código del
-        DGH en SLNSERPRO, código de glosa por la causal aprobada y CROTIPOBJ
-        MIXTA (TA con CL)."""
+        """El lote real del 19-10 no lo reconocía el botón. Ahora: el material
+        con el código del DGH y el laboratorio con su código SOAT (P-80: el
+        cargue del 19-10 rechazó el código del DGH en los procedimientos),
+        código de glosa por la causal aprobada y CROTIPOBJ MIXTA (TA con CL).
+        Las reglas pasan: el SOAT que nombra AXA no es un código inventado."""
         r = svc.procesar(_axa(), _dgh(), fecha="2026-10-19")
         assert r.entidad_id == "axa"
         assert r.objeciones == 2 and r.valor_total == 4000 + 4700
@@ -599,7 +601,7 @@ class TestProcesar:
         filas = list(openpyxl.load_workbook(io.BytesIO(r.objeciones_xlsx)).active.values)
         assert [(f[9], f[10], f[15]) for f in filas[1:]] == [
             ("TA0601", "FMQ0113", 2),
-            ("CL0801", "903883H", 2),
+            ("CL0801", "19412", 2),
         ]
 
     def test_famisanar_de_punta_a_punta(self):

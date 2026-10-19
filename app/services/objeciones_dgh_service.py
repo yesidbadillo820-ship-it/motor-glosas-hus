@@ -797,7 +797,11 @@ def _filas_axa(
     _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
     # La pantalla dice cuánto de la glosa de AXA no cabe en el DGH (NO CUADRA)
     # y de dónde salen los códigos de glosa, que AXA no manda.
-    return bot.construir_filas(objeciones, fecha, servicios, trazas, avisos)
+    filas = bot.construir_filas(objeciones, fecha, servicios, trazas, avisos)
+    # Los procedimientos van con el código SOAT que nombra AXA (P-80): para
+    # las reglas, ése tampoco es un código inventado.
+    servicios.update(bot.lineas_para_verificar(objeciones, servicios))
+    return filas
 
 
 _ARMADORES = {
