@@ -397,6 +397,59 @@ def test_hoja_sin_columna_de_dias_cuenta_hasta_la_recepcion(tmp_path):
     assert _masivo(tmp_path)[0]["CODIGO RESPUESTA "] == "RE9502"
 
 
+def test_hoja_de_solo_radicacion_cuenta_hasta_cada_glosa_y_lo_dice(tmp_path, capsys):
+    # LOTE 03 de COOSALUD (19-10-2026): la hoja sacada de la BD de radicación de
+    # Cartera trae FACTURA y FECHA RADICACION, sin días ni recepción. El bot
+    # decía «0 pasan de 20 días hábiles» y luego sacaba todo RE9502, que era lo
+    # correcto: se cuenta desde esa radicación hasta la fecha de cada glosa.
+    carpeta = _paquete(
+        tmp_path,
+        {
+            "HUS113": {
+                "rad": "2026-09-01",  # la del portal VCO: daría a tiempo
+                "glosas": [(1, "TA2901", "MAYOR VALOR", 500, "2026-09-12")],
+            }
+        },
+    )
+    export = _export(
+        tmp_path, [_fila("HUS0000000113", 5105, "TA2901", _linea("TA2901", "MAYOR VALOR", 500))]
+    )
+    hoja = _xlsx(
+        tmp_path / "RADICACION HOSPITAL.xlsx",
+        ["FACTURA", "FECHA RADICACION"],
+        [["HUS0000000113", datetime(2025, 4, 23)]],
+        hoja="INICIAL",
+    )
+    salida = tmp_path / "carpeta que no existe" / "MASIVO COOSALUD 13102026.xlsx"
+
+    assert (
+        rt.main(
+            [
+                "--plantilla",
+                str(export),
+                "--carpeta",
+                str(carpeta),
+                "--glosas-y-devoluciones",
+                str(hoja),
+                "--fecha-cargue",
+                "13/10/2026",
+                "--salida",
+                str(salida),
+            ]
+        )
+        == 0
+    )
+
+    salida_txt = capsys.readouterr().out
+    assert "0 pasan de" not in salida_txt
+    assert "1 sin días ni FECHA RECEPCION" in salida_txt
+    (fila,) = _leer(salida)["CRRPSEGUIMIENTORECEPCIONOBJECIO"]
+    rad = datetime(2025, 4, 23).date()
+    dias = coo.dias_habiles_entre(rad, datetime(2026, 9, 12).date())
+    assert fila["CODIGO RESPUESTA "] == "RE9502"
+    assert fila["OBSERVACION"] == coo.obs_extemporanea(dias, rad)
+
+
 def test_hoja_que_no_existe_o_no_sirve_se_rechaza(tmp_path):
     carpeta, export = _paquete(tmp_path, {}), _export(tmp_path, [])
     assert (
