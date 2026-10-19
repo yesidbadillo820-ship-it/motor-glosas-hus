@@ -43,7 +43,11 @@ COLUMNAS_DGH_SERVICIOS = {
     # la del CUPS, que trae el código PELADO: escribe 903883 donde el DGH tiene
     # 903883H y 881302 donde tiene 881302AMB, y esos renglones no se pueden
     # cargar. Por eso la lista se amplía en vez de corregirse.
+    # 19-10-2026: el export de AXA trae «SERVICIO DGH», en singular. Sin el
+    # alias, el 831207A de la capsulorrafia salía como 831207.
     "codigo": {
+        "SERVICIO DGH",
+        "SERVICIO_DGH",
         "SERVICIOS DGH",
         "SERVICIOS_DGH",
         "SERVICOS DGH",

@@ -288,6 +288,31 @@ ENTIDADES: tuple[Entidad, ...] = (
         ),
     ),
     Entidad(
+        id="axa",
+        nombre="AXA COLPATRIA (SOAT)",
+        corto="AXA",
+        modulo="organizar_objeciones_axa",
+        # «Código proce. (SOAT)», «Cobrado» y «Liquidado (reconocido AXA)» no los
+        # usa ninguna otra entidad: son los que separan este archivo del de
+        # NORSALUD o CAPITAL, que también traen VALOR GLOSA.
+        senas=(
+            "NO. FACTURA",
+            "CODIGO PROCE. (SOAT)",
+            "OBSERVACIONES DE AXA (TEXTO LITERAL DEL PDF)",
+            "COBRADO",
+            "LIQUIDADO (RECONOCIDO AXA)",
+            "VALOR GLOSA",
+        ),
+        columnas=9,
+        ayuda=(
+            "Glosa de AXA COLPATRIA (SOAT), hoja GLOSA, y si viene, la hoja DETALLE ITEMS "
+            "con los medicamentos y materiales. AXA no manda el código de glosa (sale de "
+            "la clasificación por causal que aprobó Yesid el 19-10-2026) y cobra por "
+            "código SOAT: cada renglón se ubica por la homologación CUPS→SOAT, por los "
+            "pedazos de cada cirugía o por el nombre."
+        ),
+    ),
+    Entidad(
         id="capital",
         nombre="CAPITAL SALUD",
         corto="CAPITAL_SALUD",
@@ -753,6 +778,17 @@ def _filas_familiar(
     return bot.construir_filas(objeciones, fecha, servicios, trazas)
 
 
+def _filas_axa(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+) -> list[dict]:
+    omitidos: list[dict] = []
+    objeciones = bot.leer_axa(_uno(rutas), omitidos=omitidos)
+    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
+    # La pantalla dice cuánto de la glosa de AXA no cabe en el DGH (NO CUADRA)
+    # y de dónde salen los códigos de glosa, que AXA no manda.
+    return bot.construir_filas(objeciones, fecha, servicios, trazas, avisos)
+
+
 _ARMADORES = {
     "famisanar": _filas_famisanar,
     "dispensario": _filas_dispensario,
@@ -767,6 +803,7 @@ _ARMADORES = {
     "cajacopi": _filas_cajacopi,
     "norsalud": _filas_norsalud,
     "familiar": _filas_familiar,
+    "axa": _filas_axa,
 }
 
 
@@ -898,6 +935,7 @@ def _escribir_objeciones(bot, entidad_id: str, filas: list[dict], salida: Path) 
         "cajacopi",
         "norsalud",
         "familiar",
+        "axa",
     ):
         bot.escribir_objeciones(filas, salida)
     elif entidad_id == "vco":

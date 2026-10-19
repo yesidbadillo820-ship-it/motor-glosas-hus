@@ -1,0 +1,683 @@
+"""Tests del bot de AXA COLPATRIA (tools/organizar_objeciones_axa.py).
+
+AXA es un seguro SOAT: cobra por el tarifario SOAT, parte cada cirugía en sus
+pedazos (cirujano, anestesiólogo, ayudante, sala, materiales) y no manda el
+código de glosa. En el lote real del 19-10-2026 (HUS0000554411) los
+medicamentos y los materiales venían en un solo renglón cada uno, con los
+ítems en una hoja aparte.
+
+Lo que hay que cuidar:
+- que los códigos de glosa sean EXACTAMENTE los que aprobó Yesid el 19-10, y
+  que una causal nueva no reciba un código inventado;
+- que cada renglón vaya al servicio del DGH que le corresponde, sin adivinar en
+  los empates;
+- que ningún servicio quede objetado por más de lo que vale en el DGH;
+- que los medicamentos y materiales vayan ítem por ítem, como lo dice AXA, y
+  que lo que no cabe se diga (NO CUADRA) en vez de inflar otro renglón.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import pytest
+
+_TOOLS = Path(__file__).resolve().parent.parent.parent / "tools"
+sys.path.insert(0, str(_TOOLS))
+
+import _cruce_dgh as cd  # noqa: E402
+import organizar_objeciones_axa as bot  # noqa: E402
+
+openpyxl = pytest.importorskip("openpyxl")
+
+_FECHA = dt.datetime(2026, 10, 19)
+F = "HUS0000554411"
+F2 = "HUS0000554412"
+
+_GLOSA = [
+    "No. factura",
+    "Valor factura",
+    "Código proce. (SOAT)",
+    "Descripción (PDF)",
+    "Observaciones de AXA (texto literal del PDF)",
+    "Cobrado",
+    "Liquidado (reconocido AXA)",
+    "Tipo de objeción (clasificación de trabajo)",
+    "VALOR GLOSA",
+]
+_DETALLE = [
+    "N°",
+    "Línea N° en hoja GLOSA",
+    "Código proce. (SOAT)",
+    "Grupo",
+    "Ítem (según texto de AXA)",
+    "Qué objeta AXA",
+    "Referencia que invoca AXA",
+    "Valor reconocido por AXA ($, según texto)",
+    "Texto literal del PDF",
+    "Nota de transcripción",
+    "Respuesta HUS",
+    "Sustento / soporte",
+]
+
+_CAPSULORRAFIA = (
+    "SE GLOSA POR NO PERTINENCIA EL COBRO DE CAPSULORRAFIA, AL ESTAR INCLUIDOS DENTRO DEL "
+    "PROCEDIMIENTO QUIRÚRGICO PRINCIPAL REALIZADO."
+)
+_VASCULAR = (
+    "SE OBJETA EL COBRO DE RECONSTRUCCIÓN DE VASO PERIFÉRICO POR INSUFICIENCIA DE SOPORTE. EL "
+    "ANGIOTAC APORTADO DOCUMENTA OCLUSIÓN DE LA ARTERIA FEMORAL SUPERFICIAL."
+)
+_ART_75 = (
+    "DE ACUERDO CON EL ARTÍCULO 75 DEL DECRETO 2423/96 QUE REFIERE QUE POSTERIORMENTE A LA "
+    "REALIZACIÓN DE LA INTERVENCIÓN, ESTÁN INCLUIDOS EN LAS TARIFAS DE SERVICIOS PROFESIONALES"
+)
+
+
+def _glosa(soat, obs, cobrado, valor, tipo="", desc=None, factura=F, liquidado=None):
+    liq = cobrado - valor if liquidado is None else liquidado
+    return [factura, 36749788, soat, desc, obs, cobrado, liq, tipo, valor]
+
+
+def _item(linea, soat, item, que, referencia, reconoce, texto="", nota=None):
+    return [None, linea, soat, "", item, que, referencia, reconoce, texto or f"{que} {item}", nota]
+
+
+def _crear(ruta: Path, filas: list[list], detalle: list[list] | None = None) -> Path:
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "GLOSA"
+    ws.append(_GLOSA)
+    for f in filas:
+        ws.append(f)
+    if detalle is not None:
+        wd = wb.create_sheet("DETALLE ITEMS")
+        wd.append(_DETALLE)
+        for n, d in enumerate(detalle, start=1):
+            wd.append([n, *d[1:]])
+    wb.save(str(ruta))
+    return ruta
+
+
+def _dgh(lineas):
+    """{factura: [LineaDgh]}; cada línea es (factura, código, desc, cant, valor[, cups])."""
+    fuera: dict[str, list] = {}
+    for factura, codigo, desc, cant, valor, *resto in lineas:
+        cups = resto[0] if resto else ""
+        fuera.setdefault(factura, []).append(
+            cd.LineaDgh(
+                codigo=codigo,
+                descripcion=desc,
+                desc_cups="",
+                nombre_med="",
+                cups=cups,
+                cod_med="",
+                centro="",
+                cant=cant,
+                valor=valor,
+            )
+        )
+    for ls in fuera.values():
+        peso = cd.pesos_propios(ls)
+        indice = cd.indice_palabras(ls)
+        for linea in ls:
+            linea.pesos, linea.indice = peso, indice
+    return fuera
+
+
+def _armar(tmp_path, filas, lineas, detalle=None):
+    objeciones = bot.leer_axa(_crear(tmp_path / "GLOSA_AXA.xlsx", filas, detalle))
+    trazas: list[dict] = []
+    avisos: list[str] = []
+    servicios = _dgh(lineas)
+    filas_obj = bot.construir_filas(objeciones, _FECHA, servicios, trazas, avisos)
+    return filas_obj, trazas, avisos, servicios
+
+
+def _por_codigo(filas):
+    suma: dict[str, int] = defaultdict(int)
+    for f in filas:
+        suma[f["SLNSERPRO"]] += f["CROVALOBJ"]
+    return dict(suma)
+
+
+# ─── Lectura ─────────────────────────────────────────────────────────────────
+
+
+class TestLectura:
+    def test_lee_el_formato_del_lote_real(self, tmp_path):
+        filas = [
+            _glosa(
+                21722, "EL ESTUDIO DE TAC 3D NO APORTA", 2217000, 2217000, "Pertinencia – TAC 3D"
+            )
+        ]
+        (o,) = bot.leer_axa(_crear(tmp_path / "g.xlsx", filas))
+        assert o["cxc"] == F and o["soat"] == "21722" and o["valor"] == 2217000
+        assert o["cobrado"] == 2217000 and o["liquidado"] == 0
+        assert o["tipo"] == "Pertinencia – TAC 3D" and o["linea"] == 1
+
+    def test_el_total_del_pie_y_la_fila_sin_factura_no_entran_pero_se_anotan(self, tmp_path):
+        filas = [
+            _glosa(21722, "TAC 3D", 2217000, 2217000, "Pertinencia – TAC 3D"),
+            ["TOTAL", None, None, None, None, None, None, None, 2217000],
+            [None, None, 21108, None, "RX", 40700, 0, "Pertinencia – RX", 40700],
+        ]
+        omitidos: list[dict] = []
+        objeciones = bot.leer_axa(_crear(tmp_path / "g.xlsx", filas), omitidos=omitidos)
+        assert len(objeciones) == 1
+        assert {o["motivo"] for o in omitidos} == {cd.OMITIDO_TOTAL, cd.OMITIDO_SIN_FACTURA}
+
+    def test_sin_las_columnas_indispensables_se_para(self, tmp_path):
+        wb = openpyxl.Workbook()
+        wb.active.append(["FACTURA", "OTRA COSA"])
+        wb.active.append([F, 1])
+        ruta = tmp_path / "malo.xlsx"
+        wb.save(str(ruta))
+        with pytest.raises(ValueError, match="soat"):
+            bot.leer_axa(ruta)
+
+    def test_toma_la_hoja_glosa_aunque_no_sea_la_activa(self, tmp_path):
+        ruta = _crear(tmp_path / "g.xlsx", [_glosa(21722, "TAC", 100, 100, "Pertinencia – TAC")])
+        wb = openpyxl.load_workbook(str(ruta))
+        wb.create_sheet("OTRA", 0)
+        wb.active = 0
+        wb.save(str(ruta))
+        assert len(bot.leer_axa(ruta)) == 1
+
+    def test_los_items_se_pegan_a_su_renglon_por_la_linea(self, tmp_path):
+        filas = [
+            _glosa(21722, "TAC", 100, 100, "Pertinencia – TAC"),
+            _glosa(77705, "SE OBJETA MVC", 5000, 4000, "MVC / tarifa medicamentos"),
+        ]
+        detalle = [_item(2, 77705, "METOCLOPRAMIDA", "SE OBJETA MVC", "Termómetro", 1000)]
+        o1, o2 = bot.leer_axa(_crear(tmp_path / "g.xlsx", filas, detalle))
+        assert o1["items"] == [] and [i["item"] for i in o2["items"]] == ["METOCLOPRAMIDA"]
+        assert o2["items"][0]["reconocido"] == 1000 and o2["items_de"] == "DETALLE"
+
+    def test_una_linea_equivocada_se_pega_por_el_codigo_y_se_avisa(self, tmp_path):
+        filas = [
+            _glosa(21722, "TAC", 100, 100, "Pertinencia – TAC"),
+            _glosa(77705, "SE OBJETA MVC", 5000, 4000, "MVC / tarifa medicamentos"),
+        ]
+        detalle = [_item(1, 77705, "METOCLOPRAMIDA", "SE OBJETA MVC", "Termómetro", 1000)]
+        _, o2 = bot.leer_axa(_crear(tmp_path / "g.xlsx", filas, detalle))
+        assert [i["item"] for i in o2["items"]] == ["METOCLOPRAMIDA"]
+        assert "línea 1" in o2["avisos_lectura"][0]
+
+    def test_sin_hoja_de_detalle_los_items_salen_del_texto(self, tmp_path):
+        texto = (
+            "SE OBJETA MVC EN TRAMADOL 50 MG AMPOLLA SE RECONOCE A PRECIO DE TERMOMETRO MINSALUD $118\n"
+            "SE OBJETA MVC EN IOHEXOL 300MG SE RECONOCE A PRECIO DE TERMOMETRO MINSALUD $ 90.000\n"
+            "NO ES PERTINENTE PAGO DE PARACETAMOL YA QUE NO SE EVIDENCIA\n"
+            "NO SE RECONOCE COBRO ADICIONAL DE BUPIVACAINA INCLUIDA DENTRO DEL PROCEDIMIENTO"
+        )
+        (o,) = bot.leer_axa(
+            _crear(tmp_path / "g.xlsx", [_glosa(77705, texto, 9000, 8000, "MVC medicamentos")])
+        )
+        assert o["items_de"] == "TEXTO"
+        assert [(i["item"], i["reconocido"]) for i in o["items"]] == [
+            ("TRAMADOL 50 MG AMPOLLA", 118),
+            ("IOHEXOL 300MG", 90000),
+            ("PARACETAMOL", None),
+            ("BUPIVACAINA", None),
+        ]
+
+
+# ─── Los códigos de glosa que aprobó Yesid (19-10-2026) ──────────────────────
+
+
+class TestCodigosAprobados:
+    @pytest.mark.parametrize(
+        ("tipo", "obs", "codigo"),
+        [
+            ("Incluido en procedimiento principal (capsulorrafia)", _CAPSULORRAFIA, "FA5802"),
+            ("Pertinencia – neurolisis sin soporte en HC", "NO ES PERTINENTE", "CL5801"),
+            ("Pertinencia – reconstrucción vascular sin soporte quirúrgico", _VASCULAR, "CL5801"),
+            ("Pertinencia – consulta de urgencias (AXA reliquida a 39141)", "", "CL5301"),
+            ("Incluido en honorarios (Art. 75 Dec. 2423/96)", _ART_75, "FA0202"),
+            ("Pertinencia – TAC 3D sin hallazgos adicionales", "", "CL0801"),
+            ("Pertinencia – RX proyecciones adicionales", "", "CL0801"),
+            ("Pertinencia – laboratorios de transfusión (Hb 11.1 g/dL)", "", "CL0801"),
+            (
+                "Sobrecosto mercado – OPF / material de osteosíntesis",
+                "SOBRECOSTO MERCADO",
+                "TA0601",
+            ),
+        ],
+    )
+    def test_cada_causal_con_su_codigo(self, tipo, obs, codigo):
+        o = {"tipo": tipo, "observacion": obs, "soat": "39118", "codigo": ""}
+        assert bot.codigo_de_glosa(o)[0] == codigo
+
+    def test_angiotac_no_vuelve_imagen_la_reconstruccion_vascular(self):
+        """Sin la causal de trabajo, manda el texto, y «ANGIOTAC» no es «TAC»."""
+        o = {
+            "tipo": "",
+            "observacion": "NO ES PERTINENTE. " + _VASCULAR,
+            "soat": "39304",
+            "codigo": "",
+        }
+        assert bot.codigo_de_glosa(o)[0] == "CL5801"
+
+    def test_la_capsulorrafia_es_incluida_aunque_diga_no_pertinencia(self):
+        o = {"tipo": "", "observacion": _CAPSULORRAFIA, "soat": "39118", "codigo": ""}
+        assert bot.codigo_de_glosa(o)[0] == "FA5802"
+
+    def test_una_causal_nueva_no_recibe_codigo_inventado(self):
+        o = {
+            "tipo": "Algo que no se ha visto",
+            "observacion": "TEXTO RARO",
+            "soat": "1",
+            "codigo": "",
+        }
+        assert bot.codigo_de_glosa(o) == ("", "")
+
+    def test_si_el_archivo_trae_el_codigo_manda_ese(self):
+        o = {"tipo": "Pertinencia – TAC 3D", "observacion": "", "soat": "21722", "codigo": "SO0801"}
+        assert bot.codigo_de_glosa(o)[0] == "SO0801"
+
+    @pytest.mark.parametrize(
+        ("grupo", "que", "referencia", "codigo"),
+        [
+            ("77705", "SE OBJETA MVC", "Termómetro MinSalud", "TA0701"),
+            ("77705", "NO SE RECONOCE MVC", "Precio promedio del mercado", "TA0701"),
+            ("77705", "NO ES PERTINENTE PAGO", "Pertinencia – escalonamiento terapéutico", "CL0701"),
+            ("77705", "NO SE RECONOCE COBRO ADICIONAL", "Incluida dentro del procedimiento quirúrgico", "FA0705"),
+            ("77702", "SE OBJETA EL COBRO", "Pertinencia y soporte clínico-quirúrgico", "CL0601"),
+            ("77702", "SE OBJETA MVC", "Termómetro MinSalud", "TA0601"),
+            ("77702", "NO ES PERTINENTE EL PAGO", "Art. 49 Decreto 2423 – derechos de sala de cirugía", "FA0502"),
+        ],
+    )  # fmt: skip
+    def test_cada_item_con_su_codigo(self, grupo, que, referencia, codigo):
+        item = {"que": que, "referencia": referencia, "texto": ""}
+        g = bot.grupo_del_renglon({"soat": grupo})
+        assert bot.CODIGO_DEL_ITEM[(g, bot.causa_del_item(item))] == codigo
+
+    def test_crotipobj(self):
+        assert bot.crotipobj_factura({"CL5801", "TA0601"}) == 2
+        assert bot.crotipobj_factura({"CL5801", "CL0801"}) == 1
+        assert bot.crotipobj_factura({"FA5802", "TA0701"}) == 0
+
+
+# ─── Cada renglón a su servicio ──────────────────────────────────────────────
+
+
+class TestLosPedazosDeUnaCirugia:
+    def test_los_renglones_con_el_mismo_texto_van_a_la_cirugia_que_suman(self, tmp_path):
+        filas = [
+            _glosa(39118, _CAPSULORRAFIA, 54100, 54100, "Incluido en procedimiento principal"),
+            _glosa(39105, _CAPSULORRAFIA, 121000, 121000, "Incluido en procedimiento principal"),
+            _glosa(14330, _CAPSULORRAFIA, 205300, 205300, "Incluido en procedimiento principal"),
+        ]
+        lineas = [
+            (F, "831207A", "CAPSULORRAFIA DE CADERA", 1, 380400, "831207"),
+            (F, "042313", "NEUROLISIS DE NERVIO EN ANTEBRAZO", 1, 441700, "042313"),
+        ]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas)
+        assert [f["SLNSERPRO"] for f in filas_obj] == ["831207A"] * 3
+        assert {t["confianza"] for t in trazas} == {"ALTA"}
+        assert all(f["CRNCONOBJ"] == "FA5802" for f in filas_obj)
+
+    def test_sin_el_nombre_ni_la_homologacion_queda_en_media(self, tmp_path):
+        texto = "SE OBJETA EL COBRO POR FALTA DE SOPORTE"
+        filas = [
+            _glosa(39118, texto, 100, 100, "Pertinencia – cirugía"),
+            _glosa(39105, texto, 200, 200, "Pertinencia – cirugía"),
+        ]
+        lineas = [(F, "831207A", "CAPSULORRAFIA DE CADERA", 1, 300, "831207")]
+        _, trazas, _, _ = _armar(tmp_path, filas, lineas)
+        assert {t["confianza"] for t in trazas} == {"MEDIA"}
+
+    def test_si_la_suma_es_de_dos_servicios_no_se_agrupa_por_casualidad(self, tmp_path):
+        texto = "SE OBJETA EL COBRO POR FALTA DE SOPORTE"
+        filas = [
+            _glosa(39118, texto, 100, 100, "Pertinencia – cirugía"),
+            _glosa(39105, texto, 200, 200, "Pertinencia – cirugía"),
+        ]
+        lineas = [
+            (F, "831207A", "CAPSULORRAFIA DE CADERA", 1, 300),
+            (F, "042313", "NEUROLISIS DE NERVIO", 1, 300),
+        ]
+        _, trazas, _, _ = _armar(tmp_path, filas, lineas)
+        assert not any("mismo texto suman" in (t["motivos"] or "") for t in trazas)
+
+
+class TestLaHomologacionCupsSoat:
+    def test_el_soat_de_axa_es_el_cups_del_dgh(self, tmp_path):
+        filas = [
+            _glosa(
+                21722, "EL ESTUDIO DE TAC 3D NO APORTA", 2217000, 2217000, "Pertinencia – TAC 3D"
+            )
+        ]
+        lineas = [
+            (
+                F,
+                "879910",
+                "TOMOGRAFIA COMPUTADA EN RECONSTRUCCION TRIDIMENSIONAL",
+                1,
+                1108500,
+                "879910",
+            ),
+            (
+                F,
+                "879910",
+                "TOMOGRAFIA COMPUTADA EN RECONSTRUCCION TRIDIMENSIONAL",
+                1,
+                1108500,
+                "879910",
+            ),
+            (F, "879301", "TOMOGRAFIA COMPUTADA DE TORAX", 1, 795300, "879301"),
+        ]
+        (f,), (t,), _, _ = _armar(tmp_path, filas, lineas)
+        assert f["SLNSERPRO"] == "879910" and f["CROVALOBJ"] == 2217000
+        assert t["confianza"] == "ALTA" and "homologación" in t["motivos"]
+
+    def test_en_un_empate_no_se_adivina_y_no_pasa_el_cupo(self, tmp_path):
+        """El 39140 de AXA son dos interconsultas ($174.800) y la factura tiene
+        cuatro de $87.400: AXA no dice cuáles."""
+        filas = [_glosa(39140, _ART_75, 174800, 174800, "Incluido en honorarios (Art. 75)")]
+        lineas = [
+            (F, "890426", "INTERCONSULTA POR ESPECIALISTA EN ANESTESIOLOGIA", 1, 87400, "890426"),
+            (F, "890435", "INTERCONSULTA POR ESPECIALISTA EN CIRUGIA GENERAL", 1, 87400, "890435"),
+            (F, "890480", "INTERCONSULTA POR ESPECIALISTA EN ORTOPEDIA", 1, 87400, "890480"),
+        ]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas)
+        assert [f["CROVALOBJ"] for f in filas_obj] == [87400, 87400]
+        assert len({f["SLNSERPRO"] for f in filas_obj}) == 2
+        assert all(t["confianza"] == "BAJA" and "No se adivina" in t["aviso"] for t in trazas)
+        assert all(f["CRNCONOBJ"] == "FA0202" for f in filas_obj)
+
+
+# ─── Medicamentos y materiales: ítem por ítem ────────────────────────────────
+
+
+_MEDICAMENTOS = [
+    (F, "19924285-25", "TRAMADOL AMP X 50 MG/1 ML", 2, 1800),
+    (F, "20045072-4", "TRAMADOL AMP X 100 MG/2 ML", 3, 2400),
+    (F, "29523-3", "SOLUCION SALINA NORMAL BOLSA X 100 ML", 37, 129500),
+    (F, "29523-5", "SOLUCION SALINA NORMAL BOLSA X 500 ML", 18, 63000),
+    (F, "29523-4", "SOLUCION SALINA NORMAL BOLSA X 250 ML", 1, 4000),
+    (F, "20199295-2", "OMEPRAZOL AMP X 40 MG", 8, 43200),
+    (F, "41072-10", "OMEPRAZOL CAP X 20 MG", 3, 600),
+    (F, "32606-2", "SOLUCION LACTATO DE RINGER BOLSA X 500ML", 14, 58800),
+    (F, "19942561-7", "SOLUCION LACTATO DE RINGER  X 1000ML", 1, 7500),
+    (
+        F,
+        "19942878-1",
+        "HEPARINA DE BAJO PESO MOLECULAR SODICA FCOX5000 U.I X ML/VIAL 5ML",
+        1,
+        49600,
+    ),
+    (F, "19950452-109", "HEPARINA DE BAJO PESO MOLECULAR ENOXAPARINA AMP X 40MG/0.4ML", 10, 139780),
+    (F, "22501-10", "AGUA ESTERIL BOLSA X 500 ML", 1, 7900),
+    (F, "20021507-1", "AGUA OXIGENADA FRASCO X 120ML", 1, 4900),
+    (F, "20007276-2", "DIPIRONA SODICA AMP X 2.5 G/5 ML", 4, 6800),
+    (F, "19993029-4", "DIPIRONA SODICA AMP X 2.5 G/5 ML", 3, 5100),
+    (F, "20208549-1", "PARACETAMOL (ACETAMINOFEN) 1G/100ML SOLUCION PARA INFUSION", 3, 77700),
+]
+
+
+class TestQueItemEsCadaServicio:
+    @pytest.mark.parametrize(
+        ("item", "codigos"),
+        [
+            ("TRAMADOL 50 MG AMPOLLA", {"19924285-25"}),
+            ("TRAMADOL CLORHIDRATO 100MG", {"20045072-4"}),
+            ("SOLUCION SALINA 0.9 X500 ML", {"29523-5"}),
+            ("SOLUCION SALINA 0.9 X100 ML", {"29523-3"}),
+            ("OMEPRAZOL X 40MG FCO / AMPOLLACAPSUL", {"20199295-2"}),
+            ("OMEPRAZOL 20 MG CAPSUL", {"41072-10"}),
+            ("LACTATO RINGER BOLSA X 500ML", {"32606-2"}),
+            ("HEPARINA SODICA 5.000 UI/ML SOLUCION INYECTABLE", {"19942878-1"}),
+            ("ENOXAPARINA 40 MG/0.4 ML SOLUCION INYECTABLE JERINGA PRELLENADA", {"19950452-109"}),
+            ("AGUA ESTERIL 500ML SOLUCION INYECTABLE", {"22501-10"}),
+            ("DIPIRONA SODICA 2.5G/5ML AMPOLLA", {"20007276-2", "19993029-4"}),
+            ("IOHEXOL 300MG I/M SOLUCION INY", set()),
+        ],
+    )
+    def test_el_nombre_de_axa_encuentra_su_producto(self, item, codigos):
+        servicios = bot.servicios_de_la_factura(_dgh(_MEDICAMENTOS)[F])
+        suyos, firme = bot.servicios_del_item(item, servicios)
+        assert {s.codigo for s in suyos} == codigos
+        if codigos:
+            assert firme
+
+    def test_los_insumos_de_nombre_parecido_no_se_confunden(self):
+        lineas = [
+            (F, "FMQ0164", "EQUIPO MACROGOTEO VENOCLISIS", 1, 6500),
+            (F, "FMQ0158", "EQUIPO DE BOMBA DE INFUSION (ESTANDAR) REF 14001", 1, 42800),
+            (F, "FMQ0149", "CATETER PARA EMBOLECTOMIA FOGARTY 4.0 FR CORTO", 1, 656800),
+            (F, "FMQ0112", "CATETER INTRAVENOSO 18", 1, 5800),
+            (F, "FMQ0920-3", "GUANTES ESTERILES N°. 7 LATEX", 13, 65000),
+            (F, "FMQ0919-3", "GUANTES ESTERILES N°. 7.5 LATEX", 13, 65000),
+        ]
+        servicios = bot.servicios_de_la_factura(_dgh(lineas)[F])
+
+        def cuales(nombre):
+            return {s.codigo for s in bot.servicios_del_item(nombre, servicios)[0]}
+
+        assert cuales("EQUIPO DE VENOCLISIS") == {"FMQ0164"}
+        assert cuales("CATETER PARA EMBOLECTOMIA FOGARTY") == {"FMQ0149"}
+        assert cuales("GUANTES ESTERILES") == {"FMQ0920-3", "FMQ0919-3"}
+
+
+class TestItemPorItem:
+    def _lote(self, valor_grupo, detalle_items):
+        filas = [
+            _glosa(77705, "SE OBJETA MVC …", 9_000_000, valor_grupo, "MVC / tarifa medicamentos")
+        ]
+        return filas, [_item(1, 77705, *d) for d in detalle_items]
+
+    def test_mvc_es_lo_facturado_menos_lo_que_reconoce_axa(self, tmp_path):
+        filas, detalle = self._lote(
+            1_000_000, [("SOLUCION SALINA 0.9 X100 ML", "SE OBJETA MVC", "Precio de mercado", 1300)]
+        )
+        filas_obj, _, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        (f,) = filas_obj
+        assert f["SLNSERPRO"] == "29523-3"
+        assert f["CROVALOBJ"] == 129500 - 37 * 1300
+        assert f["CRNCONOBJ"] == "TA0701"
+
+    def test_lo_no_pertinente_va_por_el_valor_completo(self, tmp_path):
+        filas, detalle = self._lote(
+            1_000_000, [("PARACETAMOL", "NO ES PERTINENTE PAGO", "Pertinencia", None)]
+        )
+        (f,), _, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        assert f["CROVALOBJ"] == 77700 and f["CRNCONOBJ"] == "CL0701"
+
+    def test_el_mismo_producto_con_dos_codigos_se_reparte_entre_los_dos(self, tmp_path):
+        filas, detalle = self._lote(
+            1_000_000, [("DIPIRONA SODICA 2.5G/5ML AMPOLLA", "SE OBJETA MVC", "Termómetro", 700)]
+        )
+        filas_obj, _, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        assert _por_codigo(filas_obj) == {
+            "20007276-2": 6800 - 4 * 700,
+            "19993029-4": 5100 - 3 * 700,
+        }
+
+    def test_si_axa_reconoce_mas_de_lo_facturado_no_queda_glosa(self, tmp_path):
+        filas, detalle = self._lote(
+            1_000_000, [("TRAMADOL CLORHIDRATO 100MG", "SE OBJETA MVC", "Termómetro", 1000)]
+        )
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        assert filas_obj == []
+        assert any("no queda glosa" in t["aviso"] for t in trazas)
+
+    def test_un_item_que_no_esta_en_el_dgh_no_se_inventa(self, tmp_path):
+        filas, detalle = self._lote(
+            1_000_000, [("IOHEXOL 300MG I/M SOLUCION INY", "SE OBJETA MVC", "Termómetro", 90000)]
+        )
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        assert filas_obj == []
+        assert any("no está en el DGH" in t["aviso"] for t in trazas)
+
+    def test_lo_que_axa_glosa_de_mas_no_se_carga_y_se_dice(self, tmp_path):
+        filas, detalle = self._lote(
+            1_000_000, [("PARACETAMOL", "NO ES PERTINENTE PAGO", "Pertinencia", None)]
+        )
+        filas_obj, trazas, avisos, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        assert sum(f["CROVALOBJ"] for f in filas_obj) == 77700
+        resto = [t for t in trazas if t["confianza"] == "SIN CRUCE" and t["valor"]]
+        assert [t["valor"] for t in resto] == [1_000_000 - 77700]
+        assert "NO VA EN EL ARCHIVO" in resto[0]["aviso"]
+        assert any("NO CUADRA por $922.300" in a for a in avisos)
+
+    def test_si_los_items_dan_mas_que_la_glosa_se_rebaja_sin_perder_un_peso(self, tmp_path):
+        filas, detalle = self._lote(
+            50_000,
+            [
+                ("PARACETAMOL", "NO ES PERTINENTE PAGO", "Pertinencia", None),
+                ("HEPARINA SODICA 5.000 UI/ML", "SE OBJETA MVC", "Termómetro", 3538),
+            ],
+        )
+        filas_obj, trazas, avisos, _ = _armar(tmp_path, filas, _MEDICAMENTOS, detalle)
+        assert sum(f["CROVALOBJ"] for f in filas_obj) == 50_000
+        assert not any(t["confianza"] == "SIN CRUCE" and t["valor"] for t in trazas)
+        assert any("cuadra" in a for a in avisos)
+
+    def test_el_art_49_de_materiales(self, tmp_path):
+        filas = [
+            _glosa(
+                77702,
+                "NO ES PERTINENTE EL PAGO …",
+                9_000_000,
+                100_000,
+                "Pertinencia y MVC – materiales",
+            )
+        ]
+        detalle = [
+            _item(1, 77702, "GUANTES ESTERILES", "NO ES PERTINENTE EL PAGO",
+                  "Art. 49 Decreto 2423 – derechos de sala de cirugía", None),
+        ]  # fmt: skip
+        lineas = [
+            (F, "FMQ0920-3", "GUANTES ESTERILES N°. 7 LATEX", 13, 65000),
+            (F, "FMQ0919-3", "GUANTES ESTERILES N°. 7.5 LATEX", 13, 65000),
+        ]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle)
+        # Los guantes valen $130.000 y AXA glosó $100.000: se rebaja en proporción.
+        assert _por_codigo(filas_obj) == {"FMQ0920-3": 50000, "FMQ0919-3": 50000}
+        assert {f["CRNCONOBJ"] for f in filas_obj} == {"FA0502"}
+        assert all("rebajado en proporción" in t["aviso"] for t in trazas)
+
+
+# ─── Las reglas fijas del formato ────────────────────────────────────────────
+
+
+class TestReglasFijas:
+    def _lote(self, tmp_path):
+        filas = [
+            _glosa(39118, _CAPSULORRAFIA, 54100, 54100, "Incluido en procedimiento principal"),
+            _glosa(14330, _CAPSULORRAFIA, 326300, 326300, "Incluido en procedimiento principal"),
+            _glosa(21722, "TAC 3D NO APORTA", 2217000, 2217000, "Pertinencia – TAC 3D"),
+            _glosa(39140, _ART_75, 174800, 174800, "Incluido en honorarios (Art. 75)", factura=F2),
+        ]
+        lineas = [
+            (F, "831207A", "CAPSULORRAFIA DE CADERA", 1, 380400, "831207"),
+            (
+                F,
+                "879910",
+                "TOMOGRAFIA COMPUTADA EN RECONSTRUCCION TRIDIMENSIONAL",
+                2,
+                2217000,
+                "879910",
+            ),
+            (F2, "890426", "INTERCONSULTA POR ESPECIALISTA EN ANESTESIOLOGIA", 1, 87400, "890426"),
+            (F2, "890435", "INTERCONSULTA POR ESPECIALISTA EN CIRUGIA GENERAL", 1, 87400, "890435"),
+        ]
+        return _armar(tmp_path, filas, lineas)
+
+    def test_las_reglas_del_area(self, tmp_path):
+        filas_obj, _, _, servicios = self._lote(tmp_path)
+        revision = [
+            {
+                "factura": f["CRNCXC"],
+                "slnserpro": f["SLNSERPRO"],
+                "ctncencos": f["CTNCENCOS"],
+                "crotipobj": f["CROTIPOBJ"],
+                "codigo_glosa": f["CRNCONOBJ"],
+                "valor": f["CROVALOBJ"],
+            }
+            for f in filas_obj
+        ]
+        assert cd.verificar_reglas(revision, servicios) == []
+        assert cd.avisos_de_valor(revision, servicios) == []
+        assert all(f["SLNSERPRO"] for f in filas_obj)
+        assert all(f["CTNCENCOS"] == "" for f in filas_obj)
+
+    def test_crotipobj_y_cdconsec_por_factura(self, tmp_path):
+        filas_obj, _, _, _ = self._lote(tmp_path)
+        por_factura = defaultdict(set)
+        for f in filas_obj:
+            por_factura[f["CRNCXC"]].add((f["CDCONSEC"], f["CROTIPOBJ"]))
+        assert por_factura[F] == {("1", 2)}, "FA5802 con CL0801 es MIXTA"
+        assert por_factura[F2] == {("2", 0)}, "sólo FA0202 es ADMINISTRATIVA"
+
+    def test_crdobserv_dice_su_codigo_y_su_valor(self, tmp_path):
+        filas_obj, _, _, _ = self._lote(tmp_path)
+        for f in filas_obj:
+            assert f["CRDOBSERV"].startswith(f"{f['CRNCONOBJ']} ")
+            assert f["CRDOBSERV"].endswith(f"${f['CROVALOBJ']}")
+
+    def test_la_fecha_es_la_del_cargue(self, tmp_path):
+        filas_obj, _, _, _ = self._lote(tmp_path)
+        assert {(f["CDFECDOC"], f["CROFECOBJ"]) for f in filas_obj} == {(_FECHA, _FECHA)}
+
+
+# ─── Los avisos del lote ─────────────────────────────────────────────────────
+
+
+class TestAvisosDelLote:
+    def test_cuando_todo_cabe_dice_que_cuadra_y_el_porque_de_los_codigos(self, tmp_path):
+        filas = [_glosa(21722, "TAC 3D", 2217000, 2217000, "Pertinencia – TAC 3D")]
+        lineas = [
+            (
+                F,
+                "879910",
+                "TOMOGRAFIA COMPUTADA EN RECONSTRUCCION TRIDIMENSIONAL",
+                2,
+                2217000,
+                "879910",
+            )
+        ]
+        _, _, avisos, _ = _armar(tmp_path, filas, lineas)
+        assert any(a.endswith("cuadra.") for a in avisos)
+        assert any("19-10-2026" in a for a in avisos)
+        assert any("la cuenta por cobrar no tiene asociado el servicio" in a for a in avisos)
+
+    def test_cobrado_menos_liquidado_que_no_da_la_glosa_se_avisa(self, tmp_path):
+        filas = [_glosa(21722, "TAC 3D", 2217000, 2000000, "Pertinencia – TAC 3D", liquidado=0)]
+        lineas = [
+            (
+                F,
+                "879910",
+                "TOMOGRAFIA COMPUTADA EN RECONSTRUCCION TRIDIMENSIONAL",
+                2,
+                2217000,
+                "879910",
+            )
+        ]
+        _, _, avisos, _ = _armar(tmp_path, filas, lineas)
+        assert any("no da la glosa" in a for a in avisos)
+
+
+# ─── El export del DGH con «SERVICIO DGH» en singular ────────────────────────
+
+
+def test_el_export_con_servicio_dgh_en_singular_conserva_el_sufijo(tmp_path):
+    """El export del 19-10 trae «SERVICIO DGH». Sin el alias, el lector se iba
+    por el CUPS y escribía 831207 donde el DGH tiene 831207A."""
+    wb = openpyxl.Workbook()
+    wb.active.append(
+        ["SERVICIO DGH", "DESCRIPCION INSTITUCIONAL", "SLNSERPRO_CUPS", "DESCRIPCION CUPS",
+         "CODIGO_MEDICAMENTO", "FACTURA", "CAT_SERVICIOS", "Vr_SERVICIO", "SALDO_FACT"]
+    )  # fmt: skip
+    wb.active.append(["831207A", "CAPSULORRAFIA DE CADERA", "831207", "", None, F, 1, 380400, 1])
+    ruta = tmp_path / "dgh.xlsx"
+    wb.save(str(ruta))
+    avisos: list[str] = []
+    (linea,) = cd.leer_servicios_dgh(ruta, avisar=avisos.append)[F]
+    assert linea.codigo == "831207A"
+    assert not avisos, "no debe avisar que se usará el CUPS"
