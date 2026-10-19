@@ -46,10 +46,41 @@ dentro de DGH.
 CRUCE de las 58 ni en el export de SEGUIMIENTO del 13-10. Se le pidió mirarla
 en DGH.
 
+**Lo que Yesid vio en DGH (19-10, más tarde).** «ESTAN ASI EN DGH»:
+- las 9 del LOTE 04 aparecen «SIN SERVICIOS EN DGH», así que tampoco se ven
+  para digitarlas a mano;
+- 9 están en «SALDO CERO»: las 8 del grupo 2 del CRUCE y la HUS356346, que no
+  estaba en ninguna base.
+
+Lo que no cuadra: el DGReport del 23-09 sí les trae servicios y saldo
+completo a las 9 «sin servicios». Quedó como P-74 en el registro: a quién se
+le pide que lo revise y qué se hace con la glosa de VCO de las de saldo cero.
+
+**Estado de las 155 facturas pendientes (la lista de Daniel del 15-10).** Se
+cruzaron contra todo lo que hay del trabajo: el CRUCE, los lotes 01 a 04, el
+MASIVO, la recepción de DGH del 13-10, la hoja de Cartera, las bases de DGH y
+4.481 archivos más. Se entregó
+`ESTADO 155 FACTURAS PENDIENTES COOSALUD 19-10-2026.xlsx`:
+
+| Grupo | Facturas | Glosado en VCO |
+|---|---|---|
+| LOTE 03, entregado el 15-10 | 11 | $50.360.041 |
+| Sin servicios en DGH | 9 | $2.508.829 |
+| Saldo cero en DGH | 9 | $35.191.657 |
+| Glosa nueva sin el ZIP de VCO (HUS357770, 364022, 364044) | 3 | $7.431.622 |
+| Sin glosa en VCO | 26 | $0 |
+| No están en el CRUCE del 15-10 | 97 | sin datos aquí |
+
+Las 58 del CRUCE suman $95.492.149, al peso. De las 97 no hay ningún archivo
+de VCO ni de DGH en este trabajo que las traiga. No están en la recepción de
+DGH del 13-10, que solo trae lo cargado en septiembre y octubre de 2026.
+
 #### PENDIENTE
 
-- **Que Yesid digite a mano las 9 facturas del LOTE 04**, con la hoja
-  `A_MANO_EN_DGH`, y suba el LOTE 03.
+- **P-74:** qué se hace con las 9 «sin servicios» y con las 9 de saldo cero.
+- **Que Yesid confirme si subió el LOTE 03.**
+- **Las 97 que no están en el CRUCE:** el export de DGH que las traiga, para
+  saber si de verdad ya están.
 - **Después, para el MASIVO del Ing. Nelson:**
   - el export de SEGUIMIENTO de esas 20 facturas;
   - la hoja GLOSAS_Y_DEVOLUCIONES del día que las traiga (ninguna está en la

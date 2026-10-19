@@ -856,7 +856,8 @@ fue precisando. Lo propio de cada entidad está en su frente.
     el consolidado lo aplica solo *(lo propuso Claude)*: con `--rechazados`
     saca esas facturas del OBJECIONES y las deja en la hoja `A_MANO_EN_DGH`
     del REVISAR, con lo que se digita. El verificador da ROJO si una de
-    ellas vuelve al archivo.
+    ellas vuelve al archivo. Ese mismo día Yesid las miró en DGH y aparecen
+    «SIN SERVICIOS EN DGH»: tampoco se ven para digitarlas a mano (P-74).
 
   Se le piden, en un solo mensaje, el archivo de errores (VALIDACIONIMPORTACION)
   y el archivo que subió. Se ajusta el bot, no se corrige a mano, y los archivos
@@ -1941,6 +1942,26 @@ aquí y pasa a su frente.
   UNA RESPUESTA QUE NO DEBIO SUBIRSE EN VCO» · decide Yesid)*
 
 ### OBJECIONES para DGH
+
+- **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
+  Yesid las miró en DGH: «ESTAN ASI EN DGH». Hay dos grupos:
+  - **9 «SIN SERVICIOS EN DGH»** ($2.508.829 glosados en VCO): HUS347999,
+    349203, 350346, 350375, 354673, 354850, 355428, 356176 y 356219.
+    - Por archivo, DGH contestó «no se encontraron servicios seleccionables»,
+      el 22-09 y en ERRORES_3.
+    - A mano, en la pantalla no salen servicios.
+    - Pero el reporte DGReport2025coosalud del 23-09 sí les trae los
+      servicios y el saldo completo. Por ejemplo, la HUS349203 tiene el
+      881302 con saldo de $313.191.
+  - **9 «SALDO CERO»** ($35.191.657 glosados en VCO): las 8 del grupo 2 del
+    CRUCE y la HUS356346.
+
+  Falta decidir a quién se le pide que revise en DGH las 9 sin servicios, y
+  qué se hace con la glosa de VCO de las 9 con saldo cero.
+
+  *Mientras tanto:* no van en ningún OBJECIONES. El consolidado las deja en
+  la hoja `A_MANO_EN_DGH` y en `NO_INCLUIDOS`. *(19-10-2026 · «ESTAN ASI EN
+  DGH, Y LAS OTRAS QUE HACEN FALTA?» · decide Yesid)*
 
 - **P-14 · Largo máximo de CRDOBSERV.** No se sabe cuánto texto acepta DGH en
   esa columna. FAMILIAR dejó 887 caracteres, y el LOTE 02 de COOSALUD del 09-10
