@@ -996,9 +996,6 @@ def _rastro(
         observacion=texto,
         cruce=Cruce(linea=linea, confianza=confianza, motivos=motivos, aviso=aviso),
     )
-    if servicio is not None:
-        # En el reporte va el servicio entero (todos sus renglones), no uno solo.
-        tz["unitario_dgh"] = servicio.valor
     return tz
 
 

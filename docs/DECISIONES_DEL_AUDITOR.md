@@ -783,7 +783,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   un servicio de la misma factura, marcado en REVISAR: «no puede ir ninguna celda
   de SLNSERPRO vacía, por eso le envié los archivos necesarios para analizar la
   glosa y colocar el servicio». Ya lo cumplen los bots del ADRES (el de la base),
-  COOSALUD, NORSALUD y FAMILIAR. Todavía dejan la celda en blanco los de
+  COOSALUD, NORSALUD, FAMILIAR y AXA. Todavía dejan la celda en blanco los de
   FAMISANAR, MUTUAL, SALUD TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario,
   VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
@@ -871,7 +871,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   correr (CO-25). → *Sin preguntar:* decir en una línea si el trámite queda para
   después. *(09-10-2026 · chat L3213)*
 - **DGH-16 · Pantalla «Objeciones DGH».** Está bien que no procese a ciegas un
-  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 13).
+  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 14).
   Si una entidad cambió los nombres de las columnas, se agregan los nuevos sin
   quitar los viejos. La entidad también se puede escoger a mano. → *Sin
   preguntar:* hacerlo con el lote real que trajo. *(08-09 a 08-10-2026 ·
@@ -1394,6 +1394,35 @@ fue precisando. Lo propio de cada entidad está en su frente.
   antes; y en el PC de cartera se corre con `--trabajadores 5`, porque con 7 se
   queda sin memoria. Estas reglas las escribió Claude. → *Sin preguntar:* hacerlo
   así. *(06-10-2026 · `bitacora/2026-10-06_1328_…:126-128` y `:150-162`)*
+- **OT-05 · AXA COLPATRIA (SOAT): el código de glosa sale de la causal.** AXA
+  no manda el código del Manual Único: escribe la causal en palabras. La
+  clasificación la propuso Claude y Yesid la aprobó el 19-10 («Usar la
+  propuesta»; la otra opción era darla él):
+  - cirugía no pertinente (neurolisis, reconstrucción vascular) → CL5801;
+  - TAC 3D, RX adicionales y laboratorios no pertinentes → CL0801;
+  - consulta de urgencias no pertinente (AXA la reliquida a 39141) → CL5301;
+  - capsulorrafia incluida en la cirugía principal → FA5802;
+  - interconsultas incluidas en los honorarios (Art. 75 Dec. 2423) → FA0202;
+  - sobrecosto de placa y tornillos (OPF) → TA0601;
+  - medicamentos: MVC → TA0701, no pertinente (paracetamol) → CL0701,
+    incluido en el procedimiento (bupivacaína) → FA0705;
+  - materiales: prótesis no pertinente → CL0601, MVC → TA0601, Art. 49
+    (derechos de sala) → FA0502.
+
+  Una causal que no está en la lista no recibe código: el bot lo avisa y se le
+  pregunta. → *Sin preguntar:* `tools/organizar_objeciones_axa.py` o el botón
+  «Objeciones DGH». *(19-10-2026 · chat, pregunta «AXA no trae código de
+  glosa…» → «Usar la propuesta»)*
+- **OT-06 · AXA: medicamentos y materiales, ítem por ítem.** AXA los glosa en un
+  solo renglón (77705 medicamentos, 77702 materiales) y nombra los ítems en el
+  texto. Cada ítem va a su renglón del DGH: en MVC, lo facturado menos lo que
+  AXA dice que reconoce por unidad; si no es pertinente, está incluido o va en
+  los derechos de sala, el valor completo. Lo que AXA glosa de más de lo que
+  eso da **no se carga**: se lista como NO CUADRA, para aclararlo con AXA. Lo
+  escogió Yesid el 19-10 («Ítem por ítem, según AXA»; la otra opción era el
+  100 % de cada ítem). → *Sin preguntar:* hacerlo así y decir el NO CUADRA con
+  su cifra. *(19-10-2026 · chat, pregunta «AXA glosa $4.225.172 en
+  medicamentos…» → «Ítem por ítem, según AXA»)*
 
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
@@ -1833,7 +1862,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
 - `CLAUDE.md`:
   - la regla 3 se quedó corta para el ADRES (AD-01);
-  - la nota «Ojo con la regla 3» no nombra a NORSALUD ni a FAMILIAR (DGH-06);
+  - la nota «Ojo con la regla 3» no nombra a NORSALUD, FAMILIAR ni AXA (DGH-06);
   - el mandamiento 1 y el ítem 10 del mapa (`BITACORA.md:6368`) dicen que los
     bots no van al repositorio (P-02).
 - `docs/CONTEXTO_COOSALUD.md`: está escrito de «vos» (G-16). (El usuario del
@@ -1843,7 +1872,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - líneas 182 y 219: lotes de 499 (CO-27);
   - líneas 60 y 220: «actualizar BITACORA.md» (G-33).
 - `docs/OBJECIONES_DGH_WEB.md:60` y `:76-78`: la celda vacía (DGH-06). Además
-  lista 10 entidades, y hoy son 13.
+  lista 10 entidades, y hoy son 14.
 - `tools/README_respuesta_tramites_dgh_adres.md:65-70`: el sobrante (AD-08).
 - `docs/GLOSAS_ADRES_WEB.md:112-113`: dice que solo un SUPER ADMIN reasigna la
   4506 (AD-13).
@@ -2022,6 +2051,14 @@ aquí y pasa a su frente.
   *Mientras tanto:* no van en ningún OBJECIONES. El consolidado las deja en
   la hoja `A_MANO_EN_DGH` y en `NO_INCLUIDOS`. *(19-10-2026 · «ESTAN ASI EN
   DGH, Y LAS OTRAS QUE HACEN FALTA?» · decide Yesid)*
+
+- **P-78 · AXA: ¿el DGH le acepta el código del hospital en SLNSERPRO, o sólo
+  el SOAT, como al ADRES?** AXA es un seguro SOAT, y al ADRES el DGH sólo le
+  aceptó el código SOAT (AD-01). Para AXA no se ha probado. *Mientras tanto:*
+  el código del DGH, como en las demás entidades (DGH-06). Si el cargue
+  contesta «la cuenta por cobrar no tiene asociado el servicio», es esto, y se
+  pregunta antes de cambiarlo. *(19-10-2026 · lo propuso Claude · se comprueba
+  con el primer cargue de AXA)*
 
 - **P-14 · Largo máximo de CRDOBSERV.** No se sabe cuánto texto acepta DGH en
   esa columna. FAMILIAR dejó 887 caracteres, y el LOTE 02 de COOSALUD del 09-10
