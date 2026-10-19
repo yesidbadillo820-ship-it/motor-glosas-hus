@@ -556,9 +556,11 @@ class TestEnElCodigo:
         ):
             for trozo in analizar.split(aviso)[:-1]:
                 assert trozo.endswith("if(!_enLote) "), aviso
-        regenerar = html.split("async function reanalizarConIA(glosaId){", 1)[1].split("\n}\n", 1)[
-            0
-        ]
+        # 19-10-2026: reanalizarConIA recibe además si ya se confirmó (antes
+        # salían dos ventanas seguidas).
+        regenerar = html.split("async function reanalizarConIA(glosaId, yaConfirmado){", 1)[
+            1
+        ].split("\n}\n", 1)[0]
         assert "showLoading" not in regenerar and "_esperaEnResultado(" in regenerar
 
     def test_ningun_aviso_dice_http_a_secas(self, html):

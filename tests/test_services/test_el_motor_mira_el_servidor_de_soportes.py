@@ -79,8 +79,12 @@ class TestElCampoDeFacturaSalioDelAcordeon:
         assert "enciende los soportes" in html
 
     def test_el_guiado_explica_lo_que_se_pierde_sin_el_numero(self):
+        """19-10: decía «no puede mirar el servidor», y no es cierto: el servidor
+        rescata la factura del texto (la clase de arriba). Ahora dice cuándo sí
+        la mira y qué se pierde cuando no la reconoce."""
         html = Path("static/index.html").read_text(encoding="utf-8")
-        assert "no puede mirar el servidor de radicación" in html
+        assert "solo mira el servidor de radicación si el texto trae una factura" in html
+        assert "el dictamen no va a poder nombrar ni un soporte" in html
 
 
 class TestElAvisoDiceQueHacer:

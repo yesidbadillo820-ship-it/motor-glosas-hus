@@ -18,6 +18,8 @@ configuración, sin pedirles nada (G-24: no se gasta en IA de pago).
 
 from __future__ import annotations
 
+import re
+
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel
@@ -114,9 +116,13 @@ def _de_pago(cfg: Any) -> list[ProveedorDePago]:
     elif primario == "anthropic":
         claude = "Encendido: tiene clave y es el que escribe primero. Cada análisis cuesta."
     else:
+        # Revisión del 19-10: también escribe PRIMERO los casos complejos
+        # (R-CEREBRO #5: $10 millones o más, varios códigos, tutela…), no solo
+        # de respaldo. Es el gasto que deja abierto P-76.
         claude = (
-            "Con clave: entra de respaldo si Groq no responde, y eso cuesta. "
-            "El 30-09 se decidió no gastar más en IA de pago."
+            "Con clave: escribe primero los casos complejos ($10 millones o más, varios "
+            "códigos, tutela…) y entra de respaldo si Groq no responde; eso cuesta. "
+            "El 30-09 se decidió no gastar más en IA de pago (P-76 pendiente)."
         )
     if not getattr(cfg, "gemini_api_key", ""):
         gemini = "Apagado: sin clave."
@@ -128,6 +134,18 @@ def _de_pago(cfg: Any) -> list[ProveedorDePago]:
         ProveedorDePago(nombre="Claude (Anthropic)", estado=claude),
         ProveedorDePago(nombre="Gemini (Google)", estado=gemini),
     ]
+
+
+_FALLA_QUE_NO_DEJA_ESCRIBIR = re.compile(
+    r"401|403|authentication|permission|invalid[ _-]?api[ _-]?key|"
+    r"connect|connection|timeout|timed out|name resolution|getaddrinfo",
+    re.IGNORECASE,
+)
+
+
+def _falla_que_no_deja_escribir(error: str) -> bool:
+    """La consulta en vivo falló por la clave o por la red: tampoco va a escribir."""
+    return bool(_FALLA_QUE_NO_DEJA_ESCRIBIR.search(error or ""))
 
 
 def armar_estado(rol: Optional[str], cfg: Any = None) -> EstadoIAModelos:
@@ -147,6 +165,11 @@ def armar_estado(rol: Optional[str], cfg: Any = None) -> EstadoIAModelos:
     if not hay_clave:
         estado: str = "SIN_IA"
     elif activos is not None and not any(activos.get(m) for m in res.cadena):
+        estado = "CON_PROBLEMAS"
+    elif vivo["verificacion"] == "FALLO" and _falla_que_no_deja_escribir(vivo.get("error") or ""):
+        # 19-10-2026 (revisión en contra): una clave rechazada o sin conexión
+        # con Groq quiere decir que ningún análisis va a salir; antes decía
+        # «lista». Groq es el único que escribe mientras Anthropic esté cortado.
         estado = "CON_PROBLEMAS"
     else:
         estado = "LISTA"

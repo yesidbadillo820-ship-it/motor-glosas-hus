@@ -262,9 +262,11 @@ class TestElExpedienteNoPierdeCampos:
         from app.main import app
 
         for r in app.routes:
-            if getattr(r, "path", "") == "/glosas/{glosa_id}" and "GET" in (
-                getattr(r, "methods", set()) or set()
-            ):
+            # 19-10-2026: «:int» para que no se coma /glosas/duplicados ni /glosas/mi-estilo.
+            if getattr(r, "path", "") in (
+                "/glosas/{glosa_id}",
+                "/glosas/{glosa_id:int}",
+            ) and "GET" in (getattr(r, "methods", set()) or set()):
                 modelo = getattr(r, "response_model", None)
                 assert modelo is not None and "GlosaExpedienteOut" in repr(modelo)
                 return
