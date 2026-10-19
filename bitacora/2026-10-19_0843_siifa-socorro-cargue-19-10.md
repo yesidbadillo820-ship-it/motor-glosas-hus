@@ -57,10 +57,15 @@ siempre es posterior a la formulación, y dejaba pasar las 222 de noviembre.
 SIIFA las habría rechazado. Ahora las separa con su motivo. Se comprobó con
 el archivo real: separa justo esas 222.
 
+**Cargue hecho.** El auditor corrió el piloto (1 glosa) y después el resto. El
+bot terminó con «2720 OK, 0 con error» (`reporte_socorro_19oct.csv`, en
+`D:\USUARIO CARTERA\Documents\SIIFA\SOCORRO`). Con el piloto suman las
+2.721 de la hoja RESPUESTAS.
+
 #### PENDIENTE
-- **Cargar las 2.721 en SIIFA:** primero el piloto con `--solo-id 33277559` y
-  después el cargue completo, con `--saltar-csv` del piloto. El auditor elige
-  la fecha: la del cargue o la del 15-10.
+- **Confirmar en SIIFA lo cargado** con `siifa_verificar_cargue.py`, como dice
+  OT-03. Revisa 964 facturas, una consulta por cada una. Hay que saber también
+  con cuál de los dos archivos se cargó: la fecha de respuesta queda en SIIFA.
 - **Cargar las 222 de fecha 09-11-2026** desde el 09-11.
 - **Las 8 devoluciones de Socorro** siguen sin respuesta de la clínica.
 - **DHMB1034921** (EPS SURA, $423.000): la glosa se formuló el 13-03 y la EPS
