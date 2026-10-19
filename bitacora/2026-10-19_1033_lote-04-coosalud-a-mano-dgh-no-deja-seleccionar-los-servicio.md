@@ -147,7 +147,7 @@ Se entregaron:
 Lo confirmado por contenido son las mismas 151; las otras 4 (HUS341899,
 345502, 346909 y 410664) no salen en Z: por ningún lado. Con eso se armó
 `HISTORIA VCO 155 FACTURAS COOSALUD 19-10-2026.xlsx`, radicación por
-radicación. En su última radicación archivada en Z::
+radicación. En su última radicación archivada en Z:, estos son los estados:
 - **122 están DEVUELTAS:** las 94 que no estaban en el CRUCE, 25 de las «sin
   glosa» y las 3 de glosa nueva. Las causales son:
   - 817 USUARIO RETIRADO O MOROSO: 94;
@@ -166,6 +166,17 @@ radicación. En su última radicación archivada en Z::
 - **Las 3 de glosa nueva** (HUS357770, 364022 y 364044): en Z: solo está su
   devolución de junio de 2025, porque la glosa del 18-09-2026 no se archivó
   allí. Sigue haciendo falta su ZIP de VCO.
+- **Ojo con «DEVUELTA».** Es lo último que está ARCHIVADO en Z:. En 28
+  facturas (las 25 «sin glosa» y las 3 de glosa nueva), el CRUCE de VCO del
+  15-10 trae una radicación más nueva, AUDITADA, que no está en Z:. De las 97
+  no hay otro dato de VCO.
+- **Historial de las devoluciones.** Muchas van y vienen entre DE1601 y 817,
+  con hasta 5 radicaciones entre septiembre de 2025 y septiembre de 2026.
+
+Lo rehízo a ciegas otro revisor desde los archivos, y salieron iguales:
+- 155 facturas;
+- 304 radicaciones;
+- 274 devoluciones.
 
 #### PENDIENTE
 
