@@ -47,20 +47,24 @@ $36.749.788. Con ella se explicaron los 54 errores, uno por uno:
 - **24 errores de $0.** Son medicamentos y materiales que están en el export
   pero no en la factura de AXA. No se le cobran a AXA y no se pueden objetar.
 - **30 errores de tope.** DGH junta los renglones de un mismo servicio que
-  llevan el mismo código de glosa, y compara esa suma con el valor de UNA
-  línea de la cuenta, no con todo el código. A la PIPERACILINA, AXA le paga
-  $231.000 (15 unidades), pero el tope fue $77.000. A la ENOXAPARINA, el tope
-  fue $9.672, que es la última línea, cortada.
+  llevan el mismo código de glosa, y compara esa suma con un tope. El tope
+  que dice es el valor de una línea de la cuenta. A la PIPERACILINA, AXA le
+  paga $231.000 (15 unidades), pero el tope fue $77.000. A la ENOXAPARINA, el
+  tope fue $9.672, que es la última línea, cortada.
 - **Una sola manera de repartirlos.** Con esa regla, los 54 mensajes sólo se
   pueden repartir entre los servicios de una manera.
+- **Lo que no está comprobado.** Que DGH mida contra UNA línea lo propuso
+  Claude. Los mensajes también encajan con que mida contra todo el VR ENT del
+  código y sólo muestre una línea en el mensaje. Con esa regla, los $690.312
+  sí cabrían.
 
 **El cuarto archivo** (110 renglones, $22.905.576):
 
-- Ningún servicio pasa el tope que dio DGH. Ninguno de varias unidades pasa
-  lo que DGH ya le aceptó.
-- La única excepción es el TORNILLO, que sube hasta 3 unidades ($2.830.800).
-  DGH ya le aceptó más de 2 unidades en una sola línea, así que esa línea
-  tiene por lo menos 3.
+- Ningún servicio pasa el tope que dio DGH.
+- Uno de varias unidades al que DGH no le dijo tope recibe a lo más la línea
+  más chica que alcanza lo que DGH ya le aceptó. Sólo le pasa al TORNILLO:
+  DGH le aceptó $2.626.400, más de 2 unidades en una sola línea, así que esa
+  línea tiene por lo menos 3. Sube hasta 3 unidades ($2.830.800).
 - No se usa ningún código que no esté en la factura de AXA.
 - El MVC se mide ahora con las unidades que se le cobraron a AXA (15 de
   PIPERACILINA), no con las del export (37).
@@ -112,4 +116,25 @@ dijo que reconoce completos. Ahora eso no pasa en ninguna parte de la factura.
   - el archivo topado con la cuenta;
   - el TRAMADOL 100;
   - la línea de comandos.
+- **La revisión del código (el mismo día).** Un revisor independiente leyó
+  los cambios y encontró 11 cosas. Se arreglaron todas, cada una con su prueba,
+  y el cuarto archivo salió idéntico:
+  - `leer_factura_dgh()` es más estricta. El código tiene que parecer código,
+    el renglón tiene que traer sus cuatro cifras y cuadrar (cantidad por
+    unitario), y tiene que estar el renglón «VALOR TOTAL ORDEN».
+  - `_alinear()` ya no se cae con un documento grande y acepta un servicio en
+    cero en la cuenta.
+  - `_mensajes_al_grabar()` cuenta los errores de otra clase. Si los hay, no
+    se da nada por aceptado.
+  - `topes_al_grabar()` se queda con el tope menor y con el grupo más grande
+    que pasó (no con la suma), y avisa si los errores son de un documento que
+    no está en el archivo subido.
+  - `ajustar_a_la_cuenta()` conserva el CUPS del export.
+  - Con varios cargues, la evidencia se junta: el tope menor y lo más grande
+    que pasó. Antes de correr, el bot comprueba que existan todos los
+    archivos.
+  - Dos avisos nuevos: si el VR ENT de la factura no da lo que AXA dice que
+    vale («¿es la factura correcta?»), y los códigos de varias unidades sin
+    tope dicho por DGH.
 - **`docs/DECISIONES_DEL_AUDITOR.md`**: P-82 con la factura y las opciones.
+  Queda marcado que la regla de UNA línea la propuso Claude.

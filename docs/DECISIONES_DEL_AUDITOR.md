@@ -2182,15 +2182,22 @@ aquí y pasa a su frente.
   - los 24 de $0 son medicamentos y materiales que no están en la factura de
     AXA;
   - DGH junta los renglones del mismo servicio con el mismo código de glosa y
-    compara la suma con el valor de UNA línea de la cuenta, no con todo el
-    código (la PIPERACILINA vale $231.000 para AXA y el tope fue $77.000);
+    compara la suma con un tope: la PIPERACILINA vale $231.000 para AXA y el
+    tope que dijo fue $77.000, el valor de una línea;
   - con eso, los 54 mensajes se reparten entre los servicios de una sola
     manera.
 
+  *Lo propuso Claude, sin comprobar:* que el tope es UNA línea de la cuenta.
+  Los mensajes también encajan con otra regla: que DGH mida contra todo el VR
+  ENT del código y el mensaje sólo muestre una línea. Con esa otra regla, los
+  $690.312 sí cabrían.
+
   *Mientras tanto (lo propuso Claude):* el bot lee la factura
   (`--factura-dgh`) y los errores al grabar con el archivo que se subió
-  (`--errores-al-grabar`). Ningún servicio recibe más que su tope, ni más de
-  lo que DGH ya aceptó si es de varias unidades. El cuarto archivo carga
+  (`--errores-al-grabar`). Ningún servicio recibe más que el tope que dijo
+  DGH. Uno de varias unidades sin tope dicho recibe a lo más la línea más
+  chica que alcanza lo que DGH ya le aceptó (el TORNILLO pasó con $2.626.400:
+  va hasta 3 unidades, $2.830.800). El cuarto archivo carga
   $22.905.576: NO CUADRA por $690.312, porque con los topes seguros no queda
   cupo en los suministros de AXA. Para cuadrar sin arriesgar falta el Id RIPS
   de cada línea (P-34), que sale del export de la pantalla de glosas de DGH.

@@ -659,6 +659,7 @@ def leer_rechazados(rutas: list[Path]) -> dict[str, set[str]]:
 
 _RE_CODIGO_FACTURA = re.compile(r"^[0-9A-Z][0-9A-Z-]{2,}$")
 _RE_NUMERO_FACTURA = re.compile(r"^HUS\d{3,}$")
+_RE_CIFRA_FACTURA = re.compile(r"^-?\$?\s*[\d.,]+$")
 
 
 def leer_factura_dgh(ruta: Path) -> tuple[str, dict[str, dict]]:
@@ -670,8 +671,22 @@ def leer_factura_dgh(ruta: Path) -> tuple[str, dict[str, dict]]:
     son las partes de una cirugía (los honorarios por grupo): no son servicios
     de la cuenta y no se toman. La hoja trae los datos del paciente: no se leen
     ni se escriben en ninguna parte.
+
+    Se para, en vez de leer mal, si un renglón no cuadra consigo mismo (el VR
+    ENT tiene que ser la cantidad por el unitario, o la última unidad cortada),
+    o si los renglones no dan el VALOR TOTAL ORDEN DE SERVICIO de la factura.
+    Un código repetido en dos renglones se suma.
     """
     from openpyxl import load_workbook
+
+    def numero(c: object) -> int | None:
+        if isinstance(c, bool):
+            return None
+        if isinstance(c, (int, float)):
+            return int(round(c))
+        if isinstance(c, str) and _RE_CIFRA_FACTURA.match(c.strip()):
+            return a_entero(c)
+        return None
 
     wb = load_workbook(str(ruta), read_only=True, data_only=True)
     try:
@@ -685,39 +700,39 @@ def leer_factura_dgh(ruta: Path) -> tuple[str, dict[str, dict]]:
                 factura = next((x for x in textos if _RE_NUMERO_FACTURA.match(x)), "")
             if any(x.startswith("VALOR TOTAL ORDEN") for x in textos):
                 total_dicho = next(
-                    (int(c) for c in reversed(celdas) if isinstance(c, (int, float))), None
+                    (n for n in map(numero, reversed(celdas)) if n is not None), None
                 )
+                continue
             pos_item = next(
                 (i for i, c in enumerate(celdas[:12]) if isinstance(c, int) and c > 0), None
             )
             if pos_item is None:
                 continue
-            resto = celdas[pos_item + 1 :]
-            pos_cod = next(
-                (
-                    i
-                    for i, c in enumerate(resto)
-                    if isinstance(c, str) and _RE_CODIGO_FACTURA.match(c.strip())
-                ),
-                None,
+            resto = [c for c in celdas[pos_item + 1 :] if c not in (None, "")]
+            if len(resto) < 6:
+                continue
+            # El código puede venir como texto o como número (39140); el nombre
+            # es el texto que sigue; al final, CANT, VR UNIT, VR PAC y VR ENT.
+            codigo = _codigo_de_celda(resto[0]).upper()
+            if not _RE_CODIGO_FACTURA.match(codigo) or not isinstance(resto[1], str):
+                continue
+            numeros = [n for n in map(numero, resto[2:]) if n is not None]
+            if len(numeros) != 4:
+                raise ValueError(
+                    f"{ruta.name}: el ítem {celdas[pos_item]} ({codigo}) no trae justo CANT, "
+                    f"VR UNIT, VR PAC y VR ENT (trae {len(numeros)} cifras). No se leyó."
+                )
+            cant, unitario, _pac, ent = numeros
+            if cant <= 0 or not (cant - 1) * unitario < ent <= cant * unitario + 1:
+                raise ValueError(
+                    f"{ruta.name}: el ítem {celdas[pos_item]} ({codigo}) dice {cant} × "
+                    f"{a_texto(unitario)} y VR ENT {a_texto(ent)}: no cuadra. No se leyó."
+                )
+            d = items.setdefault(
+                codigo, {"cant": 0, "unitario": unitario, "ent": 0, "nombre": _texto(resto[1])}
             )
-            if pos_cod is None:
-                continue
-            codigo = resto[pos_cod].strip()
-            despues = resto[pos_cod + 1 :]
-            nombre = next((c for c in despues if isinstance(c, str) and c.strip()), "")
-            numeros = [
-                c for c in despues if isinstance(c, (int, float)) and not isinstance(c, bool)
-            ]
-            if len(numeros) < 4:
-                continue
-            cant, unitario, _pac, ent = numeros[-4:]
-            items[codigo] = {
-                "cant": int(cant),
-                "unitario": int(round(unitario)),
-                "ent": int(round(ent)),
-                "nombre": _texto(nombre),
-            }
+            d["cant"] += cant
+            d["ent"] += ent
     finally:
         wb.close()
     if not factura or not items:
@@ -726,7 +741,12 @@ def leer_factura_dgh(ruta: Path) -> tuple[str, dict[str, dict]]:
             "de factura (HUS…) o los renglones con CANT, VR UNIT, VR PAC y VR ENT."
         )
     suma = sum(d["ent"] for d in items.values())
-    if total_dicho is not None and suma != total_dicho:
+    if total_dicho is None:
+        raise ValueError(
+            f"{ruta.name}: no se encontró el VALOR TOTAL ORDEN DE SERVICIO, y sin él no se "
+            "puede comprobar que la factura se leyó completa."
+        )
+    if suma != total_dicho:
         raise ValueError(
             f"{ruta.name}: los renglones suman {a_texto(suma)} y la factura dice "
             f"{a_texto(total_dicho)}. No se leyó bien: revisar el archivo."
@@ -808,8 +828,9 @@ def _detalles_del_archivo(ruta: Path) -> dict[str, tuple[str, list[tuple[str, in
     return {d: (fac, [(k[0], v) for k, v in det.items()]) for d, (fac, det) in docs.items()}
 
 
-def _mensajes_al_grabar(ruta: Path) -> dict[str, list[int]]:
-    """{documento: [tope de cada «no puede ser mayor al valor del servicio»…]}."""
+def _mensajes_al_grabar(ruta: Path) -> tuple[dict[str, list[int]], dict[str, int]]:
+    """({documento: [tope de cada «no puede ser mayor al valor del servicio»…]},
+    {documento: cuántos errores de otra clase trae})."""
     from openpyxl import load_workbook
 
     wb = load_workbook(str(ruta), read_only=True, data_only=True)
@@ -824,15 +845,18 @@ def _mensajes_al_grabar(ruta: Path) -> dict[str, list[int]]:
                 "Documento o MensajeValidacion."
             ) from None
         salida: dict[str, list[int]] = defaultdict(list)
+        otros: dict[str, int] = defaultdict(int)
         for f in filas:
             if not f or f[i_doc] is None:
                 continue
             m = _RE_TOPE_DGH.search(str(f[i_msg] or ""))
             if m:
                 salida[_texto(f[i_doc])].append(a_entero(m.group(1)))
+            elif _texto(f[i_msg]):
+                otros[_texto(f[i_doc])] += 1
     finally:
         wb.close()
-    return dict(salida)
+    return dict(salida), dict(otros)
 
 
 def _alinear(detalles: list[tuple[str, int]], topes: list[int], items: dict[str, dict]):
@@ -848,7 +872,7 @@ def _alinear(detalles: list[tuple[str, int]], topes: list[int], items: dict[str,
 
     def puede(x: int, j: int) -> bool:
         codigo, suma = detalles[j]
-        if codigo not in items:
+        if codigo not in items or items[codigo]["ent"] <= 0:
             return x == 0
         return 0 < x < suma and x in _lineas_posibles(items[codigo])
 
@@ -856,22 +880,24 @@ def _alinear(detalles: list[tuple[str, int]], topes: list[int], items: dict[str,
         codigo, suma = detalles[j]
         return codigo not in items or suma > items[codigo]["ent"]
 
-    @functools.lru_cache(maxsize=None)
-    def maneras(k: int, j: int) -> int:
-        if j == m:
-            return 1 if k == n else 0
-        total = 0
-        if k < n and puede(topes[k], j):
-            total += maneras(k + 1, j + 1)
-        if not obligado(j):
-            total += maneras(k, j + 1)
-        return min(total, 2)
-
-    if maneras(0, 0) != 1:
+    # maneras[k][j]: de cuántas maneras (0, 1 o «2 o más») se reparten los
+    # mensajes k… entre los detalles j…. Se llena de atrás hacia adelante, sin
+    # recursión: un documento puede traer más de mil detalles.
+    maneras = [[0] * (m + 1) for _ in range(n + 1)]
+    maneras[n][m] = 1
+    for j in range(m - 1, -1, -1):
+        for k in range(n, -1, -1):
+            total = 0
+            if k < n and puede(topes[k], j):
+                total += maneras[k + 1][j + 1]
+            if not obligado(j):
+                total += maneras[k][j + 1]
+            maneras[k][j] = min(total, 2)
+    if maneras[0][0] != 1:
         return None
     puestos, k = [], 0
     for j in range(m):
-        if k < n and puede(topes[k], j) and maneras(k + 1, j + 1) == 1:
+        if k < n and puede(topes[k], j) and maneras[k + 1][j + 1] == 1:
             puestos.append(j)
             k += 1
     return puestos
@@ -887,11 +913,18 @@ def topes_al_grabar(
     factura de DGH (`leer_factura_dgh`) se sabe a qué servicio le toca cada
     tope (`_alinear`). Lo que DGH no rechazó pasó: esa suma es segura.
     """
-    mensajes = _mensajes_al_grabar(errores)
+    mensajes, otros = _mensajes_al_grabar(errores)
     topes: dict[str, dict[str, int]] = defaultdict(dict)
     pasaron: dict[str, dict[str, int]] = defaultdict(dict)
     avisos: list[str] = []
-    for doc, (factura, detalles) in _detalles_del_archivo(subido).items():
+    documentos = _detalles_del_archivo(subido)
+    sueltos = sorted(set(mensajes) - set(documentos))
+    if sueltos:
+        avisos.append(
+            f"Los errores al grabar traen el documento {', '.join(sueltos)}, que no está en "
+            f"{subido.name}: ¿es el archivo que se subió? Esos errores no se usaron."
+        )
+    for doc, (factura, detalles) in documentos.items():
         items = facturas.get(factura)
         if items is None:
             avisos.append(
@@ -907,30 +940,41 @@ def topes_al_grabar(
                 "certeza entre sus servicios: no se usaron."
             )
             continue
-        malos = {detalles[j][0]: dichos[k] for k, j in enumerate(puestos)}
-        # Un código que no está en la factura sale con tope 0: ya no se usa.
-        malos = {c: x for c, x in malos.items() if c in items}
-        suma: dict[str, int] = defaultdict(int)
+        # Un código que no está en la factura sale con tope 0: ya no se usa. Si
+        # un código falló en dos grupos, vale el tope menor.
+        malos: dict[str, int] = {}
+        for k, j in enumerate(puestos):
+            codigo = detalles[j][0]
+            if codigo in items:
+                malos[codigo] = min(dichos[k], malos.get(codigo, dichos[k]))
+        topes[factura].update(malos)
+        if otros.get(doc):
+            avisos.append(
+                f"{factura}: DGH devolvió además {otros[doc]} error(es) de otra clase: lo que "
+                "no falló por valor no se toma como aceptado."
+            )
+            continue
+        # Lo que pasó: DGH valida cada grupo (servicio y código de glosa) por
+        # separado, así que lo seguro es el grupo más grande que pasó, no la
+        # suma de los grupos.
+        fallados = {detalles[j][0] for j in puestos}
         for codigo, valor in detalles:
-            suma[codigo] += valor
-        for codigo, valor in suma.items():
-            if codigo in malos:
-                topes[factura][codigo] = malos[codigo]
-            elif codigo in items:
-                pasaron[factura][codigo] = valor
+            if codigo in items and codigo not in fallados:
+                pasaron[factura][codigo] = max(valor, pasaron[factura].get(codigo, 0))
     return dict(topes), dict(pasaron), avisos
 
 
 def ajustar_a_la_cuenta(s: Servicio, info: dict, tope_dgh: int | None, paso: int | None) -> None:
     """El servicio, como lo tiene la cuenta de AXA: lo que AXA paga por él
     (la cantidad y el VR ENT de la factura) y su tope."""
+    codigos = set().union(*(x.codigos for x in s.lineas)) if s.lineas else set()
+    linea = LineaDgh(
+        s.codigo, s.descripcion or info["nombre"], "", "", "", "", "", info["cant"], info["ent"]
+    )
+    linea.codigos |= codigos  # los CUPS del export, para la homologación
     s._facturado = info["ent"]
     s.cantidad = info["cant"]
-    s.lineas = [
-        LineaDgh(
-            s.codigo, s.descripcion or info["nombre"], "", "", "", "", "", info["cant"], info["ent"]
-        )
-    ]
+    s.lineas = [linea]
     s.valor = tope_en_la_cuenta(s.codigo, info, tope_dgh, paso)
 
 
@@ -2688,6 +2732,27 @@ def avisos_del_lote(
         valor_factura = next((o["valor_factura"] for o in suyas if o["valor_factura"]), 0)
         cuenta = (cuentas or {}).get(cxc)
         if cuenta:
+            items = cuenta["items"]
+            vr_ent = sum(d["ent"] for d in items.values())
+            if valor_factura and not _mismo(vr_ent, valor_factura):
+                avisos.append(
+                    f"{cxc}: la factura de DGH que se pasó suma {a_texto(vr_ent)} para la "
+                    f"entidad y AXA dice que la factura vale {a_texto(valor_factura)}: ¿es la "
+                    "factura correcta?"
+                )
+            sin_prueba = sorted(
+                {f["SLNSERPRO"] for f in filas if f["CRNCXC"] == cxc}
+                & {c for c, d in items.items() if d["cant"] > 1}
+                - set(cuenta.get("topes", {}))
+                - set(cuenta.get("pasaron", {}))
+            )
+            if sin_prueba:
+                avisos.append(
+                    f"{cxc}: {len(sin_prueba)} servicio(s) de varias unidades van con todo lo "
+                    f"que AXA paga (VR ENT) sin que DGH haya dicho su tope "
+                    f"({', '.join(sin_prueba[:8])}). Si DGH los topa al grabar, se corre otra "
+                    "vez con --errores-al-grabar."
+                )
             # Los procedimientos están en la factura por su SOAT: se cuentan
             # sólo los medicamentos, materiales y OPF que no son de AXA.
             fuera = sorted(
@@ -2936,6 +3001,10 @@ def main(argv: list[str] | None = None) -> int:
             )
 
     cuentas: dict[str, dict] = {}
+    for ruta in [*args.factura_dgh, *(r for par in args.errores_al_grabar for r in par)]:
+        if not ruta.is_file():
+            logger.error("No existe el archivo: %s", ruta)
+            return 1
     try:
         for ruta in args.factura_dgh:
             factura, items = leer_factura_dgh(ruta)
@@ -2952,13 +3021,17 @@ def main(argv: list[str] | None = None) -> int:
             )
             for aviso in dichos:
                 logger.warning("  ⚠ %s", aviso)
+            # Lo que dicen varios cargues se junta: el tope menor y lo más grande
+            # que pasó, nunca el último que se leyó.
             for factura, suyos in topes.items():
-                cuentas[factura]["topes"].update(suyos)
-                logger.info(
-                    "  %s: DGH dijo al grabar el tope de %d servicio(s).", factura, len(suyos)
-                )
+                ya = cuentas[factura]["topes"]
+                for codigo, x in suyos.items():
+                    ya[codigo] = min(x, ya.get(codigo, x))
+                    logger.info("  %s: DGH topó el %s en %s.", factura, codigo, a_texto(x))
             for factura, suyos in pasaron.items():
-                cuentas[factura]["pasaron"].update(suyos)
+                ya = cuentas[factura]["pasaron"]
+                for codigo, x in suyos.items():
+                    ya[codigo] = max(x, ya.get(codigo, 0))
     except (ValueError, KeyError) as e:
         logger.error(str(e))
         return 1
