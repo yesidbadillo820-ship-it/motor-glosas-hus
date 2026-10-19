@@ -25,18 +25,26 @@ LO QUE AXA NO MANDA, Y CÓMO SE RESUELVE:
    OT-05; las constantes de abajo). Una causal que no esté en esa lista no se
    inventa: el renglón sale sin código y el bot lo avisa.
 
-2. **El servicio del DGH.** AXA cobra por el tarifario SOAT y parte cada
-   cirugía en sus pedazos (cirujano, anestesiólogo, ayudante, sala,
-   materiales). El DGH tiene la cirugía en un solo renglón. El renglón se
-   ubica así, de más firme a menos:
+2. **El código de SLNSERPRO.** El primer cargue (19-10-2026) lo dijo (P-80):
+   la cuenta por cobrar de AXA tiene los PROCEDIMIENTOS por el código SOAT,
+   como la del ADRES, y DGH rechazó todos los que llevaban el código del DGH
+   (831207A, 879910…). Un procedimiento va con el código SOAT que nombra AXA
+   (39118, 39105, 14330…), con lo que AXA dice que se cobró como tope; el
+   reporte de cruce dice cuál es en el DGH. Los medicamentos, materiales y OPF
+   van con el código del DGH, que sí pasó, menos los que DGH dijo que no
+   están en la cuenta o que no se pueden escoger (`--errores`, con el archivo
+   de errores del cargue anterior). Para ésos, el renglón se ubica así, de más
+   firme a menos:
      a. **El código SOAT de AXA es el de un servicio del DGH**, según la
         homologación CUPS→SOAT del Ministerio (21722 = la tomografía en
         reconstrucción tridimensional, 879910), y el valor cobrado cuadra; o
         el motor común (`_cruce_dgh`) lo encuentra con certeza por el nombre y
         el valor.
      b. **Varios renglones de AXA con el mismo texto**, que no se resolvieron
-        solos, suman exactamente un servicio del DGH: son los pedazos de esa
-        cirugía (39118 + 39105 + 14330 = la CAPSULORRAFIA DE CADERA, $380.400).
+        solos, suman exactamente un servicio del DGH: son los pedazos de ése
+        (39118 + 39105 + 14330 = la CAPSULORRAFIA DE CADERA, $380.400; hoy eso
+        sólo informa el reporte, porque los pedazos de una cirugía van con su
+        SOAT). Un cruce exacto va antes que unos pedazos.
      c. Lo demás, con menos certeza (MEDIA o BAJA, siempre en `REVISAR`). Si
         varios servicios empatan, **no se adivina**: se completa con uno de
         ellos (regla 3, ninguna celda vacía) y se dice entre cuáles.
@@ -51,26 +59,27 @@ LO QUE AXA NO MANDA, Y CÓMO SE RESUELVE:
      - no pertinente, incluido en el procedimiento, o en los derechos de sala
        (Art. 49 del Decreto 2423): el valor completo del renglón.
    El ítem se busca por el nombre, nunca por el valor (AXA no lo da por
-   ítem). Si las cifras que da AXA (50 MG, X500 ML) no están en el nombre del
-   DGH, es otro producto y no se usa. Lo que AXA glosó de más de lo que dan
-   los ítems **no se carga**: se lista como NO CUADRA, para aclararlo con AXA.
+   ítem). Una medida distinta en la misma unidad (250 ML no es 100 ML), una
+   marca SIN/CON opuesta o un nombre que sólo comparte la primera palabra
+   genérica (ÁCIDO, AGUJA, SONDA…) es otro producto: no se carga y se dice
+   qué se parece. Lo que AXA glosó de más de lo que dan los ítems se completa
+   con medicamentos, materiales y OPF de la factura que tengan cupo, cada uno
+   con el código aprobado de su clase (OT-06), en BAJA y a REVISAR.
 
 REGLAS FIJAS DEL FORMATO (ver CLAUDE.md, valen para todas las entidades):
     CTNCENCOS  → siempre vacía
     CROTIPOBJ  → por factura: 0 = ADMINISTRATIVA, 1 = MEDICA, 2 = MIXTA
-    SLNSERPRO  → el código del export del DGH de esa factura; nunca inventado
-                 y ninguna celda vacía.
+    SLNSERPRO  → el código del export del DGH de esa factura, o el SOAT que
+                 nombra AXA en un procedimiento (P-80); nunca inventado y
+                 ninguna celda vacía.
     CROVALOBJ  → nunca más de lo que vale el servicio en el DGH (DGH rechaza
                  «El VALOR OBJECION no puede ser mayor al valor del servicio»).
                  Una glosa que pasa el valor de un servicio se reparte entre
                  los servicios que le corresponden; lo que no cabe en ninguno
                  se lista como NO CUADRA (regla DGH-09).
 
-OJO, sin comprobar contra el DGH (registro P-80): AXA es un seguro SOAT, como
-el ADRES, y en el ADRES el DGH sólo aceptó el código del tarifario SOAT en
-SLNSERPRO. Este bot pone el código del DGH, que es la regla para las demás
-entidades. Si el cargue contesta «la cuenta por cobrar no tiene asociado el
-servicio», es eso.
+Lo del código SOAT en los procedimientos y `--errores` lo propuso Claude con
+el cargue del 19-10-2026; falta que Yesid lo confirme (registro P-80).
 
 USO:
     py tools\\organizar_objeciones_axa.py ^
@@ -79,6 +88,10 @@ USO:
         --salida        "D:\\...\\OBJECIONES_AXA_19102026.xlsx" ^
         --reporte-cruce "D:\\...\\CRUCE_AXA_19102026.xlsx" ^
         --fecha 2026-10-19
+
+    Si DGH devolvió errores, se vuelve a armar el archivo COMPLETO (DGH-01) con
+    el archivo de errores (el OBJECIONES con la columna MensajeValidacion):
+        ... --errores "D:\\...\\errores_axa.xlsx"
 
 INSTALACIÓN (una vez):  py -m pip install openpyxl
 """
@@ -215,8 +228,14 @@ _APOYO_DX = re.compile(
     r"(?<!ANGIO )\b(TAC|RX|RADIOGRAF\w*|TOMOGRAF\w*|LABORATORIO\w*|ECOGRAF\w*|RESONANCIA\w*)\b"
 )
 _CIRUGIA = re.compile(
-    r"\b(NEUROLISIS|RECONSTRUCCION\w*|ANASTOMOSIS|CIRUGI\w*|QUIRURGIC\w*|PROCEDIMIENTOS?"
+    r"\b(NEUROLISIS|RECONSTRUCCION\w*|ANASTOMOSIS|CIRUGI\w*|QUIRURGIC\w*"
     r"|CAPSULORRAFIA|OSTEOSINTESIS|REDUCCION\s+ABIERTA)\b"
+)
+# Lo que nombra «cirugía» o «procedimiento» sin ser la cirugía: los derechos de
+# sala, el ayudante, los honorarios, la terapia, la curación. CL5801 se aprobó
+# sólo para la cirugía no pertinente (revisión del 19-10-2026).
+_NO_ES_LA_CIRUGIA = re.compile(
+    r"\b(TERAPI\w*|ENFERMERI\w*|CURACION\w*|SALAS?|AYUDANT\w*|HONORARIO\w*)\b"
 )
 _URGENCIAS = re.compile(r"\bCONSULTA\s+DE\s+URGENCIAS?\b")
 _ART_75 = re.compile(
@@ -227,9 +246,13 @@ _INCLUIDO_EN_PRINCIPAL = re.compile(
     r"\bINCLUID[OA]S?\s+(EN|DENTRO\s+DEL?)\s+(EL\s+)?PROCEDIMIENTO\s+(QUIRURGICO\s+)?PRINCIPAL\b"
 )
 _TARIFA = re.compile(r"\b(SOBRECOSTO|MVC|MAYOR\s+VALOR\s+COBRADO|TARIFA\w*)\b")
+# «OSTEOSÍNTESIS» sola es la cirugía; el material va con MATERIAL u OPF.
 _DISPOSITIVO = re.compile(
-    r"\b(OPF|MATERIAL\w*|OSTEOSINTESIS|DISPOSITIVO\w*|INSUMO\w*|PLACA\w*|TORNILLO\w*|PROTESIS)\b"
+    r"\b(OPF|MATERIAL\w*|DISPOSITIVO\w*|INSUMO\w*|PLACA\w*|TORNILLO\w*|PROTESIS)\b"
 )
+# Una tarifa de honorarios, de derechos de sala o de estancia no es la de un
+# dispositivo ni la de un medicamento: queda sin código (OT-05).
+_OTRA_TARIFA = re.compile(r"\b(HONORARIO\w*|SALAS?|ESTANCIA\w*)\b")
 _MEDICAMENTO = re.compile(r"\bMEDICAMENTO\w*\b")
 _PERTINENCIA = re.compile(r"\bPERTINEN\w*\b")
 # Hasta dónde llega «lo que se objeta» en el texto de AXA: lo que sigue es la
@@ -271,7 +294,7 @@ def _causa_de_la_pertinencia(objeto: str) -> tuple[str, str]:
         return PERTINENCIA_URGENCIAS, "consulta de urgencias no pertinente"
     if _APOYO_DX.search(objeto):
         return PERTINENCIA_APOYO_DX, "apoyo diagnóstico no pertinente"
-    if _CIRUGIA.search(objeto):
+    if _CIRUGIA.search(objeto) and not _NO_ES_LA_CIRUGIA.search(objeto):
         return PERTINENCIA_CIRUGIA, "procedimiento quirúrgico no pertinente"
     return "", ""
 
@@ -297,7 +320,10 @@ def codigo_de_glosa(o: dict) -> tuple[str, str]:
         )
         codigo = CODIGO_DEL_ITEM.get((grupo, causa), "")
         return (codigo, f"{grupo.lower()}, {causa.lower()}") if codigo else ("", "")
-    completo = _grande(f"{o.get('tipo') or ''} {o.get('observacion') or ''}")
+    # La causal de trabajo, si viene, manda sola: el texto de AXA puede decir
+    # «incluida en el procedimiento principal» de un TAC que es de pertinencia
+    # (revisión del 19-10-2026).
+    completo = _grande(o.get("tipo")) or _grande(o.get("observacion"))
     if _ART_75.search(completo):
         return INCLUIDO_EN_HONORARIOS, "incluido en los honorarios (Art. 75)"
     if _INCLUIDO_EN_PRINCIPAL.search(completo):
@@ -307,11 +333,16 @@ def codigo_de_glosa(o: dict) -> tuple[str, str]:
         return _causa_de_la_pertinencia(objeto)
     if _TARIFA.search(objeto):
         cosa = f"{objeto} {_grande(o.get('descripcion'))}"
+        if _OTRA_TARIFA.search(cosa):
+            return "", ""
         if _MEDICAMENTO.search(cosa):
             return TARIFA_MEDICAMENTO, "tarifa de medicamentos"
         if _DISPOSITIVO.search(cosa):
             return TARIFA_DISPOSITIVO, "tarifa de dispositivos (OPF, materiales)"
     return "", ""
+
+
+_OTRA_CAUSAL = re.compile(r"\b(ESTANCIA\w*|PAQUETE\w*|NO\s+PBS|MIPRES|DUPLIC\w*)\b")
 
 
 def causa_del_item(item: dict) -> str:
@@ -320,7 +351,8 @@ def causa_del_item(item: dict) -> str:
     El orden importa: los ítems del Art. 49 dicen «NO ES PERTINENTE EL PAGO» y
     lo que los define es que van en los derechos de sala. «Incluido» sólo
     cuenta si es en el procedimiento («no está incluido en el escalonamiento»
-    no es eso). Si no se reconoce, «»: el ítem no se carga y va a REVISAR.
+    o «incluido en la estancia» no es eso, y «cobro adicional» solo tampoco).
+    Si no se reconoce, «»: el ítem no se carga y va a REVISAR.
     """
     t = _grande(" ".join(str(item.get(k) or "") for k in ("que", "referencia", "texto")))
     if re.search(r"\bMVC\b|\bMAYOR\s+VALOR\s+COBRADO\b", t):
@@ -329,11 +361,16 @@ def causa_del_item(item: dict) -> str:
         return CAUSA_MVC
     if re.search(r"\bART(ICULO)?\s*49\b|\bDERECHOS\s+DE\s+SALA\b", t):
         return CAUSA_SALA
-    if re.search(r"\bCOBRO\s+ADICIONAL\b", t) or re.search(
+    if re.search(
         r"\bINCLUID[OA]S?\s+(EN|DENTRO\s+DEL?)\s+(EL\s+)?(PROCEDIMIENTO|CIRUGIA|ACTO\s+QUIRURGICO)\b",
         t,
     ):
         return CAUSA_INCLUIDO
+    # «No es pertinente el pago» es la frase de siempre de AXA: si el texto
+    # nombra otra causal (la estancia, un paquete, un no PBS, una duplicidad),
+    # es ésa, y no está en la lista aprobada (revisión del 19-10-2026).
+    if _OTRA_CAUSAL.search(t):
+        return ""
     if _PERTINENCIA.search(t):
         return CAUSA_PERTINENCIA
     return ""
@@ -690,7 +727,11 @@ def leer_detalle(ws) -> tuple[list[dict], str]:
 # Lo que dice AXA de cada medicamento o insumo en el texto de un renglón de
 # grupo, por si el archivo llega sin la hoja DETALLE ITEMS. El nombre llega
 # hasta donde empieza el porqué («…DE ACIDO TRANEXAMICO YA QUE…»).
-_HASTA_EL_PORQUE = r"(?=\s+(?:YA\s+QUE|DADO\s+QUE|PORQUE|PUES|POR\s|INCLUID|SIN\s)|\s*[,.;]|$)"
+# Un punto o una coma entre dos cifras es de la cifra («DIPIRONA 2.5 G», «0,9%»).
+_HASTA_EL_PORQUE = (
+    r"(?=\s+(?:YA\s+QUE|DADO\s+QUE|PORQUE|PUES|POR\s|INCLUID|SIN\s)"
+    r"|\s*(?:(?<!\d)[,.;]|[,.;](?!\d))|$)"
+)
 _RE_ITEM_MVC = re.compile(
     r"^(?:SE\s+OBJETA|NO\s+SE\s+RECONOCE)\s+MVC\s+(?:EN\s+)?(?P<item>.+?)\s*"
     r"SE\s+RECONOC\w*\s+A\s+PRECIO\b.*?\$\s*(?P<precio>[\d.,]+)"
@@ -702,7 +743,7 @@ _RE_ITEM_OBJETA_COBRO = re.compile(
     r"^SE\s+OBJETA\s+EL\s+COBRO\s+DE(?:L)?\s+(?P<item>.+?)\s+POR\s+(?:FALTA\s+DE\s+)?PERTINENCIA"
 )
 _RE_ITEM_INCLUIDO = re.compile(
-    r"^NO\s+SE\s+RECONOCE\s+COBRO\s+ADICIONAL\s+DE(?:L)?\s+(?P<item>.+?)\s+INCLUID"
+    r"^NO\s+SE\s+RECONOCE\s+COBRO\s+ADICIONAL\s+DE(?:L)?\s+(?P<item>.+?)\s+(?P<ref>INCLUID.*)$"
 )
 _RE_LISTA_ART_49 = re.compile(r"\bART(?:ICULO)?\.?\s*49\b.*\bREUTILIZABLES\b\s*(?P<lista>.+)$")
 
@@ -743,18 +784,21 @@ def items_del_texto(observacion: str) -> list[dict]:
             continue
         m = _RE_ITEM_INCLUIDO.match(renglon)
         if m:
+            # La referencia es lo que AXA escribió («INCLUIDA DENTRO DEL
+            # PROCEDIMIENTO…» o «INCLUIDO EN LA ESTANCIA»), no una fija.
             items.append(
                 _item_de_texto(
                     m.group("item"),
                     "NO SE RECONOCE COBRO ADICIONAL",
-                    "INCLUIDA DENTRO DEL PROCEDIMIENTO",
+                    _texto(re.split(r"(?<!\d)[,.;]|[,.;](?!\d)", m.group("ref"))[0]),
                     crudo,
                 )
             )
             continue
         m = _RE_LISTA_ART_49.search(renglon)
         if m:
-            for nombre in m.group("lista").split(","):
+            for nombre in re.split(r"(?<!\d),|,(?!\d)", m.group("lista")):
+                nombre = nombre.strip(" :;.")
                 if _texto(nombre):
                     items.append(
                         _item_de_texto(
@@ -806,9 +850,13 @@ def leer_axa(ruta: Path, hoja: str | None = None, omitidos: list[dict] | None = 
 
             factura = _texto(dato("factura"))
             valor = a_entero(dato("valor"))
-            # El pie de TOTAL: puede repetir la factura y decir TOTAL en otra
-            # columna, o no traer ni código SOAT ni texto.
-            if _es_total(dato("factura"), dato("soat"), dato("descripcion"), dato("observacion")):
+            # El pie de TOTAL: dice TOTAL en la factura, o no trae código SOAT y
+            # dice TOTAL en otra columna (puede repetir la factura). Un renglón
+            # con su código SOAT es una glosa aunque el texto empiece por
+            # «TOTAL DEL ESTUDIO…» (revisión del 19-10-2026).
+            if _es_total(dato("factura")) or (
+                not _texto(dato("soat")) and _es_total(dato("descripcion"), dato("observacion"))
+            ):
                 anotar_omitido(omitidos, n, OMITIDO_TOTAL, valor, "TOTAL")
                 continue
             if not factura:
@@ -963,7 +1011,91 @@ def _cifras(texto: str) -> set[str]:
     separador seguido de tres dígitos es de miles— es justo la que separa
     «HEPARINA 5.000 UI» de «DIPIRONA 2.5 G».
     """
-    return {f"{a_numero(m):g}" for m in _RE_NUMERO.findall(str(texto or ""))}
+    texto = _RE_FRACCION.sub(_con_fraccion, str(texto or ""))
+    return {f"{a_numero(m):g}" for m in _RE_NUMERO.findall(texto)}
+
+
+# «GUANTES N 7 1/2» es la talla 7.5, no las cifras 7, 1 y 2.
+_RE_FRACCION = re.compile(r"(\d+)\s+(\d)/(\d)\b")
+
+
+def _con_fraccion(m: re.Match) -> str:
+    return _numero(m.group(1), f"{m.group(2)}/{m.group(3)}")
+
+
+# Las medidas de un nombre, por su unidad: «DEXAMETASONA 8 MG/2 ML» → MG 8 y
+# ML 2; «GUANTES N 7 1/2» → talla 7.5. Revisión del 19-10-2026: con una sola
+# cifra en común bastaba, y la SOLUCIÓN SALINA 0.9 % de 250 ML caía en la de
+# 100 ML (las dos dicen 0.9), los GUANTES 7 1/2 en los de 7 y la DEXAMETASONA
+# de 8 MG/2 ML en la de 4 MG/2 ML.
+_RE_MEDIDA = re.compile(
+    r"(?<![\d.,])(\d+(?:[.,]\d+)?)(\s+\d/\d)?\s*(MCG|MG|GRS|GR|G|ML|CC|U\.?\s?I\.?|%|CM|MM|FR)"
+    r"(?![A-Z])"
+)
+_RE_TALLA = re.compile(r"\bN(?:O|°|º)?\.?\s*(\d+(?:[.,]\d+)?)(\s+\d/\d)?(?![\d/])")
+_UNIDAD = {"GR": "G", "GRS": "G", "CC": "ML"}
+
+
+def _numero(entero: str, fraccion: str | None) -> str:
+    n = a_numero(entero)
+    if fraccion:
+        arriba, abajo = fraccion.split("/")
+        n += int(arriba) / int(abajo) if int(abajo) else 0
+    return f"{n:g}"
+
+
+def _medidas(texto: str) -> dict[str, set[str]]:
+    """{unidad: cifras} de un nombre (MG, ML, G, UI, %, CM, MM, FR y la talla N)."""
+    t = norm_header(texto)
+    salida: dict[str, set[str]] = defaultdict(set)
+    for m in _RE_MEDIDA.finditer(t):
+        unidad = re.sub(r"[.\s]", "", m.group(3))
+        salida[_UNIDAD.get(unidad, unidad)].add(_numero(m.group(1), m.group(2)))
+    for m in _RE_TALLA.finditer(t):
+        salida["N"].add(_numero(m.group(1), m.group(2)))
+    return salida
+
+
+# «CON EPINEFRINA» no es «SIN EPINEFRINA», ni «C/ B» (con balón) «S/ B».
+# SIN y CON son palabras vacías para el cruce, así que se miran aparte.
+_RE_MARCA = re.compile(r"\b(?:(SIN|CON)\s+|([SC])/\s*)([A-Z]+)")
+
+
+def _marcas(texto: str) -> set[tuple[str, str]]:
+    return {
+        ("-" if (m.group(1) or m.group(2)) in ("SIN", "S") else "+", m.group(3))
+        for m in _RE_MARCA.finditer(norm_header(texto))
+    }
+
+
+def _otro_producto(axa: str, dgh: str) -> bool:
+    """¿Las medidas o las marcas SIN/CON dicen que el servicio del DGH es otro
+    producto? Con la misma unidad y otra cifra, sí (250 ML no es 100 ML); una
+    unidad que sólo trae uno de los dos nombres no dice nada."""
+    m1, m2 = _medidas(axa), _medidas(dgh)
+    if any(not (m1[u] & m2[u]) for u in m1.keys() & m2.keys()):
+        return True
+    return any(
+        s1 != s2 and (w1.startswith(w2) or w2.startswith(w1))
+        for s1, w1 in _marcas(axa)
+        for s2, w2 in _marcas(dgh)
+    )
+
+
+# La primera palabra de estos nombres dice la familia, no el producto: ÁCIDO
+# TRANEXÁMICO no es ÁCIDO ACETILSALICÍLICO, ni AGUJA ESPINAL una AGUJA
+# HIPODÉRMICA, ni SONDA FOLEY una SONDA NASOGÁSTRICA. Con una de éstas,
+# compartir sólo la primera palabra (y una cifra) no confirma el ítem.
+_CABEZAS_GENERICAS = frozenset(
+    {
+        "ACIDO", "SULFATO", "CLORURO", "GLUCONATO", "BICARBONATO", "FOSFATO", "CITRATO",
+        "INSULINA", "HEPARINA", "SOLUCION", "DEXTROSA", "VITAMINA", "COMPLEJO", "AGUA",
+        "EQUIPO", "AGUJA", "ELECTRODO", "GUANTE", "GUANTES", "SONDA", "CATETER", "APOSITO",
+        "SUTURA", "JERINGA", "TUBO", "BOLSA", "CANULA", "GASA", "VENDA", "FILTRO", "FILTROS",
+        "CIRCUITO", "EXTENSION", "LLAVE", "MASCARA", "CINTA", "COMPRESA", "TORNILLO",
+        "PLACA", "CLAVO", "MALLA", "PROTESIS", "TIRA", "TAPON", "BRAZALETE",
+    }
+)  # fmt: skip
 
 
 def _palabras_que_nombran(texto: str, grupo: str = "") -> list[str]:
@@ -1007,9 +1139,13 @@ def servicios_del_item(
        otro producto: TRAMADOL 50 no es el de 100.
     3. Ganan los que comparten más palabras y, a igual, más cifras.
 
-    Es firme si están todas las palabras de AXA, o si queda un solo producto y
-    comparte al menos la mitad. Si no es firme y quedan productos distintos,
-    no se adivina: se devuelven como empatados y el ítem no se carga.
+    Es firme si están todas las palabras de AXA, o si queda un solo producto
+    que comparte al menos la mitad y además otra palabra, o una cifra con una
+    primera palabra que no es genérica (`_CABEZAS_GENERICAS`). Si no es firme,
+    no se adivina: los parecidos se devuelven como empatados y el ítem no se
+    carga (revisión del 19-10-2026: TRANEXÁMICO caía en el ACETILSALICÍLICO).
+    Una medida distinta o una marca SIN/CON opuesta dicen que es otro producto
+    (`_otro_producto`).
     """
     nombran = _palabras_que_nombran(nombre, grupo)
     if not nombran:
@@ -1023,6 +1159,8 @@ def servicios_del_item(
             continue
         suyas = _cifras(norm_header(s.descripcion))
         if cifras and suyas and not (cifras & suyas):
+            continue
+        if _otro_producto(nombre, s.descripcion):
             continue
         comunes = sum(1 for w in nombran if _contiene(w, palabras))
         candidatos.append((comunes, s))
@@ -1046,8 +1184,13 @@ def servicios_del_item(
     productos = {norm_desc(s.descripcion) for s in elegidos}
     todas = mejor == len(nombran)
     generica = len(nombran) == 1 and grupo == GRUPO_MATERIALES and len(productos) > 1
-    firme = (todas and not generica) or (len(productos) == 1 and 2 * mejor >= len(nombran))
-    if not firme and len(productos) > 1:
+    otra_palabra = mejor >= 2
+    con_cifra = bool(cifras & _cifras(norm_header(elegidos[0].descripcion)))
+    mitad = len(productos) == 1 and 2 * mejor >= len(nombran)
+    firme = (todas and not generica) or (
+        mitad and (otra_palabra or (con_cifra and primera not in _CABEZAS_GENERICAS))
+    )
+    if not firme:
         return [], False, elegidos
     return elegidos, firme, []
 
@@ -1129,6 +1272,14 @@ AVISO_SIN_DGH = (
 AVISO_ITEM_EMPATE = (
     "NO VA EN EL ARCHIVO DE OBJECIONES: «{item}» puede ser cualquiera de estos servicios "
     "({cuales}). No se adivina: si es uno de ellos, decirlo y se carga"
+)
+AVISO_ITEM_DUDOSO = (
+    "NO VA EN EL ARCHIVO DE OBJECIONES: «{item}» se parece a {cuales}, pero el nombre no "
+    "lo confirma. No se adivina: si es ése, decirlo y se carga"
+)
+AVISO_VARIAS_PRESENTACIONES = (
+    "AXA no dice la presentación y la factura tiene varias ({cuales}): se cargó en todas. "
+    "Confirmar antes de subir"
 )
 AVISO_ITEM_EN_CERO = (
     "NO VA EN EL ARCHIVO DE OBJECIONES: «{item}» — {cuenta}: no queda glosa ({cuanto})"
@@ -1474,12 +1625,21 @@ def _planear_grupo(o: dict, servicios: dict[str, Servicio]) -> tuple[list[dict],
         suyos, firme, empatados = servicios_del_item(item["item"], servicios, grupo)
         if empatados:
             cuales = ", ".join(f"{s.codigo} {s.descripcion[:40]}" for s in empatados[:6])
+            molde = AVISO_ITEM_DUDOSO if len(empatados) == 1 else AVISO_ITEM_EMPATE
             notas.append(
                 _nota(o, codigo, 0, item["item"], None, "",
-                      _juntar(AVISO_ITEM_EMPATE.format(item=item["item"], cuales=cuales), extra),
+                      _juntar(molde.format(item=item["item"], cuales=cuales), extra),
                       texto, unitario)
             )  # fmt: skip
             continue
+        if len({frozenset(_cifras(norm_header(s.descripcion))) for s in suyos}) > 1:
+            # BUPIVACAINA, sin más, cae en la de 10 ML y en la pesada de 4 ML.
+            extra = _juntar(
+                extra,
+                AVISO_VARIAS_PRESENTACIONES.format(
+                    cuales=", ".join(f"{s.codigo} {s.descripcion[:40]}" for s in suyos[:6])
+                ),
+            )
         if not suyos:
             pista = _parecidos(item["item"], servicios, grupo)
             pista_txt = (

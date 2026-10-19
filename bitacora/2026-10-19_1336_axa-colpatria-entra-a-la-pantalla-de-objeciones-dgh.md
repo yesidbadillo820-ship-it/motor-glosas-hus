@@ -121,10 +121,9 @@ porque el texto entero del grupo pasaba de 2.000 caracteres (P-14).
 
 #### PENDIENTE
 
-- **SLNSERPRO de AXA sin comprobar (P-80).** AXA es SOAT, como el ADRES, y al
-  ADRES el DGH sólo le aceptó el código SOAT. El archivo lleva el código del
-  DGH, que es la regla general. Si el cargue contesta «la cuenta por cobrar no
-  tiene asociado el servicio», es eso.
+- ~~SLNSERPRO de AXA sin comprobar (P-80).~~ El primer cargue lo contestó: los
+  procedimientos van con el código SOAT. Ver
+  `bitacora/2026-10-19_1453_axa-errores-del-primer-cargue-en-dgh.md`.
 - **Para la respuesta a AXA (decide Yesid):** los $3.901.303 que AXA glosa de
   más de lo que el DGH tiene en los ítems que nombra ahora van en servicios que
   AXA no nombra (en REVISAR). Al responder, eso es lo que hay que defender o
@@ -135,7 +134,9 @@ porque el texto entero del grupo pasaba de 2.000 caracteres (P-14).
 
 #### LO QUE SIGUE
 
-- Que Yesid confirme las 2 interconsultas y suba `OBJECIONES_AXA_19102026.xlsx`.
+- ~~Que Yesid confirme las 2 interconsultas y suba `OBJECIONES_AXA_19102026.xlsx`.~~
+  Lo subió; los errores y el archivo corregido están en la nota de las 14:53.
+  Con el código SOAT, las interconsultas van en un solo renglón (39140).
 
 #### CHANGELOG
 

@@ -859,6 +859,9 @@ fue precisando. Lo propio de cada entidad está en su frente.
     `--sacar-no-seleccionables` y quedan en la hoja `A_MANO_EN_DGH` del
     REVISAR, con lo que se digita. Cómo lo hace el bot *lo propuso Claude*. Ese mismo día Yesid las miró en DGH y aparecen
     «SIN SERVICIOS EN DGH»: tampoco se ven para digitarlas a mano (P-74).
+    En AXA (19-10) salió por servicio, no por factura: 24 renglones de una
+    factura cuyos demás servicios sí pasaron. Ahí el bot, con `--errores`, ya
+    no usa esos códigos y completa la plata en otros (P-80, lo propuso Claude).
 
   Se le piden, en un solo mensaje, el archivo de errores (VALIDACIONIMPORTACION)
   y el archivo que subió. Se ajusta el bot, no se corrige a mano, y los archivos
@@ -1422,9 +1425,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   Lo que AXA glosa de más de lo que eso da **se completa con servicios de la
   misma factura que tengan cupo**, para que el archivo dé el total de AXA:
-  1. lo que queda de los ítems que AXA nombra;
+  1. lo que queda de los ítems que AXA nombra (con el código de su ítem);
   2. los demás medicamentos o materiales de la factura;
-  3. lo que falte, en otros servicios con cupo.
+  3. lo que falte, en los demás suministros (medicamentos, materiales, OPF).
+
+  Cada servicio lleva el código aprobado de SU clase con la causal que más plata
+  lleva en el grupo: el resto de un MVC de medicamentos que cae en un material
+  va con TA0601, no con TA0701. No se completa en un procedimiento (no hay
+  código aprobado para eso, y su código del DGH no está en la cuenta de AXA,
+  P-80), ni donde AXA nombró el ítem y no dejó glosa, ni si la causal no es de
+  la lista de OT-05. Esto último lo propuso Claude el 19-10, después de la
+  segunda revisión.
 
   Nunca se pasa el cupo de un servicio ni se infla un renglón. Va en BAJA, a
   REVISAR. Si la factura no tiene cupo, lo que falta se dice como NO CUADRA. →
@@ -1859,6 +1870,13 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 - AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
   no se cargaba y se listaba como NO CUADRA. Desde la tarde del mismo día vale
   OT-06: se completa hasta el total de AXA.
+- AXA, 19-10-2026 (tarde, primer archivo por el total): lo completado llevaba el
+  código del grupo en cualquier servicio (TA0701 en materiales y en la placa) y
+  el paso 3 podía caer en un procedimiento. Desde la noche del mismo día, cada
+  clase con su código y nunca en un procedimiento (OT-06).
+- AXA, 19-10-2026: los procedimientos con el código del DGH (831207A, 879910…).
+  El cargue los rechazó todos; desde ese día van con el SOAT que nombra AXA
+  (P-80).
 - «EN CONCILIACION ESE HUS ACEPTA GLOSA…» (MC-01, 13-10): desde el 19-10 vale
   MC-14, con «EPS ACEPTA» o «ASEGURADORA ACEPTA». Las actas de antes se
   siguen leyendo.
@@ -2082,13 +2100,24 @@ aquí y pasa a su frente.
   lo mismo que P-22 en SAVIA, que completa con «01». *(19-10-2026 ·
   `bitacora/2026-10-19_1410_salud-total-…` · decide Yesid)*
 
-- **P-80 · AXA: ¿el DGH le acepta el código del hospital en SLNSERPRO, o sólo
-  el SOAT, como al ADRES?** AXA es un seguro SOAT, y al ADRES el DGH sólo le
-  aceptó el código SOAT (AD-01). Para AXA no se ha probado. *Mientras tanto:*
-  el código del DGH, como en las demás entidades (DGH-06). Si el cargue
-  contesta «la cuenta por cobrar no tiene asociado el servicio», es esto, y se
-  pregunta antes de cambiarlo. *(19-10-2026 · lo propuso Claude · se comprueba
-  con el primer cargue de AXA)*
+- **P-80 · AXA: qué código va en SLNSERPRO.** El primer cargue (19-10,
+  `errorres_axa.xlsx`: 54 errores en 172 renglones, ninguno de valor) lo
+  contestó:
+  - **Procedimientos:** DGH rechazó con «la cuenta por cobrar no tiene
+    asociado el servicio» los 19 renglones que llevaban el código del DGH
+    (831207A, 042313, 383802A, 879910, 890426…). La cuenta de AXA los tiene por
+    el SOAT, como la del ADRES (AD-01).
+  - **Medicamentos, materiales y OPF:** el código del DGH pasó (FMO00974,
+    19924285-25, FMQ…), salvo 35 renglones cuyo código está en el export pero
+    DGH dice que no está en la cuenta (11) o que no se puede escoger (24).
+
+  *Mientras tanto (lo propuso Claude, y así salió el archivo corregido del
+  19-10):* en los procedimientos, el código SOAT que nombra AXA (39118, 39105,
+  14330…), con lo que AXA dice que se cobró como tope; en lo demás, el del DGH.
+  Con `--errores` el bot no vuelve a usar los códigos que DGH no deja, y esa
+  plata se completa en otros suministros con cupo (OT-06). Falta que Yesid lo
+  confirme, y se comprueba con el segundo cargue. *(19-10-2026 ·
+  `errorres_axa.xlsx` · decide Yesid)*
 
 - **P-14 · Largo máximo de CRDOBSERV.** No se sabe cuánto texto acepta DGH en
   esa columna. FAMILIAR dejó 887 caracteres, y el LOTE 02 de COOSALUD del 09-10

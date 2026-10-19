@@ -1357,3 +1357,192 @@ class TestLosErroresDelCargue:
         filas = list(openpyxl.load_workbook(str(salida)).active.values)[1:]
         assert [(f[10], f[13]) for f in filas] == [("20199295-2", 8800)]
         assert filas[0][1] == dt.datetime(2026, 10, 8)
+
+
+# ─── Lo que encontró la segunda revisión en contra (19-10-2026) ─────────────
+#
+# Dos revisores más, con lotes armados a propósito y 7.100 lotes al azar. El
+# dinero y los cupos aguantaron; estas fallas, no.
+
+
+def _cuales(nombre, lineas, grupo="M"):
+    g = bot.GRUPO_MEDICAMENTOS if grupo == "M" else bot.GRUPO_MATERIALES
+    servicios = bot.servicios_de_la_factura(_dgh([(F, *x) for x in lineas])[F])
+    return {s.codigo for s in bot.servicios_del_item(nombre, servicios, g)[0]}
+
+
+class TestOtroProductoNoEsElItem:
+    @pytest.mark.parametrize(
+        ("item", "grupo", "linea"),
+        [
+            ("ACIDO TRANEXAMICO", "M", ("ASA", "ACIDO ACETILSALICILICO TAB X 100 MG", 30, 60000)),
+            ("SULFATO DE MAGNESIO", "M", ("SF", "SULFATO FERROSO TAB X 300 MG", 10, 3000)),
+            ("CLORURO DE POTASIO", "M", ("CS", "CLORURO DE SODIO 0.9% BOLSA X 500 ML", 2, 7000)),
+            ("GLUCONATO DE CALCIO", "M", ("GC", "GLUCONATO DE CLORHEXIDINA AL 4%", 1, 9500)),
+            ("INSULINA GLARGINA", "M", ("IC", "INSULINA CRISTALINA 100 UI/ML", 1, 30000)),
+            ("HEPARINA SODICA", "M", ("ENX", "HEPARINA DE BAJO PESO MOLECULAR ENOXAPARINA", 1, 13978)),
+            ("ELECTRODO PARA ELECTROBISTURI", "X", ("ECG", "ELECTRODO ECG ADULTO REF 302A", 5, 2000)),
+            ("EQUIPO DE VENOCLISIS", "X", ("BOM", "EQUIPO DE BOMBA DE INFUSION", 1, 42800)),
+            ("AGUJA ESPINAL 25G", "X", ("HIP", "AGUJA HIPODERMICA 25G X 5/8", 1, 200)),
+            ("GUANTES DE MANEJO", "X", ("GE", "GUANTES ESTERILES N°. 7 LATEX", 1, 5000)),
+            ("SONDA FOLEY 16", "X", ("SNG", "SONDA NASOGASTRICA 16", 1, 12000)),
+        ],
+    )  # fmt: skip
+    def test_compartir_la_primera_palabra_no_basta(self, item, grupo, linea):
+        assert _cuales(item, [linea], grupo) == set()
+
+    @pytest.mark.parametrize(
+        ("item", "lineas", "esperado"),
+        [
+            ("LIDOCAINA 2% CON EPINEFRINA",
+             [("LSE", "LIDOCAINA AL 2% SIN EPINEFRINA AMP X 10ML", 1, 10000)], set()),
+            ("LIDOCAINA 2% SIN EPINEFRINA X 10 ML",
+             [("LSE", "LIDOCAINA 2% SIN EPINEFRINA", 1, 10000),
+              ("LCE", "LIDOCAINA 2% CON EPINEFRINA", 1, 12000)], {"LSE"}),
+            ("SOLUCION SALINA 0.9% X 250 ML",
+             [("S100", "SOLUCION SALINA NORMAL 0.9% BOLSA X 100 ML", 4, 12000),
+              ("S500", "SOLUCION SALINA NORMAL 0.9% BOLSA X 500 ML", 4, 14000)], set()),
+            ("DEXTROSA 5% EN AGUA X 500 ML", [("D10", "DEXTROSA 10% EN AGUA X 500 ML", 1, 5000)], set()),
+            ("BUPIVACAINA 0.5% X 10 ML", [("B75", "BUPIVACAINA 0.75% PESADA X 10 ML", 1, 5000)], set()),
+            ("DEXAMETASONA 8 MG/2 ML", [("DX4", "DEXAMETASONA AMP X 4 MG/2 ML", 1, 1500)], set()),
+            ("SOLUCION SALINA 0.9 X500 ML",
+             [("S500", "SOLUCION SALINA NORMAL BOLSA X 500 ML", 4, 14000)], {"S500"}),
+        ],
+    )  # fmt: skip
+    def test_otra_medida_u_otra_marca_es_otro_producto(self, item, lineas, esperado):
+        assert _cuales(item, lineas) == esperado
+
+    def test_los_guantes_siete_y_medio_no_son_los_de_siete(self):
+        lineas = [
+            ("FMQ0920-3", "GUANTES ESTERILES N°. 7 LATEX", 13, 65000),
+            ("FMQ0919-3", "GUANTES ESTERILES N°. 7.5 LATEX", 13, 65000),
+        ]
+        assert _cuales("GUANTES ESTERILES N 7 1/2", lineas, "X") == {"FMQ0919-3"}
+
+    def test_lo_que_no_se_confirma_por_el_nombre_no_se_carga_y_se_dice(self, tmp_path):
+        filas = [_glosa(77702, "…", 9_000_000, 500_000, "Pertinencia y MVC – materiales")]
+        detalle = [_item(1, 77702, "CATETER PARA EMBOLECTOMIA FOGARTY", "NO ES PERTINENTE EL PAGO",
+                         "Pertinencia", None)]  # fmt: skip
+        lineas = [(F, "FOL", "CATETER URINARIO FOLEY 2 VIAS 16 FR", 1, 9000)]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle, cuadrar=False)
+        assert filas_obj == []
+        assert any("se parece a FOL" in t["aviso"] for t in trazas)
+
+    def test_sin_presentacion_se_carga_en_todas_y_va_a_revisar(self, tmp_path):
+        """El caso del lote real: «BUPIVACAINA», sin más, y la factura tiene la
+        de 10 ML y la pesada de 4 ML."""
+        filas = [_glosa(77705, "…", 9_000_000, 66900, "Incluido en el procedimiento")]
+        detalle = [_item(1, 77705, "BUPIVACAINA", "NO SE RECONOCE COBRO ADICIONAL",
+                         "Incluida dentro del procedimiento quirúrgico", None)]  # fmt: skip
+        lineas = [
+            (F, "2B10250610001100", "BUPIVACAINA C/ E AMP X AL 0.5% /10 ML", 1, 61200),
+            (F, "38995-9", "BUPIVACAINA PESADA AMP X AL 0.5%/4 ML", 1, 5700),
+        ]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas, detalle)
+        assert _por_codigo(filas_obj) == {"2B10250610001100": 61200, "38995-9": 5700}
+        assert {f["CRNCONOBJ"] for f in filas_obj} == {"FA0705"}
+        assert all("no dice la presentación" in t["aviso"] for t in trazas)
+
+
+class TestElTextoDeAXASinHojaDetalle:
+    def test_la_cifra_con_punto_o_coma_no_corta_el_nombre(self):
+        texto = (
+            "NO ES PERTINENTE EL PAGO DE DIPIRONA 2.5 G YA QUE NO HAY REGISTRO DE DOLOR\n"
+            "NO ES PERTINENTE EL PAGO DE CLORURO DE SODIO 0,9% X 500 ML YA QUE NO"
+        )
+        assert [i["item"] for i in bot.items_del_texto(texto)] == [
+            "DIPIRONA 2.5 G",
+            "CLORURO DE SODIO 0,9% X 500 ML",
+        ]
+
+    def test_la_lista_del_art_49_no_se_parte_dentro_de_una_cifra(self):
+        texto = (
+            "NO ES PERTINENTE EL PAGO, YA QUE SE EVIDENCIA ART 49 DECRETO 2423 AUNQUE NO SEAN "
+            "REUTILIZABLES: GUANTES ESTERILES, SOLUCION SALINA 0,9% X 500 ML, ELECTRODO ECG ADULTO."
+        )
+        assert [i["item"] for i in bot.items_del_texto(texto)] == [
+            "GUANTES ESTERILES",
+            "SOLUCION SALINA 0,9% X 500 ML",
+            "ELECTRODO ECG ADULTO",
+        ]
+
+    def test_incluido_lleva_lo_que_escribio_axa(self):
+        (i,) = bot.items_del_texto(
+            "NO SE RECONOCE COBRO ADICIONAL DE OMEPRAZOL 40 MG INCLUIDO EN LA ESTANCIA HOSPITALARIA"
+        )
+        assert i["referencia"] == "INCLUIDO EN LA ESTANCIA HOSPITALARIA"
+        assert bot.causa_del_item(i) == "", "la estancia no es una causal aprobada"
+
+
+class TestLaCausalDeTrabajoMandaYNoSeEstira:
+    @pytest.mark.parametrize(
+        ("tipo", "obs", "desc", "codigo"),
+        [
+            ("Pertinencia – TAC 3D sin hallazgos adicionales",
+             "NO ES PERTINENTE LA RECONSTRUCCION 3D, YA QUE ESTA INCLUIDA EN EL PROCEDIMIENTO PRINCIPAL",
+             "", "CL0801"),
+            ("Tarifa – honorarios de ayudantía", "SE LIQUIDA SEGUN ARTICULO 75 DEL DECRETO 2423", "", ""),
+            ("Pertinencia – estancia", "SE OBJETA ESTANCIA. ART 75 DEC 2423", "", ""),
+            ("Tarifa – honorarios de osteosíntesis de fémur", "", "OSTEOSINTESIS DE FEMUR", ""),
+            ("", "SE AJUSTA TARIFA DE DERECHOS DE SALA PARA OSTEOSINTESIS DE RADIO", "", ""),
+            ("", "MAYOR VALOR COBRADO EN HONORARIOS, SEGUN SOAT", "OSTEOSINTESIS DE CLAVICULA", ""),
+            ("Tarifa – derechos de sala de cirugía", "", "SALA DE CIRUGIA OSTEOSINTESIS", ""),
+            ("Pertinencia – procedimiento de terapia respiratoria", "", "", ""),
+            ("Pertinencia – procedimientos de enfermería (curaciones)", "", "", ""),
+            ("Pertinencia – sala de procedimientos", "", "", ""),
+            ("Pertinencia – derechos de sala de cirugía", "", "", ""),
+            ("Pertinencia – honorarios del ayudante quirúrgico", "", "", ""),
+            ("Sobrecosto mercado – OPF / material de osteosíntesis", "SOBRECOSTO MERCADO",
+             "PLACA DE RECONSTRUCCION", "TA0601"),
+        ],
+    )  # fmt: skip
+    def test_cada_caso(self, tipo, obs, desc, codigo):
+        o = {"tipo": tipo, "observacion": obs, "soat": "39118", "codigo": "", "descripcion": desc}
+        assert bot.codigo_de_glosa(o)[0] == codigo
+
+    @pytest.mark.parametrize(
+        "item",
+        [
+            {"que": "NO ES PERTINENTE EL PAGO", "referencia": "MEDICAMENTO NO PBS SIN MIPRES"},
+            {"que": "NO ES PERTINENTE EL PAGO", "texto": "MEDICAMENTO INCLUIDO EN LA ESTANCIA HOSPITALARIA"},
+            {"que": "NO SE RECONOCE COBRO ADICIONAL", "referencia": "INCLUIDO EN LA ESTANCIA"},
+            {"que": "NO ES PERTINENTE EL PAGO", "texto": "DUPLICIDAD TERAPEUTICA"},
+        ],
+    )  # fmt: skip
+    def test_una_causal_de_otra_lista_no_es_pertinencia_ni_incluido(self, item):
+        assert bot.causa_del_item(item) == ""
+
+    def test_un_grupo_solo_en_su_renglon_incluido_en_la_estancia_queda_sin_codigo(self):
+        o = {"tipo": "Incluido en estancia", "observacion": "COBRO ADICIONAL, INCLUIDO EN LA ESTANCIA",
+             "soat": "77705", "codigo": ""}  # fmt: skip
+        assert bot.codigo_de_glosa(o) == ("", "")
+
+
+class TestLecturaYAvisosDeLaSegundaRevision:
+    def test_un_renglon_con_su_soat_que_empieza_por_total_es_una_glosa(self, tmp_path):
+        filas = [
+            _glosa(21722, "TOTAL DEL ESTUDIO TAC 3D NO APORTA HALLAZGOS", 50000, 50000,
+                   "Pertinencia – TAC 3D"),
+            _glosa(19509, "NO ES PERTINENTE COBRO DE LABORATORIOS", 48400, 48400,
+                   "Pertinencia – laboratorios"),
+        ]  # fmt: skip
+        omitidos: list[dict] = []
+        objeciones = bot.leer_axa(_crear(tmp_path / "g.xlsx", filas), omitidos=omitidos)
+        assert [o["soat"] for o in objeciones] == ["21722", "19509"] and omitidos == []
+
+    def test_el_aviso_no_dice_que_no_hay_cupo_si_lo_hay(self, tmp_path):
+        """Con --no-cuadrar, un renglón que se completa no cabe entero en un
+        solo servicio: eso dice, no que la factura «ya no tiene con qué»."""
+        filas = [_glosa(777100, "SOBRECOSTO MERCADO", 50000, 50000, "Sobrecosto mercado – OPF",
+                        desc="ARTROSCOPIA DE RODILLA")]  # fmt: skip
+        lineas = [
+            (F, "FMQ1", "EQUIPO DE BOMBA DE INFUSION", 1, 45000),
+            (F, "FMQ2", "EQUIPO MACROGOTEO", 1, 30000),
+        ]
+        _, trazas, _, _ = _armar(tmp_path, filas, lineas, cuadrar=False)
+        (t,) = [t for t in trazas if t["confianza"] == "SIN CRUCE"]
+        assert "no cupo entero en un solo servicio" in t["aviso"]
+        assert "ya no tiene" not in t["aviso"]
+
+    def test_el_recompletado_no_dice_que_el_otro_era_seguro(self):
+        assert "otro cruce" in bot.AVISO_RECOMPLETADO and "seguro" not in bot.AVISO_RECOMPLETADO
