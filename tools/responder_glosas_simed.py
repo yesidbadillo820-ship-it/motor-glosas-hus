@@ -281,7 +281,7 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, list[dict]]:
         aceptado = valor_aceptado_de_celda(row[idx["aceptado"]], factura, num)
         detalle = sanitizar(str(row[idx["detalle"]] or ""))
         objetado = None
-        if "objetado" in idx and row[idx["objetado"]] not in (None, ""):
+        if "objetado" in idx and str(row[idx["objetado"]] or "").strip(" $") != "":
             objetado = _monto_de_celda(row[idx["objetado"]], factura, num, "Valor Objetado")
         filas.append(
             {
@@ -1890,26 +1890,30 @@ def procesar_factura(
                     )
                 break
 
-        if no_cuadra or texto_cortado:
-            # La factura queda sin enviar: lo que falta se arregla en el Excel
-            # (orden de las objeciones, o un texto más corto) y se vuelve a correr.
-            reg["estado"] = "OBJECION_NO_CUADRA" if no_cuadra else "TEXTO_CORTADO"
+        if valor_errado or no_cuadra or texto_cortado:
+            # La factura queda sin enviar, y el reporte dice TODO lo que la
+            # frenó. VALOR_ERRADO manda: esa objeción ya quedó guardada mal y
+            # en la corrida siguiente saldría «ya contestada» si no se usa
+            # --rehacer (revisión del 19-10-2026).
+            if valor_errado:
+                reg["estado"] = "VALOR_ERRADO"
+            elif no_cuadra:
+                reg["estado"] = "OBJECION_NO_CUADRA"
+            else:
+                reg["estado"] = "TEXTO_CORTADO"
             partes = []
+            if valor_errado:
+                partes.append(
+                    f"objeciones {valor_errado} quedaron con otro valor aceptado en el portal "
+                    "(corregirlas a mano o con --rehacer)"
+                )
             if no_cuadra:
                 partes.append(f"objeciones {no_cuadra} con otro valor objetado en el SIMED")
             if texto_cortado:
                 partes.append(f"objeciones {texto_cortado} con el texto cortado por el portal")
+            if fallidas:
+                partes.append(f"objeciones {fallidas[:10]} fallaron")
             reg["detalle"] = "no se envió: " + "; ".join(partes) + f"; {respondidas} respondidas"
-            return reg
-
-        if valor_errado:
-            # Una objeción guardada con otro valor aceptado: el botón verde la
-            # mandaría así. Se para aquí y el reporte dice cuáles corregir.
-            reg["estado"] = "VALOR_ERRADO"
-            reg["detalle"] = (
-                f"objeciones {valor_errado} quedaron con otro valor aceptado en el portal "
-                f"(corregirlas a mano o con --rehacer); {respondidas} respondidas bien"
-            )
             return reg
 
         if respondidas == 0:

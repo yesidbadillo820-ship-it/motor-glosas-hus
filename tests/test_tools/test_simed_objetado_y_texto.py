@@ -72,8 +72,10 @@ def test_sin_la_columna_no_se_compara(tmp_path):
     assert bot.leer_excel_respuestas(ruta)["560489"][0]["objetado"] is None
 
 
-def test_un_objetado_vacio_no_se_compara(tmp_path):
-    ruta = _excel(tmp_path / "r.xlsx", [None])
+@pytest.mark.parametrize("vacio", [None, " ", "$"])
+def test_un_objetado_vacio_no_se_compara(tmp_path, vacio):
+    """Una celda en blanco no es un objetado de 0: no se compara."""
+    ruta = _excel(tmp_path / "r.xlsx", [vacio])
     assert bot.leer_excel_respuestas(ruta)["560489"][0]["objetado"] is None
 
 
@@ -179,6 +181,68 @@ def test_procesar_factura_no_contesta_lo_que_no_cuadra(monkeypatch):
     assert reg["estado"] == "OBJECION_NO_CUADRA"
     assert "no se envió" in reg["detalle"] and "[1, 2]" in reg["detalle"]
     assert pedidas == [(1, 4613969), (2, 1279443)]  # sin reintento
+
+
+def test_una_objecion_cruzada_entre_otras_buenas_frena_la_factura(monkeypatch):
+    """La #1 y la #3 cuadran y se contestan; la #2 no. La factura no se envía."""
+    _sin_portal(monkeypatch)
+    llenadas: list[int] = []
+
+    def _abrir(page, num, rehacer=False, objetado=None):
+        if num == 2:
+            raise bot.ObjecionNoCuadra("#2 con otro objetado")
+        return num
+
+    monkeypatch.setattr(bot, "abrir_modal_objecion", _abrir)
+    monkeypatch.setattr(
+        bot, "llenar_informacion_glosa", lambda ctx, page, a, d: llenadas.append(ctx)
+    )
+    monkeypatch.setattr(bot, "confirmar_modal", lambda ctx, page: None)
+    objeciones = [{"num": n, "aceptado": 0, "detalle": "T", "objetado": 1} for n in (1, 2, 3)]
+    reg = bot.procesar_factura(_PaginaQuieta(), "561225", "HUS0000561225", objeciones, [])
+    assert reg["estado"] == "OBJECION_NO_CUADRA"
+    assert "[2]" in reg["detalle"] and "2 respondidas" in reg["detalle"]
+    assert llenadas == [1, 3]
+
+
+def test_el_reporte_dice_todo_lo_que_freno_la_factura(monkeypatch):
+    """Revisión del 19-10: un valor errado no puede quedar tapado por otro
+    motivo, porque en la corrida siguiente esa objeción saldría «ya contestada»."""
+    _sin_portal(monkeypatch)
+    monkeypatch.setattr(bot, "abrir_modal_objecion", lambda page, num, rehacer, **k: num)
+    monkeypatch.setattr(bot, "_cerrar_popup_forzado", lambda page: None)
+    monkeypatch.setattr(bot, "confirmar_modal", lambda ctx, page: None)
+
+    def _llenar(ctx, page, aceptado, detalle):
+        if ctx == 2:
+            raise bot.TextoCortado("quedó con 2000 de 2609 caracteres")
+
+    def _verificar(page, num, esperado):
+        raise bot.ValorGuardadoErrado("quedó 82")
+
+    monkeypatch.setattr(bot, "llenar_informacion_glosa", _llenar)
+    monkeypatch.setattr(bot, "verificar_aceptado_guardado", _verificar)
+    objeciones = [
+        {"num": 1, "aceptado": 822030, "detalle": "A"},
+        {"num": 2, "aceptado": 0, "detalle": "B"},
+    ]
+    reg = bot.procesar_factura(_PaginaQuieta(), "557907", "HUS0000557907", objeciones, [])
+    assert reg["estado"] == "VALOR_ERRADO"
+    assert "[1]" in reg["detalle"] and "--rehacer" in reg["detalle"]
+    assert "[2]" in reg["detalle"] and "cortado" in reg["detalle"]
+
+
+def test_con_rehacer_tambien_se_compara_el_objetado(pagina_real):
+    """Una objeción ya contestada que se rehace pasa por la misma comparación."""
+    html = _grilla(["1.279.443,00"]).replace(
+        "<td>●</td>", "<td>●<span id='W0104FCTOBJEST_0001'>Contestado</span></td>"
+    )
+    pagina_real.set_content(html)
+    assert bot.abrir_modal_objecion(pagina_real, 1, rehacer=False, objetado=4613969) == (
+        "YA_CONTESTADA"
+    )
+    with pytest.raises(bot.ObjecionNoCuadra):
+        bot.abrir_modal_objecion(pagina_real, 1, rehacer=True, objetado=4613969)
 
 
 # ─── El texto que el portal corta no se confirma ────────────────────────────

@@ -60,6 +60,20 @@ con lo aceptado y copia a `NOTAS\` solo las que tienen CUV y cuadran.
 Chromium de verdad, con una grilla armada como la del SIMED y un campo con
 tope de 2.000 caracteres. Contra el SIMED real todavía no se han corrido.
 
+**La revisión.** Tres revisores y un escéptico por cada hallazgo:
+- **El paquete:** sin ningún hallazgo. Están los 44 renglones, cada uno
+  donde va, con los mismos valores, códigos y textos. Los 17 reemplazos son
+  el mismo texto y el PDF unido tiene sus 6 páginas en orden.
+- **El robot:** se confirmaron dos cosas y quedaron corregidas.
+  - Si una factura paraba por objetado o por texto cortado y además tenía
+    una objeción guardada con otro aceptado, el reporte no la nombraba ni
+    decía que hacía falta `--rehacer`. Ahora el reporte dice todo lo que la
+    frenó, y VALOR_ERRADO va primero.
+  - Faltaba la prueba de una objeción cruzada entre otras que sí cuadran.
+- **Lo descartado:** cinco hallazgos más, porque no ocurren con los datos
+  reales o el robot ya para del lado seguro. Se agregaron de todos modos la
+  prueba con `--rehacer` y que una celda de objetado en blanco no se compare.
+
 #### PENDIENTE
 
 - **El código y el texto de la SO0401 de la HUS561225 y de la TA0101 de la
@@ -89,7 +103,9 @@ piloto y el cargue con los robots.
     lanzar `TextoCortado`. Un texto de más de `MAX_DETALLE` (4.000) ya no
     se corta: para;
   - `procesar_factura` tiene los estados OBJECION_NO_CUADRA y
-    TEXTO_CORTADO, sin reintento y sin envío.
+    TEXTO_CORTADO, sin reintento y sin envío. Cuando una factura no se
+    envía, el detalle dice todos los motivos (valor errado, objetado,
+    texto cortado y fallidas).
 - Pruebas: `tests/test_tools/test_simed_objetado_y_texto.py`.
 - Guías: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md` (los dos controles y los
   estados). Registro: DS-27 en `docs/DECISIONES_DEL_AUDITOR.md`.
