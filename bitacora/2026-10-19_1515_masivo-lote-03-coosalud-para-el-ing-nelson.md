@@ -44,18 +44,27 @@ glosa en VCO, «porque la BD no trae la recepción», y le daba de 329 a 354 dí
 - El LEEME v1 decía «47 ítems» y «DGH junta», y las dos cosas estaban mal.
 
 **MASIVO v2 (noche, el que va).** `MASIVO COOSALUD 19102026.xlsx`, mismo nombre.
-- Se le agregó a la hoja de radicación la FECHA RECEPCION 09-10-2026.
+- A la hoja de radicación se le agregó la FECHA RECEPCION 09-10-2026, la del
+  paquete. Esa fecha la tomó Claude, y queda en el P-82 hasta que Yesid la
+  confirme.
 - Ahora cada factura tiene un solo número de días, de 344 a 359. Todo va
   RE9502, con aceptado 0 y fecha 19/10/2026.
-- Se entregó con el correo para el Ing. Nelson (CO-30, igual que el v1, porque
-  no cambian ni facturas, ni ítems, ni valor) y un LEEME nuevo.
-- Si Yesid ya había mandado el v1, el código y los valores son iguales: solo
-  cambian los días y la fecha que trae el texto. Si no lo mandó, va el v2.
+- Dos verificadores ciegos lo dieron sin discrepancias. Lo que encontró la
+  segunda revisión en contra (31 revisores) fueron frases del LEEME y de los
+  documentos, y se corrigieron antes de entregar.
+- Va con dos correos para el Ing. Nelson (CO-30):
+  - el de siempre, si no le había mandado nada;
+  - otro, por si ya le había mandado el v1, que dice que este lo reemplaza
+    y le pide avisar si ya lo cargó.
+- También va un LEEME nuevo y el script corregido.
+- Entre el v1 y el v2, el código, los ítems y los valores son iguales. Solo
+  cambia el número de días del texto; la fecha de radicación es la misma.
 
 **Otros datos para él:**
-- La hoja de Cartera da 1 o 2 días menos que el bot en las facturas
-  radicadas antes de 2026. Pasa en 99 de las 379 del 13-10, y las de 2026
-  cuadran exacto. No cambia ningún código.
+- La hoja de Cartera da a veces 1 o 2 días menos que el bot. Pasa en 99 de
+  las 379 del 13-10: las 87 radicadas en 2025 y 12 radicadas entre el 1 y el
+  4 de enero de 2026. Las demás de 2026 cuadran exacto. No cambia ningún
+  código.
 - DGH guardó 486 ítems de los 490 renglones del OBJECIONES: son 2 menos en
   la HUS366393 y 2 menos en la HUS366738, y el valor cuadra al peso.
 - En VCO, 8 de las 11 quedaron con RE9901. Las otras 3 tienen RE9502 en la
@@ -73,8 +82,12 @@ glosa en VCO, «porque la BD no trae la recepción», y le daba de 329 a 354 dí
 
 #### PENDIENTE
 
-- Que Yesid mande al Ing. Nelson el MASIVO **v2** con el correo, y avise
-  cuando quede cargado.
+- Que Yesid mande al Ing. Nelson el MASIVO **v2** con el correo que
+  corresponda, y avise cuando quede cargado.
+- **P-82:** que confirme la recepción del 09-10 para las 11 y si con otra
+  factura que falte en la hoja se hace lo mismo.
+- Que reemplace en el PC el `sacar_de_bd_radicacion.py` de la tarde por el
+  corregido.
 - **P-58:** qué se hace en VCO con las 8 del LOTE 03 que quedaron con RE9901,
   y con la fecha de las 3 con RE9502.
 - Lo que seguía abierto del frente:
@@ -85,9 +98,9 @@ glosa en VCO, «porque la BD no trae la recepción», y le daba de 329 a 354 dí
 #### LO QUE SIGUE
 
 - Con la confirmación del cargue, anotar el LOTE 03 como cerrado en DGH.
-- Si otra factura falta en la hoja GLOSAS_Y_DEVOLUCIONES, buscar su
-  radicación en la misma BD con el script corregido, poner la FECHA RECEPCION
-  del paquete y correr el bot (CO-04).
+- Si otra factura falta en la hoja GLOSAS_Y_DEVOLUCIONES, pedirle la hoja en
+  una línea (CO-04) y ofrecerle sacarla de la BD, como en el LOTE 03, hasta
+  que él decida el P-82.
 
 #### CHANGELOG
 
@@ -110,8 +123,10 @@ glosa en VCO, «porque la BD no trae la recepción», y le daba de 329 a 354 dí
   - `tools/README_consolidar_coosalud.md` y `docs/CONTEXTO_COOSALUD.md`: qué
     hacer con una factura que no está en la hoja.
   - `docs/DECISIONES_DEL_AUDITOR.md`:
-    - CO-04: el renglón que sirve de la BD, los días hasta la recepción del
-      paquete, y lo que ya no se hace;
-    - P-58: lo que dicen VCO y DGH de las 11.
+    - CO-04: el renglón de la BD que sirve y los días hasta la recepción del
+      paquete, marcados como propuesta de Claude, y lo que ya no se hace;
+    - P-58: lo que dicen VCO y DGH de las 11;
+    - P-82, nuevo: que Yesid confirme la recepción.
   - `bitacora/2026-10-19_1033_…`: del PENDIENTE se quitó lo que Yesid ya
-    mandó.
+    mandó, y se dejó lo que sigue faltando: el estado en VCO de las 97 y la
+    recepción de las 9 «sin servicios».

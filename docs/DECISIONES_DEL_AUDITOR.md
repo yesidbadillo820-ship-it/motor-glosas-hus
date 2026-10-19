@@ -476,15 +476,20 @@ decida (mandamiento 9 de `CLAUDE.md`).
     Cartera: «REVISAR ACA EN ESTE ARCHIVO QUE FECHA LLEVAN "Z:\SERVIDOR
     GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR CARPETA)\BD GLOSAS Y RADICACION A
     SEPT 2026.xlsx"».
+    Él no nombró la hoja, el renglón ni la fecha de recepción. Esto lo
+    propuso Claude, y Yesid no lo ha confirmado:
     - **El renglón que sirve.** En la hoja BD RADICACION, sirve el renglón
       cuya columna FACTURA es esa factura y cuyo NIT es 900226715. Si el
       número solo sale en «Valor Factura», el renglón es de otra factura: así
       apareció uno de 2021, de COOSALUD, para la HUS520200.
-    - **Los días.** Se cuentan como dice esta regla: contra la recepción, que
-      es la del paquete. La del 09-10-2026 es la FECHA RECEPCION de las otras
-      379 en la hoja del 13-10.
-    - **Lo propuso Claude:** hacer lo mismo con cualquier otra factura que
-      falte en la hoja, antes de pedirle otra.
+    - **Los días.** Se cuentan contra la recepción, como en el título de esta
+      regla. Para las 11 se tomó la del paquete: el 09-10-2026 es la FECHA
+      RECEPCION de las otras 379 en la hoja del 13-10 y la FechaDocumento de
+      DGH de estas 11. La cuenta la hace el bot, y en las facturas de 2025
+      suele dar 1 o 2 días más que la hoja de Cartera.
+    - **Hacer lo mismo con otra factura** que falte en la hoja. Mientras él no
+      lo confirme (P-82), vale lo de arriba: la hoja se pide en una línea, y
+      la BD se ofrece como en el LOTE 03.
     - **Ya no:** el primer MASIVO del 19-10 contó hasta la fecha de cada glosa
       en VCO, «porque la BD no trae la recepción». Eso lo propuso Claude, y la
       revisión en contra lo corrigió el mismo día, porque la recepción del
@@ -2108,6 +2113,17 @@ aquí y pasa a su frente.
 
   La duodécima, HUS356346, no entra: está anulada (P-74).
   *(`bitacora/2026-10-19_1515_masivo-lote-03-…`)*
+- **P-82 · Factura que no está en la hoja de Cartera: ¿qué recepción?** Con
+  las 11 del LOTE 03, Claude tomó como recepción la del paquete (09-10-2026),
+  y como radicación el renglón de la BD cuya columna FACTURA es la factura
+  (CO-04). Falta que Yesid diga:
+  - si es así;
+  - si para otra factura que falte en la hoja se hace lo mismo, sin
+    pedirle la hoja.
+
+  *Mientras tanto:* el MASIVO del LOTE 03 va con el 09-10. Para otra factura
+  se le pide la hoja en una línea (CO-04). *(19-10-2026 · revisión en contra
+  del MASIVO v2; `bitacora/2026-10-19_1515_masivo-lote-03-…` · decide Yesid)*
 
 ### OBJECIONES para DGH
 

@@ -202,16 +202,24 @@ no sirve, y los Oid no se inventan. Se le pidieron en un solo mensaje:
 #### PENDIENTE
 
 *(Revisado el 19-10 en la noche. Se quitó lo que Yesid ya mandó: el CSV de la
-búsqueda en Z:, el SEGUIMIENTO del LOTE 03 y la radicación de las 11. El
+búsqueda en Z:, el SEGUIMIENTO del LOTE 03 y la radicación de esas 11. El
 MASIVO del LOTE 03 está en `bitacora/2026-10-19_1515_masivo-lote-03-…`.)*
 
 - **P-74:** qué se hace con las 9 «sin servicios» y con las 9 de saldo cero.
-- **Las 122 devueltas:** se contestan subsanando y radicando otra vez, no con
-  un OBJECIONES. Entre ellas están 94 de las 97 que no estaban en el CRUCE.
-  Las otras 3 (HUS341899, HUS345502 y HUS346909) no tienen nada en Z:.
-- **Para un MASIVO de las 9 «sin servicios»:** su export de SEGUIMIENTO,
-  cuando DGH les muestre los servicios. La radicación sale de la BD de
-  Cartera (CO-04).
+- **Las 97 que no están en el CRUCE:**
+  - En Z:, 94 aparecen DEVUELTAS. Ese es solo su último archivo en Z:, no el
+    estado de hoy en VCO: falta confirmarlo en VCO, y saber si alguna tiene
+    glosa y por cuánto.
+  - Las otras 3 (HUS341899, HUS345502 y HUS346909) no tienen nada en Z:.
+    Hay que buscarlas en VCO.
+  - Las devueltas se contestan subsanando y radicando otra vez, no con un
+    OBJECIONES.
+- **Para un MASIVO de las 9 «sin servicios»:**
+  - su export de SEGUIMIENTO, cuando DGH les muestre los servicios;
+  - su hoja GLOSAS_Y_DEVOLUCIONES, o la fecha de recepción del paquete del
+    22-09, porque no están en la del 13-10.
+
+  Su radicación está en la BD de Cartera (P-82).
 - **La HUS0000350361:** ver en DGH qué pasó con ella.
 - **El LOTE 05:** el ZIP de VCO de la HUS357770, la HUS364022 y la HUS364044.
   La HUS356346 ya no va: está en saldo cero.
