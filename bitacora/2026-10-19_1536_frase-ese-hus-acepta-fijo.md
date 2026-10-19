@@ -23,36 +23,39 @@ Quedó así:
   ACEPTA», porque el motor saca el concepto de lo guardado y arma la frase con
   los valores. Lo mismo en el Excel y en el PDF del acta, y en la observación de
   la nota crédito.
-- **Ojo con una mesa que ya se haya CERRADO hoy con la frase mala:** una mesa
-  cerrada sale con la frase con que se cerró (P-72). Para arreglarla hay que
-  volver a abrirla y cerrarla. El servidor ya lo permite y quedó con prueba,
-  pero la pantalla de la mesa no tiene botón de «Reabrir».
+- **Una mesa que ya se haya CERRADO hoy con la frase mala** se queda con la
+  frase con que se cerró. Se le preguntó si había cerrado alguna o si se
+  ponía el botón «Reabrir», y contestó: «dejarlas asi ya las proximas que
+  salgan bien». Queda así, sin botón (MC-17, que resuelve la pregunta P-72).
 - En el pantallazo que mandó Yesid, el renglón 1 (código 608, MIXTA) tiene
   acepta $1.200.000 + levanta $120.000 = $1.320.000 (el glosado), pero por
   conciliar es $145.900, porque ya se habían aceptado $1.174.100 en la glosa
   inicial. Por eso la mesa dice «reparte $1.174.100 de más». O se está
   aceptando dos veces lo mismo, o el «Por conciliar» o lo aceptado están mal
-  escritos. Lo revisa Yesid: no se tocó.
+  escritos. Yesid aclaró: «era de una prueba que estaba haciendo». No hay
+  nada que corregir.
 
 Registro: `docs/DECISIONES_DEL_AUDITOR.md`, MC-01 y MC-14 corregidas, la frase
-vieja va en «Ya no se hace» y se completó P-72.
+vieja va en «Ya no se hace», y MC-17 nueva (sale de ahí la pregunta P-72).
 
 #### PENDIENTE
 
-- Si se cerró hoy alguna mesa con «EPS ACEPTA» o «ASEGURADORA ACEPTA»: decir
-  cuál, para volverla a abrir y cerrar, o poner el botón «Reabrir» en la
-  pantalla de la mesa.
-- Revisar el renglón 608 del pantallazo (reparte $1.174.100 de más).
+- Nada de este frente. Las dos preguntas que quedaron se cerraron el mismo
+  19-10: las mesas cerradas se dejan como están (MC-17), y el renglón 608 era
+  una prueba.
 
 #### LO QUE SIGUE
 
-- Que Yesid actualice el motor con
+- El PR #980 ya se fusionó. Que Yesid actualice el motor con
   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal,
   sin «Ejecutar como administrador», sin bots corriendo) y vuelva a abrir la
   mesa.
 
 #### CHANGELOG
 
+- Después del PR #980: `docs/DECISIONES_DEL_AUDITOR.md` gana MC-17 y pierde
+  P-72. El comentario de `texto_del_acta` en `app/services/mesa_conciliacion.py`
+  ya no dice «mientras tanto»: cita MC-17. El código no cambia.
 - `app/services/mesa_conciliacion.py` (`texto_de_la_conciliacion`): el
   sujeto de la frase de aceptar ahora es fijo («ESE HUS»). `quien` solo se
   usa en las frases de levantar. `_PATRON_ACEPTA` sigue reconociendo «ESE

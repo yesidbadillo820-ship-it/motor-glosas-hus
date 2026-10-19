@@ -486,8 +486,9 @@ def texto_del_acta(linea: Any, quien: str = ENTIDAD_EPS, cerrada: bool = False) 
     """
     refacturar = getattr(linea, "valor_refacturar", 0.0) or 0.0
     # Una mesa cerrada es un acta que ya se firmó: sale con la frase guardada
-    # al cerrarla, no con la regla de hoy (P-72, lo decide Yesid; mientras
-    # tanto, así). Al cerrar, `cerrar` guarda la frase que se veía.
+    # al cerrarla, no con la regla de hoy. Yesid, 19-10-2026, de las cerradas
+    # con «ASEGURADORA ACEPTA»: «dejarlas asi ya las proximas que salgan
+    # bien» (MC-17). Al cerrar, `cerrar` guarda la frase que se veía.
     if cerrada and (linea.texto_conciliacion or "").strip():
         return linea.texto_conciliacion[:2000]
     # Solo «Refacturar» también lleva frase (MC-13), sin ser una decisión.
