@@ -1919,7 +1919,11 @@ preguntarle a los PDF (MP-09).
       mantiene la glosa, insiste, reitera), la pregunta de la etapa la trae
       marcada; el gestor confirma;
     - con el concepto marcado «Aceptar», el valor no se pregunta;
-    - con una glosa abierta de Mis glosas solo se pregunta el valor (MP-08).
+    - con una glosa abierta de Mis glosas solo se pregunta el valor (MP-08);
+    - *(después de la revisión en contra del 19-10)* corregir letras del texto
+      no vuelve a preguntar la etapa ni el valor; si el valor pasa lo
+      objetado que se conoce, la pregunta lo avisa y pide confirmar; borrar la
+      cifra y dar «Continuar» es $0.
   - → *Sin preguntar:* así.
 
 - **MP-04 · Los PDF que sube el gestor se suman a los soportes del servidor.**
@@ -1968,7 +1972,10 @@ preguntarle a los PDF (MP-09).
     - «Pensar a fondo» vale para un análisis (también para re-analizar una
       glosa de Mis glosas) y vuelve solo a «Automático» cuando el análisis
       salió;
-    - «Analizar todos» no lo usa;
+    - «Analizar todos» y las preguntas a los PDF no lo usan: si estaba
+      escogido, vuelve a «Automático» y se avisa;
+    - el modelo que escoge el administrador vale hasta que lo cambie, y el
+      botón lo dice;
     - no escala el caso a Claude. Si Groq falla, el respaldo es el mismo de
       «Automático»: con clave de Anthropic, Claude entra de respaldo en los
       dos (P-85). Antes aquí decía «nunca manda el caso a Claude», y el código

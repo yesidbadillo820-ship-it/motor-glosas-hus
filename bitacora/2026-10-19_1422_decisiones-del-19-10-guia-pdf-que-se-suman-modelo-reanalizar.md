@@ -174,6 +174,25 @@ plata, y quedó así:
   texto del administrador vuelve a decir que Claude entra de respaldo si Groq
   no responde (eso cuesta).
 - **La etapa:** «LA EPS RATIFICÓ LA GLOSA» salía como respuesta inicial.
+- **La pantalla manda lo que dicen las pastillas:**
+  - con «Aceptar 100 %» o «Aceptar parcial» ya no viaja la cifra escondida
+    del campo «Valor aceptado»;
+  - pegar otro concepto en una glosa abierta arrastraba el valor aceptado de
+    esa glosa;
+  - después de un error al re-analizar, la flecha ya no rehacía la glosa;
+    ahora la glosa sigue abierta, y si el motor se niega (422) no se ofrece
+    «Volver a intentar» con otra cosa: se corrige y se vuelve a tocar la
+    flecha;
+  - los demás botones de re-analizar mandaban siempre «defender»;
+  - el panel viejo «Defender» sobre una glosa aceptada pregunta «¿Defender
+    todo ($ 0) o mantener los $ X aceptados?»;
+  - una glosa ya guardada cargada desde la lista arrancaba en $0 y «Analizar
+    todos» le borraba lo aceptado;
+  - con la glosa abierta, un PDF subido con «+» no se lee al re-analizar, y
+    ahora la flecha lo dice antes de seguir;
+  - el modelo de la IA ya no se le muestra al gestor al abrir una glosa;
+  - el menú «Automático» se usa con el teclado, y en el celular el botón dice
+    «A fondo».
 - **Los PDF que se suman (MP-04):**
   - el mapa de folios y la lista de soportes se cobraban del cupo de lo
     subido, y la orden médica del gestor podía no llegar a la IA. Con el
@@ -187,7 +206,14 @@ plata, y quedó así:
   - la lista de soportes que recibe la IA («son estos N, ni uno más») dejaba
     por fuera lo que subió el gestor.
 
-**Comprobado en el navegador** con el motor de prueba:
+**Comprobado en el navegador** (Chromium) con el motor de prueba. Después de
+la revisión, los agentes repitieron en Chromium cada escenario: el 422 y el
+reintento con la misma plata, «Aceptar 100 %» en la glosa abierta (sale
+`{"modo_respuesta":"aceptar_total"}` sin valor), la fila «g» aceptada que
+carga con $804.000, el aviso de lo aceptado mayor que lo objetado, el menú
+con el teclado y el botón a 390 px; y en las preguntas a los PDF, todos los
+escenarios de la revisión, también a 390 px en claro y oscuro. Antes de la
+revisión:
 
 - una glosa que dice «se mantiene la glosa»:
   - la guía preguntó la etapa con «Ratificación · lo dice la glosa» marcada,
@@ -311,6 +337,16 @@ plata, y quedó así:
   - `static/index.html`: `paDebePreguntar`, `paPreguntarALosSoportes`, la
     tarjeta de la respuesta, el modo «Preguntarle a los PDF» del «+», y
     `paDecidirGlosaEscrita` (vaciar la caja ya no es otra glosa).
+- Revisión en contra (pantalla, `static/index.html`): nuevas
+  `paPlataDeLaGlosaAbierta`, `paModoDeLaFila`, `paSaltadosDelTexto`,
+  `paEtapaSugeridaLlego`, `paObjetadoConocido`, `paPdfQueNoSeLee` y
+  `paAvisarPdfDeLaAbierta`; cambian `reanalizarConIA` (manda la plata de las
+  pastillas, `modo_ia` y `modelo_groq`), `_errorEnResultado` (sin reintento en
+  un 422), `analizar` (no suelta la glosa abierta; vuelve a «Automático»
+  después del 202), `aplicarReanalizar(loAceptado)`, `cargarConceptoDeFactura`
+  (filas «g» con su valor), `_correrLote`, `paGuiaRender` (foco),
+  `paEtapaDelTexto` (la misma regla del servidor), `paIAEscoger`,
+  `paIAReflejar` y `paModeloEstado`.
 - Revisión en contra (plata, servidor):
   - `glosas.py`: `_veredicto_de_la_eps`, `freno_de_lo_ya_cerrado` (sube y
     baja), `_objetado_de_la_glosa`; `_frenar_plata_del_reanalisis` niega
@@ -341,7 +377,8 @@ plata, y quedó así:
   - P-80: `tests/test_services/test_consulta_soportes.py`,
     `tests/test_api/test_consulta_soportes_ruta.py` y
     `tests/test_frontend/test_preguntas_a_los_pdf.py`;
-  - revisión en contra: `tests/test_api/test_analizar_no_pisa_lo_cerrado.py`
+  - revisión en contra: `tests/test_frontend/test_revision_pantalla_1910.py`
+    (nueva, 76 pruebas de la pantalla), `tests/test_api/test_analizar_no_pisa_lo_cerrado.py`
     (nueva, corre el motor de verdad con la IA fija) y más casos en
     `test_reanalizar_respeta_el_aceptar.py`,
     `test_pensar_a_fondo_y_el_modelo.py` y `test_preview_dice_la_etapa.py`.
