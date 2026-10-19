@@ -130,6 +130,17 @@ tope de 2.000 caracteres. Contra el SIMED real todavía no se han corrido.
   - HUS560489: cómo se contesta la objeción única del SIMED.
   - HUS561225 y HUS561333: el texto de la objeción sin respuesta en el DGH.
 
+**Las notas no están en el share (10:09 a 10:13).**
+- `verificar_cuv_notas.py` no encontró nota de la 560489, la 561225 ni la
+  561333. Buscó en septiembre (1.158 carpetas) y en octubre (523).
+- Para descartar una falla del buscador, se buscaron en la misma corrida
+  las notas del 14-10, y salieron las dos: NCDGH336132 y NCDGH336292, con
+  CUV OK. El buscador funciona.
+- En octubre, las carpetas más nuevas (NCDGH336639 a NCDGH336643) se
+  crearon esa misma mañana, entre las 7:43 y las 10:13. Se le pasó a Yesid
+  un comando para ver a qué factura y por qué valor es cada una: el buscador
+  solo reconoce una nota cuando ya tiene su RIPS.
+
 #### PENDIENTE
 
 - **El código y el texto de la SO0401 de la HUS561225 y de la TA0101 de la
