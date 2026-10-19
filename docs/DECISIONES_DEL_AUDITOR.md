@@ -1814,6 +1814,20 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - **Lo propuso Claude** (falta que lo confirme): buscar desde 2025 hasta el
     año en curso con las dos formas, para que 2027 entre solo.
 
+- **MC-17 · Una mesa cerrada se queda con la frase con que se cerró.** Se le
+  dijo que las mesas cerradas el 19-10 con «ASEGURADORA ACEPTA» o «EPS
+  ACEPTA» se quedan con esa frase, y se le preguntó si había cerrado alguna o
+  si se ponía el botón «Reabrir» en la pantalla de la mesa. Contestó:
+  «dejarlas asi ya las proximas que salgan bien». → *Sin preguntar:* las
+  mesas ya cerradas no se tocan y no se pone botón «Reabrir»; las que se
+  cierren de aquí en adelante salen con «ESE HUS ACEPTA» (MC-14). Así quedó
+  resuelta la pregunta P-72. *(19-10-2026 · chat de ese día;
+  `app/services/mesa_conciliacion.py`, `texto_del_acta` y `cerrar`)*
+  - **Lo propuso Claude** (falta que lo confirme): que una mesa cerrada
+    tampoco cambie si la regla de la frase cambia otra vez, y que en una mesa
+    cerrada no se pueda cambiar el tipo de entidad (EPS o aseguradora). Así lo
+    hace hoy el motor.
+
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 
 - **MP-01 · «Analizar glosa» es una sola caja, como la pantalla de inicio de un
@@ -2719,17 +2733,6 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   modelo. La mesa avisa al cerrar cuántos quedan sin decidir, y la hoja
   REVISION los cuenta aparte. *(06-10-2026 ·
   `bitacora/2026-10-06_1318_datos-del-acta-…:30-40` · decide Yesid)*
-- **P-72 · El acta ya cerrada: ¿la frase con que se firmó o la de hoy?** La
-  frase cambió el 19-10-2026 (MC-14: «EPS/ASEGURADORA ACEPTA» en vez de «ESE
-  HUS ACEPTA», y el mismo día volvió a «ESE HUS ACEPTA»). Una mesa cerrada
-  antes, al volver a descargarla, saldría distinta al acta firmada. Una mesa
-  que se cerró el 19-10 con «EPS ACEPTA» o «ASEGURADORA ACEPTA» sigue
-  saliendo así hasta que se vuelva a abrir y a cerrar: el servidor tiene
-  cómo (`/conciliaciones/mesa/{id}/reabrir`, con su prueba), pero la
-  pantalla de la mesa no tiene botón de reabrir (lo vio Claude el 19-10). *Mientras tanto:* una mesa cerrada sale con la
-  frase guardada al cerrarla, y en una mesa cerrada no se cambia el tipo de
-  entidad (lo propuso Claude). *(19-10-2026 · revisión en contra · decide
-  Yesid)*
 - **P-73 · Qué cuenta como aseguradora en la casilla (MC-15).** La sugerencia
   solo mira SEGUROS o ASEGURADORA en la razón social. Quedan como EPS: las
   ARL escritas sin esa palabra (ARL SURA, ARL COLMENA, ARL POSITIVA,
