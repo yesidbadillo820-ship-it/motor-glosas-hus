@@ -315,11 +315,14 @@ class TestCodigosAprobados:
 
 
 class TestLosPedazosDeUnaCirugia:
-    """P-80, cargue del 19-10-2026: DGH rechazó el 831207A en los tres pedazos
-    de la capsulorrafia («la cuenta por cobrar no tiene asociado el
-    servicio»). La cuenta de AXA tiene cada pedazo por su código SOAT."""
+    """P-80. Primer cargue del 19-10-2026: DGH rechazó el 831207A en los tres
+    pedazos de la capsulorrafia («la cuenta por cobrar no tiene asociado el
+    servicio»): la cuenta de AXA tiene los procedimientos por el SOAT. Segundo
+    cargue: aceptó el 14330 y rechazó el 39118 y el 39105, que son honorarios
+    por grupo quirúrgico («Grupo 07»): en la cuenta, la cirugía es UN servicio,
+    el del código del procedimiento."""
 
-    def test_cada_pedazo_va_con_su_soat_y_el_reporte_dice_que_cirugia_es(self, tmp_path):
+    def test_los_pedazos_van_con_el_codigo_del_procedimiento(self, tmp_path):
         filas = [
             _glosa(39118, _CAPSULORRAFIA, 54100, 54100, "Incluido en procedimiento principal"),
             _glosa(39105, _CAPSULORRAFIA, 121000, 121000, "Incluido en procedimiento principal"),
@@ -329,26 +332,69 @@ class TestLosPedazosDeUnaCirugia:
             (F, "831207A", "CAPSULORRAFIA DE CADERA", 1, 380400, "831207"),
             (F, "042313", "NEUROLISIS DE NERVIO EN ANTEBRAZO", 1, 441700, "042313"),
         ]
-        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas)
+        filas_obj, trazas, _, servicios = _armar(tmp_path, filas, lineas)
+        # Cada renglón de AXA se conserva, con su valor: sólo cambia el código.
         assert [(f["SLNSERPRO"], f["CROVALOBJ"]) for f in filas_obj] == [
-            ("39118", 54100),
-            ("39105", 121000),
+            ("14330", 54100),
+            ("14330", 121000),
             ("14330", 205300),
         ]
         assert {t["confianza"] for t in trazas} == {"ALTA"}
         assert all(f["CRNCONOBJ"] == "FA5802" for f in filas_obj)
         assert all("831207A" in t["motivos"] and "P-80" in t["motivos"] for t in trazas)
+        # Los dos pedazos que se movieron van a REVISAR, por el tope.
+        movidos = [t for t in trazas if "grupo quirúrgico" in t["motivos"]]
+        assert len(movidos) == 2 and all("14330" in t["aviso"] for t in movidos)
+        # El tope del 14330 es toda la cirugía: lo que AXA cobró por los tres.
+        (linea,) = [x for x in servicios[F] if x.codigo == "14330"]
+        assert linea.valor == 380400
 
-    def test_sin_cruce_en_el_dgh_el_procedimiento_igual_va_con_su_soat(self, tmp_path):
+    def test_las_tarifas_por_grupo_son_las_del_manual(self):
+        assert all(bot.es_tarifa_por_grupo(c) for c in
+                   ("39118", "39105", "39106", "39119", "39304", "39215", "39124", "39111"))  # fmt: skip
+        assert not any(bot.es_tarifa_por_grupo(c) for c in
+                       ("14330", "13881", "5160", "21722", "19509", "39140", "39145"))  # fmt: skip
+
+    def test_sin_el_procedimiento_va_con_el_que_da_la_homologacion(self, tmp_path):
+        """AXA nombra sólo los honorarios de la reconstrucción vascular: suman
+        el 383802A del DGH, que en la homologación oficial es el SOAT 5160."""
+        filas = [
+            _glosa(39304, _VASCULAR, 717800, 717800, "Pertinencia – reconstrucción vascular"),
+            _glosa(39215, _VASCULAR, 1513500, 1513500, "Pertinencia – reconstrucción vascular"),
+        ]
+        lineas = [
+            (F, "383802A", "ANASTOMOSIS ARTERIAL PRIMARIA INFRAPATELAR", 1, 2231300, "383802")
+        ]
+        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas)
+        assert [f["SLNSERPRO"] for f in filas_obj] == ["5160", "5160"]
+        assert {t["confianza"] for t in trazas} == {"MEDIA"}
+        assert all("homologación" in t["motivos"] for t in trazas)
+
+    def test_sin_el_procedimiento_ni_la_homologacion_no_se_inventa(self, tmp_path):
         texto = "SE OBJETA EL COBRO POR FALTA DE SOPORTE"
         filas = [
             _glosa(39118, texto, 100, 100, "Pertinencia – cirugía"),
             _glosa(39105, texto, 200, 200, "Pertinencia – cirugía"),
         ]
         lineas = [(F, "FMQ0158", "EQUIPO DE BOMBA DE INFUSION", 1, 42800)]
-        filas_obj, trazas, _, _ = _armar(tmp_path, filas, lineas)
-        assert [f["SLNSERPRO"] for f in filas_obj] == ["39118", "39105"]
-        assert {t["confianza"] for t in trazas} == {"ALTA"}
+        filas_obj, trazas, avisos, _ = _armar(tmp_path, filas, lineas)
+        assert filas_obj == []
+        assert all("no se sabe con qué código" in t["aviso"] for t in trazas)
+        assert any("NO CUADRA por $300" in a for a in avisos)
+
+    def test_un_soat_que_dgh_ya_rechazo_no_se_repite(self, tmp_path):
+        """Con el archivo de errores, un código SOAT rechazado en esta cuenta va
+        con el procedimiento de su cirugía, como una tarifa por grupo."""
+        filas = [
+            _glosa(39140, _ART_75, 87400, 87400, "Incluido en honorarios (Art. 75)"),
+            _glosa(21722, "TAC 3D NO APORTA", 2217000, 2217000, "Pertinencia – TAC 3D"),
+        ]
+        filas_obj, trazas, _, _ = _armar(
+            tmp_path, filas, [(F, "FMQ1", "GASA", 1, 1000)], rechazados={F: {"39140"}}
+        )
+        assert [f["SLNSERPRO"] for f in filas_obj] == ["21722"]
+        (t,) = [t for t in trazas if t["confianza"] == "SIN CRUCE"]
+        assert "ya rechazó" in t["aviso"]
 
     def test_el_soat_no_pasa_lo_que_axa_dice_que_se_cobro(self, tmp_path):
         """Dos renglones con el mismo código SOAT comparten su cupo: lo cobrado

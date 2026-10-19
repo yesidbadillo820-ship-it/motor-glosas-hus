@@ -29,8 +29,12 @@ LO QUE AXA NO MANDA, Y CÓMO SE RESUELVE:
    la cuenta por cobrar de AXA tiene los PROCEDIMIENTOS por el código SOAT,
    como la del ADRES, y DGH rechazó todos los que llevaban el código del DGH
    (831207A, 879910…). Un procedimiento va con el código SOAT que nombra AXA
-   (39118, 39105, 14330…), con lo que AXA dice que se cobró como tope; el
-   reporte de cruce dice cuál es en el DGH. Los medicamentos, materiales y OPF
+   (14330, 21722, 39140…), con lo que AXA dice que se cobró como tope; el
+   reporte de cruce dice cuál es en el DGH. Los honorarios y la sala por
+   grupo quirúrgico («Grupo 07»: 39118, 39105…) no son servicios aparte en la
+   cuenta (los rechazó el segundo cargue): van con el código del procedimiento
+   de su cirugía, el renglón de AXA con el mismo texto (14330), y el tope es
+   toda la cirugía (`codigos_en_la_cuenta`). Los medicamentos, materiales y OPF
    van con el código del DGH, que sí pasó, menos los que DGH dijo que no
    están en la cuenta o que no se pueden escoger (`--errores`, con el archivo
    de errores del cargue anterior). Para ésos, el renglón se ubica así, de más
@@ -483,6 +487,92 @@ def va_con_codigo_soat(o: dict) -> bool:
     if not soat or soat in CODIGOS_GRUPO:
         return False
     return soat in nombre_soat() or soat in soat_a_cups()
+
+
+def es_tarifa_por_grupo(soat: object) -> bool:
+    """¿El código SOAT es una tarifa por grupo quirúrgico (los honorarios del
+    cirujano, del anestesiólogo o del ayudante, los derechos de sala)?
+
+    El manual los llama «Grupo 07», «Grupo 13», «GRUPOS 10-11-12-13». El
+    segundo cargue de AXA (19-10-2026, `errores_axaa.xlsx`) rechazó los 8 que
+    se escribieron así (39118, 39105, 39106, 39119, 39304, 39215, 39124,
+    39111) con «la cuenta por cobrar no tiene asociado el servicio», y aceptó
+    el código del procedimiento de esas mismas cirugías (14330, 13881, 5160):
+    en la cuenta, cada cirugía es UN servicio, y estas tarifas son partes de él.
+    """
+    return norm_header(nombre_soat().get(str(soat or "").strip(), "")).startswith("GRUPO")
+
+
+@functools.lru_cache(maxsize=None)
+def _cups_a_soat() -> dict[str, frozenset[str]]:
+    """{CUPS: códigos SOAT}, la homologación oficial al derecho."""
+    salida: dict[str, set[str]] = defaultdict(set)
+    for soat, cups in soat_a_cups().items():
+        for c in cups:
+            salida[c].add(soat)
+    return {k: frozenset(v) for k, v in salida.items()}
+
+
+def codigos_en_la_cuenta(
+    suyas: list[dict], lineas_dgh: list[LineaDgh], fuera: set[str] | None = None
+) -> dict[int, tuple[str, str, bool]]:
+    """{id(renglón): (código SOAT que tiene la cuenta, por qué, ¿seguro?)} de
+    los procedimientos de UNA factura (P-80).
+
+    Un procedimiento va con su propio código SOAT. Si ése es una tarifa por
+    grupo quirúrgico (`es_tarifa_por_grupo`) o DGH ya lo rechazó en esta cuenta
+    (`fuera`), va con el código del procedimiento de SU cirugía: el renglón de
+    AXA con el mismo texto cuyo código sí sirve (los pedazos de la
+    capsulorrafia, 39118 y 39105, van con el 14330). Si AXA no lo nombra, con
+    el que la homologación oficial le da al servicio del DGH que suman los
+    pedazos, como no seguro. Si tampoco, «»: no se sabe qué código tiene la
+    cuenta y el renglón no va en el archivo.
+    """
+    fuera = fuera or set()
+    propios = [o for o in suyas if va_con_codigo_soat(o) and not grupo_del_renglon(o)]
+
+    def sirve(soat: str) -> bool:
+        return soat not in fuera and not es_tarifa_por_grupo(soat)
+
+    por_texto: dict[str, set[str]] = defaultdict(set)
+    for o in propios:
+        if sirve(o["soat"]):
+            por_texto[norm_desc(o["observacion"])].add(o["soat"])
+    pedazos = _pedazos_de_cirugia(propios, servicios_de_la_factura(lineas_dgh), set())
+    salida: dict[int, tuple[str, str, bool]] = {}
+    for o in propios:
+        if sirve(o["soat"]):
+            salida[id(o)] = (o["soat"], "", True)
+            continue
+        porque = (
+            "una tarifa por grupo quirúrgico (honorarios o sala)"
+            if es_tarifa_por_grupo(o["soat"])
+            else "un código que DGH ya rechazó en esta cuenta"
+        )
+        mismos = por_texto.get(norm_desc(o["observacion"]), set())
+        if len(mismos) == 1:
+            destino = next(iter(mismos))
+            salida[id(o)] = (
+                destino,
+                MOTIVO_EN_LA_CIRUGIA.format(soat=o["soat"], porque=porque, destino=destino),
+                True,
+            )
+            continue
+        if id(o) in pedazos:
+            s = pedazos[id(o)][0]
+            hom = {x for c in s.cups() for x in _cups_a_soat().get(c, ()) if sirve(x)}
+            if len(hom) == 1:
+                destino = hom.pop()
+                salida[id(o)] = (
+                    destino,
+                    MOTIVO_POR_HOMOLOGACION.format(
+                        soat=o["soat"], porque=porque, dgh=s.codigo, destino=destino
+                    ),
+                    False,
+                )
+                continue
+        salida[id(o)] = ("", porque, False)
+    return salida
 
 
 # Lo que DGH contesta cuando el código no está en la cuenta por cobrar, o está
@@ -1243,6 +1333,14 @@ MOTIVO_PEDAZOS = (
 MOTIVO_HOMOLOGACION = "el SOAT {soat} de AXA es este CUPS (homologación oficial)"
 MOTIVO_VALOR = " y el valor cobrado cuadra"
 MOTIVO_ITEM = "el ítem que nombra AXA es este servicio"
+MOTIVO_EN_LA_CIRUGIA = (
+    "el SOAT {soat} es {porque}: en la cuenta de AXA va dentro de la cirugía, que AXA "
+    "nombra con el SOAT {destino} (P-80, segundo cargue del 19-10-2026)"
+)
+MOTIVO_POR_HOMOLOGACION = (
+    "el SOAT {soat} es {porque} y AXA no nombra el procedimiento: los pedazos suman el "
+    "{dgh} del DGH, que en la homologación oficial es el SOAT {destino}"
+)
 MOTIVO_SOAT = (
     "el SOAT {soat} que nombra AXA: la cuenta por cobrar de AXA tiene los procedimientos "
     "por el tarifario SOAT (P-80, cargue del 19-10-2026)"
@@ -1294,6 +1392,16 @@ AVISO_SIN_DETALLE = (
     "ítems: el archivo no trae la hoja DETALLE ni se pudieron leer del texto"
 )
 AVISO_GLOSA_CERO = "NO VA EN EL ARCHIVO DE OBJECIONES: la glosa de este renglón es $0"
+AVISO_EN_LA_CIRUGIA = (
+    "va con el código del procedimiento ({destino}), junto con los demás pedazos de la "
+    "cirugía: si DGH contesta «El VALOR OBJECION no puede ser mayor…», el valor de ese "
+    "servicio en la cuenta no es el de toda la cirugía"
+)
+AVISO_SIN_SERVICIO_EN_LA_CUENTA = (
+    "NO VA EN EL ARCHIVO DE OBJECIONES: el SOAT {soat} es {porque}, y no se sabe con qué "
+    "código tiene la cuenta esa cirugía (AXA no nombra el procedimiento). Decir cuál es y "
+    "se carga"
+)
 AVISO_GLOSA_NEGATIVA = (
     "NO VA EN EL ARCHIVO DE OBJECIONES: la glosa de este renglón es negativa y DGH no "
     "recibe una objeción en negativo. Aclarar con AXA"
@@ -1506,7 +1614,7 @@ def _equivalente_en_el_dgh(o: dict, solos: dict, pedazos: dict) -> str:
 
 
 def _planear_renglon(
-    o, lineas, servicios, solos, pedazos, soat_axa=None
+    o, lineas, servicios, solos, pedazos, soat_axa=None, destino=None
 ) -> tuple[list[dict], list[dict]]:
     codigo, _ = codigo_de_glosa(o)
     aviso_codigo = "" if codigo else AVISO_SIN_CODIGO
@@ -1516,16 +1624,24 @@ def _planear_renglon(
     if o["valor"] <= 0:
         aviso = AVISO_GLOSA_CERO if not o["valor"] else AVISO_GLOSA_NEGATIVA
         return [], [_nota(o, codigo, o["valor"], nombre, None, "", _juntar(aviso, lectura), texto)]
-    if soat_axa is not None:
-        # P-80: el procedimiento va con el código SOAT que nombra AXA, que es
-        # como lo tiene la cuenta por cobrar. El tope es lo que AXA dice que se
-        # cobró por ese código.
+    if destino is not None:
+        # P-80: el procedimiento va con el código SOAT con que lo tiene la
+        # cuenta por cobrar (`codigos_en_la_cuenta`). El tope es lo que AXA
+        # dice que se cobró por los renglones que van a ese código.
+        codigo_cuenta, porque, seguro = destino
+        if not codigo_cuenta or soat_axa is None:
+            aviso = AVISO_SIN_SERVICIO_EN_LA_CUENTA.format(soat=o["soat"], porque=porque)
+            return [], [
+                _nota(o, codigo, o["valor"], nombre, None, "", _juntar(aviso, lectura), texto)
+            ]
         motivo = _juntar(
-            MOTIVO_SOAT.format(soat=o["soat"]), _equivalente_en_el_dgh(o, solos, pedazos)
+            porque or MOTIVO_SOAT.format(soat=o["soat"]),
+            _equivalente_en_el_dgh(o, solos, pedazos),
         )
+        aviso = AVISO_EN_LA_CIRUGIA.format(destino=codigo_cuenta) if porque else ""
         pedido = _pedido(
-            o, o["valor"], [soat_axa], codigo, "ALTA", motivo, _juntar(aviso_codigo, lectura),
-            nombre, texto,
+            o, o["valor"], [soat_axa], codigo, "ALTA" if seguro else "MEDIA", motivo,
+            _juntar(aviso, aviso_codigo, lectura), nombre, texto,
         )  # fmt: skip
         pedido["soat_axa"] = True
         return [pedido], []
@@ -1824,13 +1940,11 @@ def _rastro(
     )
 
 
-def _servicio_soat(o: dict) -> Servicio:
-    """El código SOAT de un renglón de AXA, como servicio de la cuenta por cobrar.
-
-    Vale lo que AXA dice que se cobró por él (o la glosa, si no lo dice).
-    """
-    s = Servicio(o["soat"])
-    s.lineas.append(LineaDgh(o["soat"], _nombre_del_soat(o["soat"]), "", "", "", "", "", 1, 0))
+def _servicio_soat(soat: str) -> Servicio:
+    """Un código SOAT de la cuenta por cobrar de AXA, como servicio. Vale lo que
+    AXA dice que se cobró por los renglones que van a él (se suma afuera)."""
+    s = Servicio(soat)
+    s.lineas.append(LineaDgh(soat, _nombre_del_soat(soat), "", "", "", "", "", 1, 0))
     return s
 
 
@@ -1875,10 +1989,14 @@ def construir_filas(
         servicios = {c: s for c, s in del_dgh.items() if c not in fuera}
         lineas = [x for x in todas if x.codigo in servicios]
         servicios_por_factura[cxc] = servicios
+        destinos = codigos_en_la_cuenta(suyas, todas, fuera)
         soat_axa: dict[str, Servicio] = {}
         for o in suyas:
-            if va_con_codigo_soat(o) and not grupo_del_renglon(o):
-                s = soat_axa.get(o["soat"]) or soat_axa.setdefault(o["soat"], _servicio_soat(o))
+            codigo_cuenta = destinos.get(id(o), ("",))[0]
+            if codigo_cuenta:
+                s = soat_axa.get(codigo_cuenta) or soat_axa.setdefault(
+                    codigo_cuenta, _servicio_soat(codigo_cuenta)
+                )
                 s.valor += max(0, o["cobrado"] or o["valor"])
         if not todas:
             for o in suyas:
@@ -1908,7 +2026,7 @@ def construir_filas(
         for o in suyas:
             if grupo_del_renglon(o) and (o["items"] or not o["descripcion"]):
                 continue
-            if o["soat"] in soat_axa:
+            if id(o) in destinos:
                 # Sólo para el reporte: qué servicio del DGH es.
                 solos[id(o)] = _resolver_solo(o, todas, del_dgh)
             else:
@@ -1918,9 +2036,11 @@ def construir_filas(
         pedazos = _pedazos_de_cirugia(suyas, del_dgh, firmes)
         for o in suyas:
             if id(o) in solos:
+                destino = destinos.get(id(o))
                 pedidos, notas = _planear_renglon(
-                    o, lineas, servicios, solos, pedazos, soat_axa.get(o["soat"])
-                )
+                    o, lineas, servicios, solos, pedazos,
+                    soat_axa.get(destino[0]) if destino else None, destino,
+                )  # fmt: skip
             else:
                 pedidos, notas = _planear_grupo(o, servicios)
             planes.append((o, pedidos, notas))
@@ -2241,28 +2361,41 @@ def avisos_del_lote(
             "aprobó Yesid el 19-10-2026 (ver la hoja CRUCE)."
         )
         avisos.append(
-            "SLNSERPRO: los procedimientos van con el código SOAT que nombra AXA, y los "
-            "medicamentos, materiales y OPF con el del DGH. Así lo pidió el cargue del "
-            "19-10-2026, que rechazó el código del DGH en todos los procedimientos (P-80)."
+            "SLNSERPRO: los procedimientos van con el código SOAT que nombra AXA (los "
+            "honorarios y la sala por grupo quirúrgico, con el código del procedimiento de su "
+            "cirugía), y los medicamentos, materiales y OPF con el del DGH. Así lo pidieron "
+            "los dos cargues del 19-10-2026 (P-80)."
         )
     return avisos
 
 
 def lineas_para_verificar(
-    objeciones: list[dict], servicios_dgh: dict[str, list[LineaDgh]]
+    objeciones: list[dict],
+    servicios_dgh: dict[str, list[LineaDgh]],
+    rechazados: dict[str, set[str]] | None = None,
 ) -> dict[str, list[LineaDgh]]:
-    """El export del DGH más los códigos SOAT que nombra AXA, por factura.
+    """El export del DGH más los códigos SOAT de la cuenta de AXA, por factura.
 
     Para revisar el archivo terminado (`verificar_reglas`, `avisos_de_valor`):
     un código SOAT de un procedimiento no está en el export, pero tampoco es
-    inventado — es el que AXA nombra para esa factura. Vale lo que AXA dice que
-    se cobró por él. No cambia `servicios_dgh`: devuelve listas nuevas.
+    inventado — es el que AXA nombra para esa factura (`codigos_en_la_cuenta`,
+    lo mismo que usa `construir_filas`). Vale lo que AXA dice que se cobró por
+    los renglones que van a él. No cambia `servicios_dgh`: devuelve listas
+    nuevas.
     """
     salida = {cxc: list(lineas) for cxc, lineas in servicios_dgh.items()}
     cobrado: dict[tuple[str, str], int] = defaultdict(int)
+    por_factura: dict[str, list[dict]] = defaultdict(list)
     for o in objeciones:
-        if va_con_codigo_soat(o) and not grupo_del_renglon(o):
-            cobrado[(o["cxc"], o["soat"])] += max(0, o["cobrado"] or o["valor"])
+        por_factura[o["cxc"]].append(o)
+    for cxc, suyas in por_factura.items():
+        destinos = codigos_en_la_cuenta(
+            suyas, servicios_dgh.get(cxc, []), (rechazados or {}).get(cxc, set())
+        )
+        for o in suyas:
+            codigo_cuenta = destinos.get(id(o), ("",))[0]
+            if codigo_cuenta:
+                cobrado[(cxc, codigo_cuenta)] += max(0, o["cobrado"] or o["valor"])
     for (cxc, soat), valor in cobrado.items():
         salida.setdefault(cxc, []).append(
             LineaDgh(soat, _nombre_del_soat(soat), "", "", "", "", "", 1, valor)
@@ -2448,7 +2581,7 @@ def main(argv: list[str] | None = None) -> int:
         }
         for f in filas
     ]
-    fuentes = lineas_para_verificar(objeciones, servicios_dgh)
+    fuentes = lineas_para_verificar(objeciones, servicios_dgh, rechazados)
     verificar_reglas(revision, fuentes, avisar=logger.info)
     for aviso in avisos_de_valor(revision, fuentes):
         logger.warning("  ⚠ %s", aviso)

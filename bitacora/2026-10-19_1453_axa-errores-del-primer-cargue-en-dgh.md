@@ -35,11 +35,45 @@ servía): `OBJECIONES_AXA_19102026.xlsx` corregido y completo (DGH-01), y su
   ser mayor…», es ese renglón.
 - **Las fechas son las del 08-10** que Yesid había puesto.
 
+**El segundo cargue (la noche del mismo día).** Yesid subió el archivo
+corregido y DGH devolvió 8 errores (`errores_axaa.xlsx`). Pasaron 125 de los
+133 renglones, incluidos todos los procedimientos con su código SOAT.
+
+Los 8 rechazados son los **honorarios por grupo quirúrgico**: 39118, 39105,
+39106, 39119, 39304, 39215, 39124 y 39111. En el manual SOAT se llaman
+«Grupo 07», «Grupo 13» y así. En la cuenta de AXA, cada cirugía es un solo
+servicio, el del código del procedimiento, y esos honorarios son partes de él.
+DGH sí aceptó el código del procedimiento de esas mismas cirugías:
+
+| Cirugía | Código del procedimiento | Honorarios que van con él |
+|---|---|---|
+| Capsulorrafia | 14330 | 39118, 39105 |
+| Neurolisis | 13881 | 39106, 39119 |
+| Reconstrucción vascular | 5160 | 39304, 39215, 39124, 39111 |
+
+Se entregó otra vez el archivo completo. Sólo cambian 8 celdas: el código de
+esos 8 renglones, que ahora es el del procedimiento de su cirugía. Cada renglón
+de AXA se conserva con su valor. Lo que queda en cada código suma lo que vale
+esa cirugía en el DGH:
+
+- 14330: $380.400;
+- 13881: $441.700;
+- 5160: $4.074.200.
+
+Sigue en 133 renglones y $23.595.888. Si el tercer cargue contesta «El VALOR
+OBJECION no puede ser mayor…» en uno de esos tres códigos, la cuenta no tiene
+la cirugía entera ahí.
+
 **Cómo quedó el bot** (`tools/organizar_objeciones_axa.py`). Ya no se corrige a
 mano, como pide DGH-14.
 
 - El procedimiento va con su código SOAT. El tope es lo que AXA dice que se
   cobró por ese código, y el reporte dice qué servicio es en el DGH.
+- El honorario o la sala por grupo quirúrgico va con el código del
+  procedimiento de su cirugía. Ése es el renglón de AXA con el mismo texto.
+  Si AXA no nombra el procedimiento, se usa el que da la homologación oficial
+  y el renglón queda en REVISAR. Si tampoco hay, no va en el archivo, y se
+  dice.
 - Tiene la orden `--errores`. Con ella, el bot lee el archivo de errores de DGH
   y no vuelve a usar en esa factura los códigos que DGH no deja. La plata que
   llevaban se completa en otros medicamentos, materiales u OPF con cupo.
@@ -86,8 +120,9 @@ CRUCE tiene 7 avisos más.
 
 #### PENDIENTE
 
-- **Que Yesid suba otra vez el archivo completo** y confirme P-80 (el SOAT en
-  los procedimientos y `--errores`, que propuso Claude).
+- **Que Yesid suba el tercer archivo completo** y confirme P-80: el SOAT en los
+  procedimientos, los honorarios por grupo con el procedimiento de su cirugía
+  y `--errores`. Lo propuso Claude.
 - **La placa FMO00974** quedó con $2.375.204. Es más de lo que DGH aceptó en el
   primer cargue, pero menos que su valor en el export.
 - **Para la respuesta a AXA:** los $3.918.343 que AXA glosa de más de lo que el
@@ -99,8 +134,8 @@ CRUCE tiene 7 avisos más.
 
 #### LO QUE SIGUE
 
-- Si el segundo cargue devuelve errores, se corre el bot con los dos archivos
-  de errores: `--errores errorres_axa.xlsx <el nuevo>`.
+- Si el tercer cargue devuelve errores, se corre el bot con todos los archivos
+  de errores: `--errores errorres_axa.xlsx errores_axaa.xlsx <el nuevo>`.
 
 #### CHANGELOG
 
@@ -111,9 +146,14 @@ CRUCE tiene 7 avisos más.
   - `leer_rechazados()` y la orden `--errores`: los códigos que DGH contestó
     como «no tiene asociado el servicio» o «no se encontraron servicios
     seleccionables» salen de esa factura. `construir_filas(..., rechazados=)`.
-  - `lineas_para_verificar()`: el export más los SOAT que nombra AXA, para que
-    `verificar_reglas` no los vea como inventados. Lo usan el `main()` y la
-    pantalla.
+  - `es_tarifa_por_grupo()` (el nombre del manual empieza por «Grupo») y
+    `codigos_en_la_cuenta()`: el código SOAT con que la cuenta tiene cada
+    procedimiento. Es el suyo, o el del procedimiento de su cirugía. Si no,
+    se busca con la homologación (`_cups_a_soat()`), como no seguro.
+    `AVISO_EN_LA_CIRUGIA` y `AVISO_SIN_SERVICIO_EN_LA_CUENTA`.
+  - `lineas_para_verificar()`: el export más los SOAT de la cuenta, con la
+    misma regla, para que `verificar_reglas` no los vea como inventados. Lo
+    usan el `main()` y la pantalla.
   - Lo completado, con `_codigo_para_completar()`. Un ítem conserva su código;
     lo demás lleva el de su clase (`_GRUPO_DE_LA_CLASE`, `_CLASES_DEL_CODIGO`)
     con la causa dominante (`_causa_dominante()`, `_causa_del_renglon()`).
@@ -145,13 +185,13 @@ CRUCE tiene 7 avisos más.
 - **`app/services/objeciones_dgh_service.py`**: `_filas_axa` agrega los SOAT de
   AXA a lo que revisan las reglas.
 - **`docs/DECISIONES_DEL_AUDITOR.md`**:
-  - P-80, con lo que contestó el cargue;
+  - P-80, con lo que contestaron los dos cargues;
   - OT-06, cada clase con su código y nunca en un procedimiento;
   - DGH-14, el caso de AXA;
   - dos entradas en «Ya no se hace».
 - **Pruebas** en `tests/test_tools/test_organizar_objeciones_axa.py`. Se
   ajustaron las que esperaban el código del DGH en un procedimiento. Las nuevas
-  son de los errores del cargue y de cada falla de la segunda revisión: 166 en
+  son de los errores de los dos cargues y de cada falla de la segunda revisión: 169 en
   total en ese archivo.
 - En `tests/test_services/test_objeciones_dgh_service.py`: el laboratorio de
   punta a punta va con su SOAT y las reglas pasan.

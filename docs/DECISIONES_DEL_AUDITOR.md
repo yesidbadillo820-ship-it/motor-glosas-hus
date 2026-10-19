@@ -1877,6 +1877,9 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 - AXA, 19-10-2026: los procedimientos con el código del DGH (831207A, 879910…).
   El cargue los rechazó todos; desde ese día van con el SOAT que nombra AXA
   (P-80).
+- AXA, 19-10-2026 (segundo archivo): cada honorario por grupo quirúrgico con su
+  propio SOAT (39118, 39105…). El segundo cargue los rechazó; desde ese día van
+  con el código del procedimiento de su cirugía (P-80).
 - «EN CONCILIACION ESE HUS ACEPTA GLOSA…» (MC-01, 13-10): desde el 19-10 vale
   MC-14, con «EPS ACEPTA» o «ASEGURADORA ACEPTA». Las actas de antes se
   siguen leyendo.
@@ -2111,13 +2114,30 @@ aquí y pasa a su frente.
     19924285-25, FMQ…), salvo 35 renglones cuyo código está en el export pero
     DGH dice que no está en la cuenta (11) o que no se puede escoger (24).
 
-  *Mientras tanto (lo propuso Claude, y así salió el archivo corregido del
-  19-10):* en los procedimientos, el código SOAT que nombra AXA (39118, 39105,
-  14330…), con lo que AXA dice que se cobró como tope; en lo demás, el del DGH.
+  El segundo cargue (19-10, `errores_axaa.xlsx`: 8 errores en 133 renglones)
+  aceptó el SOAT en los procedimientos (14330, 13881, 5160, 21722, 19509,
+  21106, 21108, 19261, 39140, 39145) y rechazó, otra vez con «no tiene
+  asociado el servicio», los 8 honorarios por grupo quirúrgico (39118, 39105,
+  39106, 39119, 39304, 39215, 39124, 39111; en el manual, «Grupo 07»,
+  «Grupo 13»…). En la cuenta, cada cirugía es UN servicio, el del código del
+  procedimiento, y esas tarifas son partes de él.
+
+  *Mientras tanto (lo propuso Claude, y así salieron los archivos corregidos
+  del 19-10):*
+  - en los procedimientos, el código SOAT que nombra AXA, con lo que AXA dice
+    que se cobró como tope;
+  - en un honorario o una sala por grupo quirúrgico, el código del
+    procedimiento de su cirugía: el renglón de AXA con el mismo texto (los
+    pedazos de la capsulorrafia van con el 14330, por $380.400 entre los tres,
+    que es lo que vale la cirugía en el DGH);
+  - en lo demás, el del DGH.
+
   Con `--errores` el bot no vuelve a usar los códigos que DGH no deja, y esa
   plata se completa en otros suministros con cupo (OT-06). Falta que Yesid lo
-  confirme, y se comprueba con el segundo cargue. *(19-10-2026 ·
-  `errorres_axa.xlsx` · decide Yesid)*
+  confirme, y se comprueba con el tercer cargue: si DGH contesta «El VALOR
+  OBJECION no puede ser mayor…» en el 14330, el 13881 o el 5160, la cuenta no
+  tiene la cirugía entera en ese código. *(19-10-2026 · `errorres_axa.xlsx` y
+  `errores_axaa.xlsx` · decide Yesid)*
 
 - **P-14 · Largo máximo de CRDOBSERV.** No se sabe cuánto texto acepta DGH en
   esa columna. FAMILIAR dejó 887 caracteres, y el LOTE 02 de COOSALUD del 09-10
