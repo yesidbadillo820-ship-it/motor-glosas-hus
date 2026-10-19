@@ -169,9 +169,9 @@ def test_sin_facturas_a_mano_no_cambia_nada(coo):
 # ─── De punta a punta, con el consolidado ────────────────────────────────────
 
 
-def _paquete(coo, tmp_path: Path) -> tuple[Path, Path]:
+def _paquete(coo, tmp_path: Path, saldo_cero: tuple[str, ...] = ()) -> tuple[Path, Path]:
     """Tres facturas del CRUCE, cada una con un servicio glosado en el portal
-    y en la base DGH."""
+    y en la base DGH. Las de `saldo_cero` traen SALDO_FACT = 0 en la base."""
     carpeta = tmp_path / "CARGUE MASIVO COOSALUD"
     servicios = [
         (F1, "d1", "881302", "ECOGRAFIA DE ABDOMEN TOTAL", 313191, 27106),
@@ -217,7 +217,7 @@ def _paquete(coo, tmp_path: Path) -> tuple[Path, Path]:
         fila[cols.index("SLNSERPRO_CUPS")] = cod
         fila[cols.index("DESCRIPCION INSTITUCIONAL")] = desc
         fila[cols.index("Vr_SERVICIO")] = vtotal
-        fila[cols.index("SALDO_FACT")] = vtotal
+        fila[cols.index("SALDO_FACT")] = 0 if fact in saldo_cero else vtotal
         filas_base.append(fila)
     base = _xlsx(tmp_path / "BASE_DGH.xlsx", cols, filas_base)
     return carpeta, base
@@ -428,3 +428,157 @@ def test_la_carpeta_sin_objeciones_no_se_confunde_con_una_ruta_mala(ver, tmp_pat
     salida = capsys.readouterr().out
     assert "no hay ningún OBJECIONES para subir" in salida
     assert "no encontré" not in salida
+
+
+# ─── Lo que quedó en pie de la revisión en contra del 19-10 ──────────────────
+
+
+def test_la_guia_trae_la_observacion_y_el_porque(coo, tmp_path):
+    carpeta, base = _paquete(coo, tmp_path)
+    errores = _errores(tmp_path, [MENSAJE.format(c=1, n=2, f=F1, s="881302")])
+    salida = tmp_path / "SALIDA"
+    _correr(
+        coo,
+        carpeta,
+        salida,
+        "--servicios",
+        str(base),
+        "--rechazados",
+        str(errores),
+        "--sacar-no-seleccionables",
+    )
+
+    rev = openpyxl.load_workbook(salida / "LOTE 04" / "REVISAR (no van en el cargue) LOTE 04.xlsx")
+    fila = list(rev["A_MANO_EN_DGH"].iter_rows(min_row=2, values_only=True))[0]
+    assert fila[5].startswith("TA2901")
+    assert "no se encontraron servicios seleccionables" in fila[6] and "DGH-14" in fila[6]
+
+
+def test_sin_cargue_dice_cuantas_van_a_mano_y_cuantas_quedan_fuera(coo, tmp_path, caplog):
+    # F1 a mano; F2 y F3 con saldo $0 en DGH, que quedan en NO_INCLUIDOS.
+    carpeta, base = _paquete(coo, tmp_path, saldo_cero=(F2, F3))
+    errores = _errores(tmp_path, [MENSAJE.format(c=1, n=2, f=F1, s="881302")])
+
+    with caplog.at_level(logging.INFO):
+        _correr(
+            coo,
+            carpeta,
+            tmp_path / "SALIDA",
+            "--servicios",
+            str(base),
+            "--rechazados",
+            str(errores),
+            "--sacar-no-seleccionables",
+        )
+
+    listo = caplog.text.split("===== LISTO =====")[1]
+    assert "de sus 3 facturas, 1 van A MANO en DGH y las otras 2 quedaron fuera" in listo
+
+
+def test_dos_archivos_de_errores_a_la_vez(coo, tmp_path):
+    # Como el caso real: ERRORES_LOTE_1 («no tiene asociado») y ERRORES_3.
+    carpeta, base = _paquete(coo, tmp_path)
+    lote1 = _errores(
+        tmp_path,
+        [
+            f"Consecutivo (3), fila (4), cuenta por cobrar ({F3}), servicio (882222): la "
+            "cuenta por cobrar no tiene asociado el servicio."
+        ],
+        nombre="ERRORES_LOTE_1.xlsx",
+    )
+    lote3 = _errores(tmp_path, [MENSAJE.format(c=1, n=2, f=F1, s="881302")])
+    salida = tmp_path / "SALIDA"
+
+    rc = _correr(
+        coo,
+        carpeta,
+        salida,
+        "--servicios",
+        str(base),
+        "--rechazados",
+        str(lote1),
+        "--rechazados",
+        str(lote3),
+        "--sacar-no-seleccionables",
+    )
+
+    assert rc == 0
+    obj = openpyxl.load_workbook(salida / "LOTE 04" / "OBJECIONES LOTE 04.xlsx").active
+    # F1 va a mano; F3 no tiene otro servicio que DGH acepte: solo queda F2.
+    assert [(f[0], f[2]) for f in obj.iter_rows(min_row=2, values_only=True)] == [("1", F2)]
+    rev = openpyxl.load_workbook(salida / "LOTE 04" / "REVISAR (no van en el cargue) LOTE 04.xlsx")
+    assert [r[0] for r in rev["A_MANO_EN_DGH"].iter_rows(min_row=2, values_only=True)] == [F1]
+    assert rev["NO_ACEPTADOS_DGH"]["B2"].value == "882222"
+
+
+def test_una_corrida_nueva_no_deja_el_revisar_viejo(coo, tmp_path):
+    # La primera corrida manda F1 a mano. La segunda, sin el archivo de
+    # errores, la vuelve a poner en el OBJECIONES y no deja nada que revisar:
+    # el REVISAR viejo no se puede quedar mandando digitarla.
+    carpeta, base = _paquete(coo, tmp_path)
+    errores = _errores(tmp_path, [MENSAJE.format(c=1, n=2, f=F1, s="881302")])
+    salida = tmp_path / "SALIDA"
+    revisar = salida / "LOTE 04" / "REVISAR (no van en el cargue) LOTE 04.xlsx"
+    _correr(
+        coo,
+        carpeta,
+        salida,
+        "--servicios",
+        str(base),
+        "--rechazados",
+        str(errores),
+        "--sacar-no-seleccionables",
+    )
+    assert revisar.exists()
+
+    assert _correr(coo, carpeta, salida, "--servicios", str(base)) == 0
+
+    assert not revisar.exists()
+    obj = openpyxl.load_workbook(salida / "LOTE 04" / "OBJECIONES LOTE 04.xlsx").active
+    assert F1 in [f[2] for f in obj.iter_rows(min_row=2, values_only=True)]
+
+
+def test_la_omitida_que_ademas_va_a_mano_no_promete_una_hoja(coo, tmp_path):
+    carpeta, base = _paquete(coo, tmp_path)
+    errores = _errores(tmp_path, [MENSAJE.format(c=1, n=2, f=F1, s="881302")])
+    omitir = tmp_path / "ya_objetadas.txt"
+    omitir.write_text("HUS347999\n", encoding="utf-8")
+    salida = tmp_path / "SALIDA"
+
+    rc = _correr(
+        coo,
+        carpeta,
+        salida,
+        "--servicios",
+        str(base),
+        "--rechazados",
+        str(errores),
+        "--sacar-no-seleccionables",
+        "--omitir-facturas",
+        str(omitir),
+    )
+
+    assert rc == 0
+    obj = openpyxl.load_workbook(salida / "LOTE 04" / "OBJECIONES LOTE 04.xlsx").active
+    assert [f[2] for f in obj.iter_rows(min_row=2, values_only=True)] == [F2, F3]
+    # Ya estaba objetada: no va ni al archivo ni a la guía.
+    assert not (salida / "LOTE 04" / "REVISAR (no van en el cargue) LOTE 04.xlsx").exists()
+
+
+def test_el_verificador_avisa_los_otros_errores_de_dgh(ver, coo, tmp_path, capsys):
+    carpeta, base = _paquete(coo, tmp_path)
+    salida = tmp_path / "SALIDA"
+    _correr(coo, carpeta, salida, "--servicios", str(base))
+    archivo = salida / "LOTE 04" / "OBJECIONES LOTE 04.xlsx"
+    errores = _errores(
+        tmp_path,
+        [
+            "Consecutivo (3), fila (40), cuenta por cobrar (HUS0000547887): El VALOR OBJECION "
+            "no puede ser mayor al valor del servicio (1963269)"
+        ],
+    )
+
+    assert ver.main([str(archivo), "--base", str(base), "--rechazados", str(errores)]) == 0
+
+    salida_txt = capsys.readouterr().out
+    assert "AVISO" in salida_txt and "1 error(es) de DGH de otro tipo" in salida_txt

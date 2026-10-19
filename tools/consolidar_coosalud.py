@@ -2756,8 +2756,8 @@ def main(argv: list[str] | None = None) -> int:
                     "factura(s): %s. Ese error no se arregla con otro código (DGH-14). %s",
                     len(a_mano_este),
                     ", ".join(sorted(a_mano_este)[:10]) + (" …" if len(a_mano_este) > 10 else ""),
-                    "Por la orden --sacar-no-seleccionables salen del OBJECIONES y van a la "
-                    "hoja A_MANO_EN_DGH del REVISAR."
+                    "Por la orden --sacar-no-seleccionables, las que vengan en este cargue "
+                    "salen del OBJECIONES y van a la hoja A_MANO_EN_DGH del REVISAR."
                     if args.sacar_no_seleccionables
                     else "Siguen en el OBJECIONES: sacarlas del reintento lo ordena el auditor "
                     "(DGH-01). Si lo ordena, corra otra vez con --sacar-no-seleccionables.",
@@ -3063,7 +3063,11 @@ def main(argv: list[str] | None = None) -> int:
                 wb.save(ruta_obj)
 
             # Lo que quedó fuera / ajustado va a un archivo APARTE (no se sube
-            # a DGH), solo para tu control. El OBJECIONES no lo lleva.
+            # a DGH), solo para tu control. El OBJECIONES no lo lleva. Si esta
+            # corrida no deja nada que revisar, tampoco se queda el REVISAR de
+            # una corrida anterior: su hoja A_MANO_EN_DGH mandaría digitar
+            # facturas que ahora sí van en el archivo (revisión del 19-10).
+            ruta_rev = salida_lote / f"REVISAR (no van en el cargue){sufijo}.xlsx"
             if (
                 no_cruzados
                 or ajustados
@@ -3201,7 +3205,12 @@ def main(argv: list[str] | None = None) -> int:
                         ["factura", "código de la base que NO se usó", "por qué"],
                         no_aceptados_lote,
                     )
-                wb_rev.save(salida_lote / f"REVISAR (no van en el cargue){sufijo}.xlsx")
+                wb_rev.save(ruta_rev)
+            elif ruta_rev.exists():
+                ruta_rev.unlink()
+                logger.info(
+                    "  Se borró el REVISAR de una corrida anterior: esta no dejó nada que revisar."
+                )
 
             # El OBJECIONES TERMINADO se revisa contra las reglas fijas (CLAUDE.md)
             # y la base DGH, leyendo el archivo que quedó en disco.
