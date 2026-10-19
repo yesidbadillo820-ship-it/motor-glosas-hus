@@ -99,12 +99,113 @@ Se probó con una carpeta armada a propósito: encontró los 6 casos sembrados,
 sin falsos positivos, y aguantó un ZIP dañado. No quedó en el repositorio:
 está en la entrega. Si sirve, se vuelve bot.
 
+**Resultado de la búsqueda en Z: (19-10, tarde).** Yesid corrió el buscador
+y mandó el CSV: 5.414 hallazgos de las 155 facturas.
+
+*Un error del buscador, dicho y corregido.* Lo hallado «por contenido» dentro
+de los Excel no sirve tal cual. El buscador leía el XML entero, y los Excel
+grandes con renglones vacíos con formato traen `<row r="345502">`. Por eso
+15 archivos de SAVIA, ADRES y la base de DGH «encontraron» las 155 a la vez.
+La prueba de antes de entregarlo no traía un Excel así. Se corrigió: en el
+contenido solo cuenta la factura escrita como «HUS…» en una celda. Se probó
+con un Excel que reproduce la trampa.
+
+*Lo seguro, por el nombre de los archivos:*
+- **151 de las 155 tienen archivos de VCO en Z:**. La mayoría son
+  `DEVOLUCION HUS….xlsx` (664 archivos).
+- **De las 97 que no están en el CRUCE, 94 tienen solo DEVOLUCIÓN** (sin
+  archivo de GLOSAS), archivadas entre junio de 2025 y septiembre de 2026.
+  O sea, son devoluciones de COOSALUD, no glosas, y por eso no estaban en el
+  CRUCE. Las otras 3 (HUS341899, HUS345502 y HUS346909) no tienen nada con su
+  número en el nombre.
+- **Las del paquete del 09-10** (LOTE 03 y las de saldo cero) tuvieron
+  DEVOLUCIÓN el 16 o el 25-06-2025, y después la GLOSA, archivada el
+  08-10-2026.
+- **Las 9 «sin servicios»** (paquete del 22-09): 7 tienen solo la GLOSA, del
+  22-09-2026, y 2 además la devolución del 25-06-2025.
+- **HUS356346, la de saldo cero de $26.320.822:** junto a su devolución del
+  16-06-2025 está `FACTURAS NC\HUS356346 NC 171248.xlsx`, una nota crédito
+  cuyo archivo es del 30-10-2025. Muy probablemente es lo que la dejó en saldo
+  cero en DGH, y después COOSALUD la glosó en el paquete del 09-10. Esto es
+  deducción, sin comprobar en DGH.
+- **La carpeta `FACTURAS NC` de esa devolución del 16-06-2025 trae 20
+  facturas.** Entre ellas hay 6 de las 9 de saldo cero: 349873, 356346,
+  358726, 358730, 359780 y 360053. Es una pista de que el saldo cero viene de
+  notas crédito, sin comprobar. Solo la HUS356346 lleva «NC» en el nombre del
+  archivo.
+
+Lo revisó a ciegas otro revisor desde el CSV: 155 de 155 iguales.
+
+Se entregaron:
+- `RASTRO EN Z 155 FACTURAS COOSALUD 19-10-2026.xlsx`;
+- el segundo bot `recoger_archivos_z.py`, que copia esos archivos de Z:,
+  confirma lo hallado por contenido y lo empaca en un ZIP, para leer el código
+  y el motivo de cada devolución.
+
+**Historia en VCO de las 155 (19-10, noche).** Yesid corrió
+`recoger_archivos_z.py` y mandó el ZIP: 638 archivos de VCO de 151 facturas.
+Lo confirmado por contenido son las mismas 151; las otras 4 (HUS341899,
+345502, 346909 y 410664) no salen en Z: por ningún lado. Con eso se armó
+`HISTORIA VCO 155 FACTURAS COOSALUD 19-10-2026.xlsx`, radicación por
+radicación. En su última radicación archivada en Z:, estos son los estados:
+- **122 están DEVUELTAS:** las 94 que no estaban en el CRUCE, 25 de las «sin
+  glosa» y las 3 de glosa nueva. Las causales son:
+  - 817 USUARIO RETIRADO O MOROSO: 94;
+  - 849 FACTURA NO CUMPLE REQUISITOS LEGALES: 22;
+  - DE1601, otro responsable de pago: 6.
+
+  Son devoluciones: se contestan subsanando y radicando otra vez, no con un
+  OBJECIONES de glosas.
+- **29 están GLOSADAS:** el LOTE 03, las de saldo cero y las «sin servicios».
+  Las del paquete del 09-10 se radicaron en abril de 2025, se las devolvieron
+  con 849 en junio de 2025, se radicaron otra vez el 11 y el 12-09-2026, y
+  ahí las glosaron.
+- **HUS0000356346 está anulada:** su archivo dice «Anulación de Factura
+  Nº:HUS0000356346 · NOTA Credito N° 171248». Se volvió a radicar en VCO y la
+  glosaron en $26.320.822. Quedó anotado en la P-74.
+- **Las 3 de glosa nueva** (HUS357770, 364022 y 364044): en Z: solo está su
+  devolución de junio de 2025, porque la glosa del 18-09-2026 no se archivó
+  allí. Sigue haciendo falta su ZIP de VCO.
+- **Ojo con «DEVUELTA».** Es lo último que está ARCHIVADO en Z:. En 28
+  facturas (las 25 «sin glosa» y las 3 de glosa nueva), el CRUCE de VCO del
+  15-10 trae una radicación más nueva, AUDITADA, que no está en Z:. De las 97
+  no hay otro dato de VCO.
+- **Historial de las devoluciones.** Muchas van y vienen entre DE1601 y 817,
+  con hasta 5 radicaciones entre septiembre de 2025 y septiembre de 2026.
+
+Lo rehízo a ciegas otro revisor desde los archivos, y salieron iguales:
+- 155 facturas;
+- 304 radicaciones;
+- 274 devoluciones.
+
+**LOTE 03 otra vez (19-10, 14:35).** Yesid lo pidió para subirlo de nuevo.
+Se rehízo con los mismos insumos del 15-10 y la fecha del cargue 19/10/2026
+(G-01). Salió idéntico renglón por renglón: solo cambian CDFECDOC y
+CROFECOBJ. Son 11 facturas, 490 renglones y $50.360.041, y el verificador
+dio VERDE, revisado contra el modelo, la base, ERRORES_LOTE_1 y ERRORES_3.
+Lleva el mismo nombre para que reemplace al del 15-10.
+
+**El LOTE 03 entró a DGH (19-10, tarde).** Yesid mandó `RECEPCIÓN DE OBJECIÓN
+N° 196260.xlsx`:
+- 11 facturas, consecutivos 196260 a 196270, todas Confirmado;
+- 486 conceptos por $50.360.041, igual al peso que el OBJECIONES;
+- DGH las registró con FechaDocumento y FechaObjecion del 09-10-2026, no del
+  19-10.
+
+Pidió el MASIVO para el Ing. Nelson, pero ese archivo es el reporte de
+RECEPCIÓN (26 columnas, `CRRPRECEPCIONOBJECION`). Trae un Oid por factura
+(633913 a 633923), no el `ListadoConceptos.Oid` de cada concepto. Por CO-26
+no sirve, y los Oid no se inventan. Se le pidieron en un solo mensaje:
+- el export de SEGUIMIENTO (34 columnas) de esos consecutivos;
+- la hoja GLOSAS_Y_DEVOLUCIONES que traiga las 11 (CO-04).
+
 #### PENDIENTE
 
 - **El resultado de la búsqueda en Z:**, es decir, el CSV `BUSQUEDA Z 155
   FACTURAS COOSALUD.csv`, para decir de cada factura qué llegó y cuándo.
 - **P-74:** qué se hace con las 9 «sin servicios» y con las 9 de saldo cero.
-- **Que Yesid confirme si subió el LOTE 03.**
+- ~~**El MASIVO del LOTE 03 para el Ing. Nelson.**~~ Hecho el 19-10, con la
+  radicación de la BD de Cartera: ver `bitacora/2026-10-19_1515_masivo-lote-03-…`.
 - **Las 97 que no están en el CRUCE:** su estado en VCO (si tienen glosa y
   cuánto) y, si la tienen, en qué recepción de DGH quedaron.
 - **Para el MASIVO del Ing. Nelson:**
