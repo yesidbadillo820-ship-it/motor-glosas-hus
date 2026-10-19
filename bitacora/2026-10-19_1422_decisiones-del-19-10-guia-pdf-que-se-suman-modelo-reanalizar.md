@@ -174,6 +174,18 @@ plata, y quedó así:
   texto del administrador vuelve a decir que Claude entra de respaldo si Groq
   no responde (eso cuesta).
 - **La etapa:** «LA EPS RATIFICÓ LA GLOSA» salía como respuesta inicial.
+- **Los PDF que se suman (MP-04):**
+  - el mapa de folios y la lista de soportes se cobraban del cupo de lo
+    subido, y la orden médica del gestor podía no llegar a la IA. Con el
+    mismo caso de la revisión, ahora llega entera en los 6 escenarios (antes,
+    en uno llegaba vacía);
+  - con un PDF subido se pagaba la lectura de los escaneados del servidor, y
+    si esa lectura se cortaba por red la glosa quedaba detenida. Ahora, si lo
+    subido trae texto, del servidor se leen solo los que traen texto (P-87);
+  - una copia renombrada («HC (1).pdf», en mayúsculas o con el mismo texto)
+    se leía dos veces;
+  - la lista de soportes que recibe la IA («son estos N, ni uno más») dejaba
+    por fuera lo que subió el gestor.
 
 **Comprobado en el navegador** con el motor de prueba:
 
@@ -197,10 +209,13 @@ plata, y quedó así:
     plata.
   - **P-86:** ¿las preguntas a los PDF pueden buscar con otras palabras
     (vacuna → toxoide)?
+  - **P-87:** con un PDF subido que trae texto, ¿se paga la lectura de los
+    escaneados del servidor? Hoy no. Es plata.
 - **Propuestas de Claude que Yesid puede cambiar:**
   - MP-06: quién escoge el modelo, y que «Pensar a fondo» valga para un solo
     análisis;
-  - MP-04: el reparto del 40 % del cupo;
+  - MP-04: el reparto del 40 % del cupo, y que el mapa de folios no pase de
+    un tercio;
   - MP-08: lo que se niega (varios conceptos o causales, sin objetado, más de
     lo objetado, nota crédito, veredicto de la EPS);
   - MP-01: vaciar la caja ya no es «otra glosa».
@@ -269,7 +284,14 @@ plata, y quedó así:
   - nuevas `_frenar_plata_del_reanalisis`, `_estado_tras_reanalizar` y
     `_pesos_para_el_input`;
   - guarda el valor, el estado y el código, y registra el antes y el después.
-- `app/services/glosa_ia_prompts.py`: `recortar_soportes_con_reparto`.
+- `app/services/glosa_ia_prompts.py`: `recortar_soportes_con_reparto`
+  (después de la revisión: deja aparte el mapa y la lista, corta en fin de
+  renglón sin partir un rótulo; `_cortar_sin_partir_rotulos` y
+  `_recortar_el_mapa`).
+- `app/api/routers/analizar.py`, después de la revisión: `_clave_del_nombre`,
+  `_huella_del_texto` y `_documentos_subidos`; `_extraer_soportes_del_servidor`
+  no lee escaneados si lo subido trae texto; `_inventario_de_soportes` recibe
+  `adjuntados`.
 - `app/services/preferencia_ia.py` (nuevo): `ContextVar` de lo escogido.
 - `app/services/glosa_service.py`:
   - `_modelos_groq` pone primero el modelo escogido;

@@ -1931,6 +1931,16 @@ preguntarle a los PDF (MP-09).
     - un archivo con el mismo nombre no se lee dos veces;
     - si no cabe todo en el texto que recibe la IA, el servidor se queda con
       hasta el 40 % del cupo.
+  - *Lo propuso Claude después de la revisión en contra del 19-10:*
+    - el mapa de folios y la lista de soportes no le quitan cupo a lo subido:
+      se reparte lo que queda, y si el mapa pasa de un tercio del cupo se
+      recorta el mapa, nunca la lista;
+    - si lo subido trae texto, del servidor se leen solo los que traen texto
+      propio: no se paga lectura de escaneados (P-87);
+    - tampoco se lee dos veces una copia con otro nombre (« (1)»,
+      mayúsculas) o con el mismo texto;
+    - la lista de soportes que recibe la IA nombra también los que subió el
+      gestor.
   - → *Sin preguntar:* así.
 
 - **MP-05 · Los casos complejos van primero a Claude, y si no, a Groq.** Yesid:
@@ -2838,3 +2848,10 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   ¿El motor puede buscar también con palabras que el gestor no escribió
   (vacuna → toxoide)? *Mientras tanto:* no; si no se leyó todo, la respuesta
   lo dice. *(19-10-2026 · revisión en contra · decide Yesid)*
+- **P-87 · Con un PDF subido, ¿se paga la lectura de los escaneados del
+  servidor?** Los soportes escaneados del servidor de radicación se leen con la
+  lectura de imágenes de Anthropic o de Gemini, que se pagan cuando hay clave.
+  Desde el 19-10, si lo que subió el gestor trae texto, esos escaneados no se
+  leen (sí se leen los del servidor que traen texto propio). Si lo subido
+  viene escaneado, se leen como antes. *Mientras tanto:* así. *(19-10-2026 ·
+  revisión en contra de MP-04 · decide Yesid; es plata)*
