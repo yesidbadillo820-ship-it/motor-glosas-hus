@@ -440,8 +440,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
   QUIERO QUE ME QUEDE TODO ES: D:\USUARIO CARTERA\Documents\COOSALUD
   22-09-2026\…». La subcarpeta cambia (el 09-10 fue `…\COOSALUD 1`). → *Sin
   preguntar:* la variable `$d` apunta ahí, no a Descargas (el 09-10 el piloto
-  falló por eso). *(15-09 y 22-09-2026 · `BITACORA.md:8385-8389`; resumen del
-  chat L2; chat L2833 y L2840)*
+  falló por eso). Los archivos que se le entregan los guarda en la carpeta del
+  paquete (`…\COOSALUD 09-10-2026\`), no en la subcarpeta. El 14-10 el piloto
+  falló porque el LEEME decía `…\COOSALUD 1`. En la entrega siguiente, `$d` va
+  donde él dejó la anterior: es la ruta de la última salida que pegó (G-02).
+  *(15-09 y 22-09-2026 · `BITACORA.md:8385-8389`; resumen del chat L2; chat
+  L2833 y L2840; 14-10-2026 · su salida de PowerShell, «No such file … \COOSALUD
+  1\RESPUESTAS GLOSAS…»)*
 - **CO-03 · Plazos.** El hospital tiene 15 días hábiles desde la fecha de cada
   glosa, sin contar sábados, domingos ni festivos. Cada factura se agrupa por la
   glosa que vence primero. → *Sin preguntar:* la tabla de plazos va al comienzo
@@ -845,6 +850,15 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - «Glosa_Total / Objetada»: ya se cargó antes; sale del archivo.
   - «Debe suministrar un tipo de objeción»: la columna CROTIPOBJ quedó vacía.
   - «no se encontraron servicios seleccionables»: se hace a mano en DGH.
+    Ningún código lo arregla: las mismas 9 facturas viejas de COOSALUD
+    (HUS347999 a HUS356219) cayeron así el 22-09 y otra vez en el cargue con
+    fecha 09-10 (`ERRORES_3.xlsx`, que Yesid mandó el 19-10). Desde el 19-10
+    el consolidado, con `--rechazados`, las reconoce y lo avisa, y el
+    verificador da ROJO si siguen en el archivo. Sacarlas del reintento lo
+    ordena Yesid (DGH-01): con esa orden se corre con
+    `--sacar-no-seleccionables` y quedan en la hoja `A_MANO_EN_DGH` del
+    REVISAR, con lo que se digita. Cómo lo hace el bot *lo propuso Claude*. Ese mismo día Yesid las miró en DGH y aparecen
+    «SIN SERVICIOS EN DGH»: tampoco se ven para digitarlas a mano (P-74).
 
   Se le piden, en un solo mensaje, el archivo de errores (VALIDACIONIMPORTACION)
   y el archivo que subió. Se ajusta el bot, no se corrige a mano, y los archivos
@@ -1929,6 +1943,26 @@ aquí y pasa a su frente.
   UNA RESPUESTA QUE NO DEBIO SUBIRSE EN VCO» · decide Yesid)*
 
 ### OBJECIONES para DGH
+
+- **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
+  Yesid las miró en DGH: «ESTAN ASI EN DGH». Hay dos grupos:
+  - **9 «SIN SERVICIOS EN DGH»** ($2.508.829 glosados en VCO): HUS347999,
+    349203, 350346, 350375, 354673, 354850, 355428, 356176 y 356219.
+    - Por archivo, DGH contestó «no se encontraron servicios seleccionables»,
+      el 22-09 y en ERRORES_3.
+    - A mano, en la pantalla no salen servicios.
+    - Pero el reporte DGReport2025coosalud del 23-09 sí les trae los
+      servicios y el saldo completo. Por ejemplo, la HUS349203 tiene el
+      881302 con saldo de $313.191.
+  - **9 «SALDO CERO»** ($35.191.657 glosados en VCO): las 8 del grupo 2 del
+    CRUCE y la HUS356346.
+
+  Falta decidir a quién se le pide que revise en DGH las 9 sin servicios, y
+  qué se hace con la glosa de VCO de las 9 con saldo cero.
+
+  *Mientras tanto:* no van en ningún OBJECIONES. El consolidado las deja en
+  la hoja `A_MANO_EN_DGH` y en `NO_INCLUIDOS`. *(19-10-2026 · «ESTAN ASI EN
+  DGH, Y LAS OTRAS QUE HACEN FALTA?» · decide Yesid)*
 
 - **P-14 · Largo máximo de CRDOBSERV.** No se sabe cuánto texto acepta DGH en
   esa columna. FAMILIAR dejó 887 caracteres, y el LOTE 02 de COOSALUD del 09-10

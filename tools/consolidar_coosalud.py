@@ -467,6 +467,29 @@ RE_NO_ASOCIADO = re.compile(
     r"la cuenta por cobrar no tiene asociado el servicio",
     re.IGNORECASE,
 )
+# Lo que DGH contesta cuando una factura no deja objetar sus servicios por
+# archivo: «Consecutivo (1), fila (2), cuenta por cobrar (HUS0000347999),
+# servicio (881302): el servicio existe en la cuenta por cobrar, pero no se
+# encontraron servicios seleccionables para la factura.» Les pasó el 22-09 y
+# otra vez con las mismas 9 facturas viejas de COOSALUD (ERRORES_3). Ningún
+# código lo arregla: esas facturas se digitan a mano en DGH (DGH-14).
+# Se busca sobre el texto sin tildes y con los espacios juntados
+# (`_texto_mensaje`), y sin pasar a la «cuenta por cobrar (...)» de otro
+# mensaje que venga en la misma celda.
+RE_NO_SELECCIONABLE = re.compile(
+    r"cuenta por cobrar\s*\(([^)]+)\)(?:(?!cuenta por cobrar\s*\().)*?"
+    r"no se encontraron servicios seleccionables",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _texto_mensaje(celda: str) -> str:
+    """El mensaje de DGH sin tildes, sin «_x000d_» y con un solo espacio."""
+    txt = celda.replace("_x000d_", " ").replace("_x000D_", " ")
+    txt = "".join(c for c in unicodedata.normalize("NFKD", txt) if not unicodedata.combining(c))
+    return " ".join(txt.split())
+
+
 ESPACIO_DURO = "\xa0"
 # Por qué un renglón de la base no se usa en el cruce (hoja NO_ACEPTADOS_DGH).
 NO_ACEPTADO_RECHAZO = (
@@ -478,7 +501,11 @@ NO_ACEPTADO_ESPACIO_DURO = (
 )
 
 
-def leer_rechazados_dgh(rutas: list[Path], otros: list[str] | None = None) -> set[tuple[str, str]]:
+def leer_rechazados_dgh(
+    rutas: list[Path],
+    otros: list[str] | None = None,
+    a_mano: set[str] | None = None,
+) -> set[tuple[str, str]]:
     """(factura, código) que DGH dijo que la cuenta no tiene, leídos de los
     archivos de errores que devuelve el cargue del OBJECIONES.
 
@@ -489,6 +516,10 @@ def leer_rechazados_dgh(rutas: list[Path], otros: list[str] | None = None) -> se
     formato que venga. Los demás errores de DGH que traiga el archivo (valor
     mayor al del servicio, factura ya objetada...) se devuelven en `otros`,
     para avisarlos: esos no los arregla esta opción.
+
+    Con `a_mano`, las facturas a las que DGH contestó «no se encontraron
+    servicios seleccionables» se agregan ahí y no van a `otros`: esas no se
+    vuelven a poner en el archivo, se digitan a mano en DGH (DGH-14).
     """
     hallados: set[tuple[str, str]] = set()
     for ruta in rutas:
@@ -505,8 +536,22 @@ def leer_rechazados_dgh(rutas: list[Path], otros: list[str] | None = None) -> se
                     for celda in fila:
                         if not isinstance(celda, str):
                             continue
+                        reconocido = False
+                        if a_mano is not None and "seleccionables" in celda.lower():
+                            facts = {
+                                norm_factura(m.group(1))
+                                for m in RE_NO_SELECCIONABLE.finditer(_texto_mensaje(celda))
+                            }
+                            facts.discard("")
+                            if facts:
+                                a_mano |= facts
+                                reconocido = True
                         if "asociado" not in celda.lower():
-                            if otros is not None and "consecutivo (" in celda.lower():
+                            if (
+                                not reconocido
+                                and otros is not None
+                                and "consecutivo (" in celda.lower()
+                            ):
                                 otros.append(celda.strip())
                             continue
                         for m in RE_NO_ASOCIADO.finditer(celda):
@@ -1884,6 +1929,44 @@ def _reubicar_en_la_factura(
     return c, porque
 
 
+def _sin_cargue_txt(n_a_mano: int, n_lote: int) -> str:
+    """Por qué un lote se quedó sin OBJECIONES: cuántas van a mano y el resto."""
+    if n_lote > n_a_mano:
+        return (
+            f"de sus {n_lote} facturas, {n_a_mano} van A MANO en DGH y las otras "
+            f"{n_lote - n_a_mano} quedaron fuera (hoja NO_INCLUIDOS)"
+        )
+    return f"sus {n_a_mano} factura(s) van A MANO en DGH"
+
+
+def apartar_a_mano(filas: list[list], a_mano: set[str]) -> tuple[list[list], list[list]]:
+    """Saca del OBJECIONES las facturas que DGH no deja objetar por archivo.
+
+    Son las que el cargue contestó con «no se encontraron servicios
+    seleccionables» (leídas con `leer_rechazados_dgh(..., a_mano=...)`). Si
+    vuelven en el archivo, DGH las rechaza otra vez igual: se digitan a mano en
+    su pantalla (DGH-14). Devuelve (filas_del_cargue, filas_a_mano). Las del
+    cargue se vuelven a numerar en el CDCONSEC, en el mismo orden, para que el
+    archivo siga corrido 1..N. Las de a mano quedan tal cual: son la guía para
+    digitarlas (servicio, código de glosa, valor y observación ya calculados).
+    """
+    if not a_mano:
+        return filas, []
+    i_con = COLS_OBJECIONES.index(("CDCONSEC", "@"))
+    i_fac = COLS_OBJECIONES.index(("CRNCXC", "@"))
+    cargue: list[list] = []
+    guia: list[list] = []
+    nuevo: dict[object, str] = {}
+    for fila in filas:
+        if norm_factura(fila[i_fac]) in a_mano:
+            guia.append(fila)
+            continue
+        fila = list(fila)
+        fila[i_con] = nuevo.setdefault(fila[i_con], str(len(nuevo) + 1))
+        cargue.append(fila)
+    return cargue, guia
+
+
 def codigos_con_caracteres_raros(filas: list[list], cruces: dict | None) -> list[list]:
     """Los SLNSERPRO del OBJECIONES que en la base DGH traen espacios o
     caracteres raros (el '37915AV' + espacio duro del 09-10).
@@ -2451,8 +2534,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Archivo de errores que devolvió DGH al cargar el OBJECIONES (repetible). "
         "Los servicios que DGH contestó «la cuenta por cobrar no tiene asociado el "
         "servicio» no se vuelven a escribir en esa factura: su glosa se completa con otro "
-        "renglón de la misma factura (regla 3) y queda en el REVISAR. Se vuelve a generar "
-        "el archivo COMPLETO, como pide la regla del área.",
+        "renglón de la misma factura (regla 3) y queda en el REVISAR. Las facturas a las "
+        "que DGH contestó «no se encontraron servicios seleccionables» se avisan, y el "
+        "verificador da ROJO si siguen en el archivo (ver --sacar-no-seleccionables). Se "
+        "vuelve a generar el archivo COMPLETO, como pide la regla del área.",
+    )
+    p.add_argument(
+        "--sacar-no-seleccionables",
+        action="store_true",
+        help="ORDEN DEL AUDITOR (DGH-01): saca del OBJECIONES las facturas que, en el Excel "
+        "de errores de --rechazados, DGH contestó «no se encontraron servicios "
+        "seleccionables», y las deja en la hoja A_MANO_EN_DGH del REVISAR con lo que se "
+        "digita (DGH-14). Sin esta opción siguen en el archivo y el verificador da ROJO.",
     )
     p.add_argument(
         "--glosas-y-devoluciones",
@@ -2633,39 +2726,64 @@ def main(argv: list[str] | None = None) -> int:
         cruces = None
         f_serv: list[list] = []
         base_ok = False
+        # Los archivos de errores de DGH se leen siempre, haya base o no: las
+        # facturas «no seleccionables» salen del OBJECIONES en cualquier caso.
+        rechazados: set[tuple[str, str]] = set()
+        a_mano: set[str] = set()
+        for r_err in args.rechazados or []:
+            p_err = Path(r_err.strip().strip('"'))
+            if not p_err.is_file():
+                raise ValueError(f"No existe el archivo de errores de DGH: {p_err}")
+            otros_errores: list[str] = []
+            a_mano_este: set[str] = set()
+            de_este = leer_rechazados_dgh([p_err], otros_errores, a_mano_este)
+            logger.info(
+                "Errores de DGH (%s): %d servicio(s) que la cuenta no tiene · %d factura(s) "
+                "sin servicios seleccionables.",
+                p_err.name,
+                len(de_este),
+                len(a_mano_este),
+            )
+            if not de_este and not a_mano_este:
+                logger.warning(
+                    "  OJO: %s no trae ningún «la cuenta por cobrar no tiene asociado el "
+                    "servicio». ¿Es el archivo de errores que devolvió DGH?",
+                    p_err.name,
+                )
+            if a_mano_este:
+                logger.warning(
+                    "  OJO: DGH contestó «no se encontraron servicios seleccionables» en %d "
+                    "factura(s): %s. Ese error no se arregla con otro código (DGH-14). %s",
+                    len(a_mano_este),
+                    ", ".join(sorted(a_mano_este)[:10]) + (" …" if len(a_mano_este) > 10 else ""),
+                    "Por la orden --sacar-no-seleccionables salen del OBJECIONES y van a la "
+                    "hoja A_MANO_EN_DGH del REVISAR."
+                    if args.sacar_no_seleccionables
+                    else "Siguen en el OBJECIONES: sacarlas del reintento lo ordena el auditor "
+                    "(DGH-01). Si lo ordena, corra otra vez con --sacar-no-seleccionables.",
+                )
+            if otros_errores:
+                logger.warning(
+                    "  OJO: %s trae además %d error(es) de DGH de otro tipo, que esta "
+                    "opción no corrige (valor, factura ya objetada...). Ejemplo: %s",
+                    p_err.name,
+                    len(otros_errores),
+                    otros_errores[0][:200],
+                )
+            rechazados |= de_este
+            a_mano |= a_mano_este
+        if rechazados and not args.servicios:
+            logger.warning(
+                "  OJO: sin --servicios (la base DGH) no se puede cambiar el código de los "
+                "%d servicio(s) que DGH dijo que la cuenta no tiene: pásele la base.",
+                len(rechazados),
+            )
         if args.servicios:
             # La base pesa 80MB+: se lee UNA sola vez con las facturas de TODOS
             # los lotes; luego cada lote usa el cruce y filtra sus propias filas.
             facturas_trabajadas = {
                 norm_factura(s["factura"]) for d in datos.values() for s in d["glosados"]
             }
-            rechazados: set[tuple[str, str]] = set()
-            for r_err in args.rechazados or []:
-                p_err = Path(r_err.strip().strip('"'))
-                if not p_err.is_file():
-                    raise ValueError(f"No existe el archivo de errores de DGH: {p_err}")
-                otros_errores: list[str] = []
-                de_este = leer_rechazados_dgh([p_err], otros_errores)
-                logger.info(
-                    "Errores de DGH (%s): %d servicio(s) que la cuenta no tiene.",
-                    p_err.name,
-                    len(de_este),
-                )
-                if not de_este:
-                    logger.warning(
-                        "  OJO: %s no trae ningún «la cuenta por cobrar no tiene asociado el "
-                        "servicio». ¿Es el archivo de errores que devolvió DGH?",
-                        p_err.name,
-                    )
-                if otros_errores:
-                    logger.warning(
-                        "  OJO: %s trae además %d error(es) de DGH de otro tipo, que esta "
-                        "opción no corrige (valor, factura ya objetada...). Ejemplo: %s",
-                        p_err.name,
-                        len(otros_errores),
-                        otros_errores[0][:200],
-                    )
-                rechazados |= de_este
             try:
                 f_serv, cruces = cargar_base_dgh(
                     Path(args.servicios), facturas_trabajadas, rechazados
@@ -2713,6 +2831,48 @@ def main(argv: list[str] | None = None) -> int:
                 reubicados=reubicados,
                 portal=servicios_del_portal(d["h_det"], d["f_det"]),
             )
+            # Las facturas que DGH ya contestó «no se encontraron servicios
+            # seleccionables» salen del archivo solo si el auditor lo ordena
+            # (DGH-01): se digitan a mano (DGH-14).
+            f_obj, f_a_mano = apartar_a_mano(
+                f_obj, a_mano if args.sacar_no_seleccionables else set()
+            )
+            facts_a_mano = {norm_factura(r_[2]) for r_ in f_a_mano}
+            n_fact_a_mano = len(facts_a_mano)
+            ojo_a_mano: dict[str, list[str]] = {}
+            if f_a_mano:
+                logger.warning(
+                    "  %d renglones de %d factura(s) van A MANO en DGH (no se encontraron "
+                    "servicios seleccionables): hoja A_MANO_EN_DGH del REVISAR. NO van en el "
+                    "OBJECIONES.",
+                    len(f_a_mano),
+                    n_fact_a_mano,
+                )
+                # Lo completado, reubicado o ajustado de esas facturas ya no va
+                # en el cargue: sale de esas hojas y queda como nota en la guía.
+                for lista_, nota_ in (
+                    (ajustados, lambda e: f"valor ajustado: {e[2]} de {e[4]} a {e[5]}"),
+                    (completados, lambda e: f"completado: {e[2]} va en {e[6]}"),
+                    (reubicados, lambda e: f"reubicado: {e[2]} va en {e[8]}"),
+                ):
+                    quedan_ = []
+                    for e_ in lista_:
+                        if norm_factura(e_[0]) in facts_a_mano:
+                            ojo_a_mano.setdefault(norm_factura(e_[0]), []).append(nota_(e_))
+                        else:
+                            quedan_.append(e_)
+                    lista_[:] = quedan_
+            elif a_mano:
+                siguen_ = sorted({norm_factura(r_[2]) for r_ in f_obj} & a_mano)
+                if siguen_:
+                    logger.warning(
+                        "  OJO: %d factura(s) de este lote ya las rechazó DGH con «no se "
+                        "encontraron servicios seleccionables» y siguen en el OBJECIONES "
+                        "(%s): el verificador va a dar ROJO. Sacarlas lo ordena el auditor "
+                        "(DGH-01); si lo ordena, corra otra vez con --sacar-no-seleccionables.",
+                        len(siguen_),
+                        ", ".join(siguen_[:10]) + (" …" if len(siguen_) > 10 else ""),
+                    )
             if completados:
                 logger.warning(
                     "  %d servicios que DGH no tiene en su factura se COMPLETARON con otro "
@@ -2879,15 +3039,28 @@ def main(argv: list[str] | None = None) -> int:
                 wb.save(salida_lote / f"SERVICIOS FACTURADOS COOSALUD{sufijo}.xlsx")
 
             # OBJECIONES: una sola hoja (como la guía, lista para el cargue).
-            wb = openpyxl.Workbook()
-            wb.active.title = "OBJECIONES"
-            escribir_hoja(
-                wb.active,
-                [c for c, _ in COLS_OBJECIONES],
-                f_obj,
-                formatos=[f for _, f in COLS_OBJECIONES],
-            )
-            wb.save(salida_lote / f"OBJECIONES{sufijo}.xlsx")
+            # Si todo el lote va a mano, no queda archivo para subir: tampoco
+            # se deja el de una corrida anterior con el mismo nombre.
+            ruta_obj = salida_lote / f"OBJECIONES{sufijo}.xlsx"
+            sin_cargue = not f_obj and bool(f_a_mano)
+            if sin_cargue:
+                if ruta_obj.exists():
+                    ruta_obj.unlink()
+                logger.warning(
+                    "  NO HAY OBJECIONES PARA SUBIR en %s: %s",
+                    nombre or "este cargue",
+                    _sin_cargue_txt(n_fact_a_mano, len(facturas_lote)),
+                )
+            else:
+                wb = openpyxl.Workbook()
+                wb.active.title = "OBJECIONES"
+                escribir_hoja(
+                    wb.active,
+                    [c for c, _ in COLS_OBJECIONES],
+                    f_obj,
+                    formatos=[f for _, f in COLS_OBJECIONES],
+                )
+                wb.save(ruta_obj)
 
             # Lo que quedó fuera / ajustado va a un archivo APARTE (no se sube
             # a DGH), solo para tu control. El OBJECIONES no lo lleva.
@@ -2898,10 +3071,41 @@ def main(argv: list[str] | None = None) -> int:
                 or reubicados
                 or raros_lote
                 or no_aceptados_lote
+                or f_a_mano
             ):
                 wb_rev = openpyxl.Workbook()
                 ws_nc = wb_rev.active
                 ws_nc.title = "NO_INCLUIDOS"
+                if f_a_mano:
+                    pos_ = {c: i for i, (c, _) in enumerate(COLS_OBJECIONES)}
+                    ws_am = wb_rev.create_sheet("A_MANO_EN_DGH", 0)
+                    escribir_hoja(
+                        ws_am,
+                        [
+                            "factura (CRNCXC)",
+                            "servicio (SLNSERPRO)",
+                            "código de glosa (CRNCONOBJ)",
+                            "valor a objetar (CROVALOBJ)",
+                            "tipo de objeción (CROTIPOBJ)",
+                            "observación (CRDOBSERV)",
+                            "por qué va a mano",
+                            "ojo (de esta factura)",
+                        ],
+                        [
+                            [
+                                r_[pos_["CRNCXC"]],
+                                r_[pos_["SLNSERPRO"]],
+                                r_[pos_["CRNCONOBJ"]],
+                                r_[pos_["CROVALOBJ"]],
+                                r_[pos_["CROTIPOBJ"]],
+                                r_[pos_["CRDOBSERV"]],
+                                "DGH contestó «no se encontraron servicios seleccionables» "
+                                "al cargarla por archivo: se digita en su pantalla (DGH-14)",
+                                " · ".join(ojo_a_mano.get(norm_factura(r_[pos_["CRNCXC"]]), [])),
+                            ]
+                            for r_ in f_a_mano
+                        ],
+                    )
                 escribir_hoja(
                     ws_nc,
                     [
@@ -3002,7 +3206,7 @@ def main(argv: list[str] | None = None) -> int:
             # El OBJECIONES TERMINADO se revisa contra las reglas fijas (CLAUDE.md)
             # y la base DGH, leyendo el archivo que quedó en disco.
             verificacion = None
-            if base_ok:
+            if base_ok and not sin_cargue:
                 # Import aquí: el verificador toma de este módulo el formato de
                 # las 16 columnas (una sola definición). Si no lo copiaron junto
                 # al bot, se avisa y se sigue: los archivos ya están escritos.
@@ -3016,10 +3220,30 @@ def main(argv: list[str] | None = None) -> int:
                         "de subir."
                     )
                 if verificar_objeciones_dgh is not None:
-                    verificacion = verificar_objeciones_dgh.verificar(
-                        salida_lote / f"OBJECIONES{sufijo}.xlsx",
-                        verificar_objeciones_dgh.indice_desde_cruces(cruces),
-                    )
+                    indice_ = verificar_objeciones_dgh.indice_desde_cruces(cruces)
+                    try:
+                        verificacion = verificar_objeciones_dgh.verificar(
+                            ruta_obj,
+                            indice_,
+                            **(
+                                {
+                                    "a_mano": {
+                                        verificar_objeciones_dgh.clave_factura(f_) for f_ in a_mano
+                                    }
+                                }
+                                if a_mano
+                                else {}
+                            ),
+                        )
+                    except TypeError:
+                        # Un verificar_objeciones_dgh.py de antes, copiado al
+                        # lado del bot: revisa todo menos lo «no seleccionable».
+                        logger.error(
+                            "  OJO: el verificar_objeciones_dgh.py que está junto al bot es de "
+                            "otra versión y no revisa las facturas «no seleccionables». "
+                            "Cópielo de nuevo junto con este bot."
+                        )
+                        verificacion = verificar_objeciones_dgh.verificar(ruta_obj, indice_)
                     for linea in verificacion.lineas():
                         (logger.info if verificacion.verde else logger.error)("  %s", linea)
 
@@ -3037,6 +3261,10 @@ def main(argv: list[str] | None = None) -> int:
                     "ajustados": len(ajustados),
                     "raros": len(raros_lote),
                     "no_aceptados": len(no_aceptados_lote),
+                    "a_mano_filas": len(f_a_mano),
+                    "a_mano_facturas": n_fact_a_mano,
+                    "facturas_lote": len(facturas_lote),
+                    "sin_cargue": sin_cargue,
                     "verificacion": verificacion,
                 }
             )
@@ -3051,14 +3279,27 @@ def main(argv: list[str] | None = None) -> int:
     for r in resumen:
         nombre = r["nombre"]
         etiqueta = f"{nombre}\\OBJECIONES {nombre}.xlsx" if nombre else "OBJECIONES.xlsx"
-        logger.info(
-            "  %-38s %d filas · %d facturas · %d glosas",
-            etiqueta,
-            r["filas"],
-            r["facturas"],
-            r["glosas"],
-        )
+        if r.get("sin_cargue"):
+            logger.warning(
+                "  %-38s NO HAY ARCHIVO PARA SUBIR: %s · %d glosas",
+                etiqueta,
+                _sin_cargue_txt(r["a_mano_facturas"], r["facturas_lote"]),
+                r["glosas"],
+            )
+        else:
+            logger.info(
+                "  %-38s %d filas · %d facturas · %d glosas",
+                etiqueta,
+                r["filas"],
+                r["facturas"],
+                r["glosas"],
+            )
         detalle = []
+        if r.get("a_mano_facturas"):
+            detalle.append(
+                f"{r['a_mano_facturas']} factura(s) A MANO en DGH ({r['a_mano_filas']} renglones, "
+                "hoja A_MANO_EN_DGH): DGH no deja seleccionar sus servicios"
+            )
         if r["no_esta"]:
             detalle.append(f"{r['no_esta']} fuera porque no están en DGH")
         if r["sin_cupo"]:
@@ -3081,7 +3322,7 @@ def main(argv: list[str] | None = None) -> int:
             logger.info("  %-38s %s", "", " · ".join(detalle))
         if r["verificacion"] is not None:
             logger.info("  %-38s %s", "", r["verificacion"].veredicto())
-        elif base_ok:
+        elif base_ok and not r.get("sin_cargue"):
             logger.error(
                 "  %-38s NO SE VERIFICÓ: falta verificar_objeciones_dgh.py junto al bot", ""
             )

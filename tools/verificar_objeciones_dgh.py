@@ -29,6 +29,10 @@ QUÉ REVISA (cada punto que falla es un ERROR: el archivo NO se sube)
     trae espacio duro (carácter 160; así cayó el LOTE 01 del 09-10-2026 con el
     37915AV) y los que DGH ya contestó que la cuenta no tiene (--rechazados).
   - Regla 4: CRNCONOBJ limpio (dos letras y cuatro números: TA0801).
+  - Con --rechazados: ninguna factura a la que DGH ya contestó «no se
+    encontraron servicios seleccionables». Esas no entran por archivo: se
+    digitan a mano en DGH (DGH-14). Así cayeron dos veces las mismas 9
+    facturas viejas de COOSALUD (22-09 y ERRORES_3).
   - Topes de DGH: por (factura, código), lo objetado no pasa de la suma de
     Vr_SERVICIO; por factura, no pasa del SALDO_FACT.
   - Con varios archivos (un lote por archivo): ninguna factura en dos
@@ -299,10 +303,18 @@ def _es_tipo(v: object, tipos: tuple[type, ...]) -> bool:
 
 
 def verificar(
-    path: Path, indice: IndiceBase | None = None, modelo: Path | None = None
+    path: Path,
+    indice: IndiceBase | None = None,
+    modelo: Path | None = None,
+    a_mano: set[str] | None = None,
 ) -> Resultado:
-    """Revisa un OBJECIONES terminado. Ver el encabezado del módulo."""
+    """Revisa un OBJECIONES terminado. Ver el encabezado del módulo.
+
+    `a_mano`: facturas (con la clave de `clave_factura`) a las que DGH ya
+    contestó «no se encontraron servicios seleccionables».
+    """
     path = Path(path)
+    a_mano = a_mano or set()
     res = Resultado(archivo=path, con_base=indice is not None)
     enc, filas = _leer(path)
     columnas, tipos, formatos = COLUMNAS, TIPOS, FORMATOS
@@ -340,6 +352,12 @@ def verificar(
         fact = clave_factura(crncxc)
         if not RE_CRNCXC.fullmatch(crncxc):
             res.error("CRNCXC no es HUS + 10 dígitos", f"{donde}: {crncxc!r}")
+        if fact in a_mano:
+            res.error(
+                "factura que DGH no deja objetar por archivo («no se encontraron servicios "
+                "seleccionables»): va a mano (DGH-14)",
+                f"{donde}: {crncxc}",
+            )
         conse = str(d["CDCONSEC"] or "")
         if crncxc != anterior:
             secuencia.append(conse)
@@ -432,14 +450,17 @@ def verificar(
 
 
 def verificar_varios(
-    rutas: list[Path], indice: IndiceBase | None = None, modelo: Path | None = None
+    rutas: list[Path],
+    indice: IndiceBase | None = None,
+    modelo: Path | None = None,
+    a_mano: set[str] | None = None,
 ) -> list[Resultado]:
     """Revisa varios OBJECIONES (un lote por archivo) y, además, que ninguna
     factura esté en dos de ellos."""
     resultados = []
     primero_en: dict[str, str] = {}
     for ruta in rutas:
-        res = verificar(ruta, indice, modelo)
+        res = verificar(ruta, indice, modelo, a_mano)
         for crncxc in res.facturas_crncxc:
             previo = primero_en.setdefault(clave_factura(crncxc), Path(ruta).name)
             if previo != Path(ruta).name:
@@ -472,7 +493,8 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         metavar="ERRORES.xlsx",
         help="Archivo de errores que devolvió DGH (repetible): sus «no tiene asociado el "
-        "servicio» cuentan como error de la regla 3.",
+        "servicio» cuentan como error de la regla 3, y sus facturas «no se encontraron "
+        "servicios seleccionables» no pueden ir en el archivo (van a mano, DGH-14).",
     )
     args = ap.parse_args(argv)
 
@@ -482,12 +504,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: no encontré los archivos: {', '.join(faltan) or args.archivos}")
         return 1
     rechazados: set[tuple[str, str]] = set()
+    a_mano: set[str] = set()
     for r_err in args.rechazados or []:
         try:
+            a_mano_este: set[str] = set()
             rechazados |= {
                 (clave_factura(f), _codigo_limpio(c))
-                for f, c in leer_rechazados_dgh([Path(r_err.strip().strip('"'))])
+                for f, c in leer_rechazados_dgh(
+                    [Path(r_err.strip().strip('"'))], a_mano=a_mano_este
+                )
             }
+            a_mano |= {clave_factura(f) for f in a_mano_este}
         except (OSError, ValueError) as exc:
             print(f"ERROR: no pude leer el archivo de errores de DGH {r_err}: {exc}")
             return 1
@@ -498,7 +525,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.base:
         print(f"Leyendo la base DGH: {args.base} (puede tardar si pesa mucho)...")
         indice = indice_desde_base(Path(args.base), rechazados)
-    resultados = verificar_varios(rutas, indice, Path(args.modelo) if args.modelo else None)
+    resultados = verificar_varios(rutas, indice, Path(args.modelo) if args.modelo else None, a_mano)
     for res in resultados:
         print()
         for linea in res.lineas():

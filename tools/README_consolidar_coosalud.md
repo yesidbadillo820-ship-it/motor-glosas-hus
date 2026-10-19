@@ -150,6 +150,15 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
      - `CODIGO_CON_ESPACIOS`: códigos que en la base DGH traen un espacio
        común al final. El OBJECIONES los escribe limpios (a DGH no le molesta
        el espacio de los bordes).
+     - `A_MANO_EN_DGH` (va de primera, solo con `--sacar-no-seleccionables`):
+       las facturas a las que DGH ya contestó «no se encontraron servicios
+       seleccionables» (en el Excel de errores de `--rechazados`). Ningún
+       código lo arregla (DGH-14). Sacarlas del reintento lo ordena el auditor
+       (DGH-01): sin la orden siguen en el OBJECIONES, el bot lo avisa y el
+       verificador da ROJO. Con la orden salen del archivo y quedan aquí, con
+       el servicio, el código de glosa, el valor, la observación y la nota de
+       lo que se completó, reubicó o ajustó. Si todo el lote va a mano, no
+       sale OBJECIONES para subir.
      - `NO_ACEPTADOS_DGH`: renglones de la base que **no se usan**: los que
        DGH ya contestó que la cuenta no tiene (`--rechazados`) y los que en la
        base traen **espacio duro** (carácter 160). El 09-10-2026 el `37915AV`
@@ -175,12 +184,16 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
      el formato del modelo, CDCONSEC 1..N con uno por factura, reglas 1 a 4,
      y que nada pase del valor del servicio ni del saldo en DGH. Un código
      que DGH no acepta (espacio duro, o en el Excel de errores con
-     `--rechazados`) es ERROR. La pantalla dice **VERDE** o **ROJO** por lote;
+     `--rechazados`) es ERROR, y también una factura que DGH ya contestó «no
+     se encontraron servicios seleccionables». La pantalla dice **VERDE** o **ROJO** por lote;
      con ROJO no se sube. A mano:
 
      ```
      py tools\verificar_objeciones_dgh.py "CONSOLIDADOS" --base "BASE_DGH.xlsx" --modelo "OBJECIONES.xlsx" --rechazados "ERRORES.xlsx"
      ```
+
+     Si un lote quedó sin OBJECIONES porque todo va a mano, no hay archivo
+     que verificar: el verificador contesta «no encontré los archivos».
 
 ## 3) Defensas incluidas (validadas con revisión adversarial)
 
@@ -211,6 +224,10 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
    py consolidar_coosalud.py --carpeta ... --fecha DD/MM/AAAA --servicios BASE_DGH.xlsx --rechazados "ERRORES.xlsx"
    Esos códigos no se vuelven a escribir en su factura; sus glosas pasan a
    otro renglón de la misma factura (hojas COMPLETADOS y NO_ACEPTADOS_DGH).
+   Si DGH contesta «no se encontraron servicios seleccionables», el mismo
+   comando lo avisa y el verificador da ROJO: por archivo no entran (DGH-14).
+   Si el auditor ordena sacarlas, se agrega --sacar-no-seleccionables y van a
+   la hoja A_MANO_EN_DGH (DGH-01).
 6. Para los demás errores de DGH: CORREGIR ERRORES DGH.bat
    - Quita las facturas que "ya se encuentran Objetadas" (normal si ya se
      subieron en un cargue anterior; no hay nada que hacer con ellas).

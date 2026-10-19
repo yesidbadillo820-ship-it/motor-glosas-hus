@@ -131,6 +131,14 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
 
      Antes de entregar, se compara cada combinación factura-código con lo
      que DGH ya validó y se avisa cuáles son nuevas.
+   - **Si DGH devuelve «no se encontraron servicios seleccionables»**, ningún
+     código lo arregla: esa factura se digita a mano en DGH (DGH-14). Con
+     `--rechazados "<el Excel de errores>"` el consolidado lo avisa y el
+     verificador da ROJO. Si Yesid ordena sacarlas (DGH-01), se agrega
+     `--sacar-no-seleccionables` y quedan en la hoja `A_MANO_EN_DGH` del
+     REVISAR, con lo que se digita. Pasó con las mismas 9 facturas viejas el
+     22-09 y en el cargue con fecha 09-10 (`ERRORES_3.xlsx`, 19-10). El 19-10
+     Yesid las vio en DGH «SIN SERVICIOS EN DGH» (P-74).
    - **Si DGH devuelve «El VALOR OBJECION no puede ser mayor al valor del
      servicio»** en un renglón completado o reubicado, es que DGH midió contra
      lo que paga la entidad (VR ENT), que es menor que el valor unitario de la
