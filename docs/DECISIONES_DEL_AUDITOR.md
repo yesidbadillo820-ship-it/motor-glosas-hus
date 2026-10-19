@@ -1580,6 +1580,8 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   no son y la idea es que todo salga limpio». → *Sin preguntar:* armar así la
   frase, con el valor de «Acepta IPS». *(13-10-2026 · chat de ese día;
   `app/services/mesa_conciliacion.py`, `texto_de_la_conciliacion`)*
+  **Cambió el 19-10-2026 (MC-14):** donde decía «ESE HUS ACEPTA» ahora dice
+  «EPS ACEPTA» o «ASEGURADORA ACEPTA». El resto de la regla sigue igual.
 - **MC-02 · TOTAL quiere decir todo lo que está POR CONCILIAR en la mesa.**
   Vale aunque en la glosa inicial ya se hubiera aceptado una parte: glosa
   $15.700, ya aceptado $600, se aceptan los $15.100 → TOTAL. Escogió «TOTAL
@@ -1662,9 +1664,80 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       acta»;
     - si se deja en blanco, va la razón social sin la forma legal;
     - el número se guarda sin el «N°» que se escriba delante.
+- **MC-13 · «Refacturar» va en la frase.** Sus palabras: «en el botón
+  cuando le den refacturar salga un mensaje como el que tenemos ya
+  disponible». A la pregunta de qué frase sale, escogió «Se agrega a la
+  frase»: a la frase de siempre se le pone al final «SE REFACTURA POR EL
+  VALOR DE $X.», y si solo hay refacturar sale «EN CONCILIACION SE
+  REFACTURA POR EL VALOR DE $X». El texto de las dos frases lo propuso
+  Claude en la pregunta y él lo escogió. → *Sin preguntar:* así.
+  *(19-10-2026 · chat de ese día, con la mesa del acta 897 de POSITIVA)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - con solo refacturar, la casilla del texto se bloquea, como con las
+      otras frases fijas;
+    - pegado a una frase fija va con punto: «EN CONCILIACION EPS LEVANTA
+      GLOSA. SE REFACTURA POR EL VALOR DE $X.»;
+    - un texto escrito a mano no se toca: no se le agrega la cola;
+    - la cola también va a la observación de la nota crédito, porque esa
+      observación es la misma frase del acta (MC-01);
+    - solo refacturar no decide el renglón: no lo deja RATIFICADO ni lo
+      saca de «sin decidir»;
+    - con un ratificado parcial (un acta empezada), la casilla sigue
+      abierta con el concepto, sin la frase de solo refacturar.
+- **MC-14 · La frase nombra a la entidad: EPS o ASEGURADORA, también al
+  aceptar.** Sus palabras: «al momento de que le de refacturar, tambien hay
+  de desprecesiar cuando son aseguradoras y eps para tener esas dos
+  respuestas una, EN CONCILIACION EPS ACEPTA GLOSA O LEVANTA GLOSA Y LA OTRA
+  QUE DIGA EN CONCILIACION ASEGURADORA ACPETA O LEVANTA GLOSA». A la pregunta de qué cambia, escogió «También el
+  "acepta"», sabiendo que cambia MC-01. Salen así:
+  - «EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR
+    CONCEPTO DE, X.»
+  - «EN CONCILIACION ASEGURADORA ACEPTA GLOSA…»
+  - «EN CONCILIACION ASEGURADORA LEVANTA GLOSA»
+  - «… ASEGURADORA LEVANTA LA DIFERENCIA POR EL VALOR DE $X.»
+
+  → *Sin preguntar:* así. *(19-10-2026)*
+  - **Lo propuso Claude** (falta que lo confirme): la opción que escogió
+    traía «EPS ACEPTA GLOSA…» y «ASEGURADORA ACEPTA GLOSA…»; los demás
+    ejemplos («… ASEGURADORA LEVANTA LA DIFERENCIA…») y que la frase del
+    ratificado (MC-07) no nombre a nadie los puso Claude.
+- **MC-15 · EPS o aseguradora: una casilla en «Datos del acta».** Escogió
+  «Casilla en Datos del acta (Recomendado)»: el motor marca ASEGURADORA
+  cuando la razón social dice SEGUROS o ASEGURADORA, y el gestor la puede
+  cambiar. Para las que no son ni EPS ni aseguradora (ADRES, Dispensario,
+  Policía, FOMAG, secretarías) escogió «EPS, como hoy (Recomendado)».
+  → *Sin preguntar:* así. *(19-10-2026)*
+  - Esto decide **cómo** se escoge para la frase del acta (una casilla con
+    sugerencia), no **qué** es una aseguradora: eso sigue en P-25 y P-73.
+- **MC-16 · En la mesa se ven los soportes de la respuesta de glosa ya
+  enviada.** Sus palabras: «me gustaria que esos soportes aparte de la carpeta
+  de radicacion y aparte los soportes de lo que se les contesta a la eps en
+  glosas que quedan en las carpetas de Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\0-INFORMACION
+  COORDINACION\0. GESTION ENTIDADES\2. TRAMITE DE GLOSAS\2026\RESPUESTA
+  GLOSAS (GI-GR-DEV)\10. OCTUBRE… para asi poder esos soportes que se han
+  enviado ya en respuesta a la eps». Ahí hay una carpeta por mes, una por entidad dentro
+  de cada mes y una por consecutivo dentro de cada entidad
+  (`GI-13-5588-2026\SOPORTES\RGI_HUS547353.pdf`). Además hay un Excel por
+  mes, con las hojas INICIAL, RATIFICADA y DEVOLUCIONES, que relacionan la
+  factura con su consecutivo GI, GR o DEV. → *Sin preguntar:* leer de ahí.
+  *(19-10-2026 · chat de ese día; la estructura salió de los listados que
+  él corrió)*
+  - **2025 también.** A la pregunta «¿la mesa también debe buscar en las
+    respuestas de 2025?» contestó: «en 2025 tambien». La carpeta de 2025
+    tiene otra forma: `2025\01-CONSOLIDADOS TRAMITE GLOSA\02 - RESPUESTA
+    GLOSAS (GI-GR-DEV)\<mes>\<entidad>\<consecutivo>`, con archivos como
+    `HUS314238 TRAMITE RESPUESTA GLOSA.pdf`. Hay Excel de mes solo para abril,
+    mayo y junio; el consolidado del año (`2025 (DESDE ENERO) CONSOLIDADO
+    RADICACION  RTA GLOSAS.xlsx`, hojas GLOSA INICIAL y GLOSA RATIFICADA)
+    relaciona factura y consecutivo. *(19-10-2026 · listados de ese día)*
+  - **Lo propuso Claude** (falta que lo confirme): buscar desde 2025 hasta el
+    año en curso con las dos formas, para que 2027 entre solo.
 
 ### Ya no se hace (cambiado después)
 
+- «EN CONCILIACION ESE HUS ACEPTA GLOSA…» (MC-01, 13-10): desde el 19-10 vale
+  MC-14, con «EPS ACEPTA» o «ASEGURADORA ACEPTA». Las actas de antes se
+  siguen leyendo.
 - «Para FF.MM./Dispensario: el anclaje de urgencias es el Art. 168» (system
   prompt, PR #711, 11-09): desde el 14-10 vale MG-09.
 - Las versiones viejas del código del ADRES: el código interno de DGH (21-08),
@@ -1917,7 +1990,10 @@ aquí y pasa a su frente.
   `BITACORA.md:24039-24044` y `:24540-24569` · lo entregan Costos y el área)*
 - **P-25 · Quién cuenta como «aseguradora» (DS-13).** *Mientras tanto:* las de
   aseguradoras y ARL se analizan, y las del Dispensario van con plantilla.
-  *(25-08-2026 · `BITACORA.md:25412-25414` · decide el área)*
+  *(25-08-2026 · `BITACORA.md:25412-25414` · decide el área)* Para la frase
+  del acta de conciliación, Yesid escogió el 19-10-2026 una casilla que el
+  gestor puede cambiar (MC-15). Qué cuenta como aseguradora (las ARL, por
+  ejemplo) sigue abierto: P-73.
 - **P-26 · Una sola apertura para los escritos.** Hoy conviven tres: la del bot de
   lotes, la del banco del motor web («…GLOSA POR CONCEPTO DE…») y la del texto
   fijo del DMBUG. *Mientras tanto:* cada camino con la suya.
@@ -2308,3 +2384,18 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   modelo. La mesa avisa al cerrar cuántos quedan sin decidir, y la hoja
   REVISION los cuenta aparte. *(06-10-2026 ·
   `bitacora/2026-10-06_1318_datos-del-acta-…:30-40` · decide Yesid)*
+- **P-72 · El acta ya cerrada: ¿la frase con que se firmó o la de hoy?** La
+  frase cambió el 19-10-2026 (MC-14: «EPS/ASEGURADORA ACEPTA» en vez de «ESE
+  HUS ACEPTA»). Una mesa cerrada antes, al volver a descargarla, saldría
+  distinta al acta firmada. *Mientras tanto:* una mesa cerrada sale con la
+  frase guardada al cerrarla, y en una mesa cerrada no se cambia el tipo de
+  entidad (lo propuso Claude). *(19-10-2026 · revisión en contra · decide
+  Yesid)*
+- **P-73 · Qué cuenta como aseguradora en la casilla (MC-15).** La sugerencia
+  solo mira SEGUROS o ASEGURADORA en la razón social. Quedan como EPS: las
+  ARL escritas sin esa palabra (ARL SURA, ARL COLMENA, ARL POSITIVA,
+  POSITIVA a secas), y los nombres cortos (LA PREVISORA S.A., MAPFRE,
+  MUNDIAL, HDI, SBS, ALLIANZ, BOLÍVAR, SOLIDARIA, LA EQUIDAD). Y al revés:
+  «INSTITUTO DE SEGUROS SOCIALES» sale ASEGURADORA. *Mientras tanto:* la
+  casilla dice qué sugirió («Según la razón social (EPS)») y el gestor la
+  cambia. *(19-10-2026 · revisión en contra · decide Yesid)*

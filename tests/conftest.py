@@ -58,6 +58,10 @@ os.environ["RESULTADOS_ANALISIS_EN_DISCO"] = "0"
 # Varias pruebas reconstruyen un índice de juguete y lo guardaban ahí; en el PC
 # del motor eso pisaba el índice real y obligaba a recorrer Y: entero otra vez.
 os.environ["SOPORTES_INDICE_RUTA"] = str(Path(_CARPETA_DE_PRUEBA, "soportes_indice.json"))
+# 19-10-2026: lo mismo con el índice de las respuestas de glosa enviadas (MC-16):
+# en el PC del motor las pruebas no deben leer ni pisar el real, ni recorrer Z:.
+os.environ["RESPUESTAS_GLOSA_INDICE"] = str(Path(_CARPETA_DE_PRUEBA, "respuestas_glosa.json"))
+os.environ["RESPUESTAS_GLOSA_RAIZ"] = str(Path(_CARPETA_DE_PRUEBA, "no_existe_respuestas"))
 
 
 @pytest.fixture
