@@ -68,6 +68,38 @@ en singular, y el lector no la conocía. Se iba por el CUPS y habría escrito
 831207 donde el DGH tiene 831207A (DGH-13). Se agregó el nombre, sin quitar los
 viejos.
 
+**La revisión independiente (cuatro revisores, el mismo día).**
+
+- **El archivo del lote salió bien.** Uno rehízo el cruce por su cuenta, sin
+  mirar el bot, y llegó a los mismos 60 renglones, los mismos códigos y los
+  mismos valores. Otro confirmó que los 11 códigos de glosa son exactamente los
+  aprobados.
+- **El bot tenía fallas que habrían salido en el próximo lote**, y los otros
+  dos las sacaron con lotes armados a propósito. Se corrigieron todas, cada una
+  con su prueba, sin que el archivo de este lote cambiara:
+  - **Un ítem que la factura no tiene caía en otro parecido, como seguro.**
+    TRAMADOL 50 se iba al de 100, y SOLUCIÓN SALINA 250 al de 100. Ahora, si
+    las cifras de AXA no están en el nombre del DGH, es otro producto. Y si
+    empatan productos distintos, no se carga.
+  - **El cupo se repartía en el orden del archivo.** Un renglón dudoso le podía
+    quitar el servicio a uno seguro. Ahora va primero lo seguro, y un dudoso
+    cuyo servicio ya está ocupado se completa con otro de la factura (regla 3).
+  - **Algunas MEDIA quedaban fuera de REVISAR.** Ahora todo lo que no es seguro
+    va a REVISAR, con su porqué.
+  - **Una causal fuera de la lista aprobada recibía igual un código.** Una
+    estancia, por ejemplo, recibía CL5801. Ahora sale sin código y se avisa,
+    como dice OT-05.
+  - **Las cuentas del NO CUADRA.** Lo que no cabía se contaba dos veces, y al
+    rebajar en proporción se perdía o se creaba un peso. Ahora el archivo más
+    lo que no va da siempre lo que glosó AXA.
+  - **La lectura.** El TOTAL con la factura repetida entraba como glosa, los
+    ítems con la línea mala se pegaban a otra factura, la hoja de ítems con
+    otro nombre no se leía y el código de glosa sucio pasaba tal cual.
+  - **La pantalla** no reconocía el archivo con los nombres cortos de columna,
+    y lo mandaba a SALUD TOTAL.
+  - **El reporte de cruce (de todas las entidades)** decía «Revisar 8» con 12
+    renglones en la hoja REVISAR. Ahora cuenta lo mismo.
+
 #### PENDIENTE
 
 - **SLNSERPRO de AXA sin comprobar (P-80).** AXA es SOAT, como el ADRES, y al
@@ -87,25 +119,34 @@ viejos.
 #### CHANGELOG
 
 - **`tools/organizar_objeciones_axa.py`** (nuevo):
-  - Lectura: `leer_axa()` (hoja GLOSA y DETALLE ITEMS), `leer_detalle()`,
-    `_pegar_items()` (por la línea, y si no cuadra por el código SOAT, con
-    aviso) y `items_del_texto()` para cuando no viene la hoja DETALLE.
-  - Códigos: `codigo_de_glosa()`, `causa_del_item()` y `CODIGO_DEL_ITEM`, con
-    la clasificación aprobada. Una causal nueva sale sin código y se avisa.
-  - Cruce: `_pedazos_de_cirugia()`, `_por_homologacion()` (lee
-    `app/data/cups_soat_homologacion.json.gz` al revés), `_por_el_motor()` y
-    `servicios_del_item()`.
-  - Tope: la clase `Servicio` mide el cupo por código (todos sus renglones), y
-    `_repartir()` nunca lo pasa.
+  - Lectura: `leer_axa()` (la hoja GLOSA por su nombre o sus columnas, y la de
+    los ítems), `leer_detalle()`, `_pegar_items()` (por la línea; si no cuadra,
+    sólo al ÚNICO renglón de grupo posible, y si no, aviso) e
+    `items_del_texto()` para cuando no viene la hoja DETALLE.
+  - Códigos: `codigo_de_glosa()` (sobre lo que AXA dice que objeta, sin el
+    porqué), `causa_del_item()` y `CODIGO_DEL_ITEM`, con la clasificación
+    aprobada. Una causal nueva sale sin código y se avisa.
+  - En tres pasos (`construir_filas()`):
+    1. Planear sin tocar el cupo: `_resolver_solo()` (la homologación de
+       `app/data/cups_soat_homologacion.json.gz` al revés, y el motor común),
+       `_pedazos_de_cirugia()` (sólo con los renglones que no se resolvieron
+       solos) y `_planear_grupo()` con `servicios_del_item()`.
+    2. El cupo, de lo más seguro a lo menos: `_asignar()` nunca pasa el cupo
+       de un servicio (la clase `Servicio`, todos sus renglones juntos).
+    3. Las filas, en el orden del archivo de AXA.
   - Lo que no cabe va al reporte como SIN CRUCE, con «NO VA EN EL ARCHIVO», y
     a `avisos_del_lote()` con la cifra.
-- **`tools/_cruce_dgh.py`**: alias «SERVICIO DGH» de la columna del código.
-- **`app/services/objeciones_dgh_service.py`**: entidad `axa` y armador
-  `_filas_axa`. **`static/index.html`**: la ayuda del botón nombra a AXA.
+- **`tools/_cruce_dgh.py`**: alias «SERVICIO DGH» de la columna del código, y en
+  el RESUMEN del reporte, «Revisar N» cuenta lo mismo que la hoja REVISAR.
+- **`app/services/objeciones_dgh_service.py`**: entidad `axa` (con los nombres
+  cortos de columna en las señas) y armador `_filas_axa`. Al reconocer el
+  archivo, una hoja llamada GLOSA va primero.
+- **`static/index.html`**: la ayuda del botón nombra a AXA.
 - **`docs/DECISIONES_DEL_AUDITOR.md`**: OT-05, OT-06 y P-80. DGH-06 y DGH-16
   pasan a 14 entidades.
 - Pruebas:
-  - `tests/test_tools/test_organizar_objeciones_axa.py`: 61 pruebas.
+  - `tests/test_tools/test_organizar_objeciones_axa.py`: 104 pruebas, con una por
+    cada falla que encontró la revisión.
   - En `tests/test_services/test_objeciones_dgh_service.py`: que AXA se
     reconoce, que no le roba el archivo a ninguna otra entidad, y el lote de
     punta a punta.
