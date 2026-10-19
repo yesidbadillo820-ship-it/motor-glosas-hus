@@ -142,15 +142,34 @@ def test_si_groq_no_tiene_ninguno_activo_hay_problemas(como, con_clave_groq):
     assert all(m["disponible"] is False for m in det["cadena"])
 
 
-def test_si_la_consulta_en_vivo_falla_sigue_lista_con_aviso(como, con_clave_groq):
-    def caida(clave):
-        raise ConnectionError("sin red")
+def test_si_la_consulta_falla_por_algo_raro_sigue_lista_con_aviso(como, con_clave_groq):
+    def rara(clave):
+        raise ValueError("respuesta sin la forma esperada")
 
-    modelos_groq.verificar_ahora(caida)
+    modelos_groq.verificar_ahora(rara)
     d = como("SUPER_ADMIN").json()
     assert d["estado"] == "LISTA"
     assert d["detalle"]["verificacion"] == "FALLO"
     assert "lista del código" in d["detalle"]["aviso"]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ConnectionError("sin red"),
+        RuntimeError("Error code: 401 - Invalid API Key"),
+        TimeoutError("timed out"),
+    ],
+)
+def test_sin_red_o_con_la_clave_rechazada_tiene_problemas(como, con_clave_groq, error):
+    """19-10-2026 (revisión en contra): con la clave rechazada o sin conexión
+    con Groq no sale ningún análisis; decir «lista» era mentirle al gestor."""
+
+    def falla(clave):
+        raise error
+
+    modelos_groq.verificar_ahora(falla)
+    assert como("AUDITOR").json()["estado"] == "CON_PROBLEMAS"
 
 
 def test_sin_clave_de_groq_no_hay_ia(como, monkeypatch):

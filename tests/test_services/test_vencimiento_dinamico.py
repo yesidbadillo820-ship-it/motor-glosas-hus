@@ -178,14 +178,24 @@ class TestLaPantallaAvisaEnRojo:
     def _html(self) -> str:
         return io.open("static/index.html", encoding="utf-8").read()
 
-    def test_cuenta_las_criticas_de_tres_dias(self):
+    # 19-10-2026: la tarjeta «Próximas a vencer» de Analizar se cambió por una
+    # sola línea que lee /alertas/vencimientos, la misma fuente y los mismos
+    # umbrales de la pantalla Vencimientos. La regla sigue: lo crítico va en
+    # rojo ANTES de vencerse. La línea se corre de verdad, con node, en
+    # tests/test_frontend/test_el_cero_de_vencimientos_no_puede_mentir.py.
+    def _linea(self) -> str:
         html = self._html()
-        assert "nCriticas" in html and "d <= 3" in html
+        return html.split("function paVencimientosHTML(d){", 1)[1].split("\n}\n", 1)[0]
+
+    def test_cuenta_las_criticas_de_tres_dias(self):
+        linea = self._linea()
+        assert "criticas = c.CRITICA || 0" in linea
+        assert "(u.critica || 2)" in linea, "el umbral es el de la pantalla Vencimientos"
 
     def test_las_criticas_pintan_en_rojo(self):
-        html = self._html()
-        assert "≤3 días" in html
-        assert "(nVencidas > 0 || nCriticas > 0) ? 'down' : 'neutral'" in html
+        linea = self._linea()
+        i = linea.index("if(criticas > 0){")
+        assert "pa-vence-rojo" in linea[i : i + 120]
 
     def test_ya_no_promete_un_demonio(self):
         assert "demonio" not in self._html().lower()

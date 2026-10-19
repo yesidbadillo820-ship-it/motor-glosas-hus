@@ -14002,6 +14002,43 @@ def _motivo_del_fallo(e: BaseException) -> str:
     return f"{tipo}: {texto}" if texto else tipo
 
 
+# 19-10-2026 — ANTHROPIC SIN RED: NO INSISTIR EN CADA LLAMADA.
+#
+# Yesid: «mas de 2 minutos para procesar una glosa» (CL0101 de COOSALUD por
+# $10.586.060, que salió «groq/openai/gpt-oss-120b [degradado]»). Una glosa de
+# $10 millones o más se manda a Claude (R-CEREBRO #5), y la red del HUS corta
+# Anthropic desde el 28-09. Cada llamada hacía tres intentos con conexión de
+# hasta 15 s y esperas de 2, 4 y 6 s —casi un minuto— antes de pasar a Groq, y
+# eso se repetía en el dictamen, el segundo intento y la autocrítica, y en la
+# glosa siguiente. El auditor forense ya no insiste 10 minutos con un proveedor
+# caído (`auditor_forense._sigue_caido`); el dictamen no tenía esa memoria.
+#
+# Ahora: si los tres intentos fallan por la RED (httpx.TransportError), se anota
+# y durante 10 minutos `_llamar_anthropic` contesta de una que no hay conexión,
+# y la cadena sigue con Groq sin esperar. Un 429/529 o una clave mala no se
+# anotan: eso no es la red. Cuando Anthropic vuelve a contestar, se borra.
+ESPERA_ANTHROPIC_SIN_RED_S = 600.0
+_anthropic_sin_red: dict = {"hasta": 0.0, "motivo": ""}
+
+
+def _anthropic_sigue_sin_red() -> str:
+    """El motivo, si Anthropic falló por la red hace menos de 10 minutos; "" si no."""
+    if time.time() < _anthropic_sin_red["hasta"]:
+        return _anthropic_sin_red["motivo"]
+    return ""
+
+
+def _anotar_anthropic_sin_red(motivo: str) -> None:
+    _anthropic_sin_red["hasta"] = time.time() + ESPERA_ANTHROPIC_SIN_RED_S
+    _anthropic_sin_red["motivo"] = motivo
+
+
+def _olvidar_anthropic_sin_red() -> None:
+    """Anthropic contestó (o una prueba empieza de cero)."""
+    _anthropic_sin_red["hasta"] = 0.0
+    _anthropic_sin_red["motivo"] = ""
+
+
 class GlosaService:
     def __init__(
         self,
@@ -23763,6 +23800,14 @@ class GlosaService:
         """
         if not self.anthropic_key:
             raise RuntimeError("Anthropic API key no configurada")
+        _sin_red = _anthropic_sigue_sin_red()
+        if _sin_red:
+            # Se probó hace poco y la red no lo dejó pasar: la cadena sigue
+            # con el siguiente proveedor sin perder otro minuto.
+            raise RuntimeError(
+                f"Anthropic sin conexión ({_sin_red}); no se vuelve a probar hasta dentro "
+                "de 10 minutos"
+            )
         # Ronda 49 fix: timeout más generoso para dictámenes largos con
         # max_tokens=2000. read_timeout 120s era justo y cortaba con
         # 'Stream idle timeout' en respuestas que rondaban los 100s.
@@ -23895,6 +23940,7 @@ class GlosaService:
                             _modelo_efectivo,
                             latencia_ms,
                         )
+                        _olvidar_anthropic_sin_red()
                         return content_text, f"anthropic/{_modelo_efectivo}"
                     err = data.get("error", {}).get("message", str(data)[:300])
                     status = resp.status_code
@@ -23939,6 +23985,8 @@ class GlosaService:
                 await _aio.sleep(espera)
                 continue
         # Después de 3 intentos fallidos
+        if isinstance(ultimo_error, httpx.TransportError):
+            _anotar_anthropic_sin_red(_motivo_del_fallo(ultimo_error))
         raise RuntimeError(
             f"Anthropic falló tras 3 intentos por timeout/red: "
             f"{type(ultimo_error).__name__}: {str(ultimo_error)[:200]}"

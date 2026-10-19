@@ -3520,7 +3520,10 @@ def detectar_glosas_similares_en_bloque(
     }
 
 
-@router.get("/{glosa_id}", response_model=GlosaExpedienteOut)
+# 19-10-2026: «:int» para que esta ruta no se coma /duplicados ni /mi-estilo,
+# que están declaradas más abajo: la palabra se tomaba como id y contestaba 422,
+# y el aviso de «esta factura ya fue cargada» nunca salía en Analizar.
+@router.get("/{glosa_id:int}", response_model=GlosaExpedienteOut)
 def obtener_glosa(
     glosa_id: int,
     db: Session = Depends(get_db),

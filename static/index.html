@@ -118,6 +118,7 @@ body.dark{
    1,09 a 1 y el aviso «El escrito no está listo para radicar», de 1,14 a 1.
    Aquí adentro rigen los colores del modo claro. Lo prueba
    tests/test_frontend/test_todo_se_lee_y_se_entra_sin_estorbos.py. */
+body.dark #f-factura-conceptos,
 body.dark #p-analizar .result-area{
   --bg:#F5F7FA; --bg-card:#FFFFFF; --bg-subtle:#ECEFF1;
   --c-verde:#047857; --c-amber:#C44500;
@@ -125,6 +126,9 @@ body.dark #p-analizar .result-area{
   --text:#212B36; --text2:#455A64; --text3:#546E7A; --text4:#90A4AE;
   color:var(--text);
 }
+/* Su fondo en línea es casi transparente sobre el panel oscuro: con la letra
+   del modo claro, «Entidad:» quedaba en 2,45 a 1 (revisión, 19-10). */
+body.dark #f-factura-conceptos{ background:#F5F7FA !important; }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{font-size:14px}
 
@@ -2738,8 +2742,14 @@ body.dark .pa-vence button{color:#90CAF9}
 .pa-pastilla.pa-falta svg,.pa-pastilla.pa-falta i{color:#8a3500}
 body.dark .pa-pastilla.pa-falta,body.dark .pa-pastilla.pa-falta svg,body.dark .pa-pastilla.pa-falta i{color:#fdba74}
 .pa-pastilla.pa-bien svg{color:var(--c-verde)}
+span.pa-pastilla.pa-fija{cursor:default}
+span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-card)}
+.pa-nota-abierta{flex-basis:100%;white-space:normal;border-style:dashed}
+.pa-choque{flex-basis:100%;justify-content:flex-start}
+.pa-choque > span{white-space:normal}
+.pa-nota-abierta:hover{background:var(--bg-card)}
 .pa-pastilla-x{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;
-  margin-left:.1rem;border-radius:999px;color:var(--text3)}
+  margin-left:.1rem;border-radius:999px;color:var(--text3);border:0;background:transparent;padding:0;cursor:pointer}
 .pa-pastilla-x:hover{background:var(--border);color:var(--text)}
 
 /* Lo leído en la glosa, en una línea de pastillas sin borde */
@@ -2782,6 +2792,7 @@ body.dark .pa-pastilla.pa-falta,body.dark .pa-pastilla.pa-falta svg,body.dark .p
   .pa-modelo{height:40px}
   .pa-enviar{width:40px;height:40px}
   .pa-pastilla-caja{max-width:120px}
+  .pa-pastilla-x{min-width:40px}
   /* En el celular no cabe la palabra «Automático»: queda el punto de color. */
   #pa-modelo-txt{display:none}
   .pa-caja-pie{gap:.3rem}
@@ -3184,7 +3195,7 @@ body.dark .pa-pastilla.pa-falta,body.dark .pa-pastilla.pa-falta svg,body.dark .p
 
           <label for="f-glosa" class="pa-solo-lector">Texto de la glosa (obligatorio)</label>
           <div class="pa-caja" id="pa-caja">
-            <textarea id="f-glosa" rows="3" placeholder="Pegue aquí la glosa de la entidad: el texto, la fila de Excel o el correo. El motor reconoce la entidad, el código y el valor, y busca los soportes de la factura en el servidor de radicación." required oninput="paPreviewLiveDebounced(); detectarEpsEnGlosa(); paPintarPastillas();" onpaste="setTimeout(detectarEpsEnGlosa, 50);" onkeydown="paTeclaEnLaCaja(event)"></textarea>
+            <textarea id="f-glosa" rows="3" placeholder="Pegue aquí la glosa de la entidad: el texto, la fila de Excel o el correo. El motor reconoce la entidad, el código y el valor, y busca los soportes de la factura en el servidor de radicación." required oninput="paCambioDeTexto(event); paPreviewLiveDebounced(); detectarEpsEnGlosa(); paPintarPastillas();" onpaste="setTimeout(detectarEpsEnGlosa, 50);" onkeydown="paTeclaEnLaCaja(event)"></textarea>
             <div class="pa-caja-pie">
               <div class="pa-caja-lado">
                 <button type="button" class="pa-redondo" id="pa-mas" aria-haspopup="menu" aria-expanded="false" aria-controls="pa-menu-mas" onclick="paMenu('pa-menu-mas', this)" title="Subir soportes, foto de la glosa, correo y más">
@@ -3307,7 +3318,7 @@ body.dark .pa-pastilla.pa-falta,body.dark .pa-pastilla.pa-falta svg,body.dark .p
                  tiene nada: es lo que convierte una afirmación en una prueba. -->
             <div class="field pa-field-tight">
               <label for="f-factura" class="pa-lbl-tiny">N° Factura <span style="color:#14b8a6" title="Con este número el motor lee los soportes del servidor de radicación">· enciende los soportes</span></label>
-              <input type="text" id="f-factura" placeholder="HUS0000487175" oninput="buscarConceptosFactura(this.value); paPintarPastillas();"/>
+              <input type="text" id="f-factura" placeholder="HUS0000487175" oninput="buscarConceptosFactura(this.value); paPintarPastillas();" onchange="paPintarPastillas()"/>
               <div id="f-factura-hint" style="font-size:.7rem;color:var(--text3);margin-top:.2rem;min-height:1em;"></div>
             </div>
             <div class="pa-row-2 pa-row-etapa">
@@ -8483,6 +8494,7 @@ async function _procesarFotoGlosa(input){
       ta.value = (ta.value ? ta.value + '\n' : '') + d.texto;
       if(typeof detectarEpsEnGlosa==='function') detectarEpsEnGlosa();
       if(typeof paPreviewLiveDebounced==='function') paPreviewLiveDebounced();
+      if(typeof paPintarPastillas==='function') paPintarPastillas();
       if(typeof toast==='function') toast('✓ Foto transcrita','Revise el texto antes de analizar','success');
     }
   } catch(e){
@@ -9512,6 +9524,8 @@ function cargarCasoEjemplo(){
     radicado: 'GLS-EJEMPLO-01',
     glosa: 'TA0201 - El cargo por consulta presenta diferencias con los valores pactados - CUPS 890750 - CONSULTA DE URGENCIAS POR ESPECIALISTA EN GINECOLOGIA Y OBSTETRICIA - Valor objetado: $24.900 - SE REALIZA OBJECIÓN POR MAYOR VALOR COBRADO DE ACUERDO A TARIFA CONTRATADA CON EPS FAMISANAR. SE OBJETA DIFERENCIA DE $ 24900, VALOR UNITARIO CONTRATADO PARA LA FECHA DE PRESTACIÓN DEL SERVICIO CON EPS FAMISANAR 90,000 EQUIVALENTE A TARIFA VALOR UNITARIO FACTURADO POR IPS $ 114,900',
   };
+  // El ejemplo es otra glosa: no hereda los PDF, el valor ni la glosa abierta (19-10).
+  if(typeof paOlvidarLaGlosaAnterior === 'function') paOlvidarLaGlosaAnterior();
   var sel = document.getElementById('eps-sel');
   if(sel){
     // Buscar la opción FAMISANAR en el dropdown; si no está, dejar la actual
@@ -9535,6 +9549,7 @@ function cargarCasoEjemplo(){
   if($('f-rad')) $('f-rad').value = fmt(a2);
   if($('f-rec')) $('f-rec').value = fmt(h);
   toast('Caso de ejemplo cargado','Famisanar · TA0201 · $114.900 facturado vs $90.000 reconocido. Presione «Analizar con IA» para ver la defensa.','success');
+  if(typeof paPintarPastillas === 'function') paPintarPastillas();
   // Scrollear al textarea + focus
   var t = $('f-glosa');
   if(t){ t.scrollIntoView({behavior:'smooth', block:'center'}); t.focus(); t.setSelectionRange(0,0); }
@@ -12276,6 +12291,11 @@ function cargarConceptoDeFactura(keyOrId){
   // código de glosa y CUPS. Se fija acá —el único sitio que lo sabe— y se
   // limpia en nuevaGlosa(), para que una glosa suelta no herede el último.
   window._conceptoEnCurso = (g.concepto_id != null ? g.concepto_id : null);
+  // 19-10-2026: como en «Analizar todos», un concepto escogido de la lista se
+  // analiza como concepto, con su modo (Defender / Aceptar). Con la glosa
+  // abierta, la flecha la re-analizaba como defensa aunque la pastilla dijera
+  // «Acepta: todo el concepto».
+  window._glosa_id_actual = null;
   // Guardar el modo y el valor parcial del concepto actual para que
   // analizar() los envie al backend
   var modoKey = (typeof keyOrId === 'string') ? keyOrId : null;
@@ -12283,6 +12303,8 @@ function cargarConceptoDeFactura(keyOrId){
     window._concepto_modo_actual = (window._concepto_modos && window._concepto_modos[modoKey]) || 'defender';
     window._concepto_valor_parcial = (window._concepto_parciales && window._concepto_parciales[modoKey]) || 0;
   }
+  // Al terminar de llenar el texto, las pastillas (con su «Acepta») se repintan.
+  setTimeout(function(){ if(typeof paPintarPastillas === 'function') paPintarPastillas(); }, 0);
   var editor = document.getElementById('f-glosa');
   if(editor){
     // Construir texto COMPLETO con los campos del Excel que SIRVEN para
@@ -13585,9 +13607,16 @@ function validarPDFs(input){
   for(var i=0;i<files.length;i++){ totalMB += files[i].size/(1024*1024); }
   totalMB = Math.round(totalMB * 10) / 10;
   var n = files.length;
-  if(n > 10){
-    info.innerHTML = '⚠ <b style="color:#dc2626">Máximo 10 archivos</b> — tiene '+n+'. Quite '+(n-10)+'.';
+  // 19-10-2026: el campo de los PDF quedó en «Ver todos los campos»: el aviso
+  // de #pdf-info no se veía al subir por el «+». Se dice también en un aviso.
+  var grande = Array.prototype.filter.call(files, function(f){ return f.size > 15*1024*1024; });
+  if(n > 10 || grande.length || totalMB > 80){
+    var motivo = n > 10 ? ('son ' + n + ' archivos y el máximo es 10')
+      : grande.length ? ('«' + grande[0].name + '» pasa de 15 MB')
+      : ('entre todos pesan ' + totalMB + ' MB y el máximo es 80 MB');
+    info.innerHTML = '⚠ <b style="color:#dc2626">No se pueden mandar así</b> — ' + escHtml(motivo) + '.';
     info.style.color = '#dc2626';
+    if(typeof toast === 'function') toast('Revise los PDF', 'No se pueden mandar así: ' + motivo + '. Quite alguno con su ×.', 'warning');
     return;
   }
   var complejidad = (n >= 2 ? 'ALTA (respuesta 4 párrafos)' : 'ESTÁNDAR');
@@ -17291,6 +17320,9 @@ async function _mostrarBannerAutopilot(glosaId){
 // Cambia a la pestaña Analizar y pre-rellena los campos desde la glosa
 async function responderGlosa(id){
   try{
+    // 19-10-2026: lo de la glosa que había (los PDF de otro paciente, el
+    // concepto marcado, la entidad) no pasa a la que se abre.
+    if(typeof paOlvidarLaGlosaAnterior === 'function') paOlvidarLaGlosaAnterior();
     // 🤖 R370: cargar asistente IA en paralelo (no bloqueante)
     if(typeof cargarAsistenteFicha === 'function') cargarAsistenteFicha(id);
     // Ronda 30: consultar autopilot en paralelo — no bloqueante
@@ -17305,7 +17337,9 @@ async function responderGlosa(id){
     // Soportes auto-detectados del servidor (\\Prime\radicacion_2026)
     // — corre en paralelo, no bloqueante. Aparece como banner verde
     // si hay PDFs disponibles para esta factura.
-    if(g.factura) _detectarSoportesParaFactura(g.factura);
+    // 19-10-2026: los soportes del servidor ya los muestra la pastilla de la
+    // caja (una sola consulta por factura, que queda en el registro de acceso
+    // a datos del paciente). El banner verde de aquí repetía la consulta.
 
     // 1. Cambiar a pestaña Analizar
     var tabs = document.querySelectorAll('.nb');
@@ -17389,6 +17423,13 @@ async function responderGlosa(id){
     // historial). analizar() lee window._glosa_id_actual y, si está
     // seteado, llama a POST /glosas/{id}/reanalizar.
     window._glosa_id_actual = id;
+    // La etapa con que la rehace el servidor (glosas.py: glosa.etapa or "RESPUESTA").
+    window._glosa_abierta_etapa = g.etapa || 'RESPUESTA';
+    // La glosa abierta no hereda lo que se marcó en otra (19-10).
+    window._concepto_modo_actual = null;
+    window._concepto_valor_parcial = 0;
+    PA_SALTADOS = {};
+    if(typeof paPintarPastillas === 'function') paPintarPastillas();
 
     // R-UI 27-abr-2026: si la glosa ya tiene dictamen guardado,
     // renderizarlo en result-area en vez de dejar la pantalla en
@@ -17537,12 +17578,19 @@ function _errorEnResultado(titulo, motivo, reintento){
   area.insertBefore(tarjeta, area.firstChild);
 }
 
-async function reanalizarConIA(glosaId){
+async function reanalizarConIA(glosaId, yaConfirmado){
   if(!glosaId){ alert('No hay glosa activa'); return; }
-  if(!confirm('Esto regenerará el dictamen de la glosa #' + glosaId + ' con la IA y reemplazará el actual. ¿Continuar?')) return;
+  // Desde analizar() ya se preguntó: salían dos ventanas seguidas (19-10).
+  if(!yaConfirmado && !confirm('Esto regenerará el dictamen de la glosa #' + glosaId + ' con la IA y reemplazará el actual. ¿Continuar?')) return;
   var _espera = _esperaEnResultado('Regenerando el dictamen de la glosa #' + glosaId + '…');
+  // Mientras se rehace, la flecha (y Ctrl+Enter) no lanza otro análisis
+  // de la misma factura: paEnviar mira este disabled (19-10).
+  var _flecha = document.getElementById('btn-analizar');
+  var _laApague = !!(_flecha && !_flecha.disabled);
+  if(_laApague) _flecha.disabled = true;
   try{
-    var tono = (document.querySelector('input[name="tono"]:checked')||{}).value || 'conciliador';
+    // El tono elegido vive en #tono-v; input[name="tono"] no existe en la página.
+    var tono = ((document.getElementById('tono-v') || {}).value) || 'conciliador';
     var modo = 'defender';
     var r = await fetch('/glosas/' + glosaId + '/reanalizar', {
       method:'POST',
@@ -17565,6 +17613,7 @@ async function reanalizarConIA(glosaId){
     if(typeof toast === 'function') toast('Error', 'No se pudo re-analizar: ' + _motivo, 'error');
   }finally{
     _espera.cerrar();
+    if(_laApague) _flecha.disabled = false;
   }
 }
 
@@ -17633,6 +17682,7 @@ function setEtapa(el){
   if(!parent) return;
   _marcarElegido(parent, el);
   document.getElementById('etapa-v').value=el.dataset.v;
+  if(typeof paPintarPastillas === 'function') paPintarPastillas();
 }
 
 function setTono(el){
@@ -17640,6 +17690,7 @@ function setTono(el){
   if(!parent) return;
   _marcarElegido(parent, el);
   document.getElementById('tono-v').value=el.dataset.v;
+  if(typeof paPintarPastillas === 'function') paPintarPastillas();
 }
 
 
@@ -17660,6 +17711,13 @@ function setTono(el){
 // paso ni se salta otro, y contesta al instante. La IA entra donde de verdad
 // aporta — en el análisis del final, que es el que ya existe.
 var PA_GUIA = { i: 0, datos: {}, arrancada: false };
+// Los pesos como se mandan: con centavos solo si los hay. fmtCOP redondea, y
+// la pastilla decía «$ 85.001» con 85.000,50 en el campo (revisión, 19-10).
+function _paPesos(v){
+  var n = Number(v || 0);
+  if(Math.abs(n - Math.round(n)) <= 0.004 || typeof fmtNumCentavos !== 'function') return fmtCOP(n);
+  return '$ ' + fmtNumCentavos(n);
+}
 
 // El orden es el que pidió Yesid. `campo` es el input de siempre que llena
 // cada paso: la guía no guarda datos aparte, escribe en el formulario real.
@@ -17708,7 +17766,7 @@ function paGuiaAvisos(d){
     avisos.push({t:'revisar', txt:'El concepto quedó muy corto. ¿Eso fue todo lo que mandó la EPS?'});
   }
   if(!d.factura){
-    avisos.push({t:'falta', txt:'Sin número de factura el motor no puede mirar el servidor de radicación: el dictamen no va a poder nombrar ni un soporte, y a la EPS le basta pedir el folio para ratificar.'});
+    avisos.push({t:'falta', txt:'Sin número de factura, el motor solo mira el servidor de radicación si el texto trae una factura que el servidor reconozca. Si no la reconoce, el dictamen no va a poder nombrar ni un soporte, y a la EPS le basta pedir el folio para ratificar.'});
   }
   return avisos;
 }
@@ -17738,7 +17796,7 @@ function paGuiaPintarResumen(d){
     ['Entidad', d.eps], ['Etapa', d.etapa],
     ['Radicación', d.f_rad], ['Recepción', d.f_rec],
     ['Factura', d.factura], ['Radicado', d.radicado],
-    ['Valor aceptado', d.valor ? fmtCOP(d.valor) : '$ 0'],
+    ['Valor aceptado', d.valor ? _paPesos(d.valor) : '$ 0'],
     ['Soportes', d.n_soportes ? (d.n_soportes + ' PDF') : 'ninguno']
   ];
   var h = '<div class="pa-burbuja pa-bot"><b>Esto es lo que tenemos.</b> Revíselo antes de que lo mande a analizar.</div>';
@@ -17809,21 +17867,25 @@ function paGuiaRender(){
     hilo.innerHTML = previo + '<div class="pa-burbuja pa-bot pa-actual">' + escHtml(p.pregunta)
       + (p.ayuda ? '<span class="pa-ayuda">' + escHtml(p.ayuda) + '</span>' : '') + '</div>';
     caja.innerHTML = paGuiaControl(p);
-    var pe = document.getElementById('pg-eps'), se = document.getElementById('eps-sel');
-    if(pe && se) pe.value = se.value;
   } else {
     var pasos = paGuiaPasos();
     if(PA_GUIA.i >= pasos.length){
-      hilo.innerHTML = paGuiaPintarHilo(PA_GUIA) + paGuiaPintarResumen(PA_GUIA.datos);
+      // El resumen dice lo que de verdad se va a mandar: lo de los campos.
+      hilo.innerHTML = paGuiaPintarHilo(PA_GUIA) + paGuiaPintarResumen(paDatosDeLosCampos());
       caja.innerHTML =
         '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaLanzar()">Analizar con IA</button>' +
-        '<button type="button" class="pa-link" onclick="paGuiaAtras()">Corregir el último dato</button>';
+        '<div class="pa-pie"><button type="button" class="pa-link" onclick="paGuiaAtras()">Corregir el último dato</button>'
+        + '<button type="button" class="pa-link" onclick="paGuiaCerrar()">Cancelar</button></div>';
       hilo.scrollTop = hilo.scrollHeight;
       return;
     }
     hilo.innerHTML = paGuiaPintarHilo(PA_GUIA);
     caja.innerHTML = paGuiaControl(pasos[PA_GUIA.i]);
   }
+  // El desplegable copia las opciones, no la elegida: sin esto «Continuar»
+  // cambiaba la entidad reconocida por «OTRA / SIN DEFINIR».
+  var pe = document.getElementById('pg-eps'), se = document.getElementById('eps-sel');
+  if(pe && se && se.value) pe.value = se.value;
   hilo.scrollTop = hilo.scrollHeight;
   foco = caja.querySelector('input,textarea,select');
   if(foco && foco.type !== 'file') foco.focus();
@@ -17841,7 +17903,7 @@ function paGuiaControl(p){
   }
   var atras = (lineal && PA_GUIA.i > 0)
     ? '<button type="button" class="pa-link" onclick="paGuiaAtras()">Atrás</button>' : '';
-  var cerrar = lineal ? '' : '<button type="button" class="pa-link" onclick="paGuiaCerrar()">Cancelar</button>';
+  var cerrar = '<button type="button" class="pa-link" onclick="paGuiaCerrar()">Cancelar</button>';
   var pie = '<div class="pa-pie">' + saltar + atras + cerrar + '</div>';
   function _val(id){ var e = document.getElementById(id); return e ? (e.value || '') : ''; }
   function _attr(v){ return escHtml(String(v || '')).replace(/"/g, '&quot;'); }
@@ -17883,11 +17945,15 @@ function paGuiaControl(p){
       + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder({factura:document.getElementById(\'pg-fac\').value,radicado:document.getElementById(\'pg-radic\').value})">Continuar</button>' + pie;
   }
   if(p.tipo === 'valor'){
-    return '<input type="number" id="pg-val" class="pa-input" min="0" placeholder="0" aria-label="Valor aceptado" value="' + _attr(lineal ? '' : _val('f-valacp')) + '"/>'
+    // Texto y no número: el campo numérico se comía los puntos de miles.
+    var actual = Number(_val('f-valacp')) || 0;
+    // Con sus centavos, tal cual: fmtCOP redondea y al reabrir se guardaba otro valor.
+    var escrito = actual > 0 ? (Math.round(actual) === actual ? actual.toLocaleString('es-CO') : actual.toLocaleString('es-CO', {minimumFractionDigits:2, maximumFractionDigits:2})) : '';
+    return '<input type="text" inputmode="decimal" id="pg-val" class="pa-input" placeholder="0" aria-label="Valor aceptado" value="' + _attr(escrito) + '"/>'
       + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-val\').value)">Continuar</button>' + pie;
   }
   if(p.tipo === 'texto'){
-    return '<textarea id="pg-txt" class="pa-input" rows="7" placeholder="Pegue aquí el texto de la glosa…" aria-label="Texto de la glosa"></textarea>'
+    return '<textarea id="pg-txt" class="pa-input" rows="7" placeholder="Pegue aquí el texto de la glosa…" aria-label="Texto de la glosa">' + escHtml(_val('f-glosa')) + '</textarea>'
       + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-txt\').value)">Continuar</button>' + pie;
   }
   // soportes: se reusa el input de archivos de siempre, sin moverlo de sitio.
@@ -17919,13 +17985,24 @@ function paGuiaResponder(v){
     }
     else if(p.tipo === 'factura'){
       d.factura = (v.factura || '').trim(); d.radicado = (v.radicado || '').trim();
-      _set('f-factura', d.factura); _set('f-radicado', d.radicado);
+      // Sin número no se toca nada (antes el campo quedaba vacío y la
+      // pastilla seguía mostrando la factura vieja).
+      if(d.factura){ _set('f-factura', d.factura); _set('f-radicado', d.radicado); }
       eco = d.factura ? escHtml(d.factura) : null;
       if(eco && d.radicado) eco += ' · rad. ' + escHtml(d.radicado);
     }
     else if(p.tipo === 'valor'){
-      d.valor = Number(v) || 0; _set('f-valacp', d.valor);
-      eco = fmtCOP(d.valor);
+      var pesos = paLeerPesos(v);
+      if(pesos === null){
+        var cajaV = document.getElementById('pa-guia-paso');
+        if(cajaV){
+          var viejoV = cajaV.querySelector('.pa-aviso'); if(viejoV) viejoV.remove();
+          cajaV.insertAdjacentHTML('afterbegin', '<div class="pa-aviso pa-aviso-revisar">No pude leer «' + escHtml(String(v)) + '» como pesos. Escríbalo así: 1.200.000</div>');
+        }
+        return;
+      }
+      d.valor = pesos; _set('f-valacp', d.valor);
+      eco = _paPesos(d.valor);
     }
     else if(p.tipo === 'texto'){
       d.texto = String(v); _set('f-glosa', d.texto);
@@ -17989,6 +18066,65 @@ function paGuiaLanzar(){
   if(typeof analizar === 'function') analizar();
 }
 
+// Lee una cifra como la escribe el gestor en Colombia: «1.200.000»,
+// «1200000», «85.000,50», «$ 85.000». El campo numérico del navegador dejaba
+// un solo punto: «1.200.000» quedaba en 1,2 y la pastilla decía «$ 1»
+// (revisión del 19-10). Si la cifra no se deja leer sin dudas, devuelve null
+// y no se escribe nada: es plata.
+function paLeerPesos(texto){
+  var s = String(texto === null || texto === undefined ? '' : texto).replace(/[\s$]/g, '');
+  if(!s) return null;
+  if(/^\d+$/.test(s)) return Number(s);
+  // Miles con punto y, si hay, centavos con coma: 1.200.000 / 85.000,50
+  if(/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) return Number(s.replace(/\./g, '').replace(',', '.'));
+  // Miles con coma y centavos con punto: 1,200,000 / 85,000.50
+  if(/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s)) return Number(s.replace(/,/g, ''));
+  // Solo centavos: 85000,50. Con punto, solo si no puede ser de miles
+  // (85000.50 sí; «1.20» o «12.5» no se adivinan).
+  if(/^\d+,\d{1,2}$/.test(s)) return Number(s.replace(',', '.'));
+  if(/^\d{4,}\.\d{1,2}$/.test(s)) return Number(s);
+  return null;
+}
+
+// 19-10-2026 (caso de Yesid, COOSALUD con el contrato del Dispensario).
+// ¿El texto nuevo de la caja es OTRA glosa? Pura. Sí, si había una glosa
+// (15 letras o más) y se borró toda, o si se PEGÓ (o arrastró) un texto que no
+// comparte su comienzo. Escribir o corregir letras nunca cuenta, aunque sea al
+// comienzo (revisión en contra: una tecla en «TA0201» borraba la factura).
+// `tipo` es el inputType del evento («insertFromPaste», «insertText»…).
+function paEsOtraGlosa(viejo, nuevo, tipo){
+  var v = String(viejo || '').replace(/\s+/g, ' ').trim();
+  var n = String(nuevo || '').replace(/\s+/g, ' ').trim();
+  if(v.length < 15) return false;
+  if(!n) return true;
+  if(!/^(insertFromPaste|insertFromDrop|insertReplacementText|insertFromYank)$/.test(String(tipo || ''))) return false;
+  var cabeza = function(s){ return s.slice(0, 30); };
+  if(n.indexOf(cabeza(v)) >= 0 || v.indexOf(cabeza(n)) >= 0) return false;
+  var comun = 0;
+  while(comun < v.length && comun < n.length && v.charAt(comun) === n.charAt(comun)) comun++;
+  if(comun >= 20) return false;
+  // Pegar un código o una palabra encima de otra deja casi todo igual: el
+  // final común más el comienzo común cubren buena parte del texto. Eso no es
+  // otra glosa («TA0202» → «TA0203» borraba todo; revisión, 19-10).
+  var fin = 0;
+  while(fin < v.length - comun && fin < n.length - comun && v.charAt(v.length - 1 - fin) === n.charAt(n.length - 1 - fin)) fin++;
+  return (comun + fin) < 0.6 * Math.min(v.length, n.length);
+}
+
+// La entidad que nombra el texto, entre las del desplegable: la más larga
+// que aparezca (NUEVA EPS antes que EPS). Pura; «''» si no nombra ninguna.
+function paEntidadDelTexto(texto, opciones, normalizar){
+  var t = normalizar(String(texto || '').slice(0, 800));
+  var mejor = '', largo = 0;
+  (opciones || []).forEach(function(v){
+    var vu = String(v || '').toUpperCase().trim();
+    if(!vu || /^OTRA/.test(vu)) return;
+    var vn = normalizar(v);
+    if(vn && vn.length >= 4 && t.indexOf(vn) >= 0 && vn.length > largo){ mejor = v; largo = vn.length; }
+  });
+  return mejor;
+}
+
 // ─── Lo que falta antes de analizar (19-10-2026) ─────────────────────────
 // Al tocar «enviar», el motor pregunta uno por uno SOLO lo que falta. Lo
 // demás ya está a la vista en las pastillas, cada una con su valor: la
@@ -18004,6 +18140,9 @@ function paQueFalta(d, saltados){
   var falta = [];
   var eps = String(d.eps || '').trim().toUpperCase();
   if((!eps || eps === 'OTRA / SIN DEFINIR' || eps === 'OTRA') && !saltados.eps) falta.push('eps');
+  // El texto nombra otra entidad que la elegida: se pregunta (el contrato y la
+  // tarifa salen de la entidad; 19-10, COOSALUD con el contrato del Dispensario).
+  else if(d.eps_en_texto && String(d.eps_en_texto).toUpperCase() !== eps && !saltados.eps) falta.push('eps');
   if(!String(d.factura || '').trim() && !saltados.factura) falta.push('factura');
   if((!d.f_rad || !d.f_rec) && !saltados.fechas) falta.push('fechas');
   return falta;
@@ -18033,7 +18172,9 @@ function paGuiaSaltar(){
 
 function paGuiaCerrar(){
   var caja = document.getElementById('pa-guia');
+  var tenia = !!(caja && caja.contains && typeof document !== 'undefined' && caja.contains(document.activeElement));
   if(caja) caja.hidden = true;
+  if(tenia){ var ta = document.getElementById('f-glosa'); if(ta) ta.focus(); }
   PA_GUIA = { i:0, datos:{}, arrancada:false };
 }
 
@@ -18090,6 +18231,7 @@ function _paArg(v){ return escHtml(String(v || '')).replace(/['"\\]/g, ''); }
 
 function _paVal(id){ var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; }
 
+
 // «2026-04-02» → «02/04/2026», sin pasar por Date: new Date('2026-04-02') es
 // la medianoche de Londres, que en Colombia todavía es el 1.º de abril.
 function _paFecha(iso){
@@ -18097,8 +18239,111 @@ function _paFecha(iso){
   return m ? (m[3] + '/' + m[2] + '/' + m[1]) : String(iso || '');
 }
 
+// Lo que analizar() va a mandar, leído de los campos de siempre.
+function paDatosDeLosCampos(){
+  var f = document.getElementById('f-pdf');
+  return {
+    eps: _paVal('eps-sel'), etapa: _paVal('etapa-v'), f_rad: _paVal('f-rad'), f_rec: _paVal('f-rec'),
+    factura: _paVal('f-factura'), radicado: _paVal('f-radicado'), valor: Number(_paVal('f-valacp')) || 0,
+    n_soportes: (f && f.files) ? f.files.length : 0, texto: _paVal('f-glosa')
+  };
+}
+
+// La entidad que nombra el texto, si es OTRA que la elegida («» si no choca).
+function paEntidadQueChoca(){
+  var sel = document.getElementById('eps-sel');
+  if(!sel || !sel.options) return '';
+  var eps = _paVal('eps-sel');
+  if(!eps || /^OTRA/i.test(eps)) return '';
+  var opciones = Array.prototype.map.call(sel.options, function(o){ return o.value; });
+  var enTexto = paEntidadDelTexto(_paVal('f-glosa'), opciones, _normalizarParaMatch);
+  return (enTexto && enTexto !== eps) ? enTexto : '';
+}
+
+function paUsarEntidad(v){
+  var sel = document.getElementById('eps-sel');
+  if(!sel) return;
+  sel.value = v;
+  sel.setAttribute('data-reconocida', v);
+  try{ sel.dispatchEvent(new Event('change', { bubbles: true })); }catch(e){}
+  paPintarPastillas();
+}
+
+// Lo que es de UNA glosa y no puede pasar a la siguiente: la entidad (con
+// ella van el contrato y la tarifa), la factura, las fechas, la etapa, el
+// valor aceptado, los PDF (de otro paciente), el concepto marcado en la lista
+// (con su «Aceptar 100 %»), la glosa abierta de Mis glosas y su ficha. Lo usan
+// «Nueva glosa», «Empezar de nuevo» y la caja cuando llega otra glosa.
+function paOlvidarLaGlosaAnterior(){
+  var sel = document.getElementById('eps-sel');
+  if(sel && sel.options && sel.options.length){ sel.value = sel.options[0].value; sel.removeAttribute('data-reconocida'); }
+  ['f-factura', 'f-radicado', 'f-rad', 'f-rec'].forEach(function(id){ var e = document.getElementById(id); if(e) e.value = ''; });
+  var v = document.getElementById('f-valacp'); if(v) v.value = '0';
+  var grupo = document.querySelector('[aria-labelledby="lbl-etapa"]');
+  var inicial = grupo ? grupo.querySelector('.etapa-btn[data-v="INICIAL"]') : null;
+  if(inicial) setEtapa(inicial);
+  var fp = document.getElementById('f-pdf');
+  if(fp && fp.files && fp.files.length){ try{ fp.value = ''; }catch(e){} if(typeof validarPDFs === 'function') validarPDFs(fp); }
+  window._conceptoEnCurso = null;
+  window._concepto_modo_actual = null;
+  window._concepto_valor_parcial = 0;
+  window._glosa_id_actual = null;
+  PA_SALTADOS = {};
+  try{ buscarConceptosFactura(''); }catch(e){}
+  var ficha = document.getElementById('ficha-asistente-ia');
+  if(ficha){ ficha.style.display = 'none'; ficha.innerHTML = ''; }
+  if(typeof paGuiaCerrar === 'function') paGuiaCerrar();
+}
+
+// Se pegó OTRA glosa encima de la anterior (o se borró todo). El 19-10 Yesid
+// pegó una glosa de COOSALUD encima de una del Dispensario y la entidad
+// siguió siendo el Dispensario, con su contrato.
+var _paTextoPrevio = '';
+function paCambioDeTexto(ev){
+  var nuevo = _paVal('f-glosa');
+  var viejo = _paTextoPrevio;
+  _paTextoPrevio = nuevo;
+  var tipo = String((ev && ev.inputType) || '');
+  var pegado = /^(insertFromPaste|insertFromDrop)$/.test(tipo);
+  var habiaGlosa = String(viejo || '').trim().length >= 15;
+  // Lo pegado nombra una factura que no es la del campo: los datos de los
+  // campos son de otra glosa, aunque el texto se parezca (la misma plantilla
+  // de la EPS con otro número).
+  var facTexto = pegado ? paFacturaDelTexto(nuevo) : '';
+  var facCampo = _paVal('f-factura');
+  var otraFactura = !!facTexto && Number(facTexto.replace(/\D/g, '')) !== Number(facCampo.replace(/\D/g, ''));
+  // Al abrir una glosa de Mis glosas la caja queda vacía, para escoger un
+  // concepto. Lo que se pegue ahí es lo que el gestor quiere analizar: la
+  // flecha ya no rehace la #N y bota lo pegado (la revisión en contra, 19-10).
+  if(window._glosa_id_actual && !habiaGlosa && nuevo.length >= 15 && pegado){
+    if(!otraFactura && !paEntidadQueChoca()){
+      // Un concepto de la misma factura: se analiza con su factura y sus fechas.
+      var abierta = window._glosa_id_actual;
+      window._glosa_id_actual = null;
+      if(typeof toast === 'function') toast('Se analiza lo pegado', 'La glosa #' + abierta + ' ya no se rehace: la flecha analiza el texto pegado, con la factura y las fechas de esa glosa.', 'info');
+      return;
+    }
+  } else if(!paEsOtraGlosa(viejo, nuevo, tipo) && !(habiaGlosa && facCampo && otraFactura)) return;
+  paOlvidarLaGlosaAnterior();
+  _paTextoPrevio = nuevo;
+  if(nuevo && typeof toast === 'function'){
+    toast('Glosa nueva', 'Se quitaron los datos de la glosa anterior: la entidad, la factura, las fechas, la etapa, el valor aceptado, los PDF y el concepto marcado.', 'info');
+  }
+}
+
 // El botón de enviar (la flecha) y Ctrl+Enter.
 function paEnviar(){
+  // Un solo análisis a la vez: Ctrl+Enter no mira el botón deshabilitado y
+  // lanzaba otro encima del que corría, o dentro de «Analizar todos».
+  var boton = document.getElementById('btn-analizar');
+  if((boton && boton.disabled) || (window._lote && window._lote.activo)){
+    if(typeof toast === 'function') toast('Ya se está analizando', 'Espere a que termine el análisis en curso.', 'info');
+    return;
+  }
+  // Una glosa abierta desde Mis glosas se rehace con lo que está guardado
+  // (POST /glosas/{id}/reanalizar solo recibe el tono): no se pregunta nada
+  // que después no se vaya a usar.
+  if(window._glosa_id_actual) return analizar();
   var form = document.getElementById('pa-form-clasico');
   // Con «Ver todos los campos» abierto el gestor ve y llena todo: la flecha
   // analiza de una, como el formulario de siempre.
@@ -18107,8 +18352,12 @@ function paEnviar(){
   if(_paVal('f-glosa').length < 15) return analizar();
   var datos = {
     eps: _paVal('eps-sel'), factura: _paVal('f-factura'),
-    f_rad: _paVal('f-rad'), f_rec: _paVal('f-rec'), texto: _paVal('f-glosa')
+    f_rad: _paVal('f-rad'), f_rec: _paVal('f-rec'), texto: _paVal('f-glosa'),
+    eps_en_texto: paEntidadQueChoca()
   };
+  // Lo saltado vale para ESTE texto. Si el gestor pega otra glosa, se vuelve
+  // a preguntar (antes quedaba saltado hasta analizar o «Nueva glosa»).
+  if(PA_SALTADOS._texto !== datos.texto) PA_SALTADOS = { _texto: datos.texto };
   var falta = paQueFalta(datos, PA_SALTADOS);
   if(falta.length){
     PA_GUIA = { i:0, datos:{}, arrancada:true, modo:'faltan', cola:falta.slice(), paso:falta[0] };
@@ -18177,6 +18426,7 @@ function paMenuCerrar(){
   });
 }
 
+var _paMenuAbridor = null;
 function paMenu(id, boton){
   var m = document.getElementById(id);
   if(!m) return;
@@ -18184,6 +18434,17 @@ function paMenu(id, boton){
   paMenuCerrar();
   if(!abrir) return;
   m.hidden = false;
+  _paMenuAbridor = boton || null;
+  if(!window._paMenuMiraElFoco){
+    // Con el teclado: si el foco sale del menú abierto (Tab), se cierra y no
+    // queda tapando las pastillas. Se mira en la página y no en el menú porque
+    // «Automático» no tiene nada enfocable para el gestor (revisión, 19-10).
+    window._paMenuMiraElFoco = true;
+    document.addEventListener('focusin', function(ev){
+      var abierto = document.querySelector('.pa-menu:not([hidden])');
+      if(abierto && !abierto.contains(ev.target) && ev.target !== _paMenuAbridor) paMenuCerrar();
+    });
+  }
   if(boton) boton.setAttribute('aria-expanded', 'true');
   if(id === 'pa-menu-modelo') paModeloEstado();
   var primero = m.querySelector('button');
@@ -18199,10 +18460,12 @@ document.addEventListener('click', function(ev){
 document.addEventListener('keydown', function(ev){
   if(ev.key === 'Escape'){
     var abierto = document.querySelector('.pa-menu:not([hidden])');
-    if(abierto){
-      paMenuCerrar();
-      var ta = document.getElementById('f-glosa');
-      if(ta) ta.focus();
+    var guia = document.getElementById('pa-guia');
+    if(abierto || (guia && !guia.hidden)){
+      if(abierto) paMenuCerrar(); else paGuiaCerrar();
+      // El foco vuelve al botón que abrió el menú; si no, a la caja.
+      var volver = (abierto && _paMenuAbridor) ? _paMenuAbridor : document.getElementById('f-glosa');
+      if(volver) volver.focus();
     }
   }
 });
@@ -18236,6 +18499,11 @@ function paFacturaDelTexto(texto){
   return Object.keys(vistas).length === 1 ? primera : '';
 }
 
+function paIrAConceptos(){
+  var c = document.getElementById('f-factura-conceptos');
+  if(c && c.style.display !== 'none'){ try{ c.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} }
+}
+
 function paUsarFactura(f){
   var e = document.getElementById('f-factura');
   if(!e) return;
@@ -18257,9 +18525,19 @@ var PA_TIPOS_SOPORTE = {
 
 function _paClaveFactura(f){ return String(f || '').toUpperCase().replace(/[\s-]/g, ''); }
 
+function paReintentarSoportes(f){
+  delete PA_SOPORTES[_paClaveFactura(f)];
+  paSoportesDelServidor(f);
+}
+
 function paSoportesDelServidor(f){
   var k = _paClaveFactura(f);
   if(!k || k.length < 5 || PA_SOPORTES[k]) return;
+  // Mientras se escribe el número en su campo, no se pregunta: cada consulta
+  // queda en el registro de acceso a datos del paciente, y un número a medio
+  // escribir es otra factura. Se pregunta al salir del campo.
+  var campo = document.getElementById('f-factura');
+  if(campo && document.activeElement === campo) return;
   if(_paSoportesTimer) clearTimeout(_paSoportesTimer);
   _paSoportesTimer = setTimeout(async function(){
     if(_paClaveFactura(_paVal('f-factura')) !== k || PA_SOPORTES[k]) return;
@@ -18270,6 +18548,12 @@ function paSoportesDelServidor(f){
       if(!r.ok) throw new Error('respuesta ' + r.status);
       var d = await r.json();
       PA_SOPORTES[k] = { estado:'listo', total: d.total || 0, tipos: d.tipos_detectados || [], construyendo: !!d.construyendo };
+      // Si el índice todavía se está armando, se vuelve a preguntar una vez en un minuto.
+      if(d.construyendo){
+        setTimeout(function(){
+          if(PA_SOPORTES[k] && PA_SOPORTES[k].construyendo){ delete PA_SOPORTES[k]; paPintarPastillas(); }
+        }, 60000);
+      }
     }catch(e){
       // Se puede volver a intentar: no se deja guardado el error.
       PA_SOPORTES[k] = { estado:'error' };
@@ -18281,6 +18565,7 @@ function paSoportesDelServidor(f){
 
 // ─── Las pastillas ──────────────────────────────────────────────────────
 function _paPastilla(onclick, contenido, clase, titulo){
+  if(!onclick) return '<span class="pa-pastilla' + (clase ? ' ' + clase : '') + '">' + contenido + '</span>';
   return '<button type="button" class="pa-pastilla' + (clase ? ' ' + clase : '') + '" onclick="' + onclick + '"'
     + (titulo ? ' title="' + escHtml(titulo) + '"' : '') + '>' + contenido + '</button>';
 }
@@ -18289,6 +18574,18 @@ function _paPastilla(onclick, contenido, clase, titulo){
 // poderlo probar sin navegador.
 function paPastillasHTML(d){
   var h = [];
+  // Glosa abierta desde Mis glosas: el re-análisis usa lo guardado y solo
+  // recibe el tono. Lo demás se muestra, pero no se ofrece cambiarlo.
+  var fija = !!d.glosa_abierta;
+  if(d.eps_en_texto && !fija){
+    var otra = _paArg(d.eps_en_texto);
+    h.push('<button type="button" class="pa-pastilla pa-falta pa-choque" onclick="paUsarEntidad(\'' + otra + '\')">'
+      + '<span>La glosa dice <b>' + escHtml(d.eps_en_texto) + '</b> y la entidad elegida es <b>' + escHtml(d.eps || '') + '</b> <i>· clic para usar ' + escHtml(d.eps_en_texto) + '</i></span></button>');
+  }
+  if(fija){
+    h.push('<span class="pa-pastilla pa-fija pa-nota-abierta">Glosa #' + escHtml(String(d.glosa_abierta))
+      + ' abierta: la flecha rehace su dictamen con los datos guardados. Para cambiar la factura, las fechas o el valor, use «Nueva glosa».</span>');
+  }
   var ic = {
     factura:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
     carpeta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
@@ -18297,36 +18594,50 @@ function paPastillasHTML(d){
   };
   // La factura: la que está escrita, la que se leyó en el texto o ninguna.
   if(d.factura){
-    h.push(_paPastilla("paEditar('factura')", ic.factura + '<span>Factura <b>' + escHtml(d.factura) + '</b></span>', 'pa-bien', 'Cambiar la factura'));
+    h.push(_paPastilla(fija ? '' : "paEditar('factura')", ic.factura + '<span>Factura <b>' + escHtml(d.factura) + '</b></span>', fija ? 'pa-bien pa-fija' : 'pa-bien', fija ? '' : 'Cambiar la factura'));
     var s = d.soportes || {};
     var fac = _paArg(d.factura);
     if(s.estado === 'buscando'){
       h.push(_paPastilla('', ic.carpeta + '<span>Buscando sus soportes en el servidor…</span>', '', ''));
     } else if(s.estado === 'error'){
-      h.push(_paPastilla("paSoportesDelServidor('" + fac + "')", ic.carpeta + '<span>No se pudo mirar el servidor de radicación</span>', 'pa-falta', 'Volver a intentar'));
+      h.push(_paPastilla("paReintentarSoportes('" + fac + "')", ic.carpeta + '<span>No se pudo mirar el servidor de radicación <i>· volver a intentar</i></span>', 'pa-falta', 'Volver a intentar'));
     } else if(s.estado === 'listo' && s.total > 0){
       var tipos = (s.tipos || []).map(function(t){ return PA_TIPOS_SOPORTE[t] || t; }).slice(0, 4).join(', ');
       h.push(_paPastilla("_verSoportesDetalle('" + fac + "')", ic.carpeta + '<span><b>' + s.total + '</b> soporte' + (s.total === 1 ? '' : 's') + ' en el servidor' + (tipos ? ' <i>(' + escHtml(tipos) + ')</i>' : '') + '</span>', 'pa-bien', 'El motor los lee solos al analizar. Clic para ver cuáles son.'));
     } else if(s.estado === 'listo'){
-      h.push(_paPastilla("paMenu('pa-menu-mas', document.getElementById('pa-mas'))", ic.carpeta + '<span>' + (s.construyendo ? 'El índice del servidor se está armando: todavía no se sabe' : 'El servidor no tiene soportes de esta factura') + ' <i>· súbalos con «+»</i></span>', 'pa-falta', ''));
+      h.push(_paPastilla("document.getElementById('f-pdf').click()", ic.carpeta + '<span>' + (s.construyendo ? 'El índice del servidor se está armando: todavía no se sabe' : 'El servidor no tiene soportes de esta factura') + ' <i>· súbalos con «+»</i></span>', 'pa-falta', ''));
     }
+  } else if(fija){
+    // Sin factura guardada: nada que ofrecer, el re-análisis no la recibe.
   } else if(d.factura_sugerida){
     var sug = _paArg(d.factura_sugerida);
     h.push(_paPastilla("paUsarFactura('" + sug + "')", ic.factura + '<span>¿Es la factura <b>' + sug + '</b>? <i>Clic para usarla</i></span>', 'pa-falta', 'Es el número de factura que trae el texto'));
   } else if(d.texto){
-    h.push(_paPastilla("paEditar('factura')", ic.factura + '<span>Sin factura <i>· sin ella el motor no mira el servidor de radicación</i></span>', 'pa-falta', ''));
+    h.push(_paPastilla("paEditar('factura')", ic.factura + '<span>Sin factura <i>· el motor solo mira el servidor de radicación si el texto trae una factura que el servidor reconozca</i></span>', 'pa-falta', ''));
   }
   // Las dos fechas.
-  if(d.f_rad && d.f_rec){
+  if(fija){
+    h.push(_paPastilla('', ic.fecha + '<span>Radicada <b>' + (_paFecha(d.f_rad) || '—') + '</b> · recibida <b>' + (_paFecha(d.f_rec) || '—') + '</b></span>', 'pa-fija', ''));
+  } else if(d.f_rad && d.f_rec){
     h.push(_paPastilla("paEditar('fechas')", ic.fecha + '<span>Radicada <b>' + _paFecha(d.f_rad) + '</b> · recibida <b>' + _paFecha(d.f_rec) + '</b></span>', '', 'Cambiar las fechas'));
   } else {
     h.push(_paPastilla("paEditar('fechas')", ic.fecha + '<span>' + (d.f_rad || d.f_rec ? 'Falta una fecha' : 'Faltan las fechas') + ' <i>· deciden si llegó a tiempo</i></span>', 'pa-falta', ''));
   }
   // Etapa, valor aceptado y tono: siempre a la vista, con lo que va a salir.
   var etapas = {INICIAL:'Inicial', RATIFICACION:'Ratificación', RESPUESTA:'Segunda respuesta'};
-  h.push(_paPastilla("paEditar('etapa')", '<span>Etapa: <b>' + escHtml(etapas[d.etapa] || d.etapa || 'Inicial') + '</b></span>', '', 'Cambiar la etapa'));
+  h.push(_paPastilla(fija ? '' : "paEditar('etapa')", '<span>Etapa: <b>' + escHtml(etapas[d.etapa] || d.etapa || 'Inicial') + '</b></span>', fija ? 'pa-fija' : '', fija ? '' : 'Cambiar la etapa'));
   var valor = Number(d.valor || 0);
-  h.push(_paPastilla("paEditar('valor')", '<span>Acepta: <b>' + fmtCOP(valor) + '</b>' + (valor > 0 ? '' : ' <i>· se defiende todo</i>') + '</span>', '', 'Cambiar el valor aceptado'));
+  // Con la glosa abierta, /reanalizar manda siempre «defender»: la pastilla
+  // no puede prometer una aceptación que no se aplica.
+  if(!fija && d.modo === 'aceptar_total'){
+    // Marcado en la lista de conceptos: analizar() manda la aceptación total
+    // de este concepto. La pastilla no puede decir «se defiende todo».
+    h.push(_paPastilla("paIrAConceptos()", '<span>Acepta: <b>todo el concepto</b> <i>· marcado en la lista de conceptos</i></span>', 'pa-falta', 'Se cambia en la lista de conceptos de la factura'));
+  } else if(!fija && d.modo === 'aceptar_parcial'){
+    h.push(_paPastilla("paIrAConceptos()", '<span>Acepta: <b>' + _paPesos(d.parcial) + '</b> <i>· parcial, marcado en la lista de conceptos</i></span>', 'pa-falta', 'Se cambia en la lista de conceptos de la factura'));
+  } else {
+    h.push(_paPastilla(fija ? '' : "paEditar('valor')", '<span>Acepta: <b>' + _paPesos(valor) + '</b>' + (valor > 0 ? '' : ' <i>· se defiende todo</i>') + '</span>', fija ? 'pa-fija' : '', fija ? '' : 'Cambiar el valor aceptado'));
+  }
   var tonos = {conciliador:'Conciliador', neutral:'Neutral', firme:'Firme'};
   h.push(_paPastilla("paEditar('tono')", '<span>Tono: <b>' + escHtml(tonos[d.tono] || d.tono || 'Conciliador') + '</b></span>', '', 'Cambiar el tono'));
   // Los PDF que subió el gestor, cada uno con su ×.
@@ -18354,20 +18665,42 @@ function paPintarPastillas(){
     var reconocida = sel && sel.getAttribute('data-reconocida') === eps;
     chip.title = sinEps ? 'Escoja la entidad que glosa' : (reconocida ? eps + ' — reconocida en el texto. Clic para cambiarla.' : eps + ' — clic para cambiarla');
   }
+  // Lo que hay en la caja es «lo anterior» para paCambioDeTexto, también lo
+  // que llegó por código (abrir una glosa, cargar un concepto, Nueva glosa).
+  _paTextoPrevio = texto;
   // Pantalla de inicio limpia: sin texto ni factura no hay pastillas.
-  if(!texto && !fac && !pdfs.length){ cont.innerHTML = ''; return; }
+  // Se olvida también lo último pintado: si la glosa siguiente da las mismas
+  // pastillas, no se quedaban en blanco (19-10, la revisión en contra).
+  if(!texto && !fac && !pdfs.length){ cont.innerHTML = ''; cont.removeAttribute('data-html'); return; }
   if(fac) paSoportesDelServidor(fac);
-  cont.innerHTML = paPastillasHTML({
+  var _nuevas = paPastillasHTML({
     texto: texto, factura: fac, factura_sugerida: fac ? '' : paFacturaDelTexto(texto),
     soportes: PA_SOPORTES[_paClaveFactura(fac)] || {},
-    f_rad: _paVal('f-rad'), f_rec: _paVal('f-rec'), etapa: _paVal('etapa-v'),
-    valor: _paVal('f-valacp'), tono: _paVal('tono-v'), pdfs: pdfs
+    f_rad: _paVal('f-rad'), f_rec: _paVal('f-rec'),
+    // Con la glosa abierta, /reanalizar usa la etapa guardada, no la del botón.
+    etapa: (window._glosa_id_actual && window._glosa_abierta_etapa) || _paVal('etapa-v'),
+    valor: _paVal('f-valacp'), tono: _paVal('tono-v'), pdfs: pdfs,
+    modo: window._concepto_modo_actual || '', parcial: window._concepto_valor_parcial || 0,
+    glosa_abierta: window._glosa_id_actual || null,
+    eps: eps, eps_en_texto: paEntidadQueChoca()
   });
+  // Solo si cambió: la región se lee en voz alta (aria-live) y se pintaba en
+  // cada tecla de la caja.
+  if(cont.getAttribute('data-html') !== _nuevas){
+    cont.innerHTML = _nuevas;
+    cont.setAttribute('data-html', _nuevas);
+  }
+  // Lo leído (contrato y tarifa) depende de la entidad: si cambió, se vuelve a pedir.
+  if(typeof paPreviewLiveDebounced === 'function') paPreviewLiveDebounced();
   // Lo que pasa hoy cuando se sube un PDF (analizar.py, _extraer_soportes_del_servidor):
   // la IA lee lo subido EN LUGAR de lo del servidor, no además. Se dice.
   var s = PA_SOPORTES[_paClaveFactura(fac)];
-  if(pdfs.length && s && s.estado === 'listo' && s.total > 0){
-    cont.insertAdjacentHTML('beforeend', '<div class="pa-aviso pa-aviso-falta" style="flex-basis:100%">Con PDF subidos, la IA lee esos <b>en lugar</b> de los ' + s.total + ' del servidor. Si solo quería sumar uno, súbalo junto con los demás que necesite.</div>');
+  if(pdfs.length && s && s.estado === 'listo' && s.total > 0 && !cont.querySelector('.pa-aviso-pdf')){
+    // Lo que hace analizar.py (_extraer_soportes_del_servidor), dicho como es:
+    // si lo subido trae texto (más de 1.000 letras), la IA lee eso en lugar
+    // del texto de los soportes del servidor; la lista de lo que hay en el
+    // servidor y el auditor forense siguen igual. P-75 está pendiente.
+    cont.insertAdjacentHTML('beforeend', '<div class="pa-aviso pa-aviso-falta pa-aviso-pdf" style="flex-basis:100%">Si lo que subió trae más de 1.000 letras (más o menos una página escrita), la IA lee eso <b>en lugar</b> del texto de los soportes del servidor (la lista de los ' + s.total + ' que hay sí la recibe). Si solo quería sumar uno, súbalo junto con los demás que necesite.</div>');
   }
 }
 
@@ -18492,7 +18825,9 @@ function paModeloHTML(d){
   });
   h += '</tbody></table>';
   var verif = {EN_VIVO:'Comprobado contra la lista del proveedor', SIN_VERIFICAR:'Sin comprobar todavía contra la lista del proveedor', FALLO:'No se pudo comprobar contra la lista del proveedor'}[det.verificacion] || '';
-  if(verif) h += '<span>' + verif + (det.verificado_en ? ' (' + escHtml(String(det.verificado_en).replace('T', ' ').slice(0, 16)) + ')' : '') + '.</span>';
+  // La hora llega en UTC: se muestra en la del PC (Colombia), con el formato de siempre.
+  var cuando = det.verificado_en ? (typeof fmtFecha === 'function' ? fmtFecha(det.verificado_en) : String(det.verificado_en)) : '';
+  if(verif) h += '<span>' + verif + (cuando ? ' (' + escHtml(cuando) + ')' : '') + '.</span>';
   if(det.aviso) h += '<span>' + escHtml(det.aviso) + '</span>';
   h += '</div>';
   return h;
@@ -19033,7 +19368,7 @@ async function analizar(modoOverride){
     if(typeof reanalizarConIA === 'function'){
       // limpiar el flag para que la próxima glosa NO se confunda
       window._glosa_id_actual = null;
-      return reanalizarConIA(idActivo);
+      return reanalizarConIA(idActivo, true);
     }
   }
 
@@ -21386,17 +21721,14 @@ async function guardarComoPlantillaGoldInline(){
 }
 
 function nuevaGlosa(){
-  // Una glosa nueva no hereda el renglón de la anterior.
+  // Una glosa nueva no hereda el renglón de la anterior, ni lo que se marcó
+  // en él (19-10: con «Aceptar 100 %» marcado, la glosa siguiente salía como
+  // aceptación total).
   window._conceptoEnCurso = null;
+  // 19-10-2026: tampoco la entidad, las fechas, la etapa ni los PDF (de otra
+  // factura y otro paciente): paOlvidarLaGlosaAnterior.
   document.getElementById('f-glosa').value='';
-  document.getElementById('f-valacp').value='0';
-  document.getElementById('f-factura').value='';
-  document.getElementById('f-radicado').value='';
-  // 19-10-2026: los PDF de la glosa anterior son de otra factura (y de otro
-  // paciente). Antes se quedaban adjuntos y viajaban con la siguiente.
-  var fp = document.getElementById('f-pdf');
-  if(fp){ try{ fp.value = ''; }catch(e){} if(typeof validarPDFs === 'function') validarPDFs(fp); }
-  try{ buscarConceptosFactura(''); }catch(e){}
+  if(typeof paOlvidarLaGlosaAnterior === 'function') paOlvidarLaGlosaAnterior();
   // El resultado queda vacío y vuelve el saludo (paVigilarResultado).
   const area = document.getElementById('result-area');
   if(area) area.innerHTML = '';
@@ -22157,6 +22489,10 @@ function _initQuickPaste(){
               }
             }
             el.remove();
+            // 19-10-2026: los campos ya no están a la vista; se ven en las pastillas.
+            var selA = document.getElementById('eps-sel'); if(selA) selA.removeAttribute('data-reconocida');
+            if(detectado.factura && typeof buscarConceptosFactura === 'function') buscarConceptosFactura(detectado.factura);
+            if(typeof paPintarPastillas === 'function') paPintarPastillas();
             toast('Datos llevados al formulario', lleva.join(' · '), 'success');
           };
           setTimeout(function(){ if(el.parentNode) el.remove(); }, 12000);
@@ -31913,8 +32249,12 @@ async function paPreviewLive(){
   }
   const panel = _paPreviewPanel();
   if(!panel) return;
-  if(texto === _paLastPreviewText) return;
-  _paLastPreviewText = texto;
+  // 19-10-2026: la clave es el texto Y la entidad. Con solo el texto, el
+  // recuadro se quedaba con el contrato de la entidad que había al pegar
+  // (el del Dispensario en una glosa de COOSALUD) aunque se cambiara.
+  const clave = texto + '\u0001' + eps;
+  if(clave === _paLastPreviewText) return;
+  _paLastPreviewText = clave;
 
   try{
     const r = await fetch('/analizar/preview', {
@@ -32009,6 +32349,11 @@ async function paPegarCorreoEPS(){
       toast('Aviso', 'El correo no tiene patrones reconocibles. Llénelo a mano.', 'warning');
       return;
     }
+    // El correo es otra glosa pegada: no hereda las fechas, el valor, los PDF
+    // ni la glosa abierta de la anterior (19-10, la revisión en contra).
+    if(window._glosa_id_actual || (d.texto_glosa_sugerido && paEsOtraGlosa(_paVal('f-glosa'), d.texto_glosa_sugerido, 'insertFromPaste'))){
+      paOlvidarLaGlosaAnterior();
+    }
     // Autocompletar form
     if(d.eps){
       const epsSel = document.getElementById('eps-sel');
@@ -32030,6 +32375,10 @@ async function paPegarCorreoEPS(){
         paPreviewLive();
       }
     }
+    // 19-10-2026: los campos ya no están a la vista; lo leído sale en las pastillas.
+    if(d.eps){ const epsSel2 = document.getElementById('eps-sel'); if(epsSel2) epsSel2.removeAttribute('data-reconocida'); }
+    if(d.numero_factura && typeof buscarConceptosFactura === 'function') buscarConceptosFactura(d.numero_factura);
+    if(typeof paPintarPastillas === 'function') paPintarPastillas();
     toast('OK', 'Campos extraídos del correo. Verifique antes de analizar.', 'success');
   }catch(e){
     toast('Error', 'Error: ' + e.message, 'error');
@@ -32073,6 +32422,7 @@ function paToggleVoz(){
     if(ta){
       ta.value = textoBase + finalTxt + interim;
       paPreviewLiveDebounced();
+      if(typeof paPintarPastillas === 'function') paPintarPastillas();
     }
     if(finalTxt) textoBase += finalTxt;
   };
@@ -32093,27 +32443,17 @@ function paToggleVoz(){
 
 // ─── LIMPIAR FORMULARIO ──────────────────────────────────────────
 function paLimpiarFormulario(){
-  if(!confirm('¿Empezar de nuevo? Se borran el texto, la factura, las fechas y los PDF adjuntos.')) return;
-  const ids = ['f-glosa','f-factura','f-radicado','cups-buscador-input'];
-  ids.forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
-  const v = document.getElementById('f-valacp'); if(v) v.value = '0';
-  const fR = document.getElementById('f-rad'); if(fR) fR.value = '';
-  const fX = document.getElementById('f-rec'); if(fX) fX.value = '';
-  const epsSel = document.getElementById('eps-sel'); if(epsSel && epsSel.options.length > 0){ epsSel.value = epsSel.options[0].value; epsSel.removeAttribute('data-reconocida'); }
-  // 19-10-2026: antes quedaban los PDF, la etapa y el tono de la glosa anterior.
-  const fp = document.getElementById('f-pdf');
-  if(fp){ try{ fp.value = ''; }catch(e){} if(typeof validarPDFs === 'function') validarPDFs(fp); }
-  ['etapa', 'tono'].forEach(function(g){
-    var grupo = document.querySelector('[aria-labelledby="lbl-' + g + '"]');
-    var primero = grupo ? grupo.querySelector('.etapa-btn') : null;
-    if(primero) (g === 'etapa' ? setEtapa : setTono)(primero);
-  });
-  try{ buscarConceptosFactura(''); }catch(e){}
+  if(!confirm('¿Empezar de nuevo? Se borran el texto, la factura, las fechas, los PDF adjuntos y el resultado.')) return;
+  // 19-10-2026: lo mismo que «Nueva glosa» (también el resultado en pantalla),
+  // y además el tono vuelve a Conciliador y se borra el buscador de CUPS.
+  nuevaGlosa();
+  const cups = document.getElementById('cups-buscador-input'); if(cups) cups.value = '';
+  var grupoTono = document.querySelector('[aria-labelledby="lbl-tono"]');
+  var conciliador = grupoTono ? grupoTono.querySelector('.etapa-btn') : null;
+  if(conciliador) setTono(conciliador);
   const panel = document.getElementById('pa-preview-vivo');
   if(panel) panel.classList.remove('active');
   _paLastPreviewText = '';
-  PA_SALTADOS = {};
-  if(typeof paGuiaCerrar === 'function') paGuiaCerrar();
   if(typeof paPintarPastillas === 'function') paPintarPastillas();
   const ta = document.getElementById('f-glosa'); if(ta) ta.focus();
 }
@@ -32260,8 +32600,8 @@ const PA_CMD_ACCIONES = [
   {nombre:'Historial', desc:'Todas las glosas analizadas', accion: () => _paNav('historial'), hint:'H'},
   {nombre:'Tablero', desc:'Resumen ejecutivo', accion: () => _paNav('dashboard'), hint:'D'},
   {nombre:'Contratos', desc:'Listado de contratos vigentes', accion: () => _paNav('contratos'), hint:'C'},
-  {nombre:'Diagnóstico del sistema', desc:'Health de todos los componentes', accion: () => _paNav('diagnostico'), hint:'?'},
-  {nombre:'Estado de IAs', desc:'Verificar que Anthropic/Gemini/Groq responden', accion: () => { _paNav('diagnostico'); setTimeout(() => { if(window.cargarIAStatus) cargarIAStatus(); }, 300); }, hint:'I'},
+  {nombre:'Diagnóstico del sistema', desc:'Health de todos los componentes', soloAdmin:true, accion: () => _paNav('diagnostico'), hint:'?'},
+  {nombre:'Estado de IAs', desc:'Verificar que Anthropic/Gemini/Groq responden', soloAdmin:true, accion: () => { _paNav('diagnostico'); setTimeout(() => { if(window.cargarIAStatus) cargarIAStatus(); }, 300); }, hint:'I'},
   {nombre:'Salir', desc:'Cerrar sesión', accion: () => { localStorage.clear(); location.reload(); }, hint:'L'},
 ];
 
@@ -32294,8 +32634,12 @@ function paFilterCmd(){
   const q = (document.getElementById('pa-cmd-q')?.value || '').toLowerCase().trim();
   const list = document.getElementById('pa-cmd-list');
   if(!list) return;
+  // Lo del administrador no se le ofrece a nadie más: «Estado de IAs» le
+  // mostraba al gestor el proveedor y el modelo (regla del 06-10; 19-10).
+  const esAdmin = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase() === 'SUPER_ADMIN';
   const items = PA_CMD_ACCIONES.filter(a =>
-    !q || a.nombre.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q)
+    (!a.soloAdmin || esAdmin) &&
+    (!q || a.nombre.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q))
   );
   if(items.length === 0){
     list.innerHTML = '<div class="pa-cmd-empty">Nada coincide con "'+escHtml(q)+'"</div>';
@@ -32356,10 +32700,14 @@ document.addEventListener('keydown', (e) => {
       // que se ponían en verde por reloj, sin preguntarle nada al servidor: a
       // los 20 segundos estaban todos en verde aunque el análisis tardara dos
       // minutos. La única espera es la narración (iniciarNarracion).
-      try{
-        const prev = document.getElementById('pa-preview-vivo');
-        if(prev) prev.classList.remove('active');
-      }catch(_){}
+      // 19-10-2026: solo si el análisis arrancó (el botón queda deshabilitado).
+      // La flecha también abre la guía, y ahí lo leído tiene que seguir a la vista.
+      setTimeout(() => {
+        try{
+          const prev = document.getElementById('pa-preview-vivo');
+          if(prev && btn.disabled) prev.classList.remove('active');
+        }catch(_){}
+      }, 0);
     });
   };
   if(document.readyState === 'loading'){
@@ -32787,6 +33135,11 @@ function paTourTerminar(completado){
         setTimeout(() => btn.classList.remove('loading'), 60000); // safety net 60s
       }, 0);
     });
+    // 19-10-2026: cuando el botón se vuelve a habilitar (el análisis terminó,
+    // bien o con error), deja de estar «cargando». Antes, tras un error, la
+    // flecha quedaba sin responder hasta 60 segundos.
+    new MutationObserver(() => { if(!btn.disabled) btn.classList.remove('loading'); })
+      .observe(btn, { attributes:true, attributeFilter:['disabled'] });
     // Observer que quita 'loading' cuando el dictamen aparece
     const area = document.getElementById('result-area');
     if(area && !area.dataset.paBtnObs){

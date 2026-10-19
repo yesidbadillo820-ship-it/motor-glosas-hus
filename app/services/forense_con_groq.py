@@ -71,7 +71,18 @@ async def mapa_con_groq(factura: str, pregunta: str, texto: str) -> dict:
     clave = os.getenv("GROQ_API_KEY", "") or (ajustes.groq_api_key or "")
     if not clave:
         return {"error": "sin clave de Groq"}
-    modelo = ajustes.groq_model
+    # 19-10-2026: el mismo modelo que la cadena del dictamen (sin retirados ni
+    # los que Groq ya no tenga activos), no GROQ_MODEL tal cual.
+    from app.services import modelos_groq
+
+    modelo = modelos_groq.cadena(
+        (
+            ajustes.groq_model,
+            ajustes.groq_model_fallback_1,
+            ajustes.groq_model_fallback_2,
+            ajustes.groq_model_fallback_3,
+        )
+    )[0]
     cache_key = af._clave_cache_forense(factura, pregunta, None, texto, f"groq/{modelo}/texto")
     cached = af._buscar_cache_forense(cache_key)
     if cached:
