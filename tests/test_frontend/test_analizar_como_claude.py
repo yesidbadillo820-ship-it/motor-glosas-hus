@@ -565,13 +565,18 @@ class TestOtraGlosaNoHeredaLaEntidad:
         js = "paEsOtraGlosa(" + json.dumps(viejo) + "," + json.dumps(nuevo) + ", 'insertFromPaste')"
         assert correr(js, tmp_path) == "true"
 
-    def test_borrar_todo_es_otra_glosa(self, tmp_path):
+    def test_borrar_todo_todavia_no_dice_que_viene(self, tmp_path):
+        """Cambió a propósito con P-80 (revisión en contra del 19-10): borrar la
+        glosa para escribir una pregunta a los PDF se llevaba los PDF, la
+        factura y la glosa abierta. La caja vacía ya no decide: decide la glosa
+        que llegue después (test_preguntas_a_los_pdf.py,
+        TestLaPreguntaNoEsOtraGlosa)."""
         viejo = "DISPENSARIO MEDICO. TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA."
         assert (
             correr(
                 "paEsOtraGlosa(" + json.dumps(viejo) + ", '', 'deleteContentBackward')", tmp_path
             )
-            == "true"
+            == "false"
         )
 
     @pytest.mark.parametrize(
