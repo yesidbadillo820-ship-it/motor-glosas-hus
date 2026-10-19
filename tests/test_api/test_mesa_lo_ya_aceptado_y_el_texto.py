@@ -232,7 +232,7 @@ class TestLaFraseDelActa:
             ratificado=1000,
             por_conciliar=3000,
         ) == (
-            "EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 "
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 "
             "POR CONCEPTO DE, MAYOR MVC SEGUN CONTRACTO XXXX."
         )
 
@@ -244,14 +244,16 @@ class TestLaFraseDelActa:
             ratificado=0,
             por_conciliar=3000,
         ) == (
-            "EN CONCILIACION EPS ACEPTA GLOSA TOTAL POR EL VALOR DE $3.000 "
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA TOTAL POR EL VALOR DE $3.000 "
             "POR CONCEPTO DE, MAYOR MVC SEGUN CONTRACTO XXXX."
         )
 
     def test_total_es_todo_lo_por_conciliar_aunque_antes_se_aceptara_algo(self):
         """Glosa $15.700, ya aceptado $600: aceptar los $15.100 es TOTAL."""
         frase = mesa.texto_de_la_conciliacion("X", 15100, 0, 0, por_conciliar=15100)
-        assert frase.startswith("EN CONCILIACION EPS ACEPTA GLOSA TOTAL POR EL VALOR DE $15.100")
+        assert frase.startswith(
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA TOTAL POR EL VALOR DE $15.100"
+        )
 
     def test_si_la_eps_levanta_la_frase_es_fija(self):
         assert mesa.texto_de_la_conciliacion("LO QUE SEA", 0, 3000, 0, 3000) == (
@@ -262,7 +264,7 @@ class TestLaFraseDelActa:
         assert mesa.texto_de_la_conciliacion(
             "mayor mvc segun contrato xxxx", 2000, 1000, 0, 3000
         ) == (
-            "EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR CONCEPTO "
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR CONCEPTO "
             "DE, MAYOR MVC SEGUN CONTRATO XXXX. EPS LEVANTA LA DIFERENCIA POR EL VALOR DE $1.000."
         )
 
@@ -272,7 +274,7 @@ class TestLaFraseDelActa:
 
     def test_sin_concepto_va_la_frase_sin_concepto(self):
         assert mesa.texto_de_la_conciliacion(None, 2000, 0, 1000, 3000) == (
-            "EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000."
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000."
         )
 
     def test_sin_decidir_queda_lo_escrito_en_mayuscula(self):
@@ -366,7 +368,7 @@ class TestLaFraseEnLaMesa:
         m = _abrir_hoja(cliente, _hoja_nueva_eps(*_la_factura_del_pantallazo()))
         d = _guardar(cliente, m, 0, {"acepta_ips": "2.000", "texto_conciliacion": "mayor mvc"})
         assert d["texto_conciliacion"] == (
-            "EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR CONCEPTO "
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR CONCEPTO "
             "DE, MAYOR MVC."
         )
         assert d["concepto_conciliacion"] == "MAYOR MVC"
@@ -377,7 +379,7 @@ class TestLaFraseEnLaMesa:
         _guardar(cliente, m, 0, {"acepta_ips": "2.000", "texto_conciliacion": "mayor mvc"})
         d = _guardar(cliente, m, 0, {"acepta_ips": "3.436"})
         assert d["texto_conciliacion"].startswith(
-            "EN CONCILIACION EPS ACEPTA GLOSA TOTAL POR EL VALOR DE $3.436"
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA TOTAL POR EL VALOR DE $3.436"
         )
         assert d["texto_conciliacion"].endswith("POR CONCEPTO DE, MAYOR MVC.")
 
@@ -397,7 +399,7 @@ class TestLaFraseEnLaMesa:
         m = _abrir_hoja(cliente, _hoja_nueva_eps(*_la_factura_del_pantallazo()))
         d = _guardar(cliente, m, 0, {"acepta_ips": "2.000"})
         assert d["texto_conciliacion"] == (
-            "EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000."
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000."
         )
         assert d["falta_concepto"] is True
         linea = cliente.get(f"/conciliaciones/mesa/{m['id']}").json()["lineas"][0]
@@ -409,7 +411,7 @@ class TestLaFraseEnLaMesa:
         _guardar(cliente, m, 4, {"acepta_ips": 15100})
         linea = cliente.get(f"/conciliaciones/mesa/{m['id']}").json()["lineas"][4]
         assert linea["texto_conciliacion"] == (
-            "EN CONCILIACION EPS ACEPTA GLOSA TOTAL POR EL VALOR DE $15.100 POR CONCEPTO DE, X."
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA TOTAL POR EL VALOR DE $15.100 POR CONCEPTO DE, X."
         )
         assert linea["concepto_conciliacion"] == "X"
 
@@ -431,7 +433,7 @@ class TestLaFraseEnLaMesa:
         # Cuando el gestor escribe el concepto, la frase sale sola.
         d = _guardar(cliente, m, 0, {"texto_conciliacion": "mayor valor"})
         assert d["texto_conciliacion"] == (
-            "EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $3.000 POR CONCEPTO "
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $3.000 POR CONCEPTO "
             "DE, MAYOR VALOR."
         )
         assert d["texto_a_mano"] is False
@@ -609,7 +611,7 @@ class TestLosRenglonesDelActaEnArial10:
     def test_la_frase_va_al_texto_y_a_la_nota_credito(self, cliente):  # noqa: F811
         ws = self._acta(cliente)
         frase = (
-            "EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR CONCEPTO "
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR CONCEPTO "
             "DE, MAYOR MVC."
         )
         assert ws["Q12"].value == frase and ws["R12"].value == frase
