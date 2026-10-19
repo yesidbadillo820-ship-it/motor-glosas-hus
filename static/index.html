@@ -2838,6 +2838,12 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 .pa-resp-cita{margin:var(--sds-sp-2,8px) 0;padding:.4rem .75rem;border-left:3px solid var(--sds-blue-500,#1e88e5);
   background:var(--bg-card);font-size:.86rem;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .pa-resp-notas{margin:var(--sds-sp-3,12px) 0 0;padding-left:1.1rem;font-size:.82rem;color:var(--text2)}
+/* Lo que no está comprobado del todo: para revisar a ojo o sin comprobar. */
+.pa-resp-subtitulo{margin-top:var(--sds-sp-4,16px);font-size:.86rem;font-weight:700;color:var(--text2)}
+.pa-resp-dudoso{border-color:var(--sds-revisar,#8A6200)}
+.pa-resp-motivo{margin-top:var(--sds-sp-1,4px);font-size:.82rem;color:var(--sds-revisar,#8A6200)}
+.pa-resp-contexto{color:var(--text3)}
+.pa-resp-cita.pa-resp-sin-comprobar{border-left-color:var(--sds-contradicho,#be123c);font-style:italic}
 .pa-resp-leidos,.pa-resp-pie,.pa-resp-admin,.pa-resp-vacio{margin-top:var(--sds-sp-3,12px);font-size:.78rem;color:var(--text3)}
 .pa-resp-acciones{display:flex;gap:var(--sds-sp-2,8px);flex-wrap:wrap}
 .pa-resp-giro{width:16px;height:16px;flex-shrink:0;border-radius:999px;border:2px solid var(--border2);
@@ -19390,6 +19396,91 @@ function _paOrigen(origen, factura){
   return _paE(o);
 }
 
+// El sello de arriba, por estado (POST /consultas/soportes, 19-10). «No
+// aparece» solo si de verdad se leyó todo; si la IA no contestó, se dice eso.
+var PA_SELLO_SOPORTES = {
+  encontrado: ['es-probado', 'Comprobado en el texto del PDF'],
+  para_revisar: ['es-revisar', 'Para revisar a ojo'],
+  incompleto: ['es-revisar', 'No se leyó todo'],
+  no_aparece: ['es-revisar', 'No aparece'],
+  sin_respuesta: ['es-contradicho', 'Sin respuesta']
+};
+// La frase, si el servidor no manda la suya.
+var PA_FRASE_SOPORTES = {
+  encontrado: 'Sí aparece en los soportes.',
+  para_revisar: 'La inteligencia artificial dijo dónde, pero no se pudo comprobar en el texto de la página. Revíselo a ojo antes de usarlo.',
+  incompleto: 'No apareció en lo que se leyó, pero quedaron páginas sin leer que podían tenerlo.',
+  no_aparece: 'No aparece en los documentos leídos.'
+};
+
+// «1200» → «1.200».
+function _paMiles(n){ return Number(n || 0).toLocaleString('es-CO'); }
+
+// En qué puesto llegó el PDF subido, para «Ver la página». Lo dice el
+// servidor (`posicion_subido`): dos subidos pueden llamarse igual. Si no lo
+// dice (un servidor de antes del 19-10), se busca por el nombre.
+function _paPuestoSubido(x, subidos){
+  if(x.posicion_subido !== undefined){
+    var n = x.posicion_subido;
+    return (typeof n === 'number' && n >= 0 && n < subidos.length) ? n : -1;
+  }
+  return x.origen === 'subido' ? subidos.indexOf(x.nombre_archivo || x.archivo) : -1;
+}
+
+function _paBotonPagina(i, pag){
+  return (i >= 0 && pag > 0)
+    ? '<button type="button" class="btn-sm ghost" onclick="paVerPaginaSubida(' + i + ',' + pag + ')">Ver la página ' + pag + '</button>'
+    : '';
+}
+
+// La cita, copiada de la página, con lo que dice justo antes y justo después.
+function _paCitaHTML(x){
+  var antes = String(x.contexto_antes || '').trim(), despues = String(x.contexto_despues || '').trim();
+  if(!antes && !despues) return '«' + _paE(x.cita) + '»';
+  return '«' + (antes ? '<span class="pa-resp-contexto">' + _paE(antes) + '</span> ' : '')
+    + '<b>' + _paE(x.cita) + '</b>'
+    + (despues ? ' <span class="pa-resp-contexto">' + _paE(despues) + '</span>' : '') + '»';
+}
+
+// Un sitio donde el PDF lo nombra: comprobado o para revisar (con su motivo).
+function _paSitioHTML(x, subidos, factura){
+  var pag = Number(x.pagina) || 0;
+  return '<li class="pa-resp-item' + (x.motivo ? ' pa-resp-dudoso' : '') + '">'
+    + '<div class="pa-resp-donde"><b>' + _paE(x.archivo) + '</b> · ' + _paE(x.ubicacion || ('pág. ' + pag + ' del archivo'))
+    + ' <span class="pa-resp-origen">(' + _paOrigen(x.origen, factura) + ')</span></div>'
+    + (x.motivo ? '<div class="pa-resp-motivo">' + _paE(x.motivo) + '</div>' : '')
+    + '<dl class="pa-resp-datos">'
+    + '<dt>Fecha</dt><dd>' + (x.fecha ? _paE(x.fecha) : '<i>no aparece en esa página</i>') + '</dd>'
+    + '<dt>Médico</dt><dd>' + (x.medico ? _paE(x.medico) : '<i>no aparece en esa página</i>') + '</dd>'
+    + '</dl>'
+    + '<blockquote class="pa-resp-cita">' + _paCitaHTML(x) + '</blockquote>'
+    + _paBotonPagina(_paPuestoSubido(x, subidos), pag)
+    + '</li>';
+}
+
+// Lo que dijo la IA y Python no encontró escrito en esa página: NO está
+// comprobado, y se marca así. Se puede ir a mirar la página, si se sabe.
+function _paSinComprobarHTML(x, subidos, docs){
+  var pag = Number(x.pagina) || 0;
+  var doc = null;
+  docs.forEach(function(dd){ if(!doc && x.archivo && dd.archivo === x.archivo) doc = dd; });
+  var donde = x.archivo ? '<b>' + _paE(x.archivo) + '</b>' + (pag > 0 ? ' · pág. ' + pag + ' del archivo' : '') : '<i>sin archivo ni página</i>';
+  return '<li class="pa-resp-item pa-resp-dudoso">'
+    + '<div class="pa-resp-donde">' + donde + ' <span class="sds-estado es-contradicho">Sin comprobar</span></div>'
+    + (x.motivo ? '<div class="pa-resp-motivo">' + _paE(x.motivo) + '</div>' : '')
+    + (x.cita ? '<blockquote class="pa-resp-cita pa-resp-sin-comprobar">«' + _paE(x.cita) + '»</blockquote>' : '')
+    + (doc ? _paBotonPagina(_paPuestoSubido(doc, subidos), pag) : '')
+    + '</li>';
+}
+
+// «KARDEX.pdf, págs. 7 a 9, 30», por archivo. Escapado.
+function _paPaginasDe(grupos){
+  return (grupos || []).map(function(p){
+    var lista = p.paginas || [];
+    return '<b>' + _paE(p.archivo) + '</b>, ' + (lista.length === 1 ? 'pág. ' : 'págs. ') + _paE(_paRangos(lista));
+  }).join('; ');
+}
+
 // Puro: la tarjeta con la respuesta. TODO lo que viene del servidor va
 // escapado: la cita la copió la IA de un PDF, y un PDF puede traer marcado
 // HTML. `op.subidos` son los nombres de los PDF subidos, en el orden de
@@ -19399,67 +19490,75 @@ function paRespuestaSoportesHTML(d, op){
   d = d || {}; op = op || {};
   var subidos = op.subidos || [];
   var hallazgos = Array.isArray(d.hallazgos) ? d.hallazgos : [];
+  var revisar = Array.isArray(d.para_revisar) ? d.para_revisar : [];
+  var sinComprobar = Array.isArray(d.sin_comprobar) ? d.sin_comprobar : null;
   var docs = Array.isArray(d.documentos) ? d.documentos : [];
   var factura = d.factura || op.factura || '';
   var h = '<section class="pa-resp-pdf" aria-label="Lo que dicen los soportes">';
-  // «No aparece» solo si de verdad se leyó: si la IA no contestó, se dice eso.
   var estado = d.estado || (d.encontrado ? 'encontrado' : 'sin_respuesta');
-  var sello = {
-    encontrado: '<span class="sds-estado es-probado">Comprobado en el texto del PDF</span>',
-    no_aparece: '<span class="sds-estado es-revisar">No aparece</span>'
-  }[estado] || '<span class="sds-estado es-contradicho">Sin respuesta</span>';
-  h += '<div class="pa-resp-cab"><span class="pa-resp-titulo">Lo que dicen los soportes</span>' + sello
+  var sello = PA_SELLO_SOPORTES[estado] || PA_SELLO_SOPORTES.sin_respuesta;
+  h += '<div class="pa-resp-cab"><span class="pa-resp-titulo">Lo que dicen los soportes</span>'
+    + '<span class="sds-estado ' + sello[0] + '">' + sello[1] + '</span>'
     + '<button type="button" class="pa-resp-cerrar" onclick="paCerrarRespuestaPdf()">Cerrar</button></div>';
   if(op.pregunta) h += '<div class="pa-resp-pregunta">' + _paE(op.pregunta) + '</div>';
-  var frase = d.respuesta || ({
-    encontrado: 'Sí aparece en los soportes.',
-    no_aparece: 'No aparece en los documentos leídos.'
-  }[estado]) || (docs.length ? 'No se pudo contestar.' : 'No hubo ningún PDF para leer.');
+  var frase = d.respuesta || PA_FRASE_SOPORTES[estado]
+    || (docs.length ? 'No se pudo contestar.' : 'No hubo ningún PDF para leer.');
   h += '<p class="pa-resp-frase">' + _paE(frase) + '</p>';
   // Sin role="alert": la caja entera ya es la región viva que lo lee.
   if(d.aviso) h += '<div class="pa-aviso pa-aviso-falta">' + _paE(d.aviso) + '</div>';
   if(hallazgos.length){
-    h += '<ol class="pa-resp-lista">';
-    hallazgos.forEach(function(x){
-      var pag = Number(x.pagina) || 0;
-      var i = x.origen === 'subido' ? subidos.indexOf(x.archivo) : -1;
-      h += '<li class="pa-resp-item">'
-        + '<div class="pa-resp-donde"><b>' + _paE(x.archivo) + '</b> · ' + _paE(x.ubicacion || ('pág. ' + pag + ' del archivo'))
-        + ' <span class="pa-resp-origen">(' + _paOrigen(x.origen, factura) + ')</span></div>'
-        + '<dl class="pa-resp-datos">'
-        + '<dt>Fecha</dt><dd>' + (x.fecha ? _paE(x.fecha) : '<i>no aparece en esa página</i>') + '</dd>'
-        + '<dt>Médico</dt><dd>' + (x.medico ? _paE(x.medico) : '<i>no aparece en esa página</i>') + '</dd>'
-        + '</dl>'
-        + '<blockquote class="pa-resp-cita">«' + _paE(x.cita) + '»</blockquote>'
-        + (i >= 0 && pag > 0
-          ? '<button type="button" class="btn-sm ghost" onclick="paVerPaginaSubida(' + i + ',' + pag + ')">Ver la página ' + pag + '</button>'
-          : '')
-        + '</li>';
-    });
-    h += '</ol>';
+    h += '<ol class="pa-resp-lista">' + hallazgos.map(function(x){ return _paSitioHTML(x, subidos, factura); }).join('') + '</ol>';
+  }
+  if(revisar.length){
+    h += '<div class="pa-resp-subtitulo">Para revisar a ojo: lo nombra, pero puede decir otra cosa</div>'
+      + '<ol class="pa-resp-lista">' + revisar.map(function(x){ return _paSitioHTML(x, subidos, factura); }).join('') + '</ol>';
+  }
+  if(sinComprobar && sinComprobar.length){
+    h += '<div class="pa-resp-subtitulo">Lo que dijo la inteligencia artificial y no está escrito así en la página</div>'
+      + '<ol class="pa-resp-lista">' + sinComprobar.map(function(x){ return _paSinComprobarHTML(x, subidos, docs); }).join('') + '</ol>';
   }
   var notas = [];
   var nc = Number(d.no_comprobados) || 0;
-  if(nc > 0){
+  // Un servidor de antes solo mandaba cuántos; el de ahora manda cuáles, y se ven arriba.
+  if(nc > 0 && !sinComprobar){
     notas.push(nc + (nc === 1 ? ' hallazgo que dio la inteligencia artificial no se pudo' : ' hallazgos que dio la inteligencia artificial no se pudieron')
       + ' comprobar en el texto de la página que nombró, y no se ' + (nc === 1 ? 'muestra' : 'muestran') + '.');
   }
-  (d.paginas_sin_texto || []).forEach(function(p){
-    var lista = p.paginas || [];
-    notas.push('Sin texto (parece escaneado), no se pudo leer: <b>' + _paE(p.archivo) + '</b>, '
-      + (lista.length === 1 ? 'pág. ' : 'págs. ') + _paE(_paRangos(lista)) + '. Revísela' + (lista.length === 1 ? '' : 's') + ' a ojo.');
-  });
+  // Las páginas que la IA no vio. En «incompleto» y «para revisar» ya las
+  // dice la frase o el aviso del servidor, y las que no se alcanzaron a leer
+  // las dice siempre su aviso: no se repiten.
+  if(estado !== 'incompleto' && estado !== 'para_revisar'){
+    (d.paginas_sin_texto || []).forEach(function(p){
+      var lista = p.paginas || [];
+      notas.push('Sin texto (parece escaneado), no se pudo leer: ' + _paPaginasDe([p]) + '. Revísela' + (lista.length === 1 ? '' : 's') + ' a ojo.');
+    });
+    if((d.paginas_por_fuera || []).length){
+      notas.push('También nombran lo que preguntó y la inteligencia artificial no las vio: ' + _paPaginasDe(d.paginas_por_fuera) + '.');
+    }
+    if((d.paginas_recortadas || []).length){
+      notas.push('Muy largas: la inteligencia artificial vio solo el pedazo donde se nombra lo que preguntó: ' + _paPaginasDe(d.paginas_recortadas) + '.');
+    }
+  }
   (d.soportes_omitidos || []).forEach(function(o){
     notas.push('No se leyó <b>' + _paE(o.nombre_archivo) + '</b>: ' + _paE(o.motivo) + '.');
   });
   if(notas.length) h += '<ul class="pa-resp-notas">' + notas.map(function(t){ return '<li>' + t + '</li>'; }).join('') + '</ul>';
   if(docs.length){
+    var leidas = 0;
     h += '<div class="pa-resp-leidos">' + (docs.length === 1 ? 'Se leyó 1 PDF: ' : 'Se leyeron ' + docs.length + ' PDF: ')
       + docs.map(function(x){
+        // `paginas` es el total del PDF; `paginas_leidas`, las que se leyeron
+        // (menos, si se pasó del tope o del tiempo).
         var n = Number(x.paginas) || 0;
-        return _paE(x.archivo) + ' (' + n + (n === 1 ? ' pág., ' : ' págs., ') + _paOrigen(x.origen, factura) + ')';
+        var l = (x.paginas_leidas === undefined || x.paginas_leidas === null) ? n : (Number(x.paginas_leidas) || 0);
+        leidas += l;
+        var cuantas = (l < n)
+          ? 'se leyeron ' + _paMiles(l) + ' de sus ' + _paMiles(n) + ' págs.'
+          : _paMiles(n) + (n === 1 ? ' pág.' : ' págs.');
+        return _paE(x.archivo) + ' (' + cuantas + ', ' + _paOrigen(x.origen, factura) + ')';
       }).join(' · ')
-      + '. La inteligencia artificial vio ' + (Number(d.paginas_enviadas) || 0) + ' de esas páginas: las que nombran lo que preguntó y sus vecinas.</div>';
+      + '. La inteligencia artificial vio ' + _paMiles(Number(d.paginas_enviadas) || 0) + ' de las ' + _paMiles(leidas)
+      + (leidas === 1 ? ' página leída.' : ' páginas leídas.') + '</div>';
   } else if(factura){
     // La factura ya la escribió: no se le pide otra vez (revisión del 19-10).
     h += '<div class="pa-resp-vacio">Suba los PDF con «+» → «Subir soportes en PDF» y vuelva a preguntar.</div>';

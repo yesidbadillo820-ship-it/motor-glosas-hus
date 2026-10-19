@@ -363,7 +363,9 @@ class TestLaTarjeta:
         )
         assert ">No aparece<" in h
         assert "Se leyó 1 PDF: HC.pdf (10 págs., subido por usted)" in h
-        assert "vio 3 de esas páginas" in h
+        # Cambió a propósito (servidor del 19-10, `paginas_leidas`): la IA vio
+        # 3 de las páginas que se leyeron, no «de esas páginas» del PDF.
+        assert "La inteligencia artificial vio 3 de las 10 páginas leídas." in h
 
     def test_dice_las_paginas_escaneadas_y_lo_no_comprobado(self, tmp_path):
         h = _tarjeta(
@@ -506,6 +508,178 @@ class TestLaTarjeta:
     def test_el_error_escapa_el_detalle(self, tmp_path):
         h = correr("paPreguntaErrorHTML('<script>x</script>')", tmp_path)
         assert "<script>" not in h and "Volver a intentar" in h
+
+
+class TestLaRespuestaNuevaDelServidor:
+    """La respuesta de POST /consultas/soportes que dejó el arreglo del servidor
+    (19-10, rama wip/p80-arreglos-servidor): dos estados nuevos, lo que queda
+    para revisar a ojo, lo que no se pudo comprobar, el contexto de la cita,
+    el puesto del PDF subido y cuántas páginas se leyeron de verdad."""
+
+    SITIO = dict(
+        HALLAZGO,
+        archivo="HC.pdf (2)",
+        nombre_archivo="HC.pdf",
+        posicion_subido=1,
+        contexto_antes="NOTA OPERATORIA:",
+        contexto_despues="Paciente estable.",
+    )
+
+    def test_para_revisar_tiene_su_sello(self, tmp_path):
+        h = _tarjeta({"estado": "para_revisar", "respuesta": ""}, tmp_path)
+        assert "Para revisar a ojo" in h and "es-revisar" in h
+        assert "Sin respuesta" not in h and ">No aparece<" not in h
+        assert "no se pudo comprobar" in h  # la frase, si el servidor no la manda
+
+    def test_incompleto_tiene_su_sello(self, tmp_path):
+        h = _tarjeta(
+            {
+                "estado": "incompleto",
+                "respuesta": "No apareció en las 12 páginas que leyó la inteligencia artificial,"
+                " pero no se leyó todo lo que podía tenerlo.",
+            },
+            tmp_path,
+        )
+        assert "No se leyó todo" in h and "es-revisar" in h
+        assert "Sin respuesta" not in h and ">No aparece<" not in h
+        assert "No apareció en las 12 páginas" in h
+
+    def test_incompleto_sin_frase_no_dice_no_aparece(self, tmp_path):
+        h = _tarjeta({"estado": "incompleto"}, tmp_path)
+        assert "quedaron páginas sin leer" in h and "No aparece en los documentos" not in h
+
+    def test_lo_para_revisar_se_ve_con_su_motivo(self, tmp_path):
+        h = _tarjeta(
+            {
+                "estado": "para_revisar",
+                "respuesta": "Para revisar: «HC.pdf (2)», pág. 6, lo nombra.",
+                "para_revisar": [
+                    dict(self.SITIO, motivo="La página dice «no se realiza» justo antes.")
+                ],
+            },
+            tmp_path,
+            {"subidos": ["HC.pdf", "HC.pdf"]},
+        )
+        assert "Para revisar a ojo:" in h
+        assert "La página dice «no se realiza» justo antes." in h
+        assert "DR. JUAN CARLOS PEREZ GOMEZ" in h
+        assert 'onclick="paVerPaginaSubida(1,6)"' in h
+
+    def test_lo_sin_comprobar_se_ve_marcado(self, tmp_path):
+        h = _tarjeta(
+            {
+                "estado": "para_revisar",
+                "no_comprobados": 2,
+                "sin_comprobar": [
+                    {
+                        "archivo": "HC.pdf",
+                        "pagina": 3,
+                        "cita": "TEXTO QUE NO ESTA",
+                        "motivo": "la cita no está escrita así en esa página",
+                    },
+                    {
+                        "archivo": "",
+                        "pagina": 0,
+                        "cita": "otra cosa",
+                        "motivo": "la inteligencia artificial no dijo en qué archivo ni en qué página",
+                    },
+                ],
+                "documentos": [
+                    {
+                        "archivo": "HC.pdf",
+                        "nombre_archivo": "HC.pdf",
+                        "posicion_subido": 0,
+                        "paginas": 9,
+                        "paginas_leidas": 9,
+                        "origen": "subido",
+                    }
+                ],
+            },
+            tmp_path,
+            {"subidos": ["HC.pdf"]},
+        )
+        assert h.count("Sin comprobar") == 2
+        assert "«TEXTO QUE NO ESTA»" in h and "la cita no está escrita así en esa página" in h
+        assert "pág. 3 del archivo" in h
+        # Se muestran, así que la nota vieja («no se muestran») no sale.
+        assert "no se muestran" not in h
+        # Se puede ir a mirar la página del PDF subido.
+        assert 'onclick="paVerPaginaSubida(0,3)"' in h
+
+    def test_el_puesto_del_subido_manda_sobre_el_nombre(self, tmp_path):
+        """Dos PDF subidos que se llaman igual: «Ver la página» abría siempre el
+        primero."""
+        h = _tarjeta(
+            {"estado": "encontrado", "hallazgos": [self.SITIO]},
+            tmp_path,
+            {"subidos": ["HC.pdf", "HC.pdf"]},
+        )
+        assert 'onclick="paVerPaginaSubida(1,6)"' in h
+        sin_puesto = _tarjeta(
+            {"estado": "encontrado", "hallazgos": [dict(self.SITIO, posicion_subido=None)]},
+            tmp_path,
+            {"subidos": ["HC.pdf", "HC.pdf"]},
+        )
+        assert "paVerPaginaSubida" not in sin_puesto
+
+    def test_la_cita_va_con_lo_de_antes_y_lo_de_despues(self, tmp_path):
+        h = _tarjeta({"estado": "encontrado", "hallazgos": [self.SITIO]}, tmp_path)
+        cita = h.split('class="pa-resp-cita">', 1)[1].split("</blockquote>", 1)[0]
+        assert cita.index("NOTA OPERATORIA:") < cita.index(HALLAZGO["cita"])
+        assert cita.index(HALLAZGO["cita"]) < cita.index("Paciente estable.")
+        assert "<b>" + HALLAZGO["cita"] + "</b>" in cita
+
+    def test_dice_cuantas_paginas_se_leyeron_de_verdad(self, tmp_path):
+        h = _tarjeta(
+            {
+                "estado": "incompleto",
+                "documentos": [
+                    {
+                        "archivo": "KARDEX.pdf",
+                        "paginas": 1200,
+                        "paginas_leidas": 300,
+                        "origen": "subido",
+                    },
+                    {"archivo": "HC.pdf", "paginas": 9, "paginas_leidas": 9, "origen": "subido"},
+                ],
+                "paginas_enviadas": 12,
+            },
+            tmp_path,
+        )
+        assert "KARDEX.pdf (se leyeron 300 de sus 1.200 págs., subido por usted)" in h
+        assert "HC.pdf (9 págs., subido por usted)" in h
+        assert "La inteligencia artificial vio 12 de las 309 páginas leídas." in h
+
+    def test_lo_que_la_ia_no_vio_se_dice_si_la_frase_no_lo_dice(self, tmp_path):
+        datos = {
+            "hallazgos": [HALLAZGO],
+            "paginas_por_fuera": [{"archivo": "KARDEX.pdf", "paginas": [7, 8, 9, 30]}],
+            "paginas_recortadas": [{"archivo": "HC.pdf", "paginas": [2]}],
+        }
+        h = _tarjeta(dict(datos, estado="encontrado"), tmp_path)
+        assert "<b>KARDEX.pdf</b>, págs. 7 a 9, 30" in h and "<b>HC.pdf</b>, pág. 2" in h
+        # En «incompleto» y «para revisar», la frase del servidor ya lo dice.
+        h = _tarjeta(dict(datos, estado="incompleto", hallazgos=[]), tmp_path)
+        assert "KARDEX.pdf</b>, págs." not in h
+
+    def test_escapa_lo_nuevo(self, tmp_path):
+        malo = "<script>alert(1)</script><img src=x onerror=alert(2)>"
+        h = _tarjeta(
+            {
+                "estado": "para_revisar",
+                "respuesta": malo,
+                "para_revisar": [
+                    dict(self.SITIO, motivo=malo, contexto_antes=malo, contexto_despues=malo)
+                ],
+                "sin_comprobar": [{"archivo": malo, "pagina": 2, "cita": malo, "motivo": malo}],
+                "paginas_por_fuera": [{"archivo": malo, "paginas": [1]}],
+                "documentos": [
+                    {"archivo": malo, "paginas": 3, "paginas_leidas": 2, "origen": "subido"}
+                ],
+            },
+            tmp_path,
+        )
+        assert "<script>" not in h and "<img" not in h
 
 
 # Una página de mentira para correr en Node lo que lee y escribe los campos de
