@@ -8,7 +8,10 @@ y una cita copiada del soporte.
 La ruta solo recibe, valida y responde. Lo demás vive en
 `app/services/consulta_soportes.py`:
   - Lo subido va PRIMERO y además se suman los soportes de esa factura en el
-    servidor de radicación (MP-04), sin repetir un archivo que ya vino subido.
+    servidor de radicación (MP-04). Los repetidos se quitan por CONTENIDO, no
+    por nombre: dos archivos distintos que se llaman igual (radicado y vuelto
+    a radicar) se leen los dos, con rótulos distintos, y el repetido de
+    verdad se dice en `soportes_omitidos`.
   - Los mismos topes que /analizar: 10 PDF, 15 MB cada uno, firma `%PDF`.
   - Cada consulta queda en el registro de acceso a datos del paciente
     (CONSULTA_SOPORTES), sin la pregunta: puede traer el nombre del paciente.
@@ -50,14 +53,37 @@ TOPE_CONSULTA_S = 75.0
 
 
 class HallazgoComprobado(BaseModel):
+    # El rótulo del archivo, único en la consulta («HC.pdf (2)» si otro
+    # archivo distinto también se llama «HC.pdf»).
     archivo: str
+    # Cómo se llama el archivo de verdad.
+    nombre_archivo: str = ""
+    # Para los subidos: en qué puesto llegó (0 = el primero), para abrir el
+    # archivo correcto aunque dos se llamen igual.
+    posicion_subido: Optional[int] = None
     pagina: int
     folio: Optional[int] = None
     ubicacion: str
     fecha: str = ""
     medico: str = ""
+    # Copiada de la página (no de lo que escribió la IA), con lo que va justo
+    # antes y justo después.
     cita: str
+    contexto_antes: str = ""
+    contexto_despues: str = ""
     origen: str
+    # Solo en `para_revisar`: por qué no se da por comprobado.
+    motivo: str = ""
+
+
+class HallazgoSinComprobar(BaseModel):
+    """Lo que dijo la IA y Python no encontró escrito en la página que nombró.
+    NO está comprobado: la pantalla lo muestra marcado así."""
+
+    archivo: str = ""
+    pagina: int = 0
+    cita: str = ""
+    motivo: str = ""
 
 
 class PaginasSinTexto(BaseModel):
@@ -65,9 +91,21 @@ class PaginasSinTexto(BaseModel):
     paginas: list[int] = Field(default_factory=list)
 
 
+class PaginasSinLeer(BaseModel):
+    archivo: str
+    desde: int
+    hasta: int
+    # «tope» (más páginas de las que se leen por pregunta) o «tiempo».
+    motivo: str = ""
+
+
 class DocumentoLeido(BaseModel):
     archivo: str
+    nombre_archivo: str = ""
+    posicion_subido: Optional[int] = None
+    # Las páginas del PDF y cuántas se leyeron (menos, si se pasó del tope).
     paginas: int
+    paginas_leidas: int = 0
     origen: str
 
 
@@ -78,13 +116,28 @@ class SoporteOmitido(BaseModel):
 
 class RespuestaConsultaSoportes(BaseModel):
     encontrado: bool
-    # «encontrado», «no_aparece» o «sin_respuesta» (la IA no contestó o no
-    # hubo nada legible: no es lo mismo que «no aparece»).
+    # «encontrado»: comprobado en el texto de la página.
+    # «para_revisar»: la IA dijo dónde, pero no se pudo dar por comprobado
+    #   (justo antes dice «no»/«se solicita»…, o la cita no está escrita así).
+    # «incompleto»: no apareció en lo leído, pero quedaron páginas que podían
+    #   tenerlo sin leer (ver paginas_por_fuera / _recortadas / _sin_texto /
+    #   _sin_leer).
+    # «no_aparece»: se leyó todo lo que podía tenerlo y no está.
+    # «sin_respuesta»: la IA no contestó o no hubo nada legible.
     estado: str = cs.ESTADO_SIN_RESPUESTA
     respuesta: str
     hallazgos: list[HallazgoComprobado] = Field(default_factory=list)
+    para_revisar: list[HallazgoComprobado] = Field(default_factory=list)
+    sin_comprobar: list[HallazgoSinComprobar] = Field(default_factory=list)
     no_comprobados: int = 0
     paginas_sin_texto: list[PaginasSinTexto] = Field(default_factory=list)
+    # Páginas que nombran lo preguntado (o, si ninguna lo nombra, las que no
+    # alcanzaron a entrar) y que la IA no vio.
+    paginas_por_fuera: list[PaginasSinTexto] = Field(default_factory=list)
+    # Páginas muy largas de las que la IA vio solo un pedazo.
+    paginas_recortadas: list[PaginasSinTexto] = Field(default_factory=list)
+    # Páginas que ni se leyeron (tope de páginas por pregunta, o tiempo).
+    paginas_sin_leer: list[PaginasSinLeer] = Field(default_factory=list)
     documentos: list[DocumentoLeido] = Field(default_factory=list)
     soportes_usados: list[str] = Field(default_factory=list)
     soportes_omitidos: list[SoporteOmitido] = Field(default_factory=list)
@@ -139,19 +192,21 @@ async def preguntar_a_los_soportes(
             "el motor busca sus soportes en el servidor de radicación.",
         )
 
-    subidos: list[tuple[str, bytes, str]] = []
+    subidos: list[tuple[str, bytes, str, int]] = []
     omitidos: list[dict] = []
-    for a in archivos:
+    # El puesto en que llegó cada archivo va con él: si dos se llaman igual,
+    # la pantalla abre el correcto. Los repetidos se quitan en el servicio,
+    # por contenido (antes se botaba en silencio el segundo con el mismo
+    # nombre, aunque fuera otro archivo).
+    for posicion, a in enumerate(archivos):
         nombre = a.filename or "soporte.pdf"
         datos = await a.read(MAX_BYTES_PDF + 1)
         if len(datos) > MAX_BYTES_PDF:
             omitidos.append({"nombre_archivo": nombre, "motivo": "pesa más de 15 MB"})
         elif not datos.startswith(b"%PDF"):
             omitidos.append({"nombre_archivo": nombre, "motivo": "no es un PDF"})
-        elif any(n == nombre for n, _, _ in subidos):
-            continue  # el mismo archivo dos veces
         else:
-            subidos.append((nombre, datos, cs.ORIGEN_SUBIDO))
+            subidos.append((nombre, datos, cs.ORIGEN_SUBIDO, posicion))
     if not subidos and not factura:
         motivos = "; ".join(f"{o['nombre_archivo']}: {o['motivo']}" for o in omitidos)
         raise HTTPException(422, f"Ninguno de los archivos se pudo usar ({motivos}).")
@@ -161,12 +216,12 @@ async def preguntar_a_los_soportes(
         restante = tope - (time.monotonic() - inicio)
         servidor = await cs.soportes_del_servidor(
             factura,
-            {n for n, _, _ in subidos},
             cupo=MAX_ARCHIVOS - len(subidos),
             max_bytes=MAX_BYTES_PDF,
             espera_s=min(30.0, restante / 2),
         )
-    documentos = subidos + [(n, d, cs.ORIGEN_SERVIDOR) for n, d in servidor["documentos"]]
+    documentos: list[cs.ArchivoDeEntrada] = [*subidos]
+    documentos += [(n, d, cs.ORIGEN_SERVIDOR) for n, d in servidor["documentos"]]
 
     resultado = await cs.preguntar_a_los_soportes(
         pregunta,

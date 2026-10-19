@@ -4,7 +4,11 @@ La ruta solo recibe, valida y responde; la lectura y la comprobación las
 prueba `tests/test_services/test_consulta_soportes.py`. Acá se corre la ruta
 de verdad (con la IA y el servidor de radicación simulados) y se fija:
   · multipart con y sin archivos, y la factura sola con el servidor;
-  · lo subido va primero y se le suma lo del servidor, sin repetir;
+  · lo subido va primero y se le suma lo del servidor; los repetidos se
+    quitan por contenido, y dos archivos distintos con el mismo nombre se
+    leen los dos, con rótulos distintos (revisión del 19-10);
+  · los campos nuevos de la respuesta (para_revisar, contexto de la cita,
+    puesto del archivo subido) pasan por el modelo de la ruta;
   · 422 claro sin pregunta, sin archivos ni factura, o con más de 10 PDF;
   · los mismos topes que /analizar (10 PDF, 15 MB, firma %PDF);
   · el rol (auditor o superior) y el cupo de IA;
@@ -60,10 +64,14 @@ QX = [
 ]
 
 
-def _historia() -> bytes:
+def _historia(qx: list[str] = QX) -> bytes:
     paginas = [RELLENO[:] for _ in range(10)]
-    paginas[5] = QX
+    paginas[5] = qx
     return _pdf(paginas)
+
+
+def _sin_lo_nuevo(documentos: list[dict]) -> list[dict]:
+    return [{k: d[k] for k in ("archivo", "paginas", "origen")} for d in documentos]
 
 
 @pytest.fixture
@@ -189,7 +197,12 @@ class TestLaRuta:
         assert d["encontrado"] is True
         assert d["hallazgos"][0]["pagina"] == 6
         assert d["hallazgos"][0]["origen"] == "subido"
-        assert d["documentos"] == [{"archivo": "HC_subida.pdf", "paginas": 10, "origen": "subido"}]
+        assert _sin_lo_nuevo(d["documentos"]) == [
+            {"archivo": "HC_subida.pdf", "paginas": 10, "origen": "subido"}
+        ]
+        assert d["documentos"][0]["posicion_subido"] == 0
+        assert d["documentos"][0]["paginas_leidas"] == 10
+        assert d["hallazgos"][0]["contexto_antes"].endswith("PEREZ GOMEZ")
 
     def test_al_auditor_no_le_llega_el_modelo(self, auditor, ia):
         d = _enviar(auditor, archivos=[("HC.pdf", _historia())]).json()
@@ -204,7 +217,10 @@ class TestLaRuta:
         r = _enviar(auditor, factura=FACTURA)
         assert r.status_code == 200, r.text
         d = r.json()
-        assert d["documentos"] == [{"archivo": servidor.name, "paginas": 10, "origen": "servidor"}]
+        assert _sin_lo_nuevo(d["documentos"]) == [
+            {"archivo": servidor.name, "paginas": 10, "origen": "servidor"}
+        ]
+        assert d["documentos"][0]["posicion_subido"] is None
         assert d["hallazgos"][0]["origen"] == "servidor"
         assert d["soportes_indexados"] == 1
         assert d["factura"] == FACTURA
@@ -219,8 +235,42 @@ class TestLaRuta:
         ]
 
     def test_no_repite_el_que_ya_vino_subido(self, auditor, ia, servidor):
-        d = _enviar(auditor, factura=FACTURA, archivos=[(servidor.name, _historia())]).json()
+        """El mismo archivo (mismo contenido) subido y en el servidor se lee
+        una vez, el subido, y el otro se dice."""
+        d = _enviar(
+            auditor, factura=FACTURA, archivos=[(servidor.name, servidor.read_bytes())]
+        ).json()
         assert [(x["archivo"], x["origen"]) for x in d["documentos"]] == [(servidor.name, "subido")]
+        assert any(
+            o["nombre_archivo"] == servidor.name and "mismo contenido" in o["motivo"]
+            for o in d["soportes_omitidos"]
+        )
+
+    def test_dos_subidos_con_el_mismo_nombre_se_leen_los_dos(self, auditor, ia):
+        """Antes el segundo «HC.pdf» se botaba en silencio, aunque fuera otro
+        archivo, y la respuesta era «No aparece»."""
+        orden = _pdf([["Orden medica: valoracion por medicina interna"] * 3])
+        d = _enviar(auditor, archivos=[("HC.pdf", orden), ("HC.pdf", _historia())]).json()
+        assert [(x["archivo"], x["posicion_subido"]) for x in d["documentos"]] == [
+            ("HC.pdf", 0),
+            ("HC.pdf (2)", 1),
+        ]
+        assert d["estado"] == "encontrado"
+        h = d["hallazgos"][0]
+        assert (h["archivo"], h["nombre_archivo"], h["posicion_subido"]) == (
+            "HC.pdf (2)",
+            "HC.pdf",
+            1,
+        )
+
+    def test_la_cita_con_un_no_justo_antes_llega_para_revisar(self, auditor, ia):
+        qx = QX[:3] + ["NO Se realiza colecistectomia laparoscopica sin complicaciones."]
+        d = _enviar(auditor, archivos=[("HC.pdf", _historia(qx))]).json()
+        assert d["estado"] == "para_revisar" and d["encontrado"] is False
+        assert d["hallazgos"] == []
+        x = d["para_revisar"][0]
+        assert x["contexto_antes"].endswith("NO") and "«NO»" in x["motivo"]
+        assert x["cita"] == "Se realiza colecistectomia laparoscopica sin complicaciones"
 
     def test_la_factura_sin_soportes_no_revienta(self, auditor, ia, servidor):
         r = _enviar(auditor, factura="HUS0000000001")
