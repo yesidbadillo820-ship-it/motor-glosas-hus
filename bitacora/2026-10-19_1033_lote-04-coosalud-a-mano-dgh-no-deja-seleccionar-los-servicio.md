@@ -99,7 +99,46 @@ Se probó con una carpeta armada a propósito: encontró los 6 casos sembrados,
 sin falsos positivos, y aguantó un ZIP dañado. No quedó en el repositorio:
 está en la entrega. Si sirve, se vuelve bot.
 
+**Resultado de la búsqueda en Z: (19-10, tarde).** Yesid corrió el buscador
+y mandó el CSV: 5.414 hallazgos de las 155 facturas.
+
+*Un error del buscador, dicho y corregido.* Lo hallado «por contenido» dentro
+de los Excel no sirve tal cual. El buscador leía el XML entero, y los Excel
+grandes con renglones vacíos con formato traen `<row r="345502">`. Por eso
+15 archivos de SAVIA, ADRES y la base de DGH «encontraron» las 155 a la vez.
+La prueba de antes de entregarlo no traía un Excel así. Se corrigió: en el
+contenido solo cuenta la factura escrita como «HUS…» en una celda. Se probó
+con un Excel que reproduce la trampa.
+
+*Lo seguro, por el nombre de los archivos:*
+- **151 de las 155 tienen archivos de VCO en Z:**. La mayoría son
+  `DEVOLUCION HUS….xlsx` (664 archivos).
+- **De las 97 que no están en el CRUCE, 94 tienen solo DEVOLUCIÓN** (sin
+  archivo de GLOSAS), archivadas entre junio de 2025 y septiembre de 2026.
+  O sea, son devoluciones de COOSALUD, no glosas, y por eso no estaban en el
+  CRUCE. Las otras 3 (HUS341899, HUS345502 y HUS346909) no tienen nada con su
+  número en el nombre.
+- **Las del paquete del 09-10** (LOTE 03 y las de saldo cero) tuvieron
+  DEVOLUCIÓN el 16 o el 25-06-2025, y después la GLOSA, archivada el
+  08-10-2026.
+- **Las 9 «sin servicios»** (paquete del 22-09): 7 tienen solo la GLOSA, del
+  22-09-2026, y 2 además la devolución del 25-06-2025.
+- **HUS356346, la de saldo cero de $26.320.822:** junto a su devolución del
+  16-06-2025 está `FACTURAS NC\HUS356346 NC 171248.xlsx`, una nota crédito
+  cuyo archivo es del 30-10-2025. Muy probablemente es lo que la dejó en saldo
+  cero en DGH, y después COOSALUD la glosó en el paquete del 09-10. Esto es
+  deducción, sin comprobar en DGH.
+
+Se entregaron:
+- `RASTRO EN Z 155 FACTURAS COOSALUD 19-10-2026.xlsx`;
+- el segundo bot `recoger_archivos_z.py`, que copia esos archivos de Z:,
+  confirma lo hallado por contenido y lo empaca en un ZIP, para leer el código
+  y el motivo de cada devolución.
+
 #### PENDIENTE
+
+- **El ZIP de `recoger_archivos_z.py`**, para decir de cada factura qué
+  devolución tuvo (código, motivo y fecha).
 
 - **El resultado de la búsqueda en Z:**, es decir, el CSV `BUSQUEDA Z 155
   FACTURAS COOSALUD.csv`, para decir de cada factura qué llegó y cuándo.
