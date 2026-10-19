@@ -1655,8 +1655,9 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   no son y la idea es que todo salga limpio». → *Sin preguntar:* armar así la
   frase, con el valor de «Acepta IPS». *(13-10-2026 · chat de ese día;
   `app/services/mesa_conciliacion.py`, `texto_de_la_conciliacion`)*
-  **Cambió el 19-10-2026 (MC-14):** donde decía «ESE HUS ACEPTA» ahora dice
-  «EPS ACEPTA» o «ASEGURADORA ACEPTA». El resto de la regla sigue igual.
+  El 19-10-2026 la cambió MC-14 a «EPS ACEPTA» o «ASEGURADORA ACEPTA», y ese
+  mismo día Yesid la corrigió: **sigue valiendo «ESE HUS ACEPTA», fijo** (ver
+  MC-14).
 - **MC-02 · TOTAL quiere decir todo lo que está POR CONCILIAR en la mesa.**
   Vale aunque en la glosa inicial ya se hubiera aceptado una parte: glosa
   $15.700, ya aceptado $600, se aceptan los $15.100 → TOTAL. Escogió «TOTAL
@@ -1759,23 +1760,28 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       saca de «sin decidir»;
     - con un ratificado parcial (un acta empezada), la casilla sigue
       abierta con el concepto, sin la frase de solo refacturar.
-- **MC-14 · La frase nombra a la entidad: EPS o ASEGURADORA, también al
-  aceptar.** Sus palabras: «al momento de que le de refacturar, tambien hay
+- **MC-14 · Al levantar, la frase nombra a la entidad (EPS o ASEGURADORA);
+  al aceptar, siempre «ESE HUS ACEPTA».** Sus palabras: «al momento de que le de refacturar, tambien hay
   de desprecesiar cuando son aseguradoras y eps para tener esas dos
   respuestas una, EN CONCILIACION EPS ACEPTA GLOSA O LEVANTA GLOSA Y LA OTRA
   QUE DIGA EN CONCILIACION ASEGURADORA ACPETA O LEVANTA GLOSA». A la pregunta de qué cambia, escogió «También el
-  "acepta"», sabiendo que cambia MC-01. Salen así:
-  - «EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR
-    CONCEPTO DE, X.»
-  - «EN CONCILIACION ASEGURADORA ACEPTA GLOSA…»
-  - «EN CONCILIACION ASEGURADORA LEVANTA GLOSA»
-  - «… ASEGURADORA LEVANTA LA DIFERENCIA POR EL VALOR DE $X.»
+  "acepta"», sabiendo que cambia MC-01. **Ese mismo día lo corrigió**, sobre
+  una pantalla de la mesa que decía «EN CONCILIACION ASEGURADORA ACEPTA GLOSA
+  TOTAL…»: «tengo aca un problema y es que me habia equivocado y es EN
+  CONCILIACION ESE HUS ACEPTA GLOSA....», y enseguida «DEBE SER FIJO».
+  Salen así:
+  - «EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR
+    CONCEPTO DE, X.», con EPS y con aseguradora (MC-01, fijo).
+  - «EN CONCILIACION ASEGURADORA LEVANTA GLOSA» (o «EPS LEVANTA GLOSA»).
+  - «… ASEGURADORA LEVANTA LA DIFERENCIA POR EL VALOR DE $X.» (o «EPS…»).
 
-  → *Sin preguntar:* así. *(19-10-2026)*
-  - **Lo propuso Claude** (falta que lo confirme): la opción que escogió
-    traía «EPS ACEPTA GLOSA…» y «ASEGURADORA ACEPTA GLOSA…»; los demás
-    ejemplos («… ASEGURADORA LEVANTA LA DIFERENCIA…») y que la frase del
-    ratificado (MC-07) no nombre a nadie los puso Claude.
+  → *Sin preguntar:* así. *(19-10-2026 · la corrección, chat de ese día;
+  `app/services/mesa_conciliacion.py`, `texto_de_la_conciliacion`)*
+  - **Lo propuso Claude** (falta que lo confirme): que lo de levantar siga
+    nombrando a la entidad. La corrección habla solo del «acepta», y lo de
+    levantar sale de la frase que él pidió («… O LEVANTA GLOSA»). Los
+    ejemplos con «… ASEGURADORA LEVANTA LA DIFERENCIA…» y que la frase del
+    ratificado (MC-07) no nombre a nadie también los puso Claude.
 - **MC-15 · EPS o aseguradora: una casilla en «Datos del acta».** Escogió
   «Casilla en Datos del acta (Recomendado)»: el motor marca ASEGURADORA
   cuando la razón social dice SEGUROS o ASEGURADORA, y el gestor la puede
@@ -1892,9 +1898,11 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 - AXA, 19-10-2026 (segundo archivo): cada honorario por grupo quirúrgico con su
   propio SOAT (39118, 39105…). El segundo cargue los rechazó; desde ese día van
   con el código del procedimiento de su cirugía (P-80).
-- «EN CONCILIACION ESE HUS ACEPTA GLOSA…» (MC-01, 13-10): desde el 19-10 vale
-  MC-14, con «EPS ACEPTA» o «ASEGURADORA ACEPTA». Las actas de antes se
-  siguen leyendo.
+- «EN CONCILIACION EPS ACEPTA GLOSA…» y «EN CONCILIACION ASEGURADORA ACEPTA
+  GLOSA…» (MC-14, 19-10, en la mañana): lo corrigió Yesid el mismo día
+  («me habia equivocado y es EN CONCILIACION ESE HUS ACEPTA GLOSA....»,
+  «DEBE SER FIJO»). Vale MC-01 con MC-14 corregida. Las frases que salieron
+  así se siguen leyendo, y al abrir la mesa salen con «ESE HUS ACEPTA».
 - «Para FF.MM./Dispensario: el anclaje de urgencias es el Art. 168» (system
   prompt, PR #711, 11-09): desde el 14-10 vale MG-09.
 - Las versiones viejas del código del ADRES: el código interno de DGH (21-08),
@@ -2676,8 +2684,12 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   `bitacora/2026-10-06_1318_datos-del-acta-…:30-40` · decide Yesid)*
 - **P-72 · El acta ya cerrada: ¿la frase con que se firmó o la de hoy?** La
   frase cambió el 19-10-2026 (MC-14: «EPS/ASEGURADORA ACEPTA» en vez de «ESE
-  HUS ACEPTA»). Una mesa cerrada antes, al volver a descargarla, saldría
-  distinta al acta firmada. *Mientras tanto:* una mesa cerrada sale con la
+  HUS ACEPTA», y el mismo día volvió a «ESE HUS ACEPTA»). Una mesa cerrada
+  antes, al volver a descargarla, saldría distinta al acta firmada. Una mesa
+  que se cerró el 19-10 con «EPS ACEPTA» o «ASEGURADORA ACEPTA» sigue
+  saliendo así hasta que se vuelva a abrir y a cerrar: el servidor tiene
+  cómo (`/conciliaciones/mesa/{id}/reabrir`, con su prueba), pero la
+  pantalla de la mesa no tiene botón de reabrir (lo vio Claude el 19-10). *Mientras tanto:* una mesa cerrada sale con la
   frase guardada al cerrarla, y en una mesa cerrada no se cambia el tipo de
   entidad (lo propuso Claude). *(19-10-2026 · revisión en contra · decide
   Yesid)*

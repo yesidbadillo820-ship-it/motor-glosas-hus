@@ -510,9 +510,9 @@ def leer_acta(contenido: bytes) -> Acta:
 # ─── Revisión: los hallazgos que hoy se buscan a ojo ─────────────────────
 
 
-# Quien acepta en la frase de la mesa: «ESE HUS» hasta el 18-10-2026; desde
-# el 19-10, «EPS» o «ASEGURADORA» (MC-14). Las actas de antes se siguen
-# revisando igual.
+# Quien acepta en la frase de la mesa es «ESE HUS» (MC-01). El 19-10-2026 se
+# cambió a «EPS» o «ASEGURADORA» y Yesid lo corrigió ese mismo día («DEBE SER
+# FIJO»): las actas que salieron en ese rato se siguen revisando igual.
 _FRASE_ACEPTA = (
     "EN CONCILIACION ESE HUS ACEPTA",
     "EN CONCILIACION EPS ACEPTA",
