@@ -505,21 +505,35 @@ def leer_acta(contenido: bytes) -> Acta:
 # ─── Revisión: los hallazgos que hoy se buscan a ojo ─────────────────────
 
 
+# Quien acepta en la frase de la mesa: «ESE HUS» hasta el 18-10-2026; desde
+# el 19-10, «EPS» o «ASEGURADORA» (MC-14). Las actas de antes se siguen
+# revisando igual.
+_FRASE_ACEPTA = (
+    "EN CONCILIACION ESE HUS ACEPTA",
+    "EN CONCILIACION EPS ACEPTA",
+    "EN CONCILIACION ASEGURADORA ACEPTA",
+)
+_FRASE_NO_ACEPTA = (
+    "EN CONCILIACION SE RATIFICA GLOSA",
+    "EN CONCILIACION EPS LEVANTA GLOSA",
+    "EN CONCILIACION ASEGURADORA LEVANTA GLOSA",
+)
+
+
 def _acepta_sin_concepto(texto: str) -> bool:
-    """La frase que arma la mesa («EN CONCILIACION ESE HUS ACEPTA GLOSA…»)
+    """La frase que arma la mesa («EN CONCILIACION EPS ACEPTA GLOSA…»)
     sin la parte «POR CONCEPTO DE»."""
     plano = _norm(texto).replace("Ó", "O")
-    return plano.startswith("EN CONCILIACION ESE HUS ACEPTA") and "POR CONCEPTO DE" not in plano
+    return plano.startswith(_FRASE_ACEPTA) and "POR CONCEPTO DE" not in plano
 
 
 def _frase_contradice(texto: str, acepta: float) -> bool:
     """La frase de la mesa dice que el hospital no acepta nada («SE RATIFICA»,
-    «EPS LEVANTA GLOSA») y el renglón acepta algo, o al revés."""
+    «EPS LEVANTA GLOSA», «ASEGURADORA LEVANTA GLOSA») y el renglón acepta
+    algo, o al revés."""
     plano = _norm(texto).replace("Ó", "O")
-    no_acepta = plano.startswith(
-        ("EN CONCILIACION SE RATIFICA GLOSA", "EN CONCILIACION EPS LEVANTA GLOSA")
-    )
-    si_acepta = plano.startswith("EN CONCILIACION ESE HUS ACEPTA")
+    no_acepta = plano.startswith(_FRASE_NO_ACEPTA)
+    si_acepta = plano.startswith(_FRASE_ACEPTA)
     return (no_acepta and acepta > _TOL) or (si_acepta and acepta <= _TOL)
 
 

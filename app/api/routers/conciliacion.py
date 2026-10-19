@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field, StrictFloat, StrictInt, StrictStr
-from typing import Optional, Union
+from typing import Literal, Optional, Union
 from datetime import date, datetime, timezone
 
 from app.core.tz import a_utc, ahora_utc
@@ -842,6 +842,7 @@ def _mesa_json(db, mesa) -> dict:
     from app.services.acta_conciliacion_excel import sin_retornos_de_excel
 
     lineas = svc_mesa.lineas_de(db, mesa.id)
+    quien = svc_mesa.tipo_de_entidad(mesa)
     return {
         "id": mesa.id,
         "estado": mesa.estado,
@@ -852,6 +853,7 @@ def _mesa_json(db, mesa) -> dict:
         "nombre_corto": mesa.nombre_corto or "",
         "nombre_corto_sugerido": svc_mesa.nombre_corto_sugerido(mesa.razon_social or ""),
         "nombre_del_archivo": svc_mesa.nombre_del_archivo(mesa),
+        **svc_mesa.datos_del_tipo_de_entidad(mesa),
         "fecha_conciliacion": (
             mesa.fecha_conciliacion.date().isoformat() if mesa.fecha_conciliacion else None
         ),
@@ -888,7 +890,7 @@ def _mesa_json(db, mesa) -> dict:
                 "pendiente": x.pendiente,
                 "valor_refacturar": x.valor_refacturar or 0.0,
                 # Lo que sale en el acta (ver `texto_del_acta`).
-                "texto_conciliacion": svc_mesa.texto_del_acta(x),
+                "texto_conciliacion": svc_mesa.texto_del_acta(x, quien),
                 "concepto_conciliacion": x.concepto_conciliacion or "",
                 **svc_mesa.estado_del_texto(x),
                 # La nota crédito que la factura ya tiene (13-10-2026).
@@ -1073,6 +1075,9 @@ class EncabezadoMesaIn(BaseModel):
     fecha_conciliacion: Optional[date] = None
     # La entidad en el nombre del archivo (14-10-2026).
     nombre_corto: Optional[str] = Field(default=None, max_length=80)
+    # EPS o ASEGURADORA en la frase del acta (19-10-2026, MC-15). Vacío: la
+    # que sugiere la razón social.
+    tipo_entidad: Optional[Literal["EPS", "ASEGURADORA", ""]] = None
 
 
 @router.put("/mesa/{mesa_id}/encabezado")

@@ -5020,6 +5020,14 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                 <!-- El nombre de los archivos que se descargan (14-10-2026), como
                      manda la gestión documental de SINAC: «ACTA Nº 859 ESE HUS - PREVISORA». -->
                 <label title="Como va la entidad en el nombre del archivo, según la gestión documental de SINAC">Entidad en el nombre del archivo<input type="text" id="mesa-d-corto" maxlength="80" onchange="mesaGuardarDatosActa()"></label>
+                <!-- EPS o aseguradora (Yesid, 19-10-2026, MC-15): la palabra de
+                     la frase del acta, «EN CONCILIACION EPS…» o «… ASEGURADORA…».
+                     El motor la sugiere por la razón social; el gestor la cambia. -->
+                <label title="La palabra de la frase del acta: EN CONCILIACION EPS (o ASEGURADORA) ACEPTA / LEVANTA GLOSA">Tipo de entidad<select id="mesa-d-tipo" onchange="mesaGuardarDatosActa()">
+                  <option value="">Según la razón social</option>
+                  <option value="EPS">EPS</option>
+                  <option value="ASEGURADORA">ASEGURADORA</option>
+                </select></label>
               </div>
               <div id="mesa-d-archivo" style="font-size:.75rem;color:var(--text3);margin-top:.3rem"></div>
             </details>
@@ -5038,7 +5046,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                   <b>Levanta EPS</b> = lo que la EPS retira de la glosa (se paga).
                   El <b>Ratificado</b> se calcula solo, como en el modelo del acta: es lo que no se acepta ni se levanta.
                   Se escribe como en Colombia: <code>25.100</code>. Los botones «Acepta todo», «Levanta todo» y «Ratifica todo» ponen todo lo por conciliar en esa casilla.</li>
-                <li>Un renglón está <b>sin decidir</b> hasta que se escriba algo en él. En <b>Texto de la conciliación</b> escriba <b>solo el concepto</b> (ej: <code>MAYOR MVC SEGUN CONTRATO</code>): el motor arma la frase en mayúsculas con el valor que acepta el hospital —«EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL (o TOTAL) POR EL VALOR DE $2.000 POR CONCEPTO DE, …»—, y si la EPS levanta el resto agrega «EPS LEVANTA LA DIFERENCIA POR EL VALOR DE …». Si el hospital no acepta nada y la EPS levanta, la frase es fija: «EN CONCILIACION EPS LEVANTA GLOSA»; si queda todo ratificado, también: «EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES». Si el hospital acepta, esa frase va también a la observación de la nota crédito del acta. <b>Refacturar</b> es lo que se vuelve a facturar.</li>
+                <li>Un renglón está <b>sin decidir</b> hasta que se escriba algo en él. En <b>Texto de la conciliación</b> escriba <b>solo el concepto</b> (ej: <code>MAYOR MVC SEGUN CONTRATO</code>): el motor arma la frase en mayúsculas con el valor que acepta el hospital —«EN CONCILIACION EPS ACEPTA GLOSA PARCIAL (o TOTAL) POR EL VALOR DE $2.000 POR CONCEPTO DE, …»—, y si la entidad levanta el resto agrega «EPS LEVANTA LA DIFERENCIA POR EL VALOR DE …». Si el hospital no acepta nada y la entidad levanta, la frase es fija: «EN CONCILIACION EPS LEVANTA GLOSA»; si queda todo ratificado, también: «EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES». Con una aseguradora la frase dice <b>ASEGURADORA</b> en vez de EPS: se escoge en «Datos del acta» → Tipo de entidad (el motor lo sugiere por la razón social). <b>Refacturar</b> es lo que se vuelve a facturar: al escribirlo, la frase termina en «SE REFACTURA POR EL VALOR DE $…», y si solo hay refacturar dice «EN CONCILIACION SE REFACTURA POR EL VALOR DE $…». Si el hospital acepta, la frase va también a la observación de la nota crédito del acta.</li>
                 <li><b>Aceptado glosa inicial</b> y <b>Nota crédito</b> (en ámbar) son lo que ya se aceptó antes: al responder la glosa inicial o en un acta anterior. No se vuelve a aceptar. Con «Mostrar → Solo los que ya tienen algo aceptado o nota crédito» se ven todos juntos.</li>
                 <li>Si la mesa trae varias facturas, use el <b>filtro</b> de arriba de la tabla para trabajar una por una, o ver solo lo que falta decidir.</li>
                 <li>Antes de descargar, escriba <b>quién firma el acta</b> (abajo de la tabla). Al terminar: <b>Descargar acta completa</b> (el Excel del acta), <b>Descargar acta en PDF</b> (para firmar, como el acta N° 868) o <b>Descargar Excel optimizado</b> (con el resultado de cada renglón y la hoja de revisión).</li>
@@ -28871,12 +28879,15 @@ function mesaCeldaRatificado(l){
 // es fija («EN CONCILIACION EPS LEVANTA GLOSA») y la casilla no se escribe;
 // lo mismo si queda todo ratificado («EN CONCILIACION SE RATIFICA GLOSA, SIN
 // ACUERDO ENTRE LAS PARTES»).
+// Desde el 19-10-2026 (MC-13 a MC-15): la frase dice EPS o ASEGURADORA según
+// «Datos del acta», y «Refacturar» se agrega al final («SE REFACTURA POR EL
+// VALOR DE $…»); con solo refacturar la frase también es fija.
 function mesaCeldaTexto(l, cerrada){
   var bloqueado = !!l.texto_bloqueado;
   var frase = l.texto_conciliacion || '';
   var escrito = bloqueado ? '' : (l.concepto_conciliacion || (mesaFraseArmada(frase) ? '' : frase));
   var ayuda = bloqueado
-    ? 'El hospital no acepta nada (la EPS levanta o queda ratificado): la frase es fija'
+    ? 'El hospital no acepta nada (la entidad levanta, queda ratificado o solo hay refacturar): la frase es fija'
     : 'Escriba solo el concepto (ej: MAYOR MVC SEGUN CONTRATO). El motor arma la frase con el valor que acepta el hospital.';
   return '<input type="text" data-txt="' + l.id + '" value="' + escHtml(escrito) + '"'
       + ' placeholder="' + (bloqueado ? 'frase fija' : 'Escriba el concepto') + '" title="' + escHtml(ayuda) + '"'
@@ -28890,8 +28901,9 @@ function mesaCeldaTexto(l, cerrada){
 // es la frase fija y se deja en la casilla.
 function mesaFraseArmada(frase){
   var f = (frase || '').trim();
-  return /^EN CONCILIACI[OÓ]N ESE HUS ACEPTA (LA )?GLOSA/i.test(f)
-    || /^EN CONCILIACI[OÓ]N (EPS LEVANTA GLOSA|SE RATIFICA GLOSA,? SIN ACUERDO ENTRE LAS PARTES)\.?$/i.test(f);
+  var cola = '(\\.? SE REFACTURA POR (EL )?VALOR DE \\$ ?[\\d.,]+)?\\.?$';
+  return /^EN CONCILIACI[OÓ]N (ESE HUS|EPS|ASEGURADORA) ACEPTA (LA )?GLOSA/i.test(f)
+    || new RegExp('^EN CONCILIACI[OÓ]N ((EPS|ASEGURADORA) LEVANTA GLOSA|SE RATIFICA GLOSA,? SIN ACUERDO ENTRE LAS PARTES|SE REFACTURA POR (EL )?VALOR DE \\$ ?[\\d.,]+)' + cola, 'i').test(f);
 }
 
 // Lo que va debajo de la casilla: la frase como sale en el acta y los avisos.
@@ -29739,7 +29751,8 @@ function mesaFiltroCuenta(){
 // ── Los datos del acta (06-10-2026) ──
 var MESA_DATOS_ACTA = [
   ['mesa-d-nit', 'nit'], ['mesa-d-razon', 'razon_social'], ['mesa-d-acta', 'numero_acta'],
-  ['mesa-d-fecha', 'fecha_conciliacion'], ['mesa-d-periodo', 'periodo'], ['mesa-d-corto', 'nombre_corto']
+  ['mesa-d-fecha', 'fecha_conciliacion'], ['mesa-d-periodo', 'periodo'], ['mesa-d-corto', 'nombre_corto'],
+  ['mesa-d-tipo', 'tipo_entidad']
 ];
 
 // El nombre con que salen el Excel y el PDF (14-10-2026). Lo arma el servidor
@@ -29768,6 +29781,9 @@ function mesaPintarDatosActa(){
     if(i){ i.value = MESA[par[1]] || ''; i.disabled = false; }
   });
   mesaPintarNombreDelArchivo();
+  var tipo = document.getElementById('mesa-d-tipo');
+  if(tipo && tipo.options.length) tipo.options[0].textContent =
+    'Según la razón social (' + (MESA.tipo_entidad_sugerido || 'EPS') + ')';
   var faltan = MESA.faltan_en_el_acta || [];
   var res = document.getElementById('mesa-datos-resumen');
   if(res){
@@ -29803,6 +29819,15 @@ async function mesaGuardarDatosActa(){
     if(d.nombre_del_archivo) MESA.nombre_del_archivo = d.nombre_del_archivo;
     if('nombre_corto' in d) MESA.nombre_corto = d.nombre_corto;
     if('nombre_corto_sugerido' in d) MESA.nombre_corto_sugerido = d.nombre_corto_sugerido;
+    ['tipo_entidad', 'tipo_entidad_efectivo', 'tipo_entidad_sugerido'].forEach(function(k){
+      if(k in d) MESA[k] = d[k];
+    });
+    if(d.frases_cambian){
+      // «EN CONCILIACION EPS…» pasó a «… ASEGURADORA…» o al revés (MC-14).
+      await mesaCargar(MESA.id);
+      mesaEstado('Datos del acta guardados. Las frases del acta ahora dicen ' + escHtml(d.tipo_entidad_efectivo || 'EPS') + '.','auto-ok');
+      return;
+    }
     mesaPintarDatosActa();
     mesaListar();
     mesaEstado('Datos del acta guardados.','auto-ok');

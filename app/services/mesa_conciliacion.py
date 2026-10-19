@@ -161,11 +161,66 @@ def _dinero(valor: Any) -> float:
 #     LEVANTA»: ratificar es que no hubo acuerdo y la glosa sigue en disputa.
 # El valor de la frase sale de la casilla «Acepta IPS»: si esa casilla
 # cambia, la frase se vuelve a armar con el mismo concepto.
+#
+# 19-10-2026, con la mesa del acta 897 de POSITIVA. Yesid: «al momento de
+# que le de refacturar, tambien hay de desprecesiar cuando son aseguradoras
+# y eps para tener esas dos respuestas una, EN CONCILIACION EPS ACEPTA GLOSA
+# O LEVANTA GLOSA Y LA OTRA QUE DIGA EN CONCILIACION ASEGURADORA ACPETA O
+# LEVANTA GLOSA». Lo que escogió ese día (MC-13 a MC-15):
+#   · lo de aceptar también nombra a la entidad: «EN CONCILIACION EPS ACEPTA
+#     GLOSA…» o «EN CONCILIACION ASEGURADORA ACEPTA GLOSA…», en vez de «ESE
+#     HUS ACEPTA» (cambia MC-01). Lo de levantar, igual;
+#   · la entidad que no es ni EPS ni aseguradora (ADRES, Dispensario,
+#     Policía, FOMAG…) sigue con «EPS», como antes;
+#   · «Refacturar» se agrega a la frase: «… SE REFACTURA POR EL VALOR DE
+#     $X.»; si solo hay refacturar, «EN CONCILIACION SE REFACTURA POR EL
+#     VALOR DE $X»;
+#   · si es EPS o aseguradora lo dice una casilla de «Datos del acta», que
+#     el motor llena según la razón social y el gestor puede cambiar.
+# Las frases de antes («ESE HUS ACEPTA», actas subidas en Excel) se siguen
+# reconociendo: de ellas se saca el concepto y la frase sale con la palabra
+# de hoy.
 
 _TOL = 0.009
+ENTIDAD_EPS = "EPS"
+ENTIDAD_ASEGURADORA = "ASEGURADORA"
+TIPOS_DE_ENTIDAD = (ENTIDAD_EPS, ENTIDAD_ASEGURADORA)
 FRASE_EPS_LEVANTA = "EN CONCILIACION EPS LEVANTA GLOSA"
+FRASE_ASEGURADORA_LEVANTA = "EN CONCILIACION ASEGURADORA LEVANTA GLOSA"
 FRASE_RATIFICA = "EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES"
-_FRASES_FIJAS = (FRASE_EPS_LEVANTA, FRASE_RATIFICA)
+_FRASES_FIJAS = (FRASE_EPS_LEVANTA, FRASE_ASEGURADORA_LEVANTA, FRASE_RATIFICA)
+
+
+def frase_levanta(quien: str = ENTIDAD_EPS) -> str:
+    """«EN CONCILIACION EPS LEVANTA GLOSA» o «… ASEGURADORA LEVANTA GLOSA»."""
+    return f"EN CONCILIACION {_palabra(quien)} LEVANTA GLOSA"
+
+
+def _palabra(quien: Optional[str]) -> str:
+    q = (quien or "").strip().upper()
+    return q if q in TIPOS_DE_ENTIDAD else ENTIDAD_EPS
+
+
+# Las pistas de una aseguradora en la razón social: POSITIVA COMPAÑÍA DE
+# SEGUROS, LA PREVISORA S.A. COMPAÑÍA DE SEGUROS, SEGUROS DEL ESTADO,
+# ASEGURADORA SOLIDARIA… La EPS de SURA («EPS SURAMERICANA») no las tiene;
+# sus seguros («SEGUROS GENERALES SURAMERICANA») sí.
+_PISTAS_DE_ASEGURADORA = re.compile(r"\bSEGUROS?\b|\bASEGURADORA\b")
+
+
+def tipo_de_entidad_sugerido(razon_social: str) -> str:
+    """ASEGURADORA si la razón social lo dice; si no, EPS (MC-15)."""
+    plano = armador._sin_tildes(re.sub(r"\s+", " ", str(razon_social or "")).strip().upper())
+    return ENTIDAD_ASEGURADORA if _PISTAS_DE_ASEGURADORA.search(plano) else ENTIDAD_EPS
+
+
+def tipo_de_entidad(mesa: Any) -> str:
+    """El que escogió el gestor en «Datos del acta»; si no escogió, el que
+    sugiere la razón social."""
+    escogido = (getattr(mesa, "tipo_entidad", None) or "").strip().upper()
+    if escogido in TIPOS_DE_ENTIDAD:
+        return escogido
+    return tipo_de_entidad_sugerido(getattr(mesa, "razon_social", "") or "")
 
 
 def _sin_puntuacion(texto: str) -> str:
@@ -174,14 +229,31 @@ def _sin_puntuacion(texto: str) -> str:
 
 # Las frases fijas se reconocen aunque les falte la coma o les sobre el punto.
 _FIJAS_SIN_PUNTUACION = {_sin_puntuacion(f) for f in _FRASES_FIJAS}
+# «SE REFACTURA POR EL VALOR DE $X» al final de cualquier frase (MC-13), y
+# la frase de solo refacturar.
+_COLA_REFACTURA = re.compile(r"\.?\s*SE REFACTURA POR (?:EL )?VALOR DE \$ ?[\d.,]+\.?$")
+_SOLO_REFACTURA = re.compile(r"^EN CONCILIACION SE REFACTURA POR (?:EL )?VALOR DE \$ ?[\d.,]+\.?$")
 # La frase armada, leída sin tildes. Admite lo que se le escapa a quien la
 # copia o la retoca a mano (el punto final, la coma, «ACEPTA LA GLOSA»):
 # si no la reconociera, la frase quedaría congelada con un valor viejo.
+# Quien acepta puede ser «ESE HUS» (las frases de antes del 19-10-2026),
+# «EPS» o «ASEGURADORA».
 _PATRON_ACEPTA = re.compile(
-    r"^EN CONCILIACION ESE HUS ACEPTA (?:LA )?GLOSA (?:TOTAL|PARCIAL) POR (?:EL )?VALOR DE "
+    r"^EN CONCILIACION (?:ESE HUS|EPS|ASEGURADORA) ACEPTA (?:LA )?GLOSA (?:TOTAL|PARCIAL) "
+    r"POR (?:EL )?VALOR DE "
     r"\$ ?[\d.,]+(?:,? POR CONCEPTO DE ?[,:]? ?(?P<concepto>.*?))?\.?"
-    r"(?: EPS LEVANTA (?:LA DIFERENCIA|GLOSA) POR (?:EL )?VALOR DE \$ ?[\d.,]+\.?)?$"
+    r"(?: (?:EPS|ASEGURADORA) LEVANTA (?:LA DIFERENCIA|GLOSA) POR (?:EL )?VALOR DE "
+    r"\$ ?[\d.,]+\.?)?"
+    r"(?: SE REFACTURA POR (?:EL )?VALOR DE \$ ?[\d.,]+\.?)?$"
 )
+
+
+def _es_frase_fija(plano: str) -> bool:
+    """Una frase fija (levanta, ratifica o solo refacturar), con o sin la
+    cola de refacturar. `plano`: en mayúsculas y sin tildes."""
+    if _SOLO_REFACTURA.match(plano):
+        return True
+    return _sin_puntuacion(_COLA_REFACTURA.sub("", plano)) in _FIJAS_SIN_PUNTUACION
 
 
 def pesos_del_texto(valor: float) -> str:
@@ -224,7 +296,7 @@ def leer_lo_escrito(texto: Any) -> tuple[Optional[str], Optional[str]]:
     if not escrito:
         return None, None
     plano = _sin_tildes(escrito)
-    if _sin_puntuacion(plano) in _FIJAS_SIN_PUNTUACION:
+    if _es_frase_fija(plano):
         return None, None
     hallado = _PATRON_ACEPTA.match(plano)
     if hallado:
@@ -237,7 +309,7 @@ def leer_lo_escrito(texto: Any) -> tuple[Optional[str], Optional[str]]:
 def es_frase_armada(texto: Any) -> bool:
     """El texto es una frase que arma el motor (con o sin concepto)."""
     plano = _sin_tildes(_en_mayuscula(texto))
-    return bool(_PATRON_ACEPTA.match(plano)) or _sin_puntuacion(plano) in _FIJAS_SIN_PUNTUACION
+    return bool(_PATRON_ACEPTA.match(plano)) or _es_frase_fija(plano)
 
 
 def _lo_guardado(linea: Any) -> tuple[Optional[str], Optional[str]]:
@@ -263,16 +335,25 @@ def texto_de_la_conciliacion(
     ratificado: float,
     por_conciliar: float,
     libre: Optional[str] = None,
+    refacturar: float = 0.0,
+    quien: str = ENTIDAD_EPS,
 ) -> str:
-    """La frase del acta para un renglón, con las reglas de arriba."""
+    """La frase del acta para un renglón, con las reglas de arriba.
+
+    `quien`: «EPS» o «ASEGURADORA» (`tipo_de_entidad` de la mesa).
+    `refacturar`: lo que se vuelve a facturar; se dice al final (MC-13).
+    """
     concepto = _concepto_limpio(concepto or "")
     acepta, levanta, ratificado = acepta or 0.0, levanta or 0.0, ratificado or 0.0
+    refacturar = refacturar or 0.0
+    quien = _palabra(quien)
     if acepta > _TOL:
         if libre and not concepto:
+            # Un texto escrito a mano se respeta tal cual, sin agregarle nada.
             return libre
         alcance = "TOTAL" if acepta >= (por_conciliar or 0.0) - _TOL else "PARCIAL"
         frase = (
-            f"EN CONCILIACION ESE HUS ACEPTA GLOSA {alcance} POR EL VALOR DE "
+            f"EN CONCILIACION {quien} ACEPTA GLOSA {alcance} POR EL VALOR DE "
             + pesos_del_texto(acepta)
         )
         if concepto:
@@ -282,13 +363,29 @@ def texto_de_la_conciliacion(
             # «La diferencia» es lo que queda después de lo aceptado. Si
             # además queda algo ratificado, ya no es toda la diferencia.
             lo_que_levanta = "GLOSA" if ratificado > _TOL else "LA DIFERENCIA"
-            frase += f" EPS LEVANTA {lo_que_levanta} POR EL VALOR DE {pesos_del_texto(levanta)}."
-        return frase
+            frase += (
+                f" {quien} LEVANTA {lo_que_levanta} POR EL VALOR DE {pesos_del_texto(levanta)}."
+            )
+        return frase + _cola_refactura(refacturar)
     if levanta > _TOL:
-        return FRASE_EPS_LEVANTA
+        return _con_cola(frase_levanta(quien), refacturar)
     if _todo_ratificado(acepta, levanta, ratificado, por_conciliar):
-        return FRASE_RATIFICA
+        return _con_cola(FRASE_RATIFICA, refacturar)
+    if refacturar > _TOL:
+        return f"EN CONCILIACION SE REFACTURA POR EL VALOR DE {pesos_del_texto(refacturar)}"
     return concepto or (libre or "")
+
+
+def _cola_refactura(refacturar: float) -> str:
+    if (refacturar or 0.0) <= _TOL:
+        return ""
+    return f" SE REFACTURA POR EL VALOR DE {pesos_del_texto(refacturar)}."
+
+
+def _con_cola(frase_fija: str, refacturar: float) -> str:
+    """Una frase fija (sin punto final) con «SE REFACTURA…» detrás."""
+    cola = _cola_refactura(refacturar)
+    return f"{frase_fija}.{cola}" if cola else frase_fija
 
 
 def _todo_ratificado(
@@ -310,19 +407,24 @@ def estado_del_texto(linea: Any) -> dict:
     acepta = linea.acepta_ips or 0.0
     levanta = linea.levanta_entidad or 0.0
     ratificado = linea.ratificado or 0.0
+    refacturar = getattr(linea, "valor_refacturar", 0.0) or 0.0
     concepto, libre = _lo_guardado(linea)
     return {
         # Si el hospital no acepta nada y la EPS levanta, o queda todo
-        # ratificado, la frase es fija.
+        # ratificado, o solo hay refacturar (19-10-2026), la frase es fija.
         "texto_bloqueado": acepta <= _TOL
-        and (levanta > _TOL or _todo_ratificado(acepta, levanta, ratificado, linea.por_conciliar)),
+        and (
+            levanta > _TOL
+            or _todo_ratificado(acepta, levanta, ratificado, linea.por_conciliar)
+            or refacturar > _TOL
+        ),
         "falta_concepto": acepta > _TOL and not concepto and not libre,
         # Un texto que no armó el motor: no lleva solo el valor aceptado.
         "texto_a_mano": acepta > _TOL and bool(libre) and not concepto,
     }
 
 
-def _rehacer_texto(linea: Any) -> None:
+def _rehacer_texto(linea: Any, quien: str = ENTIDAD_EPS) -> None:
     """Vuelve a armar la frase con lo que tiene ahora el renglón."""
     concepto, libre = _lo_guardado(linea)
     linea.concepto_conciliacion = (concepto or "")[:1000] or None
@@ -333,8 +435,10 @@ def _rehacer_texto(linea: Any) -> None:
         linea.ratificado,
         linea.por_conciliar,
         libre=libre,
+        refacturar=getattr(linea, "valor_refacturar", 0.0) or 0.0,
+        quien=quien,
     )
-    if libre and not concepto and texto in _FRASES_FIJAS:
+    if libre and not concepto and _es_frase_fija(_sin_tildes(texto)):
         # La frase fija tapa lo escrito a mano, pero no lo borra: si el
         # renglón deja de estar levantado o ratificado, lo escrito vuelve.
         # Lo que se ve y lo que sale en el acta lo da `texto_del_acta`.
@@ -342,7 +446,7 @@ def _rehacer_texto(linea: Any) -> None:
     linea.texto_conciliacion = texto[:2000] or None
 
 
-def texto_del_acta(linea: Any) -> str:
+def texto_del_acta(linea: Any, quien: str = ENTIDAD_EPS) -> str:
     """Lo que sale en el acta como texto de la conciliación: SIEMPRE la frase
     que toca a los valores de hoy, con el concepto guardado.
 
@@ -354,7 +458,9 @@ def texto_del_acta(linea: Any) -> str:
     respeta cuando el hospital acepta algo (ver `_lo_guardado`). Un renglón
     sin decidir sigue en blanco (P-57).
     """
-    if not _decidido(linea):
+    refacturar = getattr(linea, "valor_refacturar", 0.0) or 0.0
+    # Solo «Refacturar» también es algo decidido para la frase (MC-13).
+    if not _decidido(linea) and refacturar <= _TOL:
         return ""
     concepto, libre = _lo_guardado(linea)
     return texto_de_la_conciliacion(
@@ -364,6 +470,8 @@ def texto_del_acta(linea: Any) -> str:
         linea.ratificado,
         linea.por_conciliar,
         libre=libre,
+        refacturar=refacturar,
+        quien=quien,
     )[:2000]
 
 
@@ -705,7 +813,7 @@ def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> d
                 ),
                 2,
             )
-            _rehacer_texto(linea)
+            _rehacer_texto(linea, tipo_de_entidad(mesa))
             if linea.pendiente < -_TOL:
                 revisar.append(
                     {
@@ -846,8 +954,10 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
 
     # La frase del acta se vuelve a armar cada vez que cambia lo decidido
     # o lo escrito (13-10-2026): el valor de la frase es el de «Acepta IPS».
-    if recalcula or "ratificado" in cambios:
-        _rehacer_texto(linea)
+    # «Refacturar» también va en la frase desde el 19-10-2026 (MC-13).
+    quien = tipo_de_entidad(mesa)
+    if recalcula or "ratificado" in cambios or "valor_refacturar" in cambios:
+        _rehacer_texto(linea, quien)
 
     # Si el auditor resolvió lo que faltaba, el aviso ya no aplica.
     if linea.tipo_glosa and armador._MARCA_FALTA_HUMANO not in (linea.tipo_glosa or ""):
@@ -868,7 +978,7 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
             (linea.acepta_ips or 0) + (linea.levanta_entidad or 0) + (linea.ratificado or 0), 2
         ),
         # La frase como sale en el acta, igual que en el JSON de la mesa.
-        "texto_conciliacion": texto_del_acta(linea),
+        "texto_conciliacion": texto_del_acta(linea, quien),
         "concepto_conciliacion": linea.concepto_conciliacion or "",
         **estado_del_texto(linea),
     }
@@ -905,6 +1015,7 @@ def resumen(db: Any, mesa_id: int) -> dict:
 
 def a_acta(db: Any, mesa: MesaConciliacionRecord) -> Acta:
     """La mesa, en las estructuras que ya entiende el resto del módulo."""
+    quien = tipo_de_entidad(mesa)
     lineas = [
         LineaActa(
             fila_excel=0,
@@ -922,13 +1033,13 @@ def a_acta(db: Any, mesa: MesaConciliacionRecord) -> Acta:
             acepta_ips=x.acepta_ips or 0.0,
             levanta_entidad=x.levanta_entidad or 0.0,
             ratificado=x.ratificado or 0.0,
-            texto_conciliacion=texto_del_acta(x),
+            texto_conciliacion=texto_del_acta(x, quien),
             # Las columnas del modelo 2026 que deben ir llenas (Yesid,
             # 06-10-2026). La observación de la nota crédito es el texto de
             # la conciliación cuando el hospital acepta algo, como en el
             # acta N° 868; el centro de costo y la cuenta salen del DGH, y
             # si no se saben se escribe N/A, como en esa misma acta.
-            observacion_nc=texto_del_acta(x) if (x.acepta_ips or 0) > 0 else "",
+            observacion_nc=texto_del_acta(x, quien) if (x.acepta_ips or 0) > 0 else "",
             abogado=x.abogado or "",
             valor_aceptado_tramite=x.valor_aceptado_tramite or 0.0,
             centro_costo=x.centro_costo or "N/A",
@@ -1053,6 +1164,7 @@ def guardar_encabezado(db: Any, mesa_id: int, datos: dict, usuario: str = "") ->
     mesa = _mesa_viva(db, mesa_id)
     if mesa is None:
         return {"estado": "no_existe"}
+    tipo_antes = tipo_de_entidad(mesa)
     for campo, _rotulo, largo in _DATOS_DEL_ACTA:
         if campo not in datos:
             continue
@@ -1068,6 +1180,18 @@ def guardar_encabezado(db: Any, mesa_id: int, datos: dict, usuario: str = "") ->
             setattr(mesa, campo, str(valor or "").strip()[:largo] or None)
     if "nombre_corto" in datos:
         mesa.nombre_corto = _en_mayuscula(datos["nombre_corto"])[:80] or None
+    if "tipo_entidad" in datos:
+        # EPS o ASEGURADORA (MC-15). Vacío: el que diga la razón social.
+        escogido = _en_mayuscula(datos["tipo_entidad"])
+        mesa.tipo_entidad = escogido if escogido in TIPOS_DE_ENTIDAD else None
+    tipo_ahora = tipo_de_entidad(mesa)
+    frases_cambian = tipo_ahora != tipo_antes
+    if frases_cambian:
+        # Lo guardado queda con la palabra de hoy (lo que se ve y el acta la
+        # toman de `texto_del_acta`, que ya la usa).
+        for linea in lineas_de(db, mesa_id):
+            if _decidido(linea) or (linea.valor_refacturar or 0.0) > _TOL:
+                _rehacer_texto(linea, tipo_ahora)
     db.commit()
     logger.info(f"[MESA] datos del acta de la mesa {mesa_id} por={usuario}")
     return {
@@ -1076,6 +1200,18 @@ def guardar_encabezado(db: Any, mesa_id: int, datos: dict, usuario: str = "") ->
         "nombre_del_archivo": nombre_del_archivo(mesa),
         "nombre_corto": mesa.nombre_corto or "",
         "nombre_corto_sugerido": nombre_corto_sugerido(mesa.razon_social or ""),
+        **datos_del_tipo_de_entidad(mesa),
+        # La pantalla vuelve a pedir la mesa para mostrar las frases nuevas.
+        "frases_cambian": frases_cambian,
+    }
+
+
+def datos_del_tipo_de_entidad(mesa: Any) -> dict:
+    """Lo que la pantalla muestra en la casilla EPS / ASEGURADORA."""
+    return {
+        "tipo_entidad": (mesa.tipo_entidad or "") if mesa.tipo_entidad in TIPOS_DE_ENTIDAD else "",
+        "tipo_entidad_efectivo": tipo_de_entidad(mesa),
+        "tipo_entidad_sugerido": tipo_de_entidad_sugerido(mesa.razon_social or ""),
     }
 
 

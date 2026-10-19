@@ -1334,11 +1334,12 @@ class TestElActa2026QueSaleDeLaMesa:
         assert ws["N12"].value == 12000 and ws["O12"].value == 8000
         assert ws["P12"].value == "=M12-N12-O12"
         # La frase del acta se arma con el concepto (13-10-2026) y va también
-        # a la observación de la nota crédito, como en el acta N° 868.
+        # a la observación de la nota crédito, como en el acta N° 868. Desde
+        # el 19-10-2026 lleva al final lo que se refactura (MC-13).
         frase = (
-            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $12.000 POR "
+            "EN CONCILIACION EPS ACEPTA GLOSA PARCIAL POR EL VALOR DE $12.000 POR "
             "CONCEPTO DE, ESE HUS ACEPTA PARCIAL. EPS LEVANTA LA DIFERENCIA POR EL VALOR "
-            "DE $8.000."
+            "DE $8.000. SE REFACTURA POR EL VALOR DE $3.000."
         )
         assert ws["Q12"].value == frase
         assert ws["R12"].value == frase  # obs. nota crédito
