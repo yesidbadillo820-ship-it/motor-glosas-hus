@@ -235,9 +235,11 @@ class TestSoloSeSirveLoDeEsaFactura:
         indice = enviadas._indice()
         afuera = tmp_path / "secreto.pdf"
         afuera.write_bytes(b"%PDF")
-        i = next(x["id"] for x in indice["archivos"] if x["nombre"] == "RGI_HUS900001.pdf")
-        indice["archivos"][i]["ruta"] = str(afuera)
-        assert enviadas.ruta_del_archivo("HUS0000900001", i) is None
+        n, a = next(
+            (n, x) for n, x in enumerate(indice["archivos"]) if x["nombre"] == "RGI_HUS900001.pdf"
+        )
+        indice["archivos"][n]["ruta"] = str(afuera)
+        assert enviadas.ruta_del_archivo("HUS0000900001", a["id"]) is None
 
 
 # ══ 3. En la mesa ════════════════════════════════════════════════════════
@@ -434,3 +436,137 @@ class TestLaRutaLarga:
 
     def test_fuera_de_windows_no_cambia(self):
         assert enviadas.ruta_larga("/tmp/x", es_windows=False) == "/tmp/x"
+
+
+# ══ 5. Lo que encontró la revisión en contra del 19-10-2026 ══════════════
+class TestNoSeDiceNoHayCuandoNoSeSabe:
+    def test_una_carpeta_que_no_se_deja_leer(self, raiz, monkeypatch):
+        """Antes: «no hay nada de esta factura» por 12 horas."""
+        import os as _os
+
+        real = _os.scandir
+
+        def scandir(ruta):
+            if "POSITIVA" in str(ruta):
+                raise PermissionError(13, "Acceso denegado")
+            return real(ruta)
+
+        monkeypatch.setattr(enviadas.os, "scandir", scandir)
+        indice = enviadas.construir()
+        assert indice["completo"] is False
+        r = enviadas.de_la_factura("HUS0000900002")
+        assert r["estado"] == enviadas.INCOMPLETO and "NO quiere decir" in r["detalle"]
+        # Lo que sí se leyó se muestra igual.
+        assert enviadas.de_la_factura("HUS0000900001")["estado"] == enviadas.CON_RESPUESTA
+
+    def test_un_indice_incompleto_se_rehace_pronto(self, raiz, monkeypatch):
+        indice = enviadas.construir()
+        indice["completo"] = False
+        indice["construido_en"] -= enviadas.VIGENCIA_INCOMPLETO_S + 1
+        assert not enviadas._vigente(indice)
+
+    def test_la_red_caida_al_recorrer_no_borra_lo_que_se_sabia(self, raiz, monkeypatch, tmp_path):
+        enviadas.construir()
+        monkeypatch.setenv("RESPUESTAS_GLOSA_RAIZ", str(raiz))
+        oculta = raiz.with_name("oculta")
+        raiz.rename(oculta)
+        try:
+            enviadas.construir()  # no llega a ninguna carpeta
+            assert enviadas._estado["indice"]["archivos"], "se borró lo que se sabía"
+            assert "No se llega" in enviadas._estado["error"]
+        finally:
+            oculta.rename(raiz)
+
+    def test_un_excel_danado_no_tumba_el_indice(self, raiz):
+        (raiz / "09 SEPTIEMBRE.xlsx").write_bytes(b"PK\x03\x04 esto no es un excel")
+        indice = enviadas.construir()
+        assert indice["completo"] is False
+        assert any("09 SEPTIEMBRE.xlsx" in e for e in indice["errores"])
+        # El de octubre se leyó y las carpetas se recorrieron.
+        assert enviadas.de_la_factura("HUS0000900002")["estado"] == enviadas.CON_RESPUESTA
+
+    def test_si_el_recorrido_falla_no_se_relanza_en_cada_consulta(self, raiz, monkeypatch):
+        def revienta(*a, **k):
+            raise OSError("red caída")
+
+        monkeypatch.setattr(enviadas, "construir", revienta)
+        assert enviadas.actualizar_en_segundo_plano()
+        for _ in range(100):
+            if not enviadas.construyendo():
+                break
+            time.sleep(0.02)
+        assert enviadas._estado["falla_en"]
+        assert not enviadas.actualizar_en_segundo_plano()
+        r = enviadas.de_la_factura("HUS0000900001")
+        assert r["estado"] == enviadas.INDEXANDO and "falló" in r["detalle"]
+
+    def test_un_indice_viejo_no_dice_no_hay(self, raiz, monkeypatch):
+        enviadas.construir()
+        monkeypatch.setattr(enviadas, "VIGENCIA_S", -1)
+        monkeypatch.setattr(enviadas, "actualizar_en_segundo_plano", lambda: True)
+        r = enviadas.de_la_factura("HUS0000900003")
+        assert r["estado"] == enviadas.INDEXANDO and "se está actualizando" in r["detalle"]
+        assert r["indice_de"]
+
+    def test_el_indice_de_otras_carpetas_no_sirve(self, raiz, tmp_path, monkeypatch):
+        enviadas.construir()
+        otra = _carpeta(tmp_path / "otra" / "RESPUESTA GLOSAS (GI-GR-DEV)")
+        monkeypatch.setenv("RESPUESTAS_GLOSA_RAIZ", str(otra))
+        enviadas.olvidar()
+        monkeypatch.setattr(enviadas, "actualizar_en_segundo_plano", lambda: True)
+        assert enviadas._indice() is None
+
+
+class TestElNumeroDelArchivoNoCambia:
+    def test_al_rehacer_el_indice_ver_abre_el_mismo_papel(self, raiz):
+        enviadas.construir()
+        antes = {a["nombre"]: a["id"] for a in enviadas.de_la_factura("HUS0000900001")["archivos"]}
+        # Entra un archivo nuevo que queda antes en el recorrido.
+        nueva = raiz / "10. OCTUBRE" / "AAA PRIMERA" / "GI-13-5500-2026"
+        nueva.mkdir(parents=True)
+        (nueva / "RGI_HUS540000.pdf").write_bytes(b"x")
+        enviadas.construir()
+        for nombre, ident in antes.items():
+            assert enviadas.ruta_del_archivo("HUS0000900001", ident).name == nombre
+
+    def test_un_numero_inventado_no_abre_nada(self, raiz):
+        enviadas.construir()
+        assert enviadas.ruta_del_archivo("HUS0000900001", "0") is None
+        assert enviadas.ruta_del_archivo("HUS0000900001", "../../x") is None
+
+
+class TestFormasDeEscribir:
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            "GI-13-5588-2026",
+            "GI13-5588-2026",
+            "GI-13-05588-2026",
+            "GI - 13 - 5588 - 2026",
+            "GI-13-5588-2026_SAVIA",
+            "RESPUESTA_GI-13-5588-2026.pdf",
+            "gi-13-5588-2026",
+        ],
+    )
+    def test_el_mismo_consecutivo(self, texto):
+        assert enviadas._consecutivo(texto) == "GI-13-5588-2026"
+
+    def test_no_es_un_consecutivo(self):
+        assert enviadas._consecutivo("REGISTRO 13-5588-2026") == ""
+        assert enviadas._consecutivo("GI-13-5588-20261") == ""
+
+    def test_titulos_con_numero_delante_y_columnas_parecidas(self):
+        fila = ("PREFIJO FACTURA", "No. FACTURA", "No. CONSECUTIVO GI", "CONSECUTIVO DGH")
+        assert enviadas._columnas(fila) == (1, 2)
+        fila = ("ESTADO FACTURA", "NUMERO DE FACTURA", "CONSECUTIVO DGH", "CONSECUTIVO GR")
+        assert enviadas._columnas(fila) == (1, 3)
+
+
+class TestLoDeSoportesNoEsDelEnvio:
+    def test_un_archivo_sin_numero_dentro_de_soportes_no_se_le_muestra_a_todas(self, raiz):
+        gi = raiz / "10. OCTUBRE" / "ALIANZA MEDELLIN - SAVIA SALUD" / "GI-13-5588-2026"
+        (gi / "SOPORTES" / "HISTORIA CLINICA.pdf").write_bytes(b"x")
+        enviadas.construir()
+        nombres = [a["nombre"] for a in enviadas.de_la_factura("HUS0000900001")["archivos"]]
+        assert "HISTORIA CLINICA.pdf" not in nombres
+        assert "CARGUE EN PLATAFORMA GI-13-5588-2026.pdf" in nombres

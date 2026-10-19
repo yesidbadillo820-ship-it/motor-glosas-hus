@@ -1668,7 +1668,13 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       otras frases fijas;
     - pegado a una frase fija va con punto: «EN CONCILIACION EPS LEVANTA
       GLOSA. SE REFACTURA POR EL VALOR DE $X.»;
-    - un texto escrito a mano no se toca: no se le agrega la cola.
+    - un texto escrito a mano no se toca: no se le agrega la cola;
+    - la cola también va a la observación de la nota crédito, porque esa
+      observación es la misma frase del acta (MC-01);
+    - solo refacturar no decide el renglón: no lo deja RATIFICADO ni lo
+      saca de «sin decidir»;
+    - con un ratificado parcial (un acta empezada), la casilla sigue
+      abierta con el concepto, sin la frase de solo refacturar.
 - **MC-14 · La frase nombra a la entidad: EPS o ASEGURADORA, también al
   aceptar.** Sus palabras: «al momento de que le de refacturar, tambien hay
   de desprecesiar cuando son aseguradoras y eps para tener esas dos
@@ -1681,16 +1687,19 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - «EN CONCILIACION ASEGURADORA LEVANTA GLOSA»
   - «… ASEGURADORA LEVANTA LA DIFERENCIA POR EL VALOR DE $X.»
 
-  La del ratificado (MC-07) no nombra a nadie y no cambia. → *Sin preguntar:*
-  así. *(19-10-2026)*
+  → *Sin preguntar:* así. *(19-10-2026)*
+  - **Lo propuso Claude** (falta que lo confirme): la opción que escogió
+    traía «EPS ACEPTA GLOSA…» y «ASEGURADORA ACEPTA GLOSA…»; los demás
+    ejemplos («… ASEGURADORA LEVANTA LA DIFERENCIA…») y que la frase del
+    ratificado (MC-07) no nombre a nadie los puso Claude.
 - **MC-15 · EPS o aseguradora: una casilla en «Datos del acta».** Escogió
   «Casilla en Datos del acta (Recomendado)»: el motor marca ASEGURADORA
   cuando la razón social dice SEGUROS o ASEGURADORA, y el gestor la puede
   cambiar. Para las que no son ni EPS ni aseguradora (ADRES, Dispensario,
   Policía, FOMAG, secretarías) escogió «EPS, como hoy (Recomendado)».
   → *Sin preguntar:* así. *(19-10-2026)*
-  - Esto decide P-25 («quién cuenta como aseguradora») **solo para la frase
-    del acta**. Para el análisis de las glosas, P-25 sigue abierta.
+  - Esto decide **cómo** se escoge para la frase del acta (una casilla con
+    sugerencia), no **qué** es una aseguradora: eso sigue en P-25 y P-73.
 - **MC-16 · En la mesa se ven los soportes de la respuesta de glosa ya
   enviada.** Sus palabras: «me gustaria que esos soportes aparte de la carpeta
   de radicacion y aparte los soportes de lo que se les contesta a la eps en
@@ -1973,7 +1982,9 @@ aquí y pasa a su frente.
 - **P-25 · Quién cuenta como «aseguradora» (DS-13).** *Mientras tanto:* las de
   aseguradoras y ARL se analizan, y las del Dispensario van con plantilla.
   *(25-08-2026 · `BITACORA.md:25412-25414` · decide el área)* Para la frase
-  del acta de conciliación ya lo decidió Yesid el 19-10-2026 (MC-15).
+  del acta de conciliación, Yesid escogió el 19-10-2026 una casilla que el
+  gestor puede cambiar (MC-15). Qué cuenta como aseguradora (las ARL, por
+  ejemplo) sigue abierto: P-73.
 - **P-26 · Una sola apertura para los escritos.** Hoy conviven tres: la del bot de
   lotes, la del banco del motor web («…GLOSA POR CONCEPTO DE…») y la del texto
   fijo del DMBUG. *Mientras tanto:* cada camino con la suya.
@@ -2364,3 +2375,18 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   modelo. La mesa avisa al cerrar cuántos quedan sin decidir, y la hoja
   REVISION los cuenta aparte. *(06-10-2026 ·
   `bitacora/2026-10-06_1318_datos-del-acta-…:30-40` · decide Yesid)*
+- **P-72 · El acta ya cerrada: ¿la frase con que se firmó o la de hoy?** La
+  frase cambió el 19-10-2026 (MC-14: «EPS/ASEGURADORA ACEPTA» en vez de «ESE
+  HUS ACEPTA»). Una mesa cerrada antes, al volver a descargarla, saldría
+  distinta al acta firmada. *Mientras tanto:* una mesa cerrada sale con la
+  frase guardada al cerrarla, y en una mesa cerrada no se cambia el tipo de
+  entidad (lo propuso Claude). *(19-10-2026 · revisión en contra · decide
+  Yesid)*
+- **P-73 · Qué cuenta como aseguradora en la casilla (MC-15).** La sugerencia
+  solo mira SEGUROS o ASEGURADORA en la razón social. Quedan como EPS: las
+  ARL escritas sin esa palabra (ARL SURA, ARL COLMENA, ARL POSITIVA,
+  POSITIVA a secas), y los nombres cortos (LA PREVISORA S.A., MAPFRE,
+  MUNDIAL, HDI, SBS, ALLIANZ, BOLÍVAR, SOLIDARIA, LA EQUIDAD). Y al revés:
+  «INSTITUTO DE SEGUROS SOCIALES» sale ASEGURADORA. *Mientras tanto:* la
+  casilla dice qué sugirió («Según la razón social (EPS)») y el gestor la
+  cambia. *(19-10-2026 · revisión en contra · decide Yesid)*

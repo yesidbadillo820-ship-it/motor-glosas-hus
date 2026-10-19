@@ -309,3 +309,86 @@ class TestElActa:
         # Las de antes se siguen revisando.
         vieja = "EN CONCILIACION ESE HUS ACEPTA GLOSA TOTAL POR EL VALOR DE $1.000."
         assert acta._acepta_sin_concepto(vieja) and acta._frase_contradice(vieja, acepta=0)
+
+
+# ══ 4. Lo que encontró la revisión en contra del 19-10-2026 ══════════════
+class TestSoloRefacturarNoDecideElRenglon:
+    def test_no_queda_ratificado_al_cambiar_por_conciliar(self, cliente, db):  # noqa: F811
+        from app.models.db import MesaLineaRecord
+
+        m = _mesa(cliente)
+        d = _patch(cliente, m, 0, {"valor_refacturar": "5.000"})
+        assert d["texto_conciliacion"].startswith("EN CONCILIACION SE REFACTURA")
+        assert db.get(MesaLineaRecord, m["lineas"][0]["id"]).texto_conciliacion is None
+        glosado = m["lineas"][0]["glosa_inicial"]
+        d = _patch(cliente, m, 0, {"por_conciliar": str(int(glosado) - 100)})
+        linea = _linea(cliente, m, 0)
+        assert linea["ratificado"] == 0, "quedó RATIFICADO sin que nadie lo decidiera"
+        assert linea["texto_conciliacion"].startswith("EN CONCILIACION SE REFACTURA")
+
+    def test_el_acta_bajada_y_subida_sigue_sin_decidir(self):
+        from app.services.acta_conciliacion_excel import LineaActa
+
+        ln = LineaActa(
+            fila_excel=12,
+            glosa_inicial=5000,
+            ratificado=5000,
+            texto_conciliacion="EN CONCILIACION SE REFACTURA POR EL VALOR DE $5.000",
+            valor_refacturar=5000,
+        )
+        assert ln.sin_decidir
+
+    def test_con_un_ratificado_parcial_la_casilla_sigue_abierta(self):
+        assert (
+            mesa.texto_de_la_conciliacion("mayor mvc", 0, 0, 1000, 3000, refacturar=500)
+            == "MAYOR MVC"
+        )
+
+        class L:
+            acepta_ips, levanta_entidad, ratificado, por_conciliar = 0.0, 0.0, 1000.0, 3000.0
+            valor_refacturar = 500.0
+            concepto_conciliacion, texto_conciliacion = "MAYOR MVC", None
+
+        assert mesa.estado_del_texto(L)["texto_bloqueado"] is False
+
+    def test_la_revision_del_acta_ve_la_contradiccion(self):
+        from app.services import acta_conciliacion_excel as acta
+
+        frase = "EN CONCILIACION SE REFACTURA POR EL VALOR DE $1.000"
+        assert acta._frase_contradice(frase, acepta=1000)
+
+
+class TestLaMesaCerrada:
+    def test_no_cambia_el_tipo_ni_las_frases(self, cliente):  # noqa: F811
+        m = _mesa(cliente)
+        _patch(cliente, m, 0, {"levanta_entidad": "999.999.999"})
+        assert cliente.post(f"/conciliaciones/mesa/{m['id']}/cerrar").status_code == 200
+        r = _encabezado(cliente, m, {"tipo_entidad": "ASEGURADORA"})
+        assert r["frases_cambian"] is False and r["tipo_entidad_efectivo"] == "EPS"
+        assert _linea(cliente, m, 0)["texto_conciliacion"] == mesa.FRASE_EPS_LEVANTA
+
+    def test_sale_con_la_frase_que_tenia_al_cerrarla(self, cliente, db):  # noqa: F811
+        from app.models.db import MesaConciliacionRecord, MesaLineaRecord
+
+        m = _mesa(cliente)
+        _patch(cliente, m, 0, {"acepta_ips": 2000, "texto_conciliacion": "mayor mvc"})
+        assert cliente.post(f"/conciliaciones/mesa/{m['id']}/cerrar").status_code == 200
+        # Un acta firmada con la frase de antes del 19-10-2026.
+        vieja = (
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 "
+            "POR CONCEPTO DE, MAYOR MVC."
+        )
+        db.get(MesaLineaRecord, m["lineas"][0]["id"]).texto_conciliacion = vieja
+        db.get(MesaConciliacionRecord, m["id"]).razon_social = "POSITIVA COMPAÑIA DE SEGUROS"
+        db.commit()
+        assert _linea(cliente, m, 0)["texto_conciliacion"] == vieja
+
+
+class TestElServidorDiceSiEsFraseDelMotor:
+    def test_viene_en_el_renglon(self, cliente):  # noqa: F811
+        m = _mesa(cliente)
+        d = _patch(cliente, m, 0, {"acepta_ips": 2000, "texto_conciliacion": "mayor mvc"})
+        assert d["frase_armada"] is True
+        assert _linea(cliente, m, 0)["frase_armada"] is True
+        d = _patch(cliente, m, 0, {"texto_conciliacion": "EN CONCILIACION EPS ACEPTA GLOSA"})
+        assert d["frase_armada"] is False

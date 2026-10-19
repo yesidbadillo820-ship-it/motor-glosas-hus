@@ -101,10 +101,15 @@ class LineaActa:
         acta a medio trabajar volvía a la mesa con los renglones sin tocar
         dados por ratificados.
         """
+        texto = self.texto_conciliacion.strip()
+        # La frase de solo refacturar no es una decisión: un acta bajada en
+        # Excel y vuelta a subir no puede llegar como RATIFICADA TOTAL.
+        if texto and _SOLO_REFACTURA.match(_norm(texto).replace("Ó", "O")):
+            texto = ""
         return (
             self.acepta_ips <= _TOL
             and self.levanta_entidad <= _TOL
-            and not self.texto_conciliacion.strip()
+            and not texto
             and (self.ratificado <= _TOL or abs(self.ratificado - self.por_conciliar) <= _TOL)
         )
 
@@ -517,7 +522,10 @@ _FRASE_NO_ACEPTA = (
     "EN CONCILIACION SE RATIFICA GLOSA",
     "EN CONCILIACION EPS LEVANTA GLOSA",
     "EN CONCILIACION ASEGURADORA LEVANTA GLOSA",
+    "EN CONCILIACION SE REFACTURA",
 )
+# Solo refacturar no es decidir el renglón (19-10-2026, MC-13).
+_SOLO_REFACTURA = re.compile(r"^EN CONCILIACION SE REFACTURA POR (?:EL )?VALOR DE \$ ?[\d.,]+\.?$")
 
 
 def _acepta_sin_concepto(texto: str) -> bool:

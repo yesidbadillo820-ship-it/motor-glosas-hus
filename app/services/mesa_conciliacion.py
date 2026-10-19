@@ -371,9 +371,24 @@ def texto_de_la_conciliacion(
         return _con_cola(frase_levanta(quien), refacturar)
     if _todo_ratificado(acepta, levanta, ratificado, por_conciliar):
         return _con_cola(FRASE_RATIFICA, refacturar)
-    if refacturar > _TOL:
-        return f"EN CONCILIACION SE REFACTURA POR EL VALOR DE {pesos_del_texto(refacturar)}"
+    if _solo_refacturar(acepta, levanta, ratificado, refacturar):
+        return frase_solo_refacturar(refacturar)
     return concepto or (libre or "")
+
+
+def frase_solo_refacturar(refacturar: float) -> str:
+    return f"EN CONCILIACION SE REFACTURA POR EL VALOR DE {pesos_del_texto(refacturar)}"
+
+
+def _solo_refacturar(acepta: float, levanta: float, ratificado: float, refacturar: float) -> bool:
+    """Solo hay refacturar: nada aceptado, levantado ni ratificado. Con un
+    ratificado parcial (un acta empezada) la casilla sigue como antes."""
+    return (
+        (acepta or 0.0) <= _TOL
+        and (levanta or 0.0) <= _TOL
+        and (ratificado or 0.0) <= _TOL
+        and (refacturar or 0.0) > _TOL
+    )
 
 
 def _cola_refactura(refacturar: float) -> str:
@@ -416,7 +431,7 @@ def estado_del_texto(linea: Any) -> dict:
         and (
             levanta > _TOL
             or _todo_ratificado(acepta, levanta, ratificado, linea.por_conciliar)
-            or refacturar > _TOL
+            or _solo_refacturar(acepta, levanta, ratificado, refacturar)
         ),
         "falta_concepto": acepta > _TOL and not concepto and not libre,
         # Un texto que no armó el motor: no lleva solo el valor aceptado.
@@ -443,10 +458,17 @@ def _rehacer_texto(linea: Any, quien: str = ENTIDAD_EPS) -> None:
         # renglón deja de estar levantado o ratificado, lo escrito vuelve.
         # Lo que se ve y lo que sale en el acta lo da `texto_del_acta`.
         return
+    if _SOLO_REFACTURA.match(_sin_tildes(texto)):
+        # Solo refacturar no es decidir el renglón (19-10-2026): si se
+        # guardara como texto, el renglón contaría como decidido y quedaría
+        # RATIFICADO entero al cambiar «Por conciliar» o al completar con la
+        # hoja. La frase la arma `texto_del_acta` cada vez.
+        linea.texto_conciliacion = None
+        return
     linea.texto_conciliacion = texto[:2000] or None
 
 
-def texto_del_acta(linea: Any, quien: str = ENTIDAD_EPS) -> str:
+def texto_del_acta(linea: Any, quien: str = ENTIDAD_EPS, cerrada: bool = False) -> str:
     """Lo que sale en el acta como texto de la conciliación: SIEMPRE la frase
     que toca a los valores de hoy, con el concepto guardado.
 
@@ -459,7 +481,12 @@ def texto_del_acta(linea: Any, quien: str = ENTIDAD_EPS) -> str:
     sin decidir sigue en blanco (P-57).
     """
     refacturar = getattr(linea, "valor_refacturar", 0.0) or 0.0
-    # Solo «Refacturar» también es algo decidido para la frase (MC-13).
+    # Una mesa cerrada es un acta que ya se firmó: sale con la frase guardada
+    # al cerrarla, no con la regla de hoy (P-72, lo decide Yesid; mientras
+    # tanto, así). Al cerrar, `cerrar` guarda la frase que se veía.
+    if cerrada and (linea.texto_conciliacion or "").strip():
+        return linea.texto_conciliacion[:2000]
+    # Solo «Refacturar» también lleva frase (MC-13), sin ser una decisión.
     if not _decidido(linea) and refacturar <= _TOL:
         return ""
     concepto, libre = _lo_guardado(linea)
@@ -979,6 +1006,7 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
         ),
         # La frase como sale en el acta, igual que en el JSON de la mesa.
         "texto_conciliacion": texto_del_acta(linea, quien),
+        "frase_armada": es_frase_armada(texto_del_acta(linea, quien)),
         "concepto_conciliacion": linea.concepto_conciliacion or "",
         **estado_del_texto(linea),
     }
@@ -1016,6 +1044,7 @@ def resumen(db: Any, mesa_id: int) -> dict:
 def a_acta(db: Any, mesa: MesaConciliacionRecord) -> Acta:
     """La mesa, en las estructuras que ya entiende el resto del módulo."""
     quien = tipo_de_entidad(mesa)
+    cerrada = mesa.estado == MESA_CERRADA
     lineas = [
         LineaActa(
             fila_excel=0,
@@ -1033,13 +1062,13 @@ def a_acta(db: Any, mesa: MesaConciliacionRecord) -> Acta:
             acepta_ips=x.acepta_ips or 0.0,
             levanta_entidad=x.levanta_entidad or 0.0,
             ratificado=x.ratificado or 0.0,
-            texto_conciliacion=texto_del_acta(x, quien),
+            texto_conciliacion=texto_del_acta(x, quien, cerrada),
             # Las columnas del modelo 2026 que deben ir llenas (Yesid,
             # 06-10-2026). La observación de la nota crédito es el texto de
             # la conciliación cuando el hospital acepta algo, como en el
             # acta N° 868; el centro de costo y la cuenta salen del DGH, y
             # si no se saben se escribe N/A, como en esa misma acta.
-            observacion_nc=texto_del_acta(x, quien) if (x.acepta_ips or 0) > 0 else "",
+            observacion_nc=texto_del_acta(x, quien, cerrada) if (x.acepta_ips or 0) > 0 else "",
             abogado=x.abogado or "",
             valor_aceptado_tramite=x.valor_aceptado_tramite or 0.0,
             centro_costo=x.centro_costo or "N/A",
@@ -1180,12 +1209,13 @@ def guardar_encabezado(db: Any, mesa_id: int, datos: dict, usuario: str = "") ->
             setattr(mesa, campo, str(valor or "").strip()[:largo] or None)
     if "nombre_corto" in datos:
         mesa.nombre_corto = _en_mayuscula(datos["nombre_corto"])[:80] or None
-    if "tipo_entidad" in datos:
+    if "tipo_entidad" in datos and mesa.estado != MESA_CERRADA:
         # EPS o ASEGURADORA (MC-15). Vacío: el que diga la razón social.
+        # Con la mesa cerrada no cambia: sus frases ya se firmaron.
         escogido = _en_mayuscula(datos["tipo_entidad"])
         mesa.tipo_entidad = escogido if escogido in TIPOS_DE_ENTIDAD else None
     tipo_ahora = tipo_de_entidad(mesa)
-    frases_cambian = tipo_ahora != tipo_antes
+    frases_cambian = tipo_ahora != tipo_antes and mesa.estado != MESA_CERRADA
     if frases_cambian:
         # Lo guardado queda con la palabra de hoy (lo que se ve y el acta la
         # toman de `texto_del_acta`, que ya la usa).
@@ -1283,6 +1313,12 @@ def cerrar(db: Any, mesa_id: int, usuario: str = "") -> dict:
         if mesa is None:
             return {"estado": "no_existe"}
 
+    # Lo guardado queda igual a lo que se veía al cerrar: la mesa cerrada sale
+    # con esa frase aunque la regla cambie después (19-10-2026).
+    quien = tipo_de_entidad(mesa)
+    for linea in lineas_de(db, mesa_id):
+        if _decidido(linea):
+            _rehacer_texto(linea, quien)
     mesa.estado = MESA_CERRADA
     mesa.cerrado_en = datetime.now(timezone.utc)
     mesa.cerrado_por = (usuario or "")[:200]
@@ -1413,6 +1449,7 @@ def _respuesta_enviada(factura: str, con_archivos: bool = True) -> dict:
             "cuantos": 0,
             "archivos": [],
             "consecutivos": [],
+            "indice_de": None,
             "detalle": "No se pudo consultar la carpeta de las respuestas enviadas.",
         }
 
@@ -1509,7 +1546,7 @@ def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
     return salida
 
 
-def soportes_de_la_mesa(db: Any, mesa_id: int) -> dict:
+def soportes_de_la_mesa(db: Any, mesa_id: int, con_enviadas: bool = True) -> dict:
     """Cuántos soportes tiene cada factura de la mesa, de una sola pasada.
 
     Se consulta POR FACTURA y no por renglón: una factura con doce glosas
@@ -1520,6 +1557,8 @@ def soportes_de_la_mesa(db: Any, mesa_id: int) -> dict:
     salida = {}
     for f in sorted(facturas):
         salida[f] = _soportes_de(f)
+        if not con_enviadas:
+            continue  # la sugerencia no las usa
         # Solo la cuenta: la lista va en el detalle del renglón (MC-16).
         enviada = _respuesta_enviada(f, con_archivos=False)
         salida[f]["respuesta_glosa"] = {

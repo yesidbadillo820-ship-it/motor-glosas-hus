@@ -28863,8 +28863,11 @@ function mesaPorConciliar(l){
 
 // Sin decidir: nada aceptado, nada levantado, nada ratificado ni escrito.
 function mesaSinDecidir(l){
+  var texto = (l.texto_conciliacion || '').trim();
+  // La frase de solo refacturar no decide el renglón (19-10-2026).
+  if(/^EN CONCILIACI[OÓ]N SE REFACTURA POR (EL )?VALOR DE \$ ?[\d.,]+\.?$/i.test(texto)) texto = '';
   return !(l.acepta_ips > 0.009 || l.levanta_entidad > 0.009 || l.ratificado > 0.009
-           || (l.texto_conciliacion || '').trim()) && mesaPorConciliar(l) > 0.009;
+           || texto) && mesaPorConciliar(l) > 0.009;
 }
 
 function mesaCeldaRatificado(l){
@@ -28886,7 +28889,10 @@ function mesaCeldaRatificado(l){
 function mesaCeldaTexto(l, cerrada){
   var bloqueado = !!l.texto_bloqueado;
   var frase = l.texto_conciliacion || '';
-  var escrito = bloqueado ? '' : (l.concepto_conciliacion || (mesaFraseArmada(frase) ? '' : frase));
+  // El servidor dice si el texto es una frase del motor (frase_armada); la
+  // pantalla solo lo adivina con mesaFraseArmada si no viene ese dato.
+  var armada = ('frase_armada' in l) ? !!l.frase_armada : mesaFraseArmada(frase);
+  var escrito = bloqueado ? '' : (l.concepto_conciliacion || (armada ? '' : frase));
   var ayuda = bloqueado
     ? 'El hospital no acepta nada (la entidad levanta, queda ratificado o solo hay refacturar): la frase es fija'
     : 'Escriba solo el concepto (ej: MAYOR MVC SEGUN CONTRATO). El motor arma la frase con el valor que acepta el hospital.';
@@ -29128,7 +29134,11 @@ function mesaInsigniaRadicacion(s){
 // Lo que ya se le envió a la entidad en la respuesta de glosa (Yesid,
 // 19-10-2026, MC-16): solo se pinta si hay; el detalle del renglón dice el resto.
 function mesaInsigniaEnviada(r){
-  if(!r || r.estado !== 'CON_RESPUESTA' || !r.cuantos) return '';
+  if(!r || r.estado === 'SIN_RESPUESTA') return '';
+  if(r.estado !== 'CON_RESPUESTA' || !r.cuantos)
+    // Todavía no se sabe (se están recorriendo las carpetas, no se llega a
+    // ellas o faltó leer algo): nunca se pinta como «no se contestó».
+    return '<span class="mesa-sop env duda" title="' + escHtml(r.detalle || 'Todavía no se sabe si se contestó') + '">📨?</span>';
   var cons = (r.consecutivos || []).join(', ');
   return '<span class="mesa-sop env" title="' + r.cuantos + ' archivo(s) de la respuesta de glosa ya enviada'
     + (cons ? ' (' + escHtml(cons) + ')' : '') + '">📨 ' + r.cuantos + '</span>';
@@ -29140,6 +29150,7 @@ async function mesaTraerSoportes(){
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/soportes', {headers: authH()});
     if(!r.ok) return;
     MESA_SOPORTES = await r.json();
+    mesaVolverAPreguntarEnviadas();
     // Se repintan solo las insignias, no la tabla: el auditor puede estar
     // escribiendo en un renglón mientras esto llega.
     MESA.lineas.forEach(function(l){
@@ -29148,6 +29159,25 @@ async function mesaTraerSoportes(){
       if(celda) celda.innerHTML = mesaInsigniaSoportes(l.factura);
     });
   }catch(e){ /* las insignias son una ayuda, no un bloqueo */ }
+}
+
+// Mientras se recorren las carpetas de las respuestas enviadas (19-10-2026),
+// se vuelve a preguntar cada 30 s, hasta 20 veces, solo por esta mesa.
+var MESA_SOP_REINTENTO = {mesa: null, veces: 0, reloj: null};
+function mesaVolverAPreguntarEnviadas(){
+  if(!MESA) return;
+  if(MESA_SOP_REINTENTO.mesa !== MESA.id) MESA_SOP_REINTENTO = {mesa: MESA.id, veces: 0, reloj: null};
+  var esperando = Object.keys(MESA_SOPORTES).some(function(f){
+    var r = MESA_SOPORTES[f] && MESA_SOPORTES[f].respuesta_glosa;
+    return r && r.estado === 'INDEXANDO';
+  });
+  if(!esperando || MESA_SOP_REINTENTO.veces >= 20 || MESA_SOP_REINTENTO.reloj) return;
+  MESA_SOP_REINTENTO.veces++;
+  var mesaId = MESA.id;
+  MESA_SOP_REINTENTO.reloj = setTimeout(function(){
+    MESA_SOP_REINTENTO.reloj = null;
+    if(MESA && MESA.id === mesaId) mesaTraerSoportes();
+  }, 30000);
 }
 
 // ── La sugerencia del motor (06-10-2026): sugiere, no decide ──
@@ -29243,7 +29273,7 @@ function mesaPintarPanel(d){
   h += '<div class="mesa-dr-seccion"><h4>Comentarios del equipo</h4>';
   if(d.glosa_id){
     h += '<div style="display:flex;gap:.4rem;margin-bottom:.6rem">'
-       + '<input type="text" id="mesa-dr-nuevo" placeholder="Anotá algo para el equipo…" style="flex:1">'
+       + '<input type="text" id="mesa-dr-nuevo" placeholder="Anote algo para el equipo…" style="flex:1">'
        + '<button class="btn btn-primary btn-sm" onclick="mesaComentar(' + d.linea_id + ')">Anotar</button></div>';
     h += (d.comentarios||[]).length
       ? d.comentarios.map(function(c){
@@ -29336,7 +29366,7 @@ function mesaPintarEnviada(r, factura){
       var kb = a.kb ? ' · ' + Math.round(a.kb) + ' KB' : '';
       // El año va con el mes: «1. ENERO» puede ser de 2025 o de 2026.
       var donde = [a.consecutivo, [a.mes, a.anio].filter(Boolean).join(' '), a.entidad].filter(Boolean).join(' · ');
-      var cual = a.por === 'factura' ? '' : ' · del envío';
+      var cual = a.por === 'factura' ? '' : ' · de todo el envío (no solo de esta factura)';
       return '<div class="mesa-dr-arch"><span class="nombre">' + escHtml(a.nombre) + '</span>'
            + '<small style="color:var(--text3)">' + escHtml(donde + cual) + kb + '</small>'
            + '<button type="button" class="mesa-dr-ver" title="Abrir este archivo aquí mismo" onclick="mesaVisorAbrirLista(\'env\', ' + i + ')">👁 Ver</button></div>';
@@ -29631,6 +29661,7 @@ async function mesaGuardar(lineaId, cambios, casilla){
         linea.por_conciliar_a_mano = d.por_conciliar_a_mano;
       }
       // La frase la arma el servidor: se muestra como quedó (13-10-2026).
+      if('frase_armada' in d) linea.frase_armada = d.frase_armada;
       if('texto_conciliacion' in d){
         linea.texto_conciliacion = d.texto_conciliacion;
         linea.concepto_conciliacion = d.concepto_conciliacion;
@@ -29842,6 +29873,11 @@ function mesaPintarDatosActa(){
   var tipo = document.getElementById('mesa-d-tipo');
   if(tipo && tipo.options.length) tipo.options[0].textContent =
     'Según la razón social (' + (MESA.tipo_entidad_sugerido || 'EPS') + ')';
+  // Una mesa cerrada ya se firmó: su tipo de entidad (y sus frases) no cambian.
+  if(tipo){
+    tipo.disabled = MESA.estado === 'CERRADA';
+    tipo.title = tipo.disabled ? 'La mesa está cerrada: sus frases ya se firmaron' : '';
+  }
   var faltan = MESA.faltan_en_el_acta || [];
   var res = document.getElementById('mesa-datos-resumen');
   if(res){
@@ -29882,6 +29918,7 @@ async function mesaGuardarDatosActa(){
     });
     if(d.frases_cambian){
       // «EN CONCILIACION EPS…» pasó a «… ASEGURADORA…» o al revés (MC-14).
+      mesaListar();
       await mesaCargar(MESA.id);
       mesaEstado('Datos del acta guardados. Las frases del acta ahora dicen ' + escHtml(d.tipo_entidad_efectivo || 'EPS') + '.','auto-ok');
       return;

@@ -843,6 +843,7 @@ def _mesa_json(db, mesa) -> dict:
 
     lineas = svc_mesa.lineas_de(db, mesa.id)
     quien = svc_mesa.tipo_de_entidad(mesa)
+    cerrada = mesa.estado == svc_mesa.MESA_CERRADA
     return {
         "id": mesa.id,
         "estado": mesa.estado,
@@ -890,7 +891,10 @@ def _mesa_json(db, mesa) -> dict:
                 "pendiente": x.pendiente,
                 "valor_refacturar": x.valor_refacturar or 0.0,
                 # Lo que sale en el acta (ver `texto_del_acta`).
-                "texto_conciliacion": svc_mesa.texto_del_acta(x, quien),
+                "texto_conciliacion": svc_mesa.texto_del_acta(x, quien, cerrada),
+                "frase_armada": svc_mesa.es_frase_armada(
+                    svc_mesa.texto_del_acta(x, quien, cerrada)
+                ),
                 "concepto_conciliacion": x.concepto_conciliacion or "",
                 **svc_mesa.estado_del_texto(x),
                 # La nota crédito que la factura ya tiene (13-10-2026).
@@ -1307,7 +1311,9 @@ def mesa_soportes(
 def mesa_archivo_de_la_respuesta(
     mesa_id: int,
     factura: str = Query(..., min_length=3, max_length=60),
-    archivo: int = Query(..., ge=0),
+    # El número estable del archivo (sale de su ruta): no cambia si el índice
+    # se rehace con el renglón abierto.
+    archivo: str = Query(..., pattern="^[0-9a-f]{16}$"),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
@@ -1359,7 +1365,7 @@ def mesa_archivo_de_la_respuesta(
         media_type=media,
         filename=Path(ruta).name,
         content_disposition_type="inline",
-        headers={"Cache-Control": "private, max-age=300"},
+        headers={"Cache-Control": "private, no-store"},
     )
 
 
@@ -1389,7 +1395,7 @@ def mesa_sugerencias(
 
     mesa = _mesa_o_404(db, mesa_id)
     return sugerencia_mesa.sugerencias_de_la_mesa(
-        db, mesa, svc_mesa.soportes_de_la_mesa(db, mesa_id)
+        db, mesa, svc_mesa.soportes_de_la_mesa(db, mesa_id, con_enviadas=False)
     )
 
 
