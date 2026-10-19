@@ -137,7 +137,8 @@ ya lo decía.
   el motor no se queda quieto mientras abre el índice del servidor.
 
 **8. La revisión en contra.** Dos revisiones buscaron defectos en todo lo de
-arriba: 38 hallazgos confirmados en lo de MP-03 a MP-08 y 22 en P-80. Cada
+arriba: 38 hallazgos confirmados en lo de MP-03 a MP-08 y 22 en las
+preguntas a los PDF. Cada
 uno se comprobó contra el código antes de arreglarlo. Lo más grave era de
 plata, y quedó así:
 
@@ -187,14 +188,14 @@ plata, y quedó así:
 #### PENDIENTE
 
 - **Preguntas nuevas para Yesid** (sección 7 del registro, «Analizar glosa»):
-  - **P-81:** ¿las ACEPTADAS y PARCIALMENTE ACEPTADAS van en el Excel del
+  - **P-83:** ¿las ACEPTADAS y PARCIALMENTE ACEPTADAS van en el Excel del
     DGH? Hoy no salen (solo RESPONDIDAS y LEVANTADAS). Mientras tanto, se
     filtra el Historial por ese estado antes de descargarlo.
-  - **P-82:** ¿se puede aceptar al contestar una glosa ratificada? Hoy está
+  - **P-84:** ¿se puede aceptar al contestar una glosa ratificada? Hoy está
     frenado.
-  - **P-83:** con «Pensar a fondo», ¿Claude puede entrar de respaldo? Es
+  - **P-85:** con «Pensar a fondo», ¿Claude puede entrar de respaldo? Es
     plata.
-  - **P-84:** ¿las preguntas a los PDF pueden buscar con otras palabras
+  - **P-86:** ¿las preguntas a los PDF pueden buscar con otras palabras
     (vacuna → toxoide)?
 - **Propuestas de Claude que Yesid puede cambiar:**
   - MP-06: quién escoge el modelo, y que «Pensar a fondo» valga para un solo
@@ -203,8 +204,8 @@ plata, y quedó así:
   - MP-08: lo que se niega (varios conceptos o causales, sin objetado, más de
     lo objetado, nota crédito, veredicto de la EPS);
   - MP-01: vaciar la caja ya no es «otra glosa».
-- **P-80 todavía no se probó con un PDF real** del hospital: solo con PDF
-  armados a propósito.
+- **Las preguntas a los PDF (MP-09) todavía no se probaron con un PDF real**
+  del hospital: solo con PDF armados a propósito.
 - **Preguntas a los PDF, lo que no se resolvió:**
   - una pregunta sin signos ni palabra de pregunta («la fecha de la cirugía y
     el médico que operó») se toma por glosa: para eso está «+» → «Preguntarle
@@ -229,7 +230,8 @@ plata, y quedó así:
   - subir un PDF con una factura que tenga soportes en el servidor;
   - subir una historia clínica real y preguntarle dónde dice que se hizo el
     procedimiento, la fecha y el médico.
-- **Contestar P-81 a P-84.**
+- **Contestar P-83 a P-86.** (P-80, P-81 y P-82 de la sección 7 son de AXA
+  y SALUD TOTAL, de otros chats.)
 
 #### CHANGELOG
 

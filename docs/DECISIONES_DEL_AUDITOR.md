@@ -1905,7 +1905,9 @@ Las seis que siguen son las respuestas de Yesid del 19-10-2026 a P-74…P-79 de
 número, una línea cada una. El número P-74 también lo tiene otra pregunta de
 ese día (las facturas viejas de COOSALUD en DGH, en la sección 7), que sigue
 abierta: la respuesta «debe preguntar» es de la guía, la única de las dos que
-pregunta eso.
+pregunta eso. Con P-80 pasa igual: ese día otro chat abrió una P-80 de AXA (el
+código de SLNSERPRO, en la sección 7); la de aquí es el pedido de Yesid de
+preguntarle a los PDF (MP-09).
 
 - **MP-03 · La guía pregunta la etapa y el valor aceptado.** Yesid: «P-74 -
   debe preguntar». La pregunta era si la guía los pregunta siempre, como el
@@ -1959,7 +1961,7 @@ pregunta eso.
     - «Analizar todos» no lo usa;
     - no escala el caso a Claude. Si Groq falla, el respaldo es el mismo de
       «Automático»: con clave de Anthropic, Claude entra de respaldo en los
-      dos (P-83). Antes aquí decía «nunca manda el caso a Claude», y el código
+      dos (P-85). Antes aquí decía «nunca manda el caso a Claude», y el código
       no lo cumplía (revisión en contra del 19-10).
   - → *Sin preguntar:* así, hasta que Yesid diga otra cosa sobre quién escoge.
 
@@ -1996,7 +1998,7 @@ pregunta eso.
     - «Auditoría previa» (panel viejo) solo cambia el papel: no cierra la glosa
       ni le toca la plata.
   - Aceptar al contestar una glosa RATIFICADA queda frenado mientras Yesid
-    decide (P-82).
+    decide (P-84).
   - → *Sin preguntar:* así.
 
 - **MP-09 · En la misma caja se le pueden hacer preguntas a los PDF.** Yesid:
@@ -2811,7 +2813,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
 ### Analizar glosa
 
-- **P-81 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale
+- **P-83 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale
   de la pantalla trae solo las RESPONDIDAS y LEVANTADAS. Las ACEPTADAS y
   PARCIALMENTE ACEPTADAS, que son justo las que llevan RE9702/RE9801 y el
   valor aceptado, se quedan por fuera. Desde el 19-10 «Aceptar 100 %» y
@@ -2819,19 +2821,19 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   plata mal). *Mientras tanto:* no se cambió el Excel; para sacarlas, se
   filtra el Historial por ese estado. *(19-10-2026 · revisión en contra ·
   decide Yesid)*
-- **P-82 · ¿Se puede aceptar al contestar una glosa ratificada?** En el motor,
+- **P-84 · ¿Se puede aceptar al contestar una glosa ratificada?** En el motor,
   RATIFICADA es también la etapa en que el HUS todavía contesta (así se
   importa la hoja R de recepción). Hoy re-analizar no deja cambiar lo aceptado
   de una RATIFICADA (MP-08), y un análisis nuevo que cae sobre esa misma fila
   tampoco. *Mientras tanto:* frenado: el motor dice por qué y no guarda nada.
   Defender (sin cambiar lo aceptado) sí se puede. *(19-10-2026 · revisión en
   contra · decide Yesid)*
-- **P-83 · Con «Pensar a fondo», ¿Claude puede entrar de respaldo?** Si hay
+- **P-85 · Con «Pensar a fondo», ¿Claude puede entrar de respaldo?** Si hay
   clave de Anthropic y la red la deja pasar, cuando Groq no contesta escribe
   Claude, y eso cuesta. Pasa igual en «Automático»; «a fondo» tarda más, así
   que puede pasar más seguido. *Mientras tanto:* igual que «Automático».
   *(19-10-2026 · revisión en contra · decide Yesid; es plata)*
-- **P-84 · Preguntas a los PDF con otras palabras.** «¿Dónde se aplicó la
+- **P-86 · Preguntas a los PDF con otras palabras.** «¿Dónde se aplicó la
   vacuna antitetánica?» no encuentra la página que dice «toxoide tetánico».
   ¿El motor puede buscar también con palabras que el gestor no escribió
   (vacuna → toxoide)? *Mientras tanto:* no; si no se leyó todo, la respuesta
