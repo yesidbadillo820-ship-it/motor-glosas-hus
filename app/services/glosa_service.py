@@ -10568,7 +10568,11 @@ def generar_texto_aceptacion_total(
     objeción y aplicará nota crédito. No hay argumento jurídico; es
     una declaración formal de aceptación.
     """
-    cod = codigo_glosa or "INDICADO EN EL EXPEDIENTE"
+    # 19-10-2026 (revisión en contra): «LA GLOSA AU0601», como en
+    # `parrafo_aceptacion_parcial`. Con «APLICADA BAJO EL CÓDIGO AU0601», la red
+    # que saca la causal presentada como código del servicio
+    # (`_quitar_causal_propia_del_cuerpo`) dejaba «APLICADA BAJO POR $ 804.000».
+    cod = codigo_glosa or "INDICADA EN EL EXPEDIENTE"
     val = (
         valor
         if valor and valor.strip() not in ("$ 0.00", "$0.00", "$ 0", "")
@@ -10576,7 +10580,7 @@ def generar_texto_aceptacion_total(
     )
     srv_txt = f" RESPECTO DEL SERVICIO {servicio.upper()}" if servicio else ""
     return (
-        f"ESE HUS ACEPTA LA GLOSA APLICADA BAJO EL CÓDIGO {cod} POR {val}"
+        f"ESE HUS ACEPTA LA GLOSA {cod} POR {val}"
         f"{srv_txt}, RECONOCIENDO LA OBJECIÓN PLANTEADA POR LA ENTIDAD "
         f"PAGADORA. SE PROCEDERÁ CON LA EMISIÓN DE LA CORRESPONDIENTE "
         f"NOTA CRÉDITO Y AJUSTE DE LA FACTURACIÓN SEGÚN LA NORMATIVA "
@@ -10599,15 +10603,15 @@ def generar_texto_aceptacion_parcial(
     aquí generamos solo la sección de aceptación; la defensa de la
     diferencia la genera la IA aparte.
     """
-    cod = codigo_glosa or "INDICADO EN EL EXPEDIENTE"
+    cod = codigo_glosa or "INDICADA EN EL EXPEDIENTE"
     val_obj = f"${valor_objetado:,.0f}".replace(",", ".") if valor_objetado else "EL VALOR INDICADO"
     val_ace = f"${valor_aceptado:,.0f}".replace(",", ".") if valor_aceptado else "$0"
     diferencia = max(0, valor_objetado - valor_aceptado)
     val_dif = f"${diferencia:,.0f}".replace(",", ".")
     srv_txt = f" RESPECTO DEL SERVICIO {servicio.upper()}" if servicio else ""
     return (
-        f"ESE HUS ACEPTA PARCIALMENTE LA GLOSA APLICADA BAJO EL CÓDIGO "
-        f"{cod}{srv_txt}. DEL VALOR TOTAL OBJETADO ({val_obj}), SE "
+        f"ESE HUS ACEPTA PARCIALMENTE LA GLOSA {cod}{srv_txt}. "
+        f"DEL VALOR TOTAL OBJETADO ({val_obj}), SE "
         f"RECONOCE COMO PROCEDENTE LA SUMA DE {val_ace}, SOBRE LA CUAL "
         f"SE EMITIRÁ LA CORRESPONDIENTE NOTA CRÉDITO. LA DIFERENCIA DE "
         f"{val_dif} NO ES ACEPTADA Y SE MANTIENE LA DEFENSA TÉCNICA "
@@ -24287,13 +24291,22 @@ class GlosaService:
         # registros viejos y este hash incluye explícitamente la longitud
         # del user (defensa adicional contra truncados).
         # MP-06 (19-10): «Pensar a fondo» y el modelo escogido no se sirven de
-        # la caché de lo automático. En lo de siempre no agrega nada.
+        # la caché de lo automático. En lo de siempre no agrega nada. Solo
+        # cuentan si el primer intento es Groq (el mismo orden de `intentos`,
+        # más abajo): en un caso complejo escribe Claude y no le cambian nada,
+        # y la clave distinta obligaba a pagar otra llamada idéntica.
         from app.services import preferencia_ia as _pref_clave
 
+        _primero_es_groq = bool(self.groq) and not (
+            (modelo_override and self.anthropic_key)
+            or (self.primary_ai == "anthropic" and self.anthropic_key)
+            or (self.primary_ai == "gemini" and getattr(self, "gemini", None))
+        )
+        _sufijo_pref = _pref_clave.para_la_clave() if _primero_es_groq else ""
         clave_cache = hashlib.sha256(
             (
                 f"{_PROMPT_CACHE_VERSION}|{self.primary_ai}|{modelo_para_clave}"
-                f"{_pref_clave.para_la_clave()}|"
+                f"{_sufijo_pref}|"
                 f"{eps}|{codigo}|len={len(system)}+{len(user)}|{system}|{user}"
             ).encode()
         ).hexdigest()

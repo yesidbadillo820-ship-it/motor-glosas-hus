@@ -1018,9 +1018,14 @@ def _plata_del_escrito(
     # 06-10-2026 — el botón «◐ Aceptar parcial» manda su valor aparte del campo
     # «Valor aceptado». Sin esto la base guardaba «aceptado $0» y el estado de
     # una defensa, aunque el papel acepte una parte.
+    #
+    # 19-10-2026 (revisión en contra) — y el modo MANDA sobre el campo: la
+    # pastilla dice «Acepta: $X · parcial» y esconde el campo, pero la página lo
+    # mandaba igual, y ganaba la cifra que no se veía.
     _modo = str(getattr(data, "modo_respuesta", "") or "").lower()
-    if val_ac <= 0 and _modo == "aceptar_parcial":
-        val_ac = float(getattr(data, "valor_aceptado_parcial", 0) or 0)
+    _parcial_del_boton = float(getattr(data, "valor_aceptado_parcial", 0) or 0)
+    if _modo == "aceptar_parcial" and (_parcial_del_boton > 0 or val_ac <= 0):
+        val_ac = _parcial_del_boton
 
     # 20-08-2026 (caso real de Yesid, COMPAÑIA MUNDIAL DE SEGUROS). La glosa
     # decía "SO5801 - ausencia total de soporte de la curacion, VALOR GLOSADO
@@ -1061,11 +1066,22 @@ def _plata_del_escrito(
     if val_obj <= 0 and objetado_guardado and float(objetado_guardado) > 0:
         val_obj = float(objetado_guardado)
         val_obj_codigo = val_obj_codigo if val_obj_codigo > 0 else val_obj
+    # Aceptar sin saber cuánto se objetó es adivinar si es total o parcial (el
+    # caso del 20-08): «Aceptar 100 %» quedaba con $0 y RE9702, y «Aceptar
+    # parcial» se volvía una aceptación TOTAL por lo aceptado. No se guarda nada.
+    if _modo in ("aceptar_total", "aceptar_parcial") and val_obj <= 0:
+        raise HTTPException(
+            422,
+            "No se pudo leer el valor objetado de esta glosa: sin él no se sabe si se "
+            "acepta todo o una parte. Escríbalo en el texto (por ejemplo «VALOR "
+            "OBJETADO $ 100.000») y vuelva a analizar.",
+        )
     # «Aceptar 100 %» (19-10-2026, MP-08): el escrito acepta todo el objetado
     # y la base guardaba «aceptado $0» con RE9702 (el valor solo se ponía
-    # para la parcial). Ahora la base dice lo mismo que el papel.
+    # para la parcial). Ahora la base dice lo mismo que el papel, aunque el
+    # campo «Valor aceptado» traiga otra cifra.
     _total_por_el_modo = False
-    if _modo == "aceptar_total" and val_ac <= 0 and val_obj > 0:
+    if _modo == "aceptar_total":
         val_ac = val_obj
         _total_por_el_modo = True
 
@@ -1111,6 +1127,29 @@ def _plata_del_escrito(
         _veredicto_de_la_aceptacion(resultado, estado, dictamen_final, eps, val_obj, val_ac)
 
     tipo_final = f"RESPUESTA {cod_resp_acept}" if cod_resp_acept else getattr(resultado, "tipo", "")
+
+    # Lo que la plata no deja radicar (revisión del 19-10). No se recorta ni
+    # se reparte a ciegas: queda NO LISTO y el gestor lo corrige.
+    _no_listo = []
+    if val_obj > 0 and val_ac > val_obj + 0.5:
+        _no_listo.append(
+            f"Lo aceptado ({_pesos_col(val_ac)}) pasa lo objetado ({_pesos_col(val_obj)}): "
+            "revise el valor aceptado"
+        )
+    if _modo == "aceptar_total":
+        from app.services.glosa_service import codigos_de_glosa
+
+        _causales = codigos_de_glosa(tabla_excel or "")
+        if len(_causales) > 1:
+            _no_listo.append(
+                f"La glosa trae {len(_causales)} causales ({', '.join(_causales)}) y la "
+                "aceptación solo nombra una: acepte cada causal por separado"
+            )
+    if _no_listo:
+        motivos = list(getattr(resultado, "motivos_bloqueo", None) or [])
+        resultado.motivos_bloqueo = motivos + [m for m in _no_listo if m not in motivos]
+        resultado.bloqueado_para_radicar = True
+        logger.warning(f"[{req_id}] [PLATA-NO-LISTO] {' | '.join(_no_listo)}")
 
     return {
         "val_obj": val_obj,
@@ -1280,13 +1319,23 @@ async def _persistir_y_responder(
 
     _conf_score, _conf_nivel = _confianza_para_guardar(resultado)
 
+    # 19-10-2026 (revisión en contra): la fila que se reutiliza puede tener nota
+    # crédito o veredicto de la EPS. «⚡ Analizar todos» sobre una ACEPTADA con
+    # la nota NC-77 la dejaba RESPONDIDA, con $0 y RE9901; una LEVANTADA
+    # quedaba RESPONDIDA. Mismo freno que re-analizar (MP-08).
+    from app.api.routers.glosas import _veredicto_de_la_eps, freno_de_lo_ya_cerrado
+
+    if existente:
+        freno_de_lo_ya_cerrado(existente, val_ac)
+
     if existente:
         # UPDATE de la fila existente — sobreescribe dictamen y campos.
         from datetime import datetime, timezone as _tz
 
         existente.valor_objetado = val_obj
         existente.valor_aceptado = val_ac
-        existente.estado = estado
+        if not _veredicto_de_la_eps(existente):
+            existente.estado = estado
         existente.dictamen = dictamen_final
         existente.dictamen_generado_en = datetime.now(_tz.utc)
         existente.dias_restantes = resultado.dias_restantes
@@ -1338,7 +1387,7 @@ async def _persistir_y_responder(
             fecha_recepcion=data.fecha_recepcion,
         )
 
-    if estado == "RADICADA":
+    if estado == "RADICADA" and not _veredicto_de_la_eps(glosa):
         glosa_repo.actualizar_estado(
             glosa.id,
             "RESPONDIDA",

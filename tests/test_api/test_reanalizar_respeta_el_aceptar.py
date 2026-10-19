@@ -100,10 +100,15 @@ def client(db_session, motor):
                 modelo_ia="prueba/motor",
             )
 
+    async def _sin_cupo():
+        return None
+
     glosas_mod.GlosaService = _Motor
     app.dependency_overrides[get_db] = lambda: iter([db_session]).__next__()
     app.dependency_overrides[get_usuario_actual] = lambda: usuario
     app.dependency_overrides[get_auditor_o_superior] = lambda: usuario
+    # El tope de 30 llamadas por minuto no es lo que se prueba aquí.
+    app.dependency_overrides[glosas_mod._consumir_cupo_ia] = _sin_cupo
     with TestClient(app) as c:
         yield c
     glosas_mod.GlosaService = original
@@ -281,3 +286,299 @@ class TestAnalizarAceptarTotal:
         )
         assert plata["val_ac"] == 0 and plata["estado"] == "RADICADA"
         assert plata["dictamen_final"] == "<div>defensa</div>"
+
+
+# ─── Lo que encontró la revisión en contra (19-10-2026) ─────────────────────
+
+
+def _con_estado(db_session, glosa, **campos):
+    for k, v in campos.items():
+        setattr(glosa, k, v)
+    db_session.commit()
+    db_session.refresh(glosa)
+
+
+class TestBajarLoAceptadoTambienSeFrena:
+    """MP-08: «Re-analizar no cambia lo aceptado si ya hay nota crédito / la
+    EPS ya decidió». Antes el freno solo corría al SUBIR lo aceptado: con la
+    pastilla en 0 la fila quedaba en $0 y RE9901 con la nota puesta."""
+
+    def test_con_nota_credito_no_se_baja_a_cero(self, client, glosa, db_session):
+        _con_estado(db_session, glosa, valor_aceptado=100_000, numero_nota_credito="NC-77")
+        r = _reanalizar(client, glosa, modo_respuesta="defender", valor_aceptado="0")
+        assert r.status_code == 422, r.text
+        assert "NC-77" in r.json()["detail"]
+        db_session.refresh(glosa)
+        assert glosa.valor_aceptado == 100_000
+
+    @pytest.mark.parametrize("estado", ["CONCILIADA", "LEVANTADA"])
+    def test_con_veredicto_no_se_baja_a_cero(self, client, glosa, db_session, estado):
+        _con_estado(db_session, glosa, valor_aceptado=300_000, estado=estado)
+        r = _reanalizar(client, glosa, modo_respuesta="defender", valor_aceptado="0")
+        assert r.status_code == 422, r.text
+        db_session.refresh(glosa)
+        assert glosa.valor_aceptado == 300_000
+
+    def test_lo_que_marco_el_hus_no_es_veredicto_de_la_eps(self, client, glosa, db_session):
+        """El cambio manual de estado sella decision_eps='ACEPTADA': es una
+        decisión del HUS, no de la EPS, y MP-08 no la nombra."""
+        _con_estado(
+            db_session, glosa, valor_aceptado=OBJETADO, estado="ACEPTADA", decision_eps="ACEPTADA"
+        )
+        r = _reanalizar(
+            client, glosa, modo_respuesta="aceptar_parcial", valor_aceptado_parcial=200_000
+        )
+        assert r.status_code == 200, r.text
+        db_session.refresh(glosa)
+        assert glosa.valor_aceptado == 200_000
+        assert glosa.estado == "PARCIALMENTE_ACEPTADA"
+
+
+class TestLaAuditoriaPreviaEsSoloUnDiagnostico:
+    """El modo «auditoria_previa» del panel viejo es un diagnóstico neutral, no
+    una respuesta: no cierra la glosa ni le cambia la plata."""
+
+    def test_una_radicada_sigue_radicada(self, client, glosa, db_session, motor):
+        _con_estado(db_session, glosa, estado="RADICADA", codigo_respuesta=None)
+        motor.dictamen = "<div>📊 Auditoría previa · Diagnóstico neutral</div>"
+        r = _reanalizar(client, glosa, modo_respuesta="auditoria_previa")
+        assert r.status_code == 200, r.text
+        db_session.refresh(glosa)
+        assert glosa.estado == "RADICADA"
+        assert not glosa.codigo_respuesta
+        assert "Diagnóstico neutral" in glosa.dictamen
+
+    def test_a_una_aceptada_no_le_cambia_el_papel_por_la_tabla(
+        self, client, glosa, db_session, motor
+    ):
+        _con_estado(
+            db_session,
+            glosa,
+            valor_aceptado=OBJETADO,
+            estado="ACEPTADA",
+            codigo_respuesta="RE9702",
+        )
+        motor.dictamen = "<div>📊 Auditoría previa · Diagnóstico neutral</div>"
+        r = _reanalizar(client, glosa, modo_respuesta="auditoria_previa")
+        assert r.status_code == 200, r.text
+        assert "Diagnóstico neutral" in r.json()["dictamen"]
+        db_session.refresh(glosa)
+        assert "Diagnóstico neutral" in glosa.dictamen
+        assert glosa.valor_aceptado == OBJETADO
+        assert glosa.estado == "ACEPTADA"
+        assert glosa.codigo_respuesta == "RE9702"
+
+
+class TestElModoMandaSobreElValor:
+    """La página manda el valor del campo junto con el modo: con «Aceptar 100 %»
+    o «Aceptar parcial» marcados, el modo es lo que se ve y lo que manda."""
+
+    def test_una_parcial_guardada_que_pasa_a_total(self, client, glosa, db_session):
+        _con_estado(db_session, glosa, valor_aceptado=200_000, estado="PARCIALMENTE_ACEPTADA")
+        r = _reanalizar(client, glosa, modo_respuesta="aceptar_total", valor_aceptado="200000")
+        assert r.status_code == 200, r.text
+        db_session.refresh(glosa)
+        assert glosa.valor_aceptado == OBJETADO
+        assert glosa.estado == "ACEPTADA"
+        assert glosa.codigo_respuesta == "RE9702"
+
+    def test_una_parcial_guardada_que_pasa_a_otra_parcial(self, client, glosa, db_session, motor):
+        _con_estado(db_session, glosa, valor_aceptado=200_000, estado="PARCIALMENTE_ACEPTADA")
+        r = _reanalizar(
+            client,
+            glosa,
+            modo_respuesta="aceptar_parcial",
+            valor_aceptado="200000",
+            valor_aceptado_parcial=300_000,
+        )
+        assert r.status_code == 200, r.text
+        assert motor.recibido.valor_aceptado_parcial == 300_000
+        db_session.refresh(glosa)
+        assert glosa.valor_aceptado == 300_000
+
+    def test_sin_valor_el_total_tampoco_toma_lo_guardado(self, client, glosa, db_session):
+        """El panel viejo manda solo el modo: el servidor usaba lo guardado."""
+        _con_estado(db_session, glosa, valor_aceptado=200_000, estado="PARCIALMENTE_ACEPTADA")
+        r = _reanalizar(client, glosa, modo_respuesta="aceptar_total")
+        assert r.status_code == 200, r.text
+        db_session.refresh(glosa)
+        assert glosa.valor_aceptado == OBJETADO
+
+
+class TestNoSeAceptaMasDeLoObjetado:
+    def test_un_cero_de_mas(self, client, glosa, db_session):
+        r = _reanalizar(client, glosa, modo_respuesta="defender", valor_aceptado="8.040.000")
+        assert r.status_code == 422, r.text
+        assert "804.000" in r.json()["detail"]
+        db_session.refresh(glosa)
+        assert glosa.valor_aceptado == 0
+
+
+class TestSinObjetadoNoSeAdivinaLaPlata:
+    """Una glosa sin valor objetado (ni en la fila ni en el texto) no se acepta:
+    no se sabe si es total o parcial (el caso del 20-08)."""
+
+    @pytest.fixture
+    def sin_cifra(self, db_session, glosa):
+        _con_estado(
+            db_session,
+            glosa,
+            valor_objetado=0,
+            texto_glosa_original="AU0601 - SERVICIO SIN AUTORIZACION PREVIA DE LA ENTIDAD",
+        )
+        return glosa
+
+    @pytest.mark.parametrize(
+        "cuerpo",
+        [
+            {"modo_respuesta": "aceptar_total"},
+            {"modo_respuesta": "aceptar_parcial", "valor_aceptado_parcial": 80_000},
+            {"modo_respuesta": "defender", "valor_aceptado": "80000"},
+        ],
+    )
+    def test_se_niega_con_un_mensaje(self, client, sin_cifra, db_session, cuerpo):
+        r = _reanalizar(client, sin_cifra, **cuerpo)
+        assert r.status_code == 422, r.text
+        assert "objetado" in r.json()["detail"].lower()
+        db_session.refresh(sin_cifra)
+        assert sin_cifra.valor_aceptado == 0
+
+    def test_defender_sin_plata_sigue(self, client, sin_cifra):
+        assert client.post(f"/glosas/{sin_cifra.id}/reanalizar", json={}).status_code == 200
+
+
+class TestVariasCausalesEnElTexto:
+    """Una glosa pegada con varias causales (COOSALUD) no tiene filas de
+    conceptos, pero tampoco se acepta en bloque: el papel de aceptación solo
+    nombra el código principal."""
+
+    def test_aceptar_todo_se_niega(self, client, glosa, db_session):
+        _con_estado(
+            db_session,
+            glosa,
+            valor_objetado=480_000,
+            texto_glosa_original=(
+                "TA0801 TARIFA Valor objetado: $ 96.000 - SO0801 SOPORTE Valor objetado: $ 384.000"
+            ),
+        )
+        r = _reanalizar(client, glosa, modo_respuesta="aceptar_total")
+        assert r.status_code == 422, r.text
+        assert "TA0801" in r.json()["detail"] and "SO0801" in r.json()["detail"]
+
+
+class TestPensarAFondoAlReanalizar:
+    """MP-06: «Pensar a fondo» vale para UN análisis, también si es re-análisis."""
+
+    def test_llega_al_motor(self, client, glosa, motor, monkeypatch):
+        from app.services import preferencia_ia as pref
+        import app.api.routers.glosas as glosas_mod
+
+        visto = {}
+        original = glosas_mod.GlosaService
+
+        class _ConPreferencia(original):
+            async def analizar(self, *a, **k):
+                visto["profundo"] = pref.pensar_a_fondo()
+                return await super().analizar(*a, **k)
+
+        monkeypatch.setattr(glosas_mod, "GlosaService", _ConPreferencia)
+        r = _reanalizar(client, glosa, modo_ia="profundo")
+        assert r.status_code == 200, r.text
+        assert visto["profundo"] is True
+
+
+class TestElPapelDeLaAceptacion:
+    """«ESE HUS ACEPTA LA GLOSA APLICADA BAJO POR $ 804.000»: la red que saca la
+    causal presentada como código del servicio se comía «EL CÓDIGO AU0601».
+    Se arregla el dato (la plantilla), como en `parrafo_aceptacion_parcial`."""
+
+    def test_la_total_nombra_la_glosa(self):
+        from app.services.glosa_service import (
+            _quitar_causal_propia_del_cuerpo,
+            generar_texto_aceptacion_total,
+        )
+
+        texto = generar_texto_aceptacion_total("AU0601", "$ 804.000")
+        assert "ESE HUS ACEPTA LA GLOSA AU0601 POR $ 804.000" in texto
+        assert _quitar_causal_propia_del_cuerpo(texto, "AU0601") == texto
+        assert "BAJO" not in texto
+
+    def test_la_parcial_nombra_la_glosa(self):
+        from app.services.glosa_service import (
+            _quitar_causal_propia_del_cuerpo,
+            generar_texto_aceptacion_parcial,
+        )
+
+        texto = generar_texto_aceptacion_parcial("AU0601", 804_000, 200_000)
+        assert "ESE HUS ACEPTA PARCIALMENTE LA GLOSA AU0601." in texto
+        assert _quitar_causal_propia_del_cuerpo(texto, "AU0601") == texto
+
+
+def _plata(resultado, modo, valor_aceptado="0", parcial=0, tabla=""):
+    from app.api.routers.analizar import _plata_del_escrito
+
+    data = SimpleNamespace(modo_respuesta=modo, valor_aceptado_parcial=parcial)
+    return _plata_del_escrito(
+        resultado,
+        data,
+        eps="COOSALUD",
+        valor_aceptado=valor_aceptado,
+        tabla_excel=tabla,
+        contexto_pdf="",
+        req_id="prueba",
+        con_banner_tarifa=False,
+    )
+
+
+def _resultado(objetado="$ 804.000", dictamen="<div>papel del motor</div>", **extra):
+    return SimpleNamespace(
+        valor_objetado=objetado,
+        dictamen=dictamen,
+        codigo_glosa="AU0601",
+        tipo="RESPUESTA RE9901",
+        bloqueado_para_radicar=False,
+        motivos_bloqueo=[],
+        faltan_datos=None,
+        correcciones=[],
+        **extra,
+    )
+
+
+class TestLaPlataDeAnalizar:
+    def test_aceptar_100_con_un_valor_escondido_en_el_campo(self):
+        plata = _plata(_resultado(), "aceptar_total", valor_aceptado="100000")
+        assert plata["val_ac"] == OBJETADO
+        assert plata["estado"] == "ACEPTADA"
+
+    def test_aceptar_parcial_con_un_valor_escondido_en_el_campo(self):
+        plata = _plata(_resultado(), "aceptar_parcial", valor_aceptado="100000", parcial=300_000)
+        assert plata["val_ac"] == 300_000
+        assert plata["estado"] == "PARCIALMENTE_ACEPTADA"
+
+    @pytest.mark.parametrize("modo, parcial", [("aceptar_parcial", 80_000), ("aceptar_total", 0)])
+    def test_aceptar_sin_objetado_no_se_guarda(self, modo, parcial):
+        """«Aceptar parcial» se volvía una aceptación TOTAL por lo aceptado, y
+        «Aceptar 100 %» quedaba con $0 y RE9702. No se guarda nada."""
+        from fastapi import HTTPException
+
+        with pytest.raises(HTTPException) as e:
+            _plata(_resultado(objetado="$ 0.00"), modo, parcial=parcial, tabla="AU0601 SIN AUT")
+        assert e.value.status_code == 422
+        assert "objetado" in e.value.detail.lower()
+
+    def test_lo_aceptado_no_pasa_lo_objetado_sin_aviso(self):
+        r = _resultado(objetado="$ 4.500")
+        plata = _plata(r, "defender", valor_aceptado="85000")
+        assert r.bloqueado_para_radicar
+        assert any("pasa lo objetado" in m for m in r.motivos_bloqueo)
+        assert plata["val_ac"] == 85_000, "no se recorta a ciegas: el gestor lo corrige"
+
+    def test_aceptar_100_con_varias_causales_queda_no_listo(self):
+        r = _resultado(objetado="$ 96.000", valor_objetado_glosa="$ 384.000")
+        _plata(
+            r,
+            "aceptar_total",
+            tabla="TA0801 TARIFA Valor objetado: $ 96.000 - SO0801 SOPORTE Valor objetado: $ 384.000",
+        )
+        assert r.bloqueado_para_radicar
+        assert any("SO0801" in m for m in r.motivos_bloqueo)

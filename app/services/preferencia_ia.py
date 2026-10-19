@@ -12,8 +12,11 @@ proveedor y el modelo solo los ve el administrador):
   respaldo.
 
 «Pensar a fondo» le pide a gpt-oss que razone más (`reasoning_effort: high`)
-en la llamada principal y en su reintento. Nunca manda el caso a Claude, que
-se paga (G-24 y MP-05).
+en la llamada principal y en su reintento. No escala el caso a Claude: si Groq
+falla, el respaldo es el mismo de «Automático» (con clave de Anthropic, Claude
+entra de respaldo en los dos; quitarlo en «a fondo» es una decisión de plata
+que no se tomó). En un caso complejo, que escribe Claude primero, no cambia
+nada ni la clave de la caché.
 
 Va en `ContextVar` y no en el servicio: los lotes usan un solo `GlosaService`
 para varias glosas, y guardarlo en `self` las mezclaba (ya pasó con los
@@ -50,7 +53,12 @@ def fijar(
     if m not in MODOS:
         m = AUTOMATICO
     mod = (modelo or "").strip()
-    if not es_admin or mod not in set(cadena or ()):
+    cadena = list(cadena or ())
+    if not es_admin or mod not in cadena:
+        mod = ""
+    # Escoger el que ya va primero es lo de siempre: no cambia el orden y no
+    # debe cambiar la clave de la caché (revisión del 19-10).
+    if cadena and mod == cadena[0]:
         mod = ""
     _modo_ia.set(m)
     _modelo_groq.set(mod)

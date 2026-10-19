@@ -158,4 +158,54 @@ class TestLaRuta:
 
         fuente = Path("app/services/glosa_service.py").read_text(encoding="utf-8")
         trozo = fuente.split("clave_cache = hashlib.sha256(", 1)[1][:400]
-        assert "_pref_clave.para_la_clave()" in trozo
+        assert "_sufijo_pref" in trozo
+        assert "_pref_clave.para_la_clave() if _primero_es_groq" in fuente
+
+
+class TestLoQueEncontroLaRevision:
+    """Revisión en contra del 19-10-2026."""
+
+    def test_escoger_el_principal_es_lo_de_siempre(self):
+        """Escoger el primero de la cadena no cambia el orden: no puede cambiar
+        la clave de la caché (se volvía a gastar cupo en lo ya guardado)."""
+
+        def _():
+            modo, modelo = pref.fijar(None, CADENA[0], es_admin=True, cadena=CADENA)
+            assert modelo == ""
+            assert pref.para_la_clave() == ""
+
+        _en_contexto_nuevo(_)
+
+    @pytest.mark.asyncio
+    async def test_en_un_caso_complejo_a_fondo_no_paga_otra_llamada(self, svc_groq_f9):  # noqa: F811
+        """En un caso complejo escribe Claude primero, y «Pensar a fondo» no le
+        cambia nada: la respuesta guardada sirve, no se paga otra llamada."""
+        svc = svc_groq_f9({GPT_OSS: DICTAMEN_OK}, groq_model=GPT_OSS)
+        svc.anthropic_key = "sk-prueba"
+        llamadas = []
+
+        async def _claude(system, user, modelo_override=None, temperature_override=None):
+            llamadas.append(modelo_override)
+            return DICTAMEN_OK, "anthropic/claude"
+
+        svc._llamar_anthropic = _claude
+        system = "sys caso complejo revisión 19-10"
+        try:
+            await svc._llamar_ia(system, "user", modelo_override="claude-x")
+            pref.fijar("profundo", None, es_admin=False, cadena=CADENA)
+            await svc._llamar_ia(system, "user", modelo_override="claude-x")
+        finally:
+            pref.fijar(None, None, es_admin=False, cadena=CADENA)
+        assert llamadas == ["claude-x"], "la segunda tenía que salir de la caché"
+
+    def test_el_texto_del_administrador_dice_que_claude_es_respaldo(self):
+        """El cambio de MP-05 dejó de decirlo, y el código no cambió: con clave,
+        Claude escribe cualquier glosa en la que Groq no conteste."""
+        from types import SimpleNamespace
+
+        from app.services.estado_ia_modelos import _de_pago
+
+        cfg = SimpleNamespace(primary_ai="groq", anthropic_api_key="sk-x", gemini_api_key="")
+        claude = _de_pago(cfg)[0].estado
+        assert "entra de respaldo si Groq no responde" in claude
+        assert "cuesta" in claude

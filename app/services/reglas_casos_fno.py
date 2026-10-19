@@ -454,8 +454,10 @@ _RE_ETAPA_CONCILIACION = re.compile(
     r"\bEN\s+(?:ETAPA\s+DE\s+)?CONCILIACI[ÓO]N\b",
     re.IGNORECASE,
 )
+# 19-10-2026 (revisión en contra): «RATIFIC», no «RATIFICA»: «LA EPS RATIFICÓ
+# LA GLOSA» salía INICIAL y la pantalla, con su regla corta, la marcaba.
 _RE_ETAPA_RATIFICACION = re.compile(
-    r"\bRATIFICA\w*\b|(?:\bSE\s+)?MANTIENE\s+(?:LA\s+)?GLOSA\b|\bSEGUNDA\s+INSTANCIA\b|"
+    r"\bRATIFIC\w*\b|(?:\bSE\s+)?MANTIENE\s+(?:LA\s+)?GLOSA\b|\bSEGUNDA\s+INSTANCIA\b|"
     r"\bSEGUNDA\s+RESPUESTA\s+A\s+(?:LA\s+)?GLOSA\b|\bINSISTE\s+EN\s+LA\s+GLOSA\b|"
     r"\bREITERA\s+LA\s+GLOSA\b|\bNO\s+ACEPTA\s+(?:LA\s+)?RESPUESTA\b|"
     r"\bRESPUESTA\s+A\s+(?:LA\s+)?RATIFICACI[ÓO]N\b",
