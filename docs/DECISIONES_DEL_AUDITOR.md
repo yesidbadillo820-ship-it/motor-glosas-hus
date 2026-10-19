@@ -2171,10 +2171,47 @@ aquí y pasa a su frente.
 
   Con `--errores` el bot no vuelve a usar los códigos que DGH no deja, y esa
   plata se completa en otros suministros con cupo (OT-06). Falta que Yesid lo
-  confirme, y se comprueba con el tercer cargue: si DGH contesta «El VALOR
-  OBJECION no puede ser mayor…» en el 14330, el 13881 o el 5160, la cuenta no
-  tiene la cirugía entera en ese código. *(19-10-2026 · `errorres_axa.xlsx` y
-  `errores_axaa.xlsx` · decide Yesid)*
+  confirme. El tercer cargue (19-10, `errores_axa_1.xlsx`, errores al grabar)
+  ya no rechazó ningún código, y ninguno de sus 54 topes es de un
+  procedimiento: el 5160 recibió un renglón de $1.513.500, más que el honorario
+  del cirujano ($980.500), así que la cuenta sí tiene la cirugía entera en el
+  código del procedimiento. *(19-10-2026 · `errorres_axa.xlsx`,
+  `errores_axaa.xlsx` y `errores_axa_1.xlsx` · decide Yesid)*
+- **P-82 · AXA: el valor de cada servicio para AXA (VR ENT).** El tercer cargue
+  devolvió 54 «El VALOR OBJECION no puede ser mayor al valor del servicio (X)»,
+  todos en medicamentos y materiales. DGH mide cada renglón contra lo que AXA
+  paga por ESE servicio, línea por línea, y no contra lo facturado. El export de
+  servicios facturados sólo trae lo facturado: suma $42.741.986 y la factura
+  vale $36.749.788 para AXA. 24 de los topes son $0, de servicios que no se le
+  cobran a AXA. El archivo de errores al grabar dice el tope, pero no el
+  renglón. Yesid mandó la factura de la entidad en DGH exportada a Excel
+  (`HUS0000554411.xlsx`, con CANT, VR UNIT, VR PAC y VR ENT). Con ella se vio
+  que:
+  - los 24 de $0 son medicamentos y materiales que no están en la factura de
+    AXA;
+  - DGH junta los renglones del mismo servicio con el mismo código de glosa y
+    compara la suma con un tope: la PIPERACILINA vale $231.000 para AXA y el
+    tope que dijo fue $77.000, el valor de una línea;
+  - con eso, los 54 mensajes se reparten entre los servicios de una sola
+    manera.
+
+  *Lo propuso Claude, sin comprobar:* que el tope es UNA línea de la cuenta.
+  Los mensajes también encajan con otra regla: que DGH mida contra todo el VR
+  ENT del código y el mensaje sólo muestre una línea. Con esa otra regla, los
+  $690.312 sí cabrían.
+
+  *Mientras tanto (lo propuso Claude):* el bot lee la factura
+  (`--factura-dgh`) y los errores al grabar con el archivo que se subió
+  (`--errores-al-grabar`). Ningún servicio recibe más que el tope que dijo
+  DGH. Uno de varias unidades sin tope dicho recibe a lo más la línea más
+  chica que alcanza lo que DGH ya le aceptó (el TORNILLO pasó con $2.626.400:
+  va hasta 3 unidades, $2.830.800). El cuarto archivo carga
+  $22.905.576: NO CUADRA por $690.312, porque con los topes seguros no queda
+  cupo en los suministros de AXA. Para cuadrar sin arriesgar falta el Id RIPS
+  de cada línea (P-34), que sale del export de la pantalla de glosas de DGH.
+  Decide Yesid: subirlo así, o poner los $690.312 en el TORNILLO (que DGH
+  rechaza si lo tiene en dos líneas). *(19-10-2026 · `errores_axa_1.xlsx` y
+  `HUS0000554411.xlsx` · decide Yesid)*
 
 - **P-14 · Largo máximo de CRDOBSERV.** No se sabe cuánto texto acepta DGH en
   esa columna. FAMILIAR dejó 887 caracteres, y el LOTE 02 de COOSALUD del 09-10
