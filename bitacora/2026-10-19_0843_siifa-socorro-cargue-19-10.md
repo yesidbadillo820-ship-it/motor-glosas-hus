@@ -65,7 +65,8 @@ el archivo real: separa justo esas 222.
 - **Las 8 devoluciones de Socorro** siguen sin respuesta de la clínica.
 - **DHMB1034921** (EPS SURA, $423.000): la glosa se formuló el 13-03 y la EPS
   la subió a SIIFA el 07-10. Le toca al auditor decidir si se alega que la
-  EPS la registró tarde. Va con la respuesta de la clínica.
+  EPS la registró tarde (RE9502) o si va como las demás (RE9901). Está en la
+  hoja DECIDE_EL_AUDITOR, sin código.
 
 #### LO QUE SIGUE
 - Después del cargue, bajar lo pendiente (`--sin-respuesta`) y confirmar que
