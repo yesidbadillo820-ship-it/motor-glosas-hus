@@ -516,13 +516,20 @@ def main(argv: list[str] | None = None) -> int:
     for r_err in args.rechazados or []:
         try:
             a_mano_este: set[str] = set()
+            otros: list[str] = []
             rechazados |= {
                 (clave_factura(f), _codigo_limpio(c))
                 for f, c in leer_rechazados_dgh(
-                    [Path(r_err.strip().strip('"'))], a_mano=a_mano_este
+                    [Path(r_err.strip().strip('"'))], otros, a_mano_este
                 )
             }
             a_mano |= {clave_factura(f) for f in a_mano_este}
+            if otros:
+                # No cambian el veredicto, pero no se callan (revisión del 19-10).
+                print(
+                    f"AVISO: {Path(r_err).name} trae {len(otros)} error(es) de DGH de otro tipo "
+                    f"que este verificador no revisa. Ejemplo: {otros[0][:200]}"
+                )
         except (OSError, ValueError) as exc:
             print(f"ERROR: no pude leer el archivo de errores de DGH {r_err}: {exc}")
             return 1

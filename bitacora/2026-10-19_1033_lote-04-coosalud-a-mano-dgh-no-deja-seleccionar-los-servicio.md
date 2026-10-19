@@ -115,21 +115,41 @@ está en la entrega. Si sirve, se vuelve bot.
 - **La HUS0000350361:** ver en DGH qué pasó con ella.
 - **El LOTE 05:** el ZIP de VCO de la HUS357770, la HUS364022 y la HUS364044.
   La HUS356346 ya no va: está en saldo cero.
-- **De la revisión en contra, para otro día** (ya pasaban antes de este
-  cambio):
-  - el verificador da VERDE sin avisar cuando el Excel de errores trae otros
-    mensajes de DGH;
-  - el paso 6 del README («CORREGIR ERRORES DGH.bat») no sirve con el formato
-    de errores que DGH devuelve hoy;
-  - un REVISAR viejo no se borra cuando una corrida nueva no tiene nada que
-    revisar.
+- **De la revisión en contra, para otro día** (ya pasaba antes de este
+  cambio): el paso 6 del README («CORREGIR ERRORES DGH.bat») no sirve con el
+  formato de errores que DGH devuelve hoy.
 
 #### LO QUE SIGUE
 
 - Cuando llegue el SEGUIMIENTO, mirar con qué código quedó en DGH cada servicio
   digitado a mano y anotarlo. Eso dice si había un camino por archivo.
 
+**Lo que quedó en pie de la revisión en contra** (59 revisores; terminó
+después de fusionados el #973 y el #974). Se arregló en un cambio aparte:
+- **Un REVISAR viejo.** Si una corrida no deja nada que revisar, ahora se
+  borra el REVISAR de la corrida anterior. Antes, su hoja `A_MANO_EN_DGH`
+  podía mandar digitar facturas que ya iban en el OBJECIONES nuevo, y así se
+  objetaban dos veces.
+- **El verificador ya no calla** los otros errores de DGH del Excel de
+  `--rechazados`: los avisa, sin cambiar el veredicto.
+- **El aviso al leer los errores** dice «las que vengan en este cargue», para
+  no prometer una hoja cuando la factura ya se omitió.
+- **Pruebas nuevas:**
+  - dos archivos de errores a la vez, como el caso real;
+  - la omitida que además va a mano;
+  - la observación de la guía;
+  - el lote sin cargue con facturas en NO_INCLUIDOS.
+
+La batería completa dio VERDE (20.522 pruebas).
+
 #### CHANGELOG
+
+- Arreglos de la revisión en contra, en el PR aparte:
+  - `tools/consolidar_coosalud.py`: borra el REVISAR viejo cuando no hay nada
+    que revisar, y cambia el texto del aviso;
+  - `tools/verificar_objeciones_dgh.py`: el aviso de los otros errores;
+  - 7 pruebas más en `test_coosalud_no_seleccionables.py`, para un total de
+    24. Las 2 del REVISAR viejo y del aviso fallan con el código anterior.
 
 - `tools/consolidar_coosalud.py`:
   - `RE_NO_SELECCIONABLE` y `_texto_mensaje`, que reconocen el mensaje con
