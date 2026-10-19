@@ -850,6 +850,13 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - «Glosa_Total / Objetada»: ya se cargó antes; sale del archivo.
   - «Debe suministrar un tipo de objeción»: la columna CROTIPOBJ quedó vacía.
   - «no se encontraron servicios seleccionables»: se hace a mano en DGH.
+    Ningún código lo arregla: las mismas 9 facturas viejas de COOSALUD
+    (HUS347999 a HUS356219) cayeron así el 22-09 y otra vez en el cargue con
+    fecha 09-10 (`ERRORES_3.xlsx`, que Yesid mandó el 19-10). Desde el 19-10
+    el consolidado lo aplica solo *(lo propuso Claude)*: con `--rechazados`
+    saca esas facturas del OBJECIONES y las deja en la hoja `A_MANO_EN_DGH`
+    del REVISAR, con lo que se digita. El verificador da ROJO si una de
+    ellas vuelve al archivo.
 
   Se le piden, en un solo mensaje, el archivo de errores (VALIDACIONIMPORTACION)
   y el archivo que subió. Se ajusta el bot, no se corrige a mano, y los archivos

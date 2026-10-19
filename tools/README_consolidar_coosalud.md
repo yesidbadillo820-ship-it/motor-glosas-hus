@@ -150,6 +150,12 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
      - `CODIGO_CON_ESPACIOS`: códigos que en la base DGH traen un espacio
        común al final. El OBJECIONES los escribe limpios (a DGH no le molesta
        el espacio de los bordes).
+     - `A_MANO_EN_DGH` (va de primera): las facturas a las que DGH ya
+       contestó «no se encontraron servicios seleccionables» (en el Excel de
+       errores de `--rechazados`). Ningún código lo arregla, así que **no van
+       en el OBJECIONES**: se digitan a mano en la pantalla de DGH (DGH-14),
+       con el servicio, el código de glosa, el valor y la observación que trae
+       esta hoja. Si todo el lote va a mano, no sale OBJECIONES para subir.
      - `NO_ACEPTADOS_DGH`: renglones de la base que **no se usan**: los que
        DGH ya contestó que la cuenta no tiene (`--rechazados`) y los que en la
        base traen **espacio duro** (carácter 160). El 09-10-2026 el `37915AV`
@@ -175,7 +181,8 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
      el formato del modelo, CDCONSEC 1..N con uno por factura, reglas 1 a 4,
      y que nada pase del valor del servicio ni del saldo en DGH. Un código
      que DGH no acepta (espacio duro, o en el Excel de errores con
-     `--rechazados`) es ERROR. La pantalla dice **VERDE** o **ROJO** por lote;
+     `--rechazados`) es ERROR, y también una factura que DGH ya contestó «no
+     se encontraron servicios seleccionables». La pantalla dice **VERDE** o **ROJO** por lote;
      con ROJO no se sube. A mano:
 
      ```
@@ -211,6 +218,9 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
    py consolidar_coosalud.py --carpeta ... --fecha DD/MM/AAAA --servicios BASE_DGH.xlsx --rechazados "ERRORES.xlsx"
    Esos códigos no se vuelven a escribir en su factura; sus glosas pasan a
    otro renglón de la misma factura (hojas COMPLETADOS y NO_ACEPTADOS_DGH).
+   Si DGH contesta «no se encontraron servicios seleccionables», es el mismo
+   comando: esas facturas salen del OBJECIONES y van a la hoja A_MANO_EN_DGH,
+   para digitarlas a mano (DGH-14). No se vuelven a subir por archivo.
 6. Para los demás errores de DGH: CORREGIR ERRORES DGH.bat
    - Quita las facturas que "ya se encuentran Objetadas" (normal si ya se
      subieron en un cargue anterior; no hay nada que hacer con ellas).
