@@ -2120,7 +2120,10 @@ aquí y pasa a su frente.
   asociado el servicio», los 8 honorarios por grupo quirúrgico (39118, 39105,
   39106, 39119, 39304, 39215, 39124, 39111; en el manual, «Grupo 07»,
   «Grupo 13»…). En la cuenta, cada cirugía es UN servicio, el del código del
-  procedimiento, y esas tarifas son partes de él.
+  procedimiento, y esas tarifas son partes de él. En el ADRES, también SOAT,
+  pasaba lo mismo: DGH nunca aceptó un código por grupo y la cirugía se objeta
+  con el código del procedimiento (`BITACORA.md:7184-7188`;
+  `tools/respuesta_tramites_dgh_adres.py:551-553`).
 
   *Mientras tanto (lo propuso Claude, y así salieron los archivos corregidos
   del 19-10):*
