@@ -140,6 +140,14 @@ tope de 2.000 caracteres. Contra el SIMED real todavía no se han corrido.
   crearon esa misma mañana, entre las 7:43 y las 10:13. Se le pasó a Yesid
   un comando para ver a qué factura y por qué valor es cada una: el buscador
   solo reconoce una nota cuando ya tiene su RIPS.
+- **Resultado:** las 10 notas más nuevas (NCDGH336634 a NCDGH336643, del
+  17-10 al 19-10) son de otras facturas, y todas tienen CUV. **Las notas del
+  lote no se han hecho.** Se le dejó a Yesid el mensaje para pedírselas a
+  Facturación.
+- **Ojo con el valor de dos notas.** La 561225 y la 561333 tienen cada una
+  una objeción sin respuesta en el DGH. Si Yesid acepta algo en ellas, el
+  valor de esa nota cambia. Por eso esas dos notas se piden cuando él
+  decida esas objeciones.
 
 #### PENDIENTE
 
