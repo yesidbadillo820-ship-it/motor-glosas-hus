@@ -193,7 +193,7 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
      ```
 
      Si un lote quedó sin OBJECIONES porque todo va a mano, no hay archivo
-     que verificar: el verificador contesta «no encontré los archivos».
+     que verificar: el verificador lo dice y remite a la hoja A_MANO_EN_DGH.
 
 ## 3) Defensas incluidas (validadas con revisión adversarial)
 
