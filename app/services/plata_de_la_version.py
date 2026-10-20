@@ -72,7 +72,9 @@ _LO_ACEPTADO_EN_LA_PARCIAL = (
 # falta porque, cuando lo aceptado no está escrito en el texto de la glosa, la
 # limpieza de cifras del escrito cambia «LA SUMA DE $100.000» por «LA SUMA DE EL
 # VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE» (comprobado el 20-10-2026 con la
-# AU0601 de la HUS0000538275).
+# AU0601 de la HUS0000538275). Desde la séptima revisión (20-10) esa limpieza
+# ya respeta la cifra que puso el motor, pero las versiones guardadas antes
+# siguen sin ella: por ellas se queda la resta.
 _TOTAL_OBJETADO_DE_LA_PARCIAL = re.compile(r"DEL VALOR TOTAL OBJETADO \(" + _CIFRA + r"\)")
 _DIFERENCIA_NO_ACEPTADA = re.compile(r"LA DIFERENCIA DE " + _CIFRA + r" NO ES ACEPTADA")
 # Las frases con que el MOTOR escribe lo aceptado de una aceptación total:

@@ -1637,18 +1637,23 @@ _PATRONES_PLACEHOLDERS_TEMPLATE: tuple[tuple[re.Pattern[str], str], ...] = (
 # como EJEMPLOS de lo prohibido — la IA los copiaba. Las reglas se reescribieron
 # para no enseñarlos (mismo commit). Esta red es la malla de seguridad por si
 # alguna variante todavía se cuela.
+# "$1.000.000" o "$1000000" o "$100.000" cuando el monto luce a placeholder
+# genérico (cifras muy redondas tipo "$X00.000" o "$X000000"). Solo
+# neutralizamos los muy estandarizados que repite el modelo (no $1.234.567).
+#
+# 20-10-2026 (séptima revisión en contra): estas dos se saltan la cifra que no
+# inventó la IA. Se aplicaban sin mirar nada y se llevaban también la que puso
+# el motor: «SE RECONOCE COMO PROCEDENTE LA SUMA DE EL VALOR OBJETADO
+# CONSIGNADO EN EL EXPEDIENTE» en una parcial de $100.000, o una glosa de
+# $100.000 aceptada al 100 % sin la cifra en el cuadro ni en el párrafo. Ver
+# `_neutralizar_alucinaciones_prompt` (cifras_legitimas).
+_RE_UN_MILLON_DEL_PROMPT = re.compile(r"\$\s*1[\.\,]?000[\.\,]?000\b")
+_RE_CIEN_MIL_DEL_PROMPT = re.compile(r"\$\s*100[\.\,]000\b(?!\d)")
+_PATRONES_DE_PLATA_DEL_PROMPT = (_RE_UN_MILLON_DEL_PROMPT, _RE_CIEN_MIL_DEL_PROMPT)
+
 _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
-    # "$1.000.000" o "$1000000" o "$100.000" cuando el monto luce a placeholder
-    # genérico (cifras muy redondas tipo "$X00.000" o "$X000000"). Solo
-    # neutralizamos los muy estandarizados que repite el modelo (no $1.234.567).
-    (
-        re.compile(r"\$\s*1[\.\,]?000[\.\,]?000\b"),
-        "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE",
-    ),
-    (
-        re.compile(r"\$\s*100[\.\,]000\b(?!\d)"),
-        "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE",
-    ),
+    (_RE_UN_MILLON_DEL_PROMPT, "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE"),
+    (_RE_CIEN_MIL_DEL_PROMPT, "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE"),
     # "CUPS 1234" / "CUPS 12345" — números cortos de relleno. Los CUPS reales
     # tienen 5-7 dígitos con sufijo letra o son alfanuméricos (FMQ0113,
     # 19997313-6, 372301H). "1234" puro es siempre falso.
@@ -5189,7 +5194,18 @@ _RE_ARTICULO_DUPLICADO = re.compile(
 _REEMPLAZOS_CON_LA_CAJA_DEL_PARRAFO = frozenset({"glosa aplicada", "código de la glosa aplicada"})
 
 
-def _neutralizar_alucinaciones_prompt(texto: str) -> str:
+# Una cifra entera como se escribe («100.000», «1.000.000,00», «804000») y sus
+# centavos al final, que no cuentan para saber de qué cifra se habla.
+_RE_CIFRA_ESCRITA = re.compile(r"\d[\d\.,]*\d|\d")
+_RE_CENTAVOS_AL_FINAL = re.compile(r"[\.,]\d{1,2}$")
+
+
+def _digitos_de_la_cifra(cifra: str) -> str:
+    """«100.000,00» → «100000»; «$ 1.000.000» → «1000000»."""
+    return _normalizar_digitos(_RE_CENTAVOS_AL_FINAL.sub("", cifra.strip()))
+
+
+def _neutralizar_alucinaciones_prompt(texto: str, cifras_legitimas: tuple[str, ...] = ()) -> str:
     """Limpia placeholders que la IA copia de los ejemplos del prompt.
 
     Patrones detectados en dictamenes reales del 18-jun (Llama 4 Scout):
@@ -5199,13 +5215,43 @@ def _neutralizar_alucinaciones_prompt(texto: str) -> str:
 
     Las reglas del system prompt fueron reescritas para no mostrarlos como
     ejemplos; esta red es la última malla de seguridad.
+
+    `cifras_legitimas` (20-10-2026, séptima revisión en contra): los textos
+    donde están las cifras que no inventó la IA —el de la glosa, lo objetado,
+    lo facturado, lo pactado, la cuenta de la tarifa del motor, las cláusulas
+    del contrato que se le dieron, lo aceptado y la diferencia—. Las dos reglas de
+    plata ($100.000 y $1.000.000) se saltan la cifra entera que está ahí: es la
+    de la glosa o la que escribió el motor, no la del ejemplo del prompt. Solo
+    cuenta la cifra completa, sin los centavos: un $100.000 no se salva porque
+    la glosa diga $1.000.000 o $100.000.000. Sin la lista, todo sigue igual.
     """
     if not texto:
         return texto
     resultado = texto
     n_total = 0
+    _de_la_glosa_o_del_motor = {
+        _digitos_de_la_cifra(c)
+        for fuente in cifras_legitimas
+        for c in _RE_CIFRA_ESCRITA.findall(str(fuente or ""))
+    }
     for pat, reemplazo in _PATRONES_ALUCINADOS_PROMPT:
-        if reemplazo in _REEMPLAZOS_CON_LA_CAJA_DEL_PARRAFO:
+        if _de_la_glosa_o_del_motor and pat in _PATRONES_DE_PLATA_DEL_PROMPT:
+            cambiadas: list[str] = []
+
+            def _si_la_invento_la_ia(
+                m: "re.Match[str]", _r: str = reemplazo, _cambiadas: list[str] = cambiadas
+            ) -> str:
+                # La cifra entera desde el «$», no solo el pedazo que casa con
+                # la regla: «$100.000,00» es la de $100.000.
+                entera = _RE_CIFRA_ESCRITA.search(m.string, m.start())
+                if entera and _digitos_de_la_cifra(entera.group(0)) in _de_la_glosa_o_del_motor:
+                    return m.group(0)
+                _cambiadas.append(m.group(0))
+                return _r
+
+            nuevo = pat.sub(_si_la_invento_la_ia, resultado)
+            n = len(cambiadas)
+        elif reemplazo in _REEMPLAZOS_CON_LA_CAJA_DEL_PARRAFO:
             # 06-10-2026 (HUS0000468334): «ESE HUS NO ACEPTA LA glosa aplicada».
             # La regla de la ronda 10: lo que el motor inserta respeta las
             # mayúsculas del párrafo donde cae.
@@ -20341,7 +20387,34 @@ class GlosaService:
             #  para no enseñar los ejemplos. Esta red es la malla final.
             # ═══════════════════════════════════════════════════════════
             try:
-                _dictamen_sin_alucs = _neutralizar_alucinaciones_prompt(dictamen)
+                # 20-10-2026 (séptima revisión en contra): con las cifras que no
+                # inventó la IA, las de plata que recibe la red de la Ronda 13 de
+                # abajo (sin los números de factura, radicado y contrato). Sin
+                # ellas, «LA SUMA DE $100.000» de una parcial salía «LA SUMA DE
+                # EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE». Lo facturado,
+                # lo pactado, la cuenta de la tarifa y las cláusulas solo existen
+                # cuando escribe la IA: en un texto fijo no están, y sin el
+                # `locals().get` la red entera dejaría de correr.
+                _dictamen_sin_alucs = _neutralizar_alucinaciones_prompt(
+                    dictamen,
+                    cifras_legitimas=(
+                        str(getattr(data, "tabla_excel", "") or ""),
+                        str(valor_raw or ""),
+                        str(locals().get("_val_fact_str") or ""),
+                        str(locals().get("_val_pact_str") or ""),
+                        str(locals().get("_parr_tar") or ""),
+                        *(
+                            str(c.get("texto_literal") or c.get("texto") or "")
+                            for c in (locals().get("_clausulas_contrato") or [])
+                            if isinstance(c, dict)
+                        ),
+                        *(
+                            (str(int(_parcial["aceptado"])), str(int(_parcial["diferencia"])))
+                            if _parcial
+                            else ()
+                        ),
+                    ),
+                )
                 if _dictamen_sin_alucs != dictamen:
                     dictamen = _dictamen_sin_alucs
             except Exception as _e_alc:
