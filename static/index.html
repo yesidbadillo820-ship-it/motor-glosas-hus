@@ -11269,11 +11269,15 @@ async function verDiffVersiones(glosaId, v1Id, v2Id){
 }
 
 async function restaurarVersion(glosaId, versionId){
-  if(!confirm('¿Restaurar esta versión como la actual? (se guardará snapshot del dictamen actual antes)')) return;
+  // 20-10-2026 (sexta revisión): restaurar solo cambia el texto del escrito. Si
+  // esa versión dice otra plata que la glosa hoy, el servidor no la restaura
+  // (409) y dice por qué; ese aviso se muestra entero y dura más, porque es largo.
+  if(!confirm('¿Restaurar esta versión como la actual?\n\nSolo cambia el texto del escrito: el estado, el valor aceptado y el código de respuesta siguen como están. Si esa versión dice otra plata, no se restaura. (Antes se guarda una copia del escrito actual.)')) return;
   try{
     var r = await fetch('/glosas/'+glosaId+'/versiones/'+versionId+'/restaurar', {method:'POST', headers: authH()});
-    var d = await r.json();
+    var d = await r.json().catch(function(){ return {}; });
     if(r.ok){ toast('Restaurada','Versión '+versionId+' restaurada','success'); if(typeof loadHist === 'function') loadHist(histPage||1); if(typeof cerrarModal === 'function') cerrarModal(); }
+    else if(r.status === 409){ toast('No se restauró', d.detail||'Esa versión dice otra plata que la glosa hoy. Para cambiar la plata use «Re-analizar».','warning',{duracion: 30000}); }
     else { toast('Error', d.detail||'No se pudo restaurar','error'); }
   }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
 }
