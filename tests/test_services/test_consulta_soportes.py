@@ -2591,3 +2591,98 @@ class TestElCampoDeArribaNoTumbaLaCita:
         )
         assert r["estado"] == cs.ESTADO_ENCONTRADO and r["para_revisar"] == []
 
+
+def _con_encima(datos: bytes, dibujar) -> bytes:
+    """El mismo PDF con algo más escrito encima de cada hoja."""
+    pymupdf = pytest.importorskip("pymupdf")
+    pdf = pymupdf.open(stream=datos, filetype="pdf")
+    for p in pdf:
+        dibujar(p)
+    return pdf.tobytes()
+
+
+def _sello_vertical(texto: str, puntos: float = 8):
+    """Un rótulo girado 90° en el margen derecho (el radicado, «copia
+    fiel»)."""
+
+    def dibujar(p):
+        p.insert_text((585, 600), texto, fontsize=puntos, rotate=90)
+
+    return dibujar
+
+
+def _marca_de_agua(texto: str, puntos: float = 48):
+    """Una marca de agua en diagonal, a 45°."""
+
+    def dibujar(p):
+        import pymupdf
+
+        centro = pymupdf.Point(150, 600)
+        p.insert_text(
+            centro, texto, fontsize=puntos, morph=(centro, pymupdf.Matrix(45)), color=(0.8,) * 3
+        )
+
+    return dibujar
+
+
+SELLOS = {
+    "radicado vertical": _sello_vertical("Radicado 2026-000123"),
+    "copia fiel vertical": _sello_vertical("ESE HUS - Copia fiel del original"),
+    "marca de agua": _marca_de_agua("COPIA CONTROLADA"),
+}
+
+
+class TestElTextoGiradoNoHaceDeTextoAUnEscaneado:
+    """Revisión d, hallazgo 6: el alto del texto sumaba la caja de cada
+    palabra, y la de un texto girado es tan alta como la palabra es larga.
+    Un sello vertical o una marca de agua en diagonal llevaban la medida del
+    6 % a más del 15 %, y la hoja escaneada salía «de texto»: «No aparece»
+    con 3 páginas sin leer. Ahora solo se miden los renglones horizontales."""
+
+    PREGUNTA = "¿Dónde dice que se le hizo la colecistectomía y qué cirujano?"
+
+    @pytest.mark.parametrize("sello", list(SELLOS))
+    def test_el_escaneado_con_sello_sigue_siendo_escaneado(self, sello):
+        datos = _con_encima(_escaneada_con_marco(ENCABEZADO_LARGO, PIE_LARGO), SELLOS[sello])
+        doc = _leida("DQX.pdf", datos)
+        assert doc.letras[0] >= cs.MAX_LETRAS_ESCANEADA
+        assert doc.escaneadas == {1, 2, 3}
+
+    @pytest.mark.parametrize("sello", list(SELLOS))
+    def test_el_marco_corto_con_sello_tambien(self, sello):
+        """Con menos de 300 letras (un renglón de encabezado) también."""
+        pymupdf = pytest.importorskip("pymupdf")
+        pdf = pymupdf.open()
+        _pagina_escaneada(pdf, ENCABEZADO_HUS)
+        doc = _leida("ESC.pdf", _con_encima(pdf.tobytes(), SELLOS[sello]))
+        assert doc.letras[0] < cs.MAX_LETRAS_ESCANEADA
+        assert doc.escaneadas == {1}
+
+    @pytest.mark.parametrize("sello", list(SELLOS))
+    def test_al_lado_de_una_de_texto_es_incompleto(self, ia, sello):
+        ia.respuestas = [_contenido([], encontrado=False)]
+        datos = _con_encima(_escaneada_con_marco(ENCABEZADO_LARGO, PIE_LARGO), SELLOS[sello])
+        r = _preguntar(
+            self.PREGUNTA,
+            [
+                ("EVO.pdf", _pdf([RELLENO[:10]]), cs.ORIGEN_SUBIDO),
+                ("DQX.pdf", datos, cs.ORIGEN_SUBIDO),
+            ],
+        )
+        assert r["paginas_sin_texto"] == [{"archivo": "DQX.pdf", "paginas": [1, 2, 3]}]
+        assert r["estado"] == cs.ESTADO_INCOMPLETO
+        assert "parecen escaneadas" in r["respuesta"]
+
+    @pytest.mark.parametrize("grados", [0, 90, 270])
+    def test_la_pagina_de_texto_mide_lo_mismo(self, grados):
+        """El texto de verdad sí se mide, también en la hoja con /Rotate."""
+        pymupdf = pytest.importorskip("pymupdf")
+        datos = _girada(TestLaPaginaGirada._pagina(), grados)
+        with pymupdf.open(stream=datos) as pdf:
+            assert cs._alto_del_texto(pdf[0]) >= cs.MIN_ALTO_DEL_TEXTO
+
+    def test_la_nota_sobre_un_membrete_con_sello_sigue_siendo_de_texto(self):
+        datos = _con_encima(_texto_sobre_imagen(NOTA_CORTA, FIRMA), SELLOS["radicado vertical"])
+        doc = _leida("DQX.pdf", datos)
+        assert doc.escaneadas == set() and doc.con_texto(0)
+

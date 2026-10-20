@@ -107,6 +107,10 @@ MAX_TEXTO_EN_EL_CUERPO = 0.10
 # 5 o 6 renglones cubre lo mismo que un marco y sigue saliendo escaneada: es
 # el lado seguro («revísela a ojo», nunca «No aparece»).
 MIN_ALTO_DEL_TEXTO = 0.10
+# El alto se mide solo con los renglones horizontales: los que suben o bajan
+# más que esto (el seno del ángulo; 0,05 son unos 3°) son un sello vertical o
+# una marca de agua (revisión d del 19-10, hallazgo 6).
+MAX_INCLINACION_DEL_RENGLON = 0.05
 # Cuántas páginas se leen, como mucho, en una pregunta (sumando todos los
 # PDF). Con más, la lectura no alcanza a terminar antes del corte del túnel.
 TOPE_PAGINAS = 2_000
@@ -450,15 +454,27 @@ def _texto_en_el_cuerpo(pagina: Any) -> float:
 
 def _alto_del_texto(pagina: Any) -> float:
     """Qué parte del alto de la hoja cubren sus renglones de texto (0 a 1):
-    los tramos de alto de las palabras, sin contar dos veces los del mismo
-    renglón."""
+    los tramos de alto de los renglones, sin contar dos veces el mismo.
+
+    Solo los renglones HORIZONTALES: la caja de un texto girado es tan alta
+    como el texto es largo, y un sello vertical en el margen («Radicado
+    2026-000123») o una marca de agua en diagonal («COPIA CONTROLADA»)
+    llevaban la medida del marco del escáner de 0,06 a más de 0,15: la hoja
+    escaneada salía «de texto» (revisión d del 19-10, hallazgo 6)."""
     try:
+        import pymupdf
+
         hoja = _hoja(pagina)
         if hoja.height <= 0:
             return 1.0
-        tramos = sorted(
-            (max(y0, hoja.y0), min(y1, hoja.y1)) for x0, y0, x1, y1, *_ in pagina.get_text("words")
-        )
+        tramos = []
+        # Sin las imágenes: el modo «dict» las trae enteras, y no hacen falta.
+        for bloque in pagina.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT)["blocks"]:
+            for renglon in bloque.get("lines", ()):
+                if abs(renglon["dir"][1]) <= MAX_INCLINACION_DEL_RENGLON:
+                    _, y0, _, y1 = renglon["bbox"]
+                    tramos.append((max(y0, hoja.y0), min(y1, hoja.y1)))
+        tramos.sort()
         cubierto, hasta = 0.0, hoja.y0
         for a, b in tramos:
             if b > max(a, hasta):
