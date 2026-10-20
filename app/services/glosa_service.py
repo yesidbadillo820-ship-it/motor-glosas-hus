@@ -20406,24 +20406,44 @@ class GlosaService:
                 # EXPEDIENTE». Por eso va `argumento_fijo`: lo escribe el motor,
                 # y por el camino de la IA vale None, así que no salva nada que
                 # la IA se haya inventado.
+                #
+                # Octava revisión en contra (20-10): también las cifras que salen
+                # de una cuenta con las de la glosa (la regla del 07-10 que ya usa
+                # la Ronda 13, `_cifras_de_las_cuentas`). Con 2 días de la
+                # incubadora a $500.000, «TOTALIZANDO $ 1.000.000» salía
+                # «TOTALIZANDO EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE»: el
+                # papel decía que lo facturado era lo objetado.
+                _texto_de_la_glosa = str(getattr(data, "tabla_excel", "") or "")
+                _plata_de_la_glosa = (
+                    str(locals().get("_val_fact_str") or ""),
+                    str(locals().get("_val_pact_str") or ""),
+                    str(locals().get("_parr_tar") or ""),
+                    *(
+                        (str(int(_parcial["aceptado"])), str(int(_parcial["diferencia"])))
+                        if _parcial
+                        else ()
+                    ),
+                )
                 _dictamen_sin_alucs = _neutralizar_alucinaciones_prompt(
                     dictamen,
                     cifras_legitimas=(
-                        str(getattr(data, "tabla_excel", "") or ""),
+                        _texto_de_la_glosa,
                         str(valor_raw or ""),
                         str(argumento_fijo or ""),
-                        str(locals().get("_val_fact_str") or ""),
-                        str(locals().get("_val_pact_str") or ""),
-                        str(locals().get("_parr_tar") or ""),
+                        *_plata_de_la_glosa,
                         *(
                             str(c.get("texto_literal") or c.get("texto") or "")
                             for c in (locals().get("_clausulas_contrato") or [])
                             if isinstance(c, dict)
                         ),
-                        *(
-                            (str(int(_parcial["aceptado"])), str(int(_parcial["diferencia"])))
-                            if _parcial
-                            else ()
+                        *sorted(
+                            _cifras_de_las_cuentas(
+                                _conjunto_digitos_legitimos(
+                                    str(valor_raw or ""), _texto_de_la_glosa, _plata_de_la_glosa
+                                ),
+                                str(valor_raw or ""),
+                                _texto_de_la_glosa,
+                            )
                         ),
                     ),
                 )

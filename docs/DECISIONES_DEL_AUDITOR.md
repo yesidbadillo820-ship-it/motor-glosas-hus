@@ -3045,8 +3045,13 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   una glosa recibida hace tres días salía en alerta. Sigue con 20 días
   hábiles, y CO-03 dice 15. ¿Se pasa a 15 para todas las entidades? Prende
   más alertas en el tablero, en /alertas y en los borradores del piloto
-  automático. *Mientras tanto:* 20. *(20-10-2026 · séptima revisión en contra
-  · decide Yesid)*
+  automático. *Mientras tanto:* 20. Y si la glosa trae la fecha de radicación
+  pero no la de recepción (analizada con solo «F. Radicación»), ¿qué se hace?
+  Hoy cuenta desde la radicación y puede salir CRÍTICA antes de tiempo, del
+  lado prudente. Las otras opciones: no calcularle plazo (no avisaría nunca) o
+  mostrarla aparte con «sin fecha de recepción: complete la fecha». *Mientras
+  tanto:* desde la radicación. *(20-10-2026 · séptima y octava revisión en
+  contra · decide Yesid)*
 - **P-96 · El lote con «Regenerar» cuando el escrito nuevo saldría con otro
   código.** Por ejemplo, la glosa guardada en RE9502 y el escrito nuevo en
   RE9901. *Mientras tanto:* no se cambia ese escrito, la glosa sale en
