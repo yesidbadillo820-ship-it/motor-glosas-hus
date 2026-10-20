@@ -93,3 +93,20 @@ def test_solo_correcciones_como_antes(tmp_path):
 
 def test_sin_nada_no_se_pinta_nada(tmp_path):
     assert _pintar([], tmp_path) == ""
+
+
+def test_el_choque_de_fechas_de_radicacion_va_en_revise(tmp_path):
+    """20-10-2026 (revisión en contra del arreglo de la fecha de radicación). Si
+    el gestor analiza con una «F. Radicación» distinta de la que la glosa ya
+    tenía guardada, la base conserva la guardada y el escrito usa la del
+    formulario. El servidor lo dice en `correcciones`; aquí se comprueba, con
+    el texto exacto del servidor, que el gestor lo ve en «Revise» y no en
+    «Revisado» («no hace falta que haga nada»)."""
+    from datetime import date, datetime
+
+    from app.api.routers.analizar import aviso_de_choque_de_radicacion
+
+    aviso = aviso_de_choque_de_radicacion(datetime(2026, 6, 1, 0, 1), date(2026, 1, 2))
+    cajas = _cajas(_pintar([aviso], tmp_path))
+    assert [c[0] for c in cajas] == ["Revise"]
+    assert "01-06-2026" in cajas[0][1][0] and "02-01-2026" in cajas[0][1][0]
