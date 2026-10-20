@@ -3150,3 +3150,38 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   contrato». ¿Está bien así, o el párrafo debe decir otra cosa cuando hay
   contrato? *Mientras tanto:* NO LISTO. *(20-10-2026 · novena revisión en
   contra · decide Yesid)*
+- **P-100 · ¿Cuál es el salario mínimo 2026 que usa el hospital?** En la lista
+  de cifras que el motor nunca cambia (`glosa_service.py`) hay un SMDLV de
+  $47.450 y un SMLV de $1.423.500 marcados como «2026». El motor, en cambio,
+  le enseña a la IA un SMDLV 2026 de $58.375 (`uvb.py`, sacado de los
+  ejemplos de la Res. 124/2026 del HUS). Lo propone Claude, sin comprobar: los
+  de $47.450 y $1.423.500 parecen ser los de 2025. *Mientras tanto:* no se
+  cambió ninguna cifra; la lista tiene ahora también el $58.375 de `uvb.py`.
+  *(20-10-2026 · décima revisión en contra · decide Yesid)*
+- **P-101 · La partición por dosis: ¿solo en las glosas de soportes (SO)?** En
+  las de pertinencia (PE) y las clínicas (CL), el párrafo fijo le atribuye a la
+  entidad «LA AUSENCIA TOTAL DE REGISTRO DE ADMINISTRACIÓN», que esa glosa no
+  dice. *Mientras tanto:* vale para todas, como desde el 01-09. *(20-10-2026 ·
+  décima revisión en contra · decide Yesid; es plata)*
+- **P-102 · Cuando no se puede leer sin adivinar cuántas dosis prueba el
+  escrito.** Por ejemplo «15 DOSIS ADMINISTRADAS CADA 8 HORAS» o «LAS 3
+  RESTANTES FUERON SUSPENDIDAS». *Mientras tanto:* NO LISTO, sin plata y sin
+  RE9801, con un aviso para mirar el kardex. ¿Prefiere LISTO con un aviso? ¿Y
+  autoriza que la IA entregue aparte, en un campo propio, el total de dosis
+  registradas en el kardex, en vez de leerlo del texto? Eso cambia lo que se
+  le pide a la IA. *(20-10-2026 · décima revisión en contra · decide Yesid; es
+  plata)*
+- **P-103 · El −X % de una cirugía: ¿al peso o a la centena?** Su regla del
+  05-10 lo lleva a la centena ($2.072.200 en la cesárea FAMISANAR −5 %). Desde
+  el 20-10 el motor se lo pide así a la IA y solo da por buena esa cifra. Si la
+  IA lo escribe al peso ($2.072.235), el escrito queda NO LISTO con el aviso de
+  cuánto da a la centena. En COOSALUD (dos contratos, P-06) y FOMAG (−15 % o
+  −20 %, P-44) el motor no da por buena ninguna cuenta del −X % hasta que se
+  decida cuál rige. *Mientras tanto:* así. *(20-10-2026 · décima revisión en
+  contra · decide Yesid; es plata)*
+- **P-104 · La cuenta del SMDLV en el escrito.** En el Holter el escrito puede
+  decir «8,56 SMDLV × $58.375 = $500.000», pero 8,56 × 58.375 = $499.690. Los
+  $500.000 son el valor oficial de la Res. 124/2026. ¿Se deja que el escrito
+  muestre esa multiplicación, o solo que el valor sale de la Resolución 124?
+  *Mientras tanto:* se deja lo que escriba la IA. *(20-10-2026 · décima
+  revisión en contra · decide Yesid)*
