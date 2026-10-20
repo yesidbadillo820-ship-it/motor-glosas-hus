@@ -312,6 +312,48 @@ arreglados.
   y se le escribe la factura confirmada. Este defecto lo había metido la cuarta
   ronda.
 
+**13. La sexta revisión en contra (20-10).** Buscó solo defectos de
+severidad alta en lo que cambió en la quinta y en todo camino de la pantalla
+que vuelve a escribir el papel de una glosa guardada. Confirmó 5 (4 altos) y
+quedaron todos arreglados:
+
+- **El lote cortaba los centavos.** Una glosa aceptada al 100 % por
+  $40.659,50 salía del lote con un papel de aceptación parcial («RE9801 … LA
+  DIFERENCIA DE $0 NO ES ACEPTADA») y la base en RE9702. Ahora lo aceptado le
+  llega con los centavos, como en re-analizar.
+- **Dos glosas sin factura quedaban en una sola fila.** El arreglo de la
+  quinta reutilizaba cualquier fila sin factura del mismo texto, y con un texto
+  de plantilla (GL-4961) la segunda glosa le pisaba la plata, el estado, el
+  código y el radicado a la primera. Ahora solo se reutiliza si el texto nombra
+  una factura y es la de este análisis; si no, sale una fila nueva, como
+  antes. Volver a pegar sin factura una glosa ya guardada con la suya usa esa
+  misma fila. En la FA2702 sin HUS, si el gestor escribe una factura distinta
+  de la que nombra el texto, no se juntan: la pantalla avisa que ya hay una
+  glosa sin factura con ese texto y trae el botón para abrirla (P-90).
+- **Restaurar una versión cambiaba el papel sin mirar la plata.** «📜
+  Versiones → Restaurar» dejaba una glosa aceptada con un papel que dice «NO
+  ACEPTA… LEVANTAMIENTO TOTAL», o al revés, y así salía al Excel del DGH.
+  Ahora solo se restaura si la versión dice la misma plata que la base (el
+  mismo código y la misma cifra). Si no, sale «No se restauró», con las dos
+  platas, y la recomendación de usar «Re-analizar» (P-91).
+- **Volver a subir la recepción pisaba lo ya contestado.** Con una celda
+  corregida (el valor o la FECHA RECEPCION), una glosa aceptada quedaba con lo
+  aceptado en $0 y la IA de la importación la contestaba como defensa. Ahora
+  una glosa ya trabajada solo recibe los datos de la recepción (fechas,
+  gestor, radicado, días). Si la entidad cambió el valor, se conserva el
+  guardado y la pantalla de Importar recepción lo avisa con las dos cifras
+  (P-92). El motor anota ahora por cuál hoja entró cada glosa, para no pisar
+  una ratificada al volver a subir la misma hoja R (P-93). Esto venía de antes
+  de este frente. El propio motor promete que volver a subir el archivo «no
+  pisa lo ya contestado».
+- **El control completo salió ROJO una vez por las pruebas, no por el
+  motor.** El tope de 60 análisis por minuto no se borraba entre pruebas, y
+  con las nuevas un mismo proceso pasaba de 60. Ahora cada prueba empieza en
+  cero. Después, VERDE con 21.672 pruebas.
+
+Nada de esto llegó al PC: el PR #986 sigue sin fusionar, así que en la base de
+cartera no quedó ninguna fila juntada ni duplicada por la quinta revisión.
+
 **Comprobado en el navegador** (Chromium) con el motor de prueba. Después de
 la revisión, los agentes repitieron en Chromium cada escenario: el 422 y el
 reintento con la misma plata, «Aceptar 100 %» en la glosa abierta (sale
@@ -387,6 +429,12 @@ revisión:
     «se anexa la historia clínica»? Hoy no;
   - **P-89:** si lo objetado guardado y el del texto no coinciden, ¿cuál
     manda? Hoy, el guardado. Es plata;
+  - **P-90 a P-93** (sexta revisión, todas de plata): la FA2702 sin HUS (¿se
+    junta la fila sin factura con la buena?), restaurar una versión (¿basta
+    con la misma plata?, ¿se frena también la defensa con otro objetado?), el
+    valor que cambia la entidad al volver a subir la recepción (¿manda el
+    guardado o el del archivo?) y la inicial contestada que llega en la hoja
+    R con el mismo consecutivo (¿es la ratificación o la misma glosa?);
   - de la cuarta revisión: con cifras distintas y «Defender», el papel
     discute la cifra del texto y la fila dice otra (venía de antes); una HUS
     nombrada a mitad del texto ya no se rescata ni se ofrece («Glosa de la
@@ -412,6 +460,11 @@ revisión:
     la aceptación;
   - pegar una glosa con «FACTURA …» en el texto y el campo vacío, escribir la
     factura y volver a analizar: en el Historial debe quedar una sola fila;
+  - en una glosa re-analizada con otro modo, «📜 Versiones → Restaurar» la
+    versión de antes: debe salir «No se restauró» con las dos platas;
+  - volver a subir por «Importar recepción» un archivo con una glosa ya
+    contestada y otra FECHA RECEPCION: la glosa conserva su respuesta y la
+    pantalla dice que solo se corrigió lo de la recepción;
   - subir un PDF con una factura que tenga soportes en el servidor;
   - subir una historia clínica real y preguntarle dónde dice que se hizo el
     procedimiento, la fecha y el médico.
@@ -513,6 +566,23 @@ revisión:
   - `analizar.py`: `fila_que_se_puede_reutilizar` recibe el texto y
     reutiliza la fila sin factura del mismo código, etapa, CUPS y texto; la
     rama de actualizar le escribe la factura confirmada.
+- Sexta revisión en contra:
+  - `glosas.py`: el lote arma lo aceptado con `_pesos_para_el_input`;
+  - `analizar.py`: `fila_que_se_puede_reutilizar(…, factura_por_confirmar)`,
+    `_filas_del_mismo_servicio`, `_fila_con_la_misma_factura` y
+    `glosa_sin_factura_del_mismo_texto` (campo nuevo
+    `GlosaResult.glosa_sin_factura_del_mismo_texto`, modelo
+    `GlosaGuardadaSinFactura`); en pantalla,
+    `pintarGlosaSinFacturaDelMismoTexto`;
+  - `app/services/plata_de_la_version.py` (nuevo) y `versiones.py`
+    (`restaurar` contesta 409 si la versión dice otra plata);
+    `restaurarVersion` muestra «No se restauró»;
+  - `recepcion_service.py`: `glosa_ya_trabajada`, `DATOS_DE_LA_RECEPCION`,
+    `contestadas_para_revisar`; columna nueva `etapa_recepcion` en
+    `GlosaRecord` (se agrega sola por `_HISTORIAL_MISSING_COLUMNS`);
+    `auto_responder_service.py` no trabaja una glosa con una decisión tomada;
+    `static/importar-recepcion.html`, `htmlContestadasParaRevisar`;
+  - `tests/conftest.py`: `_limite_de_analisis_en_cero`.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MP-03 a MP-09; sin P-74…P-79 de
   «Analizar glosa» en la sección 7.
 - Pruebas:
@@ -528,6 +598,12 @@ revisión:
   - P-80: `tests/test_services/test_consulta_soportes.py`,
     `tests/test_api/test_consulta_soportes_ruta.py` y
     `tests/test_frontend/test_preguntas_a_los_pdf.py`;
+  - sexta revisión: `tests/test_api/test_revision_f_fila.py`,
+    `tests/test_api/test_restaurar_version_no_cambia_la_plata.py`,
+    `tests/test_api/test_revision_f_reimportar_recepcion.py`,
+    `tests/test_frontend/test_revision_f_pantalla.py` y
+    `tests/test_frontend/test_restaurar_version_dice_por_que_no.py` (nuevas),
+    y más casos en `test_revision_d_factura.py` y `test_revision_e_lote.py`;
   - quinta revisión: `tests/test_api/test_revision_e_lote.py` (nueva) y la
     clase `TestConfirmarLaFacturaNoDuplicaLaGlosa` en
     `tests/test_api/test_revision_d_factura.py`;

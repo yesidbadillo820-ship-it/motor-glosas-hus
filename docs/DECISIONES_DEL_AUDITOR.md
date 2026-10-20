@@ -2018,6 +2018,15 @@ preguntarle a los PDF (MP-09).
     repetir el análisis, se reutiliza la fila guardada sin factura del mismo
     código, etapa, CUPS y texto, y se le pone la factura confirmada. Antes
     quedaba la misma glosa dos veces y la plata se contaba doble.
+  - *Lo propuso Claude después de la sexta revisión en contra (20-10):* esa
+    fila sin factura solo se reutiliza si el texto nombra UNA factura y es la
+    de este análisis (la del campo, la por confirmar o, con el campo vacío, la
+    que nombra el texto). Un texto de plantilla que no nombra factura deja una
+    fila nueva: dos glosas distintas con el mismo texto ya no se pisan la
+    plata. Volver a pegar sin factura una glosa ya guardada con la suya
+    reutiliza esa fila y la deja con su factura. Si la factura que se escribe
+    no es la que nombra el texto (la FA2702 sin HUS), no se juntan y la
+    pantalla avisa que hay otra glosa sin factura con el mismo texto (P-90).
   - → *Sin preguntar:* así.
 
 - **MP-08 · Re-analizar una glosa de Mis glosas respeta el «Aceptar».** Yesid:
@@ -2067,7 +2076,9 @@ preguntarle a los PDF (MP-09).
     rehace el papel con la misma regla de la plata y lo guardado: una glosa
     aceptada sigue aceptando y una parcial, su parte. El lote no cambia la
     plata, el estado ni el código. Antes una ACEPTADA al 100 % quedaba con un
-    papel de defensa (RE9901) y la base en RE9702.
+    papel de defensa (RE9901) y la base en RE9702. Lo aceptado le llega con
+    los centavos (sexta revisión): sin ellos, una aceptada de $40.659,50 salía
+    parcial.
   - Aceptar al contestar una glosa RATIFICADA queda frenado mientras Yesid
     decide (P-84).
   - → *Sin preguntar:* así.
@@ -2974,3 +2985,44 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   cuentan, y la red quita «LA HISTORIA CLÍNICA» de la relación. *Mientras
   tanto:* así. *(20-10-2026 · tercera revisión en contra de MP-04 · decide
   Yesid)*
+- **P-90 · La FA2702 sin HUS: ¿la fila que quedó sin factura se junta con
+  la buena?** En una FA2702 («ya fue facturado en la factura 514201») sin HUS
+  en la fila, el motor saca del texto la OTRA factura, la 514201. El escrito
+  queda NO LISTO y la fila se guarda sin factura. El gestor escribe la buena
+  (547913) y vuelve a analizar. ¿La fila sin factura recibe la 547913 y
+  queda una sola? Riesgo: si hay dos glosas distintas con exactamente el
+  mismo texto que nombran la misma otra factura, la segunda le pisaría la
+  plata a la primera. Si no se juntan, el riesgo es que, cuando sí es la
+  misma glosa, queden dos filas y lo glosado salga doble hasta que un
+  coordinador mande una a la papelera. *Mientras tanto:* no se juntan. La
+  pantalla avisa «Ya hay una glosa guardada sin factura con este mismo
+  texto: GL-N…», con un botón para abrirla. *(20-10-2026 · sexta revisión en
+  contra de MP-07 · decide Yesid; es plata)*
+- **P-91 · Restaurar una versión del escrito.** Hoy «📜 Versiones →
+  Restaurar» solo se deja si el escrito de la versión dice la misma plata que
+  la base: el mismo código de respuesta y la misma cifra aceptada (con un peso
+  de tolerancia). Si la cifra no se puede leer, no se restaura. Si no cuadra,
+  sale «No se restauró», con las dos platas, y la recomendación de usar
+  «Re-analizar». ¿Le sirve así? En una defensa solo se compara el código: una
+  versión que defiende $804.000 se restaura aunque la glosa hoy tenga $80.400
+  objetados. ¿Se frena también ese caso? *Mientras tanto:* así. *(20-10-2026 ·
+  sexta revisión en contra de MP-08 · decide Yesid; es plata)*
+- **P-92 · La entidad cambia el valor de una glosa ya contestada al volver a
+  subir la recepción.** ¿Manda el valor guardado o el del archivo nuevo? Si
+  manda el del archivo, ¿qué pasa con lo aceptado y con la respuesta (¿la
+  glosa vuelve a quedar pendiente?)? Y si por unas fechas corregidas una
+  glosa ya contestada ahora sale extemporánea, ¿se avisa? *Mientras tanto:*
+  manda el guardado y no se toca la respuesta. El resumen de la importación
+  muestra la factura con las dos cifras, también cuando solo cambian los
+  centavos. Lo de las fechas no se avisa. *(20-10-2026 · sexta revisión en
+  contra · decide Yesid; es plata)*
+- **P-93 · Una glosa inicial ya contestada que llega en la hoja de
+  ratificadas con la misma factura y el mismo consecutivo.** ¿Es la
+  ratificación (pasa a RATIFICADA con su texto fijo y lo aceptado queda en
+  $0) o es la misma glosa y se respeta lo contestado? Ayuda un archivo real
+  del DGH: ¿la ratificación trae el mismo consecutivo de la inicial o uno
+  nuevo? *Mientras tanto:* se hace como antes (pasa a RATIFICADA con el texto
+  fijo) y la pantalla de la importación lo avisa. Desde el 20-10 el motor
+  anota por cuál hoja entró cada glosa. Las glosas de antes no tienen ese
+  dato: si una ya contestada llega en la hoja R, se deja como está y se
+  avisa. *(20-10-2026 · sexta revisión en contra · decide Yesid; es plata)*
