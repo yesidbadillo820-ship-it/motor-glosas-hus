@@ -2014,6 +2014,17 @@ preguntarle a los PDF (MP-09).
       un veredicto de la EPS;
     - «Auditoría previa» (panel viejo) solo cambia el papel: no cierra la glosa
       ni le toca la plata.
+  - *Lo propuso Claude después de la segunda revisión en contra (19/20-10):*
+    - con nota crédito, re-analizar (y un análisis nuevo que cae sobre la
+      misma fila) solo cambia el papel: no toca el estado, el código ni el
+      sello «ACEPTADA» que puso la nota;
+    - un análisis nuevo niega lo mismo que re-analizar, antes de guardar y,
+      cuando se puede, antes de llamar a la IA: sin valor objetado, «Aceptar
+      parcial» sin cifra, más de lo objetado, y cualquier aceptación en una
+      glosa con varias causales. Antes quedaba NO LISTO en pantalla pero la
+      base guardaba la cifra;
+    - el mensaje dice qué glosa guardada frenó («La glosa #N de esta factura ya
+      tiene la nota crédito NC-77…»).
   - Aceptar al contestar una glosa RATIFICADA queda frenado mientras Yesid
     decide (P-84).
   - → *Sin preguntar:* así.
