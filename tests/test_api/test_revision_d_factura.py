@@ -329,8 +329,20 @@ class TestLaFacturaPorConfirmarNoQuedaGuardada:
             s.close()
 
     def test_la_rotulada_no_queda_en_la_fila(self, client, monkeypatch, tmp_path):
-        _servidor(monkeypatch, tmp_path, [LA_OTRA, LA_DE_LA_FILA])
+        from app.database import SessionLocal
+        from app.models.db import GlosaRecord
+
         texto = f"{AU0601} - REVISADA LA FACTURA {LA_DE_LA_FILA}"
+        # Una glosa NUEVA: si ya estaba guardada con su factura confirmada (otra
+        # prueba de este archivo la deja así), se reutiliza esa fila y la
+        # conserva (sexta revisión, `TestLaPorConfirmarEncuentraLaFilaConSuFactura`).
+        s = SessionLocal()
+        try:
+            s.query(GlosaRecord).filter(GlosaRecord.texto_glosa_original == texto).delete()
+            s.commit()
+        finally:
+            s.close()
+        _servidor(monkeypatch, tmp_path, [LA_OTRA, LA_DE_LA_FILA])
         resp, _ = _analizar(client, monkeypatch, texto)
         assert resp["bloqueado_para_radicar"] is True
         assert self._factura_guardada(resp["glosa_id"]) == ""
@@ -392,3 +404,108 @@ class TestConfirmarLaFacturaNoDuplicaLaGlosa:
         segundo, _ = _analizar(client, monkeypatch, self.TEXTO)
         assert segundo["glosa_id"] == primero["glosa_id"]
         assert len(self._filas(self.TEXTO)) == 1
+
+
+# ── 3. La factura por confirmar encuentra la fila que ya tiene esa factura ──
+
+
+class TestLaPorConfirmarEncuentraLaFilaConSuFactura:
+    """Sexta revisión en contra (20-10), hallazgo 3. Con la factura por
+    confirmar solo se buscaba la fila SIN factura: si la glosa ya estaba
+    guardada con su factura y se volvía a pegar con el campo vacío, salía otra
+    fila, y escribir la factura (lo que pide el aviso) ya no la juntaba. Ahora
+    se busca primero la fila con esa factura, y conserva su factura. Las
+    reglas de la fila sin factura: `test_revision_f_fila.py`."""
+
+    TEXTO = f"{AU0601} - SE REVISA LA FACTURA {LA_DE_LA_FILA}"
+
+    @staticmethod
+    def _sesion():
+        from app.database import SessionLocal
+
+        return SessionLocal()
+
+    @pytest.fixture(autouse=True)
+    def _base_limpia(self):
+        """Sin filas de otras pruebas con la 547913 (la búsqueda por factura no
+        mira el texto), y sin dejarle las de acá a las que siguen."""
+        self._limpiar()
+        yield
+        self._limpiar()
+
+    def _limpiar(self):
+        from sqlalchemy import or_
+
+        from app.models.db import GlosaRecord
+
+        facturas = (LA_DE_LA_FILA, f"HUS{LA_DE_LA_FILA}", f"HUS0000{LA_DE_LA_FILA}")
+        s = self._sesion()
+        try:
+            s.query(GlosaRecord).filter(
+                or_(
+                    GlosaRecord.texto_glosa_original == self.TEXTO,
+                    GlosaRecord.factura.in_(facturas),
+                )
+            ).delete(synchronize_session=False)
+            s.commit()
+        finally:
+            s.close()
+
+    def _filas(self):
+        from app.models.db import GlosaRecord
+
+        s = self._sesion()
+        try:
+            return [
+                (g.id, (g.factura or "").strip(), g.estado, g.codigo_respuesta)
+                for g in s.query(GlosaRecord)
+                .filter(GlosaRecord.texto_glosa_original == self.TEXTO)
+                .order_by(GlosaRecord.id)
+            ]
+        finally:
+            s.close()
+
+    def _dgh(self):
+        from app.models.db import GlosaRecord
+        from app.services.exportar_dgh import generar_filas_dgh
+
+        s = self._sesion()
+        try:
+            glosas = (
+                s.query(GlosaRecord).filter(GlosaRecord.texto_glosa_original == self.TEXTO).all()
+            )
+            return [
+                (f["FacturaCartera.Factura"], f["CODIGO RESPUESTA"])
+                for f in generar_filas_dgh(s, glosas)
+            ]
+        finally:
+            s.close()
+
+    def test_con_factura_vacio_con_factura_es_una_sola_fila(self, client, monkeypatch, tmp_path):
+        """Antes: el segundo análisis creaba una fila sin factura, y el tercero
+        volvía a la primera; el Excel del DGH llevaba dos renglones, uno sin
+        factura, y lo glosado salía doble."""
+        _servidor(monkeypatch, tmp_path, [LA_OTRA, LA_DE_LA_FILA])
+        uno, _ = _analizar(client, monkeypatch, self.TEXTO, numero_factura=LA_DE_LA_FILA)
+        dos, _ = _analizar(client, monkeypatch, self.TEXTO)
+        # El escrito sigue NO LISTO: la factura salió del texto.
+        assert dos["bloqueado_para_radicar"] is True
+        assert MOTIVO in dos["motivos_bloqueo"]
+        assert dos["glosa_id"] == uno["glosa_id"]
+        tres, _ = _analizar(client, monkeypatch, self.TEXTO, numero_factura=LA_DE_LA_FILA)
+        assert tres["glosa_id"] == uno["glosa_id"]
+        filas = self._filas()
+        assert [(i, f) for i, f, *_ in filas] == [(uno["glosa_id"], LA_DE_LA_FILA)]
+        assert self._dgh() == [(LA_DE_LA_FILA, "RE9901")]
+
+    def test_vacio_con_factura_vacio_es_una_sola_fila(self, client, monkeypatch, tmp_path):
+        """Antes: el tercero (campo vacío otra vez) creaba otra fila sin
+        factura, al lado de la que ya tenía la 547913."""
+        _servidor(monkeypatch, tmp_path, [LA_OTRA, LA_DE_LA_FILA])
+        uno, _ = _analizar(client, monkeypatch, self.TEXTO)
+        dos, _ = _analizar(client, monkeypatch, self.TEXTO, numero_factura=LA_DE_LA_FILA)
+        tres, _ = _analizar(client, monkeypatch, self.TEXTO)
+        assert uno["glosa_id"] == dos["glosa_id"] == tres["glosa_id"]
+        # La fila conserva la factura confirmada: el campo vacío no se la borra.
+        assert [(i, f) for i, f, *_ in self._filas()] == [(uno["glosa_id"], LA_DE_LA_FILA)]
+        assert self._dgh() == [(LA_DE_LA_FILA, "RE9901")]

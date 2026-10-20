@@ -363,7 +363,23 @@ def _inventario_de_soportes(
     )
 
 
-def fila_que_se_puede_reutilizar(db, numero_factura, codigo_glosa, etapa, cups, texto=""):
+def _fila_con_la_misma_factura(q, factura: str):
+    """La fila más reciente de `q` con el mismo número de factura, escrito como
+    sea: «547913» y «HUS0000547913» son la misma factura."""
+    from app.models.db import GlosaRecord as _GR
+
+    numero = _cifras(factura)
+    if not numero:
+        return None
+    for fila in q.filter(_GR.factura.like(f"%{numero}%")).order_by(_GR.creado_en.desc()):
+        if _cifras(fila.factura) == numero:
+            return fila
+    return None
+
+
+def fila_que_se_puede_reutilizar(
+    db, numero_factura, codigo_glosa, etapa, cups, texto="", factura_por_confirmar=""
+):
     """La glosa ya guardada que este análisis puede ACTUALIZAR, o None.
 
     El anti-duplicado existe para un caso concreto: el auditor abre una glosa
@@ -387,6 +403,26 @@ def fila_que_se_puede_reutilizar(db, numero_factura, codigo_glosa, etapa, cups, 
     CUPS y el MISMO texto: es la misma glosa. Sin esto, escribir la factura en
     el campo y volver a analizar (lo que pide el aviso) la dejaba dos veces, y
     la plata se contaba doble.
+
+    20-10-2026 (sexta revisión en contra) — la fila sin factura, solo si el
+    texto nombra la factura. Se tomaba cualquier fila sin factura del mismo
+    texto, y dos glosas distintas con el mismo texto de plantilla («SE GLOSA
+    MAYOR VALOR COBRADO…», sin factura, como GL-4961) quedaban en una sola
+    fila: la segunda le pisaba a la primera la plata, el estado, el código y
+    la factura, y se quedaba con su radicado. Sin una factura no hay con qué
+    probar que sean la misma glosa, y no se adivina. Ahora, después de la
+    búsqueda por la factura del campo, y siempre con el MISMO texto:
+      · primero la fila que YA tiene la factura de este análisis (la del campo
+        o la por confirmar, `factura_por_confirmar`), escrita como sea, y la
+        conserva. Antes, con la por confirmar solo se miraban las filas sin
+        factura: volver a pegar con el campo vacío una glosa guardada con su
+        factura dejaba otra fila, y lo glosado salía doble. Con otro texto no:
+        la por confirmar puede ser la OTRA factura que nombra la entidad (en
+        una FA2702, donde dice que ya se cobró), y no se le pisa la plata;
+      · después la fila sin factura, solo si el texto nombra UNA factura con
+        la regla de MP-07 (`_facturas_candidatas`; es el mismo texto de la fila
+        guardada) y es la de este análisis. Si el texto no nombra ninguna, o
+        nombra varias, sale una fila nueva.
     """
     if not codigo_glosa:
         return None
@@ -404,11 +440,18 @@ def fila_que_se_puede_reutilizar(db, numero_factura, codigo_glosa, etapa, cups, 
         fila = q.filter(_GR.factura == numero_factura).order_by(_GR.creado_en.desc()).first()
         if fila is not None:
             return fila
-    if not (texto or "").strip():
+    la_de_este_analisis = numero_factura or factura_por_confirmar
+    if not _cifras(la_de_este_analisis) or not (texto or "").strip():
+        return None
+    del_mismo_texto = q.filter(_GR.texto_glosa_original == texto)
+    fila = _fila_con_la_misma_factura(del_mismo_texto, la_de_este_analisis)
+    if fila is not None:
+        return fila
+    nombradas, _ = _facturas_candidatas(texto)
+    if len(nombradas) != 1 or _cifras(nombradas[0]) != _cifras(la_de_este_analisis):
         return None
     return (
-        q.filter(_or(_GR.factura.is_(None), _GR.factura == ""))
-        .filter(_GR.texto_glosa_original == texto)
+        del_mismo_texto.filter(_or(_GR.factura.is_(None), _GR.factura == ""))
         .order_by(_GR.creado_en.desc())
         .first()
     )
@@ -1879,8 +1922,22 @@ async def _persistir_y_responder(
                 f"{numero_factura}: fila propia, no se reutiliza ninguna"
             )
         else:
+            # La factura que el motor sacó del texto y está por confirmar no
+            # llega en `numero_factura` (no se guarda), pero sirve para hallar
+            # la fila que ya la tiene (sexta revisión en contra, 20-10).
+            _por_confirmar = (
+                str(getattr(data, "numero_factura", "") or "").strip()
+                if getattr(data, "factura_por_confirmar", False)
+                else ""
+            )
             existente = fila_que_se_puede_reutilizar(
-                db, numero_factura, resultado.codigo_glosa, etapa, cup_ext, texto=tabla_excel
+                db,
+                numero_factura,
+                resultado.codigo_glosa,
+                etapa,
+                cup_ext,
+                texto=tabla_excel,
+                factura_por_confirmar=_por_confirmar,
             )
     except Exception as _e_dup:
         logger.debug(f"[ANTI-DUP] Lookup falló: {_e_dup}")
@@ -1905,7 +1962,8 @@ async def _persistir_y_responder(
         # UPDATE de la fila existente — sobreescribe dictamen y campos.
         from datetime import datetime, timezone as _tz
 
-        # La fila que quedó sin factura (por confirmar) recibe la del campo.
+        # La fila que quedó sin factura (por confirmar) recibe la del campo. Con
+        # el campo vacío, la que ya tenía su factura la conserva.
         if numero_factura and not (existente.factura or "").strip():
             existente.factura = numero_factura
         existente.valor_objetado = val_obj
