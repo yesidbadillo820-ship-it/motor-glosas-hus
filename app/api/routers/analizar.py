@@ -9,6 +9,7 @@ Extraído de app/main.py (era ~365 LOC). Maneja:
   - Persistencia (GlosaRecord) + snapshot de versión inicial
 """
 
+import asyncio
 import os
 import re
 from datetime import date
@@ -171,15 +172,19 @@ def _mensaje_de_validacion(e: Exception) -> str:
 def _clave_del_nombre(nombre: str) -> str:
     """El nombre de un archivo, para saber si dos son el mismo (MP-04).
 
-    Sin mayúsculas, sin la extensión .pdf (aunque venga repetida, como la deja
-    Windows con las extensiones escondidas) y sin el « (1)» que el navegador le
-    pone a una copia. La extensión solo se le quita al PDF: el servidor nombra
-    el RIPS y el XML con el número de la factura («HUS538275.json»), y un PDF
-    subido con ese mismo número no es el RIPS.
+    Sin mayúsculas y sin la extensión .pdf (aunque venga repetida, como la deja
+    Windows con las extensiones escondidas). La extensión solo se le quita al
+    PDF: el servidor nombra el RIPS y el XML con el número de la factura
+    («HUS538275.json»), y un PDF subido con ese mismo número no es el RIPS.
+
+    El « (1)» que el navegador le pone a un archivo con un nombre que ya tenía
+    no se quita (segunda revisión en contra de MP-04, 19-10): «soporte.pdf» y
+    «soporte (1).pdf» bajados del mismo portal suelen ser dos documentos
+    distintos. Contra el servidor, la copia renombrada así se reconoce por su
+    texto (`_huella_del_texto`), no por el nombre.
     """
     n = re.sub(r"\s+", " ", str(nombre or "")).strip().lower()
-    n = re.sub(r"(?:\.pdf)+$", "", n).rstrip()
-    return re.sub(r"\s*\(\d{1,3}\)$", "", n).strip()
+    return re.sub(r"(?:\.pdf)+$", "", n).strip()
 
 
 def _inventario_de_soportes(
@@ -211,7 +216,9 @@ def _inventario_de_soportes(
     (19-10, «P-75 - se suma») se suman a los del servidor, así que entran a la
     lista: antes decía «ni uno más» y le prohibía a la IA nombrar el documento
     que el gestor acababa de subir (revisión en contra de MP-04). Los que ya
-    están en el servidor con el mismo nombre no se repiten.
+    están en el servidor con el mismo nombre no se repiten. Entre lo subido no
+    se junta nada: «soporte.pdf» y «soporte (1).pdf» le llegaron los dos a la
+    IA, y se nombran los dos (segunda revisión, 19-10).
     """
     if not numero_factura:
         return ""
@@ -357,19 +364,39 @@ async def _pdfs_del_servidor_para_forense(
     return crudos
 
 
-# Cuántas letras del comienzo del texto (ya normalizado) hacen la huella de un
-# documento. Con menos, dos documentos del mismo paciente se confundirían por
-# el membrete y los datos del paciente, que se repiten en todos.
-_LETRAS_DE_LA_HUELLA = 1_500
-
-
 def _huella_del_texto(texto: str) -> str:
-    """El comienzo del texto sin marcas de página, mayúsculas, tildes, espacios
-    ni signos: dos copias del mismo PDF dan la misma aunque se llamen distinto."""
+    """La huella del texto ENTERO, sin marcas de página, mayúsculas, tildes,
+    espacios ni signos: dos copias del mismo PDF dan la misma aunque se llamen
+    distinto. Vacía si no hay texto.
+
+    Segunda revisión en contra de MP-04 (19-10): antes eran las primeras 1.500
+    letras. La página 1 de una historia de 12, subida sola, daba la misma
+    huella que la historia completa del servidor, y la IA se quedaba sin las
+    evoluciones. Una copia es el mismo texto de punta a punta.
+    """
+    import hashlib
     import unicodedata
 
     limpio = unicodedata.normalize("NFKD", texto_sin_marcas_de_pagina(texto or "")).lower()
-    return re.sub(r"[\W_]+", "", limpio)[:_LETRAS_DE_LA_HUELLA]
+    limpio = re.sub(r"[\W_]+", "", limpio)
+    return hashlib.sha256(limpio.encode("utf-8")).hexdigest() if limpio else ""
+
+
+# El OCR de un escaneado del servidor cuando el gestor ya subió algo con texto:
+# hasta un minuto por documento. Si se pasa, o si la red se corta, el análisis
+# sigue sin ese documento y lo dice; la IA tiene lo subido. Sin nada subido con
+# texto rige el cortacircuito del 03-09: la glosa se detiene. (Segunda revisión
+# en contra de MP-04, 19-10. El minuto lo propuso Claude: es lo que espera la
+# narración en vivo antes de cerrarse sin noticias.)
+_ESPERA_MAXIMA_OCR_DEL_SERVIDOR_S = 60.0
+
+
+def _rotulo_de_la_copia(tipo: str, nombre: str, subido: str) -> str:
+    """El rótulo de un soporte del servidor que no se lee porque es lo mismo
+    que subió el gestor. Sin texto debajo: el texto ya va arriba, con el rótulo
+    del subido. Con él, el motor sabe de qué tipo es lo subido aunque su nombre
+    no lo diga («Soportes 538275.pdf» es la historia clínica)."""
+    return f"\n\n═══ SOPORTE AUTO ({tipo}): {nombre} ═══ (el mismo texto de «{subido}», que va arriba)\n"
 
 
 def _documentos_subidos(contexto: str) -> list[tuple[str, str]]:
@@ -390,6 +417,7 @@ async def _extraer_soportes_del_servidor(
     contexto_pdf_existente: str,
     req_id: str,
     codigo_glosa: str = "",
+    avisos: Optional[list[str]] = None,
 ) -> str:
     """Lee PDFs del servidor de archivos (soportes auto-detectados) y los
     inyecta al contexto IA. Se SUMAN a lo que subió el gestor: Yesid, 19-10,
@@ -398,17 +426,26 @@ async def _extraer_soportes_del_servidor(
 
     Primero van los que exige la causal de `codigo_glosa` (28-09-2026).
 
-    Lo que ajustó la revisión en contra de MP-04 (19-10):
+    Lo que ajustaron las dos revisiones en contra de MP-04 (19-10):
+    - Lo que pide la causal se lee siempre, con OCR si está escaneado, como
+      antes de MP-04. Solo no se paga ese OCR cuando lo subido con texto ya es
+      de ese mismo tipo (un «HEV_…» subido, para la historia clínica). Así lo
+      subido nunca le quita al servidor lo que ya se leía: con una orden médica
+      de una página subida, la historia escaneada que pide la causal llega.
+    - Con lo subido con texto, ese OCR tiene un tope
+      (`_ESPERA_MAXIMA_OCR_DEL_SERVIDOR_S`). Si se pasa, o si la red se corta,
+      se sigue sin ese documento y se dice: en `avisos` (para «Revisado») y en
+      el texto que recibe la IA. Sin nada subido con texto, el corte detiene la
+      glosa, como siempre (cortacircuito del 03-09).
     - Un archivo que ya vino subido no se lee dos veces: ni con el mismo nombre
-      (sin importar mayúsculas, la extensión del PDF o el « (1)» de la copia)
-      ni con el mismo texto y otro nombre (`_huella_del_texto`).
+      (sin importar mayúsculas ni la extensión del PDF) ni con el mismo texto
+      entero y otro nombre (`_huella_del_texto`). Lo que se salta por copia
+      deja su rótulo con el tipo («═══ SOPORTE AUTO (HEV): … ═══ (el mismo texto
+      de «x.pdf», que va arriba)»): así el motor sabe que la historia clínica
+      sí está, aunque se haya subido con otro nombre.
     - Lo subido con texto cuenta como leído: con la factura subida no entra el
       XML de respaldo (decisión de Yesid del 28-09: «solo si su PDF no se pudo
       leer»).
-    - Si lo subido trae texto, del servidor no se paga OCR: se leen solo los
-      que traen texto propio. Lo propuso Claude: antes de MP-04 ese OCR no se
-      pagaba, y un corte de red en él detenía la glosa (503) aunque el gestor
-      ya hubiera subido el documento con texto.
 
     Idempotente: si no hay factura o el indexador no encuentra nada,
     devuelve string vacío sin tirar error.
@@ -416,12 +453,13 @@ async def _extraer_soportes_del_servidor(
     if not numero_factura:
         return ""
     subidos = _documentos_subidos(contexto_pdf_existente)
-    ya_subidos = {_clave_del_nombre(n) for n, _t in subidos}
-    huellas_subidas = {h for _n, t in subidos if (h := _huella_del_texto(t))}
     subidos_con_texto = [
         n for n, t in subidos if len(texto_sin_marcas_de_pagina(t)) >= UMBRAL_TEXTO_MINIMO
     ]
-    con_texto = {_clave_del_nombre(n) for n in subidos_con_texto}
+    ya_subidos = {_clave_del_nombre(n) for n, _t in subidos}
+    con_texto = {_clave_del_nombre(n): n for n in subidos_con_texto}
+    # La huella de cada uno, con su nombre: el rótulo de la copia lo nombra.
+    huellas_subidas = {h: n for n, t in subidos if (h := _huella_del_texto(t))}
     try:
         from app.services.soportes_autodiscovery_service import _clasificar_archivo, get_indexer
 
@@ -443,11 +481,15 @@ async def _extraer_soportes_del_servidor(
 
     contexto = ""
     leidos = 0
-    # Lo subido con texto cuenta como leído: si el gestor subió la factura
-    # («FEV_…pdf»), el XML de respaldo no entra aunque el servidor no tenga su PDF.
-    tipos_leidos: set[str] = {
+    # Los tipos de lo subido con texto (por el nombre, como los clasifica el
+    # índice). Cuentan como leídos: si el gestor subió la factura («FEV_…pdf»),
+    # el XML de respaldo no entra aunque el servidor no tenga su PDF. Y del
+    # servidor no se paga OCR de un tipo que el gestor ya subió con texto.
+    tipos_subidos = frozenset(
         clase[1] for n in subidos_con_texto if (clase := _clasificar_archivo(n))
-    }
+    )
+    tipos_leidos: set[str] = set(tipos_subidos)
+    sin_leer: list[tuple[str, str]] = []
     from app.services.pdf_service import PdfService
 
     pdf_svc = PdfService()
@@ -460,9 +502,11 @@ async def _extraer_soportes_del_servidor(
         tipo_ia = s.get("tipo_para_la_ia") or "otro"
         if not ruta:
             continue
-        if _clave_del_nombre(nombre) in ya_subidos:
-            if _clave_del_nombre(nombre) in con_texto:
+        clave = _clave_del_nombre(nombre)
+        if clave in ya_subidos:
+            if clave in con_texto:
                 tipos_leidos.add(tipo_ia)
+                contexto += _rotulo_de_la_copia(tipo, nombre, con_texto[clave])
             logger.info(f"[{req_id}] Soporte auto ya subido por el gestor, no se repite: {nombre}")
             continue
         if tipo_ia == "xml_cufe":
@@ -527,12 +571,31 @@ async def _extraer_soportes_del_servidor(
             # le cierra el paso al XML de respaldo. Las marcas de página no son
             # texto; un escaneado de 20 páginas pasaba el umbral solo con ellas
             # (revisión del 28-09).
-            if s.get("se_le_paga_ocr") and not con_texto:
-                texto, metodo = await pdf_svc.extraer_con_ocr(
+            if s.get("se_le_paga_ocr") and tipo_ia not in tipos_subidos:
+                lectura = pdf_svc.extraer_con_ocr(
                     contenido_bytes,
                     anthropic_api_key=cfg.anthropic_api_key,
                     anthropic_model=cfg.anthropic_model,
                 )
+                if not con_texto:
+                    texto, metodo = await lectura
+                else:
+                    try:
+                        texto, metodo = await asyncio.wait_for(
+                            lectura, _ESPERA_MAXIMA_OCR_DEL_SERVIDOR_S
+                        )
+                    except (ErrorOCR, asyncio.TimeoutError) as e:
+                        motivo = (
+                            f"tardó más de {_ESPERA_MAXIMA_OCR_DEL_SERVIDOR_S:.0f} segundos"
+                            if isinstance(e, asyncio.TimeoutError)
+                            else "se cortó la red"
+                        )
+                        logger.warning(
+                            f"[{req_id}] Soporte auto sin leer (OCR: {motivo}); se sigue "
+                            f"con lo que subió el gestor: {nombre}"
+                        )
+                        sin_leer.append((nombre, motivo))
+                        continue
                 if metodo == "vacio":
                     logger.info(
                         f"[{req_id}] Soporte auto sin texto (escaneado y el OCR no "
@@ -543,15 +606,17 @@ async def _extraer_soportes_del_servidor(
                 texto, metodo = await pdf_svc.extraer(contenido_bytes), "nativo"
                 if len(texto_sin_marcas_de_pagina(texto)) < UMBRAL_TEXTO_MINIMO:
                     motivo = (
-                        "el gestor subió PDF con texto y del servidor no se paga OCR"
+                        "el gestor ya subió con texto un documento de ese tipo"
                         if s.get("se_le_paga_ocr")
                         else "la causal no lo exige"
                     )
                     logger.info(f"[{req_id}] Soporte auto sin OCR (escaneado; {motivo}): {nombre}")
                     continue
-            if _huella_del_texto(texto) in huellas_subidas:
+            subido_igual = huellas_subidas.get(_huella_del_texto(texto))
+            if subido_igual:
                 # El mismo documento que subió el gestor, con otro nombre.
                 tipos_leidos.add(tipo_ia)
+                contexto += _rotulo_de_la_copia(tipo, nombre, subido_igual)
                 logger.info(
                     f"[{req_id}] Soporte auto con el mismo texto que un PDF subido, "
                     f"no se repite: {nombre}"
@@ -573,6 +638,21 @@ async def _extraer_soportes_del_servidor(
             raise
         except Exception as e:
             logger.warning(f"[{req_id}] Error procesando soporte auto {nombre}: {e}")
+
+    for nombre, motivo in sin_leer:
+        # A la IA: está en el expediente, pero no recibió su texto. Va sin
+        # rótulo «═══ SOPORTE AUTO», que diría que sí lo leyó.
+        contexto += (
+            f"\n\n(Del servidor de radicación no se pudo leer el texto de «{nombre}»: es un "
+            f"escaneado y su lectura {motivo}. Está en el expediente; no afirmes lo que dice.)\n"
+        )
+        if avisos is not None:
+            avisos.append(
+                f"Del servidor de radicación no se pudo leer «{nombre}»: es un escaneado y su "
+                f"lectura (OCR) {motivo}. El escrito salió con lo que usted subió y sin el texto "
+                "de ese documento: compruebe en él lo que cite antes de radicar, o vuelva a "
+                "analizar cuando la conexión esté estable."
+            )
 
     if contexto:
         logger.info(
@@ -2947,6 +3027,9 @@ async def _analizar_impl(
             if _factura_del_texto:
                 numero_factura = _factura_del_texto
 
+        # Lo que no se pudo leer del servidor se dice en «Revisado», con los
+        # avisos del auditor forense (segunda revisión en contra de MP-04).
+        _avisos_de_los_soportes: list[str] = []
         contexto_soportes_auto = await _extraer_soportes_del_servidor(
             numero_factura=numero_factura,
             contexto_pdf_existente=contexto_pdf,
@@ -2956,6 +3039,7 @@ async def _analizar_impl(
             codigo_glosa=(
                 codigos_de_glosa(limpiar_ruido_glosa(str(tabla_excel or "").upper())) or [""]
             )[0],
+            avisos=_avisos_de_los_soportes,
         )
         if contexto_soportes_auto:
             contexto_pdf = (
@@ -2999,7 +3083,7 @@ async def _analizar_impl(
         # se dice en «Revisado». En la sexta corrida de la 538275 falló en las
         # tres glosas (Anthropic sin conexión, Gemini sin saldo) y el escrito
         # salió sin el mapa de folios sin que la pantalla lo dijera.
-        _avisos_forense: list[str] = []
+        _avisos_forense: list[str] = _avisos_de_los_soportes
         if _forense_on and not _pdfs_forense:
             _pdfs_forense = await _pdfs_del_servidor_para_forense(numero_factura, req_id)
         if _forense_on and _pdfs_forense:

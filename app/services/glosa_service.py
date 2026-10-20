@@ -7741,7 +7741,9 @@ def _en_la_relacion_de_lo_enviado(texto: str, posicion: int) -> bool:
     )
 
 
-def _borrar_documentos_no_aportados(argumento: str, contexto_pdf: str) -> "tuple[str, list[str]]":
+def _borrar_documentos_no_aportados(
+    argumento: str, contexto_pdf: str, tipos_del_servidor: "frozenset[str] | set[str]" = frozenset()
+) -> "tuple[str, list[str]]":
     """Quita de las ENUMERACIONES los documentos que nadie aportó.
 
     Devuelve `(argumento_limpio, nombres_borrados)`.
@@ -7760,6 +7762,14 @@ def _borrar_documentos_no_aportados(argumento: str, contexto_pdf: str) -> "tuple
     «═══ DOCUMENTO: … ═══» y también «═══ SOPORTE AUTO (EPI): … ═══», los que el
     motor lee solo del servidor: antes esos no contaban, y la red borraba la
     epicrisis y la historia clínica que sí habían llegado.
+
+    19-10-2026 (segunda revisión en contra de MP-04). También cuenta como
+    aportado lo que el índice del servidor de radicación tiene para la factura
+    (`tipos_del_servidor`, de `anexos_soportes.tipos_en_el_expediente`): es lo
+    que el inventario le dice a la IA que obra en el expediente, y lo que
+    `el_soporte_que_piden_y_donde_esta` le ordena nombrar. Sin eso, un HEV que
+    no llegó con su rótulo (escaneado sin leer, o subido con otro nombre) se
+    quitaba de la relación con el aviso falso de que no estaba.
     """
     if not argumento:
         return argumento, []
@@ -7771,8 +7781,11 @@ def _borrar_documentos_no_aportados(argumento: str, contexto_pdf: str) -> "tuple
     nombres = " ".join(m.group(2) for m in leidos).upper().replace(" ", "").replace("-", "_")
     # Las clases que contienen cada documento, las mismas del freno de lo que
     # se afirma de un documento no recibido (la epicrisis es parte de la
-    # historia clínica, y el HEV del servidor es la historia clínica).
-    clases = {_folios._clase_del_soporte(m.group(2)) for m in leidos}
+    # historia clínica, y el HEV del servidor es la historia clínica). Los
+    # tipos del índice usan los mismos nombres («historia_clinica»…).
+    clases = {_folios._clase_del_soporte(m.group(2)) for m in leidos} | set(
+        tipos_del_servidor or ()
+    )
     contienen = {quien: c for quien, _doc, _sujeto, c in _folios._DOCUMENTOS_NOMBRABLES}
 
     borrados: list[str] = []
@@ -18641,8 +18654,18 @@ class GlosaService:
             # ENUMERACIÓN. El escrito decía «el expediente incluye la historia
             # clínica integral, el kardex y la factura» y la historia clínica
             # no llegó. A la entidad le basta pedirla para tumbar la respuesta.
+            # 19-10-2026: lo que está en el índice del servidor sí se aportó,
+            # aunque su texto no haya llegado con rótulo (ver la red).
             try:
-                _arg_docs, _docs_fuera = _borrar_documentos_no_aportados(arg_ia, contexto_pdf or "")
+                from app.services.anexos_soportes import tipos_en_el_expediente
+
+                _arg_docs, _docs_fuera = _borrar_documentos_no_aportados(
+                    arg_ia,
+                    contexto_pdf or "",
+                    tipos_del_servidor=tipos_en_el_expediente(
+                        str(getattr(data, "numero_factura", "") or "")
+                    ),
+                )
                 if _docs_fuera:
                     arg_ia = _arg_docs
                     _correcciones_previas.append(

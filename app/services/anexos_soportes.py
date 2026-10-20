@@ -1153,6 +1153,40 @@ _COMO_SE_LLAMA = {
 }
 
 
+def _archivos_por_tipo(numero_factura: str) -> dict[str, str]:
+    """{tipo: el primer archivo de ese tipo} que el índice del servidor de
+    radicación tiene para la factura. Lanza si el índice no responde."""
+    from app.services.soportes_autodiscovery_service import get_indexer
+
+    archivos: dict[str, str] = {}
+    for s in get_indexer().lookup(str(numero_factura).strip()) or []:
+        if not isinstance(s, dict):
+            continue
+        tipo = str(s.get("tipo") or "")
+        nombre = str(s.get("nombre_archivo") or "").strip()
+        if tipo and nombre and tipo not in archivos:
+            archivos[tipo] = nombre
+    return archivos
+
+
+def tipos_en_el_expediente(numero_factura: str | None) -> frozenset[str]:
+    """Los tipos de soporte («historia_clinica», «epicrisis»…) que el índice del
+    servidor de radicación tiene para la factura, con el mismo cruce de
+    `el_soporte_que_piden_y_donde_esta`. Vacío sin factura o sin índice.
+
+    19-10-2026 (segunda revisión en contra de MP-04). Es lo que el inventario
+    le dice a la IA que obra en el expediente, y la red que quita de la relación
+    los documentos que nadie aportó lo cuenta como aportado
+    (`glosa_service._borrar_documentos_no_aportados`).
+    """
+    if not str(numero_factura or "").strip():
+        return frozenset()
+    try:
+        return frozenset(_archivos_por_tipo(str(numero_factura)))
+    except Exception:  # sin índice no se afirma nada
+        return frozenset()
+
+
 def el_soporte_que_piden_y_donde_esta(codigo_glosa: str, numero_factura: str) -> str:
     """Lo que la causal exige, cruzado contra lo que de verdad hay en el expediente.
 
@@ -1165,23 +1199,13 @@ def el_soporte_que_piden_y_donde_esta(codigo_glosa: str, numero_factura: str) ->
         return ""
     try:
         from app.services.catalogo_glosas import soportes_que_pide
-        from app.services.soportes_autodiscovery_service import get_indexer
 
         exige = list(soportes_que_pide(codigo_glosa) or ())
         if not exige:
             return ""
-        encontrados = get_indexer().lookup(str(numero_factura).strip()) or []
+        archivos = _archivos_por_tipo(numero_factura)
     except Exception:  # sin catálogo o sin índice no se afirma nada
         return ""
-
-    archivos: dict[str, str] = {}
-    for s in encontrados:
-        if not isinstance(s, dict):
-            continue
-        tipo = str(s.get("tipo") or "")
-        nombre = str(s.get("nombre_archivo") or "").strip()
-        if tipo and nombre and tipo not in archivos:
-            archivos[tipo] = nombre
 
     hallados = [(t, archivos[t]) for t in exige if t in archivos]
     if not hallados:

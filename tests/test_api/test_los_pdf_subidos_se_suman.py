@@ -70,7 +70,10 @@ class TestSeLeenLosDos:
         from app.api.routers.analizar import _extraer_soportes_del_servidor
 
         contexto = await _extraer_soportes_del_servidor(FACTURA, SUBIDO, "t", codigo_glosa="CL0101")
-        assert "HC_SUBIDA.pdf" not in contexto
+        # Del servidor queda solo su rótulo, sin el texto: así se sabe que la
+        # historia clínica sí está (segunda revisión en contra, 19-10).
+        assert "(HEV): HC_SUBIDA.pdf ═══ (el mismo texto de «HC_SUBIDA.pdf»" in contexto
+        assert contexto.count("texto del servidor") == 60, "solo el texto de la epicrisis"
 
     @pytest.mark.asyncio
     async def test_sin_nada_subido_sigue_igual(self, servidor):
@@ -115,6 +118,8 @@ class TestElCorteLeDejaCupoAlServidor:
 #    renglones llegaban 30; con un mapa HTML largo, ninguno, ni el rótulo.
 # 2. Con un PDF subido se pagaba OCR por los escaneados del servidor, y un
 #    corte de red en ese OCR detenía la glosa (lo propuso Claude: no se paga).
+#    La segunda revisión lo cambió el mismo 19-10: lo que pide la causal se
+#    lee siempre, y el corte ya no detiene la glosa (test_revision_b_soportes).
 # 3. La copia renombrada se leía dos veces, y el XML de respaldo entraba
 #    aunque el gestor hubiera subido la factura.
 # 4. El inventario decía «ni uno más» y dejaba por fuera lo subido.
@@ -296,12 +301,16 @@ HISTORIA_SUBIDA = "═══ DOCUMENTO: Historia clinica paciente.pdf ═══\
 )
 
 
-class TestConLoSubidoNoSePagaElOcrDelServidor:
-    """Hallazgo 2 (lo propuso Claude, 19-10): si lo que subió el gestor trae
-    texto, del servidor se lee solo lo que trae texto propio."""
+class TestElOcrDelServidorConLoSubido:
+    """Hallazgo 2. Lo que propuso Claude el 19-10 (con lo subido con texto, del
+    servidor no se paga OCR) le quitaba a la IA la historia escaneada que pide
+    la causal. Decisión del 19-10, tras la segunda revisión: lo que pide la
+    causal se lee siempre, como antes de MP-04, salvo que lo subido con texto
+    ya sea de ese tipo, y un corte de red en ese OCR no detiene la glosa (más
+    casos en test_revision_b_soportes.py)."""
 
     @pytest.mark.asyncio
-    async def test_el_escaneado_del_servidor_no_va_al_ocr(self, monkeypatch, tmp_path):
+    async def test_un_corte_en_el_ocr_del_servidor_no_detiene_la_glosa(self, monkeypatch, tmp_path):
         from app.api.routers.analizar import _extraer_soportes_del_servidor
 
         con_ocr = _servidor_con(
@@ -311,13 +320,15 @@ class TestConLoSubidoNoSePagaElOcrDelServidor:
             textos={HEV: ""},
             ocr_falla=True,
         )
-        # Antes: el OCR de la HEV se cortaba por red y la glosa quedaba detenida.
+        # El OCR de la HEV se corta por red: antes la glosa quedaba detenida.
         contexto = await _extraer_soportes_del_servidor(
             FACTURA, HISTORIA_SUBIDA, "t", codigo_glosa="CL0101"
         )
-        assert con_ocr == []
+        # «Historia clinica paciente.pdf» no tiene el nombre de un HEV: el
+        # índice no sabe que sea de ese tipo, y la causal lo pide.
+        assert con_ocr == [HEV]
         assert "SOPORTE AUTO (EPI)" in contexto
-        assert HEV not in contexto
+        assert f"SOPORTE AUTO (HEV): {HEV}" not in contexto
 
     @pytest.mark.asyncio
     async def test_sin_nada_subido_el_ocr_sigue_como_antes(self, monkeypatch, tmp_path):
@@ -349,7 +360,8 @@ class TestConLoSubidoNoSePagaElOcrDelServidor:
 
 
 class TestUnaCopiaNoSeLeeDosVeces:
-    """Hallazgo 3: ni por el nombre con otra forma ni por el mismo texto."""
+    """Hallazgo 3: ni por el nombre con otra forma ni por el mismo texto. Lo
+    que se salta deja solo su rótulo, sin el texto (segunda revisión, 19-10)."""
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -357,7 +369,8 @@ class TestUnaCopiaNoSeLeeDosVeces:
         [
             "hev_900006037_hus538275.PDF",
             "HEV_900006037_HUS538275.pdf.pdf",  # Windows con la extensión escondida
-            "HEV_900006037_HUS538275 (1).pdf",  # la copia que Chrome deja en Descargas
+            # «HEV_… (1).pdf» ya no es copia por el nombre: solo si trae el
+            # mismo texto (segunda revisión; test_revision_b_soportes.py).
             "HEV_900006037_HUS538275",
         ],
     )
@@ -368,7 +381,9 @@ class TestUnaCopiaNoSeLeeDosVeces:
         contexto = await _extraer_soportes_del_servidor(
             FACTURA, f"═══ DOCUMENTO: {subido} ═══\n\n" + "otro texto " * 100, "t", "CL0101"
         )
-        assert contexto == ""
+        assert contexto.strip() == (
+            f"═══ SOPORTE AUTO (HEV): {HEV} ═══ (el mismo texto de «{subido}», que va arriba)"
+        )
 
     @pytest.mark.asyncio
     async def test_el_mismo_texto_con_otro_nombre(self, monkeypatch, tmp_path):
@@ -386,7 +401,8 @@ class TestUnaCopiaNoSeLeeDosVeces:
             "ESTABLE, ", "ESTABLE ,\n   "
         )
         contexto = await _extraer_soportes_del_servidor(FACTURA, subido, "t", "CL0101")
-        assert HEV not in contexto, "antes se leía otra vez"
+        assert "paciente estable" not in contexto, "antes se leía otra vez"
+        assert "(el mismo texto de «historia del paciente.pdf»" in contexto
         assert "SOPORTE AUTO (EPI)" in contexto
 
     @pytest.mark.asyncio
