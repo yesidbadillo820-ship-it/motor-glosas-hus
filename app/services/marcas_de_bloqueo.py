@@ -51,6 +51,21 @@ MOTIVO_DOSIS_EN_DUDA = (
     "El escrito nombra menos dosis que las facturadas y no se sabe si acepta una parte"
 )
 
+# 20-10-2026 (décima revisión, frente «soat-pct»). En una glosa de tarifa con el
+# bloque SOAT («LA CUENTA YA ESTÁ HECHA»), la IA escribe la cuenta y una de las
+# limpiezas de las cifras (Rondas 11 y 13) cambia alguna por «el valor objetado
+# consignado en el expediente». El papel queda diciendo, por ejemplo, que el −5 %
+# del contrato es lo objetado. Solo con ese bloque: sin él, todo sigue igual.
+# Revisión del arreglo (20-10): también cuando la limpieza dejó la cifra tal cual
+# porque se parece a otra conocida («$2.000.000» por el 200000 del auxilio de
+# transporte). Por eso la marca y el motivo ya no dicen solo «se cambió».
+MARCA_CIFRA_SOAT_CAMBIADA = "UNA CIFRA DE LA CUENTA SOAT NO SALE DE LA GLOSA NI DEL MOTOR"
+MOTIVO_CIFRA_SOAT_CAMBIADA = (
+    "Una cifra de la cuenta SOAT que escribió la IA no salió de la glosa ni del motor "
+    "(por ejemplo el −X % del contrato), y el escrito la dejó tal cual o la cambió por «el "
+    "valor objetado consignado en el expediente»: escríbala bien o quítela antes de radicar"
+)
+
 MARCAS_DE_BLOQUEO = (
     ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
     ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
@@ -171,6 +186,8 @@ MARCAS_DE_BLOQUEO = (
     (MARCA_DOSIS_SIN_CONFIRMAR, MOTIVO_DOSIS_SIN_CONFIRMAR),
     # 20-10-2026 (undécima revisión en contra). Ver `MARCA_DOSIS_EN_DUDA`.
     (MARCA_DOSIS_EN_DUDA, MOTIVO_DOSIS_EN_DUDA),
+    # 20-10-2026 (décima revisión, frente «soat-pct»). Ver `MARCA_CIFRA_SOAT_CAMBIADA`.
+    (MARCA_CIFRA_SOAT_CAMBIADA, MOTIVO_CIFRA_SOAT_CAMBIADA),
     # 09-09-2026 (caso 4). El texto de ratificación dice «se mantiene la
     # respuesta dada en trámite de la glosa inicial» sobre una factura que
     # no tiene ninguna respuesta previa registrada. Es lo primero que la
