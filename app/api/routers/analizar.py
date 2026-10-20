@@ -363,7 +363,7 @@ def _inventario_de_soportes(
     )
 
 
-def fila_que_se_puede_reutilizar(db, numero_factura, codigo_glosa, etapa, cups):
+def fila_que_se_puede_reutilizar(db, numero_factura, codigo_glosa, etapa, cups, texto=""):
     """La glosa ya guardada que este análisis puede ACTUALIZAR, o None.
 
     El anti-duplicado existe para un caso concreto: el auditor abre una glosa
@@ -380,25 +380,38 @@ def fila_que_se_puede_reutilizar(db, numero_factura, codigo_glosa, etapa, cups):
     Sin CUPS no hay forma de probar que sean el mismo servicio, y la regla del
     proyecto es que no se adivina: si la fila guardada sí tiene CUPS, es de
     otro renglón y se deja en paz.
+
+    20-10-2026 (quinta revisión en contra): la factura que el motor saca del
+    texto y está por confirmar se guarda SIN factura. Si no hay fila con esa
+    factura, se reutiliza la que quedó sin factura con el mismo código, etapa,
+    CUPS y el MISMO texto: es la misma glosa. Sin esto, escribir la factura en
+    el campo y volver a analizar (lo que pide el aviso) la dejaba dos veces, y
+    la plata se contaba doble.
     """
-    if not numero_factura or not codigo_glosa:
+    if not codigo_glosa:
         return None
 
     from sqlalchemy import or_ as _or
 
     from app.models.db import GlosaRecord as _GR
 
-    q = (
-        db.query(_GR)
-        .filter(_GR.factura == numero_factura)
-        .filter(_GR.codigo_glosa == codigo_glosa)
-        .filter(_GR.etapa == etapa)
-    )
+    q = db.query(_GR).filter(_GR.codigo_glosa == codigo_glosa).filter(_GR.etapa == etapa)
     if cups:
         q = q.filter(_GR.cups_servicio == cups)
     else:
         q = q.filter(_or(_GR.cups_servicio.is_(None), _GR.cups_servicio == ""))
-    return q.order_by(_GR.creado_en.desc()).first()
+    if numero_factura:
+        fila = q.filter(_GR.factura == numero_factura).order_by(_GR.creado_en.desc()).first()
+        if fila is not None:
+            return fila
+    if not (texto or "").strip():
+        return None
+    return (
+        q.filter(_or(_GR.factura.is_(None), _GR.factura == ""))
+        .filter(_GR.texto_glosa_original == texto)
+        .order_by(_GR.creado_en.desc())
+        .first()
+    )
 
 
 async def _pdfs_del_servidor_para_forense(
@@ -1867,7 +1880,7 @@ async def _persistir_y_responder(
             )
         else:
             existente = fila_que_se_puede_reutilizar(
-                db, numero_factura, resultado.codigo_glosa, etapa, cup_ext
+                db, numero_factura, resultado.codigo_glosa, etapa, cup_ext, texto=tabla_excel
             )
     except Exception as _e_dup:
         logger.debug(f"[ANTI-DUP] Lookup falló: {_e_dup}")
@@ -1892,6 +1905,9 @@ async def _persistir_y_responder(
         # UPDATE de la fila existente — sobreescribe dictamen y campos.
         from datetime import datetime, timezone as _tz
 
+        # La fila que quedó sin factura (por confirmar) recibe la del campo.
+        if numero_factura and not (existente.factura or "").strip():
+            existente.factura = numero_factura
         existente.valor_objetado = val_obj
         existente.valor_aceptado = val_ac
         # El estado, el código y el sello, con la misma regla de re-analizar

@@ -1472,12 +1472,37 @@ async def generar_lote(
                     marcar_usos(db, [p.id for p in pg])
                 from datetime import datetime, timezone as _tz
 
-                g.dictamen = res.dictamen
+                # El papel sale de la MISMA regla de la plata que re-analizar,
+                # con lo guardado (quinta revisión en contra, 20-10): el lote
+                # guardaba la defensa del motor y una ACEPTADA al 100 % quedaba
+                # con un papel «RE9901 … NO ACEPTA» y la base en RE9702. La
+                # plata, el estado y el código no se tocan aquí.
+                from app.api.routers.analizar import _plata_del_escrito
+
+                plata = _plata_del_escrito(
+                    res,
+                    gi,
+                    eps=gi.eps or "",
+                    valor_aceptado=gi.valor_aceptado,
+                    tabla_excel=texto,
+                    contexto_pdf="",
+                    req_id=f"lote-{gid}",
+                    db=db,
+                    con_banner_tarifa=False,
+                    objetado_guardado=float(g.valor_objetado or 0),
+                    frenar_lo_pedido=False,
+                )
+                g.dictamen = plata["dictamen_final"]
                 g.dictamen_generado_en = datetime.now(_tz.utc)
                 g.score = res.score
                 g.modelo_ia = res.modelo_ia
                 if not g.codigo_respuesta:
-                    g.codigo_respuesta = res.tipo.replace("RESPUESTA ", "").strip() or None
+                    _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
+                    g.codigo_respuesta = (
+                        _cod.group(0)
+                        if _cod
+                        else (res.tipo.replace("RESPUESTA ", "").strip() or None)
+                    )
                 db.commit()
                 resumen["procesadas"] += 1
             except Exception as e:

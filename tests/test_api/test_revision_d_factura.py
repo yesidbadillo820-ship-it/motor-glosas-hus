@@ -339,3 +339,56 @@ class TestLaFacturaPorConfirmarNoQuedaGuardada:
         _servidor(monkeypatch, tmp_path, [LA_OTRA, LA_DE_LA_FILA])
         resp, _ = _analizar(client, monkeypatch, f"HUS0000{LA_DE_LA_FILA}\t{AU0601}")
         assert self._factura_guardada(resp["glosa_id"]) == f"HUS0000{LA_DE_LA_FILA}"
+
+
+class TestConfirmarLaFacturaNoDuplicaLaGlosa:
+    """Quinta revisión en contra (20-10). La factura por confirmar deja la fila
+    sin factura; al hacer lo que pide el aviso (escribirla en el campo y volver
+    a analizar), o al repetir el análisis, la misma glosa quedaba dos veces y
+    la plata se contaba doble. Ahora se reutiliza la fila sin factura del mismo
+    texto, y se le escribe la factura confirmada."""
+
+    TEXTO = f"{AU0601} - REVISADA LA FACTURA {LA_DE_LA_FILA}"
+
+    @staticmethod
+    def _filas(texto):
+        from app.database import SessionLocal
+        from app.models.db import GlosaRecord
+
+        s = SessionLocal()
+        try:
+            return [
+                (g.id, (g.factura or "").strip())
+                for g in s.query(GlosaRecord).filter(GlosaRecord.texto_glosa_original == texto)
+            ]
+        finally:
+            s.close()
+
+    def _limpiar(self):
+        from app.database import SessionLocal
+        from app.models.db import GlosaRecord
+
+        s = SessionLocal()
+        try:
+            s.query(GlosaRecord).filter(GlosaRecord.texto_glosa_original == self.TEXTO).delete()
+            s.commit()
+        finally:
+            s.close()
+
+    def test_escribir_la_factura_y_volver_a_analizar_es_la_misma_fila(
+        self, client, monkeypatch, tmp_path
+    ):
+        self._limpiar()
+        _servidor(monkeypatch, tmp_path, [LA_OTRA, LA_DE_LA_FILA])
+        primero, _ = _analizar(client, monkeypatch, self.TEXTO)
+        segundo, _ = _analizar(client, monkeypatch, self.TEXTO, numero_factura=LA_DE_LA_FILA)
+        assert segundo["glosa_id"] == primero["glosa_id"]
+        assert self._filas(self.TEXTO) == [(primero["glosa_id"], LA_DE_LA_FILA)]
+
+    def test_repetir_con_el_campo_vacio_tampoco_duplica(self, client, monkeypatch, tmp_path):
+        self._limpiar()
+        _servidor(monkeypatch, tmp_path, [LA_OTRA, LA_DE_LA_FILA])
+        primero, _ = _analizar(client, monkeypatch, self.TEXTO)
+        segundo, _ = _analizar(client, monkeypatch, self.TEXTO)
+        assert segundo["glosa_id"] == primero["glosa_id"]
+        assert len(self._filas(self.TEXTO)) == 1
