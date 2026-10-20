@@ -184,7 +184,16 @@ def restaurar(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
-    """Restaura una versión anterior del dictamen como la versión vigente."""
+    """Restaura una versión anterior del dictamen como la versión vigente.
+
+    Solo cambia el papel. Si el papel de la versión no dice la misma plata que
+    la glosa hoy (el código de respuesta; en una aceptación total, lo
+    aceptado; en una parcial, lo aceptado y lo objetado), contesta 409 y no
+    toca nada: la plata se cambia con «Re-analizar» (sexta y séptima revisión
+    del 20-10-2026, ver `plata_de_la_version`).
+    """
+    from app.services.plata_de_la_version import por_que_no_se_restaura
+
     glosa = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
@@ -198,6 +207,9 @@ def restaurar(
     )
     if not v:
         raise HTTPException(404, "Versión no encontrada")
+    motivo = por_que_no_se_restaura(glosa, v.dictamen_html)
+    if motivo:
+        raise HTTPException(409, motivo)
 
     # Snapshot del dictamen actual antes de sobrescribir
     db.add(
