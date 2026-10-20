@@ -3128,3 +3128,25 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   La otra opción es guardar el escrito nuevo y cambiar también el código de
   la base. *(20-10-2026 · séptima revisión en contra · decide Yesid; es
   plata)*
+- **P-97 · La partición por dosis: ¿guarda sola lo aceptado o lo confirma el
+  gestor?** Cuando la glosa objeta dosis y la historia registra solo una
+  parte (por ejemplo 15 de 18), el motor escribe el escrito «ACEPTA
+  PARCIALMENTE LA GLOSA POR 3 DOSIS… EQUIVALENTES A $330.000» con RE9801. La
+  base, en cambio, guardaba $0 aceptados, y el Excel del DGH saldría RE9801
+  con $0. *Mientras tanto:* no se mueve la plata. El escrito queda NO LISTO,
+  con la cifra, y «Aplicar recomendación» la escribe en «Valor aceptado».
+  Después se vuelve a analizar. Si el gestor escribe otra cifra, manda la
+  suya, sin aviso (regla del 06-10). ¿Quiere que el motor avise cuando la
+  cuenta por dosis da otra? *(20-10-2026 · novena revisión en contra · decide
+  Yesid; es plata)*
+- **P-98 · ¿El Excel del DGH deja por fuera las glosas que el motor dejó NO
+  LISTO?** Hoy `/exportar/dgh` no las filtra, con ningún motivo. Así, una
+  glosa frenada, por ejemplo una partición por dosis sin confirmar, sale con
+  su código y su plata tal como están. *Mientras tanto:* salen. *(20-10-2026
+  · novena revisión en contra · decide Yesid; es plata)*
+- **P-99 · Material de osteosíntesis con un contrato SOAT −X %.** El párrafo
+  del Anexo No. 9 se apoya en el art. 87 del Decreto 2423. Con un contrato
+  SOAT −X % (COOSALUD, FAMISANAR), el escrito queda NO LISTO por «contradice el
+  contrato». ¿Está bien así, o el párrafo debe decir otra cosa cuando hay
+  contrato? *Mientras tanto:* NO LISTO. *(20-10-2026 · novena revisión en
+  contra · decide Yesid)*

@@ -412,6 +412,39 @@ alta en lo que cambió en la séptima. Confirmó 2:
 
 Control completo VERDE con 21.748 pruebas.
 
+**16. La novena revisión en contra (20-10).** Hizo un barrido de las cifras
+que el motor pone en el escrito. Confirmó 3 defectos altos y uno medio, que
+venían de antes de este frente, y todos tenían la misma causa: las dos
+limpiezas de cifras solo conocían la cuenta de tarifa del motor, no los demás
+textos que el motor arma. Las cifras de esos textos se cambiaban por «EL VALOR
+OBJETADO CONSIGNADO EN EL EXPEDIENTE»:
+
+- **la liquidación SOAT de una cirugía** que el motor le da a la IA con la
+  orden de escribirla: el papel decía «180,12 UVB × $12.110 = EL VALOR
+  OBJETADO…», es decir, que el total SOAT ($2.181.300) era lo objetado
+  ($300.000);
+- **el precio del Anexo No. 9** del material de osteosíntesis: «CUYO PRECIO
+  DE VENTA UNITARIO ES DEL VALOR OBJETADO…»;
+- **el párrafo de la partición por dosis**: no decía cuánto se acepta;
+- (medio) con la plata escrita con centavos («2.800,00»), las cuentas se
+  armaban con los centavos pegados.
+
+Ahora las dos limpiezas reciben esos textos del motor y arman las cuentas sin
+los centavos. Una cifra inventada por la IA se sigue cambiando.
+
+**La plata de la partición por dosis (P-97).** El papel aceptaba una parte
+(por ejemplo 3 de 18 dosis, $330.000) con RE9801, pero la base guardaba $0
+aceptados. No hay decisión de Yesid sobre guardar esa plata. Mientras decide,
+el escrito queda NO LISTO con la cifra, y «Aplicar recomendación» la escribe
+en «Valor aceptado».
+
+Quedan como preguntas: P-97 (la partición por dosis), P-98 (si el Excel del DGH
+deja por fuera las glosas NO LISTO) y P-99 (el párrafo del Anexo No. 9 cuando
+hay un contrato SOAT −X %). Control completo VERDE con 21.803 pruebas.
+
+**El PR #986 se fusionó el 20-10 con todo lo anterior** (hasta la novena
+revisión, `045ca52f`). Lo que sigue va en un PR nuevo.
+
 **Comprobado en el navegador** (Chromium) con el motor de prueba. Después de
 la revisión, los agentes repitieron en Chromium cada escenario: el 422 y el
 reintento con la misma plata, «Aceptar 100 %» en la glosa abierta (sale
@@ -493,6 +526,12 @@ revisión:
     valor que cambia la entidad al volver a subir la recepción (¿manda el
     guardado o el del archivo?) y la inicial contestada que llega en la hoja
     R con el mismo consecutivo (¿es la ratificación o la misma glosa?);
+  - **P-97 a P-99** (novena revisión): la partición por dosis, el Excel del
+    DGH con las glosas NO LISTO y el Anexo No. 9 con un contrato SOAT −X %;
+  - de la novena revisión, de redacción: cuando la limpieza cambia un
+    $100.000,00 inventado deja «,00» pegado a la frase neutra; la de la Ronda
+    13 se lleva el punto que cierra la oración; «DE EL VALOR» no siempre se
+    contrae;
   - **P-94 a P-96** (séptima revisión): cuál fecha de radicación manda
     cuando choca la del formulario con la guardada (y si se buscan las glosas
     analizadas a mano antes del 20-10, que no la tienen), el plazo del
@@ -667,6 +706,12 @@ revisión:
     pactado, lo aceptado, la diferencia y el texto fijo del motor);
   - `plata_de_la_version.py`: sin código guardado se compara con el del papel
     vigente; la informativa RE9701 se lee como $0.
+- Novena revisión en contra: `glosa_service.py`, `_textos_del_motor`
+  (`ctx_oficial`, `_parr_maos`, `_parr_dosis`) en las dos listas de cifras
+  legítimas, `_montos_sin_centavos` para las cuentas, la Ronda 13 compara
+  también sin centavos; `motivo_dosis_sin_confirmar` y
+  `recuadro_dosis_sin_confirmar`; `marcas_de_bloqueo.py`, la marca de la
+  partición sin confirmar.
 - Octava revisión en contra: `glosa_service.py`, la llamada a
   `_neutralizar_alucinaciones_prompt` recibe además las cifras de
   `_cifras_de_las_cuentas`.
@@ -685,6 +730,8 @@ revisión:
   - P-80: `tests/test_services/test_consulta_soportes.py`,
     `tests/test_api/test_consulta_soportes_ruta.py` y
     `tests/test_frontend/test_preguntas_a_los_pdf.py`;
+  - novena revisión: `tests/test_api/test_revision_i_listas.py` y
+    `tests/test_api/test_revision_i_dosis.py` (nuevas);
   - octava revisión: `tests/test_api/test_revision_h_cifra.py` (nueva);
   - séptima revisión: `tests/test_api/test_revision_g_fecha.py` y
     `tests/test_api/test_revision_g_cifra.py` (nuevas), y más casos en
