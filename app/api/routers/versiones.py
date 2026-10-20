@@ -187,9 +187,10 @@ def restaurar(
     """Restaura una versión anterior del dictamen como la versión vigente.
 
     Solo cambia el papel. Si el papel de la versión no dice la misma plata que
-    la glosa hoy (el código de respuesta y, en una parcial, lo aceptado),
-    contesta 409 y no toca nada: la plata se cambia con «Re-analizar»
-    (sexta revisión del 20-10-2026, ver `plata_de_la_version`).
+    la glosa hoy (el código de respuesta; en una aceptación total, lo
+    aceptado; en una parcial, lo aceptado y lo objetado), contesta 409 y no
+    toca nada: la plata se cambia con «Re-analizar» (sexta y séptima revisión
+    del 20-10-2026, ver `plata_de_la_version`).
     """
     from app.services.plata_de_la_version import por_que_no_se_restaura
 

@@ -31,8 +31,8 @@ INDEX = RAIZ / "static" / "index.html"
 
 DETALLE = (
     "No se restauró: esa versión del escrito dice RE9901: no acepta la glosa ($0 "
-    "aceptados), y la glosa hoy está en RE9702, con $804.000 aceptados (estado "
-    "ACEPTADA). Restaurarla dejaría un escrito que dice otra plata que la base y el "
+    "aceptados), y la glosa hoy está en RE9702, con $804.000 aceptados de $804.000 "
+    "objetados (estado ACEPTADA). Restaurarla dejaría un escrito que dice otra plata que la base y el "
     "Excel del DGH. Restaurar solo cambia el texto, no la plata: para cambiar la plata "
     "use «Re-analizar» con el modo que corresponda. No se cambió nada."
 )
