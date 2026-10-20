@@ -1031,8 +1031,8 @@ class TestLaObservacionContraLosValores:
         [
             ("SSS LEVANTA GLOSA, LA IPS ANEXA SOPORTE", 0, 0, "toda la glosa quedaría"),
             ("IPS ACEPTA GLOSA POR INSUMO NO FACTURABLE", 0, 0, "toda la glosa quedaría"),
-            ("SSS LEVANTA GLOSA", 20_000, 0, "la SSS LEVANTA"),
-            ("IPS ACEPTA GLOSA PARCIAL", 0, 20_000, "la IPS ACEPTA"),
+            ("SSS LEVANTA GLOSA", 20_000, 0, "lo aceptado por la SSS está en $0"),
+            ("IPS ACEPTA GLOSA PARCIAL", 0, 20_000, "lo aceptado por la IPS está en $0"),
         ],
     )
     def test_dice_levanta_o_acepta_y_el_valor_esta_en_cero(
@@ -1151,10 +1151,14 @@ class TestLoQueNoSeLeiaYSeCallaba:
         letras = mallas.ubicar_columnas(ws).letras()
         assert (letras["respuesta_acepta_ips"], letras["respuesta_no_acepta_ips"]) == ("BQ", "BR")
         (d,) = _leer(contenido).decisiones
-        assert "La IPS aceptó $10.000 al responder la glosa" in d.bloqueo
+        assert d.aceptado_en_respuesta == 10_000
+        # La hoja no trae nada aceptado en la glosa inicial: no se escribe.
         m = _mesa(db, (900001, "FA0603", 50_000))
         p = _aplicar(db, m, contenido)
         assert (p["aplicadas"], p["total_revisar"]) == (0, 1)
+        assert "aceptó $10.000 al responder la glosa" in p["revisar"][0]["motivo"]
+        (x,) = mesa_svc.lineas_de(db, m.id)
+        assert not mesa_svc._decidido(x)
 
     def test_el_radicado_es_la_casilla_de_al_lado_y_nada_mas(self):
         def rotulo_mas_alla(ws):
@@ -1205,3 +1209,147 @@ class TestElTopeEsDeTodoElEnvio:
         monkeypatch.setattr(mallas, "MAX_TOTAL_ENVIO", len(libro) + 10)
         with pytest.raises(mallas.ArchivoMuyGrande):
             mallas.leer_mallas([("a.xlsx", libro), ("b.xlsx", libro)])
+
+
+# ══ 7. Las mallas de 2022 a 2024 (lote de 194 facturas, 20-10-2026) ══════
+class TestLoAceptadoAlResponderVaDentroDeLaMalla:
+    """Esas mallas reparten TODA la glosa: lo que la IPS aceptó al responderla
+    (BQ) va dentro de su «VALOR ACEPTADO IPS». A la mesa entra solo lo que
+    falta, así que se descuenta lo aceptado en la glosa inicial de la hoja."""
+
+    def test_se_descuenta_lo_aceptado_en_la_glosa_inicial(self, db):
+        # Caso real: glosa $27.500, ya aceptado $21.900; la malla dice IPS
+        # $21.900 y SSS $5.600.
+        m = _mesa(db, (900001, "FA0603", 27_500, 21_900))
+        r = Renglon(bloques={"FINANCIERA": Glosa(FA0603, 27_500, 21_900, 5_600, "SSS LEVANTA")})
+        r.respuesta_acepta = 21_900
+        p = _aplicar(db, m, _malla(r))
+        assert (p["aplicadas"], p["total_revisar"], p["total_respuesta_distinta"]) == (1, 0, 0)
+        (x,) = mesa_svc.lineas_de(db, m.id)
+        assert (x.acepta_ips, x.levanta_entidad, x.ratificado) == (0, 5_600, 0)
+        assert mesa_svc.texto_del_acta(x) == mesa_svc.FRASE_EPS_LEVANTA
+
+    def test_acepta_mas_de_lo_ya_aceptado_queda_como_aceptado_en_la_mesa(self, db):
+        m = _mesa(db, (900001, "FA0603", 4_072_400, 104_400))
+        r = Renglon(
+            bloques={
+                "FINANCIERA": Glosa(FA0603, 4_072_400, 383_160, 1_587_440, "IPS ACEPTA GLOSA X")
+            }
+        )
+        r.respuesta_acepta = 104_400
+        p = _aplicar(db, m, _malla(r))
+        assert p["aplicadas"] == 1
+        (x,) = mesa_svc.lineas_de(db, m.id)
+        assert (x.acepta_ips, x.levanta_entidad, x.ratificado) == (278_760, 1_587_440, 2_101_800)
+        assert x.pendiente == 0
+
+    def test_lo_aceptado_completo_en_la_glosa_inicial_no_se_escribe(self, db):
+        m = _mesa(db, (900001, "FA0603", 104_400, 104_400))
+        r = Renglon(bloques={"FINANCIERA": Glosa(FA0603, 104_400, 104_400, 0, "IPS ACEPTA GLOSA")})
+        r.respuesta_acepta = 104_400
+        p = _aplicar(db, m, _malla(r))
+        assert (p["aplicadas"], p["ya_aceptadas_en_glosa_inicial"], p["total_revisar"]) == (0, 1, 0)
+        (x,) = mesa_svc.lineas_de(db, m.id)
+        assert not mesa_svc._decidido(x)
+        assert x.radicado == "20259999000001"
+
+    def test_si_la_malla_acepta_menos_de_lo_ya_aceptado_va_a_revisar(self, db):
+        m = _mesa(db, (900001, "FA0603", 50_000, 20_000))
+        r = Renglon(bloques={"FINANCIERA": Glosa(FA0603, 50_000, 10_000, 40_000, "SSS LEVANTA")})
+        r.respuesta_acepta = 20_000
+        p = _aplicar(db, m, _malla(r))
+        assert (p["aplicadas"], p["total_revisar"]) == (0, 1)
+        (x,) = mesa_svc.lineas_de(db, m.id)
+        assert not mesa_svc._decidido(x)
+
+    def test_si_la_malla_y_la_hoja_dicen_distinto_lo_aceptado_se_avisa(self, db):
+        """Caso real HUS…290350: la malla dice que la IPS aceptó $639.500 al
+        responder y la hoja trae $1.639.500. En la mesa vale lo de la hoja (la
+        suma cierra con ella) y el parte lo dice."""
+        m = _mesa(db, (900001, "FA0603", 4_076_400, 1_609_500), (900001, "SO0801", 174_139, 30_000))
+        r = Renglon(
+            bloques={
+                "FINANCIERA": Glosa(FA0603, 4_076_400, 2_727_900, 1_348_500, "IPS ACEPTA GLOSA X"),
+                "BASE DE DATOS": Glosa(SO0801, 174_139, 174_139, 0, "IPS ACEPTA GLOSA Y"),
+            }
+        )
+        r.respuesta_acepta = 639_500
+        p = _aplicar(db, m, _malla(r))
+        assert p["aplicadas"] == 2
+        (aviso,) = p["respuesta_distinta"]
+        assert (aviso["en_la_malla"], aviso["en_la_hoja"]) == (639_500, 1_639_500)
+        a, b = mesa_svc.lineas_de(db, m.id)
+        assert (a.acepta_ips, a.levanta_entidad) == (1_118_400, 1_348_500)
+        assert (b.acepta_ips, b.levanta_entidad) == (144_139, 0)
+
+
+class TestElRadicadoDentroDelRotulo:
+    @pytest.mark.parametrize(
+        "rotulo,radicado",
+        [
+            ("Radicado: 20240000000646     Lote: OG000020001", "20240000000646"),
+            ("Radicado: 2022P000000091     Lote: OG000022172", "2022P000000091"),
+            ("Radicado: 2023P000000636 PART2     Lote: OG000020165", "2023P000000636 PART2"),
+        ],
+    )
+    def test_se_lee_de_la_misma_casilla_del_rotulo(self, rotulo, radicado):
+        def en_el_rotulo(ws):
+            ws["A5"], ws["B5"] = rotulo, None
+
+        lec = _leer(_retocar(_malla(_levanta_todo(), radicado=None), en_el_rotulo))
+        (d,) = lec.decisiones
+        assert d.radicado == radicado
+        assert not any("no trae el radicado" in a["motivo"] for a in lec.avisos)
+
+
+class TestElVeredictoEsLaPrimeraFrase:
+    """La observación trae después la historia de las respuestas; el
+    veredicto de la entidad es lo que va antes de la primera coma o punto."""
+
+    def test_la_historia_no_confunde_el_veredicto(self):
+        obs = (
+            "SSS RATIFICA GLOSA TOTAL $50.000. USUARIO CON REGISTRO EN SISBEN. "
+            "116 ESE HUS NO ACEPTA GLOSA // 2DA RESPUESTA EN CONCILIACION ESE HUS ACEPTA "
+            "GLOSA POR $10.000"
+        )
+        r = Renglon(bloques={"FINANCIERA": Glosa(FA0603, 50_000, 0, 0, obs)})
+        (d,) = _leer(_malla(r)).decisiones
+        assert d.bloqueo == ""
+        assert d.sin_conciliar == 50_000
+
+    def test_el_valor_de_un_item_en_la_frase_no_frena(self):
+        """«IPS ACEPTA GLOSA $58500 1 INTERCONSULTA…» en un bloque que acepta
+        $328.500: el valor es de un ítem; las casillas mandan."""
+        obs = "IPS ACEPTA GLOSA $58500 1 INTERCONSULTA POR CARDIOLOGIA"
+        r = Renglon(bloques={"FINANCIERA": Glosa(FA0603, 909_000, 328_500, 580_500, obs)})
+        (d,) = _leer(_malla(r)).decisiones
+        assert d.bloqueo == ""
+
+    def test_ratifica_sin_nada_sin_conciliar_va_a_revisar(self):
+        r = Renglon(bloques={"FINANCIERA": Glosa(FA0603, 50_000, 0, 50_000, "SSS RATIFICA GLOSA")})
+        (d,) = _leer(_malla(r)).decisiones
+        assert "no queda nada sin conciliar" in d.bloqueo
+
+
+class TestElConceptoSinLaHistoria:
+    def test_los_tramos_de_la_ips_son_el_concepto(self):
+        obs = (
+            "IPS ACEPTA GLOSA PARCIAL $621000 POR MVC EN PIPERACILINA. SE RECONOCE SEGUN "
+            "TARIFAS. GLOSA $1.552.500, SSS LEVANTA LA DIFERENCIA $931500.// IPS ACEPTA GLOSA "
+            "$418.000 LAS TRASFUSIONES NO FACTURABLES. RESPUESTA MEDICA: SE RATIFICA"
+        )
+        assert mallas.concepto_de_la_observacion(obs) == (
+            "$621000 POR MVC EN PIPERACILINA; $418.000 LAS TRASFUSIONES NO FACTURABLES"
+        )
+
+    def test_una_observacion_larga_sin_tramo_de_la_ips_no_se_vuelve_concepto(self, db):
+        obs = "SSS RATIFICA GLOSA $1.045.600 ELEMENTOS DE PROTECCION. RESPUESTA MEDICA: " + (
+            "SE RATIFICA GLOSA POR INSUMOS " * 10
+        )
+        assert mallas.concepto_de_la_observacion(obs) == ""
+        m = _mesa(db, (900001, "FA0603", 50_000))
+        r = Renglon(bloques={"FINANCIERA": Glosa(FA0603, 50_000, 10_000, 20_000, obs)})
+        _aplicar(db, m, _malla(r))
+        (x,) = mesa_svc.lineas_de(db, m.id)
+        assert mesa_svc.estado_del_texto(x)["falta_concepto"]
+        assert "POR CONCEPTO DE" not in mesa_svc.texto_del_acta(x)
