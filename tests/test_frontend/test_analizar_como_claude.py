@@ -194,7 +194,9 @@ class TestLaFacturaDelTexto:
     def test_la_guia_y_la_pastilla_ofrecen_la_de_la_fila(self):
         assert "(paFacturaDeLaFila() || '')" in HTML
         assert "factura_sugerida: (fac || pregunta) ? '' : paFacturaDeLaFila(texto)" in HTML
-        assert "var facTexto = pegado ? paFacturaDeLaFila(nuevo) : '';" in HTML
+        # Para decidir si lo pegado es OTRA glosa cuenta cualquier factura del
+        # texto (MP-01): borrar de más es el lado seguro.
+        assert "var facTexto = pegado ? paFacturaDelTexto(nuevo) : '';" in HTML
 
     def test_la_misma_escrita_dos_veces_es_una(self, tmp_path):
         f = correr("paFacturaDelTexto('HUS0000541440 ... HUS 541440')", tmp_path)

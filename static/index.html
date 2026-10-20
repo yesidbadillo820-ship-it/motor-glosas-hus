@@ -18891,7 +18891,10 @@ function _paAnotarGlosa(texto){
 
 // Puro: ¿el texto nombra una factura que no es la del campo?
 function _paOtraFactura(texto, campo){
-  var f = paFacturaDeLaFila(texto);
+  // Para decidir si es OTRA glosa cuenta cualquier factura que nombre el texto
+  // (MP-01, caso del 19-10): borrar de más es el lado seguro; lo que se OFRECE
+  // escribir sale de paFacturaDeLaFila.
+  var f = paFacturaDelTexto(texto);
   return !!f && !_paMismaFactura(f, campo);
 }
 
@@ -18924,7 +18927,7 @@ function paCambioDeTexto(ev){
   // Lo pegado nombra una factura que no es la del campo: los datos de los
   // campos son de otra glosa, aunque el texto se parezca (la misma plantilla
   // de la EPS con otro número).
-  var facTexto = pegado ? paFacturaDeLaFila(nuevo) : '';
+  var facTexto = pegado ? paFacturaDelTexto(nuevo) : '';
   var facCampo = _paVal('f-factura');
   var otraFactura = !!facTexto && Number(facTexto.replace(/\D/g, '')) !== Number(facCampo.replace(/\D/g, ''));
   // Al abrir una glosa de Mis glosas la caja queda vacía, para escoger un
@@ -19204,8 +19207,9 @@ function paFacturaDelTexto(texto){
 // arranca el texto, solo o con su rótulo («FACTURA HUS548170 - …»). La que la
 // entidad nombra dentro de la observación no se ofrece: en una FA2702 es la
 // OTRA factura, donde dice que ya se cobró (cuarta revisión en contra, 20-10).
-// Las preguntas a los PDF siguen con paFacturaDelTexto: ahí la factura que se
-// nombra es la que se pregunta.
+// Las preguntas a los PDF y la decisión de si lo pegado es OTRA glosa siguen
+// con paFacturaDelTexto: ahí la factura que se nombra es la que se pregunta, y
+// borrar los campos de más es el lado seguro (MP-01).
 function paFacturaDeLaFila(texto){
   if(texto === undefined) texto = _paVal('f-glosa');
   var t = String(texto || '').trim(), cand = [];
