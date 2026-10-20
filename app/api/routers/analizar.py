@@ -3628,6 +3628,12 @@ async def preview_glosa(
         "prefijo": prefijo,
         "concepto": concepto,
         "valor_objetado": valores.get("objetado", 0) or 0,
+        # Lo objetado con el MISMO lector del freno de /analizar
+        # (`objetado_del_texto`): es el tope de la guía. El recuadro sigue con
+        # `valor_objetado`. Con tres renglones de $4.500 y «TOTAL OBJETADO:
+        # $ 13.500», `valor_objetado` es 4.500 y el freno lee 13.500: la guía
+        # negaba lo que el análisis guarda (revisión d del 19-10).
+        "objetado_del_freno": objetado_del_texto(texto),
         "valor_facturado": valores.get("facturado", 0) or 0,
         "valor_reconocido": valores.get("reconocido", 0) or 0,
         "eps_detectada": eps_detectada,

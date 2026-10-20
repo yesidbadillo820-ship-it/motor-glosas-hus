@@ -621,7 +621,9 @@ class TestLaEtapaComoLaLeeElServidor:
     def test_la_vista_previa_lo_avisa(self):
         cuerpo = _funcion("paPreviewLive")
         assert "paEtapaSugeridaLlego(texto, d.etapa_sugerida || '')" in cuerpo
-        assert "PA_OBJETADO = { texto: texto, valor: Number(d.valor_objetado) || 0 }" in cuerpo
+        # Desde la revisión d del 19-10, lo objetado del freno, no el del recuadro
+        # (test_revision_d_pantalla.py).
+        assert "PA_OBJETADO = { texto: texto, valor: Number(d.objetado_del_freno) || 0 }" in cuerpo
 
 
 class TestElTecladoEnLaGuiaYElMenu:

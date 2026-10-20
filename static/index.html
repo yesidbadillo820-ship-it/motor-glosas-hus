@@ -18513,7 +18513,9 @@ function paGuiaEnElPaso(id){
 }
 
 // Lo objetado que se conoce de esta glosa: el guardado de la glosa abierta o
-// el que leyó /analizar/preview en ESTE texto. 0 si no se sabe (no se adivina).
+// el que leyó /analizar/preview en ESTE texto con el lector del freno de
+// /analizar (objetado_del_freno, revisión d del 19-10). 0 si no se sabe (no
+// se adivina).
 var PA_OBJETADO = { texto: '', valor: 0 };
 function paObjetadoConocido(){
   if(typeof window !== 'undefined' && window._glosa_id_actual) return Number(window._glosa_abierta_objetado || 0);
@@ -33791,8 +33793,11 @@ async function paPreviewLive(){
     if(!r.ok) return;
     const d = await r.json();
     // Lo objetado que el servidor lee en ESTE texto: la guía avisa si lo
-    // aceptado lo pasa (revisión del 19-10).
-    if(typeof PA_OBJETADO !== 'undefined') PA_OBJETADO = { texto: texto, valor: Number(d.valor_objetado) || 0 };
+    // aceptado lo pasa (revisión del 19-10). Es el del freno de /analizar
+    // (objetado_del_freno), no el del recuadro: con un TOTAL de varios
+    // renglones el recuadro lee el primero y la guía negaba lo que el
+    // análisis guarda (revisión d del 19-10). Sin ese dato no hay tope.
+    if(typeof PA_OBJETADO !== 'undefined') PA_OBJETADO = { texto: texto, valor: Number(d.objetado_del_freno) || 0 };
     // La etapa que el servidor lee en ESTE texto: la guía la marca (MP-03) y,
     // si ya estaba preguntándola, se vuelve a pintar con la del servidor.
     if(typeof paEtapaSugeridaLlego === 'function') paEtapaSugeridaLlego(texto, d.etapa_sugerida || '');
