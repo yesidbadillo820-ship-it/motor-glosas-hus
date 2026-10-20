@@ -239,6 +239,32 @@ hallazgos, 30 confirmados. Quedaron así:
   CLÍNICA» del escrito con un aviso falso; un extracto se tomaba por copia; un
   « (1)» con otro texto también; el aviso prometía que no se pagaba lectura.
 
+**10. La tercera revisión en contra (20-10).** Una tercera ronda revisó solo
+lo que cambió en la segunda: 25 hallazgos, 24 confirmados (dos repetidos).
+Quedaron así:
+
+- **Plata (3):** re-analizar todavía aceptaba en bloque una glosa de dos
+  causales escritas como las manda COOSALUD («TA 08 01 … SO 08 01 …») o en
+  minúsculas, porque contaba las causales distinto que «Analizar». Ahora hay
+  una sola forma de contarlas. El freno de la nota crédito va antes de leer
+  los PDF del servidor y del auditor forense, y lo aceptado de más se niega
+  antes de llamar a la IA.
+- **Pantalla (4):** la guía ya no deja pasar lo aceptado de más en un análisis
+  nuevo; el dictamen rehecho no se queda viejo en la tarjeta si el gestor ya
+  pasó a otro concepto; un valor como 512,40 que viene de la base se puede
+  leer y mandar.
+- **Preguntas a los PDF (10):** una página de texto con una imagen grande ya
+  no se toma por escaneada; «Complicaciones: No» en el renglón de abajo ya no
+  tumba la cita; «SIN REALIZAR» sí la pone en duda; el CUV del servidor ya no
+  cuenta como documento sin leer; la tarjeta nombra todos los documentos que
+  faltaron; una página girada se mide bien; la fecha con el mes primero
+  («julio 12 de 2026») se reconoce.
+- **PDF que se suman (7):** el motor ya no da por anexada la historia
+  clínica solo porque haya una hoja de medicamentos o una orden; la factura
+  sacada del texto llega a la búsqueda de soportes; «historia clinica
+  538275.pdf» subida cuenta como historia; el mismo escaneado subido con otro
+  nombre no se paga dos veces; los avisos a la IA ya no dicen nada falso.
+
 **Comprobado en el navegador** (Chromium) con el motor de prueba. Después de
 la revisión, los agentes repitieron en Chromium cada escenario: el 422 y el
 reintento con la misma plata, «Aceptar 100 %» en la glosa abierta (sale
@@ -304,6 +330,14 @@ revisión:
     sin avisar en la espera;
   - el auditor forense manda 5 PDF subidos a Anthropic y la lista entera (hasta
     10) a Gemini;
+  - de la tercera revisión: una nota corta (5 o 6 renglones) o una figura con
+    un pie corto todavía se toman por escaneadas (lado seguro: «revíselas a
+    ojo»); «egresa sin colecistectomía» no se reconoce como duda; una página
+    que no cabe en el cupo queda sin ver; si la factura sacada del texto no es
+    la de la fila, el aviso dice «el campo dice X» aunque el campo esté vacío;
+    un «FACTURA … CON SOPORTES.pdf» subido cuenta como factura (P-87);
+  - **P-88:** ¿una hoja de medicamentos o una orden leídas bastan para decir
+    «se anexa la historia clínica»? Hoy no;
   - en las preguntas a los PDF, «Dr. Pérez» sale «no está escrito así» aunque
     la página diga DR. JUAN CARLOS PEREZ GOMEZ; la DQX del servidor queda de
     sexta y no se lee (la respuesta lo dice); la regla de la página escaneada
@@ -429,6 +463,10 @@ revisión:
   - P-80: `tests/test_services/test_consulta_soportes.py`,
     `tests/test_api/test_consulta_soportes_ruta.py` y
     `tests/test_frontend/test_preguntas_a_los_pdf.py`;
+  - tercera revisión: `tests/test_api/test_revision_c_plata.py`,
+    `tests/test_api/test_revision_c_soportes.py`,
+    `tests/test_frontend/test_revision_c_pantalla.py`, y más casos en los de
+    P-80;
   - segunda revisión: `tests/test_api/test_revision_b_plata.py`,
     `tests/test_api/test_revision_b_soportes.py`,
     `tests/test_frontend/test_revision_b_pantalla.py`, y más casos en los de

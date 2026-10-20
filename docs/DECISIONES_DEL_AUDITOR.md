@@ -2069,6 +2069,16 @@ preguntarle a los PDF (MP-09).
       escaneada, y un PDF con clave lo dice;
     - cada pregunta grande le manda a Groq unas 20.000 letras (antes, unas
       11.000): gasta más del cupo por minuto que comparte con el dictamen.
+  - *Lo propuso Claude después de la tercera revisión en contra (20-10):*
+    - «se da de alta SIN REALIZAR…» pone en duda la cita; «sin
+      complicaciones» o «sin novedad» no;
+    - un campo del renglón de abajo («Complicaciones: No», «Cama No: 305») no
+      tumba la cita;
+    - el RIPS, el XML y el CUV del servidor no cuentan como documentos que
+      podían tenerlo;
+    - una página de texto con una imagen grande (membrete de hoja completa,
+      fotos) no es escaneada si su texto cubre al menos el 10 % del alto de la
+      hoja. El 10 % se midió con PDF armados, no con un escaneado real del HUS.
   - → *Sin preguntar:* así.
 
 ### Ya no se hace (cambiado después)
