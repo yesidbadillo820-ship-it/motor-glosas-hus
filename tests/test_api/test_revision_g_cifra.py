@@ -357,3 +357,198 @@ def test_por_el_camino_del_texto_fijo_la_red_sigue_corriendo(
     assert r.status_code == 200, r.text
     assert len(espia) == 1, "la red no corrió en el texto fijo"
     assert any("100.000" in c for c in espia[0]), espia[0]
+
+
+# ── Los textos fijos que traen la tarifa del motor (revisión del arreglo) ────
+# La revisión en contra del arreglo de arriba encontró el mismo defecto por
+# otro camino: los textos que arma el motor sin la IA y que llevan la tarifa
+# (la ratificación con la cuenta, decisión de Yesid del 07-10; el texto
+# canónico del Dispensario con el ítem del anexo; la tarifa exacta) perdían la
+# cifra cuando la tarifa era de $100.000 o de $1.000.000 y no estaba escrita en
+# la glosa. El papel quedaba diciendo que la tarifa del anexo era «EL VALOR
+# OBJETADO CONSIGNADO EN EL EXPEDIENTE», y eso es falso: la glosa objeta otra
+# cifra. Con $17.000 o $87.500 la cifra se conservaba.
+@pytest.fixture
+def motor_sin_ia(monkeypatch):
+    """`GlosaService.analizar` completo, sin expediente y sin la IA: lo que
+    escriba sale del motor. Devuelve las llamadas a la IA (deben ser cero)."""
+    import app.services.dictamen_directo as dd
+    import app.services.few_shot_gold as fsg
+    import app.services.glosa_service as gs
+    import app.services.soportes_autodiscovery_service as sas
+    from tests.test_services.test_lo_que_mostro_la_repeticion_del_07_10 import _SinExpediente
+
+    monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
+    monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: [])
+    monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
+    llamadas: list[str] = []
+
+    async def _ia(self, system, user, eps="", codigo="", **k):
+        llamadas.append(user)
+        return "<argumento>NO DEBERÍA LLAMARSE</argumento>", "prueba/fija"
+
+    monkeypatch.setattr(gs.GlosaService, "_llamar_ia", _ia)
+    return llamadas
+
+
+def _tarifa_del_anexo(pactado: int, facturado: int = 0) -> dict:
+    """La creatinina del anexo de COOSALUD (prueba del 07-10), con otro valor."""
+    from tests.test_services.test_lo_que_mostro_la_repeticion_del_07_10 import _info
+
+    info = _info()
+    info["valor_pactado_calc"] = float(pactado)
+    info["tarifa"]["valor_pactado"] = float(pactado)
+    if facturado:
+        info["valor_facturado"] = float(facturado)
+        info["recomendacion"] = {"accion": "DEFENDER_TOTAL"}
+    return info
+
+
+async def _escrito_del_motor(datos: dict, info_tarifa: dict | None = None) -> str:
+    import app.services.glosa_service as gs
+    from app.models.schemas import GlosaInput
+
+    r = await gs.GlosaService(groq_api_key=None).analizar(
+        GlosaInput(**datos), contratos_db={}, info_tarifa=info_tarifa
+    )
+    return gs._solo_texto_argumento(r.dictamen)
+
+
+CIFRAS_DE_TARIFA = [
+    pytest.param(17_000, "$ 17.000", id="17000-control"),
+    pytest.param(100_000, "$ 100.000", id="100000"),
+    pytest.param(1_000_000, "$ 1.000.000", id="1000000"),
+]
+
+
+@pytest.mark.parametrize("pactado,cifra", CIFRAS_DE_TARIFA)
+async def test_la_ratificacion_con_la_cuenta_dice_la_tarifa(motor_sin_ia, pactado, cifra):
+    from tests.test_services.test_lo_que_mostro_la_repeticion_del_07_10 import RATIFICADA_TA
+
+    escrito = await _escrito_del_motor(
+        dict(
+            eps="COOSALUD",
+            etapa="RATIFICACION",
+            tabla_excel=RATIFICADA_TA,
+            valor_aceptado="0",
+            numero_factura="HUS0000999920",
+            fecha_radicacion="2026-09-15",
+        ),
+        _tarifa_del_anexo(pactado),
+    )
+    assert motor_sin_ia == [], "la ratificación con la cuenta la escribe el motor"
+    assert f"CONSTA EN EL ANEXO TARIFARIO DE ESE CONTRATO: {cifra}." in escrito, escrito[:1500]
+    assert NEUTRA not in escrito.upper(), escrito[:1500]
+    # La cifra de la glosa sigue ahí, y no se volvió la de la tarifa.
+    assert "$ 6.300" in escrito
+
+
+@pytest.mark.parametrize(
+    "valor,cifra",
+    [
+        pytest.param(87_500, "$87.500", id="87500-control"),
+        pytest.param(100_000, "$100.000", id="100000"),
+        pytest.param(1_000_000, "$1.000.000", id="1000000"),
+    ],
+)
+async def test_el_texto_del_dispensario_dice_el_valor_del_item(
+    motor_sin_ia, monkeypatch, valor, cifra
+):
+    """El ítem lo arma `_item_del_anexo_dmbug` de verdad; solo el catálogo
+    (la base que cargó el coordinador) se reemplaza por una fila."""
+    from types import SimpleNamespace
+
+    import app.services.tarifa_lookup_service as tls
+
+    fila = SimpleNamespace(descripcion="CONSULTA", codigo_cups="890201", valor=float(valor))
+    monkeypatch.setattr(tls, "_buscar", lambda db, eps, cups: fila if cups == "890201" else None)
+    escrito = await _escrito_del_motor(
+        dict(
+            eps="DISPENSARIO MEDICO",
+            etapa="RESPUESTA",
+            tabla_excel=(
+                "TA0301 - SE LIQUIDA POR SOAT AL NO HABER TARIFA PACTADA - CUPS 890201 - "
+                "CONSULTA - VALOR OBJETADO: $ 16.200"
+            ),
+            valor_aceptado="0",
+            numero_factura="HUS0000999921",
+        )
+    )
+    assert motor_sin_ia == [], "el texto canónico del Dispensario lo escribe el motor"
+    assert "CORRESPONDE AL ÍTEM 890201 (CONSULTA) DEL ANEXO NO. 1" in escrito.upper()
+    assert f"TARIFADO EN {cifra}." in escrito.upper(), escrito[:1500]
+    assert NEUTRA not in escrito.upper(), escrito[:1500]
+
+
+@pytest.mark.parametrize("pactado,cifra", CIFRAS_DE_TARIFA)
+async def test_la_tarifa_exacta_dice_lo_facturado_y_lo_pactado(motor_sin_ia, pactado, cifra):
+    """El texto fijo «COINCIDE EXACTAMENTE CON LA TARIFA PACTADA» (lo facturado
+    igual a lo pactado del anexo, aprobado por Yesid el 01-10)."""
+    escrito = await _escrito_del_motor(
+        dict(
+            eps="COOSALUD",
+            etapa="RESPUESTA",
+            tabla_excel=(
+                "TA0201 - DIFERENCIA EN TARIFA - CUPS 903895 - CREATININA EN SUERO - "
+                "VALOR OBJETADO: $ 6.300"
+            ),
+            valor_aceptado="0",
+            numero_factura="HUS0000999922",
+            fecha_radicacion="2026-09-15",
+        ),
+        _tarifa_del_anexo(pactado, facturado=pactado),
+    )
+    assert motor_sin_ia == [], "la tarifa exacta la escribe el motor"
+    assert f"EL VALOR UNITARIO FACTURADO ({cifra}) COINCIDE EXACTAMENTE" in escrito, escrito[:1500]
+    assert NEUTRA not in escrito.upper(), escrito[:1500]
+
+
+@pytest.mark.parametrize("inventada", ["$100.000", "$1.000.000"])
+async def test_la_cifra_que_invento_la_ia_al_defender_la_tarifa_se_sigue_cambiando(
+    motor_sin_ia, monkeypatch, inventada
+):
+    """Por el camino de la IA no hay texto fijo: una tarifa de $100.000 que no
+    está en la glosa, ni en el anexo ($17.000), ni la escribió el motor, se
+    sigue cambiando por la frase neutra."""
+    import app.services.glosa_service as gs
+
+    async def _ia(self, system, user, eps="", codigo="", **k):
+        return (
+            "<argumento>ESE HUS NO ACEPTA LA GLOSA TA0201 PORQUE LA TARIFA APLICADA "
+            f"ES LA DEL CONTRATO VIGENTE, DE {inventada} POR UNIDAD. SE SOLICITA EL "
+            "LEVANTAMIENTO TOTAL.</argumento>",
+            "prueba/fija",
+        )
+
+    monkeypatch.setattr(gs.GlosaService, "_llamar_ia", _ia)
+    escrito = await _escrito_del_motor(
+        dict(
+            eps="COOSALUD",
+            etapa="RESPUESTA",
+            tabla_excel=(
+                "TA0201 - DIFERENCIA EN TARIFA - CUPS 903895 - CREATININA EN SUERO - "
+                "VALOR OBJETADO: $ 6.300"
+            ),
+            valor_aceptado="0",
+            numero_factura="HUS0000999923",
+            fecha_radicacion="2026-09-15",
+        ),
+        _tarifa_del_anexo(17_000),
+    )
+    assert "LA TARIFA APLICADA ES LA DEL CONTRATO VIGENTE" in escrito, "no escribió la IA"
+    assert inventada not in escrito, escrito[:1500]
+    assert NEUTRA in escrito.upper(), escrito[:1500]
+
+
+def test_por_el_camino_de_la_ia_no_llega_ningun_texto_fijo(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    espia,
+):
+    """Sin texto fijo, la lista no gana nada: ni un «None» convertido en texto."""
+    r = _analizar(client, tabla_excel=GLOSA_DE.format("804.000"), modo_respuesta="defender")
+    assert r.status_code == 200, r.text
+    assert len(espia) == 1, "la red no corrió"
+    assert "None" not in espia[0], espia[0]
+    assert not any("ESE HUS NO ACEPTA" in c for c in espia[0]), espia[0]

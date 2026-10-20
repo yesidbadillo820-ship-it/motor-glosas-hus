@@ -5219,7 +5219,8 @@ def _neutralizar_alucinaciones_prompt(texto: str, cifras_legitimas: tuple[str, .
     `cifras_legitimas` (20-10-2026, séptima revisión en contra): los textos
     donde están las cifras que no inventó la IA —el de la glosa, lo objetado,
     lo facturado, lo pactado, la cuenta de la tarifa del motor, las cláusulas
-    del contrato que se le dieron, lo aceptado y la diferencia—. Las dos reglas de
+    del contrato que se le dieron, lo aceptado, la diferencia y el texto fijo
+    que escribió el motor sin la IA—. Las dos reglas de
     plata ($100.000 y $1.000.000) se saltan la cifra entera que está ahí: es la
     de la glosa o la que escribió el motor, no la del ejemplo del prompt. Solo
     cuenta la cifra completa, sin los centavos: un $100.000 no se salva porque
@@ -20391,15 +20392,26 @@ class GlosaService:
                 # inventó la IA, las de plata que recibe la red de la Ronda 13 de
                 # abajo (sin los números de factura, radicado y contrato). Sin
                 # ellas, «LA SUMA DE $100.000» de una parcial salía «LA SUMA DE
-                # EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE». Lo facturado,
-                # lo pactado, la cuenta de la tarifa y las cláusulas solo existen
-                # cuando escribe la IA: en un texto fijo no están, y sin el
-                # `locals().get` la red entera dejaría de correr.
+                # EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE». Las variables
+                # de lo facturado, lo pactado, la cuenta de la tarifa y las
+                # cláusulas solo se arman en el camino de la IA: sin el
+                # `locals().get`, en un texto fijo la red entera dejaría de correr.
+                #
+                # Revisión del arreglo (20-10): el texto fijo también trae la
+                # tarifa. La ratificación con la cuenta («…CONSTA EN EL ANEXO
+                # TARIFARIO DE ESE CONTRATO: $ 100.000.»), el texto del
+                # Dispensario con el ítem del anexo («TARIFADO EN $100.000») y la
+                # tarifa exacta («EL VALOR UNITARIO FACTURADO ($ 100.000)») salían
+                # diciendo que la tarifa era «EL VALOR OBJETADO CONSIGNADO EN EL
+                # EXPEDIENTE». Por eso va `argumento_fijo`: lo escribe el motor,
+                # y por el camino de la IA vale None, así que no salva nada que
+                # la IA se haya inventado.
                 _dictamen_sin_alucs = _neutralizar_alucinaciones_prompt(
                     dictamen,
                     cifras_legitimas=(
                         str(getattr(data, "tabla_excel", "") or ""),
                         str(valor_raw or ""),
+                        str(argumento_fijo or ""),
                         str(locals().get("_val_fact_str") or ""),
                         str(locals().get("_val_pact_str") or ""),
                         str(locals().get("_parr_tar") or ""),
