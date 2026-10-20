@@ -1974,8 +1974,8 @@ preguntarle a los PDF (MP-09).
       salió;
     - «Analizar todos» y las preguntas a los PDF no lo usan: si estaba
       escogido, vuelve a «Automático» y se avisa;
-    - el modelo que escoge el administrador vale hasta que lo cambie, y el
-      botón lo dice;
+    - el modelo que escoge el administrador vale hasta que lo cambie, también
+      en «Analizar todos», y el botón lo dice;
     - no escala el caso a Claude. Si Groq falla, el respaldo es el mismo de
       «Automático»: con clave de Anthropic, Claude entra de respaldo en los
       dos (P-85). Antes aquí decía «nunca manda el caso a Claude», y el código
