@@ -229,6 +229,16 @@ decida (mandamiento 9 de `CLAUDE.md`).
   Desde el 07-10 la paginación de Windows también está en D:, y C: queda con 4
   GB fijos. *(07-10 y 08-10-2026 · `bitacora/2026-10-07_0937_espacio-…:3-9`,
   `:51-64` y `:106-110`)*
+  - **En C: solo las 3 copias diarias más recientes del motor.** Se le
+    explicó que las 14 de `data\backups` ocupaban 5,36 GB, y que la tarea de
+    las 9:00 ya pasa cada una a D:. A la propuesta de dejar en C: solo las 3
+    más recientes contestó: «si». → *Sin preguntar:* el motor conserva 3
+    (`app/services/backup_sqlite.py`, `CONSERVAR_POR_DEFECTO`). *(20-10-2026 ·
+    chat de ese día; `bitacora/2026-10-20_1503_disco-c-…`)*
+  - **Lo propuso Claude** (falta que lo confirme): las copias hechas a mano o
+    antes de algo delicado (`motorglosas-antes-fusion-….db`) no se cuentan
+    entre las 3 ni se borran solas, y se guardan en
+    `D:\motor-glosas\copias_especiales`.
 - **G-12 · Procesos colgados.** No se matan sin preguntar, salvo que él lo pida o
   que lleven más de 10 minutos colgados. → *Sin preguntar:* en esos casos, el
   `Stop-Process` de `docs/CONTEXTO_COOSALUD.md:317-322`. *(julio de 2026 ·
