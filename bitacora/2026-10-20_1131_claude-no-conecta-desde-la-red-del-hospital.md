@@ -23,6 +23,11 @@ que es la red del hospital?».
   `authentication_error … "x-api-key header is required"`. Anthropic y su
   dominio funcionan.
 - Es el mismo resultado que quedó en la bitácora del 28-09.
+- Se repitió `curl` y dio lo mismo (`codigo=000`). El PC no tiene proxy:
+  `netsh winhttp show proxy` → «Acceso directo (sin servidor proxy)», y en
+  la configuración de Internet `ProxyEnable 0`, sin servidor ni script de
+  configuración. Así que no hay un proxy del hospital por el que el motor
+  pueda salir sin pedirle nada a Sistemas.
 
 **Conclusión:** lo corta el filtro o cortafuegos del hospital, por el nombre
 del dominio. No son los créditos ni la clave: con un problema de saldo o de
