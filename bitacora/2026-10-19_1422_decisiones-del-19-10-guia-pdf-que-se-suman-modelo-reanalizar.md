@@ -288,6 +288,30 @@ Quedaron así:
   vertical, una firma electrónica en el margen o una marca de agua ya no
   hacen pasar un escaneado por texto.
 
+**12. La quinta revisión en contra (20-10).** Solo buscó defectos de
+severidad alta en lo que cambió en la cuarta: 2 confirmados, los dos
+arreglados.
+
+- **El lote rehacía al revés una glosa aceptada.** En «Generar respuestas en
+  lote», con la casilla «Regenerar aunque ya tengan dictamen», una glosa
+  ACEPTADA al 100 % quedaba con un papel de defensa («RE9901 GLOSA NO
+  ACEPTADA… SE SOLICITA EL LEVANTAMIENTO TOTAL»). La base y el Excel del DGH
+  seguían en RE9702 con los $804.000 aceptados: el papel que se radica decía
+  lo contrario de la plata. Ahora el lote arma el papel con la misma regla de
+  la plata que re-analizar, con lo que está guardado, y no toca la plata, el
+  estado ni el código. La aceptada sigue aceptando, la parcial su parte y la
+  defensa defendiendo. El defecto venía de antes de este frente: las rondas
+  anteriores arreglaron «Analizar todos», que es otro camino.
+- **Confirmar la factura dejaba la glosa dos veces.** Cuando la factura sale
+  del texto (rotulada «FACTURA…», sin HUS) el escrito queda NO LISTO y la fila
+  se guarda sin factura. Al hacer lo que pide el aviso (escribir la factura en
+  el campo y volver a analizar), o al repetir el análisis, el motor no
+  encontraba esa fila y creaba otra: la misma glosa quedaba dos veces, la
+  plata se contaba doble y el Excel del DGH llevaba un renglón sin factura.
+  Ahora se reutiliza la fila sin factura del mismo código, etapa, CUPS y texto,
+  y se le escribe la factura confirmada. Este defecto lo había metido la cuarta
+  ronda.
+
 **Comprobado en el navegador** (Chromium) con el motor de prueba. Después de
 la revisión, los agentes repitieron en Chromium cada escenario: el 422 y el
 reintento con la misma plata, «Aceptar 100 %» en la glosa abierta (sale
@@ -383,6 +407,11 @@ revisión:
   - analizar una glosa que diga «ratifica» o «ratificó»;
   - abrir una de Mis glosas, poner el valor aceptado y re-analizar;
   - marcar «Aceptar 100 %» en una glosa abierta y re-analizar;
+  - en Mis glosas, «Generar respuestas en lote» con «Regenerar aunque ya
+    tengan dictamen» sobre una glosa aceptada: el papel debe seguir diciendo
+    la aceptación;
+  - pegar una glosa con «FACTURA …» en el texto y el campo vacío, escribir la
+    factura y volver a analizar: en el Historial debe quedar una sola fila;
   - subir un PDF con una factura que tenga soportes en el servidor;
   - subir una historia clínica real y preguntarle dónde dice que se hizo el
     procedimiento, la fecha y el médico.
@@ -477,6 +506,13 @@ revisión:
     escogido si el primer intento es Groq.
   - `preferencia_ia.py`: escoger el principal es lo de siempre.
   - `reglas_casos_fno.py`: `RATIFIC\w*`.
+- Quinta revisión en contra:
+  - `glosas.py`: `generar_lote` arma el papel con `_plata_del_escrito` (lo
+    guardado, `frenar_lo_pedido=False`) y no toca la plata; el código, si
+    faltaba, sale del `tipo_final`;
+  - `analizar.py`: `fila_que_se_puede_reutilizar` recibe el texto y
+    reutiliza la fila sin factura del mismo código, etapa, CUPS y texto; la
+    rama de actualizar le escribe la factura confirmada.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MP-03 a MP-09; sin P-74…P-79 de
   «Analizar glosa» en la sección 7.
 - Pruebas:
@@ -492,6 +528,9 @@ revisión:
   - P-80: `tests/test_services/test_consulta_soportes.py`,
     `tests/test_api/test_consulta_soportes_ruta.py` y
     `tests/test_frontend/test_preguntas_a_los_pdf.py`;
+  - quinta revisión: `tests/test_api/test_revision_e_lote.py` (nueva) y la
+    clase `TestConfirmarLaFacturaNoDuplicaLaGlosa` en
+    `tests/test_api/test_revision_d_factura.py`;
   - cuarta revisión: `tests/test_api/test_revision_d_plata.py`,
     `tests/test_api/test_revision_d_factura.py`,
     `tests/test_frontend/test_revision_d_pantalla.py`, y más casos en los de

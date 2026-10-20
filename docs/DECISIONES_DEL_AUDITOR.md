@@ -2013,6 +2013,11 @@ preguntarle a los PDF (MP-09).
       gestor la escriba en el campo;
     - la guía ofrece escribir la misma factura de la fila. Para decidir si lo
       pegado es otra glosa sigue contando cualquier factura del texto (MP-01).
+  - *Lo propuso Claude después de la quinta revisión en contra (20-10):* al
+    escribir la factura y volver a analizar (lo que pide el aviso), o al
+    repetir el análisis, se reutiliza la fila guardada sin factura del mismo
+    código, etapa, CUPS y texto, y se le pone la factura confirmada. Antes
+    quedaba la misma glosa dos veces y la plata se contaba doble.
   - → *Sin preguntar:* así.
 
 - **MP-08 · Re-analizar una glosa de Mis glosas respeta el «Aceptar».** Yesid:
@@ -2057,6 +2062,12 @@ preguntarle a los PDF (MP-09).
     motor no leía la cifra), re-analizar guarda lo objetado con que decidió
     la plata, como un análisis nuevo. Si la fila tiene un objetado mayor que
     $0 y el texto dice otra cifra, manda el guardado (P-89).
+  - *Lo propuso Claude después de la quinta revisión en contra (20-10):*
+    «Generar respuestas en lote» con «Regenerar aunque ya tengan dictamen»
+    rehace el papel con la misma regla de la plata y lo guardado: una glosa
+    aceptada sigue aceptando y una parcial, su parte. El lote no cambia la
+    plata, el estado ni el código. Antes una ACEPTADA al 100 % quedaba con un
+    papel de defensa (RE9901) y la base en RE9702.
   - Aceptar al contestar una glosa RATIFICADA queda frenado mientras Yesid
     decide (P-84).
   - → *Sin preguntar:* así.
