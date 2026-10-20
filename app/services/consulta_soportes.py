@@ -13,28 +13,32 @@ Cómo contesta, en este orden:
    un tope de páginas por pregunta y un reloj de lectura que le deja su
    tiempo a la IA; lo que no se alcanzó a leer se dice.
    Las páginas sin texto se anotan con su número, y también las escaneadas
-   que traen solo un encabezado de texto (casi toda la página es imagen): la
-   lectura de imágenes es de pago y está apagada (G-24).
+   que traen solo un encabezado y un pie de texto (casi toda la página es
+   imagen): la lectura de imágenes es de pago y está apagada (G-24).
 2. **Python escoge las páginas** que nombran lo que se pregunta (y la vecina
    de cada una), hasta unos 20.000 caracteres, cada una con su rótulo
    «ARCHIVO <nombre> — PÁG <n>». Un término que sale en más de la mitad de
    las páginas («fecha») pesa poco. De una página muy larga va el pedazo
-   donde se nombra lo preguntado, y se dice que se recortó.
+   donde se nombra lo preguntado, y se dice que se recortó. Lo que sobra del
+   cupo se llena con las demás páginas enteras: pueden decirlo con otras
+   palabras («vacuna» → «toxoide», P-86).
 3. **Una sola pregunta a la IA**, que debe contestar en JSON: archivo, página,
    fecha, médico y una cita copiada de la página.
 4. **Python comprueba cada hallazgo** contra el texto de la página que la IA
    dice, palabra por palabra y con bordes de palabra. La cita que se muestra
    la toma Python de la página (con lo que va antes y después), no la que
-   escribió la IA. Si justo antes la página dice «no», «sin», «se solicita»,
-   «pendiente»…, el hallazgo no se da por comprobado: queda «para revisar»
-   con el contexto a la vista. La fecha y el médico solo quedan si están
-   escritos completos en esa página (el médico, junto a una marca de
-   profesional).
+   escribió la IA. Si en la cita o junto a ella la página dice «no», «se
+   solicita», «se ordena», «programada», «pendiente»…, el hallazgo no se da
+   por comprobado: queda «para revisar» con el contexto a la vista. La fecha
+   y el médico solo quedan si están escritos completos en esa página (el
+   médico, junto a una marca de profesional); la fecha se reconoce por su
+   valor y se muestra como la escribe la página.
 
 Lo que la respuesta nunca hace (regla «no inventar» del CLAUDE.md):
-  · decir «no aparece» cuando quedaron páginas que podían tenerlo sin leer
-    (candidatas que no cupieron, escaneadas, recortadas, más allá del tope):
-    eso es «incompleto», con cuáles quedaron por fuera;
+  · decir «no aparece» cuando quedó sin leer algo que podía tenerlo
+    (candidatas que no cupieron, páginas que la IA no vio, escaneadas,
+    recortadas, más allá del tope, documentos que no se abrieron o no se
+    buscaron): eso es «incompleto», con cuáles quedaron por fuera;
   · decir «no aparece» cuando la IA sí dijo dónde y Python no lo pudo
     comprobar: eso es «para revisar», con lo que dijo la IA marcado.
 
@@ -83,6 +87,16 @@ MIN_LETRAS_PAGINA = 20
 # importa está en la imagen y el motor no lo lee.
 MAX_LETRAS_ESCANEADA = 300
 MIN_TAPADO_POR_IMAGEN = 0.5
+# Con más letras, también lo es si casi todo su texto está en el encabezado y
+# en el pie: el escáner de gestión documental pone arriba hospital, paciente,
+# EPS, servicio, cama y médico tratante, y abajo el radicado y «página k de
+# n», y eso pasa fácil de 300 letras (revisión del 19-10, hallazgo 21). Se
+# mira DÓNDE está el texto, no cuánto hay: si en el cuerpo de la página (la
+# franja del medio, de este alto) cae menos de esta parte de sus letras, lo
+# que dice la hoja está en la imagen. Un formato con el logo de fondo, o un
+# escaneado con OCR, tienen el texto en el cuerpo y sí se leen.
+CUERPO_DE_LA_PAGINA = (0.25, 0.75)
+MAX_TEXTO_EN_EL_CUERPO = 0.10
 # Cuántas páginas se leen, como mucho, en una pregunta (sumando todos los
 # PDF). Con más, la lectura no alcanza a terminar antes del corte del túnel.
 TOPE_PAGINAS = 2_000
@@ -282,6 +296,8 @@ class Documento:
     posicion_subido: Optional[int] = None
     # Por qué no se leyeron todas: CORTE_TOPE o CORTE_TIEMPO.
     corte: str = ""
+    # No se abrió porque pide clave de apertura (total 0).
+    con_clave: bool = False
 
     def __post_init__(self) -> None:
         if len(self.planas) != len(self.paginas):
@@ -340,9 +356,11 @@ def sin_repetidos(archivos: list[ArchivoDeEntrada]) -> tuple[list[_Entrada], lis
 
     Un mismo archivo subido dos veces, o subido y también en el servidor, se
     lee una vez (el primero: lo subido va primero) y el repetido se dice en
-    `soportes_omitidos`. Dos archivos distintos con el mismo nombre (radicado
-    y vuelto a radicar después de una devolución) se leen los dos: el segundo
-    se rotula «nombre (2)», para que la IA y la comprobación no los confundan.
+    `soportes_omitidos`, sin dejar la respuesta incompleta: su texto sí se
+    leyó (`podia_tenerlo` falso). Dos archivos distintos con el mismo nombre
+    (radicado y vuelto a radicar después de una devolución) se leen los dos:
+    el segundo se rotula «nombre (2)», para que la IA y la comprobación no
+    los confundan.
     """
     vistos: dict[str, str] = {}
     usados: set[str] = set()
@@ -359,6 +377,7 @@ def sin_repetidos(archivos: list[ArchivoDeEntrada]) -> tuple[list[_Entrada], lis
                         f"es el mismo archivo que «{vistos[h]}» (mismo contenido): se leyó una "
                         "sola vez"
                     ),
+                    "podia_tenerlo": False,
                 }
             )
             continue
@@ -392,6 +411,42 @@ def _tapado_por_imagenes(pagina: Any) -> float:
         return 0.0
 
 
+def _texto_en_el_cuerpo(pagina: Any) -> float:
+    """Qué parte de las letras de la página cae en su cuerpo (la franja del
+    medio, CUERPO_DE_LA_PAGINA), de 0 a 1. Cada palabra cuenta donde queda
+    su centro."""
+    try:
+        alto = pagina.rect.height
+        arriba, abajo = (alto * f for f in CUERPO_DE_LA_PAGINA)
+        total = en_el_cuerpo = 0
+        for x0, y0, x1, y1, palabra, *_ in pagina.get_text("words"):
+            n = _letras(palabra)
+            total += n
+            if arriba <= (y0 + y1) / 2 <= abajo:
+                en_el_cuerpo += n
+        return en_el_cuerpo / total if total else 0.0
+    except Exception:  # noqa: BLE001 — sin medida, se trata como página de texto
+        return 1.0
+
+
+def _es_escaneada(pagina: Any, letras: int) -> bool:
+    """Casi toda imagen (más de la mitad tapada) y con poco texto (menos de
+    MAX_LETRAS_ESCANEADA letras) o con el texto solo arriba y abajo
+    (encabezado y pie)."""
+    if letras < MAX_LETRAS_ESCANEADA:
+        return _tapado_por_imagenes(pagina) > MIN_TAPADO_POR_IMAGEN
+    try:
+        # Barato: una página sin imágenes (casi todas) ni se mide.
+        if not pagina.get_images():
+            return False
+    except Exception:  # noqa: BLE001
+        return False
+    return (
+        _tapado_por_imagenes(pagina) > MIN_TAPADO_POR_IMAGEN
+        and _texto_en_el_cuerpo(pagina) < MAX_TEXTO_EN_EL_CUERPO
+    )
+
+
 @dataclass
 class _Lectura:
     paginas: list[str] = field(default_factory=list)
@@ -400,6 +455,7 @@ class _Lectura:
     escaneadas: set[int] = field(default_factory=set)
     total: int = 0
     corte: str = ""
+    con_clave: bool = False
 
 
 def _leer_pdf(datos: bytes, limite: int, hasta: float) -> _Lectura:
@@ -407,7 +463,8 @@ def _leer_pdf(datos: bytes, limite: int, hasta: float) -> _Lectura:
 
     Para en `limite` páginas (el tope de la pregunta) o cuando el reloj pasa
     de `hasta` (siempre lee al menos la primera). Nunca lanza: un PDF que no
-    se puede abrir devuelve total 0.
+    se puede abrir devuelve total 0 (y `con_clave` si es porque pide clave de
+    apertura: PyMuPDF lo abre y da sus páginas, pero no deja leer ninguna).
     """
     try:
         import pymupdf
@@ -416,6 +473,8 @@ def _leer_pdf(datos: bytes, limite: int, hasta: float) -> _Lectura:
         return _Lectura()
     try:
         with pymupdf.open(stream=datos, filetype="pdf") as pdf:
+            if pdf.needs_pass:
+                return _Lectura(con_clave=True)
             lectura = _Lectura(total=pdf.page_count)
             for i in range(lectura.total):
                 if i >= limite:
@@ -435,8 +494,8 @@ def _leer_pdf(datos: bytes, limite: int, hasta: float) -> _Lectura:
                 lectura.letras.append(letras)
                 if (
                     pagina is not None
-                    and MIN_LETRAS_PAGINA <= letras < MAX_LETRAS_ESCANEADA
-                    and _tapado_por_imagenes(pagina) > MIN_TAPADO_POR_IMAGEN
+                    and letras >= MIN_LETRAS_PAGINA
+                    and _es_escaneada(pagina, letras)
                 ):
                     lectura.escaneadas.add(i + 1)
             return lectura
@@ -480,6 +539,7 @@ async def leer_documentos(
                 nombre_archivo=e.nombre,
                 posicion_subido=e.posicion,
                 corte=lectura.corte,
+                con_clave=lectura.con_clave,
             )
         )
     return documentos
@@ -676,6 +736,10 @@ class Seleccion:
     pedazos: dict[tuple[int, int], str] = field(default_factory=dict)
     # Las elegidas de las que solo fue un pedazo.
     recortadas: list[tuple[int, int]] = field(default_factory=list)
+    # Páginas con texto que NO nombran lo preguntado y que la IA no vio: lo
+    # pueden decir con otras palabras («vacuna» → «toxoide», P-86). Si
+    # quedan, la respuesta no puede ser «No aparece».
+    sin_ver: list[tuple[int, int]] = field(default_factory=list)
 
 
 def escoger_paginas(
@@ -685,8 +749,11 @@ def escoger_paginas(
 
     Primero entran las páginas que nombran lo preguntado, de la de más
     puntaje a la de menos; después la vecina de cada una (la nota operatoria
-    suele seguir en la página siguiente). Si ninguna página nombra nada,
-    entran las primeras de cada archivo, por turnos, hasta el tope.
+    suele seguir en la página siguiente); y lo que sobre del cupo se llena
+    con las demás páginas ENTERAS, por turnos (la primera de cada archivo,
+    luego la segunda…): pueden decirlo con otras palabras (revisión del
+    19-10, hallazgo 20). Si ninguna página nombra nada, entran las primeras
+    de cada archivo, por turnos, hasta el tope.
 
     Un término que sale en más de la mitad de las páginas («fecha»,
     «aplicado» en un kárdex) pesa la décima parte: no distingue una página de
@@ -726,7 +793,7 @@ def escoger_paginas(
     cuerpos: dict[tuple[int, int], tuple[str, bool]] = {}
     usado = 0
 
-    def entra(di: int, pi: int) -> None:
+    def entra(di: int, pi: int, solo_entera: bool = False) -> None:
         nonlocal usado
         doc = documentos[di]
         if (di, pi) in elegidas or not (0 <= pi < len(doc.paginas)) or not doc.con_texto(pi):
@@ -736,6 +803,8 @@ def escoger_paginas(
         # corta va entera y el pedazo de una larga nunca baja de 3/5 del tope.
         if len(doc.paginas[pi]) <= TOPE_POR_PAGINA:
             minimo = len(doc.paginas[pi].strip())
+        elif solo_entera:
+            return
         else:
             minimo = (TOPE_POR_PAGINA * 3) // 5
         if usado + fijo + minimo > tope:
@@ -761,14 +830,19 @@ def escoger_paginas(
         entra(di, pi - 1)
         entra(di, pi + 1)
 
+    # Por turnos: la primera de cada archivo, luego la segunda… Con
+    # candidatas, solo páginas enteras: de una que no nombra lo preguntado no
+    # hay «pedazo donde se nombra».
+    mayor = max((len(d.paginas) for d in documentos), default=0)
+    for pi in range(mayor):
+        for di in range(len(documentos)):
+            entra(di, pi, solo_entera=bool(candidatas))
+
     if candidatas:
-        sel.por_fuera = sorted((di, pi) for _, di, pi in candidatas if (di, pi) not in elegidas)
+        nombran = {(di, pi) for _, di, pi in candidatas}
+        sel.por_fuera = sorted(p for p in nombran if p not in elegidas)
+        sel.sin_ver = [p for p in con_texto if p not in elegidas and p not in nombran]
     else:
-        # Por turnos: la primera de cada archivo, luego la segunda…
-        mayor = max((len(d.paginas) for d in documentos), default=0)
-        for pi in range(mayor):
-            for di in range(len(documentos)):
-                entra(di, pi)
         sel.por_fuera = [p for p in con_texto if p not in elegidas]
     sel.elegidas = sorted(elegidas)
     sel.recortadas = sorted(recortadas)
@@ -902,10 +976,16 @@ async def preguntar_a_la_ia(user: str, fin: float) -> dict[str, Any]:
 
 _COMILLAS = " \t\"'«»“”‘’`"
 
-# Lo que, dicho justo antes de la cita (o al comienzo de ella), puede querer
-# decir lo contrario de lo que se preguntó: que no se hizo, que se pidió, que
-# quedó pendiente. Con eso el hallazgo no se da por comprobado.
-_DUDA_EXACTAS = frozenset("no ni nunca jamas sin niega niegan nego".split())
+# Lo que, dicho en la cita o junto a ella, puede querer decir lo contrario de
+# lo que se preguntó: que no se hizo, que solo se pidió, se ordenó o se
+# autorizó («autorizo… para que me realice»), que quedó programado o
+# pendiente. Con eso el hallazgo no se da por comprobado.
+_DUDA_EXACTAS = frozenset(
+    "no ni nunca jamas sin niega niegan nego "
+    # Lo que se hará o se pide que se haga, no lo que se hizo.
+    "realice realicen realizara realizaran realizaria practique practiquen efectue "
+    "efectuen".split()
+)
 _DUDA_RAICES = (
     "descart",
     "solicit",
@@ -915,7 +995,13 @@ _DUDA_RAICES = (
     "suspend",
     "cancel",
     "aplaz",
+    "ordena",
+    "autoriz",
 )
+# «No. de autorización 778899» es un número de la EPS, no un permiso.
+_NO_SON_DUDA = frozenset("autorizacion autorizaciones".split())
+# Cuántas palabras después de la cita se miran (sin pasar el fin de la frase).
+PALABRAS_DESPUES = 5
 # El fin de una frase: «.», «,» o «;» seguidos de espacio («0.5 ML» no lo es).
 _FIN_DE_FRASE = re.compile(r"[;!?]|[.,](?:\s|$)")
 # «No.» y «Nº» son «número», no una negación.
@@ -931,22 +1017,44 @@ class Casamiento(NamedTuple):
 def _es_duda(texto_pagina: str, w: Palabra) -> bool:
     if w.texto == "no" and texto_pagina[w.fin : w.fin + 1] in _ABREVIA_NUMERO:
         return False
+    if w.texto in _NO_SON_DUDA:
+        return False
     return w.texto in _DUDA_EXACTAS or w.texto.startswith(_DUDA_RAICES)
 
 
-def _alerta(texto_pagina: str, ws: list[Palabra], i: int) -> str:
-    """La palabra que pone en duda la cita que empieza en `i`: una de las 3
-    palabras de antes (sin pasar al otro lado de un punto o una coma) o una de
-    las 2 primeras de la cita. «» si no hay."""
-    revisar: list[Palabra] = []
+def _alerta(texto_pagina: str, ws: list[Palabra], i: int, fin: int) -> str:
+    """La palabra que pone en duda la cita (de la palabra `i` a la `fin`, sin
+    incluirla): una de las 3 de antes, cualquiera de la cita o una de las
+    PALABRAS_DESPUES de después, sin pasar al otro lado de un punto o una
+    coma. «» si no hay.
+
+    Antes se miraban solo las 3 de antes y las 2 primeras de la cita: con
+    «colecistectomía laparoscópica programada: NO REALIZADA, se cancela», o
+    con el renglón entero «Paciente estable. NO se realiza…», la cita salía
+    comprobada (revisión del 19-10, hallazgo 18). Dentro de la cita y después
+    de ella, «sin» no cuenta, ni el «ni» que lo sigue: «se realiza … sin
+    complicaciones ni sangrado» es lo normal de una nota operatoria.
+    """
+
+    def corta(a: int, b: int) -> bool:
+        return bool(_FIN_DE_FRASE.search(texto_pagina[ws[a].fin : ws[b].inicio]))
+
     j = i
-    while j > 0 and len(revisar) < 3:
-        if _FIN_DE_FRASE.search(texto_pagina[ws[j - 1].fin : ws[j].inicio]):
-            break
+    while j > 0 and i - j < 3 and not corta(j - 1, j):
         j -= 1
-        revisar.append(ws[j])
-    revisar += ws[i : i + 2]
-    for w in revisar:
+        if _es_duda(texto_pagina, ws[j]):
+            return texto_pagina[ws[j].inicio : ws[j].fin]
+    hasta = fin
+    while hasta < len(ws) and hasta - fin < PALABRAS_DESPUES and not corta(hasta - 1, hasta):
+        hasta += 1
+    tras_sin = False
+    for k in range(i, hasta):
+        if k > i and corta(k - 1, k):
+            tras_sin = False
+        w = ws[k]
+        if w.texto == "sin" or (w.texto == "ni" and tras_sin):
+            tras_sin = True
+            continue
         if _es_duda(texto_pagina, w):
             return texto_pagina[w.inicio : w.fin]
     return ""
@@ -960,7 +1068,7 @@ def ubicar_cita(
     Sin mirar mayúsculas, tildes ni puntuación, pero con bordes de palabra.
     Si la IA cortó con «…», cada pedazo tiene que estar en orden y a menos de
     MAX_HUECO_CITA letras del anterior. Si la cita está más de una vez, se
-    prefiere donde nada justo antes la pone en duda.
+    prefiere donde nada la pone en duda (ver `_alerta`).
     """
     c = unicodedata.normalize("NFKD", str(cita or "").strip(_COMILLAS))
     trozos = [[w.texto for w in palabras(t)] for t in re.split(r"(?:\.\s*){3,}", c)]
@@ -977,17 +1085,17 @@ def ubicar_cita(
     primera: Optional[Casamiento] = None
     for i in _buscar_seguidas(trozos[0], ws):
         fin = i + len(trozos[0])
-        alerta = _alerta(texto_pagina, ws, i)
         cabe = True
         for t in trozos[1:]:
             j = next(_buscar_seguidas(t, ws, fin), None)
             if j is None or ws[j].inicio - ws[fin - 1].fin > MAX_HUECO_CITA:
                 cabe = False
                 break
-            alerta = alerta or _alerta(texto_pagina, ws, j)
             fin = j + len(t)
         if not cabe:
             continue
+        # Toda la cita, también lo que la IA se saltó con «…».
+        alerta = _alerta(texto_pagina, ws, i, fin)
         casamiento = Casamiento(i, fin, alerta)
         if not alerta:
             return casamiento
@@ -1000,8 +1108,35 @@ def cita_en_pagina(cita: str, texto_pagina: str) -> bool:
     return ubicar_cita(cita, texto_pagina) is not None
 
 
+# Lo más que se corre el borde del contexto para no partir una fecha, una
+# hora o un código («12/07/2026», «08:40», «HUS0000538275»).
+MAX_CORRIMIENTO = 30
+
+
+def _sin_partir(texto: str, a: int, b: int, ini: int, fin: int) -> tuple[int, int]:
+    """Corre los bordes del contexto para que no partan algo escrito de
+    corrido («12/07/2026» son tres palabras: se mostraba «2026 Hora: 08:40…»,
+    revisión del 19-10, hallazgo 22) ni una fecha en letras («12 de julio de
+    2026»). Nunca más de MAX_CORRIMIENTO letras."""
+    tope = max(0, a - MAX_CORRIMIENTO)
+    while a > tope and not texto[a - 1].isspace():
+        a -= 1
+    tope = min(len(texto), b + MAX_CORRIMIENTO)
+    while b < tope and not texto[b].isspace():
+        b += 1
+    letras = _NUCLEO_FECHA_PAGINA[2]
+    for m in letras.finditer(texto, max(0, a - MAX_CORRIMIENTO), min(ini, a + MAX_CORRIMIENTO)):
+        if m.start() < a < m.end():
+            a = m.start()
+    for m in letras.finditer(texto, max(fin, b - MAX_CORRIMIENTO), b + MAX_CORRIMIENTO):
+        if m.start() < b < m.end():
+            b = m.end()
+    return min(a, ini), max(b, fin)
+
+
 def _con_contexto(texto: str, ws: list[Palabra], casamiento: Casamiento) -> tuple[str, str, str]:
-    """(antes, la cita, después), copiados de la página, con bordes de palabra."""
+    """(antes, la cita, después), copiados de la página, con bordes de palabra
+    y sin partir una fecha, una hora o un código."""
     ini, fin = ws[casamiento.inicio].inicio, ws[casamiento.fin - 1].fin
     inicios = [w.inicio for w in ws]
     finales = [w.fin for w in ws]
@@ -1009,6 +1144,10 @@ def _con_contexto(texto: str, ws: list[Palabra], casamiento: Casamiento) -> tupl
     a = ws[k].inicio if k < casamiento.inicio else ini
     k2 = bisect.bisect_right(finales, fin + LETRAS_DE_CONTEXTO) - 1
     b = ws[k2].fin if k2 >= casamiento.fin else fin
+    if a < ini or b > fin:
+        a2, b2 = _sin_partir(texto, a, b, ini, fin)
+        a = a2 if a < ini else a
+        b = b2 if b > fin else b
     cita = _recorte(texto, ini, fin)
     if len(cita) > 400:
         cita = cita[:400].rsplit(" ", 1)[0] + " …"
@@ -1024,9 +1163,25 @@ _NUCLEO_FECHA = (
     re.compile(r"(?<![0-9])(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{4}|\d{2})(?![0-9])"),
     re.compile(r"(?<![0-9])(\d{4})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{1,2})(?![0-9])"),
     re.compile(
-        rf"(?<![0-9])(\d{{1,2}})\s*(?:de\s+)?(?:{_MESES})\b\.?\s*(?:de\s+|del\s+)?(\d{{4}})(?![0-9])"
+        rf"(?<![0-9])(\d{{1,2}})\s*(?:de\s+)?({_MESES})\b\.?\s*(?:de\s+|del\s+)?(\d{{4}})(?![0-9])"
     ),
 )
+# Las mismas, para buscar en el texto de la página tal como está («JULIO»).
+_NUCLEO_FECHA_PAGINA = tuple(re.compile(p.pattern, re.IGNORECASE) for p in _NUCLEO_FECHA)
+_NUMERO_DEL_MES = {
+    **{
+        m: i
+        for i, m in enumerate(
+            "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre "
+            "diciembre".split(),
+            1,
+        )
+    },
+    "setiembre": 9,
+    **{m: i for i, m in enumerate("ene feb mar abr may jun jul ago sep oct nov dic".split(), 1)},
+    "sept": 9,
+    "set": 9,
+}
 
 
 def _fecha_valida(m: re.Match, cual: int) -> bool:
@@ -1038,19 +1193,43 @@ def _fecha_valida(m: re.Match, cual: int) -> bool:
     return 1 <= int(m.group(1)) <= 31
 
 
+def _valor_de_fecha(m: re.Match, cual: int) -> Optional[tuple[int, int, int]]:
+    """(día, mes, año) de una fecha hallada, o None. «12/07/2026» es día 12
+    de julio (así se escribe en Colombia); si el segundo número pasa de 12,
+    es mes/día. El año de dos cifras es del 2000."""
+    try:
+        if cual == 0:
+            d, mes, a = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            if mes > 12:
+                d, mes = mes, d
+        elif cual == 1:
+            a, mes, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        else:
+            d, a = int(m.group(1)), int(m.group(3))
+            mes = _NUMERO_DEL_MES.get(_sin_tildes(m.group(2)), 0)
+    except (TypeError, ValueError):
+        return None
+    a = a + 2000 if a < 100 else a
+    return (d, mes, a) if 1 <= d <= 31 and 1 <= mes <= 12 else None
+
+
 def ubicar_fecha(fecha: str, texto_pagina: str, ws: Optional[list[Palabra]] = None) -> str:
     """La fecha tal como está escrita en la página, o «».
 
     Tiene que traer día, mes y año, y estar en la página con bordes de
     palabra: «1/03/2026» no vale con «11/03/2026» escrito, ni «2026» solo.
     Si la IA le pegó la hora y en la página no van juntas, vale la fecha sola.
+    Si la IA la escribió de otra forma («12 de julio de 2026», «2026-07-12»)
+    y la página trae ese mismo día, mes y año, vale, y se devuelve como la
+    escribe la página (revisión del 19-10, hallazgo 22): lo que se muestra
+    sigue siendo lo que está en el papel.
     """
     f = _sin_tildes(str(fecha or "").strip(_COMILLAS))
-    nucleo = ""
+    nucleo, valor = "", None
     for cual, patron in enumerate(_NUCLEO_FECHA):
         m = patron.search(f)
         if m and _fecha_valida(m, cual):
-            nucleo = m.group(0)
+            nucleo, valor = m.group(0), _valor_de_fecha(m, cual)
             break
     if not nucleo:
         return ""
@@ -1061,7 +1240,16 @@ def ubicar_fecha(fecha: str, texto_pagina: str, ws: Optional[list[Palabra]] = No
             j = i + len(buscadas)
             if all(ws[k + 1].inicio - ws[k].fin <= 3 for k in range(i, j - 1)):
                 return _recorte(texto_pagina, ws[i].inicio, ws[j - 1].fin)
-    return ""
+    if valor is None:
+        return ""
+    hallada: Optional[re.Match] = None
+    for cual, patron in enumerate(_NUCLEO_FECHA_PAGINA):
+        for m in patron.finditer(texto_pagina or ""):
+            if _valor_de_fecha(m, cual) == valor and (
+                hallada is None or m.start() < hallada.start()
+            ):
+                hallada = m
+    return _recorte(texto_pagina, hallada.start(), hallada.end()) if hallada else ""
 
 
 def fecha_en_pagina(fecha: str, texto_pagina: str) -> bool:
@@ -1126,8 +1314,11 @@ def folio_impreso(texto_pagina: str) -> Optional[int]:
     Solo cuenta en el encabezado o en el pie (los 3 primeros o los 3 últimos
     renglones con texto), al comienzo del renglón o al final de él. No cuenta
     «ver el folio 12» (otro folio), «Folio 3 de 15» (la numeración del
-    documento) ni «FL 500 cc» (otra cosa). Sin eso, la ubicación es la página
-    del archivo: decirle a la EPS un folio que no es, es peor que no decirlo.
+    documento) ni «FL 500 cc» (otra cosa). La abreviatura «Fl.» solo vale si
+    el número cierra el renglón: «FL 500 cc lactato…» al comienzo de un
+    renglón del kárdex es un frasco de líquidos (revisión del 19-10, hallazgo
+    23). Sin eso, la ubicación es la página del archivo: decirle a la EPS un
+    folio que no es, es peor que no decirlo.
     """
     renglones = [r for r in (normalizar(x) for x in (texto_pagina or "").splitlines()) if r]
     indices = sorted(
@@ -1142,6 +1333,8 @@ def folio_impreso(texto_pagina: str) -> Optional[int]:
                 continue
             al_comienzo = not antes or antes[-1] in "-|.:"
             al_final = not re.sub(r"[\W_]", "", despues)
+            if m.group(0).startswith("fl") and not al_final:
+                continue
             if al_comienzo or al_final:
                 hallados.add(int(m.group(1)))
     return hallados.pop() if len(hallados) == 1 else None
@@ -1180,6 +1373,24 @@ def _numero_de_pagina(valor: Any) -> int:
     return int(m.group(0)) if m else 0
 
 
+# Lo que escribe la IA cuando no tiene el dato: no es un dato que dio.
+_NADA_DE_DATO = frozenset(
+    "no na n a sin dato datos registra registrado aparece consigna reporta especifica "
+    "especificado ninguno ninguna desconocido".split()
+)
+
+
+def _la_ia_lo_dio(valor: Any, es_fecha: bool) -> bool:
+    """Si la IA dio una fecha (algo con números) o un nombre (alguna palabra
+    que no sea «no registra», «N/A», «sin dato»…). Sirve para decirle al
+    gestor si el dato no se pudo comprobar en la página o si la IA no lo dio,
+    en vez de «no aparece en esa página», que el motor no puede saber."""
+    texto = str(valor or "")
+    if es_fecha:
+        return any(c.isdigit() for c in texto)
+    return any(w.texto not in _NADA_DE_DATO for w in palabras(texto) if w.texto.isalpha())
+
+
 def _es_verdad(valor: Any) -> bool:
     if isinstance(valor, bool):
         return valor
@@ -1188,9 +1399,11 @@ def _es_verdad(valor: Any) -> bool:
 
 @dataclass
 class Comprobacion:
-    # Comprobados: la cita está en la página y nada justo antes la contradice.
+    # Comprobados: la cita está en la página y nada en ella ni junto a ella la
+    # contradice.
     hallazgos: list[dict] = field(default_factory=list)
-    # La cita está en la página, pero justo antes dice «no», «se solicita»…
+    # La cita está en la página, pero en ella o junto a ella dice «no», «se
+    # solicita», «programada»…
     para_revisar: list[dict] = field(default_factory=list)
     # Lo que dijo la IA y no se encontró escrito en la página que nombró.
     sin_comprobar: list[dict] = field(default_factory=list)
@@ -1274,6 +1487,8 @@ def comprobar_hallazgos(
         texto = doc.paginas[pagina - 1]
         antes, cita, despues = _con_contexto(texto, ws, casamiento)
         folio = folio_impreso(texto)
+        fecha = ubicar_fecha(str(h.get("fecha") or ""), texto, ws)[:80]
+        medico = ubicar_medico(str(h.get("medico") or ""), texto, ws)[:120]
         item = {
             "archivo": doc.archivo,
             "nombre_archivo": doc.nombre_archivo,
@@ -1281,8 +1496,12 @@ def comprobar_hallazgos(
             "pagina": pagina,
             "folio": folio,
             "ubicacion": ubicacion(pagina, folio),
-            "fecha": ubicar_fecha(str(h.get("fecha") or ""), texto, ws)[:80],
-            "medico": ubicar_medico(str(h.get("medico") or ""), texto, ws)[:120],
+            "fecha": fecha,
+            "medico": medico,
+            # La IA dio uno y no está escrito así en esa página (no se muestra
+            # lo que dijo: puede venir de otra página o estar inventado).
+            "fecha_sin_comprobar": not fecha and _la_ia_lo_dio(h.get("fecha"), True),
+            "medico_sin_comprobar": not medico and _la_ia_lo_dio(h.get("medico"), False),
             "cita": cita,
             "contexto_antes": antes,
             "contexto_despues": despues,
@@ -1291,9 +1510,10 @@ def comprobar_hallazgos(
         }
         if casamiento.alerta:
             item["motivo"] = (
-                f"La página dice «{casamiento.alerta}» justo antes o al comienzo de la cita: "
-                "puede querer decir lo contrario de lo que preguntó (que no se hizo, que se "
-                "pidió o que quedó pendiente). Léala con el contexto antes de usarla."
+                f"La página dice «{casamiento.alerta}» en la cita o junto a ella: puede querer "
+                "decir lo contrario de lo que preguntó (que no se hizo, que solo se pidió, se "
+                "ordenó o se autorizó, o que quedó programado o pendiente). Léala con el "
+                "contexto antes de usarla."
             )
             comp.para_revisar.append(item)
         else:
@@ -1350,9 +1570,38 @@ def _paginas(n: int) -> str:
     return f"{_miles(n)} página{'s' if n != 1 else ''}"
 
 
+# Cuántos documentos sin leer se nombran, como mucho, en la frase.
+MAX_DOCUMENTOS_EN_LA_FRASE = 6
+
+
+def _documentos_sin_leer(omitidos: list[dict]) -> str:
+    """Los documentos enteros que no se leyeron y podían tenerlo, en una
+    frase, o «»."""
+    faltan = [o for o in omitidos if o.get("podia_tenerlo", True)]
+    if not faltan:
+        return ""
+    n = len(faltan)
+    cuales = "; ".join(
+        f"«{o.get('nombre_archivo') or 'sin nombre'}»: {o.get('motivo') or 'no se leyó'}"
+        for o in faltan[:MAX_DOCUMENTOS_EN_LA_FRASE]
+    )
+    if n > MAX_DOCUMENTOS_EN_LA_FRASE:
+        cuales += f"; y {n - MAX_DOCUMENTOS_EN_LA_FRASE} más"
+    if n == 1:
+        return f"no se leyó 1 documento que podía tenerlo ({cuales})"
+    return f"no se leyeron {n} documentos que podían tenerlo ({cuales})"
+
+
 def _lo_que_no_se_leyo(resultado: dict, hubo_aciertos: bool) -> list[str]:
-    """Lo que podía tener lo preguntado y la IA no leyó, en frases."""
+    """Lo que podía tener lo preguntado y la IA no leyó, en frases: páginas y
+    también documentos enteros que no se abrieron o no se buscaron (revisión
+    del 19-10, hallazgo 19)."""
     faltas: list[str] = []
+    documentos = _documentos_sin_leer(resultado.get("soportes_omitidos") or [])
+    if documentos:
+        faltas.append(documentos)
+    if resultado.get("servidor_sin_leer"):
+        faltas.append(resultado["servidor_sin_leer"])
     por_fuera = resultado.get("paginas_por_fuera") or []
     n = sum(len(g["paginas"]) for g in por_fuera)
     if n and hubo_aciertos:
@@ -1364,6 +1613,19 @@ def _lo_que_no_se_leyo(resultado: dict, hubo_aciertos: bool) -> list[str]:
         faltas.append(
             "ninguna página nombra lo que preguntó y la inteligencia artificial leyó solo las "
             f"primeras: quedaron sin leer {_paginas(n)} con texto ({_cuales(por_fuera)})"
+        )
+    sin_ver = resultado.get("paginas_sin_ver_otras_palabras") or []
+    n = sum(len(g["paginas"]) for g in sin_ver)
+    if n:
+        faltas.append(
+            (
+                "1 página más no usa las palabras de la pregunta y la inteligencia artificial "
+                "no la vio: puede decirlo con otras palabras"
+                if n == 1
+                else f"otras {_paginas(n)} no usan las palabras de la pregunta y la "
+                "inteligencia artificial no las vio: pueden decirlo con otras palabras"
+            )
+            + f" ({_cuales(sin_ver)})"
         )
     recortadas = resultado.get("paginas_recortadas") or []
     n = sum(len(g["paginas"]) for g in recortadas)
@@ -1455,6 +1717,8 @@ def _frase_para_revisar(comp: Comprobacion) -> str:
 def _frase_incompleto(
     enviadas: int, faltas: list[str], hubo_aciertos: bool, por_fuera: bool
 ) -> str:
+    """`por_fuera`: quedaron páginas con texto que la IA no vio (las que lo
+    nombran o las que lo pueden decir con otras palabras)."""
     vistas = "la página" if enviadas == 1 else f"las {_miles(enviadas)} páginas"
     frase = (
         f"No apareció en {vistas} que leyó la inteligencia artificial, pero no se leyó todo lo "
@@ -1483,13 +1747,31 @@ def _leer_del_servidor(
         )
         try:
             if os.path.getsize(s["ruta"]) > max_bytes:
-                omitidos.append({"nombre_archivo": nombre, "motivo": "pesa más de 15 MB"})
+                omitidos.append(
+                    {"nombre_archivo": nombre, "motivo": "pesa más de 15 MB", "podia_tenerlo": True}
+                )
                 continue
             with open(s["ruta"], "rb") as fh:
                 crudos.append((nombre, fh.read()))
         except (OSError, KeyError, TypeError):
-            omitidos.append({"nombre_archivo": nombre, "motivo": "no se pudo leer del servidor"})
+            omitidos.append(
+                {
+                    "nombre_archivo": nombre,
+                    "motivo": "no se pudo leer del servidor",
+                    "podia_tenerlo": True,
+                }
+            )
     return crudos, omitidos
+
+
+def _podia_tenerlo(soporte: dict) -> bool:
+    """Si un soporte del servidor que no se leyó podía traer lo preguntado.
+    El RIPS, el XML de la factura (el de la DIAN) y el CUV no: si contaran,
+    toda consulta con servidor saldría «incompleto». Lo demás sí, aunque no
+    sea PDF: un escaneado guardado como imagen trae la historia."""
+    from app.services.auditor_forense import _TIPOS_NO_PDF, _tipo_para_la_ia
+
+    return _tipo_para_la_ia(soporte) not in _TIPOS_NO_PDF
 
 
 def _buscar_en_el_indice(factura: str) -> list[dict]:
@@ -1513,12 +1795,24 @@ async def soportes_del_servidor(
     subido pero es otro (vuelto a radicar) sí se lee. Los escoge
     `escoger_soportes_para_forense` (la historia clínica primero, nada que no
     sea PDF). Nunca revienta ni congela el hilo del motor: devuelve
-    {"documentos", "omitidos", "indexados", "aviso"}.
+    {"documentos", "omitidos", "indexados", "aviso", "sin_leer"}.
+
+    Cada omitido dice si podía tener lo preguntado (`podia_tenerlo`), y
+    `sin_leer` dice, en una frase, cuándo los soportes no se buscaron o no se
+    pudieron leer (el índice abriéndose, demorado o caído): con eso la
+    respuesta no puede ser «No aparece» (revisión del 19-10, hallazgo 19).
     """
     from app.services import soportes_autodiscovery_service as sas
     from app.services.auditor_forense import escoger_soportes_para_forense
 
-    salida: dict[str, Any] = {"documentos": [], "omitidos": [], "indexados": 0, "aviso": ""}
+    salida: dict[str, Any] = {
+        "documentos": [],
+        "omitidos": [],
+        "indexados": 0,
+        "aviso": "",
+        "sin_leer": "",
+    }
+    de_la_factura = f"los soportes de la factura {factura} en el servidor de radicación"
     fin = time.monotonic() + max(2.0, espera_s)
     # Con el índice frío, calentarlo puede tardar minutos: se espera un rato
     # y, si no alcanza, se usa lo que el índice ya tenga (la reconstrucción
@@ -1534,6 +1828,7 @@ async def soportes_del_servidor(
                 "después de un reinicio del motor): esta vez no se buscaron los soportes de la "
                 f"factura {factura}. Vuelva a preguntar en un momento."
             )
+            salida["sin_leer"] = f"{de_la_factura} no se buscaron (el índice se estaba abriendo)"
             return salida
         salida["aviso"] = (
             "El índice del servidor de radicación se estaba actualizando: se usó lo que ya tenía."
@@ -1548,10 +1843,12 @@ async def soportes_del_servidor(
             "El índice del servidor de radicación tardó demasiado en contestar: esta vez no se "
             f"buscaron los soportes de la factura {factura}. Vuelva a preguntar en un momento."
         )
+        salida["sin_leer"] = f"{de_la_factura} no se buscaron (el índice tardó demasiado)"
         return salida
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[CONSULTA-SOPORTES] Índice de soportes no disponible: {type(e).__name__}")
         salida["aviso"] = "No se pudo consultar el servidor de radicación."
+        salida["sin_leer"] = f"{de_la_factura} no se pudieron buscar (el índice no contestó)"
         return salida
     salida["indexados"] = len(soportes)
     if not soportes:
@@ -1583,11 +1880,19 @@ async def soportes_del_servidor(
             "El servidor de radicación tardó demasiado en entregar los PDF de la factura: "
             "no se pudieron leer."
         )
+        salida["sin_leer"] = (
+            f"{de_la_factura} no se alcanzaron a leer (el servidor tardó demasiado en entregarlos)"
+        )
         return salida
     salida["documentos"] = crudos
     # Sin la ruta del servidor: al gestor le basta el nombre y el motivo.
     salida["omitidos"] = [
-        {"nombre_archivo": _nombre(s), "motivo": s.get("motivo", "")} for s in omitidos
+        {
+            "nombre_archivo": _nombre(s),
+            "motivo": s.get("motivo", ""),
+            "podia_tenerlo": _podia_tenerlo(s),
+        }
+        for s in omitidos
     ] + sin_leer
     return salida
 
@@ -1595,7 +1900,22 @@ async def soportes_del_servidor(
 # ── Todo junto ───────────────────────────────────────────────────────────────
 
 
-def _resultado_base(documentos: list[Documento], omitidos: list[dict]) -> dict[str, Any]:
+MOTIVO_CON_CLAVE = (
+    "no se pudo abrir porque tiene clave: ábralo con ella, guárdelo sin clave y súbalo otra vez"
+)
+MOTIVO_DANADO = "no se pudo abrir el PDF (parece dañado)"
+
+
+def _omitido(o: dict) -> dict:
+    """El omitido con `podia_tenerlo`. Si quien lo omitió no lo dijo, cuenta
+    como que podía tenerlo: es el lado seguro («incompleto», no «No
+    aparece»)."""
+    return {**o, "podia_tenerlo": bool(o.get("podia_tenerlo", True))}
+
+
+def _resultado_base(
+    documentos: list[Documento], omitidos: list[dict], servidor_sin_leer: str = ""
+) -> dict[str, Any]:
     sin_leer = []
     for d in documentos:
         rango = d.sin_leer() if d.abierto else None
@@ -1621,6 +1941,7 @@ def _resultado_base(documentos: list[Documento], omitidos: list[dict]) -> dict[s
             if d.abierto and d.sin_texto()
         ],
         "paginas_por_fuera": [],
+        "paginas_sin_ver_otras_palabras": [],
         "paginas_recortadas": [],
         "paginas_sin_leer": sin_leer,
         "documentos": [
@@ -1636,15 +1957,19 @@ def _resultado_base(documentos: list[Documento], omitidos: list[dict]) -> dict[s
             if d.abierto
         ],
         "soportes_usados": [d.archivo for d in documentos if d.abierto],
-        "soportes_omitidos": list(omitidos)
+        "soportes_omitidos": [_omitido(o) for o in omitidos]
         + [
             {
                 "nombre_archivo": d.nombre_archivo,
-                "motivo": "no se pudo abrir el PDF (dañado o con clave)",
+                "motivo": MOTIVO_CON_CLAVE if d.con_clave else MOTIVO_DANADO,
+                "podia_tenerlo": True,
             }
             for d in documentos
             if not d.abierto
         ],
+        # Cuando los soportes del servidor no se buscaron o no se pudieron
+        # leer: la frase, o «».
+        "servidor_sin_leer": servidor_sin_leer,
         "paginas_enviadas": 0,
         "aviso": "",
         "modelo": None,
@@ -1686,7 +2011,7 @@ def _decidir(
             resultado["paginas_enviadas"],
             faltas,
             hubo_aciertos,
-            bool(resultado["paginas_por_fuera"]),
+            bool(resultado["paginas_por_fuera"] or resultado["paginas_sin_ver_otras_palabras"]),
         )
     else:
         resultado["estado"] = ESTADO_NO_APARECE
@@ -1700,11 +2025,15 @@ async def preguntar_a_los_soportes(
     omitidos: Optional[list[dict]] = None,
     aviso_previo: str = "",
     presupuesto_s: Optional[float] = None,
+    servidor_sin_leer: str = "",
 ) -> dict[str, Any]:
     """Contesta la pregunta con lo que dicen los PDF, comprobado en Python.
 
     `archivos` es [(nombre, bytes, origen)] con origen «subido» o «servidor»
-    (y, opcional, el puesto en que llegó el subido). Nunca revienta: si algo
+    (y, opcional, el puesto en que llegó el subido). `omitidos` son los
+    documentos que no se van a leer, cada uno con `podia_tenerlo`;
+    `servidor_sin_leer`, la frase de `soportes_del_servidor` cuando no se
+    buscaron o no se leyeron los del servidor. Nunca revienta: si algo
     falla, `aviso` lo dice en palabras del gestor. Todo el trabajo pesado
     (leer, normalizar, escoger, comprobar) corre en hilos aparte: un PDF
     grande no congela el motor.
@@ -1716,7 +2045,7 @@ async def preguntar_a_los_soportes(
     hasta_lectura = max(inicio + MINIMO_LECTURA_S, fin - RESERVA_IA_S)
     entradas, repetidos = await asyncio.to_thread(sin_repetidos, archivos)
     documentos = await leer_documentos(entradas, hasta=hasta_lectura)
-    resultado = _resultado_base(documentos, (omitidos or []) + repetidos)
+    resultado = _resultado_base(documentos, (omitidos or []) + repetidos, servidor_sin_leer)
     _sumar_aviso(resultado, aviso_previo)
     total_paginas = sum(len(d.paginas) for d in documentos)
 
@@ -1742,6 +2071,7 @@ async def preguntar_a_los_soportes(
     sel = await asyncio.to_thread(escoger_paginas, documentos, pregunta)
     resultado["paginas_enviadas"] = len(sel.elegidas)
     resultado["paginas_por_fuera"] = _por_archivo(documentos, sel.por_fuera)
+    resultado["paginas_sin_ver_otras_palabras"] = _por_archivo(documentos, sel.sin_ver)
     resultado["paginas_recortadas"] = _por_archivo(documentos, sel.recortadas)
     if not sel.hubo_aciertos and sel.por_fuera:
         _sumar_aviso(
@@ -1750,11 +2080,20 @@ async def preguntar_a_los_soportes(
             "archivo.",
         )
     elif not sel.hubo_aciertos:
-        # Ninguna lo nombra, pero cupieron todas: la IA sí lo leyó todo.
+        # Ninguna lo nombra, pero cupieron todas. Que la IA leyó «todo» solo
+        # se dice si no quedó un documento ni páginas sin leer (revisión del
+        # 19-10, hallazgo 19: lo decía con el 6.º soporte sin abrir).
+        falto = (
+            _documentos_sin_leer(resultado["soportes_omitidos"])
+            or resultado["servidor_sin_leer"]
+            or resultado["paginas_sin_leer"]
+        )
         _sumar_aviso(
             resultado,
-            "Ninguna página nombra lo que preguntó: la inteligencia artificial leyó todas las "
-            "páginas con texto.",
+            "Ninguna de las páginas que se leyeron nombra lo que preguntó."
+            if falto
+            else "Ninguna página nombra lo que preguntó: la inteligencia artificial leyó todas "
+            "las páginas con texto.",
         )
     user = (
         f"PREGUNTA DEL GESTOR:\n{pregunta.strip()}\n\nPÁGINAS DE LOS SOPORTES:\n\n"
@@ -1783,7 +2122,7 @@ async def preguntar_a_los_soportes(
     _decidir(resultado, comp, _es_verdad(datos.get("encontrado")), sel.hubo_aciertos)
     logger.info(
         f"[CONSULTA-SOPORTES] documentos={len(documentos)} paginas={total_paginas} "
-        f"enviadas={len(sel.elegidas)} por_fuera={len(sel.por_fuera)} "
+        f"enviadas={len(sel.elegidas)} por_fuera={len(sel.por_fuera)} sin_ver={len(sel.sin_ver)} "
         f"recortadas={len(sel.recortadas)} hallazgos={len(comp.hallazgos)} "
         f"para_revisar={len(comp.para_revisar)} no_comprobados={len(comp.sin_comprobar)} "
         f"estado={resultado['estado']}"

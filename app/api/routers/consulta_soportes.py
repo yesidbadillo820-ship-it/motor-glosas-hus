@@ -66,6 +66,11 @@ class HallazgoComprobado(BaseModel):
     ubicacion: str
     fecha: str = ""
     medico: str = ""
+    # La IA dio una fecha (o un médico) y no está escrita así en esa página.
+    # Vacío y sin esto: la IA no lo dio. La pantalla nunca dice «no aparece
+    # en esa página»: eso el motor no lo sabe (revisión del 19-10).
+    fecha_sin_comprobar: bool = False
+    medico_sin_comprobar: bool = False
     # Copiada de la página (no de lo que escribió la IA), con lo que va justo
     # antes y justo después.
     cita: str
@@ -112,6 +117,9 @@ class DocumentoLeido(BaseModel):
 class SoporteOmitido(BaseModel):
     nombre_archivo: str = ""
     motivo: str = ""
+    # Si podía traer lo preguntado (no lo traen el RIPS, el XML de la factura,
+    # el CUV ni un repetido). Si podía, la respuesta no es «no aparece».
+    podia_tenerlo: bool = True
 
 
 class RespuestaConsultaSoportes(BaseModel):
@@ -119,9 +127,10 @@ class RespuestaConsultaSoportes(BaseModel):
     # «encontrado»: comprobado en el texto de la página.
     # «para_revisar»: la IA dijo dónde, pero no se pudo dar por comprobado
     #   (justo antes dice «no»/«se solicita»…, o la cita no está escrita así).
-    # «incompleto»: no apareció en lo leído, pero quedaron páginas que podían
-    #   tenerlo sin leer (ver paginas_por_fuera / _recortadas / _sin_texto /
-    #   _sin_leer).
+    # «incompleto»: no apareció en lo leído, pero quedó sin leer algo que
+    #   podía tenerlo (ver paginas_por_fuera / _sin_ver_otras_palabras /
+    #   _recortadas / _sin_texto / _sin_leer, los soportes_omitidos con
+    #   podia_tenerlo y servidor_sin_leer).
     # «no_aparece»: se leyó todo lo que podía tenerlo y no está.
     # «sin_respuesta»: la IA no contestó o no hubo nada legible.
     estado: str = cs.ESTADO_SIN_RESPUESTA
@@ -134,6 +143,9 @@ class RespuestaConsultaSoportes(BaseModel):
     # Páginas que nombran lo preguntado (o, si ninguna lo nombra, las que no
     # alcanzaron a entrar) y que la IA no vio.
     paginas_por_fuera: list[PaginasSinTexto] = Field(default_factory=list)
+    # Páginas con texto que NO nombran lo preguntado y que la IA no vio: lo
+    # pueden decir con otras palabras («vacuna» → «toxoide», P-86).
+    paginas_sin_ver_otras_palabras: list[PaginasSinTexto] = Field(default_factory=list)
     # Páginas muy largas de las que la IA vio solo un pedazo.
     paginas_recortadas: list[PaginasSinTexto] = Field(default_factory=list)
     # Páginas que ni se leyeron (tope de páginas por pregunta, o tiempo).
@@ -141,6 +153,9 @@ class RespuestaConsultaSoportes(BaseModel):
     documentos: list[DocumentoLeido] = Field(default_factory=list)
     soportes_usados: list[str] = Field(default_factory=list)
     soportes_omitidos: list[SoporteOmitido] = Field(default_factory=list)
+    # Cuando los soportes del servidor no se buscaron o no se pudieron leer
+    # (el índice abriéndose, demorado o caído): la frase, o «».
+    servidor_sin_leer: str = ""
     soportes_indexados: int = 0
     paginas_enviadas: int = 0
     aviso: str = ""
@@ -201,17 +216,24 @@ async def preguntar_a_los_soportes(
     for posicion, a in enumerate(archivos):
         nombre = a.filename or "soporte.pdf"
         datos = await a.read(MAX_BYTES_PDF + 1)
+        # Lo subido que no se lee podía traer lo preguntado (un escaneado
+        # guardado como imagen, un PDF muy pesado): la respuesta no puede ser
+        # «no aparece» (revisión del 19-10, hallazgo 19).
         if len(datos) > MAX_BYTES_PDF:
-            omitidos.append({"nombre_archivo": nombre, "motivo": "pesa más de 15 MB"})
+            omitidos.append(
+                {"nombre_archivo": nombre, "motivo": "pesa más de 15 MB", "podia_tenerlo": True}
+            )
         elif not datos.startswith(b"%PDF"):
-            omitidos.append({"nombre_archivo": nombre, "motivo": "no es un PDF"})
+            omitidos.append(
+                {"nombre_archivo": nombre, "motivo": "no es un PDF", "podia_tenerlo": True}
+            )
         else:
             subidos.append((nombre, datos, cs.ORIGEN_SUBIDO, posicion))
     if not subidos and not factura:
         motivos = "; ".join(f"{o['nombre_archivo']}: {o['motivo']}" for o in omitidos)
         raise HTTPException(422, f"Ninguno de los archivos se pudo usar ({motivos}).")
 
-    servidor: dict = {"documentos": [], "omitidos": [], "indexados": 0, "aviso": ""}
+    servidor: dict = {"documentos": [], "omitidos": [], "indexados": 0, "aviso": "", "sin_leer": ""}
     if factura:
         restante = tope - (time.monotonic() - inicio)
         servidor = await cs.soportes_del_servidor(
@@ -229,6 +251,7 @@ async def preguntar_a_los_soportes(
         omitidos=omitidos + servidor["omitidos"],
         aviso_previo=servidor["aviso"],
         presupuesto_s=tope - (time.monotonic() - inicio),
+        servidor_sin_leer=servidor.get("sin_leer", ""),
     )
     resultado["soportes_indexados"] = servidor["indexados"]
     resultado["factura"] = factura

@@ -331,11 +331,32 @@ class TestLaTarjeta:
         assert "paVerPaginaSubida" not in h
         assert "servidor de radicación" in h
 
-    def test_sin_fecha_ni_medico_lo_dice(self, tmp_path):
+    def test_sin_fecha_ni_medico_no_dice_que_no_aparecen(self, tmp_path):
+        """Cambió a propósito (revisión en contra del 19-10, hallazgo 22): decía
+        «no aparece en esa página» con la fecha y el médico escritos en la
+        página. Vacío solo quiere decir que la IA no los dio."""
         h = _tarjeta(
-            {"encontrado": True, "hallazgos": [dict(HALLAZGO, fecha="", medico="")]}, tmp_path
+            {"encontrado": True, "hallazgos": [dict(HALLAZGO, fecha="", medico="")]},
+            tmp_path,
+            {"subidos": ["HC_subida.pdf"]},
         )
-        assert h.count("no aparece en esa página") == 2
+        assert "no aparece en esa página" not in h
+        assert "la inteligencia artificial no la dio: mírela con «Ver la página»" in h
+        assert "la inteligencia artificial no lo dio: mírelo con «Ver la página»" in h
+
+    def test_la_que_dio_la_ia_y_no_esta_escrita_asi(self, tmp_path):
+        sitio = dict(
+            HALLAZGO, fecha="", medico="", fecha_sin_comprobar=True, medico_sin_comprobar=True
+        )
+        h = _tarjeta({"estado": "encontrado", "hallazgos": [sitio]}, tmp_path)
+        assert "no aparece en esa página" not in h
+        assert (
+            "la que dio la inteligencia artificial no está escrita así en esa página: mírela"
+            " en el PDF" in h
+        )
+        assert "el que dio la inteligencia artificial no está escrito así en esa página" in h
+        # Lo que dijo la IA no se muestra: no está comprobado.
+        assert "12/07/2026" not in h and "PEREZ GOMEZ" not in h
 
     def test_si_la_ia_no_contesto_no_dice_no_aparece(self, tmp_path):
         h = _tarjeta(
@@ -675,6 +696,88 @@ class TestLaRespuestaNuevaDelServidor:
                 "paginas_por_fuera": [{"archivo": malo, "paginas": [1]}],
                 "documentos": [
                     {"archivo": malo, "paginas": 3, "paginas_leidas": 2, "origen": "subido"}
+                ],
+            },
+            tmp_path,
+        )
+        assert "<script>" not in h and "<img" not in h
+
+
+class TestLoQueNoSeLeyoEnLaTarjeta:
+    """Revisión en contra del 19-10 (segunda vuelta), hallazgos 19 y 20: los
+    datos nuevos del servidor, en la tarjeta."""
+
+    DQX = {
+        "nombre_archivo": "DQX_900006037_HUS538275.pdf",
+        "motivo": "solo caben 5 documentos por consulta",
+        "podia_tenerlo": True,
+    }
+    RIPS = {"nombre_archivo": "RIPS.json", "motivo": "no es un PDF", "podia_tenerlo": False}
+    INCOMPLETO = (
+        "No apareció en las 6 páginas que leyó la inteligencia artificial, pero no se leyó todo"
+        " lo que podía tenerlo: no se leyó 1 documento que podía tenerlo"
+        " («DQX_900006037_HUS538275.pdf»: solo caben 5 documentos por consulta)."
+    )
+
+    def test_el_documento_que_podia_tenerlo_se_marca(self, tmp_path):
+        h = _tarjeta(
+            {"estado": "encontrado", "hallazgos": [HALLAZGO], "soportes_omitidos": [self.DQX]},
+            tmp_path,
+        )
+        assert (
+            "No se leyó <b>DQX_900006037_HUS538275.pdf</b>: solo caben 5 documentos por"
+            " consulta. Podía tenerlo: revíselo a ojo." in h
+        )
+
+    def test_el_que_no_podia_no(self, tmp_path):
+        h = _tarjeta({"estado": "no_aparece", "soportes_omitidos": [self.RIPS]}, tmp_path)
+        assert "No se leyó <b>RIPS.json</b>: no es un PDF." in h and "Podía tenerlo" not in h
+
+    def test_incompleto_lo_dice_una_vez(self, tmp_path):
+        """La frase del servidor ya nombra el documento: abajo no se repite,
+        y el RIPS (que no podía tenerlo) sí se dice."""
+        h = _tarjeta(
+            {
+                "estado": "incompleto",
+                "respuesta": self.INCOMPLETO,
+                "soportes_omitidos": [self.DQX, self.RIPS],
+                "documentos": [{"archivo": "HC.pdf", "paginas": 6, "origen": "servidor"}],
+                "paginas_enviadas": 6,
+            },
+            tmp_path,
+        )
+        assert "No se leyó todo" in h and ">No aparece<" not in h
+        assert h.count("DQX_900006037_HUS538275.pdf") == 1
+        assert "No se leyó <b>RIPS.json</b>: no es un PDF." in h
+        assert "La inteligencia artificial vio 6 de las 6 páginas leídas." in h
+
+    def test_las_paginas_que_lo_pueden_decir_con_otras_palabras(self, tmp_path):
+        sin_ver = [{"archivo": "HC.pdf", "paginas": [6, 7, 8, 9, 12]}]
+        h = _tarjeta(
+            {
+                "estado": "encontrado",
+                "hallazgos": [HALLAZGO],
+                "paginas_sin_ver_otras_palabras": sin_ver,
+            },
+            tmp_path,
+        )
+        assert (
+            "No usan las palabras de la pregunta y la inteligencia artificial no las vio (pueden"
+            " decirlo con otras): <b>HC.pdf</b>, págs. 6 a 9, 12." in h
+        )
+        # En «incompleto», la frase del servidor ya lo dice.
+        h = _tarjeta({"estado": "incompleto", "paginas_sin_ver_otras_palabras": sin_ver}, tmp_path)
+        assert "No usan las palabras de la pregunta" not in h
+
+    def test_escapa_lo_nuevo(self, tmp_path):
+        malo = "<script>alert(1)</script><img src=x onerror=alert(2)>"
+        h = _tarjeta(
+            {
+                "estado": "encontrado",
+                "hallazgos": [dict(HALLAZGO, fecha="", fecha_sin_comprobar=True)],
+                "paginas_sin_ver_otras_palabras": [{"archivo": malo, "paginas": [1]}],
+                "soportes_omitidos": [
+                    {"nombre_archivo": malo, "motivo": malo, "podia_tenerlo": True}
                 ],
             },
             tmp_path,
@@ -1285,3 +1388,65 @@ def test_nueva_glosa_apaga_el_modo_pregunta():
     )
     cuerpo = html.split("function nuevaGlosa(){", 1)[1].split("\n}\n", 1)[0]
     assert "PA_PREGUNTA.activa = false; PA_PREGUNTA.apagada = false;" in cuerpo
+
+
+# Las pastillas de verdad guardan los avisos que se les agregan, y se pueden
+# buscar por su clase (la página de mentira de arriba los bota).
+_AVISOS_DE_LAS_PASTILLAS = r"""
+var _pp = _el['pa-pastillas'];
+_pp.insertAdjacentHTML = function(donde, html){ _pp.children.push({html: html, parentNode: _pp, id: ''}); };
+_pp.querySelector = function(sel){
+  var re = new RegExp('class="(?:[^"]*\\s)?' + sel.slice(1) + '(?=[\\s"])');
+  for(var i = 0; i < _pp.children.length; i++){ if(re.test(_pp.children[i].html)) return _pp.children[i]; }
+  return null;
+};
+PA_SOPORTES['HUS0000541440'] = {estado: 'listo', total: 7};
+function _avisosPdf(){ return _pp.children.map(function(c){ return c.html; }); }
+"""
+
+
+class TestElAvisoDelPdfEnModoPregunta:
+    """Revisión en contra del 19-10, hallazgo 29: con una pregunta salía el
+    aviso del análisis («empezando por los que pide la causal; la lista
+    completa sí la recibe… mismo nombre no se lee dos veces»), que no es lo
+    que hace /consultas/soportes."""
+
+    def _avisos(self, pasos: str, tmp_path: Path) -> list[str]:
+        return json.loads(
+            correr(
+                "JSON.stringify(_avisosPdf())", tmp_path, _PAGINA + _AVISOS_DE_LAS_PASTILLAS + pasos
+            )
+        )
+
+    def test_con_una_pregunta_dice_lo_que_hace_la_pregunta(self, tmp_path):
+        from app.services import consulta_soportes as cs
+
+        avisos = self._avisos(
+            "_el['f-factura'].value = 'HUS0000541440'; _subir('HC_PRUEBA.pdf');"
+            f" _pegar({json.dumps(PREGUNTA)});",
+            tmp_path,
+        )
+        assert len(avisos) == 1 and "pa-aviso-pdf-pregunta" in avisos[0]
+        aviso = avisos[0]
+        assert f"hasta {cs.MAX_DEL_SERVIDOR} de los 7" in aviso
+        assert "la historia clínica primero" in aviso and "No se paga OCR" in aviso
+        assert "si se llama igual pero es otro, se leen los dos" in aviso
+        for falso in ("causal", "la lista completa", "mismo nombre"):
+            assert falso not in aviso, falso
+
+    def test_con_una_glosa_sigue_el_del_analisis(self, tmp_path):
+        avisos = self._avisos(f"_conGlosa({json.dumps(GLOSA)});", tmp_path)
+        assert len(avisos) == 1 and 'class="pa-aviso pa-aviso-pdf"' in avisos[0]
+        assert "pide la causal" in avisos[0]
+
+    def test_al_pasar_de_glosa_a_pregunta_se_cambia(self, tmp_path):
+        avisos = self._avisos(
+            f"_conGlosa({json.dumps(GLOSA)}); _pegar({json.dumps(PREGUNTA)});", tmp_path
+        )
+        assert len(avisos) == 1 and "pa-aviso-pdf-pregunta" in avisos[0]
+        avisos = self._avisos(
+            f"_conGlosa({json.dumps(GLOSA)}); _pegar({json.dumps(PREGUNTA)});"
+            f" _pegar({json.dumps(GLOSA)});",
+            tmp_path,
+        )
+        assert len(avisos) == 1 and "pide la causal" in avisos[0]

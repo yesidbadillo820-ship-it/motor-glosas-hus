@@ -19,6 +19,7 @@ de verdad (con la IA y el servidor de radicación simulados) y se fija:
 
 from __future__ import annotations
 
+import asyncio
 import json
 from io import BytesIO
 
@@ -344,6 +345,161 @@ class TestLoQueNoSePuede:
         r = _enviar(auditor, archivos=[("HC.pdf", _historia())])
         assert r.status_code == 429
         assert ia == []
+
+
+@pytest.fixture
+def ia_que_no(monkeypatch):
+    """La IA simulada que no encuentra nada, y lo que vio."""
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-prueba")
+    from app.services import modelos_groq
+
+    monkeypatch.setattr(modelos_groq, "cadena", lambda c: ["openai/gpt-oss-120b"])
+    vistos: list[str] = []
+
+    async def _post(self, url, **k):
+        vistos.append(k["json"]["messages"][1]["content"])
+        contenido = json.dumps({"encontrado": False, "respuesta": "no", "hallazgos": []})
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": contenido}}]},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", _post)
+    return vistos
+
+
+class TestLoQueNoSeLeyoNoEsNoAparece:
+    """Revisión en contra del 19-10, hallazgo 19: la factura con 6 PDF en el
+    servidor; la descripción quirúrgica queda de 6.ª («solo caben 5»), la IA
+    no la ve y contestaba «No aparece»."""
+
+    @pytest.fixture
+    def seis(self, tmp_path, monkeypatch):
+        import app.services.soportes_autodiscovery_service as sas
+
+        rell = [f"Evolucion medica: paciente estable, renglon {i}" for i in range(20)]
+
+        def guardar(nombre, tipo, paginas):
+            p = tmp_path / nombre
+            p.write_bytes(_pdf(paginas))
+            return {"ruta": str(p), "tipo": tipo, "nombre_archivo": nombre}
+
+        soportes = [
+            guardar("HEV_900006037_HUS538275.pdf", "historia_clinica", [rell, rell]),
+            guardar("HAU_900006037_HUS538275.pdf", "hoja_atencion_urgencias", [["TRIAGE II"]]),
+            guardar("EPI_900006037_HUS538275.pdf", "epicrisis", [["EPICRISIS"] + rell]),
+            guardar("HAM_900006037_HUS538275.pdf", "hoja_administracion_medicamentos", [rell]),
+            guardar("FEV_900006037_HUS538275.pdf", "factura_electronica", [["FACTURA"]]),
+            guardar("DQX_900006037_HUS538275.pdf", "otro", [QX]),
+        ]
+        rips = tmp_path / "RIPS_900006037_HUS538275.json"
+        rips.write_text("{}", encoding="utf-8")
+        soportes.append({"ruta": str(rips), "tipo": "rips", "nombre_archivo": rips.name})
+
+        class _Indice:
+            def lookup(self, factura, auto_rebuild=True):
+                return list(soportes) if "538275" in factura else []
+
+        async def _caliente(al_esperar=None):
+            return False
+
+        monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
+        monkeypatch.setattr(sas, "indice_caliente_sin_congelar", _caliente)
+        return soportes
+
+    def test_el_sexto_soporte_deja_la_respuesta_incompleta(self, auditor, ia_que_no, seis):
+        r = _enviar(
+            auditor,
+            pregunta="¿Dónde dice que se le hizo la colecistectomía, la fecha y el cirujano?",
+            factura=FACTURA,
+        )
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert not any("DQX_" in v for v in ia_que_no)  # la IA no la vio
+        assert d["estado"] == "incompleto"
+        assert "«DQX_900006037_HUS538275.pdf»: solo caben 5 documentos" in d["respuesta"]
+        assert "leyó todas las páginas" not in d["aviso"]
+        podia = {o["nombre_archivo"]: o["podia_tenerlo"] for o in d["soportes_omitidos"]}
+        assert podia == {
+            "DQX_900006037_HUS538275.pdf": True,
+            # El RIPS no la deja incompleta.
+            "RIPS_900006037_HUS538275.json": False,
+        }
+
+    def test_lo_subido_que_no_es_pdf_tambien(self, auditor, ia_que_no):
+        r = _enviar(
+            auditor,
+            archivos=[
+                ("EVO.pdf", _pdf([["Evolucion: paciente estable, tolera via oral"]])),
+                ("DQX_escaneada.tif", b"II*\x00" + b"0" * 100),
+            ],
+        )
+        d = r.json()
+        assert d["estado"] == "incompleto"
+        assert d["soportes_omitidos"] == [
+            {"nombre_archivo": "DQX_escaneada.tif", "motivo": "no es un PDF", "podia_tenerlo": True}
+        ]
+
+    def test_el_indice_que_se_esta_abriendo(self, auditor, ia_que_no, monkeypatch):
+        import app.services.soportes_autodiscovery_service as sas
+
+        async def _no_alcanza(al_esperar=None):
+            # Lo que pasa cuando se acaba la espera del índice que se abre.
+            raise asyncio.TimeoutError
+
+        monkeypatch.setattr(sas, "indice_caliente_sin_congelar", _no_alcanza)
+        monkeypatch.setattr(sas, "_indexer_singleton", None)
+        r = _enviar(
+            auditor,
+            factura=FACTURA,
+            archivos=[("EVO.pdf", _pdf([["Evolucion: paciente estable, tolera via oral"]]))],
+        )
+        d = r.json()
+        assert d["estado"] == "incompleto"
+        assert "no se buscaron" in d["servidor_sin_leer"]
+        assert d["servidor_sin_leer"] in d["respuesta"]
+
+
+class TestLaFechaYElMedicoQueNoSeComprobaron:
+    """Revisión en contra del 19-10, hallazgo 22: la ruta dice, por campo, si
+    la IA no dio la fecha o el médico o si los dio y no están escritos así."""
+
+    def test_pasan_por_el_modelo_de_la_ruta(self, auditor, monkeypatch):
+        monkeypatch.setenv("GROQ_API_KEY", "gsk-prueba")
+        from app.services import modelos_groq
+
+        monkeypatch.setattr(modelos_groq, "cadena", lambda c: ["openai/gpt-oss-120b"])
+
+        async def _post(self, url, **k):
+            contenido = json.dumps(
+                {
+                    "encontrado": True,
+                    "respuesta": "x",
+                    "hallazgos": [
+                        {
+                            "archivo": "HC.pdf",
+                            "pagina": 6,
+                            "fecha": "12 de julio de 2026",
+                            "medico": "Dr. Pérez",
+                            "cita": CITA,
+                        }
+                    ],
+                }
+            )
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": contenido}}]},
+                request=httpx.Request("POST", url),
+            )
+
+        monkeypatch.setattr(httpx.AsyncClient, "post", _post)
+        d = _enviar(auditor, archivos=[("HC.pdf", _historia())]).json()
+        h = d["hallazgos"][0]
+        # La fecha, por su valor y como la escribe la página.
+        assert h["fecha"] == "12/07/2026" and h["fecha_sin_comprobar"] is False
+        # «Dr. Pérez» no alcanza para decir cuál médico: no se pudo comprobar.
+        assert h["medico"] == "" and h["medico_sin_comprobar"] is True
 
 
 class TestElRegistro:

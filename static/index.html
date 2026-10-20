@@ -19333,9 +19333,29 @@ function paPintarPastillas(){
   // la flecha lo avisa antes de rehacerla (revisión del 19-10).
   var s = PA_SOPORTES[_paClaveFactura(fac)];
   var _seLee = !window._glosa_id_actual || pregunta;
-  if(_seLee && pdfs.length && s && s.estado === 'listo' && s.total > 0 && !cont.querySelector('.pa-aviso-pdf')){
+  // Una pregunta a los PDF no lee como el análisis (revisión del 19-10,
+  // hallazgo 29): sin causal, sin la lista de todos, sin OCR, y los
+  // repetidos se quitan por contenido. Cada modo dice lo suyo y se quita el
+  // aviso del otro (las pastillas pueden quedar iguales al cambiar de modo).
+  // Sin PDF subido no hay aviso (al quitarlos, las pastillas se repintan).
+  var _otro = pdfs.length ? cont.querySelector(pregunta ? '.pa-aviso-pdf' : '.pa-aviso-pdf-pregunta') : null;
+  if(_otro && _otro.parentNode) _otro.parentNode.removeChild(_otro);
+  var _hay = _seLee && pdfs.length && s && s.estado === 'listo' && s.total > 0;
+  if(_hay && !pregunta && !cont.querySelector('.pa-aviso-pdf')){
     cont.insertAdjacentHTML('beforeend', '<div class="pa-aviso pa-aviso-pdf" style="flex-basis:100%">Lo que subió se suma a los soportes del servidor. La IA lee primero lo suyo y después el texto de hasta 5 de los ' + s.total + ' del servidor, empezando por los que pide la causal; la lista completa de los ' + s.total + ' sí la recibe. A los escaneados del servidor que pide la causal se les paga OCR, salvo que lo suyo ya sea de ese mismo tipo y traiga texto. El auditor forense también puede leer los PDF del servidor, escaneados incluidos, y esa lectura se paga. Si no cabe todo, lo suyo se queda con la mayor parte. Un archivo repetido (mismo nombre o mismo texto) no se lee dos veces.</div>');
   }
+  if(_hay && pregunta && !cont.querySelector('.pa-aviso-pdf-pregunta')){
+    cont.insertAdjacentHTML('beforeend', paAvisoPdfPreguntaHTML(s.total));
+  }
+}
+
+// Puro: lo que hace /consultas/soportes con lo subido y lo del servidor
+// (`consulta_soportes.soportes_del_servidor`: hasta MAX_DEL_SERVIDOR = 5, por
+// `escoger_soportes_para_forense`, la historia clínica primero; sin OCR; los
+// repetidos, por contenido).
+function paAvisoPdfPreguntaHTML(total){
+  var n = Number(total) || 0;
+  return '<div class="pa-aviso pa-aviso-pdf-pregunta" style="flex-basis:100%">Para contestar la pregunta se lee lo que subió y, del servidor de radicación, hasta 5 de los ' + n + ' soportes de la factura (la historia clínica primero), página por página. No se paga OCR: las páginas escaneadas no se leen. Un archivo con el mismo contenido se lee una sola vez; si se llama igual pero es otro, se leen los dos. Lo que no se alcance a leer, la respuesta lo nombra.</div>';
 }
 
 function paQuitarPdf(i){
@@ -19822,19 +19842,34 @@ function _paCitaHTML(x){
     + (despues ? ' <span class="pa-resp-contexto">' + _paE(despues) + '</span>' : '') + '»';
 }
 
+// La fecha o el médico de un sitio. Vacío NO es «no aparece en esa página»:
+// el motor no lo sabe (revisión del 19-10). O la IA dio uno que no está
+// escrito así en esa página (`*_sin_comprobar`), o no lo dio; en los dos
+// casos, la página se mira a ojo. `femenino`: «la fecha» / «el médico».
+function _paDatoHTML(valor, sinComprobar, femenino, conBoton){
+  if(valor) return _paE(valor);
+  var lo = femenino ? 'la' : 'lo';
+  var mire = 'míre' + lo + (conBoton ? ' con «Ver la página»' : ' en el PDF');
+  return '<i>' + (sinComprobar
+    ? (femenino ? 'la' : 'el') + ' que dio la inteligencia artificial no está escrit' + (femenino ? 'a' : 'o') + ' así en esa página: ' + mire
+    : 'la inteligencia artificial no ' + lo + ' dio: ' + mire) + '</i>';
+}
+
 // Un sitio donde el PDF lo nombra: comprobado o para revisar (con su motivo).
 function _paSitioHTML(x, subidos, factura){
   var pag = Number(x.pagina) || 0;
+  var puesto = _paPuestoSubido(x, subidos);
+  var conBoton = puesto >= 0 && pag > 0;
   return '<li class="pa-resp-item' + (x.motivo ? ' pa-resp-dudoso' : '') + '">'
     + '<div class="pa-resp-donde"><b>' + _paE(x.archivo) + '</b> · ' + _paE(x.ubicacion || ('pág. ' + pag + ' del archivo'))
     + ' <span class="pa-resp-origen">(' + _paOrigen(x.origen, factura) + ')</span></div>'
     + (x.motivo ? '<div class="pa-resp-motivo">' + _paE(x.motivo) + '</div>' : '')
     + '<dl class="pa-resp-datos">'
-    + '<dt>Fecha</dt><dd>' + (x.fecha ? _paE(x.fecha) : '<i>no aparece en esa página</i>') + '</dd>'
-    + '<dt>Médico</dt><dd>' + (x.medico ? _paE(x.medico) : '<i>no aparece en esa página</i>') + '</dd>'
+    + '<dt>Fecha</dt><dd>' + _paDatoHTML(x.fecha, x.fecha_sin_comprobar, true, conBoton) + '</dd>'
+    + '<dt>Médico</dt><dd>' + _paDatoHTML(x.medico, x.medico_sin_comprobar, false, conBoton) + '</dd>'
     + '</dl>'
     + '<blockquote class="pa-resp-cita">' + _paCitaHTML(x) + '</blockquote>'
-    + _paBotonPagina(_paPuestoSubido(x, subidos), pag)
+    + _paBotonPagina(puesto, pag)
     + '</li>';
 }
 
@@ -19915,12 +19950,23 @@ function paRespuestaSoportesHTML(d, op){
     if((d.paginas_por_fuera || []).length){
       notas.push('También nombran lo que preguntó y la inteligencia artificial no las vio: ' + _paPaginasDe(d.paginas_por_fuera) + '.');
     }
+    // Las que no usan las palabras de la pregunta y pueden decirlo con otras
+    // («vacuna» → «toxoide», P-86; revisión del 19-10).
+    if((d.paginas_sin_ver_otras_palabras || []).length){
+      notas.push('No usan las palabras de la pregunta y la inteligencia artificial no las vio (pueden decirlo con otras): ' + _paPaginasDe(d.paginas_sin_ver_otras_palabras) + '.');
+    }
     if((d.paginas_recortadas || []).length){
       notas.push('Muy largas: la inteligencia artificial vio solo el pedazo donde se nombra lo que preguntó: ' + _paPaginasDe(d.paginas_recortadas) + '.');
     }
   }
+  // Los documentos que no se leyeron. Los que podían tenerlo (`podia_tenerlo`)
+  // ya los dice la frase en «incompleto» y el aviso en «para revisar»; en lo
+  // demás se marcan, para que se miren a ojo (revisión del 19-10).
   (d.soportes_omitidos || []).forEach(function(o){
-    notas.push('No se leyó <b>' + _paE(o.nombre_archivo) + '</b>: ' + _paE(o.motivo) + '.');
+    var podia = o.podia_tenerlo === true;
+    if(podia && (estado === 'incompleto' || estado === 'para_revisar')) return;
+    notas.push('No se leyó <b>' + _paE(o.nombre_archivo) + '</b>: ' + _paE(o.motivo) + '.'
+      + (podia ? ' Podía tenerlo: revíselo a ojo.' : ''));
   });
   if(notas.length) h += '<ul class="pa-resp-notas">' + notas.map(function(t){ return '<li>' + t + '</li>'; }).join('') + '</ul>';
   if(docs.length){
