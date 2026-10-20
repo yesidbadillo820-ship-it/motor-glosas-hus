@@ -392,6 +392,26 @@ Lo que cambia y se nota:
 
 Control completo VERDE con 21.744 pruebas.
 
+**15. La octava revisión en contra (20-10).** Buscó solo defectos de severidad
+alta en lo que cambió en la séptima. Confirmó 2:
+
+- **Alto, arreglado: la cifra que sale de una cuenta.** Con 2 días de la
+  incubadora 120B01 a $500.000 (el precio real del papel c22 de la
+  HUS0000549506), el escrito decía «TOTALIZANDO EL VALOR OBJETADO CONSIGNADO
+  EN EL EXPEDIENTE» y «EL RECONOCIMIENTO ÍNTEGRO DEL VALOR FACTURADO (EL VALOR
+  OBJETADO…)». Es decir, afirmaba que lo facturado era lo objetado ($440.200),
+  cuando era $1.000.000. La misma limpieza vieja de la séptima borraba los
+  $1.000.000 y $100.000 redondos aunque salieran de una cuenta con las cifras
+  de la glosa. Ahora también respeta esas cuentas, con la misma regla del 07-10
+  que ya usaba la otra red. Un $1.000.000 que no sale de ninguna cuenta se
+  sigue cambiando.
+- **Medio, para Yesid (P-95):** una glosa analizada con solo «F. Radicación»,
+  sin la fecha de recepción, sale CRÍTICA en el tablero de Vencimientos antes
+  de tiempo, porque cuenta desde la radicación. Avisa de más, del lado
+  prudente. La otra salida sería no avisar nunca. No se tocó.
+
+Control completo VERDE con 21.748 pruebas.
+
 **Comprobado en el navegador** (Chromium) con el motor de prueba. Después de
 la revisión, los agentes repitieron en Chromium cada escenario: el 422 y el
 reintento con la misma plata, «Aceptar 100 %» en la glosa abierta (sale
@@ -515,6 +535,8 @@ revisión:
   - analizar una glosa extemporánea con las fechas en el formulario y
     re-analizarla: debe seguir en RE9502;
   - «Aceptar parcial» de $100.000: el escrito debe decir «$100.000»;
+  - una TA con unidades cuyo total sea redondo (por ejemplo 2 × $500.000): el
+    escrito debe decir «TOTALIZANDO $ 1.000.000»;
   - subir un PDF con una factura que tenga soportes en el servidor;
   - subir una historia clínica real y preguntarle dónde dice que se hizo el
     procedimiento, la fecha y el médico.
@@ -645,6 +667,9 @@ revisión:
     pactado, lo aceptado, la diferencia y el texto fijo del motor);
   - `plata_de_la_version.py`: sin código guardado se compara con el del papel
     vigente; la informativa RE9701 se lee como $0.
+- Octava revisión en contra: `glosa_service.py`, la llamada a
+  `_neutralizar_alucinaciones_prompt` recibe además las cifras de
+  `_cifras_de_las_cuentas`.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MP-03 a MP-09; sin P-74…P-79 de
   «Analizar glosa» en la sección 7.
 - Pruebas:
@@ -660,6 +685,7 @@ revisión:
   - P-80: `tests/test_services/test_consulta_soportes.py`,
     `tests/test_api/test_consulta_soportes_ruta.py` y
     `tests/test_frontend/test_preguntas_a_los_pdf.py`;
+  - octava revisión: `tests/test_api/test_revision_h_cifra.py` (nueva);
   - séptima revisión: `tests/test_api/test_revision_g_fecha.py` y
     `tests/test_api/test_revision_g_cifra.py` (nuevas), y más casos en
     `test_restaurar_version_no_cambia_la_plata.py`,
