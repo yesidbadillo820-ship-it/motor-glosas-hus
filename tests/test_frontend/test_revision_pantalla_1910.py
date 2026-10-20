@@ -11,9 +11,11 @@ El contrato con el servidor que siguen (lo fijó quien coordina el frente):
 1. El modo manda sobre el valor: con «Aceptar 100 %» o «Aceptar parcial»,
    /analizar recibe valor_aceptado='0' y /glosas/{id}/reanalizar no lo recibe.
 2. /reanalizar recibe modo_ia y modelo_groq; «Pensar a fondo» vuelve a
-   «Automático» solo si la respuesta fue 2xx (en /analizar, tras el 202).
+   «Automático» solo si la respuesta fue 2xx (en /analizar, cuando llega el
+   resultado: la revisión b del 19-10 encontró que volvía con el 202).
 3. Un 422 de /reanalizar no ofrece «Volver a intentar»; los demás errores
-   reintentan con la MISMA plata. La glosa sigue abierta.
+   reintentan con lo que digan las pastillas en ese momento (antes, con la
+   MISMA plata; revisión b del 19-10). La glosa sigue abierta.
 """
 
 from __future__ import annotations
@@ -240,9 +242,12 @@ class TestPensarAFondo:
         r = TestElModoMandaSobreElValor._analizar(tmp_path, None, respuesta="429")
         assert r["modo_ia"] == "profundo" and r["queda"] == "profundo"
 
-    def test_cuando_el_servidor_lo_recibe_vuelve_a_automatico(self, tmp_path):
+    def test_si_la_ia_falla_despues_del_202_se_queda(self, tmp_path):
+        """Revisión b del 19-10: antes volvía a «Automático» con el 202 y, si la
+        IA fallaba al recoger el resultado, el reintento salía sin él. La vuelta
+        cuando sí sale está en test_revision_b_pantalla.py."""
         r = TestElModoMandaSobreElValor._analizar(tmp_path, None, respuesta="202")
-        assert r["modo_ia"] == "profundo" and r["queda"] == "automatico"
+        assert r["modo_ia"] == "profundo" and r["queda"] == "profundo"
 
     def test_analizar_todos_va_en_automatico_y_lo_dice(self, tmp_path):
         antes = (
@@ -273,8 +278,7 @@ class TestElReanalisisQueFalla:
     def test_un_422_no_ofrece_volver_a_intentar_y_la_glosa_sigue_abierta(self, tmp_path):
         r = _reanalizar(
             "_respuestas.push(_contesta(422, {detail: 'Lo aceptado en parte tiene que ser"
-            " menos que lo objetado. Para aceptar todo, use «Aceptar 100 %».'}));"
-            "window._glosa_id_actual = null;",
+            " menos que lo objetado. Para aceptar todo, use «Aceptar 100 %».'}));",
             "reanalizarConIA(1, true, " + self.PLATA + ")",
             tmp_path,
         )
@@ -284,15 +288,18 @@ class TestElReanalisisQueFalla:
         assert ".." not in err["motivo"]
         assert r["abierta"] == 1
 
-    def test_otro_error_reintenta_con_la_misma_plata(self, tmp_path):
+    def test_otro_error_ofrece_volver_a_intentar(self, tmp_path):
+        """El reintento ya no lleva la plata de este intento: la toma de las
+        pastillas cuando se toca (revisión b del 19-10; lo que manda se prueba
+        en test_revision_b_pantalla.py)."""
         r = _reanalizar(
             "_respuestas.push(_contesta(503, {detail: 'La IA no contestó.'}));",
             "reanalizarConIA(1, true, " + self.PLATA + ")",
             tmp_path,
         )
         err = r["errores"][0]
-        assert err["reintento"] == "reanalizarConIA(1, true, window._paUltimaPlata)"
-        assert r["ultima"] == {"modo": "aceptar_parcial", "valor": 0, "parcial": 100000}
+        assert err["reintento"] == "paReintentarReanalisis(1)"
+        assert r["ultima"] is None
         assert ".." not in err["motivo"] and r["abierta"] == 1
 
     def test_la_tarjeta_sin_reintento_no_tiene_boton(self, tmp_path):
@@ -455,14 +462,16 @@ class TestLoAceptadoNoPasaLoObjetado:
         )
         return _json("_pasos", tmp_path, antes)
 
-    def test_con_la_glosa_abierta_avisa_y_pide_confirmar(self, tmp_path):
+    def test_con_la_glosa_abierta_avisa_y_no_deja_pasar(self, tmp_path):
+        """Revisión b del 19-10: con la glosa abierta re-analizar lo niega
+        siempre (422), así que el segundo «Continuar» ya no lo deja pasar."""
         pasos = self._responder(
             tmp_path,
             "window._glosa_id_actual = 1; window._glosa_abierta_objetado = 804000;",
             ["8.040.000", "8.040.000"],
         )
         assert pasos[0] == {"valor": "0", "avisos": 1}, "la primera vez no pasa"
-        assert pasos[1]["valor"] == 8040000, "con el segundo «Continuar» el gestor lo confirma"
+        assert pasos[1] == {"valor": "0", "avisos": 2}, "la segunda tampoco"
 
     def test_con_lo_que_leyo_la_previsualizacion(self, tmp_path):
         texto = "SO3401 FALTA SOPORTE DE LA ORDEN MEDICA CUPS 903809 VALOR 4.500"

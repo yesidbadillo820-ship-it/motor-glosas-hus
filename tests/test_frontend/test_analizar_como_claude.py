@@ -504,7 +504,8 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
         # función, para que los demás botones de re-analizar manden lo mismo.
         assert "var plataAbierta = paPlataDeLaGlosaAbierta();" in HTML
         trozo = HTML.split("function paPlataDeLaGlosaAbierta(){", 1)[1].split("\n}\n", 1)[0]
-        assert "window._concepto_modo_actual" in trozo and "f-valacp" in trozo
+        # El valor, con el lector único de «Valor aceptado» (revisión b del 19-10).
+        assert "window._concepto_modo_actual" in trozo and "paValorAceptadoDelCampo()" in trozo
 
     def test_la_caja_vacia_no_frena_el_reanalisis(self):
         """Al abrir la glosa la caja queda vacía y el re-análisis usa el texto
@@ -1033,10 +1034,15 @@ class TestAutomaticoOPensarAFondo:
         ]
         assert "if(PA_IA.modo === 'profundo') fd.append('modo_ia', 'profundo');" in cuerpo
         assert "if(PA_IA.modelo) fd.append('modelo_groq', PA_IA.modelo);" in cuerpo
-        assert "!(window._lote && window._lote.activo)" in cuerpo, "«Analizar todos» no lo usa"
+        # «Analizar todos» no usa «Pensar a fondo»; el modelo del administrador
+        # sí va en el lote (MP-06: «vale hasta que lo cambie, y el botón lo
+        # dice»; revisión b del 19-10).
+        lote = cuerpo.index("if(!_enLote){")
+        assert cuerpo.index("fd.append('modelo_groq'") < lote < cuerpo.index("fd.append('modo_ia'")
         # 19-10 (revisión de la pantalla): vuelve a «Automático» cuando el
-        # servidor recibe el análisis (202), no al armar el formulario: si un
-        # freno de tamaño lo paraba, la opción ya se había perdido.
+        # análisis salió (revisión b: llegó el resultado, no apenas el 202), no
+        # al armar el formulario: si un freno de tamaño o la IA lo paraban, la
+        # opción ya se había perdido.
         assert "_iaFondo = PA_IA.modo === 'profundo';" in cuerpo
         analizar = HTML.split("async function analizar(modoOverride){", 1)[1].split("\n}\n", 1)[0]
         vuelta = analizar.index(
@@ -1044,6 +1050,7 @@ class TestAutomaticoOPensarAFondo:
         )
         assert analizar.index("if(!r0.ok){") < vuelta
         assert analizar.index("if(files.length > 10){") < vuelta
+        assert analizar.index("renderResult(d);") < vuelta
 
 
 class TestLaPreguntaNoMuestraLoDeLaGlosa:

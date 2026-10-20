@@ -3417,7 +3417,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div class="sb-section pa-sec-clean">
             <div class="pa-row-2">
               <div class="field pa-field-tight"><label for="f-radicado" class="pa-lbl-tiny">N° Radicado</label><input type="text" id="f-radicado" placeholder="GLS-2024-00001"/></div>
-              <div class="field pa-field-tight"><label for="f-valacp" class="pa-lbl-tiny">Valor aceptado</label><input type="number" id="f-valacp" value="0" min="0" placeholder="0" onchange="paPintarPastillas()"/></div>
+              <div class="field pa-field-tight"><label for="f-valacp" class="pa-lbl-tiny">Valor aceptado</label><input type="text" inputmode="decimal" id="f-valacp" value="0" placeholder="0" onchange="paPintarPastillas()"/></div>
             </div>
           </div>
 
@@ -12048,7 +12048,10 @@ function buscarConceptosFactura(numero){
         // Input para valor aceptado parcial (visible solo en modo aceptar_parcial)
         var valorParcial = (window._concepto_parciales && window._concepto_parciales[key]) || '';
         var showParcial = modoActual === 'aceptar_parcial' ? '' : 'display:none;';
-        html += '<input type="number" class="parcial-input" data-key="'+key+'" placeholder="Valor $ aceptado" value="'+valorParcial+'" onchange="setValorParcial(\''+key+'\',this.value)" style="padding:3px 6px;border:1px solid #f59e0b;border-radius:4px;font-size:.7rem;width:130px;'+showParcial+'"/>';
+        // Texto y no número, como la pregunta de la guía: el campo numérico se
+        // comía los puntos de miles («1.200.000» quedaba «1.200000»). La cifra
+        // la lee paParcialDeLaFila (revisión b del 19-10).
+        html += '<input type="text" inputmode="decimal" class="parcial-input" data-key="'+key+'" placeholder="Valor $ aceptado" value="'+escHtml(valorParcial)+'" onchange="setValorParcial(\''+key+'\',this.value)" style="padding:3px 6px;border:1px solid #f59e0b;border-radius:4px;font-size:.7rem;width:130px;'+showParcial+'"/>';
         html += '</div>';
         html += '</div>';
       });
@@ -12325,9 +12328,7 @@ function paSincronizarModo(key){
   var abierta = window._glosa_id_actual ? ('g' + window._glosa_id_actual) : '';
   if(!key || (key !== window._conceptoClaveActual && key !== abierta)) return;
   window._concepto_modo_actual = paModoDeLaFila(key);
-  var parcial = (window._concepto_parciales || {})[key];
-  var leido = (typeof paLeerPesos === 'function') ? paLeerPesos(parcial) : Number(parcial);
-  window._concepto_valor_parcial = leido || 0;
+  window._concepto_valor_parcial = paParcialDeLaFila(key);
   if(typeof paPintarPastillas === 'function') paPintarPastillas();
 }
 
@@ -12414,7 +12415,9 @@ function cargarConceptoDeFactura(keyOrId){
   window._conceptoClaveActual = modoKey;
   if(modoKey){
     window._concepto_modo_actual = paModoDeLaFila(modoKey, g);
-    window._concepto_valor_parcial = (window._concepto_parciales && window._concepto_parciales[modoKey]) || 0;
+    // Con el mismo lector que paSincronizarModo: copiaba «80.000» tal cual y
+    // el servidor lo leía $80 (revisión b del 19-10).
+    window._concepto_valor_parcial = paParcialDeLaFila(modoKey);
   }
   // Otro concepto: la etapa y el valor se le confirman a él (MP-03).
   if(typeof PA_SALTADOS !== 'undefined') PA_SALTADOS = {};
@@ -17705,7 +17708,7 @@ function _esperaEnResultado(titulo){
   } };
 }
 
-function _errorEnResultado(titulo, motivo, reintento){
+function _errorEnResultado(titulo, motivo, reintento, glosaId){
   var area = document.getElementById('result-area');
   if(!area || !document.createElement) return;
   var viejo = area.querySelector('.res-error[data-arriba]');
@@ -17714,6 +17717,8 @@ function _errorEnResultado(titulo, motivo, reintento){
   tarjeta.className = 'res-error';
   tarjeta.setAttribute('role', 'alert');
   tarjeta.setAttribute('data-arriba', '1');
+  // De qué glosa es: paOlvidarLaGlosaAnterior la quita al cambiar de glosa.
+  if(glosaId) tarjeta.setAttribute('data-glosa', String(glosaId));
   // Sin `reintento` no hay botón: lo que el servidor negó (422) no se arregla
   // repitiendo lo mismo, se corrige primero (revisión del 19-10).
   tarjeta.innerHTML = '<div class="res-error-titulo">⚠ ' + escHtml(titulo) + '</div>'
@@ -17729,12 +17734,15 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
   // flecha. Antes mandaban «defender» con lo guardado (revisión del 19-10).
   var _esLaAbierta = !!window._glosa_id_actual && String(window._glosa_id_actual) === String(glosaId);
   if(!plata && _esLaAbierta && typeof paPlataDeLaGlosaAbierta === 'function') plata = paPlataDeLaGlosaAbierta();
-  // Re-analizar no lee los PDF subidos con «+»: se dice antes de rehacer.
-  if(_esLaAbierta && typeof paPdfQueNoSeLee === 'function' && paPdfQueNoSeLee()) return paAvisarPdfDeLaAbierta();
+  // La cifra que no se deja leer como pesos no viaja: se pregunta (revisión b
+  // del 19-10). Antes «450.000» viajaba como $450.
+  var _cifraIlegible = plata ? paCifraQueNoSeLee(plata.modo, plata.valor, plata.parcial) : '';
+  if(_cifraIlegible) return paPedirLaCifra(_cifraIlegible);
+  // Re-analizar no lee los PDF subidos con «+»: se dice antes de rehacer. El
+  // botón del aviso vuelve aquí, no a la flecha (revisión b del 19-10).
+  if(_esLaAbierta && typeof paPdfQueNoSeLee === 'function' && paPdfQueNoSeLee()) return paAvisarPdfDeLaAbierta(glosaId, yaConfirmado);
   // Desde analizar() ya se preguntó: salían dos ventanas seguidas (19-10).
   if(!yaConfirmado && !confirm('Esto regenerará el dictamen de la glosa #' + glosaId + ' con la IA y reemplazará el actual. ¿Continuar?')) return;
-  // «Volver a intentar» repite la MISMA plata de este intento.
-  window._paUltimaPlata = plata || null;
   if(typeof document !== 'undefined' && document.querySelector){
     var _errViejo = document.querySelector('#result-area .res-error[data-arriba]');
     if(_errViejo && _errViejo.parentNode) _errViejo.parentNode.removeChild(_errViejo);
@@ -17780,31 +17788,58 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
     // Salió: «Pensar a fondo» valía para este re-análisis y vuelve a «Automático».
     if(cuerpo.modo_ia === 'profundo' && _ia.modo === 'profundo'){ _ia.modo = 'automatico'; if(typeof paIAReflejar === 'function') paIAReflejar(); }
     if(typeof toast === 'function') toast('✓ Dictamen regenerado', 'La glosa #' + glosaId + ' fue actualizada en historial', 'success');
-    // Recargar la vista con el nuevo dictamen
-    setTimeout(function(){ responderGlosa(glosaId); }, 400);
+    // Recargar la vista con el nuevo dictamen, si el gestor sigue en ella: si
+    // mientras tanto abrió otra glosa o pegó otra cosa, no se la quita
+    // (revisión b del 19-10).
+    setTimeout(function(){
+      if(String(window._glosa_id_actual || '') === String(glosaId)) responderGlosa(glosaId);
+    }, 400);
   }catch(e){
     _espera.cerrar();
     // Sin el punto final del servidor: salía «…nota.. El dictamen…».
     var _motivo = String((e && e.message) || 'no se pudo conectar con el servidor').trim().replace(/[.\s]+$/, '');
-    // La glosa sigue abierta: la flecha la vuelve a rehacer con lo corregido
-    // en la lista o en las pastillas (antes quedaba suelta y pedía texto).
-    if(plata){
-      window._glosa_id_actual = glosaId;
-      if(typeof paPintarPastillas === 'function') paPintarPastillas();
-    }
-    if(e && e.status === 422){
+    // analizar() ya no suelta la glosa mientras se rehace. Si ya no es la
+    // abierta, fue el gestor (abrió otra, «Nueva glosa», pegó un concepto):
+    // no se vuelve a abrir. Antes se reabría y la flecha le mandaba a esta
+    // la plata de la que se veía (revisión b del 19-10).
+    var _sigue = String(window._glosa_id_actual || '') === String(glosaId);
+    var _titulo = 'No se pudo regenerar el dictamen de la glosa #' + glosaId;
+    var _id = parseInt(glosaId, 10) || 0;
+    if(!_sigue){
+      _errorEnResultado(_titulo, _motivo + '. El dictamen anterior sigue vigente. La glosa #' + glosaId + ' ya no está abierta: para volver a intentar, ábrala en Mis glosas.', '', glosaId);
+    } else if(e && e.status === 422){
       // Lo negó el servidor (varios conceptos, la parcial, la nota crédito,
-      // lo que ya decidió la EPS…): repetir lo mismo daría lo mismo.
-      _errorEnResultado('No se pudo regenerar el dictamen', _motivo + '. Corrija eso y vuelva a tocar la flecha. El dictamen anterior sigue vigente.', '');
+      // lo que ya decidió la EPS, lo aceptado que pasa lo objetado…): repetir
+      // lo mismo daría lo mismo. Si llevaba una cifra, la flecha la vuelve a
+      // preguntar para corregirla (antes la mandaba otra vez sin preguntar).
+      if(plata && cuerpo && cuerpo.valor_aceptado !== undefined && typeof PA_SALTADOS !== 'undefined') delete PA_SALTADOS.valor;
+      _errorEnResultado(_titulo, _motivo + '. Corrija eso y vuelva a tocar la flecha. El dictamen anterior sigue vigente.', '', glosaId);
     } else {
-      _errorEnResultado('No se pudo regenerar el dictamen', _motivo + '. El dictamen anterior sigue vigente.',
-        'reanalizarConIA(' + (parseInt(glosaId, 10) || 0) + ', true, window._paUltimaPlata)');
+      // «Volver a intentar» manda lo que digan las pastillas en ese momento,
+      // no la plata de este intento (revisión b del 19-10).
+      _errorEnResultado(_titulo, _motivo + '. El dictamen anterior sigue vigente. «Volver a intentar» manda lo que digan las pastillas en ese momento.',
+        'paReintentarReanalisis(' + _id + ')', glosaId);
     }
-    if(typeof toast === 'function') toast('Error', 'No se pudo re-analizar: ' + _motivo, 'error');
+    if(typeof toast === 'function') toast('Error', 'No se pudo re-analizar la glosa #' + glosaId + ': ' + _motivo, 'error');
   }finally{
     _espera.cerrar();
     if(_laApague) _flecha.disabled = false;
   }
+}
+
+// «↻ Volver a intentar» de un re-análisis que falló. Con la glosa abierta,
+// reanalizarConIA toma lo que dicen las pastillas en ese momento: si el gestor
+// corrigió el valor después del error, va lo corregido (antes iba la plata del
+// intento fallido). Si la glosa ya no está abierta, no se rehace con lo que hay
+// en pantalla: se dice (revisión b del 19-10).
+function paReintentarReanalisis(glosaId){
+  if(String(window._glosa_id_actual || '') !== String(glosaId)){
+    var vieja = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('#result-area .res-error[data-glosa]') : null;
+    if(vieja && vieja.parentNode) vieja.parentNode.removeChild(vieja);
+    if(typeof toast === 'function') toast('La glosa #' + glosaId + ' ya no está abierta', 'Para volver a intentar, ábrala en Mis glosas.', 'warning');
+    return;
+  }
+  return reanalizarConIA(glosaId, true);
 }
 
 // Refinar el dictamen ya guardado — usa el endpoint /refinar
@@ -17986,7 +18021,7 @@ function paGuiaPintarResumen(d){
     ['Entidad', d.eps], ['Etapa', d.etapa],
     ['Radicación', d.f_rad], ['Recepción', d.f_rec],
     ['Factura', d.factura], ['Radicado', d.radicado],
-    ['Valor aceptado', d.valor ? _paPesos(d.valor) : '$ 0'],
+    ['Valor aceptado', d.valor === null ? 'no se deja leer como pesos: corríjalo' : (d.valor ? _paPesos(d.valor) : '$ 0')],
     ['Soportes', d.n_soportes ? (d.n_soportes + ' PDF') : 'ninguno']
   ];
   var h = '<div class="pa-burbuja pa-bot"><b>Esto es lo que tenemos.</b> Revíselo antes de que lo mande a analizar.</div>';
@@ -18145,9 +18180,12 @@ function paGuiaControl(p){
   }
   if(p.tipo === 'valor'){
     // Texto y no número: el campo numérico se comía los puntos de miles.
-    var actual = Number(_val('f-valacp')) || 0;
+    // Leído como lo leen la pastilla y el envío (revisión b del 19-10); si no
+    // se deja leer, se trae tal cual, para que el gestor lo corrija.
+    var actual = paValorAceptadoDelCampo();
     // Con sus centavos, tal cual: fmtCOP redondea y al reabrir se guardaba otro valor.
-    var escrito = actual > 0 ? (Math.round(actual) === actual ? actual.toLocaleString('es-CO') : actual.toLocaleString('es-CO', {minimumFractionDigits:2, maximumFractionDigits:2})) : '';
+    var escrito = actual === null ? _val('f-valacp')
+      : (actual > 0 ? (Math.round(actual) === actual ? actual.toLocaleString('es-CO') : actual.toLocaleString('es-CO', {minimumFractionDigits:2, maximumFractionDigits:2})) : '');
     // Borrar la cifra y dar «Continuar» es «no se aceptó nada» (0): antes se
     // quedaba el valor anterior. «Seguir sin este dato» sí deja lo que había.
     return '<input type="text" inputmode="decimal" id="pg-val" class="pa-input" placeholder="0" aria-label="Valor aceptado" value="' + _attr(escrito) + '"/>'
@@ -18206,6 +18244,18 @@ function paGuiaResponder(v){
       // de la glosa abierta o el que leyó la previsualización), se avisa en la
       // misma pregunta y solo pasa con un segundo «Continuar» (revisión, 19-10).
       var tope = paObjetadoConocido();
+      // Con la glosa abierta no hay segundo «Continuar»: re-analizar lo niega
+      // siempre (422 «Lo aceptado … pasa lo objetado»), con el mismo objetado
+      // guardado. Se pide otra cifra (revisión b del 19-10).
+      if(tope > 0 && pesos > tope + 0.5 && window._glosa_id_actual){
+        var cajaA = document.getElementById('pa-guia-paso');
+        if(cajaA){
+          var viejoA = cajaA.querySelector('.pa-aviso'); if(viejoA) viejoA.remove();
+          cajaA.insertAdjacentHTML('afterbegin', '<div class="pa-aviso pa-aviso-revisar" role="alert">Lo aceptado (' + _paPesos(pesos)
+            + ') pasa lo objetado de esta glosa (' + _paPesos(tope) + ') y re-analizar no lo deja pasar. Escriba una cifra que no pase lo objetado.</div>');
+        }
+        return;
+      }
       if(tope > 0 && pesos > tope + 0.5 && PA_GUIA._valorQuePasa !== pesos){
         PA_GUIA._valorQuePasa = pesos;
         var cajaT = document.getElementById('pa-guia-paso');
@@ -18564,19 +18614,72 @@ function paDatosDeLosCampos(){
   var f = document.getElementById('f-pdf');
   return {
     eps: _paVal('eps-sel'), etapa: _paVal('etapa-v'), f_rad: _paVal('f-rad'), f_rec: _paVal('f-rec'),
-    factura: _paVal('f-factura'), radicado: _paVal('f-radicado'), valor: Number(_paVal('f-valacp')) || 0,
+    factura: _paVal('f-factura'), radicado: _paVal('f-radicado'), valor: paValorAceptadoDelCampo(),
     n_soportes: (f && f.files) ? f.files.length : 0, texto: _paVal('f-glosa')
   };
 }
 
+// ─── Un solo lector de la plata (revisión b del 19-10) ───────────────────
+// El valor aceptado y la cifra de «Aceptar parcial» se leen con paLeerPesos,
+// el de la guía, en la pastilla, en la guía, en analizar() y al re-analizar.
+// Antes cada uno leía a su modo: «450.000» era $450 en la pastilla y en los
+// botones del dictamen, y 450.000 en un análisis nuevo; «80.000» en la cajita
+// de la lista llegaba al servidor como $80. Vacío es 0. Si la cifra no se deja
+// leer sin dudas, null: no se manda y se pregunta (paPedirLaCifra).
+function paValorAceptadoDelCampo(){
+  var t = _paVal('f-valacp');
+  return t ? paLeerPesos(t) : 0;
+}
+
+// La de «Aceptar parcial» de una fila de la lista. La usan las dos rutas que
+// cargan un concepto: marcarlo con el concepto ya en la caja
+// (paSincronizarModo) y cargarlo después o con «Analizar todos»
+// (cargarConceptoDeFactura).
+function paParcialDeLaFila(key){
+  var t = (window._concepto_parciales || {})[key];
+  t = String(t === null || t === undefined ? '' : t).trim();
+  return t ? paLeerPesos(t) : 0;
+}
+
+// Puro: ¿cuál cifra de las que van a viajar no se dejó leer? «valor»,
+// «parcial» o «». La que el modo no usa no cuenta: con «Aceptar 100 %» no
+// viaja ninguna.
+function paCifraQueNoSeLee(modo, valor, parcial){
+  if(modo === 'aceptar_parcial') return parcial === null ? 'parcial' : '';
+  if(modo === 'aceptar_total') return '';
+  return valor === null ? 'valor' : '';
+}
+
+// La cifra que no se dejó leer no se manda: se pregunta. El valor aceptado,
+// en la tarjeta de su pastilla; la de «Aceptar parcial», en su cajita de la
+// lista de conceptos.
+function paPedirLaCifra(cual){
+  if(cual === 'parcial'){
+    if(typeof toast === 'function') toast('Revise la cifra de «Aceptar parcial»', 'No se deja leer como pesos y no se mandó nada. Escríbala así en la lista de conceptos: 80.000', 'warning');
+    var clave = window._conceptoClaveActual || (window._glosa_id_actual ? 'g' + window._glosa_id_actual : '');
+    var cajita = (clave && document.querySelector) ? document.querySelector('.parcial-input[data-key="' + clave + '"]') : null;
+    if(cajita && cajita.focus) cajita.focus();
+    return;
+  }
+  var escrito = _paVal('f-valacp');
+  paEditar('valor');
+  var caja = document.getElementById('pa-guia-paso');
+  if(caja && caja.insertAdjacentHTML){
+    caja.insertAdjacentHTML('afterbegin', '<div class="pa-aviso pa-aviso-revisar" role="alert">No pude leer «' + escHtml(escrito)
+      + '» como pesos y no se mandó nada. Escríbalo así: 1.200.000</div>');
+  }
+}
+
 // La plata que dicen las pastillas de la glosa abierta: el modo marcado en la
 // lista y el valor aceptado (MP-08). La usan la flecha y los demás botones
-// que re-analizan la glosa abierta; antes solo la flecha la mandaba.
+// que re-analizan la glosa abierta; antes solo la flecha la mandaba. Una cifra
+// que no se deja leer queda en null (paCifraQueNoSeLee).
 function paPlataDeLaGlosaAbierta(){
+  var parcial = window._concepto_valor_parcial;
   return {
     modo: window._concepto_modo_actual || 'defender',
-    valor: Number(_paVal('f-valacp')) || 0,
-    parcial: Number(window._concepto_valor_parcial || 0)
+    valor: paValorAceptadoDelCampo(),
+    parcial: parcial === null ? null : Number(parcial || 0)
   };
 }
 
@@ -18621,6 +18724,10 @@ function paOlvidarLaGlosaAnterior(){
   window._concepto_valor_parcial = 0;
   window._glosa_id_actual = null;
   PA_SALTADOS = {};
+  // La tarjeta de error de un re-análisis era de la glosa anterior: con su
+  // «Volver a intentar» rehacía esa glosa encima de la nueva (revisión b, 19-10).
+  var errViejo = document.querySelector ? document.querySelector('#result-area .res-error[data-glosa]') : null;
+  if(errViejo && errViejo.parentNode) errViejo.parentNode.removeChild(errViejo);
   try{ buscarConceptosFactura(''); }catch(e){}
   var ficha = document.getElementById('ficha-asistente-ia');
   if(ficha){ ficha.style.display = 'none'; ficha.innerHTML = ''; }
@@ -18846,16 +18953,23 @@ function paPdfQueNoSeLee(){
   return !!(fp && fp.files && fp.files.length);
 }
 
-function paAvisarPdfDeLaAbierta(){
+// `glosaId` lo pasa reanalizarConIA (los botones del dictamen): entonces
+// «Re-analizar sin leer el PDF» vuelve a reanalizarConIA. Antes llamaba a la
+// flecha: con una pregunta en la caja se la mandaba a los PDF, y desde un
+// dictamen el aviso salía dos veces (revisión b del 19-10). Sin `glosaId`
+// (la flecha), sigue con la flecha.
+function paAvisarPdfDeLaAbierta(glosaId, yaConfirmado){
   var caja = document.getElementById('pa-guia');
   var hilo = document.getElementById('pa-guia-hilo');
   var paso = document.getElementById('pa-guia-paso');
   if(!caja || !hilo || !paso) return;
   PA_GUIA = { i:0, datos:{}, arrancada:true, modo:'avisos' };
+  var id = parseInt(glosaId, 10) || 0;
+  var seguir = id ? ('reanalizarConIA(' + id + ', ' + (yaConfirmado ? 'true' : 'false') + ');') : 'paEnviar();';
   hilo.innerHTML = '<div class="pa-burbuja pa-bot pa-actual">Re-analizar rehace la glosa con el texto guardado y no lee los PDF que se suban aquí; para que lea este PDF, use «Nueva glosa».'
     + '<span class="pa-ayuda">«Nueva glosa» limpia la caja: pegue el concepto y vuelva a subir el PDF con «+».</span></div>';
   paso.innerHTML =
-    '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="PA_SALTADOS._pdfNoSeLee = true; paGuiaCerrar(); paEnviar();">Re-analizar sin leer el PDF</button>' +
+    '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="PA_SALTADOS._pdfNoSeLee = true; paGuiaCerrar(); ' + seguir + '">Re-analizar sin leer el PDF</button>' +
     '<div class="pa-pie"><button type="button" class="pa-link" onclick="paGuiaCerrar(); nuevaGlosa();">Nueva glosa</button>' +
     '<button type="button" class="pa-link" onclick="paGuiaCerrar()">Cancelar</button></div>';
   caja.hidden = false;
@@ -19127,7 +19241,11 @@ function paPastillasHTML(d){
     // de este concepto. La pastilla no puede decir «se defiende todo».
     h.push(_paPastilla("paIrAConceptos()", '<span>Acepta: <b>todo el concepto</b> <i>· marcado en la lista de conceptos</i></span>', 'pa-falta', 'Se cambia en la lista de conceptos de la factura'));
   } else if(d.modo === 'aceptar_parcial'){
-    h.push(_paPastilla("paIrAConceptos()", '<span>Acepta: <b>' + _paPesos(d.parcial) + '</b> <i>· parcial, marcado en la lista de conceptos</i></span>', 'pa-falta', 'Se cambia en la lista de conceptos de la factura'));
+    // La cifra de la cajita que no se deja leer no viaja: se dice, no «$ 80».
+    var parcialTxt = d.parcial === null ? 'la cifra no se deja leer' : _paPesos(d.parcial);
+    h.push(_paPastilla("paIrAConceptos()", '<span>Acepta: <b>' + parcialTxt + '</b> <i>· parcial, marcado en la lista de conceptos</i></span>', 'pa-falta', 'Se cambia en la lista de conceptos de la factura'));
+  } else if(d.valor === null){
+    h.push(_paPastilla("paEditar('valor')", '<span>Acepta: <b>no se deja leer «' + escHtml(d.valor_escrito || '') + '»</b> <i>· corríjalo</i></span>', 'pa-falta', 'Cambiar el valor aceptado'));
   } else {
     h.push(_paPastilla("paEditar('valor')", '<span>Acepta: <b>' + _paPesos(valor) + '</b>' + (valor > 0 ? '' : ' <i>· se defiende todo</i>') + '</span>', '', 'Cambiar el valor aceptado'));
   }
@@ -19192,8 +19310,10 @@ function paPintarPastillas(){
     f_rad: _paVal('f-rad'), f_rec: _paVal('f-rec'),
     // Con la glosa abierta, /reanalizar usa la etapa guardada, no la del botón.
     etapa: (window._glosa_id_actual && window._glosa_abierta_etapa) || _paVal('etapa-v'),
-    valor: _paVal('f-valacp'), tono: _paVal('tono-v'), pdfs: pdfs,
-    modo: window._concepto_modo_actual || '', parcial: window._concepto_valor_parcial || 0,
+    // La plata, leída como se manda (revisión b del 19-10): null si no se deja leer.
+    valor: paValorAceptadoDelCampo(), valor_escrito: _paVal('f-valacp'), tono: _paVal('tono-v'), pdfs: pdfs,
+    modo: window._concepto_modo_actual || '',
+    parcial: window._concepto_valor_parcial === null ? null : (window._concepto_valor_parcial || 0),
     glosa_abierta: window._glosa_id_actual || null,
     pregunta: pregunta,
     eps: eps, eps_en_texto: pregunta ? '' : paEntidadQueChoca()
@@ -20493,6 +20613,10 @@ async function analizar(modoOverride){
   // reusa los datos persistidos (texto_glosa_original, factura, etc.).
   if(window._glosa_id_actual){
     var idActivo = window._glosa_id_actual;
+    // Una cifra que no se deja leer se pregunta antes de la ventana de confirmar.
+    var _plataVista = paPlataDeLaGlosaAbierta();
+    var _noSeLee = paCifraQueNoSeLee(_plataVista.modo, _plataVista.valor, _plataVista.parcial);
+    if(_noSeLee){ window._ultimoErrorAnalisis = 'una cifra no se deja leer como pesos'; return paPedirLaCifra(_noSeLee); }
     if(!confirm('Esto va a regenerar el dictamen de la glosa #' + idActivo + ' y reemplazar el actual. ¿Continuar?')){
       return;
     }
@@ -20526,6 +20650,24 @@ async function analizar(modoOverride){
       t.style.outline = '2px solid #dc2626';
       setTimeout(function(){ t.style.outline = ''; }, 2500);
     }
+    return;
+  }
+  // El modo manda sobre el valor (19-10): con «Aceptar 100 %» o «Aceptar
+  // parcial» marcados, la cifra del campo escondido no viaja (la pastilla
+  // decía «todo el concepto» y salía una parcial con otra cifra).
+  var _modoQueVa = modoOverride || window._concepto_modo_actual || '';
+  var _aceptaPorModo = (_modoQueVa === 'aceptar_total' || _modoQueVa === 'aceptar_parcial');
+  // La plata, con el mismo lector de la pastilla y la guía (revisión b del
+  // 19-10): antes viajaba el texto del campo tal cual («1.200000») mientras la
+  // pastilla decía «$ 1,20». La cifra que no se deja leer no se manda.
+  var _valorQueVa = _aceptaPorModo ? 0 : paValorAceptadoDelCampo();
+  var _parcialQueVa = (_modoQueVa === 'aceptar_parcial') ? window._concepto_valor_parcial : 0;
+  var _ilegible = paCifraQueNoSeLee(_modoQueVa, _valorQueVa, _parcialQueVa);
+  if(_ilegible){
+    window._ultimoErrorAnalisis = (_ilegible === 'parcial')
+      ? 'la cifra de «Aceptar parcial» no se deja leer como pesos'
+      : 'el valor aceptado «' + _paVal('f-valacp') + '» no se deja leer como pesos';
+    if(!_enLote) paPedirLaCifra(_ilegible);
     return;
   }
 
@@ -20565,12 +20707,8 @@ async function analizar(modoOverride){
   fd.append('etapa',document.getElementById('etapa-v').value);
   fd.append('fecha_radicacion',document.getElementById('f-rad').value||'');
   fd.append('fecha_recepcion',document.getElementById('f-rec').value||'');
-  // El modo manda sobre el valor (19-10): con «Aceptar 100 %» o «Aceptar
-  // parcial» marcados, la cifra del campo escondido no viaja (la pastilla
-  // decía «todo el concepto» y salía una parcial con otra cifra).
-  var _modoQueVa = modoOverride || window._concepto_modo_actual || '';
-  var _aceptaPorModo = (_modoQueVa === 'aceptar_total' || _modoQueVa === 'aceptar_parcial');
-  fd.append('valor_aceptado', _aceptaPorModo ? '0' : (document.getElementById('f-valacp').value||'0'));
+  // Lo que dice la pastilla, en pesos: «450.000» viaja «450000».
+  fd.append('valor_aceptado', String(_valorQueVa || 0));
   fd.append('tabla_excel',glosa);
   fd.append('numero_factura',document.getElementById('f-factura').value||'');
   fd.append('numero_radicado',document.getElementById('f-radicado').value||'');
@@ -20587,8 +20725,8 @@ async function analizar(modoOverride){
     fd.append('modo_respuesta', window._concepto_modo_actual);
   }
   // Lo parcial, solo con «Aceptar parcial»: no viaja una cifra de otro modo.
-  if(window._concepto_valor_parcial && _modoQueVa === 'aceptar_parcial'){
-    fd.append('valor_aceptado_parcial', String(window._concepto_valor_parcial));
+  if(_parcialQueVa && _modoQueVa === 'aceptar_parcial'){
+    fd.append('valor_aceptado_parcial', String(_parcialQueVa));
   }
 
   var files=document.getElementById('f-pdf').files;
@@ -20598,16 +20736,21 @@ async function analizar(modoOverride){
     fd.append('usar_pdf_nativo_soportes', 'true');
   }
   // MP-06 (19-10, «P-77 - si»): lo escogido en «Automático». «Analizar todos»
-  // no lo usa (cada concepto iría con más cupo sin que nadie lo vea).
+  // no usa «Pensar a fondo» (cada concepto iría con más cupo sin que nadie lo
+  // vea). El modelo del administrador sí va también en el lote: «vale hasta
+  // que lo cambie, y el botón lo dice»; antes el botón lo decía y el lote no
+  // lo mandaba (revisión b del 19-10).
   var _iaFondo = false;
-  if(typeof PA_IA !== 'undefined' && !(window._lote && window._lote.activo)){
-    if(PA_IA.modo === 'profundo') fd.append('modo_ia', 'profundo');
+  if(typeof PA_IA !== 'undefined'){
     if(PA_IA.modelo) fd.append('modelo_groq', PA_IA.modelo);
-    // «Pensar a fondo» vale para ESTE análisis y vuelve a «Automático» (lo
-    // propuso Claude: que el cupo no se gaste de más sin que nadie lo note).
-    // Vuelve cuando el servidor lo recibe (202), más abajo: si un freno de
-    // tamaño o el servidor lo paran, la opción se queda para el reintento.
-    _iaFondo = PA_IA.modo === 'profundo';
+    if(!_enLote){
+      if(PA_IA.modo === 'profundo') fd.append('modo_ia', 'profundo');
+      // «Pensar a fondo» vale para ESTE análisis y vuelve a «Automático» (lo
+      // propuso Claude: que el cupo no se gaste de más sin que nadie lo note).
+      // Vuelve cuando llega el resultado, más abajo: si un freno de tamaño, el
+      // servidor o la IA lo paran, la opción se queda para el reintento.
+      _iaFondo = PA_IA.modo === 'profundo';
+    }
   }
   if(files.length > 10){
     window._ultimoErrorAnalisis = 'más de 10 soportes adjuntos';
@@ -20647,8 +20790,6 @@ async function analizar(modoOverride){
       mostrarErrorAnalisis('El motor no pudo analizar esta glosa', window._ultimoErrorAnalisis);
       hideLoading();_rehab();return;
     }
-    // El servidor recibió el análisis con «Pensar a fondo»: ya vuelve a «Automático».
-    if(_iaFondo && PA_IA.modo === 'profundo'){ PA_IA.modo = 'automatico'; paIAReflejar(); }
     var acuse=await r0.json().catch(function(){return{}});
     var r=await esperarResultadoAnalisis(acuse.trace_id||_traceId);
     // 05-10-2026 — el servidor se reinició con este concepto a medias: se
@@ -20685,6 +20826,10 @@ async function analizar(modoOverride){
     if(typeof paHidePipeline === 'function') paHidePipeline();
     renderResult(d);
     _pintoDictamen = true;
+    // Salió con «Pensar a fondo»: ahora sí vuelve a «Automático». Antes volvía
+    // con el 202 y, si la IA fallaba después, el reintento salía sin él
+    // (revisión b del 19-10). Mientras se espera la flecha está apagada.
+    if(_iaFondo && PA_IA.modo === 'profundo'){ PA_IA.modo = 'automatico'; paIAReflejar(); }
     if(!_enLote) toast('Análisis completado','Defensa jurídica generada','success');
     // Limpiar draft tras submit exitoso
     if(typeof _draftClear === 'function'){ _draftClear(); _draftClear('nueva'); }
