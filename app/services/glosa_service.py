@@ -22215,7 +22215,8 @@ class GlosaService:
         """Devuelve TODOS los códigos de glosa detectados (sin duplicados, en orden)."""
         return codigos_de_glosa(texto)
 
-    def _extraer_valor(self, texto: str) -> str:
+    @staticmethod
+    def _extraer_valor(texto: str) -> str:
         """Extrae el valor monetario de la glosa. Tolera errores comunes:
           - "%150.000" o "%150000"  → typo '%' por '$' (frecuente en correos)
           - "$ 150.000" / "$150,000" / "150.000 pesos"
@@ -22223,6 +22224,10 @@ class GlosaService:
           - "1'500.000" (separador apóstrofe colombiano)
           - "$850 millones" / "120 mil pesos" (multiplicadores verbales)
         Devuelve "$ <num>" formateado, o "$ 0.00" si no encuentra nada.
+
+        Sin `self` desde el 19-10-2026: el freno de la plata de /analizar
+        (`analizar.objetado_del_texto`) lee lo objetado con este mismo lector
+        antes de llamar a la IA.
         """
         if not texto:
             return "$ 0.00"

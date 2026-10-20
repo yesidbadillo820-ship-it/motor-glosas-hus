@@ -6587,10 +6587,11 @@ def _frenar_plata_del_reanalisis(
                 f"Esta glosa tiene {n_conceptos} conceptos y cada uno tiene su valor. Para "
                 "aceptar uno, escójalo en la lista de conceptos de la factura.",
             )
-        from app.api.routers.analizar import no_se_acepta_en_bloque
-        from app.services.glosa_service import codigos_de_glosa
+        from app.api.routers.analizar import causales_del_texto, no_se_acepta_en_bloque
 
-        causales = codigos_de_glosa(texto or glosa.texto_glosa_original or "")
+        # Contadas como en /analizar (tercera revisión del 19-10): sobre el texto
+        # crudo no se veían «TA 08 01» ni las minúsculas.
+        causales = causales_del_texto(texto or glosa.texto_glosa_original or "")
         if len(causales) > 1:
             raise HTTPException(422, no_se_acepta_en_bloque(causales))
         if objetado <= 0:
