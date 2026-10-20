@@ -1921,9 +1921,12 @@ preguntarle a los PDF (MP-09).
     - con el concepto marcado «Aceptar», el valor no se pregunta;
     - con una glosa abierta de Mis glosas solo se pregunta el valor (MP-08);
     - *(después de la revisión en contra del 19-10)* corregir letras del texto
-      no vuelve a preguntar la etapa ni el valor; si el valor pasa lo
-      objetado que se conoce, la pregunta lo avisa y pide confirmar; borrar la
-      cifra y dar «Continuar» es $0.
+      no vuelve a preguntar la etapa ni el valor; borrar la cifra y dar
+      «Continuar» es $0;
+    - *(cambió con la tercera revisión, 20-10)* si el valor pasa lo objetado
+      que se conoce (el de la glosa abierta o el que leyó la vista previa), la
+      guía no lo deja pasar y dice por qué, como MP-08. Antes avisaba y dejaba
+      confirmar, y el análisis lo negaba después de pagar la IA.
   - → *Sin preguntar:* así.
 
 - **MP-04 · Los PDF que sube el gestor se suman a los soportes del servidor.**
