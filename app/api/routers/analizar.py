@@ -3548,6 +3548,13 @@ async def _analizar_impl(
             f"| few_shots={len(few_shots)} | tarifa_match={bool(info_tarifa_pre and info_tarifa_pre.get('encontrada'))}"
         )
 
+        # La factura rotulada que se sacó del texto deja el escrito NO LISTO
+        # hasta que el auditor la escriba en el campo: no se guarda en la fila.
+        # Guardada, re-analizar y reabrir la glosa la tomaban como confirmada
+        # y el aviso se perdía (cuarta revisión en contra, 20-10).
+        _factura_que_se_guarda = (
+            "" if getattr(data, "factura_por_confirmar", False) else numero_factura
+        )
         respuesta = await _persistir_y_responder(
             db,
             resultado,
@@ -3556,7 +3563,7 @@ async def _analizar_impl(
             valor_aceptado,
             tabla_excel,
             contexto_pdf,
-            numero_factura,
+            _factura_que_se_guarda,
             numero_radicado,
             data,
             current_user,

@@ -18206,7 +18206,7 @@ function paGuiaControl(p){
   if(p.tipo === 'factura'){
     // Si el texto trae un solo número de factura del HUS, se ofrece escrito:
     // el gestor lo ve y lo confirma (cero suposiciones, 10-09).
-    var fac = _val('f-factura') || (lineal ? '' : (paFacturaDelTexto() || ''));
+    var fac = _val('f-factura') || (lineal ? '' : (paFacturaDeLaFila() || ''));
     return '<div class="pa-dos">'
       + '<label class="pa-lbl-tiny">N.º de factura<input type="text" id="pg-fac" class="pa-input" placeholder="HUS0000541440" value="' + _attr(fac) + '"/></label>'
       + '<label class="pa-lbl-tiny">N.º de radicado <span class="pa-opc">opcional</span><input type="text" id="pg-radic" class="pa-input" value="' + _attr(_val('f-radicado')) + '"/></label>'
@@ -18891,7 +18891,7 @@ function _paAnotarGlosa(texto){
 
 // Puro: ¿el texto nombra una factura que no es la del campo?
 function _paOtraFactura(texto, campo){
-  var f = paFacturaDelTexto(texto);
+  var f = paFacturaDeLaFila(texto);
   return !!f && !_paMismaFactura(f, campo);
 }
 
@@ -18924,7 +18924,7 @@ function paCambioDeTexto(ev){
   // Lo pegado nombra una factura que no es la del campo: los datos de los
   // campos son de otra glosa, aunque el texto se parezca (la misma plantilla
   // de la EPS con otro número).
-  var facTexto = pegado ? paFacturaDelTexto(nuevo) : '';
+  var facTexto = pegado ? paFacturaDeLaFila(nuevo) : '';
   var facCampo = _paVal('f-factura');
   var otraFactura = !!facTexto && Number(facTexto.replace(/\D/g, '')) !== Number(facCampo.replace(/\D/g, ''));
   // Al abrir una glosa de Mis glosas la caja queda vacía, para escoger un
@@ -19199,6 +19199,29 @@ function paFacturaDelTexto(texto){
   return Object.keys(vistas).length === 1 ? primera : '';
 }
 
+// La factura de LA FILA, con la misma regla del servidor (`facturas_de_la_fila`
+// y el rescate de MP-07): una celda que es solo «HUS…», o el número con que
+// arranca el texto, solo o con su rótulo («FACTURA HUS548170 - …»). La que la
+// entidad nombra dentro de la observación no se ofrece: en una FA2702 es la
+// OTRA factura, donde dice que ya se cobró (cuarta revisión en contra, 20-10).
+// Las preguntas a los PDF siguen con paFacturaDelTexto: ahí la factura que se
+// nombra es la que se pregunta.
+function paFacturaDeLaFila(texto){
+  if(texto === undefined) texto = _paVal('f-glosa');
+  var t = String(texto || '').trim(), cand = [];
+  var m = /^(?:(?:N[°ºO]\.?\s*(?:DE\s+)?)?(?:FACTURA|FACT|FV)(?![A-ZÁÉÍÓÚÑ])\.?\s*(?:(?:N[°ºO]|NRO|NUM(?:ERO)?)\.?\s*|[#:\-]\s*)*)?(HUS\d{4,12})\b/i.exec(t);
+  if(m) cand.push(m[1]);
+  t.split(/\r?\n/).forEach(function(l){
+    l.split('\t').forEach(function(c){ c = c.trim(); if(/^HUS\d{4,12}$/i.test(c)) cand.push(c); });
+  });
+  var vistas = {}, primera = '';
+  cand.forEach(function(c){
+    var k = String(Number(c.replace(/\D/g, '')));
+    if(!vistas[k]){ vistas[k] = true; if(!primera) primera = c.toUpperCase(); }
+  });
+  return Object.keys(vistas).length === 1 ? primera : '';
+}
+
 function paIrAConceptos(){
   var c = document.getElementById('f-factura-conceptos');
   if(c && c.style.display !== 'none'){ try{ c.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} }
@@ -19426,7 +19449,7 @@ function paPintarPastillas(){
   if(facPregunta && _paMismaFactura(facPregunta, fac)) facPregunta = '';
   var _nuevas = paPastillasHTML({
     texto: texto, factura: facPregunta || fac, factura_de_la_pregunta: !!facPregunta,
-    factura_sugerida: (fac || pregunta) ? '' : paFacturaDelTexto(texto),
+    factura_sugerida: (fac || pregunta) ? '' : paFacturaDeLaFila(texto),
     soportes: PA_SOPORTES[_paClaveFactura(facPregunta || fac)] || {},
     f_rad: _paVal('f-rad'), f_rec: _paVal('f-rec'),
     // Con la glosa abierta, /reanalizar usa la etapa guardada, no la del botón.

@@ -309,3 +309,33 @@ class TestElEscritoNoLlevaUnaFacturaInsegura:
         assert (f"HUS0000{LA_DE_LA_FILA}", FECHA_DE_LA_FILA) in fechas
         assert MARCA not in resp["dictamen"]
         assert MOTIVO not in (resp["motivos_bloqueo"] or [])
+
+
+class TestLaFacturaPorConfirmarNoQuedaGuardada:
+    """La factura rotulada que el motor saca del texto deja el escrito NO LISTO
+    hasta que el auditor la escriba en el campo. Si se guardaba en la fila,
+    re-analizar y reabrir la glosa la tomaban como confirmada y el aviso se
+    perdía sin que nadie la confirmara (cuarta revisión en contra, 20-10)."""
+
+    @staticmethod
+    def _factura_guardada(glosa_id):
+        from app.database import SessionLocal
+        from app.models.db import GlosaRecord
+
+        s = SessionLocal()
+        try:
+            return (s.get(GlosaRecord, glosa_id).factura or "").strip()
+        finally:
+            s.close()
+
+    def test_la_rotulada_no_queda_en_la_fila(self, client, monkeypatch, tmp_path):
+        _servidor(monkeypatch, tmp_path, [LA_OTRA, LA_DE_LA_FILA])
+        texto = f"{AU0601} - REVISADA LA FACTURA {LA_DE_LA_FILA}"
+        resp, _ = _analizar(client, monkeypatch, texto)
+        assert resp["bloqueado_para_radicar"] is True
+        assert self._factura_guardada(resp["glosa_id"]) == ""
+
+    def test_la_de_la_fila_si_queda(self, client, monkeypatch, tmp_path):
+        _servidor(monkeypatch, tmp_path, [LA_OTRA, LA_DE_LA_FILA])
+        resp, _ = _analizar(client, monkeypatch, f"HUS0000{LA_DE_LA_FILA}\t{AU0601}")
+        assert self._factura_guardada(resp["glosa_id"]) == f"HUS0000{LA_DE_LA_FILA}"

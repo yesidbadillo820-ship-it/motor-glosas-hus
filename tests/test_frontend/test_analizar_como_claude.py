@@ -158,11 +158,43 @@ class TestSoloPreguntaLoQueFalta:
 
 
 class TestLaFacturaDelTexto:
-    """La factura que trae la glosa se OFRECE; el gestor la confirma (10-09)."""
+    """La factura que trae la glosa se OFRECE; el gestor la confirma (10-09).
+
+    Desde la cuarta revisión en contra (20-10) la que se ofrece es la de LA
+    FILA, con la regla del servidor (`paFacturaDeLaFila`): la que la entidad
+    nombra dentro de la observación (FA2702) es la otra factura.
+    paFacturaDelTexto queda para las preguntas a los PDF."""
 
     def test_una_sola_factura_se_ofrece(self, tmp_path):
         f = correr("paFacturaDelTexto('TA0201 FACTURA HUS0000541440 VALOR $85.000')", tmp_path)
         assert f == "HUS0000541440"
+
+    def test_la_de_la_fila_se_ofrece(self, tmp_path):
+        assert (
+            correr("paFacturaDeLaFila('HUS0000541440\\tTA0201 TARIFA $85.000')", tmp_path)
+            == "HUS0000541440"
+        )
+        assert (
+            correr("paFacturaDeLaFila('FACTURA HUS548170 - TA0201 TARIFA $85.000')", tmp_path)
+            == "HUS548170"
+        )
+
+    def test_la_que_nombra_la_observacion_no_se_ofrece(self, tmp_path):
+        """FA2702: la entidad nombra la OTRA factura, donde dice que ya se cobró."""
+        fa2702 = (
+            "FA2702 - COBRO DOBLE: EL SERVICIO YA FUE FACTURADO EN LA FACTURA "
+            "HUS0000514201 - CUPS 890701 - CONSULTA DE URGENCIAS - Valor objetado: $ 45.000"
+        )
+        assert correr(f"paFacturaDeLaFila('{fa2702}')", tmp_path) == ""
+        assert (
+            correr("paFacturaDeLaFila('TA0201 FACTURA HUS0000541440 VALOR $85.000')", tmp_path)
+            == ""
+        )
+
+    def test_la_guia_y_la_pastilla_ofrecen_la_de_la_fila(self):
+        assert "(paFacturaDeLaFila() || '')" in HTML
+        assert "factura_sugerida: (fac || pregunta) ? '' : paFacturaDeLaFila(texto)" in HTML
+        assert "var facTexto = pegado ? paFacturaDeLaFila(nuevo) : '';" in HTML
 
     def test_la_misma_escrita_dos_veces_es_una(self, tmp_path):
         f = correr("paFacturaDelTexto('HUS0000541440 ... HUS 541440')", tmp_path)
