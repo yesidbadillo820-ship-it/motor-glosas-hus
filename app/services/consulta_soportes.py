@@ -110,9 +110,9 @@ MAX_TEXTO_EN_EL_CUERPO = 0.10
 # 5 o 6 renglones cubre lo mismo que un marco y sigue saliendo escaneada: es
 # el lado seguro («revísela a ojo», nunca «No aparece»).
 MIN_ALTO_DEL_TEXTO = 0.10
-# El alto se mide solo con los renglones horizontales: los que suben o bajan
-# más que esto (el seno del ángulo; 0,05 son unos 3°) son un sello vertical o
-# una marca de agua (revisión d del 19-10, hallazgo 6).
+# El cuerpo y el alto se miden solo con los renglones horizontales: los que
+# suben o bajan más que esto (el seno del ángulo; 0,05 son unos 3°) son un
+# sello vertical o una marca de agua (revisión d del 19-10, hallazgo 6).
 MAX_INCLINACION_DEL_RENGLON = 0.05
 # Cuántas páginas se leen, como mucho, en una pregunta (sumando todos los
 # PDF). Con más, la lectura no alcanza a terminar antes del corte del túnel.
@@ -437,16 +437,38 @@ def _tapado_por_imagenes(pagina: Any) -> float:
         return 0.0
 
 
+def _renglones_horizontales(pagina: Any) -> list[tuple[float, float, int]]:
+    """Los renglones de texto HORIZONTALES de la hoja sin girar: su arriba,
+    su abajo y sus letras.
+
+    Un sello vertical en el margen («Radicado 2026-000123», «Documento
+    firmado electrónicamente por…») o una marca de agua en diagonal («COPIA
+    CONTROLADA») no son el texto de la hoja: su caja es tan alta como el
+    texto es largo, y hacían «de texto» a un escaneado (revisión d del
+    19-10, hallazgo 6). Una hoja con /Rotate no cuenta como girada (PyMuPDF
+    da los renglones sin girar); un texto girado dentro de la hoja sí."""
+    import pymupdf
+
+    renglones = []
+    # Sin las imágenes: el modo «dict» las trae enteras, y no hacen falta.
+    for bloque in pagina.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT)["blocks"]:
+        for renglon in bloque.get("lines", ()):
+            if abs(renglon["dir"][1]) <= MAX_INCLINACION_DEL_RENGLON:
+                _, y0, _, y1 = renglon["bbox"]
+                letras = sum(_letras(tramo.get("text", "")) for tramo in renglon["spans"])
+                renglones.append((y0, y1, letras))
+    return renglones
+
+
 def _texto_en_el_cuerpo(pagina: Any) -> float:
-    """Qué parte de las letras de la página cae en su cuerpo (la franja del
-    medio, CUERPO_DE_LA_PAGINA), de 0 a 1. Cada palabra cuenta donde queda
-    su centro."""
+    """Qué parte de las letras de los renglones horizontales cae en el
+    cuerpo de la página (la franja del medio, CUERPO_DE_LA_PAGINA), de 0 a
+    1. Cada renglón cuenta donde queda su centro."""
     try:
         hoja = _hoja(pagina)
         arriba, abajo = (hoja.y0 + hoja.height * f for f in CUERPO_DE_LA_PAGINA)
         total = en_el_cuerpo = 0
-        for x0, y0, x1, y1, palabra, *_ in pagina.get_text("words"):
-            n = _letras(palabra)
+        for y0, y1, n in _renglones_horizontales(pagina):
             total += n
             if arriba <= (y0 + y1) / 2 <= abajo:
                 en_el_cuerpo += n
@@ -456,28 +478,15 @@ def _texto_en_el_cuerpo(pagina: Any) -> float:
 
 
 def _alto_del_texto(pagina: Any) -> float:
-    """Qué parte del alto de la hoja cubren sus renglones de texto (0 a 1):
-    los tramos de alto de los renglones, sin contar dos veces el mismo.
-
-    Solo los renglones HORIZONTALES: la caja de un texto girado es tan alta
-    como el texto es largo, y un sello vertical en el margen («Radicado
-    2026-000123») o una marca de agua en diagonal («COPIA CONTROLADA»)
-    llevaban la medida del marco del escáner de 0,06 a más de 0,15: la hoja
-    escaneada salía «de texto» (revisión d del 19-10, hallazgo 6)."""
+    """Qué parte del alto de la hoja cubren sus renglones horizontales (0 a
+    1), sin contar dos veces el mismo tramo."""
     try:
-        import pymupdf
-
         hoja = _hoja(pagina)
         if hoja.height <= 0:
             return 1.0
-        tramos = []
-        # Sin las imágenes: el modo «dict» las trae enteras, y no hacen falta.
-        for bloque in pagina.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT)["blocks"]:
-            for renglon in bloque.get("lines", ()):
-                if abs(renglon["dir"][1]) <= MAX_INCLINACION_DEL_RENGLON:
-                    _, y0, _, y1 = renglon["bbox"]
-                    tramos.append((max(y0, hoja.y0), min(y1, hoja.y1)))
-        tramos.sort()
+        tramos = sorted(
+            (max(y0, hoja.y0), min(y1, hoja.y1)) for y0, y1, _ in _renglones_horizontales(pagina)
+        )
         cubierto, hasta = 0.0, hoja.y0
         for a, b in tramos:
             if b > max(a, hasta):

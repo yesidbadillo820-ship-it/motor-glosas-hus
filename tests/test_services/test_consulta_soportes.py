@@ -2629,6 +2629,11 @@ SELLOS = {
     "radicado vertical": _sello_vertical("Radicado 2026-000123"),
     "copia fiel vertical": _sello_vertical("ESE HUS - Copia fiel del original"),
     "marca de agua": _marca_de_agua("COPIA CONTROLADA"),
+    # Con más de 36 letras en la franja del medio, el sello pesaba en el
+    # cuerpo de la página (más del 10 % de sus letras).
+    "firma electronica vertical": _sello_vertical(
+        "Documento firmado electronicamente por JUAN CARLOS PEREZ GOMEZ"
+    ),
 }
 
 
