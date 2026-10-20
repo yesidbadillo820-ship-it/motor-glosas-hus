@@ -149,3 +149,133 @@ class TestElDocumentoQueNadieAporto:
 
     def test_argumento_vacio_no_rompe(self):
         assert _borrar_documentos_no_aportados("", CTX) == ("", [])
+
+
+# ── Décima revisión en contra (20-10-2026): la defensa total que desglosa ──
+# El motor tomaba la PRIMERA cifra «N DOSIS … ADMINISTRADAS» del escrito. Cuando
+# la IA defiende el 100 % y cuenta el kardex por día, por servicio o por la
+# posología, esa primera cifra es un pedazo (3, 2, 1) y no el total probado: el
+# papel salía «SE DEMUESTRAN 3 DOSIS … ACEPTA PARCIALMENTE … $1.650.000» con
+# RE9801, cuando el mismo escrito decía que las 18 estaban registradas.
+class TestUnaDefensaTotalQueDesglosaNoSeParte:
+    @pytest.mark.parametrize(
+        "arg",
+        [
+            pytest.param(
+                "EL KARDEX REGISTRA 3 DOSIS ADMINISTRADAS POR DÍA DURANTE 6 DÍAS, PARA UN "
+                "TOTAL DE 18 DOSIS ADMINISTRADAS.",
+                id="por-dia-y-despues-el-total",
+            ),
+            pytest.param(
+                "EL KARDEX DE ENFERMERÍA APORTADO REGISTRA LA ADMINISTRACIÓN DE LAS 18 DOSIS "
+                "FACTURADAS DE MEROPENEM 1 G, A RAZÓN DE 3 DOSIS ADMINISTRADAS POR DÍA DURANTE "
+                "6 DÍAS, CADA UNA CON HORA Y FIRMA DE LA ENFERMERA.",
+                id="el-total-y-despues-por-dia",
+            ),
+            pytest.param(
+                "EN EL KARDEX DE ENFERMERÍA CONSTAN 2 DOSIS APLICADAS EN URGENCIAS Y 16 EN "
+                "HOSPITALIZACIÓN, PARA LAS 18 DOSIS FACTURADAS, CON HORA Y FIRMA.",
+                id="por-servicio",
+            ),
+            pytest.param(
+                "CONSTAN 2 DOSIS APLICADAS EN URGENCIAS Y 16 DOSIS APLICADAS EN HOSPITALIZACIÓN.",
+                id="dos-cifras-con-el-verbo",
+            ),
+            pytest.param(
+                "EL KARDEX DOCUMENTA TRES (3) DOSIS APLICADAS DIARIAMENTE ENTRE EL 02 Y EL 07 "
+                "DE AGOSTO, QUE SUMAN LAS 18 FACTURADAS.",
+                id="aplicadas-diariamente",
+            ),
+            pytest.param(
+                "EL KARDEX DEJA 1 DOSIS REGISTRADA POR TURNO, CON HORA Y FIRMA; EN TOTAL "
+                "CONSTAN LAS 18 DOSIS FACTURADAS.",
+                id="registrada-por-turno",
+            ),
+            pytest.param(
+                "CADA TURNO DE ENFERMERÍA DEJA 1 DOSIS REGISTRADA CON HORA Y FIRMA; EN TOTAL "
+                "CONSTAN LAS 18 DOSIS FACTURADAS.",
+                id="cada-turno-antes-de-la-cifra",
+            ),
+            pytest.param(
+                "SE FORMULÓ COMO PROFILAXIS, CON 1 DOSIS DE 40 MG ADMINISTRADA CADA 24 HORAS "
+                "DURANTE LA ESTANCIA.",
+                id="cada-24-horas",
+            ),
+            pytest.param(
+                "SE FORMULÓ POR NEUMONÍA, CON 2 DOSIS DE 1 G ADMINISTRADAS CADA 12 HORAS "
+                "DURANTE 7 DÍAS.",
+                id="cada-12-horas",
+            ),
+            pytest.param(
+                "EL KARDEX DETALLA 15 DOSIS ADMINISTRADAS EN HOSPITALIZACIÓN; EN TOTAL CONSTAN "
+                "18 DOSIS ADMINISTRADAS Y REGISTRADAS.",
+                id="otra-cifra-igual-a-las-facturadas",
+            ),
+            pytest.param(
+                "EL KARDEX REGISTRA 3 DOSIS ADMINISTRADAS Y REGISTRADAS POR DÍA.",
+                id="dos-verbos-y-por-dia",
+            ),
+            pytest.param(
+                "EL KARDEX REGISTRA 3 DOSIS DE MEROPENEM AL DÍA ADMINISTRADAS CON HORA Y FIRMA.",
+                id="al-dia-entre-la-cifra-y-el-verbo",
+            ),
+            pytest.param(
+                "EL KARDEX REGISTRA 1 DOSIS DE 1 G ADMINISTRADA CADA 8H DURANTE LA ESTANCIA.",
+                id="cada-8h",
+            ),
+            pytest.param(
+                "EL KARDEX REGISTRA 1 DOSIS ADMINISTRADA CADA OCHO (8) HORAS.",
+                id="cada-ocho-horas-en-letras",
+            ),
+            pytest.param(
+                "CONSTAN 2 DOSIS APLICADAS EN URGENCIAS, 4 EN UCI Y 12 EN HOSPITALIZACIÓN.",
+                id="tres-servicios",
+            ),
+        ],
+    )
+    def test_no_hay_particion(self, arg: str):
+        assert _particion_por_dosis(GLOSA, arg, 1980000.0) is None
+
+
+class TestLaParcialVerdaderaSigueParitiendo:
+    """La partición del 01-09 se queda: una sola cifra de dosis probadas, menor
+    que las facturadas, dicha como total y no como posología."""
+
+    @pytest.mark.parametrize(
+        "arg",
+        [
+            pytest.param(ARG, id="la-de-la-prueba-4"),
+            pytest.param(
+                "EL KARDEX DE ENFERMERÍA REGISTRA 15 DOSIS ADMINISTRADAS DE LAS 18 FACTURADAS.",
+                id="de-las-18-facturadas",
+            ),
+            pytest.param(
+                "SE EVIDENCIAN 15 DOSIS ADMINISTRADAS Y 3 DOSIS SIN REGISTRO EN EL KARDEX.",
+                id="y-las-que-faltan",
+            ),
+            pytest.param(
+                "EL KARDEX DETALLA (15) DOSIS ADMINISTRADAS Y REGISTRADAS, CADA UNA CON HORA Y "
+                "FIRMA. LAS 15 DOSIS REGISTRADAS CONSTAN EN EL FOLIO 4.",
+                id="la-misma-cifra-dos-veces",
+            ),
+            pytest.param(
+                "EL KARDEX DETALLA 15 DOSIS ADMINISTRADAS Y REGISTRADAS EN LA HOJA DE CONTROL "
+                "DIARIO DE MEDICAMENTOS.",
+                id="hoja-de-control-diario",
+            ),
+            pytest.param(
+                "EL KARDEX DETALLA 15 DOSIS ADMINISTRADAS ENTRE EL 2 Y EL 7 DE AGOSTO, CON HORA "
+                "Y FIRMA EN CADA APLICACIÓN.",
+                id="fechas-y-cada-aplicacion",
+            ),
+            pytest.param(
+                "SE EVIDENCIAN 15 DOSIS ADMINISTRADAS EN HOSPITALIZACIÓN Y 3 DOSIS NO "
+                "REGISTRADAS EN URGENCIAS.",
+                id="las-que-faltan-en-otro-servicio",
+            ),
+        ],
+    )
+    def test_sigue_partiendo_15_de_18(self, arg: str):
+        p = _particion_por_dosis(GLOSA, arg, 1980000.0)
+        assert p is not None
+        assert (p["soportadas"], p["facturadas"], p["valor_aceptar"]) == (15, 18, 330000)

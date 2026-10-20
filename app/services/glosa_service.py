@@ -7714,6 +7714,74 @@ _RE_DOSIS_SOPORTADAS = re.compile(
     re.IGNORECASE,
 )
 
+# 20-10-2026 (décima revisión en contra). Se tomaba la PRIMERA cifra de dosis
+# probadas del escrito. Cuando la IA defiende el 100 % y cuenta el kardex por
+# partes, esa cifra es un pedazo y no el total: «3 DOSIS ADMINISTRADAS POR DÍA
+# DURANTE 6 DÍAS, PARA UN TOTAL DE 18», «2 DOSIS APLICADAS EN URGENCIAS Y 16 EN
+# HOSPITALIZACIÓN», «1 DOSIS DE 40 MG ADMINISTRADA CADA 24 HORAS». El papel salía
+# «SE DEMUESTRAN 3 DOSIS … ACEPTA PARCIALMENTE» con RE9801 y una plata que el
+# kardex no respalda. Ahora solo se parte cuando el escrito nombra UNA sola
+# cifra de dosis probadas, menor que las facturadas, y que no es la posología.
+# Ante la duda no se parte: el escrito queda como lo redactó la IA (no se
+# reescribe nada) y el gestor lo lee como cualquier defensa total.
+_RE_DOSIS_POSOLOGIA = (
+    r"(?:POR\s+(?:D[IÍ]A|TURNO|JORNADA|SEMANA)|AL\s+D[IÍ]A|DIARIAMENTE"
+    r"|CADA\s+(?:\(?\d{1,3}\)?(?:\s*H(?:RS?|ORAS?)?)?"
+    r"|(?:[A-ZÁÉÍÓÚÑ]+\s+)?(?:\(\d{1,3}\)\s+)?HORAS?"
+    r"|D[IÍ]AS?|NOCHES?|TURNOS?|JORNADAS?|SEMANAS?|MAÑANAS?))(?![A-ZÁÉÍÓÚÑ])"
+)
+# La posología pegada a la cifra: «… ADMINISTRADAS POR DÍA», «… APLICADAS
+# DIARIAMENTE», «… ADMINISTRADA CADA 24 HORAS», «… REGISTRADA POR TURNO».
+_RE_DOSIS_POSOLOGIA_DESPUES = re.compile(
+    r"^\w*(?:\s+Y\s+(?:ADMINISTRAD|APLICAD|REGISTRAD|SOPORTAD|EVIDENCIAD)\w*)?\s+"
+    r"(?:EN\s+)?(?:DIARI[OA]S|" + _RE_DOSIS_POSOLOGIA + ")",
+    re.IGNORECASE,
+)
+# La posología delante, en la misma frase: «CADA TURNO DE ENFERMERÍA DEJA 1 DOSIS
+# REGISTRADA».
+_RE_DOSIS_POSOLOGIA_ANTES = re.compile(_RE_DOSIS_POSOLOGIA, re.IGNORECASE)
+# Otra cifra de dosis que sigue en la misma oración, sin repetir «DOSIS
+# ADMINISTRADAS»: «2 DOSIS APLICADAS EN URGENCIAS Y 16 EN HOSPITALIZACIÓN».
+_RE_DOSIS_OTRA_CIFRA_DESPUES = re.compile(
+    r"^[^.;:]{0,80}?(?:,|\bY\b)\s*(?:\(\d{1,4}\)|\d{1,4})\s+(?:DOSIS\s+)?"
+    r"(?:(?:ADMINISTRAD|APLICAD|REGISTRAD)\w*\s+)?(?:EN|DURANTE)\b",
+    re.IGNORECASE,
+)
+
+
+def _dosis_probadas_del_escrito(argumento: str, facturadas: int) -> "Optional[int]":
+    """La cifra de dosis probadas que dice el escrito, o None si no hay una
+    sola cifra que sea el total probado.
+
+    None (no se parte) cuando:
+    - alguna cifra «N DOSIS … ADMINISTRADAS/APLICADAS/REGISTRADAS» llega a las
+      facturadas o las pasa (el escrito dice que están todas);
+    - el escrito nombra varias cifras distintas de dosis probadas (un desglose
+      por día o por servicio: no se sabe cuál es el total);
+    - la cifra es la posología («POR DÍA», «DIARIAMENTE», «POR TURNO», «CADA 8
+      HORAS»), no la cuenta del kardex.
+    """
+    cifras: set[int] = set()
+    for m in _RE_DOSIS_SOPORTADAS.finditer(argumento):
+        try:
+            n = int(m.group(1) or m.group(2))
+        except (TypeError, ValueError):
+            return None
+        if n >= facturadas or n < 0:
+            return None
+        despues = argumento[m.end() :]
+        if _RE_DOSIS_POSOLOGIA_DESPUES.match(despues) or _RE_DOSIS_OTRA_CIFRA_DESPUES.match(
+            despues
+        ):
+            return None
+        antes = re.split(r"[.,;:]", argumento[max(0, m.start() - 80) : m.start()])[-1]
+        if _RE_DOSIS_POSOLOGIA_ANTES.search(antes + " " + m.group(0)):
+            return None
+        cifras.add(n)
+    if len(cifras) != 1:
+        return None
+    return cifras.pop()
+
 
 def _particion_por_dosis(
     texto_glosa: str, argumento: str, valor_objetado: float
@@ -7739,17 +7807,12 @@ def _particion_por_dosis(
     if facturadas <= 0:
         return None
 
-    m_sop = _RE_DOSIS_SOPORTADAS.search(argumento)
-    if not m_sop:
-        return None
-    try:
-        soportadas = int(m_sop.group(1) or m_sop.group(2))
-    except (TypeError, ValueError):
-        return None
-
-    # Más soportadas que facturadas no es una partición: es un dato raro que
+    # Una sola cifra de dosis probadas, menor que las facturadas y que no sea la
+    # posología (décima revisión, ver `_dosis_probadas_del_escrito`). Más
+    # soportadas que facturadas tampoco es una partición: es un dato raro que
     # hay que mirar a mano, no repartir automáticamente.
-    if soportadas >= facturadas or soportadas < 0:
+    soportadas = _dosis_probadas_del_escrito(argumento, facturadas)
+    if soportadas is None:
         return None
 
     unitario = valor_objetado / facturadas
