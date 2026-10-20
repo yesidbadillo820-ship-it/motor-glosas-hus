@@ -28484,7 +28484,7 @@ function botsFormulario(b){
   }).join('');
   var hayRutas = b.campos.some(function(c){ return c.tipo === 'carpeta' || c.tipo === 'archivo'; });
   return '<div id="bot-cfg-' + b.id + '" data-bot="' + b.id + '" class="bot-form" style="display:none">' + filas
-    + (hayRutas ? '<div class="bot-form-nota">Las rutas son las del PC donde corre el agente (el del HUS). En el Explorador: clic derecho sobre la carpeta o el archivo → «Copiar como ruta», y péguela aquí.</div>' : '')
+    + (hayRutas ? '<div class="bot-form-nota">Las rutas son las del PC donde corre el agente (el del HUS). En el Explorador: clic derecho sobre la carpeta o el archivo → «Copiar como ruta», y péguela aquí. Si empieza por una unidad de red (W:, Z:…), el agente puede no verla: cambie la letra por la ruta que empieza por \\\\ (por ejemplo, W:\\SERVIDOR GLOSAS\\… es \\\\Prime\\servidor_cartera_glosas\\SERVIDOR GLOSAS\\…).</div>' : '')
     + '<div id="bot-err-' + b.id + '" class="bot-form-err"></div>'
     + '<div class="bot-form-acc"><button class="btn btn-primary btn-sm" onclick="botEjecutar(\'' + b.id + '\')">▶ Encolar con estos datos</button>'
     + '<button class="btn btn-ghost btn-sm" onclick="botConfigurar(\'' + b.id + '\')">Cerrar</button></div>'

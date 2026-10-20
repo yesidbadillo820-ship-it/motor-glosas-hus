@@ -270,5 +270,9 @@ def generar_informe(trabajo_id: str) -> Path | None:
         return None
     salida = ruta_informe(trabajo_id)
     if not salida.exists():
-        _motor().generar_excel(tr["resultados"], tr.get("obs") or [], salida)
+        # Si no se pudo guardar ahí, el motor lo deja en la carpeta de respaldo
+        # y devuelve dónde quedó (20-10-2026): esa es la que se entrega.
+        guardada = _motor().generar_excel(tr["resultados"], tr.get("obs") or [], salida)
+        if guardada and Path(guardada).exists():
+            return Path(guardada)
     return salida if salida.exists() else None
