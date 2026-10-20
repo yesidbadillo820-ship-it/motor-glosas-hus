@@ -265,6 +265,29 @@ Quedaron así:
   538275.pdf» subida cuenta como historia; el mismo escaneado subido con otro
   nombre no se paga dos veces; los avisos a la IA ya no dicen nada falso.
 
+**11. La cuarta revisión en contra (20-10).** Solo buscó defectos de
+severidad alta o media en lo que cambió en la tercera: 9 confirmados (2 altos).
+Quedaron así:
+
+- **Plata:** una glosa clonada (o guardada con lo objetado en $0)
+  re-analizada con «Aceptar» quedaba con $804.000 aceptados y $0 objetados, y
+  así salía en el Excel del DGH. Ahora se guarda también lo objetado. Las
+  glosas guardadas en $0 cuyo texto trae la cifra (GL-4961) ya se pueden
+  aceptar al re-analizar, igual que en «Analizar».
+- **La factura sacada del texto:** con el campo vacío, el motor podía tomar
+  un CUPS o la factura que nombra la entidad en una FA2702, y esa factura
+  equivocada salía en el encabezado del escrito, en la relación de soportes y
+  en la fecha del servicio. Ahora solo cuenta la factura de la fila; una
+  rotulada en el texto deja el escrito NO LISTO y no se guarda en la fila
+  hasta que el gestor la confirme. La guía ofrece la misma.
+- **Pantalla:** el tope de la guía usa la misma cifra que el motor (con
+  varios renglones y su total, el total); «Dato por dato» ya no frena el
+  valor con lo objetado de la glosa anterior.
+- **Preguntas a los PDF:** «Estado: CANCELADA» junto a la cita vuelve a
+  ponerla en duda y «Conversión: No» encima ya no la tumba; un sello
+  vertical, una firma electrónica en el margen o una marca de agua ya no
+  hacen pasar un escaneado por texto.
+
 **Comprobado en el navegador** (Chromium) con el motor de prueba. Después de
 la revisión, los agentes repitieron en Chromium cada escenario: el 422 y el
 reintento con la misma plata, «Aceptar 100 %» en la glosa abierta (sale
@@ -338,6 +361,12 @@ revisión:
     un «FACTURA … CON SOPORTES.pdf» subido cuenta como factura (P-87);
   - **P-88:** ¿una hoja de medicamentos o una orden leídas bastan para decir
     «se anexa la historia clínica»? Hoy no;
+  - **P-89:** si lo objetado guardado y el del texto no coinciden, ¿cuál
+    manda? Hoy, el guardado. Es plata;
+  - de la cuarta revisión: con cifras distintas y «Defender», el papel
+    discute la cifra del texto y la fila dice otra (venía de antes); una HUS
+    nombrada a mitad del texto ya no se rescata ni se ofrece («Glosa de la
+    factura HUS…»): el gestor la escribe; «HUS 538275» con espacio tampoco;
   - en las preguntas a los PDF, «Dr. Pérez» sale «no está escrito así» aunque
     la página diga DR. JUAN CARLOS PEREZ GOMEZ; la DQX del servidor queda de
     sexta y no se lee (la respuesta lo dice); la regla de la página escaneada
@@ -463,6 +492,10 @@ revisión:
   - P-80: `tests/test_services/test_consulta_soportes.py`,
     `tests/test_api/test_consulta_soportes_ruta.py` y
     `tests/test_frontend/test_preguntas_a_los_pdf.py`;
+  - cuarta revisión: `tests/test_api/test_revision_d_plata.py`,
+    `tests/test_api/test_revision_d_factura.py`,
+    `tests/test_frontend/test_revision_d_pantalla.py`, y más casos en los de
+    P-80 y de la vista previa;
   - tercera revisión: `tests/test_api/test_revision_c_plata.py`,
     `tests/test_api/test_revision_c_soportes.py`,
     `tests/test_frontend/test_revision_c_pantalla.py`, y más casos en los de

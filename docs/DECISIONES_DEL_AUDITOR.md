@@ -1926,7 +1926,11 @@ preguntarle a los PDF (MP-09).
     - *(cambió con la tercera revisión, 20-10)* si el valor pasa lo objetado
       que se conoce (el de la glosa abierta o el que leyó la vista previa), la
       guía no lo deja pasar y dice por qué, como MP-08. Antes avisaba y dejaba
-      confirmar, y el análisis lo negaba después de pagar la IA.
+      confirmar, y el análisis lo negaba después de pagar la IA;
+    - *(cuarta revisión, 20-10)* lo objetado que usa la guía sale del mismo
+      lector que el freno del motor (con varios renglones y su total, el
+      total), y en «Dato por dato» se compara en el resumen, cuando ya está el
+      texto de esa glosa.
   - → *Sin preguntar:* así.
 
 - **MP-04 · Los PDF que sube el gestor se suman a los soportes del servidor.**
@@ -1998,6 +2002,17 @@ preguntarle a los PDF (MP-09).
   texto.** Yesid: «P-78 - no». *(19-10-2026)*
   - Con el campo vacío, el servidor sigue buscando en el texto un número de
     factura que el servidor de radicación reconozca. La pastilla lo dice.
+  - *Lo propuso Claude después de la cuarta revisión en contra (20-10):*
+    - del texto solo cuenta la factura de la fila: una celda que es solo
+      «HUS…» o el número con que arranca el texto. Nunca un CUPS, una cifra
+      en pesos ni la factura que la entidad nombra en la observación (en una
+      FA2702 es la otra factura);
+    - si no hay ninguna de la fila, cuenta un número rotulado «FACTURA»,
+      «FACT», «FV» o «N° FACTURA»: con él se buscan los soportes, pero el
+      escrito queda NO LISTO y la fila se guarda sin factura hasta que el
+      gestor la escriba en el campo;
+    - la guía ofrece escribir la misma factura de la fila. Para decidir si lo
+      pegado es otra glosa sigue contando cualquier factura del texto (MP-01).
   - → *Sin preguntar:* así.
 
 - **MP-08 · Re-analizar una glosa de Mis glosas respeta el «Aceptar».** Yesid:
@@ -2037,6 +2052,11 @@ preguntarle a los PDF (MP-09).
       base guardaba la cifra;
     - el mensaje dice qué glosa guardada frenó («La glosa #N de esta factura ya
       tiene la nota crédito NC-77…»).
+  - *Lo propuso Claude después de la cuarta revisión en contra (20-10):* si
+    la glosa guardada tenía lo objetado en $0 (una clonada, o una de cuando el
+    motor no leía la cifra), re-analizar guarda lo objetado con que decidió
+    la plata, como un análisis nuevo. Si la fila tiene un objetado mayor que
+    $0 y el texto dice otra cifra, manda el guardado (P-89).
   - Aceptar al contestar una glosa RATIFICADA queda frenado mientras Yesid
     decide (P-84).
   - → *Sin preguntar:* así.
@@ -2079,6 +2099,16 @@ preguntarle a los PDF (MP-09).
     - una página de texto con una imagen grande (membrete de hoja completa,
       fotos) no es escaneada si su texto cubre al menos el 10 % del alto de la
       hoja. El 10 % se midió con PDF armados, no con un escaneado real del HUS.
+  - *Lo propuso Claude después de la cuarta revisión en contra (20-10):*
+    - un campo de otro tema arriba o abajo de la cita («Complicaciones: No»,
+      «Conversión: No», «Cama No: 305») no la tumba; uno del mismo
+      procedimiento («Estado: CANCELADA», «Realizado: NO») sí la pone en duda.
+      La lista de rótulos de otro tema es cerrada;
+    - el texto de la página se mide solo con los renglones horizontales: un
+      sello vertical, una firma electrónica en el margen o una marca de agua
+      no hacen «de texto» a un escaneado;
+    - por debajo de 300 letras, una página es de texto si su texto está en el
+      cuerpo y cubre al menos el 10 % del alto.
   - → *Sin preguntar:* así.
 
 ### Ya no se hace (cambiado después)
@@ -2920,6 +2950,12 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   ¿Se sigue así, o con lo subido no se paga lectura del servidor? *Mientras
   tanto:* así. *(19-10-2026 · revisiones en contra de MP-04 · decide Yesid; es
   plata)*
+- **P-89 · Si lo objetado guardado y el del texto no coinciden, ¿cuál
+  manda?** Por ejemplo, la fila guarda $40.000 y el texto de la glosa dice
+  $175.400. Hoy, al re-analizar con «Aceptar», manda lo guardado (es lo que
+  va al Excel del DGH), y el papel se arma con esa cifra. *Mientras tanto:*
+  lo guardado. *(20-10-2026 · cuarta revisión en contra de MP-08 · decide
+  Yesid; es plata)*
 - **P-88 · ¿Una HAM o una OPF leída basta para decir «se anexa la historia
   clínica»?** Hoy el motor solo da por anexada la historia clínica si en el
   expediente hay una historia clínica (HEV); la epicrisis cuenta si hay
