@@ -43,11 +43,14 @@ MOTIVO_DOSIS_SIN_CONFIRMAR = (
 # limpiezas de las cifras (Rondas 11 y 13) cambia alguna por «el valor objetado
 # consignado en el expediente». El papel queda diciendo, por ejemplo, que el −5 %
 # del contrato es lo objetado. Solo con ese bloque: sin él, todo sigue igual.
-MARCA_CIFRA_SOAT_CAMBIADA = "UNA CIFRA DE LA CUENTA SOAT SE CAMBIÓ POR LA FRASE DEL VALOR OBJETADO"
+# Revisión del arreglo (20-10): también cuando la limpieza dejó la cifra tal cual
+# porque se parece a otra conocida («$2.000.000» por el 200000 del auxilio de
+# transporte). Por eso la marca y el motivo ya no dicen solo «se cambió».
+MARCA_CIFRA_SOAT_CAMBIADA = "UNA CIFRA DE LA CUENTA SOAT NO SALE DE LA GLOSA NI DEL MOTOR"
 MOTIVO_CIFRA_SOAT_CAMBIADA = (
     "Una cifra de la cuenta SOAT que escribió la IA no salió de la glosa ni del motor "
-    "(por ejemplo el −X % del contrato) y quedó como «el valor objetado consignado en el "
-    "expediente»: escríbala o quítela antes de radicar"
+    "(por ejemplo el −X % del contrato), y el escrito la dejó tal cual o la cambió por «el "
+    "valor objetado consignado en el expediente»: escríbala bien o quítela antes de radicar"
 )
 
 MARCAS_DE_BLOQUEO = (

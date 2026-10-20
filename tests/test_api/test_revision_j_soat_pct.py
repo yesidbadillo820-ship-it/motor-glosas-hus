@@ -20,6 +20,15 @@ Dos arreglos, sin red nueva:
    limpiezas cambió una cifra del escrito, el escrito queda NO LISTO con su
    motivo. Solo en ese caso: sin bloque SOAT, todo sigue como antes.
 
+Revisión del arreglo (20-10-2026), dos hallazgos del revisor en contra:
+
+- El prompt no pedía el pactado a la centena: la IA hacía 2.181.300 × 0,95 =
+  $2.072.235 al peso, y con otro facturado la cifra se cambiaba y el escrito
+  salía NO LISTO. Ahora el prompt pide la regla de Yesid del 05-10 (sección 6).
+- Un −X % falso que la limpieza deja pasar por el parecido con otra cifra
+  («$2.000.000» por el 200000 del auxilio de transporte) salía LISTO. Ahora el
+  mismo freno lo ve (sección 7).
+
 Corre el motor de verdad, con la IA reemplazada por un texto fijo (el arnés de
 test_revision_b_plata.py).
 """
@@ -121,8 +130,9 @@ def test_un_menos_x_equivocado_queda_no_listo_con_el_motivo(
 ):
     """$2.050.400 (el −6 %, no el −5 % del contrato) no sale de nada: se sigue
     cambiando, y ahora el escrito no sale LISTO diciendo que eso es lo objetado.
-    (Un $2.000.000 no sirve de ejemplo: lo salva el prefijo del 200000 de las
-    constantes del prompt.)"""
+    (El $2.000.000, que la limpieza deja pasar por el parecido con el 200000 de
+    las constantes del prompt, lo prueba
+    `test_un_menos_x_que_se_salva_por_el_parecido_queda_no_listo`.)"""
     r = _cesarea(client, db_session, monkeypatch, _con_el_menos("$2.050.400"))
     assert "$2.050.400" not in r["papel"]
     assert "$2.181.300" in r["papel"]
@@ -349,3 +359,211 @@ def test_la_ficha_tiene_que_decir_lo_mismo_que_la_malla():
     ficha = dict(get_contrato("FAMISANAR EPS", DIA), _vigencia_vencida=True)
     assert porcentaje_soat_claro("FAMISANAR EPS", DIA, ficha) is None
     assert porcentaje_soat_claro("FAMISANAR EPS", DIA, None) is None
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Revisión del arreglo (20-10-2026): lo que encontró el revisor en contra
+# ═══════════════════════════════════════════════════════════════════════
+# La misma cesárea, pero con otro facturado: así la cifra de la IA no se salva
+# por coincidir con lo facturado ($2.072.235 es justo 2.181.300 × 0,95 al peso).
+CESAREA_OTRO_FACTURADO = CESAREA.replace("2.072.235", "2.150.000")
+
+
+def _con_el_menos_otro_facturado(cifra: str) -> str:
+    return _con_el_menos(cifra).replace("($2.072.235)", "($2.150.000)")
+
+
+def _lo_que_recibe_la_ia(client, db_session, monkeypatch, **datos):  # noqa: F811
+    """El prompt de sistema y el del usuario de la primera llamada a la IA."""
+    recibido: dict[str, str] = {}
+
+    async def _ia(self, system, user, eps="", codigo="", **kw):
+        recibido.setdefault("system", system)
+        recibido.setdefault("user", user)
+        return (f"<argumento>{LA_CUENTA_DEL_BLOQUE}</argumento>", "prueba/fija")
+
+    monkeypatch.setattr(GlosaService, "_llamar_ia", _ia)
+    base = dict(etapa="RESPUESTA", valor_aceptado="0", modo_respuesta="defender")
+    base.update(datos)
+    r = client.post("/analizar", data=base)
+    assert r.status_code == 200, r.text[:300]
+    return recibido
+
+
+# ── 6. El dato: el prompt pide el pactado a la centena (la regla del 05-10) ──
+def test_el_prompt_pide_el_pactado_a_la_centena(client, db_session, monkeypatch):  # noqa: F811
+    """La IA hacía la cuenta como se la pedían: 2.181.300 × 0,95 = $2.072.235, al
+    peso. El motor la compara con la regla de Yesid del 05-10 (a la centena,
+    $2.072.200) y, con otro facturado, la cambiaba y el escrito salía NO LISTO.
+    Ahora el prompt pide lo mismo que hace el motor, en los tres lugares donde le
+    pide el pactado: la calculadora del sistema, el bloque de la cirugía y el
+    cálculo opcional del caso."""
+    recibido = _lo_que_recibe_la_ia(
+        client,
+        db_session,
+        monkeypatch,
+        eps="FAMISANAR EPS",
+        tabla_excel=CESAREA_OTRO_FACTURADO,
+        numero_factura="HUS0000549506",
+        fecha_radicacion="2026-09-15",
+    )
+    sistema, usuario = recibido["system"], recibido["user"]
+    renglon = next(r for r in sistema.splitlines() if r.lstrip("- ").startswith("Valor pactado"))
+    assert "centena más próxima" in renglon, renglon
+    assert "aplica el descuento sobre este total y lleva el resultado a la centena más próxima" in (
+        sistema
+    )
+    i = usuario.index("[CÁLCULO TARIFARIO OPCIONAL")
+    assert "centena más próxima" in usuario[i : i + 900]
+
+
+def test_el_bloque_soat_directo_pide_el_pactado_a_la_centena():
+    from app.services.tarifas_oficiales import contexto_de_los_cups_del_texto
+
+    bloque = contexto_de_los_cups_del_texto(SOAT_DIRECTO)
+    assert "$90.100 × (1 - X/100)" in bloque
+    assert "centena más próxima" in bloque
+
+
+@pytest.mark.parametrize(
+    "cifra,se_queda",
+    [
+        # 2.181.300 × 0,95 = 2.072.235 → $2.072.200 (la regla del 05-10).
+        pytest.param("$2.072.200", True, id="a-la-centena-listo"),
+        # Al peso: no es la regla de Yesid. Si la IA no redondea aun con el
+        # prompt nuevo, el freno sigue frenando (lado seguro).
+        pytest.param("$2.072.235", False, id="al-peso-sigue-no-listo"),
+    ],
+)
+def test_el_menos_5_con_otro_facturado(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    monkeypatch,
+    cifra,
+    se_queda,
+):
+    r = _cesarea(
+        client,
+        db_session,
+        monkeypatch,
+        _con_el_menos_otro_facturado(cifra),
+        tabla_excel=CESAREA_OTRO_FACTURADO,
+    )
+    assert (f"SON {cifra}" in r["papel"]) is se_queda
+    assert _con_el_frenito(r["motivos"]) is (not se_queda), r["motivos"]
+    if se_queda:
+        assert r["bloqueado"] is False, r["motivos"]
+    else:
+        assert r["bloqueado"] is True
+
+
+# ── 7. El freno también ve la cifra que la limpieza dejó por el parecido ────
+# La Ronda 13 conserva una cifra que empieza o termina como otra legítima: el
+# $2.000.000 por el 200000 (auxilio de transporte), el $3.000.000 por el
+# 300.000 objetado, el $1.050.000 por el 10500 (UVB de 2023), el $1.801.200 por
+# las 180,12 UVB. El escrito salía LISTO con un −5 % falso.
+@pytest.mark.parametrize(
+    "cifra",
+    [
+        pytest.param("$2.000.000", id="2M-por-el-auxilio-de-transporte"),
+        pytest.param("$3.000.000", id="3M-por-lo-objetado"),
+        pytest.param("$1.050.000", id="por-la-uvb-de-2023"),
+        pytest.param("$1.801.200", id="por-las-uvb-del-total"),
+    ],
+)
+def test_un_menos_x_que_se_salva_por_el_parecido_queda_no_listo(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    monkeypatch,
+    cifra,
+):
+    r = _cesarea(client, db_session, monkeypatch, _con_el_menos(cifra))
+    assert _con_el_frenito(r["motivos"]), r["motivos"]
+    assert r["bloqueado"] is True
+    # El aviso sale en pantalla y no viaja en el papel que se radica.
+    assert "UNA CIFRA DE LA CUENTA SOAT" in r["pantalla"]
+    assert "UNA CIFRA DE LA CUENTA SOAT" not in r["papel"]
+
+
+@pytest.mark.parametrize(
+    "argumento",
+    [
+        pytest.param(_con_el_menos("$2.072.200,00"), id="con-centavos"),
+        pytest.param(_con_el_menos("$ 2.072.200"), id="con-espacio"),
+        pytest.param(
+            LA_CUENTA_DEL_BLOQUE.replace(
+                "LO FACTURADO",
+                "EL DESCUENTO DEL −5 % ES DE $109.100 Y DEJA $2.072.200. LO FACTURADO",
+            ),
+            id="con-la-resta",
+        ),
+    ],
+)
+def test_las_cifras_que_salen_de_la_cuenta_siguen_listo(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    monkeypatch,
+    argumento,
+):
+    r = _cesarea(client, db_session, monkeypatch, argumento)
+    assert "2.072.200" in r["papel"]
+    assert NEUTRA not in r["papel"]
+    assert not _con_el_frenito(r["motivos"]), r["motivos"]
+    assert r["bloqueado"] is False, r["motivos"]
+
+
+def test_la_parcial_con_el_menos_5_sigue_listo(client, db_session, monkeypatch):  # noqa: F811
+    """Lo aceptado ($100.000) y la diferencia ($200.000) son del motor."""
+    r = _cesarea(
+        client,
+        db_session,
+        monkeypatch,
+        "ESE HUS ACEPTA PARCIALMENTE LA GLOSA TA5801 POR LA SUMA DE $100.000 Y LA "
+        "DIFERENCIA DE $200.000 NO ES ACEPTADA. "
+        + _con_el_menos("$2.072.200").replace("ESE HUS NO ACEPTA LA GLOSA TA5801. ", ""),
+        valor_aceptado="100000",
+    )
+    assert "SON $2.072.200" in r["papel"]
+    assert not _con_el_frenito(r["motivos"]), r["motivos"]
+
+
+def test_varios_codigos_con_su_menos_5_sigue_listo(client, db_session, monkeypatch):  # noqa: F811
+    """La cesárea y la consulta SOAT 39145 en la misma glosa, cada una con su −5 %."""
+    r = _cesarea(
+        client,
+        db_session,
+        monkeypatch,
+        _con_el_menos("$2.072.200").replace(
+            "POR LO ANTERIOR",
+            "LA CONSULTA (CÓDIGO SOAT 39145) VALE $90.100 Y CON EL −5 % SON $85.600. "
+            "POR LO ANTERIOR",
+        ),
+        tabla_excel=(
+            "TA5801 - CUPS 740001 - CESAREA SEGMENTARIA TRANSPERITONEAL - VALOR FACTURADO "
+            "$ 2.072.235 - Valor objetado: $ 300.000 / TA0201 - CODIGO SOAT 39145 - "
+            "CONSULTA DE URGENCIAS - VALOR FACTURADO $ 90.100 - Valor objetado: $ 9.000"
+        ),
+    )
+    assert "SON $2.072.200" in r["papel"] and "SON $85.600" in r["papel"]
+    assert not _con_el_frenito(r["motivos"]), r["motivos"]
+
+
+def test_sin_bloque_soat_la_cifra_salvada_por_el_parecido_sigue_como_hoy(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    monkeypatch,
+):
+    """Control: el freno es solo para la cuenta SOAT. Sin ese bloque, el
+    $2.000.000 sigue como hoy (lo conserva el parecido con el 200000)."""
+    r = _analizar(
+        client,
+        db_session,
+        monkeypatch,
+        CIEN_MIL_INVENTADOS.replace("$100.000", "$2.000.000"),
+        eps="FAMISANAR EPS",
+        tabla_excel=TRAMADOL.format(c=""),
+        numero_factura="HUS0000549506",
+        fecha_radicacion="2026-09-15",
+    )
+    assert "$2.000.000" in r["papel"]
+    assert not _con_el_frenito(r["motivos"]), r["motivos"]

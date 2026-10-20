@@ -728,7 +728,10 @@ def contexto_tarifa_oficial(cups: str) -> str:
             f"Descripción: {soat['descripcion']}\n"
             f"Factor: {soat['factor_uvb']} UVB × $12.110 = {_pesos(soat['valor_pesos_2026'])}\n"
             "Este es el valor SOAT pleno vigente 2026. Si el contrato pactó "
-            f"'SOAT -X%', aplicar: {_pesos(soat['valor_pesos_2026'])} × (1 - X/100)."
+            f"'SOAT -X%', aplicar: {_pesos(soat['valor_pesos_2026'])} × (1 - X/100), "
+            # 20-10-2026 (frente «soat-pct»): la regla de Yesid del 05-10
+            # (`uvb.aplicar_porcentaje`), la misma con que el motor revisa la cifra.
+            "y llevar el resultado a la centena más próxima."
         )
 
     # ── Cirugías: el SOAT no las tarifa por CUPS, sino por GRUPO ────────
@@ -782,7 +785,10 @@ def contexto_tarifa_oficial(cups: str) -> str:
                         "compáralos con el valor facturado. Si lo facturado es IGUAL o "
                         "MENOR que este total, dilo con las dos cifras — no hay mayor "
                         "valor que glosar. Si el contrato pactó 'SOAT -X%', aplica el "
-                        "descuento sobre este total y muestra la operación. NUNCA "
+                        # 20-10-2026 (frente «soat-pct»): a la centena, la regla de
+                        # Yesid del 05-10 (`uvb.aplicar_porcentaje`).
+                        "descuento sobre este total y lleva el resultado a la centena "
+                        "más próxima; muestra la operación. NUNCA "
                         "escribas que el valor 'corresponde exactamente' sin exhibir "
                         "la liquidación."
                     )

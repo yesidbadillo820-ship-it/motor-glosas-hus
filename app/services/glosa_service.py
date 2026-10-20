@@ -7848,18 +7848,86 @@ def _cifras_que_se_cambiaron(antes: str, despues: str) -> list[str]:
     return sorted((_cifras(antes or "") - _cifras(despues or "")).elements())
 
 
-def recuadro_cifra_soat_cambiada(cifras: list[str], cuenta_del_contrato: list[int]) -> str:
+def _cifras_que_quedaron_sin_fuente(
+    texto: str,
+    valor_raw_input: str | None,
+    texto_input_usuario: str | None,
+    extras: tuple[str, ...] = (),
+) -> list[str]:
+    """Las cifras con «$» que la limpieza de la Ronda 13 dejó pasar solo por el parecido.
+
+    20-10-2026 (frente «soat-pct», revisión del arreglo). `_neutralizar_valores_inventados`
+    conserva una cifra que empieza o termina como otra legítima: «$2.000.000» por el
+    200000 del auxilio de transporte, «$3.000.000» por los $300.000 objetados. En la
+    cesárea de FAMISANAR el escrito salía LISTO diciendo «CON EL −5 % PACTADO SON
+    $2.000.000». Aquí se miran las mismas fuentes que recibe esa limpieza, pero la
+    cifra tiene que coincidir entera, sin los centavos («$2.072.200,00» sí cuenta), o
+    salir de una cuenta con ellas (`_cifras_de_las_cuentas`). No reescribe nada: solo
+    dice cuáles son, para el freno.
+    """
+    montos = _montos_sin_centavos(valor_raw_input, texto_input_usuario, *extras)
+    enteras = (
+        montos
+        | _DIGITOS_CONSTANTES_LEGITIMOS
+        | _cifras_de_las_cuentas(montos, valor_raw_input, texto_input_usuario)
+    )
+    sin_fuente: list[str] = []
+    for m in _RE_MONTO_DICTAMEN.finditer(texto or ""):
+        digitos = _digitos_de_la_cifra(m.group(1).rstrip(".,"))
+        if len(digitos) >= _MIN_DIGITOS_MONTO and digitos not in enteras:
+            sin_fuente.append(m.group(0).rstrip(".,").strip())
+    return sin_fuente
+
+
+def recuadro_cifra_soat_cambiada(
+    cifras: list[str], cuenta_del_contrato: list[int], sin_fuente: list[str] | None = None
+) -> str:
     """El aviso para el gestor. No viaja en el papel que se radica: su título es
     una marca de `marcas_de_bloqueo` y `quitar_cuadros_de_trabajo` lo quita.
 
     No repite la cifra que cambió la limpieza: una cifra que no sale de ninguna
     parte no se vuelve a escribir en el dictamen guardado, ni siquiera en el aviso.
+
+    `sin_fuente` (revisión del arreglo, 20-10): las que la limpieza dejó tal cual
+    porque se parecen a otra cifra conocida (`_cifras_que_quedaron_sin_fuente`).
+    Tampoco se repiten aquí.
     """
     p = _pesos_de_la_parcial
-    una = len(cifras) == 1
-    cuantas = "una cifra que no sale" if una else f"{len(cifras)} cifras que no salen"
-    cambiada = "quedó cambiada" if una else "quedaron cambiadas"
-    borro = "se borró" if una else "se borraron"
+    sin_fuente = list(sin_fuente or [])
+    total = len(cifras) + len(sin_fuente)
+    cuantas = "una cifra que no sale" if total == 1 else f"{total} cifras que no salen"
+
+    def _cuantas_de(lista: list, una: str, varias: str) -> str:
+        return una if len(lista) == 1 else f"{len(lista)} {varias}"
+
+    if cifras and sin_fuente:
+        una, otra = len(cifras) == 1, len(sin_fuente) == 1
+        que_paso = (
+            f"En el escrito, {_cuantas_de(cifras, 'una', 'de ellas')} "
+            f"{'quedó cambiada' if una else 'quedaron cambiadas'} por la frase del valor "
+            f"objetado (o {'se borró' if una else 'se borraron'}), y "
+            f"{_cuantas_de(sin_fuente, 'otra', 'más')} "
+            f"{'quedó tal como la escribió' if otra else 'quedaron tal como las escribió'} la "
+            f"IA, porque {'se parece' if otra else 'se parecen'} a otra cifra conocida: así el "
+            "papel dice algo que no es cierto."
+        )
+    elif sin_fuente:
+        una = len(sin_fuente) == 1
+        quedo = "quedó tal como la escribió" if una else "quedaron tal como las escribió"
+        que_paso = (
+            f"En el escrito {quedo} la IA: la "
+            f"limpieza de las cifras {'la dejó' if una else 'las dejó'} pasar porque se "
+            f"{'parece' if una else 'parecen'} a otra cifra conocida, y así el papel dice algo "
+            "que no es cierto."
+        )
+    else:
+        una = len(cifras) == 1
+        cambiada = "quedó cambiada" if una else "quedaron cambiadas"
+        borro = "se borró" if una else "se borraron"
+        que_paso = (
+            f"En el escrito {cambiada} por la frase del valor objetado (o {borro}), y así el "
+            "papel dice algo que no es cierto."
+        )
     con_el_contrato = (
         "Con el porcentaje del contrato que regía ese día, el total SOAT da "
         + ", ".join(p(v) for v in cuenta_del_contrato)
@@ -7874,8 +7942,7 @@ def recuadro_cifra_soat_cambiada(cifras: list[str], cuenta_del_contrato: list[in
         f'<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ {MARCA_CIFRA_SOAT_CAMBIADA}</h4>'
         '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
         f"En la cuenta SOAT de esta glosa de tarifa, la IA escribió {cuantas} de la glosa "
-        f"ni de la liquidación del motor. En el escrito {cambiada} por la frase del valor "
-        f"objetado (o {borro}), y así el papel dice algo que no es cierto. "
+        f"ni de la liquidación del motor. {que_paso} "
         f"{con_el_contrato} Escriba la cifra correcta con su fuente, o quite esa frase, antes "
         "de radicar."
         "</p></div>"
@@ -20728,13 +20795,35 @@ class GlosaService:
             # falso. No se reescribe nada: el escrito queda NO LISTO (el recuadro va
             # más abajo, `recuadro_cifra_soat_cambiada`). Solo con el bloque SOAT,
             # para no subir los NO LISTO en general.
+            #
+            # Revisión del arreglo (20-10): y las cifras que la Ronda 13 dejó pasar
+            # solo por el parecido con otra («$2.000.000» por el 200000 del auxilio de
+            # transporte). Con las mismas fuentes que recibió esa limpieza
+            # (`_extras_legitimos`), en lo que va bajo «ARGUMENTACIÓN JURÍDICA». Si
+            # esa limpieza no llegó a armarlas, no se mira: como antes.
             _cifras_soat_cambiadas: list[str] = []
+            _cifras_soat_sin_fuente: list[str] = []
             if _hay_bloque_soat and _escrito_de_la_ia:
                 _cifras_soat_cambiadas = _cifras_que_se_cambiaron(_antes_de_las_limpiezas, dictamen)
-                if _cifras_soat_cambiadas:
+                _fuentes_de_la_ronda_13 = locals().get("_extras_legitimos")
+                if _fuentes_de_la_ronda_13 is not None:
+                    try:
+                        from app.services.dictamen_secciones import argumentacion_html
+
+                        _cifras_soat_sin_fuente = _cifras_que_quedaron_sin_fuente(
+                            argumentacion_html(dictamen) or dictamen,
+                            str(valor_raw or ""),
+                            str(getattr(data, "tabla_excel", "") or ""),
+                            tuple(_fuentes_de_la_ronda_13),
+                        )
+                    except Exception as _e_sf:  # noqa: BLE001 — sin el dato, como antes
+                        logger.debug(f"[SOAT-PCT] cifras sin fuente no revisadas: {_e_sf}")
+                if _cifras_soat_cambiadas or _cifras_soat_sin_fuente:
                     logger.warning(
-                        f"[SOAT-PCT] la limpieza cambió {_cifras_soat_cambiadas} en una cuenta "
-                        "SOAT: NO LISTO hasta que el gestor la escriba o la quite"
+                        f"[SOAT-PCT] en una cuenta SOAT la limpieza cambió "
+                        f"{_cifras_soat_cambiadas} y dejó por el parecido "
+                        f"{_cifras_soat_sin_fuente}: NO LISTO hasta que el gestor las escriba "
+                        "o las quite"
                     )
 
             # ═══════════════════════════════════════════════════════════
@@ -22092,9 +22181,11 @@ class GlosaService:
         # ── Con el bloque SOAT, una limpieza cambió una cifra de la cuenta ──
         # 20-10-2026 (décima revisión, frente «soat-pct»). Ver
         # `MARCA_CIFRA_SOAT_CAMBIADA` y el freno, al lado de la Ronda 13.
-        if locals().get("_cifras_soat_cambiadas"):
+        if locals().get("_cifras_soat_cambiadas") or locals().get("_cifras_soat_sin_fuente"):
             dictamen = dictamen + recuadro_cifra_soat_cambiada(
-                _cifras_soat_cambiadas, list(locals().get("_cuenta_soat_del_contrato") or [])
+                list(locals().get("_cifras_soat_cambiadas") or []),
+                list(locals().get("_cuenta_soat_del_contrato") or []),
+                sin_fuente=list(locals().get("_cifras_soat_sin_fuente") or []),
             )
 
         # ── Esto no es una glosa: es una DEVOLUCIÓN (05-08-2026) ─────────
