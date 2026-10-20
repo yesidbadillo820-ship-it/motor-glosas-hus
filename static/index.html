@@ -5071,6 +5071,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="form-card" style="margin-bottom:1rem">
           <h3 style="margin:0 0 .3rem">🧰 Armar el acta (antes de la mesa)</h3>
           <p style="margin:0 0 .6rem;font-size:.8rem;color:var(--text3)">Suba <b>la hoja de trabajo que manda el ingeniero</b> (un renglón por glosa, con FACTURA y VALOR DE LA GLOSA INICIAL) o <b>un acta ya empezada</b>: con ese solo archivo se arma el acta en el formato oficial 2026, y si el acta ya traía valores conciliados, se conservan. De la hoja se toman también lo aceptado en trámite, el abogado asignado, el tipo de glosa, la entidad y el NIT; las hojas ocultas del libro no se leen. Si la EPS mandó su propio consolidado, suba la lista de facturas en la casilla 1 y el archivo de la EPS en la 2, y se cruzan. Lo que no se pueda deducir queda marcado <b>◄ DEFINIR</b> para que lo resuelva una persona.</p>
+          <p style="margin:0 0 .6rem;font-size:.8rem;color:var(--text3)">¿La entidad mandó su trabajo de conciliación ya hecho (las <b>mallas</b> de la Secretaría de Salud, un Excel por radicado)? Súbalo en la <b>casilla 3</b>: varios Excel, la carpeta entera o un .zip. Al abrir la mesa, el motor llena lo que acepta el hospital, lo que levanta la entidad y lo ratificado, y el acta queda lista para descargar. No pisa lo que ya esté decidido, y lo que no cuadre lo deja en una lista para revisar.</p>
 
           <div class="concil-armar-archivos" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.6rem">
             <div class="auto-drop" id="armar-drop-fact" onclick="document.getElementById('armar-file-fact').click()"
@@ -5086,6 +5087,23 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                  ondrop="armarSoltar(event,'eps')">
               <div class="auto-drop-txt" id="armar-txt-eps">2 · Archivo de la EPS (opcional)<small>solo si la EPS mandó su consolidado · .xlsx</small></div>
               <input type="file" id="armar-file-eps" accept=".xlsx,.xlsm" onchange="armarElegido('eps')" hidden>
+            </div>
+            <!-- Las mallas de la entidad (19-10-2026): el trabajo de conciliación
+                 que manda la Secretaría de Salud, un Excel por radicado, cada uno
+                 en su carpeta con el PDF al lado. De una carpeta solo se suben
+                 los Excel y los .zip: los PDF no hacen falta. -->
+            <div class="auto-drop" id="armar-drop-mallas" style="flex-direction:column;align-items:flex-start;cursor:default"
+                 ondragover="event.preventDefault();this.classList.add('sobre')"
+                 ondragleave="this.classList.remove('sobre')"
+                 ondrop="armarMallasSoltar(event)">
+              <div class="auto-drop-txt" id="armar-txt-mallas">3 · Trabajo de conciliación de la entidad (opcional)<small>las mallas de la entidad: varios Excel, una carpeta o un .zip</small></div>
+              <div class="auto-acciones" style="margin:0;gap:.35rem">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('armar-mallas-carpeta').click()" title="Escoja la carpeta que tiene las carpetas de cada radicado: se suben solo los Excel">Escoger carpeta</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('armar-mallas-archivos').click()" title="Varios Excel (.xlsx) o un .zip con las carpetas">Escoger archivos</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="armar-mallas-quitar" onclick="armarMallasQuitar()" hidden>Quitar</button>
+              </div>
+              <input type="file" id="armar-mallas-carpeta" webkitdirectory directory multiple hidden onchange="armarMallasElegidas(this)">
+              <input type="file" id="armar-mallas-archivos" accept=".xlsx,.xlsm,.xls,.zip" multiple hidden onchange="armarMallasElegidas(this)">
             </div>
           </div>
 
@@ -5234,6 +5252,12 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('mesa-completar-archivo').click()"
                 title="Vuelve a leer la hoja de trabajo y llena lo que la mesa no tenía: lo aceptado en la glosa inicial y la nota crédito de cada factura. Lo decidido en la mesa no se borra.">Completar con la hoja de trabajo</button>
               <input type="file" id="mesa-completar-archivo" accept=".xlsx,.xlsm" hidden onchange="mesaCompletarConHoja(this)">
+              <button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('mesa-mallas-archivos').click()"
+                title="Llena la mesa con el trabajo de conciliación que mandó la entidad (las mallas de la Secretaría de Salud: varios Excel o un .zip). Lo decidido en la mesa no se pisa; lo que no cuadre queda para revisar.">Completar con las mallas de la entidad</button>
+              <button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('mesa-mallas-carpeta').click()"
+                title="Escoja la carpeta con las mallas: se suben solo los Excel (los PDF no)">… desde una carpeta</button>
+              <input type="file" id="mesa-mallas-archivos" accept=".xlsx,.xlsm,.xls,.zip" multiple hidden onchange="mesaCompletarConMallas(this)">
+              <input type="file" id="mesa-mallas-carpeta" webkitdirectory directory multiple hidden onchange="mesaCompletarConMallas(this)">
               <span id="mesa-estado" class="auto-estado" style="align-self:center"></span>
             </div>
             <div id="mesa-completar-res" class="mesa-guia" hidden></div>
@@ -29427,6 +29451,96 @@ function armarDatos(){
   fd.append('fecha_conciliacion', (document.getElementById('armar-fecha').value||'').trim());
   return fd;
 }
+// ── Las mallas de la entidad (19-10-2026): el trabajo de conciliación que
+// manda la Secretaría de Salud, un Excel por radicado, en carpetas con su PDF.
+// De una carpeta solo se suben los Excel y los .zip: los PDF no hacen falta.
+var ARMAR_MALLAS = [];
+function mallasDeLaLista(lista){
+  var archivos = [], otros = 0;
+  Array.prototype.forEach.call(lista || [], function(f){
+    if(/\.(xlsx|xlsm|xls|zip)$/i.test(f.name) && f.name.indexOf('~$') !== 0) archivos.push(f);
+    else otros++;
+  });
+  return {archivos: archivos, otros: otros};
+}
+function mallasAlFormulario(fd, archivos){
+  // Con la carpeta del radicado en el nombre, el parte dice de dónde salió cada una.
+  archivos.forEach(function(f){ fd.append('mallas', f, f._rutaMalla || f.webkitRelativePath || f.name); });
+}
+function armarMallasElegidas(input){
+  var sel = mallasDeLaLista(input.files);
+  input.value = '';
+  armarMallasPoner(sel);
+}
+function armarMallasSoltar(ev){
+  ev.preventDefault();
+  var drop = document.getElementById('armar-drop-mallas');
+  if(drop) drop.classList.remove('sobre');
+  var dt = ev.dataTransfer;
+  // Una CARPETA soltada llega en dataTransfer.files como un solo elemento,
+  // sin lo que tiene adentro: se recorre con webkitGetAsEntry. Las entradas
+  // se toman YA, antes de cualquier espera: después el navegador vacía la lista.
+  var entradas = [];
+  Array.prototype.forEach.call((dt && dt.items) || [], function(it){
+    var e = (it.kind === 'file' && it.webkitGetAsEntry) ? it.webkitGetAsEntry() : null;
+    if(e) entradas.push(e);
+  });
+  if(!entradas.some(function(e){ return e.isDirectory; })){
+    armarMallasPoner(mallasDeLaLista(dt && dt.files));
+    return;
+  }
+  document.getElementById('armar-txt-mallas').innerHTML =
+    '<b>Leyendo la carpeta…</b><small>3 · Trabajo de conciliación de la entidad</small>';
+  mallasDeLasEntradas(entradas).then(function(lista){
+    armarMallasPoner(mallasDeLaLista(lista));
+  }).catch(function(e){
+    armarMallasPoner({archivos: [], otros: 0});
+    armarEstado('No se pudo leer la carpeta que soltó (' + escHtml((e && e.message) || 'error')
+      + '). Use el botón «Escoger carpeta».', 'auto-error');
+  });
+}
+// Los archivos de lo que se soltó, entrando en las carpetas. Cada uno lleva
+// su ruta («RAD 1024 DE 2025 ok/…xlsx»), para que el parte diga de dónde salió.
+async function mallasDeLasEntradas(entradas){
+  var salida = [];
+  async function recorrer(e, ruta){
+    if(e.isFile){
+      var f = await new Promise(function(ok, mal){ e.file(ok, mal); });
+      try{ f._rutaMalla = ruta + f.name; }catch(_){}
+      salida.push(f);
+    } else if(e.isDirectory){
+      var lector = e.createReader();
+      // readEntries entrega de a pedazos (unos cien): se pide hasta que llegue vacío.
+      for(;;){
+        var lote = await new Promise(function(ok, mal){ lector.readEntries(ok, mal); });
+        if(!lote.length) break;
+        for(var i = 0; i < lote.length; i++) await recorrer(lote[i], ruta + e.name + '/');
+      }
+    }
+  }
+  for(var i = 0; i < entradas.length; i++) await recorrer(entradas[i], '');
+  return salida;
+}
+function armarMallasQuitar(){ armarMallasPoner({archivos: [], otros: 0}); }
+function armarMallasPoner(sel){
+  ARMAR_MALLAS = sel.archivos;
+  var txt = document.getElementById('armar-txt-mallas');
+  var drop = document.getElementById('armar-drop-mallas');
+  document.getElementById('armar-mallas-quitar').hidden = !ARMAR_MALLAS.length;
+  if(!ARMAR_MALLAS.length){
+    drop.classList.remove('con-archivo');
+    txt.innerHTML = '3 · Trabajo de conciliación de la entidad (opcional)<small>'
+      + (sel.otros ? 'Ahí no había ningún Excel ni .zip (' + sel.otros + ' archivo(s) de otro tipo).'
+                   : 'las mallas de la entidad: varios Excel, una carpeta o un .zip') + '</small>';
+    return;
+  }
+  var mb = ARMAR_MALLAS.reduce(function(s, f){ return s + f.size; }, 0) / 1048576;
+  drop.classList.add('con-archivo');
+  txt.innerHTML = '<b>' + ARMAR_MALLAS.length + ' archivo(s) de la entidad</b><small>3 · Trabajo de conciliación · '
+    + mb.toFixed(1) + ' MB' + (sel.otros ? ' · ' + sel.otros + ' archivo(s) que no son Excel (los PDF) no se suben' : '')
+    + '</small>';
+  armarEstado('','');
+}
 // De qué archivo salió el acta, en palabras del auditor.
 function armarOrigen(d){
   if(d.forma === 'HOJA_DE_TRABAJO') return 'Se leyó la hoja de trabajo'
@@ -29469,8 +29583,12 @@ function armarPintarParte(d){
   var res = document.getElementById('armar-resumen');
   res.innerHTML = html; res.style.display = 'block';
 }
+// Las mallas de la casilla 3 solo las usa «Abrir mesa en pantalla» (19-10-2026).
+var MALLAS_SOLO_EN_LA_MESA = 'Las mallas de la casilla 3 se aplican con «Abrir mesa en pantalla»: '
+  + 'la mesa abre ya llena y de ahí se descarga el acta. Este botón no las usa.';
 async function armarVer(){
   var fd = armarDatos(); if(!fd) return;
+  if(ARMAR_MALLAS.length) toast('Las mallas no se usan aquí', MALLAS_SOLO_EN_LA_MESA, 'warning');
   fd.append('solo_revisar', 'true');
   armarEstado('Leyendo el archivo…','auto-corriendo');
   try{
@@ -29478,10 +29596,18 @@ async function armarVer(){
     if(r.status===403){ armarEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     armarPintarParte(await r.json());
-    armarEstado('','');
+    armarEstado(ARMAR_MALLAS.length ? MALLAS_SOLO_EN_LA_MESA : '','');
   }catch(e){ armarEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 async function armarDescargar(){
+  // Con las mallas escogidas, el acta saldría sin lo que concilió la entidad
+  // y diría que todo salió bien: no se descarga así.
+  if(ARMAR_MALLAS.length){
+    armarEstado(MALLAS_SOLO_EN_LA_MESA + ' Para bajar el acta sin la conciliación de la entidad, '
+      + 'quite primero las mallas.', 'auto-error');
+    toast('Use «Abrir mesa en pantalla»', MALLAS_SOLO_EN_LA_MESA, 'warning');
+    return;
+  }
   var fd = armarDatos(); if(!fd) return;
   armarEstado('Armando el acta…','auto-corriendo');
   try{
@@ -29515,17 +29641,26 @@ function mesaEstado(msg, clase){
 
 async function mesaAbrir(){
   var fd = armarDatos(); if(!fd) return;
-  armarEstado('Armando la mesa…','auto-corriendo');
+  // Con las mallas de la entidad (casilla 3), la mesa abre ya llena.
+  var conMallas = ARMAR_MALLAS.length > 0;
+  if(conMallas) mallasAlFormulario(fd, ARMAR_MALLAS);
+  armarEstado(conMallas
+    ? 'Armando la mesa y llenándola con ' + ARMAR_MALLAS.length + ' archivo(s) de la entidad… (cien mallas pueden tardar un minuto)'
+    : 'Armando la mesa…','auto-corriendo');
   try{
     var r = await fetch('/conciliaciones/mesa/abrir', {method:'POST', headers: authH(), body: fd});
-    if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
+    if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status)),'auto-error'); return; }
     MESA = await r.json();
     var origen = MESA.entrada ? armarOrigen(MESA.entrada) + '. ' : '';
     var porDecidir = (MESA.entrada && MESA.entrada.total_avisos)
       ? ' ' + MESA.entrada.total_avisos + ' casilla(s) en ámbar las decide una persona.'
       : '';
-    armarEstado(origen + 'Mesa abierta: ' + MESA.resumen.lineas + ' renglones. Se trabaja abajo.' + porDecidir,'auto-ok');
+    var llenos = MESA.mallas
+      ? ' ' + MESA.mallas.aplicadas + ' renglón(es) quedaron llenos con las mallas de la entidad (el parte está abajo).'
+      : '';
+    armarEstado(origen + 'Mesa abierta: ' + MESA.resumen.lineas + ' renglones. Se trabaja abajo.' + llenos + porDecidir,'auto-ok');
     mesaPintar();
+    if(MESA.mallas) mesaMostrarParteMallas(MESA.mallas);
     mesaListar();
     document.getElementById('mesa-card').scrollIntoView({behavior:'smooth', block:'start'});
   }catch(e){ armarEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
@@ -30624,6 +30759,130 @@ async function mesaCompletarConHoja(input){
     caja.setAttribute('data-mesa', MESA.id);
     mesaEstado('Completada.', 'auto-ok');
   }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message), 'auto-error'); }
+}
+
+// Completar una mesa abierta con las mallas de la entidad (19-10-2026).
+async function mesaCompletarConMallas(input){
+  if(!MESA || !input.files || !input.files.length) return;
+  var sel = mallasDeLaLista(input.files);
+  input.value = '';
+  var caja = document.getElementById('mesa-completar-res');
+  caja.hidden = true;
+  if(MESA.estado === 'CERRADA'){ mesaEstado('Esta mesa está cerrada: no admite cambios.', 'auto-error'); return; }
+  if(!sel.archivos.length){
+    mesaEstado('Ahí no hay ningún Excel ni .zip de la entidad'
+      + (sel.otros ? ' (' + sel.otros + ' archivo(s) de otro tipo, como los PDF).' : '.'), 'auto-error');
+    return;
+  }
+  mesaEstado('Leyendo ' + sel.archivos.length + ' archivo(s) de la entidad… (cien mallas pueden tardar un minuto)', 'auto-corriendo');
+  var fd = new FormData();
+  mallasAlFormulario(fd, sel.archivos);
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/completar-con-mallas', {method:'POST', headers: authH(), body: fd});
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok){
+      mesaEstado('No se completó: ' + escHtml(typeof d.detail === 'string' ? d.detail : _respuestaSinExplicacion(r.status)), 'auto-error');
+      return;
+    }
+    MESA = d.mesa;
+    mesaPintar();
+    mesaMostrarParteMallas(d);
+    mesaEstado('Completada con las mallas de la entidad.', 'auto-ok');
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message), 'auto-error'); }
+}
+
+function mesaMostrarParteMallas(d){
+  var caja = document.getElementById('mesa-completar-res');
+  if(!caja || !d) return;
+  caja.innerHTML = mesaParteMallasHtml(d);
+  caja.hidden = false;
+  caja.setAttribute('data-mesa', MESA ? MESA.id : '');
+}
+
+// Una lista del parte: las primeras 15 a la vista y las demás en «Ver las
+// N restantes» (nada queda escondido sin salida). El servidor manda hasta 200.
+function mesaListaDelParte(items, total, pintar){
+  var lista = items || [];
+  var li = function(x){ return '<li>' + pintar(x) + '</li>'; };
+  var html = '<ul>' + lista.slice(0, 15).map(li).join('') + '</ul>';
+  if(lista.length > 15){
+    html += '<details><summary>Ver las ' + (lista.length - 15) + ' restantes</summary><ul>'
+      + lista.slice(15).map(li).join('') + '</ul></details>';
+  }
+  if(total > lista.length){
+    html += '<div style="color:var(--text3)">… y ' + (total - lista.length)
+      + ' más (el parte trae las primeras ' + lista.length + ').</div>';
+  }
+  return html;
+}
+
+function mesaParteMallasHtml(d){
+  var ap = d.totales_aplicado || {}, tm = d.totales_mesa || {};
+  var glosa = function(x){
+    return (x.item ? 'Ítem ' + escHtml(x.item) + ' · ' : '') + escHtml(x.factura) + ' · ' + escHtml(x.cod_glosa || 'sin código')
+      + ' · glosa ' + fmtCOP(x.valor_glosado || 0)
+      + ' <span style="color:var(--text3)">(' + escHtml(x.archivo || '') + ')</span>';
+  };
+  // Lo que decidió la entidad en su malla: para resolverlo a mano sin abrirla.
+  var laMalla = function(x){
+    return ' <span style="color:var(--text2)">— la malla: acepta ' + fmtCOP(x.acepta_ips || 0)
+      + ' · levanta ' + fmtCOP(x.levanta_entidad || 0) + ' · sin conciliar ' + fmtCOP(x.sin_conciliar || 0) + '</span>';
+  };
+  var html = '<b>Mallas de la entidad:</b> ' + (d.archivos_leidos || 0) + ' archivo(s) leído(s) · '
+    + (d.decisiones || 0) + ' glosa(s) conciliadas en las mallas'
+    + (d.saltados ? ' · ' + d.saltados + ' archivo(s) que no son Excel (los PDF) se saltaron' : '') + '.';
+  if(!d.decisiones){
+    html += '<br><span class="sds-estado es-revisar">Nada que llenar</span> Las mallas no traen ninguna glosa con valor.';
+  } else {
+    html += '<br><span class="sds-estado es-probado">' + d.aplicadas + ' renglón(es) llenados</span> '
+      + 'el HUS acepta <b>' + fmtCOP(ap.acepta_ips || 0) + '</b> · la entidad levanta <b>' + fmtCOP(ap.levanta_entidad || 0)
+      + '</b> · queda ratificado <b>' + fmtCOP(ap.ratificado || 0) + '</b>.';
+    if(d.ya_igual) html += '<br>' + d.ya_igual + ' renglón(es) ya estaban igual en la mesa.';
+    if(d.total_repetidas){
+      html += '<br>' + d.total_repetidas + ' glosa(s) venían repetidas en dos archivos con las mismas cifras: se tomó una sola vez.'
+        + mesaListaDelParte(d.repetidas, d.total_repetidas, function(x){
+            return glosa(x) + ': ' + escHtml(x.motivo) + ((x.avisos || []).length ? ' ' + escHtml(x.avisos.join(' ')) : '');
+          });
+    }
+  }
+  html += '<br>Toda la mesa: por conciliar ' + fmtCOP(tm.por_conciliar || 0) + ' · acepta ' + fmtCOP(tm.acepta_ips || 0)
+    + ' · levanta ' + fmtCOP(tm.levanta_entidad || 0) + ' · ratificado ' + fmtCOP(tm.ratificado || 0)
+    + ' · falta repartir ' + fmtCOP(tm.pendiente || 0) + '.';
+  if(d.radicados_llenados) html += '<br>' + d.radicados_llenados + ' radicado(s) de la entidad quedaron en la columna RADICADO del acta.';
+  if(d.total_revisar){
+    html += '<br><span class="sds-estado es-contradicho">Revisar ' + d.total_revisar + '</span> No se escribieron solos: los decide una persona.'
+      + mesaListaDelParte(d.revisar, d.total_revisar, function(x){ return glosa(x) + laMalla(x) + ': ' + escHtml(x.motivo); });
+  }
+  if(d.total_ya_decididos){
+    html += '<br><span class="sds-estado es-revisar">' + d.total_ya_decididos + ' ya decididos con otras cifras</span> En la mesa ya había algo decidido: no se tocó.'
+      + mesaListaDelParte(d.ya_decididos, d.total_ya_decididos, function(x){
+          var a = x.en_la_mesa || {}, b = x.en_la_malla || {};
+          return 'Ítem ' + escHtml(x.item) + ' · ' + escHtml(x.factura) + ' · ' + escHtml(x.cod_glosa)
+            + ': en la mesa acepta ' + fmtCOP(a.acepta_ips || 0) + ', levanta ' + fmtCOP(a.levanta_entidad || 0) + ', ratifica ' + fmtCOP(a.ratificado || 0)
+            + '; la malla dice acepta ' + fmtCOP(b.acepta_ips || 0) + ', levanta ' + fmtCOP(b.levanta_entidad || 0) + ', ratifica ' + fmtCOP(b.ratificado || 0);
+        });
+  }
+  if(d.total_sin_renglon){
+    html += '<br>' + d.total_sin_renglon + ' glosa(s) de las mallas no tienen renglón en esta mesa:'
+      + mesaListaDelParte(d.sin_renglon, d.total_sin_renglon, function(x){ return glosa(x) + laMalla(x) + ': ' + escHtml(x.motivo); });
+  }
+  if(d.total_sin_malla){
+    html += '<br>' + d.total_sin_malla + ' renglón(es) de la mesa no vienen en ninguna malla (quedaron como estaban):'
+      + mesaListaDelParte(d.sin_malla, d.total_sin_malla, function(x){
+          return 'Ítem ' + escHtml(x.item) + ' · ' + escHtml(x.factura) + ' · ' + escHtml(x.cod_glosa) + ' · glosa ' + fmtCOP(x.glosa_inicial || 0);
+        });
+  }
+  if(d.total_no_mallas){
+    html += '<br>' + d.total_no_mallas + ' archivo(s) no se leyeron como malla:'
+      + mesaListaDelParte(d.no_mallas, d.total_no_mallas, function(x){ return escHtml(x.archivo) + ': ' + escHtml(x.motivo); });
+  }
+  if(d.total_avisos){
+    html += '<br>' + d.total_avisos + ' aviso(s) de la lectura:'
+      + mesaListaDelParte(d.avisos, d.total_avisos, function(x){
+          return escHtml(x.archivo) + (x.factura ? ' · ' + escHtml(x.factura) : '') + ': ' + escHtml(x.motivo);
+        });
+  }
+  return html;
 }
 
 function mesaTodo(lineaId, campo){

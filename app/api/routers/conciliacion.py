@@ -936,10 +936,55 @@ _SIN_CRUCE = (
 )
 
 
+def _hay_archivos(mallas: Optional[list[UploadFile]]) -> bool:
+    return any(m is not None and (m.filename or "") for m in (mallas or []))
+
+
+async def _leer_mallas_subidas(mallas: Optional[list[UploadFile]]):
+    """Las mallas de la entidad que subió el auditor (varios Excel y/o .zip),
+    ya leídas. Ver `mallas_conciliacion_entidad.leer_mallas`."""
+    import asyncio
+
+    from app.services import mallas_conciliacion_entidad as mallas_svc
+
+    if not _hay_archivos(mallas):
+        raise HTTPException(
+            422,
+            "No llegó ningún archivo de la entidad. Suba las mallas (.xlsx), la carpeta "
+            "que las tiene o el .zip.",
+        )
+    archivos = []
+    total = 0
+    for m in mallas or []:
+        if m is None or not (m.filename or ""):
+            continue
+        # Se lee con tope: lo que pasa del límite ya no hace falta leerlo. Y
+        # un solo tope para todo el envío: diez .zip grandes no caben juntos.
+        datos = await m.read(mallas_svc.tope_de_lectura(m.filename) + 1)
+        total += len(datos)
+        if total > mallas_svc.MAX_TOTAL_ENVIO:
+            raise HTTPException(413, mallas_svc.mensaje_envio_muy_grande())
+        archivos.append((m.filename, datos))
+    try:
+        # Abrir cien libros con openpyxl tarda: en otro hilo, para que el
+        # motor siga atendiendo las demás pantallas mientras tanto.
+        lectura = await asyncio.to_thread(mallas_svc.leer_mallas, archivos)
+    except mallas_svc.ArchivoMuyGrande as e:
+        raise HTTPException(413, str(e)) from e
+    except mallas_svc.MallasRechazadas as e:
+        raise HTTPException(422, str(e)) from e
+    if not lectura.archivos_leidos:
+        raise HTTPException(422, mallas_svc.mensaje_ninguna_malla(lectura))
+    return lectura
+
+
 @router.post("/mesa/abrir", status_code=201)
 async def mesa_abrir(
     facturas: Optional[UploadFile] = File(default=None),
     archivo_eps: Optional[UploadFile] = File(default=None),
+    # El trabajo de conciliación de la entidad (19-10-2026): si viene, la mesa
+    # se abre ya llena con lo que la entidad concilió en sus mallas.
+    mallas: Optional[list[UploadFile]] = File(default=None),
     nit: str = Form(default=""),
     razon_social: str = Form(default=""),
     numero_acta: str = Form(default=""),
@@ -956,6 +1001,8 @@ async def mesa_abrir(
 
     Acepta un solo archivo —la hoja de trabajo o un acta ya empezada— o los
     dos de siempre (lista + consolidado de la EPS). Ver `_preparar_entrada`.
+    Si además llegan las mallas de la entidad (`mallas`), la mesa se abre ya
+    llena con lo que la entidad concilió, y el parte va en `mallas`.
     """
     from app.services import mesa_conciliacion as svc_mesa
 
@@ -967,14 +1014,23 @@ async def mesa_abrir(
     # avisaba el error, y la mesa vacía quedaba en la lista de «Retomar».
     if not entrada.resultado.acta.lineas:
         raise HTTPException(422, _SIN_CRUCE)
+    # Las mallas se leen ANTES de crear la mesa: si no sirven, no queda una
+    # mesa a medias en la lista de «Retomar».
+    lectura = await _leer_mallas_subidas(mallas) if _hay_archivos(mallas) else None
+    usuario = str(getattr(current_user, "email", "") or "")
     mesa = svc_mesa.abrir_con(
         db,
         entrada.resultado,
         entrada.encabezado,
-        usuario=str(getattr(current_user, "email", "") or ""),
+        usuario=usuario,
         facturas_en_lista=len(entrada.facturas),
     )
-    return {**_mesa_json(db, mesa), "entrada": _entrada_json(entrada)}
+    if lectura is None:
+        return {**_mesa_json(db, mesa), "entrada": _entrada_json(entrada)}
+    from app.services import mallas_conciliacion_entidad as mallas_svc
+
+    parte = mallas_svc.aplicar_a_mesa(db, mesa.id, lectura, usuario=usuario)
+    return {**_mesa_json(db, mesa), "entrada": _entrada_json(entrada), "mallas": parte}
 
 
 @router.get("/mesa")
@@ -1208,6 +1264,33 @@ async def mesa_completar_con_hoja(
     if r.get("estado") == "cerrada":
         raise HTTPException(409, r.get("detalle", "La mesa está cerrada."))
     r["hoja"] = entrada.hoja
+    return {**r, "mesa": _mesa_json(db, _mesa_o_404(db, mesa_id))}
+
+
+@router.post("/mesa/{mesa_id}/completar-con-mallas")
+async def mesa_completar_con_mallas(
+    mesa_id: int,
+    mallas: Optional[list[UploadFile]] = File(default=None),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Llena una mesa ya abierta con el trabajo de conciliación que mandó la
+    entidad (las mallas de la Secretaría de Salud, un Excel por radicado, o
+    el .zip con sus carpetas). Lo decidido en la mesa no se pisa y lo que no
+    cuadra queda para revisar (ver `mallas_conciliacion_entidad`)."""
+    from app.services import mallas_conciliacion_entidad as mallas_svc
+    from app.services import mesa_conciliacion as svc_mesa
+
+    if _mesa_o_404(db, mesa_id).estado == svc_mesa.MESA_CERRADA:
+        raise HTTPException(409, "Esta mesa ya se cerró: no admite cambios.")
+    lectura = await _leer_mallas_subidas(mallas)
+    r = mallas_svc.aplicar_a_mesa(
+        db, mesa_id, lectura, usuario=str(getattr(current_user, "email", "") or "")
+    )
+    if r.get("estado") == "no_existe":
+        raise HTTPException(404, "Esa mesa de conciliación no existe.")
+    if r.get("estado") == "cerrada":
+        raise HTTPException(409, r.get("detalle", "La mesa está cerrada."))
     return {**r, "mesa": _mesa_json(db, _mesa_o_404(db, mesa_id))}
 
 

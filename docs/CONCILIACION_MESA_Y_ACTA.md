@@ -259,6 +259,140 @@ una, y un renglón más alto que una hoja se parte en dos. Sale de la mesa
 («Descargar acta en PDF») y de «Acta de la mesa (Excel)» («Acta firmable
 (PDF)»).
 
+## Las mallas de la entidad (Secretaría de Salud)
+
+Hay entidades que no concilian renglón por renglón en la mesa: mandan su
+trabajo ya hecho. La **Secretaría de Salud de Santander** manda una
+«malla» por radicado: un Excel (hoja «Hoja1») dentro de una carpeta
+«RAD 0000 DE 2025 ok», con el PDF al lado. El 19-10-2026 llegaron 130.
+Yesid pidió que, cuando llegue un trabajo así, el motor «abra una mesa de
+trabajo, rellene los datos y deje lista el acta solo para descargar».
+
+**Qué se sube.** En «Armar el acta», la **casilla 3 · Trabajo de
+conciliación de la entidad**: varios Excel, la carpeta entera (botón
+«Escoger carpeta», o arrastrándola a la casilla) o un .zip con las carpetas.
+De la carpeta solo se suben los Excel: los PDF no hacen falta. Con la hoja de
+trabajo en la casilla 1, **«Abrir mesa en pantalla»** abre la mesa **ya
+llena**, y de ahí se descarga el acta. Los botones «Ver qué sale» y «Armar y
+descargar acta» no usan las mallas: con mallas escogidas, «Armar y descargar
+acta» no descarga y lo dice (el acta saldría sin lo que concilió la entidad);
+para bajar el acta sin la conciliación, primero se quitan las mallas. Si la
+mesa ya estaba abierta, el botón **«Completar con las mallas de la
+entidad»** (junto a «Completar con la hoja de trabajo») hace lo mismo.
+
+**Qué lee el motor de cada malla.** Todas las hojas visibles que tengan forma de
+malla (un libro puede traer una por radicado). En cada una, cada renglón con
+número de factura —si la factura está en una celda combinada con la fila de
+arriba, se toma la de arriba— y en él cada bloque que tenga glosa: base de
+datos, médica, odontológica y financiera. De cada uno:
+
+| Lo que se lee | De dónde (formato de 2025) |
+|---|---|
+| Factura | PREFIJO + FACTURA (N y O): «HUS0000900001» |
+| Radicado de la entidad | La casilla al lado de «RADICADO:» (B5), sin «.0». Solo esa: si está vacía, no se busca más a la derecha y se avisa |
+| Código de glosa | El comienzo de la OBJECION GENERAL: «FA06 03 - …» → FA0603; «3 02 - …» → 302 (manual anterior, no se traduce) |
+| Valor glosado | SUB TOTAL GLOSA de ese bloque (AR, AX, BD, BJ) |
+| Acepta el hospital | VALOR ACEPTADO IPS de su conciliación (BT, BX, CB, CF) |
+| Levanta la entidad | VALOR ACEPTADO SSS (BU, BY, CC, CG) |
+| Ratificado | Lo que queda: glosado − acepta IPS − acepta SSS. Se calcula, no se lee: la casilla «sin conciliar» es una fórmula que a veces llega sin valor |
+| Concepto | La OBSERVACION de la conciliación (BS, BW, CA, CE). Si empieza por «EN CONCILIACION», se le quita ese comienzo: si no, la mesa la tomaría como texto escrito a mano y el acta no diría lo que acepta el hospital |
+| Respuesta de la IPS | VALOR ACEPTADO POR LA IPS y VALOR NO ACEPTADO (BQ y BR, fila 8). Si BQ trae algo, ese renglón va a revisar |
+
+Las columnas **se buscan por sus títulos**, no por la letra: si la malla trae
+una columna de más, los valores no se corren a la casilla de al lado.
+
+**Cómo llega a la mesa.** Cada glosa de la malla busca su renglón por la
+factura y el valor glosado y, cuando los dos lo traen, por el código. El
+código del manual anterior cruza con el que la hoja de trabajo le pone con la
+familia («302 … SOPORTES» con «SO0302») solo si la malla escribe la
+tipificación al final de la objeción y es la de esa familia: los dígitos solos
+no bastan («302» y «TA0302» no son la misma glosa). Se decide mirando todos
+los renglones de la mesa a la vez, así que el resultado es el mismo en
+cualquier orden en que se suban los archivos. Se escribe igual que si el gestor lo
+hubiera escrito en la pantalla: el ratificado y la frase salen con las reglas
+de la mesa (MC-01 a MC-07) y con la palabra de la entidad de «Datos del acta».
+La Secretaría no es EPS ni aseguradora, así que la frase dice «EPS», como en
+las demás entidades (MC-15). La observación de la malla queda como concepto:
+sale en la frase cuando el hospital acepta algo. Si empieza por «IPS ACEPTA
+GLOSA POR», eso se quita, porque la frase ya lo dice: «IPS ACEPTA GLOSA POR
+INSUMO NO FACTURABLE» sale «… POR CONCEPTO DE, INSUMO NO FACTURABLE.» (MC-18).
+
+**El código no estorba cuando no hay con qué confundirse.** Las mallas de la
+Secretaría escriben el código del manual anterior y con su propia
+clasificación («6 08 - AYUDAS…» donde la hoja dice CL0801; en el caso real,
+21 de 131 glosas). Si la factura tiene **una sola** glosa de ese valor en la
+mesa, es esa, y el parte dice el código de la malla. El código solo sirve
+para escoger entre dos renglones del mismo valor. El radicado de la malla va a
+la columna «RADICADO / ACTA ENTIDAD» del acta, solo si estaba vacía.
+
+**Lo que no pisa.** Un renglón que ya tiene algo decidido en la mesa no se
+cambia. Si la malla dice lo mismo, cuenta como «ya estaba igual»; si dice
+otra cosa, sale en la lista con las dos cifras, para que una persona decida.
+
+**Lo que deja para revisar** (no lo escribe solo y lo dice en el parte, con
+lo que decidió la entidad a la vista: acepta, levanta y sin conciliar):
+- la glosa no se puede ubicar en **un** renglón: dos renglones de la misma
+  factura con el mismo valor y un código que no los distingue (o que no es
+  el de ninguno de los dos). Una glosa de la malla **sin código** con dos
+  renglones posibles no se ubica nunca por descarte;
+- un renglón de la mesa al que le sirven dos glosas de las mallas: no es de
+  ninguna;
+- lo que entra a la mesa (glosa − aceptado en la glosa inicial) no cuadra
+  con lo que la malla reparte;
+- la malla trae valores de **segunda o última instancia** (no se sabe cuál
+  manda), valores negativos, más aceptado que glosado, un «sin conciliar»
+  escrito a mano que no cuadra, o la conciliación de esa glosa **en blanco**
+  (sin observación y sin valores: no se da por ratificada);
+- la observación dice que la entidad **LEVANTA** o que la IPS **ACEPTA**,
+  pero la casilla de ese valor está en $0 (las mallas traen 0 escrito en
+  todas las casillas: sin esta regla, «SSS LEVANTA GLOSA» con los valores en
+  0 salía como RATIFICADA toda la glosa);
+- la IPS ya había aceptado algo al responder la glosa (BQ): hay que
+  confirmar lo aceptado en la glosa inicial de la mesa;
+- la misma glosa en dos archivos con cifras distintas, o con las mismas
+  cifras pero con un aviso en una de las copias (con las mismas cifras y sin
+  avisos, se toma una vez).
+
+**Cuando la malla junta glosas.** A veces la malla trae una sola glosa por
+una factura que en la mesa tiene dos o tres (caso real: 11 de las 130
+mallas; la glosa de la malla es la suma exacta de esos renglones). Si la
+entidad mandó **todo a una sola casilla** (todo levantado, todo aceptado o
+todo sin conciliar), no hay nada que repartir: cada renglón va completo a
+esa casilla, y el parte muestra la suma («ítem 63 TA0201 $45.900 + ítem 64
+TA0801 $67.800 = $113.700»). En el caso real, las 11 venían levantadas al
+100 %. **Si la malla parte la plata** (acepta una parte y levanta el resto),
+repartirla entre los renglones es una decisión de plata: no se llena y va al
+parte para una persona. Tampoco se llena si alguno de esos renglones ya
+tiene algo decidido, si hay aceptado en la glosa inicial o si los mismos
+renglones también suman otra glosa de las mallas.
+
+**Comprobado con el caso real.** Las 130 mallas de la Secretaría contra el
+acta de 142 renglones (19-10-2026): se llenan los 142, sin nada para revisar,
+con $52.500 aceptados y $14.309.237 levantados. Renglón por renglón da lo
+mismo que el acta que se le entregó a Yesid ese día, armada aparte.
+
+**Lo que se avisa al leer** (sin escribir nada): una fila con glosa y sin
+número de factura; una malla sin el radicado en B5; una casilla de segunda o
+última instancia con un texto que no se lee como pesos; un valor glosado que
+no se puede leer.
+
+**El parte.** Al terminar se ve cuántos renglones se llenaron, cuánto acepta
+el hospital, cuánto levanta la entidad y cuánto queda ratificado; cómo
+quedó toda la mesa; y las listas de lo que hay que revisar, lo que ya estaba
+decidido, las glosas de las mallas sin renglón en la mesa, las repetidas,
+los renglones de la mesa que ninguna malla trae y los archivos que no se
+leyeron (con el motivo: un Excel viejo .xls se pide guardarlo como .xlsx).
+Cada lista muestra 15 a la vista y el resto en «Ver las N restantes». El
+radicado de la malla solo se escribe en los renglones que se llenaron (o que
+ya estaban igual), no en los que van a revisar ni en los que decidió una
+persona.
+
+**Límites.** Un .zip de hasta 100 MB, 2.000 archivos y 300 MB desinflado;
+cada Excel de hasta 30 MB; y todo lo que se sube de una vez (los Excel
+sueltos más lo que traen los .zip ya desinflados), hasta 300 MB. Más grande,
+se sube en partes. Las mallas se leen aparte, sin frenar al resto del motor
+mientras tanto. Una mesa cerrada no se toca.
+
 ## Dónde está el código
 
 - `app/services/acta_conciliacion_armar.py`: lee la hoja y escribe el acta
@@ -270,6 +404,10 @@ una, y un renglón más alto que una hoja se parte en dos. Sale de la mesa
   `texto_del_acta`—, «Por conciliar» a mano —`_leer_por_conciliar`—,
   eliminar y restaurar, firmas, `a_pdf`).
 - `app/services/acta_conciliacion_pdf.py`: el PDF con la cara del acta 868.
+- `app/services/mallas_conciliacion_entidad.py`: las mallas de la entidad
+  (`leer_mallas`, `ubicar_columnas`, `aplicar_a_mesa`). Rutas
+  `POST /mesa/{id}/completar-con-mallas` y el campo `mallas` de
+  `POST /mesa/abrir`.
 - `app/api/routers/conciliacion.py`: las rutas `/conciliaciones/mesa/…`
   (entre ellas `DELETE /mesa/{id}` y `POST /mesa/{id}/restaurar`) y
   `/conciliaciones/acta-excel/…`.

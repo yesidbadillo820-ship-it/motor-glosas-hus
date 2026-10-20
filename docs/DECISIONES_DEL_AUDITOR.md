@@ -1890,6 +1890,35 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     - Si no, es un concepto de esa factura: va con su factura y sus fechas.
   - → *Sin preguntar:* así, hasta que Yesid la revise en el PC.
 
+- **MC-18 · Las mallas de conciliación de la entidad llenan la mesa.** Sus
+  palabras: «necesito unir todos estos 130 exceles y llevarlos a la hoja de
+  trabajo que estamos manejando nosotros y ahora despues de esto dejar un
+  trabajo para el area de conciliacion del motor y colocarle algo para cuando
+  sea asi y envien un trabajo de estos el abra una mesa de trabajo rellene
+  los datos y deje lista el acta solo para descargar». Las mallas son las de
+  la Secretaría de Salud de Santander: una carpeta por radicado (`RAD 1024 DE
+  2025 ok`), con su PDF y su Excel `…_RTA MIA HUS.xlsx`. → *Sin preguntar:*
+  - VALOR ACEPTADO IPS va a «Acepta IPS»;
+  - VALOR ACEPTADO SSS va a «Levanta entidad»;
+  - VALOR SIN CONCILIAR va a «Ratificado»;
+  - el radicado de la malla (B5) va a «RADICADO / ACTA ENTIDAD».
+
+  *(19-10-2026 · chat de ese día; `bitacora/2026-10-19_1708_mallas-…`)*
+  - **Si la mesa y la malla no coinciden, manda la malla** (el caso de ese
+    día). En la mesa #24, el renglón 1 (HUS0000365865, $161.300) estaba
+    RATIFICADO, y la malla decía que la Secretaría lo levantaba. Contestó:
+    «el renglón 1 va levantado, como dice la malla».
+  - **Lo propuso Claude** (falta que lo confirme): en el motor, un renglón
+    que ya se decidió en la mesa no se pisa solo. Si no coincide con la
+    malla, el parte lo muestra con las dos cifras, para que el gestor lo
+    cambie.
+  - **Lo propuso Claude** (falta que lo confirme): el concepto del renglón
+    aceptado es la observación de la malla sin «IPS ACEPTA GLOSA POR» al
+    comienzo, para que la frase no lo repita.
+  - **La palabra de la frase para la Secretaría ya estaba decidida en MC-15:**
+    «EPS», como hoy. Se le volvió a preguntar por error el 19-10, y contestó
+    «EPS LEVANTA».
+
 - **MP-02 · «Siempre el mejor modelo de IA».** Es la última parte de la frase de
   MP-01: «mirar grop sus modelos y siempre tener el mejor modelo de IA».
   *(19-10-2026)*
