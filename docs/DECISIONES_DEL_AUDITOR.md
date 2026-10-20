@@ -1939,10 +1939,19 @@ preguntarle a los PDF (MP-09).
     - el mapa de folios y la lista de soportes no le quitan cupo a lo subido:
       se reparte lo que queda, y si el mapa pasa de un tercio del cupo se
       recorta el mapa, nunca la lista;
-    - si lo subido trae texto, del servidor se leen solo los que traen texto
-      propio: no se paga lectura de escaneados (P-87);
-    - tampoco se lee dos veces una copia con otro nombre (« (1)»,
-      mayúsculas) o con el mismo texto;
+    - lo que pide la causal se lee siempre, como antes del 19-10, también si
+      en el servidor está escaneado (esa lectura se paga, P-87), salvo que lo
+      subido con texto ya sea de ese mismo tipo. Así lo subido nunca le quita
+      al servidor lo que ya se leía *(corregido después de la segunda revisión:
+      antes decía que con lo subido no se leían los escaneados, y la historia
+      clínica escaneada que pedía la causal dejaba de llegar a la IA)*;
+    - con algo subido, cada lectura de un escaneado del servidor tiene 60
+      segundos: si se pasa o se corta la red, sigue sin ese documento y lo
+      dice a la IA y en «Revisado»;
+    - tampoco se lee dos veces una copia: el mismo nombre (sin mayúsculas ni
+      «.pdf» repetido) o el mismo texto completo. Un « (1)» con otro texto no
+      es copia. La copia deja su rótulo, para que el motor sepa que ese
+      documento sí está;
     - la lista de soportes que recibe la IA nombra también los que subió el
       gestor.
   - → *Sin preguntar:* así.
@@ -2869,7 +2878,15 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 - **P-87 · Con un PDF subido, ¿se paga la lectura de los escaneados del
   servidor?** Los soportes escaneados del servidor de radicación se leen con la
   lectura de imágenes de Anthropic o de Gemini, que se pagan cuando hay clave.
-  Desde el 19-10, si lo que subió el gestor trae texto, esos escaneados no se
-  leen (sí se leen los del servidor que traen texto propio). Si lo subido
-  viene escaneado, se leen como antes. *Mientras tanto:* así. *(19-10-2026 ·
-  revisión en contra de MP-04 · decide Yesid; es plata)*
+  Hoy, con algo subido:
+  - el texto para la IA lee los escaneados que pide la causal, salvo que lo
+    subido con texto ya sea de ese tipo. Antes del 19-10, con más de 1.000
+    letras subidas no se leía nada del servidor, así que esto es gasto nuevo;
+  - aparte, el auditor forense manda hasta 5 PDF del servidor (escaneados
+    incluidos, sin RIPS, XML ni CUV) a Anthropic y, si falla, a Gemini, con
+    caché de 14 días por factura. No los manda si se capturaron los PDF
+    subidos («Lectura PDF avanzada» o caso complejo con PDF): entonces van
+    solo los subidos.
+  ¿Se sigue así, o con lo subido no se paga lectura del servidor? *Mientras
+  tanto:* así. *(19-10-2026 · revisiones en contra de MP-04 · decide Yesid; es
+  plata)*

@@ -198,9 +198,10 @@ plata, y quedó así:
     subido, y la orden médica del gestor podía no llegar a la IA. Con el
     mismo caso de la revisión, ahora llega entera en los 6 escenarios (antes,
     en uno llegaba vacía);
-  - con un PDF subido se pagaba la lectura de los escaneados del servidor, y
-    si esa lectura se cortaba por red la glosa quedaba detenida. Ahora, si lo
-    subido trae texto, del servidor se leen solo los que traen texto (P-87);
+  - con un PDF subido, si la lectura de un escaneado del servidor se cortaba
+    por red la glosa quedaba detenida. Ahora tiene 60 segundos y sigue sin ese
+    documento, diciéndolo. Lo que pide la causal se lee siempre (también
+    escaneado, y eso se paga: P-87), salvo que lo subido ya sea de ese tipo;
   - una copia renombrada («HC (1).pdf», en mayúsculas o con el mismo texto)
     se leía dos veces;
   - la lista de soportes que recibe la IA («son estos N, ni uno más») dejaba
@@ -235,8 +236,9 @@ revisión:
     plata.
   - **P-86:** ¿las preguntas a los PDF pueden buscar con otras palabras
     (vacuna → toxoide)?
-  - **P-87:** con un PDF subido que trae texto, ¿se paga la lectura de los
-    escaneados del servidor? Hoy no. Es plata.
+  - **P-87:** con un PDF subido, ¿se paga la lectura de los escaneados del
+    servidor? Hoy sí se lee lo que pide la causal, y el auditor forense manda
+    aparte hasta 5 PDF del servidor a Anthropic o Gemini. Es plata.
 - **Propuestas de Claude que Yesid puede cambiar:**
   - MP-06: quién escoge el modelo, y que «Pensar a fondo» valga para un solo
     análisis;
