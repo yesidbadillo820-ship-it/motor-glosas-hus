@@ -2903,6 +2903,17 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     caché de 14 días por factura. No los manda si se capturaron los PDF
     subidos («Lectura PDF avanzada» o caso complejo con PDF): entonces van
     solo los subidos.
+  - el tipo de lo subido sale del nombre del archivo (prefijo del servidor o
+    palabras: «historia clinica…», «epicrisis…», «medicament…», «factura…»).
+    Un «FACTURA … CON SOPORTES.pdf» subido cuenta como factura y evita leer
+    la del servidor.
   ¿Se sigue así, o con lo subido no se paga lectura del servidor? *Mientras
   tanto:* así. *(19-10-2026 · revisiones en contra de MP-04 · decide Yesid; es
   plata)*
+- **P-88 · ¿Una HAM o una OPF leída basta para decir «se anexa la historia
+  clínica»?** Hoy el motor solo da por anexada la historia clínica si en el
+  expediente hay una historia clínica (HEV); la epicrisis cuenta si hay
+  epicrisis o historia. Una hoja de medicamentos (HAM) o una orden (OPF) no
+  cuentan, y la red quita «LA HISTORIA CLÍNICA» de la relación. *Mientras
+  tanto:* así. *(20-10-2026 · tercera revisión en contra de MP-04 · decide
+  Yesid)*
