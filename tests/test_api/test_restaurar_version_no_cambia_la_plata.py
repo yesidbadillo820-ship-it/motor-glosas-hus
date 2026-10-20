@@ -37,13 +37,19 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from app.models.db import DictamenVersionRecord, GlosaRecord
+from app.services.plata_de_la_version import codigo_de_respuesta_del_papel
 from tests.test_api.test_revision_b_plata import (  # noqa: F401 — fixtures
     FACTURA,
     _analizar,
     client,
     db_session,
     llamadas_ia,
+)
+from tests.test_api.test_revision_f_reimportar_recepcion import (  # noqa: F401 — fixture
+    auto_respondedor,
 )
 
 
@@ -457,8 +463,9 @@ class TestLoQueDiceElPapel:
         assert motivo and "no se puede comprobar" in motivo
 
     def test_sin_codigo_guardado_vale_el_del_excel_del_dgh(self):
-        """Sin código guardado, el Excel del DGH pone RE9901
-        (`exportar_dgh.codigo_respuesta_efectivo`): esa es la plata de hoy."""
+        """Sin código guardado y sin escrito vigente con cuadro, el Excel del DGH
+        pone RE9901 (`exportar_dgh.codigo_respuesta_efectivo`): esa es la plata
+        de hoy. Con escrito vigente, ver `TestImportadaSinCodigoGuardado`."""
         from app.services.plata_de_la_version import por_que_no_se_restaura
 
         hoy = self._glosa(codigo_respuesta=None)
@@ -550,22 +557,6 @@ class TestLoQueDiceElPapel:
         motivo = por_que_no_se_restaura(hoy, papel)
         assert motivo and "no se puede comprobar" in motivo
 
-    def test_la_informativa_de_cero_pesos_se_restaura(self):
-        """RE9701 informativa (`reglas_casos_fno`): el cuadro dice «$ 0.00», que
-        es la marca del motor para «no hay valor», y la base tiene $0
-        aceptados. Es la misma plata: no se frena."""
-        from app.services.plata_de_la_version import por_que_no_se_restaura
-
-        papel = (
-            "<table><tr><th>CÓDIGO GLOSA</th><th>VALOR OBJETADO</th>"
-            "<th>CÓDIGO RESPUESTA</th></tr><tr><td>SO0101</td><td>$ 0.00</td>"
-            "<td><b>RE9701</b></td></tr></table><div>GLOSA INFORMATIVA.</div>"
-        )
-        hoy = self._glosa(
-            estado="RESPONDIDA", valor_objetado=0, valor_aceptado=0, codigo_respuesta="RE9701"
-        )
-        assert por_que_no_se_restaura(hoy, papel) is None
-
     def test_la_parcial_con_otro_objetado_no_se_restaura(self):
         """Lo aceptado es el mismo ($100.000), pero el papel dice «DEL VALOR
         TOTAL OBJETADO ($804.000)» y la base tiene $500.000 objetados."""
@@ -615,3 +606,352 @@ class TestMismaPlataPorElPapelDeAnalizar:
         despues = _foto(db_session, g)
         assert despues[0] == reanalisis.dictamen_html
         assert despues[1:] == antes[1:]
+
+
+# ── Séptima revisión en contra, frente «versiones» (20-10-2026) ────────────
+@pytest.fixture
+def refinar_fijo(monkeypatch):
+    """«Refinar» con la IA reemplazada: devuelve el texto que diga la prueba."""
+    from app.services.glosa_service import GlosaService
+
+    salida = {"texto": "LA ESE HUS DEJA CONSTANCIA DEL RECIBO. TEXTO REFINADO."}
+
+    async def _refinar(self, dictamen_actual_html, mensaje_usuario, eps="", codigo=""):
+        return salida["texto"]
+
+    monkeypatch.setattr(GlosaService, "refinar_dictamen", _refinar)
+    return salida
+
+
+def _refinar(client, gid: int, mensaje: str = "más corto"):  # noqa: F811
+    r = client.post(f"/glosas/{gid}/refinar", json={"mensaje": mensaje, "guardar": True})
+    assert r.status_code == 200, r.text
+
+
+# Los tres textos con que el motor contesta la glosa informativa de $0
+# (`reglas_casos_fno.glosa_es_informativa_cero`).
+INFORMATIVAS = [
+    "AU0601 - AUTORIZACION - CUPS 890201 - CONSULTA - VALOR GLOSADO $0 - SIN AUTORIZACION",
+    "SO0101 - SOPORTES - CUPS 890201 - VALOR GLOSADO: 0 - VALOR ACEPTADO 500.000",
+    "FA2702 - FACTURACION - CUPS 890201 - VALOR OBJETADO $ 0 - YA COBRADO",
+]
+
+
+def _la_informativa(client, db_session, texto: str) -> GlosaRecord:  # noqa: F811
+    """/analizar con la glosa informativa: el papel que escribe el motor de verdad."""
+    r = _analizar(client, tabla_excel=texto)
+    assert r.status_code == 200, r.text
+    g = _la_glosa(db_session)
+    db_session.refresh(g)
+    assert (g.estado, g.valor_objetado, g.valor_aceptado, g.codigo_respuesta) == (
+        "RESPONDIDA",
+        0,
+        0,
+        "RE9701",
+    )
+    return g
+
+
+class TestLaInformativaDeCeroPesos:
+    """La glosa informativa de $0 (RE9701, texto fijo). Hallazgo de la séptima
+    revisión en contra: el cuadro del motor dice «VALOR EN EL EXPEDIENTE» (no
+    «$ 0.00» desde el 24-08) y el párrafo no trae «ESE HUS ACEPTA LA GLOSA X POR
+    $X», así que no había cifra que leer y «Restaurar» salía 409 siempre. La
+    prueba de antes usaba un papel armado a mano con «$ 0.00» que el motor ya no
+    escribe (mandamiento 12): estas usan el papel que escribe /analizar."""
+
+    @pytest.mark.parametrize("texto", INFORMATIVAS)
+    def test_la_informativa_de_cero_pesos_se_restaura(
+        self,
+        client,  # noqa: F811
+        db_session,  # noqa: F811
+        refinar_fijo,
+        texto,
+    ):
+        g = _la_informativa(client, db_session, texto)
+        crear = _version(db_session, g.id, "CREAR")
+        plano = _plano(crear.dictamen_html)
+        # El papel real: la celda sin cifra y las frases fijas del motor.
+        assert "VALOR EN EL EXPEDIENTE RE9701" in plano
+        assert "$ 0.00" not in plano
+        assert "EL VALOR GLOSADO ES $0" in plano
+        _refinar(client, g.id)
+        antes = _foto(db_session, g)
+        assert antes[0] != crear.dictamen_html
+
+        r = _restaurar(client, g.id, crear.id)
+        assert r.status_code == 200, r.text
+        despues = _foto(db_session, g)
+        assert despues[0] == crear.dictamen_html, "el papel no se restauró"
+        assert despues[1:] == antes[1:], "restaurar cambió la plata"
+
+    def test_una_refinar_vieja_de_la_informativa_se_restaura(
+        self,
+        client,  # noqa: F811
+        db_session,  # noqa: F811
+        refinar_fijo,
+    ):
+        """«Refinar» cambia el párrafo («EL VALOR GLOSADO ES $0» ya no está),
+        pero el cuadro sigue diciendo «GLOSA INFORMATIVA - VALOR GLOSADO $0»."""
+        g = _la_informativa(client, db_session, INFORMATIVAS[0])
+        _refinar(client, g.id)
+        primera = _version(db_session, g.id, "REFINAR")
+        assert "EL VALOR GLOSADO ES $0" not in _plano(primera.dictamen_html)
+        assert "GLOSA INFORMATIVA - VALOR GLOSADO $0" in _plano(primera.dictamen_html)
+        refinar_fijo["texto"] = "SEGUNDA VERSIÓN DEL TEXTO."
+        _refinar(client, g.id, "otra cosa")
+        antes = _foto(db_session, g)
+
+        r = _restaurar(client, g.id, primera.id)
+        assert r.status_code == 200, r.text
+        despues = _foto(db_session, g)
+        assert despues[0] == primera.dictamen_html
+        assert despues[1:] == antes[1:]
+
+    def test_la_informativa_sobre_una_defensa_no_se_restaura(self, client, db_session):  # noqa: F811
+        """Otra plata, por el camino de verdad: el gestor corrige el texto a
+        $804.000 y vuelve a analizar (el anti-duplicado reutiliza la fila, que
+        queda RE9901 con $804.000 objetados). La CREAR informativa no vuelve."""
+        g = _la_informativa(client, db_session, INFORMATIVAS[0])
+        r = _analizar(client)
+        assert r.status_code == 200, r.text
+        db_session.refresh(g)
+        antes = _foto(db_session, g)
+        assert antes[1:4] == ("RESPONDIDA", 0, "RE9901")
+        assert g.valor_objetado == 804_000
+        informativa = _version_mas_vieja(db_session, g.id, "CREAR")
+        assert "RE9701" in _plano(informativa.dictamen_html)
+        versiones_antes = _cuantas_versiones(db_session, g.id)
+
+        r = _restaurar(client, g.id, informativa.id)
+        assert r.status_code == 409, r.text
+        assert "RE9701" in r.json()["detail"] and "RE9901" in r.json()["detail"]
+        assert _foto(db_session, g) == antes
+        assert _cuantas_versiones(db_session, g.id) == versiones_antes
+
+    def test_la_informativa_con_otro_objetado_no_se_restaura(
+        self,
+        client,  # noqa: F811
+        db_session,  # noqa: F811
+        refinar_fijo,
+    ):
+        """El papel dice «VALOR GLOSADO $0» y la base, con el mismo RE9701 y $0
+        aceptados, tiene $804.000 objetados: no es la misma plata."""
+        g = _la_informativa(client, db_session, INFORMATIVAS[0])
+        crear = _version(db_session, g.id, "CREAR")
+        _refinar(client, g.id)
+        g.valor_objetado = 804_000
+        db_session.commit()
+        antes = _foto(db_session, g)
+
+        r = _restaurar(client, g.id, crear.id)
+        assert r.status_code == 409, r.text
+        detalle = r.json()["detail"]
+        assert "$804.000" in detalle and "informativa" in detalle
+        assert _foto(db_session, g) == antes
+
+    def test_la_informativa_con_cifra_distinta_o_ilegible_no_se_lee(self, client, db_session):  # noqa: F811
+        """Lado seguro, sobre el papel real: si la celda VALOR OBJETADO trae una
+        cifra que no es $0, o una que no se puede leer, no se adivina. Y un
+        RE9701 sin las frases fijas de la informativa no se lee como $0 por la
+        celda sola: «VALOR EN EL EXPEDIENTE» quiere decir «sin cifra»."""
+        from app.services.plata_de_la_version import (
+            lo_aceptado_de_la_total,
+            por_que_no_se_restaura,
+        )
+
+        g = _la_informativa(client, db_session, INFORMATIVAS[0])
+        papel = _version(db_session, g.id, "CREAR").dictamen_html
+        assert lo_aceptado_de_la_total(papel, "RE9701") == 0
+        celda = ">VALOR EN EL EXPEDIENTE<"
+        assert celda in papel
+        for otra in (">$ 50.000<", ">$ 1.234,567.00<"):
+            raro = papel.replace(celda, otra)
+            assert lo_aceptado_de_la_total(raro, "RE9701") is None, otra
+            motivo = por_que_no_se_restaura(g, raro)
+            assert motivo and "no se puede comprobar" in motivo, otra
+        sin_frases = papel.replace("VALOR GLOSADO $0", "SIN VALOR").replace(
+            "EL VALOR GLOSADO ES $0", "SIN VALOR"
+        )
+        assert lo_aceptado_de_la_total(sin_frases, "RE9701") is None
+        motivo = por_que_no_se_restaura(g, sin_frases)
+        assert motivo and "no se puede comprobar" in motivo
+        # La aceptación total (RE9702) sigue como antes: la celda sin cifra no
+        # es $0.
+        re9702 = papel.replace("<b>RE9701</b>", "<b>RE9702</b>")
+        assert lo_aceptado_de_la_total(re9702, "RE9702") is None
+
+
+# ── La glosa importada que contestó la IA de la importación ────────────────
+TA_FACTURA = "HUS0000549079"
+TA_OBS = "TA0801 LA TARIFA NO CORRESPONDE AL CONTRATO (890201-CONSULTA) $50.000"
+
+
+def _recepcion_ta() -> bytes:
+    """Un archivo de recepción con una sola glosa TA0801 de $50.000."""
+    import io
+
+    from openpyxl import Workbook
+
+    from tests.test_services.test_reimportar_repara_el_texto_de_la_glosa import (
+        COLS_CONCEPTOS,
+        COLS_RECEPCION,
+    )
+
+    wb = Workbook()
+    h1 = wb.active
+    h1.title = "INICIAL"
+    h1.append(COLS_RECEPCION)
+    h1.append(
+        [
+            "YESID PEREZ",
+            "16/09/2026",
+            "28/08/2026",
+            "08/09/2026",
+            "08/09/2026",
+            "C240031 - COOSALUD ENTIDAD PROMOTORA DE SALUD",
+            TA_FACTURA,
+            "191683",
+            50_000,
+            "06/10/2026",
+            "Administrativo",
+        ]
+    )
+    h2 = wb.create_sheet("i")
+    h2.append(COLS_CONCEPTOS)
+    h2.append(
+        [
+            TA_FACTURA,
+            "191683",
+            "TA0801",
+            "1478202",
+            "La tarifa cobrada no corresponde a la pactada",
+            "890201",
+            "CONSULTA DE PRIMERA VEZ POR MEDICINA GENERAL",
+            50_000,
+            "731101 - CONSULTA EXTERNA",
+            TA_OBS,
+        ]
+    )
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _la_importada(db_session, auto_respondedor) -> GlosaRecord:  # noqa: F811
+    """Importa la recepción y la contesta la IA de la importación
+    (`auto_responder_service.procesar_glosa_id`), como en el PC."""
+    from app.services.recepcion_service import RecepcionService
+
+    RecepcionService(db_session).procesar_excel(_recepcion_ta())
+    db_session.expire_all()
+    g = db_session.query(GlosaRecord).filter(GlosaRecord.factura == TA_FACTURA).one()
+    (res,) = auto_respondedor([g.id])
+    assert res["estado"] == "RESPONDIDA", res
+    db_session.expire_all()
+    g = db_session.query(GlosaRecord).filter(GlosaRecord.factura == TA_FACTURA).one()
+    return g
+
+
+class TestImportadaSinCodigoGuardado:
+    """Séptima revisión en contra (media). La IA de la importación
+    (`_ejecutar_ia_y_persistir`) guarda el papel y no el código de respuesta:
+    el papel dice RE9602 y el Excel del DGH pone el RE9901 de relleno
+    (`codigo_respuesta_efectivo`; DGH-18 y la pregunta P-07 siguen abiertas, y
+    eso no se toca acá). El freno comparaba la versión con ese relleno, así que
+    restaurar una REFINAR con el mismo RE9602 del papel salía 409 siempre.
+    Ahora, sin código guardado, se compara con el código del escrito vigente."""
+
+    def test_la_refinar_de_una_importada_se_restaura(
+        self,
+        client,  # noqa: F811
+        db_session,  # noqa: F811
+        auto_respondedor,  # noqa: F811
+        refinar_fijo,
+    ):
+        from app.services.exportar_dgh import codigo_respuesta_efectivo
+
+        g = _la_importada(db_session, auto_respondedor)
+        assert g.codigo_respuesta is None
+        assert codigo_de_respuesta_del_papel(g.dictamen) == "RE9602"
+        assert codigo_respuesta_efectivo(g) == "RE9901"
+        _refinar(client, g.id)
+        primera = _version(db_session, g.id, "REFINAR")
+        assert codigo_de_respuesta_del_papel(primera.dictamen_html) == "RE9602"
+        refinar_fijo["texto"] = "SEGUNDA VERSIÓN DEL TEXTO."
+        _refinar(client, g.id, "otra cosa")
+        antes = _foto(db_session, g)
+
+        r = _restaurar(client, g.id, primera.id)
+        assert r.status_code == 200, r.text
+        despues = _foto(db_session, g)
+        assert despues[0] == primera.dictamen_html
+        assert despues[1:] == antes[1:], "restaurar cambió la plata"
+        # El código no se guarda al restaurar: lo que va al DGH sigue igual.
+        assert g.codigo_respuesta is None
+        assert codigo_respuesta_efectivo(g) == "RE9901"
+
+    def test_con_el_codigo_guardado_manda_el_guardado(
+        self,
+        client,  # noqa: F811
+        db_session,  # noqa: F811
+        auto_respondedor,  # noqa: F811
+        refinar_fijo,
+    ):
+        """Después el gestor la re-analiza con «Aceptar 100 %» (RE9702 guardado,
+        $50.000): la REFINAR de la defensa RE9602 ya no vuelve."""
+        g = _la_importada(db_session, auto_respondedor)
+        _refinar(client, g.id)
+        defensa = _version(db_session, g.id, "REFINAR")
+        r = client.post(
+            f"/glosas/{g.id}/reanalizar",
+            json={"tono": "conciliador", "modo_respuesta": "aceptar_total"},
+        )
+        assert r.status_code == 200, r.text
+        antes = _foto(db_session, g)
+        assert antes[1:4] == ("ACEPTADA", 50_000, "RE9702")
+
+        r = _restaurar(client, g.id, defensa.id)
+        assert r.status_code == 409, r.text
+        detalle = r.json()["detail"]
+        assert "RE9602" in detalle and "RE9702" in detalle
+        assert _foto(db_session, g) == antes
+
+    def test_sin_codigo_guardado_otra_plata_no_se_restaura(
+        self,
+        client,  # noqa: F811
+        db_session,  # noqa: F811
+        auto_respondedor,  # noqa: F811
+    ):
+        """Sin código guardado, una versión con otro código que el del escrito
+        vigente no vuelve, aunque sea el RE9901 del relleno: restaurarla
+        cambiaría el código que dice el escrito. Y una aceptación con plata
+        sobre la base en $0 tampoco."""
+        from app.services.plata_de_la_version import por_que_no_se_restaura
+
+        g = _la_importada(db_session, auto_respondedor)
+        papel = g.dictamen
+        assert codigo_de_respuesta_del_papel(papel) == "RE9602"
+        for otro in ("RE9901", "RE9502"):
+            motivo = por_que_no_se_restaura(g, papel.replace("<b>RE9602</b>", f"<b>{otro}</b>"))
+            assert motivo and otro in motivo and "RE9602" in motivo, otro
+            assert "no tiene código de respuesta guardado" in motivo
+        acepta = papel.replace("<b>RE9602</b>", "<b>RE9702</b>")
+        motivo = por_que_no_se_restaura(g, acepta)
+        assert motivo and "RE9702" in motivo
+
+    def test_sin_codigo_y_sin_cuadro_vigente_vale_el_del_excel(
+        self,
+        db_session,  # noqa: F811
+        auto_respondedor,  # noqa: F811
+    ):
+        """Si el escrito vigente no trae cuadro con código (el letrero de la
+        importación, por ejemplo), se compara con el código del Excel del DGH,
+        como antes."""
+        from app.services.plata_de_la_version import por_que_no_se_restaura
+
+        g = _la_importada(db_session, auto_respondedor)
+        papel = g.dictamen
+        g.dictamen = "<p>Pendiente de análisis</p>"
+        assert por_que_no_se_restaura(g, papel)
+        assert por_que_no_se_restaura(g, papel.replace("<b>RE9602</b>", "<b>RE9901</b>")) is None

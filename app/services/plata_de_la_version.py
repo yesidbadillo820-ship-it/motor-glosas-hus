@@ -15,6 +15,8 @@ el papel mismo dice con la plata de hoy:
 
 - el código de respuesta del cuadro del papel («CÓDIGO RESPUESTA») contra el
   código que hoy va al Excel del DGH (`exportar_dgh.codigo_respuesta_efectivo`);
+  si la glosa no tiene código guardado, contra el del cuadro del escrito
+  vigente, no contra el RE9901 de relleno (séptima revisión en contra);
 - en una parcial (RE9801), además, la cifra aceptada que el motor escribe con
   sus propias frases contra lo aceptado guardado, y lo objetado del papel
   contra lo objetado guardado;
@@ -22,6 +24,8 @@ el papel mismo dice con la plata de hoy:
   papel contra lo aceptado guardado (séptima revisión en contra, 20-10-2026:
   con el mismo RE9702, un papel que acepta $804.000 se restauraba sobre una
   base de $80.400 aceptados, y el Excel del DGH salía diciendo las dos cosas).
+- en la glosa informativa de $0 (RE9701), lo glosado y lo aceptado en $0
+  contra lo objetado y lo aceptado guardados.
 Si el papel no dice la cifra, o dice dos distintas, no se puede comprobar y
 no se restaura.
 
@@ -86,8 +90,19 @@ _LO_ACEPTADO_EN_LA_TOTAL = (
     re.compile(r"ESE HUS ACEPTA LA GLOSA (?:INDICADA EN EL EXPEDIENTE|\S+) POR " + _CIFRA),
     re.compile(r"ACEPTA GLOSA TOTAL POR VALOR DE " + _CIFRA),
 )
+# La glosa informativa de $0 (`reglas_casos_fno.dictamen_forzado_por_contradiccion`):
+# el motor no escribe «ACEPTA … POR $X». Escribe en el cuadro «RE9701 GLOSA
+# INFORMATIVA - VALOR GLOSADO $0» (eso no lo toca «Refinar») y en el párrafo
+# «EL VALOR GLOSADO ES $0» (`parrafo_informativa`); la celda VALOR OBJETADO
+# dice «VALOR EN EL EXPEDIENTE», la marca de «sin cifra» desde el 24-08
+# (`GlosaService._generar_dictamen_html`). Séptima revisión en contra
+# (20-10-2026): sin esto no había cifra que leer y la informativa no se dejaba
+# restaurar nunca. La celda sola no basta: «sin cifra» no quiere decir $0.
+_CERO_DE_LA_INFORMATIVA = re.compile(r"VALOR GLOSADO (?:ES )?\$\s?0(?:[.,]00)?(?!\d|[.,]\d)")
+_SIN_CIFRA_EN_LA_CELDA = re.compile(r"VALOR EN EL EXPEDIENTE")
 
 _PARCIAL = "RE9801"
+_INFORMATIVA = "RE9701"
 _ACEPTA_TODO = {"RE9701", "RE9702"}
 _NO_ACEPTA = {"RE9501", "RE9502", "RE9601", "RE9602", "RE9901"}
 
@@ -138,9 +153,12 @@ def codigo_de_respuesta_del_papel(html: Optional[str]) -> Optional[str]:
     return cuadro[1].group(0) if cuadro else None
 
 
-def _la_celda_valor_objetado(texto: str) -> Optional[float]:
+def _la_celda_valor_objetado(texto: str, sin_cifra_es_cero: bool = False) -> Optional[float]:
     """La celda VALOR OBJETADO del cuadro (entre el encabezado y el código de
-    respuesta), o None si no hay una sola cifra que se pueda leer."""
+    respuesta), o None si no hay una sola cifra que se pueda leer.
+
+    Con `sin_cifra_es_cero` (solo la informativa de $0), «VALOR EN EL
+    EXPEDIENTE» se lee como $0."""
     cuadro = _el_cuadro(texto)
     if not cuadro:
         return None
@@ -148,20 +166,35 @@ def _la_celda_valor_objetado(texto: str) -> Optional[float]:
     cifras = [round(parse_valor_cop(c), 2) for c in re.findall(_CIFRA, celdas)]
     if not cifras and _CERO_DEL_MOTOR.search(celdas):
         cifras = [0.0]
+    if not cifras and sin_cifra_es_cero and _SIN_CIFRA_EN_LA_CELDA.search(celdas):
+        cifras = [0.0]
     return cifras[0] if len(cifras) == 1 else None
 
 
-def lo_aceptado_de_la_total(html: Optional[str]) -> Optional[float]:
+def _es_la_informativa_de_cero(codigo: Optional[str], texto: str) -> bool:
+    return codigo == _INFORMATIVA and bool(_CERO_DE_LA_INFORMATIVA.search(texto))
+
+
+def lo_aceptado_de_la_total(html: Optional[str], codigo: Optional[str] = None) -> Optional[float]:
     """Lo aceptado de una aceptación total, como lo dice el papel, o None.
 
     Primero las frases del motor; si no traen cifra, la celda VALOR OBJETADO
     del cuadro. None si las frases dicen cifras distintas o si no hay cifra que
     se pueda leer: entonces no se adivina.
+
+    En la informativa (`codigo` RE9701 y la frase fija «VALOR GLOSADO $0»), lo
+    aceptado es $0, y la celda VALOR OBJETADO tiene que decir lo mismo: sin
+    cifra o $0. Con otra cifra, o con una que no se puede leer, da None.
     """
     texto = _texto(html)
     escritas: set[float] = set()
     for patron in _LO_ACEPTADO_EN_LA_TOTAL:
         escritas |= _cifras(patron, texto)
+    if _es_la_informativa_de_cero(codigo, texto):
+        celda = _la_celda_valor_objetado(texto, sin_cifra_es_cero=True)
+        if celda is None:
+            return None
+        return _una_sola(escritas | {0.0, celda})
     if escritas:
         return _una_sola(escritas)
     return _la_celda_valor_objetado(texto)
@@ -217,6 +250,8 @@ def _lo_que_dice_la_version(
     if codigo in _ACEPTA_TODO:
         if aceptado is None:
             return f"dice {codigo}: acepta toda la glosa, {_SIN_CIFRA}"
+        if codigo == _INFORMATIVA and objetado is not None:
+            return f"dice {codigo}: glosa informativa, $0 glosados y $0 aceptados"
         return f"dice {codigo}: acepta toda la glosa, {_pesos(aceptado)}"
     if codigo == _PARCIAL:
         if aceptado is None:
@@ -234,8 +269,16 @@ def _lo_que_dice_la_version(
     return f"dice {codigo}"
 
 
-def _la_plata_de_hoy(glosa, codigo_hoy: str) -> str:
-    plata = f"{codigo_hoy}, con {_pesos(float(glosa.valor_aceptado or 0))} aceptados"
+def _la_plata_de_hoy(glosa, codigo_hoy: str, codigo_del_excel: Optional[str] = None) -> str:
+    """`codigo_del_excel`, cuando `codigo_hoy` salió del escrito vigente porque
+    la glosa no tiene código guardado."""
+    plata = codigo_hoy
+    if codigo_del_excel:
+        plata += (
+            " (el del escrito vigente: la glosa no tiene código de respuesta guardado,"
+            f" y el Excel del DGH pone {codigo_del_excel})"
+        )
+    plata += f", con {_pesos(float(glosa.valor_aceptado or 0))} aceptados"
     objetado = float(getattr(glosa, "valor_objetado", None) or 0)
     if objetado > 0:
         plata += f" de {_pesos(objetado)} objetados"
@@ -254,7 +297,20 @@ def por_que_no_se_restaura(glosa, papel_de_la_version: Optional[str]) -> Optiona
     """
     from app.services.exportar_dgh import codigo_respuesta_efectivo
 
-    codigo_hoy = codigo_respuesta_efectivo(glosa)
+    codigo_del_excel = codigo_respuesta_efectivo(glosa)
+    codigo_hoy = codigo_del_excel
+    # Séptima revisión en contra (20-10-2026): la IA de la importación
+    # (`auto_responder_service._ejecutar_ia_y_persistir`) guarda el papel y no
+    # el código. Sin código guardado, `codigo_respuesta_efectivo` pone RE9901
+    # de relleno aunque el papel diga RE9602, y una versión con el mismo RE9602
+    # salía 409 siempre. Entonces se compara con el código del escrito vigente.
+    # El código guardado no se toca: lo que va al DGH es DGH-18 y P-07.
+    del_escrito_vigente = False
+    if not (getattr(glosa, "codigo_respuesta", None) or "").strip():
+        del_papel_vigente = codigo_de_respuesta_del_papel(getattr(glosa, "dictamen", None))
+        if del_papel_vigente:
+            codigo_hoy = del_papel_vigente
+            del_escrito_vigente = True
     aceptado_hoy = float(glosa.valor_aceptado or 0)
     objetado_hoy = float(getattr(glosa, "valor_objetado", None) or 0)
     codigo_version = codigo_de_respuesta_del_papel(papel_de_la_version)
@@ -264,7 +320,12 @@ def por_que_no_se_restaura(glosa, papel_de_la_version: Optional[str]) -> Optiona
         aceptado_version = lo_aceptado_de_la_parcial(papel_de_la_version)
         objetado_version = lo_objetado_de_la_version(papel_de_la_version)
     elif codigo_version in _ACEPTA_TODO:
-        aceptado_version = lo_aceptado_de_la_total(papel_de_la_version)
+        aceptado_version = lo_aceptado_de_la_total(papel_de_la_version, codigo_version)
+        # La informativa dice también lo glosado: $0.
+        if aceptado_version is not None and _es_la_informativa_de_cero(
+            codigo_version, _texto(papel_de_la_version)
+        ):
+            objetado_version = 0.0
 
     def _igual(del_papel: Optional[float], de_hoy: float) -> bool:
         # Hasta un peso de diferencia: el papel escribe las cifras sin centavos, y
@@ -276,7 +337,9 @@ def por_que_no_se_restaura(glosa, papel_de_la_version: Optional[str]) -> Optiona
             if _igual(aceptado_version, aceptado_hoy) and _igual(objetado_version, objetado_hoy):
                 return None
         elif codigo_version in _ACEPTA_TODO:
-            if _igual(aceptado_version, aceptado_hoy):
+            if _igual(aceptado_version, aceptado_hoy) and (
+                objetado_version is None or _igual(objetado_version, objetado_hoy)
+            ):
                 return None
         else:
             return None
@@ -291,16 +354,23 @@ def por_que_no_se_restaura(glosa, papel_de_la_version: Optional[str]) -> Optiona
         se_sabe = aceptado_version is not None and objetado_version is not None
     else:
         se_sabe = aceptado_version is not None
-    por_que = (
-        "Restaurarla dejaría un escrito que dice otra plata que la base y el Excel del DGH."
-        if se_sabe
-        else "Así no se puede comprobar que diga la misma plata que la base y el Excel del DGH."
+    if not se_sabe:
+        por_que = (
+            "Así no se puede comprobar que diga la misma plata que la base y el Excel del DGH."
+        )
+    elif del_escrito_vigente and codigo_version != codigo_hoy:
+        por_que = "Restaurarla cambiaría el código de respuesta que dice el escrito vigente."
+    else:
+        por_que = (
+            "Restaurarla dejaría un escrito que dice otra plata que la base y el Excel del DGH."
+        )
+    plata_de_hoy = _la_plata_de_hoy(
+        glosa, codigo_hoy, codigo_del_excel if del_escrito_vigente else None
     )
     return (
         f"No se restauró: esa versión del escrito "
         f"{_lo_que_dice_la_version(codigo_version, aceptado_version, objetado_version)}, "
-        "y la glosa hoy "
-        f"está en {_la_plata_de_hoy(glosa, codigo_hoy)}. {por_que} Restaurar solo "
+        f"y la glosa hoy está en {plata_de_hoy}. {por_que} Restaurar solo "
         "cambia el texto, no la plata: para cambiar la plata use «Re-analizar» con "
         "el modo que corresponda. No se cambió nada."
     )
