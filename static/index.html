@@ -8069,6 +8069,31 @@ function pintarCorrecciones(lista){
   return html;
 }
 
+// 20-10-2026 (segunda vuelta de la sexta revisión en contra) — LA MISMA GLOSA,
+// GUARDADA SIN FACTURA. En una FA2702 sin HUS, la factura que el motor saca
+// del texto es la OTRA (donde la entidad dice que ya se cobró). Si el gestor
+// escribe la buena y vuelve a analizar, la fila sin factura del primer
+// análisis no se junta con esta: puede ser otra glosa con el mismo texto, y no
+// se le pisa la plata. Pero si es la misma, lo glosado sale doble. El servidor
+// la manda en `glosa_sin_factura_del_mismo_texto`; aquí se dice, y decide el
+// gestor. No sale impreso: es para el gestor, no para la entidad.
+function pintarGlosaSinFacturaDelMismoTexto(g){
+  var id = g ? parseInt(g.id, 10) : 0;
+  if(!id || id < 1) return '';
+  var datos = [g.estado ? escHtml(g.estado) : '', 'objetado ' + fmtCOP(g.valor_objetado || 0)];
+  if(Number(g.valor_aceptado || 0) > 0) datos.push('aceptado ' + fmtCOP(g.valor_aceptado));
+  if(g.codigo_respuesta) datos.push(escHtml(g.codigo_respuesta));
+  return '<div class="res-correcciones no-print es-para-revisar" role="note">'
+    + '<div class="res-correcciones-hdr"><span class="sds-estado es-revisar">Revise</span>'
+    + '<b>Ya hay una glosa guardada sin factura con este mismo texto: GL-' + id + '</b></div>'
+    + '<ul class="res-correcciones-lista"><li>GL-' + id + ': '
+    + datos.filter(function(x){ return x; }).join(' · ') + '. No se juntó con esta ni se le tocó nada.</li></ul>'
+    + '<div class="res-correcciones-pie">Si es esta misma glosa, lo glosado sale doble en el Excel del DGH: '
+    + 'pídale a un coordinador que mande la GL-' + id + ' a la papelera. Si es otra glosa, déjela como está. '
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="abrirGlosaDesdeAsistente(' + id + ')">Abrir GL-' + id + '</button>'
+    + '</div></div>';
+}
+
 function escHtml(v){
   if(v===null||v===undefined) return '';
   return String(v)
@@ -22730,6 +22755,8 @@ function renderResult(d){
 
   var html = cabecera
     + veredicto
+    // 20-10-2026: la otra glosa sin factura del mismo texto, si quedó aparte.
+    + pintarGlosaSinFacturaDelMismoTexto(d.glosa_sin_factura_del_mismo_texto)
     + avisoCitasSinRevisar
     + evidencia
     // 31-08-2026 — lo que el motor corrigió solo, ANTES del escrito. No sale

@@ -160,6 +160,20 @@ class PDFRequest(BaseModel):
 # ── Salida ────────────────────────────────────────────────────────────────────
 
 
+class GlosaGuardadaSinFactura(BaseModel):
+    """La otra glosa guardada SIN factura con el mismo código, etapa, CUPS y
+    texto que la que se acaba de analizar (20-10-2026, segunda vuelta de la
+    sexta revisión en contra). No se juntó con ella: puede ser otra glosa y no
+    se le pisa la plata. Si es la misma, lo glosado sale doble; la pantalla lo
+    dice y el gestor decide."""
+
+    id: int
+    estado: Optional[str] = None
+    valor_objetado: float = 0.0
+    valor_aceptado: float = 0.0
+    codigo_respuesta: Optional[str] = None
+
+
 class GlosaResult(BaseModel):
     tipo: str
     resumen: str
@@ -276,6 +290,10 @@ class GlosaResult(BaseModel):
     # «búsquelos y anéxelos» de eso, que es lo contrario de lo que se radica.
     # None cuando el escrito no lo contesta así.
     no_exigibles_contestados: Optional[list[str]] = None
+    # 20-10-2026 (segunda vuelta de la sexta revisión en contra) — la otra
+    # glosa guardada sin factura con el mismo texto, que este análisis no
+    # reutilizó (`analizar.glosa_sin_factura_del_mismo_texto`). None si no hay.
+    glosa_sin_factura_del_mismo_texto: Optional[GlosaGuardadaSinFactura] = None
 
 
 class GlosaHistorialItem(BaseModel):
