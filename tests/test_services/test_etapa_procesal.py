@@ -257,3 +257,53 @@ class TestElResultadoLlevaLaEtapa:
             color_tiempo="x",
         )
         assert r.etapa_procesal == "INICIAL"
+
+
+# ───────────── «EN CONCILIACIÓN» a mitad de frase no es la etapa (20-10-2026) ─────────────
+# El caso de Yesid del 20-10: una FA5802 de FAMISANAR, con «Etapa: Inicial»,
+# salía con el texto fijo de RATIFICADA y el aviso «ETAPA: CONCILIACIÓN
+# DETECTADA». El texto de la entidad termina en «SUJETO A VALIDACION Y
+# PERTINENCIA EN CONCILIACION»: es lo que la entidad hará más adelante, no la
+# etapa en que va la glosa. «EN CONCILIACIÓN» cuenta solo cuando abre la frase
+# («EN CONCILIACION ESE HUS ACEPTA…») o cuando dice que la glosa está ahí.
+GLOSA_FAMISANAR_FA5802 = (
+    "FA5802\t1512177\tSe facturan separadamente procedimientos quirúrgicos o intervencionistas "
+    "incluidos en otro\t039101H\tINYECCIÓN DE ANESTESIA EN CANAL ESPINAL\t $ 1.738.100 \t"
+    "734901 - FISIOTERAPIA Y REHABILITACION\tFA5802 AUD EXTRA - SE GLOSA LA TOTALIDAD DEL VALOR "
+    "FACTURADO POR CONCEPTO DE INYECCIÓN DE ANESTESIA EN EL CANAL ESPINAL. SEGÚN LA NOTA DE "
+    "EVOLUCIÓN DEL PARTO, EL PROCEDIMIENTO SE REALIZÓ BAJO ANESTESIA LOCAL POR INFILTRACIÓN "
+    "(10CC DE LIDOCAÍNA AL 1%), LA CUAL SE ENCUENTRA INCLUIDA EN LOS HONORARIOS DE LA ATENCIÓN "
+    "DEL PARTO Y DERECHOS DE SALA . NO EXISTE SOPORTE CLÍNICO QUE EVIDENCIE LA REALIZACIÓN DE UN "
+    "PROCEDIMIENTO ANESTÉSICO EN EL CANAL ESPINAL (EPIDURAL O RAQUÍDEA). SUJETO A VALIDACION Y "
+    "PERTINENCIA EN CONCILIACION.$1738100"
+)
+
+
+class TestEnConciliacionAMitadDeFrase:
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            GLOSA_FAMISANAR_FA5802,
+            "SO3401 FALTA LA EPICRISIS. SUJETO A VALIDACION Y PERTINENCIA EN CONCILIACION.",
+            "TA0201 MAYOR VALOR COBRADO. SE REVISARA EN CONCILIACION.",
+            "TA0201 MAYOR VALOR. A DEFINIR EN CONCILIACION CON LA IPS",
+        ],
+    )
+    def test_lo_que_la_entidad_hara_despues_no_es_la_etapa(self, frase):
+        assert R.clasificar_etapa_procesal(up(frase)) == "INICIAL"
+
+    def test_con_la_etapa_inicial_del_formulario_tampoco(self):
+        assert R.clasificar_etapa_procesal(up(GLOSA_FAMISANAR_FA5802), "INICIAL") == "INICIAL"
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $10.000",
+            "TA0201. EN CONCILIACIÓN SE ACUERDA PAGAR EL 50 %",
+            "LA GLOSA SE ENCUENTRA EN CONCILIACION",
+            "GLOSA EN ETAPA DE CONCILIACION",
+            "RESPUESTA A CONCILIACION. LA IPS APORTO SOPORTES",
+        ],
+    )
+    def test_la_que_si_va_en_conciliacion_sigue_contando(self, frase):
+        assert R.clasificar_etapa_procesal(up(frase)) == "CONCILIACION"

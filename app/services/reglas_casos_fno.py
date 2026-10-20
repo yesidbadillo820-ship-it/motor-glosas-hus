@@ -451,7 +451,13 @@ def texto_es_ratificacion(texto: str) -> bool:
 _RE_ETAPA_CONCILIACION = re.compile(
     r"\bRESPUESTA\s+A\s+(?:LA\s+)?CONCILIACI[ÓO]N\b|\bMESA\s+DE\s+CONCILIACI[ÓO]N\b|"
     r"\bACTA\s+DE\s+(?:CONCILIACI[ÓO]N|AUDITOR[ÍI]A)\b|\bAUDIENCIA\s+DE\s+CONCILIACI[ÓO]N\b|"
-    r"\bEN\s+(?:ETAPA\s+DE\s+)?CONCILIACI[ÓO]N\b",
+    # 20-10-2026 (caso de Yesid, FA5802 de FAMISANAR con «Etapa: Inicial»):
+    # «EN CONCILIACIÓN» a secas contaba en cualquier parte, y «SUJETO A
+    # VALIDACION Y PERTINENCIA EN CONCILIACION» —lo que la entidad hará
+    # después— volvía ratificada una glosa inicial. Cuenta en etapa, al abrir
+    # la frase («EN CONCILIACION ESE HUS ACEPTA…») o si la glosa está ahí.
+    r"\bEN\s+ETAPA\s+DE\s+CONCILIACI[ÓO]N\b|(?:^|[.;:\n\t|]\s*)EN\s+CONCILIACI[ÓO]N\b|"
+    r"\b(?:SE\s+ENCUENTRA|EST[ÁA]|QUEDA)\s+EN\s+CONCILIACI[ÓO]N\b",
     re.IGNORECASE,
 )
 # 19-10-2026 (revisión en contra): «RATIFIC», no «RATIFICA»: «LA EPS RATIFICÓ

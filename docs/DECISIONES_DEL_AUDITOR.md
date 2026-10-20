@@ -3185,3 +3185,11 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   muestre esa multiplicación, o solo que el valor sale de la Resolución 124?
   *Mientras tanto:* se deja lo que escriba la IA. *(20-10-2026 · décima
   revisión en contra · decide Yesid)*
+- **P-105 · Si usted escoge «Inicial» y el texto dice que es ratificación,
+  ¿cuál manda?** Por ejemplo, el texto dice «RATIFICA», «MANTIENE LA GLOSA» o
+  «RESPUESTA A CONCILIACIÓN». Hoy manda el texto (Caso Q, 02-09). La pantalla
+  manda «Inicial» por defecto, así que el servidor no distingue si usted la
+  escogió o si quedó así. El 20-10 una FA5802 de FAMISANAR salió ratificada por
+  «… PERTINENCIA EN CONCILIACIÓN». Eso ya se arregló: esa frase ya no cuenta como
+  etapa. *Mientras tanto:* manda el texto. *(20-10-2026 · caso de Yesid ·
+  decide Yesid)*
