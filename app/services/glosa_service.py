@@ -7753,6 +7753,49 @@ def _particion_por_dosis(
     }
 
 
+# 20-10-2026 (novena revisión en contra). La partición acepta una parte con
+# RE9801, pero la base quedaba RESPONDIDA con $0 aceptados: el Excel del DGH
+# saldría con RE9801 y $0. Si la partición guarda sola esa plata no lo ha
+# decidido Yesid (la bitácora del 01-09 dice que la parcial «pasa por humano»),
+# así que la plata no se mueve y el escrito queda NO LISTO hasta que el gestor
+# confirme la cifra. La marca y el motivo viven en `marcas_de_bloqueo`.
+from app.services.marcas_de_bloqueo import (  # noqa: E402
+    MARCA_DOSIS_SIN_CONFIRMAR,
+    MOTIVO_DOSIS_SIN_CONFIRMAR,
+)
+
+
+def motivo_dosis_sin_confirmar(part: dict) -> str:
+    """El motivo del NO LISTO, con la cifra que acepta la partición."""
+    p = _pesos_de_la_parcial
+    return (
+        f"La partición por dosis acepta {p(part['valor_aceptar'])} "
+        f"({part['no_soportadas']} de {part['facturadas']} dosis sin registro, a "
+        f"{p(part['valor_unitario'])} cada una) y la base no lo guarda solo: confirme "
+        "esa cifra en «Valor aceptado» (o con «◐ Aceptar parcial») y vuelva a analizar"
+    )
+
+
+def recuadro_dosis_sin_confirmar(part: dict) -> str:
+    """El aviso para el gestor. No viaja en el papel que se radica: su título es
+    una marca de `marcas_de_bloqueo` y `quitar_cuadros_de_trabajo` lo quita."""
+    p = _pesos_de_la_parcial
+    return (
+        '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        f'<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ {MARCA_DOSIS_SIN_CONFIRMAR}</h4>'
+        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+        f"Los soportes prueban {part['soportadas']} de las {part['facturadas']} dosis "
+        f"facturadas. La partición defiende {p(part['valor_defender'])} y acepta "
+        f"{p(part['valor_aceptar'])} por las {part['no_soportadas']} dosis sin registro "
+        f"({p(part['valor_unitario'])} cada una), con el código RE9801. La base no guarda "
+        "esa plata sola: hasta que usted la confirme, la glosa queda con $0 aceptados. "
+        f"Si está de acuerdo, escriba {p(part['valor_aceptar'])} en «Valor aceptado» (o "
+        "use «◐ Aceptar parcial») y vuelva a analizar."
+        "</p></div>"
+    )
+
+
 # ── Documentos que el escrito nombra y nadie aportó (01-09-2026) ──
 # En la prueba 4 el dictamen enumeró «la historia clínica integral, el kardex y
 # la factura» cuando lo aportado era el kardex y la factura. La historia
@@ -18691,6 +18734,15 @@ class GlosaService:
                 ):
                     arg_ia = _part["parrafo"] + " " + arg_ia.lstrip()
                     cod_res, desc_res = "RE9801", "GLOSA ACEPTADA Y SUBSANADA PARCIALMENTE"
+                    # 20-10-2026 (novena revisión en contra): lo aceptado no se
+                    # guarda solo. Va como recomendación (el botón «Aplicar
+                    # recomendación» lo escribe en «Valor aceptado») y el
+                    # escrito queda NO LISTO hasta que el gestor lo confirme
+                    # (`recuadro_dosis_sin_confirmar`, abajo).
+                    _dosis_sin_confirmar = _part
+                    accion_ia = "ACEPTAR_PARCIAL"
+                    valor_aceptar_ia = float(_part["valor_aceptar"])
+                    valor_defender_ia = float(_part["valor_defender"])
                     _correcciones_previas.append(
                         f"Los soportes prueban {_part['soportadas']} dosis y se "
                         f"facturaron {_part['facturadas']}. La respuesta no podía ser "
@@ -21858,6 +21910,18 @@ class GlosaService:
         except Exception as _e_tr:
             logger.debug(f"[TARIFA-REFERENCIA] aviso no agregado: {_e_tr}")
 
+        # ── La partición por dosis aceptó una parte: la confirma el gestor ──
+        # 20-10-2026 (novena revisión en contra). Ver `MARCA_DOSIS_SIN_CONFIRMAR`.
+        # Solo pasa sin «Valor aceptado»: con la cifra escrita no hay partición
+        # (manda lo del auditor) y el papel y la base ya cuadran.
+        _dosis_sin_conf = locals().get("_dosis_sin_confirmar")
+        if _dosis_sin_conf:
+            dictamen = dictamen + recuadro_dosis_sin_confirmar(_dosis_sin_conf)
+            logger.warning(
+                f"[PARTICION-DOSIS] acepta {_dosis_sin_conf['valor_aceptar']:.0f} sin "
+                "confirmar: NO LISTO hasta que el gestor escriba lo aceptado"
+            )
+
         # ── Esto no es una glosa: es una DEVOLUCIÓN (05-08-2026) ─────────
         # «DE1601 FACTURA DEVUELTA POR NO CORRESPONDER A USUARIO» se
         # respondió con el formato de glosa de facturación, porque el único
@@ -21938,6 +22002,14 @@ class GlosaService:
         _motivos_bloqueo, _faltan_datos = separar_datos_y_defectos(
             _bloqueos_para_radicar(dictamen, locals().get("verif_citas"))
         )
+        # En la respuesta, el motivo de la partición lleva la cifra.
+        if _dosis_sin_conf:
+            _motivos_bloqueo = [
+                motivo_dosis_sin_confirmar(_dosis_sin_conf)
+                if m == MOTIVO_DOSIS_SIN_CONFIRMAR
+                else m
+                for m in _motivos_bloqueo
+            ]
 
         # 09-09-2026 — QUE LOS DOS INDICADORES NO SE CONTRADIGAN. Salía
         # «riesgo BAJO — alta probabilidad de levantamiento» junto al sello
