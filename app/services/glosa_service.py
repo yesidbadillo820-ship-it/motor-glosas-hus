@@ -21,6 +21,7 @@ from app.services.analizador_motivo_eps import porcentaje_pactado as _porcentaje
 from app.services.auditor_forense import sin_mapa_con_texto
 from app.services.citation_verifier import CITA_DE_CLAUSULA
 from app.services import grabadora_glosas as _grab
+from app.services import uvb as _uvb
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_forma_de_cups
@@ -2296,6 +2297,15 @@ _RE_PARENTESIS_NEUTRALIZADO = re.compile(
 # neutra porque la cifra no estaba en el input del usuario. Solución:
 # whitelisteamos las constantes monetarias que el prompt enseña a la IA — son
 # valores objetivos del marco normativo, NO estimaciones.
+#
+# 20-10-2026 (décima revisión en contra): la UVB y el SMDLV que el motor le
+# enseña a la IA salen de `app/services/uvb.py` (SYSTEM_BASE, el agente
+# tarifario de multi_agente.py y los párrafos de tarifa), y esta lista los
+# escribía a mano: el SMDLV 2026 de uvb.py ($58.375) no estaba. En el Holter
+# 895001 de COOSALUD el papel y la OBSERVACION del DGH decían «8,56 SMDLV × EL
+# VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE = $500.000». Ahora la lista toma
+# de uvb.py cada UVB y cada SMDLV por vigencia (uvb.py no define el salario
+# mensual, así que ese no se deriva), sin quitar ninguno de los de abajo.
 _DIGITOS_CONSTANTES_LEGITIMOS: frozenset[str] = frozenset(
     {
         # UVB (Unidad de Valor Básico SOAT) Manual Tarifario SOAT
@@ -2304,15 +2314,25 @@ _DIGITOS_CONSTANTES_LEGITIMOS: frozenset[str] = frozenset(
         "11078",  # UVB 2024
         "10500",  # UVB 2023
         # Salario mínimo mensual legal vigente (referencia tarifaria SMLV)
-        "1423500",  # SMLV 2026
+        # OJO (20-10-2026): las etiquetas «2026» de este SMLV y del SMDLV 47.450
+        # no cuadran con uvb.py, que da el SMDLV 2026 en $58.375 (sacado de los
+        # ejemplos de la Res. 124/2026 de la ESE HUS). 1.423.500 / 30 = 47.450,
+        # mientras que 58.375 × 30 da otra cifra (1.751.250). No se cambian:
+        # cuál es el SMLMV 2026 lo confirma Yesid con el área, no se inventa.
+        # Esta lista no pone cifras en el papel: solo hace que la red no cambie
+        # una de estas si la IA la escribe. Ningún prompt del motor enseña el
+        # 47.450 ni el 1.423.500 (solo están aquí).
+        "1423500",  # SMLV 2026 (etiqueta sin confirmar, ver la nota de arriba)
         "1300000",  # SMLV 2025
         "1160000",  # SMLV 2024
         # SMDLV (salario mínimo diario)
-        "47450",  # 2026
+        "47450",  # 2026 (etiqueta sin confirmar: uvb.py dice 58.375, ver arriba)
         "43333",  # 2025
         # Auxilio de transporte 2026
         "200000",
     }
+    | {str(v) for v in _uvb.UVB_POR_VIGENCIA.values()}
+    | {str(v) for v in _uvb.SMDLV_POR_VIGENCIA.values()}
 )
 
 
