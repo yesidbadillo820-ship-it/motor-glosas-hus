@@ -6532,14 +6532,26 @@ def cambiar_lo_que_no_es_el_papel(glosa, *, estado: str, codigo: Optional[str]) 
 
 
 def _objetado_de_la_glosa(glosa, texto: str) -> float:
-    """Lo objetado: el guardado en la fila o, sin él, el que dice el texto."""
+    """Lo objetado de un re-análisis: el guardado en la fila o, sin él, el que
+    lee el motor del texto (`analizar.objetado_del_texto`, el mismo lector del
+    freno de /analizar).
+
+    Es LA cifra de «Re-analizar»: con ella se frena lo pedido, con ella decide
+    la plata `_plata_del_escrito` (``objetado_guardado``) y, si la fila estaba
+    en $0, es la que queda guardada. Cuarta revisión del 19-10-2026: el freno
+    leía con `_extraer_valores_glosa`, que no entiende el renglón pegado de
+    Excel (GL-4961: negaba «Aceptar» que /analizar sí hacía), y la plata usaba
+    la del motor: el clon de una glosa quedaba ACEPTADA con $804.000 aceptados
+    y $0 objetados. Si el guardado y el texto no dicen lo mismo, manda el
+    guardado: no se cambia plata en silencio. Lo propuso Claude.
+    """
     objetado = float(glosa.valor_objetado or 0)
     if objetado > 0:
         return objetado
-    try:
-        from app.utils.parsers_glosa import _extraer_valores_glosa
+    from app.api.routers.analizar import objetado_del_texto
 
-        return float(_extraer_valores_glosa(texto or "").get("objetado", 0) or 0)
+    try:
+        return float(objetado_del_texto(texto) or 0)
     except Exception:
         return 0.0
 
@@ -6595,11 +6607,11 @@ def _frenar_plata_del_reanalisis(
         if len(causales) > 1:
             raise HTTPException(422, no_se_acepta_en_bloque(causales))
         if objetado <= 0:
-            raise HTTPException(
-                422,
-                "No se pudo leer el valor objetado de esta glosa: sin él no se sabe si se "
-                "acepta todo o una parte. Corríjalo en la glosa antes de aceptar.",
-            )
+            # El texto de /analizar: «Corríjalo en la glosa» no tenía pantalla
+            # (ninguna ruta edita el objetado de una glosa guardada).
+            from app.api.routers.analizar import SIN_OBJETADO_LEGIBLE
+
+            raise HTTPException(422, SIN_OBJETADO_LEGIBLE)
         if modo == "aceptar_parcial":
             if parcial <= 0:
                 from app.api.routers.analizar import FALTA_CUANTO_SE_ACEPTA
@@ -6869,6 +6881,13 @@ async def reanalizar_glosa(
     glosa.dictamen = plata["dictamen_final"]
     estado_anterior = glosa.estado
     if not solo_diagnostico:
+        # Cuarta revisión del 19-10: lo objetado con que se decidió la plata
+        # queda en la fila si estaba en $0, como en el anti-duplicado de
+        # /analizar. El clon de una glosa (objetado $0 y el texto copiado)
+        # quedaba ACEPTADA con $804.000 aceptados y $0 objetados, y así salía
+        # en el Excel del DGH. Un objetado guardado no se pisa: manda.
+        if float(glosa.valor_objetado or 0) <= 0 and plata["val_obj_leido"] > 0:
+            glosa.valor_objetado = plata["val_obj_leido"]
         glosa.valor_aceptado = plata["val_ac"]
         _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
         cambiar_lo_que_no_es_el_papel(

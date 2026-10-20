@@ -1535,9 +1535,16 @@ def _plata_del_escrito(
     if _val_glosa > 0:
         val_obj = _val_glosa
 
-    # Re-analizar: si la IA no trajo el objetado y el texto no lo dice, el
-    # guardado en la fila manda.
-    if val_obj <= 0 and objetado_guardado and float(objetado_guardado) > 0:
+    # Re-analizar: lo objetado guardado en la fila manda, con él se frenó lo
+    # pedido (`glosas._objetado_de_la_glosa`). Cuarta revisión del 19-10: solo
+    # mandaba si el motor no leía nada, y con 40.659 guardados y «157.659,00» en
+    # el texto, «Aceptar 100 %» guardaba 157.659 aceptados de 40.659 objetados.
+    # En $0 (el clon de una glosa) vale lo que lee el motor, como en /analizar.
+    # Si el motor leyó otra cifra, su plantilla de «Aceptar 100 %» la nombra, y
+    # ese papel no se queda (abajo).
+    _el_motor_leyo_otra = False
+    if objetado_guardado and float(objetado_guardado) > 0:
+        _el_motor_leyo_otra = val_obj > 0 and abs(val_obj - float(objetado_guardado)) > 0.5
         val_obj = float(objetado_guardado)
         val_obj_codigo = val_obj_codigo if val_obj_codigo > 0 else val_obj
     # Lo que no se adivina (MP-08), con la misma regla de re-analizar: acepta
@@ -1584,6 +1591,10 @@ def _plata_del_escrito(
             req_id,
         )
 
+    # Lo objetado que se leyó (del motor, del texto o de la fila), antes de que
+    # `_decidir_estado_y_codigo` lo iguale a lo aceptado cuando no hay cifra:
+    # ese es para el estado, no es una lectura, y no se guarda como objetado.
+    val_obj_leido = val_obj
     val_obj, estado, cod_resp_acept, desc_resp_acept = _decidir_estado_y_codigo(
         val_obj,
         val_ac,
@@ -1595,10 +1606,12 @@ def _plata_del_escrito(
     )
     # Con «Aceptar 100 %» el motor ya redactó la aceptación con su plantilla
     # (la del 28-09): se queda ese papel; solo cambian el valor y el código.
+    # Menos cuando nombra una cifra que no es la objetada guardada (re-analizar):
+    # el papel diría «$ 175.400» y la base y el DGH, $40.000.
     if (
         estado in ("ACEPTADA", "PARCIALMENTE_ACEPTADA")
         and not _parcial_defendida
-        and not _total_por_el_modo
+        and (not _total_por_el_modo or _el_motor_leyo_otra)
     ):
         dictamen_final = _construir_dictamen_aceptacion(
             eps=eps,
@@ -1617,6 +1630,7 @@ def _plata_del_escrito(
 
     return {
         "val_obj": val_obj,
+        "val_obj_leido": val_obj_leido,
         "val_obj_codigo": val_obj_codigo,
         "val_ac": val_ac,
         "estado": estado,
