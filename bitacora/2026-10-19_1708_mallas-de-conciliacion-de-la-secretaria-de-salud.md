@@ -97,10 +97,51 @@ trabajo, rellene los datos y deje lista el acta solo para descargar».
 - **La verificación completa salió VERDE:** 20.725 pruebas pasan y 81 se
   saltan. Hay 121 pruebas nuevas.
 
+**Segundo lote: 194 facturas de migrantes (20-10).** Yesid mandó la hoja de
+trabajo `HOJA_DE_TRABAJO_SECRETARIA_DE_SALUD_JHON_-MIGRANTES_194_.xlsm`
+(201 renglones, $375.831.679 glosados) y 19 carpetas de radicados de 2022 a
+2024 en `D:\USUARIO CARTERA\Downloads\194 facturas`. Subió las 32 mallas en
+`MALLAS_SSD_194.zip` (1,9 MB). Diez de esos archivos eran actas por radicado
+(ACTA_875 a ACTA_884, vacías) o tarifas de SOPORTES: no son mallas y no se
+usaron.
+- **La primera corrida con el motor fusionado llenaba 172 de 201.** Estas
+  mallas más viejas traen cuatro diferencias, y se corrigieron en el motor:
+  - **El radicado va dentro del rótulo**, en la misma casilla: «Radicado:
+    2023P000000636 PART2 Lote: …».
+  - **Lo que la IPS aceptó al responder la glosa (BQ) va dentro de su
+    «VALOR ACEPTADO IPS».** Se descuenta lo aceptado en la glosa inicial de
+    la hoja. Antes, 26 renglones iban a revisar sin necesidad.
+  - **La observación trae la historia de las respuestas.** El veredicto se
+    toma solo de la primera frase.
+  - **El concepto de la frase** se arma con los tramos «IPS ACEPTA…». Antes
+    había frases de más de mil letras.
+- **Resultado:**
+  - 190 renglones llenos y 10 que ya estaban aceptados completos en la glosa
+    inicial;
+  - 1 sin malla: HUS0000043232, código 849, una devolución de 2021;
+  - ninguno para revisar;
+  - el HUS acepta $98.721.591, la Secretaría levanta $116.504.670 y queda
+    ratificado $151.533.026. Cuadra al peso con las mallas.
+- **El lote de 130 sigue dando 0 diferencias** con los cambios.
+- **Lo entregado:** el acta y `CRUCE_MALLAS_SSD_194_20102026.xlsx`, con LEEME
+  y CRUCE.
+- **Lo que queda para Yesid:**
+  - 6 renglones con aceptación cuya observación no dice qué aceptó la IPS
+    (ítems 25, 111, 117, 143, 170 y 177): «falta concepto»;
+  - HUS0000290350: la malla dice $639.500 aceptados al responder y la hoja
+    $1.639.500; vale lo de la hoja;
+  - 2 renglones (13 y 178) donde la Secretaría levanta una parte y ratifica
+    otra, sin aceptación del HUS. Por la regla de la mesa (MC-03), la frase
+    dice solo «EN CONCILIACION EPS LEVANTA GLOSA».
+
 #### PENDIENTE
 
 - Que Yesid confirme lo que propuso Claude en MC-18: no pisar solo lo ya
   decidido en la mesa, y el recorte del concepto.
+- **Lote de 194:**
+  - si las actas van por radicado (ACTA_875 a ACTA_884) o una sola para las
+    194 (se entregó una sola, como la hoja);
+  - la frase de los renglones 13 y 178 (levanta una parte y ratifica otra).
 
 #### LO QUE SIGUE
 

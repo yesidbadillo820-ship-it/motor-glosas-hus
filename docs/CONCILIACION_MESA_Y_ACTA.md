@@ -366,6 +366,36 @@ parte para una persona. Tampoco se llena si alguno de esos renglones ya
 tiene algo decidido, si hay aceptado en la glosa inicial o si los mismos
 renglones también suman otra glosa de las mallas.
 
+**Las mallas de 2022 a 2024 (lote de 194 facturas, 20-10-2026).** Tienen la
+misma forma, con cuatro diferencias que el motor ya entiende:
+- **El radicado va en la misma casilla del rótulo:** «Radicado:
+  2023P000000636 PART2     Lote: OG000020165».
+- **Lo que la IPS aceptó al responder la glosa (BQ) va dentro de su «VALOR
+  ACEPTADO IPS»:** la malla reparte toda la glosa. A la mesa entra solo lo
+  que falta, así que se descuenta lo aceptado en la glosa inicial de la hoja.
+  Ejemplo real: glosa $27.500, ya aceptado $21.900; la malla dice IPS $21.900
+  y SSS $5.600, y la mesa queda con $5.600 levantados.
+  - Si la glosa ya se aceptó entera en la glosa inicial, no hay nada que
+    conciliar: el parte la cuenta aparte.
+  - Si la malla dice que la IPS aceptó algo al responder y la hoja no trae
+    nada aceptado en la glosa inicial de esa factura, no se escribe: va a
+    revisar, para que no se vuelva RATIFICADO lo que ya se aceptó.
+  - Si la malla y la hoja dicen cifras distintas de lo aceptado al responder,
+    en la mesa vale lo de la hoja (con ella cierra la suma) y el parte lo
+    avisa.
+- **La observación trae la historia de las respuestas** («RESPUESTA MEDICA:
+  …», «// 2DA RESPUESTA …»). El veredicto de la entidad es la primera frase,
+  y solo esa se compara con las casillas. El valor que esa frase menciona no
+  se compara: es el de un ítem del bloque, no el total.
+- **El concepto de la frase** se arma con los tramos «IPS ACEPTA GLOSA …»
+  de la observación, la primera oración de cada uno, separados por «;». Si
+  la observación no dice qué aceptó la IPS, el concepto queda vacío y la
+  mesa marca «falta concepto»: no se inventa.
+
+Con eso, el lote de 194 queda así: 190 renglones llenos, 10 que ya estaban
+aceptados completos en la glosa inicial y 1 sin malla (una devolución de
+2021). Ninguno queda para revisar, y las cifras dan al peso con las mallas.
+
 **Comprobado con el caso real.** Las 130 mallas de la Secretaría contra el
 acta de 142 renglones (19-10-2026): se llenan los 142, sin nada para revisar,
 con $52.500 aceptados y $14.309.237 levantados. Renglón por renglón da lo
