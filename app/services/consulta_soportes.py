@@ -1050,13 +1050,37 @@ _NO_SON_DUDA = frozenset("autorizacion autorizaciones".split())
 PALABRAS_DESPUES = 5
 # El fin de una frase: «.», «,» o «;» seguidos de espacio («0.5 ML» no lo es).
 _FIN_DE_FRASE = re.compile(r"[;!?]|[.,](?:\s|$)")
-# Después de la cita, un renglón que empieza con el rótulo de otro campo
+# Un renglón que empieza con el rótulo de un campo de OTRO tema
 # («Complicaciones:», «Drenes:», «Cama No:») es otra frase, aunque el de
 # arriba no termine en punto: en una descripción quirúrgica por campos, el
 # «No» de «Complicaciones: No» tumbaba la cita (revisión c del 19-10, hallazgo
-# 9). Un renglón cualquiera no corta: en un texto en mayúsculas,
-# «…DE URGENCIA\nNO REALIZADA» sigue siendo la misma frase.
+# 9). Vale abajo y arriba de la cita («Conversion: No» encima de la
+# descripción; revisión d, hallazgo 7). Un renglón cualquiera no corta: en un
+# texto en mayúsculas, «…DE URGENCIA\nNO REALIZADA» sigue siendo la misma
+# frase. Y el rótulo de lo que pasó con el procedimiento tampoco: «Estado:
+# CANCELADA», «Realizado: NO», «PLAN: NO se realiza» o «Nota: no se realiza»
+# siguen poniendo en duda (revisión d, hallazgo 5). Por eso la lista de temas
+# es cerrada: la primera palabra del rótulo empieza con una de estas raíces.
 _ROTULO_DE_CAMPO = re.compile(r"(?:[^\W\d_]+\.?[ \t]+){0,2}[^\W\d_]+\.?[ \t]*:")
+_ROTULOS_DE_OTRO_TEMA = (
+    "complicac",
+    "sangrad",
+    "dren",
+    "cama",
+    "biops",
+    "patolog",
+    "muestra",
+    "transfus",
+    "conversi",
+    "profilax",
+    "antibiot",
+    "alergi",
+    "implant",
+    "recuento",
+    "hemoderiv",
+    "diuresis",
+    "liquido",
+)
 # «No.» y «Nº» son «número», no una negación; «No: 305» también.
 _ABREVIA_NUMERO = (".", "º", "°")
 _NO_DE_NUMERO = re.compile(r"[ \t]*:[ \t]*\d")
@@ -1085,6 +1109,16 @@ def _es_duda(texto_pagina: str, w: Palabra) -> bool:
     return w.texto in _DUDA_EXACTAS or w.texto.startswith(_DUDA_RAICES)
 
 
+def _rotulo_de_otro_tema(texto_pagina: str, w: Palabra) -> int:
+    """Si con la palabra `w` empieza el rótulo de un campo de otro tema
+    («Complicaciones:», «Cama No:»; ver _ROTULOS_DE_OTRO_TEMA), dónde
+    terminan sus dos puntos; si no, -1."""
+    if not w.texto.startswith(_ROTULOS_DE_OTRO_TEMA):
+        return -1
+    m = _ROTULO_DE_CAMPO.match(texto_pagina, w.inicio)
+    return m.end() if m else -1
+
+
 def _alerta(texto_pagina: str, ws: list[Palabra], i: int, fin: int) -> str:
     """La palabra que pone en duda la cita (de la palabra `i` a la `fin`, sin
     incluirla): una de las 3 de antes, cualquiera de la cita o una de las
@@ -1097,24 +1131,37 @@ def _alerta(texto_pagina: str, ws: list[Palabra], i: int, fin: int) -> str:
     comprobada (revisión del 19-10, hallazgo 18). Dentro de la cita y después
     de ella, «sin» no cuenta, ni el «ni» que lo sigue: «se realiza … sin
     complicaciones ni sangrado» es lo normal de una nota operatoria. Sí
-    cuenta «sin realizar…» (ver _SIN_HACERLO). Después de la cita tampoco se
-    pasa a un renglón que empieza con el rótulo de otro campo (ver
-    _ROTULO_DE_CAMPO).
+    cuenta «sin realizar…» (ver _SIN_HACERLO). Ni antes ni después de la
+    cita se pasa a un renglón que empieza con el rótulo de un campo de otro
+    tema (ver _ROTULOS_DE_OTRO_TEMA).
     """
 
     def corta(a: int, b: int) -> bool:
         return bool(_FIN_DE_FRASE.search(texto_pagina[ws[a].fin : ws[b].inicio]))
 
+    def otro_renglon(a: int, b: int) -> bool:
+        return "\n" in texto_pagina[ws[a].fin : ws[b].inicio]
+
     def rotulo_de_otro_campo(a: int, b: int) -> int:
-        """Dónde terminan los dos puntos del rótulo con que empieza el
-        renglón de la palabra `b`, o -1."""
-        if "\n" not in texto_pagina[ws[a].fin : ws[b].inicio]:
+        """Dónde terminan los dos puntos del rótulo de otro tema con que
+        empieza el renglón de la palabra `b`, o -1."""
+        if not otro_renglon(a, b):
             return -1
-        m = _ROTULO_DE_CAMPO.match(texto_pagina, ws[b].inicio)
-        return m.end() if m else -1
+        return _rotulo_de_otro_tema(texto_pagina, ws[b])
+
+    def renglon_de_otro_tema(k: int) -> bool:
+        """Si el renglón de la palabra `k` empieza con el rótulo de otro
+        tema."""
+        while k > 0 and not otro_renglon(k - 1, k):
+            k -= 1
+        return _rotulo_de_otro_tema(texto_pagina, ws[k]) >= 0
 
     j = i
     while j > 0 and i - j < 3 and not corta(j - 1, j):
+        if otro_renglon(j - 1, j) and renglon_de_otro_tema(j - 1):
+            # «Conversion: No» encima de la descripción: el valor de otro
+            # campo (revisión d del 19-10, hallazgo 7).
+            break
         j -= 1
         if _es_duda(texto_pagina, ws[j]):
             return texto_pagina[ws[j].inicio : ws[j].fin]
@@ -1122,8 +1169,8 @@ def _alerta(texto_pagina: str, ws: list[Palabra], i: int, fin: int) -> str:
     while hasta < len(ws) and hasta - fin < PALABRAS_DESPUES and not corta(hasta - 1, hasta):
         dos_puntos = rotulo_de_otro_campo(hasta - 1, hasta)
         if dos_puntos >= 0:
-            # Las palabras del rótulo sí se miran («NO REALIZADA:»); lo de
-            # después de los dos puntos es el valor de otro campo.
+            # Las palabras del rótulo sí se miran; lo de después de los dos
+            # puntos es el valor de otro campo.
             while hasta < len(ws) and ws[hasta].inicio < dos_puntos:
                 hasta += 1
             break

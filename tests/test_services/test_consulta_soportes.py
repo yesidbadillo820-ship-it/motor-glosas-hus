@@ -2411,3 +2411,183 @@ class TestLosDocumentosQueLaFraseNoAlcanzaANombrar:
         )
         assert r["estado"] == cs.ESTADO_ENCONTRADO
         assert not any(o.get("en_la_frase") for o in r["soportes_omitidos"])
+
+
+# ── Revisión en contra d del 19-10 (cuarta ronda) ───────────────────────────
+# Las clases de las rondas 1, 2 y c siguen corriendo junto con estas, para
+# que un arreglo no tumbe otro.
+
+
+class TestElRotuloDelProcedimientoNoCorta:
+    """Revisión d, hallazgo 5: el renglón de abajo se cortaba en los dos
+    puntos de cualquier rótulo, y «Estado: CANCELADA», «Realizado: NO»,
+    «PLAN: NO se realiza» o «Nota: no se realiza» dejaban la cita
+    «Comprobado · Sí aparece». Solo corta el rótulo de OTRO tema
+    («Complicaciones:», «Drenes:», «Cama No:»)."""
+
+    @pytest.mark.parametrize(
+        "pagina,cita,alerta",
+        [
+            (
+                "Procedimiento: COLECISTECTOMIA LAPAROSCOPICA CON COLANGIOGRAFIA\n"
+                "Estado: CANCELADA\nMotivo: falta de sala\n",
+                "Procedimiento: COLECISTECTOMIA LAPAROSCOPICA CON COLANGIOGRAFIA",
+                "CANCELADA",
+            ),
+            (
+                "Procedimiento: COLECISTECTOMIA LAPAROSCOPICA CON COLANGIOGRAFIA\n"
+                "Realizado: NO\nCausa: paciente no asiste\n",
+                "COLECISTECTOMIA LAPAROSCOPICA CON COLANGIOGRAFIA",
+                "NO",
+            ),
+            (
+                "ANALISIS: Paciente con colecistitis aguda, se considera colecistectomia "
+                "laparoscopica de urgencia\nPLAN: NO se realiza cirugia por falta de sala\n",
+                "se considera colecistectomia laparoscopica de urgencia",
+                "NO",
+            ),
+            (
+                "Cirugia: colecistectomia laparoscopica por colelitiasis sintomatica\n"
+                "Nota: no se realiza, se reprograma\n",
+                "colecistectomia laparoscopica por colelitiasis sintomatica",
+                "no",
+            ),
+        ],
+    )
+    def test_el_rotulo_del_procedimiento_sigue_poniendo_en_duda(self, pagina, cita, alerta):
+        c = cs.ubicar_cita(cita, pagina)
+        assert c is not None and c.alerta == alerta
+
+    @pytest.mark.parametrize(
+        "rotulo",
+        [
+            "Complicaciones: No",
+            "Sangrado: No",
+            "Drenes: No",
+            "Dren: No",
+            "Cama No: 305",
+            "Biopsia: No",
+            "Patologia: No",
+            "Muestras: No",
+            "Transfusion: No",
+            "Conversion: No",
+            "Profilaxis antibiotica: No",
+            "Antibiotico: No",
+            "Alergias: No",
+            "Implantes: No",
+            "Recuento de gasas: No",
+            "Hemoderivados: No",
+            "Diuresis: No",
+            "Liquidos: No",
+        ],
+    )
+    def test_el_rotulo_de_otro_tema_sigue_cortando(self, rotulo):
+        pagina = (
+            "Descripcion: se realiza colecistectomia laparoscopica con tecnica americana\n"
+            f"{rotulo}\nTipo de anestesia: general\n"
+        )
+        c = cs.ubicar_cita("se realiza colecistectomia laparoscopica con tecnica americana", pagina)
+        assert c is not None and c.alerta == ""
+
+    def test_de_punta_a_punta_queda_para_revisar(self, ia):
+        pagina = [
+            "PROGRAMACION DE CIRUGIA",
+            "Fecha: 12/07/2026",
+            "Medico: DR. JUAN CARLOS PEREZ GOMEZ - Cirujano general",
+            "Procedimiento: COLECISTECTOMIA LAPAROSCOPICA CON COLANGIOGRAFIA",
+            "Estado: CANCELADA",
+            "Motivo: falta de sala",
+        ]
+        cita = "Procedimiento: COLECISTECTOMIA LAPAROSCOPICA CON COLANGIOGRAFIA"
+        ia.respuestas = [_contenido([_hallazgo(archivo="HC.pdf", pagina=1, cita=cita)])]
+        r = _preguntar(
+            "¿Dónde dice que se le hizo la colecistectomía?",
+            [("HC.pdf", _pdf([pagina]), cs.ORIGEN_SUBIDO)],
+        )
+        assert r["estado"] == cs.ESTADO_PARA_REVISAR and r["hallazgos"] == []
+        assert "«CANCELADA»" in r["para_revisar"][0]["motivo"]
+        assert not r["respuesta"].startswith("Sí aparece")
+
+
+class TestElCampoDeArribaNoTumbaLaCita:
+    """Revisión d, hallazgo 7: el arreglo de la ronda c (hallazgo 9) solo
+    cubría el renglón de abajo. Las 3 palabras de antes de la cita subían al
+    renglón de arriba, y el «No» de «Conversion: No» ponía en duda la
+    descripción quirúrgica."""
+
+    @pytest.mark.parametrize(
+        "pagina,cita",
+        [
+            (
+                "Hallazgos: vesicula escleroatrofica con calculos\nConversion: No\n"
+                "Descripcion: se realiza colecistectomia laparoscopica con tecnica americana\n"
+                "Complicaciones: No\nSangrado: 50 cc\n",
+                "se realiza colecistectomia laparoscopica con tecnica americana",
+            ),
+            (
+                "Drenes: No\n"
+                "Descripcion: se realiza colecistectomia laparoscopica con tecnica americana\n",
+                "Descripcion: se realiza colecistectomia laparoscopica con tecnica americana",
+            ),
+            (
+                "Profilaxis antibiotica: Si\nTransfusion: No\n"
+                "Procedimiento realizado: COLECISTECTOMIA POR LAPAROSCOPIA\n",
+                "Procedimiento realizado: COLECISTECTOMIA POR LAPAROSCOPIA",
+            ),
+            (
+                "Cama No: 305\nProcedimiento realizado: COLECISTECTOMIA POR LAPAROSCOPIA\n",
+                "Procedimiento realizado: COLECISTECTOMIA POR LAPAROSCOPIA",
+            ),
+        ],
+    )
+    def test_el_rotulo_de_otro_tema_de_arriba_corta(self, pagina, cita):
+        c = cs.ubicar_cita(cita, pagina)
+        assert c is not None and c.alerta == ""
+
+    @pytest.mark.parametrize(
+        "pagina,cita,alerta",
+        [
+            # El rótulo de arriba es del propio procedimiento: sigue contando.
+            (
+                "Realizado: No\n"
+                "Procedimiento: colecistectomia laparoscopica con tecnica americana\n",
+                "Procedimiento: colecistectomia laparoscopica con tecnica americana",
+                "No",
+            ),
+            (
+                "Estado: cancelado\n"
+                "Procedimiento: colecistectomia laparoscopica con tecnica americana\n",
+                "Procedimiento: colecistectomia laparoscopica con tecnica americana",
+                "cancelado",
+            ),
+            # Sin rótulo, el renglón de arriba puede ser de la misma frase.
+            (
+                "PACIENTE A QUIEN NO\nSE REALIZA COLECISTECTOMIA LAPAROSCOPICA POR FALTA DE SALA\n",
+                "SE REALIZA COLECISTECTOMIA LAPAROSCOPICA",
+                "NO",
+            ),
+        ],
+    )
+    def test_lo_que_no_es_otro_tema_sigue_contando(self, pagina, cita, alerta):
+        c = cs.ubicar_cita(cita, pagina)
+        assert c is not None and c.alerta == alerta
+
+    def test_de_punta_a_punta_sale_comprobado(self, ia):
+        pagina = [
+            "DESCRIPCION QUIRURGICA",
+            "Fecha: 12/07/2026",
+            "Cirujano: DR. JUAN CARLOS PEREZ GOMEZ",
+            "Hallazgos: vesicula escleroatrofica con calculos",
+            "Conversion: No",
+            "Descripcion: se realiza colecistectomia laparoscopica con tecnica americana",
+            "Complicaciones: No",
+            "Sangrado: 50 cc",
+        ]
+        cita = "se realiza colecistectomia laparoscopica con tecnica americana"
+        ia.respuestas = [_contenido([_hallazgo(archivo="DQX.pdf", pagina=1, cita=cita)])]
+        r = _preguntar(
+            "¿Dónde dice que se le hizo la colecistectomía?",
+            [("DQX.pdf", _pdf([pagina]), cs.ORIGEN_SUBIDO)],
+        )
+        assert r["estado"] == cs.ESTADO_ENCONTRADO and r["para_revisar"] == []
+
