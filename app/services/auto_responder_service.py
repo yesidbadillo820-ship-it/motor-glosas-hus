@@ -174,6 +174,27 @@ def dictamen_ya_es_respuesta(dictamen: str | None) -> bool:
     )
 
 
+def decision_ya_tomada(glosa) -> bool:
+    """¿Alguien ya decidió esta glosa, aunque el papel todavía tenga el letrero?
+
+    Cuenta lo aceptado mayor que $0, el código de respuesta, la nota crédito,
+    el veredicto de la EPS y la radicación en la EPS.
+
+    Sexta revisión en contra (20-10-2026). Este auto-respondedor solo sabe
+    defender: escribe la respuesta con «defender» y deja la glosa RESPONDIDA.
+    Por eso no trabaja una glosa así (`procesar_glosa_id`), y volver a subir la
+    recepción tampoco la pisa (`recepcion_service.glosa_ya_trabajada`).
+    """
+    return bool(
+        float(getattr(glosa, "valor_aceptado", 0) or 0) > 0
+        or (getattr(glosa, "codigo_respuesta", None) or "").strip()
+        or (getattr(glosa, "numero_nota_credito", None) or "").strip()
+        or float(getattr(glosa, "valor_nota_credito", 0) or 0) > 0
+        or (getattr(glosa, "decision_eps", None) or "").strip()
+        or getattr(glosa, "radicado_en", None)
+    )
+
+
 async def procesar_glosa_id(glosa_id: int) -> dict:
     """Procesa una sola glosa en una NUEVA sesión DB.
 
@@ -194,8 +215,11 @@ async def procesar_glosa_id(glosa_id: int) -> dict:
         if not g:
             return {"glosa_id": glosa_id, "estado": "NO_ENCONTRADA"}
 
-        # Idempotencia: si ya tiene dictamen útil, no re-procesar
-        if dictamen_ya_es_respuesta(g.dictamen):
+        # Idempotencia: si ya tiene dictamen útil, no re-procesar. Tampoco si
+        # alguien ya decidió la glosa (lo aceptado, el código, la nota crédito,
+        # el veredicto de la EPS): este camino solo defiende y la dejaría
+        # RESPONDIDA encima de esa decisión.
+        if dictamen_ya_es_respuesta(g.dictamen) or decision_ya_tomada(g):
             return {
                 "glosa_id": glosa_id,
                 "estado": "YA_PROCESADA",
@@ -461,7 +485,11 @@ async def _ejecutar_ia_y_persistir(db, glosa, texto: str | None = None) -> dict:
         etapa=glosa.etapa or "RESPUESTA",
         fecha_radicacion=None,
         fecha_recepcion=None,
-        valor_aceptado=str(int(glosa.valor_aceptado or 0)),
+        # Siempre cero: este camino solo defiende, y `procesar_glosa_id` no deja
+        # pasar una glosa con lo aceptado mayor que $0 (`decision_ya_tomada`).
+        # Antes se armaba con str(int(...)), que además le cortaba los centavos
+        # (sexta revisión en contra, 20-10-2026).
+        valor_aceptado="0",
         tabla_excel=texto + contexto_soportes,
         numero_factura=glosa.factura,
         numero_radicado=glosa.numero_radicado,
