@@ -46,6 +46,7 @@ from app.services.glosa_service import (
     _cifras_de_las_cuentas,
     _conjunto_digitos_legitimos,
     _montos_sin_centavos,
+    _neutralizar_valores_inventados,
 )
 from tests.test_api.test_revision_b_plata import (  # noqa: F401 — fixtures
     client,
@@ -349,3 +350,175 @@ def test_con_centavos_un_millon_que_no_sale_de_ninguna_cuenta_se_sigue_cambiando
     )
     assert "$ 1.000.000" not in papel
     assert "TOTALIZANDO $ 1.500.000" in papel
+
+
+# ── 5. La IA copia los centavos («$ 1.000,00», décima revisión) ──────────
+# 20-10-2026 (décima revisión en contra). Las cuentas ya se arman sin centavos
+# (punto 4), pero la cifra del escrito se seguía comparando con los centavos
+# pegados: «$ 1.500.000,00» quedaba 150000000 y no coincidía con el 1500000 de
+# la cuenta. La cuenta bien hecha que la IA escribe con «,00», como viene en la
+# glosa, salía con la frase neutra. Antes del punto 4 pasaba de casualidad,
+# porque las cuentas también tenían los centavos pegados; la cifra sin centavos,
+# en cambio, se cambiaba. El papel c22 volvía a decir que lo facturado era lo
+# objetado, y salía LISTO.
+N06_3_CON_CENTAVOS = N06.format(dif="660.300,00", dif_pts="660.300,00", n=3, unit_c="500.000,00")
+N06_3_SIN_CENTAVOS = N06.format(dif=660300, dif_pts="660.300", n=3, unit_c="500,000")
+
+
+@pytest.mark.parametrize("centavos", [",00", ""], ids=["glosa-con-centavos", "glosa-sin-centavos"])
+@pytest.mark.parametrize(
+    "escrito",
+    [
+        pytest.param("UNA DIFERENCIA DE $ 1.000,00 SIN RAZON.", id="escrito-con-centavos"),
+        pytest.param("UNA DIFERENCIA DE $ 1.000,00.", id="escrito-con-centavos-y-punto"),
+        pytest.param("UNA DIFERENCIA DE $ 1.000 SIN RAZON.", id="escrito-sin-centavos"),
+    ],
+)
+def test_la_diferencia_bien_hecha_se_queda_escrita_como_sea(escrito, centavos):
+    """$2.800 − $1.800 = $1.000, se escriba con «,00» o sin él, y aunque cierre
+    la oración (la cifra que se lee del escrito trae ese punto pegado)."""
+    assert _neutralizar_valores_inventados(escrito, "", TRAMADOL.format(c=centavos)) == escrito
+
+
+@pytest.mark.parametrize(
+    "glosa", [N06_3_CON_CENTAVOS, N06_3_SIN_CENTAVOS], ids=["con-centavos", "sin-centavos"]
+)
+@pytest.mark.parametrize(
+    "escrito",
+    [
+        "TOTALIZANDO $ 1.500.000,00 Y $ 220.100,00 POR UNIDAD.",
+        "TOTALIZANDO $ 1.500.000 Y $ 220.100 POR UNIDAD.",
+    ],
+    ids=["escrito-con-centavos", "escrito-sin-centavos"],
+)
+def test_el_total_y_la_diferencia_por_unidad_se_quedan_escritos_como_sea(escrito, glosa):
+    """3 × $500.000 = $1.500.000 y $660.300 ÷ 3 = $220.100 (el papel c22)."""
+    assert _neutralizar_valores_inventados(escrito, "", glosa) == escrito
+
+
+@pytest.mark.parametrize("centavos", [",00", ""], ids=["glosa-con-centavos", "glosa-sin-centavos"])
+@pytest.mark.parametrize(
+    "escrito",
+    [
+        "FUE FACTURADO POR $ 100.000 SIN RAZON.",
+        "FUE FACTURADO POR $ 100.000,00 SIN RAZON.",
+        "FUE FACTURADO POR $ 100.000,00.",
+    ],
+    ids=["sin-centavos", "con-centavos", "con-centavos-y-punto"],
+)
+def test_control_un_cien_mil_inventado_se_sigue_cambiando_escrito_como_sea(escrito, centavos):
+    """Control: 100000 no sale de ninguna cuenta con $2.800 y $1.800."""
+    resultado = _neutralizar_valores_inventados(escrito, "", TRAMADOL.format(c=centavos))
+    assert "100.000" not in resultado
+    assert "FACTURADO POR " + NEUTRA in resultado
+
+
+@pytest.mark.parametrize(
+    "glosa", [N06_3_CON_CENTAVOS, N06_3_SIN_CENTAVOS], ids=["con-centavos", "sin-centavos"]
+)
+@pytest.mark.parametrize("cifra", ["$ 1.000.000", "$ 1.000.000,00"])
+def test_control_con_3_unidades_un_millon_se_sigue_cambiando_escrito_como_sea(cifra, glosa):
+    resultado = _neutralizar_valores_inventados(f"UN TOPE DE {cifra} SIN RAZON.", "", glosa)
+    assert "1.000.000" not in resultado
+
+
+# Por /analizar, con el motor de verdad: pasan las dos redes (Ronda 11 y Ronda 13).
+DIFERENCIA_CON_CENTAVOS = (
+    "ESE HUS NO ACEPTA LA GLOSA CO0701. EL MEDICAMENTO FUE FACTURADO POR $ 2.800,00 Y LA ENTIDAD "
+    "OBJETA $ 1.800,00, DE MODO QUE RECONOCE UNA DIFERENCIA DE $ 1.000,00 SIN EXPLICAR LA RAZÓN. "
+    "SE SOLICITA EL LEVANTAMIENTO TOTAL DE LA GLOSA."
+)
+
+
+@pytest.mark.parametrize("centavos", [",00", ""], ids=["glosa-con-centavos", "glosa-sin-centavos"])
+def test_la_diferencia_con_centavos_que_escribe_la_ia_se_queda(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    monkeypatch,
+    centavos,
+):
+    """El TRAMADOL: la IA copia la plata como viene en la glosa, con «,00»."""
+    papel = _papel(
+        client,
+        db_session,
+        monkeypatch,
+        DIFERENCIA_CON_CENTAVOS,
+        eps="FAMISANAR EPS",
+        tabla_excel=TRAMADOL.format(c=centavos),
+        numero_factura="HUS0000549506",
+        fecha_radicacion="2026-09-15",
+    )
+    assert "UNA DIFERENCIA DE $ 1.000,00 SIN EXPLICAR" in papel
+    assert NEUTRA not in papel
+
+
+@pytest.mark.parametrize(
+    "n,n_txt,tot,glosa",
+    [
+        pytest.param(3, "TRES", "1.500.000,00", N06_3_CON_CENTAVOS, id="c22-3-con-centavos"),
+        pytest.param(
+            2,
+            "DOS",
+            "1.000.000,00",
+            N06.format(dif="440.200,00", dif_pts="440.200,00", n=2, unit_c="500.000,00"),
+            id="2-con-centavos",
+        ),
+        pytest.param(3, "TRES", "1.500.000,00", N06_3_SIN_CENTAVOS, id="3-glosa-sin-centavos"),
+    ],
+)
+def test_el_total_con_centavos_que_escribe_la_ia_se_queda(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    monkeypatch,
+    n,
+    n_txt,
+    tot,
+    glosa,
+):
+    """El papel c22 de la incubadora, con la IA escribiendo «,00» en el total y
+    en la diferencia por unidad. Salía «TOTALIZANDO EL VALOR OBJETADO
+    CONSIGNADO EN EL EXPEDIENTE» y «…ES DEL VALOR OBJETADO…»."""
+    papel = _analizar_famisanar(
+        client,
+        db_session,
+        monkeypatch,
+        ARGUMENTO.format(n_txt=n_txt, unit="500.000,00", tot=tot, du="220.100,00"),
+        glosa,
+    )
+    assert f"TOTALIZANDO $ {tot} COMO" in papel
+    assert "LA DIFERENCIA POR UNIDAD ES DE $ 220.100,00" in papel
+    assert f"FACTURADO ($ {tot})" in papel
+    assert NEUTRA not in papel
+
+
+def test_control_por_analizar_un_cien_mil_con_centavos_inventado_se_cambia(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    monkeypatch,
+):
+    papel = _papel(
+        client,
+        db_session,
+        monkeypatch,
+        CIEN_MIL_INVENTADOS.replace("$100.000", "$100.000,00"),
+        eps="FAMISANAR EPS",
+        tabla_excel=TRAMADOL.format(c=",00"),
+        numero_factura="HUS0000549506",
+        fecha_radicacion="2026-09-15",
+    )
+    assert "100.000" not in papel
+    assert "FACTURADO POR " + NEUTRA in papel
+
+
+def test_control_por_analizar_un_millon_con_centavos_inventado_se_cambia(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    monkeypatch,
+):
+    """Con 3 × «500.000,00», un «$ 1.000.000,00» no sale de ninguna cuenta."""
+    argumento = ARGUMENTO.format(
+        n_txt="TRES", unit="500.000,00", tot="1.500.000,00", du="220.100,00"
+    ).replace("EN SEGUNDO LUGAR,", "EL CONTRATO FIJA UN TOPE DE $ 1.000.000,00. EN SEGUNDO LUGAR,")
+    papel = _analizar_famisanar(client, db_session, monkeypatch, argumento, N06_3_CON_CENTAVOS)
+    assert "1.000.000" not in papel
+    assert "TOTALIZANDO $ 1.500.000,00 COMO" in papel

@@ -2460,6 +2460,14 @@ def _neutralizar_valores_inventados(
         # cifra legítima OR viceversa (cubre "$950.000" vs "$950"):
         if digitos in legitimos or digitos in cuentas:
             return cifra
+        # 20-10-2026 (décima revisión en contra): las cuentas van sin centavos, y
+        # la cifra del escrito también tiene que compararse sin ellos. La IA copia
+        # la plata como viene en la glosa: «TOTALIZANDO $ 1.500.000,00» quedaba
+        # 150000000, no coincidía con el 1500000 de la cuenta y salía «TOTALIZANDO
+        # EL VALOR OBJETADO…» (el papel c22 otra vez). El `rstrip` quita el punto
+        # que cierra la oración («$ 1.000,00.»), que la expresión de arriba se lleva.
+        if _digitos_de_la_cifra(match.group(1).rstrip(".,")) in cuentas:
+            return cifra
         for leg in legitimos:
             if leg.startswith(digitos) or digitos.startswith(leg):
                 return cifra
