@@ -31,6 +31,7 @@ _ABIERTA = (
     + _MAS
     + _async("reanalizarConIA")
     + _funcion("paReintentarReanalisis")
+    + _funcion("paDictamenRehechoFuera")
     + "_campo('tono-v', 'conciliador'); _el2('btn-analizar', {disabled: false});"
     + "_el2('f-pdf'); _campo('f-valacp', '0'); _campo('f-glosa', '');"
     + "_el2('pa-guia', {hidden: true}); _el2('pa-guia-hilo'); _el2('pa-guia-paso');"
@@ -440,11 +441,13 @@ class TestLoQuePasaLoObjetadoConLaGlosaAbierta:
             "window._glosa_id_actual = 1; window._glosa_abierta_objetado = 804000;",
             ["900.000", "300.000"],
         )
-        assert r["valor"] == 300000
+        assert r["valor"] == "300000"
 
-    def test_en_un_analisis_nuevo_se_puede_confirmar(self, tmp_path):
-        """Sin glosa abierta el servidor no frena ese valor (queda NO LISTO): la
-        guía sigue pidiendo el segundo «Continuar» y lo deja pasar."""
+    def test_en_un_analisis_nuevo_tampoco_lo_deja_pasar(self, tmp_path):
+        """Antes, sin glosa abierta, el segundo «Continuar» lo dejaba pasar. Desde
+        que /analizar también lo niega (422, después de pagar la IA), la guía
+        tampoco lo deja pasar en un análisis nuevo (revisión c del 19-10,
+        hallazgos 3 y 5; test_revision_c_pantalla.py)."""
         texto = "SO3401 FALTA SOPORTE DE LA ORDEN MEDICA CUPS 903809 VALOR 4.500"
         r = self._guia(
             tmp_path,
@@ -455,7 +458,8 @@ class TestLoQuePasaLoObjetadoConLaGlosaAbierta:
             + ", valor: 4500};",
             ["85.000", "85.000"],
         )
-        assert r["valor"] == 85000
+        assert r["valor"] == "0"
+        assert "el análisis no lo deja pasar" in r["avisos"][-1]
 
     def test_tras_un_422_con_cifra_la_flecha_vuelve_a_preguntar(self, tmp_path):
         r = _abierta(

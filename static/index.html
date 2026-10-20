@@ -1384,6 +1384,11 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
    resultado (con !important): estas dos conservan su color. */
 #p-analizar .result-area > div.res-error.res-error{background:#fef2f2 !important;border:1px solid #fecaca !important;border-left:5px solid #b91c1c !important}
 #p-analizar .result-area > div.res-espera.res-espera{border-left:5px solid var(--sinac-blue-600) !important}
+/* El dictamen que se rehízo cuando el gestor ya estaba en otra cosa (revisión c del 19-10).
+   Fondo claro fijo y letra oscura fija, como .res-error: se lee igual en modo oscuro. */
+.res-rehecho{background:var(--sds-success-bg);border:1px solid var(--border);border-left:5px solid var(--sds-success);border-radius:10px;padding:.9rem 1.2rem;margin:1rem 1.5rem;color:var(--sinac-green-800);font-size:.86rem;line-height:1.55}
+.res-rehecho .btn-sm{margin-left:.3rem}
+#p-analizar .result-area > div.res-rehecho.res-rehecho{background:var(--sds-success-bg) !important;border-left:5px solid var(--sds-success) !important}
 .res-espera-lote{margin-top:.35rem;font-size:.82rem;font-weight:600;color:var(--text2)}
 /* 06-10-2026 (plan de estética, etapa 7): el tablero del lote, en la lista de
    conceptos de la izquierda. Cada estado pasa de 4,5 a 1 de contraste. */
@@ -12407,10 +12412,11 @@ function cargarConceptoDeFactura(keyOrId){
   // Una glosa ya guardada sin conceptos (clave «g») trae su valor aceptado:
   // con 0 se re-escribía como defensa, RE9901 y RESPONDIDA, aunque estuviera
   // aceptada (revisión de la plata, 19-10). Lo que el gestor marque en su
-  // fila manda; si no marcó nada, se respeta lo guardado.
+  // fila manda; si no marcó nada, se respeta lo guardado, escrito como lo lee
+  // paLeerPesos («512,40»; revisión c del 19-10).
   var _esGuardada = !!modoKey && modoKey.charAt(0) === 'g';
   if(_esGuardada && vacp && !(window._concepto_modos && window._concepto_modos[modoKey])){
-    vacp.value = String(Number(g.valor_aceptado || 0));
+    vacp.value = paPesosParaElCampo(g.valor_aceptado);
   }
   window._conceptoClaveActual = modoKey;
   if(modoKey){
@@ -17558,7 +17564,8 @@ async function responderGlosa(id){
     // El valor aceptado guardado: se ve en su pastilla y viaja al re-analizar
     // (MP-08, «P-79 - debe respectar»). Antes la pastilla decía $0.
     var _vaGuardado = document.getElementById('f-valacp');
-    if(_vaGuardado) _vaGuardado.value = String(Number(g.valor_aceptado || 0));
+    // En el formato que lee paLeerPesos: «512.4» no se dejaba leer (revisión c).
+    if(_vaGuardado) _vaGuardado.value = paPesosParaElCampo(g.valor_aceptado);
     // La etapa con que la rehace el servidor (glosas.py: glosa.etapa or "RESPUESTA").
     window._glosa_abierta_etapa = g.etapa || 'RESPUESTA';
     // Lo objetado de esta glosa: la guía avisa si lo aceptado lo pasa.
@@ -17616,7 +17623,10 @@ async function responderGlosa(id){
               + '<button class="btn-sm" style="background:#ca8a04;color:#fff;border:0;padding:.35rem .8rem;border-radius:6px;font-weight:600;cursor:pointer" onclick="reanalizarConIA(' + g.id + ')">Re-analizar</button>'
               + '</div>';
           }
-          var html = '<div class="card-premium dictamen-previo-card" style="margin:1rem 1.5rem;padding:1.4rem;">'
+          // De qué glosa es la tarjeta: si se rehace cuando el gestor ya pasó a
+          // otra cosa, reanalizarConIA la encuentra y no la deja con el papel
+          // viejo (revisión c del 19-10).
+          var html = '<div class="card-premium dictamen-previo-card" data-glosa="' + escHtml(String(g.id)) + '" style="margin:1rem 1.5rem;padding:1.4rem;">'
             + bannerStale
             + '<div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.8rem;flex-wrap:wrap">'
             + '<div>'
@@ -17790,9 +17800,11 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
     if(typeof toast === 'function') toast('✓ Dictamen regenerado', 'La glosa #' + glosaId + ' fue actualizada en historial', 'success');
     // Recargar la vista con el nuevo dictamen, si el gestor sigue en ella: si
     // mientras tanto abrió otra glosa o pegó otra cosa, no se la quita
-    // (revisión b del 19-10).
+    // (revisión b del 19-10). Pero la tarjeta de ESTA glosa, si quedó en
+    // pantalla, no sigue mostrando el dictamen viejo (revisión c).
     setTimeout(function(){
       if(String(window._glosa_id_actual || '') === String(glosaId)) responderGlosa(glosaId);
+      else paDictamenRehechoFuera(glosaId);
     }, 400);
   }catch(e){
     _espera.cerrar();
@@ -17840,6 +17852,28 @@ function paReintentarReanalisis(glosaId){
     return;
   }
   return reanalizarConIA(glosaId, true);
+}
+
+// Re-analizar salió bien, pero el gestor ya no está en esa glosa: pegó un
+// concepto o escogió una fila de la lista, y la tarjeta «📜 Dictamen ya
+// generado» de la glosa se quedó en pantalla con el dictamen viejo; «Copiar
+// texto» copiaba ese mientras la base ya tenía el nuevo (revisión c del
+// 19-10). Se cambia por un aviso que dice cuál se rehízo y cómo verla. No se
+// reabre sola: le quitaría al gestor lo que está haciendo. La tarjeta de otra
+// glosa no se toca (responderGlosa ya la cambió).
+function paDictamenRehechoFuera(glosaId){
+  if(typeof document === 'undefined' || !document.querySelector || !document.createElement) return;
+  var id = parseInt(glosaId, 10) || 0;
+  if(!id) return;
+  var vieja = document.querySelector('#result-area .dictamen-previo-card[data-glosa="' + id + '"]');
+  if(!vieja || !vieja.parentNode) return;
+  var aviso = document.createElement('div');
+  aviso.className = 'res-rehecho';
+  aviso.setAttribute('role', 'status');
+  aviso.innerHTML = '<b>✓ El dictamen de la glosa #' + id + ' se regeneró y quedó guardado.</b> '
+    + 'El que estaba aquí era el anterior. Para ver o copiar el nuevo, ábrala (lo que tiene en la caja se reemplaza): '
+    + '<button type="button" class="btn-sm ghost" onclick="responderGlosa(' + id + ')">Abrir la glosa #' + id + '</button>';
+  vieja.parentNode.replaceChild(aviso, vieja);
 }
 
 // Refinar el dictamen ya guardado — usa el endpoint /refinar
@@ -18240,33 +18274,24 @@ function paGuiaResponder(v){
         }
         return;
       }
-      // Lo aceptado no puede pasar lo objetado: si pasa el que se conoce (el
-      // de la glosa abierta o el que leyó la previsualización), se avisa en la
-      // misma pregunta y solo pasa con un segundo «Continuar» (revisión, 19-10).
+      // Lo aceptado no puede pasar lo objetado que se conoce (el de la glosa
+      // abierta o el que leyó la previsualización de ESTE texto). No hay
+      // segundo «Continuar»: re-analizar y /analizar lo niegan siempre (422
+      // «Lo aceptado … pasa lo objetado»), y en un análisis nuevo eso llegaba
+      // después de pagar la IA. Se pide otra cifra y se dice por qué (revisión
+      // b del 19-10 con la glosa abierta; revisión c, también en uno nuevo).
       var tope = paObjetadoConocido();
-      // Con la glosa abierta no hay segundo «Continuar»: re-analizar lo niega
-      // siempre (422 «Lo aceptado … pasa lo objetado»), con el mismo objetado
-      // guardado. Se pide otra cifra (revisión b del 19-10).
-      if(tope > 0 && pesos > tope + 0.5 && window._glosa_id_actual){
-        var cajaA = document.getElementById('pa-guia-paso');
-        if(cajaA){
-          var viejoA = cajaA.querySelector('.pa-aviso'); if(viejoA) viejoA.remove();
-          cajaA.insertAdjacentHTML('afterbegin', '<div class="pa-aviso pa-aviso-revisar" role="alert">Lo aceptado (' + _paPesos(pesos)
-            + ') pasa lo objetado de esta glosa (' + _paPesos(tope) + ') y re-analizar no lo deja pasar. Escriba una cifra que no pase lo objetado.</div>');
-        }
-        return;
-      }
-      if(tope > 0 && pesos > tope + 0.5 && PA_GUIA._valorQuePasa !== pesos){
-        PA_GUIA._valorQuePasa = pesos;
+      if(tope > 0 && pesos > tope + 0.5){
         var cajaT = document.getElementById('pa-guia-paso');
         if(cajaT){
           var viejoT = cajaT.querySelector('.pa-aviso'); if(viejoT) viejoT.remove();
           cajaT.insertAdjacentHTML('afterbegin', '<div class="pa-aviso pa-aviso-revisar" role="alert">Lo aceptado (' + _paPesos(pesos)
-            + ') pasa lo objetado de esta glosa (' + _paPesos(tope) + '). Revise la cifra; si de verdad es esa, toque «Continuar» otra vez.</div>');
+            + ') pasa lo objetado de esta glosa (' + _paPesos(tope) + '): no se puede aceptar más de lo que la entidad objetó, y '
+            + (window._glosa_id_actual ? 're-analizar' : 'el análisis') + ' no lo deja pasar. Escriba una cifra que no pase lo objetado.</div>');
         }
         return;
       }
-      d.valor = pesos; _set('f-valacp', d.valor);
+      d.valor = pesos; _set('f-valacp', paPesosParaElCampo(d.valor));
       eco = _paPesos(d.valor);
     }
     else if(p.tipo === 'texto'){
@@ -18351,6 +18376,18 @@ function paLeerPesos(texto){
   if(/^\d+,\d{1,2}$/.test(s)) return Number(s.replace(',', '.'));
   if(/^\d{4,}\.\d{1,2}$/.test(s)) return Number(s);
   return null;
+}
+
+// La cifra que la página escribe en «Valor aceptado», en el formato que lee
+// paLeerPesos: 300000 → «300000», 512.4 → «512,40». Antes iba el número tal
+// cual, «512.4», y con menos de cuatro cifras delante paLeerPesos no lo lee
+// (el punto puede ser de miles): la pastilla culpaba al gestor de una cifra
+// que había escrito la página (revisión c del 19-10). Lo que no es una cifra
+// se escribe tal cual, para que paLeerPesos lo marque y se pregunte.
+function paPesosParaElCampo(n){
+  var v = Number(n || 0);
+  if(!isFinite(v)) return String(n);
+  return Math.round(v) === v ? String(v) : v.toFixed(2).replace('.', ',');
 }
 
 // 19-10-2026 (caso de Yesid, COOSALUD con el contrato del Dispensario).
@@ -18653,9 +18690,10 @@ function paCifraQueNoSeLee(modo, valor, parcial){
 // La cifra que no se dejó leer no se manda: se pregunta. El valor aceptado,
 // en la tarjeta de su pastilla; la de «Aceptar parcial», en su cajita de la
 // lista de conceptos.
-function paPedirLaCifra(cual){
+// `porque` cambia el motivo del aviso de la cajita (paPedirOtroValor).
+function paPedirLaCifra(cual, porque){
   if(cual === 'parcial'){
-    if(typeof toast === 'function') toast('Revise la cifra de «Aceptar parcial»', 'No se deja leer como pesos y no se mandó nada. Escríbala así en la lista de conceptos: 80.000', 'warning');
+    if(typeof toast === 'function') toast('Revise la cifra de «Aceptar parcial»', porque || 'No se deja leer como pesos y no se mandó nada. Escríbala así en la lista de conceptos: 80.000', 'warning');
     var clave = window._conceptoClaveActual || (window._glosa_id_actual ? 'g' + window._glosa_id_actual : '');
     var cajita = (clave && document.querySelector) ? document.querySelector('.parcial-input[data-key="' + clave + '"]') : null;
     if(cajita && cajita.focus) cajita.focus();
@@ -18668,6 +18706,45 @@ function paPedirLaCifra(cual){
     caja.insertAdjacentHTML('afterbegin', '<div class="pa-aviso pa-aviso-revisar" role="alert">No pude leer «' + escHtml(escrito)
       + '» como pesos y no se mandó nada. Escríbalo así: 1.200.000</div>');
   }
+}
+
+// ¿El servidor negó lo aceptado porque pasa lo objetado? Es el 422 de
+// `lo_aceptado_pasa_lo_objetado` (app/api/routers/analizar.py): «Lo aceptado
+// ($900.000) pasa lo objetado ($804.000)…». Lo objetado que nombra queda como
+// el conocido de ESE texto (`texto`, el que se mandó): si la vista previa no
+// lo había leído, la guía tampoco deja pasar otra cifra que también lo pase,
+// que volvería a pagar la IA para el mismo «no» (revisión c del 19-10).
+function paEsLoAceptadoDeMas(status, motivo, texto){
+  var m = String(motivo || '');
+  if(Number(status) !== 422 || !/pasa lo objetado/i.test(m)) return false;
+  var dicho = /pasa lo objetado\s*\(\s*\$?\s*([\d.,]+)\s*\)/i.exec(m);
+  var objetado = dicho ? paLeerPesos(dicho[1]) : null;
+  var t = String(texto || '').trim();
+  if(objetado > 0 && t) PA_OBJETADO = { texto: t, valor: objetado };
+  return true;
+}
+
+// «↻ Volver a intentar con otro valor» de ese 422 en un análisis nuevo. Antes
+// el botón mandaba la misma cifra y volvía a pagar la IA para el mismo «no»
+// (revisión c del 19-10). Abre la pregunta del valor y, contestada, sigue con
+// la flecha. Con «Aceptar parcial» la cifra que pasa es la de su cajita: el
+// valor aceptado no viaja y preguntarlo no arreglaría nada.
+function paPedirOtroValor(){
+  var tope = paObjetadoConocido();
+  var cuanto = tope > 0 ? ' (' + _paPesos(tope) + ')' : '';
+  if(window._concepto_modo_actual === 'aceptar_parcial'){
+    return paPedirLaCifra('parcial', 'Pasa lo objetado de esta glosa' + cuanto + ' y el análisis no la deja pasar. Corríjala en la lista de conceptos.');
+  }
+  PA_GUIA = { i:0, datos:{}, arrancada:true, modo:'faltan', cola:['valor'], paso:'valor' };
+  var caja = document.getElementById('pa-guia');
+  if(caja) caja.hidden = false;
+  paGuiaRender();
+  var paso = document.getElementById('pa-guia-paso');
+  if(paso && paso.insertAdjacentHTML){
+    paso.insertAdjacentHTML('afterbegin', '<div class="pa-aviso pa-aviso-revisar" role="alert">Lo aceptado pasa lo objetado de esta glosa' + cuanto
+      + ': no se puede aceptar más de lo que la entidad objetó, y el análisis no lo deja pasar. Escriba una cifra que no pase lo objetado.</div>');
+  }
+  try{ caja.scrollIntoView({block:'nearest', behavior:'smooth'}); }catch(e){}
 }
 
 // La plata que dicen las pastillas de la glosa abierta: el modo marcado en la
@@ -20837,7 +20914,8 @@ async function analizar(modoOverride){
       if(!_enLote) toast('Error en el análisis',er0.detail||'Verifique los datos','error');
       if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
       if(_narr) try{ _narr.cerrar(); }catch(e){}
-      mostrarErrorAnalisis('El motor no pudo analizar esta glosa', window._ultimoErrorAnalisis);
+      mostrarErrorAnalisis('El motor no pudo analizar esta glosa', window._ultimoErrorAnalisis,
+        paEsLoAceptadoDeMas(r0.status, window._ultimoErrorAnalisis, glosa));
       hideLoading();_rehab();return;
     }
     var acuse=await r0.json().catch(function(){return{}});
@@ -20865,7 +20943,8 @@ async function analizar(modoOverride){
       // "EN CURSO + todo verde" sin dictamen. Marcar fallo + ocultar.
       if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
       if(_narr) try{ _narr.cerrar(); }catch(e){}
-      mostrarErrorAnalisis('El motor no pudo analizar esta glosa', window._ultimoErrorAnalisis);
+      mostrarErrorAnalisis('El motor no pudo analizar esta glosa', window._ultimoErrorAnalisis,
+        paEsLoAceptadoDeMas(r.status, window._ultimoErrorAnalisis, glosa));
       hideLoading();_rehab();return;
     }
     var d=await r.json();
@@ -20902,14 +20981,20 @@ async function analizar(modoOverride){
 // segundos y la zona del resultado quedaba en blanco. Ahora queda una tarjeta
 // fija con el motivo y un botón para volver a intentar. El formulario no se
 // toca: los datos siguen ahí para corregirlos.
-function mostrarErrorAnalisis(titulo, motivo){
+// `otroValor` (revisión c del 19-10): el servidor negó lo aceptado porque pasa
+// lo objetado (422). Repetir la misma cifra daría lo mismo y volvía a pagar la
+// IA: el botón pregunta otra vez el valor (paPedirOtroValor).
+function mostrarErrorAnalisis(titulo, motivo, otroValor){
   var area = document.getElementById('result-area');
   if(!area) return;
   area.innerHTML = '<div class="res-error" role="alert">'
     + '<div class="res-error-titulo">⚠ ' + escHtml(titulo || 'No se pudo analizar la glosa') + '</div>'
     + '<div class="res-error-motivo">' + escHtml(motivo || 'El servidor no explicó el error.') + '</div>'
-    + '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="analizar()">↻ Volver a intentar</button></div>'
-    + '<div class="res-error-nota">Los datos del formulario siguen ahí: puede corregirlos antes de volver a intentar.</div>'
+    + (otroValor
+        ? '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="paPedirOtroValor()">↻ Volver a intentar con otro valor</button></div>'
+          + '<div class="res-error-nota">No se guardó nada. Con la misma cifra daría lo mismo: el botón le pregunta otra vez el valor aceptado y sigue con el análisis.</div>'
+        : '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="analizar()">↻ Volver a intentar</button></div>'
+          + '<div class="res-error-nota">Los datos del formulario siguen ahí: puede corregirlos antes de volver a intentar.</div>')
     + '</div>';
 }
 
@@ -21044,7 +21129,8 @@ function aplicarRecomendacionIA(monto, accion){
       }
       return;
     }
-    inp.value = monto;
+    // En el formato que lee paLeerPesos («512,40», no «512.4»; revisión c).
+    inp.value = paPesosParaElCampo(monto);
     inp.dispatchEvent(new Event('change', { bubbles: true }));
     inp.scrollIntoView({ behavior:'smooth', block:'center' });
     if(typeof toast === 'function'){
