@@ -2403,6 +2403,25 @@ def _cifras_de_las_cuentas(
     return {str(c) for c in cuentas if len(str(c)) >= _MIN_DIGITOS_MONTO}
 
 
+def _montos_sin_centavos(*textos: str | None) -> set[str]:
+    """Las cifras de los textos, sin los centavos, para armar las cuentas.
+
+    20-10-2026 (novena revisión en contra): las cuentas se armaban con
+    `_conjunto_digitos_legitimos`, que le pega los centavos a la cifra
+    («2.800,00» queda 280000). Así, 2.800,00 − 1.800,00 daba 100000 y un
+    «$100.000» inventado pasaba como si saliera de una cuenta, y 2 × «500.000,00»
+    no daba el $1.000.000 bien hecho. Una cifra sin centavos da los mismos
+    dígitos que antes.
+    """
+    montos: set[str] = set()
+    for texto in textos:
+        for cifra in _RE_CIFRA_ESCRITA.findall(str(texto or "")):
+            digitos = _digitos_de_la_cifra(cifra)
+            if len(digitos) >= _MIN_DIGITOS_MONTO:
+                montos.add(digitos)
+    return montos
+
+
 def _neutralizar_valores_inventados(
     texto: str,
     valor_raw_input: str | None = None,
@@ -2424,7 +2443,11 @@ def _neutralizar_valores_inventados(
     if not texto:
         return texto
     legitimos = _conjunto_digitos_legitimos(valor_raw_input, texto_input_usuario, extras)
-    cuentas = _cifras_de_las_cuentas(legitimos, valor_raw_input, texto_input_usuario)
+    cuentas = _cifras_de_las_cuentas(
+        _montos_sin_centavos(valor_raw_input, texto_input_usuario, *extras),
+        valor_raw_input,
+        texto_input_usuario,
+    )
     n_neutralizados = 0
 
     def _maybe_sub(match: re.Match[str]) -> str:
@@ -18680,6 +18703,9 @@ class GlosaService:
             # dato y no supo qué hacer con él. Repartir dinero no es tarea de
             # un modelo de lenguaje: acá se calcula, se fuerza el código de
             # respuesta a PARCIAL y se inyecta el párrafo con los números.
+            # El párrafo, solo si de verdad entra al escrito: sus cifras van a la
+            # lista de las que no inventó la IA (Ronda 11 y Ronda 13, abajo).
+            _parr_dosis = ""
             try:
                 _part = _particion_por_dosis(
                     texto_base, arg_ia, float(locals().get("_obj_num") or 0) or 0.0
@@ -18689,6 +18715,7 @@ class GlosaService:
                     and not _parcial
                     and "ACEPTA PARCIALMENTE LA GLOSA POR" not in arg_ia.upper()
                 ):
+                    _parr_dosis = _part["parrafo"]
                     arg_ia = _part["parrafo"] + " " + arg_ia.lstrip()
                     cod_res, desc_res = "RE9801", "GLOSA ACEPTADA Y SUBSANADA PARCIALMENTE"
                     _correcciones_previas.append(
@@ -20387,6 +20414,20 @@ class GlosaService:
             #  conocido). Las reglas se reescribieron en el mismo commit
             #  para no enseñar los ejemplos. Esta red es la malla final.
             # ═══════════════════════════════════════════════════════════
+            # 20-10-2026 (novena revisión en contra): los otros textos que arma el
+            # motor y que van al escrito, o a la IA con la orden de escribirlos.
+            # Los reciben las dos redes (esta y la de la Ronda 13). Sin ellos, el
+            # papel decía «180,12 UVB × $12.110 = EL VALOR OBJETADO CONSIGNADO EN
+            # EL EXPEDIENTE» (la liquidación SOAT de la cirugía, del bloque «LA
+            # CUENTA YA ESTÁ HECHA»), «CUYO PRECIO DE VENTA UNITARIO ES DEL VALOR
+            # OBJETADO…» (el párrafo del Anexo No. 9) y «OBJETA 15 DOSIS POR EL
+            # VALOR OBJETADO…» (la partición por dosis). Solo cuando existen: en el
+            # texto fijo no están, y sin el `locals().get` las redes no correrían.
+            _textos_del_motor = (
+                str(locals().get("ctx_oficial") or ""),
+                str(locals().get("_parr_maos") or ""),
+                str(locals().get("_parr_dosis") or ""),
+            )
             try:
                 # 20-10-2026 (séptima revisión en contra): con las cifras que no
                 # inventó la IA, las de plata que recibe la red de la Ronda 13 de
@@ -20413,11 +20454,15 @@ class GlosaService:
                 # incubadora a $500.000, «TOTALIZANDO $ 1.000.000» salía
                 # «TOTALIZANDO EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE»: el
                 # papel decía que lo facturado era lo objetado.
+                #
+                # Novena revisión en contra (20-10): también los otros textos que
+                # arma el motor (`_textos_del_motor`, arriba).
                 _texto_de_la_glosa = str(getattr(data, "tabla_excel", "") or "")
                 _plata_de_la_glosa = (
                     str(locals().get("_val_fact_str") or ""),
                     str(locals().get("_val_pact_str") or ""),
                     str(locals().get("_parr_tar") or ""),
+                    *_textos_del_motor,
                     *(
                         (str(int(_parcial["aceptado"])), str(int(_parcial["diferencia"])))
                         if _parcial
@@ -20438,8 +20483,8 @@ class GlosaService:
                         ),
                         *sorted(
                             _cifras_de_las_cuentas(
-                                _conjunto_digitos_legitimos(
-                                    str(valor_raw or ""), _texto_de_la_glosa, _plata_de_la_glosa
+                                _montos_sin_centavos(
+                                    str(valor_raw or ""), _texto_de_la_glosa, *_plata_de_la_glosa
                                 ),
                                 str(valor_raw or ""),
                                 _texto_de_la_glosa,
@@ -20498,6 +20543,10 @@ class GlosaService:
                     # esto, la diferencia «$ 6.300 POR DEBAJO DE LO PACTADO» salía
                     # como «el valor objetado consignado en el expediente».
                     str(locals().get("_parr_tar") or ""),
+                    # 20-10-2026 (novena revisión en contra): la liquidación SOAT de
+                    # la cirugía, el párrafo del Anexo No. 9 y el de la partición
+                    # por dosis (ver `_textos_del_motor`, en la Ronda 11).
+                    *_textos_del_motor,
                     # 06-10-2026: lo que aceptó el auditor y lo que queda por
                     # defender. Sin esto, «LA SUMA DE $80.000» y «LA DIFERENCIA DE
                     # $724.000» salían como «el valor objetado consignado…».
