@@ -81,8 +81,87 @@ _EXTENSIONES_DE_TEXTO = (".json", ".xml", ".txt", ".csv")
 # Acá se rescata el número del propio texto de la glosa, y no se adivina: se le
 # pregunta al servidor por cada candidato y sólo se acepta si UNO responde con
 # archivos. Si responden dos, no se elige ninguno (regla 6 del proyecto).
-_RE_FACTURA_CON_PREFIJO = re.compile(r"\bHUS\s*-?\s*0*(\d{3,12})\b", re.IGNORECASE)
-_RE_FACTURA_SUELTA = re.compile(r"\b(\d{5,9})\b")
+#
+# 20-10-2026 (cuarta revisión en contra, p75) — no cualquier número del texto.
+# Contaba cualquier número de 5 a 9 cifras, o cualquier HUS, y el índice
+# decidía; pero el índice responde por el número, no por lo que el texto dice
+# que es: «CUPS 514201 - COLECISTECTOMIA» caía en la llave de la HUS0000514201,
+# y en una FA2702 la entidad nombra la OTRA factura, donde dice que ya se cobró.
+# Desde fe241805 esa factura salía en el encabezado del escrito, en la relación
+# de soportes y en la fecha del servicio. Ahora cuenta, y en este orden:
+#   · la factura de LA FILA, que es segura: con HUS, la regla del aviso de la
+#     otra fila (`facturas_de_la_fila`); sin HUS, la primera celda del texto si
+#     es solo el número, o el número rotulado con que arranca el texto;
+#   · solo si la fila no trae ninguna, un número sin HUS rotulado como factura
+#     («FACTURA», «FACT», «FV», «N° FACTURA») en otra parte del texto. Puede ser
+#     el que la entidad nombra en la observación: el escrito queda NO LISTO
+#     hasta que el auditor lo escriba en el campo (`factura_por_confirmar`).
+# Nunca un número que el texto da como CUPS o como un valor en pesos.
+_RE_FACTURA_ROTULADA = re.compile(
+    r"\b(?:FACTURA|FACT|FV)(?![A-ZÁÉÍÓÚÑ])\.?\s*"
+    r"(?:(?:N[°ºO]|NRO|NUM(?:ERO)?)\.?\s*|[#:\-]\s*)*"
+    r"(0*\d{5,9})\b",
+    re.IGNORECASE,
+)
+_RE_SOLO_EL_ROTULO = re.compile(r"\s*(?:N[°ºO]\.?\s*(?:DE\s+)?)?", re.IGNORECASE)
+_RE_CUPS_ROTULADO = re.compile(r"\bCUPS\b\W{0,3}(\d{4,9})\b", re.IGNORECASE)
+_RE_MONTO_EN_PESOS = re.compile(r"\$\s*(\d[\d.,]*)")
+
+
+def _cifras(numero: str) -> int:
+    return int(re.sub(r"\D", "", numero or "") or 0)
+
+
+def _el_texto_lo_da_por_otra_cosa(texto: str, inicio: int, fin: int) -> bool:
+    """¿El número de `texto[inicio:fin]` es, según el texto, un CUPS o plata?
+
+    CUPS: el que va rotulado («CUPS 514201») o el que encuentra en el resto
+    del texto el lector de CUPS de la ruta (se le tapa el número que se está
+    mirando: si no, lee la factura de la primera celda como CUPS). Plata: una
+    de las cifras en pesos que trae el texto.
+    """
+    valor = _cifras(texto[inicio:fin])
+    if any(_cifras(m.group(1)) == valor for m in _RE_CUPS_ROTULADO.finditer(texto)):
+        return True
+    tapado = texto[:inicio] + " " * (fin - inicio) + texto[fin:]
+    cups, _ = _extraer_cups_servicio(tapado, "")
+    if cups.isdigit() and int(cups) == valor:
+        return True
+    montos = {int(v) for v in _extraer_valores_glosa(texto).values() if v}
+    montos |= {int(parse_valor_cop(m.group(1))) for m in _RE_MONTO_EN_PESOS.finditer(texto)}
+    return valor in montos
+
+
+def _facturas_candidatas(texto_glosa: str) -> tuple[list[str], bool]:
+    """(los números que el texto da como factura, si son los de LA FILA).
+
+    Ver la nota de arriba (p75). Sin repetir: «HUS0000538275» y «538275» son
+    la misma factura.
+    """
+    from app.services.glosa_service import facturas_de_la_fila
+
+    texto = texto_glosa or ""
+    de_la_fila = list(facturas_de_la_fila(texto))
+    primera = re.match(r"\s*(0*\d{5,9})[ ]*(?:[\t\r\n]|$)", texto)
+    if primera and not _el_texto_lo_da_por_otra_cosa(texto, primera.start(1), primera.end(1)):
+        de_la_fila.append(primera.group(1))
+    rotuladas: list[str] = []
+    for m in _RE_FACTURA_ROTULADA.finditer(texto):
+        if _el_texto_lo_da_por_otra_cosa(texto, m.start(1), m.end(1)):
+            continue
+        arranca = bool(_RE_SOLO_EL_ROTULO.fullmatch(texto[: m.start()]))
+        (de_la_fila if arranca else rotuladas).append(m.group(1))
+    elegidas = de_la_fila or rotuladas
+    vistas: dict[int, str] = {}
+    for f in elegidas:
+        vistas.setdefault(_cifras(f), f)
+    return list(vistas.values()), bool(de_la_fila)
+
+
+def es_la_factura_de_la_fila(texto_glosa: str, factura: str) -> bool:
+    """¿`factura` es la que el texto da como la de LA FILA (la forma segura)?"""
+    candidatas, de_la_fila = _facturas_candidatas(texto_glosa)
+    return de_la_fila and _cifras(factura) in {_cifras(c) for c in candidatas}
 
 
 def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
@@ -90,13 +169,11 @@ def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
 
     Cadena vacía si no hay ninguno, si ninguno tiene archivos o si hay más de
     uno: sin certeza es mejor no mirar nada que mirar el expediente de otro
-    paciente.
+    paciente. Qué números cuentan: `_facturas_candidatas`.
     """
     if not texto_glosa:
         return ""
-    candidatos = [m.group(0).strip() for m in _RE_FACTURA_CON_PREFIJO.finditer(texto_glosa)]
-    if not candidatos:
-        candidatos = _RE_FACTURA_SUELTA.findall(texto_glosa)
+    candidatos, _ = _facturas_candidatas(texto_glosa)
     if not candidatos:
         return ""
     try:
@@ -3190,12 +3267,9 @@ async def _analizar_impl(
         # Revisión del 14-10: esa espera puede durar minutos y la pantalla se
         # quedaba en «Leí N soporte(s)…» sin decir nada más (y el canal de pasos
         # en vivo se cierra solo tras 60 s mudo). Ahora se narra mientras dura.
-        _texto_para_rescatar = str(tabla_excel or "")
-        if (
-            (numero_factura or "").strip()
-            or _RE_FACTURA_CON_PREFIJO.search(_texto_para_rescatar)
-            or _RE_FACTURA_SUELTA.search(_texto_para_rescatar)
-        ):
+        # Con la misma regla del rescate (p75, 20-10): un CUPS o una cifra del
+        # texto ya no hacen esperar el índice.
+        if (numero_factura or "").strip() or _facturas_candidatas(str(tabla_excel or ""))[0]:
             from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
 
             def _narrar_la_espera_del_indice(segundos: int) -> None:
@@ -3219,7 +3293,16 @@ async def _analizar_impl(
                 # 19-10): sin ella, la red de los documentos no aportados, el
                 # aviso FALTA-SOPORTE y la relación de soportes no veían el
                 # índice, y «Revisado» decía a la vez que el HEV está y que no.
-                data = data.model_copy(update={"numero_factura": numero_factura})
+                # Si no salió de la fila sino de un rótulo del texto, el escrito
+                # queda NO LISTO hasta que el auditor la confirme (p75, 20-10).
+                data = data.model_copy(
+                    update={
+                        "numero_factura": numero_factura,
+                        "factura_por_confirmar": not es_la_factura_de_la_fila(
+                            tabla_excel, numero_factura
+                        ),
+                    }
+                )
 
         # La nota crédito o el veredicto de la fila que se va a reutilizar,
         # apenas se sabe la factura: antes del OCR de los soportes, del auditor

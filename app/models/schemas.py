@@ -34,6 +34,15 @@ class GlosaInput(BaseModel):
     numero_radicado: Optional[str] = Field(
         default=None, max_length=50, description="Número de radicado de la glosa"
     )
+    # 20-10-2026 (cuarta revisión en contra, p75). Lo pone solo la ruta
+    # /analizar: el campo «N° Factura» venía vacío y la factura salió de un
+    # rótulo del texto («FACTURA 538275»), no de la celda de la fila. Puede ser
+    # la que la entidad nombra en la observación, y el escrito queda NO LISTO
+    # hasta que el auditor la escriba en el campo.
+    factura_por_confirmar: bool = Field(
+        default=False,
+        description="La factura salió del texto de la glosa y el auditor no la ha confirmado",
+    )
     # Tono de la respuesta: conciliador (default), neutral o firme
     tono: Optional[str] = Field(
         default="conciliador",

@@ -4462,6 +4462,32 @@ from app.services.marcas_de_bloqueo import (  # noqa: E402
 from app.services import hecho_sin_historia_clinica as _hecho_sin_hc  # noqa: E402
 
 _RE_FACTURA_HUS = re.compile(r"\bHUS\d{4,12}\b", re.IGNORECASE)
+# La factura con que arranca el texto, sola o con su rótulo: «HUS0000538275 …»,
+# «FACTURA HUS548170 - …», «N° FACTURA: HUS538275 …» (cuarta revisión en
+# contra, 20-10, p75: el rescate de la ruta usa esta misma regla).
+_RE_ARRANCA_CON_LA_FACTURA = re.compile(
+    r"(?:(?:N[°ºO]\.?\s*(?:DE\s+)?)?(?:FACTURA|FACT|FV)(?![A-ZÁÉÍÓÚÑ])\.?\s*"
+    r"(?:(?:N[°ºO]|NRO|NUM(?:ERO)?)\.?\s*|[#:\-]\s*)*)?"
+    r"(HUS\d{4,12})\b",
+    re.IGNORECASE,
+)
+
+
+def facturas_de_la_fila(texto_glosa: str) -> list[str]:
+    """Las facturas HUS que el texto da como la de LA FILA, en mayúsculas.
+
+    Una columna que es solo el número, o el número con que arranca el texto
+    (solo o con su rótulo, «FACTURA HUS548170 - …»). La que se nombra dentro
+    de la observación no: en una glosa de doble facturación (FA2702) la
+    entidad nombra la OTRA factura, donde dice que ya se cobró el servicio.
+    """
+    texto = (texto_glosa or "").strip()
+    celdas = [c.strip() for linea in texto.splitlines() for c in linea.split("\t")]
+    candidatas = [c for c in celdas if _RE_FACTURA_HUS.fullmatch(c)]
+    primera = _RE_ARRANCA_CON_LA_FACTURA.match(texto)
+    if primera:
+        candidatas.insert(0, primera.group(1))
+    return list(dict.fromkeys(c.upper() for c in candidatas))
 
 
 def factura_de_otra_fila(texto_glosa: str, factura_del_campo: str) -> str:
@@ -4476,10 +4502,10 @@ def factura_de_otra_fila(texto_glosa: str, factura_del_campo: str) -> str:
     si el campo está vacío (ahí la ruta ya rescata la del texto). Compara los
     números sin los ceros de relleno: HUS528024 y HUS0000528024 son la misma.
 
-    Solo cuenta la factura de LA FILA: una columna que es solo el número, o el
-    número con que arranca el texto. La que se nombra dentro de la observación
-    no: en una glosa de doble facturación (FA2702) la entidad nombra la OTRA
-    factura, donde dice que ya se cobró el servicio.
+    Solo cuenta la factura de LA FILA (`facturas_de_la_fila`): una columna que
+    es solo el número, o el número con que arranca el texto. La que se nombra
+    dentro de la observación no: en una glosa de doble facturación (FA2702) la
+    entidad nombra la OTRA factura, donde dice que ya se cobró el servicio.
     """
 
     def _numero(factura: str) -> int | None:
@@ -4489,13 +4515,7 @@ def factura_de_otra_fila(texto_glosa: str, factura_del_campo: str) -> str:
     campo = _numero(factura_del_campo)
     if campo is None:
         return ""
-    texto = (texto_glosa or "").strip()
-    celdas = [c.strip() for linea in texto.splitlines() for c in linea.split("\t")]
-    candidatas = [c for c in celdas if _RE_FACTURA_HUS.fullmatch(c)]
-    primera = _RE_FACTURA_HUS.match(texto)
-    if primera:
-        candidatas.insert(0, primera.group(0))
-    del_texto = list(dict.fromkeys(c.upper() for c in candidatas))
+    del_texto = facturas_de_la_fila(texto_glosa)
     if not del_texto or any(_numero(f) == campo for f in del_texto):
         return ""
     return del_texto[0]
@@ -20076,6 +20096,32 @@ class GlosaService:
                     )
             except Exception as _e_fof:
                 logger.debug(f"[FACTURA-DE-OTRA-FILA] aviso no aplicado: {_e_fof}")
+
+            # 20-10-2026 (cuarta revisión en contra, p75) — LA FACTURA SALIÓ DEL
+            # TEXTO. El campo venía vacío y la ruta tomó un número rotulado como
+            # factura fuera de la celda de la fila (`factura_por_confirmar`):
+            # puede ser la que la entidad nombra en la observación. El escrito
+            # se armó con ese expediente y la nombra en el encabezado: NO LISTO
+            # hasta que el auditor la escriba en el campo y vuelva a analizar.
+            try:
+                if (
+                    getattr(data, "factura_por_confirmar", False)
+                    and "LA FACTURA DEL ESCRITO SALIÓ DEL TEXTO DE LA GLOSA" not in dictamen
+                ):
+                    _fact_tx = str(getattr(data, "numero_factura", "") or "").strip().upper()
+                    logger.warning(
+                        f"[FACTURA-POR-CONFIRMAR] {_fact_tx} salió de un rótulo del texto"
+                    )
+                    dictamen = dictamen.rstrip() + (
+                        "\n\n⚠ LA FACTURA DEL ESCRITO SALIÓ DEL TEXTO DE LA GLOSA: el campo "
+                        f"«N° Factura» venía vacío y el motor tomó la {_fact_tx}, que el texto "
+                        "nombra fuera de la celda de la fila (puede ser la que la entidad cita "
+                        f"en su observación). Este escrito se armó con el expediente de la "
+                        f"{_fact_tx}: escriba en el campo «N° Factura» la de esta glosa y "
+                        "vuelva a analizar antes de radicar."
+                    )
+            except Exception as _e_fpc:
+                logger.debug(f"[FACTURA-POR-CONFIRMAR] aviso no aplicado: {_e_fpc}")
 
             # 26-08-2026 — NO RADICAR SIN EL SOPORTE DE LA CAUSAL.
             # Nueve de cada diez dictámenes del lote del 25 afirmaban cosas de
