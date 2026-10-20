@@ -1419,7 +1419,9 @@ async def generar_lote(
                     fecha_recepcion=(
                         g.fecha_recepcion.date().isoformat() if g.fecha_recepcion else None
                     ),
-                    valor_aceptado=str(int(g.valor_aceptado or 0)),
+                    # Con los centavos (sexta revisión en contra, 20-10): con
+                    # str(int(...)) una aceptada de $40.659,50 salía parcial.
+                    valor_aceptado=_pesos_para_el_input(g.valor_aceptado),
                     tabla_excel=texto,
                     numero_factura=g.factura,
                     numero_radicado=g.numero_radicado,

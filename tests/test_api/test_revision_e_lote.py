@@ -81,3 +81,27 @@ def test_una_defensa_sigue_defendiendo(client, db_session, llamadas_ia):  # noqa
     db_session.refresh(g)
     assert (g.estado, g.valor_aceptado, g.codigo_respuesta) == ("RESPONDIDA", 0, "RE9901")
     assert "ACEPTA GLOSA TOTAL" not in _plano(g.dictamen)
+
+
+def test_una_aceptada_con_centavos_no_sale_parcial(client, db_session, llamadas_ia):  # noqa: F811
+    """Sexta revisión en contra (20-10): el lote le cortaba los centavos a lo
+    aceptado ($40.659,50 → $40.659) y la aceptada al 100 % salía con un papel
+    «RE9801 … ACEPTA PARCIALMENTE … LA DIFERENCIA DE $0 NO ES ACEPTADA»,
+    mientras la base y el DGH seguían en RE9702."""
+    g = _guardada(
+        db_session,
+        estado="ACEPTADA",
+        valor_objetado=40_659.5,
+        valor_aceptado=40_659.5,
+        codigo_respuesta="RE9702",
+        auditor_email="gestor@hus.gov.co",
+        texto_glosa_original="AU0601 - AUTORIZACION - CUPS 890201 - Valor objetado: $ 40.659,50",
+        dictamen="<div>papel de antes</div>",
+    )
+    _lote(client, g)
+    db_session.refresh(g)
+    assert (g.estado, g.valor_aceptado, g.codigo_respuesta) == ("ACEPTADA", 40_659.5, "RE9702")
+    papel = _plano(g.dictamen)
+    assert "RE9702" in papel
+    assert "RE9801" not in papel and "PARCIAL" not in papel
+    assert "NO ACEPTA" not in papel
