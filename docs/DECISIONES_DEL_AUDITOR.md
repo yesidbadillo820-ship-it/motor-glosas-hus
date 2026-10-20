@@ -3026,3 +3026,31 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   anota por cuál hoja entró cada glosa. Las glosas de antes no tienen ese
   dato: si una ya contestada llega en la hoja R, se deja como está y se
   avisa. *(20-10-2026 · sexta revisión en contra · decide Yesid; es plata)*
+- **P-94 · La fecha de radicación que escribe el gestor contra la que ya está
+  guardada.** Desde el 20-10, «Analizar glosa» guarda la fecha de radicación
+  del formulario (antes solo guardaba la de recepción, y re-analizar le
+  quitaba el RE9502 a una extemporánea). Si la glosa ya tenía una guardada,
+  por ejemplo la que trajo la importación de recepción, ¿cuál manda?
+  *Mientras tanto:* la base conserva la guardada, el escrito de ese análisis
+  sale con la del formulario y la caja «Revise» se lo dice al gestor.
+  Re-analizar y el lote usan la guardada (DS-15). Otra cosa: las glosas
+  analizadas a mano antes del 20-10 no tienen guardada la fecha de
+  radicación, y un re-analizar o el lote con «Regenerar» les quita el RE9502.
+  ¿Se busca la lista para volver a analizarlas con las fechas? *Mientras
+  tanto:* no se toca nada de lo ya radicado (G-29). *(20-10-2026 · séptima
+  revisión en contra · decide Yesid; es plata)*
+- **P-95 · El plazo del tablero de Vencimientos.** Desde el 20-10 cuenta desde
+  que el hospital recibió la glosa (CO-03: «desde la fecha de cada glosa») y
+  no desde la radicación de la factura: con la fecha de radicación guardada,
+  una glosa recibida hace tres días salía en alerta. Sigue con 20 días
+  hábiles, y CO-03 dice 15. ¿Se pasa a 15 para todas las entidades? Prende
+  más alertas en el tablero, en /alertas y en los borradores del piloto
+  automático. *Mientras tanto:* 20. *(20-10-2026 · séptima revisión en contra
+  · decide Yesid)*
+- **P-96 · El lote con «Regenerar» cuando el escrito nuevo saldría con otro
+  código.** Por ejemplo, la glosa guardada en RE9502 y el escrito nuevo en
+  RE9901. *Mientras tanto:* no se cambia ese escrito, la glosa sale en
+  «Detalle de fallos» con el motivo y el gestor la rehace con «Re-analizar».
+  La otra opción es guardar el escrito nuevo y cambiar también el código de
+  la base. *(20-10-2026 · séptima revisión en contra · decide Yesid; es
+  plata)*

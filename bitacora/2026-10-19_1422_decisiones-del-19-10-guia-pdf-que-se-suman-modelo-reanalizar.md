@@ -354,6 +354,44 @@ quedaron todos arreglados:
 Nada de esto llegó al PC: el PR #986 sigue sin fusionar, así que en la base de
 cartera no quedó ninguna fila juntada ni duplicada por la quinta revisión.
 
+**14. La séptima revisión en contra (20-10).** Buscó solo defectos de
+severidad alta en lo que cambió en la sexta. Confirmó 3 (uno alto, uno medio y
+uno bajo). El verificador descartó un cuarto porque ya estaba anotado como
+pregunta, pero era real y también se arregló:
+
+- **Re-analizar le quitaba la extemporaneidad a una glosa.** Una glosa
+  analizada con sus fechas en el formulario salía RE9502 («ACEPTACIÓN
+  TÁCITA»). Al re-analizarla, o al regenerarla en el lote, pasaba a RE9901
+  en la base, en el escrito y en el Excel del DGH. La causa: «Analizar glosa»
+  guardaba la fecha de recepción pero no la de radicación. Ahora guarda las
+  dos, también por la importación masiva. Si la glosa ya tenía una fecha de
+  radicación (la que trae la importación de recepción), se conserva y la caja
+  «Revise» avisa del choque (P-94).
+- **El escrito no decía cuánto se acepta cuando la cifra era exactamente
+  $100.000 o $1.000.000.** Una limpieza vieja del motor cambiaba esa cifra,
+  aunque la hubiera escrito el propio motor, por «EL VALOR OBJETADO CONSIGNADO
+  EN EL EXPEDIENTE»: «SE RECONOCE COMO PROCEDENTE LA SUMA DE EL VALOR
+  OBJETADO…». Le pasaba a «Aceptar parcial» y a «Aceptar 100 %», en el
+  párrafo y en el cuadro, y nada lo frenaba. Ahora esa limpieza recibe las
+  cifras de la glosa y las que escribió el motor, y las respeta. Una cifra
+  inventada por la IA se sigue cambiando.
+- **Restaurar versiones:** ya se puede restaurar una glosa informativa de $0
+  y una importada que la IA contestó con un código distinto de RE9901.
+
+Lo que cambia y se nota:
+
+- El tablero de Vencimientos cuenta el plazo desde que el hospital recibió la
+  glosa, como dice CO-03, y no desde la radicación de la factura. Sigue con
+  20 días hábiles; CO-03 dice 15 (P-95).
+- En el lote con «Regenerar», si el escrito nuevo saldría con otro código que
+  el guardado, no se cambia: la glosa sale en «Detalle de fallos» para
+  rehacerla con «Re-analizar» (P-96).
+- En el Excel del DGH, la columna FacturaCartera.Fecha de las glosas
+  analizadas a mano sale con la fecha de radicación que escribió el gestor. Antes
+  salía la fecha en que se creó la fila en el motor.
+
+Control completo VERDE con 21.744 pruebas.
+
 **Comprobado en el navegador** (Chromium) con el motor de prueba. Después de
 la revisión, los agentes repitieron en Chromium cada escenario: el 422 y el
 reintento con la misma plata, «Aceptar 100 %» en la glosa abierta (sale
@@ -435,6 +473,15 @@ revisión:
     valor que cambia la entidad al volver a subir la recepción (¿manda el
     guardado o el del archivo?) y la inicial contestada que llega en la hoja
     R con el mismo consecutivo (¿es la ratificación o la misma glosa?);
+  - **P-94 a P-96** (séptima revisión): cuál fecha de radicación manda
+    cuando choca la del formulario con la guardada (y si se buscan las glosas
+    analizadas a mano antes del 20-10, que no la tienen), el plazo del
+    tablero de Vencimientos (¿15 o 20 días hábiles?) y el lote con
+    «Regenerar» cuando cambiaría el código;
+  - la limpieza de cifras inventadas de la Ronda 13 no corre en los textos
+    fijos que arma el motor: se cae sin avisar, porque busca las cláusulas
+    del contrato, que solo existen cuando escribe la IA. Hoy no hace daño,
+    pero si un texto fijo llevara una cifra inventada, nadie la cambiaría;
   - de la cuarta revisión: con cifras distintas y «Defender», el papel
     discute la cifra del texto y la fila dice otra (venía de antes); una HUS
     nombrada a mitad del texto ya no se rescata ni se ofrece («Glosa de la
@@ -465,6 +512,9 @@ revisión:
   - volver a subir por «Importar recepción» un archivo con una glosa ya
     contestada y otra FECHA RECEPCION: la glosa conserva su respuesta y la
     pantalla dice que solo se corrigió lo de la recepción;
+  - analizar una glosa extemporánea con las fechas en el formulario y
+    re-analizarla: debe seguir en RE9502;
+  - «Aceptar parcial» de $100.000: el escrito debe decir «$100.000»;
   - subir un PDF con una factura que tenga soportes en el servidor;
   - subir una historia clínica real y preguntarle dónde dice que se hizo el
     procedimiento, la fecha y el médico.
@@ -583,6 +633,18 @@ revisión:
     `auto_responder_service.py` no trabaja una glosa con una decisión tomada;
     `static/importar-recepcion.html`, `htmlContestadasParaRevisar`;
   - `tests/conftest.py`: `_limite_de_analisis_en_cero`.
+- Séptima revisión en contra:
+  - `glosa_repository.py`: `crear` recibe `fecha_radicacion_factura`;
+    `analizar.py` la guarda (en el anti-duplicado, solo si falta) y
+    `aviso_de_choque_de_radicacion`;
+  - `glosas.py`: la importación masiva guarda la fecha y el código del papel;
+    el lote no cambia el escrito si el código saldría distinto;
+  - `vencimiento_dinamico.py`: `dias_restantes_de` cuenta desde la recepción;
+  - `glosa_service.py`: `_neutralizar_alucinaciones_prompt` recibe
+    `cifras_legitimas` (el texto de la glosa, el objetado, el facturado, el
+    pactado, lo aceptado, la diferencia y el texto fijo del motor);
+  - `plata_de_la_version.py`: sin código guardado se compara con el del papel
+    vigente; la informativa RE9701 se lee como $0.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MP-03 a MP-09; sin P-74…P-79 de
   «Analizar glosa» en la sección 7.
 - Pruebas:
@@ -598,6 +660,11 @@ revisión:
   - P-80: `tests/test_services/test_consulta_soportes.py`,
     `tests/test_api/test_consulta_soportes_ruta.py` y
     `tests/test_frontend/test_preguntas_a_los_pdf.py`;
+  - séptima revisión: `tests/test_api/test_revision_g_fecha.py` y
+    `tests/test_api/test_revision_g_cifra.py` (nuevas), y más casos en
+    `test_restaurar_version_no_cambia_la_plata.py`,
+    `tests/test_services/test_vencimiento_dinamico.py` y
+    `test_revisado_separa_lo_que_pide_actuar.py`;
   - sexta revisión: `tests/test_api/test_revision_f_fila.py`,
     `tests/test_api/test_restaurar_version_no_cambia_la_plata.py`,
     `tests/test_api/test_revision_f_reimportar_recepcion.py`,
