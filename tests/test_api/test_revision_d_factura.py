@@ -509,3 +509,165 @@ class TestLaPorConfirmarEncuentraLaFilaConSuFactura:
         # La fila conserva la factura confirmada: el campo vacío no se la borra.
         assert [(i, f) for i, f, *_ in self._filas()] == [(uno["glosa_id"], LA_DE_LA_FILA)]
         assert self._dgh() == [(LA_DE_LA_FILA, "RE9901")]
+
+
+# ── 4. Segunda vuelta de la sexta revisión (20-10) ─────────────────────────
+
+
+def _filas_del_texto(texto):
+    from app.database import SessionLocal
+    from app.models.db import GlosaRecord
+
+    s = SessionLocal()
+    try:
+        return [
+            (g.id, (g.factura or "").strip(), g.estado, g.valor_objetado, g.codigo_respuesta)
+            for g in s.query(GlosaRecord)
+            .filter(GlosaRecord.texto_glosa_original == texto)
+            .order_by(GlosaRecord.id)
+        ]
+    finally:
+        s.close()
+
+
+def _borrar_el_texto(texto):
+    from app.database import SessionLocal
+    from app.models.db import GlosaRecord
+
+    s = SessionLocal()
+    try:
+        s.query(GlosaRecord).filter(GlosaRecord.texto_glosa_original == texto).delete(
+            synchronize_session=False
+        )
+        s.commit()
+    finally:
+        s.close()
+
+
+def _dgh_del_texto(texto):
+    from app.database import SessionLocal
+    from app.models.db import GlosaRecord
+    from app.services.exportar_dgh import generar_filas_dgh
+
+    s = SessionLocal()
+    try:
+        glosas = s.query(GlosaRecord).filter(GlosaRecord.texto_glosa_original == texto).all()
+        return [
+            (f["FacturaCartera.Factura"], f["CODIGO RESPUESTA"])
+            for f in generar_filas_dgh(s, glosas)
+        ]
+    finally:
+        s.close()
+
+
+SIN_SERVIDOR = [
+    f"HUS0000{LA_DE_LA_FILA}\t{AU0601} - SIN SERVIDOR",
+    f"{LA_DE_LA_FILA}\t{AU0601} - SIN SERVIDOR",
+    f"{AU0601} - SIN SERVIDOR - REVISADA LA FACTURA {LA_DE_LA_FILA}",
+]
+
+
+class TestSinElServidorLaFacturaDelTextoTambienJunta:
+    """Punto 1. El texto nombra la factura (la de la fila o la rotulada), pero
+    el servidor no la tiene: es de 2025, o el índice no responde. El campo va
+    vacío y la glosa se guarda sin factura. Con 8ef820af, volver a darle
+    Analizar dejaba otra fila sin factura con el mismo objetado: lo glosado
+    salía doble (afe447a1 la dejaba en una). Ahora cuenta la única factura que
+    el texto nombra."""
+
+    @pytest.fixture(autouse=True)
+    def _base_limpia(self, client):
+        """Con `client`: las tablas ya existen cuando se limpia."""
+        for t in SIN_SERVIDOR:
+            _borrar_el_texto(t)
+        yield
+        for t in SIN_SERVIDOR:
+            _borrar_el_texto(t)
+
+    @pytest.mark.parametrize("texto", SIN_SERVIDOR, ids=["fila-hus", "fila-numero", "rotulada"])
+    def test_vacio_y_vacio_es_una_sola_fila(self, client, monkeypatch, tmp_path, texto):
+        _servidor(monkeypatch, tmp_path, [LA_OTRA])
+        uno, _ = _analizar(client, monkeypatch, texto)
+        dos, _ = _analizar(client, monkeypatch, texto)
+        assert dos["glosa_id"] == uno["glosa_id"]
+        filas = _filas_del_texto(texto)
+        assert filas == [(uno["glosa_id"], "", "RESPONDIDA", 1_840_000, "RE9901")]
+        assert _dgh_del_texto(texto) == [("", "RE9901")]
+
+    @pytest.mark.parametrize("texto", SIN_SERVIDOR[:1], ids=["fila-hus"])
+    def test_sin_indice_tampoco_duplica(self, client, monkeypatch, tmp_path, texto):
+        def _caido():
+            raise RuntimeError("el índice no responde")
+
+        monkeypatch.setattr(sas, "get_indexer", _caido)
+        uno, _ = _analizar(client, monkeypatch, texto)
+        dos, _ = _analizar(client, monkeypatch, texto)
+        assert dos["glosa_id"] == uno["glosa_id"]
+        assert len(_filas_del_texto(texto)) == 1
+
+    def test_vacio_y_despues_la_factura_en_el_campo_es_la_misma_fila(
+        self, client, monkeypatch, tmp_path
+    ):
+        texto = SIN_SERVIDOR[0]
+        _servidor(monkeypatch, tmp_path, [LA_OTRA])
+        uno, _ = _analizar(client, monkeypatch, texto)
+        dos, _ = _analizar(client, monkeypatch, texto, numero_factura=f"HUS0000{LA_DE_LA_FILA}")
+        assert dos["glosa_id"] == uno["glosa_id"]
+        assert [f[:2] for f in _filas_del_texto(texto)] == [
+            (uno["glosa_id"], f"HUS0000{LA_DE_LA_FILA}")
+        ]
+
+
+FA2702_SIN_HUS = (
+    f"FA2702 - COBRO DOBLE: YA FUE FACTURADO EN LA FACTURA {LA_OTRA} - "
+    "CONSULTA DE URGENCIAS - Valor objetado: $ 45.000"
+)
+
+
+class TestLaFa2702ConLaOtraPorConfirmar:
+    """Punto 2. En una FA2702 sin HUS, la factura por confirmar es la OTRA (la
+    514201, donde la entidad dice que ya se cobró). El auditor escribe la buena
+    (547913), como pide el aviso, y vuelve a analizar. La fila sin factura del
+    primer análisis no se junta con esta: con el mismo texto, dos glosas
+    distintas pueden nombrar la misma otra factura, y juntarlas le pisaría la
+    plata a la primera. Lo decide Yesid; mientras tanto se toma el lado seguro:
+    no se toca lo guardado y la respuesta nombra esa fila
+    (`glosa_sin_factura_del_mismo_texto`) para que el gestor la revise. Antes
+    quedaban las dos filas sin ningún aviso, y lo glosado salía doble."""
+
+    @pytest.fixture(autouse=True)
+    def _base_limpia(self, client):
+        _borrar_el_texto(FA2702_SIN_HUS)
+        yield
+        _borrar_el_texto(FA2702_SIN_HUS)
+
+    def test_escribir_la_buena_no_pisa_la_fila_sin_factura_y_la_nombra(
+        self, client, monkeypatch, tmp_path
+    ):
+        _servidor(monkeypatch, tmp_path, [LA_OTRA, LA_DE_LA_FILA])
+        uno, _ = _analizar(client, monkeypatch, FA2702_SIN_HUS)
+        assert uno["bloqueado_para_radicar"] is True
+        assert uno.get("glosa_sin_factura_del_mismo_texto") is None
+        guardada = _filas_del_texto(FA2702_SIN_HUS)
+        assert guardada == [(uno["glosa_id"], "", "RESPONDIDA", 45_000, "RE9901")]
+
+        dos, _ = _analizar(client, monkeypatch, FA2702_SIN_HUS, numero_factura=LA_DE_LA_FILA)
+        assert dos["glosa_id"] != uno["glosa_id"]
+        # La primera sigue como estaba.
+        filas = _filas_del_texto(FA2702_SIN_HUS)
+        assert filas[0] == guardada[0]
+        assert filas[1][:2] == (dos["glosa_id"], LA_DE_LA_FILA)
+        # Y la respuesta la nombra, con su plata.
+        assert dos["glosa_sin_factura_del_mismo_texto"] == {
+            "id": uno["glosa_id"],
+            "estado": "RESPONDIDA",
+            "valor_objetado": 45_000,
+            "valor_aceptado": 0,
+            "codigo_respuesta": "RE9901",
+        }
+
+        # Repetir con la buena reutiliza la suya, y sigue avisando.
+        tres, _ = _analizar(client, monkeypatch, FA2702_SIN_HUS, numero_factura=LA_DE_LA_FILA)
+        assert tres["glosa_id"] == dos["glosa_id"]
+        assert tres["glosa_sin_factura_del_mismo_texto"]["id"] == uno["glosa_id"]
+        assert len(_filas_del_texto(FA2702_SIN_HUS)) == 2

@@ -25,7 +25,7 @@ from app.core.logging_utils import logger, set_request_id
 from app.core.rate_limit import limiter
 from app.database import get_db
 from app.models.db import UsuarioRecord
-from app.models.schemas import GlosaInput, GlosaResult
+from app.models.schemas import GlosaGuardadaSinFactura, GlosaInput, GlosaResult
 from app.repositories.contrato_repository import ContratoRepository
 from app.repositories.glosa_repository import GlosaRepository
 from app.services.glosa_ia_prompts import get_contrato
@@ -363,6 +363,19 @@ def _inventario_de_soportes(
     )
 
 
+def _filas_del_mismo_servicio(db, codigo_glosa, etapa, cups):
+    """Las filas guardadas con el mismo código de glosa, etapa y CUPS. Sin
+    CUPS, solo las que tampoco lo tienen (15-09-2026: no se adivina)."""
+    from sqlalchemy import or_ as _or
+
+    from app.models.db import GlosaRecord as _GR
+
+    q = db.query(_GR).filter(_GR.codigo_glosa == codigo_glosa).filter(_GR.etapa == etapa)
+    if cups:
+        return q.filter(_GR.cups_servicio == cups)
+    return q.filter(_or(_GR.cups_servicio.is_(None), _GR.cups_servicio == ""))
+
+
 def _fila_con_la_misma_factura(q, factura: str):
     """La fila más reciente de `q` con el mismo número de factura, escrito como
     sea: «547913» y «HUS0000547913» son la misma factura."""
@@ -423,6 +436,19 @@ def fila_que_se_puede_reutilizar(
         la regla de MP-07 (`_facturas_candidatas`; es el mismo texto de la fila
         guardada) y es la de este análisis. Si el texto no nombra ninguna, o
         nombra varias, sale una fila nueva.
+
+    20-10-2026 (segunda vuelta de la sexta revisión) — el análisis sin
+    factura. Si el campo va vacío y el servidor no reconoce la factura del
+    texto (es de 2025, o el índice no responde), no hay ni la del campo ni la
+    por confirmar, y se creaba otra fila sin factura cada vez que el gestor le
+    volvía a dar Analizar: lo glosado salía doble. Ahora, en ese caso, cuenta
+    como la de este análisis la ÚNICA factura que el texto nombra con la misma
+    regla (`_facturas_candidatas`): es el mismo texto de la fila guardada, así
+    que la factura coincide. Si el texto no nombra ninguna o nombra varias,
+    sigue saliendo una fila nueva. Con la factura en el campo o por confirmar
+    se sigue exigiendo que coincida: si no, la fila sin factura puede ser otra
+    glosa y no se le pisa la plata (la respuesta la nombra, ver
+    `glosa_sin_factura_del_mismo_texto`).
     """
     if not codigo_glosa:
         return None
@@ -431,29 +457,70 @@ def fila_que_se_puede_reutilizar(
 
     from app.models.db import GlosaRecord as _GR
 
-    q = db.query(_GR).filter(_GR.codigo_glosa == codigo_glosa).filter(_GR.etapa == etapa)
-    if cups:
-        q = q.filter(_GR.cups_servicio == cups)
-    else:
-        q = q.filter(_or(_GR.cups_servicio.is_(None), _GR.cups_servicio == ""))
+    q = _filas_del_mismo_servicio(db, codigo_glosa, etapa, cups)
     if numero_factura:
         fila = q.filter(_GR.factura == numero_factura).order_by(_GR.creado_en.desc()).first()
         if fila is not None:
             return fila
+    if not (texto or "").strip():
+        return None
+    nombradas, _ = _facturas_candidatas(texto)
     la_de_este_analisis = numero_factura or factura_por_confirmar
-    if not _cifras(la_de_este_analisis) or not (texto or "").strip():
+    if not _cifras(la_de_este_analisis) and len(nombradas) == 1:
+        la_de_este_analisis = nombradas[0]
+    if not _cifras(la_de_este_analisis):
         return None
     del_mismo_texto = q.filter(_GR.texto_glosa_original == texto)
     fila = _fila_con_la_misma_factura(del_mismo_texto, la_de_este_analisis)
     if fila is not None:
         return fila
-    nombradas, _ = _facturas_candidatas(texto)
     if len(nombradas) != 1 or _cifras(nombradas[0]) != _cifras(la_de_este_analisis):
         return None
     return (
         del_mismo_texto.filter(_or(_GR.factura.is_(None), _GR.factura == ""))
         .order_by(_GR.creado_en.desc())
         .first()
+    )
+
+
+def glosa_sin_factura_del_mismo_texto(db, glosa, etapa, cups):
+    """La OTRA glosa guardada sin factura con el mismo código, etapa, CUPS y
+    texto que `glosa` (la que se acaba de guardar), o None.
+
+    20-10-2026 (segunda vuelta de la sexta revisión) — en una FA2702 sin HUS,
+    la factura por confirmar es la OTRA (donde la entidad dice que ya se
+    cobró). El gestor escribe la buena, como pide el aviso, y vuelve a
+    analizar: la fila sin factura del primer análisis no se reutiliza, porque
+    con el mismo texto dos glosas distintas pueden nombrar la misma otra
+    factura, y juntarlas le pisaría la plata a la primera. Lo decide Yesid;
+    mientras tanto no se toca lo guardado y la respuesta la nombra, para que
+    el gestor vea que, si es la misma glosa, lo glosado sale doble. Vale igual
+    para el texto de plantilla que no nombra factura (dos filas, como antes de
+    df9bd89b). Es un dato: no cambia ni el escrito ni la plata.
+    """
+    from sqlalchemy import or_ as _or
+
+    from app.models.db import GlosaRecord as _GR
+
+    texto = getattr(glosa, "texto_glosa_original", None) or ""
+    if not getattr(glosa, "codigo_glosa", None) or not texto.strip():
+        return None
+    otra = (
+        _filas_del_mismo_servicio(db, glosa.codigo_glosa, etapa, cups)
+        .filter(_GR.texto_glosa_original == texto)
+        .filter(_or(_GR.factura.is_(None), _GR.factura == ""))
+        .filter(_GR.id != glosa.id)
+        .order_by(_GR.creado_en.desc())
+        .first()
+    )
+    if otra is None:
+        return None
+    return GlosaGuardadaSinFactura(
+        id=otra.id,
+        estado=otra.estado,
+        valor_objetado=float(otra.valor_objetado or 0),
+        valor_aceptado=float(otra.valor_aceptado or 0),
+        codigo_respuesta=otra.codigo_respuesta or None,
     )
 
 
@@ -2109,6 +2176,14 @@ async def _persistir_y_responder(
     resultado.tipo = tipo_final
     resultado.dictamen = dictamen_final
     resultado.glosa_id = glosa.id
+    # La otra fila sin factura del mismo texto, si quedó aparte (segunda vuelta
+    # de la sexta revisión, 20-10): la pantalla la nombra. No toca nada.
+    try:
+        resultado.glosa_sin_factura_del_mismo_texto = glosa_sin_factura_del_mismo_texto(
+            db, glosa, etapa, cup_ext
+        )
+    except Exception as _e_gemela:
+        logger.debug(f"[{req_id}] [ANTI-DUP] fila sin factura del mismo texto: {_e_gemela}")
     try:
         from app.api.routers.versiones import guardar_version
 

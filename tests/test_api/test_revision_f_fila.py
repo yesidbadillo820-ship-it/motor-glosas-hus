@@ -20,10 +20,24 @@ confirmar (MP-07) no dejara la misma glosa dos veces. Dejó dos huecos:
    factura, y conserva su factura. Las secuencias con el índice de verdad
    están en `test_revision_d_factura.py`.
 
+Segunda vuelta de la misma revisión (20-10):
+
+1. Con el campo vacío y la factura del texto que el servidor no reconoce (es
+   de 2025, o el índice no responde), el análisis no traía ninguna factura y
+   volver a darle Analizar dejaba otra fila sin factura: lo glosado salía
+   doble. Ahora cuenta la ÚNICA factura que el texto nombra.
+2. Cuando la fila sin factura del mismo texto no se reutiliza (en una FA2702
+   la por confirmar es la OTRA factura, y el gestor escribe la buena), no se
+   le pisa la plata, pero la respuesta la nombra
+   (`glosa_sin_factura_del_mismo_texto`) para que el gestor la revise. Si es
+   la misma glosa o no, lo decide Yesid.
+
 Corre el motor de verdad, con la IA reemplazada por un texto fijo.
 """
 
 from __future__ import annotations
+
+import pytest
 
 from app.models.db import GlosaRecord
 from tests.test_api.test_revision_b_plata import (  # noqa: F401 — fixtures
@@ -174,17 +188,53 @@ class TestQueFilaSinFacturaSeReutiliza:
         g = self._sin_factura(db_session, self.TEXTO)
         assert self._buscar(db_session, "", self.TEXTO, por_confirmar=LA_DE_LA_FILA) is g
 
-    def test_sin_ninguna_factura_en_el_analisis_no(self, db_session):  # noqa: F811
-        """El texto nombra una factura, pero el servidor no la reconoció y el
-        campo va vacío: este análisis no tiene factura con que comparar."""
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            f"{AU0601} - REVISADA LA FACTURA {LA_DE_LA_FILA}",
+            f"HUS0000{LA_DE_LA_FILA}\t{AU0601}",
+            f"{LA_DE_LA_FILA}\t{AU0601}",
+        ],
+        ids=["rotulada", "fila-hus", "fila-numero"],
+    )
+    def test_sin_factura_en_el_analisis_cuenta_la_unica_que_nombra_el_texto(
+        self,
+        db_session,  # noqa: F811
+        texto,
+    ):
+        """Segunda vuelta de la sexta revisión (20-10). El texto nombra una
+        factura, pero el servidor no la tiene (es de 2025, o el índice no
+        responde) y el campo va vacío: la glosa se guardó sin factura. Antes,
+        volver a darle Analizar (para cambiar a «Aceptar», por ejemplo) dejaba
+        otra fila sin factura con el mismo objetado, y lo glosado salía doble.
+        Ahora cuenta la ÚNICA factura que el texto nombra: es el mismo texto de
+        la fila guardada, así que la factura coincide."""
+        g = self._sin_factura(db_session, texto)
+        assert self._buscar(db_session, "", texto) is g
+
+    def test_sin_factura_en_el_analisis_toma_la_fila_que_ya_la_tiene(
+        self,
+        db_session,  # noqa: F811
+    ):
+        """Con el mismo texto, la fila que ya tiene esa factura gana, y la
+        conserva (`_persistir_y_responder` no le borra la factura)."""
+        con = self._sin_factura(db_session, self.TEXTO, factura=f"HUS0000{LA_DE_LA_FILA}")
         self._sin_factura(db_session, self.TEXTO)
-        assert self._buscar(db_session, "", self.TEXTO) is None
+        assert self._buscar(db_session, "", self.TEXTO) is con
 
     def test_el_texto_que_nombra_dos_facturas_no_se_adivina(self, db_session):  # noqa: F811
         texto = f"{AU0601} - FACTURA {LA_DE_LA_FILA} - VER FACTURA 600123"
         self._sin_factura(db_session, texto)
         assert self._buscar(db_session, LA_DE_LA_FILA, texto) is None
         assert self._buscar(db_session, "", texto, por_confirmar=LA_DE_LA_FILA) is None
+        assert self._buscar(db_session, "", texto) is None
+
+    def test_la_del_campo_que_no_es_la_que_nombra_el_texto_no(self, db_session):  # noqa: F811
+        """La del campo manda: si no es la que nombra el texto, la fila sin
+        factura puede ser otra glosa y no se le pisa la plata (punto 2 de la
+        segunda vuelta: lo decide Yesid; mientras tanto, se avisa)."""
+        self._sin_factura(db_session, self.TEXTO)
+        assert self._buscar(db_session, "HUS0000600123", self.TEXTO) is None
 
     def test_la_por_confirmar_prefiere_la_fila_con_esa_factura(self, db_session):  # noqa: F811
         """Hallazgo 3: la fila que ya tiene la factura gana a la que no la
@@ -222,3 +272,51 @@ class TestQueFilaSinFacturaSeReutiliza:
     ):
         self._sin_factura(db_session, self.TEXTO, factura=f"HUS1{LA_DE_LA_FILA}")
         assert self._buscar(db_session, "", self.TEXTO, por_confirmar=LA_DE_LA_FILA) is None
+
+
+# ── La glosa guardada sin factura con el mismo texto se nombra ──
+
+
+class TestLaGlosaSinFacturaDelMismoTextoSeAvisa:
+    """Segunda vuelta de la sexta revisión (20-10), punto 2. Cuando la fila sin
+    factura del mismo texto NO se reutiliza (el texto no nombra factura, o la
+    del campo no es la que nombra), puede ser otra glosa y no se le pisa la
+    plata. Pero si es la misma, lo glosado sale doble. La respuesta la nombra
+    (`glosa_sin_factura_del_mismo_texto`) y la pantalla lo dice; decide el
+    gestor. Antes no se decía nada."""
+
+    def test_la_segunda_nombra_la_primera_sin_factura(self, client, db_session):  # noqa: F811
+        a = _post(client, modo_respuesta="aceptar_total", numero_radicado="RAD-A")
+        assert a.get("glosa_sin_factura_del_mismo_texto") is None
+        b = _post(client, numero_factura=OTRA_FACTURA)
+        assert b["glosa_id"] != a["glosa_id"]
+        assert b["glosa_sin_factura_del_mismo_texto"] == {
+            "id": a["glosa_id"],
+            "estado": "ACEPTADA",
+            "valor_objetado": 804_000,
+            "valor_aceptado": 804_000,
+            "codigo_respuesta": "RE9702",
+        }
+        # Avisar no toca la primera.
+        assert _filas(db_session)[0] == LA_PRIMERA
+
+    def test_dos_sin_factura_tambien_se_nombra(self, client, db_session):  # noqa: F811
+        a = _post(client, modo_respuesta="aceptar_total", numero_radicado="RAD-A")
+        b = _post(client)
+        assert b["glosa_sin_factura_del_mismo_texto"]["id"] == a["glosa_id"]
+
+    def test_con_otro_texto_no_se_nombra(self, client, db_session):  # noqa: F811
+        _post(client, modo_respuesta="aceptar_total")
+        otro = PLANTILLA.replace("CONSULTA", "CONSULTA DE CONTROL")
+        b = _post(client, tabla_excel=otro, numero_factura=OTRA_FACTURA)
+        assert b.get("glosa_sin_factura_del_mismo_texto") is None
+
+    def test_la_misma_fila_reutilizada_no_se_nombra_a_si_misma(
+        self,
+        client,  # noqa: F811
+        db_session,  # noqa: F811
+    ):
+        a = _post(client, numero_factura=OTRA_FACTURA)
+        b = _post(client, numero_factura=OTRA_FACTURA)
+        assert b["glosa_id"] == a["glosa_id"]
+        assert b.get("glosa_sin_factura_del_mismo_texto") is None
