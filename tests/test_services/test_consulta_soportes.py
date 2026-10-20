@@ -2686,3 +2686,69 @@ class TestElTextoGiradoNoHaceDeTextoAUnEscaneado:
         doc = _leida("DQX.pdf", datos)
         assert doc.escaneadas == set() and doc.con_texto(0)
 
+
+REGISTRO_INTRAOPERATORIO = [
+    "REGISTRO INTRAOPERATORIO",
+    "Fecha: 12/07/2026  Hora inicio: 08:40",
+    "Procedimiento realizado: Colecistectomia laparoscopica",
+    "Cirujano: DR. JUAN CARLOS PEREZ GOMEZ",
+    "Anestesia: General",
+    "Complicaciones: Ninguna",
+    "Sangrado: 50 cc",
+    "Hora fin: 09:55",
+    "Destino: Recuperacion",
+]
+
+
+def _hoja_sobre_plantilla(lineas: list[str], *, desde: float = 150, paso: float = 22) -> bytes:
+    """Una hoja de texto corta impresa sobre una plantilla de imagen de toda
+    la hoja (el logo de fondo)."""
+    pymupdf = pytest.importorskip("pymupdf")
+    pdf = pymupdf.open()
+    p = pdf.new_page(width=595, height=842)
+    imagen = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 60, 80), 0)
+    imagen.clear_with(245)
+    p.insert_image(p.rect, pixmap=imagen, overlay=False)
+    for k, linea in enumerate(lineas):
+        p.insert_text((60, desde + paso * k), linea, fontsize=11)
+    return pdf.tobytes()
+
+
+class TestLaHojaCortaSobreUnaPlantilla:
+    """Revisión d, hallazgo 8: con menos de 300 letras, la hoja salía
+    escaneada apenas la imagen tapaba más de la mitad, sin mirar dónde está
+    el texto ni cuánto cubre. Un registro intraoperatorio de 9 renglones
+    sobre el logo de fondo nunca llegaba a la IA."""
+
+    PREGUNTA = "¿Dónde dice que se le hizo la colecistectomía y qué cirujano?"
+
+    def test_el_registro_sobre_la_plantilla_es_de_texto(self):
+        doc = _leida("REG.pdf", _hoja_sobre_plantilla(REGISTRO_INTRAOPERATORIO))
+        assert cs.MIN_LETRAS_PAGINA <= doc.letras[0] < cs.MAX_LETRAS_ESCANEADA
+        assert doc.escaneadas == set() and doc.con_texto(0)
+
+    def test_la_ia_lo_ve_y_lo_encuentra(self, ia):
+        cita = "Procedimiento realizado: Colecistectomia laparoscopica"
+        ia.respuestas = [_contenido([_hallazgo(archivo="REG.pdf", pagina=1, cita=cita)])]
+        r = _preguntar(
+            self.PREGUNTA,
+            [("REG.pdf", _hoja_sobre_plantilla(REGISTRO_INTRAOPERATORIO), cs.ORIGEN_SUBIDO)],
+        )
+        assert r["paginas_sin_texto"] == []
+        assert "Colecistectomia" in ia.llamadas[0]["messages"][1]["content"]
+        assert r["estado"] == cs.ESTADO_ENCONTRADO, r["respuesta"]
+
+    def test_pocos_renglones_siguen_siendo_escaneada(self):
+        """4 renglones cubren lo que un marco: el lado seguro."""
+        doc = _leida("REG.pdf", _hoja_sobre_plantilla(REGISTRO_INTRAOPERATORIO[:4]))
+        assert doc.escaneadas == {1}
+
+    def test_el_texto_solo_arriba_sigue_siendo_escaneada(self):
+        """Los 9 renglones en el encabezado: nada en el cuerpo."""
+        doc = _leida("REG.pdf", _hoja_sobre_plantilla(REGISTRO_INTRAOPERATORIO, desde=20, paso=20))
+        assert doc.escaneadas == {1}
+
+    def test_un_sello_en_el_medio_sigue_siendo_escaneada(self):
+        datos = _hoja_sobre_plantilla(["RECIBIDO 12/07/2026", "VENTANILLA UNICA HUS"], desde=420)
+        doc = _leida("ESC.pdf", datos)
+        assert doc.escaneadas == {1}

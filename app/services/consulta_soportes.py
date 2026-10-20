@@ -84,7 +84,10 @@ TOPE_POR_PAGINA = 5_000
 MIN_LETRAS_PAGINA = 20
 # Una página casi toda imagen (más de la mitad tapada) y con menos letras que
 # esto es una escaneada con un encabezado o un sello de texto encima: lo que
-# importa está en la imagen y el motor no lo lee.
+# importa está en la imagen y el motor no lo lee. Salvo que su texto esté en
+# el cuerpo (MAX_TEXTO_EN_EL_CUERPO o más) Y cubra MIN_ALTO_DEL_TEXTO del
+# alto, o más: es una hoja corta impresa sobre una plantilla (revisión d del
+# 19-10, hallazgo 8).
 MAX_LETRAS_ESCANEADA = 300
 MIN_TAPADO_POR_IMAGEN = 0.5
 # Con más letras, también lo es si casi todo su texto está en el encabezado y
@@ -490,7 +493,14 @@ def _es_escaneada(pagina: Any, letras: int) -> bool:
     MAX_LETRAS_ESCANEADA letras) o con el texto solo arriba y abajo
     (encabezado y pie), cubriendo poco de la hoja."""
     if letras < MAX_LETRAS_ESCANEADA:
-        return _tapado_por_imagenes(pagina) > MIN_TAPADO_POR_IMAGEN
+        # Salvo que el texto esté en el cuerpo Y cubra el alto de una hoja de
+        # texto: el registro corto impreso sobre una plantilla de imagen de
+        # toda la hoja (revisión d del 19-10, hallazgo 8). Un sello o un
+        # encabezado no hacen las dos cosas.
+        return _tapado_por_imagenes(pagina) > MIN_TAPADO_POR_IMAGEN and not (
+            _texto_en_el_cuerpo(pagina) >= MAX_TEXTO_EN_EL_CUERPO
+            and _alto_del_texto(pagina) >= MIN_ALTO_DEL_TEXTO
+        )
     try:
         # Barato: una página sin imágenes (casi todas) ni se mide.
         if not pagina.get_images():
