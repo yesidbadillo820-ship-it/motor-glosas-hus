@@ -2017,10 +2017,19 @@ async def _persistir_y_responder(
     # quedaba RESPONDIDA. Mismo freno que re-analizar (MP-08).
     from app.api.routers.glosas import (
         _nota_credito_de,
+        _solo_la_fecha,
         _veredicto_de_la_eps,
         cambiar_lo_que_no_es_el_papel,
         freno_de_lo_ya_cerrado,
     )
+
+    # 20-10-2026 (séptima revisión en contra): la fecha de radicación de la
+    # factura que el gestor escribió en «F. Radicación» también se guarda. Solo
+    # se guardaba la de recepción, y «Re-analizar» y el lote, que trabajan con
+    # las fechas guardadas (DS-15), ya no veían la extemporaneidad: la glosa
+    # pasaba de RE9502 a RE9901 en la base, en el papel y en el Excel del DGH.
+    # Sin fecha en el formulario no se guarda nada (no se inventa).
+    _radicacion_del_formulario = getattr(data, "fecha_radicacion", None) if data else None
 
     if existente:
         freno_de_lo_ya_cerrado(existente, val_ac)
@@ -2059,6 +2068,21 @@ async def _persistir_y_responder(
         existente.paciente = resultado.paciente or existente.paciente
         if data and getattr(data, "fecha_recepcion", None):
             existente.fecha_recepcion = data.fecha_recepcion
+        # La de radicación, solo si la fila no la tiene: la que trajo la
+        # importación de recepción no se pisa. Si la del formulario es otra,
+        # queda la guardada y se deja constancia en el registro del servidor.
+        if _radicacion_del_formulario:
+            if not existente.fecha_radicacion_factura:
+                existente.fecha_radicacion_factura = _radicacion_del_formulario
+            elif _solo_la_fecha(existente.fecha_radicacion_factura) != _solo_la_fecha(
+                _radicacion_del_formulario
+            ):
+                logger.warning(
+                    f"[{req_id}] [FECHA-RADICACION] glosa {existente.id}: el formulario "
+                    f"dice {_solo_la_fecha(_radicacion_del_formulario)} y la guardada es "
+                    f"{_solo_la_fecha(existente.fecha_radicacion_factura)}; se conserva "
+                    f"la guardada"
+                )
         db.commit()
         db.refresh(existente)
         glosa = existente
@@ -2090,6 +2114,7 @@ async def _persistir_y_responder(
             servicio_descripcion=servicio_ext or None,
             concepto_glosa=_concepto_glosa(resultado.codigo_glosa),
             fecha_recepcion=data.fecha_recepcion,
+            fecha_radicacion_factura=_radicacion_del_formulario,
         )
 
     if estado == "RADICADA" and not _veredicto_de_la_eps(glosa) and not _nota_credito_de(glosa):
