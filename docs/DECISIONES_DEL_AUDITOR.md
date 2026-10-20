@@ -2053,6 +2053,19 @@ preguntarle a los PDF (MP-09).
       (por ejemplo, justo antes dice «no» o «se solicita»), sale «Para revisar
       a ojo», con el porqué;
     - la fecha, el médico y la cita salen tal como están escritos en la página.
+  - *Lo propuso Claude después de la segunda revisión en contra (19/20-10):*
+    - «No se leyó todo» también si quedó un documento sin leer que podía
+      tenerlo (el 6.º del servidor, uno de más de 15 MB, uno dañado o con
+      clave, el índice abriéndose) o páginas que la IA no vio y que pueden
+      decirlo con otras palabras. Así casi toda pregunta sobre un PDF grande
+      sale «No se leyó todo», y la tarjeta dice cuántas páginas vio la IA;
+    - la duda se mira en toda la cita y junto a ella: «NO REALIZADA», «se
+      decide no realizar», «se ordena», «se autoriza» la mandan a «Para
+      revisar a ojo». «Sin complicaciones» no cuenta;
+    - una página escaneada con encabezado y pie de texto cuenta como
+      escaneada, y un PDF con clave lo dice;
+    - cada pregunta grande le manda a Groq unas 20.000 letras (antes, unas
+      11.000): gasta más del cupo por minuto que comparte con el dictamen.
   - → *Sin preguntar:* así.
 
 ### Ya no se hace (cambiado después)

@@ -207,6 +207,38 @@ plata, y quedó así:
   - la lista de soportes que recibe la IA («son estos N, ni uno más») dejaba
     por fuera lo que subió el gestor.
 
+**9. La segunda revisión en contra (19/20-10).** Los arreglos de arriba
+también son código nuevo, así que otra revisión los buscó en contra: 31
+hallazgos, 30 confirmados. Quedaron así:
+
+- **Plata (8):**
+  - con nota crédito, re-analizar le cambiaba el estado y le quitaba el sello
+    «ACEPTADA» que puso la nota; ahora solo cambia el papel;
+  - un análisis nuevo (no solo re-analizar) niega aceptar sin valor objetado,
+    «Aceptar parcial» sin cifra, más de lo objetado y aceptar en una glosa de
+    varias causales. Antes quedaba NO LISTO en pantalla, pero la base guardaba
+    la cifra. Cuando se puede, lo niega antes de llamar a la IA;
+  - el mensaje dice qué glosa guardada lo frenó;
+  - «Pensar a fondo» en un caso complejo salía de lo guardado de «Automático»
+    cuando la red le cortaba a Claude.
+- **Pantalla (9):**
+  - si re-analizar fallaba, la página reabría la glosa vieja aunque el
+    gestor ya estuviera en otra;
+  - 450.000 escrito en «Valor aceptado» viajaba como $450; ahora todo se lee
+    con el mismo lector de pesos, y una cifra que no se deja leer se pregunta;
+  - «Volver a intentar» mandaba la cifra vieja;
+  - «Pensar a fondo» volvía a «Automático» antes de saber si el análisis
+    salió;
+  - el modelo del administrador ahora también va en «Analizar todos».
+- **Preguntas a los PDF (8):** «NO REALIZADA, se cancela» salía «Comprobado»;
+  «No aparece» salía aunque quedaran PDF o páginas sin leer; la tarjeta decía
+  «la fecha no aparece» cuando la página sí la traía; «FL 500 cc» salía como
+  folio; un PDF con clave salía como escaneado.
+- **PDF que se suman (5):** con un PDF corto subido, la historia clínica
+  escaneada del servidor ya no llegaba a la IA y el motor borraba «LA HISTORIA
+  CLÍNICA» del escrito con un aviso falso; un extracto se tomaba por copia; un
+  « (1)» con otro texto también; el aviso prometía que no se pagaba lectura.
+
 **Comprobado en el navegador** (Chromium) con el motor de prueba. Después de
 la revisión, los agentes repitieron en Chromium cada escenario: el 422 y el
 reintento con la misma plata, «Aceptar 100 %» en la glosa abierta (sale
@@ -258,6 +290,24 @@ revisión:
   - un «NO» en medio de la cita no se detecta.
 - **El valor objetado de una glosa con varias causales** que guarda el motor
   es el del código mayor, no la suma (venía de antes; lo vio la revisión).
+- **De la segunda revisión, sin tocar** (venían de antes o piden decisión):
+  - registrar una nota crédito sube a ACEPTADA una glosa aceptada en parte, y
+    deja guardar una nota por otro valor sin avisar;
+  - una fila vieja con lo aceptado mayor que $0 y sin objetado en ninguna
+    parte, re-analizada sin tocar la plata, sigue ACEPTADA con RE9702;
+  - «Historia clinica paciente.pdf» subida no cuenta como historia clínica
+    (el índice clasifica por el comienzo del nombre): se paga la lectura de la
+    del servidor;
+  - la factura que el motor rescata del texto no le llega a la búsqueda de
+    soportes;
+  - la lectura de un escaneado del servidor puede tardar hasta 60 segundos
+    sin avisar en la espera;
+  - el auditor forense manda 5 PDF subidos a Anthropic y la lista entera (hasta
+    10) a Gemini;
+  - en las preguntas a los PDF, «Dr. Pérez» sale «no está escrito así» aunque
+    la página diga DR. JUAN CARLOS PEREZ GOMEZ; la DQX del servidor queda de
+    sexta y no se lee (la respuesta lo dice); la regla de la página escaneada
+    no se midió con un escaneado real del HUS.
 - **Lo que no se tocó, venía de antes:**
   - re-analizar no lee los PDF ni los soportes del servidor: rehace con el
     texto guardado;
@@ -379,6 +429,10 @@ revisión:
   - P-80: `tests/test_services/test_consulta_soportes.py`,
     `tests/test_api/test_consulta_soportes_ruta.py` y
     `tests/test_frontend/test_preguntas_a_los_pdf.py`;
+  - segunda revisión: `tests/test_api/test_revision_b_plata.py`,
+    `tests/test_api/test_revision_b_soportes.py`,
+    `tests/test_frontend/test_revision_b_pantalla.py`, y más casos en los de
+    P-80;
   - revisión en contra: `tests/test_frontend/test_revision_pantalla_1910.py`
     (nueva, 76 pruebas de la pantalla), `tests/test_api/test_analizar_no_pisa_lo_cerrado.py`
     (nueva, corre el motor de verdad con la IA fija) y más casos en

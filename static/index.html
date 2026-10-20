@@ -19983,8 +19983,12 @@ function paRespuestaSoportesHTML(d, op){
           : _paMiles(n) + (n === 1 ? ' pág.' : ' págs.');
         return _paE(x.archivo) + ' (' + cuantas + ', ' + _paOrigen(x.origen, factura) + ')';
       }).join(' · ')
-      + '. La inteligencia artificial vio ' + _paMiles(Number(d.paginas_enviadas) || 0) + ' de las ' + _paMiles(leidas)
-      + (leidas === 1 ? ' página leída.' : ' páginas leídas.') + '</div>';
+      // Con una sola página: «vio la única página leída», no «vio 1 de las 1
+      // página leída» (revisión del 19-10).
+      + (leidas === 1
+        ? ((Number(d.paginas_enviadas) || 0) >= 1 ? '. La inteligencia artificial vio la única página leída.' : '. La inteligencia artificial no vio la única página leída.')
+        : '. La inteligencia artificial vio ' + _paMiles(Number(d.paginas_enviadas) || 0) + ' de las ' + _paMiles(leidas) + ' páginas leídas.')
+      + '</div>';
   } else if(factura){
     // La factura ya la escribió: no se le pide otra vez (revisión del 19-10).
     h += '<div class="pa-resp-vacio">Suba los PDF con «+» → «Subir soportes en PDF» y vuelva a preguntar.</div>';

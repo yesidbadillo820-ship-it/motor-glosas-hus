@@ -1450,3 +1450,11 @@ class TestElAvisoDelPdfEnModoPregunta:
             tmp_path,
         )
         assert len(avisos) == 1 and "pide la causal" in avisos[0]
+
+
+def test_con_una_sola_pagina_la_frase_no_dice_1_de_las_1():
+    """«La inteligencia artificial vio 1 de las 1 página leída» (revisión del
+    19-10): con una sola página se dice «la única página leída»."""
+    cuerpo = HTML.split("function paRespuestaSoportesHTML", 1)[1][:20000]
+    assert "vio la única página leída." in cuerpo
+    assert "' página leída.'" not in cuerpo
