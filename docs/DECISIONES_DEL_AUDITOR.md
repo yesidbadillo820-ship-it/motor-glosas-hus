@@ -1869,21 +1869,24 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - **El modo de color** sigue arrancando en claro (06-10). En oscuro se usa el
     azul del motor.
   - **La guía del 10-09 sigue.** Al tocar la flecha, el motor pregunta uno por
-    uno solo lo que falta: la entidad, la factura y las fechas. La etapa
-    (Inicial), el valor aceptado ($0) y el tono (Conciliador) no se preguntan,
-    porque se ven en las pastillas con el valor que va a salir (P-74). La guía
-    completa, dato por dato, sigue en el «+».
+    uno solo lo que falta: la entidad, la factura y las fechas. La guía
+    completa, dato por dato, sigue en el «+». *(Cambió el 19-10: la etapa y el
+    valor aceptado también se preguntan, MP-03. El tono no.)*
   - **«Automático»:** el gestor ve si la IA está lista, sin el nombre del
     proveedor (06-10). El administrador ve qué modelo escribe y cuál es el
-    respaldo. No se ofrece escoger un modelo de pago (G-24, P-77).
+    respaldo. *(Cambió el 19-10: se puede escoger, MP-06.)*
   - **«Lectura PDF avanzada»,** que es de pago, solo la ve el administrador
     (G-24).
-  - **Otra glosa pegada encima de la anterior** (o la caja borrada) es otra
+  - **Otra glosa pegada encima de la anterior** es otra
     glosa: se quitan la entidad, la factura, las fechas, la etapa, el valor
     aceptado, los PDF y el concepto marcado de la anterior, y se avisa. Si el
     texto nombra otra entidad que la elegida, una pastilla lo dice y la flecha
     pregunta. Salió del caso del 19-10: en una glosa de COOSALUD, Yesid: «mire
     este erro garrafal, dice contracto de dispensario y no el de coosalud».
+    *(Cambió el 19-10, después de la revisión en contra; lo propuso Claude:
+    vaciar la caja o escribir una pregunta a los PDF ya no borra nada. Cuando
+    vuelve una glosa, se compara con la última: al pegarla, en el momento; al
+    escribirla, al tocar la flecha.)*
   - **Con una glosa de Mis glosas abierta** (la caja queda vacía), lo que se
     pegue es lo que se analiza; la flecha ya no rehace la glosa abierta.
     - Si nombra otra factura u otra entidad, es otra glosa, como arriba.
@@ -1937,6 +1940,239 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - **Nunca sube solo a un modelo nuevo.** Si Groq publica uno mejor, primero se
     mide con el juego dorado y lo aprueba Yesid.
   - **Sin gasto nuevo.** No se prende ningún proveedor de pago (G-24).
+  - → *Sin preguntar:* así.
+
+Las seis que siguen son las respuestas de Yesid del 19-10-2026 a P-74…P-79 de
+«Analizar glosa», más un pedido nuevo que él mismo numeró P-80. Contestó por
+número, una línea cada una. El número P-74 también lo tiene otra pregunta de
+ese día (las facturas viejas de COOSALUD en DGH, en la sección 7), que sigue
+abierta: la respuesta «debe preguntar» es de la guía, la única de las dos que
+pregunta eso. Con P-80 pasa igual: ese día otro chat abrió una P-80 de AXA (el
+código de SLNSERPRO, en la sección 7); la de aquí es el pedido de Yesid de
+preguntarle a los PDF (MP-09).
+
+- **MP-03 · La guía pregunta la etapa y el valor aceptado.** Yesid: «P-74 -
+  debe preguntar». La pregunta era si la guía los pregunta siempre, como el
+  10-09. *(19-10-2026)*
+  - Al tocar la flecha, además de la entidad, la factura y las fechas, la guía
+    pregunta la etapa y el valor aceptado, uno por uno, una vez por glosa.
+  - *Lo propuso Claude:*
+    - si el texto dice ratificación (con la regla del motor: ratifica,
+      mantiene la glosa, insiste, reitera), la pregunta de la etapa la trae
+      marcada; el gestor confirma;
+    - con el concepto marcado «Aceptar», el valor no se pregunta;
+    - con una glosa abierta de Mis glosas solo se pregunta el valor (MP-08);
+    - *(después de la revisión en contra del 19-10)* corregir letras del texto
+      no vuelve a preguntar la etapa ni el valor; borrar la cifra y dar
+      «Continuar» es $0;
+    - *(cambió con la tercera revisión, 20-10)* si el valor pasa lo objetado
+      que se conoce (el de la glosa abierta o el que leyó la vista previa), la
+      guía no lo deja pasar y dice por qué, como MP-08. Antes avisaba y dejaba
+      confirmar, y el análisis lo negaba después de pagar la IA;
+    - *(cuarta revisión, 20-10)* lo objetado que usa la guía sale del mismo
+      lector que el freno del motor (con varios renglones y su total, el
+      total), y en «Dato por dato» se compara en el resumen, cuando ya está el
+      texto de esa glosa.
+  - → *Sin preguntar:* así.
+
+- **MP-04 · Los PDF que sube el gestor se suman a los soportes del servidor.**
+  Yesid: «P-75 - se suma». *(19-10-2026)*
+  - Antes, si lo subido traía más de 1.000 letras, la IA dejaba de leer el
+    texto de los soportes del servidor de radicación. Ahora lee las dos cosas.
+  - *Lo propuso Claude:*
+    - primero lo subido, y después los del servidor, con su mismo tope (5);
+    - un archivo con el mismo nombre no se lee dos veces;
+    - si no cabe todo en el texto que recibe la IA, el servidor se queda con
+      hasta el 40 % del cupo.
+  - *Lo propuso Claude después de la revisión en contra del 19-10:*
+    - el mapa de folios y la lista de soportes no le quitan cupo a lo subido:
+      se reparte lo que queda, y si el mapa pasa de un tercio del cupo se
+      recorta el mapa, nunca la lista;
+    - lo que pide la causal se lee siempre, como antes del 19-10, también si
+      en el servidor está escaneado (esa lectura se paga, P-87), salvo que lo
+      subido con texto ya sea de ese mismo tipo. Así lo subido nunca le quita
+      al servidor lo que ya se leía *(corregido después de la segunda revisión:
+      antes decía que con lo subido no se leían los escaneados, y la historia
+      clínica escaneada que pedía la causal dejaba de llegar a la IA)*;
+    - con algo subido, cada lectura de un escaneado del servidor tiene 60
+      segundos: si se pasa o se corta la red, sigue sin ese documento y lo
+      dice a la IA y en «Revisado»;
+    - tampoco se lee dos veces una copia: el mismo nombre (sin mayúsculas ni
+      «.pdf» repetido) o el mismo texto completo. Un « (1)» con otro texto no
+      es copia. La copia deja su rótulo, para que el motor sepa que ese
+      documento sí está;
+    - la lista de soportes que recibe la IA nombra también los que subió el
+      gestor.
+  - → *Sin preguntar:* así.
+
+- **MP-05 · Los casos complejos van primero a Claude, y si no, a Groq.** Yesid:
+  «P-76 - se van pero si no pasan a grok». *(19-10-2026)*
+  - Es lo que ya hace el motor: un caso complejo (desde $10 millones, tres
+    códigos, tutela…) se manda a Claude («R-CEREBRO #5»). Si Claude no
+    contesta (hoy la red del HUS lo corta), pasa a Groq. Desde el 19-10 no
+    insiste durante 10 minutos.
+  - El día que Sistemas abra Anthropic y haya clave, eso se paga. Es la
+    excepción a G-24 que Yesid dejó con esta respuesta.
+  - → *Sin preguntar:* así.
+
+- **MP-06 · Se puede escoger el modelo y pedir que «piense a fondo».** Yesid:
+  «P-77 - si». La pregunta era si los gestores, o solo el administrador, deben
+  poder escoger otro modelo o pedir que piense a fondo, sabiendo que eso
+  cuesta más cupo. *(19-10-2026)*
+  - *Lo propuso Claude, para no chocar con la regla del 06-10* (el proveedor y
+    el modelo solo los ve el administrador):
+    - el gestor escoge entre «Automático» y «Pensar a fondo», sin nombres de
+      proveedor;
+    - el administrador, además, escoge el modelo de la cadena de Groq.
+  - «Pensar a fondo» le pide a la IA que razone más: tarda más y gasta más
+    cupo. «Automático» queda igual que antes.
+  - *También lo propuso Claude:*
+    - «Pensar a fondo» vale para un análisis (también para re-analizar una
+      glosa de Mis glosas) y vuelve solo a «Automático» cuando el análisis
+      salió;
+    - «Analizar todos» y las preguntas a los PDF no lo usan: si estaba
+      escogido, vuelve a «Automático» y se avisa;
+    - el modelo que escoge el administrador vale hasta que lo cambie, también
+      en «Analizar todos», y el botón lo dice;
+    - no escala el caso a Claude. Si Groq falla, el respaldo es el mismo de
+      «Automático»: con clave de Anthropic, Claude entra de respaldo en los
+      dos (P-85). Antes aquí decía «nunca manda el caso a Claude», y el código
+      no lo cumplía (revisión en contra del 19-10).
+  - → *Sin preguntar:* así, hasta que Yesid diga otra cosa sobre quién escoge.
+
+- **MP-07 · «Seguir sin la factura» no le quita al servidor buscarla en el
+  texto.** Yesid: «P-78 - no». *(19-10-2026)*
+  - Con el campo vacío, el servidor sigue buscando en el texto un número de
+    factura que el servidor de radicación reconozca. La pastilla lo dice.
+  - *Lo propuso Claude después de la cuarta revisión en contra (20-10):*
+    - del texto solo cuenta la factura de la fila: una celda que es solo
+      «HUS…» o el número con que arranca el texto. Nunca un CUPS, una cifra
+      en pesos ni la factura que la entidad nombra en la observación (en una
+      FA2702 es la otra factura);
+    - si no hay ninguna de la fila, cuenta un número rotulado «FACTURA»,
+      «FACT», «FV» o «N° FACTURA»: con él se buscan los soportes, pero el
+      escrito queda NO LISTO y la fila se guarda sin factura hasta que el
+      gestor la escriba en el campo;
+    - la guía ofrece escribir la misma factura de la fila. Para decidir si lo
+      pegado es otra glosa sigue contando cualquier factura del texto (MP-01).
+  - *Lo propuso Claude después de la quinta revisión en contra (20-10):* al
+    escribir la factura y volver a analizar (lo que pide el aviso), o al
+    repetir el análisis, se reutiliza la fila guardada sin factura del mismo
+    código, etapa, CUPS y texto, y se le pone la factura confirmada. Antes
+    quedaba la misma glosa dos veces y la plata se contaba doble.
+  - *Lo propuso Claude después de la sexta revisión en contra (20-10):* esa
+    fila sin factura solo se reutiliza si el texto nombra UNA factura y es la
+    de este análisis (la del campo, la por confirmar o, con el campo vacío, la
+    que nombra el texto). Un texto de plantilla que no nombra factura deja una
+    fila nueva: dos glosas distintas con el mismo texto ya no se pisan la
+    plata. Volver a pegar sin factura una glosa ya guardada con la suya
+    reutiliza esa fila y la deja con su factura. Si la factura que se escribe
+    no es la que nombra el texto (la FA2702 sin HUS), no se juntan y la
+    pantalla avisa que hay otra glosa sin factura con el mismo texto (P-90).
+  - → *Sin preguntar:* así.
+
+- **MP-08 · Re-analizar una glosa de Mis glosas respeta el «Aceptar».** Yesid:
+  «P-79 - debe respectar». *(19-10-2026)*
+  - El re-análisis manda el modo (defender, aceptar todo, aceptar una parte) y
+    el valor aceptado que se ven en las pastillas. Antes siempre defendía.
+  - La plata sale con la misma regla de un análisis nuevo: se guardan el
+    valor aceptado, el estado y el código.
+  - *Lo propuso Claude* (no se adivina con plata). Re-analizar no cambia lo
+    aceptado si:
+    - la glosa tiene varios conceptos (se escoge el concepto en la lista);
+    - es una parcial sin valor, o con un valor igual o mayor al objetado;
+    - ya hay nota crédito;
+    - la EPS ya decidió (levantada, ratificada, conciliada).
+  - *Lo propuso Claude después de la revisión en contra del 19-10:*
+    - el freno de la nota crédito y del veredicto vale para subir y para bajar
+      lo aceptado (poner $0 también cambia la plata), y lo usa también un
+      análisis nuevo que cae sobre la misma fila guardada («Analizar todos»);
+    - tampoco se acepta en bloque una glosa con varias causales en el texto
+      (el papel de aceptación solo nombra la primera);
+    - sin valor objetado no se acepta nada: no se sabe si es total o parcial;
+    - lo aceptado no puede pasar lo objetado;
+    - con «Aceptar 100 %» o «Aceptar parcial» marcados, manda el modo, no la
+      cifra escondida del campo «Valor aceptado»;
+    - la marca «ACEPTADA» que pone el cambio manual de estado es del HUS, no
+      un veredicto de la EPS;
+    - «Auditoría previa» (panel viejo) solo cambia el papel: no cierra la glosa
+      ni le toca la plata.
+  - *Lo propuso Claude después de la segunda revisión en contra (19/20-10):*
+    - con nota crédito, re-analizar (y un análisis nuevo que cae sobre la
+      misma fila) solo cambia el papel: no toca el estado, el código ni el
+      sello «ACEPTADA» que puso la nota;
+    - un análisis nuevo niega lo mismo que re-analizar, antes de guardar y,
+      cuando se puede, antes de llamar a la IA: sin valor objetado, «Aceptar
+      parcial» sin cifra, más de lo objetado, y cualquier aceptación en una
+      glosa con varias causales. Antes quedaba NO LISTO en pantalla pero la
+      base guardaba la cifra;
+    - el mensaje dice qué glosa guardada frenó («La glosa #N de esta factura ya
+      tiene la nota crédito NC-77…»).
+  - *Lo propuso Claude después de la cuarta revisión en contra (20-10):* si
+    la glosa guardada tenía lo objetado en $0 (una clonada, o una de cuando el
+    motor no leía la cifra), re-analizar guarda lo objetado con que decidió
+    la plata, como un análisis nuevo. Si la fila tiene un objetado mayor que
+    $0 y el texto dice otra cifra, manda el guardado (P-89).
+  - *Lo propuso Claude después de la quinta revisión en contra (20-10):*
+    «Generar respuestas en lote» con «Regenerar aunque ya tengan dictamen»
+    rehace el papel con la misma regla de la plata y lo guardado: una glosa
+    aceptada sigue aceptando y una parcial, su parte. El lote no cambia la
+    plata, el estado ni el código. Antes una ACEPTADA al 100 % quedaba con un
+    papel de defensa (RE9901) y la base en RE9702. Lo aceptado le llega con
+    los centavos (sexta revisión): sin ellos, una aceptada de $40.659,50 salía
+    parcial.
+  - Aceptar al contestar una glosa RATIFICADA queda frenado mientras Yesid
+    decide (P-84).
+  - → *Sin preguntar:* así.
+
+- **MP-09 · En la misma caja se le pueden hacer preguntas a los PDF.** Yesid:
+  «P-80 - debe el motor tambien permitir en ese mismo consultas, ejemplo le
+  subo un pdf y le pregunto en donde dice que se le realiza el procediendo y
+  debe decir la fecha el medico y todo». *(19-10-2026)*
+  - Se sube el PDF (o se usa lo del servidor de radicación de esa factura), se
+    escribe la pregunta y el motor contesta: el archivo y la página, la fecha,
+    el médico y lo demás que diga el documento.
+  - Lo que el documento no diga no se inventa: se contesta que no aparece.
+  - *Lo propuso Claude después de la revisión en contra del 19-10:*
+    - «No aparece» solo si se leyó todo. Si quedaron páginas sin leer que
+      podían tenerlo, dice «No se leyó todo» y cuáles;
+    - si la IA dice dónde pero el texto de la página no lo confirma del todo
+      (por ejemplo, justo antes dice «no» o «se solicita»), sale «Para revisar
+      a ojo», con el porqué;
+    - la fecha, el médico y la cita salen tal como están escritos en la página.
+  - *Lo propuso Claude después de la segunda revisión en contra (19/20-10):*
+    - «No se leyó todo» también si quedó un documento sin leer que podía
+      tenerlo (el 6.º del servidor, uno de más de 15 MB, uno dañado o con
+      clave, el índice abriéndose) o páginas que la IA no vio y que pueden
+      decirlo con otras palabras. Así casi toda pregunta sobre un PDF grande
+      sale «No se leyó todo», y la tarjeta dice cuántas páginas vio la IA;
+    - la duda se mira en toda la cita y junto a ella: «NO REALIZADA», «se
+      decide no realizar», «se ordena», «se autoriza» la mandan a «Para
+      revisar a ojo». «Sin complicaciones» no cuenta;
+    - una página escaneada con encabezado y pie de texto cuenta como
+      escaneada, y un PDF con clave lo dice;
+    - cada pregunta grande le manda a Groq unas 20.000 letras (antes, unas
+      11.000): gasta más del cupo por minuto que comparte con el dictamen.
+  - *Lo propuso Claude después de la tercera revisión en contra (20-10):*
+    - «se da de alta SIN REALIZAR…» pone en duda la cita; «sin
+      complicaciones» o «sin novedad» no;
+    - un campo del renglón de abajo («Complicaciones: No», «Cama No: 305») no
+      tumba la cita;
+    - el RIPS, el XML y el CUV del servidor no cuentan como documentos que
+      podían tenerlo;
+    - una página de texto con una imagen grande (membrete de hoja completa,
+      fotos) no es escaneada si su texto cubre al menos el 10 % del alto de la
+      hoja. El 10 % se midió con PDF armados, no con un escaneado real del HUS.
+  - *Lo propuso Claude después de la cuarta revisión en contra (20-10):*
+    - un campo de otro tema arriba o abajo de la cita («Complicaciones: No»,
+      «Conversión: No», «Cama No: 305») no la tumba; uno del mismo
+      procedimiento («Estado: CANCELADA», «Realizado: NO») sí la pone en duda.
+      La lista de rótulos de otro tema es cerrada;
+    - el texto de la página se mide solo con los renglones horizontales: un
+      sello vertical, una firma electrónica en el margen o una marca de agua
+      no hacen «de texto» a un escaneado;
+    - por debajo de 300 letras, una página es de texto si su texto está en el
+      cuerpo y cubre al menos el 10 % del alto.
   - → *Sin preguntar:* así.
 
 ### Ya no se hace (cambiado después)
@@ -2740,58 +2976,6 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
   *(14-10-2026 · revisión en contra de MG-12 · decide Yesid)*
 
-- **P-74 · ¿La guía pregunta siempre la etapa y el valor aceptado? (MP-01)**
-  - El 10-09 la guía los preguntaba siempre.
-  - Desde el 19-10 van en pastillas: Inicial y $0, «se defiende todo».
-  - Si la glosa dice RATIFICACIÓN, la línea de lo leído lo muestra, pero la
-    etapa no cambia sola.
-  - *Mientras tanto:* no se preguntan; se ven y se cambian con un clic.
-- **P-75 · Un PDF que sube el gestor, ¿se suma a los soportes del servidor o
-  los reemplaza?**
-  - Hoy los reemplaza en lo que lee la IA: con más de 1.000 caracteres subidos,
-    la IA no lee los del servidor (`analizar.py`,
-    `_extraer_soportes_del_servidor`).
-  - Su frase del 19-10, «si se requiere subir un soporte se sube», suena a
-    sumar.
-  - **Lo propuso Claude:** sumar, con el mismo tope de 5 documentos, primero lo
-    subido.
-  - *Mientras tanto:* no se tocó; la pantalla lo avisa cuando pasa.
-- **P-76 · El gasto en Claude que el motor hace solo en los casos complejos.**
-  - Con `PRIMARY_AI=groq`, un caso complejo (≥ $10M, tres códigos, tutela…) se
-    manda a Claude Sonnet o a Opus (`glosa_service.py`, «R-CEREBRO #5»).
-  - Hoy no cuesta porque la red del HUS bloquea Anthropic. El día que Sistemas
-    lo abra, empieza a gastar sin que nadie lo escoja, y G-24 dice que no se
-    paga IA.
-  - *Mientras tanto:* no se tocó. ¿Se apaga hasta que Yesid diga?
-- **P-77 · ¿Escoger modelo y «pensar a fondo»?**
-  - En la caja solo está «Automático», el mejor modelo gratis que esté
-    funcionando.
-  - ¿Los gestores, o solo el administrador, deben poder escoger otro modelo o
-    pedir que «piense a fondo»? Eso cuesta más cupo y, en el plan pagado de
-    Groq, más plata.
-  - *Mientras tanto:* solo «Automático».
-
-- **P-78 · «Seguir sin la factura»: ¿el servidor deja de buscarla en el texto?**
-  - Con el campo vacío, el servidor busca en el texto un número de factura (HUS
-    o, si no, de 5 a 9 cifras). Si el servidor de radicación reconoce uno
-    solo, lee sus soportes (`analizar.py`, `_factura_que_reconoce_el_servidor`).
-  - El gestor que toca «Seguir sin la factura» puede creer que no se mira nada.
-  - *Mientras tanto:* la pastilla lo dice así: «el motor solo mira el servidor
-    de radicación si el texto trae una factura que el servidor reconozca».
-
-  *(19-10-2026 · rediseño de «Analizar glosa» · decide Yesid)*
-
-- **P-79 · Re-analizar una glosa de Mis glosas: ¿respeta el «Aceptar» del concepto?**
-  - Hoy `POST /glosas/{id}/reanalizar` rehace siempre una **defensa** con lo
-    guardado. Solo recibe el tono.
-  - Que también reciba el modo («Aceptar 100 %», «Aceptar parcial») y el valor
-    aceptado cambia la plata del escrito.
-  - *Mientras tanto:* con la glosa abierta, la pastilla no dice «Acepta». Para
-    aceptar un concepto se escoge en la lista de conceptos, que lo analiza
-    como glosa nueva.
-
-  *(19-10-2026 · revisión en contra de «Analizar glosa» · decide Yesid)*
-
 ### Mesa de conciliación
 
 - **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,
@@ -2810,3 +2994,137 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   «INSTITUTO DE SEGUROS SOCIALES» sale ASEGURADORA. *Mientras tanto:* la
   casilla dice qué sugirió («Según la razón social (EPS)») y el gestor la
   cambia. *(19-10-2026 · revisión en contra · decide Yesid)*
+
+### Analizar glosa
+
+- **P-83 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale
+  de la pantalla trae solo las RESPONDIDAS y LEVANTADAS. Las ACEPTADAS y
+  PARCIALMENTE ACEPTADAS, que son justo las que llevan RE9702/RE9801 y el
+  valor aceptado, se quedan por fuera. Desde el 19-10 «Aceptar 100 %» y
+  re-analizar con «Aceptar» las dejan así (antes quedaban RESPONDIDAS, con la
+  plata mal). *Mientras tanto:* no se cambió el Excel; para sacarlas, se
+  filtra el Historial por ese estado. *(19-10-2026 · revisión en contra ·
+  decide Yesid)*
+- **P-84 · ¿Se puede aceptar al contestar una glosa ratificada?** En el motor,
+  RATIFICADA es también la etapa en que el HUS todavía contesta (así se
+  importa la hoja R de recepción). Hoy re-analizar no deja cambiar lo aceptado
+  de una RATIFICADA (MP-08), y un análisis nuevo que cae sobre esa misma fila
+  tampoco. *Mientras tanto:* frenado: el motor dice por qué y no guarda nada.
+  Defender (sin cambiar lo aceptado) sí se puede. *(19-10-2026 · revisión en
+  contra · decide Yesid)*
+- **P-85 · Con «Pensar a fondo», ¿Claude puede entrar de respaldo?** Si hay
+  clave de Anthropic y la red la deja pasar, cuando Groq no contesta escribe
+  Claude, y eso cuesta. Pasa igual en «Automático»; «a fondo» tarda más, así
+  que puede pasar más seguido. *Mientras tanto:* igual que «Automático».
+  *(19-10-2026 · revisión en contra · decide Yesid; es plata)*
+- **P-86 · Preguntas a los PDF con otras palabras.** «¿Dónde se aplicó la
+  vacuna antitetánica?» no encuentra la página que dice «toxoide tetánico».
+  ¿El motor puede buscar también con palabras que el gestor no escribió
+  (vacuna → toxoide)? *Mientras tanto:* no; si no se leyó todo, la respuesta
+  lo dice. *(19-10-2026 · revisión en contra · decide Yesid)*
+- **P-87 · Con un PDF subido, ¿se paga la lectura de los escaneados del
+  servidor?** Los soportes escaneados del servidor de radicación se leen con la
+  lectura de imágenes de Anthropic o de Gemini, que se pagan cuando hay clave.
+  Hoy, con algo subido:
+  - el texto para la IA lee los escaneados que pide la causal, salvo que lo
+    subido con texto ya sea de ese tipo. Antes del 19-10, con más de 1.000
+    letras subidas no se leía nada del servidor, así que esto es gasto nuevo;
+  - aparte, el auditor forense manda hasta 5 PDF del servidor (escaneados
+    incluidos, sin RIPS, XML ni CUV) a Anthropic y, si falla, a Gemini, con
+    caché de 14 días por factura. No los manda si se capturaron los PDF
+    subidos («Lectura PDF avanzada» o caso complejo con PDF): entonces van
+    solo los subidos.
+  - el tipo de lo subido sale del nombre del archivo (prefijo del servidor o
+    palabras: «historia clinica…», «epicrisis…», «medicament…», «factura…»).
+    Un «FACTURA … CON SOPORTES.pdf» subido cuenta como factura y evita leer
+    la del servidor.
+  ¿Se sigue así, o con lo subido no se paga lectura del servidor? *Mientras
+  tanto:* así. *(19-10-2026 · revisiones en contra de MP-04 · decide Yesid; es
+  plata)*
+- **P-89 · Si lo objetado guardado y el del texto no coinciden, ¿cuál
+  manda?** Por ejemplo, la fila guarda $40.000 y el texto de la glosa dice
+  $175.400. Hoy, al re-analizar con «Aceptar», manda lo guardado (es lo que
+  va al Excel del DGH), y el papel se arma con esa cifra. *Mientras tanto:*
+  lo guardado. *(20-10-2026 · cuarta revisión en contra de MP-08 · decide
+  Yesid; es plata)*
+- **P-88 · ¿Una HAM o una OPF leída basta para decir «se anexa la historia
+  clínica»?** Hoy el motor solo da por anexada la historia clínica si en el
+  expediente hay una historia clínica (HEV); la epicrisis cuenta si hay
+  epicrisis o historia. Una hoja de medicamentos (HAM) o una orden (OPF) no
+  cuentan, y la red quita «LA HISTORIA CLÍNICA» de la relación. *Mientras
+  tanto:* así. *(20-10-2026 · tercera revisión en contra de MP-04 · decide
+  Yesid)*
+- **P-90 · La FA2702 sin HUS: ¿la fila que quedó sin factura se junta con
+  la buena?** En una FA2702 («ya fue facturado en la factura 514201») sin HUS
+  en la fila, el motor saca del texto la OTRA factura, la 514201. El escrito
+  queda NO LISTO y la fila se guarda sin factura. El gestor escribe la buena
+  (547913) y vuelve a analizar. ¿La fila sin factura recibe la 547913 y
+  queda una sola? Riesgo: si hay dos glosas distintas con exactamente el
+  mismo texto que nombran la misma otra factura, la segunda le pisaría la
+  plata a la primera. Si no se juntan, el riesgo es que, cuando sí es la
+  misma glosa, queden dos filas y lo glosado salga doble hasta que un
+  coordinador mande una a la papelera. *Mientras tanto:* no se juntan. La
+  pantalla avisa «Ya hay una glosa guardada sin factura con este mismo
+  texto: GL-N…», con un botón para abrirla. *(20-10-2026 · sexta revisión en
+  contra de MP-07 · decide Yesid; es plata)*
+- **P-91 · Restaurar una versión del escrito.** Hoy «📜 Versiones →
+  Restaurar» solo se deja si el escrito de la versión dice la misma plata que
+  la base: el mismo código de respuesta y la misma cifra aceptada (con un peso
+  de tolerancia). Si la cifra no se puede leer, no se restaura. Si no cuadra,
+  sale «No se restauró», con las dos platas, y la recomendación de usar
+  «Re-analizar». ¿Le sirve así? En una defensa solo se compara el código: una
+  versión que defiende $804.000 se restaura aunque la glosa hoy tenga $80.400
+  objetados. ¿Se frena también ese caso? *Mientras tanto:* así. *(20-10-2026 ·
+  sexta revisión en contra de MP-08 · decide Yesid; es plata)*
+- **P-92 · La entidad cambia el valor de una glosa ya contestada al volver a
+  subir la recepción.** ¿Manda el valor guardado o el del archivo nuevo? Si
+  manda el del archivo, ¿qué pasa con lo aceptado y con la respuesta (¿la
+  glosa vuelve a quedar pendiente?)? Y si por unas fechas corregidas una
+  glosa ya contestada ahora sale extemporánea, ¿se avisa? *Mientras tanto:*
+  manda el guardado y no se toca la respuesta. El resumen de la importación
+  muestra la factura con las dos cifras, también cuando solo cambian los
+  centavos. Lo de las fechas no se avisa. *(20-10-2026 · sexta revisión en
+  contra · decide Yesid; es plata)*
+- **P-93 · Una glosa inicial ya contestada que llega en la hoja de
+  ratificadas con la misma factura y el mismo consecutivo.** ¿Es la
+  ratificación (pasa a RATIFICADA con su texto fijo y lo aceptado queda en
+  $0) o es la misma glosa y se respeta lo contestado? Ayuda un archivo real
+  del DGH: ¿la ratificación trae el mismo consecutivo de la inicial o uno
+  nuevo? *Mientras tanto:* se hace como antes (pasa a RATIFICADA con el texto
+  fijo) y la pantalla de la importación lo avisa. Desde el 20-10 el motor
+  anota por cuál hoja entró cada glosa. Las glosas de antes no tienen ese
+  dato: si una ya contestada llega en la hoja R, se deja como está y se
+  avisa. *(20-10-2026 · sexta revisión en contra · decide Yesid; es plata)*
+- **P-94 · La fecha de radicación que escribe el gestor contra la que ya está
+  guardada.** Desde el 20-10, «Analizar glosa» guarda la fecha de radicación
+  del formulario (antes solo guardaba la de recepción, y re-analizar le
+  quitaba el RE9502 a una extemporánea). Si la glosa ya tenía una guardada,
+  por ejemplo la que trajo la importación de recepción, ¿cuál manda?
+  *Mientras tanto:* la base conserva la guardada, el escrito de ese análisis
+  sale con la del formulario y la caja «Revise» se lo dice al gestor.
+  Re-analizar y el lote usan la guardada (DS-15). Otra cosa: las glosas
+  analizadas a mano antes del 20-10 no tienen guardada la fecha de
+  radicación, y un re-analizar o el lote con «Regenerar» les quita el RE9502.
+  ¿Se busca la lista para volver a analizarlas con las fechas? *Mientras
+  tanto:* no se toca nada de lo ya radicado (G-29). *(20-10-2026 · séptima
+  revisión en contra · decide Yesid; es plata)*
+- **P-95 · El plazo del tablero de Vencimientos.** Desde el 20-10 cuenta desde
+  que el hospital recibió la glosa (CO-03: «desde la fecha de cada glosa») y
+  no desde la radicación de la factura: con la fecha de radicación guardada,
+  una glosa recibida hace tres días salía en alerta. Sigue con 20 días
+  hábiles, y CO-03 dice 15. ¿Se pasa a 15 para todas las entidades? Prende
+  más alertas en el tablero, en /alertas y en los borradores del piloto
+  automático. *Mientras tanto:* 20. Y si la glosa trae la fecha de radicación
+  pero no la de recepción (analizada con solo «F. Radicación»), ¿qué se hace?
+  Hoy cuenta desde la radicación y puede salir CRÍTICA antes de tiempo, del
+  lado prudente. Las otras opciones: no calcularle plazo (no avisaría nunca) o
+  mostrarla aparte con «sin fecha de recepción: complete la fecha». *Mientras
+  tanto:* desde la radicación. *(20-10-2026 · séptima y octava revisión en
+  contra · decide Yesid)*
+- **P-96 · El lote con «Regenerar» cuando el escrito nuevo saldría con otro
+  código.** Por ejemplo, la glosa guardada en RE9502 y el escrito nuevo en
+  RE9901. *Mientras tanto:* no se cambia ese escrito, la glosa sale en
+  «Detalle de fallos» con el motivo y el gestor la rehace con «Re-analizar».
+  La otra opción es guardar el escrito nuevo y cambiar también el código de
+  la base. *(20-10-2026 · séptima revisión en contra · decide Yesid; es
+  plata)*

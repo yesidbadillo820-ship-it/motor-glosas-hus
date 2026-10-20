@@ -740,7 +740,9 @@ def test_la_ruta_le_pasa_el_codigo_de_la_glosa(client, monkeypatch, texto):
     )
     pedidos: list[str] = []
 
-    async def _sin_share(numero_factura, contexto_pdf_existente, req_id, codigo_glosa=""):
+    async def _sin_share(
+        numero_factura, contexto_pdf_existente, req_id, codigo_glosa="", avisos=None, **k
+    ):
         pedidos.append(codigo_glosa)
         return ""
 

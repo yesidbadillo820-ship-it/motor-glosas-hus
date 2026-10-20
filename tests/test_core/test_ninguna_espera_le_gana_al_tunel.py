@@ -62,6 +62,9 @@ class TestNadieSeSaltaElTecho:
         "app/services/extractor_clausulas_contrato.py",
         "app/services/multi_agent.py",
         "app/services/asistente_maestro.py",
+        # P-80 (19-10-2026): preguntarle a los PDF desde «Analizar glosa».
+        "app/services/consulta_soportes.py",
+        "app/api/routers/consulta_soportes.py",
     ]
 
     @pytest.mark.parametrize("ruta", ARCHIVOS)

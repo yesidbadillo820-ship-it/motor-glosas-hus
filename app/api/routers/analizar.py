@@ -9,6 +9,7 @@ Extraído de app/main.py (era ~365 LOC). Maneja:
   - Persistencia (GlosaRecord) + snapshot de versión inicial
 """
 
+import asyncio
 import os
 import re
 from datetime import date
@@ -24,7 +25,7 @@ from app.core.logging_utils import logger, set_request_id
 from app.core.rate_limit import limiter
 from app.database import get_db
 from app.models.db import UsuarioRecord
-from app.models.schemas import GlosaInput, GlosaResult
+from app.models.schemas import GlosaGuardadaSinFactura, GlosaInput, GlosaResult
 from app.repositories.contrato_repository import ContratoRepository
 from app.repositories.glosa_repository import GlosaRepository
 from app.services.glosa_ia_prompts import get_contrato
@@ -42,7 +43,7 @@ from app.services.pdf_service import (
     ErrorOCR,
     texto_sin_marcas_de_pagina,
 )
-from app.services.reglas_casos_fno import limpiar_ruido_glosa
+from app.services.reglas_casos_fno import clasificar_etapa_procesal, limpiar_ruido_glosa
 from app.utils.moneda import parse_valor_cop
 from app.utils.parsers_glosa import (
     _concepto_glosa,
@@ -80,8 +81,87 @@ _EXTENSIONES_DE_TEXTO = (".json", ".xml", ".txt", ".csv")
 # Acá se rescata el número del propio texto de la glosa, y no se adivina: se le
 # pregunta al servidor por cada candidato y sólo se acepta si UNO responde con
 # archivos. Si responden dos, no se elige ninguno (regla 6 del proyecto).
-_RE_FACTURA_CON_PREFIJO = re.compile(r"\bHUS\s*-?\s*0*(\d{3,12})\b", re.IGNORECASE)
-_RE_FACTURA_SUELTA = re.compile(r"\b(\d{5,9})\b")
+#
+# 20-10-2026 (cuarta revisión en contra, p75) — no cualquier número del texto.
+# Contaba cualquier número de 5 a 9 cifras, o cualquier HUS, y el índice
+# decidía; pero el índice responde por el número, no por lo que el texto dice
+# que es: «CUPS 514201 - COLECISTECTOMIA» caía en la llave de la HUS0000514201,
+# y en una FA2702 la entidad nombra la OTRA factura, donde dice que ya se cobró.
+# Desde fe241805 esa factura salía en el encabezado del escrito, en la relación
+# de soportes y en la fecha del servicio. Ahora cuenta, y en este orden:
+#   · la factura de LA FILA, que es segura: con HUS, la regla del aviso de la
+#     otra fila (`facturas_de_la_fila`); sin HUS, la primera celda del texto si
+#     es solo el número, o el número rotulado con que arranca el texto;
+#   · solo si la fila no trae ninguna, un número sin HUS rotulado como factura
+#     («FACTURA», «FACT», «FV», «N° FACTURA») en otra parte del texto. Puede ser
+#     el que la entidad nombra en la observación: el escrito queda NO LISTO
+#     hasta que el auditor lo escriba en el campo (`factura_por_confirmar`).
+# Nunca un número que el texto da como CUPS o como un valor en pesos.
+_RE_FACTURA_ROTULADA = re.compile(
+    r"\b(?:FACTURA|FACT|FV)(?![A-ZÁÉÍÓÚÑ])\.?\s*"
+    r"(?:(?:N[°ºO]|NRO|NUM(?:ERO)?)\.?\s*|[#:\-]\s*)*"
+    r"(0*\d{5,9})\b",
+    re.IGNORECASE,
+)
+_RE_SOLO_EL_ROTULO = re.compile(r"\s*(?:N[°ºO]\.?\s*(?:DE\s+)?)?", re.IGNORECASE)
+_RE_CUPS_ROTULADO = re.compile(r"\bCUPS\b\W{0,3}(\d{4,9})\b", re.IGNORECASE)
+_RE_MONTO_EN_PESOS = re.compile(r"\$\s*(\d[\d.,]*)")
+
+
+def _cifras(numero: str) -> int:
+    return int(re.sub(r"\D", "", numero or "") or 0)
+
+
+def _el_texto_lo_da_por_otra_cosa(texto: str, inicio: int, fin: int) -> bool:
+    """¿El número de `texto[inicio:fin]` es, según el texto, un CUPS o plata?
+
+    CUPS: el que va rotulado («CUPS 514201») o el que encuentra en el resto
+    del texto el lector de CUPS de la ruta (se le tapa el número que se está
+    mirando: si no, lee la factura de la primera celda como CUPS). Plata: una
+    de las cifras en pesos que trae el texto.
+    """
+    valor = _cifras(texto[inicio:fin])
+    if any(_cifras(m.group(1)) == valor for m in _RE_CUPS_ROTULADO.finditer(texto)):
+        return True
+    tapado = texto[:inicio] + " " * (fin - inicio) + texto[fin:]
+    cups, _ = _extraer_cups_servicio(tapado, "")
+    if cups.isdigit() and int(cups) == valor:
+        return True
+    montos = {int(v) for v in _extraer_valores_glosa(texto).values() if v}
+    montos |= {int(parse_valor_cop(m.group(1))) for m in _RE_MONTO_EN_PESOS.finditer(texto)}
+    return valor in montos
+
+
+def _facturas_candidatas(texto_glosa: str) -> tuple[list[str], bool]:
+    """(los números que el texto da como factura, si son los de LA FILA).
+
+    Ver la nota de arriba (p75). Sin repetir: «HUS0000538275» y «538275» son
+    la misma factura.
+    """
+    from app.services.glosa_service import facturas_de_la_fila
+
+    texto = texto_glosa or ""
+    de_la_fila = list(facturas_de_la_fila(texto))
+    primera = re.match(r"\s*(0*\d{5,9})[ ]*(?:[\t\r\n]|$)", texto)
+    if primera and not _el_texto_lo_da_por_otra_cosa(texto, primera.start(1), primera.end(1)):
+        de_la_fila.append(primera.group(1))
+    rotuladas: list[str] = []
+    for m in _RE_FACTURA_ROTULADA.finditer(texto):
+        if _el_texto_lo_da_por_otra_cosa(texto, m.start(1), m.end(1)):
+            continue
+        arranca = bool(_RE_SOLO_EL_ROTULO.fullmatch(texto[: m.start()]))
+        (de_la_fila if arranca else rotuladas).append(m.group(1))
+    elegidas = de_la_fila or rotuladas
+    vistas: dict[int, str] = {}
+    for f in elegidas:
+        vistas.setdefault(_cifras(f), f)
+    return list(vistas.values()), bool(de_la_fila)
+
+
+def es_la_factura_de_la_fila(texto_glosa: str, factura: str) -> bool:
+    """¿`factura` es la que el texto da como la de LA FILA (la forma segura)?"""
+    candidatas, de_la_fila = _facturas_candidatas(texto_glosa)
+    return de_la_fila and _cifras(factura) in {_cifras(c) for c in candidatas}
 
 
 def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
@@ -89,13 +169,11 @@ def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
 
     Cadena vacía si no hay ninguno, si ninguno tiene archivos o si hay más de
     uno: sin certeza es mejor no mirar nada que mirar el expediente de otro
-    paciente.
+    paciente. Qué números cuentan: `_facturas_candidatas`.
     """
     if not texto_glosa:
         return ""
-    candidatos = [m.group(0).strip() for m in _RE_FACTURA_CON_PREFIJO.finditer(texto_glosa)]
-    if not candidatos:
-        candidatos = _RE_FACTURA_SUELTA.findall(texto_glosa)
+    candidatos, _ = _facturas_candidatas(texto_glosa)
     if not candidatos:
         return ""
     try:
@@ -168,7 +246,30 @@ def _mensaje_de_validacion(e: Exception) -> str:
     )
 
 
-def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
+def _clave_del_nombre(nombre: str) -> str:
+    """El nombre de un archivo, para saber si dos son el mismo (MP-04).
+
+    Sin mayúsculas y sin la extensión .pdf (aunque venga repetida, como la deja
+    Windows con las extensiones escondidas). La extensión solo se le quita al
+    PDF: el servidor nombra el RIPS y el XML con el número de la factura
+    («HUS538275.json»), y un PDF subido con ese mismo número no es el RIPS.
+
+    El « (1)» que el navegador le pone a un archivo con un nombre que ya tenía
+    no se quita (segunda revisión en contra de MP-04, 19-10): «soporte.pdf» y
+    «soporte (1).pdf» bajados del mismo portal suelen ser dos documentos
+    distintos. Contra el servidor, la copia renombrada así se reconoce por su
+    texto (`_huella_del_texto`), no por el nombre.
+    """
+    n = re.sub(r"\s+", " ", str(nombre or "")).strip().lower()
+    return re.sub(r"(?:\.pdf)+$", "", n).strip()
+
+
+def _inventario_de_soportes(
+    numero_factura: Optional[str],
+    req_id: str,
+    adjuntados: tuple[str, ...] | list[str] = (),
+    notas: tuple[str, ...] | list[str] = (),
+) -> str:
     """La lista EXACTA de soportes del expediente, para el prompt del dictamen.
 
     19-08-2026, segunda vuelta. La tabla «RELACIÓN DE SOPORTES APORTADOS» ya
@@ -190,6 +291,19 @@ def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
 
     Devuelve "" si no hay factura o no hay expediente indexado — y ahí el
     dictamen no puede afirmar nada, que es lo correcto.
+
+    `adjuntados`: los PDF que el gestor subió en esta respuesta. Desde MP-04
+    (19-10, «P-75 - se suma») se suman a los del servidor, así que entran a la
+    lista: antes decía «ni uno más» y le prohibía a la IA nombrar el documento
+    que el gestor acababa de subir (revisión en contra de MP-04). Los que ya
+    están en el servidor con el mismo nombre no se repiten. Entre lo subido no
+    se junta nada: «soporte.pdf» y «soporte (1).pdf» le llegaron los dos a la
+    IA, y se nombran los dos (segunda revisión, 19-10).
+
+    `notas`: lo del servidor que no se pudo leer (`_nota_de_lo_que_no_se_leyo`).
+    Va aquí y no al final de lo del servidor, donde el recorte la quitaba
+    primero (tercera revisión en contra de MP-04, 19-10, hallazgo 23): el
+    inventario no se recorta nunca.
     """
     if not numero_factura:
         return ""
@@ -216,13 +330,30 @@ def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
         if etiqueta and etiqueta not in nombres:
             nombres.append(etiqueta)
 
+    del_servidor = {_clave_del_nombre(sop.get("nombre_archivo") or "") for sop in soportes}
+    de_mas = 0
+    for nombre in adjuntados or ():
+        clave = _clave_del_nombre(nombre)
+        if clave and clave not in del_servidor:
+            del_servidor.add(clave)
+            nombres.append(f"{nombre} (adjuntado por el gestor en esta respuesta)")
+            de_mas += 1
+
     listado = "\n".join(f"  {i}. {n}" for i, n in enumerate(nombres, 1))
+    origen = (
+        f"Verificado en el servidor de radicación para la factura {numero_factura}, "
+        f"más {'el PDF' if de_mas == 1 else f'los {de_mas} PDF'} que el gestor adjuntó a "
+        "esta respuesta. "
+        if de_mas
+        else f"Verificado en el servidor de radicación para la factura {numero_factura}. "
+    )
     return (
         "═══ SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE ═══\n"
-        f"Verificado en el servidor de radicación para la factura {numero_factura}. "
+        f"{origen}"
         f"Son estos {len(nombres)}, ni uno más:\n"
         f"{listado}\n\n"
-        "REGLA DE ESTE CASO: cuando enumeres los soportes aportados, nombra "
+        + "".join(f"{nota}\n\n" for nota in notas or ())
+        + "REGLA DE ESTE CASO: cuando enumeres los soportes aportados, nombra "
         "ÚNICAMENTE los de esta lista, con estas palabras. NO menciones ningún "
         "otro documento —ni autorización previa, ni descripción quirúrgica, ni "
         "registro anestésico, ni ningún otro— porque NO se aportó. Afirmar que "
@@ -232,7 +363,36 @@ def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
     )
 
 
-def fila_que_se_puede_reutilizar(db, numero_factura, codigo_glosa, etapa, cups):
+def _filas_del_mismo_servicio(db, codigo_glosa, etapa, cups):
+    """Las filas guardadas con el mismo código de glosa, etapa y CUPS. Sin
+    CUPS, solo las que tampoco lo tienen (15-09-2026: no se adivina)."""
+    from sqlalchemy import or_ as _or
+
+    from app.models.db import GlosaRecord as _GR
+
+    q = db.query(_GR).filter(_GR.codigo_glosa == codigo_glosa).filter(_GR.etapa == etapa)
+    if cups:
+        return q.filter(_GR.cups_servicio == cups)
+    return q.filter(_or(_GR.cups_servicio.is_(None), _GR.cups_servicio == ""))
+
+
+def _fila_con_la_misma_factura(q, factura: str):
+    """La fila más reciente de `q` con el mismo número de factura, escrito como
+    sea: «547913» y «HUS0000547913» son la misma factura."""
+    from app.models.db import GlosaRecord as _GR
+
+    numero = _cifras(factura)
+    if not numero:
+        return None
+    for fila in q.filter(_GR.factura.like(f"%{numero}%")).order_by(_GR.creado_en.desc()):
+        if _cifras(fila.factura) == numero:
+            return fila
+    return None
+
+
+def fila_que_se_puede_reutilizar(
+    db, numero_factura, codigo_glosa, etapa, cups, texto="", factura_por_confirmar=""
+):
     """La glosa ya guardada que este análisis puede ACTUALIZAR, o None.
 
     El anti-duplicado existe para un caso concreto: el auditor abre una glosa
@@ -249,25 +409,119 @@ def fila_que_se_puede_reutilizar(db, numero_factura, codigo_glosa, etapa, cups):
     Sin CUPS no hay forma de probar que sean el mismo servicio, y la regla del
     proyecto es que no se adivina: si la fila guardada sí tiene CUPS, es de
     otro renglón y se deja en paz.
+
+    20-10-2026 (quinta revisión en contra): la factura que el motor saca del
+    texto y está por confirmar se guarda SIN factura. Si no hay fila con esa
+    factura, se reutiliza la que quedó sin factura con el mismo código, etapa,
+    CUPS y el MISMO texto: es la misma glosa. Sin esto, escribir la factura en
+    el campo y volver a analizar (lo que pide el aviso) la dejaba dos veces, y
+    la plata se contaba doble.
+
+    20-10-2026 (sexta revisión en contra) — la fila sin factura, solo si el
+    texto nombra la factura. Se tomaba cualquier fila sin factura del mismo
+    texto, y dos glosas distintas con el mismo texto de plantilla («SE GLOSA
+    MAYOR VALOR COBRADO…», sin factura, como GL-4961) quedaban en una sola
+    fila: la segunda le pisaba a la primera la plata, el estado, el código y
+    la factura, y se quedaba con su radicado. Sin una factura no hay con qué
+    probar que sean la misma glosa, y no se adivina. Ahora, después de la
+    búsqueda por la factura del campo, y siempre con el MISMO texto:
+      · primero la fila que YA tiene la factura de este análisis (la del campo
+        o la por confirmar, `factura_por_confirmar`), escrita como sea, y la
+        conserva. Antes, con la por confirmar solo se miraban las filas sin
+        factura: volver a pegar con el campo vacío una glosa guardada con su
+        factura dejaba otra fila, y lo glosado salía doble. Con otro texto no:
+        la por confirmar puede ser la OTRA factura que nombra la entidad (en
+        una FA2702, donde dice que ya se cobró), y no se le pisa la plata;
+      · después la fila sin factura, solo si el texto nombra UNA factura con
+        la regla de MP-07 (`_facturas_candidatas`; es el mismo texto de la fila
+        guardada) y es la de este análisis. Si el texto no nombra ninguna, o
+        nombra varias, sale una fila nueva.
+
+    20-10-2026 (segunda vuelta de la sexta revisión) — el análisis sin
+    factura. Si el campo va vacío y el servidor no reconoce la factura del
+    texto (es de 2025, o el índice no responde), no hay ni la del campo ni la
+    por confirmar, y se creaba otra fila sin factura cada vez que el gestor le
+    volvía a dar Analizar: lo glosado salía doble. Ahora, en ese caso, cuenta
+    como la de este análisis la ÚNICA factura que el texto nombra con la misma
+    regla (`_facturas_candidatas`): es el mismo texto de la fila guardada, así
+    que la factura coincide. Si el texto no nombra ninguna o nombra varias,
+    sigue saliendo una fila nueva. Con la factura en el campo o por confirmar
+    se sigue exigiendo que coincida: si no, la fila sin factura puede ser otra
+    glosa y no se le pisa la plata (la respuesta la nombra, ver
+    `glosa_sin_factura_del_mismo_texto`).
     """
-    if not numero_factura or not codigo_glosa:
+    if not codigo_glosa:
         return None
 
     from sqlalchemy import or_ as _or
 
     from app.models.db import GlosaRecord as _GR
 
-    q = (
-        db.query(_GR)
-        .filter(_GR.factura == numero_factura)
-        .filter(_GR.codigo_glosa == codigo_glosa)
-        .filter(_GR.etapa == etapa)
+    q = _filas_del_mismo_servicio(db, codigo_glosa, etapa, cups)
+    if numero_factura:
+        fila = q.filter(_GR.factura == numero_factura).order_by(_GR.creado_en.desc()).first()
+        if fila is not None:
+            return fila
+    if not (texto or "").strip():
+        return None
+    nombradas, _ = _facturas_candidatas(texto)
+    la_de_este_analisis = numero_factura or factura_por_confirmar
+    if not _cifras(la_de_este_analisis) and len(nombradas) == 1:
+        la_de_este_analisis = nombradas[0]
+    if not _cifras(la_de_este_analisis):
+        return None
+    del_mismo_texto = q.filter(_GR.texto_glosa_original == texto)
+    fila = _fila_con_la_misma_factura(del_mismo_texto, la_de_este_analisis)
+    if fila is not None:
+        return fila
+    if len(nombradas) != 1 or _cifras(nombradas[0]) != _cifras(la_de_este_analisis):
+        return None
+    return (
+        del_mismo_texto.filter(_or(_GR.factura.is_(None), _GR.factura == ""))
+        .order_by(_GR.creado_en.desc())
+        .first()
     )
-    if cups:
-        q = q.filter(_GR.cups_servicio == cups)
-    else:
-        q = q.filter(_or(_GR.cups_servicio.is_(None), _GR.cups_servicio == ""))
-    return q.order_by(_GR.creado_en.desc()).first()
+
+
+def glosa_sin_factura_del_mismo_texto(db, glosa, etapa, cups):
+    """La OTRA glosa guardada sin factura con el mismo código, etapa, CUPS y
+    texto que `glosa` (la que se acaba de guardar), o None.
+
+    20-10-2026 (segunda vuelta de la sexta revisión) — en una FA2702 sin HUS,
+    la factura por confirmar es la OTRA (donde la entidad dice que ya se
+    cobró). El gestor escribe la buena, como pide el aviso, y vuelve a
+    analizar: la fila sin factura del primer análisis no se reutiliza, porque
+    con el mismo texto dos glosas distintas pueden nombrar la misma otra
+    factura, y juntarlas le pisaría la plata a la primera. Lo decide Yesid;
+    mientras tanto no se toca lo guardado y la respuesta la nombra, para que
+    el gestor vea que, si es la misma glosa, lo glosado sale doble. Vale igual
+    para el texto de plantilla que no nombra factura (dos filas, como antes de
+    df9bd89b). Es un dato: no cambia ni el escrito ni la plata.
+    """
+    from sqlalchemy import or_ as _or
+
+    from app.models.db import GlosaRecord as _GR
+
+    texto = getattr(glosa, "texto_glosa_original", None) or ""
+    if not getattr(glosa, "codigo_glosa", None) or not texto.strip():
+        return None
+    otra = (
+        _filas_del_mismo_servicio(db, glosa.codigo_glosa, etapa, cups)
+        .filter(_GR.texto_glosa_original == texto)
+        .filter(_or(_GR.factura.is_(None), _GR.factura == ""))
+        .filter(_GR.id != glosa.id)
+        .order_by(_GR.creado_en.desc())
+        .first()
+    )
+    if otra is None:
+        return None
+    return GlosaGuardadaSinFactura(
+        id=otra.id,
+        estado=otra.estado,
+        valor_objetado=float(otra.valor_objetado or 0),
+        valor_aceptado=float(otra.valor_aceptado or 0),
+        codigo_respuesta=otra.codigo_respuesta or None,
+    )
 
 
 async def _pdfs_del_servidor_para_forense(
@@ -319,31 +573,213 @@ async def _pdfs_del_servidor_para_forense(
     return crudos
 
 
+def _huella_del_texto(texto: str) -> str:
+    """La huella del texto ENTERO, sin marcas de página, mayúsculas, tildes,
+    espacios ni signos: dos copias del mismo PDF dan la misma aunque se llamen
+    distinto. Vacía si no hay texto.
+
+    Segunda revisión en contra de MP-04 (19-10): antes eran las primeras 1.500
+    letras. La página 1 de una historia de 12, subida sola, daba la misma
+    huella que la historia completa del servidor, y la IA se quedaba sin las
+    evoluciones. Una copia es el mismo texto de punta a punta.
+    """
+    import hashlib
+    import unicodedata
+
+    limpio = unicodedata.normalize("NFKD", texto_sin_marcas_de_pagina(texto or "")).lower()
+    limpio = re.sub(r"[\W_]+", "", limpio)
+    return hashlib.sha256(limpio.encode("utf-8")).hexdigest() if limpio else ""
+
+
+# El OCR de un escaneado del servidor cuando el gestor ya subió algo con texto:
+# hasta un minuto por documento. Si se pasa, o si la red se corta, el análisis
+# sigue sin ese documento y lo dice; la IA tiene lo subido. Sin nada subido con
+# texto rige el cortacircuito del 03-09: la glosa se detiene. (Segunda revisión
+# en contra de MP-04, 19-10. El minuto lo propuso Claude: es lo que espera la
+# narración en vivo antes de cerrarse sin noticias.)
+_ESPERA_MAXIMA_OCR_DEL_SERVIDOR_S = 60.0
+
+
+def _rotulo_de_la_copia(tipo: str, nombre: str, subido: str) -> str:
+    """El rótulo de un soporte del servidor que no se lee porque es lo mismo
+    que subió el gestor. Sin texto debajo: el texto ya va arriba, con el rótulo
+    del subido. Con él, el motor sabe de qué tipo es lo subido aunque su nombre
+    no lo diga («Soportes 538275.pdf» es la historia clínica)."""
+    return f"\n\n═══ SOPORTE AUTO ({tipo}): {nombre} ═══ (el mismo texto de «{subido}», que va arriba)\n"
+
+
+def _nota_de_lo_que_no_se_leyo(nombre: str, motivo: str, con_el_forense: bool = False) -> str:
+    """Lo que se le dice a la IA de un escaneado del servidor que no se pudo
+    leer. Va en el inventario (`_inventario_de_soportes`), sin rótulo
+    «═══ SOPORTE AUTO», que diría que sí lo leyó.
+
+    `con_el_forense`: el auditor forense sí recibió ese PDF y su mapa de
+    folios, leído del PDF (no el que arma Groq con el texto), va en el prompt.
+    Ahí «no afirmes lo que dice» chocaba con el mapa (tercera revisión en
+    contra de MP-04, 19-10, hallazgo 24).
+    """
+    inicio = (
+        f"(Del servidor de radicación no se pudo leer el texto de «{nombre}»: es un "
+        f"escaneado y su lectura {motivo}. Está en el expediente; "
+    )
+    if con_el_forense:
+        return inicio + (
+            "no tienes su texto, pero el auditor forense sí revisó sus folios: de ese "
+            "documento afirma solo lo que diga el mapa de folios.)"
+        )
+    return inicio + "no afirmes lo que dice.)"
+
+
+def _aviso_de_lo_que_no_se_leyo(nombre: str, motivo: str, con_el_forense: bool = False) -> str:
+    """Lo mismo, para «Revisado» (ver `_nota_de_lo_que_no_se_leyo`)."""
+    inicio = (
+        f"Del servidor de radicación no se pudo leer «{nombre}»: es un escaneado y su "
+        f"lectura (OCR) {motivo}. "
+    )
+    if con_el_forense:
+        return inicio + (
+            "El auditor forense sí revisó sus folios: el escrito salió con lo que usted "
+            "subió y con el mapa de folios de ese documento. Compruebe en él los folios "
+            "que cite antes de radicar."
+        )
+    return inicio + (
+        "El escrito salió con lo que usted subió y sin el texto de ese documento: "
+        "compruebe en él lo que cite antes de radicar, o vuelva a analizar cuando la "
+        "conexión esté estable."
+    )
+
+
+def _lo_que_vio_el_forense(
+    contexto: str,
+    avisos: list[str],
+    no_leidos: list[tuple[str, str]],
+    pdfs_del_forense: list[tuple[str, bytes]],
+) -> str:
+    """`contexto` con la nota de cada escaneado que no se pudo leer pero que el
+    auditor forense sí recibió, dicha como es; y lo mismo en `avisos`.
+
+    Solo se llama cuando el mapa del forense salió de leer los PDF: el que
+    arma Groq sale del texto y no leyó los escaneados (hallazgo 24).
+    """
+    vistos = {_clave_del_nombre(n) for n, _b in pdfs_del_forense or ()}
+    for nombre, motivo in no_leidos:
+        if _clave_del_nombre(nombre) not in vistos:
+            continue
+        contexto = contexto.replace(
+            _nota_de_lo_que_no_se_leyo(nombre, motivo),
+            _nota_de_lo_que_no_se_leyo(nombre, motivo, con_el_forense=True),
+            1,
+        )
+        antes = _aviso_de_lo_que_no_se_leyo(nombre, motivo)
+        avisos[:] = [
+            _aviso_de_lo_que_no_se_leyo(nombre, motivo, con_el_forense=True) if a == antes else a
+            for a in avisos
+        ]
+    return contexto
+
+
+# Las clases del lector de folios que el índice llama distinto.
+_TIPO_DEL_INDICE_POR_CLASE = {
+    "factura": "factura_electronica",
+    "comprobante": "comprobante_recibido_cobro",
+}
+
+
+def _tipo_de_lo_subido(nombre: str) -> Optional[str]:
+    """El tipo de un PDF subido, con el nombre que le da el índice
+    («historia_clinica», «epicrisis»…), o None si su nombre no lo dice.
+
+    Primero por el prefijo del servidor («HEV_…», como lo clasifica el índice)
+    y si no, por las palabras del nombre («historia clinica 538275.pdf»,
+    «epicrisis…», «HC_…», «DQX_…»), con el mismo clasificador con que la red
+    de los documentos no aportados y el freno de lo afirmado leen los rótulos
+    (`extractor_folios._clase_del_soporte`). Tercera revisión en contra de
+    MP-04 (19-10): solo con el prefijo, una historia subida con su nombre de
+    siempre no evitaba pagar el OCR del HEV del servidor.
+    """
+    from app.services.extractor_folios import _clase_del_soporte
+    from app.services.soportes_autodiscovery_service import _clasificar_archivo
+
+    del_indice = _clasificar_archivo(nombre)
+    if del_indice:
+        return del_indice[1]
+    clase = _clase_del_soporte(nombre)
+    return _TIPO_DEL_INDICE_POR_CLASE.get(clase, clase) if clase else None
+
+
+def _documentos_subidos(contexto: str) -> list[tuple[str, str]]:
+    """(nombre, texto) de cada PDF que subió el gestor, de las marcas
+    «═══ DOCUMENTO: x ═══» que deja `_extraer_pdfs`."""
+    marcas = list(re.finditer(r"═══ DOCUMENTO: (.+?) ═══", contexto or ""))
+    return [
+        (
+            m.group(1).strip(),
+            contexto[m.end() : (marcas[k + 1].start() if k + 1 < len(marcas) else None)],
+        )
+        for k, m in enumerate(marcas)
+    ]
+
+
 async def _extraer_soportes_del_servidor(
     numero_factura: Optional[str],
     contexto_pdf_existente: str,
     req_id: str,
     codigo_glosa: str = "",
+    avisos: Optional[list[str]] = None,
+    no_leidos: Optional[list[tuple[str, str]]] = None,
+    huellas_de_lo_subido: Optional[dict[str, str]] = None,
 ) -> str:
     """Lee PDFs del servidor de archivos (soportes auto-detectados) y los
-    inyecta al contexto IA. Solo se usan si el gestor NO subió archivos
-    manualmente — para no duplicar contenido.
+    inyecta al contexto IA. Se SUMAN a lo que subió el gestor: Yesid, 19-10,
+    «P-75 - se suma» (MP-04). Antes, con más de 1.000 letras subidas, la IA
+    dejaba de leer los del servidor.
 
     Primero van los que exige la causal de `codigo_glosa` (28-09-2026).
+
+    Lo que ajustaron las dos revisiones en contra de MP-04 (19-10):
+    - Lo que pide la causal se lee siempre, con OCR si está escaneado, como
+      antes de MP-04. Solo no se paga ese OCR cuando lo subido con texto ya es
+      de ese mismo tipo (un «HEV_…» subido, para la historia clínica). Así lo
+      subido nunca le quita al servidor lo que ya se leía: con una orden médica
+      de una página subida, la historia escaneada que pide la causal llega.
+    - Con lo subido con texto, ese OCR tiene un tope
+      (`_ESPERA_MAXIMA_OCR_DEL_SERVIDOR_S`). Si se pasa, o si la red se corta,
+      se sigue sin ese documento y se dice: en `avisos` (para «Revisado») y en
+      el texto que recibe la IA. Sin nada subido con texto, el corte detiene la
+      glosa, como siempre (cortacircuito del 03-09).
+    - Un archivo que ya vino subido no se lee dos veces: ni con el mismo nombre
+      (sin importar mayúsculas ni la extensión del PDF) ni con el mismo texto
+      entero y otro nombre (`_huella_del_texto`). Lo que se salta por copia
+      deja su rótulo con el tipo («═══ SOPORTE AUTO (HEV): … ═══ (el mismo texto
+      de «x.pdf», que va arriba)»): así el motor sabe que la historia clínica
+      sí está, aunque se haya subido con otro nombre.
+    - Lo subido con texto cuenta como leído: con la factura subida no entra el
+      XML de respaldo (decisión de Yesid del 28-09: «solo si su PDF no se pudo
+      leer»).
+
+    Lo que ajustó la tercera revisión en contra (19-10):
+    - El tipo de lo subido sale también de las palabras de su nombre
+      («historia clinica 538275.pdf»), no solo del prefijo del servidor
+      (`_tipo_de_lo_subido`).
+    - `huellas_de_lo_subido` (huella de los bytes → nombre, de `_extraer_pdfs`):
+      el mismo archivo subido con otro nombre no se vuelve a pagar por OCR.
+    - Lo que no se pudo leer va en `no_leidos`, para que quien llama ponga la
+      nota a la IA en el inventario (`_nota_de_lo_que_no_se_leyo`): al final
+      de lo del servidor, el recorte la quitaba primero.
 
     Idempotente: si no hay factura o el indexador no encuentra nada,
     devuelve string vacío sin tirar error.
     """
     if not numero_factura:
         return ""
-    if contexto_pdf_existente and len(contexto_pdf_existente) > 1000:
-        # El gestor ya subió PDFs manualmente — esos pesan más que los
-        # auto-detectados, mejor no duplicar contexto.
-        logger.info(
-            f"[{req_id}] Soportes auto-detectados: omitidos (gestor subió "
-            f"{len(contexto_pdf_existente)} chars manualmente)"
-        )
-        return ""
+    subidos = _documentos_subidos(contexto_pdf_existente)
+    subidos_con_texto = [
+        n for n, t in subidos if len(texto_sin_marcas_de_pagina(t)) >= UMBRAL_TEXTO_MINIMO
+    ]
+    ya_subidos = {_clave_del_nombre(n) for n, _t in subidos}
+    con_texto = {_clave_del_nombre(n): n for n in subidos_con_texto}
+    # La huella de cada uno, con su nombre: el rótulo de la copia lo nombra.
+    huellas_subidas = {h: n for n, t in subidos if (h := _huella_del_texto(t))}
     try:
         from app.services.soportes_autodiscovery_service import get_indexer
 
@@ -365,7 +801,13 @@ async def _extraer_soportes_del_servidor(
 
     contexto = ""
     leidos = 0
-    tipos_leidos: set[str] = set()
+    # Los tipos de lo subido con texto (por el nombre: `_tipo_de_lo_subido`).
+    # Cuentan como leídos: si el gestor subió la factura («FEV_…pdf»), el XML
+    # de respaldo no entra aunque el servidor no tenga su PDF. Y del servidor
+    # no se paga OCR de un tipo que el gestor ya subió con texto.
+    tipos_subidos = frozenset(t for n in subidos_con_texto if (t := _tipo_de_lo_subido(n)))
+    tipos_leidos: set[str] = set(tipos_subidos)
+    sin_leer: list[tuple[str, str]] = []
     from app.services.pdf_service import PdfService
 
     pdf_svc = PdfService()
@@ -377,6 +819,13 @@ async def _extraer_soportes_del_servidor(
         tipo = s.get("tipo_codigo") or "OTRO"
         tipo_ia = s.get("tipo_para_la_ia") or "otro"
         if not ruta:
+            continue
+        clave = _clave_del_nombre(nombre)
+        if clave in ya_subidos:
+            if clave in con_texto:
+                tipos_leidos.add(tipo_ia)
+                contexto += _rotulo_de_la_copia(tipo, nombre, con_texto[clave])
+            logger.info(f"[{req_id}] Soporte auto ya subido por el gestor, no se repite: {nombre}")
             continue
         if tipo_ia == "xml_cufe":
             # El XML es el respaldo de la factura (decisión de Yesid, 28-09):
@@ -436,16 +885,54 @@ async def _extraer_soportes_del_servidor(
                 # Archivo vacío o corrupto (los hay con 0 KB)
                 continue
             contenido_bytes = p.read_bytes()
+            # El mismo archivo que subió el gestor con otro nombre: se compara
+            # la huella de los bytes ANTES de leerlo, para no pagar otra vez su
+            # OCR (tercera revisión en contra de MP-04, 19-10, hallazgo 22).
+            # Solo si lo subido trajo texto; si no, la IA no lo tiene.
+            import hashlib
+
+            el_mismo_archivo = (huellas_de_lo_subido or {}).get(
+                hashlib.sha256(contenido_bytes).hexdigest(), ""
+            )
+            if el_mismo_archivo and _clave_del_nombre(el_mismo_archivo) in con_texto:
+                tipos_leidos.add(tipo_ia)
+                contexto += _rotulo_de_la_copia(
+                    tipo, nombre, con_texto[_clave_del_nombre(el_mismo_archivo)]
+                )
+                logger.info(
+                    f"[{req_id}] Soporte auto con los mismos bytes que un PDF subido, "
+                    f"no se lee otra vez: {nombre}"
+                )
+                continue
             # Lo que no trae texto no cuenta como leído: no gasta un cupo y no
             # le cierra el paso al XML de respaldo. Las marcas de página no son
             # texto; un escaneado de 20 páginas pasaba el umbral solo con ellas
             # (revisión del 28-09).
-            if s.get("se_le_paga_ocr"):
-                texto, metodo = await pdf_svc.extraer_con_ocr(
+            if s.get("se_le_paga_ocr") and tipo_ia not in tipos_subidos:
+                lectura = pdf_svc.extraer_con_ocr(
                     contenido_bytes,
                     anthropic_api_key=cfg.anthropic_api_key,
                     anthropic_model=cfg.anthropic_model,
                 )
+                if not con_texto:
+                    texto, metodo = await lectura
+                else:
+                    try:
+                        texto, metodo = await asyncio.wait_for(
+                            lectura, _ESPERA_MAXIMA_OCR_DEL_SERVIDOR_S
+                        )
+                    except (ErrorOCR, asyncio.TimeoutError) as e:
+                        motivo = (
+                            f"tardó más de {_ESPERA_MAXIMA_OCR_DEL_SERVIDOR_S:.0f} segundos"
+                            if isinstance(e, asyncio.TimeoutError)
+                            else "se cortó la red"
+                        )
+                        logger.warning(
+                            f"[{req_id}] Soporte auto sin leer (OCR: {motivo}); se sigue "
+                            f"con lo que subió el gestor: {nombre}"
+                        )
+                        sin_leer.append((nombre, motivo))
+                        continue
                 if metodo == "vacio":
                     logger.info(
                         f"[{req_id}] Soporte auto sin texto (escaneado y el OCR no "
@@ -455,11 +942,23 @@ async def _extraer_soportes_del_servidor(
             else:
                 texto, metodo = await pdf_svc.extraer(contenido_bytes), "nativo"
                 if len(texto_sin_marcas_de_pagina(texto)) < UMBRAL_TEXTO_MINIMO:
-                    logger.info(
-                        f"[{req_id}] Soporte auto sin OCR (escaneado y la causal no lo "
-                        f"exige): {nombre}"
+                    motivo = (
+                        "el gestor ya subió con texto un documento de ese tipo"
+                        if s.get("se_le_paga_ocr")
+                        else "la causal no lo exige"
                     )
+                    logger.info(f"[{req_id}] Soporte auto sin OCR (escaneado; {motivo}): {nombre}")
                     continue
+            subido_igual = huellas_subidas.get(_huella_del_texto(texto))
+            if subido_igual:
+                # El mismo documento que subió el gestor, con otro nombre.
+                tipos_leidos.add(tipo_ia)
+                contexto += _rotulo_de_la_copia(tipo, nombre, subido_igual)
+                logger.info(
+                    f"[{req_id}] Soporte auto con el mismo texto que un PDF subido, "
+                    f"no se repite: {nombre}"
+                )
+                continue
             texto_recortado = (texto or "")[:MAX_CHARS_POR_SOPORTE]
             if not texto_recortado.strip():
                 continue
@@ -477,6 +976,16 @@ async def _extraer_soportes_del_servidor(
         except Exception as e:
             logger.warning(f"[{req_id}] Error procesando soporte auto {nombre}: {e}")
 
+    # Lo que no se pudo leer: al gestor, en `avisos` («Revisado»); a la IA, en
+    # el inventario, con la nota que arma quien llama con `no_leidos`
+    # (`_nota_de_lo_que_no_se_leyo`). Al final de lo del servidor el recorte
+    # la quitaba primero (tercera revisión en contra de MP-04, 19-10).
+    for nombre, motivo in sin_leer:
+        if avisos is not None:
+            avisos.append(_aviso_de_lo_que_no_se_leyo(nombre, motivo))
+    if no_leidos is not None:
+        no_leidos.extend(sin_leer)
+
     if contexto:
         logger.info(
             f"[{req_id}] Soportes auto-detectados inyectados: {leidos}/{len(soportes)} "
@@ -489,6 +998,7 @@ async def _extraer_pdfs(
     archivos: Optional[list[UploadFile]],
     req_id: str,
     capturar_raw: bool = False,
+    huellas: Optional[dict[str, str]] = None,
 ) -> tuple[str, int, Optional[list[tuple[str, bytes]]]]:
     """Extrae texto de los PDFs adjuntos (con OCR Claude opcional).
 
@@ -499,6 +1009,11 @@ async def _extraer_pdfs(
 
     Si capturar_raw=True, además del texto extraído devuelve los bytes
     crudos para que el caller los pueda enviar al modo multi-modal.
+
+    `huellas`: si se pasa, se llena con la huella (sha256) de los bytes de cada
+    PDF leído y su nombre. Con eso, `_extraer_soportes_del_servidor` no le paga
+    otra vez el OCR al mismo archivo del servidor (tercera revisión en contra
+    de MP-04, 19-10, hallazgo 22).
     """
     if not archivos:
         return "", 0, None
@@ -542,6 +1057,10 @@ async def _extraer_pdfs(
             )
             contexto_pdf += sep + texto
             procesados += 1
+            if huellas is not None:
+                import hashlib
+
+                huellas.setdefault(hashlib.sha256(contenido).hexdigest(), archivo.filename)
             logger.info(f"[{req_id}] PDF {archivo.filename}: {metodo} ({len(texto)} chars)")
         except ErrorOCR:
             # Cortacircuito: el corte de red del OCR sube hasta _analizar_impl,
@@ -991,6 +1510,366 @@ def _veredicto_de_la_aceptacion(
     resultado.faltan_datos = datos or None
 
 
+def _lo_aceptado_que_se_pide(modo: str, valor_aceptado, parcial) -> float:
+    """Lo que el gestor pide aceptar, antes de leer el objetado.
+
+    06-10-2026 — el botón «◐ Aceptar parcial» manda su valor aparte del campo
+    «Valor aceptado». Sin esto la base guardaba «aceptado $0» y el estado de
+    una defensa, aunque el papel acepte una parte.
+
+    19-10-2026 (revisión en contra) — y el modo MANDA sobre el campo: la
+    pastilla dice «Acepta: $X · parcial» y esconde el campo, pero la página lo
+    mandaba igual, y ganaba la cifra que no se veía.
+
+    «Aceptar 100 %» acepta el objetado, que se conoce después: aquí vale lo
+    del campo y `_plata_del_escrito` lo cambia.
+    """
+    val_ac = parse_valor_cop(valor_aceptado)
+    _parcial = float(parcial or 0)
+    if modo == "aceptar_parcial" and (_parcial > 0 or val_ac <= 0):
+        return _parcial
+    return val_ac
+
+
+# Los textos con que se niega la plata que no se adivina (MP-08). Son los
+# mismos en /analizar y en «Re-analizar» (`glosas._frenar_plata_del_reanalisis`).
+FALTA_CUANTO_SE_ACEPTA = "Para aceptar una parte, escriba cuánto se acepta (más de $0)."
+SIN_OBJETADO_LEGIBLE = (
+    "No se pudo leer el valor objetado de esta glosa: sin él no se sabe si se "
+    "acepta todo o una parte. Escríbalo en el texto (por ejemplo «VALOR "
+    "OBJETADO $ 100.000») y vuelva a analizar."
+)
+
+
+def causales_del_texto(texto) -> list[str]:
+    """Las causales de la glosa, contadas como las cuenta el motor: el texto en
+    mayúsculas y limpio (`limpiar_ruido_glosa` junta «TA 08 01», como lo manda
+    COOSALUD). Tercera revisión del 19-10-2026: «Re-analizar» las contaba sobre
+    el texto crudo, no veía «TA 08 01» ni las minúsculas y aceptaba en bloque
+    una glosa de dos causales que /analizar negaba. Es la que usan /analizar y
+    «Re-analizar» para la plata (MP-08).
+    """
+    return codigos_de_glosa(limpiar_ruido_glosa(str(texto or "").upper()))
+
+
+def objetado_del_texto(texto) -> float:
+    """Lo objetado que el motor lee del texto, sin la IA.
+
+    Es la cifra con que `_plata_del_escrito` decide la plata de un análisis
+    nuevo: el motor la pone en `valor_objetado` con su lector
+    (`GlosaService._extraer_valor` sobre el texto en mayúsculas y limpio) y,
+    si ese no da nada, se mira `_extraer_valores_glosa`, como allá. Tercera
+    revisión del 19-10-2026: con ella se niega antes de la IA lo que después
+    se iba a negar igual.
+    """
+    limpio = limpiar_ruido_glosa(str(texto or "").strip().upper())
+    objetado = parse_valor_cop(GlosaService._extraer_valor(limpio))
+    if objetado <= 0:
+        objetado = float(_extraer_valores_glosa(texto or "").get("objetado", 0.0) or 0)
+    return objetado
+
+
+def no_se_acepta_en_bloque(causales: list[str]) -> str:
+    return (
+        f"Esta glosa trae {len(causales)} causales ({', '.join(causales)}) y cada una "
+        "tiene su valor: el papel de aceptación solo nombraría la primera. Acepte "
+        "cada causal por separado, pegándola sola en «Analizar glosa»."
+    )
+
+
+def lo_aceptado_pasa_lo_objetado(aceptado: float, objetado: float) -> str:
+    return (
+        f"Lo aceptado ({_pesos_col(aceptado)}) pasa lo objetado ({_pesos_col(objetado)}). "
+        "Revise el valor aceptado."
+    )
+
+
+def _frenar_la_plata_antes_de_la_ia(modo: str, valor_aceptado, parcial, tabla_excel: str) -> None:
+    """Lo de la plata que se sabe sin la IA, antes de pagarla (segunda revisión
+    del 19-10-2026). Son las mismas reglas de `_plata_del_escrito`, que las
+    vuelve a mirar antes de guardar: una aceptación en una glosa de varias
+    causales, aceptar sin objetado legible, «Aceptar parcial» sin cifra y lo
+    aceptado mayor que lo objetado.
+
+    Tercera revisión del 19-10: el objetado no lo lee la IA, lo lee el motor
+    del texto (`objetado_del_texto`), así que lo de las dos últimas también se
+    sabe antes. Antes el 422 llegaba después de pagar la IA.
+    """
+    val_ac = _lo_aceptado_que_se_pide(modo, valor_aceptado, parcial)
+    acepta = modo in ("aceptar_total", "aceptar_parcial") or val_ac > 0
+    if acepta:
+        causales = causales_del_texto(tabla_excel)
+        if len(causales) > 1:
+            raise HTTPException(422, no_se_acepta_en_bloque(causales))
+    objetado = objetado_del_texto(tabla_excel) if acepta else 0.0
+    if acepta and objetado <= 0:
+        raise HTTPException(422, SIN_OBJETADO_LEGIBLE)
+    if modo == "aceptar_parcial" and val_ac <= 0:
+        raise HTTPException(422, FALTA_CUANTO_SE_ACEPTA)
+    # «Aceptar 100 %» acepta lo objetado: la cifra del campo no cuenta
+    # (`_plata_del_escrito` la cambia por el objetado).
+    if acepta and modo != "aceptar_total" and val_ac > objetado + 0.5:
+        raise HTTPException(422, lo_aceptado_pasa_lo_objetado(val_ac, objetado))
+
+
+def _freno_de_la_fila_antes_de_la_ia(
+    db,
+    *,
+    numero_factura: Optional[str],
+    etapa: str,
+    tabla_excel: str,
+    modo: str,
+    valor_aceptado,
+    parcial,
+    concepto_id: Optional[str],
+) -> None:
+    """La nota crédito o el veredicto de la EPS de la fila que se va a
+    reutilizar, antes de pagar la IA (segunda revisión del 19-10-2026).
+
+    Es el mismo `freno_de_lo_ya_cerrado` de `_persistir_y_responder`, que sigue
+    allá como la comprobación definitiva. Aquí se adelanta solo cuando no hay
+    que adivinar la fila: un solo código en el texto, UNA sola glosa guardada
+    con esa factura, ese código y esa etapa, y del mismo CUPS que se lee del
+    texto (`fila_que_se_puede_reutilizar` exige el CUPS). Con «Aceptar 100 %»
+    no se adelanta: lo aceptado es el objetado, y lo frena la comprobación
+    definitiva.
+
+    Tercera revisión del 19-10: corre apenas se sabe la factura, antes del OCR
+    de los soportes del servidor y del auditor forense, y por eso el CUPS sale
+    solo del texto de la glosa (los PDF solo descartan candidatos; la
+    comprobación definitiva los mira).
+    """
+    if str(concepto_id or "").strip() or not str(numero_factura or "").strip():
+        return
+    if modo == "aceptar_total":
+        return
+    codigos = causales_del_texto(tabla_excel)
+    if len(codigos) != 1:
+        return
+    from app.models.db import GlosaRecord as _GR
+
+    filas = (
+        db.query(_GR)
+        .filter(_GR.factura == numero_factura)
+        .filter(_GR.codigo_glosa == codigos[0])
+        .filter(_GR.etapa == etapa)
+        .limit(2)
+        .all()
+    )
+    if len(filas) != 1:
+        return
+    val_ac = _lo_aceptado_que_se_pide(modo, valor_aceptado, parcial)
+    objetado = objetado_del_texto(tabla_excel)
+    cups, _ = _extraer_cups_servicio(tabla_excel or "", "", montos_excluir=[objetado, val_ac])
+    if (filas[0].cups_servicio or "") != (cups or ""):
+        return
+    from app.api.routers.glosas import freno_de_lo_ya_cerrado
+
+    freno_de_lo_ya_cerrado(filas[0], val_ac)
+
+
+def _plata_del_escrito(
+    resultado,
+    data,
+    *,
+    eps: str,
+    valor_aceptado,
+    tabla_excel: str,
+    contexto_pdf: str,
+    req_id: str,
+    db=None,
+    con_banner_tarifa: bool = True,
+    objetado_guardado: float = 0.0,
+    frenar_lo_pedido: bool = True,
+) -> dict:
+    """Lo que se acepta, el estado, el código y el papel final de una respuesta.
+
+    Es el tramo de `_persistir_y_responder` que decide la plata, sacado aparte
+    el 19-10-2026 para que «Re-analizar» use la MISMA regla (Yesid: «P-79 -
+    debe respectar», MP-08). Antes re-analizar se lo saltaba: siempre
+    defendía y nunca tocaba el valor aceptado ni el código guardados.
+
+    ``frenar_lo_pedido``: niega con 422, antes de guardar, la plata que no se
+    adivina (varias causales, sin objetado, la parcial sin cifra, lo aceptado
+    de más). «Re-analizar» lo pasa en False porque ya lo frenó antes de llamar
+    a la IA, y solo frena lo que el gestor pide en ese momento
+    (`glosas._frenar_plata_del_reanalisis`).
+    """
+    val_obj = parse_valor_cop(getattr(resultado, "valor_objetado", "") or "")
+    _modo = str(getattr(data, "modo_respuesta", "") or "").lower()
+    val_ac = _lo_aceptado_que_se_pide(
+        _modo, valor_aceptado, getattr(data, "valor_aceptado_parcial", 0)
+    )
+
+    # 20-08-2026 (caso real de Yesid, COMPAÑIA MUNDIAL DE SEGUROS). La glosa
+    # decía "SO5801 - ausencia total de soporte de la curacion, VALOR GLOSADO
+    # 100000" y el gestor aceptó $40.000 en el formulario. El dictamen salió:
+    #
+    #     GLOSA ACEPTADA AL 100%  ·  RE9702  ·  Valor objetado $40.000
+    #
+    # Era una aceptación PARCIAL: se objetaron cien mil y se aceptaron
+    # cuarenta. Al no traer la IA el valor objetado, quedaba en cero, y el
+    # respaldo de abajo lo daba por aceptación total igualando objetado a
+    # aceptado. Radicado así, el hospital renuncia a los $60.000 que sí estaba
+    # defendiendo, y encima lo certifica con un RE9702 «aceptada al 100%».
+    #
+    # El dato estaba escrito en la propia glosa. `_extraer_valores_glosa` ya
+    # sabía leerlo —"valor glosado 100000" → objetado 100000—; nadie le
+    # preguntaba. Solo se consulta cuando la IA no trajo el valor, así que
+    # cuando sí lo trae manda la IA y esto no cambia nada.
+    if val_obj <= 0:
+        objetado_en_texto = _extraer_valores_glosa(tabla_excel or "").get("objetado", 0.0)
+        if objetado_en_texto > 0:
+            val_obj = objetado_en_texto
+            logger.info(
+                f"[{req_id}] valor objetado tomado del texto de la glosa: "
+                f"{_pesos_col(objetado_en_texto)} (la IA no lo extrajo)"
+            )
+
+    # 30-09-2026 (caso 2 de la prueba) — en una glosa de varios códigos, el
+    # escrito y el cuadro de tarifa van con el valor del código principal; el
+    # estado, la aceptación y el registro siguen con el de la glosa entera,
+    # como antes (`GlosaResult.valor_objetado_glosa`).
+    val_obj_codigo = val_obj
+    _val_glosa = parse_valor_cop(getattr(resultado, "valor_objetado_glosa", None) or "")
+    if _val_glosa > 0:
+        val_obj = _val_glosa
+
+    # Re-analizar: lo objetado guardado en la fila manda, con él se frenó lo
+    # pedido (`glosas._objetado_de_la_glosa`). Cuarta revisión del 19-10: solo
+    # mandaba si el motor no leía nada, y con 40.659 guardados y «157.659,00» en
+    # el texto, «Aceptar 100 %» guardaba 157.659 aceptados de 40.659 objetados.
+    # En $0 (el clon de una glosa) vale lo que lee el motor, como en /analizar.
+    # Si el motor leyó otra cifra, su plantilla de «Aceptar 100 %» la nombra, y
+    # ese papel no se queda (abajo).
+    _el_motor_leyo_otra = False
+    if objetado_guardado and float(objetado_guardado) > 0:
+        _el_motor_leyo_otra = val_obj > 0 and abs(val_obj - float(objetado_guardado)) > 0.5
+        val_obj = float(objetado_guardado)
+        val_obj_codigo = val_obj_codigo if val_obj_codigo > 0 else val_obj
+    # Lo que no se adivina (MP-08), con la misma regla de re-analizar: acepta
+    # quien marca «Aceptar» o escribe un valor aceptado. Segunda revisión del
+    # 19-10: antes solo frenaba con los botones, y con el campo «Valor
+    # aceptado» lleno se colaban el caso del 20-08 (sin objetado) y la
+    # aceptación de una glosa de varias causales.
+    _acepta = _modo in ("aceptar_total", "aceptar_parcial") or (frenar_lo_pedido and val_ac > 0)
+    if frenar_lo_pedido and _acepta:
+        _causales = causales_del_texto(tabla_excel)
+        if len(_causales) > 1:
+            raise HTTPException(422, no_se_acepta_en_bloque(_causales))
+    # Aceptar sin saber cuánto se objetó es adivinar si es total o parcial (el
+    # caso del 20-08): «Aceptar 100 %» quedaba con $0 y RE9702, y «Aceptar
+    # parcial» se volvía una aceptación TOTAL por lo aceptado. No se guarda nada.
+    if _acepta and val_obj <= 0:
+        raise HTTPException(422, SIN_OBJETADO_LEGIBLE)
+    # «Aceptar parcial» sin cifra salía «SE RECONOCE COMO PROCEDENTE LA SUMA DE
+    # $0», RESPONDIDA y RE9801, y entraba al Excel de DGH.
+    if frenar_lo_pedido and _modo == "aceptar_parcial" and val_ac <= 0:
+        raise HTTPException(422, FALTA_CUANTO_SE_ACEPTA)
+    # «Aceptar 100 %» (19-10-2026, MP-08): el escrito acepta todo el objetado
+    # y la base guardaba «aceptado $0» con RE9702 (el valor solo se ponía
+    # para la parcial). Ahora la base dice lo mismo que el papel, aunque el
+    # campo «Valor aceptado» traiga otra cifra.
+    _total_por_el_modo = False
+    if _modo == "aceptar_total":
+        val_ac = val_obj
+        _total_por_el_modo = True
+    # Un cero de más ($8.040.000 de $804.000): antes quedaba NO LISTO solo en la
+    # respuesta y la base guardaba la plata, que las sumas sí cuentan.
+    if frenar_lo_pedido and val_obj > 0 and val_ac > val_obj + 0.5:
+        raise HTTPException(422, lo_aceptado_pasa_lo_objetado(val_ac, val_obj))
+
+    if con_banner_tarifa:
+        _agregar_banner_tarifa_post(
+            db,
+            resultado,
+            eps,
+            tabla_excel,
+            contexto_pdf,
+            val_obj_codigo,
+            val_ac,
+            req_id,
+        )
+
+    # Lo objetado que se leyó (del motor, del texto o de la fila), antes de que
+    # `_decidir_estado_y_codigo` lo iguale a lo aceptado cuando no hay cifra:
+    # ese es para el estado, no es una lectura, y no se guarda como objetado.
+    val_obj_leido = val_obj
+    val_obj, estado, cod_resp_acept, desc_resp_acept = _decidir_estado_y_codigo(
+        val_obj,
+        val_ac,
+    )
+
+    dictamen_final = resultado.dictamen
+    _parcial_defendida = estado == "PARCIALMENTE_ACEPTADA" and _la_parcial_ya_trae_su_defensa(
+        resultado.dictamen, val_obj, val_ac
+    )
+    # Con «Aceptar 100 %» el motor ya redactó la aceptación con su plantilla
+    # (la del 28-09): se queda ese papel; solo cambian el valor y el código.
+    # Menos cuando nombra una cifra que no es la objetada guardada (re-analizar):
+    # el papel diría «$ 175.400» y la base y el DGH, $40.000.
+    if (
+        estado in ("ACEPTADA", "PARCIALMENTE_ACEPTADA")
+        and not _parcial_defendida
+        and (not _total_por_el_modo or _el_motor_leyo_otra)
+    ):
+        dictamen_final = _construir_dictamen_aceptacion(
+            eps=eps,
+            codigo_glosa=getattr(resultado, "codigo_glosa", "") or "",
+            val_obj=val_obj,
+            val_ac=val_ac,
+            estado=estado,
+            cod_resp=cod_resp_acept,
+            desc_resp=desc_resp_acept,
+            tabla_excel=tabla_excel,
+            contexto_pdf=contexto_pdf,
+        )
+        _veredicto_de_la_aceptacion(resultado, estado, dictamen_final, eps, val_obj, val_ac)
+
+    tipo_final = f"RESPUESTA {cod_resp_acept}" if cod_resp_acept else getattr(resultado, "tipo", "")
+
+    return {
+        "val_obj": val_obj,
+        "val_obj_leido": val_obj_leido,
+        "val_obj_codigo": val_obj_codigo,
+        "val_ac": val_ac,
+        "estado": estado,
+        "cod_resp_acept": cod_resp_acept,
+        "desc_resp_acept": desc_resp_acept,
+        "dictamen_final": dictamen_final,
+        "tipo_final": tipo_final,
+    }
+
+
+def aviso_de_choque_de_radicacion(guardada, del_formulario) -> str:
+    """El aviso para el gestor cuando la «F. Radicación» del formulario no es la
+    que la glosa ya tenía guardada (20-10-2026, revisión en contra del arreglo
+    de la fecha de radicación).
+
+    La base conserva la guardada (no se pisa la que trajo la importación) y el
+    escrito sale con la del formulario; «Re-analizar» y el lote usan la
+    guardada (DS-15), así que pueden decir otra cosa. Antes eso solo quedaba en
+    el registro del servidor. Lleva «antes de radicar» para que la pantalla lo
+    ponga en la caja «Revise» (`pintarCorrecciones`). Cuál de las dos fechas
+    manda lo decide Yesid.
+    """
+
+    def _dia(valor) -> str:
+        try:
+            a_fecha = getattr(valor, "date", None)
+            return (a_fecha() if callable(a_fecha) else valor).strftime("%d-%m-%Y")
+        except Exception:  # un aviso jamás tumba el análisis
+            return str(valor)
+
+    return (
+        f"La glosa ya tenía guardada la fecha de radicación de la factura "
+        f"{_dia(guardada)} y el formulario dice {_dia(del_formulario)}. Este escrito "
+        f"se armó con la del formulario, pero la base conserva la guardada: "
+        f"«Re-analizar» y «Generar respuestas en lote» usarán la guardada y pueden "
+        f"salir distintos. Confirme cuál es la correcta antes de radicar."
+    )
+
+
 async def _persistir_y_responder(
     db: Session,
     resultado,
@@ -1087,83 +1966,23 @@ async def _persistir_y_responder(
     if numero_factura and (not resultado.factura or resultado.factura == "N/A"):
         resultado.factura = numero_factura
 
-    val_obj = parse_valor_cop(resultado.valor_objetado)
-    val_ac = parse_valor_cop(valor_aceptado)
-    # 06-10-2026 — el botón «◐ Aceptar parcial» manda su valor aparte del campo
-    # «Valor aceptado». Sin esto la base guardaba «aceptado $0» y el estado de
-    # una defensa, aunque el papel acepte una parte.
-    if val_ac <= 0 and str(getattr(data, "modo_respuesta", "") or "").lower() == "aceptar_parcial":
-        val_ac = float(getattr(data, "valor_aceptado_parcial", 0) or 0)
-
-    # 20-08-2026 (caso real de Yesid, COMPAÑIA MUNDIAL DE SEGUROS). La glosa
-    # decía "SO5801 - ausencia total de soporte de la curacion, VALOR GLOSADO
-    # 100000" y el gestor aceptó $40.000 en el formulario. El dictamen salió:
-    #
-    #     GLOSA ACEPTADA AL 100%  ·  RE9702  ·  Valor objetado $40.000
-    #
-    # Era una aceptación PARCIAL: se objetaron cien mil y se aceptaron
-    # cuarenta. Al no traer la IA el valor objetado, quedaba en cero, y el
-    # respaldo de abajo lo daba por aceptación total igualando objetado a
-    # aceptado. Radicado así, el hospital renuncia a los $60.000 que sí estaba
-    # defendiendo, y encima lo certifica con un RE9702 «aceptada al 100%».
-    #
-    # El dato estaba escrito en la propia glosa. `_extraer_valores_glosa` ya
-    # sabía leerlo —"valor glosado 100000" → objetado 100000—; nadie le
-    # preguntaba. Solo se consulta cuando la IA no trajo el valor, así que
-    # cuando sí lo trae manda la IA y esto no cambia nada.
-    if val_obj <= 0:
-        objetado_en_texto = _extraer_valores_glosa(tabla_excel or "").get("objetado", 0.0)
-        if objetado_en_texto > 0:
-            val_obj = objetado_en_texto
-            logger.info(
-                f"[{req_id}] valor objetado tomado del texto de la glosa: "
-                f"{_pesos_col(objetado_en_texto)} (la IA no lo extrajo)"
-            )
-
-    # 30-09-2026 (caso 2 de la prueba) — en una glosa de varios códigos, el
-    # escrito y el cuadro de tarifa van con el valor del código principal; el
-    # estado, la aceptación y el registro siguen con el de la glosa entera,
-    # como antes (`GlosaResult.valor_objetado_glosa`).
-    val_obj_codigo = val_obj
-    _val_glosa = parse_valor_cop(getattr(resultado, "valor_objetado_glosa", None) or "")
-    if _val_glosa > 0:
-        val_obj = _val_glosa
-
-    _agregar_banner_tarifa_post(
-        db,
+    _plata = _plata_del_escrito(
         resultado,
-        eps,
-        tabla_excel,
-        contexto_pdf,
-        val_obj_codigo,
-        val_ac,
-        req_id,
+        data,
+        eps=eps,
+        valor_aceptado=valor_aceptado,
+        tabla_excel=tabla_excel,
+        contexto_pdf=contexto_pdf,
+        req_id=req_id,
+        db=db,
     )
-
-    val_obj, estado, cod_resp_acept, desc_resp_acept = _decidir_estado_y_codigo(
-        val_obj,
-        val_ac,
-    )
-
-    dictamen_final = resultado.dictamen
-    _parcial_defendida = estado == "PARCIALMENTE_ACEPTADA" and _la_parcial_ya_trae_su_defensa(
-        resultado.dictamen, val_obj, val_ac
-    )
-    if estado in ("ACEPTADA", "PARCIALMENTE_ACEPTADA") and not _parcial_defendida:
-        dictamen_final = _construir_dictamen_aceptacion(
-            eps=eps,
-            codigo_glosa=resultado.codigo_glosa,
-            val_obj=val_obj,
-            val_ac=val_ac,
-            estado=estado,
-            cod_resp=cod_resp_acept,
-            desc_resp=desc_resp_acept,
-            tabla_excel=tabla_excel,
-            contexto_pdf=contexto_pdf,
-        )
-        _veredicto_de_la_aceptacion(resultado, estado, dictamen_final, eps, val_obj, val_ac)
-
-    tipo_final = f"RESPUESTA {cod_resp_acept}" if cod_resp_acept else resultado.tipo
+    val_obj = _plata["val_obj"]
+    val_obj_codigo = _plata["val_obj_codigo"]
+    val_ac = _plata["val_ac"]
+    estado = _plata["estado"]
+    cod_resp_acept = _plata["cod_resp_acept"]
+    dictamen_final = _plata["dictamen_final"]
+    tipo_final = _plata["tipo_final"]
     cup_ext, servicio_ext = _extraer_cups_servicio(
         tabla_excel or "", contexto_pdf, montos_excluir=[val_obj, val_obj_codigo, val_ac]
     )
@@ -1199,21 +2018,69 @@ async def _persistir_y_responder(
                 f"{numero_factura}: fila propia, no se reutiliza ninguna"
             )
         else:
+            # La factura que el motor sacó del texto y está por confirmar no
+            # llega en `numero_factura` (no se guarda), pero sirve para hallar
+            # la fila que ya la tiene (sexta revisión en contra, 20-10).
+            _por_confirmar = (
+                str(getattr(data, "numero_factura", "") or "").strip()
+                if getattr(data, "factura_por_confirmar", False)
+                else ""
+            )
             existente = fila_que_se_puede_reutilizar(
-                db, numero_factura, resultado.codigo_glosa, etapa, cup_ext
+                db,
+                numero_factura,
+                resultado.codigo_glosa,
+                etapa,
+                cup_ext,
+                texto=tabla_excel,
+                factura_por_confirmar=_por_confirmar,
             )
     except Exception as _e_dup:
         logger.debug(f"[ANTI-DUP] Lookup falló: {_e_dup}")
 
     _conf_score, _conf_nivel = _confianza_para_guardar(resultado)
 
+    # 19-10-2026 (revisión en contra): la fila que se reutiliza puede tener nota
+    # crédito o veredicto de la EPS. «⚡ Analizar todos» sobre una ACEPTADA con
+    # la nota NC-77 la dejaba RESPONDIDA, con $0 y RE9901; una LEVANTADA
+    # quedaba RESPONDIDA. Mismo freno que re-analizar (MP-08).
+    from app.api.routers.glosas import (
+        _nota_credito_de,
+        _solo_la_fecha,
+        _veredicto_de_la_eps,
+        cambiar_lo_que_no_es_el_papel,
+        freno_de_lo_ya_cerrado,
+    )
+
+    # 20-10-2026 (séptima revisión en contra): la fecha de radicación de la
+    # factura que el gestor escribió en «F. Radicación» también se guarda. Solo
+    # se guardaba la de recepción, y «Re-analizar» y el lote, que trabajan con
+    # las fechas guardadas (DS-15), ya no veían la extemporaneidad: la glosa
+    # pasaba de RE9502 a RE9901 en la base, en el papel y en el Excel del DGH.
+    # Sin fecha en el formulario no se guarda nada (no se inventa).
+    _radicacion_del_formulario = getattr(data, "fecha_radicacion", None) if data else None
+    _aviso_de_fechas = None
+
+    if existente:
+        freno_de_lo_ya_cerrado(existente, val_ac)
+
     if existente:
         # UPDATE de la fila existente — sobreescribe dictamen y campos.
         from datetime import datetime, timezone as _tz
 
+        # La fila que quedó sin factura (por confirmar) recibe la del campo. Con
+        # el campo vacío, la que ya tenía su factura la conserva.
+        if numero_factura and not (existente.factura or "").strip():
+            existente.factura = numero_factura
         existente.valor_objetado = val_obj
         existente.valor_aceptado = val_ac
-        existente.estado = estado
+        # El estado, el código y el sello, con la misma regla de re-analizar
+        # (segunda revisión del 19-10): con nota crédito solo cambia el papel.
+        cambiar_lo_que_no_es_el_papel(
+            existente,
+            estado=existente.estado if _veredicto_de_la_eps(existente) else estado,
+            codigo=cod_resp,
+        )
         existente.dictamen = dictamen_final
         existente.dictamen_generado_en = datetime.now(_tz.utc)
         existente.dias_restantes = resultado.dias_restantes
@@ -1226,12 +2093,30 @@ async def _persistir_y_responder(
             existente.confianza_nivel = _conf_nivel
         existente.numero_radicado = numero_radicado or existente.numero_radicado
         existente.texto_glosa_original = tabla_excel or existente.texto_glosa_original
-        existente.codigo_respuesta = cod_resp or existente.codigo_respuesta
         existente.cups_servicio = cup_ext or existente.cups_servicio
         existente.servicio_descripcion = servicio_ext or existente.servicio_descripcion
         existente.paciente = resultado.paciente or existente.paciente
         if data and getattr(data, "fecha_recepcion", None):
             existente.fecha_recepcion = data.fecha_recepcion
+        # La de radicación, solo si la fila no la tiene: la que trajo la
+        # importación de recepción no se pisa. Si la del formulario es otra,
+        # queda la guardada, se deja constancia en el registro del servidor y
+        # la respuesta se lo dice al gestor (en `correcciones`, caja «Revise»).
+        if _radicacion_del_formulario:
+            if not existente.fecha_radicacion_factura:
+                existente.fecha_radicacion_factura = _radicacion_del_formulario
+            elif _solo_la_fecha(existente.fecha_radicacion_factura) != _solo_la_fecha(
+                _radicacion_del_formulario
+            ):
+                logger.warning(
+                    f"[{req_id}] [FECHA-RADICACION] glosa {existente.id}: el formulario "
+                    f"dice {_solo_la_fecha(_radicacion_del_formulario)} y la guardada es "
+                    f"{_solo_la_fecha(existente.fecha_radicacion_factura)}; se conserva "
+                    f"la guardada"
+                )
+                _aviso_de_fechas = aviso_de_choque_de_radicacion(
+                    existente.fecha_radicacion_factura, _radicacion_del_formulario
+                )
         db.commit()
         db.refresh(existente)
         glosa = existente
@@ -1263,9 +2148,10 @@ async def _persistir_y_responder(
             servicio_descripcion=servicio_ext or None,
             concepto_glosa=_concepto_glosa(resultado.codigo_glosa),
             fecha_recepcion=data.fecha_recepcion,
+            fecha_radicacion_factura=_radicacion_del_formulario,
         )
 
-    if estado == "RADICADA":
+    if estado == "RADICADA" and not _veredicto_de_la_eps(glosa) and not _nota_credito_de(glosa):
         glosa_repo.actualizar_estado(
             glosa.id,
             "RESPONDIDA",
@@ -1349,6 +2235,16 @@ async def _persistir_y_responder(
     resultado.tipo = tipo_final
     resultado.dictamen = dictamen_final
     resultado.glosa_id = glosa.id
+    if _aviso_de_fechas:
+        resultado.correcciones = list(resultado.correcciones or []) + [_aviso_de_fechas]
+    # La otra fila sin factura del mismo texto, si quedó aparte (segunda vuelta
+    # de la sexta revisión, 20-10): la pantalla la nombra. No toca nada.
+    try:
+        resultado.glosa_sin_factura_del_mismo_texto = glosa_sin_factura_del_mismo_texto(
+            db, glosa, etapa, cup_ext
+        )
+    except Exception as _e_gemela:
+        logger.debug(f"[{req_id}] [ANTI-DUP] fila sin factura del mismo texto: {_e_gemela}")
     try:
         from app.api.routers.versiones import guardar_version
 
@@ -1380,6 +2276,36 @@ def get_glosa_service() -> GlosaService:
     )
 
 
+def _fijar_preferencia_ia(
+    modo_ia: Optional[str], modelo_groq: Optional[str], current_user, req_id: str
+) -> None:
+    """MP-06 (19-10-2026, «P-77 - si»): lo escogido para este análisis.
+
+    El modelo solo lo escoge el administrador (regla del 06-10) y solo si está
+    en la cadena vigente; si no, se ignora y queda anotado.
+    """
+    from app.services import modelos_groq, preferencia_ia
+    from app.services.estado_ia_modelos import es_admin
+
+    cadena = modelos_groq.resolver(
+        (
+            getattr(cfg, "groq_model", ""),
+            getattr(cfg, "groq_model_fallback_1", ""),
+            getattr(cfg, "groq_model_fallback_2", ""),
+            getattr(cfg, "groq_model_fallback_3", ""),
+        )
+    ).cadena
+    admin = es_admin(getattr(current_user, "rol", ""))
+    modo, modelo = preferencia_ia.fijar(modo_ia, modelo_groq, es_admin=admin, cadena=cadena)
+    if (modelo_groq or "").strip() and not modelo:
+        logger.info(
+            f"[{req_id}] [IA-ESCOGIDA] modelo pedido sin efecto ({'admin' if admin else 'sin permiso'}"
+            f"; fuera de la cadena o sin rol): {(modelo_groq or '')[:60]}"
+        )
+    if modo != preferencia_ia.AUTOMATICO or modelo:
+        logger.info(f"[{req_id}] [IA-ESCOGIDA] modo={modo} modelo={modelo or 'cadena'}")
+
+
 @router.post(
     "/analizar/async",
     status_code=202,
@@ -1406,6 +2332,10 @@ async def analizar_async(
     valor_aceptado_parcial: Optional[float] = Form(0.0),
     usar_pdf_nativo_soportes: Optional[bool] = Form(False),
     trace_id: Optional[str] = Form(None),
+    # MP-06 (19-10-2026): «Automático» o «Pensar a fondo»; el modelo, solo
+    # del administrador.
+    modo_ia: Optional[str] = Form(None),
+    modelo_groq: Optional[str] = Form(None),
     # 17-09-2026 — cuál renglón de la factura es este. Sin el dato, el
     # anti-duplicado junta en una sola fila los renglones que comparten
     # factura, código de glosa y CUPS, y en una factura eso pasa de verdad.
@@ -1449,6 +2379,8 @@ async def analizar_async(
         _res.cerrar_error(_tid, f"No se pudieron leer los soportes adjuntos: {str(e)[:150]}", 400)
         raise
     _overrides = dict(getattr(request.app, "dependency_overrides", {}) or {})
+    # Se fija ANTES de crear la tarea: `create_task` copia el contexto.
+    _fijar_preferencia_ia(modo_ia, modelo_groq, current_user, _tid)
     asyncio.create_task(
         _correr_analisis_en_fondo(
             trace_id=_tid,
@@ -2008,6 +2940,8 @@ async def analizar(
     valor_aceptado_parcial: Optional[float] = Form(0.0),
     usar_pdf_nativo_soportes: Optional[bool] = Form(False),
     trace_id: Optional[str] = Form(None),
+    modo_ia: Optional[str] = Form(None),
+    modelo_groq: Optional[str] = Form(None),
     archivos: Optional[list[UploadFile]] = File(None),
     db: Session = Depends(get_db),
     service: GlosaService = Depends(get_glosa_service),
@@ -2020,6 +2954,7 @@ async def analizar(
     duplicarla. Esta ruta se conserva intacta para los clientes que la usan
     (el agente de lotes, las pruebas, las herramientas).
     """
+    _fijar_preferencia_ia(modo_ia, modelo_groq, current_user, trace_id or "")
     return await _analizar_impl(
         eps=eps,
         etapa=etapa,
@@ -2473,6 +3408,18 @@ async def _analizar_impl(
             _msg = f"{_msg}.\n\nSugerencia: {_chk_texto.sugerencia}"
         raise HTTPException(status_code=400, detail=_msg)
 
+    # La plata que se sabe sin la IA (MP-08): se niega antes de leer soportes y
+    # de pagar una sola llamada.
+    _modo_pedido = str(data.modo_respuesta or "").lower()
+    try:
+        _frenar_la_plata_antes_de_la_ia(
+            _modo_pedido, valor_aceptado, data.valor_aceptado_parcial, tabla_excel
+        )
+    except HTTPException as e:
+        logger.warning(f"[{req_id}] [PLATA] {e.detail} — no se llama a la IA")
+        _publicar_progreso(_tid, "error", {"mensaje": str(e.detail)[:200]})
+        raise
+
     try:
         # Fase 2 Soportes (jul-2026): capturar los bytes raw cuando el
         # checkbox está ON o cuando el AUTO-multimodal probablemente dispare
@@ -2520,10 +3467,14 @@ async def _analizar_impl(
             except Exception as _e_mm:
                 logger.warning(f"[MULTIMODAL] captura predictiva no evaluada: {_e_mm}")
                 _capturar_raw = False
+        # La huella de los bytes de cada PDF subido: el mismo archivo en el
+        # servidor no se vuelve a pagar por OCR (tercera revisión, MP-04).
+        _huellas_de_lo_subido: dict[str, str] = {}
         contexto_pdf, archivos_procesados, pdfs_raw = await _extraer_pdfs(
             archivos,
             req_id,
             capturar_raw=_capturar_raw,
+            huellas=_huellas_de_lo_subido,
         )
         _publicar_progreso(
             _tid,
@@ -2540,12 +3491,9 @@ async def _analizar_impl(
         # Revisión del 14-10: esa espera puede durar minutos y la pantalla se
         # quedaba en «Leí N soporte(s)…» sin decir nada más (y el canal de pasos
         # en vivo se cierra solo tras 60 s mudo). Ahora se narra mientras dura.
-        _texto_para_rescatar = str(tabla_excel or "")
-        if (
-            (numero_factura or "").strip()
-            or _RE_FACTURA_CON_PREFIJO.search(_texto_para_rescatar)
-            or _RE_FACTURA_SUELTA.search(_texto_para_rescatar)
-        ):
+        # Con la misma regla del rescate (p75, 20-10): un CUPS o una cifra del
+        # texto ya no hacen esperar el índice.
+        if (numero_factura or "").strip() or _facturas_candidatas(str(tabla_excel or ""))[0]:
             from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
 
             def _narrar_la_espera_del_indice(segundos: int) -> None:
@@ -2554,7 +3502,7 @@ async def _analizar_impl(
             await indice_caliente_sin_congelar(al_esperar=_narrar_la_espera_del_indice)
 
         # Soportes auto-detectados del servidor (\\Prime\radicacion_2026):
-        # si el gestor NO subió PDFs manualmente, leemos directo del indexador
+        # se suman a lo que subió el gestor (MP-04, 19-10); leemos del indexador
         # los soportes asociados a esta factura (HEV, RIPS, FEV, etc.) y los
         # inyectamos como contexto IA. Esto permite que el dictamen mencione
         # paciente, servicios y fechas reales sin que el gestor tenga que
@@ -2565,16 +3513,57 @@ async def _analizar_impl(
             _factura_del_texto = _factura_que_reconoce_el_servidor(tabla_excel, req_id)
             if _factura_del_texto:
                 numero_factura = _factura_del_texto
+                # Y al servicio también (tercera revisión en contra de MP-04,
+                # 19-10): sin ella, la red de los documentos no aportados, el
+                # aviso FALTA-SOPORTE y la relación de soportes no veían el
+                # índice, y «Revisado» decía a la vez que el HEV está y que no.
+                # Si no salió de la fila sino de un rótulo del texto, el escrito
+                # queda NO LISTO hasta que el auditor la confirme (p75, 20-10).
+                data = data.model_copy(
+                    update={
+                        "numero_factura": numero_factura,
+                        "factura_por_confirmar": not es_la_factura_de_la_fila(
+                            tabla_excel, numero_factura
+                        ),
+                    }
+                )
 
+        # La nota crédito o el veredicto de la fila que se va a reutilizar,
+        # apenas se sabe la factura: antes del OCR de los soportes, del auditor
+        # forense y de la IA (tercera revisión del 19-10). Solo si la fila no
+        # se adivina; la comprobación definitiva sigue en `_persistir_y_responder`.
+        try:
+            _freno_de_la_fila_antes_de_la_ia(
+                db,
+                numero_factura=numero_factura,
+                etapa=etapa,
+                tabla_excel=tabla_excel,
+                modo=_modo_pedido,
+                valor_aceptado=valor_aceptado,
+                parcial=data.valor_aceptado_parcial,
+                concepto_id=concepto_id,
+            )
+        except HTTPException as e:
+            logger.warning(
+                f"[{req_id}] [ANTI-DUP] {e.detail} — no se leen soportes ni se llama a la IA"
+            )
+            _publicar_progreso(_tid, "error", {"mensaje": str(e.detail)[:200]})
+            raise
+
+        # Lo que no se pudo leer del servidor se dice en «Revisado», con los
+        # avisos del auditor forense (segunda revisión en contra de MP-04).
+        _avisos_de_los_soportes: list[str] = []
+        _no_leidos_del_servidor: list[tuple[str, str]] = []
         contexto_soportes_auto = await _extraer_soportes_del_servidor(
             numero_factura=numero_factura,
             contexto_pdf_existente=contexto_pdf,
             req_id=req_id,
             # Con la misma limpieza que el servicio: «CL0101_» o «&&&FA0301»
             # también dan su código (revisión del 28-09).
-            codigo_glosa=(
-                codigos_de_glosa(limpiar_ruido_glosa(str(tabla_excel or "").upper())) or [""]
-            )[0],
+            codigo_glosa=(causales_del_texto(tabla_excel) or [""])[0],
+            avisos=_avisos_de_los_soportes,
+            no_leidos=_no_leidos_del_servidor,
+            huellas_de_lo_subido=_huellas_de_lo_subido,
         )
         if contexto_soportes_auto:
             contexto_pdf = (
@@ -2587,10 +3576,23 @@ async def _analizar_impl(
             archivos_procesados += contexto_soportes_auto.count("═══ SOPORTE AUTO")
 
         # El inventario verificado de soportes, para que la argumentación no
-        # nombre documentos que no están (ver `_inventario_de_soportes`).
-        _inventario = _inventario_de_soportes(numero_factura, req_id)
+        # nombre documentos que no están (ver `_inventario_de_soportes`). Lleva
+        # también los PDF que subió el gestor: se suman (MP-04). Y la nota de
+        # lo que no se pudo leer del servidor, que ahí el recorte no la quita
+        # (tercera revisión en contra de MP-04, 19-10).
+        _notas_de_lo_no_leido = [
+            _nota_de_lo_que_no_se_leyo(n, m) for n, m in _no_leidos_del_servidor
+        ]
+        _inventario = _inventario_de_soportes(
+            numero_factura,
+            req_id,
+            adjuntados=GlosaService._documentos_adjuntos(contexto_pdf),
+            notas=_notas_de_lo_no_leido,
+        )
         if _inventario:
             contexto_pdf = _inventario + "\n" + (contexto_pdf or "")
+        elif _notas_de_lo_no_leido:
+            contexto_pdf = "\n".join(_notas_de_lo_no_leido) + "\n\n" + (contexto_pdf or "")
 
         # PRE-PASS del Auditor Forense. Lee los PDF del expediente y antepone
         # al contexto un MAPA DE FOLIOS (folios + fechas + hallazgos) para que
@@ -2615,7 +3617,7 @@ async def _analizar_impl(
         # se dice en «Revisado». En la sexta corrida de la 538275 falló en las
         # tres glosas (Anthropic sin conexión, Gemini sin saldo) y el escrito
         # salió sin el mapa de folios sin que la pantalla lo dijera.
-        _avisos_forense: list[str] = []
+        _avisos_forense: list[str] = _avisos_de_los_soportes
         if _forense_on and not _pdfs_forense:
             _pdfs_forense = await _pdfs_del_servidor_para_forense(numero_factura, req_id)
         if _forense_on and _pdfs_forense:
@@ -2650,6 +3652,15 @@ async def _analizar_impl(
                         f"{_ev['evidencia']}\n"
                         "═══ FIN EVIDENCIA FORENSE ═══\n\n" + (contexto_pdf or "")
                     )
+                    if not _ev.get("respaldo_texto"):
+                        # Lo que el OCR no leyó pero el forense sí recibió y
+                        # mapeó: la nota y el aviso lo dicen (tercera revisión).
+                        contexto_pdf = _lo_que_vio_el_forense(
+                            contexto_pdf,
+                            _avisos_de_los_soportes,
+                            _no_leidos_del_servidor,
+                            _pdfs_forense,
+                        )
                     _publicar_progreso(
                         _tid, "auditor_forense", {"cache_hit": _ev.get("cache_hit", False)}
                     )
@@ -2747,6 +3758,13 @@ async def _analizar_impl(
             f"| few_shots={len(few_shots)} | tarifa_match={bool(info_tarifa_pre and info_tarifa_pre.get('encontrada'))}"
         )
 
+        # La factura rotulada que se sacó del texto deja el escrito NO LISTO
+        # hasta que el auditor la escriba en el campo: no se guarda en la fila.
+        # Guardada, re-analizar y reabrir la glosa la tomaban como confirmada
+        # y el aviso se perdía (cuarta revisión en contra, 20-10).
+        _factura_que_se_guarda = (
+            "" if getattr(data, "factura_por_confirmar", False) else numero_factura
+        )
         respuesta = await _persistir_y_responder(
             db,
             resultado,
@@ -2755,7 +3773,7 @@ async def _analizar_impl(
             valor_aceptado,
             tabla_excel,
             contexto_pdf,
-            numero_factura,
+            _factura_que_se_guarda,
             numero_radicado,
             data,
             current_user,
@@ -2924,6 +3942,12 @@ async def preview_glosa(
         "prefijo": prefijo,
         "concepto": concepto,
         "valor_objetado": valores.get("objetado", 0) or 0,
+        # Lo objetado con el MISMO lector del freno de /analizar
+        # (`objetado_del_texto`): es el tope de la guía. El recuadro sigue con
+        # `valor_objetado`. Con tres renglones de $4.500 y «TOTAL OBJETADO:
+        # $ 13.500», `valor_objetado` es 4.500 y el freno lee 13.500: la guía
+        # negaba lo que el análisis guarda (revisión d del 19-10).
+        "objetado_del_freno": objetado_del_texto(texto),
         "valor_facturado": valores.get("facturado", 0) or 0,
         "valor_reconocido": valores.get("reconocido", 0) or 0,
         "eps_detectada": eps_detectada,
@@ -2931,6 +3955,9 @@ async def preview_glosa(
         "descripcion_servicio": descripcion,
         "contrato": contrato_info,
         "patron_auto": patron_auto,
+        # La etapa que dice el texto, con la MISMA regla que usa el motor al
+        # analizar: la guía la trae marcada al preguntarla (MP-03, 19-10).
+        "etapa_sugerida": clasificar_etapa_procesal(texto),
         "longitud_texto": len(texto),
     }
 

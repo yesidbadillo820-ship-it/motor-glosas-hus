@@ -76,50 +76,127 @@ def _pastillas(datos: dict, tmp_path: Path) -> str:
 
 
 class TestSoloPreguntaLoQueFalta:
-    """Al enviar, la guía pregunta uno por uno lo que falta, en el orden del 10-09."""
+    """Al enviar, la guía pregunta uno por uno lo que falta: la entidad, la
+    factura y las fechas, y desde el 19-10 también la etapa y el valor
+    aceptado. Yesid: «P-74 - debe preguntar» (MP-03)."""
 
-    def test_con_todo_no_pregunta_nada(self, tmp_path):
-        falta = _json(
-            "paQueFalta({eps:'COOSALUD EPS', factura:'HUS0000541440', f_rad:'2026-04-02',"
-            " f_rec:'2026-05-10'}, {})",
-            tmp_path,
-        )
+    TODO = "{eps:'COOSALUD EPS', factura:'HUS0000541440', f_rad:'2026-04-02', f_rec:'2026-05-10'}"
+
+    def test_con_todo_pregunta_la_etapa_y_el_valor(self, tmp_path):
+        assert _json("paQueFalta(" + self.TODO + ", {})", tmp_path) == ["etapa", "valor"]
+
+    def test_contestados_ya_no_pregunta_nada(self, tmp_path):
+        falta = _json("paQueFalta(" + self.TODO + ", {etapa:true, valor:true})", tmp_path)
         assert falta == []
 
-    def test_sin_nada_pregunta_entidad_factura_y_fechas_en_ese_orden(self, tmp_path):
-        assert _json("paQueFalta({}, {})", tmp_path) == ["eps", "factura", "fechas"]
+    def test_sin_nada_pregunta_en_este_orden(self, tmp_path):
+        assert _json("paQueFalta({}, {})", tmp_path) == [
+            "eps",
+            "factura",
+            "fechas",
+            "etapa",
+            "valor",
+        ]
 
     def test_otra_sin_definir_cuenta_como_sin_entidad(self, tmp_path):
         falta = _json(
             "paQueFalta({eps:'OTRA / SIN DEFINIR', factura:'X', f_rad:'2026-01-01',"
-            " f_rec:'2026-01-02'}, {})",
+            " f_rec:'2026-01-02'}, {etapa:true, valor:true})",
             tmp_path,
         )
         assert falta == ["eps"]
 
     def test_con_una_sola_fecha_todavia_faltan(self, tmp_path):
-        falta = _json("paQueFalta({eps:'SURA', factura:'X', f_rad:'2026-01-01'}, {})", tmp_path)
+        falta = _json(
+            "paQueFalta({eps:'SURA', factura:'X', f_rad:'2026-01-01'}, {etapa:true, valor:true})",
+            tmp_path,
+        )
         assert falta == ["fechas"]
 
     def test_lo_que_ya_se_pregunto_no_se_vuelve_a_preguntar(self, tmp_path):
         """Si el gestor dijo «seguir sin el dato» u «OTRA», no se le pregunta en
         bucle: la guía contesta y sigue."""
-        falta = _json("paQueFalta({}, {eps:true, factura:true, fechas:true})", tmp_path)
+        falta = _json(
+            "paQueFalta({}, {eps:true, factura:true, fechas:true, etapa:true, valor:true})",
+            tmp_path,
+        )
         assert falta == []
 
-    def test_la_guia_no_pregunta_etapa_valor_ni_tono(self, tmp_path):
-        """Esos tres van a la vista en pastillas, con el valor que va a salir;
-        se cambian con un clic. Preguntarlos siempre era el formulario de antes."""
-        falta = _json("paQueFalta({eps:'SURA', factura:'X', f_rad:'a', f_rec:'b'}, {})", tmp_path)
-        assert not {"etapa", "valor", "tono"} & set(falta)
+    @pytest.mark.parametrize("modo", ["aceptar_total", "aceptar_parcial"])
+    def test_con_el_concepto_marcado_el_valor_lo_pone_el_modo(self, tmp_path, modo):
+        falta = _json(
+            "paQueFalta(Object.assign(" + self.TODO + ", {modo:'" + modo + "'}), {})", tmp_path
+        )
+        assert falta == ["etapa"]
+
+    def test_el_tono_no_se_pregunta(self, tmp_path):
+        """El tono va a la vista en su pastilla; MP-03 solo nombra etapa y valor."""
+        falta = _json("paQueFalta({}, {})", tmp_path)
+        assert "tono" not in falta
+
+    def test_la_etapa_que_dice_la_glosa(self, tmp_path):
+        assert (
+            correr("paEtapaDelTexto('COOSALUD RATIFICA LA GLOSA TA0201')", tmp_path)
+            == "RATIFICACION"
+        )
+        assert correr("paEtapaDelTexto('COOSALUD TA0201 DIFERENCIA')", tmp_path) == ""
+
+    def test_la_guia_marca_la_etapa_que_dice_la_glosa(self, tmp_path):
+        antes = (
+            "document.getElementById = function(id){"
+            " return id === 'f-glosa' ? {value:'NUEVA EPS RATIFICA LA GLOSA SO3401'} :"
+            " (id === 'etapa-v' ? {value:'INICIAL'} : null); };"
+        )
+        html = correr("paGuiaControl(paGuiaPaso('etapa'))", tmp_path, antes)
+        marcada = html.split('pa-op-sugerida"', 1)[1].split("</button>", 1)[0]
+        assert "Ratificación" in marcada and "lo dice la glosa" in marcada
+        assert html.count("pa-op-sugerida") == 1
+
+    def test_cambiarla_en_su_pastilla_cuenta_como_contestada(self):
+        cuerpo = HTML.split("function paGuiaResponder(v){", 1)[1].split("\n}\n", 1)[0]
+        assert "else if(p.id === 'etapa' || p.id === 'valor') paYaContestado(p.id);" in cuerpo
 
 
 class TestLaFacturaDelTexto:
-    """La factura que trae la glosa se OFRECE; el gestor la confirma (10-09)."""
+    """La factura que trae la glosa se OFRECE; el gestor la confirma (10-09).
+
+    Desde la cuarta revisión en contra (20-10) la que se ofrece es la de LA
+    FILA, con la regla del servidor (`paFacturaDeLaFila`): la que la entidad
+    nombra dentro de la observación (FA2702) es la otra factura.
+    paFacturaDelTexto queda para las preguntas a los PDF."""
 
     def test_una_sola_factura_se_ofrece(self, tmp_path):
         f = correr("paFacturaDelTexto('TA0201 FACTURA HUS0000541440 VALOR $85.000')", tmp_path)
         assert f == "HUS0000541440"
+
+    def test_la_de_la_fila_se_ofrece(self, tmp_path):
+        assert (
+            correr("paFacturaDeLaFila('HUS0000541440\\tTA0201 TARIFA $85.000')", tmp_path)
+            == "HUS0000541440"
+        )
+        assert (
+            correr("paFacturaDeLaFila('FACTURA HUS548170 - TA0201 TARIFA $85.000')", tmp_path)
+            == "HUS548170"
+        )
+
+    def test_la_que_nombra_la_observacion_no_se_ofrece(self, tmp_path):
+        """FA2702: la entidad nombra la OTRA factura, donde dice que ya se cobró."""
+        fa2702 = (
+            "FA2702 - COBRO DOBLE: EL SERVICIO YA FUE FACTURADO EN LA FACTURA "
+            "HUS0000514201 - CUPS 890701 - CONSULTA DE URGENCIAS - Valor objetado: $ 45.000"
+        )
+        assert correr(f"paFacturaDeLaFila('{fa2702}')", tmp_path) == ""
+        assert (
+            correr("paFacturaDeLaFila('TA0201 FACTURA HUS0000541440 VALOR $85.000')", tmp_path)
+            == ""
+        )
+
+    def test_la_guia_y_la_pastilla_ofrecen_la_de_la_fila(self):
+        assert "(paFacturaDeLaFila() || '')" in HTML
+        assert "factura_sugerida: (fac || pregunta) ? '' : paFacturaDeLaFila(texto)" in HTML
+        # Para decidir si lo pegado es OTRA glosa cuenta cualquier factura del
+        # texto (MP-01): borrar de más es el lado seguro.
+        assert "var facTexto = pegado ? paFacturaDelTexto(nuevo) : '';" in HTML
 
     def test_la_misma_escrita_dos_veces_es_una(self, tmp_path):
         f = correr("paFacturaDelTexto('HUS0000541440 ... HUS 541440')", tmp_path)
@@ -413,15 +490,24 @@ class TestLaPlataQueSeManda:
 
 
 class TestLaGlosaAbiertaDesdeMisGlosas:
-    """El re-análisis (POST /glosas/{id}/reanalizar) solo recibe el tono."""
+    """El re-análisis (POST /glosas/{id}/reanalizar) recibe el tono, el modo y el
+    valor aceptado desde el 19-10. Yesid: «P-79 - debe respectar» (MP-08)."""
 
-    def test_no_se_preguntan_datos_que_no_se_van_a_usar(self):
+    FIRMA = "async function reanalizarConIA(glosaId, yaConfirmado, plata){"
+
+    def _reanalizar(self):
+        return HTML.split(self.FIRMA, 1)[1].split("\n}\n", 1)[0]
+
+    def test_solo_se_pregunta_el_valor(self):
+        """Lo demás (factura, fechas, entidad) es lo guardado y no se usa."""
         cuerpo = HTML.split("function paEnviar(){", 1)[1].split("\n}\n", 1)[0]
-        assert cuerpo.index("if(window._glosa_id_actual) return analizar();") < cuerpo.index(
-            "paQueFalta("
-        )
+        abierta = cuerpo.split("if(window._glosa_id_actual){", 1)[1].split("return analizar();", 1)[
+            0
+        ]
+        assert "cola:['valor']" in abierta
+        assert cuerpo.index("if(window._glosa_id_actual){") < cuerpo.index("paQueFalta(")
 
-    def test_las_pastillas_no_ofrecen_cambiar_lo_guardado(self, tmp_path):
+    def test_las_pastillas_ofrecen_solo_el_valor_y_el_tono(self, tmp_path):
         html = _pastillas(
             {
                 "texto": "x",
@@ -432,38 +518,60 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
             },
             tmp_path,
         )
-        assert "Glosa #7 abierta" in html
-        for paso in ("factura", "fechas", "etapa", "valor"):
+        assert "Glosa #7 abierta" in html and "valor aceptado que se ve aquí" in html
+        for paso in ("factura", "fechas", "etapa"):
             assert "paEditar('" + paso + "')" not in html, paso
-        assert "paEditar('tono')" in html, "El tono sí viaja en el re-análisis."
+        assert "paEditar('valor')" in html, "El valor viaja en el re-análisis (MP-08)."
+        assert "paEditar('tono')" in html, "El tono también."
 
-    def test_el_reanalisis_manda_el_tono_que_se_ve(self):
-        cuerpo = HTML.split("async function reanalizarConIA(glosaId, yaConfirmado){", 1)[1].split(
-            "\n}\n", 1
-        )[0]
+    def test_el_reanalisis_manda_lo_que_se_ve(self):
+        cuerpo = self._reanalizar()
         assert "getElementById('tono-v')" in cuerpo
-        assert 'document.querySelector(\'input[name="tono"]' not in cuerpo
+        assert "cuerpo.valor_aceptado = String(plata.valor || 0);" in cuerpo
+        assert "cuerpo.valor_aceptado_parcial = Number(plata.parcial || 0);" in cuerpo
+        assert "modo_respuesta: (plata && plata.modo) || 'defender'" in cuerpo
+        assert "body: JSON.stringify(cuerpo)" in cuerpo
 
-    def test_no_se_pregunta_dos_veces(self):
-        assert "return reanalizarConIA(idActivo, true);" in HTML
+    def test_la_flecha_le_pasa_la_plata_de_la_caja(self):
+        assert "return reanalizarConIA(idActivo, true, plataAbierta);" in HTML
+        # 19-10 (revisión de la pantalla): la plata de las pastillas sale de una
+        # función, para que los demás botones de re-analizar manden lo mismo.
+        assert "var plataAbierta = paPlataDeLaGlosaAbierta();" in HTML
+        trozo = HTML.split("function paPlataDeLaGlosaAbierta(){", 1)[1].split("\n}\n", 1)[0]
+        # El valor, con el lector único de «Valor aceptado» (revisión b del 19-10).
+        assert "window._concepto_modo_actual" in trozo and "paValorAceptadoDelCampo()" in trozo
+
+    def test_la_caja_vacia_no_frena_el_reanalisis(self):
+        """Al abrir la glosa la caja queda vacía y el re-análisis usa el texto
+        guardado; la regla de los 15 caracteres frenaba la flecha (19-10)."""
+        cuerpo = HTML.split("async function analizar(modoOverride){", 1)[1]
+        assert cuerpo.index("if(window._glosa_id_actual){") < cuerpo.index("if(glosa.length<15){")
+
+    def test_abrir_la_glosa_trae_su_valor_aceptado(self):
+        # Escrito como lo lee paLeerPesos (revisión c del 19-10: «512.4» no se leía).
+        assert "if(_vaGuardado) _vaGuardado.value = paPesosParaElCampo(g.valor_aceptado);" in HTML
 
     @pytest.mark.parametrize("modo", ["aceptar_total", "aceptar_parcial"])
-    def test_no_promete_una_aceptacion_que_el_reanalisis_no_manda(self, tmp_path, modo):
-        """/reanalizar manda siempre «defender»: la pastilla no dice «Acepta: todo»."""
+    def test_la_pastilla_dice_la_aceptacion_que_se_manda(self, tmp_path, modo):
         html = _pastillas(
             {"texto": "x", "factura": "HUS1", "glosa_abierta": 7, "modo": modo, "parcial": 5000},
             tmp_path,
         )
-        assert "marcado en la lista de conceptos" not in html
-        assert "se defiende todo" in html
+        assert "marcado en la lista de conceptos" in html
+        assert "se defiende todo" not in html
 
     def test_mientras_se_rehace_la_flecha_no_lanza_otro(self):
         """Lo encontró la revisión: Ctrl+Enter abría otro análisis de la misma factura."""
-        cuerpo = HTML.split("async function reanalizarConIA(glosaId, yaConfirmado){", 1)[1].split(
-            "\n}\n", 1
-        )[0]
+        cuerpo = self._reanalizar()
         assert cuerpo.index("_flecha.disabled = true") < cuerpo.index("fetch('/glosas/")
         assert "if(_laApague) _flecha.disabled = false;" in cuerpo.split("}finally{", 1)[1]
+
+    def test_el_panel_viejo_pide_cuanto_en_la_parcial(self):
+        cuerpo = HTML.split("async function aplicarReanalizar(loAceptado){", 1)[1].split(
+            "\n}\n", 1
+        )[0]
+        assert "if(modo === 'aceptar_parcial'){" in cuerpo
+        assert "cuerpo.valor_aceptado_parcial = pesos;" in cuerpo
 
 
 class TestUnSoloAnalisisALaVez:
@@ -479,11 +587,14 @@ class TestUnSoloAnalisisALaVez:
 
 class TestLoSaltadoValeParaEseTexto:
     def test_otra_glosa_vuelve_a_preguntar(self):
+        # 19-10 (revisión de la pantalla): con el texto cambiado se renueva lo
+        # saltado, salvo la etapa y el valor (una vez por glosa, MP-03); otra
+        # glosa lo vacía todo. El comportamiento está en
+        # test_revision_pantalla_1910.py::TestUnaVezPorGlosa.
         cuerpo = HTML.split("function paEnviar(){", 1)[1].split("\n}\n", 1)[0]
-        assert (
-            "if(PA_SALTADOS._texto !== datos.texto) PA_SALTADOS = { _texto: datos.texto };"
-            in cuerpo
-        )
+        assert "paSaltadosDelTexto(datos.texto);" in cuerpo
+        limpia = HTML.split("function paOlvidarLaGlosaAnterior(){", 1)[1].split("\n}\n", 1)[0]
+        assert "PA_SALTADOS = {};" in limpia
 
 
 class TestOtraGlosaNoHeredaLaEntidad:
@@ -498,13 +609,18 @@ class TestOtraGlosaNoHeredaLaEntidad:
         js = "paEsOtraGlosa(" + json.dumps(viejo) + "," + json.dumps(nuevo) + ", 'insertFromPaste')"
         assert correr(js, tmp_path) == "true"
 
-    def test_borrar_todo_es_otra_glosa(self, tmp_path):
+    def test_borrar_todo_todavia_no_dice_que_viene(self, tmp_path):
+        """Cambió a propósito con P-80 (revisión en contra del 19-10): borrar la
+        glosa para escribir una pregunta a los PDF se llevaba los PDF, la
+        factura y la glosa abierta. La caja vacía ya no decide: decide la glosa
+        que llegue después (test_preguntas_a_los_pdf.py,
+        TestLaPreguntaNoEsOtraGlosa)."""
         viejo = "DISPENSARIO MEDICO. TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA."
         assert (
             correr(
                 "paEsOtraGlosa(" + json.dumps(viejo) + ", '', 'deleteContentBackward')", tmp_path
             )
-            == "true"
+            == "false"
         )
 
     @pytest.mark.parametrize(
@@ -543,7 +659,7 @@ class TestOtraGlosaNoHeredaLaEntidad:
     def test_la_entidad_que_choca_con_el_texto_se_pregunta(self, tmp_path):
         falta = _json(
             "paQueFalta({eps:'DISPENSARIO MEDICO', eps_en_texto:'COOSALUD', factura:'X',"
-            " f_rad:'2026-01-01', f_rec:'2026-01-02'}, {})",
+            " f_rad:'2026-01-01', f_rec:'2026-01-02'}, {etapa:true, valor:true})",
             tmp_path,
         )
         assert falta == ["eps"]
@@ -807,5 +923,184 @@ class TestLaUltimaVueltaDeLaRevision:
         assert "body.dark #f-factura-conceptos{ background:#F5F7FA !important; }" in HTML
 
     def test_los_avisos_dicen_lo_que_hace_el_servidor(self):
-        assert "Si lo que subió trae más de 1.000 letras" in HTML
+        # MP-04 (19-10, «P-75 - se suma»): lo subido ya no reemplaza.
+        assert "Lo que subió se suma a los " in HTML
+        assert "<b>en lugar</b> del texto de los soportes del servidor" not in HTML
         assert "Sin número de factura el motor no puede mirar el servidor" not in HTML
+
+
+def _funcion(nombre: str) -> str:
+    """El código de una función de la página que queda fuera del tramo de `correr()`."""
+    i = HTML.index("function " + nombre + "(")
+    return HTML[i : HTML.index("\n}\n", i) + 3]
+
+
+class TestLaEtapaYElValorSinTrampas:
+    """MP-03 (P-74), lo que encontró el mapa de la revisión del 19-10."""
+
+    @pytest.mark.parametrize(
+        "cola,esperado",
+        [
+            (
+                ["etapa", "valor"],
+                "Antes de analizar le confirmo <b>la etapa y el valor aceptado</b>.",
+            ),
+            (["valor"], "Antes de analizar le confirmo <b>el valor aceptado</b>."),
+            (["eps", "fechas", "etapa", "valor"], "me faltan <b>2 datos</b> y le confirmo"),
+            (["factura"], "Antes de analizar me falta <b>un dato</b>."),
+        ],
+    )
+    def test_la_etapa_y_el_valor_se_confirman_no_faltan(self, tmp_path, cola, esperado):
+        assert esperado in correr("paGuiaEncabezado(" + json.dumps(cola) + ")", tmp_path)
+
+    def test_manda_la_etapa_que_leyo_el_servidor(self, tmp_path):
+        """El servidor reconoce «mantiene la glosa»; la regla corta de la pantalla no
+        tiene por qué saberlo todo."""
+        texto = "COOSALUD SE MANTIENE LA GLOSA SO3401 POR FALTA DE EPICRISIS"
+        antes = "PA_ETAPA_SUGERIDA = {texto: " + json.dumps(texto) + ", etapa: 'RATIFICACION'};"
+        assert correr("paEtapaDelTexto(" + json.dumps(texto) + ")", tmp_path, antes) == (
+            "RATIFICACION"
+        )
+        antes = "PA_ETAPA_SUGERIDA = {texto: " + json.dumps(texto) + ", etapa: 'INICIAL'};"
+        assert correr("paEtapaDelTexto(" + json.dumps(texto) + ")", tmp_path, antes) == ""
+
+    def test_la_conciliacion_no_se_marca_como_ratificacion(self, tmp_path):
+        texto = "ACTA DE CONCILIACION COOSALUD RATIFICA"
+        antes = "PA_ETAPA_SUGERIDA = {texto: " + json.dumps(texto) + ", etapa: 'CONCILIACION'};"
+        assert correr("paEtapaDelTexto(" + json.dumps(texto) + ")", tmp_path, antes) == ""
+
+    def test_cada_concepto_arranca_con_el_valor_en_cero(self):
+        """Plata: «Analizar todos» mandaba a todos los conceptos el valor aceptado
+        que había quedado en el campo, y el servidor cambiaba la defensa por una
+        aceptación."""
+        cuerpo = _funcion("cargarConceptoDeFactura")
+        assert (
+            "var vacp = document.getElementById('f-valacp'); if(vacp) vacp.value = '0';" in cuerpo
+        )
+        assert cuerpo.index("vacp.value = '0'") < cuerpo.index("window._concepto_modo_actual =")
+
+    def test_marcar_aceptar_en_el_concepto_cargado_se_ve_y_se_manda(self, tmp_path):
+        js = (
+            "var window = globalThis; var _pintado = 0;"
+            "function paPintarPastillas(){ _pintado++; }"
+            "function paLeerPesos(v){ return Number(String(v).replace(/\\./g, '')) || null; }"
+            + _funcion("paModoDeLaFila")
+            + _funcion("paSincronizarModo")
+            + "window._concepto_modos = {c7: 'aceptar_parcial'}; window._concepto_parciales = {c7: '80.000'};"
+            "window._conceptoClaveActual = 'c7'; paSincronizarModo('c7');"
+            "var r1 = [window._concepto_modo_actual, window._concepto_valor_parcial, _pintado];"
+            "window._concepto_modos.c9 = 'aceptar_total'; paSincronizarModo('c9');"
+            "var r2 = [window._concepto_modo_actual, _pintado];"
+            "window._glosa_id_actual = 12; window._concepto_modos.g12 = 'aceptar_total'; paSincronizarModo('g12');"
+            "var r3 = [window._concepto_modo_actual, _pintado];"
+        )
+        r = _json("[r1, r2, r3]", tmp_path, js)
+        assert r[0] == ["aceptar_parcial", 80000, 1]
+        assert r[1] == ["aceptar_parcial", 1], "otra fila de la lista no cambia el concepto cargado"
+        assert r[2] == ["aceptar_total", 2], "la fila de la glosa abierta sí (MP-08)"
+
+
+class TestAutomaticoOPensarAFondo:
+    """MP-06 (19-10-2026, Yesid: «P-77 - si»). El gestor escoge «Automático» o
+    «Pensar a fondo», sin nombres de proveedor; el modelo, solo el administrador."""
+
+    GESTOR = {
+        "estado": "LISTA",
+        "mensaje": "La redacción automática está lista.",
+        "es_admin": False,
+    }
+
+    def test_el_gestor_ve_las_dos_opciones_sin_proveedor(self, tmp_path):
+        html = correr("paModeloHTML(" + json.dumps(self.GESTOR) + ")", tmp_path)
+        assert "Automático" in html and "Pensar a fondo" in html and "gasta más cupo" in html
+        for nombre in PROVEEDORES:
+            assert nombre not in html, nombre
+        assert "SOLO ADMINISTRADOR" not in html
+
+    def test_la_escogida_se_ve_marcada(self, tmp_path):
+        antes = "PA_IA.modo = 'profundo';"
+        html = correr("paModeloHTML(" + json.dumps(self.GESTOR) + ")", tmp_path, antes)
+        marcada = html.split('pa-sel" aria-pressed="true"', 1)[1].split("</button>", 1)[0]
+        assert "Pensar a fondo" in marcada
+
+    def test_sin_ia_no_se_ofrece_pensar_a_fondo(self, tmp_path):
+        d = dict(self.GESTOR, estado="SIN_IA")
+        html = correr("paModeloHTML(" + json.dumps(d) + ")", tmp_path)
+        assert "paIAEscoger('profundo')" in html
+        boton = html.split("paIAEscoger('profundo')", 1)[0].rsplit("<button", 1)[1]
+        assert " disabled" in boton
+
+    def test_el_administrador_escoge_el_modelo(self, tmp_path):
+        d = dict(
+            self.GESTOR,
+            es_admin=True,
+            detalle={
+                "proveedor": "Groq",
+                "escribe_hoy": {"id": "openai/gpt-oss-120b", "nombre": "GPT-OSS 120B"},
+                "cadena": [
+                    {
+                        "id": "openai/gpt-oss-120b",
+                        "nombre": "GPT-OSS 120B",
+                        "rol": "principal",
+                        "disponible": True,
+                    },
+                    {
+                        "id": "openai/gpt-oss-20b",
+                        "nombre": "GPT-OSS 20B",
+                        "rol": "respaldo",
+                        "disponible": False,
+                    },
+                ],
+                "descartados": [],
+                "verificacion": "EN_VIVO",
+                "de_pago": [],
+            },
+        )
+        html = correr("paModeloHTML(" + json.dumps(d) + ")", tmp_path)
+        assert "SOLO ADMINISTRADOR" in html
+        assert "paIAEscoger(null, 'openai/gpt-oss-120b')" in html
+        assert "paIAEscoger(null, 'openai/gpt-oss-20b')" not in html, (
+            "el que no está disponible no se ofrece"
+        )
+
+    def test_viaja_al_servidor_y_vuelve_a_automatico(self):
+        cuerpo = HTML.split("var multimodalEl = document.getElementById('f-multimodal');", 1)[1][
+            :1400
+        ]
+        assert "if(PA_IA.modo === 'profundo') fd.append('modo_ia', 'profundo');" in cuerpo
+        assert "if(PA_IA.modelo) fd.append('modelo_groq', PA_IA.modelo);" in cuerpo
+        # «Analizar todos» no usa «Pensar a fondo»; el modelo del administrador
+        # sí va en el lote (MP-06: «vale hasta que lo cambie, y el botón lo
+        # dice»; revisión b del 19-10).
+        lote = cuerpo.index("if(!_enLote){")
+        assert cuerpo.index("fd.append('modelo_groq'") < lote < cuerpo.index("fd.append('modo_ia'")
+        # 19-10 (revisión de la pantalla): vuelve a «Automático» cuando el
+        # análisis salió (revisión b: llegó el resultado, no apenas el 202), no
+        # al armar el formulario: si un freno de tamaño o la IA lo paraban, la
+        # opción ya se había perdido.
+        assert "_iaFondo = PA_IA.modo === 'profundo';" in cuerpo
+        analizar = HTML.split("async function analizar(modoOverride){", 1)[1].split("\n}\n", 1)[0]
+        vuelta = analizar.index(
+            "if(_iaFondo && PA_IA.modo === 'profundo'){ PA_IA.modo = 'automatico'; paIAReflejar(); }"
+        )
+        assert analizar.index("if(!r0.ok){") < vuelta
+        assert analizar.index("if(files.length > 10){") < vuelta
+        assert analizar.index("renderResult(d);") < vuelta
+
+
+class TestLaPreguntaNoMuestraLoDeLaGlosa:
+    """MP-09: con una pregunta a los PDF, las pastillas de la glosa (fechas,
+    etapa, valor, tono) no aplican y estorbaban (visto en el navegador, 19-10)."""
+
+    def test_solo_la_factura_y_los_pdf(self, tmp_path):
+        html = _pastillas(
+            {"texto": "¿dónde dice?", "factura": "HUS1", "pregunta": True, "pdfs": ["HC.pdf"]},
+            tmp_path,
+        )
+        assert "HUS1" in html and "HC.pdf" in html
+        for fuera in ("Faltan las fechas", "Etapa:", "Acepta:", "Tono:"):
+            assert fuera not in html, fuera
+
+    def test_el_aviso_de_los_pdf_dice_la_verdad(self):
+        assert "Los PDFs no tienen texto plano (puede que requieran OCR" not in HTML
+        assert "En los PDF no aparecen la factura, el paciente ni el CUPS" in HTML

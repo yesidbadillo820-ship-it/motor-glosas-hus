@@ -1637,18 +1637,23 @@ _PATRONES_PLACEHOLDERS_TEMPLATE: tuple[tuple[re.Pattern[str], str], ...] = (
 # como EJEMPLOS de lo prohibido — la IA los copiaba. Las reglas se reescribieron
 # para no enseñarlos (mismo commit). Esta red es la malla de seguridad por si
 # alguna variante todavía se cuela.
+# "$1.000.000" o "$1000000" o "$100.000" cuando el monto luce a placeholder
+# genérico (cifras muy redondas tipo "$X00.000" o "$X000000"). Solo
+# neutralizamos los muy estandarizados que repite el modelo (no $1.234.567).
+#
+# 20-10-2026 (séptima revisión en contra): estas dos se saltan la cifra que no
+# inventó la IA. Se aplicaban sin mirar nada y se llevaban también la que puso
+# el motor: «SE RECONOCE COMO PROCEDENTE LA SUMA DE EL VALOR OBJETADO
+# CONSIGNADO EN EL EXPEDIENTE» en una parcial de $100.000, o una glosa de
+# $100.000 aceptada al 100 % sin la cifra en el cuadro ni en el párrafo. Ver
+# `_neutralizar_alucinaciones_prompt` (cifras_legitimas).
+_RE_UN_MILLON_DEL_PROMPT = re.compile(r"\$\s*1[\.\,]?000[\.\,]?000\b")
+_RE_CIEN_MIL_DEL_PROMPT = re.compile(r"\$\s*100[\.\,]000\b(?!\d)")
+_PATRONES_DE_PLATA_DEL_PROMPT = (_RE_UN_MILLON_DEL_PROMPT, _RE_CIEN_MIL_DEL_PROMPT)
+
 _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
-    # "$1.000.000" o "$1000000" o "$100.000" cuando el monto luce a placeholder
-    # genérico (cifras muy redondas tipo "$X00.000" o "$X000000"). Solo
-    # neutralizamos los muy estandarizados que repite el modelo (no $1.234.567).
-    (
-        re.compile(r"\$\s*1[\.\,]?000[\.\,]?000\b"),
-        "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE",
-    ),
-    (
-        re.compile(r"\$\s*100[\.\,]000\b(?!\d)"),
-        "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE",
-    ),
+    (_RE_UN_MILLON_DEL_PROMPT, "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE"),
+    (_RE_CIEN_MIL_DEL_PROMPT, "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE"),
     # "CUPS 1234" / "CUPS 12345" — números cortos de relleno. Los CUPS reales
     # tienen 5-7 dígitos con sufijo letra o son alfanuméricos (FMQ0113,
     # 19997313-6, 372301H). "1234" puro es siempre falso.
@@ -2398,6 +2403,25 @@ def _cifras_de_las_cuentas(
     return {str(c) for c in cuentas if len(str(c)) >= _MIN_DIGITOS_MONTO}
 
 
+def _montos_sin_centavos(*textos: str | None) -> set[str]:
+    """Las cifras de los textos, sin los centavos, para armar las cuentas.
+
+    20-10-2026 (novena revisión en contra): las cuentas se armaban con
+    `_conjunto_digitos_legitimos`, que le pega los centavos a la cifra
+    («2.800,00» queda 280000). Así, 2.800,00 − 1.800,00 daba 100000 y un
+    «$100.000» inventado pasaba como si saliera de una cuenta, y 2 × «500.000,00»
+    no daba el $1.000.000 bien hecho. Una cifra sin centavos da los mismos
+    dígitos que antes.
+    """
+    montos: set[str] = set()
+    for texto in textos:
+        for cifra in _RE_CIFRA_ESCRITA.findall(str(texto or "")):
+            digitos = _digitos_de_la_cifra(cifra)
+            if len(digitos) >= _MIN_DIGITOS_MONTO:
+                montos.add(digitos)
+    return montos
+
+
 def _neutralizar_valores_inventados(
     texto: str,
     valor_raw_input: str | None = None,
@@ -2419,7 +2443,11 @@ def _neutralizar_valores_inventados(
     if not texto:
         return texto
     legitimos = _conjunto_digitos_legitimos(valor_raw_input, texto_input_usuario, extras)
-    cuentas = _cifras_de_las_cuentas(legitimos, valor_raw_input, texto_input_usuario)
+    cuentas = _cifras_de_las_cuentas(
+        _montos_sin_centavos(valor_raw_input, texto_input_usuario, *extras),
+        valor_raw_input,
+        texto_input_usuario,
+    )
     n_neutralizados = 0
 
     def _maybe_sub(match: re.Match[str]) -> str:
@@ -2431,6 +2459,14 @@ def _neutralizar_valores_inventados(
         # Match exacto OR la cifra del dictamen es subcadena de una
         # cifra legítima OR viceversa (cubre "$950.000" vs "$950"):
         if digitos in legitimos or digitos in cuentas:
+            return cifra
+        # 20-10-2026 (décima revisión en contra): las cuentas van sin centavos, y
+        # la cifra del escrito también tiene que compararse sin ellos. La IA copia
+        # la plata como viene en la glosa: «TOTALIZANDO $ 1.500.000,00» quedaba
+        # 150000000, no coincidía con el 1500000 de la cuenta y salía «TOTALIZANDO
+        # EL VALOR OBJETADO…» (el papel c22 otra vez). El `rstrip` quita el punto
+        # que cierra la oración («$ 1.000,00.»), que la expresión de arriba se lleva.
+        if _digitos_de_la_cifra(match.group(1).rstrip(".,")) in cuentas:
             return cifra
         for leg in legitimos:
             if leg.startswith(digitos) or digitos.startswith(leg):
@@ -4462,6 +4498,32 @@ from app.services.marcas_de_bloqueo import (  # noqa: E402
 from app.services import hecho_sin_historia_clinica as _hecho_sin_hc  # noqa: E402
 
 _RE_FACTURA_HUS = re.compile(r"\bHUS\d{4,12}\b", re.IGNORECASE)
+# La factura con que arranca el texto, sola o con su rótulo: «HUS0000538275 …»,
+# «FACTURA HUS548170 - …», «N° FACTURA: HUS538275 …» (cuarta revisión en
+# contra, 20-10, p75: el rescate de la ruta usa esta misma regla).
+_RE_ARRANCA_CON_LA_FACTURA = re.compile(
+    r"(?:(?:N[°ºO]\.?\s*(?:DE\s+)?)?(?:FACTURA|FACT|FV)(?![A-ZÁÉÍÓÚÑ])\.?\s*"
+    r"(?:(?:N[°ºO]|NRO|NUM(?:ERO)?)\.?\s*|[#:\-]\s*)*)?"
+    r"(HUS\d{4,12})\b",
+    re.IGNORECASE,
+)
+
+
+def facturas_de_la_fila(texto_glosa: str) -> list[str]:
+    """Las facturas HUS que el texto da como la de LA FILA, en mayúsculas.
+
+    Una columna que es solo el número, o el número con que arranca el texto
+    (solo o con su rótulo, «FACTURA HUS548170 - …»). La que se nombra dentro
+    de la observación no: en una glosa de doble facturación (FA2702) la
+    entidad nombra la OTRA factura, donde dice que ya se cobró el servicio.
+    """
+    texto = (texto_glosa or "").strip()
+    celdas = [c.strip() for linea in texto.splitlines() for c in linea.split("\t")]
+    candidatas = [c for c in celdas if _RE_FACTURA_HUS.fullmatch(c)]
+    primera = _RE_ARRANCA_CON_LA_FACTURA.match(texto)
+    if primera:
+        candidatas.insert(0, primera.group(1))
+    return list(dict.fromkeys(c.upper() for c in candidatas))
 
 
 def factura_de_otra_fila(texto_glosa: str, factura_del_campo: str) -> str:
@@ -4476,10 +4538,10 @@ def factura_de_otra_fila(texto_glosa: str, factura_del_campo: str) -> str:
     si el campo está vacío (ahí la ruta ya rescata la del texto). Compara los
     números sin los ceros de relleno: HUS528024 y HUS0000528024 son la misma.
 
-    Solo cuenta la factura de LA FILA: una columna que es solo el número, o el
-    número con que arranca el texto. La que se nombra dentro de la observación
-    no: en una glosa de doble facturación (FA2702) la entidad nombra la OTRA
-    factura, donde dice que ya se cobró el servicio.
+    Solo cuenta la factura de LA FILA (`facturas_de_la_fila`): una columna que
+    es solo el número, o el número con que arranca el texto. La que se nombra
+    dentro de la observación no: en una glosa de doble facturación (FA2702) la
+    entidad nombra la OTRA factura, donde dice que ya se cobró el servicio.
     """
 
     def _numero(factura: str) -> int | None:
@@ -4489,13 +4551,7 @@ def factura_de_otra_fila(texto_glosa: str, factura_del_campo: str) -> str:
     campo = _numero(factura_del_campo)
     if campo is None:
         return ""
-    texto = (texto_glosa or "").strip()
-    celdas = [c.strip() for linea in texto.splitlines() for c in linea.split("\t")]
-    candidatas = [c for c in celdas if _RE_FACTURA_HUS.fullmatch(c)]
-    primera = _RE_FACTURA_HUS.match(texto)
-    if primera:
-        candidatas.insert(0, primera.group(0))
-    del_texto = list(dict.fromkeys(c.upper() for c in candidatas))
+    del_texto = facturas_de_la_fila(texto_glosa)
     if not del_texto or any(_numero(f) == campo for f in del_texto):
         return ""
     return del_texto[0]
@@ -5169,7 +5225,18 @@ _RE_ARTICULO_DUPLICADO = re.compile(
 _REEMPLAZOS_CON_LA_CAJA_DEL_PARRAFO = frozenset({"glosa aplicada", "código de la glosa aplicada"})
 
 
-def _neutralizar_alucinaciones_prompt(texto: str) -> str:
+# Una cifra entera como se escribe («100.000», «1.000.000,00», «804000») y sus
+# centavos al final, que no cuentan para saber de qué cifra se habla.
+_RE_CIFRA_ESCRITA = re.compile(r"\d[\d\.,]*\d|\d")
+_RE_CENTAVOS_AL_FINAL = re.compile(r"[\.,]\d{1,2}$")
+
+
+def _digitos_de_la_cifra(cifra: str) -> str:
+    """«100.000,00» → «100000»; «$ 1.000.000» → «1000000»."""
+    return _normalizar_digitos(_RE_CENTAVOS_AL_FINAL.sub("", cifra.strip()))
+
+
+def _neutralizar_alucinaciones_prompt(texto: str, cifras_legitimas: tuple[str, ...] = ()) -> str:
     """Limpia placeholders que la IA copia de los ejemplos del prompt.
 
     Patrones detectados en dictamenes reales del 18-jun (Llama 4 Scout):
@@ -5179,13 +5246,44 @@ def _neutralizar_alucinaciones_prompt(texto: str) -> str:
 
     Las reglas del system prompt fueron reescritas para no mostrarlos como
     ejemplos; esta red es la última malla de seguridad.
+
+    `cifras_legitimas` (20-10-2026, séptima revisión en contra): los textos
+    donde están las cifras que no inventó la IA —el de la glosa, lo objetado,
+    lo facturado, lo pactado, la cuenta de la tarifa del motor, las cláusulas
+    del contrato que se le dieron, lo aceptado, la diferencia y el texto fijo
+    que escribió el motor sin la IA—. Las dos reglas de
+    plata ($100.000 y $1.000.000) se saltan la cifra entera que está ahí: es la
+    de la glosa o la que escribió el motor, no la del ejemplo del prompt. Solo
+    cuenta la cifra completa, sin los centavos: un $100.000 no se salva porque
+    la glosa diga $1.000.000 o $100.000.000. Sin la lista, todo sigue igual.
     """
     if not texto:
         return texto
     resultado = texto
     n_total = 0
+    _de_la_glosa_o_del_motor = {
+        _digitos_de_la_cifra(c)
+        for fuente in cifras_legitimas
+        for c in _RE_CIFRA_ESCRITA.findall(str(fuente or ""))
+    }
     for pat, reemplazo in _PATRONES_ALUCINADOS_PROMPT:
-        if reemplazo in _REEMPLAZOS_CON_LA_CAJA_DEL_PARRAFO:
+        if _de_la_glosa_o_del_motor and pat in _PATRONES_DE_PLATA_DEL_PROMPT:
+            cambiadas: list[str] = []
+
+            def _si_la_invento_la_ia(
+                m: "re.Match[str]", _r: str = reemplazo, _cambiadas: list[str] = cambiadas
+            ) -> str:
+                # La cifra entera desde el «$», no solo el pedazo que casa con
+                # la regla: «$100.000,00» es la de $100.000.
+                entera = _RE_CIFRA_ESCRITA.search(m.string, m.start())
+                if entera and _digitos_de_la_cifra(entera.group(0)) in _de_la_glosa_o_del_motor:
+                    return m.group(0)
+                _cambiadas.append(m.group(0))
+                return _r
+
+            nuevo = pat.sub(_si_la_invento_la_ia, resultado)
+            n = len(cambiadas)
+        elif reemplazo in _REEMPLAZOS_CON_LA_CAJA_DEL_PARRAFO:
             # 06-10-2026 (HUS0000468334): «ESE HUS NO ACEPTA LA glosa aplicada».
             # La regla de la ronda 10: lo que el motor inserta respeta las
             # mayúsculas del párrafo donde cae.
@@ -7686,6 +7784,49 @@ def _particion_por_dosis(
     }
 
 
+# 20-10-2026 (novena revisión en contra). La partición acepta una parte con
+# RE9801, pero la base quedaba RESPONDIDA con $0 aceptados: el Excel del DGH
+# saldría con RE9801 y $0. Si la partición guarda sola esa plata no lo ha
+# decidido Yesid (la bitácora del 01-09 dice que la parcial «pasa por humano»),
+# así que la plata no se mueve y el escrito queda NO LISTO hasta que el gestor
+# confirme la cifra. La marca y el motivo viven en `marcas_de_bloqueo`.
+from app.services.marcas_de_bloqueo import (  # noqa: E402
+    MARCA_DOSIS_SIN_CONFIRMAR,
+    MOTIVO_DOSIS_SIN_CONFIRMAR,
+)
+
+
+def motivo_dosis_sin_confirmar(part: dict) -> str:
+    """El motivo del NO LISTO, con la cifra que acepta la partición."""
+    p = _pesos_de_la_parcial
+    return (
+        f"La partición por dosis acepta {p(part['valor_aceptar'])} "
+        f"({part['no_soportadas']} de {part['facturadas']} dosis sin registro, a "
+        f"{p(part['valor_unitario'])} cada una) y la base no lo guarda solo: confirme "
+        "esa cifra en «Valor aceptado» (o con «◐ Aceptar parcial») y vuelva a analizar"
+    )
+
+
+def recuadro_dosis_sin_confirmar(part: dict) -> str:
+    """El aviso para el gestor. No viaja en el papel que se radica: su título es
+    una marca de `marcas_de_bloqueo` y `quitar_cuadros_de_trabajo` lo quita."""
+    p = _pesos_de_la_parcial
+    return (
+        '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        f'<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ {MARCA_DOSIS_SIN_CONFIRMAR}</h4>'
+        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+        f"Los soportes prueban {part['soportadas']} de las {part['facturadas']} dosis "
+        f"facturadas. La partición defiende {p(part['valor_defender'])} y acepta "
+        f"{p(part['valor_aceptar'])} por las {part['no_soportadas']} dosis sin registro "
+        f"({p(part['valor_unitario'])} cada una), con el código RE9801. La base no guarda "
+        "esa plata sola: hasta que usted la confirme, la glosa queda con $0 aceptados. "
+        f"Si está de acuerdo, escriba {p(part['valor_aceptar'])} en «Valor aceptado» (o "
+        "use «◐ Aceptar parcial») y vuelva a analizar."
+        "</p></div>"
+    )
+
+
 # ── Documentos que el escrito nombra y nadie aportó (01-09-2026) ──
 # En la prueba 4 el dictamen enumeró «la historia clínica integral, el kardex y
 # la factura» cuando lo aportado era el kardex y la factura. La historia
@@ -7727,6 +7868,14 @@ _VERBO_DE_LA_RELACION = re.compile(
     re.IGNORECASE,
 )
 _NEGADO_DELANTE = re.compile(r"\b(?:NO|NI|SIN)\s*$", re.IGNORECASE)
+# Los tipos del índice del servidor (`anexos_soportes.tipos_en_el_expediente`)
+# que prueban que se aportó cada documento vigilado, por su tipo exacto
+# (tercera revisión en contra de MP-04, 19-10). La orden médica no tiene tipo
+# en el índice: cuenta solo por el nombre del archivo leído.
+_EN_EL_INDICE_ES: dict[str, frozenset[str]] = {
+    "historia clínica": frozenset({"historia_clinica"}),
+    "epicrisis": frozenset({"epicrisis", "historia_clinica"}),
+}
 
 
 def _en_la_relacion_de_lo_enviado(texto: str, posicion: int) -> bool:
@@ -7741,7 +7890,9 @@ def _en_la_relacion_de_lo_enviado(texto: str, posicion: int) -> bool:
     )
 
 
-def _borrar_documentos_no_aportados(argumento: str, contexto_pdf: str) -> "tuple[str, list[str]]":
+def _borrar_documentos_no_aportados(
+    argumento: str, contexto_pdf: str, tipos_del_servidor: "frozenset[str] | set[str]" = frozenset()
+) -> "tuple[str, list[str]]":
     """Quita de las ENUMERACIONES los documentos que nadie aportó.
 
     Devuelve `(argumento_limpio, nombres_borrados)`.
@@ -7760,6 +7911,19 @@ def _borrar_documentos_no_aportados(argumento: str, contexto_pdf: str) -> "tuple
     «═══ DOCUMENTO: … ═══» y también «═══ SOPORTE AUTO (EPI): … ═══», los que el
     motor lee solo del servidor: antes esos no contaban, y la red borraba la
     epicrisis y la historia clínica que sí habían llegado.
+
+    19-10-2026 (segunda revisión en contra de MP-04). También cuenta como
+    aportado lo que el índice del servidor de radicación tiene para la factura
+    (`tipos_del_servidor`, de `anexos_soportes.tipos_en_el_expediente`): es lo
+    que el inventario le dice a la IA que obra en el expediente, y lo que
+    `el_soporte_que_piden_y_donde_esta` le ordena nombrar. Sin eso, un HEV que
+    no llegó con su rótulo (escaneado sin leer, o subido con otro nombre) se
+    quitaba de la relación con el aviso falso de que no estaba.
+
+    Tercera revisión en contra de MP-04 (19-10). Del índice cuenta el tipo
+    exacto (`_EN_EL_INDICE_ES`), como en `_falta_el_soporte_de_la_causal`: una
+    OPF o una HAM escaneadas que nadie leyó no son «la historia clínica». Lo
+    que sí llegó con su rótulo sigue contando como parte de ella (13-10).
     """
     if not argumento:
         return argumento, []
@@ -7773,13 +7937,16 @@ def _borrar_documentos_no_aportados(argumento: str, contexto_pdf: str) -> "tuple
     # se afirma de un documento no recibido (la epicrisis es parte de la
     # historia clínica, y el HEV del servidor es la historia clínica).
     clases = {_folios._clase_del_soporte(m.group(2)) for m in leidos}
+    del_indice = set(tipos_del_servidor or ())
     contienen = {quien: c for quien, _doc, _sujeto, c in _folios._DOCUMENTOS_NOMBRABLES}
 
     borrados: list[str] = []
     limpio = argumento
     for etiqueta, patron, marcas in _DOCS_VIGILADOS:
-        if any(marca in nombres for marca in marcas) or clases & contienen.get(
-            f"la {etiqueta}", frozenset()
+        if (
+            any(marca in nombres for marca in marcas)
+            or clases & contienen.get(f"la {etiqueta}", frozenset())
+            or del_indice & _EN_EL_INDICE_ES.get(etiqueta, frozenset())
         ):
             continue  # sí se aportó: no se toca
         # Solo dentro de la relación de lo enviado: seguido de coma y otro
@@ -10568,7 +10735,11 @@ def generar_texto_aceptacion_total(
     objeción y aplicará nota crédito. No hay argumento jurídico; es
     una declaración formal de aceptación.
     """
-    cod = codigo_glosa or "INDICADO EN EL EXPEDIENTE"
+    # 19-10-2026 (revisión en contra): «LA GLOSA AU0601», como en
+    # `parrafo_aceptacion_parcial`. Con «APLICADA BAJO EL CÓDIGO AU0601», la red
+    # que saca la causal presentada como código del servicio
+    # (`_quitar_causal_propia_del_cuerpo`) dejaba «APLICADA BAJO POR $ 804.000».
+    cod = codigo_glosa or "INDICADA EN EL EXPEDIENTE"
     val = (
         valor
         if valor and valor.strip() not in ("$ 0.00", "$0.00", "$ 0", "")
@@ -10576,7 +10747,7 @@ def generar_texto_aceptacion_total(
     )
     srv_txt = f" RESPECTO DEL SERVICIO {servicio.upper()}" if servicio else ""
     return (
-        f"ESE HUS ACEPTA LA GLOSA APLICADA BAJO EL CÓDIGO {cod} POR {val}"
+        f"ESE HUS ACEPTA LA GLOSA {cod} POR {val}"
         f"{srv_txt}, RECONOCIENDO LA OBJECIÓN PLANTEADA POR LA ENTIDAD "
         f"PAGADORA. SE PROCEDERÁ CON LA EMISIÓN DE LA CORRESPONDIENTE "
         f"NOTA CRÉDITO Y AJUSTE DE LA FACTURACIÓN SEGÚN LA NORMATIVA "
@@ -10599,15 +10770,15 @@ def generar_texto_aceptacion_parcial(
     aquí generamos solo la sección de aceptación; la defensa de la
     diferencia la genera la IA aparte.
     """
-    cod = codigo_glosa or "INDICADO EN EL EXPEDIENTE"
+    cod = codigo_glosa or "INDICADA EN EL EXPEDIENTE"
     val_obj = f"${valor_objetado:,.0f}".replace(",", ".") if valor_objetado else "EL VALOR INDICADO"
     val_ace = f"${valor_aceptado:,.0f}".replace(",", ".") if valor_aceptado else "$0"
     diferencia = max(0, valor_objetado - valor_aceptado)
     val_dif = f"${diferencia:,.0f}".replace(",", ".")
     srv_txt = f" RESPECTO DEL SERVICIO {servicio.upper()}" if servicio else ""
     return (
-        f"ESE HUS ACEPTA PARCIALMENTE LA GLOSA APLICADA BAJO EL CÓDIGO "
-        f"{cod}{srv_txt}. DEL VALOR TOTAL OBJETADO ({val_obj}), SE "
+        f"ESE HUS ACEPTA PARCIALMENTE LA GLOSA {cod}{srv_txt}. "
+        f"DEL VALOR TOTAL OBJETADO ({val_obj}), SE "
         f"RECONOCE COMO PROCEDENTE LA SUMA DE {val_ace}, SOBRE LA CUAL "
         f"SE EMITIRÁ LA CORRESPONDIENTE NOTA CRÉDITO. LA DIFERENCIA DE "
         f"{val_dif} NO ES ACEPTADA Y SE MANTIENE LA DEFENSA TÉCNICA "
@@ -14019,6 +14190,11 @@ def _motivo_del_fallo(e: BaseException) -> str:
 # anotan: eso no es la red. Cuando Anthropic vuelve a contestar, se borra.
 ESPERA_ANTHROPIC_SIN_RED_S = 600.0
 _anthropic_sin_red: dict = {"hasta": 0.0, "motivo": ""}
+
+
+# Marca de la clave de la caché para lo que se escribe mientras Claude no
+# contesta (ver `_llamar_ia`).
+_SIN_CLAUDE = "|sin-claude"
 
 
 def _anthropic_sigue_sin_red() -> str:
@@ -18578,6 +18754,9 @@ class GlosaService:
             # dato y no supo qué hacer con él. Repartir dinero no es tarea de
             # un modelo de lenguaje: acá se calcula, se fuerza el código de
             # respuesta a PARCIAL y se inyecta el párrafo con los números.
+            # El párrafo, solo si de verdad entra al escrito: sus cifras van a la
+            # lista de las que no inventó la IA (Ronda 11 y Ronda 13, abajo).
+            _parr_dosis = ""
             try:
                 _part = _particion_por_dosis(
                     texto_base, arg_ia, float(locals().get("_obj_num") or 0) or 0.0
@@ -18587,8 +18766,18 @@ class GlosaService:
                     and not _parcial
                     and "ACEPTA PARCIALMENTE LA GLOSA POR" not in arg_ia.upper()
                 ):
+                    _parr_dosis = _part["parrafo"]
                     arg_ia = _part["parrafo"] + " " + arg_ia.lstrip()
                     cod_res, desc_res = "RE9801", "GLOSA ACEPTADA Y SUBSANADA PARCIALMENTE"
+                    # 20-10-2026 (novena revisión en contra): lo aceptado no se
+                    # guarda solo. Va como recomendación (el botón «Aplicar
+                    # recomendación» lo escribe en «Valor aceptado») y el
+                    # escrito queda NO LISTO hasta que el gestor lo confirme
+                    # (`recuadro_dosis_sin_confirmar`, abajo).
+                    _dosis_sin_confirmar = _part
+                    accion_ia = "ACEPTAR_PARCIAL"
+                    valor_aceptar_ia = float(_part["valor_aceptar"])
+                    valor_defender_ia = float(_part["valor_defender"])
                     _correcciones_previas.append(
                         f"Los soportes prueban {_part['soportadas']} dosis y se "
                         f"facturaron {_part['facturadas']}. La respuesta no podía ser "
@@ -18632,8 +18821,18 @@ class GlosaService:
             # ENUMERACIÓN. El escrito decía «el expediente incluye la historia
             # clínica integral, el kardex y la factura» y la historia clínica
             # no llegó. A la entidad le basta pedirla para tumbar la respuesta.
+            # 19-10-2026: lo que está en el índice del servidor sí se aportó,
+            # aunque su texto no haya llegado con rótulo (ver la red).
             try:
-                _arg_docs, _docs_fuera = _borrar_documentos_no_aportados(arg_ia, contexto_pdf or "")
+                from app.services.anexos_soportes import tipos_en_el_expediente
+
+                _arg_docs, _docs_fuera = _borrar_documentos_no_aportados(
+                    arg_ia,
+                    contexto_pdf or "",
+                    tipos_del_servidor=tipos_en_el_expediente(
+                        str(getattr(data, "numero_factura", "") or "")
+                    ),
+                )
                 if _docs_fuera:
                     arg_ia = _arg_docs
                     _correcciones_previas.append(
@@ -20032,6 +20231,32 @@ class GlosaService:
             except Exception as _e_fof:
                 logger.debug(f"[FACTURA-DE-OTRA-FILA] aviso no aplicado: {_e_fof}")
 
+            # 20-10-2026 (cuarta revisión en contra, p75) — LA FACTURA SALIÓ DEL
+            # TEXTO. El campo venía vacío y la ruta tomó un número rotulado como
+            # factura fuera de la celda de la fila (`factura_por_confirmar`):
+            # puede ser la que la entidad nombra en la observación. El escrito
+            # se armó con ese expediente y la nombra en el encabezado: NO LISTO
+            # hasta que el auditor la escriba en el campo y vuelva a analizar.
+            try:
+                if (
+                    getattr(data, "factura_por_confirmar", False)
+                    and "LA FACTURA DEL ESCRITO SALIÓ DEL TEXTO DE LA GLOSA" not in dictamen
+                ):
+                    _fact_tx = str(getattr(data, "numero_factura", "") or "").strip().upper()
+                    logger.warning(
+                        f"[FACTURA-POR-CONFIRMAR] {_fact_tx} salió de un rótulo del texto"
+                    )
+                    dictamen = dictamen.rstrip() + (
+                        "\n\n⚠ LA FACTURA DEL ESCRITO SALIÓ DEL TEXTO DE LA GLOSA: el campo "
+                        f"«N° Factura» venía vacío y el motor tomó la {_fact_tx}, que el texto "
+                        "nombra fuera de la celda de la fila (puede ser la que la entidad cita "
+                        f"en su observación). Este escrito se armó con el expediente de la "
+                        f"{_fact_tx}: escriba en el campo «N° Factura» la de esta glosa y "
+                        "vuelva a analizar antes de radicar."
+                    )
+            except Exception as _e_fpc:
+                logger.debug(f"[FACTURA-POR-CONFIRMAR] aviso no aplicado: {_e_fpc}")
+
             # 26-08-2026 — NO RADICAR SIN EL SOPORTE DE LA CAUSAL.
             # Nueve de cada diez dictámenes del lote del 25 afirmaban cosas de
             # la historia clínica sin un solo soporte anexo. El aviso existía
@@ -20249,8 +20474,84 @@ class GlosaService:
             #  conocido). Las reglas se reescribieron en el mismo commit
             #  para no enseñar los ejemplos. Esta red es la malla final.
             # ═══════════════════════════════════════════════════════════
+            # 20-10-2026 (novena revisión en contra): los otros textos que arma el
+            # motor y que van al escrito, o a la IA con la orden de escribirlos.
+            # Los reciben las dos redes (esta y la de la Ronda 13). Sin ellos, el
+            # papel decía «180,12 UVB × $12.110 = EL VALOR OBJETADO CONSIGNADO EN
+            # EL EXPEDIENTE» (la liquidación SOAT de la cirugía, del bloque «LA
+            # CUENTA YA ESTÁ HECHA»), «CUYO PRECIO DE VENTA UNITARIO ES DEL VALOR
+            # OBJETADO…» (el párrafo del Anexo No. 9) y «OBJETA 15 DOSIS POR EL
+            # VALOR OBJETADO…» (la partición por dosis). Solo cuando existen: en el
+            # texto fijo no están, y sin el `locals().get` las redes no correrían.
+            _textos_del_motor = (
+                str(locals().get("ctx_oficial") or ""),
+                str(locals().get("_parr_maos") or ""),
+                str(locals().get("_parr_dosis") or ""),
+            )
             try:
-                _dictamen_sin_alucs = _neutralizar_alucinaciones_prompt(dictamen)
+                # 20-10-2026 (séptima revisión en contra): con las cifras que no
+                # inventó la IA, las de plata que recibe la red de la Ronda 13 de
+                # abajo (sin los números de factura, radicado y contrato). Sin
+                # ellas, «LA SUMA DE $100.000» de una parcial salía «LA SUMA DE
+                # EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE». Las variables
+                # de lo facturado, lo pactado, la cuenta de la tarifa y las
+                # cláusulas solo se arman en el camino de la IA: sin el
+                # `locals().get`, en un texto fijo la red entera dejaría de correr.
+                #
+                # Revisión del arreglo (20-10): el texto fijo también trae la
+                # tarifa. La ratificación con la cuenta («…CONSTA EN EL ANEXO
+                # TARIFARIO DE ESE CONTRATO: $ 100.000.»), el texto del
+                # Dispensario con el ítem del anexo («TARIFADO EN $100.000») y la
+                # tarifa exacta («EL VALOR UNITARIO FACTURADO ($ 100.000)») salían
+                # diciendo que la tarifa era «EL VALOR OBJETADO CONSIGNADO EN EL
+                # EXPEDIENTE». Por eso va `argumento_fijo`: lo escribe el motor,
+                # y por el camino de la IA vale None, así que no salva nada que
+                # la IA se haya inventado.
+                #
+                # Octava revisión en contra (20-10): también las cifras que salen
+                # de una cuenta con las de la glosa (la regla del 07-10 que ya usa
+                # la Ronda 13, `_cifras_de_las_cuentas`). Con 2 días de la
+                # incubadora a $500.000, «TOTALIZANDO $ 1.000.000» salía
+                # «TOTALIZANDO EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE»: el
+                # papel decía que lo facturado era lo objetado.
+                #
+                # Novena revisión en contra (20-10): también los otros textos que
+                # arma el motor (`_textos_del_motor`, arriba).
+                _texto_de_la_glosa = str(getattr(data, "tabla_excel", "") or "")
+                _plata_de_la_glosa = (
+                    str(locals().get("_val_fact_str") or ""),
+                    str(locals().get("_val_pact_str") or ""),
+                    str(locals().get("_parr_tar") or ""),
+                    *_textos_del_motor,
+                    *(
+                        (str(int(_parcial["aceptado"])), str(int(_parcial["diferencia"])))
+                        if _parcial
+                        else ()
+                    ),
+                )
+                _dictamen_sin_alucs = _neutralizar_alucinaciones_prompt(
+                    dictamen,
+                    cifras_legitimas=(
+                        _texto_de_la_glosa,
+                        str(valor_raw or ""),
+                        str(argumento_fijo or ""),
+                        *_plata_de_la_glosa,
+                        *(
+                            str(c.get("texto_literal") or c.get("texto") or "")
+                            for c in (locals().get("_clausulas_contrato") or [])
+                            if isinstance(c, dict)
+                        ),
+                        *sorted(
+                            _cifras_de_las_cuentas(
+                                _montos_sin_centavos(
+                                    str(valor_raw or ""), _texto_de_la_glosa, *_plata_de_la_glosa
+                                ),
+                                str(valor_raw or ""),
+                                _texto_de_la_glosa,
+                            )
+                        ),
+                    ),
+                )
                 if _dictamen_sin_alucs != dictamen:
                     dictamen = _dictamen_sin_alucs
             except Exception as _e_alc:
@@ -20302,6 +20603,10 @@ class GlosaService:
                     # esto, la diferencia «$ 6.300 POR DEBAJO DE LO PACTADO» salía
                     # como «el valor objetado consignado en el expediente».
                     str(locals().get("_parr_tar") or ""),
+                    # 20-10-2026 (novena revisión en contra): la liquidación SOAT de
+                    # la cirugía, el párrafo del Anexo No. 9 y el de la partición
+                    # por dosis (ver `_textos_del_motor`, en la Ronda 11).
+                    *_textos_del_motor,
                     # 06-10-2026: lo que aceptó el auditor y lo que queda por
                     # defender. Sin esto, «LA SUMA DE $80.000» y «LA DIFERENCIA DE
                     # $724.000» salían como «el valor objetado consignado…».
@@ -21662,6 +21967,18 @@ class GlosaService:
         except Exception as _e_tr:
             logger.debug(f"[TARIFA-REFERENCIA] aviso no agregado: {_e_tr}")
 
+        # ── La partición por dosis aceptó una parte: la confirma el gestor ──
+        # 20-10-2026 (novena revisión en contra). Ver `MARCA_DOSIS_SIN_CONFIRMAR`.
+        # Solo pasa sin «Valor aceptado»: con la cifra escrita no hay partición
+        # (manda lo del auditor) y el papel y la base ya cuadran.
+        _dosis_sin_conf = locals().get("_dosis_sin_confirmar")
+        if _dosis_sin_conf:
+            dictamen = dictamen + recuadro_dosis_sin_confirmar(_dosis_sin_conf)
+            logger.warning(
+                f"[PARTICION-DOSIS] acepta {_dosis_sin_conf['valor_aceptar']:.0f} sin "
+                "confirmar: NO LISTO hasta que el gestor escriba lo aceptado"
+            )
+
         # ── Esto no es una glosa: es una DEVOLUCIÓN (05-08-2026) ─────────
         # «DE1601 FACTURA DEVUELTA POR NO CORRESPONDER A USUARIO» se
         # respondió con el formato de glosa de facturación, porque el único
@@ -21742,6 +22059,14 @@ class GlosaService:
         _motivos_bloqueo, _faltan_datos = separar_datos_y_defectos(
             _bloqueos_para_radicar(dictamen, locals().get("verif_citas"))
         )
+        # En la respuesta, el motivo de la partición lleva la cifra.
+        if _dosis_sin_conf:
+            _motivos_bloqueo = [
+                motivo_dosis_sin_confirmar(_dosis_sin_conf)
+                if m == MOTIVO_DOSIS_SIN_CONFIRMAR
+                else m
+                for m in _motivos_bloqueo
+            ]
 
         # 09-09-2026 — QUE LOS DOS INDICADORES NO SE CONTRADIGAN. Salía
         # «riesgo BAJO — alta probabilidad de levantamiento» junto al sello
@@ -22183,7 +22508,8 @@ class GlosaService:
         """Devuelve TODOS los códigos de glosa detectados (sin duplicados, en orden)."""
         return codigos_de_glosa(texto)
 
-    def _extraer_valor(self, texto: str) -> str:
+    @staticmethod
+    def _extraer_valor(texto: str) -> str:
         """Extrae el valor monetario de la glosa. Tolera errores comunes:
           - "%150.000" o "%150000"  → typo '%' por '$' (frecuente en correos)
           - "$ 150.000" / "$150,000" / "150.000 pesos"
@@ -22191,6 +22517,10 @@ class GlosaService:
           - "1'500.000" (separador apóstrofe colombiano)
           - "$850 millones" / "120 mil pesos" (multiplicadores verbales)
         Devuelve "$ <num>" formateado, o "$ 0.00" si no encuentra nada.
+
+        Sin `self` desde el 19-10-2026: el freno de la plata de /analizar
+        (`analizar.objetado_del_texto`) lee lo objetado con este mismo lector
+        antes de llamar a la IA.
         """
         if not texto:
             return "$ 0.00"
@@ -23391,14 +23721,18 @@ class GlosaService:
         que la lista en vivo de Groq ya no tiene activos, y completa con el
         catálogo vigente si tuvo que quitar alguno.
         """
-        from app.services import modelos_groq
+        from app.services import modelos_groq, preferencia_ia
 
-        return modelos_groq.cadena(
-            (
-                self.groq_model,
-                self.groq_model_fallback_1,
-                self.groq_model_fallback_2,
-                getattr(self, "groq_model_fallback_3", None),
+        # MP-06 (19-10): el modelo que escogió el administrador va primero; el
+        # resto de la cadena queda detrás, de respaldo.
+        return preferencia_ia.ordenar_cadena(
+            modelos_groq.cadena(
+                (
+                    self.groq_model,
+                    self.groq_model_fallback_1,
+                    self.groq_model_fallback_2,
+                    getattr(self, "groq_model_fallback_3", None),
+                )
             )
         )
 
@@ -23605,6 +23939,13 @@ class GlosaService:
             # para no repetir el TypeError en cada llamada.
             global _GROQ_SDK_SOPORTA_REASONING_EFFORT
             deshabilitar_reasoning = not _GROQ_SDK_SOPORTA_REASONING_EFFORT
+            # «Pensar a fondo» (MP-06, 19-10): solo en la llamada principal y
+            # su reintento, nunca en las cortas (autocrítica, refinamiento,
+            # chequeo). Va por `extra_body` porque groq==0.13.1 no acepta
+            # `reasoning_effort` como argumento (lo de siempre no cambia).
+            from app.services import preferencia_ia as _pref
+
+            profundo = es_gpt_oss and _pref.pensar_a_fondo() and not llamada_corta
             # while (no for): el retry-por-length repite el MISMO modelo con
             # max_tokens duplicado SIN consumir presupuesto de intentos.
             intento = 0
@@ -23612,7 +23953,9 @@ class GlosaService:
                 t0 = time.monotonic()
                 try:
                     kwargs_razonador: dict = {}
-                    if es_gpt_oss and not deshabilitar_reasoning:
+                    if profundo:
+                        kwargs_razonador["extra_body"] = {"reasoning_effort": "high"}
+                    elif es_gpt_oss and not deshabilitar_reasoning:
                         # gpt-oss acepta 'low'/'medium'/'high' (default
                         # medium). 'low' acota el chain-of-thought en las
                         # llamadas cortas (auto-critica/refinamiento).
@@ -23709,6 +24052,15 @@ class GlosaService:
                         f"intento={intento + 1}/{max_intentos} "
                         f"reasoning_off={deshabilitar_reasoning} msg={str(e)[:300]}"
                     )
+                    # «Pensar a fondo» rechazado por la API: el mismo intento,
+                    # con el razonamiento de siempre (MP-06).
+                    if profundo and any(k in error_msg for k in _MARCAS_RECHAZO_DEL_PARAMETRO):
+                        profundo = False
+                        logger.warning(
+                            f"[GROQ-PROFUNDO-RECHAZADO] model={modelo} — se sigue sin "
+                            "«pensar a fondo»"
+                        )
+                        continue
                     # Ronda 3: reasoning_effort rechazado (400 BadRequest
                     # con mensaje que menciona el parámetro o "unrecognized"/
                     # "extra inputs"). Reintentar el MISMO modelo SIN el
@@ -24264,12 +24616,56 @@ class GlosaService:
         # silencioso. Bumpear _PROMPT_CACHE_VERSION invalida todos los
         # registros viejos y este hash incluye explícitamente la longitud
         # del user (defensa adicional contra truncados).
-        clave_cache = hashlib.sha256(
-            (
-                f"{_PROMPT_CACHE_VERSION}|{self.primary_ai}|{modelo_para_clave}|"
-                f"{eps}|{codigo}|len={len(system)}+{len(user)}|{system}|{user}"
-            ).encode()
-        ).hexdigest()
+        # MP-06 (19-10): «Pensar a fondo» y el modelo escogido no se sirven de
+        # la caché de lo automático. En lo de siempre no agrega nada. Solo
+        # cuentan si el primer intento es Groq (el mismo orden de `intentos`,
+        # más abajo): en un caso complejo escribe Claude y no le cambian nada,
+        # y la clave distinta obligaba a pagar otra llamada idéntica.
+        #
+        # 19-10-2026 (segunda revisión en contra) — «el primero» es el que de
+        # verdad escribe. Con la red de Anthropic cortada (MP-05) escribe Groq,
+        # y la clave lleva la preferencia y la marca `_SIN_CLAUDE`: así una
+        # respuesta de Groq nunca queda con la clave de lo que escribe Claude
+        # (la que no lleva la preferencia). Antes «Pensar a fondo» en un caso
+        # complejo salía de la caché de «Automático», y cuando Claude volvía,
+        # el caso se quedaba 30 días con el texto «[degradado]».
+        from app.services import preferencia_ia as _pref_clave
+
+        _claude_va_primero = bool(self.anthropic_key) and (
+            bool(modelo_override) or self.primary_ai == "anthropic"
+        )
+        _sin_claude = _claude_va_primero and bool(_anthropic_sigue_sin_red())
+        _primero_es_groq = bool(self.groq) and (
+            _sin_claude
+            or not (
+                _claude_va_primero
+                or (self.primary_ai == "gemini" and getattr(self, "gemini", None))
+            )
+        )
+
+        def _clave_de(sufijo: str) -> str:
+            return hashlib.sha256(
+                (
+                    f"{_PROMPT_CACHE_VERSION}|{self.primary_ai}|{modelo_para_clave}"
+                    f"{sufijo}|"
+                    f"{eps}|{codigo}|len={len(system)}+{len(user)}|{system}|{user}"
+                ).encode()
+            ).hexdigest()
+
+        _sufijo_pref = _pref_clave.para_la_clave() if _primero_es_groq else ""
+        if _sin_claude and _primero_es_groq:
+            _sufijo_pref = _SIN_CLAUDE + _sufijo_pref
+        clave_cache = _clave_de(_sufijo_pref)
+
+        # Lo «[degradado]» que quedó con la clave de Claude antes del arreglo
+        # del 19-10 lo escribió Groq en «Automático»: no le sirve a «Pensar a
+        # fondo» ni al modelo escogido. Desde el arreglo ya no se guarda ahí.
+        def _sirve(modelo) -> bool:
+            return (
+                _primero_es_groq
+                or not _pref_clave.para_la_clave()
+                or "[degradado]" not in str(modelo or "")
+            )
 
         # 1) Caché en memoria (lock asyncio para evitar race condition con
         #    múltiples requests concurrentes escribiendo la misma clave)
@@ -24284,13 +24680,14 @@ class GlosaService:
                     respuesta, modelo = cached[0], cached[1]
                 else:
                     respuesta, modelo = cached, "cache"
-                logger.info(f"Cache MEM: {len(respuesta)} chars [{modelo}]")
-                return respuesta, modelo
+                if _sirve(modelo):
+                    logger.info(f"Cache MEM: {len(respuesta)} chars [{modelo}]")
+                    return respuesta, modelo
 
             # 2) Caché persistente en BD (si hay sesión global disponible)
             # Ronda 30: query SQLAlchemy sync fuera del event loop.
             cached_db = await asyncio.to_thread(_buscar_cache_ia_db, clave_cache)
-            if cached_db is not None:
+            if cached_db is not None and _sirve(cached_db[1]):
                 respuesta, modelo = cached_db
                 async with _CACHE_IA_LOCK:
                     _CACHE_IA[clave_cache] = (respuesta, modelo)  # rellenar caché memoria
@@ -24397,9 +24794,15 @@ class GlosaService:
                         f"| causa: {_causa_anthropic}"
                     )
                     modelo = f"{modelo} [degradado]"[:80]
+                # La clave suponía que escribe Claude y escribió otro (el caso
+                # «[degradado]»): se guarda con la clave de cuando Claude no
+                # contesta, que lleva la preferencia (MP-06).
+                _clave_guardar = clave_cache
+                if nombre != "anthropic" and modelo_override and _claude_va_primero:
+                    _clave_guardar = _clave_de(_SIN_CLAUDE + _pref_clave.para_la_clave())
                 async with _CACHE_IA_LOCK:
-                    _CACHE_IA[clave_cache] = (content, modelo)
-                await asyncio.to_thread(_guardar_cache_ia_db, clave_cache, content, modelo)
+                    _CACHE_IA[_clave_guardar] = (content, modelo)
+                await asyncio.to_thread(_guardar_cache_ia_db, _clave_guardar, content, modelo)
                 return content, modelo
             except Exception as e:
                 ultimo_error = e

@@ -102,6 +102,10 @@ class GlosaRepository:
         concepto_glosa: Optional[str] = None,
         fecha_recepcion=None,
         fecha_entrega=None,
+        # La fecha de radicación de la factura («F. Radicación» del formulario).
+        # Sin ella, «Re-analizar» y el lote no ven la extemporaneidad (séptima
+        # revisión en contra, 20-10-2026).
+        fecha_radicacion_factura=None,
         # IM F2: si se setea, la glosa queda asignada al gestor (su
         # email se guarda en gestor_nombre y auditor_email para que la
         # vista "Mis glosas" la encuentre por ambos caminos).
@@ -136,6 +140,7 @@ class GlosaRepository:
             concepto_glosa=concepto_glosa,
             fecha_recepcion=fecha_recepcion,
             fecha_entrega=fecha_entrega,
+            fecha_radicacion_factura=fecha_radicacion_factura,
             gestor_nombre=asignado_a_email,
             auditor_email=asignado_a_email,
         )

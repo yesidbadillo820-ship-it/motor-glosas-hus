@@ -134,10 +134,19 @@ class ValidarRequest(BaseModel):
 
 class ReanalizarRequest(BaseModel):
     """R60 P2: petición de re-análisis sobre glosa existente.
-    Sin duplicar la fila — actualiza el dictamen de la glosa actual."""
+    Sin duplicar la fila — actualiza el dictamen de la glosa actual.
+
+    19-10-2026 (Yesid: «P-79 - debe respectar», MP-08): también el valor
+    aceptado y, para «Aceptar parcial», cuánto. Sin `valor_aceptado` vale el
+    guardado en la fila."""
 
     tono: Optional[str] = "conciliador"
     modo_respuesta: Optional[str] = "defender"
+    valor_aceptado: Optional[str] = None
+    valor_aceptado_parcial: Optional[float] = None
+    # MP-06: «Automático» o «Pensar a fondo», y el modelo (solo SUPER_ADMIN).
+    modo_ia: Optional[str] = None
+    modelo_groq: Optional[str] = None
 
 
 class BulkActualizarEstadoRequest(BaseModel):
@@ -1410,7 +1419,9 @@ async def generar_lote(
                     fecha_recepcion=(
                         g.fecha_recepcion.date().isoformat() if g.fecha_recepcion else None
                     ),
-                    valor_aceptado=str(int(g.valor_aceptado or 0)),
+                    # Con los centavos (sexta revisión en contra, 20-10): con
+                    # str(int(...)) una aceptada de $40.659,50 salía parcial.
+                    valor_aceptado=_pesos_para_el_input(g.valor_aceptado),
                     tabla_excel=texto,
                     numero_factura=g.factura,
                     numero_radicado=g.numero_radicado,
@@ -1463,12 +1474,62 @@ async def generar_lote(
                     marcar_usos(db, [p.id for p in pg])
                 from datetime import datetime, timezone as _tz
 
-                g.dictamen = res.dictamen
+                # El papel sale de la MISMA regla de la plata que re-analizar,
+                # con lo guardado (quinta revisión en contra, 20-10): el lote
+                # guardaba la defensa del motor y una ACEPTADA al 100 % quedaba
+                # con un papel «RE9901 … NO ACEPTA» y la base en RE9702. La
+                # plata, el estado y el código no se tocan aquí.
+                from app.api.routers.analizar import _plata_del_escrito
+
+                plata = _plata_del_escrito(
+                    res,
+                    gi,
+                    eps=gi.eps or "",
+                    valor_aceptado=gi.valor_aceptado,
+                    tabla_excel=texto,
+                    contexto_pdf="",
+                    req_id=f"lote-{gid}",
+                    db=db,
+                    con_banner_tarifa=False,
+                    objetado_guardado=float(g.valor_objetado or 0),
+                    frenar_lo_pedido=False,
+                )
+                _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
+                # 20-10-2026 (revisión en contra del arreglo de la fecha de
+                # radicación). Con «Regenerar», el papel nuevo puede salir con
+                # otro código que el guardado (otras fechas guardadas, otra
+                # respuesta de la IA) y el lote no toca el código: el papel
+                # decía RE9901 y la base RE9502. Lado seguro mientras Yesid
+                # decide (G-29): no se cambia ese papel y la glosa sale en
+                # «Detalle de fallos» con el motivo. Re-analizar sí la rehace.
+                _guardado = (g.codigo_respuesta or "").strip().upper()
+                if _cod and re.fullmatch(r"RE\d{4}", _guardado) and _cod.group(0) != _guardado:
+                    resumen["fallidas"] += 1
+                    resumen["detalle_fallidas"].append(
+                        {
+                            "id": gid,
+                            "error": (
+                                f"El escrito nuevo saldría con {_cod.group(0)} y la glosa "
+                                f"tiene {_guardado}: no se cambió el escrito. Revísela y "
+                                f"use «Re-analizar»."
+                            ),
+                        }
+                    )
+                    logger.warning(
+                        f"[lote {gid}] [CODIGO-DISTINTO] papel nuevo {_cod.group(0)} y "
+                        f"guardado {_guardado}: no se sobrescribe el papel"
+                    )
+                    return
+                g.dictamen = plata["dictamen_final"]
                 g.dictamen_generado_en = datetime.now(_tz.utc)
                 g.score = res.score
                 g.modelo_ia = res.modelo_ia
                 if not g.codigo_respuesta:
-                    g.codigo_respuesta = res.tipo.replace("RESPUESTA ", "").strip() or None
+                    g.codigo_respuesta = (
+                        _cod.group(0)
+                        if _cod
+                        else (res.tipo.replace("RESPUESTA ", "").strip() or None)
+                    )
                 db.commit()
                 resumen["procesadas"] += 1
             except Exception as e:
@@ -4969,6 +5030,19 @@ async def _procesar_fila_en_background(
             except Exception as _e_asg:
                 logger.debug(f"[{req_id}] No se pudo resolver gestor del lote {lote_id}: {_e_asg}")
 
+        # 20-10-2026 (revisión en contra del arreglo de la fecha de radicación).
+        # Desde el 07-10 las fechas del lote le llegan al motor, y con ellas el
+        # papel puede salir extemporáneo (RE9502). Pero la fila se guardaba sin
+        # la fecha de radicación y sin el código: «Re-analizar» y el lote, que
+        # trabajan con lo guardado (DS-15), la pasaban a RE9901, y el Excel del
+        # DGH, que lee el código guardado, ya decía RE9901 con un papel RE9502.
+        # Se guardan los dos, como en /analizar. Sin fecha en el lote no se
+        # guarda ninguna; sin código RE en la respuesta, tampoco.
+        _cod_papel = re.search(r"\bRE\d{4}\b", getattr(resultado, "tipo", "") or "")
+        lo_que_dice_el_papel = {
+            "fecha_radicacion_factura": data.fecha_radicacion,
+            "codigo_respuesta": _cod_papel.group(0) if _cod_papel else None,
+        }
         try:
             repo.crear(
                 eps=eps_final,
@@ -4987,6 +5061,7 @@ async def _procesar_fila_en_background(
                 numero_radicado=servicio_id,
                 factura=fila_data.get("factura"),
                 fecha_recepcion=data.fecha_recepcion,
+                **lo_que_dice_el_papel,
                 **kwargs_extra,
             )
         except TypeError:
@@ -5006,6 +5081,7 @@ async def _procesar_fila_en_background(
                 numero_radicado=servicio_id,
                 factura=fila_data.get("factura"),
                 fecha_recepcion=data.fecha_recepcion,
+                **lo_que_dice_el_papel,
             )
 
         logger.info(f"[{req_id}] Fila {fila_data['fila']} procesada: {resultado.codigo_glosa}")
@@ -6419,6 +6495,212 @@ def _solo_la_fecha(valor) -> Optional[str]:
     return (a_fecha() if callable(a_fecha) else valor).isoformat()
 
 
+# Estados con veredicto de la EPS o cerrados: re-analizar cambia el papel,
+# no el estado (el veredicto lo selló alguien a mano). Son los que nombra
+# MP-08. `decision_eps='ACEPTADA'` NO cuenta: la sella el cambio manual de
+# estado (`sellar_veredicto_eps`) cuando el HUS marca la glosa aceptada, y es
+# una decisión del hospital, no de la EPS (revisión en contra del 19-10).
+_ESTADOS_QUE_NO_PISA_UN_REANALISIS = frozenset({"LEVANTADA", "RATIFICADA", "CONCILIADA"})
+
+
+def _veredicto_de_la_eps(glosa) -> str:
+    """El veredicto de la EPS que tiene la glosa, o ''."""
+    decision = (getattr(glosa, "decision_eps", None) or "").strip().upper()
+    if decision in _ESTADOS_QUE_NO_PISA_UN_REANALISIS:
+        return decision
+    estado = (getattr(glosa, "estado", None) or "").strip().upper()
+    return estado if estado in _ESTADOS_QUE_NO_PISA_UN_REANALISIS else ""
+
+
+def _pesos_para_el_input(valor: float) -> str:
+    """El valor aceptado como lo lee `GlosaInput` (sin perder los centavos)."""
+    v = float(valor or 0)
+    return str(int(v)) if v == int(v) else f"{v:.2f}"
+
+
+def _estado_tras_reanalizar(glosa, estado_de_la_plata: str) -> str:
+    """El estado que queda después de re-analizar (MP-08).
+
+    Igual que /analizar: ACEPTADA o PARCIALMENTE_ACEPTADA si se acepta, y una
+    defensa queda RESPONDIDA. Lo que ya tiene veredicto de la EPS o está
+    cerrado no se pisa.
+    """
+    actual = (glosa.estado or "").upper()
+    if _veredicto_de_la_eps(glosa):
+        return glosa.estado
+    if estado_de_la_plata in ("ACEPTADA", "PARCIALMENTE_ACEPTADA"):
+        return estado_de_la_plata
+    if actual in ("ACEPTADA", "PARCIALMENTE_ACEPTADA", "RADICADA", ""):
+        return "RESPONDIDA"
+    return glosa.estado
+
+
+def freno_de_lo_ya_cerrado(glosa, nuevo: float) -> None:
+    """Lo aceptado no cambia —ni para arriba ni para abajo— si la glosa ya
+    tiene nota crédito o veredicto de la EPS (MP-08). Lo usan re-analizar y el
+    anti-duplicado de /analizar, que reutiliza la fila guardada.
+
+    Antes solo frenaba al SUBIR lo aceptado: con la pastilla en 0, una glosa
+    con la nota NC-77 por $100.000 quedaba en $0 y RE9901, con la nota puesta.
+
+    El texto sirve para las dos rutas y dice qué glosa guardada lo frenó
+    (segunda revisión del 19-10): quien solo tocó «Analizar» leía «no se
+    cambia al re-analizar», sin saber de qué glosa le hablaban.
+    """
+    if abs(float(nuevo or 0) - float(glosa.valor_aceptado or 0)) <= 0.5:
+        return
+    veredicto = _veredicto_de_la_eps(glosa)
+    if veredicto:
+        raise HTTPException(
+            422,
+            f"La glosa #{glosa.id} de esta factura ya tiene la decisión de la EPS "
+            f"({veredicto}): lo aceptado no se cambia.",
+        )
+    nota = _nota_credito_de(glosa)
+    if nota:
+        raise HTTPException(
+            422,
+            f"La glosa #{glosa.id} de esta factura ya tiene la nota crédito {nota}: lo "
+            "aceptado no se cambia; primero hay que revisar la nota.",
+        )
+
+
+def _nota_credito_de(glosa) -> str:
+    """El número de la nota crédito de la glosa, o ''."""
+    return (getattr(glosa, "numero_nota_credito", None) or "").strip()
+
+
+def cambiar_lo_que_no_es_el_papel(glosa, *, estado: str, codigo: Optional[str]) -> None:
+    """El estado, el código y el sello de una glosa guardada a la que se le
+    rehace la respuesta: «Re-analizar» y el anti-duplicado de /analizar, que
+    reutiliza la fila (MP-08). Es una sola regla para las dos rutas.
+
+    - Con nota crédito solo cambia el papel: ni el estado, ni el código, ni
+      `decision_eps`. Una parcial de $80.000 con la nota por lo aceptado
+      (`registrar_nota_credito` la deja ACEPTADA y le pone el sello) quedaba
+      PARCIALMENTE_ACEPTADA y sin el sello al tocar «Re-analizar con IA», y la
+      plata recuperada la pasaba a «sin decisión». Lo aceptado ya lo cuida
+      `freno_de_lo_ya_cerrado`.
+    - Sin nota, el sello `decision_eps='ACEPTADA'` (lo pone el cambio manual
+      de estado, y es del HUS) se quita cuando la glosa ya no queda aceptada.
+      El anti-duplicado no lo quitaba: la fila quedaba RESPONDIDA en $0 y el
+      tablero la seguía contando como aceptada.
+
+    Lo propuso Claude en la segunda revisión del 19-10-2026.
+    """
+    if _nota_credito_de(glosa):
+        return
+    if codigo:
+        glosa.codigo_respuesta = codigo
+    glosa.estado = estado
+    sigue_aceptada = (glosa.estado or "").upper() == "ACEPTADA"
+    if (glosa.decision_eps or "").upper() == "ACEPTADA" and not sigue_aceptada:
+        glosa.decision_eps = None
+
+
+def _objetado_de_la_glosa(glosa, texto: str) -> float:
+    """Lo objetado de un re-análisis: el guardado en la fila o, sin él, el que
+    lee el motor del texto (`analizar.objetado_del_texto`, el mismo lector del
+    freno de /analizar).
+
+    Con el guardado se frena lo pedido y decide la plata `_plata_del_escrito`
+    (``objetado_guardado``, que manda). Con la fila en $0, el freno y la plata
+    son el mismo par de /analizar: este lector antes de la IA y el del motor
+    después (los dos con `GlosaService._extraer_valor`), y lo que lea la plata
+    queda guardado en la fila (`reanalizar_glosa`).
+
+    Cuarta revisión del 19-10-2026: el freno leía con `_extraer_valores_glosa`,
+    que no entiende el renglón pegado de Excel (GL-4961: negaba «Aceptar» que
+    /analizar sí hacía), y la plata usaba la del motor: el clon de una glosa
+    quedaba ACEPTADA con $804.000 aceptados y $0 objetados. Si el guardado y el
+    texto no dicen lo mismo, manda el guardado: no se cambia plata en silencio.
+    Lo propuso Claude.
+    """
+    objetado = float(glosa.valor_objetado or 0)
+    if objetado > 0:
+        return objetado
+    from app.api.routers.analizar import objetado_del_texto
+
+    try:
+        return float(objetado_del_texto(texto) or 0)
+    except Exception:
+        return 0.0
+
+
+def _frenar_plata_del_reanalisis(
+    db, glosa, modo: str, valor: float, parcial: float, explicito: bool = True, texto: str = ""
+) -> None:
+    """Lo que no se adivina al re-analizar con plata de por medio (MP-08).
+
+    - Una glosa con varios conceptos (filas o causales en el texto) no se
+      acepta en bloque: el valor de cada uno es distinto y el papel de
+      aceptación solo nombra la causal principal. Se escoge el concepto en la
+      lista de conceptos de la factura.
+    - Sin valor objetado (ni en la fila ni en el texto) no se acepta nada: no
+      se sabe si es total o parcial (el caso del 20-08).
+    - «Aceptar parcial» necesita un valor mayor que $0 y menor que el
+      objetado (el «$0» del panel viejo salía como «SE RECONOCE LA SUMA DE $0»).
+    - Lo aceptado no pasa lo objetado (un cero de más: $8.040.000 de $804.000).
+    - Si ya hay nota crédito o veredicto de la EPS, lo aceptado no cambia
+      (`freno_de_lo_ya_cerrado`).
+    """
+    # Solo frena lo que el gestor PIDE ahora. Re-analizar con lo guardado,
+    # sin tocar el modo ni el valor, sigue como siempre.
+    if not explicito:
+        return
+    objetado = _objetado_de_la_glosa(glosa, texto)
+    nuevo = (
+        parcial if modo == "aceptar_parcial" else (objetado if modo == "aceptar_total" else valor)
+    )
+    acepta = modo in ("aceptar_total", "aceptar_parcial") or (valor or 0) > 0
+    if acepta:
+        try:
+            from app.models.db import ConceptoGlosaRecord
+
+            n_conceptos = (
+                db.query(ConceptoGlosaRecord)
+                .filter(ConceptoGlosaRecord.glosa_id == glosa.id)
+                .count()
+            )
+        except Exception:
+            n_conceptos = 0
+        if n_conceptos > 1:
+            raise HTTPException(
+                422,
+                f"Esta glosa tiene {n_conceptos} conceptos y cada uno tiene su valor. Para "
+                "aceptar uno, escójalo en la lista de conceptos de la factura.",
+            )
+        from app.api.routers.analizar import causales_del_texto, no_se_acepta_en_bloque
+
+        # Contadas como en /analizar (tercera revisión del 19-10): sobre el texto
+        # crudo no se veían «TA 08 01» ni las minúsculas.
+        causales = causales_del_texto(texto or glosa.texto_glosa_original or "")
+        if len(causales) > 1:
+            raise HTTPException(422, no_se_acepta_en_bloque(causales))
+        if objetado <= 0:
+            # El texto de /analizar: «Corríjalo en la glosa» no tenía pantalla
+            # (ninguna ruta edita el objetado de una glosa guardada).
+            from app.api.routers.analizar import SIN_OBJETADO_LEGIBLE
+
+            raise HTTPException(422, SIN_OBJETADO_LEGIBLE)
+        if modo == "aceptar_parcial":
+            if parcial <= 0:
+                from app.api.routers.analizar import FALTA_CUANTO_SE_ACEPTA
+
+                raise HTTPException(422, FALTA_CUANTO_SE_ACEPTA)
+            if parcial >= objetado:
+                raise HTTPException(
+                    422,
+                    "Lo aceptado en parte tiene que ser menos que lo objetado. Para aceptar "
+                    "todo, use «Aceptar 100 %».",
+                )
+        if nuevo > objetado + 0.5:
+            from app.api.routers.analizar import lo_aceptado_pasa_lo_objetado
+
+            raise HTTPException(422, lo_aceptado_pasa_lo_objetado(nuevo, objetado))
+    freno_de_lo_ya_cerrado(glosa, nuevo)
+
+
 @router.post("/{glosa_id}/reanalizar")
 async def reanalizar_glosa(
     glosa_id: int,
@@ -6497,6 +6779,45 @@ async def reanalizar_glosa(
                 + ". Defender con argumentos generales aplicables al código."
             )
 
+    # 19-10-2026 (MP-08): lo que el gestor marcó al re-analizar. Antes solo
+    # viajaba el tono y el escrito salía siempre como defensa.
+    modo_pedido = (data.modo_respuesta or "defender").strip().lower()
+    # «Auditoría previa» (panel viejo) es un diagnóstico neutral, no una
+    # respuesta: no toca la plata, el estado ni el código (revisión del 19-10:
+    # cerraba una RADICADA como RESPONDIDA + RE9901, y en una ACEPTADA cambiaba
+    # el diagnóstico por la tabla de aceptación).
+    solo_diagnostico = modo_pedido == "auditoria_previa"
+    valor_anterior = float(glosa.valor_aceptado or 0)
+    if data.valor_aceptado is not None and not solo_diagnostico:
+        valor_pedido = parse_valor_cop(data.valor_aceptado)
+        if valor_pedido < 0:
+            raise HTTPException(422, "El valor aceptado no puede ser negativo.")
+    else:
+        valor_pedido = valor_anterior
+    parcial_pedida = 0.0 if solo_diagnostico else float(data.valor_aceptado_parcial or 0)
+    _frenar_plata_del_reanalisis(
+        db,
+        glosa,
+        modo_pedido,
+        valor_pedido,
+        parcial_pedida,
+        explicito=not solo_diagnostico
+        and (
+            modo_pedido in ("aceptar_total", "aceptar_parcial")
+            or (data.valor_aceptado is not None and abs(valor_pedido - valor_anterior) > 0.5)
+        ),
+        texto=texto_para_ia,
+    )
+    # El modo manda sobre el valor (como en /analizar): con «Aceptar» marcado,
+    # el campo «Valor aceptado» no se le pasa al motor.
+    valor_para_el_motor = (
+        0.0 if modo_pedido in ("aceptar_total", "aceptar_parcial") else valor_pedido
+    )
+    # «Pensar a fondo» y el modelo (MP-06) valen también para un re-análisis.
+    from app.api.routers.analizar import _fijar_preferencia_ia
+
+    _fijar_preferencia_ia(data.modo_ia, data.modelo_groq, current_user, f"reanalizar-{glosa.id}")
+
     # Construir GlosaInput a partir de los campos persistidos
     from app.models.schemas import GlosaInput
 
@@ -6506,12 +6827,13 @@ async def reanalizar_glosa(
             etapa=glosa.etapa or "RESPUESTA",
             fecha_radicacion=_solo_la_fecha(glosa.fecha_radicacion_factura),
             fecha_recepcion=_solo_la_fecha(glosa.fecha_recepcion),
-            valor_aceptado=str(int(glosa.valor_aceptado or 0)),
+            valor_aceptado=_pesos_para_el_input(valor_para_el_motor),
             tabla_excel=texto_para_ia,
             numero_factura=glosa.factura,
             numero_radicado=glosa.numero_radicado,
             tono=data.tono or "conciliador",
-            modo_respuesta=data.modo_respuesta or "defender",
+            modo_respuesta=modo_pedido,
+            valor_aceptado_parcial=parcial_pedida,
         )
     except ValueError as e:
         # Fechas guardadas que no cuadran (la recepción antes de la
@@ -6522,12 +6844,13 @@ async def reanalizar_glosa(
             glosa_input = GlosaInput(
                 eps=glosa.eps or "",
                 etapa=glosa.etapa or "RESPUESTA",
-                valor_aceptado=str(int(glosa.valor_aceptado or 0)),
+                valor_aceptado=_pesos_para_el_input(valor_para_el_motor),
                 tabla_excel=texto_para_ia,
                 numero_factura=glosa.factura,
                 numero_radicado=glosa.numero_radicado,
                 tono=data.tono or "conciliador",
-                modo_respuesta=data.modo_respuesta or "defender",
+                modo_respuesta=modo_pedido,
+                valor_aceptado_parcial=parcial_pedida,
             )
         except Exception as e2:
             raise HTTPException(422, f"No se pudo reconstruir el GlosaInput: {e2}")
@@ -6594,10 +6917,55 @@ async def reanalizar_glosa(
         hint_gestor=hint_gestor,
     )
 
+    # La plata, con la MISMA regla de /analizar (MP-08): el valor aceptado,
+    # el estado, el código y el papel de aceptación salen de aquí.
+    from app.api.routers.analizar import _plata_del_escrito
+
+    if solo_diagnostico:
+        plata = {
+            "dictamen_final": resultado.dictamen,
+            "val_ac": valor_anterior,
+            "tipo_final": resultado.tipo,
+            "cod_resp_acept": None,
+            "estado": glosa.estado,
+        }
+    else:
+        plata = _plata_del_escrito(
+            resultado,
+            glosa_input,
+            eps=glosa.eps or "",
+            valor_aceptado=glosa_input.valor_aceptado,
+            tabla_excel=texto_para_ia,
+            contexto_pdf="",
+            req_id=f"reanalizar-{glosa.id}",
+            db=db,
+            con_banner_tarifa=False,
+            objetado_guardado=float(glosa.valor_objetado or 0),
+            # Ya se frenó lo pedido antes de llamar a la IA
+            # (`_frenar_plata_del_reanalisis`); lo guardado no se frena.
+            frenar_lo_pedido=False,
+        )
+
     # Sobreescribir dictamen + metadata. NO crear nueva fila.
     from datetime import datetime, timezone as _tz
 
-    glosa.dictamen = resultado.dictamen
+    glosa.dictamen = plata["dictamen_final"]
+    estado_anterior = glosa.estado
+    if not solo_diagnostico:
+        # Cuarta revisión del 19-10: lo objetado con que se decidió la plata
+        # queda en la fila si estaba en $0, como en el anti-duplicado de
+        # /analizar. El clon de una glosa (objetado $0 y el texto copiado)
+        # quedaba ACEPTADA con $804.000 aceptados y $0 objetados, y así salía
+        # en el Excel del DGH. Un objetado guardado no se pisa: manda.
+        if float(glosa.valor_objetado or 0) <= 0 and plata["val_obj_leido"] > 0:
+            glosa.valor_objetado = plata["val_obj_leido"]
+        glosa.valor_aceptado = plata["val_ac"]
+        _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
+        cambiar_lo_que_no_es_el_papel(
+            glosa,
+            estado=_estado_tras_reanalizar(glosa, plata["estado"]),
+            codigo=_cod.group(0) if _cod else plata["cod_resp_acept"],
+        )
     glosa.dictamen_generado_en = datetime.now(_tz.utc)
     glosa.tipo_analisis = resultado.tipo if hasattr(glosa, "tipo_analisis") else None
     glosa.modelo_ia = resultado.modelo_ia
@@ -6614,7 +6982,7 @@ async def reanalizar_glosa(
         guardar_version(
             db=db,
             glosa_id=glosa.id,
-            dictamen_html=resultado.dictamen,
+            dictamen_html=plata["dictamen_final"],
             accion="REANALIZAR",
             autor_email=current_user.email,
         )
@@ -6627,17 +6995,26 @@ async def reanalizar_glosa(
         accion="REANALIZAR_GLOSA",
         tabla="glosas",
         registro_id=glosa.id,
-        detalle=f"tono={data.tono} modo={data.modo_respuesta}",
+        campo="valor_aceptado",
+        valor_anterior=str(valor_anterior),
+        valor_nuevo=str(plata["val_ac"]),
+        detalle=(
+            f"tono={data.tono} modo={modo_pedido} estado={estado_anterior}->{glosa.estado} "
+            f"codigo={glosa.codigo_respuesta or ''}"
+        ),
     )
 
     return {
         "message": "Glosa reanalizada",
         "glosa_id": glosa.id,
-        "modo": data.modo_respuesta,
+        "modo": modo_pedido,
         "tono": data.tono,
         "modelo_ia": resultado.modelo_ia,
-        "dictamen": resultado.dictamen,
-        "tipo": resultado.tipo,
+        "dictamen": plata["dictamen_final"],
+        "tipo": plata["tipo_final"],
+        "valor_aceptado": plata["val_ac"],
+        "estado": glosa.estado,
+        "codigo_respuesta": glosa.codigo_respuesta,
     }
 
 

@@ -424,6 +424,9 @@ async def lifespan(app: FastAPI):
         ("nota_credito_observacion", "TEXT"),
         # Stale-detection del dictamen vs tarifas/contratos cargados después.
         ("dictamen_generado_en", "TIMESTAMP WITH TIME ZONE"),
+        # Por cuál hoja de la recepción entró la glosa (20-10-2026). Las
+        # viejas quedan en blanco, que es la verdad.
+        ("etapa_recepcion", "VARCHAR(20)"),
     ]
     for col_name, col_ddl in _HISTORIAL_MISSING_COLUMNS:
         try:
@@ -2073,6 +2076,10 @@ app.include_router(health_router)
 from app.api.routers.analizar import router as analizar_router
 
 app.include_router(analizar_router)
+# P-80 (MP-09, 19-10-2026): preguntarle a los PDF desde la caja de «Analizar glosa».
+from app.api.routers.consulta_soportes import router as consulta_soportes_router
+
+app.include_router(consulta_soportes_router)
 from app.api.routers.firma import router as firma_router
 
 app.include_router(firma_router)

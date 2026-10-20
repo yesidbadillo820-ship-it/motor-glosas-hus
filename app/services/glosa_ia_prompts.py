@@ -4733,6 +4733,120 @@ CONTRATO_SIN_FECHA = "NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)"
 TARIFA_SIN_FECHA = "NO DETERMINADA (FALTA LA FECHA DEL SERVICIO)"
 
 
+# Parte del cupo de los soportes que se guarda para los del servidor cuando
+# además hay PDF subidos (lo propuso Claude el 19-10, MP-04).
+_CUPO_DEL_SERVIDOR = 0.4
+# Lo que va antes de lo subido —el mapa del auditor forense y el inventario—
+# se conserva, pero no puede quedarse con más de esta parte del cupo: si pasa,
+# se recorta el mapa por renglones; el inventario nunca (revisión en contra de
+# MP-04, 19-10; lo propuso Claude). El mapa HTML no tiene tope propio.
+_CUPO_DE_LO_QUE_VA_ANTES = 1 / 3
+_AVISO_DE_LO_SUBIDO = (
+    "\n[… lo subido sigue; se recorta para dejar lugar a los soportes del servidor …]\n\n"
+)
+# El rótulo de un soporte del servidor que es copia de un PDF subido, como lo
+# escribe `analizar._rotulo_de_la_copia`.
+_COPIA_QUE_VA_ARRIBA = re.compile(r"\(el mismo texto de «([^»\n]+)», que va arriba\)")
+
+
+def _copias_sin_su_original(cola: str, lo_subido: str) -> str:
+    """`cola` (lo del servidor) sin decir «que va arriba» de un PDF subido que
+    el recorte dejó por fuera.
+
+    Tercera revisión en contra de MP-04 (19-10, hallazgo 20): si la copia era
+    el último PDF subido y no cupo, la IA recibía el rótulo que le decía que su
+    texto iba arriba, sin ese texto. El rótulo se queda, con su tipo: ese
+    documento sí está en el expediente."""
+
+    def _rotulo(m: re.Match) -> str:
+        if re.search(r"═══ DOCUMENTO:\s*" + re.escape(m.group(1)) + r"\s*═══", lo_subido):
+            return m.group(0)
+        return f"(el mismo texto de «{m.group(1)}», que no cupo: no lo tienes)"
+
+    return _COPIA_QUE_VA_ARRIBA.sub(_rotulo, cola)
+
+
+def _cortar_sin_partir_rotulos(texto: str, n: int) -> str:
+    """Lo que cabe de `texto` en `n` letras, cortado en un fin de renglón (en
+    una palabra si el renglón es muy largo), sin dejar al final un rótulo
+    «═══ … ═══» a medias o sin su texto."""
+    if len(texto) <= n:
+        return texto
+    corte = texto[: max(0, n)]
+    renglon = corte.rfind("\n")
+    if renglon >= 0 and n - renglon <= 400:
+        corte = corte[:renglon]
+    elif " " in corte:
+        corte = corte[: corte.rfind(" ")]
+    corte = corte.rstrip()
+    ultimo = corte.rsplit("\n", 1)[-1]
+    if "═══" in ultimo and not (ultimo.count("═══") >= 2 and " FIN " in ultimo):
+        corte = corte[: len(corte) - len(ultimo)].rstrip()
+    return corte
+
+
+def _recortar_el_mapa(prefijo: str, maximo: int) -> str:
+    """`prefijo` con el mapa forense recortado por renglones hasta caber en
+    `maximo`. Sin mapa, o si no hay cómo, se devuelve igual."""
+    inicio = prefijo.find("═══ EVIDENCIA FORENSE")
+    fin = prefijo.find("═══ FIN EVIDENCIA FORENSE ═══")
+    abre = prefijo.find("\n", inicio) if inicio >= 0 else -1
+    if abre < 0 or fin < 0 or abre >= fin:
+        return prefijo
+    from app.services.auditor_forense import _recortar_por_renglones
+
+    encabezado, cuerpo, resto = prefijo[: abre + 1], prefijo[abre + 1 : fin], prefijo[fin:]
+    # 80: la nota «(… el mapa sigue; …)» que agrega `_recortar_por_renglones`.
+    cabe = max(0, maximo - len(encabezado) - len(resto) - 1 - 80)
+    return encabezado + _recortar_por_renglones(cuerpo.rstrip("\n"), cabe) + "\n" + resto
+
+
+def recortar_soportes_con_reparto(contexto: str, tope: int) -> str:
+    """Corta el bloque de soportes dejándole cupo a los del servidor (MP-04).
+
+    Yesid, 19-10-2026: «P-75 - se suma». Lo subido va primero y los
+    `SOPORTE AUTO` del servidor después. El corte iba desde el comienzo: con
+    un PDF subido de más de 12.000 letras, lo del servidor nunca llegaba a la
+    IA aunque se «sumara». Ahora, si hay PDF subidos y no cabe todo, el
+    servidor se queda con hasta el 40 % del cupo, o con más si lo subido no lo
+    usa. Sin PDF subidos el corte es el de siempre.
+
+    Revisión en contra de MP-04 (19-10): el mapa forense y el inventario van
+    antes de lo subido y se comían su parte; con un mapa HTML largo el PDF del
+    gestor no llegaba, ni su rótulo. Ahora lo que va antes del primer
+    «═══ DOCUMENTO:» se conserva (si pasa de un tercio del cupo se recorta el
+    mapa, nunca el inventario) y el 60/40 se reparte sobre lo que queda. Los
+    cortes caen en fin de renglón, para no partir un rótulo. Y el rótulo de
+    una copia no dice «que va arriba» si su original no cupo (tercera revisión,
+    `_copias_sin_su_original`).
+    """
+    if not contexto or len(contexto) <= tope:
+        return (contexto or "").strip()
+    j = contexto.find("═══ DOCUMENTO:")
+    if j < 0:
+        return contexto[:tope].strip()
+    prefijo, documentos = contexto[:j], contexto[j:]
+    maximo_del_prefijo = int(tope * _CUPO_DE_LO_QUE_VA_ANTES)
+    if len(prefijo) > maximo_del_prefijo:
+        prefijo = _recortar_el_mapa(prefijo, maximo_del_prefijo)
+    cupo = tope - len(prefijo)
+    if cupo <= 0:
+        return _cortar_sin_partir_rotulos(prefijo, tope).strip()
+    i = documentos.find("═══ SOPORTE AUTO")
+    if i < 0:
+        return (prefijo + _cortar_sin_partir_rotulos(documentos, cupo)).strip()
+    subido, cola = documentos[:i], documentos[i:]
+    para_la_cola = min(len(cola), max(cupo - len(subido), int(cupo * _CUPO_DEL_SERVIDOR)))
+    para_lo_subido = cupo - para_la_cola
+    if len(subido) <= para_lo_subido:
+        return (prefijo + subido + _cortar_sin_partir_rotulos(cola, cupo - len(subido))).strip()
+    lo_que_cabe = _cortar_sin_partir_rotulos(subido, para_lo_subido)
+    # El aviso, solo si de verdad entró algo de lo subido.
+    aviso = _AVISO_DE_LO_SUBIDO if "═══ DOCUMENTO:" in lo_que_cabe else "\n\n"
+    servidor = _copias_sin_su_original(_cortar_sin_partir_rotulos(cola, para_la_cola), lo_que_cabe)
+    return (prefijo + lo_que_cabe + aviso + servidor).strip()
+
+
 def build_user_prompt(
     texto_glosa: str,
     contexto_pdf: str,
@@ -6020,7 +6134,7 @@ def build_user_prompt(
     else:
         _max_pdf_chars = _env_int("GLOSA_SOPORTES_MAX_CHARS_SIMPLE", 12000)
     pdf_texto = (
-        contexto_pdf[:_max_pdf_chars].strip()
+        recortar_soportes_con_reparto(contexto_pdf, _max_pdf_chars)
         if contexto_pdf
         else fallback_sin_soportes(
             regla_del_caso, documento_que_precisa, sin_el_contrato=not _la_causal_toca_el_contrato

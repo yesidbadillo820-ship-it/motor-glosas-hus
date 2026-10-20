@@ -84,6 +84,13 @@ class GlosaRecord(Base):
     observacion_tecnico = Column(Text)
     tipo_glosa_excel = Column(String(50))
     profesional_medico = Column(String(200))
+    # Por cuál hoja de la recepción entró la glosa: «INICIAL» o «RATIFICADA».
+    # Solo la escribe la importación, cuando le pone a la glosa sus campos de
+    # respuesta. Así, al volver a subir la hoja R, «es la misma etapa» se decide
+    # con esto y no con el `estado`, que el gestor y la EPS cambian después
+    # (séptima revisión en contra, 20-10-2026). Las glosas que ya estaban en la
+    # base quedan en blanco: de ellas no se anotó y no se inventa hacia atrás.
+    etapa_recepcion = Column(String(20), nullable=True)
 
     # Campos para historial detallado (vista IPS estilo Excel)
     texto_glosa_original = Column(Text)  # tabla_excel o input original del formulario

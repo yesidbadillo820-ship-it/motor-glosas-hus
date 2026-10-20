@@ -3,9 +3,10 @@
 La columna `dias_restantes` se escribía una vez, al analizar, y quedaba
 congelada. La corrección por barrido periódico se descartó por orden del
 auditor: el tiempo es continuo, no se persiste. Ahora `motor_vencimientos.
-evaluar()` calcula el plazo EN CALIENTE por glosa —radicación contra HOY,
-días hábiles descontando fines de semana y festivos colombianos— y la columna
-guardada queda solo como respaldo para glosas sin fechas.
+evaluar()` calcula el plazo EN CALIENTE por glosa —recepción de la glosa (o,
+sin ella, radicación de la factura) contra HOY, días hábiles descontando fines
+de semana y festivos colombianos— y la columna guardada queda solo como
+respaldo para glosas sin fechas.
 """
 
 from __future__ import annotations
@@ -76,17 +77,30 @@ class TestElRelojCorreSolo:
 
 
 class TestLaBaseDelCalculo:
-    def test_manda_la_radicacion_de_la_factura(self):
-        hoy = date(2026, 9, 10)
+    # 20-10-2026 (revisión en contra del arreglo de la fecha de radicación).
+    # Antes mandaba la radicación de la factura. Casi ninguna glosa la tenía
+    # guardada, así que el tablero contaba desde la recepción; cuando /analizar
+    # empezó a guardarla, una glosa recibida hace tres días hábiles salía en
+    # ALTA (y una extemporánea, VENCIDA). El plazo que corre es el del hospital
+    # para contestar, y ese cuenta desde que recibió la glosa (CO-03: «desde la
+    # fecha de cada glosa»). La radicación queda de respaldo.
+    def test_manda_la_recepcion_de_la_glosa(self):
+        hoy = date(2026, 10, 20)
         g = SimpleNamespace(
-            fecha_radicacion_factura=datetime(2026, 9, 1),
-            fecha_recepcion=datetime(2026, 6, 1),
+            fecha_radicacion_factura=datetime(2026, 9, 25),
+            fecha_recepcion=datetime(2026, 10, 15),
         )
-        assert dias_restantes_de(g, hoy=hoy) == dias_restantes_hoy(date(2026, 9, 1), hoy=hoy)
+        assert dias_restantes_de(g, hoy=hoy) == dias_restantes_hoy(date(2026, 10, 15), hoy=hoy)
+        assert dias_restantes_de(g, hoy=hoy) == 17
 
     def test_sin_radicacion_usa_la_recepcion(self):
         hoy = date(2026, 9, 10)
         g = SimpleNamespace(fecha_radicacion_factura=None, fecha_recepcion=datetime(2026, 9, 1))
+        assert dias_restantes_de(g, hoy=hoy) == dias_restantes_hoy(date(2026, 9, 1), hoy=hoy)
+
+    def test_sin_recepcion_usa_la_radicacion(self):
+        hoy = date(2026, 9, 10)
+        g = SimpleNamespace(fecha_radicacion_factura=datetime(2026, 9, 1), fecha_recepcion=None)
         assert dias_restantes_de(g, hoy=hoy) == dias_restantes_hoy(date(2026, 9, 1), hoy=hoy)
 
     def test_sin_ninguna_fecha_devuelve_none(self):
@@ -136,6 +150,17 @@ class TestEvaluarCalculaEnCaliente:
         assert r.en_riesgo[0].dias_restantes == 0, "el plazo real ya se venció"
         assert r.en_riesgo[0].urgencia is Urgencia.CRITICA
         assert r.en_riesgo[0].como_dict()["dias_restantes"] == 0
+
+    def test_una_glosa_recien_recibida_no_sale_en_alerta(self):
+        """La factura se radicó hace dos meses y la glosa llegó hoy: el hospital
+        tiene su plazo entero. Contando desde la radicación salía vencida."""
+        from app.services.motor_vencimientos import evaluar
+
+        g = self._glosa(
+            fecha_radicacion_factura=datetime.now() - timedelta(days=60),
+            fecha_recepcion=datetime.now(),
+        )
+        assert evaluar([g]).en_riesgo == []
 
     def test_sin_fechas_manda_el_respaldo_guardado(self):
         from app.services.motor_vencimientos import evaluar

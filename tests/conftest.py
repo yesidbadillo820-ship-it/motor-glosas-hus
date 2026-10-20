@@ -131,3 +131,18 @@ def _anthropic_sin_marca_de_caido():
     if m is not None and hasattr(m, "_olvidar_anthropic_sin_red"):
         m._olvidar_anthropic_sin_red()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _limite_de_analisis_en_cero():
+    """20-10-2026: el tope de 60 análisis por minuto (`app.core.rate_limit`)
+    cuenta en memoria y no se borra entre pruebas. Con las pruebas que corren
+    el motor de verdad, un mismo proceso pasaba de 60 en un minuto y las que
+    caían de últimas salían 429, según el orden. Cada prueba empieza en cero."""
+    m = sys.modules.get("app.core.rate_limit")
+    if m is not None and hasattr(m, "limiter"):
+        try:
+            m.limiter.reset()
+        except Exception:  # pragma: no cover - según la versión de slowapi
+            pass
+    yield

@@ -27,11 +27,28 @@ misma lista que el freno, sin cargar el motor entero.
 
 from __future__ import annotations
 
+# 20-10-2026 (novena revisión en contra). La partición por dosis
+# (`glosa_service._particion_por_dosis`) acepta una parte con RE9801 y la base
+# quedaba con $0 aceptados. Si la partición guarda sola esa plata no lo ha
+# decidido Yesid: mientras tanto, NO LISTO hasta que el gestor la confirme en
+# «Valor aceptado» y vuelva a analizar. En la respuesta, el motor cambia este
+# motivo por el que trae la cifra (`glosa_service.motivo_dosis_sin_confirmar`).
+MARCA_DOSIS_SIN_CONFIRMAR = "LA PARTICIÓN POR DOSIS ACEPTA UNA PARTE QUE EL GESTOR NO HA CONFIRMADO"
+MOTIVO_DOSIS_SIN_CONFIRMAR = (
+    "La partición por dosis acepta una parte que el gestor no ha confirmado"
+)
+
 MARCAS_DE_BLOQUEO = (
     ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
     ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
     # 06-10-2026 (GL-4964). Ver `factura_de_otra_fila`.
     ("LA FILA PEGADA ES DE OTRA FACTURA", "La glosa pegada es de otra factura"),
+    # 20-10-2026 (cuarta revisión en contra, p75). El campo venía vacío y la
+    # factura salió de un rótulo del texto, no de la fila (`factura_por_confirmar`).
+    (
+        "LA FACTURA DEL ESCRITO SALIÓ DEL TEXTO DE LA GLOSA",
+        "La factura salió del texto de la glosa: confírmela en el campo «N° Factura»",
+    ),
     (
         "AFIRMA CONTENIDO DE DOCUMENTOS QUE NO SE ADJUNTARON",
         "Afirma lo que dice un documento que no se adjuntó",
@@ -137,6 +154,8 @@ MARCAS_DE_BLOQUEO = (
         "EL VALOR DE LA GLOSA NO SE PUEDE LEER SIN ADIVINAR",
         "El valor de la glosa no se puede leer sin adivinar",
     ),
+    # 20-10-2026 (novena revisión en contra). Ver `MARCA_DOSIS_SIN_CONFIRMAR`.
+    (MARCA_DOSIS_SIN_CONFIRMAR, MOTIVO_DOSIS_SIN_CONFIRMAR),
     # 09-09-2026 (caso 4). El texto de ratificación dice «se mantiene la
     # respuesta dada en trámite de la glosa inicial» sobre una factura que
     # no tiene ninguna respuesta previa registrada. Es lo primero que la
@@ -211,7 +230,9 @@ MARCAS_DE_BLOQUEO = (
 # Se quedan como defecto, a propósito:
 # - «La glosa pegada es de otra factura» y «No se sabe a qué entidad se le
 #   responde»: el escrito se armó con el expediente, el contrato o las normas
-#   de otro; hay que volver a analizar, no completar.
+#   de otro; hay que volver a analizar, no completar. Lo mismo «La factura
+#   salió del texto de la glosa» (p75, 20-10): si no es la de la glosa, el
+#   escrito se armó con el expediente de otro paciente.
 # - «El valor de la glosa no se puede leer sin adivinar»: decisión de Yesid del
 #   06-10 (N17), el escrito queda NO LISTO y el auditor pone la cifra.
 # - «Dice que mantiene una respuesta anterior que no aparece»: si nunca se

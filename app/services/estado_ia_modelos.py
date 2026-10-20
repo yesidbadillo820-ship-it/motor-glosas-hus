@@ -116,13 +116,16 @@ def _de_pago(cfg: Any) -> list[ProveedorDePago]:
     elif primario == "anthropic":
         claude = "Encendido: tiene clave y es el que escribe primero. Cada análisis cuesta."
     else:
-        # Revisión del 19-10: también escribe PRIMERO los casos complejos
-        # (R-CEREBRO #5: $10 millones o más, varios códigos, tutela…), no solo
-        # de respaldo. Es el gasto que deja abierto P-76.
+        # También escribe PRIMERO los casos complejos (R-CEREBRO #5: $10
+        # millones o más, varios códigos, tutela…), no solo de respaldo. Lo
+        # decidió Yesid el 19-10: «P-76 - se van pero si no pasan a grok» (MP-05).
+        # Y sigue entrando de respaldo en cualquier caso si Groq no responde
+        # (`_agregar_fallbacks`): el texto no puede esconder ese gasto.
         claude = (
             "Con clave: escribe primero los casos complejos ($10 millones o más, varios "
-            "códigos, tutela…) y entra de respaldo si Groq no responde; eso cuesta. "
-            "El 30-09 se decidió no gastar más en IA de pago (P-76 pendiente)."
+            "códigos, tutela…); si no contesta, pasan a Groq. Además entra de respaldo si "
+            "Groq no responde, en cualquier caso. Eso cuesta: es la excepción al «no se "
+            "paga IA» del 30-09 que dejó Yesid el 19-10."
         )
     if not getattr(cfg, "gemini_api_key", ""):
         gemini = "Apagado: sin clave."
