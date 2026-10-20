@@ -157,8 +157,9 @@ class TestLaRuta:
         from pathlib import Path
 
         fuente = Path("app/services/glosa_service.py").read_text(encoding="utf-8")
-        trozo = fuente.split("clave_cache = hashlib.sha256(", 1)[1][:400]
-        assert "_sufijo_pref" in trozo
+        trozo = fuente.split("def _clave_de(sufijo: str) -> str:", 1)[1][:400]
+        assert "{sufijo}|" in trozo
+        assert "clave_cache = _clave_de(_sufijo_pref)" in fuente
         assert "_pref_clave.para_la_clave() if _primero_es_groq" in fuente
 
 
@@ -209,3 +210,106 @@ class TestLoQueEncontroLaRevision:
         claude = _de_pago(cfg)[0].estado
         assert "entra de respaldo si Groq no responde" in claude
         assert "cuesta" in claude
+
+
+class TestCasoComplejoConClaudeSinRed:
+    """Segunda revisión en contra (19-10-2026). En un caso complejo la clave de
+    la caché suponía que escribe Claude; con la red cortada (MP-05) escribía
+    Groq, la respuesta «[degradado]» quedaba con la clave sin la preferencia y
+    la segunda petición, con «Pensar a fondo», salía de la caché: Groq nunca
+    recibía `reasoning_effort: high` (MP-06)."""
+
+    @staticmethod
+    def _claude_caido(svc, llamadas=None):
+        async def _claude(system, user, modelo_override=None, temperature_override=None):
+            if llamadas is not None:
+                llamadas.append(modelo_override)
+            raise RuntimeError("Anthropic sin conexión (prueba)")
+
+        svc.anthropic_key = "sk-prueba"
+        svc._llamar_anthropic = _claude
+
+    @staticmethod
+    def _esfuerzos(svc):
+        return [
+            (k.get("extra_body") or {}).get("reasoning_effort") for k in svc.groq.kwargs_llamadas
+        ]
+
+    @pytest.mark.asyncio
+    async def test_a_fondo_tras_automatico_vuelve_a_llamar_a_groq(self, svc_groq_f9):  # noqa: F811
+        svc = svc_groq_f9({GPT_OSS: DICTAMEN_OK}, groq_model=GPT_OSS)
+        self._claude_caido(svc)
+        system = "sys caso complejo, Claude caído, revisión b"
+        try:
+            _, m1 = await svc._llamar_ia(system, "user", modelo_override="claude-x")
+            pref.fijar("profundo", None, es_admin=False, cadena=CADENA)
+            await svc._llamar_ia(system, "user", modelo_override="claude-x")
+        finally:
+            pref.fijar(None, None, es_admin=False, cadena=CADENA)
+        assert "[degradado]" in m1
+        assert self._esfuerzos(svc) == [None, "high"]
+
+    @pytest.mark.asyncio
+    async def test_con_la_red_anotada_la_clave_es_la_de_groq(self, svc_groq_f9):  # noqa: F811
+        """Con `_anthropic_sigue_sin_red()` anotado, el primero que escribe es
+        Groq: la clave lleva la preferencia, y lo automático sigue sirviendo."""
+        from app.services import glosa_service as gs
+
+        svc = svc_groq_f9({GPT_OSS: DICTAMEN_OK}, groq_model=GPT_OSS)
+        svc.anthropic_key = "sk-prueba"
+        gs._anotar_anthropic_sin_red("ConnectError")
+        system = "sys caso complejo, red anotada, revisión b"
+        try:
+            await svc._llamar_ia(system, "user", modelo_override="claude-x")
+            await svc._llamar_ia(system, "user", modelo_override="claude-x")
+            pref.fijar("profundo", None, es_admin=False, cadena=CADENA)
+            await svc._llamar_ia(system, "user", modelo_override="claude-x")
+        finally:
+            pref.fijar(None, None, es_admin=False, cadena=CADENA)
+            gs._olvidar_anthropic_sin_red()
+        assert self._esfuerzos(svc) == [None, "high"], "la segunda automática sale de la caché"
+
+    @pytest.mark.asyncio
+    async def test_cuando_claude_vuelve_no_le_sirve_lo_degradado(self, svc_groq_f9):  # noqa: F811
+        """La respuesta de Groq no queda con la clave de Claude: cuando Claude
+        vuelve a contestar, el caso complejo lo escribe Claude."""
+        svc = svc_groq_f9({GPT_OSS: DICTAMEN_OK}, groq_model=GPT_OSS)
+        llamadas = []
+        self._claude_caido(svc, llamadas)
+        system = "sys caso complejo, Claude vuelve, revisión b"
+        await svc._llamar_ia(system, "user", modelo_override="claude-x")
+
+        async def _claude_ok(system, user, modelo_override=None, temperature_override=None):
+            llamadas.append(modelo_override)
+            return DICTAMEN_OK, "anthropic/claude-x"
+
+        svc._llamar_anthropic = _claude_ok
+        _, modelo = await svc._llamar_ia(system, "user", modelo_override="claude-x")
+        assert modelo == "anthropic/claude-x"
+        assert llamadas == ["claude-x", "claude-x"]
+
+    @pytest.mark.asyncio
+    async def test_lo_degradado_de_antes_no_le_sirve_a_fondo(
+        self,
+        svc_groq_f9,  # noqa: F811
+        monkeypatch,
+    ):
+        """Lo que se guardó antes del arreglo con la clave de Claude (Groq en
+        «Automático», «[degradado]») sigue sirviendo en «Automático», pero no
+        a «Pensar a fondo»: si no, el arreglo tardaba 30 días en notarse."""
+        svc = svc_groq_f9({GPT_OSS: DICTAMEN_OK}, groq_model=GPT_OSS)
+        self._claude_caido(svc)
+        monkeypatch.setattr(
+            "app.services.glosa_service._buscar_cache_ia_db",
+            lambda clave: ("TEXTO GUARDADO ANTES", "groq/openai/gpt-oss-120b [degradado]"),
+        )
+        system = "sys caso complejo, caché de antes, revisión b"
+        try:
+            r1, _ = await svc._llamar_ia(system, "user", modelo_override="claude-x")
+            pref.fijar("profundo", None, es_admin=False, cadena=CADENA)
+            r2, _ = await svc._llamar_ia(system, "user", modelo_override="claude-x")
+        finally:
+            pref.fijar(None, None, es_admin=False, cadena=CADENA)
+        assert r1 == "TEXTO GUARDADO ANTES"
+        assert r2 == DICTAMEN_OK
+        assert self._esfuerzos(svc) == ["high"]

@@ -14025,6 +14025,11 @@ ESPERA_ANTHROPIC_SIN_RED_S = 600.0
 _anthropic_sin_red: dict = {"hasta": 0.0, "motivo": ""}
 
 
+# Marca de la clave de la caché para lo que se escribe mientras Claude no
+# contesta (ver `_llamar_ia`).
+_SIN_CLAUDE = "|sin-claude"
+
+
 def _anthropic_sigue_sin_red() -> str:
     """El motivo, si Anthropic falló por la red hace menos de 10 minutos; "" si no."""
     if time.time() < _anthropic_sin_red["hasta"]:
@@ -24295,21 +24300,51 @@ class GlosaService:
         # cuentan si el primer intento es Groq (el mismo orden de `intentos`,
         # más abajo): en un caso complejo escribe Claude y no le cambian nada,
         # y la clave distinta obligaba a pagar otra llamada idéntica.
+        #
+        # 19-10-2026 (segunda revisión en contra) — «el primero» es el que de
+        # verdad escribe. Con la red de Anthropic cortada (MP-05) escribe Groq,
+        # y la clave lleva la preferencia y la marca `_SIN_CLAUDE`: así una
+        # respuesta de Groq nunca queda con la clave de lo que escribe Claude
+        # (la que no lleva la preferencia). Antes «Pensar a fondo» en un caso
+        # complejo salía de la caché de «Automático», y cuando Claude volvía,
+        # el caso se quedaba 30 días con el texto «[degradado]».
         from app.services import preferencia_ia as _pref_clave
 
-        _primero_es_groq = bool(self.groq) and not (
-            (modelo_override and self.anthropic_key)
-            or (self.primary_ai == "anthropic" and self.anthropic_key)
-            or (self.primary_ai == "gemini" and getattr(self, "gemini", None))
+        _claude_va_primero = bool(self.anthropic_key) and (
+            bool(modelo_override) or self.primary_ai == "anthropic"
         )
+        _sin_claude = _claude_va_primero and bool(_anthropic_sigue_sin_red())
+        _primero_es_groq = bool(self.groq) and (
+            _sin_claude
+            or not (
+                _claude_va_primero
+                or (self.primary_ai == "gemini" and getattr(self, "gemini", None))
+            )
+        )
+
+        def _clave_de(sufijo: str) -> str:
+            return hashlib.sha256(
+                (
+                    f"{_PROMPT_CACHE_VERSION}|{self.primary_ai}|{modelo_para_clave}"
+                    f"{sufijo}|"
+                    f"{eps}|{codigo}|len={len(system)}+{len(user)}|{system}|{user}"
+                ).encode()
+            ).hexdigest()
+
         _sufijo_pref = _pref_clave.para_la_clave() if _primero_es_groq else ""
-        clave_cache = hashlib.sha256(
-            (
-                f"{_PROMPT_CACHE_VERSION}|{self.primary_ai}|{modelo_para_clave}"
-                f"{_sufijo_pref}|"
-                f"{eps}|{codigo}|len={len(system)}+{len(user)}|{system}|{user}"
-            ).encode()
-        ).hexdigest()
+        if _sin_claude and _primero_es_groq:
+            _sufijo_pref = _SIN_CLAUDE + _sufijo_pref
+        clave_cache = _clave_de(_sufijo_pref)
+
+        # Lo «[degradado]» que quedó con la clave de Claude antes del arreglo
+        # del 19-10 lo escribió Groq en «Automático»: no le sirve a «Pensar a
+        # fondo» ni al modelo escogido. Desde el arreglo ya no se guarda ahí.
+        def _sirve(modelo) -> bool:
+            return (
+                _primero_es_groq
+                or not _pref_clave.para_la_clave()
+                or "[degradado]" not in str(modelo or "")
+            )
 
         # 1) Caché en memoria (lock asyncio para evitar race condition con
         #    múltiples requests concurrentes escribiendo la misma clave)
@@ -24324,13 +24359,14 @@ class GlosaService:
                     respuesta, modelo = cached[0], cached[1]
                 else:
                     respuesta, modelo = cached, "cache"
-                logger.info(f"Cache MEM: {len(respuesta)} chars [{modelo}]")
-                return respuesta, modelo
+                if _sirve(modelo):
+                    logger.info(f"Cache MEM: {len(respuesta)} chars [{modelo}]")
+                    return respuesta, modelo
 
             # 2) Caché persistente en BD (si hay sesión global disponible)
             # Ronda 30: query SQLAlchemy sync fuera del event loop.
             cached_db = await asyncio.to_thread(_buscar_cache_ia_db, clave_cache)
-            if cached_db is not None:
+            if cached_db is not None and _sirve(cached_db[1]):
                 respuesta, modelo = cached_db
                 async with _CACHE_IA_LOCK:
                     _CACHE_IA[clave_cache] = (respuesta, modelo)  # rellenar caché memoria
@@ -24437,9 +24473,15 @@ class GlosaService:
                         f"| causa: {_causa_anthropic}"
                     )
                     modelo = f"{modelo} [degradado]"[:80]
+                # La clave suponía que escribe Claude y escribió otro (el caso
+                # «[degradado]»): se guarda con la clave de cuando Claude no
+                # contesta, que lleva la preferencia (MP-06).
+                _clave_guardar = clave_cache
+                if nombre != "anthropic" and modelo_override and _claude_va_primero:
+                    _clave_guardar = _clave_de(_SIN_CLAUDE + _pref_clave.para_la_clave())
                 async with _CACHE_IA_LOCK:
-                    _CACHE_IA[clave_cache] = (content, modelo)
-                await asyncio.to_thread(_guardar_cache_ia_db, clave_cache, content, modelo)
+                    _CACHE_IA[_clave_guardar] = (content, modelo)
+                await asyncio.to_thread(_guardar_cache_ia_db, _clave_guardar, content, modelo)
                 return content, modelo
             except Exception as e:
                 ultimo_error = e
