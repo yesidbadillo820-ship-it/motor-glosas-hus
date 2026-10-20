@@ -3618,12 +3618,19 @@ CALCULADORA TARIFARIA OBLIGATORIA:
             # la IA mostrar la «Fórmula SOAT pleno» en el argumento. Es la misma
             # cuenta, dicha como en el CÁLCULO TARIFARIO OPCIONAL del user prompt.
             # Sigue siendo texto estático: no rompe la caché.
+            #
+            # 20-10-2026 (décima revisión, frente «soat-pct», revisión del arreglo):
+            # el pactado, también a la centena. Es la regla de Yesid del 05-10
+            # (`uvb.aplicar_porcentaje`: centena, porcentaje y otra centena), la que
+            # usa el motor para saber si la cifra de la IA sale de la cuenta. Sin
+            # esto la IA escribía el producto al peso (2.181.300 × 0,95 = $2.072.235)
+            # y el escrito quedaba NO LISTO.
             bloque_calculo = """
 CALCULADORA TARIFARIA OBLIGATORIA (USA EN EL ARGUMENTO):
 - Marco normativo       : Manual SOAT 2026 — Circular 047/2025 MinSalud (tarifas en UVB)
 - UVB 2026              : $12.110 (Res. MinHacienda 31/12/2025)
 - Valor SOAT del servicio (sin el descuento): Tarifa_UVB_del_CUPS × $12.110 → centena más próxima
-- Valor pactado         = valor SOAT del servicio × factor_contractual (usa el factor indicado en DATOS DEL CASO)
+- Valor pactado         = valor SOAT del servicio × factor_contractual → centena más próxima (usa el factor indicado en DATOS DEL CASO)
 - Diferencia adeudada   = Valor pactado - Valor reconocido por la EPS
 - DEBES mostrar este cálculo en el argumento si la EPS aplicó otro descuento.
 """
@@ -6029,6 +6036,8 @@ def build_user_prompt(
         bloque_calculo_str = (
             f"\n[CÁLCULO TARIFARIO OPCIONAL — usa SOLO si el texto de la glosa trae cifras exactas]\n"
             f"  El contrato pactó factor {factor} (descuento -{descuento_pct}%).\n"
+            # 20-10-2026 (frente «soat-pct»): a la centena, la regla de Yesid del 05-10.
+            "  El VALOR PACTADO se lleva a la centena más próxima.\n"
             f"  Si conoces el VALOR SOAT DEL SERVICIO (sin el descuento) y el VALOR RECONOCIDO POR LA\n"
             f"  EPS, puedes incluir en P3 una frase tipo: «LA LIQUIDACIÓN CORRECTA CORRESPONDE AL\n"
             f"  VALOR SOAT DEL SERVICIO × {factor} = VALOR PACTADO. LA\n"

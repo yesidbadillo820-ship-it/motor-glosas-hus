@@ -38,6 +38,7 @@ el mismo número que la fila, y que la fecha caiga en la vigencia de la fila.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -291,6 +292,84 @@ def revision_del_contrato_soat(info_tarifa: dict, *, eps: str = "", fecha_servic
             f"{_porcentaje(abs(de_la_malla))} %: no se sabe cuál rige"
         )
     return ""
+
+
+def porcentaje_soat_claro(eps: str, fecha_servicio, ficha: dict | None) -> int | None:
+    """El «SOAT −X %» del contrato que regía ese día, con signo (−5), o None.
+
+    20-10-2026 (décima revisión, frente «soat-pct»). El bloque «LA CUENTA YA ESTÁ
+    HECHA» le pide a la IA aplicar el −X % del contrato sobre el total SOAT, y el
+    motor no le daba esa cifra. Con este porcentaje el motor hace la misma cuenta
+    (`uvb.aplicar_porcentaje`, la regla de Yesid del 05-10) para saber que la
+    cifra de la IA no es inventada. Solo cuando el porcentaje es claro y único:
+
+    - hay fecha del servicio y la ficha (`glosa_ia_prompts.get_contrato`) no es
+      la de «vigencia terminada» ni la de «tarifa no determinada»;
+    - la malla tiene un contrato que regía ese día, y ningún otro del mismo
+      pagador al mismo tiempo (COOSALUD tiene el subsidiado y el contributivo, y
+      sin el régimen del paciente no se sabe cuál rige: P-06 y P-44);
+    - el contrato pacta el SOAT en UVB, que es la tabla del bloque; no en
+      salarios mínimos (Dispensario 440, Positiva 525);
+    - el porcentaje es el mismo en la malla, en la ficha y en el catálogo
+      interno. En FOMAG la malla dice −15 % y el catálogo −20 % (P-44, lo
+      confirma Contratación): no se escoge.
+
+    None en cualquier otro caso: el motor no agrega ninguna cifra.
+    """
+    dia = _una_fecha(fecha_servicio)
+    if dia is None or not eps or not isinstance(ficha, dict):
+        return None
+    if ficha.get("_vigencia_vencida") or ficha.get("_tarifa_indeterminada"):
+        return None
+    try:
+        from app.services.glosa_ia_prompts import CONTRATOS_HUS, _clave_curada
+        from app.services.malla_contractual import contratos_de, vigente
+
+        contrato = vigente(eps, dia)
+        if contrato is None:
+            return None
+        lejos = date.max
+
+        def _se_cruzan(otro) -> bool:
+            return otro.desde <= (contrato.hasta or lejos) and contrato.desde <= (
+                otro.hasta or lejos
+            )
+
+        if any(
+            c is not contrato and c.pagador == contrato.pagador and _se_cruzan(c)
+            for c in contratos_de(eps)
+        ):
+            return None
+        curado = CONTRATOS_HUS.get(_clave_curada(eps) or "") or {}
+    except Exception:  # noqa: BLE001 — sin la malla no se afirma nada
+        return None
+    texto = f"{contrato.base} {contrato.tarifa_texto}".upper()
+    if "SOAT" not in texto or "SMLV" in texto or "SMDLV" in texto or "SALARIO" in texto:
+        return None
+    try:
+        factor = float(contrato.factor or 0)
+    except (TypeError, ValueError):
+        return None
+    if not 0 < factor < 1:
+        return None
+    puntos = (1 - factor) * 100
+    if abs(puntos - round(puntos)) > 0.001:
+        return None
+    puntos = int(round(puntos))
+
+    def _mismo_factor(otro) -> bool:
+        try:
+            return otro is None or abs(float(otro) - factor) < 0.0005
+        except (TypeError, ValueError):
+            return False
+
+    if not _mismo_factor(ficha.get("factor")) or not _mismo_factor(curado.get("factor")):
+        return None
+    for escrito in (contrato.tarifa_texto, ficha.get("tarifa"), curado.get("tarifa")):
+        for leido in re.findall(r"-\s*(\d{1,2}(?:[.,]\d+)?)\s*%", str(escrito or "")):
+            if float(leido.replace(",", ".")) != puntos:
+                return None
+    return -puntos
 
 
 def base_soat_comprobada(

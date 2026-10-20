@@ -412,6 +412,70 @@ alta en lo que cambió en la séptima. Confirmó 2:
 
 Control completo VERDE con 21.748 pruebas.
 
+**16. La novena revisión en contra (20-10).** Hizo un barrido de las cifras
+que el motor pone en el escrito. Confirmó 3 defectos altos y uno medio, que
+venían de antes de este frente, y todos tenían la misma causa: las dos
+limpiezas de cifras solo conocían la cuenta de tarifa del motor, no los demás
+textos que el motor arma. Las cifras de esos textos se cambiaban por «EL VALOR
+OBJETADO CONSIGNADO EN EL EXPEDIENTE»:
+
+- **la liquidación SOAT de una cirugía** que el motor le da a la IA con la
+  orden de escribirla: el papel decía «180,12 UVB × $12.110 = EL VALOR
+  OBJETADO…», es decir, que el total SOAT ($2.181.300) era lo objetado
+  ($300.000);
+- **el precio del Anexo No. 9** del material de osteosíntesis: «CUYO PRECIO
+  DE VENTA UNITARIO ES DEL VALOR OBJETADO…»;
+- **el párrafo de la partición por dosis**: no decía cuánto se acepta;
+- (medio) con la plata escrita con centavos («2.800,00»), las cuentas se
+  armaban con los centavos pegados.
+
+Ahora las dos limpiezas reciben esos textos del motor y arman las cuentas sin
+los centavos. Una cifra inventada por la IA se sigue cambiando.
+
+**La plata de la partición por dosis (P-97).** El papel aceptaba una parte
+(por ejemplo 3 de 18 dosis, $330.000) con RE9801, pero la base guardaba $0
+aceptados. No hay decisión de Yesid sobre guardar esa plata. Mientras decide,
+el escrito queda NO LISTO con la cifra, y «Aplicar recomendación» la escribe
+en «Valor aceptado».
+
+Quedan como preguntas: P-97 (la partición por dosis), P-98 (si el Excel del DGH
+deja por fuera las glosas NO LISTO) y P-99 (el párrafo del Anexo No. 9 cuando
+hay un contrato SOAT −X %). Control completo VERDE con 21.803 pruebas.
+
+**El PR #986 se fusionó el 20-10 con todo lo anterior** (hasta la novena
+revisión, `045ca52f`). Lo que sigue va en un PR nuevo.
+
+**17. La décima revisión en contra (20-10), después de la fusión.** Confirmó 2
+defectos altos. Además se arregló lo que había quedado abierto del −X % de las
+cirugías:
+
+- **Partición por dosis falsa.** Cuando la IA defendía el 100 % y contaba el
+  kardex por partes («3 DOSIS ADMINISTRADAS POR DÍA DURANTE 6 DÍAS, PARA UN
+  TOTAL DE 18»), el motor tomaba el 3 como el total probado. El escrito decía
+  «ACEPTA PARCIALMENTE… $1.650.000», y el freno de la novena revisión
+  recomendaba aceptar esa plata con un botón. Ese freno lo había empeorado.
+  Ahora el motor lee todas las cifras de dosis del escrito (módulo nuevo
+  `dosis_del_escrito.py`). Si las cifras dan el total (una suma, un producto
+  o un total escrito), no parte. Si hay una sola cifra que es el total
+  probado, parte como antes (15 de 18 sigue aceptando $330.000). Si no se
+  puede saber sin adivinar, queda NO LISTO, sin plata y sin RE9801 (P-102).
+- **El SMDLV 2026 ($58.375).** El motor se lo enseña a la IA, pero la lista
+  de cifras que nunca se cambian no lo tenía. El escrito y el Excel del DGH
+  decían «8,56 SMDLV × EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE». Ahora
+  la lista toma la UVB y el SMDLV de `uvb.py`. Las etiquetas «2026» que no
+  cuadran ($47.450 y $1.423.500) no se tocaron (P-100).
+- **El −X % de una cirugía.** Si el contrato que regía ese día trae un
+  porcentaje claro y único, el motor da por buena la cuenta a la centena (su
+  regla del 05-10). Ahora también le pide a la IA que la lleve a la centena.
+  Si, aun así, una cifra de la cuenta SOAT se cambió o no tiene de dónde
+  salir, el escrito queda NO LISTO con un aviso. Esto vale solo en las glosas
+  con la liquidación SOAT (P-103).
+
+Control completo VERDE en `b7902d05`: 22.133 pruebas pasan y 80 se saltan. El
+20-10 se entregó además a Yesid el informe en Word del trabajo de estos dos días
+(`docs/INFORME_TRABAJO_19_20_OCT_2026.docx`). Recomienda no lanzar más revisiones
+amplias y pasar a casos reales en el PC.
+
 **Comprobado en el navegador** (Chromium) con el motor de prueba. Después de
 la revisión, los agentes repitieron en Chromium cada escenario: el 422 y el
 reintento con la misma plata, «Aceptar 100 %» en la glosa abierta (sale
@@ -493,6 +557,15 @@ revisión:
     valor que cambia la entidad al volver a subir la recepción (¿manda el
     guardado o el del archivo?) y la inicial contestada que llega en la hoja
     R con el mismo consecutivo (¿es la ratificación o la misma glosa?);
+  - **P-100 a P-104** (décima revisión): el salario mínimo 2026, la partición
+    por dosis solo en SO, las dosis en duda, el −X % de la cirugía y la cuenta
+    del SMDLV en el escrito;
+  - **P-97 a P-99** (novena revisión): la partición por dosis, el Excel del
+    DGH con las glosas NO LISTO y el Anexo No. 9 con un contrato SOAT −X %;
+  - de la novena revisión, de redacción: cuando la limpieza cambia un
+    $100.000,00 inventado deja «,00» pegado a la frase neutra; la de la Ronda
+    13 se lleva el punto que cierra la oración; «DE EL VALOR» no siempre se
+    contrae;
   - **P-94 a P-96** (séptima revisión): cuál fecha de radicación manda
     cuando choca la del formulario con la guardada (y si se buscan las glosas
     analizadas a mano antes del 20-10, que no la tienen), el plazo del
@@ -537,6 +610,10 @@ revisión:
   - «Aceptar parcial» de $100.000: el escrito debe decir «$100.000»;
   - una TA con unidades cuyo total sea redondo (por ejemplo 2 × $500.000): el
     escrito debe decir «TOTALIZANDO $ 1.000.000»;
+  - una glosa de dosis donde la IA defienda el total contando por día: no debe
+    salir «ACEPTA PARCIALMENTE»;
+  - una cirugía de FAMISANAR con contrato −5 %: el escrito debe traer la
+    cuenta del −5 % a la centena;
   - subir un PDF con una factura que tenga soportes en el servidor;
   - subir una historia clínica real y preguntarle dónde dice que se hizo el
     procedimiento, la fecha y el médico.
@@ -667,6 +744,19 @@ revisión:
     pactado, lo aceptado, la diferencia y el texto fijo del motor);
   - `plata_de_la_version.py`: sin código guardado se compara con el del papel
     vigente; la informativa RE9701 se lee como $0.
+- Décima revisión en contra: `app/services/dosis_del_escrito.py` (nuevo,
+  `leer_dosis`); `glosa_service.py`, la partición usa `leer_dosis`, los frenos
+  `motivo_dosis_en_duda` / `recuadro_dosis_en_duda` y
+  `recuadro_cifra_soat_cambiada`, `_DIGITOS_CONSTANTES_LEGITIMOS` toma la UVB y
+  el SMDLV de `uvb.py`, el −X % a la centena con `porcentaje_soat_claro`;
+  `marcas_de_bloqueo.py`, dos marcas nuevas; el prompt pide el pactado a la
+  centena.
+- Novena revisión en contra: `glosa_service.py`, `_textos_del_motor`
+  (`ctx_oficial`, `_parr_maos`, `_parr_dosis`) en las dos listas de cifras
+  legítimas, `_montos_sin_centavos` para las cuentas, la Ronda 13 compara
+  también sin centavos; `motivo_dosis_sin_confirmar` y
+  `recuadro_dosis_sin_confirmar`; `marcas_de_bloqueo.py`, la marca de la
+  partición sin confirmar.
 - Octava revisión en contra: `glosa_service.py`, la llamada a
   `_neutralizar_alucinaciones_prompt` recibe además las cifras de
   `_cifras_de_las_cuentas`.
@@ -685,6 +775,11 @@ revisión:
   - P-80: `tests/test_services/test_consulta_soportes.py`,
     `tests/test_api/test_consulta_soportes_ruta.py` y
     `tests/test_frontend/test_preguntas_a_los_pdf.py`;
+  - décima revisión: `tests/test_api/test_revision_j_dosis.py`,
+    `tests/test_api/test_revision_j_smdlv.py` y las del −X % (nuevas), y más
+    casos en `tests/test_services/test_particion_por_dosis.py`;
+  - novena revisión: `tests/test_api/test_revision_i_listas.py` y
+    `tests/test_api/test_revision_i_dosis.py` (nuevas);
   - octava revisión: `tests/test_api/test_revision_h_cifra.py` (nueva);
   - séptima revisión: `tests/test_api/test_revision_g_fecha.py` y
     `tests/test_api/test_revision_g_cifra.py` (nuevas), y más casos en

@@ -21,6 +21,7 @@ from app.services.analizador_motivo_eps import porcentaje_pactado as _porcentaje
 from app.services.auditor_forense import sin_mapa_con_texto
 from app.services.citation_verifier import CITA_DE_CLAUSULA
 from app.services import grabadora_glosas as _grab
+from app.services import uvb as _uvb
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_forma_de_cups
@@ -2296,6 +2297,15 @@ _RE_PARENTESIS_NEUTRALIZADO = re.compile(
 # neutra porque la cifra no estaba en el input del usuario. Solución:
 # whitelisteamos las constantes monetarias que el prompt enseña a la IA — son
 # valores objetivos del marco normativo, NO estimaciones.
+#
+# 20-10-2026 (décima revisión en contra): la UVB y el SMDLV que el motor le
+# enseña a la IA salen de `app/services/uvb.py` (SYSTEM_BASE, el agente
+# tarifario de multi_agente.py y los párrafos de tarifa), y esta lista los
+# escribía a mano: el SMDLV 2026 de uvb.py ($58.375) no estaba. En el Holter
+# 895001 de COOSALUD el papel y la OBSERVACION del DGH decían «8,56 SMDLV × EL
+# VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE = $500.000». Ahora la lista toma
+# de uvb.py cada UVB y cada SMDLV por vigencia (uvb.py no define el salario
+# mensual, así que ese no se deriva), sin quitar ninguno de los de abajo.
 _DIGITOS_CONSTANTES_LEGITIMOS: frozenset[str] = frozenset(
     {
         # UVB (Unidad de Valor Básico SOAT) Manual Tarifario SOAT
@@ -2304,15 +2314,25 @@ _DIGITOS_CONSTANTES_LEGITIMOS: frozenset[str] = frozenset(
         "11078",  # UVB 2024
         "10500",  # UVB 2023
         # Salario mínimo mensual legal vigente (referencia tarifaria SMLV)
-        "1423500",  # SMLV 2026
+        # OJO (20-10-2026): las etiquetas «2026» de este SMLV y del SMDLV 47.450
+        # no cuadran con uvb.py, que da el SMDLV 2026 en $58.375 (sacado de los
+        # ejemplos de la Res. 124/2026 de la ESE HUS). 1.423.500 / 30 = 47.450,
+        # mientras que 58.375 × 30 da otra cifra (1.751.250). No se cambian:
+        # cuál es el SMLMV 2026 lo confirma Yesid con el área, no se inventa.
+        # Esta lista no pone cifras en el papel: solo hace que la red no cambie
+        # una de estas si la IA la escribe. Ningún prompt del motor enseña el
+        # 47.450 ni el 1.423.500 (solo están aquí).
+        "1423500",  # SMLV 2026 (etiqueta sin confirmar, ver la nota de arriba)
         "1300000",  # SMLV 2025
         "1160000",  # SMLV 2024
         # SMDLV (salario mínimo diario)
-        "47450",  # 2026
+        "47450",  # 2026 (etiqueta sin confirmar: uvb.py dice 58.375, ver arriba)
         "43333",  # 2025
         # Auxilio de transporte 2026
         "200000",
     }
+    | {str(v) for v in _uvb.UVB_POR_VIGENCIA.values()}
+    | {str(v) for v in _uvb.SMDLV_POR_VIGENCIA.values()}
 )
 
 
@@ -7708,11 +7728,49 @@ def _clausulas_transcritas_sin_respaldo(
 _RE_DOSIS_FACTURADAS = re.compile(
     r"(?:FACTURAD[OA]S?\s+POR|POR|FACTURAD[OA]S?:?)\s+(\d{1,4})\s+DOSIS", re.IGNORECASE
 )
-_RE_DOSIS_SOPORTADAS = re.compile(
-    r"(?:\((\d{1,4})\)|\b(\d{1,4}))\s+DOSIS\s+(?:DE\s+[^,.;]{0,40}\s+)?"
-    r"(?:ADMINISTRAD|APLICAD|REGISTRAD|SOPORTAD|EVIDENCIAD)",
-    re.IGNORECASE,
-)
+# 20-10-2026 (décima y undécima revisión en contra). La cifra de dosis probadas
+# ya no se toma de la primera «N DOSIS … ADMINISTRADAS» del escrito: la lectura
+# vive en `app.services.dosis_del_escrito` y tiene tres salidas (se parte, no se
+# parte, o queda en duda). Ver allí el porqué.
+from app.services.dosis_del_escrito import leer_dosis as _leer_dosis  # noqa: E402
+
+
+def _dosis_facturadas(texto_glosa: str) -> "Optional[int]":
+    """Las dosis que dice la glosa que se facturaron («FACTURADO POR 18 DOSIS»)."""
+    m_fact = _RE_DOSIS_FACTURADAS.search(texto_glosa or "")
+    if not m_fact:
+        return None
+    try:
+        facturadas = int(m_fact.group(1))
+    except (TypeError, ValueError):
+        return None
+    return facturadas if facturadas > 0 else None
+
+
+def _dosis_en_duda(texto_glosa: str, argumento: str) -> "Optional[dict]":
+    """Undécima revisión en contra (20-10-2026). El escrito nombra menos dosis
+    que las facturadas y el motor no puede saber, sin adivinar, si es el total
+    probado o un pedazo del kardex («15 DOSIS ADMINISTRADAS CADA 8 HORAS», «Y LAS
+    3 RESTANTES FUERON SUSPENDIDAS», «6 EN UCI Y EL RESTO EN PISO»).
+
+    Antes eso salía LISTO con RE9901 y sin aviso, o con una partición falsa.
+    Ahora no se reparte plata ni se pone RE9801: el escrito queda NO LISTO con
+    la cifra que nombra frente a las facturadas (`motivo_dosis_en_duda`). None
+    cuando la lectura parte, o cuando no hay nada que partir.
+    """
+    if not texto_glosa or not argumento:
+        return None
+    facturadas = _dosis_facturadas(texto_glosa)
+    if not facturadas:
+        return None
+    lectura = _leer_dosis(argumento, facturadas)
+    if lectura.salida != "duda" or lectura.cifra is None:
+        return None
+    return {
+        "facturadas": facturadas,
+        "cifra": lectura.cifra,
+        "sin_registro": lectura.sin_registro,
+    }
 
 
 def _particion_por_dosis(
@@ -7729,28 +7787,19 @@ def _particion_por_dosis(
     """
     if not texto_glosa or not argumento or valor_objetado <= 0:
         return None
-    m_fact = _RE_DOSIS_FACTURADAS.search(texto_glosa)
-    if not m_fact:
-        return None
-    try:
-        facturadas = int(m_fact.group(1))
-    except (TypeError, ValueError):
-        return None
-    if facturadas <= 0:
+    facturadas = _dosis_facturadas(texto_glosa)
+    if not facturadas:
         return None
 
-    m_sop = _RE_DOSIS_SOPORTADAS.search(argumento)
-    if not m_sop:
+    # Una sola cifra de dosis probadas, dicha como total y menor que las
+    # facturadas (décima y undécima revisión: `app.services.dosis_del_escrito`).
+    # Más soportadas que facturadas tampoco es una partición: es un dato raro
+    # que hay que mirar a mano, no repartir automáticamente. Lo que no se lee
+    # sin adivinar no se parte: lo frena `_dosis_en_duda`.
+    lectura = _leer_dosis(argumento, facturadas)
+    if lectura.salida != "parte" or lectura.cifra is None:
         return None
-    try:
-        soportadas = int(m_sop.group(1) or m_sop.group(2))
-    except (TypeError, ValueError):
-        return None
-
-    # Más soportadas que facturadas no es una partición: es un dato raro que
-    # hay que mirar a mano, no repartir automáticamente.
-    if soportadas >= facturadas or soportadas < 0:
-        return None
+    soportadas = lectura.cifra
 
     unitario = valor_objetado / facturadas
     no_soportadas = facturadas - soportadas
@@ -7791,7 +7840,9 @@ def _particion_por_dosis(
 # así que la plata no se mueve y el escrito queda NO LISTO hasta que el gestor
 # confirme la cifra. La marca y el motivo viven en `marcas_de_bloqueo`.
 from app.services.marcas_de_bloqueo import (  # noqa: E402
+    MARCA_DOSIS_EN_DUDA,
     MARCA_DOSIS_SIN_CONFIRMAR,
+    MOTIVO_DOSIS_EN_DUDA,
     MOTIVO_DOSIS_SIN_CONFIRMAR,
 )
 
@@ -7823,6 +7874,162 @@ def recuadro_dosis_sin_confirmar(part: dict) -> str:
         "esa plata sola: hasta que usted la confirme, la glosa queda con $0 aceptados. "
         f"Si está de acuerdo, escriba {p(part['valor_aceptar'])} en «Valor aceptado» (o "
         "use «◐ Aceptar parcial») y vuelva a analizar."
+        "</p></div>"
+    )
+
+
+def _lo_que_nombra(d: dict) -> str:
+    return f"{d['cifra']} dosis {'sin registro' if d.get('sin_registro') else 'probadas'}"
+
+
+def motivo_dosis_en_duda(d: dict) -> str:
+    """El motivo del NO LISTO cuando la lectura de las dosis queda en duda."""
+    return (
+        f"El escrito nombra {_lo_que_nombra(d)} frente a {d['facturadas']} facturadas y el "
+        "motor no puede leer, sin adivinar, si acepta una parte: confirme en el kardex cuántas "
+        "están registradas. Si faltan, escriba lo que se acepta en «Valor aceptado» (o use "
+        "«◐ Aceptar parcial») y vuelva a analizar; si están todas, el escrito tiene que "
+        "decirlo con el total antes de radicarlo"
+    )
+
+
+def recuadro_dosis_en_duda(d: dict) -> str:
+    """El aviso para el gestor. No viaja en el papel que se radica: su título es
+    una marca de `marcas_de_bloqueo` y `quitar_cuadros_de_trabajo` lo quita."""
+    return (
+        '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        f'<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ {MARCA_DOSIS_EN_DUDA}</h4>'
+        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+        f"La glosa dice que se facturaron {d['facturadas']} dosis y el escrito nombra "
+        f"{_lo_que_nombra(d)}, pero de la redacción no se sabe si es el total que prueba el "
+        "kardex o solo una parte (por día, por servicio o por la frecuencia). El motor no "
+        "reparte plata con una cifra así: no puso la partición, ni RE9801, ni recomienda "
+        "aceptar nada. Confirme en el kardex cuántas dosis están registradas. Si faltan, "
+        "escriba lo que se acepta en «Valor aceptado» (o use «◐ Aceptar parcial») y vuelva a "
+        "analizar; si están todas, el escrito tiene que decir el total antes de radicarlo."
+        "</p></div>"
+    )
+
+
+# 20-10-2026 (décima revisión, frente «soat-pct»). Con el bloque SOAT, una cifra
+# que cambió una de las limpiezas (Rondas 11 y 13) deja el escrito NO LISTO. La
+# marca y el motivo viven en `marcas_de_bloqueo`.
+from app.services.marcas_de_bloqueo import MARCA_CIFRA_SOAT_CAMBIADA  # noqa: E402
+
+
+def _cifras_que_se_cambiaron(antes: str, despues: str) -> list[str]:
+    """Las cifras con «$» que estaban antes de las limpiezas y ya no están.
+
+    Las dos limpiezas solo tocan cifras con «$» (`_RE_MONTO_DICTAMEN` y las dos
+    del prompt): se cuentan las de antes y las de después, y la diferencia es lo
+    que cambiaron. No reescribe nada.
+    """
+    from collections import Counter
+
+    def _cifras(texto: str) -> Counter:
+        return Counter(m.group(0).rstrip(".,").strip() for m in _RE_MONTO_DICTAMEN.finditer(texto))
+
+    return sorted((_cifras(antes or "") - _cifras(despues or "")).elements())
+
+
+def _cifras_que_quedaron_sin_fuente(
+    texto: str,
+    valor_raw_input: str | None,
+    texto_input_usuario: str | None,
+    extras: tuple[str, ...] = (),
+) -> list[str]:
+    """Las cifras con «$» que la limpieza de la Ronda 13 dejó pasar solo por el parecido.
+
+    20-10-2026 (frente «soat-pct», revisión del arreglo). `_neutralizar_valores_inventados`
+    conserva una cifra que empieza o termina como otra legítima: «$2.000.000» por el
+    200000 del auxilio de transporte, «$3.000.000» por los $300.000 objetados. En la
+    cesárea de FAMISANAR el escrito salía LISTO diciendo «CON EL −5 % PACTADO SON
+    $2.000.000». Aquí se miran las mismas fuentes que recibe esa limpieza, pero la
+    cifra tiene que coincidir entera, sin los centavos («$2.072.200,00» sí cuenta), o
+    salir de una cuenta con ellas (`_cifras_de_las_cuentas`). No reescribe nada: solo
+    dice cuáles son, para el freno.
+    """
+    montos = _montos_sin_centavos(valor_raw_input, texto_input_usuario, *extras)
+    enteras = (
+        montos
+        | _DIGITOS_CONSTANTES_LEGITIMOS
+        | _cifras_de_las_cuentas(montos, valor_raw_input, texto_input_usuario)
+    )
+    sin_fuente: list[str] = []
+    for m in _RE_MONTO_DICTAMEN.finditer(texto or ""):
+        digitos = _digitos_de_la_cifra(m.group(1).rstrip(".,"))
+        if len(digitos) >= _MIN_DIGITOS_MONTO and digitos not in enteras:
+            sin_fuente.append(m.group(0).rstrip(".,").strip())
+    return sin_fuente
+
+
+def recuadro_cifra_soat_cambiada(
+    cifras: list[str], cuenta_del_contrato: list[int], sin_fuente: list[str] | None = None
+) -> str:
+    """El aviso para el gestor. No viaja en el papel que se radica: su título es
+    una marca de `marcas_de_bloqueo` y `quitar_cuadros_de_trabajo` lo quita.
+
+    No repite la cifra que cambió la limpieza: una cifra que no sale de ninguna
+    parte no se vuelve a escribir en el dictamen guardado, ni siquiera en el aviso.
+
+    `sin_fuente` (revisión del arreglo, 20-10): las que la limpieza dejó tal cual
+    porque se parecen a otra cifra conocida (`_cifras_que_quedaron_sin_fuente`).
+    Tampoco se repiten aquí.
+    """
+    p = _pesos_de_la_parcial
+    sin_fuente = list(sin_fuente or [])
+    total = len(cifras) + len(sin_fuente)
+    cuantas = "una cifra que no sale" if total == 1 else f"{total} cifras que no salen"
+
+    def _cuantas_de(lista: list, una: str, varias: str) -> str:
+        return una if len(lista) == 1 else f"{len(lista)} {varias}"
+
+    if cifras and sin_fuente:
+        una, otra = len(cifras) == 1, len(sin_fuente) == 1
+        que_paso = (
+            f"En el escrito, {_cuantas_de(cifras, 'una', 'de ellas')} "
+            f"{'quedó cambiada' if una else 'quedaron cambiadas'} por la frase del valor "
+            f"objetado (o {'se borró' if una else 'se borraron'}), y "
+            f"{_cuantas_de(sin_fuente, 'otra', 'más')} "
+            f"{'quedó tal como la escribió' if otra else 'quedaron tal como las escribió'} la "
+            f"IA, porque {'se parece' if otra else 'se parecen'} a otra cifra conocida: así el "
+            "papel dice algo que no es cierto."
+        )
+    elif sin_fuente:
+        una = len(sin_fuente) == 1
+        quedo = "quedó tal como la escribió" if una else "quedaron tal como las escribió"
+        que_paso = (
+            f"En el escrito {quedo} la IA: la "
+            f"limpieza de las cifras {'la dejó' if una else 'las dejó'} pasar porque se "
+            f"{'parece' if una else 'parecen'} a otra cifra conocida, y así el papel dice algo "
+            "que no es cierto."
+        )
+    else:
+        una = len(cifras) == 1
+        cambiada = "quedó cambiada" if una else "quedaron cambiadas"
+        borro = "se borró" if una else "se borraron"
+        que_paso = (
+            f"En el escrito {cambiada} por la frase del valor objetado (o {borro}), y así el "
+            "papel dice algo que no es cierto."
+        )
+    con_el_contrato = (
+        "Con el porcentaje del contrato que regía ese día, el total SOAT da "
+        + ", ".join(p(v) for v in cuenta_del_contrato)
+        + " (a la centena, la regla del 05-10): esa cifra sí se conserva."
+        if cuenta_del_contrato
+        else "El motor no tiene un porcentaje del contrato claro y único para esta entidad en "
+        "esa fecha, así que no puede comprobar un «−X %»."
+    )
+    return (
+        '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        f'<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ {MARCA_CIFRA_SOAT_CAMBIADA}</h4>'
+        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+        f"En la cuenta SOAT de esta glosa de tarifa, la IA escribió {cuantas} de la glosa "
+        f"ni de la liquidación del motor. {que_paso} "
+        f"{con_el_contrato} Escriba la cifra correcta con su fuente, o quite esa frase, antes "
+        "de radicar."
         "</p></div>"
     )
 
@@ -18789,6 +18996,21 @@ class GlosaService:
                         f"[PARTICION-DOSIS] {_part['soportadas']}/{_part['facturadas']} "
                         f"→ RE9801, defender ${_part['valor_defender']:,.0f}"
                     )
+                elif (
+                    not _part
+                    and not _parcial
+                    and "ACEPTA PARCIALMENTE LA GLOSA POR" not in arg_ia.upper()
+                ):
+                    # 20-10-2026 (undécima revisión en contra). La cifra no se lee
+                    # sin adivinar: sin partición, sin RE9801 y sin recomendar
+                    # plata; NO LISTO con la cifra (`recuadro_dosis_en_duda`, abajo).
+                    _duda = _dosis_en_duda(texto_base, arg_ia)
+                    if _duda:
+                        _dosis_en_duda_de_lectura = _duda
+                        logger.warning(
+                            f"[PARTICION-DOSIS] en duda: el escrito nombra {_duda['cifra']} "
+                            f"de {_duda['facturadas']} dosis — NO LISTO, sin plata"
+                        )
             except Exception as _e_pd:
                 logger.debug(f"[PARTICION-DOSIS] no aplicada: {_e_pd}")
 
@@ -20483,11 +20705,50 @@ class GlosaService:
             # OBJETADO…» (el párrafo del Anexo No. 9) y «OBJETA 15 DOSIS POR EL
             # VALOR OBJETADO…» (la partición por dosis). Solo cuando existen: en el
             # texto fijo no están, y sin el `locals().get` las redes no correrían.
+            #
+            # 20-10-2026 (décima revisión, frente «soat-pct»): y el −X % del contrato
+            # sobre el total de ese bloque, que el bloque le pide calcular a la IA y
+            # no le daba. Con la cesárea 740001 de FAMISANAR (−5 %) el papel decía
+            # «CON EL −5 % PACTADO SON EL VALOR OBJETADO CONSIGNADO EN EL
+            # EXPEDIENTE»: los $2.072.200 que calculó bien la IA. Es la misma cuenta,
+            # con la regla de Yesid del 05-10 (`uvb.aplicar_porcentaje`, a la centena),
+            # y solo con un porcentaje claro y único (`porcentaje_soat_claro`): con
+            # COOSALUD, FOMAG, un contrato vencido o sin fecha no se agrega nada.
+            _hay_bloque_soat = False
+            _totales_soat: list[int] = []
+            _cuenta_soat_del_contrato: list[int] = []
+            try:
+                from app.services.generador.tarifas import porcentaje_soat_claro
+                from app.services.tarifas_oficiales import (
+                    totales_soat_del_bloque,
+                    trae_cuenta_soat,
+                )
+                from app.services.uvb import aplicar_porcentaje
+
+                _ctx_soat = str(locals().get("ctx_oficial") or "")
+                _hay_bloque_soat = trae_cuenta_soat(_ctx_soat)
+                _totales_soat = totales_soat_del_bloque(_ctx_soat)
+                _pct_soat = (
+                    porcentaje_soat_claro(
+                        str(data.eps or ""), _fecha_servicio, locals().get("_ficha_vig")
+                    )
+                    if _totales_soat
+                    else None
+                )
+                if _pct_soat:
+                    _cuenta_soat_del_contrato = [
+                        aplicar_porcentaje(t, _pct_soat) for t in _totales_soat
+                    ]
+            except Exception as _e_pct:  # noqa: BLE001 — sin el dato, como antes
+                logger.debug(f"[SOAT-PCT] cuenta del contrato no calculada: {_e_pct}")
             _textos_del_motor = (
                 str(locals().get("ctx_oficial") or ""),
                 str(locals().get("_parr_maos") or ""),
                 str(locals().get("_parr_dosis") or ""),
+                " ".join(str(v) for v in _cuenta_soat_del_contrato),
             )
+            # Para el freno de abajo: el escrito antes de las dos limpiezas.
+            _antes_de_las_limpiezas = dictamen
             try:
                 # 20-10-2026 (séptima revisión en contra): con las cifras que no
                 # inventó la IA, las de plata que recibe la red de la Ronda 13 de
@@ -20626,6 +20887,44 @@ class GlosaService:
                     dictamen = _dictamen_sin_valor_falso
             except Exception as _e_vi:
                 logger.debug(f"[VALOR-INVENTADO] red final no aplicada: {_e_vi}")
+
+            # 20-10-2026 (décima revisión, frente «soat-pct») — EL FRENO, del lado
+            # seguro. Con el bloque SOAT, si una de las dos limpiezas cambió una cifra
+            # del escrito de la IA, el papel dice que esa cifra (una UVB, el −X % del
+            # contrato) es «el valor objetado consignado en el expediente», que es
+            # falso. No se reescribe nada: el escrito queda NO LISTO (el recuadro va
+            # más abajo, `recuadro_cifra_soat_cambiada`). Solo con el bloque SOAT,
+            # para no subir los NO LISTO en general.
+            #
+            # Revisión del arreglo (20-10): y las cifras que la Ronda 13 dejó pasar
+            # solo por el parecido con otra («$2.000.000» por el 200000 del auxilio de
+            # transporte). Con las mismas fuentes que recibió esa limpieza
+            # (`_extras_legitimos`), en lo que va bajo «ARGUMENTACIÓN JURÍDICA». Si
+            # esa limpieza no llegó a armarlas, no se mira: como antes.
+            _cifras_soat_cambiadas: list[str] = []
+            _cifras_soat_sin_fuente: list[str] = []
+            if _hay_bloque_soat and _escrito_de_la_ia:
+                _cifras_soat_cambiadas = _cifras_que_se_cambiaron(_antes_de_las_limpiezas, dictamen)
+                _fuentes_de_la_ronda_13 = locals().get("_extras_legitimos")
+                if _fuentes_de_la_ronda_13 is not None:
+                    try:
+                        from app.services.dictamen_secciones import argumentacion_html
+
+                        _cifras_soat_sin_fuente = _cifras_que_quedaron_sin_fuente(
+                            argumentacion_html(dictamen) or dictamen,
+                            str(valor_raw or ""),
+                            str(getattr(data, "tabla_excel", "") or ""),
+                            tuple(_fuentes_de_la_ronda_13),
+                        )
+                    except Exception as _e_sf:  # noqa: BLE001 — sin el dato, como antes
+                        logger.debug(f"[SOAT-PCT] cifras sin fuente no revisadas: {_e_sf}")
+                if _cifras_soat_cambiadas or _cifras_soat_sin_fuente:
+                    logger.warning(
+                        f"[SOAT-PCT] en una cuenta SOAT la limpieza cambió "
+                        f"{_cifras_soat_cambiadas} y dejó por el parecido "
+                        f"{_cifras_soat_sin_fuente}: NO LISTO hasta que el gestor las escriba "
+                        "o las quite"
+                    )
 
             # ═══════════════════════════════════════════════════════════
             #  Ronda 13 (24-jun-2026) — RED FINAL muletillas normativas
@@ -21978,6 +22277,24 @@ class GlosaService:
                 f"[PARTICION-DOSIS] acepta {_dosis_sin_conf['valor_aceptar']:.0f} sin "
                 "confirmar: NO LISTO hasta que el gestor escriba lo aceptado"
             )
+        # 20-10-2026 (undécima revisión en contra). Ver `MARCA_DOSIS_EN_DUDA`. El
+        # motor no recomienda ni defender el 100 % ni aceptar: lo decide el gestor.
+        _dosis_duda = locals().get("_dosis_en_duda_de_lectura")
+        if _dosis_duda:
+            dictamen = dictamen + recuadro_dosis_en_duda(_dosis_duda)
+            accion_ia = "REVISAR"
+            valor_defender_ia = 0.0
+            valor_aceptar_ia = 0.0
+
+        # ── Con el bloque SOAT, una limpieza cambió una cifra de la cuenta ──
+        # 20-10-2026 (décima revisión, frente «soat-pct»). Ver
+        # `MARCA_CIFRA_SOAT_CAMBIADA` y el freno, al lado de la Ronda 13.
+        if locals().get("_cifras_soat_cambiadas") or locals().get("_cifras_soat_sin_fuente"):
+            dictamen = dictamen + recuadro_cifra_soat_cambiada(
+                list(locals().get("_cifras_soat_cambiadas") or []),
+                list(locals().get("_cuenta_soat_del_contrato") or []),
+                sin_fuente=list(locals().get("_cifras_soat_sin_fuente") or []),
+            )
 
         # ── Esto no es una glosa: es una DEVOLUCIÓN (05-08-2026) ─────────
         # «DE1601 FACTURA DEVUELTA POR NO CORRESPONDER A USUARIO» se
@@ -22065,6 +22382,11 @@ class GlosaService:
                 motivo_dosis_sin_confirmar(_dosis_sin_conf)
                 if m == MOTIVO_DOSIS_SIN_CONFIRMAR
                 else m
+                for m in _motivos_bloqueo
+            ]
+        if _dosis_duda:
+            _motivos_bloqueo = [
+                motivo_dosis_en_duda(_dosis_duda) if m == MOTIVO_DOSIS_EN_DUDA else m
                 for m in _motivos_bloqueo
             ]
 
