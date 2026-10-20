@@ -39,6 +39,20 @@ que era de los fur la tienes por hay?».
 - **El validador web del ADRES** entrega el informe aunque haya quedado en
   la carpeta de respaldo.
 
+**En otro PC, sin Python (20-10).** Yesid corrió `VALIDAR_FURIPS.cmd` en otro
+PC arrastrando la carpeta del oficio, y salió «No se encontró Python». Ese PC
+no lo tiene instalado.
+- El aviso «CMD.EXE se inició con esta ruta como el directorio actual. No se
+  permiten rutas UNC» no detiene nada: Windows no deja trabajar desde una
+  carpeta de red y el .cmd sigue con las rutas completas.
+- **Arreglo:** `VALIDAR_FURIPS.cmd` y `VALIDAR_PLANOS_ADRES.cmd` ahora hacen
+  lo mismo que `AUDITAR_DEV_EPS.cmd`:
+  - buscan Python también donde lo deja el instalador nuevo de python.org
+    (`%LOCALAPPDATA%\Python\pythoncore-3*`, sin PATH) y en
+    `%LOCALAPPDATA%\Programs\Python\Python3*`;
+  - si no está, lo instalan solos, por usuario y sin administrador: primero
+    con winget y, si no hay, con el instalador de python.org.
+
 **Cómo se comprobó:**
 - Se reprodujo la falla con el código de antes: guardar sobre una carpeta
   que existe se cae.
