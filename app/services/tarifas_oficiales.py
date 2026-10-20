@@ -887,6 +887,48 @@ def contexto_de_los_cups_del_texto(texto: str) -> str:
     return encabezado + "\n\n".join(contextos)
 
 
+# ── Los totales SOAT pleno que el bloque le dio a la IA ──────────────────
+# 20-10-2026 (décima revisión, frente «soat-pct»). Los dos bloques SOAT de
+# `contexto_tarifa_oficial` (la liquidación de la cirugía y la tarifa SOAT 2026
+# directa) le piden a la IA aplicar el «SOAT −X %» del contrato sobre su total.
+# El motor necesita ese mismo total para saber qué cifra sale de esa cuenta
+# (`glosa_service`, las limpiezas de las Rondas 11 y 13). Se lee del mismo
+# texto que recibió la IA, con el formato que escriben las dos f-strings de
+# arriba: si cambia una, cambia esto (lo prueba test_revision_j_soat_pct.py).
+# La tarifa propia del HUS no cuenta: no es SOAT y no lleva el −X %. Un total
+# PARCIAL (faltó liquidar un componente) tampoco: no es la liquidación completa.
+_RE_TOTAL_SOAT_DEL_BLOQUE = re.compile(
+    r"^\s*TOTAL: [\d.]+ UVB × \$[\d.]+ = \$([\d.]+) a SOAT PLENO\.$"
+    r"|^Factor: [\d.]+ UVB × \$12\.110 = \$([\d.]+)$",
+    re.MULTILINE,
+)
+
+
+def trae_cuenta_soat(contexto: str) -> bool:
+    """¿El bloque trae una cuenta SOAT (la de la cirugía o la tarifa SOAT 2026)?
+
+    Aunque el total sea parcial: también ahí se le pidió a la IA escribir la cuenta.
+    """
+    texto = str(contexto or "")
+    return "[LIQUIDACIÓN SOAT DE LA CIRUGÍA" in texto or "[TARIFA SOAT 2026" in texto
+
+
+def totales_soat_del_bloque(contexto: str) -> list[int]:
+    """Los totales SOAT pleno, en pesos, del bloque «LA CUENTA YA ESTÁ HECHA».
+
+    Lista vacía si el bloque no trae una cuenta SOAT completa.
+    """
+    totales: list[int] = []
+    for bloque in str(contexto or "").split("\n\n"):
+        if "es PARCIAL" in bloque:
+            continue
+        for m in _RE_TOTAL_SOAT_DEL_BLOQUE.finditer(bloque):
+            cifra = (m.group(1) or m.group(2) or "").replace(".", "")
+            if cifra.isdigit() and int(cifra) > 0 and int(cifra) not in totales:
+                totales.append(int(cifra))
+    return totales
+
+
 # ── La tarifa institucional del HUS, escrita para la EPS ──────────────────
 #
 # 16-09-2026. Del acta de conciliación del 2 y 3 de septiembre que entregó el

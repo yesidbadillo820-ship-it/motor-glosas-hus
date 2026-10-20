@@ -7827,6 +7827,61 @@ def recuadro_dosis_sin_confirmar(part: dict) -> str:
     )
 
 
+# 20-10-2026 (décima revisión, frente «soat-pct»). Con el bloque SOAT, una cifra
+# que cambió una de las limpiezas (Rondas 11 y 13) deja el escrito NO LISTO. La
+# marca y el motivo viven en `marcas_de_bloqueo`.
+from app.services.marcas_de_bloqueo import MARCA_CIFRA_SOAT_CAMBIADA  # noqa: E402
+
+
+def _cifras_que_se_cambiaron(antes: str, despues: str) -> list[str]:
+    """Las cifras con «$» que estaban antes de las limpiezas y ya no están.
+
+    Las dos limpiezas solo tocan cifras con «$» (`_RE_MONTO_DICTAMEN` y las dos
+    del prompt): se cuentan las de antes y las de después, y la diferencia es lo
+    que cambiaron. No reescribe nada.
+    """
+    from collections import Counter
+
+    def _cifras(texto: str) -> Counter:
+        return Counter(m.group(0).rstrip(".,").strip() for m in _RE_MONTO_DICTAMEN.finditer(texto))
+
+    return sorted((_cifras(antes or "") - _cifras(despues or "")).elements())
+
+
+def recuadro_cifra_soat_cambiada(cifras: list[str], cuenta_del_contrato: list[int]) -> str:
+    """El aviso para el gestor. No viaja en el papel que se radica: su título es
+    una marca de `marcas_de_bloqueo` y `quitar_cuadros_de_trabajo` lo quita.
+
+    No repite la cifra que cambió la limpieza: una cifra que no sale de ninguna
+    parte no se vuelve a escribir en el dictamen guardado, ni siquiera en el aviso.
+    """
+    p = _pesos_de_la_parcial
+    una = len(cifras) == 1
+    cuantas = "una cifra que no sale" if una else f"{len(cifras)} cifras que no salen"
+    cambiada = "quedó cambiada" if una else "quedaron cambiadas"
+    borro = "se borró" if una else "se borraron"
+    con_el_contrato = (
+        "Con el porcentaje del contrato que regía ese día, el total SOAT da "
+        + ", ".join(p(v) for v in cuenta_del_contrato)
+        + " (a la centena, la regla del 05-10): esa cifra sí se conserva."
+        if cuenta_del_contrato
+        else "El motor no tiene un porcentaje del contrato claro y único para esta entidad en "
+        "esa fecha, así que no puede comprobar un «−X %»."
+    )
+    return (
+        '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        f'<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ {MARCA_CIFRA_SOAT_CAMBIADA}</h4>'
+        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+        f"En la cuenta SOAT de esta glosa de tarifa, la IA escribió {cuantas} de la glosa "
+        f"ni de la liquidación del motor. En el escrito {cambiada} por la frase del valor "
+        f"objetado (o {borro}), y así el papel dice algo que no es cierto. "
+        f"{con_el_contrato} Escriba la cifra correcta con su fuente, o quite esa frase, antes "
+        "de radicar."
+        "</p></div>"
+    )
+
+
 # ── Documentos que el escrito nombra y nadie aportó (01-09-2026) ──
 # En la prueba 4 el dictamen enumeró «la historia clínica integral, el kardex y
 # la factura» cuando lo aportado era el kardex y la factura. La historia
@@ -20483,11 +20538,50 @@ class GlosaService:
             # OBJETADO…» (el párrafo del Anexo No. 9) y «OBJETA 15 DOSIS POR EL
             # VALOR OBJETADO…» (la partición por dosis). Solo cuando existen: en el
             # texto fijo no están, y sin el `locals().get` las redes no correrían.
+            #
+            # 20-10-2026 (décima revisión, frente «soat-pct»): y el −X % del contrato
+            # sobre el total de ese bloque, que el bloque le pide calcular a la IA y
+            # no le daba. Con la cesárea 740001 de FAMISANAR (−5 %) el papel decía
+            # «CON EL −5 % PACTADO SON EL VALOR OBJETADO CONSIGNADO EN EL
+            # EXPEDIENTE»: los $2.072.200 que calculó bien la IA. Es la misma cuenta,
+            # con la regla de Yesid del 05-10 (`uvb.aplicar_porcentaje`, a la centena),
+            # y solo con un porcentaje claro y único (`porcentaje_soat_claro`): con
+            # COOSALUD, FOMAG, un contrato vencido o sin fecha no se agrega nada.
+            _hay_bloque_soat = False
+            _totales_soat: list[int] = []
+            _cuenta_soat_del_contrato: list[int] = []
+            try:
+                from app.services.generador.tarifas import porcentaje_soat_claro
+                from app.services.tarifas_oficiales import (
+                    totales_soat_del_bloque,
+                    trae_cuenta_soat,
+                )
+                from app.services.uvb import aplicar_porcentaje
+
+                _ctx_soat = str(locals().get("ctx_oficial") or "")
+                _hay_bloque_soat = trae_cuenta_soat(_ctx_soat)
+                _totales_soat = totales_soat_del_bloque(_ctx_soat)
+                _pct_soat = (
+                    porcentaje_soat_claro(
+                        str(data.eps or ""), _fecha_servicio, locals().get("_ficha_vig")
+                    )
+                    if _totales_soat
+                    else None
+                )
+                if _pct_soat:
+                    _cuenta_soat_del_contrato = [
+                        aplicar_porcentaje(t, _pct_soat) for t in _totales_soat
+                    ]
+            except Exception as _e_pct:  # noqa: BLE001 — sin el dato, como antes
+                logger.debug(f"[SOAT-PCT] cuenta del contrato no calculada: {_e_pct}")
             _textos_del_motor = (
                 str(locals().get("ctx_oficial") or ""),
                 str(locals().get("_parr_maos") or ""),
                 str(locals().get("_parr_dosis") or ""),
+                " ".join(str(v) for v in _cuenta_soat_del_contrato),
             )
+            # Para el freno de abajo: el escrito antes de las dos limpiezas.
+            _antes_de_las_limpiezas = dictamen
             try:
                 # 20-10-2026 (séptima revisión en contra): con las cifras que no
                 # inventó la IA, las de plata que recibe la red de la Ronda 13 de
@@ -20626,6 +20720,22 @@ class GlosaService:
                     dictamen = _dictamen_sin_valor_falso
             except Exception as _e_vi:
                 logger.debug(f"[VALOR-INVENTADO] red final no aplicada: {_e_vi}")
+
+            # 20-10-2026 (décima revisión, frente «soat-pct») — EL FRENO, del lado
+            # seguro. Con el bloque SOAT, si una de las dos limpiezas cambió una cifra
+            # del escrito de la IA, el papel dice que esa cifra (una UVB, el −X % del
+            # contrato) es «el valor objetado consignado en el expediente», que es
+            # falso. No se reescribe nada: el escrito queda NO LISTO (el recuadro va
+            # más abajo, `recuadro_cifra_soat_cambiada`). Solo con el bloque SOAT,
+            # para no subir los NO LISTO en general.
+            _cifras_soat_cambiadas: list[str] = []
+            if _hay_bloque_soat and _escrito_de_la_ia:
+                _cifras_soat_cambiadas = _cifras_que_se_cambiaron(_antes_de_las_limpiezas, dictamen)
+                if _cifras_soat_cambiadas:
+                    logger.warning(
+                        f"[SOAT-PCT] la limpieza cambió {_cifras_soat_cambiadas} en una cuenta "
+                        "SOAT: NO LISTO hasta que el gestor la escriba o la quite"
+                    )
 
             # ═══════════════════════════════════════════════════════════
             #  Ronda 13 (24-jun-2026) — RED FINAL muletillas normativas
@@ -21977,6 +22087,14 @@ class GlosaService:
             logger.warning(
                 f"[PARTICION-DOSIS] acepta {_dosis_sin_conf['valor_aceptar']:.0f} sin "
                 "confirmar: NO LISTO hasta que el gestor escriba lo aceptado"
+            )
+
+        # ── Con el bloque SOAT, una limpieza cambió una cifra de la cuenta ──
+        # 20-10-2026 (décima revisión, frente «soat-pct»). Ver
+        # `MARCA_CIFRA_SOAT_CAMBIADA` y el freno, al lado de la Ronda 13.
+        if locals().get("_cifras_soat_cambiadas"):
+            dictamen = dictamen + recuadro_cifra_soat_cambiada(
+                _cifras_soat_cambiadas, list(locals().get("_cuenta_soat_del_contrato") or [])
             )
 
         # ── Esto no es una glosa: es una DEVOLUCIÓN (05-08-2026) ─────────
