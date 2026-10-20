@@ -18127,6 +18127,7 @@ function paGuiaRender(){
   } else {
     var pasos = paGuiaPasos();
     if(PA_GUIA.i >= pasos.length){
+      if(paGuiaValorDeMas()) return;
       // El resumen dice lo que de verdad se va a mandar: lo de los campos.
       hilo.innerHTML = paGuiaPintarHilo(PA_GUIA) + paGuiaPintarResumen(paDatosDeLosCampos());
       caja.innerHTML =
@@ -18280,15 +18281,9 @@ function paGuiaResponder(v){
       // «Lo aceptado … pasa lo objetado»), y en un análisis nuevo eso llegaba
       // después de pagar la IA. Se pide otra cifra y se dice por qué (revisión
       // b del 19-10 con la glosa abierta; revisión c, también en uno nuevo).
-      var tope = paObjetadoConocido();
+      var tope = paTopeDeLaGuia();
       if(tope > 0 && pesos > tope + 0.5){
-        var cajaT = document.getElementById('pa-guia-paso');
-        if(cajaT){
-          var viejoT = cajaT.querySelector('.pa-aviso'); if(viejoT) viejoT.remove();
-          cajaT.insertAdjacentHTML('afterbegin', '<div class="pa-aviso pa-aviso-revisar" role="alert">Lo aceptado (' + _paPesos(pesos)
-            + ') pasa lo objetado de esta glosa (' + _paPesos(tope) + '): no se puede aceptar más de lo que la entidad objetó, y '
-            + (window._glosa_id_actual ? 're-analizar' : 'el análisis') + ' no lo deja pasar. Escriba una cifra que no pase lo objetado.</div>');
-        }
+        paGuiaAvisarTope(pesos, tope);
         return;
       }
       d.valor = pesos; _set('f-valacp', paPesosParaElCampo(d.valor));
@@ -18324,8 +18319,54 @@ function paGuiaResponder(v){
     paGuiaSiguiente();
     return;
   }
+  // El resumen lo devolvió al valor (paGuiaValorDeMas): lo demás ya está
+  // contestado, así que vuelve al resumen.
+  if(PA_GUIA.alResumen && p.id === 'valor'){
+    PA_GUIA.alResumen = false;
+    PA_GUIA.i = paGuiaPasos().length;
+    paGuiaRender();
+    return;
+  }
   PA_GUIA.i++;
   paGuiaRender();
+}
+
+// El tope de lo aceptado en la guía. «Dato por dato» pregunta el valor ANTES
+// que el texto: mientras no se haya contestado el texto de esta vuelta, lo que
+// hay en la caja puede ser la glosa anterior, y su objetado no es el de esta
+// (revisión d del 19-10: 300.000 de una glosa de $804.000 se negaba porque la
+// anterior era de $50.000). La cuenta se hace en el resumen
+// (paGuiaValorDeMas). Con la glosa abierta vale lo guardado de esa glosa.
+function paTopeDeLaGuia(){
+  if(PA_GUIA.modo === 'lineal' && !PA_GUIA.datos.texto && !window._glosa_id_actual) return 0;
+  return paObjetadoConocido();
+}
+
+function paGuiaAvisarTope(pesos, tope){
+  var cajaT = document.getElementById('pa-guia-paso');
+  if(!cajaT) return;
+  var viejoT = cajaT.querySelector('.pa-aviso'); if(viejoT) viejoT.remove();
+  cajaT.insertAdjacentHTML('afterbegin', '<div class="pa-aviso pa-aviso-revisar" role="alert">Lo aceptado (' + _paPesos(pesos)
+    + ') pasa lo objetado de esta glosa (' + _paPesos(tope) + '): no se puede aceptar más de lo que la entidad objetó, y '
+    + (window._glosa_id_actual ? 're-analizar' : 'el análisis') + ' no lo deja pasar. Escriba una cifra que no pase lo objetado.</div>');
+}
+
+// En «Dato por dato», con el texto ya puesto: si lo aceptado pasa lo objetado
+// de ESTE texto, se vuelve a la pregunta del valor con el aviso. Corre al
+// llegar al resumen y al «Analizar con IA» (la vista previa del texto puede
+// llegar después de pintado el resumen). Devuelve true si devolvió.
+function paGuiaValorDeMas(){
+  if(PA_GUIA.modo !== 'lineal') return false;
+  var tope = paTopeDeLaGuia(), val = paValorAceptadoDelCampo();
+  if(!(tope > 0 && val > tope + 0.5)) return false;
+  var pasos = paGuiaPasos();
+  for(var k = 0; k < pasos.length; k++){ if(pasos[k].id === 'valor') PA_GUIA.i = k; }
+  PA_GUIA.alResumen = true;
+  var caja = document.getElementById('pa-guia');
+  if(caja) caja.hidden = false;
+  paGuiaRender();
+  paGuiaAvisarTope(val, tope);
+  return true;
 }
 
 // Lo que la guía escribió, que se note en el resto de la pantalla: el botón
@@ -18353,6 +18394,7 @@ function paGuiaAtras(){
 }
 
 function paGuiaLanzar(){
+  if(paGuiaValorDeMas()) return;
   paGuiaCerrar();
   PA_SALTADOS = {};
   if(typeof analizar === 'function') analizar();

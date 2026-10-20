@@ -126,3 +126,113 @@ class TestElTopeEsElDelFreno:
         cuerpo = _funcion("paPreviewLive")
         assert "valor: Number(d.objetado_del_freno) || 0 }" in cuerpo
         assert "valor: Number(d.valor_objetado) || 0 }" not in cuerpo
+
+
+class TestDatoPorDatoConLaGlosaAnteriorEnLaCaja:
+    """Hallazgo 4. «+ › Que el motor me pregunte dato por dato» (paGuiaArrancar):
+    el valor es el 5.º paso y el texto el 6.º. La vista previa del texto nuevo
+    llega cuando se la pide paPintarPastillas; aquí se corre a mano."""
+
+    @staticmethod
+    def _lineal(tmp_path, preparar: str, pasos: str):
+        antes = (
+            _PAGINA
+            + _MAS
+            + _VISTA_PREVIA
+            + "_campo('eps-sel', 'COOSALUD EPS', ['OTRA / SIN DEFINIR', 'COOSALUD EPS']);"
+            + "_campo('etapa-v', 'INICIAL'); _campo('tono-v', 'conciliador');"
+            + "_campo('f-rad', ''); _campo('f-rec', ''); _campo('f-factura', '');"
+            + "_campo('f-radicado', ''); _campo('f-valacp', '0'); _el2('f-pdf', {files: []});"
+            + "_el2('pa-guia', {hidden: true}); _el2('pa-guia-hilo'); _el2('pa-guia-paso');"
+            + "_el2('pa-pastillas');"
+            + "var _lanzados = []; function analizar(){ _lanzados.push(_el['f-valacp'].value); }"
+            + "function paPintarPastillas(){}"
+            + "window._glosa_id_actual = null; PA_SALTADOS = {};"
+            + preparar
+        )
+        cuerpo = (
+            "var _marcas = {};"
+            "function _aviso(){ var a = _el['pa-guia-paso'].insertados; return a.length ? a[a.length - 1] : ''; }"
+            "function _id(){ var ps = paGuiaPasos(); return ps[PA_GUIA.i] ? ps[PA_GUIA.i].id : 'resumen'; }"
+            "async function _vista(objetado){ _respuestas.push(_contesta(200, {detectado: true,"
+            " valor_objetado: objetado, objetado_del_freno: objetado})); await paPreviewLive(); }"
+            "paGuiaArrancar();"
+            "paGuiaResponder('COOSALUD EPS'); paGuiaResponder('INICIAL');"
+            "paGuiaResponder({rad: '2026-09-05', rec: '2026-10-05'});"
+            "paGuiaResponder({factura: 'HUS0000777001', radicado: ''});"
+            + pasos
+            + "return {marcas: _marcas, paso: _id(), lanzados: _lanzados, valor: _el['f-valacp'].value,"
+            " glosa: _el['f-glosa'].value};"
+        )
+        return _esperar(cuerpo, tmp_path, antes)
+
+    CON_A = (
+        "_campo('f-glosa', "
+        + json.dumps(A)
+        + "); PA_OBJETADO = {texto: "
+        + json.dumps(A)
+        + ", valor: 50000};"
+    )
+    VACIA = "_campo('f-glosa', ''); PA_OBJETADO = {texto: '', valor: 0};"
+
+    def test_con_a_en_la_caja_el_valor_de_b_llega_al_resumen_y_se_manda(self, tmp_path):
+        r = self._lineal(
+            tmp_path,
+            self.CON_A,
+            "paGuiaResponder('300.000'); _marcas.tras_valor = [_id(), _aviso()];"
+            "paGuiaResponder(" + json.dumps(B) + "); await _vista(804000);"
+            "paGuiaResponder(null); _marcas.resumen = _id();"
+            "paGuiaLanzar();",
+        )
+        assert r["marcas"]["tras_valor"] == ["texto", ""], (
+            "negó 300.000 con lo objetado de la glosa anterior ($50.000)"
+        )
+        assert r["marcas"]["resumen"] == "resumen"
+        assert r["lanzados"] == ["300000"] and r["glosa"] == B
+
+    def test_con_a_en_la_caja_aunque_la_vista_previa_de_b_no_llegue(self, tmp_path):
+        r = self._lineal(
+            tmp_path,
+            self.CON_A,
+            "paGuiaResponder('300.000'); paGuiaResponder(" + json.dumps(B) + ");"
+            "paGuiaResponder(null); paGuiaLanzar();",
+        )
+        assert r["lanzados"] == ["300000"]
+
+    def test_con_la_caja_vacia_el_resumen_pide_otra_cifra(self, tmp_path):
+        r = self._lineal(
+            tmp_path,
+            self.VACIA,
+            "paGuiaResponder('900.000'); paGuiaResponder(" + json.dumps(B) + ");"
+            "await _vista(804000); paGuiaResponder(null);"
+            "_marcas.devuelto = [_id(), _aviso()]; paGuiaLanzar(); _marcas.lanzados = _lanzados.length;"
+            "paGuiaResponder('300.000'); _marcas.corregido = _id();"
+            "paGuiaLanzar();",
+        )
+        paso, aviso = r["marcas"]["devuelto"]
+        assert paso == "valor", "el resumen dejaba mandar 900.000 de una glosa de $804.000"
+        assert "$ 900.000" in aviso and "$ 804.000" in aviso
+        assert "el análisis no lo deja pasar" in aviso
+        assert r["marcas"]["lanzados"] == 0, "se lanzó un análisis que el servidor niega"
+        assert r["marcas"]["corregido"] == "resumen", "corregida la cifra vuelve al resumen"
+        assert r["lanzados"] == ["300000"]
+
+    def test_si_la_vista_previa_llega_con_el_resumen_pintado(self, tmp_path):
+        r = self._lineal(
+            tmp_path,
+            self.VACIA,
+            "paGuiaResponder('900.000'); paGuiaResponder(" + json.dumps(B) + ");"
+            "paGuiaResponder(null); _marcas.resumen = _id();"
+            "await _vista(804000); paGuiaLanzar();",
+        )
+        assert r["marcas"]["resumen"] == "resumen"
+        assert r["paso"] == "valor" and r["lanzados"] == []
+
+    def test_con_la_glosa_abierta_usa_lo_guardado_de_esa_glosa(self, tmp_path):
+        r = self._lineal(
+            tmp_path,
+            self.CON_A + "window._glosa_id_actual = 1; window._glosa_abierta_objetado = 804000;",
+            "paGuiaResponder('900.000'); _marcas.tras_valor = [_id(), _aviso()];",
+        )
+        paso, aviso = r["marcas"]["tras_valor"]
+        assert paso == "valor" and "re-analizar no lo deja pasar" in aviso
