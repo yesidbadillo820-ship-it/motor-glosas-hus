@@ -38,6 +38,19 @@ MOTIVO_DOSIS_SIN_CONFIRMAR = (
     "La partición por dosis acepta una parte que el gestor no ha confirmado"
 )
 
+# 20-10-2026 (undécima revisión en contra). El escrito nombra menos dosis que las
+# facturadas y el motor no sabe leer, sin adivinar, si es el total probado o un
+# pedazo del kardex (`glosa_service._dosis_en_duda`). Antes salía LISTO con
+# RE9901 y sin aviso, o con una partición falsa. No se reparte plata ni se pone
+# RE9801: NO LISTO hasta que el gestor lo mire. Es un defecto, no un dato que
+# falta: el texto puede estar pidiendo el 100 % de algo que no se probó. En la
+# respuesta, el motor cambia este motivo por el que trae la cifra
+# (`glosa_service.motivo_dosis_en_duda`).
+MARCA_DOSIS_EN_DUDA = "LAS DOSIS QUE PRUEBA EL ESCRITO NO SE PUEDEN LEER SIN ADIVINAR"
+MOTIVO_DOSIS_EN_DUDA = (
+    "El escrito nombra menos dosis que las facturadas y no se sabe si acepta una parte"
+)
+
 MARCAS_DE_BLOQUEO = (
     ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
     ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
@@ -156,6 +169,8 @@ MARCAS_DE_BLOQUEO = (
     ),
     # 20-10-2026 (novena revisión en contra). Ver `MARCA_DOSIS_SIN_CONFIRMAR`.
     (MARCA_DOSIS_SIN_CONFIRMAR, MOTIVO_DOSIS_SIN_CONFIRMAR),
+    # 20-10-2026 (undécima revisión en contra). Ver `MARCA_DOSIS_EN_DUDA`.
+    (MARCA_DOSIS_EN_DUDA, MOTIVO_DOSIS_EN_DUDA),
     # 09-09-2026 (caso 4). El texto de ratificación dice «se mantiene la
     # respuesta dada en trámite de la glosa inicial» sobre una factura que
     # no tiene ninguna respuesta previa registrada. Es lo primero que la

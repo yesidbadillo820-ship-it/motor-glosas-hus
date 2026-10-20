@@ -7708,11 +7708,49 @@ def _clausulas_transcritas_sin_respaldo(
 _RE_DOSIS_FACTURADAS = re.compile(
     r"(?:FACTURAD[OA]S?\s+POR|POR|FACTURAD[OA]S?:?)\s+(\d{1,4})\s+DOSIS", re.IGNORECASE
 )
-_RE_DOSIS_SOPORTADAS = re.compile(
-    r"(?:\((\d{1,4})\)|\b(\d{1,4}))\s+DOSIS\s+(?:DE\s+[^,.;]{0,40}\s+)?"
-    r"(?:ADMINISTRAD|APLICAD|REGISTRAD|SOPORTAD|EVIDENCIAD)",
-    re.IGNORECASE,
-)
+# 20-10-2026 (décima y undécima revisión en contra). La cifra de dosis probadas
+# ya no se toma de la primera «N DOSIS … ADMINISTRADAS» del escrito: la lectura
+# vive en `app.services.dosis_del_escrito` y tiene tres salidas (se parte, no se
+# parte, o queda en duda). Ver allí el porqué.
+from app.services.dosis_del_escrito import leer_dosis as _leer_dosis  # noqa: E402
+
+
+def _dosis_facturadas(texto_glosa: str) -> "Optional[int]":
+    """Las dosis que dice la glosa que se facturaron («FACTURADO POR 18 DOSIS»)."""
+    m_fact = _RE_DOSIS_FACTURADAS.search(texto_glosa or "")
+    if not m_fact:
+        return None
+    try:
+        facturadas = int(m_fact.group(1))
+    except (TypeError, ValueError):
+        return None
+    return facturadas if facturadas > 0 else None
+
+
+def _dosis_en_duda(texto_glosa: str, argumento: str) -> "Optional[dict]":
+    """Undécima revisión en contra (20-10-2026). El escrito nombra menos dosis
+    que las facturadas y el motor no puede saber, sin adivinar, si es el total
+    probado o un pedazo del kardex («15 DOSIS ADMINISTRADAS CADA 8 HORAS», «Y LAS
+    3 RESTANTES FUERON SUSPENDIDAS», «6 EN UCI Y EL RESTO EN PISO»).
+
+    Antes eso salía LISTO con RE9901 y sin aviso, o con una partición falsa.
+    Ahora no se reparte plata ni se pone RE9801: el escrito queda NO LISTO con
+    la cifra que nombra frente a las facturadas (`motivo_dosis_en_duda`). None
+    cuando la lectura parte, o cuando no hay nada que partir.
+    """
+    if not texto_glosa or not argumento:
+        return None
+    facturadas = _dosis_facturadas(texto_glosa)
+    if not facturadas:
+        return None
+    lectura = _leer_dosis(argumento, facturadas)
+    if lectura.salida != "duda" or lectura.cifra is None:
+        return None
+    return {
+        "facturadas": facturadas,
+        "cifra": lectura.cifra,
+        "sin_registro": lectura.sin_registro,
+    }
 
 
 def _particion_por_dosis(
@@ -7729,28 +7767,19 @@ def _particion_por_dosis(
     """
     if not texto_glosa or not argumento or valor_objetado <= 0:
         return None
-    m_fact = _RE_DOSIS_FACTURADAS.search(texto_glosa)
-    if not m_fact:
-        return None
-    try:
-        facturadas = int(m_fact.group(1))
-    except (TypeError, ValueError):
-        return None
-    if facturadas <= 0:
+    facturadas = _dosis_facturadas(texto_glosa)
+    if not facturadas:
         return None
 
-    m_sop = _RE_DOSIS_SOPORTADAS.search(argumento)
-    if not m_sop:
+    # Una sola cifra de dosis probadas, dicha como total y menor que las
+    # facturadas (décima y undécima revisión: `app.services.dosis_del_escrito`).
+    # Más soportadas que facturadas tampoco es una partición: es un dato raro
+    # que hay que mirar a mano, no repartir automáticamente. Lo que no se lee
+    # sin adivinar no se parte: lo frena `_dosis_en_duda`.
+    lectura = _leer_dosis(argumento, facturadas)
+    if lectura.salida != "parte" or lectura.cifra is None:
         return None
-    try:
-        soportadas = int(m_sop.group(1) or m_sop.group(2))
-    except (TypeError, ValueError):
-        return None
-
-    # Más soportadas que facturadas no es una partición: es un dato raro que
-    # hay que mirar a mano, no repartir automáticamente.
-    if soportadas >= facturadas or soportadas < 0:
-        return None
+    soportadas = lectura.cifra
 
     unitario = valor_objetado / facturadas
     no_soportadas = facturadas - soportadas
@@ -7791,7 +7820,9 @@ def _particion_por_dosis(
 # así que la plata no se mueve y el escrito queda NO LISTO hasta que el gestor
 # confirme la cifra. La marca y el motivo viven en `marcas_de_bloqueo`.
 from app.services.marcas_de_bloqueo import (  # noqa: E402
+    MARCA_DOSIS_EN_DUDA,
     MARCA_DOSIS_SIN_CONFIRMAR,
+    MOTIVO_DOSIS_EN_DUDA,
     MOTIVO_DOSIS_SIN_CONFIRMAR,
 )
 
@@ -7823,6 +7854,40 @@ def recuadro_dosis_sin_confirmar(part: dict) -> str:
         "esa plata sola: hasta que usted la confirme, la glosa queda con $0 aceptados. "
         f"Si está de acuerdo, escriba {p(part['valor_aceptar'])} en «Valor aceptado» (o "
         "use «◐ Aceptar parcial») y vuelva a analizar."
+        "</p></div>"
+    )
+
+
+def _lo_que_nombra(d: dict) -> str:
+    return f"{d['cifra']} dosis {'sin registro' if d.get('sin_registro') else 'probadas'}"
+
+
+def motivo_dosis_en_duda(d: dict) -> str:
+    """El motivo del NO LISTO cuando la lectura de las dosis queda en duda."""
+    return (
+        f"El escrito nombra {_lo_que_nombra(d)} frente a {d['facturadas']} facturadas y el "
+        "motor no puede leer, sin adivinar, si acepta una parte: confirme en el kardex cuántas "
+        "están registradas. Si faltan, escriba lo que se acepta en «Valor aceptado» (o use "
+        "«◐ Aceptar parcial») y vuelva a analizar; si están todas, el escrito tiene que "
+        "decirlo con el total antes de radicarlo"
+    )
+
+
+def recuadro_dosis_en_duda(d: dict) -> str:
+    """El aviso para el gestor. No viaja en el papel que se radica: su título es
+    una marca de `marcas_de_bloqueo` y `quitar_cuadros_de_trabajo` lo quita."""
+    return (
+        '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        f'<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ {MARCA_DOSIS_EN_DUDA}</h4>'
+        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+        f"La glosa dice que se facturaron {d['facturadas']} dosis y el escrito nombra "
+        f"{_lo_que_nombra(d)}, pero de la redacción no se sabe si es el total que prueba el "
+        "kardex o solo una parte (por día, por servicio o por la frecuencia). El motor no "
+        "reparte plata con una cifra así: no puso la partición, ni RE9801, ni recomienda "
+        "aceptar nada. Confirme en el kardex cuántas dosis están registradas. Si faltan, "
+        "escriba lo que se acepta en «Valor aceptado» (o use «◐ Aceptar parcial») y vuelva a "
+        "analizar; si están todas, el escrito tiene que decir el total antes de radicarlo."
         "</p></div>"
     )
 
@@ -18789,6 +18854,21 @@ class GlosaService:
                         f"[PARTICION-DOSIS] {_part['soportadas']}/{_part['facturadas']} "
                         f"→ RE9801, defender ${_part['valor_defender']:,.0f}"
                     )
+                elif (
+                    not _part
+                    and not _parcial
+                    and "ACEPTA PARCIALMENTE LA GLOSA POR" not in arg_ia.upper()
+                ):
+                    # 20-10-2026 (undécima revisión en contra). La cifra no se lee
+                    # sin adivinar: sin partición, sin RE9801 y sin recomendar
+                    # plata; NO LISTO con la cifra (`recuadro_dosis_en_duda`, abajo).
+                    _duda = _dosis_en_duda(texto_base, arg_ia)
+                    if _duda:
+                        _dosis_en_duda_de_lectura = _duda
+                        logger.warning(
+                            f"[PARTICION-DOSIS] en duda: el escrito nombra {_duda['cifra']} "
+                            f"de {_duda['facturadas']} dosis — NO LISTO, sin plata"
+                        )
             except Exception as _e_pd:
                 logger.debug(f"[PARTICION-DOSIS] no aplicada: {_e_pd}")
 
@@ -21978,6 +22058,14 @@ class GlosaService:
                 f"[PARTICION-DOSIS] acepta {_dosis_sin_conf['valor_aceptar']:.0f} sin "
                 "confirmar: NO LISTO hasta que el gestor escriba lo aceptado"
             )
+        # 20-10-2026 (undécima revisión en contra). Ver `MARCA_DOSIS_EN_DUDA`. El
+        # motor no recomienda ni defender el 100 % ni aceptar: lo decide el gestor.
+        _dosis_duda = locals().get("_dosis_en_duda_de_lectura")
+        if _dosis_duda:
+            dictamen = dictamen + recuadro_dosis_en_duda(_dosis_duda)
+            accion_ia = "REVISAR"
+            valor_defender_ia = 0.0
+            valor_aceptar_ia = 0.0
 
         # ── Esto no es una glosa: es una DEVOLUCIÓN (05-08-2026) ─────────
         # «DE1601 FACTURA DEVUELTA POR NO CORRESPONDER A USUARIO» se
@@ -22065,6 +22153,11 @@ class GlosaService:
                 motivo_dosis_sin_confirmar(_dosis_sin_conf)
                 if m == MOTIVO_DOSIS_SIN_CONFIRMAR
                 else m
+                for m in _motivos_bloqueo
+            ]
+        if _dosis_duda:
+            _motivos_bloqueo = [
+                motivo_dosis_en_duda(_dosis_duda) if m == MOTIVO_DOSIS_EN_DUDA else m
                 for m in _motivos_bloqueo
             ]
 
