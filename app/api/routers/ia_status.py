@@ -25,6 +25,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import get_admin
 from app.core.logging_utils import clave_para_log
 from app.core.config import get_settings
+from app.services.anthropic_endpoint import postear_async
 from app.models.db import UsuarioRecord
 
 
@@ -215,18 +216,15 @@ async def health_check(
         t0 = time.time()
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(10.0)) as client:
-                r = await client.post(
-                    "https://api.anthropic.com/v1/messages",
-                    headers={
-                        "x-api-key": cfg.anthropic_api_key,
-                        "anthropic-version": "2023-06-01",
-                        "content-type": "application/json",
-                    },
-                    json={
+                r = await postear_async(
+                    {
                         "model": "claude-haiku-4-5",
                         "max_tokens": 3,
                         "messages": [{"role": "user", "content": "ping"}],
                     },
+                    api_key=cfg.anthropic_api_key,
+                    timeout=httpx.Timeout(10.0),
+                    cliente=client,
                 )
             ms = int((time.time() - t0) * 1000)
             if r.status_code == 200:

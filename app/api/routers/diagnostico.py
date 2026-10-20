@@ -33,6 +33,7 @@ from app.database import get_db
 from app.core.logging_utils import clave_para_log, huella_de_clave
 from app.api.deps import get_admin
 from app.core.config import get_settings
+from app.services.anthropic_endpoint import postear_sync
 from app.models.db import (
     UsuarioRecord,
     GlosaRecord,
@@ -301,20 +302,15 @@ def diagnostico_completo(
                 import httpx
 
                 timeout = httpx.Timeout(_PING_TIMEOUT_S, pool=_PING_TIMEOUT_S)
-                with httpx.Client(timeout=timeout) as client:
-                    resp = client.post(
-                        "https://api.anthropic.com/v1/messages",
-                        headers={
-                            "x-api-key": anthropic_key,
-                            "anthropic-version": "2023-06-01",
-                            "content-type": "application/json",
-                        },
-                        json={
-                            "model": "claude-haiku-4-5-20251001",
-                            "max_tokens": 4,
-                            "messages": [{"role": "user", "content": "ok"}],
-                        },
-                    )
+                resp = postear_sync(
+                    {
+                        "model": "claude-haiku-4-5-20251001",
+                        "max_tokens": 4,
+                        "messages": [{"role": "user", "content": "ok"}],
+                    },
+                    api_key=anthropic_key,
+                    timeout=timeout,
+                )
                 if resp.status_code == 200:
                     return "ok", "API key OK · ping Haiku exitoso", {}
                 if resp.status_code == 400:

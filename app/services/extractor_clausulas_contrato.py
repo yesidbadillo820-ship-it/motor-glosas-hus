@@ -23,6 +23,7 @@ robusto que pdfplumber → texto plano → Claude.
 
 from app.core.config import espera_maxima
 from app.services.modelos_anthropic import temperatura_si_aplica
+from app.services.anthropic_endpoint import postear_async
 import os
 import json
 import base64
@@ -112,24 +113,20 @@ async def extraer_clausulas_desde_texto(
     )
 
     timeout = httpx.Timeout(connect=15.0, read=espera_maxima(180.0), write=30.0, pool=10.0)
-    headers = {
-        "x-api-key": api_key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-    }
 
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                "https://api.anthropic.com/v1/messages",
-                headers=headers,
-                json={
+            resp = await postear_async(
+                {
                     "model": modelo,
                     "max_tokens": 8000,
                     **temperatura_si_aplica(modelo, 0.0),
                     "system": SYSTEM_EXTRACCION,
                     "messages": [{"role": "user", "content": user_prompt}],
                 },
+                api_key=api_key,
+                timeout=timeout,
+                cliente=client,
             )
     except Exception as e:
         logger.error(f"[CLAUSULAS] Error llamando a Anthropic: {e}")
@@ -226,18 +223,11 @@ async def extraer_clausulas_desde_pdf_bytes(
     )
 
     timeout = httpx.Timeout(connect=15.0, read=espera_maxima(240.0), write=60.0, pool=10.0)
-    headers = {
-        "x-api-key": api_key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-    }
 
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                "https://api.anthropic.com/v1/messages",
-                headers=headers,
-                json={
+            resp = await postear_async(
+                {
                     "model": modelo,
                     "max_tokens": 16000,
                     **temperatura_si_aplica(modelo, 0.0),
@@ -262,6 +252,9 @@ async def extraer_clausulas_desde_pdf_bytes(
                         }
                     ],
                 },
+                api_key=api_key,
+                timeout=timeout,
+                cliente=client,
             )
     except Exception as e:
         logger.error(f"[CLAUSULAS-PDF] Error llamando a Anthropic: {e}")

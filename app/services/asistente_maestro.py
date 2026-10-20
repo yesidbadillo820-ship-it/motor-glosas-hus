@@ -36,6 +36,7 @@ Y la IA encadena: buscar_glosa → buscar_soportes → auditar_factura.
 
 from __future__ import annotations
 from app.services.modelos_anthropic import temperatura_si_aplica
+from app.services.anthropic_endpoint import postear_async
 import os
 import json
 import logging
@@ -650,11 +651,6 @@ async def chat_con_asistente(
     # api.anthropic.com—. Más vale un mensaje claro en 75 segundos que un 502
     # mudo en 100.
     timeout = httpx.Timeout(connect=10.0, read=75.0, write=30.0, pool=10.0)
-    headers = {
-        "x-api-key": api_key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-    }
 
     # Convertir historial a formato Anthropic, saneando bloques vacíos.
     # Anthropic rechaza con 400 "messages: text content blocks must be
@@ -699,10 +695,8 @@ async def chat_con_asistente(
     async with httpx.AsyncClient(timeout=timeout) as client:
         for turno in range(max_turns):
             try:
-                resp = await client.post(
-                    "https://api.anthropic.com/v1/messages",
-                    headers=headers,
-                    json={
+                resp = await postear_async(
+                    {
                         "model": modelo,
                         "max_tokens": 4000,
                         **temperatura_si_aplica(modelo, 0.2),
@@ -710,6 +704,9 @@ async def chat_con_asistente(
                         "tools": tools_finales,
                         "messages": msgs_anthropic,
                     },
+                    api_key=api_key,
+                    timeout=timeout,
+                    cliente=client,
                 )
             except Exception as e:
                 return {

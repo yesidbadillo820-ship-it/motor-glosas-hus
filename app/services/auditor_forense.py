@@ -39,6 +39,7 @@ from __future__ import annotations
 
 from app.core.config import espera_maxima
 from app.services.modelos_anthropic import temperatura_si_aplica
+from app.services.anthropic_endpoint import postear_async
 import asyncio
 import os
 import re
@@ -519,11 +520,6 @@ async def auditar_forense(
         }
 
     timeout = httpx.Timeout(connect=15.0, read=espera_maxima(240.0), write=60.0, pool=10.0)
-    headers = {
-        "x-api-key": api_key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-    }
 
     user_text = f"""FACTURA: {factura}
 
@@ -565,16 +561,17 @@ Analiza los soportes adjuntos y responde según el formato HTML especificado en 
     elif api_key:
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(
-                    "https://api.anthropic.com/v1/messages",
-                    headers=headers,
-                    json={
+                resp = await postear_async(
+                    {
                         "model": modelo,
                         "max_tokens": 6000,
                         **temperatura_si_aplica(modelo, 0.0),
                         "system": SYSTEM_AUDITOR_FORENSE,
                         "messages": [{"role": "user", "content": content_blocks}],
                     },
+                    api_key=api_key,
+                    timeout=timeout,
+                    cliente=client,
                 )
             if resp.status_code == 200:
                 data = resp.json()
