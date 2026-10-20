@@ -428,7 +428,7 @@ class TestBorrarLaCifraEsCero:
         r = _json(
             "{valor: _el['f-valacp'].value, contestado: !!PA_SALTADOS.valor}", tmp_path, antes
         )
-        assert r == {"valor": 0, "contestado": True}
+        assert r == {"valor": "0", "contestado": True}
 
     def test_seguir_sin_el_dato_deja_lo_que_habia(self, tmp_path):
         antes = (
@@ -492,13 +492,13 @@ class TestLoAceptadoNoPasaLoObjetado:
             "window._glosa_id_actual = 1; window._glosa_abierta_objetado = 804000;",
             ["300.000"],
         )
-        assert pasos[0] == {"valor": 300000, "avisos": 0}
+        assert pasos[0] == {"valor": "300000", "avisos": 0}
 
     def test_sin_objetado_conocido_no_se_adivina(self, tmp_path):
         pasos = self._responder(
             tmp_path, "window._glosa_id_actual = null; _campo('f-glosa', 'TA0201 X');", ["85.000"]
         )
-        assert pasos[0] == {"valor": 85000, "avisos": 0}
+        assert pasos[0] == {"valor": "85000", "avisos": 0}
 
 
 class TestUnaVezPorGlosa:

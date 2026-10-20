@@ -514,7 +514,8 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
         assert cuerpo.index("if(window._glosa_id_actual){") < cuerpo.index("if(glosa.length<15){")
 
     def test_abrir_la_glosa_trae_su_valor_aceptado(self):
-        assert "if(_vaGuardado) _vaGuardado.value = String(Number(g.valor_aceptado || 0));" in HTML
+        # Escrito como lo lee paLeerPesos (revisión c del 19-10: «512.4» no se leía).
+        assert "if(_vaGuardado) _vaGuardado.value = paPesosParaElCampo(g.valor_aceptado);" in HTML
 
     @pytest.mark.parametrize("modo", ["aceptar_total", "aceptar_parcial"])
     def test_la_pastilla_dice_la_aceptacion_que_se_manda(self, tmp_path, modo):
