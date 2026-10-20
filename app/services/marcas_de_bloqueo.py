@@ -32,6 +32,12 @@ MARCAS_DE_BLOQUEO = (
     ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
     # 06-10-2026 (GL-4964). Ver `factura_de_otra_fila`.
     ("LA FILA PEGADA ES DE OTRA FACTURA", "La glosa pegada es de otra factura"),
+    # 20-10-2026 (cuarta revisión en contra, p75). El campo venía vacío y la
+    # factura salió de un rótulo del texto, no de la fila (`factura_por_confirmar`).
+    (
+        "LA FACTURA DEL ESCRITO SALIÓ DEL TEXTO DE LA GLOSA",
+        "La factura salió del texto de la glosa: confírmela en el campo «N° Factura»",
+    ),
     (
         "AFIRMA CONTENIDO DE DOCUMENTOS QUE NO SE ADJUNTARON",
         "Afirma lo que dice un documento que no se adjuntó",
@@ -211,7 +217,9 @@ MARCAS_DE_BLOQUEO = (
 # Se quedan como defecto, a propósito:
 # - «La glosa pegada es de otra factura» y «No se sabe a qué entidad se le
 #   responde»: el escrito se armó con el expediente, el contrato o las normas
-#   de otro; hay que volver a analizar, no completar.
+#   de otro; hay que volver a analizar, no completar. Lo mismo «La factura
+#   salió del texto de la glosa» (p75, 20-10): si no es la de la glosa, el
+#   escrito se armó con el expediente de otro paciente.
 # - «El valor de la glosa no se puede leer sin adivinar»: decisión de Yesid del
 #   06-10 (N17), el escrito queda NO LISTO y el auditor pone la cifra.
 # - «Dice que mantiene una respuesta anterior que no aparece»: si nunca se

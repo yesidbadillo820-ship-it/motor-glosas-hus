@@ -41,8 +41,21 @@ class TestElNumeroDeFacturaSeRescataDelTexto:
                 return [{"nombre_archivo": "FEV.pdf"}] if "487175" in numero else []
 
         monkeypatch.setattr(auto, "get_indexer", lambda: _Indice())
-        texto = "Glosa de la factura HUS0000487175 y el radicado 1440278."
+        texto = "HUS0000487175\tGlosa de la factura con el radicado 1440278."
         assert _factura_que_reconoce_el_servidor(texto, "test") == "HUS0000487175"
+
+    def test_la_hus_que_nombra_la_observacion_no_cuenta(self, monkeypatch):
+        """20-10 (cuarta revisión en contra, p75): con prefijo HUS solo cuenta
+        la de la fila. Hasta el 19-10 esta prueba esperaba la HUS0000487175."""
+        import app.services.soportes_autodiscovery_service as auto
+
+        class _Indice:
+            def lookup(self, numero):
+                return [{"nombre_archivo": "FEV.pdf"}] if "487175" in numero else []
+
+        monkeypatch.setattr(auto, "get_indexer", lambda: _Indice())
+        texto = "Glosa de la factura HUS0000487175 y el radicado 1440278."
+        assert _factura_que_reconoce_el_servidor(texto, "test") == ""
 
     def test_si_dos_facturas_responden_no_se_elige_ninguna(self, monkeypatch):
         """Mirar el expediente de otro paciente es peor que no mirar ninguno."""
@@ -53,7 +66,7 @@ class TestElNumeroDeFacturaSeRescataDelTexto:
                 return [{"nombre_archivo": "FEV.pdf"}]
 
         monkeypatch.setattr(auto, "get_indexer", lambda: _IndiceQueDiceQueSiATodo())
-        texto = "Facturas HUS0000487175 y HUS0000487176 en la misma glosa."
+        texto = "HUS0000487175\tHUS0000487176\tFacturas en la misma glosa."
         assert _factura_que_reconoce_el_servidor(texto, "test") == ""
 
     def test_sin_texto_no_hace_nada(self):
