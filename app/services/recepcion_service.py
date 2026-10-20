@@ -942,11 +942,20 @@ class ResumenImportacion:
     def registrar_contestada_para_revisar(self, glosa, motivo: str, valor_del_archivo) -> None:
         """Anota una glosa ya trabajada que el gestor tiene que revisar.
 
-        `motivo`: «valor» (la entidad cambió el valor; se dejó el guardado) o
-        «ratificada» (llegó en la hoja de ratificadas con la misma factura y el
-        mismo consecutivo: eso lo decide Yesid y, mientras tanto, se hace como
-        antes).
+        `motivo`:
+          · «valor»: la entidad cambió el valor; se dejó el guardado.
+          · «ratificada»: entró por la hoja INICIAL y llegó en la de
+            ratificadas con la misma factura y el mismo consecutivo. Eso lo
+            decide Yesid y, mientras tanto, se hace como antes.
+          · «ratificada_sin_etapa»: llegó en la hoja de ratificadas, pero la
+            glosa no tiene anotado por cuál hoja entró (se cargó antes del
+            20-10-2026 o se hizo en /analizar). No se sabe si es la misma
+            ratificación vuelta a subir: se dejó como estaba.
         """
+        # Con los centavos: dos valores que difieren en centavos no pueden salir
+        # escritos iguales en el aviso. La pantalla muestra estos mismos textos.
+        from app.services.mesa_conciliacion import pesos_del_texto
+
         self.contestadas_para_revisar_total += 1
         if len(self.contestadas_para_revisar) >= 50:
             return
@@ -954,6 +963,8 @@ class ResumenImportacion:
         consecutivo = str(glosa.consecutivo_dgh or "")
         guardado = float(glosa.valor_objetado or 0)
         archivo = float(valor_del_archivo or 0)
+        aceptado = float(glosa.valor_aceptado or 0)
+        cambio_el_valor = abs(guardado - archivo) >= 0.01
         self.contestadas_para_revisar.append(
             {
                 "glosa_id": glosa.id,
@@ -961,16 +972,15 @@ class ResumenImportacion:
                 "consecutivo_dgh": consecutivo,
                 "estado": glosa.estado or "",
                 "codigo_respuesta": glosa.codigo_respuesta or "",
-                "valor_aceptado": float(glosa.valor_aceptado or 0),
+                "valor_aceptado": aceptado,
                 "motivo": motivo,
                 "valor_guardado": guardado,
                 "valor_del_archivo": archivo,
+                "valor_guardado_texto": pesos_del_texto(guardado),
+                "valor_del_archivo_texto": pesos_del_texto(archivo),
+                "valor_aceptado_texto": pesos_del_texto(aceptado),
             }
         )
-        # Con los centavos: dos valores que difieren en centavos no pueden salir
-        # escritos iguales en el aviso.
-        from app.services.mesa_conciliacion import pesos_del_texto
-
         cual = f"Factura {factura}" + (f" (consecutivo {consecutivo})" if consecutivo else "")
         if motivo == "valor":
             self.advertencias.append(
@@ -979,13 +989,27 @@ class ResumenImportacion:
                 f"archivo trae {pesos_del_texto(archivo)}. La respuesta, lo aceptado y "
                 f"el estado no se tocaron."
             )
+        elif motivo == "ratificada_sin_etapa":
+            self.advertencias.append(
+                f"{cual}: llegó en la hoja de ratificadas una glosa que ya estaba "
+                f"contestada ({glosa.estado or 'sin estado'}, {pesos_del_texto(aceptado)} "
+                f"aceptados) y no se sabe si es la misma ratificación vuelta a subir o "
+                f"una nueva: la glosa no tiene anotado por cuál hoja entró. Se dejó como "
+                f"estaba (solo se le corrigieron las fechas, el gestor, el radicado y los "
+                f"días): revísela."
+                + (
+                    f" El archivo trae {pesos_del_texto(archivo)}; se dejó el valor "
+                    f"guardado, {pesos_del_texto(guardado)}."
+                    if cambio_el_valor
+                    else ""
+                )
+            )
         else:
-            aceptado = pesos_del_texto(float(glosa.valor_aceptado or 0))
             self.advertencias.append(
                 f"{cual}: llegó como ratificada una glosa que ya estaba contestada "
-                f"({glosa.estado or 'sin estado'}, {aceptado} aceptados): revísela. "
-                f"Se pasó a RATIFICADA con el texto fijo, como antes, mientras se "
-                f"decide qué hacer en ese caso."
+                f"({glosa.estado or 'sin estado'}, {pesos_del_texto(aceptado)} aceptados): "
+                f"revísela. Se pasó a RATIFICADA con el texto fijo, como antes, mientras "
+                f"se decide qué hacer en ese caso."
             )
 
     def registrar_sin_causal(self, factura: str, entidad: str = "") -> None:
@@ -1463,6 +1487,10 @@ class RecepcionService:
                     prioridad=semaforo,
                     workflow_state=estado,
                     modelo_ia="importacion_recepcion",
+                    # Por cuál hoja entró: con esto, y no con el estado de
+                    # ahora, se decide si una hoja R vuelta a subir es la misma
+                    # etapa (séptima revisión en contra, 20-10-2026).
+                    etapa_recepcion="RATIFICADA" if ratificada else "INICIAL",
                 )
                 # Solo si se resolvió un usuario: así una reimportación sin
                 # match NUNCA borra una asignación manual previa (la clave
@@ -1494,23 +1522,39 @@ class RecepcionService:
                         continue
                     # Distinto en algún campo → actualizar (posible reimportación con correcciones)
                     respetar = glosa_ya_trabajada(existente)
-                    if (
-                        respetar
-                        and ratificada
-                        and (existente.estado or "").strip().upper() != "RATIFICADA"
-                    ):
-                        # Una glosa ya contestada que llega como ratificada con la
-                        # misma factura y el mismo consecutivo. Si es otra etapa o
-                        # la misma glosa lo decide Yesid (es plata): mientras
-                        # tanto se hace como antes y el resumen lo avisa.
-                        resumen.registrar_contestada_para_revisar(existente, "ratificada", valor)
-                        respetar = False
+                    sin_etapa = False
+                    if respetar and ratificada:
+                        # Una glosa ya contestada que llega en la hoja R. «Es la
+                        # misma etapa» se decide con la hoja por la que entró, no
+                        # con el estado de ahora: el gestor la marca respondida,
+                        # la EPS la levanta o la ratifica (séptima revisión en
+                        # contra, 20-10-2026).
+                        etapa_guardada = (existente.etapa_recepcion or "").strip().upper()
+                        if etapa_guardada == "INICIAL":
+                            # Entró por la hoja INICIAL y llega como ratificada con
+                            # la misma factura y el mismo consecutivo. Si es otra
+                            # etapa o la misma glosa lo decide Yesid (es plata):
+                            # mientras tanto se hace como antes y se avisa.
+                            resumen.registrar_contestada_para_revisar(
+                                existente, "ratificada", valor
+                            )
+                            respetar = False
+                        elif etapa_guardada != "RATIFICADA":
+                            # Sin la hoja anotada (cargada antes de este cambio o
+                            # hecha en /analizar): no se sabe si es la misma
+                            # ratificación vuelta a subir. Lado seguro: se deja
+                            # como está y se avisa.
+                            sin_etapa = True
                     if respetar:
                         # Ya trabajada: solo los datos de la recepción. Un vacío
                         # del archivo no borra lo guardado. Si la entidad cambió el
                         # valor, manda el guardado (lado seguro, como P-89 mientras
                         # Yesid decide) y el resumen avisa.
-                        if abs(float(existente.valor_objetado or 0) - float(valor)) >= 0.01:
+                        if sin_etapa:
+                            resumen.registrar_contestada_para_revisar(
+                                existente, "ratificada_sin_etapa", valor
+                            )
+                        elif abs(float(existente.valor_objetado or 0) - float(valor)) >= 0.01:
                             resumen.registrar_contestada_para_revisar(existente, "valor", valor)
                         for k in DATOS_DE_LA_RECEPCION:
                             if k in campos and campos[k] is not None:

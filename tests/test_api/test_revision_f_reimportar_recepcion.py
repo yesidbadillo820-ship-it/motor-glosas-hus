@@ -394,7 +394,8 @@ def test_la_pantalla_avisa_el_valor_cambiado(client, db_session, llamadas_ia):  
 
     assert "La entidad cambió el valor de una glosa ya contestada: revísela." in html
     assert FACTURA in html and f"consecutivo {CONSECUTIVO}" in html
-    assert "guardado $35136" in html and "el archivo trae $35137" in html
+    # Las cifras salen del texto que arma el servidor (con centavos si los hay).
+    assert "guardado $35.136" in html and "el archivo trae $35.137" in html
     assert "1 glosa ya estaba contestada." in html
     assert "la respuesta, lo aceptado y el estado quedaron como estaban" in html
 
@@ -406,7 +407,7 @@ def test_la_pantalla_avisa_la_ratificada_y_no_inventa(client, db_session, llamad
     html = _pintar_aviso(resumen)
 
     assert "Llegó como ratificada una glosa que ya estaba contestada: revísela." in html
-    assert "estaba ACEPTADA con $35136 aceptados (RE9702)" in html
+    assert "estaba ACEPTADA con $35.136 aceptados (RE9702)" in html
     assert "cambió el valor" not in html
 
 
@@ -428,11 +429,13 @@ def test_la_pantalla_escapa_lo_que_trae_el_archivo():
                     "consecutivo_dgh": "",
                     "valor_guardado": 1,
                     "valor_del_archivo": 2,
+                    "valor_guardado_texto": "<i>$1</i>",
                 }
             ],
         }
     )
     assert "<b>HUS1</b>" not in html and "&lt;b&gt;HUS1&lt;/b&gt;" in html
+    assert "<i>$1</i>" not in html and "&lt;i&gt;$1&lt;/i&gt;" in html
 
 
 def test_la_pantalla_llama_al_aviso():
@@ -444,3 +447,267 @@ def test_la_pantalla_llama_al_aviso():
     i = t.index("function mostrarResultado(d){")
     j = t.index("\n}\n", i)
     assert "htmlContestadasParaRevisar(d)" in t[i:j]
+
+
+# ── Séptima revisión en contra (20-10-2026): «la misma etapa» no se decide con
+# el estado de ahora ─────────────────────────────────────────────────────────
+#
+# El arreglo de arriba tomaba por «la misma etapa» una glosa que llegaba en la
+# hoja R solo si su `estado` de ese momento decía RATIFICADA. Pero el estado
+# cambia: el gestor marca la ratificada «respondida», la EPS la levanta, o el
+# gestor registra que la EPS ratificó una inicial. Con eso, volver a subir la
+# MISMA hoja R pisaba el papel del gestor, y una inicial que la EPS ratificó se
+# quedaba sin el texto fijo y sin aviso. Ahora la importación anota por cuál
+# hoja entró la glosa (`etapa_recepcion`) y se compara eso.
+
+
+def _transicionar(client, g, hacia):  # noqa: F811
+    r = client.post(f"/workflow/{g.id}/transicionar", json={"hacia": hacia})
+    assert r.status_code == 200, r.text
+
+
+def _decision_eps(client, g, decision, recuperado=0):  # noqa: F811
+    r = client.patch(
+        f"/glosas/{g.id}/decision-eps",
+        json={"decision_eps": decision, "valor_recuperado": recuperado},
+    )
+    assert r.status_code == 200, r.text
+
+
+def test_la_ratificada_contestada_y_marcada_respondida_se_respeta(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    """Entró por la hoja R, el gestor la contestó y la marcó «respondida».
+    Volver a subir la MISMA hoja R con la fecha corregida es la misma etapa:
+    no se cambia su papel por el texto fijo ni vuelve a RATIFICADA."""
+    _importar(db_session, hoja="R")
+    g = _la_glosa(db_session)
+    _reanalizar(client, g, modo_respuesta="defender")
+    _transicionar(client, g, "RESPONDIDA")
+    g = _la_glosa(db_session)
+    assert (g.estado, g.workflow_state) == ("RESPONDIDA", "RESPONDIDA")
+    antes = _foto(g)
+
+    res = _importar(db_session, hoja="R", fecha_rec="09/09/2026")
+
+    d = _la_glosa(db_session)
+    assert _foto(d) == antes, "se perdió el papel del gestor"
+    assert d.fecha_recepcion.date() == datetime(2026, 9, 9).date()
+    assert res.to_dict()["contestadas_respetadas"] == 1
+    assert res.to_dict()["contestadas_para_revisar"] == []
+    assert not any("llegó como ratificada" in a.lower() for a in res.advertencias)
+
+
+def test_la_ratificada_que_la_eps_levanto_se_respeta(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    """Entró por la hoja R y el gestor registró que la EPS la levantó. Volver a
+    subir la misma hoja R no la regresa a RATIFICADA (quedaría RATIFICADA con
+    la decisión LEVANTADA: una glosa que se contradice)."""
+    _importar(db_session, hoja="R")
+    g = _la_glosa(db_session)
+    _decision_eps(client, g, "LEVANTADA", 35136)
+    g = _la_glosa(db_session)
+    assert (g.estado, g.decision_eps) == ("LEVANTADA", "LEVANTADA")
+    antes = _foto(g)
+
+    res = _importar(db_session, hoja="R", fecha_rec="09/09/2026")
+
+    d = _la_glosa(db_session)
+    assert _foto(d) == antes
+    assert d.fecha_recepcion.date() == datetime(2026, 9, 9).date()
+    assert res.to_dict()["contestadas_respetadas"] == 1
+    assert res.to_dict()["contestadas_para_revisar"] == []
+
+
+def test_la_inicial_que_la_eps_ratifico_y_llega_en_la_hoja_r_va_como_antes(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    """Entró por la hoja INICIAL, se contestó y el gestor registró que la EPS la
+    ratificó (estado RATIFICADA). Cuando llega la hoja R con la misma factura y
+    el mismo consecutivo, se hace como antes del arreglo —el texto fijo de la
+    ratificación, directiva de Yesid del 19-05— y se avisa: si es otra etapa o
+    la misma glosa lo decide Yesid. Que el estado ya diga RATIFICADA no la
+    vuelve «la misma etapa»."""
+    _importar(db_session)
+    g = _la_glosa(db_session)
+    _reanalizar(client, g, modo_respuesta="defender")
+    _decision_eps(client, g, "RATIFICADA")
+    g = _la_glosa(db_session)
+    assert g.estado == "RATIFICADA"
+
+    res = _importar(db_session, hoja="R", fecha_rec="20/09/2026")
+
+    d = _la_glosa(db_session)
+    assert "RESPUESTA A GLOSA RATIFICADA" in (d.dictamen or ""), (
+        "no se puso el texto fijo de la ratificación"
+    )
+    assert (d.estado, d.workflow_state) == ("RATIFICADA", "RATIFICADA")
+    assert d.modelo_ia == "importacion_recepcion"
+    aviso = res.to_dict()["contestadas_para_revisar"]
+    assert [(a["glosa_id"], a["motivo"]) for a in aviso] == [(g.id, "ratificada")]
+    assert res.to_dict()["contestadas_respetadas"] == 0
+
+
+def test_la_inicial_que_paso_a_la_hoja_r_queda_en_esa_etapa(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    """Después de pasar de la hoja INICIAL a la R, la glosa ya es de la etapa
+    de la ratificación: si el gestor contesta la ratificada y la hoja R se
+    vuelve a subir corregida, su respuesta se respeta."""
+    g = _trabajar(client, db_session, **TRABAJOS["aceptada_100_sin_nota"])
+    _importar(db_session, hoja="R", fecha_rec="09/09/2026")
+    g = _la_glosa(db_session)
+    assert g.estado == "RATIFICADA"
+    _reanalizar(client, g, modo_respuesta="defender")
+    _transicionar(client, _la_glosa(db_session), "RESPONDIDA")
+    antes = _foto(_la_glosa(db_session))
+
+    res = _importar(db_session, hoja="R", fecha_rec="10/09/2026")
+
+    assert _foto(_la_glosa(db_session)) == antes
+    assert res.to_dict()["contestadas_respetadas"] == 1
+    assert res.to_dict()["contestadas_para_revisar"] == []
+
+
+def test_la_glosa_sin_hoja_anotada_que_llega_en_la_hoja_r_se_deja_y_se_avisa(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    """Una glosa cargada antes de que la importación anotara por cuál hoja
+    entró (o hecha a mano en /analizar) no dice de qué etapa es su respuesta.
+    Si llega en la hoja R ya contestada, no se sabe si es la misma ratificación
+    vuelta a subir o una nueva: lado seguro, se deja como estaba (solo los
+    datos de la recepción) y el resumen lo avisa para que el gestor la mire."""
+    g = _trabajar(client, db_session, **TRABAJOS["aceptada_100_con_nota"])
+    g.etapa_recepcion = None  # como las glosas que ya están en la base
+    db_session.commit()
+    antes = _foto(_la_glosa(db_session))
+
+    res = _importar(db_session, hoja="R", fecha_rec="09/09/2026", valor=35137)
+
+    d = _la_glosa(db_session)
+    assert _foto(d) == antes
+    assert d.fecha_recepcion.date() == datetime(2026, 9, 9).date()
+    aviso = res.to_dict()["contestadas_para_revisar"]
+    assert [(a["glosa_id"], a["motivo"]) for a in aviso] == [(g.id, "ratificada_sin_etapa")]
+    assert aviso[0]["valor_del_archivo"] == 35137 and aviso[0]["valor_guardado"] == 35136
+    assert res.to_dict()["contestadas_respetadas"] == 1
+    assert any("no se sabe si es la misma" in a.lower() and FACTURA in a for a in res.advertencias)
+
+
+def test_la_tabla_tiene_donde_anotar_la_hoja():
+    """La base del hospital ya tiene glosas: la columna hay que agregarla en
+    caliente, no solo declararla en el modelo."""
+    import inspect
+
+    from app import main
+
+    assert hasattr(GlosaRecord, "etapa_recepcion")
+    assert GlosaRecord.__table__.c.etapa_recepcion.default is None
+    assert '("etapa_recepcion", "VARCHAR(20)")' in inspect.getsource(main)
+
+
+# ── La pantalla escribe los centavos ───────────────────────────────────────
+
+
+def _pintar_con_el_formato_real(resumen: dict) -> str:
+    """Como `_pintar_aviso`, pero con el `window.SDS_FMT` de verdad de
+    static/sinac-ux.js (redondea a pesos)."""
+    import json
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    if not shutil.which("node"):  # pragma: no cover
+        pytest.skip("node no está instalado en este entorno")
+    static = Path(__file__).resolve().parents[2] / "static"
+    t = (static / "importar-recepcion.html").read_text(encoding="utf-8")
+    ux = (static / "sinac-ux.js").read_text(encoding="utf-8")
+    i = t.index("function esc(v){")
+    j = t.index("function htmlContestadasParaRevisar(d){")
+    fin = t.index("\n}\n", j) + 3
+    guion = (
+        "global.window={};global.document={readyState:'loading',addEventListener:function(){}};\n"
+        + ux
+        + "\n"
+        + t[i:fin]
+        + f"\nconsole.log(htmlContestadasParaRevisar({json.dumps(resumen, ensure_ascii=False)}));"
+    )
+    r = subprocess.run(
+        ["node", "-e", guion], capture_output=True, text=True, timeout=60, encoding="utf-8"
+    )
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+def test_la_pantalla_escribe_los_centavos(client, db_session, llamadas_ia):  # noqa: F811
+    """Guardado $40.659,50 y el archivo trae $40.660: el aviso pide revisar
+    plata, así que las dos cifras no pueden salir escritas iguales."""
+    _importar(db_session, valor=40_659.5)
+    g = _la_glosa(db_session)
+    _reanalizar(client, g, modo_respuesta="aceptar_total")
+    g = _la_glosa(db_session)
+    assert (g.valor_objetado, g.valor_aceptado) == (40_659.5, 40_659.5)
+
+    resumen = _importar(db_session, valor=40_660).to_dict()
+
+    aviso = resumen["contestadas_para_revisar"]
+    assert [a["motivo"] for a in aviso] == ["valor"]
+    html = _pintar_con_el_formato_real(resumen)
+    m = re.search(r"guardado (.+?) · el archivo trae (.+?)</li>", html)
+    assert m, html
+    assert m.group(1) != m.group(2), html
+    assert m.group(1) == "$40.659,50" and m.group(2) == "$40.660", html
+    # El texto lo arma el servidor, igual al de las advertencias del resumen.
+    assert aviso[0]["valor_guardado_texto"] == "$40.659,50"
+    assert aviso[0]["valor_del_archivo_texto"] == "$40.660"
+
+
+def test_la_pantalla_escribe_los_centavos_de_lo_aceptado():
+    html = _pintar_con_el_formato_real(
+        {
+            "contestadas_respetadas": 0,
+            "contestadas_para_revisar": [
+                {
+                    "motivo": "ratificada",
+                    "factura": "HUS1",
+                    "estado": "ACEPTADA",
+                    "codigo_respuesta": "RE9702",
+                    "valor_aceptado": 40_659.5,
+                    "valor_aceptado_texto": "$40.659,50",
+                }
+            ],
+        }
+    )
+    assert "estaba ACEPTADA con $40.659,50 aceptados (RE9702)" in html, html
+
+
+def test_la_pantalla_avisa_la_glosa_sin_hoja_anotada(client, db_session, llamadas_ia):  # noqa: F811
+    """Con el resumen de verdad: dice que se dejó como estaba, con las dos
+    cifras si el valor cambió, y no dice que se pasó a RATIFICADA."""
+    g = _trabajar(client, db_session, **TRABAJOS["aceptada_100_sin_nota"])
+    g.etapa_recepcion = None
+    db_session.commit()
+    resumen = _importar(db_session, hoja="R", fecha_rec="09/09/2026", valor=35137).to_dict()
+
+    html = _pintar_con_el_formato_real(resumen)
+
+    assert (
+        "Llegó en la hoja de ratificadas una glosa ya contestada que no tiene anotado "
+        "por cuál hoja entró: revísela." in html
+    ), html
+    assert "se dejaron como estaban" in html
+    assert "está ACEPTADA con $35.136 aceptados (RE9702)" in html, html
+    assert "guardado $35.136 · el archivo trae $35.137" in html, html
+    assert "Se pasaron a RATIFICADA" not in html
+    assert "1 glosa ya estaba contestada." in html
