@@ -792,6 +792,90 @@ def _dictamen_extemporanea(eps: str, factura: str, dias_transcurridos: int) -> s
     """.strip()
 
 
+# ── Volver a subir la recepción no pisa una glosa ya trabajada ──────────────
+# Sexta revisión en contra (20-10-2026; lo propuso Claude). Antes, si el
+# archivo se volvía a subir con una celda corregida (VALOR GLOSA o FECHA
+# RECEPCION), la fila dejaba de ser un duplicado exacto y se le copiaban
+# encima todos los campos: lo aceptado en $0, el estado en RADICADA, el
+# letrero en el papel, y además iba a la IA de la importación, que siempre
+# defiende. Una glosa aceptada al 100 % terminaba RESPONDIDA con $0 aceptados
+# y un papel «NO ACEPTA», y así salía en el Excel del DGH.
+
+# Lo que la propia importación escribe en `modelo_ia`.
+MODELO_IMPORTACION = "importacion_recepcion"
+
+# Lo único que la recepción le corrige a una glosa ya trabajada: las fechas, el
+# gestor, el radicado y los días. Nada de la plata, del estado ni del papel.
+DATOS_DE_LA_RECEPCION = (
+    "numero_radicado",
+    "gestor_nombre",
+    "auditor_email",
+    "tecnico_recepcion",
+    "fecha_radicacion_factura",
+    "fecha_documento_dgh",
+    "fecha_recepcion",
+    "fecha_entrega",
+    "fecha_vencimiento",
+    "es_devolucion",
+    "radicado_info",
+    "referencia",
+    "observacion_tecnico",
+    "tipo_glosa_excel",
+    "profesional_medico",
+    "dias_restantes",
+    "dias_radicacion_dgh",
+    "prioridad",
+)
+
+# Estados en que la glosa todavía espera su primera respuesta: así la dejan la
+# importación (RADICADA), el detector de soportes, la regla IA_SOLO_COMPLEJAS
+# y el rescate de las 6 a. m.
+_ESTADOS_QUE_ESPERAN_RESPUESTA = frozenset(
+    {"", "RADICADA", "BORRADOR", "EN_REVISION", "REQUIERE_SOPORTES", "PENDIENTE_MANUAL"}
+)
+# `workflow_state` que ponen la importación (el mismo estado) y la IA (BORRADOR).
+_FLUJO_SIN_TRABAJAR = frozenset({"", "RADICADA", "BORRADOR", "RATIFICADA", "EXTEMPORANEA"})
+# El encabezado del texto fijo que escribe la importación en cada caso.
+_TEXTO_FIJO_DE_LA_IMPORTACION = {
+    "RATIFICADA": "RESPUESTA A GLOSA RATIFICADA",
+    "EXTEMPORANEA": "GLOSA EXTEMPORÁNEA (",
+}
+
+
+def glosa_ya_trabajada(glosa) -> bool:
+    """¿La glosa tiene trabajo que volver a subir la recepción no puede pisar?
+
+    Sí, si alguien ya la decidió (`decision_ya_tomada`: lo aceptado, el
+    código, la nota crédito, el veredicto de la EPS, la radicación), si su
+    papel ya es una respuesta (`dictamen_ya_es_respuesta`) o si su estado ya no
+    es uno de espera. No, si sigue tal como la dejó la importación: el letrero,
+    o el texto fijo de la ratificada o la extemporánea que nadie ha tocado. Ese
+    texto lo rehace la importación, como siempre (si la fecha corregida dice que
+    ya no es extemporánea, vuelve a quedar pendiente).
+    """
+    from app.services.auto_responder_service import (
+        decision_ya_tomada,
+        dictamen_ya_es_respuesta,
+    )
+
+    if decision_ya_tomada(glosa):
+        return True
+    if (glosa.workflow_state or "").strip().upper() not in _FLUJO_SIN_TRABAJAR:
+        return True
+    estado = (glosa.estado or "").strip().upper()
+    if estado in _ESTADOS_QUE_ESPERAN_RESPUESTA:
+        return dictamen_ya_es_respuesta(glosa.dictamen)
+    encabezado = _TEXTO_FIJO_DE_LA_IMPORTACION.get(estado)
+    if encabezado:
+        sin_tocar = (
+            (glosa.modelo_ia or "").strip() == MODELO_IMPORTACION
+            and not glosa.dictamen_generado_en
+            and encabezado in (glosa.dictamen or "")
+        )
+        return not sin_tocar
+    return True
+
+
 class ResumenImportacion:
     def __init__(self):
         self.total = 0
@@ -847,6 +931,86 @@ class ResumenImportacion:
         # archivo salga con evidencia y no con una impresión.
         self.sin_causal: int = 0
         self.sin_causal_detalle: list[dict] = []
+        # 20-10-2026 (sexta revisión en contra): glosas ya trabajadas que
+        # volvieron en el archivo. A las «respetadas» solo se les corrigieron
+        # los datos de la recepción; las «para revisar» las tiene que mirar el
+        # gestor (la entidad cambió el valor, o llegaron como ratificadas).
+        self.contestadas_respetadas: int = 0
+        self.contestadas_para_revisar: list[dict] = []
+        self.contestadas_para_revisar_total: int = 0
+
+    def registrar_contestada_para_revisar(self, glosa, motivo: str, valor_del_archivo) -> None:
+        """Anota una glosa ya trabajada que el gestor tiene que revisar.
+
+        `motivo`:
+          · «valor»: la entidad cambió el valor; se dejó el guardado.
+          · «ratificada»: entró por la hoja INICIAL y llegó en la de
+            ratificadas con la misma factura y el mismo consecutivo. Eso lo
+            decide Yesid y, mientras tanto, se hace como antes.
+          · «ratificada_sin_etapa»: llegó en la hoja de ratificadas, pero la
+            glosa no tiene anotado por cuál hoja entró (se cargó antes del
+            20-10-2026 o se hizo en /analizar). No se sabe si es la misma
+            ratificación vuelta a subir: se dejó como estaba.
+        """
+        # Con los centavos: dos valores que difieren en centavos no pueden salir
+        # escritos iguales en el aviso. La pantalla muestra estos mismos textos.
+        from app.services.mesa_conciliacion import pesos_del_texto
+
+        self.contestadas_para_revisar_total += 1
+        if len(self.contestadas_para_revisar) >= 50:
+            return
+        factura = str(glosa.factura or "")
+        consecutivo = str(glosa.consecutivo_dgh or "")
+        guardado = float(glosa.valor_objetado or 0)
+        archivo = float(valor_del_archivo or 0)
+        aceptado = float(glosa.valor_aceptado or 0)
+        cambio_el_valor = abs(guardado - archivo) >= 0.01
+        self.contestadas_para_revisar.append(
+            {
+                "glosa_id": glosa.id,
+                "factura": factura,
+                "consecutivo_dgh": consecutivo,
+                "estado": glosa.estado or "",
+                "codigo_respuesta": glosa.codigo_respuesta or "",
+                "valor_aceptado": aceptado,
+                "motivo": motivo,
+                "valor_guardado": guardado,
+                "valor_del_archivo": archivo,
+                "valor_guardado_texto": pesos_del_texto(guardado),
+                "valor_del_archivo_texto": pesos_del_texto(archivo),
+                "valor_aceptado_texto": pesos_del_texto(aceptado),
+            }
+        )
+        cual = f"Factura {factura}" + (f" (consecutivo {consecutivo})" if consecutivo else "")
+        if motivo == "valor":
+            self.advertencias.append(
+                f"{cual}: la entidad cambió el valor de una glosa ya contestada: "
+                f"revísela. Se dejó el valor guardado, {pesos_del_texto(guardado)}; el "
+                f"archivo trae {pesos_del_texto(archivo)}. La respuesta, lo aceptado y "
+                f"el estado no se tocaron."
+            )
+        elif motivo == "ratificada_sin_etapa":
+            self.advertencias.append(
+                f"{cual}: llegó en la hoja de ratificadas una glosa que ya estaba "
+                f"contestada ({glosa.estado or 'sin estado'}, {pesos_del_texto(aceptado)} "
+                f"aceptados) y no se sabe si es la misma ratificación vuelta a subir o "
+                f"una nueva: la glosa no tiene anotado por cuál hoja entró. Se dejó como "
+                f"estaba (solo se le corrigieron las fechas, el gestor, el radicado y los "
+                f"días): revísela."
+                + (
+                    f" El archivo trae {pesos_del_texto(archivo)}; se dejó el valor "
+                    f"guardado, {pesos_del_texto(guardado)}."
+                    if cambio_el_valor
+                    else ""
+                )
+            )
+        else:
+            self.advertencias.append(
+                f"{cual}: llegó como ratificada una glosa que ya estaba contestada "
+                f"({glosa.estado or 'sin estado'}, {pesos_del_texto(aceptado)} aceptados): "
+                f"revísela. Se pasó a RATIFICADA con el texto fijo, como antes, mientras "
+                f"se decide qué hacer en ese caso."
+            )
 
     def registrar_sin_causal(self, factura: str, entidad: str = "") -> None:
         self.sin_causal += 1
@@ -883,6 +1047,9 @@ class ResumenImportacion:
             "advertencias": self.advertencias,
             "sin_causal": self.sin_causal,
             "sin_causal_detalle": self.sin_causal_detalle,
+            "contestadas_respetadas": self.contestadas_respetadas,
+            "contestadas_para_revisar": self.contestadas_para_revisar,
+            "contestadas_para_revisar_total": self.contestadas_para_revisar_total,
         }
 
 
@@ -1320,6 +1487,10 @@ class RecepcionService:
                     prioridad=semaforo,
                     workflow_state=estado,
                     modelo_ia="importacion_recepcion",
+                    # Por cuál hoja entró: con esto, y no con el estado de
+                    # ahora, se decide si una hoja R vuelta a subir es la misma
+                    # etapa (séptima revisión en contra, 20-10-2026).
+                    etapa_recepcion="RATIFICADA" if ratificada else "INICIAL",
                 )
                 # Solo si se resolvió un usuario: así una reimportación sin
                 # match NUNCA borra una asignación manual previa (la clave
@@ -1350,8 +1521,52 @@ class RecepcionService:
                             resumen.glosas_ids_todas.append(existente.id)
                         continue
                     # Distinto en algún campo → actualizar (posible reimportación con correcciones)
-                    for k, v in campos.items():
-                        setattr(existente, k, v)
+                    respetar = glosa_ya_trabajada(existente)
+                    sin_etapa = False
+                    if respetar and ratificada:
+                        # Una glosa ya contestada que llega en la hoja R. «Es la
+                        # misma etapa» se decide con la hoja por la que entró, no
+                        # con el estado de ahora: el gestor la marca respondida,
+                        # la EPS la levanta o la ratifica (séptima revisión en
+                        # contra, 20-10-2026).
+                        etapa_guardada = (existente.etapa_recepcion or "").strip().upper()
+                        if etapa_guardada == "INICIAL":
+                            # Entró por la hoja INICIAL y llega como ratificada con
+                            # la misma factura y el mismo consecutivo. Si es otra
+                            # etapa o la misma glosa lo decide Yesid (es plata):
+                            # mientras tanto se hace como antes y se avisa.
+                            resumen.registrar_contestada_para_revisar(
+                                existente, "ratificada", valor
+                            )
+                            respetar = False
+                        elif etapa_guardada != "RATIFICADA":
+                            # Sin la hoja anotada (cargada antes de este cambio o
+                            # hecha en /analizar): no se sabe si es la misma
+                            # ratificación vuelta a subir. Lado seguro: se deja
+                            # como está y se avisa.
+                            sin_etapa = True
+                    if respetar:
+                        # Ya trabajada: solo los datos de la recepción. Un vacío
+                        # del archivo no borra lo guardado. Si la entidad cambió el
+                        # valor, manda el guardado (lado seguro, como P-89 mientras
+                        # Yesid decide) y el resumen avisa.
+                        if sin_etapa:
+                            resumen.registrar_contestada_para_revisar(
+                                existente, "ratificada_sin_etapa", valor
+                            )
+                        elif abs(float(existente.valor_objetado or 0) - float(valor)) >= 0.01:
+                            resumen.registrar_contestada_para_revisar(existente, "valor", valor)
+                        for k in DATOS_DE_LA_RECEPCION:
+                            if k in campos and campos[k] is not None:
+                                setattr(existente, k, campos[k])
+                        resumen.contestadas_respetadas += 1
+                        requiere_ia = False
+                        # El resumen y el correo dicen lo que quedó en la base.
+                        estado = existente.estado or estado
+                        valor = float(existente.valor_objetado or 0)
+                    else:
+                        for k, v in campos.items():
+                            setattr(existente, k, v)
                     resumen.actualizadas += 1
                     if existente.id is not None:
                         if requiere_ia:

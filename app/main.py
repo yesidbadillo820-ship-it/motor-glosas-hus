@@ -424,6 +424,9 @@ async def lifespan(app: FastAPI):
         ("nota_credito_observacion", "TEXT"),
         # Stale-detection del dictamen vs tarifas/contratos cargados después.
         ("dictamen_generado_en", "TIMESTAMP WITH TIME ZONE"),
+        # Por cuál hoja de la recepción entró la glosa (20-10-2026). Las
+        # viejas quedan en blanco, que es la verdad.
+        ("etapa_recepcion", "VARCHAR(20)"),
     ]
     for col_name, col_ddl in _HISTORIAL_MISSING_COLUMNS:
         try:

@@ -470,6 +470,9 @@ function mostrarResultado(d){
       + '</div>';
   }
 
+  // Glosas ya contestadas que volvieron en el archivo (sexta revisión, 20-10).
+  om.innerHTML += htmlContestadasParaRevisar(d);
+
   const errs = document.getElementById('errores');
   errs.innerHTML = '';
   if(d.errores && d.errores.length){
@@ -516,6 +519,95 @@ function pesos(v){
   if (window.SDS_FMT && window.SDS_FMT.cop) return window.SDS_FMT.cop(v);
   var n = Math.round(Number(v || 0)) || 0;              // respaldo si aún no cargó
   return '$' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+// ── Glosas ya contestadas que volvieron en el archivo ─────────────────────
+// 20-10-2026 (sexta revisión en contra). Volver a subir la recepción con una
+// celda corregida ya no pisa una glosa contestada: solo se le corrigen las
+// fechas, el gestor, el radicado y los días. Lo que el gestor tiene que mirar
+// se dice aquí, con la factura y las dos cifras:
+//   • «valor»: la entidad cambió el valor de una glosa ya contestada; se dejó
+//     el valor guardado.
+//   • «ratificada»: entró por la hoja INICIAL y llegó como ratificada, ya
+//     contestada, con la misma factura y el mismo consecutivo; se pasó a
+//     RATIFICADA como antes, mientras Yesid decide qué hacer en ese caso.
+//   • «ratificada_sin_etapa»: llegó en la hoja de ratificadas una glosa ya
+//     contestada que no tiene anotado por cuál hoja entró; se dejó como estaba.
+// Las cifras las escribe el servidor (`valor_guardado_texto`…), con los
+// centavos: el formato de la página redondea a pesos, y dos valores que
+// difieren en centavos saldrían escritos iguales en un aviso que pide revisar
+// plata (séptima revisión en contra, 20-10-2026).
+function htmlContestadasParaRevisar(d){
+  d = d || {};
+  var lista = d.contestadas_para_revisar || [];
+  var respetadas = d.contestadas_respetadas || 0;
+  var total = d.contestadas_para_revisar_total || lista.length;
+  if(!lista.length && !respetadas) return '';
+  function cual(x){
+    return esc(x.factura) + (x.consecutivo_dgh ? ' (consecutivo ' + esc(x.consecutivo_dgh) + ')' : '');
+  }
+  function plata(x, campo){
+    var texto = x[campo + '_texto'];
+    return texto ? esc(texto) : pesos(x[campo]);
+  }
+  var porValor = lista.filter(function(x){ return x.motivo === 'valor'; });
+  var ratificadas = lista.filter(function(x){ return x.motivo === 'ratificada'; });
+  var sinEtapa = lista.filter(function(x){ return x.motivo === 'ratificada_sin_etapa'; });
+  var html = '<div id="contestadas-aviso" style="background:var(--sds-revisar-bg,#FFF3E0);'
+    + 'border:1px solid var(--sds-revisar,#8A6200);border-radius:8px;padding:12px;'
+    + 'color:var(--sds-revisar,#8A6200);font-size:13px;line-height:1.6;margin-top:10px">';
+  if(respetadas){
+    html += '<b>' + respetadas + (respetadas === 1 ? ' glosa ya estaba contestada.' : ' glosas ya estaban contestadas.')
+      + '</b> Solo se les corrigieron las fechas, el gestor, el radicado y los días: '
+      + 'la respuesta, lo aceptado y el estado quedaron como estaban.';
+  }
+  if(porValor.length){
+    html += (respetadas ? '<br><br>' : '')
+      + '<b>! ' + (porValor.length === 1
+        ? 'La entidad cambió el valor de una glosa ya contestada: revísela.'
+        : 'La entidad cambió el valor de ' + porValor.length + ' glosas ya contestadas: revíselas.')
+      + '</b> Se dejó el valor guardado.<ul style="margin:4px 0 0 18px">'
+      + porValor.map(function(x){
+          return '<li>' + cual(x) + ': guardado ' + plata(x, 'valor_guardado')
+            + ' · el archivo trae ' + plata(x, 'valor_del_archivo') + '</li>';
+        }).join('')
+      + '</ul>';
+  }
+  if(ratificadas.length){
+    html += (respetadas || porValor.length ? '<br>' : '')
+      + '<b>! ' + (ratificadas.length === 1
+        ? 'Llegó como ratificada una glosa que ya estaba contestada: revísela.'
+        : 'Llegaron como ratificadas ' + ratificadas.length + ' glosas que ya estaban contestadas: revíselas.')
+      + '</b> Se pasaron a RATIFICADA con el texto fijo, como antes, mientras se decide qué hacer en ese caso.'
+      + '<ul style="margin:4px 0 0 18px">'
+      + ratificadas.map(function(x){
+          return '<li>' + cual(x) + ': estaba ' + esc(x.estado) + ' con '
+            + plata(x, 'valor_aceptado') + ' aceptados' + (x.codigo_respuesta ? ' (' + esc(x.codigo_respuesta) + ')' : '')
+            + '</li>';
+        }).join('')
+      + '</ul>';
+  }
+  if(sinEtapa.length){
+    html += (respetadas || porValor.length || ratificadas.length ? '<br>' : '')
+      + '<b>! ' + (sinEtapa.length === 1
+        ? 'Llegó en la hoja de ratificadas una glosa ya contestada que no tiene anotado por cuál hoja entró: revísela.'
+        : 'Llegaron en la hoja de ratificadas ' + sinEtapa.length + ' glosas ya contestadas que no tienen anotado por cuál hoja entraron: revíselas.')
+      + '</b> No se sabe si es la misma ratificación vuelta a subir o una nueva, así que se dejaron como estaban.'
+      + '<ul style="margin:4px 0 0 18px">'
+      + sinEtapa.map(function(x){
+          var cambio = Math.abs(Number(x.valor_guardado || 0) - Number(x.valor_del_archivo || 0)) >= 0.01;
+          return '<li>' + cual(x) + ': está ' + esc(x.estado) + ' con '
+            + plata(x, 'valor_aceptado') + ' aceptados' + (x.codigo_respuesta ? ' (' + esc(x.codigo_respuesta) + ')' : '')
+            + (cambio ? ' · guardado ' + plata(x, 'valor_guardado') + ' · el archivo trae ' + plata(x, 'valor_del_archivo') : '')
+            + '</li>';
+        }).join('')
+      + '</ul>';
+  }
+  if(total > lista.length){
+    html += '<span style="font-size:12px;opacity:.85">… y ' + (total - lista.length) + ' más.</span>';
+  }
+  html += '</div>';
+  return html;
 }
 
 // ── A quién le llegó el correo, y a quién NO ──────────────────────────────
