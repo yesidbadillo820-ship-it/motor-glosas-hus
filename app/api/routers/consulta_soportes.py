@@ -120,6 +120,9 @@ class SoporteOmitido(BaseModel):
     # Si podía traer lo preguntado (no lo traen el RIPS, el XML de la factura,
     # el CUV ni un repetido). Si podía, la respuesta no es «no aparece».
     podia_tenerlo: bool = True
+    # La frase de arriba (o el aviso) ya lo nombra: la tarjeta no lo repite.
+    # La frase nombra los primeros 6; los demás los lista la tarjeta.
+    en_la_frase: bool = False
 
 
 class RespuestaConsultaSoportes(BaseModel):

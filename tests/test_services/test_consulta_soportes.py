@@ -1601,11 +1601,18 @@ class TestLasQueLoDicenConOtrasPalabras:
 
     def test_lo_que_se_llena_va_entero(self):
         """De una página que no nombra lo preguntado no hay «pedazo donde se
-        nombra»: o va entera o queda sin ver."""
+        nombra»: o va entera o queda sin ver. Cambió a propósito (revisión c
+        del 19-10, hallazgo 13): la larga va entera si cabe en lo que queda
+        del cupo; antes quedaba sin ver aunque sobrara casi todo."""
         larga = [f"renglon {i} " + "x" * 90 for i in range(70)]  # más de TOPE_POR_PAGINA
         docs = _docs([larga, RELLENO[:5], RELLENO[:5], PAGINA_QX])
         assert len(docs[0].paginas[0]) > cs.TOPE_POR_PAGINA
         sel = cs.escoger_paginas(docs, PREGUNTA_DE_YESID)
+        assert sel.elegidas == [(0, 0), (0, 1), (0, 2), (0, 3)]
+        assert sel.pedazos[(0, 0)] == docs[0].paginas[0].strip()
+        assert sel.recortadas == [] and sel.sin_ver == []
+        # Si no cabe en lo que queda del cupo, queda sin ver: nunca un pedazo.
+        sel = cs.escoger_paginas(docs, PREGUNTA_DE_YESID, tope=3_000)
         assert sel.elegidas == [(0, 1), (0, 2), (0, 3)]
         assert sel.recortadas == [] and sel.sin_ver == [(0, 0)]
 
@@ -1838,3 +1845,569 @@ class TestElPdfConClave:
         )
         docs = asyncio.run(cs.leer_documentos([("QX.pdf", datos, cs.ORIGEN_SUBIDO)]))
         assert docs[0].abierto and "colecistectomia" in docs[0].planas[0]
+
+
+# ── Revisión en contra c del 19-10 (tercera ronda) ──────────────────────────
+# Estas reglas (escaneada, duda, «podía tenerlo») van por su tercera ronda:
+# las clases de arriba (rondas 1 y 2) siguen corriendo junto con estas, para
+# que un arreglo no tumbe otro.
+
+NOTA_CORTA = [
+    "HOSPITAL UNIVERSITARIO DE SANTANDER - DESCRIPCION QUIRURGICA",
+    "Paciente: XXXX  Historia: 123456  Fecha: 12/07/2026",
+    "Procedimiento realizado: COLECISTECTOMIA LAPAROSCOPICA",
+    "Se realiza colecistectomia laparoscopica sin complicaciones, sangrado minimo.",
+    "Se extrae vesicula por puerto umbilical. Hemostasia adecuada. Cierre por planos.",
+    "Diagnostico postoperatorio: colelitiasis. Plan: traslado a recuperacion, analgesia.",
+]
+FIRMA = ["DR. JUAN CARLOS PEREZ GOMEZ", "Cirujano general - RM 123456"]
+INFORME_ARRIBA = [
+    "INFORME DE COLONOSCOPIA - HOSPITAL UNIVERSITARIO DE SANTANDER",
+    "Paciente: XXXX Historia 123456 Fecha 12/07/2026",
+    "Medico: DR. JUAN CARLOS PEREZ GOMEZ - Gastroenterologo",
+    "Indicacion: sangrado digestivo bajo. Preparacion adecuada Boston 8.",
+    "Sedacion: propofol por anestesiologia. Equipo: Olympus CF-HQ190.",
+]
+INFORME_ABAJO = [
+    "Hallazgos: se realiza polipectomia con asa fria de polipo sesil de 8 mm en colon sigmoide.",
+    "Conclusion: colonoscopia total con polipectomia. Se envia a patologia.",
+]
+FOTOS = [(20, 200, 297, 450), (298, 200, 575, 450), (20, 451, 297, 700), (298, 451, 575, 700)]
+
+
+def _texto_sobre_imagen(
+    arriba: list[str],
+    abajo: list[str],
+    *,
+    fondo: bool = True,
+    fotos: list[tuple[int, int, int, int]] | None = None,
+) -> bytes:
+    """Una página de TEXTO con una imagen grande: un membrete de toda la hoja
+    (`fondo`) o fotos en el medio (`fotos`); la nota (o el encabezado) arriba
+    y la firma (o la conclusión) abajo. El cuerpo de la página no tiene
+    texto: así salía «escaneada»."""
+    pymupdf = pytest.importorskip("pymupdf")
+    pdf = pymupdf.open()
+    p = pdf.new_page(width=595, height=842)
+    imagen = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 60, 80), 0)
+    imagen.clear_with(245)
+    if fondo:
+        p.insert_image(p.rect, pixmap=imagen, overlay=False)
+    for caja in fotos or []:
+        p.insert_image(pymupdf.Rect(*caja), pixmap=imagen, keep_proportion=False)
+    for k, linea in enumerate(arriba):
+        p.insert_text((40, 110 + 14 * k), linea, fontsize=10)
+    for k, linea in enumerate(abajo):
+        p.insert_text((40, 720 + 14 * k), linea, fontsize=10)
+    return pdf.tobytes()
+
+
+def _girada(datos: bytes, grados: int) -> bytes:
+    pymupdf = pytest.importorskip("pymupdf")
+    pdf = pymupdf.open(stream=datos, filetype="pdf")
+    for p in pdf:
+        p.set_rotation(grados)
+    return pdf.tobytes()
+
+
+def _marco_medido(encabezado: int, pie: int, puntos: int) -> bytes:
+    """El marco del escáner de gestión documental: la hoja es una imagen y,
+    encima, `encabezado` renglones arriba y `pie` abajo, de `puntos`."""
+    pymupdf = pytest.importorskip("pymupdf")
+    pdf = pymupdf.open()
+    p = pdf.new_page(width=595, height=842)
+    imagen = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 60, 80), 0)
+    imagen.clear_with(230)
+    p.insert_image(p.rect, pixmap=imagen)
+    renglon = (
+        "Paciente: MARIA FERNANDA LOPEZ RUIZ CC 1098765432 EPS NUEVA EPS Servicio CIRUGIA "
+        "GENERAL Cama 412"
+    )
+    for k in range(encabezado):
+        p.insert_text((20, 15 + k * puntos * 1.25), renglon, fontsize=puntos)
+    for k in range(pie):
+        p.insert_text((20, 827 - (pie - 1 - k) * puntos * 1.25), renglon, fontsize=puntos)
+    return pdf.tobytes()
+
+
+def _leida(nombre: str, datos: bytes) -> cs.Documento:
+    return asyncio.run(cs.leer_documentos([(nombre, datos, cs.ORIGEN_SUBIDO)]))[0]
+
+
+class TestLaPaginaDeTextoConUnaImagenGrande:
+    """Revisión c, hallazgo 8: una nota corta impresa sobre un membrete de
+    toda la hoja, o un informe con fotos en el medio, tienen el texto arriba
+    y abajo, como el marco del escáner, y salían «escaneadas»: la IA nunca
+    veía la nota y la tarjeta decía que la página no tiene texto. Lo que las
+    separa es cuánto de la hoja cubre su texto."""
+
+    PREGUNTA = "¿Dónde dice que se le realizó la colecistectomía, la fecha y el médico?"
+
+    def test_la_nota_sobre_un_membrete_de_toda_la_hoja_no_es_escaneada(self):
+        doc = _leida("DQX.pdf", _texto_sobre_imagen(NOTA_CORTA, FIRMA))
+        assert doc.letras[0] >= cs.MAX_LETRAS_ESCANEADA
+        assert doc.escaneadas == set() and doc.con_texto(0)
+
+    def test_con_la_firma_pegada_a_la_nota_tampoco(self):
+        doc = _leida("DQX.pdf", _texto_sobre_imagen(NOTA_CORTA + [""] + FIRMA, []))
+        assert doc.escaneadas == set() and doc.con_texto(0)
+
+    def test_el_informe_con_fotos_en_el_medio_no_es_escaneado(self):
+        datos = _texto_sobre_imagen(INFORME_ARRIBA, INFORME_ABAJO, fondo=False, fotos=FOTOS)
+        pymupdf = pytest.importorskip("pymupdf")
+        with pymupdf.open(stream=datos) as pdf:
+            assert cs._tapado_por_imagenes(pdf[0]) > cs.MIN_TAPADO_POR_IMAGEN
+        doc = _leida("COLONOSCOPIA.pdf", datos)
+        assert doc.letras[0] >= cs.MAX_LETRAS_ESCANEADA
+        assert doc.escaneadas == set() and doc.con_texto(0)
+
+    def test_la_ia_ve_la_nota_y_la_encuentra(self, ia):
+        cita = "Se realiza colecistectomia laparoscopica sin complicaciones"
+        ia.respuestas = [_contenido([_hallazgo(archivo="DQX.pdf", pagina=1, cita=cita)])]
+        r = _preguntar(
+            self.PREGUNTA, [("DQX.pdf", _texto_sobre_imagen(NOTA_CORTA, FIRMA), "subido")]
+        )
+        assert r["paginas_sin_texto"] == []
+        assert r["estado"] == cs.ESTADO_ENCONTRADO, r["respuesta"]
+        assert "colecistectomia" in ia.llamadas[0]["messages"][1]["content"]
+        assert r["respuesta"].startswith("Sí aparece en «DQX.pdf», pág. 1 del archivo")
+
+    @pytest.mark.parametrize(
+        "encabezado,pie,puntos",
+        [(3, 2, 7), (3, 2, 8), (3, 2, 9), (4, 1, 9), (4, 2, 8), (5, 1, 8), (5, 2, 8)],
+    )
+    def test_el_marco_del_escaner_sigue_siendo_escaneada(self, encabezado, pie, puntos):
+        """El lado del umbral que no se puede perder (ronda 2, hallazgo 21): el
+        encabezado y el pie de gestión documental, medidos."""
+        doc = _leida("ESC.pdf", _marco_medido(encabezado, pie, puntos))
+        assert doc.letras[0] >= cs.MAX_LETRAS_ESCANEADA
+        assert doc.escaneadas == {1}
+
+
+class TestLaPaginaGirada:
+    """Revisión c, hallazgo 14: con /Rotate 90 o 270, el alto y el área se
+    medían en la página girada y las palabras y las imágenes venían sin
+    girar: la misma página pasaba de «de texto» a «escaneada»."""
+
+    @staticmethod
+    def _pagina() -> bytes:
+        pymupdf = pytest.importorskip("pymupdf")
+        pdf = pymupdf.open()
+        p = pdf.new_page(width=595, height=842)
+        imagen = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 60, 80), 0)
+        imagen.clear_with(245)
+        p.insert_image(p.rect, pixmap=imagen, overlay=False)
+        for k in range(18):
+            p.insert_text(
+                (40, 470 + 18 * k),
+                f"Renglon {k}: se realiza colecistectomia laparoscopica, evolucion estable.",
+                fontsize=9,
+            )
+        return pdf.tobytes()
+
+    @pytest.mark.parametrize("grados", [0, 90, 180, 270])
+    def test_girada_sigue_siendo_de_texto(self, grados):
+        doc = _leida("HC.pdf", _girada(self._pagina(), grados))
+        assert doc.escaneadas == set() and doc.con_texto(0)
+
+    @pytest.mark.parametrize("grados", [90, 270])
+    def test_el_escaneado_girado_sigue_siendo_escaneado(self, grados):
+        datos = _girada(_escaneada_con_marco(ENCABEZADO_LARGO, PIE_LARGO, paginas=1), grados)
+        doc = _leida("ESC.pdf", datos)
+        assert doc.letras[0] >= cs.MAX_LETRAS_ESCANEADA
+        assert doc.escaneadas == {1}
+
+
+class TestElCampoDeAbajoNoTumbaLaCita:
+    """Revisión c, hallazgo 9: en una descripción quirúrgica por campos, el
+    «No» de «Complicaciones: No» (o «Cama No: 305») en el renglón de abajo
+    ponía en duda una cita verdadera."""
+
+    @pytest.mark.parametrize(
+        "pagina,cita",
+        [
+            (
+                "DESCRIPCION QUIRURGICA\nHallazgos: vesicula escleroatrofica\n"
+                "Descripcion: se realiza colecistectomia laparoscopica con tecnica americana\n"
+                "Complicaciones: No\nSangrado: 50 cc\n",
+                "se realiza colecistectomia laparoscopica con tecnica americana",
+            ),
+            (
+                "PROCEDIMIENTO REALIZADO: COLECISTECTOMIA POR LAPAROSCOPIA\nCOMPLICACIONES: NO\n"
+                "TIPO DE ANESTESIA: GENERAL\n",
+                "PROCEDIMIENTO REALIZADO: COLECISTECTOMIA POR LAPAROSCOPIA",
+            ),
+            (
+                "Se realiza colecistectomia laparoscopica sin complicaciones\nCama No: 305\n",
+                "Se realiza colecistectomia laparoscopica sin complicaciones",
+            ),
+            # «No: 305» es un número, también en el mismo renglón.
+            (
+                "Se realiza colecistectomia laparoscopica en sala Cama No: 305",
+                "Se realiza colecistectomia laparoscopica",
+            ),
+        ],
+    )
+    def test_el_rotulo_de_otro_campo_corta(self, pagina, cita):
+        c = cs.ubicar_cita(cita, pagina)
+        assert c is not None and c.alerta == ""
+
+    @pytest.mark.parametrize(
+        "pagina,cita,alerta",
+        [
+            # Un renglón cualquiera no corta: el texto en mayúsculas parte la
+            # frase donde le cabe (ronda 2, hallazgo 18).
+            (
+                "PROCEDIMIENTO: COLECISTECTOMIA LAPAROSCOPICA DE URGENCIA\nNO REALIZADA, SE CANCELA.",
+                "PROCEDIMIENTO: COLECISTECTOMIA LAPAROSCOPICA DE URGENCIA",
+                "NO",
+            ),
+            (
+                "Procedimiento: colecistectomia laparoscopica de urgencia:\nNO REALIZADA, se cancela.",
+                "Procedimiento: colecistectomia laparoscopica de urgencia",
+                "NO",
+            ),
+            # Las palabras del rótulo sí se miran: «NO REALIZADA:» no es el
+            # valor de otro campo.
+            (
+                "PROCEDIMIENTO: COLECISTECTOMIA LAPAROSCOPICA DE URGENCIA\n"
+                "NO REALIZADA: FALTA DE SALA",
+                "PROCEDIMIENTO: COLECISTECTOMIA LAPAROSCOPICA DE URGENCIA",
+                "NO",
+            ),
+            (
+                "Se realiza colecistectomia laparoscopica total\nSuspendida: por falta de sala",
+                "Se realiza colecistectomia laparoscopica total",
+                "Suspendida",
+            ),
+            # Sin rótulo, el renglón de abajo puede ser de la misma frase: el
+            # lado seguro es «para revisar».
+            (
+                "Se realiza colecistectomia laparoscopica sin complicaciones\n"
+                "Pendiente reporte de patologia\n",
+                "Se realiza colecistectomia laparoscopica sin complicaciones",
+                "Pendiente",
+            ),
+        ],
+    )
+    def test_lo_que_no_es_otro_campo_sigue_contando(self, pagina, cita, alerta):
+        c = cs.ubicar_cita(cita, pagina)
+        assert c is not None and c.alerta == alerta
+
+    def test_de_punta_a_punta_sale_comprobado(self, ia):
+        pagina = [
+            "DESCRIPCION QUIRURGICA",
+            "Fecha: 12/07/2026",
+            "Cirujano: DR. JUAN CARLOS PEREZ GOMEZ",
+            "Descripcion: se realiza colecistectomia laparoscopica con tecnica americana",
+            "Complicaciones: No",
+            "Sangrado: 50 cc",
+        ]
+        cita = "se realiza colecistectomia laparoscopica con tecnica americana"
+        ia.respuestas = [_contenido([_hallazgo(archivo="DQX.pdf", pagina=1, cita=cita)])]
+        r = _preguntar(
+            "¿Dónde dice que se le hizo la colecistectomía?",
+            [("DQX.pdf", _pdf([pagina]), cs.ORIGEN_SUBIDO)],
+        )
+        assert r["estado"] == cs.ESTADO_ENCONTRADO and r["para_revisar"] == []
+
+
+class TestSinRealizarSiEsDuda:
+    """Revisión c, hallazgo 11: dentro de la cita «sin» nunca contaba, y «se
+    da de alta SIN REALIZAR la colecistectomía» salía «Comprobado · Sí
+    aparece». El «sin» que no cuenta es el de «sin complicaciones»."""
+
+    @pytest.mark.parametrize(
+        "pagina,cita,alerta",
+        [
+            (
+                "EPICRISIS: paciente quien se da de alta sin realizar colecistectomia "
+                "laparoscopica por falta de sala.",
+                "se da de alta sin realizar colecistectomia laparoscopica",
+                "sin realizar",
+            ),
+            (
+                "Se da de alta SIN REALIZARSE colecistectomia laparoscopica por falta de sala.",
+                "Se da de alta SIN REALIZARSE colecistectomia laparoscopica",
+                "SIN REALIZARSE",
+            ),
+            (
+                "Egresa sin practicar colecistectomia laparoscopica por decision del paciente.",
+                "Egresa sin practicar colecistectomia laparoscopica",
+                "sin practicar",
+            ),
+            (
+                "Egresa sin haber realizado colecistectomia laparoscopica por falta de sala.",
+                "Egresa sin haber realizado colecistectomia laparoscopica",
+                "sin haber realizado",
+            ),
+        ],
+    )
+    def test_sin_hacer_el_procedimiento_es_duda(self, pagina, cita, alerta):
+        c = cs.ubicar_cita(cita, pagina)
+        assert c is not None and c.alerta == alerta
+
+    @pytest.mark.parametrize(
+        "pagina,cita",
+        [
+            (
+                "Se realiza colecistectomia laparoscopica sin presentar complicaciones.",
+                "Se realiza colecistectomia laparoscopica sin presentar complicaciones",
+            ),
+            (
+                "Se realiza colecistectomia laparoscopica sin complicaciones ni sangrado.",
+                "Se realiza colecistectomia laparoscopica sin complicaciones ni sangrado",
+            ),
+            (
+                "Se realiza colecistectomia laparoscopica sin novedad, se deja dren.",
+                "Se realiza colecistectomia laparoscopica sin novedad",
+            ),
+        ],
+    )
+    def test_sin_complicaciones_sigue_sin_contar(self, pagina, cita):
+        c = cs.ubicar_cita(cita, pagina)
+        assert c is not None and c.alerta == ""
+
+    def test_de_punta_a_punta_queda_para_revisar(self, ia):
+        pagina = [
+            "EPICRISIS",
+            "Fecha: 12/07/2026",
+            "Paciente quien se da de alta sin realizar colecistectomia laparoscopica.",
+            "DR. JUAN CARLOS PEREZ GOMEZ RM 12345",
+        ]
+        cita = "se da de alta sin realizar colecistectomia laparoscopica"
+        ia.respuestas = [_contenido([_hallazgo(archivo="EPI.pdf", pagina=1, cita=cita)])]
+        r = _preguntar(
+            "¿Dónde dice que se le hizo la colecistectomía?",
+            [("EPI.pdf", _pdf([pagina]), cs.ORIGEN_SUBIDO)],
+        )
+        assert r["estado"] == cs.ESTADO_PARA_REVISAR and r["hallazgos"] == []
+        assert "«sin realizar»" in r["para_revisar"][0]["motivo"]
+        assert not r["respuesta"].startswith("Sí aparece")
+
+
+class TestLosArchivosDeDatosNoPodianTenerlo:
+    """Revisión c, hallazgo 10: el ResultadosMSPS_…_CUV.json (está en la
+    carpeta de cada factura) y el FURIPS .txt contaban como «podía tenerlo»,
+    y casi ninguna pregunta con el servidor podía salir «No aparece»."""
+
+    @pytest.fixture
+    def indice(self, tmp_path, monkeypatch):
+        import app.services.soportes_autodiscovery_service as sas
+
+        def guardar(nombre, tipo, datos):
+            p = tmp_path / nombre
+            p.write_bytes(datos)
+            return {"ruta": str(p), "tipo": tipo, "nombre_archivo": nombre}
+
+        soportes = [
+            guardar("HEV_900006037_HUS0000538275.pdf", "historia_clinica", _pdf([RELLENO[:5]])),
+            guardar("ResultadosMSPS_HUS0000538275_ID39685_A_CUV.json", "resultados_msps", b"{}"),
+            guardar("FURIPS168001007.txt", "furips", b"1|2|3"),
+            guardar("ESCANEO_HUS538275.tif", "otro", b"II*\x00"),
+        ]
+
+        class _Indice:
+            def lookup(self, factura, auto_rebuild=True):
+                return list(soportes)
+
+        async def _caliente(al_esperar=None):
+            return False
+
+        monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
+        monkeypatch.setattr(sas, "_indexer_singleton", _Indice())
+        monkeypatch.setattr(sas, "indice_caliente_sin_congelar", _caliente)
+        return soportes
+
+    def _traer(self):
+        return asyncio.run(cs.soportes_del_servidor("HUS0000538275", 10, 15_000_000, 10.0))
+
+    def test_el_cuv_y_el_furips_plano_no(self, indice):
+        podia = {o["nombre_archivo"]: o["podia_tenerlo"] for o in self._traer()["omitidos"]}
+        assert podia == {
+            "ResultadosMSPS_HUS0000538275_ID39685_A_CUV.json": False,
+            "FURIPS168001007.txt": False,
+            # El escaneado guardado como imagen sí (ronda 2, hallazgo 19).
+            "ESCANEO_HUS538275.tif": True,
+        }
+
+    def test_leido_el_hev_entero_sale_no_aparece(self, indice, ia):
+        s = self._traer()
+        s["omitidos"] = [o for o in s["omitidos"] if not o["nombre_archivo"].endswith(".tif")]
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(
+            "¿Dónde dice que se le hizo la colecistectomía?",
+            [(n, d, cs.ORIGEN_SERVIDOR) for n, d in s["documentos"]],
+            omitidos=s["omitidos"],
+        )
+        assert r["estado"] == cs.ESTADO_NO_APARECE, r["respuesta"]
+
+
+class TestLaFechaYElMedicoQueLaIACopio:
+    """Revisión c, hallazgo 12: la fecha con el mes primero («julio 12 de
+    2026», copiada tal cual de la página) salía «sin comprobar», y «No se
+    menciona» o «No consta en la página» contaban como un médico que dio la
+    IA."""
+
+    PAGINA = (
+        "Bucaramanga, julio 12 de 2026\nDESCRIPCION QUIRURGICA\n"
+        "Se realiza colecistectomia laparoscopica sin complicaciones\nFirma: Dr. Pérez"
+    )
+
+    @pytest.mark.parametrize(
+        "fecha", ["julio 12 de 2026", "Julio 12, 2026", "jul. 12 2026", "12/07/2026"]
+    )
+    def test_el_mes_primero(self, fecha):
+        assert cs.ubicar_fecha(fecha, self.PAGINA) == "julio 12 de 2026"
+
+    def test_otra_fecha_con_el_mes_primero_no(self):
+        assert cs.ubicar_fecha("julio 13 de 2026", self.PAGINA) == ""
+        assert cs.ubicar_fecha("agosto 12 de 2026", self.PAGINA) == ""
+
+    @pytest.mark.parametrize(
+        "medico", ["No se menciona", "No consta en la página", "Información no disponible"]
+    )
+    def test_lo_que_dice_la_ia_cuando_no_lo_tiene_no_es_un_medico(self, medico):
+        doc = _doc("QX.pdf", [self.PAGINA])
+        h = _hallazgo(archivo="QX.pdf", pagina=1, fecha="julio 12 de 2026", medico=medico)
+        x = cs.comprobar_hallazgos([h], [doc]).hallazgos[0]
+        assert x["fecha"] == "julio 12 de 2026" and x["fecha_sin_comprobar"] is False
+        assert x["medico"] == "" and x["medico_sin_comprobar"] is False
+
+    def test_un_apellido_solo_sigue_sin_comprobar(self):
+        """El motor pide nombre y apellido: «Dr. Pérez» no se da por
+        comprobado (la tarjeta dice «no se pudo comprobar», no que no está)."""
+        doc = _doc("QX.pdf", [self.PAGINA])
+        h = _hallazgo(archivo="QX.pdf", pagina=1, medico="Dr. Pérez")
+        x = cs.comprobar_hallazgos([h], [doc]).hallazgos[0]
+        assert x["medico"] == "" and x["medico_sin_comprobar"] is True
+
+
+class TestLaPaginaLargaQueCabeEnElRelleno:
+    """Revisión c, hallazgo 13: una página de más de 5.000 letras nunca
+    entraba en el relleno aunque sobrara el cupo, y un PDF que cabía entero
+    salía «incompleto», con «pregunte solo con el PDF que lo trae» aunque
+    había uno solo."""
+
+    PREGUNTA = "¿Dónde está la colecistectomía?"
+
+    @staticmethod
+    def _paginas() -> list[list[str]]:
+        qx = ["DESCRIPCION QUIRURGICA. Se realiza colecistectomia laparoscopica."] * 16
+        enfermeria = ["Nota de enfermeria: paciente en recuperacion, signos vitales estables."] * 20
+        larga = [
+            f"Evolucion medica del dia siguiente {i}: paciente estable, tolera via oral, herida "
+            "limpia y seca, sin signos de infeccion."
+            for i in range(50)
+        ]
+        return [qx, enfermeria, larga]
+
+    def test_cabe_entera_y_la_ia_la_ve(self):
+        docs = asyncio.run(cs.leer_documentos([("HC.pdf", _pdf(self._paginas()), "subido")]))
+        assert len(docs[0].paginas[2]) > cs.TOPE_POR_PAGINA
+        sel = cs.escoger_paginas(docs, self.PREGUNTA)
+        assert sel.elegidas == [(0, 0), (0, 1), (0, 2)]
+        assert sel.sin_ver == [] and sel.recortadas == []
+        assert sel.pedazos[(0, 2)] == docs[0].paginas[2].strip()
+        assert cs.NOTA_PEDAZO not in cs.armar_texto(docs, sel)
+
+    def test_si_la_ia_dice_que_no_es_no_aparece(self, ia):
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(self.PREGUNTA, [("HC.pdf", _pdf(self._paginas()), cs.ORIGEN_SUBIDO)])
+        assert r["estado"] == cs.ESTADO_NO_APARECE and r["paginas_enviadas"] == 3
+
+    def test_con_un_solo_pdf_no_le_pide_preguntar_solo_con_el_que_lo_trae(self, ia):
+        datos = _kardex(30, {27: ["TOXOIDE TETANICO 0.5 ML IM aplicado en deltoides"] + KARDEX})
+        pregunta = TestNoApareceSoloSiSeLeyoTodo.PREGUNTA
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(pregunta, [("KARDEX.pdf", datos, cs.ORIGEN_SUBIDO)])
+        assert r["estado"] == cs.ESTADO_INCOMPLETO
+        assert "Pregunte con más detalle" in r["respuesta"]
+        assert "solo con el PDF que lo trae" not in r["respuesta"]
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(
+            pregunta,
+            [
+                ("KARDEX.pdf", datos, cs.ORIGEN_SUBIDO),
+                ("EVO.pdf", _pdf([RELLENO[:5]]), cs.ORIGEN_SUBIDO),
+            ],
+        )
+        assert "o pregunte solo con el PDF que lo trae." in r["respuesta"]
+
+
+class TestSiLaIANoContestaNoLeyoNada:
+    """Revisión c, hallazgo 17: «la inteligencia artificial leyó todas las
+    páginas con texto» salía al lado de «La inteligencia artificial no
+    respondió»: el aviso se armaba antes de preguntarle."""
+
+    PREGUNTA = "tomografia de torax con contraste"
+
+    @pytest.mark.parametrize("falla", [[429, 429], [413, 413], [500, 500]])
+    def test_sin_respuesta_no_dice_que_leyo(self, ia, falla):
+        ia.respuestas = list(falla)
+        r = _preguntar(self.PREGUNTA, [("A.pdf", _pdf([RELLENO[:5]]), cs.ORIGEN_SUBIDO)])
+        assert r["estado"] == cs.ESTADO_SIN_RESPUESTA
+        assert "leyó todas las páginas" not in r["aviso"]
+        assert r["aviso"].startswith("Ninguna página nombra lo que preguntó. La inteligencia")
+
+    def test_si_contesta_si_lo_dice(self, ia):
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(self.PREGUNTA, [("A.pdf", _pdf([RELLENO[:5]]), cs.ORIGEN_SUBIDO)])
+        assert r["estado"] == cs.ESTADO_NO_APARECE
+        assert (
+            "Ninguna página nombra lo que preguntó: la inteligencia artificial leyó todas las "
+            "páginas con texto." in r["aviso"]
+        )
+
+
+class TestLosDocumentosQueLaFraseNoAlcanzaANombrar:
+    """Revisión c, hallazgos 7 y 15: la frase nombra los primeros 6
+    documentos sin leer que podían tenerlo y dice «y N más»; la tarjeta no
+    listaba ninguno, y del 7.º en adelante no salían en ninguna parte. Ahora
+    el servidor marca los que la frase nombra (`en_la_frase`) y la tarjeta
+    lista los demás."""
+
+    OMITIDOS = [
+        {"nombre_archivo": f"ANX{k}.pdf", "motivo": "solo caben 5 documentos por consulta"}
+        for k in range(1, 9)
+    ] + [{"nombre_archivo": "RIPS.json", "motivo": "no es un PDF", "podia_tenerlo": False}]
+
+    def test_incompleto_marca_los_que_nombra(self, ia):
+        ia.respuestas = [_contenido([], encontrado=False)]
+        r = _preguntar(
+            "¿Dónde dice que se le hizo la colecistectomía?",
+            [("EVO.pdf", _pdf([RELLENO[:5]]), cs.ORIGEN_SUBIDO)],
+            omitidos=[dict(o) for o in self.OMITIDOS],
+        )
+        assert r["estado"] == cs.ESTADO_INCOMPLETO
+        assert "«ANX6.pdf»" in r["respuesta"] and "«ANX7.pdf»" not in r["respuesta"]
+        assert "y 2 más, que se nombran abajo" in r["respuesta"]
+        marcas = {o["nombre_archivo"]: o.get("en_la_frase", False) for o in r["soportes_omitidos"]}
+        assert marcas == {
+            **{f"ANX{k}.pdf": True for k in range(1, 7)},
+            "ANX7.pdf": False,
+            "ANX8.pdf": False,
+            "RIPS.json": False,
+        }
+
+    def test_para_revisar_tambien(self, ia):
+        ia.respuestas = [_contenido([_hallazgo(archivo="EVO.pdf", pagina=1, cita="NO ESTA")])]
+        r = _preguntar(
+            "¿Dónde dice que se le hizo la colecistectomía?",
+            [("EVO.pdf", _pdf([RELLENO[:5]]), cs.ORIGEN_SUBIDO)],
+            omitidos=[dict(o) for o in self.OMITIDOS],
+        )
+        assert r["estado"] == cs.ESTADO_PARA_REVISAR
+        assert "y 2 más, que se nombran abajo" in r["aviso"]
+        nombrados = [o["nombre_archivo"] for o in r["soportes_omitidos"] if o.get("en_la_frase")]
+        assert nombrados == [f"ANX{k}.pdf" for k in range(1, 7)]
+
+    def test_encontrado_no_marca_nada(self, ia):
+        ia.respuestas = [_contenido([_hallazgo()])]
+        r = _preguntar(
+            PREGUNTA_DE_YESID,
+            [("HEV_HUS538275.pdf", _historia_de_10_paginas(), cs.ORIGEN_SUBIDO)],
+            omitidos=[dict(o) for o in self.OMITIDOS],
+        )
+        assert r["estado"] == cs.ESTADO_ENCONTRADO
+        assert not any(o.get("en_la_frase") for o in r["soportes_omitidos"])

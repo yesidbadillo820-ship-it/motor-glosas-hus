@@ -438,7 +438,13 @@ class TestLoQueNoSeLeyoNoEsNoAparece:
         d = r.json()
         assert d["estado"] == "incompleto"
         assert d["soportes_omitidos"] == [
-            {"nombre_archivo": "DQX_escaneada.tif", "motivo": "no es un PDF", "podia_tenerlo": True}
+            {
+                "nombre_archivo": "DQX_escaneada.tif",
+                "motivo": "no es un PDF",
+                "podia_tenerlo": True,
+                # La frase de arriba ya lo nombra (revisión c, hallazgos 7 y 15).
+                "en_la_frase": True,
+            }
         ]
 
     def test_el_indice_que_se_esta_abriendo(self, auditor, ia_que_no, monkeypatch):
@@ -459,6 +465,57 @@ class TestLoQueNoSeLeyoNoEsNoAparece:
         assert d["estado"] == "incompleto"
         assert "no se buscaron" in d["servidor_sin_leer"]
         assert d["servidor_sin_leer"] in d["respuesta"]
+
+
+class TestLosArchivosDeDatosDelServidor:
+    """Revisión en contra c del 19-10, hallazgo 10: el resultado del validador
+    del Ministerio (ResultadosMSPS_…_CUV.json, en la carpeta de cada factura)
+    y el FURIPS plano (.txt) contaban como «podía tenerlo», y la pregunta con
+    la historia clínica leída entera salía «incompleto»."""
+
+    @pytest.fixture
+    def con_datos(self, tmp_path, monkeypatch):
+        import app.services.soportes_autodiscovery_service as sas
+
+        hev = tmp_path / "HEV_900006037_HUS0000538275.pdf"
+        hev.write_bytes(_pdf([["Evolucion medica: paciente estable, tolera via oral"]] * 3))
+        soportes = [{"ruta": str(hev), "tipo": "historia_clinica", "nombre_archivo": hev.name}]
+        for nombre, tipo, datos in (
+            ("ResultadosMSPS_HUS0000538275_ID39685_A_CUV.json", "resultados_msps", "{}"),
+            ("Rips_HUS0000538275.json", "rips", "{}"),
+            ("HUS0000538275_CUV.json", "cuv", "{}"),
+            ("FURIPS168001007.txt", "furips", "1|2|3"),
+        ):
+            p = tmp_path / nombre
+            p.write_text(datos, encoding="utf-8")
+            soportes.append({"ruta": str(p), "tipo": tipo, "nombre_archivo": nombre})
+
+        class _Indice:
+            def lookup(self, factura, auto_rebuild=True):
+                return list(soportes) if "538275" in factura else []
+
+        async def _caliente(al_esperar=None):
+            return False
+
+        monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
+        monkeypatch.setattr(sas, "indice_caliente_sin_congelar", _caliente)
+        return soportes
+
+    def test_leido_el_hev_entero_es_no_aparece(self, auditor, ia_que_no, con_datos):
+        r = _enviar(
+            auditor,
+            pregunta="¿Dónde dice que se le hizo la colecistectomía, la fecha y el cirujano?",
+            factura=FACTURA,
+        )
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["estado"] == "no_aparece", d["respuesta"]
+        assert {o["nombre_archivo"]: o["podia_tenerlo"] for o in d["soportes_omitidos"]} == {
+            "ResultadosMSPS_HUS0000538275_ID39685_A_CUV.json": False,
+            "Rips_HUS0000538275.json": False,
+            "HUS0000538275_CUV.json": False,
+            "FURIPS168001007.txt": False,
+        }
 
 
 class TestLaFechaYElMedicoQueNoSeComprobaron:

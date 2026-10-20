@@ -19418,11 +19418,23 @@ function paPintarPastillas(){
   var _otro = pdfs.length ? cont.querySelector(pregunta ? '.pa-aviso-pdf' : '.pa-aviso-pdf-pregunta') : null;
   if(_otro && _otro.parentNode) _otro.parentNode.removeChild(_otro);
   var _hay = _seLee && pdfs.length && s && s.estado === 'listo' && s.total > 0;
+  // La pregunta va a la factura que nombra (facPregunta): el aviso cuenta
+  // los soportes de esa, no los de la del campo. Si esa no se ha buscado,
+  // sale sin número (revisión c del 19-10, hallazgo 16).
+  if(pregunta && facPregunta){
+    var sp = PA_SOPORTES[_paClaveFactura(facPregunta)];
+    var _sabe = sp && sp.estado === 'listo';
+    _hay = pdfs.length && (!_sabe || sp.total > 0);
+    if(_hay && !cont.querySelector('.pa-aviso-pdf-pregunta')){
+      cont.insertAdjacentHTML('beforeend', paAvisoPdfPreguntaHTML(_sabe ? sp.total : null, facPregunta));
+    }
+    return;
+  }
   if(_hay && !pregunta && !cont.querySelector('.pa-aviso-pdf')){
     cont.insertAdjacentHTML('beforeend', '<div class="pa-aviso pa-aviso-pdf" style="flex-basis:100%">Lo que subió se suma a los soportes del servidor. La IA lee primero lo suyo y después el texto de hasta 5 de los ' + s.total + ' del servidor, empezando por los que pide la causal; la lista completa de los ' + s.total + ' sí la recibe. A los escaneados del servidor que pide la causal se les paga OCR, salvo que lo suyo ya sea de ese mismo tipo y traiga texto (el tipo lo dice el nombre del archivo: «HEV_…», «historia clínica…», «epicrisis…»). El auditor forense también puede leer los PDF del servidor, escaneados incluidos, y esa lectura se paga. Si no cabe todo, lo suyo se queda con la mayor parte. Un archivo repetido (mismo archivo, mismo nombre o mismo texto) no se lee dos veces.</div>');
   }
   if(_hay && pregunta && !cont.querySelector('.pa-aviso-pdf-pregunta')){
-    cont.insertAdjacentHTML('beforeend', paAvisoPdfPreguntaHTML(s.total));
+    cont.insertAdjacentHTML('beforeend', paAvisoPdfPreguntaHTML(s.total, fac));
   }
 }
 
@@ -19430,9 +19442,11 @@ function paPintarPastillas(){
 // (`consulta_soportes.soportes_del_servidor`: hasta MAX_DEL_SERVIDOR = 5, por
 // `escoger_soportes_para_forense`, la historia clínica primero; sin OCR; los
 // repetidos, por contenido).
-function paAvisoPdfPreguntaHTML(total){
-  var n = Number(total) || 0;
-  return '<div class="pa-aviso pa-aviso-pdf-pregunta" style="flex-basis:100%">Para contestar la pregunta se lee lo que subió y, del servidor de radicación, hasta 5 de los ' + n + ' soportes de la factura (la historia clínica primero), página por página. No se paga OCR: las páginas escaneadas no se leen. Un archivo con el mismo contenido se lee una sola vez; si se llama igual pero es otro, se leen los dos. Lo que no se alcance a leer, la respuesta lo nombra.</div>';
+function paAvisoPdfPreguntaHTML(total, factura){
+  // `total` null: esa factura no se ha buscado y no se sabe cuántos tiene.
+  var cuantos = (total === null || total === undefined) ? 'los' : 'los ' + (Number(total) || 0);
+  var cual = factura ? 'la factura ' + _paE(factura) : 'la factura';
+  return '<div class="pa-aviso pa-aviso-pdf-pregunta" style="flex-basis:100%">Para contestar la pregunta se lee lo que subió y, del servidor de radicación, hasta 5 de ' + cuantos + ' soportes de ' + cual + ' (la historia clínica primero), página por página. No se paga OCR: las páginas escaneadas no se leen. Un archivo con el mismo contenido se lee una sola vez; si se llama igual pero es otro, se leen los dos. Lo que no se alcance a leer, la respuesta lo nombra.</div>';
 }
 
 function paQuitarPdf(i){
@@ -19920,15 +19934,18 @@ function _paCitaHTML(x){
 }
 
 // La fecha o el médico de un sitio. Vacío NO es «no aparece en esa página»:
-// el motor no lo sabe (revisión del 19-10). O la IA dio uno que no está
-// escrito así en esa página (`*_sin_comprobar`), o no lo dio; en los dos
+// el motor no lo sabe (revisión del 19-10). O la IA dio uno que no se pudo
+// comprobar en esa página (`*_sin_comprobar`), o no lo dio; en los dos
 // casos, la página se mira a ojo. `femenino`: «la fecha» / «el médico».
+// Tampoco dice que «no está escrito así»: el motor tampoco sabe eso (no
+// reconoce toda forma de escribir una fecha, ni un apellido solo; revisión c
+// del 19-10, hallazgo 12).
 function _paDatoHTML(valor, sinComprobar, femenino, conBoton){
   if(valor) return _paE(valor);
   var lo = femenino ? 'la' : 'lo';
   var mire = 'míre' + lo + (conBoton ? ' con «Ver la página»' : ' en el PDF');
   return '<i>' + (sinComprobar
-    ? (femenino ? 'la' : 'el') + ' que dio la inteligencia artificial no está escrit' + (femenino ? 'a' : 'o') + ' así en esa página: ' + mire
+    ? (femenino ? 'la' : 'el') + ' que dio la inteligencia artificial no se pudo comprobar en esa página: ' + mire
     : 'la inteligencia artificial no ' + lo + ' dio: ' + mire) + '</i>';
 }
 
@@ -20036,12 +20053,14 @@ function paRespuestaSoportesHTML(d, op){
       notas.push('Muy largas: la inteligencia artificial vio solo el pedazo donde se nombra lo que preguntó: ' + _paPaginasDe(d.paginas_recortadas) + '.');
     }
   }
-  // Los documentos que no se leyeron. Los que podían tenerlo (`podia_tenerlo`)
-  // ya los dice la frase en «incompleto» y el aviso en «para revisar»; en lo
-  // demás se marcan, para que se miren a ojo (revisión del 19-10).
+  // Los documentos que no se leyeron. Los que ya nombra la frase en
+  // «incompleto» o el aviso en «para revisar» (`en_la_frase`) no se repiten;
+  // los demás se marcan, para que se miren a ojo (revisión del 19-10). La
+  // frase nombra solo los 6 primeros: del 7.º en adelante no salían en
+  // ninguna parte (revisión c del 19-10, hallazgos 7 y 15).
   (d.soportes_omitidos || []).forEach(function(o){
     var podia = o.podia_tenerlo === true;
-    if(podia && (estado === 'incompleto' || estado === 'para_revisar')) return;
+    if(o.en_la_frase === true && (estado === 'incompleto' || estado === 'para_revisar')) return;
     notas.push('No se leyó <b>' + _paE(o.nombre_archivo) + '</b>: ' + _paE(o.motivo) + '.'
       + (podia ? ' Podía tenerlo: revíselo a ojo.' : ''));
   });
@@ -20061,8 +20080,11 @@ function paRespuestaSoportesHTML(d, op){
         return _paE(x.archivo) + ' (' + cuantas + ', ' + _paOrigen(x.origen, factura) + ')';
       }).join(' · ')
       // Con una sola página: «vio la única página leída», no «vio 1 de las 1
-      // página leída» (revisión del 19-10).
-      + (leidas === 1
+      // página leída» (revisión del 19-10). Si la IA no contestó, no «vio»
+      // nada: se le mandaron (revisión c del 19-10, junto al hallazgo 17).
+      + ((estado === 'sin_respuesta' && (Number(d.paginas_enviadas) || 0) > 0)
+        ? '. Se le ' + ((Number(d.paginas_enviadas) || 0) === 1 ? 'mandó 1 página' : 'mandaron ' + _paMiles(Number(d.paginas_enviadas) || 0) + ' páginas') + ' a la inteligencia artificial y no contestó.'
+        : leidas === 1
         ? ((Number(d.paginas_enviadas) || 0) >= 1 ? '. La inteligencia artificial vio la única página leída.' : '. La inteligencia artificial no vio la única página leída.')
         : '. La inteligencia artificial vio ' + _paMiles(Number(d.paginas_enviadas) || 0) + ' de las ' + _paMiles(leidas) + ' páginas leídas.')
       + '</div>';

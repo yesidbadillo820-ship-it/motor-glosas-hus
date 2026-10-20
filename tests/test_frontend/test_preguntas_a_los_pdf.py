@@ -345,16 +345,20 @@ class TestLaTarjeta:
         assert "la inteligencia artificial no lo dio: mírelo con «Ver la página»" in h
 
     def test_la_que_dio_la_ia_y_no_esta_escrita_asi(self, tmp_path):
+        """Cambió a propósito (revisión c del 19-10, hallazgo 12): decía «no
+        está escrita así en esa página», y el motor tampoco sabe eso (no
+        reconoce toda forma de escribir una fecha, ni un apellido solo)."""
         sitio = dict(
             HALLAZGO, fecha="", medico="", fecha_sin_comprobar=True, medico_sin_comprobar=True
         )
         h = _tarjeta({"estado": "encontrado", "hallazgos": [sitio]}, tmp_path)
         assert "no aparece en esa página" not in h
+        assert "no está escrit" not in h
         assert (
-            "la que dio la inteligencia artificial no está escrita así en esa página: mírela"
+            "la que dio la inteligencia artificial no se pudo comprobar en esa página: mírela"
             " en el PDF" in h
         )
-        assert "el que dio la inteligencia artificial no está escrito así en esa página" in h
+        assert "el que dio la inteligencia artificial no se pudo comprobar en esa página" in h
         # Lo que dijo la IA no se muestra: no está comprobado.
         assert "12/07/2026" not in h and "PEREZ GOMEZ" not in h
 
@@ -740,7 +744,8 @@ class TestLoQueNoSeLeyoEnLaTarjeta:
             {
                 "estado": "incompleto",
                 "respuesta": self.INCOMPLETO,
-                "soportes_omitidos": [self.DQX, self.RIPS],
+                # El servidor marca los que la frase nombra (revisión c, hallazgos 7 y 15).
+                "soportes_omitidos": [dict(self.DQX, en_la_frase=True), self.RIPS],
                 "documentos": [{"archivo": "HC.pdf", "paginas": 6, "origen": "servidor"}],
                 "paginas_enviadas": 6,
             },
@@ -1458,3 +1463,139 @@ def test_con_una_sola_pagina_la_frase_no_dice_1_de_las_1():
     cuerpo = HTML.split("function paRespuestaSoportesHTML", 1)[1][:20000]
     assert "vio la única página leída." in cuerpo
     assert "' página leída.'" not in cuerpo
+
+
+# ── Revisión en contra c del 19-10 (tercera ronda) ──────────────────────────
+
+
+class TestLosDocumentosQueLaFraseNoNombra:
+    """Hallazgos 7 y 15: la frase del servidor nombra los primeros 6
+    documentos sin leer que podían tenerlo y dice «y N más»; la tarjeta, en
+    «incompleto» y «para revisar», no listaba ninguno, y del 7.º en adelante
+    no salían en ninguna parte. Se arma la respuesta con las funciones de
+    verdad del servidor y se pinta con la tarjeta de verdad."""
+
+    @staticmethod
+    def _del_servidor(dudosa: bool) -> dict:
+        from app.services import consulta_soportes as cs
+
+        doc = cs.Documento(
+            archivo="EVO.pdf",
+            origen=cs.ORIGEN_SUBIDO,
+            paginas=["Evolucion medica: paciente estable, tolera via oral"],
+        )
+        omitidos = [
+            {
+                "nombre_archivo": f"ANX{k}_1.pdf",
+                "motivo": "solo caben 5 documentos por consulta",
+                "podia_tenerlo": True,
+            }
+            for k in range(1, 10)
+        ]
+        r = cs._resultado_base([doc], omitidos)
+        r["paginas_enviadas"] = 1
+        comp = cs.Comprobacion()
+        if dudosa:
+            comp.sin_comprobar.append(
+                {"archivo": "EVO.pdf", "pagina": 1, "cita": "NO ESTA", "motivo": "x"}
+            )
+        cs._decidir(r, comp, dudosa, True)
+        assert r["estado"] == ("para_revisar" if dudosa else "incompleto")
+        return r
+
+    @pytest.mark.parametrize("dudosa", [False, True])
+    def test_la_tarjeta_nombra_todos(self, tmp_path, dudosa):
+        h = _tarjeta(self._del_servidor(dudosa), tmp_path)
+        assert "y 3 más, que se nombran abajo" in h
+        for k in range(1, 7):
+            # La frase (o el aviso) lo nombra; abajo no se repite.
+            assert h.count(f"ANX{k}_1.pdf") == 1, k
+        for k in range(7, 10):
+            assert (
+                f"No se leyó <b>ANX{k}_1.pdf</b>: solo caben 5 documentos por consulta."
+                " Podía tenerlo: revíselo a ojo." in h
+            ), k
+
+
+class TestElAvisoCuentaLosDeLaFacturaQueSeVaALeer:
+    """Hallazgo 16: con una pregunta que nombra otra factura, el aviso del PDF
+    contaba los soportes de la factura del campo («hasta 5 de los 7»), y la
+    pregunta iba a la otra."""
+
+    OTRA = "¿En qué página de la factura HUS0000999999 está la descripción quirúrgica?"
+
+    def _avisos(self, pasos: str, tmp_path: Path) -> list[str]:
+        return json.loads(
+            correr(
+                "JSON.stringify(_avisosPdf())", tmp_path, _PAGINA + _AVISOS_DE_LAS_PASTILLAS + pasos
+            )
+        )
+
+    def test_no_cuenta_los_de_la_factura_del_campo(self, tmp_path):
+        avisos = self._avisos(
+            "_el['f-factura'].value = 'HUS0000541440'; _subir('HC_PRUEBA.pdf');"
+            f" _pegar({json.dumps(self.OTRA)});",
+            tmp_path,
+        )
+        assert len(avisos) == 1 and "pa-aviso-pdf-pregunta" in avisos[0]
+        assert "de los 7" not in avisos[0] and "HUS0000541440" not in avisos[0]
+        assert "hasta 5 de los soportes de la factura HUS0000999999" in avisos[0]
+
+    def test_si_esa_ya_se_busco_dice_cuantos_tiene(self, tmp_path):
+        avisos = self._avisos(
+            "PA_SOPORTES['HUS0000999999'] = {estado: 'listo', total: 2};"
+            " _el['f-factura'].value = 'HUS0000541440'; _subir('HC_PRUEBA.pdf');"
+            f" _pegar({json.dumps(self.OTRA)});",
+            tmp_path,
+        )
+        assert len(avisos) == 1
+        assert "hasta 5 de los 2 soportes de la factura HUS0000999999" in avisos[0]
+
+    def test_sin_otra_factura_cuenta_los_del_campo(self, tmp_path):
+        avisos = self._avisos(
+            "_el['f-factura'].value = 'HUS0000541440'; _subir('HC_PRUEBA.pdf');"
+            f" _pegar({json.dumps(PREGUNTA)});",
+            tmp_path,
+        )
+        assert len(avisos) == 1
+        assert "hasta 5 de los 7 soportes de la factura HUS0000541440" in avisos[0]
+
+
+class TestSiLaIANoContestoNoVioNada:
+    """Junto al hallazgo 17 de la revisión c: con la IA sin contestar, la
+    tarjeta decía «La inteligencia artificial vio la única página leída»
+    debajo de «llegó a su límite de uso por minuto». Se le mandaron, no las
+    vio."""
+
+    @pytest.mark.parametrize(
+        "paginas,enviadas,frase",
+        [
+            (1, 1, "Se le mandó 1 página a la inteligencia artificial y no contestó."),
+            (10, 4, "Se le mandaron 4 páginas a la inteligencia artificial y no contestó."),
+        ],
+    )
+    def test_dice_que_se_le_mandaron(self, tmp_path, paginas, enviadas, frase):
+        h = _tarjeta(
+            {
+                "estado": "sin_respuesta",
+                "respuesta": "No se pudo contestar la pregunta en este momento.",
+                "aviso": "Ninguna página nombra lo que preguntó. La inteligencia artificial llegó"
+                " a su límite de uso por minuto.",
+                "documentos": [{"archivo": "EVO.pdf", "paginas": paginas, "origen": "subido"}],
+                "paginas_enviadas": enviadas,
+            },
+            tmp_path,
+        )
+        assert frase in h
+        assert "La inteligencia artificial vio" not in h
+
+    def test_si_contesto_sigue_diciendo_que_vio(self, tmp_path):
+        h = _tarjeta(
+            {
+                "estado": "no_aparece",
+                "documentos": [{"archivo": "EVO.pdf", "paginas": 1, "origen": "subido"}],
+                "paginas_enviadas": 1,
+            },
+            tmp_path,
+        )
+        assert "La inteligencia artificial vio la única página leída." in h
