@@ -32,6 +32,13 @@ USO
         --furips2 "C:\\FACTURAS\\FURIPS2680010079201.txt" ^
         --salida  "C:\\FACTURAS\\INFORME_FURIPS.xlsx"
 
+    # --salida también puede ser una CARPETA: el informe va adentro como
+    # INFORME_VALIDACION_FURIPS_<AAAAMMDD>.xlsx. Si ahí no se puede escribir,
+    # se avisa ANTES de empezar y el informe queda en
+    # Documentos\\INFORMES_FURIPS del usuario que corre el bot.
+    # Una unidad que el bot no ve (W:\\...) se cambia por su ruta de red
+    # (\\\\servidor\\...) si Windows la recuerda; si no, use la ruta de red.
+
 DEPENDENCIAS
 ------------
 - openpyxl (para el Excel). Obligatoria.
@@ -45,8 +52,10 @@ import argparse
 import contextlib
 import json
 import logging
+import os
 import re
 import sys
+import tempfile
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -2759,7 +2768,13 @@ def cruzar_soportes(res: ResultadoFactura) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 def generar_excel(
     resultados: list[ResultadoFactura], obs_archivos: list[str], salida: Path
-) -> None:
+) -> Path:
+    """Escribe el informe y devuelve la ruta donde DE VERDAD quedó guardado.
+
+    Si no se puede guardar en `salida` (archivo abierto en Excel, sin permiso,
+    una carpeta en vez de un archivo), queda en la carpeta de respaldo: el
+    trabajo de la corrida nunca se pierde por eso (ver `_guardar_con_respaldo`).
+    """
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
@@ -3190,15 +3205,14 @@ def generar_excel(
         (
             "Herramienta",
             "tools/adres/validar_furips.py — Motor Glosas HUS. Uso: py validar_furips.py --raiz "
-            '"C:\\CARPETA\\FACTURAS" [--salida INFORME.xlsx]. Los TXT FURIPS1/FURIPS2 se detectan '
-            "automáticamente en la raíz o subcarpetas.",
+            '"C:\\CARPETA\\FACTURAS" [--salida CARPETA o INFORME.xlsx]. Los TXT FURIPS1/FURIPS2 '
+            "se detectan automáticamente en la raíz o subcarpetas.",
         ),
     ]
     for sec, exp in leyenda:
         fila(ws, [sec, exp])
 
-    salida.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(salida)
+    return _guardar_con_respaldo(wb, salida)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3310,6 +3324,190 @@ def procesar(
     return resultados, obs_archivos
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Dónde guardar el informe (20-10-2026)
+#
+# Caso real: el auditor corrió 75 facturas durante unos 25 minutos y el bot se
+# cayó AL FINAL, al guardar, con «PermissionError: Permission denied»: en
+# «--salida» había escrito una CARPETA que ya existía, y openpyxl intentó
+# abrirla como archivo. Se perdió todo el trabajo. Antes, dos corridas con
+# «--raiz W:\...» fallaron porque el agente de bots no ve la unidad W:, que
+# solo existe en la sesión del usuario; con la ruta de red (\\Prime\...) sí
+# corrió. Desde hoy:
+#   - «--salida» puede ser una carpeta o un .xlsx (`resolver_salida`);
+#   - antes de leer una sola factura se comprueba que se puede escribir en la
+#     carpeta destino (`puede_escribir`), y si no, se avisa de una vez;
+#   - si el guardado final falla igual, el informe queda en la carpeta de
+#     respaldo (`_guardar_con_respaldo`) y se dice dónde;
+#   - una letra de unidad que el programa no ve se cambia por su ruta de red,
+#     si Windows la recuerda (`ruta_de_red`).
+# ─────────────────────────────────────────────────────────────────────────────
+_RE_UNIDAD = re.compile(r"^([A-Za-z]):(?:[\\/]|$)")
+# Una extensión de verdad (.xlsx, .xls, .csv): sin espacios y empieza por letra.
+# Así «10. OCTUBRE» —nombre real de una carpeta del share— no se toma por una.
+_RE_EXTENSION = re.compile(r"^\.[A-Za-z][A-Za-z0-9]{0,4}$")
+
+
+def nombre_informe(hoy: date | None = None) -> str:
+    return f"INFORME_VALIDACION_FURIPS_{hoy or date.today():%Y%m%d}.xlsx"
+
+
+def carpeta_respaldo() -> Path:
+    """Donde queda el informe cuando no se puede guardar donde se pidió."""
+    return Path.home() / "Documents" / "INFORMES_FURIPS"
+
+
+def _carpetas_de_respaldo() -> list[Path]:
+    # La carpeta temporal es el último recurso: el informe no se pierde nunca.
+    return [carpeta_respaldo(), Path(tempfile.gettempdir())]
+
+
+def _existe(ruta: Path) -> bool:
+    try:
+        return ruta.exists()
+    except OSError:  # unidad «no disponible», red caída, nombre inválido
+        return False
+
+
+def resolver_salida(salida: Path | None, base: Path) -> Path:
+    """Convierte lo escrito en «--salida» en la ruta del Excel.
+
+    - Vacío: el informe va en `base` (la raíz o la carpeta validada).
+    - Una carpeta que existe, o una ruta sin extensión: el informe va ADENTRO,
+      como INFORME_VALIDACION_FURIPS_<AAAAMMDD>.xlsx.
+    - Otra extensión (.xls, .csv…): se cambia a .xlsx, que es lo que se escribe.
+    """
+    if salida is None:
+        return base / nombre_informe()
+    if salida.is_dir() or not _RE_EXTENSION.match(salida.suffix):
+        return salida / nombre_informe()
+    if salida.suffix.lower() != ".xlsx":
+        return salida.with_suffix(".xlsx")
+    return salida
+
+
+def puede_escribir(carpeta: Path) -> bool:
+    """True si en `carpeta` se puede crear (y borrar) un archivo. La crea si falta."""
+    if _unidad_que_no_se_ve(carpeta):
+        return False
+    prueba = carpeta / f".prueba_escritura_furips_{os.getpid()}.tmp"
+    try:
+        carpeta.mkdir(parents=True, exist_ok=True)
+        prueba.write_bytes(b"")
+    except OSError:
+        return False
+    with contextlib.suppress(OSError):
+        prueba.unlink()
+    return True
+
+
+def _guardar_con_respaldo(wb, salida: Path) -> Path:
+    """Guarda el libro en `salida`; si no se puede, en la carpeta de respaldo.
+
+    Si en el respaldo ya hay un archivo con ese nombre, al nombre se le agrega
+    la hora (no se pisa el de otra corrida). Devuelve dónde quedó.
+    """
+    try:
+        salida.parent.mkdir(parents=True, exist_ok=True)
+        wb.save(salida)
+        return salida
+    except OSError as e:
+        falla = e
+        logger.warning(f"⚠ No se pudo guardar el informe en {salida}: {e}")
+    nombre = salida.name if salida.suffix.lower() == ".xlsx" else nombre_informe()
+    for carpeta in _carpetas_de_respaldo():
+        destino = carpeta / nombre
+        if destino == salida or _existe(destino):
+            destino = carpeta / f"{destino.stem}_{datetime.now():%H%M%S}{destino.suffix}"
+        try:
+            carpeta.mkdir(parents=True, exist_ok=True)
+            wb.save(destino)
+        except OSError as e:
+            logger.warning(f"⚠ Tampoco se pudo guardar en {destino}: {e}")
+            continue
+        logger.warning(f"⚠ El informe quedó guardado en la carpeta de respaldo: {destino}")
+        return destino
+    raise falla
+
+
+def _unidad_que_no_se_ve(ruta: Path) -> str:
+    """«W:» si la ruta empieza por una letra de unidad que este programa no ve."""
+    m = _RE_UNIDAD.match(str(ruta))
+    if not m:
+        return ""
+    letra = m.group(1).upper()
+    return "" if _existe(Path(f"{letra}:\\")) else f"{letra}:"
+
+
+def _ruta_remota_registrada(letra: str) -> str:
+    """La ruta de red (\\\\servidor\\…) que Windows recuerda para esa letra.
+
+    Sale del registro del usuario: HKEY_CURRENT_USER\\Network\\<LETRA>, valor
+    RemotePath. Vacío si no hay nada, o si no es Windows.
+    """
+    if sys.platform != "win32":
+        return ""
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, f"Network\\{letra}") as clave:
+            valor, _tipo = winreg.QueryValueEx(clave, "RemotePath")
+        return str(valor or "")
+    except Exception:  # sin esa unidad, sin permiso, sin registro
+        return ""
+
+
+def ruta_de_red(ruta: Path | str, unidades: dict[str, str] | None = None) -> Path:
+    """Cambia una letra de unidad que el programa no ve por su ruta de red.
+
+    `W:\\A\\B` con W: → `\\\\Prime\\x` da `\\\\Prime\\x\\A\\B`. La ruta vuelve
+    igual si ya existe, si no empieza por una letra de unidad, si la unidad sí
+    se ve, o si no se sabe a qué ruta de red corresponde. `unidades` (letra →
+    ruta de red) es para las pruebas; sin él se lee el registro de Windows.
+    """
+    ruta = Path(ruta)
+    if _existe(ruta):
+        return ruta
+    unidad = _unidad_que_no_se_ve(ruta)
+    if not unidad:
+        return ruta
+    letra = unidad[0]
+    if unidades is None:
+        remota = _ruta_remota_registrada(letra)
+    else:
+        remota = {k.upper().rstrip(":"): v for k, v in unidades.items()}.get(letra, "")
+    if not remota:
+        return ruta
+    resto = str(ruta)[2:].lstrip("\\/")
+    return Path(remota.rstrip("\\/") + ("\\" + resto if resto else ""))
+
+
+def _con_ruta_de_red(ruta: Path | None) -> Path | None:
+    """`ruta_de_red` para lo que llegó por la línea de órdenes, con su aviso."""
+    if ruta is None:
+        return None
+    nueva = ruta_de_red(ruta)
+    # Para --salida basta con que exista la carpeta donde va a quedar.
+    if nueva != ruta and (_existe(nueva) or _existe(nueva.parent)):
+        logger.warning(
+            f"La unidad {_unidad_que_no_se_ve(ruta)} no está conectada para este programa; "
+            f"uso su ruta de red: {nueva}"
+        )
+        return nueva
+    return ruta
+
+
+def _pista_unidad(ruta: Path) -> str:
+    unidad = _unidad_que_no_se_ve(ruta)
+    if not unidad:
+        return ""
+    return (
+        f"\n   La unidad {unidad} no está conectada para este programa (el agente de bots no "
+        "ve las letras de unidad del usuario). Escriba la ruta de red completa, la que "
+        "empieza por \\\\ (por ejemplo \\\\Prime\\servidor_cartera_glosas\\...)."
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -3325,7 +3523,10 @@ def main() -> int:
         "--furips2", type=Path, default=None, help="Ruta del TXT FURIPS 2 (si no, se detecta solo)"
     )
     parser.add_argument(
-        "--salida", type=Path, default=None, help="Ruta del informe Excel (por defecto, en la raíz)"
+        "--salida",
+        type=Path,
+        default=None,
+        help="Carpeta o archivo .xlsx del informe (por defecto, en la raíz)",
     )
     parser.add_argument(
         "--sin-pdf", action="store_true", help="No leer el contenido de los PDF (más rápido)"
@@ -3338,13 +3539,15 @@ def main() -> int:
 
     if not args.raiz and not args.carpeta:
         parser.error("Indique --raiz (masivo) o --carpeta (una factura).")
+    for nombre in ("raiz", "carpeta", "furips1", "furips2", "salida"):
+        setattr(args, nombre, _con_ruta_de_red(getattr(args, nombre)))
     base = args.carpeta or args.raiz
     if not base.is_dir():
-        logger.error(f"No existe la carpeta: {base}")
+        logger.error(f"No existe la carpeta: {base}{_pista_unidad(base)}")
         return 1
     for etiqueta, ruta in (("--furips1", args.furips1), ("--furips2", args.furips2)):
         if ruta is not None and not ruta.is_file():
-            logger.error(f"No existe el archivo {etiqueta}: {ruta}")
+            logger.error(f"No existe el archivo {etiqueta}: {ruta}{_pista_unidad(ruta)}")
             return 1
 
     try:
@@ -3363,6 +3566,25 @@ def main() -> int:
     else:
         logger.info(f"Lector de PDF: {motor}")
 
+    # Antes de leer una sola factura: ¿se puede escribir donde va el informe?
+    # Descubrirlo al final costó 25 minutos de trabajo el 20-10-2026.
+    salida = resolver_salida(args.salida, base)
+    if not puede_escribir(salida.parent):
+        respaldo = next((c for c in _carpetas_de_respaldo() if puede_escribir(c)), None)
+        if respaldo is None:
+            logger.error(
+                f"No se puede escribir en {salida.parent} ni en la carpeta de respaldo "
+                f"({carpeta_respaldo()}). Indique en --salida una carpeta donde sí."
+                f"{_pista_unidad(salida.parent)}"
+            )
+            return 1
+        logger.warning(
+            f"⚠ No se puede escribir en {salida.parent}: el informe se guardará en {respaldo}"
+            f"{_pista_unidad(salida.parent)}"
+        )
+        salida = respaldo / salida.name
+    logger.info(f"El informe se guardará en: {salida}")
+
     resultados, obs_archivos = procesar(
         args.raiz, args.carpeta, args.furips1, args.furips2, args.sin_pdf
     )
@@ -3371,8 +3593,7 @@ def main() -> int:
         logger.error("No se encontraron registros FURIPS ni carpetas de factura para validar.")
         return 1
 
-    salida = args.salida or (base / f"INFORME_VALIDACION_FURIPS_{date.today():%Y%m%d}.xlsx")
-    generar_excel(resultados, obs_archivos, salida)
+    salida = generar_excel(resultados, obs_archivos, salida)
 
     tot_err = sum(r.errores for r in resultados)
     tot_adv = sum(r.advertencias for r in resultados)

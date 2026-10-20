@@ -687,7 +687,9 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
             _c("carpeta", "…o la carpeta de UNA factura", "carpeta", "--carpeta"),
             _c("furips1", "TXT FURIPS 1 (si no, lo busca solo)", "archivo", "--furips1"),
             _c("furips2", "TXT FURIPS 2 (si no, lo busca solo)", "archivo", "--furips2"),
-            _c("salida", "Dónde guardar el informe Excel", "archivo", "--salida"),
+            _c(
+                "salida", "Dónde guardar el informe (una carpeta o un .xlsx)", "archivo", "--salida"
+            ),
             _c("sin_pdf", "No leer los PDF (más rápido)", "casilla", "--sin-pdf"),
         ),
         al_menos_uno=(("raiz", "carpeta"),),
