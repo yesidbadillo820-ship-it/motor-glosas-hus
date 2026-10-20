@@ -6475,6 +6475,10 @@ def freno_de_lo_ya_cerrado(glosa, nuevo: float) -> None:
 
     Antes solo frenaba al SUBIR lo aceptado: con la pastilla en 0, una glosa
     con la nota NC-77 por $100.000 quedaba en $0 y RE9901, con la nota puesta.
+
+    El texto sirve para las dos rutas y dice qué glosa guardada lo frenó
+    (segunda revisión del 19-10): quien solo tocó «Analizar» leía «no se
+    cambia al re-analizar», sin saber de qué glosa le hablaban.
     """
     if abs(float(nuevo or 0) - float(glosa.valor_aceptado or 0)) <= 0.5:
         return
@@ -6482,16 +6486,49 @@ def freno_de_lo_ya_cerrado(glosa, nuevo: float) -> None:
     if veredicto:
         raise HTTPException(
             422,
-            f"Esta glosa ya tiene la decisión de la EPS ({veredicto}). Lo aceptado no se "
-            "cambia al re-analizar.",
+            f"La glosa #{glosa.id} de esta factura ya tiene la decisión de la EPS "
+            f"({veredicto}): lo aceptado no se cambia.",
         )
-    nota = (getattr(glosa, "numero_nota_credito", None) or "").strip()
+    nota = _nota_credito_de(glosa)
     if nota:
         raise HTTPException(
             422,
-            f"Esta glosa ya tiene la nota crédito {nota}. El valor aceptado no se cambia "
-            "al re-analizar: primero hay que revisar la nota.",
+            f"La glosa #{glosa.id} de esta factura ya tiene la nota crédito {nota}: lo "
+            "aceptado no se cambia; primero hay que revisar la nota.",
         )
+
+
+def _nota_credito_de(glosa) -> str:
+    """El número de la nota crédito de la glosa, o ''."""
+    return (getattr(glosa, "numero_nota_credito", None) or "").strip()
+
+
+def cambiar_lo_que_no_es_el_papel(glosa, *, estado: str, codigo: Optional[str]) -> None:
+    """El estado, el código y el sello de una glosa guardada a la que se le
+    rehace la respuesta: «Re-analizar» y el anti-duplicado de /analizar, que
+    reutiliza la fila (MP-08). Es una sola regla para las dos rutas.
+
+    - Con nota crédito solo cambia el papel: ni el estado, ni el código, ni
+      `decision_eps`. Una parcial de $80.000 con la nota por lo aceptado
+      (`registrar_nota_credito` la deja ACEPTADA y le pone el sello) quedaba
+      PARCIALMENTE_ACEPTADA y sin el sello al tocar «Re-analizar con IA», y la
+      plata recuperada la pasaba a «sin decisión». Lo aceptado ya lo cuida
+      `freno_de_lo_ya_cerrado`.
+    - Sin nota, el sello `decision_eps='ACEPTADA'` (lo pone el cambio manual
+      de estado, y es del HUS) se quita cuando la glosa ya no queda aceptada.
+      El anti-duplicado no lo quitaba: la fila quedaba RESPONDIDA en $0 y el
+      tablero la seguía contando como aceptada.
+
+    Lo propuso Claude en la segunda revisión del 19-10-2026.
+    """
+    if _nota_credito_de(glosa):
+        return
+    if codigo:
+        glosa.codigo_respuesta = codigo
+    glosa.estado = estado
+    sigue_aceptada = (glosa.estado or "").upper() == "ACEPTADA"
+    if (glosa.decision_eps or "").upper() == "ACEPTADA" and not sigue_aceptada:
+        glosa.decision_eps = None
 
 
 def _objetado_de_la_glosa(glosa, texto: str) -> float:
@@ -6550,16 +6587,12 @@ def _frenar_plata_del_reanalisis(
                 f"Esta glosa tiene {n_conceptos} conceptos y cada uno tiene su valor. Para "
                 "aceptar uno, escójalo en la lista de conceptos de la factura.",
             )
+        from app.api.routers.analizar import no_se_acepta_en_bloque
         from app.services.glosa_service import codigos_de_glosa
 
         causales = codigos_de_glosa(texto or glosa.texto_glosa_original or "")
         if len(causales) > 1:
-            raise HTTPException(
-                422,
-                f"Esta glosa trae {len(causales)} causales ({', '.join(causales)}) y cada una "
-                "tiene su valor: el papel de aceptación solo nombraría la primera. Acepte "
-                "cada causal por separado, pegándola sola en «Analizar glosa».",
-            )
+            raise HTTPException(422, no_se_acepta_en_bloque(causales))
         if objetado <= 0:
             raise HTTPException(
                 422,
@@ -6568,9 +6601,9 @@ def _frenar_plata_del_reanalisis(
             )
         if modo == "aceptar_parcial":
             if parcial <= 0:
-                raise HTTPException(
-                    422, "Para aceptar una parte, escriba cuánto se acepta (más de $0)."
-                )
+                from app.api.routers.analizar import FALTA_CUANTO_SE_ACEPTA
+
+                raise HTTPException(422, FALTA_CUANTO_SE_ACEPTA)
             if parcial >= objetado:
                 raise HTTPException(
                     422,
@@ -6578,13 +6611,9 @@ def _frenar_plata_del_reanalisis(
                     "todo, use «Aceptar 100 %».",
                 )
         if nuevo > objetado + 0.5:
-            from app.api.routers.analizar import _pesos_col
+            from app.api.routers.analizar import lo_aceptado_pasa_lo_objetado
 
-            raise HTTPException(
-                422,
-                f"Lo aceptado ({_pesos_col(nuevo)}) pasa lo objetado ({_pesos_col(objetado)}). "
-                "Revise el valor aceptado.",
-            )
+            raise HTTPException(422, lo_aceptado_pasa_lo_objetado(nuevo, objetado))
     freno_de_lo_ya_cerrado(glosa, nuevo)
 
 
@@ -6828,6 +6857,9 @@ async def reanalizar_glosa(
             db=db,
             con_banner_tarifa=False,
             objetado_guardado=float(glosa.valor_objetado or 0),
+            # Ya se frenó lo pedido antes de llamar a la IA
+            # (`_frenar_plata_del_reanalisis`); lo guardado no se frena.
+            frenar_lo_pedido=False,
         )
 
     # Sobreescribir dictamen + metadata. NO crear nueva fila.
@@ -6838,13 +6870,11 @@ async def reanalizar_glosa(
     if not solo_diagnostico:
         glosa.valor_aceptado = plata["val_ac"]
         _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
-        if _cod or plata["cod_resp_acept"]:
-            glosa.codigo_respuesta = _cod.group(0) if _cod else plata["cod_resp_acept"]
-        glosa.estado = _estado_tras_reanalizar(glosa, plata["estado"])
-        # El sello «ACEPTADA» del cambio manual de estado no puede quedarse si
-        # la glosa ya no está aceptada (lo leen la plata recuperada y el tablero).
-        if (glosa.decision_eps or "").upper() == "ACEPTADA" and glosa.estado != "ACEPTADA":
-            glosa.decision_eps = None
+        cambiar_lo_que_no_es_el_papel(
+            glosa,
+            estado=_estado_tras_reanalizar(glosa, plata["estado"]),
+            codigo=_cod.group(0) if _cod else plata["cod_resp_acept"],
+        )
     glosa.dictamen_generado_en = datetime.now(_tz.utc)
     glosa.tipo_analisis = resultado.tipo if hasattr(glosa, "tipo_analisis") else None
     glosa.modelo_ia = resultado.modelo_ia

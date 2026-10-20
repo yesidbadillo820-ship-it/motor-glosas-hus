@@ -1088,6 +1088,116 @@ def _veredicto_de_la_aceptacion(
     resultado.faltan_datos = datos or None
 
 
+def _lo_aceptado_que_se_pide(modo: str, valor_aceptado, parcial) -> float:
+    """Lo que el gestor pide aceptar, antes de leer el objetado.
+
+    06-10-2026 — el botón «◐ Aceptar parcial» manda su valor aparte del campo
+    «Valor aceptado». Sin esto la base guardaba «aceptado $0» y el estado de
+    una defensa, aunque el papel acepte una parte.
+
+    19-10-2026 (revisión en contra) — y el modo MANDA sobre el campo: la
+    pastilla dice «Acepta: $X · parcial» y esconde el campo, pero la página lo
+    mandaba igual, y ganaba la cifra que no se veía.
+
+    «Aceptar 100 %» acepta el objetado, que se conoce después: aquí vale lo
+    del campo y `_plata_del_escrito` lo cambia.
+    """
+    val_ac = parse_valor_cop(valor_aceptado)
+    _parcial = float(parcial or 0)
+    if modo == "aceptar_parcial" and (_parcial > 0 or val_ac <= 0):
+        return _parcial
+    return val_ac
+
+
+# Los textos con que se niega la plata que no se adivina (MP-08). Son los
+# mismos en /analizar y en «Re-analizar» (`glosas._frenar_plata_del_reanalisis`).
+FALTA_CUANTO_SE_ACEPTA = "Para aceptar una parte, escriba cuánto se acepta (más de $0)."
+
+
+def no_se_acepta_en_bloque(causales: list[str]) -> str:
+    return (
+        f"Esta glosa trae {len(causales)} causales ({', '.join(causales)}) y cada una "
+        "tiene su valor: el papel de aceptación solo nombraría la primera. Acepte "
+        "cada causal por separado, pegándola sola en «Analizar glosa»."
+    )
+
+
+def lo_aceptado_pasa_lo_objetado(aceptado: float, objetado: float) -> str:
+    return (
+        f"Lo aceptado ({_pesos_col(aceptado)}) pasa lo objetado ({_pesos_col(objetado)}). "
+        "Revise el valor aceptado."
+    )
+
+
+def _frenar_la_plata_antes_de_la_ia(modo: str, valor_aceptado, parcial, tabla_excel: str) -> None:
+    """Lo de la plata que se sabe sin la IA, antes de pagarla (segunda revisión
+    del 19-10-2026). Son las mismas reglas de `_plata_del_escrito`, que las
+    vuelve a mirar antes de guardar: una aceptación en una glosa de varias
+    causales y «Aceptar parcial» sin cifra. Lo que depende del objetado que lee
+    la IA (sin objetado, lo aceptado de más) se mira después.
+    """
+    val_ac = _lo_aceptado_que_se_pide(modo, valor_aceptado, parcial)
+    if modo in ("aceptar_total", "aceptar_parcial") or val_ac > 0:
+        causales = codigos_de_glosa(limpiar_ruido_glosa(str(tabla_excel or "").upper()))
+        if len(causales) > 1:
+            raise HTTPException(422, no_se_acepta_en_bloque(causales))
+    if modo == "aceptar_parcial" and val_ac <= 0:
+        raise HTTPException(422, FALTA_CUANTO_SE_ACEPTA)
+
+
+def _freno_de_la_fila_antes_de_la_ia(
+    db,
+    *,
+    numero_factura: Optional[str],
+    etapa: str,
+    tabla_excel: str,
+    contexto_pdf: str,
+    modo: str,
+    valor_aceptado,
+    parcial,
+    concepto_id: Optional[str],
+) -> None:
+    """La nota crédito o el veredicto de la EPS de la fila que se va a
+    reutilizar, antes de pagar la IA (segunda revisión del 19-10-2026).
+
+    Es el mismo `freno_de_lo_ya_cerrado` de `_persistir_y_responder`, que sigue
+    allá como la comprobación definitiva. Aquí se adelanta solo cuando no hay
+    que adivinar la fila: un solo código en el texto, UNA sola glosa guardada
+    con esa factura, ese código y esa etapa, y del mismo CUPS que se lee del
+    texto (`fila_que_se_puede_reutilizar` exige el CUPS). Con «Aceptar 100 %»
+    no se adelanta: lo aceptado es el objetado que lee la IA.
+    """
+    if str(concepto_id or "").strip() or not str(numero_factura or "").strip():
+        return
+    if modo == "aceptar_total":
+        return
+    codigos = codigos_de_glosa(limpiar_ruido_glosa(str(tabla_excel or "").upper()))
+    if len(codigos) != 1:
+        return
+    from app.models.db import GlosaRecord as _GR
+
+    filas = (
+        db.query(_GR)
+        .filter(_GR.factura == numero_factura)
+        .filter(_GR.codigo_glosa == codigos[0])
+        .filter(_GR.etapa == etapa)
+        .limit(2)
+        .all()
+    )
+    if len(filas) != 1:
+        return
+    val_ac = _lo_aceptado_que_se_pide(modo, valor_aceptado, parcial)
+    objetado = _extraer_valores_glosa(tabla_excel or "").get("objetado", 0.0)
+    cups, _ = _extraer_cups_servicio(
+        tabla_excel or "", contexto_pdf, montos_excluir=[objetado, val_ac]
+    )
+    if (filas[0].cups_servicio or "") != (cups or ""):
+        return
+    from app.api.routers.glosas import freno_de_lo_ya_cerrado
+
+    freno_de_lo_ya_cerrado(filas[0], val_ac)
+
+
 def _plata_del_escrito(
     resultado,
     data,
@@ -1100,6 +1210,7 @@ def _plata_del_escrito(
     db=None,
     con_banner_tarifa: bool = True,
     objetado_guardado: float = 0.0,
+    frenar_lo_pedido: bool = True,
 ) -> dict:
     """Lo que se acepta, el estado, el código y el papel final de una respuesta.
 
@@ -1107,20 +1218,18 @@ def _plata_del_escrito(
     el 19-10-2026 para que «Re-analizar» use la MISMA regla (Yesid: «P-79 -
     debe respectar», MP-08). Antes re-analizar se lo saltaba: siempre
     defendía y nunca tocaba el valor aceptado ni el código guardados.
+
+    ``frenar_lo_pedido``: niega con 422, antes de guardar, la plata que no se
+    adivina (varias causales, sin objetado, la parcial sin cifra, lo aceptado
+    de más). «Re-analizar» lo pasa en False porque ya lo frenó antes de llamar
+    a la IA, y solo frena lo que el gestor pide en ese momento
+    (`glosas._frenar_plata_del_reanalisis`).
     """
     val_obj = parse_valor_cop(getattr(resultado, "valor_objetado", "") or "")
-    val_ac = parse_valor_cop(valor_aceptado)
-    # 06-10-2026 — el botón «◐ Aceptar parcial» manda su valor aparte del campo
-    # «Valor aceptado». Sin esto la base guardaba «aceptado $0» y el estado de
-    # una defensa, aunque el papel acepte una parte.
-    #
-    # 19-10-2026 (revisión en contra) — y el modo MANDA sobre el campo: la
-    # pastilla dice «Acepta: $X · parcial» y esconde el campo, pero la página lo
-    # mandaba igual, y ganaba la cifra que no se veía.
     _modo = str(getattr(data, "modo_respuesta", "") or "").lower()
-    _parcial_del_boton = float(getattr(data, "valor_aceptado_parcial", 0) or 0)
-    if _modo == "aceptar_parcial" and (_parcial_del_boton > 0 or val_ac <= 0):
-        val_ac = _parcial_del_boton
+    val_ac = _lo_aceptado_que_se_pide(
+        _modo, valor_aceptado, getattr(data, "valor_aceptado_parcial", 0)
+    )
 
     # 20-08-2026 (caso real de Yesid, COMPAÑIA MUNDIAL DE SEGUROS). La glosa
     # decía "SO5801 - ausencia total de soporte de la curacion, VALOR GLOSADO
@@ -1161,16 +1270,30 @@ def _plata_del_escrito(
     if val_obj <= 0 and objetado_guardado and float(objetado_guardado) > 0:
         val_obj = float(objetado_guardado)
         val_obj_codigo = val_obj_codigo if val_obj_codigo > 0 else val_obj
+    # Lo que no se adivina (MP-08), con la misma regla de re-analizar: acepta
+    # quien marca «Aceptar» o escribe un valor aceptado. Segunda revisión del
+    # 19-10: antes solo frenaba con los botones, y con el campo «Valor
+    # aceptado» lleno se colaban el caso del 20-08 (sin objetado) y la
+    # aceptación de una glosa de varias causales.
+    _acepta = _modo in ("aceptar_total", "aceptar_parcial") or (frenar_lo_pedido and val_ac > 0)
+    if frenar_lo_pedido and _acepta:
+        _causales = codigos_de_glosa(limpiar_ruido_glosa(str(tabla_excel or "").upper()))
+        if len(_causales) > 1:
+            raise HTTPException(422, no_se_acepta_en_bloque(_causales))
     # Aceptar sin saber cuánto se objetó es adivinar si es total o parcial (el
     # caso del 20-08): «Aceptar 100 %» quedaba con $0 y RE9702, y «Aceptar
     # parcial» se volvía una aceptación TOTAL por lo aceptado. No se guarda nada.
-    if _modo in ("aceptar_total", "aceptar_parcial") and val_obj <= 0:
+    if _acepta and val_obj <= 0:
         raise HTTPException(
             422,
             "No se pudo leer el valor objetado de esta glosa: sin él no se sabe si se "
             "acepta todo o una parte. Escríbalo en el texto (por ejemplo «VALOR "
             "OBJETADO $ 100.000») y vuelva a analizar.",
         )
+    # «Aceptar parcial» sin cifra salía «SE RECONOCE COMO PROCEDENTE LA SUMA DE
+    # $0», RESPONDIDA y RE9801, y entraba al Excel de DGH.
+    if frenar_lo_pedido and _modo == "aceptar_parcial" and val_ac <= 0:
+        raise HTTPException(422, FALTA_CUANTO_SE_ACEPTA)
     # «Aceptar 100 %» (19-10-2026, MP-08): el escrito acepta todo el objetado
     # y la base guardaba «aceptado $0» con RE9702 (el valor solo se ponía
     # para la parcial). Ahora la base dice lo mismo que el papel, aunque el
@@ -1179,6 +1302,10 @@ def _plata_del_escrito(
     if _modo == "aceptar_total":
         val_ac = val_obj
         _total_por_el_modo = True
+    # Un cero de más ($8.040.000 de $804.000): antes quedaba NO LISTO solo en la
+    # respuesta y la base guardaba la plata, que las sumas sí cuentan.
+    if frenar_lo_pedido and val_obj > 0 and val_ac > val_obj + 0.5:
+        raise HTTPException(422, lo_aceptado_pasa_lo_objetado(val_ac, val_obj))
 
     if con_banner_tarifa:
         _agregar_banner_tarifa_post(
@@ -1222,29 +1349,6 @@ def _plata_del_escrito(
         _veredicto_de_la_aceptacion(resultado, estado, dictamen_final, eps, val_obj, val_ac)
 
     tipo_final = f"RESPUESTA {cod_resp_acept}" if cod_resp_acept else getattr(resultado, "tipo", "")
-
-    # Lo que la plata no deja radicar (revisión del 19-10). No se recorta ni
-    # se reparte a ciegas: queda NO LISTO y el gestor lo corrige.
-    _no_listo = []
-    if val_obj > 0 and val_ac > val_obj + 0.5:
-        _no_listo.append(
-            f"Lo aceptado ({_pesos_col(val_ac)}) pasa lo objetado ({_pesos_col(val_obj)}): "
-            "revise el valor aceptado"
-        )
-    if _modo == "aceptar_total":
-        from app.services.glosa_service import codigos_de_glosa
-
-        _causales = codigos_de_glosa(tabla_excel or "")
-        if len(_causales) > 1:
-            _no_listo.append(
-                f"La glosa trae {len(_causales)} causales ({', '.join(_causales)}) y la "
-                "aceptación solo nombra una: acepte cada causal por separado"
-            )
-    if _no_listo:
-        motivos = list(getattr(resultado, "motivos_bloqueo", None) or [])
-        resultado.motivos_bloqueo = motivos + [m for m in _no_listo if m not in motivos]
-        resultado.bloqueado_para_radicar = True
-        logger.warning(f"[{req_id}] [PLATA-NO-LISTO] {' | '.join(_no_listo)}")
 
     return {
         "val_obj": val_obj,
@@ -1418,7 +1522,12 @@ async def _persistir_y_responder(
     # crédito o veredicto de la EPS. «⚡ Analizar todos» sobre una ACEPTADA con
     # la nota NC-77 la dejaba RESPONDIDA, con $0 y RE9901; una LEVANTADA
     # quedaba RESPONDIDA. Mismo freno que re-analizar (MP-08).
-    from app.api.routers.glosas import _veredicto_de_la_eps, freno_de_lo_ya_cerrado
+    from app.api.routers.glosas import (
+        _nota_credito_de,
+        _veredicto_de_la_eps,
+        cambiar_lo_que_no_es_el_papel,
+        freno_de_lo_ya_cerrado,
+    )
 
     if existente:
         freno_de_lo_ya_cerrado(existente, val_ac)
@@ -1429,8 +1538,13 @@ async def _persistir_y_responder(
 
         existente.valor_objetado = val_obj
         existente.valor_aceptado = val_ac
-        if not _veredicto_de_la_eps(existente):
-            existente.estado = estado
+        # El estado, el código y el sello, con la misma regla de re-analizar
+        # (segunda revisión del 19-10): con nota crédito solo cambia el papel.
+        cambiar_lo_que_no_es_el_papel(
+            existente,
+            estado=existente.estado if _veredicto_de_la_eps(existente) else estado,
+            codigo=cod_resp,
+        )
         existente.dictamen = dictamen_final
         existente.dictamen_generado_en = datetime.now(_tz.utc)
         existente.dias_restantes = resultado.dias_restantes
@@ -1443,7 +1557,6 @@ async def _persistir_y_responder(
             existente.confianza_nivel = _conf_nivel
         existente.numero_radicado = numero_radicado or existente.numero_radicado
         existente.texto_glosa_original = tabla_excel or existente.texto_glosa_original
-        existente.codigo_respuesta = cod_resp or existente.codigo_respuesta
         existente.cups_servicio = cup_ext or existente.cups_servicio
         existente.servicio_descripcion = servicio_ext or existente.servicio_descripcion
         existente.paciente = resultado.paciente or existente.paciente
@@ -1482,7 +1595,7 @@ async def _persistir_y_responder(
             fecha_recepcion=data.fecha_recepcion,
         )
 
-    if estado == "RADICADA" and not _veredicto_de_la_eps(glosa):
+    if estado == "RADICADA" and not _veredicto_de_la_eps(glosa) and not _nota_credito_de(glosa):
         glosa_repo.actualizar_estado(
             glosa.id,
             "RESPONDIDA",
@@ -2729,6 +2842,18 @@ async def _analizar_impl(
             _msg = f"{_msg}.\n\nSugerencia: {_chk_texto.sugerencia}"
         raise HTTPException(status_code=400, detail=_msg)
 
+    # La plata que se sabe sin la IA (MP-08): se niega antes de leer soportes y
+    # de pagar una sola llamada.
+    _modo_pedido = str(data.modo_respuesta or "").lower()
+    try:
+        _frenar_la_plata_antes_de_la_ia(
+            _modo_pedido, valor_aceptado, data.valor_aceptado_parcial, tabla_excel
+        )
+    except HTTPException as e:
+        logger.warning(f"[{req_id}] [PLATA] {e.detail} — no se llama a la IA")
+        _publicar_progreso(_tid, "error", {"mensaje": str(e.detail)[:200]})
+        raise
+
     try:
         # Fase 2 Soportes (jul-2026): capturar los bytes raw cuando el
         # checkbox está ON o cuando el AUTO-multimodal probablemente dispare
@@ -2959,6 +3084,26 @@ async def _analizar_impl(
                 "few_shots": len(few_shots),
             },
         )
+
+        # La nota crédito o el veredicto de la fila que se va a reutilizar,
+        # antes de pagar la IA (solo si la fila no se adivina; la comprobación
+        # definitiva sigue en `_persistir_y_responder`).
+        try:
+            _freno_de_la_fila_antes_de_la_ia(
+                db,
+                numero_factura=numero_factura,
+                etapa=etapa,
+                tabla_excel=tabla_excel,
+                contexto_pdf=contexto_pdf,
+                modo=_modo_pedido,
+                valor_aceptado=valor_aceptado,
+                parcial=data.valor_aceptado_parcial,
+                concepto_id=concepto_id,
+            )
+        except HTTPException as e:
+            logger.warning(f"[{req_id}] [ANTI-DUP] {e.detail} — no se llama a la IA")
+            _publicar_progreso(_tid, "error", {"mensaje": str(e.detail)[:200]})
+            raise
 
         _publicar_progreso(_tid, "ia_iniciada", {"proveedor": cfg.primary_ai})
         resultado = await service.analizar(

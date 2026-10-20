@@ -566,19 +566,26 @@ class TestLaPlataDeAnalizar:
         assert e.value.status_code == 422
         assert "objetado" in e.value.detail.lower()
 
-    def test_lo_aceptado_no_pasa_lo_objetado_sin_aviso(self):
-        r = _resultado(objetado="$ 4.500")
-        plata = _plata(r, "defender", valor_aceptado="85000")
-        assert r.bloqueado_para_radicar
-        assert any("pasa lo objetado" in m for m in r.motivos_bloqueo)
-        assert plata["val_ac"] == 85_000, "no se recorta a ciegas: el gestor lo corrige"
+    def test_lo_aceptado_no_pasa_lo_objetado(self):
+        """Segunda revisión del 19-10: antes quedaba NO LISTO solo en la
+        respuesta y la base guardaba los $85.000. No se recorta a ciegas ni se
+        guarda: se niega, como en re-analizar, y el gestor lo corrige."""
+        from fastapi import HTTPException
 
-    def test_aceptar_100_con_varias_causales_queda_no_listo(self):
+        with pytest.raises(HTTPException) as e:
+            _plata(_resultado(objetado="$ 4.500"), "defender", valor_aceptado="85000")
+        assert e.value.status_code == 422
+        assert "pasa lo objetado" in e.value.detail
+
+    def test_aceptar_100_con_varias_causales_se_niega(self):
+        from fastapi import HTTPException
+
         r = _resultado(objetado="$ 96.000", valor_objetado_glosa="$ 384.000")
-        _plata(
-            r,
-            "aceptar_total",
-            tabla="TA0801 TARIFA Valor objetado: $ 96.000 - SO0801 SOPORTE Valor objetado: $ 384.000",
-        )
-        assert r.bloqueado_para_radicar
-        assert any("SO0801" in m for m in r.motivos_bloqueo)
+        with pytest.raises(HTTPException) as e:
+            _plata(
+                r,
+                "aceptar_total",
+                tabla="TA0801 TARIFA Valor objetado: $ 96.000 - SO0801 SOPORTE Valor objetado: $ 384.000",
+            )
+        assert e.value.status_code == 422
+        assert "SO0801" in e.value.detail
