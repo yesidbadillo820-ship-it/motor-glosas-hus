@@ -6536,14 +6536,18 @@ def _objetado_de_la_glosa(glosa, texto: str) -> float:
     lee el motor del texto (`analizar.objetado_del_texto`, el mismo lector del
     freno de /analizar).
 
-    Es LA cifra de «Re-analizar»: con ella se frena lo pedido, con ella decide
-    la plata `_plata_del_escrito` (``objetado_guardado``) y, si la fila estaba
-    en $0, es la que queda guardada. Cuarta revisión del 19-10-2026: el freno
-    leía con `_extraer_valores_glosa`, que no entiende el renglón pegado de
-    Excel (GL-4961: negaba «Aceptar» que /analizar sí hacía), y la plata usaba
-    la del motor: el clon de una glosa quedaba ACEPTADA con $804.000 aceptados
-    y $0 objetados. Si el guardado y el texto no dicen lo mismo, manda el
-    guardado: no se cambia plata en silencio. Lo propuso Claude.
+    Con el guardado se frena lo pedido y decide la plata `_plata_del_escrito`
+    (``objetado_guardado``, que manda). Con la fila en $0, el freno y la plata
+    son el mismo par de /analizar: este lector antes de la IA y el del motor
+    después (los dos con `GlosaService._extraer_valor`), y lo que lea la plata
+    queda guardado en la fila (`reanalizar_glosa`).
+
+    Cuarta revisión del 19-10-2026: el freno leía con `_extraer_valores_glosa`,
+    que no entiende el renglón pegado de Excel (GL-4961: negaba «Aceptar» que
+    /analizar sí hacía), y la plata usaba la del motor: el clon de una glosa
+    quedaba ACEPTADA con $804.000 aceptados y $0 objetados. Si el guardado y el
+    texto no dicen lo mismo, manda el guardado: no se cambia plata en silencio.
+    Lo propuso Claude.
     """
     objetado = float(glosa.valor_objetado or 0)
     if objetado > 0:
