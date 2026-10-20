@@ -1841,6 +1841,35 @@ def _plata_del_escrito(
     }
 
 
+def aviso_de_choque_de_radicacion(guardada, del_formulario) -> str:
+    """El aviso para el gestor cuando la «F. Radicación» del formulario no es la
+    que la glosa ya tenía guardada (20-10-2026, revisión en contra del arreglo
+    de la fecha de radicación).
+
+    La base conserva la guardada (no se pisa la que trajo la importación) y el
+    escrito sale con la del formulario; «Re-analizar» y el lote usan la
+    guardada (DS-15), así que pueden decir otra cosa. Antes eso solo quedaba en
+    el registro del servidor. Lleva «antes de radicar» para que la pantalla lo
+    ponga en la caja «Revise» (`pintarCorrecciones`). Cuál de las dos fechas
+    manda lo decide Yesid.
+    """
+
+    def _dia(valor) -> str:
+        try:
+            a_fecha = getattr(valor, "date", None)
+            return (a_fecha() if callable(a_fecha) else valor).strftime("%d-%m-%Y")
+        except Exception:  # un aviso jamás tumba el análisis
+            return str(valor)
+
+    return (
+        f"La glosa ya tenía guardada la fecha de radicación de la factura "
+        f"{_dia(guardada)} y el formulario dice {_dia(del_formulario)}. Este escrito "
+        f"se armó con la del formulario, pero la base conserva la guardada: "
+        f"«Re-analizar» y «Generar respuestas en lote» usarán la guardada y pueden "
+        f"salir distintos. Confirme cuál es la correcta antes de radicar."
+    )
+
+
 async def _persistir_y_responder(
     db: Session,
     resultado,
@@ -2030,6 +2059,7 @@ async def _persistir_y_responder(
     # pasaba de RE9502 a RE9901 en la base, en el papel y en el Excel del DGH.
     # Sin fecha en el formulario no se guarda nada (no se inventa).
     _radicacion_del_formulario = getattr(data, "fecha_radicacion", None) if data else None
+    _aviso_de_fechas = None
 
     if existente:
         freno_de_lo_ya_cerrado(existente, val_ac)
@@ -2070,7 +2100,8 @@ async def _persistir_y_responder(
             existente.fecha_recepcion = data.fecha_recepcion
         # La de radicación, solo si la fila no la tiene: la que trajo la
         # importación de recepción no se pisa. Si la del formulario es otra,
-        # queda la guardada y se deja constancia en el registro del servidor.
+        # queda la guardada, se deja constancia en el registro del servidor y
+        # la respuesta se lo dice al gestor (en `correcciones`, caja «Revise»).
         if _radicacion_del_formulario:
             if not existente.fecha_radicacion_factura:
                 existente.fecha_radicacion_factura = _radicacion_del_formulario
@@ -2082,6 +2113,9 @@ async def _persistir_y_responder(
                     f"dice {_solo_la_fecha(_radicacion_del_formulario)} y la guardada es "
                     f"{_solo_la_fecha(existente.fecha_radicacion_factura)}; se conserva "
                     f"la guardada"
+                )
+                _aviso_de_fechas = aviso_de_choque_de_radicacion(
+                    existente.fecha_radicacion_factura, _radicacion_del_formulario
                 )
         db.commit()
         db.refresh(existente)
@@ -2201,6 +2235,8 @@ async def _persistir_y_responder(
     resultado.tipo = tipo_final
     resultado.dictamen = dictamen_final
     resultado.glosa_id = glosa.id
+    if _aviso_de_fechas:
+        resultado.correcciones = list(resultado.correcciones or []) + [_aviso_de_fechas]
     # La otra fila sin factura del mismo texto, si quedó aparte (segunda vuelta
     # de la sexta revisión, 20-10): la pantalla la nombra. No toca nada.
     try:

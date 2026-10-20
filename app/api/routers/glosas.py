@@ -1494,12 +1494,37 @@ async def generar_lote(
                     objetado_guardado=float(g.valor_objetado or 0),
                     frenar_lo_pedido=False,
                 )
+                _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
+                # 20-10-2026 (revisión en contra del arreglo de la fecha de
+                # radicación). Con «Regenerar», el papel nuevo puede salir con
+                # otro código que el guardado (otras fechas guardadas, otra
+                # respuesta de la IA) y el lote no toca el código: el papel
+                # decía RE9901 y la base RE9502. Lado seguro mientras Yesid
+                # decide (G-29): no se cambia ese papel y la glosa sale en
+                # «Detalle de fallos» con el motivo. Re-analizar sí la rehace.
+                _guardado = (g.codigo_respuesta or "").strip().upper()
+                if _cod and re.fullmatch(r"RE\d{4}", _guardado) and _cod.group(0) != _guardado:
+                    resumen["fallidas"] += 1
+                    resumen["detalle_fallidas"].append(
+                        {
+                            "id": gid,
+                            "error": (
+                                f"El escrito nuevo saldría con {_cod.group(0)} y la glosa "
+                                f"tiene {_guardado}: no se cambió el escrito. Revísela y "
+                                f"use «Re-analizar»."
+                            ),
+                        }
+                    )
+                    logger.warning(
+                        f"[lote {gid}] [CODIGO-DISTINTO] papel nuevo {_cod.group(0)} y "
+                        f"guardado {_guardado}: no se sobrescribe el papel"
+                    )
+                    return
                 g.dictamen = plata["dictamen_final"]
                 g.dictamen_generado_en = datetime.now(_tz.utc)
                 g.score = res.score
                 g.modelo_ia = res.modelo_ia
                 if not g.codigo_respuesta:
-                    _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
                     g.codigo_respuesta = (
                         _cod.group(0)
                         if _cod
@@ -5005,6 +5030,19 @@ async def _procesar_fila_en_background(
             except Exception as _e_asg:
                 logger.debug(f"[{req_id}] No se pudo resolver gestor del lote {lote_id}: {_e_asg}")
 
+        # 20-10-2026 (revisión en contra del arreglo de la fecha de radicación).
+        # Desde el 07-10 las fechas del lote le llegan al motor, y con ellas el
+        # papel puede salir extemporáneo (RE9502). Pero la fila se guardaba sin
+        # la fecha de radicación y sin el código: «Re-analizar» y el lote, que
+        # trabajan con lo guardado (DS-15), la pasaban a RE9901, y el Excel del
+        # DGH, que lee el código guardado, ya decía RE9901 con un papel RE9502.
+        # Se guardan los dos, como en /analizar. Sin fecha en el lote no se
+        # guarda ninguna; sin código RE en la respuesta, tampoco.
+        _cod_papel = re.search(r"\bRE\d{4}\b", getattr(resultado, "tipo", "") or "")
+        lo_que_dice_el_papel = {
+            "fecha_radicacion_factura": data.fecha_radicacion,
+            "codigo_respuesta": _cod_papel.group(0) if _cod_papel else None,
+        }
         try:
             repo.crear(
                 eps=eps_final,
@@ -5023,6 +5061,7 @@ async def _procesar_fila_en_background(
                 numero_radicado=servicio_id,
                 factura=fila_data.get("factura"),
                 fecha_recepcion=data.fecha_recepcion,
+                **lo_que_dice_el_papel,
                 **kwargs_extra,
             )
         except TypeError:
@@ -5042,6 +5081,7 @@ async def _procesar_fila_en_background(
                 numero_radicado=servicio_id,
                 factura=fila_data.get("factura"),
                 fecha_recepcion=data.fecha_recepcion,
+                **lo_que_dice_el_papel,
             )
 
         logger.info(f"[{req_id}] Fila {fila_data['fila']} procesada: {resultado.codigo_glosa}")

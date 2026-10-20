@@ -6,9 +6,10 @@ barrido periódico que la reescribía en la base; se descartó por decisión del
 auditor: el tiempo es continuo y no se persiste — se calcula al leer.
 
 Este módulo es ese cálculo: días hábiles que quedan del plazo de 20 días
-(Art. 57 Ley 1438/2011), cruzando la fecha de radicación contra la fecha de
-HOY, descontando fines de semana y festivos colombianos (`FERIADOS_CO`, el
-mismo calendario que usa el motor para la extemporaneidad — una sola verdad).
+(Art. 57 Ley 1438/2011), cruzando la fecha de recepción de la glosa (o, sin
+ella, la de radicación de la factura) contra la fecha de HOY, descontando
+fines de semana y festivos colombianos (`FERIADOS_CO`, el mismo calendario
+que usa el motor para la extemporaneidad — una sola verdad).
 
 Quién lo usa: `motor_vencimientos.evaluar()` lo aplica a cada glosa en juego
 al momento de responder la consulta, así que el tablero, los correos y la
@@ -67,13 +68,21 @@ def dias_restantes_hoy(fecha_base: Any, hoy: Optional[date] = None) -> Optional[
 
 
 def dias_restantes_de(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
-    """El plazo vivo de una glosa: radicación de la factura contra hoy.
+    """El plazo vivo de una glosa: recepción de la glosa contra hoy.
 
-    Sin fecha de radicación se usa la de recepción de la glosa; sin ninguna,
+    Sin fecha de recepción se usa la de radicación de la factura; sin ninguna,
     None (y el que llama decide si usa el valor guardado como respaldo).
+
+    20-10-2026 (revisión en contra del arreglo de la fecha de radicación). Antes
+    mandaba la radicación de la factura. Casi ninguna glosa analizada la tenía
+    guardada, así que el tablero contaba desde la recepción; cuando /analizar
+    empezó a guardarla, una glosa recibida hace tres días hábiles salía en ALTA
+    y una extemporánea, VENCIDA. El plazo que se vigila es el del hospital para
+    contestar, y ese corre desde que recibió la glosa (CO-03: «desde la fecha de
+    cada glosa»). Cuántos días son (hoy 20; CO-03 dice 15) lo decide Yesid.
     """
-    base = getattr(glosa, "fecha_radicacion_factura", None) or getattr(
-        glosa, "fecha_recepcion", None
+    base = getattr(glosa, "fecha_recepcion", None) or getattr(
+        glosa, "fecha_radicacion_factura", None
     )
     return dias_restantes_hoy(base, hoy)
 
