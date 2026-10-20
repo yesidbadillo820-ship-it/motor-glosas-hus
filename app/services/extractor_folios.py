@@ -802,6 +802,9 @@ _CLASE_POR_PREFIJO = {
     "PDX": "pdx",
     "RIPS": "rips",
     "CUV": "cuv",
+    # «HC_538275.pdf»: el «\bHC\b» de abajo no corta antes del guion bajo
+    # (tercera revisión en contra de MP-04, 19-10).
+    "HC": "historia_clinica",
 }
 # Un PDF que el auditor sube a mano puede llamarse de cualquier forma.
 _CLASE_POR_PALABRA = (

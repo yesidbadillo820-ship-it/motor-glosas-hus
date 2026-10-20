@@ -188,7 +188,10 @@ def _clave_del_nombre(nombre: str) -> str:
 
 
 def _inventario_de_soportes(
-    numero_factura: Optional[str], req_id: str, adjuntados: tuple[str, ...] | list[str] = ()
+    numero_factura: Optional[str],
+    req_id: str,
+    adjuntados: tuple[str, ...] | list[str] = (),
+    notas: tuple[str, ...] | list[str] = (),
 ) -> str:
     """La lista EXACTA de soportes del expediente, para el prompt del dictamen.
 
@@ -219,6 +222,11 @@ def _inventario_de_soportes(
     están en el servidor con el mismo nombre no se repiten. Entre lo subido no
     se junta nada: «soporte.pdf» y «soporte (1).pdf» le llegaron los dos a la
     IA, y se nombran los dos (segunda revisión, 19-10).
+
+    `notas`: lo del servidor que no se pudo leer (`_nota_de_lo_que_no_se_leyo`).
+    Va aquí y no al final de lo del servidor, donde el recorte la quitaba
+    primero (tercera revisión en contra de MP-04, 19-10, hallazgo 23): el
+    inventario no se recorta nunca.
     """
     if not numero_factura:
         return ""
@@ -267,7 +275,8 @@ def _inventario_de_soportes(
         f"{origen}"
         f"Son estos {len(nombres)}, ni uno más:\n"
         f"{listado}\n\n"
-        "REGLA DE ESTE CASO: cuando enumeres los soportes aportados, nombra "
+        + "".join(f"{nota}\n\n" for nota in notas or ())
+        + "REGLA DE ESTE CASO: cuando enumeres los soportes aportados, nombra "
         "ÚNICAMENTE los de esta lista, con estas palabras. NO menciones ningún "
         "otro documento —ni autorización previa, ni descripción quirúrgica, ni "
         "registro anestésico, ni ningún otro— porque NO se aportó. Afirmar que "
@@ -399,6 +408,105 @@ def _rotulo_de_la_copia(tipo: str, nombre: str, subido: str) -> str:
     return f"\n\n═══ SOPORTE AUTO ({tipo}): {nombre} ═══ (el mismo texto de «{subido}», que va arriba)\n"
 
 
+def _nota_de_lo_que_no_se_leyo(nombre: str, motivo: str, con_el_forense: bool = False) -> str:
+    """Lo que se le dice a la IA de un escaneado del servidor que no se pudo
+    leer. Va en el inventario (`_inventario_de_soportes`), sin rótulo
+    «═══ SOPORTE AUTO», que diría que sí lo leyó.
+
+    `con_el_forense`: el auditor forense sí recibió ese PDF y su mapa de
+    folios, leído del PDF (no el que arma Groq con el texto), va en el prompt.
+    Ahí «no afirmes lo que dice» chocaba con el mapa (tercera revisión en
+    contra de MP-04, 19-10, hallazgo 24).
+    """
+    inicio = (
+        f"(Del servidor de radicación no se pudo leer el texto de «{nombre}»: es un "
+        f"escaneado y su lectura {motivo}. Está en el expediente; "
+    )
+    if con_el_forense:
+        return inicio + (
+            "no tienes su texto, pero el auditor forense sí revisó sus folios: de ese "
+            "documento afirma solo lo que diga el mapa de folios.)"
+        )
+    return inicio + "no afirmes lo que dice.)"
+
+
+def _aviso_de_lo_que_no_se_leyo(nombre: str, motivo: str, con_el_forense: bool = False) -> str:
+    """Lo mismo, para «Revisado» (ver `_nota_de_lo_que_no_se_leyo`)."""
+    inicio = (
+        f"Del servidor de radicación no se pudo leer «{nombre}»: es un escaneado y su "
+        f"lectura (OCR) {motivo}. "
+    )
+    if con_el_forense:
+        return inicio + (
+            "El auditor forense sí revisó sus folios: el escrito salió con lo que usted "
+            "subió y con el mapa de folios de ese documento. Compruebe en él los folios "
+            "que cite antes de radicar."
+        )
+    return inicio + (
+        "El escrito salió con lo que usted subió y sin el texto de ese documento: "
+        "compruebe en él lo que cite antes de radicar, o vuelva a analizar cuando la "
+        "conexión esté estable."
+    )
+
+
+def _lo_que_vio_el_forense(
+    contexto: str,
+    avisos: list[str],
+    no_leidos: list[tuple[str, str]],
+    pdfs_del_forense: list[tuple[str, bytes]],
+) -> str:
+    """`contexto` con la nota de cada escaneado que no se pudo leer pero que el
+    auditor forense sí recibió, dicha como es; y lo mismo en `avisos`.
+
+    Solo se llama cuando el mapa del forense salió de leer los PDF: el que
+    arma Groq sale del texto y no leyó los escaneados (hallazgo 24).
+    """
+    vistos = {_clave_del_nombre(n) for n, _b in pdfs_del_forense or ()}
+    for nombre, motivo in no_leidos:
+        if _clave_del_nombre(nombre) not in vistos:
+            continue
+        contexto = contexto.replace(
+            _nota_de_lo_que_no_se_leyo(nombre, motivo),
+            _nota_de_lo_que_no_se_leyo(nombre, motivo, con_el_forense=True),
+            1,
+        )
+        antes = _aviso_de_lo_que_no_se_leyo(nombre, motivo)
+        avisos[:] = [
+            _aviso_de_lo_que_no_se_leyo(nombre, motivo, con_el_forense=True) if a == antes else a
+            for a in avisos
+        ]
+    return contexto
+
+
+# Las clases del lector de folios que el índice llama distinto.
+_TIPO_DEL_INDICE_POR_CLASE = {
+    "factura": "factura_electronica",
+    "comprobante": "comprobante_recibido_cobro",
+}
+
+
+def _tipo_de_lo_subido(nombre: str) -> Optional[str]:
+    """El tipo de un PDF subido, con el nombre que le da el índice
+    («historia_clinica», «epicrisis»…), o None si su nombre no lo dice.
+
+    Primero por el prefijo del servidor («HEV_…», como lo clasifica el índice)
+    y si no, por las palabras del nombre («historia clinica 538275.pdf»,
+    «epicrisis…», «HC_…», «DQX_…»), con el mismo clasificador con que la red
+    de los documentos no aportados y el freno de lo afirmado leen los rótulos
+    (`extractor_folios._clase_del_soporte`). Tercera revisión en contra de
+    MP-04 (19-10): solo con el prefijo, una historia subida con su nombre de
+    siempre no evitaba pagar el OCR del HEV del servidor.
+    """
+    from app.services.extractor_folios import _clase_del_soporte
+    from app.services.soportes_autodiscovery_service import _clasificar_archivo
+
+    del_indice = _clasificar_archivo(nombre)
+    if del_indice:
+        return del_indice[1]
+    clase = _clase_del_soporte(nombre)
+    return _TIPO_DEL_INDICE_POR_CLASE.get(clase, clase) if clase else None
+
+
 def _documentos_subidos(contexto: str) -> list[tuple[str, str]]:
     """(nombre, texto) de cada PDF que subió el gestor, de las marcas
     «═══ DOCUMENTO: x ═══» que deja `_extraer_pdfs`."""
@@ -418,6 +526,8 @@ async def _extraer_soportes_del_servidor(
     req_id: str,
     codigo_glosa: str = "",
     avisos: Optional[list[str]] = None,
+    no_leidos: Optional[list[tuple[str, str]]] = None,
+    huellas_de_lo_subido: Optional[dict[str, str]] = None,
 ) -> str:
     """Lee PDFs del servidor de archivos (soportes auto-detectados) y los
     inyecta al contexto IA. Se SUMAN a lo que subió el gestor: Yesid, 19-10,
@@ -447,6 +557,16 @@ async def _extraer_soportes_del_servidor(
       XML de respaldo (decisión de Yesid del 28-09: «solo si su PDF no se pudo
       leer»).
 
+    Lo que ajustó la tercera revisión en contra (19-10):
+    - El tipo de lo subido sale también de las palabras de su nombre
+      («historia clinica 538275.pdf»), no solo del prefijo del servidor
+      (`_tipo_de_lo_subido`).
+    - `huellas_de_lo_subido` (huella de los bytes → nombre, de `_extraer_pdfs`):
+      el mismo archivo subido con otro nombre no se vuelve a pagar por OCR.
+    - Lo que no se pudo leer va en `no_leidos`, para que quien llama ponga la
+      nota a la IA en el inventario (`_nota_de_lo_que_no_se_leyo`): al final
+      de lo del servidor, el recorte la quitaba primero.
+
     Idempotente: si no hay factura o el indexador no encuentra nada,
     devuelve string vacío sin tirar error.
     """
@@ -461,7 +581,7 @@ async def _extraer_soportes_del_servidor(
     # La huella de cada uno, con su nombre: el rótulo de la copia lo nombra.
     huellas_subidas = {h: n for n, t in subidos if (h := _huella_del_texto(t))}
     try:
-        from app.services.soportes_autodiscovery_service import _clasificar_archivo, get_indexer
+        from app.services.soportes_autodiscovery_service import get_indexer
 
         soportes = get_indexer().lookup(numero_factura) or []
     except Exception as e:
@@ -481,13 +601,11 @@ async def _extraer_soportes_del_servidor(
 
     contexto = ""
     leidos = 0
-    # Los tipos de lo subido con texto (por el nombre, como los clasifica el
-    # índice). Cuentan como leídos: si el gestor subió la factura («FEV_…pdf»),
-    # el XML de respaldo no entra aunque el servidor no tenga su PDF. Y del
-    # servidor no se paga OCR de un tipo que el gestor ya subió con texto.
-    tipos_subidos = frozenset(
-        clase[1] for n in subidos_con_texto if (clase := _clasificar_archivo(n))
-    )
+    # Los tipos de lo subido con texto (por el nombre: `_tipo_de_lo_subido`).
+    # Cuentan como leídos: si el gestor subió la factura («FEV_…pdf»), el XML
+    # de respaldo no entra aunque el servidor no tenga su PDF. Y del servidor
+    # no se paga OCR de un tipo que el gestor ya subió con texto.
+    tipos_subidos = frozenset(t for n in subidos_con_texto if (t := _tipo_de_lo_subido(n)))
     tipos_leidos: set[str] = set(tipos_subidos)
     sin_leer: list[tuple[str, str]] = []
     from app.services.pdf_service import PdfService
@@ -567,6 +685,25 @@ async def _extraer_soportes_del_servidor(
                 # Archivo vacío o corrupto (los hay con 0 KB)
                 continue
             contenido_bytes = p.read_bytes()
+            # El mismo archivo que subió el gestor con otro nombre: se compara
+            # la huella de los bytes ANTES de leerlo, para no pagar otra vez su
+            # OCR (tercera revisión en contra de MP-04, 19-10, hallazgo 22).
+            # Solo si lo subido trajo texto; si no, la IA no lo tiene.
+            import hashlib
+
+            el_mismo_archivo = (huellas_de_lo_subido or {}).get(
+                hashlib.sha256(contenido_bytes).hexdigest(), ""
+            )
+            if el_mismo_archivo and _clave_del_nombre(el_mismo_archivo) in con_texto:
+                tipos_leidos.add(tipo_ia)
+                contexto += _rotulo_de_la_copia(
+                    tipo, nombre, con_texto[_clave_del_nombre(el_mismo_archivo)]
+                )
+                logger.info(
+                    f"[{req_id}] Soporte auto con los mismos bytes que un PDF subido, "
+                    f"no se lee otra vez: {nombre}"
+                )
+                continue
             # Lo que no trae texto no cuenta como leído: no gasta un cupo y no
             # le cierra el paso al XML de respaldo. Las marcas de página no son
             # texto; un escaneado de 20 páginas pasaba el umbral solo con ellas
@@ -639,20 +776,15 @@ async def _extraer_soportes_del_servidor(
         except Exception as e:
             logger.warning(f"[{req_id}] Error procesando soporte auto {nombre}: {e}")
 
+    # Lo que no se pudo leer: al gestor, en `avisos` («Revisado»); a la IA, en
+    # el inventario, con la nota que arma quien llama con `no_leidos`
+    # (`_nota_de_lo_que_no_se_leyo`). Al final de lo del servidor el recorte
+    # la quitaba primero (tercera revisión en contra de MP-04, 19-10).
     for nombre, motivo in sin_leer:
-        # A la IA: está en el expediente, pero no recibió su texto. Va sin
-        # rótulo «═══ SOPORTE AUTO», que diría que sí lo leyó.
-        contexto += (
-            f"\n\n(Del servidor de radicación no se pudo leer el texto de «{nombre}»: es un "
-            f"escaneado y su lectura {motivo}. Está en el expediente; no afirmes lo que dice.)\n"
-        )
         if avisos is not None:
-            avisos.append(
-                f"Del servidor de radicación no se pudo leer «{nombre}»: es un escaneado y su "
-                f"lectura (OCR) {motivo}. El escrito salió con lo que usted subió y sin el texto "
-                "de ese documento: compruebe en él lo que cite antes de radicar, o vuelva a "
-                "analizar cuando la conexión esté estable."
-            )
+            avisos.append(_aviso_de_lo_que_no_se_leyo(nombre, motivo))
+    if no_leidos is not None:
+        no_leidos.extend(sin_leer)
 
     if contexto:
         logger.info(
@@ -666,6 +798,7 @@ async def _extraer_pdfs(
     archivos: Optional[list[UploadFile]],
     req_id: str,
     capturar_raw: bool = False,
+    huellas: Optional[dict[str, str]] = None,
 ) -> tuple[str, int, Optional[list[tuple[str, bytes]]]]:
     """Extrae texto de los PDFs adjuntos (con OCR Claude opcional).
 
@@ -676,6 +809,11 @@ async def _extraer_pdfs(
 
     Si capturar_raw=True, además del texto extraído devuelve los bytes
     crudos para que el caller los pueda enviar al modo multi-modal.
+
+    `huellas`: si se pasa, se llena con la huella (sha256) de los bytes de cada
+    PDF leído y su nombre. Con eso, `_extraer_soportes_del_servidor` no le paga
+    otra vez el OCR al mismo archivo del servidor (tercera revisión en contra
+    de MP-04, 19-10, hallazgo 22).
     """
     if not archivos:
         return "", 0, None
@@ -719,6 +857,10 @@ async def _extraer_pdfs(
             )
             contexto_pdf += sep + texto
             procesados += 1
+            if huellas is not None:
+                import hashlib
+
+                huellas.setdefault(hashlib.sha256(contenido).hexdigest(), archivo.filename)
             logger.info(f"[{req_id}] PDF {archivo.filename}: {metodo} ({len(texto)} chars)")
         except ErrorOCR:
             # Cortacircuito: el corte de red del OCR sube hasta _analizar_impl,
@@ -3024,10 +3166,14 @@ async def _analizar_impl(
             except Exception as _e_mm:
                 logger.warning(f"[MULTIMODAL] captura predictiva no evaluada: {_e_mm}")
                 _capturar_raw = False
+        # La huella de los bytes de cada PDF subido: el mismo archivo en el
+        # servidor no se vuelve a pagar por OCR (tercera revisión, MP-04).
+        _huellas_de_lo_subido: dict[str, str] = {}
         contexto_pdf, archivos_procesados, pdfs_raw = await _extraer_pdfs(
             archivos,
             req_id,
             capturar_raw=_capturar_raw,
+            huellas=_huellas_de_lo_subido,
         )
         _publicar_progreso(
             _tid,
@@ -3069,6 +3215,11 @@ async def _analizar_impl(
             _factura_del_texto = _factura_que_reconoce_el_servidor(tabla_excel, req_id)
             if _factura_del_texto:
                 numero_factura = _factura_del_texto
+                # Y al servicio también (tercera revisión en contra de MP-04,
+                # 19-10): sin ella, la red de los documentos no aportados, el
+                # aviso FALTA-SOPORTE y la relación de soportes no veían el
+                # índice, y «Revisado» decía a la vez que el HEV está y que no.
+                data = data.model_copy(update={"numero_factura": numero_factura})
 
         # La nota crédito o el veredicto de la fila que se va a reutilizar,
         # apenas se sabe la factura: antes del OCR de los soportes, del auditor
@@ -3095,6 +3246,7 @@ async def _analizar_impl(
         # Lo que no se pudo leer del servidor se dice en «Revisado», con los
         # avisos del auditor forense (segunda revisión en contra de MP-04).
         _avisos_de_los_soportes: list[str] = []
+        _no_leidos_del_servidor: list[tuple[str, str]] = []
         contexto_soportes_auto = await _extraer_soportes_del_servidor(
             numero_factura=numero_factura,
             contexto_pdf_existente=contexto_pdf,
@@ -3103,6 +3255,8 @@ async def _analizar_impl(
             # también dan su código (revisión del 28-09).
             codigo_glosa=(causales_del_texto(tabla_excel) or [""])[0],
             avisos=_avisos_de_los_soportes,
+            no_leidos=_no_leidos_del_servidor,
+            huellas_de_lo_subido=_huellas_de_lo_subido,
         )
         if contexto_soportes_auto:
             contexto_pdf = (
@@ -3116,12 +3270,22 @@ async def _analizar_impl(
 
         # El inventario verificado de soportes, para que la argumentación no
         # nombre documentos que no están (ver `_inventario_de_soportes`). Lleva
-        # también los PDF que subió el gestor: se suman (MP-04).
+        # también los PDF que subió el gestor: se suman (MP-04). Y la nota de
+        # lo que no se pudo leer del servidor, que ahí el recorte no la quita
+        # (tercera revisión en contra de MP-04, 19-10).
+        _notas_de_lo_no_leido = [
+            _nota_de_lo_que_no_se_leyo(n, m) for n, m in _no_leidos_del_servidor
+        ]
         _inventario = _inventario_de_soportes(
-            numero_factura, req_id, adjuntados=GlosaService._documentos_adjuntos(contexto_pdf)
+            numero_factura,
+            req_id,
+            adjuntados=GlosaService._documentos_adjuntos(contexto_pdf),
+            notas=_notas_de_lo_no_leido,
         )
         if _inventario:
             contexto_pdf = _inventario + "\n" + (contexto_pdf or "")
+        elif _notas_de_lo_no_leido:
+            contexto_pdf = "\n".join(_notas_de_lo_no_leido) + "\n\n" + (contexto_pdf or "")
 
         # PRE-PASS del Auditor Forense. Lee los PDF del expediente y antepone
         # al contexto un MAPA DE FOLIOS (folios + fechas + hallazgos) para que
@@ -3181,6 +3345,15 @@ async def _analizar_impl(
                         f"{_ev['evidencia']}\n"
                         "═══ FIN EVIDENCIA FORENSE ═══\n\n" + (contexto_pdf or "")
                     )
+                    if not _ev.get("respaldo_texto"):
+                        # Lo que el OCR no leyó pero el forense sí recibió y
+                        # mapeó: la nota y el aviso lo dicen (tercera revisión).
+                        contexto_pdf = _lo_que_vio_el_forense(
+                            contexto_pdf,
+                            _avisos_de_los_soportes,
+                            _no_leidos_del_servidor,
+                            _pdfs_forense,
+                        )
                     _publicar_progreso(
                         _tid, "auditor_forense", {"cache_hit": _ev.get("cache_hit", False)}
                     )

@@ -186,13 +186,16 @@ class TestElOcrDelServidorNoDetieneLaGlosa:
             ocr="corte",
         )
         avisos: list[str] = []
+        no_leidos: list[tuple[str, str]] = []
         contexto = await _extraer_soportes_del_servidor(
-            FACTURA, ORDEN_CORTA, "t", "SO3401", avisos=avisos
+            FACTURA, ORDEN_CORTA, "t", "SO3401", avisos=avisos, no_leidos=no_leidos
         )
         assert con_ocr == [HEV]
         assert _rotulos(contexto) == ["FEV"]
-        # A la IA: está en el expediente, pero su texto no se leyó.
-        assert f"«{HEV}»" in contexto and "no se pudo leer" in contexto
+        # A la IA: está en el expediente, pero su texto no se leyó. Desde la
+        # tercera revisión (hallazgo 23) la nota la pone la ruta en el
+        # inventario, que el recorte no quita: aquí solo se informa.
+        assert no_leidos == [(HEV, "se cortó la red")]
         # Al gestor, en «Revisado».
         assert len(avisos) == 1
         assert HEV in avisos[0] and "se cortó la red" in avisos[0]
@@ -252,7 +255,7 @@ class TestElOcrDelServidorNoDetieneLaGlosa:
             ocr="corte",
         )
 
-        async def _lo_subido(archivos, req_id, capturar_raw=False):
+        async def _lo_subido(archivos, req_id, capturar_raw=False, **k):
             return ORDEN_CORTA, 1, None
 
         monkeypatch.setattr(ruta, "_extraer_pdfs", _lo_subido)

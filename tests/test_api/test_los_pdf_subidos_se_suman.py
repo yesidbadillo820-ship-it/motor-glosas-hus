@@ -296,7 +296,10 @@ HEV = "HEV_900006037_HUS538275.pdf"
 EPI = "EPI_900006037_HUS538275.pdf"
 FEV = "FEV_900006037_HUS538275.pdf"
 XML = "AD0900006037HUS538275.xml"
-HISTORIA_SUBIDA = "═══ DOCUMENTO: Historia clinica paciente.pdf ═══\n\n" + (
+# Un nombre que no dice qué es. Desde la tercera revisión en contra (19-10,
+# hallazgo 21) «Historia clinica paciente.pdf» sí cuenta como historia clínica
+# (test_revision_c_soportes.py).
+HISTORIA_SUBIDA = "═══ DOCUMENTO: Soportes paciente.pdf ═══\n\n" + (
     "historia subida por el gestor " * 120
 )
 
@@ -324,8 +327,8 @@ class TestElOcrDelServidorConLoSubido:
         contexto = await _extraer_soportes_del_servidor(
             FACTURA, HISTORIA_SUBIDA, "t", codigo_glosa="CL0101"
         )
-        # «Historia clinica paciente.pdf» no tiene el nombre de un HEV: el
-        # índice no sabe que sea de ese tipo, y la causal lo pide.
+        # «Soportes paciente.pdf» no dice que sea una historia clínica, y la
+        # causal la pide.
         assert con_ocr == [HEV]
         assert "SOPORTE AUTO (EPI)" in contexto
         assert f"SOPORTE AUTO (HEV): {HEV}" not in contexto
@@ -563,7 +566,7 @@ class TestElInventarioNombraLoSubido:
 
         monkeypatch.setenv("GLOSA_AUDITOR_FORENSE_PREPASS", "0")
 
-        async def _lo_subido(archivos, req_id, capturar_raw=False):
+        async def _lo_subido(archivos, req_id, capturar_raw=False, **k):
             return ORDEN, 1, None
 
         async def _sin_share(*a, **k):

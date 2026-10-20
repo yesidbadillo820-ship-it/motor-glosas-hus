@@ -7727,6 +7727,14 @@ _VERBO_DE_LA_RELACION = re.compile(
     re.IGNORECASE,
 )
 _NEGADO_DELANTE = re.compile(r"\b(?:NO|NI|SIN)\s*$", re.IGNORECASE)
+# Los tipos del índice del servidor (`anexos_soportes.tipos_en_el_expediente`)
+# que prueban que se aportó cada documento vigilado, por su tipo exacto
+# (tercera revisión en contra de MP-04, 19-10). La orden médica no tiene tipo
+# en el índice: cuenta solo por el nombre del archivo leído.
+_EN_EL_INDICE_ES: dict[str, frozenset[str]] = {
+    "historia clínica": frozenset({"historia_clinica"}),
+    "epicrisis": frozenset({"epicrisis", "historia_clinica"}),
+}
 
 
 def _en_la_relacion_de_lo_enviado(texto: str, posicion: int) -> bool:
@@ -7770,6 +7778,11 @@ def _borrar_documentos_no_aportados(
     `el_soporte_que_piden_y_donde_esta` le ordena nombrar. Sin eso, un HEV que
     no llegó con su rótulo (escaneado sin leer, o subido con otro nombre) se
     quitaba de la relación con el aviso falso de que no estaba.
+
+    Tercera revisión en contra de MP-04 (19-10). Del índice cuenta el tipo
+    exacto (`_EN_EL_INDICE_ES`), como en `_falta_el_soporte_de_la_causal`: una
+    OPF o una HAM escaneadas que nadie leyó no son «la historia clínica». Lo
+    que sí llegó con su rótulo sigue contando como parte de ella (13-10).
     """
     if not argumento:
         return argumento, []
@@ -7781,18 +7794,18 @@ def _borrar_documentos_no_aportados(
     nombres = " ".join(m.group(2) for m in leidos).upper().replace(" ", "").replace("-", "_")
     # Las clases que contienen cada documento, las mismas del freno de lo que
     # se afirma de un documento no recibido (la epicrisis es parte de la
-    # historia clínica, y el HEV del servidor es la historia clínica). Los
-    # tipos del índice usan los mismos nombres («historia_clinica»…).
-    clases = {_folios._clase_del_soporte(m.group(2)) for m in leidos} | set(
-        tipos_del_servidor or ()
-    )
+    # historia clínica, y el HEV del servidor es la historia clínica).
+    clases = {_folios._clase_del_soporte(m.group(2)) for m in leidos}
+    del_indice = set(tipos_del_servidor or ())
     contienen = {quien: c for quien, _doc, _sujeto, c in _folios._DOCUMENTOS_NOMBRABLES}
 
     borrados: list[str] = []
     limpio = argumento
     for etiqueta, patron, marcas in _DOCS_VIGILADOS:
-        if any(marca in nombres for marca in marcas) or clases & contienen.get(
-            f"la {etiqueta}", frozenset()
+        if (
+            any(marca in nombres for marca in marcas)
+            or clases & contienen.get(f"la {etiqueta}", frozenset())
+            or del_indice & _EN_EL_INDICE_ES.get(etiqueta, frozenset())
         ):
             continue  # sí se aportó: no se toca
         # Solo dentro de la relación de lo enviado: seguido de coma y otro

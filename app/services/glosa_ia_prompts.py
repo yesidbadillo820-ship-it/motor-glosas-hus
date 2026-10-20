@@ -4744,6 +4744,26 @@ _CUPO_DE_LO_QUE_VA_ANTES = 1 / 3
 _AVISO_DE_LO_SUBIDO = (
     "\n[… lo subido sigue; se recorta para dejar lugar a los soportes del servidor …]\n\n"
 )
+# El rótulo de un soporte del servidor que es copia de un PDF subido, como lo
+# escribe `analizar._rotulo_de_la_copia`.
+_COPIA_QUE_VA_ARRIBA = re.compile(r"\(el mismo texto de «([^»\n]+)», que va arriba\)")
+
+
+def _copias_sin_su_original(cola: str, lo_subido: str) -> str:
+    """`cola` (lo del servidor) sin decir «que va arriba» de un PDF subido que
+    el recorte dejó por fuera.
+
+    Tercera revisión en contra de MP-04 (19-10, hallazgo 20): si la copia era
+    el último PDF subido y no cupo, la IA recibía el rótulo que le decía que su
+    texto iba arriba, sin ese texto. El rótulo se queda, con su tipo: ese
+    documento sí está en el expediente."""
+
+    def _rotulo(m: re.Match) -> str:
+        if re.search(r"═══ DOCUMENTO:\s*" + re.escape(m.group(1)) + r"\s*═══", lo_subido):
+            return m.group(0)
+        return f"(el mismo texto de «{m.group(1)}», que no cupo: no lo tienes)"
+
+    return _COPIA_QUE_VA_ARRIBA.sub(_rotulo, cola)
 
 
 def _cortar_sin_partir_rotulos(texto: str, n: int) -> str:
@@ -4796,7 +4816,9 @@ def recortar_soportes_con_reparto(contexto: str, tope: int) -> str:
     gestor no llegaba, ni su rótulo. Ahora lo que va antes del primer
     «═══ DOCUMENTO:» se conserva (si pasa de un tercio del cupo se recorta el
     mapa, nunca el inventario) y el 60/40 se reparte sobre lo que queda. Los
-    cortes caen en fin de renglón, para no partir un rótulo.
+    cortes caen en fin de renglón, para no partir un rótulo. Y el rótulo de
+    una copia no dice «que va arriba» si su original no cupo (tercera revisión,
+    `_copias_sin_su_original`).
     """
     if not contexto or len(contexto) <= tope:
         return (contexto or "").strip()
@@ -4821,7 +4843,8 @@ def recortar_soportes_con_reparto(contexto: str, tope: int) -> str:
     lo_que_cabe = _cortar_sin_partir_rotulos(subido, para_lo_subido)
     # El aviso, solo si de verdad entró algo de lo subido.
     aviso = _AVISO_DE_LO_SUBIDO if "═══ DOCUMENTO:" in lo_que_cabe else "\n\n"
-    return (prefijo + lo_que_cabe + aviso + _cortar_sin_partir_rotulos(cola, para_la_cola)).strip()
+    servidor = _copias_sin_su_original(_cortar_sin_partir_rotulos(cola, para_la_cola), lo_que_cabe)
+    return (prefijo + lo_que_cabe + aviso + servidor).strip()
 
 
 def build_user_prompt(
