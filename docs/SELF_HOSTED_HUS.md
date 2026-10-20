@@ -127,7 +127,10 @@ sudo docker compose down              # los datos SQLite + soportes se conservan
 ### Backup manual de la base de datos
 
 El motor hace backup automático diario a las 3 AM en `/opt/motor-glosas/data/backups/`
-(rotación 14 días). Para hacer un backup manual:
+y conserva las 3 copias diarias más recientes (desde el 20-10-2026; antes eran 14).
+En el PC del motor, la tarea de las 9:00 pasa cada copia a D:, donde se guardan 60.
+Si esta máquina no tiene esa copia aparte, suba el número con la variable
+`BACKUPS_CONSERVAR` (por ejemplo `BACKUPS_CONSERVAR=14`). Para hacer un backup manual:
 
 ```bash
 sudo docker compose exec motor python -c \

@@ -87,7 +87,8 @@ y la app responde normal. **Producción revivida, sin Neon.**
 - Entra a la web: el login funciona, el Historial lista las glosas.
 - Logs: `fly logs -a motor-glosas-hus` → sin errores de conexión a Neon.
 - Backup: el scheduler de mantenimiento (3 AM) crea
-  `/data/backups/motorglosas-YYYYMMDD-HHMMSS.db` y conserva los últimos 14.
+  `/data/backups/motorglosas-YYYYMMDD-HHMMSS.db` y conserva los últimos 3
+  (desde el 20-10-2026; antes 14; se cambia con `BACKUPS_CONSERVAR`).
 
 ---
 

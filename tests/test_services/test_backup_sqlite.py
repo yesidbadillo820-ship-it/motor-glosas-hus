@@ -78,3 +78,66 @@ def test_backup_noop_si_no_sqlite(monkeypatch):
     monkeypatch.setattr(bk, "_ruta_sqlite", lambda: None)
     r = bk.crear_backup()
     assert "skip" in r
+
+
+# ── Cuántas se quedan junto a la base (Yesid, 20-10-2026: «si» a 3) ──
+def _viejas(dir_bk, n):
+    """Copias diarias de enero, más viejas que la que se hace hoy."""
+    os.makedirs(dir_bk, exist_ok=True)
+    nombres = [f"motorglosas-202601{d:02d}-030000.db" for d in range(1, n + 1)]
+    for nombre in nombres:
+        with open(os.path.join(dir_bk, nombre), "wb") as f:
+            f.write(b"x")
+    return nombres
+
+
+def _diarias(dir_bk):
+    return sorted(f for f in os.listdir(dir_bk) if f.startswith("motorglosas-2"))
+
+
+def test_por_defecto_se_quedan_las_3_mas_recientes(db_temporal, monkeypatch):
+    bk, ruta = db_temporal
+    monkeypatch.delenv("BACKUPS_CONSERVAR", raising=False)
+    dir_bk = os.path.join(os.path.dirname(str(ruta)), "backups")
+    _viejas(dir_bk, 5)
+    r = bk.crear_backup()
+    quedan = _diarias(dir_bk)
+    assert len(quedan) == 3 and r["borrados"] == 3
+    assert os.path.basename(r["ruta"]) in quedan  # la de hoy nunca se va
+    assert "motorglosas-20260105-030000.db" in quedan
+    assert "motorglosas-20260101-030000.db" not in quedan
+
+
+def test_la_copia_antes_de_fusionar_ni_se_borra_ni_ocupa_cupo(db_temporal):
+    """En el PC del motor está `motorglosas-antes-fusion-20260813-094858.db`.
+    Por nombre quedaba primera: con 3 cupos, se habría comido uno."""
+    bk, ruta = db_temporal
+    dir_bk = os.path.join(os.path.dirname(str(ruta)), "backups")
+    _viejas(dir_bk, 4)
+    especial = os.path.join(dir_bk, "motorglosas-antes-fusion-20260813-094858.db")
+    otro = os.path.join(dir_bk, "notas del auditor.txt")
+    for f in (especial, otro):
+        with open(f, "wb") as h:
+            h.write(b"x")
+    bk.crear_backup(retener=3)
+    assert os.path.exists(especial) and os.path.exists(otro)
+    assert len(_diarias(dir_bk)) == 3
+
+
+@pytest.mark.parametrize(
+    "valor, esperado",
+    [("5", 5), ("1", 1), ("0", 1), ("-2", 1), ("tres", 3), ("", 3)],
+)
+def test_otra_instalacion_lo_cambia_con_la_variable(monkeypatch, valor, esperado):
+    import app.services.backup_sqlite as bk
+
+    monkeypatch.setenv("BACKUPS_CONSERVAR", valor)
+    assert bk._cuantas_conservar() == esperado
+
+
+def test_retener_cero_no_borra_la_que_se_acaba_de_hacer(db_temporal):
+    bk, ruta = db_temporal
+    dir_bk = os.path.join(os.path.dirname(str(ruta)), "backups")
+    _viejas(dir_bk, 2)
+    r = bk.crear_backup(retener=0)
+    assert _diarias(dir_bk) == [os.path.basename(r["ruta"])]
