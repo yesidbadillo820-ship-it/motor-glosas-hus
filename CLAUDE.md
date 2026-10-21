@@ -53,6 +53,21 @@ todas las sesiones y todos los chats de Claude Code.
   no lleve nada más y uno a la vez. Detalle en `bitacora/README.md`.
 - Escribe la bitácora en **español claro, sin tecnicismos**, pensando en el
   área de Cartera / Auditoría de Cuentas Médicas del HUS (no en programadores).
+- **OpenCode comparte esta bitácora.** Cuando Claude se queda sin cupo, Yesid
+  sigue con OpenCode en el PC de cartera (`AGENTS.md`, `opencode.json`,
+  `docs/OPENCODE.md`; lo pidió el 21-10-2026). Sus archivos de `bitacora/`
+  llevan «(OpenCode)» en el título y sus ramas se llaman `opencode/<tema>`.
+  Como una nota de bitácora sola no lleva PR, puede quedar en una rama sin
+  fusionar. Por eso, al arrancar:
+  - `git fetch origin`;
+  - `git branch -r --no-merged origin/motor-glosas --list 'origin/opencode/*'`;
+  - de cada rama, sus archivos nuevos de bitácora
+    (`git diff --name-only --diff-filter=A origin/motor-glosas...<rama> -- bitacora/`),
+    que se leen con `git show <rama>:<archivo>`.
+
+  `AGENTS.md` no repite reglas: remite a este archivo. Si cambia el arranque o
+  el cierre de aquí, se revisa que `AGENTS.md` y `.opencode/commands/` no digan
+  otra cosa.
 
 ## ⭐ LOS 12 MANDAMIENTOS INQUEBRANTABLES
 
