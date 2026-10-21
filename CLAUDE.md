@@ -53,6 +53,13 @@ todas las sesiones y todos los chats de Claude Code.
   no lleve nada más y uno a la vez. Detalle en `bitacora/README.md`.
 - Escribe la bitácora en **español claro, sin tecnicismos**, pensando en el
   área de Cartera / Auditoría de Cuentas Médicas del HUS (no en programadores).
+- **OpenCode comparte esta bitácora.** Cuando Claude se queda sin cupo, Yesid
+  sigue con OpenCode en el PC de cartera (`AGENTS.md`, `opencode.json`,
+  `docs/OPENCODE.md`; lo pidió el 21-10-2026). Sus archivos de `bitacora/`
+  llevan «(OpenCode)» en el título y sus ramas se llaman `opencode/<tema>`: se
+  leen igual que las de cualquier chat. `AGENTS.md` no repite reglas, remite a
+  este archivo; si cambia el arranque o el cierre de aquí, se revisa que
+  `AGENTS.md` y `.opencode/commands/` no digan otra cosa.
 
 ## ⭐ LOS 12 MANDAMIENTOS INQUEBRANTABLES
 

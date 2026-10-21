@@ -2291,6 +2291,17 @@ aquí y pasa a su frente.
   Ninguno lo hace, y así pasó el descuadre de MUTUAL del 24-09. *Mientras tanto:*
   sumar a mano (DGH-08). *(06-10-2026 · `bitacora/2026-10-06_0904_mutual-…:89-94` ·
   decide Yesid)*
+- **P-106 · OpenCode: la carpeta de trabajo y el modelo.** Yesid pidió seguir
+  con OpenCode cuando Claude se quede sin cupo (21-10-2026). Claude propuso:
+  - la copia de trabajo `D:\motor-glosas\opencode`, porque en
+    `C:\motor-glosas\repo` el autodespliegue borra lo que no esté subido;
+  - un modelo gratis de Zen que no guarde ni entrene con los datos;
+  - no usar la llave de Groq del motor.
+
+  Falta que Yesid diga qué carpeta usa y si se paga una llave de API de Claude
+  para OpenCode. *Mientras tanto:* lo de `docs/OPENCODE.md`, marcado «lo
+  propuso Claude». *(21-10-2026 ·
+  `bitacora/2026-10-21_1104_opencode-sigue-el-hilo-…` · decide Yesid)*
 
 ### COOSALUD
 
