@@ -2185,6 +2185,19 @@ preguntarle a los PDF (MP-09).
       cuerpo y cubre al menos el 10 % del alto.
   - → *Sin preguntar:* así.
 
+### 5.9 Pre-auditoría SINAC: oficio de devolución
+
+- **PA-01 · El oficio de devolución imprime la observación completa.** Yesid
+  mostró la factura auditada con cinco observaciones separadas con «//» y el
+  PDF del oficio, que sacaba la segunda cortada («… [texto recortado: 84 letras
+  más en el sistema]»). Sus palabras: «pero el pdf me lo saca asi pero no es
+  mucho y la idea es que salga todo». → *Sin preguntar:* la observación sale
+  entera, y si una factura no cabe en la hoja, sigue en la siguiente.
+  *(21-10-2026 · chat de ese día; `app/services/oficio_devolucion_pdf.py`)*
+  - **Lo propuso Claude** (falta que lo confirme): solo un dato absurdo, de más
+    de 20.000 letras en una sola factura (unas ocho hojas), se recorta, y el
+    oficio lo dice.
+
 ### Ya no se hace (cambiado después)
 
 - AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
