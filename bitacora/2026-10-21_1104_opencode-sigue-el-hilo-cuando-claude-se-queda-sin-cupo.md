@@ -47,9 +47,11 @@ que se trabaje.
   (`tools/autodeploy_motor_local.cmd`, renglón 224). Borraría todo lo que
   OpenCode no haya subido. Por eso la copia aparte en `D:\motor-glosas\opencode`,
   que propuso Claude (P-106).
-- **La suscripción de claude.ai no sirve dentro de OpenCode.** Anthropic lo
-  prohíbe desde febrero de 2026, y la documentación de OpenCode lo repite.
-  Claude ahí solo funciona con una llave de API, que se cobra aparte por uso.
+- **Claude no se usa dentro de OpenCode.** La documentación de OpenCode dice
+  que usar ahí la suscripción de claude.ai es algo que «Anthropic explicitly
+  prohibits» (opencode.ai/docs/providers). Solo quedaría una llave de API
+  pagada aparte, y eso no se propone: está la G-24 y la red del HUS bloquea a
+  Anthropic (MP-05).
 - **Algunos modelos gratis de OpenCode Zen guardan los datos o entrenan con
   ellos:**
   - Big Pickle, Exo y MiMo pueden usarlos para mejorar el modelo;
@@ -60,11 +62,40 @@ que se trabaje.
   (página de Zen, 21-10-2026).
 - **No conviene usar en OpenCode la llave de Groq del motor:** se comería el
   cupo por minuto con el que el motor redacta las glosas.
-- **Ya había un bot de OpenCode en GitHub** (`.github/workflows/opencode.yml`,
-  del 28-09, se llama comentando `/opencode` en un PR). No corre mientras siga
-  el problema de pagos de GitHub Actions.
-- OpenCode ya está instalado en el PC: el 07-10 ocupaba 2,27 GB en C:
-  (`bitacora/2026-10-07_0937_…`).
+- **Ya había un bot de OpenCode en GitHub** (`.github/workflows/opencode.yml`).
+  Se llama comentando `/opencode` u `/oc` en un PR y necesita el secreto
+  `OPENCODE_API_KEY`. No se comprobó si correría con el problema de pagos de
+  GitHub Actions.
+- El 07-10 había una carpeta de OpenCode de 2,27 GB en C:
+  (`bitacora/2026-10-07_0937_espacio-en-el-disco-c-y-copias-del-motor-a-d.md`,
+  renglón 32). Quedó como opcional borrarla. No se comprobó que siga
+  instalado.
+
+**La revisión.** Dos revisores independientes leyeron todo buscando fallas,
+uno como si fuera un modelo gratis siguiendo los comandos al pie de la letra y
+otro contra las reglas del proyecto. Encontraron 30 puntos y se corrigieron:
+- **`/arranque` miraba la carpeta después de correr git.** Si se abría en
+  `C:\motor-glosas\repo`, alcanzaba a hacer un «git pull» a mano antes de
+  detenerse, y con eso el motor se queda con el código viejo (G-09). Ahora mira
+  la carpeta primero.
+- **El gate:**
+  - OpenCode corta los comandos largos, así que ahora se le da un tiempo
+    límite de 20 minutos;
+  - `VERIFICAR.cmd` sale siempre con 0 por el `pause` final, así que vale la
+    palabra VERDE o ROJO y no el código de salida;
+  - se corre a través de PowerShell, para que funcione con cualquier consola.
+- **Las claves y los bots.** Con un comando de consola todavía se podían leer
+  las claves, y correr un bot de cargue sin preguntar. Ahora:
+  - las claves se niegan también en los comandos;
+  - Python, `.cmd`, `.bat`, `.ps1`, `Y:`, `Z:` y copiar preguntan antes.
+- **Lo que se sube:**
+  - en ROJO también se sube, marcado «no fusionar», para que Claude lo vea;
+  - una nota de bitácora sola no abre PR;
+  - el diff se lee completo antes del commit, archivo por archivo;
+  - la rama se sube con su propio nombre.
+- **Claude también lee al arrancar las ramas `opencode/…` sin fusionar**
+  (renglón nuevo de `CLAUDE.md`).
+- **No se le pregunta a Yesid si paga una llave de Claude** (G-24 y MP-05).
 
 **De dónde salió lo de OpenCode.** De su documentación oficial, leída el
 21-10-2026: opencode.ai/docs, en las páginas rules, config, permissions,
@@ -77,10 +108,10 @@ las noticias de enero y febrero de 2026.
 
 - **P-106, para Yesid:**
   - si usa la carpeta `D:\motor-glosas\opencode` u otra;
-  - si se paga una llave de API de Claude para OpenCode o se trabaja con los
-    modelos gratis.
+  - si confirma los modelos de Zen que no guardan datos.
 - **Probar en el PC** (mandamiento 12; está en la sección 6 de
   `docs/OPENCODE.md`). Desde la nube no se puede ver:
+  - que OpenCode siga instalado y que la red del HUS deje conectar con Zen;
   - que `/arranque` y `/cerrar` aparezcan;
   - que pregunte antes de borrar;
   - que `VERIFICAR.cmd` no se quede esperando una tecla;
@@ -106,12 +137,21 @@ las noticias de enero y febrero de 2026.
   - `instructions: ["CLAUDE.md"]` y `share: "disabled"`;
   - en `permission`: `external_directory: ask`;
   - lectura negada a `*credenciales*`, `*github_token*` y `.env`;
-  - en los comandos de consola: `ask` para borrar, mover, `git push`,
-    `git reset --hard`, procesos y `schtasks`, y `deny` para `push -f/--force`.
-    Van repetidas bajo `bash` y `shell`.
+  - en los comandos de consola:
+    - `ask` para borrar, mover, copiar y sobrescribir;
+    - `ask` para `Y:`, `Z:` y `Prime`;
+    - `ask` para Python, `.cmd`, `.bat` y `.ps1`, salvo `juntar_bitacora.py` y
+      `pytest`;
+    - `ask` para `git push`, `pull`, `merge` y `reset --hard`, y para procesos
+      y tareas de Windows;
+    - `deny` para `push -f/--force` y para las claves.
+
+    Van repetidas bajo `bash` y `shell`, y se comprobaron con una simulación
+    de «gana la última regla que coincide».
 - `.opencode/commands/arranque.md` y `.opencode/commands/cerrar.md` (nuevos).
 - `docs/OPENCODE.md` (nuevo).
-- `CLAUDE.md`: renglón «OpenCode comparte esta bitácora».
+- `CLAUDE.md`: renglón «OpenCode comparte esta bitácora», con cómo leer al
+  arrancar las ramas `opencode/…` sin fusionar.
 - `docs/DECISIONES_DEL_AUDITOR.md`: P-106 en la sección 7.
 - `.gitignore`: lo que OpenCode instala solo en `.opencode/` (`node_modules`,
   `package.json`, `bun.lock`).

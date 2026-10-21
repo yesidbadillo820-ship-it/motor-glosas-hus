@@ -2298,9 +2298,10 @@ aquí y pasa a su frente.
   - un modelo gratis de Zen que no guarde ni entrene con los datos;
   - no usar la llave de Groq del motor.
 
-  Falta que Yesid diga qué carpeta usa y si se paga una llave de API de Claude
-  para OpenCode. *Mientras tanto:* lo de `docs/OPENCODE.md`, marcado «lo
-  propuso Claude». *(21-10-2026 ·
+  Falta que Yesid diga qué carpeta usa. Lo de pagar una llave de API de Claude
+  para OpenCode no se pregunta: no se proponen gastos en IA de pago (G-24), y la
+  red del HUS bloquea a Anthropic (MP-05). *Mientras tanto:* lo de
+  `docs/OPENCODE.md`, marcado «lo propuso Claude». *(21-10-2026 ·
   `bitacora/2026-10-21_1104_opencode-sigue-el-hilo-…` · decide Yesid)*
 
 ### COOSALUD

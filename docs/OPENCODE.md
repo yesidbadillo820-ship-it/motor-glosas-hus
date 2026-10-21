@@ -16,24 +16,33 @@ hizo con Claude, ni al revés: cada uno lo lee al arrancar.
 | Archivo | Para qué |
 |---|---|
 | `AGENTS.md` | Lo que OpenCode lee solo al abrir el proyecto: dónde está el hilo, dónde se trabaja y qué no se hace. |
-| `opencode.json` | La configuración de OpenCode para este proyecto. Carga `CLAUDE.md`, apaga el «compartir» y pide permiso antes de borrar, mover o subir. |
+| `opencode.json` | La configuración de OpenCode para este proyecto. Carga `CLAUDE.md`, apaga el «compartir» y pide permiso antes de lo delicado (sección 4). |
 | `.opencode/commands/arranque.md` | El comando `/arranque`: lee la bitácora y dice dónde quedó todo. |
-| `.opencode/commands/cerrar.md` | El comando `/cerrar`: gate, bitácora, commit y push del tema. |
+| `.opencode/commands/cerrar.md` | El comando `/cerrar`: bitácora, gate, commit y push del tema. |
 
 Esta guía la armó Claude el 21-10-2026, porque Yesid lo pidió así: «como sacar
 el maximo provecho a OPENCODE y darle como un promt de todo lo que hemos hecho y
 que el tenga como un hilo de todo para cuando tu te agostes en limites yo siga
-trabajando con open code y el sepa de que va la cosa». Lo que dice de OpenCode
-se comprobó ese día en su documentación oficial (opencode.ai/docs). OpenCode
-cambia rápido: si algo no funciona igual, pegue la pantalla en el chat.
+trabajando con open code y el sepa de que va la cosa».
+- Lo que dice de OpenCode se comprobó ese día en su documentación oficial
+  (opencode.ai/docs).
+- OpenCode cambia rápido: si algo no funciona igual, pegue la pantalla en el
+  chat.
+- Lo marcado «lo propuso Claude» está pendiente de que Yesid lo confirme, en la
+  P-106 de `docs/DECISIONES_DEL_AUDITOR.md`.
 
 ## 1. Una sola vez: la copia de trabajo de OpenCode
 
 **OpenCode no trabaja en `C:\motor-glosas\repo`.** Esa es la copia que corre
-el motor. Cada vez que se fusiona algo, el autodespliegue la deja igual a GitHub
-con `git reset --hard`, y lo que OpenCode hubiera dejado ahí sin subir se
-borraría. Por eso OpenCode tiene su propia copia en `D:\motor-glosas\opencode`.
-Va en D: porque C: anda justo de espacio.
+el motor, por dos razones:
+- cada vez que se fusiona algo, el autodespliegue la deja igual a GitHub con
+  `git reset --hard`, y borraría lo que OpenCode hubiera dejado ahí sin subir;
+- un `git pull` hecho a mano ahí deja el motor corriendo con el código viejo
+  (G-09).
+
+Por eso OpenCode tiene su propia copia en `D:\motor-glosas\opencode`. Va en D:
+porque C: anda justo de espacio. Esta carpeta la propuso Claude. Si usa otra,
+cambie `$copia` en el bloque de abajo y avise para corregir `AGENTS.md`.
 
 Pegue esto en **PowerShell, sesión normal, sin administrador**. Tarda uno o dos
 minutos, porque copia el repositorio que ya está en el PC en vez de bajarlo de
@@ -43,15 +52,24 @@ internet:
 cd C:\motor-glosas\repo
 $copia = 'D:\motor-glosas\opencode'
 git clone C:\motor-glosas\repo $copia
-git -C $copia remote set-url origin (git -C C:\motor-glosas\repo remote get-url origin)
-git -C $copia fetch origin
+git -C $copia remote set-url origin https://github.com/yesidbadillo820-ship-it/motor-glosas-hus.git
+git -C $copia fetch --prune origin
 git -C $copia switch -C motor-glosas origin/motor-glosas
+git -C $copia remote get-url origin
 git -C $copia log --oneline -1
 ```
 
-Al final debe salir un renglón con el último cambio fusionado, por ejemplo
-`4ead2bae Merge pull request #992 …`. Si sale un error, pegue la pantalla en el
-chat.
+Lo que debe salir al final:
+- el penúltimo renglón:
+  `https://github.com/yesidbadillo820-ship-it/motor-glosas-hus.git`;
+- el último: el último cambio fusionado, por ejemplo
+  `4ead2bae Merge pull request #992 …`.
+
+Dos casos posibles:
+- **Si `git clone` dice «detected dubious ownership»,** cópielo directo de
+  GitHub. Tarda más:
+  `git clone -b motor-glosas https://github.com/yesidbadillo820-ship-it/motor-glosas-hus.git $copia`.
+- **Cualquier otro error:** pegue la pantalla en el chat.
 
 ## 2. Cada vez que vaya a trabajar con OpenCode
 
@@ -62,10 +80,17 @@ chat.
    opencode
    ```
 
-2. Escriba **`/arranque`**. OpenCode revisa si quedó algo sin subir, trae lo
-   último de GitHub y lee la bitácora. Luego le muestra el menú de proyectos y
-   lo último que se trabajó. Si ya sabe el frente, póngalo al lado, por
-   ejemplo `/arranque conciliación Secretaría de Salud` o
+   Mire el nombre del modelo que muestra OpenCode. Si no es uno de los que no
+   guardan datos (sección 4), cámbielo con `/models` antes de seguir.
+
+2. Escriba **`/arranque`**. OpenCode:
+   - revisa si quedó algo sin subir;
+   - trae lo último de GitHub;
+   - lee la bitácora y las ramas de Claude que todavía no se han fusionado;
+   - le muestra el menú de proyectos y lo último que se trabajó.
+
+   Si ya sabe el frente, póngalo al lado, por ejemplo
+   `/arranque conciliación Secretaría de Salud` o
    `/arranque validador FURIPS oficio 01655`.
 
    **Si `/arranque` no aparece** (por ejemplo, con una versión distinta de
@@ -81,18 +106,27 @@ chat.
    le salió. A diferencia de Claude, OpenCode **sí ve los discos del PC** (D:,
    Y:, Z:). No hay que subirle archivos: basta la ruta.
 4. Al terminar cada tema escriba **`/cerrar`**. OpenCode:
-   - corre el gate;
    - anota la bitácora, con «(OpenCode)» en el título;
+   - corre el gate;
    - hace el commit y sube la rama `opencode/<tema>`;
-   - le da el enlace para abrir el pull request en GitHub.
+   - si hubo código y el gate dio VERDE, abre el pull request en borrador o le
+     da el enlace para abrirlo.
+
+   Si solo hubo bitácora, no abre PR: la rama queda subida y Claude la lee al
+   arrancar.
+
+**Los bots con datos reales se siguen corriendo como siempre**, desde
+`C:\motor-glosas\repo`, con la versión ya fusionada y desplegada. Lo que se
+programe en la copia de OpenCode no se usa para una entrega real hasta que se
+fusione y se corra `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
 
 ## 3. Pasar de un asistente al otro
 
-- **De Claude a OpenCode:** no hay que hacer nada. `/arranque` lee la bitácora
-  y también las ramas de Claude que todavía no se han fusionado. Lo que Claude
-  dejó a medias está en el `#### LO QUE SIGUE` de su archivo.
-- **De OpenCode a Claude:** igual. Si la rama `opencode/<tema>` todavía no se
-  ha fusionado, dígale a Claude el nombre de la rama, o fusione primero el PR.
+- **De Claude a OpenCode:** no hay que hacer nada. `/arranque` lee la
+  bitácora, también la de las ramas de Claude que no se han fusionado. Lo que
+  Claude dejó a medias está en el `#### LO QUE SIGUE` de su archivo.
+- **De OpenCode a Claude:** igual. Claude revisa al arrancar las ramas
+  `opencode/…` que no se han fusionado (`CLAUDE.md`).
 - Los dos pueden trabajar el mismo día sin chocar, porque cada uno escribe su
   propio archivo de bitácora y en su propia rama.
 
@@ -102,34 +136,32 @@ chat.
 inteligencia la pone el modelo que se escoja con `/models`. Se conecta un
 proveedor con `/connect`.
 
-- **Claude dentro de OpenCode: solo con llave de API, que se paga aparte.**
-  La suscripción de claude.ai (Pro o Max) no se puede usar en OpenCode:
-  - Anthropic lo prohíbe en sus condiciones desde febrero de 2026;
-  - la propia documentación de OpenCode dice «Anthropic explicitly prohibits
-    this».
-
-  Una llave de API de console.anthropic.com se cobra por uso, aparte de la
-  suscripción. Lo que se gaste ahí es plata del hospital o suya: decídalo
-  antes.
+- **Claude dentro de OpenCode: no.**
+  - La suscripción de claude.ai no sirve ahí. La documentación de OpenCode
+    (opencode.ai/docs/providers, leída el 21-10-2026) dice que usarla con
+    complementos es algo que «Anthropic explicitly prohibits».
+  - Solo funcionaría con una llave de API que se paga aparte, y por la G-24
+    no se proponen gastos en IA de pago.
+  - Además, la red del HUS bloquea a Anthropic (MP-05).
 - **Los modelos gratis de OpenCode Zen sirven, pero no todos son iguales con
   los datos.** Aquí se ven nombres y cifras de pacientes, así que importa qué
-  hace cada uno con lo que se le manda. Según la página de Zen (21-10-2026):
+  hace cada uno con lo que se le manda. Según la página de Zen
+  (opencode.ai/docs/zen, 21-10-2026):
   - **Prometen no guardar ni entrenar con lo que se les manda:**
     GLM-5.3-Flash Free, DeepSeek V4.1 Flash Free, MiniMax M3.1 Flash Free y
-    LongCat 2.5 Preview Free. **Use uno de estos.**
+    LongCat 2.5 Preview Free. **Use uno de estos** (lo propuso Claude).
   - **No usar con datos de pacientes:**
     - Big Pickle, Exo Free y los MiMo: pueden usar los datos para mejorar el
       modelo.
-    - LL Alpha Free: guarda los datos 30 días.
+    - LL Alpha Free y Beam Free: guardan los datos 30 días.
     - Los Nemotron: dicen «no envíe datos personales o confidenciales».
-    - Beam Free: guarda los datos 30 días.
     - Jev 1.13 Free: no dice nada.
 
-  La lista cambia seguido: antes de escoger, revise opencode.ai/docs/zen.
-- **No use la llave de Groq del motor en OpenCode.** OpenCode le manda mucho
-  texto en cada pregunta. Si comparte la llave, se gasta el cupo por minuto que
-  el motor necesita para redactar las glosas (MP-05). Si quiere Groq en
-  OpenCode, saque otra llave.
+  La lista cambia seguido: antes de escoger, revise esa página.
+- **No use la llave de Groq del motor en OpenCode** (lo propuso Claude).
+  OpenCode le manda mucho texto en cada pregunta. Si comparte la llave, se
+  gasta el cupo por minuto que el motor necesita para redactar las glosas
+  (MP-05).
 - **Lo difícil, para Claude.** Una glosa clínica delicada, un cruce grande para
   DGH o un cambio de fondo del motor: si el modelo gratis no da la talla,
   `AGENTS.md` le pide a OpenCode decirlo y dejarlo en `LO QUE SIGUE` para
@@ -148,7 +180,7 @@ con Tab.
 | Comando | Para qué |
 |---|---|
 | `/arranque` | Retomar el hilo (este proyecto). |
-| `/cerrar` | Cerrar el tema: gate, bitácora, commit y push (este proyecto). |
+| `/cerrar` | Cerrar el tema: bitácora, gate, commit y push (este proyecto). |
 | `/undo` | Deshace la última pregunta y los cambios que hizo en los archivos. `/redo` lo vuelve a poner. |
 | `/compact` | Resume la conversación cuando se hace larga. OpenCode también lo hace solo cuando se llena. |
 | `/sessions` | Volver a una conversación anterior. |
@@ -157,16 +189,29 @@ con Tab.
 | `/export` | Guardar la conversación como texto. |
 | `@archivo` | Nombrar un archivo del repositorio en el mensaje, por ejemplo `@docs/CONTEXTO_COOSALUD.md`. |
 
-**Los permisos ya vienen puestos** (`opencode.json`):
-- OpenCode **pregunta** antes de:
-  - borrar, mover o renombrar;
-  - subir a GitHub (`git push`);
-  - `git reset --hard`;
-  - matar procesos o tocar tareas de Windows;
-  - leer o escribir fuera de la copia de trabajo, por ejemplo en D:, Y: o Z:.
-- No puede:
-  - hacer `push --force`;
-  - leer los archivos de claves (`credenciales`, `github_token`, `.env`).
+**Los permisos ya vienen puestos** (`opencode.json`).
+
+OpenCode **pregunta** antes de:
+- borrar, mover, copiar, renombrar o sobrescribir archivos;
+- tocar `Y:`, `Z:` o `\\Prime`;
+- leer o escribir fuera de su copia de trabajo, por ejemplo en `D:\USUARIO
+  CARTERA`;
+- correr un programa de Python, un `.cmd`, un `.bat` o un `.ps1` (los bots
+  suben a portales y a DGH). El gate también pregunta;
+- `git push`, `git pull`, `git merge` y `git reset --hard`;
+- matar procesos o tocar tareas de Windows.
+
+Lo único que corre sin preguntar es la bitácora (`juntar_bitacora.py`) y las
+pruebas (`pytest`).
+
+No puede:
+- hacer `push --force`;
+- leer los archivos de claves (`credenciales`, `github_token`, `.env`), ni con
+  su herramienta de lectura ni con un comando que los nombre.
+
+Cuando pregunte, lea qué va a hacer antes de aprobar. No apruebe con
+«siempre» nada que toque `Y:`, `Z:`, `C:\motor-glosas\repo\data` ni los bots
+de cargue.
 
 En `opencode.json` las reglas de comandos están dos veces, como `bash` y como
 `shell`. No es un error: OpenCode las renombró, y así sirven en la versión
@@ -188,8 +233,15 @@ vieja y en la nueva.
 
 Esto se armó desde la nube, y Claude no ve el PC de cartera. Falta probar allá
 (mandamiento 12):
+- que `opencode --version` responda en PowerShell. El 07-10 había una carpeta
+  de OpenCode de 2,27 GB en C:, y quedó como opcional borrarla para liberar
+  espacio;
+- que la red del HUS deje conectar con OpenCode Zen (a Anthropic la corta,
+  MP-05);
 - que la copia en `D:\motor-glosas\opencode` quede bien hecha (sección 1);
 - que OpenCode muestre `/arranque` y `/cerrar` al escribir `/`;
 - que al pedirle «borra el archivo X» pregunte antes de hacerlo;
-- que `/cerrar` corra `tools\VERIFICAR.cmd` sin quedarse esperando una tecla;
-- que `git push` desde esa copia funcione con la cuenta de GitHub del PC.
+- que `/cerrar` corra el gate hasta ver VERDE o ROJO, sin quedarse esperando
+  una tecla;
+- que `git -C D:\motor-glosas\opencode config user.email` devuelva el correo de
+  la cuenta de GitHub, y que `git push` desde esa copia funcione.
