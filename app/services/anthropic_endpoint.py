@@ -69,6 +69,21 @@ def modelo_para_vertex(modelo: str) -> str:
     return pedido
 
 
+def modelo_de_diagnostico(modelo_directo: str) -> str:
+    """El modelo con el que el Diagnóstico hace el ping.
+
+    En la ruta directa es el que se le pasa (un Haiku barato). En Vertex, el
+    modelo que DE VERDAD usa el motor (`VERTEX_ANTHROPIC_MODEL`) si está
+    fijado: así el ping prueba lo que se va a usar y no un modelo que podría
+    no estar habilitado en el Model Garden del proyecto.
+    """
+    if ruta_de_claude() == "vertex":
+        vertex_modelo = (get_settings().vertex_anthropic_model or "").strip()
+        if vertex_modelo:
+            return vertex_modelo
+    return modelo_directo
+
+
 class _RespuestaVertex:
     """Imita lo justo de una respuesta de `httpx` para que los sitios que
     llaman a Claude no noten la diferencia: leen `.status_code`, `.json()`,

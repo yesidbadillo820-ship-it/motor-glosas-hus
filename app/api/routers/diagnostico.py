@@ -33,7 +33,11 @@ from app.database import get_db
 from app.core.logging_utils import clave_para_log, huella_de_clave
 from app.api.deps import get_admin
 from app.core.config import get_settings
-from app.services.anthropic_endpoint import postear_sync
+from app.services.anthropic_endpoint import (
+    postear_sync,
+    modelo_de_diagnostico,
+    ruta_de_claude,
+)
 from app.models.db import (
     UsuarioRecord,
     GlosaRecord,
@@ -282,7 +286,9 @@ def diagnostico_completo(
 
     # ─── Anthropic API key configurada + test ping ─────────────────
     anthropic_key = os.getenv("ANTHROPIC_API_KEY", "")
-    if not anthropic_key:
+    # En la ruta Vertex no hace falta la clave de Anthropic (se usa la llave de
+    # Google), así que el ping se hace igual para probar que Claude responde.
+    if not anthropic_key and ruta_de_claude() != "vertex":
         out["secciones"]["anthropic"] = {
             "estado": "error",
             "mensaje": (
@@ -304,7 +310,7 @@ def diagnostico_completo(
                 timeout = httpx.Timeout(_PING_TIMEOUT_S, pool=_PING_TIMEOUT_S)
                 resp = postear_sync(
                     {
-                        "model": "claude-haiku-4-5-20251001",
+                        "model": modelo_de_diagnostico("claude-haiku-4-5-20251001"),
                         "max_tokens": 4,
                         "messages": [{"role": "user", "content": "ok"}],
                     },
@@ -312,7 +318,7 @@ def diagnostico_completo(
                     timeout=timeout,
                 )
                 if resp.status_code == 200:
-                    return "ok", "API key OK · ping Haiku exitoso", {}
+                    return "ok", "API key OK · ping exitoso", {}
                 if resp.status_code == 400:
                     err_msg = ""
                     try:

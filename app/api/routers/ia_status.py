@@ -25,7 +25,11 @@ from fastapi import APIRouter, Depends
 from app.api.deps import get_admin
 from app.core.logging_utils import clave_para_log
 from app.core.config import get_settings
-from app.services.anthropic_endpoint import postear_async
+from app.services.anthropic_endpoint import (
+    postear_async,
+    modelo_de_diagnostico,
+    ruta_de_claude,
+)
 from app.models.db import UsuarioRecord
 
 
@@ -209,16 +213,18 @@ async def health_check(
     resultados = {}
 
     async def _ping_anthropic():
-        if not cfg.anthropic_api_key:
+        # En Vertex no hace falta la clave de Anthropic (se usa la de Google).
+        if not cfg.anthropic_api_key and ruta_de_claude() != "vertex":
             return {"ok": False, "error": "sin API key"}
         import time
 
+        modelo_ping = modelo_de_diagnostico("claude-haiku-4-5")
         t0 = time.time()
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(10.0)) as client:
                 r = await postear_async(
                     {
-                        "model": "claude-haiku-4-5",
+                        "model": modelo_ping,
                         "max_tokens": 3,
                         "messages": [{"role": "user", "content": "ping"}],
                     },
@@ -228,7 +234,7 @@ async def health_check(
                 )
             ms = int((time.time() - t0) * 1000)
             if r.status_code == 200:
-                return {"ok": True, "latency_ms": ms, "modelo": "claude-haiku-4-5"}
+                return {"ok": True, "latency_ms": ms, "modelo": modelo_ping}
             return {"ok": False, "error": f"HTTP {r.status_code}: {r.text[:150]}", "latency_ms": ms}
         except Exception as e:
             return {"ok": False, "error": str(e)[:150]}

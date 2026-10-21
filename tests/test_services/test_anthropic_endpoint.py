@@ -229,3 +229,23 @@ async def test_vertex_error_de_saldo_se_mapea(ruta_vertex, anthropic_falso, monk
     )
     assert r.status_code == 400
     assert "credit" in r.json()["error"]["message"]
+
+
+# ─── El modelo del ping de diagnóstico ────────────────────────────────────
+
+
+def test_diagnostico_directo_usa_el_modelo_que_se_le_pasa(ruta_directa):
+    assert ep.modelo_de_diagnostico("claude-haiku-4-5") == "claude-haiku-4-5"
+
+
+def test_diagnostico_vertex_usa_el_modelo_fijado(ruta_vertex, monkeypatch):
+    monkeypatch.setattr(
+        get_settings(), "vertex_anthropic_model", "claude-sonnet-5-5", raising=False
+    )
+    # En Vertex el ping prueba el modelo que de verdad se usa, no el Haiku.
+    assert ep.modelo_de_diagnostico("claude-haiku-4-5") == "claude-sonnet-5-5"
+
+
+def test_diagnostico_vertex_sin_modelo_fijado_cae_al_default(ruta_vertex, monkeypatch):
+    monkeypatch.setattr(get_settings(), "vertex_anthropic_model", "", raising=False)
+    assert ep.modelo_de_diagnostico("claude-haiku-4-5") == "claude-haiku-4-5"
