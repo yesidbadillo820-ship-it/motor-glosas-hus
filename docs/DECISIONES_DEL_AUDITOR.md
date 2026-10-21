@@ -2846,11 +2846,14 @@ preguntarle a los PDF (MP-09).
   PDF del oficio, que sacaba la segunda cortada («… [texto recortado: 84 letras
   más en el sistema]»). Sus palabras: «pero el pdf me lo saca asi pero no es
   mucho y la idea es que salga todo». → *Sin preguntar:* la observación sale
-  entera, y si una factura no cabe en la hoja, sigue en la siguiente.
-  *(21-10-2026 · chat de ese día; `app/services/oficio_devolucion_pdf.py`)*
-  - **Lo propuso Claude** (falta que lo confirme): solo un dato absurdo, de más
-    de 20.000 letras en una sola factura (unas ocho hojas), se recorta, y el
-    oficio lo dice.
+  entera. *(21-10-2026 · chat de ese día; `app/services/oficio_devolucion_pdf.py`)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - una factura más alta que una hoja sigue en la hoja siguiente; en la
+      continuación sale solo el resto de la observación, sin el número de
+      factura. Una factura que cabe en una hoja no se parte: pasa entera;
+    - solo se recorta una factura cuyas observaciones juntas pasan de 20.000
+      letras (unas once hojas, medido con texto en mayúsculas), y el oficio lo
+      dice.
 
 ### Ya no se hace (cambiado después)
 
