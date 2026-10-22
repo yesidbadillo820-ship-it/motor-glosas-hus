@@ -174,6 +174,18 @@ sesión local («Esta computadora», carpeta `opencode`, modo «Auto») y salió
 
 #### PENDIENTE
 
+- **Que Claude vea los archivos del PC (22-10).** Yesid: «lo que yo necesito
+  es mirar como puedo arreglart el tema de que claude puede mirar mis
+  archivos del pc sin tanta vaina».
+  - El arreglo de fondo es que Sistemas permita los dominios de Anthropic en
+    ese PC. La lista sale de la guía oficial
+    (code.claude.com/docs/en/network-config, «Network access requirements»).
+  - Se le dio el correo listo para Sistemas, que decide la red del hospital.
+  - Cuando lo abran, se comprueba con `curl.exe` contra
+    `https://api.anthropic.com/v1/messages`, que debe dar 401 o 405, y se
+    abre la sesión local en `D:\motor-glosas\opencode`.
+  - Ojo con MP-05: con Anthropic abierto, el motor también vuelve a mandarle
+    a Claude los casos complejos, que se pagan.
 - **Los 5 archivos que hizo Claude en el chat normal** están sueltos en
   `D:\motor-glosas\opencode`. Hay que decidir si se sacan de la copia (por
   ejemplo, a `D:\motor-glosas\BITACORA_OPENCODE`) o si lo útil, sin datos
