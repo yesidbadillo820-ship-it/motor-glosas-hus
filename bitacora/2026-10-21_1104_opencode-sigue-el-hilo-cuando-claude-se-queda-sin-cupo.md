@@ -155,9 +155,29 @@ sesión local («Esta computadora», carpeta `opencode`, modo «Auto») y salió
   seguimientos del SIIFA de Girón, septiembre y octubre. SIIFA no respondía a
   la consulta con filtro de fecha («The read operation timed out»), lo mismo
   que pasó el 24-09.
+- **Los 2.685 archivos, resuelto (22-10).** Solo cambiaron los finales de
+  línea: `git diff --ignore-cr-at-eol` salió vacío.
+  - Son exactamente los archivos de texto del repositorio menos los 80
+    `.cmd`, `.bat` y `.ps1` (2.763 − 80).
+  - Algo los reescribió con finales de Linux, probablemente OpenCode, y git
+    los seguía marcando por el tamaño viejo que tenía guardado.
+  - Se arregló en la copia con `core.autocrlf false` y `git add -u`, con un
+    control que deshace todo si aparece un cambio de verdad. Quedó
+    «Listo: eran solo los finales de linea».
+  - La guía (`docs/OPENCODE.md`, sección 1) ahora crea la copia con
+    `-c core.autocrlf=false` y trae ese arreglo para otra copia.
+- **Cinco archivos nuevos en la copia, sin subir.** `AGENTS claude.md` y
+  `BITACORA_OPENCODE\` (`AGENTS.md` y el anexo B, E y F). Yesid se los pidió
+  a Claude en el chat normal, no en Code: «se los pedi a claude normal no
+  code». Por los nombres («perfil de personas», «índice de chats») pueden
+  tener datos personales, así que no se suben sin revisarlos.
 
 #### PENDIENTE
 
+- **Los 5 archivos que hizo Claude en el chat normal** están sueltos en
+  `D:\motor-glosas\opencode`. Hay que decidir si se sacan de la copia (por
+  ejemplo, a `D:\motor-glosas\BITACORA_OPENCODE`) o si lo útil, sin datos
+  personales, se pasa a `AGENTS.md` o a la bitácora. Decide Yesid.
 - **App de escritorio de Claude en el PC:** confirmar si la red del HUS la
   bloquea. Si es así, abrir `api.anthropic.com` y `claude.ai` es cosa de
   Sistemas y de Yesid. Ojo: con eso el motor también vuelve a mandar a Claude
