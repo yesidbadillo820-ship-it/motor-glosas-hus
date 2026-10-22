@@ -51,7 +51,7 @@ internet:
 ```powershell
 cd C:\motor-glosas\repo
 $copia = 'D:\motor-glosas\opencode'
-git clone C:\motor-glosas\repo $copia
+git clone -c core.autocrlf=false C:\motor-glosas\repo $copia
 git -C $copia remote set-url origin https://github.com/yesidbadillo820-ship-it/motor-glosas-hus.git
 git -C $copia fetch --prune origin
 git -C $copia switch -C motor-glosas origin/motor-glosas
@@ -68,8 +68,26 @@ Lo que debe salir al final:
 Dos casos posibles:
 - **Si `git clone` dice «detected dubious ownership»,** cópielo directo de
   GitHub. Tarda más:
-  `git clone -b motor-glosas https://github.com/yesidbadillo820-ship-it/motor-glosas-hus.git $copia`.
+  `git clone -c core.autocrlf=false -b motor-glosas https://github.com/yesidbadillo820-ship-it/motor-glosas-hus.git $copia`.
 - **Cualquier otro error:** pegue la pantalla en el chat.
+
+**Por qué `-c core.autocrlf=false`** (22-10-2026). La primera copia se hizo
+sin eso. Algo, probablemente OpenCode, reescribió después los archivos con
+los finales de línea de Linux. Git vio entonces **2.685 archivos
+«cambiados»** que en realidad eran idénticos a GitHub. Con ese ajuste, git y
+OpenCode escriben los archivos igual y no vuelve a pasar. Los `.cmd`, `.bat`
+y `.ps1` conservan los finales de Windows, porque los fija `.gitattributes`.
+
+**Si en una copia ya hecha `git status` muestra miles de archivos cambiados**,
+pegue esto. Primero comprueba que sea solo eso: si encuentra un archivo con
+otro contenido de verdad, deshace lo que hizo, no toca nada y lo avisa.
+
+```powershell
+cd D:\motor-glosas\opencode
+$real = git -c core.safecrlf=false diff --ignore-cr-at-eol --shortstat
+if ($real) { "OJO, hay cambios de verdad, no se toca nada: $real" } else { git config core.autocrlf false; git add -u; $otro = git diff --cached --shortstat; if ($otro) { git reset -q; "OJO: hay archivos con otro contenido; se deshizo. $otro" } else { "Listo: eran solo los finales de linea." } }
+(git status --short | Measure-Object).Count
+```
 
 ## 2. Cada vez que vaya a trabajar con OpenCode
 
