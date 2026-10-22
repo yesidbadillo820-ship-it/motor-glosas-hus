@@ -219,9 +219,19 @@ Después de leer `BITACORA.md` y la carpeta `bitacora/`, la PRIMERA respuesta de
   CDCONSEC 1..N corrido, las 16 columnas) y se entrega ese único archivo
   completo para cargar — nunca un archivo aparte "solo con lo nuevo" ni un
   "consolidado de referencia que no se sube". (Regla del auditor, 23-09-2026.)
-- Claude Code no tiene acceso al disco D:, al share del hospital ni a los
-  portales: para tocar esos recursos, entregar el comando PowerShell listo
-  para copiar/pegar y pedir la salida al auditor.
+- **Claude Code en la nube** (claude.ai/code) no tiene acceso al disco D:, al
+  share del hospital ni a los portales: para tocar esos recursos, entregar el
+  comando PowerShell listo para copiar/pegar y pedir la salida al auditor.
+  **Una sesión local** (la app de escritorio de Claude en el PC de cartera,
+  instalada el 22-10-2026) sí los ve y puede correr ella misma los comandos,
+  pidiendo permiso antes de cada uno. Ahí valen las secciones 3 y 4 de
+  `AGENTS.md`, igual que para OpenCode:
+  - no se edita ni se corre git en `C:\motor-glosas\repo`, que es la copia del
+    motor; desde ahí solo se corren los bots ya fusionados;
+  - `Y:`, `Z:` y `\\Prime` son de solo lectura;
+  - los bots que suben a portales o a DGH solo corren con su piloto y con la
+    orden de Yesid;
+  - las claves no se leen.
 
 ## ⭐ REGLAS FIJAS DEL ARCHIVO DE OBJECIONES PARA DGH (no se negocian)
 

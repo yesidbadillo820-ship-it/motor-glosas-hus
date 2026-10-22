@@ -103,7 +103,7 @@ Dos casos posibles:
    > sale.
 
 3. Trabaje como con Claude: dígale la tarea, la ruta del archivo o el error que
-   le salió. A diferencia de Claude, OpenCode **sí ve los discos del PC** (D:,
+   le salió. A diferencia de Claude en la nube, OpenCode **sí ve los discos del PC** (D:,
    Y:, Z:). No hay que subirle archivos: basta la ruta.
 4. Al terminar cada tema escriba **`/cerrar`**. OpenCode:
    - anota la bitácora, con «(OpenCode)» en el título;

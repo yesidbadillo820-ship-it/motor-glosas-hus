@@ -2,7 +2,8 @@
 
 Este repositorio lo trabajan dos asistentes:
 
-- **Claude Code**, en la nube (claude.ai/code). No ve los discos del PC.
+- **Claude Code**, en la nube (claude.ai/code), que no ve los discos del PC, o
+  en la app de escritorio del PC (desde el 22-10-2026), que sí los ve.
 - **OpenCode**, en el PC de cartera, cuando Claude se queda sin cupo.
 
 Los dos tienen **la misma memoria**: la bitácora del repositorio. Lo que uno
@@ -89,7 +90,7 @@ el código nuevo en el disco, pero el motor sigue corriendo con el viejo (G-09).
   repositorio, en las rutas del PC que fija `docs/DECISIONES_DEL_AUDITOR.md`
   (G-10), por ejemplo `D:\USUARIO CARTERA\Documents\…`.
 
-## 4. Lo que tú puedes y Claude no: los discos del PC (con cuidado)
+## 4. Lo que tú puedes y Claude en la nube no: los discos del PC (con cuidado)
 
 Corres en el PC de cartera, así que ves:
 - `D:`;
