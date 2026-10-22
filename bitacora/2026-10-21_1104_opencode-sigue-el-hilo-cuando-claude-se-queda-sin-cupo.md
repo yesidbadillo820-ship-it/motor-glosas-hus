@@ -142,6 +142,19 @@ sesión local («Esta computadora», carpeta `opencode`, modo «Auto») y salió
   cambiados casi todos los archivos de texto del repositorio (son 2.763). Se
   comprueba con el mismo comando. Hasta saberlo, no se acepta ese
   «continuar».
+- **Resultado del comando (22-10, 10:50 a.m.):**
+  - `api.anthropic.com` da «Recv failure: Connection was reset»: la red del
+    HUS **sí bloquea a Anthropic**. Por eso no arranca la sesión local.
+  - OpenCode sí funciona porque usa otros servidores (Zen, DeepSeek).
+  - `claude.ai` da HTTP 403, que no dice nada: esa página contesta así a lo
+    que no es un navegador.
+  - `core.autocrlf` es `true` y PowerShell también ve los 2.685 archivos
+    cambiados, así que la sospecha del git de la app era falsa. Se le pidió
+    ver qué son, sin tocar nada.
+- En la pantalla, OpenCode (DeepSeek V4.1 Flash Free) corría el informe de
+  seguimientos del SIIFA de Girón, septiembre y octubre. SIIFA no respondía a
+  la consulta con filtro de fecha («The read operation timed out»), lo mismo
+  que pasó el 24-09.
 
 #### PENDIENTE
 
