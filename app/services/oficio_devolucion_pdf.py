@@ -13,7 +13,6 @@ firma manuscrita.
 
 from __future__ import annotations
 
-import functools
 import os
 import re
 from io import BytesIO
@@ -21,6 +20,7 @@ from xml.sax.saxutils import escape as _xml_escape
 
 from app.core.logging_utils import logger
 from app.core.tz import ahora_bogota, dias_completos
+from app.services.tabla_pdf_entre_hojas import alto_de_la_hoja, tabla_entre_hojas
 
 # Regla del área (08-09-2026): cuando una factura tiene varias observaciones,
 # el gestor las escribe en un solo motivo separándolas con «//». El PDF y la
@@ -57,13 +57,8 @@ NOTA = (
 # y el oficio de la HUS0000423724 salió con «[texto recortado: 84 letras más en
 # el sistema]». Yesid: «la idea es que salga todo». Ya no hace falta cortar
 # para que el PDF se pueda armar: la fila de una factura que no cabe en una
-# hoja sigue en la siguiente (ver `_clase_tabla_facturas`).
+# hoja sigue en la siguiente (ver `tabla_pdf_entre_hojas.py`).
 MAX_LETRAS_MOTIVO = 20000
-
-# Lo mínimo que se deja de una factura partida a cada lado del corte: unos tres
-# renglones de la tabla (9 puntos cada uno, más 6 de margen). Ni una frase
-# suelta al pie de una hoja ni un renglón solo arriba de la siguiente.
-MINIMO_AL_PARTIR = 30
 
 
 def _formatear_cop(valor: float) -> str:
@@ -140,84 +135,6 @@ def motivo_para_pdf(texto) -> str:
     else:
         cupo = max(MAX_LETRAS_MOTIVO // len(partes), 120)
     return "<br/><br/>".join(f"{n}- {_recortar(p, cupo)}" for n, p in enumerate(partes, 1))
-
-
-@functools.lru_cache(maxsize=4)
-def _clase_tabla_facturas(alto_hoja: float):
-    """La tabla de facturas del oficio, que sabe cuándo partir una factura.
-
-    `alto_hoja` es lo alto que se puede escribir en una hoja. Va en la clase y
-    no en cada tabla porque reportlab arma los pedazos de una tabla partida con
-    la misma clase, sin copiarles nada más.
-
-    Reglas (21-10-2026; las sacó la revisión en contra del cambio que dejó salir
-    las observaciones completas):
-
-    · Una factura que cabe en una hoja **no se parte**: si no cabe en lo que
-      queda de la hoja, pasa entera a la siguiente, como antes. Partiendo
-      cualquier fila, una factura corta del ADRES dejaba «EN SALUD» suelto
-      arriba de la hoja siguiente, sin número de factura.
-    · Solo se parte la que es más alta que una hoja entera, o la primera de la
-      hoja 1 si no cabe (si no, la hoja 1 quedaría solo con el título). Se
-      parte DENTRO de la fila: partiendo primero entre filas, la librería
-      repetía el encabezado azul a mitad de hoja, antes de esa factura.
-    · A cada lado del corte quedan por lo menos `MINIMO_AL_PARTIR` puntos. Para
-      el pedazo de arriba lo exige la librería (`splitInRow`); para el de abajo
-      no, así que si la continuación sale más corta, se corta más arriba.
-
-    Usa métodos internos de reportlab (`_calc`, `_splitRows`,
-    `_getFirstPossibleSplitRowPosition`), revisados en la 4.2.5 que fija
-    requirements.txt. Las pruebas de test_oficio_sale_completo.py los cubren.
-    """
-    from reportlab.platypus import Table
-
-    class TablaFacturas(Table):
-        es_la_original = False  # solo la tabla que se arma, no sus pedazos
-
-        def split(self, availWidth, availHeight):
-            self._calc(availWidth, availHeight)
-            n = self._getFirstPossibleSplitRowPosition(availHeight, ignoreSpans=1)
-            altos = self._rowHeights
-            # 2 puntos de margen: si «cabe» por un pelo y no cabía, la factura
-            # nunca entraría en ninguna hoja y el PDF no se podría armar.
-            cabe_en_una_hoja = 0 < n < len(altos) and altos[0] + altos[n] <= alto_hoja - 2
-            if cabe_en_una_hoja and not (n == 1 and self.es_la_original):
-                # Solo entre filas. Si no cabe ni una factura, [] y la tabla
-                # sigue entera en la hoja siguiente.
-                return self._splitRows(availHeight, doInRowSplit=0)
-            return self._partir_dentro(availWidth, availHeight)
-
-        def _continuacion(self, partes):
-            """Lo alto del pedazo de abajo de la factura partida, o None si la
-            tabla no se partió dentro de una fila."""
-            if len(partes) != 2:
-                return None
-            arriba, abajo = partes
-            if len(arriba._cellvalues) + len(abajo._cellvalues) - 1 != len(self._cellvalues) + 1:
-                return None
-            alto = abajo._argH[1] if len(abajo._argH) > 1 else None
-            return alto if isinstance(alto, (int, float)) else None
-
-        def _partir_dentro(self, availWidth, availHeight):
-            partes = Table.split(self, availWidth, availHeight)
-            resto = self._continuacion(partes)
-            alto = availHeight
-            for _ in range(8):
-                if resto is None or resto >= MINIMO_AL_PARTIR:
-                    break
-                # La continuación salió de uno o dos renglones: se corta más
-                # arriba. Si así ya no se puede, se queda el primer corte, que
-                # no pierde texto.
-                alto -= MINIMO_AL_PARTIR - resto
-                self._calc(availWidth, alto)
-                otra = self._splitRows(alto, doInRowSplit=1)
-                resto_otra = self._continuacion(otra)
-                if resto_otra is None:
-                    break
-                partes, resto = otra, resto_otra
-            return partes
-
-    return TablaFacturas
 
 
 def generar_pdf_oficio_devolucion(
@@ -428,7 +345,7 @@ def generar_pdf_oficio_devolucion(
     # las 8 columnas de antes de agregar AUDITOR (18,8cm) — así MOTIVO (el
     # resto del ancho) quedó igual que antes. Desde el 21-10-2026 ese ancho ya
     # no decide si el PDF se puede armar (una factura más alta que la hoja
-    # sigue en la siguiente, ver `_clase_tabla_facturas`): solo cuántas hojas
+    # sigue en la siguiente, ver `tabla_pdf_entre_hojas.py`): solo cuántas hojas
     # ocupa una observación larga. Los anchos de las
     # demás se calcularon con `stringWidth` (Helvetica 7.5pt) sobre los
     # valores reales más largos que se ven en producción — no a ojo—, para
@@ -448,13 +365,12 @@ def generar_pdf_oficio_devolucion(
     ]
     # Una factura más alta que la hoja sigue en la siguiente, en vez de tumbar
     # el PDF (LayoutError) o de obligar a recortar; las demás no se parten
-    # (21-10-2026, ver `_clase_tabla_facturas`). El marco de la hoja deja 6
-    # puntos arriba y 6 abajo.
-    TablaFacturas = _clase_tabla_facturas(doc.height - 12)
-    tabla = TablaFacturas(
-        filas, colWidths=anchos, repeatRows=1, splitByRow=0, splitInRow=MINIMO_AL_PARTIR
+    # (21-10-2026, ver `tabla_pdf_entre_hojas.py`).
+    tabla = tabla_entre_hojas(
+        filas,
+        alto_de_la_hoja(doc.pagesize[1], doc.topMargin, doc.bottomMargin),
+        colWidths=anchos,
     )
-    tabla.es_la_original = True
     tabla.setStyle(
         TableStyle(
             [

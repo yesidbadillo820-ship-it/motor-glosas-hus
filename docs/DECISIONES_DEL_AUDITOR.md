@@ -2144,6 +2144,18 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     tampoco cambie si la regla de la frase cambia otra vez, y que en una mesa
     cerrada no se pueda cambiar el tipo de entidad (EPS o aseguradora). Así lo
     hace hoy el motor.
+- **MC-23 · El PDF del acta no sale «montado».** Yesid mandó el PDF del acta
+  Nº 899 (68 glosas), en el que el encabezado azul salía otra vez a mitad de
+  hoja y la glosa siguiente quedaba partida entre dos hojas. Sus palabras:
+  «arreglar en el motor que cuando descargue un pdf no me salgan montados».
+  → *Sin preguntar:* el encabezado sale una sola vez, arriba de cada hoja, y
+  una glosa no queda repartida entre dos hojas. *(22-10-2026 · chat de ese
+  día; `app/services/acta_conciliacion_pdf.py`)*
+  - **Lo propuso Claude** (falta que lo confirme): una glosa más alta que una
+    hoja entera sí se parte, porque es la única forma de que salga. Se alinea
+    arriba y deja por lo menos unos tres renglones a cada lado del corte. La
+    misma tabla se usa en el oficio de devolución (PA-01) y en la evidencia
+    del ADRES (`app/services/tabla_pdf_entre_hojas.py`).
 
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 

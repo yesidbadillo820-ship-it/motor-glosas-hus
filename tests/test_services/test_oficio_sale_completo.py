@@ -23,13 +23,12 @@ from io import BytesIO
 
 from app.services.oficio_devolucion_pdf import (
     MAX_LETRAS_MOTIVO,
-    MINIMO_AL_PARTIR,
     SEPARADOR_OBSERVACIONES,
-    _clase_tabla_facturas,
     generar_pdf_oficio_devolucion,
     motivo_para_pdf,
     partes_del_motivo,
 )
+from app.services.tabla_pdf_entre_hojas import MINIMO_AL_PARTIR, clase_tabla_entre_hojas
 
 CINCO_OBSERVACIONES = (
     "VERIFICAR Y CORREGIR QUE DE ACUERDO AL SERVICIO DE LA FACTURA “SI” SE PRESTÓ UCI DE "
@@ -209,7 +208,7 @@ class TestLaContinuacionNoQuedaDeUnRenglon:
         from reportlab.platypus import Paragraph
 
         st = ParagraphStyle("c", fontName="Helvetica", fontSize=7.5, leading=9)
-        Tabla = _clase_tabla_facturas(530.0)
+        Tabla = clase_tabla_entre_hojas(530.0)
         larga = Paragraph("VERIFICAR Y CORREGIR EL CAMPO DEL FURIPS. " * 120, st)
         filas = [
             [Paragraph("No.", st), Paragraph("MOTIVO", st)],
