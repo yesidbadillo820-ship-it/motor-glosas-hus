@@ -198,6 +198,10 @@ class Decision:
     bloqueo: str = ""
     # Los otros archivos que traen la misma glosa.
     tambien_en: list[str] = field(default_factory=list)
+    # Lo que la IPS aceptó al responder la glosa inicial, según la malla
+    # («VALOR ACEPTADO POR LA IPS», BQ): es del RENGLÓN (la factura), no de
+    # cada bloque.
+    aceptado_en_respuesta: float = 0.0
 
     def a_dict(self) -> dict:
         return {
@@ -811,11 +815,17 @@ def _glosado_sin_factura(hoja: _Hoja, formato: Formato, fila: int) -> float:
     return round(sum(abs(hoja.guardado(fila, c) or 0.0) for c in columnas), 2)
 
 
-def _lo_del_renglon(hoja: _Hoja, formato: Formato, fila: int) -> list[str]:
-    """Lo que no deja escribir sola NINGUNA glosa del renglón: valores de
-    segunda o última instancia, o lo que la IPS ya aceptó al responder la
-    glosa inicial (BQ)."""
+def _lo_del_renglon(hoja: _Hoja, formato: Formato, fila: int) -> tuple[list[str], float]:
+    """Lo que no deja escribir sola NINGUNA glosa del renglón (valores de
+    segunda o última instancia, una casilla que no se lee), y lo que la IPS
+    ya aceptó al responder la glosa inicial (BQ).
+
+    Lo aceptado en BQ ya no frena el renglón (caso real, mallas de 2022 a
+    2024 de la Secretaría, 20-10-2026): esas mallas reparten TODA la glosa, y
+    lo que la IPS aceptó al responder va dentro de su «VALOR ACEPTADO IPS».
+    La mesa lo descuenta al escribir (ver `aplicar_a_mesa`)."""
     avisos: list[str] = []
+    aceptado = 0.0
     instancias: list[str] = []
     for c in formato.segunda_instancia + formato.ultima_instancia:
         valor, problema = hoja.numero(fila, c)
@@ -840,12 +850,13 @@ def _lo_del_renglon(hoja: _Hoja, formato: Formato, fila: int) -> list[str]:
                 f"No se pudo leer lo que la IPS aceptó al responder la glosa ({celda}): {problema}."
             )
         elif valor is not None and abs(valor) > _TOL:
-            avisos.append(
-                f"La IPS aceptó {mesa_svc.pesos_del_texto(valor)} al responder la glosa "
-                f"(«VALOR ACEPTADO POR LA IPS», {celda}): confirme lo aceptado en la glosa "
-                "inicial de la mesa antes de escribir la conciliación."
-            )
-    return avisos
+            aceptado = round(valor, 2)
+    return avisos, aceptado
+
+
+# «Radicado: 20240000000646     Lote: …», «Radicado: 2022P000000091 …» y
+# «Radicado: 2023P000000636 PART2 …» (mallas reales de 2022 a 2024).
+_RADICADO_EN_EL_ROTULO = re.compile(r"RADICADO\s*:?\s*(\d[\dA-Z]{5,}(?:\s+PART\s*\d+)?)")
 
 
 def _leer_renglones(nombre: str, hoja: _Hoja, formato: Formato, lectura: Lectura) -> None:
@@ -853,6 +864,16 @@ def _leer_renglones(nombre: str, hoja: _Hoja, formato: Formato, lectura: Lectura
     radicado = ""
     if formato.radicado:
         radicado = _sin_punto_cero(ws.cell(*formato.radicado).value)[:60]
+        if not radicado:
+            # Las mallas de 2022 a 2024 lo traen en la MISMA casilla del
+            # rótulo: «Radicado: 20240000000646     Lote: OG000…» (A9).
+            for c in range(1, formato.radicado[1]):
+                hallado = _RADICADO_EN_EL_ROTULO.search(
+                    _norm(ws.cell(formato.radicado[0], c).value)
+                )
+                if hallado:
+                    radicado = hallado.group(1)[:60]
+                    break
     if not radicado:
         lectura.avisos.append(
             {
@@ -905,7 +926,7 @@ def _leer_renglones(nombre: str, hoja: _Hoja, formato: Formato, lectura: Lectura
                 {"archivo": nombre, "fila": fila, "factura": factura, "motivo": motivo}
             )
 
-        del_renglon = _lo_del_renglon(hoja, formato, fila)
+        del_renglon, aceptado_en_respuesta = _lo_del_renglon(hoja, formato, fila)
         con_glosa = 0
         for bloque in formato.bloques:
             glosado, problema = hoja.numero(fila, bloque.subtotal)
@@ -918,11 +939,11 @@ def _leer_renglones(nombre: str, hoja: _Hoja, formato: Formato, lectura: Lectura
             if glosado is None or abs(glosado) <= _TOL:
                 continue
             con_glosa += 1
-            lectura.decisiones.append(
-                _decision(
-                    nombre, fila, radicado, factura, clave, hoja, bloque, glosado, del_renglon
-                )
+            decision = _decision(
+                nombre, fila, radicado, factura, clave, hoja, bloque, glosado, del_renglon
             )
+            decision.aceptado_en_respuesta = aceptado_en_respuesta
+            lectura.decisiones.append(decision)
         for tipo, col in formato.solo_glosa:
             glosado, _ = hoja.numero(fila, col)
             if glosado and abs(glosado) > _TOL:
@@ -943,40 +964,52 @@ def _leer_renglones(nombre: str, hoja: _Hoja, formato: Formato, lectura: Lectura
 
 # Lo que dice la observación de la conciliación. «NO LEVANTA» / «NO ACEPTA»
 # no cuentan; «ACEPTACION» tampoco (no es la palabra ACEPTA).
-_NIEGA = re.compile(r"\bNO\s+(?:SE\s+)?(?:LEVANTA|ACEPTA)\w*")
-_DICE_LEVANTA = re.compile(r"\bLEVANTA\b")
-_DICE_ACEPTA = re.compile(r"\bACEPTA\b")
-_DICE_ACEPTA_IPS = re.compile(
-    r"\b(?:IPS|HUS)\b(?:\s+\S+){0,2}?\s+ACEPTA\b|\bACEPTA\b(?:\s+\S+){0,6}?\s+(?:IPS|HUS)\b"
+_PRIMERA_FRASE = re.compile(r",|\.(?=\s|$)|//|;")
+_VEREDICTO = re.compile(
+    r"^\W*(?:(?:LA\s+)?(?:SSS|SECRETARIA[\w\s]*?|ENTIDAD|IPS|ESE\s+HUS|HUS)\s+)?"
+    r"(?:(?P<niega>NO)\s+)?(?P<verbo>RATIFICA|LEVANTA|ACEPTA)\b"
 )
 
 
+def _primera_frase(observacion: str) -> str:
+    """El veredicto de la entidad: lo que va antes de la primera coma o punto.
+    Las mallas de 2022 a 2024 escriben después toda la historia de las
+    respuestas («… // 2DA RESPUESTA EN CONCILIACION ESE HUS ACEPTA GLOSA POR
+    $2.648.533 …»), que no es lo que se concilió ahora (caso real,
+    20-10-2026)."""
+    return _PRIMERA_FRASE.split(_norm(observacion), maxsplit=1)[0].strip()
+
+
 def _lo_que_no_cuadra_con_la_observacion(
-    observacion: str, acepta: float, levanta: float
+    observacion: str, acepta: float, levanta: float, sin_conciliar: float = 0.0
 ) -> list[str]:
-    """La observación nombra LEVANTA o ACEPTA y la casilla de valor que le
-    corresponde está en $0. Las mallas reales traen 0 escrito en todas las
-    casillas: sin esto, «SSS LEVANTA GLOSA» con los valores en 0 se escribía
-    como RATIFICADA toda la glosa, «sin acuerdo entre las partes»."""
-    texto = _NIEGA.sub(" ", _norm(observacion))
-    if not texto:
+    """El veredicto de la observación («SSS LEVANTA…», «IPS ACEPTA…», «SSS
+    RATIFICA…») contra su casilla de valor. Las mallas reales traen 0
+    escrito en todas las casillas: sin esto, «SSS LEVANTA GLOSA» con los
+    valores en 0 se escribía como RATIFICADA toda la glosa, «sin acuerdo
+    entre las partes».
+
+    El valor que la frase menciona NO se compara con la casilla: en las
+    mallas de 2022 a 2024 es el de UN ítem del bloque («IPS ACEPTA GLOSA
+    $58500 1 INTERCONSULTA…» en un bloque que acepta $328.500 en total;
+    caso real, 20-10-2026). Las casillas mandan."""
+    frase = _primera_frase(observacion)
+    hallado = _VEREDICTO.search(frase)
+    if not frase or not hallado or hallado.group("niega"):
         return []
-    dice_levanta = bool(_DICE_LEVANTA.search(texto))
-    if acepta <= _TOL and levanta <= _TOL and (dice_levanta or _DICE_ACEPTA.search(texto)):
+    verbo = hallado.group("verbo")
+    casilla = {"RATIFICA": sin_conciliar, "LEVANTA": levanta, "ACEPTA": acepta}[verbo]
+    if casilla > _TOL:
+        return []
+    if verbo == "RATIFICA":
+        return [f"La observación dice «{frase[:80]}», pero no queda nada sin conciliar."]
+    quien = "lo aceptado por la SSS" if verbo == "LEVANTA" else "lo aceptado por la IPS"
+    if acepta <= _TOL and levanta <= _TOL:
         return [
-            f"La observación dice «{_texto(observacion)[:80]}», pero lo aceptado por la IPS y "
-            "por la SSS está en $0: toda la glosa quedaría ratificada. No se da por ratificada."
+            f"La observación dice «{frase[:80]}», pero lo aceptado por la IPS y por la SSS está "
+            "en $0: toda la glosa quedaría ratificada. No se da por ratificada."
         ]
-    avisos: list[str] = []
-    if dice_levanta and levanta <= _TOL:
-        avisos.append(
-            "La observación dice que la SSS LEVANTA, pero lo aceptado por la SSS está en $0."
-        )
-    if _DICE_ACEPTA_IPS.search(texto) and acepta <= _TOL:
-        avisos.append(
-            "La observación dice que la IPS ACEPTA, pero lo aceptado por la IPS está en $0."
-        )
-    return avisos
+    return [f"La observación dice «{frase[:80]}», pero {quien} está en $0."]
 
 
 def _decision(
@@ -1043,7 +1076,7 @@ def _decision(
             "La conciliación de esta glosa está en blanco (sin observación y sin valores): "
             "no se da por ratificada."
         )
-    avisos.extend(_lo_que_no_cuadra_con_la_observacion(observacion, acepta, levanta))
+    avisos.extend(_lo_que_no_cuadra_con_la_observacion(observacion, acepta, levanta, sin_conciliar))
     d.avisos = avisos
     d.bloqueo = " ".join(avisos)
     return d
@@ -1129,7 +1162,15 @@ def _valores_de_la_malla(d: Decision) -> dict:
 
 
 def _ya_estaba_igual(linea: Any, d: Decision) -> bool:
+    """Lo que la mesa tiene es lo de la malla, tal cual o descontado lo
+    aceptado en la glosa inicial (la malla reparte toda la glosa)."""
     en_mesa, en_malla = _valores_de_la_mesa(linea), _valores_de_la_malla(d)
+    if all(abs(en_mesa[k] - en_malla[k]) <= _TOL for k in en_mesa):
+        return True
+    ya_aceptado = linea.valor_aceptado_tramite or 0.0
+    if ya_aceptado <= _TOL:
+        return False
+    en_malla["acepta_ips"] = max(en_malla["acepta_ips"] - ya_aceptado, 0.0)
     return all(abs(en_mesa[k] - en_malla[k]) <= _TOL for k in en_mesa)
 
 
@@ -1150,29 +1191,51 @@ def _item(linea: Any) -> str:
     )
 
 
-def concepto_de_la_observacion(observacion: str) -> str:
-    """La observación de la entidad, como CONCEPTO de la frase del acta.
+# «IPS ACEPTA GLOSA [TOTAL|PARCIAL] [POR]» al comienzo de un tramo.
+_ACEPTA_LA_IPS = re.compile(
+    r"^\s*(?:LA\s+)?(?:IPS|ESE\s+HUS|E\.S\.E\.?\s+HUS|HUS)\s+ACEPTA\s+(?:LA\s+)?GLOSA\b"
+    r"[\s,.:;-]*(?:(?:TOTAL|PARCIAL)\b[\s,.:;-]*)?(?:POR\b\s*)?",
+    re.IGNORECASE,
+)
+# Fin de la primera oración: un punto seguido de espacio (no el de «$1.552.500»).
+_FIN_DE_ORACION = re.compile(r"\.(?=\s|$)")
+# Una observación corta y de un solo tramo se usa entera como concepto.
+_CONCEPTO_CORTO = 200
 
-    Si empieza por «EN CONCILIACION», la mesa la tomaría como un texto entero
-    escrito a mano (regla de `mesa_conciliacion.leer_lo_escrito`, que se
-    respeta) y el acta diría lo que redactó la entidad, sin el valor que
-    acepta el hospital. Ese texto no lo escribió el auditor: se le quita el
-    comienzo y la frase la arma la mesa, con sus reglas.
+
+def concepto_de_la_observacion(observacion: str) -> str:
+    """El CONCEPTO de la frase del acta, sacado de la observación de la malla.
+
+    · Se le quita «EN CONCILIACION» al comienzo: la mesa tomaría el texto como
+      escrito entero a mano (regla de `mesa_conciliacion.leer_lo_escrito`).
+    · Si la observación trae tramos «IPS ACEPTA GLOSA …» (separados por
+      «//»), el concepto es la primera oración de cada uno, sin «IPS ACEPTA
+      GLOSA [TOTAL|PARCIAL] [POR]», porque la frase ya lo dice (MC-18):
+      «IPS ACEPTA GLOSA POR INSUMO NO FACTURABLE» → «INSUMO NO FACTURABLE».
+    · Las mallas de 2022 a 2024 escriben además la historia de las respuestas
+      («RESPUESTA MEDICA: …», «2DA RESPUESTA …»): eso no es el concepto, y
+      metido en la frase la dejaba de más de mil letras (caso real,
+      20-10-2026). Si no hay un tramo de la IPS, solo una observación corta y
+      de un tramo sirve de concepto; si no, queda vacío y la mesa lo marca
+      «falta concepto» para que lo escriba una persona. No se inventa.
     """
     texto = re.sub(
         r"^\s*EN\s+CONCILIACI[OÓ]N\b[\s,.:;-]*", "", observacion or "", flags=re.IGNORECASE
     ).strip()
-    # «IPS ACEPTA GLOSA POR INSUMO NO FACTURABLE» → «INSUMO NO FACTURABLE»: la
-    # frase ya dice «ESE HUS ACEPTA GLOSA … POR CONCEPTO DE,» (MC-18, lo propuso
-    # Claude el 19-10-2026; caso real de la Secretaría).
-    sin_repetir = re.sub(
-        r"^(?:LA\s+)?(?:IPS|ESE\s+HUS|E\.S\.E\.?\s+HUS|HUS)\s+ACEPTA\s+(?:LA\s+)?GLOSA\b"
-        r"[\s,.:;-]*(?:POR\b\s*)?",
-        "",
-        texto,
-        flags=re.IGNORECASE,
-    ).strip(" ,.;:-")
-    return sin_repetir or texto
+    tramos = [t.strip() for t in texto.split("//") if t.strip()]
+    de_la_ips = []
+    for tramo in tramos:
+        if not _ACEPTA_LA_IPS.match(tramo):
+            continue
+        resto = _ACEPTA_LA_IPS.sub("", tramo, count=1)
+        oracion = _FIN_DE_ORACION.split(resto, maxsplit=1)[0].strip(" ,.;:-")
+        if oracion:
+            de_la_ips.append(oracion)
+    if de_la_ips:
+        return "; ".join(de_la_ips)
+    if len(tramos) == 1 and len(texto) <= _CONCEPTO_CORTO:
+        return texto
+    return ""
 
 
 def _ubicar(
@@ -1374,7 +1437,26 @@ def aplicar_a_mesa(db: Any, mesa_id: int, lectura: Lectura, usuario: str = "") -
     sin_renglon: list[dict] = []
     repetidas: list[dict] = []
     radicados = 0
+    ya_aceptadas = 0
     tocadas: set[int] = set()
+    # Lo aceptado en la glosa inicial según la hoja de trabajo, por factura.
+    aceptado_en_la_hoja = {
+        clave: round(sum(x.valor_aceptado_tramite or 0.0 for x in de_la_factura), 2)
+        for clave, de_la_factura in por_factura.items()
+    }
+
+    def respuesta_que_la_hoja_no_trae(d: Decision) -> str:
+        """La malla dice que la IPS aceptó algo al responder la glosa (BQ) y
+        la hoja de trabajo no trae nada aceptado en la glosa inicial de esa
+        factura: escribir sería volver RATIFICADO lo que ya se aceptó."""
+        if d.aceptado_en_respuesta <= _TOL or aceptado_en_la_hoja.get(d.factura_clave, 0.0) > _TOL:
+            return ""
+        return (
+            f"La malla dice que la IPS aceptó {mesa_svc.pesos_del_texto(d.aceptado_en_respuesta)} "
+            "al responder la glosa («VALOR ACEPTADO POR LA IPS»), y la hoja de trabajo no trae "
+            "nada aceptado en la glosa inicial de esta factura: confirme lo aceptado en la glosa "
+            "inicial antes de escribir la conciliación."
+        )
 
     def a_revisar(d: Decision, motivo: str, linea: Any = None, **cifras: Any) -> None:
         item = {**d.a_dict(), "motivo": motivo, **cifras}
@@ -1473,26 +1555,46 @@ def aplicar_a_mesa(db: Any, mesa_id: int, lectura: Lectura, usuario: str = "") -
                     }
                 )
             continue
-        if d.bloqueo:
-            a_revisar(d, d.bloqueo, linea)
+        if d.bloqueo or respuesta_que_la_hoja_no_trae(d):
+            a_revisar(d, d.bloqueo or respuesta_que_la_hoja_no_trae(d), linea)
             continue
         de_la_malla = round(d.acepta_ips + d.levanta_entidad + max(d.sin_conciliar, 0.0), 2)
+        acepta = d.acepta_ips
+        ya_aceptado = round(linea.valor_aceptado_tramite or 0.0, 2)
         if abs(linea.por_conciliar - de_la_malla) > _TOL:
-            a_revisar(
-                d,
-                f"En la mesa entran {mesa_svc.pesos_del_texto(linea.por_conciliar)} (glosa "
-                f"{mesa_svc.pesos_del_texto(linea.glosa_inicial or 0.0)} menos lo aceptado en la "
-                f"glosa inicial, {mesa_svc.pesos_del_texto(linea.valor_aceptado_tramite or 0.0)}), "
-                f"y la malla reparte {mesa_svc.pesos_del_texto(de_la_malla)}.",
-                linea,
-            )
+            # Las mallas de la Secretaría reparten TODA la glosa: lo que la
+            # IPS aceptó al responderla va dentro de su «VALOR ACEPTADO IPS»
+            # (caso real, 20-10-2026: glosa $27.500, ya aceptado $21.900, la
+            # malla dice IPS $21.900 y SSS $5.600). A la mesa entra solo lo
+            # que falta: se descuenta lo aceptado en la glosa inicial.
+            if (
+                ya_aceptado > _TOL
+                and abs(de_la_malla - (linea.glosa_inicial or 0.0)) <= _TOL
+                and acepta >= ya_aceptado - _TOL
+            ):
+                acepta = round(max(acepta - ya_aceptado, 0.0), 2)
+            else:
+                a_revisar(
+                    d,
+                    f"En la mesa entran {mesa_svc.pesos_del_texto(linea.por_conciliar)} (glosa "
+                    f"{mesa_svc.pesos_del_texto(linea.glosa_inicial or 0.0)} menos lo aceptado en la "
+                    f"glosa inicial, {mesa_svc.pesos_del_texto(ya_aceptado)}), "
+                    f"y la malla reparte {mesa_svc.pesos_del_texto(de_la_malla)}.",
+                    linea,
+                )
+                continue
+        if linea.por_conciliar <= _TOL:
+            # Todo se aceptó en la glosa inicial y la malla dice lo mismo: no
+            # hay nada que conciliar en este renglón.
+            ya_aceptadas += 1
+            radicados += _poner_radicado(linea, d)
             continue
         r = mesa_svc.guardar_linea(
             db,
             mesa_id,
             linea.id,
             {
-                "acepta_ips": d.acepta_ips,
+                "acepta_ips": acepta,
                 "levanta_entidad": d.levanta_entidad,
                 # La observación de la conciliación es el concepto: la frase
                 # del acta la arma la mesa con sus reglas.
@@ -1537,7 +1639,9 @@ def aplicar_a_mesa(db: Any, mesa_id: int, lectura: Lectura, usuario: str = "") -
             if combo:
                 tocadas.update(x.id for x in combo)
                 suma_txt = " + ".join(_item(x) for x in combo) + f" = {valor}"
-                por_que_no = _por_que_no_se_reparte(d, combo, veces)
+                por_que_no = respuesta_que_la_hoja_no_trae(d) or _por_que_no_se_reparte(
+                    d, combo, veces
+                )
                 if not por_que_no:
                     escritas = _repartir_en_una_casilla(db, mesa_id, d, combo, usuario)
                     for linea, r in escritas:
@@ -1566,6 +1670,33 @@ def aplicar_a_mesa(db: Any, mesa_id: int, lectura: Lectura, usuario: str = "") -
     db.commit()
 
     sin_malla = [_renglon(x) for x in lineas if x.id not in tocadas]
+
+    # Lo que la malla dice que la IPS aceptó al responder (BQ) contra lo que
+    # la hoja de trabajo trae como aceptado en la glosa inicial, por factura.
+    # No frena nada: lo que entra a la mesa sale de la hoja, y lo que acepta
+    # la IPS en total es lo de la malla. Se avisa para que una persona lo vea.
+    respuesta_distinta: list[dict] = []
+    vistas: set[tuple[str, str]] = set()
+    for d in lectura.decisiones:
+        clave = (d.archivo, d.factura_clave)
+        if clave in vistas or d.factura_clave not in por_factura:
+            continue
+        vistas.add(clave)
+        en_la_hoja = aceptado_en_la_hoja[d.factura_clave]
+        # Cuando la hoja no trae nada y la malla sí, la glosa ya fue a revisar.
+        if en_la_hoja > _TOL and abs(en_la_hoja - d.aceptado_en_respuesta) > _TOL:
+            respuesta_distinta.append(
+                {
+                    "archivo": d.archivo,
+                    "factura": d.factura,
+                    "en_la_malla": d.aceptado_en_respuesta,
+                    "en_la_hoja": en_la_hoja,
+                    "motivo": f"La malla dice que la IPS aceptó "
+                    f"{mesa_svc.pesos_del_texto(d.aceptado_en_respuesta)} al responder la glosa, y "
+                    f"la hoja de trabajo trae {mesa_svc.pesos_del_texto(en_la_hoja)} aceptados en "
+                    "la glosa inicial. En la mesa vale lo de la hoja.",
+                }
+            )
     resumen = mesa_svc.resumen(db, mesa_id)
 
     def suma(campo: str) -> float:
@@ -1587,6 +1718,11 @@ def aplicar_a_mesa(db: Any, mesa_id: int, lectura: Lectura, usuario: str = "") -
         "aplicadas": len(aplicadas),
         "aplicadas_detalle": aplicadas[:_LISTA_MAXIMA],
         "ya_igual": ya_igual,
+        # Renglones que se aceptaron completos en la glosa inicial y la malla
+        # dice lo mismo: no había nada que conciliar.
+        "ya_aceptadas_en_glosa_inicial": ya_aceptadas,
+        "respuesta_distinta": respuesta_distinta[:_LISTA_MAXIMA],
+        "total_respuesta_distinta": len(respuesta_distinta),
         "ya_decididos": ya_decididos[:_LISTA_MAXIMA],
         "total_ya_decididos": len(ya_decididos),
         "revisar": revisar[:_LISTA_MAXIMA],

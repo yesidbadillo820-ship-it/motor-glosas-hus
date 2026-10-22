@@ -88,3 +88,13 @@ hospital ni se pide nada a Sistemas: se llega a Claude por una puerta
 - `requirements.txt`: `anthropic[vertex]>=0.40.0` (solo ruta vertex, import
   perezoso).
 - `tests/test_services/test_anthropic_endpoint.py` (nuevo, 12 pruebas).
+- 21-10: el ping del Diagnóstico (y el de `ia_status`), en ruta Vertex, usa
+  `VERTEX_ANTHROPIC_MODEL` (`anthropic_endpoint.modelo_de_diagnostico`) y
+  corre aunque no haya clave de Anthropic. Antes iba siempre a un Haiku con
+  fecha, que podía no estar habilitado en el Model Garden y daba error aunque
+  el dictamen funcionara. 3 pruebas más.
+- 21-10: en el Model Garden del proyecto aparecen todos los Claude actuales
+  (Haiku/Sonnet/Opus 5.5, Fable 5.1, Opus 5, Sonnet 5, Opus 4.8/4.7/4.6/4.5,
+  Sonnet 4.6, Haiku 4.5). Se escoge **Sonnet 5.5** para los dictámenes
+  (`VERTEX_ANTHROPIC_MODEL=claude-sonnet-5-5`); Opus 4.7 opcional para los
+  casos complejos. *Lo propuso Claude.*

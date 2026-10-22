@@ -44,9 +44,11 @@ set "PYEXE="
 py -3 -c "import sys" >nul 2>&1 && set "PYEXE=py -3"
 if not defined PYEXE ( python -c "import sys" >nul 2>&1 && set "PYEXE=python" )
 if not defined PYEXE ( python3 -c "import sys" >nul 2>&1 && set "PYEXE=python3" )
+if not defined PYEXE call :redetectar
+if not defined PYEXE call :instalarpython
 if not defined PYEXE (
-    echo [X] No se encontro Python. Instalelo desde https://www.python.org/downloads/
-    echo     marcando la casilla "Add Python to PATH" y vuelva a dar doble clic.
+    echo [X] No se pudo instalar Python. Instalelo desde https://www.python.org/downloads/
+    echo     marcando la casilla "Add python.exe to PATH" y vuelva a dar doble clic.
     pause
     exit /b 1
 )
@@ -76,3 +78,38 @@ echo   Listo. Revise el Excel REPORTE_PLANOS_ADRES_*.xlsx
 echo   que quedo en: "%RUTA%"
 echo ============================================================
 pause
+exit /b 0
+
+REM ==== Python: buscarlo donde lo deja cada instalador, o instalarlo ====
+REM  (20-10-2026: en un PC sin Python el bot se detenia; ahora se instala
+REM  solo, por usuario y sin administrador, como en AUDITAR_DEV_EPS.cmd.
+REM  Tambien se busca en %LOCALAPPDATA%\Python\pythoncore-3*, donde lo deja
+REM  el instalador nuevo de python.org, que no siempre lo agrega al PATH.)
+:redetectar
+set "PYEXE="
+py -3 -c "import sys" >nul 2>&1 && set "PYEXE=py -3"
+if defined PYEXE goto :eof
+python -c "import sys" >nul 2>&1 && set "PYEXE=python"
+if defined PYEXE goto :eof
+for /d %%D in ("%LOCALAPPDATA%\Python\pythoncore-3*") do if exist "%%D\python.exe" set PYEXE="%%D\python.exe"
+if not defined PYEXE for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*") do if exist "%%D\python.exe" set PYEXE="%%D\python.exe"
+if defined PYEXE %PYEXE% -c "import sys" >nul 2>&1 || set "PYEXE="
+goto :eof
+
+:instalarpython
+echo [i] No se encontro Python. Instalandolo automaticamente (sin administrador);
+echo     puede tardar unos minutos, NO cierre la ventana...
+echo.
+where winget >nul 2>&1 && winget install -e --id Python.Python.3.12 --silent --disable-interactivity --accept-package-agreements --accept-source-agreements >nul 2>&1
+call :redetectar
+if defined PYEXE goto :eof
+set "PYINST=%TEMP%\python_instalador_hus.exe"
+set "PYURL=https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe"
+del "%PYINST%" >nul 2>&1
+echo [i] Descargando Python desde python.org - 25 MB aprox., espere...
+curl.exe -L -s -o "%PYINST%" "%PYURL%" 2>nul
+if not exist "%PYINST%" powershell -NoProfile -Command "Invoke-WebRequest -Uri $env:PYURL -OutFile $env:PYINST" >nul 2>&1
+if exist "%PYINST%" "%PYINST%" /quiet InstallAllUsers=0 PrependPath=1 Include_launcher=1 Include_test=0
+del "%PYINST%" >nul 2>&1
+call :redetectar
+goto :eof

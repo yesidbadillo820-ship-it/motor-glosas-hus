@@ -229,6 +229,16 @@ decida (mandamiento 9 de `CLAUDE.md`).
   Desde el 07-10 la paginación de Windows también está en D:, y C: queda con 4
   GB fijos. *(07-10 y 08-10-2026 · `bitacora/2026-10-07_0937_espacio-…:3-9`,
   `:51-64` y `:106-110`)*
+  - **En C: solo las 3 copias diarias más recientes del motor.** Se le
+    explicó que las 14 de `data\backups` ocupaban 5,36 GB, y que la tarea de
+    las 9:00 ya pasa cada una a D:. A la propuesta de dejar en C: solo las 3
+    más recientes contestó: «si». → *Sin preguntar:* el motor conserva 3
+    (`app/services/backup_sqlite.py`, `CONSERVAR_POR_DEFECTO`). *(20-10-2026 ·
+    chat de ese día; `bitacora/2026-10-20_1503_disco-c-…`)*
+  - **Lo propuso Claude** (falta que lo confirme): las copias hechas a mano o
+    antes de algo delicado (`motorglosas-antes-fusion-….db`) no se cuentan
+    entre las 3 ni se borran solas, y se guardan en
+    `D:\motor-glosas\copias_especiales`.
 - **G-12 · Procesos colgados.** No se matan sin preguntar, salvo que él lo pida o
   que lleven más de 10 minutos colgados. → *Sin preguntar:* en esos casos, el
   `Stop-Process` de `docs/CONTEXTO_COOSALUD.md:317-322`. *(julio de 2026 ·
@@ -2176,9 +2186,10 @@ preguntarle a los PDF (MP-09).
   - → *Sin preguntar:* así.
 
 - **MP-10 · Lo de la red lo resolvemos nosotros dos, no Sistemas.** Yesid:
-  «este trabajo es mío y solo mía y estamos solo tú y yo solucionando
-  cualquier mierdero que se presente entonces no ponga a trabajar a tercero
-  algo que debemos hacer los dos». *(20-10-2026)*
+  «olvidemosnos de sistemas ya te habia dicho meses atras que este trabajo es
+  mio y solo mia y estamos solo tu y yo solucionando cualquier mierdero que se
+  presente entonces no ponga a trabajar a tercero algo que demos hacer los
+  dos». *(20-10-2026)*
   - Contexto: la red del HUS corta `api.anthropic.com`, y Claude dejó de
     responder en el motor. Claude había propuesto pedirle a Sistemas que
     abriera el dominio; Yesid lo rechazó.
@@ -2202,6 +2213,19 @@ preguntarle a los PDF (MP-09).
   - Datos del `.env` del PC y pasos en Google: ver la bitácora
     `2026-10-20_1218_claude-por-vertex-ruta-alterna`.
   - Pendiente de confirmar con una glosa real en el PC.
+
+### 5.9 Pre-auditoría SINAC: oficio de devolución
+
+- **PA-01 · El oficio de devolución imprime la observación completa.** Yesid
+  mostró la factura auditada con cinco observaciones separadas con «//» y el
+  PDF del oficio, que sacaba la segunda cortada («… [texto recortado: 84 letras
+  más en el sistema]»). Sus palabras: «pero el pdf me lo saca asi pero no es
+  mucho y la idea es que salga todo». → *Sin preguntar:* la observación sale
+  entera, y si una factura no cabe en la hoja, sigue en la siguiente.
+  *(21-10-2026 · chat de ese día; `app/services/oficio_devolucion_pdf.py`)*
+  - **Lo propuso Claude** (falta que lo confirme): solo un dato absurdo, de más
+    de 20.000 letras en una sola factura (unas ocho hojas), se recorta, y el
+    oficio lo dice.
 
 ### Ya no se hace (cambiado después)
 
@@ -2309,6 +2333,18 @@ aquí y pasa a su frente.
   Ninguno lo hace, y así pasó el descuadre de MUTUAL del 24-09. *Mientras tanto:*
   sumar a mano (DGH-08). *(06-10-2026 · `bitacora/2026-10-06_0904_mutual-…:89-94` ·
   decide Yesid)*
+- **P-106 · OpenCode: la carpeta de trabajo y el modelo.** Yesid pidió seguir
+  con OpenCode cuando Claude se quede sin cupo (21-10-2026). Claude propuso:
+  - la copia de trabajo `D:\motor-glosas\opencode`, porque en
+    `C:\motor-glosas\repo` el autodespliegue borra lo que no esté subido;
+  - un modelo gratis de Zen que no guarde ni entrene con los datos;
+  - no usar la llave de Groq del motor.
+
+  Falta que Yesid diga qué carpeta usa. Lo de pagar una llave de API de Claude
+  para OpenCode no se pregunta: no se proponen gastos en IA de pago (G-24), y la
+  red del HUS bloquea a Anthropic (MP-05). *Mientras tanto:* lo de
+  `docs/OPENCODE.md`, marcado «lo propuso Claude». *(21-10-2026 ·
+  `bitacora/2026-10-21_1104_opencode-sigue-el-hilo-…` · decide Yesid)*
 
 ### COOSALUD
 

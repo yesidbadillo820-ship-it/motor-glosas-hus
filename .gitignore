@@ -147,3 +147,10 @@ docs/usuarios_motor_glosas.xlsx
 # cargar en la pantalla Tarifas. Se generan en el PC del motor con datos del
 # hospital y se suben ahí mismo: no tienen por qué viajar con el código.
 TARIFAS_POR_CARGAR_*.xlsx
+
+# OpenCode (docs/OPENCODE.md): lo que instala solo en `.opencode/` para sus
+# complementos. Los comandos (`.opencode/commands/`) sí se commitean.
+.opencode/node_modules/
+.opencode/package.json
+.opencode/bun.lock
+.opencode/package-lock.json

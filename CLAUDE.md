@@ -53,6 +53,21 @@ todas las sesiones y todos los chats de Claude Code.
   no lleve nada más y uno a la vez. Detalle en `bitacora/README.md`.
 - Escribe la bitácora en **español claro, sin tecnicismos**, pensando en el
   área de Cartera / Auditoría de Cuentas Médicas del HUS (no en programadores).
+- **OpenCode comparte esta bitácora.** Cuando Claude se queda sin cupo, Yesid
+  sigue con OpenCode en el PC de cartera (`AGENTS.md`, `opencode.json`,
+  `docs/OPENCODE.md`; lo pidió el 21-10-2026). Sus archivos de `bitacora/`
+  llevan «(OpenCode)» en el título y sus ramas se llaman `opencode/<tema>`.
+  Como una nota de bitácora sola no lleva PR, puede quedar en una rama sin
+  fusionar. Por eso, al arrancar:
+  - `git fetch origin`;
+  - `git branch -r --no-merged origin/motor-glosas --list 'origin/opencode/*'`;
+  - de cada rama, sus archivos nuevos de bitácora
+    (`git diff --name-only --diff-filter=A origin/motor-glosas...<rama> -- bitacora/`),
+    que se leen con `git show <rama>:<archivo>`.
+
+  `AGENTS.md` no repite reglas: remite a este archivo. Si cambia el arranque o
+  el cierre de aquí, se revisa que `AGENTS.md` y `.opencode/commands/` no digan
+  otra cosa.
 
 ## ⭐ LOS 12 MANDAMIENTOS INQUEBRANTABLES
 
@@ -204,9 +219,19 @@ Después de leer `BITACORA.md` y la carpeta `bitacora/`, la PRIMERA respuesta de
   CDCONSEC 1..N corrido, las 16 columnas) y se entrega ese único archivo
   completo para cargar — nunca un archivo aparte "solo con lo nuevo" ni un
   "consolidado de referencia que no se sube". (Regla del auditor, 23-09-2026.)
-- Claude Code no tiene acceso al disco D:, al share del hospital ni a los
-  portales: para tocar esos recursos, entregar el comando PowerShell listo
-  para copiar/pegar y pedir la salida al auditor.
+- **Claude Code en la nube** (claude.ai/code) no tiene acceso al disco D:, al
+  share del hospital ni a los portales: para tocar esos recursos, entregar el
+  comando PowerShell listo para copiar/pegar y pedir la salida al auditor.
+  **Una sesión local** (la app de escritorio de Claude en el PC de cartera,
+  instalada el 22-10-2026) sí los ve y puede correr ella misma los comandos,
+  pidiendo permiso antes de cada uno. Ahí valen las secciones 3 y 4 de
+  `AGENTS.md`, igual que para OpenCode:
+  - no se edita ni se corre git en `C:\motor-glosas\repo`, que es la copia del
+    motor; desde ahí solo se corren los bots ya fusionados;
+  - `Y:`, `Z:` y `\\Prime` son de solo lectura;
+  - los bots que suben a portales o a DGH solo corren con su piloto y con la
+    orden de Yesid;
+  - las claves no se leen.
 
 ## ⭐ REGLAS FIJAS DEL ARCHIVO DE OBJECIONES PARA DGH (no se negocian)
 

@@ -49,10 +49,14 @@ NOTA = (
 )
 
 
-# Máximo de letras que se imprimen de una observación. Pasando unas 1.800 la
-# fila queda más alta que la hoja y el PDF no se puede armar (probado). Se deja
-# margen: el oficio tiene que salir siempre.
-MAX_LETRAS_MOTIVO = 1200
+# Tope de letras de una observación, solo contra un dato absurdo: 20.000
+# letras son unas ocho hojas de una sola factura. Hasta el 21-10-2026 era 1.200
+# y se repartía por partes iguales entre las observaciones; con cinco, cada una
+# tenía 240 letras y el oficio de la HUS0000423724 salió con «[texto recortado:
+# 84 letras más en el sistema]». Yesid: «la idea es que salga todo». Ya no
+# hace falta cortar para que el PDF se pueda armar: la fila de una factura se
+# parte entre dos hojas (`splitInRow` en la tabla).
+MAX_LETRAS_MOTIVO = 20000
 
 
 def _formatear_cop(valor: float) -> str:
@@ -102,11 +106,14 @@ def motivo_para_pdf(texto) -> str:
     (el «doble salto» que pidió el área). Una sola → tal cual. Siempre
     escapado: antes un «<» o un «&» dentro del motivo rompía el PDF.
 
-    Y siempre acotado. 16-09-2026, reportado por Yesid: un oficio —y solo ese—
-    no abría el PDF, y la pantalla únicamente decía «No se pudo descargar». Era
-    una observación larguísima: pasando unas 1.800 letras, la fila de esa
-    factura queda más alta que la hoja y el documento entero no se puede armar.
-    El auditor se quedaba sin oficio y sin saber por qué.
+    Completo. 16-09-2026, reportado por Yesid: un oficio —y solo ese— no abría
+    el PDF, y la pantalla únicamente decía «No se pudo descargar». Era una
+    observación larguísima: pasando unas 1.800 letras, la fila de esa factura
+    quedaba más alta que la hoja y el documento entero no se podía armar. Ese
+    día se arregló recortando, y el 21-10 se vio que recortaba observaciones
+    normales. Desde ese día la fila se parte entre hojas y el texto sale
+    entero; solo un dato absurdo (más de `MAX_LETRAS_MOTIVO`) se recorta, y lo
+    dice.
     """
     partes = partes_del_motivo(texto)
     if not partes:
@@ -347,7 +354,15 @@ def generar_pdf_oficio_devolucion(
         2.85 * cm,  # AUDITOR
         ancho_util - (0.8 + 1.3 + 2.5 + 1.75 + 2.0 + 1.75 + 3.0 + 2.85 + 2.85) * cm,  # MOTIVO
     ]
-    tabla = Table(filas, colWidths=anchos, repeatRows=1)
+    # Una factura con observaciones largas sigue en la hoja siguiente, en vez
+    # de tumbar el PDF (LayoutError) o de obligar a recortar (21-10-2026).
+    #   · splitByRow=0: primero se parte DENTRO de la fila que llega al final
+    #     de la hoja. Al revés (primero entre filas) la librería repetía el
+    #     encabezado azul a mitad de hoja, antes de la factura siguiente.
+    #   · splitInRow=36: no se parte una fila si en la hoja caben menos de
+    #     36 puntos (unos tres renglones); entonces la factura pasa entera a la
+    #     hoja siguiente.
+    tabla = Table(filas, colWidths=anchos, repeatRows=1, splitByRow=0, splitInRow=36)
     tabla.setStyle(
         TableStyle(
             [

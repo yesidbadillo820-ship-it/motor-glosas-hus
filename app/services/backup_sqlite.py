@@ -16,6 +16,7 @@ No-op si la DB no es SQLite (en Postgres el backup lo hace el proveedor).
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 import time
 from datetime import datetime
@@ -35,16 +36,39 @@ def _ruta_sqlite() -> str | None:
     return db_url.replace("sqlite:///", "", 1)
 
 
-def crear_backup(retener: int = 14) -> dict:
+# Cuántas copias diarias se quedan junto a la base. Eran 14; Yesid dijo «si»
+# el 20-10-2026 a dejar solo las 3 más recientes: con la base en 0,55 GB las
+# 14 ocupaban 5,36 GB del disco C:, y la tarea de las 9:00
+# (tools/copiar_backup_motor_glosas.cmd) ya pasa cada una a D:, donde se
+# guardan 60. Otra instalación puede pedir otro número con BACKUPS_CONSERVAR.
+CONSERVAR_POR_DEFECTO = 3
+
+# Solo estas son las copias diarias que se rotan. Las que se hacen a mano o
+# antes de algo delicado (`motorglosas-antes-fusion-….db`, de
+# tools/fusionar_base_vieja.py) nunca se borran solas: con el orden por nombre
+# quedaban primero y se comían uno de los cupos.
+_COPIA_DIARIA = re.compile(r"^motorglosas-\d{8}-\d{6}\.db$")
+
+
+def _cuantas_conservar() -> int:
+    try:
+        return max(1, int(os.getenv("BACKUPS_CONSERVAR", CONSERVAR_POR_DEFECTO)))
+    except ValueError:
+        return CONSERVAR_POR_DEFECTO
+
+
+def crear_backup(retener: int | None = None) -> dict:
     """Crea un backup consistente de la DB SQLite y rota los antiguos.
 
     Args:
-        retener: cuántos backups conservar (default 14 = ~2 semanas si
-            corre diario). Los más viejos se borran.
+        retener: cuántas copias diarias conservar; sin dato, las de
+            `BACKUPS_CONSERVAR` o 3. Las más viejas se borran. Nunca baja de
+            1: la copia que se acaba de hacer no se borra.
 
     Returns:
         dict con el resultado (ruta, tamaño, borrados) o {"skip": motivo}.
     """
+    retener = _cuantas_conservar() if retener is None else max(1, retener)
     ruta = _ruta_sqlite()
     if not ruta:
         return {"skip": "no es SQLite de archivo"}
@@ -70,13 +94,10 @@ def crear_backup(retener: int = 14) -> dict:
 
     tam_mb = round(os.path.getsize(destino) / (1024 * 1024), 2)
 
-    # Rotación: conservar los `retener` más recientes
+    # Rotación: conservar las `retener` copias diarias más recientes (el
+    # nombre lleva la fecha, así que el orden por nombre es el de fecha).
     backups = sorted(
-        (
-            os.path.join(dir_backups, f)
-            for f in os.listdir(dir_backups)
-            if f.startswith("motorglosas-") and f.endswith(".db")
-        ),
+        (os.path.join(dir_backups, f) for f in os.listdir(dir_backups) if _COPIA_DIARIA.match(f)),
         reverse=True,
     )
     borrados = 0

@@ -114,8 +114,9 @@ class TestLaObservacionLargaNoTumbaElOficio:
 
     DEV-PRE-AUD-0178-2026, 12 facturas, $52.435.894. Los demás oficios abrían
     bien, así que no era el servidor ni la sesión: era algo de esos datos.
-    Pasando unas 1.800 letras en una observación, la fila de esa factura queda
-    más alta que la hoja y reportlab no puede armar el documento.
+    Pasando unas 1.800 letras en una observación, la fila de esa factura quedaba
+    más alta que la hoja y reportlab no podía armar el documento. Desde el
+    21-10-2026 la fila se parte entre hojas (ver test_oficio_sale_completo.py).
     """
 
     def _con_motivo(self, texto, cuantas=1):
@@ -139,10 +140,13 @@ class TestLaObservacionLargaNoTumbaElOficio:
         assert self._con_motivo(muchas).startswith(b"%PDF")
 
     def test_cuando_se_recorta_el_oficio_lo_dice(self):
-        """Un documento que se entrega no puede esconder que le falta texto."""
+        """Un documento que se entrega no puede esconder que le falta texto.
+
+        Solo pasa con un dato absurdo: más de MAX_LETRAS_MOTIVO (20.000) letras.
+        """
         from app.services.oficio_devolucion_pdf import motivo_para_pdf
 
-        salida = motivo_para_pdf("FALTA SOPORTE. " * 300)
+        salida = motivo_para_pdf("FALTA SOPORTE. " * 1500)
         assert "texto recortado" in salida
         assert "letras más en el sistema" in salida
 
