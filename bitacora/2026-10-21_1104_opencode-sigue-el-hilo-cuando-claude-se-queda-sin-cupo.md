@@ -129,8 +129,27 @@ SIFFA?».
   - los bots de cargue solo corren con piloto y con la orden de Yesid;
   - las claves no se leen.
 
+**Primera prueba de la app de escritorio (22-10, 10:45 a.m.).** Yesid abrió una
+sesión local («Esta computadora», carpeta `opencode`, modo «Auto») y salió:
+«Unable to start session. Check your internet connection and try again».
+- **Causa probable, sin comprobar:** la red del HUS bloquea a Anthropic desde
+  el 28-09 (`bitacora/2026-10-07_1352_…:21-24`; MP-05). La sesión local
+  necesita hablar con los servidores de Anthropic.
+- Se le dio un comando que solo mide, para confirmarlo.
+- **Lo que no cuadra:** la app ofrece «Continuar trabajo sin confirmar —
+  2,685 archivos». Puede ser que el git que usa la app no convierta los
+  finales de línea como el de PowerShell (`core.autocrlf`), y vea como
+  cambiados casi todos los archivos de texto del repositorio (son 2.763). Se
+  comprueba con el mismo comando. Hasta saberlo, no se acepta ese
+  «continuar».
+
 #### PENDIENTE
 
+- **App de escritorio de Claude en el PC:** confirmar si la red del HUS la
+  bloquea. Si es así, abrir `api.anthropic.com` y `claude.ai` es cosa de
+  Sistemas y de Yesid. Ojo: con eso el motor también vuelve a mandar a Claude
+  los casos complejos, que se pagan (MP-05). Y averiguar los 2,685 archivos
+  «sin confirmar» de la copia.
 - **P-106, para Yesid:**
   - si usa la carpeta `D:\motor-glosas\opencode` u otra;
   - si confirma los modelos de Zen que no guardan datos.
