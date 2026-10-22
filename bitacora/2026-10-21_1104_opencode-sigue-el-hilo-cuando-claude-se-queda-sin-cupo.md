@@ -104,6 +104,31 @@ commands, agents, tui, providers y zen. También de su esquema
 (0 errores). Lo de Anthropic sale de la página de proveedores de OpenCode y de
 las noticias de enero y febrero de 2026.
 
+**Lo que pasó en el PC (21-10).**
+- Yesid creó la copia `D:\motor-glosas\opencode` con el bloque de la guía y
+  salió bien: quedó al día con el #992.
+- `opencode` no se reconoce en PowerShell. Se le dio un bloque que lo busca
+  en los sitios de siempre y, si no está y hay Node, lo instala con npm.
+- El PR #993 se fusionó ese mismo día.
+
+**La app de escritorio de Claude (22-10).** Yesid instaló la app de Claude en
+el PC y preguntó: «AHORA SI PODRIA EJEMPLO CORRER COMANDOS POR EJEMPLO LOS DEL
+SIFFA?».
+- Este chat corre en la nube y sigue sin ver el PC.
+- Una sesión **local** de Claude Code, abierta desde la app de escritorio, sí
+  ve el PC y corre los comandos ella misma, pidiendo permiso antes de cada
+  uno.
+- Gasta el mismo cupo de la cuenta. Cuando se acaba, el respaldo sigue siendo
+  OpenCode.
+- `CLAUDE.md` decía sin matices que Claude Code no ve el disco D:, y una
+  sesión local habría seguido mandándole bloques para pegar. Ahora distingue
+  la nube de la sesión local, y a la local le aplica las secciones 3 y 4 de
+  `AGENTS.md`, igual que a OpenCode:
+  - no se edita en `C:\motor-glosas\repo`;
+  - `Y:` y `Z:` son de solo lectura;
+  - los bots de cargue solo corren con piloto y con la orden de Yesid;
+  - las claves no se leen.
+
 #### PENDIENTE
 
 - **P-106, para Yesid:**
@@ -150,8 +175,14 @@ las noticias de enero y febrero de 2026.
     de «gana la última regla que coincide».
 - `.opencode/commands/arranque.md` y `.opencode/commands/cerrar.md` (nuevos).
 - `docs/OPENCODE.md` (nuevo).
-- `CLAUDE.md`: renglón «OpenCode comparte esta bitácora», con cómo leer al
-  arrancar las ramas `opencode/…` sin fusionar.
+- `CLAUDE.md`:
+  - renglón «OpenCode comparte esta bitácora», con cómo leer al arrancar las
+    ramas `opencode/…` sin fusionar;
+  - (22-10) la regla «no tiene acceso al disco D:» vale para la nube; la
+    sesión local de la app de escritorio sigue las secciones 3 y 4 de
+    `AGENTS.md`.
+- `AGENTS.md` y `docs/OPENCODE.md` (22-10): «Claude en la nube» donde decía
+  que Claude no ve el PC.
 - `docs/DECISIONES_DEL_AUDITOR.md`: P-106 en la sección 7.
 - `.gitignore`: lo que OpenCode instala solo en `.opencode/` (`node_modules`,
   `package.json`, `bun.lock`).
