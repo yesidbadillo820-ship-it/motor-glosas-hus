@@ -31,6 +31,9 @@ from typing import Optional
 # un núcleo entero, y en Python los hilos no se reparten los núcleos: con más
 # trabajos a la vez, todos tardan más.
 MAX_EN_CURSO = 3
+# Y uno por persona. La revisión del 23-10 encontró que un doble clic, o dos
+# botones seguidos, ocupaban los cupos de todos y abrían la mesa dos veces.
+MAX_POR_USUARIO = 1
 # Cuánto se guarda una respuesta después de terminar, por si la pantalla se
 # demora en bajarla (una red lenta, un portátil que se suspendió).
 SEGUNDOS_GUARDADA = 15 * 60
@@ -58,8 +61,35 @@ class Trabajo:
         return int((self.fin or time.monotonic()) - self.inicio)
 
 
+class Ocupado(Exception):
+    """No se puede empezar otro trabajo ahora. `status` es lo que contesta el
+    motor: 409 si es la misma persona, 503 si es el motor entero."""
+
+    def __init__(self, status: int, detalle: str) -> None:
+        super().__init__(detalle)
+        self.status = status
+
+
 _cerrojo = threading.Lock()
 _trabajos: dict[str, Trabajo] = {}
+
+
+def _revisar_cupo(dueno: str) -> None:
+    """Con el cerrojo."""
+    corriendo = [t for t in _trabajos.values() if t.estado == EN_CURSO]
+    suyos = [t for t in corriendo if t.dueno == dueno]
+    if len(suyos) >= MAX_POR_USUARIO:
+        raise Ocupado(
+            409,
+            f"Usted ya tiene un trabajo pesado corriendo (lleva {suyos[0].segundos()} s). "
+            "Espere a que termine y vuelva a intentar.",
+        )
+    if len(corriendo) >= MAX_EN_CURSO:
+        raise Ocupado(
+            503,
+            f"El motor ya está haciendo {MAX_EN_CURSO} trabajos pesados (hojas de trabajo "
+            "grandes). Espere a que termine uno y vuelva a intentar.",
+        )
 
 
 def _limpiar(ahora: float) -> None:
@@ -76,13 +106,20 @@ def _limpiar(ahora: float) -> None:
         del _trabajos[t.id]
 
 
-def nuevo(dueno: str, metodo: str, ruta: str) -> Optional[Trabajo]:
-    """Anota un trabajo que empieza, o None si ya hay demasiados corriendo."""
+def puede_empezar(dueno: str) -> None:
+    """Revisa el cupo antes de recibir el archivo; lanza `Ocupado` si no hay."""
     with _cerrojo:
         _limpiar(time.monotonic())
-        if sum(1 for t in _trabajos.values() if t.estado == EN_CURSO) >= MAX_EN_CURSO:
-            return None
-        trabajo = Trabajo(id=uuid.uuid4().hex, dueno=dueno, metodo=metodo, ruta=ruta)
+        _revisar_cupo(dueno)
+
+
+def nuevo(dueno: str, metodo: str, ruta: str) -> Trabajo:
+    """Anota un trabajo que empieza; lanza `Ocupado` si no hay cupo."""
+    with _cerrojo:
+        _limpiar(time.monotonic())
+        _revisar_cupo(dueno)
+        # Con guiones: así «Diagnóstico» agrupa /por-detras/{id} en una sola fila.
+        trabajo = Trabajo(id=str(uuid.uuid4()), dueno=dueno, metodo=metodo, ruta=ruta)
         _trabajos[trabajo.id] = trabajo
         return trabajo
 
@@ -104,12 +141,14 @@ def terminar(
 def consultar(trabajo_id: str, dueno: str) -> Optional[Trabajo]:
     """El trabajo, solo para quien lo pidió. Para cualquier otro, no existe."""
     with _cerrojo:
+        _limpiar(time.monotonic())
         trabajo = _trabajos.get(trabajo_id)
         return trabajo if trabajo is not None and trabajo.dueno == dueno else None
 
 
 def en_curso() -> int:
     with _cerrojo:
+        _limpiar(time.monotonic())
         return sum(1 for t in _trabajos.values() if t.estado == EN_CURSO)
 
 
