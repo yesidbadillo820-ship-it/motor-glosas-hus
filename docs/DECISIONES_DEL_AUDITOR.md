@@ -3122,6 +3122,18 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   «INSTITUTO DE SEGUROS SOCIALES» sale ASEGURADORA. *Mientras tanto:* la
   casilla dice qué sugirió («Según la razón social (EPS)») y el gestor la
   cambia. *(19-10-2026 · revisión en contra · decide Yesid)*
+- **P-110 · Las descripciones muy largas en el PDF del acta.** Con la hoja de
+  trabajo del 22-10, 1.239 descripciones pasan de 5.000 letras, y la más larga
+  tiene 32.680. En el PDF, cada una de esas ocupa varias páginas: con 400
+  renglones reales salen 458 páginas, y la mesa entera (11.239) daría unas
+  12.900 páginas. En el contenedor tardaría unos 10 minutos; en el PC, más. El
+  Excel del acta sí lleva el texto completo. Falta que Yesid decida cómo va ese
+  texto en el PDF que se firma: (a) completo, como hoy; (b) cortado a un largo
+  fijo, con «… (texto completo en el acta en Excel)»; (c) otra forma. Es un
+  documento legal, así que no lo decide Claude. *Mientras tanto:* completo, como
+  hoy; el PDF ya no se cae, solo tarda (va por detrás, con su contador).
+  *(23-10-2026 · `bitacora/2026-10-23_1143_conciliacion-lo-pesado-por-detras-…`
+  · decide Yesid)*
 ### Analizar glosa
 
 - **P-83 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale

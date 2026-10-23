@@ -9,9 +9,11 @@ en la última fila. Con mil páginas, mil veces la tabla entera.
 
 Ahora la tabla de los renglones no tiene celdas combinadas (es una LongTable,
 que además deja de medir cuando la hoja se llena) y la fila TOTAL va en su
-propia tablita, pegada debajo. Con los 11.239 renglones: 68 s y 673 MB. Se
-comparó contra el PDF anterior con 7, 30 y 61 renglones: el mismo texto, las
-mismas páginas y la misma imagen, salvo la raya sobre TOTAL, un poco más gruesa.
+propia tablita, pegada debajo. Además, cada párrafo recuerda su medida. Con
+11.239 renglones de prueba: 68 s y 673 MB; con 400 renglones reales, de 30 s a
+13 s. Se comparó contra el PDF anterior, con renglones reales y de prueba: el
+mismo texto, las mismas páginas y la misma imagen, salvo la raya sobre TOTAL,
+un poco más gruesa. La mesa real entera sigue siendo enorme (P-110).
 """
 
 from __future__ import annotations
@@ -70,3 +72,23 @@ def test_mil_quinientos_renglones_no_tardan_minutos():
     pdf = pdf_acta(_acta(1500))
     assert pdf[:4] == b"%PDF"
     assert time.monotonic() - inicio < 60
+
+
+def test_cada_celda_no_se_vuelve_a_medir(monkeypatch):
+    """Con el mismo ancho, un párrafo da la misma medida: no se vuelve a
+    partir en líneas. Antes, cada celda se partía unas 13 veces y con las
+    descripciones largas de la hoja del 22-10 era lo que más tardaba."""
+    from reportlab.platypus import Paragraph
+
+    veces = {"n": 0}
+    original = Paragraph.breakLines
+
+    def contar(self, *a, **k):
+        veces["n"] += 1
+        return original(self, *a, **k)
+
+    monkeypatch.setattr(Paragraph, "breakLines", contar)
+    acta = _acta(120)
+    pdf_acta(acta)
+    celdas = len(acta.lineas) * 21
+    assert veces["n"] < 3 * celdas, veces["n"] / celdas

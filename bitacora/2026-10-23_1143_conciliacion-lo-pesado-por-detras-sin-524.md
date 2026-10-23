@@ -107,24 +107,41 @@ que encontró va en un PR nuevo. Fueron 15 puntos; 14 se confirmaron:
   unos 3 o 4 minutos a que terminen los trabajos en curso y después reinicia
   igual. Sin «YA» no reinicia mientras haya uno corriendo.
 
-**El PDF del acta grande ya termina.** Con la mesa del 22-10, el PDF no
-terminaba ni en 14 minutos y pasaba de 3 GB. El perfilador mostró la causa:
-cada vez que la tabla se parte en una página, la librería del PDF vuelve a
-revisar las celdas combinadas de todo lo que falta, y la única era «TOTAL», en
-la última fila. Con mil páginas, mil veces la tabla entera.
+**El PDF del acta grande: más rápido, pero la mesa entera sigue siendo enorme.**
+Con la mesa del 22-10, el PDF no terminaba ni en 14 minutos y pasaba de 3 GB.
+El perfilador mostró dos causas:
+1. **La celda «TOTAL».** Cada vez que la tabla se parte en una página, la
+   librería del PDF vuelve a revisar las celdas combinadas de todo lo que
+   falta, y la única era «TOTAL», en la última fila. Con mil páginas, mil
+   veces la tabla entera. Ahora la fila TOTAL va en su propia tablita, pegada
+   debajo, y la tabla de los renglones deja de medir cuando la hoja se llena.
+2. **Cada celda se medía unas 13 veces.** Con las descripciones largas de la
+   hoja era lo que más pesaba. Ahora cada párrafo recuerda su medida mientras
+   el ancho no cambie.
 
-Ahora la fila TOTAL va en su propia tablita, pegada debajo, y la tabla de los
-renglones deja de medir cuando la hoja se llena. Con los 11.239 renglones: 68 s
-y 673 MB, en 1.023 páginas. Se comparó contra el PDF anterior con 7, 30 y 61
-renglones: el mismo texto, las mismas páginas y la misma imagen, salvo la raya
-sobre TOTAL, un poco más gruesa.
+Medido con renglones de verdad de la hoja del 22-10: 200 renglones, de 13,0 s
+a 6,6 s; 400 renglones, de 30 s a 13 s. Se comparó contra el PDF anterior, con
+renglones reales y con renglones de prueba: el mismo texto, las mismas páginas
+y la misma imagen, salvo la raya sobre TOTAL, un poco más gruesa.
+
+**Lo que NO se resolvió.** Con renglones de prueba, de unas 250 letras, los
+11.239 salían en 68 s. Pero con los de verdad, el PDF de la mesa entera, a
+través del túnel de prueba, no terminó en 15 minutos. Esa prueba se hizo antes
+de la segunda mejora. La razón es el tamaño:
+- 1.239 descripciones pasan de 5.000 letras, y una sola llega a 32.680;
+- con 400 renglones reales salen 458 páginas;
+- la mesa entera daría unas 12.900 páginas.
+
+Cómo debe ir ese texto en el acta que se firma es decisión de Yesid. Quedó
+como P-110 en el registro.
 
 #### PENDIENTE
 
 - Saber por qué el PC tardó más de 100 s cuando el contenedor tarda 19. Falta
   la salida del comando de PowerShell que se le pasó a Yesid.
-- El PDF de 11.239 renglones son 1.023 páginas. Termina, pero en el PC puede
-  tardar varios minutos. Si se quiere más rápido, falta medir en el PC.
+- **P-110: cómo van las descripciones muy largas en el PDF del acta.** Con la
+  mesa entera saldrían unas 12.900 páginas. Mientras tanto va completo; ya no
+  se cae, solo tarda, y con su contador.
 - «Retomar» una mesa grande todavía frena el motor 1 a 4 s mientras arma la
   respuesta (en el PC puede ser más). Lo midió la revisión del servidor; no es
   un 524.
@@ -176,8 +193,9 @@ Lo de la revisión en contra y el PDF (PR siguiente al #1001):
   - el id con guiones.
 - `app/main.py`: el cronómetro no anota el 202 de un trabajo por detrás.
 - `app/api/routers/por_detras.py`: el aviso de reinicio habla de las mallas.
-- `app/services/acta_conciliacion_pdf.py`: LongTable sin celdas combinadas, y
-  la fila TOTAL aparte.
+- `app/services/acta_conciliacion_pdf.py`:
+  - LongTable sin celdas combinadas, y la fila TOTAL aparte;
+  - `_ParrafoQueRecuerda`: cada párrafo recuerda su medida.
 - `static/index.html`:
   - `fetchPorDetras` con un trabajo a la vez por página, la bajada que
     reintenta y la espera medida en tiempo;
@@ -187,4 +205,6 @@ Lo de la revisión en contra y el PDF (PR siguiente al #1001):
   - el aviso de 403 nombra la pantalla que lo pidió.
 - Pruebas:
   - `tests/test_api/test_por_detras.py` (38);
-  - `tests/test_services/test_el_pdf_del_acta_grande.py` (2).
+  - `tests/test_services/test_el_pdf_del_acta_grande.py` (3). Con el código
+    anterior fallan las dos que prueban la forma: la tabla sin celdas
+    combinadas y las celdas que no se vuelven a medir.
