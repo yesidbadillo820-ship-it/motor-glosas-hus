@@ -62,6 +62,14 @@ archivo de la clínica. 3.305 están registradas en SIIFA, por $149.034.444:
 $34.132.701: 30 de EPS SURA esperan la decisión del auditor y 222 tienen fecha
 09-11. El total del archivo es $183.167.145 en 1.212 facturas.
 
+**Lo subido en octubre, sin el HUS** (pregunta del auditor del 23-10).
+Socorro: 2.721 el 19-10 y 661 el 23-10. Guane: 93 el 06-10 (las 91 más las 2
+corregidas). Girón: ninguna. En total son 3.475 glosas por $146.226.006.
+Para cobrar hay que tener en cuenta que la cuenta de septiembre ya incluyó
+dos grupos de esos: las 91 de Guane del 06-10 y las 748 de Socorro «por
+radicar». De esas 748, 526 se subieron el 19-10. Lo nuevo de octubre queda en
+2.858 ítems, que a $20 dan $57.160.
+
 #### PENDIENTE
 - Si hacen falta constancias de las 22 reintentadas, volver a correr
   `siifa_verificar_cargue.py` con `--constancias` en una carpeta nueva.
