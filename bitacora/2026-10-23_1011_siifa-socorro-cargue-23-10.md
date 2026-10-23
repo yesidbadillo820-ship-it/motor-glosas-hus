@@ -25,6 +25,19 @@ cambiar una respuesta enviada. Cómo se manejan lo decide el auditor: en la
 conciliación, con nota crédito o en la subsanación, si la EPS reitera. La
 lista está en la hoja YA_CARGADAS_CAMBIO_TEXTO del archivo de cargue.
 
+**Verificación independiente antes de entregarlo**, con dos revisores: uno
+para la clasificación y la fidelidad con la clínica, otro para el bot y las
+reglas de SIIFA. Las 3.557 glosas quedan cada una en un solo grupo, y las 661
+coinciden letra por letra con la clínica. El bot lee las 661 igual que en el
+cargue del 19-10. Si se cargan el 23-10, ninguna queda fuera de plazo: el
+primer vencimiento es el 28-10, con 41 glosas formuladas el 06-10. Para el
+piloto se escogió la 34248600 (SANITAS, DHMB1210404, $13.600), representativa.
+Las 30 de EPS SURA vencen el 29-10 si se cuenta desde que la EPS las subió a
+SIIFA. Además, la clínica cambió el texto de DHMB1034921. Avisos sobre los
+textos, que se cargan tal cual: 21 glosas que no son de tarifa llevan el texto
+de tarifas, y 226 de tarifa llevan el texto de «servicio efectivamente
+prestado».
+
 **Entregable** (no va al repositorio; queda en la carpeta de trabajo del
 chat): `CARGAR_SOCORRO_23OCT.xlsx`, con las hojas RESPUESTAS,
 DECIDE_EL_AUDITOR, FECHA_FUTURA_NO_CARGAR, YA_CARGADAS_CAMBIO_TEXTO y LEEME.
@@ -33,7 +46,8 @@ DECIDE_EL_AUDITOR, FECHA_FUTURA_NO_CARGAR, YA_CARGADAS_CAMBIO_TEXTO y LEEME.
 - Cargar las 661 (piloto con 1 de SANITAS y después el resto) y verificarlas con
   `siifa_verificar_cargue.py`.
 - Las 30 de EPS SURA formuladas en marzo ($27.929.622), entre ellas
-  DHMB1034921: decidir si van con RE9901 o con RE9502.
+  DHMB1034921: decidir si van con RE9901 o con RE9502. Vencen el 29-10 si se
+  cuenta desde que la EPS las subió a SIIFA (07-10).
 - Las 104 que la clínica ahora acepta y que en SIIFA quedaron como no
   aceptadas.
 - Las 222 de fecha 09-11-2026, desde el 09-11.
