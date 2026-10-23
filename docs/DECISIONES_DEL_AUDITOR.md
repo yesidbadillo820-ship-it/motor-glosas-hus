@@ -1942,6 +1942,60 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - Él no tiene que borrar las ocultas a mano antes de subir el archivo.
   - → *Sin preguntar:* así.
 
+- **MC-20 · La ratificación de la hoja de trabajo es solo informativa.**
+  Yesid: «es solo informacion para tener en cuenta de los gestores».
+  *(23-10-2026, P-107)*
+  - En la hoja del 22-10, «VALOR TOTAL GLOSA RATIFICACION» es el total de la
+    FACTURA, repetido en cada renglón: $64.611.411 en 697 renglones de una
+    misma factura. Por eso no se pone como «VALOR RATIFICADO» del renglón: el
+    acta se inflaría cientos de veces.
+  - En la mesa se ve junto a la factura («Ratif. hoja (factura): $…», como el
+    abogado) y en el detalle del renglón. No entra en ninguna cuenta ni va al
+    acta.
+  - *Lo propuso Claude (revisión del 23-10):* la nota junto a la factura sale
+    solo para una columna de valor de ratificación que diga TOTAL. Un «VALOR
+    RATIFICADO» por renglón es el de cada glosa, no el de la factura: se ve
+    solo en el detalle, con su título.
+  - → *Sin preguntar:* así.
+
+- **MC-21 · Lo que no tiene casilla en el acta se ve en la mesa, para
+  consulta.** Yesid: «consultas». *(23-10-2026, P-108)*
+  - Toda columna de la hoja que el motor no usa va al detalle de cada renglón
+    («De la hoja de trabajo, solo para consulta»), con su título tal cual: las
+    fechas de ingreso, egreso y radicación, el saldo, el tipo de notificación,
+    la glosa total, las fechas de objeción y de respuesta, la respuesta a la
+    glosa inicial, la ratificación y la nota débito.
+  - No entra en ninguna cuenta ni va al acta.
+  - Lo vacío y los errores de Excel («#N/A») no se muestran.
+  - «Completar con la hoja» también los trae a una mesa ya abierta, y no los
+    cuenta como «actualizados».
+  - *Lo propuso Claude (revisión del 23-10):*
+    - la fecha de radicación y la respuesta a la glosa inicial también van:
+      el motor las leía, pero no las usaba y tampoco salían en la consulta;
+    - «Completar con la hoja» junta los datos título por título: lo que trae
+      la hoja nueva manda, y lo que no trae (otra versión, un «#N/A») se queda
+      como estaba;
+    - si dos columnas tienen el mismo título, cada una lleva su letra
+      («FECHA (columna D)»);
+    - un texto de más de 500 letras se corta con «…» al final.
+  - → *Sin preguntar:* así.
+
+- **MC-22 · La mesa se trabaja por páginas.** Yesid: «paginas». *(23-10-2026,
+  P-109)*
+  - Cada página tiene 300 renglones, y la barra de páginas va arriba y abajo de
+    la tabla. Una mesa que cabe en una página se ve igual que antes, sin barra.
+  - Los filtros (factura, búsqueda, estado) escogen sobre la mesa entera, y
+    cambiar el filtro vuelve a la primera página. Las cifras de arriba son
+    siempre de la mesa entera.
+  - *Lo propuso Claude (revisión del 23-10):* los renglones que escogió el
+    filtro se quedan quietos mientras se trabaja. Un renglón que se decide
+    con «Solo los sin decidir» no sale de su página hasta que se vuelve a
+    filtrar, como pasaba antes de las páginas. Si saliera, «Siguiente ›» se
+    saltaría renglones sin decidir.
+  - Con la mesa real de 11.239 renglones, dibujar una página toma 0,11 s;
+    antes, la tabla entera tomaba unos 40 s.
+  - → *Sin preguntar:* así.
+
 - **MP-02 · «Siempre el mejor modelo de IA».** Es la última parte de la frase de
   MP-01: «mirar grop sus modelos y siempre tener el mejor modelo de IA».
   *(19-10-2026)*
@@ -3068,30 +3122,6 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   «INSTITUTO DE SEGUROS SOCIALES» sale ASEGURADORA. *Mientras tanto:* la
   casilla dice qué sugirió («Según la razón social (EPS)») y el gestor la
   cambia. *(19-10-2026 · revisión en contra · decide Yesid)*
-- **P-107 · La ratificación de la hoja de trabajo (columnas Y, Z, AA).** En la
-  hoja del 22-10, «VALOR TOTAL GLOSA RATIFICACION» es el total de la FACTURA,
-  repetido en cada renglón: $64.611.411 en 697 renglones de una misma factura.
-  En 7.764 renglones dice «#N/A». Ponerlo como «VALOR RATIFICADO» de cada
-  renglón inflaría el acta cientos de veces. *Mientras tanto:* no se lee.
-  ¿Se muestra como dato de la factura en la mesa? ¿Se reparte entre sus
-  renglones? ¿O no se usa? *(23-10-2026 · decide Yesid; es plata)*
-- **P-108 · Las demás columnas de la hoja de trabajo que no tienen dónde ir.**
-  Son SALDO (I), TIPO NOTIFICACION (J), GLOSA TOTAL SI/NO (K), las fechas de
-  objeción y de respuesta (L, M, N, X), las de ingreso y egreso (D, E) y la
-  nota débito (AE, AF). La nota débito dice «ND» en los 11.239 renglones. El
-  acta oficial no tiene casilla para ninguna de estas. *Mientras tanto:* no
-  se leen. ¿Quiere verlas en la mesa como datos de la factura, solo para
-  consulta? *(23-10-2026 · decide Yesid)*
-- **P-109 · Una mesa de 11.239 renglones en pantalla.** La hoja del 22-10 trae
-  11.239 renglones de 73 facturas; la mesa más grande hasta hoy tenía unos
-  1.300. El servidor la abre en unos 27 s, pero la pantalla dibuja todos los
-  renglones de una vez: medido en Chromium, unos 40 s, y otro tanto cada vez
-  que se vuelve a dibujar. *Lo propone Claude:* que la mesa muestre una
-  factura a la vez (las 73 en una lista, se abre una y se trabajan sus
-  renglones), o páginas de unos 300 renglones. *Mientras tanto:* para esta
-  hoja, «Armar y descargar acta» da el Excel en unos 25 s. *(23-10-2026 ·
-  decide Yesid)*
-
 ### Analizar glosa
 
 - **P-83 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale

@@ -64,26 +64,93 @@ Además, un **error de Excel** («#N/A», «#REF!»…) ya **no se toma como dat
 El abogado salía «#N/A» en 1.005 renglones, y la nota crédito habría dicho
 «#N/A» en 11.044.
 
+**Lo que Yesid decidió esa misma tarde, y lo que se hizo** (MC-20, MC-21 y
+MC-22 del registro):
+
+- **La ratificación** «es solo informacion para tener en cuenta de los
+  gestores». En la mesa se ve junto a la factura: «Ratif. hoja (factura):
+  $…», igual que el abogado. No entra en ninguna cuenta ni va al acta. En la
+  hoja del 22-10 trae valor en 3.475 renglones de 34 facturas; en el resto
+  dice «#N/A».
+- **Lo que no tiene casilla en el acta**: «consultas». Cada columna de la hoja
+  que el motor no usa va al detalle del renglón, bajo «De la hoja de trabajo,
+  solo para consulta», con su título tal cual. Con la hoja del 22-10 llegan
+  13 con datos:
+  - las fechas de ingreso, egreso y radicación;
+  - el saldo y el tipo de notificación;
+  - las fechas de objeción y de respuesta;
+  - la respuesta a la glosa inicial;
+  - la ratificación (fecha, valor y aceptado);
+  - la nota débito.
+
+  Las tres de la glosa total (sí/no y sus dos fechas) vienen vacías en esa
+  hoja, y por eso no salen.
+
+  Lo vacío y los «#N/A» no salen. «Completar con la hoja» también los trae a
+  una mesa ya abierta, sin contarlos como «actualizados».
+- **La mesa**: «paginas». Tiene páginas de 300 renglones, con la barra arriba
+  y abajo, y los filtros escogen sobre la mesa entera. Una mesa que cabe en
+  una página se ve igual que antes.
+- «Completar con la hoja» también se pasó a otro hilo, como los demás botones.
+
+**Medido con la mesa real de 11.239 renglones**, cargada en la página de verdad
+en Chromium:
+- dibujar la primera página: 0,11 s (antes, la tabla entera, unos 40 s);
+- ir a la última página: 0,05 s;
+- filtrar una factura: 0,02 s;
+- ningún error en la página.
+
+El servidor abre la mesa en unos 22 a 29 s. La respuesta pesa 41 MB (antes
+33,8), sobre todo por la respuesta a la glosa inicial. Viaja comprimida: por la
+red son 0,9 MB (antes 0,7). Los títulos de la consulta van una vez por mesa y
+no en cada renglón.
+
+**La revisión en contra, y lo que se arregló.** Antes de abrir el PR se le pidió
+a una revisión aparte que buscara defectos y que comprobara cada uno. Encontró
+siete. Todos se confirmaron y todos se arreglaron:
+- **(Grave)** Con «Mostrar: Solo los sin decidir», el gestor decidía la página 1
+  y al pulsar «Siguiente ›» se saltaba renglones. Con 900 renglones se saltaba
+  del 301 al 600, y la barra decía «Página 2 de 2», como si ya no quedara nada.
+  Pasaba porque la lista se volvía a escoger en cada clic, sin los ya
+  decididos. Ahora la lista se queda quieta hasta que se cambia el filtro, como
+  antes de las páginas. Comprobado en Chromium con la mesa real: la página 2
+  trae del 301 al 600.
+- «Completar con la hoja» **reemplazaba** los datos de consulta del renglón. Si
+  la hoja nueva traía la ratificación en «#N/A», se perdía sin aviso. Ahora se
+  juntan: lo que no trae la hoja nueva se queda.
+- «RESPUESTA GLOSA INICIAL» y «FECHA DE RADICACION» se leían, pero no llegaban
+  a la mesa ni a la consulta. Ahora van a la consulta.
+- Si se cambiaba el filtro mientras se guardaba un renglón, la casilla seguía
+  en 0 aunque se había guardado 1.000. Ahora el renglón se vuelve a dibujar con
+  lo guardado.
+- Dos columnas con el mismo título se fundían en una. Ahora cada una lleva su
+  letra («FECHA (columna D)»).
+- Un «VALOR RATIFICADO» por renglón salía rotulado como «total de la factura».
+  La nota ahora sale solo si la columna dice TOTAL.
+- La barra de páginas escondida seguía ocupando un poco de espacio.
+
+Además, un texto de consulta de más de 500 letras se corta con «…» al final.
+Con la hoja del 22-10, 5.255 respuestas a la glosa inicial pasan de ese largo.
+
 #### PENDIENTE
 
-- **P-107 (plata, decide Yesid):** la ratificación de la hoja (Y, Z, AA) es el
-  total de la factura repetido en cada renglón. No se lee, porque como valor
-  por renglón inflaría el acta.
-- **P-108:** las columnas sin casilla en el acta (saldo, tipo de notificación,
-  glosa total, fechas, nota débito). ¿Se muestran en la mesa como datos de la
-  factura?
-- **P-109:** una mesa de 11.239 renglones tarda unos 40 s en dibujarse en el
-  navegador (medido en Chromium). Propuesta: una factura a la vez, o páginas
-  de 300. Mientras tanto, «Armar y descargar acta» da el Excel.
 - Algunas descripciones son muy largas: la mitad tiene unas 240 letras, pero
   1.239 renglones pasan de 5.000. En el acta salen con letra pequeña. Ninguna
-  pasa el límite de Excel (la más larga, 32.680 de 32.767).
+  pasa el límite de Excel: la más larga tiene 32.680 letras, de 32.767.
+- La respuesta de la mesa grande pesa 41 MB (0,9 MB comprimida) y se baja
+  entera, aunque la pantalla dibuje de a 300 renglones. Si en el PC se demora
+  en llegar, se puede pedir al servidor de a una página. No se hizo todavía
+  porque no se ha visto que haga falta.
+- Una hoja que traiga a la vez «MOTIVO GLOSA» y «SERVICIO» (o «FECHA FACTURA»
+  y «FECHA ATENCION») muestra en la mesa solo el primero, y el segundo no va a
+  la consulta. En la hoja del 22-10 no pasa: el servicio ya va dentro del
+  motivo y no trae fecha de atención. No se tocó sin un caso real.
 
 #### LO QUE SIGUE
 
 - En el PC, después de fusionar y del autodespliegue, volver a subir la hoja
-  del 22-10 y usar «Ver qué sale» y «Armar y descargar acta».
-- Que Yesid conteste P-107, P-108 y P-109.
+  del 22-10 y probar los tres botones. En la mesa, pasar de página, filtrar una
+  factura y abrir el detalle de un renglón (▸) para ver los datos de consulta.
 
 #### CHANGELOG
 
@@ -110,3 +177,55 @@ El abogado salía «#N/A» en 1.005 renglones, y la nota crédito habría dicho
 
   Con el código anterior fallan las que prueban los defectos y pasan las que
   comprueban que lo de siempre sigue igual.
+
+Lo de la tarde (MC-20, MC-21 y MC-22):
+- `acta_conciliacion_armar.py`: `_columnas_de_consulta` y
+  `_consulta_del_renglon` (cada fila lleva `consulta`); `LineaActa` tiene
+  `datos_consulta`.
+- `models/db.py`: `MesaLineaRecord.datos_consulta` (JSON), agregada en
+  `COLUMNAS_NUEVAS_MESA`.
+- `mesa_conciliacion.py`: `consulta_a_texto`, `consulta_de` y
+  `consulta_para_la_pantalla`. La consulta se guarda al abrir la mesa y al
+  completar con la hoja, sin contarla como actualizado.
+- `routers/conciliacion.py`:
+  - `_mesa_json` entrega `consulta_titulos` y `consulta` por renglón;
+  - `completar-con-hoja` corre en otro hilo.
+- `static/index.html`:
+  - `mesaFilaHtml`, `mesaPintarFilas`, `mesaPasaFiltro`, `mesaPagina`,
+    `mesaHtmlPaginas`, `mesaIrAPagina` y `mesaFiltrarPronto`;
+  - `mesaHtmlConsulta` y `mesaNotaRatificacionHoja`;
+  - la barra de páginas y su CSS.
+- Pruebas nuevas:
+  - `tests/test_api/test_mesa_datos_de_consulta.py` (8);
+  - `tests/test_api/test_mesa_por_paginas.py` (12), que corre con Node las
+    funciones de verdad.
+
+  Sin el código nuevo fallan 18 y pasan 2: las 2 que dicen que la consulta no
+  cambia ninguna cuenta.
+
+Lo de la revisión en contra:
+- `acta_conciliacion_armar.py`:
+  - `_CAMPOS_QUE_NO_LLEGAN_A_LA_MESA`: fecha de radicación y respuestas, que
+    ahora van a consulta;
+  - `_columnas_de_consulta` pone la letra de columna a los títulos repetidos;
+  - `_consulta_del_renglon` corta con «…».
+- `mesa_conciliacion.py`: `completar_con_hoja` junta la consulta vieja con la
+  nueva.
+- `static/index.html`:
+  - `MESA_VISIBLES` y `mesaEscogerVisibles`: la lista del filtro se escoge en
+    `mesaFiltrar` o cuando llega otra mesa, no en cada página;
+  - `mesaFiltroCuenta` cuenta esa misma lista;
+  - `MESA_DIBUJOS` y `mesaRepintarFila`: `mesaGuardar` repinta el renglón si
+    la tabla se dibujó mientras se guardaba;
+  - `mesaRatificacionHoja` exige TOTAL;
+  - `.mesa-paginas[hidden]{display:none}`.
+- Pruebas:
+  - `test_mesa_datos_de_consulta.py`: 5 nuevas y la lista de títulos puesta al
+    día. Sin los arreglos fallan las 6;
+  - `test_mesa_por_paginas.py`: 7 nuevas. Las de la tabla y el guardado corren
+    con Node las funciones de verdad. Sin los arreglos fallan las 7, pero 5 de
+    ellas solo porque la función nueva no existía. Por eso el caso de la página
+    2 se corrió aparte contra el código viejo, y salió el defecto: del 601 al
+    900, «Página 2 de 2». Con el arreglo sale del 301 al 600, «Página 2 de 3».
+    El de la casilla en 0 lo reprodujo la revisión en Chromium;
+  - `test_al_repintar_la_tabla_el_filtro_se_mantiene`, puesta al día.

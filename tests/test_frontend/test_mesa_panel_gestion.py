@@ -70,7 +70,7 @@ class TestLeerElMotivoCompleto:
         assert "hidden" in bloque
 
     def test_el_aviso_de_lo_que_falta_decidir_va_ahi_tambien(self):
-        assert "l.aviso ?" in _funcion("mesaPintar")
+        assert "l.aviso ?" in _funcion("mesaFilaHtml")
 
 
 class TestLaInsigniaDeSoportes:

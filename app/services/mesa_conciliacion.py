@@ -701,6 +701,7 @@ def abrir_con(
                 valor_refacturar=_dinero(linea.valor_refacturar),
                 nota_credito_previa=(linea.nota_credito_previa or "")[:4000] or None,
                 valor_nc_previa=_dinero(linea.valor_nc_previa),
+                datos_consulta=consulta_a_texto(getattr(linea, "datos_consulta", None)),
                 aviso=_aviso_del_renglon(linea, avisos),
                 # Lo que traiga el acta empezada manda; si no, lo del DGH.
                 centro_costo=((_sabido(linea.centro_costo) or centro)[:200]) or None,
@@ -725,6 +726,50 @@ def _decidido(linea: Any) -> bool:
         or (linea.ratificado or 0) > _TOL
         or (linea.texto_conciliacion or "").strip()
     )
+
+
+def consulta_a_texto(datos: Optional[dict]) -> Optional[str]:
+    """Los datos de consulta de un renglón, para guardarlos (JSON)."""
+    return json.dumps(datos, ensure_ascii=False) if datos else None
+
+
+def consulta_de(linea: Any) -> dict:
+    """Los datos de consulta guardados en un renglón de la mesa, o {}.
+
+    Lo demás que trae la hoja de trabajo (ratificación, saldo, fechas…):
+    solo para que el gestor lo mire. No entra en ninguna cuenta (MC-20/21).
+    """
+    texto = getattr(linea, "datos_consulta", None)
+    if not texto:
+        return {}
+    try:
+        datos = json.loads(texto)
+    except (TypeError, ValueError):
+        return {}
+    return datos if isinstance(datos, dict) else {}
+
+
+def consulta_para_la_pantalla(lineas: list[Any]) -> tuple[list[str], dict[int, list]]:
+    """Los datos de consulta de la mesa, compactos para la pantalla.
+
+    Los títulos van UNA vez (en el orden en que aparecen en la hoja) y cada
+    renglón lleva solo sus valores en ese orden. Repetir los títulos en cada
+    renglón sumaba unos 7 MB a una mesa de 11.239 renglones (23-10-2026).
+    """
+    titulos: list[str] = []
+    posicion: dict[str, int] = {}
+    por_linea: dict[int, dict] = {}
+    for linea in lineas:
+        datos = consulta_de(linea)
+        if not datos:
+            continue
+        por_linea[linea.id] = datos
+        for titulo in datos:
+            if titulo not in posicion:
+                posicion[titulo] = len(titulos)
+                titulos.append(titulo)
+    valores = {lid: [datos.get(t) for t in titulos] for lid, datos in por_linea.items()}
+    return titulos, valores
 
 
 def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> dict:
@@ -823,6 +868,14 @@ def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> d
             linea.valor_nc_previa = _dinero(hoja.valor_nc_previa)
         if not linea.abogado and hoja.abogado:
             linea.abogado = hoja.abogado[:200]
+        # Los datos de consulta se juntan título por título: lo que trae la
+        # hoja de ahora manda, y lo que no trae (otra versión de la hoja, un
+        # «#N/A») se queda como estaba. Completar es llenar, nunca borrar.
+        # No cuentan como «actualizado»: el parte habla de lo que cambia
+        # cifras o decisiones, y esto no cambia ninguna.
+        nuevos = getattr(hoja, "datos_consulta", None)
+        if nuevos:
+            linea.datos_consulta = consulta_a_texto({**consulta_de(linea), **nuevos})
         despues = (
             round(linea.valor_aceptado_tramite or 0.0, 2),
             linea.nota_credito_previa or "",

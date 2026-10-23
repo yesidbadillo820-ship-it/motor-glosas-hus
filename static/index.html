@@ -1216,6 +1216,12 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .mesa-abrir{border:0;background:none;cursor:pointer;color:var(--text3);font-size:.8rem;padding:.1rem .25rem;line-height:1}
 .mesa-abrir:hover{color:var(--c-teal2)}
 .mesa-detalle td{background:var(--bg);padding:.6rem .9rem;font-size:.78rem;line-height:1.45;white-space:pre-wrap}
+/* La mesa por páginas y los datos de consulta de la hoja (23-10-2026) */
+.mesa-paginas{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.35rem 0;font-size:.76rem;color:var(--text2)}
+.mesa-paginas[hidden]{display:none}
+.mesa-paginas select{border:1px solid var(--border);border-radius:var(--r-sm,6px);padding:.15rem .3rem;font-size:.76rem;background:var(--bg-card);color:var(--text)}
+.mesa-consulta{margin-top:.5rem;padding:.4rem .6rem;border-left:3px solid var(--border);white-space:normal;color:var(--text2)}
+.mesa-consulta ul{margin:.25rem 0 0;padding-left:1.1rem}
 /* Insignia de soportes: tres estados, y «no sé» NO se pinta como «no hay». */
 .mesa-sop{font-size:.72rem;white-space:nowrap;cursor:default}
 .mesa-sop.si{color:var(--c-verde,#16a34a);font-weight:600}
@@ -5270,7 +5276,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <select id="mesa-f-factura" onchange="mesaFiltrar()"><option value="">Todas las facturas</option></select>
               </label>
               <label>Buscar
-                <input type="search" id="mesa-f-texto" placeholder="Factura, código o motivo" oninput="mesaFiltrar()">
+                <input type="search" id="mesa-f-texto" placeholder="Factura, código o motivo" oninput="mesaFiltrarPronto()">
               </label>
               <label>Mostrar
                 <select id="mesa-f-estado" onchange="mesaFiltrar()">
@@ -5284,6 +5290,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <button class="btn btn-ghost btn-sm" type="button" onclick="mesaFiltroLimpiar()">Quitar filtro</button>
               <span class="mesa-f-cuenta" id="mesa-f-cuenta"></span>
             </div>
+            <!-- La mesa por páginas (Yesid, 23-10-2026: «paginas»). Solo sale si
+                 los renglones no caben en una. -->
+            <div class="mesa-paginas" id="mesa-paginas-arriba" hidden></div>
             <div class="mesa-tabla-wrap">
               <table class="mesa-tabla" id="mesa-tabla">
                 <thead><tr>
@@ -5304,6 +5313,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <tbody id="mesa-filas"></tbody>
               </table>
             </div>
+            <div class="mesa-paginas" id="mesa-paginas-abajo" hidden></div>
             <!-- Quién firma el acta (06-10-2026): sale al pie del Excel. -->
             <details class="mesa-firmas" id="mesa-firmas">
               <summary>✍️ Quién firma el acta <span id="mesa-firmas-resumen" style="font-weight:400;color:var(--text3)"></span></summary>
@@ -31341,74 +31351,78 @@ function mesaPintar(){
     : 'Cada cambio se guarda solo. Los renglones en ámbar necesitan que una persona decida.';
   mesaCifras();
 
-  var filas = MESA.lineas.map(function(l){
-    var falta = l.aviso ? ' class="falta"' : '';
-    var ro = cerrada ? ' disabled' : '';
-    var nc = l.cuenta_contable
-      ? escHtml(l.cuenta_contable + ' · ' + l.concepto_nota)
-      : (l.centro_costo ? '<span title="' + escHtml(l.centro_costo) + '">centro sin catálogo</span>' : '—');
-    // El tipo que trae la hoja se muestra aunque no sea uno de los tres.
-    var tipos = ['','ADMINISTRATIVA','MIXTA','MEDICO'];
-    if(l.tipo_glosa && tipos.indexOf(l.tipo_glosa) < 0) tipos.push(l.tipo_glosa);
-    var porConciliar = mesaPorConciliar(l);
-    return '<tr' + falta + ' data-id="' + l.id + '" title="' + escHtml(l.aviso || '') + '">'
-      + '<td><button class="mesa-abrir" title="Ver el motivo completo" onclick="mesaDesplegar(' + l.id + ', this)">▸</button></td>'
-      + '<td>' + escHtml(l.item) + '</td>'
-      + '<td class="cod">' + escHtml(l.factura)
-        + (l.abogado && l.abogado.trim() !== '-' ? '<span class="mesa-nota" title="Abogado asignado">Abog.: ' + escHtml(l.abogado) + '</span>' : '') + '</td>'
-      + '<td class="cod">' + escHtml(l.cod_glosa) + '<br><small style="color:var(--text3)">' + escHtml(l.tipificacion) + '</small></td>'
-      + '<td><span class="serv" title="' + escHtml(l.descripcion) + '">' + escHtml(l.descripcion) + '</span></td>'
-      + '<td data-celda="sop">' + mesaInsigniaSoportes(l.factura) + '</td>'
-      + '<td class="num">' + fmtCOP(l.glosa_inicial) + '</td>'
-      // Lo ya aceptado en la glosa inicial (13-10-2026): en su propia
-      // columna, para que el gestor no lo vuelva a aceptar.
-      + '<td class="num" data-previo="' + l.id + '">' + mesaCeldaPrevio(l) + '</td>'
-      // «Por conciliar» se escribe (13-10-2026), de $0 a lo glosado. Lo que
-      // no entra a la mesa queda como aceptado en la glosa inicial.
-      + '<td class="num" data-porc="' + l.id + '">' + mesaCeldaPorConciliar(l, cerrada) + '</td>'
-      + '<td><select onchange="mesaGuardar(' + l.id + ', {tipo_glosa: this.value})"' + ro + '>'
-        + tipos.map(function(t){
-            return '<option value="' + escHtml(t) + '"' + (t === l.tipo_glosa ? ' selected' : '') + '>' + escHtml(t||'— definir —') + '</option>';
-          }).join('')
-        + '</select></td>'
-      + '<td data-celda="sug">' + mesaInsigniaSugerencia(l.id) + '</td>'
-      + ['acepta_ips','levanta_entidad'].map(function(campo, i){
-          var boton = ['Acepta todo','Levanta todo'][i];
-          var ayuda = ['El hospital acepta todo lo por conciliar','La EPS levanta todo lo por conciliar'][i];
-          // Texto, no «number»: «25.100» es veinticinco mil cien, y el
-          // navegador lo leía 25,1 (caso real del 05-10-2026, mesa S.O.S.).
-          // Lo escrito viaja tal cual y lo lee el servidor, en pesos.
-          return '<td class="num"><input type="text" inputmode="decimal" class="num" value="' + fmtNum(l[campo]||0) + '"'
-            + ' onchange="mesaGuardar(' + l.id + ', {' + campo + ': this.value}, this)"' + ro + '>'
-            + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="' + ayuda + ' (pone ' + fmtCOP(porConciliar) + ' en esta casilla y deja la otra en cero)"'
-                + ' onclick="mesaTodo(' + l.id + ', \'' + campo + '\')">' + boton + '</button></div>')
-            + '</td>';
-        }).join('')
-      // El ratificado se calcula solo (como en el modelo del acta): no se escribe.
-      + '<td class="num"><span data-rat="' + l.id + '">' + mesaCeldaRatificado(l) + '</span>'
-        + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="La EPS ratifica todo lo por conciliar (pone ' + fmtCOP(porConciliar) + ' como ratificado y deja las otras en cero)"'
-            + ' onclick="mesaTodo(' + l.id + ', \'ratificado\')">Ratifica todo</button></div>')
-        + '</td>'
-      + '<td class="num"><input type="text" inputmode="decimal" class="num" value="' + fmtNum(l.valor_refacturar||0) + '"'
-        + ' title="Lo que se vuelve a facturar" onchange="mesaGuardar(' + l.id + ', {valor_refacturar: this.value}, this)"' + ro + '></td>'
-      + '<td class="txt" data-txt-celda="' + l.id + '">' + mesaCeldaTexto(l, cerrada) + '</td>'
-      + '<td class="mesa-nc">' + mesaCeldaNotaPrevia(l) + (l.nota_credito_previa && nc === '—' ? '' : nc) + '</td>'
-      + '<td><button class="btn btn-ghost btn-sm" style="padding:.15rem .45rem;font-size:.7rem"'
-        + ' onclick="mesaGestionar(' + l.id + ')">Gestionar</button></td>'
-      + '</tr>'
-      + '<tr class="mesa-detalle" id="mesa-det-' + l.id + '" hidden><td colspan="18">'
-        + escHtml(l.descripcion || '(sin motivo)')
-        + (l.aviso ? '\n\n⚠ ' + escHtml(l.aviso) : '')
-        + (l.nota_credito_previa ? '\n\nNota crédito que la factura ya tiene (' + fmtCOP(l.valor_nc_previa || 0) + '): ' + escHtml(l.nota_credito_previa) : '')
-      + '</td></tr>';
-  }).join('');
-  document.getElementById('mesa-filas').innerHTML = filas;
   mesaFiltroOpciones();
-  mesaFiltrar();
+  mesaPintarFilas();
   mesaPintarDatosActa();
   mesaPintarFirmas();
   mesaTraerSoportes();
   mesaTraerSugerencias();
+}
+
+// Un renglón de la mesa (y su detalle oculto). Antes iba dentro de
+// mesaPintar; con la mesa por páginas se dibuja solo la página que toca.
+function mesaFilaHtml(l, cerrada){
+  var falta = l.aviso ? ' class="falta"' : '';
+  var ro = cerrada ? ' disabled' : '';
+  var nc = l.cuenta_contable
+    ? escHtml(l.cuenta_contable + ' · ' + l.concepto_nota)
+    : (l.centro_costo ? '<span title="' + escHtml(l.centro_costo) + '">centro sin catálogo</span>' : '—');
+  // El tipo que trae la hoja se muestra aunque no sea uno de los tres.
+  var tipos = ['','ADMINISTRATIVA','MIXTA','MEDICO'];
+  if(l.tipo_glosa && tipos.indexOf(l.tipo_glosa) < 0) tipos.push(l.tipo_glosa);
+  var porConciliar = mesaPorConciliar(l);
+  return '<tr' + falta + ' data-id="' + l.id + '" title="' + escHtml(l.aviso || '') + '">'
+    + '<td><button class="mesa-abrir" title="Ver el motivo completo" onclick="mesaDesplegar(' + l.id + ', this)">▸</button></td>'
+    + '<td>' + escHtml(l.item) + '</td>'
+    + '<td class="cod">' + escHtml(l.factura)
+      + (l.abogado && l.abogado.trim() !== '-' ? '<span class="mesa-nota" title="Abogado asignado">Abog.: ' + escHtml(l.abogado) + '</span>' : '')
+      + mesaNotaRatificacionHoja(l, MESA.consulta_titulos) + '</td>'
+    + '<td class="cod">' + escHtml(l.cod_glosa) + '<br><small style="color:var(--text3)">' + escHtml(l.tipificacion) + '</small></td>'
+    + '<td><span class="serv" title="' + escHtml(l.descripcion) + '">' + escHtml(l.descripcion) + '</span></td>'
+    + '<td data-celda="sop">' + mesaInsigniaSoportes(l.factura) + '</td>'
+    + '<td class="num">' + fmtCOP(l.glosa_inicial) + '</td>'
+    // Lo ya aceptado en la glosa inicial (13-10-2026): en su propia
+    // columna, para que el gestor no lo vuelva a aceptar.
+    + '<td class="num" data-previo="' + l.id + '">' + mesaCeldaPrevio(l) + '</td>'
+    // «Por conciliar» se escribe (13-10-2026), de $0 a lo glosado. Lo que
+    // no entra a la mesa queda como aceptado en la glosa inicial.
+    + '<td class="num" data-porc="' + l.id + '">' + mesaCeldaPorConciliar(l, cerrada) + '</td>'
+    + '<td><select onchange="mesaGuardar(' + l.id + ', {tipo_glosa: this.value})"' + ro + '>'
+      + tipos.map(function(t){
+          return '<option value="' + escHtml(t) + '"' + (t === l.tipo_glosa ? ' selected' : '') + '>' + escHtml(t||'— definir —') + '</option>';
+        }).join('')
+      + '</select></td>'
+    + '<td data-celda="sug">' + mesaInsigniaSugerencia(l.id) + '</td>'
+    + ['acepta_ips','levanta_entidad'].map(function(campo, i){
+        var boton = ['Acepta todo','Levanta todo'][i];
+        var ayuda = ['El hospital acepta todo lo por conciliar','La EPS levanta todo lo por conciliar'][i];
+        // Texto, no «number»: «25.100» es veinticinco mil cien, y el
+        // navegador lo leía 25,1 (caso real del 05-10-2026, mesa S.O.S.).
+        // Lo escrito viaja tal cual y lo lee el servidor, en pesos.
+        return '<td class="num"><input type="text" inputmode="decimal" class="num" value="' + fmtNum(l[campo]||0) + '"'
+          + ' onchange="mesaGuardar(' + l.id + ', {' + campo + ': this.value}, this)"' + ro + '>'
+          + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="' + ayuda + ' (pone ' + fmtCOP(porConciliar) + ' en esta casilla y deja la otra en cero)"'
+              + ' onclick="mesaTodo(' + l.id + ', \'' + campo + '\')">' + boton + '</button></div>')
+          + '</td>';
+      }).join('')
+    // El ratificado se calcula solo (como en el modelo del acta): no se escribe.
+    + '<td class="num"><span data-rat="' + l.id + '">' + mesaCeldaRatificado(l) + '</span>'
+      + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="La EPS ratifica todo lo por conciliar (pone ' + fmtCOP(porConciliar) + ' como ratificado y deja las otras en cero)"'
+          + ' onclick="mesaTodo(' + l.id + ', \'ratificado\')">Ratifica todo</button></div>')
+      + '</td>'
+    + '<td class="num"><input type="text" inputmode="decimal" class="num" value="' + fmtNum(l.valor_refacturar||0) + '"'
+      + ' title="Lo que se vuelve a facturar" onchange="mesaGuardar(' + l.id + ', {valor_refacturar: this.value}, this)"' + ro + '></td>'
+    + '<td class="txt" data-txt-celda="' + l.id + '">' + mesaCeldaTexto(l, cerrada) + '</td>'
+    + '<td class="mesa-nc">' + mesaCeldaNotaPrevia(l) + (l.nota_credito_previa && nc === '—' ? '' : nc) + '</td>'
+    + '<td><button class="btn btn-ghost btn-sm" style="padding:.15rem .45rem;font-size:.7rem"'
+      + ' onclick="mesaGestionar(' + l.id + ')">Gestionar</button></td>'
+    + '</tr>'
+    + '<tr class="mesa-detalle" id="mesa-det-' + l.id + '" hidden><td colspan="18">'
+      + escHtml(l.descripcion || '(sin motivo)')
+      + (l.aviso ? '\n\n⚠ ' + escHtml(l.aviso) : '')
+      + (l.nota_credito_previa ? '\n\nNota crédito que la factura ya tiene (' + fmtCOP(l.valor_nc_previa || 0) + '): ' + escHtml(l.nota_credito_previa) : '')
+      + mesaHtmlConsulta(l, MESA.consulta_titulos)
+    + '</td></tr>';
 }
 
 // Lo ya aceptado en la glosa inicial (13-10-2026), en ámbar.
@@ -31539,34 +31553,191 @@ function mesaFiltroOpciones(){
   sel.value = porFactura[antes] ? antes : '';
 }
 
+// ── La mesa por páginas (Yesid, 23-10-2026: «paginas», MC-22) ──
+// La hoja de trabajo del 22-10 trajo 11.239 renglones: dibujarlos todos de una
+// vez le tomaba al navegador unos 40 s (medido en Chromium), y otro tanto cada
+// vez que la tabla se volvía a dibujar. Ahora el filtro escoge los renglones
+// sobre los DATOS y se dibuja solo la página que toca. Las cifras de arriba
+// siguen siendo de la mesa entera.
+var MESA_POR_PAGINA = 300;
+var MESA_PAGINA = 0, MESA_PAGINA_DE = null, MESA_FILTRO_ESPERA = null;
+// Los renglones que escogió el filtro, y de qué mesa (el objeto, no el número:
+// «Completar» trae la mesa de nuevo). Se vuelven a escoger SOLO cuando el
+// gestor cambia el filtro o llega otra mesa. Si se escogieran en cada página,
+// el renglón que se acaba de decidir saldría de «Solo los sin decidir», la
+// lista se correría y «Siguiente ›» se saltaría renglones sin decidir
+// (revisión del 23-10-2026). Así se portaba la tabla antes de las páginas: el
+// renglón decidido se queda en su sitio hasta que se cambie el filtro.
+var MESA_VISIBLES = [], MESA_VISIBLES_DE = null;
+// Cuántas veces se ha dibujado la tabla: si cambia mientras se guarda un
+// renglón, ese renglón se dibujó con lo de antes y hay que repintarlo.
+var MESA_DIBUJOS = 0;
+
+function mesaFiltroActual(){
+  return {
+    factura: (document.getElementById('mesa-f-factura') || {}).value || '',
+    texto: ((document.getElementById('mesa-f-texto') || {}).value || '').trim().toUpperCase(),
+    estado: (document.getElementById('mesa-f-estado') || {}).value || ''
+  };
+}
+
+// ¿El renglón pasa el filtro? Las mismas reglas de siempre, sin tocar la pantalla.
+function mesaPasaFiltro(l, f){
+  return (!f.factura || l.factura === f.factura)
+    && (!f.texto || [l.factura, l.cod_glosa, l.descripcion, l.tipificacion, l.abogado]
+          .join(' ').toUpperCase().indexOf(f.texto) >= 0)
+    && (f.estado !== 'sin' || mesaSinDecidir(l))
+    && (f.estado !== 'hechos' || !mesaSinDecidir(l))
+    && (f.estado !== 'aviso' || !!l.aviso)
+    && (f.estado !== 'previo' || (l.valor_aceptado_tramite || 0) > 0 || !!l.nota_credito_previa);
+}
+
+// Qué parte de la lista va en la página: nunca una página que no existe.
+function mesaPagina(total, pagina, porPagina){
+  var paginas = Math.max(1, Math.ceil(total / porPagina));
+  var p = Math.min(Math.max(0, Math.floor(Number(pagina) || 0)), paginas - 1);
+  return {pagina: p, paginas: paginas, desde: p * porPagina, hasta: Math.min(total, (p + 1) * porPagina)};
+}
+
+function mesaEscogerVisibles(){
+  var f = mesaFiltroActual();
+  MESA_VISIBLES = MESA.lineas.filter(function(l){ return mesaPasaFiltro(l, f); });
+  MESA_VISIBLES_DE = MESA;
+}
+
+function mesaPintarFilas(){
+  if(!MESA) return;
+  // Otra mesa empieza en su primera página.
+  if(MESA_PAGINA_DE !== MESA.id){ MESA_PAGINA = 0; MESA_PAGINA_DE = MESA.id; }
+  if(MESA_VISIBLES_DE !== MESA) mesaEscogerVisibles();
+  var cerrada = MESA.estado === 'CERRADA';
+  var visibles = MESA_VISIBLES;
+  var pag = mesaPagina(visibles.length, MESA_PAGINA, MESA_POR_PAGINA);
+  MESA_PAGINA = pag.pagina;
+  MESA_DIBUJOS += 1;
+  document.getElementById('mesa-filas').innerHTML = visibles.slice(pag.desde, pag.hasta)
+    .map(function(l){ return mesaFilaHtml(l, cerrada); }).join('');
+  mesaPintarPaginas(pag, visibles.length);
+  mesaPintarCuenta(visibles, mesaFiltroActual());
+}
+
+// Un solo renglón, otra vez, con lo que tiene ahora la mesa. El detalle (▸)
+// queda abierto o cerrado como estaba.
+function mesaRepintarFila(l){
+  var tr = document.querySelector('#mesa-filas tr[data-id="' + l.id + '"]');
+  var det = document.getElementById('mesa-det-' + l.id);
+  if(!tr || !det) return;
+  var caja = document.createElement('tbody');
+  caja.innerHTML = mesaFilaHtml(l, MESA.estado === 'CERRADA');
+  var trNuevo = caja.children[0], detNuevo = caja.children[1];
+  if(!det.hidden){
+    detNuevo.hidden = false;
+    var boton = trNuevo.querySelector('.mesa-abrir');
+    if(boton) boton.textContent = '▾';
+  }
+  tr.replaceWith(trNuevo);
+  det.replaceWith(detNuevo);
+}
+
+function mesaPintarCuenta(visibles, f){
+  var cuenta = document.getElementById('mesa-f-cuenta');
+  if(!cuenta || !MESA) return;
+  var glosado = 0, porConciliar = 0, facturas = {};
+  visibles.forEach(function(l){
+    glosado += l.glosa_inicial || 0; porConciliar += mesaPorConciliar(l); facturas[l.factura] = 1;
+  });
+  cuenta.innerHTML = visibles.length === MESA.lineas.length && !f.factura && !f.texto && !f.estado
+    ? '<b>' + visibles.length + '</b> renglón(es) de <b>' + Object.keys(facturas).length + '</b> factura(s)'
+    : 'Mostrando <b>' + visibles.length + '</b> de ' + MESA.lineas.length + ' renglones · '
+      + Object.keys(facturas).length + ' factura(s) · glosado <b>' + fmtCOP(glosado) + '</b>'
+      + ' · por conciliar <b>' + fmtCOP(porConciliar) + '</b>';
+}
+
+// La barra de páginas. Vacía si todo cabe en una (las mesas de siempre).
+function mesaHtmlPaginas(pag, total){
+  if(pag.paginas <= 1) return '';
+  var opciones = '';
+  for(var i = 0; i < pag.paginas; i++){
+    opciones += '<option value="' + i + '"' + (i === pag.pagina ? ' selected' : '') + '>' + (i + 1) + '</option>';
+  }
+  return '<button type="button" class="btn btn-ghost btn-sm" onclick="mesaIrAPagina(' + (pag.pagina - 1) + ')"'
+      + (pag.pagina === 0 ? ' disabled' : '') + '>‹ Anterior</button>'
+    + '<span>Página <b>' + (pag.pagina + 1) + '</b> de <b>' + pag.paginas + '</b> · renglones '
+      + (pag.desde + 1) + ' a ' + pag.hasta + ' de ' + total + '</span>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="mesaIrAPagina(' + (pag.pagina + 1) + ')"'
+      + (pag.pagina >= pag.paginas - 1 ? ' disabled' : '') + '>Siguiente ›</button>'
+    + '<label>Ir a la página <select onchange="mesaIrAPagina(this.value)">' + opciones + '</select></label>';
+}
+
+function mesaPintarPaginas(pag, total){
+  var html = mesaHtmlPaginas(pag, total);
+  ['mesa-paginas-arriba', 'mesa-paginas-abajo'].forEach(function(id){
+    var e = document.getElementById(id);
+    if(e){ e.innerHTML = html; e.hidden = !html; }
+  });
+}
+
+function mesaIrAPagina(n){
+  MESA_PAGINA = Math.floor(Number(n) || 0);
+  mesaPintarFilas();
+  var tabla = document.getElementById('mesa-tabla');
+  if(tabla) tabla.scrollIntoView({block: 'start'});
+}
+
+// Cambiar el filtro vuelve a escoger los renglones, desde la primera página.
 function mesaFiltrar(){
   if(!MESA) return;
-  var factura = (document.getElementById('mesa-f-factura') || {}).value || '';
-  var texto = ((document.getElementById('mesa-f-texto') || {}).value || '').trim().toUpperCase();
-  var estado = (document.getElementById('mesa-f-estado') || {}).value || '';
-  var vistos = 0, glosado = 0, porConciliar = 0, facturas = {};
-  MESA.lineas.forEach(function(l){
-    var ve = (!factura || l.factura === factura)
-      && (!texto || [l.factura, l.cod_glosa, l.descripcion, l.tipificacion, l.abogado]
-            .join(' ').toUpperCase().indexOf(texto) >= 0)
-      && (estado !== 'sin' || mesaSinDecidir(l))
-      && (estado !== 'hechos' || !mesaSinDecidir(l))
-      && (estado !== 'aviso' || !!l.aviso)
-      && (estado !== 'previo' || (l.valor_aceptado_tramite || 0) > 0 || !!l.nota_credito_previa);
-    var tr = document.querySelector('#mesa-filas tr[data-id="' + l.id + '"]');
-    if(tr) tr.hidden = !ve;
-    var det = document.getElementById('mesa-det-' + l.id);
-    if(det && !ve) det.hidden = true;
-    if(ve){ vistos += 1; glosado += l.glosa_inicial || 0; porConciliar += mesaPorConciliar(l); facturas[l.factura] = 1; }
+  MESA_PAGINA = 0;
+  mesaEscogerVisibles();
+  mesaPintarFilas();
+}
+
+// La búsqueda espera a que se deje de escribir: con miles de renglones,
+// dibujar en cada letra estorba.
+function mesaFiltrarPronto(){
+  clearTimeout(MESA_FILTRO_ESPERA);
+  MESA_FILTRO_ESPERA = setTimeout(mesaFiltrar, 250);
+}
+
+// ── Lo demás que trae la hoja de trabajo: SOLO para consulta (MC-20/MC-21) ──
+// No entra en ninguna cuenta ni va al acta. Los títulos llegan una vez por mesa
+// (`MESA.consulta_titulos`) y cada renglón trae sus valores en ese orden.
+function mesaHtmlConsulta(l, titulos){
+  if(!l.consulta || !titulos || !titulos.length) return '';
+  var items = [];
+  titulos.forEach(function(t, i){
+    var v = l.consulta[i];
+    if(v === null || v === undefined || v === '') return;
+    var plata = typeof v === 'number' && /VALOR|SALDO/i.test(t);
+    items.push('<li><b>' + escHtml(t) + ':</b> ' + (plata ? fmtCOP(v) : escHtml(String(v))) + '</li>');
   });
-  var cuenta = document.getElementById('mesa-f-cuenta');
-  if(cuenta){
-    cuenta.innerHTML = vistos === MESA.lineas.length && !factura && !texto && !estado
-      ? '<b>' + vistos + '</b> renglón(es) de <b>' + Object.keys(facturas).length + '</b> factura(s)'
-      : 'Mostrando <b>' + vistos + '</b> de ' + MESA.lineas.length + ' renglones · '
-        + Object.keys(facturas).length + ' factura(s) · glosado <b>' + fmtCOP(glosado) + '</b>'
-        + ' · por conciliar <b>' + fmtCOP(porConciliar) + '</b>';
+  if(!items.length) return '';
+  return '<div class="mesa-consulta"><b>De la hoja de trabajo, solo para consulta</b>'
+    + ' (no entra en ninguna cuenta ni va al acta):<ul>' + items.join('') + '</ul></div>';
+}
+
+// La ratificación que trae la hoja: el TOTAL de la factura, repetido en cada
+// renglón («VALOR TOTAL GLOSA RATIFICACION» en la hoja del 22-10). Solo
+// informativa para el gestor (Yesid, 23-10-2026, MC-20). Tiene que decir
+// TOTAL: un «VALOR RATIFICADO» por renglón es el de cada glosa, no el de la
+// factura, y se ve solo en el detalle, con su título.
+function mesaRatificacionHoja(l, titulos){
+  if(!l.consulta || !titulos) return 0;
+  for(var i = 0; i < titulos.length; i++){
+    var t = String(titulos[i]).toUpperCase();
+    if(t.indexOf('RATIFICA') >= 0 && t.indexOf('VALOR') >= 0 && t.indexOf('TOTAL') >= 0 && t.indexOf('ACEPTAD') < 0){
+      var v = l.consulta[i];
+      if(typeof v === 'number' && v > 0) return v;
+    }
   }
+  return 0;
+}
+
+function mesaNotaRatificacionHoja(l, titulos){
+  var v = mesaRatificacionHoja(l, titulos);
+  return v
+    ? '<span class="mesa-nota" title="Ratificación que trae la hoja de trabajo: es el TOTAL DE LA FACTURA, repetido en cada renglón. Solo para tenerla en cuenta: no entra en ninguna cuenta ni va al acta.">Ratif. hoja (factura): ' + fmtCOP(v) + '</span>'
+    : '';
 }
 
 function mesaFiltroLimpiar(){
@@ -32209,6 +32380,7 @@ async function mesaComentar(lineaId){
 
 async function mesaGuardar(lineaId, cambios, casilla){
   if(!MESA) return;
+  var dibujo = MESA_DIBUJOS;
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/linea/' + lineaId, {
       method:'PATCH', headers: Object.assign({'Content-Type':'application/json'}, authH()),
@@ -32247,6 +32419,10 @@ async function mesaGuardar(lineaId, cambios, casilla){
       var campo = Object.keys(cambios)[0];
       if(campo in d.valores) casilla.value = fmtNum(d.valores[campo]);
     }
+    // La tabla se volvió a dibujar mientras se guardaba (el gestor cambió el
+    // filtro o la página antes de que contestara el servidor): ese renglón
+    // salió con lo de antes y se repinta con lo que quedó guardado.
+    if(linea && dibujo !== MESA_DIBUJOS) mesaRepintarFila(linea);
     MESA.resumen = d.resumen;
     // El ratificado lo calcula el servidor: se muestra como quedó.
     var celda = document.querySelector('[data-rat="' + lineaId + '"]');
@@ -32526,11 +32702,14 @@ function mesaTodo(lineaId, campo){
   mesaGuardar(lineaId, cambios).then(function(){ mesaPintar(); });
 }
 
-// Solo la cuenta del filtro, sin esconder nada: mientras el gestor escribe
-// en un renglón, ese renglón no se le va de la pantalla.
+// Solo la cuenta del filtro, sin volver a dibujar nada: mientras el gestor
+// escribe en un renglón, ese renglón no se le va de la pantalla. Cuenta los
+// mismos renglones que tiene la barra de páginas (los que escogió el filtro),
+// con las cifras de ahora.
 function mesaFiltroCuenta(){
-  var estado = (document.getElementById('mesa-f-estado') || {}).value || '';
-  if(!estado) mesaFiltrar();
+  if(!MESA) return;
+  if(MESA_VISIBLES_DE !== MESA) mesaEscogerVisibles();
+  mesaPintarCuenta(MESA_VISIBLES, mesaFiltroActual());
 }
 
 // ── Los datos del acta (06-10-2026) ──

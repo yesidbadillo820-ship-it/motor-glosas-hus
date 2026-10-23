@@ -1981,6 +1981,9 @@ COLUMNAS_NUEVAS_MESA: dict[str, list[tuple[str, str]]] = {
         # 13-10-2026: «Por conciliar» escrito a mano en la mesa. «Completar
         # con la hoja» no lo vuelve a cambiar.
         ("por_conciliar_a_mano", "INTEGER DEFAULT 0"),
+        # 23-10-2026: lo demás que trae la hoja de trabajo, solo para consulta
+        # (ratificación, saldo, fechas…). MC-20 y MC-21.
+        ("datos_consulta", "TEXT"),
     ],
 }
 
@@ -2039,6 +2042,9 @@ class MesaLineaRecord(Base):
     # que no se acepte dos veces lo mismo, y no va al acta.
     nota_credito_previa = Column(Text)
     valor_nc_previa = Column(Float, default=0.0)
+    # Lo demás de la hoja de trabajo, como JSON {título: valor}: SOLO para
+    # consulta en la mesa. No entra en ninguna cuenta ni va al acta (23-10-2026).
+    datos_consulta = Column(Text)
 
     # ── Lo que se escribe EN la mesa ──
     acepta_ips = Column(Float, default=0.0)

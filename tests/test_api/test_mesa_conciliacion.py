@@ -1442,8 +1442,26 @@ class TestElFiltroDeLaMesa:
         assert "renglón(es)" in cuerpo and "fmtCOP(d.glosado)" in cuerpo
 
     def test_al_repintar_la_tabla_el_filtro_se_mantiene(self):
-        pintar = self.HTML[self.HTML.index("function mesaPintar()") :][:9000]
-        assert "mesaFiltroOpciones();" in pintar and "mesaFiltrar();" in pintar
+        """Repintar la tabla (por ejemplo, después de guardar un renglón) no
+        pierde el filtro ni la página. Desde la mesa por páginas (23-10-2026)
+        mesaPintar llama a mesaPintarFilas, que pinta la lista que escogió el
+        filtro y se queda en la página donde iba el gestor. La lista se vuelve
+        a escoger solo al cambiar el filtro (mesaFiltrar) o al llegar otra
+        mesa: si se escogiera en cada repintado, «Siguiente ›» se saltaría
+        renglones (revisión del 23-10). Solo cambiar el filtro o abrir otra
+        mesa vuelve a la página 1."""
+        pintar = self.HTML[self.HTML.index("function mesaPintar()") :][:2500]
+        assert "mesaFiltroOpciones();" in pintar and "mesaPintarFilas();" in pintar
+        i = self.HTML.index("function mesaPintarFilas()")
+        filas = self.HTML[i : self.HTML.index("\n}\n", i)]
+        assert "if(MESA_VISIBLES_DE !== MESA) mesaEscogerVisibles();" in filas
+        assert "mesaPasaFiltro" not in filas
+        i = self.HTML.index("function mesaEscogerVisibles()")
+        escoger = self.HTML[i : self.HTML.index("\n}\n", i)]
+        assert "mesaFiltroActual()" in escoger and "mesaPasaFiltro(l, f)" in escoger
+        # La única vuelta a la página 1 es al abrir otra mesa.
+        assert filas.count("MESA_PAGINA = 0") == 1
+        assert "if(MESA_PAGINA_DE !== MESA.id){ MESA_PAGINA = 0;" in filas
 
     def test_las_insignias_no_dependen_del_numero_de_columna(self):
         """Con la columna «Por conciliar», la sugerencia dejó de ser la 8.ª."""
