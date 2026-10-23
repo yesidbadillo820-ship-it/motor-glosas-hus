@@ -357,13 +357,50 @@ def _cuenta_sin_guardar(ws_valores, ws_formulas, coord: str, profundidad: int = 
     return round(total, 2)
 
 
+def _hoja_del_acta_sin_cargar(contenido: bytes) -> str:
+    """La hoja donde está la tabla del acta, buscada SIN cargar el libro entero.
+
+    23-10-2026, hoja de trabajo de Yesid (11 MB, 24 hojas, 22 de ellas ocultas
+    y pesadas). Para saber si un archivo era un acta, el motor cargaba el libro
+    COMPLETO —las 24 hojas, unos 2,2 millones de celdas y las tablas
+    dinámicas— solo para buscar «ITEM» en la primera. Pasaba de 11 minutos y
+    2 GB de memoria, y el túnel cortaba a los 100 s con «error 524».
+
+    Ahora se mira primero en modo de solo lectura y SOLO las hojas visibles.
+    Lo pidió Yesid ese día: «hay que quitar esa hojas que estan ocultas solo
+    las que esta visible que es la que necesitamos». Se usa la hoja «ACTA» si
+    está visible; si no, la primera visible. Si en sus primeras 60 filas no
+    está «ITEM», no es un acta y se dice de una vez, sin cargar nada más.
+    """
+    import openpyxl
+
+    wb = openpyxl.load_workbook(io.BytesIO(contenido), data_only=True, read_only=True)
+    try:
+        visibles = [
+            ws for ws in wb.worksheets if getattr(ws, "sheet_state", "visible") == "visible"
+        ]
+        if not visibles:
+            raise ValueError("El libro no tiene ninguna hoja visible.")
+        ws = next((h for h in visibles if h.title == "ACTA"), visibles[0])
+        for fila in ws.iter_rows(min_row=1, max_row=60, max_col=20, values_only=True):
+            if any(_norm(v) == "ITEM" for v in fila):
+                return ws.title
+        raise ValueError(
+            f"La hoja {ws.title} no trae la tabla del acta (no se encontró la columna ITEM)."
+        )
+    finally:
+        wb.close()
+
+
 def leer_acta(contenido: bytes) -> Acta:
     """Lee el libro tal cual lo trabaja el área. Busca por etiquetas, no por
     posiciones fijas: si contratación mueve una columna, esto la encuentra."""
     import openpyxl
 
+    # Primero se mira, sin cargar el libro, si de verdad es un acta (ver
+    # `_hoja_del_acta_sin_cargar`). Si no lo es, sale de una vez.
+    nombre_hoja = _hoja_del_acta_sin_cargar(contenido)
     wb = openpyxl.load_workbook(io.BytesIO(contenido), data_only=True, read_only=False)
-    nombre_hoja = "ACTA" if "ACTA" in wb.sheetnames else wb.sheetnames[0]
     ws = wb[nombre_hoja]
     acta = Acta(hoja=nombre_hoja)
     # Las fórmulas, solo si hace falta (ver `_cuenta_sin_guardar`).

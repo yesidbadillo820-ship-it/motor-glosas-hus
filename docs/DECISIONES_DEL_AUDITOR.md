@@ -1932,6 +1932,16 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     «EPS», como hoy. Se le volvió a preguntar por error el 19-10, y contestó
     «EPS LEVANTA».
 
+- **MC-19 · Del libro que se sube solo se leen las hojas visibles.** Yesid:
+  «hay que quitar esa hojas que estan ocultas solo las que esta visible que es
+  la que necesitamos». *(23-10-2026, con la hoja de trabajo del 22-10: 24
+  hojas, 22 ocultas y pesadas)*
+  - Las hojas ocultas no se abren, no se leen y no se nombran en «otras
+    hojas». Tampoco se miran para saber si el archivo es un acta. Antes, esa
+    prueba cargaba el libro entero, con las ocultas, y daba el «error 524».
+  - Él no tiene que borrar las ocultas a mano antes de subir el archivo.
+  - → *Sin preguntar:* así.
+
 - **MP-02 · «Siempre el mejor modelo de IA».** Es la última parte de la frase de
   MP-01: «mirar grop sus modelos y siempre tener el mejor modelo de IA».
   *(19-10-2026)*
@@ -3058,6 +3068,29 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   «INSTITUTO DE SEGUROS SOCIALES» sale ASEGURADORA. *Mientras tanto:* la
   casilla dice qué sugirió («Según la razón social (EPS)») y el gestor la
   cambia. *(19-10-2026 · revisión en contra · decide Yesid)*
+- **P-107 · La ratificación de la hoja de trabajo (columnas Y, Z, AA).** En la
+  hoja del 22-10, «VALOR TOTAL GLOSA RATIFICACION» es el total de la FACTURA,
+  repetido en cada renglón: $64.611.411 en 697 renglones de una misma factura.
+  En 7.764 renglones dice «#N/A». Ponerlo como «VALOR RATIFICADO» de cada
+  renglón inflaría el acta cientos de veces. *Mientras tanto:* no se lee.
+  ¿Se muestra como dato de la factura en la mesa? ¿Se reparte entre sus
+  renglones? ¿O no se usa? *(23-10-2026 · decide Yesid; es plata)*
+- **P-108 · Las demás columnas de la hoja de trabajo que no tienen dónde ir.**
+  Son SALDO (I), TIPO NOTIFICACION (J), GLOSA TOTAL SI/NO (K), las fechas de
+  objeción y de respuesta (L, M, N, X), las de ingreso y egreso (D, E) y la
+  nota débito (AE, AF). La nota débito dice «ND» en los 11.239 renglones. El
+  acta oficial no tiene casilla para ninguna de estas. *Mientras tanto:* no
+  se leen. ¿Quiere verlas en la mesa como datos de la factura, solo para
+  consulta? *(23-10-2026 · decide Yesid)*
+- **P-109 · Una mesa de 11.239 renglones en pantalla.** La hoja del 22-10 trae
+  11.239 renglones de 73 facturas; la mesa más grande hasta hoy tenía unos
+  1.300. El servidor la abre en unos 27 s, pero la pantalla dibuja todos los
+  renglones de una vez: medido en Chromium, unos 40 s, y otro tanto cada vez
+  que se vuelve a dibujar. *Lo propone Claude:* que la mesa muestre una
+  factura a la vez (las 73 en una lista, se abre una y se trabajan sus
+  renglones), o páginas de unos 300 renglones. *Mientras tanto:* para esta
+  hoja, «Armar y descargar acta» da el Excel en unos 25 s. *(23-10-2026 ·
+  decide Yesid)*
 
 ### Analizar glosa
 
