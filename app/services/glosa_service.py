@@ -1,5 +1,6 @@
 from app.core.config import espera_maxima
 from app.services.modelos_anthropic import temperatura_si_aplica
+from app.services.anthropic_endpoint import postear_async, ruta_de_claude
 import os
 import re
 import json
@@ -24498,7 +24499,11 @@ class GlosaService:
         # R53 P2: TTL extendido a 1h (default ephemeral = 5 min) → 12x más
         # cache hits durante una ráfaga de glosas. Requiere el header
         # beta 'extended-cache-ttl-2025-04-11'.
-        usar_cache = bool(system and len(system) >= 3000)
+        # El caché de prompt con TTL extendido usa un beta de Anthropic
+        # ('extended-cache-ttl-2025-04-11'). Solo se activa en la ruta
+        # directa: por Vertex ese beta no está garantizado y no vale
+        # arriesgar el dictamen por ahorrar tokens (20-10-2026).
+        usar_cache = bool(system and len(system) >= 3000) and ruta_de_claude() == "directo"
         if usar_cache:
             system_payload = [
                 {
@@ -24538,15 +24543,9 @@ class GlosaService:
         # rendirse al primer intento. Y si aun así falla, ahora dice cuál fue
         # el error en vez de dejar un punto.
         _ERRORES_TRANSITORIOS = (httpx.TransportError,)
-        # Headers: si activamos cache con TTL=1h necesitamos el beta header
-        # 'extended-cache-ttl-2025-04-11'. Si no, payload normal.
-        _headers = {
-            "x-api-key": self.anthropic_key,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-        }
-        if usar_cache:
-            _headers["anthropic-beta"] = "extended-cache-ttl-2025-04-11"
+        # Si activamos cache con TTL=1h hace falta el beta header
+        # 'extended-cache-ttl-2025-04-11' (solo ruta directa; ver usar_cache).
+        _extra_cache = {"anthropic-beta": "extended-cache-ttl-2025-04-11"} if usar_cache else None
 
         # R54 P3: medir latencia y costo de cada call para observabilidad.
         # Usamos time.monotonic() (no afecta a wall clock changes).
@@ -24575,16 +24574,18 @@ class GlosaService:
                     _temp_efectiva = (
                         temperature_override if temperature_override is not None else 0.10
                     )
-                    resp = await client.post(
-                        "https://api.anthropic.com/v1/messages",
-                        headers=_headers,
-                        json={
+                    resp = await postear_async(
+                        {
                             "model": _modelo_efectivo,
                             "max_tokens": max_tokens_anthropic,
                             **temperatura_si_aplica(_modelo_efectivo, _temp_efectiva),
                             "system": system_payload,
                             "messages": [{"role": "user", "content": user}],
                         },
+                        api_key=self.anthropic_key,
+                        timeout=_timeout_anthropic,
+                        extra_headers=_extra_cache,
+                        cliente=client,
                     )
                     data = resp.json()
                     if "content" in data and data["content"]:
@@ -24693,11 +24694,6 @@ class GlosaService:
             raise RuntimeError("Anthropic API key no configurada (tool use)")
 
         timeout = httpx.Timeout(connect=15.0, read=espera_maxima(180.0), write=30.0, pool=10.0)
-        headers = {
-            "x-api-key": self.anthropic_key,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-        }
 
         # Respeta el routing dinamico: si el caller pidio Haiku para
         # un caso liviano, usar Haiku tambien con Tool Use. Sino,
@@ -24709,10 +24705,8 @@ class GlosaService:
         async with httpx.AsyncClient(timeout=timeout) as client:
             for turno in range(max_turns):
                 try:
-                    resp = await client.post(
-                        "https://api.anthropic.com/v1/messages",
-                        headers=headers,
-                        json={
+                    resp = await postear_async(
+                        {
                             "model": modelo_efectivo,
                             "max_tokens": 4000,
                             **temperatura_si_aplica(modelo_efectivo, 0.10),
@@ -24720,6 +24714,9 @@ class GlosaService:
                             "tools": TOOLS_DISPONIBLES,
                             "messages": messages,
                         },
+                        api_key=self.anthropic_key,
+                        timeout=timeout,
+                        cliente=client,
                     )
                 except Exception as e:
                     logger.error(f"[TOOL-USE] Error de red turno {turno}: {e}")
@@ -24829,18 +24826,11 @@ class GlosaService:
         content_blocks.append({"type": "text", "text": user})
 
         timeout = httpx.Timeout(connect=15.0, read=espera_maxima(240.0), write=60.0, pool=10.0)
-        headers = {
-            "x-api-key": self.anthropic_key,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-        }
 
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(
-                    "https://api.anthropic.com/v1/messages",
-                    headers=headers,
-                    json={
+                resp = await postear_async(
+                    {
                         # Fase 2 fix (jul-2026): respetar la escalación del
                         # router. Antes usaba siempre self.anthropic_model
                         # (Sonnet) — un caso Opus (≥$10M+2PDFs) auto-enviado
@@ -24851,6 +24841,9 @@ class GlosaService:
                         "system": system,
                         "messages": [{"role": "user", "content": content_blocks}],
                     },
+                    api_key=self.anthropic_key,
+                    timeout=timeout,
+                    cliente=client,
                 )
         except Exception as e:
             logger.error(f"[MULTIMODAL] Error red: {e}")

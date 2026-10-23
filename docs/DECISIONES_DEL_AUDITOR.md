@@ -2185,6 +2185,35 @@ preguntarle a los PDF (MP-09).
       cuerpo y cubre al menos el 10 % del alto.
   - → *Sin preguntar:* así.
 
+- **MP-10 · Lo de la red lo resolvemos nosotros dos, no Sistemas.** Yesid:
+  «olvidemosnos de sistemas ya te habia dicho meses atras que este trabajo es
+  mio y solo mia y estamos solo tu y yo solucionando cualquier mierdero que se
+  presente entonces no ponga a trabajar a tercero algo que demos hacer los
+  dos». *(20-10-2026)*
+  - Contexto: la red del HUS corta `api.anthropic.com`, y Claude dejó de
+    responder en el motor. Claude había propuesto pedirle a Sistemas que
+    abriera el dominio; Yesid lo rechazó.
+  - Qué se hace: cuando la red bloquea el proveedor que se necesita, se
+    busca una salida que dependa solo de nosotros, sin delegarla al área de
+    Sistemas. Acá se llegó a Claude por **Google Vertex AI**, una puerta que
+    la red del PC ya deja abierta (`us-east5-…googleapis.com`), con una
+    cuenta de Google del hospital (MP-11). No se vuelve a plantear «que lo
+    abra Sistemas» como primera salida.
+  - → *Sin preguntar:* así.
+
+- **MP-11 · Claude por Google Vertex cuando la red corta Anthropic directo.**
+  *(20-10-2026; lo armó Claude a partir de MP-10, con el gasto y los datos
+  avisados; Yesid decidió seguir adelante.)*
+  - El motor tiene un interruptor en el `.env`: `IA_RUTA_CLAUDE=directo` (lo
+    de siempre) o `=vertex` (habla con Claude por Google Cloud). Por Vertex
+    el gasto corre por la cuenta de Google —no por los créditos de Anthropic,
+    así que la promoción de 200 US$ del 23-11 no aplica ahí—, y el texto de
+    glosa viaja igual de protegido que hoy por Anthropic y Groq (Google no
+    entrena con él).
+  - Datos del `.env` del PC y pasos en Google: ver la bitácora
+    `2026-10-20_1218_claude-por-vertex-ruta-alterna`.
+  - Pendiente de confirmar con una glosa real en el PC.
+
 ### 5.9 Pre-auditoría SINAC: oficio de devolución
 
 - **PA-01 · El oficio de devolución imprime la observación completa.** Yesid

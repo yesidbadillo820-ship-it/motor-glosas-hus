@@ -50,6 +50,7 @@ from __future__ import annotations
 
 from app.core.config import espera_maxima
 from app.services.modelos_anthropic import temperatura_si_aplica
+from app.services.anthropic_endpoint import postear_async
 import os
 import json
 import logging
@@ -102,11 +103,6 @@ class Agent:
             }
 
         timeout = httpx.Timeout(connect=15.0, read=espera_maxima(180.0), write=30.0, pool=10.0)
-        headers = {
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-        }
 
         messages = [{"role": "user", "content": user_prompt}]
         usage_acumulado: dict = {"input_tokens": 0, "output_tokens": 0}
@@ -115,16 +111,17 @@ class Agent:
             async with httpx.AsyncClient(timeout=timeout) as client:
                 if not self.tools:
                     # Single-turn
-                    resp = await client.post(
-                        "https://api.anthropic.com/v1/messages",
-                        headers=headers,
-                        json={
+                    resp = await postear_async(
+                        {
                             "model": modelo,
                             "max_tokens": self.max_tokens,
                             **temperatura_si_aplica(modelo, self.temperature),
                             "system": self.system_prompt,
                             "messages": messages,
                         },
+                        api_key=api_key,
+                        timeout=timeout,
+                        cliente=client,
                     )
                     if resp.status_code != 200:
                         return {
@@ -153,10 +150,8 @@ class Agent:
                 from app.services.asistente_maestro import _sanear_content
 
                 for turno in range(max_turns):
-                    resp = await client.post(
-                        "https://api.anthropic.com/v1/messages",
-                        headers=headers,
-                        json={
+                    resp = await postear_async(
+                        {
                             "model": modelo,
                             "max_tokens": self.max_tokens,
                             **temperatura_si_aplica(modelo, self.temperature),
@@ -164,6 +159,9 @@ class Agent:
                             "tools": self.tools,
                             "messages": messages,
                         },
+                        api_key=api_key,
+                        timeout=timeout,
+                        cliente=client,
                     )
                     if resp.status_code != 200:
                         return {

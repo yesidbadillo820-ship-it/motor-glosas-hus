@@ -74,9 +74,18 @@ class TestNingunaLlamadaMandaTemperatureAPelo:
     """
 
     def _fuentes_que_llaman_a_anthropic(self):
+        # 20-10-2026: la URL de Anthropic se centralizó en
+        # app/services/anthropic_endpoint.py, y los doce sitios ahora llaman
+        # a Claude por postear_async/postear_sync en vez de escribir la URL.
+        # Por eso se buscan ambas señales: el módulo central (que tiene la
+        # URL) y los sitios que pasan por él.
         for ruta in (RAIZ / "app").rglob("*.py"):
             texto = ruta.read_text(encoding="utf-8", errors="ignore")
-            if "api.anthropic.com" in texto:
+            if (
+                "api.anthropic.com" in texto
+                or "postear_async(" in texto
+                or "postear_sync(" in texto
+            ):
                 yield ruta, texto
 
     def test_hay_llamadas_que_revisar(self):

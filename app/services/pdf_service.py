@@ -3,6 +3,7 @@ import os
 import base64
 import asyncio
 from app.services.modelos_anthropic import temperatura_si_aplica
+from app.services.anthropic_endpoint import postear_async
 import logging
 import httpx
 import pdfplumber
@@ -233,14 +234,8 @@ class PdfService:
 
         _timeout = httpx.Timeout(connect=15.0, read=180.0, write=60.0, pool=10.0)
         async with httpx.AsyncClient(timeout=_timeout) as client:
-            resp = await client.post(
-                "https://api.anthropic.com/v1/messages",
-                headers={
-                    "x-api-key": api_key,
-                    "anthropic-version": "2023-06-01",
-                    "content-type": "application/json",
-                },
-                json={
+            resp = await postear_async(
+                {
                     "model": model,
                     "max_tokens": 8000,
                     **temperatura_si_aplica(model, 0.0),
@@ -261,6 +256,9 @@ class PdfService:
                         }
                     ],
                 },
+                api_key=api_key,
+                timeout=_timeout,
+                cliente=client,
             )
             data = resp.json()
             if "content" in data and data["content"]:

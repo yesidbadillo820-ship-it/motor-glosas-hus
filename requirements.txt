@@ -50,3 +50,13 @@ tzdata==2026.3
 # PDF adjunto. Estaba solo en requirements-dev.txt; el motor lo necesita en
 # producción para que el dictamen cite «folio 4» y no «está adjunto».
 pymupdf==1.28.2
+
+# 20-10-2026 — Claude por Google Vertex AI (ruta alterna). SOLO se usa cuando
+# IA_RUTA_CLAUDE=vertex (el PC de cartera, porque la red del HUS corta
+# api.anthropic.com). El import es PEREZOSO: el contenedor de GitHub y las
+# pruebas corren en "directo" y no necesitan este paquete, por eso no revienta
+# si no está. Trae el SDK oficial de Anthropic para Vertex + google-auth, que
+# es lo que habla con Google con la llave de la cuenta de servicio.
+# Detalle en app/services/anthropic_endpoint.py.
+anthropic[vertex]>=0.40.0
+

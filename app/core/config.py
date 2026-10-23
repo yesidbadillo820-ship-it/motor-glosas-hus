@@ -150,6 +150,31 @@ class Settings(BaseSettings):
     # app/services/preauditoria_cruce_clinico.py.
     preauditoria_modelo: str = "openai/gpt-oss-20b"
     anthropic_model: str = "claude-sonnet-5"
+    # ── Claude por Google Vertex AI (ruta alterna) ───────────────────────
+    # 20-10-2026. La red del HUS corta la conexión segura con
+    # api.anthropic.com (y con bedrock-runtime de Amazon), pero SÍ alcanza
+    # us-east5-…googleapis.com. Google aloja los mismos modelos Claude en
+    # Vertex AI. Con IA_RUTA_CLAUDE="vertex", TODAS las llamadas a Claude
+    # salen por Vertex (cuenta de Google Cloud del hospital, llave de cuenta
+    # de servicio) en vez de por api.anthropic.com. En "directo" —lo de
+    # siempre, y el valor por defecto— no cambia absolutamente nada; el
+    # contenedor de GitHub y las pruebas corren en "directo".
+    #   IA_RUTA_CLAUDE=vertex
+    #   VERTEX_PROJECT_ID=<id-del-proyecto>
+    #   VERTEX_REGION=us-east5         (la que alcanza la red del PC)
+    #   GOOGLE_APPLICATION_CREDENTIALS=C:\motor-glosas\credenciales\vertex.json
+    ia_ruta_claude: str = "directo"  # "directo" | "vertex"
+    vertex_project_id: str = ""
+    vertex_region: str = "us-east5"
+    # Nombre del modelo Claude EN VERTEX (los ids de Vertex no llevan prefijo;
+    # los con fecha usan @, p. ej. claude-haiku-4-5@20251001). Si queda vacío
+    # se reutiliza `anthropic_model`. Se confirma contra lo que aparezca en el
+    # Model Garden del proyecto.
+    vertex_anthropic_model: str = ""
+    # google-auth lee la llave de la cuenta de servicio desde la variable de
+    # entorno GOOGLE_APPLICATION_CREDENTIALS (ruta al .json). Se puede fijar
+    # acá para que el motor la publique al entorno si no viene ya puesta.
+    google_application_credentials: str = ""
     # Modelo Gemini para OCR de PDF escaneados (no escribe dictamenes).
     #
     # 19-08-2026. Tercer modelo que se muere en este archivo: primero
@@ -303,6 +328,8 @@ _CLAVES_AL_ENTORNO = (
     ("GEMINI_API_KEY", "gemini_api_key"),
     ("GEMINI_API_KEY_DICTAMEN", "gemini_api_key_dictamen"),
     ("PRIMARY_AI", "primary_ai"),
+    # Lo que google-auth busca en el entorno para hablar con Vertex AI.
+    ("GOOGLE_APPLICATION_CREDENTIALS", "google_application_credentials"),
 )
 
 

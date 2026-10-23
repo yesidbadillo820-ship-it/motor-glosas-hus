@@ -806,6 +806,30 @@ _RENGLON_DEL_CONCEPTO = re.compile(
     re.IGNORECASE,
 )
 
+# Fila pegada de Excel (columnas por tabulador). El CUPS va en la columna que
+# tiene forma de CUPS y está en la secuencia «código → nombre del servicio (en
+# mayúsculas) → valor». Así se distingue el CUPS real del consecutivo/factura
+# de la segunda columna. Caso real de Yesid (FA5802 de FAMISANAR, 20-10-2026):
+# la fila traía «FA5802 ⇥ 1512177 ⇥ concepto ⇥ 039101H ⇥ INYECCIÓN… ⇥ $…», y el
+# motor tomaba 1512177 (la 2.ª columna) en vez de 039101H.
+_FORMA_DE_CUPS_EN_COLUMNA = re.compile(r"^[A-Z]{0,3}\d{4,8}[A-Z]?\d{0,2}(?:-\d{1,3})?$")
+
+
+def _columna_parece_nombre_de_servicio(campo: str) -> bool:
+    """¿La columna es el NOMBRE del servicio (en mayúsculas), no el concepto?"""
+    letras = [c for c in (campo or "") if c.isalpha()]
+    if len(letras) < 6:
+        return False
+    return sum(1 for c in letras if c.isupper()) / len(letras) >= 0.7
+
+
+def _columna_parece_plata(campo: str) -> bool:
+    """¿La columna es un valor en pesos ($ 1.738.100 / 1.738.100)?"""
+    c = (campo or "").strip()
+    if "$" in c:
+        return True
+    return bool(re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?", c))
+
 
 def _servicio_del_renglon_del_concepto(texto_glosa: str, cups: str = "") -> tuple[str, str] | None:
     """(código, descripción) del servicio según el renglón del concepto, o None.
@@ -1016,6 +1040,28 @@ def _extraer_cups_servicio(
         _renglon = _servicio_del_renglon_del_concepto(texto_glosa)
         if _renglon and _es_cups_valido(_renglon[0].upper(), minimo_de_digitos=3):
             cups = _renglon[0].upper()
+
+    # 0b) FILA PEGADA DE EXCEL (columnas por tabulador). El CUPS es la columna
+    # con forma de CUPS que va en la secuencia «código → nombre del servicio
+    # (en mayúsculas) → valor en pesos». Sin esto, el paso 1 agarraba el PRIMER
+    # número de la fila —la 2.ª columna, que es el consecutivo/factura— y se
+    # saltaba el CUPS real. Caso real de Yesid (FA5802 de FAMISANAR, 20-10-2026):
+    # «FA5802 ⇥ 1512177 ⇥ concepto ⇥ 039101H ⇥ INYECCIÓN… ⇥ $ 1.738.100» salía
+    # con CUPS 1512177. La secuencia código→servicio→valor es específica: no
+    # confunde el consecutivo (su columna siguiente es el concepto, en
+    # minúsculas) ni el grupo del final (no va seguido de servicio y valor).
+    if texto_glosa and not cups and "\t" in texto_glosa:
+        campos = [c.strip() for c in texto_glosa.split("\t")]
+        for i in range(len(campos) - 2):
+            tok = campos[i].upper()
+            if (
+                _FORMA_DE_CUPS_EN_COLUMNA.match(tok)
+                and _es_cups_valido(tok)
+                and _columna_parece_nombre_de_servicio(campos[i + 1])
+                and _columna_parece_plata(campos[i + 2])
+            ):
+                cups = tok
+                break
 
     # 1) Patrón específico del formato de glosa: "- 890602 -" o "- 890602 ESTUDIO…"
     # Acepta también sufijos alfanuméricos del HUS: "372301H", "039001H1",
