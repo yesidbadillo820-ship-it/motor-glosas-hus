@@ -5,7 +5,9 @@ Ver `app/core/por_detras.py` y `app/services/por_detras.py` (23-10-2026).
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+import gzip
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
@@ -44,17 +46,30 @@ def estado(trabajo_id: str, current_user: UsuarioRecord = Depends(get_usuario_ac
 
 
 @router.get("/{trabajo_id}/respuesta")
-def respuesta(trabajo_id: str, current_user: UsuarioRecord = Depends(get_usuario_actual)):
+def respuesta(
+    trabajo_id: str,
+    request: Request,
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
     """La respuesta del trabajo, tal cual la habría recibido la pantalla: el
     mismo estado (201, 422…), las mismas cabeceras (el nombre del archivo, el
-    parte del acta) y el mismo contenido."""
+    parte del acta) y el mismo contenido.
+
+    Viene ya comprimida del hilo del trabajo (ver `comprimir_si_conviene`): la
+    compresión de siempre la deja pasar sin volver a comprimirla."""
     t = _trabajo(trabajo_id, current_user)
     if t.estado != registro.LISTO:
         raise HTTPException(409, f"El trabajo todavía no termina (lleva {t.segundos()} s).")
     # El largo lo vuelve a calcular la respuesta; lo demás va tal cual.
     cabeceras = {
-        k.decode("latin-1"): v.decode("latin-1")
+        k.decode("latin-1").lower(): v.decode("latin-1")
         for k, v in t.cabeceras
-        if k.lower() not in (b"content-length", b"content-encoding", b"transfer-encoding")
+        if k.lower() not in (b"content-length", b"transfer-encoding")
     }
-    return Response(content=t.cuerpo, status_code=t.status, headers=cabeceras)
+    cuerpo = t.cuerpo
+    acepta_gzip = "gzip" in (request.headers.get("accept-encoding") or "").lower()
+    if cabeceras.get("content-encoding") == "gzip" and not acepta_gzip:
+        # Quien la baja no entiende gzip (no es el navegador que la pidió).
+        cuerpo = gzip.decompress(cuerpo)
+        cabeceras.pop("content-encoding")
+    return Response(content=cuerpo, status_code=t.status, headers=cabeceras)

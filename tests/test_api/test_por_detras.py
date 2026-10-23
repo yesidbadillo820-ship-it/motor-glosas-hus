@@ -164,6 +164,39 @@ class TestLaRespuestaEsLaDeSiempre:
         assert r.json()["lineas"] == 2
 
 
+class TestSeGuardaComprimida:
+    """Revisión del 23-10: comprimir la mesa de 41 MB al bajarla frenaba el
+    hilo que atiende a todos. Se comprime en el hilo del trabajo."""
+
+    def test_la_mesa_se_guarda_comprimida_y_baja_igual(self, cliente):
+        r, trabajo_id = _por_detras(
+            cliente,
+            "/conciliaciones/mesa/abrir",
+            files={"facturas": ("hoja.xlsx", HOJA)},
+            data={"numero_acta": "900"},
+        )
+        guardado = registro.consultar(trabajo_id, "aud@hus.gov.co")
+        assert guardado.cuerpo[:2] == b"\x1f\x8b"  # gzip
+        assert r.headers["content-encoding"] == "gzip"
+        assert len(r.json()["lineas"]) == 2
+        # Quien no entiende gzip la recibe sin comprimir.
+        plano = cliente.get(
+            f"/por-detras/{trabajo_id}/respuesta", headers={**YESID, "Accept-Encoding": "identity"}
+        )
+        assert "content-encoding" not in plano.headers
+        assert json.loads(plano.content)["lineas"] == r.json()["lineas"]
+
+    def test_lo_pequeno_o_ya_comprimido_no_se_toca(self):
+        from app.core.por_detras import comprimir_si_conviene
+
+        acepta = {"headers": [(b"accept-encoding", b"gzip, deflate")]}
+        assert comprimir_si_conviene(acepta, [], b"{}") == ([], b"{}")
+        ya = [(b"content-encoding", b"br")]
+        assert comprimir_si_conviene(acepta, ya, b"x" * 5000) == (ya, b"x" * 5000)
+        no_acepta = {"headers": []}
+        assert comprimir_si_conviene(no_acepta, [], b"x" * 5000) == ([], b"x" * 5000)
+
+
 class TestSoloParaQuienLoPidio:
     def test_otro_usuario_no_lo_ve(self, cliente):
         _, trabajo_id = _por_detras(

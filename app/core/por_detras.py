@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import gzip
 import json
 import logging
 import re
@@ -44,6 +45,12 @@ RUTAS_PESADAS = re.compile(
 )
 # Más que esto no se guarda en memoria: pasa derecho como antes.
 MAX_CUERPO = 250 * 1024 * 1024
+# Lo que se guarda se comprime aquí, en el hilo del trabajo, y no al bajarlo:
+# la compresión de siempre (GZipMiddleware, nivel 9) corre en el hilo que
+# atiende a todos, y con la mesa del 22-10 (41 MB) lo frenaba 2 a 4 s en el
+# contenedor (revisión del 23-10). Nivel 6: casi lo mismo de pequeño, varias
+# veces más rápido.
+NIVEL_GZIP = 6
 
 
 def _cabecera(scope: dict, nombre: bytes) -> Optional[bytes]:
@@ -71,6 +78,21 @@ def dueno_del_token(scope: dict) -> Optional[str]:
         return None
     sub = datos.get("sub")
     return str(sub) if sub else None
+
+
+def comprimir_si_conviene(
+    scope: dict, cabeceras: list[tuple[bytes, bytes]], cuerpo: bytes
+) -> tuple[list[tuple[bytes, bytes]], bytes]:
+    """La respuesta comprimida con gzip, si el navegador lo acepta y vale la
+    pena. Así la mesa de 41 MB queda guardada en menos de 1 MB."""
+    acepta = (_cabecera(scope, b"accept-encoding") or b"").lower()
+    ya_viene = any(k.lower() == b"content-encoding" for k, _ in cabeceras)
+    if len(cuerpo) < 1024 or b"gzip" not in acepta or ya_viene:
+        return cabeceras, cuerpo
+    otras = [(k, v) for k, v in cabeceras if k.lower() not in (b"content-length", b"vary")]
+    return otras + [(b"content-encoding", b"gzip"), (b"vary", b"Accept-Encoding")], gzip.compress(
+        cuerpo, compresslevel=NIVEL_GZIP
+    )
 
 
 def _json(status: int, datos: dict, extra: Optional[list] = None) -> tuple[dict, dict]:
@@ -120,11 +142,14 @@ async def _correr(app: Any, scope: dict, cuerpo: bytes, trabajo: registro.Trabaj
             {"detail": f"El motor tuvo un error al hacer el trabajo: {e}"}, ensure_ascii=False
         ).encode("utf-8")
         cabeceras = [(b"content-type", b"application/json")]
+    largo = len(cuerpo_respuesta)
+    cabeceras, cuerpo_respuesta = comprimir_si_conviene(scope, cabeceras, cuerpo_respuesta)
     registro.terminar(trabajo.id, status, cabeceras, cuerpo_respuesta)
     segundos = time.monotonic() - trabajo.inicio
     logger.info(
         f"[POR DETRÁS {trabajo.id}] {trabajo.metodo} {trabajo.ruta} terminó en "
-        f"{segundos:.1f}s (estado {status}, {len(cuerpo_respuesta) / 1e6:.1f} MB)"
+        f"{segundos:.1f}s (estado {status}, {largo / 1e6:.1f} MB, "
+        f"guardados {len(cuerpo_respuesta) / 1e6:.1f} MB)"
     )
     try:
         from app.services import tiempos_peticiones
