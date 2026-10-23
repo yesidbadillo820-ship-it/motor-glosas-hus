@@ -42,9 +42,19 @@ prestado».
 chat): `CARGAR_SOCORRO_23OCT.xlsx`, con las hojas RESPUESTAS,
 DECIDE_EL_AUDITOR, FECHA_FUTURA_NO_CARGAR, YA_CARGADAS_CAMBIO_TEXTO y LEEME.
 
+**Cargue y verificación (23-10, 10:40).** El auditor cargó las 661. La
+verificación de SIIFA dio 639 registradas, 0 con diferencias, 22 sin
+respuesta y 0 que no aparecen. Quedaron 223 constancias en PDF en
+`D:\USUARIO CARTERA\Documents\SIIFA\SOCORRO\EVIDENCIAS_23OCT`. Se entregó
+el Word `CARGUE_SIIFA_SOCORRO_23OCT.docx`.
+
 #### PENDIENTE
-- Cargar las 661 (piloto con 1 de SANITAS y después el resto) y verificarlas con
-  `siifa_verificar_cargue.py`.
+- **22 glosas siguen sin respuesta** después del cargue del 23-10. Hay que
+  volver a subirlas antes del 28-10, que es el primer vencimiento. Se
+  reintentan con `--saltar-csv` de los dos reportes, el del piloto y el del
+  cargue. Si siguen sin respuesta, se arma un archivo solo con ellas a partir
+  de `verificacion_socorro_23oct.xlsx`, para lo cual el auditor tiene que
+  subir ese archivo.
 - Las 30 de EPS SURA formuladas en marzo ($27.929.622), entre ellas
   DHMB1034921: decidir si van con RE9901 o con RE9502. Vencen el 29-10 si se
   cuenta desde que la EPS las subió a SIIFA (07-10).
