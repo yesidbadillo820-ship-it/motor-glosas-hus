@@ -54,6 +54,14 @@ diferencias y 0 sin respuesta. Se actualizó el Word con eso. Las constancias
 en PDF de `EVIDENCIAS_23OCT` se sacaron a las 10:40, antes del reintento: en
 las facturas de esas 22 todavía no aparece la respuesta.
 
+**Informe de las 3.557** (pedido del auditor: «acomodando esas 3.000 y algo
+aunque solo se hubieran subido pocas»). Se entregó el Word
+`SIIFA_SOCORRO_RESPUESTAS_22OCT_3557.docx`, con el destino de cada glosa del
+archivo de la clínica. 3.305 están registradas en SIIFA, por $149.034.444:
+860 se respondieron el 30-09, 1.784 el 19-10 y 661 el 23-10. Quedan 252, por
+$34.132.701: 30 de EPS SURA esperan la decisión del auditor y 222 tienen fecha
+09-11. El total del archivo es $183.167.145 en 1.212 facturas.
+
 #### PENDIENTE
 - Si hacen falta constancias de las 22 reintentadas, volver a correr
   `siifa_verificar_cargue.py` con `--constancias` en una carpeta nueva.
