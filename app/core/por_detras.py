@@ -5,8 +5,9 @@ a los 100 segundos, y en el PC de cartera «Abrir mesa en pantalla» con la hoja
 del 22-10 pasó de ese tiempo (23-10-2026).
 
 Cómo funciona. La pantalla manda la petición de siempre, con la cabecera
-`X-Por-Detras: 1`. Si la ruta es de las pesadas, esta capa:
-1. recibe el archivo completo;
+`X-Por-Detras: 1`. Si la ruta es de las pesadas y el usuario puede usarla,
+esta capa:
+1. recibe el archivo completo (o nada, si es una descarga);
 2. contesta enseguida 202 con el número del trabajo;
 3. corre la misma petición en un hilo aparte, por las mismas rutas de siempre
    (los mismos permisos, las mismas validaciones, los mismos mensajes de
@@ -38,11 +39,17 @@ from app.services import por_detras as registro
 
 logger = logging.getLogger("motor_glosas")
 
-# Las rutas que reciben la hoja de trabajo entera. Con la del 22-10 son las que
-# tardan: leer 11.239 renglones, armar el acta o abrir la mesa con todos ellos.
-RUTAS_PESADAS = re.compile(
-    r"^/conciliaciones/(?:acta-excel/armar|mesa/abrir|mesa/\d+/completar-con-(?:hoja|mallas))$"
-)
+# Las rutas que reciben la hoja de trabajo o el acta enteras, y las descargas
+# de la mesa. Con la hoja del 22-10 (11.239 renglones) son las que tardan. La
+# revisión del 23-10 midió en el contenedor el acta de la mesa en 14-16 s y la
+# optimizada en 29-36 s: en un PC cinco veces más lento, también pasan de 100.
+RUTAS_PESADAS = {
+    "POST": re.compile(
+        r"^/conciliaciones/(?:acta-excel/(?:armar|aprender|revisar|optimizar|pdf)"
+        r"|mesa/abrir|mesa/\d+/completar-con-(?:hoja|mallas))$"
+    ),
+    "GET": re.compile(r"^/conciliaciones/mesa/\d+/acta(?:-optimizada)?\.(?:xlsx|xlsm|pdf)$"),
+}
 # Más que esto no se guarda en memoria: pasa derecho como antes.
 MAX_CUERPO = 250 * 1024 * 1024
 # Lo que se guarda se comprime aquí, en el hilo del trabajo, y no al bajarlo:
@@ -61,9 +68,8 @@ def _cabecera(scope: dict, nombre: bytes) -> Optional[bytes]:
 
 
 def dueno_del_token(scope: dict) -> Optional[str]:
-    """El correo del usuario que manda la petición, o None si no trae un token
-    válido. La ruta lo vuelve a revisar todo (usuario activo, rol): esto solo
-    sirve para que cada trabajo lo vea únicamente quien lo pidió."""
+    """El correo que dice el token de la petición, o None si no trae uno
+    válido. Solo la firma: el usuario lo revisa `usuario_que_puede`."""
     from jose import JWTError, jwt
 
     from app.core.config import get_settings
@@ -78,6 +84,47 @@ def dueno_del_token(scope: dict) -> Optional[str]:
         return None
     sub = datos.get("sub")
     return str(sub) if sub else None
+
+
+def usuario_que_puede(scope: dict) -> Optional[str]:
+    """El correo del usuario, si puede usar estas rutas; si no, None.
+
+    Lo mismo que pide la ruta (`get_auditor_o_superior`): que exista, esté
+    activo, ya haya cambiado la clave inicial y sea auditor o superior. La
+    revisión del 23-10 encontró que con solo la firma del token, una cuenta
+    desactivada o sin el rol alcanzaba a guardar su envío en memoria y a
+    ocupar un cupo antes de que la ruta la rechazara. Ahora esa petición pasa
+    derecho y la ruta contesta lo de siempre (401, 403, 428).
+
+    Consulta la base: se llama desde otro hilo.
+    """
+    import inspect
+
+    from app.database import get_db
+    from app.models.db import ROL_AUDITOR, ROL_COORDINADOR, ROL_SUPER_ADMIN, UsuarioRecord
+
+    correo = dueno_del_token(scope)
+    if correo is None:
+        return None
+    app = scope.get("app")
+    fabrica = (getattr(app, "dependency_overrides", None) or {}).get(get_db, get_db)
+    hecho = fabrica()
+    db = next(hecho) if inspect.isgenerator(hecho) else hecho
+    try:
+        usuario = (
+            db.query(UsuarioRecord)
+            .filter(UsuarioRecord.email == correo, UsuarioRecord.activo == 1)
+            .first()
+        )
+        puede = (
+            usuario is not None
+            and not getattr(usuario, "must_change_password", 0)
+            and usuario.rol in (ROL_SUPER_ADMIN, ROL_COORDINADOR, ROL_AUDITOR)
+        )
+    finally:
+        if inspect.isgenerator(hecho):
+            hecho.close()
+    return correo if puede else None
 
 
 def comprimir_si_conviene(
@@ -168,43 +215,52 @@ class PorDetras:
         self.app = app
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
+        metodo = scope.get("method") or ""
+        rutas = RUTAS_PESADAS.get(metodo)
         if (
             scope.get("type") != "http"
-            or scope.get("method") != "POST"
+            or rutas is None
             or (_cabecera(scope, b"x-por-detras") or b"") != b"1"
-            or not RUTAS_PESADAS.match(scope.get("path") or "")
+            or not rutas.match(scope.get("path") or "")
         ):
             await self.app(scope, receive, send)
             return
-        dueno = dueno_del_token(scope)
         largo = (_cabecera(scope, b"content-length") or b"").decode("latin-1").strip()
-        if dueno is None or not largo.isdigit() or int(largo) > MAX_CUERPO:
-            # Sin sesión, o un envío que no conviene guardar en memoria: pasa
-            # derecho y la ruta contesta lo de siempre (401, 413…).
+        if metodo == "GET" and not largo:
+            largo = "0"  # una descarga no trae cuerpo
+        if not largo.isdigit() or int(largo) > MAX_CUERPO:
+            # Un envío que no conviene guardar en memoria: pasa derecho.
             await self.app(scope, receive, send)
+            return
+        dueno = await asyncio.to_thread(usuario_que_puede, scope)
+        if dueno is None:
+            # Sin sesión o sin permiso: la ruta contesta lo de siempre.
+            await self.app(scope, receive, send)
+            return
+        # Antes de recibir el archivo: si no hay cupo, no se guarda nada.
+        try:
+            registro.puede_empezar(dueno)
+        except registro.Ocupado as e:
+            await self._contestar(send, e.status, str(e))
             return
 
         cuerpo = bytearray()
         while True:
             mensaje = await receive()
             if mensaje["type"] == "http.disconnect":
-                return  # la pantalla se fue antes de terminar de mandar
+                # La pantalla se fue antes de terminar de mandar. Se contesta
+                # igual (nadie lo va a leer): sin respuesta, las capas de afuera
+                # lo anotan como una falla del motor.
+                await self._contestar(send, 400, "La subida se cortó antes de terminar.")
+                return
             cuerpo += mensaje.get("body", b"")
             if not mensaje.get("more_body", False):
                 break
 
-        trabajo = registro.nuevo(dueno, "POST", scope["path"])
-        if trabajo is None:
-            for m in _json(
-                503,
-                {
-                    "detail": (
-                        f"El motor ya está haciendo {registro.MAX_EN_CURSO} trabajos pesados "
-                        "(hojas de trabajo grandes). Espere a que termine uno y vuelva a intentar."
-                    )
-                },
-            ):
-                await send(m)
+        try:
+            trabajo = registro.nuevo(dueno, metodo, scope["path"])
+        except registro.Ocupado as e:
+            await self._contestar(send, e.status, str(e))
             return
 
         copia = dict(scope)
@@ -226,4 +282,9 @@ class PorDetras:
             {"trabajo_id": trabajo.id, "estado": registro.EN_CURSO},
             [(b"x-trabajo-id", trabajo.id.encode())],
         ):
+            await send(m)
+
+    @staticmethod
+    async def _contestar(send: Any, status: int, detalle: str) -> None:
+        for m in _json(status, {"detail": detalle}):
             await send(m)

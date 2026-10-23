@@ -204,6 +204,7 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
     from reportlab.platypus import (
         Image,
         KeepTogether,
+        LongTable,
         Paragraph,
         SimpleDocTemplate,
         Spacer,
@@ -248,7 +249,29 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
     margen = 22
     ancho = pagina[0] - 2 * margen
     total = totales(acta)
-    p = Paragraph
+
+    class _ParrafoQueRecuerda(Paragraph):
+        """Un párrafo que no vuelve a medirse si el ancho no cambió.
+
+        23-10-2026: al partir la tabla en páginas, reportlab mide cada celda
+        unas 13 veces, y con las descripciones de la hoja del 22-10 (1.239 de
+        más de 5.000 letras) era lo que más tardaba. La medida solo depende
+        del ancho (`Paragraph.wrap` no usa el alto): con el mismo ancho, la
+        misma respuesta. Con 200 renglones reales: de 13,0 s a 6,3 s, con el
+        mismo PDF.
+        """
+
+        def wrap(self, availWidth, availHeight):
+            medida = self.__dict__.get("_medida")
+            if medida is not None and medida[0] == availWidth:
+                _, self.width, self._wrapWidths, self.blPara, self.height = medida
+                return self.width, self.height
+            resultado = Paragraph.wrap(self, availWidth, availHeight)
+            if hasattr(self, "blPara"):
+                self._medida = (availWidth, self.width, self._wrapWidths, self.blPara, self.height)
+            return resultado
+
+    p = _ParrafoQueRecuerda
 
     # ── 1. Logos y título ──
     izq, der = logos_del_modelo(modelo)
@@ -373,27 +396,34 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
         (20, "valor_refacturar"),
     ):
         fila_total[i] = p(pesos(total[clave]), e_total)
-    filas.append(fila_total)
-    ultima = len(filas) - 1
+    rejilla = [
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("BOX", (0, 0), (-1, -1), 0.6, linea),
+        ("INNERGRID", (0, 0), (-1, -1), 0.3, linea),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+    ]
     # Un renglón puede ser más alto que una hoja (en el acta NUEVA_1 hay
     # descripciones de 570 puntos): se parte entre dos páginas en vez de
     # tumbar el PDF entero.
-    tabla = Table(filas, colWidths=anchos, repeatRows=1, splitInRow=1)
-    tabla.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), azul),
-                ("BACKGROUND", (0, ultima), (-1, ultima), azul),
-                ("SPAN", (6, ultima), (7, ultima)),
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("BOX", (0, 0), (-1, -1), 0.6, linea),
-                ("INNERGRID", (0, 0), (-1, -1), 0.3, linea),
-                ("LEFTPADDING", (0, 0), (-1, -1), 2),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
-                ("TOPPADDING", (0, 0), (-1, -1), 2),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-            ]
-        )
+    #
+    # 23-10-2026: el acta de la mesa del 22-10 (11.239 renglones) no terminaba
+    # el PDF ni en 14 minutos, y pasaba de 3 GB. Cada vez que la tabla se parte
+    # en una página, reportlab vuelve a calcular las celdas combinadas de TODO
+    # lo que falta, y la única era «TOTAL», en la última fila: con mil páginas,
+    # mil veces la tabla entera. Ahora la fila TOTAL va en su propia tablita,
+    # pegada debajo y con el mismo ancho de columnas, y la tabla de los
+    # renglones es una LongTable (deja de medir cuando la hoja se llena). Con
+    # 11.239 renglones de prueba (descripciones de unas 250 letras): 68 s y
+    # 673 MB en el contenedor. Con los de verdad la mesa entera sigue siendo
+    # enorme (unas 12.900 páginas, por las descripciones largas): ver P-110.
+    tabla = LongTable(filas, colWidths=anchos, repeatRows=1, splitInRow=1)
+    tabla.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), azul)] + rejilla))
+    tabla_total = Table([fila_total], colWidths=anchos)
+    tabla_total.setStyle(
+        TableStyle([("BACKGROUND", (0, 0), (-1, 0), azul), ("SPAN", (6, 0), (7, 0))] + rejilla)
     )
 
     # ── 5. Observaciones y mérito ejecutivo ──
@@ -509,6 +539,7 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
             fila2,
             Spacer(1, 4),
             tabla,
+            tabla_total,
             Spacer(1, 2),
             KeepTogether([pie, Spacer(1, 6), cuadro_firmas]),
         ],

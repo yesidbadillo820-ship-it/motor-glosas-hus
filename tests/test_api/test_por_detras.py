@@ -53,6 +53,8 @@ def _token(correo: str) -> dict:
 
 YESID = _token("aud@hus.gov.co")
 OTRO = _token("otro@hus.gov.co")
+TERCERO = _token("tercero@hus.gov.co")
+CUARTO = _token("cuarto@hus.gov.co")
 POR_DETRAS = {"X-Por-Detras": "1"}
 
 
@@ -70,6 +72,14 @@ def cliente(tmp_path):
         [
             UsuarioRecord(email="aud@hus.gov.co", rol="COORDINADOR", activo=1),
             UsuarioRecord(email="otro@hus.gov.co", rol="COORDINADOR", activo=1),
+            UsuarioRecord(email="tercero@hus.gov.co", rol="AUDITOR", activo=1),
+            UsuarioRecord(email="cuarto@hus.gov.co", rol="SUPER_ADMIN", activo=1),
+            # Los que la ruta rechaza: tampoco pueden ir por detrás.
+            UsuarioRecord(email="inactivo@hus.gov.co", rol="COORDINADOR", activo=0),
+            UsuarioRecord(
+                email="temporal@hus.gov.co", rol="COORDINADOR", activo=1, must_change_password=1
+            ),
+            UsuarioRecord(email="consulta@hus.gov.co", rol="VIEWER", activo=1),
         ]
     )
     s.commit()
@@ -103,8 +113,8 @@ def _esperar(cliente, trabajo_id: str, cabeceras=YESID, tope: float = 60) -> dic
     raise AssertionError("el trabajo no terminó")
 
 
-def _por_detras(cliente, ruta: str, **kwargs):
-    r = cliente.post(ruta, headers={**YESID, **POR_DETRAS}, **kwargs)
+def _por_detras(cliente, ruta: str, metodo: str = "post", **kwargs):
+    r = getattr(cliente, metodo)(ruta, headers={**YESID, **POR_DETRAS}, **kwargs)
     assert r.status_code == 202, r.text
     trabajo_id = r.headers["x-trabajo-id"]
     assert r.json() == {"trabajo_id": trabajo_id, "estado": "en_curso"}
@@ -162,6 +172,30 @@ class TestLaRespuestaEsLaDeSiempre:
         )
         assert r.status_code == 200
         assert r.json()["lineas"] == 2
+
+
+class TestLasDescargasDeLaMesa:
+    """Revisión del 23-10: el acta de la mesa grande tardó 14-16 s y la
+    optimizada 29-36 s en el contenedor; en el PC también pasarían de 100."""
+
+    @pytest.mark.parametrize("archivo", ["acta.xlsx", "acta-optimizada.xlsx"])
+    def test_bajan_igual_que_directo(self, cliente, archivo):
+        mesa = cliente.post(
+            "/conciliaciones/mesa/abrir",
+            headers=YESID,
+            files={"facturas": ("hoja.xlsx", HOJA)},
+            data={"numero_acta": "900"},
+        ).json()
+        ruta = f"/conciliaciones/mesa/{mesa['id']}/{archivo}"
+        directo = cliente.get(ruta, headers=YESID)
+        r, _ = _por_detras(cliente, ruta, metodo="get")
+        assert r.status_code == directo.status_code == 200
+        assert r.headers["content-disposition"] == directo.headers["content-disposition"]
+        assert r.content[:2] == b"PK"
+
+    def test_una_mesa_que_no_existe_da_su_404(self, cliente):
+        r, _ = _por_detras(cliente, "/conciliaciones/mesa/999/acta.xlsx", metodo="get")
+        assert r.status_code == 404
 
 
 class TestSeGuardaComprimida:
@@ -236,16 +270,39 @@ class TestLoDemasPasaDerecho:
         assert r.status_code == 401
         assert registro.en_curso() == 0
 
+    @pytest.mark.parametrize(
+        "correo, estado",
+        [
+            ("nadie@hus.gov.co", 401),  # no existe
+            ("inactivo@hus.gov.co", 401),  # cuenta desactivada
+            ("temporal@hus.gov.co", 428),  # no ha cambiado la clave inicial
+            ("consulta@hus.gov.co", 403),  # sin el rol
+        ],
+    )
+    def test_quien_la_ruta_rechaza_no_va_por_detras(self, cliente, correo, estado):
+        """Revisión del 23-10: con un token bien firmado de una cuenta que la
+        ruta rechaza, la capa guardaba el envío en memoria y ocupaba un cupo.
+        Ahora pasa derecho y la ruta contesta lo de siempre."""
+        r = cliente.post(
+            "/conciliaciones/acta-excel/armar",
+            headers={**_token(correo), **POR_DETRAS},
+            files={"facturas": ("h.xlsx", HOJA)},
+        )
+        assert r.status_code == estado
+        assert "x-trabajo-id" not in r.headers
+        assert registro.en_curso() == 0
+
     def test_una_ruta_que_no_es_pesada_no_va_por_detras(self, cliente):
         r = cliente.get("/conciliaciones/mesa", headers={**YESID, **POR_DETRAS})
         assert r.status_code == 200 and isinstance(r.json(), list)
 
 
 class TestMientrasCorre:
-    def test_la_ocupacion_lo_cuenta_y_hay_tope(self, cliente, monkeypatch):
+    def test_la_ocupacion_lo_cuenta_y_hay_topes(self, cliente, monkeypatch):
         """Mientras corre, el autodespliegue ve al motor ocupado (si se
-        reiniciara, el trabajo se perdería). Y no se aceptan más de
-        MAX_EN_CURSO a la vez: en Python los hilos no se reparten los núcleos."""
+        reiniciara, el trabajo se perdería). No se aceptan más de MAX_EN_CURSO
+        a la vez (en Python los hilos no se reparten los núcleos), ni más de
+        uno por persona: un doble clic abría la mesa dos veces."""
         from app.services import acta_conciliacion_armar as armador
 
         soltar = threading.Event()
@@ -256,13 +313,14 @@ class TestMientrasCorre:
             return original(*a, **k)
 
         monkeypatch.setattr(armador, "preparar_un_archivo", lento)
+        quienes = [YESID, OTRO, TERCERO]
         ids = []
         try:
-            for _ in range(registro.MAX_EN_CURSO):
+            for quien in quienes:
                 inicio = time.monotonic()
                 r = cliente.post(
                     "/conciliaciones/acta-excel/armar",
-                    headers={**YESID, **POR_DETRAS},
+                    headers={**quien, **POR_DETRAS},
                     files={"facturas": ("h.xlsx", HOJA)},
                     data={"solo_revisar": "true"},
                 )
@@ -280,29 +338,101 @@ class TestMientrasCorre:
             assert e["estado"] == "en_curso"
             r = cliente.get(f"/por-detras/{ids[0]}/respuesta", headers=YESID)
             assert r.status_code == 409
-            otro = cliente.post(
+            # La misma persona otra vez: 409, con lo que lleva el suyo.
+            otra_vez = cliente.post(
                 "/conciliaciones/acta-excel/armar",
                 headers={**YESID, **POR_DETRAS},
+                files={"facturas": ("h.xlsx", HOJA)},
+            )
+            assert otra_vez.status_code == 409
+            assert "Usted ya tiene un trabajo pesado corriendo" in otra_vez.json()["detail"]
+            # Otra persona, con los tres cupos ocupados: 503.
+            otro = cliente.post(
+                "/conciliaciones/acta-excel/armar",
+                headers={**CUARTO, **POR_DETRAS},
                 files={"facturas": ("h.xlsx", HOJA)},
             )
             assert otro.status_code == 503
             assert "trabajos pesados" in otro.json()["detail"]
         finally:
             soltar.set()
-        for trabajo_id in ids:
-            _esperar(cliente, trabajo_id)
+        for trabajo_id, quien in zip(ids, quienes):
+            _esperar(cliente, trabajo_id, cabeceras=quien)
         assert cliente.get("/sistema/ocupacion").json()["trabajos_por_detras_en_curso"] == 0
+
+    def test_diagnostico_lo_cuenta_una_vez_con_lo_que_tardo(self, cliente):
+        """Revisión del 23-10: el cronómetro anotaba el «empecé» y el trabajo
+        anotaba lo que tardó: «Diagnóstico» contaba dos veces cada uno."""
+        from app.services import tiempos_peticiones
+
+        tiempos_peticiones.reiniciar()
+        _por_detras(
+            cliente,
+            "/conciliaciones/acta-excel/armar",
+            files={"facturas": ("h.xlsx", HOJA)},
+            data={"solo_revisar": "true"},
+        )
+        filas = [
+            f
+            for f in tiempos_peticiones.resumen(100)["por_pantalla"]
+            if "acta-excel/armar" in f["ruta"]
+        ]
+        assert [f["veces"] for f in filas] == [1]
+        # Y las preguntas de la pantalla quedan en una sola fila por ruta.
+        por_detras = [
+            f["ruta"]
+            for f in tiempos_peticiones.resumen(100)["por_pantalla"]
+            if "por-detras" in f["ruta"]
+        ]
+        assert all("{id}" in ruta for ruta in por_detras), por_detras
+
+
+def test_si_la_subida_se_corta_se_contesta_igual():
+    """Revisión del 23-10: si la pantalla se iba a mitad de la subida, la capa
+    no contestaba y las capas de afuera lo anotaban como una falla del motor
+    («No response returned», un 500 en Diagnóstico)."""
+    import asyncio
+
+    from app.core import por_detras as capa
+
+    enviado = []
+
+    async def receive():
+        return {"type": "http.disconnect"}
+
+    async def send(m):
+        enviado.append(m)
+
+    async def ruta(scope, rcv, snd):  # pragma: no cover - no debe llegar
+        raise AssertionError("no debía pasar a la ruta")
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/conciliaciones/mesa/abrir",
+        "headers": [(b"x-por-detras", b"1"), (b"content-length", b"1000000")],
+    }
+    original = capa.usuario_que_puede
+    capa.usuario_que_puede = lambda s: "aud@hus.gov.co"
+    registro.reiniciar_para_pruebas()
+    try:
+        asyncio.run(capa.PorDetras(ruta)(scope, receive, send))
+    finally:
+        capa.usuario_que_puede = original
+    assert enviado[0]["type"] == "http.response.start" and enviado[0]["status"] == 400
+    assert registro.en_curso() == 0
 
 
 class TestElRegistro:
-    def test_lo_viejo_se_olvida(self, monkeypatch):
+    def test_lo_viejo_se_olvida_aunque_no_llegue_otro(self, monkeypatch):
+        """Revisión del 23-10: la limpieza solo corría al empezar otro trabajo,
+        y lo de hace horas seguía en memoria."""
         registro.reiniciar_para_pruebas()
         t = registro.nuevo("a@b", "POST", "/x")
         registro.terminar(t.id, 200, [], b"{}")
         assert registro.consultar(t.id, "a@b") is not None
         reloj = time.monotonic() + registro.SEGUNDOS_GUARDADA + 1
         monkeypatch.setattr(registro.time, "monotonic", lambda: reloj)
-        registro.nuevo("a@b", "POST", "/x")  # cada trabajo nuevo limpia lo viejo
         assert registro.consultar(t.id, "a@b") is None
         registro.reiniciar_para_pruebas()
 
@@ -312,11 +442,22 @@ class TestElRegistro:
         viejo = registro.nuevo("a@b", "POST", "/x")
         registro.terminar(viejo.id, 200, [], b"123456")
         nuevo = registro.nuevo("a@b", "POST", "/x")
-        corriendo = registro.nuevo("a@b", "POST", "/x")
+        corriendo = registro.nuevo("c@d", "POST", "/x")
         registro.terminar(nuevo.id, 200, [], b"123456")
         assert registro.consultar(viejo.id, "a@b") is None
         assert registro.consultar(nuevo.id, "a@b") is not None
-        assert registro.consultar(corriendo.id, "a@b") is not None  # lo que corre no se toca
+        assert registro.consultar(corriendo.id, "c@d") is not None  # lo que corre no se toca
+        registro.reiniciar_para_pruebas()
+
+    def test_uno_por_persona(self):
+        registro.reiniciar_para_pruebas()
+        t = registro.nuevo("a@b", "POST", "/x")
+        with pytest.raises(registro.Ocupado) as e:
+            registro.puede_empezar("a@b")
+        assert e.value.status == 409
+        registro.puede_empezar("c@d")  # otra persona sí
+        registro.terminar(t.id, 200, [], b"{}")
+        registro.puede_empezar("a@b")  # ya terminó el suyo
         registro.reiniciar_para_pruebas()
 
 
@@ -351,16 +492,22 @@ def _correr(guion_fetch: str, cuerpo: str):
     if not shutil.which("node"):  # pragma: no cover
         pytest.skip("node no está instalado en este entorno")
     t = PAGINA.read_text(encoding="utf-8")
-    variables = "\n".join(
-        next(linea for linea in t.splitlines() if linea.startswith(v))
-        for v in ("var POR_DETRAS_CADA_MS", "var POR_DETRAS_FALLOS")
-    )
+    i = t.index("var POR_DETRAS_CADA_MS")
+    variables = t[i : t.index("\n\n", t.index("var POR_DETRAS_PUDO_SEGUIR"))]
     guion = (
         _STUBS
         + variables
         + "\nPOR_DETRAS_CADA_MS = 0;\n"
-        + _funcion(t, "fetchPorDetras")
-        + _funcion(t, "porDetrasTexto")
+        + "".join(
+            _funcion(t, n)
+            for n in (
+                "_servidorNoDisponible",
+                "porDetrasAviso",
+                "fetchPorDetras",
+                "_fetchPorDetras",
+                "porDetrasTexto",
+            )
+        )
         + guion_fetch
         + "\n(async function(){ var RESULTADO;\n"
         + cuerpo
@@ -466,6 +613,97 @@ RESULTADO = {status: resp.status, cuerpo: await resp.json()};
         )
         assert r == {"status": 404, "cuerpo": {"detail": "Ese trabajo ya no está en el motor."}}
 
+    def test_un_doble_clic_no_lanza_dos_trabajos(self):
+        r = _correr(
+            _MOTOR,
+            """
+var primero = fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', headers: authH()});
+var segundo = await fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', headers: authH()});
+var uno = await primero;
+var tercero = await fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', headers: authH()});
+RESULTADO = {segundo: segundo.status, detalle: (await segundo.json()).detail, primero: uno.status,
+             tercero: tercero.status, arranques: LLAMADAS.filter(function(l){ return l[0] === '/conciliaciones/mesa/abrir'; }).length};
+""",
+        )
+        assert r["segundo"] == 409 and "Ya hay un trabajo pesado corriendo" in r["detalle"]
+        assert r["primero"] == 201
+        assert r["tercero"] == 201  # terminado el primero, se puede otra vez
+        assert r["arranques"] == 2
+
+    def test_un_tropiezo_al_bajar_el_resultado_no_lo_pierde(self):
+        """Revisión del 23-10: un solo 502/524 del túnel al bajar el resultado
+        se tomaba como error, y al repetir «Abrir mesa» quedaba duplicada."""
+        r = _correr(
+            r"""
+var BAJADAS = 0;
+async function fetch(url, o){
+  if(url === '/conciliaciones/mesa/abrir') return respuesta(202, {}, {'x-trabajo-id': 'abc'});
+  if(url === '/por-detras/abc') return respuesta(200, {estado: 'listo', segundos: 30});
+  BAJADAS++;
+  if(BAJADAS === 1) return respuesta(524, {});
+  if(BAJADAS === 2) throw new TypeError('Failed to fetch');
+  return respuesta(201, {id: 7});
+}
+""",
+            """
+var resp = await fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', headers: authH()});
+RESULTADO = {status: resp.status, bajadas: BAJADAS};
+""",
+        )
+        assert r == {"status": 201, "bajadas": 3}
+
+    def test_si_no_se_puede_bajar_dice_que_si_termino(self):
+        r = _correr(
+            r"""
+POR_DETRAS_SIN_RED_MS = -1;   // se rinde a la primera
+async function fetch(url, o){
+  if(url === '/conciliaciones/mesa/abrir') return respuesta(202, {}, {'x-trabajo-id': 'abc'});
+  if(url === '/por-detras/abc') return respuesta(200, {estado: 'listo', segundos: 30});
+  return respuesta(502, {});
+}
+""",
+            """
+var resp = await fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', headers: authH()});
+RESULTADO = {ok: resp.ok, detalle: (await resp.json()).detail};
+""",
+        )
+        assert r["ok"] is False
+        assert "terminó en el motor" in r["detalle"] and "no la abra otra vez" in r["detalle"]
+
+    def test_sin_conexion_avisa_y_al_rendirse_dice_que_pudo_seguir(self):
+        r = _correr(
+            r"""
+POR_DETRAS_SIN_RED_MS = -1;
+async function fetch(url, o){
+  if(url === '/conciliaciones/mesa/abrir') return respuesta(202, {}, {'x-trabajo-id': 'abc'});
+  throw new TypeError('Failed to fetch');
+}
+""",
+            """
+var avisos = [];
+var resp = await fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', headers: authH()},
+  function(s, sinRed){ avisos.push(porDetrasTexto('Armando la mesa…', s, sinRed)); });
+RESULTADO = {detalle: (await resp.json()).detail, avisos: avisos};
+""",
+        )
+        assert "Se perdió la conexión" in r["detalle"] and "Retomar una mesa" in r["detalle"]
+        assert r["avisos"] and "Sin conexión con el motor; reintentando" in r["avisos"][-1]
+
+    def test_la_clave_temporal_corta_la_espera(self):
+        r = _correr(
+            r"""
+async function fetch(url, o){
+  if(url === '/conciliaciones/mesa/abrir') return respuesta(202, {}, {'x-trabajo-id': 'abc'});
+  return respuesta(428, {detail: 'Debe cambiar la contraseña inicial'});
+}
+""",
+            """
+var resp = await fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', headers: authH()});
+RESULTADO = resp.status;
+""",
+        )
+        assert r == 428
+
     def test_el_texto_dice_que_sigue_vivo(self):
         assert (
             _correr("", "RESULTADO = porDetrasTexto('Armando la mesa…', 5);")
@@ -476,14 +714,43 @@ RESULTADO = {status: resp.status, cuerpo: await resp.json()};
 
 
 def test_los_botones_pesados_esperan_por_detras():
-    """Los cinco botones que suben la hoja de trabajo (o las mallas)."""
+    """Los cinco botones que suben la hoja de trabajo (o las mallas), las tres
+    descargas de la mesa y los tres del acta en Excel (revisión del 23-10)."""
     t = PAGINA.read_text(encoding="utf-8")
     for ruta in (
         r"'/conciliaciones/acta-excel/armar'",
         r"'/conciliaciones/mesa/abrir'",
         r"'/completar-con-hoja'",
         r"'/completar-con-mallas'",
+        r"'/acta\.xlsx'",
+        r"'/acta\.pdf'",
+        r"'/acta-optimizada\.xlsx'",
+        r"'/conciliaciones/acta-excel/revisar'",
+        r"'/conciliaciones/acta-excel/optimizar'",
+        r"'/conciliaciones/acta-excel/pdf'",
     ):
         assert not re.search(r"await fetch\([^)]*" + ruta, t), ruta
         assert re.search(r"fetchPorDetras\([^)]*" + ruta, t), ruta
     assert len(re.findall(r"fetchPorDetras\('/conciliaciones/acta-excel/armar'", t)) == 2
+
+
+def test_cada_ruta_de_la_pantalla_la_toma_la_capa():
+    """Lo que la pantalla pide por detrás, la capa lo reconoce (si no, pasa
+    derecho y vuelve el 524 sin que nadie lo note)."""
+    from app.core.por_detras import RUTAS_PESADAS
+
+    for metodo, ruta in (
+        ("POST", "/conciliaciones/acta-excel/armar"),
+        ("POST", "/conciliaciones/acta-excel/revisar"),
+        ("POST", "/conciliaciones/acta-excel/optimizar"),
+        ("POST", "/conciliaciones/acta-excel/pdf"),
+        ("POST", "/conciliaciones/mesa/abrir"),
+        ("POST", "/conciliaciones/mesa/12/completar-con-hoja"),
+        ("POST", "/conciliaciones/mesa/12/completar-con-mallas"),
+        ("GET", "/conciliaciones/mesa/12/acta.xlsx"),
+        ("GET", "/conciliaciones/mesa/12/acta.pdf"),
+        ("GET", "/conciliaciones/mesa/12/acta-optimizada.xlsx"),
+    ):
+        assert RUTAS_PESADAS[metodo].match(ruta), (metodo, ruta)
+    assert not RUTAS_PESADAS["GET"].match("/conciliaciones/mesa/12")
+    assert "DELETE" not in RUTAS_PESADAS

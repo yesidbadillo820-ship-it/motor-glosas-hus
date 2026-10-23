@@ -1910,20 +1910,26 @@ async def _cronometro_middleware(request, call_next):
 
     _inicio = _t.perf_counter()
     _estado = 500
+    _por_detras = False
     try:
         respuesta = await call_next(request)
         _estado = getattr(respuesta, "status_code", 200)
+        # El «empecé» de un trabajo por detrás no se anota: lo que de verdad
+        # tardó lo anota el trabajo al terminar (app/core/por_detras.py). Si
+        # no, «Diagnóstico» lo contaba dos veces (revisión del 23-10).
+        _por_detras = "x-trabajo-id" in respuesta.headers
         return respuesta
     finally:
         try:
             from app.services.tiempos_peticiones import anotar
 
-            anotar(
-                request.method,
-                request.url.path,
-                _estado,
-                _t.perf_counter() - _inicio,
-            )
+            if not _por_detras:
+                anotar(
+                    request.method,
+                    request.url.path,
+                    _estado,
+                    _t.perf_counter() - _inicio,
+                )
         except Exception:  # noqa: BLE001 — medir no puede tumbar una petición
             pass
 

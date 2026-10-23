@@ -21,7 +21,9 @@ _NO_ESTA = (
     "Ese trabajo ya no está en el motor. Lo más probable es que el motor se haya "
     "reiniciado mientras trabajaba (por ejemplo, para una actualización). Vuelva a "
     "intentarlo; si era «Abrir mesa en pantalla», mire antes en «Retomar una mesa…» "
-    "si la mesa alcanzó a quedar."
+    "si la mesa alcanzó a quedar. Si la abrió con las mallas de la entidad, puede "
+    "haber quedado llena a medias: retómela y pase otra vez «Completar con las "
+    "mallas» con los mismos archivos (lo que ya quedó no se repite)."
 )
 
 

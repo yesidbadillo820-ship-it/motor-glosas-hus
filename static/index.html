@@ -8222,6 +8222,9 @@ var _ultimo403 = 0;
           _ultimo403 = Date.now();
           var ruta = '';
           try { ruta = (typeof entrada === 'string' ? entrada : (entrada && entrada.url) || ''); } catch(_){}
+          // Lo que llega por detrás se baja de /por-detras/…: el aviso nombra
+          // la pantalla que lo pidió (23-10-2026).
+          if (opciones && opciones.rutaAviso) ruta = opciones.rutaAviso;
           // Se lee sobre una COPIA: el original tiene que llegar intacto a
           // quien hizo la llamada.
           res.clone().json().then(function(cuerpo){
@@ -20855,48 +20858,86 @@ function _servidorNoDisponible(estado){
 // «empecé» al instante (202), y aquí se pregunta cada 2 s cómo va. Al terminar
 // se devuelve la respuesta de siempre, la misma que habría dado fetch: quien
 // llama no cambia nada más. Ver app/core/por_detras.py.
-// `avance(segundos)` se llama en cada vuelta, para que el auditor vea que el
-// motor sigue trabajando.
+// `avance(segundos, sinRed)` se llama en cada vuelta, para que el auditor vea
+// que el motor sigue trabajando, o que se perdió la conexión y se reintenta.
 var POR_DETRAS_CADA_MS = 2000;
-// Cuántas preguntas seguidas pueden fallar (la red, el túnel que se reinicia)
-// antes de rendirse: unos dos minutos. El trabajo sigue en el motor mientras.
-var POR_DETRAS_FALLOS = 60;
+// Cuánto tiempo seguido puede fallar la conexión (la red, el túnel que se
+// reinicia) antes de rendirse. Se mide en tiempo y no en intentos: con el
+// túnel lento, cada intento puede tardar 100 s (revisión del 23-10).
+var POR_DETRAS_SIN_RED_MS = 3 * 60 * 1000;
+var POR_DETRAS_OCUPADO = false;
+var POR_DETRAS_PUDO_SEGUIR = ' El trabajo pudo haber seguido en el motor: espere un par de minutos y, si era'
+  + ' «Abrir mesa en pantalla», búsquela en «Retomar una mesa…» (botón Actualizar) antes de volver a pulsar.';
+
+// Una respuesta armada aquí, con lo que leen los botones (ok, status y el
+// `detail` del json), para decir lo que pasó con palabras.
+function porDetrasAviso(estado, detalle){
+  return {ok: false, status: estado, headers: {get: function(){ return null; }},
+    json: function(){ return Promise.resolve({detail: detalle}); },
+    text: function(){ return Promise.resolve(detalle); }};
+}
+
+// Un trabajo pesado a la vez por página: un doble clic, o dos botones
+// seguidos, abrían la mesa dos veces (revisión del 23-10).
 async function fetchPorDetras(url, opciones, avance){
+  if(POR_DETRAS_OCUPADO){
+    return porDetrasAviso(409, 'Ya hay un trabajo pesado corriendo en esta página. Espere a que termine.');
+  }
+  POR_DETRAS_OCUPADO = true;
+  try{ return await _fetchPorDetras(url, opciones, avance); }
+  finally{ POR_DETRAS_OCUPADO = false; }
+}
+
+async function _fetchPorDetras(url, opciones, avance){
   var o = Object.assign({}, opciones || {});
   o.headers = Object.assign({}, o.headers || {}, {'X-Por-Detras': '1'});
   var r = await fetch(url, o);
   var id = r.status === 202 ? r.headers.get('X-Trabajo-Id') : null;
   if(!id) return r;  // un motor sin esto, o un error antes de empezar: lo de siempre
-  var fallos = 0;
+  var segundos = 0, sinRedDesde = 0;
+  function esperar(){ return new Promise(function(listo){ setTimeout(listo, POR_DETRAS_CADA_MS); }); }
+  // Avisa que no hay conexión y dice si ya es hora de rendirse.
+  function sinRed(){
+    if(!sinRedDesde) sinRedDesde = Date.now();
+    if(avance){ try{ avance(segundos, true); }catch(_){} }
+    return Date.now() - sinRedDesde > POR_DETRAS_SIN_RED_MS;
+  }
   while(true){
-    await new Promise(function(listo){ setTimeout(listo, POR_DETRAS_CADA_MS); });
+    await esperar();
     var e = null;
     try{ e = await fetch('/por-detras/' + id, {headers: authH()}); }catch(_){ e = null; }
     // 404: el motor se reinició y el trabajo se perdió. 401: venció la sesión.
-    // Las dos se le muestran al auditor tal cual (traen su explicación).
-    if(e && (e.status === 404 || e.status === 401)) return e;
+    // 428: falta cambiar la clave. Las tres traen su explicación.
+    if(e && (e.status === 404 || e.status === 401 || e.status === 428)) return e;
     if(!e || !e.ok){
-      if(++fallos >= POR_DETRAS_FALLOS){
-        if(e) return e;
-        throw new Error('se perdió la conexión con el motor mientras trabajaba');
-      }
+      if(sinRed()) return porDetrasAviso(e ? e.status : 0, 'Se perdió la conexión con el motor mientras trabajaba.' + POR_DETRAS_PUDO_SEGUIR);
       continue;
     }
-    fallos = 0;
+    sinRedDesde = 0;
     var d = await e.json().catch(function(){ return {}; });
-    if(avance){ try{ avance(d.segundos || 0); }catch(_){} }
+    segundos = d.segundos || 0;
+    if(avance){ try{ avance(segundos, false); }catch(_){} }
     if(d.estado === 'listo') break;
   }
-  // Bajar la respuesta, con un par de intentos: ya está hecha y guardada.
-  for(var intento = 1; ; intento++){
-    try{ return await fetch('/por-detras/' + id + '/respuesta', {headers: authH()}); }
-    catch(err){ if(intento >= 3) throw err; }
-    await new Promise(function(listo){ setTimeout(listo, POR_DETRAS_CADA_MS); });
+  // Bajar la respuesta. Ya está hecha y guardada: un tropiezo del túnel (502,
+  // 524…) no la pierde, se vuelve a pedir.
+  sinRedDesde = 0;
+  while(true){
+    var b = null;
+    try{ b = await fetch('/por-detras/' + id + '/respuesta', {headers: authH(), rutaAviso: url}); }catch(_){ b = null; }
+    if(b && !_servidorNoDisponible(b.status)) return b;
+    if(sinRed()){
+      return porDetrasAviso(b ? b.status : 0, 'El trabajo terminó en el motor, pero no se pudo bajar el resultado'
+        + ' porque se cayó la conexión. Si era «Abrir mesa en pantalla», no la abra otra vez: búsquela en'
+        + ' «Retomar una mesa…» (botón Actualizar).');
+    }
+    await esperar();
   }
 }
 
 // El texto mientras corre lo pesado: el motor sigue vivo y cuánto lleva.
-function porDetrasTexto(base, segundos){
+function porDetrasTexto(base, segundos, sinRed){
+  if(sinRed) return base + ' Lleva ' + segundos + ' s. Sin conexión con el motor; reintentando (el trabajo sigue).';
   return base + ' Lleva ' + segundos + ' s'
     + (segundos >= 20 ? '; con una hoja grande puede tardar unos minutos. No cierre esta página.' : '.');
 }
@@ -31289,7 +31330,7 @@ async function armarVer(){
   armarEstado('Leyendo el archivo…','auto-corriendo');
   try{
     var r = await fetchPorDetras('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd},
-      function(s){ armarEstado(porDetrasTexto('Leyendo el archivo…', s), 'auto-corriendo'); });
+      function(s, sinRed){ armarEstado(porDetrasTexto('Leyendo el archivo…', s, sinRed), 'auto-corriendo'); });
     if(r.status===403){ armarEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     armarPintarParte(await r.json());
@@ -31309,7 +31350,7 @@ async function armarDescargar(){
   armarEstado('Armando el acta…','auto-corriendo');
   try{
     var r = await fetchPorDetras('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd},
-      function(s){ armarEstado(porDetrasTexto('Armando el acta…', s), 'auto-corriendo'); });
+      function(s, sinRed){ armarEstado(porDetrasTexto('Armando el acta…', s, sinRed), 'auto-corriendo'); });
     if(r.status===403){ armarEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var parte = {};
@@ -31348,7 +31389,7 @@ async function mesaAbrir(){
   armarEstado(armando,'auto-corriendo');
   try{
     var r = await fetchPorDetras('/conciliaciones/mesa/abrir', {method:'POST', headers: authH(), body: fd},
-      function(s){ armarEstado(porDetrasTexto(armando, s), 'auto-corriendo'); });
+      function(s, sinRed){ armarEstado(porDetrasTexto(armando, s, sinRed), 'auto-corriendo'); });
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status)),'auto-error'); return; }
     MESA = await r.json();
     var origen = MESA.entrada ? armarOrigen(MESA.entrada) + '. ' : '';
@@ -32593,7 +32634,7 @@ async function mesaCompletarConHoja(input){
   fd.append('archivo', archivo);
   try{
     var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/completar-con-hoja', {method:'POST', headers: authH(), body: fd},
-      function(s){ mesaEstado(porDetrasTexto(leyendo, s), 'auto-run'); });
+      function(s, sinRed){ mesaEstado(porDetrasTexto(leyendo, s, sinRed), 'auto-run'); });
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok){
       mesaEstado('No se completó: ' + escHtml(typeof d.detail === 'string' ? d.detail : _respuestaSinExplicacion(r.status)), 'auto-error');
@@ -32648,7 +32689,7 @@ async function mesaCompletarConMallas(input){
   mallasAlFormulario(fd, sel.archivos);
   try{
     var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/completar-con-mallas', {method:'POST', headers: authH(), body: fd},
-      function(s){ mesaEstado(porDetrasTexto(leyendoMallas, s), 'auto-corriendo'); });
+      function(s, sinRed){ mesaEstado(porDetrasTexto(leyendoMallas, s, sinRed), 'auto-corriendo'); });
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok){
       mesaEstado('No se completó: ' + escHtml(typeof d.detail === 'string' ? d.detail : _respuestaSinExplicacion(r.status)), 'auto-error');
@@ -32879,7 +32920,8 @@ async function mesaDescargar(){
   if(!MESA || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el acta…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta.xlsx', {headers: authH()});
+    var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta.xlsx', {headers: authH()},
+      function(s, sinRed){ mesaEstado(porDetrasTexto('Armando el acta…', s, sinRed), 'auto-corriendo'); });
     if(!r.ok){ var e1 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el acta: ' + escHtml(e1.detail || (_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -32895,7 +32937,8 @@ async function mesaDescargarPdf(){
   if(!MESA || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el PDF del acta…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta.pdf', {headers: authH()});
+    var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta.pdf', {headers: authH()},
+      function(s, sinRed){ mesaEstado(porDetrasTexto('Armando el PDF del acta…', s, sinRed), 'auto-corriendo'); });
     if(!r.ok){ var e4 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el PDF: ' + escHtml(e4.detail || _respuestaSinExplicacion(r.status)),'auto-error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -32913,7 +32956,8 @@ async function mesaDescargarOptimizada(){
   if(!MESA || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el acta optimizada…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta-optimizada.xlsx', {headers: authH()});
+    var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta-optimizada.xlsx', {headers: authH()},
+      function(s, sinRed){ mesaEstado(porDetrasTexto('Armando el acta optimizada…', s, sinRed), 'auto-corriendo'); });
     if(!r.ok){ var e3 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el acta optimizada: ' + escHtml(e3.detail || (_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var hallazgos = parseInt(r.headers.get('X-Hallazgos')||'0', 10) || 0;
@@ -32988,7 +33032,8 @@ async function actaxRevisar(){
   actaxEstado('Cuadrando el acta…','auto-corriendo');
   try{
     var fd = new FormData(); fd.append('archivo', f);
-    var r = await fetch('/conciliaciones/acta-excel/revisar', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/acta-excel/revisar', {method:'POST', headers: authH(), body: fd},
+      function(s, sinRed){ actaxEstado(porDetrasTexto('Cuadrando el acta…', s, sinRed), 'auto-corriendo'); });
     if(r.status===403){ actaxEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var d = await r.json();
@@ -33017,7 +33062,8 @@ async function actaxOptimizar(){
   btn.textContent = 'Procesando…'; btn.disabled = true;
   try{
     var fd = new FormData(); fd.append('archivo', f);
-    var r = await fetch('/conciliaciones/acta-excel/optimizar', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/acta-excel/optimizar', {method:'POST', headers: authH(), body: fd},
+      function(s, sinRed){ actaxEstado(porDetrasTexto('Optimizando el acta…', s, sinRed), 'auto-corriendo'); });
     if(r.status===403){ actaxEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var blob = await r.blob();
@@ -33038,7 +33084,8 @@ async function actaxPdf(){
   actaxEstado('Armando el acta…','auto-corriendo');
   try{
     var fd = new FormData(); fd.append('archivo', f);
-    var r = await fetch('/conciliaciones/acta-excel/pdf', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/acta-excel/pdf', {method:'POST', headers: authH(), body: fd},
+      function(s, sinRed){ actaxEstado(porDetrasTexto('Armando el acta…', s, sinRed), 'auto-corriendo'); });
     if(r.status===403){ actaxEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     // Desde el 06-10-2026 sale un PDF con la cara del acta N° 868 (antes era
