@@ -20848,6 +20848,59 @@ function _servidorNoDisponible(estado){
 // tardó más de lo que aguanta el túnel (unos 100 segundos) y el túnel cortó.
 // Con la hoja de trabajo de 11 MB de Yesid salía «estaba caído o
 // reiniciándose» y mandaba a buscar el problema por el lado equivocado.
+// ── Lo pesado, por detrás (23-10-2026) ──
+// El túnel corta a los 100 s cualquier petición que no haya contestado
+// («error 524»). Con la hoja de trabajo grande, en el PC de cartera «Abrir
+// mesa en pantalla» los pasaba. Con la cabecera X-Por-Detras el motor contesta
+// «empecé» al instante (202), y aquí se pregunta cada 2 s cómo va. Al terminar
+// se devuelve la respuesta de siempre, la misma que habría dado fetch: quien
+// llama no cambia nada más. Ver app/core/por_detras.py.
+// `avance(segundos)` se llama en cada vuelta, para que el auditor vea que el
+// motor sigue trabajando.
+var POR_DETRAS_CADA_MS = 2000;
+// Cuántas preguntas seguidas pueden fallar (la red, el túnel que se reinicia)
+// antes de rendirse: unos dos minutos. El trabajo sigue en el motor mientras.
+var POR_DETRAS_FALLOS = 60;
+async function fetchPorDetras(url, opciones, avance){
+  var o = Object.assign({}, opciones || {});
+  o.headers = Object.assign({}, o.headers || {}, {'X-Por-Detras': '1'});
+  var r = await fetch(url, o);
+  var id = r.status === 202 ? r.headers.get('X-Trabajo-Id') : null;
+  if(!id) return r;  // un motor sin esto, o un error antes de empezar: lo de siempre
+  var fallos = 0;
+  while(true){
+    await new Promise(function(listo){ setTimeout(listo, POR_DETRAS_CADA_MS); });
+    var e = null;
+    try{ e = await fetch('/por-detras/' + id, {headers: authH()}); }catch(_){ e = null; }
+    // 404: el motor se reinició y el trabajo se perdió. 401: venció la sesión.
+    // Las dos se le muestran al auditor tal cual (traen su explicación).
+    if(e && (e.status === 404 || e.status === 401)) return e;
+    if(!e || !e.ok){
+      if(++fallos >= POR_DETRAS_FALLOS){
+        if(e) return e;
+        throw new Error('se perdió la conexión con el motor mientras trabajaba');
+      }
+      continue;
+    }
+    fallos = 0;
+    var d = await e.json().catch(function(){ return {}; });
+    if(avance){ try{ avance(d.segundos || 0); }catch(_){} }
+    if(d.estado === 'listo') break;
+  }
+  // Bajar la respuesta, con un par de intentos: ya está hecha y guardada.
+  for(var intento = 1; ; intento++){
+    try{ return await fetch('/por-detras/' + id + '/respuesta', {headers: authH()}); }
+    catch(err){ if(intento >= 3) throw err; }
+    await new Promise(function(listo){ setTimeout(listo, POR_DETRAS_CADA_MS); });
+  }
+}
+
+// El texto mientras corre lo pesado: el motor sigue vivo y cuánto lleva.
+function porDetrasTexto(base, segundos){
+  return base + ' Lleva ' + segundos + ' s'
+    + (segundos >= 20 ? '; con una hoja grande puede tardar unos minutos. No cierre esta página.' : '.');
+}
+
 function _respuestaSinExplicacion(estado){
   var porQue = '';
   if(estado === 524 || estado === 504){
@@ -31235,7 +31288,8 @@ async function armarVer(){
   fd.append('solo_revisar', 'true');
   armarEstado('Leyendo el archivo…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd},
+      function(s){ armarEstado(porDetrasTexto('Leyendo el archivo…', s), 'auto-corriendo'); });
     if(r.status===403){ armarEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     armarPintarParte(await r.json());
@@ -31254,7 +31308,8 @@ async function armarDescargar(){
   var fd = armarDatos(); if(!fd) return;
   armarEstado('Armando el acta…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd},
+      function(s){ armarEstado(porDetrasTexto('Armando el acta…', s), 'auto-corriendo'); });
     if(r.status===403){ armarEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var parte = {};
@@ -31287,11 +31342,13 @@ async function mesaAbrir(){
   // Con las mallas de la entidad (casilla 3), la mesa abre ya llena.
   var conMallas = ARMAR_MALLAS.length > 0;
   if(conMallas) mallasAlFormulario(fd, ARMAR_MALLAS);
-  armarEstado(conMallas
+  var armando = conMallas
     ? 'Armando la mesa y llenándola con ' + ARMAR_MALLAS.length + ' archivo(s) de la entidad… (cien mallas pueden tardar un minuto)'
-    : 'Armando la mesa…','auto-corriendo');
+    : 'Armando la mesa…';
+  armarEstado(armando,'auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/mesa/abrir', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/mesa/abrir', {method:'POST', headers: authH(), body: fd},
+      function(s){ armarEstado(porDetrasTexto(armando, s), 'auto-corriendo'); });
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status)),'auto-error'); return; }
     MESA = await r.json();
     var origen = MESA.entrada ? armarOrigen(MESA.entrada) + '. ' : '';
@@ -32530,11 +32587,13 @@ async function mesaCompletarConHoja(input){
   input.value = '';
   var caja = document.getElementById('mesa-completar-res');
   caja.hidden = true;
-  mesaEstado('Leyendo ' + escHtml(archivo.name) + '… (una hoja grande puede tardar un minuto)', 'auto-run');
+  var leyendo = 'Leyendo ' + escHtml(archivo.name) + '…';
+  mesaEstado(leyendo + ' (una hoja grande puede tardar un minuto)', 'auto-run');
   var fd = new FormData();
   fd.append('archivo', archivo);
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/completar-con-hoja', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/completar-con-hoja', {method:'POST', headers: authH(), body: fd},
+      function(s){ mesaEstado(porDetrasTexto(leyendo, s), 'auto-run'); });
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok){
       mesaEstado('No se completó: ' + escHtml(typeof d.detail === 'string' ? d.detail : _respuestaSinExplicacion(r.status)), 'auto-error');
@@ -32583,11 +32642,13 @@ async function mesaCompletarConMallas(input){
       + (sel.otros ? ' (' + sel.otros + ' archivo(s) de otro tipo, como los PDF).' : '.'), 'auto-error');
     return;
   }
-  mesaEstado('Leyendo ' + sel.archivos.length + ' archivo(s) de la entidad… (cien mallas pueden tardar un minuto)', 'auto-corriendo');
+  var leyendoMallas = 'Leyendo ' + sel.archivos.length + ' archivo(s) de la entidad…';
+  mesaEstado(leyendoMallas + ' (cien mallas pueden tardar un minuto)', 'auto-corriendo');
   var fd = new FormData();
   mallasAlFormulario(fd, sel.archivos);
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/completar-con-mallas', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/completar-con-mallas', {method:'POST', headers: authH(), body: fd},
+      function(s){ mesaEstado(porDetrasTexto(leyendoMallas, s), 'auto-corriendo'); });
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok){
       mesaEstado('No se completó: ' + escHtml(typeof d.detail === 'string' ? d.detail : _respuestaSinExplicacion(r.status)), 'auto-error');
