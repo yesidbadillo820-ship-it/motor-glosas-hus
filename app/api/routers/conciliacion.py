@@ -855,6 +855,8 @@ def _mesa_json(db, mesa) -> dict:
     lineas = svc_mesa.lineas_de(db, mesa.id)
     quien = svc_mesa.tipo_de_entidad(mesa)
     cerrada = mesa.estado == svc_mesa.MESA_CERRADA
+    # Lo demás de la hoja de trabajo, solo para consulta (MC-20/MC-21).
+    consulta_titulos, consulta = svc_mesa.consulta_para_la_pantalla(lineas)
     return {
         "id": mesa.id,
         "estado": mesa.estado,
@@ -876,6 +878,7 @@ def _mesa_json(db, mesa) -> dict:
         "firmas": svc_mesa.firmas_de(mesa),
         "casillas_de_firma": list(svc_mesa.CASILLAS_DE_FIRMA),
         "resumen": svc_mesa.resumen(db, mesa.id),
+        "consulta_titulos": consulta_titulos,
         "lineas": [
             {
                 "id": x.id,
@@ -914,6 +917,8 @@ def _mesa_json(db, mesa) -> dict:
                 "centro_costo": x.centro_costo or "",
                 "cuenta_contable": x.cuenta_contable or "",
                 "concepto_nota": x.concepto_nota or "",
+                # Valores en el orden de `consulta_titulos`, o null.
+                "consulta": consulta.get(x.id),
             }
             for x in lineas
         ],
@@ -1265,25 +1270,34 @@ async def mesa_completar_con_hoja(
 
     _mesa_o_404(db, mesa_id)
     crudo, _con_macros = await _leer_upload_acta(archivo)
-    try:
-        entrada = armador.preparar_un_archivo(crudo, armador.Encabezado())
-    except ValueError as e:
-        raise HTTPException(422, str(e)) from e
-    except Exception as e:  # noqa: BLE001 - un libro dañado: se dice cuál fue el motivo
-        raise HTTPException(400, f"No se pudo leer el archivo: {e}") from e
-    if entrada.forma != armador.FORMA_HOJA_DE_TRABAJO:
-        # El acta que descarga la mesa no trae la nota crédito de la factura:
-        # completar con ella la dejaría en blanco en toda la mesa.
-        raise HTTPException(
-            422,
-            f"Ese archivo es un acta (hoja «{entrada.hoja}»), no la hoja de trabajo de la "
-            "EPS. Para completar la mesa se sube la hoja de trabajo con la que se abrió.",
-        )
-    r = svc_mesa.completar_con_hoja(db, mesa_id, entrada.resultado.acta.lineas)
-    if r.get("estado") == "cerrada":
-        raise HTTPException(409, r.get("detalle", "La mesa está cerrada."))
-    r["hoja"] = entrada.hoja
-    return {**r, "mesa": _mesa_json(db, _mesa_o_404(db, mesa_id))}
+
+    def _completar() -> dict:
+        # Leer la hoja (la del 22-10-2026 tiene 11.239 renglones), emparejar y
+        # devolver la mesa es trabajo pesado: va en otro hilo para que la
+        # página siga atendiendo a los demás (23-10-2026).
+        try:
+            entrada = armador.preparar_un_archivo(crudo, armador.Encabezado())
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        except Exception as e:  # noqa: BLE001 - un libro dañado: se dice cuál fue el motivo
+            raise HTTPException(400, f"No se pudo leer el archivo: {e}") from e
+        if entrada.forma != armador.FORMA_HOJA_DE_TRABAJO:
+            # El acta que descarga la mesa no trae la nota crédito de la factura:
+            # completar con ella la dejaría en blanco en toda la mesa.
+            raise HTTPException(
+                422,
+                f"Ese archivo es un acta (hoja «{entrada.hoja}»), no la hoja de trabajo de la "
+                "EPS. Para completar la mesa se sube la hoja de trabajo con la que se abrió.",
+            )
+        r = svc_mesa.completar_con_hoja(db, mesa_id, entrada.resultado.acta.lineas)
+        if r.get("estado") == "cerrada":
+            raise HTTPException(409, r.get("detalle", "La mesa está cerrada."))
+        r["hoja"] = entrada.hoja
+        return {**r, "mesa": _mesa_json(db, _mesa_o_404(db, mesa_id))}
+
+    import asyncio
+
+    return await asyncio.to_thread(_completar)
 
 
 @router.post("/mesa/{mesa_id}/completar-con-mallas")

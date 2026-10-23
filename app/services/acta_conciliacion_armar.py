@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from io import BytesIO
@@ -489,15 +490,17 @@ def _filas_de_la_hoja(ws: Any) -> tuple[list[dict], dict[str, int]]:
     """Las glosas de UNA hoja, o nada si la hoja no tiene la forma esperada."""
     indice: dict[str, int] = {}
     inicio = 0
+    encabezado: tuple = ()
     for n, fila in enumerate(
         ws.iter_rows(max_row=_FILAS_PARA_ENCABEZADO, values_only=True), start=1
     ):
         candidato = _indice_columnas(fila)
         if "factura" in candidato and "valor_objetado" in candidato:
-            indice, inicio = candidato, n
+            indice, inicio, encabezado = candidato, n, fila
             break
     if not indice:
         return [], {}
+    de_consulta = _columnas_de_consulta(encabezado)
 
     salida: list[dict] = []
     for n, fila in enumerate(ws.iter_rows(min_row=inicio + 1, values_only=True), start=inicio + 1):
@@ -536,9 +539,93 @@ def _filas_de_la_hoja(ws: Any) -> tuple[list[dict], dict[str, int]]:
                 "abogado": dato("abogado"),
                 "entidad": dato("entidad"),
                 "nit": dato("nit"),
+                "consulta": _consulta_del_renglon(fila, de_consulta),
             }
         )
     return salida, indice
+
+
+# Campos que se leen pero no llegan ni a la mesa ni al acta: sus columnas van a
+# la consulta (MC-21). La revisión del 23-10 encontró que «RESPUESTA GLOSA
+# INICIAL» y «FECHA DE RADICACION» de la hoja del 22-10 no salían en ninguna
+# parte: se leían, no se usaban y tampoco iban a la consulta.
+_CAMPOS_QUE_NO_LLEGAN_A_LA_MESA = frozenset(
+    {"fecha_radicacion", "respuesta_ips", "respuesta_auditor"}
+)
+# Los títulos que el motor ya usa (cualquiera de los nombres de cada campo). Una
+# columna con uno de estos títulos NO va a la consulta aunque no se haya
+# escogido: la «OBSERVACION GLOSA INICIAL» de la hoja del 22-10 ya va dentro del
+# motivo.
+_TITULOS_QUE_YA_SE_LEEN = frozenset(
+    e
+    for campo, etiquetas in _COLUMNAS_EPS
+    if campo not in _CAMPOS_QUE_NO_LLEGAN_A_LA_MESA
+    for e in etiquetas
+)
+# El consecutivo de la fila («N°», «No.», «#») no le dice nada al gestor.
+_TITULOS_SIN_INTERES = frozenset({"", "N", "NO", "NRO", "ITEM"})
+# Un texto de consulta se corta aquí: es para mirar, no para guardar documentos.
+_LARGO_MAXIMO_CONSULTA = 500
+
+
+def _columnas_de_consulta(encabezado: tuple) -> list[tuple[int, str]]:
+    """Las columnas de la hoja que el motor no usa: (posición, título tal
+    cual, sin espacios dobles). Van a la mesa SOLO para consulta.
+
+    Lo pidió Yesid el 23-10-2026 con la hoja de trabajo del 22-10: «que la ia
+    reconozca todo lo que ya trae», y para lo que no tiene casilla en el acta,
+    «consultas» (MC-21).
+    """
+    from openpyxl.utils import get_column_letter
+
+    columnas: list[tuple[int, str]] = []
+    for i, valor in enumerate(encabezado):
+        if valor in (None, ""):
+            continue
+        rotulo = _rotulo(valor)
+        if rotulo in _TITULOS_QUE_YA_SE_LEEN:
+            continue
+        if re.sub(r"[^A-Z0-9]", "", rotulo) in _TITULOS_SIN_INTERES:
+            continue
+        titulo = re.sub(r"\s+", " ", str(valor)).strip()
+        columnas.append((i, titulo))
+    # Dos columnas con el mismo título («FECHA» de la objeción y «FECHA» de la
+    # respuesta) se fundirían en una: cada una lleva su letra de columna.
+    cuantas = Counter(titulo.upper() for _, titulo in columnas)
+    return [
+        (
+            i,
+            f"{titulo} (columna {get_column_letter(i + 1)})"
+            if cuantas[titulo.upper()] > 1
+            else titulo,
+        )
+        for i, titulo in columnas
+    ]
+
+
+def _consulta_del_renglon(fila: tuple, columnas: list[tuple[int, str]]) -> dict[str, Any]:
+    """{título: valor} de un renglón, con lo vacío y los errores de Excel
+    fuera. Fechas como AAAA-MM-DD; cifras como cifras; textos cortados."""
+    datos: dict[str, Any] = {}
+    for i, titulo in columnas:
+        valor = fila[i] if i < len(fila) else None
+        if valor is None or isinstance(valor, bool):
+            continue
+        if isinstance(valor, datetime):
+            datos[titulo] = valor.date().isoformat()
+        elif isinstance(valor, date):
+            datos[titulo] = valor.isoformat()
+        elif isinstance(valor, (int, float)):
+            datos[titulo] = round(float(valor), 2) if isinstance(valor, float) else valor
+        else:
+            texto = re.sub(r"\s+", " ", sin_retornos_de_excel(str(valor))).strip()
+            if texto and not _ERROR_DE_EXCEL.match(texto):
+                # Cortado se nota: con la hoja del 22-10, 5.255 respuestas a la
+                # glosa inicial pasan de las 500 letras.
+                if len(texto) > _LARGO_MAXIMO_CONSULTA:
+                    texto = texto[: _LARGO_MAXIMO_CONSULTA - 1] + "…"
+                datos[titulo] = texto
+    return datos
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -689,6 +776,7 @@ def armar(
                 abogado=str(fila.get("abogado") or "").strip(),
                 nota_credito_previa=_nota_de_la_hoja(fila.get("nota_credito_previa")),
                 valor_nc_previa=_dinero(fila.get("valor_nc_previa")),
+                datos_consulta=dict(fila.get("consulta") or {}),
             )
         )
 

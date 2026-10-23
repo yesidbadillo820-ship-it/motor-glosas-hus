@@ -57,13 +57,13 @@ class TestLaMesaLlamaLoQueExiste:
 class TestLoQueVeElAuditor:
     def test_la_plata_usa_el_formato_unico(self):
         """Regla del repo: fmtCOP, nunca un toLocaleString suelto."""
-        for fn in ("mesaPintar", "mesaCifras"):
+        for fn in ("mesaFilaHtml", "mesaCifras"):
             cuerpo = _funcion(fn)
             assert "fmtCOP(" in cuerpo, f"{fn} no usa fmtCOP"
             assert "toLocaleString" not in cuerpo, f"{fn} formatea la plata a mano"
 
     def test_los_renglones_que_faltan_decidir_se_marcan(self):
-        cuerpo = _funcion("mesaPintar")
+        cuerpo = _funcion("mesaFilaHtml")
         assert "falta" in cuerpo and "l.aviso" in cuerpo
         assert ".mesa-tabla tr.falta{" in HTML, "sin el color, la marca no se ve"
 
@@ -72,7 +72,7 @@ class TestLoQueVeElAuditor:
         # Desde el 06-10-2026 el pendiente se muestra en la celda del
         # ratificado, que se calcula solo: «sin decidir», el valor, o lo que
         # se repartió de más.
-        assert "mesaCeldaRatificado(l)" in _funcion("mesaPintar")
+        assert "mesaCeldaRatificado(l)" in _funcion("mesaFilaHtml")
         assert "mesa-pend-" in _funcion("mesaCeldaRatificado")
 
     def test_el_texto_del_servicio_no_estira_la_tabla(self):
@@ -80,7 +80,7 @@ class TestLoQueVeElAuditor:
         al pasar el mouse."""
         assert ".mesa-tabla .serv{" in HTML
         assert "text-overflow:ellipsis" in HTML[HTML.index(".mesa-tabla .serv{") :][:200]
-        assert 'class="serv" title=' in _funcion("mesaPintar")
+        assert 'class="serv" title=' in _funcion("mesaFilaHtml")
 
 
 class TestLaTablaAnchaNoRompeLaPagina:
@@ -98,12 +98,12 @@ class TestLaTablaAnchaNoRompeLaPagina:
 
 class TestUnaMesaCerradaNoSeToca:
     def test_los_campos_quedan_deshabilitados(self):
-        cuerpo = _funcion("mesaPintar")
+        cuerpo = _funcion("mesaFilaHtml")
         assert "cerrada" in cuerpo and "disabled" in cuerpo
 
     def test_y_los_botones_de_un_clic_desaparecen(self):
         """Dejarlos puestos invita a tocar algo que el motor va a rechazar."""
-        assert "cerrada ? '' : '<div class=\"mesa-todo\">" in _funcion("mesaPintar")
+        assert "cerrada ? '' : '<div class=\"mesa-todo\">" in _funcion("mesaFilaHtml")
 
     def test_cerrar_avisa_lo_que_queda_sin_repartir(self):
         cuerpo = _funcion("mesaCerrar")

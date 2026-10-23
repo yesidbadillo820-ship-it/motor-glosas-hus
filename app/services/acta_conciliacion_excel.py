@@ -80,6 +80,11 @@ class LineaActa:
     # (pedido de Yesid, 13-10-2026).
     nota_credito_previa: str = ""
     valor_nc_previa: float = 0.0
+    # Lo demás que trae la hoja de trabajo y no tiene casilla en el acta
+    # ({título de la columna: valor}): ratificación, saldo, fechas, tipo de
+    # notificación, nota débito… SOLO PARA CONSULTA de los gestores en la mesa;
+    # no entra en ninguna cuenta ni va al acta (Yesid, 23-10-2026, MC-20/MC-21).
+    datos_consulta: dict = field(default_factory=dict)
 
     @property
     def repartido(self) -> float:
