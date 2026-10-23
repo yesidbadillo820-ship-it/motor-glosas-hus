@@ -20834,9 +20834,18 @@ var _REINTENTO_DEL_SERVIDOR_MS = 5000;
 function _servidorNoDisponible(estado){
   return estado === 502 || estado === 503 || estado === 504 || (estado >= 520 && estado <= 530);
 }
+// 23-10-2026: el 524 (y el 504) NO es que el motor estuviera caído: es que
+// tardó más de lo que aguanta el túnel (unos 100 segundos) y el túnel cortó.
+// Con la hoja de trabajo de 11 MB de Yesid salía «estaba caído o
+// reiniciándose» y mandaba a buscar el problema por el lado equivocado.
 function _respuestaSinExplicacion(estado){
-  return 'el servidor respondió con error ' + estado + ' sin explicación'
-    + (_servidorNoDisponible(estado) ? ' (estaba caído o reiniciándose)' : '');
+  var porQue = '';
+  if(estado === 524 || estado === 504){
+    porQue = ' (tardó más de lo que aguanta la conexión, unos 100 segundos; no es que esté caído)';
+  } else if(_servidorNoDisponible(estado)){
+    porQue = ' (estaba caído o reiniciándose)';
+  }
+  return 'el servidor respondió con error ' + estado + ' sin explicación' + porQue;
 }
 async function _enviarAnalisis(fd){
   var tope = Date.now() + _ESPERA_DEL_SERVIDOR_MS, avisado = false, ultimo = 0;

@@ -350,6 +350,11 @@ _COLUMNAS_EPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "CONCEPTO DE GLOSA INICIAL",
             "CONCEPTO DE GLOSA",
             "DESCRIPCION GLOSA",
+            # La hoja de trabajo de Yesid del 22-10-2026 arma el motivo
+            # juntando la observación (R) y el servicio (S). Sin estos dos
+            # nombres, los 11.239 renglones del acta salían sin descripción.
+            "MOTIVO GLOSA CONCATENADO ( R + S )",
+            "OBSERVACION GLOSA INICIAL",
         ),
     ),
     (
@@ -377,12 +382,27 @@ _COLUMNAS_EPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # NUEVA EPS, 83 de 300 facturas la traen y en 62 viene de un acta de
     # conciliación anterior, no de la glosa inicial: sin esto el gestor no
     # tenía cómo saber que ya se había aceptado algo.
-    ("nota_credito_previa", ("CONCEPTO DE NOTA CREDITO", "CONCEPTO NOTA CREDITO")),
-    ("valor_nc_previa", ("VALOR NC", "VALOR NOTA CREDITO", "VALOR DE LA NOTA CREDITO")),
+    (
+        "nota_credito_previa",
+        (
+            "CONCEPTO DE NOTA CREDITO",
+            "CONCEPTO NOTA CREDITO",
+            # Hoja de trabajo del 22-10-2026 (con su «OBSERBACION» tal cual).
+            "OBSERVACION DE NOTA CREDITO TOTALES",
+            "OBSERBACION DE NOTA CREDITO TOTALES",
+        ),
+    ),
+    (
+        "valor_nc_previa",
+        # «VALOR TOTALES NC» es la nota de la FACTURA, repetida en cada renglón;
+        # la mesa la muestra así («NC de la factura $…»), sin sumarla.
+        ("VALOR NC", "VALOR NOTA CREDITO", "VALOR DE LA NOTA CREDITO", "VALOR TOTALES NC"),
+    ),
     ("abogado", ("ABOGADO ASIGNADO (ACTUALIZADO)", "ABOGADO ASIGNADO", "ABOGADO")),
     ("entidad", ("ENTIDAD",)),
     ("nit", ("NIT",)),
-    ("servicio", ("SERVICIO OBJETADO",)),
+    # «SERVICO» es como viene en la hoja de trabajo del 22-10-2026.
+    ("servicio", ("SERVICIO OBJETADO", "SERVICIO", "SERVICO")),
     (
         "respuesta_ips",
         (
@@ -393,6 +413,12 @@ _COLUMNAS_EPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     ("respuesta_auditor", ("RESPUESTA AUDITOR A IPS EN RTA_GLOSA",)),
 )
+
+# Un error de Excel («#N/A» de un BUSCARV que no encontró, «#REF!»…) no es un
+# dato: se toma como celda vacía. 23-10-2026, hoja de trabajo de Yesid: el
+# abogado asignado salía «#N/A» en 1.005 renglones de la mesa, y la nota
+# crédito decía «#N/A» en 11.044 (las facturas sin nota).
+_ERROR_DE_EXCEL = re.compile(r"^#(?:N/A|REF!|VALUE!|DIV/0!|NAME\?|NULL!|NUM!|SPILL!|CALC!)$")
 
 # Hasta qué fila se busca el encabezado en cada hoja. La hoja de trabajo lo
 # trae en la 2 y el consolidado de la EPS suele traer un título encima; diez
@@ -479,6 +505,8 @@ def _filas_de_la_hoja(ws: Any) -> tuple[list[dict], dict[str, int]]:
         def dato(campo: str) -> Any:
             i = indice.get(campo)
             valor = fila[i] if i is not None and i < len(fila) else None
+            if isinstance(valor, str) and _ERROR_DE_EXCEL.match(valor.strip()):
+                return None
             return sin_retornos_de_excel(valor) if isinstance(valor, str) else valor
 
         if not dato("factura"):
@@ -733,11 +761,15 @@ def _facturas_en_orden(valores: list[Any]) -> list[str]:
 
 
 def _nombres_de_hojas(contenido: bytes) -> list[str]:
+    """Las hojas VISIBLES del libro. Las ocultas no se leen ni se nombran
+    (Yesid, 23-10-2026: «solo las que esta visible»)."""
     import openpyxl
 
     wb = openpyxl.load_workbook(BytesIO(contenido), read_only=True)
     try:
-        return list(wb.sheetnames)
+        return [
+            ws.title for ws in wb.worksheets if getattr(ws, "sheet_state", "visible") == "visible"
+        ]
     finally:
         wb.close()
 
@@ -1122,9 +1154,15 @@ def _acomodar_la_tabla(ws, fila_enc: int, fin_banda: int, n_lineas: int) -> int:
         # Primero se baja el pie (con sus alturas); después los renglones
         # nuevos toman el formato del primero de la tabla.
         _desplazar_lo_de_abajo(ws, pie, delta, ultima_previa)
+        # La última columna se calcula UNA vez: `ws.max_column` recorre todas
+        # las celdas de la hoja cada vez que se pregunta, y dentro del ciclo
+        # se preguntaba por cada renglón nuevo. Con la hoja de trabajo de
+        # 11.239 renglones (23-10-2026) eso solo eran casi 5 minutos, y el
+        # túnel cortaba con «error 524». Copiar formatos no agrega columnas.
+        ultima_col = ws.max_column
         for fila in range(pie, pie + delta):
             ws.row_dimensions[fila].height = alto_renglon
-            for col in range(1, ws.max_column + 1):
+            for col in range(1, ultima_col + 1):
                 # Una copia, no el mismo formato: si no, achicar la letra de
                 # un texto larguísimo la achicaba en TODA la columna (13-10:
                 # 1.248 celdas en Arial 8 en el acta real de NUEVA EPS).
@@ -1365,9 +1403,10 @@ def _encabezado_y_pie_a_escala(ws, fila_enc: int, fila_total: int) -> None:
             _from=de, ext=XDRPositiveSize2D(int(ancho * escala), int(alto * escala))
         )
 
+    ultima_col = ws.max_column  # una vez: preguntarlo recorre toda la hoja
     for fila in filas:
         mayor = 0.0  # la letra más grande con texto en la fila, ya achicada
-        for col in range(1, ws.max_column + 1):
+        for col in range(1, ultima_col + 1):
             celda = ws.cell(fila, col)
             if isinstance(celda, MergedCell) or not celda.font or not celda.font.sz:
                 continue
@@ -1406,14 +1445,24 @@ def _letra_de_los_renglones(
 
     from openpyxl.cell.cell import MergedCell
 
+    # Cada letra nueva se arma UNA vez por letra del modelo y se reusa. Copiar
+    # una letra en openpyxl la serializa y la vuelve a armar; hacerlo en cada
+    # celda era la mayor parte del tiempo con la hoja de trabajo de 11.239
+    # renglones (23-10-2026). El acta sale igual: Excel guarda las letras
+    # por su valor, no por cuál objeto se usó.
+    hechas: dict[int, Any] = {}
     for fila in filas:
         for col in range(desde_col, hasta_col + 1):
             celda = ws.cell(fila, col)
             if isinstance(celda, MergedCell):
                 continue
-            letra = copy(celda.font)
-            letra.name = LETRA_DE_LOS_RENGLONES
-            letra.sz = TAMANO_DE_LOS_RENGLONES
+            clave = celda._style.fontId
+            letra = hechas.get(clave)
+            if letra is None:
+                letra = copy(celda.font)
+                letra.name = LETRA_DE_LOS_RENGLONES
+                letra.sz = TAMANO_DE_LOS_RENGLONES
+                hechas[clave] = letra
             celda.font = letra
             if isinstance(celda.value, str) and not celda.value.startswith("="):
                 # Sin el «_x000D_» de Excel: en mayúscula ya no se esconde.

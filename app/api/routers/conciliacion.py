@@ -728,6 +728,8 @@ async def _preparar_entrada(db, facturas, archivo_eps, encabezado):
     Lo usan los tres caminos —ver qué sale, bajar el Excel y abrir la mesa—,
     así que un mensaje de error cambia para los tres a la vez.
     """
+    import asyncio
+
     from app.services import acta_conciliacion_armar as armador
 
     principal = facturas if facturas is not None else archivo_eps
@@ -743,20 +745,29 @@ async def _preparar_entrada(db, facturas, archivo_eps, encabezado):
     if not crudo:
         raise HTTPException(400, "El archivo llegó vacío.")
 
+    # Leer el libro y armar el acta es trabajo pesado (con la hoja de trabajo
+    # de 11.239 renglones, varios segundos): se hace en otro hilo para que la
+    # página siga atendiendo a los demás mientras tanto (23-10-2026).
     if crudo_eps and crudo_eps != crudo:
-        lista, filas_eps = _lista_y_eps(crudo, crudo_eps)
-        return armador.Entrada(
-            resultado=armador.armar(
+        lista, filas_eps = await asyncio.to_thread(_lista_y_eps, crudo, crudo_eps)
+        resultado = await asyncio.to_thread(
+            lambda: armador.armar(
                 lista, filas_eps, encabezado, memoria=armador.memoria_de(db, lista)
-            ),
+            )
+        )
+        return armador.Entrada(
+            resultado=resultado,
             encabezado=encabezado,
             facturas=lista,
             forma=armador.FORMA_LISTA_Y_EPS,
         )
 
     try:
-        return armador.preparar_un_archivo(
-            crudo, encabezado, memoria_de=lambda fs: armador.memoria_de(db, fs)
+        return await asyncio.to_thread(
+            armador.preparar_un_archivo,
+            crudo,
+            encabezado,
+            memoria_de=lambda fs: armador.memoria_de(db, fs),
         )
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
@@ -1018,19 +1029,27 @@ async def mesa_abrir(
     # mesa a medias en la lista de «Retomar».
     lectura = await _leer_mallas_subidas(mallas) if _hay_archivos(mallas) else None
     usuario = str(getattr(current_user, "email", "") or "")
-    mesa = svc_mesa.abrir_con(
-        db,
-        entrada.resultado,
-        entrada.encabezado,
-        usuario=usuario,
-        facturas_en_lista=len(entrada.facturas),
-    )
-    if lectura is None:
-        return {**_mesa_json(db, mesa), "entrada": _entrada_json(entrada)}
-    from app.services import mallas_conciliacion_entidad as mallas_svc
 
-    parte = mallas_svc.aplicar_a_mesa(db, mesa.id, lectura, usuario=usuario)
-    return {**_mesa_json(db, mesa), "entrada": _entrada_json(entrada), "mallas": parte}
+    def _guardar_mesa() -> dict:
+        # Guardar miles de renglones y devolverlos es trabajo pesado: va en
+        # otro hilo para que la página siga atendiendo (23-10-2026).
+        mesa = svc_mesa.abrir_con(
+            db,
+            entrada.resultado,
+            entrada.encabezado,
+            usuario=usuario,
+            facturas_en_lista=len(entrada.facturas),
+        )
+        if lectura is None:
+            return {**_mesa_json(db, mesa), "entrada": _entrada_json(entrada)}
+        from app.services import mallas_conciliacion_entidad as mallas_svc
+
+        parte = mallas_svc.aplicar_a_mesa(db, mesa.id, lectura, usuario=usuario)
+        return {**_mesa_json(db, mesa), "entrada": _entrada_json(entrada), "mallas": parte}
+
+    import asyncio
+
+    return await asyncio.to_thread(_guardar_mesa)
 
 
 @router.get("/mesa")
@@ -1872,8 +1891,14 @@ async def acta_excel_armar(
             f"Falta el modelo del acta en el servidor ({RUTA_MODELO_ACTA}).",
         )
 
+    import asyncio
+
     try:
-        libro = armador.escribir_en_modelo(resultado, modelo.read_bytes(), encabezado)
+        # En otro hilo: con 11.239 renglones son unos 25 s, y la página no
+        # puede quedarse quieta para los demás mientras tanto.
+        libro = await asyncio.to_thread(
+            armador.escribir_en_modelo, resultado, modelo.read_bytes(), encabezado
+        )
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo escribir el acta sobre el modelo: {e}") from e
 
