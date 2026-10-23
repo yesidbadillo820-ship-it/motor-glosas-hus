@@ -74,4 +74,8 @@ def respuesta(
         # Quien la baja no entiende gzip (no es el navegador que la pidió).
         cuerpo = gzip.decompress(cuerpo)
         cabeceras.pop("content-encoding")
+    # La marca de que esto lo contestó el motor, aunque sea un 503 de la ruta
+    # («falta el modelo del acta»): la pantalla no lo confunde con una caída
+    # del túnel, que no la trae (revisión del 23-10).
+    cabeceras["x-por-detras-respuesta"] = "1"
     return Response(content=cuerpo, status_code=t.status, headers=cabeceras)

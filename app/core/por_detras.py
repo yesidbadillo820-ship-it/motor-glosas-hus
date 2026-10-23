@@ -237,6 +237,20 @@ class PorDetras:
             # Sin sesión o sin permiso: la ruta contesta lo de siempre.
             await self.app(scope, receive, send)
             return
+        # Una descarga que la misma persona ya pidió y sigue corriendo (cerró la
+        # página o recargó): se engancha a esa en vez de contestar «ya tiene un
+        # trabajo corriendo» o de repetirla desde cero. Solo las descargas: un
+        # envío puede traer otro archivo (revisión del 23-10).
+        if metodo == "GET":
+            mismo = registro.el_mismo_en_curso(dueno, metodo, scope["path"])
+            if mismo is not None:
+                for m in _json(
+                    202,
+                    {"trabajo_id": mismo.id, "estado": registro.EN_CURSO},
+                    [(b"x-trabajo-id", mismo.id.encode())],
+                ):
+                    await send(m)
+                return
         # Antes de recibir el archivo: si no hay cupo, no se guarda nada.
         try:
             registro.puede_empezar(dueno)

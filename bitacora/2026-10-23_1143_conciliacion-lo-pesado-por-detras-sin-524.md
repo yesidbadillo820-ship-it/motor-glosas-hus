@@ -130,18 +130,50 @@ través del túnel de prueba, no terminó en 15 minutos. Esa prueba se hizo ante
 de la segunda mejora. La razón es el tamaño:
 - 1.239 descripciones pasan de 5.000 letras, y una sola llega a 32.680;
 - con 400 renglones reales salen 458 páginas;
-- la mesa entera daría unas 12.900 páginas.
+- la mesa entera daría unas 12.900 páginas (cifra corregida más abajo: unas 7.000).
 
 Cómo debe ir ese texto en el acta que se firma es decisión de Yesid. Quedó
 como P-110 en el registro.
+
+**La segunda revisión en contra (PR siguiente al #1002).** Yesid fusionó el
+#1002 antes de que terminara. Encontró seis defectos reales; todos se
+arreglaron:
+- **La fila TOTAL del PDF podía caer sola arriba de una página, sin los
+  títulos.** Esto lo trajo el #1002. Ahora la fila vuelve dentro de la tabla,
+  sin celdas combinadas: «TOTAL» se centra sobre sus dos columnas y no se
+  dibuja la raya del medio. Se ve igual que antes, con a lo más 63 puntos
+  distintos de imagen, de los bordes suavizados. Pasaba con 26 y con 59
+  renglones.
+- **Venía de antes y es serio para un documento que se firma:** al partir
+  entre páginas un renglón muy alto, que iba centrado, salían páginas con solo
+  la fila de títulos y columnas vacías. En un caso armado a mano se perdía
+  además una línea de texto. Ahora los renglones más altos que media hoja van
+  con el texto arriba; los demás se ven igual que siempre. Con 400 renglones
+  reales: de 458 páginas a 260, y de 13 s a 8,4 s. Ninguna palabra perdida,
+  comprobado con 25, 60 y 200 renglones reales.
+- **La cifra de la P-110 estaba inflada:** la mesa entera no son unas 12.900
+  páginas sino unas 7.000. Se corrigió.
+- **Un 503 de la propia ruta** («falta el modelo del acta») se confundía con
+  una caída del túnel: la pantalla reintentaba 3 minutos y al final decía que
+  se había caído la conexión. Ahora lo que contesta el motor trae una marca, y
+  se entrega a la primera.
+- **Si la conexión se caía a mitad de la bajada del contenido**, el botón
+  decía «Error de conexión» y al repetir la mesa quedaba duplicada. Ahora el
+  contenido se baja dentro del reintento.
+- **El aviso «Ya hay un trabajo pesado corriendo»** se borraba en 2 s, y el
+  segundo clic parecía aceptado. Ahora sale también en un aviso aparte: «Este
+  pedido no se hizo».
+- **Si la persona recargaba la página y volvía a pedir la misma descarga**,
+  recibía «ya tiene un trabajo corriendo» hasta que terminara uno que ya no
+  podía bajar. Ahora la misma descarga se engancha a la que sigue corriendo.
 
 #### PENDIENTE
 
 - Saber por qué el PC tardó más de 100 s cuando el contenedor tarda 19. Falta
   la salida del comando de PowerShell que se le pasó a Yesid.
 - **P-110: cómo van las descripciones muy largas en el PDF del acta.** Con la
-  mesa entera saldrían unas 12.900 páginas. Mientras tanto va completo; ya no
-  se cae, solo tarda, y con su contador.
+  mesa entera saldrían unas 7.000 páginas. Mientras tanto va completo; ya no se
+  cae, solo tarda, y con su contador.
 - «Retomar» una mesa grande todavía frena el motor 1 a 4 s mientras arma la
   respuesta (en el PC puede ser más). Lo midió la revisión del servidor; no es
   un 524.
@@ -208,3 +240,19 @@ Lo de la revisión en contra y el PDF (PR siguiente al #1001):
   - `tests/test_services/test_el_pdf_del_acta_grande.py` (3). Con el código
     anterior fallan las dos que prueban la forma: la tabla sin celdas
     combinadas y las celdas que no se vuelven a medir.
+
+Lo de la segunda revisión en contra (PR siguiente al #1002):
+- `app/services/acta_conciliacion_pdf.py`:
+  - la fila TOTAL vuelve a la LongTable, centrada con sangría negativa;
+  - la rejilla, sin la raya del medio en la fila TOTAL;
+  - los renglones más altos que media hoja van con `VALIGN TOP`;
+  - la medida con ancho cero no se guarda.
+- `app/api/routers/por_detras.py`: la bajada lleva `X-Por-Detras-Respuesta`.
+- `app/services/por_detras.py`: `el_mismo_en_curso`.
+- `app/core/por_detras.py`: una descarga repetida se engancha a la que corre.
+- `static/index.html`: `fetchPorDetras` entrega lo que trae la marca, baja el
+  contenido dentro del reintento y avisa con `toast` el pedido rechazado.
+- Pruebas:
+  - `test_por_detras.py`: 42, con 4 nuevas;
+  - `test_el_pdf_del_acta_grande.py`: 5. Con el código anterior fallan 7 de
+    las nuevas.

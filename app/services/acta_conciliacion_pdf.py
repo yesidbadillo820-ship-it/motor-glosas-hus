@@ -267,7 +267,9 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
                 _, self.width, self._wrapWidths, self.blPara, self.height = medida
                 return self.width, self.height
             resultado = Paragraph.wrap(self, availWidth, availHeight)
-            if hasattr(self, "blPara"):
+            # Con ancho casi cero Paragraph contesta «no cabe» sin medir: no
+            # hay medida nueva que guardar.
+            if availWidth > 0.001 and hasattr(self, "blPara"):
                 self._medida = (availWidth, self.width, self._wrapWidths, self.blPara, self.height)
             return resultado
 
@@ -384,7 +386,13 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
                 fila.append(p(_esc(valor), e_celda))
         filas.append(fila)
     fila_total = [""] * len(COLUMNAS)
-    fila_total[6] = p("TOTAL", e_total_c)
+    # «TOTAL» va centrado sobre dos columnas (COD GLOSA y DESCRIPCION) sin
+    # combinar celdas (ver la nota de la tabla, abajo): el párrafo se estira
+    # por la derecha sobre la columna vecina, con sangría negativa, y entre
+    # las dos no se dibuja raya (ver `rejilla`).
+    fila_total[6] = p(
+        "TOTAL", ParagraphStyle("total_doble", parent=e_total_c, rightIndent=-anchos[7])
+    )
     for i, clave in (
         (8, "valor_factura"),
         (9, "glosa_inicial"),
@@ -396,10 +404,18 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
         (20, "valor_refacturar"),
     ):
         fila_total[i] = p(pesos(total[clave]), e_total)
+    filas.append(fila_total)
+    ultima = len(filas) - 1
     rejilla = [
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("BOX", (0, 0), (-1, -1), 0.6, linea),
-        ("INNERGRID", (0, 0), (-1, -1), 0.3, linea),
+        # La rejilla de adentro llega hasta el último renglón; en la fila
+        # TOTAL van las mismas rayas que dibujaba la celda combinada: todas,
+        # menos la que partiría «TOTAL» en dos.
+        ("INNERGRID", (0, 0), (-1, ultima - 1), 0.3, linea),
+        ("LINEABOVE", (0, ultima), (-1, ultima), 0.3, linea),
+        ("LINEAFTER", (0, ultima), (5, ultima), 0.3, linea),
+        ("LINEAFTER", (7, ultima), (len(COLUMNAS) - 2, ultima), 0.3, linea),
         ("LEFTPADDING", (0, 0), (-1, -1), 2),
         ("RIGHTPADDING", (0, 0), (-1, -1), 2),
         ("TOPPADDING", (0, 0), (-1, -1), 2),
@@ -413,17 +429,35 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
     # el PDF ni en 14 minutos, y pasaba de 3 GB. Cada vez que la tabla se parte
     # en una página, reportlab vuelve a calcular las celdas combinadas de TODO
     # lo que falta, y la única era «TOTAL», en la última fila: con mil páginas,
-    # mil veces la tabla entera. Ahora la fila TOTAL va en su propia tablita,
-    # pegada debajo y con el mismo ancho de columnas, y la tabla de los
-    # renglones es una LongTable (deja de medir cuando la hoja se llena). Con
-    # 11.239 renglones de prueba (descripciones de unas 250 letras): 68 s y
-    # 673 MB en el contenedor. Con los de verdad la mesa entera sigue siendo
-    # enorme (unas 12.900 páginas, por las descripciones largas): ver P-110.
+    # mil veces la tabla entera. Ahora la tabla no tiene celdas combinadas (ver
+    # «TOTAL» arriba) y es una LongTable, que deja de medir cuando la hoja se
+    # llena. La fila TOTAL sigue dentro de la tabla: si cae sola en una página
+    # nueva, lleva encima la fila de títulos, como siempre.
+    #
+    # Los renglones más altos que media hoja van con el texto arriba y no al
+    # centro. Centrados, al partirlos entre páginas reportlab dejaba páginas
+    # con solo la fila de títulos repetida (12 de 19 con seis descripciones
+    # reales de la hoja del 22-10) y podía perder una línea de texto. Los
+    # demás renglones se ven igual que siempre.
+    alto_media_hoja = (pagina[1] - 2 * margen) / 2
+    altos = []
+    for n in range(1, ultima):
+        alto = max(
+            (celda.wrap(anchos[i] - 4, 10**7)[1] for i, celda in enumerate(filas[n]) if celda),
+            default=0,
+        )
+        if alto > alto_media_hoja:
+            altos.append(("VALIGN", (0, n), (-1, n), "TOP"))
     tabla = LongTable(filas, colWidths=anchos, repeatRows=1, splitInRow=1)
-    tabla.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), azul)] + rejilla))
-    tabla_total = Table([fila_total], colWidths=anchos)
-    tabla_total.setStyle(
-        TableStyle([("BACKGROUND", (0, 0), (-1, 0), azul), ("SPAN", (6, 0), (7, 0))] + rejilla)
+    tabla.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), azul),
+                ("BACKGROUND", (0, ultima), (-1, ultima), azul),
+            ]
+            + rejilla
+            + altos
+        )
     )
 
     # ── 5. Observaciones y mérito ejecutivo ──
@@ -539,7 +573,6 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
             fila2,
             Spacer(1, 4),
             tabla,
-            tabla_total,
             Spacer(1, 2),
             KeepTogether([pie, Spacer(1, 6), cuadro_firmas]),
         ],

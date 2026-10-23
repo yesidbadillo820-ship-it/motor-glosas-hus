@@ -106,6 +106,23 @@ def _limpiar(ahora: float) -> None:
         del _trabajos[t.id]
 
 
+def el_mismo_en_curso(dueno: str, metodo: str, ruta: str) -> Optional[Trabajo]:
+    """El trabajo de esa persona que ya corre con el mismo método y la misma
+    ruta, o None."""
+    with _cerrojo:
+        return next(
+            (
+                t
+                for t in _trabajos.values()
+                if t.estado == EN_CURSO
+                and t.dueno == dueno
+                and t.metodo == metodo
+                and t.ruta == ruta
+            ),
+            None,
+        )
+
+
 def puede_empezar(dueno: str) -> None:
     """Revisa el cupo antes de recibir el archivo; lanza `Ocupado` si no hay."""
     with _cerrojo:
