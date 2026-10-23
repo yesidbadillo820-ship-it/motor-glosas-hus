@@ -70,6 +70,15 @@ dos grupos de esos: las 91 de Guane del 06-10 y las 748 de Socorro «por
 radicar». De esas 748, 526 se subieron el 19-10. Lo nuevo de octubre queda en
 2.858 ítems, que a $20 dan $57.160.
 
+**Cuenta de cobro de octubre.** El auditor decidió el 23-10 cobrar todo lo
+subido en octubre, incluidas las 91 de Guane y las 526 de Socorro que ya
+estaban en la cuenta de septiembre: «vamos a meter todo eso y hasta la
+cantidad que subimos hoy». Se entregó `CUENTA_DE_COBRO_OCTUBRE_2026.docx`,
+con el mismo modelo de la de septiembre: 3.475 ítems de 1.218 facturas, a $20,
+que dan $69.500. Socorro aporta 1.183 facturas y 3.382 ítems; Guane, 35
+facturas y 93 ítems. El corte es el 23-10. Lo que se suba después en octubre
+no va en esta cuenta.
+
 #### PENDIENTE
 - Si hacen falta constancias de las 22 reintentadas, volver a correr
   `siifa_verificar_cargue.py` con `--constancias` en una carpeta nueva.
