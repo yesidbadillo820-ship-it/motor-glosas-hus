@@ -31,6 +31,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from app.core.cabeceras_seguridad import CabecerasDeSeguridad
+from app.core.por_detras import PorDetras
 from app.core.correlation import CorrelationIdMiddleware
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
@@ -1812,6 +1813,14 @@ Obtener token en `/api/auth/login`.
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+# 23-10-2026: el trabajo pesado (la hoja de trabajo grande de Conciliación)
+# corre por detrás y la pantalla pregunta cómo va. El túnel corta a los 100
+# segundos, y en el PC de cartera «Abrir mesa en pantalla» los pasaba. Ver
+# app/core/por_detras.py. Se declara PRIMERO a propósito: Starlette pone el
+# primero que se declara más cerca de las rutas, y el trabajo de atrás tiene
+# que ir directo a la ruta, sin la compresión ni las demás capas.
+app.add_middleware(PorDetras)
+
 # CORRECCIÓN: CORS restringido a orígenes configurados, no "*"
 allowed_origins = cfg.get_allowed_origins()
 app.add_middleware(
@@ -1824,10 +1833,10 @@ app.add_middleware(
     # que la pantalla salga de otro dominio, esos cuatro empiezan a fallar sin
     # explicación, porque el navegador ni siquiera manda la petición.
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Por-Detras"],
     # El identificador de la petición, para que la pantalla pueda mostrarlo
     # cuando algo falla y el auditor tenga qué pasarnos.
-    expose_headers=["X-Request-ID"],
+    expose_headers=["X-Request-ID", "X-Trabajo-Id"],
 )
 
 # R61 P2: GZip para responses >1KB. Reduce ~70% el peso de payloads
@@ -1939,6 +1948,7 @@ from app.api.routers.workflow import router as workflow_router
 from app.api.routers.alertas import router as alertas_router
 from app.api.routers.usuarios import router as usuarios_router
 from app.api.routers.conciliacion import router as conciliacion_router
+from app.api.routers.por_detras import router as por_detras_router
 from app.api.routers.audit import router as audit_router
 
 from app.api.routers.salud_total import router as salud_total_router
@@ -2016,6 +2026,7 @@ app.include_router(workflow_router)
 app.include_router(alertas_router)
 app.include_router(usuarios_router)
 app.include_router(conciliacion_router)
+app.include_router(por_detras_router)  # 23-10-2026: el trabajo pesado, por detrás
 app.include_router(audit_router)
 app.include_router(salud_total_router)
 app.include_router(tarifas_contratadas_router)
