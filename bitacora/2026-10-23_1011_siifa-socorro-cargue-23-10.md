@@ -48,13 +48,15 @@ respuesta y 0 que no aparecen. Quedaron 223 constancias en PDF en
 `D:\USUARIO CARTERA\Documents\SIIFA\SOCORRO\EVIDENCIAS_23OCT`. Se entregó
 el Word `CARGUE_SIIFA_SOCORRO_23OCT.docx`.
 
+**Reintento (23-10, 10:50).** Se volvieron a mandar las 22 con `--saltar-csv`
+de los dos reportes. La segunda verificación dio las 661 registradas, 0 con
+diferencias y 0 sin respuesta. Se actualizó el Word con eso. Las constancias
+en PDF de `EVIDENCIAS_23OCT` se sacaron a las 10:40, antes del reintento: en
+las facturas de esas 22 todavía no aparece la respuesta.
+
 #### PENDIENTE
-- **22 glosas siguen sin respuesta** después del cargue del 23-10. Hay que
-  volver a subirlas antes del 28-10, que es el primer vencimiento. Se
-  reintentan con `--saltar-csv` de los dos reportes, el del piloto y el del
-  cargue. Si siguen sin respuesta, se arma un archivo solo con ellas a partir
-  de `verificacion_socorro_23oct.xlsx`, para lo cual el auditor tiene que
-  subir ese archivo.
+- Si hacen falta constancias de las 22 reintentadas, volver a correr
+  `siifa_verificar_cargue.py` con `--constancias` en una carpeta nueva.
 - Las 30 de EPS SURA formuladas en marzo ($27.929.622), entre ellas
   DHMB1034921: decidir si van con RE9901 o con RE9502. Vencen el 29-10 si se
   cuenta desde que la EPS las subió a SIIFA (07-10).
