@@ -15979,12 +15979,12 @@ function syncSidebarBadge(idLegacy, idSide){
   var txt = (legacy.textContent || '').trim();
   var n = parseInt(txt, 10);
   var vis = legacy.style.display !== 'none' && txt && txt !== '0';
-  // Color graduado por volumen (verde→ámbar→rojo)
-  if(!isNaN(n)){
-    if(n >= 20) side.style.background = 'var(--c-red)';
-    else if(n >= 5) side.style.background = '#f59e0b';
-    else side.style.background = '#10b981';
-  }
+  // 24-10-2026: aquí se le ponía al número un fondo verde, ámbar o rojo según
+  // la cantidad, con la letra gris de .sn-badge: «99+» quedaba gris sobre rojo
+  // (contraste 1,29 a 1; el mínimo es 4,5). Y al número de Alertas, que la
+  // regla de arriba deja siempre en rojo, lo volvía verde con menos de 20. El
+  // color lo pone la hoja de estilo (.sn-badge y #alert-badge-side), como
+  // dice la regla escrita del menú.
   // Pulse rojo solo cuando hay urgencia
   side.style.animation = (n >= 20) ? '' : 'none';
   // Truncar 99+ para no romper el layout
@@ -16041,10 +16041,14 @@ function _filtrarPorEstado(data){
   var filtro = window._mis_filtro || 'pendientes';
   if(filtro === 'todas') return data;
   if(filtro === 'respondidas'){
+    // Las mismas tres que cuenta el número de la pestaña: antes el número
+    // sumaba RESPONDIDA, CONCILIADA y LEVANTADA y la lista solo mostraba
+    // RESPONDIDA (decía 86 y mostraba 54; 24-10-2026).
     return data.filter(function(g){
       var e = (g.estado || '').toUpperCase();
       var wf = (g.workflow_state || '').toUpperCase();
-      return e === 'RESPONDIDA' || wf === 'RESPONDIDA';
+      var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
+      return terminales.indexOf(e) !== -1 || terminales.indexOf(wf) !== -1;
     });
   }
   // pendientes: todo lo que NO este en estado terminal (respondida/conciliada/levantada)
@@ -16116,7 +16120,8 @@ function _tipDelDia(stats){
     tips.push(rotacion[Math.floor(Math.random() * rotacion.length)]);
   }
   if(stats.completadas_hoy && stats.completadas_hoy > 0){
-    tips.push('✨ Lleva ' + stats.completadas_hoy + ' respondidas hoy: va bien.');
+    // Sin «hoy»: el número es lo respondido en la bandeja, no lo de hoy (24-10-2026).
+    tips.push('✨ Lleva ' + stats.completadas_hoy + ' respondidas en su bandeja: va bien.');
   }
   return tips.join(' · ');
 }
@@ -16395,7 +16400,9 @@ async function loadMisGlosas(){
         alta_cuantia: data.filter(function(g){ return (g.valor_objetado||0) >= 5_000_000; }).length,
         completadas_hoy: countResp,
       };
-      renderSaludoAsistente(statsAsist);
+      // Con una vista puesta los números son solo de la vista: el saludo
+      // diría «No tiene pendientes» sin ser cierto (24-10-2026).
+      if(!window._mis_vista) renderSaludoAsistente(statsAsist);
     }catch(_){ /* silencioso */ }
 
     _renderMisGlosas(data);
@@ -16429,6 +16436,22 @@ function _renderMisGlosas(dataRaw){
       if(lbl) lbl.style.display = 'inline-block';
     }
 
+    if(data.length === 0 && window._mis_vista){
+      // 24-10-2026: con una vista puesta («Aprobadas», «Urgentes»…) que no trae
+      // nada, salía «Sin glosas asignadas… pídale a un administrador que
+      // revise su Nombre», o «¡Todo al día!», y el gestor creía que su usuario
+      // estaba mal o que había terminado.
+      var chip = document.querySelector('.vista-chip[data-vista="' + window._mis_vista + '"]');
+      var nombreVista = chip ? chip.textContent.trim() : window._mis_vista;
+      body.innerHTML = '<tr class="empty-row"><td colspan="13" style="border:none;padding:0">'
+        + '<div class="empty-state">'
+        + '<div class="es-title">Ninguna glosa en la vista «' + escHtml(nombreVista) + '»</div>'
+        + '<div class="es-hint">La vista filtra la lista: sus demás glosas siguen ahí.</div>'
+        + '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:1.2rem">'
+        + '<button class="btn-sm ghost" onclick="aplicarVista(\'\')">Quitar la vista</button>'
+        + '</div></div></td></tr>';
+      return;
+    }
     if(data.length === 0){
       // UX premium: si el gestor SÍ tiene glosas pero el filtro actual las oculta
       // (ej. pestaña "Pendientes" con 0 pendientes porque ya respondió todas),
