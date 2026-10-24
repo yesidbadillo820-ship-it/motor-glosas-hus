@@ -15,7 +15,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
-from app.models.db import GlosaRecord  # noqa: F401 — registra historial en Base.metadata
+from app.models.db import GlosaRecord  # registra historial en Base.metadata
 
 INDICES_ESPERADOS = {
     "ix_historial_creado_en": ["creado_en"],
@@ -126,10 +126,10 @@ class TestLasConsultasQueLosNecesitan:
     def test_el_aviso_de_factura_ya_cargada(self, en_disco):
         from app.repositories.glosa_repository import buscar_duplicados_factura
 
+        from sqlalchemy import event
+
         s = sessionmaker(bind=en_disco)()
         planes = []
-
-        from sqlalchemy import event
 
         @event.listens_for(en_disco, "before_cursor_execute")
         def plan(conn, cursor, sentencia, parametros, *a):
@@ -149,8 +149,6 @@ class TestLasConsultasQueLosNecesitan:
         assert planes and "ix_historial_factura_norm" in planes[0], planes
 
     def test_el_seguimiento_del_lote_por_radicado(self, en_disco):
-        from app.models.db import GlosaRecord
-
         s = sessionmaker(bind=en_disco)()
         q = s.query(GlosaRecord).filter(GlosaRecord.numero_radicado == "RAD-1")
         assert "ix_historial_numero_radicado" in self._plan(en_disco, q)
