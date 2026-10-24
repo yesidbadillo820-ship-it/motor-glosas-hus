@@ -32077,7 +32077,16 @@ function mesaFirmanteElegido(n, nombre){
   mesaGuardarFirmas();
 }
 
-async function mesaGuardarFirmas(){
+// 24-10-2026, revisión en contra: las firmas van al acta, así que se anotan
+// entre los guardados en camino, como los renglones y los datos del acta. Si
+// no, el gestor escribía el último nombre, pulsaba «Descargar acta en PDF» y
+// el acta salía sin esa firma. Devuelve false si no se guardaron, para que
+// la descarga y el cierre no sigan.
+function mesaGuardarFirmas(){
+  return mesaAnotarGuardado(_mesaGuardarFirmas());
+}
+
+async function _mesaGuardarFirmas(){
   if(!MESA) return;
   var firmas = Array.prototype.map.call(document.querySelectorAll('#mesa-firmas-grid [data-firma]'), function(caja){
     var f = {};
@@ -32094,14 +32103,15 @@ async function mesaGuardarFirmas(){
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
       mesaEstado('No se guardaron las firmas: ' + escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error');
-      return;
+      return false;
     }
     MESA.firmas = (await r.json()).firmas;
     var escritas = MESA.firmas.filter(function(f){ return f && f.nombre; }).length;
     var res = document.getElementById('mesa-firmas-resumen');
     if(res) res.textContent = escritas ? '· ' + escritas + ' firma(s) escrita(s)' : '· falta escribirlas';
     mesaEstado('Firmas guardadas.','auto-ok');
-  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+    return true;
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); return false; }
 }
 
 function mesaCifras(){
