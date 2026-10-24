@@ -664,14 +664,28 @@ def abrir_con(
     db.add(mesa)
     db.flush()
 
+    # 24-10-2026: cada renglón preguntaba a la base dos veces (la contabilidad
+    # y la glosa del motor), con una búsqueda «factura LIKE '%…%'» que no
+    # puede usar índice y recorre todo el historial. Con la hoja del 22-10
+    # eran 22.367 consultas: 20,7 s con un historial de 30.000 glosas, y en el
+    # PC, con el historial de verdad, más (por eso pasaba de los 100 s). La
+    # misma pareja factura-código da la misma respuesta, así que se pregunta
+    # una vez por pareja.
+    ya_preguntado: dict[tuple[str, str], tuple] = {}
     for orden, linea in enumerate(resultado.acta.lineas):
         clave = armador.clave_factura(linea.factura)
-        centro, cuenta, concepto = _contables_de(db, clave, linea.cod_glosa)
+        pareja = (clave, linea.cod_glosa)
+        if pareja not in ya_preguntado:
+            ya_preguntado[pareja] = (
+                _contables_de(db, clave, linea.cod_glosa),
+                glosa_del_motor(db, clave, linea.cod_glosa),
+            )
+        (centro, cuenta, concepto), glosa_id = ya_preguntado[pareja]
         db.add(
             MesaLineaRecord(
                 mesa_id=mesa.id,
                 orden=orden,
-                glosa_id=glosa_del_motor(db, clave, linea.cod_glosa),
+                glosa_id=glosa_id,
                 item=linea.item,
                 radicado=linea.radicado[:60],
                 factura=linea.factura[:50],
