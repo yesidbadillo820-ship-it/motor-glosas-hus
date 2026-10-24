@@ -222,6 +222,56 @@ def test_la_revision_detecta_explicacion_que_nombra_una_letra(tmp_path):
     assert any("nombra una letra" in a for a in avisos)
 
 
+def _pregunta_de_largos(numero, opciones, correcta=0):
+    return {
+        "id": f"MAT-{numero:03d}",
+        "competencia": "Argumentación",
+        "componente": "Aleatorio",
+        "tema": "t",
+        "dificultad": 3,
+        "enunciado": "e",
+        "opciones": opciones,
+        "correcta": correcta,
+        "explicacion": "x" * 50,
+        "trampa": "y",
+    }
+
+
+def test_la_revision_detecta_la_correcta_que_se_delata_por_larga(tmp_path):
+    larga = "la respuesta buena, con todos sus detalles y su justificación completa"
+    pregunta = _pregunta_de_largos(1, [larga, "una corta", "otra corta", "y otra"])
+    (tmp_path / "x.json").write_text(
+        json.dumps({"area": "matematicas", "preguntas": [pregunta]}), encoding="utf-8"
+    )
+    avisos = revisar_banco(cargar_banco(tmp_path))
+    assert any("MAT-001" in a and "se delata sola" in a for a in avisos)
+
+
+def test_la_revision_detecta_el_area_que_premia_la_opcion_mas_larga(tmp_path):
+    """Ninguna se delata sola, pero la correcta siempre es un poco más larga."""
+    preguntas = [
+        _pregunta_de_largos(i, ["la correcta, larga", "distractor uno", "distractor 2", "otro"])
+        for i in range(1, 11)
+    ]
+    (tmp_path / "x.json").write_text(
+        json.dumps({"area": "matematicas", "preguntas": preguntas}), encoding="utf-8"
+    )
+    avisos = revisar_banco(cargar_banco(tmp_path))
+    assert any("más larga en 10 de 10" in a for a in avisos)
+    assert not any("se delata sola" in a for a in avisos)
+
+
+def test_con_pocas_preguntas_no_se_mide_el_largo_del_area(tmp_path):
+    preguntas = [
+        _pregunta_de_largos(i, ["la correcta, larga", "distractor uno", "distractor 2", "otro"])
+        for i in range(1, 4)
+    ]
+    (tmp_path / "x.json").write_text(
+        json.dumps({"area": "matematicas", "preguntas": preguntas}), encoding="utf-8"
+    )
+    assert not any("más larga en" in a for a in revisar_banco(cargar_banco(tmp_path)))
+
+
 def test_los_contextos_con_tabla_estan_bien_formados(banco):
     # Una tabla a medio cerrar se ve rota en la app web.
     for p in banco.preguntas:

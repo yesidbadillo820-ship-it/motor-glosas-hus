@@ -259,6 +259,12 @@ Reglas que el sistema verifica solo (`python -m icfes banco`):
   barajan en cada práctica para que no te aprendas la posición, así que una
   letra escrita en la explicación quedaría mentirosa. Nombra el contenido:
   *«el distractor "300 g" sale de…»*.
+- **La correcta no puede delatarse por larga.** Si la respuesta buena es
+  siempre la opción más detallada, quien practica aprende a escoger «la más
+  larga» y el puntaje estimado sale inflado. La revisión avisa cuando, en un
+  área, la correcta es la más larga en más del 35 % de las preguntas (el azar
+  daría 25 %), o cuando una sola mide 1,5 veces la segunda opción más larga.
+  Se arregla alargando distractores con algo plausible pero falso.
 - Los ids no se pueden repetir.
 
 Después de agregar preguntas, corre `python -m icfes banco`. Si dice

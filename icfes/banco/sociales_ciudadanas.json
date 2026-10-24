@@ -45,10 +45,10 @@
       "dificultad": 4,
       "enunciado": "Que Colombia se defina como un Estado Social de Derecho (artículo 1 de la Constitución) implica que el Estado",
       "opciones": [
-        "se limita a garantizar el orden público y hacer cumplir las leyes.",
+        "se limita a garantizar el orden público y hacer cumplir las leyes, sin intervenir en la economía.",
         "puede desconocer la ley cuando busca el bienestar de la mayoría.",
         "además de someterse a la ley, debe garantizar condiciones materiales de vida digna.",
-        "asume la propiedad de los medios de producción del país."
+        "asume la propiedad de los medios de producción del país para repartir la riqueza por igual."
       ],
       "correcta": 2,
       "explicacion": "La palabra «social» agrega algo al Estado de Derecho clásico: no basta con que el poder esté sometido a la ley, también debe asegurar condiciones mínimas de vida digna, como salud, educación, trabajo y seguridad social. De ahí que en Colombia derechos como la salud se puedan exigir ante un juez.",
@@ -64,8 +64,8 @@
       "enunciado": "La consulta popular que propone el alcalde es un mecanismo adecuado para este caso porque",
       "opciones": [
         "permite que la empresa y la comunidad negocien el monto de las regalías.",
-        "reemplaza las funciones del concejo municipal durante el proyecto.",
-        "obliga al Congreso a expedir una ley sobre minería en ese territorio.",
+        "reemplaza las funciones del concejo municipal mientras dure la ejecución del proyecto minero.",
+        "obliga al Congreso a expedir una ley especial sobre la minería en ese territorio.",
         "somete a decisión de los habitantes un asunto de trascendencia para el municipio."
       ],
       "correcta": 3,
@@ -116,11 +116,11 @@
       "opciones": [
         "el Consejo Nacional Electoral.",
         "la Defensoría del Pueblo.",
-        "la Contraloría General de la República.",
-        "la Corte Suprema de Justicia."
+        "una contraloría (municipal, departamental o la General).",
+        "la Sala Penal de la Corte Suprema de Justicia."
       ],
       "correcta": 2,
-      "explicacion": "La Contraloría ejerce el control fiscal: vigila cómo se administran y gastan los recursos públicos y puede exigir que se devuelva el dinero perdido. La Procuraduría investigaría la falta disciplinaria del alcalde y la Fiscalía el posible delito: son tres controles distintos sobre el mismo hecho.",
+      "explicacion": "Las contralorías ejercen el control fiscal: vigilan cómo se administran y gastan los recursos públicos y pueden exigir que se devuelva el dinero perdido. En un municipio lo hace la contraloría municipal o la departamental, y la Contraloría General de la República puede hacerlo de forma concurrente (artículos 267 y 272 de la Constitución). La Procuraduría investigaría la falta disciplinaria del alcalde y la Fiscalía el posible delito: son tres controles distintos sobre el mismo hecho.",
       "trampa": "El distractor «Defensoría del Pueblo» se marca porque suena a la entidad que defiende a los ciudadanos, pero su tarea es promover y defender los derechos humanos, no auditar la plata pública."
     },
     {
@@ -131,9 +131,9 @@
       "dificultad": 4,
       "enunciado": "Entre 1950 y 2020 Colombia pasó de ser un país mayoritariamente rural a uno mayoritariamente urbano. Una explicación que combina factores económicos y del conflicto armado es que",
       "opciones": [
-        "el campo dejó de producir alimentos y el país tuvo que importarlos.",
+        "el campo dejó de producir alimentos y el país tuvo que importar casi todo lo que consumía.",
         "la población rural disminuyó porque la natalidad en el campo fue siempre menor.",
-        "el gobierno prohibió por ley que las familias vivieran en zonas rurales.",
+        "el gobierno prohibió por ley que las familias campesinas siguieran viviendo en zonas rurales.",
         "la violencia expulsó población mientras las ciudades concentraban empleo y servicios."
       ],
       "correcta": 3,
@@ -184,7 +184,7 @@
       "dificultad": 4,
       "enunciado": "Antes de ejecutar un proyecto que afecta el territorio de una comunidad indígena, el Estado colombiano está obligado a realizar una consulta previa. El fundamento de esa obligación es",
       "opciones": [
-        "que las comunidades son dueñas del subsuelo del país.",
+        "que las comunidades indígenas son las dueñas del subsuelo que hay bajo sus territorios.",
         "que los proyectos en zonas rurales requieren permiso de los alcaldes.",
         "el derecho de esos pueblos a participar en las decisiones que los afectan.",
         "que ningún proyecto minero puede ejecutarse en Colombia."
@@ -203,7 +203,7 @@
       "opciones": [
         "la migración siempre reduce los índices de delito.",
         "los delitos registrados nunca reflejan la realidad.",
-        "el concejal no tiene competencia para hablar de seguridad.",
+        "el concejal no tiene competencia legal para opinar sobre la seguridad del municipio.",
         "confunde que dos cosas ocurran juntas con que una cause la otra."
       ],
       "correcta": 3,
@@ -220,8 +220,8 @@
       "opciones": [
         "perdió poder adquisitivo, porque los precios subieron más que su salario.",
         "ganó poder adquisitivo, porque su salario en pesos subió.",
-        "no hubo cambio, porque el aumento compensa la inflación.",
-        "ganó poder adquisitivo solo si ahorró parte del salario."
+        "no hubo cambio en su poder adquisitivo, porque el aumento del salario compensa la inflación.",
+        "ganó poder adquisitivo solo si ahorró una parte del salario durante todo el año."
       ],
       "correcta": 0,
       "explicacion": "Lo que importa no es cuántos pesos más se reciben sino cuánto se puede comprar con ellos. Si los precios suben 9 % y el salario solo 6 %, con el nuevo salario se compra menos que antes: hubo una pérdida real de cerca de 3 puntos.",
@@ -235,9 +235,9 @@
       "dificultad": 3,
       "enunciado": "De acuerdo con la Constitución, el objetivo de la actividad del Estado a través del Banco de la República es",
       "opciones": [
-        "financiar el gasto del Gobierno nacional.",
+        "financiar el gasto del Gobierno nacional emitiendo el dinero que este necesite.",
         "velar por mantener la capacidad adquisitiva de la moneda.",
-        "fijar cada año el salario mínimo del país.",
+        "fijar cada año el salario mínimo que rige en todo el país.",
         "administrar los impuestos que recaudan los municipios."
       ],
       "correcta": 1,
@@ -288,7 +288,7 @@
       "opciones": [
         "representa una proporción mayor del ingreso de quien gana menos.",
         "se cobra únicamente a las personas de menores ingresos.",
-        "disminuye cada año hasta desaparecer.",
+        "disminuye su tarifa cada año hasta desaparecer, como en una cuenta regresiva.",
         "solo lo pagan las empresas y no los ciudadanos."
       ],
       "correcta": 0,
@@ -306,7 +306,7 @@
         "se fusionaron en un solo partido político de gobierno.",
         "se alternaron la Presidencia y repartieron los cargos públicos por mitades.",
         "convocaron elecciones libres con participación de todos los partidos.",
-        "entregaron el poder a una junta militar por dieciséis años."
+        "entregaron el poder a una junta militar por dieciséis años para acabar con La Violencia."
       ],
       "correcta": 1,
       "explicacion": "El Frente Nacional fue un pacto para terminar la confrontación bipartidista de La Violencia: los dos partidos se turnaron la Presidencia cada cuatro años y repartieron por partes iguales los cargos del Estado, durante dieciséis años.",
@@ -355,8 +355,8 @@
       "enunciado": "La Batalla de Boyacá, librada el 7 de agosto de 1819, es considerada decisiva en la historia de Colombia porque",
       "opciones": [
         "derrotó al ejército realista y abrió el camino a la independencia de la Nueva Granada.",
-        "puso fin a la Guerra de los Mil Días entre liberales y conservadores.",
-        "marcó el inicio del levantamiento de los comuneros contra los impuestos.",
+        "puso fin a la Guerra de los Mil Días entre liberales y conservadores con un tratado de paz.",
+        "marcó el inicio del levantamiento de los comuneros del Socorro contra los nuevos impuestos.",
         "consolidó la separación de Panamá del territorio colombiano."
       ],
       "correcta": 0,
@@ -391,8 +391,8 @@
       "opciones": [
         "La venta del istmo a Estados Unidos, aprobada por el Congreso colombiano para pagar la deuda de la guerra.",
         "La debilidad del Estado tras la Guerra de los Mil Días, sumada al descontento panameño y al interés de Estados Unidos en el canal.",
-        "Una invasión de Estados Unidos que ocupó Bogotá y obligó al Gobierno a firmar la entrega del istmo.",
-        "El triunfo de los liberales en la Guerra de los Mil Días, que exigieron la independencia de Panamá como premio."
+        "Una invasión de Estados Unidos que ocupó Bogotá con sus tropas y obligó al Gobierno colombiano a firmar la entrega del istmo.",
+        "El triunfo de los liberales en la Guerra de los Mil Días, que exigieron la independencia de Panamá como premio por su victoria militar."
       ],
       "correcta": 1,
       "explicacion": "Ningún factor por sí solo alcanza. Colombia salía arruinada y dividida de la Guerra de los Mil Días (1899-1902); en el istmo existía un descontento antiguo con el gobierno central; y Estados Unidos, que quería construir el canal, respaldó la separación después de que el Senado colombiano rechazara el Tratado Herrán-Hay en 1903. Los historiadores explican el hecho por la combinación de esos tres elementos.",
@@ -407,9 +407,9 @@
       "contexto": "Dos testimonios imaginarios de Mánchester, Inglaterra, a comienzos del siglo XIX:\n\n**Dueño de una fábrica textil:** «Las máquinas de vapor producen en un día lo que antes tomaba un mes. Hoy miles de personas que vivían de la tierra tienen un salario y la ciudad crece».\n\n**Obrera de la misma fábrica:** «Trabajamos catorce horas diarias en salas sin aire, y hay niños trabajando a nuestro lado. Vivimos amontonados en barrios sin agua limpia».",
       "enunciado": "La comparación de los dos testimonios permite concluir que",
       "opciones": [
-        "la Revolución Industrial cambió poco la vida cotidiana de la población.",
+        "la Revolución Industrial cambió muy poco la vida cotidiana de la población de Mánchester.",
         "los testimonios se contradicen, así que al menos uno de los dos es falso.",
-        "la industrialización benefició por igual a dueños y trabajadores.",
+        "la industrialización benefició por igual a los dueños de las fábricas y a sus trabajadores.",
         "un mismo proceso histórico se valora distinto según el lugar social de quien lo vive."
       ],
       "correcta": 3,
@@ -443,9 +443,9 @@
       "enunciado": "Al periodo comprendido aproximadamente entre 1947 y 1991 se le llama «Guerra Fría» porque Estados Unidos y la Unión Soviética",
       "opciones": [
         "se disputaron la influencia mundial sin enfrentarse directamente en una guerra entre ellos.",
-        "libraron batallas directas en territorio europeo durante más de cuarenta años.",
+        "libraron batallas directas entre sus ejércitos en territorio europeo durante más de cuarenta años.",
         "se aliaron contra la Alemania nazi y mantuvieron esa alianza hasta 1991.",
-        "suspendieron todo comercio internacional para no depender de otros países."
+        "suspendieron todo comercio internacional para no depender económicamente de otros países."
       ],
       "correcta": 0,
       "explicacion": "Las dos superpotencias que salieron de la Segunda Guerra Mundial representaban sistemas opuestos —el capitalismo liberal y el comunismo soviético— y compitieron en todo: armas nucleares, carrera espacial, economía e influencia sobre otros países. Nunca se atacaron directamente, en buena parte por el temor a una guerra nuclear, pero sí apoyaron bandos en conflictos de otros lugares, como Corea, Vietnam o Afganistán. El periodo terminó con la disolución de la Unión Soviética en 1991.",
@@ -772,8 +772,8 @@
       "enunciado": "Hace veinte años, un municipio permitió construir barrios en la orilla de un río que se desborda en las temporadas de lluvia. Hoy, en cada temporada invernal hay familias damnificadas y el municipio gasta en atención de emergencias. ¿Qué enseña este caso?",
       "opciones": [
         "Que una decisión sobre el uso del suelo puede generar costos sociales y económicos muchos años después.",
-        "Que las inundaciones son imprevisibles y ninguna decisión del municipio habría podido evitarlas.",
-        "Que el problema es solo de las familias, porque ellas eligieron vivir en ese lugar.",
+        "Que las inundaciones son imprevisibles y que ninguna decisión del municipio habría podido evitar los daños.",
+        "Que el problema es solo de las familias afectadas, porque ellas eligieron libremente vivir en ese lugar.",
         "Que el problema se resuelve con más ayudas humanitarias en cada temporada de lluvias."
       ],
       "correcta": 0,
@@ -858,9 +858,9 @@
       "contexto": "Hasta 1988, en Colombia los alcaldes eran nombrados por los gobernadores (el de Bogotá, por el presidente), y los gobernadores por el presidente. Una reforma constitucional de 1986 estableció la elección popular de alcaldes, y la primera se hizo en 1988.\n\n**Politóloga:** «La elección popular acercó el poder a la gente: ahora el alcalde le rinde cuentas a quien vota por él y no a quien lo nombraba desde arriba».\n\n**Periodista regional:** «En varias zonas del país, grupos armados presionaron a candidatos y votantes, así que la elección no siempre fue libre».",
       "enunciado": "¿Qué relación hay entre las dos posturas?",
       "opciones": [
-        "Se contradicen, porque si la reforma fue buena no pudo haber presiones de grupos armados.",
+        "Se contradicen, porque si la reforma fue buena no pudo haber presiones de grupos armados sobre los votantes.",
         "Son compatibles: una valora el propósito de la reforma y la otra señala obstáculos en su aplicación.",
-        "Las dos rechazan la elección popular y piden volver a nombrar a los alcaldes.",
+        "Las dos rechazan la elección popular y piden que los gobernadores vuelvan a nombrar a los alcaldes.",
         "Las dos afirman que la reforma no cambió nada en la forma de gobernar los municipios."
       ],
       "correcta": 1,

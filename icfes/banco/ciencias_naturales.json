@@ -112,7 +112,7 @@
       "componente": "Biológico",
       "tema": "Homeostasis y regulación hormonal",
       "dificultad": 4,
-      "enunciado": "Después de almorzar, el nivel de glucosa en la sangre sube y minutos después vuelve a su valor normal. Esto ocurre porque el páncreas libera",
+      "enunciado": "Después de almorzar, el nivel de glucosa en la sangre sube y un par de horas después vuelve a su valor normal. Esto ocurre porque el páncreas libera",
       "opciones": [
         "adrenalina, que acelera el ritmo cardiaco.",
         "glucagón, que hace que el hígado suelte hacia la sangre la glucosa que tiene guardada.",
@@ -350,11 +350,11 @@
       "componente": "Ciencia, tecnología y sociedad",
       "tema": "Diseño experimental",
       "dificultad": 4,
-      "contexto": "Un estudiante quiere saber si la cantidad de luz afecta el crecimiento del fríjol. Siembra cuatro materas idénticas, con la misma tierra, la misma cantidad de agua y la misma semilla, y las expone a distintas horas de luz al día. A las tres semanas mide la altura:\n\n| Matera | Horas de luz al día | Altura a las 3 semanas |\n|---|---|---|\n| 1 | 0 h | 4 cm |\n| 2 | 4 h | 11 cm |\n| 3 | 8 h | 19 cm |\n| 4 | 12 h | 20 cm |",
+      "contexto": "Un estudiante quiere saber si la cantidad de luz afecta el crecimiento del fríjol. Siembra cuatro materas idénticas, con la misma tierra, la misma cantidad de agua y la misma semilla, y las expone a distintas horas de luz al día. A las tres semanas seca cada planta y la pesa:\n\n| Matera | Horas de luz al día | Masa seca a las 3 semanas |\n|---|---|---|\n| 1 | 0 h | 0,3 g |\n| 2 | 4 h | 1,1 g |\n| 3 | 8 h | 1,9 g |\n| 4 | 12 h | 2,0 g |",
       "enunciado": "En el experimento del estudiante, la matera 1 (0 horas de luz) cumple la función de",
       "opciones": [
         "grupo control, para comparar contra la ausencia del factor estudiado.",
-        "variable dependiente, porque en ella se mide la altura que alcanza la planta.",
+        "variable dependiente, porque en ella se mide la masa que alcanza la planta.",
         "error experimental, porque la planta casi no creció y el ensayo debe repetirse.",
         "muestra descartable, porque no aporta información."
       ],
@@ -368,16 +368,16 @@
       "componente": "Ciencia, tecnología y sociedad",
       "tema": "Interpretación de resultados",
       "dificultad": 5,
-      "contexto": "Un estudiante quiere saber si la cantidad de luz afecta el crecimiento del fríjol. Siembra cuatro materas idénticas, con la misma tierra, la misma cantidad de agua y la misma semilla, y las expone a distintas horas de luz al día. A las tres semanas mide la altura:\n\n| Matera | Horas de luz al día | Altura a las 3 semanas |\n|---|---|---|\n| 1 | 0 h | 4 cm |\n| 2 | 4 h | 11 cm |\n| 3 | 8 h | 19 cm |\n| 4 | 12 h | 20 cm |",
+      "contexto": "Un estudiante quiere saber si la cantidad de luz afecta el crecimiento del fríjol. Siembra cuatro materas idénticas, con la misma tierra, la misma cantidad de agua y la misma semilla, y las expone a distintas horas de luz al día. A las tres semanas seca cada planta y la pesa:\n\n| Matera | Horas de luz al día | Masa seca a las 3 semanas |\n|---|---|---|\n| 1 | 0 h | 0,3 g |\n| 2 | 4 h | 1,1 g |\n| 3 | 8 h | 1,9 g |\n| 4 | 12 h | 2,0 g |",
       "enunciado": "¿Cuál conclusión se puede sostener con los datos obtenidos?",
       "opciones": [
         "A más horas de luz, el crecimiento aumenta siempre en la misma proporción, sin ningún límite.",
         "El crecimiento aumenta con la luz, pero el aumento se hace menor después de 8 horas.",
         "La luz no tiene ningún efecto sobre el crecimiento del fríjol.",
-        "Con 24 horas de luz la planta alcanzaría el doble de altura que con 12 horas."
+        "Con 24 horas de luz la planta tendría el doble de masa que con 12 horas."
       ],
       "correcta": 1,
-      "explicacion": "De 0 a 4 horas la planta creció 7 cm, de 4 a 8 creció 8 cm, pero de 8 a 12 solo creció 1 cm. El efecto de la luz es claro, pero se va agotando: el crecimiento tiende a estabilizarse. Describir esa forma de la relación es leer bien los datos.",
+      "explicacion": "De 0 a 4 horas la masa aumentó 0,8 g, de 4 a 8 aumentó otros 0,8 g, pero de 8 a 12 solo 0,1 g. El efecto de la luz es claro, pero se va agotando: el crecimiento tiende a estabilizarse. Describir esa forma de la relación es leer bien los datos.",
       "trampa": "El distractor de las 24 horas extrapola más allá del rango medido. Un experimento solo permite concluir sobre las condiciones que efectivamente se probaron; lo que pase con 24 horas es una hipótesis, no un resultado."
     },
     {

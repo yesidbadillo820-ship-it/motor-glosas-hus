@@ -567,7 +567,7 @@
       "opciones": [
         "Sí, porque la tasa es la misma los dos años y el 10 % de $1.000.000 es siempre $100.000.",
         "Sí, porque el 10 % durante dos años es el 20 %, y el 20 % de $1.000.000 es $200.000.",
-        "No, porque en el segundo año la tasa baja al 5 %.",
+        "No: en el segundo año la tasa baja a la mitad, así que en total gana menos de $200.000.",
         "No: el segundo año el 10 % se calcula sobre $1.100.000, así que gana $110.000 y en total $210.000."
       ],
       "correcta": 3,
@@ -898,7 +898,7 @@
       "opciones": [
         "Sí, porque la gráfica muestra una barra de más del doble de altura, y la altura de cada barra representa lo vendido.",
         "Sí, porque 1.020 es mayor que 980.",
-        "No, porque la competencia vendió más unidades, aunque en la gráfica su barra se vea más baja.",
+        "No: la competencia vendió más unidades, aunque en la gráfica su barra se vea más baja.",
         "No: la diferencia real es de 40 unidades, cerca de un 4 %; la barra parece el doble porque el eje no empieza en cero."
       ],
       "correcta": 3,
