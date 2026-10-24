@@ -1603,22 +1603,39 @@ async def mesa_subir_soporte(
             "reabrirla, y eso lo autoriza un coordinador.",
         )
 
-    contenido = await archivo.read()
+    factura = (factura or "").strip()
+    if not factura:
+        raise HTTPException(422, "No se indicó a qué factura pertenece el soporte.")
+    nombre = archivo.filename or "archivo"
+    # 24-10-2026, inventario con evidencia: la ruta hacía archivo.read() y
+    # tenía el archivo entero en memoria antes de mirar el tope. Ahora se
+    # escribe por pedazos de 1 MB y se corta a los 50 MB mientras llega, que
+    # es lo que guardar_soporte_en_disco ya hacía y nadie llamaba.
     try:
-        return svc_mesa.subir_soporte(
-            db,
-            mesa_id=mesa_id,
-            factura=factura,
-            nombre=archivo.filename or "archivo",
-            mime=archivo.content_type or "",
-            contenido=contenido,
-            autor=current_user.email,
-            nota=nota,
+        mime, relativa, tamano, sha256 = await svc_mesa.guardar_soporte_en_disco(
+            archivo, nombre, archivo.content_type or ""
         )
     except svc_mesa.SoporteRechazado as e:
         # 422 y no 500: el archivo está mal, el motor no. El texto del
         # motivo es el que ve el auditor en pantalla.
         raise HTTPException(422, str(e))
+    try:
+        return svc_mesa.registrar_soporte(
+            db,
+            mesa_id=mesa_id,
+            factura=factura,
+            nombre=nombre,
+            mime=mime,
+            ruta_relativa=relativa,
+            tamano=tamano,
+            sha256=sha256,
+            autor=current_user.email,
+            nota=nota,
+        )
+    except Exception:
+        # Sin su renglón en la base, el archivo no lo encuentra nadie.
+        (svc_mesa.carpeta_de_soportes() / relativa).unlink(missing_ok=True)
+        raise
 
 
 @router.get("/mesa/{mesa_id}/soportes-subidos/{soporte_id}")

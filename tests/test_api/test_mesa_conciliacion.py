@@ -939,6 +939,52 @@ class TestSubirSoportesEnLaMesa:
         assert "MB" in detalle and "escaneo.pdf" in detalle
         assert "Herramientas PDF" in detalle, "hay que decirle cómo bajarle el peso"
 
+    def test_la_pantalla_no_carga_el_archivo_entero(self, cliente, monkeypatch):
+        """24-10-2026, inventario con evidencia: la ruta hacía archivo.read()
+        y tenía el archivo entero en memoria antes de mirar el tope."""
+        from starlette.datastructures import UploadFile
+
+        from app.services import mesa_conciliacion as svc
+
+        def no_por_aca(*a, **k):
+            raise AssertionError("la ruta volvió a cargar el archivo entero")
+
+        monkeypatch.setattr(svc, "subir_soporte", no_por_aca)
+        pedidos = []
+        leer = UploadFile.read
+
+        async def anotar(self, size=-1):
+            pedidos.append(size)
+            return await leer(self, size)
+
+        m = self._mesa(cliente)  # abrir la mesa lee sus dos Excel enteros: va antes
+        monkeypatch.setattr(UploadFile, "read", anotar)
+        r = _subir(
+            cliente, m["id"], "escaneo.pdf", _PDF + b"\x00" * (3 * 1024 * 1024), "application/pdf"
+        )
+        assert r.status_code == 201, r.text
+        assert pedidos and all(0 < n <= 1024 * 1024 for n in pedidos), pedidos
+
+    def test_sin_factura_no_queda_un_archivo_suelto(self, cliente):
+        from app.services import mesa_conciliacion as svc
+
+        m = self._mesa(cliente)
+        r = _subir(cliente, m["id"], "a.pdf", _PDF, "application/pdf", factura="   ")
+        assert r.status_code == 422 and "factura" in r.json()["detail"]
+        assert not [x for x in svc.carpeta_de_soportes().rglob("*") if x.is_file()]
+
+    def test_si_la_base_falla_el_archivo_no_queda_huerfano(self, cliente, monkeypatch):
+        from app.services import mesa_conciliacion as svc
+
+        def falla(*a, **k):
+            raise RuntimeError("database is locked")
+
+        monkeypatch.setattr(svc, "registrar_soporte", falla)
+        m = self._mesa(cliente)
+        with pytest.raises(RuntimeError, match="database is locked"):
+            _subir(cliente, m["id"], "a.pdf", _PDF, "application/pdf")
+        assert not [x for x in svc.carpeta_de_soportes().rglob("*") if x.is_file()]
+
     def test_lo_que_pasa_del_tope_no_queda_ocupando_disco(self, cliente, monkeypatch):
         """Se corta MIENTRAS se escribe; lo escrito a medias se borra."""
         from app.services import mesa_conciliacion as svc
