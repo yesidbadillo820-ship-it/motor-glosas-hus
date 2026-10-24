@@ -457,16 +457,16 @@ def pendientes_facturacion(
     solo `items` se recorta a la página pedida, igual que ya hace
     `listar_oficios`.
     """
-    filas = svc.facturas_pendientes_de_facturacion(db)
-    vencidas = [f for f in filas if f["vencida"] is True]
-    inicio = (page - 1) * per_page
+    # 24-10-2026: la página se arma en la base; antes se traían todas las
+    # pendientes (unas 190.000) para recortar 50 (4,4 s por pedido).
+    d = svc.pendientes_de_facturacion_paginadas(db, pagina=page, por_pagina=per_page)
     return {
-        "items": filas[inicio : inicio + per_page],
-        "total": len(filas),
+        "items": d["items"],
+        "total": d["total"],
         "page": page,
         "per_page": per_page,
-        "vencidas": len(vencidas),
-        "valor_vencido": sum(f["valor"] or 0 for f in vencidas),
+        "vencidas": d["vencidas"],
+        "valor_vencido": d["valor_vencido"],
     }
 
 

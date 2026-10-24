@@ -890,7 +890,25 @@ def _avisos_de_fuente_rezagada(src: list) -> list[str]:
 # ------------------------------------------------------------------
 
 
-def facturas_pendientes_de_facturacion(db: Session, hoy: Optional[date] = None) -> list[dict]:
+def _ultimo_dia_vencido(hoy: date) -> date:
+    """La fecha de factura más reciente que ya está vencida hoy.
+
+    Los días hábiles hasta hoy solo crecen hacia atrás: toda factura de esa
+    fecha o anterior lleva más de 12 días hábiles, y toda la posterior no.
+    Con festivos y fines de semana, son a lo sumo unos 20 días hacia atrás.
+    """
+    from app.services.festivos_colombia import dias_habiles_entre
+    from app.services.plazo_envio_facturacion import PLAZO_DIAS_HABILES_FACTURACION
+
+    corte = hoy
+    while dias_habiles_entre(corte, hoy) <= PLAZO_DIAS_HABILES_FACTURACION:
+        corte -= timedelta(days=1)
+    return corte
+
+
+def pendientes_de_facturacion_paginadas(
+    db: Session, hoy: Optional[date] = None, pagina: int = 1, por_pagina: int = 50
+) -> dict:
     """Facturas que Facturación ya generó pero TODAVÍA no ha entregado.
 
     23-09-2026, pedido de Yesid tras la reunión con Facturación: ellos
@@ -901,24 +919,55 @@ def facturas_pendientes_de_facturacion(db: Session, hoy: Optional[date] = None) 
     Sale de la fuente RADICACIÓN (`RadicacionCuentaRecord`), que ya trae
     toda factura que Facturación reportó, haya llegado a un oficio o no: un
     LEFT JOIN a la factura canónica y se queda con las que no tienen fila
-    ahí — nunca una consulta por factura. Las más atrasadas primero; las
-    que no traen fecha de factura, al final (no hay urgencia que calcular).
+    ahí. Las más atrasadas primero; las que no traen fecha de factura, al
+    final (no hay urgencia que calcular).
+
+    24-10-2026, inventario con evidencia: la pantalla lo pide al entrar y en
+    cada cambio de página, y la versión anterior traía todas las pendientes
+    (unas 190.000 en el PC) para mostrar 50: 4,7 s por pedido con 193.025
+    filas en disco. Ahora el total, las vencidas y el valor vencido se
+    cuentan en la base, y el plazo solo se calcula para la página: 0,2 s, con
+    las mismas cifras. Lo compara con la versión anterior, copiada tal cual,
+    tests/test_services/test_pendientes_facturacion_sql.py.
     """
     from app.services.plazo_envio_facturacion import dictamen_envio
 
-    sin_llegar = (
+    hoy = hoy or date.today()
+    base = (
         db.query(RadicacionCuentaRecord)
         .outerjoin(
             FacturaPreauditoriaRecord,
             FacturaPreauditoriaRecord.factura == RadicacionCuentaRecord.factura,
         )
         .filter(FacturaPreauditoriaRecord.id.is_(None))
+    )
+    total = base.with_entities(sa_func.count(RadicacionCuentaRecord.id)).scalar() or 0
+    limite = datetime.combine(_ultimo_dia_vencido(hoy) + timedelta(days=1), datetime.min.time())
+    vencidas, valor_vencido = (
+        base.filter(
+            RadicacionCuentaRecord.f_factura.isnot(None),
+            RadicacionCuentaRecord.f_factura < limite,
+        )
+        .with_entities(
+            sa_func.count(RadicacionCuentaRecord.id),
+            sa_func.sum(sa_func.coalesce(RadicacionCuentaRecord.valor, 0.0)),
+        )
+        .one()
+    )
+    pagina_filas = (
+        base.order_by(
+            RadicacionCuentaRecord.f_factura.is_(None),
+            RadicacionCuentaRecord.f_factura,
+            RadicacionCuentaRecord.id,
+        )
+        .offset((max(1, pagina) - 1) * por_pagina)
+        .limit(por_pagina)
         .all()
     )
-    filas = []
-    for r in sin_llegar:
+    items = []
+    for r in pagina_filas:
         plazo = dictamen_envio(r.f_factura, hoy=hoy)
-        filas.append(
+        items.append(
             {
                 "envio": r.envio,
                 "factura": r.factura,
@@ -931,8 +980,12 @@ def facturas_pendientes_de_facturacion(db: Session, hoy: Optional[date] = None) 
                 "texto": plazo["texto"],
             }
         )
-    filas.sort(key=lambda f: (f["dias_habiles"] is None, -(f["dias_habiles"] or 0)))
-    return filas
+    return {
+        "items": items,
+        "total": int(total),
+        "vencidas": int(vencidas or 0),
+        "valor_vencido": float(valor_vencido or 0),
+    }
 
 
 # ==================================================================
