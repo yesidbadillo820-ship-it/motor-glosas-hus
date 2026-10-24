@@ -122,8 +122,8 @@
       "opciones": [
         "proponer que se deje de usar el monitoreo satelital.",
         "señalar que la vigilancia sola no ataca la causa del problema.",
-        "demostrar que los incendios amazónicos son intencionales.",
-        "explicar cómo funcionan técnicamente los satélites."
+        "demostrar que los incendios amazónicos son intencionales y no naturales.",
+        "explicar cómo funcionan técnicamente los satélites que vigilan la selva."
       ],
       "correcta": 1,
       "explicacion": "Es una metáfora que cierra el argumento del párrafo: el satélite detecta, pero detectar no es resolver. El autor no pide eliminar el monitoreo; pide no confundirlo con una solución.",
@@ -156,9 +156,9 @@
       "contexto": "Lea el siguiente texto.\n\n«Se repite que la libertad consiste en poder elegir. Pero esa definición es demasiado cómoda: quien elige entre dos males que otro le impuso también está eligiendo, y nadie diría que es libre. Elegir es apenas el gesto final de la libertad, no su contenido. Lo que decide si una elección es libre no es el momento de escoger, sino todo lo que ocurrió antes: si la persona tuvo información verdadera, si tuvo alternativas reales y si podía negarse sin ser destruida.\nDe ahí que ampliar la libertad casi nunca consista en multiplicar las opciones. Un mercado que ofrece cuarenta marcas del mismo producto no ha hecho más libre a quien no puede comprar ninguna. La libertad crece cuando crecen las condiciones que hacen posible una elección con sentido, y esas condiciones —conocimiento, recursos, tiempo, la posibilidad de decir que no— no se reparten solas.»",
       "enunciado": "La tesis que defiende el autor es que la libertad",
       "opciones": [
-        "consiste en poder elegir entre varias opciones.",
+        "consiste en poder elegir entre varias opciones, sin importar lo ocurrido antes.",
         "es imposible en las sociedades actuales.",
-        "aumenta cuando el mercado ofrece más productos.",
+        "aumenta cuando el mercado ofrece más productos y marcas para escoger.",
         "depende de las condiciones que hacen posible la elección."
       ],
       "correcta": 3,
@@ -175,8 +175,8 @@
       "enunciado": "El ejemplo del mercado con cuarenta marcas se usa en el texto para",
       "opciones": [
         "mostrar que más opciones no significan más libertad.",
-        "criticar el precio de los productos en Colombia.",
-        "defender que la competencia mejora la calidad.",
+        "criticar el precio de los productos en Colombia y su alza constante.",
+        "defender que la competencia entre marcas mejora la calidad.",
         "explicar cómo funciona la oferta y la demanda."
       ],
       "correcta": 0,
@@ -265,9 +265,9 @@
       "enunciado": "¿Qué dato de la tabla apoya mejor la idea de que la continuidad del servicio y los reclamos están relacionados?",
       "opciones": [
         "El Prado y Villa Luz: casi todos con agua 24 horas y muy pocos reclamos.",
-        "San José: el mayor número de hogares de los cuatro barrios.",
-        "La Cumbre: el barrio con menos hogares de la tabla.",
-        "Villa Luz: 2.600 hogares en total."
+        "San José: el mayor número de hogares de los cuatro barrios, con 3.400 en total.",
+        "La Cumbre: el barrio con menos hogares de la tabla, apenas 800 en total.",
+        "Villa Luz: 2.600 hogares en total, el segundo barrio más grande."
       ],
       "correcta": 0,
       "explicacion": "Para mostrar una relación hay que emparejar las dos variables. El Prado (1.150 de 1.200 con servicio, 18 reclamos) y Villa Luz (2.470 de 2.600, 39 reclamos) muestran juntos el mismo patrón: donde hay continuidad, hay pocos reclamos.",
@@ -427,9 +427,9 @@
       "enunciado": "¿Cuál de las siguientes afirmaciones expresa mejor la visión de la vida que presenta el poema?",
       "opciones": [
         "Tener conciencia es lo que vuelve dolorosa la existencia humana.",
-        "La vida vale la pena por los placeres que ofrece.",
+        "La vida vale la pena por los placeres que ofrece a quien sabe gozarlos.",
         "La muerte es un descanso que el poeta espera con alegría.",
-        "La naturaleza es cruel con los seres que no pueden sentir."
+        "La naturaleza es cruel con los seres que no pueden sentir, como el árbol y la piedra."
       ],
       "correcta": 0,
       "explicacion": "Los cuatro primeros versos plantean la idea y el resto la desarrolla. El árbol es «dichoso» porque siente poco, y la piedra lo es más «porque esa ya no siente»; enseguida llega la razón: «no hay dolor más grande que el dolor de ser vivo, / ni mayor pesadumbre que la vida consciente». Todo lo que sigue —no saber nada, el temor, el espanto de la muerte, no saber adónde vamos— son las cargas de quien se da cuenta de su propia vida.",
@@ -444,8 +444,8 @@
       "contexto": "Lea el comienzo del cuento «El almohadón de plumas» (1907), de Horacio Quiroga. Jordán es el esposo.\n\n«Su luna de miel fue un largo escalofrío. Rubia, angelical y tímida, el carácter duro de su marido heló sus soñadas niñerías de novia. Ella lo quería mucho, sin embargo, a veces con un ligero estremecimiento cuando volviendo de noche juntos por la calle, echaba una furtiva mirada a la alta estatura de Jordán, mudo desde hacía una hora. Él, por su parte, la amaba profundamente, sin darlo a conocer.\nDurante tres meses —se habían casado en abril— vivieron una dicha especial. Sin duda hubiera ella deseado menos severidad en ese rígido cielo de amor, más expansiva e incauta ternura; pero el impasible semblante de su marido la contenía siempre.»",
       "enunciado": "En el fragmento, la frase «Su luna de miel fue un largo escalofrío» anticipa que",
       "opciones": [
-        "los recién casados viajaron a un lugar de clima muy frío.",
-        "el matrimonio duró muy poco tiempo.",
+        "los recién casados viajaron a un lugar de clima muy frío y lluvioso.",
+        "el matrimonio duró muy poco tiempo, apenas unas semanas.",
         "la vida de casados estuvo marcada por la frialdad y cierto temor.",
         "la esposa tenía un carácter más duro que el de su marido."
       ],
@@ -463,8 +463,8 @@
       "enunciado": "¿Desde qué punto de vista se cuenta el fragmento?",
       "opciones": [
         "Desde la esposa, que cuenta en primera persona su propio matrimonio.",
-        "Desde Jordán, que recuerda en primera persona sus meses de casado.",
-        "Desde un testigo que solo cuenta lo que cualquiera vería desde afuera.",
+        "Desde Jordán, que recuerda en primera persona sus meses de casado con ella.",
+        "Desde un testigo cercano que solo cuenta lo que cualquiera vería desde afuera.",
         "Desde un narrador externo que sabe lo que sienten los dos, aun lo que callan."
       ],
       "correcta": 3,
@@ -480,9 +480,9 @@
       "contexto": "Lea el siguiente fragmento del ensayo «Nuestra América» (1891), de José Martí.\n\n«Cree el aldeano vanidoso que el mundo entero es su aldea, y con tal que él quede de alcalde, o le mortifique al rival que le quitó la novia, o le crezcan en la alcancía los ahorros, ya da por bueno el orden universal, sin saber de los gigantes que llevan siete leguas en las botas y le pueden poner la bota encima, ni de la pelea de los cometas en el cielo, que van por el aire dormidos engullendo mundos. Lo que quede de aldea en América ha de despertar. Estos tiempos no son para acostarse con el pañuelo a la cabeza, sino con las armas de almohada, como los varones de Juan de Castellanos: las armas del juicio, que vencen a las otras. Trincheras de ideas valen más que trincheras de piedra.»",
       "enunciado": "En el fragmento, «las armas del juicio» se refiere a",
       "opciones": [
-        "las armas de fuego que deben tener listas los pueblos de América.",
+        "las armas de fuego que deben tener listas los pueblos de América para defenderse.",
         "las ideas y el pensamiento, que el autor pone por encima de la fuerza.",
-        "los tribunales que juzgan a los aldeanos vanidosos.",
+        "los tribunales que juzgan y castigan a los aldeanos vanidosos de América.",
         "las espadas que usaban los soldados de la Conquista."
       ],
       "correcta": 1,
@@ -516,9 +516,9 @@
       "contexto": "Lea la siguiente columna de opinión (texto escrito para este sistema).\n\n**Madrugar no es lo mismo que rendir**\n\n«En muchos colegios de Colombia la primera clase empieza antes de las siete de la mañana. Para un adulto, levantarse a las cinco es un sacrificio; para un adolescente es, además, una pelea contra su propio cuerpo. Durante la adolescencia el reloj biológico se corre: la melatonina, la hormona que le avisa al cuerpo que es hora de dormir, empieza a liberarse más tarde que en la infancia. Por eso a un muchacho de quince años no le da sueño a las nueve de la noche, aunque se acueste a esa hora. Si a eso se suma que los especialistas recomiendan entre ocho y diez horas de sueño a esa edad, la cuenta no cierra: muchos llegan al salón habiendo dormido seis.\nSe dirá que el problema se arregla con disciplina: apagar el celular y acostarse temprano. La disciplina ayuda, pero no mueve el reloj biológico; acostarse temprano sin sueño es pasar una hora mirando el techo. Tampoco se trata de que cada quien llegue a la hora que quiera. Se trata de algo más modesto: que el horario escolar tenga en cuenta cómo funciona el cuerpo de quienes lo cumplen.\nEn muchos casos, correr la hora de entrada no exige más profesores ni más salones. Lo que tiene que cambiar es una costumbre, y eso es lo más difícil de mover.»",
       "enunciado": "¿Cuál es la tesis que defiende el autor de la columna?",
       "opciones": [
-        "Los adolescentes duermen poco porque usan demasiado el celular en la noche.",
+        "Los adolescentes duermen poco porque usan demasiado el celular y les falta disciplina.",
         "Cada estudiante debería poder escoger la hora a la que llega al colegio.",
-        "Los colegios necesitan contratar más profesores para mejorar el rendimiento.",
+        "Los colegios necesitan contratar más profesores y abrir más salones para mejorar el rendimiento.",
         "El horario escolar debería ajustarse a cómo funciona el sueño de los adolescentes."
       ],
       "correcta": 3,
@@ -607,9 +607,9 @@
       "enunciado": "Según el texto, la «minoría de edad» es",
       "opciones": [
         "la etapa de la vida antes de cumplir la mayoría de edad legal.",
-        "la falta de inteligencia de las personas que no han estudiado.",
+        "la falta de inteligencia de las personas que no han estudiado lo suficiente.",
         "la incapacidad de usar el propio entendimiento sin que otro lo guíe.",
-        "la obediencia que los hijos les deben a sus padres y maestros."
+        "la obediencia que los hijos les deben a sus padres y maestros mientras crecen."
       ],
       "correcta": 2,
       "explicacion": "Kant define el término en la segunda oración: «Minoría de edad es la incapacidad de servirse del propio entendimiento sin la guía de otro». Los textos filosóficos suelen tomar una palabra común y darle un sentido propio; cuando eso pasa, vale la definición del autor, no la del diccionario ni la de la vida diaria.",
@@ -698,8 +698,8 @@
       "opciones": [
         "es una comparación que habla de la condición de todos los seres humanos.",
         "describe una cárcel subterránea que existía en la antigua Grecia.",
-        "es un cuento fantástico sin ninguna relación con la vida real.",
-        "critica a los titiriteros que engañaban al público con sus muñecos."
+        "es un cuento fantástico sin ninguna relación con la vida real de las personas.",
+        "critica a los titiriteros que engañaban al público con sus muñecos en las plazas."
       ],
       "correcta": 0,
       "explicacion": "Glaucón dice que es una imagen extraña con unos prisioneros extraños; Sócrates le contesta que se parecen a nosotros. Esa frase cambia la manera de leer todo el pasaje: la caverna no es un lugar real sino una alegoría, una imagen en la que cada elemento representa algo de la condición humana, como tomar por realidad lo que apenas son sombras.",
@@ -769,9 +769,9 @@
       "enunciado": "¿Qué tendencia muestran en conjunto las columnas de la tabla?",
       "opciones": [
         "El grupo con más estudiantes es también el de mejor promedio de notas.",
-        "A más horas en redes sociales, mejor promedio de notas.",
+        "A más horas en redes sociales, mejor promedio de notas en todos los grupos.",
         "A más horas en redes, menor promedio y mayor porcentaje de estudiantes que duermen poco.",
-        "La proporción de estudiantes que duermen poco es igual en todos los grupos."
+        "La proporción de estudiantes que duermen poco es igual en todos los grupos de la encuesta."
       ],
       "correcta": 2,
       "explicacion": "Al bajar por la tabla, las horas en redes aumentan, el promedio baja (4,2 → 3,9 → 3,6 → 3,3) y el porcentaje de los que duermen menos de 7 horas sube (15 % → 30 % → 50 % → 74 %). Ojo: lo que sube es el porcentaje, no la cantidad (en el último grupo son 37 estudiantes, menos que en el anterior, porque el grupo es más pequeño). Leer una tabla de forma global es mirar cómo cambian las columnas juntas, no un dato aislado.",
@@ -859,9 +859,9 @@
       "enunciado": "¿Cuál es el propósito principal del afiche?",
       "opciones": [
         "Convencer a la gente de arreglar fugas pequeñas que suele pasar por alto.",
-        "Informar cuánto cuesta un metro cúbico de agua en la ciudad.",
+        "Informar cuánto cuesta un metro cúbico de agua en la ciudad y cómo se cobra.",
         "Promocionar la venta de un modelo nuevo de llave para el baño.",
-        "Explicar el proceso físico por el que se forman las gotas de agua."
+        "Explicar el proceso físico por el que se forman las gotas de agua en una llave."
       ],
       "correcta": 0,
       "explicacion": "El afiche termina con una orden directa al lector, «Arréglala hoy», y usa las cifras para que el problema deje de parecer pequeño. Cuando un texto usa datos para llevar al lector a actuar, su propósito es persuadir, no solo informar. Fíjate en el verbo con que cierra un afiche: casi siempre ahí está la intención.",
