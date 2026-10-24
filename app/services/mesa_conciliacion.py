@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from app.core.logging_utils import logger
+from app.core.tz import a_utc
 from app.models.db import (
     MESA_ABIERTA,
     MESA_CERRADA,
@@ -1593,7 +1594,9 @@ def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
             # en la mesa para sostener la posición del hospital.
             "dictamen": glosa.dictamen or "",
             "dictamen_generado_en": (
-                glosa.dictamen_generado_en.isoformat() if glosa.dictamen_generado_en else None
+                a_utc(glosa.dictamen_generado_en).isoformat()
+                if glosa.dictamen_generado_en
+                else None
             ),
             "observacion_eps": getattr(glosa, "observacion_eps", "") or "",
         }
@@ -1611,7 +1614,7 @@ def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
             "autor": c.autor_nombre or c.autor_email or "",
             "texto": c.texto or "",
             "resuelto": bool(c.resuelto),
-            "creado_en": c.creado_en.isoformat() if c.creado_en else None,
+            "creado_en": a_utc(c.creado_en).isoformat() if c.creado_en else None,
         }
         for c in comentarios
     ]

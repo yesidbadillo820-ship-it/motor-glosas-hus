@@ -32272,7 +32272,7 @@ function mesaPintarPanel(d){
     h += (d.comentarios||[]).length
       ? d.comentarios.map(function(c){
           return '<div class="mesa-dr-com">' + escHtml(c.texto)
-               + '<small>' + escHtml(c.autor) + (c.creado_en ? ' · ' + c.creado_en.slice(0,16).replace('T',' ') : '') + '</small></div>';
+               + '<small>' + escHtml(c.autor) + (c.creado_en ? ' · ' + fmtFecha(c.creado_en) : '') + '</small></div>';
         }).join('')
       : '<span style="color:var(--text3)">Todavía nadie anotó nada sobre esta glosa.</span>';
   } else {

@@ -7199,7 +7199,7 @@ def descargar_paquete_evidencia(
         "valor_aceptado": float(glosa.valor_aceptado or 0),
         "estado": glosa.estado,
         "modelo_ia": glosa.modelo_ia,
-        "creado_en": glosa.creado_en.isoformat() if glosa.creado_en else None,
+        "creado_en": a_utc(glosa.creado_en).isoformat() if glosa.creado_en else None,
     }
 
     # 2. Firma del dictamen actual (si existe)
@@ -7228,7 +7228,7 @@ def descargar_paquete_evidencia(
             {
                 "tipo": f"VERSION_{v.accion or 'CREAR'}",
                 "actor": v.autor_email,
-                "timestamp": v.creado_en.isoformat() if v.creado_en else None,
+                "timestamp": a_utc(v.creado_en).isoformat() if v.creado_en else None,
             }
         )
     for a in (
@@ -7241,7 +7241,7 @@ def descargar_paquete_evidencia(
             {
                 "tipo": f"AUDIT_{a.accion or 'ACCION'}",
                 "actor": a.usuario_email,
-                "timestamp": a.timestamp.isoformat() if a.timestamp else None,
+                "timestamp": a_utc(a.timestamp).isoformat() if a.timestamp else None,
                 "detalle": _detalle_legible(a.detalle)[0][:200],
             }
         )
@@ -7250,7 +7250,7 @@ def descargar_paquete_evidencia(
             {
                 "tipo": "COMENTARIO",
                 "actor": c.autor_email,
-                "timestamp": c.creado_en.isoformat() if c.creado_en else None,
+                "timestamp": a_utc(c.creado_en).isoformat() if c.creado_en else None,
                 "texto": (c.texto or "")[:200],
             }
         )
@@ -7268,7 +7268,7 @@ def descargar_paquete_evidencia(
                 + (c.output_tokens or 0),
                 "cost_usd": c.cost_usd,
                 "latency_ms": c.latency_ms,
-                "creado_en": c.creado_en.isoformat() if c.creado_en else None,
+                "creado_en": a_utc(c.creado_en).isoformat() if c.creado_en else None,
             }
         )
 
@@ -10992,7 +10992,7 @@ def timeline_glosa(
     if glosa.creado_en:
         eventos.append(
             {
-                "timestamp": glosa.creado_en.isoformat(),
+                "timestamp": a_utc(glosa.creado_en).isoformat(),
                 "tipo": "CREAR_GLOSA",
                 "actor": glosa.auditor_email or "—",
                 "detalle": f"Glosa creada · {glosa.eps} · {glosa.codigo_glosa}",
@@ -11010,7 +11010,7 @@ def timeline_glosa(
     for v in versiones:
         eventos.append(
             {
-                "timestamp": v.creado_en.isoformat() if v.creado_en else None,
+                "timestamp": a_utc(v.creado_en).isoformat() if v.creado_en else None,
                 "tipo": f"VERSION_{v.accion or 'CREAR'}",
                 "actor": v.autor_email or "—",
                 "detalle": v.mensaje_refinar or f"Snapshot del dictamen ({v.accion})",
@@ -11039,7 +11039,7 @@ def timeline_glosa(
             meta["constancia"] = constancia
         eventos.append(
             {
-                "timestamp": a.timestamp.isoformat() if a.timestamp else None,
+                "timestamp": a_utc(a.timestamp).isoformat() if a.timestamp else None,
                 "tipo": f"AUDIT_{a.accion or 'ACCION'}",
                 "actor": a.usuario_email or "—",
                 "detalle": detalle_txt[:300],
@@ -11055,7 +11055,7 @@ def timeline_glosa(
         if c.creado_en:
             eventos.append(
                 {
-                    "timestamp": c.creado_en.isoformat(),
+                    "timestamp": a_utc(c.creado_en).isoformat(),
                     "tipo": "COMENTARIO",
                     "actor": c.autor_email or "—",
                     "detalle": (c.texto or "")[:300],
@@ -11065,7 +11065,7 @@ def timeline_glosa(
         if c.resuelto_en:
             eventos.append(
                 {
-                    "timestamp": c.resuelto_en.isoformat(),
+                    "timestamp": a_utc(c.resuelto_en).isoformat(),
                     "tipo": "COMENTARIO_RESUELTO",
                     "actor": c.resuelto_por or "—",
                     "detalle": "Comentario marcado como resuelto",
@@ -11079,7 +11079,7 @@ def timeline_glosa(
         if c.creado_en:
             eventos.append(
                 {
-                    "timestamp": c.creado_en.isoformat(),
+                    "timestamp": a_utc(c.creado_en).isoformat(),
                     "tipo": "AI_CALL",
                     "actor": c.user_email or "—",
                     "detalle": f"{c.proveedor}/{c.modelo} · {c.latency_ms}ms · ${c.cost_usd:.5f}",
