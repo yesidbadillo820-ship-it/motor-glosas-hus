@@ -466,7 +466,7 @@
         "Ofrecer una educación bilingüe, en wayuunaiki y en español."
       ],
       "correcta": 3,
-      "explicacion": "El artículo 10 dice que el castellano es el idioma oficial de Colombia, que las lenguas y dialectos de los grupos étnicos también son oficiales en sus territorios y que la enseñanza en las comunidades con tradiciones lingüísticas propias será bilingüe. La educación bilingüe responde a las dos preocupaciones: el padre gana el español que necesita y la autoridad conserva la lengua propia. Es una aplicación directa del artículo 7, que obliga al Estado a reconocer y proteger la diversidad étnica y cultural.",
+      "explicacion": "El artículo 10 dice que el castellano es el idioma oficial de Colombia, que las lenguas y dialectos de los grupos étnicos también son oficiales en sus territorios y que la enseñanza en las comunidades con tradiciones lingüísticas propias será bilingüe. La educación bilingüe responde a las dos preocupaciones: el padre gana el español que necesita y la autoridad conserva la lengua propia. Además, concreta el principio del artículo 7, que obliga al Estado a reconocer y proteger la diversidad étnica y cultural.",
       "trampa": "El distractor «el español es la única lengua oficial en todo el territorio» suena verdadero porque el castellano sí es el idioma oficial del país. Pero el mismo artículo agrega que las lenguas de los grupos étnicos también son oficiales en sus territorios. La mitad de una norma puede llevar a la conclusión contraria."
     },
     {
@@ -721,11 +721,11 @@
       "opciones": [
         "Las dos son correctas, porque cada una mira un dato distinto de la tabla.",
         "Solo la de Luis es correcta, porque a mayor superficie, mayor población.",
-        "Solo la de Ana es correcta: Atlántico tiene más de 800 habitantes por km² y Amazonas menos de uno.",
+        "Solo la de Ana es correcta, porque Atlántico es mucho más denso que Amazonas.",
         "Ninguna es correcta, porque la tabla no permite comparar la población."
       ],
       "correcta": 2,
-      "explicacion": "La densidad de población es el número de habitantes dividido entre la superficie. Atlántico: 2.800.000 ÷ 3.400 ≈ 824 habitantes por km². Amazonas: 80.000 ÷ 110.000 ≈ 0,7 habitantes por km². Ana lee bien la tabla. Luis supone que un territorio más grande debe tener más gente, y la tabla muestra lo contrario: Amazonas es unas treinta veces más grande y tiene treinta y cinco veces menos habitantes.",
+      "explicacion": "La densidad de población es el número de habitantes dividido entre la superficie. Atlántico: 2.800.000 ÷ 3.400 ≈ 824 habitantes por km². Amazonas: 80.000 ÷ 110.000 ≈ 0,7 habitantes por km². Ana lee bien la tabla. Luis supone que un territorio más grande debe tener más gente, y la tabla muestra lo contrario: Amazonas es unas treinta y dos veces más grande, pero Atlántico tiene treinta y cinco veces más habitantes.",
       "trampa": "El distractor «las dos son correctas porque miran datos distintos» suena conciliador, pero la afirmación de Luis no es un punto de vista: es un dato verificable y la tabla lo desmiente. Respetar distintas interpretaciones no significa aceptar las que contradicen la evidencia."
     },
     {
@@ -811,8 +811,8 @@
         "tres semanas después se vota de nuevo, solo entre los dos candidatos más votados."
       ],
       "correcta": 3,
-      "explicacion": "El artículo 190 dice que el presidente se elige por la mitad más uno de los votos que depositen los ciudadanos. Si nadie alcanza esa mayoría, se hace una nueva votación tres semanas más tarde, en la que solo participan los dos candidatos con las votaciones más altas, y gana el que obtenga más votos. Así, quien llega a la Casa de Nariño tiene el respaldo de la mayoría de quienes votan en la segunda vuelta.",
-      "trampa": "El distractor de que «el Congreso elige» viene de sistemas de otros países: en la Constitución de 1991 al presidente lo eligen siempre directamente los ciudadanos. Y el de «gana el que tenga más votos» describe una mayoría simple, que en la elección presidencial colombiana no alcanza en primera vuelta."
+      "explicacion": "El artículo 190 dice que el presidente se elige por la mitad más uno de los votos que depositen los ciudadanos. Si nadie alcanza esa mayoría, se hace una nueva votación tres semanas más tarde, en la que solo participan los dos candidatos con las votaciones más altas, y gana el que obtenga más votos. Así, nadie llega a la Casa de Nariño solo por ser el más votado en una primera vuelta dividida: necesita la mitad más uno o ganar la segunda vuelta frente a un único rival.",
+      "trampa": "El distractor de que «el Congreso elige» viene de sistemas de otros países: en la Constitución de 1991 al presidente lo eligen directamente los ciudadanos, en primera o en segunda vuelta. Y el de «gana el que tenga más votos» describe una mayoría simple, que en la elección presidencial colombiana no alcanza en primera vuelta."
     },
     {
       "id": "SOC-048",
@@ -855,7 +855,7 @@
       "componente": "El poder, la economía y las organizaciones sociales",
       "tema": "Descentralización y elección de alcaldes",
       "dificultad": 4,
-      "contexto": "Hasta 1988, en Colombia los alcaldes eran nombrados por los gobernadores, y los gobernadores por el presidente. Una reforma constitucional de 1986 estableció la elección popular de alcaldes, y la primera se hizo en 1988.\n\n**Politóloga:** «La elección popular acercó el poder a la gente: ahora el alcalde le rinde cuentas a quien vota por él y no a quien lo nombraba desde arriba».\n\n**Periodista regional:** «En varias zonas del país, grupos armados presionaron a candidatos y votantes, así que la elección no siempre fue libre».",
+      "contexto": "Hasta 1988, en Colombia los alcaldes eran nombrados por los gobernadores (el de Bogotá, por el presidente), y los gobernadores por el presidente. Una reforma constitucional de 1986 estableció la elección popular de alcaldes, y la primera se hizo en 1988.\n\n**Politóloga:** «La elección popular acercó el poder a la gente: ahora el alcalde le rinde cuentas a quien vota por él y no a quien lo nombraba desde arriba».\n\n**Periodista regional:** «En varias zonas del país, grupos armados presionaron a candidatos y votantes, así que la elección no siempre fue libre».",
       "enunciado": "¿Qué relación hay entre las dos posturas?",
       "opciones": [
         "Se contradicen, porque si la reforma fue buena no pudo haber presiones de grupos armados.",

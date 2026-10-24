@@ -12,7 +12,7 @@
       "gancho": "¿Sabías que en Sociales puedes acertar preguntas sobre normas que nunca has leído completas? La prueba no te pide recitar artículos: te pide usar unas pocas ideas clave para razonar sobre casos.",
       "idea": "La prueba de Sociales y Ciudadanas mide **tres maneras de pensar** —usar conceptos, analizar posturas y ver el sistema completo— sobre **cuatro grandes temas**. Si identificas qué manera de pensar te piden, sabes cómo atacar la pregunta.",
       "explicacion": [
-        "La prueba trae **50 preguntas** que cuentan para el puntaje, **25 en cada sesión**, todas de selección múltiple con **cuatro opciones** y una sola correcta. Su puntaje va de 0 a 100 y pesa 3 en el puntaje global, igual que Lectura Crítica, Matemáticas y Ciencias Naturales (Inglés pesa 1): cada punto aquí vale tanto como en las otras.",
+        "La prueba trae **50 preguntas** que cuentan para el puntaje, **25 en cada sesión**, todas de selección múltiple con **cuatro opciones** y una sola correcta. Su puntaje va de 0 a 100 y pesa 3 en el puntaje global, igual que Lectura Crítica, Matemáticas y Ciencias Naturales (Inglés pesa 1): cada punto aquí vale tanto como en esas tres áreas.",
         "Los contenidos se agrupan en **cuatro componentes**: la **Constitución Política y los derechos**; **el espacio, el territorio, el ambiente y la población** (la geografía); **el poder, la economía y las organizaciones sociales**; y **el tiempo y las culturas** (la historia). No necesitas saberte toda la historia universal: necesitas las ideas que más se repiten y saber usarlas.",
         "Lo que de verdad se califica son **tres competencias**. **Pensamiento social**: usar conceptos (qué es una tutela, qué es la inflación) para entender un caso. **Interpretación y análisis de perspectivas**: leer dos o más posturas y entender qué defiende cada una, desde dónde habla y en qué coinciden o chocan. **Pensamiento reflexivo y sistémico**: ver que un problema tiene varias dimensiones —económica, ambiental, política, cultural— y que una decisión trae consecuencias en cadena.",
         "La estrategia sirve para casi todas las preguntas: **lee primero lo que te preguntan**, ubica de qué competencia se trata y luego ve al contexto con esa pregunta en la cabeza. Descarta las opciones que **exageran** (siempre, nunca, solo), las que **invierten un hecho** conocido y las que **responden a otra pregunta**."
@@ -82,7 +82,7 @@
       "truco": "Hazte dos preguntas: ¿de quién es el derecho (de una persona o de todos)? y ¿qué se pide (protegerlo ya, que paguen, que se cumpla una norma, que suelten a alguien, que corrijan un dato)? Las dos respuestas juntas te dan el mecanismo.",
       "errores": [
         "Usar la tutela para todo. Es subsidiaria: si no hay urgencia y existe otra vía, como el derecho de petición, primero va esa.",
-        "Confundir acción popular con acción de grupo. Las dos son colectivas, pero la popular protege el derecho y detiene el daño, y la de grupo busca que se pague a las personas afectadas.",
+        "Confundir acción popular con acción de grupo. Las dos involucran a muchas personas, pero la popular protege el derecho colectivo y detiene el daño, y la de grupo busca que se pague a cada persona afectada.",
         "Mezclar habeas corpus y habeas data por el nombre. «Corpus» es cuerpo (libertad física); «data» es datos (información personal)."
       ],
       "tarjetas": [
@@ -172,7 +172,7 @@
       "idea": "El poder público se divide en **tres ramas** —legislativa, ejecutiva y judicial— que se vigilan entre sí, y junto a ellas hay **órganos autónomos**: los de control y los electorales. Saber quién hace qué te resuelve muchas preguntas.",
       "explicacion": [
         "El **artículo 113** de la Constitución dice que las ramas del poder público son la **legislativa**, la **ejecutiva** y la **judicial**, y que además existen **otros órganos autónomos e independientes**. La idea no es solo repartir funciones: es que cada rama pueda **controlar** a las otras (los pesos y contrapesos), para que nadie concentre el poder.",
-        "La **Rama Legislativa** es el **Congreso**, formado por el **Senado** y la **Cámara de Representantes**: hace las leyes, puede reformar la Constitución y ejerce **control político** sobre el Gobierno (cita ministros y puede aprobar una moción de censura). La **Rama Ejecutiva** la encabeza el **presidente**, elegido por cuatro años, que es a la vez jefe de Estado, jefe de Gobierno y suprema autoridad administrativa; las **gobernaciones** y las **alcaldías** también hacen parte de ella.",
+        "La **Rama Legislativa** es el **Congreso**, formado por el **Senado** y la **Cámara de Representantes**: hace las leyes, puede reformar la Constitución y ejerce **control político** sobre el Gobierno (cita ministros y puede aprobar una moción de censura). La **Rama Ejecutiva** la encabeza el **presidente**, elegido por cuatro años, que es a la vez jefe de Estado, jefe de Gobierno y suprema autoridad administrativa; las **gobernaciones** y las **alcaldías** también hacen parte de ella. Para ganar la Presidencia se necesita la **mitad más uno** de los votos; si nadie la alcanza, tres semanas después hay **segunda vuelta** entre los dos más votados (**artículo 190**).",
         "La **Rama Judicial** administra justicia. La integran, entre otros, la **Corte Constitucional** (guarda la Constitución), la **Corte Suprema de Justicia** (máximo tribunal de la justicia ordinaria), el **Consejo de Estado** (máximo tribunal de lo contencioso administrativo), la **Comisión Nacional de Disciplina Judicial**, la **Fiscalía General de la Nación**, los tribunales y los jueces. Sí: la **Fiscalía es de la Rama Judicial**, porque investiga los delitos y acusa ante los jueces.",
         "Los **órganos de control** no pertenecen a ninguna rama. El **Ministerio Público** lo forman la **Procuraduría** (vigila la conducta de los servidores públicos y sanciona las faltas disciplinarias), la **Defensoría del Pueblo** (promueve y defiende los derechos humanos) y las **personerías** municipales. La **Contraloría** ejerce el **control fiscal**: vigila el manejo de los recursos públicos. Y la **organización electoral** la forman el **Consejo Nacional Electoral** y la **Registraduría Nacional del Estado Civil**."
       ],
@@ -197,7 +197,8 @@
         {"frente": "¿De qué rama hace parte la Fiscalía?", "reverso": "De la Rama Judicial."},
         {"frente": "¿Quiénes forman el Ministerio Público?", "reverso": "La Procuraduría, la Defensoría del Pueblo y las personerías."},
         {"frente": "¿Qué control ejerce la Contraloría?", "reverso": "El control fiscal: el manejo de los recursos públicos."},
-        {"frente": "¿Quiénes forman la organización electoral?", "reverso": "El Consejo Nacional Electoral y la Registraduría Nacional del Estado Civil."}
+        {"frente": "¿Quiénes forman la organización electoral?", "reverso": "El Consejo Nacional Electoral y la Registraduría Nacional del Estado Civil."},
+        {"frente": "¿Qué pasa si ningún candidato a la Presidencia saca la mitad más uno de los votos?", "reverso": "Tres semanas después hay segunda vuelta, solo entre los dos más votados (artículo 190)."}
       ],
       "chequeo": [
         {
@@ -226,7 +227,7 @@
       "explicacion": [
         "Colombia tiene **seis regiones naturales**: **Andina** (las tres cordilleras y los valles entre ellas, donde vive la mayor parte de la población), **Caribe** (las llanuras del norte, desde el golfo de Urabá hasta La Guajira), **Pacífica** (una de las zonas más lluviosas y biodiversas del planeta), **Orinoquía** (los Llanos orientales, con sabanas y ganadería), **Amazonía** (selva húmeda, la región más extensa y una de las menos densamente pobladas) e **Insular** (San Andrés, Providencia y otras islas).",
         "Como el país está en la **zona intertropical**, no tiene cuatro estaciones: tiene **temporadas de lluvia y temporadas secas**. Lo que cambia el clima es la **altitud**: la temperatura baja en promedio unos **6 °C por cada 1.000 metros** de ascenso. Así se forman los **pisos térmicos**: **cálido** (por debajo de unos 1.000 m), **templado** (entre 1.000 y 2.000 m), **frío** (entre 2.000 y 3.000 m) y **páramo** (por encima de unos 3.000 m); más arriba están las nieves perpetuas.",
-        "Para población, tres conceptos salen siempre. La **densidad de población** es habitantes ÷ superficie: un departamento enorme puede estar casi vacío. El **envejecimiento** ocurre cuando bajan los menores y crecen los mayores, aunque la población total aumente. Y la **migración** combina factores de **expulsión** (violencia, falta de oportunidades) y de **atracción** (empleo, servicios): así se explica que Colombia haya pasado de ser un país rural a uno mayoritariamente urbano."
+        "Para población, tres conceptos salen siempre. La **densidad de población** es habitantes ÷ superficie: un departamento enorme puede estar casi vacío. El **envejecimiento** ocurre cuando baja la proporción de niños y jóvenes y sube la de personas mayores, aunque la población total aumente. Y la **migración** combina factores de **expulsión** (violencia, falta de oportunidades) y de **atracción** (empleo, servicios): así se explica que Colombia haya pasado de ser un país rural a uno mayoritariamente urbano."
       ],
       "ejemplo": {
         "enunciado": "Un caficultor tiene su finca a 1.600 m de altitud. Su primo, a 2.800 m, cultiva papa. ¿Por qué la finca del caficultor es buena para el café y no para la papa?",
@@ -409,7 +410,7 @@
         {"frente": "¿Qué efecto suele tener La Niña?", "reverso": "Lluvias intensas, inundaciones y deslizamientos."},
         {"frente": "¿Por qué los páramos importan a las ciudades?", "reverso": "Porque regulan el agua que llega a los ríos y a los acueductos."},
         {"frente": "¿Qué instrumento define dónde se puede construir en un municipio?", "reverso": "El plan de ordenamiento territorial (POT), de la Ley 388 de 1997."},
-        {"frente": "¿Cuándo debe hacerse consulta previa?", "reverso": "Antes de proyectos o medidas que afecten a pueblos indígenas y comunidades étnicas."}
+        {"frente": "¿Cuándo debe hacerse consulta previa?", "reverso": "Antes de proyectos o medidas que afecten directamente a pueblos indígenas, comunidades afrodescendientes u otros grupos étnicos."}
       ],
       "chequeo": [
         {
@@ -422,7 +423,7 @@
           "pregunta": "Un gobierno departamental quiere construir una carretera que atraviesa el territorio de un resguardo indígena. Antes de ejecutar el proyecto debe",
           "opciones": ["realizar una consulta previa con la comunidad.", "pedir permiso a la Registraduría.", "convocar una revocatoria del mandato.", "esperar a que la comunidad abandone el territorio."],
           "correcta": 0,
-          "porque": "La consulta previa es el derecho de los pueblos indígenas y las comunidades étnicas a participar en las decisiones que afectan su territorio y su cultura. Es obligatoria antes de ejecutar el proyecto, no después."
+          "porque": "La consulta previa es el derecho de los pueblos indígenas y de los demás grupos étnicos a participar en las decisiones que afectan su territorio y su cultura. Es obligatoria antes de ejecutar el proyecto, no después."
         }
       ],
       "temas": ["Páramos y agua", "Fenómeno de El Niño", "Ordenamiento territorial y riesgo", "Conflictos por el uso del territorio", "Consulta previa", "Deforestación en la Amazonía"]
