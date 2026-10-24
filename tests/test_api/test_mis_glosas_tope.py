@@ -1,0 +1,116 @@
+"""«Mis glosas» no deja por fuera, en silencio, glosas sin responder.
+
+24-10-2026, inventario con evidencia. La lista del gestor tiene un tope de 200
+y se ordenaba solo por la columna de días restantes, sin separar abiertas de
+cerradas. Con 231 asignadas, las respondidas de pocos días llenaban la lista y
+15 glosas SIN RESPONDER quedaban por fuera de la bandeja. Tampoco las encontraba
+el buscador, que solo mira las filas ya cargadas, y ningún aviso decía que la
+lista estaba incompleta. Una glosa que no se ve no se contesta, y se vence.
+
+Ahora van primero las abiertas, y la respuesta dice cuántas hay en total
+(X-Total-Asignadas) para que la pantalla avise.
+"""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.core.tz import ahora_utc
+from app.database import Base, get_db
+from app.models.db import GlosaRecord, UsuarioRecord
+
+GESTOR = "gestor@hus.com"
+
+
+@pytest.fixture
+def db_session():
+    engine = create_engine(
+        "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    s = sessionmaker(bind=engine)()
+    try:
+        yield s
+    finally:
+        s.close()
+        engine.dispose()
+
+
+@pytest.fixture
+def client(db_session):
+    from app.api.deps import get_usuario_actual
+    from app.main import app
+
+    gestor = UsuarioRecord(id=7, email=GESTOR, rol="AUDITOR", activo=1, nombre="GESTOR UNO")
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_usuario_actual] = lambda: gestor
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def _sembrar(db, cerradas: int, abiertas: int) -> None:
+    n = 0
+    for _ in range(cerradas):
+        n += 1
+        db.add(_glosa(n, estado="RESPONDIDA", dias=1 + n % 5))
+    for _ in range(abiertas):
+        n += 1
+        db.add(_glosa(n, estado="RADICADA", dias=50))
+    db.commit()
+
+
+def _glosa(n: int, estado: str, dias: int) -> GlosaRecord:
+    return GlosaRecord(
+        eps="SALUD TOTAL",
+        paciente="PACIENTE",
+        factura=f"HUS{n:07d}",
+        codigo_glosa="TA0201",
+        valor_objetado=100000.0,
+        etapa="INICIAL",
+        estado=estado,
+        workflow_state=estado,
+        creado_en=ahora_utc(),
+        dias_restantes=dias,
+        auditor_email=GESTOR,
+    )
+
+
+def test_las_abiertas_no_quedan_por_fuera_del_tope(client, db_session):
+    _sembrar(db_session, cerradas=200, abiertas=31)
+    r = client.get("/glosas/mis-asignaciones")
+    assert r.status_code == 200
+    estados = [g["estado"] for g in r.json()]
+    assert len(estados) == 200
+    assert estados.count("RADICADA") == 31  # antes faltaban 15
+    assert r.headers["x-total-asignadas"] == "231"
+    assert r.headers["x-tope-asignadas"] == "200"
+
+
+def test_sin_pasar_el_tope_el_total_coincide(client, db_session):
+    _sembrar(db_session, cerradas=3, abiertas=2)
+    r = client.get("/glosas/mis-asignaciones")
+    assert len(r.json()) == 5
+    assert r.headers["x-total-asignadas"] == "5"
+
+
+def test_la_pantalla_avisa_cuando_no_se_ven_todas():
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+        encoding="utf-8"
+    )
+    assert 'id="mis-aviso-tope"' in html
+    i = html.index("function misAvisarTope(")
+    cuerpo = html[i : html.index("\n}\n", i)]
+    assert "X-Total-Asignadas" in cuerpo and "X-Tope-Asignadas" in cuerpo
+    assert "Historial" in cuerpo
+    carga = html[html.index("async function loadMisGlosas(") :][:2500]
+    assert "misAvisarTope(r, data)" in carga
+    # Un error del motor ya no se pinta con el texto crudo de la respuesta.
+    assert "if(!r.ok){" in carga

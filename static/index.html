@@ -3843,6 +3843,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             🔍 Todas <span id="mis-count-todas" style="background:var(--text3);color:#fff;padding:1px 8px;border-radius:10px;font-size:.7rem;margin-left:.3rem;">0</span>
           </button>
         </div>
+        <div id="mis-aviso-tope" hidden style="margin:-.5rem 0 .8rem;padding:.45rem .7rem;border-left:3px solid var(--c-amber,#d97706);background:color-mix(in srgb,var(--c-amber,#d97706) 8%,transparent);border-radius:var(--r-sm,6px);font-size:.8rem"></div>
 
         <!-- 26-08-2026: buscador y densidad.
              En un lote de 1.573 facturas, encontrar una pasando páginas es
@@ -16296,6 +16297,24 @@ function alternarDensidad(){
   }catch(_){}
 })();
 
+// La lista de «Mis glosas» trae un tope (200; 500 para «Ver todas»). Si hay
+// más asignadas, se dice: antes la bandeja daba a entender que eso era todo, y
+// una glosa que no se ve no se contesta (inventario del 24-10-2026). El motor
+// pone primero las abiertas, así que lo que queda por fuera es lo respondido.
+function misAvisarTope(r, data){
+  var caja = document.getElementById('mis-aviso-tope');
+  if(!caja) return;
+  var total = parseInt((r.headers && r.headers.get('X-Total-Asignadas')) || '0', 10) || 0;
+  var tope = parseInt((r.headers && r.headers.get('X-Tope-Asignadas')) || '0', 10) || 0;
+  if(tope && total > tope){
+    caja.innerHTML = '⚠ Se muestran las primeras <b>' + tope + '</b> de <b>' + total + '</b> glosas asignadas'
+      + ' (primero las que no se han respondido). Las demás se buscan en <b>Historial</b>.';
+    caja.hidden = false;
+  } else {
+    caja.hidden = true;
+  }
+}
+
 async function loadMisGlosas(){
   var todas = document.getElementById('mis-todas') && document.getElementById('mis-todas').checked;
   var vista = window._mis_vista || '';
@@ -16315,7 +16334,14 @@ async function loadMisGlosas(){
   try{
     var r = await fetch(url, {headers: authH()});
     if(r.status === 401){ alert('Sesión expirada'); return; }
+    // Un error del motor o del túnel se dice en palabras, no con el texto
+    // crudo de la respuesta (24-10-2026).
+    if(!r.ok){
+      var ed = await r.json().catch(function(){ return {}; });
+      throw new Error(typeof ed.detail === 'string' ? ed.detail : _respuestaSinExplicacion(r.status));
+    }
     var data = await r.json();
+    misAvisarTope(r, data);
     // Enriquecer con mapa autopilot (Ronda 29)
     try{
       var mapa = await _cargarMapaAutopilot();

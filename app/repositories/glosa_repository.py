@@ -69,6 +69,11 @@ def buscar_duplicados_factura(
     return q.order_by(GlosaRecord.creado_en.desc()).limit(max(1, int(limite))).all()
 
 
+# Lo que «Mis glosas» cuenta como ya respondido (la pestaña «Respondidas» y el
+# deduplicado de app/api/routers/glosas.py usan los mismos tres).
+ESTADOS_RESPONDIDOS = ("RESPONDIDA", "CONCILIADA", "LEVANTADA")
+
+
 class GlosaRepository:
     def __init__(self, db: Session):
         self.db = db
@@ -711,8 +716,50 @@ class GlosaRepository:
         la consulta agrupa las asignaciones de todos esos correos en una
         sola vista compartida.
         """
+        from sqlalchemy import case, or_
+
+        condiciones = self._condiciones_de_gestor(gestor_email, gestor_nombre, emails_equipo)
+        # 24-10-2026: primero las abiertas y después las ya cerradas, cada
+        # grupo por días restantes. Antes se ordenaba solo por la columna de
+        # días, sin separar: con más de `limit` asignadas, las respondidas de
+        # pocos días llenaban la lista y glosas SIN RESPONDER quedaban por fuera
+        # de la bandeja, sin aviso (inventario del 24-10: con 231 asignadas
+        # faltaban 15 abiertas). Se vencían sin que nadie las viera.
+        cerrada = case(
+            (
+                or_(
+                    GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
+                    GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
+                ),
+                1,
+            ),
+            else_=0,
+        )
+        return (
+            self.db.query(GlosaRecord)
+            .filter(or_(*condiciones))
+            .order_by(cerrada.asc(), GlosaRecord.dias_restantes.asc())
+            .limit(limit)
+            .all()
+        )
+
+    def contar_por_gestor(
+        self,
+        gestor_email: str,
+        gestor_nombre: Optional[str] = None,
+        emails_equipo: Optional[list[str]] = None,
+    ) -> int:
+        """Cuántas glosas tiene asignadas en total (sin el tope de la lista),
+        para que la pantalla diga si le falta mostrar algunas."""
         from sqlalchemy import or_
 
+        condiciones = self._condiciones_de_gestor(gestor_email, gestor_nombre, emails_equipo)
+        return self.db.query(GlosaRecord).filter(or_(*condiciones)).count()
+
+    @staticmethod
+    def _condiciones_de_gestor(
+        gestor_email: str, gestor_nombre: Optional[str], emails_equipo: Optional[list[str]]
+    ) -> list:
         condiciones = []
         # Incluir el email del usuario + todos los emails del equipo
         emails_a_incluir = [gestor_email]
@@ -727,14 +774,7 @@ class GlosaRepository:
         for e in emails_a_incluir:
             prefijo = e.split("@")[0] if "@" in e else e
             condiciones.append(GlosaRecord.gestor_nombre.ilike(f"%{prefijo}%"))
-
-        return (
-            self.db.query(GlosaRecord)
-            .filter(or_(*condiciones))
-            .order_by(GlosaRecord.dias_restantes.asc())
-            .limit(limit)
-            .all()
-        )
+        return condiciones
 
     def emails_del_mismo_equipo(self, equipo: Optional[str]) -> list[str]:
         """Retorna la lista de emails de todos los usuarios de un equipo dado."""

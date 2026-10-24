@@ -2,7 +2,16 @@ import re
 import uuid
 from typing import Optional
 from datetime import date, datetime, timedelta, timezone
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, BackgroundTasks, Query
+from fastapi import (
+    APIRouter,
+    UploadFile,
+    File,
+    Depends,
+    HTTPException,
+    BackgroundTasks,
+    Query,
+    Response,
+)
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
@@ -2468,6 +2477,7 @@ def facturas_pendientes_agrupadas(
 
 @router.get("/mis-asignaciones")
 def mis_asignaciones(
+    response: Response,
     todas: bool = False,
     vista: Optional[str] = None,
     db: Session = Depends(get_db),
@@ -2490,23 +2500,27 @@ def mis_asignaciones(
     if todas and current_user.rol in ("SUPER_ADMIN", "COORDINADOR"):
         from app.models.db import GlosaRecord as _GR
 
-        glosas = (
-            db.query(_GR)
-            .filter(_GR.estado.notin_(["LEVANTADA", "CONCILIADA"]))
-            .order_by(_GR.dias_restantes.asc())
-            .limit(500)
-            .all()
-        )
+        consulta = db.query(_GR).filter(_GR.estado.notin_(["LEVANTADA", "CONCILIADA"]))
+        tope = 500
+        total = consulta.count()
+        glosas = consulta.order_by(_GR.dias_restantes.asc()).limit(tope).all()
     else:
         # Si el usuario pertenece a un equipo (ej. EQUIPO_ASEGURADORAS),
         # agrupar asignaciones de todos los miembros del equipo.
         equipo = getattr(current_user, "equipo", None)
         emails_equipo = repo.emails_del_mismo_equipo(equipo) if equipo else None
+        tope = 200
         glosas = repo.listar_por_gestor(
             current_user.email,
             current_user.nombre,
+            limit=tope,
             emails_equipo=emails_equipo,
         )
+        total = repo.contar_por_gestor(current_user.email, current_user.nombre, emails_equipo)
+    # 24-10-2026: la lista tiene un tope; si hay más asignadas, la pantalla lo
+    # dice en vez de dar a entender que eso es todo (inventario del 24-10).
+    response.headers["X-Total-Asignadas"] = str(total)
+    response.headers["X-Tope-Asignadas"] = str(tope)
 
     # R-UI 27-abr-2026: deduplicar por (factura, código, cups, etapa)
     # quedándonos con la versión MÁS RECIENTE. Si una glosa antigua
