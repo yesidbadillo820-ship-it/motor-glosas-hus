@@ -60,17 +60,17 @@
       "componente": "Constitución Política y derechos",
       "tema": "Mecanismos de participación ciudadana",
       "dificultad": 4,
-      "contexto": "En un municipio se discute un proyecto de minería a cielo abierto.\n\n**Vocero de la empresa:** «El proyecto traerá 1.200 empleos directos y regalías por $40.000 millones al año. El municipio necesita esos recursos para su hospital y sus vías».\n\n**Líder de la junta de acción comunal:** «Los empleos duran lo que dure la mina, quince años. El agua del páramo que se afecta la usamos nosotros y tres municipios más, y esa la necesitamos siempre».\n\n**Alcalde:** «Voy a convocar una consulta popular para que sean los habitantes quienes decidan».",
+      "contexto": "En un municipio se discute qué hacer con el lote del antiguo matadero, que es propiedad del municipio.\n\n**Vocero de los comerciantes:** «Si el lote se vende para un centro comercial, llegan 600 empleos y el municipio recibe $8.000 millones para su hospital y sus vías».\n\n**Líder de la junta de acción comunal:** «Esa plata se gasta una sola vez. Un parque junto a la quebrada que pasa por el lote lo usaríamos nosotros y tres barrios más, siempre».\n\n**Alcalde:** «Con el concepto favorable del concejo, voy a convocar una consulta popular para que sean los habitantes quienes decidan».",
       "enunciado": "La consulta popular que propone el alcalde es un mecanismo adecuado para este caso porque",
       "opciones": [
-        "permite que la empresa y la comunidad negocien el monto de las regalías.",
-        "reemplaza las funciones del concejo municipal mientras dure la ejecución del proyecto minero.",
-        "obliga al Congreso a expedir una ley especial sobre la minería en ese territorio.",
+        "permite que los comerciantes y la comunidad negocien el precio del lote.",
+        "reemplaza las funciones del concejo municipal mientras se decide el futuro del lote.",
+        "obliga al Congreso a expedir una ley especial sobre el uso de ese lote.",
         "somete a decisión de los habitantes un asunto de trascendencia para el municipio."
       ],
       "correcta": 3,
-      "explicacion": "La consulta popular es una pregunta de carácter general sobre un asunto de trascendencia que la autoridad somete a la decisión del pueblo, y lo decidido es obligatorio. Encaja aquí porque el conflicto es sobre el uso del territorio del municipio, que afecta a todos sus habitantes.",
-      "trampa": "El distractor de la negociación de regalías convierte un mecanismo de decisión colectiva en una mesa de negocios entre dos partes. La consulta no negocia: pregunta y la respuesta obliga."
+      "explicacion": "La consulta popular es una pregunta de carácter general sobre un asunto de trascendencia que la autoridad somete a la decisión del pueblo, y lo decidido es obligatorio (artículo 103 de la Constitución y Ley 134 de 1994). Encaja aquí porque el conflicto es sobre el uso de un bien del municipio, que afecta a todos sus habitantes, y el alcalde la convoca con el concepto favorable del concejo, como lo pide la ley.",
+      "trampa": "El distractor de la negociación del precio convierte un mecanismo de decisión colectiva en una mesa de negocios entre dos partes. La consulta no negocia: pregunta, y la respuesta obliga."
     },
     {
       "id": "SOC-005",
@@ -855,7 +855,7 @@
       "componente": "El poder, la economía y las organizaciones sociales",
       "tema": "Descentralización y elección de alcaldes",
       "dificultad": 4,
-      "contexto": "Hasta 1988, en Colombia los alcaldes eran nombrados por los gobernadores (el de Bogotá, por el presidente), y los gobernadores por el presidente. Una reforma constitucional de 1986 estableció la elección popular de alcaldes, y la primera se hizo en 1988.\n\n**Politóloga:** «La elección popular acercó el poder a la gente: ahora el alcalde le rinde cuentas a quien vota por él y no a quien lo nombraba desde arriba».\n\n**Periodista regional:** «En varias zonas del país, grupos armados presionaron a candidatos y votantes, así que la elección no siempre fue libre».",
+      "contexto": "Hasta 1988, en Colombia los alcaldes eran nombrados por los gobernadores (el de Bogotá, por el presidente). A los gobernadores, a su vez, los nombraba el presidente, y solo se empezaron a elegir con la Constitución de 1991. Una reforma constitucional de 1986 estableció la elección popular de alcaldes, y la primera se hizo en 1988.\n\n**Politóloga:** «La elección popular acercó el poder a la gente: ahora el alcalde le rinde cuentas a quien vota por él y no a quien lo nombraba desde arriba».\n\n**Periodista regional:** «En varias zonas del país, grupos armados presionaron a candidatos y votantes, así que la elección no siempre fue libre».",
       "enunciado": "¿Qué relación hay entre las dos posturas?",
       "opciones": [
         "Se contradicen, porque si la reforma fue buena no pudo haber presiones de grupos armados sobre los votantes.",

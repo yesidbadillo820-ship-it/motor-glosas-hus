@@ -54,7 +54,20 @@ sin internet y guarda el avance en el navegador. Se entregó por el chat.
   respuesta correcta era la opción más larga la mitad de las veces, y eso
   enseña a «adivinar por la más larga». Se alargaron distractores hasta
   dejarlo cerca de lo que daría el azar. Ahora `python -m icfes banco` avisa
-  solo si vuelve a pasar.
+  solo si vuelve a pasar. Esa regla se probó contra el banco anterior, y lo
+  detecta tal como estaba.
+- **Verificación a ciegas de lo cambiado.** Otro agente resolvió sin clave las
+  50 preguntas a las que se les tocaron opciones, y las 50 coincidieron. De
+  paso marcó datos que se corrigieron:
+  - SOC-004 daba por buena una consulta popular para decidir un proyecto
+    minero; la Corte Constitucional (SU-095 de 2018) dijo que una consulta
+    municipal no puede prohibir la explotación del subsuelo. Se cambió el caso
+    por un lote del municipio.
+  - SOC-007: la plata de un municipio la vigila sobre todo la contraloría
+    territorial, no solo la General (artículo 272).
+  - SOC-050: los gobernadores se eligen desde 1991, no desde 1988.
+  - CN-021 y CN-022: un fríjol en oscuridad se estira; ahora se mide la masa
+    seca y no la altura.
 - Tres chequeos de Matemáticas eran iguales a preguntas del banco; se les
   cambiaron los números.
 - La frase del biombo de Platón se reescribió para que no se parezca a una
