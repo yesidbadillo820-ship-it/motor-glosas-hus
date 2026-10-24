@@ -11156,6 +11156,44 @@ def construir_expediente(glosa_id: int, db: Session) -> dict:
     except Exception:
         conciliaciones = []
 
+    # 24-10-2026, inventario con evidencia: desde el 06-10 la única forma de
+    # conciliar es la mesa, que guarda cada renglón enlazado a su glosa
+    # (MesaLineaRecord.glosa_id). El expediente solo leía la tabla vieja: una
+    # glosa ya conciliada en la mesa se veía como si nunca hubiera pasado por
+    # una audiencia, y se podía llevar a otra o contestarle a la EPS como si
+    # nada. Se muestran las cifras tal como quedaron, sin interpretarlas.
+    try:
+        from app.models.db import MESA_ELIMINADA, MesaConciliacionRecord, MesaLineaRecord
+
+        filas_mesa = (
+            db.query(MesaLineaRecord, MesaConciliacionRecord)
+            .join(MesaConciliacionRecord, MesaConciliacionRecord.id == MesaLineaRecord.mesa_id)
+            .filter(MesaLineaRecord.glosa_id == glosa_id)
+            .filter(MesaConciliacionRecord.estado != MESA_ELIMINADA)
+            .order_by(MesaConciliacionRecord.id.desc())
+            .all()
+        )
+        for linea, mesa in filas_mesa:
+            fecha = mesa.fecha_conciliacion
+            conciliaciones.append(
+                {
+                    "id": linea.id,
+                    "origen": "MESA",
+                    "mesa_id": mesa.id,
+                    # La fecha de la audiencia es un día, no una hora: va sin
+                    # zona para que la pantalla no la corra al día anterior.
+                    "fecha_audiencia": fecha.replace(tzinfo=None).isoformat() if fecha else None,
+                    "resultado": mesa.estado,
+                    "valor_conciliado": float(linea.acepta_ips or 0),
+                    "acta_numero": mesa.numero_acta,
+                    "acepta_ips": float(linea.acepta_ips or 0),
+                    "levanta_entidad": float(linea.levanta_entidad or 0),
+                    "ratificado": float(linea.ratificado or 0),
+                }
+            )
+    except Exception as e:  # noqa: BLE001 - el expediente no se cae por esto
+        logger.warning(f"[expediente {glosa_id}] no se leyeron las mesas de conciliación: {e}")
+
     soportes = []
     try:
         from app.services.soportes_autodiscovery_service import get_indexer

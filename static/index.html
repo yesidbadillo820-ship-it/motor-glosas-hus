@@ -11221,7 +11221,16 @@ function expPintar(){
   if(d.conciliaciones.length){
     html += '<div class="exp-sec">Conciliaciones (' + d.conciliaciones.length + ')</div><div class="exp-lista">';
     d.conciliaciones.forEach(function(x){
-      html += '<div class="exp-item"><span>Acta ' + escHtml(x.acta_numero||'—') + ' · ' + (x.fecha_audiencia ? new Date(x.fecha_audiencia).toLocaleDateString('es-CO') : 'sin fecha') + '</span>'
+      var fecha = x.fecha_audiencia ? new Date(x.fecha_audiencia).toLocaleDateString('es-CO') : 'sin fecha';
+      if(x.origen === 'MESA'){
+        // La mesa de conciliación (24-10-2026): lo que quedó en el renglón.
+        html += '<div class="exp-item"><span>Mesa #' + escHtml(String(x.mesa_id)) + ' · acta ' + escHtml(x.acta_numero||'—')
+              + ' · ' + fecha + ' · ' + escHtml(x.resultado === 'CERRADA' ? 'cerrada' : 'abierta') + '</span>'
+              + '<span>Acepta IPS ' + cop(x.acepta_ips) + ' · Levanta EPS ' + cop(x.levanta_entidad)
+              + ' · Ratificado ' + cop(x.ratificado) + '</span></div>';
+        return;
+      }
+      html += '<div class="exp-item"><span>Acta ' + escHtml(x.acta_numero||'—') + ' · ' + fecha + '</span>'
             + '<span>' + escHtml(x.resultado||'PROGRAMADA') + ' · ' + cop(x.valor_conciliado) + '</span></div>';
     });
     html += '</div>';
