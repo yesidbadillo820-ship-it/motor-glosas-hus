@@ -1,0 +1,896 @@
+{
+  "area": "lectura_critica",
+  "version": 1,
+  "nota": "Lecciones escritas para este sistema siguiendo las competencias y componentes del Saber 11. No son material del ICFES.",
+  "lecciones": [
+    {
+      "id": "L-LC-01",
+      "titulo": "La prueba por dentro: 41 preguntas y un método",
+      "componente": "Texto continuo informativo",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "minutos": 8,
+      "gancho": "En Lectura Crítica no tienes que saberte ni una fecha ni una fórmula: todo lo que necesitas para responder está impreso en el cuadernillo. El reto es encontrarlo a tiempo, y eso se entrena.",
+      "idea": "Lectura Crítica mide **cómo lees**, no lo que sabes de memoria: la respuesta correcta siempre se puede señalar en el texto. Tu trabajo es leer con una pregunta en la cabeza y **volver al texto** antes de marcar.",
+      "explicacion": [
+        "La prueba trae **41 preguntas** y se responde completa en la **primera sesión**, la de la mañana, junto con una parte de Matemáticas, Sociales y Ciencias Naturales. Esa sesión dura **4 horas y 30 minutos**, así que en promedio tienes **unos dos minutos por pregunta**. En el puntaje global, Lectura Crítica pesa lo mismo que Matemáticas, Sociales y Ciencias Naturales; solo Inglés pesa menos.",
+        "Los textos son de cuatro tipos: **literarios** (cuentos, novelas, poemas), **informativos** (noticias, artículos, columnas de opinión), **filosóficos** (fragmentos de pensadores que defienden una idea) y **discontinuos** (tablas, gráficas, afiches, caricaturas, facturas). Casi siempre, sobre un mismo texto caen varias preguntas: leerlo bien una vez rinde para todas.",
+        "Las preguntas suben en tres escalones: **entender lo que dice** el texto (qué pasó, qué significa una palabra ahí), **entender cómo está armado** (para qué sirve un párrafo, qué relación hay entre dos ideas) y **evaluarlo** (si un argumento es sólido, qué lo debilitaría, qué visión de mundo tiene). Esta lección es del primer escalón, que es la base de los otros dos.",
+        "Un método que funciona: 1) dale una mirada rápida a las preguntas del texto para saber qué vas a buscar; 2) lee el texto completo una vez, con calma y sin subrayarlo todo; 3) en cada pregunta, **vuelve al pedazo del texto** donde está la respuesta; 4) descarta las opciones que el texto no sostiene. Si no puedes señalar la frase que respalda tu respuesta, desconfía de ella."
+      ],
+      "ejemplo": {
+        "enunciado": "Lee este texto (escrito para este sistema): «Trasnochar estudiando parece una muestra de compromiso, pero tiene un costo escondido. Mientras dormimos, el cerebro no se apaga: repasa lo que aprendimos durante el día y fortalece esos recuerdos, un proceso que los científicos llaman **consolidación de la memoria**. Quien le quita horas al sueño para estudiar más le quita al cerebro justamente el tiempo que necesita para guardar lo estudiado.» Según el texto, ¿por qué trasnochar estudiando tiene «un costo escondido»?",
+        "pasos": [
+          "Mira qué piden: la razón del «costo escondido». La pregunta empieza con «Según el texto», así que la respuesta está escrita; no hay que adivinarla.",
+          "Ubica la expresión: está en la primera oración. Lo que viene después de los dos puntos de la segunda oración la explica.",
+          "Lee esa explicación: mientras dormimos, el cerebro repasa y fortalece lo aprendido; quien trasnocha le quita ese tiempo.",
+          "Descarta lo que no está: una respuesta como «porque trasnochar da dolor de cabeza» puede ser cierta en la vida, pero este texto no lo dice."
+        ],
+        "respuesta": "Porque al dormir menos se le quita al cerebro el tiempo en el que guarda y fortalece lo estudiado. Es la idea que el propio texto pone justo después de la expresión, y se puede señalar con el dedo."
+      },
+      "truco": "Antes de marcar, haz la **prueba del dedo**: pon el dedo sobre la frase del texto que respalda tu respuesta. Si no la encuentras, probablemente estás respondiendo con lo que sabes o con lo que te parece, no con lo que dice el texto.",
+      "errores": [
+        "Responder con lo que uno sabe del tema y no con lo que dice el texto. Evítalo preguntándote siempre: ¿dónde lo dice?",
+        "Elegir una afirmación verdadera que no responde la pregunta. Hay opciones que repiten una frase del texto y aun así no contestan lo que piden: relee el enunciado antes de marcar.",
+        "Releer el texto completo para cada pregunta. Gasta el tiempo que no tienes: lee una vez con calma y después vuelve solo al párrafo que necesitas.",
+        "Quedarse pegado en una pregunta. Si pasan más de tres minutos, marca la mejor candidata, anótala en el cuadernillo y vuelve al final si sobra tiempo."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Cuántas preguntas trae Lectura Crítica y en qué sesión van?",
+          "reverso": "41 preguntas, todas en la primera sesión."
+        },
+        {
+          "frente": "¿Cuáles son los cuatro tipos de texto de la prueba?",
+          "reverso": "Literario, informativo, filosófico y discontinuo (tablas, gráficas, afiches…)."
+        },
+        {
+          "frente": "¿Cuáles son los tres escalones que mide la prueba?",
+          "reverso": "Entender lo que dice el texto, entender cómo está armado y evaluarlo."
+        },
+        {
+          "frente": "¿Qué es la prueba del dedo?",
+          "reverso": "Señalar en el texto la frase que respalda tu respuesta antes de marcarla."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "En una pregunta que empieza «Según el texto…», la respuesta correcta es la que",
+          "opciones": [
+            "se puede señalar en lo que el texto dice.",
+            "coincide con lo que tú sabes del tema.",
+            "usa más palabras parecidas a las del texto.",
+            "parece más completa y elaborada."
+          ],
+          "correcta": 0,
+          "porque": "«Según el texto» pide lo que el texto dice, no lo que sabes ni lo que suena mejor. Repetir palabras del texto tampoco basta: el examen pone opciones que copian frases del texto y no responden lo que se pregunta."
+        },
+        {
+          "pregunta": "Llevas cuatro minutos en una pregunta y sigues dudando entre dos respuestas. ¿Qué conviene hacer?",
+          "opciones": [
+            "Seguir en ella hasta estar seguro, aunque se vaya el tiempo.",
+            "Marcar la que más te convence, anotarla para revisarla y seguir.",
+            "Dejarla en blanco para no arriesgarse a perder puntos.",
+            "Volver a leer desde el principio todos los textos anteriores."
+          ],
+          "correcta": 1,
+          "porque": "Con unos dos minutos por pregunta, quedarse pegado sale caro. En el Saber 11 una respuesta equivocada no resta puntos, así que dejarla en blanco nunca conviene: se marca la mejor candidata y se vuelve a ella si sobra tiempo."
+        },
+        {
+          "pregunta": "Una tabla con el precio del pasaje de bus en cinco ciudades es, para la prueba, un texto",
+          "opciones": [
+            "literario, porque cuenta algo que pasa en las ciudades.",
+            "filosófico, porque obliga a pensar en el costo de la vida.",
+            "continuo informativo, porque da información verdadera.",
+            "discontinuo, porque sus datos no van en párrafos seguidos."
+          ],
+          "correcta": 3,
+          "porque": "Se llama discontinuo porque la información no está escrita en párrafos seguidos, sino organizada en filas, columnas, gráficas o recuadros. Que informe algo no lo vuelve continuo: lo que decide el tipo es la forma en que está organizado."
+        }
+      ],
+      "temas": [
+        "Información explícita en un texto expositivo",
+        "Idea principal de un texto informativo"
+      ]
+    },
+    {
+      "id": "L-LC-02",
+      "titulo": "Dice, sugiere o te lo inventaste",
+      "componente": "Texto continuo literario",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "minutos": 10,
+      "gancho": "Si un cuento dice que a un personaje «se le hizo un nudo en la garganta», el texto no escribe la palabra «triste»… pero te la deja ver. ¿Dónde termina leer entre líneas y dónde empieza inventar? Esa frontera vale puntos.",
+      "idea": "Hay tres niveles: lo que el texto **dice** (literal), lo que **sugiere** con pistas que puedes señalar (inferencia) y lo que **te inventas** sin apoyo. Los dos primeros dan respuestas válidas; el tercero es la trampa favorita del examen.",
+      "explicacion": [
+        "**Lo literal** está escrito: quién, qué, cuándo, dónde, por qué. Si te preguntan adónde viaja el narrador y el texto dice «a Bogotá», no hay nada que interpretar. Parece fácil, y por eso muchos fallan estas preguntas: responden de afán, sin volver al texto.",
+        "**La inferencia** es una conclusión que no está escrita, pero que se apoya en pistas del texto: gestos, silencios, objetos, lo que hacen los personajes. Si alguien «dejó el plato servido sin probar bocado», puedes inferir que algo le quitó el apetito; las demás pistas te dirán si fue preocupación, tristeza o rabia.",
+        "**Inventar** es ir más allá de lo que las pistas permiten: suponer causas, historias pasadas o finales que el texto no muestra. Las opciones inventadas suelen sonar profundas o emocionantes («el personaje oculta un secreto de su infancia») y por eso atraen tanto.",
+        "La prueba es una sola pregunta: **«¿qué frase del texto me permite decir esto?»**. Si una frase lo dice, es literal. Si varias pistas apuntan ahí, es una inferencia válida. Si no hay ninguna, es invento, aunque suene bonito."
+      ],
+      "ejemplo": {
+        "enunciado": "Lee este fragmento (escrito para este sistema): «Cuando sonó el teléfono, doña Inés se secó las manos en el delantal y contestó al primer timbre. Escuchó un rato largo sin decir nada. Después colgó despacio, apagó la estufa aunque el sancocho no estaba listo y se sentó junto a la ventana, con el delantal todavía puesto, mirando la calle por donde pasaba el bus de Girón.» ¿Qué se puede inferir del fragmento?",
+        "pasos": [
+          "Separa lo literal: contestó rápido, escuchó sin hablar, colgó despacio, apagó la estufa antes de tiempo y se sentó a mirar la calle.",
+          "Busca qué tienen en común esas pistas: la llamada interrumpió lo que hacía y la dejó quieta y pensativa. Algo de lo que oyó la afectó.",
+          "Pon a prueba otras lecturas: «su hijo tuvo un accidente» es invento, porque el texto no dice quién llamó ni qué le dijeron. «Estaba esperando el bus» confunde mirar la calle con esperar algo concreto."
+        ],
+        "respuesta": "Se puede inferir que la llamada le trajo una noticia que la afectó. Es la conclusión más modesta que explican todas las pistas a la vez; cualquier detalle de más, como quién llamó o qué pasó, ya es invento."
+      },
+      "truco": "Entre dos inferencias posibles, gana casi siempre **la más modesta**: la que dice menos pero se sostiene con más pistas. Las respuestas muy específicas («se enteró de que la iban a echar del trabajo») necesitan pruebas que el texto casi nunca da.",
+      "errores": [
+        "Confundir lo que tú sentirías con lo que el texto muestra. Busca las pistas del personaje, no tus propias reacciones.",
+        "Elegir la respuesta más dramática o más profunda. En el examen, lo profundo sin pruebas en el texto es invento.",
+        "Descartar una inferencia porque «no está escrita». Si varias pistas la sostienen, es válida: eso es leer entre líneas."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué es una inferencia?",
+          "reverso": "Una conclusión que no está escrita, pero que se apoya en pistas que puedes señalar en el texto."
+        },
+        {
+          "frente": "¿Cómo se reconoce un invento entre las opciones?",
+          "reverso": "Ninguna frase del texto permite decirlo, aunque suene profundo."
+        },
+        {
+          "frente": "Entre dos inferencias, ¿cuál suele ganar?",
+          "reverso": "La más modesta: la que dice menos y se apoya en más pistas."
+        },
+        {
+          "frente": "¿Qué pregunta se le hace a cada opción?",
+          "reverso": "¿Qué frase del texto me permite decir esto?"
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "«Mateo revisó tres veces el bolsillo del uniforme antes de entrar al salón del examen, aunque sabía que la cédula estaba ahí.» ¿Qué se puede inferir?",
+          "opciones": [
+            "Que Mateo había perdido la cédula otras veces.",
+            "Que Mateo no había estudiado para el examen.",
+            "Que Mateo estaba nervioso antes del examen.",
+            "Que Mateo llegó tarde al salón."
+          ],
+          "correcta": 2,
+          "porque": "Revisar tres veces algo que uno sabe que tiene es una pista clara de nervios. Que haya perdido la cédula antes, que no haya estudiado o que llegara tarde son historias que el texto no muestra: serían inventos del lector."
+        },
+        {
+          "pregunta": "Una respuesta afirma algo que ninguna frase del texto permite decir, pero suena muy profundo. Esa respuesta es",
+          "opciones": [
+            "una inferencia avanzada.",
+            "un invento, aunque suene bien.",
+            "la típica respuesta correcta de las preguntas difíciles.",
+            "información literal del texto."
+          ],
+          "correcta": 1,
+          "porque": "Una inferencia necesita pistas en el texto que la sostengan. Si no hay ninguna, por profunda que suene, es una suposición del lector, y el examen la pone como distractor justamente porque atrae."
+        }
+      ],
+      "temas": [
+        "Comprensión literal de una narración",
+        "Inferencia sobre el estado de ánimo",
+        "Inferencia a partir de detalles"
+      ]
+    },
+    {
+      "id": "L-LC-03",
+      "titulo": "El diccionario está en el párrafo",
+      "componente": "Texto continuo informativo",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "minutos": 8,
+      "gancho": "«Fresco» puede ser un clima, una fruta recién cogida, una pintura sobre una pared o alguien muy confianzudo. Por eso el examen no te pregunta qué significa una palabra: te pregunta qué significa **ahí**.",
+      "idea": "El sentido de una palabra o de una expresión lo decide el **contexto**, no el diccionario. Para encontrarlo, pon cada opción en lugar de la palabra y mira cuál deja la frase diciendo lo mismo.",
+      "explicacion": [
+        "Muchas palabras tienen varios significados. En las preguntas de vocabulario, **las cuatro opciones suelen ser significados reales** de la palabra; solo uno funciona en esa frase. Por eso no basta con saber qué quiere decir la palabra en general.",
+        "La técnica es la **sustitución**: tapa la palabra, pon en su lugar cada opción y relee la frase completa, con la anterior y la siguiente. La correcta mantiene el sentido; las demás lo cambian o lo vuelven absurdo.",
+        "Cuando no conoces la palabra, busca **pistas de contexto**: un sinónimo cercano («era un hombre parco, de pocas palabras»), un contraste («no era generoso, sino mezquino»), un ejemplo («los cítricos, como la naranja y el limón») o una explicación entre comas o después de dos puntos.",
+        "Con las **expresiones** («poner el dedo en la llaga», «a la larga», «echarle leña al fuego») pasa lo mismo: casi nunca se leen al pie de la letra. Pregúntate qué hace esa frase en el párrafo: ¿resume?, ¿critica?, ¿exagera?, ¿advierte?"
+      ],
+      "ejemplo": {
+        "enunciado": "Lee este fragmento (escrito para este sistema): «El nuevo sistema de bicicletas públicas de la ciudad ha tenido una **acogida** que sorprendió incluso a quienes lo diseñaron: en el primer mes se hicieron más viajes de los que se esperaban para todo el año.» En el texto, «acogida» significa: refugio donde alguien puede quedarse; protección o amparo; aceptación o aprobación del público; u hospitalidad que se le ofrece a un visitante.",
+        "pasos": [
+          "Fíjate en que los cuatro significados son reales: el diccionario los trae todos. No sirve elegir el que conoces; hay que ver cuál encaja aquí.",
+          "Sustituye: «ha tenido un refugio que sorprendió…» y «ha tenido una protección que sorprendió…» no tienen sentido; un sistema de bicicletas tampoco recibe «hospitalidad».",
+          "«Ha tenido una aceptación del público que sorprendió…» sí encaja, y la oración siguiente lo confirma: se hicieron muchos más viajes de los esperados."
+        ],
+        "respuesta": "«Aceptación o aprobación del público». La pista de contexto está en el dato que sigue a los dos puntos: si la gente hizo muchos más viajes de los esperados, es porque recibió muy bien el sistema."
+      },
+      "truco": "Nunca respondas una pregunta de vocabulario sin **releer la frase con tu opción puesta**. Toma diez segundos y te salva de la trampa más común: elegir el significado más conocido de la palabra en vez del que funciona en ese párrafo.",
+      "errores": [
+        "Elegir el significado más común de la palabra. El examen pone justo ese como distractor cuando el texto la usa con otro sentido.",
+        "Leer solo la oración donde está la palabra. A veces la pista está en la oración siguiente: lee un poco antes y un poco después.",
+        "Tomar una expresión al pie de la letra. «Echarle leña al fuego» no habla de leña: pregúntate qué hace la expresión en el párrafo."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué es la técnica de sustitución?",
+          "reverso": "Poner cada opción en lugar de la palabra y releer la frase completa."
+        },
+        {
+          "frente": "Nombra cuatro pistas de contexto.",
+          "reverso": "Un sinónimo cercano, un contraste, un ejemplo y una explicación entre comas o tras dos puntos."
+        },
+        {
+          "frente": "¿Por qué no basta con saber qué significa la palabra?",
+          "reverso": "Porque las opciones suelen ser significados reales; solo uno funciona en ese contexto."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "«El alcalde fue muy **parco** en la rueda de prensa: respondió con monosílabos y se fue a los cinco minutos.» En el texto, «parco» significa",
+          "opciones": [
+            "que gastaba poco dinero.",
+            "que estaba de mal genio.",
+            "que conocía poco el tema.",
+            "que habló poco, con pocas palabras."
+          ],
+          "correcta": 3,
+          "porque": "Lo que sigue a los dos puntos lo explica: respondió con monosílabos y se fue pronto. Esa es la pista de contexto. El mal genio o el desconocimiento podrían ser causas, pero la palabra describe cómo habló, no por qué."
+        },
+        {
+          "pregunta": "«Con la reforma, el problema no se resolvió: solo se **pateó hacia adelante**.» La expresión significa que el problema",
+          "opciones": [
+            "se aplazó para enfrentarlo más tarde.",
+            "se solucionó de forma rápida.",
+            "se volvió más pequeño.",
+            "se volvió más grave de inmediato."
+          ],
+          "correcta": 0,
+          "porque": "El contraste con «no se resolvió» descarta que se haya solucionado. «Patear hacia adelante» un problema es mandarlo lejos para no enfrentarlo ahora, es decir, dejarlo para después. La expresión no dice nada de que haya cambiado de tamaño."
+        }
+      ],
+      "temas": [
+        "Vocabulario por contexto",
+        "Sentido de una expresión en contexto"
+      ]
+    },
+    {
+      "id": "L-LC-04",
+      "titulo": "¿Quién cuenta la historia?",
+      "componente": "Texto continuo literario",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "minutos": 10,
+      "gancho": "Un mismo partido contado por el arquero que se comió el gol, por el narrador de la radio y por la mamá del delantero son tres historias distintas. En literatura pasa igual: saber **quién** cuenta te dice **qué tanto** puedes creerle.",
+      "idea": "El **narrador** es la voz que cuenta, no el autor. Puede estar dentro de la historia (primera persona) o fuera de ella (tercera persona), y lo que sabe y lo que calla cambia el sentido de todo el texto.",
+      "explicacion": [
+        "Autor y narrador no son lo mismo. Jorge Isaacs escribió «María», pero quien cuenta la historia es **Efraín**, un personaje. Las preguntas del examen hablan del narrador: la voz que está contando, con sus límites y sus emociones.",
+        "**Narrador en primera persona** («yo llegué», «nosotros vimos»): es un personaje. Puede ser el **protagonista** o un **testigo** que cuenta la historia de otro. Solo sabe lo que vio, oyó o le contaron; lo que dice de los demás es su interpretación.",
+        "**Narrador en tercera persona** («ella llegó», «ellos vieron»): está fuera de la historia. Si sabe lo que piensan y sienten los personajes, se llama **omnisciente**; si se limita a contar lo que se ve y se oye, como una cámara, se le llama **observador** u objetivo.",
+        "Las preguntas de este escalón piden **cómo está armado** el relato: qué cambia porque lo cuente un niño, por qué un detalle aparece al final, qué se gana al conocer lo que piensa un personaje y no otro. Para responderlas, pregúntate siempre **qué gana el texto** con esa elección."
+      ],
+      "ejemplo": {
+        "enunciado": "Lee este fragmento (escrito para este sistema): «Mi abuelo decía que el río le había quitado dos fincas y un hermano, pero que igual lo quería. Yo nunca entendí cómo se puede querer a quien le quita a uno tanto. Lo entendí años después, la tarde en que lo vi bajar solo hasta la orilla, quitarse el sombrero y quedarse callado mirando el agua, como quien visita una tumba.» ¿Qué tipo de narrador tiene el fragmento y qué efecto produce?",
+        "pasos": [
+          "Busca los verbos y los pronombres: «yo nunca entendí», «lo vi». Hay un «yo»: es primera persona.",
+          "Pregúntate de quién es la historia: el centro es el abuelo y su relación con el río; quien cuenta es el nieto. Es un narrador **testigo**.",
+          "Mira qué sabe y qué no: el nieto no puede ver lo que siente el abuelo por dentro; lo deduce de lo que ve (el sombrero, el silencio, la comparación con una tumba).",
+          "Piensa en el efecto: como no entramos en la mente del abuelo, el lector tiene que leer sus gestos igual que el nieto, y el abuelo conserva su misterio."
+        ],
+        "respuesta": "Es un narrador en primera persona que actúa como testigo: cuenta la historia del abuelo desde afuera de su mente. Por eso el sentimiento del abuelo no se dice, sino que se muestra con gestos que el nieto observa e interpreta."
+      },
+      "truco": "Cuando te pregunten por el narrador, hazte dos preguntas rápidas: **¿hay un «yo»?** (primera o tercera persona) y **¿se mete en la cabeza de los personajes?** (omnisciente o no). Con eso descartas la mitad de las respuestas en segundos.",
+      "errores": [
+        "Confundir al autor con el narrador. Si te preguntan qué siente «el narrador», responde desde el personaje que cuenta, no desde la biografía del escritor.",
+        "Creer que un narrador en primera persona siempre es el protagonista. Puede ser un testigo que cuenta la historia de otro: mira de quién se habla más.",
+        "Tomar como un hecho lo que un narrador en primera persona opina de los demás. Es su versión: puede equivocarse o exagerar."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Autor y narrador son lo mismo?",
+          "reverso": "No. El autor escribe la obra; el narrador es la voz que cuenta dentro del texto."
+        },
+        {
+          "frente": "¿Qué es un narrador testigo?",
+          "reverso": "Un «yo» que cuenta la historia de otro personaje, desde lo que vio u oyó."
+        },
+        {
+          "frente": "¿Qué es un narrador omnisciente?",
+          "reverso": "Uno en tercera persona que sabe lo que piensan y sienten los personajes."
+        },
+        {
+          "frente": "¿Qué límite tiene un narrador en primera persona?",
+          "reverso": "Solo sabe lo que vivió o percibió; lo demás es su interpretación."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "«Ana sabía que su hermano mentía, pero prefirió callar; él, por su parte, sospechaba que ella ya lo había descubierto.» ¿Qué tipo de narrador tiene esta frase?",
+          "opciones": [
+            "Primera persona protagonista.",
+            "Primera persona testigo.",
+            "Tercera persona omnisciente.",
+            "Tercera persona observador, como una cámara."
+          ],
+          "correcta": 2,
+          "porque": "No hay ningún «yo», y el narrador sabe lo que piensan dos personajes a la vez: lo que Ana sabe y lo que su hermano sospecha. Una cámara no puede ver pensamientos; eso solo lo hace un narrador omnisciente."
+        },
+        {
+          "pregunta": "En un cuento, un niño de siete años narra la quiebra de su familia sin entender bien lo que pasa. ¿Qué efecto produce esa elección?",
+          "opciones": [
+            "Que el lector entienda más de lo que entiende el propio narrador.",
+            "Que la historia sea más fácil, porque el narrador lo explica todo.",
+            "Que el lector no pueda saber nada de lo que ocurre.",
+            "Que el cuento tenga que ser la biografía del autor."
+          ],
+          "correcta": 0,
+          "porque": "El niño cuenta lo que ve sin comprender su gravedad; el lector, que sí sabe qué es una quiebra, lee entre líneas. Esa distancia entre lo que sabe el narrador y lo que entiende el lector es justamente el efecto que se busca."
+        }
+      ],
+      "temas": [
+        "Tipo de narrador",
+        "Comprensión de una voz narrativa",
+        "Evaluación del punto de vista narrativo",
+        "Función de un detalle en el relato"
+      ]
+    },
+    {
+      "id": "L-LC-05",
+      "titulo": "El tono: lo que el autor siente sin decirlo",
+      "componente": "Texto continuo literario",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "minutos": 12,
+      "gancho": "Rafael Pombo llamó «pobre» a una viejecita que tenía carnes, frutas, dulces, tortas, huevos, pan y pez. ¿Se equivocó de palabra? No: te estaba guiñando el ojo. Ese guiño se llama **tono**.",
+      "idea": "El **tono** es la actitud del texto frente a lo que cuenta (irónico, nostálgico, indignado, esperanzado…). La **visión de mundo** es la idea de la vida que hay detrás. Ninguno de los dos se dice directamente: se reconocen por las palabras elegidas, las imágenes y las figuras.",
+      "explicacion": [
+        "Piensa en la frase «llegó el lunes» dicha por alguien que ama su trabajo y por alguien que lo odia: las palabras son las mismas; el tono no. En un texto escrito no hay voz, así que el tono se construye con **la elección de palabras**: «se fue» no es lo mismo que «nos abandonó».",
+        "Las **figuras** son las herramientas del tono. La **metáfora** dice una cosa por otra («su casa era una cárcel»); la **comparación** usa «como» («callado como una piedra»); la **personificación** le da vida a lo que no la tiene («la ciudad dormía»); la **hipérbole** exagera («te lo he dicho mil veces»), y la **ironía** dice lo contrario de lo que quiere dar a entender, como la viejecita «pobre» de Pombo.",
+        "La **visión de mundo** es más amplia: qué piensa el texto de la vida, de las personas o de la sociedad. En sus «Versos sencillos» (1891), José Martí dice que cultiva una rosa blanca para el amigo sincero, y que para el cruel que le arranca el corazón tampoco siembra espinas: «cardo ni ortiga cultivo; / cultivo la rosa blanca». Detrás hay una visión clara: **al daño no se responde con daño**.",
+        "Para evaluar el tono en el examen, no adivines la emoción: **junta las pistas**. Repasa las palabras cargadas y las imágenes del texto, y pregúntate qué actitud las explica todas a la vez. La respuesta correcta encaja con el texto completo, no con una sola línea."
+      ],
+      "ejemplo": {
+        "enunciado": "Lee el comienzo y el final del poema «La pobre viejecita», de Rafael Pombo (1833-1912). Comienzo: «Érase una viejecita / sin nadita que comer / sino carnes, frutas, dulces, / tortas, huevos, pan y pez.» Final: «Duerma en paz, y Dios permita / que logremos disfrutar / las pobrezas de esa pobre / y morir del mismo mal.» ¿Qué tono tiene el poema y en qué se nota?",
+        "pasos": [
+          "Lee lo literal del comienzo: dice que no tenía «nadita que comer» y enseguida enumera una despensa llena.",
+          "Nota la contradicción: la lista de comida desmiente lo que dice el verso anterior. Es demasiado larga para ser un descuido; está puesta a propósito, y el diminutivo «nadita» refuerza el juego.",
+          "Revisa el final: nadie le pide a Dios «disfrutar las pobrezas» de alguien de verdad pobre. El poeta desea esa «pobreza», lo que confirma que la palabra no se puede tomar al pie de la letra.",
+          "Nombra el tono con las pistas juntas: es irónico y humorístico."
+        ],
+        "respuesta": "El tono es irónico y humorístico. El poema llama «pobre» a alguien que lo tiene todo y, al final, el poeta desea para sí esas mismas «pobrezas». La contradicción entre lo que se dice y lo que se muestra es la marca de la ironía."
+      },
+      "truco": "En las preguntas de tono, desconfía de las emociones extremas («desesperado», «furioso») si el texto es sereno, y fíjate en los adjetivos, los diminutivos y las exageraciones: son las huellas digitales del tono.",
+      "errores": [
+        "Sacar el tono de una sola palabra. Un texto con una palabra triste puede ser esperanzador en conjunto: mira todas las pistas.",
+        "Leer la ironía al pie de la letra. Si lo que se dice choca con lo que se muestra, probablemente el autor quiere dar a entender lo contrario.",
+        "Confundir el tono del narrador con el de un personaje. Un personaje puede estar furioso mientras el narrador cuenta todo con calma o con humor.",
+        "Elegir la visión de mundo que tú compartes. Responde con la del texto, aunque no estés de acuerdo con ella."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué es el tono de un texto?",
+          "reverso": "La actitud frente a lo que cuenta: irónico, nostálgico, indignado, esperanzado…"
+        },
+        {
+          "frente": "¿Qué es la ironía?",
+          "reverso": "Decir lo contrario de lo que se quiere dar a entender, dejando pistas para que se note."
+        },
+        {
+          "frente": "¿Qué diferencia a la metáfora de la comparación?",
+          "reverso": "La comparación usa «como» («callado como una piedra»); la metáfora no («era una piedra»)."
+        },
+        {
+          "frente": "¿Qué es la visión de mundo?",
+          "reverso": "La idea de la vida, de las personas o de la sociedad que hay detrás del texto."
+        },
+        {
+          "frente": "¿Qué es una hipérbole?",
+          "reverso": "Una exageración con intención: «te lo he dicho mil veces»."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "«¡Qué maravilla! Otra vez se fue la luz justo en la final del campeonato.» El tono de la frase es",
+          "opciones": [
+            "entusiasta, porque celebra lo que pasó.",
+            "informativo, porque solo cuenta un hecho.",
+            "irónico, porque dice lo contrario de lo que siente.",
+            "nostálgico, porque recuerda otras finales."
+          ],
+          "correcta": 2,
+          "porque": "Nadie celebra de verdad un apagón en plena final: el «¡Qué maravilla!» choca con la situación, y el «otra vez» deja ver el fastidio. Cuando las palabras y la situación se contradicen así, se está ante la ironía."
+        },
+        {
+          "pregunta": "«La ciudad se despertó tosiendo bajo el humo de los incendios.» ¿Qué figura domina la frase?",
+          "opciones": [
+            "Hipérbole.",
+            "Personificación.",
+            "Comparación.",
+            "Enumeración."
+          ],
+          "correcta": 1,
+          "porque": "A la ciudad se le atribuyen acciones de una persona: despertarse y toser. Darle rasgos humanos a lo que no los tiene es personificación. No hay un «como» que marque una comparación, ni una lista de elementos, ni una exageración evidente."
+        },
+        {
+          "pregunta": "Un poema (escrito para este sistema) termina así: «Y aunque el invierno me lo quite todo, / sembraré otra vez en la mañana». ¿Qué visión de mundo expresa?",
+          "opciones": [
+            "La resignación ante una pérdida que no tiene remedio.",
+            "El rechazo al trabajo del campo.",
+            "El miedo a que llegue el invierno.",
+            "La perseverancia: volver a empezar a pesar de las pérdidas."
+          ],
+          "correcta": 3,
+          "porque": "El «aunque» reconoce la pérdida, pero el verso final la supera con una decisión: sembrar otra vez. Resignarse sería aceptar sin actuar, y aquí hay acción y esperanza. Ni el miedo ni el rechazo al campo aparecen en ninguna palabra."
+        }
+      ],
+      "temas": [
+        "Tono y visión de mundo",
+        "Visión de mundo en un poema",
+        "Recursos del lenguaje poético",
+        "Lenguaje figurado en la narración",
+        "Reconocer la ironía"
+      ]
+    },
+    {
+      "id": "L-LC-06",
+      "titulo": "El esqueleto de un argumento",
+      "componente": "Texto continuo informativo",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "minutos": 12,
+      "gancho": "Toda columna de opinión, por enredada que parezca, tiene el mismo esqueleto: algo que el autor quiere que creas y las razones para creerlo. Si encuentras los huesos, ningún texto argumentativo te asusta.",
+      "idea": "Un texto argumentativo tiene una **tesis** (lo que defiende), **argumentos** (por qué), muchas veces un **contraargumento** (la objeción que el autor responde) y **conectores** que avisan qué papel cumple cada parte.",
+      "explicacion": [
+        "La **tesis** es la idea que el autor defiende y que alguien podría discutir. No es el tema: el tema es «el reciclaje»; la tesis es «el reciclaje debería ser obligatorio en los conjuntos residenciales». Suele estar al principio o al final, pero a veces no aparece en una sola frase y hay que armarla.",
+        "Los **argumentos** son las razones: datos, ejemplos, comparaciones, consecuencias, la opinión de expertos. Pregúntale a cada párrafo **«¿tú para qué estás?»**: ¿da una razón?, ¿pone un ejemplo?, ¿responde una objeción?, ¿concluye?",
+        "El **contraargumento** es una jugada inteligente: el autor presenta lo que diría alguien en contra («Se dirá que…», «Algunos piensan que…») para luego responderlo. Si te preguntan qué papel cumple ese párrafo, la respuesta casi nunca es «mostrar que el autor cambió de opinión»: es **anticipar una objeción para rebatirla**.",
+        "Los **conectores** son las señales de tránsito del texto: **causa** (porque, ya que, debido a), **consecuencia** (por eso, así que, por lo tanto), **contraste** (pero, sin embargo, no obstante, aunque), **adición** (además, también, incluso), **ejemplo** (por ejemplo, como, es el caso de) y **conclusión** (en resumen, en conclusión, en definitiva). Leerlos bien es leer la estructura."
+      ],
+      "ejemplo": {
+        "enunciado": "Lee esta columna (escrita para este sistema), con sus oraciones numeradas: «(1) Prohibir los celulares en los colegios parece la solución más fácil para que los estudiantes se concentren. (2) Sin embargo, el celular también es una herramienta: con él se consulta un diccionario, se graba una práctica de laboratorio o se lee un libro digital que la biblioteca no tiene. (3) Algunos dirán que los estudiantes no saben usarlo con responsabilidad; precisamente por eso hay que enseñarles, porque nadie aprende a manejar lo que nunca le dejan tocar. (4) Por lo tanto, en vez de prohibirlo, los colegios deberían fijar reglas claras sobre cuándo y para qué se usa.» ¿Cuál es la tesis y qué función cumple la oración (3)?",
+        "pasos": [
+          "Busca lo que el autor quiere que creas: está al final, anunciado por «Por lo tanto»: los colegios deberían fijar reglas en vez de prohibir. Esa es la tesis.",
+          "Mira la oración (1): presenta la postura contraria (prohibir), pero el verbo «parece» ya marca distancia, y el «Sin embargo» de la (2) confirma que el autor no está de acuerdo.",
+          "La oración (2) da un argumento: el celular sirve para estudiar, y lo apoya con tres ejemplos.",
+          "La oración (3) arranca con «Algunos dirán que…»: es una objeción. Enseguida la responde con «precisamente por eso hay que enseñarles». Es un contraargumento con su respuesta."
+        ],
+        "respuesta": "La tesis es que los colegios deberían reglamentar el uso del celular en vez de prohibirlo. La oración (3) presenta una objeción a esa idea (que los estudiantes no son responsables) y la rebate, convirtiéndola en una razón más para enseñarles a usarlo."
+      },
+      "truco": "Si no encuentras la tesis, busca el **«por lo tanto»** o el **«deberían»**: los conectores de conclusión y los verbos de recomendación suelen señalarla. Y si te preguntan la función de un párrafo, nombra su papel (dar una razón, ejemplificar, objetar, concluir), no su tema.",
+      "errores": [
+        "Confundir el tema con la tesis. «Los celulares» es un tema; «los colegios deberían reglamentarlos» es una tesis, porque alguien podría estar en desacuerdo.",
+        "Creer que el contraargumento es la opinión del autor. Es la objeción que él presenta para responderla: mira siempre lo que viene después.",
+        "Saltarse los conectores. Un «sin embargo» puede voltear el sentido de todo un párrafo."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué es una tesis?",
+          "reverso": "La idea que el autor defiende y que alguien podría discutir."
+        },
+        {
+          "frente": "¿Para qué sirve un contraargumento?",
+          "reverso": "Para anticipar una objeción y rebatirla, lo que fortalece la postura del autor."
+        },
+        {
+          "frente": "Tres conectores de contraste",
+          "reverso": "Sin embargo, no obstante y aunque (también «pero»)."
+        },
+        {
+          "frente": "Tres conectores de consecuencia o conclusión",
+          "reverso": "Por lo tanto, por eso y en conclusión."
+        },
+        {
+          "frente": "¿Qué se le pregunta a cada párrafo?",
+          "reverso": "«¿Tú para qué estás?»: ¿da una razón, un ejemplo, una objeción o la conclusión?"
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "¿Cuál de estas frases es una tesis y no solo un tema?",
+          "opciones": [
+            "La contaminación del río Bogotá.",
+            "La recuperación del río Bogotá debería ser la prioridad ambiental de Cundinamarca.",
+            "El río Bogotá atraviesa varios municipios de Cundinamarca.",
+            "Los ríos de Colombia y su historia."
+          ],
+          "correcta": 1,
+          "porque": "Una tesis es una afirmación que se defiende y que alguien podría discutir. Las demás son temas o datos: «la contaminación del río» no afirma nada, y que el río pase por varios municipios es un hecho que se comprueba, no una postura."
+        },
+        {
+          "pregunta": "En una columna aparece: «Hay quienes creen que subir los impuestos a las bebidas azucaradas no sirve de nada. Pero en los países que lo hicieron bajó el consumo de gaseosas.» ¿Qué función cumple la primera oración?",
+          "opciones": [
+            "Presentar la tesis del autor.",
+            "Dar un dato que apoya el impuesto.",
+            "Concluir el argumento.",
+            "Presentar una objeción que el autor va a rebatir."
+          ],
+          "correcta": 3,
+          "porque": "«Hay quienes creen» anuncia una postura ajena, y el «Pero» que sigue muestra que el autor la va a contradecir con un dato. Eso es un contraargumento: la objeción se presenta para responderla, no porque el autor la comparta."
+        },
+        {
+          "pregunta": "«El examen es difícil; ___, con práctica diaria se puede sacar un buen puntaje.» ¿Qué conector completa mejor la frase?",
+          "opciones": [
+            "sin embargo",
+            "por lo tanto",
+            "porque",
+            "por ejemplo"
+          ],
+          "correcta": 0,
+          "porque": "La segunda parte no es consecuencia, causa ni ejemplo de la primera: se le opone. Que algo sea difícil no impide lograrlo, y esa oposición la marca un conector de contraste como «sin embargo»."
+        }
+      ],
+      "temas": [
+        "Tesis de una columna de opinión",
+        "Función de la contraargumentación",
+        "Conectores y estructura",
+        "Relación entre párrafos",
+        "Inferencia que conecta dos párrafos",
+        "Intención del autor"
+      ]
+    },
+    {
+      "id": "L-LC-07",
+      "titulo": "Filosofía sin miedo: definir, defender, ejemplificar",
+      "componente": "Texto continuo filosófico",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "minutos": 12,
+      "gancho": "Hace más de dos mil años, Platón imaginó a unos prisioneros que solo veían sombras en una pared y creían que eso era el mundo entero. Los textos filosóficos se ven difíciles, pero casi siempre hacen tres cosas que ya sabes reconocer: **definen, defienden y ponen ejemplos**.",
+      "idea": "Un texto filosófico es un argumento sobre una gran pregunta (qué es la libertad, qué es lo justo, qué es saber). Para comprenderlo, encuentra la **idea que critica**, la **tesis** que defiende, los **conceptos** que define y para qué usa cada **ejemplo**.",
+      "explicacion": [
+        "No necesitas saber filosofía para esta parte: el examen te da el texto y te pregunta por él. Lo que sí necesitas es paciencia con las frases largas. Lee una oración a la vez y pregúntate: **¿qué está afirmando aquí?**",
+        "Los filósofos **definen** con cuidado, y esa definición suele ser la clave de la pregunta. Kant, en 1784, llamó «minoría de edad» no a tener pocos años, sino a **la incapacidad de servirse del propio entendimiento sin la guía de otro**. Si te preguntan qué significa un concepto, responde con la definición del autor, no con la del uso diario.",
+        "Muchos textos filosóficos **responden a otra postura**: «se suele creer que…, pero…». Distinguir la idea que el autor critica de la que defiende es la mitad del trabajo. Fíjate en los conectores de contraste y en verbos como «se cree», «se repite» o «parece».",
+        "Los **ejemplos** y las **alegorías** no son adorno: cumplen una función. Un ejemplo puede ilustrar una idea abstracta o ser un **contraejemplo**, un caso que muestra que una idea general falla. Una **alegoría**, como la caverna de Platón, es una historia en la que cada elemento representa otra cosa: las sombras son lo que creemos saber sin haberlo examinado, y la salida de la caverna, el camino hacia el conocimiento."
+      ],
+      "ejemplo": {
+        "enunciado": "Lee este texto (escrito para este sistema): «Se suele decir que una persona es valiente cuando no tiene miedo. Pero quien no siente miedo ante el peligro no es valiente: es imprudente o no ha entendido la situación. Piénsese en un niño que se acerca a un perro bravo porque no sabe que muerde: nadie diría que es valiente. La valentía no es la ausencia de miedo, sino la capacidad de actuar bien a pesar de él.» ¿Cuál es la tesis del texto y qué función cumple el ejemplo del niño?",
+        "pasos": [
+          "Busca la idea que el autor critica: «Se suele decir que…» presenta la opinión común (valiente es quien no tiene miedo).",
+          "Busca el «Pero»: ahí empieza la voz del autor, que rechaza esa opinión.",
+          "Encuentra la tesis: está al final, con la forma típica de una definición: «no es…, sino…». La valentía es actuar bien a pesar del miedo.",
+          "Pregúntate para qué está el niño: no siente miedo, y aun así nadie lo llamaría valiente. Es un caso que muestra que la definición común falla."
+        ],
+        "respuesta": "La tesis es que la valentía no consiste en no tener miedo, sino en actuar bien a pesar de él. El ejemplo del niño es un contraejemplo: alguien sin miedo que no es valiente, lo que demuestra que la definición común está equivocada."
+      },
+      "truco": "En un texto filosófico, busca tres señales: **«se suele creer / se dice que»** (la idea que se critica), **«pero / sin embargo»** (el giro hacia la tesis) y **«no es…, sino…» / «es decir»** (la definición). Con esas tres tienes el mapa del texto.",
+      "errores": [
+        "Confundir la idea que el autor critica con la que defiende. Fíjate en quién dice cada cosa: «se cree que» casi nunca es la voz del autor.",
+        "Responder con el significado cotidiano de una palabra. Si el autor definió «libertad» o «minoría de edad» a su manera, la pregunta se responde con esa definición.",
+        "Pensar que el ejemplo es la tesis. El ejemplo está al servicio de una idea: pregúntate cuál."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué hace casi siempre un texto filosófico?",
+          "reverso": "Define conceptos, defiende una tesis y usa ejemplos para apoyarla."
+        },
+        {
+          "frente": "¿Qué es un contraejemplo?",
+          "reverso": "Un caso que muestra que una idea o una definición general falla."
+        },
+        {
+          "frente": "¿Qué es una alegoría?",
+          "reverso": "Una historia en la que cada elemento representa otra idea, como la caverna de Platón."
+        },
+        {
+          "frente": "Según Kant, ¿qué es la «minoría de edad»?",
+          "reverso": "La incapacidad de servirse del propio entendimiento sin la guía de otro."
+        },
+        {
+          "frente": "¿Qué forma suele tener una definición filosófica?",
+          "reverso": "«X no es…, sino…»: descarta la idea común y propone la del autor."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "«Muchos creen que sabio es quien tiene muchos datos en la cabeza. Sin embargo, una enciclopedia guarda más datos que cualquier persona, y nadie la llamaría sabia. Sabio es quien sabe usar lo que sabe para vivir mejor.» (texto escrito para este sistema) ¿Qué función cumple la mención de la enciclopedia?",
+          "opciones": [
+            "Recomendar la lectura de enciclopedias.",
+            "Demostrar que las personas saben muy poco.",
+            "Mostrar que tener muchos datos no basta para ser sabio.",
+            "Definir qué es una enciclopedia."
+          ],
+          "correcta": 2,
+          "porque": "La enciclopedia es un contraejemplo: tiene más datos que nadie y aun así no es sabia. Con ese caso el autor tumba la idea común de que sabio es quien acumula datos, y prepara su propia definición."
+        },
+        {
+          "pregunta": "En la alegoría de la caverna de Platón, unos prisioneros solo ven sombras en una pared y creen que son la realidad. ¿Qué representan esas sombras?",
+          "opciones": [
+            "Las opiniones y apariencias que se toman por verdad sin examinarlas.",
+            "Los recuerdos de la infancia que los prisioneros extrañan.",
+            "El castigo que reciben quienes desobedecen a sus jefes.",
+            "El miedo que les produce la oscuridad de la cueva."
+          ],
+          "correcta": 0,
+          "porque": "En una alegoría cada elemento representa una idea. Las sombras son lo que los prisioneros creen real sin haberlo examinado: las apariencias y las opiniones. Salir de la caverna representa el camino hacia el conocimiento."
+        },
+        {
+          "pregunta": "La frase «La riqueza no es tener mucho, sino necesitar poco» tiene la forma típica de",
+          "opciones": [
+            "una narración en primera persona.",
+            "un dato estadístico.",
+            "una pregunta retórica.",
+            "una definición que corrige la idea común."
+          ],
+          "correcta": 3,
+          "porque": "La estructura «no es…, sino…» descarta una idea (tener mucho) y propone otra (necesitar poco). Es la forma más común de las definiciones en los textos filosóficos y casi siempre señala la tesis del autor."
+        }
+      ],
+      "temas": [
+        "Tesis de un texto filosófico",
+        "Tesis de un texto argumentativo",
+        "Definición de un concepto filosófico",
+        "Función del ejemplo",
+        "Reconocer una alegoría"
+      ]
+    },
+    {
+      "id": "L-LC-08",
+      "titulo": "El examen te pone de juez: fortalecer, debilitar, aplicar",
+      "componente": "Texto continuo filosófico",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "minutos": 14,
+      "gancho": "Las preguntas más difíciles de Lectura Crítica no te piden entender el texto: te piden **juzgarlo**. ¿Qué dato le daría la razón al autor? ¿Qué caso lo pondría en aprietos? Aquí se separan los buenos puntajes de los excelentes.",
+      "idea": "Evaluar un argumento es ver qué tan bien se sostiene su conclusión. **Fortalecer** es darle apoyo a esa conclusión; **debilitar** es atacar el vínculo entre las razones y la conclusión; **aplicar** es llevar el principio del autor a un caso nuevo, con sus reglas y no con las tuyas.",
+      "explicacion": [
+        "Para evaluar, primero tienes que tener claro el argumento: **razones → conclusión**. Si no sabes qué concluye el autor, no puedes saber qué lo fortalece ni qué lo debilita. Por eso esta lección viene después de la tesis y del esqueleto de un argumento.",
+        "**Fortalecer** es aportar algo que hace más creíble la conclusión: un dato, un caso en el que lo que el autor predice sí se cumple, o algo que descarta otra explicación. **Debilitar** es lo contrario: un caso que contradice la conclusión, otra causa que explica lo mismo, o un dato que muestra que la razón no lleva a donde dice el autor. Ojo: una opción que habla del mismo tema no fortalece ni debilita nada si no toca la conclusión.",
+        "**Aplicar un principio** es hacer de juez con la ley de otro. John Stuart Mill sostuvo en «Sobre la libertad» (1859) que la sociedad solo puede limitar la libertad de alguien **para evitar que dañe a otros**; el propio bien de esa persona no es razón suficiente. Si te preguntan qué opinaría Mill de prohibir algo que solo perjudica a quien lo hace, la respuesta sale de su principio, no de lo que tú piensas.",
+        "También se evalúan **falacias**, trampas de razonamiento muy comunes: atacar a la persona en vez de sus razones («no le crean, que ni terminó el bachillerato»), la **generalización apresurada** («me tocaron dos taxistas groseros, así que todos lo son»), el **falso dilema** («o apoyas el proyecto o estás contra el progreso») y confundir que dos cosas ocurran juntas con que una cause la otra."
+      ],
+      "ejemplo": {
+        "enunciado": "Lee este argumento (escrito para este sistema): «Un gobierno no debería obligar a nadie a ser feliz a su manera. Cada persona conoce mejor que cualquier funcionario lo que le hace bien, y una vida impuesta, aunque sea cómoda, no es una vida propia. Por eso el Estado debe limitarse a impedir que unos dañen a otros.» ¿Cuál de estos hechos lo **debilitaría más**: que muchas personas se declaren felices con su vida; que las personas elijan con frecuencia cosas que ellas mismas reconocen que les hacen daño, como no ahorrar para la vejez; que haya funcionarios poco preparados, o que en otros países el Estado también impida el daño a terceros?",
+        "pasos": [
+          "Arma el argumento: la razón principal es que cada persona sabe mejor que nadie lo que le hace bien; la conclusión, que el Estado solo debe impedir el daño a otros.",
+          "Busca el hecho que ataca esa razón: si las personas eligen a menudo lo que ellas mismas reconocen como dañino, entonces no siempre saben mejor qué les conviene, y la razón se tambalea.",
+          "Revisa los demás: que mucha gente sea feliz no toca el argumento; que haya funcionarios mal preparados más bien le da la razón al autor; y lo que hagan otros países no dice si es correcto o no."
+        ],
+        "respuesta": "Lo debilita más que las personas elijan con frecuencia lo que ellas mismas reconocen como dañino. Ese hecho ataca la premisa de la que depende todo el argumento: que cada quien sabe mejor que nadie lo que le conviene."
+      },
+      "truco": "Antes de mirar las opciones, di en una línea la conclusión del autor. Después, para cada opción, pregúntate: **¿esto hace más creíble o menos creíble esa línea?** Si la respuesta es «ninguna de las dos», es un distractor que solo comparte el tema.",
+      "errores": [
+        "Elegir la respuesta que habla del mismo tema. Para fortalecer o debilitar, tiene que tocar la conclusión o la razón que la sostiene.",
+        "Aplicar el principio del autor con tu propia opinión. Si el texto dice que la libertad solo se limita para evitar daño a otros, juzga el caso con esa regla, aunque tú pienses distinto.",
+        "Confundir que dos cosas ocurran juntas con que una cause la otra. Pregúntate si hay otra explicación para lo mismo.",
+        "Creer que atacar al autor debilita el argumento. Que alguien sea antipático o haya estudiado poco no vuelve falsas sus razones: eso es una falacia."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué es fortalecer un argumento?",
+          "reverso": "Aportar algo que hace más creíble su conclusión."
+        },
+        {
+          "frente": "¿Cuál es la forma más fuerte de debilitar un argumento?",
+          "reverso": "Atacar la razón de la que depende la conclusión, o mostrar otra causa que explica lo mismo."
+        },
+        {
+          "frente": "¿Qué dice el principio del daño de Mill?",
+          "reverso": "Que la sociedad solo puede limitar la libertad de alguien para evitar que dañe a otros."
+        },
+        {
+          "frente": "¿Qué es la falacia contra la persona?",
+          "reverso": "Atacar a quien argumenta en vez de responder a sus razones."
+        },
+        {
+          "frente": "¿Qué es un falso dilema?",
+          "reverso": "Presentar solo dos salidas cuando hay más: «o estás conmigo o estás contra mí»."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Según el principio de Mill, ¿cuál de estas prohibiciones estaría justificada?",
+          "opciones": [
+            "Prohibir que un adulto practique un deporte extremo peligroso para él.",
+            "Prohibir que un adulto se tatúe todo el cuerpo.",
+            "Prohibir que un adulto coma mucha comida chatarra.",
+            "Prohibir conducir borracho, porque pone en riesgo a otras personas."
+          ],
+          "correcta": 3,
+          "porque": "Para Mill, la libertad solo se limita para evitar daño a otros. Los deportes extremos, los tatuajes y la comida chatarra afectan sobre todo a quien los elige; conducir borracho pone en peligro a terceros, y ese es el único caso que su principio permite prohibir."
+        },
+        {
+          "pregunta": "Un autor concluye: «Los colegios con más computadores tienen mejores puntajes; por lo tanto, comprar computadores sube los puntajes». ¿Qué dato lo debilitaría más?",
+          "opciones": [
+            "Que los computadores sean cada vez más baratos en el país.",
+            "Que esos colegios también tengan más profesores y bibliotecas.",
+            "Que los estudiantes prefieran los computadores a los libros.",
+            "Que en algunos de esos colegios los computadores sean nuevos."
+          ],
+          "correcta": 1,
+          "porque": "Si esos colegios tienen más recursos en general, los mejores puntajes pueden deberse a los profesores o a las bibliotecas, no a los computadores. Ese dato ofrece otra explicación para lo mismo y rompe el salto de «van juntos» a «uno causa el otro»."
+        },
+        {
+          "pregunta": "«No le hagan caso a la propuesta de ciclorrutas de la concejala: ella ni siquiera tiene carro.» Este razonamiento",
+          "opciones": [
+            "es una falacia, porque ataca a la persona y no la propuesta.",
+            "es sólido, porque quien no tiene carro no conoce el tráfico.",
+            "es una generalización apresurada sobre todos los concejales.",
+            "es sólido, porque los ciclistas no necesitan carro."
+          ],
+          "correcta": 0,
+          "porque": "Que la concejala tenga carro o no dice nada sobre si las ciclorrutas son buena idea. Rechazar una propuesta por un rasgo de quien la hace, sin discutir sus razones, es la falacia contra la persona."
+        }
+      ],
+      "temas": [
+        "Evaluación de un argumento",
+        "Fortalecer un argumento",
+        "Debilitar una tesis",
+        "Aplicación de un principio a casos",
+        "Aplicación de un concepto a un caso",
+        "Aplicación de una tesis a un caso",
+        "Aplicación de una alegoría a un caso actual"
+      ]
+    },
+    {
+      "id": "L-LC-09",
+      "titulo": "Tablas, gráficas y afiches: textos sin párrafos",
+      "componente": "Texto discontinuo",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "minutos": 10,
+      "gancho": "Una factura de energía, el mapa del Metro de Medellín o el afiche de una jornada de vacunación también son textos, y el examen los trae. No tienen párrafos, pero tienen su propia gramática: títulos, ejes, unidades, convenciones y letra pequeña.",
+      "idea": "En un texto discontinuo, el sentido sale de **cómo se relacionan las partes**: título, encabezados, ejes, unidades, convenciones y notas. Antes de leer un número, lee **qué mide** y **en qué unidad** está.",
+      "explicacion": [
+        "Se llaman **discontinuos** porque la información no va en una línea seguida: está repartida en filas y columnas, barras, recuadros, imágenes y textos cortos. Por eso no se leen de arriba abajo, sino **de afuera hacia adentro**: primero el título y la fuente, después los encabezados o los ejes y, al final, los datos.",
+        "En una **tabla**, cada dato es el cruce de una fila con una columna: no leas un número sin decirte «esto es… de… en…». En una **gráfica**, revisa qué va en cada eje, en qué unidad (¿miles?, ¿porcentaje?) y **dónde empieza el eje vertical**: si no empieza en cero, las diferencias se ven más grandes de lo que son.",
+        "Distingue **cantidades** de **proporciones**. Que un barrio tenga más hogares sin agua no significa que tenga un mayor porcentaje de hogares sin agua: depende de cuántos hogares tenga en total. Muchas preguntas están construidas justo sobre esa confusión.",
+        "En **afiches, infografías y caricaturas**, cada parte cumple una función: la imagen grande atrae, el eslogan resume el mensaje, la letra pequeña da los datos prácticos (fechas, lugares, requisitos) y el logo dice quién habla. Preguntarte **qué aporta cada parte al conjunto** es lo que mide este escalón."
+      ],
+      "ejemplo": {
+        "enunciado": "Datos inventados para este ejercicio: en el colegio El Rosal hay 400 estudiantes de grado 11 y 60 reprobaron Matemáticas; en el colegio Santa Inés hay 120 estudiantes de grado 11 y 30 reprobaron. Un periódico afirma: «En El Rosal la situación es peor, porque allá reprobaron el doble de estudiantes». ¿Es correcta la afirmación?",
+        "pasos": [
+          "Mira qué tipo de datos hay: estudiantes en total y estudiantes que reprobaron. Son cantidades, no porcentajes.",
+          "Comprueba lo que dice la afirmación: 60 es el doble de 30. En cantidad, eso es cierto.",
+          "Calcula la proporción: en El Rosal, 60 de 400 es el 15 %; en Santa Inés, 30 de 120 es el 25 %.",
+          "Concluye: en proporción le fue peor a Santa Inés, aunque tenga menos reprobados."
+        ],
+        "respuesta": "La afirmación no es correcta. Es verdad que en El Rosal reprobaron el doble de estudiantes, pero allá hay más del triple de alumnos. En proporción reprobó el 15 % en El Rosal y el 25 % en Santa Inés: la situación es peor en Santa Inés."
+      },
+      "truco": "Antes de aceptar una comparación, pregúntate: **¿son cantidades o proporciones?** Si los grupos son de tamaños distintos, compara porcentajes. Una división rápida en el margen del cuadernillo evita la trampa más repetida de los textos discontinuos.",
+      "errores": [
+        "Leer los datos sin leer el título, los ejes y las unidades. Un «12» puede ser 12 personas, 12 % o 12.000: mira siempre la unidad.",
+        "Comparar cantidades de grupos de distinto tamaño. Pasa a porcentajes antes de decir cuál está peor.",
+        "Ignorar la letra pequeña. Las notas al pie y la fuente pueden cambiar cómo se lee todo el texto.",
+        "No mirar dónde empieza el eje vertical. Si no arranca en cero, una diferencia pequeña se ve enorme."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué es un texto discontinuo?",
+          "reverso": "Uno cuya información no va en párrafos seguidos: tablas, gráficas, afiches, infografías, facturas."
+        },
+        {
+          "frente": "¿En qué orden se lee una gráfica?",
+          "reverso": "Primero el título y la fuente, luego los ejes y las unidades, y al final los datos."
+        },
+        {
+          "frente": "¿Cuándo hay que comparar porcentajes y no cantidades?",
+          "reverso": "Cuando los grupos que se comparan son de tamaños distintos."
+        },
+        {
+          "frente": "¿Para qué sirve la letra pequeña de un afiche?",
+          "reverso": "Para dar los datos prácticos: fechas, lugares, requisitos y quién lo publica."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Una tabla dice: Barrio Centro, 500 hogares, 50 sin internet; Barrio Alto, 100 hogares, 20 sin internet. ¿Qué afirmación es correcta?",
+          "opciones": [
+            "Barrio Centro tiene un mayor porcentaje de hogares sin internet.",
+            "Los dos barrios tienen el mismo porcentaje de hogares sin internet.",
+            "En proporción, Barrio Alto tiene más hogares sin internet que Barrio Centro.",
+            "Barrio Alto tiene más hogares sin internet en cantidad."
+          ],
+          "correcta": 2,
+          "porque": "Barrio Centro tiene 50 de 500 hogares sin internet, el 10 %; Barrio Alto, 20 de 100, el 20 %. En cantidad gana Centro (50 contra 20), pero en proporción el problema es mayor en Alto. Por eso hay que dividir antes de comparar."
+        },
+        {
+          "pregunta": "En el afiche de una jornada de vacunación, ¿qué función cumple la línea en letra pequeña «Sábado 14, de 8 a. m. a 4 p. m., en el polideportivo del barrio»?",
+          "opciones": [
+            "Llamar la atención del público con una imagen.",
+            "Dar los datos prácticos para que la gente pueda asistir.",
+            "Presentar a la entidad que organiza la campaña.",
+            "Resumir en una frase el mensaje principal."
+          ],
+          "correcta": 1,
+          "porque": "La imagen atrae, el eslogan resume y el logo dice quién habla; la letra pequeña con fecha, hora y lugar es la que permite que el público haga lo que el afiche le pide. Su función es práctica, no persuasiva."
+        },
+        {
+          "pregunta": "Una gráfica de barras muestra la venta de helados por mes, en miles de unidades. Una barra llega a 12. Eso significa que ese mes se vendieron",
+          "opciones": [
+            "12 helados.",
+            "el 12 % de los helados del año.",
+            "helados en 12 tiendas.",
+            "12.000 helados."
+          ],
+          "correcta": 3,
+          "porque": "La unidad está indicada en la gráfica: miles de unidades. Por eso 12 equivale a 12 × 1.000 = 12.000 helados. Leer el número sin su unidad es uno de los errores más comunes con las gráficas."
+        }
+      ],
+      "temas": [
+        "Lectura literal de una tabla",
+        "Lectura de datos en una gráfica",
+        "Relación entre variables de una tabla",
+        "Relación entre datos y afirmación",
+        "Localizar un dato en una factura",
+        "Relación entre las partes de un afiche"
+      ]
+    },
+    {
+      "id": "L-LC-10",
+      "titulo": "Que los datos no te engañen",
+      "componente": "Texto discontinuo",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "minutos": 12,
+      "gancho": "En las temporadas de más calor se venden más helados y también se ahoga más gente en ríos y piscinas. ¿El helado ahoga? Claro que no: con el calor, más gente se mete al agua. Sacar conclusiones falsas de datos verdaderos es la trampa favorita de esta parte del examen.",
+      "idea": "Evaluar un texto discontinuo es preguntarse si la conclusión que alguien saca **de verdad se sigue de los datos** y si la forma de presentarlos (títulos, escalas, imágenes) es honesta. Los datos pueden ser ciertos y la conclusión, falsa.",
+      "explicacion": [
+        "**Correlación no es causalidad.** Que dos cosas suban o bajen juntas no prueba que una cause la otra. Puede haber una **tercera causa** (el calor sube a la vez los helados y los ahogados), puede ser casualidad o la causa puede ir al revés. Cuando una opción dice «los datos demuestran que X causa Y», desconfía.",
+        "**No generalices más allá de los datos.** Una encuesta a 50 estudiantes de un colegio de Cúcuta no habla de «los jóvenes colombianos». Revisa siempre **quiénes**, **cuántos**, **dónde** y **cuándo**: la conclusión correcta no se sale de ese marco.",
+        "**Mira cómo se presentan los datos.** Un eje vertical que empieza en 40 en vez de 0 hace que pasar de 42 a 45 parezca una explosión. Un título alarmista («¡SE DISPARA!») puede exagerar un cambio pequeño, y una imagen o un color también opinan. Preguntarte **qué quiere lograr** quien hizo la gráfica es parte de leerla críticamente.",
+        "En afiches y caricaturas, el examen pregunta por la **intención**: ¿informar, convencer, criticar, burlarse? La caricatura casi siempre critica algo exagerando sus rasgos; el afiche de una campaña busca que hagas algo. Identifica a quién se dirige y qué espera que pienses o hagas."
+      ],
+      "ejemplo": {
+        "enunciado": "Un estudio (datos inventados para este ejercicio) encontró que los estudiantes que desayunan todos los días sacan, en promedio, mejores notas que los que no desayunan. Un periódico tituló: «Desayunar sube las notas». ¿Qué tan sólida es la conclusión del titular?",
+        "pasos": [
+          "Separa el dato de la conclusión: el dato es que los que desayunan tienen mejores notas en promedio; la conclusión del titular es que desayunar las causa.",
+          "Busca una tercera causa: los estudiantes que desayunan a diario pueden vivir en hogares con más recursos, horarios más ordenados o más acompañamiento, y eso también influye en las notas.",
+          "Pregúntate qué haría falta para hablar de causa: comparar estudiantes parecidos en todo lo demás, o un experimento en el que unos reciban desayuno y otros no."
+        ],
+        "respuesta": "La conclusión es débil: los datos muestran que desayunar y tener mejores notas van juntos, no que lo uno cause lo otro. Puede haber una tercera causa, como las condiciones del hogar, que explique las dos cosas. El titular convierte una correlación en una causa."
+      },
+      "truco": "Cuando una opción use palabras como **«demuestra», «causa», «siempre» o «todos»**, ponla en duda: los datos de una tabla casi nunca alcanzan para tanto. Las conclusiones correctas suelen ser prudentes: «sugiere», «en este grupo», «en este periodo».",
+      "errores": [
+        "Aceptar que una cosa causa otra solo porque van juntas. Busca una tercera causa que pueda explicar las dos.",
+        "Generalizar a todo el país lo que se midió en un grupo pequeño. Revisa quiénes, cuántos, dónde y cuándo.",
+        "Dejarse llevar por el título o la imagen. Lee los números por tu cuenta y compáralos con lo que promete el título.",
+        "Quedarse con lo literal de una caricatura. La caricatura exagera para criticar: pregúntate qué está criticando."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué significa «correlación no es causalidad»?",
+          "reverso": "Que dos cosas vayan juntas no prueba que una cause la otra."
+        },
+        {
+          "frente": "¿Qué es una tercera causa?",
+          "reverso": "Un factor que explica las dos cosas a la vez, como el calor con los helados y los ahogados."
+        },
+        {
+          "frente": "¿Qué truco visual exagera una gráfica de barras?",
+          "reverso": "Empezar el eje vertical lejos de cero."
+        },
+        {
+          "frente": "¿Qué cuatro preguntas se hacen antes de generalizar?",
+          "reverso": "¿Quiénes?, ¿cuántos?, ¿dónde? y ¿cuándo?"
+        },
+        {
+          "frente": "¿Qué intención tiene casi siempre una caricatura?",
+          "reverso": "Criticar algo exagerando sus rasgos, con humor."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Una encuesta a 60 estudiantes de un colegio de Tunja encontró que el 70 % prefiere estudiar de noche. ¿Qué conclusión es válida?",
+          "opciones": [
+            "La mayoría de los encuestados de ese colegio prefiere estudiar de noche.",
+            "Los jóvenes colombianos prefieren estudiar de noche.",
+            "Estudiar de noche da mejores resultados que estudiar de día.",
+            "En ese colegio nadie estudia de día."
+          ],
+          "correcta": 0,
+          "porque": "La encuesta solo habla de 60 estudiantes de un colegio, así que la conclusión no puede salirse de ese grupo. Tampoco midió resultados, solo preferencias, y un 70 % no permite decir «nadie». La conclusión prudente respeta quiénes respondieron y qué se preguntó."
+        },
+        {
+          "pregunta": "Una gráfica muestra que la venta de un producto pasó de 48 a 52 unidades, pero su eje vertical empieza en 45. ¿Qué efecto produce eso?",
+          "opciones": [
+            "Hace que el aumento parezca más pequeño de lo que es.",
+            "Hace que el aumento parezca mucho mayor de lo que es.",
+            "No cambia en nada cómo se ve el aumento.",
+            "Demuestra que las ventas se duplicaron."
+          ],
+          "correcta": 1,
+          "porque": "Con el eje desde 45, la primera barra mide 3 y la segunda 7: la segunda parece más del doble, aunque el aumento real es de 4 unidades, cerca del 8 %. Recortar el eje agranda a la vista las diferencias."
+        },
+        {
+          "pregunta": "Una caricatura muestra a un político sonriente cortando la cinta de un puente, mientras detrás se ve que el puente está sin terminar y lleno de huecos. ¿Cuál es la intención más probable?",
+          "opciones": [
+            "Informar a los ciudadanos la fecha en que se inaugura el puente.",
+            "Felicitar al político por haber cumplido su promesa de obra.",
+            "Criticar que se inauguren obras inconclusas para salir en la foto.",
+            "Explicar paso a paso cómo se construye un puente."
+          ],
+          "correcta": 2,
+          "porque": "La caricatura contrasta la celebración en primer plano con el puente roto detrás. Ese contraste exagerado no informa ni felicita: denuncia que la ceremonia importa más que la obra, que es la crítica típica de una caricatura política."
+        }
+      ],
+      "temas": [
+        "Correlación no es causalidad",
+        "Evaluación de una conclusión con datos",
+        "Evaluación de la presentación de datos",
+        "Intención comunicativa de un afiche",
+        "Interpretación de una caricatura"
+      ]
+    }
+  ]
+}
