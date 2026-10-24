@@ -14,7 +14,7 @@
       "explicacion": [
         "Las **55 preguntas** de Inglés se responden todas en la **segunda sesión**. Vienen en **siete partes** que empiezan cortas y se van alargando: primero **palabras con su definición**, luego **avisos** (¿en qué lugar verías este letrero y para qué está ahí?) y después **conversaciones cortas** que hay que completar con la respuesta que encaja.",
         "Más adelante viene un **texto con espacios en blanco**, donde se mide gramática (¿«because» o «because of»?, ¿«much» o «many»?), y después dos **lecturas**: en la primera se pregunta lo que el texto dice (literal) y en la segunda, más difícil, lo que se puede deducir de él (inferencia). Al final llega otro **texto para completar**, de gramática y vocabulario: es la parte con más preguntas, más o menos una de cada cinco.",
-        "El resultado se reporta en cinco niveles alineados con el **Marco Común Europeo**: A– (por debajo de A1), A1, A2, B1 y B+ (por encima de B1). Para subir de nivel no hace falta saberse el diccionario: hace falta **reconocer pistas**. La palabra interrogativa (where, how often), lo que viene después del espacio, el «but» que le da la vuelta a una frase.",
+        "El resultado se reporta en cuatro niveles alineados con el **Marco Común Europeo**: Pre A1 (por debajo de A1), A1, A2 y B1. Para subir de nivel no hace falta saberse el diccionario: hace falta **reconocer pistas**. La palabra interrogativa (where, how often), lo que viene después del espacio, el «but» que le da la vuelta a una frase.",
         "Una regla de oro para toda la prueba: **lee primero la pregunta y después el texto**. Así sabes qué buscas y no gastas tiempo traduciendo lo que no te van a preguntar. Y no dejes nada en blanco: una pregunta sin marcar nunca suma."
       ],
       "ejemplo": {
@@ -40,7 +40,7 @@
         },
         {
           "frente": "¿En qué escala se reporta tu nivel de inglés?",
-          "reverso": "En cinco niveles alineados con el Marco Común Europeo: A–, A1, A2, B1 y B+."
+          "reverso": "En cuatro niveles alineados con el Marco Común Europeo: Pre A1, A1, A2 y B1 (Guía de orientación Saber 11.° 2025-2)."
         },
         {
           "frente": "¿Qué se lee primero: la pregunta o el texto?",
