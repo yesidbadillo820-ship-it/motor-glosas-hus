@@ -81,7 +81,7 @@
       "enunciado": "A partir de los datos, ¿qué explica que la energía disponible disminuya tanto en cada nivel?",
       "opciones": [
         "La mayor parte de la energía se pierde como calor y en el metabolismo.",
-        "Los organismos de cada nivel son cada vez más pequeños.",
+        "Los organismos de cada nivel son cada vez más pequeños y gastan menos energía.",
         "Los consumidores terciarios comen menos que los herbívoros.",
         "La energía se acumula en los productores y no se transfiere."
       ],
@@ -97,10 +97,10 @@
       "dificultad": 5,
       "enunciado": "En una isla azotada por vientos fuertes, con los años predominan los insectos con alas más cortas. La explicación evolutiva correcta es que",
       "opciones": [
-        "los insectos acortaron sus alas para resistir el viento.",
+        "los insectos acortaron sus alas a lo largo de su vida para resistir el viento.",
         "ya existían insectos de alas cortas y el viento favoreció su supervivencia.",
         "el viento desgastó las alas de los insectos y eso se heredó.",
-        "los insectos decidieron dejar de volar para no ser arrastrados."
+        "los insectos decidieron dejar de volar para no ser arrastrados por el viento."
       ],
       "correcta": 1,
       "explicacion": "La variación no la produce la necesidad: en la población ya había insectos con alas de distinto tamaño. El viento actúa como filtro, porque los de alas largas son arrastrados y dejan menos descendencia. Con las generaciones, la proporción de alas cortas aumenta. La selección natural escoge entre lo que ya existe.",
@@ -115,7 +115,7 @@
       "enunciado": "Después de almorzar, el nivel de glucosa en la sangre sube y minutos después vuelve a su valor normal. Esto ocurre porque el páncreas libera",
       "opciones": [
         "adrenalina, que acelera el ritmo cardiaco.",
-        "glucagón, que libera glucosa desde el hígado.",
+        "glucagón, que hace que el hígado suelte hacia la sangre la glucosa que tiene guardada.",
         "insulina, que facilita la entrada de glucosa a las células.",
         "bilis, que descompone la glucosa en el intestino."
       ],
@@ -267,7 +267,7 @@
       "dificultad": 3,
       "enunciado": "El cloruro de sodio (NaCl) se forma cuando el sodio, un metal, cede un electrón al cloro, un no metal. Ese tipo de unión se llama enlace",
       "opciones": [
-        "covalente, porque los dos átomos comparten electrones.",
+        "covalente, porque el sodio y el cloro comparten un par de electrones.",
         "de hidrógeno, porque se forma un compuesto estable.",
         "metálico, porque uno de los elementos es un metal.",
         "iónico, porque hay transferencia de electrones entre los átomos."
@@ -354,8 +354,8 @@
       "enunciado": "En el experimento del estudiante, la matera 1 (0 horas de luz) cumple la función de",
       "opciones": [
         "grupo control, para comparar contra la ausencia del factor estudiado.",
-        "variable dependiente, porque es la que se mide.",
-        "error experimental, porque la planta casi no creció.",
+        "variable dependiente, porque en ella se mide la altura que alcanza la planta.",
+        "error experimental, porque la planta casi no creció y el ensayo debe repetirse.",
         "muestra descartable, porque no aporta información."
       ],
       "correcta": 0,
@@ -371,10 +371,10 @@
       "contexto": "Un estudiante quiere saber si la cantidad de luz afecta el crecimiento del fríjol. Siembra cuatro materas idénticas, con la misma tierra, la misma cantidad de agua y la misma semilla, y las expone a distintas horas de luz al día. A las tres semanas mide la altura:\n\n| Matera | Horas de luz al día | Altura a las 3 semanas |\n|---|---|---|\n| 1 | 0 h | 4 cm |\n| 2 | 4 h | 11 cm |\n| 3 | 8 h | 19 cm |\n| 4 | 12 h | 20 cm |",
       "enunciado": "¿Cuál conclusión se puede sostener con los datos obtenidos?",
       "opciones": [
-        "A más horas de luz, el crecimiento aumenta siempre en la misma proporción.",
+        "A más horas de luz, el crecimiento aumenta siempre en la misma proporción, sin ningún límite.",
         "El crecimiento aumenta con la luz, pero el aumento se hace menor después de 8 horas.",
         "La luz no tiene ningún efecto sobre el crecimiento del fríjol.",
-        "Con 24 horas de luz la planta alcanzaría el doble de altura."
+        "Con 24 horas de luz la planta alcanzaría el doble de altura que con 12 horas."
       ],
       "correcta": 1,
       "explicacion": "De 0 a 4 horas la planta creció 7 cm, de 4 a 8 creció 8 cm, pero de 8 a 12 solo creció 1 cm. El efecto de la luz es claro, pero se va agotando: el crecimiento tiende a estabilizarse. Describir esa forma de la relación es leer bien los datos.",
@@ -768,8 +768,8 @@
       "enunciado": "Para aliviar la acidez estomacal se toma un antiácido con hidróxido de magnesio. Este medicamento funciona porque",
       "opciones": [
         "es una base que reacciona con el ácido del estómago y forma una sal y agua.",
-        "es un ácido más fuerte que desplaza al ácido del estómago.",
-        "diluye el ácido del estómago, como si se tomara mucha agua.",
+        "es un ácido más fuerte que desplaza al ácido del estómago y así calma el ardor.",
+        "diluye el ácido del estómago, como si se tomara mucha agua, sin reaccionar con él.",
         "hace que el estómago deje de producir ácido para siempre."
       ],
       "correcta": 0,
@@ -906,9 +906,9 @@
       "enunciado": "Un comercial asegura que una bebida mejora la memoria. ¿Cuál de estos estudios serviría mejor para comprobarlo?",
       "opciones": [
         "Formar dos grupos al azar: uno toma la bebida y el otro una idéntica sin el ingrediente, sin saber cuál le tocó, y comparar una prueba de memoria.",
-        "Preguntarles a 200 personas que toman la bebida todos los días si sienten que su memoria mejoró desde que la empezaron a tomar.",
+        "Preguntarles a 200 personas que toman la bebida todos los días si sienten que su memoria mejoró desde que la empezaron a tomar, y contar cuántas dicen que sí.",
         "Darles la bebida a 200 estudiantes antes de un examen de memoria y comprobar que la mayoría lo aprobó con una buena nota.",
-        "Comparar en una prueba de memoria a quienes compran la bebida por su cuenta con quienes nunca la compran, usando muchas personas."
+        "Comparar en una prueba de memoria a quienes compran la bebida por su cuenta con quienes nunca la compran, usando cientos de personas en cada grupo."
       ],
       "correcta": 0,
       "explicacion": "Un buen experimento necesita un grupo de comparación (control), que los grupos se formen al azar para que sean parecidos en todo lo demás, y que nadie sepa qué recibió, porque creer que se tomó algo puede cambiar el resultado (el efecto placebo). Así, si el grupo de la bebida recuerda más, la diferencia se le puede atribuir al ingrediente y no a otra cosa.",
@@ -924,9 +924,9 @@
       "enunciado": "¿Cuál conclusión es la que mejor se apoya en los datos?",
       "opciones": [
         "Los peces del punto B consumieron casi todo el oxígeno del agua.",
-        "El río no se ve afectado por el vertimiento, porque en el punto C vuelve a haber peces.",
+        "El río no se ve afectado por el vertimiento, porque en el punto C vuelve a haber peces y más oxígeno.",
         "El vertimiento se asocia con una caída del oxígeno y de los peces, y el río se recupera en parte aguas abajo.",
-        "En un punto 30 km después del vertimiento, el río tendrá otra vez 8 mg/L de oxígeno y 42 peces."
+        "En un punto 30 km después del vertimiento, el río tendrá otra vez 8 mg/L de oxígeno y 42 peces, como antes del municipio."
       ],
       "correcta": 2,
       "explicacion": "Las aguas residuales traen mucha materia orgánica, y las bacterias que la descomponen gastan el oxígeno del agua: por eso en el punto B el oxígeno cae a 2 mg/L y casi no hay peces. Aguas abajo, la corriente vuelve a oxigenar el río y la materia orgánica se va degradando, así que en C los valores mejoran, pero sin llegar a los de A. La conclusión correcta dice las dos cosas: que hay daño y que la recuperación es parcial.",
