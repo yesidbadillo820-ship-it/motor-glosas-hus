@@ -10,11 +10,11 @@
       "competencia": "Comprensión de textos cortos y avisos",
       "minutos": 8,
       "gancho": "Inglés pesa poco en el global (1 de 13), pero es la única prueba que te pone un nivel en la escala del Marco Común Europeo, la que usan muchos cursos y certificados de idiomas. Ese nivel queda escrito en tu reporte: vale la pena que diga lo que de verdad sabes.",
-      "idea": "La prueba de Inglés va de lo corto a lo largo: avisos, palabras, conversaciones, textos para completar y lecturas. Cada parte pide una habilidad distinta, y casi todas se resuelven buscando pistas, no traduciendo palabra por palabra.",
+      "idea": "La prueba de Inglés tiene siete partes y va de lo corto a lo largo: palabras, avisos, conversaciones, textos para completar y lecturas. Cada parte pide una habilidad distinta, y casi todas se resuelven buscando pistas, no traduciendo palabra por palabra.",
       "explicacion": [
-        "Las **55 preguntas** de Inglés se responden todas en la **segunda sesión**. Empiezan cortas y se van alargando: primero **avisos** (¿dónde verías este letrero?, ¿qué quiere decir?), luego **palabras con su definición** y después **conversaciones cortas** que hay que completar con la respuesta que encaja.",
-        "Más adelante vienen **textos con espacios en blanco**, donde se mide gramática y vocabulario (¿«because» o «because of»?, ¿«much» o «many»?), y al final **lecturas largas** con dos tipos de pregunta: lo que el texto dice (literal) y lo que se puede deducir de él (inferencia).",
-        "El resultado se reporta en niveles del **Marco Común Europeo**: Pre-A1, A1, A2 y B1. Para subir de nivel no hace falta saberse el diccionario: hace falta **reconocer pistas**. La palabra interrogativa (where, how often), lo que viene después del espacio, el «but» que le da la vuelta a una frase.",
+        "Las **55 preguntas** de Inglés se responden todas en la **segunda sesión**. Vienen en **siete partes** que empiezan cortas y se van alargando: primero **palabras con su definición**, luego **avisos** (¿en qué lugar verías este letrero y para qué está ahí?) y después **conversaciones cortas** que hay que completar con la respuesta que encaja.",
+        "Más adelante viene un **texto con espacios en blanco**, donde se mide gramática (¿«because» o «because of»?, ¿«much» o «many»?), y después dos **lecturas**: en la primera se pregunta lo que el texto dice (literal) y en la segunda, más difícil, lo que se puede deducir de él (inferencia). Al final llega otro **texto para completar**, de gramática y vocabulario: es la parte con más preguntas, más o menos una de cada cinco.",
+        "El resultado se reporta en cinco niveles alineados con el **Marco Común Europeo**: A– (por debajo de A1), A1, A2, B1 y B+ (por encima de B1). Para subir de nivel no hace falta saberse el diccionario: hace falta **reconocer pistas**. La palabra interrogativa (where, how often), lo que viene después del espacio, el «but» que le da la vuelta a una frase.",
         "Una regla de oro para toda la prueba: **lee primero la pregunta y después el texto**. Así sabes qué buscas y no gastas tiempo traduciendo lo que no te van a preguntar. Y no dejes nada en blanco: una pregunta sin marcar nunca suma."
       ],
       "ejemplo": {
@@ -40,7 +40,7 @@
         },
         {
           "frente": "¿En qué escala se reporta tu nivel de inglés?",
-          "reverso": "En la del Marco Común Europeo: Pre-A1, A1, A2 y B1."
+          "reverso": "En cinco niveles alineados con el Marco Común Europeo: A–, A1, A2, B1 y B+."
         },
         {
           "frente": "¿Qué se lee primero: la pregunta o el texto?",
@@ -324,8 +324,8 @@
           "pregunta": "Complete the dialogue. «How long does the bus trip from Bucaramanga to Bogotá take? — ______»",
           "opciones": [
             "Twice a month.",
-            "It's 400 kilometres away.",
-            "About nine or ten hours.",
+            "It's about 400 kilometres away.",
+            "About nine hours.",
             "With my aunt."
           ],
           "correcta": 2,
@@ -360,7 +360,7 @@
       "componente": "Gramática en contexto",
       "competencia": "Uso del idioma en contexto",
       "minutos": 12,
-      "gancho": "En Colombia decimos «el año pasado viajé» y también «este año viajé», sin pensarlo mucho. En inglés no da igual: una sola palabra de tiempo decide qué verbo va, y el examen lo pregunta una y otra vez.",
+      "gancho": "En Colombia decimos «el año pasado viajé» y también «este año viajé», sin pensarlo mucho. En inglés no da igual: la palabra de tiempo suele decidir qué verbo va, y el examen lo pregunta una y otra vez.",
       "idea": "El pasado simple (I travelled) va con tiempos terminados: yesterday, last year, in 2020, ago. El presente perfecto (I have travelled) va con lo que sigue abierto hasta hoy: since, for, ever, never, yet, already, this year.",
       "explicacion": [
         "El **pasado simple** cuenta algo que pasó en un momento **terminado**: «We **travelled** to Cartagena **last December**». Sus señales: **yesterday, last week, last year, in 2019, two days ago, when I was a child**. Si la oración trae una de ellas, va pasado simple, aunque en español te suene a «hemos viajado».",
@@ -378,7 +378,7 @@
         ],
         "respuesta": "visited / haven't seen. «Ago» exige pasado simple y «since then» exige presente perfecto."
       },
-      "truco": "Antes de mirar las opciones, busca en la oración la palabra de tiempo y clasifícala: ¿momento terminado (ago, last, yesterday, in 2020) o periodo abierto hasta hoy (since, for, yet, ever, this year)? Esa palabra ya decidió el verbo.",
+      "truco": "Antes de mirar las opciones, busca en la oración la palabra de tiempo y clasifícala: ¿momento terminado (ago, last, yesterday, in 2020) o periodo abierto hasta hoy (since, yet, ever, this year, o for cuando el periodo llega hasta hoy)? Esa palabra ya decidió el verbo.",
       "errores": [
         "Usar el presente perfecto con «ago», «last…» o «yesterday» porque en español suena bien «he viajado». Con un momento terminado, siempre pasado simple.",
         "Confundir «for» y «since»: «for» va con duraciones (for three years) y «since» con puntos de partida (since 2023, since I was fifteen).",
@@ -404,7 +404,7 @@
       ],
       "chequeo": [
         {
-          "pregunta": "Choose the best option: «Andrés ______ in this school since 2022.»",
+          "pregunta": "Choose the best option: «Andrés ______ at this school since 2022.»",
           "opciones": [
             "studied",
             "has studied",
@@ -543,7 +543,8 @@
       "explicacion": [
         "Un **phrasal verb** es un verbo con una partícula (up, off, after, for…) que juntos significan algo nuevo. Con «look»: **look for** (buscar), **look after** (cuidar), **look like** (parecerse), **look forward to** (esperar con ganas). Con «give»: **give up** (dejar un hábito, rendirse). Con «put»: **put off** (aplazar).",
         "Con «turn» hay una familia muy útil: **turn on** (prender), **turn off** (apagar), **turn up** (subir el volumen) y **turn down** (bajarlo, o rechazar una oferta). Nunca traduzcas la partícula sola: «take off» es quitarse una prenda o despegar un avión.",
-        "Un **falso amigo** se parece a una palabra del español pero significa otra cosa. Los que más caen: **embarrassed** (avergonzado; embarazada es **pregnant**), **library** (biblioteca; librería es **bookshop**), **actually** (en realidad; actualmente es **currently**), **realize** (darse cuenta), **attend** (asistir a clase; **assist** es ayudar), **sensible** (sensato; sensible es **sensitive**).",
+        "Un **falso amigo** se parece a una palabra del español pero significa otra cosa. Los que más caen: **embarrassed** (avergonzado; embarazada es **pregnant**), **library** (biblioteca; librería es **bookshop**), **actually** (en realidad; actualmente es **currently**), **realize** (darse cuenta; realizar es **carry out**), **attend** (asistir a clase; **assist** es ayudar), **sensible** (sensato; sensible es **sensitive**).",
+        "Hay combinaciones fijas, llamadas **colocaciones**, que tampoco se traducen por partes: se dice **make** an appointment (pedir una cita), make a decision y make a mistake (cometer un error), pero **do** homework, do the dishes y do your best. Con los **adverbios de intensidad** decide el contexto: **extremely** (extremadamente) refuerza mucho; **hardly** no es «duramente», sino «casi no» («I hardly slept»), y **nearly** es «casi».",
         "La salida está en el **contexto**: la oración casi siempre trae una pista que descarta el falso amigo. «Four months ______, so the baby will be born in March» solo admite «pregnant». Lee la frase completa y pregúntate qué sentido necesita antes de buscar la palabra que te suena."
       ],
       "ejemplo": {
@@ -636,11 +637,11 @@
       "componente": "Conversación",
       "competencia": "Comprensión de conversaciones",
       "minutos": 12,
-      "gancho": "En una conversación de ocho líneas, el examen puede preguntarte qué piensa una persona y ponerte como opción una frase que dijo la otra. Es la trampa más común de esta parte, y se evita con un hábito de diez segundos.",
+      "gancho": "En una conversación de ocho líneas, el examen puede preguntarte qué piensa una persona y ponerte como opción una frase que dijo la otra. Es una trampa frecuente en esta parte, y se evita con un hábito de diez segundos.",
       "idea": "En una conversación larga, cada idea tiene dueño. Antes de responder, ubica quién dijo la frase que importa y con qué intención: quejarse, aconsejar, ofrecer, rechazar o animar.",
       "explicacion": [
         "Las preguntas de conversación son de tres tipos: **qué pasa** (el problema, el plan, un dato), **qué quiere decir** una expresión y **qué piensa o siente** una de las personas. Para las tres, el primer paso es el mismo: **subrayar el nombre** de la persona por la que preguntan.",
-        "Cada idea tiene dueño. Si Daniel dice «I never finish the long readings» y Laura le responde «practise those with a clock», la queja es de Daniel y el consejo es de Laura. El distractor favorito del examen pone la idea de una persona en boca de la otra.",
+        "Cada idea tiene dueño. Si Daniel dice «I never finish the long readings» y Laura le responde «practise those with a clock», la queja es de Daniel y el consejo es de Laura. Un distractor frecuente pone la idea de una persona en boca de la otra.",
         "Hay expresiones que avisan la intención: **I'd…**, **Why don't you…?** y **You should…** (dar un consejo); **I'm afraid…** (dar una mala noticia con cortesía: no tiene que ver con el miedo); **Not at all** (para nada); **I'm not sure** (duda); **You're right** (aceptar lo que dijo el otro).",
         "Para la **actitud** de alguien (supportive, worried, critical, indifferent), no te quedes con una sola frase: mira lo que hace durante toda la conversación. Quien propone ideas y anima es «supportive» (de apoyo), aunque al principio haga una pregunta que suene a reproche."
       ],
@@ -732,7 +733,7 @@
       "componente": "Texto informativo",
       "competencia": "Comprensión de textos largos",
       "minutos": 12,
-      "gancho": "No necesitas entender cada palabra de una lectura larga para responder bien. Necesitas saber DÓNDE buscar: el título, la primera frase de cada párrafo y los números, que son los datos que el examen más altera.",
+      "gancho": "No necesitas entender cada palabra de una lectura larga para responder bien. Necesitas saber DÓNDE buscar: el título, la primera frase de cada párrafo y los números, que son datos que los distractores suelen alterar.",
       "idea": "Para la idea principal, piensa en el texto completo; para un detalle, ubica el párrafo exacto y compara. Los distractores más comunes toman un dato de una sola línea o cambian un número que sí está en el texto.",
       "explicacion": [
         "Empieza con un **vistazo de 30 segundos**: lee el título y la primera frase de cada párrafo. Con eso sabes de qué trata el texto y en qué párrafo está cada cosa, sin haber traducido nada todavía.",
@@ -818,7 +819,7 @@
         "En las preguntas de inferencia («It can be inferred that…», «The writer would probably agree that…»), la respuesta no está copiada, pero **se puede defender con el texto**. Si no puedes señalar la frase que la apoya, desconfía de esa opción.",
         "Los distractores de inferencia tienen tres formas. **Exageran** («screens are the ONLY reason»): vuelven absoluto lo que el texto dice con cuidado. **Invierten** la postura: el texto dice que los líderes aceptan ganar menos y la opción dice que quieren cobrar más. **Se salen** del tema con algo que suena lógico pero que el texto no trata.",
         "Para la **función de un ejemplo** («Why does the writer mention…?»), mira la frase de antes: el ejemplo casi siempre sirve para demostrar lo que se acaba de decir. Si el texto dice que los médicos recomiendan de ocho a diez horas de sueño y luego habla de un estudiante que duerme cinco y media, el ejemplo muestra qué tan lejos queda la realidad de la recomendación.",
-        "Para la **postura del autor**, fíjate en los conectores y en las palabras que valoran: **however** (sin embargo) anuncia un giro; **encouraging** (alentador) o **worrying** (preocupante) muestran qué piensa el autor; y **otherwise** después de una creencia dice que el autor no está de acuerdo con ella."
+        "Para la **postura del autor**, fíjate en los conectores y en las palabras que valoran: **however** (sin embargo) anuncia un giro; **encouraging** (alentador) o **worrying** (preocupante) muestran qué piensa el autor; y «say **otherwise**» después de una creencia anuncia que esa creencia se va a contradecir."
       ],
       "ejemplo": {
         "enunciado": "«Plastic bags were banned in many shops in our city last year. Some people complained at first, but now most customers bring their own bags, and the river near the market is cleaner than before.» The writer would probably agree that the ban… Options: has had positive results / was a complete failure / should also apply to all plastic products / made all customers angry.",
@@ -847,7 +848,7 @@
         },
         {
           "frente": "otherwise (después de una creencia)",
-          "reverso": "«Lo contrario»: el autor no está de acuerdo con esa creencia."
+          "reverso": "«Otra cosa», «lo contrario»: anuncia que esa creencia se va a contradecir."
         },
         {
           "frente": "encouraging / worrying",

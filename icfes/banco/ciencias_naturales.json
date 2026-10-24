@@ -462,7 +462,7 @@
         "100 %, porque el abuelo materno era daltónico y el nieto lo hereda."
       ],
       "correcta": 1,
-      "explicacion": "La mujer recibió de su padre daltónico una X con el alelo, así que es portadora (XD Xd) aunque vea bien. El hombre es XD Y. Un hijo varón recibe la Y del padre y una de las dos X de la madre, cada una con la misma probabilidad: la mitad de los hijos varones heredará la Xd y, como no tiene otra X que la compense, será daltónico.",
+      "explicacion": "La mujer recibió de su padre daltónico una X con el alelo, así que es portadora (XD Xd, donde D es el alelo de la visión normal y d el del daltonismo) aunque vea bien. El hombre es XD Y. Un hijo varón recibe la Y del padre y una de las dos X de la madre, cada una con la misma probabilidad: la mitad de los hijos varones heredará la Xd y, como no tiene otra X que la compense, será daltónico.",
       "trampa": "El distractor «25 %» es la probabilidad calculada sobre TODOS los hijos, varones y mujeres juntos: de cuatro hijos posibles, uno sería varón daltónico. Pero la pregunta ya fijó que es varón. Lee bien sobre qué grupo se calcula la probabilidad, porque eso cambia la respuesta."
     },
     {
@@ -721,7 +721,7 @@
         "5,6 mol"
       ],
       "correcta": 2,
-      "explicacion": "Primero la masa molar: dos hidrógenos y un oxígeno dan 2 × 1 + 16 = 18 g/mol, es decir, un mol de agua pesa 18 g. Después se divide la masa entre la masa molar: 90 ÷ 18 = 5 mol. Comprobación rápida: 5 moles × 18 g = 90 g.",
+      "explicacion": "Primero la masa molar: dos hidrógenos y un oxígeno dan 2 × 1 + 16 = 18 g/mol, es decir, un mol de agua tiene una masa de 18 g. Después se divide la masa entre la masa molar: 90 ÷ 18 = 5 mol. Comprobación rápida: 5 moles × 18 g = 90 g.",
       "trampa": "El distractor «5,6 mol» sale de dividir 90 entre 16, como si el agua fuera solo oxígeno: hay que sumar los dos hidrógenos. El de «0,2 mol» divide al revés (18 ÷ 90) y el de «1.620 mol» multiplica. Recuerda la unidad: gramos divididos entre gramos por mol dan moles."
     },
     {
@@ -756,7 +756,7 @@
         "la imantación."
       ],
       "correcta": 1,
-      "explicacion": "El agua de mar es una mezcla homogénea: la sal está disuelta y no se ve. Para recuperarla se elimina el solvente: el sol y el viento evaporan el agua y la sal queda en el fondo como cristales. La filtración sirve para sólidos NO disueltos, como arena en agua, y la decantación para líquidos que no se mezclan, como el agua y el aceite.",
+      "explicacion": "El agua de mar es una mezcla homogénea: la sal está disuelta y no se ve. Para recuperarla se elimina el solvente: el sol y el viento evaporan el agua y la sal queda en el fondo como cristales. La filtración sirve para sólidos NO disueltos, como arena en agua, y la decantación, para un sólido que se asienta en el fondo o para dos líquidos que no se mezclan, como el agua y el aceite.",
       "trampa": "El distractor «filtración» atrae porque es el método más conocido, pero la sal disuelta atraviesa cualquier filtro junto con el agua. Antes de escoger el método, pregúntate si lo que quieres separar está disuelto o no."
     },
     {
@@ -860,7 +860,7 @@
         "La plancha, porque convierte toda la energía en calor."
       ],
       "correcta": 2,
-      "explicacion": "La energía consumida es potencia por tiempo. En un día: nevera, 100 W × 24 h = 2.400 Wh (2,4 kWh); ducha, 3.000 W × 0,5 h = 1.500 Wh; televisor, 120 W × 6 h = 720 Wh; plancha, 1.000 W × 0,5 h = 500 Wh. La nevera gasta más porque nunca se apaga. Por eso, para bajar el recibo de la luz, importa tanto cuánto tiempo se usa un aparato como su potencia.",
+      "explicacion": "La energía consumida es potencia por tiempo. En un día: nevera, 100 W × 24 h = 2.400 Wh (2,4 kWh); ducha, 3.000 W × 0,5 h = 1.500 Wh; televisor, 120 W × 6 h = 720 Wh; plancha, 1.000 W × 0,5 h = 500 Wh. La nevera gasta más porque, aunque su potencia es baja, está conectada las 24 horas. Como el uso se repite cada día, en el mes la proporción es la misma: unos 72 kWh de la nevera contra 45 kWh de la ducha. Por eso, para bajar el recibo de la luz, importa tanto cuánto tiempo se usa un aparato como su potencia.",
       "trampa": "El distractor de la ducha confunde potencia con energía. La potencia dice qué tan rápido gasta un aparato; la energía, cuánto gastó en total. Un aparato potente usado poco tiempo puede gastar menos que uno débil prendido todo el día."
     },
     {

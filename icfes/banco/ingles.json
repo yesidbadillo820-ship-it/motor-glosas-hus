@@ -469,7 +469,7 @@
       ],
       "correcta": 3,
       "explicacion": "«Off» indica un descuento y «up to» significa «hasta»: el 50 % es el descuento MÁXIMO, así que puede haber pares con menos rebaja. «Until Sunday» dice hasta cuándo dura la promoción.",
-      "trampa": "El distractor «Every pair… is half price» ignora «up to». Sin esas dos palabras el aviso diría que todo está a mitad de precio; con ellas, el 50 % es solo el tope. Es el truco más común de los avisos de rebajas, en inglés y en español («hasta 50 %»)."
+      "trampa": "El distractor «Every pair… is half price» ignora «up to». Sin esas dos palabras el aviso diría que todo está a mitad de precio; con ellas, el 50 % es solo el tope. Es un truco muy común de los avisos de rebajas, en inglés y en español («hasta 50 %»)."
     },
     {
       "id": "ING-027",
@@ -559,7 +559,7 @@
       ],
       "correcta": 0,
       "explicacion": "«Look after» significa «cuidar a alguien»: la abuela cuida al hermanito mientras los papás trabajan. La partícula cambia todo el sentido del verbo «look», por eso estos verbos se aprenden completos y con un ejemplo.",
-      "trampa": "El distractor «looks for» es el que más se marca, porque «buscar» y «cuidar» se mezclan cuando uno traduce palabra por palabra. «Look for» es buscar algo perdido; «look like», parecerse; «look forward to», esperar algo con ganas. Solo «look after» es cuidar."
+      "trampa": "El distractor «looks for» atrae porque, traducido palabra por palabra, parece «mirar por», y en español «mirar por alguien» sí significa cuidarlo. «Look for» es buscar algo perdido; «look like», parecerse; «look forward to», esperar algo con ganas. Solo «look after» es cuidar."
     },
     {
       "id": "ING-032",
@@ -576,7 +576,7 @@
         "I'm fine, thank you."
       ],
       "correcta": 1,
-      "explicacion": "«Do you mind if…?» significa literalmente «¿te molesta si…?». Para dar permiso hay que decir que NO molesta: «Not at all» (para nada) y «Go ahead» (adelante, hágale). Es una de las fórmulas de cortesía más preguntadas.",
+      "explicacion": "«Do you mind if…?» significa literalmente «¿te molesta si…?». Para dar permiso hay que decir que NO molesta: «Not at all» (para nada) y «Go ahead» (adelante, hágale). Es una fórmula de cortesía muy frecuente en las conversaciones.",
       "trampa": "El distractor «Yes, please open it» suena amable, pero se contradice: responder «yes» a «do you mind?» es decir «sí, me molesta», y enseguida pide que la abra. Con «mind», el sí y el no funcionan al revés de lo que uno espera."
     },
     {
@@ -639,7 +639,7 @@
       "componente": "Conversación",
       "tema": "Comprensión de una conversación",
       "dificultad": 3,
-      "contexto": "Read the conversation.\n\n**Receptionist:** Good morning, Casa Verde Hostel. How can I help you?\n**Tomás:** Hello. I'd like to book a room for this weekend, please. Friday and Saturday night.\n**Receptionist:** Let me check… I'm afraid our double rooms are full, but we still have a bed in a shared room.\n**Tomás:** How much is that?\n**Receptionist:** It's 60,000 pesos a night, and breakfast is included.\n**Tomás:** That's fine. Is the hostel far from the main square?\n**Receptionist:** Not at all. It's a five-minute walk. And if you come by bus, we can pick you up at the station for free.\n**Tomás:** Great. I'll arrive on Friday at about nine in the evening.\n**Receptionist:** Perfect. Could I have your full name, please?",
+      "contexto": "Read the conversation.\n\n**Receptionist:** Good morning, Casa Verde Hostel. How can I help you?\n**Tomás:** Hello. I'd like to book a double room for this weekend, please. Friday and Saturday night.\n**Receptionist:** Let me check… I'm afraid our double rooms are full, but we still have a bed in a shared room.\n**Tomás:** How much is that?\n**Receptionist:** It's 60,000 pesos a night, and breakfast is included.\n**Tomás:** That's fine. Is the hostel far from the main square?\n**Receptionist:** Not at all. It's a five-minute walk. And if you come by bus, we can pick you up at the station for free.\n**Tomás:** Great. I'll arrive on Friday at about nine in the evening.\n**Receptionist:** Perfect. Could I have your full name, please?",
       "enunciado": "Why can't Tomás get a double room?",
       "opciones": [
         "Because they are too expensive for him.",
@@ -657,7 +657,7 @@
       "componente": "Conversación",
       "tema": "Cifras en una conversación",
       "dificultad": 4,
-      "contexto": "Read the conversation.\n\n**Receptionist:** Good morning, Casa Verde Hostel. How can I help you?\n**Tomás:** Hello. I'd like to book a room for this weekend, please. Friday and Saturday night.\n**Receptionist:** Let me check… I'm afraid our double rooms are full, but we still have a bed in a shared room.\n**Tomás:** How much is that?\n**Receptionist:** It's 60,000 pesos a night, and breakfast is included.\n**Tomás:** That's fine. Is the hostel far from the main square?\n**Receptionist:** Not at all. It's a five-minute walk. And if you come by bus, we can pick you up at the station for free.\n**Tomás:** Great. I'll arrive on Friday at about nine in the evening.\n**Receptionist:** Perfect. Could I have your full name, please?",
+      "contexto": "Read the conversation.\n\n**Receptionist:** Good morning, Casa Verde Hostel. How can I help you?\n**Tomás:** Hello. I'd like to book a double room for this weekend, please. Friday and Saturday night.\n**Receptionist:** Let me check… I'm afraid our double rooms are full, but we still have a bed in a shared room.\n**Tomás:** How much is that?\n**Receptionist:** It's 60,000 pesos a night, and breakfast is included.\n**Tomás:** That's fine. Is the hostel far from the main square?\n**Receptionist:** Not at all. It's a five-minute walk. And if you come by bus, we can pick you up at the station for free.\n**Tomás:** Great. I'll arrive on Friday at about nine in the evening.\n**Receptionist:** Perfect. Could I have your full name, please?",
       "enunciado": "How much will Tomás pay for his stay?",
       "opciones": [
         "60,000 pesos in total.",
@@ -675,7 +675,7 @@
       "componente": "Conversación",
       "tema": "Expresiones en una conversación",
       "dificultad": 4,
-      "contexto": "Read the conversation.\n\n**Receptionist:** Good morning, Casa Verde Hostel. How can I help you?\n**Tomás:** Hello. I'd like to book a room for this weekend, please. Friday and Saturday night.\n**Receptionist:** Let me check… I'm afraid our double rooms are full, but we still have a bed in a shared room.\n**Tomás:** How much is that?\n**Receptionist:** It's 60,000 pesos a night, and breakfast is included.\n**Tomás:** That's fine. Is the hostel far from the main square?\n**Receptionist:** Not at all. It's a five-minute walk. And if you come by bus, we can pick you up at the station for free.\n**Tomás:** Great. I'll arrive on Friday at about nine in the evening.\n**Receptionist:** Perfect. Could I have your full name, please?",
+      "contexto": "Read the conversation.\n\n**Receptionist:** Good morning, Casa Verde Hostel. How can I help you?\n**Tomás:** Hello. I'd like to book a double room for this weekend, please. Friday and Saturday night.\n**Receptionist:** Let me check… I'm afraid our double rooms are full, but we still have a bed in a shared room.\n**Tomás:** How much is that?\n**Receptionist:** It's 60,000 pesos a night, and breakfast is included.\n**Tomás:** That's fine. Is the hostel far from the main square?\n**Receptionist:** Not at all. It's a five-minute walk. And if you come by bus, we can pick you up at the station for free.\n**Tomás:** Great. I'll arrive on Friday at about nine in the evening.\n**Receptionist:** Perfect. Could I have your full name, please?",
       "enunciado": "When the receptionist answers «Not at all», she means that the hostel",
       "opciones": [
         "is not near any interesting places.",
@@ -793,7 +793,7 @@
       ],
       "correcta": 1,
       "explicacion": "Después del espacio viene una oración completa, con sujeto y verbo: «the sun was rising». Para unir dos acciones que pasan al mismo tiempo con una oración así se usa «while» (mientras), que suele ir con el pasado continuo («was rising»).",
-      "trampa": "El distractor «during» significa casi lo mismo que «while» y por eso se escoge tanto. La diferencia es gramatical: «during», «because of» y «despite» van con un sustantivo («during the sunrise»), y «while» con una oración («while the sun was rising»)."
+      "trampa": "El distractor «during» significa casi lo mismo que «while», y por eso atrae. La diferencia es gramatical: «during», «because of» y «despite» van con un sustantivo («during the sunrise»), y «while» con una oración («while the sun was rising»)."
     },
     {
       "id": "ING-045",
@@ -865,7 +865,7 @@
       ],
       "correcta": 3,
       "explicacion": "«Milk» es un sustantivo incontable (no se dice «two milks»), y con los incontables en oraciones negativas se usa «much». «Many», «a few» y «few» son para cosas que sí se cuentan, como «eggs» o «apples».",
-      "trampa": "El distractor «many» es el más escogido porque en español decimos «mucha leche» y «muchos huevos» con la misma palabra. En inglés la palabra cambia: «much milk», «many eggs». Pregúntate si eso se puede contar de uno en uno."
+      "trampa": "El distractor «many» atrae porque en español decimos «mucha leche» y «muchos huevos» con la misma palabra. En inglés la palabra cambia: «much milk», «many eggs». Pregúntate si eso se puede contar de uno en uno."
     },
     {
       "id": "ING-049",
@@ -873,7 +873,7 @@
       "componente": "Texto informativo",
       "tema": "Propósito de un texto",
       "dificultad": 3,
-      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body starts producing melatonin, the hormone that makes us feel sleepy, up to two hours later than in childhood. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
+      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body releases melatonin, the hormone that makes us feel sleepy, later in the evening than in childhood, often around two hours later. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
       "enunciado": "What is the main purpose of the text?",
       "opciones": [
         "To prove that most teenagers are lazy.",
@@ -891,7 +891,7 @@
       "componente": "Texto informativo",
       "tema": "Vocabulario en un texto",
       "dificultad": 4,
-      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body starts producing melatonin, the hormone that makes us feel sleepy, up to two hours later than in childhood. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
+      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body releases melatonin, the hormone that makes us feel sleepy, later in the evening than in childhood, often around two hours later. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
       "enunciado": "In the first paragraph, «Science says otherwise» means that science",
       "opciones": [
         "agrees with what many parents think.",
@@ -909,7 +909,7 @@
       "componente": "Texto informativo",
       "tema": "Función de un ejemplo",
       "dificultad": 4,
-      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body starts producing melatonin, the hormone that makes us feel sleepy, up to two hours later than in childhood. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
+      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body releases melatonin, the hormone that makes us feel sleepy, later in the evening than in childhood, often around two hours later. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
       "enunciado": "Why does the writer mention a student who falls asleep at midnight and gets up at half past five?",
       "opciones": [
         "To show that school buses leave too early.",
@@ -927,7 +927,7 @@
       "componente": "Texto informativo",
       "tema": "Inferencia y postura del autor",
       "dificultad": 5,
-      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body starts producing melatonin, the hormone that makes us feel sleepy, up to two hours later than in childhood. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
+      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body releases melatonin, the hormone that makes us feel sleepy, later in the evening than in childhood, often around two hours later. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
       "enunciado": "Which statement would the writer probably agree with?",
       "opciones": [
         "Teenagers who go to bed at ten always fall asleep quickly.",
