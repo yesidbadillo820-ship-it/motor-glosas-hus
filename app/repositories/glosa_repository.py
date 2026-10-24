@@ -74,6 +74,18 @@ def buscar_duplicados_factura(
 ESTADOS_RESPONDIDOS = ("RESPONDIDA", "CONCILIADA", "LEVANTADA")
 
 
+def _inicio_del_dia_en_utc(dia):
+    """Las 00:00 de ese día en Bogotá, en UTC y sin zona (como se guarda
+    creado_en en SQLite). 00:00 de Bogotá son las 05:00 UTC."""
+    from datetime import datetime as _dt, timezone as _tz
+
+    from app.core.tz import TZ_BOGOTA
+
+    return (
+        _dt(dia.year, dia.month, dia.day, tzinfo=TZ_BOGOTA).astimezone(_tz.utc).replace(tzinfo=None)
+    )
+
+
 class GlosaRepository:
     def __init__(self, db: Session):
         self.db = db
@@ -247,17 +259,21 @@ class GlosaRepository:
             q = q.filter(GlosaRecord.valor_objetado >= valor_min)
         if valor_max is not None:
             q = q.filter(GlosaRecord.valor_objetado <= valor_max)
+        # 24-10-2026: el día que escribe el auditor es un día de Bogotá, y
+        # creado_en se guarda en UTC (sin zona, en SQLite). Antes se comparaban
+        # tal cual y lo trabajado después de las 7 p. m. caía en el día
+        # siguiente, también en el Excel que va a radicación.
         if fecha_desde:
             try:
                 d = _dt.fromisoformat(fecha_desde)
-                q = q.filter(GlosaRecord.creado_en >= d)
+                q = q.filter(GlosaRecord.creado_en >= _inicio_del_dia_en_utc(d))
             except ValueError:
                 pass
         if fecha_hasta:
             try:
                 # Ronda 30: inclusive del día completo (antes excluía 'hasta').
                 d = _dt.strptime(fecha_hasta, "%Y-%m-%d") + _td(days=1)
-                q = q.filter(GlosaRecord.creado_en < d)
+                q = q.filter(GlosaRecord.creado_en < _inicio_del_dia_en_utc(d))
             except ValueError:
                 pass
         if search:

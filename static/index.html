@@ -4378,6 +4378,12 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <select id="h-eps" onchange="loadHist(1)"><option value="">Todas las EPS</option></select>
           <select id="h-estado" onchange="loadHist(1)">
             <option value="">Todos los estados</option>
+            <!-- 24-10-2026: faltaban los que más se buscan (sin responder,
+                 ratificada, conciliada); la glosa los toma todos. -->
+            <option value="RADICADA">Sin responder</option>
+            <option value="REQUIERE_SOPORTES">Requiere soportes</option>
+            <option value="RATIFICADA">Ratificada</option>
+            <option value="CONCILIADA">Conciliada</option>
             <option value="RESPONDIDA">Respondida</option>
             <option value="ACEPTADA">Aceptada</option>
             <option value="PARCIALMENTE_ACEPTADA">Parcialmente aceptada</option>
@@ -4407,7 +4413,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <option value="CL">CLÍNICO</option>
             </select>
           </div>
-          <div class="field-inline"><label for="h-semaforo">Semáforo</label>
+          <div class="field-inline"><label for="h-semaforo" title="El color con que entró la glosa al importarla, no el de hoy: el de hoy está en Vencimientos">Semáforo al importar</label>
             <select id="h-semaforo" onchange="loadHist(1)">
               <option value="">Todos</option>
               <option value="VERDE">Verde</option>
@@ -4433,6 +4439,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <th>Fecha</th>
               <th>Entidad</th>
               <th>Factura</th>
+              <th>Estado</th>
               <th>Código glosa</th>
               <th style="min-width:260px">Concepto glosa</th>
               <th>CUPS</th>
@@ -28064,7 +28071,7 @@ function toggleFiltrosAvanzados(){
   var btn=document.getElementById('btn-filtros-adv');
   var visible = el.style.display !== 'none';
   el.style.display = visible ? 'none' : 'flex';
-  btn.innerHTML = 'Filtros avanzados ' + (visible ? '▾' : '▴');
+  histMarcarFiltrosAvanzados();
 }
 
 function limpiarFiltrosAvanzados(){
@@ -28150,6 +28157,52 @@ var estadoBadge={
   'RESPONDIDA':'badge-respondida','ACEPTADA':'badge-aceptada',
   'LEVANTADA':'badge-levantada','PARCIALMENTE_ACEPTADA':'badge-parcial'
 };
+// Cómo se lee cada estado en la columna «Estado» de Historial (24-10-2026).
+var HIST_ESTADO_TEXTO = {
+  RADICADA: 'Sin responder', REQUIERE_SOPORTES: 'Requiere soportes', RATIFICADA: 'Ratificada',
+  CONCILIADA: 'Conciliada', RESPONDIDA: 'Respondida', ACEPTADA: 'Aceptada',
+  PARCIALMENTE_ACEPTADA: 'Parcialmente aceptada', LEVANTADA: 'Levantada'
+};
+function histEstado(estado){
+  var e = String(estado || '').toUpperCase();
+  if(!e) return '—';
+  var clase = estadoBadge[e] ? 'badge ' + estadoBadge[e] : 'chip';
+  return '<span class="' + clase + '">' + escHtml(HIST_ESTADO_TEXTO[e] || e) + '</span>';
+}
+
+// La fecha en hora de Bogotá (AAAA-MM-DD). El motor la guarda en UTC y la
+// manda sin zona: cortar los 10 primeros caracteres ponía lo trabajado después
+// de las 7 p. m. en el día siguiente (24-10-2026).
+function histFechaBogota(v){
+  if(!v) return '—';
+  var s = String(v);
+  if(!/[zZ]|[+-]\d\d:?\d\d$/.test(s.slice(10))) s = s.replace(' ', 'T') + 'Z';
+  var d = new Date(s);
+  if(isNaN(d.getTime())) return String(v).substring(0, 10);
+  return d.toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
+}
+
+// Quita todos los filtros de Historial, también los de arriba (búsqueda, EPS y
+// estado), que «Limpiar» no tocaba.
+function histQuitarFiltros(){
+  ['h-search','h-eps','h-estado','h-desde','h-hasta','h-vmin','h-vmax','h-tipo','h-semaforo','h-workflow'].forEach(function(id){
+    var el = document.getElementById(id); if(el) el.value = '';
+  });
+  histMarcarFiltrosAvanzados();
+  loadHist(1);
+}
+
+// Cuántos filtros avanzados hay puestos, en el botón que los esconde: plegados,
+// no se veía que seguían filtrando (24-10-2026).
+function histMarcarFiltrosAvanzados(){
+  var btn = document.getElementById('btn-filtros-adv');
+  var el = document.getElementById('hist-filtros-adv');
+  if(!btn || !el) return;
+  var n = ['h-desde','h-hasta','h-vmin','h-vmax','h-tipo','h-semaforo','h-workflow'].filter(function(id){
+    var c = document.getElementById(id); return c && c.value !== '';
+  }).length;
+  btn.innerHTML = 'Filtros avanzados' + (n ? ' (' + n + ')' : '') + ' ' + (el.style.display !== 'none' ? '▴' : '▾');
+}
 
 function _trunc(str, n){
   if(!str) return '—';
@@ -28158,8 +28211,17 @@ function _trunc(str, n){
 
 function renderHist(rows){
   var body=document.getElementById('hist-body');
+  histMarcarFiltrosAvanzados();
   if(!rows.length){
-    body.innerHTML='<tr><td colspan="13" style="text-align:center;padding:2rem;color:var(--text3)">No se encontraron registros</td></tr>';
+    // Con filtros puestos se dice cuáles, con un botón para quitarlos: antes
+    // un filtro escondido dejaba creer que la glosa no existía (24-10-2026).
+    var hayFiltros = _histQueryParams().length > 0;
+    body.innerHTML = '<tr><td colspan="14" style="text-align:center;padding:2rem;color:var(--text3)">'
+      + (hayFiltros
+        ? 'Ningún registro con los filtros puestos. '
+          + '<button class="btn btn-ghost btn-sm" onclick="histQuitarFiltros()">Quitar todos los filtros</button>'
+        : 'No hay registros todavía.')
+      + '</td></tr>';
     return;
   }
   // Ronda 39: chip autopilot inline usando el mapa cacheado
@@ -28178,12 +28240,13 @@ function renderHist(rows){
     return '<span class="chip" title="Autopilot · confianza '+conf+'%" style="display:inline-block;background:'+col[0]+';color:'+col[1]+';font-size:.62rem;font-weight:700;padding:1px 6px;margin-left:4px;">🤖 '+info.estado.replace('_',' ')+'</span>';
   }
   body.innerHTML=rows.map(function(g){
-    var fechaCarga = g.creado_en ? g.creado_en.substring(0,10) : '—';
+    var fechaCarga = g.creado_en ? histFechaBogota(g.creado_en) : '—';
     var fechaRec = g.fecha_recepcion ? g.fecha_recepcion.substring(0,10) : fechaCarga;
     return '<tr>'
       +'<td>'+fechaCarga+'</td>'
       +'<td style="font-weight:500">'+escHtml(g.entidad||g.eps||'—')+'</td>'
       +'<td class="mono">'+escHtml(g.factura||'—')+'</td>'
+      +'<td>'+histEstado(g.estado)+'</td>'
       +'<td><span class="chip chip-estado">'+escHtml(g.codigo_glosa||'—')+'</span></td>'
       +'<td style="font-size:.75rem;color:var(--text2)" title="'+escHtml(g.concepto_glosa||'')+'">'+_trunc(g.concepto_glosa,90)+'</td>'
       +'<td class="mono">'+escHtml(g.cups||'—')+'</td>'
