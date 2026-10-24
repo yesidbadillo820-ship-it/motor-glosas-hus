@@ -1788,9 +1788,29 @@ def glosas_vencen_24h(
         "ARCHIVADA",
         "DUPLICADA_OCULTA",
     ]
+    # 24-10-2026: el plazo se cuenta al día de hoy, con la misma regla de
+    # Vencimientos (vencimiento_dinamico.dias_vivos). Antes se filtraba por la
+    # columna guardada al importar, y una glosa vencida no salía en este aviso,
+    # que es el más visible. La base solo descarta lo que no puede vencer
+    # pronto: para que quede un día hábil o menos, la glosa tuvo que llegar
+    # hace al menos (plazo − 1) días de calendario.
+    from sqlalchemy import and_, or_
+
+    from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
+    from app.services.vencimiento_dinamico import dias_vivos
+
+    hace = datetime.now(timezone.utc).date() - timedelta(days=DIAS_HABILES_LIMITE_EXTEMPORANEA - 1)
+    hace_dt = datetime(hace.year, hace.month, hace.day)
     base_q = db.query(GlosaRecord).filter(
-        GlosaRecord.dias_restantes <= 1,
         GlosaRecord.estado.notin_(terminales),
+        or_(
+            GlosaRecord.dias_restantes <= 1,
+            GlosaRecord.fecha_recepcion <= hace_dt,
+            and_(
+                GlosaRecord.fecha_recepcion.is_(None),
+                GlosaRecord.fecha_radicacion_factura <= hace_dt,
+            ),
+        ),
     )
     # Auditor solo ve las suyas
     if current_user.rol == "AUDITOR":
@@ -1799,14 +1819,14 @@ def glosas_vencen_24h(
             | (GlosaRecord.gestor_nombre == current_user.email)
         )
 
-    rows = (
-        base_q.order_by(
-            GlosaRecord.dias_restantes.asc(),
-            GlosaRecord.valor_objetado.desc(),
-        )
-        .limit(200)
-        .all()
-    )
+    con_dias = []
+    for g in base_q.all():
+        dias = dias_vivos(g)
+        if dias is not None and dias <= 1:
+            con_dias.append((dias, g))
+    con_dias.sort(key=lambda x: (x[0], -float(x[1].valor_objetado or 0)))
+    rows = [g for _, g in con_dias[:200]]
+    dias_de = {g.id: d for d, g in con_dias}
 
     valor_total_riesgo = sum(float(g.valor_objetado or 0) for g in rows)
 
@@ -1820,7 +1840,7 @@ def glosas_vencen_24h(
                 "eps": g.eps,
                 "codigo_glosa": g.codigo_glosa,
                 "valor_objetado": float(g.valor_objetado or 0),
-                "dias_restantes": int(g.dias_restantes or 0),
+                "dias_restantes": int(dias_de.get(g.id) or 0),
                 "estado": g.estado,
                 "fecha_vencimiento": (
                     g.fecha_vencimiento.isoformat() if g.fecha_vencimiento else None
@@ -2556,6 +2576,15 @@ def mis_asignaciones(
             visto[clave] = g
     glosas = list(visto.values())
 
+    # 24-10-2026: los días y el color, al día de hoy y con la misma regla de
+    # Vencimientos (vencimiento_dinamico.dias_vivos). Antes se leía la columna
+    # guardada al importar, que queda congelada: una glosa vencida se veía en
+    # «Óptimo» en la bandeja y CRÍTICA en Vencimientos.
+    from app.services.recepcion_service import _semaforo
+    from app.services.vencimiento_dinamico import dias_vivos
+
+    dias_de = {g.id: dias_vivos(g) for g in glosas}
+
     # R-UI 27-abr-2026: scoring de urgencia para priorización automática.
     # El gestor abre Mis glosas y ve PRIMERO lo que necesita atención
     # inmediata, sin tener que filtrar/ordenar manualmente.
@@ -2564,7 +2593,7 @@ def mis_asignaciones(
         estado = (g.estado or "").upper()
         wf = (getattr(g, "workflow_state", None) or "").upper()
         valor = float(g.valor_objetado or 0)
-        dias = int(g.dias_restantes or 999)
+        dias = int(999 if dias_de.get(g.id) is None else dias_de[g.id])
         terminales = {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
 
         # Aprobada pero no radicada → prioridad alta
@@ -2635,7 +2664,7 @@ def mis_asignaciones(
             estado = (g.estado or "").upper()
             wf = (getattr(g, "workflow_state", None) or "").upper()
             valor = float(g.valor_objetado or 0)
-            dias = int(g.dias_restantes or 999)
+            dias = int(999 if dias_de.get(g.id) is None else dias_de[g.id])
             cod = (g.codigo_glosa or "").upper()
             eps_norm = (g.eps or "").upper().strip()
 
@@ -2704,8 +2733,17 @@ def mis_asignaciones(
                 "gestor_nombre": g.gestor_nombre,
                 "valor_objetado": g.valor_objetado,
                 "estado": g.estado,
-                "prioridad": g.prioridad,
-                "dias_restantes": g.dias_restantes,
+                # El color de hoy para las que siguen abiertas; el guardado
+                # para las cerradas y las que no tienen plazo.
+                "prioridad": (
+                    _semaforo(dias_de[g.id])
+                    if dias_de.get(g.id) is not None
+                    and (g.estado or "").upper() not in {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
+                    and (getattr(g, "workflow_state", None) or "").upper()
+                    not in {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
+                    else g.prioridad
+                ),
+                "dias_restantes": dias_de.get(g.id),
                 "dias_radicacion_dgh": getattr(g, "dias_radicacion_dgh", None),
                 "fecha_vencimiento": g.fecha_vencimiento.isoformat()
                 if g.fecha_vencimiento

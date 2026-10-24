@@ -87,6 +87,25 @@ def dias_restantes_de(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
     return dias_restantes_hoy(base, hoy)
 
 
+def dias_vivos(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
+    """El plazo vivo, y el valor guardado solo si la glosa no tiene fechas.
+
+    Es la misma regla de Vencimientos (motor_vencimientos.evaluar). 24-10-2026,
+    inventario con evidencia: «Mis glosas» y el aviso rojo de «vencen en 24 h»
+    leían la columna guardada, que se escribe al importar y queda congelada.
+    La misma glosa salía tranquila en la bandeja y CRÍTICA en Vencimientos, y
+    el aviso rojo no la incluía. Cuántos días tiene el plazo no lo decide esto
+    (P-95).
+    """
+    try:
+        dias = dias_restantes_de(glosa, hoy)
+    except Exception:  # noqa: BLE001 — sin cálculo vivo, manda el respaldo
+        dias = None
+    if dias is None:
+        dias = getattr(glosa, "dias_restantes", None)
+    return dias
+
+
 def es_critica(dias: Optional[int], umbral: Optional[int] = None) -> bool:
     """¿Va en rojo? A `umbral` días hábiles o menos del vencimiento."""
     if dias is None:

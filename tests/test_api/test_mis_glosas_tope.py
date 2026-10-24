@@ -114,3 +114,45 @@ def test_la_pantalla_avisa_cuando_no_se_ven_todas():
     assert "misAvisarTope(r, data)" in carga
     # Un error del motor ya no se pinta con el texto crudo de la respuesta.
     assert "if(!r.ok){" in carga
+
+
+class TestElSemaforoEsElDeHoy:
+    """24-10-2026, inventario con evidencia: el color y los días de «Mis glosas»
+    y el aviso rojo de «vencen en 24 h» se quedaban como el día de la
+    importación. Una glosa recibida hace 32 días, guardada como VERDE con 15
+    días, salía tranquila en la bandeja y CRÍTICA en Vencimientos."""
+
+    def _vieja(self, db):
+        from datetime import timedelta
+
+        g = _glosa(900, estado="RADICADA", dias=15)
+        g.prioridad = "VERDE"
+        g.fecha_recepcion = ahora_utc() - timedelta(days=32)
+        g.valor_objetado = 7_200_000
+        db.add(g)
+        db.commit()
+        return g
+
+    def test_mis_glosas_la_pinta_con_el_plazo_de_hoy(self, client, db_session):
+        g = self._vieja(db_session)
+        fila = next(x for x in client.get("/glosas/mis-asignaciones").json() if x["id"] == g.id)
+        assert fila["dias_restantes"] == 0
+        assert fila["prioridad"] == "NEGRO"
+        # Y sale en la vista «Vencen ≤ 24h».
+        vista = client.get("/glosas/mis-asignaciones?vista=vencen_hoy").json()
+        assert g.id in [x["id"] for x in vista]
+
+    def test_el_aviso_rojo_la_incluye(self, client, db_session):
+        g = self._vieja(db_session)
+        d = client.get("/glosas/vencen-24h").json()
+        assert g.id in [x["id"] for x in d["glosas"]]
+        assert d["valor_total_riesgo"] >= 7_200_000
+
+    def test_sin_fechas_se_usa_lo_guardado(self, client, db_session):
+        g = _glosa(901, estado="RADICADA", dias=12)
+        g.prioridad = "VERDE"
+        db_session.add(g)
+        db_session.commit()
+        fila = next(x for x in client.get("/glosas/mis-asignaciones").json() if x["id"] == g.id)
+        assert (fila["dias_restantes"], fila["prioridad"]) == (12, "VERDE")
+        assert g.id not in [x["id"] for x in client.get("/glosas/vencen-24h").json()["glosas"]]
