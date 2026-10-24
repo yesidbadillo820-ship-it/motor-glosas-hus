@@ -565,8 +565,8 @@
       "dificultad": 4,
       "enunciado": "Lucía invierte $1.000.000 al 10 % anual con interés compuesto: los intereses de cada año se suman al capital. Ella razona: «si en el primer año gano $100.000, en dos años gano $200.000». ¿Es correcto su razonamiento?",
       "opciones": [
-        "Sí, porque la tasa es la misma los dos años.",
-        "Sí, porque el 10 % durante dos años es el 20 %.",
+        "Sí, porque la tasa es la misma los dos años y el 10 % de $1.000.000 es siempre $100.000.",
+        "Sí, porque el 10 % durante dos años es el 20 %, y el 20 % de $1.000.000 es $200.000.",
         "No, porque en el segundo año la tasa baja al 5 %.",
         "No: el segundo año el 10 % se calcula sobre $1.100.000, así que gana $110.000 y en total $210.000."
       ],
@@ -721,8 +721,8 @@
       "dificultad": 3,
       "enunciado": "Un maestro de obra dice: «si cambio las baldosas cuadradas de 20 cm de lado por unas de 40 cm de lado, cada baldosa nueva cubre el doble de superficie que una vieja». ¿Tiene razón?",
       "opciones": [
-        "Sí, porque el lado se duplicó.",
-        "Sí, porque el perímetro también se duplicó.",
+        "Sí, porque el lado se duplicó, y si el lado es el doble, lo que cubre también es el doble.",
+        "Sí, porque el perímetro también se duplicó: pasa de 80 cm a 160 cm.",
         "No: cubre ocho veces más, porque 2³ = 8.",
         "No: cubre cuatro veces más, porque 40 × 40 = 1.600 cm² y 20 × 20 = 400 cm²."
       ],
@@ -896,9 +896,9 @@
       "contexto": "Una marca de gaseosa publicó una gráfica de barras con sus ventas del mes y las de su competencia. El eje vertical de la gráfica **empieza en 950 unidades**, no en cero.\n\n| Marca | Unidades vendidas |\n|---|---|\n| Nuestra marca | 1.020 |\n| La competencia | 980 |\n\nEn la gráfica, la barra de «Nuestra marca» se ve más del doble de alta que la de la competencia.",
       "enunciado": "Con base en esa gráfica, la marca anuncia: «vendemos más del doble que la competencia». ¿Es válida esa conclusión?",
       "opciones": [
-        "Sí, porque la gráfica muestra una barra de más del doble de altura.",
+        "Sí, porque la gráfica muestra una barra de más del doble de altura, y la altura de cada barra representa lo vendido.",
         "Sí, porque 1.020 es mayor que 980.",
-        "No, porque la competencia vendió más unidades.",
+        "No, porque la competencia vendió más unidades, aunque en la gráfica su barra se vea más baja.",
         "No: la diferencia real es de 40 unidades, cerca de un 4 %; la barra parece el doble porque el eje no empieza en cero."
       ],
       "correcta": 3,
@@ -913,14 +913,14 @@
       "dificultad": 4,
       "enunciado": "Se lanzan dos monedas al tiempo. Un estudiante razona: «los resultados posibles son tres: dos caras, dos sellos, o una cara y un sello; por eso, la probabilidad de sacar una cara y un sello es 1/3». ¿Es correcto su razonamiento?",
       "opciones": [
-        "Sí, porque hay tres resultados posibles y solo uno es el pedido.",
-        "No: la probabilidad es 1/4, porque al lanzar dos monedas hay cuatro resultados.",
+        "Sí, porque hay tres resultados posibles y solo uno es el pedido: casos favorables entre casos posibles da 1/3.",
+        "No: la probabilidad es 1/4, porque al lanzar dos monedas hay cuatro resultados y el pedido es solo uno de ellos.",
         "No: los tres resultados no son igual de probables; una cara y un sello sale de dos formas entre cuatro, así que su probabilidad es 1/2.",
         "No: la probabilidad es 2/3, porque hay dos monedas y tres resultados."
       ],
       "correcta": 2,
       "explicacion": "Para usar «casos favorables entre casos posibles», todos los casos tienen que ser igual de probables. Si se distinguen las dos monedas (una de $500 y otra de $1.000), salen cuatro resultados igual de probables: cara-cara, cara-sello, sello-cara y sello-sello. «Una cara y un sello» ocurre en dos de ellos, así que su probabilidad es 2/4 = 1/2. Dos caras y dos sellos valen 1/4 cada uno.",
-      "trampa": "El distractor «hay tres resultados y solo uno es el pedido» es exactamente el error del estudiante: contó los resultados sin revisar si pesan lo mismo. El de 1/4 sí cuenta bien los cuatro casos, pero olvida que «una cara y un sello» puede salir de dos maneras."
+      "trampa": "El distractor «hay tres resultados posibles y solo uno es el pedido» es exactamente el error del estudiante: contó los resultados sin revisar si pesan lo mismo. El de 1/4 sí cuenta bien los cuatro casos, pero olvida que «una cara y un sello» puede salir de dos maneras."
     },
     {
       "id": "MAT-054",

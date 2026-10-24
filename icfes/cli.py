@@ -29,6 +29,7 @@ from . import progreso as mod_progreso
 from .almacen import Almacen, Configuracion
 from .banco import Banco, barajar_opciones, cargar_banco, revisar_banco
 from .dominio import AREAS, LETRAS_OPCIONES, ORDEN_AREAS, Area, CausaError, Pregunta
+from .lecciones import cargar_lecciones, resumen_lecciones, revisar_lecciones
 from .plan import TipoSesion, generar_plan
 from .progreso import Intento
 from .puntaje import correctas_para_puntaje, meta_por_area
@@ -485,7 +486,7 @@ def cmd_progreso(args: argparse.Namespace, almacen: Almacen, salida: Salida) -> 
 
 
 def cmd_banco(args: argparse.Namespace, banco: Banco, salida: Salida) -> int:
-    """Muestra qué hay en el banco y revisa su calidad."""
+    """Muestra qué hay en el banco y en las lecciones, y revisa su calidad."""
     salida(banco.resumen())
     salida("")
     salida("COBERTURA POR COMPETENCIA")
@@ -493,7 +494,10 @@ def cmd_banco(args: argparse.Namespace, banco: Banco, salida: Salida) -> int:
         salida(f"  {area}")
         for competencia, cuantas in competencias.items():
             salida(f"     {cuantas:>3}  {competencia}")
-    avisos = revisar_banco(banco)
+    lecciones = cargar_lecciones()
+    salida("")
+    salida(resumen_lecciones(lecciones))
+    avisos = revisar_banco(banco) + revisar_lecciones(lecciones)
     salida("")
     if avisos:
         salida(f"REVISIÓN: {len(avisos)} avisos")

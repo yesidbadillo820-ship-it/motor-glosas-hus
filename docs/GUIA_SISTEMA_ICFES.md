@@ -219,9 +219,11 @@ la forma más rápida de que un plan de un año se abandone:
    Saber 11. Los cuadernillos con preguntas oficiales los publica el ICFES
    gratis en su página: úsalos también.
 
-3. **Los simulacros van "a escala".** El banco tiene 110 preguntas y el examen
-   real 254, así que un simulacro completo sale más corto, conservando la
-   proporción por área y los segundos por pregunta. Entrena el ritmo pero
+3. **Los simulacros van "a escala".** El banco tiene 260 preguntas, pero no en
+   la proporción del examen real (254): en Ciencias (54 de 58) y en Inglés (52 de
+   55) tiene menos de las que trae el cuadernillo. Por eso un simulacro completo
+   sale un poco más corto, conservando la proporción por área y los segundos por
+   pregunta. Entrena el ritmo pero
    **no** entrena el cansancio de las 4 h 30. Para eso hay que hacer, al
    menos, los cuadernillos oficiales completos.
 

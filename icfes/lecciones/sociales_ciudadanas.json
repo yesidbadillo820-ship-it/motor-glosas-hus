@@ -261,9 +261,9 @@
         },
         {
           "pregunta": "¿Por qué hay nieve en algunas montañas de Colombia si el país está en la zona tropical?",
-          "opciones": ["Porque en diciembre llega el invierno.", "Porque sus cumbres superan los 5.000 metros y allí la temperatura es muy baja.", "Porque reciben vientos fríos desde el Polo Norte.", "Porque las corrientes marinas enfrían las cordilleras."],
+          "opciones": ["Porque en diciembre llega el invierno.", "Porque sus cumbres pasan de unos 4.800 metros y a esa altura la temperatura es muy baja.", "Porque reciben vientos fríos desde el Polo Norte.", "Porque las corrientes marinas enfrían las cordilleras."],
           "correcta": 1,
-          "porque": "La temperatura baja con la altitud. Cumbres como el nevado del Ruiz o la Sierra Nevada de Santa Marta superan los 5.000 metros, donde hace tanto frío que la nieve se mantiene. No tiene que ver con estaciones."
+          "porque": "La temperatura baja con la altitud. Por encima de unos 4.800 metros hace tanto frío que la nieve se mantiene todo el año, y cumbres como el nevado del Ruiz o la Sierra Nevada de Santa Marta pasan de los 5.000. No tiene que ver con estaciones."
         }
       ],
       "temas": ["Regiones naturales de Colombia", "Pisos térmicos", "Densidad de población", "Transición demográfica", "Urbanización y desplazamiento"]

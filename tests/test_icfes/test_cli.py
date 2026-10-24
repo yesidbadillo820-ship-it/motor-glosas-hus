@@ -256,6 +256,12 @@ def test_banco_muestra_la_cobertura_y_no_reporta_avisos(datos, consola):
     assert "el banco está bien" in consola.texto
 
 
+def test_banco_cuenta_tambien_las_lecciones(datos, consola):
+    _correr(datos, consola, "banco")
+    assert "Lecciones —" in consola.texto
+    assert "Sociales y Ciudadanas" in consola.texto
+
+
 def test_exportar_web_crea_el_archivo(datos, consola, tmp_path):
     _iniciar(datos, consola)
     destino = tmp_path / "app.html"
