@@ -1,0 +1,836 @@
+{
+  "area": "ciencias_naturales",
+  "version": 1,
+  "nota": "Lecciones escritas para este sistema siguiendo las competencias y componentes del Saber 11. No son material del ICFES.",
+  "lecciones": [
+    {
+      "id": "L-CN-01",
+      "titulo": "Ciencias en el Saber 11: el mapa antes del viaje",
+      "componente": "Ciencia, tecnología y sociedad",
+      "competencia": "Indagación",
+      "minutos": 8,
+      "gancho": "¿Sabías que en la prueba de Ciencias puedes acertar preguntas de temas que no dominas? Muchas traen en su tabla, su gráfica o su experimento buena parte de lo que necesitas para responder.",
+      "idea": "La prueba no mide cuántas fórmulas te sabes, sino tres cosas: si entiendes los conceptos, si explicas por qué pasan los fenómenos y si sabes razonar con datos y experimentos.",
+      "explicacion": [
+        "La prueba de **Ciencias Naturales** trae **58 preguntas** que cuentan para el puntaje: **29 en cada sesión** del examen. Cada sesión dura 4 horas y 30 minutos y trae preguntas de varias áreas, así que en promedio tienes **unos dos minutos por pregunta**. No hay tiempo para resolver todo con calma de laboratorio: hay que leer con estrategia.",
+        "Las preguntas salen de cuatro **componentes**: **biológico** (célula, genética, ecosistemas, cuerpo humano), **físico** (movimiento, fuerzas, energía, ondas, electricidad), **químico** (átomo, tabla periódica, reacciones, soluciones) y **ciencia, tecnología y sociedad**, que conecta la ciencia con problemas reales como el ambiente, la salud o la energía.",
+        "Y cada pregunta mide una de tres **competencias**. **Uso comprensivo del conocimiento científico**: reconocer y aplicar un concepto (¿qué es la sublimación?). **Explicación de fenómenos**: dar la razón de algo que ocurre (¿por qué se infla en Bogotá un paquete de papas comprado en la costa?). **Indagación**: trabajar como científico, es decir, leer tablas y gráficas, identificar variables, escoger el experimento correcto o la conclusión que los datos sí permiten.",
+        "La estrategia que más puntos da: **lee primero lo que te preguntan**, después el contexto buscando solo los datos que sirven, y antes de mirar las opciones piensa una respuesta propia. Luego descarta: las opciones que **contradicen un dato** del enunciado, las que son **ciertas pero no responden** la pregunta y las que **sacan conclusiones más allá de los datos**."
+      ],
+      "ejemplo": {
+        "enunciado": "Una estudiante pone semillas de fríjol sobre algodón en tres platos que reciben la misma luz. Plato 1: algodón húmedo, a 25 °C. Plato 2: algodón húmedo, a 10 °C. Plato 3: algodón seco, a 25 °C. A la semana germinaron casi todas las semillas del plato 1, pocas del 2 y ninguna del 3. ¿Qué competencia evalúa la pregunta «¿qué conclusión se puede sacar?», y cómo se ataca?",
+        "pasos": [
+          "Reconoce el tipo de pregunta: hay un experimento con resultados y te piden una conclusión. Eso es **Indagación**.",
+          "Identifica qué cambió entre los platos: el agua (húmedo o seco) y la temperatura (25 °C o 10 °C). Lo que se midió fue cuántas semillas germinaron.",
+          "Compara de a dos platos que se diferencien en UNA sola cosa: el 1 y el 3 solo difieren en el agua; el 1 y el 2 solo difieren en la temperatura.",
+          "Saca solo lo que los datos permiten: sin agua no germinan, y a 10 °C germinan menos que a 25 °C. Descarta cualquier conclusión sobre la luz o el abono, que no se cambiaron."
+        ],
+        "respuesta": "Es una pregunta de **Indagación**. Del plato 1 frente al 3 se concluye que la semilla necesita agua para germinar; del 1 frente al 2, que el frío reduce la germinación. Sobre la luz no se puede concluir nada, porque fue igual para los tres platos."
+      },
+      "truco": "Antes de leer las opciones, ponle nombre a la pregunta: ¿me piden un concepto, una razón o una conclusión de datos? Si es de datos, busca la respuesta en la tabla y no en tu memoria: el examen premia leer bien lo que tienes enfrente.",
+      "errores": [
+        "Responder con lo que «se sabe» y no con lo que muestran los datos. Si la tabla dice algo distinto de lo que recuerdas, en esa pregunta manda la tabla.",
+        "Escoger una opción que es verdad pero no responde lo que se pregunta. Vuelve a leer la pregunta justo antes de marcar.",
+        "Aceptar conclusiones que van más allá de lo medido, como predecir qué pasaría con valores que nunca se probaron. Si el experimento no lo probó, no se puede afirmar."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Cuántas preguntas calificables tiene Ciencias Naturales?",
+          "reverso": "58: 29 en cada sesión."
+        },
+        {
+          "frente": "¿Cuáles son las tres competencias de Ciencias?",
+          "reverso": "Uso comprensivo del conocimiento científico, Explicación de fenómenos e Indagación."
+        },
+        {
+          "frente": "¿Cuáles son los cuatro componentes?",
+          "reverso": "Biológico, físico, químico y ciencia, tecnología y sociedad."
+        },
+        {
+          "frente": "Una pregunta con tabla de datos que pide una conclusión, ¿qué competencia mide?",
+          "reverso": "Indagación."
+        },
+        {
+          "frente": "¿Cuánto tiempo hay, en promedio, por pregunta?",
+          "reverso": "Unos dos minutos."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "«¿Por qué una olla con cinco litros de agua a 90 °C derrite más hielo que una taza de agua a la misma temperatura?» Esta pregunta evalúa principalmente",
+          "opciones": [
+            "Indagación, porque menciona una temperatura.",
+            "Explicación de fenómenos, porque pide la razón de algo que ocurre.",
+            "Uso comprensivo, porque pide recordar una definición.",
+            "Ciencia, tecnología y sociedad, porque habla de un objeto de la casa."
+          ],
+          "correcta": 1,
+          "porque": "La pregunta no trae datos para analizar ni pide una definición: pide explicar por qué pasa algo, y eso es Explicación de fenómenos. Además, «ciencia, tecnología y sociedad» es un componente, no una competencia."
+        },
+        {
+          "pregunta": "En una pregunta te muestran una tabla con resultados, y una de las opciones predice qué pasaría con un valor que nunca se midió. ¿Qué haces con esa opción?",
+          "opciones": [
+            "La descarto, porque saca una conclusión más allá de lo que se probó.",
+            "La escojo, porque sigue la tendencia de los datos.",
+            "La escojo, porque las opciones más largas suelen ser las correctas.",
+            "La descarto solo si contradice lo que vi en clase."
+          ],
+          "correcta": 0,
+          "porque": "Un experimento solo permite concluir sobre las condiciones que se probaron. Predecir lo que pasaría con un valor no medido es una hipótesis, no una conclusión: por eso esa opción casi siempre es un distractor."
+        }
+      ],
+      "temas": [
+        "Diseño experimental",
+        "Interpretación de resultados"
+      ]
+    },
+    {
+      "id": "L-CN-02",
+      "titulo": "La célula: la fábrica más pequeña de la vida",
+      "componente": "Biológico",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "minutos": 10,
+      "gancho": "Tu cuerpo tiene decenas de billones de células, y cada una decide qué deja entrar y qué deja salir. Por eso en el hospital a un paciente deshidratado le ponen suero salino en la vena, y nunca agua pura.",
+      "idea": "Todos los seres vivos están hechos de células: las que tienen núcleo son eucariotas y las que no, procariotas. La membrana controla el paso de sustancias, y el agua se mueve por ósmosis hacia donde hay más soluto.",
+      "explicacion": [
+        "La **célula** es la unidad más pequeña que está viva. Hay dos grandes tipos: las **procariotas**, como las bacterias, que **no tienen núcleo** y guardan su ADN suelto en el citoplasma, y las **eucariotas** (hongos, protozoos, plantas y animales), que tienen **núcleo** y organelos con membrana, como las mitocondrias.",
+        "Algunas diferencias que el examen pregunta mucho: la célula **vegetal** tiene **pared celular**, **cloroplastos** (donde ocurre la fotosíntesis) y una vacuola grande; la **animal** no tiene pared ni cloroplastos. Las **mitocondrias**, donde ocurre la respiración celular, están en las dos.",
+        "La **membrana celular** es selectiva: deja pasar unas sustancias y otras no. El **agua** la atraviesa con facilidad y se mueve por **ósmosis**: del lado con **menos soluto** hacia el lado con **más soluto**, como si el agua quisiera diluir lo más concentrado.",
+        "De ahí salen tres casos. En un medio **hipertónico** (más sal afuera), la célula pierde agua y se arruga. En uno **hipotónico** (menos sal afuera), entra agua y la célula se hincha; un glóbulo rojo puede llegar a reventarse. En uno **isotónico** entra y sale la misma cantidad de agua: por eso el suero de los hospitales tiene la misma concentración de sal que la sangre."
+      ],
+      "ejemplo": {
+        "enunciado": "Se ponen rodajas de papa en dos vasos: uno con agua pura y otro con agua muy salada. Una hora después, unas rodajas están firmes y pesan más, y otras están blandas y pesan menos. ¿Cuáles son cuáles?",
+        "pasos": [
+          "Compara la concentración de soluto adentro y afuera. Las células de la papa tienen sales y azúcares disueltos.",
+          "En el agua pura hay menos soluto afuera que adentro: el medio es hipotónico y el agua ENTRA a las células de la papa.",
+          "En el agua salada hay más soluto afuera: el medio es hipertónico y el agua SALE de las células.",
+          "Si entra agua, la rodaja gana masa y queda firme; si sale, pierde masa y queda blanda."
+        ],
+        "respuesta": "Las rodajas del agua pura quedan firmes y más pesadas; las del agua salada, blandas y más livianas. El agua siempre se mueve hacia donde hay más soluto."
+      },
+      "truco": "Para cualquier pregunta de ósmosis hazte una sola pregunta: ¿dónde hay MÁS soluto? Hacia allá va el agua. Y si te describen un organismo sin núcleo, piensa de una vez en una bacteria.",
+      "errores": [
+        "Creer que la sal es la que se mueve. En la ósmosis lo que atraviesa la membrana es el agua; el soluto se queda donde está.",
+        "Confundir hipertónico con hipotónico. Truco de memoria: «hipo» es debajo (menos soluto afuera) e «hiper» es encima (más soluto afuera).",
+        "Pensar que todo organismo de una sola célula es procariota. La levadura y la ameba son unicelulares, pero tienen núcleo: son eucariotas."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué diferencia a una célula procariota de una eucariota?",
+          "reverso": "La procariota no tiene núcleo; la eucariota sí."
+        },
+        {
+          "frente": "¿Qué tiene la célula vegetal que no tiene la animal?",
+          "reverso": "Pared celular, cloroplastos y una vacuola grande."
+        },
+        {
+          "frente": "¿Hacia dónde se mueve el agua en la ósmosis?",
+          "reverso": "Hacia donde hay más soluto."
+        },
+        {
+          "frente": "¿Qué le pasa a un glóbulo rojo en agua pura?",
+          "reverso": "Le entra agua, se hincha y puede reventarse."
+        },
+        {
+          "frente": "¿Dónde ocurre la respiración celular?",
+          "reverso": "En las mitocondrias."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Una célula vegetal se pone en agua con mucha más sal que su interior. ¿Qué ocurre?",
+          "opciones": [
+            "Gana agua y se hincha.",
+            "No cambia, porque la pared celular impide el paso del agua.",
+            "Pierde agua y su contenido se encoge.",
+            "Absorbe la sal hasta igualar la concentración."
+          ],
+          "correcta": 2,
+          "porque": "Afuera hay más soluto, así que el medio es hipertónico y el agua sale de la célula. La pared no impide el paso del agua: lo que hace es evitar que la célula vegetal se reviente cuando entra mucha."
+        },
+        {
+          "pregunta": "¿Cuál de estos seres está formado por células procariotas?",
+          "opciones": [
+            "La levadura del pan.",
+            "La bacteria que fermenta el yogur.",
+            "El moho de una naranja podrida.",
+            "La ameba de un charco."
+          ],
+          "correcta": 1,
+          "porque": "Las bacterias, como las que fermentan la leche para hacer yogur, no tienen núcleo: son procariotas. La levadura, el moho y la ameba tienen núcleo, aunque algunos de ellos sean de una sola célula."
+        }
+      ],
+      "temas": [
+        "Ósmosis y transporte celular",
+        "Tipos de células"
+      ]
+    },
+    {
+      "id": "L-CN-03",
+      "titulo": "El átomo y la tabla periódica: la cédula de cada elemento",
+      "componente": "Químico",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "minutos": 10,
+      "gancho": "El carbono de tu cuerpo y el de la mina de un lápiz son el mismo elemento. Lo que los hace carbono no es su forma ni su masa: es un solo número, y está escrito en la tabla periódica.",
+      "idea": "El número de protones (número atómico) define al elemento. Los neutrones pueden variar (isótopos), los electrones de la capa externa deciden cómo reacciona, y la tabla periódica organiza todo eso en filas y columnas.",
+      "explicacion": [
+        "Un átomo tiene un **núcleo** con **protones** (carga positiva) y **neutrones** (sin carga), y alrededor, **electrones** (carga negativa). El **número atómico (Z)** es la cantidad de protones y es la **cédula del elemento**: todo átomo con 6 protones es carbono, y todo átomo con 8 es oxígeno.",
+        "El **número de masa (A)** es protones más neutrones. Los **isótopos** son átomos del mismo elemento con distinto número de neutrones: el carbono-12 tiene 6 neutrones y el carbono-14 tiene 8. Si un átomo gana o pierde electrones no cambia de elemento: se vuelve un **ion**, con carga.",
+        "La **tabla periódica** ordena los elementos por número atómico. Los de una misma **columna (grupo)** tienen el mismo número de **electrones en la capa externa** y por eso reaccionan parecido: el sodio y el potasio reaccionan con violencia en el agua. Los de una misma **fila (periodo)** tienen el mismo número de capas de electrones.",
+        "Esos electrones externos deciden los **enlaces**. Entre un **metal y un no metal** hay transferencia de electrones: **enlace iónico**, como en la sal de cocina (NaCl). Entre **dos no metales** los electrones se comparten: **enlace covalente**, como en el agua (H₂O). Y los átomos de un metal entre sí forman el **enlace metálico**, que explica por qué los metales conducen la electricidad."
+      ],
+      "ejemplo": {
+        "enunciado": "Un átomo tiene 11 protones, 12 neutrones y 11 electrones. ¿Cuál es su número atómico, cuál es su número de masa y qué pasa si pierde un electrón?",
+        "pasos": [
+          "El número atómico es la cantidad de protones: Z = 11. En la tabla periódica, el elemento 11 es el sodio (Na).",
+          "El número de masa suma protones y neutrones: A = 11 + 12 = 23.",
+          "Si pierde un electrón sigue teniendo 11 protones, así que sigue siendo sodio.",
+          "Ahora tiene 11 cargas positivas y 10 negativas: queda con carga +1. Es el ion Na⁺."
+        ],
+        "respuesta": "Z = 11 (sodio) y A = 23, y al perder un electrón se convierte en el ion Na⁺. Perder electrones cambia la carga, no el elemento."
+      },
+      "truco": "Para no enredarte: si cambian los protones, cambia el elemento; si cambian los neutrones, es un isótopo; si cambian los electrones, es un ion. Y en la tabla: misma columna, comportamiento parecido; misma fila, mismo número de capas.",
+      "errores": [
+        "Creer que el número de masa identifica al elemento. Dos isótopos tienen masas distintas y siguen siendo el mismo elemento: lo que lo identifica es el número de protones.",
+        "Confundir grupo con periodo. El grupo es la columna (vertical) y comparte electrones externos; el periodo es la fila (horizontal) y comparte número de capas.",
+        "Llamar «metálico» al enlace de la sal porque el sodio es un metal. Entre un metal y un no metal el enlace es iónico."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué indica el número atómico?",
+          "reverso": "La cantidad de protones: define el elemento."
+        },
+        {
+          "frente": "¿Qué son los isótopos?",
+          "reverso": "Átomos del mismo elemento con distinto número de neutrones."
+        },
+        {
+          "frente": "¿Qué comparten los elementos de un mismo grupo?",
+          "reverso": "El número de electrones de la capa externa."
+        },
+        {
+          "frente": "¿Qué enlace hay entre un metal y un no metal?",
+          "reverso": "Iónico: hay transferencia de electrones."
+        },
+        {
+          "frente": "¿Qué es un ion?",
+          "reverso": "Un átomo que ganó o perdió electrones y quedó con carga."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "El cloro tiene número atómico 17. Un átomo de cloro que gana un electrón queda con",
+          "opciones": [
+            "17 protones y carga −1.",
+            "18 protones y carga neutra.",
+            "17 protones y carga +1.",
+            "18 protones, porque se convierte en argón."
+          ],
+          "correcta": 0,
+          "porque": "Ganar un electrón no toca el núcleo: sigue con 17 protones y sigue siendo cloro. Ahora tiene 18 electrones frente a 17 protones, una carga negativa de más: es el ion cloruro, Cl⁻."
+        },
+        {
+          "pregunta": "El agua (H₂O) se forma entre hidrógeno y oxígeno, que son dos no metales. El enlace entre sus átomos es",
+          "opciones": [
+            "iónico, porque el oxígeno le quita por completo los electrones al hidrógeno.",
+            "metálico, porque hay electrones libres.",
+            "un puente de hidrógeno, porque tiene hidrógeno en su fórmula.",
+            "covalente, porque los átomos comparten electrones."
+          ],
+          "correcta": 3,
+          "porque": "Entre dos no metales los electrones se comparten en vez de transferirse: eso es un enlace covalente. Los puentes de hidrógeno existen, pero son atracciones entre moléculas de agua distintas, no el enlace dentro de cada molécula."
+        }
+      ],
+      "temas": [
+        "Tabla periódica",
+        "Enlace iónico y covalente",
+        "Estructura del átomo e isótopos"
+      ]
+    },
+    {
+      "id": "L-CN-04",
+      "titulo": "El movimiento en números: rapidez, aceleración y tablas",
+      "componente": "Físico",
+      "competencia": "Indagación",
+      "minutos": 10,
+      "gancho": "Un bus puede pasar media hora quieto en un peaje y aun así tener una rapidez promedio de 60 km/h en todo el viaje. Los números de un movimiento cuentan una historia, y en el examen te piden leerla.",
+      "idea": "La rapidez es cuánto cambia la posición en cada unidad de tiempo, y la aceleración es cuánto cambia la velocidad. En una tabla, lo que importa no es el valor de la posición sino cuánto cambia de un instante al siguiente.",
+      "explicacion": [
+        "En el **movimiento uniforme (MRU)** el cuerpo recorre **distancias iguales en tiempos iguales**: la rapidez es constante y se calcula con **v = d ÷ t**. Un bus que recorre 180 km en 3 horas va a 60 km/h.",
+        "En el **movimiento uniformemente acelerado (MRUA)** la velocidad **cambia lo mismo cada segundo**. Esa variación es la **aceleración**: a = cambio de velocidad ÷ tiempo. Si el cuerpo parte del reposo, su velocidad a los t segundos es **v = a · t** y la distancia recorrida es **d = ½ · a · t²**.",
+        "En una **tabla de posición contra tiempo**, resta posiciones vecinas. Si la diferencia es **siempre la misma**, es MRU; si es **cero** (la posición se repite), el cuerpo está **quieto**; si la diferencia **crece** cada segundo, está **acelerando**. En una gráfica de posición, una recta inclinada es rapidez constante, una línea horizontal es reposo y una curva que se empina es aceleración.",
+        "Cuidado con las **unidades**: m/s es rapidez, m/s² es aceleración y m es distancia. Si una opción trae la unidad equivocada para lo que te piden, la puedes descartar sin hacer cuentas."
+      ],
+      "ejemplo": {
+        "enunciado": "Un carro parte del reposo y su posición se registra así: a los 0 s, 0 m; a 1 s, 2 m; a 2 s, 8 m; a 3 s, 18 m. ¿Qué tipo de movimiento tiene y cuál es su aceleración?",
+        "pasos": [
+          "Resta posiciones vecinas: de 0 a 1 s avanzó 2 m; de 1 a 2 s, 6 m; de 2 a 3 s, 10 m.",
+          "Lo que avanza en cada segundo crece: no es MRU, el carro está acelerando.",
+          "Usa la fórmula del MRUA desde el reposo, d = ½ · a · t². Con t = 1 s y d = 2 m: 2 = ½ · a · 1, así que a = 4 m/s².",
+          "Comprueba con otro dato de la tabla: con t = 3 s, ½ × 4 × 9 = 18 m. Coincide."
+        ],
+        "respuesta": "Es un movimiento uniformemente acelerado con aceleración de 4 m/s². Lo que avanza cada segundo aumenta de 4 en 4 (2, 6, 10), que es justamente la marca de una aceleración constante."
+      },
+      "truco": "En cualquier tabla de movimiento, saca primero la columna de diferencias (cuánto avanzó en cada intervalo). Con esa columna ya sabes si está quieto, si va constante o si acelera, sin aprenderte ninguna gráfica de memoria.",
+      "errores": [
+        "Leer la posición como si fuera la rapidez. Que un cuerpo esté en los 8 m no dice qué tan rápido va; eso lo dice cuánto cambia la posición.",
+        "Olvidar el ½ en d = ½ · a · t², o elevar mal al cuadrado. Escribe la fórmula, reemplaza y opera en el papel.",
+        "Usar la velocidad final como si el cuerpo la hubiera tenido todo el tiempo. Si arrancó desde cero, su velocidad promedio es la mitad de la final."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Cómo se calcula la rapidez en el MRU?",
+          "reverso": "Distancia dividida entre tiempo: v = d ÷ t."
+        },
+        {
+          "frente": "¿Qué es la aceleración?",
+          "reverso": "Cuánto cambia la velocidad en cada unidad de tiempo."
+        },
+        {
+          "frente": "Distancia en el MRUA desde el reposo",
+          "reverso": "d = ½ · a · t²"
+        },
+        {
+          "frente": "En una tabla, la posición se repite. ¿Qué significa?",
+          "reverso": "Que el cuerpo está quieto en ese intervalo."
+        },
+        {
+          "frente": "¿En qué unidad se mide la aceleración?",
+          "reverso": "En m/s²: metros por segundo, cada segundo."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Una ciclista pasa por los 0 m, 5 m, 10 m y 15 m en los segundos 0, 1, 2 y 3. ¿Qué describe su movimiento?",
+          "opciones": [
+            "Acelera, porque su posición aumenta.",
+            "Está quieta, porque avanza siempre lo mismo.",
+            "Va con una rapidez de 15 m/s.",
+            "Va con rapidez constante de 5 m/s."
+          ],
+          "correcta": 3,
+          "porque": "Cada segundo avanza 5 m: distancias iguales en tiempos iguales son movimiento uniforme, con rapidez de 5 m/s. Que la posición aumente no significa que acelere; acelerar sería avanzar cada vez más en cada segundo."
+        },
+        {
+          "pregunta": "Un carro parte del reposo y acelera a 2 m/s² durante 5 s. ¿Qué rapidez tiene al final?",
+          "opciones": [
+            "25 m/s",
+            "10 m/s",
+            "2,5 m/s",
+            "50 m/s"
+          ],
+          "correcta": 1,
+          "porque": "Desde el reposo, v = a · t = 2 × 5 = 10 m/s. El distractor de 25 sale de usar la fórmula de la distancia (½ × 2 × 25 = 25), que da metros y no metros por segundo."
+        }
+      ],
+      "temas": [
+        "Movimiento rectilíneo uniforme",
+        "Movimiento uniformemente acelerado",
+        "Interpretación de datos de movimiento"
+      ]
+    },
+    {
+      "id": "L-CN-05",
+      "titulo": "Las tres leyes de Newton: por qué se mueven las cosas",
+      "componente": "Físico",
+      "competencia": "Explicación de fenómenos",
+      "minutos": 12,
+      "gancho": "Si un camión y un carro chocan de frente, ¿quién empuja más fuerte? Casi todo el mundo responde «el camión»… y se equivoca. Newton lo explicó hace más de 300 años.",
+      "idea": "Un cuerpo no cambia su movimiento si no hay una fuerza neta (primera ley); la fuerza neta es masa por aceleración (segunda ley); y toda fuerza tiene una pareja igual y opuesta que actúa sobre el otro cuerpo (tercera ley).",
+      "explicacion": [
+        "**Primera ley (inercia):** un cuerpo quieto sigue quieto, y uno en movimiento sigue en línea recta con la misma rapidez, **mientras la fuerza neta sea cero**. Por eso, cuando el bus frena en seco, tu cuerpo sigue hacia adelante: nada te frenó a ti. Para eso es el cinturón de seguridad.",
+        "**Segunda ley:** la **fuerza neta** produce aceleración: **F = m · a**. Con la misma fuerza, a más masa, menos aceleración; para acelerar igual algo más pesado hace falta más fuerza. La fuerza se mide en **newtons (N)**: 1 N es la fuerza que le da a 1 kg una aceleración de 1 m/s².",
+        "**Tercera ley (acción y reacción):** si A empuja a B, B empuja a A con una fuerza **del mismo tamaño y en sentido contrario**. Las dos fuerzas actúan **sobre cuerpos distintos**, y por eso no se cancelan. Así funcionan los cohetes: empujan los gases hacia abajo y los gases empujan al cohete hacia arriba.",
+        "La clave del choque está en **juntar la segunda y la tercera ley**. Las fuerzas entre el camión y el carro son iguales, pero el efecto no: como **a = F ÷ m**, el carro, mucho más liviano, sufre una aceleración mucho mayor. Fuerza igual, efecto distinto."
+      ],
+      "ejemplo": {
+        "enunciado": "Dos estudiantes empujan una caja de 20 kg sobre un piso sin rozamiento: uno hacia la derecha con 70 N y otro hacia la izquierda con 30 N. ¿Cuál es la aceleración de la caja?",
+        "pasos": [
+          "Calcula la fuerza neta: como empujan en sentidos opuestos, las fuerzas se restan. 70 N − 30 N = 40 N hacia la derecha.",
+          "Aplica la segunda ley despejando la aceleración: a = F ÷ m.",
+          "Reemplaza: a = 40 N ÷ 20 kg = 2 m/s².",
+          "Revisa el sentido: la caja acelera hacia donde gana la fuerza mayor, a la derecha."
+        ],
+        "respuesta": "La caja acelera a 2 m/s² hacia la derecha. Lo que mueve a la caja es la fuerza NETA, no cada fuerza por separado: usar solo los 70 N, o sumar las dos fuerzas, daría un resultado equivocado."
+      },
+      "truco": "Antes de calcular, pregúntate dos cosas: ¿cuál es la fuerza NETA? y ¿sobre qué cuerpo actúa cada fuerza? Si dos fuerzas actúan sobre cuerpos distintos y nacen del mismo empujón, son acción y reacción: siempre iguales.",
+      "errores": [
+        "Creer que el cuerpo más grande hace más fuerza en un choque. Las fuerzas de acción y reacción siempre son iguales; lo que cambia es la aceleración de cada uno.",
+        "Pensar que para que algo se mueva siempre debe haber una fuerza empujándolo. Sin rozamiento, un cuerpo en movimiento sigue moviéndose solo; la fuerza hace falta para CAMBIAR el movimiento.",
+        "Usar una sola de las fuerzas en vez de la fuerza neta. Primero suma o resta todas las fuerzas y después aplica F = m · a."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué dice la primera ley de Newton?",
+          "reverso": "Sin fuerza neta, un cuerpo sigue quieto o en movimiento recto y uniforme."
+        },
+        {
+          "frente": "Segunda ley de Newton",
+          "reverso": "F = m · a: la fuerza neta es masa por aceleración."
+        },
+        {
+          "frente": "¿Qué dice la tercera ley de Newton?",
+          "reverso": "Toda acción tiene una reacción igual y opuesta, que actúa sobre el otro cuerpo."
+        },
+        {
+          "frente": "¿Por qué no se cancelan la acción y la reacción?",
+          "reverso": "Porque actúan sobre cuerpos distintos."
+        },
+        {
+          "frente": "¿Qué es 1 newton?",
+          "reverso": "La fuerza que le da a 1 kg una aceleración de 1 m/s²."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Un niño en patines empuja una pared y sale hacia atrás. ¿Qué fuerza lo puso en movimiento?",
+          "opciones": [
+            "Ninguna: se movió por la fuerza que él mismo hizo sobre la pared.",
+            "La fuerza de gravedad.",
+            "El rozamiento de los patines con el piso.",
+            "La fuerza de la pared sobre él, igual y opuesta a la que él hizo."
+          ],
+          "correcta": 3,
+          "porque": "Por la tercera ley, cuando el niño empuja la pared, la pared lo empuja a él con la misma fuerza en sentido contrario. Esa reacción, que actúa sobre el niño, es la que lo pone en movimiento hacia atrás."
+        },
+        {
+          "pregunta": "La misma fuerza neta se aplica a un carrito de 2 kg y a otro de 8 kg. Comparada con la del carrito de 8 kg, la aceleración del de 2 kg es",
+          "opciones": [
+            "la misma.",
+            "cuatro veces menor.",
+            "cuatro veces mayor.",
+            "dos veces mayor."
+          ],
+          "correcta": 2,
+          "porque": "Con la misma fuerza, la aceleración es inversamente proporcional a la masa: a = F ÷ m. El carrito de 2 kg tiene la cuarta parte de la masa, así que acelera cuatro veces más."
+        }
+      ],
+      "temas": [
+        "Segunda ley de Newton",
+        "Tercera ley de Newton"
+      ]
+    },
+    {
+      "id": "L-CN-06",
+      "titulo": "Genética sin enredos: el cuadro de las cuatro casillas",
+      "componente": "Biológico",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "minutos": 12,
+      "gancho": "Dos padres con pigmentación normal pueden tener un hijo albino, y no es ningún misterio. La explicación cabe en un cuadro de cuatro casillas que puedes dibujar en diez segundos.",
+      "idea": "Cada individuo tiene dos alelos de cada gen, uno de cada progenitor. El dominante se expresa con una sola copia; el recesivo, solo si hay dos. El cuadro de Punnett muestra todas las combinaciones posibles y sus probabilidades.",
+      "explicacion": [
+        "Un **gen** es un pedazo de ADN que lleva la información de una característica, y los **alelos** son sus versiones. Recibes **un alelo de tu mamá y otro de tu papá**, porque los gametos (óvulo y espermatozoide) se forman por **meiosis** y llevan solo la mitad de los cromosomas: 23 cada uno, que se unen para dar los 46 del cigoto.",
+        "El alelo **dominante** (letra mayúscula, A) se nota con una sola copia; el **recesivo** (letra minúscula, a) solo se nota si viene doble. Así, **AA** y **Aa** muestran el rasgo dominante, y solo **aa** muestra el recesivo. A la pareja de alelos se le llama **genotipo**, y a lo que se ve, **fenotipo**.",
+        "El **cuadro de Punnett** se arma poniendo los alelos de un progenitor arriba y los del otro al lado. Cada casilla es un hijo posible, con **25 % de probabilidad**. En el cruce **Aa × Aa** salen AA, Aa, Aa y aa: **3 de cada 4 con el rasgo dominante y 1 de cada 4 con el recesivo**.",
+        "Caso especial: la **herencia ligada al sexo**. Genes como el del **daltonismo** están en el cromosoma **X**. Las mujeres (XX) tienen dos copias y pueden ser **portadoras** sin tener la condición; los hombres (XY) tienen una sola X, así que **les basta un alelo recesivo** para tenerla. Por eso el daltonismo es mucho más frecuente en hombres."
+      ],
+      "ejemplo": {
+        "enunciado": "El albinismo se debe a un alelo recesivo (a). Dos padres con pigmentación normal tienen un hijo albino. ¿Cuál es el genotipo de los padres, y qué probabilidad hay de que su próximo hijo también sea albino?",
+        "pasos": [
+          "El hijo albino es aa: recibió un alelo a de cada uno de sus padres.",
+          "Como los padres no son albinos, cada uno tiene al menos un A. Entonces los dos son Aa: portadores.",
+          "Arma el cuadro Aa × Aa: salen AA, Aa, Aa y aa.",
+          "Solo una casilla de cuatro es aa. Cada hijo es un evento independiente: lo que pasó con el primero no cambia la probabilidad del siguiente."
+        ],
+        "respuesta": "Los dos padres son Aa (portadores), y la probabilidad de que el próximo hijo sea albino es de 1 en 4, es decir, 25 %. Que ya hayan tenido un hijo albino no la sube ni la baja."
+      },
+      "truco": "Siempre dibuja el cuadro, aunque parezca fácil: cuatro casillas tardan diez segundos y evitan casi todos los errores. Y lee bien sobre qué grupo te preguntan: no es lo mismo «de todos los hijos» que «de los hijos varones».",
+      "errores": [
+        "Creer que si ya nació un hijo con el rasgo recesivo, el siguiente «ya no» lo tendrá. Cada hijo es un nuevo sorteo con la misma probabilidad.",
+        "Contar Aa como si mostrara el rasgo recesivo. Con un solo alelo dominante ya se ve el rasgo dominante.",
+        "En la herencia ligada al X, calcular sobre todos los hijos cuando la pregunta es solo sobre los varones, o al revés. Cambia el grupo, cambia la respuesta."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué es un alelo?",
+          "reverso": "Cada una de las versiones de un gen."
+        },
+        {
+          "frente": "¿Cuándo se expresa un rasgo recesivo?",
+          "reverso": "Solo cuando hay dos alelos recesivos (aa)."
+        },
+        {
+          "frente": "Proporción del cruce Aa × Aa",
+          "reverso": "3 con el rasgo dominante por 1 con el recesivo (25 % recesivo)."
+        },
+        {
+          "frente": "¿Por qué el daltonismo es más común en hombres?",
+          "reverso": "Porque tienen una sola X: les basta un alelo recesivo."
+        },
+        {
+          "frente": "¿Cuántos cromosomas tiene un gameto humano?",
+          "reverso": "23, la mitad de los 46 de una célula del cuerpo."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Se cruza una planta AA (flor morada) con una aa (flor blanca). ¿Cómo será la descendencia?",
+          "opciones": [
+            "Toda de flor morada, con genotipo Aa.",
+            "La mitad de flor morada y la mitad de flor blanca.",
+            "Toda de flor blanca.",
+            "Tres de flor morada por cada una de flor blanca."
+          ],
+          "correcta": 0,
+          "porque": "Una planta solo puede dar alelos A y la otra solo alelos a, así que todos los hijos son Aa. Como el morado domina, toda la descendencia es morada, aunque todos llevan escondido el alelo del blanco."
+        },
+        {
+          "pregunta": "Una mujer portadora del daltonismo tiene hijos con un hombre daltónico. ¿Qué probabilidad hay de que una HIJA de la pareja sea daltónica?",
+          "opciones": [
+            "0 %, porque las mujeres no pueden ser daltónicas.",
+            "25 %",
+            "50 %",
+            "100 %, porque el padre es daltónico."
+          ],
+          "correcta": 2,
+          "porque": "Toda hija recibe la X del padre, que lleva el alelo del daltonismo. De la madre recibe una de sus dos X, y la mitad de las veces será la que también lo lleva. Con dos alelos recesivos la hija es daltónica: eso pasa en el 50 % de las hijas."
+        }
+      ],
+      "temas": [
+        "Cruces genéticos",
+        "Herencia ligada al sexo",
+        "Mitosis y meiosis"
+      ]
+    },
+    {
+      "id": "L-CN-07",
+      "titulo": "Ecosistemas y evolución: quién come a quién y quién sobrevive",
+      "componente": "Biológico",
+      "competencia": "Explicación de fenómenos",
+      "minutos": 12,
+      "gancho": "Las cadenas alimentarias casi nunca pasan de cuatro o cinco eslabones, y en cualquier selva hay muchos menos jaguares que ratones. Las dos cosas se explican con una misma regla: la del 10 %.",
+      "idea": "La energía entra al ecosistema por la fotosíntesis y en cada nivel se pierde la mayor parte como calor; por eso hay menos depredadores que presas. Y las poblaciones cambian por selección natural: el ambiente favorece variaciones que ya existían.",
+      "explicacion": [
+        "Toda la energía de un ecosistema entra por los **productores**, que con la **fotosíntesis** convierten luz, dióxido de carbono y agua en glucosa y oxígeno. Todos los seres vivos, incluidas las plantas, usan esa glucosa en la **respiración celular**, de día y de noche.",
+        "La energía **fluye en una sola dirección**: productores, herbívoros, carnívoros. En cada paso solo llega al nivel siguiente **cerca del 10 %**; el resto se gasta en vivir y se pierde como **calor**. La materia, en cambio, **se recicla**: los **descomponedores** (hongos y bacterias) devuelven los nutrientes al suelo.",
+        "Las especies se relacionan de varias formas: **mutualismo** (las dos ganan, como la abeja y la flor), **comensalismo** (una gana y a la otra le da igual, como la orquídea sobre un árbol), **parasitismo** (una gana a costa de la otra, como la garrapata) y **depredación** (una se come a la otra).",
+        "La **selección natural** explica cómo cambian las poblaciones. En toda población hay **variación** heredable; el ambiente favorece a los individuos con ciertas características, que **sobreviven y dejan más descendencia**. Con las generaciones, esas características se vuelven comunes. Lo que **no** pasa es que un individuo cambie porque lo necesita y herede ese cambio: esa era la idea de **Lamarck**, y el examen la usa como distractor."
+      ],
+      "ejemplo": {
+        "enunciado": "En una cadena alimentaria, los productores tienen 50.000 kcal de energía. Si se cumple la regla del 10 %, ¿cuánta energía llega a los consumidores secundarios?",
+        "pasos": [
+          "Ubica los niveles: productores, consumidores primarios (herbívoros) y consumidores secundarios (los que se comen a los herbívoros).",
+          "Del productor al herbívoro pasa el 10 %: 50.000 × 0,1 = 5.000 kcal.",
+          "Del herbívoro al consumidor secundario pasa otra vez el 10 %: 5.000 × 0,1 = 500 kcal.",
+          "El resto no desapareció: se usó para vivir en cada nivel y terminó como calor."
+        ],
+        "respuesta": "Llegan unas 500 kcal, el 1 % de lo que tenían los productores. El 10 % se aplica en cada salto de nivel, no una sola vez."
+      },
+      "truco": "Si una opción dice que un ser vivo cambió «para» adaptarse o «porque lo necesitaba», casi siempre es la trampa lamarckiana. La versión correcta habla de variaciones que ya existían y de individuos que sobreviven y se reproducen más que otros.",
+      "errores": [
+        "Pensar que las plantas solo hacen fotosíntesis y no respiran. Respiran de día y de noche; la que necesita luz es la fotosíntesis.",
+        "Creer que la energía se recicla como la materia. La energía fluye y se pierde como calor; lo que se recicla son los nutrientes.",
+        "Explicar la evolución con caracteres adquiridos: lo que un organismo gana en vida, como un músculo entrenado, no lo hereda su descendencia.",
+        "Confundir comensalismo con parasitismo. Vivir sobre otro ser no es alimentarse de él: pregunta qué gana y qué pierde cada especie."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué porcentaje de la energía pasa, en promedio, de un nivel trófico al siguiente?",
+          "reverso": "Cerca del 10 %."
+        },
+        {
+          "frente": "¿Qué se recicla en un ecosistema: la materia o la energía?",
+          "reverso": "La materia. La energía fluye y se pierde como calor."
+        },
+        {
+          "frente": "Comensalismo",
+          "reverso": "Una especie se beneficia y la otra ni gana ni pierde."
+        },
+        {
+          "frente": "¿Sobre qué actúa la selección natural?",
+          "reverso": "Sobre variaciones heredables que ya existían en la población."
+        },
+        {
+          "frente": "¿Cuándo respiran las plantas?",
+          "reverso": "Siempre: de día y de noche."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "En una población de polillas claras y oscuras, los troncos de los árboles se oscurecen por el hollín de una fábrica. Años después predominan las polillas oscuras. ¿Por qué?",
+          "opciones": [
+            "Las polillas claras se oscurecieron para camuflarse en los troncos.",
+            "Las aves vieron y cazaron más a las claras, y las oscuras dejaron más descendencia.",
+            "El hollín tiñó las alas de las polillas y ese color se heredó.",
+            "Las polillas oscuras se alimentan del hollín y por eso se reproducen más."
+          ],
+          "correcta": 1,
+          "porque": "Las polillas oscuras ya existían; sobre troncos oscuros se camuflaban mejor, las aves las cazaban menos y se reproducían más. Las respuestas que dicen que se oscurecieron para camuflarse o que el hollín las tiñó son explicaciones lamarckianas."
+        },
+        {
+          "pregunta": "En un ecosistema desaparecen casi todos los hongos y bacterias del suelo. ¿Qué se esperaría a largo plazo?",
+          "opciones": [
+            "Que las plantas crezcan más, porque ya no hay microorganismos que las enfermen.",
+            "Que la energía del ecosistema deje de fluir de inmediato.",
+            "Que los herbívoros aumenten, porque tendrán menos competencia.",
+            "Que los nutrientes dejen de volver al suelo y las plantas tengan menos con qué crecer."
+          ],
+          "correcta": 3,
+          "porque": "Hongos y bacterias son los descomponedores: transforman los restos de seres muertos en nutrientes que vuelven al suelo. Sin ellos la materia queda atrapada en los restos y el suelo se empobrece, aunque a corto plazo nada parezca cambiar."
+        }
+      ],
+      "temas": [
+        "Flujo de energía en un ecosistema",
+        "Fotosíntesis y respiración celular",
+        "Relaciones entre especies",
+        "Selección natural"
+      ]
+    },
+    {
+      "id": "L-CN-08",
+      "titulo": "Reacciones químicas: nada se pierde, todo se cuenta",
+      "componente": "Químico",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "minutos": 14,
+      "gancho": "Cuando se quema una hoja de papel, las cenizas pesan mucho menos que la hoja. ¿Se destruyó la materia? No: la mayor parte se fue al aire convertida en gases. En química nada se pierde, y por eso todo se puede contar.",
+      "idea": "En una reacción los átomos no se crean ni se destruyen: se reorganizan. Por eso las ecuaciones se balancean, la masa se conserva y, con el mol, se puede calcular cuánto reacciona y cuánto se produce.",
+      "explicacion": [
+        "Una **reacción química** transforma unas sustancias (**reactivos**) en otras nuevas (**productos**). Hay señales que la delatan: burbujas de gas, cambio de color, liberación de calor o luz, formación de un sólido. Si solo cambia el estado, como cuando el hielo se derrite, es un **cambio físico**: la sustancia sigue siendo la misma.",
+        "**Ley de conservación de la masa (Lavoisier):** la masa de los reactivos es igual a la de los productos. Por eso una ecuación debe estar **balanceada**, con el mismo número de átomos de cada elemento a cada lado. En CH₄ + 2O₂ → CO₂ + 2H₂O hay 1 carbono, 4 hidrógenos y 4 oxígenos a cada lado. Los coeficientes se cambian; los subíndices de las fórmulas, **nunca**.",
+        "Los átomos son demasiado pequeños para contarlos uno por uno, así que se cuentan por **moles**: 1 mol son unos **6,02 × 10²³** partículas. La **masa molar** es lo que pesa un mol, y se obtiene sumando las masas atómicas de la fórmula. Para el agua: 2 × 1 + 16 = **18 g/mol**. Moles = masa ÷ masa molar.",
+        "Los **coeficientes** de la ecuación balanceada dicen en qué **proporción de moles** reaccionan las sustancias. En N₂ + 3H₂ → 2NH₃, cada mol de nitrógeno necesita 3 de hidrógeno. El reactivo que se acaba primero es el **reactivo límite**, y es el que decide cuánto producto se forma."
+      ],
+      "ejemplo": {
+        "enunciado": "El hierro se oxida según la ecuación 4Fe + 3O₂ → 2Fe₂O₃. ¿Cuántos moles de óxido de hierro se forman con 8 moles de hierro y suficiente oxígeno?",
+        "pasos": [
+          "Revisa que la ecuación esté balanceada: hay 4 hierros y 6 oxígenos a cada lado. Está bien.",
+          "Lee la proporción entre lo que tienes y lo que buscas: 4 moles de Fe producen 2 moles de Fe₂O₃, es decir, la mitad.",
+          "Aplica la proporción: 8 moles de Fe × (2 ÷ 4) = 4 moles de Fe₂O₃.",
+          "Como el oxígeno sobra («suficiente»), el hierro es el que limita la reacción."
+        ],
+        "respuesta": "Se forman 4 moles de Fe₂O₃. Los coeficientes de la ecuación balanceada son la receta: dicen cuántas partes de cada sustancia reaccionan y cuántas se forman."
+      },
+      "truco": "Para encontrar el reactivo límite no compares directamente los moles que tienes: divide los moles de cada reactivo entre su coeficiente en la ecuación. El que dé el número menor es el que se acaba primero.",
+      "errores": [
+        "Balancear cambiando subíndices, por ejemplo convertir H₂O en H₂O₂. Eso cambia la sustancia: el agua oxigenada no es agua. Solo se cambian los coeficientes.",
+        "Creer que la masa se pierde cuando sale un gas. La masa se conserva siempre; si la balanza marca menos, es porque el gas escapó del recipiente.",
+        "Calcular la masa molar contando un solo átomo de cada elemento. El subíndice multiplica: en H₂O hay dos hidrógenos.",
+        "Escoger como reactivo límite el que está en menor cantidad sin mirar los coeficientes. Divide primero entre el coeficiente."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué dice la ley de conservación de la masa?",
+          "reverso": "En una reacción, la masa de los reactivos es igual a la de los productos."
+        },
+        {
+          "frente": "Al balancear una ecuación, ¿qué se puede cambiar?",
+          "reverso": "Solo los coeficientes, nunca los subíndices."
+        },
+        {
+          "frente": "¿Cuántas partículas hay en un mol?",
+          "reverso": "Unas 6,02 × 10²³."
+        },
+        {
+          "frente": "Masa molar del agua (H = 1, O = 16)",
+          "reverso": "18 g/mol."
+        },
+        {
+          "frente": "¿Qué es el reactivo límite?",
+          "reverso": "El que se acaba primero y determina cuánto producto se forma."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Al balancear H₂ + O₂ → H₂O, ¿cómo queda la ecuación?",
+          "opciones": [
+            "H₂ + O₂ → H₂O₂",
+            "2H₂ + O₂ → 2H₂O",
+            "H₂ + 2O₂ → 2H₂O",
+            "2H₂ + 2O₂ → 2H₂O"
+          ],
+          "correcta": 1,
+          "porque": "Con 2H₂ + O₂ → 2H₂O hay 4 hidrógenos y 2 oxígenos a cada lado. Escribir H₂O₂ cambia el subíndice y convierte el agua en otra sustancia, el agua oxigenada."
+        },
+        {
+          "pregunta": "¿Cuántos moles hay en 88 g de dióxido de carbono (CO₂), si C = 12 y O = 16?",
+          "opciones": [
+            "7,3 mol",
+            "3,1 mol",
+            "0,5 mol",
+            "2 mol"
+          ],
+          "correcta": 3,
+          "porque": "La masa molar del CO₂ es 12 + 2 × 16 = 44 g/mol, y 88 ÷ 44 = 2 mol. El distractor de 3,1 sale de contar un solo oxígeno (88 ÷ 28): el subíndice 2 multiplica."
+        }
+      ],
+      "temas": [
+        "Balanceo de ecuaciones",
+        "Conservación de la masa",
+        "Mol y masa molar",
+        "Reactivo límite"
+      ]
+    },
+    {
+      "id": "L-CN-09",
+      "titulo": "La energía no se pierde: se transforma (y se paga)",
+      "componente": "Físico",
+      "competencia": "Explicación de fenómenos",
+      "minutos": 12,
+      "gancho": "Una ducha eléctrica puede tener treinta veces la potencia de un televisor, y aun así una nevera, mucho menos potente que la ducha, puede pesar más en el recibo de la luz. La clave está en no confundir potencia con energía.",
+      "idea": "La energía cambia de forma, pero la cantidad total se conserva. Sin rozamiento, la energía potencial de la altura se vuelve energía cinética; y en la casa, la energía que se paga es potencia por tiempo.",
+      "explicacion": [
+        "La **energía** es la capacidad de producir cambios, y se mide en **julios (J)**. Tiene muchas formas: **cinética** (la del movimiento, Ec = ½ · m · v²), **potencial gravitacional** (la de la altura, Ep = m · g · h), térmica, química, eléctrica. El **principio de conservación** dice que no se crea ni se destruye: **se transforma**.",
+        "En una caída sin rozamiento, la energía potencial se convierte en cinética: **m · g · h = ½ · m · v²**. La masa se cancela, y por eso, sin aire, una piedra y una pluma caen igual. Con rozamiento la energía total sigue siendo la misma, pero una parte se transforma en **calor**: esa es la que «se pierde» para el movimiento.",
+        "**Calor y temperatura** no son lo mismo. La **temperatura** mide qué tan agitadas están las partículas; el **calor** es la energía que pasa de un cuerpo caliente a uno frío. Una olla y una taza de agua a 90 °C tienen la misma temperatura, pero la olla, con más masa, guarda mucha más energía térmica.",
+        "La **potencia** es qué tan rápido se usa la energía: **P = E ÷ t**, en **vatios (W)**. Lo que cobra la empresa de energía es la **energía**, en **kilovatios hora (kWh)**: **E = P · t**. Un bombillo de 100 W prendido 10 horas gasta 1 kWh, lo mismo que una plancha de 1.000 W usada durante una hora."
+      ],
+      "ejemplo": {
+        "enunciado": "Una niña de 30 kg se tira por un rodadero de 5 m de altura. Sin rozamiento y con g = 10 m/s², ¿con qué rapidez llega abajo?",
+        "pasos": [
+          "Arriba tiene energía potencial: Ep = m · g · h = 30 × 10 × 5 = 1.500 J. Está quieta, así que no tiene energía cinética.",
+          "Abajo la altura es cero: toda esa energía se volvió cinética, así que ½ × 30 × v² = 1.500 J.",
+          "Despeja: v² = 1.500 × 2 ÷ 30 = 100, así que v = 10 m/s.",
+          "Comprueba con el atajo v = √(2 · g · h) = √(2 × 10 × 5) = √100 = 10 m/s. La masa no hacía falta."
+        ],
+        "respuesta": "Llega a 10 m/s. En la realidad llega un poco más despacio, porque el rozamiento con el rodadero convierte parte de la energía en calor."
+      },
+      "truco": "Si una pregunta de caída o de montaña rusa te da la masa, no te asustes: sin rozamiento casi siempre se cancela. Y cuando te pregunten qué aparato gasta más, multiplica potencia por horas de uso antes de escoger.",
+      "errores": [
+        "Olvidar sacar la raíz cuadrada al despejar la rapidez de ½ · m · v². La rapidez está elevada al cuadrado.",
+        "Decir que con rozamiento la energía «se destruye». No se destruye: se transforma en calor, que ya no sirve para el movimiento.",
+        "Confundir potencia con energía: el aparato más potente no siempre es el que más gasta; depende de cuánto tiempo esté prendido.",
+        "Tratar calor y temperatura como sinónimos. A igual temperatura, el cuerpo con más masa tiene más energía térmica."
+      ],
+      "tarjetas": [
+        {
+          "frente": "Energía cinética",
+          "reverso": "Ec = ½ · m · v²"
+        },
+        {
+          "frente": "Energía potencial gravitacional",
+          "reverso": "Ep = m · g · h"
+        },
+        {
+          "frente": "¿Qué dice el principio de conservación de la energía?",
+          "reverso": "La energía no se crea ni se destruye: se transforma."
+        },
+        {
+          "frente": "¿Qué mide el kWh?",
+          "reverso": "Energía: la que gasta un aparato de 1.000 W durante una hora."
+        },
+        {
+          "frente": "¿En qué se diferencian calor y temperatura?",
+          "reverso": "La temperatura mide la agitación de las partículas; el calor es energía que pasa del cuerpo caliente al frío."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Un televisor de 150 W está prendido 4 horas al día. ¿Cuánta energía gasta en 30 días?",
+          "opciones": [
+            "18 kWh",
+            "600 kWh",
+            "4,5 kWh",
+            "18.000 kWh"
+          ],
+          "correcta": 0,
+          "porque": "En un día gasta 150 W × 4 h = 600 Wh, que son 0,6 kWh. En 30 días: 0,6 × 30 = 18 kWh. El distractor de 18.000 es el mismo resultado en vatios hora, sin pasarlo a kilovatios hora."
+        },
+        {
+          "pregunta": "Una pelota se lanza hacia arriba y se detiene un instante en el punto más alto. En ese punto, sin rozamiento,",
+          "opciones": [
+            "su energía cinética es máxima y la potencial es cero.",
+            "toda su energía se ha perdido, porque la pelota está quieta.",
+            "su energía potencial es máxima e igual a la energía cinética que tenía al salir.",
+            "sus energías potencial y cinética son iguales entre sí."
+          ],
+          "correcta": 2,
+          "porque": "Al subir, la pelota cambia energía cinética por potencial. Arriba está quieta, así que toda su energía es potencial, y como no hubo rozamiento es igual a la cinética que tenía al salir de la mano."
+        }
+      ],
+      "temas": [
+        "Conservación de la energía mecánica",
+        "Calor y temperatura",
+        "Consumo de energía en el hogar"
+      ]
+    },
+    {
+      "id": "L-CN-10",
+      "titulo": "Piensa como científico: variables, control y conclusiones",
+      "componente": "Ciencia, tecnología y sociedad",
+      "competencia": "Indagación",
+      "minutos": 14,
+      "gancho": "Un comercial dice que una bebida mejora la memoria porque «el 90 % de quienes la toman se siente más concentrado». ¿Eso prueba algo? Al terminar esta lección vas a poder desarmar ese argumento, y con él muchas de las preguntas más difíciles de Indagación.",
+      "idea": "Un experimento confiable cambia una sola variable, mide su efecto, compara contra un grupo control y mantiene todo lo demás igual. Una conclusión válida dice lo que los datos muestran y no va más allá.",
+      "explicacion": [
+        "Toda investigación parte de una **pregunta** que se pueda responder midiendo algo, y de una **hipótesis**: una respuesta posible que se pone a prueba. «¿La luz afecta el crecimiento del fríjol?» se puede investigar; «¿el fríjol es feliz?», no.",
+        "En un experimento hay tres tipos de variables. La **independiente** es la que el investigador cambia a propósito (las horas de luz). La **dependiente** es la que se mide para ver el efecto (la altura de la planta). Las **controladas** son todas las demás, que deben quedar **iguales** (la tierra, el agua, la semilla). Si cambian dos cosas a la vez, no se sabe cuál causó el resultado.",
+        "El **grupo control** es el que no recibe el factor estudiado, o recibe el valor normal, y sirve de punto de comparación. En estudios con personas se usa un **placebo** (algo idéntico, pero sin el ingrediente activo), los grupos se forman **al azar** y, si se puede, nadie sabe quién recibió qué. Así se descarta que el efecto venga de la sugestión o de diferencias que los grupos ya tenían.",
+        "Al **concluir**, tres reglas: di lo que muestran los datos (si una variable sube cuando la otra sube, y cuánto); **no extrapoles** más allá de los valores medidos; y no confundas **correlación con causa**: que dos cosas ocurran juntas no prueba que una cause la otra. Además, **repetir** el experimento y usar **muestras grandes** hace más confiables los resultados."
+      ],
+      "ejemplo": {
+        "enunciado": "Una estudiante de Cali quiere saber si la temperatura del agua afecta cuánto azúcar se disuelve. Va a disolver azúcar en agua a 20 °C, 40 °C y 60 °C hasta que ya no se disuelva más. Para que su experimento sea válido, ¿qué debe mantener igual y qué debe medir?",
+        "pasos": [
+          "Identifica la variable independiente, la que ella cambia: la temperatura del agua.",
+          "Identifica la variable dependiente, la que mide: la cantidad máxima de azúcar que se disuelve.",
+          "Lista las variables controladas: la misma cantidad de agua en cada vaso, el mismo tipo de azúcar y la misma forma de revolver.",
+          "Piensa en la confiabilidad: conviene repetir cada temperatura varias veces y sacar el promedio."
+        ],
+        "respuesta": "Debe mantener iguales la cantidad de agua, el tipo de azúcar y la forma de revolver, y medir cuánto azúcar se disuelve a cada temperatura. Si usara 100 mL de agua a 20 °C y 200 mL a 60 °C, la diferencia podría deberse al volumen y no a la temperatura."
+      },
+      "truco": "En las preguntas de diseño experimental, busca el par de montajes que se diferencian en UNA sola cosa. Y desconfía de las respuestas que predicen valores que nunca se midieron o que afirman una causa a partir de una simple coincidencia.",
+      "errores": [
+        "Comparar grupos que se diferencian en varias cosas a la vez. Si cambian la luz y el agua juntas, no se sabe cuál produjo el efecto.",
+        "Despreciar el grupo control porque en él «no pasó nada». Justamente ese resultado es el punto de comparación que les da sentido a los demás.",
+        "Confundir correlación con causa: que en los meses en que más helado se vende haya más ahogados no significa que el helado cause ahogamientos; las dos cosas aumentan con el calor.",
+        "Sacar conclusiones con muy pocos datos. Una sola planta o un solo ensayo pueden fallar por azar: hay que repetir."
+      ],
+      "tarjetas": [
+        {
+          "frente": "Variable independiente",
+          "reverso": "La que el investigador cambia a propósito."
+        },
+        {
+          "frente": "Variable dependiente",
+          "reverso": "La que se mide para ver el efecto."
+        },
+        {
+          "frente": "¿Para qué sirve el grupo control?",
+          "reverso": "Para comparar contra lo que pasa sin el factor estudiado."
+        },
+        {
+          "frente": "¿Qué es un placebo?",
+          "reverso": "Algo idéntico al tratamiento, pero sin el ingrediente activo."
+        },
+        {
+          "frente": "¿Una correlación prueba una causa?",
+          "reverso": "No. Dos cosas pueden ocurrir juntas por una tercera causa."
+        },
+        {
+          "frente": "¿Qué es extrapolar?",
+          "reverso": "Concluir sobre valores que no se midieron; en el examen, casi siempre es la trampa."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Un estudiante quiere saber si el tipo de abono afecta el crecimiento del maíz. ¿Cuál montaje es el correcto?",
+          "opciones": [
+            "Varias matas iguales, con la misma tierra, luz y agua, cada una con un abono distinto, y otra sin abono.",
+            "Tres matas con abonos distintos: una al sol, otra a la sombra y otra bajo techo.",
+            "Una sola mata, a la que se le cambia el tipo de abono cada semana.",
+            "Tres matas con el mismo abono y cantidades distintas de agua."
+          ],
+          "correcta": 0,
+          "porque": "Solo debe cambiar el tipo de abono; la tierra, la luz y el agua tienen que ser iguales, y la mata sin abono es el grupo control. En el montaje del sol y la sombra cambian dos cosas a la vez, y en el del agua ni siquiera se estudia el abono."
+        },
+        {
+          "pregunta": "Un estudio encontró que los municipios con más antenas de celular tienen más casos de gripa. ¿Qué se puede concluir?",
+          "opciones": [
+            "Que las antenas causan la gripa.",
+            "Que la gripa hace que se instalen más antenas.",
+            "Que hay una relación entre las dos cosas, pero no se sabe si una causa la otra.",
+            "Que el estudio está mal hecho y no sirve para nada."
+          ],
+          "correcta": 2,
+          "porque": "Los municipios con más antenas suelen ser los más poblados, y donde vive más gente hay más contagios. Es una correlación que puede explicarse por una tercera causa, la población, así que no prueba que las antenas causen nada."
+        }
+      ],
+      "temas": [
+        "Diseño experimental",
+        "Interpretación de resultados",
+        "Evaluar afirmaciones con experimentos",
+        "El péndulo y el control de variables",
+        "Calidad del agua"
+      ]
+    }
+  ]
+}
