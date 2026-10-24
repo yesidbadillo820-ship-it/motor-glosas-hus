@@ -298,3 +298,14 @@ def test_excel_normal_sigue_igual_que_hoy(db_disco):
     ids = sorted(g.id for g in db_disco.query(GlosaRecord).all())
     assert sorted(resumen.glosas_ids_para_auto_responder) == ids
     assert sorted(resumen.glosas_ids_todas) == ids
+
+
+def test_la_pantalla_escapa_los_avisos():
+    """Los avisos copian encabezados y celdas del Excel de la entidad."""
+    from pathlib import Path
+
+    pagina = (Path(__file__).resolve().parents[2] / "static" / "importar-recepcion.html").read_text(
+        encoding="utf-8"
+    )
+    assert '<div class="err">${esc(e)}</div>' in pagina
+    assert '<div class="err">${e}</div>' not in pagina
