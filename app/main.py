@@ -1813,6 +1813,41 @@ Obtener token en `/api/auth/login`.
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+
+# 24-10-2026: los errores que el motor no traduce, en palabras del auditor.
+# Ver app/core/errores_para_el_auditor.py: un dato rechazado salía en pantalla
+# como «[object Object]», y un error no previsto como «Internal Server Error»
+# en texto plano.
+async def _dato_rechazado(request, exc):
+    from fastapi.exceptions import RequestValidationError
+    from fastapi.responses import JSONResponse
+
+    from app.core.errores_para_el_auditor import texto_de_validacion
+
+    errores = exc.errors() if isinstance(exc, RequestValidationError) else []
+    logger.info(f"[422] {request.method} {request.url.path}: {errores}")
+    return JSONResponse(status_code=422, content={"detail": texto_de_validacion(errores)})
+
+
+async def _error_inesperado(request, exc):
+    from fastapi.responses import JSONResponse
+
+    from app.core.errores_para_el_auditor import texto_de_error_inesperado
+
+    # El detalle técnico va al registro (Starlette lo vuelve a anotar después
+    # de este manejador); a la pantalla, lo que sirve para actuar.
+    logger.error(f"[500] {request.method} {request.url.path}: {exc!r}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": texto_de_error_inesperado(request.method, request.url.path)},
+    )
+
+
+from fastapi.exceptions import RequestValidationError as _RequestValidationError  # noqa: E402
+
+app.add_exception_handler(_RequestValidationError, _dato_rechazado)
+app.add_exception_handler(Exception, _error_inesperado)
+
 # 23-10-2026: el trabajo pesado (la hoja de trabajo grande de Conciliación)
 # corre por detrás y la pantalla pregunta cómo va. El túnel corta a los 100
 # segundos, y en el PC de cartera «Abrir mesa en pantalla» los pasaba. Ver
