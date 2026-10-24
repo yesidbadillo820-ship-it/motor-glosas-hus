@@ -1704,3 +1704,69 @@ class TestLaPantallaPideLosDatosDelActa:
             cuerpo = self.HTML[self.HTML.index(f"async function {funcion}(") :][:200]
             assert "mesaAvisarDatosQueFaltan()" in cuerpo, funcion
         assert "¿Descargarla así?" in self.HTML
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# 24-10-2026, inventario con evidencia (cobertura de conciliación): los errores
+# de las tres descargas no tenían ni una prueba. Si un despliegue pierde la
+# plantilla plantillas/ACTA_SINAC_2026.xlsx, o una corrección rompe el mensaje,
+# nadie se entera hasta que el acta no baja en plena audiencia.
+DESCARGAS_DEL_ACTA = ["acta.xlsx", "acta.pdf", "acta-optimizada.xlsx"]
+
+
+def _mesa_para_descargar(cliente) -> int:
+    return _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()["id"]
+
+
+@pytest.mark.parametrize("descarga", DESCARGAS_DEL_ACTA)
+def test_sin_la_plantilla_dice_que_falta(cliente, monkeypatch, tmp_path, descarga):
+    from app.api.routers import conciliacion as rutas
+
+    mid = _mesa_para_descargar(cliente)
+    monkeypatch.setattr(rutas, "RUTA_MODELO_ACTA", str(tmp_path / "no-esta.xlsx"))
+    r = cliente.get(f"/conciliaciones/mesa/{mid}/{descarga}")
+    assert r.status_code == 503
+    assert "Falta el modelo del acta" in r.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "descarga,funcion,dice",
+    [
+        ("acta.xlsx", "a_excel", "No se pudo generar el acta"),
+        ("acta.pdf", "a_pdf", "No se pudo generar el PDF del acta"),
+        ("acta-optimizada.xlsx", "a_excel", "No se pudo generar el acta optimizada"),
+    ],
+)
+def test_si_el_armado_falla_lo_dice(cliente, monkeypatch, descarga, funcion, dice):
+    from app.services import mesa_conciliacion as svc_mesa
+
+    if not MODELO.is_file():
+        pytest.skip("falta el modelo del acta")
+    mid = _mesa_para_descargar(cliente)
+
+    def revienta(*a, **k):
+        raise RuntimeError("la hoja ACTA no está")
+
+    monkeypatch.setattr(svc_mesa, funcion, revienta)
+    r = cliente.get(f"/conciliaciones/mesa/{mid}/{descarga}")
+    assert r.status_code == 500
+    assert dice in r.json()["detail"]
+
+
+def test_cerrar_dos_veces_no_vuelve_a_aprender(cliente):
+    mid = _mesa_para_descargar(cliente)
+    primera = cliente.post(f"/conciliaciones/mesa/{mid}/cerrar").json()
+    assert primera["estado"] == "CERRADA"
+    segunda = cliente.post(f"/conciliaciones/mesa/{mid}/cerrar")
+    assert segunda.status_code == 200
+    assert segunda.json() == {"estado": "ya_cerrada"}
+
+
+def test_la_pantalla_no_cuenta_como_suyo_un_cierre_ajeno():
+    html = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+        encoding="utf-8"
+    )
+    i = html.index("async function mesaCerrar(")
+    cuerpo = html[i : html.index("\n}\n", i)]
+    assert "d.estado === 'ya_cerrada'" in cuerpo
+    assert cuerpo.index("ya_cerrada") < cuerpo.index("'Mesa cerrada. Se guardaron '")

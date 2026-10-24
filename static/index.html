@@ -33195,6 +33195,9 @@ async function mesaCerrar(){
     var d = await r.json();
     MESA.estado = 'CERRADA';
     mesaPintar(); mesaListar();
+    // 24-10-2026: si otra persona ya la había cerrado, se dice así, sin
+    // contar como propias las tipificaciones que no se guardaron ahora.
+    if(d.estado === 'ya_cerrada'){ mesaEstado('Esta mesa ya estaba cerrada (la cerró otra persona o en otra pestaña). No se cambió nada.','auto-ok'); return; }
     var msg = 'Mesa cerrada. Se guardaron ' + (d.aprendido ? d.aprendido.nuevas : 0)
       + ' tipificación(es) para la próxima.';
     if(d.aviso_memoria) msg = escHtml(d.aviso_memoria);
