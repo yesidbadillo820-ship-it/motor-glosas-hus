@@ -14,7 +14,7 @@
       "explicacion": [
         "La prueba de Matemáticas trae **50 preguntas**: 25 en la primera sesión y 25 en la segunda. Todas son de selección múltiple con **cuatro opciones** y una sola correcta, y **no se permite calculadora**. Su puntaje va de 0 a 100 y pesa 3 en el puntaje global, igual que Lectura Crítica, Sociales y Ciencias (Inglés pesa 1).",
         "El ICFES organiza lo que pregunta en **tres competencias**. **Interpretación y representación**: leer una tabla, una gráfica o un enunciado y pasarlo de una forma a otra. **Formulación y ejecución**: plantear el camino y hacer las cuentas. **Argumentación**: decidir si una afirmación es cierta y por qué. El verbo de la pregunta te da la pista: «¿cuál expresión representa…?» suele ser interpretación; «¿cuánto…?», ejecución; «¿es correcto lo que afirma…?», argumentación.",
-        "Los contenidos se agrupan en **tres componentes**: **numérico-variacional** (porcentajes, proporciones, ecuaciones, funciones), **geométrico-métrico** (formas, medidas, áreas, volúmenes, planos) y **aleatorio** (tablas de datos, promedios, probabilidad). Las lecciones que siguen recorren los tres.",
+        "La guía del ICFES agrupa los contenidos en **tres categorías**: **estadística**, **geometría** y **álgebra y cálculo**. Este programa las llama con los nombres de los Estándares del MEN, que a grandes rasgos equivalen a ellas: **numérico-variacional** (porcentajes, proporciones, ecuaciones, funciones: el álgebra y cálculo), **geométrico-métrico** (formas, medidas, áreas, volúmenes, planos: la geometría) y **aleatorio** (tablas de datos, promedios, probabilidad: la estadística). Las lecciones que siguen recorren los tres.",
         "Como no hay calculadora, tu mejor herramienta es **estimar**: redondear los números, sacar una cuenta aproximada y mirar qué opción queda cerca. Muchas veces eso basta para descartar dos o tres opciones sin hacer la cuenta exacta. Y cuando la cuenta exacta hace falta, **hazla en el papel**, no de memoria.",
         "Ritmo: en la primera sesión tienes, en promedio, algo más de 2 minutos por pregunta, y en la segunda, unos 2. Si una pregunta te atasca más de 3 minutos, márcala, sigue y vuelve al final. **Nunca la dejes en blanco**: en blanco seguro no suma; marcada, tiene al menos 1 posibilidad entre 4 de sumar, y más si descartaste opciones."
       ],
@@ -44,8 +44,8 @@
           "reverso": "Interpretación y representación, Formulación y ejecución, y Argumentación."
         },
         {
-          "frente": "¿Cuáles son los tres componentes?",
-          "reverso": "Numérico-variacional, geométrico-métrico y aleatorio."
+          "frente": "¿En qué tres categorías agrupa el ICFES los contenidos?",
+          "reverso": "Estadística, geometría, y álgebra y cálculo. En este programa se llaman aleatorio, geométrico-métrico y numérico-variacional."
         },
         {
           "frente": "¿Se puede usar calculadora?",
@@ -203,7 +203,7 @@
         ],
         "respuesta": "Es una relación lineal con valor fijo, y = 2.000 + 1.500x, y un envío de 10 km cuesta $17.000. Una regla de tres desde «2 km cuestan $5.000» daría $25.000, porque cobraría el valor fijo cinco veces."
       },
-      "truco": "Con una tabla al frente haz tres pruebas rápidas: ¿y ÷ x da siempre lo mismo? (directa). ¿Lo que sube y por cada unidad de x es siempre igual? (lineal). ¿x · y da siempre lo mismo? (inversa). La prueba que se cumpla te dice qué fórmula usar.",
+      "truco": "Con una tabla al frente haz tres pruebas rápidas: ¿y ÷ x da siempre lo mismo? (directa). ¿Lo que sube y por cada unidad de x es siempre igual? (lineal). ¿x · y da siempre lo mismo? (inversa). La prueba que se cumpla te dice qué fórmula usar. Ojo: una tabla directa pasa las dos primeras pruebas, porque es una lineal que arranca en 0; si solo pasa la segunda, es lineal con valor fijo.",
       "errores": [
         "Tomar el primer valor de la tabla como si fuera el valor fijo. Evítalo recordando que el valor fijo es el de x = 0, y que el primer renglón casi nunca es x = 0.",
         "Usar regla de tres directa en situaciones inversas, como obreros y días. Evítalo preguntando si al aumentar una cantidad la otra sube o baja; si baja, multiplica las dos para hallar la constante.",
@@ -286,7 +286,7 @@
       "gancho": "«Pienso un número, le sumo 7, lo multiplico por 2 y me da 30». Si descubriste que era el 8, ya planteaste una ecuación sin darte cuenta: el secreto es hacer lo mismo con problemas más largos.",
       "idea": "Plantear es **traducir**: nombra con una letra lo que no sabes, escribe cada frase como una operación y arma la igualdad. Resolver suele ser lo fácil; **traducir bien** es lo que más se evalúa.",
       "explicacion": [
-        "Primer paso, siempre: **decide qué es la incógnita** y escríbelo con palabras, por ejemplo «x = número de boletas de adulto». La mitad de los errores viene de no saber qué representa la letra.",
+        "Primer paso, siempre: **decide qué es la incógnita** y escríbelo con palabras, por ejemplo «x = número de boletas de adulto». Muchos errores vienen de no saber qué representa la letra.",
         "Luego traduce frase por frase. «El doble de un número» es **2x**; «tres más que x» es **x + 3**; «el triple de la suma de x y 5» es **3(x + 5)**, que no es lo mismo que **3x + 5**. «A tiene 4 más que B» se escribe **A = B + 4**: el 4 se le suma al que tiene menos.",
         "Si hay **dos incógnitas**, necesitas **dos ecuaciones**. Puedes despejar una letra y reemplazarla en la otra ecuación (sustitución), o restar una ecuación de la otra para que se cancele una letra (reducción). Por ejemplo, si x + y = 50 y y = x + 10, reemplazas: x + (x + 10) = 50, así que 2x = 40, x = 20 y y = 30.",
         "Antes de marcar, **comprueba en el enunciado original**, no en tu ecuación. Si el problema dice que hay 50 personas en total, tus números tienen que sumar 50. Y fíjate en qué te preguntan: a veces piden y y no x, o piden el dinero y no la cantidad.",
@@ -333,15 +333,15 @@
       ],
       "chequeo": [
         {
-          "pregunta": "Juan tiene el triple de la edad de su hija, y dentro de 12 años tendrá el doble de la edad que ella tenga entonces. Si h es la edad actual de la hija, ¿qué ecuación representa la situación?",
+          "pregunta": "Una madre tiene el cuádruple de la edad de su hijo, y dentro de 6 años tendrá el triple de la edad que él tenga entonces. Si h es la edad actual del hijo, ¿qué ecuación representa la situación?",
           "opciones": [
-            "3h + 12 = 2h + 12",
-            "3(h + 12) = 2h",
-            "3h = 2(h + 12)",
-            "3h + 12 = 2(h + 12)"
+            "4h + 6 = 3h + 6",
+            "4(h + 6) = 3h",
+            "4h = 3(h + 6)",
+            "4h + 6 = 3(h + 6)"
           ],
           "correcta": 3,
-          "porque": "Dentro de 12 años los dos tendrán 12 años más: Juan, 3h + 12, y la hija, h + 12. Lo de Juan será el doble de lo de ella: 3h + 12 = 2(h + 12). Da h = 12: hoy ella tiene 12 y él 36; en 12 años, 24 y 48."
+          "porque": "Dentro de 6 años los dos tendrán 6 años más: la madre, 4h + 6, y el hijo, h + 6. Lo de ella será el triple de lo de él: 4h + 6 = 3(h + 6). Da h = 12: hoy él tiene 12 y ella 48; en 6 años, 18 y 54."
         },
         {
           "pregunta": "En un parqueadero hay carros y motos: 30 vehículos y 100 ruedas en total. ¿Cuántas motos hay?",
@@ -473,7 +473,7 @@
       "explicacion": [
         "Antes de calcular nada, lee la gráfica como un detective: ¿qué dice el **título**?, ¿qué hay en cada **eje**?, ¿en qué **unidades** está (personas, miles de pesos, porcentaje)? Muchas preguntas se pierden solo por leer «miles» como si fueran unidades, o por confundir el total con una de sus partes.",
         "La **media** (el promedio) es la suma de los datos dividida entre cuántos son. La **mediana** es el dato del medio cuando los ordenas de menor a mayor; si son una cantidad par, es el promedio de los dos del centro. La **moda** es el dato que más se repite. Cuando hay **valores extremos**, la media se deja arrastrar y la mediana no: por eso la mediana describe mejor los salarios o los precios de las casas.",
-        "En una **tabla de frecuencias**, cada dato pesa según cuántas veces aparece. Si 10 estudiantes sacaron 3 y 30 sacaron 5, el promedio no es (3 + 5) ÷ 2 = 4, sino (10 × 3 + 30 × 5) ÷ 40 = 180 ÷ 40 = **4,5**. Ese es el **promedio ponderado**: multiplica cada valor por su frecuencia, suma y divide entre el total de datos.",
+        "En una **tabla de frecuencias**, cada dato pesa según cuántas veces aparece. Si 10 estudiantes sacaron 3 y 30 sacaron 5, el promedio no es (3 + 5) ÷ 2 = 4, sino (10 × 3 + 30 × 5) ÷ 40 = 180 ÷ 40 = **4,5**. Ese es el **promedio ponderado**: multiplica cada valor por su frecuencia, suma y divide entre el total de datos. Y para la **mediana** en una tabla, ve sumando las frecuencias de arriba abajo (la **frecuencia acumulada**) hasta pasar la mitad del total: la fila donde la pasas es la que tiene el dato del medio.",
         "En un **diagrama circular**, el círculo completo es el 100 % y equivale a 360°. Cada 1 % son 3,6°, así que una tajada del 25 % ocupa 90°. Para pasar de porcentaje a cantidad, multiplica por el total: el 15 % de 400 personas son 60 personas.",
         "Distingue el **cambio absoluto** del **relativo**. Si un municipio pasa de 2.000 a 3.000 habitantes, crece en 1.000 personas, es decir, un 50 %; si una ciudad pasa de 100.000 a 101.000, crece en las mismas 1.000 personas, pero solo un 1 %. Fíjate cuál de los dos te preguntan."
       ],
@@ -529,15 +529,15 @@
           "porque": "Ordenadas quedan 2,0; 4,0; 4,5; 4,5; 5,0, y el dato del medio es 4,5. El 4,0 es la media y también el dato del centro de la lista sin ordenar: por eso siempre se ordena primero."
         },
         {
-          "pregunta": "En un diagrama circular sobre cómo llegan al colegio 600 estudiantes, la tajada de «bus» ocupa 108°. ¿Cuántos estudiantes llegan en bus?",
+          "pregunta": "En un diagrama circular sobre cómo llegan al colegio 500 estudiantes, la tajada de «bicicleta» ocupa 72°. ¿Cuántos estudiantes llegan en bicicleta?",
           "opciones": [
-            "180",
-            "108",
-            "300",
-            "216"
+            "100",
+            "72",
+            "250",
+            "144"
           ],
           "correcta": 0,
-          "porque": "La tajada es 108 de los 360 grados: 108 ÷ 360 = 0,3, o sea, el 30 %. El 30 % de 600 es 180. Responder 108 es confundir los grados con estudiantes."
+          "porque": "La tajada es 72 de los 360 grados: 72 ÷ 360 = 0,2, o sea, el 20 %. El 20 % de 500 es 100. Responder 72 es confundir los grados con estudiantes."
         },
         {
           "pregunta": "En un curso, 4 estudiantes leyeron 1 libro en vacaciones, 6 leyeron 2 libros y 10 leyeron 3 libros. ¿Cuál es el promedio de libros por estudiante?",
@@ -617,15 +617,15 @@
       ],
       "chequeo": [
         {
-          "pregunta": "Un restaurante ofrece 3 sopas, 4 platos fuertes y 2 jugos. Si un almuerzo trae una sopa, un plato fuerte y un jugo, ¿cuántos almuerzos distintos se pueden armar?",
+          "pregunta": "Para salir, Sofía escoge una de sus 5 camisetas, uno de sus 3 pantalones y uno de sus 2 pares de zapatos. ¿Cuántas pintas distintas puede armar?",
           "opciones": [
-            "9",
-            "12",
-            "24",
-            "18"
+            "10",
+            "15",
+            "30",
+            "25"
           ],
           "correcta": 2,
-          "porque": "Por el principio de multiplicación, cada sopa se combina con cada plato y con cada jugo: 3 × 4 × 2 = 24. Sumar 3 + 4 + 2 = 9 cuenta las opciones sueltas, no las combinaciones."
+          "porque": "Por el principio de multiplicación, cada camiseta se combina con cada pantalón y con cada par de zapatos: 5 × 3 × 2 = 30. Sumar 5 + 3 + 2 = 10 cuenta las prendas sueltas, no las combinaciones, y 15 olvida los zapatos."
         },
         {
           "pregunta": "Se lanzan dos monedas. ¿Cuál es la probabilidad de obtener exactamente una cara?",

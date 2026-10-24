@@ -188,7 +188,7 @@
         "pasos": [
           "Fíjate en que los cuatro significados son reales: el diccionario los trae todos. No sirve elegir el que conoces; hay que ver cuál encaja aquí.",
           "Sustituye: «ha tenido un refugio que sorprendió…» y «ha tenido una protección que sorprendió…» no tienen sentido; un sistema de bicicletas tampoco recibe «hospitalidad».",
-          "«Ha tenido una aceptación del público que sorprendió…» sí encaja, y la oración siguiente lo confirma: se hicieron muchos más viajes de los esperados."
+          "«Ha tenido una aceptación del público que sorprendió…» sí encaja, y lo que sigue a los dos puntos lo confirma: se hicieron muchos más viajes de los esperados."
         ],
         "respuesta": "«Aceptación o aprobación del público». La pista de contexto está en el dato que sigue a los dos puntos: si la gente hizo muchos más viajes de los esperados, es porque recibió muy bien el sistema."
       },
@@ -750,7 +750,7 @@
         },
         {
           "frente": "¿Para qué sirve la letra pequeña de un afiche?",
-          "reverso": "Para dar los datos prácticos: fechas, lugares, requisitos y quién lo publica."
+          "reverso": "Para dar los datos prácticos: fechas, horas, lugares y requisitos. Quién habla lo dice el logo."
         }
       ],
       "chequeo": [

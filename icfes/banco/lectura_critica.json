@@ -1,7 +1,7 @@
 {
   "area": "lectura_critica",
   "version": 1,
-  "nota": "Preguntas de práctica escritas para este sistema siguiendo la estructura del Saber 11. Los fragmentos literarios son de obras colombianas en dominio público (Isaacs 1867, Silva 1894, Rivera 1924). No son preguntas del ICFES.",
+  "nota": "Preguntas de práctica escritas para este sistema siguiendo la estructura del Saber 11. Los fragmentos citados son de obras en dominio público: Isaacs 1867, Silva 1894, Rivera 1924, Cervantes 1605, Martí 1891, Darío 1905 y Quiroga 1907; los de Platón, Montaigne (1580), Kant (1784) y Mill (1859) van en traducción libre hecha para este sistema. Los demás textos son originales. No son preguntas del ICFES.",
   "preguntas": [
     {
       "id": "LC-001",
@@ -397,7 +397,7 @@
       ],
       "correcta": 1,
       "explicacion": "La clave está en la frase que cierra la lista: esas comidas «consumían las tres partes de su hacienda», es decir, tres cuartas partes de sus bienes y rentas. Y no son banquetes: lentejas, salpicón, una olla con más vaca que carnero (la vaca era entonces la carne más barata). El retrato se completa con el «rocín flaco» y la «adarga antigua». El narrador nunca escribe «era pobre»: lo muestra con detalles, y la pregunta pide reconstruir lo que esos detalles significan juntos.",
-      "trampa": "El distractor más peligroso es «era un hombre glotón»: la lista es larga y detallada, y eso hace pensar en alguien que vive para comer. Pero mira qué come y cuánto le cuesta: no es exceso, es escasez. Una enumeración larga no siempre significa abundancia; hay que mirar qué se enumera. Y lo de la familia rica cae por «hidalgo», que sí era un rango de nobleza, pero de la más baja."
+      "trampa": "El distractor más peligroso es «era un hombre glotón»: la lista es larga y detallada, y eso hace pensar en alguien que vive para comer. Pero mira qué come y cuánto le cuesta: no es exceso, es escasez. Una enumeración larga no siempre significa abundancia; hay que mirar qué se enumera. Y el de la familia noble y muy rica cae con esos mismos detalles: «hidalgo» sí era un rango de nobleza, pero de la más baja, y este gasta en comer casi todo lo que tiene."
     },
     {
       "id": "LC-023",
@@ -558,7 +558,7 @@
         "Que en varios países de Europa la jornada escolar también empiece muy temprano."
       ],
       "correcta": 0,
-      "explicacion": "La columna sostiene que mover la hora de entrada ayudaría a que los adolescentes rindan más. El hallazgo más fuerte es el que pone a prueba justo eso: colegios que ya hicieron el cambio y obtuvieron el resultado que el autor predice. Las demás opciones hablan de otra cosa (los gustos de los adultos) o van más bien en contra del argumento.",
+      "explicacion": "La columna sostiene que mover la hora de entrada ayudaría a que los adolescentes rindan más. El hallazgo más fuerte es el que pone a prueba justo eso: colegios que ya hicieron el cambio y obtuvieron el resultado que el autor predice. Las demás no ponen a prueba esa idea: los gustos de los adultos y los horarios de otros países (sin decir con qué resultados) hablan de otra cosa, y lo del celular apoya la objeción de la disciplina.",
       "trampa": "El distractor más peligroso es el del celular antes de acostarse: suena muy razonable y habla del sueño, pero apoya la objeción del «Se dirá que…» (el problema sería de disciplina), no la tesis del autor. Para fortalecer un argumento no basta con hablar del mismo tema: hay que darle la razón a su conclusión."
     },
     {
@@ -693,7 +693,7 @@
       "componente": "Texto continuo filosófico",
       "tema": "Reconocer una alegoría",
       "dificultad": 3,
-      "contexto": "Lea el siguiente fragmento del libro VII de «La República», de Platón (versión libre para este sistema). Sócrates conversa con Glaucón.\n\n«—Imagina unos hombres que viven en una morada subterránea, en forma de caverna, con una larga entrada abierta a la luz. Están allí desde niños, encadenados por las piernas y el cuello, de modo que no pueden moverse ni volver la cabeza, y solo ven lo que tienen delante. Detrás de ellos, arriba y a lo lejos, arde un fuego; y entre el fuego y los prisioneros pasa un camino elevado, a lo largo del cual se ha levantado un muro bajo, como el biombo que ponen los titiriteros entre ellos y el público para mostrar por encima sus muñecos.\n—Ya lo veo —dijo.\n—Mira ahora, a lo largo de ese muro, unos hombres que llevan toda clase de objetos que sobresalen por encima de él: figuras de personas y de animales hechas de piedra, de madera y de toda clase de materiales.\n—Extraña imagen es esa, y extraños prisioneros.\n—Semejantes a nosotros —respondí—. ¿Crees que esos hombres han visto, de sí mismos y de los demás, otra cosa que las sombras que el fuego proyecta sobre la pared de la caverna que tienen enfrente?\n—¿Cómo iban a ver otra cosa, si toda la vida los obligan a tener la cabeza inmóvil?\n—Entonces, esos hombres no tendrían por verdadera ninguna otra cosa que las sombras de los objetos fabricados.»",
+      "contexto": "Lea el siguiente fragmento del libro VII de «La República», de Platón (versión libre para este sistema). Sócrates conversa con Glaucón.\n\n«—Imagina unos hombres que viven en una morada subterránea, en forma de caverna, con una larga entrada abierta a la luz. Están allí desde niños, encadenados por las piernas y el cuello, de modo que no pueden moverse ni volver la cabeza, y solo ven lo que tienen delante. Detrás de ellos, arriba y a lo lejos, arde un fuego; y entre el fuego y los prisioneros pasa un camino elevado, a lo largo del cual se ha levantado un muro bajo, parecido a la tela que tienden los titiriteros delante de sí: ellos se esconden detrás y el público solo ve las figuras que asoman por arriba.\n—Ya lo veo —dijo.\n—Mira ahora, a lo largo de ese muro, unos hombres que llevan toda clase de objetos que sobresalen por encima de él: figuras de personas y de animales hechas de piedra, de madera y de toda clase de materiales.\n—Extraña imagen es esa, y extraños prisioneros.\n—Semejantes a nosotros —respondí—. ¿Crees que esos hombres han visto, de sí mismos y de los demás, otra cosa que las sombras que el fuego proyecta sobre la pared de la caverna que tienen enfrente?\n—¿Cómo iban a ver otra cosa, si toda la vida los obligan a tener la cabeza inmóvil?\n—Entonces, esos hombres no tendrían por verdadera ninguna otra cosa que las sombras de los objetos fabricados.»",
       "enunciado": "Con la respuesta «Semejantes a nosotros», Sócrates indica que la imagen de la caverna",
       "opciones": [
         "es una comparación que habla de la condición de todos los seres humanos.",
@@ -703,7 +703,7 @@
       ],
       "correcta": 0,
       "explicacion": "Glaucón dice que es una imagen extraña con unos prisioneros extraños; Sócrates le contesta que se parecen a nosotros. Esa frase cambia la manera de leer todo el pasaje: la caverna no es un lugar real sino una alegoría, una imagen en la que cada elemento representa algo de la condición humana, como tomar por realidad lo que apenas son sombras.",
-      "trampa": "El distractor más peligroso es «describe una cárcel subterránea que existía en la antigua Grecia»: lee la caverna al pie de la letra, como si fuera una noticia. El de los titiriteros también atrapa porque se nombran, pero aparecen solo como comparación para explicar el muro («como el biombo que ponen los titiriteros»)."
+      "trampa": "El distractor más peligroso es «describe una cárcel subterránea que existía en la antigua Grecia»: lee la caverna al pie de la letra, como si fuera una noticia. El de los titiriteros también atrapa porque se nombran, pero aparecen solo como comparación para explicar el muro («parecido a la tela que tienden los titiriteros»)."
     },
     {
       "id": "LC-040",
@@ -711,7 +711,7 @@
       "componente": "Texto continuo filosófico",
       "tema": "Aplicación de una alegoría a un caso actual",
       "dificultad": 4,
-      "contexto": "Lea el siguiente fragmento del libro VII de «La República», de Platón (versión libre para este sistema). Sócrates conversa con Glaucón.\n\n«—Imagina unos hombres que viven en una morada subterránea, en forma de caverna, con una larga entrada abierta a la luz. Están allí desde niños, encadenados por las piernas y el cuello, de modo que no pueden moverse ni volver la cabeza, y solo ven lo que tienen delante. Detrás de ellos, arriba y a lo lejos, arde un fuego; y entre el fuego y los prisioneros pasa un camino elevado, a lo largo del cual se ha levantado un muro bajo, como el biombo que ponen los titiriteros entre ellos y el público para mostrar por encima sus muñecos.\n—Ya lo veo —dijo.\n—Mira ahora, a lo largo de ese muro, unos hombres que llevan toda clase de objetos que sobresalen por encima de él: figuras de personas y de animales hechas de piedra, de madera y de toda clase de materiales.\n—Extraña imagen es esa, y extraños prisioneros.\n—Semejantes a nosotros —respondí—. ¿Crees que esos hombres han visto, de sí mismos y de los demás, otra cosa que las sombras que el fuego proyecta sobre la pared de la caverna que tienen enfrente?\n—¿Cómo iban a ver otra cosa, si toda la vida los obligan a tener la cabeza inmóvil?\n—Entonces, esos hombres no tendrían por verdadera ninguna otra cosa que las sombras de los objetos fabricados.»",
+      "contexto": "Lea el siguiente fragmento del libro VII de «La República», de Platón (versión libre para este sistema). Sócrates conversa con Glaucón.\n\n«—Imagina unos hombres que viven en una morada subterránea, en forma de caverna, con una larga entrada abierta a la luz. Están allí desde niños, encadenados por las piernas y el cuello, de modo que no pueden moverse ni volver la cabeza, y solo ven lo que tienen delante. Detrás de ellos, arriba y a lo lejos, arde un fuego; y entre el fuego y los prisioneros pasa un camino elevado, a lo largo del cual se ha levantado un muro bajo, parecido a la tela que tienden los titiriteros delante de sí: ellos se esconden detrás y el público solo ve las figuras que asoman por arriba.\n—Ya lo veo —dijo.\n—Mira ahora, a lo largo de ese muro, unos hombres que llevan toda clase de objetos que sobresalen por encima de él: figuras de personas y de animales hechas de piedra, de madera y de toda clase de materiales.\n—Extraña imagen es esa, y extraños prisioneros.\n—Semejantes a nosotros —respondí—. ¿Crees que esos hombres han visto, de sí mismos y de los demás, otra cosa que las sombras que el fuego proyecta sobre la pared de la caverna que tienen enfrente?\n—¿Cómo iban a ver otra cosa, si toda la vida los obligan a tener la cabeza inmóvil?\n—Entonces, esos hombres no tendrían por verdadera ninguna otra cosa que las sombras de los objetos fabricados.»",
       "enunciado": "¿Cuál de las siguientes situaciones de hoy se parece MÁS a la de los prisioneros de la caverna?",
       "opciones": [
         "Una persona que lee noticias de varios medios y las compara antes de opinar.",
@@ -747,7 +747,7 @@
       "componente": "Texto discontinuo",
       "tema": "Lectura literal de una tabla",
       "dificultad": 3,
-      "contexto": "Observe la siguiente tabla con los resultados de una encuesta hecha a los 400 estudiantes de grado 11 de un colegio de Bucaramanga (datos inventados para este ejercicio).\n\n| Horas al día en redes sociales | Estudiantes | Promedio de notas (sobre 5,0) | Duermen menos de 7 horas |\n|---|---|---|---|\n| Menos de 1 | 60 | 4,2 | 15 % |\n| Entre 1 y 3 | 180 | 3,9 | 30 % |\n| Entre 3 y 5 | 110 | 3,6 | 52 % |\n| Más de 5 | 50 | 3,3 | 74 % |\n\nAl presentar la tabla, el rector concluyó: «Los datos prueban que las redes sociales hacen bajar las notas. Si prohibimos el celular en el colegio, el promedio va a subir.»",
+      "contexto": "Observe la siguiente tabla con los resultados de una encuesta hecha a los 400 estudiantes de grado 11 de un colegio de Bucaramanga (datos inventados para este ejercicio).\n\n| Horas al día en redes sociales | Estudiantes | Promedio de notas (sobre 5,0) | Duermen menos de 7 horas |\n|---|---|---|---|\n| Menos de 1 | 60 | 4,2 | 15 % |\n| Entre 1 y 3 | 180 | 3,9 | 30 % |\n| Entre 3 y 5 | 110 | 3,6 | 50 % |\n| Más de 5 | 50 | 3,3 | 74 % |\n\nAl presentar la tabla, el rector concluyó: «Los datos prueban que las redes sociales hacen bajar las notas. Si prohibimos el celular en el colegio, el promedio va a subir.»",
       "enunciado": "Según la tabla, ¿cuántos estudiantes del grupo que usa redes sociales más de 5 horas al día duermen menos de 7 horas?",
       "opciones": [
         "37",
@@ -765,16 +765,16 @@
       "componente": "Texto discontinuo",
       "tema": "Relación entre variables de una tabla",
       "dificultad": 3,
-      "contexto": "Observe la siguiente tabla con los resultados de una encuesta hecha a los 400 estudiantes de grado 11 de un colegio de Bucaramanga (datos inventados para este ejercicio).\n\n| Horas al día en redes sociales | Estudiantes | Promedio de notas (sobre 5,0) | Duermen menos de 7 horas |\n|---|---|---|---|\n| Menos de 1 | 60 | 4,2 | 15 % |\n| Entre 1 y 3 | 180 | 3,9 | 30 % |\n| Entre 3 y 5 | 110 | 3,6 | 52 % |\n| Más de 5 | 50 | 3,3 | 74 % |\n\nAl presentar la tabla, el rector concluyó: «Los datos prueban que las redes sociales hacen bajar las notas. Si prohibimos el celular en el colegio, el promedio va a subir.»",
+      "contexto": "Observe la siguiente tabla con los resultados de una encuesta hecha a los 400 estudiantes de grado 11 de un colegio de Bucaramanga (datos inventados para este ejercicio).\n\n| Horas al día en redes sociales | Estudiantes | Promedio de notas (sobre 5,0) | Duermen menos de 7 horas |\n|---|---|---|---|\n| Menos de 1 | 60 | 4,2 | 15 % |\n| Entre 1 y 3 | 180 | 3,9 | 30 % |\n| Entre 3 y 5 | 110 | 3,6 | 50 % |\n| Más de 5 | 50 | 3,3 | 74 % |\n\nAl presentar la tabla, el rector concluyó: «Los datos prueban que las redes sociales hacen bajar las notas. Si prohibimos el celular en el colegio, el promedio va a subir.»",
       "enunciado": "¿Qué tendencia muestran en conjunto las columnas de la tabla?",
       "opciones": [
         "El grupo con más estudiantes es también el de mejor promedio de notas.",
         "A más horas en redes sociales, mejor promedio de notas.",
-        "A más horas en redes, menor promedio y más estudiantes que duermen poco.",
+        "A más horas en redes, menor promedio y mayor porcentaje de estudiantes que duermen poco.",
         "La proporción de estudiantes que duermen poco es igual en todos los grupos."
       ],
       "correcta": 2,
-      "explicacion": "Al bajar por la tabla, las horas en redes aumentan, el promedio baja (4,2 → 3,9 → 3,6 → 3,3) y el porcentaje de los que duermen menos de 7 horas sube (15 % → 30 % → 52 % → 74 %). Leer una tabla de forma global es mirar cómo cambian las columnas juntas, no un dato aislado.",
+      "explicacion": "Al bajar por la tabla, las horas en redes aumentan, el promedio baja (4,2 → 3,9 → 3,6 → 3,3) y el porcentaje de los que duermen menos de 7 horas sube (15 % → 30 % → 50 % → 74 %). Ojo: lo que sube es el porcentaje, no la cantidad (en el último grupo son 37 estudiantes, menos que en el anterior, porque el grupo es más pequeño). Leer una tabla de forma global es mirar cómo cambian las columnas juntas, no un dato aislado.",
       "trampa": "El distractor más peligroso es «el grupo con más estudiantes es el de mejor promedio»: el grupo más grande es el de 1 a 3 horas (180 estudiantes), pero su promedio, 3,9, no es el mejor; el mejor es el de menos de una hora, con 4,2. Confundir la columna de cantidad con la de resultados es un error frecuente."
     },
     {
@@ -783,7 +783,7 @@
       "componente": "Texto discontinuo",
       "tema": "Correlación no es causalidad",
       "dificultad": 5,
-      "contexto": "Observe la siguiente tabla con los resultados de una encuesta hecha a los 400 estudiantes de grado 11 de un colegio de Bucaramanga (datos inventados para este ejercicio).\n\n| Horas al día en redes sociales | Estudiantes | Promedio de notas (sobre 5,0) | Duermen menos de 7 horas |\n|---|---|---|---|\n| Menos de 1 | 60 | 4,2 | 15 % |\n| Entre 1 y 3 | 180 | 3,9 | 30 % |\n| Entre 3 y 5 | 110 | 3,6 | 52 % |\n| Más de 5 | 50 | 3,3 | 74 % |\n\nAl presentar la tabla, el rector concluyó: «Los datos prueban que las redes sociales hacen bajar las notas. Si prohibimos el celular en el colegio, el promedio va a subir.»",
+      "contexto": "Observe la siguiente tabla con los resultados de una encuesta hecha a los 400 estudiantes de grado 11 de un colegio de Bucaramanga (datos inventados para este ejercicio).\n\n| Horas al día en redes sociales | Estudiantes | Promedio de notas (sobre 5,0) | Duermen menos de 7 horas |\n|---|---|---|---|\n| Menos de 1 | 60 | 4,2 | 15 % |\n| Entre 1 y 3 | 180 | 3,9 | 30 % |\n| Entre 3 y 5 | 110 | 3,6 | 50 % |\n| Más de 5 | 50 | 3,3 | 74 % |\n\nAl presentar la tabla, el rector concluyó: «Los datos prueban que las redes sociales hacen bajar las notas. Si prohibimos el celular en el colegio, el promedio va a subir.»",
       "enunciado": "La conclusión del rector es débil principalmente porque",
       "opciones": [
         "400 estudiantes son demasiado pocos para sacar cualquier conclusión.",
@@ -882,7 +882,7 @@
         "16,8 puntos porcentuales."
       ],
       "correcta": 2,
-      "explicacion": "Hay que restar los dos valores escritos en las barras: 16,8 % − 16,0 % = 0,8 puntos porcentuales. Es decir, se pasó de 16 jóvenes desempleados de cada 100 a casi 17 de cada 100. En una gráfica mandan los valores que dicen los números, no el tamaño con que se dibujan las barras.",
+      "explicacion": "Hay que restar los dos valores escritos en las barras: 16,8 % − 16,0 % = 0,8 puntos porcentuales. Es decir, de cada 100 jóvenes que trabajan o buscan trabajo, los desempleados pasaron de 16 a casi 17. En una gráfica mandan los valores que dicen los números, no el tamaño con que se dibujan las barras.",
       "trampa": "El distractor más peligroso es «más del doble»: es lo que se ve a simple vista, porque el eje empieza en 15,5 %. El de «1,3 puntos» sale de medir la barra desde donde empieza el eje (16,8 − 15,5) en vez de compararla con la otra barra. Y «16,8» confunde el valor de este año con el aumento."
     },
     {

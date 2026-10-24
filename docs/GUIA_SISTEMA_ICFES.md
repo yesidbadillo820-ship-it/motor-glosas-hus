@@ -165,8 +165,9 @@ algo, se cambia ahí y todo el sistema queda actualizado.
 | Inglés | 55 | 1 | — | 55 |
 | **Total calificable** | **254** | **13** | **120** | **134** |
 
-- El cuadernillo trae **278 preguntas**: las 24 de más son de pilotaje y no dan
-  puntaje (el ICFES las usa para calibrar exámenes futuros).
+- El cuadernillo trae **278 preguntas**: las 24 de más son del cuestionario
+  socioeconómico (11 en la primera sesión y 13 en la segunda) y no dan puntaje.
+  Fuente: Guía de orientación Saber 11.° 2025-2 del ICFES, tabla 1.
 - Son **dos sesiones de 4 horas y 30 minutos** cada una.
 - **Lectura Crítica** se responde completa en la primera sesión; **Inglés**
   completo en la segunda.

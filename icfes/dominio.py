@@ -191,8 +191,9 @@ ORDEN_AREAS: tuple[Area, ...] = (
 #: Preguntas calificables del examen completo (41 + 50 + 50 + 58 + 55).
 TOTAL_PREGUNTAS_CALIFICABLES: int = sum(f.preguntas for f in AREAS.values())
 
-#: El cuadernillo real trae además preguntas de pilotaje que NO dan puntaje.
-#: El ICFES las usa para calibrar preguntas de exámenes futuros.
+#: El cuadernillo real trae además las 24 del cuestionario socioeconómico (11 en
+#: la primera sesión y 13 en la segunda), que NO dan puntaje. Fuente: Guía de
+#: orientación Saber 11.° 2025-2 del ICFES, tabla 1.
 PREGUNTAS_NO_CALIFICABLES: int = 24
 
 #: Cada sesión del examen dura 4 horas y 30 minutos.

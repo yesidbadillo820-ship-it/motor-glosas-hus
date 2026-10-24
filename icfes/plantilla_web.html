@@ -1691,7 +1691,7 @@ function vSimulacro(){
     <div class="kpi"><span class="d">Cada sesión</span><span class="v">4:30</span>
       <span class="d">horas seguidas</span></div>
     <div class="kpi"><span class="d">Calificables</span><span class="v">254</span>
-      <span class="d">más 24 de pilotaje</span></div></div>`;
+      <span class="d">más 24 del cuestionario socioeconómico</span></div></div>`;
 
   h += `<div class="tarjeta"><div class="enc"><div><span class="rot">Armar el simulacro</span>
       <h2>¿Cuál vas a presentar?</h2></div></div>
@@ -3123,8 +3123,12 @@ function vDiploma(){
 
 /* ----------------------------------------------- asistente de arranque --- */
 function examenPorDefecto(){
-  const h = hoyISO(), a = Number(h.slice(0,4));
-  return (h.slice(5) < "07-01" ? a : a + 1) + "-08-09";
+  // El Saber 11 de calendario A se presenta un domingo de agosto: se propone el
+  // segundo domingo, hasta que el ICFES publique la fecha y el estudiante la cambie.
+  const h = hoyISO(), a = (h.slice(5) < "07-01" ? 0 : 1) + Number(h.slice(0,4));
+  const d = new Date(a, 7, 8);
+  d.setDate(8 + (7 - d.getDay()) % 7);
+  return a + "-08-" + String(d.getDate()).padStart(2, "0");
 }
 let asistente = {paso:0, nombre:"", examen:"", meta:350, horas:10, dias:6};
 function bienvenida(){
