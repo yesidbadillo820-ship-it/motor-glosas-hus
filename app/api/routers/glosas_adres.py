@@ -154,7 +154,10 @@ async def importar_bitacora(
         raise HTTPException(400, "El archivo llegó vacío.")
     if len(contenido) > MAX_BYTES:
         raise HTTPException(413, "El archivo supera el tamaño máximo permitido.")
-    n = svc.importar_bitacora(db, contenido, paquete_id=paquete_id)
+    try:
+        n = svc.importar_bitacora(db, contenido, paquete_id=paquete_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
     return {"ok": True, "items": n}
 
 

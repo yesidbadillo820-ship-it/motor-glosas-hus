@@ -280,6 +280,16 @@ class TestCargue:
         assert r.status_code == 200, r.text
         assert r.json()["items"] == 2
 
+    def test_la_bitacora_que_no_es_da_400_y_dice_por_que(self, client, paquete):
+        """24-10-2026: antes contestaba {ok: true, items: 0} y borraba el detallado."""
+        r = client.post(
+            "/glosas-adres/importar-bitacora",
+            data={"paquete_id": str(paquete)},
+            files={"archivo": ("BITACORA.csv", b"NUMERO;VALOR\nHUS1;100")},
+        )
+        assert r.status_code == 400, r.text
+        assert "FACTURA y ACCION" in r.json()["detail"]
+
 
 class TestConsulta:
     def test_buscar_autocompleta_por_pedazo_de_factura(self, client, paquete):
