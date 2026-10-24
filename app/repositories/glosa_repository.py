@@ -538,10 +538,19 @@ class GlosaRepository:
         )
 
     def analytics(self) -> AnalyticsResult:
-        from datetime import datetime
-        from sqlalchemy import extract
+        from datetime import date
 
-        now = datetime.now()
+        from app.core.tz import ahora_bogota
+
+        # 24-10-2026, inventario con evidencia: el mes se filtraba con
+        # extract(year/month) sobre creado_en. Con la función sobre la columna
+        # el índice de fecha no sirve, y cada pantalla abierta recorría todas
+        # las glosas cada 30 s. Ahora es un rango, que sí usa el índice, y es
+        # el mes de Colombia: una glosa de las 8 p. m. del último día ya no
+        # cuenta para el mes siguiente (creado_en se guarda en hora universal).
+        hoy = ahora_bogota().date()
+        primero = date(hoy.year, hoy.month, 1)
+        siguiente = date(hoy.year + (hoy.month == 12), hoy.month % 12 + 1, 1)
 
         stats = (
             self.db.query(
@@ -550,8 +559,8 @@ class GlosaRepository:
                 func.sum(GlosaRecord.valor_aceptado),
             )
             .filter(
-                extract("year", GlosaRecord.creado_en) == now.year,
-                extract("month", GlosaRecord.creado_en) == now.month,
+                GlosaRecord.creado_en >= _inicio_del_dia_en_utc(primero),
+                GlosaRecord.creado_en < _inicio_del_dia_en_utc(siguiente),
             )
             .first()
         )
