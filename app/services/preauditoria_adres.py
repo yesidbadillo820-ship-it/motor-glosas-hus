@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.core.logging_utils import logger
 from app.utils.moneda import parse_valor_cop
+from app.utils.salida_de_bot import mensaje_de_salida
 from app.models.db import (
     FacturaAdresRecord,
     GlosaAdresRecord,
@@ -359,6 +360,21 @@ def _leer_temporal(contenido: bytes, sufijo: str, leer):
         tmp = Path(fh.name)
     try:
         return leer(tmp)
+    except SystemExit as exc:
+        # 24-10-2026. Los lectores de `preauditar_glosas_adres.py` nacieron
+        # para la consola: si no reconocen el encabezado se despiden con
+        # SystemExit, que pasaba de largo por la ruta y apagaba el motor para
+        # todos. Ahora es el ValueError que la ruta contesta con un 400.
+        raise ValueError(
+            mensaje_de_salida(
+                exc,
+                rutas={str(tmp): "el archivo que subió", tmp.name: "el archivo que subió"},
+                que_hacer=(
+                    "Revise que sea el archivo que pide la pantalla, sin cambiarle los "
+                    "títulos de las columnas, y vuelva a cargarlo."
+                ),
+            )
+        ) from exc
     finally:
         tmp.unlink(missing_ok=True)
 
