@@ -120,3 +120,18 @@ def test_la_pantalla_pinta_lo_que_quedo_en_la_mesa():
     rama = cuerpo[cuerpo.index("x.origen === 'MESA'") :][:700]
     for texto in ("Mesa #", "Acepta IPS", "Levanta EPS", "Ratificado", "x.mesa_id"):
         assert texto in rama, texto
+
+
+async def test_el_asistente_tambien_lo_sabe(cliente, db):
+    """El asistente IA arma su respuesta con el mismo expediente."""
+    import json
+
+    from app.services.asistente_maestro import execute_tool_asistente
+
+    gid = _glosa(db)
+    m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()
+    salida = json.loads(
+        await execute_tool_asistente("consultar_expediente", {"glosa_id": gid}, db, None)
+    )
+    (item,) = [x for x in salida["conciliaciones"] if x.get("origen") == "MESA"]
+    assert item["mesa_id"] == m["id"]
