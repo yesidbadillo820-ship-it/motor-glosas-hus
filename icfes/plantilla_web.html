@@ -2788,8 +2788,9 @@ function vAprende(){
     ejemplo resuelto paso a paso, el truco para el examen, tarjetas de memoria y un chequeo final.</p>`;
   h += `<div class="tarjeta heroe">${anillo(comp.tl ? comp.lh/comp.tl : 0, `${comp.lh}/${comp.tl}`, "lecciones", "var(--xp1)", "chico")}
     <div><span class="rot">Tarjetas de memoria</span><h2>Lo esencial, en tarjetas que se voltean</h2>
-      <p class="tenue mini">Diez tarjetas de las lecciones que ya hiciste. Dices si te la sabías y
-      las que no, vuelven.</p>
+      <p class="tenue mini">${comp.lh ? "Diez tarjetas de las lecciones que ya hiciste."
+        : "Todavía no has hecho lecciones: salen diez tarjetas de todas, para ver cuánto sabes ya."}
+      Dices si te la sabías y las que no, vuelven.</p>
       <button onclick="iniciarFlash()">${ic("cartas")} Repasar 10 tarjetas</button></div></div>`;
   h += `<div class="pestanas-area" role="group" aria-label="Área">` + ORDEN.map(a => {
     const del = LECCIONES.filter(l => l.area === a), hechas = del.filter(l => E.lecciones[l.id]).length;
@@ -3106,7 +3107,7 @@ function vLogros(){
     }).join("") + `</div></div>`;
   return h;
 }
-function verDiploma(){ diploma = true; pintar(); window.scrollTo(0,0); }
+function verDiploma(){ pararReto(); clase = null; flash = null; diploma = true; pintar(); window.scrollTo(0,0); }
 function vDiploma(){
   const c = E.config || {}, comp = completado(), hist = conGlobal(), ult = hist[hist.length-1];
   return `<div class="diploma entra"><span class="rot">Preparación Saber 11</span>
