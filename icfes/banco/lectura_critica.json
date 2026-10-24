@@ -362,6 +362,546 @@
       "correcta": 1,
       "explicacion": "«Pálida» remite al cuerpo desfalleciente y «muda» al silencio de quien ya no habla; el verso siguiente refuerza con «un presentimiento de amarguras infinitas» que la agita «hasta el más secreto fondo de las fibras». Todo el conjunto anuncia la muerte, que es el tema del poema.",
       "trampa": "El distractor más peligroso es «caminaba en silencio porque disfrutaba el paisaje»: toma «muda» como un silencio tranquilo e ignora «pálida» y el presentimiento. En poesía hay que leer los adjetivos juntos: uno solo casi nunca decide el sentido."
+    },
+    {
+      "id": "LC-021",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "componente": "Texto continuo literario",
+      "tema": "Comprensión literal de una narración",
+      "dificultad": 2,
+      "contexto": "Lea el siguiente fragmento del capítulo I de «Don Quijote de la Mancha» (1605), de Miguel de Cervantes.\n\n«En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor. Una olla de algo más vaca que carnero, salpicón las más noches, duelos y quebrantos los sábados, lentejas los viernes, algún palomino de añadidura los domingos, consumían las tres partes de su hacienda. […] Frisaba la edad de nuestro hidalgo con los cincuenta años; era de complexión recia, seco de carnes, enjuto de rostro, gran madrugador y amigo de la caza. […] En resolución, él se enfrascó tanto en su lectura, que se le pasaban las noches leyendo de claro en claro, y los días de turbio en turbio; y así, del poco dormir y del mucho leer, se le secó el celebro, de manera que vino a perder el juicio.»\n\nGlosario: «hacienda», los bienes y rentas de una persona; «celebro», forma antigua de «cerebro».",
+      "enunciado": "Según el fragmento, ¿qué hizo que el hidalgo perdiera el juicio?",
+      "opciones": [
+        "La pobreza en la que vivía.",
+        "La edad, que ya rondaba los cincuenta años.",
+        "Dormir poco y leer demasiado.",
+        "Las madrugadas que pasaba cazando."
+      ],
+      "correcta": 2,
+      "explicacion": "La causa está en la última oración: «del poco dormir y del mucho leer, se le secó el celebro, de manera que vino a perder el juicio». Ahí «del» tiene valor de causa (equivale a «por dormir poco y leer mucho») y «de manera que» anuncia la consecuencia. Cuando te pregunten qué produjo algo, busca en el texto esas marcas de causa y consecuencia.",
+      "trampa": "El distractor más peligroso es «la edad, que ya rondaba los cincuenta años»: el dato sí está en el texto («Frisaba la edad… con los cincuenta años»), pero el narrador no lo presenta como causa de nada. Que algo aparezca en el fragmento no lo convierte en la respuesta: tiene que responder justo lo que preguntan."
+    },
+    {
+      "id": "LC-022",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "componente": "Texto continuo literario",
+      "tema": "Inferencia a partir de detalles",
+      "dificultad": 4,
+      "contexto": "Lea el siguiente fragmento del capítulo I de «Don Quijote de la Mancha» (1605), de Miguel de Cervantes.\n\n«En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor. Una olla de algo más vaca que carnero, salpicón las más noches, duelos y quebrantos los sábados, lentejas los viernes, algún palomino de añadidura los domingos, consumían las tres partes de su hacienda. […] Frisaba la edad de nuestro hidalgo con los cincuenta años; era de complexión recia, seco de carnes, enjuto de rostro, gran madrugador y amigo de la caza. […] En resolución, él se enfrascó tanto en su lectura, que se le pasaban las noches leyendo de claro en claro, y los días de turbio en turbio; y así, del poco dormir y del mucho leer, se le secó el celebro, de manera que vino a perder el juicio.»\n\nGlosario: «hacienda», los bienes y rentas de una persona; «celebro», forma antigua de «cerebro».",
+      "enunciado": "La lista de lo que come el hidalgo en la semana le sirve al narrador para mostrar que",
+      "opciones": [
+        "era un hombre glotón que pasaba el día pensando en comida.",
+        "vivía con estrechez, pues la comida se le llevaba casi todo.",
+        "pertenecía a una familia noble y muy rica de la Mancha.",
+        "seguía una dieta estricta que le había mandado un médico."
+      ],
+      "correcta": 1,
+      "explicacion": "La clave está en la frase que cierra la lista: esas comidas «consumían las tres partes de su hacienda», es decir, tres cuartas partes de sus bienes y rentas. Y no son banquetes: lentejas, salpicón, una olla con más vaca que carnero (la vaca era entonces la carne más barata). El retrato se completa con el «rocín flaco» y la «adarga antigua». El narrador nunca escribe «era pobre»: lo muestra con detalles, y la pregunta pide reconstruir lo que esos detalles significan juntos.",
+      "trampa": "El distractor más peligroso es «era un hombre glotón»: la lista es larga y detallada, y eso hace pensar en alguien que vive para comer. Pero mira qué come y cuánto le cuesta: no es exceso, es escasez. Una enumeración larga no siempre significa abundancia; hay que mirar qué se enumera. Y lo de la familia rica cae por «hidalgo», que sí era un rango de nobleza, pero de la más baja."
+    },
+    {
+      "id": "LC-023",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "componente": "Texto continuo literario",
+      "tema": "Sentido de una expresión en contexto",
+      "dificultad": 3,
+      "contexto": "Lea el siguiente fragmento del capítulo I de «Don Quijote de la Mancha» (1605), de Miguel de Cervantes.\n\n«En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor. Una olla de algo más vaca que carnero, salpicón las más noches, duelos y quebrantos los sábados, lentejas los viernes, algún palomino de añadidura los domingos, consumían las tres partes de su hacienda. […] Frisaba la edad de nuestro hidalgo con los cincuenta años; era de complexión recia, seco de carnes, enjuto de rostro, gran madrugador y amigo de la caza. […] En resolución, él se enfrascó tanto en su lectura, que se le pasaban las noches leyendo de claro en claro, y los días de turbio en turbio; y así, del poco dormir y del mucho leer, se le secó el celebro, de manera que vino a perder el juicio.»\n\nGlosario: «hacienda», los bienes y rentas de una persona; «celebro», forma antigua de «cerebro».",
+      "enunciado": "La expresión «de cuyo nombre no quiero acordarme» indica que el narrador",
+      "opciones": [
+        "olvidó el nombre del pueblo donde vivía el hidalgo.",
+        "no sabe en qué región de España ocurre la historia.",
+        "considera que el nombre del pueblo es demasiado largo.",
+        "decide por su cuenta no decir el nombre del lugar."
+      ],
+      "correcta": 3,
+      "explicacion": "El verbo es «querer»: «no quiero acordarme» expresa una decisión, no una incapacidad. El narrador sí sabe el nombre, pero elige callarlo. Además, la región sí se dice: «la Mancha». Es una pregunta de lectura literal, pero exige leer el verbo exacto que usa el texto.",
+      "trampa": "El distractor más peligroso es «olvidó el nombre del pueblo»: es lo que uno entiende de afán, porque mucha gente cita la frase como si dijera «no me acuerdo». Pero «no quiero acordarme» no es «no puedo acordarme». En el examen, cambiar un verbo por otro parecido es una de las formas más comunes de armar un distractor."
+    },
+    {
+      "id": "LC-024",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "componente": "Texto continuo literario",
+      "tema": "Visión de mundo en un poema",
+      "dificultad": 4,
+      "contexto": "Lea el poema «Lo fatal», de Rubén Darío, publicado en «Cantos de vida y esperanza» (1905).\n\n«Dichoso el árbol, que es apenas sensitivo,\ny más la piedra dura porque esa ya no siente,\npues no hay dolor más grande que el dolor de ser vivo,\nni mayor pesadumbre que la vida consciente.\n\nSer y no saber nada, y ser sin rumbo cierto,\ny el temor de haber sido y un futuro terror…\nY el espanto seguro de estar mañana muerto,\ny sufrir por la vida y por la sombra y por\n\nlo que no conocemos y apenas sospechamos,\ny la carne que tienta con sus frescos racimos,\ny la tumba que aguarda con sus fúnebres ramos,\n¡y no saber adónde vamos,\nni de dónde venimos…!»",
+      "enunciado": "¿Cuál de las siguientes afirmaciones expresa mejor la visión de la vida que presenta el poema?",
+      "opciones": [
+        "Tener conciencia es lo que vuelve dolorosa la existencia humana.",
+        "La vida vale la pena por los placeres que ofrece.",
+        "La muerte es un descanso que el poeta espera con alegría.",
+        "La naturaleza es cruel con los seres que no pueden sentir."
+      ],
+      "correcta": 0,
+      "explicacion": "Los cuatro primeros versos plantean la idea y el resto la desarrolla. El árbol es «dichoso» porque siente poco, y la piedra lo es más «porque esa ya no siente»; enseguida llega la razón: «no hay dolor más grande que el dolor de ser vivo, / ni mayor pesadumbre que la vida consciente». Todo lo que sigue —no saber nada, el temor, el espanto de la muerte, no saber adónde vamos— son las cargas de quien se da cuenta de su propia vida.",
+      "trampa": "El distractor más peligroso es «la vida vale la pena por los placeres»: el poema sí nombra el placer («la carne que tienta con sus frescos racimos»), pero lo mete en la misma lista de angustias, al lado de «la tumba que aguarda». Una palabra positiva suelta no cambia el sentido de un texto: mira en qué lista la puso el autor. Y lo de la muerte como descanso choca con «el espanto seguro de estar mañana muerto»."
+    },
+    {
+      "id": "LC-025",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "componente": "Texto continuo literario",
+      "tema": "Lenguaje figurado en la narración",
+      "dificultad": 3,
+      "contexto": "Lea el comienzo del cuento «El almohadón de plumas» (1907), de Horacio Quiroga. Jordán es el esposo.\n\n«Su luna de miel fue un largo escalofrío. Rubia, angelical y tímida, el carácter duro de su marido heló sus soñadas niñerías de novia. Ella lo quería mucho, sin embargo, a veces con un ligero estremecimiento cuando volviendo de noche juntos por la calle, echaba una furtiva mirada a la alta estatura de Jordán, mudo desde hacía una hora. Él, por su parte, la amaba profundamente, sin darlo a conocer.\nDurante tres meses —se habían casado en abril— vivieron una dicha especial. Sin duda hubiera ella deseado menos severidad en ese rígido cielo de amor, más expansiva e incauta ternura; pero el impasible semblante de su marido la contenía siempre.»",
+      "enunciado": "En el fragmento, la frase «Su luna de miel fue un largo escalofrío» anticipa que",
+      "opciones": [
+        "los recién casados viajaron a un lugar de clima muy frío.",
+        "el matrimonio duró muy poco tiempo.",
+        "la vida de casados estuvo marcada por la frialdad y cierto temor.",
+        "la esposa tenía un carácter más duro que el de su marido."
+      ],
+      "correcta": 2,
+      "explicacion": "«Escalofrío» está en sentido figurado: es la sensación de frío que producen el miedo o la tensión. El resto del fragmento confirma esa lectura: el «carácter duro» del marido «heló» las ilusiones de ella, ella sentía «un ligero estremecimiento» al mirarlo y deseaba «menos severidad en ese rígido cielo de amor». Son palabras de frío y rigidez aplicadas a una relación, no al clima.",
+      "trampa": "El distractor más peligroso es «viajaron a un lugar de clima muy frío»: lee la metáfora al pie de la letra. En un texto literario, cuando una palabra física (frío, helar, rígido) se repite para hablar de personas, casi siempre describe una emoción. El del carácter duro de la esposa invierte los papeles: el texto le atribuye la dureza a él."
+    },
+    {
+      "id": "LC-026",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "componente": "Texto continuo literario",
+      "tema": "Tipo de narrador",
+      "dificultad": 4,
+      "contexto": "Lea el comienzo del cuento «El almohadón de plumas» (1907), de Horacio Quiroga. Jordán es el esposo.\n\n«Su luna de miel fue un largo escalofrío. Rubia, angelical y tímida, el carácter duro de su marido heló sus soñadas niñerías de novia. Ella lo quería mucho, sin embargo, a veces con un ligero estremecimiento cuando volviendo de noche juntos por la calle, echaba una furtiva mirada a la alta estatura de Jordán, mudo desde hacía una hora. Él, por su parte, la amaba profundamente, sin darlo a conocer.\nDurante tres meses —se habían casado en abril— vivieron una dicha especial. Sin duda hubiera ella deseado menos severidad en ese rígido cielo de amor, más expansiva e incauta ternura; pero el impasible semblante de su marido la contenía siempre.»",
+      "enunciado": "¿Desde qué punto de vista se cuenta el fragmento?",
+      "opciones": [
+        "Desde la esposa, que cuenta en primera persona su propio matrimonio.",
+        "Desde Jordán, que recuerda en primera persona sus meses de casado.",
+        "Desde un testigo que solo cuenta lo que cualquiera vería desde afuera.",
+        "Desde un narrador externo que sabe lo que sienten los dos, aun lo que callan."
+      ],
+      "correcta": 3,
+      "explicacion": "El texto está en tercera persona («ella lo quería», «él la amaba»), así que no habla ninguno de los esposos. Y el narrador sabe cosas que nadie vería desde afuera: que ella deseaba más ternura y que él «la amaba profundamente, sin darlo a conocer». Si un sentimiento no se da a conocer, solo puede contarlo un narrador que entra en la mente de los personajes: un narrador omnisciente.",
+      "trampa": "El distractor más peligroso es el del testigo: la escena del regreso de noche por la calle parece vista desde afuera. Pero un testigo no podría saber lo que Jordán siente «sin darlo a conocer». Para identificar el narrador, busca la frase que revele un pensamiento o un sentimiento oculto: esa frase decide."
+    },
+    {
+      "id": "LC-027",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "componente": "Texto continuo informativo",
+      "tema": "Sentido de una expresión en contexto",
+      "dificultad": 3,
+      "contexto": "Lea el siguiente fragmento del ensayo «Nuestra América» (1891), de José Martí.\n\n«Cree el aldeano vanidoso que el mundo entero es su aldea, y con tal que él quede de alcalde, o le mortifique al rival que le quitó la novia, o le crezcan en la alcancía los ahorros, ya da por bueno el orden universal, sin saber de los gigantes que llevan siete leguas en las botas y le pueden poner la bota encima, ni de la pelea de los cometas en el cielo, que van por el aire dormidos engullendo mundos. Lo que quede de aldea en América ha de despertar. Estos tiempos no son para acostarse con el pañuelo a la cabeza, sino con las armas de almohada, como los varones de Juan de Castellanos: las armas del juicio, que vencen a las otras. Trincheras de ideas valen más que trincheras de piedra.»",
+      "enunciado": "En el fragmento, «las armas del juicio» se refiere a",
+      "opciones": [
+        "las armas de fuego que deben tener listas los pueblos de América.",
+        "las ideas y el pensamiento, que el autor pone por encima de la fuerza.",
+        "los tribunales que juzgan a los aldeanos vanidosos.",
+        "las espadas que usaban los soldados de la Conquista."
+      ],
+      "correcta": 1,
+      "explicacion": "El propio texto aclara la expresión en las palabras que siguen: «las armas del juicio, que vencen a las otras. Trincheras de ideas valen más que trincheras de piedra». «Juicio» es aquí la capacidad de pensar con criterio, y la última oración lo confirma al oponer las ideas a las piedras. Cuando una expresión parezca rara, lee la oración siguiente: muchas veces el autor la explica ahí mismo.",
+      "trampa": "El distractor más peligroso es «las espadas que usaban los soldados de la Conquista»: el texto sí menciona a «los varones de Juan de Castellanos», el cronista que cantó a los conquistadores, y eso hace pensar en armas de verdad. Pero Martí usa esa imagen para darle la vuelta: las armas que pide no son las de ellos, sino «las del juicio, que vencen a las otras»."
+    },
+    {
+      "id": "LC-028",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "componente": "Texto continuo informativo",
+      "tema": "Intención del autor",
+      "dificultad": 4,
+      "contexto": "Lea el siguiente fragmento del ensayo «Nuestra América» (1891), de José Martí.\n\n«Cree el aldeano vanidoso que el mundo entero es su aldea, y con tal que él quede de alcalde, o le mortifique al rival que le quitó la novia, o le crezcan en la alcancía los ahorros, ya da por bueno el orden universal, sin saber de los gigantes que llevan siete leguas en las botas y le pueden poner la bota encima, ni de la pelea de los cometas en el cielo, que van por el aire dormidos engullendo mundos. Lo que quede de aldea en América ha de despertar. Estos tiempos no son para acostarse con el pañuelo a la cabeza, sino con las armas de almohada, como los varones de Juan de Castellanos: las armas del juicio, que vencen a las otras. Trincheras de ideas valen más que trincheras de piedra.»",
+      "enunciado": "Con la figura del «aldeano vanidoso», el autor busca principalmente",
+      "opciones": [
+        "criticar a quien, contento con su pequeño mundo, no ve los peligros que vienen de afuera.",
+        "elogiar la vida tranquila de los pueblos pequeños frente al ruido de las grandes ciudades.",
+        "describir con exactitud las costumbres de los campesinos de América Latina.",
+        "proponer que los alcaldes de las aldeas sean escogidos por voto popular."
+      ],
+      "correcta": 0,
+      "explicacion": "El aldeano se conforma con quedar de alcalde, vengarse del rival o ver crecer sus ahorros, y con eso «ya da por bueno el orden universal», sin saber de los gigantes que «le pueden poner la bota encima». Es una crítica a la mirada estrecha y confiada. La frase siguiente revela que el aldeano es una figura: «Lo que quede de aldea en América ha de despertar» habla de los pueblos del continente, no de una persona en un caserío.",
+      "trampa": "El distractor más peligroso es «describir las costumbres de los campesinos»: toma la figura al pie de la letra. Martí no habla de campesinos de verdad; usa la aldea como imagen de una mentalidad. La pista está en «Lo que quede de aldea en América»: ningún continente es literalmente una aldea."
+    },
+    {
+      "id": "LC-029",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "componente": "Texto continuo informativo",
+      "tema": "Tesis de una columna de opinión",
+      "dificultad": 3,
+      "contexto": "Lea la siguiente columna de opinión (texto escrito para este sistema).\n\n**Madrugar no es lo mismo que rendir**\n\n«En muchos colegios de Colombia la primera clase empieza antes de las siete de la mañana. Para un adulto, levantarse a las cinco es un sacrificio; para un adolescente es, además, una pelea contra su propio cuerpo. Durante la adolescencia el reloj biológico se corre: la melatonina, la hormona que le avisa al cuerpo que es hora de dormir, empieza a liberarse más tarde que en la infancia. Por eso a un muchacho de quince años no le da sueño a las nueve de la noche, aunque se acueste a esa hora. Si a eso se suma que los especialistas recomiendan entre ocho y diez horas de sueño a esa edad, la cuenta no cierra: muchos llegan al salón habiendo dormido seis.\nSe dirá que el problema se arregla con disciplina: apagar el celular y acostarse temprano. La disciplina ayuda, pero no mueve el reloj biológico; acostarse temprano sin sueño es pasar una hora mirando el techo. Tampoco se trata de que cada quien llegue a la hora que quiera. Se trata de algo más modesto: que el horario escolar tenga en cuenta cómo funciona el cuerpo de quienes lo cumplen.\nEn muchos casos, correr la hora de entrada no exige más profesores ni más salones. Lo que tiene que cambiar es una costumbre, y eso es lo más difícil de mover.»",
+      "enunciado": "¿Cuál es la tesis que defiende el autor de la columna?",
+      "opciones": [
+        "Los adolescentes duermen poco porque usan demasiado el celular en la noche.",
+        "Cada estudiante debería poder escoger la hora a la que llega al colegio.",
+        "Los colegios necesitan contratar más profesores para mejorar el rendimiento.",
+        "El horario escolar debería ajustarse a cómo funciona el sueño de los adolescentes."
+      ],
+      "correcta": 3,
+      "explicacion": "La tesis aparece formulada al final del segundo párrafo: «que el horario escolar tenga en cuenta cómo funciona el cuerpo de quienes lo cumplen». El primer párrafo la prepara con razones (el reloj biológico se corre y a esa edad se recomiendan entre ocho y diez horas de sueño) y el tercero responde a una posible duda sobre su costo. El título lo resume: madrugar no es lo mismo que rendir.",
+      "trampa": "El distractor más peligroso es «duermen poco porque usan demasiado el celular»: el celular sí aparece, pero dentro de la objeción que el autor anuncia con «Se dirá que…» para luego responderla. Y el de que cada quien escoja su hora lo descarta el texto con todas las letras: «Tampoco se trata de que cada quien llegue a la hora que quiera»."
+    },
+    {
+      "id": "LC-030",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "componente": "Texto continuo informativo",
+      "tema": "Función de la contraargumentación",
+      "dificultad": 4,
+      "contexto": "Lea la siguiente columna de opinión (texto escrito para este sistema).\n\n**Madrugar no es lo mismo que rendir**\n\n«En muchos colegios de Colombia la primera clase empieza antes de las siete de la mañana. Para un adulto, levantarse a las cinco es un sacrificio; para un adolescente es, además, una pelea contra su propio cuerpo. Durante la adolescencia el reloj biológico se corre: la melatonina, la hormona que le avisa al cuerpo que es hora de dormir, empieza a liberarse más tarde que en la infancia. Por eso a un muchacho de quince años no le da sueño a las nueve de la noche, aunque se acueste a esa hora. Si a eso se suma que los especialistas recomiendan entre ocho y diez horas de sueño a esa edad, la cuenta no cierra: muchos llegan al salón habiendo dormido seis.\nSe dirá que el problema se arregla con disciplina: apagar el celular y acostarse temprano. La disciplina ayuda, pero no mueve el reloj biológico; acostarse temprano sin sueño es pasar una hora mirando el techo. Tampoco se trata de que cada quien llegue a la hora que quiera. Se trata de algo más modesto: que el horario escolar tenga en cuenta cómo funciona el cuerpo de quienes lo cumplen.\nEn muchos casos, correr la hora de entrada no exige más profesores ni más salones. Lo que tiene que cambiar es una costumbre, y eso es lo más difícil de mover.»",
+      "enunciado": "El segundo párrafo, que empieza con «Se dirá que…», cumple en la columna la función de",
+      "opciones": [
+        "mostrar que el autor cambió de opinión y ahora defiende la disciplina.",
+        "introducir un tema nuevo, el celular, que no tiene relación con el horario.",
+        "anticipar una objeción a la tesis y responderla para fortalecerla.",
+        "resumir los datos científicos presentados en el primer párrafo."
+      ],
+      "correcta": 2,
+      "explicacion": "«Se dirá que…» es una fórmula clásica para presentar lo que diría alguien en contra. El autor concede una parte («La disciplina ayuda») y enseguida la limita («pero no mueve el reloj biológico»). Responder por adelantado a la crítica más obvia es una estrategia argumentativa —la contraargumentación— que hace más sólida la tesis.",
+      "trampa": "El distractor más peligroso es «el autor cambió de opinión»: se apoya en «La disciplina ayuda», que es una concesión. Conceder un punto no es cambiar de bando: fíjate en lo que viene después del «pero», que es donde el autor dice lo que de verdad piensa."
+    },
+    {
+      "id": "LC-031",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "componente": "Texto continuo informativo",
+      "tema": "Fortalecer un argumento",
+      "dificultad": 5,
+      "contexto": "Lea la siguiente columna de opinión (texto escrito para este sistema).\n\n**Madrugar no es lo mismo que rendir**\n\n«En muchos colegios de Colombia la primera clase empieza antes de las siete de la mañana. Para un adulto, levantarse a las cinco es un sacrificio; para un adolescente es, además, una pelea contra su propio cuerpo. Durante la adolescencia el reloj biológico se corre: la melatonina, la hormona que le avisa al cuerpo que es hora de dormir, empieza a liberarse más tarde que en la infancia. Por eso a un muchacho de quince años no le da sueño a las nueve de la noche, aunque se acueste a esa hora. Si a eso se suma que los especialistas recomiendan entre ocho y diez horas de sueño a esa edad, la cuenta no cierra: muchos llegan al salón habiendo dormido seis.\nSe dirá que el problema se arregla con disciplina: apagar el celular y acostarse temprano. La disciplina ayuda, pero no mueve el reloj biológico; acostarse temprano sin sueño es pasar una hora mirando el techo. Tampoco se trata de que cada quien llegue a la hora que quiera. Se trata de algo más modesto: que el horario escolar tenga en cuenta cómo funciona el cuerpo de quienes lo cumplen.\nEn muchos casos, correr la hora de entrada no exige más profesores ni más salones. Lo que tiene que cambiar es una costumbre, y eso es lo más difícil de mover.»",
+      "enunciado": "¿Cuál de los siguientes hallazgos fortalecería MÁS el argumento de la columna?",
+      "opciones": [
+        "Que en colegios que retrasaron la entrada, los estudiantes durmieran más y rindieran mejor.",
+        "Que los adolescentes que usan el celular antes de acostarse se demoren más en quedarse dormidos.",
+        "Que la mayoría de los adultos colombianos prefiera levantarse antes de las seis de la mañana.",
+        "Que en varios países de Europa la jornada escolar también empiece muy temprano."
+      ],
+      "correcta": 0,
+      "explicacion": "La columna sostiene que mover la hora de entrada ayudaría a que los adolescentes rindan más. El hallazgo más fuerte es el que pone a prueba justo eso: colegios que ya hicieron el cambio y obtuvieron el resultado que el autor predice. Las demás opciones hablan de otra cosa (los gustos de los adultos) o van más bien en contra del argumento.",
+      "trampa": "El distractor más peligroso es el del celular antes de acostarse: suena muy razonable y habla del sueño, pero apoya la objeción del «Se dirá que…» (el problema sería de disciplina), no la tesis del autor. Para fortalecer un argumento no basta con hablar del mismo tema: hay que darle la razón a su conclusión."
+    },
+    {
+      "id": "LC-032",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "componente": "Texto continuo informativo",
+      "tema": "Información explícita en un texto expositivo",
+      "dificultad": 2,
+      "contexto": "Lea el siguiente texto informativo (escrito para este sistema).\n\n**El páramo, una esponja en la montaña**\n\n«Por encima de los bosques andinos, más o menos desde los 3.000 metros de altura, empieza el páramo: un ecosistema de pajonales, musgos y frailejones propio de las altas montañas tropicales. Colombia tiene cerca de la mitad de los páramos del planeta.\nSu importancia no está en que llueva mucho, sino en lo que hace con el agua. El suelo del páramo, oscuro y cargado de materia orgánica, funciona como una esponja: absorbe la lluvia y la humedad de la neblina, y las va soltando poco a poco durante meses. Gracias a ese almacenamiento lento, muchos ríos que nacen en el páramo siguen corriendo en la temporada seca.\nEl problema es que esa esponja se daña fácil y se recupera despacio. Un frailejón crece alrededor de un centímetro al año, así que uno de un metro de alto puede tener cerca de un siglo. Cuando un potrero o un cultivo reemplaza el pajonal, el suelo se compacta y pierde buena parte de su capacidad de guardar agua. Lo que se daña en pocos años puede tardar generaciones en recuperarse.»",
+      "enunciado": "Según el texto, ¿por qué muchos ríos que nacen en el páramo siguen corriendo en la temporada seca?",
+      "opciones": [
+        "Porque en el páramo llueve más que en cualquier otro ecosistema.",
+        "Porque el suelo guarda el agua y la va soltando poco a poco.",
+        "Porque los frailejones crecen un centímetro cada año.",
+        "Porque Colombia tiene cerca de la mitad de los páramos del planeta."
+      ],
+      "correcta": 1,
+      "explicacion": "La respuesta está en el segundo párrafo: el suelo «funciona como una esponja: absorbe la lluvia y la humedad de la neblina, y las va soltando poco a poco durante meses. Gracias a ese almacenamiento lento, muchos ríos… siguen corriendo». La expresión «Gracias a» une la causa (el almacenamiento lento) con el efecto (los ríos que no se secan).",
+      "trampa": "El distractor más peligroso es «en el páramo llueve más que en cualquier otro ecosistema»: es lo que uno supondría, y por eso el texto lo niega de entrada: «Su importancia no está en que llueva mucho, sino en lo que hace con el agua». Los otros dos son datos que sí aparecen en el texto, pero no explican lo que se pregunta."
+    },
+    {
+      "id": "LC-033",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "componente": "Texto continuo informativo",
+      "tema": "Inferencia que conecta dos párrafos",
+      "dificultad": 4,
+      "contexto": "Lea el siguiente texto informativo (escrito para este sistema).\n\n**El páramo, una esponja en la montaña**\n\n«Por encima de los bosques andinos, más o menos desde los 3.000 metros de altura, empieza el páramo: un ecosistema de pajonales, musgos y frailejones propio de las altas montañas tropicales. Colombia tiene cerca de la mitad de los páramos del planeta.\nSu importancia no está en que llueva mucho, sino en lo que hace con el agua. El suelo del páramo, oscuro y cargado de materia orgánica, funciona como una esponja: absorbe la lluvia y la humedad de la neblina, y las va soltando poco a poco durante meses. Gracias a ese almacenamiento lento, muchos ríos que nacen en el páramo siguen corriendo en la temporada seca.\nEl problema es que esa esponja se daña fácil y se recupera despacio. Un frailejón crece alrededor de un centímetro al año, así que uno de un metro de alto puede tener cerca de un siglo. Cuando un potrero o un cultivo reemplaza el pajonal, el suelo se compacta y pierde buena parte de su capacidad de guardar agua. Lo que se daña en pocos años puede tardar generaciones en recuperarse.»",
+      "enunciado": "Si se relacionan el segundo y el tercer párrafo, ¿qué se puede esperar de un río que nace en un páramo convertido en potrero?",
+      "opciones": [
+        "Que conserve su caudal, porque sobre el páramo sigue lloviendo lo mismo.",
+        "Que se seque por completo apenas se tumbe el primer frailejón.",
+        "Que tenga más agua en la temporada seca, porque el potrero no absorbe la lluvia.",
+        "Que lleve menos agua en la temporada seca, porque el suelo ya no la guarda igual."
+      ],
+      "correcta": 3,
+      "explicacion": "El segundo párrafo explica que los ríos corren en temporada seca porque el suelo guarda el agua; el tercero dice que el potrero compacta el suelo y le quita «buena parte de su capacidad de guardar agua». Al juntar las dos ideas, sin esa reserva el río recibe menos agua en los meses sin lluvia. Es una inferencia: el texto no lo dice en una sola frase, pero se deduce al conectar dos partes.",
+      "trampa": "El distractor más peligroso es «conserve su caudal, porque sigue lloviendo lo mismo»: vuelve a la idea que el texto niega desde el principio, que lo importante es cuánto llueve. El de que se seque «por completo» con el primer frailejón exagera: el texto habla de perder «buena parte» de la capacidad, no toda y no de inmediato."
+    },
+    {
+      "id": "LC-034",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "componente": "Texto continuo filosófico",
+      "tema": "Definición de un concepto filosófico",
+      "dificultad": 3,
+      "contexto": "Lea el siguiente fragmento del ensayo «Respuesta a la pregunta: ¿qué es la Ilustración?» (1784), de Immanuel Kant (traducción libre para este sistema).\n\n«La Ilustración es la salida del ser humano de su minoría de edad, de la cual él mismo es culpable. Minoría de edad es la incapacidad de servirse del propio entendimiento sin la guía de otro. Uno mismo es culpable de ella cuando su causa no está en la falta de entendimiento, sino en la falta de decisión y de valor para servirse de él sin la guía de otro. ¡Sapere aude! ¡Ten el valor de servirte de tu propio entendimiento!: ese es el lema de la Ilustración.\nLa pereza y la cobardía son las causas por las que tantos seres humanos, aunque hace tiempo la naturaleza los liberó de toda guía ajena, siguen siendo con gusto menores de edad durante toda su vida; y por eso es tan fácil que otros se erijan en sus tutores. ¡Es tan cómodo ser menor de edad! Si tengo un libro que piensa por mí, un guía espiritual que tiene conciencia por mí, un médico que juzga por mí lo que debo comer, entonces no necesito esforzarme. No tengo necesidad de pensar, con tal de que pueda pagar: otros se encargarán por mí de esa fastidiosa tarea.»\n\nGlosario: «Sapere aude» es una expresión latina que significa «atrévete a saber».",
+      "enunciado": "Según el texto, la «minoría de edad» es",
+      "opciones": [
+        "la etapa de la vida antes de cumplir la mayoría de edad legal.",
+        "la falta de inteligencia de las personas que no han estudiado.",
+        "la incapacidad de usar el propio entendimiento sin que otro lo guíe.",
+        "la obediencia que los hijos les deben a sus padres y maestros."
+      ],
+      "correcta": 2,
+      "explicacion": "Kant define el término en la segunda oración: «Minoría de edad es la incapacidad de servirse del propio entendimiento sin la guía de otro». Los textos filosóficos suelen tomar una palabra común y darle un sentido propio; cuando eso pasa, vale la definición del autor, no la del diccionario ni la de la vida diaria.",
+      "trampa": "El distractor más peligroso es «la etapa de la vida antes de cumplir la mayoría de edad legal»: es el significado de todos los días, y por eso se marca sin leer la definición. El de la falta de inteligencia también atrae, pero el texto lo descarta: la culpa no está «en la falta de entendimiento, sino en la falta de decisión y de valor»."
+    },
+    {
+      "id": "LC-035",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "componente": "Texto continuo filosófico",
+      "tema": "Función del ejemplo",
+      "dificultad": 4,
+      "contexto": "Lea el siguiente fragmento del ensayo «Respuesta a la pregunta: ¿qué es la Ilustración?» (1784), de Immanuel Kant (traducción libre para este sistema).\n\n«La Ilustración es la salida del ser humano de su minoría de edad, de la cual él mismo es culpable. Minoría de edad es la incapacidad de servirse del propio entendimiento sin la guía de otro. Uno mismo es culpable de ella cuando su causa no está en la falta de entendimiento, sino en la falta de decisión y de valor para servirse de él sin la guía de otro. ¡Sapere aude! ¡Ten el valor de servirte de tu propio entendimiento!: ese es el lema de la Ilustración.\nLa pereza y la cobardía son las causas por las que tantos seres humanos, aunque hace tiempo la naturaleza los liberó de toda guía ajena, siguen siendo con gusto menores de edad durante toda su vida; y por eso es tan fácil que otros se erijan en sus tutores. ¡Es tan cómodo ser menor de edad! Si tengo un libro que piensa por mí, un guía espiritual que tiene conciencia por mí, un médico que juzga por mí lo que debo comer, entonces no necesito esforzarme. No tengo necesidad de pensar, con tal de que pueda pagar: otros se encargarán por mí de esa fastidiosa tarea.»\n\nGlosario: «Sapere aude» es una expresión latina que significa «atrévete a saber».",
+      "enunciado": "Los ejemplos del libro, el guía espiritual y el médico cumplen en el texto la función de",
+      "opciones": [
+        "mostrar lo cómodo que resulta dejar que otros piensen y decidan por uno.",
+        "demostrar que los libros, la religión y la medicina le hacen daño a la gente.",
+        "explicar que solo los expertos deberían tomar las decisiones importantes.",
+        "criticar que haya que pagar por servicios como la salud o la educación."
+      ],
+      "correcta": 0,
+      "explicacion": "Los tres ejemplos vienen justo después de la exclamación «¡Es tan cómodo ser menor de edad!» y la ilustran: en cada caso, alguien hace por mí lo que yo podría hacer con mi propio entendimiento. Kant no ataca a los libros ni a los médicos; ataca la costumbre de entregarles el propio juicio para ahorrarse el esfuerzo de pensar.",
+      "trampa": "El distractor más peligroso es «demostrar que los libros, la religión y la medicina le hacen daño a la gente»: confunde el objeto del ejemplo con la crítica. Lo que el texto cuestiona es el «por mí» (un libro que piensa por mí), no el libro. El del pago se agarra de «con tal de que pueda pagar», pero esa frase muestra lo fácil que es delegar, no critica los precios."
+    },
+    {
+      "id": "LC-036",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "componente": "Texto continuo filosófico",
+      "tema": "Aplicación de un concepto a un caso",
+      "dificultad": 5,
+      "contexto": "Lea el siguiente fragmento del ensayo «Respuesta a la pregunta: ¿qué es la Ilustración?» (1784), de Immanuel Kant (traducción libre para este sistema).\n\n«La Ilustración es la salida del ser humano de su minoría de edad, de la cual él mismo es culpable. Minoría de edad es la incapacidad de servirse del propio entendimiento sin la guía de otro. Uno mismo es culpable de ella cuando su causa no está en la falta de entendimiento, sino en la falta de decisión y de valor para servirse de él sin la guía de otro. ¡Sapere aude! ¡Ten el valor de servirte de tu propio entendimiento!: ese es el lema de la Ilustración.\nLa pereza y la cobardía son las causas por las que tantos seres humanos, aunque hace tiempo la naturaleza los liberó de toda guía ajena, siguen siendo con gusto menores de edad durante toda su vida; y por eso es tan fácil que otros se erijan en sus tutores. ¡Es tan cómodo ser menor de edad! Si tengo un libro que piensa por mí, un guía espiritual que tiene conciencia por mí, un médico que juzga por mí lo que debo comer, entonces no necesito esforzarme. No tengo necesidad de pensar, con tal de que pueda pagar: otros se encargarán por mí de esa fastidiosa tarea.»\n\nGlosario: «Sapere aude» es una expresión latina que significa «atrévete a saber».",
+      "enunciado": "¿Cuál de estas situaciones ilustra MEJOR una minoría de edad «de la cual él mismo es culpable», en el sentido del texto?",
+      "opciones": [
+        "Un niño de seis años que necesita que un adulto lo ayude a cruzar la calle.",
+        "Una estudiante capaz de resolver un ejercicio que prefiere copiarlo para no pensar.",
+        "Una persona con una lesión cerebral grave que necesita que otros decidan por ella.",
+        "Un paciente que sigue el tratamiento después de entender bien su diagnóstico."
+      ],
+      "correcta": 1,
+      "explicacion": "Kant pone dos condiciones para que uno sea culpable de su minoría de edad: tener entendimiento suficiente y, aun así, no usarlo por falta de decisión o de valor (la «pereza» y la «cobardía»). La estudiante cumple las dos: es capaz, pero prefiere que otro piense por ella. En los casos del niño y de la persona con la lesión, la causa sí está en la falta de entendimiento, y el paciente que entiende su diagnóstico está usando su propio juicio.",
+      "trampa": "El distractor más peligroso es el del niño de seis años: es el ejemplo más literal de «menor de edad» y por eso se escoge rápido. Pero Kant habla de una minoría que no depende de la edad sino de la actitud. El del paciente también confunde: seguir el consejo de un experto no es minoría de edad si uno entiende por qué lo sigue."
+    },
+    {
+      "id": "LC-037",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "componente": "Texto continuo filosófico",
+      "tema": "Tesis de un texto filosófico",
+      "dificultad": 3,
+      "contexto": "Lea el siguiente fragmento del libro «Sobre la libertad» (1859), de John Stuart Mill (traducción libre para este sistema).\n\n«El único propósito con el que puede ejercerse legítimamente el poder sobre cualquier miembro de una comunidad civilizada, en contra de su voluntad, es evitar que perjudique a otros. Su propio bien, físico o moral, no es justificación suficiente. Nadie puede ser obligado con justicia a hacer o a dejar de hacer algo porque eso sea mejor para él, porque lo vaya a hacer más feliz o porque, en opinión de otros, hacerlo sería sabio o incluso correcto. Esas son buenas razones para discutir con él, para razonar con él, para persuadirlo o para rogarle, pero no para obligarlo ni para causarle algún mal si actúa de otro modo. […] Sobre sí mismo, sobre su propio cuerpo y su propia mente, el individuo es soberano.»",
+      "enunciado": "Según el texto, ¿en qué único caso se justifica obligar a una persona a hacer algo en contra de su voluntad?",
+      "opciones": [
+        "Cuando hacerlo la va a volver más feliz.",
+        "Cuando la mayoría opina que su conducta es incorrecta.",
+        "Cuando hay que proteger su propia salud física.",
+        "Cuando hay que evitar que les haga daño a otros."
+      ],
+      "correcta": 3,
+      "explicacion": "La primera oración lo dice y usa la palabra «único»: el poder solo puede ejercerse contra la voluntad de alguien para «evitar que perjudique a otros». Las demás opciones son justamente las razones que Mill descarta una por una: su propio bien físico, su felicidad y la opinión de los demás.",
+      "trampa": "El distractor más peligroso es «proteger su propia salud física»: para muchos es la razón más aceptable, pero el texto la rechaza expresamente («Su propio bien, físico o moral, no es justificación suficiente»). En los textos filosóficos, las opciones que suenan sensatas según nuestras propias ideas son las más peligrosas: la pregunta es qué dice el autor, no qué pensamos nosotros."
+    },
+    {
+      "id": "LC-038",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "componente": "Texto continuo filosófico",
+      "tema": "Aplicación de un principio a casos",
+      "dificultad": 4,
+      "contexto": "Lea el siguiente fragmento del libro «Sobre la libertad» (1859), de John Stuart Mill (traducción libre para este sistema).\n\n«El único propósito con el que puede ejercerse legítimamente el poder sobre cualquier miembro de una comunidad civilizada, en contra de su voluntad, es evitar que perjudique a otros. Su propio bien, físico o moral, no es justificación suficiente. Nadie puede ser obligado con justicia a hacer o a dejar de hacer algo porque eso sea mejor para él, porque lo vaya a hacer más feliz o porque, en opinión de otros, hacerlo sería sabio o incluso correcto. Esas son buenas razones para discutir con él, para razonar con él, para persuadirlo o para rogarle, pero no para obligarlo ni para causarle algún mal si actúa de otro modo. […] Sobre sí mismo, sobre su propio cuerpo y su propia mente, el individuo es soberano.»",
+      "enunciado": "¿Cuál de las siguientes normas sería MÁS difícil de justificar con el principio que defiende el autor?",
+      "opciones": [
+        "Prohibir manejar un carro después de haber tomado licor.",
+        "Multar a una fábrica que bota sus desechos al río de un pueblo.",
+        "Multar a un adulto por comer comida chatarra en su propia casa.",
+        "Prohibir fumar dentro de un bus lleno de pasajeros."
+      ],
+      "correcta": 2,
+      "explicacion": "El principio de Mill permite obligar a alguien solo para evitar que perjudique a otros. Manejar borracho pone en riesgo a peatones y conductores, la fábrica contamina el agua de todo un pueblo y el humo en un bus lo respiran los demás pasajeros. Comer comida chatarra en la casa, en cambio, solo afecta a quien la come: multarlo sería obligarlo «por su propio bien», justo lo que el texto rechaza.",
+      "trampa": "El distractor más peligroso es «prohibir manejar después de tomar licor»: hay quien piensa que el borracho solo se arriesga a sí mismo, pero al volante pone en peligro a otros, así que el principio de Mill sí permite prohibirlo. Para aplicar un principio, pregúntate en cada caso quién sale perjudicado."
+    },
+    {
+      "id": "LC-039",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "componente": "Texto continuo filosófico",
+      "tema": "Reconocer una alegoría",
+      "dificultad": 3,
+      "contexto": "Lea el siguiente fragmento del libro VII de «La República», de Platón (versión libre para este sistema). Sócrates conversa con Glaucón.\n\n«—Imagina unos hombres que viven en una morada subterránea, en forma de caverna, con una larga entrada abierta a la luz. Están allí desde niños, encadenados por las piernas y el cuello, de modo que no pueden moverse ni volver la cabeza, y solo ven lo que tienen delante. Detrás de ellos, arriba y a lo lejos, arde un fuego; y entre el fuego y los prisioneros pasa un camino elevado, a lo largo del cual se ha levantado un muro bajo, como el biombo que ponen los titiriteros entre ellos y el público para mostrar por encima sus muñecos.\n—Ya lo veo —dijo.\n—Mira ahora, a lo largo de ese muro, unos hombres que llevan toda clase de objetos que sobresalen por encima de él: figuras de personas y de animales hechas de piedra, de madera y de toda clase de materiales.\n—Extraña imagen es esa, y extraños prisioneros.\n—Semejantes a nosotros —respondí—. ¿Crees que esos hombres han visto, de sí mismos y de los demás, otra cosa que las sombras que el fuego proyecta sobre la pared de la caverna que tienen enfrente?\n—¿Cómo iban a ver otra cosa, si toda la vida los obligan a tener la cabeza inmóvil?\n—Entonces, esos hombres no tendrían por verdadera ninguna otra cosa que las sombras de los objetos fabricados.»",
+      "enunciado": "Con la respuesta «Semejantes a nosotros», Sócrates indica que la imagen de la caverna",
+      "opciones": [
+        "es una comparación que habla de la condición de todos los seres humanos.",
+        "describe una cárcel subterránea que existía en la antigua Grecia.",
+        "es un cuento fantástico sin ninguna relación con la vida real.",
+        "critica a los titiriteros que engañaban al público con sus muñecos."
+      ],
+      "correcta": 0,
+      "explicacion": "Glaucón dice que es una imagen extraña con unos prisioneros extraños; Sócrates le contesta que se parecen a nosotros. Esa frase cambia la manera de leer todo el pasaje: la caverna no es un lugar real sino una alegoría, una imagen en la que cada elemento representa algo de la condición humana, como tomar por realidad lo que apenas son sombras.",
+      "trampa": "El distractor más peligroso es «describe una cárcel subterránea que existía en la antigua Grecia»: lee la caverna al pie de la letra, como si fuera una noticia. El de los titiriteros también atrapa porque se nombran, pero aparecen solo como comparación para explicar el muro («como el biombo que ponen los titiriteros»)."
+    },
+    {
+      "id": "LC-040",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "componente": "Texto continuo filosófico",
+      "tema": "Aplicación de una alegoría a un caso actual",
+      "dificultad": 4,
+      "contexto": "Lea el siguiente fragmento del libro VII de «La República», de Platón (versión libre para este sistema). Sócrates conversa con Glaucón.\n\n«—Imagina unos hombres que viven en una morada subterránea, en forma de caverna, con una larga entrada abierta a la luz. Están allí desde niños, encadenados por las piernas y el cuello, de modo que no pueden moverse ni volver la cabeza, y solo ven lo que tienen delante. Detrás de ellos, arriba y a lo lejos, arde un fuego; y entre el fuego y los prisioneros pasa un camino elevado, a lo largo del cual se ha levantado un muro bajo, como el biombo que ponen los titiriteros entre ellos y el público para mostrar por encima sus muñecos.\n—Ya lo veo —dijo.\n—Mira ahora, a lo largo de ese muro, unos hombres que llevan toda clase de objetos que sobresalen por encima de él: figuras de personas y de animales hechas de piedra, de madera y de toda clase de materiales.\n—Extraña imagen es esa, y extraños prisioneros.\n—Semejantes a nosotros —respondí—. ¿Crees que esos hombres han visto, de sí mismos y de los demás, otra cosa que las sombras que el fuego proyecta sobre la pared de la caverna que tienen enfrente?\n—¿Cómo iban a ver otra cosa, si toda la vida los obligan a tener la cabeza inmóvil?\n—Entonces, esos hombres no tendrían por verdadera ninguna otra cosa que las sombras de los objetos fabricados.»",
+      "enunciado": "¿Cuál de las siguientes situaciones de hoy se parece MÁS a la de los prisioneros de la caverna?",
+      "opciones": [
+        "Una persona que lee noticias de varios medios y las compara antes de opinar.",
+        "Un joven que solo se informa por un chat y cree que eso es todo lo que pasa.",
+        "Una científica que repite un experimento para comprobar sus resultados.",
+        "Un viajero que se sorprende al conocer costumbres distintas de las suyas."
+      ],
+      "correcta": 1,
+      "explicacion": "Lo que define a los prisioneros es que solo conocen una versión parcial de la realidad (las sombras) y, como nunca han visto otra cosa, la toman por toda la verdad. El joven del chat cumple las dos condiciones: una fuente única y la creencia de que eso es todo. Comparar fuentes o comprobar resultados es lo contrario: es tratar de ver más allá de las sombras.",
+      "trampa": "El distractor más peligroso es el del viajero que se sorprende con otras costumbres: atrae porque habla de descubrir algo nuevo, pero se parece más al prisionero que sale de la caverna que a los que se quedan adentro. Cuando apliques una alegoría, revisa que el caso tenga los mismos rasgos esenciales, no solo un parecido de tema."
+    },
+    {
+      "id": "LC-041",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "componente": "Texto continuo filosófico",
+      "tema": "Reconocer la ironía",
+      "dificultad": 4,
+      "contexto": "Lea el siguiente fragmento del ensayo «De los caníbales» (1580), de Michel de Montaigne (traducción libre para este sistema). Montaigne habla de los pueblos indígenas del Brasil, de los que le habían contado los viajeros.\n\n«Ahora bien, para volver a mi asunto, encuentro que no hay nada de bárbaro ni de salvaje en esa nación, según lo que me han contado, salvo que cada cual llama barbarie a lo que no es de su costumbre. Y es que, a decir verdad, no parece que tengamos otra medida de la verdad y de la razón que el ejemplo y la idea de las opiniones y costumbres del país en que vivimos. Allí está siempre la religión perfecta, el gobierno perfecto, la manera perfecta y acabada de hacer todas las cosas.»",
+      "enunciado": "La última oración del fragmento («Allí está siempre la religión perfecta, el gobierno perfecto…») debe leerse como",
+      "opciones": [
+        "un elogio sincero de las costumbres y del gobierno del país del autor.",
+        "una descripción de cómo se organizaban los pueblos indígenas del Brasil.",
+        "una recomendación para que los europeos imiten el gobierno de otros pueblos.",
+        "una burla de quienes creen que lo de su propio país es siempre lo mejor."
+      ],
+      "correcta": 3,
+      "explicacion": "«Allí» se refiere al «país en que vivimos». Montaigne acaba de decir que todo lo juzgamos con la medida de nuestras propias costumbres; la oración final exagera esa actitud a propósito: para cada quien, lo suyo es «siempre» lo perfecto. Decir algo que no se cree para burlarse de una idea es ironía, y el «siempre» junto a la repetición de «perfecto» es su marca.",
+      "trampa": "El distractor más peligroso es «un elogio sincero de las costumbres del país del autor»: lee la frase al pie de la letra, sin tener en cuenta lo que dijo antes. La ironía solo se descubre en contexto: si una frase choca con todo el argumento que la precede, probablemente no hay que tomarla en serio. El de los pueblos del Brasil falla en el «Allí»: no señala a esa nación, sino al país de quien juzga."
+    },
+    {
+      "id": "LC-042",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "componente": "Texto discontinuo",
+      "tema": "Lectura literal de una tabla",
+      "dificultad": 3,
+      "contexto": "Observe la siguiente tabla con los resultados de una encuesta hecha a los 400 estudiantes de grado 11 de un colegio de Bucaramanga (datos inventados para este ejercicio).\n\n| Horas al día en redes sociales | Estudiantes | Promedio de notas (sobre 5,0) | Duermen menos de 7 horas |\n|---|---|---|---|\n| Menos de 1 | 60 | 4,2 | 15 % |\n| Entre 1 y 3 | 180 | 3,9 | 30 % |\n| Entre 3 y 5 | 110 | 3,6 | 52 % |\n| Más de 5 | 50 | 3,3 | 74 % |\n\nAl presentar la tabla, el rector concluyó: «Los datos prueban que las redes sociales hacen bajar las notas. Si prohibimos el celular en el colegio, el promedio va a subir.»",
+      "enunciado": "Según la tabla, ¿cuántos estudiantes del grupo que usa redes sociales más de 5 horas al día duermen menos de 7 horas?",
+      "opciones": [
+        "37",
+        "74",
+        "50",
+        "13"
+      ],
+      "correcta": 0,
+      "explicacion": "La tabla no da ese número directamente: da el total del grupo (50 estudiantes) y el porcentaje que duerme menos de 7 horas (74 %). Hay que calcular: el 74 % de 50 es 0,74 × 50 = 37. Atajo: como 50 es la mitad de 100, el 74 % de 50 es la mitad de 74.",
+      "trampa": "El distractor más peligroso es «74»: es el número que aparece en la tabla, pero es un porcentaje, no una cantidad de estudiantes. El «13» también atrapa: es 50 − 37, es decir, los que SÍ duermen 7 horas o más. Revisa siempre las unidades de cada columna antes de responder."
+    },
+    {
+      "id": "LC-043",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "componente": "Texto discontinuo",
+      "tema": "Relación entre variables de una tabla",
+      "dificultad": 3,
+      "contexto": "Observe la siguiente tabla con los resultados de una encuesta hecha a los 400 estudiantes de grado 11 de un colegio de Bucaramanga (datos inventados para este ejercicio).\n\n| Horas al día en redes sociales | Estudiantes | Promedio de notas (sobre 5,0) | Duermen menos de 7 horas |\n|---|---|---|---|\n| Menos de 1 | 60 | 4,2 | 15 % |\n| Entre 1 y 3 | 180 | 3,9 | 30 % |\n| Entre 3 y 5 | 110 | 3,6 | 52 % |\n| Más de 5 | 50 | 3,3 | 74 % |\n\nAl presentar la tabla, el rector concluyó: «Los datos prueban que las redes sociales hacen bajar las notas. Si prohibimos el celular en el colegio, el promedio va a subir.»",
+      "enunciado": "¿Qué tendencia muestran en conjunto las columnas de la tabla?",
+      "opciones": [
+        "El grupo con más estudiantes es también el de mejor promedio de notas.",
+        "A más horas en redes sociales, mejor promedio de notas.",
+        "A más horas en redes, menor promedio y más estudiantes que duermen poco.",
+        "La proporción de estudiantes que duermen poco es igual en todos los grupos."
+      ],
+      "correcta": 2,
+      "explicacion": "Al bajar por la tabla, las horas en redes aumentan, el promedio baja (4,2 → 3,9 → 3,6 → 3,3) y el porcentaje de los que duermen menos de 7 horas sube (15 % → 30 % → 52 % → 74 %). Leer una tabla de forma global es mirar cómo cambian las columnas juntas, no un dato aislado.",
+      "trampa": "El distractor más peligroso es «el grupo con más estudiantes es el de mejor promedio»: el grupo más grande es el de 1 a 3 horas (180 estudiantes), pero su promedio, 3,9, no es el mejor; el mejor es el de menos de una hora, con 4,2. Confundir la columna de cantidad con la de resultados es un error frecuente."
+    },
+    {
+      "id": "LC-044",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "componente": "Texto discontinuo",
+      "tema": "Correlación no es causalidad",
+      "dificultad": 5,
+      "contexto": "Observe la siguiente tabla con los resultados de una encuesta hecha a los 400 estudiantes de grado 11 de un colegio de Bucaramanga (datos inventados para este ejercicio).\n\n| Horas al día en redes sociales | Estudiantes | Promedio de notas (sobre 5,0) | Duermen menos de 7 horas |\n|---|---|---|---|\n| Menos de 1 | 60 | 4,2 | 15 % |\n| Entre 1 y 3 | 180 | 3,9 | 30 % |\n| Entre 3 y 5 | 110 | 3,6 | 52 % |\n| Más de 5 | 50 | 3,3 | 74 % |\n\nAl presentar la tabla, el rector concluyó: «Los datos prueban que las redes sociales hacen bajar las notas. Si prohibimos el celular en el colegio, el promedio va a subir.»",
+      "enunciado": "La conclusión del rector es débil principalmente porque",
+      "opciones": [
+        "400 estudiantes son demasiado pocos para sacar cualquier conclusión.",
+        "la tabla muestra que van juntas, no que las redes causen las notas bajas.",
+        "el grupo que usa redes menos de una hora tiene apenas 60 estudiantes.",
+        "las notas no se pueden comparar entre estudiantes de un mismo colegio."
+      ],
+      "correcta": 1,
+      "explicacion": "Que dos cosas cambien juntas (correlación) no prueba que una cause la otra (causalidad). La misma tabla muestra una tercera variable que también cambia: el sueño. Podría ser que dormir poco baje las notas, o que quienes ya tenían dificultades se refugien más en las redes. Además, la tabla no dice nada de lo que pasaría al prohibir el celular. Esta distinción es de las más evaluadas en Lectura Crítica.",
+      "trampa": "El distractor más peligroso es «400 estudiantes son demasiado pocos»: suena a crítica técnica, pero exagera y no es el problema de fondo. Aunque se encuestaran 40.000, la tabla seguiría mostrando solo que las cosas van juntas. El dato de los 60 estudiantes es cierto, pero no debilita la conclusión."
+    },
+    {
+      "id": "LC-045",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "componente": "Texto discontinuo",
+      "tema": "Localizar un dato en una factura",
+      "dificultad": 2,
+      "contexto": "Observe la siguiente parte de una factura de energía eléctrica (empresa y datos inventados para este ejercicio).\n\n**ENERGÍA DEL ORIENTE S. A. E.S.P. — Factura de servicio**\nUso: residencial · Estrato 3 · Periodo: 1 al 30 de junio\n\n| Concepto | Valor |\n|---|---|\n| Consumo del periodo (210 kWh) | $ 168.000 |\n| Subsidio | − $ 18.000 |\n| Alumbrado público | $ 9.000 |\n| Total a pagar | $ 159.000 |\n\nHistorial de consumo (kWh): enero 150 · febrero 148 · marzo 152 · abril 155 · mayo 160 · junio 210\n\nPague antes del 15 de julio.\nMensaje para el usuario: «Su consumo de junio fue 31 % mayor que el de mayo. Revise si dejó aparatos encendidos o si hay fugas en la instalación.»",
+      "enunciado": "Según la factura, ¿cuánto se cobró por la energía consumida en junio, antes de restar el subsidio y de sumar otros cobros?",
+      "opciones": [
+        "$ 168.000",
+        "$ 159.000",
+        "$ 177.000",
+        "$ 150.000"
+      ],
+      "correcta": 0,
+      "explicacion": "El renglón «Consumo del periodo (210 kWh)» trae el valor de la energía usada en junio: $ 168.000. El total, $ 159.000, sale de restarle el subsidio y sumarle el alumbrado: 168.000 − 18.000 + 9.000 = 159.000. En un texto discontinuo cada dato tiene su etiqueta: lee la etiqueta antes que el número.",
+      "trampa": "El distractor más peligroso es «$ 159.000»: es el número más visible de la factura, el que uno busca para pagar, pero es el total con descuentos y otros cobros, no el valor del consumo. Las otras dos opciones salen de hacer solo una de las dos operaciones: sumar el alumbrado sin restar el subsidio, o restar el subsidio sin sumar el alumbrado."
+    },
+    {
+      "id": "LC-046",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "componente": "Texto discontinuo",
+      "tema": "Evaluación de una conclusión con datos",
+      "dificultad": 4,
+      "contexto": "Observe la siguiente parte de una factura de energía eléctrica (empresa y datos inventados para este ejercicio).\n\n**ENERGÍA DEL ORIENTE S. A. E.S.P. — Factura de servicio**\nUso: residencial · Estrato 3 · Periodo: 1 al 30 de junio\n\n| Concepto | Valor |\n|---|---|\n| Consumo del periodo (210 kWh) | $ 168.000 |\n| Subsidio | − $ 18.000 |\n| Alumbrado público | $ 9.000 |\n| Total a pagar | $ 159.000 |\n\nHistorial de consumo (kWh): enero 150 · febrero 148 · marzo 152 · abril 155 · mayo 160 · junio 210\n\nPague antes del 15 de julio.\nMensaje para el usuario: «Su consumo de junio fue 31 % mayor que el de mayo. Revise si dejó aparatos encendidos o si hay fugas en la instalación.»",
+      "enunciado": "Al ver la factura, un usuario concluye: «La empresa me subió la tarifa en junio». A partir de la información de la factura, esa conclusión",
+      "opciones": [
+        "es correcta, porque el total a pagar de junio es el más alto del semestre.",
+        "es correcta, porque el mensaje de la empresa reconoce un aumento del 31 %.",
+        "no se sostiene: la factura muestra un aumento del consumo, no de la tarifa.",
+        "no se sostiene, porque el subsidio compensa cualquier aumento de la tarifa."
+      ],
+      "correcta": 2,
+      "explicacion": "El historial muestra un consumo estable (entre 148 y 160 kWh) y un salto a 210 kWh en junio; el mensaje confirma que el 31 % es un aumento del consumo. La factura no trae el precio del kWh de meses anteriores, así que no permite saber si la tarifa cambió. Con lo que hay, la explicación que sí se sostiene es que en esa casa se gastó más energía.",
+      "trampa": "El distractor más peligroso es el que dice que el mensaje reconoce un aumento del 31 %: el porcentaje sí aparece, pero se refiere al consumo, no a la tarifa. Antes de usar un número como prueba, revisa de qué es ese número. El del total «más alto del semestre» usa un dato que la factura no trae, y el del subsidio inventa una regla que tampoco aparece."
+    },
+    {
+      "id": "LC-047",
+      "competencia": "Comprender cómo se articulan las partes del texto",
+      "componente": "Texto discontinuo",
+      "tema": "Relación entre las partes de un afiche",
+      "dificultad": 3,
+      "contexto": "Observe el siguiente afiche de una campaña de ahorro de agua (descripción; campaña inventada para este ejercicio).\n\nEn el centro hay una foto grande de una llave de lavamanos de la que cae una sola gota. Arriba, en letras enormes: **«ESTA GOTA NO SE NOTA»**. Abajo, en letra pequeña: «Una llave que gotea puede botar unos 30 litros de agua al día. En un mes, eso alcanza para llenar 6 tanques de 150 litros. Arréglala hoy.» En la esquina, el nombre de la campaña: «Cada gota cuenta».",
+      "enunciado": "¿Qué relación hay entre la frase grande «ESTA GOTA NO SE NOTA» y el texto pequeño de abajo?",
+      "opciones": [
+        "El texto pequeño repite con otras palabras la misma idea que dice la frase grande.",
+        "Las dos partes hablan de problemas distintos del agua que no tienen relación entre sí.",
+        "La frase grande presenta un dato científico y el texto pequeño da solo una opinión.",
+        "El texto pequeño desmiente la frase grande: una gota no se nota, pero sumada sí."
+      ],
+      "correcta": 3,
+      "explicacion": "La frase grande dice lo que piensa cualquiera que ve una llave goteando: que eso no importa. El texto pequeño le da la vuelta con cifras: 30 litros al día, 6 tanques al mes. El afiche está construido sobre ese contraste, y el nombre de la campaña, «Cada gota cuenta», lo resume. En los afiches, la relación entre la parte grande y la pequeña casi siempre es la clave.",
+      "trampa": "El distractor más peligroso es «el texto pequeño repite la misma idea»: quien solo mira el tema (las gotas, el agua) cree que las dos partes dicen lo mismo. Pero dicen lo contrario: la frase grande es la creencia que el afiche quiere derrumbar."
+    },
+    {
+      "id": "LC-048",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "componente": "Texto discontinuo",
+      "tema": "Intención comunicativa de un afiche",
+      "dificultad": 3,
+      "contexto": "Observe el siguiente afiche de una campaña de ahorro de agua (descripción; campaña inventada para este ejercicio).\n\nEn el centro hay una foto grande de una llave de lavamanos de la que cae una sola gota. Arriba, en letras enormes: **«ESTA GOTA NO SE NOTA»**. Abajo, en letra pequeña: «Una llave que gotea puede botar unos 30 litros de agua al día. En un mes, eso alcanza para llenar 6 tanques de 150 litros. Arréglala hoy.» En la esquina, el nombre de la campaña: «Cada gota cuenta».",
+      "enunciado": "¿Cuál es el propósito principal del afiche?",
+      "opciones": [
+        "Convencer a la gente de arreglar fugas pequeñas que suele pasar por alto.",
+        "Informar cuánto cuesta un metro cúbico de agua en la ciudad.",
+        "Promocionar la venta de un modelo nuevo de llave para el baño.",
+        "Explicar el proceso físico por el que se forman las gotas de agua."
+      ],
+      "correcta": 0,
+      "explicacion": "El afiche termina con una orden directa al lector, «Arréglala hoy», y usa las cifras para que el problema deje de parecer pequeño. Cuando un texto usa datos para llevar al lector a actuar, su propósito es persuadir, no solo informar. Fíjate en el verbo con que cierra un afiche: casi siempre ahí está la intención.",
+      "trampa": "El distractor más peligroso es «promocionar la venta de una llave nueva»: la foto de la llave lo sugiere, pero el afiche no nombra marcas ni precios, y pide arreglar la llave, no cambiarla. Lo que se ve en la imagen no siempre es lo que se quiere vender."
+    },
+    {
+      "id": "LC-049",
+      "competencia": "Identificar y entender los contenidos explícitos del texto",
+      "componente": "Texto discontinuo",
+      "tema": "Lectura de datos en una gráfica",
+      "dificultad": 3,
+      "contexto": "Observe la siguiente gráfica que mostró un noticiero (descripción; datos inventados para este ejercicio).\n\nTítulo en rojo: **«¡SE DISPARA EL DESEMPLEO JUVENIL!»**. Hay dos barras. La de la izquierda dice «Año pasado: 16,0 %» y la de la derecha, «Este año: 16,8 %». El eje vertical no empieza en 0: empieza en 15,5 % y termina en 17 %. Por eso la barra de este año se ve más del doble de alta que la del año pasado.",
+      "enunciado": "Según los datos de la gráfica, ¿cuánto aumentó el desempleo juvenil de un año al otro?",
+      "opciones": [
+        "Más del doble.",
+        "1,3 puntos porcentuales.",
+        "0,8 puntos porcentuales.",
+        "16,8 puntos porcentuales."
+      ],
+      "correcta": 2,
+      "explicacion": "Hay que restar los dos valores escritos en las barras: 16,8 % − 16,0 % = 0,8 puntos porcentuales. Es decir, se pasó de 16 jóvenes desempleados de cada 100 a casi 17 de cada 100. En una gráfica mandan los valores que dicen los números, no el tamaño con que se dibujan las barras.",
+      "trampa": "El distractor más peligroso es «más del doble»: es lo que se ve a simple vista, porque el eje empieza en 15,5 %. El de «1,3 puntos» sale de medir la barra desde donde empieza el eje (16,8 − 15,5) en vez de compararla con la otra barra. Y «16,8» confunde el valor de este año con el aumento."
+    },
+    {
+      "id": "LC-050",
+      "competencia": "Reflexionar y evaluar el contenido del texto",
+      "componente": "Texto discontinuo",
+      "tema": "Evaluación de la presentación de datos",
+      "dificultad": 5,
+      "contexto": "Observe la siguiente gráfica que mostró un noticiero (descripción; datos inventados para este ejercicio).\n\nTítulo en rojo: **«¡SE DISPARA EL DESEMPLEO JUVENIL!»**. Hay dos barras. La de la izquierda dice «Año pasado: 16,0 %» y la de la derecha, «Este año: 16,8 %». El eje vertical no empieza en 0: empieza en 15,5 % y termina en 17 %. Por eso la barra de este año se ve más del doble de alta que la del año pasado.",
+      "enunciado": "¿Por qué la gráfica del noticiero puede engañar a quien la ve?",
+      "opciones": [
+        "Porque los porcentajes de desempleo no se pueden mostrar en una gráfica de barras.",
+        "Porque el eje recortado hace ver enorme un aumento de menos de un punto.",
+        "Porque en realidad el desempleo juvenil bajó de un año al otro.",
+        "Porque compara solo dos años, y toda gráfica debe mostrar por lo menos diez."
+      ],
+      "correcta": 1,
+      "explicacion": "Los datos son correctos, pero la forma de dibujarlos exagera: como el eje empieza en 15,5 % y no en 0, una diferencia de 0,8 puntos (apenas un 5 % más que 16 %) se ve como si la barra se hubiera más que duplicado. Junto con el título «¡SE DISPARA…!», la gráfica alarma más de lo que justifican las cifras. Evaluar un texto discontinuo incluye mirar cómo se presenta la información, no solo qué dice.",
+      "trampa": "El distractor más peligroso es «compara solo dos años, y debería mostrar diez»: suena a crítica técnica, pero esa regla no existe y no es lo que hace engañosa esta gráfica. El de que el desempleo «bajó» contradice los propios datos: subió, solo que mucho menos de lo que parece."
     }
   ]
 }

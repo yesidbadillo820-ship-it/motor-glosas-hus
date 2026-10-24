@@ -416,6 +416,528 @@
       "correcta": 3,
       "explicacion": "Al lanzar dos dados hay 6 × 6 = 36 resultados posibles. La suma 7 se obtiene de seis formas: 1-6, 2-5, 3-4, 4-3, 5-2 y 6-1. Entonces la probabilidad es 6/36 = 1/6.",
       "trampa": "El distractor «7/36» pone el 7 de la suma en el numerador, confundiendo el resultado buscado con el número de casos favorables. Lo que va arriba es CUÁNTAS formas hay, no el valor que se busca."
+    },
+    {
+      "id": "MAT-025",
+      "competencia": "Interpretación y representación",
+      "componente": "Numérico-variacional",
+      "tema": "Significado de los números en una función lineal",
+      "dificultad": 2,
+      "contexto": "Un tanque del acueducto de una vereda se vacía para hacerle mantenimiento. La cantidad de agua que queda, en litros, se calcula con la expresión **V = 1.200 − 40t**, donde t son los minutos que han pasado desde que se abrió la válvula.",
+      "enunciado": "En esta expresión, ¿qué representa el número 40?",
+      "opciones": [
+        "Los minutos que tarda el tanque en quedar vacío.",
+        "Los litros de agua que salen del tanque cada minuto.",
+        "La cantidad de litros que caben en el tanque.",
+        "Los litros que quedan en el tanque al cabo de un minuto."
+      ],
+      "correcta": 1,
+      "explicacion": "El 40 multiplica a t, así que dice cuánto cambia V por cada minuto que pasa: cada minuto el agua baja 40 litros. El 1.200 es lo que había en t = 0, cuando se abrió la válvula. Y el tanque queda vacío cuando 1.200 − 40t = 0, es decir, a los 30 minutos.",
+      "trampa": "El distractor «los minutos que tarda en quedar vacío» confunde la rapidez con el tiempo total. El tiempo total no aparece escrito en la fórmula: hay que calcularlo (1.200 ÷ 40 = 30 minutos). El número que acompaña a la variable siempre dice «cuánto cambia por cada unidad»."
+    },
+    {
+      "id": "MAT-026",
+      "competencia": "Interpretación y representación",
+      "componente": "Numérico-variacional",
+      "tema": "Traducir un enunciado a una ecuación",
+      "dificultad": 3,
+      "enunciado": "Don Álvaro tiene hoy el triple de la edad de su hija. Dentro de 10 años tendrá el doble de la edad que ella tenga en ese momento. Si x es la edad actual de la hija, ¿cuál ecuación representa la situación?",
+      "opciones": [
+        "3x + 10 = 2(x + 10)",
+        "3x + 10 = 2x + 10",
+        "3(x + 10) = 2(x + 10)",
+        "3x = 2(x + 10)"
+      ],
+      "correcta": 0,
+      "explicacion": "Hoy la hija tiene x años y el papá 3x. Dentro de 10 años, a LOS DOS se les suman 10: él tendrá 3x + 10 y ella x + 10. La condición dice que la edad futura de él es el doble de la edad futura de ella: 3x + 10 = 2(x + 10). Al resolver, x = 10: la hija tiene 10 años y el papá 30; en 10 años tendrán 20 y 40, y 40 sí es el doble de 20.",
+      "trampa": "El distractor «3x + 10 = 2x + 10» le suma bien los 10 años al papá, pero a la hija le duplica solo la x: le faltó el paréntesis. «El doble de la edad que ella tenga entonces» es el doble de TODO x + 10, y eso solo lo dice 2(x + 10)."
+    },
+    {
+      "id": "MAT-027",
+      "competencia": "Interpretación y representación",
+      "componente": "Numérico-variacional",
+      "tema": "Modelo exponencial a partir de una tabla",
+      "dificultad": 4,
+      "contexto": "Un emprendimiento de café del Huila abrió su cuenta en redes sociales y anotó sus seguidores al final de cada año:\n\n| Años desde la apertura (t) | Seguidores (S) |\n|---|---|\n| 0 | 1.000 |\n| 1 | 1.500 |\n| 2 | 2.250 |\n| 3 | 3.375 |",
+      "enunciado": "¿Cuál expresión modela el número de seguidores S después de t años?",
+      "opciones": [
+        "S = 1.000 + 500t",
+        "S = 1.500t",
+        "S = 1.000 + 500t²",
+        "S = 1.000 × 1,5ᵗ"
+      ],
+      "correcta": 3,
+      "explicacion": "Mira cómo cambia la tabla: no suma lo mismo cada año (sube 500, luego 750, luego 1.125), pero sí MULTIPLICA por lo mismo: 1.500 ÷ 1.000 = 1,5; 2.250 ÷ 1.500 = 1,5; 3.375 ÷ 2.250 = 1,5. Partir de 1.000 y multiplicar por 1,5 cada año es S = 1.000 × 1,5ᵗ. Se comprueba con t = 3: 1.000 × 1,5 × 1,5 × 1,5 = 3.375.",
+      "trampa": "El distractor «S = 1.000 + 500t» funciona con t = 0 y con t = 1, y ahí se detiene la mayoría: con t = 2 da 2.000 y no 2.250. Una fórmula se comprueba con TODOS los datos de la tabla, no con los dos primeros. Si las diferencias crecen pero los cocientes son iguales, el modelo es exponencial."
+    },
+    {
+      "id": "MAT-028",
+      "competencia": "Interpretación y representación",
+      "componente": "Numérico-variacional",
+      "tema": "Reconocer la proporcionalidad directa",
+      "dificultad": 3,
+      "contexto": "Cuatro tiendas de un barrio de Ibagué venden el mismo pan. Esto cobra cada una según la cantidad de panes:\n\n| Panes | La Esquina | El Paisa | Doña Rosa | San José |\n|---|---|---|---|---|\n| 2 | $1.000 | $1.200 | $1.000 | $1.100 |\n| 4 | $1.800 | $2.200 | $2.000 | $2.200 |\n| 6 | $2.600 | $3.200 | $3.000 | $3.200 |",
+      "enunciado": "¿En cuál tienda el precio es directamente proporcional a la cantidad de panes?",
+      "opciones": [
+        "En La Esquina",
+        "En El Paisa",
+        "En Doña Rosa",
+        "En San José"
+      ],
+      "correcta": 2,
+      "explicacion": "Dos cantidades son directamente proporcionales cuando su cociente da siempre lo mismo (y, por eso, 0 panes costarían $0). En Doña Rosa, 1.000 ÷ 2 = 2.000 ÷ 4 = 3.000 ÷ 6 = 500: cada pan vale $500, lleves los que lleves. En El Paisa el precio sube parejo, pero 1.200 ÷ 2 = 600 y 2.200 ÷ 4 = 550: hay un cobro fijo de $200 escondido. Subir parejo no basta para ser proporcional.",
+      "trampa": "El distractor «San José» engaña porque de 2 a 4 panes el precio se duplica exacto ($1.100 a $2.200), y muchos se detienen ahí. Pero 6 panes tendrían que costar $3.300 y cuestan $3.200. Para afirmar que hay proporcionalidad, el cociente tiene que dar igual en TODAS las filas."
+    },
+    {
+      "id": "MAT-029",
+      "competencia": "Formulación y ejecución",
+      "componente": "Numérico-variacional",
+      "tema": "Precio antes del IVA",
+      "dificultad": 3,
+      "enunciado": "Un celular cuesta $1.190.000 con el IVA del 19 % ya incluido. ¿Cuál es el precio del celular sin IVA?",
+      "opciones": [
+        "$963.900",
+        "$1.000.000",
+        "$1.416.100",
+        "$226.100"
+      ],
+      "correcta": 1,
+      "explicacion": "Si el precio sin IVA es P, el precio con IVA es P más el 19 % de P, o sea 1,19 × P = 1.190.000. Entonces P = 1.190.000 ÷ 1,19 = 1.000.000. Se comprueba hacia adelante: el 19 % de 1.000.000 es 190.000, y 1.000.000 + 190.000 = 1.190.000.",
+      "trampa": "El distractor «$963.900» sale de quitarle el 19 % al precio final (1.190.000 × 0,81). Pero el 19 % se calculó sobre el precio SIN IVA, que es menor, y quitarlo del precio final quita de más. Para deshacer un aumento porcentual se divide entre 1,19; no se resta el 19 %."
+    },
+    {
+      "id": "MAT-030",
+      "competencia": "Formulación y ejecución",
+      "componente": "Numérico-variacional",
+      "tema": "Comparar dos tarifas lineales",
+      "dificultad": 3,
+      "contexto": "Una empresa de telefonía ofrece dos planes de llamadas:\n\n| Plan | Cargo fijo mensual | Valor de cada minuto |\n|---|---|---|\n| Plan Básico | $8.000 | $800 |\n| Plan Total | $20.000 | $500 |",
+      "enunciado": "¿Para qué cantidades de minutos al mes el Plan Total resulta más barato que el Plan Básico?",
+      "opciones": [
+        "Para menos de 40 minutos.",
+        "Para más de 15 minutos.",
+        "Para cualquier cantidad, porque su minuto es más barato.",
+        "Para más de 40 minutos."
+      ],
+      "correcta": 3,
+      "explicacion": "Con m minutos, el Básico cuesta 8.000 + 800m y el Total 20.000 + 500m. Cuestan lo mismo cuando 8.000 + 800m = 20.000 + 500m, es decir 300m = 12.000 y m = 40: ahí los dos valen $40.000. Después de 40 minutos, cada minuto extra sale $300 más barato en el Total, así que este gana. Prueba con 50 minutos: Básico $48.000, Total $45.000.",
+      "trampa": "El distractor «para cualquier cantidad, porque su minuto es más barato» olvida el cargo fijo: con 10 minutos el Total cuesta $25.000 y el Básico apenas $16.000. Un minuto más barato solo compensa un cargo fijo más caro a partir de cierto punto, y ese punto se encuentra igualando los dos costos."
+    },
+    {
+      "id": "MAT-031",
+      "competencia": "Formulación y ejecución",
+      "componente": "Numérico-variacional",
+      "tema": "Máximo de una función cuadrática",
+      "dificultad": 4,
+      "enunciado": "En una cancha de Barranquilla, un jugador patea el balón hacia arriba. La altura del balón, en metros, a los t segundos es h = −5t² + 20t. ¿Cuál es la altura máxima que alcanza el balón?",
+      "opciones": [
+        "20 m",
+        "2 m",
+        "40 m",
+        "15 m"
+      ],
+      "correcta": 0,
+      "explicacion": "La gráfica de h es una parábola que abre hacia abajo, y su punto más alto es el vértice: t = −b ÷ (2a) = −20 ÷ (2 × (−5)) = 2 segundos. La altura en ese instante es h = −5(2)² + 20(2) = −20 + 40 = 20 metros. Otra forma: el balón está en el piso en t = 0 y en t = 4 (cuando −5t² + 20t = 0), y la cima queda justo en la mitad, en t = 2.",
+      "trampa": "El distractor «2 m» es el TIEMPO en que el balón llega arriba, no la altura: se marca cuando uno halla el vértice y se olvida de reemplazarlo en la fórmula. Después de encontrar t = 2, todavía falta preguntarle a la función cuánto vale h en ese instante."
+    },
+    {
+      "id": "MAT-032",
+      "competencia": "Argumentación",
+      "componente": "Numérico-variacional",
+      "tema": "Cuadrado de una suma",
+      "dificultad": 3,
+      "enunciado": "Un estudiante afirma que, para cualquier par de números a y b, se cumple que (a + b)² = a² + b². ¿Qué se puede decir de esta afirmación?",
+      "opciones": [
+        "Es verdadera, porque el cuadrado se reparte sobre cada término de la suma.",
+        "Es verdadera solo cuando a y b son números positivos.",
+        "Es falsa: con a = 2 y b = 3, (2 + 3)² = 25, mientras que 2² + 3² = 13.",
+        "Es falsa, porque (a + b)² siempre es igual a 2a + 2b."
+      ],
+      "correcta": 2,
+      "explicacion": "Basta un contraejemplo para tumbar una afirmación que dice «para cualquier par de números». Con 2 y 3, un lado da 25 y el otro 13. La razón es que (a + b)² = (a + b)(a + b) = a² + 2ab + b²: al desarrollar aparece el término 2ab, que en el ejemplo vale 12, justo la diferencia entre 25 y 13.",
+      "trampa": "El distractor «el cuadrado se reparte sobre cada término» es justamente el error del estudiante convertido en regla: el cuadrado no se reparte sobre una suma (sí sobre una multiplicación: (ab)² = a²b²). La igualdad solo se cumple cuando a o b valen cero, que es cuando 2ab desaparece."
+    },
+    {
+      "id": "MAT-033",
+      "competencia": "Argumentación",
+      "componente": "Numérico-variacional",
+      "tema": "Interés compuesto",
+      "dificultad": 4,
+      "enunciado": "Lucía invierte $1.000.000 al 10 % anual con interés compuesto: los intereses de cada año se suman al capital. Ella razona: «si en el primer año gano $100.000, en dos años gano $200.000». ¿Es correcto su razonamiento?",
+      "opciones": [
+        "Sí, porque la tasa es la misma los dos años.",
+        "Sí, porque el 10 % durante dos años es el 20 %.",
+        "No, porque en el segundo año la tasa baja al 5 %.",
+        "No: el segundo año el 10 % se calcula sobre $1.100.000, así que gana $110.000 y en total $210.000."
+      ],
+      "correcta": 3,
+      "explicacion": "Con interés compuesto, lo ganado el primer año pasa a ser parte del capital. Al empezar el segundo año hay $1.100.000, y el 10 % de eso es $110.000. Al final tiene $1.210.000, que es 1.000.000 × 1,1 × 1,1. Ganó $210.000, no $200.000. Los $200.000 serían lo ganado con interés SIMPLE, que siempre calcula sobre el capital inicial.",
+      "trampa": "El distractor «el 10 % durante dos años es el 20 %» suma porcentajes como si se aplicaran a la misma base. Es la trampa de los descuentos sucesivos, pero al revés: los aumentos encadenados dan un poco MÁS que su suma, porque cada uno crece sobre lo que ya se ganó."
+    },
+    {
+      "id": "MAT-034",
+      "competencia": "Argumentación",
+      "componente": "Numérico-variacional",
+      "tema": "Regla general de un patrón",
+      "dificultad": 5,
+      "contexto": "Con palillos se arma una fila de cuadrados pegados, en la que cada cuadrado nuevo comparte un lado con el anterior:\n\n| Cuadrados en la fila | 1 | 2 | 3 | 4 |\n|---|---|---|---|---|\n| Palillos usados | 4 | 7 | 10 | 13 |",
+      "enunciado": "Mariana tiene exactamente 100 palillos y quiere armar una sola fila de este tipo usándolos todos, sin que le sobre ninguno. ¿Puede hacerlo?",
+      "opciones": [
+        "No, porque 100 no es múltiplo de 4.",
+        "Sí: con n cuadrados se usan 3n + 1 palillos, y 3 × 33 + 1 = 100, así que arma 33 cuadrados.",
+        "Sí: arma 25 cuadrados, porque cada cuadrado lleva 4 palillos.",
+        "No, porque 100 no es múltiplo de 3."
+      ],
+      "correcta": 1,
+      "explicacion": "El primer cuadrado gasta 4 palillos y cada uno de los siguientes solo 3, porque reutiliza un lado: con n cuadrados se usan 4 + 3(n − 1) = 3n + 1 palillos. La pregunta es si 3n + 1 = 100 tiene una solución entera: 3n = 99 y n = 33. Sí puede, y arma exactamente 33 cuadrados. La regla se verifica con la tabla: con n = 4 da 3 × 4 + 1 = 13.",
+      "trampa": "El distractor «no, porque 100 no es múltiplo de 3» va bien encaminado, pero olvida el palillo de arranque: lo que tiene que ser múltiplo de 3 es 100 − 1 = 99, y sí lo es. El de 25 cuadrados cuenta 4 palillos por cuadrado, como si no compartieran lados."
+    },
+    {
+      "id": "MAT-035",
+      "competencia": "Interpretación y representación",
+      "componente": "Geométrico-métrico",
+      "tema": "Coordenadas en el plano cartesiano",
+      "dificultad": 2,
+      "enunciado": "En el plano cartesiano de una finca, tres esquinas de un corral rectangular están en los puntos (1, 1), (7, 1) y (7, 5). ¿Dónde está la cuarta esquina?",
+      "opciones": [
+        "(1, 5)",
+        "(5, 1)",
+        "(7, 7)",
+        "(5, 7)"
+      ],
+      "correcta": 0,
+      "explicacion": "En un rectángulo con lados paralelos a los ejes, las esquinas comparten coordenadas: (1, 1) y (7, 1) están a la misma altura (y = 1), y (7, 1) y (7, 5) están en la misma vertical (x = 7). La esquina que falta debe estar en la vertical de (1, 1), o sea x = 1, y a la altura de (7, 5), o sea y = 5: el punto (1, 5).",
+      "trampa": "El distractor «(5, 1)» invierte el orden de las coordenadas: en un par ordenado el primer número siempre es la x (horizontal) y el segundo la y (vertical). Un dibujo rápido en el cuadernillo resuelve la duda en diez segundos."
+    },
+    {
+      "id": "MAT-036",
+      "competencia": "Interpretación y representación",
+      "componente": "Geométrico-métrico",
+      "tema": "Reflexión respecto a un eje",
+      "dificultad": 3,
+      "contexto": "Para pintar un mural con una mariposa simétrica, un artista dibuja la mitad derecha en un plano cartesiano y la refleja respecto al **eje y** para obtener la mitad izquierda.",
+      "enunciado": "Si la punta de un ala derecha está en el punto (3, −2), ¿en qué punto queda la punta del ala reflejada?",
+      "opciones": [
+        "(3, 2)",
+        "(−3, 2)",
+        "(−3, −2)",
+        "(−2, 3)"
+      ],
+      "correcta": 2,
+      "explicacion": "Reflejar respecto al eje y es como poner un espejo sobre ese eje: el punto queda a la misma altura y a la misma distancia del eje, pero del otro lado. Por eso la y no cambia (sigue en −2) y la x cambia de signo (de 3 pasa a −3): el punto reflejado es (−3, −2).",
+      "trampa": "El distractor «(3, 2)» es la reflexión respecto al eje x, no al eje y: cambia la altura y deja igual la posición horizontal. Truco: la coordenada que lleva el nombre del eje es la que se queda quieta; la otra cambia de signo."
+    },
+    {
+      "id": "MAT-037",
+      "competencia": "Interpretación y representación",
+      "componente": "Geométrico-métrico",
+      "tema": "Volumen de prismas en una tabla",
+      "dificultad": 3,
+      "contexto": "Una empresa de trasteos de Medellín ofrece cuatro cajas con forma de prisma rectangular:\n\n| Caja | Largo | Ancho | Alto |\n|---|---|---|---|\n| Azul | 40 cm | 30 cm | 20 cm |\n| Roja | 50 cm | 20 cm | 25 cm |\n| Verde | 30 cm | 30 cm | 30 cm |\n| Amarilla | 60 cm | 20 cm | 20 cm |",
+      "enunciado": "¿Cuál caja tiene la mayor capacidad?",
+      "opciones": [
+        "La azul",
+        "La roja",
+        "La verde",
+        "La amarilla"
+      ],
+      "correcta": 2,
+      "explicacion": "La capacidad es el volumen: largo × ancho × alto. Azul: 40 × 30 × 20 = 24.000 cm³. Roja: 50 × 20 × 25 = 25.000 cm³. Verde: 30 × 30 × 30 = 27.000 cm³. Amarilla: 60 × 20 × 20 = 24.000 cm³. Gana la verde aunque no tenga el lado más largo: con medidas parecidas entre sí, el producto crece más que con una medida muy larga y dos cortas.",
+      "trampa": "El distractor «la amarilla» atrae porque tiene el lado más largo (60 cm) y la mayor suma de medidas, pero el volumen depende del PRODUCTO de las tres, no de la más grande ni de la suma. Cuando una tabla compara figuras, calcula todas: el ojo engaña."
+    },
+    {
+      "id": "MAT-038",
+      "competencia": "Interpretación y representación",
+      "componente": "Geométrico-métrico",
+      "tema": "Caja armada a partir de una lámina",
+      "dificultad": 4,
+      "enunciado": "De una lámina de cartón de 30 cm × 20 cm se recorta un cuadrado de 4 cm de lado en cada una de las cuatro esquinas, y luego se doblan hacia arriba las pestañas para formar una caja sin tapa. ¿Qué medidas tiene la caja?",
+      "opciones": [
+        "22 cm × 12 cm × 4 cm",
+        "26 cm × 16 cm × 4 cm",
+        "30 cm × 20 cm × 4 cm",
+        "22 cm × 12 cm × 8 cm"
+      ],
+      "correcta": 0,
+      "explicacion": "Cada borde de la lámina pierde DOS cuadrados, uno en cada punta: el largo queda en 30 − 2 × 4 = 22 cm y el ancho en 20 − 2 × 4 = 12 cm. La altura es lo que se dobla hacia arriba, o sea el lado del cuadrado recortado: 4 cm. La caja mide 22 × 12 × 4 y le caben 22 × 12 × 4 = 1.056 cm³.",
+      "trampa": "El distractor «26 cm × 16 cm × 4 cm» le resta un solo cuadrado a cada borde, como si se recortara solo una de sus dos puntas. Dibuja la lámina con sus cuatro recortes: cada borde tiene dos esquinas, así que pierde 4 cm en cada una."
+    },
+    {
+      "id": "MAT-039",
+      "competencia": "Formulación y ejecución",
+      "componente": "Geométrico-métrico",
+      "tema": "Conversión de hectáreas a metros cuadrados",
+      "dificultad": 3,
+      "enunciado": "Un caficultor del Quindío tiene un lote de 2,5 hectáreas. Si siembra una mata de café por cada 2 m² de terreno, ¿cuántas matas puede sembrar en todo el lote?",
+      "opciones": [
+        "1.250",
+        "50.000",
+        "125.000",
+        "12.500"
+      ],
+      "correcta": 3,
+      "explicacion": "Una hectárea es un cuadrado de 100 m × 100 m, o sea 10.000 m². Entonces 2,5 hectáreas son 2,5 × 10.000 = 25.000 m². Con una mata por cada 2 m²: 25.000 ÷ 2 = 12.500 matas.",
+      "trampa": "El distractor «1.250» sale de creer que una hectárea tiene 1.000 m². Para no olvidarlo: la hectárea es un cuadrado de cien metros por cien metros, 10.000 m². El distractor «50.000» multiplica por 2 en vez de dividir: si cada mata necesita 2 m², caben menos matas que metros cuadrados, no más."
+    },
+    {
+      "id": "MAT-040",
+      "competencia": "Formulación y ejecución",
+      "componente": "Geométrico-métrico",
+      "tema": "Ángulo entre las manecillas del reloj",
+      "dificultad": 4,
+      "enunciado": "¿Qué ángulo forman las manecillas de un reloj de agujas a las 2:30?",
+      "opciones": [
+        "120°",
+        "105°",
+        "90°",
+        "135°"
+      ],
+      "correcta": 1,
+      "explicacion": "La esfera tiene 360° repartidos en 12 números, así que de un número al siguiente hay 30°. A las 2:30 el minutero está en el 6, a 180° del 12. El horario NO está en el 2: en media hora avanzó la mitad del camino hacia el 3, así que está a 2,5 × 30° = 75° del 12. El ángulo entre las dos agujas es 180° − 75° = 105°.",
+      "trampa": "El distractor «120°» cuenta cuatro espacios del 2 al 6 (4 × 30°) con el horario quieto en el 2. Pero el horario se mueve todo el tiempo, medio grado por minuto: a las y media siempre está a mitad de camino entre dos números."
+    },
+    {
+      "id": "MAT-041",
+      "competencia": "Formulación y ejecución",
+      "componente": "Geométrico-métrico",
+      "tema": "Escala y volumen de una maqueta",
+      "dificultad": 5,
+      "enunciado": "Una maqueta de una casa está hecha a escala 1 : 50 y tiene un volumen de 2.000 cm³. ¿Cuál es el volumen de la casa real?",
+      "opciones": [
+        "0,1 m³",
+        "5 m³",
+        "250 m³",
+        "2.500 m³"
+      ],
+      "correcta": 2,
+      "explicacion": "La escala 1 : 50 se aplica a cada una de las tres medidas: el largo, el ancho y el alto reales son 50 veces los de la maqueta. Por eso el volumen se multiplica por 50 × 50 × 50 = 125.000. Volumen real: 2.000 × 125.000 = 250.000.000 cm³. Como 1 m³ = 100 cm × 100 cm × 100 cm = 1.000.000 cm³, la casa tiene 250 m³.",
+      "trampa": "El distractor «0,1 m³» multiplica el volumen solo por 50, como si la escala de las longitudes sirviera igual para el volumen. Regla de oro: si las longitudes se multiplican por k, las áreas se multiplican por k² y los volúmenes por k³. El distractor «5 m³» usa k², que es la regla de las áreas."
+    },
+    {
+      "id": "MAT-042",
+      "competencia": "Argumentación",
+      "componente": "Geométrico-métrico",
+      "tema": "Cómo cambia el área al duplicar el lado",
+      "dificultad": 3,
+      "enunciado": "Un maestro de obra dice: «si cambio las baldosas cuadradas de 20 cm de lado por unas de 40 cm de lado, cada baldosa nueva cubre el doble de superficie que una vieja». ¿Tiene razón?",
+      "opciones": [
+        "Sí, porque el lado se duplicó.",
+        "Sí, porque el perímetro también se duplicó.",
+        "No: cubre ocho veces más, porque 2³ = 8.",
+        "No: cubre cuatro veces más, porque 40 × 40 = 1.600 cm² y 20 × 20 = 400 cm²."
+      ],
+      "correcta": 3,
+      "explicacion": "El área de un cuadrado es lado × lado. La baldosa vieja cubre 20 × 20 = 400 cm² y la nueva 40 × 40 = 1.600 cm²: cuatro veces más. Al duplicar el lado se duplica el largo Y se duplica el ancho, y 2 × 2 = 4. Por eso hacen falta cuatro baldosas viejas para tapar el espacio de una nueva.",
+      "trampa": "El distractor «el perímetro también se duplicó» dice algo cierto (pasa de 80 cm a 160 cm), pero el perímetro mide el borde, no la superficie cubierta. Es el error de creer que el área crece al mismo ritmo que el lado: crece al cuadrado. El de «ocho veces» usa el cubo, que es la regla de los volúmenes."
+    },
+    {
+      "id": "MAT-043",
+      "competencia": "Argumentación",
+      "componente": "Geométrico-métrico",
+      "tema": "Desigualdad triangular",
+      "dificultad": 4,
+      "enunciado": "Sofía tiene tres varillas de 3 cm, 4 cm y 8 cm, y quiere unirlas por las puntas para formar un triángulo. ¿Puede hacerlo?",
+      "opciones": [
+        "No, porque 3 + 4 = 7 es menor que 8: las dos varillas cortas no alcanzan a encontrarse.",
+        "No, porque las medidas no cumplen el teorema de Pitágoras.",
+        "Sí, porque con tres segmentos cualesquiera se puede formar un triángulo.",
+        "Sí, porque el perímetro sería de 15 cm."
+      ],
+      "correcta": 0,
+      "explicacion": "En todo triángulo, cada lado tiene que ser MENOR que la suma de los otros dos. Si se pone la varilla de 8 cm como base y se paran las de 3 y 4 cm en sus extremos, aunque se acuesten del todo sobre la base solo cubren 7 cm: les falta 1 cm para tocarse. Con 3, 4 y 6 cm sí se podría, porque 3 + 4 = 7 es mayor que 6.",
+      "trampa": "El distractor de Pitágoras llega a la conclusión correcta («no») por una razón falsa: ese teorema solo dice cuándo un triángulo es RECTÁNGULO, y muchos triángulos existen sin cumplirlo, como el de 3, 4 y 6 cm. En Argumentación no basta con la conclusión: la razón también tiene que ser la correcta."
+    },
+    {
+      "id": "MAT-044",
+      "competencia": "Argumentación",
+      "componente": "Geométrico-métrico",
+      "tema": "Clasificación de cuadriláteros",
+      "dificultad": 2,
+      "enunciado": "Un estudiante afirma: «todo cuadrilátero que tenga sus cuatro lados iguales es un cuadrado». ¿Cuál es la mejor respuesta a esa afirmación?",
+      "opciones": [
+        "Es verdadera, porque esa es la definición de cuadrado.",
+        "Es falsa: un rombo tiene sus cuatro lados iguales y sus ángulos no tienen que ser rectos.",
+        "Es falsa: un rectángulo tiene sus cuatro lados iguales y no es un cuadrado.",
+        "Es verdadera, porque si los lados son iguales, los ángulos también lo son."
+      ],
+      "correcta": 1,
+      "explicacion": "Un cuadrado necesita DOS condiciones: cuatro lados iguales y cuatro ángulos rectos. El rombo cumple la primera sin cumplir la segunda (piensa en la figura de los diamantes de la baraja), así que es un contraejemplo que tumba la afirmación. Lo cierto es al revés: todo cuadrado es un rombo, pero no todo rombo es un cuadrado.",
+      "trampa": "El distractor «un rectángulo tiene sus cuatro lados iguales» usa la idea correcta (buscar un contraejemplo) con la figura equivocada: el rectángulo tiene cuatro ángulos rectos, pero sus lados solo son iguales de dos en dos. Si tuviera los cuatro iguales, sería un cuadrado."
+    },
+    {
+      "id": "MAT-045",
+      "competencia": "Interpretación y representación",
+      "componente": "Aleatorio",
+      "tema": "Lectura de una tabla de frecuencias",
+      "dificultad": 2,
+      "contexto": "En un curso de 40 estudiantes de un colegio de Cúcuta se preguntó cuántos hermanos tiene cada uno:\n\n| Número de hermanos | Estudiantes |\n|---|---|\n| 0 | 6 |\n| 1 | 14 |\n| 2 | 10 |\n| 3 | 6 |\n| 4 o más | 4 |",
+      "enunciado": "¿Qué porcentaje del curso tiene **al menos** dos hermanos?",
+      "opciones": [
+        "25 %",
+        "85 %",
+        "50 %",
+        "15 %"
+      ],
+      "correcta": 2,
+      "explicacion": "«Al menos dos» significa dos o más, así que se suman las filas de 2, 3 y «4 o más»: 10 + 6 + 4 = 20 estudiantes. De 40, 20 son la mitad: el 50 %.",
+      "trampa": "El distractor «25 %» toma solo a los que tienen exactamente 2 hermanos (10 de 40). «Al menos» incluye ese valor y todos los mayores; «a lo sumo» incluye ese valor y todos los menores. Esas dos expresiones aparecen en el examen con mucha frecuencia."
+    },
+    {
+      "id": "MAT-046",
+      "competencia": "Interpretación y representación",
+      "componente": "Aleatorio",
+      "tema": "Diagrama circular",
+      "dificultad": 3,
+      "contexto": "Un diagrama circular muestra cómo llegan al colegio los 200 estudiantes de una institución de Pasto. El sector que corresponde a «bus» tiene un ángulo de 108°.",
+      "enunciado": "¿Cuántos estudiantes llegan al colegio en bus?",
+      "opciones": [
+        "60",
+        "108",
+        "30",
+        "54"
+      ],
+      "correcta": 0,
+      "explicacion": "El círculo completo (360°) representa a los 200 estudiantes. El sector del bus es 108 ÷ 360 = 0,3 del círculo, o sea el 30 %. Entonces llegan en bus 0,3 × 200 = 60 estudiantes. Otra vía: a cada estudiante le corresponden 360 ÷ 200 = 1,8°, y 108 ÷ 1,8 = 60.",
+      "trampa": "El distractor «30» es el porcentaje, no la cantidad de estudiantes: se marca cuando se hace bien la primera mitad de la cuenta y se olvida aplicarla al total. El distractor «108» lee los grados como si fueran personas. En un diagrama circular, los grados solo dicen qué parte del total es cada sector."
+    },
+    {
+      "id": "MAT-047",
+      "competencia": "Interpretación y representación",
+      "componente": "Aleatorio",
+      "tema": "Mediana en datos agrupados",
+      "dificultad": 4,
+      "contexto": "En Bucaramanga se encuestó a 80 trabajadores sobre cuánto se demoran en llegar a su trabajo:\n\n| Tiempo de viaje (minutos) | Trabajadores |\n|---|---|\n| De 0 a menos de 15 | 12 |\n| De 15 a menos de 30 | 25 |\n| De 30 a menos de 45 | 18 |\n| De 45 a menos de 60 | 10 |\n| 60 o más | 15 |",
+      "enunciado": "¿En cuál intervalo está la mediana del tiempo de viaje?",
+      "opciones": [
+        "De 0 a menos de 15 minutos",
+        "De 15 a menos de 30 minutos",
+        "De 30 a menos de 45 minutos",
+        "De 45 a menos de 60 minutos"
+      ],
+      "correcta": 2,
+      "explicacion": "La mediana es el dato del medio cuando se ordenan todos: con 80 trabajadores, queda entre el puesto 40 y el 41. Se van sumando las filas desde el tiempo más corto: la primera llega a 12; con la segunda se completan 12 + 25 = 37; con la tercera, 37 + 18 = 55. Los puestos 40 y 41 caen en la tercera fila: de 30 a menos de 45 minutos.",
+      "trampa": "El distractor «de 15 a menos de 30» es el intervalo con más trabajadores, o sea el de la MODA, no el de la mediana. La moda es lo más frecuente; la mediana es lo que queda en la mitad. Para hallarla hay que ir acumulando las frecuencias hasta pasar la mitad del total."
+    },
+    {
+      "id": "MAT-048",
+      "competencia": "Formulación y ejecución",
+      "componente": "Aleatorio",
+      "tema": "Promedio ponderado",
+      "dificultad": 4,
+      "contexto": "Dos colegios de un municipio presentaron el mismo simulacro de Matemáticas:\n\n| Colegio | Estudiantes | Promedio |\n|---|---|---|\n| Colegio Norte | 120 | 62 |\n| Colegio Sur | 30 | 70 |",
+      "enunciado": "¿Cuál es el promedio de los 150 estudiantes juntos?",
+      "opciones": [
+        "66,0",
+        "63,6",
+        "64,0",
+        "68,4"
+      ],
+      "correcta": 1,
+      "explicacion": "Para juntar dos grupos no se promedian los promedios: hay que reconstruir la suma total de puntos. El Norte aporta 120 × 62 = 7.440 puntos y el Sur 30 × 70 = 2.100. En total son 9.540 puntos entre 150 estudiantes: 9.540 ÷ 150 = 63,6. Queda mucho más cerca de 62 que de 70 porque el Norte tiene cuatro veces más estudiantes.",
+      "trampa": "El distractor «66,0» es el promedio de 62 y 70, que solo sería correcto si los dos colegios tuvieran la misma cantidad de estudiantes. El distractor «68,4» sí pondera, pero cruza los datos: le da a cada colegio el número de estudiantes del otro."
+    },
+    {
+      "id": "MAT-049",
+      "competencia": "Formulación y ejecución",
+      "componente": "Aleatorio",
+      "tema": "Principio de multiplicación",
+      "dificultad": 2,
+      "enunciado": "En un restaurante de corrientazo, el almuerzo se arma escogiendo una sopa entre 3, un principio entre 4 y un jugo entre 2. ¿Cuántos almuerzos distintos se pueden armar?",
+      "opciones": [
+        "9",
+        "12",
+        "36",
+        "24"
+      ],
+      "correcta": 3,
+      "explicacion": "Con cada una de las 3 sopas van 4 principios posibles: 3 × 4 = 12 parejas sopa-principio. Y cada una de esas 12 parejas se puede acompañar con cualquiera de los 2 jugos: 12 × 2 = 24 almuerzos. Cuando las decisiones se toman una tras otra y todas se combinan entre sí, las posibilidades se multiplican.",
+      "trampa": "El distractor «9» suma 3 + 4 + 2, y eso solo cuenta cuántas cosas hay en el menú, no cuántos almuerzos se arman. Si dudas entre sumar y multiplicar, pregúntate: ¿escojo una cosa O la otra (se suma) o escojo una cosa Y la otra (se multiplica)? El distractor «12» olvidó el jugo."
+    },
+    {
+      "id": "MAT-050",
+      "competencia": "Formulación y ejecución",
+      "componente": "Aleatorio",
+      "tema": "Probabilidad sin reposición",
+      "dificultad": 4,
+      "enunciado": "En una nevera hay 8 tamales envueltos iguales: 5 son de pollo y 3 de cerdo. Si se sacan dos tamales al azar, uno después del otro y sin devolver el primero, ¿cuál es la probabilidad de que los dos sean de cerdo?",
+      "opciones": [
+        "3/28",
+        "9/64",
+        "5/14",
+        "3/8"
+      ],
+      "correcta": 0,
+      "explicacion": "Para el primero hay 3 de cerdo entre 8: probabilidad 3/8. Si salió de cerdo, quedan 7 tamales y solo 2 de cerdo: probabilidad 2/7. Las dos cosas tienen que pasar, así que se multiplica: 3/8 × 2/7 = 6/56 = 3/28.",
+      "trampa": "El distractor «9/64» es 3/8 × 3/8: calcula como si el primer tamal se devolviera a la nevera. Cuando no hay reposición, después de cada sacada cambian el total y los casos favorables. El distractor «5/14» es la probabilidad de que los dos sean de POLLO: lee bien cuál evento te piden."
+    },
+    {
+      "id": "MAT-051",
+      "competencia": "Argumentación",
+      "componente": "Aleatorio",
+      "tema": "Independencia de eventos",
+      "dificultad": 3,
+      "enunciado": "Una moneda normal se lanzó cinco veces y las cinco cayó cara. Pedro afirma: «en el próximo lanzamiento es más probable que caiga sello, porque ya le toca». ¿Qué se puede decir de su afirmación?",
+      "opciones": [
+        "Es correcta: después de tantas caras, el sello tiene que salir para que los resultados se equilibren.",
+        "Es incorrecta: la moneda no recuerda los lanzamientos anteriores, y la probabilidad de sello sigue siendo 1/2.",
+        "Es incorrecta: lo más probable ahora es cara, porque la moneda viene en racha.",
+        "Es correcta: la probabilidad de sello ahora es 5/6, porque van cinco caras."
+      ],
+      "correcta": 1,
+      "explicacion": "Cada lanzamiento de una moneda normal es independiente de los anteriores: la moneda no tiene memoria, y en cada lanzamiento la probabilidad de sello es 1/2, pase lo que haya pasado antes. Que a la larga la proporción de caras se acerque a la mitad no significa que la moneda «compense»: las rachas simplemente se diluyen entre muchísimos lanzamientos.",
+      "trampa": "El distractor «el sello tiene que salir para que se equilibren» es la famosa falacia del jugador, la misma que hace perder plata en los juegos de azar. Su gemela, «viene en racha», es igual de falsa. Si la moneda es normal, el pasado no cambia la probabilidad del siguiente lanzamiento."
+    },
+    {
+      "id": "MAT-052",
+      "competencia": "Argumentación",
+      "componente": "Aleatorio",
+      "tema": "Gráficas engañosas",
+      "dificultad": 4,
+      "contexto": "Una marca de gaseosa publicó una gráfica de barras con sus ventas del mes y las de su competencia. El eje vertical de la gráfica **empieza en 950 unidades**, no en cero.\n\n| Marca | Unidades vendidas |\n|---|---|\n| Nuestra marca | 1.020 |\n| La competencia | 980 |\n\nEn la gráfica, la barra de «Nuestra marca» se ve más del doble de alta que la de la competencia.",
+      "enunciado": "Con base en esa gráfica, la marca anuncia: «vendemos más del doble que la competencia». ¿Es válida esa conclusión?",
+      "opciones": [
+        "Sí, porque la gráfica muestra una barra de más del doble de altura.",
+        "Sí, porque 1.020 es mayor que 980.",
+        "No, porque la competencia vendió más unidades.",
+        "No: la diferencia real es de 40 unidades, cerca de un 4 %; la barra parece el doble porque el eje no empieza en cero."
+      ],
+      "correcta": 3,
+      "explicacion": "Si el eje empieza en 950, lo que se ve de cada barra es solo lo que pasa de 950: 70 unidades para una marca y 30 para la otra, y 70 es más del doble de 30. Pero las ventas reales son 1.020 y 980: la diferencia es de 40 unidades, apenas 40 ÷ 980 ≈ 4 % más. Para comparar con barras hay que leer los números del eje, no el tamaño del dibujo.",
+      "trampa": "El distractor «sí, porque 1.020 es mayor que 980» es verdad a medias: demuestra que venden MÁS, no que vendan el DOBLE. En Argumentación hay que revisar que la razón sostenga exactamente lo que se afirma, ni más ni menos. Y cuando una gráfica exagera, mira siempre dónde empieza el eje vertical."
+    },
+    {
+      "id": "MAT-053",
+      "competencia": "Argumentación",
+      "componente": "Aleatorio",
+      "tema": "Espacio muestral de dos monedas",
+      "dificultad": 4,
+      "enunciado": "Se lanzan dos monedas al tiempo. Un estudiante razona: «los resultados posibles son tres: dos caras, dos sellos, o una cara y un sello; por eso, la probabilidad de sacar una cara y un sello es 1/3». ¿Es correcto su razonamiento?",
+      "opciones": [
+        "Sí, porque hay tres resultados posibles y solo uno es el pedido.",
+        "No: la probabilidad es 1/4, porque al lanzar dos monedas hay cuatro resultados.",
+        "No: los tres resultados no son igual de probables; una cara y un sello sale de dos formas entre cuatro, así que su probabilidad es 1/2.",
+        "No: la probabilidad es 2/3, porque hay dos monedas y tres resultados."
+      ],
+      "correcta": 2,
+      "explicacion": "Para usar «casos favorables entre casos posibles», todos los casos tienen que ser igual de probables. Si se distinguen las dos monedas (una de $500 y otra de $1.000), salen cuatro resultados igual de probables: cara-cara, cara-sello, sello-cara y sello-sello. «Una cara y un sello» ocurre en dos de ellos, así que su probabilidad es 2/4 = 1/2. Dos caras y dos sellos valen 1/4 cada uno.",
+      "trampa": "El distractor «hay tres resultados y solo uno es el pedido» es exactamente el error del estudiante: contó los resultados sin revisar si pesan lo mismo. El de 1/4 sí cuenta bien los cuatro casos, pero olvida que «una cara y un sello» puede salir de dos maneras."
+    },
+    {
+      "id": "MAT-054",
+      "competencia": "Argumentación",
+      "componente": "Aleatorio",
+      "tema": "Probabilidad de al menos uno",
+      "dificultad": 5,
+      "enunciado": "Se lanza un dado normal dos veces. Camila afirma: «la probabilidad de que salga al menos un 6 es 1/6 + 1/6 = 1/3». ¿Qué se puede decir de su razonamiento?",
+      "opciones": [
+        "Es incorrecto: al sumar se cuenta dos veces el caso en que salen dos seis; la probabilidad es 11/36.",
+        "Es correcto: cada lanzamiento aporta 1/6 y las probabilidades se suman.",
+        "Es incorrecto: la probabilidad es 1/36, porque tienen que salir dos seis.",
+        "Es incorrecto: la probabilidad sigue siendo 1/6, porque los lanzamientos son independientes."
+      ],
+      "correcta": 0,
+      "explicacion": "Con dos lanzamientos hay 6 × 6 = 36 resultados igual de probables. Los que tienen al menos un 6 son los 6 con seis en el primer dado, más los 6 con seis en el segundo, menos el doble seis, que quedó contado dos veces: 6 + 6 − 1 = 11. La probabilidad es 11/36, un poco menos que 12/36 = 1/3. Por el complemento sale igual: la probabilidad de ningún 6 es 5/6 × 5/6 = 25/36, y 1 − 25/36 = 11/36.",
+      "trampa": "El distractor «es correcto: las probabilidades se suman» suena lógico, pero sumar solo vale cuando los eventos no pueden ocurrir a la vez, y aquí sí pueden: el doble seis. Prueba el método de Camila con seis lanzamientos: daría 6/6 = 1, la certeza, y es obvio que puede no salir ningún 6. El distractor «1/36» responde otra pregunta: la de que salgan DOS seis."
     }
   ]
 }
