@@ -143,8 +143,16 @@ async def procesar(
     except svc.ErrorObjeciones as e:
         raise HTTPException(400, str(e)) from e
     except Exception:
+        # 24-10-2026: decía «Revisá el log del servidor», que el auditor no
+        # tiene cómo ver. El error con su traza queda en el registro; el aviso
+        # dice que no hay nada para subir y qué mandar para revisarlo.
         logger.exception("Objeciones DGH: falló el armado del cargue")
-        raise HTTPException(500, "No se pudo armar el archivo. Revisá el log del servidor.")
+        raise HTTPException(
+            500,
+            "No se armó el archivo de OBJECIONES: el motor tuvo un error inesperado con "
+            "estos archivos. No quedó nada para subir a DGH. Mande al chat un pantallazo "
+            "de este aviso y los archivos que subió.",
+        )
 
     identificador = uuid.uuid4().hex
     _RESULTADOS[identificador] = (current_user.id, resultado)

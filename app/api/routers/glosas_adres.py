@@ -38,6 +38,7 @@ from app.core.logging_utils import logger
 from app.database import get_db
 from app.models.db import GlosaAdresRecord, PaqueteAdresRecord, UsuarioRecord
 from app.services import preauditoria_adres as svc
+from app.services.errores_de_archivo import mensaje_al_leer_excel, no_abre_como_excel
 from app.services.evidencia_adres_pdf import (
     generar_pdf_evidencia,
     generar_zip_evidencias,
@@ -52,6 +53,22 @@ MAX_BYTES = 40_000_000  # el reporte del 31068 pesa ~2 MB; damos margen de sobra
 
 
 # ─── Cargue ──────────────────────────────────────────────────────────────────
+
+
+def _el_que_no_abre(*archivos: tuple[str | None, bytes | None]) -> str:
+    """El nombre del archivo que no es un .xlsx por dentro (un .xlsx es un .zip).
+
+    El cargue lee el reporte y después la macro: si los dos llegaron, el aviso
+    tiene que nombrar el que de verdad no abre (24-10-2026). Si no se sabe,
+    va el primero, que es el que se lee primero.
+    """
+    import io
+    import zipfile
+
+    for nombre, datos in archivos:
+        if datos and not zipfile.is_zipfile(io.BytesIO(datos)):
+            return nombre or ""
+    return archivos[0][0] or ""
 
 
 @router.post("/importar")
@@ -101,6 +118,16 @@ async def importar(
         raise HTTPException(400, str(e)) from e
     except Exception as e:  # noqa: BLE001 - el detalle va al log
         logger.exception("Fallo importando el paquete ADRES")
+        if no_abre_como_excel(e):
+            # 24-10-2026: un reporte con contraseña o en .xls decía «No se pudo
+            # leer el reporte: File is not a zip file», con un 500 como si el
+            # motor se hubiera caído. Es el archivo, y el auditor lo arregla.
+            nombre = _el_que_no_abre(
+                (archivo.filename, contenido), (macro.filename if macro else "", contenido_macro)
+            )
+            raise HTTPException(
+                400, mensaje_al_leer_excel(e, nombre, f"No se pudo leer el reporte: {e}")
+            ) from e
         raise HTTPException(500, f"No se pudo leer el reporte: {e}") from e
     return {
         "ok": True,
@@ -159,6 +186,13 @@ async def importar_reparto(
         )
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
+    except Exception as e:
+        # 24-10-2026: un reparto con contraseña o en .xls no lo atajaba nadie:
+        # salía «Internal Server Error» pelado y la pantalla decía «Error:
+        # Unexpected token…». Cualquier otro error sigue como hoy.
+        if not no_abre_como_excel(e):
+            raise
+        raise HTTPException(400, mensaje_al_leer_excel(e, archivo.filename, str(e))) from e
     return {"ok": True, **resumen}
 
 

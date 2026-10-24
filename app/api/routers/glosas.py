@@ -6753,6 +6753,25 @@ def _frenar_plata_del_reanalisis(
     freno_de_lo_ya_cerrado(glosa, nuevo)
 
 
+def _no_se_puede_reanalizar(glosa_id: int, e: Exception) -> HTTPException:
+    """El 422 de una glosa cuyos datos guardados no arman la entrada del motor.
+
+    24-10-2026: decía «No se pudo reconstruir el GlosaInput: 1 validation error
+    for GlosaInput … https://errors.pydantic.dev/…», en inglés, con el nombre
+    interno de la clase y un enlace. Ahora dice qué glosa y qué campo revisar,
+    con el mismo traductor del formulario de «Analizar»; el error tal cual se
+    queda en el registro del servidor.
+    """
+    from app.api.routers.analizar import _mensaje_de_validacion
+
+    logger.warning(f"[REANALIZAR] glosa {glosa_id}: no se pudo armar el GlosaInput ({e})")
+    return HTTPException(
+        422,
+        f"La glosa #{glosa_id} no se puede re-analizar con lo que tiene guardado. "
+        f"{_mensaje_de_validacion(e)}",
+    )
+
+
 @router.post("/{glosa_id}/reanalizar")
 async def reanalizar_glosa(
     glosa_id: int,
@@ -6905,9 +6924,9 @@ async def reanalizar_glosa(
                 valor_aceptado_parcial=parcial_pedida,
             )
         except Exception as e2:
-            raise HTTPException(422, f"No se pudo reconstruir el GlosaInput: {e2}")
+            raise _no_se_puede_reanalizar(glosa.id, e2) from e2
     except Exception as e:
-        raise HTTPException(422, f"No se pudo reconstruir el GlosaInput: {e}")
+        raise _no_se_puede_reanalizar(glosa.id, e) from e
 
     # Trazabilidad request-scoped (R56 P1)
     from app.core.logging_utils import glosa_id_var, user_email_var

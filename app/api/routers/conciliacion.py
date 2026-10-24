@@ -11,6 +11,7 @@ from app.models.db import UsuarioRecord, GlosaRecord
 from app.repositories.conciliacion_repository import ConciliacionRepository
 from app.repositories.audit_repository import AuditRepository
 from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin, get_usuario_actual
+from app.services.errores_de_archivo import mensaje_al_leer_excel
 
 router = APIRouter(prefix="/conciliaciones", tags=["conciliacion"])
 
@@ -749,7 +750,13 @@ async def _preparar_entrada(db, facturas, archivo_eps, encabezado):
     # de 11.239 renglones, varios segundos): se hace en otro hilo para que la
     # página siga atendiendo a los demás mientras tanto (23-10-2026).
     if crudo_eps and crudo_eps != crudo:
-        lista, filas_eps = await asyncio.to_thread(_lista_y_eps, crudo, crudo_eps)
+        lista, filas_eps = await asyncio.to_thread(
+            _lista_y_eps,
+            crudo,
+            crudo_eps,
+            nombre_facturas=principal.filename or "",
+            nombre_eps=otro.filename or "",
+        )
         resultado = await asyncio.to_thread(
             lambda: armador.armar(
                 lista, filas_eps, encabezado, memoria=armador.memoria_de(db, lista)
@@ -772,7 +779,12 @@ async def _preparar_entrada(db, facturas, archivo_eps, encabezado):
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001 - un libro dañado: se dice cuál fue el motivo
-        raise HTTPException(400, f"No se pudo leer el archivo: {e}") from e
+        # 24-10-2026: con contraseña o en .xls el motivo era «File is not a
+        # zip file»; ahora se dice qué hacer (ver `errores_de_archivo`).
+        raise HTTPException(
+            400,
+            mensaje_al_leer_excel(e, principal.filename, f"No se pudo leer el archivo: {e}"),
+        ) from e
 
 
 def _entrada_json(entrada) -> dict:
@@ -789,18 +801,29 @@ def _entrada_json(entrada) -> dict:
     }
 
 
-def _lista_y_eps(crudo_facturas: bytes, crudo_eps: bytes) -> tuple[list[str], list[dict]]:
+def _lista_y_eps(
+    crudo_facturas: bytes,
+    crudo_eps: bytes,
+    *,
+    nombre_facturas: str = "",
+    nombre_eps: str = "",
+) -> tuple[list[str], list[dict]]:
     """La lista de facturas y el consolidado de la EPS, ya leídos y validados.
 
     Los errores dicen QUÉ hacer, porque un 422 pelado deja al auditor
-    mirando la pantalla sin saber cuál de los dos archivos estaba mal.
+    mirando la pantalla sin saber cuál de los dos archivos estaba mal. Por
+    eso llegan los nombres (24-10-2026): el aviso de un Excel que no abre
+    dice cuál de los dos es.
     """
     from app.services import acta_conciliacion_armar as armador
 
     try:
         lista = armador.leer_lista_facturas(crudo_facturas)
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(400, f"No se pudo leer la lista de facturas: {e}") from e
+        raise HTTPException(
+            400,
+            mensaje_al_leer_excel(e, nombre_facturas, f"No se pudo leer la lista de facturas: {e}"),
+        ) from e
     if not lista:
         raise HTTPException(
             422,
@@ -811,7 +834,10 @@ def _lista_y_eps(crudo_facturas: bytes, crudo_eps: bytes) -> tuple[list[str], li
     try:
         filas_eps, _ = armador.leer_archivo_eps(crudo_eps)
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(400, f"No se pudo leer el archivo de la EPS: {e}") from e
+        raise HTTPException(
+            400,
+            mensaje_al_leer_excel(e, nombre_eps, f"No se pudo leer el archivo de la EPS: {e}"),
+        ) from e
     if not filas_eps:
         raise HTTPException(
             422,
@@ -1280,7 +1306,10 @@ async def mesa_completar_con_hoja(
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         except Exception as e:  # noqa: BLE001 - un libro dañado: se dice cuál fue el motivo
-            raise HTTPException(400, f"No se pudo leer el archivo: {e}") from e
+            raise HTTPException(
+                400,
+                mensaje_al_leer_excel(e, archivo.filename, f"No se pudo leer el archivo: {e}"),
+            ) from e
         if entrada.forma != armador.FORMA_HOJA_DE_TRABAJO:
             # El acta que descarga la mesa no trae la nota crédito de la factura:
             # completar con ella la dejaría en blanco en toda la mesa.
