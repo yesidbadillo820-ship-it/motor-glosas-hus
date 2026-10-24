@@ -378,7 +378,7 @@ class TestLaPlataSeEscribeComoEnColombia:
         assert "parseFloat(this.value)" not in bloque
         assert "inputmode=" in bloque and "fmtNum(" in bloque
         assert "{valor_refacturar: this.value}, this)" in bloque
-        guardar = html[html.index("async function mesaGuardar(") :][:1500]
+        guardar = html[html.index("async function _mesaGuardar(") :][:1500]
         assert "d.valores" in guardar
 
 

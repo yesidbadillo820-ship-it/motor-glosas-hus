@@ -1175,6 +1175,26 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .mesa-f-cuenta b{color:var(--text)}
 .mesa-rat-sin{color:var(--c-amber,#d97706);font-weight:600;white-space:nowrap}
 .mesa-nota{display:block;font-size:.66rem;color:var(--text3);white-space:nowrap}
+/* 24-10-2026: a 1366 px (la pantalla del PC de cartera) la tabla mide casi el
+   doble que su caja, y al escribir en «Acepta IPS» o en el texto no se veía de
+   qué factura era el renglón. Las tres primeras columnas (▸, ítem y factura)
+   quedan fijas a la izquierda; sus anchos se fijan para saber dónde empieza
+   cada una. El fondo es opaco para que lo que pasa por debajo no se vea. */
+.mesa-tabla th:nth-child(-n+3),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(-n+3){position:sticky;background:var(--bg-card);z-index:1}
+.mesa-tabla th:nth-child(-n+3){z-index:3;background:var(--bg)}
+.mesa-tabla th:nth-child(1),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(1){left:0;width:30px;min-width:30px;max-width:30px}
+.mesa-tabla th:nth-child(2),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(2){left:30px;width:54px;min-width:54px;max-width:54px}
+.mesa-tabla th:nth-child(3),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(3){left:84px;max-width:190px;box-shadow:2px 0 0 var(--border)}
+.mesa-tabla tr:not(.mesa-detalle) td:nth-child(3) .mesa-nota{overflow:hidden;text-overflow:ellipsis}
+.mesa-tabla tr.falta td:nth-child(-n+3){background:color-mix(in srgb,var(--c-amber,#d97706) 8%,var(--bg-card))}
+/* Modo oscuro: las tarjetas de Conciliación seguían con el degradado blanco y
+   la letra clara casi no se leía (24-10-2026). */
+body.dark #p-conciliacion .form-card{background:var(--bg-card)}
+/* Los botones secundarios de Conciliación se veían igual que los principales
+   (.btn-sm les ponía fondo azul), y un botón con hidden seguía en pantalla
+   porque .btn trae display:inline-flex (24-10-2026). */
+#p-conciliacion .btn-ghost.btn-sm{background:transparent;color:var(--text2);border:1.5px solid var(--border2)}
+#p-conciliacion .btn[hidden]{display:none}
 /* Las firmas del acta (06-10-2026) */
 .mesa-firmas{margin:.7rem 0 .2rem;font-size:.78rem;border:1px solid var(--border);border-radius:var(--r-lg);padding:.45rem .8rem;background:var(--bg)}
 .mesa-firmas summary{cursor:pointer;font-weight:600}
@@ -32334,12 +32354,12 @@ async function mesaVisorDescargar(){
   if(!a) return;
   try{
     var r = await fetch(a.url, {headers: authH()});
-    if(!r.ok){ toast('No se pudo descargar: ' + _respuestaSinExplicacion(r.status), 'error'); return; }
+    if(!r.ok){ toast('No se descargó el soporte', _respuestaSinExplicacion(r.status), 'error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), enl = document.createElement('a');
     enl.href = url; enl.download = a.nombre || 'soporte';
     document.body.appendChild(enl); enl.click(); enl.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
+  }catch(e){ toast('Error de conexión', e.message, 'error'); }
 }
 
 function mesaCajaDeSubida(factura){
@@ -32444,7 +32464,7 @@ async function mesaBajarSoporte(id, ev){
   if(!MESA) return;
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/soportes-subidos/' + id, {headers: authH()});
-    if(!r.ok){ toast('No se pudo bajar el soporte (HTTP ' + r.status + ')', 'error'); return; }
+    if(!r.ok){ toast('No se bajó el soporte', _respuestaSinExplicacion(r.status), 'error'); return; }
     var blob = await r.blob();
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -32452,7 +32472,7 @@ async function mesaBajarSoporte(id, ev){
     a.download = (r.headers.get('content-disposition')||'').split('filename="')[1]?.split('"')[0] || 'soporte';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
+  }catch(e){ toast('Error de conexión', e.message, 'error'); }
 }
 
 async function mesaQuitarSoporte(id){
@@ -32464,11 +32484,11 @@ async function mesaQuitarSoporte(id){
                         {method:'DELETE', headers: authH()});
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      toast(e.detail || ('No se pudo quitar (HTTP ' + r.status + ')'), 'error');
+      toast('No se quitó el soporte', typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status), 'error');
       return;
     }
     mesaCargarSubidos(cont ? cont.getAttribute('data-factura') : '');
-  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
+  }catch(e){ toast('Error de conexión', e.message, 'error'); }
 }
 
 async function mesaComentar(lineaId){
@@ -32488,7 +32508,40 @@ async function mesaComentar(lineaId){
   }catch(e){ toast('Error de conexión', escHtml(e.message), 'error'); }
 }
 
-async function mesaGuardar(lineaId, cambios, casilla){
+// Los guardados de la mesa que van en camino (24-10-2026). Cada casilla se
+// guarda al salir de ella; si el gestor escribe y pulsa enseguida «Descargar
+// acta» con la red lenta, el acta se armaba antes de que llegara el último
+// valor: ese renglón salía como ratificado y sin su frase, y la pantalla decía
+// «Guardado.». Las descargas y el cierre esperan a que terminen
+// (mesaEsperarGuardados).
+var MESA_GUARDANDO = new Set();
+
+function mesaAnotarGuardado(promesa){
+  MESA_GUARDANDO.add(promesa);
+  promesa.then(function(){ MESA_GUARDANDO.delete(promesa); }, function(){ MESA_GUARDANDO.delete(promesa); });
+  return promesa;
+}
+
+// Antes de armar el acta o cerrar la mesa: que lo escrito ya esté guardado.
+// Si algo no se guardó, no se sigue: el acta saldría sin ese cambio.
+async function mesaEsperarGuardados(){
+  if(!MESA_GUARDANDO.size) return true;
+  mesaEstado('Terminando de guardar lo último que escribió…','auto-corriendo');
+  var hechos = await Promise.allSettled(Array.from(MESA_GUARDANDO));
+  var fallaron = hechos.filter(function(h){ return h.status === 'rejected' || h.value === false; }).length;
+  if(fallaron){
+    mesaEstado('No se siguió: ' + fallaron + ' cambio(s) de lo último que escribió no se guardaron (vea el aviso).'
+      + ' Escríbalos otra vez y vuelva a pulsar.','auto-error');
+    return false;
+  }
+  return true;
+}
+
+function mesaGuardar(lineaId, cambios, casilla){
+  return mesaAnotarGuardado(_mesaGuardar(lineaId, cambios, casilla));
+}
+
+async function _mesaGuardar(lineaId, cambios, casilla){
   if(!MESA) return;
   var dibujo = MESA_DIBUJOS;
   try{
@@ -32879,8 +32932,23 @@ function mesaPintarDatosActa(){
     '· acta ' + (MESA.numero_acta || '—') + ' · ' + (MESA.razon_social || '') + (MESA.estado === 'CERRADA' ? ' · CERRADA' : '');
 }
 
-async function mesaGuardarDatosActa(){
+function mesaGuardarDatosActa(){
+  return mesaAnotarGuardado(_mesaGuardarDatosActa());
+}
+
+// Si los datos del acta no se guardan, se dice junto a ellos (y en un aviso):
+// el pie de la mesa queda muy abajo y no se veía (24-10-2026).
+function mesaAvisarDatosNoGuardados(detalle){
+  var caja = document.getElementById('mesa-d-archivo');
+  if(caja){ caja.style.color = 'var(--c-red,#dc2626)'; caja.textContent = 'No se guardaron los datos del acta: ' + detalle; }
+  if(typeof toast === 'function') toast('No se guardaron los datos del acta', detalle, 'error');
+  mesaEstado('No se guardaron los datos del acta: ' + escHtml(detalle),'auto-error');
+}
+
+async function _mesaGuardarDatosActa(){
   if(!MESA) return;
+  var caja = document.getElementById('mesa-d-archivo');
+  if(caja) caja.style.color = '';
   var cuerpo = {};
   MESA_DATOS_ACTA.forEach(function(par){
     var i = document.getElementById(par[0]);
@@ -32893,8 +32961,8 @@ async function mesaGuardarDatosActa(){
     });
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      mesaEstado('No se guardaron los datos del acta: ' + escHtml(typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status)),'auto-error');
-      return;
+      mesaAvisarDatosNoGuardados(typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status));
+      return false;
     }
     var d = await r.json();
     Object.assign(MESA, cuerpo);
@@ -32911,12 +32979,13 @@ async function mesaGuardarDatosActa(){
       mesaListar();
       await mesaCargar(MESA.id);
       mesaEstado('Datos del acta guardados. Donde la entidad levanta, la frase ahora dice ' + escHtml(d.tipo_entidad_efectivo || 'EPS') + ' LEVANTA.','auto-ok');
-      return;
+      return true;
     }
     mesaPintarDatosActa();
     mesaListar();
     mesaEstado('Datos del acta guardados.','auto-ok');
-  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+    return true;
+  }catch(e){ mesaAvisarDatosNoGuardados('error de conexión (' + e.message + ')'); return false; }
 }
 
 // Antes de descargar: un acta sin NIT o sin número no sirve para firmar.
@@ -32929,7 +32998,7 @@ function mesaAvisarDatosQueFaltan(){
 }
 
 async function mesaDescargar(){
-  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
+  if(!MESA || !(await mesaEsperarGuardados()) || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el acta…','auto-corriendo');
   try{
     var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta.xlsx', {headers: authH()},
@@ -32946,7 +33015,7 @@ async function mesaDescargar(){
 
 // El acta para firmar en PDF, con la cara del acta N° 868 (06-10-2026).
 async function mesaDescargarPdf(){
-  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
+  if(!MESA || !(await mesaEsperarGuardados()) || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el PDF del acta…','auto-corriendo');
   try{
     var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta.pdf', {headers: authH()},
@@ -32965,7 +33034,7 @@ async function mesaDescargarPdf(){
 }
 
 async function mesaDescargarOptimizada(){
-  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
+  if(!MESA || !(await mesaEsperarGuardados()) || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el acta optimizada…','auto-corriendo');
   try{
     var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta-optimizada.xlsx', {headers: authH()},
@@ -32987,7 +33056,7 @@ async function mesaDescargarOptimizada(){
 }
 
 async function mesaCerrar(){
-  if(!MESA) return;
+  if(!MESA || !(await mesaEsperarGuardados())) return;
   var r0 = MESA.resumen;
   var aviso = r0.sin_repartir
     ? 'Quedan ' + r0.sin_repartir + ' renglón(es) sin decidir: en el acta salen como ratificados '
