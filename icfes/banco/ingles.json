@@ -86,8 +86,8 @@
       "opciones": [
         "No, thanks. I've just had one.",
         "Yes, I did it yesterday.",
-        "No, I don't know him.",
-        "Yes, it is very far."
+        "No, I don't know him very well.",
+        "Yes, it is very far from my house."
       ],
       "correcta": 0,
       "explicacion": "«Would you like…?» es un ofrecimiento y se responde aceptando o rechazando. «No, thanks. I've just had one» rechaza y además explica por qué, que es lo natural en una conversación.",
@@ -139,8 +139,8 @@
       "enunciado": "Choose the best answer to complete the dialogue.",
       "opciones": [
         "It opens at eight in the morning.",
-        "Yes, I read a book last night.",
-        "No, I don't like libraries very much.",
+        "Yes, I read a very good book there last night.",
+        "No, I don't like going to libraries very much.",
         "Sure. It's next to the bank, on your right."
       ],
       "correcta": 3,
@@ -174,9 +174,9 @@
       "contexto": "Read the conversation.\n\n**Laura:** Hi, Daniel. You look worried. What's wrong?\n**Daniel:** I have my English exam next week and I haven't started studying yet.\n**Laura:** Don't panic. How much time do you have every day?\n**Daniel:** About an hour, maybe two on weekends.\n**Laura:** That's enough if you use it well. I'd start with the parts you always get wrong.\n**Daniel:** That would be the long readings. I never finish them in time.\n**Laura:** Then practise those with a clock. Reading faster comes with practice, not with luck.",
       "enunciado": "What does Laura advise Daniel to do first?",
       "opciones": [
-        "To study for more hours every day.",
+        "To study for more hours every day, even on weekends.",
         "To start with the parts he usually gets wrong.",
-        "To take the exam on another date.",
+        "To ask the teacher to move the exam to another date.",
         "To read only on weekends."
       ],
       "correcta": 1,
@@ -282,9 +282,9 @@
       "contexto": "Read the text.\n\n**The Lost City**\n\nDeep in the Sierra Nevada de Santa Marta, in northern Colombia, lies an archaeological site known as Ciudad Perdida, or the Lost City. It was built by the Tayrona people around 800 AD, which makes it roughly 650 years older than Machu Picchu. The site was abandoned during the Spanish conquest and remained hidden by the jungle until 1972, when a group of treasure hunters found its stone stairway by accident.\n\nToday the only way to reach the city is on foot. The trek takes four days and covers about 46 kilometres through humid forest, with several river crossings. Visitors must go with an authorised guide, and the indigenous communities that still live in the area close the path for one month every year so that the site can rest.\n\nTourism has brought income to nearby villages, but it has also brought concern. Local leaders argue that the mountain is sacred and that the number of visitors should stay limited, even if that means earning less money.",
       "enunciado": "What is the text mainly about?",
       "opciones": [
-        "The history of the Spanish conquest in Colombia.",
-        "How to become an authorised tourist guide.",
-        "The best hiking routes in South America.",
+        "The history of the Spanish conquest in the north of Colombia.",
+        "How to become an authorised tourist guide in the Sierra Nevada.",
+        "The best hiking routes in South America for experienced walkers.",
         "An ancient site in Colombia and the debate about its tourism."
       ],
       "correcta": 3,
@@ -463,9 +463,9 @@
       "enunciado": "What does the sign mean?",
       "opciones": [
         "Every pair of sports shoes is half price.",
-        "Sports shoes will cost 50% more after Sunday.",
-        "The shop is closed until Sunday.",
-        "Sports shoes are on sale, with discounts of 50% at the most."
+        "Sports shoes will cost 50% more after the sale ends on Sunday.",
+        "The shop is closed until Sunday, when the sale of sports shoes begins.",
+        "Sports shoes are on sale, with a maximum discount of 50%."
       ],
       "correcta": 3,
       "explicacion": "«Off» indica un descuento y «up to» significa «hasta»: el 50 % es el descuento MÁXIMO, así que puede haber pares con menos rebaja. «Until Sunday» dice hasta cuándo dura la promoción.",
@@ -876,14 +876,14 @@
       "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body releases melatonin, the hormone that makes us feel sleepy, later in the evening than in childhood, often around two hours later. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
       "enunciado": "What is the main purpose of the text?",
       "opciones": [
-        "To prove that most teenagers are lazy.",
+        "To prove that most teenagers are lazy and need stricter rules at home.",
         "To explain why teenagers often sleep too little and what could help.",
-        "To describe how school buses work.",
-        "To ask parents to buy fewer electronic devices."
+        "To describe how school buses work and why they leave so early.",
+        "To ask parents to buy fewer phones, tablets and other electronic devices."
       ],
       "correcta": 1,
       "explicacion": "El texto explica una causa (en la adolescencia el cuerpo produce la melatonina más tarde), muestra la consecuencia (dormir mucho menos de lo recomendado) y termina con posibles soluciones (clases más tarde y apagar pantallas). El propósito tiene que abarcar las tres partes.",
-      "trampa": "El distractor «To prove that most teenagers are lazy» es justo la idea que el texto desmiente desde la segunda frase («Science says otherwise»). Y el de comprar menos aparatos exagera el consejo final, que solo habla de apagar las pantallas una hora antes de dormir."
+      "trampa": "El distractor «To prove that most teenagers are lazy and need stricter rules at home» es justo la idea que el texto desmiente desde la segunda frase («Science says otherwise»). Y el de comprar menos aparatos exagera el consejo final, que solo habla de apagar las pantallas una hora antes de dormir."
     },
     {
       "id": "ING-050",
@@ -894,9 +894,9 @@
       "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body releases melatonin, the hormone that makes us feel sleepy, later in the evening than in childhood, often around two hours later. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
       "enunciado": "In the first paragraph, «Science says otherwise» means that science",
       "opciones": [
-        "agrees with what many parents think.",
+        "agrees with what many parents think about teenagers.",
         "has not studied teenagers' sleep yet.",
-        "says something different from what many parents think.",
+        "does not agree with what many parents think.",
         "thinks that only some teenagers are lazy."
       ],
       "correcta": 2,
@@ -912,10 +912,10 @@
       "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body releases melatonin, the hormone that makes us feel sleepy, later in the evening than in childhood, often around two hours later. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
       "enunciado": "Why does the writer mention a student who falls asleep at midnight and gets up at half past five?",
       "opciones": [
-        "To show that school buses leave too early.",
-        "To prove that melatonin is produced at midnight.",
-        "To describe a student who gets bad grades.",
-        "To give an example of a student who sleeps much less than doctors recommend."
+        "To show that school buses leave too early and should change their timetable.",
+        "To prove that the body starts producing melatonin at exactly midnight.",
+        "To describe a student who gets bad grades in his maths and English classes.",
+        "To give an example of a student who sleeps much less than recommended."
       ],
       "correcta": 3,
       "explicacion": "Justo antes del ejemplo, el texto dice cuánto recomiendan dormir los médicos (de ocho a diez horas). El estudiante del ejemplo duerme solo cinco horas y media: el caso sirve para mostrar qué tan lejos queda la realidad de la recomendación.",
