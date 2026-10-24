@@ -1,0 +1,536 @@
+{
+  "area": "sociales_ciudadanas",
+  "version": 1,
+  "nota": "Lecciones escritas para este sistema siguiendo las competencias y componentes del Saber 11. No son material del ICFES.",
+  "lecciones": [
+    {
+      "id": "L-SOC-01",
+      "titulo": "Sociales no se memoriza: se razona",
+      "componente": "Constitución Política y derechos",
+      "competencia": "Pensamiento social",
+      "minutos": 8,
+      "gancho": "¿Sabías que en Sociales puedes acertar preguntas sobre normas que nunca has leído completas? La prueba no te pide recitar artículos: te pide usar unas pocas ideas clave para razonar sobre casos.",
+      "idea": "La prueba de Sociales y Ciudadanas mide **tres maneras de pensar** —usar conceptos, analizar posturas y ver el sistema completo— sobre **cuatro grandes temas**. Si identificas qué manera de pensar te piden, sabes cómo atacar la pregunta.",
+      "explicacion": [
+        "La prueba trae **50 preguntas** que cuentan para el puntaje, **25 en cada sesión**, todas de selección múltiple con **cuatro opciones** y una sola correcta. Su puntaje va de 0 a 100 y pesa 3 en el puntaje global, igual que Lectura Crítica, Matemáticas y Ciencias Naturales (Inglés pesa 1): cada punto aquí vale tanto como en las otras.",
+        "Los contenidos se agrupan en **cuatro componentes**: la **Constitución Política y los derechos**; **el espacio, el territorio, el ambiente y la población** (la geografía); **el poder, la economía y las organizaciones sociales**; y **el tiempo y las culturas** (la historia). No necesitas saberte toda la historia universal: necesitas las ideas que más se repiten y saber usarlas.",
+        "Lo que de verdad se califica son **tres competencias**. **Pensamiento social**: usar conceptos (qué es una tutela, qué es la inflación) para entender un caso. **Interpretación y análisis de perspectivas**: leer dos o más posturas y entender qué defiende cada una, desde dónde habla y en qué coinciden o chocan. **Pensamiento reflexivo y sistémico**: ver que un problema tiene varias dimensiones —económica, ambiental, política, cultural— y que una decisión trae consecuencias en cadena.",
+        "La estrategia sirve para casi todas las preguntas: **lee primero lo que te preguntan**, ubica de qué competencia se trata y luego ve al contexto con esa pregunta en la cabeza. Descarta las opciones que **exageran** (siempre, nunca, solo), las que **invierten un hecho** conocido y las que **responden a otra pregunta**."
+      ],
+      "ejemplo": {
+        "enunciado": "Los habitantes de un departamento sienten que el gobernador que eligieron no cumplió el programa con el que se inscribió. ¿Qué mecanismo les permite retirarle el cargo?",
+        "pasos": [
+          "Lee primero la pregunta: piden un mecanismo para retirar del cargo a un gobernador. Es una pregunta de pensamiento social: hay que usar un concepto.",
+          "Busca la pista clave del caso: «no cumplió el programa con el que se inscribió». Eso remite al voto programático (artículo 259): quien vota le impone al elegido el programa que presentó.",
+          "Descarta lo que no sirve: la tutela protege derechos fundamentales de una persona; el cabildo abierto es para discutir asuntos de la comunidad; la consulta popular decide un asunto, no retira a nadie del cargo.",
+          "Queda la revocatoria del mandato, que existe justamente para alcaldes y gobernadores."
+        ],
+        "respuesta": "La revocatoria del mandato. Permite a los ciudadanos dar por terminado el mandato de un gobernador o de un alcalde (Ley 134 de 1994); no se puede usar contra el presidente ni contra los congresistas."
+      },
+      "truco": "Antes de leer el contexto, pregúntate: «¿esto me pide un concepto, comparar posturas o ver consecuencias?». Con esa etiqueta en la cabeza lees más rápido y el distractor pierde fuerza.",
+      "errores": [
+        "Querer memorizar toda la Constitución. Concéntrate en lo que se repite: mecanismos de protección, mecanismos de participación, ramas del poder y órganos de control.",
+        "Marcar la respuesta que «suena más bonita» o más justa. En Sociales la correcta se sostiene en la Constitución, en un hecho o en el texto, no en lo que a ti te parece bien.",
+        "Leer el contexto completo sin saber qué te van a preguntar. Lee primero el enunciado y después ve al texto a buscar lo que necesitas."
+      ],
+      "tarjetas": [
+        {"frente": "¿Cuántas preguntas de Sociales cuentan para el puntaje?", "reverso": "50: 25 en cada sesión."},
+        {"frente": "¿Cuáles son las tres competencias de Sociales?", "reverso": "Pensamiento social; interpretación y análisis de perspectivas; pensamiento reflexivo y sistémico."},
+        {"frente": "¿Cuáles son los cuatro componentes?", "reverso": "Constitución y derechos; espacio, territorio, ambiente y población; poder, economía y organizaciones sociales; tiempo y culturas."},
+        {"frente": "¿Qué palabras delatan casi siempre un distractor?", "reverso": "Las que exageran: siempre, nunca, solo, todos, ninguno."}
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Una pregunta presenta lo que opinan un empresario y un líder comunal sobre un proyecto, y te pide en qué se diferencian sus argumentos. ¿Qué competencia está evaluando?",
+          "opciones": ["Pensamiento social.", "Interpretación y análisis de perspectivas.", "Pensamiento reflexivo y sistémico.", "Memoria de fechas históricas."],
+          "correcta": 1,
+          "porque": "Cuando el contexto trae dos o más posturas y la pregunta pide compararlas, lo que se mide es el análisis de perspectivas: quién habla, qué defiende y en qué se parece o se diferencia del otro."
+        },
+        {
+          "pregunta": "Si una respuesta dice que una medida económica «siempre beneficia a todos los ciudadanos», lo más prudente es",
+          "opciones": ["desconfiar de ella, porque las generalizaciones absolutas rara vez se sostienen.", "marcarla, porque las respuestas generales suelen ser las correctas.", "marcarla solo si el texto habla de economía.", "dejar la pregunta en blanco para no arriesgar."],
+          "correcta": 0,
+          "porque": "En ciencias sociales casi ninguna medida beneficia a todos por igual: suele haber ganadores y perdedores. Las palabras absolutas son una señal de alerta, aunque no una regla automática: verifica con el texto. Y no dejes preguntas en blanco: una pregunta sin responder no te suma nada."
+        }
+      ],
+      "temas": ["Revocatoria del mandato", "Mecanismos de participación ciudadana", "Estado Social de Derecho"]
+    },
+    {
+      "id": "L-SOC-02",
+      "titulo": "Tus derechos tienen dientes: los mecanismos de protección",
+      "componente": "Constitución Política y derechos",
+      "competencia": "Pensamiento social",
+      "minutos": 12,
+      "gancho": "Cada año los jueces de Colombia reciben cientos de miles de tutelas, y una buena parte son por salud. ¿Por qué un escrito de una o dos páginas, que puedes presentar tú mismo sin abogado, tiene tanto poder?",
+      "idea": "Cada mecanismo protege algo distinto: la **tutela**, los derechos fundamentales; la **acción popular**, los colectivos; la **acción de grupo**, la indemnización de un grupo; la **de cumplimiento**, que se cumpla una norma; el **habeas corpus**, la libertad; el **habeas data**, tus datos. Elegir bien es saber qué se protege y qué se pide.",
+      "explicacion": [
+        "La Constitución de 1991 no se quedó en una lista de derechos: les dio **herramientas para exigirlos**. La más famosa es la **acción de tutela (artículo 86)**: protege los **derechos fundamentales** cuando son vulnerados o amenazados, la puede presentar cualquier persona sin abogado y el juez debe decidir en un máximo de **diez días**. Es **subsidiaria**: procede cuando no hay otro medio de defensa eficaz, o para evitar un perjuicio irremediable.",
+        "El **derecho de petición (artículo 23)** es la puerta de entrada: sirve para pedir información o una actuación a una autoridad, que debe responder de fondo, por regla general en **quince días hábiles**. Si no responden o responden sin resolver, ahí sí procede la tutela. Por eso, cuando no hay urgencia, lo primero casi siempre es la petición.",
+        "Para lo que es de todos está la **acción popular (artículo 88)**: protege derechos **colectivos** como el ambiente sano, el espacio público o la salubridad, y busca detener el daño o volver las cosas a como estaban. Su prima, la **acción de grupo**, la presenta un conjunto de personas (al menos veinte, según la Ley 472 de 1998) que sufrieron un perjuicio por la misma causa, y lo que busca es una **indemnización**. La **acción de cumplimiento (artículo 87)** pide a un juez que ordene a una autoridad cumplir una ley o un acto administrativo.",
+        "Hay dos con nombre en latín que el examen adora confundir: el **habeas corpus (artículo 30)** protege la **libertad** de quien está detenido ilegalmente y se resuelve en **36 horas**; el **habeas data (artículo 15)** protege tu derecho a **conocer, actualizar y rectificar** la información que guardan sobre ti en bases de datos, como las centrales de riesgo."
+      ],
+      "ejemplo": {
+        "enunciado": "A Camila, de 17 años, su EPS no le autoriza una cirugía que ordenó su médico. Al mismo tiempo, un basurero a cielo abierto está enfermando a todo su barrio. ¿Qué mecanismo corresponde a cada problema?",
+        "pasos": [
+          "Separa los problemas: uno afecta a una persona concreta (Camila); el otro, a toda la comunidad (el barrio).",
+          "Para Camila: está en juego su salud, que es un derecho fundamental, y hay urgencia. Corresponde la acción de tutela.",
+          "Para el barrio: están en juego el ambiente sano y la salubridad pública, que son derechos colectivos. Corresponde la acción popular, que busca hacer cesar el daño.",
+          "Comprueba con lo que se pide: Camila pide la cirugía; los vecinos piden que se acabe el basurero, no una indemnización. Si pidieran que les pagaran los daños sufridos, sería acción de grupo."
+        ],
+        "respuesta": "Tutela para Camila y acción popular para el barrio. La pregunta clave siempre es doble: ¿el derecho es de una persona o de todos?, y ¿qué se pide: proteger, indemnizar o hacer cumplir?"
+      },
+      "truco": "Hazte dos preguntas: ¿de quién es el derecho (de una persona o de todos)? y ¿qué se pide (protegerlo ya, que paguen, que se cumpla una norma, que suelten a alguien, que corrijan un dato)? Las dos respuestas juntas te dan el mecanismo.",
+      "errores": [
+        "Usar la tutela para todo. Es subsidiaria: si no hay urgencia y existe otra vía, como el derecho de petición, primero va esa.",
+        "Confundir acción popular con acción de grupo. Las dos son colectivas, pero la popular protege el derecho y detiene el daño, y la de grupo busca que se pague a las personas afectadas.",
+        "Mezclar habeas corpus y habeas data por el nombre. «Corpus» es cuerpo (libertad física); «data» es datos (información personal)."
+      ],
+      "tarjetas": [
+        {"frente": "¿Qué protege la tutela y en qué artículo está?", "reverso": "Los derechos fundamentales. Artículo 86. El juez decide en máximo 10 días."},
+        {"frente": "¿Qué protege la acción popular?", "reverso": "Los derechos colectivos: ambiente sano, espacio público, salubridad (artículo 88)."},
+        {"frente": "¿Para qué sirve la acción de grupo?", "reverso": "Para que un grupo de al menos 20 personas afectadas por la misma causa obtenga una indemnización."},
+        {"frente": "¿Qué protege el habeas corpus y en cuánto se resuelve?", "reverso": "La libertad de quien está detenido ilegalmente. En 36 horas (artículo 30)."},
+        {"frente": "¿Qué es el habeas data?", "reverso": "El derecho a conocer, actualizar y rectificar tus datos en bases de datos (artículo 15)."},
+        {"frente": "¿Qué se pide con la acción de cumplimiento?", "reverso": "Que una autoridad cumpla una ley o un acto administrativo (artículo 87)."}
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Treinta familias perdieron sus cultivos por un derrame de petróleo y quieren que la empresa responsable les pague los daños. El mecanismo indicado es",
+          "opciones": ["la acción de tutela.", "la acción popular.", "el habeas data.", "la acción de grupo."],
+          "correcta": 3,
+          "porque": "Son muchas personas afectadas por la misma causa y lo que piden es una indemnización por sus pérdidas. Para eso existe la acción de grupo; la acción popular buscaría detener el daño, no pagarle a cada familia."
+        },
+        {
+          "pregunta": "Una persona fue capturada y lleva tres días sin ser puesta a disposición de un juez. ¿Qué mecanismo protege su libertad?",
+          "opciones": ["El habeas data.", "El habeas corpus.", "La acción de cumplimiento.", "El derecho de petición."],
+          "correcta": 1,
+          "porque": "El habeas corpus protege a quien está privado de la libertad de forma ilegal o por más tiempo del permitido, y debe resolverse en 36 horas. El habeas data, pese al nombre parecido, protege la información personal."
+        }
+      ],
+      "temas": ["Acción de tutela", "Elección del mecanismo adecuado", "Habeas corpus", "Habeas data", "Acción popular y acción de grupo"]
+    },
+    {
+      "id": "L-SOC-03",
+      "titulo": "El pueblo también decide: los mecanismos de participación",
+      "componente": "Constitución Política y derechos",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "minutos": 10,
+      "gancho": "En 1990, unos estudiantes promovieron una «papeleta» que no estaba en ninguna ley, y terminaron abriendo el camino a una nueva Constitución. ¿Qué herramientas te dejó esa Constitución para que tu voz cuente entre una elección y otra?",
+      "idea": "Colombia es una **democracia participativa**: además de elegir, los ciudadanos pueden **decidir, proponer, discutir y revocar**. Cada mecanismo sirve para una cosa distinta, y la pregunta del examen casi siempre es cuál encaja con lo que se quiere lograr.",
+      "explicacion": [
+        "El **artículo 103** de la Constitución enumera los mecanismos de participación del pueblo: el **voto**, el **plebiscito**, el **referendo**, la **consulta popular**, el **cabildo abierto**, la **iniciativa legislativa** y la **revocatoria del mandato**. La **Ley 134 de 1994** los reglamenta. Tenerlos claros es medio camino ganado.",
+        "Para **decidir**: el **referendo** somete a votación un **proyecto de norma** (aprobarlo o rechazarlo) o la derogatoria de una norma vigente; el **plebiscito** lo convoca el **presidente** para que el pueblo apoye o rechace una **decisión del Ejecutivo**; la **consulta popular** es una pregunta general sobre un **asunto de trascendencia** nacional, departamental o municipal, y lo que el pueblo decide es obligatorio.",
+        "Para **proponer y discutir**: con la **iniciativa popular** un grupo de ciudadanos presenta un proyecto de ley, de ordenanza o de acuerdo ante la corporación respectiva; en el **cabildo abierto**, los habitantes participan en una sesión pública del concejo o de la junta administradora local para discutir asuntos de la comunidad. Para **retirar** a un elegido: la **revocatoria del mandato**, que aplica solo a **alcaldes y gobernadores** y se apoya en el **voto programático (artículo 259)**.",
+        "Pensar de forma sistémica aquí es preguntarse **qué consecuencia** tiene cada mecanismo: algunos terminan en una decisión obligatoria (como el referendo, la consulta popular o la revocatoria cuando se aprueban), otros abren una conversación (el cabildo abierto) o ponen un tema en la agenda (la iniciativa). Escoger el que no corresponde puede gastar meses de trabajo ciudadano sin resultado."
+      ],
+      "ejemplo": {
+        "enunciado": "Los jóvenes de un municipio quieren que el concejo apruebe un acuerdo para crear una casa de la cultura, y ya tienen escrito el proyecto. ¿Qué mecanismo deberían usar?",
+        "pasos": [
+          "Identifica lo que quieren: no es votar ni retirar a nadie, es que se apruebe un proyecto de norma municipal (un acuerdo) que ellos mismos escribieron.",
+          "Revisa los mecanismos para proponer: la iniciativa popular permite que los ciudadanos presenten proyectos de acuerdo ante el concejo, con el respaldo de firmas.",
+          "Descarta: el cabildo abierto sirve para discutir, no para presentar un proyecto; la consulta popular es una pregunta general, no un proyecto con artículos; la revocatoria no tiene nada que ver.",
+          "Piensa en la consecuencia: con la iniciativa, el concejo tiene que tramitar el proyecto, aunque al final puede aprobarlo o negarlo."
+        ],
+        "respuesta": "La iniciativa popular normativa ante el concejo: es el mecanismo para que los ciudadanos presenten un proyecto de acuerdo y el concejo tenga que tramitarlo."
+      },
+      "truco": "Clasifica el verbo de lo que se quiere: **decidir** (referendo, plebiscito, consulta popular), **proponer** (iniciativa), **discutir** (cabildo abierto) o **retirar** (revocatoria). El verbo te lleva directo al mecanismo.",
+      "errores": [
+        "Confundir referendo y plebiscito. El referendo va sobre normas; el plebiscito, sobre una decisión del presidente.",
+        "Creer que se puede revocar al presidente o a un congresista. La revocatoria del mandato solo aplica a alcaldes y gobernadores.",
+        "Pensar que el cabildo abierto obliga al concejo a hacer lo que piden los asistentes. Es un espacio para discutir y ser escuchado, no una votación que obligue."
+      ],
+      "tarjetas": [
+        {"frente": "¿Qué artículo enumera los mecanismos de participación?", "reverso": "El artículo 103. Los reglamenta la Ley 134 de 1994."},
+        {"frente": "¿Referendo o plebiscito para aprobar un proyecto de ley?", "reverso": "Referendo: es sobre normas."},
+        {"frente": "¿Quién convoca el plebiscito?", "reverso": "El presidente de la República, sobre una decisión del Ejecutivo."},
+        {"frente": "¿A quién se le puede revocar el mandato?", "reverso": "Solo a alcaldes y gobernadores."},
+        {"frente": "¿Qué es el voto programático?", "reverso": "Quien vota por un alcalde o gobernador le impone como mandato el programa que inscribió (artículo 259)."}
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Un alcalde quiere que los habitantes decidan si el municipio debe permitir un relleno sanitario regional en su territorio. El mecanismo indicado es",
+          "opciones": ["el cabildo abierto.", "la revocatoria del mandato.", "la consulta popular.", "el plebiscito."],
+          "correcta": 2,
+          "porque": "La consulta popular es una pregunta de carácter general sobre un asunto de trascendencia para el municipio, y la decisión del pueblo es obligatoria. El plebiscito solo lo convoca el presidente, y el cabildo abierto sirve para discutir, no para decidir."
+        },
+        {
+          "pregunta": "¿Por qué no se puede usar la revocatoria del mandato contra un senador que incumplió sus promesas?",
+          "opciones": ["Porque la ley la reserva para alcaldes y gobernadores.", "Porque los senadores son nombrados por el presidente.", "Porque solo procede si el senador comete un delito.", "Porque los senadores no tienen un periodo fijo."],
+          "correcta": 0,
+          "porque": "La revocatoria se apoya en el voto programático de alcaldes y gobernadores, que inscriben un programa de gobierno. Los congresistas también se eligen por voto popular, pero la ley no prevé revocarles el mandato."
+        }
+      ],
+      "temas": ["Mecanismos de participación ciudadana", "Revocatoria del mandato", "Plebiscito y referendo", "Constitución de 1991"]
+    },
+    {
+      "id": "L-SOC-04",
+      "titulo": "¿Quién manda aquí? Ramas del poder y órganos de control",
+      "componente": "El poder, la economía y las organizaciones sociales",
+      "competencia": "Pensamiento social",
+      "minutos": 12,
+      "gancho": "La Fiscalía investiga delitos, la Procuraduría investiga funcionarios y la Contraloría investiga la plata. Tres entidades que «investigan»… ¿y cuál de ellas hace parte de la Rama Judicial? Es una confusión muy común.",
+      "idea": "El poder público se divide en **tres ramas** —legislativa, ejecutiva y judicial— que se vigilan entre sí, y junto a ellas hay **órganos autónomos**: los de control y los electorales. Saber quién hace qué te resuelve muchas preguntas.",
+      "explicacion": [
+        "El **artículo 113** de la Constitución dice que las ramas del poder público son la **legislativa**, la **ejecutiva** y la **judicial**, y que además existen **otros órganos autónomos e independientes**. La idea no es solo repartir funciones: es que cada rama pueda **controlar** a las otras (los pesos y contrapesos), para que nadie concentre el poder.",
+        "La **Rama Legislativa** es el **Congreso**, formado por el **Senado** y la **Cámara de Representantes**: hace las leyes, puede reformar la Constitución y ejerce **control político** sobre el Gobierno (cita ministros y puede aprobar una moción de censura). La **Rama Ejecutiva** la encabeza el **presidente**, elegido por cuatro años, que es a la vez jefe de Estado, jefe de Gobierno y suprema autoridad administrativa; las **gobernaciones** y las **alcaldías** también hacen parte de ella.",
+        "La **Rama Judicial** administra justicia. La integran, entre otros, la **Corte Constitucional** (guarda la Constitución), la **Corte Suprema de Justicia** (máximo tribunal de la justicia ordinaria), el **Consejo de Estado** (máximo tribunal de lo contencioso administrativo), la **Comisión Nacional de Disciplina Judicial**, la **Fiscalía General de la Nación**, los tribunales y los jueces. Sí: la **Fiscalía es de la Rama Judicial**, porque investiga los delitos y acusa ante los jueces.",
+        "Los **órganos de control** no pertenecen a ninguna rama. El **Ministerio Público** lo forman la **Procuraduría** (vigila la conducta de los servidores públicos y sanciona las faltas disciplinarias), la **Defensoría del Pueblo** (promueve y defiende los derechos humanos) y las **personerías** municipales. La **Contraloría** ejerce el **control fiscal**: vigila el manejo de los recursos públicos. Y la **organización electoral** la forman el **Consejo Nacional Electoral** y la **Registraduría Nacional del Estado Civil**."
+      ],
+      "ejemplo": {
+        "enunciado": "El secretario de Hacienda de un municipio pagó una obra que nunca se terminó, a cambio de un soborno. ¿Quién actúa frente a este hecho?",
+        "pasos": [
+          "El soborno es un delito: lo investiga la Fiscalía y lo juzga un juez penal, ambos de la Rama Judicial.",
+          "Faltar a los deberes de un cargo público es una falta disciplinaria: la investiga la Procuraduría o la personería del municipio, que son órganos de control.",
+          "La plata pública perdida la busca recuperar la Contraloría, con un proceso de responsabilidad fiscal.",
+          "Además, el concejo municipal puede hacer control político citando a los secretarios del alcalde a sus sesiones."
+        ],
+        "respuesta": "Actúan varias autoridades a la vez, cada una por una responsabilidad distinta: la Fiscalía (penal), la Procuraduría o la personería (disciplinaria) y la Contraloría (fiscal). No es repetir el juicio: cada proceso protege un bien diferente."
+      },
+      "truco": "Asocia cada entidad con una sola palabra: Fiscalía → delito; Procuraduría → disciplina; Contraloría → plata; Defensoría → derechos humanos; Registraduría → cédula y elecciones. Si la pregunta trae una de esas palabras, ya sabes a quién apunta.",
+      "errores": [
+        "Creer que la Procuraduría es parte de la Rama Judicial porque «investiga». Es un órgano de control; la que pertenece a la Rama Judicial es la Fiscalía.",
+        "Pensar que la Defensoría del Pueblo audita el dinero público. Su tarea son los derechos humanos; el dinero lo vigila la Contraloría.",
+        "Leer un control entre ramas (por ejemplo, la moción de censura) como si una rama mandara sobre la otra. Controlar no es subordinar: es vigilar para que nadie abuse."
+      ],
+      "tarjetas": [
+        {"frente": "¿Cuáles son las tres ramas del poder público?", "reverso": "Legislativa, ejecutiva y judicial (artículo 113)."},
+        {"frente": "¿De qué rama hace parte la Fiscalía?", "reverso": "De la Rama Judicial."},
+        {"frente": "¿Quiénes forman el Ministerio Público?", "reverso": "La Procuraduría, la Defensoría del Pueblo y las personerías."},
+        {"frente": "¿Qué control ejerce la Contraloría?", "reverso": "El control fiscal: el manejo de los recursos públicos."},
+        {"frente": "¿Quiénes forman la organización electoral?", "reverso": "El Consejo Nacional Electoral y la Registraduría Nacional del Estado Civil."}
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Un periodista denuncia que una alcaldía no atiende a la población desplazada y vulnera sus derechos humanos. ¿Qué entidad tiene como misión principal promover y defender esos derechos?",
+          "opciones": ["La Contraloría General de la República.", "La Registraduría Nacional del Estado Civil.", "El Consejo de Estado.", "La Defensoría del Pueblo."],
+          "correcta": 3,
+          "porque": "La Defensoría del Pueblo hace parte del Ministerio Público y su función es velar por la promoción, el ejercicio y la divulgación de los derechos humanos. La Contraloría vigila la plata pública, no los derechos."
+        },
+        {
+          "pregunta": "Que el Congreso pueda aprobar una moción de censura contra un ministro es un ejemplo de",
+          "opciones": ["control político del Legislativo sobre el Ejecutivo.", "subordinación de la Rama Judicial al Congreso.", "una función propia de los órganos de control.", "concentración del poder en el presidente."],
+          "correcta": 0,
+          "porque": "La moción de censura es un instrumento de control político: el Congreso vigila la gestión del Gobierno y, si la aprueba, el ministro queda separado de su cargo. Es un ejemplo de pesos y contrapesos entre ramas."
+        }
+      ],
+      "temas": ["Separación de poderes", "Ramas del poder público", "Órganos de control del Estado", "Órganos de control y Fiscalía", "Corte Constitucional", "Elección presidencial"]
+    },
+    {
+      "id": "L-SOC-05",
+      "titulo": "Colombia en capas: regiones, pisos térmicos y población",
+      "componente": "El espacio, el territorio, el ambiente y la población",
+      "competencia": "Pensamiento social",
+      "minutos": 10,
+      "gancho": "En un mismo día puedes pasar del calor de Barrancabermeja al frío de un páramo con ruana, sin salir de Santander. ¿Cómo es posible en un país que está en plena zona tropical?",
+      "idea": "En Colombia el clima lo decide sobre todo la **altitud**, no las estaciones. Con eso, las **seis regiones naturales** y unos pocos conceptos de población (**densidad**, **envejecimiento**, **migración**) resuelves la mayoría de preguntas de geografía.",
+      "explicacion": [
+        "Colombia tiene **seis regiones naturales**: **Andina** (las tres cordilleras y los valles entre ellas, donde vive la mayor parte de la población), **Caribe** (las llanuras del norte, desde el golfo de Urabá hasta La Guajira), **Pacífica** (una de las zonas más lluviosas y biodiversas del planeta), **Orinoquía** (los Llanos orientales, con sabanas y ganadería), **Amazonía** (selva húmeda, la región más extensa y una de las menos densamente pobladas) e **Insular** (San Andrés, Providencia y otras islas).",
+        "Como el país está en la **zona intertropical**, no tiene cuatro estaciones: tiene **temporadas de lluvia y temporadas secas**. Lo que cambia el clima es la **altitud**: la temperatura baja en promedio unos **6 °C por cada 1.000 metros** de ascenso. Así se forman los **pisos térmicos**: **cálido** (por debajo de unos 1.000 m), **templado** (entre 1.000 y 2.000 m), **frío** (entre 2.000 y 3.000 m) y **páramo** (por encima de unos 3.000 m); más arriba están las nieves perpetuas.",
+        "Para población, tres conceptos salen siempre. La **densidad de población** es habitantes ÷ superficie: un departamento enorme puede estar casi vacío. El **envejecimiento** ocurre cuando bajan los menores y crecen los mayores, aunque la población total aumente. Y la **migración** combina factores de **expulsión** (violencia, falta de oportunidades) y de **atracción** (empleo, servicios): así se explica que Colombia haya pasado de ser un país rural a uno mayoritariamente urbano."
+      ],
+      "ejemplo": {
+        "enunciado": "Un caficultor tiene su finca a 1.600 m de altitud. Su primo, a 2.800 m, cultiva papa. ¿Por qué la finca del caficultor es buena para el café y no para la papa?",
+        "pasos": [
+          "Ubica cada finca en su piso térmico: 1.600 m es templado; 2.800 m es frío.",
+          "Estima la diferencia de temperatura: hay 1.200 m de diferencia, y a unos 6 °C por cada 1.000 m, la finca del primo es cerca de 7 °C más fría.",
+          "Relaciona clima y cultivo: el café prospera en el clima templado de las laderas andinas; la papa, en el clima frío de las tierras altas.",
+          "Concluye: lo que más pesa en la diferencia es la altitud, que fija la temperatura de cada finca."
+        ],
+        "respuesta": "La altitud. Las dos fincas están en pisos térmicos distintos —templado y frío—, separadas por unos 7 °C de temperatura media, y cada cultivo se adapta a un rango de temperatura."
+      },
+      "truco": "Ante una pregunta de clima en Colombia, busca primero la altitud. Y ante una tabla de población, haz la división antes de concluir: densidad, porcentaje o tasa. Las cifras absolutas engañan.",
+      "errores": [
+        "Decir que en Colombia hay invierno y verano como estaciones. Lo que llamamos «invierno» es la temporada de lluvias, no una época de frío.",
+        "Confundir superficie con población: que un departamento sea grande no significa que tenga más habitantes. Calcula la densidad.",
+        "Concluir que una población «es mayoritariamente vieja» porque crecieron los mayores de 60. Envejecer es que aumente su proporción, no que sean más de la mitad."
+      ],
+      "tarjetas": [
+        {"frente": "¿Cuáles son las seis regiones naturales de Colombia?", "reverso": "Andina, Caribe, Pacífica, Orinoquía, Amazonía e Insular."},
+        {"frente": "¿Cuánto baja la temperatura al subir 1.000 m?", "reverso": "Unos 6 °C en promedio."},
+        {"frente": "¿Cuáles son los pisos térmicos?", "reverso": "Cálido, templado, frío y páramo (y más arriba, nieves perpetuas)."},
+        {"frente": "¿Cómo se calcula la densidad de población?", "reverso": "Habitantes divididos entre la superficie (hab/km²)."},
+        {"frente": "¿Qué región es una de las más lluviosas del mundo?", "reverso": "La Pacífica, en especial el Chocó."}
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Un municipio tiene 50.000 habitantes y 500 km². Otro tiene 200.000 habitantes y 10.000 km². ¿Cuál afirmación es correcta?",
+          "opciones": ["El segundo es más denso porque tiene más habitantes.", "Los dos tienen la misma densidad.", "El primero tiene 100 hab/km² y el segundo 20 hab/km².", "El primero tiene 10 hab/km² y el segundo 50 hab/km²."],
+          "correcta": 2,
+          "porque": "La densidad se calcula dividiendo habitantes entre superficie: 50.000 ÷ 500 = 100 y 200.000 ÷ 10.000 = 20. El segundo tiene más gente, pero repartida en un territorio veinte veces mayor."
+        },
+        {
+          "pregunta": "¿Por qué hay nieve en algunas montañas de Colombia si el país está en la zona tropical?",
+          "opciones": ["Porque en diciembre llega el invierno.", "Porque sus cumbres superan los 5.000 metros y allí la temperatura es muy baja.", "Porque reciben vientos fríos desde el Polo Norte.", "Porque las corrientes marinas enfrían las cordilleras."],
+          "correcta": 1,
+          "porque": "La temperatura baja con la altitud. Cumbres como el nevado del Ruiz o la Sierra Nevada de Santa Marta superan los 5.000 metros, donde hace tanto frío que la nieve se mantiene. No tiene que ver con estaciones."
+        }
+      ],
+      "temas": ["Regiones naturales de Colombia", "Pisos térmicos", "Densidad de población", "Transición demográfica", "Urbanización y desplazamiento"]
+    },
+    {
+      "id": "L-SOC-06",
+      "titulo": "La línea del tiempo que no te puede faltar",
+      "componente": "El tiempo y las culturas",
+      "competencia": "Pensamiento social",
+      "minutos": 12,
+      "gancho": "Con una docena de fechas puedes ubicar casi cualquier pregunta de historia de Colombia y descartar de una vez las opciones que mezclan épocas. ¿Te las sabes en orden?",
+      "idea": "La historia de Colombia se entiende en **cuatro grandes etapas** —Colonia, Independencia, siglo XIX y siglo XX hasta hoy— y unos pocos **hechos bisagra**. Ubicar la fecha primero descarta los distractores que mezclan épocas.",
+      "explicacion": [
+        "**Colonia (siglos XVI a XVIII).** Tras la conquista, la población indígena se derrumbó por epidemias, guerras y trabajo forzado, y la Corona organizó instituciones como la **encomienda** y los **resguardos**. Para trabajar en minas y haciendas se trajo a **personas africanas esclavizadas**. En **1781** estalló en **El Socorro (Santander)** la **Insurrección de los Comuneros** contra nuevos impuestos: todavía no buscaba la independencia.",
+        "**Independencia (1810-1819).** La invasión de Napoleón a España (1808) dejó un vacío de poder y los criollos formaron juntas de gobierno; el **20 de julio de 1810** se dio el **Grito de Independencia** en Santafé. Tras la reconquista española, la **Batalla de Boyacá (7 de agosto de 1819)** abrió el camino a la independencia y ese mismo año se creó la **Gran Colombia**, que se disolvió en **1830**.",
+        "**Siglo XIX.** Fue un siglo de guerras civiles entre **liberales y conservadores** y de constituciones que cambiaban según quién ganara: la federalista de **Rionegro (1863)** y la centralista de **1886**, que rigió más de cien años. Cerró con la **Guerra de los Mil Días (1899-1902)**, que dejó al país arruinado; poco después, ya en el siglo XX, vino la **separación de Panamá (1903)**.",
+        "**Siglo XX hasta hoy.** El asesinato de **Jorge Eliécer Gaitán** el **9 de abril de 1948** (el Bogotazo) agudizó **La Violencia**. Vinieron el gobierno militar de **Rojas Pinilla (1953-1957)** y el **Frente Nacional (1958-1974)**, en el que liberales y conservadores se alternaron el poder. En **1991** se expidió la **Constitución** vigente, impulsada por el movimiento de la **séptima papeleta**, y en **2016** se firmó el **Acuerdo de Paz** con las FARC-EP."
+      ],
+      "ejemplo": {
+        "enunciado": "Una respuesta dice: «El Frente Nacional fue la reacción de los partidos a la crisis que dejó la separación de Panamá». ¿Es correcta?",
+        "pasos": [
+          "Ubica las fechas: la separación de Panamá fue en 1903 y el Frente Nacional empezó en 1958. Hay 55 años entre los dos.",
+          "Recuerda a qué respondió el Frente Nacional: fue un pacto para terminar La Violencia bipartidista, agudizada desde 1948, y salir del gobierno militar de Rojas Pinilla.",
+          "Concluye: la frase une dos hechos reales, pero de épocas distintas, y les inventa una relación de causa."
+        ],
+        "respuesta": "No es correcta. El Frente Nacional respondió a La Violencia y a la crisis de los años cincuenta, no a la separación de Panamá, ocurrida 55 años antes. Unir hechos verdaderos con una causa falsa es una trampa típica."
+      },
+      "truco": "Antes de leer las opciones de una pregunta de historia, escribe al margen el año o la época del hecho. Todo distractor que hable de otro siglo se cae solo.",
+      "errores": [
+        "Creer que los comuneros de 1781 buscaban la independencia. Protestaban contra impuestos y abusos del mal gobierno; la independencia vino casi treinta años después.",
+        "Confundir el Bogotazo (1948) con el inicio del Frente Nacional (1958). Primero vino La Violencia; el Frente Nacional fue el pacto para terminarla.",
+        "Pensar que la Constitución de 1886 se cambió por una ley del Congreso. La de 1991 la expidió una Asamblea Nacional Constituyente."
+      ],
+      "tarjetas": [
+        {"frente": "¿Cuándo y dónde estalló la Insurrección de los Comuneros?", "reverso": "En 1781, en El Socorro (Santander)."},
+        {"frente": "¿Qué pasó el 7 de agosto de 1819?", "reverso": "La Batalla de Boyacá, que abrió el camino a la independencia."},
+        {"frente": "¿Cuánto rigió la Constitución de 1886?", "reverso": "Más de cien años, hasta la de 1991."},
+        {"frente": "¿Qué fue el Frente Nacional?", "reverso": "El pacto (1958-1974) en que liberales y conservadores se alternaron la Presidencia y se repartieron los cargos."},
+        {"frente": "¿Qué hecho de 1948 agudizó La Violencia?", "reverso": "El asesinato de Jorge Eliécer Gaitán, el 9 de abril (el Bogotazo)."},
+        {"frente": "¿Cuándo se separó Panamá?", "reverso": "En 1903, poco después de la Guerra de los Mil Días."}
+      ],
+      "chequeo": [
+        {
+          "pregunta": "¿Cuál de estos hechos ocurrió primero?",
+          "opciones": ["La Guerra de los Mil Días.", "La Constitución de Rionegro.", "La separación de Panamá.", "El Bogotazo."],
+          "correcta": 1,
+          "porque": "La Constitución de Rionegro es de 1863; la Guerra de los Mil Días empezó en 1899, la separación de Panamá fue en 1903 y el Bogotazo en 1948. Ordenar las fechas antes de responder evita confusiones."
+        },
+        {
+          "pregunta": "El Frente Nacional se diferenció de una democracia plenamente competitiva porque",
+          "opciones": ["prohibió que los ciudadanos votaran durante dieciséis años.", "entregó el poder a una junta militar.", "eliminó el Congreso de la República.", "excluyó a otras fuerzas políticas del reparto del poder."],
+          "correcta": 3,
+          "porque": "Durante el Frente Nacional sí hubo elecciones y Congreso, pero el poder se repartía solo entre liberales y conservadores. Esa exclusión de terceras fuerzas es su principal crítica histórica."
+        }
+      ],
+      "temas": ["Línea de tiempo de Colombia", "Independencia de la Nueva Granada", "Separación de Panamá", "Frente Nacional", "La Violencia y el 9 de abril", "Constitución de 1991"]
+    },
+    {
+      "id": "L-SOC-07",
+      "titulo": "Plata, precios y poder: economía para la vida real",
+      "componente": "El poder, la economía y las organizaciones sociales",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "minutos": 12,
+      "gancho": "Si este año te suben el sueldo 6 % y los precios suben 9 %, ¿ganaste o perdiste? Más de uno responde «gané» sin pensarlo… y se equivoca.",
+      "idea": "En economía no importa el número suelto, sino la **relación**: salario frente a precios, impuesto frente a ingreso, oferta frente a demanda. Y cada cambio en un mercado mueve otros, como fichas de dominó.",
+      "explicacion": [
+        "**Inflación** es el aumento general y sostenido de los precios. Lo que te importa no es cuántos pesos ganas (**salario nominal**) sino cuánto puedes comprar con ellos (**salario real**). Si los precios suben más rápido que tu salario, pierdes **poder adquisitivo** aunque recibas más plata. El **Banco de la República**, que es autónomo, tiene el encargo constitucional de **mantener la capacidad adquisitiva de la moneda (artículo 373)**; su herramienta principal es la tasa de interés.",
+        "**Oferta y demanda.** Si cae la cantidad disponible de un producto (una helada que quema la papa) y la gente sigue queriendo la misma cantidad, el **precio sube**. Si sobra producto y no hay quién lo compre, el **precio baja**. Y los efectos se encadenan: si la papa se encarece, algunas familias la cambian por yuca o arroz, y esos precios también se mueven.",
+        "**Impuestos.** Un impuesto es **progresivo** cuando quien más tiene paga una proporción mayor de su ingreso, como el impuesto de renta por tramos. Es **regresivo** cuando pesa más, en proporción, sobre quien menos tiene, como un IVA igual para todos. No se trata de a quién se le cobra, sino de **qué parte del ingreso** se lleva.",
+        "**Mirada sistémica.** Una medida económica casi nunca tiene un solo efecto. Un tratado de libre comercio puede abaratar productos para los consumidores, abrir mercados a los exportadores y, a la vez, poner en aprietos a productores que compiten con las importaciones. La pregunta del examen suele ser: **¿quién gana, quién pierde y qué otra cosa cambia?**"
+      ],
+      "ejemplo": {
+        "enunciado": "Se propone subir el IVA de los alimentos básicos para recaudar más. Un analista advierte que la medida afectaría más a los hogares pobres. ¿En qué se basa?",
+        "pasos": [
+          "Identifica el tipo de impuesto: el IVA se cobra igual a todos los que compran el producto.",
+          "Compara con el ingreso: un hogar pobre gasta en alimentos una parte mucho mayor de su ingreso que un hogar rico.",
+          "Calcula el peso: si dos hogares pagan $20.000 más de IVA al mes, para uno que gana $1.500.000 es cerca del 1,3 % de su ingreso, y para uno que gana $15.000.000 es apenas cerca del 0,13 %.",
+          "Concluye: el mismo impuesto pesa diez veces más, en proporción, sobre el hogar de menos ingresos. Eso es regresividad."
+        ],
+        "respuesta": "En que el IVA es regresivo: se cobra igual a todos, pero representa una proporción mayor del ingreso de quien gana menos, sobre todo en productos que los hogares pobres no pueden dejar de comprar."
+      },
+      "truco": "Cuando veas un porcentaje, pregúntate «¿comparado con qué?». Salario contra inflación, impuesto contra ingreso, aumento contra el precio de antes. La respuesta correcta casi siempre está en la comparación, no en el número suelto.",
+      "errores": [
+        "Mirar el salario en pesos y olvidar los precios. Si la inflación supera el aumento, el poder adquisitivo baja.",
+        "Pensar que «regresivo» significa que se le cobra solo a los pobres. Significa que pesa más, en proporción, sobre sus ingresos.",
+        "Creer que la escasez abarata. Menos producto con la misma demanda hace subir el precio.",
+        "Suponer que una medida económica beneficia o perjudica a todos por igual. Busca siempre quién gana y quién pierde."
+      ],
+      "tarjetas": [
+        {"frente": "¿Qué es la inflación?", "reverso": "El aumento general y sostenido de los precios."},
+        {"frente": "¿Qué es el salario real?", "reverso": "Lo que se puede comprar con el salario, comparado con los precios."},
+        {"frente": "¿Cuál es el encargo constitucional del Banco de la República?", "reverso": "Mantener la capacidad adquisitiva de la moneda (artículo 373)."},
+        {"frente": "¿El impuesto de renta por tramos es progresivo o regresivo?", "reverso": "Progresivo: quien gana más paga una proporción mayor."},
+        {"frente": "¿Qué pasa con el precio si baja la oferta y la demanda sigue igual?", "reverso": "Sube."}
+      ],
+      "chequeo": [
+        {
+          "pregunta": "En un año la inflación fue de 5 % y a un trabajador le subieron el salario 8 %. Su poder adquisitivo",
+          "opciones": ["bajó cerca de 3 puntos, porque la inflación existe.", "se mantuvo igual, porque los dos porcentajes se compensan.", "solo mejora si el Banco de la República lo autoriza.", "aumentó cerca de 3 puntos, porque su salario subió más que los precios."],
+          "correcta": 3,
+          "porque": "Si el salario sube 8 % y los precios 5 %, con el nuevo salario se compra más que antes: hay una ganancia real de cerca de 3 puntos. Lo que importa es la comparación entre los dos porcentajes."
+        },
+        {
+          "pregunta": "Los cultivadores de mango tuvieron una cosecha récord en una temporada en que la demanda se mantuvo estable. Lo esperable es que",
+          "opciones": ["el precio del mango baje.", "el precio del mango suba.", "el Gobierno prohíba vender mango.", "la demanda de mango desaparezca."],
+          "correcta": 0,
+          "porque": "Una cosecha récord aumenta la oferta. Si los compradores quieren la misma cantidad de antes, los vendedores tienen que bajar el precio para salir del producto. Es el caso opuesto al de una helada."
+        }
+      ],
+      "temas": ["Inflación y poder adquisitivo", "Oferta y demanda", "Impuestos progresivos y regresivos", "Banco de la República", "Libre comercio"]
+    },
+    {
+      "id": "L-SOC-08",
+      "titulo": "Todo está conectado: el territorio con mirada sistémica",
+      "componente": "El espacio, el territorio, el ambiente y la población",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "minutos": 12,
+      "gancho": "El agua que sale de la llave en Bucaramanga empezó como lluvia y niebla en un páramo donde casi nadie vive. ¿Qué tiene que ver lo que pasa en esa montaña con el agua de toda una ciudad?",
+      "idea": "Pensar de forma sistémica es ver que un problema del territorio tiene **varias dimensiones** (ambiental, económica, social, política) y que una decisión en un lugar o en un momento tiene **consecuencias en otro lugar o años después**.",
+      "explicacion": [
+        "Las preguntas de **pensamiento reflexivo y sistémico** no te piden un dato: te piden **relaciones**. ¿Qué pasa en un lugar por lo que se decidió en otro? ¿Qué consecuencia tiene hoy una decisión de hace veinte años? ¿Qué dimensiones del problema deja por fuera una solución?",
+        "**Páramos y agua.** Colombia tiene una parte muy importante de los páramos del mundo. Sus suelos y sus frailejones retienen el agua de la lluvia y la niebla y la sueltan poco a poco hacia los ríos que abastecen ciudades. Por eso lo que ocurre en el **páramo de Santurbán** o en **Chingaza** repercute en el agua de Bucaramanga o de Bogotá: el territorio funciona como un sistema.",
+        "**Clima y economía.** Cuando llega el fenómeno de **El Niño**, en buena parte del país llueve menos; bajan los embalses y, como **la mayor parte de la electricidad colombiana sale de hidroeléctricas**, el sistema eléctrico se tensiona: así pasó en el racionamiento de 1992. **La Niña** hace lo contrario: lluvias intensas, inundaciones y deslizamientos. Un mismo fenómeno natural toca la energía, el agua, los cultivos y los precios.",
+        "**Decisiones y riesgo.** Cuando un municipio permite construir en la orilla de un río o en una ladera inestable, el costo aparece años después en forma de damnificados. Para eso existe el **plan de ordenamiento territorial (POT)**, que define dónde se puede construir y dónde no. Y cuando un proyecto afecta a un pueblo indígena o a una comunidad afrodescendiente, el Estado debe hacer **consulta previa**: los efectos sobre una cultura también son parte del sistema."
+      ],
+      "ejemplo": {
+        "enunciado": "Para reducir la deforestación en la Amazonía, alguien propone únicamente aumentar las multas a quienes talen. ¿Qué deja por fuera esa propuesta?",
+        "pasos": [
+          "Identifica la dimensión que sí atiende: la legal o de control (castigar a quien tala).",
+          "Pregunta por las causas: parte de la tala la hacen familias sin otras fuentes de ingreso, y parte responde al acaparamiento de tierras para ganadería con capitales de fuera de la zona.",
+          "Busca lo que falta: alternativas económicas para los campesinos, control sobre quién compra y se queda con la tierra, y presencia del Estado (vías, servicios, justicia).",
+          "Evalúa: una multa que el campesino no puede pagar no cambia su necesidad, y quien acapara con mucho capital puede asumirla. La propuesta toca una sola dimensión de un problema que tiene varias."
+        ],
+        "respuesta": "Deja por fuera las dimensiones económica y social: sin alternativas de ingreso y sin atacar el negocio de la tierra, las multas por sí solas difícilmente frenan la deforestación. Una buena solución combina varias dimensiones."
+      },
+      "truco": "En una pregunta sistémica, desconfía de la respuesta que culpa a un solo actor o propone una sola medida. La correcta suele reconocer varias causas, varias dimensiones o consecuencias en cadena.",
+      "errores": [
+        "Elegir la solución que atiende la urgencia y no la causa: por ejemplo, ayudas en cada temporada de lluvias en lugar de no construir en zonas de riesgo.",
+        "Confundir El Niño con La Niña. El Niño seca; La Niña inunda.",
+        "Pensar que un problema ambiental es solo ambiental. Casi siempre es también económico, social y político."
+      ],
+      "tarjetas": [
+        {"frente": "¿Qué efecto suele tener El Niño en Colombia?", "reverso": "Menos lluvias, más calor, embalses bajos y riesgo para la energía."},
+        {"frente": "¿Qué efecto suele tener La Niña?", "reverso": "Lluvias intensas, inundaciones y deslizamientos."},
+        {"frente": "¿Por qué los páramos importan a las ciudades?", "reverso": "Porque regulan el agua que llega a los ríos y a los acueductos."},
+        {"frente": "¿Qué instrumento define dónde se puede construir en un municipio?", "reverso": "El plan de ordenamiento territorial (POT), de la Ley 388 de 1997."},
+        {"frente": "¿Cuándo debe hacerse consulta previa?", "reverso": "Antes de proyectos o medidas que afecten a pueblos indígenas y comunidades étnicas."}
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Una ciudad sufre racionamiento de agua durante una sequía larga. ¿Cuál medida atiende la causa de fondo y no solo la emergencia?",
+          "opciones": ["Repartir agua en carrotanques cada vez que haya sequía.", "Subir el precio del agua solo durante la temporada seca.", "Proteger y restaurar los páramos y bosques que alimentan sus fuentes de agua.", "Prohibir que se publiquen noticias sobre la sequía."],
+          "correcta": 2,
+          "porque": "Los carrotanques atienden la urgencia, pero hay que repetirlos en cada sequía. Proteger los ecosistemas que regulan el agua actúa sobre la causa: que haya más agua disponible, y de forma más constante, en las fuentes."
+        },
+        {
+          "pregunta": "Un gobierno departamental quiere construir una carretera que atraviesa el territorio de un resguardo indígena. Antes de ejecutar el proyecto debe",
+          "opciones": ["realizar una consulta previa con la comunidad.", "pedir permiso a la Registraduría.", "convocar una revocatoria del mandato.", "esperar a que la comunidad abandone el territorio."],
+          "correcta": 0,
+          "porque": "La consulta previa es el derecho de los pueblos indígenas y las comunidades étnicas a participar en las decisiones que afectan su territorio y su cultura. Es obligatoria antes de ejecutar el proyecto, no después."
+        }
+      ],
+      "temas": ["Páramos y agua", "Fenómeno de El Niño", "Ordenamiento territorial y riesgo", "Conflictos por el uso del territorio", "Consulta previa", "Deforestación en la Amazonía"]
+    },
+    {
+      "id": "L-SOC-09",
+      "titulo": "Dos historiadores, dos versiones: cómo analizar perspectivas",
+      "componente": "El tiempo y las culturas",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "minutos": 12,
+      "gancho": "Para el dueño de una fábrica inglesa del siglo XIX, la Revolución Industrial era progreso; para una obrera de catorce horas diarias, era otra cosa. ¿Quién tenía la razón? Esa es justo la pregunta que el examen casi nunca te va a hacer.",
+      "idea": "Analizar perspectivas **no es escoger quién tiene la razón**: es entender qué afirma cada postura, **desde dónde habla**, qué le interesa y en qué **coincide o choca** con la otra.",
+      "explicacion": [
+        "Las preguntas de **interpretación y análisis de perspectivas** traen dos o más voces: historiadores, vecinos, funcionarios, empresarios. Te preguntan en qué **coinciden**, en qué se **diferencian**, qué **supone** cada una sin decirlo o qué **dato** serviría para evaluarlas. Casi nunca te preguntan cuál te parece mejor.",
+        "Primer paso: **separa los hechos de las valoraciones**. «Las máquinas multiplicaron la producción» es un hecho; «eso es progreso» es una valoración. Dos personas pueden aceptar los mismos hechos y valorarlos al revés, y eso **no significa que una mienta**.",
+        "Segundo paso: **pregunta desde dónde habla cada uno**. El lugar social (dueño u obrera, exportador o productor), el interés (ganar mercado, conservar una lengua) o la época explican por qué alguien resalta una parte de la realidad y calla otra. Reconocerlo no es descalificar la postura: es entenderla.",
+        "Tercer paso: **mira si son compatibles**. Muchas posturas que parecen opuestas responden a preguntas distintas: un historiador explica **por qué en 1810** (la invasión de Napoleón a España dejó un vacío de poder) y otra explica **por qué hubo independencia** (el descontento acumulado de los criollos). Integrarlas es reconocer la ocasión y la causa a la vez."
+      ],
+      "ejemplo": {
+        "enunciado": "Historiador A: «La Constitución de 1991 fue un triunfo de la participación: nació de un movimiento estudiantil y de una Asamblea donde hubo indígenas, exguerrilleros y miembros de los partidos tradicionales». Historiadora B: «La Constitución amplió los derechos, pero muchos de ellos todavía no se cumplen en las regiones más apartadas». ¿Qué relación hay entre las dos posturas?",
+        "pasos": [
+          "Identifica qué afirma cada uno: A habla del origen participativo de la Constitución; B habla de cómo se cumplen hoy los derechos.",
+          "Separa hechos y valoraciones: ninguno niega que la Constitución amplió la participación y los derechos; B agrega una observación sobre su aplicación.",
+          "Pregunta si se contradicen: no. Una puede ser cierta sin que la otra sea falsa, porque hablan de momentos distintos: el origen y la aplicación.",
+          "Formula la relación: son posturas complementarias, que miran aspectos diferentes del mismo proceso."
+        ],
+        "respuesta": "Son compatibles y complementarias: A valora cómo se creó la Constitución y B señala los límites de su aplicación. Descartar una porque la otra es cierta sería el error."
+      },
+      "truco": "Antes de mirar las respuestas, resume en tres palabras lo que dice cada postura (por ejemplo, «origen participativo» y «falta aplicación»). Con ese resumen, la respuesta que deforma a un autor salta a la vista.",
+      "errores": [
+        "Creer que si dos posturas valoran distinto un hecho, una tiene que estar mintiendo. A menudo comparten los hechos y difieren en la valoración.",
+        "Atribuirle a un autor algo que no dijo. Si criticó una palabra, no significa que prefiera otra: verifica en el texto.",
+        "Escoger la postura con la que estás de acuerdo. La pregunta pide analizar, no opinar.",
+        "Confundir «complementarias» con «iguales». Dos posturas compatibles pueden mirar aspectos muy distintos del mismo hecho."
+      ],
+      "tarjetas": [
+        {"frente": "¿Qué piden las preguntas de perspectivas?", "reverso": "Comparar posturas: qué afirma cada una, desde dónde habla, en qué coinciden o se diferencian."},
+        {"frente": "¿Hecho o valoración: «las ciudades crecieron»?", "reverso": "Hecho: se puede comprobar con datos."},
+        {"frente": "¿Hecho o valoración: «el crecimiento de las ciudades fue un progreso»?", "reverso": "Valoración: depende del criterio de quien la dice."},
+        {"frente": "¿Dos posturas distintas siempre se contradicen?", "reverso": "No. Pueden responder a preguntas distintas y ser compatibles."}
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Una exportadora de café dice que un tratado de libre comercio es una gran oportunidad; un productor de arroz dice que lo va a arruinar. Lo que mejor explica la diferencia es",
+          "opciones": ["que uno de los dos no conoce el contenido del tratado.", "que cada uno lo juzga según cómo afecta a su propio sector.", "que el café y el arroz se cultivan en regiones distintas.", "que la exportadora apoya al Gobierno y el productor no."],
+          "correcta": 1,
+          "porque": "Un mismo tratado abre mercados para quien exporta y trae competencia para quien produce para el mercado interno. Cada postura resalta el efecto que vive su sector; no hace falta suponer que alguien ignora el tratado."
+        },
+        {
+          "pregunta": "Historiador 1: «El Frente Nacional acabó con la violencia entre liberales y conservadores». Historiadora 2: «El Frente Nacional cerró la puerta a otras fuerzas políticas, y esa exclusión alimentó el surgimiento de guerrillas». ¿Qué relación hay entre las dos afirmaciones?",
+          "opciones": ["Se contradicen: si el pacto redujo la violencia bipartidista, no pudo tener costos.", "Las dos dicen que el Frente Nacional no cambió nada.", "Las dos proponen volver a un sistema como el del Frente Nacional.", "Son compatibles: una resalta un logro del pacto y la otra un costo."],
+          "correcta": 3,
+          "porque": "Un mismo proceso puede tener logros y costos a la vez. Que el pacto redujera la violencia entre los partidos no impide que también haya excluido a otras fuerzas: las dos afirmaciones pueden ser ciertas al mismo tiempo."
+        }
+      ],
+      "temas": ["Causas de la independencia", "Conquista de América", "Revolución Industrial", "Frente Nacional", "Libre comercio", "Descentralización y elección de alcaldes"]
+    },
+    {
+      "id": "L-SOC-10",
+      "titulo": "El detector de argumentos flojos",
+      "componente": "El espacio, el territorio, el ambiente y la población",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "minutos": 10,
+      "gancho": "«Desde que llegaron más migrantes, hay más robos». Suena lógico, ¿verdad? En el examen, frases así son una invitación a encontrar la falla.",
+      "idea": "Un argumento vale lo que vale la relación entre sus datos y su conclusión. Las fallas que más aparecen son tres: **confundir coincidencia con causa**, **generalizar desde pocos casos** y **concluir con cifras absolutas** sin compararlas.",
+      "explicacion": [
+        "Muchas preguntas de Sociales presentan la conclusión de alguien —un concejal, un vecino, un estudiante— y te piden su **debilidad** o el **dato que falta** para sostenerla. No te piden estar de acuerdo ni en desacuerdo: te piden revisar si los datos alcanzan para lo que se concluye.",
+        "**Falla 1: coincidencia no es causa.** Que dos cosas aumenten al mismo tiempo no prueba que una cause la otra. Si una ciudad recibió migrantes y también aumentaron los delitos registrados, puede ser que simplemente creció la población, que ahora se denuncia más o que hay otra causa. Para sostener la relación habría que comparar **tasas** (por cada cien mil habitantes) y descartar otras explicaciones.",
+        "**Falla 2: generalizar.** «Conozco a dos personas de ese barrio que no pagan impuestos; en ese barrio nadie paga». Unos pocos casos no permiten hablar de todos. Las palabras **todos**, **nadie**, **siempre** y **nunca** son la señal de alarma.",
+        "**Falla 3: cifras sueltas.** Un departamento con más delitos que otro puede ser simplemente el que tiene más habitantes, y un departamento grande puede tener menos gente que uno pequeño. Antes de concluir, **divide**: tasa, densidad, porcentaje. Y pregúntate siempre qué dato cambiaría la conclusión: ese es el dato que hace falta."
+      ],
+      "ejemplo": {
+        "enunciado": "Un estudiante escribe: «En el municipio A hubo 300 accidentes de tránsito el año pasado y en el municipio B solo 60. Por lo tanto, en A se maneja mucho peor que en B». ¿Qué dato haría falta para evaluar esa conclusión?",
+        "pasos": [
+          "Ubica la conclusión: «en A se maneja peor». Es una afirmación sobre el comportamiento de los conductores.",
+          "Mira el dato: son cifras absolutas de accidentes, sin relación con el tamaño de cada municipio.",
+          "Busca lo que falta: si A tuviera 10.000 vehículos y B solo 1.000, en A habría 3 accidentes por cada 100 vehículos y en B habría 6. En proporción, A tendría la mitad de accidentes que B.",
+          "Formula el dato necesario: el número de vehículos (o de habitantes) de cada municipio, para calcular una tasa de accidentes."
+        ],
+        "respuesta": "Hace falta el número de vehículos o de habitantes de cada municipio. Solo con una tasa —accidentes por cada mil vehículos, por ejemplo— se puede comparar en serio. Las cifras absolutas no alcanzan para esa conclusión."
+      },
+      "truco": "Frente a una conclusión, pregúntate: ¿qué otra explicación podría producir los mismos datos? Si encuentras una, ya encontraste la debilidad del argumento.",
+      "errores": [
+        "Responder con la postura contraria en vez de señalar la falla. Si el argumento dice «la migración causa el delito», la respuesta no es «la migración reduce el delito»: es que la coincidencia no prueba la causa.",
+        "Aceptar cifras absolutas para comparar lugares de distinto tamaño. Conviértelas siempre en tasa, porcentaje o densidad.",
+        "Escoger un dato que suena relacionado con el tema pero no cambia la conclusión. El dato útil es el que podría darle la razón a una postura o a la otra."
+      ],
+      "tarjetas": [
+        {"frente": "¿Qué significa «correlación no es causalidad»?", "reverso": "Que dos cosas ocurran juntas no prueba que una cause la otra."},
+        {"frente": "¿Qué palabras delatan una generalización?", "reverso": "Todos, nadie, siempre, nunca."},
+        {"frente": "¿Cómo se comparan lugares de distinto tamaño?", "reverso": "Con tasas, porcentajes o densidades, no con cifras absolutas."},
+        {"frente": "¿Cuál es el dato que hace falta en un argumento?", "reverso": "El que podría cambiar la conclusión."}
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Un concejal afirma: «Desde que se abrió el nuevo centro comercial aumentó el tráfico en el barrio; el centro comercial es la única causa del trancón». ¿Cuál es la principal debilidad de su afirmación?",
+          "opciones": ["Que los centros comerciales nunca generan tráfico.", "Que un concejal no puede opinar sobre movilidad.", "Que descarta sin pruebas otras posibles causas del aumento del tráfico.", "Que el tráfico es imposible de medir."],
+          "correcta": 2,
+          "porque": "El centro comercial puede aumentar el tráfico, pero decir que es la «única causa» exige descartar otras: obras en la vía, más carros en la ciudad, cambios en las rutas. La debilidad no es la relación posible, sino la certeza sin pruebas."
+        },
+        {
+          "pregunta": "En la ciudad X hubo 2.000 robos y en la ciudad Y hubo 500. Para saber en cuál es más alto el riesgo de ser robado, lo más útil es conocer",
+          "opciones": ["la población de cada ciudad.", "el nombre del alcalde de cada ciudad.", "la temperatura promedio de cada ciudad.", "el año de fundación de cada ciudad."],
+          "correcta": 0,
+          "porque": "Con la población se calcula la tasa de robos por habitante. Si X tuviera diez veces más habitantes que Y, sus 2.000 robos significarían un riesgo menor que los 500 de Y."
+        }
+      ],
+      "temas": ["Migración y percepción social", "Densidad de población", "Transición demográfica", "Deforestación en la Amazonía"]
+    }
+  ]
+}
