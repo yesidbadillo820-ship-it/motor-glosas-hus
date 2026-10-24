@@ -20881,7 +20881,11 @@ function porDetrasAviso(estado, detalle){
 // seguidos, abrían la mesa dos veces (revisión del 23-10).
 async function fetchPorDetras(url, opciones, avance){
   if(POR_DETRAS_OCUPADO){
-    return porDetrasAviso(409, 'Ya hay un trabajo pesado corriendo en esta página. Espere a que termine.');
+    // También en un aviso aparte: la línea de estado la reescribe el trabajo
+    // que sigue corriendo, y el segundo pedido parecía aceptado (revisión del 23-10).
+    var msg = 'Ya hay un trabajo pesado corriendo en esta página. Este pedido no se hizo: espere a que termine y vuelva a pulsar.';
+    if(typeof toast === 'function') toast('Espere a que termine el otro trabajo', msg, 'warning');
+    return porDetrasAviso(409, msg);
   }
   POR_DETRAS_OCUPADO = true;
   try{ return await _fetchPorDetras(url, opciones, avance); }
@@ -20920,12 +20924,20 @@ async function _fetchPorDetras(url, opciones, avance){
     if(d.estado === 'listo') break;
   }
   // Bajar la respuesta. Ya está hecha y guardada: un tropiezo del túnel (502,
-  // 524…) no la pierde, se vuelve a pedir.
+  // 524…) no la pierde, se vuelve a pedir. Lo que trae la marca
+  // X-Por-Detras-Respuesta lo contestó el motor (aunque sea un 503 de la ruta,
+  // «falta el modelo del acta»): se entrega tal cual. El contenido se baja
+  // aquí mismo, para que un corte a mitad de la bajada también se reintente.
   sinRedDesde = 0;
   while(true){
     var b = null;
-    try{ b = await fetch('/por-detras/' + id + '/respuesta', {headers: authH(), rutaAviso: url}); }catch(_){ b = null; }
-    if(b && !_servidorNoDisponible(b.status)) return b;
+    try{
+      b = await fetch('/por-detras/' + id + '/respuesta', {headers: authH(), rutaAviso: url});
+      if(b.headers.get('X-Por-Detras-Respuesta') || !_servidorNoDisponible(b.status)){
+        var contenido = await b.arrayBuffer();
+        return new Response(contenido, {status: b.status, statusText: b.statusText, headers: b.headers});
+      }
+    }catch(_){ b = null; }
     if(sinRed()){
       return porDetrasAviso(b ? b.status : 0, 'El trabajo terminó en el motor, pero no se pudo bajar el resultado'
         + ' porque se cayó la conexión. Si era «Abrir mesa en pantalla», no la abra otra vez: búsquela en'

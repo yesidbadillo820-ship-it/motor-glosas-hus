@@ -3124,15 +3124,24 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   cambia. *(19-10-2026 · revisión en contra · decide Yesid)*
 - **P-110 · Las descripciones muy largas en el PDF del acta.** Con la hoja de
   trabajo del 22-10, 1.239 descripciones pasan de 5.000 letras, y la más larga
-  tiene 32.680. En el PDF, cada una de esas ocupa varias páginas: con 400
-  renglones reales salen 458 páginas, y la mesa entera (11.239) daría unas
-  12.900 páginas. En el contenedor tardaría unos 10 minutos; en el PC, más. El
-  Excel del acta sí lleva el texto completo. Falta que Yesid decida cómo va ese
-  texto en el PDF que se firma: (a) completo, como hoy; (b) cortado a un largo
-  fijo, con «… (texto completo en el acta en Excel)»; (c) otra forma. Es un
-  documento legal, así que no lo decide Claude. *Mientras tanto:* completo, como
-  hoy; el PDF ya no se cae, solo tarda (va por detrás, con su contador).
-  *(23-10-2026 · `bitacora/2026-10-23_1143_conciliacion-lo-pesado-por-detras-…`
+  tiene 32.680. En el PDF, cada una de esas ocupa varias páginas.
+  - Con 400 renglones reales salen 260 páginas, en 8,4 s en el contenedor.
+  - Con 1.600 salen 1.005 páginas en 35,6 s, y el tiempo crece al mismo paso
+    que los renglones.
+  - La mesa entera (11.239) daría unas 7.000 páginas, en unos 4 minutos en el
+    contenedor y bastante más en el PC.
+  - La primera cifra que se anotó, unas 12.900, estaba inflada: la mitad eran
+    páginas con solo la fila de títulos, un defecto que ya se arregló.
+  - El Excel del acta sí lleva el texto completo.
+
+  Falta que Yesid decida cómo va ese texto en el PDF que se firma:
+  - (a) completo, como hoy;
+  - (b) cortado a un largo fijo, con «… (texto completo en el acta en Excel)»;
+  - (c) otra forma.
+
+  Es un documento legal, así que no lo decide Claude. *Mientras tanto:*
+  completo, como hoy; el PDF ya no se cae, solo tarda (va por detrás, con su
+  contador). *(23-10-2026 · `bitacora/2026-10-23_1143_conciliacion-lo-pesado-por-detras-…`
   · decide Yesid)*
 ### Analizar glosa
 

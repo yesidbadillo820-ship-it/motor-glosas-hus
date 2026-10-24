@@ -197,6 +197,51 @@ class TestLasDescargasDeLaMesa:
         r, _ = _por_detras(cliente, "/conciliaciones/mesa/999/acta.xlsx", metodo="get")
         assert r.status_code == 404
 
+    def test_la_respuesta_trae_la_marca_del_motor(self, cliente):
+        """Revisión del 23-10: un 503 de la ruta («falta el modelo del acta»)
+        se confundía con una caída del túnel. La bajada lleva una marca que
+        las páginas de error del túnel no traen."""
+        r, _ = _por_detras(cliente, "/conciliaciones/mesa/999/acta.xlsx", metodo="get")
+        assert r.headers["x-por-detras-respuesta"] == "1"
+
+    def test_la_misma_descarga_se_engancha_a_la_que_ya_corre(self, cliente, monkeypatch):
+        """Revisión del 23-10: si la persona recargaba la página y volvía a
+        pulsar, recibía «ya tiene un trabajo corriendo» hasta que terminara uno
+        que ya no podía bajar. Ahora la misma descarga se engancha a la que
+        sigue corriendo; un botón distinto sí recibe el 409."""
+        from app.services import mesa_conciliacion as svc_mesa
+
+        mesa = cliente.post(
+            "/conciliaciones/mesa/abrir",
+            headers=YESID,
+            files={"facturas": ("hoja.xlsx", HOJA)},
+            data={"numero_acta": "900"},
+        ).json()
+        soltar = threading.Event()
+        original = svc_mesa.a_excel
+
+        def lento(*a, **k):
+            soltar.wait(30)
+            return original(*a, **k)
+
+        monkeypatch.setattr(svc_mesa, "a_excel", lento)
+        ruta = f"/conciliaciones/mesa/{mesa['id']}/acta.xlsx"
+        try:
+            uno = cliente.get(ruta, headers={**YESID, **POR_DETRAS})
+            otra_vez = cliente.get(ruta, headers={**YESID, **POR_DETRAS})
+            assert uno.status_code == otra_vez.status_code == 202
+            assert otra_vez.json()["trabajo_id"] == uno.json()["trabajo_id"]
+            assert registro.en_curso() == 1
+            distinto = cliente.post(
+                "/conciliaciones/acta-excel/armar",
+                headers={**YESID, **POR_DETRAS},
+                files={"facturas": ("h.xlsx", HOJA)},
+            )
+            assert distinto.status_code == 409
+        finally:
+            soltar.set()
+        _esperar(cliente, uno.json()["trabajo_id"])
+
 
 class TestSeGuardaComprimida:
     """Revisión del 23-10: comprimir la mesa de 41 MB al bajarla frenaba el
@@ -474,10 +519,10 @@ var TOKEN = 't';
 function authH(){ return {'Authorization': 'Bearer ' + TOKEN}; }
 var LLAMADAS = [];
 function respuesta(status, cuerpo, cabeceras){
-  return {status: status, ok: status >= 200 && status < 300,
-          headers: {get: function(n){ return (cabeceras || {})[n.toLowerCase()] || null; }},
-          json: function(){ return Promise.resolve(cuerpo); }};
+  return new Response(JSON.stringify(cuerpo), {status: status, headers: cabeceras || {}});
 }
+var AVISOS = [];
+function toast(titulo, msg){ AVISOS.push(titulo); }
 """
 
 
@@ -621,13 +666,17 @@ var primero = fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', head
 var segundo = await fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', headers: authH()});
 var uno = await primero;
 var tercero = await fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', headers: authH()});
-RESULTADO = {segundo: segundo.status, detalle: (await segundo.json()).detail, primero: uno.status,
+RESULTADO = {segundo: segundo.status, detalle: (await segundo.json()).detail, primero: uno.status, avisos: AVISOS,
              tercero: tercero.status, arranques: LLAMADAS.filter(function(l){ return l[0] === '/conciliaciones/mesa/abrir'; }).length};
 """,
         )
         assert r["segundo"] == 409 and "Ya hay un trabajo pesado corriendo" in r["detalle"]
+        assert "Este pedido no se hizo" in r["detalle"]
         assert r["primero"] == 201
         assert r["tercero"] == 201  # terminado el primero, se puede otra vez
+        # El rechazo sale también en un aviso aparte: la línea de estado la
+        # reescribe el trabajo que sigue corriendo.
+        assert r["avisos"] == ["Espere a que termine el otro trabajo"]
         assert r["arranques"] == 2
 
     def test_un_tropiezo_al_bajar_el_resultado_no_lo_pierde(self):
@@ -688,6 +737,54 @@ RESULTADO = {detalle: (await resp.json()).detail, avisos: avisos};
         )
         assert "Se perdió la conexión" in r["detalle"] and "Retomar una mesa" in r["detalle"]
         assert r["avisos"] and "Sin conexión con el motor; reintentando" in r["avisos"][-1]
+
+    def test_lo_que_contesto_el_motor_se_entrega_aunque_sea_503(self):
+        """Revisión del 23-10: un 503 de la ruta («falta el modelo del acta»)
+        se reintentaba 3 minutos como si fuera el túnel, y al final decía que
+        «se cayó la conexión». Con la marca del motor se entrega a la primera."""
+        r = _correr(
+            r"""
+var BAJADAS = 0;
+async function fetch(url, o){
+  if(url === '/conciliaciones/mesa/abrir') return respuesta(202, {}, {'x-trabajo-id': 'abc'});
+  if(url === '/por-detras/abc') return respuesta(200, {estado: 'listo', segundos: 3});
+  BAJADAS++;
+  return respuesta(503, {detail: 'Falta el modelo del acta en el servidor'}, {'x-por-detras-respuesta': '1'});
+}
+""",
+            """
+var resp = await fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', headers: authH()});
+RESULTADO = {status: resp.status, detalle: (await resp.json()).detail, bajadas: BAJADAS};
+""",
+        )
+        assert r == {
+            "status": 503,
+            "detalle": "Falta el modelo del acta en el servidor",
+            "bajadas": 1,
+        }
+
+    def test_un_corte_a_mitad_del_contenido_se_reintenta(self):
+        """Revisión del 23-10: si la conexión se caía mientras bajaba el
+        contenido (la mesa de 41 MB), el botón decía «Error de conexión» y al
+        repetir quedaba la mesa duplicada."""
+        r = _correr(
+            r"""
+var BAJADAS = 0;
+async function fetch(url, o){
+  if(url === '/conciliaciones/mesa/abrir') return respuesta(202, {}, {'x-trabajo-id': 'abc'});
+  if(url === '/por-detras/abc') return respuesta(200, {estado: 'listo', segundos: 3});
+  BAJADAS++;
+  var b = respuesta(201, {id: 7}, {'x-por-detras-respuesta': '1'});
+  if(BAJADAS === 1) b.arrayBuffer = function(){ return Promise.reject(new TypeError('network error')); };
+  return b;
+}
+""",
+            """
+var resp = await fetchPorDetras('/conciliaciones/mesa/abrir', {method: 'POST', headers: authH()});
+RESULTADO = {status: resp.status, cuerpo: await resp.json(), bajadas: BAJADAS};
+""",
+        )
+        assert r == {"status": 201, "cuerpo": {"id": 7}, "bajadas": 2}
 
     def test_la_clave_temporal_corta_la_espera(self):
         r = _correr(
