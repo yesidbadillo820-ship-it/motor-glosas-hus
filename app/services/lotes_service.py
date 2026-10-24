@@ -64,13 +64,29 @@ def parsear_excel(
     Los lectores leen de disco, así que lo que sube el auditor pasa por un
     archivo temporal que se borra al terminar.
 
-    Lanza ValueError si falta la hoja o alguna columna obligatoria.
+    Lanza ValueError si falta la hoja o alguna columna obligatoria, si la hoja
+    está en blanco o si el archivo no abre como Excel.
     """
+    from app.services.errores_de_archivo import mensaje_al_leer_excel, no_abre_como_excel
+
     with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
         tmp.write(contenido)
         ruta = Path(tmp.name)
     try:
         return perfil.leer(ruta, hoja, incluir_calidad)
+    except StopIteration as e:
+        # 24-10-2026: los lectores de los bots toman la primera fila con
+        # next(); con la hoja en blanco eso salía como «Internal Server Error»
+        # y el auditor no sabía si era el archivo o el motor.
+        cual = f"La hoja «{hoja}»" if hoja else "La primera hoja"
+        raise ValueError(
+            f"{cual} del archivo está en blanco: no trae ni los títulos de las "
+            "columnas. ¿Es el consolidado correcto? Revíselo y vuelva a subirlo."
+        ) from e
+    except Exception as e:
+        if no_abre_como_excel(e):
+            raise ValueError(mensaje_al_leer_excel(e, None, "")) from e
+        raise
     finally:
         ruta.unlink(missing_ok=True)
 

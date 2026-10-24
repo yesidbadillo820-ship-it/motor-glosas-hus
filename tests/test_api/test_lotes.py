@@ -241,3 +241,36 @@ def test_se_puede_encolar_un_lote_de_simed(client):
     simed = next(p for p in d["pagadores"] if p["pagador"] == "SIMED")
     assert "Dispensario" in simed["nombre"]
     assert simed["soporta_calidad"] is False
+
+
+class TestElArchivoQueNoSirveSeExplica:
+    """24-10-2026, inventario con evidencia: con la hoja en blanco o con un
+    archivo que no es Excel, el lote contestaba «Internal Server Error» y el
+    auditor no sabía si el problema era el archivo o el motor."""
+
+    @staticmethod
+    def _en_blanco(hoja: str) -> bytes:
+        from io import BytesIO
+
+        from openpyxl import Workbook
+
+        wb = Workbook()
+        wb.active.title = hoja
+        b = BytesIO()
+        wb.save(b)
+        return b.getvalue()
+
+    @pytest.mark.parametrize("pagador,hoja", [("COOSALUD", "BASE"), ("SIMED", "Hoja1")])
+    def test_la_hoja_en_blanco(self, client, pagador, hoja):
+        r = subir_lote(client, self._en_blanco(hoja), pagador=pagador, hoja=hoja)
+        assert r.status_code == 400, r.text
+        assert f"La hoja «{hoja}» del archivo está en blanco" in r.json()["detail"]
+
+    def test_un_archivo_que_no_es_excel(self, client):
+        r = subir_lote(client, b"esto no es un Excel")
+        assert r.status_code == 400, r.text
+        assert "no se puede abrir como Excel" in r.json()["detail"]
+
+    def test_y_no_queda_ningun_lote_a_medias(self, client):
+        subir_lote(client, self._en_blanco("BASE"))
+        assert client.get("/lotes/").json() == []
