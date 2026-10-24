@@ -141,7 +141,12 @@ _INDICES_HISTORIAL = [
     ("ix_historial_creado_en", "creado_en"),
     ("ix_historial_factura", "factura"),
     ("ix_historial_workflow_state", "workflow_state"),
+    ("ix_historial_numero_radicado", "numero_radicado"),
 ]
+
+SQL_INDICE_FACTURA_NORMALIZADA = (
+    "CREATE INDEX IF NOT EXISTS ix_historial_factura_norm ON historial (upper(trim(factura)))"
+)
 
 # El chequeo de motores duplicados corre UNA vez por proceso: en las pruebas
 # el lifespan arranca cientos de veces y recorrer la tabla de procesos en
@@ -644,6 +649,18 @@ async def lifespan(app: FastAPI):
             except Exception:
                 pass
             logger.warning(f"MIGRACIÓN índice {_ix_nombre}: {e}")
+    # El del aviso de «factura ya cargada» es de una expresión, no de una
+    # columna: va aparte de _INDICES_HISTORIAL (24-10-2026).
+    try:
+        if _tiene_tabla("historial") and _tiene_columna("historial", "factura"):
+            db.execute(text(SQL_INDICE_FACTURA_NORMALIZADA))
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN índice ix_historial_factura_norm: {e}")
 
     # Pre-auditoría (23-09-2026, caso real): la alerta de facturas sin
     # enviar cruza `preaud_fuente_radicacion` contra `preaud_facturas` por

@@ -21,6 +21,8 @@ INDICES_ESPERADOS = {
     "ix_historial_creado_en": ["creado_en"],
     "ix_historial_factura": ["factura"],
     "ix_historial_workflow_state": ["workflow_state"],
+    # 24-10-2026: el seguimiento del lote masivo busca por radicado cada 2 s.
+    "ix_historial_numero_radicado": ["numero_radicado"],
 }
 
 
@@ -99,3 +101,67 @@ class TestIndicesLifespanIdempotentes:
             db.close()
 
         assert set(INDICES_ESPERADOS) <= set(_indices_de_historial(engine))
+
+
+class TestLasConsultasQueLosNecesitan:
+    """24-10-2026, inventario con evidencia: dos consultas frecuentes recorrían
+    toda la tabla de glosas. Se mira el plan de SQLite, en una base en disco
+    y con un historial ya existente, como el del PC."""
+
+    @staticmethod
+    def _plan(engine, consulta) -> str:
+        sql = str(consulta.statement.compile(engine, compile_kwargs={"literal_binds": True}))
+        with engine.connect() as c:
+            return " ".join(str(f) for f in c.exec_driver_sql("EXPLAIN QUERY PLAN " + sql))
+
+    @pytest.fixture
+    def en_disco(self, tmp_path):
+        eng = create_engine(f"sqlite:///{tmp_path / 'motor.db'}")
+        Base.metadata.create_all(bind=eng)
+        try:
+            yield eng
+        finally:
+            eng.dispose()
+
+    def test_el_aviso_de_factura_ya_cargada(self, en_disco):
+        from app.repositories.glosa_repository import buscar_duplicados_factura
+
+        s = sessionmaker(bind=en_disco)()
+        planes = []
+
+        from sqlalchemy import event
+
+        @event.listens_for(en_disco, "before_cursor_execute")
+        def plan(conn, cursor, sentencia, parametros, *a):
+            # Solo el SELECT: el EXPLAIN de abajo también pasa por acá.
+            if sentencia.lstrip().upper().startswith("SELECT") and "upper(trim(" in sentencia:
+                planes.append(
+                    " ".join(
+                        str(f)
+                        for f in conn.exec_driver_sql(
+                            "EXPLAIN QUERY PLAN " + sentencia, parametros
+                        ).fetchall()
+                    )
+                )
+
+        buscar_duplicados_factura(s, " hus0000542497 ")
+        s.close()
+        assert planes and "ix_historial_factura_norm" in planes[0], planes
+
+    def test_el_seguimiento_del_lote_por_radicado(self, en_disco):
+        from app.models.db import GlosaRecord
+
+        s = sessionmaker(bind=en_disco)()
+        q = s.query(GlosaRecord).filter(GlosaRecord.numero_radicado == "RAD-1")
+        assert "ix_historial_numero_radicado" in self._plan(en_disco, q)
+        s.close()
+
+    def test_el_lifespan_lo_crea_en_una_base_que_ya_existe(self, en_disco):
+        from app.main import SQL_INDICE_FACTURA_NORMALIZADA
+
+        with en_disco.begin() as c:
+            c.exec_driver_sql("DROP INDEX ix_historial_factura_norm")
+            c.exec_driver_sql(SQL_INDICE_FACTURA_NORMALIZADA)
+            c.exec_driver_sql(SQL_INDICE_FACTURA_NORMALIZADA)  # cada arranque: sin error
+            nombres = {f[1] for f in c.exec_driver_sql("PRAGMA index_list('historial')").fetchall()}
+        assert "ix_historial_factura_norm" in nombres
