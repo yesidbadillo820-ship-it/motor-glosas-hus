@@ -74,6 +74,7 @@ sin internet y guarda el avance en el navegador. Se entregó por el chat.
   traducción con derechos de autor.
 - La app se probó en Chromium, en computador y en celular: asistente →
   lección completa → reto → práctica → logros, sin errores.
+- Gate local (`bash scripts/verificar.sh`): VERDE, con 22.310 pruebas pasadas.
 
 #### PENDIENTE
 - Hay 25 temas del banco que todavía no tienen lección, como circuitos,
