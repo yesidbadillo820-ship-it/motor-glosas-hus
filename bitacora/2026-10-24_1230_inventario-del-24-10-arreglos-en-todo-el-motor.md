@@ -111,6 +111,58 @@ Todo lo de arriba está probado con datos armados a propósito. Ninguno de estos
 arreglos se ha corrido todavía contra un caso real en el PC (mandamiento 12).
 
 #### PENDIENTE
+- **ANTES DE FUSIONAR esta rama: 17 defectos que encontró la revisión en
+  contra (24-10, en la noche).** Seis revisores, uno por zona, y cada hallazgo
+  confirmado por dos verificadores independientes. Casi todos son defectos de
+  esta misma tanda. Los tres grupos de arreglos se cortaron a los 6 minutos:
+  la organización llegó a su tope mensual de gasto. La rama tiene 28 commits
+  y está subida, pero **no se ha abierto el PR y no se debe fusionar así**.
+  - Mis glosas y aviso rojo:
+    1. «Vencen en 24 h» cuenta glosas ya respondidas o radicadas en la EPS, y
+       no cuadra con la lista que abre su botón. Arreglo: la misma regla de la
+       vista vencen_hoy más `esta_en_juego`, descartando en SQL.
+    2. El mismo aviso pasó de 0,03 s a unos 4 s con 10.000 glosas viejas.
+       Arreglo: descartar en SQL lo cerrado y memorizar el conteo de días
+       hábiles por fecha, con la misma cifra.
+    3. `_score_urgencia` pone «⚡ VENCIDA» a respondidas que la EPS ratificó o
+       aceptó. Arreglo: mirar también el workflow.
+    4. Una glosa ya contestada vuelve a «Pendientes» si su gemela respondida
+       queda por fuera del tope de 200. Arreglo: deduplicar antes del tope;
+       DUPLICADA_OCULTA no cuenta.
+    5. Con «Ver todas», el aviso dice «primero las sin responder» y esa
+       consulta no las pone primero.
+    6. Una vista cuyas glosas esconde la pestaña dice «Ninguna glosa en la
+       vista»: hay que distinguir con `dataRaw`.
+    7. La gráfica de tendencias sigue con el mes en hora universal y no cuadra
+       con la tarjeta del mes.
+  - Mesa y expediente:
+    8. La descarga del acta y el cierre no esperan a que se guarden las
+       firmas. El arreglo ya está hecho en el commit 6ca967b, en la copia
+       `.claude/worktrees/wf_477cf842-726-2`, rama
+       `worktree-wf_477cf842-726-2`; falta verificarlo e integrarlo.
+    9. El expediente dice «ratificado $0» de un renglón sin decidir: debe
+       decir «sin decidir · pendiente $X». Quedó a medias, sin commit, en esa
+       misma copia.
+    10. «La cerró otra persona» sale aunque la cerró uno mismo.
+    11. Subir soporte: si falla después de guardar, se borra el archivo y
+        queda su renglón.
+  - Avisos y registro:
+    12. El CSV de Historial sigue con el día en hora universal.
+    13. Lote SIMED en blanco: el aviso nombra la hoja «BASE», que SIMED no
+        tiene.
+    14. ADRES: «el detallado no se tocó» sale cuando ya se borró al recargar
+        el reporte.
+    15. Recepción: «entró en $0» sale aunque la glosa conservó su valor.
+    16. SAVIA por Automatizaciones: el aviso de columna faltante no llega a la
+        pantalla.
+    17. El manejador del 422 copia en el registro lo que mandó el usuario
+        (puede ser el texto de la glosa con el paciente). Arreglo: anotar solo
+        dónde y de qué tipo fue el error.
+
+  El detalle completo, con la reproducción de cada uno, quedó en el
+  scratchpad de la sesión de la nube y se pierde cuando se cierre. Con esta
+  lista basta para rehacer cada arreglo con su prueba. Cinco hallazgos más se
+  refutaron y no se tocan.
 - **Medir «Abrir mesa» en el PC.** Con el historial de verdad, falta ver
   cuánto tarda ahora. Hace falta la salida del registro del motor que se le
   pidió el 23-10.
