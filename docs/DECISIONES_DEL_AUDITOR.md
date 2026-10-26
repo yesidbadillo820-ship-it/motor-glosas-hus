@@ -3409,3 +3409,18 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   - (b) retirar esas funciones de la pantalla. Las rutas del motor se dejan.
 
   *Mientras tanto:* nada cambia. *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · decide Yesid)*
+- **P-115 · De qué EPS son tres carpetas de `CONTRATOS VIGENCIA ANTERIOR`.**
+  El motor manda los papeles viejos a su EPS por el nombre de la carpeta
+  (MG-13). Tres nombres no se pueden deducir:
+  - `FIDEICOMISO`: ¿es PPL?
+  - `BASER 5-SANIDAD MILITAR`: ¿es el DISPENSARIO MEDICO?
+  - `AURORA-INPEC`: ¿va con AURORA, o es otro pagador?
+
+  Claude sí pasó estas tres, por el nombre (lo propuso Claude):
+  - `SSSANTANDER` → SECRETARIA DE SANTANDER;
+  - `POLINAL` → POLICIA NACIONAL;
+  - `SALUDVIDA` → SALUD VIDA.
+
+  *Mientras tanto:* esas tres carpetas quedan como pagadores aparte y no se ven
+  en la pantalla, porque solo tienen papeles viejos. Ninguna propuesta cambia.
+  *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*

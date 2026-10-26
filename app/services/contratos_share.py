@@ -65,6 +65,12 @@ _EXTENSIONES_DEL_ROL = {
 CARPETA_A_PAGADOR = {
     "COMPANIA DE SEGUROS DE VIDA AURORA S.A": "AURORA",
     "DISPENSARIO MEDICO DE BUCARAMANGA": "DISPENSARIO MEDICO",
+    # Nombres viejos de CONTRATOS VIGENCIA ANTERIOR (lo propuso Claude el
+    # 26-10, por el nombre; FIDEICOMISO, «BASER 5-SANIDAD MILITAR» y
+    # «AURORA-INPEC» quedan sin pasar hasta que coordinación diga de quién son).
+    "SSSANTANDER": "SECRETARIA DE SANTANDER",
+    "POLINAL": "POLICIA NACIONAL",
+    "SALUDVIDA": "SALUD VIDA",
 }
 
 
@@ -234,12 +240,17 @@ def numeros_de_la_malla(pagador: str) -> tuple[list[str], list[str]]:
     # «POLICIA NACIONAL ONCOLOGIA». Si hay contratos con el nombre exacto, solo
     # esos.
     exactos = [c for c in contratos if _sin_tildes(c.pagador) == _sin_tildes(pagador)]
+    # Un número rige si cualquiera de sus renglones rige hoy: el IPS-001B-2022
+    # de PPL venció, pero su otrosí 26 (mismo número) lo prorrogó.
+    rige_hoy: dict[str, bool] = {}
     for c in exactos or contratos:
         # «IPS-001B-2022 Otrosí N° 26»: el número del contrato es lo de antes.
         clave = _clave(re.split(r"(?i)otro\s*s[ií]", c.numero or "")[0])
-        if len(clave) < 6 or clave in vigentes or clave in otros:
+        if len(clave) < 6:
             continue
         rige = c.desde <= hoy and (c.hasta is None or hoy <= c.hasta)
+        rige_hoy[clave] = rige_hoy.get(clave, False) or rige
+    for clave, rige in rige_hoy.items():
         (vigentes if rige else otros).append(clave)
     return vigentes, otros
 
@@ -273,9 +284,11 @@ def proponer(
 
     `origen` dice de dónde salió: `malla_vigente`, `malla_no_vigente` (el
     número es de un contrato que según la malla no rige hoy: vencido o
-    futuro) o `mas_reciente`. La malla del motor es una foto (28-07): si el
-    número que conoce ya no rige y en el share hay un contrato de un año más
-    nuevo, se proponen los dos, para que coordinación escoja.
+    futuro), `mas_reciente` (ningún archivo trae los números de la malla) o
+    `sin_numero_en_la_malla`. La malla del motor es una foto (28-07): si el
+    número que conoce ya no rige y en el share hay un contrato más nuevo (por
+    año y fecha: la Policía renueva dentro del mismo año), se proponen los
+    dos, para que coordinación escoja.
     """
     vigentes = [d for d in docs if not d.vigencia_anterior]
     marcados = [
@@ -291,12 +304,12 @@ def proponer(
             origen = de_donde
             break
     if contratos and origen == "malla_no_vigente":
-        hasta = max(d.anio for d in contratos)
-        contratos += [d for d in marcados if d.anio > hasta and d not in contratos]
+        hasta = max((d.anio, d.modificado) for d in contratos)
+        contratos += [d for d in marcados if (d.anio, d.modificado) > hasta and d not in contratos]
     if not contratos and marcados:
         ultimo = max(d.anio for d in marcados)
         contratos = [d for d in marcados if d.anio == ultimo]
-        origen = "mas_reciente"
+        origen = "mas_reciente" if any(numeros or ()) else "sin_numero_en_la_malla"
     contratos.sort(key=lambda d: (-d.anio, d.ruta_relativa))
     tarifario = _mas_reciente([d for d in vigentes if d.tipo == "tarifario"])
     otrosies = []
@@ -511,26 +524,30 @@ def _leer(actual: str) -> None:
 
 
 def recorrer_con_memoria(
-    forzar: bool = False, max_edad_s: float = MEMORIA_S, espera_s: float = ESPERA_S
+    forzar: bool = False, max_edad_s: float = MEMORIA_S, espera_s: float | None = None
 ) -> dict[str, Any]:
     """Lo leído del share, guardado unos minutos: la pantalla lo pide al
     abrirse y no hace falta volver a preguntarle al servidor cada vez. Con
     `forzar` se lee de nuevo (botón «Volver a leer el share»).
 
     Si ya hay una lectura en curso, no se empieza otra: se espera esa. Y nadie
-    espera más de `espera_s`: si el share no ha contestado, sale lo último
-    leído (o nada) con `leyendo: True`, y la lectura sigue sola.
+    espera más de `espera_s` (`ESPERA_S`): si el share no ha contestado, sale
+    lo último leído (o nada) con `leyendo: True`, y la lectura sigue sola.
+    Lo guardado y al día sale sin esperar, pero si hay una lectura en curso
+    también dice `leyendo`: la pantalla sigue preguntando hasta ver lo nuevo.
     """
     import time
 
+    espera_s = ESPERA_S if espera_s is None else espera_s
     actual = raiz()
     with _candado:
         guardado = _memoria["resultado"] if _memoria["raiz"] == actual else None
         al_dia = time.monotonic() - _memoria["cuando"] < max_edad_s
-        if guardado is not None and al_dia and not forzar:
-            return guardado
         hilo = _memoria["hilo"]
-        if hilo is None or not hilo.is_alive():
+        leyendo = hilo is not None and hilo.is_alive()
+        if guardado is not None and al_dia and not forzar:
+            return _con_aviso_de_lectura(guardado, actual) if leyendo else guardado
+        if not leyendo:
             hilo = threading.Thread(
                 target=_leer, args=(actual,), name="share-contratos", daemon=True
             )
@@ -541,6 +558,10 @@ def recorrer_con_memoria(
         if not hilo.is_alive() and _memoria["raiz"] == actual:
             return _memoria["resultado"]
         guardado = _memoria["resultado"] if _memoria["raiz"] == actual else None
+    return _con_aviso_de_lectura(guardado, actual)
+
+
+def _con_aviso_de_lectura(guardado: dict[str, Any] | None, actual: str) -> dict[str, Any]:
     aviso = (
         "El motor está leyendo el share y el servidor todavía no termina de contestar"
         + (f": se muestra lo leído el {guardado.get('leido_en')}." if guardado else ".")
@@ -583,9 +604,9 @@ def leido_para_confirmar() -> dict[str, Any]:
     """Lo último que se leyó del share, sin importar cuándo: el coordinador
     escoge de la lista que tiene en pantalla, y confirmar no vuelve a recorrer
     el share entero. Solo si no hay nada leído, o lo leído dice que no se
-    alcanzó, se lee de nuevo."""
+    alcanzó, se lee de nuevo; si ya se está leyendo, no se espera dos veces."""
     share = recorrer_con_memoria(max_edad_s=float("inf"))
-    if not share.get("accesible"):
+    if not share.get("accesible") and not share.get("leyendo"):
         share = recorrer_con_memoria(forzar=True)
     return share
 

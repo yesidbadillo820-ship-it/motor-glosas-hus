@@ -20746,7 +20746,8 @@ function _shareRolesDe(doc){
 // proponer): la malla del motor es del 28-07 y no se entera de las renovaciones.
 var SHARE_ORIGEN_TXT = {
   malla_no_vigente: 'Según la malla del motor, el contrato que tiene de esta EPS no rige hoy: revise si en la carpeta hay uno más nuevo antes de confirmar.',
-  mas_reciente: 'Ningún archivo trae el número de contrato de la malla: se propone el contrato más reciente por su nombre.'
+  mas_reciente: 'Ningún archivo trae el número de contrato que tiene la malla del motor: se propone el contrato más reciente por su nombre.',
+  sin_numero_en_la_malla: 'La malla del motor no tiene un número de contrato de esta EPS: se propone el contrato más reciente por su nombre.'
 };
 function _shareNotaOrigen(origen){
   return SHARE_ORIGEN_TXT[origen] ? '<div class="ctr-share-nota">' + escHtml(SHARE_ORIGEN_TXT[origen]) + '</div>' : '';

@@ -167,24 +167,46 @@ def test_los_otrosies_van_aparte_y_solo_los_del_contrato():
 
 def test_un_numero_de_la_malla_que_ya_no_rige_no_tapa_un_contrato_mas_nuevo():
     """La malla del motor es del 28-07: si el contrato que conoce ya venció y
-    en el share hay uno de un año más nuevo, se proponen los dos, y la
-    propuesta dice que el de la malla ya no rige."""
+    en el share hay uno más nuevo, se proponen los dos, y la propuesta dice
+    que el de la malla ya no rige. Más nuevo por año y fecha: la Policía
+    renueva dentro del mismo año (en 2025 firmó tres), y en el share el
+    vencido y el nuevo de oncología están los dos en «2026»."""
     onco = "POLICIA NACIONAL\\2026\\ONCOLOGIA NUEVO CONTRATO N-068-5-200171-26\\"
+    viejo = "POLICIA NACIONAL\\2026\\ONCOLOGIA N° 068-5-200006-26\\6. MINUTA 068-5-200006-26.pdf"
     docs = [
-        cs.Documento("POLICIA NACIONAL ONCOLOGIA", "POLICIA NACIONAL\\2025\\6. MINUTA 068-5-200006-26.pdf",
-                     "6. MINUTA 068-5-200006-26.pdf", ".pdf", "contrato", 2025, 1, "2026-03-01"),
+        cs.Documento("POLICIA NACIONAL ONCOLOGIA", viejo,
+                     "6. MINUTA 068-5-200006-26.pdf", ".pdf", "contrato", 2026, 1, "2026-03-01"),
         cs.Documento("POLICIA NACIONAL ONCOLOGIA", onco + "CONTRATO 068-5-200171-26 FIRMADO.pdf",
                      "CONTRATO 068-5-200171-26 FIRMADO.pdf", ".pdf", "contrato", 2026, 1, "2026-10-20"),
     ]  # fmt: skip
     p = cs.proponer(docs, ([], ["068520000626"]))
-    assert p["contratos"] == [
-        onco + "CONTRATO 068-5-200171-26 FIRMADO.pdf",
-        "POLICIA NACIONAL\\2025\\6. MINUTA 068-5-200006-26.pdf",
-    ]
+    assert sorted(p["contratos"]) == sorted([onco + "CONTRATO 068-5-200171-26 FIRMADO.pdf", viejo])
     assert p["origen"] == "malla_no_vigente"
     assert cs.proponer(docs[:1], (["068520000626"], []))["origen"] == "malla_vigente"
-    assert cs.proponer(docs, ([], []))["origen"] == "mas_reciente"
+    # Con números en la malla que ningún archivo trae, y sin ningún número.
+    assert cs.proponer(docs, ([], ["999999999"]))["origen"] == "mas_reciente"
+    assert cs.proponer(docs, ([], []))["origen"] == "sin_numero_en_la_malla"
     assert cs.proponer([], ([], []))["origen"] is None
+
+
+def test_un_numero_es_vigente_si_cualquiera_de_sus_contratos_rige_hoy(monkeypatch):
+    """PPL: el IPS-001B-2022 venció, pero su otrosí 26 lo prorrogó y rige."""
+    from datetime import date, timedelta
+    from types import SimpleNamespace
+
+    from app.services import malla_contractual as malla
+
+    hoy = date.today()
+    contratos = [
+        SimpleNamespace(pagador="PPL", numero="IPS-001B-2022",
+                        desde=hoy - timedelta(days=900), hasta=hoy - timedelta(days=30)),
+        SimpleNamespace(pagador="PPL", numero="IPS-001B-2022 Otrosí N° 26",
+                        desde=hoy - timedelta(days=29), hasta=hoy + timedelta(days=60)),
+    ]  # fmt: skip
+    monkeypatch.setattr(malla, "contratos_de", lambda pagador: contratos)
+    assert cs.numeros_de_la_malla("PPL") == (["IPS001B2022"], [])
+    contratos.reverse()
+    assert cs.numeros_de_la_malla("PPL") == (["IPS001B2022"], [])
 
 
 def test_solo_se_propone_como_contrato_un_pdf_un_word_o_un_tiff():
@@ -214,6 +236,8 @@ def test_la_vigencia_anterior_va_a_la_eps_aunque_este_dentro_de_otra_carpeta(tmp
     )
     r = cs.recorrer(str(raiz))
     assert sorted(p["pagador"] for p in r["pagadores"]) == ["COMPARTA", "COOSALUD", "UAES ARAUCA"]
+    assert cs.pagador_de_la_carpeta("SSSANTANDER") == "SECRETARIA DE SANTANDER"
+    assert cs.pagador_de_la_carpeta("POLINAL") == "POLICIA NACIONAL"
     (viejo,) = [d for d in _de(r, "COOSALUD")["documentos"] if d["vigencia_anterior"]]
     assert viejo["anio"] == 2014
     assert viejo["ruta_relativa"] == (
@@ -449,8 +473,21 @@ def test_mientras_se_vuelve_a_leer_se_muestra_lo_ultimo_leido(share_lento):
     forzada = cs.recorrer_con_memoria(forzar=True, espera_s=0.2)
     assert forzada["leyendo"] and forzada["accesible"] is True
     assert forzada["leido_en"] == primera["leido_en"]
-    # Quien solo abre la pantalla no espera a la lectura forzada.
-    assert cs.recorrer_con_memoria(espera_s=5) is primera
+    # Quien solo abre la pantalla (o la pantalla que vuelve a preguntar) no
+    # espera a la lectura forzada, pero sabe que hay una en curso: así sigue
+    # preguntando hasta ver lo nuevo, en vez de quedarse con lo viejo.
+    import time
+
+    inicio = time.monotonic()
+    sondeo = cs.recorrer_con_memoria(espera_s=5)
+    assert time.monotonic() - inicio < 1
+    assert sondeo["leyendo"] and sondeo["leido_en"] == primera["leido_en"]
+    suelta.set()
+    for _ in range(100):  # como la pantalla: vuelve a preguntar hasta que termine
+        if not cs.recorrer_con_memoria(espera_s=0.1).get("leyendo"):
+            break
+        time.sleep(0.05)
+    assert not cs.recorrer_con_memoria().get("leyendo")
     assert len(vueltas) == 2
 
 
@@ -458,6 +495,7 @@ def test_con_el_share_lento_la_ruta_no_tiene_tomada_una_conexion(share_lento, tm
     """El congelón de las 9:46: 15 peticiones con una conexión tomada cada una
     agotan las 5+10 del motor."""
     import threading
+    import time
 
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import sessionmaker
@@ -477,8 +515,11 @@ def test_con_el_share_lento_la_ruta_no_tiene_tomada_una_conexion(share_lento, tm
         kwargs={"volver_a_leer": True, "db": db, "current_user": UsuarioRecord(rol="AUDITOR")},
     )
     hilo.start()
-    while not vueltas:
-        pass
+    for _ in range(500):  # con tope: si la ruta falla antes, la prueba no se cuelga
+        if vueltas:
+            break
+        time.sleep(0.01)
+    assert vueltas, "la ruta no llegó a leer el share"
     assert eng.pool.checkedout() == 0
     suelta.set()
     hilo.join(10)
@@ -599,3 +640,18 @@ def test_dos_confirmaciones_a_la_vez_no_dejan_dos_activas(cliente_con_share, mon
     db.commit()
     monkeypatch.setattr(cs, "_ya_confirmado", real)
     assert cliente.post("/contratos/share/confirmar", json=cuerpo).status_code == 201
+
+
+def test_confirmar_con_el_share_leyendo_espera_una_sola_vez(share_lento, monkeypatch):
+    """Tras reiniciar el motor no hay nada leído: confirmar espera la lectura
+    una vez (el tope), no dos."""
+    import time
+
+    monkeypatch.setattr(cs, "ESPERA_S", 0.3)
+    suelta, vueltas = share_lento
+    inicio = time.monotonic()
+    share = cs.leido_para_confirmar()
+    assert time.monotonic() - inicio < 0.55
+    assert share["leyendo"] and len(vueltas) == 1
+    with pytest.raises(cs.ConfirmacionRechazada, match="leyendo el share"):
+        cs.confirmar(None, "FOMAG", "contrato", "FOMAG\\X.pdf", "c@hus", share=share)

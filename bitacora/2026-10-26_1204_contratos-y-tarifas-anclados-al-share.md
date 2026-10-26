@@ -73,6 +73,17 @@
   - el auditor ve «lo confirma coordinación» en vez de los botones;
   - el buscador lleva a «Contratos y tarifas».
 
+**Segunda ronda en contra, solo sobre los arreglos** (3 agentes). Encontró 7 cosas más, todas con reproducción. Seis quedaron arregladas con su prueba; la séptima, en parte:
+- **«Volver a leer» con el share lento:** la pantalla recibía lo viejo, dejaba de preguntar y nunca mostraba la lectura nueva. Ahora, mientras hay una lectura en curso, cada respuesta lo dice, y la pantalla sigue preguntando hasta ver lo nuevo.
+- **Confirmar justo después de reiniciar el motor** esperaba dos veces la misma lectura (30 s). Ahora espera una sola vez.
+- **Un contrato nuevo del mismo año que el vencido no se proponía.** Es el caso real de oncología de la Policía, con los dos en «2026». Ahora se compara por año y fecha.
+- **PPL:** cuando su otrosí de prórroga rige, el número ya no sale como «no rige hoy». Un número rige si cualquiera de sus renglones de la malla rige.
+- **El aviso del origen decía algo falso para 6 EPS**: ASMET, FOMAG, POSITIVA, PRECIMED, Secretaría de Santander y Seguros Mundial. Les atribuía un número de la malla que no tienen. Ahora dice «la malla del motor no tiene un número de contrato de esta EPS».
+- **Una prueba podía colgar la verificación completa** si la ruta fallaba antes de leer el share. Ahora espera con tope.
+- **Nombres viejos de carpeta en la vigencia anterior:**
+  - pasados: `SSSANTANDER` → Secretaría de Santander, `POLINAL` → Policía Nacional y `SALUDVIDA` → SALUD VIDA;
+  - sin pasar, hasta que Yesid diga de qué EPS son: `FIDEICOMISO`, `BASER 5-SANIDAD MILITAR` y `AURORA-INPEC`. Quedó como P-115.
+
 **Cosas que no cuadran en las carpetas** (se le dijeron a Yesid en el chat; no se tocó nada del share):
 - El contrato 2026 de Policía solo está dentro de un `.zip`. El motor no abre comprimidos, así que no lo puede proponer.
 - La malla más nueva está guardada en la carpeta de SEGUROS MUNDIAL.
@@ -88,6 +99,7 @@
   - si dice «El motor no alcanza la carpeta», revisar con qué cuenta corre el motor. Tiene que ser `cartera`: el 09-10 se comprobó que la cuenta `esehus\cpimiento` no ve `\\Prime`;
   - si avisa que «N carpeta(s) o archivo(s) no se pudo leer», mirar cuáles. El prefijo de rutas largas de Windows (`\\?\UNC\…`) se probó aquí solo como texto: en el contenedor no hay Windows. Con él, los 61 archivos de más de 260 caracteres deberían leerse.
 - **Pieza 3:** leer los Excel de tarifas «TARIFAS ESE HUS 2025- <EPS>.xlsx» y las resoluciones del HUS (054, 124 y 283, y RESOLUCIONES CONSOLIDADAS). Así el tarifario que confirme coordinación se carga solo, y la pantalla avisa en qué difiere de lo cargado a mano. **Falta que Yesid suba las 4 muestras**; el comando para copiarlas ya se le dio en el chat.
+- **P-115 (decide Yesid):** de qué EPS son las carpetas viejas `FIDEICOMISO`, `BASER 5-SANIDAD MILITAR` y `AURORA-INPEC`.
 - **La IA para las cláusulas**, solo sobre los contratos confirmados y después de la pieza 3. Antes se le da a Yesid la cuenta exacta de lo que cuesta.
 
 #### LO QUE SIGUE
