@@ -13198,7 +13198,7 @@ function getTemaFestivoHoy(){
 // Catálogo de temas festivos — permite preview y fácil mantenimiento.
 // Claves usadas también en el query ?festivo=<clave> para probar.
 var TEMAS_FESTIVOS = {
-  madre:        {emoji:'💐', icono:'💐', color:'#ec4899', bg:'#fdf2f8',
+  madre:        {emoji:'💐', icono:'💐', color:'#ec4899', fuerte:'#be185d', bg:'#fdf2f8',
                  particulas:['💐','🌷','🌸','💖','🌹'],
                  titulo:'¡Feliz Día de la Madre!',
                  mensaje:'💐 SINAC SC desea un feliz Día de la Madre a todas las mamás del equipo HUS. Gracias por todo lo que hacen.'},
@@ -13218,11 +13218,11 @@ var TEMAS_FESTIVOS = {
                  particulas:['❤️','💕','💘','🌹','💝'],
                  titulo:'¡Feliz Día del Amor y la Amistad!',
                  mensaje:'❤️ SINAC SC les desea un día lleno de amor y amistad.'},
-  trabajador:   {emoji:'🛠️', icono:'🛠️', color:'#ea580c', bg:'#fff7ed',
+  trabajador:   {emoji:'🛠️', icono:'🛠️', color:'#ea580c', fuerte:'#c2410c', bg:'#fff7ed',
                  particulas:['🛠️','⚙️','👷','💪','🔧'],
                  titulo:'¡Feliz Día del Trabajador!',
                  mensaje:'🛠️ SINAC SC reconoce el trabajo y compromiso del equipo HUS.'},
-  independencia:{emoji:'🇨🇴', icono:'🇨🇴', color:'#eab308', bg:'#fefce8',
+  independencia:{emoji:'🇨🇴', icono:'🇨🇴', color:'#eab308', fuerte:'#a16207', bg:'#fefce8',
                  particulas:['🇨🇴','🎺','⭐','🟡','🔵'],
                  titulo:'¡Feliz 20 de Julio!',
                  mensaje:'🇨🇴 SINAC SC celebra con ustedes el Día de la Independencia.'},
@@ -13230,12 +13230,12 @@ var TEMAS_FESTIVOS = {
                  particulas:['🎖️','⚔️','🇨🇴','🐎','🏅'],
                  titulo:'Batalla de Boyacá',
                  mensaje:'🎖️ En memoria de la gesta libertaria de 1819.'},
-  halloween:    {emoji:'🎃', icono:'🎃', color:'#ea580c', bg:'#fff7ed',
+  halloween:    {emoji:'🎃', icono:'🎃', color:'#ea580c', fuerte:'#c2410c', bg:'#fff7ed',
                  particulas:['🎃','👻','🍬','🦇','🕷️'],
                  titulo:'¡Feliz Día de los Niños!',
                  mensaje:'🎃 SINAC SC les desea un día mágico a los peques del equipo.'},
   // Tema demo neutro para mostrar siempre en capacitación o demos
-  lanzamiento:  {emoji:'🚀', icono:'🚀', color:'#0ea5e9', bg:'#f0f9ff',
+  lanzamiento:  {emoji:'🚀', icono:'🚀', color:'#0ea5e9', fuerte:'#0369a1', bg:'#f0f9ff',
                  particulas:['🚀','⭐','✨','💡','🛰️'],
                  titulo:'¡Bienvenido a IA GLOSAS SINAC SC!',
                  mensaje:'🚀 Sistema inteligente de defensa de glosas · Desarrollado por SINAC SC SAS'},
@@ -13283,6 +13283,12 @@ function aplicarTemaFestivo(){
 function _aplicarColoresTema(tema){
   if(!tema || !tema.color) return;
   var c = tema.color;
+  // 26-10-2026: el color vivo del tema va en los bordes. La letra y el fondo
+  // de los botones (con letra blanca) llevan el tono fuerte, que se lee: el
+  // naranja de Halloween daba 3,56 de contraste y el amarillo del 20 de
+  // Julio 1,92, y el mínimo es 4,5. En modo oscuro los títulos siguen con el
+  // color vivo, que es el que se lee sobre fondo oscuro.
+  var f = tema.fuerte || c;
   // Mezclar con gris para variantes
   var bg = tema.bg || '#f8fafc';
   // Opacidades para overlays
@@ -13296,25 +13302,33 @@ function _aplicarColoresTema(tema){
     // Header superior: borde inferior del tema
     '.hdr{border-bottom:3px solid ' + c + ' !important}' +
     // Botón primario (Analizar con IA, etc.)
-    '.btn-primary,button.btn-primary{background:' + c + ' !important;border-color:' + c + ' !important}' +
+    '.btn-primary,button.btn-primary{background:' + f + ' !important;border-color:' + f + ' !important}' +
     '.btn-primary:hover{filter:brightness(0.92)}' +
     // Sidebar item activo
-    '.sn-item.active{background:' + c15 + ' !important;color:' + c + ' !important;border-left-color:' + c + ' !important}' +
-    '.sn-item.active .sn-item-label{color:' + c + ' !important;font-weight:700}' +
+    'body:not(.dark) .sn-item.active{background:' + c15 + ' !important;color:' + f + ' !important;border-left-color:' + c + ' !important}' +
+    'body:not(.dark) .sn-item.active .sn-item-label{color:' + f + ' !important;font-weight:700}' +
+    'body.dark .sn-item.active{background:' + c15 + ' !important;color:' + c + ' !important;border-left-color:' + c + ' !important}' +
+    'body.dark .sn-item.active .sn-item-label{color:' + c + ' !important;font-weight:700}' +
     // Tab activo en barra superior
-    '.nb.active{border-bottom-color:' + c + ' !important;color:' + c + ' !important}' +
+    '.nb.active{border-bottom-color:' + c + ' !important}' +
+    'body:not(.dark) .nb.active{color:' + f + ' !important}' +
+    'body.dark .nb.active{color:' + c + ' !important}' +
     // Acentos de análisis (valor, porcentaje de éxito)
-    '.stat-card-value{color:' + c + ' !important}' +
+    'body:not(.dark) .stat-card-value{color:' + f + ' !important}' +
+    'body.dark .stat-card-value{color:' + c + ' !important}' +
     // Badge status (conectado)
     '.status-pill{background:' + c15 + ' !important}' +
     // Empty-state icono
     '.empty-state-icon{color:' + c + ' !important}' +
     // Títulos de página
-    '.page-title{color:' + c + ' !important}' +
+    'body:not(.dark) .page-title{color:' + f + ' !important}' +
+    'body.dark .page-title{color:' + c + ' !important}' +
     // Footer sidebar
-    '.sb-footer-tag{color:' + c + ' !important}' +
+    'body:not(.dark) .sb-footer-tag{color:' + f + ' !important}' +
+    'body.dark .sb-footer-tag{color:' + c + ' !important}' +
     // Highlight sutil en login
-    '.login-title{color:' + c + ' !important}'
+    'body:not(.dark) .login-title{color:' + f + ' !important}' +
+    'body.dark .login-title{color:' + c + ' !important}'
   );
   document.head.appendChild(st);
 }
