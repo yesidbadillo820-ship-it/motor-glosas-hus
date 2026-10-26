@@ -26,6 +26,7 @@ from app.services import uvb as _uvb
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_forma_de_cups
+from app.utils.parsers_glosa import cobrado_y_pactado_de_la_glosa as _cobrado_y_pactado
 
 
 class IANoDisponibleError(RuntimeError):
@@ -2393,11 +2394,9 @@ def _conjunto_digitos_legitimos(
 # por las unidades— no es inventada. Solo cuenta si coincide entera: el
 # parecido por el comienzo, que sí vale para las de la glosa, aquí dejaría pasar
 # casi cualquier cifra.
-_RE_CANTIDAD_DE_UNIDADES = re.compile(
-    r"\b(\d{1,3})\s*(?:UNIDAD(?:ES|\(ES\))?|D[ÍI]AS?|SESIONES?)\b"
-    r"|\bCANTIDAD(?:ES)?\s*:?\s*(\d{1,3})\b",
-    re.IGNORECASE,
-)
+# Vive en parsers_glosa desde el 26-10-2026: también la usa el lector de lo
+# cobrado y lo pactado que escribe la entidad.
+from app.utils.parsers_glosa import _RE_CANTIDAD_DE_UNIDADES  # noqa: E402
 
 
 _RE_DE_EL_VALOR_NEUTRO = re.compile(
@@ -4156,6 +4155,22 @@ def _contradice_la_ficha_contractual(argumento: str, ficha, texto_glosa: str = "
     recuadro es dato del motor y ya está bien. `texto_glosa` (opcional) solo lo
     usa el descuento pactado (`_llama_indebido_el_descuento_pactado`).
     """
+    if argumento and isinstance(ficha, dict) and ficha.get("_texto_no_leido"):
+        # MG-13 pieza 3a (26-10-2026): el contrato lo confirmó coordinación y su
+        # tarifario no se ha leído. Negarlo o afirmar SOAT pleno es decir algo
+        # que el motor no sabe —y que la entidad tumba con su copia del contrato—.
+        texto_nl = _solo_texto_argumento(argumento)
+        hallazgos_nl: list[str] = []
+        if _RE_DICE_SIN_CONTRATO.search(texto_nl):
+            hallazgos_nl.append(
+                "dice que no hay contrato pactado y coordinación confirmó el contrato "
+                "suscrito con la entidad"
+            )
+        if _RE_DICE_SOAT_PLENO.search(texto_nl):
+            hallazgos_nl.append(
+                "afirma «SOAT PLENO» y la tarifa del contrato suscrito todavía no se ha leído"
+            )
+        return hallazgos_nl
     if not argumento or not _hay_tarifa_pactada_de_verdad(ficha):
         return []
     texto = _solo_texto_argumento(argumento)
@@ -8353,6 +8368,10 @@ def _parrafo_contrato_ajeno(texto_glosa: str, ficha_contrato: Optional[dict], ep
     citados = _contratos_citados_en_glosa(texto_glosa)
     if not citados:
         return ""
+    if (ficha_contrato or {}).get("_texto_no_leido"):
+        # MG-13 pieza 3a: el contrato lo confirmó coordinación, pero el motor no
+        # ha leído su número; sin él no se puede afirmar que el citado es ajeno.
+        return ""
     numero_real = str((ficha_contrato or {}).get("numero") or "").strip()
     if not numero_real or "SIN CONTRATO" in numero_real.upper():
         return ""
@@ -8621,7 +8640,12 @@ def _parrafo_tarifario_determinista(
         _num = re.sub(r"^CONTRATO\s+", "", numero, flags=re.IGNORECASE)
         partes.append(
             f"LAS ATENCIONES SE RIGEN POR EL CONTRATO {_num.upper()}"
-            + (f", CUYA TARIFA PACTADA ES {tarifa.upper()}" if tarifa else "")
+            # MG-13 pieza 3a: con el tarifario sin leer no se afirma la tarifa.
+            + (
+                f", CUYA TARIFA PACTADA ES {tarifa.upper()}"
+                if tarifa and not ficha.get("_texto_no_leido")
+                else ""
+            )
             + "."
         )
 
@@ -13374,6 +13398,21 @@ def _hay_contrato_en_la_malla(eps: str) -> bool:
         return False
 
 
+def _hay_contrato_confirmado(eps: str) -> bool:
+    """¿La ficha del motor es la del contrato que confirmó coordinación?
+
+    MG-13, pieza 3a (26-10-2026): solo cuando la malla, el catálogo y la tabla
+    de contratos no conocen a la entidad (manda la malla). Decisión de Yesid del
+    26-10: una glosa de tarifa sale «como EPS con contrato».
+    """
+    try:
+        from app.services.glosa_ia_prompts import get_contrato
+
+        return bool(get_contrato(eps or "").get("_texto_no_leido"))
+    except Exception:  # noqa: BLE001 — sin la ficha, como antes
+        return False
+
+
 def _premisa_del_contrato(eps: str, fecha_hecho) -> str:
     """De qué contrato se parte. Nunca se niega uno que existe.
 
@@ -13395,6 +13434,9 @@ def _premisa_del_contrato(eps: str, fecha_hecho) -> str:
             return premisa
     except Exception as _e:  # la malla nunca puede tumbar un dictamen
         logger.debug(f"[PREMISA-CONTRATO] no evaluada: {_e}")
+    if _hay_contrato_confirmado(eps):
+        # MG-13 pieza 3a: coordinación lo confirmó; su tarifa no se ha leído.
+        return "ENTRE LA ESE HUS Y LA ENTIDAD EXISTE UN CONTRATO SUSCRITO. "
     return (
         "NO EXISTE CONTRATO PACTADO ENTRE LAS PARTES QUE CONTEMPLE UNA TARIFA CONVENIDA DISTINTA. "
     )
@@ -15041,8 +15083,13 @@ class GlosaService:
         #
         # La fecha del servicio se calculó al empezar el análisis
         # (`_fecha_servicio`, 25-09-2026).
-        tiene_contrato = eps_key in (contratos_db or {}) or _la_malla_conoce_contrato(
-            eps_key, _fecha_servicio
+        tiene_contrato = (
+            eps_key in (contratos_db or {})
+            or _la_malla_conoce_contrato(eps_key, _fecha_servicio)
+            # MG-13 pieza 3a (26-10-2026, decisión de Yesid): con el contrato que
+            # confirmó coordinación, una glosa de tarifa sale «como EPS con
+            # contrato», sin el texto fijo de «sin contrato» ni el RE9602.
+            or _hay_contrato_confirmado(eps_key)
         )
 
         argumento_fijo = None
@@ -15829,6 +15876,7 @@ class GlosaService:
                         _toca_ase(codigo_det, texto_ia or texto_base)
                         and not _ficha_ase.get("_vigencia_vencida")
                         and not _ficha_ase.get("_tarifa_indeterminada")
+                        and not _ficha_ase.get("_texto_no_leido")
                         and not _hay_tarifa_pactada_de_verdad(_ficha_ase)
                         and _no_regia_ase(str(data.eps or ""), _fecha_servicio) is None
                     )
@@ -16612,10 +16660,21 @@ class GlosaService:
                             "  5. Si tarifa pactada > valor facturado: la glosa es\n"
                             "     IMPROCEDENTE (facturamos por DEBAJO de lo pactado).\n"
                             if val_fact > 0
-                            else "  5. NO digas que se facturó por debajo de lo pactado: el\n"
-                            "     valor facturado NO quedó registrado en este caso, así\n"
-                            "     que no hay con qué compararlo. Pedí que se aporte la\n"
-                            "     cifra en vez de afirmar que la glosa es improcedente.\n"
+                            # MG-13 pieza 3a (26-10-2026, GL-6763): la propia
+                            # glosa trae las dos cifras y se contradice.
+                            else (
+                                "  5. Lo cobrado no quedó en los datos de la factura,\n"
+                                "     pero la PROPIA GLOSA dice que lo cobrado no supera\n"
+                                "     lo pactado (ver PUNTOS DE LA EPS): cítalo como\n"
+                                "     palabras de la entidad, no como dato de la factura.\n"
+                                if (_cobrado_y_pactado(texto_ia or texto_base) or {}).get(
+                                    "se_contradice"
+                                )
+                                else "  5. NO digas que se facturó por debajo de lo pactado: el\n"
+                                "     valor facturado NO quedó registrado en este caso, así\n"
+                                "     que no hay con qué compararlo. Pedí que se aporte la\n"
+                                "     cifra en vez de afirmar que la glosa es improcedente.\n"
+                            )
                         )
                     )
                 user_prompt = user_prompt + bloque_tarifa
@@ -16994,6 +17053,11 @@ class GlosaService:
 
                     _ctr = get_contrato(str(data.eps), _fecha_servicio)
                     _num_contrato_real = _ctr.get("numero", "") if _ctr else ""
+                    # MG-13 pieza 3a (decisión de Yesid del 26-10): la plantilla
+                    # directa afirma la tarifa del contrato; con el texto sin
+                    # leer no se emite (`puede_emitir_directo` exige el número).
+                    if _ctr and _ctr.get("_texto_no_leido"):
+                        _num_contrato_real = ""
                 except Exception:
                     pass
                 # Si hay tarifa exacta del catálogo, usar ese contrato.

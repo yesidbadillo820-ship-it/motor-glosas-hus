@@ -106,6 +106,10 @@ _DOCUMENTO = re.compile(
     r"(?:\s*(?i:N[°ºO]\.?|NO\.|N[ÚU]MERO))?\s*[:.]?\s*"
     r"(\d[\d.\s]{4,14}\d)"
 )
+# Lo que pone el motor cuando no sabe quién es el paciente («PACIENTE NO
+# IDENTIFICADO EN LOS SOPORTES», «N/A»): no es un nombre. Tomarlo por uno borraba
+# «EN LOS SOPORTES» y «NO IDENTIFICADO» de todo el escrito (GL-6763, 26-10-2026).
+_SIN_NOMBRE = re.compile(r"NO\s+IDENTIFICAD|^\W*N\W?A\W*$|^\W*$", re.IGNORECASE)
 _SIN_TILDE = str.maketrans("ÁÉÍÓÚÜÑ", "AEIOUUN")
 _CON_TILDE = {"A": "AÁ", "E": "EÉ", "I": "IÍ", "O": "OÓ", "U": "UÚÜ", "N": "NÑ"}
 
@@ -125,6 +129,8 @@ def _palabras_del_nombre(texto: str) -> set[str]:
     nombres += [m.group(1) for m in _NOMBRE_EN_LA_FRASE.finditer(texto)]
     palabras: set[str] = set()
     for nombre in nombres:
+        if _SIN_NOMBRE.search(nombre):
+            continue
         for p in re.findall(r"[^\W\d_]+", nombre.upper().translate(_SIN_TILDE)):
             if p != "PACIENTE" and p not in _ENLACES:
                 palabras.add(p)
