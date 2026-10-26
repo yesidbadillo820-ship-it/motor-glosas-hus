@@ -1703,6 +1703,17 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       aseguradora. Va con AURORA (lo propuso Claude).
     - «FIDEICOMISO - esta fomag y esta PPL». Su único archivo, «Otrosí prorroga
       y adicion-8», no dice de cuál es: queda aparte (P-115).
+  - **Pieza 3a: el contrato confirmado entra al dictamen** (26-10-2026). Al
+    ver un dictamen de ASMET que decía «SIN CONTRATO PACTADO» aunque
+    coordinación ya había confirmado su contrato, escogió, entre las opciones
+    que le dio Claude, «Pieza 3a ya (Recomendado)»:
+    - el dictamen dice cuál contrato confirmó coordinación (el archivo, el año
+      y quién lo confirmó) en vez de «SIN CONTRATO PACTADO»;
+    - no cita cláusulas que el motor todavía no ha leído;
+    - en el mismo cambio, el motor detecta cuando lo cobrado es menor que lo
+      pactado;
+    - el valor de la tarifa sale del tarifario confirmado en la pieza 3b,
+      cuando lleguen las muestras de Excel.
 
   → *Sin preguntar:* así. *(26-10-2026 · chat, con el inventario de 1.545
   archivos del share · `bitacora/2026-10-26_…contratos-y-tarifas…`)*
