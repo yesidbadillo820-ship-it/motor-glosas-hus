@@ -417,6 +417,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
     así: «como cambiarle aca para que el tipo de letra sea Bookman Old Style».
     El pie del membrete queda en la letra de la plantilla. *(26-10-2026 · chat
     de ese día; `.claude/skills/oficios-sinac/scripts/armar_oficio.py`, `FUENTE`)*
+- **G-37 · La memoria del trabajo viaja a claude.ai.** Lo pidió así: «que cada
+  vez que yo abra un chat no relea lo que ya se ha subido si no al contrario ya
+  tenga clara esa información y ya sepa de qué hablar». → *Sin preguntar:* la
+  skill `contexto-cartera-hus` lleva este registro, las guías `CONTEXTO_*.md` y
+  la bitácora de los últimos 30 días. Cuando cambien las decisiones, se
+  regenera con `tools\EMPAQUETAR_SKILLS_CLAUDE.cmd` (sesión normal) y se
+  reemplaza en claude.ai. *(26-10-2026 · chat de ese día)*
+  - *Lo propuso Claude* (falta que lo confirme): no viajan los frentes
+    personales ni las notas de la red del hospital, y la ventana es de 30 días.
 
 ### Ya no se hace (cambiado después)
 
