@@ -210,6 +210,19 @@ def exportar_contratos_csv(
     )
 
 
+@router.get("/share")
+def contratos_del_share(
+    volver_a_leer: bool = False,
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Los documentos de contratos del servidor de cartera, por pagador, con lo
+    que el motor propone como contrato y tarifario vigentes (MG-13). Solo lee
+    nombres y fechas; no abre ningún archivo y no toca la base."""
+    from app.services import contratos_share
+
+    return contratos_share.recorrer_con_memoria(forzar=volver_a_leer)
+
+
 @router.get("/sin-glosas")
 def contratos_sin_glosas(
     db: Session = Depends(get_db),
