@@ -84,3 +84,29 @@ def test_usa_el_indice_de_fecha(base):
     assert planes, "no se vio la consulta del mes"
     texto = " ".join(str(fila) for fila in planes[0])
     assert "ix_historial_creado_en" in texto, texto
+
+
+def test_la_grafica_de_tendencias_cuadra_con_la_tarjeta_del_mes(base, monkeypatch):
+    """Revisión en contra del 24-10-2026 (arreglo 7). La tarjeta del mes ya
+    contaba por el mes de Colombia y la gráfica de al lado seguía con el mes en
+    hora universal: una glosa de las 10 p. m. del 31-10 caía en noviembre en la
+    gráfica y en octubre en la tarjeta."""
+    from datetime import timedelta, timezone
+
+    _, s = base
+    hoy = datetime.now(TZ_BOGOTA)
+    primero = hoy.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    # Las 10 p. m. del último día del mes anterior en Colombia (03:00 UTC del 1).
+    noche = (primero - timedelta(hours=2)).astimezone(timezone.utc).replace(tzinfo=None)
+    _glosa(s, noche, 5)
+    _glosa(s, primero.astimezone(timezone.utc).replace(tzinfo=None) + timedelta(hours=1), 50)
+    s.commit()
+    tarjeta = GlosaRepository(s).analytics()
+    puntos = {p["mes"]: p for p in GlosaRepository(s).tendencias_mensuales()}
+    este_mes = puntos[hoy.strftime("%Y-%m")]
+    assert (este_mes["count"], este_mes["objetado"]) == (
+        tarjeta.glosas_mes,
+        tarjeta.valor_objetado_mes,
+    )
+    anterior = (primero - timedelta(days=1)).strftime("%Y-%m")
+    assert puntos[anterior]["objetado"] == 5

@@ -667,34 +667,42 @@ class GlosaRepository:
         """Obtiene tendencias de los últimos N meses"""
         from datetime import datetime, timedelta
 
+        from app.core.tz import TZ_BOGOTA, a_utc
+
         desde = datetime.now() - timedelta(days=meses * 30)
 
-        resultados = (
+        # Revisión en contra del 24-10-2026: el mes es el de Colombia, como en
+        # la tarjeta del mes (analytics). Con extract() sobre creado_en, que se
+        # guarda en hora universal, una glosa de las 10 p. m. del último día
+        # caía en el mes siguiente y la gráfica no cuadraba con la tarjeta. Se
+        # agrupa aquí y no en la base para que sirva igual en SQLite y en
+        # PostgreSQL; son tres columnas de los últimos meses.
+        filas = (
             self.db.query(
-                func.extract("year", GlosaRecord.creado_en).label("year"),
-                func.extract("month", GlosaRecord.creado_en).label("month"),
-                func.count(GlosaRecord.id).label("count"),
-                func.sum(GlosaRecord.valor_objetado).label("obj"),
-                func.sum(GlosaRecord.valor_aceptado).label("acept"),
+                GlosaRecord.creado_en, GlosaRecord.valor_objetado, GlosaRecord.valor_aceptado
             )
             .filter(GlosaRecord.creado_en >= desde)
-            .group_by(
-                func.extract("year", GlosaRecord.creado_en),
-                func.extract("month", GlosaRecord.creado_en),
-            )
-            .order_by("year", "month")
             .all()
         )
+        por_mes: dict[str, list[float]] = {}
+        for creado, obj, acept in filas:
+            if creado is None:
+                continue
+            mes = a_utc(creado).astimezone(TZ_BOGOTA).strftime("%Y-%m")
+            suma = por_mes.setdefault(mes, [0, 0.0, 0.0])
+            suma[0] += 1
+            suma[1] += float(obj or 0)
+            suma[2] += float(acept or 0)
 
         return [
             {
-                "mes": f"{int(r.year)}-{int(r.month):02d}",
-                "count": r.count,
-                "objetado": float(r.obj or 0),
-                "aceptado": float(r.acept or 0),
-                "recuperado": float((r.obj or 0) - (r.acept or 0)),
+                "mes": mes,
+                "count": n,
+                "objetado": obj,
+                "aceptado": acept,
+                "recuperado": obj - acept,
             }
-            for r in resultados
+            for mes, (n, obj, acept) in sorted(por_mes.items())
         ]
 
     def top_glosas(self, limit: int = 10) -> list:
