@@ -413,6 +413,10 @@ decida (mandamiento 9 de `CLAUDE.md`).
     - aplica a oficios, cartas, respuestas, informes, actas y demás escritos
       formales en Word o PDF, y no a Excel, presentaciones ni páginas web;
     - lo que no se sepa (consecutivo, quién firma, cargo) va entre corchetes.
+  - **La letra es Bookman Old Style**, en todo el texto del cuerpo. Lo pidió
+    así: «como cambiarle aca para que el tipo de letra sea Bookman Old Style».
+    El pie del membrete queda en la letra de la plantilla. *(26-10-2026 · chat
+    de ese día; `.claude/skills/oficios-sinac/scripts/armar_oficio.py`, `FUENTE`)*
 
 ### Ya no se hace (cambiado después)
 

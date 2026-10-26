@@ -44,6 +44,14 @@ PLANTILLA = Path(__file__).resolve().parent.parent / "plantilla" / "FORMATO_OFIC
 #: Solo en el documento que se arma, el texto empieza más abajo.
 MARGEN_SUPERIOR_TWIPS = 2400  # 4,23 cm
 
+#: La letra de todo el texto del cuerpo. Lo pidió Yesid el 26-10-2026: «como
+#: cambiarle aca para que el tipo de letra sea Bookman Old Style». El pie del
+#: membrete sigue en la letra que trae la plantilla.
+FUENTE = "Bookman Old Style"
+_FUENTE_XML = (
+    f'<w:rFonts w:ascii="{FUENTE}" w:hAnsi="{FUENTE}" w:eastAsia="{FUENTE}" w:cs="{FUENTE}"/>'
+)
+
 #: Sangría de las viñetas y los puntos numerados.
 SANGRIA, COLGANTE = 567, 284  # 1 cm y 0,5 cm
 
@@ -70,15 +78,16 @@ def _runs(texto: str, negrita: bool = False, cursiva: bool = False, tam: int | N
             trozo, b = trozo[2:-2], True
         elif trozo.startswith("*") and trozo.endswith("*") and len(trozo) > 2:
             trozo, i = trozo[1:-1], True
-        props = ""
+        props = _FUENTE_XML
         if b:
             props += "<w:b/><w:bCs/>"
         if i:
             props += "<w:i/><w:iCs/>"
         if tam:
             props += f'<w:sz w:val="{tam}"/><w:szCs w:val="{tam}"/>'
-        rpr = f"<w:rPr>{props}</w:rPr>" if props else ""
-        partes.append(f'<w:r>{rpr}<w:t xml:space="preserve">{escape(trozo)}</w:t></w:r>')
+        partes.append(
+            f'<w:r><w:rPr>{props}</w:rPr><w:t xml:space="preserve">{escape(trozo)}</w:t></w:r>'
+        )
     return "".join(partes)
 
 
@@ -98,16 +107,18 @@ def _parrafo(
     if despues is not None:
         ppr = f'<w:spacing w:after="{despues}"/>' + ppr
     cuerpo = "<w:r><w:br/></w:r>".join(_runs(r, negrita, cursiva, tam) for r in renglones)
-    return f"<w:p><w:pPr>{ppr}</w:pPr>{cuerpo}</w:p>"
+    # La marca del párrafo también lleva la letra: así un renglón vacío mide lo mismo.
+    return f"<w:p><w:pPr>{ppr}<w:rPr>{_FUENTE_XML}</w:rPr></w:pPr>{cuerpo}</w:p>"
 
 
 def _vineta(texto: str, marca: str) -> str:
     sangria = f'<w:ind w:left="{SANGRIA}" w:hanging="{COLGANTE + 100}"/>'
     tab = f'<w:tabs><w:tab w:val="left" w:pos="{SANGRIA}"/></w:tabs>'
-    ppr = f'{tab}<w:spacing w:after="80"/>{sangria}<w:jc w:val="both"/>'
+    ppr = f'{tab}<w:spacing w:after="80"/>{sangria}<w:jc w:val="both"/><w:rPr>{_FUENTE_XML}</w:rPr>'
     return (
-        f'<w:p><w:pPr>{ppr}</w:pPr><w:r><w:t xml:space="preserve">{escape(marca)}</w:t></w:r>'
-        f"<w:r><w:tab/></w:r>{_runs(texto)}</w:p>"
+        f"<w:p><w:pPr>{ppr}</w:pPr><w:r><w:rPr>{_FUENTE_XML}</w:rPr>"
+        f'<w:t xml:space="preserve">{escape(marca)}</w:t></w:r>'
+        f"<w:r><w:rPr>{_FUENTE_XML}</w:rPr><w:tab/></w:r>{_runs(texto)}</w:p>"
     )
 
 

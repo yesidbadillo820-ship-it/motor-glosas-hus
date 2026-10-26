@@ -141,6 +141,19 @@ def test_el_encabezado_y_el_pie_siguen_enganchados(oficio):
     assert sect.find(f"{W}footerReference") is not None
 
 
+def test_todo_el_texto_va_en_bookman_old_style(oficio):
+    """Lo pidió Yesid el 26-10-2026. Cuenta cada pedazo de texto: el de las
+    viñetas, las tablas, la negrita y la cursiva también."""
+    doc = _documento(oficio)
+    pedazos = [r for r in doc.iter(f"{W}r") if r.find(f"{W}t") is not None]
+    assert pedazos
+    for r in pedazos:
+        fuente = r.find(f"{W}rPr/{W}rFonts")
+        assert fuente is not None, _texto(r)
+        assert fuente.get(f"{W}ascii") == "Bookman Old Style", _texto(r)
+        assert fuente.get(f"{W}hAnsi") == "Bookman Old Style", _texto(r)
+
+
 def test_contenido_vacio_es_error(tmp_path):
     with pytest.raises(ofi.OficioInvalido, match="vacío"):
         ofi.armar("  \n\n ", tmp_path / "x.docx")

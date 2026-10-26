@@ -32,6 +32,18 @@ el chat de claude salga con este mismo formato».
   documentos aplica (escritos formales, no Excel) quedó marcado como «lo
   propuso Claude».
 
+**La letra: Bookman Old Style (26-10, después del PR #1011).** Yesid pidió
+cambiar la letra: «como cambiarle aca para que el tipo de letra sea Bookman Old
+Style».
+- El script ahora la pone en cada renglón del cuerpo: párrafos, viñetas,
+  tablas, negrita y cursiva.
+- El pie del membrete sigue en Verdana, como viene en la plantilla.
+- Una prueba nueva revisa que ningún pedazo de texto quede con otra letra.
+- Se entregó el zip nuevo para reemplazar el que ya estaba subido en claude.ai.
+- **Ojo:** Word en Windows trae Bookman Old Style, pero el PDF que sale con
+  LibreOffice, en un equipo sin esa letra, la cambia por otra parecida. Para
+  un PDF fiel, se guarda como PDF desde Word.
+
 **Cómo se comprobó.**
 - Se armó un oficio de prueba con destinatario, asunto, tabla, viñetas,
   puntos numerados, cita, firma y una hoja de anexo.
@@ -41,15 +53,17 @@ el chat de claude salga con este mismo formato».
   - el membrete sale en cada hoja;
   - el salto de hoja no deja hojas en blanco.
 - Se abrió también con otro lector de Word (python-docx), sin errores.
-- 11 pruebas en `tests/test_tools/test_oficios_sinac.py`. Lo que prueban:
+- 12 pruebas en `tests/test_tools/test_oficios_sinac.py`. Lo que prueban:
   - el membrete queda idéntico, byte por byte;
   - la plantilla no se modifica;
   - el texto entra completo, con la tabla y el salto de hoja;
   - los demás márgenes no cambian;
-  - el contenido vacío y la plantilla perdida dan error.
+  - el contenido vacío y la plantilla perdida dan error;
+  - todo el texto va en Bookman Old Style.
 
 #### PENDIENTE
-- Que Yesid suba el zip a claude.ai.
+- La primera versión ya quedó subida en claude.ai. Falta que Yesid la reemplace con
+  el zip nuevo, el de Bookman Old Style.
 - Que confirme si el membrete también aplica a lo que no es un escrito formal.
 - El oficio de devolución de la Pre-auditoría (`app/services/oficio_devolucion_pdf.py`)
   tiene su propio encabezado con el logo y no usa esta hoja membreteada.
