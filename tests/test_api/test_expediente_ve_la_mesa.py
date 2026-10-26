@@ -122,6 +122,131 @@ def test_la_pantalla_pinta_lo_que_quedo_en_la_mesa():
         assert texto in rama, texto
 
 
+def _de_la_carpeta(cliente, glosa_id):
+    r = cliente.get(f"/glosas/{glosa_id}/expediente")
+    assert r.status_code == 200, r.text
+    return [
+        d
+        for g in r.json()["documentos"]["grupos"]
+        for d in g["documentos"]
+        if d["tipo"] == "MESA DE CONCILIACIÓN"
+    ]
+
+
+class TestElRenglonSinDecidirNoSeVeEnCero:
+    """24-10-2026, revisión en contra. Se cerraba una mesa sin decidir el
+    renglón de la glosa (la mesa lo permite y lo avisa). La mesa lo pinta
+    «sin decidir» y el acta en Excel lo trae ratificado por la fórmula del
+    modelo. El expediente y la carpeta decían «acepta IPS $0, levanta EPS $0,
+    ratificado $0»: una glosa de $6.685 en cero, sin decir que nadie la
+    decidió. Ahora dicen «sin decidir» y lo que queda pendiente."""
+
+    @pytest.mark.parametrize("cerrar", [False, True])
+    def test_el_expediente_lo_dice(self, cliente, db, cerrar):
+        gid = _glosa(db)
+        m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()
+        if cerrar:
+            assert cliente.post(f"/conciliaciones/mesa/{m['id']}/cerrar").status_code == 200
+        (item,) = _de_la_mesa(cliente, gid)
+        assert item["sin_decidir"] is True
+        assert item["pendiente"] == 6685
+        # Las cifras guardadas no se tocan.
+        assert (item["acepta_ips"], item["levanta_entidad"], item["ratificado"]) == (0, 0, 0)
+
+    def test_la_carpeta_lo_dice(self, cliente, db):
+        gid = _glosa(db)
+        m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()
+        cliente.post(f"/conciliaciones/mesa/{m['id']}/cerrar")
+        (doc,) = _de_la_carpeta(cliente, gid)
+        assert "sin decidir" in doc["nota"]
+        assert "pendiente $6.685" in doc["nota"]
+        assert "ratificado $0" not in doc["nota"]
+
+    def test_el_renglon_decidido_sigue_con_sus_cifras(self, cliente, db):
+        gid = _glosa(db)
+        m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()
+        lid = m["lineas"][0]["id"]
+        cliente.patch(f"/conciliaciones/mesa/{m['id']}/linea/{lid}", json={"acepta_ips": "1.685"})
+        (item,) = _de_la_mesa(cliente, gid)
+        assert item["sin_decidir"] is False
+        assert item["pendiente"] == 0
+        (doc,) = _de_la_carpeta(cliente, gid)
+        assert "acepta IPS $1.685" in doc["nota"] and "sin decidir" not in doc["nota"]
+
+    def test_la_pantalla_lo_pinta(self):
+        html = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        i = html.index("function expPintar(")
+        cuerpo = html[i : html.index("\n}\n", i)]
+        rama = cuerpo[cuerpo.index("x.origen === 'MESA'") :][:1200]
+        assert "x.sin_decidir" in rama
+        assert "Sin decidir · pendiente " in rama and "cop(x.pendiente)" in rama
+
+
+# Los mismos renglones, para comparar la regla del motor con la de la pantalla.
+_RENGLONES = [
+    ({"glosa_inicial": 6685}, True),
+    ({"glosa_inicial": 6685, "acepta_ips": 1685}, False),
+    ({"glosa_inicial": 6685, "levanta_entidad": 6685}, False),
+    ({"glosa_inicial": 6685, "ratificado": 6685}, False),
+    ({"glosa_inicial": 6685, "texto_conciliacion": "SE RATIFICA LA GLOSA"}, False),
+    ({"glosa_inicial": 6685, "texto_conciliacion": "   "}, True),
+    # La frase de solo refacturar no decide el renglón (19-10-2026).
+    (
+        {
+            "glosa_inicial": 6685,
+            "texto_conciliacion": "EN CONCILIACIÓN SE REFACTURA POR EL VALOR DE $1.000.",
+        },
+        True,
+    ),
+    (
+        {
+            "glosa_inicial": 6685,
+            "texto_conciliacion": "en conciliacion se refactura por valor de $1.000",
+        },
+        True,
+    ),
+    ({"glosa_inicial": 6685, "acepta_ips": 0.005}, True),
+    # Sin nada que conciliar no hay nada que decidir.
+    ({"glosa_inicial": 0}, False),
+    ({"glosa_inicial": 6685, "valor_aceptado_tramite": 6685}, False),
+]
+
+
+@pytest.mark.parametrize(("renglon", "esperado"), _RENGLONES)
+def test_el_motor_usa_la_misma_regla_que_la_mesa(renglon, esperado):
+    """El «sin decidir» del expediente es el mismo de la pantalla de la mesa
+    (mesaSinDecidir): se corre la función real de la página con Node y se
+    compara con la del motor, renglón por renglón."""
+    import json
+    import shutil
+    import subprocess
+
+    from app.models.db import MesaLineaRecord
+    from app.services.mesa_conciliacion import sin_decidir
+
+    assert sin_decidir(MesaLineaRecord(**renglon)) is esperado
+    if not shutil.which("node"):  # pragma: no cover
+        pytest.skip("node no está instalado en este entorno")
+    html = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+        encoding="utf-8"
+    )
+    funciones = []
+    for nombre in ("mesaPorConciliar", "mesaSinDecidir"):
+        i = html.index(f"function {nombre}(")
+        funciones.append(html[i : html.index("\n}\n", i) + 3])
+    guion = (
+        "\n".join(funciones)
+        + f"\nconsole.log(JSON.stringify(mesaSinDecidir({json.dumps(renglon)})));"
+    )
+    r = subprocess.run(
+        ["node", "-e", guion], capture_output=True, text=True, timeout=60, encoding="utf-8"
+    )
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) is esperado
+
+
 async def test_el_asistente_tambien_lo_sabe(cliente, db):
     """El asistente IA arma su respuesta con el mismo expediente."""
     import json

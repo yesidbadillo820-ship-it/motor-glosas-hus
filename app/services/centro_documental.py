@@ -52,7 +52,7 @@ def _mesas_de(gid: int, db) -> list[dict[str, Any]]:
     se dice en qué mesa está y qué quedó en el renglón de esta glosa.
     """
     from app.models.db import MESA_ELIMINADA, MesaConciliacionRecord, MesaLineaRecord
-    from app.services.mesa_conciliacion import pesos_del_texto
+    from app.services.mesa_conciliacion import pesos_del_texto, sin_decidir
 
     filas = (
         db.query(MesaLineaRecord, MesaConciliacionRecord)
@@ -65,6 +65,20 @@ def _mesas_de(gid: int, db) -> list[dict[str, Any]]:
     docs = []
     for linea, mesa in filas:
         fecha = mesa.fecha_conciliacion
+        # 24-10-2026, revisión en contra: el renglón que nadie decidió se leía
+        # «ratificado $0». Se dice como lo dice la mesa, con lo pendiente; en
+        # el acta sale ratificado por la fórmula del modelo (P-57 sin decidir).
+        if sin_decidir(linea):
+            renglon = (
+                f"sin decidir · pendiente {pesos_del_texto(linea.pendiente or 0)} (en el acta "
+                "sale como ratificado, por la fórmula del modelo)"
+            )
+        else:
+            renglon = (
+                f"acepta IPS {pesos_del_texto(linea.acepta_ips or 0)}, "
+                f"levanta EPS {pesos_del_texto(linea.levanta_entidad or 0)}, ratificado "
+                f"{pesos_del_texto(linea.ratificado or 0)}"
+            )
         docs.append(
             _doc(
                 "MESA DE CONCILIACIÓN",
@@ -73,9 +87,7 @@ def _mesas_de(gid: int, db) -> list[dict[str, Any]]:
                 fecha=fecha.replace(tzinfo=None).isoformat() if fecha else None,
                 nota=(
                     f"{'Cerrada' if mesa.estado == 'CERRADA' else 'Abierta'}. En el renglón "
-                    f"de esta glosa: acepta IPS {pesos_del_texto(linea.acepta_ips or 0)}, "
-                    f"levanta EPS {pesos_del_texto(linea.levanta_entidad or 0)}, ratificado "
-                    f"{pesos_del_texto(linea.ratificado or 0)}. El acta completa se baja "
+                    f"de esta glosa: {renglon}. El acta completa se baja "
                     "desde Conciliación, en esa mesa."
                 ),
             )

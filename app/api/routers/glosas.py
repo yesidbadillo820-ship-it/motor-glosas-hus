@@ -11224,6 +11224,7 @@ def construir_expediente(glosa_id: int, db: Session) -> dict:
     # nada. Se muestran las cifras tal como quedaron, sin interpretarlas.
     try:
         from app.models.db import MESA_ELIMINADA, MesaConciliacionRecord, MesaLineaRecord
+        from app.services.mesa_conciliacion import sin_decidir
 
         filas_mesa = (
             db.query(MesaLineaRecord, MesaConciliacionRecord)
@@ -11249,6 +11250,12 @@ def construir_expediente(glosa_id: int, db: Session) -> dict:
                     "acepta_ips": float(linea.acepta_ips or 0),
                     "levanta_entidad": float(linea.levanta_entidad or 0),
                     "ratificado": float(linea.ratificado or 0),
+                    # 24-10-2026, revisión en contra: un renglón que nadie
+                    # decidió se veía «ratificado $0». Se dice que está sin
+                    # decidir y cuánto queda pendiente, con la regla de la
+                    # mesa. No se decide aquí cómo sale en el acta (P-57).
+                    "pendiente": float(linea.pendiente or 0),
+                    "sin_decidir": sin_decidir(linea),
                 }
             )
     except Exception as e:  # noqa: BLE001 - el expediente no se cae por esto

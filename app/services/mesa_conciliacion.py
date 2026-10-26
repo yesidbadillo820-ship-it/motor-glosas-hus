@@ -743,6 +743,28 @@ def _decidido(linea: Any) -> bool:
     )
 
 
+def sin_decidir(linea: Any) -> bool:
+    """El renglón está «sin decidir», con la misma regla que la pantalla de
+    la mesa (`mesaSinDecidir` en static/index.html): nada aceptado, nada
+    levantado, nada ratificado ni escrito, y algo que conciliar.
+
+    24-10-2026, revisión en contra: el expediente y la carpeta mostraban ese
+    renglón como «ratificado $0» al cerrar la mesa, aunque la mesa lo pinta
+    «sin decidir». La frase de solo refacturar no cuenta como decisión,
+    igual que en la pantalla (19-10-2026).
+    """
+    texto = (linea.texto_conciliacion or "").strip()
+    if texto and _SOLO_REFACTURA.match(_sin_tildes(texto)):
+        texto = ""
+    decidido = (
+        (linea.acepta_ips or 0) > _TOL
+        or (linea.levanta_entidad or 0) > _TOL
+        or (linea.ratificado or 0) > _TOL
+        or bool(texto)
+    )
+    return not decidido and (linea.por_conciliar or 0) > _TOL
+
+
 def consulta_a_texto(datos: Optional[dict]) -> Optional[str]:
     """Los datos de consulta de un renglón, para guardarlos (JSON)."""
     return json.dumps(datos, ensure_ascii=False) if datos else None
