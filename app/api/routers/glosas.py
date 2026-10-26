@@ -2542,7 +2542,8 @@ def mis_asignaciones(
     if todas and current_user.rol in ("SUPER_ADMIN", "COORDINADOR"):
         from app.models.db import GlosaRecord as _GR
 
-        consulta = db.query(_GR).filter(_GR.estado.notin_(["LEVANTADA", "CONCILIADA"]))
+        de_quien = _GR.estado.notin_(["LEVANTADA", "CONCILIADA", "DUPLICADA_OCULTA"])
+        consulta = db.query(_GR).filter(de_quien)
         tope = 500
         total = consulta.count()
         glosas = consulta.order_by(_GR.dias_restantes.asc()).limit(tope).all()
@@ -2559,10 +2560,20 @@ def mis_asignaciones(
             emails_equipo=emails_equipo,
         )
         total = repo.contar_por_gestor(current_user.email, current_user.nombre, emails_equipo)
+        from sqlalchemy import or_ as _or
+
+        de_quien = _or(
+            *repo._condiciones_de_gestor(current_user.email, current_user.nombre, emails_equipo)
+        )
     # 24-10-2026: la lista tiene un tope; si hay más asignadas, la pantalla lo
     # dice en vez de dar a entender que eso es todo (inventario del 24-10).
     response.headers["X-Total-Asignadas"] = str(total)
     response.headers["X-Tope-Asignadas"] = str(tope)
+
+    # Revisión en contra del 24-10-2026: las gemelas ya cerradas de las
+    # abiertas de la lista entran al deduplicado aunque hayan quedado por fuera
+    # del tope; si no, una glosa ya contestada salía en Pendientes.
+    glosas = glosas + repo.gemelas_cerradas_de(glosas, de_quien)
 
     # R-UI 27-abr-2026: deduplicar por (factura, código, cups, etapa)
     # quedándonos con la versión MÁS RECIENTE. Si una glosa antigua

@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from typing import Optional
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 from app.models.db import GlosaRecord
@@ -68,6 +69,12 @@ def buscar_duplicados_factura(
         q = q.filter(GlosaRecord.eps == eps.strip().upper())
     return q.order_by(GlosaRecord.creado_en.desc()).limit(max(1, int(limite))).all()
 
+
+# Lo que /admin/dedup-historial escondió por duplicado no cuenta ni ocupa cupo
+# en «Mis glosas» (revisión en contra del 24-10-2026).
+_NO_OCULTA_POR_DUPLICADA = or_(
+    GlosaRecord.estado.is_(None), GlosaRecord.estado != "DUPLICADA_OCULTA"
+)
 
 # Lo que «Mis glosas» cuenta como ya respondido (la pestaña «Respondidas» y el
 # deduplicado de app/api/routers/glosas.py usan los mismos tres).
@@ -762,11 +769,56 @@ class GlosaRepository:
         )
         return (
             self.db.query(GlosaRecord)
-            .filter(or_(*condiciones))
+            .filter(or_(*condiciones), _NO_OCULTA_POR_DUPLICADA)
             .order_by(cerrada.asc(), GlosaRecord.dias_restantes.asc())
             .limit(limit)
             .all()
         )
+
+    def gemelas_cerradas_de(self, glosas: list[GlosaRecord], *filtros) -> list[GlosaRecord]:
+        """Las gemelas ya cerradas de las abiertas de la lista, que no vinieron en ella.
+
+        Revisión en contra del 24-10-2026. «Mis glosas» deduplica por (factura,
+        código, CUPS, etapa) y deja la versión cerrada, para que una fila vieja
+        de antes del arreglo contra duplicados no salga en Pendientes. Con las
+        abiertas primero y el tope, la gemela cerrada podía quedar por fuera del
+        corte y el deduplicado no tenía con qué compararla. Una sola consulta
+        por las facturas de las abiertas; `filtros` son los de la lista (de
+        quién son), para no traer glosas de otro gestor.
+        """
+        from sqlalchemy import or_
+
+        def clave(g: GlosaRecord) -> tuple[str, str, str, str]:
+            return (
+                (g.factura or "").strip().upper(),
+                (g.codigo_glosa or "").strip().upper(),
+                (getattr(g, "cups_servicio", None) or "").strip().upper(),
+                (g.etapa or "").strip().upper(),
+            )
+
+        def es_cerrada(g: GlosaRecord) -> bool:
+            return (g.estado or "").upper() in ESTADOS_RESPONDIDOS or (
+                g.workflow_state or ""
+            ).upper() in ESTADOS_RESPONDIDOS
+
+        abiertas = [g for g in glosas if not es_cerrada(g) and g.factura]
+        if not abiertas:
+            return []
+        claves = {clave(g) for g in abiertas}
+        ya = {g.id for g in glosas}
+        facturas = sorted({g.factura for g in abiertas})
+        extra: list[GlosaRecord] = []
+        for i in range(0, len(facturas), 500):
+            q = self.db.query(GlosaRecord).filter(
+                GlosaRecord.factura.in_(facturas[i : i + 500]),
+                or_(
+                    GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
+                    GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
+                ),
+                *filtros,
+            )
+            extra += [g for g in q.all() if g.id not in ya and clave(g) in claves]
+        return extra
 
     def contar_por_gestor(
         self,
@@ -779,7 +831,9 @@ class GlosaRepository:
         from sqlalchemy import or_
 
         condiciones = self._condiciones_de_gestor(gestor_email, gestor_nombre, emails_equipo)
-        return self.db.query(GlosaRecord).filter(or_(*condiciones)).count()
+        return (
+            self.db.query(GlosaRecord).filter(or_(*condiciones), _NO_OCULTA_POR_DUPLICADA).count()
+        )
 
     @staticmethod
     def _condiciones_de_gestor(

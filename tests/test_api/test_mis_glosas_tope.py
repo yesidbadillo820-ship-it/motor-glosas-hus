@@ -255,3 +255,44 @@ def test_la_respondida_que_la_eps_decidio_no_sale_vencida(client, db_session, es
     assert "VENCIDA" not in (fila.get("motivo_prioridad") or "")
     urgentes = client.get("/glosas/mis-asignaciones?vista=urgentes").json()
     assert g.id not in [x["id"] for x in urgentes]
+
+
+class TestLaGemelaRespondidaGanaAunqueQuedePorFueraDelTope:
+    """Revisión en contra del 24-10-2026 (arreglo 4). Con las abiertas primero
+    y el tope de 200, la gemela RESPONDIDA de una fila vieja RADICADA (misma
+    factura, código, CUPS y etapa, de antes del arreglo contra duplicados)
+    quedaba por fuera del corte. El deduplicado ya no tenía con qué comparar y
+    la glosa ya contestada salía en Pendientes, de primera y «⚡ VENCIDA»."""
+
+    def _pareja(self, db):
+        from datetime import timedelta
+
+        for n in range(200):
+            db.add(_glosa(3000 + n, estado="RADICADA", dias=50))
+        vieja = _glosa(1, estado="RADICADA", dias=5)
+        vieja.factura = "HUSDUP0001"
+        vieja.creado_en = ahora_utc() - timedelta(days=41)
+        nueva = _glosa(2, estado="RESPONDIDA", dias=5)
+        nueva.factura = "HUSDUP0001"
+        nueva.workflow_state = "RESPONDIDA"
+        for g in (vieja, nueva):
+            g.fecha_recepcion = ahora_utc() - timedelta(days=40)
+            db.add(g)
+        db.commit()
+        return vieja, nueva
+
+    def test_la_ya_contestada_no_vuelve_a_pendientes(self, client, db_session):
+        vieja, nueva = self._pareja(db_session)
+        filas = client.get("/glosas/mis-asignaciones").json()
+        de_la_factura = [(x["id"], x["estado"]) for x in filas if x["factura"] == "HUSDUP0001"]
+        assert de_la_factura == [(nueva.id, "RESPONDIDA")]
+        assert len(filas) <= 200
+
+    def test_la_oculta_por_duplicada_no_cuenta_ni_ocupa_cupo(self, client, db_session):
+        oculta = _glosa(7, estado="DUPLICADA_OCULTA", dias=1)
+        db_session.add(oculta)
+        db_session.add(_glosa(8, estado="RADICADA", dias=9))
+        db_session.commit()
+        r = client.get("/glosas/mis-asignaciones")
+        assert oculta.id not in [x["id"] for x in r.json()]
+        assert r.headers["x-total-asignadas"] == "1"
