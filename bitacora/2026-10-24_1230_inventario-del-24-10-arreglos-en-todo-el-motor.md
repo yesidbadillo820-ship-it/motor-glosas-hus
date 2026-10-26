@@ -110,59 +110,65 @@ entidad ni decide algo que le toque a Yesid.
 Todo lo de arriba está probado con datos armados a propósito. Ninguno de estos
 arreglos se ha corrido todavía contra un caso real en el PC (mandamiento 12).
 
-#### PENDIENTE
-- **ANTES DE FUSIONAR esta rama: 17 defectos que encontró la revisión en
-  contra (24-10, en la noche).** Seis revisores, uno por zona, y cada hallazgo
-  confirmado por dos verificadores independientes. Casi todos son defectos de
-  esta misma tanda. Los tres grupos de arreglos se cortaron a los 6 minutos:
-  la organización llegó a su tope mensual de gasto. La rama tiene 28 commits
-  y está subida, pero **no se ha abierto el PR y no se debe fusionar así**.
-  - Mis glosas y aviso rojo:
-    1. «Vencen en 24 h» cuenta glosas ya respondidas o radicadas en la EPS, y
-       no cuadra con la lista que abre su botón. Arreglo: la misma regla de la
-       vista vencen_hoy más `esta_en_juego`, descartando en SQL.
-    2. El mismo aviso pasó de 0,03 s a unos 4 s con 10.000 glosas viejas.
-       Arreglo: descartar en SQL lo cerrado y memorizar el conteo de días
-       hábiles por fecha, con la misma cifra.
-    3. `_score_urgencia` pone «⚡ VENCIDA» a respondidas que la EPS ratificó o
-       aceptó. Arreglo: mirar también el workflow.
-    4. Una glosa ya contestada vuelve a «Pendientes» si su gemela respondida
-       queda por fuera del tope de 200. Arreglo: deduplicar antes del tope;
-       DUPLICADA_OCULTA no cuenta.
-    5. Con «Ver todas», el aviso dice «primero las sin responder» y esa
-       consulta no las pone primero.
-    6. Una vista cuyas glosas esconde la pestaña dice «Ninguna glosa en la
-       vista»: hay que distinguir con `dataRaw`.
-    7. La gráfica de tendencias sigue con el mes en hora universal y no cuadra
-       con la tarjeta del mes.
-  - Mesa y expediente:
-    8. La descarga del acta y el cierre no esperan a que se guarden las
-       firmas. El arreglo ya está hecho en el commit 6ca967b, en la copia
-       `.claude/worktrees/wf_477cf842-726-2`, rama
-       `worktree-wf_477cf842-726-2`; falta verificarlo e integrarlo.
-    9. El expediente dice «ratificado $0» de un renglón sin decidir: debe
-       decir «sin decidir · pendiente $X». Quedó a medias, sin commit, en esa
-       misma copia.
-    10. «La cerró otra persona» sale aunque la cerró uno mismo.
-    11. Subir soporte: si falla después de guardar, se borra el archivo y
-        queda su renglón.
-  - Avisos y registro:
-    12. El CSV de Historial sigue con el día en hora universal.
-    13. Lote SIMED en blanco: el aviso nombra la hoja «BASE», que SIMED no
-        tiene.
-    14. ADRES: «el detallado no se tocó» sale cuando ya se borró al recargar
-        el reporte.
-    15. Recepción: «entró en $0» sale aunque la glosa conservó su valor.
-    16. SAVIA por Automatizaciones: el aviso de columna faltante no llega a la
-        pantalla.
-    17. El manejador del 422 copia en el registro lo que mandó el usuario
-        (puede ser el texto de la glosa con el paciente). Arreglo: anotar solo
-        dónde y de qué tipo fue el error.
+**Revisión en contra y sus 17 arreglos (24 al 26-10)**
 
-  El detalle completo, con la reproducción de cada uno, quedó en el
-  scratchpad de la sesión de la nube y se pierde cuando se cierre. Con esta
-  lista basta para rehacer cada arreglo con su prueba. Cinco hallazgos más se
-  refutaron y no se tocan.
+Antes de abrir el PR se revisó en contra toda la tanda. Seis revisores
+trabajaron, uno por zona, y cada hallazgo lo confirmaron dos verificadores
+independientes. Encontraron 17 defectos reales, casi todos de esta misma
+tanda. Cinco hallazgos más se refutaron y no se tocaron.
+
+**Lo que costó.** La revisión gastó 61 agentes y unos 6,8 millones de tokens
+en 2 horas. Antes de lanzarla se anunciaron «20 a 30 agentes y 20 a 40
+minutos»: fue unas tres veces más, y es muy probable que eso llevara la cuenta
+de la organización a su tope mensual de gasto (mandamiento 4). Los arreglos se
+cortaron por ese tope, y el 26-10 Yesid pidió: «haga los 17 arreglos uno por
+uno, sin agentes». Se hicieron así, cada uno con la prueba que falla primero y
+su propio commit.
+
+**Mis glosas y el aviso rojo**
+1. «Vencen en 24 h» contaba glosas ya respondidas, radicadas en la EPS o
+   parcialmente aceptadas, y no cuadraba con la lista que abre su botón.
+   Ahora los dos usan la misma regla.
+2. El mismo aviso había pasado de 0,03 s a 4 s con 10.000 glosas viejas.
+   Ahora tarda 0,01 s con 10.000 respondidas y 0,56 s con 10.000 abiertas.
+3. Una respondida que la EPS ratificó o aceptó salía «⚡ VENCIDA».
+4. Una glosa ya contestada volvía a Pendientes si su gemela respondida quedaba
+   por fuera del tope de 200. Además, lo que el administrador escondió por
+   duplicado ya no cuenta.
+5. Con «Ver todas», las sin responder también van primero.
+6. Una vista cuyas glosas esconde la pestaña lo dice, y ofrece «Ver las N de
+   la vista».
+7. La gráfica de tendencias del tablero cuenta por el mes de Colombia, igual
+   que la tarjeta del mes.
+
+**Mesa y expediente**
+8. El acta y el cierre esperan a que se guarden las firmas.
+9. El renglón que nadie decidió dice «sin decidir · pendiente $X» en el
+   expediente y en la carpeta, con la misma regla de la mesa.
+10. «La cerró otra persona» sale solo cuando de verdad fue otra persona.
+11. Si la subida de un soporte falla después de guardar su renglón, el
+    archivo no se borra.
+
+**Avisos y registro**
+12. El CSV de Historial usa el día de Colombia.
+13. En SIMED, el aviso de hoja en blanco nombra la hoja que lee su robot.
+14. ADRES: el aviso dice si el detallado quedó o si se borró al recargar el
+    reporte.
+15. Recepción: «entró en $0» ya no sale si la glosa conservó su valor.
+16. El aviso de columna faltante de SAVIA llega completo a la pantalla
+    Automatizaciones.
+17. Un dato rechazado ya no deja copiado en el registro lo que mandó el
+    usuario.
+
+**Visto de paso.** El 26-10 la batería dio ROJO solo por la fecha: del 25 al
+31 de octubre la pantalla se pinta de Halloween, y el botón principal quedaba
+naranja con letra blanca (contraste 3,56; el mínimo es 4,5). Pasaba también
+con el Día de la Madre, el Día del Trabajador, el tema de lanzamiento y el 20
+de Julio, cuyo amarillo daba 1,92. Esos cinco temas llevan ahora un tono
+fuerte para la letra y los botones. Una prueba nueva mira todos los temas a la
+vez, no solo el del día en que corre la batería.
+
+#### PENDIENTE
 - **Medir «Abrir mesa» en el PC.** Con el historial de verdad, falta ver
   cuánto tarda ahora. Hace falta la salida del registro del motor que se le
   pidió el 23-10.
@@ -217,3 +223,8 @@ Rama `claude/fix-import-audit-issues-xRJw7`, desde el merge del PR #1003
 - a732cbe, 27e03dc `ix_historial_factura_norm` e `ix_historial_numero_radicado`.
 - 6da6740 Pruebas de las descargas del acta; aviso de cierre ajeno.
 - 621ca24 `mesa_subir_soporte` usa `guardar_soporte_en_disco` + `registrar_soporte`.
+- 74d68c8 `preauditoria_service.pendientes_de_facturacion_paginadas`: de 4,70 s a
+  0,17 s con 193.025 facturas, con las mismas cifras.
+- Revisión en contra, 17 arreglos (26-10): fb7d718, 0235948, 5372ab0, da29407,
+  f2b254f, aac16e0, 2ef86a8, e96b4aa, a4d1b72, 64fed44, 579d5c4, e3a8ba5,
+  f9ddd90, ecf1880, 2d8c16e, 50e67ff. El contraste de los temas va en abd2a42.
