@@ -285,6 +285,29 @@ def test_fila_con_valor_en_cero_deja_un_renglon_que_la_nombra(db_disco, valor_ce
     assert float(g.valor_objetado) == 0.0
 
 
+@pytest.mark.parametrize("celda", ["", 0])
+def test_la_contestada_que_conservo_su_valor_no_dice_que_entro_en_cero(db_disco, celda):
+    """Revisión en contra del 24-10-2026 (arreglo 15). Una glosa ya contestada
+    con $36.402 vuelve a llegar con la columna del valor pero la celda vacía o en
+    0. Se deja el valor guardado, y el aviso de la fila decía «la glosa entró en
+    $0»: dos frases que se contradecían sobre la misma plata."""
+    RecepcionService(db_disco).procesar_excel(
+        _excel_con_titulo([_fila("HUS0000000701", "36402", "800001")])
+    )
+    g = db_disco.query(GlosaRecord).one()
+    g.estado = "RESPONDIDA"
+    g.workflow_state = "RESPONDIDA"
+    g.codigo_respuesta = "RE9702"
+    db_disco.commit()
+
+    resumen = RecepcionService(db_disco).procesar_excel(
+        _excel_con_titulo([_fila("HUS0000000701", celda, "800001")])
+    )
+    db_disco.refresh(g)
+    assert abs(float(g.valor_objetado) - 36402) < 0.01
+    assert not [e for e in resumen.errores if "HUS0000000701" in e and "$0" in e], resumen.errores
+
+
 def test_excel_normal_sigue_igual_que_hoy(db_disco):
     """Con el encabezado de siempre y valores buenos: sin avisos nuevos y todas
     las glosas pendientes siguen yendo a la IA."""

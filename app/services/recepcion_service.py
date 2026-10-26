@@ -1488,11 +1488,13 @@ class RecepcionService:
                 # 24-10-2026: un valor negativo o en $0 se avisa, fila por fila,
                 # pero la fila entra igual y con el valor que trae. Si a la hoja
                 # le falta la columna, el aviso es uno solo para toda la hoja.
+                # Revisión en contra del mismo día: el aviso se escribe al
+                # terminar la fila, y solo si ese valor de verdad quedó
+                # guardado; una glosa ya contestada conserva el suyo.
+                aviso_valor = None
                 if not sin_valor and (valor < 0 or abs(valor) < 0.005):
-                    resumen.errores.append(
-                        _aviso_valor_de_fila(
-                            nombre_hoja, num_fila, factura, valor, _get("valor_glosa")
-                        )
+                    aviso_valor = _aviso_valor_de_fila(
+                        nombre_hoja, num_fila, factura, valor, _get("valor_glosa")
                     )
 
                 # Flag del técnico para saltar extemporaneidad (ej. PPL/FOMAG con régimen especial)
@@ -1631,6 +1633,8 @@ class RecepcionService:
                             resumen.glosas_ids_todas.append(existente.id)
                         if sin_valor:
                             en_cero += 1  # duplicada con $0: ya estaba en $0
+                        if aviso_valor:  # idéntica: el valor guardado es el del archivo
+                            resumen.errores.append(aviso_valor)
                         continue
                     # Distinto en algún campo → actualizar (posible reimportación con correcciones)
                     respetar = glosa_ya_trabajada(existente)
@@ -1712,6 +1716,8 @@ class RecepcionService:
                         en_cero += 1
                     else:
                         conservaron += 1
+                if aviso_valor and (valor < 0 or abs(valor) < 0.005):
+                    resumen.errores.append(aviso_valor)
                 resumen.total += 1
                 # 20-08-2026. Estos dos se contaban arriba, al clasificar la
                 # fila — ANTES de saber si la fila iba a entrar. Una fila que
