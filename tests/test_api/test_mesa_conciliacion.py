@@ -1816,3 +1816,8 @@ def test_la_pantalla_no_cuenta_como_suyo_un_cierre_ajeno():
     cuerpo = html[i : html.index("\n}\n", i)]
     assert "d.estado === 'ya_cerrada'" in cuerpo
     assert cuerpo.index("ya_cerrada") < cuerpo.index("'Mesa cerrada. Se guardaron '")
+    # Revisión en contra del 24-10-2026: la que ya está cerrada en esta
+    # pestaña no pregunta al motor ni culpa a otra persona.
+    revisa = cuerpo.index("(MESA.estado || '').toUpperCase() === 'CERRADA'")
+    assert revisa < cuerpo.index("confirm(") < cuerpo.index("fetch(")
+    assert "Esta mesa ya está cerrada. No se cambió nada." in cuerpo

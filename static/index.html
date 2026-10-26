@@ -33218,6 +33218,13 @@ async function mesaDescargarOptimizada(){
 
 async function mesaCerrar(){
   if(!MESA || !(await mesaEsperarGuardados())) return;
+  // Revisión en contra del 24-10-2026: el botón sigue a la vista con la mesa
+  // cerrada. Si ya está cerrada en esta pestaña, se dice sin preguntarle al
+  // motor; «la cerró otra persona» queda para cuando de verdad fue otro.
+  if((MESA.estado || '').toUpperCase() === 'CERRADA'){
+    mesaEstado('Esta mesa ya está cerrada. No se cambió nada.','auto-ok');
+    return;
+  }
   var r0 = MESA.resumen;
   var aviso = r0.sin_repartir
     ? 'Quedan ' + r0.sin_repartir + ' renglón(es) sin decidir: en el acta salen como ratificados '
