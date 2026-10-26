@@ -1,0 +1,945 @@
+{
+  "area": "matematicas",
+  "version": 1,
+  "nota": "Lecciones escritas para este sistema siguiendo las competencias y componentes del Saber 11. No son material del ICFES.",
+  "lecciones": [
+    {
+      "id": "L-MAT-01",
+      "titulo": "Así es la prueba de Matemáticas (y así se ataca)",
+      "componente": "Numérico-variacional",
+      "competencia": "Interpretación y representación",
+      "minutos": 7,
+      "gancho": "Son 50 preguntas, sin calculadora y con unos dos minutos para cada una. La buena noticia: rara vez te piden cuentas largas; casi siempre te piden entender qué pasa en una tabla, una gráfica o una situación.",
+      "idea": "La prueba no mide si te sabes fórmulas de memoria, sino si **entiendes la situación**, **escoges el camino** y **justificas** lo que afirmas. Leer bien y estimar valen tanto como saber operar.",
+      "explicacion": [
+        "La prueba de Matemáticas trae **50 preguntas**: 25 en la primera sesión y 25 en la segunda. Todas son de selección múltiple con **cuatro opciones** y una sola correcta, y **no se permite calculadora**. Su puntaje va de 0 a 100 y pesa 3 en el puntaje global, igual que Lectura Crítica, Sociales y Ciencias (Inglés pesa 1).",
+        "El ICFES organiza lo que pregunta en **tres competencias**. **Interpretación y representación**: leer una tabla, una gráfica o un enunciado y pasarlo de una forma a otra. **Formulación y ejecución**: plantear el camino y hacer las cuentas. **Argumentación**: decidir si una afirmación es cierta y por qué. El verbo de la pregunta te da la pista: «¿cuál expresión representa…?» suele ser interpretación; «¿cuánto…?», ejecución; «¿es correcto lo que afirma…?», argumentación.",
+        "La guía del ICFES agrupa los contenidos en **tres categorías**: **estadística**, **geometría** y **álgebra y cálculo**. Este programa las llama con los nombres de los Estándares del MEN, que a grandes rasgos equivalen a ellas: **numérico-variacional** (porcentajes, proporciones, ecuaciones, funciones: el álgebra y cálculo), **geométrico-métrico** (formas, medidas, áreas, volúmenes, planos: la geometría) y **aleatorio** (tablas de datos, promedios, probabilidad: la estadística). Las lecciones que siguen recorren los tres.",
+        "Como no hay calculadora, tu mejor herramienta es **estimar**: redondear los números, sacar una cuenta aproximada y mirar qué opción queda cerca. Muchas veces eso basta para descartar dos o tres opciones sin hacer la cuenta exacta. Y cuando la cuenta exacta hace falta, **hazla en el papel**, no de memoria.",
+        "Ritmo: en la primera sesión tienes, en promedio, algo más de 2 minutos por pregunta, y en la segunda, unos 2. Si una pregunta te atasca más de 3 minutos, márcala, sigue y vuelve al final. **Nunca la dejes en blanco**: en blanco seguro no suma; marcada, tiene al menos 1 posibilidad entre 4 de sumar, y más si descartaste opciones."
+      ],
+      "ejemplo": {
+        "enunciado": "Una tienda de Bucaramanga vendió 19 cajas de leche a $51.000 cada una. ¿Cuánto dinero recibió? Opciones: $969.000, $1.069.000, $869.000 y $96.900.",
+        "pasos": [
+          "Lee qué piden: el total de dinero, o sea, número de cajas por precio de cada caja.",
+          "Estima antes de calcular: 19 es casi 20 y $51.000 es casi $50.000, así que el total ronda 20 × 50.000 = $1.000.000.",
+          "Descarta lo imposible: $96.900 es unas diez veces menos de lo esperado. Quedan tres opciones cercanas a un millón.",
+          "Afina sin calculadora: 19 × 51.000 = 20 × 51.000 − 51.000 = 1.020.000 − 51.000 = 969.000."
+        ],
+        "respuesta": "$969.000. La estimación descartó la opción absurda y el truco de «20 menos 1» dio la cuenta exacta en segundos, sin calculadora."
+      },
+      "truco": "Antes de mirar las opciones, subraya qué te preguntan y escribe una estimación al margen. Después compara: la opción que se aleja mucho de tu estimación queda descartada, y muchas veces ya no hace falta la cuenta completa.",
+      "errores": [
+        "Empezar a hacer cuentas sin saber qué piden. Evítalo leyendo primero la pregunta (la última línea) y después el contexto, ya con esa pregunta en mente.",
+        "Gastar diez minutos en una sola pregunta difícil. Evítalo poniéndote un tope de 3 minutos: márcala, sigue y vuelve al final.",
+        "Dejar preguntas en blanco. Evítalo guardando los últimos minutos para marcar todo lo pendiente, aunque sea descartando lo imposible y escogiendo entre lo que queda."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Cuántas preguntas trae la prueba de Matemáticas?",
+          "reverso": "50: 25 en cada sesión."
+        },
+        {
+          "frente": "¿Cuáles son las tres competencias de Matemáticas?",
+          "reverso": "Interpretación y representación, Formulación y ejecución, y Argumentación."
+        },
+        {
+          "frente": "¿En qué tres categorías agrupa el ICFES los contenidos?",
+          "reverso": "Estadística, geometría, y álgebra y cálculo. En este programa se llaman aleatorio, geométrico-métrico y numérico-variacional."
+        },
+        {
+          "frente": "¿Se puede usar calculadora?",
+          "reverso": "No. Por eso estimar y descartar es clave."
+        },
+        {
+          "frente": "¿Cuánto tiempo hay por pregunta, en promedio?",
+          "reverso": "Unos 2 minutos."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Una pregunta dice: «Un estudiante afirma que el precio subió más en marzo que en abril. ¿Es correcta su afirmación?». ¿Qué competencia evalúa principalmente?",
+          "opciones": [
+            "Formulación y ejecución",
+            "Interpretación y representación",
+            "Argumentación",
+            "Ninguna: es una pregunta de Lectura Crítica"
+          ],
+          "correcta": 2,
+          "porque": "Cuando te piden validar o refutar lo que alguien afirma, y decir por qué, se evalúa la argumentación, aunque en el camino haya que leer datos y hacer cuentas."
+        },
+        {
+          "pregunta": "Sin calculadora, ¿cuál es el valor más cercano a 49 × 21?",
+          "opciones": [
+            "Unos 100",
+            "Unos 1.000",
+            "Unos 10.000",
+            "Unos 500"
+          ],
+          "correcta": 1,
+          "porque": "Redondeando, 49 es casi 50 y 21 es casi 20: 50 × 20 = 1.000. La cuenta exacta da 1.029, muy cerca de la estimación."
+        }
+      ],
+      "temas": []
+    },
+    {
+      "id": "L-MAT-02",
+      "titulo": "Porcentajes: piensa en lo que queda",
+      "componente": "Numérico-variacional",
+      "competencia": "Formulación y ejecución",
+      "minutos": 10,
+      "gancho": "Un almacén anuncia 20 % de descuento y, encima, otro 10 % adicional. Casi todo el mundo cree que es un 30 %... y se equivoca: ¿cuánto es de verdad?",
+      "idea": "Todo porcentaje se puede convertir en un **factor que multiplica**: subir 19 % es multiplicar por 1,19 y bajar 20 % es multiplicar por 0,80. Con factores, los cambios seguidos **se multiplican**, nunca se suman.",
+      "explicacion": [
+        "Un porcentaje es una fracción de 100: el 25 % es 25/100, o sea, la cuarta parte. Los porcentajes fáciles salen de cabeza: el **10 %** es dividir entre 10, el **50 %** es la mitad, el **25 %** es la cuarta parte y el **1 %** es dividir entre 100. Con ellos se arman los demás: el 15 % es el 10 % más la mitad de ese 10 %.",
+        "El gran atajo es el **factor**. Si algo baja 20 %, queda el 80 %: multiplicas por **0,80**. Si sube 19 %, como pasa con el IVA general en Colombia, pagas el 119 %: multiplicas por **1,19**. Una sola multiplicación te da el valor final, sin calcular primero el aumento y después sumarlo.",
+        "Cuando hay **cambios seguidos**, se multiplican los factores. Un 20 % de descuento y luego otro 10 %: 0,80 × 0,90 = 0,72. Queda el 72 % del precio, así que el descuento total fue del **28 %**, no del 30 %. El segundo descuento se aplica sobre un precio que ya era más pequeño.",
+        "Para **devolverte** (por ejemplo, para saber el precio antes del IVA) no restes el porcentaje: **divide entre el factor**. Si con IVA del 19 % algo vale $119.000, antes valía 119.000 ÷ 1,19 = **$100.000**. Si le quitaras el 19 % a $119.000 te daría $96.390, que está mal, porque ese 19 % se calculó sobre $100.000 y no sobre $119.000.",
+        "Ojo con la diferencia entre **puntos porcentuales** y **porcentaje**. Si el desempleo pasa del 10 % al 12 %, subió **2 puntos porcentuales**, pero creció un **20 %**, porque 2 es la quinta parte de 10. Las dos frases son ciertas y dicen cosas distintas."
+      ],
+      "ejemplo": {
+        "enunciado": "Un celular cuesta $800.000. En temporada de descuentos lo rebajan 25 % y, al pagar en efectivo, le hacen otro 10 % de descuento sobre el precio ya rebajado. ¿Cuánto se paga y qué descuento total recibió el cliente?",
+        "pasos": [
+          "Convierte cada descuento en factor: bajar 25 % deja el 75 % (0,75) y bajar 10 % deja el 90 % (0,90).",
+          "Multiplica los factores: 0,75 × 0,90 = 0,675. Del precio queda el 67,5 %.",
+          "Aplica el factor al precio. Sin calculadora, por partes: el 75 % de 800.000 es 600.000, y el 90 % de 600.000 es 540.000.",
+          "El descuento total es 100 % − 67,5 % = 32,5 %, que equivale a 800.000 − 540.000 = $260.000."
+        ],
+        "respuesta": "Se pagan $540.000 y el descuento total es del 32,5 %, no del 35 %. Sumar 25 + 10 daría $520.000, menos de lo que de verdad se paga."
+      },
+      "truco": "Antes de calcular, traduce cada porcentaje a su factor y escríbelo al lado: «−20 % → × 0,8», «+19 % → × 1,19». Para ir hacia adelante multiplicas; para devolverte al valor original divides entre el mismo factor.",
+      "errores": [
+        "Sumar porcentajes sucesivos (20 % + 10 % = 30 %). Evítalo multiplicando factores: 0,8 × 0,9 = 0,72, o sea, un descuento del 28 %.",
+        "Quitar el IVA restándole el 19 % al precio final. Evítalo dividiendo entre 1,19: el 19 % se calculó sobre el precio sin IVA, no sobre el precio con IVA.",
+        "Creer que subir 50 % y luego bajar 50 % deja todo igual. Evítalo con factores: 1,5 × 0,5 = 0,75, así que al final se pierde el 25 %.",
+        "Confundir puntos porcentuales con porcentaje. Evítalo preguntándote si te piden la resta de dos porcentajes (puntos) o cuánto creció en proporción a lo que había (porcentaje)."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Por cuánto se multiplica para bajar un 15 %?",
+          "reverso": "Por 0,85: queda el 85 %."
+        },
+        {
+          "frente": "¿Por cuánto se multiplica para sumar el IVA del 19 %?",
+          "reverso": "Por 1,19."
+        },
+        {
+          "frente": "Con IVA del 19 % algo vale $238.000. ¿Cuánto vale sin IVA?",
+          "reverso": "238.000 ÷ 1,19 = $200.000."
+        },
+        {
+          "frente": "¿A qué descuento único equivalen 20 % y luego 10 %?",
+          "reverso": "Al 28 %: 0,8 × 0,9 = 0,72."
+        },
+        {
+          "frente": "Del 10 % al 12 %: ¿cuánto subió?",
+          "reverso": "2 puntos porcentuales, que es un aumento del 20 %."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Un arriendo de $1.000.000 sube 10 % un año y 10 % el año siguiente. ¿Cuánto vale al final?",
+          "opciones": [
+            "$1.210.000",
+            "$1.200.000",
+            "$1.100.000",
+            "$1.020.000"
+          ],
+          "correcta": 0,
+          "porque": "Cada aumento se aplica sobre el valor ya aumentado: 1.000.000 × 1,1 = 1.100.000 y 1.100.000 × 1,1 = 1.210.000. Sumar 10 + 10 daría $1.200.000, que se queda corto."
+        },
+        {
+          "pregunta": "Unos tenis cuestan $357.000 con el IVA del 19 % incluido. ¿Cuánto cuestan sin IVA?",
+          "opciones": [
+            "$289.170",
+            "$338.000",
+            "$424.830",
+            "$300.000"
+          ],
+          "correcta": 3,
+          "porque": "Para devolverte se divide entre el factor: 357.000 ÷ 1,19 = 300.000. Restar el 19 % de 357.000 da 289.170, que falla porque ese 19 % se calculó sobre el precio sin IVA."
+        },
+        {
+          "pregunta": "La aprobación de un alcalde pasa del 40 % al 50 %. ¿Cuál afirmación es correcta?",
+          "opciones": [
+            "Subió 10 puntos porcentuales, es decir, un 10 %",
+            "Subió 25 puntos porcentuales, es decir, un 10 %",
+            "Subió 10 puntos porcentuales, es decir, un 25 %",
+            "Subió 25 puntos porcentuales, es decir, un 25 %"
+          ],
+          "correcta": 2,
+          "porque": "La resta 50 − 40 da 10 puntos porcentuales; como 10 es la cuarta parte de 40, el aumento relativo es del 25 %. Decir que subió un 10 % confunde los puntos con el porcentaje."
+        }
+      ],
+      "temas": [
+        "Descuentos sucesivos",
+        "Precio antes del IVA",
+        "Variaciones porcentuales encadenadas"
+      ]
+    },
+    {
+      "id": "L-MAT-03",
+      "titulo": "La tabla delata la regla: directa, lineal o inversa",
+      "componente": "Numérico-variacional",
+      "competencia": "Interpretación y representación",
+      "minutos": 12,
+      "gancho": "La tarifa de un taxi, una receta de arepas y una cuadrilla de obreros esconden, cada una, una regla distinta en su tabla. Si aprendes a ver cuál es, tienes media pregunta resuelta.",
+      "idea": "Mira cómo cambian los números: si el **cociente** y ÷ x es constante, es **proporcional directa**; si lo que **aumenta** y por cada unidad de x es constante, es **lineal**; si el **producto** x · y es constante, es **proporcional inversa**.",
+      "explicacion": [
+        "**Proporcionalidad directa**: si una cantidad se duplica, la otra también; si se triplica, también. Se reconoce porque y ÷ x da siempre el mismo número, la **constante de proporcionalidad**. Si 2 kg de papa cuestan $3.000 y 6 kg cuestan $9.000, cada kilo vale $1.500. Su fórmula es **y = kx** y su gráfica es una recta que **pasa por el origen** (0, 0).",
+        "**Función lineal con valor fijo**: un taxi cobra un banderazo más un valor por kilómetro. Aquí y ÷ x **no** es constante, pero lo que **aumenta** y por cada unidad de x sí lo es. Su forma es **y = mx + b**: **m** es la pendiente (cuánto sube y por cada unidad de x) y **b** es el valor cuando x = 0 (donde la recta corta el eje vertical). Si b no es 0, la recta **no** pasa por el origen.",
+        "**Proporcionalidad inversa**: si una cantidad se duplica, la otra se reduce a la mitad. Seis obreros hacen un muro en 24 días; doce obreros lo hacen en 12 días. Se reconoce porque **x · y es constante** (aquí, 144 días-obrero). Su gráfica es una curva que baja, nunca una recta.",
+        "Para leer una recta en una gráfica: el punto donde corta el eje vertical es **b**, y la pendiente se saca con dos puntos: **m = cambio en y ÷ cambio en x**. Si la recta sube de izquierda a derecha, m es positiva; si baja, es negativa. En una gráfica de distancia contra tiempo, la pendiente es la **rapidez**, y un tramo horizontal significa que el objeto está quieto.",
+        "Antes de aplicar una regla de tres, pregúntate: «si aumenta lo uno, ¿lo otro aumenta o disminuye?». Si disminuye, la relación es inversa y la regla de tres directa da un resultado absurdo. Y si hay un valor fijo, como el banderazo, la regla de tres tampoco sirve: hay que usar **y = mx + b**."
+      ],
+      "ejemplo": {
+        "enunciado": "Una aplicación de domicilios cobra el envío según la distancia: por 2 km cobra $5.000, por 4 km cobra $8.000 y por 6 km cobra $11.000. Si x son los kilómetros y y el valor del envío, ¿qué tipo de relación es, cuál es su expresión y cuánto cuesta un envío de 10 km?",
+        "pasos": [
+          "Prueba el cociente: 5.000 ÷ 2 = 2.500, pero 8.000 ÷ 4 = 2.000. No es constante, así que no es proporcional directa.",
+          "Prueba los aumentos: cada 2 km el valor sube $3.000, o sea, $1.500 por kilómetro. Es lineal, con pendiente m = 1.500.",
+          "Halla el valor fijo b: por 2 km se pagan $5.000, de los cuales 2 × 1.500 = 3.000 corresponden a los kilómetros. Entonces b = 5.000 − 3.000 = 2.000.",
+          "Escribe y comprueba: y = 2.000 + 1.500x. Con x = 6 da 2.000 + 9.000 = 11.000, igual que la tabla.",
+          "Calcula: con x = 10, y = 2.000 + 15.000 = $17.000."
+        ],
+        "respuesta": "Es una relación lineal con valor fijo, y = 2.000 + 1.500x, y un envío de 10 km cuesta $17.000. Una regla de tres desde «2 km cuestan $5.000» daría $25.000, porque cobraría el valor fijo cinco veces."
+      },
+      "truco": "Con una tabla al frente haz tres pruebas rápidas: ¿y ÷ x da siempre lo mismo? (directa). ¿Lo que sube y por cada unidad de x es siempre igual? (lineal). ¿x · y da siempre lo mismo? (inversa). La prueba que se cumpla te dice qué fórmula usar. Ojo: una tabla directa pasa las dos primeras pruebas, porque es una lineal que arranca en 0; si solo pasa la segunda, es lineal con valor fijo.",
+      "errores": [
+        "Tomar el primer valor de la tabla como si fuera el valor fijo. Evítalo recordando que el valor fijo es el de x = 0, y que el primer renglón casi nunca es x = 0.",
+        "Usar regla de tres directa en situaciones inversas, como obreros y días. Evítalo preguntando si al aumentar una cantidad la otra sube o baja; si baja, multiplica las dos para hallar la constante.",
+        "Creer que toda recta es proporcional. Evítalo mirando si pasa por el origen: solo y = kx es proporcional directa; y = mx + b con b distinto de 0 no lo es.",
+        "Calcular la pendiente al revés, como cambio en x sobre cambio en y. Evítalo repitiendo «lo vertical (y) entre lo horizontal (x)»."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Cómo se reconoce la proporcionalidad directa en una tabla?",
+          "reverso": "y ÷ x siempre da lo mismo."
+        },
+        {
+          "frente": "¿Cómo se reconoce la proporcionalidad inversa?",
+          "reverso": "x · y siempre da lo mismo."
+        },
+        {
+          "frente": "En y = mx + b, ¿qué significa b?",
+          "reverso": "El valor de y cuando x = 0: el valor fijo o punto de partida."
+        },
+        {
+          "frente": "¿Cómo se calcula la pendiente con dos puntos?",
+          "reverso": "Cambio en y dividido entre cambio en x."
+        },
+        {
+          "frente": "En una gráfica de distancia contra tiempo, ¿qué significa un tramo horizontal?",
+          "reverso": "Que el objeto está quieto: el tiempo pasa y la distancia no cambia."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "En una tabla, a x = 3, 5 y 10 les corresponden y = 20, 12 y 6. ¿Qué relación hay entre x y y?",
+          "opciones": [
+            "Proporcional directa",
+            "Proporcional inversa",
+            "Lineal con valor fijo",
+            "No hay ninguna regla"
+          ],
+          "correcta": 1,
+          "porque": "Al multiplicar cada pareja da siempre 60 (3 × 20, 5 × 12 y 10 × 6), y a más x hay menos y: eso es proporcionalidad inversa, y = 60 ÷ x."
+        },
+        {
+          "pregunta": "Un plan de celular cobra $20.000 fijos al mes más $500 por cada gigabyte adicional. ¿Qué expresión da el valor y del mes si se usan x gigabytes adicionales?",
+          "opciones": [
+            "y = 500 + 20.000x",
+            "y = 20.500x",
+            "y = 20.000 + 500x",
+            "y = 20.000x + 500x"
+          ],
+          "correcta": 2,
+          "porque": "El cargo fijo de $20.000 se paga aunque x sea 0, así que es el valor b. Lo que cambia con cada gigabyte es $500, que es la pendiente m."
+        },
+        {
+          "pregunta": "La recta de una gráfica pasa por los puntos (0, 4) y (2, 10). ¿Cuál es su pendiente?",
+          "opciones": [
+            "3",
+            "5",
+            "4",
+            "1/3"
+          ],
+          "correcta": 0,
+          "porque": "La pendiente es el cambio en y entre el cambio en x: (10 − 4) ÷ (2 − 0) = 6 ÷ 2 = 3. Dividir al revés daría 1/3, y el 5 sale de dividir 10 entre 2 sin restar el punto de partida."
+        }
+      ],
+      "temas": [
+        "Función lineal a partir de una tabla",
+        "Significado de los números en una función lineal",
+        "Reconocer la proporcionalidad directa",
+        "Proporcionalidad inversa",
+        "Razones y proporciones",
+        "Lectura de una gráfica de movimiento",
+        "Comparar dos tarifas lineales"
+      ]
+    },
+    {
+      "id": "L-MAT-04",
+      "titulo": "Del enunciado a la ecuación",
+      "componente": "Numérico-variacional",
+      "competencia": "Formulación y ejecución",
+      "minutos": 10,
+      "gancho": "«Pienso un número, le sumo 7, lo multiplico por 2 y me da 30». Si descubriste que era el 8, ya planteaste una ecuación sin darte cuenta: el secreto es hacer lo mismo con problemas más largos.",
+      "idea": "Plantear es **traducir**: nombra con una letra lo que no sabes, escribe cada frase como una operación y arma la igualdad. Resolver suele ser lo fácil; **traducir bien** es lo que más se evalúa.",
+      "explicacion": [
+        "Primer paso, siempre: **decide qué es la incógnita** y escríbelo con palabras, por ejemplo «x = número de boletas de adulto». Muchos errores vienen de no saber qué representa la letra.",
+        "Luego traduce frase por frase. «El doble de un número» es **2x**; «tres más que x» es **x + 3**; «el triple de la suma de x y 5» es **3(x + 5)**, que no es lo mismo que **3x + 5**. «A tiene 4 más que B» se escribe **A = B + 4**: el 4 se le suma al que tiene menos.",
+        "Si hay **dos incógnitas**, necesitas **dos ecuaciones**. Puedes despejar una letra y reemplazarla en la otra ecuación (sustitución), o restar una ecuación de la otra para que se cancele una letra (reducción). Por ejemplo, si x + y = 50 y y = x + 10, reemplazas: x + (x + 10) = 50, así que 2x = 40, x = 20 y y = 30.",
+        "Antes de marcar, **comprueba en el enunciado original**, no en tu ecuación. Si el problema dice que hay 50 personas en total, tus números tienen que sumar 50. Y fíjate en qué te preguntan: a veces piden y y no x, o piden el dinero y no la cantidad.",
+        "Muchas veces no tienes que resolver: te piden **cuál ecuación representa** la situación. Ahí el truco es probar con números: inventa un caso sencillo que cumpla el enunciado y mira en cuál de las ecuaciones da cierto."
+      ],
+      "ejemplo": {
+        "enunciado": "En una obra de teatro de un colegio de Tunja se vendieron 120 boletas y se recogieron $1.140.000. La boleta de adulto valía $12.000 y la de estudiante, $6.000. ¿Cuántas boletas de adulto se vendieron?",
+        "pasos": [
+          "Nombra las incógnitas: a = boletas de adulto y e = boletas de estudiante.",
+          "Traduce las dos informaciones. Cantidad: a + e = 120. Dinero: 12.000a + 6.000e = 1.140.000.",
+          "Simplifica la segunda ecuación dividiendo todo entre 6.000: 2a + e = 190.",
+          "A la segunda ecuación réstale la primera: (2a + e) − (a + e) = 190 − 120, así que a = 70. Entonces e = 120 − 70 = 50.",
+          "Comprueba en el enunciado: 70 × 12.000 = 840.000 y 50 × 6.000 = 300.000, que suman 1.140.000; y 70 + 50 = 120."
+        ],
+        "respuesta": "Se vendieron 70 boletas de adulto (y 50 de estudiante). La comprobación en el enunciado original confirma las dos condiciones a la vez."
+      },
+      "truco": "Si te piden escoger la ecuación correcta, no la deduzcas desde cero: inventa un caso que cumpla el enunciado y pruébalo en cada opción. Si las opciones son números, reemplázalos en el enunciado: la que cumpla todas las condiciones es la respuesta.",
+      "errores": [
+        "Escribir «A tiene 4 más que B» como B = A + 4. Evítalo probando con números: si B tiene 10, A tiene 14, así que A = B + 4.",
+        "Olvidar el paréntesis: «el doble de la suma de x y 3» es 2(x + 3), no 2x + 3. Evítalo preguntándote qué operación se hace de última.",
+        "Resolver bien pero responder otra cosa: hallar x cuando preguntaban por y, o por el dinero total. Evítalo subrayando la pregunta antes de empezar."
+      ],
+      "tarjetas": [
+        {
+          "frente": "«El triple de un número, disminuido en 5»",
+          "reverso": "3x − 5"
+        },
+        {
+          "frente": "«La mitad de la suma de x y 8»",
+          "reverso": "(x + 8) ÷ 2"
+        },
+        {
+          "frente": "«A tiene 4 más que B»",
+          "reverso": "A = B + 4"
+        },
+        {
+          "frente": "Dos incógnitas: ¿cuántas ecuaciones hacen falta?",
+          "reverso": "Dos, cada una con una información distinta del problema."
+        },
+        {
+          "frente": "¿Dónde se comprueba la respuesta?",
+          "reverso": "En el enunciado original, no en la ecuación que tú escribiste."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Una madre tiene el cuádruple de la edad de su hijo, y dentro de 6 años tendrá el triple de la edad que él tenga entonces. Si h es la edad actual del hijo, ¿qué ecuación representa la situación?",
+          "opciones": [
+            "4h + 6 = 3h + 6",
+            "4(h + 6) = 3h",
+            "4h = 3(h + 6)",
+            "4h + 6 = 3(h + 6)"
+          ],
+          "correcta": 3,
+          "porque": "Dentro de 6 años los dos tendrán 6 años más: la madre, 4h + 6, y el hijo, h + 6. Lo de ella será el triple de lo de él: 4h + 6 = 3(h + 6). Da h = 12: hoy él tiene 12 y ella 48; en 6 años, 18 y 54."
+        },
+        {
+          "pregunta": "En un parqueadero hay carros y motos: 30 vehículos y 100 ruedas en total. ¿Cuántas motos hay?",
+          "opciones": [
+            "20",
+            "10",
+            "15",
+            "25"
+          ],
+          "correcta": 1,
+          "porque": "Con c carros y m motos: c + m = 30 y 4c + 2m = 100. Dividiendo la segunda entre 2 queda 2c + m = 50; al restarle la primera, c = 20, así que m = 10. Comprobación: 20 × 4 + 10 × 2 = 100. El 20 es el número de carros, no de motos."
+        }
+      ],
+      "temas": [
+        "Planteamiento de una ecuación",
+        "Traducir un enunciado a una ecuación",
+        "Sistema de dos ecuaciones"
+      ]
+    },
+    {
+      "id": "L-MAT-05",
+      "titulo": "Medir sin perderse: áreas, volúmenes y Pitágoras",
+      "componente": "Geométrico-métrico",
+      "competencia": "Formulación y ejecución",
+      "minutos": 12,
+      "gancho": "Una hectárea son 10.000 m²: más que una cancha de fútbol de 105 m por 68 m, que tiene 7.140 m². En geometría, quien se confunde de unidades pierde la pregunta aunque haga bien la cuenta.",
+      "idea": "El **perímetro** mide el borde (unidades de longitud), el **área** mide la superficie (unidades al cuadrado) y el **volumen** mide el espacio que algo ocupa (unidades al cubo). Con pocas fórmulas y el **teorema de Pitágoras** se resuelve casi todo.",
+      "explicacion": [
+        "Las fórmulas básicas de área: **rectángulo**, base × altura; **triángulo**, base × altura ÷ 2; **círculo**, π × radio². Para figuras raras, **parte la figura** en rectángulos y triángulos, o calcula el rectángulo completo y **resta** el pedazo que sobra.",
+        "El volumen de **prismas y cilindros** es área de la base × altura. Una caja de 20 cm × 10 cm × 5 cm tiene 1.000 cm³, que es exactamente **1 litro**. Un tanque cilíndrico de radio 1 m y altura 2 m tiene π × 1² × 2 ≈ 6,28 m³, unos 6.280 litros, porque **1 m³ = 1.000 litros**.",
+        "**Teorema de Pitágoras**: en un triángulo rectángulo, el cuadrado de la hipotenusa (el lado más largo, opuesto al ángulo recto) es la suma de los cuadrados de los catetos: **c² = a² + b²**. Conviene saberse algunas ternas: **3-4-5**, **6-8-10**, **5-12-13** y **8-15-17**. Una escalera de 5 m apoyada a 3 m de la pared alcanza 4 m de altura.",
+        "Las **unidades al cuadrado** engañan: 1 m = 100 cm, pero **1 m² = 10.000 cm²** (100 × 100) y **1 m³ = 1.000.000 cm³**. Una **hectárea** es un cuadrado de 100 m de lado: **10.000 m²**. Antes de operar, pasa todo a la misma unidad."
+      ],
+      "ejemplo": {
+        "enunciado": "Un campesino de Boyacá tiene un lote rectangular de 120 m de largo por 50 m de ancho. ¿Cuántas hectáreas tiene el lote, cuánto alambre necesita para darle una vuelta completa y cuánto mide una manguera tendida en diagonal, de una esquina a la opuesta?",
+        "pasos": [
+          "Área: 120 × 50 = 6.000 m². Como 1 hectárea son 10.000 m², el lote tiene 6.000 ÷ 10.000 = 0,6 hectáreas.",
+          "Alambre para una vuelta: es el perímetro, 2 × (120 + 50) = 340 m. Es una longitud, no un área.",
+          "Diagonal: el largo, el ancho y la diagonal forman un triángulo rectángulo, con la diagonal como hipotenusa.",
+          "Pitágoras: d² = 120² + 50² = 14.400 + 2.500 = 16.900, así que d = 130 m. Atajo: 50-120-130 es la terna 5-12-13 multiplicada por 10."
+        ],
+        "respuesta": "El lote tiene 0,6 hectáreas (6.000 m²), una vuelta de alambre son 340 m y la manguera en diagonal mide 130 m. Decir «6 hectáreas» sería confundir 1 hectárea con 1.000 m²."
+      },
+      "truco": "Antes de calcular, escribe la unidad que debe tener la respuesta: m, m² o m³. Si te piden un área y tu resultado está en metros, algo se quedó por el camino. Y cuando veas un triángulo rectángulo, mira primero si sus lados son una terna conocida, como 3-4-5 o 5-12-13, multiplicada por algún número.",
+      "errores": [
+        "Convertir unidades cuadradas como si fueran lineales (1 m² = 100 cm²). Evítalo dibujando un cuadrado de 1 m de lado: son 100 cm por 100 cm, o sea, 10.000 cm².",
+        "Usar el diámetro en lugar del radio en π × r². Evítalo partiendo el diámetro por la mitad antes de empezar.",
+        "Sumar cuadrados cuando lo que falta es un cateto. Evítalo recordando que la hipotenusa es el lado más largo: si ya la conoces, se resta (b² = c² − a²).",
+        "Olvidar dividir entre 2 el área del triángulo. Evítalo pensando que un triángulo es la mitad de un rectángulo con la misma base y la misma altura."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Cuántos m² tiene una hectárea?",
+          "reverso": "10.000 m²."
+        },
+        {
+          "frente": "¿Cuántos litros caben en 1 m³?",
+          "reverso": "1.000 litros."
+        },
+        {
+          "frente": "Teorema de Pitágoras",
+          "reverso": "c² = a² + b², donde c es la hipotenusa."
+        },
+        {
+          "frente": "¿Volumen de un cilindro?",
+          "reverso": "π × radio² × altura."
+        },
+        {
+          "frente": "¿Cuántos cm² hay en 1 m²?",
+          "reverso": "10.000 cm²."
+        },
+        {
+          "frente": "Una terna pitagórica fácil",
+          "reverso": "3, 4 y 5 (o sus múltiplos, como 6, 8 y 10)."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Una rampa sube 6 m de altura mientras avanza 8 m en horizontal. ¿Cuánto mide la rampa?",
+          "opciones": [
+            "10 m",
+            "14 m",
+            "48 m",
+            "7 m"
+          ],
+          "correcta": 0,
+          "porque": "La rampa es la hipotenusa: √(6² + 8²) = √(36 + 64) = √100 = 10 m. Sumar 6 + 8 = 14 ignora que la rampa va en diagonal, y la diagonal siempre es más corta que el camino por los dos lados."
+        },
+        {
+          "pregunta": "Un tanque cilíndrico tiene 2 m de diámetro y 3 m de altura. Con π ≈ 3,14, ¿cuántos litros le caben aproximadamente?",
+          "opciones": [
+            "37.680 litros",
+            "942 litros",
+            "9.420 litros",
+            "18.840 litros"
+          ],
+          "correcta": 2,
+          "porque": "El radio es la mitad del diámetro, 1 m. El volumen es 3,14 × 1² × 3 = 9,42 m³, y como cada m³ son 1.000 litros, caben unos 9.420 litros. Usar el diámetro como si fuera el radio da 37.680, cuatro veces más."
+        },
+        {
+          "pregunta": "Un lote mide 250 m por 80 m. ¿Cuántas hectáreas tiene?",
+          "opciones": [
+            "20 hectáreas",
+            "0,2 hectáreas",
+            "200 hectáreas",
+            "2 hectáreas"
+          ],
+          "correcta": 3,
+          "porque": "El área es 250 × 80 = 20.000 m². Como cada hectárea tiene 10.000 m², son 20.000 ÷ 10.000 = 2 hectáreas. Dividir entre 1.000 en vez de 10.000 da 20, que es diez veces más."
+        }
+      ],
+      "temas": [
+        "Área de una figura compuesta",
+        "Teorema de Pitágoras",
+        "Volumen de un cilindro",
+        "Volumen de prismas en una tabla",
+        "Conversión de hectáreas a metros cuadrados",
+        "Caja armada a partir de una lámina"
+      ]
+    },
+    {
+      "id": "L-MAT-06",
+      "titulo": "Tablas y gráficas: media, mediana y moda sin enredos",
+      "componente": "Aleatorio",
+      "competencia": "Interpretación y representación",
+      "minutos": 12,
+      "gancho": "Si en tu salón 29 estudiantes tienen $10.000 en el bolsillo y llega uno con $3.000.000, el «promedio» del salón pasa de $100.000. ¿Alguien de verdad tiene eso en el bolsillo?",
+      "idea": "Una tabla o una gráfica es una historia en números: primero lee **títulos, ejes y unidades**; después escoge la medida que mejor la resume. La **media** reparte en partes iguales, la **mediana** es el dato del medio y la **moda** es el que más se repite.",
+      "explicacion": [
+        "Antes de calcular nada, lee la gráfica como un detective: ¿qué dice el **título**?, ¿qué hay en cada **eje**?, ¿en qué **unidades** está (personas, miles de pesos, porcentaje)? Muchas preguntas se pierden solo por leer «miles» como si fueran unidades, o por confundir el total con una de sus partes.",
+        "La **media** (el promedio) es la suma de los datos dividida entre cuántos son. La **mediana** es el dato del medio cuando los ordenas de menor a mayor; si son una cantidad par, es el promedio de los dos del centro. La **moda** es el dato que más se repite. Cuando hay **valores extremos**, la media se deja arrastrar y la mediana no: por eso la mediana describe mejor los salarios o los precios de las casas.",
+        "En una **tabla de frecuencias**, cada dato pesa según cuántas veces aparece. Si 10 estudiantes sacaron 3 y 30 sacaron 5, el promedio no es (3 + 5) ÷ 2 = 4, sino (10 × 3 + 30 × 5) ÷ 40 = 180 ÷ 40 = **4,5**. Ese es el **promedio ponderado**: multiplica cada valor por su frecuencia, suma y divide entre el total de datos. Y para la **mediana** en una tabla, ve sumando las frecuencias de arriba abajo (la **frecuencia acumulada**) hasta pasar la mitad del total: la fila donde la pasas es la que tiene el dato del medio.",
+        "En un **diagrama circular**, el círculo completo es el 100 % y equivale a 360°. Cada 1 % son 3,6°, así que una tajada del 25 % ocupa 90°. Para pasar de porcentaje a cantidad, multiplica por el total: el 15 % de 400 personas son 60 personas.",
+        "Distingue el **cambio absoluto** del **relativo**. Si un municipio pasa de 2.000 a 3.000 habitantes, crece en 1.000 personas, es decir, un 50 %; si una ciudad pasa de 100.000 a 101.000, crece en las mismas 1.000 personas, pero solo un 1 %. Fíjate cuál de los dos te preguntan."
+      ],
+      "ejemplo": {
+        "enunciado": "En una tienda de barrio de Cali se anotaron las empanadas vendidas durante 7 días: 40, 35, 41, 38, 120, 40 y 36. El día de las 120 hubo partido de la Selección Colombia. ¿Cuáles son la media, la mediana y la moda, y cuál describe mejor un día normal?",
+        "pasos": [
+          "Media: suma todo, 40 + 35 + 41 + 38 + 120 + 40 + 36 = 350, y divide entre los 7 días: 350 ÷ 7 = 50 empanadas.",
+          "Mediana: ordena los datos, 35, 36, 38, 40, 40, 41, 120. El del medio (el cuarto de siete) es 40.",
+          "Moda: el dato que más se repite es 40, que aparece dos veces.",
+          "Compara: en seis de los siete días se vendieron entre 35 y 41 empanadas, pero la media dice 50. El día del partido, un valor extremo, la jaló hacia arriba."
+        ],
+        "respuesta": "Media 50, mediana 40 y moda 40. Para un día normal, la mejor descripción es la mediana: la media de 50 no se parece a ningún día real, porque la infla el día del partido."
+      },
+      "truco": "Cuando veas un dato muy distinto de los demás, piensa de una vez: «la media se mueve, la mediana casi no». Y en una tabla de frecuencias, antes de promediar, multiplica cada valor por cuántas veces aparece.",
+      "errores": [
+        "Buscar la mediana sin ordenar los datos. Evítalo ordenándolos siempre de menor a mayor antes de buscar el del medio.",
+        "Promediar los valores de una tabla de frecuencias sin multiplicarlos por su frecuencia. Evítalo con el promedio ponderado: suma de (valor × frecuencia) dividida entre el total de datos.",
+        "Leer mal las unidades del eje, por ejemplo, «miles de pesos». Evítalo leyendo el título y los ejes antes de mirar las barras.",
+        "Confundir el crecimiento absoluto con el porcentual. Evítalo preguntándote si te piden cuánto aumentó (una resta) o qué tanto aumentó respecto a lo que había (una división)."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué es la mediana?",
+          "reverso": "El dato del medio, con los datos ordenados."
+        },
+        {
+          "frente": "¿Qué medida se deja arrastrar por un valor extremo?",
+          "reverso": "La media (el promedio)."
+        },
+        {
+          "frente": "En un diagrama circular, ¿cuántos grados corresponden al 1 %?",
+          "reverso": "3,6°."
+        },
+        {
+          "frente": "¿Cómo se promedia con una tabla de frecuencias?",
+          "reverso": "Suma de (valor × frecuencia) ÷ total de datos."
+        },
+        {
+          "frente": "¿Mediana de 4, 9, 2 y 7?",
+          "reverso": "Ordenados quedan 2, 4, 7, 9: el promedio de 4 y 7 es 5,5."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Las notas de un estudiante son 2,0; 4,5; 4,0; 4,5 y 5,0. ¿Cuál es la mediana?",
+          "opciones": [
+            "4,0",
+            "4,5",
+            "5,0",
+            "3,5"
+          ],
+          "correcta": 1,
+          "porque": "Ordenadas quedan 2,0; 4,0; 4,5; 4,5; 5,0, y el dato del medio es 4,5. El 4,0 es la media y también el dato del centro de la lista sin ordenar: por eso siempre se ordena primero."
+        },
+        {
+          "pregunta": "En un diagrama circular sobre cómo llegan al colegio 500 estudiantes, la tajada de «bicicleta» ocupa 72°. ¿Cuántos estudiantes llegan en bicicleta?",
+          "opciones": [
+            "100",
+            "72",
+            "250",
+            "144"
+          ],
+          "correcta": 0,
+          "porque": "La tajada es 72 de los 360 grados: 72 ÷ 360 = 0,2, o sea, el 20 %. El 20 % de 500 es 100. Responder 72 es confundir los grados con estudiantes."
+        },
+        {
+          "pregunta": "En un curso, 4 estudiantes leyeron 1 libro en vacaciones, 6 leyeron 2 libros y 10 leyeron 3 libros. ¿Cuál es el promedio de libros por estudiante?",
+          "opciones": [
+            "2",
+            "6,7",
+            "3",
+            "2,3"
+          ],
+          "correcta": 3,
+          "porque": "Cada valor pesa según cuántos estudiantes lo tienen: (4 × 1 + 6 × 2 + 10 × 3) ÷ 20 = 46 ÷ 20 = 2,3. Promediar solo 1, 2 y 3 da 2, porque ignora que la mitad del curso leyó 3 libros."
+        }
+      ],
+      "temas": [
+        "Lectura de una tabla de frecuencias",
+        "Media contra mediana",
+        "Mediana en datos agrupados",
+        "Promedio ponderado",
+        "Diagrama circular",
+        "Porcentajes en un presupuesto",
+        "Crecimiento absoluto y porcentual"
+      ]
+    },
+    {
+      "id": "L-MAT-07",
+      "titulo": "Probabilidad: cuenta bien antes de dividir",
+      "componente": "Aleatorio",
+      "competencia": "Formulación y ejecución",
+      "minutos": 12,
+      "gancho": "Al lanzar dos dados, ¿qué suma sale más: 2 o 7? Mucha gente dice «igual», pero el 7 es seis veces más probable que el 2: todo está en contar bien los casos.",
+      "idea": "Si todos los resultados son igual de probables, **probabilidad = casos favorables ÷ casos posibles**. Todo el trabajo está en contar bien los dos, y para contar sin perderse se usa el **principio de multiplicación**.",
+      "explicacion": [
+        "La probabilidad es un número entre **0** (imposible) y **1** (seguro); también se dice en porcentaje, de 0 % a 100 %. Si en una bolsa hay 3 bolas rojas y 7 azules, la probabilidad de sacar una roja es 3/10 = 0,3, o sea, 30 %. La de **no** sacar roja es 1 − 0,3 = 0,7: es el **complemento**.",
+        "**Principio de multiplicación**: si una cosa se puede hacer de m maneras y otra de n maneras, las dos juntas se pueden hacer de **m × n** maneras. Con 3 camisas y 4 pantalones hay 3 × 4 = 12 pintas. Al lanzar dos dados hay 6 × 6 = **36** resultados, y al lanzar dos monedas hay 2 × 2 = **4**: CC, CS, SC y SS.",
+        "Ojo con el **orden**: al lanzar dos monedas, «una cara y un sello» puede salir como CS o como SC, así que su probabilidad es 2/4 = 1/2, no 1/3. Con dos dados, la suma 7 sale de seis formas (1-6, 2-5, 3-4, 4-3, 5-2 y 6-1), así que P(7) = 6/36 = 1/6; la suma 2 sale de una sola forma (1-1).",
+        "**Sin reposición**, el total cambia. Si en una bolsa hay 5 bolas, 2 de ellas rojas, y sacas dos sin devolver la primera, la probabilidad de que ambas sean rojas es 2/5 × 1/4 = 2/20 = **1/10**: para la segunda extracción quedan 4 bolas y solo 1 roja.",
+        "**Probabilidad condicional**: cuando la pregunta dice «entre los que…» o «si se sabe que…», el total ya no es todo el grupo, sino solo esa parte. En una tabla de doble entrada, encierra la fila o la columna de la condición: ese es tu nuevo denominador."
+      ],
+      "ejemplo": {
+        "enunciado": "En un curso de 40 estudiantes de un colegio de Pereira, 25 juegan fútbol y 15 no. De los que juegan fútbol, 10 son mujeres; de los que no juegan, 9 son mujeres. Si se escoge al azar una de las mujeres del curso, ¿cuál es la probabilidad de que juegue fútbol?",
+        "pasos": [
+          "Organiza los datos en una tabla de doble entrada: fútbol y mujer, 10; fútbol y hombre, 15; no fútbol y mujer, 9; no fútbol y hombre, 6.",
+          "Lee la condición: «una de las mujeres». El total ya no son los 40 estudiantes, sino las mujeres: 10 + 9 = 19.",
+          "Cuenta los casos favorables dentro de ese grupo: mujeres que juegan fútbol, 10.",
+          "Divide: P = 10/19, un poco más de la mitad (cerca de 0,53)."
+        ],
+        "respuesta": "La probabilidad es 10/19. Responder 10/40 sería usar el total del curso, y 10/25 sería usar el total de los que juegan fútbol: la condición dice que el grupo son las mujeres."
+      },
+      "truco": "Antes de dividir, escribe el denominador con palabras: «de todos los resultados», «de las mujeres», «de lo que queda en la bolsa». Y si la pregunta dice «al menos uno», calcula la probabilidad de «ninguno» y réstala de 1.",
+      "errores": [
+        "Contar CS y SC como un solo resultado. Evítalo escribiendo la lista completa en orden (primera moneda, segunda moneda) o armando la tabla de 6 × 6 para los dados.",
+        "Usar el total general cuando la pregunta pone una condición. Evítalo encerrando en la tabla la fila o la columna del grupo condicionado.",
+        "Olvidar que sin reposición cambian el total y los casos favorables. Evítalo restando uno al total (y a los favorables, si lo que salió era favorable) después de cada extracción.",
+        "Sumar las probabilidades de eventos que van uno detrás de otro. Evítalo con esta regla: «esto Y después aquello» se multiplica; «esto O aquello», cuando no pueden pasar a la vez, se suma."
+      ],
+      "tarjetas": [
+        {
+          "frente": "Probabilidad clásica",
+          "reverso": "Casos favorables ÷ casos posibles."
+        },
+        {
+          "frente": "¿Cuántos resultados hay al lanzar dos dados?",
+          "reverso": "36 (6 × 6)."
+        },
+        {
+          "frente": "¿Probabilidad de sumar 7 con dos dados?",
+          "reverso": "6/36 = 1/6."
+        },
+        {
+          "frente": "Si P(A) = 0,3, ¿cuánto es P(no A)?",
+          "reverso": "0,7."
+        },
+        {
+          "frente": "3 camisas y 4 pantalones: ¿cuántas pintas?",
+          "reverso": "12, por el principio de multiplicación."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Para salir, Sofía escoge una de sus 5 camisetas, uno de sus 3 pantalones y uno de sus 2 pares de zapatos. ¿Cuántas pintas distintas puede armar?",
+          "opciones": [
+            "10",
+            "15",
+            "30",
+            "25"
+          ],
+          "correcta": 2,
+          "porque": "Por el principio de multiplicación, cada camiseta se combina con cada pantalón y con cada par de zapatos: 5 × 3 × 2 = 30. Sumar 5 + 3 + 2 = 10 cuenta las prendas sueltas, no las combinaciones, y 15 olvida los zapatos."
+        },
+        {
+          "pregunta": "Se lanzan dos monedas. ¿Cuál es la probabilidad de obtener exactamente una cara?",
+          "opciones": [
+            "1/3",
+            "1/4",
+            "3/4",
+            "1/2"
+          ],
+          "correcta": 3,
+          "porque": "Los resultados posibles son cuatro: CC, CS, SC y SS. Exactamente una cara ocurre en CS y en SC, así que la probabilidad es 2/4 = 1/2. El 1/3 sale de creer que solo hay tres resultados posibles."
+        },
+        {
+          "pregunta": "En una bolsa hay 4 bolas verdes y 6 blancas. Se sacan dos, sin devolver la primera. ¿Cuál es la probabilidad de que las dos sean verdes?",
+          "opciones": [
+            "4/25",
+            "2/15",
+            "4/10",
+            "7/19"
+          ],
+          "correcta": 1,
+          "porque": "La primera es verde con probabilidad 4 de 10. Como no se devuelve, para la segunda quedan 3 verdes entre 9 bolas: 4/10 × 3/9 = 12/90 = 2/15. El 4/25 sería la respuesta si se devolviera la primera bola."
+        }
+      ],
+      "temas": [
+        "Probabilidad simple",
+        "Principio de multiplicación",
+        "Espacio muestral de dos monedas",
+        "Probabilidad con dos dados",
+        "Probabilidad sin reposición",
+        "Probabilidad condicional en tabla de doble entrada"
+      ]
+    },
+    {
+      "id": "L-MAT-08",
+      "titulo": "¿Suma o multiplica? Patrones, crecimiento y contraejemplos",
+      "componente": "Numérico-variacional",
+      "competencia": "Argumentación",
+      "minutos": 12,
+      "gancho": "¿Qué prefieres: $1.000.000 hoy, o $1 que se duplica cada día durante 30 días? El peso que se duplica termina en más de 500 millones: así de distinto es crecer sumando y crecer multiplicando.",
+      "idea": "Si un patrón **suma lo mismo** en cada paso, es lineal: **aₙ = a₁ + (n − 1)d**. Si **multiplica por lo mismo**, es exponencial: **aₙ = a₁ · rⁿ⁻¹**. Y para **argumentar**: unos cuantos ejemplos no demuestran que algo se cumpla siempre, pero **un solo contraejemplo** basta para tumbarlo.",
+      "explicacion": [
+        "Mira la diferencia entre términos seguidos. En 5, 8, 11, 14… se suma siempre 3: es una **sucesión aritmética** (lineal). El término 20 es 5 + 19 × 3 = **62**. Fíjate en el 19: del primer término al vigésimo hay 19 saltos, no 20.",
+        "Si la diferencia no es constante, mira el **cociente**. En 3, 6, 12, 24… se multiplica siempre por 2: es una **sucesión geométrica** (exponencial), y su término n es 3 · 2ⁿ⁻¹. Así crecen las bacterias que se duplican y los ahorros con **interés compuesto**.",
+        "El **interés compuesto** es exponencial porque cada año el interés se calcula sobre lo acumulado: $1.000.000 al 10 % anual se vuelven 1.000.000 × 1,1² = **$1.210.000** en dos años, no $1.200.000. El **interés simple**, que siempre se calcula sobre el capital inicial, es lineal: suma $100.000 cada año.",
+        "En las preguntas de **argumentación** te piden decidir si una afirmación es verdadera y por qué. Regla de oro: que se cumpla en dos o tres casos **no prueba** que se cumpla siempre, pero **un solo caso** en que falle prueba que es falsa. ¿«(a + b)² = a² + b²»? Con a = 1 y b = 2: (1 + 2)² = 9, pero 1² + 2² = 5. Falso. Lo correcto es **(a + b)² = a² + 2ab + b²**.",
+        "Cuando te piden la **regla general** de un patrón de figuras, cuenta los primeros casos, haz una tabla (figura 1, 2, 3…) y busca la regla. Después **compruébala** con un caso que no usaste para encontrarla. Si una opción funciona en la figura 1 pero no en la 3, descártala."
+      ],
+      "ejemplo": {
+        "enunciado": "Con palillos se arma una fila de cuadrados pegados: 1 cuadrado usa 4 palillos, 2 cuadrados usan 7 y 3 cuadrados usan 10. Sofía afirma que para n cuadrados se necesitan 4n palillos. ¿Tiene razón? Si no, ¿cuál es la regla y cuántos palillos se necesitan para 50 cuadrados?",
+        "pasos": [
+          "Prueba la regla de Sofía con los datos: para n = 2, 4n = 8, pero la figura usa 7. Un solo caso que falla basta: la regla es falsa.",
+          "Busca la regla: de una figura a la siguiente se suman 3 palillos, así que es lineal, con diferencia 3.",
+          "Explica de dónde sale: el primer cuadrado usa 4 palillos y cada cuadrado nuevo comparte un lado con el anterior, por eso solo agrega 3. Total: 4 + 3(n − 1) = 3n + 1.",
+          "Comprueba con un caso: con n = 3, 3 × 3 + 1 = 10, igual que en la figura.",
+          "Calcula: con n = 50, 3 × 50 + 1 = 151 palillos."
+        ],
+        "respuesta": "Sofía no tiene razón: 4n cuenta dos veces cada lado compartido. La regla es 3n + 1, y para 50 cuadrados se necesitan 151 palillos, no 200."
+      },
+      "truco": "Ante un «¿siempre se cumple?», busca primero un contraejemplo con números pequeños: 0, 1, 2, −1 o una fracción. Si no aparece rápido, busca la razón general. Y ante una tabla, resta términos seguidos: si la diferencia es constante, es lineal; si no, divide: si el cociente es constante, es exponencial.",
+      "errores": [
+        "Creer que unos pocos ejemplos que funcionan demuestran una regla. Evítalo buscando a propósito un caso en que falle, sobre todo con 0, 1 y números negativos.",
+        "Contar mal los saltos: el término n de una sucesión aritmética es a₁ + (n − 1)d, no a₁ + nd. Evítalo probando la fórmula con n = 1, que debe darte el primer término.",
+        "Tratar un crecimiento exponencial como lineal, por ejemplo, calcular el interés compuesto como si fuera simple. Evítalo preguntando si el porcentaje se aplica sobre lo acumulado: si es así, se multiplica cada vez.",
+        "Escribir (a + b)² como a² + b². Evítalo recordando que falta el término 2ab, y comprobándolo con a = 1 y b = 1: (1 + 1)² = 4, no 2."
+      ],
+      "tarjetas": [
+        {
+          "frente": "Término n de una sucesión aritmética",
+          "reverso": "aₙ = a₁ + (n − 1)d."
+        },
+        {
+          "frente": "Término n de una sucesión geométrica",
+          "reverso": "aₙ = a₁ · rⁿ⁻¹."
+        },
+        {
+          "frente": "¿Cuántos ejemplos hacen falta para demostrar que una regla es falsa?",
+          "reverso": "Uno solo: un contraejemplo."
+        },
+        {
+          "frente": "(a + b)² =",
+          "reverso": "a² + 2ab + b²."
+        },
+        {
+          "frente": "$1.000.000 al 10 % de interés compuesto durante 2 años",
+          "reverso": "1.000.000 × 1,1² = $1.210.000."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Un estudiante afirma: «Para todo número natural n, el resultado de n² + n + 1 es un número primo». ¿Cuál argumento es correcto?",
+          "opciones": [
+            "Es falsa, porque con n = 4 da 21, que no es primo",
+            "Es verdadera, porque con n = 1, 2 y 3 da 3, 7 y 13, que son primos",
+            "Es verdadera, porque n² + n + 1 siempre es impar",
+            "Es falsa, porque con n = 1 da 3, que no es primo"
+          ],
+          "correcta": 0,
+          "porque": "Con n = 4 resulta 16 + 4 + 1 = 21 = 3 × 7, que no es primo, y un solo contraejemplo basta para tumbar un «para todo». Que funcione con 1, 2 y 3 no lo prueba, y ser impar no garantiza ser primo."
+        },
+        {
+          "pregunta": "Una población de bacterias se triplica cada hora. Si al empezar hay 200, ¿cuántas hay 4 horas después?",
+          "opciones": [
+            "2.400",
+            "16.200",
+            "5.400",
+            "48.600"
+          ],
+          "correcta": 1,
+          "porque": "Triplicar cada hora es multiplicar por 3 cuatro veces: 200 × 3⁴ = 200 × 81 = 16.200. El 2.400 trata el crecimiento como si fuera lineal (200 × 3 × 4), y el 5.400 se queda una hora corto."
+        }
+      ],
+      "temas": [
+        "Regla general de una sucesión",
+        "Regla general de un patrón",
+        "Crecimiento exponencial",
+        "Modelo exponencial a partir de una tabla",
+        "Interés compuesto",
+        "Cuadrado de una suma"
+      ]
+    },
+    {
+      "id": "L-MAT-09",
+      "titulo": "Si el lado se duplica, ¿el área también? La regla k, k², k³",
+      "componente": "Geométrico-métrico",
+      "competencia": "Argumentación",
+      "minutos": 10,
+      "gancho": "Una pizza de 40 cm de diámetro parece el doble de una de 20 cm, pero trae cuatro veces más pizza. Entender por qué te salva de una trampa muy común en geometría.",
+      "idea": "Si una figura se agranda o se reduce **k veces** sin deformarse, sus **longitudes** se multiplican por **k**, su **área** por **k²** y su **volumen** por **k³**.",
+      "explicacion": [
+        "Dos figuras son **semejantes** cuando una es una ampliación o una reducción de la otra: tienen los mismos ángulos y todas sus longitudes están en la misma proporción. Ese número es la **razón de semejanza k**. Una foto ampliada, un mapa y una maqueta son figuras semejantes al original.",
+        "¿Por qué el área crece con k²? Porque el área tiene **dos dimensiones** y cada una se multiplica por k. Un cuadrado de 3 cm de lado tiene 9 cm²; si duplicas el lado a 6 cm, tiene 36 cm²: **cuatro veces** más. El **perímetro**, en cambio, solo se duplica: pasa de 12 cm a 24 cm.",
+        "El volumen tiene **tres dimensiones**, así que crece con **k³**. Si una maqueta está a escala 1:50, cada longitud real es 50 veces la de la maqueta, el área real es 50² = 2.500 veces y el volumen real es 50³ = **125.000** veces el de la maqueta.",
+        "Con la **semejanza de triángulos** se miden alturas sin subirse a nada: a la misma hora, un palo de 2 m da una sombra de 3 m y un árbol da una sombra de 12 m. Los triángulos que forman cada objeto con su sombra son semejantes, así que el árbol mide 2 × (12 ÷ 3) = **8 m**.",
+        "Ojo: tener el mismo perímetro **no** significa tener la misma área. Un rectángulo de 9 × 1 y un cuadrado de 5 × 5 tienen los dos 20 de perímetro, pero sus áreas son 9 y 25. Entre todos los rectángulos con el mismo perímetro, el de mayor área es el **cuadrado**."
+      ],
+      "ejemplo": {
+        "enunciado": "Un arquitecto de Medellín hace la maqueta de un edificio a escala 1:100. En la maqueta, la fachada tiene un área de 600 cm² y el edificio ocupa un volumen de 12.000 cm³. ¿Cuál es el área real de la fachada en m² y el volumen real del edificio en m³?",
+        "pasos": [
+          "Identifica k: escala 1:100 significa que cada longitud real es 100 veces la de la maqueta, así que k = 100.",
+          "Área: se multiplica por k² = 10.000. La fachada real tiene 600 × 10.000 = 6.000.000 cm².",
+          "Convierte: como 1 m² = 10.000 cm², 6.000.000 cm² son 600 m².",
+          "Volumen: se multiplica por k³ = 1.000.000. Como 1 m³ = 1.000.000 cm³, los 12.000 cm³ de la maqueta equivalen a 12.000 m³ reales.",
+          "Comprueba con medidas: si la maqueta mide 20 cm × 30 cm × 20 cm, el edificio mide 20 m × 30 m × 20 m: fachada de 20 × 30 = 600 m² y volumen de 12.000 m³. Coincide."
+        ],
+        "respuesta": "La fachada real mide 600 m² y el edificio ocupa 12.000 m³. Multiplicar todo por 100 daría una fachada de apenas 6 m², absurda para un edificio: en áreas se usa k² y en volúmenes, k³."
+      },
+      "truco": "Antes de multiplicar por la escala, pregúntate cuántas dimensiones tiene lo que te piden: longitud (k), área (k²) o volumen (k³). Y al revés: si te dan cuántas veces creció el área y te piden las longitudes, saca raíz cuadrada; si te dan el volumen, raíz cúbica.",
+      "errores": [
+        "Creer que al duplicar el lado se duplica el área. Evítalo comparando un cuadrado de lado 1 con uno de lado 2: sus áreas son 1 y 4.",
+        "Pensar que igual perímetro significa igual área. Evítalo comparando un rectángulo alargado con un cuadrado del mismo perímetro.",
+        "En semejanza de triángulos, emparejar lados que no se corresponden. Evítalo emparejando por ángulos: se corresponden los lados opuestos al mismo ángulo en los dos triángulos.",
+        "Aplicar la escala de un plano a un área sin elevarla al cuadrado. Evítalo pasando primero las longitudes a la realidad y calculando el área después."
+      ],
+      "tarjetas": [
+        {
+          "frente": "Si las longitudes se multiplican por k, ¿por cuánto se multiplica el área?",
+          "reverso": "Por k²."
+        },
+        {
+          "frente": "Si las longitudes se multiplican por k, ¿por cuánto se multiplica el volumen?",
+          "reverso": "Por k³."
+        },
+        {
+          "frente": "Si el lado de un cuadrado se triplica, ¿qué pasa con su área?",
+          "reverso": "Se multiplica por 9."
+        },
+        {
+          "frente": "Escala 1:50: ¿cuántas veces más volumen tiene lo real?",
+          "reverso": "50³ = 125.000 veces."
+        },
+        {
+          "frente": "Entre rectángulos de igual perímetro, ¿cuál tiene más área?",
+          "reverso": "El cuadrado."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Una caja de cartón se reemplaza por otra semejante, con todas sus medidas al doble. ¿Cuántas veces más volumen tiene la nueva?",
+          "opciones": [
+            "2 veces",
+            "4 veces",
+            "6 veces",
+            "8 veces"
+          ],
+          "correcta": 3,
+          "porque": "El volumen tiene tres dimensiones y cada una se duplica: 2 × 2 × 2 = 8. Las 4 veces son lo que crece el área de cada cara, que tiene solo dos dimensiones."
+        },
+        {
+          "pregunta": "Dos lotes cuadrados son semejantes y el área del grande es 9 veces la del pequeño. Juliana dice que el lado del grande es 9 veces el del pequeño. ¿Es correcto?",
+          "opciones": [
+            "Sí, porque las áreas y los lados crecen en la misma proporción",
+            "No: el lado es 4,5 veces mayor, porque el área se reparte entre dos dimensiones",
+            "No: el lado es el triple, porque el área crece con el cuadrado de la razón",
+            "No se puede saber sin conocer las medidas exactas de los lotes"
+          ],
+          "correcta": 2,
+          "porque": "Si el lado se multiplica por k, el área se multiplica por k². Como k² = 9, k = 3: el lado del grande es el triple. El 4,5 sale de dividir 9 entre 2, pero las dimensiones se multiplican, no se suman."
+        },
+        {
+          "pregunta": "Un palo de 1,5 m da una sombra de 2 m. A la misma hora, un poste da una sombra de 8 m. ¿Cuánto mide el poste?",
+          "opciones": [
+            "6 m",
+            "10,7 m",
+            "9,5 m",
+            "4 m"
+          ],
+          "correcta": 0,
+          "porque": "Los triángulos que forman cada objeto con su sombra son semejantes. La sombra del poste es 4 veces la del palo (8 ÷ 2), así que el poste mide 4 × 1,5 = 6 m. Los 10,7 m salen de poner la razón al revés (8 × 2 ÷ 1,5)."
+        }
+      ],
+      "temas": [
+        "Cómo cambia el área al duplicar el lado",
+        "Escala y volumen de una maqueta",
+        "Semejanza de triángulos",
+        "Escalas en un plano",
+        "Relación entre perímetro y área"
+      ]
+    },
+    {
+      "id": "L-MAT-10",
+      "titulo": "Que los datos no te engañen: gráficas, muestras y azar",
+      "componente": "Aleatorio",
+      "competencia": "Argumentación",
+      "minutos": 12,
+      "gancho": "Un comercial dice que «9 de cada 10 odontólogos recomiendan» una crema dental: ¿a cuántos les preguntaron y quién los escogió? En las preguntas más difíciles de la prueba muchas veces no hay que calcular, sino descubrir dónde está el truco.",
+      "idea": "Para juzgar una conclusión sacada de datos, pregúntate tres cosas: ¿la **gráfica** está bien hecha?, ¿la **muestra** representa a todos?, ¿el **razonamiento sobre el azar** es correcto? Si una falla, la conclusión no se sostiene.",
+      "explicacion": [
+        "**Gráficas engañosas.** Si el eje vertical no empieza en 0, una diferencia pequeña parece enorme: dos barras de 50 y 52, con el eje arrancando en 48, se dibujan de 2 y 4 unidades de alto, y una parece el doble de la otra. Antes de comparar alturas, **mira dónde empieza el eje** y compara los números, no los dibujos.",
+        "**Muestras sesgadas.** Una encuesta solo sirve para hablar de un grupo si la muestra lo **representa**. Preguntar en un gimnasio cuánta gente hace ejercicio, o hacer por internet una encuesta sobre el uso de internet, da resultados inflados. Que la muestra sea **grande** no arregla que esté **mal escogida**.",
+        "**Eventos independientes.** Una moneda no tiene memoria: si salieron cinco caras seguidas, la probabilidad de cara en el siguiente lanzamiento sigue siendo **1/2**. Lo mismo en la lotería: los números que «no han salido» no tienen más probabilidad. Creer lo contrario se llama la **falacia del jugador**.",
+        "**Al menos uno.** Para la probabilidad de que algo pase **al menos una vez**, es más fácil calcular la de que **no pase nunca** y restarla de 1. Al lanzar dos dados, la probabilidad de que ninguno sea 6 es 5/6 × 5/6 = 25/36, así que la de sacar al menos un 6 es 1 − 25/36 = **11/36**, no 2/6.",
+        "**Correlación no es causa.** Que dos cosas suban juntas no prueba que una cause la otra. En diciembre suben las ventas de natilla y también los quemados con pólvora, pero la natilla no quema a nadie: las fiestas de fin de año explican las dos cosas. Ante una conclusión del tipo «A produce B», busca un tercer factor."
+      ],
+      "ejemplo": {
+        "enunciado": "Una alcaldía publica una gráfica de barras: en 2024 se atendieron 1.020 personas en un programa de salud y en 2025, 1.080. El eje vertical empieza en 1.000, así que la barra de 2025 se ve cuatro veces más alta que la de 2024. El titular dice: «¡La atención se cuadruplicó!». ¿Es válida esa conclusión?",
+        "pasos": [
+          "Lee el eje: empieza en 1.000, no en 0. Las barras solo muestran lo que pasa de 1.000: 20 en 2024 y 80 en 2025. Por eso una se ve cuatro veces más alta que la otra.",
+          "Compara los números reales: de 1.020 a 1.080 hay un aumento de 60 personas.",
+          "Calcula el cambio relativo: 60 ÷ 1.020 ≈ 0,059, es decir, cerca de un 6 %.",
+          "Contrasta con el titular: cuadruplicarse sería pasar a 4 × 1.020 = 4.080 personas. El aumento fue real, pero pequeño."
+        ],
+        "respuesta": "No es válida: la atención creció cerca de un 6 % (60 personas más); no se cuadruplicó. La gráfica exagera porque el eje vertical no empieza en 0."
+      },
+      "truco": "En las preguntas de argumentación, cada opción suele traer una conclusión y una razón. Descarta primero las que traen una razón falsa o que no viene al caso, aunque la conclusión suene bien. La correcta tiene las dos cosas: una conclusión cierta y la razón que de verdad la sostiene.",
+      "errores": [
+        "Comparar el tamaño de las barras sin leer los números del eje. Evítalo mirando siempre dónde empieza el eje vertical.",
+        "Creer que una muestra grande siempre es confiable. Evítalo preguntando cómo se escogió: mil personas mal escogidas dicen menos que cien bien escogidas.",
+        "Pensar que después de una racha «ya toca» el resultado contrario. Evítalo recordando que la moneda y el dado no tienen memoria: cada lanzamiento es independiente.",
+        "Sumar probabilidades para calcular «al menos uno» (1/6 + 1/6 = 2/6). Evítalo con el complemento: 1 menos la probabilidad de que no pase ninguno."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué revisas primero en una gráfica de barras?",
+          "reverso": "Dónde empieza el eje vertical y en qué unidades está."
+        },
+        {
+          "frente": "¿Una muestra grande corrige el sesgo?",
+          "reverso": "No: si está mal escogida, sigue sesgada."
+        },
+        {
+          "frente": "Cinco caras seguidas: ¿probabilidad de cara en el sexto lanzamiento?",
+          "reverso": "1/2: los lanzamientos son independientes."
+        },
+        {
+          "frente": "¿Cómo se calcula la probabilidad de «al menos uno»?",
+          "reverso": "1 − P(ninguno)."
+        },
+        {
+          "frente": "Dos cosas suben juntas: ¿una causa la otra?",
+          "reverso": "No necesariamente: un tercer factor puede causar las dos."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Para saber cuántos bogotanos usan la ciclovía, se encuesta a 2.000 personas un domingo en plena ciclovía, y el 90 % dice que la usa cada semana. ¿Qué se puede concluir?",
+          "opciones": [
+            "Que el 90 % de los bogotanos usa la ciclovía cada semana",
+            "Nada confiable sobre toda la ciudad: la muestra se tomó justo entre quienes están usando la ciclovía",
+            "Que la encuesta es válida, porque 2.000 personas es una muestra grande",
+            "Que el 10 % de los bogotanos no sabe montar en bicicleta"
+          ],
+          "correcta": 1,
+          "porque": "Quien está en la ciclovía un domingo casi seguro la usa, así que la muestra está sesgada a favor del sí. Que sean 2.000 personas no lo arregla: una muestra grande pero mal escogida sigue sin representar a toda la ciudad."
+        },
+        {
+          "pregunta": "Un jugador ha lanzado un dado normal 4 veces y nunca le ha salido 6. Dice: «En el próximo lanzamiento es más probable que salga 6, porque ya le toca». ¿Qué se le puede responder?",
+          "opciones": [
+            "Tiene razón: después de cuatro lanzamientos sin 6, la probabilidad sube a 1/2",
+            "Tiene razón: la probabilidad sube a 5/6",
+            "No tiene razón: la probabilidad baja, porque el 6 está saliendo poco en ese dado",
+            "No tiene razón: la probabilidad sigue siendo 1/6, porque el dado no recuerda los lanzamientos anteriores"
+          ],
+          "correcta": 3,
+          "porque": "Cada lanzamiento es independiente de los anteriores: el dado no lleva la cuenta. La probabilidad de sacar 6 sigue siendo 1/6, sin importar la racha. Pensar que «ya le toca» es la falacia del jugador."
+        },
+        {
+          "pregunta": "Se lanza una moneda tres veces. ¿Cuál es la probabilidad de obtener al menos una cara?",
+          "opciones": [
+            "3/8",
+            "1/2",
+            "7/8",
+            "3/4"
+          ],
+          "correcta": 2,
+          "porque": "Lo contrario de «al menos una cara» es «ninguna cara», o sea, tres sellos: 1/2 × 1/2 × 1/2 = 1/8. Entonces la probabilidad pedida es 1 − 1/8 = 7/8. El 3/8 es la probabilidad de exactamente una cara, que es otra pregunta."
+        }
+      ],
+      "temas": [
+        "Gráficas engañosas",
+        "Sesgo en una muestra",
+        "Independencia de eventos",
+        "Probabilidad de al menos uno"
+      ]
+    }
+  ]
+}

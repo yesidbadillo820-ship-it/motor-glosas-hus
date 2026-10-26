@@ -36,6 +36,23 @@ MENCION_DE_LETRA = re.compile(r"opci[oó]n(?:es)?\s+[A-D]\b")
 #: Opciones que traen su propia letra escrita ("A) ...") tampoco resisten el barajado.
 ETIQUETA_AL_INICIO = re.compile(r"^\s*[A-Da-d][).\-]\s")
 
+#: Por azar, la correcta sería la opción más larga en una de cada cuatro
+#: preguntas. Si pasa mucho más seguido, quien practica aprende a escoger por el
+#: largo y no por el tema, y el puntaje estimado sale inflado.
+TOPE_CORRECTA_MAS_LARGA: float = 0.35
+#: Por debajo de estas preguntas en un área, el porcentaje no dice nada.
+MINIMO_PARA_MEDIR_LARGO: int = 8
+#: Una correcta que mide esto veces la segunda opción más larga, y además estas
+#: letras de más, se delata sola aunque el área en conjunto esté bien.
+VECES_MAS_LARGA, LETRAS_DE_MAS = 1.5, 15
+
+
+def _correcta_es_la_mas_larga(p: Pregunta) -> bool:
+    """La correcta es la opción más larga, sin empate."""
+    largos = [len(o) for o in p.opciones]
+    return largos[p.correcta] == max(largos) and largos.count(max(largos)) == 1
+
+
 #: Carpeta donde viven los archivos JSON del banco.
 DIRECTORIO_BANCO: Path = Path(__file__).parent / "banco"
 
@@ -284,10 +301,31 @@ def revisar_banco(banco: Banco) -> list[str]:
             avisos.append(
                 f"{p.id}: alguna opción viene con su letra escrita adentro; eso se rompe al barajar"
             )
+        largos = [len(o) for o in p.opciones]
+        segunda = sorted(largos)[-2]
+        if (
+            largos[p.correcta] >= VECES_MAS_LARGA * segunda
+            and largos[p.correcta] - segunda >= LETRAS_DE_MAS
+        ):
+            avisos.append(
+                f"{p.id}: la respuesta correcta es mucho más larga que las otras opciones y se "
+                "delata sola"
+            )
 
     for area in ORDEN_AREAS:
-        if not banco.por_area(area):
+        del_area = banco.por_area(area)
+        if not del_area:
             avisos.append(f"{AREAS[area].nombre}: no tiene ninguna pregunta")
+            continue
+        largas = sum(1 for p in del_area if _correcta_es_la_mas_larga(p))
+        if len(del_area) >= MINIMO_PARA_MEDIR_LARGO and largas > TOPE_CORRECTA_MAS_LARGA * len(
+            del_area
+        ):
+            avisos.append(
+                f"{AREAS[area].nombre}: la respuesta correcta es la opción más larga en "
+                f"{largas} de {len(del_area)} preguntas. Quien practique aprende a escoger por "
+                "el largo: hay que alargar distractores"
+            )
 
     for nombre_area, competencias in banco.cobertura().items():
         for competencia, cuantas in competencias.items():

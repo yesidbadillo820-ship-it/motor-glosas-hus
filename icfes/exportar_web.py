@@ -17,6 +17,7 @@ from pathlib import Path
 from .almacen import Configuracion
 from .banco import Banco
 from .dominio import AREAS, ORDEN_AREAS
+from .lecciones import Leccion, cargar_lecciones
 from .plan import (
     FASES,
     MINUTOS_POR_BLOQUE,
@@ -36,8 +37,50 @@ MARCA_INICIO = "/*<DATOS>*/"
 MARCA_FIN = "/*</DATOS>*/"
 
 
-def construir_datos(banco: Banco, config: Configuracion | None = None) -> dict:
-    """Arma el diccionario que la aplicación web lleva adentro."""
+def _leccion_a_dict(lec: Leccion) -> dict:
+    """Una lección como la lee la aplicación web."""
+    return {
+        "id": lec.id,
+        "area": lec.area.value,
+        "titulo": lec.titulo,
+        "componente": lec.componente,
+        "competencia": lec.competencia,
+        "minutos": lec.minutos,
+        "gancho": lec.gancho,
+        "idea": lec.idea,
+        "explicacion": list(lec.explicacion),
+        "ejemplo": {
+            "enunciado": lec.ejemplo.enunciado,
+            "pasos": list(lec.ejemplo.pasos),
+            "respuesta": lec.ejemplo.respuesta,
+        },
+        "truco": lec.truco,
+        "errores": list(lec.errores),
+        "tarjetas": [{"frente": t.frente, "reverso": t.reverso} for t in lec.tarjetas],
+        "chequeo": [
+            {
+                "pregunta": c.pregunta,
+                "opciones": list(c.opciones),
+                "correcta": c.correcta,
+                "porque": c.porque,
+            }
+            for c in lec.chequeo
+        ],
+        "temas": list(lec.temas),
+    }
+
+
+def construir_datos(
+    banco: Banco,
+    config: Configuracion | None = None,
+    lecciones: tuple[Leccion, ...] | None = None,
+) -> dict:
+    """Arma el diccionario que la aplicación web lleva adentro.
+
+    Si no se pasan ``lecciones``, se cargan las de ``icfes/lecciones/``.
+    """
+    if lecciones is None:
+        lecciones = cargar_lecciones()
     preguntas = [
         {
             "id": p.id,
@@ -94,6 +137,7 @@ def construir_datos(banco: Banco, config: Configuracion | None = None) -> dict:
     }
     datos: dict = {
         "preguntas": preguntas,
+        "lecciones": [_leccion_a_dict(lec) for lec in lecciones],
         "areas": areas,
         "plan": plan,
         "escalas": escalas,
@@ -113,6 +157,7 @@ def exportar(
     destino: Path,
     config: Configuracion | None = None,
     plantilla: Path | None = None,
+    lecciones: tuple[Leccion, ...] | None = None,
 ) -> Path:
     """Escribe la aplicación web en ``destino`` y devuelve la ruta.
 
@@ -122,6 +167,7 @@ def exportar(
         config: si se pasa, la app arranca ya configurada con la fecha del
             examen y la meta.
         plantilla: ruta alterna de la plantilla (se usa en las pruebas).
+        lecciones: las lecciones que van embebidas; por defecto, las del repositorio.
     """
     origen = plantilla or PLANTILLA
     if not origen.is_file():
@@ -135,7 +181,7 @@ def exportar(
             f"La plantilla debe traer {MARCA_INICIO} … {MARCA_FIN} para inyectar los datos"
         )
 
-    datos = construir_datos(banco, config)
+    datos = construir_datos(banco, config, lecciones)
     # ``</script>`` dentro de una cadena JSON cerraría la etiqueta antes de
     # tiempo y rompería la página. Se escapa la barra.
     serializado = json.dumps(datos, ensure_ascii=False).replace("</", "<\\/")

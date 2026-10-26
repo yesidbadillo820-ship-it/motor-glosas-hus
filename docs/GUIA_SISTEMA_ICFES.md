@@ -36,16 +36,52 @@ computador.
 Es un solo archivo HTML que se abre con doble clic. Sirve en el celular y en
 el computador, no necesita internet y guarda tu avance en el navegador.
 
-Trae seis pantallas:
+Trae ocho pantallas:
 
 | Pantalla | Qué tiene |
 |---|---|
-| **Inicio** | Cuenta regresiva, tus cuatro cifras del día, **los bloques que te tocan hoy** con un botón para empezar cada uno, la línea de tu puntaje en el año y las barras por área con la marca de la meta. |
-| **Estudiar** | Repaso del día, cuaderno de errores, tus competencias más flojas con un botón para practicarlas, y práctica libre con filtros de área, competencia, dificultad y «solo las que fallé». |
+| **Inicio** | Tu nivel y tus puntos, el anillo de la **meta del día**, el porcentaje del curso que llevas, la frase del día, **las tres misiones de hoy**, la siguiente lección que te conviene, el reto relámpago, **tu ruta hasta el examen** con las fases del plan, los bloques que te tocan hoy, la línea de tu puntaje y las barras por área. |
+| **Aprende** | Las lecciones por área: gancho, idea clave, explicación, **ejemplo resuelto paso a paso**, el truco para el examen, los errores que cuestan puntos, **tarjetas de memoria que se voltean** y un chequeo final. Al terminar: practicar ese tema o seguir con la siguiente. |
+| **Estudiar** | Reto relámpago, tarjetas de memoria, repaso del día, cuaderno de errores, tus competencias más flojas con un botón para practicarlas, y práctica libre con filtros de área, competencia, dificultad y «solo las que fallé». |
+| **Logros** | Tu nivel, tus récords, las **26 medallas** con lo que te falta para cada una, y el **diploma**, que se gana terminando todas las lecciones y acertando al menos una vez cada pregunta del banco. |
 | **Simulacro** | Los tiempos reales del examen, el reparto por área que va a tener tu simulacro y el historial. |
 | **Progreso** | Proyección al día del examen, tu línea del año, una mini gráfica por cada área, competencias de la más floja a la más firme, el cuaderno de errores con el remedio de cada causa, el calendario de constancia y las preguntas que has fallado más de una vez. |
 | **Plan** | Las cuatro fases con sus fechas y el detalle de cualquier semana. |
 | **Ajustes** | Fecha, meta, horas, copia de seguridad de tu avance y la explicación honesta de qué significan los puntajes. |
+
+**Cuando abres la app por primera vez**, un asistente de cuatro pasos te
+pregunta tu nombre, la fecha del examen, tu meta y tu tiempo, y arma el plan.
+
+### El juego del estudio
+
+Estudiar un año entero para un examen se abandona si no se siente avance. Por
+eso todo lo que haces suma, y se ve:
+
+| Qué haces | Qué ganas |
+|---|---|
+| Aciertas una pregunta | 10 puntos (XP), más un bono si vienes en **racha de aciertos** (hasta 20) |
+| Fallas una pregunta | 2 puntos por intentarlo: equivocarse aquí sale gratis |
+| Terminas una lección | 30 puntos, y 10 más si el chequeo sale perfecto |
+| Terminas un simulacro | 60 puntos |
+| Cumples la meta del día o una misión | 15 a 25 puntos |
+| Desbloqueas una medalla | 20 a 300 puntos, según la medalla |
+
+Los puntos suben de **nivel**, con nombre: Aspirante, Curioso, Constante,
+Estratega, Analista, Experto, Maestro, Élite y **Leyenda del 500**.
+
+- **Meta del día:** un número de preguntas (15 si no lo cambias, en Ajustes).
+- **Misiones:** cada día tres, que no cambian en todo el día: la meta, y dos
+  más entre terminar una lección, hacer un reto, acertar cinco seguidas, poner
+  al día el repaso, repasar tarjetas o practicar tu área más floja.
+- **Reto relámpago:** 60 segundos de preguntas cortas, una tras otra, contra tu
+  récord. Las que fallas se explican al final.
+- **Celebraciones:** sonido (se apaga en Ajustes o con el botón del parlante),
+  confeti y avisos. Nunca interrumpen un reto ni un simulacro con reloj: lo que
+  ganes ahí se celebra al terminar. Si el sistema pide menos movimiento, no hay
+  confeti.
+
+Nada de esto cambia el plan ni el puntaje estimado: eso sigue saliendo de las
+mismas reglas de la consola.
 
 Durante las preguntas: **cronómetro con el ritmo del examen** (un punto verde
 que se pone ámbar y luego rojo cuando te pasas del tiempo), atajos de teclado
@@ -129,8 +165,9 @@ algo, se cambia ahí y todo el sistema queda actualizado.
 | Inglés | 55 | 1 | — | 55 |
 | **Total calificable** | **254** | **13** | **120** | **134** |
 
-- El cuadernillo trae **278 preguntas**: las 24 de más son de pilotaje y no dan
-  puntaje (el ICFES las usa para calibrar exámenes futuros).
+- El cuadernillo trae **278 preguntas**: las 24 de más son del cuestionario
+  socioeconómico (11 en la primera sesión y 13 en la segunda) y no dan puntaje.
+  Fuente: Guía de orientación Saber 11.° 2025-2 del ICFES, tabla 1.
 - Son **dos sesiones de 4 horas y 30 minutos** cada una.
 - **Lectura Crítica** se responde completa en la primera sesión; **Inglés**
   completo en la segunda.
@@ -182,9 +219,11 @@ la forma más rápida de que un plan de un año se abandone:
    Saber 11. Los cuadernillos con preguntas oficiales los publica el ICFES
    gratis en su página: úsalos también.
 
-3. **Los simulacros van "a escala".** El banco tiene 110 preguntas y el examen
-   real 254, así que un simulacro completo sale más corto, conservando la
-   proporción por área y los segundos por pregunta. Entrena el ritmo pero
+3. **Los simulacros van "a escala".** El banco tiene 260 preguntas, pero no en
+   la proporción del examen real (254): en Ciencias (54 de 58) y en Inglés (52 de
+   55) tiene menos de las que trae el cuadernillo. Por eso un simulacro completo
+   sale un poco más corto, conservando la proporción por área y los segundos por
+   pregunta. Entrena el ritmo pero
    **no** entrena el cansancio de las 4 h 30. Para eso hay que hacer, al
    menos, los cuadernillos oficiales completos.
 
@@ -220,10 +259,48 @@ Reglas que el sistema verifica solo (`python -m icfes banco`):
   barajan en cada práctica para que no te aprendas la posición, así que una
   letra escrita en la explicación quedaría mentirosa. Nombra el contenido:
   *«el distractor "300 g" sale de…»*.
+- **La correcta no puede delatarse por larga.** Si la respuesta buena es
+  siempre la opción más detallada, quien practica aprende a escoger «la más
+  larga» y el puntaje estimado sale inflado. La revisión avisa cuando, en un
+  área, la correcta es la más larga en más del 35 % de las preguntas (el azar
+  daría 25 %), o cuando una sola mide 1,5 veces la segunda opción más larga.
+  Se arregla alargando distractores con algo plausible pero falso.
 - Los ids no se pueden repetir.
 
 Después de agregar preguntas, corre `python -m icfes banco`. Si dice
 «el banco está bien», ya quedaron.
+
+---
+
+## 5 b. Cómo agregar lecciones
+
+Las lecciones viven en `icfes/lecciones/`, un JSON por área, igual que el
+banco. Cada lección lleva:
+
+```json
+{
+  "id": "L-MAT-03",
+  "titulo": "Corto y con gancho",
+  "componente": "Numérico-variacional",
+  "competencia": "Formulación y ejecución",
+  "minutos": 8,
+  "gancho": "Una pregunta o un dato que dé ganas de leer.",
+  "idea": "La idea clave en una o dos frases.",
+  "explicacion": ["De 2 a 6 párrafos cortos."],
+  "ejemplo": {"enunciado": "…", "pasos": ["paso 1", "paso 2"], "respuesta": "…"},
+  "truco": "El atajo para el día del examen.",
+  "errores": ["De 1 a 4 errores comunes, con cómo evitarlos."],
+  "tarjetas": [{"frente": "pregunta corta", "reverso": "respuesta corta"}],
+  "chequeo": [{"pregunta": "…", "opciones": ["", "", "", ""], "correcta": 0, "porque": "…"}],
+  "temas": ["temas del banco relacionados, si los hay"]
+}
+```
+
+Reglas que se verifican solas (`python -m icfes banco` las muestra al final):
+el componente y la competencia existen en el área; de 3 a 6 tarjetas; un
+chequeo de 2 o 3 preguntas con cuatro opciones; un «porque» que enseñe (30
+caracteres o más) y que no nombre letras, porque las opciones se barajan; y
+cada componente del área con al menos una lección.
 
 ---
 
@@ -234,6 +311,7 @@ Después de agregar preguntas, corre `python -m icfes banco`. Si dice
 | `icfes/dominio.py` | Cómo es el examen: áreas, pesos, competencias, tiempos. |
 | `icfes/puntaje.py` | Puntaje 0-100 por área y global 0-500. Metas por área. |
 | `icfes/banco.py` | Carga, valida, filtra y baraja las preguntas. |
+| `icfes/lecciones.py` | Carga y valida las lecciones de `icfes/lecciones/`. |
 | `icfes/repaso.py` | Repetición espaciada (SM-2), sin programar nada después del examen. |
 | `icfes/plan.py` | El plan por fases hasta el día del examen. |
 | `icfes/simulacro.py` | Arma y califica simulacros con la estructura real. |
