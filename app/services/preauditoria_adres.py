@@ -496,7 +496,7 @@ def _filas_de_bitacora(texto: str) -> list[dict]:
         raise ValueError(
             "La bitácora no trae las columnas FACTURA y ACCION (títulos leídos: "
             f"{leidos[:300] or 'ninguno'}). Revise que sea el CSV del ajustador de "
-            "detallados. El detallado que ya tenía el paquete no se tocó."
+            "detallados."
         )
     # El texto entero, no renglón por renglón: una OBSERVACION entre comillas
     # puede traer un salto de línea.
@@ -506,10 +506,7 @@ def _filas_de_bitacora(texto: str) -> list[dict]:
     next(con_datos, None)  # los títulos
     filas = [dict(zip(titulos, fila)) for fila in con_datos]
     if not filas:
-        raise ValueError(
-            "La bitácora solo trae los títulos, sin ningún renglón del detallado. "
-            "El detallado que ya tenía el paquete no se tocó."
-        )
+        raise ValueError("La bitácora solo trae los títulos, sin ningún renglón del detallado.")
     return filas
 
 
@@ -520,7 +517,25 @@ def importar_bitacora(db: Session, contenido: bytes, *, paquete_id: int) -> int:
     bitácora (ver `_filas_de_bitacora`).
     """
     texto = contenido.decode("utf-8-sig", errors="replace")
-    filas = _filas_de_bitacora(texto)
+    try:
+        filas = _filas_de_bitacora(texto)
+    except ValueError as e:
+        # Revisión en contra del 24-10-2026: la pantalla carga primero el
+        # reporte, que ya borra el detallado del paquete, y después la
+        # bitácora. Decir «el detallado no se tocó» era falso en ese camino:
+        # se dice lo que de verdad hay en la base.
+        tiene = (
+            db.query(ItemDetalladoAdresRecord)
+            .filter(ItemDetalladoAdresRecord.paquete_id == paquete_id)
+            .count()
+        )
+        sigue = (
+            f"El detallado que ya tenía el paquete ({tiene} "
+            f"{'renglón' if tiene == 1 else 'renglones'}) no se tocó."
+            if tiene
+            else "El paquete quedó sin detallado: suba la bitácora correcta."
+        )
+        raise ValueError(f"{e} {sigue}") from e
     db.query(ItemDetalladoAdresRecord).filter(
         ItemDetalladoAdresRecord.paquete_id == paquete_id
     ).delete(synchronize_session=False)

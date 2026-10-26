@@ -290,6 +290,34 @@ class TestCargue:
         assert r.status_code == 400, r.text
         assert "FACTURA y ACCION" in r.json()["detail"]
 
+    def test_al_recargar_el_paquete_no_dice_que_el_detallado_sigue(self, client):
+        """Revisión en contra del 24-10-2026 (arreglo 14). La pantalla carga
+        primero el reporte, que borra el detallado del paquete, y después la
+        bitácora. Si la bitácora no servía, el aviso decía «El detallado que ya
+        tenía el paquete no se tocó», y el paquete había quedado sin él."""
+        p1 = client.post(
+            "/glosas-adres/importar",
+            files={"archivo": ("ReporteGlosasReclamPAQUETE 31068.xlsx", _reporte_bytes())},
+        ).json()["paquete_id"]
+        client.post(
+            "/glosas-adres/importar-bitacora",
+            data={"paquete_id": str(p1)},
+            files={"archivo": ("B.csv", BITACORA_CSV)},
+        )
+        # Se recarga el mismo paquete, como lo hace la pantalla, con una bitácora mala.
+        p2 = client.post(
+            "/glosas-adres/importar",
+            files={"archivo": ("ReporteGlosasReclamPAQUETE 31068.xlsx", _reporte_bytes())},
+        ).json()["paquete_id"]
+        r = client.post(
+            "/glosas-adres/importar-bitacora",
+            data={"paquete_id": str(p2)},
+            files={"archivo": ("B.csv", b"NUMERO;VALOR\nHUS1;100")},
+        )
+        assert r.status_code == 400
+        assert "no se tocó" not in r.json()["detail"]
+        assert "quedó sin detallado" in r.json()["detail"]
+
 
 class TestConsulta:
     def test_buscar_autocompleta_por_pedazo_de_factura(self, client, paquete):
