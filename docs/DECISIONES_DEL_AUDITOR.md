@@ -1715,6 +1715,22 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     - el valor de la tarifa sale del tarifario confirmado en la pieza 3b,
       cuando lleguen las muestras de Excel.
 
+    Ese mismo día, ante lo que mostró el mapa del motor, escogió también entre
+    las opciones que le dio Claude:
+    - **Glosa de tarifa (TA) con contrato confirmado y todavía no leído: «Como
+      EPS con contrato (Recomendado)».** El motor ya no usa el texto fijo de
+      «sin contrato» ni el código RE9602. Escribe la IA, con la orden de no
+      citar cláusulas, porcentajes ni valores que no haya leído, y sale con el
+      código que lleva una EPS con contrato. El dictamen directo (la plantilla
+      sin IA) queda apagado para estos casos.
+    - **Lo que dice el papel: «"El contrato suscrito" (Recomendado)».** El papel
+      dice «EL CONTRATO SUSCRITO ENTRE LA ESE HUS Y <EPS>», sin el nombre del
+      archivo interno ni el correo de quien lo confirmó. El archivo, el año y
+      quién lo confirmó se ven solo en la pantalla del auditor.
+    - **Si la malla y el share no coinciden: «Manda la malla (Recomendado)».**
+      El share se usa solo cuando la malla no conoce a esa EPS. Cuando la malla
+      se actualice, entra lo nuevo.
+
   → *Sin preguntar:* así. *(26-10-2026 · chat, con el inventario de 1.545
   archivos del share · `bitacora/2026-10-26_…contratos-y-tarifas…`)*
 
