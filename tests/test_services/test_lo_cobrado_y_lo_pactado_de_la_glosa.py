@@ -182,3 +182,82 @@ def test_la_vista_previa_lo_muestra_y_no_multiplica_por_cien():
     assert r["cifras_de_la_entidad"]["se_contradice"] is True
     r = asyncio.run(correr("se glosa por la radiografia $50.000,00"))
     assert r["valor_objetado"] == 50000
+
+
+# ─── Revisión en contra de la pieza 3a (26-10-2026) ────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        # El exceso glosado no es lo cobrado (cifras-1).
+        "TA0201 SE OBJETA MAYOR VALOR COBRADO POR $15.000, VALOR PACTADO $65.000 SEGUN CONTRATO",
+        "SE FACTURA UN MAYOR VALOR DE $15.000 FRENTE A LA TARIFA PACTADA DE $65.000",
+        "MAYOR VALOR COBRADO DE $12.600, TARIFA PACTADA $45.000",
+        "mayor valor cobrado $97.671 tarifa contratada $300.000",
+        "MAYOR VALOR COBRADO EN EXCESO $20.000 TARIFA PACTADA $80.000",
+        # Lo que no tiene forma de plata: CUPS, códigos, años, porcentajes (cifras-2/3, flujos-2).
+        "TA0801 - COBRO POR ENCIMA DE LA TARIFA PACTADA - CUPS 890302 - CONSULTA - Valor facturado: $ 85.000",
+        "TA5801 - MAYOR VALOR COBRADO EN CESAREA - 740001 CESAREA - VALOR PACTADO $1.200.000",
+        "SE FACTURA EL CODIGO 39145 Y LA TARIFA PACTADA ES $120.000",
+        "MAYOR VALOR COBRADO EN CONSULTA, SE COBRA SEGUN SOAT 2026 $95.000 Y ESTA PACTADO EN $80.000",
+        "MAYOR VALOR COBRADO SE COBRA 100% SOAT Y ESTA PACTADO EN $80.000",
+        "MAYOR VALOR COBRADO. SE COBRA A SOAT -10% Y LA TARIFA PACTADA ES SOAT -20%",
+        "TA0201 SE OBJETA MAYOR VALOR COBRADO. VALOR FACTURADO $48.000. TARIFA PACTADA DE SOAT -15 %.",
+        "SE COBRA SEGÚN RESOLUCIÓN 054 DE 2026 $95.000 Y ESTA PACTADO EN $80.000, MAYOR VALOR",
+    ],
+)
+def test_no_lee_como_plata_lo_que_no_es_lo_cobrado(texto):
+    r = leer(texto)
+    assert r is None or not r["se_contradice"], r
+
+
+def test_el_renglon_del_bloque_1_solo_cambia_si_la_glosa_se_contradice():
+    """N06 (FAMISANAR, incubadora): valores por unidad y 3 unidades. El renglón
+    no puede dar el valor de una unidad como lo cobrado (regla de Yesid del 05-10)."""
+    from app.services.glosa_ia_prompts import build_user_prompt
+
+    n06 = (
+        "TA0201 SE OBJETA DIFERENCIA DE $ 660300 DE 3 UNIDAD(ES), VALOR UNITARIO CONTRATADO "
+        "PARA LA FECHA 279,900 EQUIVALENTE A TARIFA VALOR UNITARIO FACTURADO POR IPS $ 500,000"
+    )
+    p = build_user_prompt(n06, "", "TA0201", "FAMISANAR", valor_objetado="$ 660.300")
+    renglon = next(l for l in p.splitlines() if l.startswith("• Valor facturado"))
+    assert "no escribas un valor facturado" in renglon and "$500.000" not in renglon
+
+
+def test_las_cifras_que_dicta_el_motor_no_se_borran_como_inventadas():
+    """«50 mil»: el punto 1 dicta «$50.000» y la red de valores inventados no lo
+    reconocía (cifras-4)."""
+    from app.services.glosa_service import _cifras_de_la_entidad_legitimas
+
+    assert _cifras_de_la_entidad_legitimas(
+        "se glosa mayor valor: se cobró 50 mil y está pactado en 80 mil"
+    ) == ("$50.000", "$80.000", "$30.000")
+    assert _cifras_de_la_entidad_legitimas("glosa por soportes") == ()
+
+
+def test_sin_la_fecha_citar_lo_que_dice_la_propia_glosa_no_es_afirmar_la_tarifa():
+    """cifras-5: el punto 1 dicta «según la propia glosa»; el freno de la ficha
+    sin fecha no puede tomarlo como que el hospital afirma la tarifa."""
+    from app.services import contrato_sin_fecha as csf
+
+    texto = (
+        "SEGÚN LA PROPIA GLOSA, EL VALOR COBRADO FUE DE $50.000 Y EL VALOR PACTADO ES DE "
+        "$80.000, POR LO QUE NO HAY MAYOR VALOR COBRADO."
+    )
+    assert csf.afirmaciones_del_contrato(texto, "NUEVA EPS") == []
+
+
+@pytest.mark.parametrize(
+    "texto", ["se glosa la consulta por valor de $50.000,00.", "$50.000,00, revisar"]
+)
+def test_la_vista_previa_lee_la_cifra_con_el_punto_de_la_frase(texto):
+    import asyncio
+
+    from app.api.routers.analizar import preview_glosa
+
+    r = asyncio.run(
+        preview_glosa(request=None, payload={"texto": texto, "eps": ""}, current_user=None, db=None)
+    )
+    assert r["valor_objetado"] == 50000

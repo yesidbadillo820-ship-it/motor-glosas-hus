@@ -3896,7 +3896,7 @@ async def preview_glosa(
             # borraban todos los signos). Formato colombiano, como en todo el motor.
             from app.utils.moneda import parse_valor_cop
 
-            v = float(parse_valor_cop(m_simple.group(1)) or 0)
+            v = float(parse_valor_cop(m_simple.group(1).rstrip(".,")) or 0)
             if 0 < v < 1_000_000_000:
                 valores["objetado"] = v
 

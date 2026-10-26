@@ -426,16 +426,19 @@ _RE_CANTIDAD_DE_UNIDADES = re.compile(
 # etiqueta de la otra clase (en «VALOR COBRADO, ESTÁ PACTADO EN $80.000» esa
 # cifra es lo pactado, no lo cobrado).
 _CIFRA = r"\$?\s*(\d[\d.,]*\d(?:\s*MIL\b)?|\d+\s*MIL\b)"
-_SIN_PACTO = r"(?:(?!PACTAD|CONTRATAD|CONVENID|TARIFA)[^\d$.;]){0,40}?"
+# El exceso glosado («MAYOR VALOR COBRADO POR $15.000», «UN MAYOR VALOR DE…»,
+# «EN EXCESO», «DIFERENCIA DE») no es lo cobrado (revisión en contra, 26-10).
+_SIN_PACTO = r"(?:(?!PACTAD|CONTRATAD|CONVENID|TARIFA|MAYOR|EXCESO|DIFERENCIA)[^\d$.;]){0,40}?"
 _SIN_COBRO = r"(?:(?!COBR|FACTUR)[^\d$.;]){0,40}?"
 _LO_COBRADO = [
     re.compile(rf"\bSE\s+(?:COBR|FACTUR)(?:A|AN|Ó|O|ARON)\b{_SIN_PACTO}{_CIFRA}"),
     re.compile(
-        rf"\bVALOR\s+(?:UNITARIO\s+)?(?:COBRAD|FACTURAD)[OA]S?\b"
+        rf"(?<!MAYOR )\bVALOR\s+(?:UNITARIO\s+)?(?:COBRAD|FACTURAD)[OA]S?\b"
         rf"(?:\s+POR\s+(?:\w+\s+){{0,3}})?{_SIN_PACTO}{_CIFRA}"
     ),
     re.compile(
-        rf"\b(?:COBRAD|FACTURAD)[OA]S?\s+(?:POR\s+(?:\w+\s+){{0,3}})?(?:EN\s+|DE\s+)?{_CIFRA}"
+        rf"(?<!MAYOR VALOR )\b(?:COBRAD|FACTURAD)[OA]S?\s+(?:POR\s+(?:\w+\s+){{0,3}})?"
+        rf"(?:EN\s+|DE\s+)?{_CIFRA}"
     ),
 ]
 _LO_PACTADO = [
@@ -447,7 +450,7 @@ _LO_PACTADO = [
     re.compile(rf"\bTARIFA\s+(?:PACTADA|CONTRATADA|CONVENIDA)\b{_SIN_COBRO}{_CIFRA}"),
     re.compile(
         rf"\bVALOR\s+(?:UNITARIO\s+)?(?:PACTAD|CONTRATAD|CONVENID)[OA]\b"
-        rf"(?:(?!COBR|FACTUR)[^\d$]){{0,140}}?{_CIFRA}"
+        rf"(?:(?!COBR|FACTUR)[^\d$.;]){{0,140}}?{_CIFRA}"
     ),
     re.compile(
         rf"\b(?:SUPERIOR|INFERIOR|MAYOR|MENOR)\s+(?:A\s+LA\s+TARIFA\s+PACTADA|AL?\s+(?:LO\s+)?"
@@ -464,6 +467,19 @@ _ALEGA_MAYOR_VALOR = re.compile(
 _SIGUE_EN_LA_LISTA = re.compile(r"\s*(?:,|Y\b|E\b)\s*\$?\s*(\d[\d.,]*\d)")
 
 
+def _tiene_forma_de_plata(t: str, ini: int, fin: int) -> bool:
+    """¿El número es plata? Con «$» delante, separador de miles o «MIL», y sin
+    «%» detrás. Un CUPS, un código SOAT, un año, un porcentaje o el número de
+    una resolución no lo son (revisión en contra del 26-10: «SOAT -10%» salía
+    como $10 cobrados y «CUPS 890302» como $890.302 pactados)."""
+    crudo = t[ini:fin]
+    if re.match(r"\s*%", t[fin:]):
+        return False
+    if "MIL" in crudo or re.search(r"\d[.,]\d{3}", crudo):
+        return True
+    return "$" in t[max(0, ini - 3) : ini]
+
+
 def _cifras_por_etiqueta(patrones: list, t: str) -> dict:
     from app.utils.moneda import parse_valor_cop
 
@@ -471,6 +487,8 @@ def _cifras_por_etiqueta(patrones: list, t: str) -> dict:
     for p in patrones:
         for m in p.finditer(t):
             if _es_pedazo_de_un_codigo(t, m.start(1), m.end(1)):
+                continue
+            if not _tiene_forma_de_plata(t, m.start(1), m.end(1)):
                 continue
             v = float(parse_valor_cop(m.group(1)) or 0)
             if v > 0:
@@ -492,7 +510,7 @@ def cobrado_y_pactado_de_la_glosa(texto: Optional[str]) -> Optional[dict]:
     Yesid del 05-10, GL-4919). Son cifras de la entidad, no del contrato: lo
     pactado de verdad lo dice el tarifario (pieza 3b).
     """
-    t = (texto or "").upper()
+    t = re.sub(r"\s+", " ", (texto or "").upper())
     if not t.strip():
         return None
     cobrado = _cifras_por_etiqueta(_LO_COBRADO, t)

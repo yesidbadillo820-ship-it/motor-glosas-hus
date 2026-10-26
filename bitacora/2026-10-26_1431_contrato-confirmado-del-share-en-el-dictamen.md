@@ -39,6 +39,39 @@ El contrato no sale de un solo lugar. Hay una ficha (`get_contrato`) y además t
   - el grabador de casos reales tomaba «PACIENTE NO IDENTIFICADO EN LOS SOPORTES» por un nombre y borraba «EN LOS SOPORTES» de todo el escrito;
   - el grabador ganó `--salida` y `--juntar`, porque en el PC el caso grabado dentro de `C:\motor-glosas\repo` se perdía con el autodespliegue.
 
+**Revisión en contra, antes del PR** (8 agentes: 4 revisores y un verificador por cada uno). Se confirmaron 13 hallazgos, todos arreglados con su prueba, y se descartaron 6:
+- **El dictamen directo volvía a salir** para ASMET cuando el servicio está en el catálogo oficial del HUS: el número de la Resolución 054 reemplazaba al que se había borrado, y el papel afirmaba «LA TARIFA APLICABLE ES LA PACTADA EN EL CONTRATO…». Ahora se apaga después del catálogo.
+- **Las entidades se cruzaban:**
+  - una reclamación SOAT de una aseguradora (por ejemplo «COMPAÑIA MUNDIAL DE SEGUROS S.A. SOAT») recibía el contrato ARL confirmado; la malla no lo hace (regla del 31-08);
+  - «SECRETARIA DE SALUD DE NORTE DE SANTANDER» recibía el de Santander.
+
+  Ahora el nombre de la EPS solo puede traer de más palabras de forma (EPS, S.A.S., SALUD, SUBSIDIADO…). Cualquier otra (NORTE, MUNICIPAL, SOAT…) la vuelve otra entidad.
+- **El lector de lo cobrado y lo pactado:**
+  - tomaba como plata porcentajes («SOAT -10 %» daba $10), años, CUPS, códigos SOAT y números de resolución. Ahora solo cuenta como plata un número con «$», con separador de miles o con «MIL», y sin «%» detrás;
+  - tomaba «MAYOR VALOR COBRADO POR $15.000» (el exceso) como lo cobrado. Ya no.
+- **El banco de plantillas servía la TA-G08** («acuerdo tácito… ausencia de contrato escrito») a la EPS confirmada, y el freno no la paraba. Ahora la aparta, y si el escrito lo dice, queda NO LISTO.
+- **El punto del descuento** mandaba a llamarlo «unilateral» aunque el contrato no se ha leído. Ahora pide que la entidad diga en qué parte del contrato se apoya.
+- **El renglón «Valor facturado» del BLOQUE 1** cambiaba con cualquier par de cifras, incluso por unidad (el caso N06, regla de Yesid del 05-10). Ahora solo cambia cuando la glosa se contradice.
+- **Otros arreglos:**
+  - con «50 mil» la red de valores inventados borraba el argumento principal;
+  - sin la fecha del servicio, «según la propia glosa» caía en el freno del contrato;
+  - la nota al auditor decía que el párrafo traía la tarifa y salía de la malla;
+  - el ámbar de «POSIBLE EXTEMPORÁNEA» quedaba gris;
+  - la pastilla del código perdió el color por familia;
+  - la vista previa no leía «$50.000,00.» con el punto de la frase.
+- **Descartados:**
+  - cruzar el punto 1 con el tarifario: es la pieza 3b;
+  - escribir la frase del punto 1 en código fijo;
+  - las casillas del papel cuando la IA desobedece: ya existía;
+  - «N/A (PLANTILLA)» como paciente: ya existía, y ahora va rotulado;
+  - otros rellenos del grabador: ya existía;
+  - un nombre real junto a «NO IDENTIFICADO»: casi imposible en la práctica.
+- **Comprobado de punta a punta** con los guiones de los revisores, con la IA simulada:
+  - ASMET con CUPS del catálogo ya no sale por el dictamen directo;
+  - la aseguradora SOAT sigue con el texto fijo y el RE9602;
+  - el escrito con «en ausencia de contrato» y la plantilla TA-G08 quedan NO LISTO.
+- **Visto y no tocado** (ya pasaba): el motor marca como «aseguradora SOAT» cualquier glosa cuyo texto diga «SOAT». Lo que le ordenaba decir «no hay contrato» ya no sale para la EPS confirmada.
+
 **Comprobado:**
 - con pruebas que fallaban antes y pasan ahora;
 - con la verificación completa en VERDE.

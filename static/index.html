@@ -1377,6 +1377,7 @@ body.dark #p-conciliacion .form-card{background:var(--bg-card)}
 .pill-code{background:var(--c-navy);color:#fff}
 .pill-time{background:var(--c-red-light);color:var(--c-red)}
 .pill-time.ok{background:var(--c-green-light);color:var(--c-green)}
+.pill-time.warn{background:var(--c-amber-light);color:var(--c-amber)}
 .pill-gray{background:var(--bg);color:var(--text3);border:1px solid var(--border)}
 .pill-teal{background:var(--c-teal-light);color:var(--c-teal)}
 .pill-etapa{background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-weight:700}
@@ -23077,7 +23078,7 @@ function pintarCabeceraResultado(d){
   var sinPac = !pac || /NO IDENTIFICAD|^N\/?A$/i.test(pac);
   var msg = String(d.mensaje_tiempo || '');
   var tono = d.color_tiempo
-    ? ({'bg-emerald-500': 'pill-time ok', 'bg-red-600': 'pill-time'}[d.color_tiempo] || 'pill-gray')
+    ? ({'bg-emerald-500': 'pill-time ok', 'bg-red-600': 'pill-time', 'bg-amber-500': 'pill-time warn'}[d.color_tiempo] || 'pill-gray')
     : (msg.indexOf('EXTEMPOR') >= 0 ? 'pill-time' : 'pill-time ok');
   return '<div class="res-header">'
     +'<div class="res-title">Defensa técnica</div>'

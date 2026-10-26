@@ -253,3 +253,73 @@ def test_no_llama_ajeno_al_contrato_que_cita_la_entidad(asmet):
 
     texto = "SEGÚN EL CONTRATO No. 4618-2019 LA TARIFA ES MENOR. MAYOR VALOR COBRADO."
     assert _parrafo_contrato_ajeno(texto, _ficha("ASMET SALUD"), "ASMET SALUD") == ""
+
+
+# ─── Revisión en contra de la pieza 3a (26-10-2026) ────────────────────────────
+
+
+class TestElEmparejamientoNoCruzaEntidades:
+    def test_la_aseguradora_soat_no_recibe_el_contrato_arl(self, base):
+        """La malla no le da a un pagador SOAT el contrato ARL (regla del 31-08)."""
+        _confirmar(base, "SEGUROS MUNDIAL", "contrato", "SEGUROS MUNDIAL\\MINUTA FIRMADA.pdf")
+        assert not _ficha("COMPAÑIA MUNDIAL DE SEGUROS S.A. SOAT UVB").get("_texto_no_leido")
+        assert not _ficha("SEGUROS MUNDIAL SOAT").get("_texto_no_leido")
+
+    def test_otra_secretaria_no_recibe_el_de_santander(self, base):
+        _confirmar(
+            base, "SECRETARIA DE SANTANDER", "contrato", "SECRETARIA DE SANTANDER\\C 1196.pdf"
+        )
+        assert _ficha("SECRETARIA DE SALUD DE SANTANDER").get("_texto_no_leido")
+        assert not _ficha("SECRETARIA DE SALUD DE NORTE DE SANTANDER").get("_texto_no_leido")
+        assert not _ficha("SECRETARIA DE SALUD MUNICIPAL DE BUCARAMANGA SANTANDER").get(
+            "_texto_no_leido"
+        )
+
+
+def test_el_dictamen_directo_no_sale_aunque_haya_tarifa_del_catalogo(asmet):
+    """El número del catálogo oficial (Resolución 054) reemplazaba al que se borró,
+    y el directo afirmaba la tarifa pactada (decisión de Yesid: queda apagado)."""
+    import inspect
+
+    from app.services import glosa_service
+
+    fuente = inspect.getsource(glosa_service)
+    i = fuente.index("# Si hay tarifa exacta del catálogo, usar ese contrato.")
+    tramo = fuente[i : fuente.index("if puede_emitir_directo(", i)]
+    assert "if _sin_leer:" in tramo and '_num_contrato_real = ""' in tramo
+
+
+def test_el_banco_no_sirve_plantillas_que_niegan_el_contrato(asmet):
+    from app.services.glosa_service import (
+        _contradice_la_ficha_contractual,
+        niega_un_contrato_de_la_malla,
+    )
+
+    tacito = (
+        "LA RELACIÓN SE HA EJECUTADO BAJO UN ACUERDO TÁCITO DE VOLUNTADES; LA AUSENCIA DE "
+        "CONTRATO ESCRITO NO PUEDE INVOCARSE."
+    )
+    assert niega_un_contrato_de_la_malla(tacito, "ASMET SALUD")
+    assert _contradice_la_ficha_contractual(tacito, _ficha("ASMET SALUD"))
+
+
+def test_el_punto_del_descuento_no_lo_llama_unilateral(asmet):
+    """Con el contrato sin leer no se sabe si el descuento es el pactado."""
+    from app.services.analizador_motivo_eps import bloque_puntos_a_refutar, extraer_puntos_eps
+
+    puntos = extraer_puntos_eps(
+        "TA0201 SE RECONOCE TARIFA SOAT CON DESCUENTO DEL 20% SEGUN CONTRATO. VALOR OBJETADO $10.000"
+    )
+    b = bloque_puntos_a_refutar(puntos, contrato_que_rige=_ficha("ASMET SALUD"))
+    assert "unilateral" not in b.lower() and "1602" not in b
+    assert "contrato suscrito" in b.lower()
+
+
+def test_la_nota_del_parrafo_dice_de_donde_salio_el_contrato(asmet):
+    from app.services.glosa_service import _nota_del_parrafo_tarifario
+
+    nota = _nota_del_parrafo_tarifario(
+        "LAS ATENCIONES SE RIGEN POR EL CONTRATO SUSCRITO ENTRE LA ESE HUS Y ASMET SALUD. "
+        "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE CONSTARÍA EL TOPE QUE ALEGA."
+    )
+    assert "confirmó coordinación" in nota and "malla" not in nota and "la tarifa" not in nota

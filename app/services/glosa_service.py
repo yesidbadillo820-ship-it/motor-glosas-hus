@@ -4170,6 +4170,11 @@ def _contradice_la_ficha_contractual(argumento: str, ficha, texto_glosa: str = "
             hallazgos_nl.append(
                 "afirma «SOAT PLENO» y la tarifa del contrato suscrito todavía no se ha leído"
             )
+        if not hallazgos_nl and _RE_NIEGA_EL_VINCULO.search(texto_nl):
+            hallazgos_nl.append(
+                "niega el vínculo («acuerdo tácito», «ausencia de contrato») y coordinación "
+                "confirmó el contrato suscrito"
+            )
         return hallazgos_nl
     if not argumento or not _hay_tarifa_pactada_de_verdad(ficha):
         return []
@@ -4214,7 +4219,11 @@ def niega_un_contrato_de_la_malla(texto: str, eps: str) -> bool:
     Con cualquier vigencia: el 16-09 quedó que nunca se niega un contrato que
     existe (`_premisa_del_contrato`); lo vencido es el plazo, no el vínculo.
     """
-    if not texto or not eps or not _hay_contrato_en_la_malla(eps):
+    if not texto or not eps:
+        return False
+    # MG-13 pieza 3a: también el contrato que confirmó coordinación (el banco
+    # servía la TA-G08, «acuerdo tácito… ausencia de contrato escrito»).
+    if not (_hay_contrato_en_la_malla(eps) or _hay_contrato_confirmado(eps)):
         return False
     return bool(_RE_NIEGA_EL_VINCULO.search(texto))
 
@@ -8681,6 +8690,32 @@ def _parrafo_tarifario_determinista(
             )
         )
     return " ".join(partes)
+
+
+def _nota_del_parrafo_tarifario(parrafo: str) -> str:
+    """Lo que se le cuenta al auditor sobre el párrafo de tarifa del motor.
+
+    MG-13 pieza 3a (26-10-2026): con el contrato que confirmó coordinación el
+    párrafo no lleva la tarifa ni salió de la malla, y la nota decía las dos
+    cosas (revisión en contra).
+    """
+    if "CONTRATO SUSCRITO ENTRE LA ESE HUS Y" in parrafo:
+        return (
+            "Agregué el párrafo con el contrato suscrito que confirmó coordinación (su "
+            "tarifario todavía no se ha leído)"
+            + (", y la exigencia de la cláusula del tope" if "TOPE QUE ALEGA" in parrafo else "")
+            + " — no redactado por la IA."
+        )
+    return (
+        (
+            "La glosa objetaba el tope tarifario. Agregué el párrafo con el "
+            "contrato, la tarifa y la exigencia de la cláusula del tope"
+            if "TOPE QUE ALEGA" in parrafo
+            else "Agregué el párrafo con el contrato que regía el día del servicio y su tarifa"
+        )
+        + (", y la cuenta con el anexo del contrato" if "CONSTA EN" in parrafo else "")
+        + " — armado con los datos de la malla contractual, no redactado por la IA."
+    )
 
 
 def _antes_de_la_peticion(argumento: str, parrafo: str) -> str:
@@ -13398,6 +13433,19 @@ def _hay_contrato_en_la_malla(eps: str) -> bool:
         return False
 
 
+def _cifras_de_la_entidad_legitimas(texto_glosa: str) -> tuple:
+    """Las cifras que el punto 1 de la EPS le dicta a la IA, como las escribe
+    (`_pesos`). Si la glosa dice «50 mil», el texto no trae «50.000», y la red de
+    valores inventados cambiaba el argumento principal por «el valor objetado
+    consignado en el expediente» (revisión en contra del 26-10)."""
+    from app.utils.parsers_glosa import _pesos
+
+    c = _cobrado_y_pactado(texto_glosa or "")
+    if not c or not c["se_contradice"]:
+        return ()
+    return (_pesos(c["cobrado"]), _pesos(c["pactado"]), _pesos(c["diferencia"]))
+
+
 def _hay_contrato_confirmado(eps: str) -> bool:
     """¿La ficha del motor es la del contrato que confirmó coordinación?
 
@@ -17048,16 +17096,13 @@ class GlosaService:
                     pacto_sin_cifra=_pacto_soat_en_palabras(info_tarifa),
                 )
                 _num_contrato_real = ""
+                _sin_leer = False
                 try:
                     from app.services.glosa_ia_prompts import get_contrato
 
                     _ctr = get_contrato(str(data.eps), _fecha_servicio)
                     _num_contrato_real = _ctr.get("numero", "") if _ctr else ""
-                    # MG-13 pieza 3a (decisión de Yesid del 26-10): la plantilla
-                    # directa afirma la tarifa del contrato; con el texto sin
-                    # leer no se emite (`puede_emitir_directo` exige el número).
-                    if _ctr and _ctr.get("_texto_no_leido"):
-                        _num_contrato_real = ""
+                    _sin_leer = bool(_ctr and _ctr.get("_texto_no_leido"))
                 except Exception:
                     pass
                 # Si hay tarifa exacta del catálogo, usar ese contrato.
@@ -17068,6 +17113,12 @@ class GlosaService:
                     )
                     if _ctr_cat:
                         _num_contrato_real = _ctr_cat
+                # MG-13 pieza 3a (decisión de Yesid del 26-10): la plantilla directa
+                # afirma la tarifa del contrato; con el texto sin leer no se emite,
+                # ni con el número del catálogo oficial (`puede_emitir_directo` exige
+                # el número). Va después del catálogo: antes, lo volvía a llenar.
+                if _sin_leer:
+                    _num_contrato_real = ""
 
                 if puede_emitir_directo(
                     _aud,
@@ -19261,21 +19312,7 @@ class GlosaService:
             try:
                 arg_ia = _antes_de_la_peticion(arg_ia, _parr_tar_final)
                 _correcciones_previas = list(locals().get("_correcciones_previas") or [])
-                _correcciones_previas.append(
-                    (
-                        "La glosa objetaba el tope tarifario. Agregué el párrafo con el "
-                        "contrato, la tarifa y la exigencia de la cláusula del tope"
-                        if "TOPE QUE ALEGA" in _parr_tar_final
-                        else "Agregué el párrafo con el contrato que regía el día del "
-                        "servicio y su tarifa"
-                    )
-                    + (
-                        ", y la cuenta con el anexo del contrato"
-                        if "CONSTA EN" in _parr_tar_final
-                        else ""
-                    )
-                    + " — armado con los datos de la malla contractual, no redactado por la IA."
-                )
+                _correcciones_previas.append(_nota_del_parrafo_tarifario(_parr_tar_final))
                 logger.info("[PARRAFO-TARIFARIO] puesto por el motor antes de la petición")
             except Exception as _e_ptf:  # nunca puede tumbar un dictamen
                 logger.debug(f"[PARRAFO-TARIFARIO] no se pudo poner: {_e_ptf}")
@@ -20919,6 +20956,7 @@ class GlosaService:
                     if isinstance(c, dict)
                 )
                 _extras_legitimos = (
+                    *_cifras_de_la_entidad_legitimas(_texto_glosa_input),
                     str(getattr(data, "numero_factura", "") or ""),
                     str(getattr(data, "numero_radicado", "") or ""),
                     str(getattr(data, "numero_contrato", "") or ""),

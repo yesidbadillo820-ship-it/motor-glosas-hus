@@ -372,6 +372,7 @@ def bloque_puntos_a_refutar(
     _desc_pactado = es_el_descuento_del_contrato(
         puntos.get("descuentos_citados") or puntos.get("descuento_aplicado"), contrato_que_rige
     )
+    _sin_leer = bool((contrato_que_rige or {}).get("_texto_no_leido"))
     nota_descuento = (
         f"⚠ El «{puntos['descuento_aplicado']}» que cita la glosa es lo que pacta el "
         "contrato del BLOQUE 1 "
@@ -458,7 +459,16 @@ def bloque_puntos_a_refutar(
             "VALOR FACTURADO según el contrato/manual aplicable."
         )
         n += 1
-    if puntos.get("descuento_aplicado") and not _desc_pactado:
+    if puntos.get("descuento_aplicado") and not _desc_pactado and _sin_leer:
+        # MG-13 pieza 3a (26-10-2026): el contrato lo confirmó coordinación pero
+        # no se ha leído: no se sabe si ese descuento es el pactado.
+        partes.append(
+            f"  {n}. La EPS aplica un descuento («{puntos['descuento_aplicado']}»). Exígele "
+            "que señale en qué parte del contrato suscrito se apoya, sin afirmar que es o "
+            "que no es el pactado: el motor todavía no ha leído ese contrato."
+        )
+        n += 1
+    elif puntos.get("descuento_aplicado") and not _desc_pactado:
         partes.append(
             f"  {n}. La EPS aplica un descuento unilateral "
             f'("{puntos["descuento_aplicado"]}") — invoca Art. 871 '

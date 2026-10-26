@@ -74,3 +74,20 @@ def test_render_result_la_usa():
     i = HTML.index("function renderResult(")
     cuerpo = HTML[i : HTML.index("\nfunction ", i + 10)]
     assert "var cabecera = pintarCabeceraResultado(d);" in cuerpo
+
+
+def test_el_ambar_del_motor_se_ve_como_aviso():
+    """POSIBLE EXTEMPORÁNEA … VERIFICAR llega en ámbar: no puede quedar gris."""
+    h = _cabecera(
+        {**GL_6763, "mensaje_tiempo": "POSIBLE EXTEMPORÁNEA", "color_tiempo": "bg-amber-500"}
+    )
+    assert "pill-time warn" in h
+    assert ".pill-time.warn{" in HTML
+
+
+def test_la_familia_del_codigo_sigue_dando_su_color():
+    js = (Path(__file__).resolve().parents[2] / "static" / "sinac-analizar-pro.js").read_text(
+        encoding="utf-8"
+    )
+    i = js.index("function transformarChips(")
+    assert "C[ÓO]DIGO" in js[i : i + 600]

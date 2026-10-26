@@ -638,6 +638,19 @@ def _palabras(texto: str) -> list[str]:
     return re.sub(r"[^A-Z0-9 ]", " ", _sin_tildes(texto)).split()
 
 
+# Las palabras de más que puede traer el nombre de la EPS sin volverla otra
+# entidad («ASMET SALUD EPS S.A.S. - SUBSIDIADO»). Cualquier otra —NORTE,
+# MUNICIPAL, SOAT…— cambia de entidad o de régimen, y entonces el contrato del
+# share no es el suyo (revisión en contra del 26-10: «SECRETARIA DE SALUD DE
+# NORTE DE SANTANDER» recibía el de Santander, y una aseguradora SOAT, el
+# contrato ARL; la malla tampoco se los da, regla del 31-08).
+_PALABRAS_DE_FORMA = {
+    "EPS", "EPSS", "EPSI", "ESS", "S", "A", "SA", "SAS", "LTDA", "DE", "DEL", "LA", "LAS",
+    "LOS", "EL", "Y", "SALUD", "ENTIDAD", "PROMOTORA", "COMPANIA", "CIA",
+    "CONTRIBUTIVO", "SUBSIDIADO", "REGIMEN",
+}  # fmt: skip
+
+
 def contrato_confirmado_para(eps: str) -> dict[str, Any] | None:
     """El contrato que confirmó coordinación para esta EPS, o None.
 
@@ -657,6 +670,7 @@ def contrato_confirmado_para(eps: str) -> dict[str, Any] | None:
         if (
             palabras
             and all(p in palabras_eps for p in palabras)
+            and palabras_eps - set(palabras) <= _PALABRAS_DE_FORMA
             and any(d.get("rol") == "contrato" for d in docs)
         ):
             candidatos.append((len(palabras), pagador, docs))

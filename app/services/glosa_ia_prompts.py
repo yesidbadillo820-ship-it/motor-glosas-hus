@@ -6632,7 +6632,7 @@ def build_user_prompt(
     from app.utils.parsers_glosa import _pesos, cobrado_y_pactado_de_la_glosa
 
     _cifras_entidad = cobrado_y_pactado_de_la_glosa(texto_glosa)
-    if not valor_facturado and _cifras_entidad:
+    if not valor_facturado and _cifras_entidad and _cifras_entidad["se_contradice"]:
         _renglon_valor_facturado = (
             "• Valor facturado   : — (no está en los datos de la factura). La entidad "
             f"escribe en su glosa que se cobró {_pesos(_cifras_entidad['cobrado'])} y que lo "
