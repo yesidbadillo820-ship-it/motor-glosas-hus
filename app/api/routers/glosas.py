@@ -1770,6 +1770,14 @@ def alertas(
 
 
 # ─── Sprint #6 — Vencen en próximas 24h (alerta máxima urgencia) ────────
+# Lo que en la bandeja ya no se cuenta como pendiente: la vista vencen_hoy de
+# «Mis glosas» y el aviso rojo de «vencen en 24 h» usan los mismos
+# (revisión en contra del 24-10-2026).
+_CERRADOS_EN_LA_BANDEJA = frozenset(
+    {"RESPONDIDA", "CONCILIADA", "LEVANTADA", "ACEPTADA", "RATIFICADA", "ARCHIVADA"}
+)
+
+
 @router.get("/vencen-24h")
 def glosas_vencen_24h(
     db: Session = Depends(get_db),
@@ -1797,12 +1805,22 @@ def glosas_vencen_24h(
     from sqlalchemy import and_, or_
 
     from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
+    from app.services.motor_vencimientos import ESTADOS_CERRADOS
     from app.services.vencimiento_dinamico import dias_vivos
 
+    # Revisión en contra del 24-10-2026: con el plazo vivo, toda glosa ya
+    # contestada de más de unas cuatro semanas daba 0 días y entraba al aviso
+    # (antes la frenaban los días guardados). Se cuenta lo mismo que muestra
+    # la vista vencen_hoy, que es la que abre «Ver y resolver ahora»: nada en
+    # un estado o un flujo cerrado, ni lo que ya no corre contra el reloj del
+    # hospital (radicada en la EPS, parcialmente aceptada). Se descarta en la
+    # base, para no cargar todas las respondidas.
+    cerrados = sorted(set(terminales) | _CERRADOS_EN_LA_BANDEJA | ESTADOS_CERRADOS)
     hace = datetime.now(timezone.utc).date() - timedelta(days=DIAS_HABILES_LIMITE_EXTEMPORANEA - 1)
     hace_dt = datetime(hace.year, hace.month, hace.day)
     base_q = db.query(GlosaRecord).filter(
-        GlosaRecord.estado.notin_(terminales),
+        or_(GlosaRecord.estado.is_(None), GlosaRecord.estado.notin_(cerrados)),
+        or_(GlosaRecord.workflow_state.is_(None), GlosaRecord.workflow_state.notin_(cerrados)),
         or_(
             GlosaRecord.dias_restantes <= 1,
             GlosaRecord.fecha_recepcion <= hace_dt,
@@ -1819,8 +1837,12 @@ def glosas_vencen_24h(
             | (GlosaRecord.gestor_nombre == current_user.email)
         )
 
+    from app.services.motor_vencimientos import esta_en_juego
+
     con_dias = []
     for g in base_q.all():
+        if not esta_en_juego(g):  # la misma regla, sin depender de mayúsculas
+            continue
         dias = dias_vivos(g)
         if dias is not None and dias <= 1:
             con_dias.append((dias, g))
@@ -2636,14 +2658,8 @@ def mis_asignaciones(
     if vista:
         vista_norm = vista.lower().strip()
         contratos_db = ContratoRepository(db).como_dict() or {}
-        terminales = {
-            "RESPONDIDA",
-            "CONCILIADA",
-            "LEVANTADA",
-            "ACEPTADA",
-            "RATIFICADA",
-            "ARCHIVADA",
-        }
+        terminales = _CERRADOS_EN_LA_BANDEJA
+        from app.services.motor_vencimientos import esta_en_juego
 
         # Vista "dictamen_obsoleto" — recorre el módulo dedicado. Cargamos
         # los IDs antes del filtro para no llamar dictamen_stale.es_stale
@@ -2671,7 +2687,13 @@ def mis_asignaciones(
             if vista_norm == "urgentes":
                 return score >= 85 and estado not in terminales
             if vista_norm == "vencen_hoy":
-                return dias <= 1 and estado not in terminales and wf not in terminales
+                # Lo mismo que cuenta el aviso rojo (/glosas/vencen-24h).
+                return (
+                    dias <= 1
+                    and estado not in terminales
+                    and wf not in terminales
+                    and esta_en_juego(g)
+                )
             if vista_norm == "aprobadas":
                 return wf == "APROBADA"
             if vista_norm == "requieren_soportes":

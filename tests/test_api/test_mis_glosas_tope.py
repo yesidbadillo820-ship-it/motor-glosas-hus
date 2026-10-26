@@ -156,3 +156,79 @@ class TestElSemaforoEsElDeHoy:
         fila = next(x for x in client.get("/glosas/mis-asignaciones").json() if x["id"] == g.id)
         assert (fila["dias_restantes"], fila["prioridad"]) == (12, "VERDE")
         assert g.id not in [x["id"] for x in client.get("/glosas/vencen-24h").json()["glosas"]]
+
+
+class TestElAvisoRojoSoloCuentaLoQueSigueEnJuego:
+    """Revisión en contra del 24-10-2026. Desde que el aviso rojo usa el plazo
+    de hoy, contaba como «vencen en 24 h» glosas ya respondidas, radicadas en
+    la EPS o parcialmente aceptadas: con 15 días guardados no entraban, con el
+    plazo vivo dan 0. Su botón «Ver y resolver ahora» abre la vista vencen_hoy,
+    que mostraba otra cifra."""
+
+    CASOS = [
+        ("RADICADA", "RADICADA", True),
+        ("RESPONDIDA", "RESPONDIDA", False),
+        ("RESPONDIDA", "RADICADA_EN_EPS", False),
+        ("PARCIALMENTE_ACEPTADA", "RESPONDIDA", False),
+        ("PARCIALMENTE_ACEPTADA", None, False),
+        ("RADICADA", None, True),
+    ]
+
+    def _sembrar(self, db):
+        from datetime import timedelta
+
+        ids = {}
+        for n, (estado, wf, _) in enumerate(self.CASOS):
+            g = _glosa(950 + n, estado=estado, dias=15)
+            g.workflow_state = wf
+            g.fecha_recepcion = ahora_utc() - timedelta(days=60)
+            db.add(g)
+            db.flush()
+            ids[g.id] = self.CASOS[n][2]
+        db.commit()
+        return ids
+
+    def test_el_aviso_y_su_vista_cuentan_lo_mismo(self, client, db_session):
+        ids = self._sembrar(db_session)
+        en_juego = {i for i, sigue in ids.items() if sigue}
+        aviso = {x["id"] for x in client.get("/glosas/vencen-24h").json()["glosas"]}
+        vista = {x["id"] for x in client.get("/glosas/mis-asignaciones?vista=vencen_hoy").json()}
+        assert aviso == en_juego
+        assert vista == en_juego
+
+    def test_no_carga_las_respondidas_para_descartarlas(self, client, db_session):
+        """Se descartan en la base: antes se cargaban todas y se les contaban
+        los días una por una (4 s con 10.000 glosas viejas)."""
+        from sqlalchemy import event
+
+        self._sembrar(db_session)
+        filas = []
+
+        @event.listens_for(db_session, "loaded_as_persistent")
+        def cargada(session, instancia):
+            filas.append(instancia.estado)
+
+        client.get("/glosas/vencen-24h")
+        assert "RESPONDIDA" not in filas and "PARCIALMENTE_ACEPTADA" not in filas, filas
+
+
+def test_el_conteo_de_dias_se_memoriza_con_la_misma_cifra():
+    from datetime import date, timedelta
+
+    from app.services import vencimiento_dinamico as vd
+    from app.services.extemporaneidad_texto import _cargar_feriados, _dias_habiles
+    from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
+
+    hoy = date(2026, 10, 26)
+    for atras in range(0, 400, 7):
+        base = hoy - timedelta(days=atras)
+        esperado = max(
+            0, DIAS_HABILES_LIMITE_EXTEMPORANEA - _dias_habiles(base, hoy, _cargar_feriados())
+        )
+        assert vd.dias_restantes_hoy(base, hoy) == esperado
+    # La segunda vuelta sale de la memoria, con la misma cifra.
+    antes = vd._consumidos.cache_info().hits
+    assert vd.dias_restantes_hoy(hoy - timedelta(days=70), hoy) == vd.dias_restantes_hoy(
+        hoy - timedelta(days=70), hoy
+    )
+    assert vd._consumidos.cache_info().hits > antes
