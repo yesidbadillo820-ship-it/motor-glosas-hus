@@ -429,6 +429,8 @@ def listar_en_vacaciones(
     """
     from datetime import datetime, timedelta, timezone as _tz
 
+    from app.core.tz import a_utc
+
     ahora = datetime.now(_tz.utc)
     en_7d = ahora + timedelta(days=7)
     rows = (
@@ -452,7 +454,8 @@ def listar_en_vacaciones(
             "activa_ahora": (
                 u.vacaciones_desde
                 and u.vacaciones_hasta
-                and u.vacaciones_desde <= ahora <= u.vacaciones_hasta
+                # Sin zona desde SQLite: se les pone antes de comparar (26-10-2026).
+                and a_utc(u.vacaciones_desde) <= ahora <= a_utc(u.vacaciones_hasta)
             ),
         }
         for u in rows
@@ -2381,8 +2384,12 @@ def yo_asistente_proactivo(
         .all()
     )
     actual_dec = actual_lev = prev_dec = prev_lev = 0
+    from app.core.tz import a_utc
+
     for g in decididas_q:
-        f = g.fecha_decision_eps
+        # 26-10-2026, caso real en el PC: SQLite devuelve la fecha sin zona y
+        # el comienzo del mes lleva zona; compararlas daba 500 cada 5 minutos.
+        f = a_utc(g.fecha_decision_eps)
         if not f:
             continue
         if f >= inicio_mes:

@@ -4413,11 +4413,14 @@ def _resolver_destino_con_vacaciones(db: Session, email: str) -> tuple[str, bool
     u = db.query(UsuarioRecord).filter(UsuarioRecord.email.ilike(email)).first()
     if not u:
         return email, False
+    # 26-10-2026: SQLite devuelve las fechas sin zona y «ahora» la lleva;
+    # compararlas así daba TypeError (500) apenas alguien tenía vacaciones
+    # con delegado. Mismo defecto que se vio en el PC con el asistente.
     if (
         u.vacaciones_desde
         and u.vacaciones_hasta
         and u.delega_a_email
-        and u.vacaciones_desde <= ahora <= u.vacaciones_hasta
+        and a_utc(u.vacaciones_desde) <= ahora <= a_utc(u.vacaciones_hasta)
     ):
         return u.delega_a_email, True
     return email, False
