@@ -120,3 +120,34 @@ class TestAsistenteProactivo:
         tipos = [a["tipo"] for a in d["acciones"]]
         assert "URGENTE" in tipos
         assert "IMPORTANTE" in tipos
+
+
+def test_con_decisiones_de_la_eps_no_se_cae(client, db_session):
+    """26-10-2026, caso real en el PC: «/usuarios/yo/asistente-proactivo» daba
+    500 cada 5 minutos con «can't compare offset-naive and offset-aware
+    datetimes». La fecha de la decisión de la EPS sale de la base sin zona
+    (SQLite) y el comienzo del mes se armaba con zona. Pasaba en cuanto el
+    gestor tenía una glosa con decisión de la EPS de este mes o del anterior."""
+    from datetime import timedelta
+
+    for n, (estado, hace) in enumerate(
+        [("LEVANTADA", 0), ("RATIFICADA", 0), ("LEVANTADA", 35), ("ACEPTADA", 40)]
+    ):
+        g = GlosaRecord(
+            eps="X",
+            paciente="X",
+            codigo_glosa="C",
+            valor_objetado=1000,
+            etapa="X",
+            estado=estado,
+            creado_en=ahora_utc(),
+            gestor_nombre="Alice",
+            dias_restantes=10,
+            factura=f"HUS{n}",
+        )
+        # Como la guarda el motor en SQLite: hora universal, sin zona.
+        g.fecha_decision_eps = (ahora_utc() - timedelta(days=hace)).replace(tzinfo=None)
+        db_session.add(g)
+    db_session.commit()
+    r = client.get("/usuarios/yo/asistente-proactivo")
+    assert r.status_code == 200, r.text
