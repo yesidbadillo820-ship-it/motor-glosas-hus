@@ -82,3 +82,12 @@ def test_vacia_con_filtros_lo_dice_y_ofrece_quitarlos():
 
 def test_el_semaforo_dice_que_es_el_de_la_importacion():
     assert ">Semáforo al importar</label>" in HTML
+
+
+def test_el_csv_usa_el_mismo_dia_que_la_pantalla_y_el_filtro():
+    """Revisión en contra del 24-10-2026 (arreglo 12). El filtro y la columna
+    Fecha pasaron al día de Colombia, pero el botón «CSV» seguía cortando el
+    texto: una glosa de las 8:30 p. m. del 24 salía con FECHA DE CARGUE 25."""
+    cuerpo = _funcion("exportCSV")
+    assert "histFechaBogota(g.creado_en)" in cuerpo
+    assert "g.creado_en.substring(0,10)" not in cuerpo

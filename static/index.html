@@ -28324,7 +28324,9 @@ function exportCSV(){
                'VALOR OBJETADO','GLOSA','FECHA DE CARGUE','CODIGO RESPUESTA','VALOR ACEPTADO','OBSERVACION'];
   var csv=headers.join(',')+'\n';
   histData.forEach(function(g){
-    var fechaCarga = g.creado_en ? g.creado_en.substring(0,10) : '';
+    // El día de Colombia, como la columna Fecha y el filtro (revisión en contra
+    // del 24-10-2026): cortar el texto daba el día en hora universal.
+    var fechaCarga = g.creado_en ? histFechaBogota(g.creado_en) : '';
     var fechaRec = g.fecha_recepcion ? g.fecha_recepcion.substring(0,10) : fechaCarga;
     csv+=[
       esc(fechaRec),
