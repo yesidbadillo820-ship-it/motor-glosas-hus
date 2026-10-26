@@ -1964,9 +1964,14 @@ async def _cronometro_middleware(request, call_next):
     """
     import time as _t
 
+    from app.core.vigia_conexiones import peticion_actual
+
     _inicio = _t.perf_counter()
     _estado = 500
     _por_detras = False
+    # Para que el vigía de conexiones sepa de qué petición es cada una
+    # (26-10-2026). La marca viaja con la petición hasta su hilo.
+    _marca = peticion_actual.set(f"{request.method} {request.url.path}")
     try:
         respuesta = await call_next(request)
         _estado = getattr(respuesta, "status_code", 200)
@@ -1988,6 +1993,7 @@ async def _cronometro_middleware(request, call_next):
                 )
         except Exception:  # noqa: BLE001 — medir no puede tumbar una petición
             pass
+        peticion_actual.reset(_marca)
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
