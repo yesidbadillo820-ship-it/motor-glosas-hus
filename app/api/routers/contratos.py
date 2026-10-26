@@ -222,8 +222,11 @@ def contratos_del_share(
     abre ningún archivo."""
     from app.services import contratos_share
 
-    share = dict(contratos_share.recorrer_con_memoria(forzar=volver_a_leer))
     confirmados = contratos_share.confirmados_por_pagador(db)
+    # Sin una conexión tomada mientras se lee el share: si \\Prime está lento,
+    # varias pantallas esperando así agotan las conexiones del motor.
+    db.close()
+    share = dict(contratos_share.recorrer_con_memoria(forzar=volver_a_leer))
     share["pagadores"] = [
         {**p, "confirmados": confirmados.get(p["pagador"], [])} for p in share.get("pagadores", [])
     ]
@@ -246,17 +249,20 @@ def confirmar_del_share(
     tarifario vigente de un pagador. Hasta entonces no entra al dictamen."""
     from app.services import contratos_share
 
+    email, rol_usuario = current_user.email, current_user.rol
+    db.close()  # sin una conexión tomada mientras se lee el share
+    share = contratos_share.leido_para_confirmar()
     try:
         c, nueva = contratos_share.confirmar(
-            db, body.pagador, body.rol, body.ruta_relativa, current_user.email
+            db, body.pagador, body.rol, body.ruta_relativa, email, share=share
         )
     except contratos_share.ConfirmacionRechazada as e:
         raise HTTPException(400, str(e)) from e
     if not nueva:
         return {"id": c.id, "pagador": c.pagador, "rol": c.rol, "ruta_relativa": c.ruta_relativa}
     AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
+        usuario_email=email,
+        usuario_rol=rol_usuario,
         accion="CONFIRMAR_DOCUMENTO_SHARE",
         tabla="contratos_share_confirmados",
         registro_id=c.id,

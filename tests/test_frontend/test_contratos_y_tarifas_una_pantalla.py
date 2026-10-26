@@ -81,7 +81,10 @@ def _render(datos: dict, rol: str = "COORDINADOR") -> str:
         + _funcion("escHtml")
         + HTML[i:j]
         + f"SHARE = {json.dumps(datos)}; shareRender();"
+        "var _av = _cajas['ctr-share-aviso'];"
         "console.log(JSON.stringify({estado: _cajas['ctr-share-estado'].textContent,"
+        " clase: _cajas['ctr-share-estado'].className,"
+        " aviso: _av.hidden ? null : _av.textContent,"
         " lista: _cajas['ctr-share-lista'].innerHTML}));"
     )
     r = subprocess.run(["node", "-e", guion], capture_output=True, text=True, timeout=60)
@@ -169,3 +172,88 @@ def test_sin_acceso_al_share_lo_dice():
     r = _render({"accesible": False, "aviso": "El motor no alcanza la carpeta.", "pagadores": []})
     assert r["estado"] == "El motor no alcanza la carpeta."
     assert r["lista"] == ""
+
+
+# ─── Revisión en contra del 26-10 ────────────────────────────────────────────
+
+
+def _node(guion: str):
+    if not shutil.which("node"):  # pragma: no cover
+        pytest.skip("node no está instalado en este entorno")
+    r = subprocess.run(["node", "-e", guion], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_el_buscador_y_el_enlace_directo_a_tarifas_llevan_a_la_pantalla_unica():
+    """«Ir a: Tarifas» en Ctrl+K y /#tarifas buscaban un botón que ya no
+    existe y decían «Panel no disponible»."""
+    i = HTML.index("var PANEL_ALIAS")
+    j = HTML.index("function sidebarTab(", i)
+    r = _node(
+        "var selectores = [], hechos = [], hay = true;"
+        "var document = {querySelector: function(q){ selectores.push(q);"
+        " return hay ? {click: function(){ hechos.push('click'); }} : null; }};"
+        "function sidebarTab(b, id){ hechos.push('sidebarTab:' + id); }"
+        + HTML[i:j]
+        + "var a = irAPanel('tarifas'), b = irAPanel('historial'); hay = false;"
+        "var c = irAPanel('no-existe');"
+        "console.log(JSON.stringify({selectores: selectores, hechos: hechos, r: [a, b, c]}));"
+    )
+    assert "'contratos'" in r["selectores"][0]
+    assert r["hechos"] == ["sidebarTab:tarifas", "click"]
+    assert r["r"] == [True, True, False]
+    # Y todos los caminos pasan por ahí.
+    assert "if(irAPanel(paneles[k])) cerrarSpotlight();" in HTML
+    assert "if(h) setTimeout(function(){ irAPanel(h); }, 50);" in HTML
+    assert "irAPanel('contratos');" in _funcion("accionSpotContrato")
+    assert "textContent.trim() === 'Contratos'" not in HTML
+
+
+def test_la_tecla_r_recarga_la_pantalla_unida():
+    assert "'p-contratos': 'contratosYTarifasRecargar'" in HTML
+    assert "'p-tarifas': 'cargarTarifas'" not in HTML
+    cuerpo = _funcion("contratosYTarifasRecargar")
+    assert "shareCargar(false);" in cuerpo and "cargarTarifas();" in cuerpo
+
+
+def test_ningun_texto_manda_a_una_pantalla_tarifas_que_ya_no_existe():
+    guia = (Path(__file__).resolve().parents[2] / "docs" / "CAPACITACION_GESTORES.md").read_text(
+        encoding="utf-8"
+    )
+    assert "pantalla <b>Tarifas</b>" not in HTML and "pestaña Tarifas" not in HTML
+    assert "sidebar → Tarifas)" not in guia
+
+
+def test_mientras_el_motor_lee_el_share_lo_dice_sin_marcarlo_como_error():
+    r = _render(
+        {
+            "accesible": False,
+            "leyendo": True,
+            "aviso": "El motor está leyendo el share y el servidor todavía no termina.",
+            "pagadores": [],
+        }
+    )
+    assert r["estado"].startswith("El motor está leyendo el share")
+    assert "error" not in r["clase"]
+
+
+def test_lo_que_no_se_pudo_leer_y_el_origen_de_la_propuesta_se_ven():
+    datos = _datos_coosalud()
+    datos["aviso"] = "3 carpeta(s) o archivo(s) del share no se pudo leer."
+    datos["pagadores"][0]["propuesta"]["origen"] = "malla_no_vigente"
+    r = _render(datos)
+    assert r["aviso"] == "⚠ 3 carpeta(s) o archivo(s) del share no se pudo leer."
+    assert "no rige hoy" in r["lista"]
+    datos.pop("aviso")
+    datos["pagadores"][0]["propuesta"]["origen"] = "malla_vigente"
+    r = _render(datos)
+    assert r["aviso"] is None and "ctr-share-nota" not in r["lista"]
+
+
+def test_confirmar_y_quitar_no_aceptan_doble_clic():
+    for nombre in ("shareConfirmar", "shareQuitar"):
+        i = HTML.index(f"async function {nombre}(")
+        cuerpo = HTML[i : HTML.index("\n}\n", i)]
+        assert "SHARE_GUARDANDO" in cuerpo and "_shareBotones(true);" in cuerpo
+        assert "finally{ SHARE_GUARDANDO = false; _shareBotones(false); }" in cuerpo

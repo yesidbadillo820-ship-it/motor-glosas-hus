@@ -12,6 +12,8 @@
 - A cada archivo le pone su tipo por el nombre: contrato, otrosí, tarifario, anexo tarifario, acta, carta de intención, propuesta, malla, correo, imagen o comprimido.
 - Por EPS, propone el contrato vigente, sus otrosíes y su tarifario. Para escoger usa los números de contrato de la malla del motor. Si la malla no tiene números para esa EPS, propone lo más nuevo.
 - Guarda la lectura 10 minutos, para no recorrer el share en cada clic. El botón «Volver a leer el share» la repite cuando se quiera.
+- Lee el share **una sola vez a la vez y por aparte**. Nadie espera más de 15 segundos: si el servidor está lento, la tarjeta muestra lo último leído y se actualiza sola cada 5 segundos.
+- Mientras lee, no tiene tomada ninguna conexión a la base. Ver «Revisión en contra», abajo.
 - Se probó con el inventario real de 1.545 archivos que mandó Yesid. Acierta en estas:
   - COOSALUD (contrato 68001C00060340-24);
   - SALUD MÍA, contributivo y subsidiado;
@@ -19,7 +21,8 @@
   - Dispensario (contrato 440);
   - FAMISANAR 2026;
   - COMPENSAR (CSS009-2024);
-  - Policía oncología.
+  - Policía oncología;
+  - POSITIVA (contrato 525 con sus otrosíes 2 y 3), después de la revisión en contra.
 
 **Pieza 2: una sola pantalla, y el coordinador confirma.**
 - En el menú queda un solo botón: **«Contratos y tarifas»**. Los enlaces viejos a «Tarifas» llevan a la misma pantalla.
@@ -37,6 +40,39 @@
 - La página no dio ningún error.
 - La captura destapó un defecto que las pruebas no veían: la carga manual quedaba por fuera del área que se desplaza, y eso aplastaba la tarjeta del share a 42 píxeles de alto. Se arregló, y una prueba nueva lo cuida.
 
+**Revisión en contra, antes del PR** (8 agentes: 4 revisores, cada uno con un enfoque, y 4 verificadores que intentaron tumbar cada hallazgo). Se confirmaron 17 hallazgos y se descartaron 3. Todo lo confirmado quedó arreglado, cada arreglo con su prueba:
+- **El más grave.** Mientras la pantalla esperaba al share, tenía tomada una conexión a la base. Con `\\Prime` lento, 15 pantallas abiertas (o 6 clics en «Volver a leer») agotaban las 15 conexiones del motor. Es la misma huella del congelón de las 9:46: un revisor lo reprodujo con el registro `[CONEXIONES]`. Además, cada «Volver a leer» hacía su propio recorrido completo, uno detrás de otro. Así quedó:
+  - la ruta suelta la conexión antes de tocar el share;
+  - se lee una sola vez a la vez, en un hilo aparte;
+  - nadie espera más de 15 segundos.
+- **Sin permiso sobre la carpeta**, la pantalla daba un error 500 genérico. Ahora dice que la cuenta del motor no tiene permiso.
+- **Lo que no se pudo leer se saltaba en silencio**: una carpeta sin permiso, o una ruta de más de 260 caracteres. Ahora se cuenta y se avisa en la tarjeta, y en Windows el motor lee con el prefijo de rutas largas. Con la raíz real, 61 archivos del inventario pasan de 260 caracteres.
+- **Doble clic en «Confirmar»** dejaba dos confirmaciones activas, y «Quitar» quitaba una sola. Ahora la base no deja dos activas del mismo documento, y los botones no responden mientras guardan.
+- **Confirmar ya no recorre el share entero** dentro de la petición: valida contra la lista que el coordinador tiene en pantalla.
+- **La propuesta:**
+  - si el número de contrato de la malla ya no rige y en el share hay un contrato de un año más nuevo, se proponen los dos;
+  - cada EPS dice de dónde salió su propuesta: «según la malla… no rige hoy» o «se propone el más reciente por su nombre»;
+  - cada Policía busca solo sus números (antes la general recibía también el de oncología);
+  - un tarifario que se llama «…ONCOLOGIA» va a oncología aunque esté en la carpeta de la general;
+  - «OT3-…-MINUTA» (POSITIVA) y «MODIFICACIÓN CONTRATO…» son otrosíes;
+  - «NOTIFICACION TERMINACION…» y «ENVIO CONTRATOS…» no son contratos;
+  - un `.txt` nunca se propone como contrato.
+- **Vigencia anterior:** 527 archivos (la mitad del share) quedaban a nombre de un pagador inventado, «CONTRATOS ESE HUS - EPS- EPSS Y SS». Ahora van a su EPS («COOSALUD 2014» → COOSALUD). COOSALUD pasó de 0 a 21 documentos de vigencias anteriores.
+- **La pantalla:**
+  - «Ir a: Tarifas» del buscador (Ctrl+K) y el enlace `/#tarifas` decían «Panel no disponible»: ahora llevan a la pantalla unida, abajo, a la carga de tarifas;
+  - la tecla R recarga la pantalla;
+  - el atajo del buscador a «Contratos» volvió a funcionar;
+  - dos textos de la página y la guía de gestores todavía mandaban a una pantalla «Tarifas» que ya no existe.
+- **Descartados:**
+  - confirmar un documento de vigencia anterior llamando al motor directamente: solo puede hacerlo coordinación, y es su decisión;
+  - otrosíes de otro contrato del mismo año: no pasa con los datos de hoy;
+  - guardar 10 minutos el «no se alcanza»: el botón «Volver a leer» ya lo resuelve.
+- **Revisado de nuevo en el navegador**, con una base nueva como la del PC:
+  - la tabla y su índice se crearon solos al arrancar;
+  - un doble clic dejó una sola confirmación;
+  - el auditor ve «lo confirma coordinación» en vez de los botones;
+  - el buscador lleva a «Contratos y tarifas».
+
 **Cosas que no cuadran en las carpetas** (se le dijeron a Yesid en el chat; no se tocó nada del share):
 - El contrato 2026 de Policía solo está dentro de un `.zip`. El motor no abre comprimidos, así que no lo puede proponer.
 - La malla más nueva está guardada en la carpeta de SEGUROS MUNDIAL.
@@ -49,7 +85,8 @@
 #### PENDIENTE
 - **Probarlo en el PC con el share de verdad**, después de fusionar:
   - abrir «Contratos y tarifas» y que la tarjeta diga «N EPS en el share»;
-  - si dice «El motor no alcanza la carpeta», revisar con qué cuenta corre el motor. Tiene que ser `cartera`: el 09-10 se comprobó que la cuenta `esehus\cpimiento` no ve `\\Prime`.
+  - si dice «El motor no alcanza la carpeta», revisar con qué cuenta corre el motor. Tiene que ser `cartera`: el 09-10 se comprobó que la cuenta `esehus\cpimiento` no ve `\\Prime`;
+  - si avisa que «N carpeta(s) o archivo(s) no se pudo leer», mirar cuáles. El prefijo de rutas largas de Windows (`\\?\UNC\…`) se probó aquí solo como texto: en el contenedor no hay Windows. Con él, los 61 archivos de más de 260 caracteres deberían leerse.
 - **Pieza 3:** leer los Excel de tarifas «TARIFAS ESE HUS 2025- <EPS>.xlsx» y las resoluciones del HUS (054, 124 y 283, y RESOLUCIONES CONSOLIDADAS). Así el tarifario que confirme coordinación se carga solo, y la pantalla avisa en qué difiere de lo cargado a mano. **Falta que Yesid suba las 4 muestras**; el comando para copiarlas ya se le dio en el chat.
 - **La IA para las cláusulas**, solo sobre los contratos confirmados y después de la pieza 3. Antes se le da a Yesid la cuenta exacta de lo que cuesta.
 
@@ -64,6 +101,24 @@
   - `GET /contratos/share`, para auditor o más;
   - `POST /contratos/share/confirmar`, para coordinador o admin;
   - `DELETE /contratos/share/confirmados/{id}`, para coordinador o admin.
+- Revisión en contra:
+  - `contratos_share.py`: `recorrer_con_memoria` lee en un hilo aparte, una lectura a la vez, con `espera_s` (`leyendo: True`). Además:
+    - `_archivos` usa `os.scandir` y anota lo no leído (`no_leidos`, `carpetas_no_leidas`);
+    - `ruta_para_leer` pone el prefijo `\\?\` en Windows;
+    - `_no_se_alcanza` explica el motivo cuando no se alcanza la carpeta;
+    - `_partes_de_la_vigencia_anterior` saca la EPS de la vigencia anterior;
+    - `proponer` lleva `origen`;
+    - `numeros_de_la_malla` usa el pagador exacto;
+    - `tipo_de_documento(nombre, subruta)`;
+    - `leido_para_confirmar`, y `confirmar(…, share=)` atrapa `IntegrityError`.
+  - `db.py`: índice único parcial `ux_contrato_share_activo` (pagador, rol, ruta) donde `activo = 1`.
+  - `contratos.py`: las dos rutas llaman `db.close()` antes de tocar el share.
+  - `index.html`:
+    - `PANEL_ALIAS` e `irAPanel`, para el buscador, `/#…` y el atajo a Contratos;
+    - `contratosYTarifasRecargar`, para la tecla R;
+    - `shareCargar` desactiva su botón y se vuelve a pedir mientras el motor lee;
+    - `#ctr-share-aviso`, `_shareNotaOrigen`, y `SHARE_GUARDANDO` / `_shareBotones` contra el doble clic.
+  - `docs/CAPACITACION_GESTORES.md`: el camino a la carga de tarifas.
 - `static/index.html`: un solo botón en el menú, con la tarjeta del share arriba. Tarifas (`#p-tarifas`) quedó dentro de `contratos-area`, que es la que se desplaza. `tab('tarifas')` lleva a contratos. Los botones mandan índices, nunca rutas, para que un nombre de archivo raro no rompa la pantalla. Solo se le muestran a `SUPER_ADMIN` y `COORDINADOR` (`_sharePuedeConfirmar`).
 - Pruebas:
   - `tests/test_services/test_contratos_share.py`;

@@ -1680,6 +1680,8 @@ tbody tr:hover{background:var(--bg)}
 .ctr-share-sub{font-size:.78rem;color:var(--text3);margin-top:.3rem;max-width:72ch;line-height:1.45}
 .ctr-share-estado{margin:.2rem 1.25rem .8rem;font-size:.8rem;color:var(--text3)}
 .ctr-share-estado.error{color:var(--c-red);font-weight:600}
+.ctr-share-aviso{margin:-.4rem 1.25rem .8rem;font-size:.78rem;color:var(--c-amber,var(--text2));font-weight:600}
+.ctr-share-nota{font-size:.74rem;color:var(--text3);padding:.25rem 0 .1rem;line-height:1.4}
 .ctr-share-lista{display:flex;flex-direction:column;gap:.7rem;padding:0 1.25rem 1.25rem}
 .ctr-share-pag{border:1px solid var(--border);border-radius:var(--r);padding:.7rem .85rem;background:var(--bg-card)}
 .ctr-share-pag-head{display:flex;justify-content:space-between;gap:.6rem;flex-wrap:wrap;align-items:center;font-size:.85rem}
@@ -4768,9 +4770,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <div class="ctr-meta-title">📁 Contratos y tarifas del share</div>
               <div class="ctr-share-sub">Lo que hay en <b>\\Prime\servidor_cartera_glosas\…\7. CONTRATOS Y MINUTAS</b>, por EPS. El motor propone el contrato, los otrosíes y el tarifario vigentes; hasta que coordinación los confirma, no entran al dictamen. Solo se leen los nombres: no se abre ningún archivo.</div>
             </div>
-            <button type="button" class="btn-sm ghost" onclick="shareCargar(true)">Volver a leer el share</button>
+            <button type="button" class="btn-sm ghost" id="ctr-share-releer" onclick="shareCargar(true)">Volver a leer el share</button>
           </div>
           <div class="ctr-share-estado" id="ctr-share-estado">Cargando…</div>
+          <div class="ctr-share-aviso" id="ctr-share-aviso" hidden></div>
           <div class="ctr-share-lista" id="ctr-share-lista"></div>
         </div>
 
@@ -8865,10 +8868,7 @@ async function initApp(){
   // ese panel directo. Mismo patrón para otros hashes deep-link.
   try{
     var h = (window.location.hash||'').replace(/^#/,'');
-    if(h){
-      var btn = document.querySelector('.sn-item[onclick*="\''+h+'\'"]');
-      if(btn) setTimeout(function(){ btn.click(); }, 50);
-    }
+    if(h) setTimeout(function(){ irAPanel(h); }, 50);
   }catch(e){}
   // Verificar si mostrar onboarding (primera vez)
   if(typeof verificarOnboarding === 'function') verificarOnboarding();
@@ -9439,7 +9439,7 @@ document.addEventListener('keydown', function(e){
       'p-usuarios': 'loadUsuarios',
       'p-conciliacion': 'mesaListar', 'p-audit': 'loadAudit',
       'p-mi-desempeno': 'cargarMiDesempeno', 'p-papelera': 'cargarPapelera',
-      'p-tarifas': 'cargarTarifas', 'p-soportes': 'cargarSoportesEstado',
+      'p-contratos': 'contratosYTarifasRecargar', 'p-soportes': 'cargarSoportesEstado',
       'p-diagnostico': 'cargarDiagnostico',
     };
     var fnName = fnMap[activeId];
@@ -13647,7 +13647,7 @@ function _pintarDiagnostico(d){
     html += _diagBloque('Tarifas pactadas por CUPS',
       '<b>' + nt + '</b> filas cargadas. ' + escHtml(d.tarifas_pactadas_por_cups.diagnostico || '')
       + (nt === 0
-        ? ' Cargar el Excel de tarifas de una sola EPS en la pantalla <b>Tarifas</b> sube'
+        ? ' Cargar el Excel de tarifas de una sola EPS en <b>Contratos y tarifas → Tarifas: carga manual</b> sube'
           + ' de inmediato la precisión de las glosas TA*, que son las más mecánicas.'
         : ''),
       nt === 0 ? '#dc2626' : '#16a34a');
@@ -15608,6 +15608,18 @@ function aplicarPermisosDelMenu(){
     }
     titulos[t].style.display = algunoVisible ? '' : 'none';
   }
+}
+
+// Los paneles que ya no tienen botón propio en el menú: «Tarifas» vive dentro
+// de «Contratos y tarifas» desde el 26-10-2026 (MG-13). El buscador rápido, los
+// enlaces directos (/#tarifas) y los atajos pasan por aquí.
+var PANEL_ALIAS = {tarifas: 'contratos'};
+function irAPanel(id){
+  var destino = PANEL_ALIAS[id] || id;
+  var btn = document.querySelector('.sn-item[onclick*="\'' + destino + '\'"]');
+  if(!btn) return false;
+  if(destino !== id) sidebarTab(btn, id); else btn.click();
+  return true;
 }
 
 function sidebarTab(el, id){
@@ -20650,22 +20662,43 @@ var SHARE_TIPO_TXT = {
   comprimido:'comprimido', otro:'otro'
 };
 
-async function shareCargar(forzar){
+// Si el servidor de archivos contesta lento, el motor sigue leyendo solo
+// (respuesta con «leyendo») y la tarjeta se vuelve a pedir cada 5 s, sin
+// forzar otra lectura, mientras la pantalla siga abierta (hasta 5 minutos).
+var SHARE_REINTENTO = null;
+async function shareCargar(forzar, intento){
   var est = document.getElementById('ctr-share-estado');
   var lista = document.getElementById('ctr-share-lista');
+  var boton = document.getElementById('ctr-share-releer');
   if(!est || !lista) return;
-  est.className = 'ctr-share-estado';
-  est.textContent = forzar ? 'Leyendo el share…' : 'Cargando…';
+  clearTimeout(SHARE_REINTENTO);
+  if(!intento){
+    est.className = 'ctr-share-estado';
+    est.textContent = forzar ? 'Leyendo el share…' : 'Cargando…';
+  }
+  if(boton) boton.disabled = true;
   try{
     var r = await fetch('/contratos/share' + (forzar ? '?volver_a_leer=true' : ''), {headers: authH()});
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
     SHARE = d;
     shareRender();
+    var abierta = (document.getElementById('p-contratos') || {classList: {contains: function(){ return false; }}}).classList.contains('active');
+    if(d.leyendo && abierta && (intento || 0) < 60){
+      SHARE_REINTENTO = setTimeout(function(){ shareCargar(false, (intento || 0) + 1); }, 5000);
+    }
   }catch(e){
     est.className = 'ctr-share-estado error';
     est.textContent = 'No se pudo leer el share: ' + e.message;
+  }finally{
+    if(boton) boton.disabled = false;
   }
+}
+
+function contratosYTarifasRecargar(){
+  if(typeof loadContratos === 'function') loadContratos();
+  shareCargar(false);
+  cargarTarifas();
 }
 
 function _shareConfirmado(p, rol, ruta){
@@ -20709,6 +20742,15 @@ function _shareRolesDe(doc){
   return [];
 }
 
+// De dónde salió la propuesta del contrato (app/services/contratos_share.py,
+// proponer): la malla del motor es del 28-07 y no se entera de las renovaciones.
+var SHARE_ORIGEN_TXT = {
+  malla_no_vigente: 'Según la malla del motor, el contrato que tiene de esta EPS no rige hoy: revise si en la carpeta hay uno más nuevo antes de confirmar.',
+  mas_reciente: 'Ningún archivo trae el número de contrato de la malla: se propone el contrato más reciente por su nombre.'
+};
+function _shareNotaOrigen(origen){
+  return SHARE_ORIGEN_TXT[origen] ? '<div class="ctr-share-nota">' + escHtml(SHARE_ORIGEN_TXT[origen]) + '</div>' : '';
+}
 function sharePagadorHtml(p, pi){
   var pr = p.propuesta || {};
   var confirmados = p.confirmados || [];
@@ -20738,6 +20780,7 @@ function sharePagadorHtml(p, pi){
     + (anteriores ? ' · ' + anteriores + ' de vigencias anteriores' : '') + '</span>'
     + (tieneContrato ? '<span class="ctr-share-listo">✔ contrato confirmado</span>' : '<span class="ctr-share-falta">⚠ sin contrato confirmado</span>')
     + '</div>'
+    + _shareNotaOrigen(pr.origen)
     + (filas.length ? filas.join('') : '<div class="ctr-share-fila"><span class="rol">—</span><span class="doc">El motor no encontró un contrato en esta carpeta. ' + (_sharePuedeConfirmar() ? 'Escójalo' : 'Coordinación lo escoge') + ' en la lista de abajo.</span><span></span></div>')
     + (vigentes.length ? '<details><summary>Ver los ' + vigentes.length + ' documento(s) y escoger otro</summary><table>' + tabla + '</table></details>' : '')
     + '</div>';
@@ -20747,13 +20790,18 @@ function shareRender(){
   var d = SHARE || {};
   var est = document.getElementById('ctr-share-estado');
   var lista = document.getElementById('ctr-share-lista');
+  var aviso = document.getElementById('ctr-share-aviso');
   if(!est || !lista) return;
+  if(aviso){ aviso.hidden = true; aviso.textContent = ''; }
   if(!d.accesible){
-    est.className = 'ctr-share-estado error';
+    est.className = 'ctr-share-estado' + (d.leyendo ? '' : ' error');
     est.textContent = d.aviso || 'El motor no alcanza la carpeta de contratos del share.';
     lista.innerHTML = '';
     return;
   }
+  // Lo que no se pudo leer, o que se muestra lo último leído mientras el
+  // servidor contesta: se dice arriba, aparte del conteo.
+  if(aviso && d.aviso){ aviso.hidden = false; aviso.textContent = '⚠ ' + d.aviso; }
   var pagadores = (d.pagadores || []).filter(function(p){ return p.documentos.some(function(x){ return !x.vigencia_anterior; }); });
   var sinContrato = pagadores.filter(function(p){ return !(p.confirmados || []).some(function(c){ return c.rol === 'contrato'; }); }).length;
   est.className = 'ctr-share-estado';
@@ -20764,10 +20812,19 @@ function shareRender(){
     : '<div class="ctr-share-fila"><span class="doc">La carpeta de contratos está vacía.</span></div>';
 }
 
+// Mientras se confirma o se quita, los botones de la tarjeta no responden:
+// un doble clic dejaba dos confirmaciones del mismo documento.
+var SHARE_GUARDANDO = false;
+function _shareBotones(apagados){
+  var l = document.getElementById('ctr-share-lista');
+  if(l) Array.prototype.forEach.call(l.querySelectorAll('button'), function(b){ b.disabled = apagados; });
+}
 async function shareConfirmar(pi, di, rol){
   var p = (SHARE && SHARE.pagadores || [])[pi];
   var doc = p && p.documentos[di];
-  if(!doc) return;
+  if(!doc || SHARE_GUARDANDO) return;
+  SHARE_GUARDANDO = true;
+  _shareBotones(true);
   try{
     var r = await fetch('/contratos/share/confirmar', {
       method: 'POST',
@@ -20777,18 +20834,25 @@ async function shareConfirmar(pi, di, rol){
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
     toast('Contratos', SHARE_ROL_TXT[rol] + ' de ' + p.pagador + ' confirmado: ' + doc.nombre, 'success');
+    SHARE_GUARDANDO = false;
     shareCargar(false);
   }catch(e){ toast('Contratos', 'No se confirmó: ' + e.message, 'error'); }
+  finally{ SHARE_GUARDANDO = false; _shareBotones(false); }
 }
 
 async function shareQuitar(id){
+  if(SHARE_GUARDANDO) return;
+  SHARE_GUARDANDO = true;
+  _shareBotones(true);
   try{
     var r = await fetch('/contratos/share/confirmados/' + encodeURIComponent(id), {method: 'DELETE', headers: authH()});
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
-    toast('Contratos', 'Confirmación quitada: ese documento ya no se usa en el dictamen.', 'success');
+    toast('Contratos', 'Confirmación quitada: ese documento ya no cuenta como el vigente.', 'success');
+    SHARE_GUARDANDO = false;
     shareCargar(false);
   }catch(e){ toast('Contratos', 'No se quitó: ' + e.message, 'error'); }
+  finally{ SHARE_GUARDANDO = false; _shareBotones(false); }
 }
 
 function ctrMetaLimpiarForm(prefillIps){
@@ -20836,7 +20900,7 @@ async function ctrMetaCargar(){
     if(info){
       info.textContent = d.pdf_subido_en
         ? ('PDF del contrato subido: '+new Date(d.pdf_subido_en).toLocaleDateString('es-CO'))
-        : 'Sin PDF del contrato (se sube en la pestaña Tarifas)';
+        : 'Sin PDF del contrato (se sube en Contratos y tarifas → Subir PDF del contrato)';
     }
   }catch(e){
     toast('Error de red', String(e), 'error');
@@ -34206,8 +34270,7 @@ function _spotComandos(query){
         icon:'➜', label:'Ir a: '+k.charAt(0).toUpperCase()+k.slice(1),
         sub:'Abre el panel '+paneles[k],
         run:function(){
-          var btn = document.querySelector('.sn-item[onclick*="\''+paneles[k]+'\'"]');
-          if(btn){ cerrarSpotlight(); btn.click(); }
+          if(irAPanel(paneles[k])) cerrarSpotlight();
           else toast('Panel no disponible', paneles[k], 'warning');
         }
       });
@@ -34710,9 +34773,7 @@ function accionSpotUsuario(id){
 }
 function accionSpotContrato(eps){
   cerrarSpotlight();
-  var tabs = document.querySelectorAll('.sn-item');
-  var cItem = Array.from(tabs).find(function(b){ return b.textContent.trim() === 'Contratos'; });
-  if(cItem) cItem.click();
+  irAPanel('contratos');
 }
 
 // Keyboard listeners

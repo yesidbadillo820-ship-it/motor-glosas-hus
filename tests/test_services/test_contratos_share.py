@@ -36,10 +36,27 @@ from app.services import contratos_share as cs
         ("MALLA CONTRATACIÓN 01-06-2026.xlsx", "malla"),
         ("CTR  MUNICIPOS hus.pdf", "otro"),
         ("MEDIANA Y ALTA COMPLEJIDAD N° 068-5-200004-26.zip", "comprimido"),
+        # Revisión en contra del 26-10: lo que decía «contrato» y no lo es.
+        ("OT3-0525-2017-MINUTA-ESE HOSPITAL UNIVERSITARIO DE SANTANDER ESE.pdf", "otrosi"),
+        ("MODIFICACIÓN CONTRATO POLICÍA NACIONAL (2)-1.pdf", "otrosi"),
+        ("NOTIFICACION TERMINACION CONTRATO CD255.pdf", "otro"),
+        ("ENVIO CONTRATOS 2023.pdf", "otro"),
+        (
+            "EPS COMPENSAR Acuerdo Tarifario E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER.pdf",
+            "anexo_tarifario",
+        ),
+        ("MINUTA ACUERDO DE VOLUNTADES.pdf", "contrato"),
     ],
 )
 def test_cada_archivo_se_clasifica_por_su_nombre(nombre, tipo):
     assert cs.tipo_de_documento(nombre) == tipo
+
+
+def test_en_la_carpeta_de_un_otrosi_la_minuta_es_el_otrosi_y_el_excel_su_anexo():
+    sub = "2025\\OTRO SI 12-12-2025"
+    assert cs.tipo_de_documento("MINUTA FIRMADA.pdf", sub) == "otrosi"
+    assert cs.tipo_de_documento("OT3-0525-2017-ANEXO 1-HUS ESE.xlsb", sub) == "tarifario"
+    assert cs.tipo_de_documento("CONTRATO HUS.pdf", "2024\\CONTRATO ONCOLOGIA") == "contrato"
 
 
 def test_la_carpeta_dice_el_pagador_como_la_malla():
@@ -50,6 +67,25 @@ def test_la_carpeta_dice_el_pagador_como_la_malla():
         cs.pagador_de_la_carpeta("POLICIA NACIONAL", "2026\\ONCOLOGIA N° 068-5-200006-26")
         == "POLICIA NACIONAL ONCOLOGIA"
     )
+    # El tarifario de oncología guardado con los de la Policía general.
+    assert (
+        cs.pagador_de_la_carpeta(
+            "POLICIA NACIONAL",
+            "2025\\CONTRATO\\20 NOVIEMBRE",
+            "TARIFARIO NUEVAS TARIFAS 2025 -ONCOLOGIA.xlsx",
+        )
+        == "POLICIA NACIONAL ONCOLOGIA"
+    )
+
+
+def test_cada_policia_busca_solo_los_numeros_de_su_contrato():
+    """La malla empareja por palabras: «POLICIA NACIONAL» traía también el
+    número del contrato de oncología, y una minuta de oncología guardada con
+    los de la general se proponía como el contrato de la general."""
+    general = sum(cs.numeros_de_la_malla("POLICIA NACIONAL"), [])
+    oncologia = sum(cs.numeros_de_la_malla("POLICIA NACIONAL ONCOLOGIA"), [])
+    assert general and oncologia
+    assert not set(general) & set(oncologia)
 
 
 def _arbol(tmp_path, archivos: dict[str, int]):
@@ -129,6 +165,62 @@ def test_los_otrosies_van_aparte_y_solo_los_del_contrato():
     ]
 
 
+def test_un_numero_de_la_malla_que_ya_no_rige_no_tapa_un_contrato_mas_nuevo():
+    """La malla del motor es del 28-07: si el contrato que conoce ya venció y
+    en el share hay uno de un año más nuevo, se proponen los dos, y la
+    propuesta dice que el de la malla ya no rige."""
+    onco = "POLICIA NACIONAL\\2026\\ONCOLOGIA NUEVO CONTRATO N-068-5-200171-26\\"
+    docs = [
+        cs.Documento("POLICIA NACIONAL ONCOLOGIA", "POLICIA NACIONAL\\2025\\6. MINUTA 068-5-200006-26.pdf",
+                     "6. MINUTA 068-5-200006-26.pdf", ".pdf", "contrato", 2025, 1, "2026-03-01"),
+        cs.Documento("POLICIA NACIONAL ONCOLOGIA", onco + "CONTRATO 068-5-200171-26 FIRMADO.pdf",
+                     "CONTRATO 068-5-200171-26 FIRMADO.pdf", ".pdf", "contrato", 2026, 1, "2026-10-20"),
+    ]  # fmt: skip
+    p = cs.proponer(docs, ([], ["068520000626"]))
+    assert p["contratos"] == [
+        onco + "CONTRATO 068-5-200171-26 FIRMADO.pdf",
+        "POLICIA NACIONAL\\2025\\6. MINUTA 068-5-200006-26.pdf",
+    ]
+    assert p["origen"] == "malla_no_vigente"
+    assert cs.proponer(docs[:1], (["068520000626"], []))["origen"] == "malla_vigente"
+    assert cs.proponer(docs, ([], []))["origen"] == "mas_reciente"
+    assert cs.proponer([], ([], []))["origen"] is None
+
+
+def test_solo_se_propone_como_contrato_un_pdf_un_word_o_un_tiff():
+    docs = [
+        cs.Documento("ASMET SALUD", "ASMET SALUD\\SAN-099-S18 CONTRATO NUEVO ASMETSALUD 2021.txt",
+                     "SAN-099-S18 CONTRATO NUEVO ASMETSALUD 2021.txt", ".txt", "contrato", 2021, 1, "2021-01-01"),
+        cs.Documento("ASMET SALUD", "ASMET SALUD\\CONTRATO 2020\\CONTRATO ASMED SALUD.PDF",
+                     "CONTRATO ASMED SALUD.PDF", ".pdf", "contrato", 2020, 1, "2020-01-01"),
+    ]  # fmt: skip
+    assert cs.proponer(docs)["contratos"] == [
+        "ASMET SALUD\\CONTRATO 2020\\CONTRATO ASMED SALUD.PDF"
+    ]
+
+
+def test_la_vigencia_anterior_va_a_la_eps_aunque_este_dentro_de_otra_carpeta(tmp_path):
+    """La mitad de la vigencia anterior está dentro de «CONTRATOS ESE HUS - EPS-
+    EPSS Y SS», y varias carpetas llevan el año: «COOSALUD 2014»."""
+    agrupa = "CONTRATOS VIGENCIA ANTERIOR/CONTRATOS ESE HUS - EPS- EPSS Y SS"
+    raiz = _arbol(
+        tmp_path,
+        {
+            agrupa + "/COOSALUD 2014/Contrato SSA 2014.pdf": 2015,
+            agrupa + "/COMPARTA 2013-2014/CONTRATO COMPARTA.pdf": 2015,
+            "CONTRATOS VIGENCIA ANTERIOR/UAES ARAUCA_2014/CONTRATO.pdf": 2015,
+            "COOSALUD/2024/CONTRATO- 68001C00060340-24 -CONTRIBUTIVO.pdf": 2024,
+        },
+    )
+    r = cs.recorrer(str(raiz))
+    assert sorted(p["pagador"] for p in r["pagadores"]) == ["COMPARTA", "COOSALUD", "UAES ARAUCA"]
+    (viejo,) = [d for d in _de(r, "COOSALUD")["documentos"] if d["vigencia_anterior"]]
+    assert viejo["anio"] == 2014
+    assert viejo["ruta_relativa"] == (
+        "CONTRATOS VIGENCIA ANTERIOR\\CONTRATOS ESE HUS - EPS- EPSS Y SS\\COOSALUD 2014\\Contrato SSA 2014.pdf"
+    )
+
+
 def test_la_vigencia_anterior_nunca_se_propone(tmp_path):
     raiz = _arbol(
         tmp_path,
@@ -173,7 +265,7 @@ def test_la_ruta_contesta_y_guarda_unos_minutos(tmp_path, monkeypatch):
 
     raiz = _arbol(tmp_path, {"FOMAG/CONTRATO FOMAG.pdf": 2025})
     monkeypatch.setenv("CONTRATOS_SHARE_ROOT", str(raiz))
-    monkeypatch.setattr(cs, "_memoria", {"cuando": 0.0, "raiz": None, "resultado": None})
+    cs.olvidar_lo_leido()
     app.dependency_overrides[get_auditor_o_superior] = lambda: UsuarioRecord(
         id=1, email="a@hus.gov.co", rol="COORDINADOR", activo=1
     )
@@ -210,7 +302,7 @@ def cliente_con_share(tmp_path, monkeypatch):
         },
     )
     monkeypatch.setenv("CONTRATOS_SHARE_ROOT", str(raiz))
-    monkeypatch.setattr(cs, "_memoria", {"cuando": 0.0, "raiz": None, "resultado": None})
+    cs.olvidar_lo_leido()
     eng = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
@@ -296,3 +388,214 @@ def test_lo_que_no_se_puede_confirmar_se_dice(cliente_con_share, cuerpo, dice):
     r = cliente.post("/contratos/share/confirmar", json=cuerpo)
     assert r.status_code == 400
     assert dice in r.json()["detail"]
+
+
+# ─── Revisión en contra del 26-10: el share lento no puede congelar el motor ──
+
+
+@pytest.fixture
+def share_lento(monkeypatch):
+    """Un share que no contesta hasta que la prueba lo suelta, y cuenta cuántas
+    veces lo recorrieron."""
+    import threading
+
+    cs.olvidar_lo_leido()
+    suelta = threading.Event()
+    vueltas = []
+
+    def recorrer(raiz_share=None):
+        vueltas.append(raiz_share)
+        suelta.wait(10)
+        return {"accesible": True, "carpeta": "x", "pagadores": []}
+
+    monkeypatch.setattr(cs, "recorrer", recorrer)
+    yield suelta, vueltas
+    suelta.set()
+    cs.olvidar_lo_leido()
+
+
+def test_varias_lecturas_a_la_vez_recorren_el_share_una_sola_vez_y_nadie_espera_de_mas(
+    share_lento,
+):
+    """Antes cada «Volver a leer el share» encolaba otro recorrido completo
+    detrás del candado, y cada petición en espera tenía tomada una conexión."""
+    import concurrent.futures
+    import time
+
+    suelta, vueltas = share_lento
+    inicio = time.monotonic()
+    with concurrent.futures.ThreadPoolExecutor(6) as hilos:
+        respuestas = list(
+            hilos.map(lambda _: cs.recorrer_con_memoria(forzar=True, espera_s=0.3), range(6))
+        )
+    assert time.monotonic() - inicio < 3
+    assert len(vueltas) == 1
+    assert all(r["leyendo"] and r["accesible"] is False for r in respuestas)
+    assert "leyendo" in respuestas[0]["aviso"]
+    suelta.set()
+    for _ in range(50):
+        r = cs.recorrer_con_memoria(espera_s=0.2)
+        if not r.get("leyendo"):
+            break
+    assert r["accesible"] is True and not r.get("leyendo")
+    assert len(vueltas) == 1
+
+
+def test_mientras_se_vuelve_a_leer_se_muestra_lo_ultimo_leido(share_lento):
+    suelta, vueltas = share_lento
+    suelta.set()
+    primera = cs.recorrer_con_memoria()
+    suelta.clear()
+    forzada = cs.recorrer_con_memoria(forzar=True, espera_s=0.2)
+    assert forzada["leyendo"] and forzada["accesible"] is True
+    assert forzada["leido_en"] == primera["leido_en"]
+    # Quien solo abre la pantalla no espera a la lectura forzada.
+    assert cs.recorrer_con_memoria(espera_s=5) is primera
+    assert len(vueltas) == 2
+
+
+def test_con_el_share_lento_la_ruta_no_tiene_tomada_una_conexion(share_lento, tmp_path):
+    """El congelón de las 9:46: 15 peticiones con una conexión tomada cada una
+    agotan las 5+10 del motor."""
+    import threading
+
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import sessionmaker
+
+    from app.api.routers.contratos import contratos_del_share
+    from app.database import Base
+    from app.models.db import UsuarioRecord
+
+    suelta, vueltas = share_lento
+    eng = create_engine(f"sqlite:///{tmp_path / 'motor.db'}")
+    Base.metadata.create_all(eng)
+    db = sessionmaker(bind=eng)()
+    db.execute(text("select 1"))  # lo que hace la autenticación con la misma sesión
+    assert eng.pool.checkedout() == 1
+    hilo = threading.Thread(
+        target=contratos_del_share,
+        kwargs={"volver_a_leer": True, "db": db, "current_user": UsuarioRecord(rol="AUDITOR")},
+    )
+    hilo.start()
+    while not vueltas:
+        pass
+    assert eng.pool.checkedout() == 0
+    suelta.set()
+    hilo.join(10)
+    db.close()
+    eng.dispose()
+
+
+def test_sin_permiso_sobre_la_carpeta_lo_dice_en_vez_de_dar_error(tmp_path, monkeypatch):
+    raiz = _arbol(tmp_path, {"FOMAG/CONTRATO FOMAG.pdf": 2025})
+    real = os.scandir
+
+    def scandir(ruta):
+        if str(ruta).endswith(cs.CARPETA_CONTRATOS):
+            raise PermissionError(13, "Acceso denegado")
+        return real(ruta)
+
+    monkeypatch.setattr(cs.os, "scandir", scandir)
+    r = cs.recorrer(str(raiz))
+    assert r["accesible"] is False and r["pagadores"] == []
+    assert "Prime" in r["aviso"] and "permiso" in r["aviso"]
+
+
+def test_lo_que_no_se_pudo_leer_se_cuenta_y_se_avisa(tmp_path, monkeypatch):
+    raiz = _arbol(
+        tmp_path,
+        {
+            "FOMAG/CONTRATO FOMAG.pdf": 2025,
+            "COOSALUD/2025/TARIFAS ESE HUS 2025- COOSALUD.xlsx": 2025,
+        },
+    )
+    real = os.scandir
+
+    def scandir(ruta):
+        if str(ruta).endswith("COOSALUD"):
+            raise OSError(64, "El nombre de red ya no está disponible")
+        return real(ruta)
+
+    monkeypatch.setattr(cs.os, "scandir", scandir)
+    r = cs.recorrer(str(raiz))
+    assert r["accesible"] is True
+    assert [p["pagador"] for p in r["pagadores"]] == ["FOMAG"]
+    assert r["no_leidos"] == 1 and r["carpetas_no_leidas"] == ["COOSALUD"]
+    assert "no se pudo leer" in r["aviso"]
+
+
+@pytest.mark.parametrize(
+    "ruta,es_windows,queda",
+    [
+        (r"\\Prime\servidor\7. CONTRATOS", True, r"\\?\UNC\Prime\servidor\7. CONTRATOS"),
+        (r"Z:\COMPARTIDA\7. CONTRATOS", True, r"\\?\Z:\COMPARTIDA\7. CONTRATOS"),
+        (r"\\?\UNC\Prime\servidor", True, r"\\?\UNC\Prime\servidor"),
+        ("/srv/share/7. CONTRATOS", False, "/srv/share/7. CONTRATOS"),
+    ],
+)
+def test_en_windows_las_rutas_largas_se_leen_con_el_prefijo_largo(ruta, es_windows, queda):
+    """Con la raíz UNC real, 61 archivos del inventario pasan de 260
+    caracteres, el límite de Windows sin LongPathsEnabled."""
+    assert cs.ruta_para_leer(ruta, es_windows=es_windows) == queda
+
+
+def test_confirmar_usa_la_ultima_lectura_aunque_tenga_mas_de_10_minutos(
+    cliente_con_share, monkeypatch
+):
+    """El coordinador escoge de la lista que tiene en pantalla: confirmar no
+    vuelve a recorrer el share entero dentro del POST."""
+    cliente, _ = cliente_con_share
+    assert cliente.get("/contratos/share").status_code == 200
+    cs._memoria["cuando"] -= 3600
+
+    def no_recorrer(*a, **k):
+        raise AssertionError("confirmar no debe recorrer el share otra vez")
+
+    monkeypatch.setattr(cs, "recorrer", no_recorrer)
+    r = cliente.post(
+        "/contratos/share/confirmar",
+        json={
+            "pagador": "FOMAG",
+            "rol": "contrato",
+            "ruta_relativa": "FOMAG\\CONTRATO FOMAG 2025.pdf",
+        },
+    )
+    assert r.status_code == 201, r.text
+
+
+def test_dos_confirmaciones_a_la_vez_no_dejan_dos_activas(cliente_con_share, monkeypatch):
+    """El doble clic con el share lento dejaba dos filas activas y «Quitar»
+    quitaba solo una."""
+    from sqlalchemy.exc import IntegrityError
+
+    from app.models.db import ContratoShareConfirmadoRecord as Conf
+
+    cliente, db = cliente_con_share
+    cuerpo = {
+        "pagador": "FOMAG",
+        "rol": "contrato",
+        "ruta_relativa": "FOMAG\\CONTRATO FOMAG 2025.pdf",
+    }
+    assert cliente.post("/contratos/share/confirmar", json=cuerpo).status_code == 201
+    # La base no deja dos activas del mismo documento…
+    db.add(Conf(pagador="FOMAG", rol="contrato", ruta_relativa=cuerpo["ruta_relativa"],
+                nombre="x", confirmado_por="otro", activo=1))  # fmt: skip
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
+    # …y si las dos peticiones pasan la consulta a la vez, la segunda devuelve la primera.
+    real, consultas = cs._ya_confirmado, []
+
+    def no_la_ve_la_primera_vez(*a):
+        consultas.append(a)
+        return None if len(consultas) == 1 else real(*a)
+
+    monkeypatch.setattr(cs, "_ya_confirmado", no_la_ve_la_primera_vez)
+    r = cliente.post("/contratos/share/confirmar", json=cuerpo)
+    assert r.status_code == 201, r.text
+    assert db.query(Conf).filter_by(activo=1).count() == 1
+    # Quitada, se puede volver a confirmar.
+    db.query(Conf).update({"activo": 0})
+    db.commit()
+    monkeypatch.setattr(cs, "_ya_confirmado", real)
+    assert cliente.post("/contratos/share/confirmar", json=cuerpo).status_code == 201

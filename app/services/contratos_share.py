@@ -51,6 +51,14 @@ NO_SE_RECORRE = ("17. SOPORTES TRAMITE INICIAL",)
 EXTENSIONES_DE_SISTEMA = {".ini", ".lnk", ".tmp", ".db", ".cmd"}
 EXCEL = {".xlsx", ".xls", ".xlsb", ".xlsm"}
 
+# Lo que coordinación puede confirmar, y de qué tipo de archivo.
+ROLES = ("contrato", "otrosi", "tarifario")
+_EXTENSIONES_DEL_ROL = {
+    "contrato": {".pdf", ".doc", ".docx", ".tif", ".tiff"},
+    "otrosi": {".pdf", ".doc", ".docx", ".tif", ".tiff"},
+    "tarifario": EXCEL,
+}
+
 # Nombre de la carpeta → pagador, con el nombre que usa la malla
 # (app/services/malla_contractual.py). Lo que no está acá queda con el nombre
 # de su carpeta en mayúsculas.
@@ -69,24 +77,36 @@ def _sin_tildes(texto: str) -> str:
     return "".join(c for c in t if not unicodedata.combining(c)).upper()
 
 
-def pagador_de_la_carpeta(carpeta: str, subruta: str = "") -> str:
+def pagador_de_la_carpeta(carpeta: str, subruta: str = "", nombre: str = "") -> str:
     """El pagador de una carpeta del share, como lo nombra la malla.
 
     La Policía tiene contratos aparte para oncología, y la malla los trata
-    como dos pagadores: lo que esté en una subcarpeta de oncología va a
-    «POLICIA NACIONAL ONCOLOGIA».
+    como dos pagadores: lo que esté en una subcarpeta de oncología, o se llame
+    así («TARIFARIO NUEVAS TARIFAS 2025 -ONCOLOGIA.xlsx», guardado con los de
+    la general), va a «POLICIA NACIONAL ONCOLOGIA».
     """
     clave = re.sub(r"\s+", " ", _sin_tildes(carpeta)).strip()
     pagador = CARPETA_A_PAGADOR.get(clave, clave)
-    if pagador == "POLICIA NACIONAL" and "ONCOLOGIA" in _sin_tildes(subruta):
+    if pagador == "POLICIA NACIONAL" and "ONCOLOGI" in _sin_tildes(f"{subruta} {nombre}"):
         return "POLICIA NACIONAL ONCOLOGIA"
     return pagador
 
 
-def tipo_de_documento(nombre: str) -> str:
+def tipo_de_documento(nombre: str, subruta: str = "") -> str:
     """Qué es un archivo, por su nombre. Es solo una propuesta: lo confirma el
     coordinador. El orden importa: «CORREO NOTIFICACION DEL CONTRATO» es un
-    correo, no un contrato, y «PROPUESTA ECONOMICA CONTRATO…» es una propuesta."""
+    correo, no un contrato, y «PROPUESTA ECONOMICA CONTRATO…» es una propuesta.
+    En una carpeta de un otrosí («OTRO SI 12-12-2025»), la minuta es el otrosí.
+    """
+    tipo = _tipo_por_el_nombre(nombre)
+    en_un_otrosi = any(
+        re.match(r"(OTRO ?SI|OTROSI)\b", _sin_tildes(c).strip())
+        for c in re.split(r"[\\/]", subruta)
+    )
+    return "otrosi" if tipo == "contrato" and en_un_otrosi else tipo
+
+
+def _tipo_por_el_nombre(nombre: str) -> str:
     ext = Path(nombre).suffix.lower()
     n = _sin_tildes(Path(nombre).stem)
     n = re.sub(r"[_\-.]+", " ", n)
@@ -104,7 +124,11 @@ def tipo_de_documento(nombre: str) -> str:
         return "acta_inicio"
     if "CARTA" in n and "INTENCI" in n:
         return "carta_intencion"
-    if re.search(r"OTRO ?SI|MODIFICATORIO|PRORROGA|\bADICION\b", n):
+    if re.search(r"OTRO ?SI|MODIFICATORIO|MODIFICACION|PRORROGA|\bADICION\b", n):
+        return "otrosi"
+    # «OT3-0525-2017-MINUTA…» es la minuta del otrosí 3 del contrato 0525; el
+    # Excel con el mismo prefijo es su anexo de tarifas.
+    if re.match(r"OT ?\d+\b", n) and ext not in EXCEL:
         return "otrosi"
     if ext in EXCEL:
         if re.search(r"TARIF|ANEXO|PRECIO|\bAT\b|CUPS", n):
@@ -112,8 +136,14 @@ def tipo_de_documento(nombre: str) -> str:
         return "hoja"
     if re.search(r"ANEXO", n) and re.search(r"TARIF|SERVICIO|MEDICAMENTO|SUMINISTRO", n):
         return "anexo_tarifario"
+    if re.search(r"ACUERDO TARIF", n):
+        return "anexo_tarifario"
     if re.search(r"\bACTA\b", n):
         return "acta"
+    # La carta que lo envía, la que notifica su terminación…: traen la palabra
+    # «contrato», pero no son el contrato.
+    if re.search(r"TERMINACION|NOTIFICACION|LIQUIDACION|\bENVIO\b", n):
+        return "otro"
     if re.search(r"CONTRATO|MINUTA|\bCTO\b|ACUERDO", n):
         return "contrato"
     return "otro"
@@ -199,7 +229,12 @@ def numeros_de_la_malla(pagador: str) -> tuple[list[str], list[str]]:
     hoy = date.today()
     vigentes: list[str] = []
     otros: list[str] = []
-    for c in malla.contratos_de(pagador):
+    contratos = malla.contratos_de(pagador)
+    # La malla empareja por palabras: «POLICIA NACIONAL» trae también el de
+    # «POLICIA NACIONAL ONCOLOGIA». Si hay contratos con el nombre exacto, solo
+    # esos.
+    exactos = [c for c in contratos if _sin_tildes(c.pagador) == _sin_tildes(pagador)]
+    for c in exactos or contratos:
         # «IPS-001B-2022 Otrosí N° 26»: el número del contrato es lo de antes.
         clave = _clave(re.split(r"(?i)otro\s*s[ií]", c.numero or "")[0])
         if len(clave) < 6 or clave in vigentes or clave in otros:
@@ -235,18 +270,33 @@ def proponer(
     número, como «CSA2025EVE3A005 HUS FIRMX2.pdf»); si ninguno lo trae, los
     marcados como contrato del año más reciente. Pueden ser varios: COOSALUD
     tiene dos a la vez. Solo se propone: lo confirma el coordinador (MG-13).
+
+    `origen` dice de dónde salió: `malla_vigente`, `malla_no_vigente` (el
+    número es de un contrato que según la malla no rige hoy: vencido o
+    futuro) o `mas_reciente`. La malla del motor es una foto (28-07): si el
+    número que conoce ya no rige y en el share hay un contrato de un año más
+    nuevo, se proponen los dos, para que coordinación escoja.
     """
     vigentes = [d for d in docs if not d.vigencia_anterior]
+    marcados = [
+        d
+        for d in vigentes
+        if d.tipo == "contrato" and d.extension in _EXTENSIONES_DEL_ROL["contrato"]
+    ]
     contratos: list[Documento] = []
-    for grupo in numeros or ([], []):
+    origen = None
+    for grupo, de_donde in zip(numeros or ([], []), ("malla_vigente", "malla_no_vigente")):
         contratos = _con_el_numero(vigentes, grupo) if grupo else []
         if contratos:
+            origen = de_donde
             break
-    if not contratos:
-        marcados = [d for d in vigentes if d.tipo == "contrato"]
-        if marcados:
-            ultimo = max(d.anio for d in marcados)
-            contratos = [d for d in marcados if d.anio == ultimo]
+    if contratos and origen == "malla_no_vigente":
+        hasta = max(d.anio for d in contratos)
+        contratos += [d for d in marcados if d.anio > hasta and d not in contratos]
+    if not contratos and marcados:
+        ultimo = max(d.anio for d in marcados)
+        contratos = [d for d in marcados if d.anio == ultimo]
+        origen = "mas_reciente"
     contratos.sort(key=lambda d: (-d.anio, d.ruta_relativa))
     tarifario = _mas_reciente([d for d in vigentes if d.tipo == "tarifario"])
     otrosies = []
@@ -260,69 +310,143 @@ def proponer(
         "contratos": [d.ruta_relativa for d in contratos],
         "tarifario": tarifario.ruta_relativa if tarifario else None,
         "otrosies": [d.ruta_relativa for d in otrosies],
+        "origen": origen,
     }
 
 
-def _documento(base: Path, ruta: Path, pagador_carpeta: str, anterior: bool) -> Documento:
-    rel = ruta.relative_to(base)
-    partes = rel.parts
+def _documento(partes: tuple[str, ...], st: os.stat_result, anterior: bool) -> Documento:
+    """Un documento, con sus partes desde la carpeta de contratos. El tamaño y
+    la fecha vienen del mismo listado de la carpeta: en Windows no hace falta
+    otra vuelta al servidor por cada archivo, y un archivo de ruta larga no se
+    pierde por no poder abrir su ruta completa."""
+    nombre = partes[-1]
     subruta = "\\".join(partes[1:-1])
-    st = ruta.stat()
     modificado = datetime.fromtimestamp(st.st_mtime)
     return Documento(
-        pagador=pagador_de_la_carpeta(pagador_carpeta, subruta),
+        pagador=pagador_de_la_carpeta(partes[0], subruta, nombre),
         ruta_relativa="\\".join(partes),
-        nombre=ruta.name,
-        extension=ruta.suffix.lower(),
-        tipo=tipo_de_documento(ruta.name),
-        anio=_anio(subruta, ruta.name, modificado),
+        nombre=nombre,
+        extension=Path(nombre).suffix.lower(),
+        tipo=tipo_de_documento(nombre, subruta),
+        anio=_anio(subruta, nombre, modificado),
         kb=int(st.st_size / 1024),
         modificado=modificado.strftime("%Y-%m-%d"),
         vigencia_anterior=anterior,
     )
 
 
-def _archivos(carpeta: Path):
-    for actual, subcarpetas, archivos in os.walk(carpeta):
-        subcarpetas[:] = [s for s in subcarpetas if s not in NO_SE_RECORRE]
-        for nombre in archivos:
-            if Path(nombre).suffix.lower() in EXTENSIONES_DE_SISTEMA or nombre.startswith("~$"):
-                continue
-            yield Path(actual) / nombre
+def _partes_de_la_vigencia_anterior(partes: tuple[str, ...]) -> tuple[str, ...]:
+    """Las partes de un documento de vigencia anterior, con la carpeta del
+    pagador primero y sin el año («COOSALUD 2014» → «COOSALUD»). La mitad de
+    esa carpeta está un nivel más abajo, dentro de «CONTRATOS ESE HUS - EPS-
+    EPSS Y SS», que solo agrupa. La carpeta con su año sigue en la subruta,
+    para que el documento conserve su año."""
+    if len(partes) <= 2:
+        return ("SIN PAGADOR",) + partes[1:]
+    resto = partes[1:]
+    if _sin_tildes(resto[0]).startswith("CONTRATOS ") and len(resto) > 2:
+        resto = resto[1:]
+    sin_anio = re.sub(r"[\s_\-]+(19|20)\d\d(\s*-\s*(19|20)\d\d)?$", "", resto[0]).strip()
+    return (sin_anio or resto[0],) + resto
+
+
+def ruta_para_leer(ruta: str, es_windows: bool | None = None) -> str:
+    r"""En Windows, la ruta con el prefijo largo (`\\?\UNC\…`, `\\?\Z:\…`).
+
+    Sin LongPathsEnabled, Windows no abre rutas de más de 260 caracteres, y con
+    la raíz real del share 61 archivos del inventario del 26-10 pasan de ese
+    límite. Con el prefijo, el límite es de 32.767. Las rutas relativas que ve
+    el auditor no cambian: se calculan desde la carpeta de contratos.
+    """
+    if es_windows is None:
+        es_windows = os.name == "nt"
+    if not es_windows or ruta.startswith("\\\\?\\"):
+        return ruta
+    if ruta.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + ruta[2:]
+    if re.match(r"^[A-Za-z]:\\", ruta):
+        return "\\\\?\\" + ruta
+    return ruta
+
+
+def _es_de_sistema(nombre: str) -> bool:
+    return Path(nombre).suffix.lower() in EXTENSIONES_DE_SISTEMA or nombre.startswith("~$")
+
+
+_NO_SE_RECORRE = {_sin_tildes(n) for n in NO_SE_RECORRE}
+
+
+def _archivos(base: str, no_leidas: list[str]):
+    """Los archivos debajo de `base`, como (partes desde `base`, stat). Lo que no
+    se puede listar se anota en `no_leidas` (ruta relativa) en vez de saltarse
+    en silencio. Si la carpeta misma no se puede listar, sale el error."""
+    pendientes: list[tuple[str, tuple[str, ...]]] = [(base, ())]
+    while pendientes:
+        actual, partes = pendientes.pop()
+        try:
+            with os.scandir(actual) as it:
+                entradas = list(it)
+        except OSError:
+            if not partes:
+                raise
+            no_leidas.append("\\".join(partes))
+            continue
+        for e in entradas:
+            try:
+                if e.is_dir(follow_symlinks=False):
+                    if _sin_tildes(e.name).strip() not in _NO_SE_RECORRE:
+                        pendientes.append((e.path, partes + (e.name,)))
+                    continue
+                if _es_de_sistema(e.name):
+                    continue
+                yield partes + (e.name,), e.stat(follow_symlinks=False)
+            except OSError:
+                no_leidas.append("\\".join(partes + (e.name,)))
+
+
+def _no_se_alcanza(base: Path, e: OSError | None = None) -> dict[str, Any]:
+    if isinstance(e, PermissionError):
+        motivo = " La cuenta con la que corre el motor no tiene permiso sobre esa carpeta."
+    elif e is not None and not isinstance(e, FileNotFoundError):
+        motivo = f" Windows contestó: {e.strerror or e}."
+    else:
+        motivo = ""
+    return {
+        "accesible": False,
+        "carpeta": str(base),
+        "pagadores": [],
+        "aviso": (
+            "El motor no alcanza la carpeta de contratos del servidor de cartera."
+            + motivo
+            + " Revise que el PC del motor tenga acceso a \\\\Prime\\servidor_cartera_glosas"
+            " y oprima «Volver a leer el share»."
+        ),
+    }
 
 
 def recorrer(raiz_share: str | None = None) -> dict[str, Any]:
     """Los documentos del share por pagador, con la propuesta de cada uno.
 
     Solo lee los nombres, tamaños y fechas: no abre ningún archivo. Si la
-    carpeta no se alcanza (sin red, sin permiso), lo dice en vez de fallar.
+    carpeta no se alcanza (sin red, sin permiso), lo dice en vez de fallar, y
+    si una parte no se pudo leer, la cuenta y lo avisa.
     """
     base = Path(raiz_share or raiz()) / CARPETA_CONTRATOS
-    if not base.is_dir():
-        return {
-            "accesible": False,
-            "carpeta": str(base),
-            "pagadores": [],
-            "aviso": (
-                "El motor no alcanza la carpeta de contratos del servidor de cartera. "
-                "Revise que el PC del motor tenga acceso a \\\\Prime\\servidor_cartera_glosas."
-            ),
-        }
+    no_leidas: list[str] = []
     carpetas: dict[str, Carpeta] = {}
-    for ruta in _archivos(base):
-        partes = ruta.relative_to(base).parts
-        if len(partes) < 2:
-            continue  # un archivo suelto en la raíz no es de ningún pagador
-        primera = partes[0]
-        anterior = _sin_tildes(primera) == CARPETA_VIGENCIA_ANTERIOR
-        try:
-            doc = _documento(base, ruta, primera, anterior)
-        except OSError:
-            continue
-        if anterior:
-            # Debajo de «vigencia anterior» la carpeta del pagador es la segunda.
-            doc.pagador = pagador_de_la_carpeta(partes[1] if len(partes) > 2 else "SIN PAGADOR")
-        carpetas.setdefault(doc.pagador, Carpeta(doc.pagador)).documentos.append(doc)
+    try:
+        for partes, st in _archivos(ruta_para_leer(str(base)), no_leidas):
+            if len(partes) < 2:
+                continue  # un archivo suelto en la raíz no es de ningún pagador
+            anterior = _sin_tildes(partes[0]) == CARPETA_VIGENCIA_ANTERIOR
+            if anterior:
+                doc = _documento(_partes_de_la_vigencia_anterior(partes), st, True)
+                doc.ruta_relativa = "\\".join(partes)
+            else:
+                doc = _documento(partes, st, False)
+            carpetas.setdefault(doc.pagador, Carpeta(doc.pagador)).documentos.append(doc)
+    except OSError as e:
+        return _no_se_alcanza(base, e)
     for c in carpetas.values():
         c.documentos.sort(key=lambda d: (d.vigencia_anterior, -d.anio, d.ruta_relativa))
         try:
@@ -330,66 +454,166 @@ def recorrer(raiz_share: str | None = None) -> dict[str, Any]:
         except Exception:  # noqa: BLE001 — sin la malla, se propone solo por nombre
             numeros = ([], [])
         c.propuesta = proponer(c.documentos, numeros)
-    return {
+    resultado: dict[str, Any] = {
         "accesible": True,
         "carpeta": str(base),
         "pagadores": [carpetas[p].como_dict() for p in sorted(carpetas)],
+        "no_leidos": len(no_leidas),
+        "carpetas_no_leidas": sorted(no_leidas)[:20],
     }
+    if no_leidas:
+        resultado["aviso"] = (
+            f"{len(no_leidas)} carpeta(s) o archivo(s) del share no se pudo leer (sin permiso, "
+            "ruta muy larga o el servidor no contestó): lo que esté ahí no aparece abajo."
+        )
+    return resultado
 
 
-_memoria: dict[str, Any] = {"cuando": 0.0, "raiz": None, "resultado": None}
+# La lectura del share. Una sola a la vez, en un hilo aparte: quien la pide la
+# espera unos segundos y, si el share no contesta, sigue con lo último leído.
+# Nunca se espera con una conexión a la base tomada (revisión en contra del
+# 26-10: 15 peticiones esperando así agotan las 5+10 conexiones del motor, la
+# misma huella del congelón de las 9:46).
+_memoria: dict[str, Any] = {}
 _candado = threading.Lock()
 MEMORIA_S = 600.0
+ESPERA_S = 15.0
 
 
-def recorrer_con_memoria(forzar: bool = False, max_edad_s: float = MEMORIA_S) -> dict[str, Any]:
-    """El recorrido, guardado unos minutos: la pantalla lo pide al abrirse y no
-    hace falta volver a preguntarle al servidor de archivos cada vez. Con
-    `forzar` se recorre de nuevo (botón «Volver a leer el share»)."""
+def olvidar_lo_leido() -> None:
+    with _candado:
+        _memoria.clear()
+        _memoria.update(cuando=0.0, raiz=None, resultado=None, hilo=None)
+
+
+olvidar_lo_leido()
+
+
+def _leer(actual: str) -> None:
+    import logging
     import time
 
+    from app.core.tz import TZ_BOGOTA
+
+    try:
+        resultado = recorrer(actual)
+    except Exception as e:  # noqa: BLE001 — el hilo no puede morir con la lectura a medias
+        logging.getLogger("motor_glosas").exception("[CONTRATOS-SHARE] falló la lectura")
+        resultado = {
+            "accesible": False,
+            "carpeta": actual,
+            "pagadores": [],
+            "aviso": f"El motor no pudo leer el share: {e}. Oprima «Volver a leer el share».",
+        }
+    resultado["leido_en"] = datetime.now(TZ_BOGOTA).strftime("%Y-%m-%d %H:%M")
     with _candado:
-        ahora = time.monotonic()
-        actual = raiz()
-        vigente = (
-            _memoria["resultado"] is not None
-            and _memoria["raiz"] == actual
-            and ahora - _memoria["cuando"] < max_edad_s
-        )
-        if forzar or not vigente:
-            resultado = recorrer(actual)
-            resultado["leido_en"] = datetime.now().strftime("%Y-%m-%d %H:%M")
-            _memoria.update(cuando=ahora, raiz=actual, resultado=resultado)
-        return _memoria["resultado"]
+        _memoria.update(cuando=time.monotonic(), raiz=actual, resultado=resultado, hilo=None)
+
+
+def recorrer_con_memoria(
+    forzar: bool = False, max_edad_s: float = MEMORIA_S, espera_s: float = ESPERA_S
+) -> dict[str, Any]:
+    """Lo leído del share, guardado unos minutos: la pantalla lo pide al
+    abrirse y no hace falta volver a preguntarle al servidor cada vez. Con
+    `forzar` se lee de nuevo (botón «Volver a leer el share»).
+
+    Si ya hay una lectura en curso, no se empieza otra: se espera esa. Y nadie
+    espera más de `espera_s`: si el share no ha contestado, sale lo último
+    leído (o nada) con `leyendo: True`, y la lectura sigue sola.
+    """
+    import time
+
+    actual = raiz()
+    with _candado:
+        guardado = _memoria["resultado"] if _memoria["raiz"] == actual else None
+        al_dia = time.monotonic() - _memoria["cuando"] < max_edad_s
+        if guardado is not None and al_dia and not forzar:
+            return guardado
+        hilo = _memoria["hilo"]
+        if hilo is None or not hilo.is_alive():
+            hilo = threading.Thread(
+                target=_leer, args=(actual,), name="share-contratos", daemon=True
+            )
+            _memoria["hilo"] = hilo
+            hilo.start()
+    hilo.join(espera_s)
+    with _candado:
+        if not hilo.is_alive() and _memoria["raiz"] == actual:
+            return _memoria["resultado"]
+        guardado = _memoria["resultado"] if _memoria["raiz"] == actual else None
+    aviso = (
+        "El motor está leyendo el share y el servidor todavía no termina de contestar"
+        + (f": se muestra lo leído el {guardado.get('leido_en')}." if guardado else ".")
+        + " Se actualiza solo en unos segundos."
+    )
+    if guardado is None:
+        return {
+            "accesible": False,
+            "leyendo": True,
+            "carpeta": actual,
+            "pagadores": [],
+            "aviso": aviso,
+        }
+    return {**guardado, "leyendo": True, "aviso": aviso}
 
 
 # ─── Lo que confirma el coordinador (MG-13) ─────────────────────────────────
-
-ROLES = ("contrato", "otrosi", "tarifario")
-_EXTENSIONES_DEL_ROL = {
-    "contrato": {".pdf", ".doc", ".docx", ".tif", ".tiff"},
-    "otrosi": {".pdf", ".doc", ".docx", ".tif", ".tiff"},
-    "tarifario": EXCEL,
-}
 
 
 class ConfirmacionRechazada(ValueError):
     """Lo que no se puede confirmar, dicho para la pantalla."""
 
 
-def confirmar(db: Any, pagador: str, rol: str, ruta_relativa: str, usuario: str):
+def _ya_confirmado(db: Any, pagador: str, rol: str, ruta_relativa: str):
+    from app.models.db import ContratoShareConfirmadoRecord as Conf
+
+    return (
+        db.query(Conf)
+        .filter(
+            Conf.pagador == pagador,
+            Conf.rol == rol,
+            Conf.ruta_relativa == ruta_relativa,
+            Conf.activo == 1,
+        )
+        .first()
+    )
+
+
+def leido_para_confirmar() -> dict[str, Any]:
+    """Lo último que se leyó del share, sin importar cuándo: el coordinador
+    escoge de la lista que tiene en pantalla, y confirmar no vuelve a recorrer
+    el share entero. Solo si no hay nada leído, o lo leído dice que no se
+    alcanzó, se lee de nuevo."""
+    share = recorrer_con_memoria(max_edad_s=float("inf"))
+    if not share.get("accesible"):
+        share = recorrer_con_memoria(forzar=True)
+    return share
+
+
+def confirmar(
+    db: Any,
+    pagador: str,
+    rol: str,
+    ruta_relativa: str,
+    usuario: str,
+    share: dict[str, Any] | None = None,
+):
     """Confirma un documento del share como contrato, otrosí o tarifario de un
     pagador. Solo se confirma lo que el motor encontró en el share para ESE
     pagador: nunca una ruta escrita a mano.
 
-    Devuelve (confirmación, si es nueva). Confirmar dos veces lo mismo no
-    duplica nada.
+    `share` es lo leído del share (`leido_para_confirmar`); la ruta lo lee
+    antes, sin una conexión a la base tomada. Devuelve (confirmación, si es
+    nueva). Confirmar dos veces lo mismo, aunque sea a la vez, no duplica nada.
     """
+    from sqlalchemy.exc import IntegrityError
+
     from app.models.db import ContratoShareConfirmadoRecord as Conf
 
     if rol not in ROLES:
         raise ConfirmacionRechazada(f"«{rol}» no es un papel válido: contrato, otrosí o tarifario.")
-    share = recorrer_con_memoria()
+    if share is None:
+        share = leido_para_confirmar()
     if not share.get("accesible"):
         raise ConfirmacionRechazada(share.get("aviso") or "El motor no alcanza el share.")
     carpeta = next((p for p in share["pagadores"] if p["pagador"] == pagador), None)
@@ -405,16 +629,7 @@ def confirmar(db: Any, pagador: str, rol: str, ruta_relativa: str, usuario: str)
     if doc["extension"] not in _EXTENSIONES_DEL_ROL[rol]:
         que = "un Excel" if rol == "tarifario" else "un PDF o un Word"
         raise ConfirmacionRechazada(f"Para confirmarlo como {rol} tiene que ser {que}.")
-    ya = (
-        db.query(Conf)
-        .filter(
-            Conf.pagador == pagador,
-            Conf.rol == rol,
-            Conf.ruta_relativa == ruta_relativa,
-            Conf.activo == 1,
-        )
-        .first()
-    )
+    ya = _ya_confirmado(db, pagador, rol, ruta_relativa)
     if ya is not None:
         return ya, False
     nuevo = Conf(
@@ -426,7 +641,15 @@ def confirmar(db: Any, pagador: str, rol: str, ruta_relativa: str, usuario: str)
         activo=1,
     )
     db.add(nuevo)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Otra petición lo confirmó entre la consulta y el guardado.
+        db.rollback()
+        ya = _ya_confirmado(db, pagador, rol, ruta_relativa)
+        if ya is None:
+            raise
+        return ya, False
     db.refresh(nuevo)
     return nuevo, True
 

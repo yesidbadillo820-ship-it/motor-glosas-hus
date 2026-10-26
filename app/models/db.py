@@ -10,7 +10,7 @@ from sqlalchemy import (
     String,
     Text,
 )
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, text
 from app.database import Base
 
 
@@ -437,6 +437,21 @@ class ContratoShareConfirmadoRecord(Base):
     activo = Column(Integer, default=1, nullable=False)
     quitado_por = Column(String(200), nullable=True)
     quitado_en = Column(DateTime(timezone=True), nullable=True)
+
+    # Un documento no puede estar confirmado dos veces a la vez para el mismo
+    # papel: un doble clic dejaba dos filas activas y «Quitar» quitaba una sola
+    # (revisión en contra del 26-10). Las quitadas sí se repiten.
+    __table_args__ = (
+        Index(
+            "ux_contrato_share_activo",
+            "pagador",
+            "rol",
+            "ruta_relativa",
+            unique=True,
+            sqlite_where=text("activo = 1"),
+            postgresql_where=text("activo = 1"),
+        ),
+    )
 
 
 class ClausulaContrato(Base):
