@@ -70,6 +70,30 @@ def buscar_duplicados_factura(
     return q.order_by(GlosaRecord.creado_en.desc()).limit(max(1, int(limite))).all()
 
 
+def orden_abiertas_primero() -> tuple:
+    """El orden de «Mis glosas»: primero las abiertas, cada grupo por días.
+
+    24-10-2026: antes se ordenaba solo por la columna de días, sin separar: con
+    más asignadas que el tope, las respondidas de pocos días llenaban la lista
+    y glosas SIN RESPONDER quedaban por fuera de la bandeja, sin aviso
+    (inventario del 24-10: con 231 asignadas faltaban 15 abiertas). Lo usan la
+    lista del gestor y la de «Ver todas» (revisión en contra del 24-10).
+    """
+    from sqlalchemy import case
+
+    cerrada = case(
+        (
+            or_(
+                GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
+                GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
+            ),
+            1,
+        ),
+        else_=0,
+    )
+    return (cerrada.asc(), GlosaRecord.dias_restantes.asc())
+
+
 # Lo que /admin/dedup-historial escondió por duplicado no cuenta ni ocupa cupo
 # en «Mis glosas» (revisión en contra del 24-10-2026).
 _NO_OCULTA_POR_DUPLICADA = or_(
@@ -748,29 +772,13 @@ class GlosaRepository:
         la consulta agrupa las asignaciones de todos esos correos en una
         sola vista compartida.
         """
-        from sqlalchemy import case, or_
+        from sqlalchemy import or_
 
         condiciones = self._condiciones_de_gestor(gestor_email, gestor_nombre, emails_equipo)
-        # 24-10-2026: primero las abiertas y después las ya cerradas, cada
-        # grupo por días restantes. Antes se ordenaba solo por la columna de
-        # días, sin separar: con más de `limit` asignadas, las respondidas de
-        # pocos días llenaban la lista y glosas SIN RESPONDER quedaban por fuera
-        # de la bandeja, sin aviso (inventario del 24-10: con 231 asignadas
-        # faltaban 15 abiertas). Se vencían sin que nadie las viera.
-        cerrada = case(
-            (
-                or_(
-                    GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
-                    GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
-                ),
-                1,
-            ),
-            else_=0,
-        )
         return (
             self.db.query(GlosaRecord)
             .filter(or_(*condiciones), _NO_OCULTA_POR_DUPLICADA)
-            .order_by(cerrada.asc(), GlosaRecord.dias_restantes.asc())
+            .order_by(*orden_abiertas_primero())
             .limit(limit)
             .all()
         )

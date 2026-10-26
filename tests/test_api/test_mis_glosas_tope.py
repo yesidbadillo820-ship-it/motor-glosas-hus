@@ -296,3 +296,33 @@ class TestLaGemelaRespondidaGanaAunqueQuedePorFueraDelTope:
         r = client.get("/glosas/mis-asignaciones")
         assert oculta.id not in [x["id"] for x in r.json()]
         assert r.headers["x-total-asignadas"] == "1"
+
+
+def test_ver_todas_tambien_pone_primero_las_sin_responder(db_session):
+    """Revisión en contra del 24-10-2026 (arreglo 5). Con «Ver todas» (solo
+    coordinador y administrador), la lista seguía ordenada solo por los días
+    guardados con tope de 500, y el aviso decía «primero las que no se han
+    respondido». Con 520 respondidas de pocos días, ninguna de las 31 sin
+    responder salía."""
+    from app.api.deps import get_usuario_actual
+    from app.main import app
+
+    for n in range(520):
+        g = _glosa(n, estado="RESPONDIDA", dias=1 + n % 5)
+        g.auditor_email = "otro@hus.com"
+        db_session.add(g)
+    for n in range(31):
+        g = _glosa(9000 + n, estado="RADICADA", dias=50)
+        g.auditor_email = "otro@hus.com"
+        db_session.add(g)
+    db_session.commit()
+    coordinador = UsuarioRecord(id=9, email="coord@hus.com", rol="COORDINADOR", activo=1)
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_usuario_actual] = lambda: coordinador
+    try:
+        r = TestClient(app).get("/glosas/mis-asignaciones?todas=true")
+    finally:
+        app.dependency_overrides.clear()
+    estados = [x["estado"] for x in r.json()]
+    assert len(estados) == 500
+    assert estados.count("RADICADA") == 31

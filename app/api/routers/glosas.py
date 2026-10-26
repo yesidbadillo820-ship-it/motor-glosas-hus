@@ -2546,7 +2546,12 @@ def mis_asignaciones(
         consulta = db.query(_GR).filter(de_quien)
         tope = 500
         total = consulta.count()
-        glosas = consulta.order_by(_GR.dias_restantes.asc()).limit(tope).all()
+        from app.repositories.glosa_repository import orden_abiertas_primero
+
+        # Revisión en contra del 24-10-2026: el mismo orden que la lista del
+        # gestor, para que el aviso «primero las que no se han respondido» sea
+        # cierto también aquí.
+        glosas = consulta.order_by(*orden_abiertas_primero()).limit(tope).all()
     else:
         # Si el usuario pertenece a un equipo (ej. EQUIPO_ASEGURADORAS),
         # agrupar asignaciones de todos los miembros del equipo.
