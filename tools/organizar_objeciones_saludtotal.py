@@ -61,6 +61,7 @@ from _dinero import a_entero  # noqa: E402
 # Motor del cruce contra el DGH, común a todos los bots.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cruce_dgh import (  # noqa: E402
+    avisar_a_la_pantalla,
     OMITIDO_TOTAL,
     anotar_omitido,
     avisos_de_omitidos,
@@ -781,8 +782,10 @@ def main(argv: list[str] | None = None) -> int:
         )
     except ValueError as e:
         # Falta la factura o el valor por su nombre (24-10-2026): se dice
-        # claro y no se escribe nada, en vez del volcado de Python.
+        # claro y no se escribe nada, en vez del volcado de Python. También le
+        # llega a la pantalla Automatizaciones (revisión en contra del 24-10).
         logger.error(str(e))
+        avisar_a_la_pantalla(str(e))
         return 1
     if not registros:
         logger.error("No se encontró ninguna objeción en el archivo de entrada.")

@@ -117,6 +117,26 @@ class TestCorridaReal:
             data={"opciones": json.dumps(opciones or {})},
         )
 
+    def test_el_aviso_de_columna_que_falta_llega_a_la_pantalla(self, cliente):
+        """Revisión en contra del 24-10-2026 (arreglo 16). Si SAVIA le cambia el
+        nombre a la columna del valor, el bot ya no toma el valor por la
+        posición y avisa. Ese aviso iba al registro del motor, y la pantalla
+        solo decía «La herramienta terminó con error»."""
+        wb = openpyxl.load_workbook(io.BytesIO(_excel_savia()))
+        wb.active.cell(row=1, column=6, value="VR GLOSA")
+        buf = io.BytesIO()
+        wb.save(buf)
+        r = cliente.post(
+            "/automatizaciones/objeciones-savia/ejecutar",
+            files={"archivo": ("SAVIA_SALUD.xlsx", buf.getvalue(), "application/vnd.ms-excel")},
+            data={"opciones": "{}"},
+        )
+        assert r.status_code == 400, r.text
+        detalle = r.json()["detail"]
+        assert detalle.startswith("SAVIA_SALUD.xlsx: no encontré la(s) columna(s) ['valor_glosa']")
+        assert "VR GLOSA" in detalle and "No se toma por la posición" in detalle
+        assert "terminó con error" not in detalle
+
     def test_devuelve_un_archivo_por_factura(self, cliente):
         r = self._ejecutar(cliente)
         assert r.status_code == 200, r.text

@@ -282,3 +282,30 @@ def test_el_servicio_lo_devuelve_como_error_del_auditor(entidad):
         svc.procesar(
             _bytes(headers, [e["renglon"]]), _dgh(), entidad_id=entidad, fecha="2026-10-24"
         )
+
+
+class TestElAvisoLlegaSinRepetirse:
+    """Revisión en contra del 24-10-2026 (arreglo 16): el aviso le llega a la
+    pantalla Automatizaciones, y en la consola no sale dos veces."""
+
+    def test_por_consola_no_se_repite(self, capsys, monkeypatch):
+        import logging
+        import sys
+
+        from _cruce_dgh import avisar_a_la_pantalla
+
+        consola = logging.StreamHandler(sys.stdout)
+        monkeypatch.setattr(logging.getLogger(), "handlers", [consola])
+        avisar_a_la_pantalla("no encontré la(s) columna(s) ['valor_glosa']")
+        assert capsys.readouterr().err == ""
+
+    def test_desde_la_pantalla_se_escribe(self, capsys, monkeypatch):
+        import io
+        import logging
+
+        from _cruce_dgh import avisar_a_la_pantalla
+
+        registro_del_motor = logging.StreamHandler(io.StringIO())
+        monkeypatch.setattr(logging.getLogger(), "handlers", [registro_del_motor])
+        avisar_a_la_pantalla("no encontré la(s) columna(s) ['valor_glosa']")
+        assert capsys.readouterr().err == "ERROR: no encontré la(s) columna(s) ['valor_glosa']\n"
