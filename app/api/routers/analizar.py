@@ -51,6 +51,7 @@ from app.utils.parsers_glosa import (
     _extraer_cups_servicio,
     _extraer_valores_glosa,
     _generar_banner_tarifa_html,
+    cobrado_y_pactado_de_la_glosa,
 )
 
 router = APIRouter(tags=["analizar"])
@@ -3891,14 +3892,13 @@ async def preview_glosa(
     if (valores.get("objetado", 0) or 0) <= 0:
         m_simple = re.search(r"\$\s*([\d][\d\.,]{2,})", texto)
         if m_simple:
-            raw = re.sub(r"[^\d]", "", m_simple.group(1))
-            if raw:
-                try:
-                    v = float(raw)
-                    if 0 < v < 1_000_000_000:
-                        valores["objetado"] = v
-                except ValueError:
-                    pass
+            # 26-10-2026: con la coma decimal, «$50.000,00» salía 5.000.000 (se
+            # borraban todos los signos). Formato colombiano, como en todo el motor.
+            from app.utils.moneda import parse_valor_cop
+
+            v = float(parse_valor_cop(m_simple.group(1).rstrip(".,")) or 0)
+            if 0 < v < 1_000_000_000:
+                valores["objetado"] = v
 
     eps_detectada = ""
     if not eps_form or eps_form.upper() in ("OTRA / SIN DEFINIR", "OTRA/SIN DEFINIR", ""):
@@ -3936,6 +3936,16 @@ async def preview_glosa(
                 "numero": contrato.get("numero", ""),
                 "tarifa": contrato.get("tarifa", ""),
                 "tipo": contrato.get("tipo", ""),
+                # MG-13 pieza 3a (decisión de Yesid del 26-10): el archivo, el año y
+                # quién lo confirmó se ven aquí, en la pantalla del auditor; el
+                # papel solo dice «EL CONTRATO SUSCRITO ENTRE LA ESE HUS Y <EPS>».
+                "confirmado_por_coordinacion": [
+                    {
+                        k: d.get(k)
+                        for k in ("rol", "nombre", "anio", "confirmado_por", "confirmado_en")
+                    }
+                    for d in contrato.get("_documentos_confirmados") or []
+                ],
             }
         except Exception:
             pass
@@ -3966,6 +3976,8 @@ async def preview_glosa(
         "cups": cups,
         "descripcion_servicio": descripcion,
         "contrato": contrato_info,
+        # Lo cobrado y lo pactado que escribe la propia entidad (MG-13 pieza 3a).
+        "cifras_de_la_entidad": cobrado_y_pactado_de_la_glosa(texto),
         "patron_auto": patron_auto,
         # La etapa que dice el texto, con la MISMA regla que usa el motor al
         # analizar: la guía la trae marcada al preguntarla (MP-03, 19-10).

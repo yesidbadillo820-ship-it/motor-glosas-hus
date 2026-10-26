@@ -104,7 +104,8 @@
   function transformarChips(container) {
     container.querySelectorAll('.pill-code:not([data-sds])').forEach(function (el) {
       el.dataset.sds = '1';
-      const fam = (el.textContent || '').trim().toUpperCase().slice(0, 2);
+      // 26-10-2026: la pastilla dice «Código TA0201»; la familia es la del código.
+      const fam = (el.textContent || '').trim().toUpperCase().replace(/^C[ÓO]DIGO\s+/, '').slice(0, 2);
       if (FAMILIAS.indexOf(fam) >= 0) el.classList.add('sds-fam-' + fam);
     });
     container.querySelectorAll('.pill-gray:not([data-sds])').forEach(function (el) {

@@ -220,18 +220,28 @@ class TestRenderResultNoRevientaPorUnCampoQueFalta:
         assert "d.mensaje_tiempo.includes" not in self.FUENTE
 
     def test_lo_corre_de_verdad_sin_ese_campo(self, tmp_path):
-        """Corre la línea REAL de la página, con el dato faltante."""
-        linea = next(ln.strip() for ln in self.FUENTE.splitlines() if "var isOk=" in ln)
+        """Corre la cabecera REAL de la página, con el dato faltante.
+
+        26-10-2026: la cabecera vive en `pintarCabeceraResultado` y el color de
+        los términos es el que manda el motor (`color_tiempo`; gris para
+        «Fechas no ingresadas», GL-6763). Sin ese color, la regla de antes: lo
+        que no dice EXTEMPORÁNEA se trata como en plazo."""
         guion = tmp_path / "rr.mjs"
         guion.write_text(
-            "var d = {};\n" + linea + "\nprocess.stdout.write(String(isOk));\n",
+            "var window = {USER_ROL: ''};\n"
+            + _funcion("function escHtml(")
+            + _funcion("function pintarCabeceraResultado(d)")
+            + "process.stdout.write(pintarCabeceraResultado({}) + '|' + "
+            "pintarCabeceraResultado({mensaje_tiempo: 'Dentro de términos'}));\n",
             encoding="utf-8",
         )
         r = subprocess.run(
             ["node", str(guion)], capture_output=True, text=True, timeout=30, check=False
         )
-        assert r.returncode == 0, f"La línea real revienta sin mensaje_tiempo:\n{r.stderr[:500]}"
-        assert r.stdout == "true", "Sin fecha, el dictamen debe tratarse como en plazo."
+        assert r.returncode == 0, f"La cabecera revienta sin mensaje_tiempo:\n{r.stderr[:500]}"
+        vacio, en_plazo = r.stdout.split("|")
+        assert "res-header" in vacio
+        assert "pill-time ok" in en_plazo, "Sin color del motor, se trata como en plazo."
 
 
 # ── La tarjeta final dice qué faltó y por qué (24-09-2026) ──────────────

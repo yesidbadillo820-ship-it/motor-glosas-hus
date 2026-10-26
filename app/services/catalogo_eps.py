@@ -16,8 +16,10 @@ identificar» y sin poder acumular precedente ni historial por EPS.
 La ENTIDAD sí se conocía en el resto del sistema; lo único que faltaba era
 dejarla ELEGIR. `get_contrato()` (`glosa_ia_prompts.py`) ya sabía degradarse
 bien para una EPS con nombre y sin contrato —dice «SIN CONTRATO PACTADO,
-SOAT PLENO» y sigue citando el nombre real—, así que esto no le pide nada
-nuevo al resto del motor: solo lo deja usarlo.
+SOAT PLENO» y sigue citando el nombre real; desde el 26-10-2026, si
+coordinación confirmó su contrato en «Contratos y tarifas», dice «CONTRATO
+SUSCRITO ENTRE LA ESE HUS Y <EPS>» (MG-13, pieza 3a)—, así que esto no le pide
+nada nuevo al resto del motor: solo lo deja usarlo.
 
 Trampa que esto evita, y por la que no basta con `/contratos/eps-sin-contrato`
 (que ya existía para otro formulario): esa ruta solo lista EPS que YA

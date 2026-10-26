@@ -593,6 +593,107 @@ def _con_aviso_de_lectura(guardado: dict[str, Any] | None, actual: str) -> dict[
 # ─── Lo que confirma el coordinador (MG-13) ─────────────────────────────────
 
 
+# ─── Lo que lee el dictamen (MG-13, pieza 3a, 26-10-2026) ───────────────────
+# `get_contrato` corre unas 12 veces por análisis: lo confirmado se guarda unos
+# segundos, y confirmar o quitar en la pantalla lo renueva de una vez.
+_confirmados_memo: dict[str, Any] = {"cuando": 0.0, "datos": None}
+CONFIRMADOS_MEMORIA_S = 30.0
+
+
+def olvidar_confirmados() -> None:
+    _confirmados_memo.update(cuando=0.0, datos=None)
+
+
+def _anio_de_la_ruta(ruta: str) -> int | None:
+    """El año que dicen la carpeta o el nombre («ASMET SALUD\\CONTRATO 2020\\…»)."""
+    anios = [int(a) for a in re.findall(r"(?<!\d)(20[12]\d)(?!\d)", ruta or "")]
+    return max(anios) if anios else None
+
+
+def _confirmados_vigentes() -> dict[str, list[dict[str, Any]]]:
+    import time
+
+    ahora = time.monotonic()
+    if (
+        _confirmados_memo["datos"] is not None
+        and ahora - _confirmados_memo["cuando"] < CONFIRMADOS_MEMORIA_S
+    ):
+        return _confirmados_memo["datos"]
+    datos: dict[str, list[dict[str, Any]]] = {}
+    try:
+        import app.database as _db
+
+        s = _db.SessionLocal()
+        try:
+            datos = confirmados_por_pagador(s)
+        finally:
+            s.close()
+    except Exception:  # noqa: BLE001 — sin la base, el dictamen sigue como antes
+        datos = {}
+    _confirmados_memo.update(cuando=ahora, datos=datos)
+    return datos
+
+
+def _palabras(texto: str) -> list[str]:
+    return re.sub(r"[^A-Z0-9 ]", " ", _sin_tildes(texto)).split()
+
+
+# Las palabras de más que puede traer el nombre de la EPS sin volverla otra
+# entidad («ASMET SALUD EPS S.A.S. - SUBSIDIADO»). Cualquier otra —NORTE,
+# MUNICIPAL, SOAT…— cambia de entidad o de régimen, y entonces el contrato del
+# share no es el suyo (revisión en contra del 26-10: «SECRETARIA DE SALUD DE
+# NORTE DE SANTANDER» recibía el de Santander, y una aseguradora SOAT, el
+# contrato ARL; la malla tampoco se los da, regla del 31-08).
+_PALABRAS_DE_FORMA = {
+    "EPS", "EPSS", "EPSI", "ESS", "S", "A", "SA", "SAS", "LTDA", "DE", "DEL", "LA", "LAS",
+    "LOS", "EL", "Y", "SALUD", "ENTIDAD", "PROMOTORA", "COMPANIA", "CIA",
+    "CONTRIBUTIVO", "SUBSIDIADO", "REGIMEN",
+}  # fmt: skip
+
+
+def contrato_confirmado_para(eps: str) -> dict[str, Any] | None:
+    """El contrato que confirmó coordinación para esta EPS, o None.
+
+    Empareja como la malla: todas las palabras del pagador del share, como
+    palabras completas, en el nombre de la EPS («ASMET SALUD EPS S.A.S.» →
+    ASMET SALUD); si dos sirven, gana el más específico. Hace falta un
+    documento confirmado como contrato: un tarifario solo no basta. Devuelve
+    {pagador, documentos: [{rol, nombre, ruta_relativa, anio, confirmado_por,
+    confirmado_en}]}, contratos primero.
+    """
+    palabras_eps = set(_palabras(eps))
+    if not palabras_eps:
+        return None
+    candidatos = []
+    for pagador, docs in _confirmados_vigentes().items():
+        palabras = _palabras(pagador)
+        if (
+            palabras
+            and all(p in palabras_eps for p in palabras)
+            and palabras_eps - set(palabras) <= _PALABRAS_DE_FORMA
+            and any(d.get("rol") == "contrato" for d in docs)
+        ):
+            candidatos.append((len(palabras), pagador, docs))
+    if not candidatos:
+        return None
+    _, pagador, docs = max(candidatos, key=lambda c: (c[0], c[1]))
+    orden = {r: i for i, r in enumerate(ROLES)}
+    return {
+        "pagador": pagador,
+        "documentos": [
+            {
+                "rol": d.get("rol"),
+                "nombre": d.get("nombre"),
+                "ruta_relativa": d.get("ruta_relativa"),
+                "anio": _anio_de_la_ruta(d.get("ruta_relativa") or ""),
+                "confirmado_por": d.get("confirmado_por"),
+                "confirmado_en": d.get("confirmado_en"),
+            }
+            for d in sorted(docs, key=lambda d: orden.get(d.get("rol"), 9))
+        ],
+    }
+
+
 class ConfirmacionRechazada(ValueError):
     """Lo que no se puede confirmar, dicho para la pantalla."""
 
@@ -665,6 +766,7 @@ def confirmar(
     ya = _ya_confirmado(db, pagador, rol, ruta_relativa)
     if ya is not None:
         return ya, False
+    olvidar_confirmados()
     nuevo = Conf(
         pagador=pagador,
         rol=rol,
@@ -684,6 +786,7 @@ def confirmar(
             raise
         return ya, False
     db.refresh(nuevo)
+    olvidar_confirmados()
     return nuevo, True
 
 
@@ -699,6 +802,7 @@ def quitar(db: Any, confirmado_id: int, usuario: str):
     c.quitado_por = usuario
     c.quitado_en = ahora_utc()
     db.commit()
+    olvidar_confirmados()
     return c
 
 

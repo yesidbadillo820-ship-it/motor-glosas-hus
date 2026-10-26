@@ -421,7 +421,9 @@ def _lo_de_la_entidad(eps: str) -> tuple["re.Pattern[str]", "re.Pattern[str]"]:
         r"|PAGADORA|ASEGURADORA)"
         rf"|{sujeto}\s+(?:[A-ZÁÉÍÓÚÑ]+\s+){{0,2}}?{_VERBOS_DE_DECIR}"
         r"|(?:AFIRMACI[ÓO]N|ALEGACI[ÓO]N|PRETENSI[ÓO]N|TESIS)\s+DE\s+QUE"
-        r"|SEG[ÚU]N\s+LA\s+(?:ENTIDAD|EPS|AUDITOR[ÍI]A|GLOSA|PAGADORA)"
+        # «SEGÚN LA PROPIA GLOSA»: la fórmula que dicta el punto 1 de la EPS
+        # cuando su glosa se contradice (MG-13 pieza 3a, 26-10-2026).
+        r"|SEG[ÚU]N\s+LA\s+(?:PROPIA\s+|MISMA\s+)?(?:ENTIDAD|EPS|AUDITOR[ÍI]A|GLOSA|PAGADORA)"
         r"|A\s+JUICIO\s+DE\s+LA\s+(?:ENTIDAD|EPS|AUDITOR[ÍI]A))\b",
         re.IGNORECASE,
     )
