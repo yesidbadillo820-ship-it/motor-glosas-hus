@@ -71,3 +71,38 @@ def test_una_vista_vacia_no_dice_sin_glosas_asignadas():
     assert ">Sin glosas asignadas<" not in bloque  # el comentario lo nombra; la pantalla no
     # Con vista puesta, el saludo no habla de «pendientes» con números filtrados.
     assert "if(!window._mis_vista) renderSaludoAsistente(statsAsist);" in HTML
+
+
+def _pintar_con_vista(datos: list[dict], pestana: str) -> str:
+    """Corre con Node la función real que pinta la tabla, con la vista puesta."""
+    guion = (
+        "var _cajas = {};"
+        "document = {getElementById: function(id){ return _cajas[id] = _cajas[id] || "
+        "{style:{}, textContent:'', innerHTML:''}; }, querySelector: function(){ return null; }};"
+        "window = {_mis_filtro: " + json.dumps(pestana) + ", _mis_vista: 'dictamen_obsoleto'};"
+        "var USER_ROL = 'AUDITOR';"
+        "function escHtml(s){ return String(s); }"
+        + _funcion("_filtrarPorEstado")
+        + _funcion("_renderMisGlosas")
+        + f"_renderMisGlosas({json.dumps(datos)});"
+        "console.log(_cajas['mis-body'].innerHTML);"
+    )
+    r = subprocess.run(["node", "-e", guion], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+def test_la_vista_cuyas_glosas_esconde_la_pestana_lo_dice():
+    """Revisión en contra del 24-10-2026 (arreglo 6). «Dictamen obsoleto» trae
+    glosas ya respondidas; vista desde «Pendientes», salía «Ninguna glosa en la
+    vista» y solo «Quitar la vista». La vista sí tenía glosas."""
+    if not shutil.which("node"):  # pragma: no cover
+        pytest.skip("node no está instalado en este entorno")
+    tres = [{"estado": "RESPONDIDA", "prioridad": "VERDE"} for _ in range(3)]
+    html = _pintar_con_vista(tres, "pendientes")
+    assert "no tiene glosas en esta pestaña: tiene 3 en otra" in html
+    assert "setMisFiltro('todas')" in html and "Ver las 3 de la vista" in html
+    assert "Ninguna glosa en la vista" not in html
+    # Y si la vista de verdad no trae nada, se sigue diciendo así.
+    vacio = _pintar_con_vista([], "pendientes")
+    assert "Ninguna glosa en la vista" in vacio and "setMisFiltro" not in vacio

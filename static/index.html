@@ -16473,11 +16473,19 @@ function _renderMisGlosas(dataRaw){
       // estaba mal o que había terminado.
       var chip = document.querySelector('.vista-chip[data-vista="' + window._mis_vista + '"]');
       var nombreVista = chip ? chip.textContent.trim() : window._mis_vista;
+      // Revisión en contra del 24-10-2026: la vista puede traer glosas que la
+      // pestaña esconde (por ejemplo «Dictamen obsoleto», todas ya
+      // respondidas, vista desde «Pendientes»). Eso no es «ninguna glosa».
+      var enOtra = Array.isArray(dataRaw) ? dataRaw.length : 0;
+      var titulo = enOtra
+        ? 'La vista «' + escHtml(nombreVista) + '» no tiene glosas en esta pestaña: tiene ' + enOtra + ' en otra'
+        : 'Ninguna glosa en la vista «' + escHtml(nombreVista) + '»';
       body.innerHTML = '<tr class="empty-row"><td colspan="13" style="border:none;padding:0">'
         + '<div class="empty-state">'
-        + '<div class="es-title">Ninguna glosa en la vista «' + escHtml(nombreVista) + '»</div>'
+        + '<div class="es-title">' + titulo + '</div>'
         + '<div class="es-hint">La vista filtra la lista: sus demás glosas siguen ahí.</div>'
         + '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:1.2rem">'
+        + (enOtra ? '<button class="btn-sm ghost" onclick="setMisFiltro(\'todas\')">Ver las ' + enOtra + ' de la vista</button>' : '')
         + '<button class="btn-sm ghost" onclick="aplicarVista(\'\')">Quitar la vista</button>'
         + '</div></div></td></tr>';
       return;
