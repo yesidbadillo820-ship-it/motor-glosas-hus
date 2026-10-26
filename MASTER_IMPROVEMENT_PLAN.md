@@ -132,7 +132,13 @@ texto `#991b1b`) — que es como se pinta un badge, no una inconsistencia.
     sobre las filas ya cargadas. 13 pruebas en
     `tests/test_frontend/test_buscar_y_densidad.py`.
   - [ ] Por estado y por rango de fechas. Sin hacer.
-  - [ ] En la tabla de historial y en la del expediente. Sin hacer.
+  - [x] **En la tabla de historial** (24-10). El estado ofrece los que
+    faltaban («Sin responder», «Requiere soportes», «Ratificada»,
+    «Conciliada»), las fechas son días de Colombia y, si la tabla queda vacía
+    por los filtros, lo dice y ofrece quitarlos todos. Pruebas en
+    `tests/test_frontend/test_historial_inventario_24_10.py` y
+    `tests/test_api/test_historial_paginado.py::TestLasFechasSonDeBogota`.
+  - [ ] En la del expediente. Sin hacer.
 
 ---
 
@@ -187,8 +193,18 @@ Ronda 18 sobre la composición del hash.
 **Medido:** 152 `index=True` sobre 635 columnas en `app/models/db.py`.
 
 - [x] Contar los índices declarados.
-- [ ] Verificar que `num_radicado`, `nit_eps` y `estado` estén indexados. **PENDIENTE DE VALIDAR** — hay que mirar campo por campo.
-- [ ] Índice donde falte, con la consulta que lo justifica.
+- [x] Verificar que `num_radicado`, `nit_eps` y `estado` estén indexados. Revisado
+  campo por campo el 24-10: `estado` sí tiene índice (`ix_historial_estado`);
+  `numero_radicado` no lo tenía; `nit_eps` no es columna del historial, es de
+  los contratos (`ContratoRecord`). Falta confirmar en el PC que la base tiene
+  los índices del modelo: se dedujo del historial de git.
+- [x] Índice donde falte, con la consulta que lo justifica (24-10):
+  `ix_historial_numero_radicado`, por el seguimiento del lote masivo, que
+  pregunta cada 2 s; e `ix_historial_factura_norm`, por el aviso de «factura
+  ya cargada». Los indicadores del encabezado pasaron a un rango de fechas que
+  usa `ix_historial_creado_en`. Las pruebas miran el plan de SQLite:
+  `tests/test_core/test_indices_historial.py` y
+  `tests/test_repositories/test_analytics_mes.py`.
 
 ### 2.4 Asincronía
 
@@ -281,8 +297,20 @@ Found» tres meses: el frontend depende de nombres que nadie verifica.
 - [x] Tarifa cargada sin vigencia → se puede escribir contrato y fechas (OT-036).
 - [x] CUPS sin homologación SOAT → se dice el hecho, no se inventa un código (OT-037).
 - [ ] Factura en cero: qué hace el motor hoy. **PENDIENTE DE VALIDAR**.
-- [ ] Glosa que objeta más de lo facturado: ya avisa (OT-002); falta el caso de valor negativo.
+- [x] Glosa que objeta más de lo facturado: ya avisa (OT-002). El valor
+  negativo o en $0 se avisa desde el 24-10 en la recepción
+  (`tests/test_services/test_recepcion_valor_y_headers.py`) y en OBJECIONES
+  (`tests/test_services/test_objeciones_dgh_service.py::TestValoresNegativosOEnCero`).
+  Qué hacer con esos renglones lo decide Yesid (P-111).
 - [ ] Archivo de notificación vacío o con encabezado cambiado: cubierto para Salud Total, falta para los demás portales.
+  - 24-10, avance:
+    - OBJECIONES de FAMISANAR, SAVIA y SALUD TOTAL rechazan el archivo si
+      falta la columna de la factura o del valor;
+    - el VCO y el reporte del ADRES ya no cierran el motor;
+    - los lotes de COOSALUD y SIMED con la hoja en blanco se explican;
+    - la bitácora del ADRES y la recepción sin columna de valor también.
+
+    Faltan los portales que no pasan por esos sitios.
 
 ### 4.2 Mensajes de error entendibles para el auditor
 
@@ -295,7 +323,13 @@ Found» tres meses: el frontend depende de nombres que nadie verifica.
 - [x] Salud Total: 22 pruebas.
 - [x] Validador ADRES y autorizaciones: 29 pruebas.
 - [x] Tarifas y homologación: 35 pruebas.
-- [ ] Conciliación y devoluciones: **PENDIENTE DE VALIDAR** cuánto está cubierto.
+- [x] Conciliación y devoluciones: medido el 24-10 con coverage, sobre 1.770
+  pruebas de 77 archivos. Cada ruta de la pantalla de la mesa tiene entre 79 %
+  y 100 % de sus líneas probadas. Lo que no tenía prueba eran los errores de
+  las tres descargas del acta y el cierre repetido: ya la tiene, en
+  `tests/test_api/test_mesa_conciliacion.py`. Las rutas viejas, sin pantalla
+  desde el 06-10, siguen entre 3 y 11 %: no se borran (lección de Salud
+  Total).
 
 ---
 

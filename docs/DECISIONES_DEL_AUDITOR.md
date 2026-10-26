@@ -2703,6 +2703,17 @@ aquí y pasa a su frente.
 - **P-22 · SAVIA: el final del código (TA08 → TA0801).** *Mientras tanto:* se
   completa con «01». Si llega la tabla oficial, se usa `--mapa-codigos`.
   *(13-08-2026 · `BITACORA.md:18560-18562` · decide el área)*
+- **P-111 · Renglones en negativo o en $0 en el archivo de OBJECIONES.** Desde
+  el 24-10 la pantalla avisa «N renglón(es) con valor negativo o en cero
+  (facturas …): revíselos antes de subir el archivo a DGH». No se sabe cómo
+  recibe DGH un CROVALOBJ negativo: no se ha visto en un cargue real. Falta
+  que Yesid decida qué se hace con esos renglones:
+  - (a) subirlos así;
+  - (b) sacarlos del archivo, lo que choca con la regla 5 de CLAUDE.md;
+  - (c) corregirlos con la entidad antes de subir.
+
+  *Mientras tanto:* solo se avisa; no se saca ni se cambia ningún renglón.
+  *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
 
 ### Dispensario / SIMED
 
@@ -3104,6 +3115,19 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
   *(14-10-2026 · revisión en contra de MG-12 · decide Yesid)*
 
+- **P-112 · La hoja de recepción que llega sin la columna VALOR GLOSA.** Desde
+  el 24-10, si la columna del valor se llama distinto («VALOR GLOSA INICIAL»,
+  «VR GLOSA»…), la pantalla lo avisa y esas glosas no se mandan a la IA.
+  Quedan dos puntos que propuso Claude y que no ha confirmado Yesid:
+  - una glosa que ya estaba guardada conserva su valor, en vez de quedar en
+    $0. Antes quedaba en $0;
+  - el rescate de las 6 a. m. y el botón «Retomar la IA» todavía pueden
+    mandar a la IA una glosa en $0, porque queda RADICADA con su letrero.
+    ¿Deben saltarse las glosas en $0? Cada dictamen cuesta.
+
+  *Mientras tanto:* se conserva el valor guardado, y el rescate no se tocó.
+  *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
+
 ### Mesa de conciliación
 
 - **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,
@@ -3143,6 +3167,13 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   completo, como hoy; el PDF ya no se cae, solo tarda (va por detrás, con su
   contador). *(23-10-2026 · `bitacora/2026-10-23_1143_conciliacion-lo-pesado-por-detras-…`
   · decide Yesid)*
+- **P-113 · Al cerrar la mesa, ¿cambia la glosa?** Hoy cerrar la mesa congela
+  el acta y aprende la tipificación, pero la glosa sigue con su estado y su
+  valor aceptado de antes. Desde el 24-10 el expediente y el Centro Documental
+  muestran la mesa con lo que quedó en el renglón (acepta IPS, levanta EPS,
+  ratificado). Falta que Yesid decida si, al cerrar, la glosa debe pasar a
+  CONCILIADA y llevar el valor que aceptó el hospital. *Mientras tanto:* no se
+  cambia nada de la glosa. *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · decide Yesid)*
 ### Analizar glosa
 
 - **P-83 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale
@@ -3341,3 +3372,12 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   «… PERTINENCIA EN CONCILIACIÓN». Eso ya se arregló: esa frase ya no cuenta como
   etapa. *Mientras tanto:* manda el texto. *(20-10-2026 · caso de Yesid ·
   decide Yesid)*
+
+- **P-114 · Los comentarios del equipo en «Analizar».** Las funciones que
+  pintan y envían los comentarios de una glosa existen, pero en la pantalla no
+  hay dónde pintarlos: no está la caja. Ni la versión más vieja disponible, del
+  06-10, la tenía. En la mesa de conciliación sí se ven. Falta que Yesid decida:
+  - (a) poner la caja en la pestaña «Herramientas» del resultado;
+  - (b) retirar esas funciones de la pantalla. Las rutas del motor se dejan.
+
+  *Mientras tanto:* nada cambia. *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · decide Yesid)*

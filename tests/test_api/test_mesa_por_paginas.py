@@ -178,6 +178,7 @@ _VARIABLES = (
     "var MESA_PAGINA =",
     "var MESA_VISIBLES =",
     "var MESA_DIBUJOS =",
+    "var MESA_GUARDANDO =",
 )
 
 # Lo mínimo de la página para correr el dibujo de la tabla: cada caja es un
@@ -333,6 +334,9 @@ var MESA = {id: 1, lineas: [{id: 4, acepta_ips: 0}]};
 """
 
 
+_GUARDAR = ("mesaAnotarGuardado", "mesaGuardar", "_mesaGuardar")
+
+
 class TestCambiarElFiltroMientrasSeGuarda:
     """El gestor escribe 1000 en «Acepta IPS» y, sin pulsar Tab, escoge una
     factura en el filtro. La tabla se vuelve a dibujar antes de que conteste
@@ -342,7 +346,7 @@ class TestCambiarElFiltroMientrasSeGuarda:
     def test_el_renglon_se_repinta_con_lo_guardado(self):
         r = _correr_guion(
             _STUBS_GUARDAR,
-            ("mesaGuardar",),
+            _GUARDAR,
             """
 var guardando = mesaGuardar(4, {acepta_ips: '1000'}, {value: '1000'});
 MESA_DIBUJOS += 1;   // el filtro volvió a dibujar la tabla
@@ -357,7 +361,7 @@ RESULTADO = REPINTADAS;
         """Lo de siempre: el renglón que se está escribiendo no se toca."""
         r = _correr_guion(
             _STUBS_GUARDAR,
-            ("mesaGuardar",),
+            _GUARDAR,
             """
 var guardando = mesaGuardar(4, {acepta_ips: '1000'}, {value: '1000'});
 RESPONDER();
@@ -384,3 +388,156 @@ def test_la_barra_escondida_no_ocupa_lugar():
     vacía dejaba espacio arriba y abajo de la tabla."""
     t = PAGINA.read_text(encoding="utf-8")
     assert ".mesa-paginas[hidden]{display:none}" in t
+
+
+class TestLaDescargaEsperaLoQueSeEstaGuardando:
+    """24-10-2026. Cada casilla se guarda al salir de ella. Si el gestor
+    escribía y pulsaba enseguida «Descargar acta» con la red lenta, el acta se
+    armaba antes de que llegara el último valor: ese renglón salía ratificado
+    y sin su frase, y la pantalla decía «Guardado.»."""
+
+    def test_espera_a_que_termine_el_guardado(self):
+        r = _correr_guion(
+            _STUBS_GUARDAR,
+            _GUARDAR + ("mesaEsperarGuardados",),
+            """
+var orden = [];
+var guardando = mesaGuardar(4, {acepta_ips: '1000'}, {value: '1000'});
+var espera = mesaEsperarGuardados().then(function(ok){ orden.push('descarga:' + ok); });
+await new Promise(function(r){ setTimeout(r, 20); });
+orden.push('respondió el motor');
+RESPONDER();
+await espera;
+RESULTADO = {orden: orden, quedan: MESA_GUARDANDO.size};
+""",
+        )
+        assert r == {"orden": ["respondió el motor", "descarga:true"], "quedan": 0}
+
+    def test_si_no_se_guardo_no_sigue(self):
+        falla = (
+            _STUBS_GUARDAR.replace("res({ok: true, json:", "res({ok: false, status: 500, json:")
+            + "function _respuestaSinExplicacion(){ return 'error'; }"
+        )
+        r = _correr_guion(
+            falla,
+            _GUARDAR + ("mesaEsperarGuardados",),
+            """
+var guardando = mesaGuardar(4, {acepta_ips: '1000'}, {value: '1000'});
+var espera = mesaEsperarGuardados();
+RESPONDER();
+RESULTADO = await espera;
+""",
+        )
+        assert r is False
+
+    def test_sin_nada_pendiente_sigue_de_una(self):
+        assert (
+            _correr_guion(
+                _STUBS_GUARDAR,
+                _GUARDAR + ("mesaEsperarGuardados",),
+                "RESULTADO = await mesaEsperarGuardados();",
+            )
+            is True
+        )
+
+
+def test_las_descargas_y_el_cierre_esperan_lo_que_se_guarda():
+    t = PAGINA.read_text(encoding="utf-8")
+    for nombre in ("mesaDescargar", "mesaDescargarPdf", "mesaDescargarOptimizada", "mesaCerrar"):
+        cuerpo = _funcion_con_async(t, nombre)
+        primera = cuerpo.split("\n")[1]
+        assert "await mesaEsperarGuardados()" in primera, nombre
+    # Los datos del acta también se anotan mientras se guardan.
+    assert "return mesaAnotarGuardado(_mesaGuardarDatosActa());" in t
+
+
+# ── Revisión en contra del 24-10-2026: las firmas también se esperan ─────
+
+_STUBS_FIRMAS = r"""
+var ORDEN = [], RESPONDER = null, RESPUESTA = 'bien';
+var document = {
+  querySelector: function(){ return null; },
+  querySelectorAll: function(){ return []; },
+  getElementById: function(){ return null; }
+};
+function fetch(url, op){
+  ORDEN.push(((op && op.method) || 'GET') + ' ' + url);
+  return new Promise(function(res, rej){
+    RESPONDER = function(){
+      ORDEN.push('respondió el motor');
+      if(RESPUESTA === 'sin red'){ rej(new Error('sin red')); return; }
+      if(RESPUESTA === 'mal'){
+        res({ok: false, status: 500, json: function(){ return Promise.resolve({detail: 'base ocupada'}); }});
+        return;
+      }
+      res({ok: true, json: function(){ return Promise.resolve({firmas: [{nombre: 'ANA'}]}); }});
+    };
+  });
+}
+function fetchPorDetras(url){
+  ORDEN.push('GET ' + url);
+  return Promise.resolve({ok: false, status: 500, json: function(){ return Promise.resolve({detail: 'x'}); }});
+}
+function porDetrasTexto(t){ return t; }
+function authH(){ return {}; }
+function mesaEstado(){}
+function _respuestaSinExplicacion(){ return 'error'; }
+function mesaAvisarDatosQueFaltan(){ return true; }
+var MESA_FIRMANTES = {hospital: [], entidad: []};
+var MESA = {id: 7, firmas: [], resumen: {}};
+"""
+
+_FIRMAS = (
+    "mesaAnotarGuardado",
+    "mesaEsperarGuardados",
+    "mesaFirmanteElegido",
+    "mesaGuardarFirmas",
+    "_mesaGuardarFirmas",
+    "mesaDescargarPdf",
+)
+
+
+class TestLaDescargaEsperaLasFirmas:
+    """24-10-2026, revisión en contra. El gestor escribía el último nombre en
+    «Quién firma el acta» y pulsaba enseguida «Descargar acta en PDF». Las
+    firmas se guardaban por su cuenta, sin anotarse entre los guardados en
+    camino: la descarga salía de una vez y el acta podía llegar sin esa
+    firma. Y si el guardado de las firmas fallaba, tampoco frenaba nada."""
+
+    def test_el_pdf_sale_despues_de_guardar_la_firma(self):
+        r = _correr_guion(
+            _STUBS_FIRMAS,
+            _FIRMAS,
+            """
+mesaFirmanteElegido(3, 'ANA');           // el gestor suelta la casilla del nombre
+var descarga = mesaDescargarPdf();       // y pulsa enseguida el botón
+await new Promise(function(r){ setTimeout(r, 20); });
+RESPONDER();
+await descarga;
+RESULTADO = {orden: ORDEN, quedan: MESA_GUARDANDO.size};
+""",
+        )
+        assert r == {
+            "orden": [
+                "PUT /conciliaciones/mesa/7/firmas",
+                "respondió el motor",
+                "GET /conciliaciones/mesa/7/acta.pdf",
+            ],
+            "quedan": 0,
+        }
+
+    @pytest.mark.parametrize("respuesta", ["mal", "sin red"])
+    def test_si_las_firmas_no_se_guardaron_no_sigue(self, respuesta):
+        r = _correr_guion(
+            _STUBS_FIRMAS,
+            _FIRMAS,
+            f"""
+RESPUESTA = '{respuesta}';
+mesaGuardarFirmas();
+var descarga = mesaDescargarPdf();
+RESPONDER();
+await descarga;
+RESULTADO = ORDEN;
+""",
+        )
+        assert r == ["PUT /conciliaciones/mesa/7/firmas", "respondió el motor"]

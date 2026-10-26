@@ -141,7 +141,12 @@ _INDICES_HISTORIAL = [
     ("ix_historial_creado_en", "creado_en"),
     ("ix_historial_factura", "factura"),
     ("ix_historial_workflow_state", "workflow_state"),
+    ("ix_historial_numero_radicado", "numero_radicado"),
 ]
+
+SQL_INDICE_FACTURA_NORMALIZADA = (
+    "CREATE INDEX IF NOT EXISTS ix_historial_factura_norm ON historial (upper(trim(factura)))"
+)
 
 # El chequeo de motores duplicados corre UNA vez por proceso: en las pruebas
 # el lifespan arranca cientos de veces y recorrer la tabla de procesos en
@@ -644,6 +649,18 @@ async def lifespan(app: FastAPI):
             except Exception:
                 pass
             logger.warning(f"MIGRACIÓN índice {_ix_nombre}: {e}")
+    # El del aviso de «factura ya cargada» es de una expresión, no de una
+    # columna: va aparte de _INDICES_HISTORIAL (24-10-2026).
+    try:
+        if _tiene_tabla("historial") and _tiene_columna("historial", "factura"):
+            db.execute(text(SQL_INDICE_FACTURA_NORMALIZADA))
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN índice ix_historial_factura_norm: {e}")
 
     # Pre-auditoría (23-09-2026, caso real): la alerta de facturas sin
     # enviar cruza `preaud_fuente_radicacion` contra `preaud_facturas` por
@@ -1812,6 +1829,45 @@ Obtener token en `/api/auth/login`.
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+
+# 24-10-2026: los errores que el motor no traduce, en palabras del auditor.
+# Ver app/core/errores_para_el_auditor.py: un dato rechazado salía en pantalla
+# como «[object Object]», y un error no previsto como «Internal Server Error»
+# en texto plano.
+async def _dato_rechazado(request, exc):
+    from fastapi.exceptions import RequestValidationError
+    from fastapi.responses import JSONResponse
+
+    from app.core.errores_para_el_auditor import texto_de_validacion
+
+    errores = exc.errors() if isinstance(exc, RequestValidationError) else []
+    # Revisión en contra del 24-10-2026: al registro va solo dónde y de qué
+    # tipo fue cada error. El «input» de Pydantic trae lo que mandó el usuario:
+    # el texto de la glosa, con el nombre del paciente, o el cuerpo entero.
+    donde = [(e.get("loc"), e.get("type")) for e in errores]
+    logger.info(f"[422] {request.method} {request.url.path}: {donde}")
+    return JSONResponse(status_code=422, content={"detail": texto_de_validacion(errores)})
+
+
+async def _error_inesperado(request, exc):
+    from fastapi.responses import JSONResponse
+
+    from app.core.errores_para_el_auditor import texto_de_error_inesperado
+
+    # El detalle técnico va al registro (Starlette lo vuelve a anotar después
+    # de este manejador); a la pantalla, lo que sirve para actuar.
+    logger.error(f"[500] {request.method} {request.url.path}: {exc!r}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": texto_de_error_inesperado(request.method, request.url.path)},
+    )
+
+
+from fastapi.exceptions import RequestValidationError as _RequestValidationError  # noqa: E402
+
+app.add_exception_handler(_RequestValidationError, _dato_rechazado)
+app.add_exception_handler(Exception, _error_inesperado)
 
 # 23-10-2026: el trabajo pesado (la hoja de trabajo grande de Conciliación)
 # corre por detrás y la pantalla pregunta cómo va. El túnel corta a los 100

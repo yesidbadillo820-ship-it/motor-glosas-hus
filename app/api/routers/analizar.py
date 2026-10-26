@@ -206,6 +206,16 @@ def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
     return con_archivos[0]
 
 
+# Lo que ve el auditor cuando el análisis se cae por dentro. 24-10-2026: decía
+# «Error procesando análisis: <el error de Python>», y el auditor no sabía si
+# el problema era lo que había escrito. El error de verdad queda en el
+# registro del servidor, con su traza (`logger.error(..., exc_info=True)`).
+ERROR_INTERNO_DEL_ANALISIS = (
+    "El motor tuvo un error interno al analizar esta glosa; no es un problema de lo "
+    "que usted escribió. Vuelva a intentar una vez; si se repite, mande al chat un "
+    "pantallazo de este aviso."
+)
+
 # Cómo se llama cada campo del formulario en la pantalla.
 _NOMBRE_DEL_CAMPO = {
     "eps": "EPS / Entidad pagadora",
@@ -2486,7 +2496,7 @@ async def _correr_analisis_en_fondo(
         _res.cerrar_error(trace_id, str(e.detail), e.status_code)
     except Exception as e:  # noqa: BLE001 — se registra, nunca se pierde en silencio
         logger.error(f"[{trace_id}] análisis en fondo cayó: {e}", exc_info=True)
-        _res.cerrar_error(trace_id, f"Error procesando análisis: {str(e)[:200]}", 500)
+        _res.cerrar_error(trace_id, ERROR_INTERNO_DEL_ANALISIS, 500)
     finally:
         try:
             _cerrar_db()
@@ -3830,9 +3840,11 @@ async def _analizar_impl(
             ),
         )
     except Exception as e:
+        # El error tal cual va al registro, con su traza; la pantalla (y la
+        # barra de progreso) solo muestran qué hacer (24-10-2026).
         logger.error(f"[{req_id}] Error en análisis: {e}", exc_info=True)
-        _publicar_progreso(_tid, "error", {"mensaje": str(e)[:200]})
-        raise HTTPException(status_code=500, detail=f"Error procesando análisis: {str(e)[:200]}")
+        _publicar_progreso(_tid, "error", {"mensaje": ERROR_INTERNO_DEL_ANALISIS})
+        raise HTTPException(status_code=500, detail=ERROR_INTERNO_DEL_ANALISIS)
 
 
 # ════════════════════════════════════════════════════════════════════

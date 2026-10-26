@@ -467,7 +467,7 @@ class TestLaPantalla:
         assert "numCentavos: formatoNumeroCentavos" in ux
         # Los botones «… todo» dicen el nuevo valor.
         assert "querySelectorAll('.mesa-todo button')" in cuerpo
-        guardar = self.HTML[self.HTML.index("async function mesaGuardar(") :][:2600]
+        guardar = self.HTML[self.HTML.index("async function _mesaGuardar(") :][:2600]
         assert "linea.por_conciliar = d.por_conciliar" in guardar and "return false" in guardar
 
     def test_eliminar_y_recuperar(self):

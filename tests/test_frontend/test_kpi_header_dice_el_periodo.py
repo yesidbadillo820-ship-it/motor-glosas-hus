@@ -49,8 +49,15 @@ class TestElDatoSigueSiendoMensual:
     """Si el backend dejara de filtrar por mes, el rótulo pasaría a mentir."""
 
     def test_analytics_filtra_por_mes(self):
-        assert 'extract("month", GlosaRecord.creado_en) == now.month' in REPO
-        assert 'extract("year", GlosaRecord.creado_en) == now.year' in REPO
+        # 24-10-2026: el filtro pasó de extract(year/month) a un rango entre
+        # las 00:00 de Colombia del día 1 y las del mes siguiente, para que use
+        # el índice de fecha. Sigue siendo el mes: con datos lo prueba
+        # tests/test_repositories/test_analytics_mes.py.
+        i = REPO.index("    def analytics(self)")
+        cuerpo = REPO[i : REPO.index("\n    def ", i + 10)]
+        assert "primero = date(hoy.year, hoy.month, 1)" in cuerpo
+        assert "GlosaRecord.creado_en >= _inicio_del_dia_en_utc(primero)" in cuerpo
+        assert "GlosaRecord.creado_en < _inicio_del_dia_en_utc(siguiente)" in cuerpo
 
     def test_el_encabezado_lee_glosas_mes(self):
         assert "a.glosas_mes" in HTML

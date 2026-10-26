@@ -1175,6 +1175,26 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .mesa-f-cuenta b{color:var(--text)}
 .mesa-rat-sin{color:var(--c-amber,#d97706);font-weight:600;white-space:nowrap}
 .mesa-nota{display:block;font-size:.66rem;color:var(--text3);white-space:nowrap}
+/* 24-10-2026: a 1366 px (la pantalla del PC de cartera) la tabla mide casi el
+   doble que su caja, y al escribir en «Acepta IPS» o en el texto no se veía de
+   qué factura era el renglón. Las tres primeras columnas (▸, ítem y factura)
+   quedan fijas a la izquierda; sus anchos se fijan para saber dónde empieza
+   cada una. El fondo es opaco para que lo que pasa por debajo no se vea. */
+.mesa-tabla th:nth-child(-n+3),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(-n+3){position:sticky;background:var(--bg-card);z-index:1}
+.mesa-tabla th:nth-child(-n+3){z-index:3;background:var(--bg)}
+.mesa-tabla th:nth-child(1),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(1){left:0;width:30px;min-width:30px;max-width:30px}
+.mesa-tabla th:nth-child(2),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(2){left:30px;width:54px;min-width:54px;max-width:54px}
+.mesa-tabla th:nth-child(3),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(3){left:84px;max-width:190px;box-shadow:2px 0 0 var(--border)}
+.mesa-tabla tr:not(.mesa-detalle) td:nth-child(3) .mesa-nota{overflow:hidden;text-overflow:ellipsis}
+.mesa-tabla tr.falta td:nth-child(-n+3){background:color-mix(in srgb,var(--c-amber,#d97706) 8%,var(--bg-card))}
+/* Modo oscuro: las tarjetas de Conciliación seguían con el degradado blanco y
+   la letra clara casi no se leía (24-10-2026). */
+body.dark #p-conciliacion .form-card{background:var(--bg-card)}
+/* Los botones secundarios de Conciliación se veían igual que los principales
+   (.btn-sm les ponía fondo azul), y un botón con hidden seguía en pantalla
+   porque .btn trae display:inline-flex (24-10-2026). */
+#p-conciliacion .btn-ghost.btn-sm{background:transparent;color:var(--text2);border:1.5px solid var(--border2)}
+#p-conciliacion .btn[hidden]{display:none}
 /* Las firmas del acta (06-10-2026) */
 .mesa-firmas{margin:.7rem 0 .2rem;font-size:.78rem;border:1px solid var(--border);border-radius:var(--r-lg);padding:.45rem .8rem;background:var(--bg)}
 .mesa-firmas summary{cursor:pointer;font-weight:600}
@@ -3823,6 +3843,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             🔍 Todas <span id="mis-count-todas" style="background:var(--text3);color:#fff;padding:1px 8px;border-radius:10px;font-size:.7rem;margin-left:.3rem;">0</span>
           </button>
         </div>
+        <div id="mis-aviso-tope" hidden style="margin:-.5rem 0 .8rem;padding:.45rem .7rem;border-left:3px solid var(--c-amber,#d97706);background:color-mix(in srgb,var(--c-amber,#d97706) 8%,transparent);border-radius:var(--r-sm,6px);font-size:.8rem"></div>
 
         <!-- 26-08-2026: buscador y densidad.
              En un lote de 1.573 facturas, encontrar una pasando páginas es
@@ -4357,6 +4378,12 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <select id="h-eps" onchange="loadHist(1)"><option value="">Todas las EPS</option></select>
           <select id="h-estado" onchange="loadHist(1)">
             <option value="">Todos los estados</option>
+            <!-- 24-10-2026: faltaban los que más se buscan (sin responder,
+                 ratificada, conciliada); la glosa los toma todos. -->
+            <option value="RADICADA">Sin responder</option>
+            <option value="REQUIERE_SOPORTES">Requiere soportes</option>
+            <option value="RATIFICADA">Ratificada</option>
+            <option value="CONCILIADA">Conciliada</option>
             <option value="RESPONDIDA">Respondida</option>
             <option value="ACEPTADA">Aceptada</option>
             <option value="PARCIALMENTE_ACEPTADA">Parcialmente aceptada</option>
@@ -4386,7 +4413,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <option value="CL">CLÍNICO</option>
             </select>
           </div>
-          <div class="field-inline"><label for="h-semaforo">Semáforo</label>
+          <div class="field-inline"><label for="h-semaforo" title="El color con que entró la glosa al importarla, no el de hoy: el de hoy está en Vencimientos">Semáforo al importar</label>
             <select id="h-semaforo" onchange="loadHist(1)">
               <option value="">Todos</option>
               <option value="VERDE">Verde</option>
@@ -4412,6 +4439,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <th>Fecha</th>
               <th>Entidad</th>
               <th>Factura</th>
+              <th>Estado</th>
               <th>Código glosa</th>
               <th style="min-width:260px">Concepto glosa</th>
               <th>CUPS</th>
@@ -11193,7 +11221,21 @@ function expPintar(){
   if(d.conciliaciones.length){
     html += '<div class="exp-sec">Conciliaciones (' + d.conciliaciones.length + ')</div><div class="exp-lista">';
     d.conciliaciones.forEach(function(x){
-      html += '<div class="exp-item"><span>Acta ' + escHtml(x.acta_numero||'—') + ' · ' + (x.fecha_audiencia ? new Date(x.fecha_audiencia).toLocaleDateString('es-CO') : 'sin fecha') + '</span>'
+      var fecha = x.fecha_audiencia ? new Date(x.fecha_audiencia).toLocaleDateString('es-CO') : 'sin fecha';
+      // Revisión en contra del 24-10-2026: el renglón de la mesa que nadie
+      // decidió se veía con tres cifras en $0; se dice como lo dice la mesa
+      // («sin decidir»), con lo pendiente.
+      if(x.origen === 'MESA'){
+        // La mesa de conciliación (24-10-2026): lo que quedó en el renglón.
+        html += '<div class="exp-item"><span>Mesa #' + escHtml(String(x.mesa_id)) + ' · acta ' + escHtml(x.acta_numero||'—')
+              + ' · ' + fecha + ' · ' + escHtml(x.resultado === 'CERRADA' ? 'cerrada' : 'abierta') + '</span>'
+              + (x.sin_decidir
+                ? '<span>Sin decidir · pendiente ' + cop(x.pendiente) + ' (en el acta sale como ratificado, por la fórmula del modelo)</span></div>'
+                : '<span>Acepta IPS ' + cop(x.acepta_ips) + ' · Levanta EPS ' + cop(x.levanta_entidad)
+                  + ' · Ratificado ' + cop(x.ratificado) + '</span></div>');
+        return;
+      }
+      html += '<div class="exp-item"><span>Acta ' + escHtml(x.acta_numero||'—') + ' · ' + fecha + '</span>'
             + '<span>' + escHtml(x.resultado||'PROGRAMADA') + ' · ' + cop(x.valor_conciliado) + '</span></div>';
     });
     html += '</div>';
@@ -13161,7 +13203,7 @@ function getTemaFestivoHoy(){
 // Catálogo de temas festivos — permite preview y fácil mantenimiento.
 // Claves usadas también en el query ?festivo=<clave> para probar.
 var TEMAS_FESTIVOS = {
-  madre:        {emoji:'💐', icono:'💐', color:'#ec4899', bg:'#fdf2f8',
+  madre:        {emoji:'💐', icono:'💐', color:'#ec4899', fuerte:'#be185d', bg:'#fdf2f8',
                  particulas:['💐','🌷','🌸','💖','🌹'],
                  titulo:'¡Feliz Día de la Madre!',
                  mensaje:'💐 SINAC SC desea un feliz Día de la Madre a todas las mamás del equipo HUS. Gracias por todo lo que hacen.'},
@@ -13181,11 +13223,11 @@ var TEMAS_FESTIVOS = {
                  particulas:['❤️','💕','💘','🌹','💝'],
                  titulo:'¡Feliz Día del Amor y la Amistad!',
                  mensaje:'❤️ SINAC SC les desea un día lleno de amor y amistad.'},
-  trabajador:   {emoji:'🛠️', icono:'🛠️', color:'#ea580c', bg:'#fff7ed',
+  trabajador:   {emoji:'🛠️', icono:'🛠️', color:'#ea580c', fuerte:'#c2410c', bg:'#fff7ed',
                  particulas:['🛠️','⚙️','👷','💪','🔧'],
                  titulo:'¡Feliz Día del Trabajador!',
                  mensaje:'🛠️ SINAC SC reconoce el trabajo y compromiso del equipo HUS.'},
-  independencia:{emoji:'🇨🇴', icono:'🇨🇴', color:'#eab308', bg:'#fefce8',
+  independencia:{emoji:'🇨🇴', icono:'🇨🇴', color:'#eab308', fuerte:'#a16207', bg:'#fefce8',
                  particulas:['🇨🇴','🎺','⭐','🟡','🔵'],
                  titulo:'¡Feliz 20 de Julio!',
                  mensaje:'🇨🇴 SINAC SC celebra con ustedes el Día de la Independencia.'},
@@ -13193,12 +13235,12 @@ var TEMAS_FESTIVOS = {
                  particulas:['🎖️','⚔️','🇨🇴','🐎','🏅'],
                  titulo:'Batalla de Boyacá',
                  mensaje:'🎖️ En memoria de la gesta libertaria de 1819.'},
-  halloween:    {emoji:'🎃', icono:'🎃', color:'#ea580c', bg:'#fff7ed',
+  halloween:    {emoji:'🎃', icono:'🎃', color:'#ea580c', fuerte:'#c2410c', bg:'#fff7ed',
                  particulas:['🎃','👻','🍬','🦇','🕷️'],
                  titulo:'¡Feliz Día de los Niños!',
                  mensaje:'🎃 SINAC SC les desea un día mágico a los peques del equipo.'},
   // Tema demo neutro para mostrar siempre en capacitación o demos
-  lanzamiento:  {emoji:'🚀', icono:'🚀', color:'#0ea5e9', bg:'#f0f9ff',
+  lanzamiento:  {emoji:'🚀', icono:'🚀', color:'#0ea5e9', fuerte:'#0369a1', bg:'#f0f9ff',
                  particulas:['🚀','⭐','✨','💡','🛰️'],
                  titulo:'¡Bienvenido a IA GLOSAS SINAC SC!',
                  mensaje:'🚀 Sistema inteligente de defensa de glosas · Desarrollado por SINAC SC SAS'},
@@ -13246,6 +13288,12 @@ function aplicarTemaFestivo(){
 function _aplicarColoresTema(tema){
   if(!tema || !tema.color) return;
   var c = tema.color;
+  // 26-10-2026: el color vivo del tema va en los bordes. La letra y el fondo
+  // de los botones (con letra blanca) llevan el tono fuerte, que se lee: el
+  // naranja de Halloween daba 3,56 de contraste y el amarillo del 20 de
+  // Julio 1,92, y el mínimo es 4,5. En modo oscuro los títulos siguen con el
+  // color vivo, que es el que se lee sobre fondo oscuro.
+  var f = tema.fuerte || c;
   // Mezclar con gris para variantes
   var bg = tema.bg || '#f8fafc';
   // Opacidades para overlays
@@ -13259,25 +13307,33 @@ function _aplicarColoresTema(tema){
     // Header superior: borde inferior del tema
     '.hdr{border-bottom:3px solid ' + c + ' !important}' +
     // Botón primario (Analizar con IA, etc.)
-    '.btn-primary,button.btn-primary{background:' + c + ' !important;border-color:' + c + ' !important}' +
+    '.btn-primary,button.btn-primary{background:' + f + ' !important;border-color:' + f + ' !important}' +
     '.btn-primary:hover{filter:brightness(0.92)}' +
     // Sidebar item activo
-    '.sn-item.active{background:' + c15 + ' !important;color:' + c + ' !important;border-left-color:' + c + ' !important}' +
-    '.sn-item.active .sn-item-label{color:' + c + ' !important;font-weight:700}' +
+    'body:not(.dark) .sn-item.active{background:' + c15 + ' !important;color:' + f + ' !important;border-left-color:' + c + ' !important}' +
+    'body:not(.dark) .sn-item.active .sn-item-label{color:' + f + ' !important;font-weight:700}' +
+    'body.dark .sn-item.active{background:' + c15 + ' !important;color:' + c + ' !important;border-left-color:' + c + ' !important}' +
+    'body.dark .sn-item.active .sn-item-label{color:' + c + ' !important;font-weight:700}' +
     // Tab activo en barra superior
-    '.nb.active{border-bottom-color:' + c + ' !important;color:' + c + ' !important}' +
+    '.nb.active{border-bottom-color:' + c + ' !important}' +
+    'body:not(.dark) .nb.active{color:' + f + ' !important}' +
+    'body.dark .nb.active{color:' + c + ' !important}' +
     // Acentos de análisis (valor, porcentaje de éxito)
-    '.stat-card-value{color:' + c + ' !important}' +
+    'body:not(.dark) .stat-card-value{color:' + f + ' !important}' +
+    'body.dark .stat-card-value{color:' + c + ' !important}' +
     // Badge status (conectado)
     '.status-pill{background:' + c15 + ' !important}' +
     // Empty-state icono
     '.empty-state-icon{color:' + c + ' !important}' +
     // Títulos de página
-    '.page-title{color:' + c + ' !important}' +
+    'body:not(.dark) .page-title{color:' + f + ' !important}' +
+    'body.dark .page-title{color:' + c + ' !important}' +
     // Footer sidebar
-    '.sb-footer-tag{color:' + c + ' !important}' +
+    'body:not(.dark) .sb-footer-tag{color:' + f + ' !important}' +
+    'body.dark .sb-footer-tag{color:' + c + ' !important}' +
     // Highlight sutil en login
-    '.login-title{color:' + c + ' !important}'
+    'body:not(.dark) .login-title{color:' + f + ' !important}' +
+    'body.dark .login-title{color:' + c + ' !important}'
   );
   document.head.appendChild(st);
 }
@@ -15958,12 +16014,12 @@ function syncSidebarBadge(idLegacy, idSide){
   var txt = (legacy.textContent || '').trim();
   var n = parseInt(txt, 10);
   var vis = legacy.style.display !== 'none' && txt && txt !== '0';
-  // Color graduado por volumen (verde→ámbar→rojo)
-  if(!isNaN(n)){
-    if(n >= 20) side.style.background = 'var(--c-red)';
-    else if(n >= 5) side.style.background = '#f59e0b';
-    else side.style.background = '#10b981';
-  }
+  // 24-10-2026: aquí se le ponía al número un fondo verde, ámbar o rojo según
+  // la cantidad, con la letra gris de .sn-badge: «99+» quedaba gris sobre rojo
+  // (contraste 1,29 a 1; el mínimo es 4,5). Y al número de Alertas, que la
+  // regla de arriba deja siempre en rojo, lo volvía verde con menos de 20. El
+  // color lo pone la hoja de estilo (.sn-badge y #alert-badge-side), como
+  // dice la regla escrita del menú.
   // Pulse rojo solo cuando hay urgencia
   side.style.animation = (n >= 20) ? '' : 'none';
   // Truncar 99+ para no romper el layout
@@ -16020,10 +16076,14 @@ function _filtrarPorEstado(data){
   var filtro = window._mis_filtro || 'pendientes';
   if(filtro === 'todas') return data;
   if(filtro === 'respondidas'){
+    // Las mismas tres que cuenta el número de la pestaña: antes el número
+    // sumaba RESPONDIDA, CONCILIADA y LEVANTADA y la lista solo mostraba
+    // RESPONDIDA (decía 86 y mostraba 54; 24-10-2026).
     return data.filter(function(g){
       var e = (g.estado || '').toUpperCase();
       var wf = (g.workflow_state || '').toUpperCase();
-      return e === 'RESPONDIDA' || wf === 'RESPONDIDA';
+      var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
+      return terminales.indexOf(e) !== -1 || terminales.indexOf(wf) !== -1;
     });
   }
   // pendientes: todo lo que NO este en estado terminal (respondida/conciliada/levantada)
@@ -16095,7 +16155,8 @@ function _tipDelDia(stats){
     tips.push(rotacion[Math.floor(Math.random() * rotacion.length)]);
   }
   if(stats.completadas_hoy && stats.completadas_hoy > 0){
-    tips.push('✨ Lleva ' + stats.completadas_hoy + ' respondidas hoy: va bien.');
+    // Sin «hoy»: el número es lo respondido en la bandeja, no lo de hoy (24-10-2026).
+    tips.push('✨ Lleva ' + stats.completadas_hoy + ' respondidas en su bandeja: va bien.');
   }
   return tips.join(' · ');
 }
@@ -16276,6 +16337,24 @@ function alternarDensidad(){
   }catch(_){}
 })();
 
+// La lista de «Mis glosas» trae un tope (200; 500 para «Ver todas»). Si hay
+// más asignadas, se dice: antes la bandeja daba a entender que eso era todo, y
+// una glosa que no se ve no se contesta (inventario del 24-10-2026). El motor
+// pone primero las abiertas, así que lo que queda por fuera es lo respondido.
+function misAvisarTope(r, data){
+  var caja = document.getElementById('mis-aviso-tope');
+  if(!caja) return;
+  var total = parseInt((r.headers && r.headers.get('X-Total-Asignadas')) || '0', 10) || 0;
+  var tope = parseInt((r.headers && r.headers.get('X-Tope-Asignadas')) || '0', 10) || 0;
+  if(tope && total > tope){
+    caja.innerHTML = '⚠ Se muestran las primeras <b>' + tope + '</b> de <b>' + total + '</b> glosas asignadas'
+      + ' (primero las que no se han respondido). Las demás se buscan en <b>Historial</b>.';
+    caja.hidden = false;
+  } else {
+    caja.hidden = true;
+  }
+}
+
 async function loadMisGlosas(){
   var todas = document.getElementById('mis-todas') && document.getElementById('mis-todas').checked;
   var vista = window._mis_vista || '';
@@ -16295,7 +16374,14 @@ async function loadMisGlosas(){
   try{
     var r = await fetch(url, {headers: authH()});
     if(r.status === 401){ alert('Sesión expirada'); return; }
+    // Un error del motor o del túnel se dice en palabras, no con el texto
+    // crudo de la respuesta (24-10-2026).
+    if(!r.ok){
+      var ed = await r.json().catch(function(){ return {}; });
+      throw new Error(typeof ed.detail === 'string' ? ed.detail : _respuestaSinExplicacion(r.status));
+    }
     var data = await r.json();
+    misAvisarTope(r, data);
     // Enriquecer con mapa autopilot (Ronda 29)
     try{
       var mapa = await _cargarMapaAutopilot();
@@ -16349,7 +16435,9 @@ async function loadMisGlosas(){
         alta_cuantia: data.filter(function(g){ return (g.valor_objetado||0) >= 5_000_000; }).length,
         completadas_hoy: countResp,
       };
-      renderSaludoAsistente(statsAsist);
+      // Con una vista puesta los números son solo de la vista: el saludo
+      // diría «No tiene pendientes» sin ser cierto (24-10-2026).
+      if(!window._mis_vista) renderSaludoAsistente(statsAsist);
     }catch(_){ /* silencioso */ }
 
     _renderMisGlosas(data);
@@ -16383,6 +16471,30 @@ function _renderMisGlosas(dataRaw){
       if(lbl) lbl.style.display = 'inline-block';
     }
 
+    if(data.length === 0 && window._mis_vista){
+      // 24-10-2026: con una vista puesta («Aprobadas», «Urgentes»…) que no trae
+      // nada, salía «Sin glosas asignadas… pídale a un administrador que
+      // revise su Nombre», o «¡Todo al día!», y el gestor creía que su usuario
+      // estaba mal o que había terminado.
+      var chip = document.querySelector('.vista-chip[data-vista="' + window._mis_vista + '"]');
+      var nombreVista = chip ? chip.textContent.trim() : window._mis_vista;
+      // Revisión en contra del 24-10-2026: la vista puede traer glosas que la
+      // pestaña esconde (por ejemplo «Dictamen obsoleto», todas ya
+      // respondidas, vista desde «Pendientes»). Eso no es «ninguna glosa».
+      var enOtra = Array.isArray(dataRaw) ? dataRaw.length : 0;
+      var titulo = enOtra
+        ? 'La vista «' + escHtml(nombreVista) + '» no tiene glosas en esta pestaña: tiene ' + enOtra + ' en otra'
+        : 'Ninguna glosa en la vista «' + escHtml(nombreVista) + '»';
+      body.innerHTML = '<tr class="empty-row"><td colspan="13" style="border:none;padding:0">'
+        + '<div class="empty-state">'
+        + '<div class="es-title">' + titulo + '</div>'
+        + '<div class="es-hint">La vista filtra la lista: sus demás glosas siguen ahí.</div>'
+        + '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:1.2rem">'
+        + (enOtra ? '<button class="btn-sm ghost" onclick="setMisFiltro(\'todas\')">Ver las ' + enOtra + ' de la vista</button>' : '')
+        + '<button class="btn-sm ghost" onclick="aplicarVista(\'\')">Quitar la vista</button>'
+        + '</div></div></td></tr>';
+      return;
+    }
     if(data.length === 0){
       // UX premium: si el gestor SÍ tiene glosas pero el filtro actual las oculta
       // (ej. pestaña "Pendientes" con 0 pendientes porque ya respondió todas),
@@ -26988,8 +27100,11 @@ async function gaCargar(){
       fd2.append('paquete_id', d.paquete_id);
       fd2.append('archivo', bitacora);
       var r2 = await fetch('/glosas-adres/importar-bitacora', {method:'POST', headers: authH(), body: fd2});
-      var d2 = await r2.json();
+      var d2 = await r2.json().catch(function(){ return {}; });
+      // 24-10-2026: si el detallado no se cargó, se dice por qué (antes
+      // la pantalla callaba y el paquete parecía no tener detallado).
       if(r2.ok) estado.textContent += ' ' + d2.items + ' renglones del detallado.';
+      else estado.textContent += ' El detallado NO se cargó: ' + (d2.detail || _respuestaSinExplicacion(r2.status));
     }
     if(reparto){
       // 02-09-2026: quién audita cada factura. Si falla, el paquete YA quedó
@@ -27995,7 +28110,7 @@ function toggleFiltrosAvanzados(){
   var btn=document.getElementById('btn-filtros-adv');
   var visible = el.style.display !== 'none';
   el.style.display = visible ? 'none' : 'flex';
-  btn.innerHTML = 'Filtros avanzados ' + (visible ? '▾' : '▴');
+  histMarcarFiltrosAvanzados();
 }
 
 function limpiarFiltrosAvanzados(){
@@ -28081,6 +28196,52 @@ var estadoBadge={
   'RESPONDIDA':'badge-respondida','ACEPTADA':'badge-aceptada',
   'LEVANTADA':'badge-levantada','PARCIALMENTE_ACEPTADA':'badge-parcial'
 };
+// Cómo se lee cada estado en la columna «Estado» de Historial (24-10-2026).
+var HIST_ESTADO_TEXTO = {
+  RADICADA: 'Sin responder', REQUIERE_SOPORTES: 'Requiere soportes', RATIFICADA: 'Ratificada',
+  CONCILIADA: 'Conciliada', RESPONDIDA: 'Respondida', ACEPTADA: 'Aceptada',
+  PARCIALMENTE_ACEPTADA: 'Parcialmente aceptada', LEVANTADA: 'Levantada'
+};
+function histEstado(estado){
+  var e = String(estado || '').toUpperCase();
+  if(!e) return '—';
+  var clase = estadoBadge[e] ? 'badge ' + estadoBadge[e] : 'chip';
+  return '<span class="' + clase + '">' + escHtml(HIST_ESTADO_TEXTO[e] || e) + '</span>';
+}
+
+// La fecha en hora de Bogotá (AAAA-MM-DD). El motor la guarda en UTC y la
+// manda sin zona: cortar los 10 primeros caracteres ponía lo trabajado después
+// de las 7 p. m. en el día siguiente (24-10-2026).
+function histFechaBogota(v){
+  if(!v) return '—';
+  var s = String(v);
+  if(!/[zZ]|[+-]\d\d:?\d\d$/.test(s.slice(10))) s = s.replace(' ', 'T') + 'Z';
+  var d = new Date(s);
+  if(isNaN(d.getTime())) return String(v).substring(0, 10);
+  return d.toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
+}
+
+// Quita todos los filtros de Historial, también los de arriba (búsqueda, EPS y
+// estado), que «Limpiar» no tocaba.
+function histQuitarFiltros(){
+  ['h-search','h-eps','h-estado','h-desde','h-hasta','h-vmin','h-vmax','h-tipo','h-semaforo','h-workflow'].forEach(function(id){
+    var el = document.getElementById(id); if(el) el.value = '';
+  });
+  histMarcarFiltrosAvanzados();
+  loadHist(1);
+}
+
+// Cuántos filtros avanzados hay puestos, en el botón que los esconde: plegados,
+// no se veía que seguían filtrando (24-10-2026).
+function histMarcarFiltrosAvanzados(){
+  var btn = document.getElementById('btn-filtros-adv');
+  var el = document.getElementById('hist-filtros-adv');
+  if(!btn || !el) return;
+  var n = ['h-desde','h-hasta','h-vmin','h-vmax','h-tipo','h-semaforo','h-workflow'].filter(function(id){
+    var c = document.getElementById(id); return c && c.value !== '';
+  }).length;
+  btn.innerHTML = 'Filtros avanzados' + (n ? ' (' + n + ')' : '') + ' ' + (el.style.display !== 'none' ? '▴' : '▾');
+}
 
 function _trunc(str, n){
   if(!str) return '—';
@@ -28089,8 +28250,17 @@ function _trunc(str, n){
 
 function renderHist(rows){
   var body=document.getElementById('hist-body');
+  histMarcarFiltrosAvanzados();
   if(!rows.length){
-    body.innerHTML='<tr><td colspan="13" style="text-align:center;padding:2rem;color:var(--text3)">No se encontraron registros</td></tr>';
+    // Con filtros puestos se dice cuáles, con un botón para quitarlos: antes
+    // un filtro escondido dejaba creer que la glosa no existía (24-10-2026).
+    var hayFiltros = _histQueryParams().length > 0;
+    body.innerHTML = '<tr><td colspan="14" style="text-align:center;padding:2rem;color:var(--text3)">'
+      + (hayFiltros
+        ? 'Ningún registro con los filtros puestos. '
+          + '<button class="btn btn-ghost btn-sm" onclick="histQuitarFiltros()">Quitar todos los filtros</button>'
+        : 'No hay registros todavía.')
+      + '</td></tr>';
     return;
   }
   // Ronda 39: chip autopilot inline usando el mapa cacheado
@@ -28109,12 +28279,13 @@ function renderHist(rows){
     return '<span class="chip" title="Autopilot · confianza '+conf+'%" style="display:inline-block;background:'+col[0]+';color:'+col[1]+';font-size:.62rem;font-weight:700;padding:1px 6px;margin-left:4px;">🤖 '+info.estado.replace('_',' ')+'</span>';
   }
   body.innerHTML=rows.map(function(g){
-    var fechaCarga = g.creado_en ? g.creado_en.substring(0,10) : '—';
+    var fechaCarga = g.creado_en ? histFechaBogota(g.creado_en) : '—';
     var fechaRec = g.fecha_recepcion ? g.fecha_recepcion.substring(0,10) : fechaCarga;
     return '<tr>'
       +'<td>'+fechaCarga+'</td>'
       +'<td style="font-weight:500">'+escHtml(g.entidad||g.eps||'—')+'</td>'
       +'<td class="mono">'+escHtml(g.factura||'—')+'</td>'
+      +'<td>'+histEstado(g.estado)+'</td>'
       +'<td><span class="chip chip-estado">'+escHtml(g.codigo_glosa||'—')+'</span></td>'
       +'<td style="font-size:.75rem;color:var(--text2)" title="'+escHtml(g.concepto_glosa||'')+'">'+_trunc(g.concepto_glosa,90)+'</td>'
       +'<td class="mono">'+escHtml(g.cups||'—')+'</td>'
@@ -28153,7 +28324,9 @@ function exportCSV(){
                'VALOR OBJETADO','GLOSA','FECHA DE CARGUE','CODIGO RESPUESTA','VALOR ACEPTADO','OBSERVACION'];
   var csv=headers.join(',')+'\n';
   histData.forEach(function(g){
-    var fechaCarga = g.creado_en ? g.creado_en.substring(0,10) : '';
+    // El día de Colombia, como la columna Fecha y el filtro (revisión en contra
+    // del 24-10-2026): cortar el texto daba el día en hora universal.
+    var fechaCarga = g.creado_en ? histFechaBogota(g.creado_en) : '';
     var fechaRec = g.fecha_recepcion ? g.fecha_recepcion.substring(0,10) : fechaCarga;
     csv+=[
       esc(fechaRec),
@@ -31911,7 +32084,16 @@ function mesaFirmanteElegido(n, nombre){
   mesaGuardarFirmas();
 }
 
-async function mesaGuardarFirmas(){
+// 24-10-2026, revisión en contra: las firmas van al acta, así que se anotan
+// entre los guardados en camino, como los renglones y los datos del acta. Si
+// no, el gestor escribía el último nombre, pulsaba «Descargar acta en PDF» y
+// el acta salía sin esa firma. Devuelve false si no se guardaron, para que
+// la descarga y el cierre no sigan.
+function mesaGuardarFirmas(){
+  return mesaAnotarGuardado(_mesaGuardarFirmas());
+}
+
+async function _mesaGuardarFirmas(){
   if(!MESA) return;
   var firmas = Array.prototype.map.call(document.querySelectorAll('#mesa-firmas-grid [data-firma]'), function(caja){
     var f = {};
@@ -31928,14 +32110,15 @@ async function mesaGuardarFirmas(){
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
       mesaEstado('No se guardaron las firmas: ' + escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error');
-      return;
+      return false;
     }
     MESA.firmas = (await r.json()).firmas;
     var escritas = MESA.firmas.filter(function(f){ return f && f.nombre; }).length;
     var res = document.getElementById('mesa-firmas-resumen');
     if(res) res.textContent = escritas ? '· ' + escritas + ' firma(s) escrita(s)' : '· falta escribirlas';
     mesaEstado('Firmas guardadas.','auto-ok');
-  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+    return true;
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); return false; }
 }
 
 function mesaCifras(){
@@ -32131,7 +32314,7 @@ function mesaPintarPanel(d){
     h += (d.comentarios||[]).length
       ? d.comentarios.map(function(c){
           return '<div class="mesa-dr-com">' + escHtml(c.texto)
-               + '<small>' + escHtml(c.autor) + (c.creado_en ? ' · ' + c.creado_en.slice(0,16).replace('T',' ') : '') + '</small></div>';
+               + '<small>' + escHtml(c.autor) + (c.creado_en ? ' · ' + fmtFecha(c.creado_en) : '') + '</small></div>';
         }).join('')
       : '<span style="color:var(--text3)">Todavía nadie anotó nada sobre esta glosa.</span>';
   } else {
@@ -32334,12 +32517,12 @@ async function mesaVisorDescargar(){
   if(!a) return;
   try{
     var r = await fetch(a.url, {headers: authH()});
-    if(!r.ok){ toast('No se pudo descargar: ' + _respuestaSinExplicacion(r.status), 'error'); return; }
+    if(!r.ok){ toast('No se descargó el soporte', _respuestaSinExplicacion(r.status), 'error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), enl = document.createElement('a');
     enl.href = url; enl.download = a.nombre || 'soporte';
     document.body.appendChild(enl); enl.click(); enl.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
+  }catch(e){ toast('Error de conexión', e.message, 'error'); }
 }
 
 function mesaCajaDeSubida(factura){
@@ -32444,7 +32627,7 @@ async function mesaBajarSoporte(id, ev){
   if(!MESA) return;
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/soportes-subidos/' + id, {headers: authH()});
-    if(!r.ok){ toast('No se pudo bajar el soporte (HTTP ' + r.status + ')', 'error'); return; }
+    if(!r.ok){ toast('No se bajó el soporte', _respuestaSinExplicacion(r.status), 'error'); return; }
     var blob = await r.blob();
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -32452,7 +32635,7 @@ async function mesaBajarSoporte(id, ev){
     a.download = (r.headers.get('content-disposition')||'').split('filename="')[1]?.split('"')[0] || 'soporte';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
+  }catch(e){ toast('Error de conexión', e.message, 'error'); }
 }
 
 async function mesaQuitarSoporte(id){
@@ -32464,11 +32647,11 @@ async function mesaQuitarSoporte(id){
                         {method:'DELETE', headers: authH()});
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      toast(e.detail || ('No se pudo quitar (HTTP ' + r.status + ')'), 'error');
+      toast('No se quitó el soporte', typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status), 'error');
       return;
     }
     mesaCargarSubidos(cont ? cont.getAttribute('data-factura') : '');
-  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
+  }catch(e){ toast('Error de conexión', e.message, 'error'); }
 }
 
 async function mesaComentar(lineaId){
@@ -32488,7 +32671,40 @@ async function mesaComentar(lineaId){
   }catch(e){ toast('Error de conexión', escHtml(e.message), 'error'); }
 }
 
-async function mesaGuardar(lineaId, cambios, casilla){
+// Los guardados de la mesa que van en camino (24-10-2026). Cada casilla se
+// guarda al salir de ella; si el gestor escribe y pulsa enseguida «Descargar
+// acta» con la red lenta, el acta se armaba antes de que llegara el último
+// valor: ese renglón salía como ratificado y sin su frase, y la pantalla decía
+// «Guardado.». Las descargas y el cierre esperan a que terminen
+// (mesaEsperarGuardados).
+var MESA_GUARDANDO = new Set();
+
+function mesaAnotarGuardado(promesa){
+  MESA_GUARDANDO.add(promesa);
+  promesa.then(function(){ MESA_GUARDANDO.delete(promesa); }, function(){ MESA_GUARDANDO.delete(promesa); });
+  return promesa;
+}
+
+// Antes de armar el acta o cerrar la mesa: que lo escrito ya esté guardado.
+// Si algo no se guardó, no se sigue: el acta saldría sin ese cambio.
+async function mesaEsperarGuardados(){
+  if(!MESA_GUARDANDO.size) return true;
+  mesaEstado('Terminando de guardar lo último que escribió…','auto-corriendo');
+  var hechos = await Promise.allSettled(Array.from(MESA_GUARDANDO));
+  var fallaron = hechos.filter(function(h){ return h.status === 'rejected' || h.value === false; }).length;
+  if(fallaron){
+    mesaEstado('No se siguió: ' + fallaron + ' cambio(s) de lo último que escribió no se guardaron (vea el aviso).'
+      + ' Escríbalos otra vez y vuelva a pulsar.','auto-error');
+    return false;
+  }
+  return true;
+}
+
+function mesaGuardar(lineaId, cambios, casilla){
+  return mesaAnotarGuardado(_mesaGuardar(lineaId, cambios, casilla));
+}
+
+async function _mesaGuardar(lineaId, cambios, casilla){
   if(!MESA) return;
   var dibujo = MESA_DIBUJOS;
   try{
@@ -32879,8 +33095,23 @@ function mesaPintarDatosActa(){
     '· acta ' + (MESA.numero_acta || '—') + ' · ' + (MESA.razon_social || '') + (MESA.estado === 'CERRADA' ? ' · CERRADA' : '');
 }
 
-async function mesaGuardarDatosActa(){
+function mesaGuardarDatosActa(){
+  return mesaAnotarGuardado(_mesaGuardarDatosActa());
+}
+
+// Si los datos del acta no se guardan, se dice junto a ellos (y en un aviso):
+// el pie de la mesa queda muy abajo y no se veía (24-10-2026).
+function mesaAvisarDatosNoGuardados(detalle){
+  var caja = document.getElementById('mesa-d-archivo');
+  if(caja){ caja.style.color = 'var(--c-red,#dc2626)'; caja.textContent = 'No se guardaron los datos del acta: ' + detalle; }
+  if(typeof toast === 'function') toast('No se guardaron los datos del acta', detalle, 'error');
+  mesaEstado('No se guardaron los datos del acta: ' + escHtml(detalle),'auto-error');
+}
+
+async function _mesaGuardarDatosActa(){
   if(!MESA) return;
+  var caja = document.getElementById('mesa-d-archivo');
+  if(caja) caja.style.color = '';
   var cuerpo = {};
   MESA_DATOS_ACTA.forEach(function(par){
     var i = document.getElementById(par[0]);
@@ -32893,8 +33124,8 @@ async function mesaGuardarDatosActa(){
     });
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      mesaEstado('No se guardaron los datos del acta: ' + escHtml(typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status)),'auto-error');
-      return;
+      mesaAvisarDatosNoGuardados(typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status));
+      return false;
     }
     var d = await r.json();
     Object.assign(MESA, cuerpo);
@@ -32911,12 +33142,13 @@ async function mesaGuardarDatosActa(){
       mesaListar();
       await mesaCargar(MESA.id);
       mesaEstado('Datos del acta guardados. Donde la entidad levanta, la frase ahora dice ' + escHtml(d.tipo_entidad_efectivo || 'EPS') + ' LEVANTA.','auto-ok');
-      return;
+      return true;
     }
     mesaPintarDatosActa();
     mesaListar();
     mesaEstado('Datos del acta guardados.','auto-ok');
-  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+    return true;
+  }catch(e){ mesaAvisarDatosNoGuardados('error de conexión (' + e.message + ')'); return false; }
 }
 
 // Antes de descargar: un acta sin NIT o sin número no sirve para firmar.
@@ -32929,7 +33161,7 @@ function mesaAvisarDatosQueFaltan(){
 }
 
 async function mesaDescargar(){
-  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
+  if(!MESA || !(await mesaEsperarGuardados()) || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el acta…','auto-corriendo');
   try{
     var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta.xlsx', {headers: authH()},
@@ -32946,7 +33178,7 @@ async function mesaDescargar(){
 
 // El acta para firmar en PDF, con la cara del acta N° 868 (06-10-2026).
 async function mesaDescargarPdf(){
-  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
+  if(!MESA || !(await mesaEsperarGuardados()) || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el PDF del acta…','auto-corriendo');
   try{
     var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta.pdf', {headers: authH()},
@@ -32965,7 +33197,7 @@ async function mesaDescargarPdf(){
 }
 
 async function mesaDescargarOptimizada(){
-  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
+  if(!MESA || !(await mesaEsperarGuardados()) || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el acta optimizada…','auto-corriendo');
   try{
     var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta-optimizada.xlsx', {headers: authH()},
@@ -32987,7 +33219,14 @@ async function mesaDescargarOptimizada(){
 }
 
 async function mesaCerrar(){
-  if(!MESA) return;
+  if(!MESA || !(await mesaEsperarGuardados())) return;
+  // Revisión en contra del 24-10-2026: el botón sigue a la vista con la mesa
+  // cerrada. Si ya está cerrada en esta pestaña, se dice sin preguntarle al
+  // motor; «la cerró otra persona» queda para cuando de verdad fue otro.
+  if((MESA.estado || '').toUpperCase() === 'CERRADA'){
+    mesaEstado('Esta mesa ya está cerrada. No se cambió nada.','auto-ok');
+    return;
+  }
   var r0 = MESA.resumen;
   var aviso = r0.sin_repartir
     ? 'Quedan ' + r0.sin_repartir + ' renglón(es) sin decidir: en el acta salen como ratificados '
@@ -33002,6 +33241,9 @@ async function mesaCerrar(){
     var d = await r.json();
     MESA.estado = 'CERRADA';
     mesaPintar(); mesaListar();
+    // 24-10-2026: si otra persona ya la había cerrado, se dice así, sin
+    // contar como propias las tipificaciones que no se guardaron ahora.
+    if(d.estado === 'ya_cerrada'){ mesaEstado('Esta mesa ya estaba cerrada (la cerró otra persona o en otra pestaña). No se cambió nada.','auto-ok'); return; }
     var msg = 'Mesa cerrada. Se guardaron ' + (d.aprendido ? d.aprendido.nuevas : 0)
       + ' tipificación(es) para la próxima.';
     if(d.aviso_memoria) msg = escHtml(d.aviso_memoria);

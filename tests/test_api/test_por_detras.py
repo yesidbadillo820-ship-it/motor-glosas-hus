@@ -161,7 +161,11 @@ class TestLaRespuestaEsLaDeSiempre:
             files={"facturas": ("hoja.xlsx", b"esto no es un Excel")},
         )
         assert r.status_code == 400
-        assert "No se pudo leer el archivo" in r.json()["detail"]
+        # 24-10-2026: el aviso de un archivo que no es .xlsx dejó de ser «No se
+        # pudo leer el archivo: File is not a zip file» y dice qué hacer (ver
+        # test_mensajes_tecnicos_en_claro.py). Lo que se prueba acá no cambia:
+        # que el mensaje de la ruta llegue completo por detrás.
+        assert "«hoja.xlsx» no se puede abrir como Excel" in r.json()["detail"]
 
     def test_ver_que_sale(self, cliente):
         r, _ = _por_detras(

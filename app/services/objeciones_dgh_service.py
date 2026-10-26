@@ -48,6 +48,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
+from app.utils.salida_de_bot import mensaje_de_salida
+
 _TOOLS = Path(__file__).resolve().parent.parent.parent / "tools"
 
 # Tamaño máximo por archivo. El export del DGH más grande visto ronda los 2 MB
@@ -821,6 +823,48 @@ _ARMADORES = {
     "axa": _filas_axa,
 }
 
+# Cuántas facturas se nombran en el aviso; las demás se cuentan.
+_FACTURAS_EN_EL_AVISO = 10
+
+
+def _avisos_de_valor_no_positivo(revision: list[dict]) -> list[str]:
+    """Renglones con valor negativo o en cero: se avisan, no se tocan.
+
+    24-10-2026. Un archivo de la entidad con −5.800 en una glosa salía tal
+    cual en el cargue, sin que la pantalla dijera nada. Qué es ese renglón
+    (un reverso, un error de la entidad, algo que ya no se objeta) no se sabe
+    sin mirarlo, y sacarlo o dejarlo es decisión del auditor: por la regla 5
+    el archivo lleva el 100% de los renglones y no se cambia ningún valor.
+    """
+    renglones = 0
+    facturas: list[str] = []
+    for r in revision:
+        try:
+            valor = float(r["valor"] or 0)
+        except (TypeError, ValueError):
+            continue
+        if valor > 0:
+            continue
+        renglones += 1
+        factura = str(r["factura"] or "")
+        if factura not in facturas:
+            facturas.append(factura)
+    if not renglones:
+        return []
+    nombradas = ", ".join(f for f in facturas[:_FACTURAS_EN_EL_AVISO] if f) or "sin número"
+    if len(facturas) > _FACTURAS_EN_EL_AVISO:
+        nombradas += f" y {len(facturas) - _FACTURAS_EN_EL_AVISO} más"
+    cuales = "factura" if len(facturas) == 1 else "facturas"
+    if renglones == 1:
+        return [
+            f"1 renglón con valor negativo o en cero ({cuales} {nombradas}): "
+            "revíselo antes de subir el archivo a DGH."
+        ]
+    return [
+        f"{renglones} renglones con valor negativo o en cero ({cuales} {nombradas}): "
+        "revíselos antes de subir el archivo a DGH."
+    ]
+
 
 def procesar(
     archivo_entidad: bytes | Sequence[bytes],
@@ -884,6 +928,24 @@ def procesar(
             )
         except ValueError as exc:
             raise ErrorObjeciones(str(exc)) from exc
+        except SystemExit as exc:
+            # 24-10-2026. El bot de VCO, si no reconoce el Excel (un título
+            # cambiado, una hoja sin filas), se despide como en la consola,
+            # con SystemExit. Sin esto pasaba de largo por la ruta y apagaba
+            # el motor para todos; ahora es el 400 de siempre, con su texto.
+            rutas = {str(r): "el archivo de la entidad" for r in rutas_entidad}
+            rutas |= {r.name: "el archivo de la entidad" for r in rutas_entidad}
+            rutas |= {str(ruta_dgh): "el export del DGH", ruta_dgh.name: "el export del DGH"}
+            raise ErrorObjeciones(
+                mensaje_de_salida(
+                    exc,
+                    rutas=rutas,
+                    que_hacer=(
+                        "Revise que sea el archivo que mandó la entidad, sin cambiarle los "
+                        "títulos de las columnas, y vuelva a subirlo."
+                    ),
+                )
+            ) from exc
         if not filas:
             raise ErrorObjeciones("El archivo de la entidad no trae ninguna objeción.")
 
@@ -905,6 +967,7 @@ def procesar(
         # Un servicio glosado por más de lo facturado es doble glosa: no cambia
         # el archivo, pero el auditor tiene que verlo antes de subirlo.
         avisos.extend(cruce.avisos_de_valor(revision, servicios))
+        avisos.extend(_avisos_de_valor_no_positivo(revision))
 
         _escribir_objeciones(bot, entidad.id, filas, salida_obj)
         cruce.escribir_reporte_cruce(trazas, salida_cruce, entidad=entidad.nombre)

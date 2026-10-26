@@ -143,6 +143,14 @@ class GlosaRecord(Base):
         Index("ix_historial_creado_en", "creado_en"),
         Index("ix_historial_factura", "factura"),
         Index("ix_historial_workflow_state", "workflow_state"),
+        # 24-10-2026, inventario con evidencia. El seguimiento del lote masivo
+        # busca por número de radicado cada 2 s mientras espera, y sin índice
+        # recorría toda la tabla. Y el aviso de «factura ya cargada» de
+        # Analizar compara upper(trim(factura)): con la función sobre la
+        # columna, ix_historial_factura no sirve, y hace falta el de la misma
+        # expresión. El lifespan crea los dos en las bases que ya existen.
+        Index("ix_historial_numero_radicado", "numero_radicado"),
+        Index("ix_historial_factura_norm", func.upper(func.trim(factura))),
     )
 
 

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import os
 from datetime import date, datetime
+from functools import lru_cache
 from typing import Any, Optional
 
 # A cuántos días hábiles del vencimiento se pinta el rojo en pantalla.
@@ -57,14 +58,28 @@ def dias_restantes_hoy(fecha_base: Any, hoy: Optional[date] = None) -> Optional[
     base = _a_fecha(fecha_base)
     if base is None:
         return None
-    from app.services.extemporaneidad_texto import _cargar_feriados, _dias_habiles
+    from app.services.extemporaneidad_texto import _cargar_feriados
     from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
 
     hoy = hoy or date.today()
     if hoy <= base:
         return DIAS_HABILES_LIMITE_EXTEMPORANEA
-    consumidos = _dias_habiles(base, hoy, _cargar_feriados())
+    consumidos = _consumidos(base, hoy, tuple(_cargar_feriados()))
     return max(0, DIAS_HABILES_LIMITE_EXTEMPORANEA - consumidos)
+
+
+@lru_cache(maxsize=8192)
+def _consumidos(base: date, hoy: date, feriados: tuple[str, ...]) -> int:
+    """Los días hábiles entre la fecha base y hoy, contados una sola vez.
+
+    Revisión en contra del 24-10-2026: el aviso rojo de «vencen en 24 h» y
+    «Mis glosas» cuentan esto glosa por glosa, día por día, y muchas glosas
+    comparten la fecha. Con 10.000 glosas viejas el aviso tardaba unos 4 s.
+    La memoria va por (fecha, hoy, festivos): la cifra es la misma de siempre.
+    """
+    from app.services.extemporaneidad_texto import _dias_habiles
+
+    return _dias_habiles(base, hoy, feriados)
 
 
 def dias_restantes_de(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
@@ -85,6 +100,25 @@ def dias_restantes_de(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
         glosa, "fecha_radicacion_factura", None
     )
     return dias_restantes_hoy(base, hoy)
+
+
+def dias_vivos(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
+    """El plazo vivo, y el valor guardado solo si la glosa no tiene fechas.
+
+    Es la misma regla de Vencimientos (motor_vencimientos.evaluar). 24-10-2026,
+    inventario con evidencia: «Mis glosas» y el aviso rojo de «vencen en 24 h»
+    leían la columna guardada, que se escribe al importar y queda congelada.
+    La misma glosa salía tranquila en la bandeja y CRÍTICA en Vencimientos, y
+    el aviso rojo no la incluía. Cuántos días tiene el plazo no lo decide esto
+    (P-95).
+    """
+    try:
+        dias = dias_restantes_de(glosa, hoy)
+    except Exception:  # noqa: BLE001 — sin cálculo vivo, manda el respaldo
+        dias = None
+    if dias is None:
+        dias = getattr(glosa, "dias_restantes", None)
+    return dias
 
 
 def es_critica(dias: Optional[int], umbral: Optional[int] = None) -> bool:

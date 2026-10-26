@@ -378,7 +378,7 @@ class TestLaPlataSeEscribeComoEnColombia:
         assert "parseFloat(this.value)" not in bloque
         assert "inputmode=" in bloque and "fmtNum(" in bloque
         assert "{valor_refacturar: this.value}, this)" in bloque
-        guardar = html[html.index("async function mesaGuardar(") :][:1500]
+        guardar = html[html.index("async function _mesaGuardar(") :][:1500]
         assert "d.valores" in guardar
 
 
@@ -938,6 +938,72 @@ class TestSubirSoportesEnLaMesa:
         detalle = r.json()["detail"]
         assert "MB" in detalle and "escaneo.pdf" in detalle
         assert "Herramientas PDF" in detalle, "hay que decirle cómo bajarle el peso"
+
+    def test_la_pantalla_no_carga_el_archivo_entero(self, cliente, monkeypatch):
+        """24-10-2026, inventario con evidencia: la ruta hacía archivo.read()
+        y tenía el archivo entero en memoria antes de mirar el tope."""
+        from starlette.datastructures import UploadFile
+
+        from app.services import mesa_conciliacion as svc
+
+        def no_por_aca(*a, **k):
+            raise AssertionError("la ruta volvió a cargar el archivo entero")
+
+        monkeypatch.setattr(svc, "subir_soporte", no_por_aca)
+        pedidos = []
+        leer = UploadFile.read
+
+        async def anotar(self, size=-1):
+            pedidos.append(size)
+            return await leer(self, size)
+
+        m = self._mesa(cliente)  # abrir la mesa lee sus dos Excel enteros: va antes
+        monkeypatch.setattr(UploadFile, "read", anotar)
+        r = _subir(
+            cliente, m["id"], "escaneo.pdf", _PDF + b"\x00" * (3 * 1024 * 1024), "application/pdf"
+        )
+        assert r.status_code == 201, r.text
+        assert pedidos and all(0 < n <= 1024 * 1024 for n in pedidos), pedidos
+
+    def test_sin_factura_no_queda_un_archivo_suelto(self, cliente):
+        from app.services import mesa_conciliacion as svc
+
+        m = self._mesa(cliente)
+        r = _subir(cliente, m["id"], "a.pdf", _PDF, "application/pdf", factura="   ")
+        assert r.status_code == 422 and "factura" in r.json()["detail"]
+        assert not [x for x in svc.carpeta_de_soportes().rglob("*") if x.is_file()]
+
+    def test_si_la_base_falla_el_archivo_no_queda_huerfano(self, cliente, monkeypatch):
+        from app.services import mesa_conciliacion as svc
+
+        def falla(*a, **k):
+            raise RuntimeError("database is locked")
+
+        monkeypatch.setattr(svc, "registrar_soporte", falla)
+        m = self._mesa(cliente)
+        with pytest.raises(RuntimeError, match="database is locked"):
+            _subir(cliente, m["id"], "a.pdf", _PDF, "application/pdf")
+        assert not [x for x in svc.carpeta_de_soportes().rglob("*") if x.is_file()]
+
+    def test_si_falla_despues_de_guardar_el_archivo_se_queda(self, cliente, db, monkeypatch):
+        """Revisión en contra del 24-10-2026 (arreglo 11). Si el error llegaba
+        después de guardar el renglón del soporte, el archivo se borraba igual:
+        el soporte salía en la lista y al bajarlo decía que ya no estaba."""
+        from app.models.db import SoporteMesaRecord
+        from app.services import mesa_conciliacion as svc
+
+        real = svc.registrar_soporte
+
+        def guarda_y_falla(*a, **k):
+            real(*a, **k)
+            raise RuntimeError("se cayó después del commit")
+
+        monkeypatch.setattr(svc, "registrar_soporte", guarda_y_falla)
+        m = self._mesa(cliente)
+        with pytest.raises(RuntimeError):
+            _subir(cliente, m["id"], "a.pdf", _PDF, "application/pdf")
+        (reg,) = db.query(SoporteMesaRecord).all()
+        assert (svc.carpeta_de_soportes() / reg.ruta_relativa).is_file()
 
     def test_lo_que_pasa_del_tope_no_queda_ocupando_disco(self, cliente, monkeypatch):
         """Se corta MIENTRAS se escribe; lo escrito a medias se borra."""
@@ -1704,3 +1770,74 @@ class TestLaPantallaPideLosDatosDelActa:
             cuerpo = self.HTML[self.HTML.index(f"async function {funcion}(") :][:200]
             assert "mesaAvisarDatosQueFaltan()" in cuerpo, funcion
         assert "¿Descargarla así?" in self.HTML
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# 24-10-2026, inventario con evidencia (cobertura de conciliación): los errores
+# de las tres descargas no tenían ni una prueba. Si un despliegue pierde la
+# plantilla plantillas/ACTA_SINAC_2026.xlsx, o una corrección rompe el mensaje,
+# nadie se entera hasta que el acta no baja en plena audiencia.
+DESCARGAS_DEL_ACTA = ["acta.xlsx", "acta.pdf", "acta-optimizada.xlsx"]
+
+
+def _mesa_para_descargar(cliente) -> int:
+    return _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()["id"]
+
+
+@pytest.mark.parametrize("descarga", DESCARGAS_DEL_ACTA)
+def test_sin_la_plantilla_dice_que_falta(cliente, monkeypatch, tmp_path, descarga):
+    from app.api.routers import conciliacion as rutas
+
+    mid = _mesa_para_descargar(cliente)
+    monkeypatch.setattr(rutas, "RUTA_MODELO_ACTA", str(tmp_path / "no-esta.xlsx"))
+    r = cliente.get(f"/conciliaciones/mesa/{mid}/{descarga}")
+    assert r.status_code == 503
+    assert "Falta el modelo del acta" in r.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "descarga,funcion,dice",
+    [
+        ("acta.xlsx", "a_excel", "No se pudo generar el acta"),
+        ("acta.pdf", "a_pdf", "No se pudo generar el PDF del acta"),
+        ("acta-optimizada.xlsx", "a_excel", "No se pudo generar el acta optimizada"),
+    ],
+)
+def test_si_el_armado_falla_lo_dice(cliente, monkeypatch, descarga, funcion, dice):
+    from app.services import mesa_conciliacion as svc_mesa
+
+    if not MODELO.is_file():
+        pytest.skip("falta el modelo del acta")
+    mid = _mesa_para_descargar(cliente)
+
+    def revienta(*a, **k):
+        raise RuntimeError("la hoja ACTA no está")
+
+    monkeypatch.setattr(svc_mesa, funcion, revienta)
+    r = cliente.get(f"/conciliaciones/mesa/{mid}/{descarga}")
+    assert r.status_code == 500
+    assert dice in r.json()["detail"]
+
+
+def test_cerrar_dos_veces_no_vuelve_a_aprender(cliente):
+    mid = _mesa_para_descargar(cliente)
+    primera = cliente.post(f"/conciliaciones/mesa/{mid}/cerrar").json()
+    assert primera["estado"] == "CERRADA"
+    segunda = cliente.post(f"/conciliaciones/mesa/{mid}/cerrar")
+    assert segunda.status_code == 200
+    assert segunda.json() == {"estado": "ya_cerrada"}
+
+
+def test_la_pantalla_no_cuenta_como_suyo_un_cierre_ajeno():
+    html = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+        encoding="utf-8"
+    )
+    i = html.index("async function mesaCerrar(")
+    cuerpo = html[i : html.index("\n}\n", i)]
+    assert "d.estado === 'ya_cerrada'" in cuerpo
+    assert cuerpo.index("ya_cerrada") < cuerpo.index("'Mesa cerrada. Se guardaron '")
+    # Revisión en contra del 24-10-2026: la que ya está cerrada en esta
+    # pestaña no pregunta al motor ni culpa a otra persona.
+    revisa = cuerpo.index("(MESA.estado || '').toUpperCase() === 'CERRADA'")
+    assert revisa < cuerpo.index("confirm(") < cuerpo.index("fetch(")
+    assert "Esta mesa ya está cerrada. No se cambió nada." in cuerpo

@@ -60,6 +60,7 @@ from pathlib import Path
 # multiplicaba por cien los valores con centavos.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cruce_dgh import (  # noqa: E402
+    avisar_a_la_pantalla,
     OMITIDO_TOTAL,
     anotar_omitido,
     avisos_de_omitidos,
@@ -144,21 +145,47 @@ IDX_FALLBACK = {
     "motivo": 6,
     "observacion": 7,
 }
+# La factura y el valor de la glosa sólo se leen por su nombre (24-10-2026).
+# Antes también caían a la posición fija: si SAVIA renombraba la columna del
+# valor o metía una antes, OBJECIONES salía con el número de otra columna (el
+# valor facturado, por ejemplo) y las reglas pasaban en verde, porque no saben
+# de dónde salió cada número. Eso es cambiar un valor de la entidad (regla 5 de
+# CLAUDE.md). Las demás columnas conservan el respaldo por posición.
+COLUMNAS_OBLIGATORIAS = ("factura", "valor_glosa")
 
 
-def _resolver_columnas(headers: list[str]) -> dict[str, int]:
-    """Devuelve {clave: indice} mapeando por nombre de encabezado; si una
-    columna no se reconoce por nombre, usa el índice fijo de respaldo."""
+def _resolver_columnas(headers: list[object], ruta: Path) -> dict[str, int]:
+    """Devuelve {clave: indice} mapeando por nombre de encabezado.
+
+    Sin la factura o el valor de la glosa por su nombre levanta ValueError con
+    lo que se leyó (el servicio de la pantalla lo devuelve como un 400). Las
+    columnas secundarias que no se reconozcan usan el índice fijo de respaldo."""
     norm = [_norm_header(h) for h in headers]
     idx: dict[str, int] = {}
+    faltan: list[str] = []
     for clave, alias in COLUMNAS_SAVIA.items():
         encontrado = next((i for i, h in enumerate(norm) if h in alias), None)
         if encontrado is None:
+            if clave in COLUMNAS_OBLIGATORIAS:
+                faltan.append(clave)
+                continue
             encontrado = IDX_FALLBACK[clave]
             logger.debug(
                 f"  columna '{clave}' no reconocida por nombre; uso índice fijo {encontrado}"
             )
         idx[clave] = encontrado
+    if faltan:
+        leidos = [str(h).strip() for h in headers if h is not None and str(h).strip()]
+        nombres = "; ".join(f"{c}: {', '.join(sorted(COLUMNAS_SAVIA[c]))}" for c in faltan)
+        raise ValueError(
+            f"{ruta.name}: no encontré la(s) columna(s) {faltan}. "
+            f"Encabezados leídos: {leidos}. "
+            "Revise que sea el archivo de glosas de SAVIA SALUD, con los encabezados en la "
+            f"primera fila. Los nombres que se reconocen son ({nombres}). Si SAVIA le "
+            "cambió el nombre a la columna, cámbiele el encabezado en el Excel por uno de "
+            "esos y vuelva a cargarlo, o pida que se agregue el nombre nuevo al bot. No se "
+            "toma por la posición porque podría ser otra columna con otro valor."
+        )
     return idx
 
 
@@ -310,7 +337,13 @@ def construir_registros(
     except StopIteration:
         logger.warning(f"  {ruta.name}: hoja vacía")
         return []
-    idx = _resolver_columnas([str(h) for h in headers])
+    try:
+        idx = _resolver_columnas(headers, ruta)
+    except ValueError:
+        # Se cierra antes de avisar (24-10-2026): en Windows el Excel abierto no
+        # deja borrar la carpeta temporal de la pantalla y el aviso se perdía.
+        wb.close()
+        raise
 
     # CDCONSEC es el consecutivo POR FACTURA: todas las filas de la 1ª factura
     # llevan `consecutivo`, las de la 2ª `consecutivo+1`, y así (1-1-1, 2-2-2…),
@@ -645,16 +678,24 @@ def main(argv: list[str] | None = None) -> int:
     trazas: list[dict] = []
     logger.info(f"Leyendo glosas de SAVIA: {args.entrada.name}")
     omitidos: list[dict] = []
-    registros = construir_registros(
-        args.entrada,
-        fecha=fecha,
-        consecutivo=args.consecutivo,
-        codigo_sufijo=args.codigo_sufijo,
-        mapa_codigos=mapa,
-        servicios_dgh=servicios_dgh,
-        trazas=trazas,
-        omitidos=omitidos,
-    )
+    try:
+        registros = construir_registros(
+            args.entrada,
+            fecha=fecha,
+            consecutivo=args.consecutivo,
+            codigo_sufijo=args.codigo_sufijo,
+            mapa_codigos=mapa,
+            servicios_dgh=servicios_dgh,
+            trazas=trazas,
+            omitidos=omitidos,
+        )
+    except ValueError as e:
+        # Falta la factura o el valor por su nombre (24-10-2026): se dice
+        # claro y no se escribe nada, en vez del volcado de Python. También le
+        # llega a la pantalla Automatizaciones (revisión en contra del 24-10).
+        logger.error(str(e))
+        avisar_a_la_pantalla(str(e))
+        return 1
     if not registros:
         logger.error("No se encontró ninguna objeción en el archivo de entrada.")
         return 1

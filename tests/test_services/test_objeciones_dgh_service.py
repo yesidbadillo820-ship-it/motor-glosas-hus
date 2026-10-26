@@ -1021,3 +1021,202 @@ class TestCasosBorde:
         assert r.objeciones == 1
         assert r.confianza["SIN CRUCE"] == 1
         assert "no está en el export del DGH" in r.revisar[0]["aviso"]
+
+
+# ─── Un Excel que el bot no reconoce no apaga el motor ──────────────────────
+#
+# 24-10-2026. Los bots de consola se despiden con `raise SystemExit("ERROR: …")`
+# cuando no reconocen el Excel (el de VCO, si le cambiaron un título o si la
+# hoja llegó sin filas). La pantalla corre esos bots dentro del mismo proceso
+# del motor, y SystemExit no es un error común: pasaba de largo por el
+# `except ValueError` del servicio y por el `except Exception` de la ruta, y
+# tumbaba el servidor para todos los que estuvieran trabajando. Ahora es un
+# error que el auditor lee en pantalla, con el texto del bot.
+
+
+def _vco_con_encabezados(encabezados: list[str]) -> bytes:
+    fila = ["ACTA-77", "HUS0000548556", 5800, "TA0801", "SE OBJETA", "", "CATETER", 1, 5800, 5800]
+    return _excel("Hoja1", encabezados, [fila])
+
+
+_VCO_VR_GLOSA = [
+    "CROOBSERV",
+    "NUMERO FACTURA",
+    "VR GLOSA",  # el título que el bot espera es «VALOR GLOSA»
+    "CODIGO GLOSA ESPECIFICA",
+    "OBSERVACION",
+    "CODIGO SERVICIO",
+    "DESCRIPCION SERVICIO",
+    "CANTIDAD",
+    "VALOR UNITARIO SERVICIO",
+    "VALOR TOTAL SERVICIO",
+]
+
+
+def _excel_sin_filas() -> bytes:
+    wb = openpyxl.Workbook()
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()
+
+
+class TestUnExcelQueElBotNoReconoce:
+    def test_vco_con_el_encabezado_cambiado_lo_dice_el_bot(self):
+        with pytest.raises(svc.ErrorObjeciones) as error:
+            svc.procesar(
+                _vco_con_encabezados(_VCO_VR_GLOSA), _dgh(), entidad_id="vco", fecha="2026-09-04"
+            )
+        texto = str(error.value)
+        assert "no reconozco el formato del excel" in texto.lower()
+        assert "VALOR GLOSA" in texto  # le dice qué columna se esperaba
+        assert not texto.startswith("ERROR")  # el «ERROR: » de la consola sobra
+        assert "Revise" in texto  # y qué hacer
+
+    def test_vco_sin_filas_lo_dice_el_bot(self):
+        with pytest.raises(svc.ErrorObjeciones) as error:
+            svc.procesar(_excel_sin_filas(), _dgh(), entidad_id="vco", fecha="2026-09-04")
+        texto = str(error.value)
+        assert "no tiene filas con datos" in texto
+        assert not texto.startswith("ERROR")
+        # La carpeta temporal del servidor no le dice nada al auditor.
+        assert "objeciones-" not in texto and "glosas_001" not in texto
+        assert texto.startswith("El archivo de la entidad")
+
+
+def _pedir(hacer):
+    """Hace la petición, pero no espera para siempre.
+
+    Hasta el 24-10-2026, el SystemExit del bot mataba el servidor de prueba y la
+    petición no volvía nunca: la prueba se quedaba colgada en vez de fallar.
+    """
+    import threading
+
+    resultado: dict = {}
+
+    def correr():
+        try:
+            resultado["respuesta"] = hacer()
+        except BaseException as exc:  # noqa: BLE001 - se le muestra a la prueba
+            resultado["error"] = exc
+
+    hilo = threading.Thread(target=correr, daemon=True)
+    hilo.start()
+    hilo.join(60)
+    if hilo.is_alive():
+        pytest.fail("La ruta no respondió en 60 s: el bot apagó el servidor.")
+    if "error" in resultado:
+        raise resultado["error"]
+    return resultado["respuesta"]
+
+
+@pytest.fixture
+def cliente_en_disco(tmp_path):
+    """La aplicación entera, con su base en un archivo SQLite de verdad."""
+    from fastapi.testclient import TestClient
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.api.deps import get_usuario_actual
+    from app.database import Base, get_db
+    from app.main import app
+    from app.models.db import UsuarioRecord
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'motor.db'}", connect_args={"check_same_thread": False}
+    )
+    Base.metadata.create_all(engine)
+    sesion = sessionmaker(bind=engine)()
+    auditor = UsuarioRecord(id=7, email="auditor@hus.com", rol="AUDITOR", activo=1)
+    app.dependency_overrides[get_db] = lambda: sesion
+    app.dependency_overrides[get_usuario_actual] = lambda: auditor
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.clear()
+        sesion.close()
+        engine.dispose()
+
+
+class TestLaRutaSigueViva:
+    def _subir(self, cliente, entidad: bytes):
+        return _pedir(
+            lambda: cliente.post(
+                "/objeciones-dgh/procesar",
+                files={
+                    "archivo_entidad": ("glosas.xlsx", entidad),
+                    "archivo_dgh": ("dgh.xlsx", _dgh()),
+                },
+                data={"entidad": "vco", "fecha": "2026-09-04"},
+            )
+        )
+
+    def test_encabezado_cambiado_es_un_400_y_el_motor_sigue(self, cliente_en_disco):
+        r = self._subir(cliente_en_disco, _vco_con_encabezados(_VCO_VR_GLOSA))
+        assert r.status_code == 400
+        assert "no reconozco el formato del excel" in r.json()["detail"].lower()
+        # El motor sigue atendiendo: la siguiente subida, ya buena, sale.
+        r = self._subir(cliente_en_disco, _vco())
+        assert r.status_code == 200, r.text
+        assert r.json()["objeciones"] == 2
+
+    def test_hoja_sin_filas_es_un_400_y_el_motor_sigue(self, cliente_en_disco):
+        r = self._subir(cliente_en_disco, _excel_sin_filas())
+        assert r.status_code == 400
+        assert "no tiene filas con datos" in r.json()["detail"]
+        assert _pedir(lambda: cliente_en_disco.get("/objeciones-dgh/entidades")).status_code == 200
+
+
+# ─── Valores negativos o en cero: se avisan, no se tocan ────────────────────
+
+
+class TestValoresNegativosOEnCero:
+    def _famisanar_con(self, valor) -> bytes:
+        return _excel(
+            "CONSOLIDADO",
+            ["NRO_FACTURA", "CODIGO_DEVOLUCION", "VALOR DEVOLUCION", "OBSERVACION"],
+            [["HUS0000548556", "CO0601", valor, OBS_FAMISANAR]],
+        )
+
+    def test_un_valor_negativo_deja_un_aviso(self):
+        r = svc.procesar(self._famisanar_con(-5800), _dgh(), fecha="2026-09-04")
+        aviso = [a for a in r.avisos if "negativo" in a]
+        assert len(aviso) == 1
+        assert "HUS0000548556" in aviso[0]
+        assert "DGH" in aviso[0]
+
+    def test_el_renglon_negativo_no_se_toca(self):
+        """Regla 5: ni se borra la fila ni se cambia el valor."""
+        r = svc.procesar(self._famisanar_con(-5800), _dgh(), fecha="2026-09-04")
+        assert r.objeciones == 1
+        assert r.valor_total == -5800
+        ws = openpyxl.load_workbook(io.BytesIO(r.objeciones_xlsx))["OBJECIONES"]
+        headers = [c.value for c in ws[1]]
+        fila = dict(zip(headers, [c.value for c in ws[2]], strict=True))
+        assert fila["CROVALOBJ"] == -5800
+
+    def test_un_valor_en_cero_tambien_deja_el_aviso(self):
+        r = svc.procesar(self._famisanar_con(0), _dgh(), fecha="2026-09-04")
+        assert r.objeciones == 1  # tampoco se saca
+        assert any("en cero" in a and "HUS0000548556" in a for a in r.avisos)
+
+    def test_varios_renglones_se_cuentan_y_se_nombran_sus_facturas(self):
+        entidad = _excel(
+            "CONSOLIDADO",
+            ["NRO_FACTURA", "CODIGO_DEVOLUCION", "VALOR DEVOLUCION", "OBSERVACION"],
+            [
+                ["HUS0000548556", "CO0601", -5800, OBS_FAMISANAR],
+                ["HUS0000548556", "CO0601", 5800, OBS_FAMISANAR],
+                ["HUS0000999999", "CO0601", -100, OBS_FAMISANAR],
+            ],
+        )
+        r = svc.procesar(entidad, _dgh(), fecha="2026-09-04")
+        assert r.objeciones == 3
+        aviso = [a for a in r.avisos if "negativo" in a]
+        assert aviso == [
+            "2 renglones con valor negativo o en cero (facturas HUS0000548556, "
+            "HUS0000999999): revíselos antes de subir el archivo a DGH."
+        ]
+
+    def test_un_lote_sano_no_lleva_ese_aviso(self):
+        r = svc.procesar(_famisanar(), _dgh(), fecha="2026-09-04")
+        assert not any("negativo" in a for a in r.avisos)

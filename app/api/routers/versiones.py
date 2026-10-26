@@ -6,6 +6,7 @@ El auditor puede revisar cómo cambió y restaurar una versión anterior.
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from app.core.tz import a_utc
 from app.database import get_db
 from app.models.db import DictamenVersionRecord, GlosaRecord, UsuarioRecord
 from app.api.deps import get_usuario_actual, get_auditor_o_superior
@@ -33,7 +34,7 @@ def listar(
             "accion": v.accion,
             "mensaje_refinar": v.mensaje_refinar,
             "autor_email": v.autor_email,
-            "creado_en": v.creado_en.isoformat() if v.creado_en else None,
+            "creado_en": a_utc(v.creado_en).isoformat() if v.creado_en else None,
             "preview": (v.dictamen_html or "")[:300],
         }
         for v in q.limit(100).all()
@@ -133,13 +134,13 @@ def diff_versiones(
         "v1": {
             "id": rec1.id,
             "accion": rec1.accion,
-            "creado_en": rec1.creado_en.isoformat() if rec1.creado_en else None,
+            "creado_en": a_utc(rec1.creado_en).isoformat() if rec1.creado_en else None,
             "autor_email": rec1.autor_email,
         },
         "v2": {
             "id": rec2.id,
             "accion": rec2.accion,
-            "creado_en": rec2.creado_en.isoformat() if rec2.creado_en else None,
+            "creado_en": a_utc(rec2.creado_en).isoformat() if rec2.creado_en else None,
             "autor_email": rec2.autor_email,
         },
         "diff_unificado": "\n".join(diff),
@@ -172,7 +173,7 @@ def obtener(
         "accion": v.accion,
         "mensaje_refinar": v.mensaje_refinar,
         "autor_email": v.autor_email,
-        "creado_en": v.creado_en.isoformat() if v.creado_en else None,
+        "creado_en": a_utc(v.creado_en).isoformat() if v.creado_en else None,
         "dictamen_html": v.dictamen_html,
     }
 

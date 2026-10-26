@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.core.logging_utils import logger
 from app.utils.moneda import parse_valor_cop
+from app.utils.salida_de_bot import mensaje_de_salida
 from app.models.db import (
     FacturaAdresRecord,
     GlosaAdresRecord,
@@ -359,6 +360,21 @@ def _leer_temporal(contenido: bytes, sufijo: str, leer):
         tmp = Path(fh.name)
     try:
         return leer(tmp)
+    except SystemExit as exc:
+        # 24-10-2026. Los lectores de `preauditar_glosas_adres.py` nacieron
+        # para la consola: si no reconocen el encabezado se despiden con
+        # SystemExit, que pasaba de largo por la ruta y apagaba el motor para
+        # todos. Ahora es el ValueError que la ruta contesta con un 400.
+        raise ValueError(
+            mensaje_de_salida(
+                exc,
+                rutas={str(tmp): "el archivo que subió", tmp.name: "el archivo que subió"},
+                que_hacer=(
+                    "Revise que sea el archivo que pide la pantalla, sin cambiarle los "
+                    "títulos de las columnas, y vuelva a cargarlo."
+                ),
+            )
+        ) from exc
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -451,9 +467,75 @@ def _borrar_paquete(db: Session, numero_paquete: str) -> None:
     db.flush()
 
 
+def _filas_de_bitacora(texto: str) -> list[dict]:
+    """Las filas de la bitácora, con los títulos en mayúscula y sin espacios.
+
+    24-10-2026, inventario con evidencia: el lector pedía el CSV separado por
+    «;» y la columna escrita «FACTURA» tal cual. Con la bitácora guardada con
+    comas, con el título en minúscula o con solo el título, cargaba 0
+    renglones, la pantalla no decía nada y el detallado que el paquete ya
+    tenía quedaba borrado. Ahora se mira el título ANTES de borrar nada: se
+    acepta «;», «,» o tabulador, y si no están FACTURA y ACCION se dice qué
+    títulos llegaron.
+    """
+    if "\x00" in texto[:4096] or texto.startswith("PK"):
+        raise ValueError(
+            "La bitácora debe ser el CSV del ajustador de detallados y llegó otro "
+            "archivo (¿un Excel?). Ábrala en Excel y guárdela como «CSV (delimitado "
+            "por comas)», o suba el CSV tal como lo dejó el ajustador."
+        )
+    primera = next((ln for ln in texto.splitlines() if ln.strip()), "")
+    if not primera:
+        raise ValueError("La bitácora llegó sin renglones.")
+    for separador in (";", ",", "\t"):
+        titulos = [t.strip().strip('"').strip().upper() for t in primera.split(separador)]
+        if "FACTURA" in titulos and "ACCION" in titulos:
+            break
+    else:
+        leidos = ", ".join(t for t in (x.strip().strip('"') for x in primera.split(";")) if t)
+        raise ValueError(
+            "La bitácora no trae las columnas FACTURA y ACCION (títulos leídos: "
+            f"{leidos[:300] or 'ninguno'}). Revise que sea el CSV del ajustador de "
+            "detallados."
+        )
+    # El texto entero, no renglón por renglón: una OBSERVACION entre comillas
+    # puede traer un salto de línea.
+    con_datos = (
+        f for f in csv.reader(io.StringIO(texto), delimiter=separador) if any(c.strip() for c in f)
+    )
+    next(con_datos, None)  # los títulos
+    filas = [dict(zip(titulos, fila)) for fila in con_datos]
+    if not filas:
+        raise ValueError("La bitácora solo trae los títulos, sin ningún renglón del detallado.")
+    return filas
+
+
 def importar_bitacora(db: Session, contenido: bytes, *, paquete_id: int) -> int:
-    """Carga la bitácora del ajustador de detallados (el CSV ítem por ítem)."""
+    """Carga la bitácora del ajustador de detallados (el CSV ítem por ítem).
+
+    Lanza ValueError, sin borrar el detallado anterior, si el archivo no es la
+    bitácora (ver `_filas_de_bitacora`).
+    """
     texto = contenido.decode("utf-8-sig", errors="replace")
+    try:
+        filas = _filas_de_bitacora(texto)
+    except ValueError as e:
+        # Revisión en contra del 24-10-2026: la pantalla carga primero el
+        # reporte, que ya borra el detallado del paquete, y después la
+        # bitácora. Decir «el detallado no se tocó» era falso en ese camino:
+        # se dice lo que de verdad hay en la base.
+        tiene = (
+            db.query(ItemDetalladoAdresRecord)
+            .filter(ItemDetalladoAdresRecord.paquete_id == paquete_id)
+            .count()
+        )
+        sigue = (
+            f"El detallado que ya tenía el paquete ({tiene} "
+            f"{'renglón' if tiene == 1 else 'renglones'}) no se tocó."
+            if tiene
+            else "El paquete quedó sin detallado: suba la bitácora correcta."
+        )
+        raise ValueError(f"{e} {sigue}") from e
     db.query(ItemDetalladoAdresRecord).filter(
         ItemDetalladoAdresRecord.paquete_id == paquete_id
     ).delete(synchronize_session=False)
@@ -473,7 +555,7 @@ def importar_bitacora(db: Session, contenido: bytes, *, paquete_id: int) -> int:
         return parse_valor_cop(v)
 
     n = 0
-    for fila in csv.DictReader(io.StringIO(texto), delimiter=";"):
+    for fila in filas:
         factura = (fila.get("FACTURA") or "").strip()
         accion = (fila.get("ACCION") or "").strip()
         if not factura or accion in ("ELIMINADA", ""):
