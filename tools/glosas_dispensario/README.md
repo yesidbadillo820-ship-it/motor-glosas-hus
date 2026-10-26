@@ -19,8 +19,16 @@ Guía operativa del flujo: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`.
 - **`gen_lote.py`** — genera el Excel de un lote:
 
   ```powershell
-  py tools\glosas_dispensario\gen_lote.py GLOSAS_DD_MES.xlsx respuestas_glosa_DISPENSARIO_DDMES.xlsx [dump.json]
+  py tools\glosas_dispensario\gen_lote.py GLOSAS_DD_MES.xlsx respuestas_glosa_DISPENSARIO_DDMES.xlsx [dump.json] [--con-contrato]
   ```
+
+  Por defecto ningún texto nombra el contrato 440, que rigió hasta el
+  30-07-2026 (DS-09). `--con-contrato` es solo para lotes con servicios hasta
+  esa fecha, y vuelve a citar el contrato. Además de «Respuestas Glosa» y
+  «PARA GESTION MEDICA», deja las hojas «PARA CONFIRMAR» (factura de compra
+  que el texto del 17-09 no puede afirmar: sube igual por DS-04, y se mira
+  antes de correr el robot) y «CONTROL» (todas las objeciones, para cuadrar al
+  peso). Detalle: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`, punto 10.
 
 ## Flujo estándar de un lote
 

@@ -1,7 +1,20 @@
 """Genera el Excel de respuestas para UN lote (un export DGH), todas las facturas
 Dispensario, usando las plantillas endurecidas de glosa_motor.py.
 
-Uso: py gen_lote.py fuente.xlsx salida.xlsx [dump.json]
+Uso: py gen_lote.py fuente.xlsx salida.xlsx [dump.json] [--con-contrato]
+
+DS-09 (26-10-2026): por defecto las respuestas NO nombran el Contrato
+440-DIGSA/DMBUG-2025, que rigió hasta el 30-07-2026. `--con-contrato` es solo
+para un lote de servicios prestados hasta esa fecha.
+
+DS-10: las glosas de un dispositivo (FMO/FMQ) por falta de factura de compra,
+cotización o lista de precios se contestan con el texto del 17-09
+(`app/services/factura_de_compra.py`). DS-04: ninguna glosa sin contestar. Lo
+que ese texto no puede dar por cierto —el módulo dice «confirme antes de
+radicar»— sube igual y queda además en la hoja «PARA CONFIRMAR», para que el
+auditor lo mire antes de correr el robot. Si el texto del 17-09 trae el espacio
+para el acto de Costos de un insumo fuera del Anexo 9 (P-24), ese espacio no se
+sube: va la plantilla del motor, y el texto del 17-09 queda en la hoja.
 
 La salida es el formato exacto que consume tools/responder_glosas_simed.py:
 hoja "Respuestas Glosa" con columnas Factura | # Objeción | Cód. | Servicio |
@@ -17,6 +30,7 @@ número en la grilla, así el robot responde las demás sin correrse de fila.
 """
 
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 
@@ -24,10 +38,19 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from glosa_motor import disp, money, norm, redactar
+from glosa_motor import CIERRE_MESA, disp, money, norm, redactar
 
-src, out = sys.argv[1], sys.argv[2]
-jsonout = sys.argv[3] if len(sys.argv) > 3 else None
+# El espacio que el texto del 17-09 deja para un documento que falta (P-24):
+# «[ANEXAR EL ACTO ADMINISTRATIVO…]». Otros corchetes son del nombre del
+# servicio («FLEBOGRAFIA [VENOGRAFIA]») y no cuentan.
+_ESPACIO_POR_LLENAR = re.compile(r"\[\s*ANEXAR\b[^\]]*\]", re.I)
+
+from app.services import factura_de_compra  # noqa: E402  (glosa_motor ya puso la raíz en sys.path)
+
+con_contrato = "--con-contrato" in sys.argv
+argv = [a for a in sys.argv if a != "--con-contrato"]
+src, out = argv[1], argv[2]
+jsonout = argv[3] if len(argv) > 3 else None
 
 wb = load_workbook(src, data_only=True, read_only=True)
 det = None
@@ -38,6 +61,27 @@ for ws in wb.worksheets:
         break
 if det is None:
     sys.exit("No encontré la hoja de detalle (ListadoConceptos.*)")
+
+# DS-04: si la hoja de Cartera trae el médico de cada factura, las CL se
+# reparten por profesional. De la misma hoja sale qué facturas marca Cartera
+# como DEVOLUCIÓN (26-10-2026: el DGH tenía esas 5 como glosa de tarifas).
+profesional_de: dict[str, str] = {}
+devolucion: set[str] = set()
+for ws in wb.worksheets:
+    hdr = [norm(ws.cell(1, cc).value).upper() for cc in range(1, ws.max_column + 1)]
+    if "FACTURA" in hdr and "PROFESIONAL(MEDICO)" in hdr:
+        i_f, i_p = hdr.index("FACTURA"), hdr.index("PROFESIONAL(MEDICO)")
+        i_d = next((i for i, h in enumerate(hdr) if h.startswith("DEVOLUCION")), None)
+        for fila in ws.iter_rows(min_row=2, values_only=True):
+            if fila[i_f] and fila[i_p]:
+                profesional_de[str(fila[i_f]).strip()] = norm(fila[i_p])
+            if fila[i_f] and i_d is not None and norm(fila[i_d]).upper() == "S":
+                devolucion.add(str(fila[i_f]).strip())
+        break
+AVISO_DEVOLUCION = (
+    "Cartera la marca como DEVOLUCIÓN (hoja INICIAL) y el DGH la tiene como glosa: "
+    "se responde como glosa; si en el SIMED no aparece pendiente, el robot dirá NO_PENDIENTE."
+)
 c = {
     k: H.index(v)
     for k, v in dict(
@@ -66,8 +110,61 @@ def es_cl_para_medicos(tipo_tramite: str, code: str) -> bool:
     return (t.startswith("MEDIC") or t == "MIXTA") and norm(code).upper().startswith("CL")
 
 
+# Lo que escribió el auditor de la entidad, sin el encabezado del concepto que
+# antepone el DGH («SO4201 SOPORTES-LISTA DE PRECIOS - EXISTE AUSENCIA …:»), sin
+# el «$valor» del final y sin las copias que trae a veces separadas por _x000D_.
+_ENCABEZADO_DGH = re.compile(r"^[A-Z]{2}\d{4}\s.*?:\s+")
+_VALOR_FINAL = re.compile(r"\$\s*\d[\d.,]*\s*$")
+
+
+def lo_que_dice_la_entidad(obs) -> str:
+    primero = str(obs or "").split("_x000D_")[0]
+    t = _ENCABEZADO_DGH.sub("", norm(primero), count=1)
+    return _VALOR_FINAL.sub("", t).strip()
+
+
+def es_dispositivo(cups: str) -> bool:
+    return cups.upper().startswith(("FMO", "FMQ"))
+
+
+def respuesta_factura_de_compra(fac, code, cups, serv, valor, obs, fecha):
+    """(texto, aviso) con el texto del 17-09, o None si este renglón no es de ese caso."""
+    # El caso se reconoce con la observación entera, como la lee el bot del
+    # 17-09 (`respuestas_osteosintesis.py`): el DGH antepone el concepto
+    # «SOPORTES-LISTA DE PRECIOS». Se clasifica con lo que escribió la entidad,
+    # si con eso solo se reconoce: si no, el módulo toma el encabezado y el
+    # «$valor» por cosas que la entidad «dice además», y todo va a revisar.
+    completa = norm(obs)
+    if not es_dispositivo(cups) or not factura_de_compra.es_de_este_lote(completa):
+        return None
+    dice = lo_que_dice_la_entidad(obs)
+    leida = dice if factura_de_compra.es_de_este_lote(dice) else completa
+    caso = factura_de_compra.clasificar_renglon(
+        codigo=cups,
+        descripcion=serv,
+        observacion=leida,
+        causal=code,
+        fecha=fecha,
+        objetado=valor,
+    )
+    if caso["tipo"] == "OTRA CAUSAL":
+        return None
+    cuerpo = factura_de_compra.redactar(caso)
+    aviso = str(caso.get("verificar") or "").strip()
+    if caso["tipo"] == "FUERA DEL ANEXO" and not aviso:
+        aviso = "Fuera del Anexo 9: falta el acto de Costos que fija el precio (P-24)."
+    texto = (
+        f"ESE HUS no acepta la glosa aplicada a la factura {fac} por la Dirección de Sanidad del Ejército – "
+        f"Dispensario Médico de Bucaramanga, objetada bajo el concepto {code}. {cuerpo} {CIERRE_MESA}"
+    )
+    return " ".join(texto.split()).upper(), aviso, caso["tipo"]
+
+
+i_fecha = H.index("FacturaCartera.Fecha") if "FacturaCartera.Fecha" in H else None
+
 seq = defaultdict(int)
 out_rows, tally, dump, excluidas = [], Counter(), [], []
+confirmar, control = [], []
 for r in det.iter_rows(min_row=2, values_only=True):
     if not r[c["fac"]] or not disp(norm(r[c["ent"]])):
         continue
@@ -87,10 +184,49 @@ for r in det.iter_rows(min_row=2, values_only=True):
     # restante con su número real y jamás toque la CL omitida.
     seq[fac] += 1
     if i_tt is not None and es_cl_para_medicos(r[i_tt], code):
-        excluidas.append([fac, seq[fac], code, f"{cups} - {serv}", valor, norm(obs)])
+        excluidas.append(
+            [fac, seq[fac], code, f"{cups} - {serv}", valor, norm(obs), profesional_de.get(fac, "")]
+        )
+        control.append([fac, seq[fac], code, valor, "CL MÉDICA", "PARA GESTION MEDICA", ""])
         continue
-    det_txt, t = redactar(fac, code, cups, serv, valor, obs)
+    fecha = r[i_fecha] if i_fecha is not None else None
+    compra = respuesta_factura_de_compra(fac, code, cups, serv, valor, obs, fecha)
+    aviso = AVISO_DEVOLUCION if fac in devolucion else ""
+    if compra is not None:
+        det_txt, aviso_1709, t = compra
+        t = f"FACTURA DE COMPRA ({t})"
+        if aviso_1709:
+            # DS-04: sube con lo que hay y queda marcada aparte.
+            texto_1709 = det_txt
+            if _ESPACIO_POR_LLENAR.search(texto_1709):
+                det_txt, t_motor = redactar(
+                    fac, code, cups, serv, valor, obs, con_contrato=con_contrato
+                )
+                t = f"{t} -> {t_motor}"
+                sube = (
+                    f"La plantilla {t_motor} del motor: el texto del 17-09 trae el espacio "
+                    "para el acto de Costos (P-24), y ese espacio no se sube."
+                )
+            else:
+                texto_1709, sube = "", "El texto del 17-09."
+            confirmar.append(
+                [
+                    fac,
+                    seq[fac],
+                    code,
+                    f"{cups} - {serv}",
+                    valor,
+                    aviso_1709,
+                    sube,
+                    texto_1709,
+                    norm(obs),
+                ]
+            )
+            aviso = " ".join(x for x in (aviso, "Confirmar: ver la hoja PARA CONFIRMAR.") if x)
+    else:
+        det_txt, t = redactar(fac, code, cups, serv, valor, obs, con_contrato=con_contrato)
     tally[t] += 1
+    control.append([fac, seq[fac], code, valor, t, "Respuestas Glosa", aviso])
     out_rows.append([fac, seq[fac], code, f"{cups} - {serv}", valor, 0, "RE9901", det_txt])
     dump.append(
         dict(
@@ -147,6 +283,7 @@ if excluidas:
             "Servicio",
             "Valor Objetado",
             "Observación de la EPS",
+            "Profesional",
         ]
     )
     for i, _ in enumerate(med[1], 1):
@@ -155,11 +292,54 @@ if excluidas:
         x.fill = PatternFill("solid", fgColor="9C0006")
     for row in excluidas:
         med.append(row)
-    for i, w in enumerate([16, 12, 9, 44, 14, 120], 1):
+    for i, w in enumerate([16, 12, 9, 44, 14, 120, 18], 1):
         med.column_dimensions[get_column_letter(i)].width = w
     for rr in med.iter_rows(min_row=2):
         rr[5].alignment = Alignment(wrap_text=True, vertical="top")
     med.freeze_panes = "A2"
+
+# Lo que sube con un aviso del texto del 17-09 (DS-04 y DS-10): el auditor lo
+# mira antes de correr el robot. El robot no lee esta hoja.
+if confirmar:
+    rv = owb.create_sheet("PARA CONFIRMAR")
+    rv.append(
+        [
+            "Factura",
+            "# Objeción (grilla portal)",
+            "Cód.",
+            "Servicio",
+            "Valor Objetado",
+            "Qué hay que confirmar",
+            "Qué texto sube el robot",
+            "Texto del 17-09 (si no es el que sube)",
+            "Observación de la EPS",
+        ]
+    )
+    for i, _ in enumerate(rv[1], 1):
+        x = rv.cell(row=1, column=i)
+        x.font = Font(bold=True, color="FFFFFF")
+        x.fill = PatternFill("solid", fgColor="C65911")
+    for row in confirmar:
+        rv.append(row)
+    for i, w in enumerate([16, 12, 9, 40, 14, 60, 40, 100, 80], 1):
+        rv.column_dimensions[get_column_letter(i)].width = w
+    for rr in rv.iter_rows(min_row=2):
+        for k in (5, 6, 7, 8):
+            rr[k].alignment = Alignment(wrap_text=True, vertical="top")
+    rv.freeze_panes = "A2"
+
+# Cada objeción del lote, en qué hoja quedó y con qué plantilla: para rastrearla.
+ct = owb.create_sheet("CONTROL")
+ct.append(["Factura", "# Objeción", "Cód.", "Valor Objetado", "Plantilla", "Hoja", "Aviso"])
+for i, _ in enumerate(ct[1], 1):
+    x = ct.cell(row=1, column=i)
+    x.font = Font(bold=True, color="FFFFFF")
+    x.fill = PatternFill("solid", fgColor="1F4E78")
+for row in control:
+    ct.append(row)
+for i, w in enumerate([16, 10, 9, 14, 34, 24, 80], 1):
+    ct.column_dimensions[get_column_letter(i)].width = w
+ct.freeze_panes = "A2"
 owb.save(out)
 if jsonout:
     json.dump(dump, open(jsonout, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -171,6 +351,24 @@ if excluidas:
         f"de {len({e[0] for e in excluidas})} facturas por {money(sum(e[4] for e in excluidas))} "
         f"— ver hoja 'PARA GESTION MEDICA'; el bot NO las responde."
     )
+if confirmar:
+    print(
+        f"PARA CONFIRMAR: {len(confirmar)} objeciones de {len({e[0] for e in confirmar})} facturas "
+        f"por {money(sum(e[4] for e in confirmar))} — ya van en 'Respuestas Glosa' (DS-04); "
+        "mírelas antes de correr el robot."
+    )
+dev_en_lote = sorted({r[0] for r in out_rows} & devolucion)
+if dev_en_lote:
+    print(
+        f"MARCADAS COMO DEVOLUCIÓN en la hoja de Cartera y como glosa en el DGH: "
+        f"{len(dev_en_lote)} facturas ({', '.join(dev_en_lote)}) — van como glosa; "
+        "ver la columna Aviso de la hoja CONTROL."
+    )
+print(
+    "Con el contrato 440 (servicios hasta el 30-07-2026)"
+    if con_contrato
+    else "Sin nombrar el contrato (DS-09)"
+)
 print(
     f"Ítems: {len(out_rows)} | Facturas: {len({r[0] for r in out_rows})} "
     f"| Valor obj: {money(sum(r[4] for r in out_rows))}"
@@ -185,6 +383,21 @@ for r in out_rows:
         or not d.startswith("ESE HUS NO ACEPTA LA GLOSA APLICADA A LA FACTURA")
         or r[2].upper() not in d
         or "CARTERA@HUS.GOV.CO" not in d
+        # DS-09: sin el contrato, salvo que el lote sea de servicios hasta el 30-07-2026.
+        or (not con_contrato and "440" in d)
+        # P-24: el espacio para un documento que falta no se sube.
+        or _ESPACIO_POR_LLENAR.search(d)
+        # DS-08: una glosa de tarifas sin una sola cifra (salvo el texto del 17-09),
+        # ni un escrito que contesta un mayor valor aunque el código no sea TA.
+        or (
+            "$" in d
+            and "FACTURA DE COMPRA" not in d
+            and (
+                r[2].upper().startswith("TA")
+                or "Y NO A UN MAYOR VALOR COBRADO" in d
+                or "NO EXISTIRÍA UN ACUERDO DE VOLUNTADES" in d
+            )
+        )
     ):
         prob.append((r[0], r[1]))
 print("Problemas de formato:", prob if prob else "NINGUNO")

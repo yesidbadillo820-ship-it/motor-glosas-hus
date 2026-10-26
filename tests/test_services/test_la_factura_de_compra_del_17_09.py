@@ -817,6 +817,8 @@ class TestLasFormasRealesDeEcharlaDeMenos:
             "NO SE EVIDENCIA COTIZACION AVALADA POR SANIDAD MILITAR NI FRA DE COMPRA",
             "FACTURA DE COMPRA NO APORTADA",
             "NO SE EVIDENCIA CONTRATO NI FACTURA DE COMPRA",
+            # Real, del Dispensario (HUS0000568235, 26-10-2026).
+            "SE OBJETA MAOS SIN EVIDENCIA DE FACTURA DE COMPRA DE CASA COMERCIAL",
         ],
     )
     def test_disparan(self, obs):
@@ -1016,6 +1018,8 @@ class TestSiSobraAlgoNoSaleListo:
             "SE GLOSA EL 25 PORCIENTO DISPOSITIVO MEDICO  NO SOPORTADO CON FACTURA DE COMPRA",
             "SE GLOSA EL 25 PORCIENTO INSUMOS Y O MATERIAL DE OSTEOSINTESIS  NO SOPORTADO CON "
             "FACTURA DE COMPRA.",
+            # HUS0000568235 #5, 26-10-2026 (MAOS = material de osteosíntesis).
+            "SE OBJETA MAOS SIN EVIDENCIA DE FACTURA DE COMPRA DE CASA COMERCIAL",
         ],
     )
     def test_en_las_observaciones_reales_no_sobra_nada(self, obs):
