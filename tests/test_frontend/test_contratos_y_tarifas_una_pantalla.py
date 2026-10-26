@@ -257,3 +257,80 @@ def test_confirmar_y_quitar_no_aceptan_doble_clic():
         cuerpo = HTML[i : HTML.index("\n}\n", i)]
         assert "SHARE_GUARDANDO" in cuerpo and "_shareBotones(true);" in cuerpo
         assert "finally{ SHARE_GUARDANDO = false; _shareBotones(false); }" in cuerpo
+
+
+# ─── Segunda ronda en contra (revisor de pantalla) ───────────────────────────
+
+_SELECT_FALSO = r"""
+function Sel(){ this._html = ''; this.options = []; this._v = ''; }
+Object.defineProperty(Sel.prototype, 'innerHTML', {
+  get: function(){ return this._html; },
+  set: function(h){
+    this._html = h;
+    this.options = Array.from(h.matchAll(/<option value="([^"]*)"/g)).map(function(m){ return {value: m[1]}; });
+    // Como el navegador: al rehacer las opciones, queda escogida la primera.
+    this._v = this.options.length ? this.options[0].value : '';
+  }
+});
+Object.defineProperty(Sel.prototype, 'value', {
+  get: function(){ return this._v; },
+  set: function(v){ if(this.options.some(function(o){ return o.value === v; })) this._v = v; }
+});
+"""
+
+
+def test_recargar_contratos_no_le_borra_la_eps_a_la_glosa_de_analizar():
+    """La tecla R en «Contratos y tarifas» (y guardar los metadatos de un
+    contrato) rehacían el desplegable de EPS de Analizar y el filtro de
+    Historial: la glosa se iba con «OTRA / SIN DEFINIR» sin que nadie lo viera."""
+    r = _node(
+        _SELECT_FALSO + "var cajas = {'eps-sel': new Sel(), 'h-eps': new Sel(),"
+        " 'contratos-grid': {innerHTML: ''}, 'n-contratos': {textContent: ''}};"
+        "var document = {getElementById: function(id){ return cajas[id]; }};"
+        "function authH(){ return {}; } function avisarNoCargo(){}"
+        "function fetch(url){ return Promise.resolve({ok: true, json: function(){"
+        " return Promise.resolve(url.indexOf('eps-seleccionables') >= 0 ? ['SURA', 'COMFENALCO']"
+        " : [{eps: 'COOSALUD', detalles: ''}, {eps: 'FAMISANAR', detalles: ''}]); }}); }"
+        + _funcion("escHtml")
+        + HTML[HTML.index("async function loadContratos(){") :].split("\n}\n", 1)[0]
+        + "\n}\n"
+        "(async function(){"
+        " await loadContratos();"
+        " cajas['eps-sel'].value = 'COMFENALCO'; cajas['h-eps'].value = 'FAMISANAR';"
+        " await loadContratos();"
+        " console.log(JSON.stringify([cajas['eps-sel'].value, cajas['h-eps'].value]));"
+        "})();"
+    )
+    assert r == ["COMFENALCO", "FAMISANAR"]
+
+
+def test_mientras_lee_la_tarjeta_no_se_repinta_ni_cierra_la_lista_abierta():
+    """Cada reintento rehacía la lista: se cerraba el «Ver los N documento(s)»
+    que el coordinador tenía abierto, y un clic podía caer en otra EPS."""
+    cuerpo = _funcion("shareCargar")
+    assert "shareRender(mismo);" in cuerpo
+    assert "SHARE.leido_en === d.leido_en" in cuerpo
+    r = _render(_datos_coosalud())
+    assert '<details data-pagador="COOSALUD">' in r["lista"]
+    i = HTML.index("// ─── Contratos y tarifas del share (MG-13")
+    j = HTML.index("async function shareConfirmar(", i)
+    salida = _node(
+        "var _cajas = {};"
+        "var document = {getElementById: function(id){ return _cajas[id] = _cajas[id] || "
+        "{className:'', textContent:'', innerHTML:''}; }};"
+        "var USER_ROL = 'COORDINADOR';"
+        + _funcion("escHtml")
+        + HTML[i:j]
+        + f"SHARE = {json.dumps(_datos_coosalud())}; shareRender();"
+        "var antes = _cajas['ctr-share-lista'].innerHTML;"
+        "SHARE.pagadores[0].documentos.pop(); SHARE.leyendo = true; SHARE.aviso = 'leyendo';"
+        "shareRender(true);"
+        "console.log(JSON.stringify({igual: _cajas['ctr-share-lista'].innerHTML === antes,"
+        " aviso: _cajas['ctr-share-aviso'].textContent}));"
+    )
+    assert salida == {"igual": True, "aviso": "⚠ leyendo"}
+
+
+def test_al_llegar_al_tope_de_reintentos_lo_dice():
+    cuerpo = _funcion("shareCargar")
+    assert "sigue sin contestar" in cuerpo and "Volver a leer el share" in cuerpo

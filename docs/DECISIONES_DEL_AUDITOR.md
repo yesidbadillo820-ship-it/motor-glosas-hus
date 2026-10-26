@@ -1693,6 +1693,17 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - `17. SOPORTES TRAMITE INICIAL` no se recorre: puede traer datos de
     pacientes (lo propuso Claude).
 
+  - **Los nombres de las carpetas viejas** (respuesta a P-115, 26-10-2026):
+    - «BASER 5-SANIDAD MILITAR - las de dispensario deben decir, DISPENSARIO
+      MEDICO BUCARAMANGA porque tambien hay dispensario naval y aero». En la
+      pantalla, el Dispensario y BASER 5 se llaman así; la malla del motor lo
+      sigue llamando «DISPENSARIO MEDICO» (ver P-116).
+    - «AURORA-INPEC - revisar si es el mismo AURORA». Claude revisó: sus
+      archivos son «Aurora 001_2010» y seis prórrogas de 2011, de la misma
+      aseguradora. Va con AURORA (lo propuso Claude).
+    - «FIDEICOMISO - esta fomag y esta PPL». Su único archivo, «Otrosí prorroga
+      y adicion-8», no dice de cuál es: queda aparte (P-115).
+
   → *Sin preguntar:* así. *(26-10-2026 · chat, con el inventario de 1.545
   archivos del share · `bitacora/2026-10-26_…contratos-y-tarifas…`)*
 
@@ -3409,18 +3420,21 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   - (b) retirar esas funciones de la pantalla. Las rutas del motor se dejan.
 
   *Mientras tanto:* nada cambia. *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · decide Yesid)*
-- **P-115 · De qué EPS son tres carpetas de `CONTRATOS VIGENCIA ANTERIOR`.**
-  El motor manda los papeles viejos a su EPS por el nombre de la carpeta
-  (MG-13). Tres nombres no se pueden deducir:
-  - `FIDEICOMISO`: ¿es PPL?
-  - `BASER 5-SANIDAD MILITAR`: ¿es el DISPENSARIO MEDICO?
-  - `AURORA-INPEC`: ¿va con AURORA, o es otro pagador?
+- **P-115 · El otrosí de la carpeta `FIDEICOMISO`.** Yesid dijo el 26-10
+  que en el fideicomiso «esta fomag y esta PPL» (lo demás de esta pregunta
+  quedó en MG-13). Esa carpeta de `CONTRATOS VIGENCIA ANTERIOR` tiene un solo
+  archivo, «Otrosí prorroga y adicion-8 (1) (1) (1).pdf», y el nombre no dice
+  de cuál de los dos es. Puede ser el otrosí 8 de PPL: en su carpeta están el
+  5, el 7, el 9 y el 10, y no el 8. Pero no está comprobado.
 
-  Claude sí pasó estas tres, por el nombre (lo propuso Claude):
-  - `SSSANTANDER` → SECRETARIA DE SANTANDER;
-  - `POLINAL` → POLICIA NACIONAL;
-  - `SALUDVIDA` → SALUD VIDA.
+  *Mientras tanto:* queda como «FIDEICOMISO», aparte, y no se ve en la
+  pantalla. Ninguna propuesta cambia. *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*
+- **P-116 · ¿«DISPENSARIO MEDICO BUCARAMANGA» en todo el motor?** Yesid pidió
+  el 26-10 que «las de dispensario deben decir, DISPENSARIO MEDICO
+  BUCARAMANGA porque tambien hay dispensario naval y aero». En «Contratos y
+  tarifas» ya se llama así. En el resto del motor (la malla, los dictámenes,
+  OBJECIONES y SIMED) sigue «DISPENSARIO MEDICO». Cambiarlo allá toca muchas
+  partes, y por eso no se hizo sin preguntar.
 
-  *Mientras tanto:* esas tres carpetas quedan como pagadores aparte y no se ven
-  en la pantalla, porque solo tienen papeles viejos. Ninguna propuesta cambia.
-  *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*
+  *Mientras tanto:* la pantalla traduce el nombre para buscar los números del
+  contrato en la malla. *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*

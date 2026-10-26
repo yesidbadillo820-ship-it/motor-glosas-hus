@@ -61,7 +61,16 @@ def test_en_la_carpeta_de_un_otrosi_la_minuta_es_el_otrosi_y_el_excel_su_anexo()
 
 def test_la_carpeta_dice_el_pagador_como_la_malla():
     assert cs.pagador_de_la_carpeta("COMPAÑÍA DE SEGUROS DE VIDA AURORA S.A") == "AURORA"
-    assert cs.pagador_de_la_carpeta("DISPENSARIO MEDICO DE BUCARAMANGA") == "DISPENSARIO MEDICO"
+    # Yesid, 26-10: «DISPENSARIO MEDICO BUCARAMANGA porque tambien hay
+    # dispensario naval y aero».
+    assert (
+        cs.pagador_de_la_carpeta("DISPENSARIO MEDICO DE BUCARAMANGA")
+        == "DISPENSARIO MEDICO BUCARAMANGA"
+    )
+    assert cs.pagador_de_la_carpeta("BASER 5-SANIDAD MILITAR") == "DISPENSARIO MEDICO BUCARAMANGA"
+    assert cs.pagador_de_la_carpeta("AURORA-INPEC") == "AURORA"
+    # La malla lo sigue llamando «DISPENSARIO MEDICO»: los números se buscan igual.
+    assert "440DIGSADMBUG2025" in sum(cs.numeros_de_la_malla("DISPENSARIO MEDICO BUCARAMANGA"), [])
     assert cs.pagador_de_la_carpeta("COOSALUD") == "COOSALUD"
     assert (
         cs.pagador_de_la_carpeta("POLICIA NACIONAL", "2026\\ONCOLOGIA N° 068-5-200006-26")

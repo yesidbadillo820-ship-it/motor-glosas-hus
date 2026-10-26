@@ -64,14 +64,25 @@ _EXTENSIONES_DEL_ROL = {
 # de su carpeta en mayúsculas.
 CARPETA_A_PAGADOR = {
     "COMPANIA DE SEGUROS DE VIDA AURORA S.A": "AURORA",
-    "DISPENSARIO MEDICO DE BUCARAMANGA": "DISPENSARIO MEDICO",
-    # Nombres viejos de CONTRATOS VIGENCIA ANTERIOR (lo propuso Claude el
-    # 26-10, por el nombre; FIDEICOMISO, «BASER 5-SANIDAD MILITAR» y
-    # «AURORA-INPEC» quedan sin pasar hasta que coordinación diga de quién son).
+    # Yesid, 26-10-2026: «DISPENSARIO MEDICO BUCARAMANGA porque tambien hay
+    # dispensario naval y aero». BASER 5 es el mismo: su contrato viejo es el
+    # «CD 316-DIGSA-DMBUG-2020 … EJERCITO NACIONAL».
+    "DISPENSARIO MEDICO DE BUCARAMANGA": "DISPENSARIO MEDICO BUCARAMANGA",
+    "BASER 5-SANIDAD MILITAR": "DISPENSARIO MEDICO BUCARAMANGA",
+    # Nombres viejos de CONTRATOS VIGENCIA ANTERIOR. AURORA-INPEC lo pidió
+    # revisar Yesid (26-10): sus archivos son «Aurora 001_2010» y sus prórrogas
+    # de 2011, la misma aseguradora. Los otros tres los propuso Claude por el
+    # nombre. FIDEICOMISO queda aparte: Yesid dice que ahí hay de FOMAG y de
+    # PPL, y su único archivo no dice de cuál es (P-115).
+    "AURORA-INPEC": "AURORA",
     "SSSANTANDER": "SECRETARIA DE SANTANDER",
     "POLINAL": "POLICIA NACIONAL",
     "SALUDVIDA": "SALUD VIDA",
 }
+
+# Cómo se llama en la malla (app/services/malla_contractual.py) un pagador que
+# en esta pantalla lleva otro nombre.
+PAGADOR_EN_LA_MALLA = {"DISPENSARIO MEDICO BUCARAMANGA": "DISPENSARIO MEDICO"}
 
 
 def raiz() -> str:
@@ -235,11 +246,12 @@ def numeros_de_la_malla(pagador: str) -> tuple[list[str], list[str]]:
     hoy = date.today()
     vigentes: list[str] = []
     otros: list[str] = []
-    contratos = malla.contratos_de(pagador)
+    en_la_malla = PAGADOR_EN_LA_MALLA.get(pagador, pagador)
+    contratos = malla.contratos_de(en_la_malla)
     # La malla empareja por palabras: «POLICIA NACIONAL» trae también el de
     # «POLICIA NACIONAL ONCOLOGIA». Si hay contratos con el nombre exacto, solo
     # esos.
-    exactos = [c for c in contratos if _sin_tildes(c.pagador) == _sin_tildes(pagador)]
+    exactos = [c for c in contratos if _sin_tildes(c.pagador) == _sin_tildes(en_la_malla)]
     # Un número rige si cualquiera de sus renglones rige hoy: el IPS-001B-2022
     # de PPL venció, pero su otrosí 26 (mismo número) lo prorrogó.
     rige_hoy: dict[str, bool] = {}

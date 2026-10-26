@@ -18873,6 +18873,11 @@ async function loadContratos(){
     var sel=document.getElementById('eps-sel');
     var hEps=document.getElementById('h-eps');
     var grid=document.getElementById('contratos-grid');
+    // 26-10-2026 — rehacer las opciones borra lo escogido: recargar los
+    // contratos (tecla R en «Contratos y tarifas», guardar los metadatos) le
+    // dejaba a la glosa de Analizar «OTRA / SIN DEFINIR» y al filtro de
+    // Historial «Todas las EPS», sin que se viera. Se vuelve a poner al final.
+    var antesEps = sel.value, antesH = hEps.value;
     sel.innerHTML='<option value="OTRA / SIN DEFINIR">OTRA / SIN DEFINIR</option>';
     hEps.innerHTML='<option value="">Todas las EPS</option>';
     grid.innerHTML='';
@@ -18897,6 +18902,10 @@ async function loadContratos(){
         });
       }
     }catch(e){ avisarNoCargo('las entidades sin contrato', e); }
+    [[sel, antesEps], [hEps, antesH]].forEach(function(par){
+      var s = par[0], v = par[1];
+      if(v && Array.prototype.some.call(s.options, function(o){ return o.value === v; })) s.value = v;
+    });
     // La guía conversacional copia este desplegable en su primer paso. Si
     // ya está pintada y todavía va en ese paso, se repinta para que las
     // entidades aparezcan sin que el gestor tenga que recargar.
@@ -20681,11 +20690,20 @@ async function shareCargar(forzar, intento){
     var r = await fetch('/contratos/share' + (forzar ? '?volver_a_leer=true' : ''), {headers: authH()});
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
+    // En un reintento con la misma lectura solo cambian el estado y el aviso:
+    // rehacer la lista cerraría el «Ver los N documento(s)» que el
+    // coordinador tenga abierto y le correría las EPS bajo el puntero.
+    var mismo = !!(intento && SHARE && SHARE.leido_en === d.leido_en && SHARE.accesible === d.accesible);
     SHARE = d;
-    shareRender();
+    shareRender(mismo);
     var abierta = (document.getElementById('p-contratos') || {classList: {contains: function(){ return false; }}}).classList.contains('active');
-    if(d.leyendo && abierta && (intento || 0) < 60){
-      SHARE_REINTENTO = setTimeout(function(){ shareCargar(false, (intento || 0) + 1); }, 5000);
+    if(d.leyendo && abierta){
+      if((intento || 0) < 60){
+        SHARE_REINTENTO = setTimeout(function(){ shareCargar(false, (intento || 0) + 1); }, 5000);
+      }else{
+        var av = document.getElementById('ctr-share-aviso');
+        if(av){ av.hidden = false; av.textContent = '⚠ El servidor de archivos sigue sin contestar. Oprima «Volver a leer el share» en un rato.'; }
+      }
     }
   }catch(e){
     est.className = 'ctr-share-estado error';
@@ -20783,11 +20801,11 @@ function sharePagadorHtml(p, pi){
     + '</div>'
     + _shareNotaOrigen(pr.origen)
     + (filas.length ? filas.join('') : '<div class="ctr-share-fila"><span class="rol">—</span><span class="doc">El motor no encontró un contrato en esta carpeta. ' + (_sharePuedeConfirmar() ? 'Escójalo' : 'Coordinación lo escoge') + ' en la lista de abajo.</span><span></span></div>')
-    + (vigentes.length ? '<details><summary>Ver los ' + vigentes.length + ' documento(s) y escoger otro</summary><table>' + tabla + '</table></details>' : '')
+    + (vigentes.length ? '<details data-pagador="' + escHtml(p.pagador) + '"><summary>Ver los ' + vigentes.length + ' documento(s) y escoger otro</summary><table>' + tabla + '</table></details>' : '')
     + '</div>';
 }
 
-function shareRender(){
+function shareRender(soloEstado){
   var d = SHARE || {};
   var est = document.getElementById('ctr-share-estado');
   var lista = document.getElementById('ctr-share-lista');
@@ -20808,9 +20826,14 @@ function shareRender(){
   est.className = 'ctr-share-estado';
   est.textContent = pagadores.length + ' EPS en el share · ' + sinContrato + ' sin contrato confirmado'
     + (d.leido_en ? ' · leído ' + d.leido_en : '');
+  if(soloEstado) return;
+  // Las listas «Ver los N documento(s)» que estaban abiertas siguen abiertas.
+  var abiertos = {};
+  if(lista.querySelectorAll) Array.prototype.forEach.call(lista.querySelectorAll('details[open]'), function(x){ abiertos[x.getAttribute('data-pagador')] = 1; });
   lista.innerHTML = pagadores.length
     ? pagadores.map(function(p){ return sharePagadorHtml(p, d.pagadores.indexOf(p)); }).join('')
     : '<div class="ctr-share-fila"><span class="doc">La carpeta de contratos está vacía.</span></div>';
+  if(lista.querySelectorAll) Array.prototype.forEach.call(lista.querySelectorAll('details[data-pagador]'), function(x){ if(abiertos[x.getAttribute('data-pagador')]) x.open = true; });
 }
 
 // Mientras se confirma o se quita, los botones de la tarjeta no responden:

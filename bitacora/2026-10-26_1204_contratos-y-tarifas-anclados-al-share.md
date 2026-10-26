@@ -73,7 +73,7 @@
   - el auditor ve «lo confirma coordinación» en vez de los botones;
   - el buscador lleva a «Contratos y tarifas».
 
-**Segunda ronda en contra, solo sobre los arreglos** (3 agentes). Encontró 7 cosas más, todas con reproducción. Seis quedaron arregladas con su prueba; la séptima, en parte:
+**Segunda ronda en contra, solo sobre los arreglos** (3 agentes). Los revisores de hilos y de propuesta encontraron 7 cosas, todas con reproducción; el de pantalla, 3 más. Todo quedó arreglado, cada cosa con su prueba:
 - **«Volver a leer» con el share lento:** la pantalla recibía lo viejo, dejaba de preguntar y nunca mostraba la lectura nueva. Ahora, mientras hay una lectura en curso, cada respuesta lo dice, y la pantalla sigue preguntando hasta ver lo nuevo.
 - **Confirmar justo después de reiniciar el motor** esperaba dos veces la misma lectura (30 s). Ahora espera una sola vez.
 - **Un contrato nuevo del mismo año que el vencido no se proponía.** Es el caso real de oncología de la Policía, con los dos en «2026». Ahora se compara por año y fecha.
@@ -82,7 +82,14 @@
 - **Una prueba podía colgar la verificación completa** si la ruta fallaba antes de leer el share. Ahora espera con tope.
 - **Nombres viejos de carpeta en la vigencia anterior:**
   - pasados: `SSSANTANDER` → Secretaría de Santander, `POLINAL` → Policía Nacional y `SALUDVIDA` → SALUD VIDA;
-  - sin pasar, hasta que Yesid diga de qué EPS son: `FIDEICOMISO`, `BASER 5-SANIDAD MILITAR` y `AURORA-INPEC`. Quedó como P-115.
+  - Yesid contestó P-115 ese mismo día:
+    - «las de dispensario deben decir, DISPENSARIO MEDICO BUCARAMANGA porque tambien hay dispensario naval y aero». En la pantalla, el Dispensario y `BASER 5-SANIDAD MILITAR` se llaman así. BASER 5 tiene el contrato viejo «CD 316-DIGSA-DMBUG-2020 … EJERCITO NACIONAL».
+    - `AURORA-INPEC` («revisar si es el mismo AURORA»): sus archivos son «Aurora 001_2010» y sus prórrogas de 2011, la misma aseguradora. Va con AURORA.
+    - `FIDEICOMISO` («esta fomag y esta PPL»): su único archivo, «Otrosí prorroga y adicion-8», no dice de cuál es. Queda aparte (P-115).
+- **Revisor de pantalla (el tercero de la segunda ronda):**
+  - **La tecla R** en «Contratos y tarifas» rehacía el desplegable de EPS de Analizar y el filtro de Historial. La glosa se iba con «OTRA / SIN DEFINIR» aunque la pastilla dijera COMFENALCO. Ya pasaba al guardar los metadatos de un contrato. Se arregló en la raíz: `loadContratos` vuelve a poner lo que estaba escogido. Probado en el navegador: la glosa sale con COMFENALCO.
+  - **Mientras el motor lee el share,** cada reintento repintaba la tarjeta y cerraba la lista de documentos abierta. Ahora el reintento con la misma lectura solo cambia el aviso, y las listas abiertas siguen abiertas. Probado en el navegador.
+  - **Al llegar al tope de 5 minutos de reintentos,** la tarjeta lo dice y pide oprimir «Volver a leer» en un rato.
 
 **Cosas que no cuadran en las carpetas** (se le dijeron a Yesid en el chat; no se tocó nada del share):
 - El contrato 2026 de Policía solo está dentro de un `.zip`. El motor no abre comprimidos, así que no lo puede proponer.
@@ -99,7 +106,8 @@
   - si dice «El motor no alcanza la carpeta», revisar con qué cuenta corre el motor. Tiene que ser `cartera`: el 09-10 se comprobó que la cuenta `esehus\cpimiento` no ve `\\Prime`;
   - si avisa que «N carpeta(s) o archivo(s) no se pudo leer», mirar cuáles. El prefijo de rutas largas de Windows (`\\?\UNC\…`) se probó aquí solo como texto: en el contenedor no hay Windows. Con él, los 61 archivos de más de 260 caracteres deberían leerse.
 - **Pieza 3:** leer los Excel de tarifas «TARIFAS ESE HUS 2025- <EPS>.xlsx» y las resoluciones del HUS (054, 124 y 283, y RESOLUCIONES CONSOLIDADAS). Así el tarifario que confirme coordinación se carga solo, y la pantalla avisa en qué difiere de lo cargado a mano. **Falta que Yesid suba las 4 muestras**; el comando para copiarlas ya se le dio en el chat.
-- **P-115 (decide Yesid):** de qué EPS son las carpetas viejas `FIDEICOMISO`, `BASER 5-SANIDAD MILITAR` y `AURORA-INPEC`.
+- **P-115 (decide Yesid):** de cuál fideicomiso (FOMAG o PPL) es el «Otrosí prorroga y adicion-8» de la carpeta vieja `FIDEICOMISO`.
+- **P-116 (decide Yesid):** si «DISPENSARIO MEDICO BUCARAMANGA» va también en el resto del motor (malla, dictámenes, OBJECIONES, SIMED).
 - **La IA para las cláusulas**, solo sobre los contratos confirmados y después de la pieza 3. Antes se le da a Yesid la cuenta exacta de lo que cuesta.
 
 #### LO QUE SIGUE
@@ -131,6 +139,9 @@
     - `shareCargar` desactiva su botón y se vuelve a pedir mientras el motor lee;
     - `#ctr-share-aviso`, `_shareNotaOrigen`, y `SHARE_GUARDANDO` / `_shareBotones` contra el doble clic.
   - `docs/CAPACITACION_GESTORES.md`: el camino a la carga de tarifas.
+- Segunda ronda:
+  - `contratos_share.py`: `_con_aviso_de_lectura` cuando hay un hilo vivo; `leido_para_confirmar` no espera dos veces; `proponer` compara por (año, fecha) y distingue `sin_numero_en_la_malla`; `numeros_de_la_malla` junta los renglones del mismo número; `CARPETA_A_PAGADOR` y `PAGADOR_EN_LA_MALLA` (el Dispensario).
+  - `index.html`: `loadContratos` conserva lo escogido en `#eps-sel` y `#h-eps`; `shareRender(soloEstado)` con las listas abiertas guardadas por `data-pagador`; aviso al tope de reintentos.
 - `static/index.html`: un solo botón en el menú, con la tarjeta del share arriba. Tarifas (`#p-tarifas`) quedó dentro de `contratos-area`, que es la que se desplaza. `tab('tarifas')` lleva a contratos. Los botones mandan índices, nunca rutas, para que un nombre de archivo raro no rompa la pantalla. Solo se le muestran a `SUPER_ADMIN` y `COORDINADOR` (`_sharePuedeConfirmar`).
 - Pruebas:
   - `tests/test_services/test_contratos_share.py`;
