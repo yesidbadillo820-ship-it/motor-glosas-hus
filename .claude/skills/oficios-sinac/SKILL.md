@@ -1,6 +1,6 @@
 ---
 name: oficios-sinac
-description: Membrete oficial de SINAC SC SAS. Úsalo SIEMPRE que se pida un documento para entregar, imprimir, firmar o enviar —oficio, carta, respuesta a glosas, informe, acta, certificación, constancia, memorando, comunicado, solicitud, derecho de petición, cuenta de cobro o cualquier escrito formal— aunque no se mencione el formato. Entrega un Word (.docx) en hoja carta con el logo de SINAC, la «S» de fondo y el pie con dirección, NIT, celulares y correo, y el PDF si se pide. No aplica a Excel, presentaciones, páginas web ni código, ni cuando se pide «sin membrete».
+description: Membrete oficial de SINAC SC SAS. Úsalo SIEMPRE que se pida un documento para entregar, imprimir, firmar o enviar —oficio, carta, respuesta a glosas, informe, acta, certificación, constancia, memorando, comunicado, solicitud, derecho de petición, cuenta de cobro o cualquier escrito formal— aunque no se mencione el formato. Entrega un Word (.docx) en hoja carta, en letra Bookman Old Style, con el logo de SINAC, la «S» de fondo y el pie con dirección, NIT, celulares y correo, y el PDF si se pide. No aplica a Excel, presentaciones, páginas web ni código, ni cuando se pide «sin membrete».
 ---
 
 # Oficios con el membrete de SINAC SC SAS
@@ -95,5 +95,10 @@ SINAC SC SAS
 - La plantilla trae un margen superior de 1,74 cm, y el logo va «detrás del
   texto». Por eso, en el documento armado el texto empieza a 4,2 cm. Es lo
   único que el script cambia, y la plantilla queda igual.
-- La letra del cuerpo es la de la plantilla: Calibri 11. Las tablas van en
-  10 puntos.
+- La letra de todo el texto es **Bookman Old Style**: 11 puntos en el cuerpo y
+  10 en las tablas. La pidió Yesid el 26-10-2026, y el script la pone en cada
+  renglón. El pie del membrete sigue en la letra que trae la plantilla.
+- Word en Windows trae Bookman Old Style. Si el PDF se saca con `--pdf` en un
+  equipo que no la tiene (LibreOffice en Linux, por ejemplo), sale con otra
+  letra parecida. Para un PDF con la letra exacta, se abre el `.docx` en Word y
+  se guarda como PDF. Si se entrega un PDF hecho sin la letra, se avisa.
