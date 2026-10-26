@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request
 from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.database import get_db
 from app.models.schemas import ContratoInput
@@ -213,14 +213,79 @@ def exportar_contratos_csv(
 @router.get("/share")
 def contratos_del_share(
     volver_a_leer: bool = False,
+    db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Los documentos de contratos del servidor de cartera, por pagador, con lo
-    que el motor propone como contrato y tarifario vigentes (MG-13). Solo lee
-    nombres y fechas; no abre ningún archivo y no toca la base."""
+    que el motor propone como contrato y tarifario vigentes y lo que ya
+    confirmó el coordinador (MG-13). Del share solo lee nombres y fechas: no
+    abre ningún archivo."""
     from app.services import contratos_share
 
-    return contratos_share.recorrer_con_memoria(forzar=volver_a_leer)
+    share = dict(contratos_share.recorrer_con_memoria(forzar=volver_a_leer))
+    confirmados = contratos_share.confirmados_por_pagador(db)
+    share["pagadores"] = [
+        {**p, "confirmados": confirmados.get(p["pagador"], [])} for p in share.get("pagadores", [])
+    ]
+    return share
+
+
+class ConfirmarDelShare(BaseModel):
+    pagador: str = Field(..., min_length=1, max_length=120)
+    rol: str = Field(..., min_length=1, max_length=20)
+    ruta_relativa: str = Field(..., min_length=1, max_length=600)
+
+
+@router.post("/share/confirmar", status_code=201)
+def confirmar_del_share(
+    body: ConfirmarDelShare,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """El coordinador confirma un documento del share como contrato, otrosí o
+    tarifario vigente de un pagador. Hasta entonces no entra al dictamen."""
+    from app.services import contratos_share
+
+    try:
+        c, nueva = contratos_share.confirmar(
+            db, body.pagador, body.rol, body.ruta_relativa, current_user.email
+        )
+    except contratos_share.ConfirmacionRechazada as e:
+        raise HTTPException(400, str(e)) from e
+    if not nueva:
+        return {"id": c.id, "pagador": c.pagador, "rol": c.rol, "ruta_relativa": c.ruta_relativa}
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="CONFIRMAR_DOCUMENTO_SHARE",
+        tabla="contratos_share_confirmados",
+        registro_id=c.id,
+        valor_nuevo=f"{c.pagador} · {c.rol} · {c.ruta_relativa}"[:500],
+    )
+    return {"id": c.id, "pagador": c.pagador, "rol": c.rol, "ruta_relativa": c.ruta_relativa}
+
+
+@router.delete("/share/confirmados/{confirmado_id}")
+def quitar_del_share(
+    confirmado_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """Quita una confirmación: ese documento deja de usarse en el dictamen."""
+    from app.services import contratos_share
+
+    c = contratos_share.quitar(db, confirmado_id, current_user.email)
+    if c is None:
+        raise HTTPException(404, "Esa confirmación no existe o ya se había quitado.")
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="QUITAR_DOCUMENTO_SHARE",
+        tabla="contratos_share_confirmados",
+        registro_id=c.id,
+        valor_anterior=f"{c.pagador} · {c.rol} · {c.ruta_relativa}"[:500],
+    )
+    return {"ok": True}
 
 
 @router.get("/sin-glosas")

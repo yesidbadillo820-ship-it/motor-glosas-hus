@@ -188,3 +188,111 @@ def test_la_ruta_contesta_y_guarda_unos_minutos(tmp_path, monkeypatch):
         assert _de(cliente.get("/contratos/share?volver_a_leer=true").json(), "FOMAG")["total"] == 2
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def cliente_con_share(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from app.api import deps
+    from app.database import Base, get_db
+    from app.main import app
+    from app.models.db import UsuarioRecord
+
+    raiz = _arbol(
+        tmp_path,
+        {
+            "FOMAG/CONTRATO FOMAG 2025.pdf": 2025,
+            "FOMAG/03. AT EMPRESA SOCIAL DEL ESTADO.xlsx": 2026,
+        },
+    )
+    monkeypatch.setenv("CONTRATOS_SHARE_ROOT", str(raiz))
+    monkeypatch.setattr(cs, "_memoria", {"cuando": 0.0, "raiz": None, "resultado": None})
+    eng = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(eng)
+    db = sessionmaker(bind=eng)()
+    coord = UsuarioRecord(id=1, email="coord@hus.gov.co", rol="COORDINADOR", activo=1)
+    app.dependency_overrides[get_db] = lambda: db
+    for d in (deps.get_auditor_o_superior, deps.get_coordinador_o_admin, deps.get_usuario_actual):
+        app.dependency_overrides[d] = lambda: coord
+    try:
+        yield TestClient(app), db
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        eng.dispose()
+
+
+def test_confirmar_y_quitar_un_documento(cliente_con_share):
+    cliente, db = cliente_con_share
+    r = cliente.post(
+        "/contratos/share/confirmar",
+        json={
+            "pagador": "FOMAG",
+            "rol": "contrato",
+            "ruta_relativa": "FOMAG\\CONTRATO FOMAG 2025.pdf",
+        },
+    )
+    assert r.status_code == 201, r.text
+    fomag = _de(cliente.get("/contratos/share").json(), "FOMAG")
+    (conf,) = fomag["confirmados"]
+    assert (conf["rol"], conf["confirmado_por"]) == ("contrato", "coord@hus.gov.co")
+    # Confirmar dos veces lo mismo no lo duplica.
+    cliente.post(
+        "/contratos/share/confirmar",
+        json={
+            "pagador": "FOMAG",
+            "rol": "contrato",
+            "ruta_relativa": "FOMAG\\CONTRATO FOMAG 2025.pdf",
+        },
+    )
+    assert len(_de(cliente.get("/contratos/share").json(), "FOMAG")["confirmados"]) == 1
+    # Queda en la auditoría quién lo confirmó.
+    from app.models.db import AuditLogRecord
+
+    assert db.query(AuditLogRecord).filter_by(accion="CONFIRMAR_DOCUMENTO_SHARE").count() == 1
+
+    assert cliente.delete(f"/contratos/share/confirmados/{conf['id']}").status_code == 200
+    assert _de(cliente.get("/contratos/share").json(), "FOMAG")["confirmados"] == []
+    assert cliente.delete(f"/contratos/share/confirmados/{conf['id']}").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "cuerpo,dice",
+    [
+        (
+            {
+                "pagador": "FOMAG",
+                "rol": "tarifario",
+                "ruta_relativa": "FOMAG\\CONTRATO FOMAG 2025.pdf",
+            },
+            "tiene que ser un Excel",
+        ),
+        (
+            {"pagador": "FOMAG", "rol": "contrato", "ruta_relativa": "C:\\Windows\\win.ini"},
+            "no está en la carpeta de FOMAG",
+        ),
+        (
+            {
+                "pagador": "COOSALUD",
+                "rol": "contrato",
+                "ruta_relativa": "FOMAG\\CONTRATO FOMAG 2025.pdf",
+            },
+            "no está en la carpeta de COOSALUD",
+        ),
+        (
+            {"pagador": "FOMAG", "rol": "jefe", "ruta_relativa": "FOMAG\\CONTRATO FOMAG 2025.pdf"},
+            "no es un papel válido",
+        ),
+    ],
+)
+def test_lo_que_no_se_puede_confirmar_se_dice(cliente_con_share, cuerpo, dice):
+    cliente, _ = cliente_con_share
+    r = cliente.post("/contratos/share/confirmar", json=cuerpo)
+    assert r.status_code == 400
+    assert dice in r.json()["detail"]

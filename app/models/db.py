@@ -415,6 +415,30 @@ class ContratoRecord(Base):
     )  # JSON: ["TARIFA PROPIA ESE", "SOAT UVB", ...]
 
 
+class ContratoShareConfirmadoRecord(Base):
+    """Un documento del share que el coordinador confirmó como contrato, otrosí
+    o tarifario vigente de un pagador (MG-13, 26-10-2026).
+
+    El motor solo PROPONE cuál es (app/services/contratos_share.py); hasta que
+    alguien lo confirma, ese documento no entra al dictamen. Quitar una
+    confirmación no borra el renglón: queda con activo=0, para saber quién y
+    cuándo lo había confirmado.
+    """
+
+    __tablename__ = "contratos_share_confirmados"
+
+    id = Column(Integer, primary_key=True)
+    pagador = Column(String(120), nullable=False, index=True)
+    rol = Column(String(20), nullable=False)  # contrato | otrosi | tarifario
+    ruta_relativa = Column(String(600), nullable=False)
+    nombre = Column(String(300), nullable=False)
+    confirmado_por = Column(String(200), nullable=False)
+    confirmado_en = Column(DateTime(timezone=True), server_default=func.now())
+    activo = Column(Integer, default=1, nullable=False)
+    quitado_por = Column(String(200), nullable=True)
+    quitado_en = Column(DateTime(timezone=True), nullable=True)
+
+
 class ClausulaContrato(Base):
     """Cláusulas extraídas del PDF del contrato de cada EPS.
 

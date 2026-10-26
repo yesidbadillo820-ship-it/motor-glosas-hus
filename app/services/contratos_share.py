@@ -361,3 +361,116 @@ def recorrer_con_memoria(forzar: bool = False, max_edad_s: float = MEMORIA_S) ->
             resultado["leido_en"] = datetime.now().strftime("%Y-%m-%d %H:%M")
             _memoria.update(cuando=ahora, raiz=actual, resultado=resultado)
         return _memoria["resultado"]
+
+
+# ─── Lo que confirma el coordinador (MG-13) ─────────────────────────────────
+
+ROLES = ("contrato", "otrosi", "tarifario")
+_EXTENSIONES_DEL_ROL = {
+    "contrato": {".pdf", ".doc", ".docx", ".tif", ".tiff"},
+    "otrosi": {".pdf", ".doc", ".docx", ".tif", ".tiff"},
+    "tarifario": EXCEL,
+}
+
+
+class ConfirmacionRechazada(ValueError):
+    """Lo que no se puede confirmar, dicho para la pantalla."""
+
+
+def confirmar(db: Any, pagador: str, rol: str, ruta_relativa: str, usuario: str):
+    """Confirma un documento del share como contrato, otrosí o tarifario de un
+    pagador. Solo se confirma lo que el motor encontró en el share para ESE
+    pagador: nunca una ruta escrita a mano.
+
+    Devuelve (confirmación, si es nueva). Confirmar dos veces lo mismo no
+    duplica nada.
+    """
+    from app.models.db import ContratoShareConfirmadoRecord as Conf
+
+    if rol not in ROLES:
+        raise ConfirmacionRechazada(f"«{rol}» no es un papel válido: contrato, otrosí o tarifario.")
+    share = recorrer_con_memoria()
+    if not share.get("accesible"):
+        raise ConfirmacionRechazada(share.get("aviso") or "El motor no alcanza el share.")
+    carpeta = next((p for p in share["pagadores"] if p["pagador"] == pagador), None)
+    doc = next(
+        (d for d in (carpeta or {}).get("documentos", []) if d["ruta_relativa"] == ruta_relativa),
+        None,
+    )
+    if doc is None:
+        raise ConfirmacionRechazada(
+            f"«{ruta_relativa}» no está en la carpeta de {pagador} del share. "
+            "Vuelva a leer el share y escoja el documento de la lista."
+        )
+    if doc["extension"] not in _EXTENSIONES_DEL_ROL[rol]:
+        que = "un Excel" if rol == "tarifario" else "un PDF o un Word"
+        raise ConfirmacionRechazada(f"Para confirmarlo como {rol} tiene que ser {que}.")
+    ya = (
+        db.query(Conf)
+        .filter(
+            Conf.pagador == pagador,
+            Conf.rol == rol,
+            Conf.ruta_relativa == ruta_relativa,
+            Conf.activo == 1,
+        )
+        .first()
+    )
+    if ya is not None:
+        return ya, False
+    nuevo = Conf(
+        pagador=pagador,
+        rol=rol,
+        ruta_relativa=ruta_relativa,
+        nombre=doc["nombre"],
+        confirmado_por=usuario,
+        activo=1,
+    )
+    db.add(nuevo)
+    db.commit()
+    db.refresh(nuevo)
+    return nuevo, True
+
+
+def quitar(db: Any, confirmado_id: int, usuario: str):
+    """Quita una confirmación. El renglón queda, con quién y cuándo la quitó."""
+    from app.core.tz import ahora_utc
+    from app.models.db import ContratoShareConfirmadoRecord as Conf
+
+    c = db.get(Conf, confirmado_id)
+    if c is None or not c.activo:
+        return None
+    c.activo = 0
+    c.quitado_por = usuario
+    c.quitado_en = ahora_utc()
+    db.commit()
+    return c
+
+
+def confirmados_por_pagador(db: Any) -> dict[str, list[dict[str, Any]]]:
+    from app.core.tz import a_utc
+    from app.models.db import ContratoShareConfirmadoRecord as Conf
+
+    salida: dict[str, list[dict[str, Any]]] = {}
+    try:
+        filas = (
+            db.query(Conf).filter(Conf.activo == 1).order_by(Conf.pagador, Conf.rol, Conf.id).all()
+        )
+    except Exception as e:  # noqa: BLE001 — sin la tabla, el share se ve igual
+        import logging
+
+        logging.getLogger("motor_glosas").warning(
+            f"[CONTRATOS-SHARE] no se leyeron las confirmaciones: {e}"
+        )
+        return salida
+    for c in filas:
+        salida.setdefault(c.pagador, []).append(
+            {
+                "id": c.id,
+                "rol": c.rol,
+                "ruta_relativa": c.ruta_relativa,
+                "nombre": c.nombre,
+                "confirmado_por": c.confirmado_por,
+                "confirmado_en": a_utc(c.confirmado_en).isoformat() if c.confirmado_en else None,
+            }
+        )
+    return salida
