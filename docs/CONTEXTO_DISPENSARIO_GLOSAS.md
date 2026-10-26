@@ -335,6 +335,28 @@ Stop-Process -Name python, py -Force -ErrorAction SilentlyContinue
    bot impide ese cruce y daña la conciliación. Las objeciones excluidas
    conservan su número de la grilla, así el robot responde las demás sin
    correrse de fila.
+10. **Desde el 26-10-2026 `gen_lote.py` no nombra el contrato 440 (DS-09).**
+    Las glosas de tarifas defienden la tarifa institucional (Resoluciones HUS
+    054 y 124 de 2026) y van sin una sola cifra (DS-08). Si la entidad alega
+    que no hay acuerdo de voluntades, va el texto del área, literal
+    (`app/services/acuerdo_de_voluntades.py`). Las de factura de compra de un
+    dispositivo van con el texto del 17-09 (DS-10, `app/services/factura_de_compra.py`).
+    Para un lote con servicios hasta el 30-07-2026 se agrega `--con-contrato`,
+    que vuelve a citar el contrato. Ese mismo día se corrigió también a qué
+    plantilla va cada glosa, en los dos modos: la liquidación de procedimientos
+    por la misma vía, el «no lugar a cobro» por inclusión, el paciente
+    remitido y el «además MVC» que se contesta aparte. El Excel trae dos hojas
+    más:
+    - **PARA CONFIRMAR**: lo que el texto del 17-09 no puede dar por cierto
+      (lo objetado no es el precio del Anexo 9, el insumo FMQ sin el acto de
+      Costos —P-24—, la observación dice algo más). Por DS-04 sube igual: se
+      mira antes de correr el robot. El espacio para el acto de Costos nunca se
+      sube; en su lugar va la plantilla del motor, y el texto del 17-09 queda en
+      la hoja.
+    - **CONTROL**: todas las objeciones del export, con la plantilla y la hoja
+      a la que fueron, para cuadrar el lote al peso. En «Aviso» marca las que
+      están en PARA CONFIRMAR y las facturas que Cartera tiene como DEVOLUCIÓN
+      y el DGH como glosa.
 
 ## El bot RPA del paquete GI (`bot_lote_dispensario.py`, 04-09-2026)
 
@@ -368,7 +390,13 @@ Orquesta el lote completo en un solo comando (pide el GI en pantalla):
    evidencias de la corrida en `<GI>\<GI>_EVIDENCIAS.pdf`.
 
 Con `--sin-cargue` prepara todo (carpeta, soportes, Excel enriquecido) sin
-tocar el portal. Los tarifarios se pasan con `--tarifario-servicios` y
+tocar el portal. **Desde el 26-10-2026 (DS-09), sin `--con-contrato` el bot no
+agrega el párrafo tarifario ni el de cada escenario del cotejo**, porque citan
+el contrato 440. Sí agrega lo leído en el PDF, menos en los escritos que
+defienden la tarifa, que van sin cifras (DS-08), y nunca toca el texto del
+17-09. El cotejo queda en la hoja solo como consulta, y `--redactar-aceptacion`
+solo se acepta con `--con-contrato`. Con `--con-contrato` (servicios hasta el
+30-07-2026) vuelve a citar el contrato. Los tarifarios se pasan con `--tarifario-servicios` y
 `--tarifario-medicamentos` (por defecto busca en
 `D:\USUARIO CARTERA\Documents\TARIFARIO_440\`).
 

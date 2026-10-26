@@ -1019,10 +1019,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
     él mismo escoge.
   - Sin la fecha del servicio, el escrito no sale validado (DS-15).
 
-  Ojo: `glosa_motor.py` y `parrafo_tarifario()` todavía citan el 440 sin mirar la
-  fecha. → *Sin preguntar:* escoger el argumento según la fecha de cada renglón,
-  y revisar a mano esos textos del bot. *(17-09-2026; aprobado por Yesid el
-  05-10, GL-4895 · `BITACORA.md:7354-7368` y `:600-608`)*
+  Los bots de lotes del Dispensario (`gen_lote.py` y `bot_lote_dispensario.py`)
+  ya no nombran el contrato **por defecto**. Con `--con-contrato` vuelven a citarlo,
+  para un lote con servicios hasta el 30-07. La bandera vale para el
+  lote entero: el export no trae la fecha de cada servicio. Lo ratificó Yesid el
+  26-10-2026 con el lote GLOSAS_Y_DEVOLUCIONES_26_OCTUBRE (237 glosas de
+  tarifas, facturas de septiembre). Le preguntaron cómo responderlas y escogió
+  «Sin nombrar el contrato (Recomendado)». La opción y la redacción las propuso
+  Claude. → *Sin preguntar:* en un lote de servicios desde el 31-07, correr sin
+  la bandera; en uno anterior, con ella. *(17-09-2026; aprobado por Yesid el
+  05-10, GL-4895, y el 26-10-2026 · `BITACORA.md:7354-7368` y `:600-608`;
+  `bitacora/2026-10-26_*_dispensario-glosas-26-10-sin-contrato.md`)*
 - **DS-10 · Cuando la glosa es por falta de factura de compra o de cotización:
   el «argumento del 17-09»** (lo repitió).
   - La factura de compra no es un soporte exigible: no está en el numeral 2.8
@@ -2766,7 +2773,10 @@ aquí y pasa a su frente.
   resolución de tarifas del HUS que regía en agosto de 2026 (la 124 de 2026 tiene
   que confirmarla el área). *Mientras tanto:* no inventar nada. El escrito lleva
   el texto entre corchetes «[ANEXAR EL ACTO ADMINISTRATIVO DEL ÁREA DE COSTOS QUE
-  FIJA EL PRECIO DE ESTE INSUMO]» y sale en ámbar. *(17-09-2026 ·
+  FIJA EL PRECIO DE ESTE INSUMO]» y sale en ámbar. En el bot de lotes del
+  Dispensario ese espacio no se sube al SIMED. La glosa no queda sin contestar
+  (DS-04): va con la plantilla del motor, y el texto del 17-09 queda en la hoja
+  PARA CONFIRMAR (26-10-2026, lo propuso Claude). *(17-09-2026 ·
   `BITACORA.md:24039-24044` y `:24540-24569` · lo entregan Costos y el área)*
 - **P-25 · Quién cuenta como «aseguradora» (DS-13).** *Mientras tanto:* las de
   aseguradoras y ARL se analizan, y las del Dispensario van con plantilla.
@@ -2816,6 +2826,19 @@ aquí y pasa a su frente.
   hacer lo mismo y avisarle en una línea que se aplicó DS-27; si lo confirma,
   DS-27 pasa a regla y este punto sale de aquí. *(14-10-2026 · lo propuso
   Claude · decide Yesid)*
+- **P-117 · Textos que dicen «se anexa» cuando el robot no sube nada.** Varias
+  plantillas de `glosa_motor.py` dicen «SE ANEXA EL SOPORTE ESPECÍFICO…», «SE
+  APORTAN LOS SOPORTES DE CONSUMO…» o «SE REMITE LA FILA TARIFARIA…». Las de
+  soportes, materiales y facturación son las más. Pero el robot corre
+  `--sin-soportes` (DS-16). En el lote del 26-10 son 43 textos de 11 facturas.
+  Falta que Yesid decida:
+  - (a) subir los soportes del share solo en esas facturas;
+  - (b) cambiar la frase de las plantillas a «obran en los soportes radicados
+    con la factura».
+
+  *Mientras tanto:* avisar en una línea y dejarle el comando de esas facturas
+  con soportes, para que él escoja. *(26-10-2026 · lo propuso Claude · decide
+  Yesid)*
 
 ### ADRES y demás
 

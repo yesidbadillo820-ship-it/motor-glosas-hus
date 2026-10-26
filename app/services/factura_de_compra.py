@@ -115,8 +115,10 @@ _NEGACION = (
 # «EN» sí, pero no «EN LA FACTURA DE COMPRA»: «NO SE EVIDENCIA EL LOTE EN LA
 # FACTURA DE COMPRA» dice dónde se buscó, o sea que la factura está (tercera
 # revisión del 29-09).
+# «EVIDENCIA» también: «SIN EVIDENCIA DE FACTURA DE COMPRA DE CASA COMERCIAL»
+# (HUS0000568235, lote del Dispensario del 26-10-2026).
 _DE_PASO = (
-    r"(?:(?:EL|LA|LOS|LAS|UN|UNA|DE|DEL|CON|SU|SUS|COPIA|SOPORTE|SOPORTES|RESPECTIVA"
+    r"(?:(?:EL|LA|LOS|LAS|UN|UNA|DE|DEL|CON|SU|SUS|COPIA|SOPORTE|SOPORTES|EVIDENCIA|RESPECTIVA"
     r"|RESPECTIVO|RESPECTIVAS|RESPECTIVOS|CORRESPONDIENTE|CORRESPONDIENTES|DEBIDA|DEBIDO"
     r"|EN(?!\s+(?:(?:LA|LAS|SU|SUS)\s+)?(?:FACTURAS?|FRA|FACT)\b))"
     r"\s+){0,6}"
@@ -171,6 +173,8 @@ _FORMAS_VISTAS = (
     re.compile(r"\bSIN\s+SOPORTE\s+DE\s+(?:LA\s+)?FACTURA\s+DE\s+COMPRA\b", re.I),
     re.compile(r"\bNO\s+SE\s+EVIDENCIA\s+(?:LA\s+)?(?:FRA|FACTURA)\s+DE\s+COMPRA\b", re.I),
     re.compile(r"\bNO\s+HAY\s+FACTURA\s+DE\s+COMPRA\b", re.I),
+    # HUS0000568235, lote del 26-10-2026.
+    re.compile(r"\bSIN\s+EVIDENCIA\s+DE\s+(?:LA\s+)?FACTURA\s+DE\s+COMPRA\b", re.I),
 )
 
 # ─── Lo que sobra de la observación ───────────────────────────────────────
@@ -190,11 +194,12 @@ _LO_QUE_EL_TEXTO_EXPLICA = tuple(
         r"(?:\s+DE\s+SU\s+PRECIO\s+FACTURADO)?",
         r"\b(?:EL\s+)?(?:MATERIAL\s+DE\s+PROCEDIMIENTO|DISPOSITIVOS?\s+M[ÉE]DICOS?"
         r"|INSUMOS?\s+(?:Y\s+O\s+|Y/O\s+)?MATERIAL\s+DE\s+OSTEOS[ÍI]NTESIS"
-        r"|INSUMOS?\s+M[ÉE]DICO\s*-?\s*QUIR[ÚU]RGICOS?|MATERIAL\s+DE\s+OSTEOS[ÍI]NTESIS)\b",
+        r"|INSUMOS?\s+M[ÉE]DICO\s*-?\s*QUIR[ÚU]RGICOS?|MATERIAL\s+DE\s+OSTEOS[ÍI]NTESIS"
+        r"|MAOS)\b",
         r"\b(?:Y|NI|Y/O)\s+(?:LA\s+|UNA\s+)?COTIZACI[ÓO]N(?:ES)?(?:\s+AVALADAS?)?"
         r"(?:\s+POR\s+SANIDAD\s+MILITAR)?",
         r"\bPARA\s+SU\s+RESPECTIVO\s+COBRO\b",
-        r"\bDEL\s+PROVEEDOR\b",
+        r"\bDEL\s+PROVEEDOR\b|\bDE\s+(?:LA\s+)?CASA\s+COMERCIAL\b",
     )
 )
 _PALABRAS_VACIAS = frozenset(

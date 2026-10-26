@@ -36,6 +36,14 @@ Qué hace, en orden:
   7. Convierte las evidencias de la corrida (los .png del robot) en el PDF
      del paquete <GI>_EVIDENCIAS.pdf y deja todo dentro de la carpeta GI.
 
+Contrato 440 (DS-09): rigió hasta el 30-07-2026. Por defecto el bot NO lo
+nombra: gen_lote.py redacta sin contrato y el paso 5 no agrega los párrafos que
+lo citan (el tarifario y el de cada escenario del cotejo). Sí agrega lo leído
+en el PDF, salvo en los escritos que defienden la tarifa, que van sin cifras
+(DS-08). El cotejo queda en la hoja COTEJO DE COBRO solo como consulta.
+`--con-contrato` es para lotes con servicios hasta el 30-07-2026 y vuelve a
+citar el contrato.
+
 Reglas: piloto antes de masivo (use --piloto HUS...), credenciales del portal
 solo por variables de entorno (SIMED_USER / SIMED_PASSWORD), y español claro.
 """
@@ -263,6 +271,14 @@ def _reparto(cotejo: dict) -> str:
 def es_concepto_de_tarifas(codigo_glosa: str) -> bool:
     """Las causales TA**** del manual único de glosas son las de tarifas."""
     return str(codigo_glosa or "").strip().upper().startswith("TA")
+
+
+def defiende_la_tarifa(detalle: str) -> bool:
+    """¿El escrito de gen_lote.py defiende la tarifa? Entonces va sin cifras
+    (DS-08), aunque el código de la glosa no sea TA: «… ADEMÁS MVC», o la
+    entidad alega que no hay acuerdo."""
+    t = str(detalle or "").upper()
+    return "Y NO A UN MAYOR VALOR COBRADO" in t or "NO EXISTIRÍA UN ACUERDO DE VOLUNTADES" in t
 
 
 def parrafo_tarifario(cups: str, servicio: str, tarifa: dict | None) -> str | None:
@@ -718,6 +734,14 @@ def main() -> int:
         "--con-cabeza", action="store_true", help="Mostrar el navegador en el cargue"
     )
     parser.add_argument(
+        "--con-contrato",
+        action="store_true",
+        help=(
+            "Solo para servicios hasta el 30-07-2026: los textos citan el contrato 440 "
+            "(DS-09). Sin esta bandera ningún texto lo nombra."
+        ),
+    )
+    parser.add_argument(
         "--tarifario-servicios",
         type=Path,
         default=Path(BASE_DEFECTO) / "TARIFARIO_440" / "6.2 PRECIOS DE REFERENCIA.xlsx",
@@ -730,6 +754,12 @@ def main() -> int:
         help="Anexos de medicamentos y dispositivos del contrato 440 (CUM)",
     )
     args = parser.parse_args()
+    if args.redactar_aceptacion and not args.con_contrato:
+        print(
+            "--redactar-aceptacion solo sirve con --con-contrato: la aceptación se calcula "
+            "contra la tarifa del contrato 440, que no rige desde el 31-07-2026 (DS-09)."
+        )
+        return 1
     # gen_lote.py corre desde otra carpeta: las rutas relativas que escriba el
     # auditor deben quedar absolutas antes de pasárselas.
     args.excel = args.excel.expanduser().resolve()
@@ -753,7 +783,8 @@ def main() -> int:
     dump = carpeta_gi / f"dump_{gi}.json"
     print("[2/7] Generando respuestas con gen_lote.py (directriz CL incluida)...")
     r = subprocess.run(
-        [sys.executable, str(AQUI / "gen_lote.py"), str(args.excel), str(excel_resp), str(dump)],
+        [sys.executable, str(AQUI / "gen_lote.py"), str(args.excel), str(excel_resp), str(dump)]
+        + (["--con-contrato"] if args.con_contrato else []),
         cwd=AQUI,
     )
     if r.returncode != 0 or not excel_resp.is_file():
@@ -919,6 +950,11 @@ def main() -> int:
             "SIGUE CON VALOR ACEPTADO EN 0: la aceptación la decide usted en la hoja "
             "'COTEJO DE COBRO'."
         )
+        if not args.con_contrato:
+            print(
+                "      OJO: esa sugerencia está calculada contra la tarifa del Anexo 6.2 del "
+                "contrato 440, que no rige para servicios desde el 31-07-2026 (DS-09)."
+            )
 
     # 5. LA REDACCIÓN, por escenario: el argumento de cada respuesta lo dicta
     # el veredicto del cotejo (a tarifa / vigencia 2026 / sobrecobro real), y
@@ -931,9 +967,28 @@ def main() -> int:
     con_pdf = 0
     for d in lineas:
         clave = (d["factura"], d["num"])
+        if str(d.get("tipo", "")).startswith("FACTURA DE COMPRA"):
+            # DS-10: el texto del 17-09 va tal cual. Además no trae el
+            # encabezado «OBJETADO BAJO EL CONCEPTO X:» donde entra el párrafo.
+            continue
         datos = extraidos.get(d["factura"])
         servicio_pdf = servicios_hallados.get(clave)
         cot = cotejos[clave]
+        if not args.con_contrato:
+            # DS-09: el párrafo tarifario y el de cada escenario citan el 440.
+            # Queda lo leído en el PDF, sin la tarifa del anexo, y no en los
+            # escritos que defienden la tarifa, que van sin cifras (DS-08).
+            if es_concepto_de_tarifas(d.get("code", "")) or defiende_la_tarifa(
+                d.get("detalle", "")
+            ):
+                continue
+            parrafo = parrafo_evidencia(
+                datos, servicio_pdf, None, int(d.get("valor") or 0), d.get("cups", "")
+            )
+            if parrafo:
+                aperturas[clave] = parrafo
+                con_pdf += 1 if datos else 0
+            continue
         if es_concepto_de_tarifas(d.get("code", "")):
             # Directriz del auditor (07-09-2026): en las glosas de tarifas la
             # respuesta va SIN cifras. Ver `parrafo_tarifario`.
@@ -993,6 +1048,11 @@ def main() -> int:
                 "aceptación en el texto que se sube: está en la columna RESPUESTA SUGERIDA. "
                 "Para que el texto la lleve, corra con --redactar-aceptacion."
             )
+    elif not args.con_contrato:
+        print(
+            "[5/7] Sin nombrar el contrato (DS-09): las respuestas van con el texto de "
+            "gen_lote.py; el cotejo contra el 440 queda solo como consulta en la hoja."
+        )
     else:
         print("[5/7] Sin datos de PDF ni tarifas: las respuestas van con el texto del motor.")
     if sin_pdf:
