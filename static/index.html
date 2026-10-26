@@ -1673,6 +1673,33 @@ tbody tr:hover{background:var(--bg)}
    Llena las 12 columnas del PR #106 que consume el inyector
    contexto_contractual_enriquecido.py — sin estos datos el dictamen IA
    no citaba contrato/NIT/SECOP (auditoría 10-jun-2026). */
+/* Contratos y tarifas del share (MG-13, 26-10-2026) */
+.ctr-share-card{margin-bottom:1.5rem}
+.ctr-tarifas-manual{margin-top:2rem;padding-top:1.5rem;border-top:1px solid var(--border)}
+.ctr-tarifas-manual>.page-pad{padding:0;overflow:visible}
+.ctr-share-sub{font-size:.78rem;color:var(--text3);margin-top:.3rem;max-width:72ch;line-height:1.45}
+.ctr-share-estado{margin:.2rem 1.25rem .8rem;font-size:.8rem;color:var(--text3)}
+.ctr-share-estado.error{color:var(--c-red);font-weight:600}
+.ctr-share-aviso{margin:-.4rem 1.25rem .8rem;font-size:.78rem;color:var(--c-amber,var(--text2));font-weight:600}
+.ctr-share-nota{font-size:.74rem;color:var(--text3);padding:.25rem 0 .1rem;line-height:1.4}
+.ctr-share-lista{display:flex;flex-direction:column;gap:.7rem;padding:0 1.25rem 1.25rem}
+.ctr-share-pag{border:1px solid var(--border);border-radius:var(--r);padding:.7rem .85rem;background:var(--bg-card)}
+.ctr-share-pag-head{display:flex;justify-content:space-between;gap:.6rem;flex-wrap:wrap;align-items:center;font-size:.85rem}
+.ctr-share-pag-head b{color:var(--text)}
+.ctr-share-falta{color:var(--c-amber,#b45309);font-weight:700;font-size:.74rem}
+.ctr-share-listo{color:var(--sinac-green-700,#047857);font-weight:700;font-size:.74rem}
+.ctr-share-fila{display:grid;grid-template-columns:110px 1fr auto;gap:.6rem;align-items:center;padding:.35rem 0;border-top:1px dashed var(--border);font-size:.78rem}
+.ctr-share-fila .rol{color:var(--text3);font-weight:700;text-transform:uppercase;font-size:.66rem;letter-spacing:.04em}
+.ctr-share-fila .doc{overflow-wrap:anywhere;color:var(--text)}
+.ctr-share-fila .doc small{display:block;color:var(--text4)}
+.ctr-share-fila .ok{color:var(--sinac-green-700,#047857);font-weight:600}
+.ctr-share-fila .quien{color:var(--text4);font-style:italic}
+.ctr-share-pag details{margin-top:.4rem;font-size:.76rem}
+.ctr-share-pag details summary{cursor:pointer;color:var(--text3)}
+.ctr-share-pag table{width:100%;border-collapse:collapse;margin-top:.4rem}
+.ctr-share-pag td{padding:.25rem .35rem;border-top:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
+.ctr-share-pag td.acc{white-space:nowrap}
+@media (max-width:700px){.ctr-share-fila{grid-template-columns:1fr}}
 .ctr-meta-card{margin-bottom:1.5rem}
 .ctr-meta-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.15rem 1.25rem .4rem}
 .ctr-meta-title{font-family:var(--font-display);font-size:1.02rem;font-weight:800;color:var(--text);display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
@@ -3135,13 +3162,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
       <div class="sn-group">
         <div class="sn-label">Gestión</div>
-        <button class="sn-item" data-tip="Contratos" onclick="sidebarTab(this,'contratos')">
+        <button class="sn-item" data-tip="Contratos y tarifas" onclick="sidebarTab(this,'contratos')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M14 2H6A2 2 0 0 0 4 4V20A2 2 0 0 0 6 22H18A2 2 0 0 0 20 20V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
-          <span class="sn-item-label">Contratos</span>
-        </button>
-        <button class="sn-item" data-tip="Tarifas contratadas" onclick="sidebarTab(this,'tarifas')">
-          <svg class="i i-md" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-          <span class="sn-item-label">Tarifas</span>
+          <span class="sn-item-label">Contratos y tarifas</span>
         </button>
         <button class="sn-item" data-solo-coordinacion="1" data-tip="Usuarios" onclick="sidebarTab(this,'usuarios')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M17 21V19A4 4 0 0 0 13 15H5A4 4 0 0 0 1 19V21"/><circle cx="9" cy="7" r="4"/><path d="M23 21V19A4 4 0 0 0 20 15.13"/><path d="M16 3.13A4 4 0 0 1 16 11"/></svg>
@@ -4737,6 +4760,23 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     <div class="panel" id="p-contratos">
       <div class="contratos-area">
 
+        <!-- Contratos y tarifas del share (MG-13, 26-10-2026): los documentos
+             oficiales de 7. CONTRATOS Y MINUTAS. El motor propone el contrato y
+             el tarifario vigentes; hasta que coordinación los confirma, no
+             entran al dictamen. -->
+        <div class="card-doc ctr-share-card" id="ctr-share">
+          <div class="ctr-meta-head">
+            <div>
+              <div class="ctr-meta-title">📁 Contratos y tarifas del share</div>
+              <div class="ctr-share-sub">Lo que hay en <b>\\Prime\servidor_cartera_glosas\…\7. CONTRATOS Y MINUTAS</b>, por EPS. El motor propone el contrato, los otrosíes y el tarifario vigentes; hasta que coordinación los confirma, no entran al dictamen. Solo se leen los nombres: no se abre ningún archivo.</div>
+            </div>
+            <button type="button" class="btn-sm ghost" id="ctr-share-releer" onclick="shareCargar(true)">Volver a leer el share</button>
+          </div>
+          <div class="ctr-share-estado" id="ctr-share-estado">Cargando…</div>
+          <div class="ctr-share-aviso" id="ctr-share-aviso" hidden></div>
+          <div class="ctr-share-lista" id="ctr-share-lista"></div>
+        </div>
+
         <!-- ── Editor de metadatos enriquecidos (PR #106 fase 2) ──
              Las 12 columnas que consume contexto_contractual_enriquecido.py
              para el bloque [CONTRATO VIGENTE — DATOS AUDITABLES] del prompt.
@@ -4832,16 +4872,17 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
         <div class="section-title">Contratos vigentes <span id="n-contratos">0</span></div>
         <div class="contratos-grid" id="contratos-grid"></div>
-      </div>
-    </div>
 
-    <!-- TARIFAS CONTRATADAS (admin) -->
-    <div class="panel" id="p-tarifas">
+    <!-- TARIFAS: dentro de la misma pantalla desde el 26-10-2026 (MG-13).
+         Conserva el id p-tarifas para los enlaces y atajos viejos; ya no es
+         un panel aparte. Va dentro de contratos-area, que es la que se
+         desplaza: afuera, le quitaba el alto a la sección del share. -->
+    <div class="ctr-tarifas-manual" id="p-tarifas">
       <div class="page-pad">
         <div class="page-head">
           <div>
-            <h2 class="page-title">💰 Tarifas contratadas por EPS</h2>
-            <p class="page-sub">Base de conocimiento para validar glosas por tarifas contra valores pactados en contratos.</p>
+            <h2 class="page-title">💰 Tarifas: carga manual</h2>
+            <p class="page-sub">Para lo que todavía no está en el share. Cuando se carguen los tarifarios confirmados del share, mandan esos (MG-13).</p>
           </div>
           <div class="page-actions toolbar-inline">
             <button class="btn-sm ghost" onclick="cargarTarifas()">Actualizar</button>
@@ -4995,6 +5036,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         </div>
       </div>
     </div>
+      </div><!-- /contratos-area -->
+    </div><!-- /p-contratos (contratos y tarifas) -->
 
     <!-- USUARIOS -->
     <div class="panel" id="p-usuarios">
@@ -8825,10 +8868,7 @@ async function initApp(){
   // ese panel directo. Mismo patrón para otros hashes deep-link.
   try{
     var h = (window.location.hash||'').replace(/^#/,'');
-    if(h){
-      var btn = document.querySelector('.sn-item[onclick*="\''+h+'\'"]');
-      if(btn) setTimeout(function(){ btn.click(); }, 50);
-    }
+    if(h) setTimeout(function(){ irAPanel(h); }, 50);
   }catch(e){}
   // Verificar si mostrar onboarding (primera vez)
   if(typeof verificarOnboarding === 'function') verificarOnboarding();
@@ -9399,7 +9439,7 @@ document.addEventListener('keydown', function(e){
       'p-usuarios': 'loadUsuarios',
       'p-conciliacion': 'mesaListar', 'p-audit': 'loadAudit',
       'p-mi-desempeno': 'cargarMiDesempeno', 'p-papelera': 'cargarPapelera',
-      'p-tarifas': 'cargarTarifas', 'p-soportes': 'cargarSoportesEstado',
+      'p-contratos': 'contratosYTarifasRecargar', 'p-soportes': 'cargarSoportesEstado',
       'p-diagnostico': 'cargarDiagnostico',
     };
     var fnName = fnMap[activeId];
@@ -9810,6 +9850,10 @@ document.addEventListener('keydown', function(e){
 
 // ─── TABS ─────────────────────────────────────────────────────────────────
 function tab(btn,id){
+  // 26-10-2026 (MG-13): Contratos y Tarifas son una sola pantalla. Los
+  // enlaces y atajos viejos a «tarifas» llevan a ella.
+  var aTarifas = (id === 'tarifas');
+  if(aTarifas) id = 'contratos';
   document.querySelectorAll('.nb').forEach(function(b){b.classList.remove('active')});
   document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('active')});
   if(btn) btn.classList.add('active');
@@ -9848,8 +9892,10 @@ function tab(btn,id){
   if(id==='mi-desempeno') cargarMiDesempeno();
   if(id==='usuarios') cargar2FAEstado();
   if(id==='papelera') cargarPapelera();
-  if(id==='contratos') ctrMetaInit();
-  if(id==='tarifas'){ cargarTarifas(); poblarSelectEpsContratos(); }
+  if(id==='contratos'){
+    ctrMetaInit(); shareCargar(false); cargarTarifas(); poblarSelectEpsContratos();
+    if(aTarifas){ var _pt = document.getElementById('p-tarifas'); if(_pt) setTimeout(function(){ _pt.scrollIntoView({behavior:'smooth'}); }, 80); }
+  }
   if(id==='soportes') cargarSoportesEstado();
   if(id==='importacion-masiva') initImportacionMasiva();
   if(id==='diagnostico') cargarDiagnostico();
@@ -13601,7 +13647,7 @@ function _pintarDiagnostico(d){
     html += _diagBloque('Tarifas pactadas por CUPS',
       '<b>' + nt + '</b> filas cargadas. ' + escHtml(d.tarifas_pactadas_por_cups.diagnostico || '')
       + (nt === 0
-        ? ' Cargar el Excel de tarifas de una sola EPS en la pantalla <b>Tarifas</b> sube'
+        ? ' Cargar el Excel de tarifas de una sola EPS en <b>Contratos y tarifas → Tarifas: carga manual</b> sube'
           + ' de inmediato la precisión de las glosas TA*, que son las más mecánicas.'
         : ''),
       nt === 0 ? '#dc2626' : '#16a34a');
@@ -15562,6 +15608,18 @@ function aplicarPermisosDelMenu(){
     }
     titulos[t].style.display = algunoVisible ? '' : 'none';
   }
+}
+
+// Los paneles que ya no tienen botón propio en el menú: «Tarifas» vive dentro
+// de «Contratos y tarifas» desde el 26-10-2026 (MG-13). El buscador rápido, los
+// enlaces directos (/#tarifas) y los atajos pasan por aquí.
+var PANEL_ALIAS = {tarifas: 'contratos'};
+function irAPanel(id){
+  var destino = PANEL_ALIAS[id] || id;
+  var btn = document.querySelector('.sn-item[onclick*="\'' + destino + '\'"]');
+  if(!btn) return false;
+  if(destino !== id) sidebarTab(btn, id); else btn.click();
+  return true;
 }
 
 function sidebarTab(el, id){
@@ -20589,6 +20647,215 @@ async function ctrMetaInit(){
   if(seleccionada){ sel.value = seleccionada; }
 }
 
+// ─── Contratos y tarifas del share (MG-13, 26-10-2026) ─────────────────────
+// Lo que hay en 7. CONTRATOS Y MINUTAS por EPS, lo que el motor propone como
+// vigente y lo que coordinación confirmó. Hasta confirmar, no entra al
+// dictamen. Las rutas no viajan en los onclick: se guarda la respuesta en
+// SHARE y los botones dicen solo índices, para que un nombre de archivo con
+// comillas no rompa nada.
+var SHARE = null;
+var SHARE_ROL_TXT = {contrato:'Contrato', otrosi:'Otrosí', tarifario:'Tarifario'};
+var SHARE_TIPO_TXT = {
+  contrato:'contrato', otrosi:'otrosí', tarifario:'tarifario', anexo_tarifario:'anexo tarifario',
+  acta:'acta', acta_inicio:'acta de inicio', carta_intencion:'carta de intención', correo:'correo',
+  propuesta:'propuesta', malla:'malla', hoja:'hoja de cálculo', imagen:'imagen',
+  comprimido:'comprimido', otro:'otro'
+};
+
+// Si el servidor de archivos contesta lento, el motor sigue leyendo solo
+// (respuesta con «leyendo») y la tarjeta se vuelve a pedir cada 5 s, sin
+// forzar otra lectura, mientras la pantalla siga abierta (hasta 5 minutos).
+var SHARE_REINTENTO = null;
+async function shareCargar(forzar, intento){
+  var est = document.getElementById('ctr-share-estado');
+  var lista = document.getElementById('ctr-share-lista');
+  var boton = document.getElementById('ctr-share-releer');
+  if(!est || !lista) return;
+  clearTimeout(SHARE_REINTENTO);
+  if(!intento){
+    est.className = 'ctr-share-estado';
+    est.textContent = forzar ? 'Leyendo el share…' : 'Cargando…';
+  }
+  if(boton) boton.disabled = true;
+  try{
+    var r = await fetch('/contratos/share' + (forzar ? '?volver_a_leer=true' : ''), {headers: authH()});
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
+    SHARE = d;
+    shareRender();
+    var abierta = (document.getElementById('p-contratos') || {classList: {contains: function(){ return false; }}}).classList.contains('active');
+    if(d.leyendo && abierta && (intento || 0) < 60){
+      SHARE_REINTENTO = setTimeout(function(){ shareCargar(false, (intento || 0) + 1); }, 5000);
+    }
+  }catch(e){
+    est.className = 'ctr-share-estado error';
+    est.textContent = 'No se pudo leer el share: ' + e.message;
+  }finally{
+    if(boton) boton.disabled = false;
+  }
+}
+
+function contratosYTarifasRecargar(){
+  if(typeof loadContratos === 'function') loadContratos();
+  shareCargar(false);
+  cargarTarifas();
+}
+
+function _shareConfirmado(p, rol, ruta){
+  return (p.confirmados || []).filter(function(c){ return c.rol === rol && c.ruta_relativa === ruta; })[0] || null;
+}
+
+function _shareDoc(p, ruta){
+  for(var i = 0; i < p.documentos.length; i++){ if(p.documentos[i].ruta_relativa === ruta) return i; }
+  return -1;
+}
+
+function _shareCarpeta(ruta){
+  var partes = String(ruta || '').split('\\');
+  return partes.slice(1, -1).join(' › ');
+}
+
+// Confirmar y quitar son de coordinación (el servidor contesta 403 a los
+// demás): al auditor no se le ofrece un botón que va a fallar.
+function _sharePuedeConfirmar(){
+  return USER_ROL === 'SUPER_ADMIN' || USER_ROL === 'COORDINADOR';
+}
+function _shareFila(p, pi, rol, ruta){
+  var di = _shareDoc(p, ruta);
+  var d = di >= 0 ? p.documentos[di] : {nombre: ruta, anio: ''};
+  var c = _shareConfirmado(p, rol, ruta);
+  var puede = _sharePuedeConfirmar();
+  var accion = c
+    ? '<span class="ok">✔ confirmado por ' + escHtml(c.confirmado_por) + '</span> '
+      + (puede ? '<button type="button" class="btn-sm ghost" onclick="shareQuitar(' + c.id + ')">Quitar</button>' : '')
+    : (di < 0 ? '' : puede ? '<button type="button" class="btn-sm" onclick="shareConfirmar(' + pi + ',' + di + ',\'' + rol + '\')">Confirmar</button>'
+      : '<span class="quien">lo confirma coordinación</span>');
+  return '<div class="ctr-share-fila"><span class="rol">' + SHARE_ROL_TXT[rol] + (c ? '' : ' (propuesto)') + '</span>'
+    + '<span class="doc">' + escHtml(d.nombre) + '<small>' + escHtml(_shareCarpeta(ruta)) + (d.anio ? ' · ' + d.anio : '') + '</small></span>'
+    + '<span>' + accion + '</span></div>';
+}
+
+function _shareRolesDe(doc){
+  var ext = (doc.extension || '').toLowerCase();
+  if(['.xlsx','.xls','.xlsb','.xlsm'].indexOf(ext) >= 0) return ['tarifario'];
+  if(['.pdf','.doc','.docx','.tif','.tiff'].indexOf(ext) >= 0) return ['contrato','otrosi'];
+  return [];
+}
+
+// De dónde salió la propuesta del contrato (app/services/contratos_share.py,
+// proponer): la malla del motor es del 28-07 y no se entera de las renovaciones.
+var SHARE_ORIGEN_TXT = {
+  malla_no_vigente: 'Según la malla del motor, el contrato que tiene de esta EPS no rige hoy: revise si en la carpeta hay uno más nuevo antes de confirmar.',
+  mas_reciente: 'Ningún archivo trae el número de contrato que tiene la malla del motor: se propone el contrato más reciente por su nombre.',
+  sin_numero_en_la_malla: 'La malla del motor no tiene un número de contrato de esta EPS: se propone el contrato más reciente por su nombre.'
+};
+function _shareNotaOrigen(origen){
+  return SHARE_ORIGEN_TXT[origen] ? '<div class="ctr-share-nota">' + escHtml(SHARE_ORIGEN_TXT[origen]) + '</div>' : '';
+}
+function sharePagadorHtml(p, pi){
+  var pr = p.propuesta || {};
+  var confirmados = p.confirmados || [];
+  var tieneContrato = confirmados.some(function(c){ return c.rol === 'contrato'; });
+  var filas = [];
+  var vistos = {};
+  // Primero lo confirmado (aunque no sea lo que propuso el motor), y después
+  // lo propuesto que todavía no se confirma.
+  confirmados.forEach(function(c){ vistos[c.rol + '|' + c.ruta_relativa] = 1; filas.push(_shareFila(p, pi, c.rol, c.ruta_relativa)); });
+  (pr.contratos || []).forEach(function(r){ if(!vistos['contrato|' + r]) filas.push(_shareFila(p, pi, 'contrato', r)); });
+  (pr.otrosies || []).forEach(function(r){ if(!vistos['otrosi|' + r]) filas.push(_shareFila(p, pi, 'otrosi', r)); });
+  if(pr.tarifario && !vistos['tarifario|' + pr.tarifario]) filas.push(_shareFila(p, pi, 'tarifario', pr.tarifario));
+  var vigentes = p.documentos.filter(function(d){ return !d.vigencia_anterior; });
+  var anteriores = p.documentos.length - vigentes.length;
+  var tabla = vigentes.map(function(d){
+    var di = p.documentos.indexOf(d);
+    var botones = _sharePuedeConfirmar() ? _shareRolesDe(d).map(function(rol){
+      return _shareConfirmado(p, rol, d.ruta_relativa) ? ''
+        : '<button type="button" class="btn-sm ghost" onclick="shareConfirmar(' + pi + ',' + di + ',\'' + rol + '\')">' + SHARE_ROL_TXT[rol] + '</button>';
+    }).join(' ') : '';
+    return '<tr><td>' + escHtml(d.nombre) + '<br><small>' + escHtml(_shareCarpeta(d.ruta_relativa)) + '</small></td>'
+      + '<td>' + escHtml(SHARE_TIPO_TXT[d.tipo] || d.tipo) + '</td><td>' + escHtml(String(d.anio)) + '</td>'
+      + '<td class="acc">' + botones + '</td></tr>';
+  }).join('');
+  return '<div class="ctr-share-pag">'
+    + '<div class="ctr-share-pag-head"><span><b>' + escHtml(p.pagador) + '</b> · ' + vigentes.length + ' documento(s)'
+    + (anteriores ? ' · ' + anteriores + ' de vigencias anteriores' : '') + '</span>'
+    + (tieneContrato ? '<span class="ctr-share-listo">✔ contrato confirmado</span>' : '<span class="ctr-share-falta">⚠ sin contrato confirmado</span>')
+    + '</div>'
+    + _shareNotaOrigen(pr.origen)
+    + (filas.length ? filas.join('') : '<div class="ctr-share-fila"><span class="rol">—</span><span class="doc">El motor no encontró un contrato en esta carpeta. ' + (_sharePuedeConfirmar() ? 'Escójalo' : 'Coordinación lo escoge') + ' en la lista de abajo.</span><span></span></div>')
+    + (vigentes.length ? '<details><summary>Ver los ' + vigentes.length + ' documento(s) y escoger otro</summary><table>' + tabla + '</table></details>' : '')
+    + '</div>';
+}
+
+function shareRender(){
+  var d = SHARE || {};
+  var est = document.getElementById('ctr-share-estado');
+  var lista = document.getElementById('ctr-share-lista');
+  var aviso = document.getElementById('ctr-share-aviso');
+  if(!est || !lista) return;
+  if(aviso){ aviso.hidden = true; aviso.textContent = ''; }
+  if(!d.accesible){
+    est.className = 'ctr-share-estado' + (d.leyendo ? '' : ' error');
+    est.textContent = d.aviso || 'El motor no alcanza la carpeta de contratos del share.';
+    lista.innerHTML = '';
+    return;
+  }
+  // Lo que no se pudo leer, o que se muestra lo último leído mientras el
+  // servidor contesta: se dice arriba, aparte del conteo.
+  if(aviso && d.aviso){ aviso.hidden = false; aviso.textContent = '⚠ ' + d.aviso; }
+  var pagadores = (d.pagadores || []).filter(function(p){ return p.documentos.some(function(x){ return !x.vigencia_anterior; }); });
+  var sinContrato = pagadores.filter(function(p){ return !(p.confirmados || []).some(function(c){ return c.rol === 'contrato'; }); }).length;
+  est.className = 'ctr-share-estado';
+  est.textContent = pagadores.length + ' EPS en el share · ' + sinContrato + ' sin contrato confirmado'
+    + (d.leido_en ? ' · leído ' + d.leido_en : '');
+  lista.innerHTML = pagadores.length
+    ? pagadores.map(function(p){ return sharePagadorHtml(p, d.pagadores.indexOf(p)); }).join('')
+    : '<div class="ctr-share-fila"><span class="doc">La carpeta de contratos está vacía.</span></div>';
+}
+
+// Mientras se confirma o se quita, los botones de la tarjeta no responden:
+// un doble clic dejaba dos confirmaciones del mismo documento.
+var SHARE_GUARDANDO = false;
+function _shareBotones(apagados){
+  var l = document.getElementById('ctr-share-lista');
+  if(l) Array.prototype.forEach.call(l.querySelectorAll('button'), function(b){ b.disabled = apagados; });
+}
+async function shareConfirmar(pi, di, rol){
+  var p = (SHARE && SHARE.pagadores || [])[pi];
+  var doc = p && p.documentos[di];
+  if(!doc || SHARE_GUARDANDO) return;
+  SHARE_GUARDANDO = true;
+  _shareBotones(true);
+  try{
+    var r = await fetch('/contratos/share/confirmar', {
+      method: 'POST',
+      headers: Object.assign({'Content-Type': 'application/json'}, authH()),
+      body: JSON.stringify({pagador: p.pagador, rol: rol, ruta_relativa: doc.ruta_relativa})
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
+    toast('Contratos', SHARE_ROL_TXT[rol] + ' de ' + p.pagador + ' confirmado: ' + doc.nombre, 'success');
+    SHARE_GUARDANDO = false;
+    shareCargar(false);
+  }catch(e){ toast('Contratos', 'No se confirmó: ' + e.message, 'error'); }
+  finally{ SHARE_GUARDANDO = false; _shareBotones(false); }
+}
+
+async function shareQuitar(id){
+  if(SHARE_GUARDANDO) return;
+  SHARE_GUARDANDO = true;
+  _shareBotones(true);
+  try{
+    var r = await fetch('/contratos/share/confirmados/' + encodeURIComponent(id), {method: 'DELETE', headers: authH()});
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
+    toast('Contratos', 'Confirmación quitada: ese documento ya no cuenta como el vigente.', 'success');
+    SHARE_GUARDANDO = false;
+    shareCargar(false);
+  }catch(e){ toast('Contratos', 'No se quitó: ' + e.message, 'error'); }
+  finally{ SHARE_GUARDANDO = false; _shareBotones(false); }
+}
+
 function ctrMetaLimpiarForm(prefillIps){
   CTR_META_CAMPOS.forEach(function(par){ ctrMetaSet(par[0], ''); });
   if(prefillIps){
@@ -20634,7 +20901,7 @@ async function ctrMetaCargar(){
     if(info){
       info.textContent = d.pdf_subido_en
         ? ('PDF del contrato subido: '+new Date(d.pdf_subido_en).toLocaleDateString('es-CO'))
-        : 'Sin PDF del contrato (se sube en la pestaña Tarifas)';
+        : 'Sin PDF del contrato (se sube en Contratos y tarifas → Subir PDF del contrato)';
     }
   }catch(e){
     toast('Error de red', String(e), 'error');
@@ -34004,8 +34271,7 @@ function _spotComandos(query){
         icon:'➜', label:'Ir a: '+k.charAt(0).toUpperCase()+k.slice(1),
         sub:'Abre el panel '+paneles[k],
         run:function(){
-          var btn = document.querySelector('.sn-item[onclick*="\''+paneles[k]+'\'"]');
-          if(btn){ cerrarSpotlight(); btn.click(); }
+          if(irAPanel(paneles[k])) cerrarSpotlight();
           else toast('Panel no disponible', paneles[k], 'warning');
         }
       });
@@ -34508,9 +34774,7 @@ function accionSpotUsuario(id){
 }
 function accionSpotContrato(eps){
   cerrarSpotlight();
-  var tabs = document.querySelectorAll('.sn-item');
-  var cItem = Array.from(tabs).find(function(b){ return b.textContent.trim() === 'Contratos'; });
-  if(cItem) cItem.click();
+  irAPanel('contratos');
 }
 
 // Keyboard listeners

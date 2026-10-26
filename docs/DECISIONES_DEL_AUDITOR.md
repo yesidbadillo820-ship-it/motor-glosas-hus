@@ -1667,6 +1667,34 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     como antes (P-71).
   - → *Sin preguntar:* así, en toda entidad. *(14-10-2026 · batería b5dd0fd1, H07
     y H17; revisión en contra R1 a R7)*
+- **MG-13 · Contratos y tarifas, anclados a las carpetas del share.** Yesid
+  pidió unir las pantallas Contratos y Tarifas y anclarlas a las carpetas
+  oficiales: «ASI EVITAMOS TENER ESAS DOS OPCIONES POR SEPARADO… Y EL MOTOR
+  TENDRIA LOS ARGUMENTOS VALIDOS Y REALES DE TODO Y CUANDO SE ENVIE UNA GLOSA
+  POR TARIFA SEPA EL VALOR REAL». Las carpetas son las que él listó, con `Z:`
+  cambiada por `\\Prime\servidor_cartera_glosas` (G-10), para que sirva en todos
+  los PC:
+  - `…\0-INFORMACION COORDINACION\7. CONTRATOS Y MINUTAS\<EPS>`, incluida
+    `CONTRATOS VIGENCIA ANTERIOR`;
+  - `…\0-INFORMACION COORDINACION\2. NORMATIVIDAD\RESOLUCIONES HOSPITAL
+    UNIVERSITARIO DE SANTANDER\MALLAS DE CONTRATACION\2026\…` y
+    `…\HUS RESOLUCIONES 2026\…`.
+
+  Escogió entre las opciones que le dio Claude:
+  - **Manda el share.** Si una tarifa del share no coincide con una cargada a
+    mano, manda la del share. Lo cargado a mano queda para lo que no esté en el
+    share, y la pantalla avisa las diferencias.
+  - **El motor propone y el coordinador confirma** cuál documento de cada
+    carpeta es el contrato vigente y cuál su tarifario. Hasta que se confirme,
+    ese documento no se usa en el dictamen.
+  - **La IA para las cláusulas va después**, solo sobre los contratos
+    confirmados, y antes se le da la cuenta exacta. La primera fase, en sus
+    palabras: «Gratis, sin IA.»
+  - `17. SOPORTES TRAMITE INICIAL` no se recorre: puede traer datos de
+    pacientes (lo propuso Claude).
+
+  → *Sin preguntar:* así. *(26-10-2026 · chat, con el inventario de 1.545
+  archivos del share · `bitacora/2026-10-26_…contratos-y-tarifas…`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -3381,3 +3409,18 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   - (b) retirar esas funciones de la pantalla. Las rutas del motor se dejan.
 
   *Mientras tanto:* nada cambia. *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · decide Yesid)*
+- **P-115 · De qué EPS son tres carpetas de `CONTRATOS VIGENCIA ANTERIOR`.**
+  El motor manda los papeles viejos a su EPS por el nombre de la carpeta
+  (MG-13). Tres nombres no se pueden deducir:
+  - `FIDEICOMISO`: ¿es PPL?
+  - `BASER 5-SANIDAD MILITAR`: ¿es el DISPENSARIO MEDICO?
+  - `AURORA-INPEC`: ¿va con AURORA, o es otro pagador?
+
+  Claude sí pasó estas tres, por el nombre (lo propuso Claude):
+  - `SSSANTANDER` → SECRETARIA DE SANTANDER;
+  - `POLINAL` → POLICIA NACIONAL;
+  - `SALUDVIDA` → SALUD VIDA.
+
+  *Mientras tanto:* esas tres carpetas quedan como pagadores aparte y no se ven
+  en la pantalla, porque solo tienen papeles viejos. Ninguna propuesta cambia.
+  *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*
