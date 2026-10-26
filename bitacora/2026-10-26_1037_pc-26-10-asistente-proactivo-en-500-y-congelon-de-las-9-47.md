@@ -40,18 +40,42 @@ motor:
 
 Los tres se arreglaron, cada uno con su prueba.
 
+**Lo que se averiguó del congelón (26-10, mediodía).** Yesid mandó el
+registro agrupado de las 9:42 a las 9:47 y el conteo de la base:
+- **No hubo trabajo de fondo.** Ni lote de IA, ni índice de soportes, ni
+  trabajo por detrás. Solo aparecen las consultas que la página repite sola:
+  notificaciones, indicadores, alertas y `/health`. Cada vez tardaban más,
+  hasta que se acabaron las conexiones.
+- **No es el tamaño de la base.** El historial tiene 6.687 glosas. Con eso,
+  esas consultas deberían salir en milisegundos aun en el PC. La base pesa
+  765 MB; lo más grande son la radicación (223.266 filas), los conceptos
+  (120.996) y los renglones de las mesas (50.269).
+- **No es el recolector de basura con el índice de soportes.** Eso se arregló
+  el 11-09 con `gc.freeze()`.
+- **Hasta la página principal tardó 10 s**, y esa no consulta la base. Es el
+  proceso entero el que se frenó, no una pantalla.
+
+Como el registro no dice quién tenía tomadas las conexiones, se agregó un
+vigía que lo anota cuando quedan 3 libres o menos (`[CONEXIONES]` en
+`data\servidor.log`). La próxima vez dirá la causa.
+
 #### PENDIENTE
+- **Cuando vuelva a pasar**, buscar en el registro `[CONEXIONES]`: ahí sale
+  quién tiene cada conexión y desde hace cuánto.
 - **Medir «Abrir mesa en pantalla» en el PC** con la hoja del 22-10: los
   segundos que marca «Lleva N s» y la línea «POR DETRÁS» del registro.
-- **Saber qué causó el congelón.** Hace falta la lista completa de
-  peticiones lentas de esa mañana, en orden, para ver cuál empezó primero y
-  si se repite cada vez que alguien entra a la página.
+- **Saber qué causó el congelón.** Ya se sabe que no fue un trabajo de
+  fondo ni el tamaño de la base. Falta la siguiente vez que pase, con el
+  vigía de conexiones encendido.
 
 #### LO QUE SIGUE
 - Fusionar el PR de este arreglo. Después, Yesid corre la prueba de la mesa
   y manda la lista de peticiones lentas.
 
 #### CHANGELOG
+- `app/core/vigia_conexiones.py`, enganchado en `app/database.py`; la marca
+  de la petición la pone `_cronometro_middleware` (`app/main.py`). Pruebas:
+  `tests/test_core/test_vigia_conexiones.py`.
 - `app/api/routers/usuarios.py` (`yo_asistente_proactivo`,
   `listar_en_vacaciones`) y `app/api/routers/glosas.py`
   (`_resolver_destino_con_vacaciones`): `a_utc()` antes de comparar.
