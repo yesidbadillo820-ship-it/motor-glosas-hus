@@ -1842,7 +1842,11 @@ async def _dato_rechazado(request, exc):
     from app.core.errores_para_el_auditor import texto_de_validacion
 
     errores = exc.errors() if isinstance(exc, RequestValidationError) else []
-    logger.info(f"[422] {request.method} {request.url.path}: {errores}")
+    # Revisión en contra del 24-10-2026: al registro va solo dónde y de qué
+    # tipo fue cada error. El «input» de Pydantic trae lo que mandó el usuario:
+    # el texto de la glosa, con el nombre del paciente, o el cuerpo entero.
+    donde = [(e.get("loc"), e.get("type")) for e in errores]
+    logger.info(f"[422] {request.method} {request.url.path}: {donde}")
     return JSONResponse(status_code=422, content={"detail": texto_de_validacion(errores)})
 
 

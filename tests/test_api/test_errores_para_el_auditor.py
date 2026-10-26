@@ -114,3 +114,28 @@ def test_cada_tipo_de_error_en_palabras(error, esperado):
 
 def test_sin_errores_da_un_texto_de_respaldo():
     assert "Revise los campos" in texto_de_validacion([])
+
+
+@pytest.mark.parametrize(
+    "cuerpo",
+    [
+        # Un dato que falta: Pydantic guarda en el error el cuerpo entero.
+        {"glosa_ids": [1], "otro_campo": "PACIENTE-MARCADOR-XYZ"},
+        # Un texto muy largo: guarda el texto mismo.
+        {"glosa_ids": [1], "observacion_tecnico": "PACIENTE-MARCADOR-XYZ " * 400},
+    ],
+)
+def test_el_registro_no_copia_lo_que_mando_el_usuario(cliente, caplog, cuerpo):
+    """Revisión en contra del 24-10-2026 (arreglo 17). El manejador del 422
+    anotaba en el registro del motor los errores de Pydantic con su «input»:
+    el texto de la glosa (con el nombre del paciente) o el cuerpo entero de la
+    petición, claves incluidas. En el registro va solo dónde y de qué tipo fue
+    el error."""
+    import logging
+
+    with caplog.at_level(logging.INFO):
+        r = TestClient(cliente).post("/glosas-adres/glosas/respuesta-en-lote", json=cuerpo)
+    assert r.status_code == 422
+    anotado = " ".join(rec.getMessage() for rec in caplog.records)
+    assert "[422]" in anotado
+    assert "PACIENTE-MARCADOR-XYZ" not in anotado
