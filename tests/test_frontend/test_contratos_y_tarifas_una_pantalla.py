@@ -35,6 +35,7 @@ def test_tarifas_vive_dentro_de_la_pantalla_de_contratos():
             super().__init__()
             self.pila: list[tuple[str | None, str]] = []
             self.padres_de_tarifas: list[str | None] = []
+            self.padre_directo = ""
 
         def handle_starttag(self, tag, attrs):
             if tag != "div":
@@ -42,6 +43,7 @@ def test_tarifas_vive_dentro_de_la_pantalla_de_contratos():
             a = dict(attrs)
             if a.get("id") == "p-tarifas":
                 self.padres_de_tarifas = [i for i, _ in self.pila]
+                self.padre_directo = self.pila[-1][1]
                 assert "panel" not in (a.get("class") or "").split()
             self.pila.append((a.get("id"), a.get("class") or ""))
 
@@ -52,6 +54,9 @@ def test_tarifas_vive_dentro_de_la_pantalla_de_contratos():
     p = Pila()
     p.feed(HTML)
     assert "p-contratos" in p.padres_de_tarifas
+    # Dentro del área que se desplaza, no al lado: afuera le quitaba todo el
+    # alto a la sección del share (quedó en 42 px en la revisión visual).
+    assert p.padre_directo == "contratos-area"
     # Y la sección del share está en la misma pantalla.
     i = HTML.index('id="p-contratos"')
     assert i < HTML.index('id="ctr-share"') < HTML.index('id="p-tarifas"')
@@ -63,12 +68,13 @@ def test_los_enlaces_viejos_a_tarifas_llevan_a_la_pantalla_unica():
     assert "shareCargar(false); cargarTarifas();" in cuerpo
 
 
-def _render(datos: dict) -> str:
+def _render(datos: dict, rol: str = "COORDINADOR") -> str:
     if not shutil.which("node"):  # pragma: no cover
         pytest.skip("node no está instalado en este entorno")
     i = HTML.index("// ─── Contratos y tarifas del share (MG-13")
     j = HTML.index("async function shareConfirmar(", i)
     guion = (
+        f"var USER_ROL = {json.dumps(rol)};"
         "var _cajas = {};"
         "document = {getElementById: function(id){ return _cajas[id] = _cajas[id] || "
         "{className:'', textContent:'', innerHTML:''}; }};"
@@ -97,9 +103,11 @@ def _doc(ruta, tipo, ext, anio=2026, anterior=False):
     }
 
 
-def test_la_seccion_del_share_propone_confirma_y_no_se_rompe_con_nombres_raros():
-    raro = "COOSALUD\\2025\\TARIFAS 'ESE' <HUS> 2025.xlsx"
-    datos = {
+RARO = "COOSALUD\\2025\\TARIFAS 'ESE' <HUS> 2025.xlsx"
+
+
+def _datos_coosalud() -> dict:
+    return {
         "accesible": True,
         "leido_en": "2026-10-26 12:00",
         "pagadores": [
@@ -107,7 +115,7 @@ def test_la_seccion_del_share_propone_confirma_y_no_se_rompe_con_nombres_raros()
                 "pagador": "COOSALUD",
                 "documentos": [
                     _doc("COOSALUD\\JEFE VIANNY\\ESE HUS - 68001C00060340-24.pdf", "otro", ".pdf"),
-                    _doc(raro, "tarifario", ".xlsx", 2025),
+                    _doc(RARO, "tarifario", ".xlsx", 2025),
                     _doc(
                         "CONTRATOS VIGENCIA ANTERIOR\\COOSALUD\\C 2019.pdf",
                         "contrato",
@@ -118,7 +126,7 @@ def test_la_seccion_del_share_propone_confirma_y_no_se_rompe_con_nombres_raros()
                 ],  # fmt: skip
                 "propuesta": {
                     "contratos": ["COOSALUD\\JEFE VIANNY\\ESE HUS - 68001C00060340-24.pdf"],
-                    "tarifario": raro,
+                    "tarifario": RARO,
                     "otrosies": [],
                 },
                 "confirmados": [
@@ -133,7 +141,10 @@ def test_la_seccion_del_share_propone_confirma_y_no_se_rompe_con_nombres_raros()
             }
         ],
     }
-    r = _render(datos)
+
+
+def test_la_seccion_del_share_propone_confirma_y_no_se_rompe_con_nombres_raros():
+    r = _render(_datos_coosalud())
     assert r["estado"].startswith("1 EPS en el share · 0 sin contrato confirmado")
     lista = r["lista"]
     assert "✔ confirmado por coord@hus.gov.co" in lista and "shareQuitar(7)" in lista
@@ -142,6 +153,16 @@ def test_la_seccion_del_share_propone_confirma_y_no_se_rompe_con_nombres_raros()
     assert "shareConfirmar(0,1,'tarifario')" in lista
     assert "&lt;HUS&gt;" in lista and "<HUS>" not in lista
     assert "1 de vigencias anteriores" in lista
+
+
+def test_el_auditor_ve_la_seccion_pero_no_le_ofrece_botones_que_no_puede_usar():
+    # Confirmar y quitar son de coordinación o administración (el servidor
+    # contesta 403 a los demás): al auditor no se le pone un botón que falla.
+    r = _render(_datos_coosalud(), rol="AUDITOR")
+    lista = r["lista"]
+    assert "Tarifario (propuesto)" in lista and "✔ confirmado por coord@hus.gov.co" in lista
+    assert "shareConfirmar(" not in lista and "shareQuitar(" not in lista
+    assert "lo confirma coordinación" in lista
 
 
 def test_sin_acceso_al_share_lo_dice():

@@ -1675,6 +1675,8 @@ tbody tr:hover{background:var(--bg)}
    no citaba contrato/NIT/SECOP (auditoría 10-jun-2026). */
 /* Contratos y tarifas del share (MG-13, 26-10-2026) */
 .ctr-share-card{margin-bottom:1.5rem}
+.ctr-tarifas-manual{margin-top:2rem;padding-top:1.5rem;border-top:1px solid var(--border)}
+.ctr-tarifas-manual>.page-pad{padding:0;overflow:visible}
 .ctr-share-sub{font-size:.78rem;color:var(--text3);margin-top:.3rem;max-width:72ch;line-height:1.45}
 .ctr-share-estado{margin:.2rem 1.25rem .8rem;font-size:.8rem;color:var(--text3)}
 .ctr-share-estado.error{color:var(--c-red);font-weight:600}
@@ -1689,6 +1691,7 @@ tbody tr:hover{background:var(--bg)}
 .ctr-share-fila .doc{overflow-wrap:anywhere;color:var(--text)}
 .ctr-share-fila .doc small{display:block;color:var(--text4)}
 .ctr-share-fila .ok{color:var(--sinac-green-700,#047857);font-weight:600}
+.ctr-share-fila .quien{color:var(--text4);font-style:italic}
 .ctr-share-pag details{margin-top:.4rem;font-size:.76rem}
 .ctr-share-pag details summary{cursor:pointer;color:var(--text3)}
 .ctr-share-pag table{width:100%;border-collapse:collapse;margin-top:.4rem}
@@ -4866,11 +4869,11 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
         <div class="section-title">Contratos vigentes <span id="n-contratos">0</span></div>
         <div class="contratos-grid" id="contratos-grid"></div>
-      </div>
 
     <!-- TARIFAS: dentro de la misma pantalla desde el 26-10-2026 (MG-13).
          Conserva el id p-tarifas para los enlaces y atajos viejos; ya no es
-         un panel aparte. -->
+         un panel aparte. Va dentro de contratos-area, que es la que se
+         desplaza: afuera, le quitaba el alto a la sección del share. -->
     <div class="ctr-tarifas-manual" id="p-tarifas">
       <div class="page-pad">
         <div class="page-head">
@@ -5030,6 +5033,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         </div>
       </div>
     </div>
+      </div><!-- /contratos-area -->
     </div><!-- /p-contratos (contratos y tarifas) -->
 
     <!-- USUARIOS -->
@@ -20678,14 +20682,21 @@ function _shareCarpeta(ruta){
   return partes.slice(1, -1).join(' › ');
 }
 
+// Confirmar y quitar son de coordinación (el servidor contesta 403 a los
+// demás): al auditor no se le ofrece un botón que va a fallar.
+function _sharePuedeConfirmar(){
+  return USER_ROL === 'SUPER_ADMIN' || USER_ROL === 'COORDINADOR';
+}
 function _shareFila(p, pi, rol, ruta){
   var di = _shareDoc(p, ruta);
   var d = di >= 0 ? p.documentos[di] : {nombre: ruta, anio: ''};
   var c = _shareConfirmado(p, rol, ruta);
+  var puede = _sharePuedeConfirmar();
   var accion = c
     ? '<span class="ok">✔ confirmado por ' + escHtml(c.confirmado_por) + '</span> '
-      + '<button type="button" class="btn-sm ghost" onclick="shareQuitar(' + c.id + ')">Quitar</button>'
-    : (di >= 0 ? '<button type="button" class="btn-sm" onclick="shareConfirmar(' + pi + ',' + di + ',\'' + rol + '\')">Confirmar</button>' : '');
+      + (puede ? '<button type="button" class="btn-sm ghost" onclick="shareQuitar(' + c.id + ')">Quitar</button>' : '')
+    : (di < 0 ? '' : puede ? '<button type="button" class="btn-sm" onclick="shareConfirmar(' + pi + ',' + di + ',\'' + rol + '\')">Confirmar</button>'
+      : '<span class="quien">lo confirma coordinación</span>');
   return '<div class="ctr-share-fila"><span class="rol">' + SHARE_ROL_TXT[rol] + (c ? '' : ' (propuesto)') + '</span>'
     + '<span class="doc">' + escHtml(d.nombre) + '<small>' + escHtml(_shareCarpeta(ruta)) + (d.anio ? ' · ' + d.anio : '') + '</small></span>'
     + '<span>' + accion + '</span></div>';
@@ -20714,10 +20725,10 @@ function sharePagadorHtml(p, pi){
   var anteriores = p.documentos.length - vigentes.length;
   var tabla = vigentes.map(function(d){
     var di = p.documentos.indexOf(d);
-    var botones = _shareRolesDe(d).map(function(rol){
+    var botones = _sharePuedeConfirmar() ? _shareRolesDe(d).map(function(rol){
       return _shareConfirmado(p, rol, d.ruta_relativa) ? ''
         : '<button type="button" class="btn-sm ghost" onclick="shareConfirmar(' + pi + ',' + di + ',\'' + rol + '\')">' + SHARE_ROL_TXT[rol] + '</button>';
-    }).join(' ');
+    }).join(' ') : '';
     return '<tr><td>' + escHtml(d.nombre) + '<br><small>' + escHtml(_shareCarpeta(d.ruta_relativa)) + '</small></td>'
       + '<td>' + escHtml(SHARE_TIPO_TXT[d.tipo] || d.tipo) + '</td><td>' + escHtml(String(d.anio)) + '</td>'
       + '<td class="acc">' + botones + '</td></tr>';
@@ -20727,7 +20738,7 @@ function sharePagadorHtml(p, pi){
     + (anteriores ? ' · ' + anteriores + ' de vigencias anteriores' : '') + '</span>'
     + (tieneContrato ? '<span class="ctr-share-listo">✔ contrato confirmado</span>' : '<span class="ctr-share-falta">⚠ sin contrato confirmado</span>')
     + '</div>'
-    + (filas.length ? filas.join('') : '<div class="ctr-share-fila"><span class="rol">—</span><span class="doc">El motor no encontró un contrato en esta carpeta. Escójalo en la lista de abajo.</span><span></span></div>')
+    + (filas.length ? filas.join('') : '<div class="ctr-share-fila"><span class="rol">—</span><span class="doc">El motor no encontró un contrato en esta carpeta. ' + (_sharePuedeConfirmar() ? 'Escójalo' : 'Coordinación lo escoge') + ' en la lista de abajo.</span><span></span></div>')
     + (vigentes.length ? '<details><summary>Ver los ' + vigentes.length + ' documento(s) y escoger otro</summary><table>' + tabla + '</table></details>' : '')
     + '</div>';
 }
