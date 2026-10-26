@@ -402,6 +402,17 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(vigente · `CLAUDE.md:149-151`, `:335` y `:352-354`; 13-10-2026 · «ESTO YA
   LO SABIAS… GUARDA ESTO EN TU MEMORIA»; 14-10-2026 · «DEJAR TODO ESTO EN LA
   MEMORIA Y A LA PROXIMA QUE PIDA UN TRABAJO NO SE VUELVA A REPETIR ESTO»)*
+- **G-36 · Los documentos salen con el membrete de SINAC.** Yesid mandó
+  `FORMATO_OFICIOS_SINAC.docx` y preguntó «como dejar configurado este formato
+  para cada cosa que se pida en el chat de claude salga con este mismo
+  formato». La hoja es carta, con el logo arriba, la «S» de fondo y el pie con
+  la dirección, el NIT, los celulares y el correo. → *Sin preguntar:* el
+  documento se arma con la habilidad `.claude/skills/oficios-sinac/`, que es la
+  misma que se sube a claude.ai. *(26-10-2026 · chat de ese día)*
+  - *Lo propuso Claude* (falta que lo confirme):
+    - aplica a oficios, cartas, respuestas, informes, actas y demás escritos
+      formales en Word o PDF, y no a Excel, presentaciones ni páginas web;
+    - lo que no se sepa (consecutivo, quién firma, cargo) va entre corchetes.
 
 ### Ya no se hace (cambiado después)
 
