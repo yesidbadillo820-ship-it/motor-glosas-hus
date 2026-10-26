@@ -538,3 +538,15 @@ def test_materiales_nombra_el_item_del_grupo_quirurgico_y_no_afirma_sin_cotejo()
     texto, _ = gm.arg_sin_contrato("MATERIALES")
     assert "ítem de materiales del grupo quirúrgico" in texto
     assert "no figura en los listados" not in texto
+
+
+def test_la_tarifa_contractual_documentada_tambien_es_otro_documento():
+    """HUS0000561312: #3 y #5 citan la «propuesta económica» y #4 la «tarifa
+    contractual documentada»; las tres llevan la misma respuesta."""
+    propuesta, _ = gm.arg_tarifa_sin_contrato(
+        _obs("SE OBJETA LA DIFERENCIA FRENTE A LA PROPUESTA ECONOMICA")
+    )
+    documentada, _ = gm.arg_tarifa_sin_contrato(
+        _obs("SE OBJETA LA DIFERENCIA FRENTE A LA TARIFA CONTRACTUAL DOCUMENTADA")
+    )
+    assert propuesta == documentada and "OTRO DOCUMENTO" in documentada.upper()
