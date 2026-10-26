@@ -232,3 +232,26 @@ def test_el_conteo_de_dias_se_memoriza_con_la_misma_cifra():
         hoy - timedelta(days=70), hoy
     )
     assert vd._consumidos.cache_info().hits > antes
+
+
+@pytest.mark.parametrize(
+    "estado",
+    ["RATIFICADA", "ACEPTADA", "PARCIALMENTE_ACEPTADA"],
+)
+def test_la_respondida_que_la_eps_decidio_no_sale_vencida(client, db_session, estado):
+    """Revisión en contra del 24-10-2026 (arreglo 3). La EPS ratifica o acepta
+    con PATCH /decision-eps, que cambia solo el estado y deja el flujo en
+    RESPONDIDA. Con el plazo vivo (0 días), la regla de VENCIDA, que miraba
+    solo el estado, la ponía de primera con «⚡ VENCIDA» y puntaje 100."""
+    from datetime import timedelta
+
+    g = _glosa(990, estado=estado, dias=12)
+    g.workflow_state = "RESPONDIDA"
+    g.fecha_recepcion = ahora_utc() - timedelta(days=60)
+    db_session.add(g)
+    db_session.commit()
+    fila = next(x for x in client.get("/glosas/mis-asignaciones").json() if x["id"] == g.id)
+    assert fila["score_urgencia"] < 85
+    assert "VENCIDA" not in (fila.get("motivo_prioridad") or "")
+    urgentes = client.get("/glosas/mis-asignaciones?vista=urgentes").json()
+    assert g.id not in [x["id"] for x in urgentes]

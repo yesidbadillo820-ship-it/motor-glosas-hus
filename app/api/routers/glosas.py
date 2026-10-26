@@ -2621,8 +2621,11 @@ def mis_asignaciones(
         # Aprobada pero no radicada → prioridad alta
         if wf == "APROBADA":
             return (88, "Aprobada — falta radicar")
-        # Vencidas
-        if dias <= 0 and estado not in terminales:
+        # Vencidas. Revisión en contra del 24-10-2026: también mira el flujo,
+        # como el color. Una respondida que la EPS ratificó o aceptó queda con
+        # el estado nuevo y el flujo en RESPONDIDA; con el plazo vivo (0 días)
+        # salía «⚡ VENCIDA», de primera.
+        if dias <= 0 and estado not in terminales and wf not in terminales:
             return (100, "VENCIDA")
         # Estados cerrados — sin urgencia
         if estado in terminales or wf in terminales:
