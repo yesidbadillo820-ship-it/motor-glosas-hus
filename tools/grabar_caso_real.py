@@ -21,6 +21,13 @@ USO (en el equipo del auditor, sesión normal, sin permisos de administrador):
     python tools/grabar_caso_real.py "C:\\ruta\\Respuesta consolidada.pdf"
     python tools/grabar_caso_real.py papel.pdf --factura HUS0000549506
 
+EN EL PC DE CARTERA, CON --salida (26-10-2026). `C:\\motor-glosas\\repo` es la copia
+del motor: el autodespliegue la deja igual a GitHub y ahí no se edita nada, así
+que el caso grabado allá se pierde. Con `--salida` queda en un archivo aparte, ya
+sin el paciente; ese archivo se sube al chat y `--juntar` lo pasa al juego:
+    python tools\\grabar_caso_real.py "D:\\...\\GL-6763.pdf" --salida "D:\\...\\caso_GL-6763.json"
+    python tools/grabar_caso_real.py --juntar caso_GL-6763.json
+
 Después se corre VERIFICAR.cmd y los casos nuevos ya entran en la batería.
 
 QUÉ SE GUARDA Y QUÉ NO. Se guarda el texto del escrito tal como salió impreso
@@ -212,10 +219,26 @@ def _identificador(e: dict, factura: str) -> str:
     return f"real_{fac}_c{num:02d}_{cod}_{cups}" if num else f"real_{fac}_{cod}_{cups}"
 
 
-def grabar(pdf: Path, factura: str = "", nota: str = "") -> int:
-    juego = json.loads(JUEGO.read_text(encoding="utf-8"))
+def _leer_juego(ruta: Path) -> dict:
+    juego = json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else {}
     juego.setdefault("papeles_reales", [])
+    return juego
+
+
+def _escribir_juego(ruta: Path, juego: dict) -> None:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(juego, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def grabar(pdf: Path, factura: str = "", nota: str = "", salida: Path | None = None) -> int:
+    """Graba los escritos del PDF en el juego dorado, o en `salida` si se da
+    (un archivo fuera del repositorio, para pasarlo después con `juntar`)."""
+    destino = salida or JUEGO
+    juego = _leer_juego(destino)
     ya = {c["id"] for c in juego["papeles_reales"]}
+    if salida is not None and JUEGO.exists():
+        # Lo que ya está en el juego del repositorio no se vuelve a sacar.
+        ya |= {c["id"] for c in _leer_juego(JUEGO)["papeles_reales"]}
 
     nuevos = 0
     for e in partir_en_escritos(_texto_del_pdf(pdf)):
@@ -241,7 +264,25 @@ def grabar(pdf: Path, factura: str = "", nota: str = "") -> int:
         nuevos += 1
         print(f"  GRABADO:   {ident}")
 
-    JUEGO.write_text(json.dumps(juego, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    _escribir_juego(destino, juego)
+    return nuevos
+
+
+def juntar(origen: Path) -> int:
+    """Pasa al juego dorado del repositorio los casos de un archivo hecho con
+    `--salida`, sin repetir los que ya estaban."""
+    juego = _leer_juego(JUEGO)
+    ya = {c["id"] for c in juego["papeles_reales"]}
+    nuevos = 0
+    for caso in _leer_juego(origen)["papeles_reales"]:
+        if caso.get("id") in ya:
+            print(f"  ya estaba: {caso.get('id')}")
+            continue
+        juego["papeles_reales"].append(caso)
+        ya.add(caso["id"])
+        nuevos += 1
+        print(f"  GRABADO:   {caso['id']}")
+    _escribir_juego(JUEGO, juego)
     return nuevos
 
 
@@ -249,15 +290,29 @@ def main() -> None:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    p.add_argument("pdf", type=Path, help="El PDF que produjo el motor")
+    p.add_argument("pdf", type=Path, nargs="?", help="El PDF que produjo el motor")
     p.add_argument("--factura", default="", help="Número de factura, si el PDF no lo trae")
     p.add_argument("--nota", default="", help="Qué tiene de particular este caso")
+    p.add_argument(
+        "--salida", type=Path, help="Guardar en este archivo, fuera del repositorio (PC de cartera)"
+    )
+    p.add_argument("--juntar", type=Path, help="Pasar al juego un archivo hecho con --salida")
     a = p.parse_args()
+    if a.juntar is not None:
+        if not a.juntar.exists():
+            sys.exit(f"No existe: {a.juntar}")
+        n = juntar(a.juntar)
+        print(f"\n{n} escrito(s) nuevo(s) en el juego dorado. Corra VERIFICAR para probarlos.")
+        return
+    if a.pdf is None:
+        p.error("falta el PDF (o --juntar ARCHIVO)")
     if not a.pdf.exists():
         sys.exit(f"No existe: {a.pdf}")
     print(f"Leyendo {a.pdf.name}…")
-    n = grabar(a.pdf, a.factura, a.nota)
-    print(f"\n{n} escrito(s) nuevo(s) en el juego dorado. Corra VERIFICAR para probarlos.")
+    n = grabar(a.pdf, a.factura, a.nota, a.salida)
+    donde = a.salida or "el juego dorado"
+    print(f"\n{n} escrito(s) nuevo(s) en {donde}.")
+    print("Súbalo al chat." if a.salida else "Corra VERIFICAR para probarlos.")
 
 
 if __name__ == "__main__":
