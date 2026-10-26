@@ -55,6 +55,8 @@ def client(db_session, usuario, monkeypatch):
 def subir_lote(client, contenido: bytes | None = None, **data):
     payload = {"pagador": "COOSALUD", "hoja": "BASE", "incluir_calidad": "false"}
     payload.update(data)
+    # hoja=None: no se manda, como la pantalla con SIMED.
+    payload = {k: v for k, v in payload.items() if v is not None}
     return client.post(
         "/lotes/",
         files={
@@ -260,11 +262,20 @@ class TestElArchivoQueNoSirveSeExplica:
         wb.save(b)
         return b.getvalue()
 
-    @pytest.mark.parametrize("pagador,hoja", [("COOSALUD", "BASE"), ("SIMED", "Hoja1")])
-    def test_la_hoja_en_blanco(self, client, pagador, hoja):
-        r = subir_lote(client, self._en_blanco(hoja), pagador=pagador, hoja=hoja)
+    def test_la_hoja_en_blanco(self, client):
+        r = subir_lote(client, self._en_blanco("BASE"), pagador="COOSALUD", hoja="BASE")
         assert r.status_code == 400, r.text
-        assert f"La hoja «{hoja}» del archivo está en blanco" in r.json()["detail"]
+        assert "La hoja «BASE» del archivo está en blanco" in r.json()["detail"]
+
+    def test_la_hoja_en_blanco_de_simed_nombra_la_que_lee_su_robot(self, client):
+        """Revisión en contra del 24-10-2026 (arreglo 13). La pantalla no manda
+        la hoja para SIMED y la ruta ponía «BASE», que el lector de SIMED nunca
+        abre: el aviso nombraba una hoja que el archivo no tiene."""
+        r = subir_lote(client, self._en_blanco("Respuestas Glosa"), pagador="SIMED", hoja=None)
+        assert r.status_code == 400, r.text
+        detalle = r.json()["detail"]
+        assert "«Respuestas Glosa»" in detalle and "está en blanco" in detalle
+        assert "BASE" not in detalle
 
     def test_un_archivo_que_no_es_excel(self, client):
         r = subir_lote(client, b"esto no es un Excel")

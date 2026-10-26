@@ -48,6 +48,9 @@ class PerfilLote:
     bot: str  # archivo de `tools/` que lo atiende
     modulo: str  # módulo que sabe leer su Excel
     hoja_por_defecto: str = ""
+    # Cuando el lector no usa la hoja que manda la pantalla, cuál abre él, dicho
+    # para el aviso de «hoja en blanco» (revisión en contra del 24-10-2026).
+    hoja_que_lee: str = ""
     soporta_calidad: bool = False
     # Qué dice la pantalla sobre este pagador, para que el auditor sepa qué
     # archivo tiene que subir sin preguntarle a nadie.
@@ -157,6 +160,7 @@ PERFILES: tuple[PerfilLote, ...] = (
         bot="responder_glosas_simed.py",
         modulo="responder_glosas_simed",
         hoja_por_defecto="",
+        hoja_que_lee="«Respuestas Glosa» (o, si no la hay, la que quedó abierta al guardar el Excel)",
         soporta_calidad=False,
         ayuda=(
             "Subí el Excel de respuestas del Dispensario: una fila por objeción, "

@@ -78,7 +78,14 @@ def parsear_excel(
         # 24-10-2026: los lectores de los bots toman la primera fila con
         # next(); con la hoja en blanco eso salía como «Internal Server Error»
         # y el auditor no sabía si era el archivo o el motor.
-        cual = f"La hoja «{hoja}»" if hoja else "La primera hoja"
+        # Se nombra la hoja que de verdad se leyó: el lector de SIMED no usa la
+        # que manda la pantalla (revisión en contra del 24-10-2026).
+        if hoja and perfil.hoja_por_defecto:
+            cual = f"La hoja «{hoja}»"
+        elif perfil.hoja_que_lee:
+            cual = f"La hoja {perfil.hoja_que_lee}"
+        else:
+            cual = "La hoja que lee el robot"
         raise ValueError(
             f"{cual} del archivo está en blanco: no trae ni los títulos de las "
             "columnas. ¿Es el consolidado correcto? Revíselo y vuelva a subirlo."
