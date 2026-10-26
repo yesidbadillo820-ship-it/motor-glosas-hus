@@ -985,6 +985,26 @@ class TestSubirSoportesEnLaMesa:
             _subir(cliente, m["id"], "a.pdf", _PDF, "application/pdf")
         assert not [x for x in svc.carpeta_de_soportes().rglob("*") if x.is_file()]
 
+    def test_si_falla_despues_de_guardar_el_archivo_se_queda(self, cliente, db, monkeypatch):
+        """Revisión en contra del 24-10-2026 (arreglo 11). Si el error llegaba
+        después de guardar el renglón del soporte, el archivo se borraba igual:
+        el soporte salía en la lista y al bajarlo decía que ya no estaba."""
+        from app.models.db import SoporteMesaRecord
+        from app.services import mesa_conciliacion as svc
+
+        real = svc.registrar_soporte
+
+        def guarda_y_falla(*a, **k):
+            real(*a, **k)
+            raise RuntimeError("se cayó después del commit")
+
+        monkeypatch.setattr(svc, "registrar_soporte", guarda_y_falla)
+        m = self._mesa(cliente)
+        with pytest.raises(RuntimeError):
+            _subir(cliente, m["id"], "a.pdf", _PDF, "application/pdf")
+        (reg,) = db.query(SoporteMesaRecord).all()
+        assert (svc.carpeta_de_soportes() / reg.ruta_relativa).is_file()
+
     def test_lo_que_pasa_del_tope_no_queda_ocupando_disco(self, cliente, monkeypatch):
         """Se corta MIENTRAS se escribe; lo escrito a medias se borra."""
         from app.services import mesa_conciliacion as svc

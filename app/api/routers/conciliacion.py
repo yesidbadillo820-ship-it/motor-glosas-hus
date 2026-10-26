@@ -1633,8 +1633,23 @@ async def mesa_subir_soporte(
             nota=nota,
         )
     except Exception:
-        # Sin su renglón en la base, el archivo no lo encuentra nadie.
-        (svc_mesa.carpeta_de_soportes() / relativa).unlink(missing_ok=True)
+        # Sin su renglón en la base, el archivo no lo encuentra nadie. Pero si
+        # el error llegó después de guardar el renglón, el archivo se queda:
+        # borrarlo dejaba un soporte listado que ya no se puede bajar
+        # (revisión en contra del 24-10-2026).
+        from app.models.db import SoporteMesaRecord
+
+        try:
+            db.rollback()
+            guardado = (
+                db.query(SoporteMesaRecord.id)
+                .filter(SoporteMesaRecord.ruta_relativa == relativa)
+                .first()
+            )
+        except Exception:  # noqa: BLE001 — sin poder mirar, el archivo se queda
+            guardado = True
+        if not guardado:
+            (svc_mesa.carpeta_de_soportes() / relativa).unlink(missing_ok=True)
         raise
 
 
