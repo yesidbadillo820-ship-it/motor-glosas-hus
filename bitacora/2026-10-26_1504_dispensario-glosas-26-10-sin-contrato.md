@@ -68,7 +68,8 @@ pacientes y no se commitea, G-35):
 #### CHANGELOG
 - `tools/glosas_dispensario/glosa_motor.py`: `arg_sin_contrato`,
   `arg_tarifa_sin_contrato` y `alega_sin_acuerdo` (con `_NEGADO` para lo que la
-  entidad niega). También `alega_ademas_mvc` y las reglas 4-bis y 4-ter de
+  entidad niega; «convenio de tarifas» y «tarifa contractual» cuentan como
+  otro documento). También `alega_ademas_mvc` y las reglas 4-bis y 4-ter de
   `clasificar`, más «PACIENTE REMITIDO». `redactar(..., con_contrato=False)`.
   En LISTA_PRECIOS: «no procede la glosa», ya no «la glosa total». MATERIALES
   ahora nombra el ítem de materiales del grupo quirúrgico y ya no afirma que
