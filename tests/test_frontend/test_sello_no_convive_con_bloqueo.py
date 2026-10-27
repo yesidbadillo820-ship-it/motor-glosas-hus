@@ -96,8 +96,10 @@ class TestElMarcadorNoSeImprime:
     def test_una_entidad_de_verdad_no_se_toca(self):
         from app.services.dictamen_pdf import entidad_para_el_papel
 
-        for real in ("FAMISANAR EPS", "DISPENSARIO MEDICO", "COOSALUD EPS", "NUEVA EPS"):
+        for real in ("FAMISANAR EPS", "COOSALUD EPS", "NUEVA EPS"):
             assert entidad_para_el_papel(real) == real
+        # P-116 (27-10-2026): la clave interna del Dispensario sale con su nombre.
+        assert entidad_para_el_papel("DISPENSARIO MEDICO") == "DISPENSARIO MEDICO BUCARAMANGA"
 
 
 class TestUnHallazgoGraveNoEsUnConsejo:

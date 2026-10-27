@@ -210,7 +210,9 @@ decida (mandamiento 9 de `CLAUDE.md`).
   - `Y:` = `\\Prime\radicacion_2026`, con una carpeta por mes, como
     `Y:\8. AGOSTO 2026 - SOPORTES RADICACION`. Hay meses que se llaman distinto:
     `Y:\9.SEPTIEMBRE - SOPORTES RADICACION` y
-    `Y:\2. FEBRERO 2026 - SOPORTES RADICACION CARPETA 2`.
+    `Y:\2. FEBRERO 2026 - SOPORTES RADICACION CARPETA 2`. La de octubre es
+    `Y:\10. OCTUBRE 2026 - SOPORTES RADICACION` (listado del PC, 27-10-2026: ahí
+    estaba la HUS0000565194 del lote del Dispensario del 26-10).
   - `Z:` = `\\Prime\servidor_cartera_glosas`. Las notificaciones están en
     `Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\1-INFORMACION GESTORES\01. NOTIFICACION GLOSAS Y DEVOLUCIONES\2026`.
   - Las del Dispensario están en DS-18, y las del ADRES en AD-22.
@@ -2375,6 +2377,30 @@ preguntarle a los PDF (MP-09).
     `2026-10-20_1218_claude-por-vertex-ruta-alterna`.
   - Pendiente de confirmar con una glosa real en el PC.
 
+- **MP-12 · Los temas de temporada tienen que notarse en toda la pantalla.**
+  Yesid, 27-10-2026:
+  - «habria una posibilidad de cambiarle como el color a el motor y colocarle
+    algo asi de hallowean, como algo muy tematico?»;
+  - sobre el tema que había: «si se nota el tema solo que no es algo muy
+    visible y no genera nada de cambios es como que solo sale una calbaza y
+    ya»;
+  - «y cuando se acabe el mes automáticamente se coloque un tema bien
+    navideño».
+
+  Lo que sigue lo propuso Claude el 27-10, y Yesid todavía no lo ha visto:
+  - **Halloween (25 al 31 de octubre):** se cambia toda la apariencia del
+    motor:
+    - la cabecera y el menú quedan de noche;
+    - los colores pasan a naranja y morado;
+    - hay telarañas, murciélagos y una araña.
+  - **Navidad:** se pone sola desde el 1 de noviembre hasta el 25 de
+    diciembre, con el mismo cambio completo. Antes iba del 18 al 25 de
+    diciembre. Del 26 de diciembre al 2 de enero sigue Año Nuevo, como estaba.
+  - **El papel no se disfraza** (regla del 06-10): el escrito para la EPS
+    sigue blanco con letra oscura, y al imprimir no sale nada del tema.
+  - **El tema se puede quitar:** «✕ Desactivar tema» queda apagado aunque la
+    fecha caiga en temporada.
+
 ### 5.9 Pre-auditoría SINAC: oficio de devolución
 
 - **PA-01 · El oficio de devolución imprime la observación completa.** Yesid
@@ -2890,6 +2916,54 @@ aquí y pasa a su frente.
   *Mientras tanto:* avisar en una línea y dejarle el comando de esas facturas
   con soportes, para que él escoja. *(26-10-2026 · lo propuso Claude · decide
   Yesid)*
+
+  **Respuesta de Yesid (27-10-2026):** «ya que tenemos en indenixador
+  trabajando y buscando los soportes se deberia traer ese soporte e incluso la
+  hoja y pagina de donde esta». Ninguna de las dos opciones: la frase nombra el
+  soporte real que encontró el indexador, con su hoja y su página. Cómo se
+  hace, y qué dice cuando el indexador no lo encuentra, va en
+  `bitacora/2026-10-27_1131_pendientes-del-27-10-soportes-con-pagina-dispensario-textos-.md`.
+
+  **Lo que escogió Yesid el 27-10-2026** (en el chat, entre las opciones que le
+  dio Claude):
+  - «Nombrarlo en el texto»: el texto dice el archivo y la página; el robot
+    sigue sin subir archivos;
+  - «Página del PDF»: la página contada desde 1, no el folio impreso;
+  - «…OBRA EN EL ARCHIVO»: «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO HEV
+    900006037 HUS552002, PÁGINA 3, DE LOS SOPORTES RADICADOS CON LA FACTURA.»;
+  - «Frase de MG-02»: si no se encuentra, «EL HOSPITAL PONE A DISPOSICIÓN DE LA
+    ENTIDAD <documento>», y la glosa queda marcada para revisar.
+
+  → *Sin preguntar:* así. Construido el 27-10 (`tools/glosas_dispensario/ubicar_pruebas.py`,
+  paso 3b del bot de lotes); falta el caso real
+  (`bitacora/2026-10-27_1252_p-117-el-soporte-se-nombra-con-su-archivo-y-pagina.md`).
+
+  **Caso real del 27-10 en la noche (lo propuso Claude):** en la segunda corrida
+  del lote del 26-10 se hallaron 28 de 38 soportes. En 5 de las 10 glosas que
+  quedaron sin soporte, la página con el CUPS no traía el título del documento:
+  - la descripción quirúrgica titulaba la página 1 del DQX y nombraba los CUPS en
+    la 3;
+  - el PDX de resultados no decía «REPORTE DE RESULTADO».
+
+  Desde entonces, el tipo de archivo de la Res. 2284/2023 (DQX descripción
+  quirúrgica, PDX resultado, HAM administración, OPF orden) también dice qué
+  documento es. Se usa solo con una página que nombra el CUPS y no trae el
+  título de otro documento. Falta que Yesid mire con sus ojos esas dos páginas
+  (DQX de la HUS0000568235, página 3; PDX de la HUS0000568218, página 10) y
+  confirme que son lo que el texto dice. Si no lo son, se quita.
+
+  **Respuesta de Yesid (27-10-2026) sobre el DQX:** «sí, la página 3 es la
+  descripción quirúrgica». **Y sobre el PDX:** «sí, la página 10 del PDX es el
+  resultado». → *Sin preguntar:* la regla del tipo de archivo queda.
+
+  Ajuste del 27-10 en la noche, tras la revisión en contra (lo propuso Claude):
+  - la regla solo llena huecos. No cambia ni se suma a lo que ya se citaba por
+    título. En el SOPORTE genérico se usa solo si no se halló ningún documento;
+  - una página dentro de una hoja de gasto no se cita como otro documento. En
+    el HUS, la hoja de gasto lleva el título solo en su primera hoja y en el DQX
+    va después de la descripción quirúrgica.
+
+  Las dos páginas que miró Yesid se siguen citando igual.
 
 ### ADRES y demás
 
@@ -3503,6 +3577,13 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
   *Mientras tanto:* queda como «FIDEICOMISO», aparte, y no se ve en la
   pantalla. Ninguna propuesta cambia. *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*
+
+  27-10-2026: Yesid pidió «volver a enviar los codigos del cmd para asi salir
+  de dudas y leer los pdf». Subió el PDF y se leyó: es el **OTROSÍ n.° 13 al
+  contrato IPS-001B-2022**, entre el Patrimonio Autónomo Fondo de Atención en
+  Salud PPL 2024 (Fiduprevisora) y el HUS, firmado el 31-05-2024, que prorroga
+  el contrato 2 meses desde el 01-06-2024. **Es de PPL.** La carpeta
+  `FIDEICOMISO` va con PPL (resuelta: lo dice el documento).
 - **P-116 · ¿«DISPENSARIO MEDICO BUCARAMANGA» en todo el motor?** Yesid pidió
   el 26-10 que «las de dispensario deben decir, DISPENSARIO MEDICO
   BUCARAMANGA porque tambien hay dispensario naval y aero». En «Contratos y
@@ -3512,3 +3593,70 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
   *Mientras tanto:* la pantalla traduce el nombre para buscar los números del
   contrato en la malla. *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*
+
+  **Respuesta de Yesid (27-10-2026):** «determinar». Lo determina Claude con el
+  mapa del motor; lo que se aplique queda como «lo propuso Claude» en la
+  bitácora del 27-10.
+
+  Lo que se aplicó el 27-10 (lo propuso Claude):
+  - por dentro sigue «DISPENSARIO MEDICO» (la base, la malla, las cláusulas y
+    el control de repetidas);
+  - lo que se lee dice «DISPENSARIO MEDICO BUCARAMANGA»: el papel, el texto del
+    dictamen, lo que lee la IA, el Excel radicable y el desplegable;
+  - la detección por texto ya no deja «DMBUG» como entidad;
+  - un dispensario de otra unidad (Nivel II Bogotá, Bahía Málaga, naval, aéreo)
+    no recibe el contrato 440-DIGSA, el texto fijo de tarifas ni la sigla DMBUG.
+
+  No se tocó el texto fijo «INTERPUESTA POR DMBUG», que es texto suyo, ni el
+  portal de los otros dispensarios, que sigue en SIMED sin comprobar.
+  *(27-10-2026 · `bitacora/2026-10-27_1131_pendientes-del-27-10-soportes-con-pagina-dispensario-textos-.md`)*
+- **P-118 · Los textos nuevos de tres errores.** Yesid, 27-10-2026: «ayudame a
+  corregir y dejar listo todos estos errores». La redacción la propuso Claude, y
+  falta que la confirme:
+  - **sin contrato, en el párrafo del tope:** «LA ENTIDAD TAMPOCO SEÑALA LA
+    NORMA DE LA QUE SALDRÍA EL TOPE QUE ALEGA. SE SOLICITA QUE LA PRECISE: SIN
+    ACUERDO DE VOLUNTADES, UN TOPE FIJADO POR LA ENTIDAD EN VÍA DE GLOSA NO ES
+    OPONIBLE AL PRESTADOR.» Ya no se citan los arts. 1602 C.C. y 871 C.Co., ni
+    el acuerdo modificatorio. En el texto fijo de TA sin contrato se quitó la
+    frase de esos dos artículos.
+  - **la TA aceptada sin un contrato que rija:** «ESTO CORRESPONDE A UN MAYOR
+    VALOR COBRADO FRENTE A LA TARIFA APLICABLE AL SERVICIO. SE AJUSTAN LOS
+    VALORES DANDO CUMPLIMIENTO A ESA TARIFA.»
+  - **sin cifra objetada:** «POR EL VALOR OBJETADO QUE CONSTA EN EL EXPEDIENTE».
+  - **lo objetado:** si la glosa solo trae lo cobrado y lo pactado, lo objetado
+    queda sin leer. Claude no tomó la diferencia: eso sería inventar la cifra.
+
+  *Mientras tanto:* así. Lo que lee la IA (TA-G01, las cláusulas de tarifa) no
+  se tocó: es de Jurídica (P-47). *(27-10-2026 · lo propuso Claude · confirma
+  Yesid)*
+
+### Consulta Normativa y Liquidador de tarifas
+
+- **P-119 · La lista de 132 normas sin verificar de la biblioteca.**
+  `consulta_normativa.py` lo dice desde el 26-08: la lista no está contrastada
+  norma por norma. Hay dos caminos:
+  - retirarla, y que la biblioteca busque en el corpus verificado del dictamen
+    (151 normas, 50 artículos con texto);
+  - dejarla, con el aviso que ya sale en pantalla desde el 27-10.
+
+  *Mientras tanto:* se deja, con el aviso, y con los títulos del Art. 56 y del
+  Art. 57 de la Ley 1438 corregidos al texto oficial. *(27-10-2026 · lo propuso
+  Claude · decide Yesid)*
+- **P-120 · Cuál manda para lo pactado en el liquidador.** Hoy sale de la tabla
+  de tarifas contratadas, la que se carga por Excel. No mira la malla ni el
+  contrato confirmado del share (MG-13 · 3). Si las fuentes no dicen lo mismo,
+  ¿cuál manda? ¿Y una casilla «Entidad» que llene sola el porcentaje del
+  contrato vigente? *Mientras tanto:* la tabla, como antes. *(27-10-2026 ·
+  decide Yesid)*
+- **P-121 · El SOAT 21106 «Comparativas de las regiones anteriores; al valor de
+  la región agregar».** ¿Se muestra sumado al de la región (21102 o 21105) o
+  suelto, como hoy ($45.200)? Es plata. *Mientras tanto:* suelto. *(27-10-2026
+  · decide Yesid)*
+- **P-122 · Liquidar 2025 y los contratos «SOAT SMLV»** (el Dispensario −20 %).
+  El liquidador solo conoce la UVB de 2026. Hacen falta la tabla y las unidades
+  oficiales de 2025. *Mientras tanto:* solo 2026. *(27-10-2026 · fuente: Yesid)*
+- **P-123 · 32 descripciones SOAT mezcladas con la del código vecino.** Vienen
+  de la lectura del escaneo de la Circular 047/2025; por ejemplo, el 32119 dice
+  «inseminación artificial) Consejería genética». Hay que releerlas contra el
+  PDF, con su UVB, y confirmar de qué trata la Circular 030 de 2013.
+  *(27-10-2026 · fuente: Yesid)*

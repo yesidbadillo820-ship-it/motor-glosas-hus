@@ -160,6 +160,10 @@ def respuesta_factura_de_compra(fac, code, cups, serv, valor, obs, fecha):
     return " ".join(texto.split()).upper(), aviso, caso["tipo"]
 
 
+# P-117 (27-10-2026): «SE ANEXA», «SE APORTAN», «SE REMITE»… el robot corre sin
+# subir soportes, y el texto nombra el soporte con su archivo y su página.
+_AFIRMA_QUE_SE_ADJUNTA = re.compile(r"\bSE\s+(?:ANEXAN?|APORTAN?|REMITEN?)\b")
+
 i_fecha = H.index("FacturaCartera.Fecha") if "FacturaCartera.Fecha" in H else None
 
 seq = defaultdict(int)
@@ -387,6 +391,9 @@ for r in out_rows:
         or (not con_contrato and "440" in d)
         # P-24: el espacio para un documento que falta no se sube.
         or _ESPACIO_POR_LLENAR.search(d)
+        # P-117: el robot no sube archivos; el texto no dice que se adjuntan
+        # (lo que se cita de la entidad entre comillas no cuenta).
+        or _AFIRMA_QUE_SE_ADJUNTA.search(re.sub(r"'[^']*'", " ", d))
         # DS-08: una glosa de tarifas sin una sola cifra (salvo el texto del 17-09),
         # ni un escrito que contesta un mayor valor aunque el código no sea TA.
         or (

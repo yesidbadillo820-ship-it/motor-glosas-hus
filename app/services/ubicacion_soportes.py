@@ -64,12 +64,58 @@ def _paginas_de(pdf_bytes: bytes) -> list[str]:
     except Exception as e:  # noqa: BLE001 — sin la librería, se degrada elegante
         logger.debug(f"[FOLIOS] PyMuPDF no disponible: {e}")
         return []
+    # 27-10-2026 (revisión en contra de P-117): con una página mal escrita,
+    # MuPDF imprime cada palabra que no entiende («unknown keyword: 'ZACARIAS'»),
+    # o sea texto de la página, con datos del paciente, en la pantalla. Se apaga
+    # como en herramientas_pdf.py.
+    try:
+        pymupdf.TOOLS.mupdf_display_errors(False)
+        pymupdf.TOOLS.mupdf_display_warnings(False)
+    except Exception:  # noqa: BLE001 — versiones viejas: se lee igual
+        pass
     try:
         with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
             return [(pagina.get_text() or "") for pagina in doc]
     except Exception as e:  # noqa: BLE001
         logger.debug(f"[FOLIOS] PDF ilegible: {e}")
         return []
+
+
+def paginas_planas(pdf_bytes: bytes) -> list[str]:
+    """El texto de cada página, en mayúsculas y sin tildes. Vacía si no se lee.
+
+    27-10-2026 (P-117): el lote del Dispensario busca varios documentos en los
+    mismos PDF de una factura; así cada PDF se lee una sola vez.
+    """
+    return [_sin_tildes(p) for p in _paginas_de(pdf_bytes)]
+
+
+def primera_pagina(
+    planas: list[str],
+    terminos: tuple[str, ...],
+    junto_a: str = "",
+    solo_junto_a: bool = False,
+) -> Optional[tuple[int, str, bool]]:
+    """(índice de página, término, ¿la página nombra `junto_a`?) del primer
+    término que aparezca, o None.
+
+    Con `junto_a` (por ejemplo, el CUPS de la fila) gana la página que además lo
+    nombra; con `solo_junto_a`, una página que no lo nombra no cuenta.
+    """
+    junto = _sin_tildes(junto_a)
+    for termino in terminos:
+        t = _sin_tildes(termino)
+        con_termino = [i for i, p in enumerate(planas) if t in p]
+        if not con_termino:
+            continue
+        if junto:
+            con_los_dos = [i for i in con_termino if junto in planas[i]]
+            if con_los_dos:
+                return con_los_dos[0], termino, True
+            if solo_junto_a:
+                continue
+        return con_termino[0], termino, False
+    return None
 
 
 def ubicar_documentos(
@@ -100,24 +146,21 @@ def ubicar_documentos(
     for nombre, datos in pdfs:
         if not datos:
             continue
-        paginas = _paginas_de(datos)
-        if not paginas:
+        planas = paginas_planas(datos)
+        if not planas:
             continue
-        planas = [_sin_tildes(p) for p in paginas]
         for documento, terminos in buscados.items():
-            for termino in terminos:
-                t = _sin_tildes(termino)
-                encontrado = next((i for i, p in enumerate(planas) if t in p), None)
-                if encontrado is not None:
-                    hallazgos.append(
-                        {
-                            "documento": documento,
-                            "archivo": nombre,
-                            "folio": encontrado + 1,  # folio = página, base 1
-                            "termino": termino,
-                        }
-                    )
-                    break  # con el primer término que aparezca basta
+            # Con el primer término que aparezca basta.
+            hallado = primera_pagina(planas, terminos)
+            if hallado is not None:
+                hallazgos.append(
+                    {
+                        "documento": documento,
+                        "archivo": nombre,
+                        "folio": hallado[0] + 1,  # folio = página, base 1
+                        "termino": hallado[1],
+                    }
+                )
     return hallazgos
 
 

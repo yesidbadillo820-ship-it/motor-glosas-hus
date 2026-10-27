@@ -1298,7 +1298,7 @@ def _decidir_estado_y_codigo(
 _MOTIVO_ACEPTACION: dict[str, str] = {
     "TA": (
         "ESTO CORRESPONDE A UN MAYOR VALOR COBRADO FRENTE A LA TARIFA PACTADA "
-        "EN {contrato}. SE AJUSTAN LOS VALORES DANDO CUMPLIMIENTO A ESAS TARIFAS."
+        "EN EL {contrato}. SE AJUSTAN LOS VALORES DANDO CUMPLIMIENTO A ESAS TARIFAS."
     ),
     "FA": ("SE ACEPTA LA OBSERVACIÓN DE FACTURACIÓN Y SE PROCEDE AL AJUSTE DEL CARGO OBSERVADO."),
     "SO": (
@@ -1321,12 +1321,39 @@ _MOTIVO_ACEPTACION: dict[str, str] = {
 # dictamen que no explica de más es mejor que uno que explica mal.
 _MOTIVO_ACEPTACION_GENERICO = "SE PROCEDE AL AJUSTE CORRESPONDIENTE."
 
+# 27-10-2026: la TA aceptada sin un contrato que rija. Escribía «…TARIFA PACTADA
+# EN SIN CONTRATO PACTADO», «…EN SIN NÚMERO EN LA MALLA — no citar número…» o el
+# contrato vencido del Dispensario (DS-09). Sin contrato la tarifa no se llama
+# pactada (MG-06). El texto lo propuso Claude.
+_MOTIVO_ACEPTACION_TA_SIN_CONTRATO = (
+    "ESTO CORRESPONDE A UN MAYOR VALOR COBRADO FRENTE A LA TARIFA APLICABLE AL "
+    "SERVICIO. SE AJUSTAN LOS VALORES DANDO CUMPLIMIENTO A ESA TARIFA."
+)
+
+
+def _contrato_que_se_cita(ficha: Optional[dict]) -> str:
+    """El contrato que se puede nombrar en el papel, o «» si no rige ninguno.
+
+    Rige con las condiciones del BLOQUE 1 (`el_contrato_rige`); un rótulo de la
+    ficha («SIN NÚMERO EN LA MALLA…») no es un número. Si viene solo el número,
+    se le antepone CONTRATO, como en el resto del motor.
+    """
+    from app.services.glosa_ia_prompts import el_contrato_rige
+
+    numero = str((ficha or {}).get("numero") or "").strip()
+    if not numero or numero.upper().startswith("SIN ") or not el_contrato_rige(ficha):
+        return ""
+    return numero if numero.upper().startswith("CONTRATO") else f"CONTRATO {numero}"
+
 
 def _motivo_de_aceptacion(codigo_glosa: str, num_contrato: str) -> str:
     """El porqué de la aceptación, acorde con la causal de la glosa."""
     from app.services.plan_de_trabajo import familia_de
 
-    plantilla = _MOTIVO_ACEPTACION.get(familia_de(codigo_glosa))
+    familia = familia_de(codigo_glosa)
+    if familia == "TA" and not str(num_contrato or "").strip():
+        return _MOTIVO_ACEPTACION_TA_SIN_CONTRATO
+    plantilla = _MOTIVO_ACEPTACION.get(familia)
     if not plantilla:
         return _MOTIVO_ACEPTACION_GENERICO
     return plantilla.format(contrato=num_contrato)
@@ -1361,7 +1388,7 @@ def _construir_dictamen_aceptacion(
     """
     val_rechazado = val_obj - val_ac
     contrato_info = get_contrato(eps)
-    num_contrato = contrato_info.get("numero") or "CONTRATO VIGENTE ENTRE LAS PARTES"
+    num_contrato = _contrato_que_se_cita(contrato_info)
     servicio_descr = _descripcion_servicio(
         codigo_glosa,
         texto_glosa=tabla_excel,
@@ -3890,15 +3917,12 @@ async def preview_glosa(
     valores = _extraer_valores_glosa(texto)
 
     if (valores.get("objetado", 0) or 0) <= 0:
-        m_simple = re.search(r"\$\s*([\d][\d\.,]{2,})", texto)
-        if m_simple:
-            # 26-10-2026: con la coma decimal, «$50.000,00» salía 5.000.000 (se
-            # borraban todos los signos). Formato colombiano, como en todo el motor.
-            from app.utils.moneda import parse_valor_cop
-
-            v = float(parse_valor_cop(m_simple.group(1).rstrip(".,")) or 0)
-            if 0 < v < 1_000_000_000:
-                valores["objetado"] = v
+        # 27-10-2026 (GL-6763): el recuadro lee lo objetado con el mismo lector
+        # que el motor usa para guardarlo. Su copia propia tomaba el primer «$»:
+        # mostraba los $50.000 cobrados como objetados.
+        v = objetado_del_texto(texto)
+        if 0 < v < 1_000_000_000:
+            valores["objetado"] = v
 
     eps_detectada = ""
     if not eps_form or eps_form.upper() in ("OTRA / SIN DEFINIR", "OTRA/SIN DEFINIR", ""):

@@ -87,7 +87,14 @@ def _norm_txt(s: str) -> str:
 
 
 def _tokens_consulta(pregunta: str) -> list[str]:
-    return [t for t in _norm_txt(pregunta).split() if len(t) >= 3 and t not in _STOPWORDS]
+    texto = _norm_txt(pregunta)
+    tokens = [t for t in texto.split() if len(t) >= 3 and t not in _STOPWORDS]
+    # 27-10-2026: «Art. 57» perdía el 57 (dos cifras) y la pregunta del propio
+    # ejemplo devolvía primero el Art. 105. El número del artículo va con su
+    # «art», que es como aparece en el nombre de la norma («… — Art. 57»).
+    for m in re.finditer(r"\b(?:art|articulo)\s+(\d{1,4})\b", texto):
+        tokens.append(f"art {m.group(1)}")
+    return tokens
 
 
 def _buscar_normas(pregunta: str, limite: int = 8) -> list[dict]:
@@ -1091,16 +1098,35 @@ CATALOGO_NORMAS = [
     {
         "clave": "LEY 1438 DE 2011 ART 56",
         "nombre": "Ley 1438 de 2011 — Art. 56",
-        "titulo": "Plazo para formular glosas — máximo 30 días calendario",
+        # 27-10-2026: decía «Plazo para formular glosas — máximo 30 días
+        # calendario». El título es el del corpus verificado
+        # (normativa_completa, LEY 1438 DE 2011, art. 56).
+        "titulo": (
+            "Pagos a los prestadores de servicios de salud — intereses moratorios "
+            "por no pago y prohibición de la auditoría previa"
+        ),
         "vigente": True,
-        "keywords": ["glosas", "plazo", "30 días", "Art. 56"],
+        "keywords": ["pago", "intereses moratorios", "auditoría previa", "Art. 56"],
     },
     {
         "clave": "LEY 1438 DE 2011 ART 57",
         "nombre": "Ley 1438 de 2011 — Art. 57",
-        "titulo": "Carga dinámica de la prueba — plazo respuesta glosa 20 días hábiles",
+        # 27-10-2026: decía «Carga dinámica de la prueba — plazo respuesta glosa
+        # 20 días hábiles». Corpus verificado: «Trámite de glosas»; la entidad las
+        # formula dentro de 20 días hábiles y el prestador responde dentro de 15.
+        "titulo": (
+            "Trámite de glosas — la entidad las formula dentro de los 20 días hábiles "
+            "y el prestador responde dentro de los 15 días hábiles"
+        ),
         "vigente": True,
-        "keywords": ["glosas", "carga probatoria", "20 días hábiles", "Art. 57"],
+        "keywords": [
+            "glosas",
+            "trámite de glosas",
+            "plazo",
+            "20 días hábiles",
+            "15 días hábiles",
+            "Art. 57",
+        ],
     },
     {
         "clave": "LEY 1438 DE 2011 ART 105",
@@ -1196,13 +1222,23 @@ def consultar_biblioteca(
     """
     pregunta = (data.pregunta or "").strip()
     if not pregunta:
-        return {"resultados": [], "total_encontrados": 0, "pregunta": pregunta}
+        return {"resultados": [], "total_encontrados": 0, "pregunta": pregunta, "aviso": _AVISO}
     resultados = _buscar_normas(pregunta, data.limite or 8)
     return {
         "resultados": resultados,
         "total_encontrados": len(resultados),
         "pregunta": pregunta,
+        "aviso": _AVISO,
     }
+
+
+# 27-10-2026: la pantalla lo dice. La lista no se ha contrastado norma por norma
+# (ver el aviso de arriba, del 26-08); retirarla o no lo decide Yesid.
+_AVISO = (
+    "Esta lista de normas no está verificada una por una contra la fuente oficial: "
+    "confirme la norma antes de citarla en un documento que se radique. Los "
+    "dictámenes no la usan; usan el corpus verificado del motor."
+)
 
 
 @router.get("/normas")

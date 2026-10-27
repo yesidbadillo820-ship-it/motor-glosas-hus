@@ -28,6 +28,8 @@ import os
 import re
 from typing import Optional
 
+from app.services.pagador_normalizer import nombre_visible
+
 logger = logging.getLogger("motor_glosas")
 
 
@@ -2391,8 +2393,8 @@ _TOKENS_PAGADOR_EN_TEXTO: tuple[tuple[str, str], ...] = (
     ("DUSAKAWI", "DUSAKAWI EPS"),
     ("PIJAOS", "PIJAOS SALUD EPS"),
     ("MALLAMAS", "MALLAMAS EPS"),
-    ("DMBUG", "DMBUG"),
-    ("DISPENSARIO MEDICO BUCARAMANGA", "DMBUG"),
+    ("DMBUG", "DISPENSARIO MEDICO"),
+    ("DISPENSARIO MEDICO BUCARAMANGA", "DISPENSARIO MEDICO"),
     # 09-09-2026 — EL DICTAMEN QUE SALIÓ CON EL CONTRATO DE OTRA ENTIDAD.
     # Prueba del auditor: una glosa que empezaba «DISPENSARIO MEDICO ·
     # FA0801 …» con el desplegable en FAMISANAR. Acá arriba solo estaba el
@@ -2403,11 +2405,11 @@ _TOKENS_PAGADOR_EN_TEXTO: tuple[tuple[str, str], ...] = (
     #
     # Es el mismo desastre que esta función vino a evitar en junio, pero al
     # revés: entonces el desplegable decía Dispensario y el texto una EPS.
-    ("DISPENSARIO MEDICO", "DMBUG"),
-    ("DISPENSARIO MÉDICO", "DMBUG"),
-    ("DIGSA", "DMBUG"),
-    ("SANIDAD EJERCITO", "DMBUG"),
-    ("SANIDAD EJÉRCITO", "DMBUG"),
+    ("DISPENSARIO MEDICO", "DISPENSARIO MEDICO"),
+    ("DISPENSARIO MÉDICO", "DISPENSARIO MEDICO"),
+    ("DIGSA", "DISPENSARIO MEDICO"),
+    ("SANIDAD EJERCITO", "DISPENSARIO MEDICO"),
+    ("SANIDAD EJÉRCITO", "DISPENSARIO MEDICO"),
     # «SANIDAD MILITAR» se retiró el mismo día que se agregó: aparece en prosa
     # corriente —«cotización avalada por sanidad militar»— describiendo un
     # régimen, no nombrando al pagador. Con ella, una glosa de FAMISANAR que
@@ -6739,7 +6741,7 @@ def build_user_prompt(
 
 ═══ BLOQUE 1: DATOS DEL CASO (AUTORITATIVOS — usa EXACTAMENTE estos) ═══
 • Tipo de glosa     : {nombre_tipo} ({codigo})
-• Entidad pagadora  : {eps}
+• Entidad pagadora  : {nombre_visible(eps)}
 • {_etiqueta_contrato} : {numero_contrato}{_nota_contrato}
 • Vigencia contrato : {_vigencia_contrato}
 • {_etiqueta_tarifa}: {tarifa}

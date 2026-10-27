@@ -292,6 +292,8 @@ def test_recargar_contratos_no_le_borra_la_eps_a_la_glosa_de_analizar():
         " return Promise.resolve(url.indexOf('eps-seleccionables') >= 0 ? ['SURA', 'COMFENALCO']"
         " : [{eps: 'COOSALUD', detalles: ''}, {eps: 'FAMISANAR', detalles: ''}]); }}); }"
         + _funcion("escHtml")
+        # P-116 (27-10-2026): las opciones muestran el nombre completo del Dispensario.
+        + _funcion("etiquetaEntidad")
         + HTML[HTML.index("async function loadContratos(){") :].split("\n}\n", 1)[0]
         + "\n}\n"
         "(async function(){"

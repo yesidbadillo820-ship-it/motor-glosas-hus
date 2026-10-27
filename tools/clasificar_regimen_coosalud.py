@@ -89,6 +89,8 @@ RUTAS_RADICACION_DEFECTO: tuple[str, ...] = (
     r"\\Prime\radicacion_2026\5. MAYO 2026 - SOPORTES RADICACION",
     r"\\Prime\radicacion_2026\6. JUNIO 2026 - SOPORTES RADICACION",
     r"\\Prime\radicacion_2026\7. JULIO 2026 - SOPORTES RADICACION",
+    # Listado del PC, 27-10-2026 (G-10).
+    r"\\Prime\radicacion_2026\10. OCTUBRE 2026 - SOPORTES RADICACION",
     # Radicacion DIGITAL (portal): aqui viven los soportes electronicos por
     # EPS de los años viejos — Carpeta 2 trae 2024 y 2025 (p.ej.
     # ...\2025\01. ENERO\COOSALUD\...), y la carpeta del servidor de

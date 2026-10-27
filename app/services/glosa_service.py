@@ -23,10 +23,13 @@ from app.services.auditor_forense import sin_mapa_con_texto
 from app.services.citation_verifier import CITA_DE_CLAUSULA
 from app.services import grabadora_glosas as _grab
 from app.services import uvb as _uvb
+from app.services.pagador_normalizer import nombra_otra_unidad as _nombra_otra_unidad
+from app.services.pagador_normalizer import nombre_visible as _nombre_visible
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_forma_de_cups
 from app.utils.parsers_glosa import cobrado_y_pactado_de_la_glosa as _cobrado_y_pactado
+from app.utils.parsers_glosa import sin_lo_cobrado_ni_lo_pactado as _sin_lo_cobrado_ni_lo_pactado
 
 
 class IANoDisponibleError(RuntimeError):
@@ -8412,7 +8415,7 @@ def _parrafo_contrato_ajeno(texto_glosa: str, ficha_contrato: Optional[dict], ep
             f"DICHO CONTRATO SE ENCUENTRA SUSCRITO CON {titular.upper()}, "
             "PERSONA JURÍDICA DISTINTA DE LA ENTIDAD OBJETANTE."
         )
-    _con_eps = f" SUSCRITO CON {eps.upper()}" if eps.strip() else ""
+    _con_eps = f" SUSCRITO CON {_nombre_visible(eps.strip()).upper()}" if eps.strip() else ""
     partes.append(f"LA RELACIÓN CONTRACTUAL APLICABLE ES EL {_limpio_real.upper()}{_con_eps}.")
     partes.append(
         "TODA CAUSAL DERIVADA DE UN CONTRATO AJENO CARECE DE VALIDEZ FRENTE AL "
@@ -8516,7 +8519,11 @@ def _parrafo_cobertura_soat(eps: str, con_certificado: bool) -> str:
     # 08-09-2026: con la EPS en «OTRA / SIN DEFINIR» salía «SE SOLICITA A
     # OTRA / SIN DEFINIR PRECISAR EL TOPE» — el marcador de la pantalla en el
     # texto radicable, como si fuera el nombre de la entidad.
-    ent = ENTIDAD_SIN_IDENTIFICAR if _es_eps_generica(eps) else str(eps).upper().strip()
+    ent = (
+        ENTIDAD_SIN_IDENTIFICAR
+        if _es_eps_generica(eps)
+        else _nombre_visible(str(eps).upper().strip())
+    )
     base = (
         "EN CUANTO A LA OBJECIÓN POR TOPES DEL SOAT Y DEL ADRES: EL ORDEN DE "
         "COBERTURA EN ACCIDENTES DE TRÁNSITO ES EL QUE FIJA EL DECRETO 780 DE 2016 "
@@ -8614,6 +8621,10 @@ def _parrafo_tarifario_determinista(
     sin_contrato = not numero or "SIN CONTRATO" in numero.upper()
 
     partes: list[str] = ["EN CUANTO A LA OBJECIÓN TARIFARIA:"]
+    # 27-10-2026: sin acuerdo de voluntades no se invocan los principios del
+    # contrato (pacta sunt servanda, buena fe contractual, acuerdo modificatorio):
+    # el párrafo los negaba y los citaba en la misma frase.
+    sin_acuerdo = False
     if contrato_vigente is not None:
         partes.append(_premisa_del_contrato(eps, fecha_hecho).strip())
     elif sin_contrato and eps and _hay_contrato_en_la_malla(eps):
@@ -8622,6 +8633,7 @@ def _parrafo_tarifario_determinista(
         # EXISTE ACUERDO DE VOLUNTADES SUSCRITO»— al Dispensario y a NUEVA EPS.
         partes.append(_premisa_del_contrato(eps, fecha_hecho).strip())
     elif sin_contrato:
+        sin_acuerdo = True
         partes.append(
             "NO EXISTE ACUERDO DE VOLUNTADES SUSCRITO CON LA ENTIDAD, DE MODO QUE "
             "NO HAY TOPE CONTRACTUAL QUE PUEDA INVOCARSE. A FALTA DE PACTO, LAS "
@@ -8668,7 +8680,13 @@ def _parrafo_tarifario_determinista(
         _texto_cuenta = ""
     if _texto_cuenta.strip():
         partes.append(_texto_cuenta.strip())
-    if habla_de_tope:
+    if habla_de_tope and sin_acuerdo:
+        partes.append(
+            "LA ENTIDAD TAMPOCO SEÑALA LA NORMA DE LA QUE SALDRÍA EL TOPE QUE ALEGA. "
+            "SE SOLICITA QUE LA PRECISE: SIN ACUERDO DE VOLUNTADES, UN TOPE FIJADO POR "
+            "LA ENTIDAD EN VÍA DE GLOSA NO ES OPONIBLE AL PRESTADOR."
+        )
+    elif habla_de_tope:
         partes.append(
             "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE CONSTARÍA EL "
             "TOPE QUE ALEGA. SE SOLICITA QUE LO PRECISE: UN TOPE QUE NO CONSTA POR "
@@ -8684,7 +8702,8 @@ def _parrafo_tarifario_determinista(
         partes.append(
             f"SE SOLICITA EL DESGLOSE ARITMÉTICO DE LOS {valor_objetado} OBJETADOS: "
             + (
-                "VALOR UNITARIO RECONOCIDO, TOPE QUE SE APLICA Y NORMA O CLÁUSULA QUE LO SUSTENTA."
+                "VALOR UNITARIO RECONOCIDO, TOPE QUE SE APLICA Y "
+                + ("NORMA QUE LO SUSTENTA." if sin_acuerdo else "NORMA O CLÁUSULA QUE LO SUSTENTA.")
                 if habla_de_tope
                 else "EL VALOR QUE RECONOCE Y LA CLÁUSULA O LA NORMA EN QUE SE APOYA."
             )
@@ -10484,7 +10503,7 @@ def _rellenar_placeholders(texto: str, eps: str = "", codigo: str = "", valor: s
     if not texto or "[" not in texto:
         return texto
 
-    eps_up = (eps or "").upper().strip()
+    eps_up = _nombre_visible((eps or "").upper().strip())
     eps_txt = eps_up if eps_up and eps_up not in ("OTRA / SIN DEFINIR", "OTRA") else ""
     codigo_txt = (codigo or "").strip()
     if codigo_txt.upper() in ("", "N/A"):
@@ -10935,7 +10954,7 @@ def generar_texto_tarifa_match(
     # la primera palabra es un número, se le antepone «CONTRATO».
     if re.match(r"\s*\S*\d", contrato):
         contrato = f"CONTRATO {contrato.strip()}"
-    eps = t.get("eps") or "LA ENTIDAD PAGADORA"
+    eps = _nombre_visible(t.get("eps") or "") or "LA ENTIDAD PAGADORA"
     cups = t.get("codigo_cups") or "—"
     desc = (t.get("descripcion") or "el servicio facturado").upper()
     modalidad = t.get("modalidad") or "pactada"
@@ -11701,6 +11720,10 @@ def _es_dispensario_medico(eps: str) -> bool:
     if not eps:
         return False
     e = eps.upper().strip()
+    # P-116: a otro dispensario (Bogotá, Bahía Málaga, naval, aéreo) no le cae
+    # el texto fijo del de Bucaramanga.
+    if _nombra_otra_unidad(e):
+        return False
     return "DISPENSARIO MEDICO" in e or "DMBUG" in e or "DIGSA" in e or "U220311" in e
 
 
@@ -13662,10 +13685,11 @@ def generar_texto_injustificada(
     _sin_regimen = fecha_hecho is None and _hay_contrato_en_la_malla(eps)
     # ¿El contrato tarifa ESTE servicio? Sin el dato no se afirma que sí.
     _hay_pactada = _hay_tarifa_pactada_para(eps, texto_contextual)
-    valor_str = (
-        valor
+    # 27-10-2026: sin cifra decía «POR VALOR OBJETADO DE EL VALOR INDICADO…».
+    _por_valor = (
+        f"POR VALOR OBJETADO DE {valor}"
         if valor and valor.strip() not in ("$ 0.00", "$0.00", "$ 0", "")
-        else "EL VALOR INDICADO EN EL EXPEDIENTE"
+        else "POR EL VALOR OBJETADO QUE CONSTA EN EL EXPEDIENTE"
     )
     # 06-10-2026 (GL-4961) — si la entidad objeta que no hay contrato, la
     # premisa por defecto («NO EXISTE CONTRATO PACTADO…») es justo la concesión
@@ -13689,6 +13713,19 @@ def generar_texto_injustificada(
     ):
         _premisa = ""
 
+    # 27-10-2026: cuando el propio escrito dice que no hay contrato, no invoca
+    # los principios del contrato (pacta sunt servanda, buena fe contractual).
+    _principios_del_contrato = (
+        ""
+        if _NIEGA_EL_CONTRATO.search(_premisa)
+        else (
+            "POR SU PARTE, EL ARTÍCULO 871 DEL CÓDIGO DE COMERCIO "
+            "CONSAGRA EL PRINCIPIO DE BUENA FE CONTRACTUAL, Y EL RÉGIMEN TARIFARIO "
+            "Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — ART. 1602 C.C.) "
+            "ESTABLECE EL DEBER DE LA ENTIDAD PAGADORA DE RECONOCER LOS VALORES "
+            "DEBIDAMENTE FACTURADOS POR LOS SERVICIOS PRESTADOS. "
+        )
+    )
     texto = (
         f"ESE HUS NO ACEPTA {glosa_str} APLICADA POR CONCEPTO DE TARIFAS, "
         # 31-08-2026 — DECÍA «FACTURADA POR» Y EL NÚMERO ES EL OBJETADO.
@@ -13700,8 +13737,7 @@ def generar_texto_injustificada(
         # tercera corrida de la prueba de estrés TA0301.
         # Un dictamen que le dice a la entidad un valor facturado que no es el
         # de la factura se cae solo: ella tiene la factura.
-        f"INTERPUESTA POR {entidad}, POR VALOR "
-        f"OBJETADO DE {valor_str}. "
+        f"INTERPUESTA POR {entidad}, {_por_valor}. "
         f"LA OBJECIÓN NO SE AJUSTA AL MARCO CONTRACTUAL NI NORMATIVO POR LAS "
         f"SIGUIENTES RAZONES: EN PRIMER LUGAR, {_premisa}{_regimen}"
         f"EN SEGUNDO LUGAR, NO ES ADMISIBLE APLICAR DESCUENTOS UNILATERALES SIN "
@@ -13723,11 +13759,7 @@ def generar_texto_injustificada(
         # TARIFARIO Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — ART. 1602
         # C.C. Y ART. 871 C.CO.)», y el 871 quedaba citado dos veces en la misma
         # oración. Ahora la plantilla dice lo mismo que salía, sin repetirlo.
-        f"CONTRATO. POR SU PARTE, EL ARTÍCULO 871 DEL CÓDIGO DE COMERCIO "
-        f"CONSAGRA EL PRINCIPIO DE BUENA FE CONTRACTUAL, Y EL RÉGIMEN TARIFARIO "
-        f"Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — ART. 1602 C.C.) "
-        f"ESTABLECE EL DEBER DE LA ENTIDAD PAGADORA DE RECONOCER LOS VALORES "
-        f"DEBIDAMENTE FACTURADOS POR LOS SERVICIOS PRESTADOS. "
+        f"CONTRATO. {_principios_del_contrato}"
         f"EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO "
         f"DE LA GLOSA Y EL RECONOCIMIENTO ÍNTEGRO DEL VALOR FACTURADO CONFORME "
         f"AL MANUAL TARIFARIO SOAT. DE PERSISTIR LA OBJECIÓN, SE INVITA A MESA "
@@ -21101,7 +21133,9 @@ class GlosaService:
                 if _eps_input in ("", "OTRA / SIN DEFINIR", "OTRA", "SIN DEFINIR"):
                     _eps_detectada = _detectar_pagador_en_texto(_texto_glosa_input_lh)
                 if _eps_detectada:
-                    _dict_i = _sustituir_eps_generica_en_dictamen(dictamen, _eps_detectada)
+                    _dict_i = _sustituir_eps_generica_en_dictamen(
+                        dictamen, _nombre_visible(_eps_detectada)
+                    )
                     if _dict_i != dictamen:
                         dictamen = _dict_i
             except Exception as _e_eh:
@@ -22950,6 +22984,9 @@ class GlosaService:
         if not texto:
             return "$ 0.00"
         t = texto.replace("'", ".")  # 1'500.000 → 1.500.000
+        # 27-10-2026 (GL-6763): lo cobrado y lo pactado que rotula la entidad no
+        # son lo objetado. Sin otra cifra, lo objetado queda sin leer.
+        t = _sin_lo_cobrado_ni_lo_pactado(t)
 
         # Multiplicadores verbales PRIMERO: "factura de $850 millones" se
         # extraía como "$ 850" (el regex capturaba el número y descartaba
