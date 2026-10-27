@@ -322,6 +322,24 @@ clasificador de reglas). Decisión deliberada: reproducibilidad, cero
 alucinación normativa y validación mecánica (chequeos de formato, totales).
 
 ### 8.2 Banco de argumentos (tesis por tipo, estado final endurecido)
+
+> **27-10-2026 (P-117) — ya ningún texto dice «se aporta», «se anexa» ni «se
+> remite».** El robot del SIMED corre con `--sin-soportes` y no sube archivos.
+> Lo decidió Yesid ese día: el soporte que invoca cada plantilla se **nombra**
+> con el archivo y la página del PDF donde está, así: «LA ORDEN MÉDICA OBRA EN
+> EL ARCHIVO HEV_…_HUS552002.PDF, PÁGINA 3, DE LOS SOPORTES RADICADOS CON LA
+> FACTURA». Si no se halla, el texto dice «EL HOSPITAL PONE A DISPOSICIÓN DE LA
+> ENTIDAD …» (MG-02) y la glosa queda con «Revisar» en la columna Aviso de
+> CONTROL.
+>
+> Cómo funciona:
+> - qué documento invoca cada plantilla está en
+>   `glosa_motor.DOCUMENTOS_QUE_INVOCA`;
+> - el bot lo busca en el paso 3b, con `ubicar_pruebas.py`, en los PDF que ya
+>   indexó de Y:;
+> - deja la hoja «SOPORTES CITADOS» para revisarlo a ojo.
+>
+> En lo que sigue, donde dice «se aporta», hoy se lee así.
 - **TARIFA** (MVC vs SOAT): el valor ES la tarifa institucional adoptada por
   acto administrativo vigente a la fecha de cada prestación (Res. HUS 054 y
   124 de 2026), reconocida por la **Cláusula Segunda del Contrato
