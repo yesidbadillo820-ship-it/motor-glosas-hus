@@ -52,9 +52,15 @@ from bot_lote_dispensario import (  # noqa: E402
 from glosa_motor import (  # noqa: E402
     DOCUMENTOS_QUE_INVOCA,
     EXIGE_EL_SERVICIO,
+    PREFIJOS_DE_LOS_DOCUMENTOS,
     TERMINOS_DE_LOS_DOCUMENTOS,
 )
-from ubicar_pruebas import leer_pdfs, ubicar_pruebas  # noqa: E402
+from ubicar_pruebas import (  # noqa: E402
+    como_se_hallo,
+    leer_pdfs,
+    prefijo_del_archivo,
+    ubicar_pruebas,
+)
 
 # La misma normalización con que el paso 3b compara el CUPS con la página.
 from app.services.ubicacion_soportes import _sin_tildes  # noqa: E402
@@ -196,9 +202,7 @@ NO_ABRE = "NO SE PUDO ABRIR COMO PDF"
 def codigo_del_prefijo(nombre: str) -> str:
     """El código de soporte del nombre del archivo («HEV_900006037_HUS1.pdf» →
     «HEV»), si es uno del catálogo; si no, vacío."""
-    if "_" not in nombre:
-        return ""
-    prefijo = nombre.split("_", 1)[0].strip().upper()
+    prefijo = prefijo_del_archivo(nombre)
     return prefijo if prefijo in CODIGOS_SOPORTE else ""
 
 
@@ -246,7 +250,8 @@ def _halla_hoy(hallazgos: dict) -> str:
     if not hallazgos:
         return "nada"
     return "; ".join(
-        f"{doc}: {h['archivo']} p. {h['pagina']} («{h['termino']}»)" for doc, h in hallazgos.items()
+        f"{doc}: {h['archivo']} p. {h['pagina']} ({como_se_hallo(h)})"
+        for doc, h in hallazgos.items()
     )
 
 
@@ -282,6 +287,7 @@ def por_que_no(
     for doc in documentos:
         if doc in hallazgos:
             continue
+        antes = len(motivos)
         terminos = TERMINOS_DE_LOS_DOCUMENTOS[doc]
         con_titulo = [(p, paginas_con(p["planas"], terminos)) for p in con_texto]
         con_titulo = [(p, pags) for p, pags in con_titulo if pags]
@@ -307,7 +313,19 @@ def por_que_no(
             )
         else:
             motivos.append(f"{doc}: revisar (el título está y la búsqueda no lo tomó)")
+        if len(motivos) > antes:
+            motivos[-1] += _ni_en_su_archivo(doc, con_texto, cups)
     return " | ".join(motivos)
+
+
+def _ni_en_su_archivo(doc: str, con_texto: list[dict], cups: str) -> str:
+    """Lo que agrega el archivo de ese documento según la Res. 2284 (DQX, PDX…),
+    que la búsqueda también mira cuando la página nombra el CUPS."""
+    prefijos = PREFIJOS_DE_LOS_DOCUMENTOS.get(doc, ())
+    suyos = [p["archivo"] for p in con_texto if prefijo_del_archivo(p["archivo"]) in prefijos]
+    if not suyos or not str(cups or "").strip():
+        return ""
+    return f"; ni lo nombra una página sin otro título de {', '.join(suyos)}"
 
 
 def diagnosticar_factura(

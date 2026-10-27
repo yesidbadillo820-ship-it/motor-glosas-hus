@@ -85,8 +85,25 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
 - **32 de las 80 facturas** salen «SIN_LECTURA (instale Tesseract-OCR…)»: su FEV es escaneado, y sin OCR el bot no lo lee. Instalar Tesseract en el PC es P-39 y lo decide Yesid.
 - El paso 4 dice «299 sin cotejo posible» y «Sin tarifario a mano». Es lo esperado: desde DS-09 el cotejo contra el 440 es solo de consulta, y no se pasó el anexo.
 
+**El Excel del diagnóstico** (Yesid lo subió el 27-10 en la noche) dice por qué no salen esas 10:
+- **5 se arreglaron: la página con el CUPS no traía el título.**
+  - HUS0000568235, glosas 1 y 2: el DQX titula «DESCRIPCION QUIRURGICA» en la página 1 y nombra los CUPS 772905 y 813104 en la 3.
+  - HUS0000568218, glosas 18 a 20: el CUPS 901221H está en las páginas 10 y 11 del PDX, que es el archivo de resultados y no dice «REPORTE DE RESULTADO» en ninguna parte.
+
+  Desde ahora, el tipo de archivo de la Res. 2284/2023 (DQX, PDX, HAM, OPF) también dice qué documento es. Se usa solo con una página que nombra el CUPS y no trae el título de otro documento («HISTORIA CLÍNICA» no cuenta: es el encabezado de todas las hojas del HUS). El HEV y el PDE no entran, porque traen de todo. La hoja SOPORTES CITADOS dice «Archivo DQX de la Res. 2284/2023 y la página nombra el CUPS». Lo propuso Claude, y está anotado en P-117 de DECISIONES.
+- **3 no tienen arreglo con los PDF: el 21519H solo aparece en la factura** (HUS0000565194 glosa 2, HUS0000566511 glosa 8 y HUS0000568218 glosa 4). Ningún soporte nombra el 21519H, ni siquiera el 21519. Esas glosas siguen con «el hospital pone a disposición…».
+- **2 necesitan OCR: la HUS0000561312** (glosas 1 y 2, CUPS 224249-2). 28 de sus 48 páginas son escaneadas.
+
+Con el arreglo deberían salir 33 de 38. Falta comprobarlo en la tercera corrida.
+
 #### PENDIENTE
-- **Las 10 glosas sin soporte hallado** de la segunda corrida: ver en `DIAGNOSTICO_SOPORTES_REVISION_SOPORTES_26OCT_B.xlsx` (hoja RESUMEN, columna del porqué) si falta un título, si la página no nombra el CUPS o si el documento está escaneado. Primer vencimiento del lote: 03-11.
+- **Mirar a ojo dos páginas** antes de dar por buena la regla del tipo de archivo:
+  - el DQX de la HUS0000568235, página 3: ¿es la descripción quirúrgica?
+  - el PDX de la HUS0000568218, página 10: ¿es el resultado del 901221H?
+
+  Si alguna no lo es, la regla se quita.
+- **La tercera corrida**, con el arreglo, para comprobar el 33 de 38. Primer vencimiento del lote: 03-11.
+- **El 21519H** no aparece en ningún soporte, solo en la factura. Quizá el resultado lo nombra por su descripción y no por el código. No se cambió.
 - **Si lo que está en Y: es lo mismo que se radicó** a la entidad. Si no lo es, «de los soportes radicados con la factura» sería falso. No está comprobado.
 - **Los títulos con que se busca cada documento** (`glosa_motor.TERMINOS_DE_LOS_DOCUMENTOS`). Son los habituales del HUS, pero no se han medido contra un expediente real. Si en el caso real algún documento no aparece y sí está, se agrega su título.
 - **Las frases que afirman sin decir «se anexa»** siguen como estaban: «reposa en la historia clínica», «consta en la nota operatoria», «anexa a la cuenta», «los RIPS anexos». Según MG-02 tampoco deberían afirmarse sin el documento. Se pueden pasar al mismo buscador.
@@ -155,3 +172,11 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
   - `indexar_soportes` recorre con `os.walk` (subcarpetas que no se leyeron) y hay `--rutas-extra`;
   - el README de la carpeta;
   - pruebas en `tests/test_tools/test_diagnosticar_soportes.py`.
+- Caso real del 27-10 en la noche, el tipo de archivo de la Res. 2284:
+  - `glosa_motor.PREFIJOS_DE_LOS_DOCUMENTOS` (DQX, PDX, HAM, OPF);
+  - `ubicar_pruebas.prefijo_del_archivo`, `_en_su_archivo` y `como_se_hallo`. El hallazgo por archivo lleva `por_el_archivo: True` y `termino` = el prefijo;
+  - gana el título con el CUPS; después, el archivo con el CUPS; al final, el título sin el CUPS (fuera del SOPORTE genérico);
+  - la hoja SOPORTES CITADOS del bot y la hoja RESUMEN del diagnóstico usan `como_se_hallo`;
+  - `por_que_no` dice si tampoco lo nombra el archivo de ese documento;
+  - `codigo_del_prefijo` usa `prefijo_del_archivo`;
+  - pruebas nuevas en los dos archivos de prueba de P-117.

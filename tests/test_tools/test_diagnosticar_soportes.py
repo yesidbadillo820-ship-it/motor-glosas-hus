@@ -727,6 +727,37 @@ def test_el_readme_apunta_a_la_corrida_con_el_json():
     assert "REVISION_SOPORTES_26OCT_B" in readme
 
 
+def test_el_diagnostico_cuenta_el_archivo_de_la_res_2284(tmp_path):
+    """Segunda corrida del lote del 26-10: la descripción quirúrgica titula la
+    página 1 del DQX y nombra el CUPS en la 3."""
+    y = tmp_path / "Y"
+    dqx = _pdf(
+        y,
+        "DQX_900006037_HUS568235.pdf",
+        [
+            "HISTORIA CLINICA - DESCRIPCION QUIRURGICA - CIRUJANO",
+            "HISTORIA CLINICA - HALLAZGOS DEL PROCEDIMIENTO",
+            "HISTORIA CLINICA - PROCEDIMIENTOS 772905 813104",
+        ],
+    )
+    lineas = [
+        _linea("HUS0000568235", 1, "SO5801", "772905", "SOPORTE"),
+        _linea("HUS0000568235", 2, "SO5801", "999999", "SOPORTE"),
+    ]
+    gi = _paquete(tmp_path, lineas, {"HUS0000568235": [dqx]})
+    assert diag.main(["--gi-carpeta", str(gi)]) == 0
+    resumen = _hoja(gi / f"DIAGNOSTICO_SOPORTES_{GI}.xlsx", "RESUMEN")
+    assert resumen[0][9] == (
+        "LA DESCRIPCIÓN QUIRÚRGICA: DQX_900006037_HUS568235.pdf p. 3 "
+        "(Archivo DQX de la Res. 2284/2023 y la página nombra el CUPS)"
+    )
+    assert not resumen[0][10]  # halló: no hay porqué (la celda vacía vuelve como None)
+    assert resumen[1][9] == "nada"
+    assert (
+        "ni lo nombra una página sin otro título de DQX_900006037_HUS568235.pdf" in resumen[1][10]
+    )
+
+
 @pytest.mark.parametrize("caso", ["pagina", "orden"])
 def test_el_diagnostico_sigue_al_bot_en_la_pagina_y_en_el_orden(tmp_path, caso):
     """La prueba de equivalencia no detectaba que el diagnóstico perdiera el CUPS

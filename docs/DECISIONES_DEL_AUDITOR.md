@@ -2914,6 +2914,20 @@ aquí y pasa a su frente.
   paso 3b del bot de lotes); falta el caso real
   (`bitacora/2026-10-27_1252_p-117-el-soporte-se-nombra-con-su-archivo-y-pagina.md`).
 
+  **Caso real del 27-10 en la noche (lo propuso Claude):** en la segunda corrida
+  del lote del 26-10 se hallaron 28 de 38 soportes. En 5 de las 10 glosas que
+  quedaron sin soporte, la página con el CUPS no traía el título del documento:
+  - la descripción quirúrgica titulaba la página 1 del DQX y nombraba los CUPS en
+    la 3;
+  - el PDX de resultados no decía «REPORTE DE RESULTADO».
+
+  Desde entonces, el tipo de archivo de la Res. 2284/2023 (DQX descripción
+  quirúrgica, PDX resultado, HAM administración, OPF orden) también dice qué
+  documento es. Se usa solo con una página que nombra el CUPS y no trae el
+  título de otro documento. Falta que Yesid mire con sus ojos esas dos páginas
+  (DQX de la HUS0000568235, página 3; PDX de la HUS0000568218, página 10) y
+  confirme que son lo que el texto dice. Si no lo son, se quita.
+
 ### ADRES y demás
 
 - **P-33 · Cuentas del ADRES con pocos servicios registrados.** Falta saber por

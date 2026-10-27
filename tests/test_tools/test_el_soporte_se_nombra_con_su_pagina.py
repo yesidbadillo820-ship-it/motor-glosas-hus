@@ -213,6 +213,151 @@ def test_sin_pdf_no_hay_hallazgos():
     assert up.ubicar_pruebas("LISTA_PRECIOS", [], cups="903841") == {}
 
 
+# ─── El tipo de archivo de la Res. 2284 también dice qué documento es ────────
+# Segunda corrida del lote del 26-10 (27-10-2026): en la HUS0000568235 el título
+# «DESCRIPCION QUIRURGICA» está en la página 1 del DQX y los dos CUPS glosados en
+# la 3; en la HUS0000568218 el CUPS está en la página 10 del PDX, que no trae
+# «REPORTE DE RESULTADO». Con el título obligado en la página del CUPS, las 5
+# glosas salían con «el hospital pone a disposición…».
+
+
+def test_el_dqx_es_la_descripcion_quirurgica_aunque_el_titulo_este_en_otra_pagina(tmp_path):
+    dqx = _pdf(
+        tmp_path,
+        "DQX_900006037_HUS568235.pdf",
+        [
+            "HISTORIA CLINICA - DESCRIPCION QUIRURGICA - CIRUJANO",
+            "HISTORIA CLINICA - HALLAZGOS",
+            "HISTORIA CLINICA - PROCEDIMIENTOS 772905 813104",
+            "HISTORIA CLINICA - HOJA DE GASTO",
+        ],
+    )
+    hallado = up.ubicar_pruebas("SOPORTE", up.leer_pdfs([dqx]), cups="772905")
+    assert hallado == {
+        "LA DESCRIPCIÓN QUIRÚRGICA": {
+            "archivo": "DQX_900006037_HUS568235.pdf",
+            "pagina": 3,
+            "termino": "DQX",
+            "por_el_archivo": True,
+        }
+    }
+    texto = gm.oracion_de_las_pruebas("SOPORTE", hallado)
+    assert texto == (
+        "LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO DQX_900006037_HUS568235.PDF, PÁGINA 3, "
+        "DE LOS SOPORTES RADICADOS CON LA FACTURA."
+    )
+
+
+def test_el_pdx_es_el_reporte_de_resultado_y_salta_la_pagina_con_otro_titulo(tmp_path):
+    pdx = _pdf(
+        tmp_path,
+        "PDX_900006037_HUS568218.PDF",
+        [
+            "HISTORIA CLINICA - ORDEN MEDICA 901221H",
+            "HISTORIA CLINICA - BACTERIOLOGIA 901221H",
+        ],
+    )
+    hallado = up.ubicar_pruebas("SOPORTE", up.leer_pdfs([pdx]), cups="901221H")
+    assert hallado == {
+        "EL REPORTE DE RESULTADO": {
+            "archivo": "PDX_900006037_HUS568218.PDF",
+            "pagina": 2,
+            "termino": "PDX",
+            "por_el_archivo": True,
+        }
+    }
+
+
+def test_el_archivo_solo_cuenta_si_la_pagina_nombra_el_servicio(tmp_path):
+    dqx = _pdf(tmp_path, "DQX_1.pdf", ["HISTORIA CLINICA - PROCEDIMIENTO 471102"])
+    assert up.ubicar_pruebas("SOPORTE", up.leer_pdfs([dqx]), cups="903841") == {}
+    # Fuera del SOPORTE genérico tampoco basta el archivo: sin título ni CUPS no se cita.
+    assert up.ubicar_pruebas("TARIFA_SALDO", up.leer_pdfs([dqx]), cups="903841") == {}
+    assert up.ubicar_pruebas("TARIFA_SALDO", up.leer_pdfs([dqx]), cups="") == {}
+
+
+def test_el_titulo_con_el_servicio_gana_al_archivo(tmp_path):
+    dqx = _pdf(tmp_path, "DQX_1.pdf", ["HISTORIA CLINICA - 471102"])
+    hev = _pdf(tmp_path, "HEV_1.pdf", ["EVOLUCION", "DESCRIPCION QUIRURGICA 471102"])
+    hallado = up.ubicar_pruebas("SOPORTE", up.leer_pdfs([dqx, hev]), cups="471102")
+    assert hallado["LA DESCRIPCIÓN QUIRÚRGICA"] == {
+        "archivo": "HEV_1.pdf",
+        "pagina": 2,
+        "termino": "DESCRIPCION QUIRURGICA",
+    }
+
+
+def test_el_archivo_gana_al_titulo_sin_el_servicio(tmp_path):
+    """Fuera del SOPORTE genérico, la página que nombra el servicio prueba más que
+    el título de otro procedimiento."""
+    hev = _pdf(tmp_path, "HEV_1.pdf", ["DESCRIPCION QUIRURGICA 890201"])
+    dqx = _pdf(tmp_path, "DQX_1.pdf", ["HISTORIA CLINICA - CIRUJANO", "PROCEDIMIENTO 471102"])
+    hallado = up.ubicar_pruebas("TARIFA_SALDO", up.leer_pdfs([hev, dqx]), cups="471102")
+    assert hallado["LA DESCRIPCIÓN QUIRÚRGICA"]["archivo"] == "DQX_1.pdf"
+    assert hallado["LA DESCRIPCIÓN QUIRÚRGICA"]["pagina"] == 2
+
+
+def test_un_archivo_que_no_es_de_ese_documento_no_cuenta(tmp_path):
+    """El HEV (historia) y el PDE no dicen por sí solos qué documento es la página."""
+    hev = _pdf(tmp_path, "HEV_1.pdf", ["HISTORIA CLINICA - 21519H"])
+    pde = _pdf(tmp_path, "PDE_1.pdf", ["HISTORIA CLINICA - 21519H"])
+    assert up.ubicar_pruebas("SOPORTE", up.leer_pdfs([hev, pde]), cups="21519H") == {}
+
+
+def test_los_prefijos_son_los_de_la_res_2284():
+    import diagnosticar_soportes as diag
+
+    for documento, prefijos in gm.PREFIJOS_DE_LOS_DOCUMENTOS.items():
+        assert documento in gm.TERMINOS_DE_LOS_DOCUMENTOS
+        for prefijo in prefijos:
+            assert prefijo in diag.CODIGOS_SOPORTE
+    assert up.prefijo_del_archivo("pdx_900006037_HUS1.PDF") == "PDX"
+    assert up.prefijo_del_archivo("SIN_PREFIJO.pdf") == "SIN"
+    assert up.prefijo_del_archivo("factura.pdf") == ""
+
+
+def test_el_bot_cita_el_dqx_y_dice_como_lo_hallo(tmp_path):
+    from openpyxl import load_workbook
+
+    import bot_lote_dispensario as bot
+
+    dqx = _pdf(
+        tmp_path,
+        "DQX_900006037_HUS568235.pdf",
+        ["HISTORIA CLINICA - DESCRIPCION QUIRURGICA", "HISTORIA CLINICA - 772905 813104"],
+    )
+    texto, tipo = gm.redactar(
+        "HUS0000568235", "SO5801", "772905", "OSTEOTOMIA", 9000, "NO SE ANEXA SOPORTE"
+    )
+    assert tipo == "SOPORTE"
+    ruta = _excel_del_lote(tmp_path, [("HUS0000568235", 1, "SO5801", texto, tipo)])
+    lineas = [dict(factura="HUS0000568235", num=1, code="SO5801", cups="772905", tipo=tipo)]
+    assert bot.poner_pruebas_en_excel(ruta, lineas, {"568235": [dqx]}) == (1, 0)
+    wb = load_workbook(ruta)
+    escrito = next(wb["Respuestas Glosa"].iter_rows(min_row=2, values_only=True))[7]
+    assert (
+        "LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO DQX_900006037_HUS568235.PDF, PÁGINA 2"
+        in escrito
+    )
+    citado = next(
+        r
+        for r in wb["SOPORTES CITADOS"].iter_rows(min_row=2, values_only=True)
+        if r[3] == "LA DESCRIPCIÓN QUIRÚRGICA"
+    )
+    assert citado[4:] == (
+        "DQX_900006037_HUS568235.pdf",
+        2,
+        "Archivo DQX de la Res. 2284/2023 y la página nombra el CUPS",
+    )
+
+
+def test_como_se_hallo_lo_dice_en_claro():
+    assert up.como_se_hallo({"termino": "HOJA DE GASTO"}) == "Título «HOJA DE GASTO» en esa página"
+    assert up.como_se_hallo({"termino": "DQX", "por_el_archivo": True}) == (
+        "Archivo DQX de la Res. 2284/2023 y la página nombra el CUPS"
+    )
+
+
 def test_lo_que_no_se_hallo_queda_para_revisar():
     aviso = up.aviso_de_lo_no_hallado(
         "MISCODIFICACION", {"LA ORDEN MÉDICA": {"archivo": "a.pdf", "pagina": 1}}
