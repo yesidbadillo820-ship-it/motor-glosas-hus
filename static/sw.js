@@ -3,7 +3,9 @@
 //   estático para que los clientes existentes reciban la nueva versión.
 // v9 (07-10-2026): el cambio de nombre borra, en cada navegador, las
 // respuestas de la API que la v8 guardó por error (ver abajo).
-const CACHE = 'hus-glosas-v9';
+// v10 (27-10-2026): llega static/tema-halloween.css (el disfraz de Halloween)
+// y cambia el JavaScript del tema festivo en index.html.
+const CACHE = 'hus-glosas-v10';
 const RUNTIME_CACHE = 'hus-runtime-v1';
 const SHELL = [
   '/',
