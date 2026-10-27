@@ -2410,6 +2410,17 @@ preguntarle a los PDF (MP-09).
     - «Quitar tema», en el letrero, quita solo el tema de esa temporada. El de
       la siguiente vuelve solo. «✕ Desactivar tema» los apaga todos;
     - `?festivo=auto` devuelve la detección por fecha.
+  - **Lo que decidió Claude al construir la Navidad el 27-10. Yesid no lo ha
+    confirmado:**
+    - durante la temporada, el azul de SINAC pasa a verde pino en todo el
+      motor, también en la entrada; los botones principales van en rojo
+      (#B91C1C) y los secundarios en verde;
+    - el morado y el rosado que Mis glosas y la etapa de Analizar tienen
+      escritos aparte también pasan a rojo y verde;
+    - en las pantallas vacías, un muñeco de nieve reemplaza el dibujo de
+      siempre;
+    - «Quitar tema» deja quitada toda la Navidad (55 días). Antes lo quitado
+      volvía a los 15 días, porque ningún tema duraba más de 8.
 
 - **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
   página, como el bot del lote del Dispensario (P-117).** Claude le explicó que

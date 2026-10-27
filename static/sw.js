@@ -5,7 +5,9 @@
 // respuestas de la API que la v8 guardó por error (ver abajo).
 // v10 (27-10-2026): llega static/tema-halloween.css (el disfraz de Halloween)
 // y cambia el JavaScript del tema festivo en index.html.
-const CACHE = 'hus-glosas-v10';
+// v11 (27-10-2026): llega static/tema-navidad.css (el disfraz de Navidad, del
+// 1 de noviembre al 25 de diciembre) y cambia otra vez el tema festivo.
+const CACHE = 'hus-glosas-v11';
 const RUNTIME_CACHE = 'hus-runtime-v1';
 const SHELL = [
   '/',

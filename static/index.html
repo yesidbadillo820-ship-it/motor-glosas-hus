@@ -2927,6 +2927,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <!-- 27-10-2026: el disfraz de Halloween. Solo se aplica con
      <html data-skin="halloween"> (lo pone aplicarTemaFestivo) y nunca al imprimir. -->
 <link rel="stylesheet" href="/static/tema-halloween.css">
+<!-- 27-10-2026: el disfraz de Navidad (del 1 de noviembre al 25 de diciembre).
+     Igual que el de Halloween: solo con <html data-skin="navidad">. -->
+<link rel="stylesheet" href="/static/tema-navidad.css">
 </head>
 <body>
 
@@ -5065,7 +5068,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <option value="lanzamiento">🚀 Lanzamiento / Capacitación</option>
                 <option value="madre">💐 Día de la Madre</option>
                 <option value="padre">👔 Día del Padre</option>
-                <option value="navidad">🎄 Navidad</option>
+                <option value="navidad">🎄 Navidad (1 nov – 25 dic)</option>
                 <option value="anio_nuevo">🎆 Año Nuevo</option>
                 <option value="valentin">❤️ San Valentín</option>
                 <option value="trabajador">🛠️ Día del Trabajador</option>
@@ -13234,8 +13237,10 @@ function getTemaFestivoHoy(){
   if(mes === 4 && enVentana(_segundoDomingoMes(anio, 4), 6)) return TEMAS_FESTIVOS.madre;
   // Día del Padre Colombia: 3er domingo de junio (móvil) — ventana 6 días
   if(mes === 5 && enVentana(_tercerDomingoMes(anio, 5), 6)) return TEMAS_FESTIVOS.padre;
-  // Navidad: 18→25 diciembre
-  if(mes === 11 && dia >= 18 && dia <= 25) return TEMAS_FESTIVOS.navidad;
+  // Navidad: 1 de noviembre → 25 de diciembre. 27-10-2026 (MP-12): Yesid
+  // pidió que al acabarse octubre «automáticamente se coloque un tema bien
+  // navideño». Antes iba solo del 18 al 25 de diciembre.
+  if(mes === 10 || (mes === 11 && dia <= 25)) return TEMAS_FESTIVOS.navidad;
   // Año Nuevo: 26 dic → 2 enero
   if((mes === 11 && dia >= 26) || (mes === 0 && dia <= 2)) return TEMAS_FESTIVOS.anio_nuevo;
   // San Valentín: 10→14 feb
@@ -13261,10 +13266,17 @@ var TEMAS_FESTIVOS = {
                  particulas:['👔','👨‍👧','⚽','🎣','🏆'],
                  titulo:'¡Feliz Día del Padre!',
                  mensaje:'👔 SINAC SC desea un feliz Día del Padre a todos los papás del equipo HUS.'},
+  // 27-10-2026: Navidad también trae disfraz (static/tema-navidad.css), con
+  // el mismo cambio completo de Halloween: noche de pino, guirnalda de
+  // luces, estrella, copos y botones rojos. Va del 1-11 al 25-12.
   navidad:      {emoji:'🎄', icono:'🎄', color:'#dc2626', bg:'#fef2f2',
+                 skin:'navidad',
                  particulas:['🎄','❄️','🎁','⭐','🔔'],
+                 // La lluvia con disfraz: dibujos de color de la hoja.
+                 dibujos:['copo','estrella','regalo','baston','esfera'],
                  titulo:'¡Feliz Navidad!',
-                 mensaje:'🎄 SINAC SC les desea una Navidad llena de paz y unión familiar.'},
+                 corto:'¡Feliz temporada navideña!',
+                 mensaje:'🎄 SINAC SC les desea una feliz Navidad: que esta temporada les traiga paz, unión familiar y el descanso que su trabajo merece.'},
   anio_nuevo:   {emoji:'🎆', icono:'🎆', color:'#7c3aed', bg:'#f5f3ff',
                  particulas:['🎆','🎇','🥂','✨','🎉'],
                  titulo:'¡Feliz Año Nuevo!',
@@ -13326,15 +13338,18 @@ function _elegirTemaFestivo(forzado, guardado){
   // temporada. Antes guardaba 'off' y, sin decirlo, apagaba también la
   // Navidad y todos los que siguen (y un gestor sin acceso a Usuarios no
   // podía volver a ponerlos). Cuando el tema del día es otro, o pasaron más
-  // de 15 días (ninguna temporada dura más de 8), sale solo y lo guardado
-  // se borra. «✕ Desactivar tema» de Usuarios sigue apagándolos todos.
+  // de 60 días, sale solo y lo guardado se borra. «✕ Desactivar tema» de
+  // Usuarios sigue apagándolos todos.
+  // 27-10-2026: eran 15 días («ninguna temporada dura más de 8»), pero la
+  // Navidad ahora dura 55 (1-11 al 25-12): quitada el 2 de noviembre, volvía
+  // sola el 18. La misma temporada no se repite antes de un año.
   var quitado = /^off:([a-z_]+):(\d{4})-(\d{2})-(\d{2})$/.exec(guardado || '');
   if(quitado){
     var hoy = getTemaFestivoHoy();
     var dia = new Date(+quitado[2], +quitado[3] - 1, +quitado[4]);
     var ahora = new Date(); ahora.setHours(0,0,0,0);
     var dias = _diasEntre(dia, ahora);
-    if(hoy && hoy === TEMAS_FESTIVOS[quitado[1]] && dias >= 0 && dias <= 15) return {tema: null, guardar: null};
+    if(hoy && hoy === TEMAS_FESTIVOS[quitado[1]] && dias >= 0 && dias <= 60) return {tema: null, guardar: null};
     return {tema: hoy, guardar: ''};
   }
   if(guardado && TEMAS_FESTIVOS[guardado]) return {tema: TEMAS_FESTIVOS[guardado], guardar: null};
@@ -13368,7 +13383,20 @@ var _ADORNOS_DISFRAZ = {
     + '<span class="dz-telarana dz-telarana-der"></span>'
     + '<span class="dz-murcielago dz-m1"></span>'
     + '<span class="dz-murcielago dz-m2"></span>'
-    + '<span class="dz-murcielago dz-m3"></span>'
+    + '<span class="dz-murcielago dz-m3"></span>',
+  // 27-10-2026: el cielo con la estrella y los copos (un pedazo más de la
+  // fila de la cabecera), el brillo de la guirnalda y las ramas de pino.
+  navidad: '<span class="dz-rama dz-rama-izq"></span>'
+    + '<span class="dz-rama dz-rama-der"></span>'
+    + '<span class="dz-luces dz-luces-a"></span>'
+    + '<span class="dz-luces dz-luces-b"></span>'
+    + '<span class="dz-cielo">'
+    + '<span class="dz-copo dz-c1"></span>'
+    + '<span class="dz-copo dz-c2"></span>'
+    + '<span class="dz-copo dz-c3"></span>'
+    + '<span class="dz-copo dz-c4"></span>'
+    + '<span class="dz-copo dz-c5"></span>'
+    + '</span>'
 };
 function _ponerDisfraz(skin){
   var raiz = document.documentElement;
