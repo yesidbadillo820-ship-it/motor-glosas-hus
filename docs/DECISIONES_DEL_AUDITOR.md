@@ -2891,6 +2891,13 @@ aquí y pasa a su frente.
   con soportes, para que él escoja. *(26-10-2026 · lo propuso Claude · decide
   Yesid)*
 
+  **Respuesta de Yesid (27-10-2026):** «ya que tenemos en indenixador
+  trabajando y buscando los soportes se deberia traer ese soporte e incluso la
+  hoja y pagina de donde esta». Ninguna de las dos opciones: la frase nombra el
+  soporte real que encontró el indexador, con su hoja y su página. Cómo se
+  hace, y qué dice cuando el indexador no lo encuentra, va en
+  `bitacora/2026-10-27_1131_pendientes-del-27-10-soportes-con-pagina-dispensario-textos-.md`.
+
 ### ADRES y demás
 
 - **P-33 · Cuentas del ADRES con pocos servicios registrados.** Falta saber por
@@ -3503,6 +3510,10 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
   *Mientras tanto:* queda como «FIDEICOMISO», aparte, y no se ve en la
   pantalla. Ninguna propuesta cambia. *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*
+
+  27-10-2026: Yesid pidió «volver a enviar los codigos del cmd para asi salir
+  de dudas y leer los pdf». Se le dio el comando que copia ese PDF; se resuelve
+  leyéndolo.
 - **P-116 · ¿«DISPENSARIO MEDICO BUCARAMANGA» en todo el motor?** Yesid pidió
   el 26-10 que «las de dispensario deben decir, DISPENSARIO MEDICO
   BUCARAMANGA porque tambien hay dispensario naval y aero». En «Contratos y
@@ -3512,3 +3523,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
   *Mientras tanto:* la pantalla traduce el nombre para buscar los números del
   contrato en la malla. *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*
+
+  **Respuesta de Yesid (27-10-2026):** «determinar». Lo determina Claude con el
+  mapa del motor; lo que se aplique queda como «lo propuso Claude» en la
+  bitácora del 27-10.
