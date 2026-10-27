@@ -853,6 +853,15 @@ def main() -> int:
     # auditor deben quedar absolutas antes de pasárselas.
     args.excel = args.excel.expanduser().resolve()
     args.base = args.base.expanduser().resolve()
+    # 27-10-2026, en el PC: con una ruta que no existía, el bot creaba la carpeta
+    # del paquete y gen_lote.py reventaba con un error de openpyxl en inglés.
+    if not args.excel.is_file() or args.excel.suffix.lower() not in (".xlsx", ".xlsm"):
+        print(
+            f"No encuentro el export del lote (un .xlsx): {args.excel}\n"
+            "Revise la ruta, póngala entre comillas, y si el archivo es .xls ábralo en "
+            "Excel y guárdelo como .xlsx."
+        )
+        return 1
 
     asegurar_dependencias()
     from extraer_factura_pdf import extraer_datos_factura
