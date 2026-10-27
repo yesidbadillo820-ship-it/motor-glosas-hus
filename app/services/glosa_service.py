@@ -23,6 +23,8 @@ from app.services.auditor_forense import sin_mapa_con_texto
 from app.services.citation_verifier import CITA_DE_CLAUSULA
 from app.services import grabadora_glosas as _grab
 from app.services import uvb as _uvb
+from app.services.pagador_normalizer import nombra_otra_unidad as _nombra_otra_unidad
+from app.services.pagador_normalizer import nombre_visible as _nombre_visible
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_forma_de_cups
@@ -8412,7 +8414,7 @@ def _parrafo_contrato_ajeno(texto_glosa: str, ficha_contrato: Optional[dict], ep
             f"DICHO CONTRATO SE ENCUENTRA SUSCRITO CON {titular.upper()}, "
             "PERSONA JURÍDICA DISTINTA DE LA ENTIDAD OBJETANTE."
         )
-    _con_eps = f" SUSCRITO CON {eps.upper()}" if eps.strip() else ""
+    _con_eps = f" SUSCRITO CON {_nombre_visible(eps.strip()).upper()}" if eps.strip() else ""
     partes.append(f"LA RELACIÓN CONTRACTUAL APLICABLE ES EL {_limpio_real.upper()}{_con_eps}.")
     partes.append(
         "TODA CAUSAL DERIVADA DE UN CONTRATO AJENO CARECE DE VALIDEZ FRENTE AL "
@@ -8516,7 +8518,11 @@ def _parrafo_cobertura_soat(eps: str, con_certificado: bool) -> str:
     # 08-09-2026: con la EPS en «OTRA / SIN DEFINIR» salía «SE SOLICITA A
     # OTRA / SIN DEFINIR PRECISAR EL TOPE» — el marcador de la pantalla en el
     # texto radicable, como si fuera el nombre de la entidad.
-    ent = ENTIDAD_SIN_IDENTIFICAR if _es_eps_generica(eps) else str(eps).upper().strip()
+    ent = (
+        ENTIDAD_SIN_IDENTIFICAR
+        if _es_eps_generica(eps)
+        else _nombre_visible(str(eps).upper().strip())
+    )
     base = (
         "EN CUANTO A LA OBJECIÓN POR TOPES DEL SOAT Y DEL ADRES: EL ORDEN DE "
         "COBERTURA EN ACCIDENTES DE TRÁNSITO ES EL QUE FIJA EL DECRETO 780 DE 2016 "
@@ -10484,7 +10490,7 @@ def _rellenar_placeholders(texto: str, eps: str = "", codigo: str = "", valor: s
     if not texto or "[" not in texto:
         return texto
 
-    eps_up = (eps or "").upper().strip()
+    eps_up = _nombre_visible((eps or "").upper().strip())
     eps_txt = eps_up if eps_up and eps_up not in ("OTRA / SIN DEFINIR", "OTRA") else ""
     codigo_txt = (codigo or "").strip()
     if codigo_txt.upper() in ("", "N/A"):
@@ -10935,7 +10941,7 @@ def generar_texto_tarifa_match(
     # la primera palabra es un número, se le antepone «CONTRATO».
     if re.match(r"\s*\S*\d", contrato):
         contrato = f"CONTRATO {contrato.strip()}"
-    eps = t.get("eps") or "LA ENTIDAD PAGADORA"
+    eps = _nombre_visible(t.get("eps") or "") or "LA ENTIDAD PAGADORA"
     cups = t.get("codigo_cups") or "—"
     desc = (t.get("descripcion") or "el servicio facturado").upper()
     modalidad = t.get("modalidad") or "pactada"
@@ -11701,6 +11707,10 @@ def _es_dispensario_medico(eps: str) -> bool:
     if not eps:
         return False
     e = eps.upper().strip()
+    # P-116: a otro dispensario (Bogotá, Bahía Málaga, naval, aéreo) no le cae
+    # el texto fijo del de Bucaramanga.
+    if _nombra_otra_unidad(e):
+        return False
     return "DISPENSARIO MEDICO" in e or "DMBUG" in e or "DIGSA" in e or "U220311" in e
 
 
@@ -21101,7 +21111,9 @@ class GlosaService:
                 if _eps_input in ("", "OTRA / SIN DEFINIR", "OTRA", "SIN DEFINIR"):
                     _eps_detectada = _detectar_pagador_en_texto(_texto_glosa_input_lh)
                 if _eps_detectada:
-                    _dict_i = _sustituir_eps_generica_en_dictamen(dictamen, _eps_detectada)
+                    _dict_i = _sustituir_eps_generica_en_dictamen(
+                        dictamen, _nombre_visible(_eps_detectada)
+                    )
                     if _dict_i != dictamen:
                         dictamen = _dict_i
             except Exception as _e_eh:

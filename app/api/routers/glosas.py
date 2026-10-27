@@ -27,6 +27,7 @@ from app.core.logging_utils import set_request_id, logger
 from app.api.deps import get_usuario_actual, get_auditor_o_superior, get_coordinador_o_admin
 from app.services.rate_limit_ia import consumir_cupo_ia as _consumir_cupo_ia
 from app.services.detector_requiere_soportes import sin_dictamen_real
+from app.services.pagador_normalizer import nombra_otra_unidad
 from app.models.db import (
     UsuarioRecord,
     GlosaRecord,
@@ -122,6 +123,10 @@ def _normalizar_eps(valor: str) -> str:
         return ""
     texto = re.sub(r"\s+", " ", str(valor).upper().strip())
     for patron, clave in _EPS_ALIASES:
+        # P-116: otro dispensario (Bogotá, Bahía Málaga, naval, aéreo) no se
+        # guarda con la clave del de Bucaramanga: se perdía cuál era.
+        if clave == "DISPENSARIO MEDICO" and nombra_otra_unidad(texto):
+            continue
         if patron in texto:
             return clave
     return texto

@@ -34,6 +34,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
+from app.services.pagador_normalizer import nombra_otra_unidad
+
 # Fecha del documento del que salieron estos datos. Sirve para que la pantalla
 # pueda decir "malla al 28-jul-2026" y para saber cuándo toca actualizarla.
 FECHA_MALLA = date(2026, 7, 28)
@@ -546,6 +548,12 @@ def contratos_de(pagador: str) -> list[Contrato]:
         return all(t in palabras for t in n.split())
 
     encontrados = [c for c in MALLA if _encaja(c.pagador) or any(_encaja(a) for a in c.alias)]
+    # P-116 (27-10-2026). Yesid: «tambien hay dispensario naval y aero». Un
+    # dispensario de otra unidad (Nivel II Bogotá, Bahía Málaga, naval, aéreo),
+    # con NIT propio, entraba por el alias «DISPENSARIO» y recibía el contrato
+    # del de Bucaramanga.
+    if nombra_otra_unidad(pagador):
+        encontrados = [c for c in encontrados if c.pagador != "DISPENSARIO MEDICO"]
 
     # El orden importa y no es "el nombre más largo primero". La Policía tiene
     # DOS contratos: uno de oncología y otro de mediana y alta complejidad.
