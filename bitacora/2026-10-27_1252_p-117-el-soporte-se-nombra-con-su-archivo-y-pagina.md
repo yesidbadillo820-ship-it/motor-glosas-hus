@@ -50,12 +50,23 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
 #### LO QUE SIGUE
 - **Correr el caso real** (sesión normal, sin permisos de administrador; recorre Y: una vez y lee los PDF de las facturas, así que **puede tardar varios minutos**, y no sube nada al portal):
 
+  Primero se ubica el export del lote. El 27-10 el comando con el nombre exacto («GLOSAS_Y_DEVOLUCIONES_26*.xlsx») no encontró nada en Descargas, y el bot paró con «argument --excel: expected one argument». Este comando solo lista, no toca nada:
+
   ```
   cd C:\motor-glosas\repo
   .\tools\autodeploy_motor_local.cmd YA
-  $export = Get-ChildItem "D:\USUARIO CARTERA\Downloads" -Filter "GLOSAS_Y_DEVOLUCIONES_26*.xlsx" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-  py tools\glosas_dispensario\bot_lote_dispensario.py --excel $export.FullName --gi REVISION_SOPORTES_26OCT --sin-cargue
+  Test-Path tools\glosas_dispensario\ubicar_pruebas.py
+  Get-ChildItem "D:\USUARIO CARTERA\Downloads","D:\USUARIO CARTERA\Documents" -Filter "*GLOSAS*.xlsx" -Recurse -Depth 2 -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 15 LastWriteTime, FullName | Format-Table -AutoSize -Wrap
   ```
+
+  La lista del PC (27-10) dio el export del lote: `D:\USUARIO CARTERA\Downloads\GLOSAS Y DEVOLUCIONES 26 OCTUBRE.xlsx` (26-10, 2:32 p. m.). Con esa ruta, entre comillas:
+
+  ```
+  cd C:\motor-glosas\repo
+  py tools\glosas_dispensario\bot_lote_dispensario.py --excel "D:\USUARIO CARTERA\Downloads\GLOSAS Y DEVOLUCIONES 26 OCTUBRE.xlsx" --gi REVISION_SOPORTES_26OCT --sin-cargue
+  ```
+
+  (El 27-10 se corrió una vez con el texto «<ruta del export>» copiado tal cual. El bot creó la carpeta y `gen_lote.py` reventó con un error de openpyxl. Desde ese día el bot avisa en claro si el export no existe o no es .xlsx, y no crea nada.)
 
   El resultado queda en `D:\USUARIO CARTERA\Documents\REVISION_SOPORTES_26OCT\respuestas_glosa_REVISION_SOPORTES_26OCT.xlsx`. Allí se miran las hojas SOPORTES CITADOS y CONTROL.
 - Con ese caso revisado, se arma el paquete del lote con su GI real y se corre el piloto con la HUS0000567246.
@@ -66,7 +77,10 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
   - nuevas `oracion_de_las_pruebas`, `no_hallados`, `con_las_pruebas`, `argumento` y `_argumento`; `redactar` usa `_argumento`;
   - plantillas sin «se aporta», «se anexa» ni «se remite»: TARIFA (con contrato), TARIFA_SALDO, MISCODIFICACION, ESTANCIA_CAUSACION, INSUMO_MEDICAMENTO, MATERIALES, SOPORTE, LISTA_PRECIOS (con su par sin contrato), TARIFA_DISPOSITIVO y PERTINENCIA.
 - `tools/glosas_dispensario/ubicar_pruebas.py` (nuevo): `leer_pdfs`, `ubicar_pruebas` y `aviso_de_lo_no_hallado`.
-- `tools/glosas_dispensario/bot_lote_dispensario.py`: paso 3b `poner_pruebas_en_excel` (con `_tipo_de_la_plantilla`); se quitó `frase_anclaje`, que era código sin uso, junto con su prueba.
+- `tools/glosas_dispensario/bot_lote_dispensario.py`:
+  - paso 3b `poner_pruebas_en_excel` (con `_tipo_de_la_plantilla`);
+  - se quitó `frase_anclaje`, que era código sin uso, junto con su prueba;
+  - desde el 27-10 en la tarde, `--excel` se revisa antes de crear la carpeta: debe existir y ser un .xlsx.
 - `tools/glosas_dispensario/gen_lote.py`: `_AFIRMA_QUE_SE_ADJUNTA` en el control de formato.
 - `app/services/ubicacion_soportes.py`: `paginas_planas` y `primera_pagina` públicas, con preferencia por la página que nombra un texto; `ubicar_documentos` las usa y devuelve lo mismo que antes.
 - `docs/ENTREGA_MODULO_GLOSAS_DISPENSARIO_SIMED.md` §8.2: la nota del 27-10.

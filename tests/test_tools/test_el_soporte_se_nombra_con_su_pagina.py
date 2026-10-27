@@ -317,3 +317,33 @@ def test_el_bot_no_toca_lo_que_no_invoca_soportes(tmp_path):
     assert bot.poner_pruebas_en_excel(
         ruta, [dict(factura="HUS1", num=1, code="TA0801", cups="890201", tipo=tipo)], {}
     ) == (0, 0)
+
+
+# ─── Una ruta que no existe se dice en claro, antes de crear nada ───────────
+
+
+@pytest.mark.parametrize("nombre", ["<ruta del export>", "no_existe.xlsx", "lote.xls"])
+def test_el_bot_avisa_si_el_export_no_existe_o_no_es_xlsx(tmp_path, monkeypatch, capsys, nombre):
+    """27-10-2026, en el PC: con `--excel "<ruta del export>"` el bot creó la
+    carpeta del paquete y gen_lote.py reventó con «openpyxl does not support
+    file format». Ahora para antes, sin crear la carpeta, y dice qué pasó."""
+    import bot_lote_dispensario as bot
+
+    ruta = tmp_path / nombre
+    if nombre.endswith(".xls"):
+        ruta.write_bytes(b"viejo")
+    argv = [
+        "bot",
+        "--excel",
+        str(ruta),
+        "--gi",
+        "GI-PRUEBA",
+        "--base",
+        str(tmp_path),
+        "--sin-cargue",
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
+    assert bot.main() == 1
+    salida = capsys.readouterr().out
+    assert "export" in salida.lower() and str(ruta) in salida
+    assert not (tmp_path / "GI-PRUEBA").exists()
