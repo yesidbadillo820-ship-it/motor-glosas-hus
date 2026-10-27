@@ -2377,6 +2377,30 @@ preguntarle a los PDF (MP-09).
     `2026-10-20_1218_claude-por-vertex-ruta-alterna`.
   - Pendiente de confirmar con una glosa real en el PC.
 
+- **MP-12 · Los temas de temporada tienen que notarse en toda la pantalla.**
+  Yesid, 27-10-2026:
+  - «habria una posibilidad de cambiarle como el color a el motor y colocarle
+    algo asi de hallowean, como algo muy tematico?»;
+  - sobre el tema que había: «si se nota el tema solo que no es algo muy
+    visible y no genera nada de cambios es como que solo sale una calbaza y
+    ya»;
+  - «y cuando se acabe el mes automáticamente se coloque un tema bien
+    navideño».
+
+  Lo que sigue lo propuso Claude el 27-10, y Yesid todavía no lo ha visto:
+  - **Halloween (25 al 31 de octubre):** se cambia toda la apariencia del
+    motor:
+    - la cabecera y el menú quedan de noche;
+    - los colores pasan a naranja y morado;
+    - hay telarañas, murciélagos y una araña.
+  - **Navidad:** se pone sola desde el 1 de noviembre hasta el 25 de
+    diciembre, con el mismo cambio completo. Antes iba del 18 al 25 de
+    diciembre. Del 26 de diciembre al 2 de enero sigue Año Nuevo, como estaba.
+  - **El papel no se disfraza** (regla del 06-10): el escrito para la EPS
+    sigue blanco con letra oscura, y al imprimir no sale nada del tema.
+  - **El tema se puede quitar:** «✕ Desactivar tema» queda apagado aunque la
+    fecha caiga en temporada.
+
 ### 5.9 Pre-auditoría SINAC: oficio de devolución
 
 - **PA-01 · El oficio de devolución imprime la observación completa.** Yesid
