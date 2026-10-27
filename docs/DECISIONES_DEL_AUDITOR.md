@@ -2929,7 +2929,8 @@ aquí y pasa a su frente.
   confirme que son lo que el texto dice. Si no lo son, se quita.
 
   **Respuesta de Yesid (27-10-2026) sobre el DQX:** «sí, la página 3 es la
-  descripción quirúrgica». Falta la página 10 del PDX.
+  descripción quirúrgica». **Y sobre el PDX:** «sí, la página 10 del PDX es el
+  resultado». → *Sin preguntar:* la regla del tipo de archivo queda.
 
 ### ADRES y demás
 

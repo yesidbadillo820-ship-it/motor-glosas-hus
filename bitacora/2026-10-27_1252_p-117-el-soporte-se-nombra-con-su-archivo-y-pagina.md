@@ -99,9 +99,9 @@ Con el arreglo deberían salir 33 de 38. Falta comprobarlo en la tercera corrida
 #### PENDIENTE
 - **Mirar a ojo dos páginas** antes de dar por buena la regla del tipo de archivo:
   - el DQX de la HUS0000568235, página 3: **confirmado.** Yesid, 27-10: «sí, la página 3 es la descripción quirúrgica»;
-  - el PDX de la HUS0000568218, página 10: ¿es el resultado del 901221H? Falta.
+  - el PDX de la HUS0000568218, página 10: **confirmado.** Yesid, 27-10: «sí, la página 10 del PDX es el resultado».
 
-  Si la del PDX no lo es, la regla se quita para el PDX.
+  La regla queda.
 - **La tercera corrida**, con el arreglo, para comprobar el 33 de 38. Primer vencimiento del lote: 03-11.
 - **El 21519H** no aparece en ningún soporte, solo en la factura. Quizá el resultado lo nombra por su descripción y no por el código. No se cambió.
 - **Si lo que está en Y: es lo mismo que se radicó** a la entidad. Si no lo es, «de los soportes radicados con la factura» sería falso. No está comprobado.
