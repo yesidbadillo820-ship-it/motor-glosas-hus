@@ -1510,6 +1510,18 @@ fue precisando. Lo propio de cada entidad está en su frente.
   día, al ver el archivo: «en mutual la glosa esta por 23.595.888 y el archivo
   que usted me entrego da menos» —era AXA—. Cómo se completa lo propuso
   Claude.)*
+- **OT-07 · SIIFA: las glosas de EPS SURA formuladas en marzo y subidas a SIIFA
+  el 07-10 van como dijo la clínica.** Son 37: 7 de Girón ($127.950,
+  formuladas el 02-03-2026) y 30 de Socorro ($27.929.622, entre ellas
+  DHMB1034921). Van con el código y el texto que puso cada clínica, y no con
+  RE9502 por extemporáneas. En Girón son RE9602 en las de tarifa y RE9901 en
+  las SO6101; en Socorro, RE9901. → *Sin preguntar:* estas 37 se cargan así.
+  Si otra tanda de glosas viejas llega tarde a SIIFA, se hace lo mismo y se
+  avisa en una línea: eso lo propuso Claude. *(27-10-2026 · chat. La
+  pregunta fue «¿van como dijo la clínica, o con RE9502 (extemporánea)?», y
+  también se le dijo «Es la misma pregunta que las 30 de Socorro». Respondió:
+  «van como dijo la clínica».)*
+
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
