@@ -410,15 +410,8 @@ def buscar_tarifa_propia_hus(cups_o_codigo_ips: str) -> dict | None:
     # Catálogo institucional completo (TARIFAS_HUS.xlsx). Se busca por CUPS.
     catalogo = tarifas_propias_hus_completas()
     fila = catalogo.get(k) or catalogo.get(_cups_base(k))
-    if fila and _cups_base(k) in _DESCRIPCION_DE_OTRO_CUPS:
-        try:
-            from app.services.cups_soat_service import descripcion_cups
-
-            oficial = descripcion_cups(_cups_base(k))
-        except Exception:  # noqa: BLE001 — sin la tabla, la del catálogo
-            oficial = ""
-        if oficial:
-            fila = {**fila, "descripcion": oficial}
+    if fila:
+        fila = {**fila, "descripcion": descripcion_del_catalogo_propio(k, fila)}
     if not fila:
         # Sin fila en el catálogo, la variante de subespecialidad escrita a mano.
         for var in (k + "H1", k + "H2", k + "H3"):
@@ -434,11 +427,42 @@ def buscar_tarifa_propia_hus(cups_o_codigo_ips: str) -> dict | None:
             "valor_pesos_2026": int(fila["valor"]),
             "descripcion": fila.get("descripcion", ""),
             "norma": f"Tarifa propia HUS 2026 ({fila.get('tipo', 'PROPIA')})",
-            "resolucion": _RESOLUCIONES.get(
-                fila.get("norma", ""), "Resolución 054 de 2026 + Resolución 124 de 2026 ESE HUS"
-            ),
+            "resolucion": resolucion_del_catalogo_propio(fila),
         }
     return None
+
+
+def descripcion_del_catalogo_propio(cups: str, fila: dict) -> str:
+    """La descripción de una fila del catálogo institucional, con la oficial del
+    CUPS cuando la fila trae la de otro (`_DESCRIPCION_DE_OTRO_CUPS`)."""
+    descripcion = str((fila or {}).get("descripcion") or "")
+    if _cups_base(cups) in _DESCRIPCION_DE_OTRO_CUPS:
+        try:
+            from app.services.cups_soat_service import descripcion_cups
+
+            oficial = descripcion_cups(_cups_base(cups))
+        except Exception:  # noqa: BLE001 — sin la tabla, la del catálogo
+            oficial = ""
+        if oficial:
+            return oficial
+    return descripcion
+
+
+def resolucion_del_catalogo_propio(fila: dict) -> str:
+    """De qué resolución sale una fila del catálogo institucional."""
+    return _RESOLUCIONES.get(
+        str((fila or {}).get("norma") or ""),
+        "Resolución 054 de 2026 + Resolución 124 de 2026 ESE HUS",
+    )
+
+
+def nombre_de_la_resolucion(clave: str) -> str:
+    """«RES_124_2026» → «Resolución 124 de 2026 ESE HUS». Lo que no tiene esa
+    forma sale igual."""
+    m = re.fullmatch(r"RES_(\d+)_(\d{4})", str(clave or "").strip().upper())
+    if not m:
+        return str(clave or "")
+    return f"Resolución {m.group(1)} de {m.group(2)} ESE HUS"
 
 
 # 09-10-2026: filas del catálogo que traen la descripción de OTRO CUPS. La del

@@ -87,6 +87,11 @@ def test_la_carpeta_dice_el_pagador_como_la_malla():
     )
 
 
+def test_el_fideicomiso_viejo_es_de_ppl():
+    """P-115 (27-10): el PDF de esa carpeta es el otrosí 13 al IPS-001B-2022 de PPL."""
+    assert cs.pagador_de_la_carpeta("FIDEICOMISO") == "PPL"
+
+
 def test_cada_policia_busca_solo_los_numeros_de_su_contrato():
     """La malla empareja por palabras: «POLICIA NACIONAL» traía también el
     número del contrato de oncología, y una minuta de oncología guardada con

@@ -28,6 +28,7 @@ Modalidades soportadas:
 from __future__ import annotations
 
 import unicodedata
+from datetime import date
 from typing import Optional
 
 
@@ -44,7 +45,12 @@ from app.services.liquidador_cirugias import liquidar_cirugia
 from app.services.homologador_cups import DESCRIPCIONES_CUPS_2025
 from app.services.tarifas_oficiales import (
     TARIFAS_PROPIAS_HUS,
+    base_soat_2026_de_un_cups,
+    descripcion_del_catalogo_propio,
     es_atencion_integral,
+    nombre_de_la_resolucion,
+    pactado_soat,
+    resolucion_del_catalogo_propio,
     tarifas_propias_hus_completas,
     tarifas_soat_2026_completas,
 )
@@ -52,6 +58,7 @@ from app.services.uvb import (
     anio_con_unidad_propia,
     calcular_soat_con_factor,
     calcular_propia_hus,
+    calcular_valor_pesos,
     valor_smdlv_vigente,
     valor_uvb_vigente,
 )
@@ -76,7 +83,9 @@ def _matchea(texto_buscado: str, codigo: str, descripcion: str) -> bool:
     q = _sin_tildes(texto_buscado).strip()
     if not q:
         return True
-    if q in _sin_tildes(codigo):
+    # 27-10-2026: el código se busca por el principio. Por subcadena, el SOAT
+    # «21102» traía también la iridotomía «121102».
+    if _sin_tildes(codigo).startswith(q):
         return True
     desc_up = _sin_tildes(descripcion)
     if q in desc_up:
@@ -86,23 +95,85 @@ def _matchea(texto_buscado: str, codigo: str, descripcion: str) -> bool:
     return all(t in desc_up for t in tokens) if tokens else False
 
 
+def _cop(valor: float) -> str:
+    """$99.907,5 — en formato colombiano, con los decimales que tenga."""
+    entero = int(valor)
+    decimales = f"{abs(valor) - abs(entero):.4f}"[2:].rstrip("0")
+    texto = "$" + f"{entero:,}".replace(",", ".")
+    return f"{texto},{decimales}" if decimales else texto
+
+
+def _numero(valor: float) -> str:
+    """8.25 → «8,25»."""
+    return f"{valor:g}".replace(".", ",")
+
+
+def _texto_del_porcentaje(pct: float) -> str:
+    """−5 → «SOAT −5 %»; 0 → «SOAT pleno»."""
+    if not pct:
+        return "SOAT pleno"
+    signo = "+" if pct > 0 else "\u2212"
+    return f"SOAT {signo}{_numero(abs(pct))} %"
+
+
+def _cuenta_del_porcentaje(valor_pleno: int, pct: float) -> tuple[int, str]:
+    """El porcentaje del contrato sobre la tarifa plena, y la cuenta escrita.
+
+    Es la cuenta de `uvb.aplicar_porcentaje` (regla de Yesid del 05-10-2026):
+    el porcentaje sobre la tarifa ya a la centena, y otra vez a la centena.
+    """
+    valor = pactado_soat(valor_pleno, pct)
+    exacto = valor_pleno * (100 + pct) / 100
+    return valor, (
+        f"con {_texto_del_porcentaje(pct)}: {_cop(valor_pleno)} × {_numero(100 + pct)} % = "
+        f"{_cop(exacto)} → {_cop(valor)}"
+    )
+
+
 def _liquidar_soat(factor_uvb: float, pct: float, anio: int) -> dict:
-    """Aplica fórmula SOAT con porcentaje contractual."""
+    """Aplica fórmula SOAT con porcentaje contractual.
+
+    27-10-2026: la fórmula escribe la cuenta que de verdad se hizo —las dos
+    centenas—. La de antes, «UVB × $12.110 × (1 + -5.0/100)», rehecha a mano
+    daba $100 de diferencia en 1.475 combinaciones de código y porcentaje.
+    """
     valor = calcular_soat_con_factor(factor_uvb, pct, anio)
+    uvb = valor_uvb_vigente(anio)
+    pleno = calcular_valor_pesos(factor_uvb, anio)
+    formula = f"{_numero(factor_uvb)} UVB × {_cop(uvb)} = {_cop(factor_uvb * uvb)} → {_cop(pleno)}"
+    if pct:
+        formula += "; " + _cuenta_del_porcentaje(pleno, pct)[1]
     return {
         "modalidad": "SOAT_PCT" if pct != 0 else "SOAT_PLENO",
         "factor_uvb": float(factor_uvb),
-        "uvb_vigente": valor_uvb_vigente(anio),
+        "uvb_vigente": uvb,
         "porcentaje_aplicado": float(pct),
         "valor_pesos": valor,
-        "formula": (
-            f"{factor_uvb} UVB × ${valor_uvb_vigente(anio):,} × "
-            f"(1 + {pct}/100) → centena más próxima = ${valor:,}"
-        ).replace(",", "."),
+        "formula": formula + " (cada paso a la centena más próxima)",
     }
 
 
-def _liquidar_propia(factor_smdlv: float, anio: int) -> dict:
+def _liquidar_propia(
+    factor_smdlv: float, anio: int, valor_oficial: int = 0, resolucion: str = ""
+) -> dict:
+    """Tarifa propia por SMDLV.
+
+    27-10-2026: con el valor oficial de la Resolución, sale ese —el mismo que
+    usa el dictamen (`buscar_tarifa_propia_hus`)—. Antes se recalculaba como
+    factor × SMDLV aproximado y 76 de las 84 no cuadraban (hasta $6.900).
+    """
+    if valor_oficial and anio == 2026:
+        return {
+            "modalidad": "PROPIA_HUS",
+            "factor_smdlv": float(factor_smdlv),
+            "smdlv_vigente": valor_smdlv_vigente(anio),
+            "valor_pesos": int(valor_oficial),
+            "formula": (
+                f"Valor oficial de la {resolucion or 'resolución de tarifas del HUS'}: "
+                f"{_cop(valor_oficial)} ({_numero(factor_smdlv)} SMDLV). Es un valor fijo "
+                "en pesos: no se le aplica el porcentaje SOAT del contrato."
+            ),
+        }
     valor = calcular_propia_hus(factor_smdlv, anio)
     return {
         "modalidad": "PROPIA_HUS",
@@ -113,6 +184,89 @@ def _liquidar_propia(factor_smdlv: float, anio: int) -> dict:
             f"{factor_smdlv} SMDLV × ${valor_smdlv_vigente(anio):,} → "
             f"centena más próxima = ${valor:,}"
         ).replace(",", "."),
+    }
+
+
+def _fecha(valor) -> str:
+    return valor.strftime("%d-%m-%Y") if valor else ""
+
+
+def _vencido(fila: TarifaContratadaRecord) -> bool:
+    hasta = fila.vigencia_hasta
+    return bool(hasta) and hasta.date() < date.today()
+
+
+def _tarifa_pactada(fila: TarifaContratadaRecord, anio: int, pct: float) -> dict:
+    """Una fila de `tarifas_contratadas` como la ve el auditor.
+
+    27-10-2026. La pactada «SOAT −5 %» (SOAT_PORCENTAJE) guarda $0 en
+    `valor_pactado` y salía en $0, resaltada como lo que el hospital tiene derecho
+    a cobrar. Se calcula con la tarifa SOAT plena del CUPS y la regla del 05-10;
+    si el CUPS no tiene una sola equivalencia SOAT, no se elige una: se dice el
+    porcentaje sin cifra. Con el contrato vencido no se llama pactada (MG-06).
+    """
+    contrato = fila.contrato_numero or "s/n"
+    entidad = fila.eps or "la EPS"
+    vigencia = ""
+    if fila.vigencia_desde or fila.vigencia_hasta:
+        vigencia = (
+            f" Vigencia: del {_fecha(fila.vigencia_desde) or '—'} "
+            f"al {_fecha(fila.vigencia_hasta) or '—'}."
+        )
+    factor_texto = fila.tipo_tarifa or "pactado"
+    if fila.tipo_tarifa == "SOAT_PORCENTAJE":
+        pct_contrato = float(fila.factor_ajuste or 0.0)
+        factor_texto = _texto_del_porcentaje(pct_contrato)
+        base = base_soat_2026_de_un_cups(fila.codigo_cups)
+        if base:
+            valor, cuenta = _cuenta_del_porcentaje(base["valor_pleno"], pct_contrato)
+            detalle = (
+                f"Pactado {factor_texto} en el contrato {contrato} con {entidad}. "
+                f"Tarifa SOAT plena 2026 del código {base['codigo_soat']}: "
+                f"{_cop(base['valor_pleno'])}; {cuenta}."
+            )
+        else:
+            valor = None
+            detalle = (
+                f"Pactado {factor_texto} en el contrato {contrato} con {entidad}. Este CUPS "
+                "no tiene una sola equivalencia SOAT: aplique el porcentaje a la referencia "
+                "SOAT que corresponda, en las filas de abajo."
+            )
+    else:
+        valor = int(round(fila.valor_pactado)) if fila.valor_pactado is not None else None
+        detalle = (
+            f"Valor pactado en el contrato {contrato} con {entidad} "
+            f"(modalidad {fila.modalidad or 'no indicada'})."
+        )
+    if _vencido(fila):
+        catalogo = "CONTRATO_VENCIDO"
+        formula = (
+            f"{detalle} El contrato venció el {_fecha(fila.vigencia_hasta)}: esta cifra no "
+            "es lo pactado hoy. Sirve solo para servicios prestados mientras regía."
+        )
+    else:
+        catalogo = "PACTADO"
+        formula = (
+            f"{detalle} Es lo que el hospital tiene derecho a cobrar por este código; los "
+            "valores SOAT de abajo son la referencia del Manual, no lo pactado."
+        )
+    return {
+        "codigo": fila.codigo_cups or fila.codigo_ips or "",
+        "descripcion": fila.descripcion or "",
+        "norma": f"Contrato {contrato} · {fila.eps or ''}".strip(" ·"),
+        "catalogo": catalogo,
+        "modalidad": "PACTADO",
+        "eps": fila.eps,
+        "contrato_numero": fila.contrato_numero,
+        "tipo_tarifa": fila.tipo_tarifa,
+        "factor_texto": factor_texto,
+        "codigo_cups": fila.codigo_cups,
+        "factor_uvb": None,
+        "factor_smdlv": None,
+        "valor_pesos": valor,
+        "uvb_vigente": valor_uvb_vigente(anio),
+        "porcentaje_aplicado": pct,
+        "formula": formula + vigencia,
     }
 
 
@@ -163,12 +317,13 @@ def buscar_codigo(
     if mod in ("PROPIA", "PROPIA_HUS", "AMBOS", ""):
         for cod, (factor_smdlv, valor_pesos, desc, norma) in TARIFAS_PROPIAS_HUS.items():
             if _matchea(q, cod, desc):
-                liquidacion = _liquidar_propia(factor_smdlv, anio)
+                resolucion = nombre_de_la_resolucion(norma)
+                liquidacion = _liquidar_propia(factor_smdlv, anio, valor_pesos, resolucion)
                 matches.append(
                     {
                         "codigo": cod,
                         "descripcion": desc,
-                        "norma": norma,
+                        "norma": resolucion,
                         "catalogo": "PROPIA_HUS",
                         **liquidacion,
                     }
@@ -184,15 +339,23 @@ def buscar_codigo(
         for cups_p, fila_p in tarifas_propias_hus_completas().items():
             if agregadas >= 60:
                 break
-            if cups_p.upper() in ya_propia:
+            # La misma fila de la tabla escrita a mano (996101 = 996101H): una vez.
+            if (
+                cups_p.upper() in ya_propia
+                or str(fila_p.get("codigo_ips") or "").upper() in ya_propia
+            ):
                 continue
             if _matchea(q, cups_p, fila_p.get("descripcion", "")):
                 tipo_p = fila_p.get("tipo", "PROPIA")
                 matches.append(
                     {
                         "codigo": cups_p,
-                        "descripcion": fila_p.get("descripcion", ""),
-                        "norma": f"Tarifa propia HUS 2026 ({tipo_p})",
+                        # El mismo catálogo y los mismos arreglos que el dictamen.
+                        "descripcion": descripcion_del_catalogo_propio(cups_p, fila_p),
+                        "norma": (
+                            f"Tarifa propia HUS 2026 ({tipo_p}) · "
+                            f"{resolucion_del_catalogo_propio(fila_p)}"
+                        ),
                         "catalogo": "PROPIA_HUS",
                         "modalidad": "PROPIA_HUS_FIJA",
                         "codigo_cups": cups_p,
@@ -315,6 +478,7 @@ def buscar_codigo(
     codigos_para_pactado.discard("")
 
     pactadas: list[dict] = []
+    vencidas: list[dict] = []
     if codigos_para_pactado:
         consulta = db.query(TarifaContratadaRecord).filter(
             TarifaContratadaRecord.activa == 1,
@@ -326,33 +490,8 @@ def buscar_codigo(
         if eps:
             consulta = consulta.filter(TarifaContratadaRecord.eps.ilike(f"%{eps.strip()}%"))
         for fila in consulta.limit(limite).all():
-            valor = int(round(fila.valor_pactado)) if fila.valor_pactado is not None else None
-            pactadas.append(
-                {
-                    "codigo": fila.codigo_cups or fila.codigo_ips or "",
-                    "descripcion": fila.descripcion or "",
-                    "norma": (
-                        f"Contrato {fila.contrato_numero or 's/n'} · {fila.eps or ''}".strip(" ·")
-                    ),
-                    "catalogo": "PACTADO",
-                    "modalidad": "PACTADO",
-                    "eps": fila.eps,
-                    "contrato_numero": fila.contrato_numero,
-                    "tipo_tarifa": fila.tipo_tarifa,
-                    "codigo_cups": fila.codigo_cups,
-                    "factor_uvb": None,
-                    "factor_smdlv": None,
-                    "valor_pesos": valor,
-                    "uvb_vigente": valor_uvb_vigente(anio),
-                    "porcentaje_aplicado": pct,
-                    "formula": (
-                        f"Valor pactado en el contrato {fila.contrato_numero or 's/n'} con "
-                        f"{fila.eps or 'la EPS'} (modalidad {fila.modalidad or 'no indicada'}). "
-                        "Es lo que el hospital tiene derecho a cobrar por este código; los "
-                        "valores SOAT de abajo son la referencia del Manual, no lo pactado."
-                    ),
-                }
-            )
+            tarifa = _tarifa_pactada(fila, anio, pct)
+            (vencidas if tarifa["catalogo"] == "CONTRATO_VENCIDO" else pactadas).append(tarifa)
 
     # Orden: matches por código exacto primero, luego por descripción
     q_up = q.upper().strip()
@@ -371,7 +510,7 @@ def buscar_codigo(
     # en el catálogo CUPS curado, devolverlo como "sin tarifa local". El
     # gestor al menos confirma que el código existe y la descripción.
     fallback_cups = []
-    if not matches and not pactadas and q:
+    if not matches and not pactadas and not vencidas and q:
         for cod, desc in DESCRIPCIONES_CUPS_2025.items():
             if _matchea(q, cod, desc):
                 fallback_cups.append(
@@ -397,7 +536,7 @@ def buscar_codigo(
         # Limitar fallback a 30 para no saturar
         fallback_cups = fallback_cups[:30]
 
-    todos = pactadas + matches[:limite] + fallback_cups
+    todos = pactadas + matches[:limite] + vencidas + fallback_cups
     # Si piden un año del que no se conoce la UVB, se calcula con la del
     # último año conocido. Eso hay que decirlo: una factura de 2024
     # liquidada con la unidad de 2026 da una cifra que no se puede radicar.
@@ -419,7 +558,9 @@ def buscar_codigo(
         "uvb_vigente": valor_uvb_vigente(anio),
         "smdlv_vigente": valor_smdlv_vigente(anio),
         "total_resultados": len(matches),
+        "total_mostrados": min(len(matches), limite),
         "total_pactadas": len(pactadas),
+        "total_contratos_vencidos": len(vencidas),
         "total_fallback_cups": len(fallback_cups),
         "resultados": todos,
     }

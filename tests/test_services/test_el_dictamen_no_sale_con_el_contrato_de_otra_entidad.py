@@ -45,7 +45,9 @@ class TestElCasoDelAuditor:
             "El motor dejó FAMISANAR en una glosa del Dispensario. El dictamen "
             "sale con el contrato y la tarifa de otra entidad."
         )
-        assert eps == "DMBUG"
+        # P-116 (27-10-2026): la clave interna, no la sigla. La sigla se guardaba
+        # y se imprimía tal cual, y no llevaba al portal SIMED.
+        assert eps == "DISPENSARIO MEDICO"
 
     def test_y_trae_SU_contrato_no_el_de_famisanar(self):
         eps, _, _ = resolver_eps_efectiva("FAMISANAR EPS", "DISPENSARIO MEDICO FA0801 $275.000")
@@ -77,7 +79,7 @@ class TestLasFormasEnQueSeNombraLaSanidadMilitar:
     )
     def test_todas_llevan_al_mismo_canonico(self, texto):
         eps, _, _ = resolver_eps_efectiva("FAMISANAR EPS", texto)
-        assert eps == "DMBUG", (
+        assert eps == "DISPENSARIO MEDICO", (
             f"«{texto}» resolvió a {eps!r}. Si no es el canónico que ya usaba el "
             "motor, el contrato se busca con un nombre que la malla no conoce."
         )
@@ -200,7 +202,7 @@ class TestLaMismaEntidadConDosNombresNoEsContradiccion:
     def test_pero_el_Dispensario_de_verdad_sigue_detectandose(self):
         """El arreglo no puede deshacer lo que vino a arreglar."""
         eps, corrigio, _ = resolver_eps_efectiva("FAMISANAR EPS", "GLOSA DMBUG TA0801")
-        assert corrigio and eps == "DMBUG"
+        assert corrigio and eps == "DISPENSARIO MEDICO"
 
     def test_y_una_contradiccion_de_verdad_se_sigue_avisando(self):
         eps, corrigio, _ = resolver_eps_efectiva("FAMISANAR EPS", "COOSALUD AU0201 $555.000")

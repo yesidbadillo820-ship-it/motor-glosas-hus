@@ -60,6 +60,7 @@ from app.models.db import (
     ImportacionRecepcionRecord,
 )
 from app.services.contexto_contractual_enriquecido import _regimen_especial_texto
+from app.services.pagador_normalizer import nombra_otra_unidad, nombre_visible
 from app.services.detector_requiere_soportes import sin_dictamen_real
 from app.services.dictamen_secciones import extraer_seccion_por_codigo
 from app.services.glosa_ia_prompts import get_contrato
@@ -144,6 +145,9 @@ def _entidad_corta(eps: str) -> str:
     de la columna OBSERVACIÓN AUDITORÍA (p. ej. DMBUG, FOMAG)."""
     eu = (eps or "").upper().strip()
     for alias, sigla in _SIGLAS_ENTIDAD:
+        # P-116: otro dispensario no lleva la sigla del de Bucaramanga.
+        if sigla == "DMBUG" and nombra_otra_unidad(eu):
+            continue
         if alias in eu:
             return sigla
     # Primera palabra alfanumérica significativa (saltando códigos tipo
@@ -414,7 +418,10 @@ class _ContextoLote:
     # — piezas de texto reutilizadas por las dos hojas —
 
     def nombre_entidad(self) -> str:
-        nombre = self.md.get("razon_social_eps") or (self.eps or "ENTIDAD PAGADORA").upper()
+        # P-116: sin razón social cargada, el Dispensario sale con su nombre completo.
+        nombre = self.md.get("razon_social_eps") or nombre_visible(
+            (self.eps or "ENTIDAD PAGADORA").upper()
+        )
         nit = self.md.get("nit_eps") or (self.catalogo.get("nit") or "")
         if nit and nit.upper() != "N/D":
             return f"{nombre} (NIT {nit})"

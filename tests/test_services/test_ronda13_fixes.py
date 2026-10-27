@@ -436,7 +436,8 @@ class TestBugIAutoDeteccionEPS:
             _detectar_pagador_en_texto(
                 "DIRECCION DE SANIDAD EJERCITO DISPENSARIO MEDICO BUCARAMANGA"
             )
-            == "DMBUG"
+            # P-116 (27-10-2026): la clave interna; en el papel sale con su nombre.
+            == "DISPENSARIO MEDICO"
         )
 
     def test_detecta_fomag_o_magisterio(self):

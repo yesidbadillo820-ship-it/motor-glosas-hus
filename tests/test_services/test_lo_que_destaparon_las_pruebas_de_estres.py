@@ -364,7 +364,8 @@ class TestNoLlamarFacturadoAlValorObjetado:
     def test_sin_valor_no_inventa_una_cifra(self):
         """Regresión: el texto de respaldo cuando la glosa no trae valor."""
         t = generar_texto_injustificada(eps="OTRA / SIN DEFINIR", codigo="TA0301", valor="")
-        assert "EL VALOR INDICADO EN EL EXPEDIENTE" in t
+        # 27-10-2026: decía «POR VALOR OBJETADO DE EL VALOR INDICADO EN EL EXPEDIENTE».
+        assert "POR EL VALOR OBJETADO QUE CONSTA EN EL EXPEDIENTE" in t
 
     def test_el_resto_del_argumento_sigue_intacto(self):
         """No se puede perder el fundamento por arreglar una etiqueta."""
@@ -375,9 +376,12 @@ class TestNoLlamarFacturadoAlValorObjetado:
             "NO EXISTE CONTRATO PACTADO",
             "CIRCULAR EXTERNA 047 DE 2025",
             "DECRETO 780 DE 2016",
-            "ARTÍCULO 871",
+            "NO ES ADMISIBLE APLICAR DESCUENTOS UNILATERALES",
         ):
             assert pieza in t, pieza
+        # 27-10-2026: el escrito que dice que no hay contrato ya no invoca los
+        # principios del contrato (art. 871 C.Co., art. 1602 C.C.).
+        assert "ARTÍCULO 871" not in t and "1602" not in t
 
 
 class TestLasAseguradorasSoatSeDetectanSolas:

@@ -5560,7 +5560,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <h1>Consulta Normativa y Liquidador de Tarifas</h1>
             <div class="panel-hero-sub">
               💰 <b>Liquida en línea</b> tarifas SOAT (UVB) y Propias HUS (SMDLV) por código CUPS o descripción —
-              equivalente local a miscuentasmedicas.com con los catálogos del HUS (Res. 054/2026 + 124/2026, Manual
+              equivalente local a miscuentasmedicas.com con los catálogos del HUS (Res. 054, 124 y 283 de 2026, Manual
               SOAT 2026 Circular 047/2025). 📚 También <b>consulta cualquier norma</b>: artículo, decreto, resolución,
               circular o sentencia. Más de 100 normas indexadas y 150+ códigos CUPS 2025.
             </div>
@@ -5581,7 +5581,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             homologados hacen el puente. Puede escribir sin tildes. Las
             <b>cirugías</b> salen con su desglose por grupo quirúrgico (sala +
             cirujano + ayudantía + anestesiólogo + materiales). Incluye las
-            <b>tarifas propias del HUS</b> (~1.900, valor fijo, aplican a
+            <b>tarifas propias del HUS</b> (2.594 de las Res. 054, 124 y 283 de 2026; valor fijo, aplican a
             <b>todas las EPS</b> con «tarifas propias»: COOSALUD, COMPENSAR,
             SALUD MÍA, AURORA, PPL, FAMISANAR…) y la <b>tarifa pactada</b> de
             cada contrato.
@@ -5590,7 +5590,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.7rem;margin-bottom:.8rem">
             <div class="field" style="margin:0">
               <label for="liq-q" style="font-size:.7rem">Código o descripción</label>
-              <input id="liq-q" type="text" placeholder="Ej: 873420, 21102 o 'radiografía de rodilla'" oninput="if(event.key==='Enter')liquidarTarifa();" />
+              <input id="liq-q" type="text" placeholder="Ej: 873420, 21102 o 'radiografía de rodilla'" onkeydown="if(event.key==='Enter')liquidarTarifa();" />
             </div>
             <div class="field" style="margin:0">
               <label for="liq-modalidad" style="font-size:.7rem">Modalidad</label>
@@ -5617,10 +5617,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <button class="btn-secondary" onclick="liquidarTarifa('soat-pleno')">SOAT pleno</button>
             <button class="btn-secondary" onclick="liquidarTarifa('soat-menos5')">SOAT -5%</button>
             <button class="btn-secondary" onclick="liquidarTarifa('soat-mas10')">SOAT +10%</button>
-            <span style="margin-left:auto;font-size:.7rem;color:var(--text3);align-self:center">UVB 2026: $12.110 · SMDLV 2026: $58.375</span>
+            <span id="liq-unidades" style="margin-left:auto;font-size:.7rem;color:var(--text3);align-self:center">UVB 2026: $12.110 · SMDLV 2026: $58.375 (aproximado)</span>
           </div>
 
-          <div id="liq-resultados" style="margin-top:.8rem"></div>
+          <div id="liq-resultados" aria-live="polite" style="margin-top:.8rem"></div>
         </div>
 
         <div class="form-card">
@@ -5649,7 +5649,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           </div>
         </div>
 
-        <div id="cn-resultados" style="margin-top:1.5rem;"></div>
+        <div id="cn-resultados" aria-live="polite" style="margin-top:1.5rem;"></div>
         </div>
       </div>
     </div>
@@ -11453,7 +11453,10 @@ async function exportarERP(){
 }
 
 // ─── Liquidador de tarifas (SOAT UVB + Propias HUS SMDLV) ───
+// 27-10-2026: una búsqueda a la vez (dos clics lanzaban dos consultas).
+var _LIQ_BUSCANDO = false;
 async function liquidarTarifa(preset){
+  if(_LIQ_BUSCANDO) return;
   // Aplicar presets opcionales
   if(preset === 'soat-pleno'){
     document.getElementById('liq-modalidad').value = 'SOAT';
@@ -11472,14 +11475,19 @@ async function liquidarTarifa(preset){
   var anio = document.getElementById('liq-anio').value || '2026';
   var box = document.getElementById('liq-resultados');
   box.innerHTML = '<div style="color:var(--text3);padding:.8rem">Buscando…</div>';
+  _LIQ_BUSCANDO = true;
   try{
     var url = '/tarifa-liquidador/buscar?q=' + encodeURIComponent(q)
             + '&modalidad=' + encodeURIComponent(modalidad)
             + '&pct=' + pct + '&anio=' + anio + '&limite=30';
     var r = await fetch(url, {headers: authH()});
-    if(r.status === 401){ alert('Sesión expirada'); return; }
+    // 27-10-2026: con la sesión vencida salía un alert y quedaba «Buscando…».
+    if(r.status === 401){ box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Su sesión venció. Vuelva a entrar y repita la búsqueda.</div>'; return; }
     var d = await r.json();
-    if(!r.ok){ box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Error: ' + (d.detail || r.status) + '</div>'; return; }
+    if(!r.ok){ box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Error: ' + escHtml(String(d.detail || r.status)) + '</div>'; return; }
+    // La UVB y el SMDLV con que se calculó, del servidor (no escritos a mano).
+    var uniEl = document.getElementById('liq-unidades');
+    if(uniEl && d.uvb_vigente){ uniEl.textContent = 'UVB ' + d.anio + ': ' + fmtCOP(d.uvb_vigente) + ' · SMDLV ' + d.anio + ': ' + fmtCOP(d.smdlv_vigente) + ' (aproximado)'; }
     if(!d.resultados || !d.resultados.length){
       box.innerHTML = '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:.9rem 1.1rem;color:#92400e;font-size:.85rem">'
         + '<b>Sin resultados.</b> Pruebe con otro término o cambie la modalidad. '
@@ -11511,12 +11519,14 @@ async function liquidarTarifa(preset){
       // autoritativa: lo que el hospital tiene derecho a cobrar. Se resalta y
       // va de primero; el cálculo SOAT queda como referencia del Manual.
       var esPactado  = r.catalogo === 'PACTADO';
+      // 27-10-2026 (MG-06): con el contrato vencido la cifra no se llama pactada.
+      var esVencido  = r.catalogo === 'CONTRATO_VENCIDO';
       // Tarifa propia del HUS: valor FIJO en pesos, sin porcentaje SOAT.
       var esPropiaFija = r.modalidad === 'PROPIA_HUS_FIJA';
       var factor = (sinTarifa || sinHomol)
         ? '<span style="color:var(--text3);font-size:.7rem">' + (sinHomol ? 'sin código SOAT' : 'sin factor local') + '</span>'
-        : (esPactado
-            ? '<span style="font-size:.7rem;color:#7c2d12">' + escHtml(r.tipo_tarifa || 'pactado') + '</span>'
+        : ((esPactado || esVencido)
+            ? '<span style="font-size:.7rem;color:#7c2d12">' + escHtml(r.factor_texto || r.tipo_tarifa || 'pactado') + '</span>'
             : esPropiaFija
             ? '<span style="font-size:.7rem;color:#92400e">tarifa fija · sin % SOAT</span>'
             : (esCirugia
@@ -11527,6 +11537,7 @@ async function liquidarTarifa(preset){
       var bgCat, fgCat, labelCat;
       if(sinTarifa){       bgCat = '#f3f4f6'; fgCat = '#6b7280'; labelCat = 'CUPS · sin tarifa'; }
       else if(esPactado){  bgCat = '#fed7aa'; fgCat = '#7c2d12'; labelCat = 'PACTADO' + (r.eps ? ' · ' + escHtml(r.eps) : ''); }
+      else if(esVencido){  bgCat = '#f3f4f6'; fgCat = '#6b7280'; labelCat = 'CONTRATO VENCIDO' + (r.eps ? ' · ' + escHtml(r.eps) : ''); }
       else if(sinHomol){   bgCat = '#ede9fe'; fgCat = '#5b21b6'; labelCat = 'sin código SOAT'; }
       else if(esCirugia){  bgCat = '#dcfce7'; fgCat = '#065f46'; labelCat = 'CIRUGÍA · grupo ' + escHtml(r.grupo || ''); }
       else if(esIntegral){ bgCat = '#fce7f3'; fgCat = '#9d174d'; labelCat = 'PAQUETE INTEGRAL'; }
@@ -11537,7 +11548,9 @@ async function liquidarTarifa(preset){
         ? '<span style="font-size:.68rem;color:var(--text3);font-style:italic">consulta Manual SOAT oficial</span>'
         : (sinHomol
             ? '<span style="font-size:.68rem;color:#5b21b6;font-style:italic">el Manual SOAT no lo tarifa</span>'
-            : '<span style="font-weight:800;color:' + (esPactado ? '#7c2d12' : '#065f46') + ';font-size:' + (esPactado ? '1rem' : '.92rem') + '">' + fmt(r.valor_pesos) + '</span>');
+            : (r.valor_pesos == null && (esPactado || esVencido)
+                ? '<span style="font-size:.68rem;color:#7c2d12;font-style:italic">sin una sola cifra: ver la fórmula</span>'
+                : '<span style="font-weight:800;color:' + (esPactado ? '#7c2d12' : (esVencido ? '#6b7280' : '#065f46')) + ';font-size:' + (esPactado ? '1rem' : '.92rem') + '">' + fmt(r.valor_pesos) + '</span>'));
       // Cuando se llegó por el CUPS, se muestra el camino completo: el
       // auditor tiene que poder explicarle a la EPS de dónde salió la cifra.
       var origen = (r.codigo_cups && !sinHomol)
@@ -11568,16 +11581,16 @@ async function liquidarTarifa(preset){
           + '</td></tr>';
       }
       return '<tr style="border-bottom:1px solid rgba(0,0,0,.05);' + ((sinTarifa || sinHomol) ? 'background:#fafafa' : (esCirugia ? 'background:#f7fdf9' : '')) + '">'
-        + '<td style="padding:.5rem .7rem;font-family:var(--font-mono);font-weight:600;color:' + ((sinTarifa || sinHomol) ? '#6b7280' : 'var(--c-teal2)') + '">' + r.codigo + '</td>'
-        + '<td style="padding:.5rem .7rem;font-size:.78rem">' + escHtml(r.descripcion) + origen + '<div style="font-size:.65rem;color:var(--text3);margin-top:2px">' + escHtml(r.norma || '') + '</div></td>'
+        + '<td style="padding:.5rem .7rem;font-family:var(--font-mono);font-weight:600;color:' + ((sinTarifa || sinHomol) ? '#6b7280' : 'var(--c-teal2)') + '">' + escHtml(r.codigo) + '</td>'
+        + '<td style="padding:.5rem .7rem;font-size:.78rem">' + escHtml(r.descripcion) + origen + '<div style="font-size:.65rem;color:var(--text3);margin-top:2px">' + escHtml(r.norma || '') + '</div>'
+        // 27-10-2026: la cuenta de cada fila, no solo la de la primera.
+        + (r.formula ? '<div style="font-size:.63rem;color:var(--text3);margin-top:2px;font-family:var(--font-mono)">' + escHtml(r.formula) + '</div>' : '')
+        + '</td>'
         + '<td style="padding:.5rem .7rem;text-align:right;font-size:.78rem">' + factor + '</td>'
         + '<td style="padding:.5rem .7rem;text-align:right"><span style="background:' + bgCat + ';color:' + fgCat + ';padding:2px 8px;border-radius:10px;font-size:.65rem;font-weight:700">' + labelCat + '</span></td>'
         + '<td style="padding:.5rem .7rem;text-align:right">' + valorCol + '</td>'
         + '</tr>' + desglose;
     }).join('');
-    var formula = d.resultados[0] && d.resultados[0].formula
-      ? '<div style="margin-top:.5rem;font-size:.7rem;color:var(--text3);font-family:var(--font-mono)">Fórmula: ' + escHtml(d.resultados[0].formula) + '</div>'
-      : '';
     var fbCount = d.total_fallback_cups || 0;
     var fbTxt = fbCount > 0
       ? ' · <span style="color:#92400e">+' + fbCount + ' coincidencias en CUPS sin tarifa local</span>'
@@ -11593,16 +11606,19 @@ async function liquidarTarifa(preset){
       : '';
     box.innerHTML = aviso
       + '<div style="font-size:.8rem;color:var(--text2);margin-bottom:.5rem">'
-      + '<b>' + d.total_resultados + '</b> resultado(s) con tarifa para "<b>' + escHtml(q) + '</b>" · '
+      + '<b>' + d.total_resultados + '</b> resultado(s) con tarifa para "<b>' + escHtml(q) + '</b>"'
+      + ((d.total_mostrados != null && d.total_mostrados < d.total_resultados) ? ' (se muestran ' + d.total_mostrados + '; escriba algo más preciso para ver el resto)' : '')
+      + ' · '
       + 'modalidad <b>' + d.modalidad + '</b>' + (pct ? ' · <b>' + (pct>0?'+':'') + pct + '%</b>' : '')
       + pactTxt
       + fbTxt
       + '</div>'
       + '<div style="overflow-x:auto;border:1px solid var(--border);border-radius:8px"><table style="width:100%;border-collapse:collapse">'
-      + '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>'
-      + formula;
+      + '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
   }catch(e){
     box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Error de red: ' + escHtml(e.message) + '</div>';
+  }finally{
+    _LIQ_BUSCANDO = false;
   }
 }
 
@@ -11646,42 +11662,18 @@ async function consultarNormativa(){
       headers: Object.assign({'Content-Type':'application/json'}, authH()),
       body: JSON.stringify({pregunta: pregunta, limite: 8})
     });
+    if(r.status === 401){ cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Su sesión venció. Vuelva a entrar y repita la consulta.</div>'; return; }
     if(!r.ok){ cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Error ' + r.status + '</div>'; return; }
     var data = await r.json();
 
     var html = '';
 
-    // Ronda 52: bloque CUPS de homologación (si la pregunta traía un código específico)
-    if(data.homologacion_cups){
-      var h = data.homologacion_cups;
-      html += '<div class="form-card" style="margin-bottom:.8rem;border-left:4px solid #10b981;">';
-      html += '<div style="font-size:.78rem;color:#10b981;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Homologación CUPS — Res. 2641/2025</div>';
-      html += '<div style="font-size:1.05rem;font-weight:700;color:#0f172a;margin-top:.3rem;">';
-      html += escHtml(h.codigo_consultado || '') + ' → <span style="color:#10b981;">' + escHtml(h.cups_oficial || '') + '</span></div>';
-      if(h.descripcion){ html += '<div style="font-size:.9rem;color:var(--text2);margin-top:.3rem;">' + escHtml(h.descripcion) + '</div>'; }
-      if(h.fuente){ html += '<div style="font-size:.78rem;color:var(--text3);margin-top:.4rem;"><b>Fuente:</b> ' + escHtml(h.fuente) + ' · <b>Confianza:</b> ' + escHtml(h.confianza || '—') + '</div>'; }
-      html += '</div>';
-    }
-
-    // Ronda 52: bloque CUPS por descripción (si preguntó "qué CUPS para X" sin código)
-    if(data.busqueda_cups && data.busqueda_cups.coincidencias && data.busqueda_cups.coincidencias.length > 0){
-      var coinc = data.busqueda_cups.coincidencias;
-      html += '<div class="form-card" style="margin-bottom:.8rem;border-left:4px solid #3b82f6;">';
-      html += '<div style="font-size:.78rem;color:#3b82f6;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Códigos CUPS encontrados</div>';
-      html += '<div style="font-size:.85rem;color:var(--text3);margin-top:.2rem;">' + coinc.length + ' coincidencia(s) en el catálogo CUPS 2025 (Res. 2641/2025)</div>';
-      coinc.forEach(function(c){
-        html += '<div style="margin-top:.7rem;padding:.6rem .8rem;background:#eff6ff;border-radius:6px;">';
-        html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;">';
-        html += '<div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:1rem;font-weight:700;color:#1e40af;">' + escHtml(c.cups_oficial || '') + '</div>';
-        if(typeof c.score === 'number'){
-          html += '<div style="font-size:.7rem;color:var(--text3);">score ' + c.score.toFixed(2) + '</div>';
-        }
-        html += '</div>';
-        html += '<div style="font-size:.85rem;color:var(--text2);margin-top:.25rem;">' + escHtml(c.descripcion || '') + '</div>';
-        if(c.fuente){ html += '<div style="font-size:.72rem;color:var(--text3);margin-top:.2rem;">' + escHtml(c.fuente) + '</div>'; }
-        html += '</div>';
-      });
-      html += '</div>';
+    // 27-10-2026: se quitaron los bloques «Homologación CUPS» y «Códigos CUPS
+    // encontrados»: leían campos que esta ruta nunca devuelve. Para un CUPS, el
+    // liquidador de arriba hace el puente CUPS → SOAT.
+    // La lista no está verificada norma por norma: el servidor lo avisa.
+    if(data.aviso){
+      html += '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:.6rem .9rem;margin-bottom:.6rem;color:#92400e;font-size:.78rem"><b>Ojo:</b> ' + escHtml(data.aviso) + '</div>';
     }
 
     // Bloque de normas (resultado clásico TF-IDF)
@@ -11704,13 +11696,13 @@ async function consultarNormativa(){
       });
     }
 
-    if(!html){
-      cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">No se encontraron resultados. Intente con otros términos.</div>';
+    if(!data.resultados || !data.resultados.length){
+      cont.innerHTML = html + '<div style="padding:1rem;color:var(--text3);">No se encontraron resultados. Intente con otros términos.</div>';
       return;
     }
     cont.innerHTML = html;
   }catch(e){
-    cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Conexión: ' + e.message + '</div>';
+    cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Conexión: ' + escHtml(e.message) + '</div>';
   }
 }
 
@@ -11919,15 +11911,15 @@ async function listarNormas(){
       var badge = n.num_articulos > 0 ? '<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:10px;font-size:.7rem;">' + n.num_articulos + ' arts.</span>' : '';
       html += '<div class="form-card" style="padding:.7rem .9rem;margin:0;">';
       html += '<div style="display:flex;justify-content:space-between;gap:.5rem;align-items:start;">';
-      html += '<div style="font-weight:600;font-size:.85rem;color:#1e40af;">' + n.nombre + '</div>' + badge;
+      html += '<div style="font-weight:600;font-size:.85rem;color:#1e40af;">' + escHtml(n.nombre) + '</div>' + badge;
       html += '</div>';
-      html += '<div style="font-size:.75rem;color:var(--text3);margin-top:.25rem;">' + (n.titulo||'') + '</div>';
+      html += '<div style="font-size:.75rem;color:var(--text3);margin-top:.25rem;">' + escHtml(n.titulo||'') + '</div>';
       html += '</div>';
     });
     html += '</div>';
     cont.innerHTML = html;
   }catch(e){
-    cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Conexión: ' + e.message + '</div>';
+    cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Conexión: ' + escHtml(e.message) + '</div>';
   }
 }
 
@@ -18867,6 +18859,13 @@ function paGuiaCerrar(){
 }
 
 // ─── CONTRATOS ────────────────────────────────────────────────────────────
+// P-116 (27-10-2026): el valor de la opción es la clave interna, la que esperan
+// la base y los contratos; lo que se lee es el nombre completo. La misma tabla
+// que app/services/pagador_normalizer.nombre_visible (una prueba las amarra).
+function etiquetaEntidad(nombre){
+  var NOMBRE_VISIBLE_ENTIDAD = {'DISPENSARIO MEDICO': 'DISPENSARIO MEDICO BUCARAMANGA', 'DMBUG': 'DISPENSARIO MEDICO BUCARAMANGA'};
+  return NOMBRE_VISIBLE_ENTIDAD[String(nombre || '').toUpperCase().trim()] || nombre;
+}
 async function loadContratos(){
   try{
     var r=await fetch('/contratos/',{headers:authH()});
@@ -18884,7 +18883,7 @@ async function loadContratos(){
     grid.innerHTML='';
     document.getElementById('n-contratos').textContent=data.length;
     data.forEach(function(c){
-      hEps.innerHTML+='<option value="'+escHtml(c.eps)+'">'+escHtml(c.eps)+'</option>';
+      hEps.innerHTML+='<option value="'+escHtml(c.eps)+'">'+escHtml(etiquetaEntidad(c.eps))+'</option>';
       grid.innerHTML+='<div class="contrato-card"><div class="contrato-eps">'+escHtml(c.eps)+'</div><div class="contrato-det">'+escHtml(c.detalles)+'</div></div>';
     });
     // 09-09-2026 — el desplegable de Analizar NO puede limitarse a las EPS
@@ -18899,7 +18898,7 @@ async function loadContratos(){
       if(r2.ok){
         var eps = await r2.json();
         (eps || []).forEach(function(nombre){
-          sel.innerHTML += '<option value="'+escHtml(nombre)+'">'+escHtml(nombre)+'</option>';
+          sel.innerHTML += '<option value="'+escHtml(nombre)+'">'+escHtml(etiquetaEntidad(nombre))+'</option>';
         });
       }
     }catch(e){ avisarNoCargo('las entidades sin contrato', e); }

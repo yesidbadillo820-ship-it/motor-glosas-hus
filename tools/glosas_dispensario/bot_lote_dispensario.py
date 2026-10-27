@@ -160,19 +160,108 @@ def buscar_pdf_factura(fac: str, rutas: list[str]) -> Path | None:
     return buscar_en_indice(indexar_soportes(rutas), fac)
 
 
-def frase_anclaje(fac: str, datos: dict) -> str | None:
-    """SOLO con datos extraídos del PDF. Sin paciente ni total no hay frase."""
-    partes = [f"LA FACTURA {fac}"]
-    if datos.get("paciente"):
-        partes.append(f"EXPEDIDA A NOMBRE DEL PACIENTE {datos['paciente']}")
-    if datos.get("total"):
-        partes.append(f"POR VALOR TOTAL DE ${datos['total']:,.0f}".replace(",", "."))
-    if len(partes) == 1:
-        return None
-    return (
-        ", ".join(partes) + ", SE ANEXA COMO SOPORTE DE LA PRESENTE RESPUESTA "
-        "JUNTO CON SUS ANEXOS DE RADICACION."
+def _tipo_de_la_plantilla(tipo: str) -> str:
+    """La plantilla del motor de una línea del dump. «FACTURA DE COMPRA (X) ->
+    MATERIALES» es la plantilla MATERIALES; el texto del 17-09 solo, ninguna."""
+    t = str(tipo or "")
+    return t.split("->")[-1].strip() if "->" in t else t
+
+
+def poner_pruebas_en_excel(
+    ruta_excel: Path, lineas: list[dict], indice: dict[str, list[Path]]
+) -> tuple[int, int]:
+    """Paso 3b (P-117): nombra cada soporte que invoca la respuesta con el archivo
+    y la página del PDF donde está, y deja para revisar lo que no se halló.
+
+    Yesid, 27-10-2026: el soporte se nombra, no se sube (el robot corre
+    `--sin-soportes`); con la página del PDF; si no se halla, la frase de MG-02 y
+    la glosa marcada. Cambia solo la oración de las pruebas que puso el motor;
+    además escribe la hoja «SOPORTES CITADOS» para comprobarlo a ojo.
+    Devuelve (soportes citados, glosas que quedaron para revisar).
+    """
+    from openpyxl import load_workbook
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    from glosa_motor import DOCUMENTOS_QUE_INVOCA, con_las_pruebas
+    from ubicar_pruebas import aviso_de_lo_no_hallado, leer_pdfs, ubicar_pruebas
+
+    con_pruebas = [
+        d for d in lineas if _tipo_de_la_plantilla(d.get("tipo")) in DOCUMENTOS_QUE_INVOCA
+    ]
+    if not con_pruebas:
+        return 0, 0
+    facturas = sorted({d["factura"] for d in con_pruebas})
+    print(
+        f"      Buscando los soportes que se nombran, en los PDF de {len(facturas)} factura(s)..."
     )
+    leidos_por_factura = {}
+    for n, fac in enumerate(facturas, 1):
+        rutas = indice.get(factura_corta(fac), [])
+        leidos_por_factura[fac] = leer_pdfs(rutas)
+        print(f"        {n}/{len(facturas)} {fac}: {len(leidos_por_factura[fac])} PDF con texto")
+
+    hallados: dict[tuple[str, int], tuple[str, dict]] = {}
+    for d in con_pruebas:
+        tipo = _tipo_de_la_plantilla(d["tipo"])
+        hallados[(d["factura"], d["num"])] = (
+            tipo,
+            ubicar_pruebas(tipo, leidos_por_factura.get(d["factura"], []), d.get("cups", "")),
+        )
+
+    wb = load_workbook(ruta_excel)
+    ws = wb["Respuestas Glosa"]
+    for fila in ws.iter_rows(min_row=2):
+        clave = (str(fila[0].value or "").strip(), int(fila[1].value or 0))
+        if clave in hallados:
+            tipo, h = hallados[clave]
+            fila[7].value = con_las_pruebas(str(fila[7].value or ""), tipo, h)
+    por_revisar = 0
+    if "CONTROL" in wb.sheetnames:
+        for fila in wb["CONTROL"].iter_rows(min_row=2):
+            clave = (str(fila[0].value or "").strip(), int(fila[1].value or 0))
+            if clave not in hallados or fila[5].value != "Respuestas Glosa":
+                continue
+            aviso = aviso_de_lo_no_hallado(*hallados[clave])
+            if aviso:
+                por_revisar += 1
+                fila[6].value = " ".join(x for x in (fila[6].value, aviso) if x)
+
+    if "SOPORTES CITADOS" in wb.sheetnames:
+        del wb["SOPORTES CITADOS"]
+    hoja = wb.create_sheet("SOPORTES CITADOS")
+    hoja.append(
+        ["Factura", "# Objeción", "Plantilla", "Documento", "Archivo", "Página", "Cómo se halló"]
+    )
+    for celda in hoja[1]:
+        celda.font = Font(bold=True, color="FFFFFF")
+        celda.fill = PatternFill("solid", fgColor="1F4E78")
+    citados = 0
+    for (fac, num), (tipo, h) in sorted(hallados.items()):
+        documentos, _alt = DOCUMENTOS_QUE_INVOCA[tipo]
+        for documento in documentos:
+            if documento in h:
+                citados += 1
+                hoja.append(
+                    [
+                        fac,
+                        num,
+                        tipo,
+                        documento,
+                        h[documento]["archivo"],
+                        h[documento]["pagina"],
+                        f"Título «{h[documento]['termino']}» en esa página",
+                    ]
+                )
+            else:
+                hoja.append(
+                    [fac, num, tipo, documento, None, None, "No se halló: va la frase de MG-02"]
+                )
+    for i, ancho in enumerate([16, 10, 20, 34, 48, 8, 44], 1):
+        hoja.column_dimensions[get_column_letter(i)].width = ancho
+    hoja.freeze_panes = "A2"
+    wb.save(ruta_excel)
+    return citados, por_revisar
 
 
 def _plata(v) -> str:
@@ -844,6 +933,14 @@ def main() -> int:
         ensure_ascii=False,
         indent=1,
     )
+    # 3b. P-117: cada soporte que nombra la respuesta, con su archivo y su página.
+    citados, por_revisar = poner_pruebas_en_excel(excel_resp, lineas, indice_soportes)
+    if citados or por_revisar:
+        print(
+            f"      Soportes nombrados con archivo y página: {citados}. Glosas con algún soporte "
+            f"que no se halló (van con «el hospital pone a disposición…»): {por_revisar} — "
+            "ver la columna Aviso de CONTROL y la hoja SOPORTES CITADOS."
+        )
 
     # 4. COTEJO DE COBRO: ¿de verdad se está cobrando de más?
     # Va ANTES de redactar porque el texto de la respuesta depende del

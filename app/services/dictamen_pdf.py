@@ -25,6 +25,7 @@ from xml.sax.saxutils import escape as _xml_escape
 
 from app.core.tz import ahora_bogota
 from app.services.detector_requiere_soportes import sin_dictamen_real
+from app.services.pagador_normalizer import nombre_visible
 from app.utils.html_a_texto import (
     dictamen_a_texto_plano,
     extraer_tabla_cabecera,
@@ -72,7 +73,9 @@ def entidad_para_el_papel(nombre) -> str:
     texto = str(nombre or "").strip()
     if not texto or texto == "—" or _MARCADOR_SIN_ELEGIR.match(texto):
         return SIN_IDENTIFICAR
-    return texto
+    # P-116: la clave interna del Dispensario sale con su nombre completo, también
+    # en las glosas viejas («DISPENSARIO MEDICO», «DMBUG»).
+    return nombre_visible(texto)
 
 
 def _fecha_larga_bogota() -> str:
