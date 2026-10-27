@@ -73,8 +73,20 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
     - lo pegado después de la ruta se avisa;
     - el README apunta a la corrida con el JSON.
 
+**La segunda corrida, 27-10 en la noche** (ya con el #1017 fusionado; carpeta `REVISION_SOPORTES_26OCT_B`). Yesid pegó la salida de los dos comandos:
+- **Las 80 facturas con soporte en Y:** (antes, 70 sin soporte). Se recorrió de febrero a octubre, con 98.974 facturas con PDF a la vista (antes, 88.825).
+- **28 de las 38 glosas que nombran soportes** ya los nombran con su archivo y su página (antes, 0). Las otras 10 van con «el hospital pone a disposición…». Son de 5 facturas:
+  - HUS0000561312: 0 de 2. De sus 10 PDF, 4 no tienen texto.
+  - HUS0000565194: 0 de 1.
+  - HUS0000566511: 0 de 1.
+  - HUS0000568218: 3 de 7.
+  - HUS0000568235: 5 de 7.
+- **Las 9 facturas tienen PDF:** son 83, y 78 tienen texto. O sea, la falta ya no es de carpetas: hay que mirar en el Excel del diagnóstico (hoja RESUMEN) por qué no salen esas 10.
+- **32 de las 80 facturas** salen «SIN_LECTURA (instale Tesseract-OCR…)»: su FEV es escaneado, y sin OCR el bot no lo lee. Instalar Tesseract en el PC es P-39 y lo decide Yesid.
+- El paso 4 dice «299 sin cotejo posible» y «Sin tarifario a mano». Es lo esperado: desde DS-09 el cotejo contra el 440 es solo de consulta, y no se pasó el anexo.
+
 #### PENDIENTE
-- **El caso real, otra vez,** con octubre en la lista y con el diagnóstico. Los comandos van abajo. Primer vencimiento del lote: 03-11.
+- **Las 10 glosas sin soporte hallado** de la segunda corrida: ver en `DIAGNOSTICO_SOPORTES_REVISION_SOPORTES_26OCT_B.xlsx` (hoja RESUMEN, columna del porqué) si falta un título, si la página no nombra el CUPS o si el documento está escaneado. Primer vencimiento del lote: 03-11.
 - **Si lo que está en Y: es lo mismo que se radicó** a la entidad. Si no lo es, «de los soportes radicados con la factura» sería falso. No está comprobado.
 - **Los títulos con que se busca cada documento** (`glosa_motor.TERMINOS_DE_LOS_DOCUMENTOS`). Son los habituales del HUS, pero no se han medido contra un expediente real. Si en el caso real algún documento no aparece y sí está, se agrega su título.
 - **Las frases que afirman sin decir «se anexa»** siguen como estaban: «reposa en la historia clínica», «consta en la nota operatoria», «anexa a la cuenta», «los RIPS anexos». Según MG-02 tampoco deberían afirmarse sin el documento. Se pueden pasar al mismo buscador.
@@ -113,7 +125,7 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
   py tools\glosas_dispensario\diagnosticar_soportes.py --gi-carpeta "D:\USUARIO CARTERA\Documents\REVISION_SOPORTES_26OCT_B"
   ```
 
-  Con la salida de pantalla y el Excel `DIAGNOSTICO_SOPORTES_REVISION_SOPORTES_26OCT_B.xlsx` (hojas RESUMEN y PALABRAS) se ajustan los títulos o la búsqueda con datos reales.
+  Con la salida de pantalla y el Excel `DIAGNOSTICO_SOPORTES_REVISION_SOPORTES_26OCT_B.xlsx` (hojas RESUMEN y PALABRAS) se ajustan los títulos o la búsqueda con datos reales. **Corrida el 27-10 en la noche** (resultado arriba). Falta que Yesid suba ese Excel, que no trae texto de las páginas, solo nombres de archivo, páginas y conteos.
 - Con ese caso revisado, se arma el paquete del lote con su GI real y se corre el piloto con la HUS0000567246.
 
 #### CHANGELOG
