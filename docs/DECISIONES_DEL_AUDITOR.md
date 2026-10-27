@@ -2413,6 +2413,19 @@ preguntarle a los PDF (MP-09).
 
   Cómo se arma en la pantalla va en la bitácora del frente.
 
+  **Lo que escogió Yesid el 27-10-2026**, entre las opciones que le dio
+  Claude:
+  - **PDF subido con el «+»**: «Solo se nombra lo de Y: (Recomendado)». La
+    frase «… DE LOS SOPORTES RADICADOS CON LA FACTURA» solo se usa con los PDF
+    radicados en Y:. Un PDF subido no se nombra con archivo y página, pero el
+    motor lo sigue leyendo para analizar.
+  - **Epicrisis como página dentro del HEV** (sin archivo EPI): «Se quita,
+    pero queda para revisar (Recomendado)». El escrito nombra «LA EPICRISIS
+    OBRA EN EL ARCHIVO HEV_…, PÁGINA n» sin el «NO RADICAR TODAVÍA», y la
+    glosa queda marcada para que él mire esa página antes de radicar.
+
+  → *Sin preguntar:* así.
+
 ### 5.9 Pre-auditoría SINAC: oficio de devolución
 
 - **PA-01 · El oficio de devolución imprime la observación completa.** Yesid
