@@ -2506,18 +2506,24 @@ preguntarle a los PDF (MP-09).
 
   Cómo se arma en la pantalla va en la bitácora del frente.
 
-  **Lo que escogió Yesid el 27-10-2026**, entre las opciones que le dio
-  Claude:
-  - **PDF subido con el «+»**: «Solo se nombra lo de Y: (Recomendado)». La
-    frase «… DE LOS SOPORTES RADICADOS CON LA FACTURA» solo se usa con los PDF
-    radicados en Y:. Un PDF subido no se nombra con archivo y página, pero el
-    motor lo sigue leyendo para analizar.
-  - **Epicrisis como página dentro del HEV** (sin archivo EPI): «Se quita,
-    pero queda para revisar (Recomendado)». El escrito nombra «LA EPICRISIS
-    OBRA EN EL ARCHIVO HEV_…, PÁGINA n» sin el «NO RADICAR TODAVÍA», y la
-    glosa queda marcada para que él mire esa página antes de radicar.
+  Ese mismo día Yesid decidió las dos preguntas del diseño (las trajo el chat
+  de MP-13):
+  - **Un PDF subido con el «+» que no está en Y:.** Yesid, 27-10-2026: «Solo
+    se nombra lo de Y:». La frase sale solo con los PDF radicados en el
+    servidor (el índice de soportes). Lo subido el motor lo sigue leyendo para
+    analizar, pero no lo nombra con archivo y página: la frase dice «DE LOS
+    SOPORTES RADICADOS CON LA FACTURA».
+  - **La epicrisis que es una página titulada EPICRISIS dentro del HEV, sin
+    archivo EPI.** Yesid, 27-10-2026: «Se quita, pero queda para revisar». El
+    escrito la nombra («LA EPICRISIS OBRA EN EL ARCHIVO HEV_…, PÁGINA n …») sin
+    el «⛔ NO RADICAR TODAVÍA … hace falta la epicrisis», y la glosa queda con
+    la nota «Revise» para mirar esa página antes de radicar.
 
-  → *Sin preguntar:* así.
+    Dos cosas de cómo se aplicó las propuso Claude (no son de Yesid): el panel
+    «📎 Los soportes de esta glosa» tampoco dice que falta, para no
+    contradecir el escrito; y vale solo dentro del HEV (el archivo que el
+    índice de soportes clasifica como historia clínica), que es lo que se
+    decidió. Hallada en otro archivo, va a P-127.
 
 - **MP-14 · Las pantallas abiertas se recargan solas cuando llega una versión
   nueva del motor.** Yesid, 28-10-2026: «como hacemos para que en todos los pc
@@ -3860,6 +3866,45 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   *Mientras tanto:* así. Lo que lee la IA (TA-G01, las cláusulas de tarifa) no
   se tocó: es de Jurídica (P-47). *(27-10-2026 · lo propuso Claude · confirma
   Yesid)*
+- **P-124 · Qué documentos busca «Analizar glosa» para nombrarlos con su
+  página (MP-13).** Se buscan:
+  - los 8 del bot, con sus mismos títulos: la descripción quirúrgica, la orden
+    médica, el reporte de resultado, la nota de ingreso, las notas de
+    enfermería, el registro de administración, la hoja de gasto y la historia
+    clínica;
+  - 5 que ya buscaba la pantalla: la epicrisis, el MIPRES, el récord de
+    anestesia, el consentimiento informado y el certificado de agotamiento del
+    SOAT.
+
+  No se buscan los RIPS (no tienen página) ni la factura (saldría en casi toda
+  glosa). Se busca lo que la glosa nombra, aunque solo lo mencione («SEGÚN
+  HISTORIA CLÍNICA…»). En una SO que no nombra ninguno, se busca el soporte del
+  servicio en una página que nombre el CUPS de la glosa, no el que registró DGH
+  (ese puede ser de otro servicio de la factura). La historia clínica se halla
+  por el encabezado de cada hoja: sin CUPS, se cita la página 1.
+  *Mientras tanto:* así. *(27-10-2026 · lo propuso Claude · confirma Yesid)*
+- **P-125 · Cuánto se lee de Y: en cada glosa.** Hasta 25 PDF, ninguno de más
+  de 15 MB y 10 segundos. Las glosas de la misma factura usan lo ya leído.
+  Medido en el contenedor, en disco local: 25 PDF de prueba (865 páginas,
+  29,3 MB, el más grande de 11 MB, dos escaneados) en 1,9 a 2,1 segundos la
+  primera vez y en menos de 1 milisegundo la segunda; lo guardado en memoria
+  para esos 25 son unos 3,6 MB de texto. En \\Prime no se ha medido: el
+  registro del motor lo dice en cada glosa («[SOPORTES-PAGINAS] … s»). *Mientras tanto:* así; se apaga con
+  `GLOSA_NOMBRAR_SOPORTES=0`. *(27-10-2026 · lo propuso Claude · decide Yesid:
+  es tiempo de espera)*
+- **P-126 · Un soporte que está en Y: con su propio archivo, pero escaneado.**
+  Si el EPI existe y no tiene capa de texto, no da página. Entonces el escrito
+  ofrece la epicrisis («EL HOSPITAL PONE A DISPOSICIÓN…», como manda P-117),
+  mientras la «Relación de soportes aportados» la lista como aportada. ¿Se
+  nombra el archivo sin la página («LA EPICRISIS OBRA EN EL ARCHIVO EPI_…»)?
+  *Mientras tanto:* lo de P-117: la frase de MG-02 y la nota «Revise».
+  *(27-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-127 · La epicrisis hallada como página dentro de otro archivo que no es
+  el HEV** (un resultado, una descripción quirúrgica), sin archivo EPI. Yesid
+  decidió el caso del HEV («Se quita, pero queda para revisar», MP-13); este
+  no. *Mientras tanto:* el escrito la nombra con su archivo y su página, y el
+  «⛔ NO RADICAR TODAVÍA … hace falta la epicrisis» se queda: salen las dos
+  cosas y el auditor decide. *(27-10-2026 · lo propuso Claude · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

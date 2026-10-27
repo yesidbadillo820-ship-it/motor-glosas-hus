@@ -39,6 +39,17 @@ if _RAIZ not in sys.path:
 from app.services.acuerdo_de_voluntades import TEXTO as TEXTO_AREA_SIN_ACUERDO  # noqa: E402
 from app.services.acuerdo_de_voluntades import objeta_falta_de_contrato  # noqa: E402
 
+# 27-10-2026 (MP-13): el catálogo de P-117 y la oración que nombra el soporte
+# viven en app/services, donde también los usa «Analizar glosa».
+from app.services.ubicacion_soportes import (  # noqa: E402
+    PREFIJOS_DE_LOS_DOCUMENTOS,  # noqa: F401 — se reexporta (diagnosticar_soportes y sus pruebas)
+    SOPORTE_GENERICO,
+    TERMINOS_DE_LOS_DOCUMENTOS,  # noqa: F401 — se reexporta
+    oracion_de_lo_hallado,
+)
+from app.services.ubicacion_soportes import SOPORTE_ESPECIFICO as _SOPORTE_ESPECIFICO  # noqa: E402
+from app.services.ubicacion_soportes import y_mayusculas as _y  # noqa: E402, F401
+
 
 def norm(s):
     return " ".join(str(s or "").replace("_x000D_", " ").split())
@@ -699,90 +710,28 @@ DOCUMENTOS_QUE_INVOCA: dict[str, tuple[tuple[str, ...], bool]] = {
     "ESTANCIA_CAUSACION": (("LA NOTA DE INGRESO", "LAS NOTAS DE ENFERMERÍA"), False),
     "INSUMO_MEDICAMENTO": (("LA ORDEN MÉDICA", "EL REGISTRO DE ADMINISTRACIÓN"), False),
     "MATERIALES": (("LA HOJA DE GASTO",), False),
-    "SOPORTE": (
-        (
-            "EL REPORTE DE RESULTADO",
-            "LA DESCRIPCIÓN QUIRÚRGICA",
-            "LA HOJA DE GASTO",
-            "EL REGISTRO DE ADMINISTRACIÓN",
-        ),
-        True,
-    ),
+    "SOPORTE": (SOPORTE_GENERICO, True),
     "PERTINENCIA": (("LA HISTORIA CLÍNICA",), False),
 }
-# Cómo se titula cada documento dentro de un expediente del HUS (sin tildes).
-TERMINOS_DE_LOS_DOCUMENTOS: dict[str, tuple[str, ...]] = {
-    "LA DESCRIPCIÓN QUIRÚRGICA": (
-        "DESCRIPCION QUIRURGICA",
-        "NOTA OPERATORIA",
-        "PROTOCOLO QUIRURGICO",
-    ),
-    "LA ORDEN MÉDICA": ("ORDEN MEDICA", "FORMULA MEDICA", "PRESCRIPCION"),
-    "EL REPORTE DE RESULTADO": (
-        "REPORTE DE RESULTADO",
-        "INFORME DE RESULTADO",
-        "RESULTADO DE LABORATORIO",
-        "RESULTADOS DE LABORATORIO",
-    ),
-    "LA NOTA DE INGRESO": ("NOTA DE INGRESO",),
-    "LAS NOTAS DE ENFERMERÍA": ("NOTAS DE ENFERMERIA", "NOTA DE ENFERMERIA"),
-    "EL REGISTRO DE ADMINISTRACIÓN": (
-        "HOJA DE ADMINISTRACION DE MEDICAMENTOS",
-        "REGISTRO DE ADMINISTRACION",
-        "KARDEX",
-    ),
-    "LA HOJA DE GASTO": ("HOJA DE GASTO", "HOJA DE GASTOS"),
-    "LA HISTORIA CLÍNICA": ("HISTORIA CLINICA",),
-}
-# El tipo de archivo de la Res. 2284/2023 (el prefijo del nombre: DQX_…, PDX_…)
-# también dice qué documento es. Se usa solo con una página que nombra el CUPS y
-# no trae el título de otro documento (lo propuso Claude, 27-10-2026: en el lote
-# del 26-10 la descripción quirúrgica titulaba la página 1 y nombraba el CUPS en
-# la 3, y el resultado del PDX no decía «REPORTE DE RESULTADO»). El HEV y el PDE
-# no van: traen de todo.
-PREFIJOS_DE_LOS_DOCUMENTOS: dict[str, tuple[str, ...]] = {
-    "LA DESCRIPCIÓN QUIRÚRGICA": ("DQX",),
-    "EL REPORTE DE RESULTADO": ("PDX",),
-    "EL REGISTRO DE ADMINISTRACIÓN": ("HAM",),
-    "LA ORDEN MÉDICA": ("OPF",),
-}
+# Cómo se titula cada documento (TERMINOS_DE_LOS_DOCUMENTOS) y el tipo de archivo
+# de la Res. 2284/2023 que también dice qué documento es (PREFIJOS_DE_LOS_DOCUMENTOS)
+# viven en `app/services/ubicacion_soportes.py` desde el 27-10-2026 (MP-13): la
+# pantalla «Analizar glosa» busca con el mismo catálogo. Se importan arriba.
 # En el SOPORTE genérico la página tiene que nombrar el servicio glosado: la
 # descripción quirúrgica de OTRO procedimiento no prueba el que se glosó.
 EXIGE_EL_SERVICIO = frozenset({"SOPORTE"})
-_SOPORTE_ESPECIFICO = "EL SOPORTE ESPECÍFICO DE LA PRESTACIÓN"
-
-
-def _y(nombres: list[str]) -> str:
-    return nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " Y " + nombres[-1]
 
 
 def oracion_de_las_pruebas(tipo: str, hallazgos: dict | None = None) -> str:
     """La oración que nombra los soportes de la plantilla, armada con el dato.
 
     `hallazgos` = {documento: {"archivo", "pagina"}} del indexador. Lo hallado
-    se nombra con su archivo y su página; lo que no, se ofrece (MG-02).
+    se nombra con su archivo y su página; lo que no, se ofrece (MG-02). La arma
+    `ubicacion_soportes.oracion_de_lo_hallado`, la misma de la pantalla.
     """
     if tipo not in DOCUMENTOS_QUE_INVOCA:
         return ""
-    documentos, alternativos = DOCUMENTOS_QUE_INVOCA[tipo]
-    hallazgos = hallazgos or {}
-    partes = []
-    for d in documentos:
-        h = hallazgos.get(d)
-        if h:
-            verbo = "OBRAN" if d.startswith(("LAS ", "LOS ")) else "OBRA"
-            partes.append(
-                f"{d} {verbo} EN EL ARCHIVO {str(h['archivo']).upper()}, PÁGINA {int(h['pagina'])}, "
-                "DE LOS SOPORTES RADICADOS CON LA FACTURA."
-            )
-    if alternativos:
-        if not partes:
-            partes.append(f"EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD {_SOPORTE_ESPECIFICO}.")
-    else:
-        faltan = [d for d in documentos if not hallazgos.get(d)]
-        if faltan:
-            partes.append(f"EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD {_y(faltan)}.")
-    return " ".join(partes)
+    return oracion_de_lo_hallado(*DOCUMENTOS_QUE_INVOCA[tipo], hallazgos)
 
 
 def no_hallados(tipo: str, hallazgos: dict | None = None) -> list[str]:

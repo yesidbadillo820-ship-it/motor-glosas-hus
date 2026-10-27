@@ -174,6 +174,34 @@ class GlosaGuardadaSinFactura(BaseModel):
     codigo_respuesta: Optional[str] = None
 
 
+class SoporteCitado(BaseModel):
+    """Un soporte que pide la glosa y dónde lo halló el motor (P-117 / MP-13).
+
+    27-10-2026. Yesid: «sí, también quiero que la pantalla nombre el archivo y la
+    página». Lo arma `ubicacion_soportes.ubicar_para_la_pantalla` con los PDF
+    radicados de la factura en Y: (no con lo subido con el «+»).
+    """
+
+    documento: str  # «LA DESCRIPCIÓN QUIRÚRGICA»
+    hallado: bool
+    archivo: Optional[str] = None  # el nombre real del archivo en Y:, tal cual
+    pagina: Optional[int] = Field(default=None, ge=1)  # la página del PDF, desde 1
+    como_se_hallo: Optional[str] = None  # «Título «EPICRISIS» en esa página»
+    oracion: str  # la que va en el escrito (la de P-117 o la de MG-02)
+
+
+class SoportesCitados(BaseModel):
+    """Lo que el escrito cita de los soportes, para el bloque «Lo que el escrito
+    cita» de la pantalla. No va en el papel: es de trabajo interno."""
+
+    pdf_en_el_servidor: int = 0
+    pdf_leidos: int = 0
+    pdf_sin_texto: int = 0
+    # El índice armándose, el tope de tiempo o de archivos, el servidor caído.
+    motivo: Optional[str] = None
+    citas: list[SoporteCitado] = Field(default_factory=list)
+
+
 class GlosaResult(BaseModel):
     tipo: str
     resumen: str
@@ -265,6 +293,11 @@ class GlosaResult(BaseModel):
     # sabe» no es «no hay», y presentar un expediente vacío que nadie miró es
     # justo lo que hace que la entidad ratifique.
     evidencia_soportes: Optional[dict] = None
+    # 27-10-2026 (MP-13) — dónde está cada soporte que pide la glosa: el archivo y
+    # la página que el escrito nombra, o lo que no se halló y el escrito ofrece.
+    # None cuando la glosa no pide documentos, no hay factura o no se pasó por la
+    # rama de la IA (el texto fijo no cambia).
+    soportes_citados: Optional[SoportesCitados] = None
     # 08-09-2026 — EL SELLO Y EL «⛔ NO RADICAR» NO PUEDEN CONVIVIR.
     # En la prueba de cinco casos, cuatro dictámenes salieron con el sello
     # verde «VALIDADO POR QUALITY GATE» y, dos renglones abajo, «⛔ NO RADICAR

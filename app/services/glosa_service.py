@@ -25,7 +25,7 @@ from app.services import grabadora_glosas as _grab
 from app.services import uvb as _uvb
 from app.services.pagador_normalizer import nombra_otra_unidad as _nombra_otra_unidad
 from app.services.pagador_normalizer import nombre_visible as _nombre_visible
-from app.models.schemas import GlosaInput, GlosaResult
+from app.models.schemas import GlosaInput, GlosaResult, SoportesCitados
 from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_forma_de_cups
 from app.utils.parsers_glosa import cobrado_y_pactado_de_la_glosa as _cobrado_y_pactado
@@ -14810,6 +14810,31 @@ class GlosaService:
                 logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_pr}")
         _anio_del_plan = getattr(_primera_del_rips, "year", None)
 
+        # 27-10-2026 (MP-13) — LAS PÁGINAS DE LOS PDF RADICADOS DE LA FACTURA.
+        # Yesid: «sí, también quiero que la pantalla nombre el archivo y la
+        # página». El escrito nombra el soporte que pide la glosa con el archivo
+        # y la página donde está (P-117), y eso solo se sabe leyendo los PDF que
+        # tiene el índice de Y: (el texto recortado del contexto no trae las
+        # páginas). «Solo se nombra lo de Y:» (Yesid, 27-10): lo subido con el
+        # «+» no entra aquí. Se lee solo si la glosa pide un documento, en un
+        # hilo aparte, con topes y con caché, y ANTES de escribir en `self` (la
+        # nota de la fecha del servicio explica por qué). Nunca tumba el
+        # análisis: lo que no se pudo leer, el escrito lo ofrece.
+        _radicados = None
+        _factura_de_y = str(getattr(data, "numero_factura", "") or "").strip()
+        if _factura_de_y and _ubic.esta_prendido() and _ubic.hay_que_buscar(texto_base):
+            try:
+                _radicados = await asyncio.wait_for(
+                    asyncio.to_thread(_ubic.leer_los_radicados, _factura_de_y),
+                    timeout=_ubic.segundos_de_lectura() + 5,
+                )
+            except Exception as _e_rad:  # noqa: BLE001 — sin páginas, se ofrece
+                logger.warning(
+                    f"[SOPORTES-PAGINAS] factura {_factura_de_y}: no se alcanzaron a leer "
+                    f"({type(_e_rad).__name__})"
+                )
+                _radicados = _ubic.sin_leer()
+
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
         # glosa (caso real: dropdown="DISPENSARIO MEDICO" militar pero la
@@ -15616,6 +15641,15 @@ class GlosaService:
         # del caso. Se arma en la rama de la IA; aquí se deja vacío para que
         # la regla ④ lo pueda consultar siempre.
         _aviso_expediente_vacio = ""
+        # 27-10-2026 (MP-13) — dónde está cada soporte que pide la glosa. Se arma
+        # en la rama de la IA; el texto fijo, la plantilla y la abstención no
+        # cambian. `_citas_puestas`: el escrito ya pasó por `con_las_citas`.
+        _ubicacion = None
+        _citas_puestas = False
+        _cups_del_texto = ""
+        # Lo que `con_las_citas` le pone al escrito: el freno «Responde a otra
+        # cosa» lee el escrito sin eso (juzga lo que escribió la IA).
+        _parrafo_de_citas = ""
 
         if argumento_fijo:
             pac_ia = "N/A"
@@ -16191,6 +16225,11 @@ class GlosaService:
                             cups_verificado = _m2.group(1)
                             break
 
+            # 27-10-2026 (MP-13): para ubicar el soporte se usa el CUPS de la
+            # glosa, no el de DGH, que puede ser el de otro servicio de la
+            # factura y haría citar la página de otro procedimiento (lo propuso
+            # Claude).
+            _cups_del_texto = cups_verificado or ""
             # 26-08-2026 — RESPALDO: el CUPS que DGH ya registró para esta
             # factura. El archivo de recepción no trae la columna, así que sin
             # esto el dictamen se queda sin poder nombrar el servicio. No se
@@ -16344,6 +16383,37 @@ class GlosaService:
                     logger.info(f"[SOPORTE-CON-NOMBRE] {codigo_det}: el archivo va en el prompt")
             except Exception as _e_sop:
                 logger.debug(f"[SOPORTE-CON-NOMBRE] no inyectado: {_e_sop}")
+
+            # 27-10-2026 (MP-13) — DÓNDE ESTÁ CADA SOPORTE QUE PIDE LA GLOSA, COMO
+            # DATO. Python ubica el documento en los PDF radicados (la misma
+            # búsqueda del bot, P-117) y la IA recibe la oración lista: la de
+            # «… OBRA EN EL ARCHIVO …, PÁGINA n …» o, si no se halló, la de MG-02.
+            # Sin esto, la IA ofrecería lo que Python sí halló. Y la página entra
+            # a la evidencia del revisor de citas: la ubicó el motor, no la IA, y
+            # no puede salir como «FOLIO INVENTADO».
+            try:
+                _ubicacion = _ubic.ubicar_para_la_pantalla(
+                    texto_ia, codigo_det, _radicados, _cups_del_texto
+                )
+                if _ubicacion:
+                    system_prompt = (
+                        system_prompt + "\n\n" + _ubic.instruccion_para_la_ia(_ubicacion)
+                    )
+                    if _ubic.paginas_como_evidencia(_ubicacion):
+                        _evidencia_leida = (
+                            _evidencia_leida + "\n" + _ubic.paginas_como_evidencia(_ubicacion)
+                        )
+                    logger.info(
+                        f"[SOPORTES-PAGINAS] {codigo_det}: "
+                        + "; ".join(
+                            f"{c['documento']} → "
+                            + (f"{c['archivo']} p. {c['pagina']}" if c["hallado"] else "no hallado")
+                            for c in _ubicacion["citas"]
+                        )
+                    )
+            except Exception as _e_ubi:  # noqa: BLE001 — sin el dato, como antes
+                _ubicacion = None
+                logger.debug(f"[SOPORTES-PAGINAS] no ubicados: {_e_ubi}")
 
             user_prompt = build_user_prompt(
                 texto_glosa=texto_ia,
@@ -19275,31 +19345,26 @@ class GlosaService:
             except Exception as _e_mip:
                 logger.debug(f"[MIPRES] no aplicada: {_e_mip}")
 
-            # 03-09-2026 (V2, Pilar 3) — EL FOLIO EXACTO, NO «ESTÁ ADJUNTO».
-            # Decir «la epicrisis está adjunta» no prueba nada: al auditor de la
-            # EPS le toca buscarla. Acá Python abre los PDF, encuentra el
-            # documento que la glosa echa de menos y el escrito cita el folio
-            # REAL donde está. Si no aparece en ningún folio, no se cita nada:
-            # la ubicación no se inventa.
+            # 27-10-2026 (MP-13, P-117) — EL SOPORTE SE NOMBRA CON SU ARCHIVO Y SU
+            # PÁGINA. Reemplaza la red del 03-09 (V2, «EL SOPORTE REQUERIDO SE
+            # ENCUENTRA ÍNTEGRAMENTE VISIBLE … EN EL FOLIO n DEL ARCHIVO ADJUNTO»):
+            # decía «adjunto» sin que nada se adjuntara, solo miraba lo subido con
+            # el «+» y su folio salía como inventado en la revisión de citas. Rige
+            # lo que escogió Yesid el 27-10: lo hallado se nombra («… OBRA EN EL
+            # ARCHIVO …, PÁGINA n, DE LOS SOPORTES RADICADOS CON LA FACTURA.»); lo
+            # que no, se ofrece con la frase de MG-02 y queda para revisar. Si a la
+            # oración le falta, se pone antes de la petición; si ya está, no se
+            # repite. La ubicación no se inventa: sin página hallada no hay cita.
             try:
-                _docs_pedidos = _ubic.documentos_que_pide_la_glosa(texto_base)
-                _pdfs_crudos = list(pdfs_raw_para_multimodal or [])
-                if arg_ia and _docs_pedidos and _pdfs_crudos:
-                    _hallazgos = _ubic.ubicar_documentos(_pdfs_crudos, _docs_pedidos)
-                    _parr_folio = _ubic.parrafo_ubicacion_soportes(_hallazgos)
-                    if _parr_folio and "ÍNTEGRAMENTE VISIBLE" not in arg_ia.upper():
-                        arg_ia = arg_ia.rstrip() + " " + _parr_folio
-                        _correcciones_previas.append(
-                            "Ubiqué en los PDF el soporte que la entidad echa de menos y el "
-                            "escrito ahora cita el folio exacto: "
-                            + "; ".join(
-                                f"{h['documento']} → folio {h['folio']} de {h['archivo']}"
-                                for h in _hallazgos[:3]
-                            )
-                        )
-                        logger.info(f"[FOLIOS-REALES] {_hallazgos}")
-            except Exception as _e_fol:
-                logger.debug(f"[FOLIOS-REALES] no aplicada: {_e_fol}")
+                if arg_ia and _ubicacion:
+                    _parrafo_de_citas = _ubic.parrafo_que_agrega(arg_ia, _ubicacion)
+                    arg_ia, _notas_citas = _ubic.con_las_citas(
+                        arg_ia, _ubicacion, poner=_antes_de_la_peticion
+                    )
+                    _correcciones_previas.extend(_notas_citas)
+                    _citas_puestas = True
+            except Exception as _e_cit:  # noqa: BLE001 — sin la garantía, como lo escribió la IA
+                logger.debug(f"[SOPORTES-PAGINAS] citas no puestas: {_e_cit}")
 
             arg_limpio = arg_ia.replace("<br/>", " ").replace("*", "")
             # Ronda 17 (26-jun-2026): aplicar normalización de MAYÚSCULAS
@@ -20162,7 +20227,12 @@ class GlosaService:
                 _reclamo_eps = lo_que_echa_de_menos(str(getattr(data, "tabla_excel", "") or ""))
                 if not _defensa_de_la_ia:
                     _reclamo_eps = {}
-                _argumento_eps = _solo_texto_argumento(dictamen) or ""
+                # 27-10-2026 (MP-13): sin la frase que puso el motor para nombrar
+                # el soporte. Trae las palabras de la objeción («… LA EPICRISIS»),
+                # y un escrito que se iba por otro lado salía LISTO.
+                _argumento_eps = _ubic.sin_el_parrafo(
+                    _solo_texto_argumento(dictamen) or "", _parrafo_de_citas
+                )
                 if _reclamo_eps and not el_escrito_contesta(_argumento_eps, _reclamo_eps):
                     _por_que = por_que_no_contesta(_argumento_eps, _reclamo_eps)
                     dictamen = dictamen.rstrip() + (
@@ -20634,6 +20704,27 @@ class GlosaService:
                 _faltan = self._falta_el_soporte_de_la_causal(
                     str(getattr(data, "numero_factura", "") or ""), str(codigo_det or "")
                 )
+                # 27-10-2026 (MP-13). La epicrisis que es una página titulada
+                # EPICRISIS dentro de otro archivo (el HEV), sin archivo EPI, y que
+                # el escrito ya nombra con su archivo y su página. Yesid: «Se
+                # quita, pero queda para revisar»: sin el «NO RADICAR», y con la
+                # nota que pide revisar esa página antes de radicar.
+                _suple = _ubic.lo_que_suple(_ubicacion) if _citas_puestas else {}
+                if (
+                    _faltan
+                    and _suple
+                    and not self._falta_el_soporte_de_la_causal(
+                        str(getattr(data, "numero_factura", "") or ""),
+                        str(codigo_det or ""),
+                        suplidos=set(_suple),
+                    )
+                ):
+                    logger.info(
+                        f"[FALTA-SOPORTE] {codigo_det}: la epicrisis está dentro de otro "
+                        "archivo y el escrito la nombra; queda para revisar."
+                    )
+                    _correcciones.append(_ubic.nota_de_lo_que_suple(_suple))
+                    _faltan = []
                 if _faltan:
                     _lista = _faltan[0] if len(_faltan) == 1 else " o ".join(_faltan)
                     logger.warning(
@@ -22648,6 +22739,13 @@ class GlosaService:
                 if tipo_glosa == "SO_FACTURA_DE_COMPRA" and _fijo_compra
                 else None
             ),
+            # 27-10-2026 (MP-13): lo que el escrito cita de los soportes, para la
+            # pantalla. Solo si el escrito pasó por `con_las_citas`.
+            soportes_citados=(
+                SoportesCitados.model_validate(_ubicacion)
+                if _citas_puestas and _ubicacion
+                else None
+            ),
         )
         # Memoria (Render Free 512 MB): el análisis dejó en memoria PDFs
         # decodificados, prompts grandes, y caché de respuestas IA. Si no
@@ -23301,7 +23399,10 @@ class GlosaService:
     }
 
     def _falta_el_soporte_de_la_causal(
-        self, numero_factura: Optional[str], codigo_glosa: str
+        self,
+        numero_factura: Optional[str],
+        codigo_glosa: str,
+        suplidos: Optional[set[str]] = None,
     ) -> list[str]:
         """Los soportes que esa causal necesita y que NO están en el expediente.
 
@@ -23339,6 +23440,9 @@ class GlosaService:
                 except Exception:  # noqa: BLE001 — sin estado, se sigue como antes
                     pass
             hallados = {str((s or {}).get("tipo") or "").strip().lower() for s in _encontrados}
+            # 27-10-2026 (MP-13): lo que suple un soporte sin archivo propio (la
+            # epicrisis dentro del HEV, `ubicacion_soportes.lo_que_suple`).
+            hallados |= set(suplidos or ())
             # Basta con UNO de los soportes que sirven para la causal: la
             # epicrisis y la hoja de urgencias prueban lo mismo según el caso.
             if hallados & set(pedidos):
