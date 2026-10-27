@@ -210,7 +210,9 @@ decida (mandamiento 9 de `CLAUDE.md`).
   - `Y:` = `\\Prime\radicacion_2026`, con una carpeta por mes, como
     `Y:\8. AGOSTO 2026 - SOPORTES RADICACION`. Hay meses que se llaman distinto:
     `Y:\9.SEPTIEMBRE - SOPORTES RADICACION` y
-    `Y:\2. FEBRERO 2026 - SOPORTES RADICACION CARPETA 2`.
+    `Y:\2. FEBRERO 2026 - SOPORTES RADICACION CARPETA 2`. La de octubre es
+    `Y:\10. OCTUBRE 2026 - SOPORTES RADICACION` (listado del PC, 27-10-2026: ahí
+    estaba la HUS0000565194 del lote del Dispensario del 26-10).
   - `Z:` = `\\Prime\servidor_cartera_glosas`. Las notificaciones están en
     `Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\1-INFORMACION GESTORES\01. NOTIFICACION GLOSAS Y DEVOLUCIONES\2026`.
   - Las del Dispensario están en DS-18, y las del ADRES en AD-22.
