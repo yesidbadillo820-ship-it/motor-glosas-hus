@@ -72,6 +72,13 @@ def _con_ocr(ruta: Path) -> str:
     import pytesseract
     from PIL import Image
 
+    # 27-10-2026: con una página mal escrita, MuPDF imprime las palabras que no
+    # entiende —texto de la página, con datos del paciente— en la pantalla.
+    try:
+        pymupdf.TOOLS.mupdf_display_errors(False)
+        pymupdf.TOOLS.mupdf_display_warnings(False)
+    except Exception:  # noqa: BLE001 — versiones viejas: se lee igual
+        pass
     trozos = []
     with pymupdf.open(ruta) as doc:
         for pagina in doc:

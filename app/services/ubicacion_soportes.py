@@ -64,6 +64,15 @@ def _paginas_de(pdf_bytes: bytes) -> list[str]:
     except Exception as e:  # noqa: BLE001 — sin la librería, se degrada elegante
         logger.debug(f"[FOLIOS] PyMuPDF no disponible: {e}")
         return []
+    # 27-10-2026 (revisión en contra de P-117): con una página mal escrita,
+    # MuPDF imprime cada palabra que no entiende («unknown keyword: 'ZACARIAS'»),
+    # o sea texto de la página, con datos del paciente, en la pantalla. Se apaga
+    # como en herramientas_pdf.py.
+    try:
+        pymupdf.TOOLS.mupdf_display_errors(False)
+        pymupdf.TOOLS.mupdf_display_warnings(False)
+    except Exception:  # noqa: BLE001 — versiones viejas: se lee igual
+        pass
     try:
         with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
             return [(pagina.get_text() or "") for pagina in doc]
