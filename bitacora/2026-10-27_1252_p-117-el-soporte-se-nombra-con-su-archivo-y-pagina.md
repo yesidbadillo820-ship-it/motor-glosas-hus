@@ -40,12 +40,39 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
 
 **Importante para el lote del 26-10.** El paquete `respuestas_glosa_DISPENSARIO_26OCT.xlsx` que se le entregó el 26-10 se armó con las plantillas viejas y todavía dice «se anexa». Hay que volver a generarlo con el bot, después de fusionar este cambio.
 
+**El caso real, 27-10 en la tarde.** Yesid corrió el bot sobre el export del 26-10 con `--sin-cargue`. Salió:
+- **70 de las 80 facturas «SIN SOPORTE EN Y:»**, casi todas de la HUS0000564260 en adelante. El bot recorría de febrero a septiembre. Con el listado de Y: que mandó Yesid (G-10) se confirmó la carpeta `Y:\10. OCTUBRE 2026 - SOPORTES RADICACION`, y ahí estaba la HUS0000565194. Ya está en la lista del bot, y también en la del bot de COOSALUD (`clasificar_regimen_coosalud.py`), que tenía la misma falta.
+- **0 soportes nombrados y 38 glosas para revisar.** De las 9 facturas con glosas que nombran soportes, solo la HUS0000561312 tenía PDF. El bot decía «10 PDF con texto», pero contaba también los escaneados, así que no se sabe si de verdad tenían texto. Muchos FEV salieron «SIN_LECTURA (instale Tesseract-OCR…)».
+
+**Lo que se hizo con eso**, sin cambiar la búsqueda a ciegas (mandamiento 2):
+- **Un diagnóstico de solo lectura,** `tools/glosas_dispensario/diagnosticar_soportes.py`. Para cada PDF de la factura dice:
+  - su tipo según el prefijo del nombre (Res. 2284/2023: OPF orden, PDX resultado, HAM administración de medicamentos, DQX descripción quirúrgica, HEV historia…);
+  - cuántas páginas tienen texto;
+  - en qué página aparece cada título y cada CUPS, y cuántas páginas traen ciertas palabras sueltas;
+  - por qué la búsqueda de hoy no halla el soporte.
+
+  Escribe `DIAGNOSTICO_SOPORTES_<GI>.xlsx` en la carpeta del GI y nunca copia texto de las páginas.
+- **El paso 3 del bot dice ahora:**
+  - en qué carpetas buscó;
+  - cuáles de la lista no existen;
+  - qué carpeta de radicación hay en Y: que no está en la lista;
+  - cuál no se pudo recorrer.
+
+  Además deja `soportes_por_factura_<GI>.json`, que es lo que lee el diagnóstico.
+- **El paso 3b dice «N PDF en Y:, M abiertos, K con texto».**
+- **Privacidad:** con una página mal escrita, la librería de PDF imprimía palabras de la página, que pueden ser nombres de pacientes. Se apagaron esos mensajes, como ya se hacía en `herramientas_pdf.py`.
+- **Revisiones en contra:**
+  - la primera la hicieron tres revisores (lógica, privacidad y uso en Windows); encontraron 11 defectos, todos corregidos con su prueba;
+  - una segunda ronda verificó los arreglos.
+
 #### PENDIENTE
-- **El caso real.** Fusionar el PR y correr el bot sobre el export del 26-10 con `--sin-cargue`, que no sube nada al portal. Después, mirar a ojo 3 o 4 páginas de la hoja SOPORTES CITADOS. El comando va abajo. Primer vencimiento del lote: 03-11.
+- **El caso real, otra vez,** con octubre en la lista y con el diagnóstico. Los comandos van abajo. Primer vencimiento del lote: 03-11.
 - **Si lo que está en Y: es lo mismo que se radicó** a la entidad. Si no lo es, «de los soportes radicados con la factura» sería falso. No está comprobado.
 - **Los títulos con que se busca cada documento** (`glosa_motor.TERMINOS_DE_LOS_DOCUMENTOS`). Son los habituales del HUS, pero no se han medido contra un expediente real. Si en el caso real algún documento no aparece y sí está, se agrega su título.
 - **Las frases que afirman sin decir «se anexa»** siguen como estaban: «reposa en la historia clínica», «consta en la nota operatoria», «anexa a la cuenta», «los RIPS anexos». Según MG-02 tampoco deberían afirmarse sin el documento. Se pueden pasar al mismo buscador.
-- **`RUTAS_SOPORTES_DEFECTO` del bot llega hasta septiembre.** Un lote con facturas de octubre necesita agregar la carpeta de octubre de Y:.
+- **Cada mes nuevo de Y: hay que agregarlo a la lista del bot.** Desde el 27-10 el bot avisa cuando hay en Y: una carpeta de radicación que no está en la lista.
+- **Rótulo de OPF:** `soportes_autodiscovery_service.py` lo llama «otros_procedimientos», y la Res. 2284 lo llama «orden o prescripción facultativa». No se cambió.
+- **El bot guarda en `lectura_facturas_<GI>.json` el nombre del paciente** que lee del FEV. Viene de antes y queda solo en el PC, en la carpeta del GI.
 
 #### LO QUE SIGUE
 - **Correr el caso real** (sesión normal, sin permisos de administrador; recorre Y: una vez y lee los PDF de las facturas, así que **puede tardar varios minutos**, y no sube nada al portal):
@@ -69,6 +96,16 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
   (El 27-10 se corrió una vez con el texto «<ruta del export>» copiado tal cual. El bot creó la carpeta y `gen_lote.py` reventó con un error de openpyxl. Desde ese día el bot avisa en claro si el export no existe o no es .xlsx, y no crea nada.)
 
   El resultado queda en `D:\USUARIO CARTERA\Documents\REVISION_SOPORTES_26OCT\respuestas_glosa_REVISION_SOPORTES_26OCT.xlsx`. Allí se miran las hojas SOPORTES CITADOS y CONTROL.
+- **Segunda corrida, con octubre y el diagnóstico** (después de fusionar; sesión normal; el bot tarda varios minutos y no sube nada al portal). Usa otra carpeta, `REVISION_SOPORTES_26OCT_B`, para no reescribir la primera:
+
+  ```
+  cd C:\motor-glosas\repo
+  .\tools\autodeploy_motor_local.cmd YA
+  py tools\glosas_dispensario\bot_lote_dispensario.py --excel "D:\USUARIO CARTERA\Downloads\GLOSAS Y DEVOLUCIONES 26 OCTUBRE.xlsx" --gi REVISION_SOPORTES_26OCT_B --sin-cargue
+  py tools\glosas_dispensario\diagnosticar_soportes.py --gi-carpeta "D:\USUARIO CARTERA\Documents\REVISION_SOPORTES_26OCT_B"
+  ```
+
+  Con la salida de pantalla y el Excel `DIAGNOSTICO_SOPORTES_REVISION_SOPORTES_26OCT_B.xlsx` (hojas RESUMEN y PALABRAS) se ajustan los títulos o la búsqueda con datos reales.
 - Con ese caso revisado, se arma el paquete del lote con su GI real y se corre el piloto con la HUS0000567246.
 
 #### CHANGELOG
@@ -85,3 +122,14 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
 - `app/services/ubicacion_soportes.py`: `paginas_planas` y `primera_pagina` públicas, con preferencia por la página que nombra un texto; `ubicar_documentos` las usa y devuelve lo mismo que antes.
 - `docs/ENTREGA_MODULO_GLOSAS_DISPENSARIO_SIMED.md` §8.2: la nota del 27-10.
 - Pruebas: `tests/test_tools/test_el_soporte_se_nombra_con_su_pagina.py`.
+- Después del caso real (27-10 en la tarde):
+  - `tools/glosas_dispensario/diagnosticar_soportes.py` (nuevo);
+  - en `bot_lote_dispensario.py`:
+    - `RUTAS_SOPORTES_DEFECTO` con octubre;
+    - nuevas `rutas_que_no_existen`, `carpetas_fuera_de_la_lista` y `soportes_por_factura`;
+    - `indexar_soportes(..., no_recorridas=)`;
+    - el mensaje del paso 3b;
+  - `app/services/ubicacion_soportes._paginas_de` apaga los mensajes de MuPDF;
+  - `tools/clasificar_regimen_coosalud.py`, con octubre;
+  - el README de la carpeta;
+  - pruebas en `tests/test_tools/test_diagnosticar_soportes.py`.

@@ -29,6 +29,20 @@ Guía operativa del flujo: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`.
   que el texto del 17-09 no puede afirmar: sube igual por DS-04, y se mira
   antes de correr el robot) y «CONTROL» (todas las objeciones, para cuadrar al
   peso). Detalle: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`, punto 10.
+- **`diagnosticar_soportes.py`** — solo lectura (P-117, 27-10-2026). Mide por
+  qué el paso 3b del bot del lote no halla en los PDF los soportes que nombra
+  la respuesta: qué PDF tiene cada factura, cuántas páginas tienen texto, en qué
+  páginas están los títulos y el CUPS. Lee `dump_<GI>.json` y
+  `soportes_por_factura_<GI>.json` (los deja el bot del lote) y escribe
+  `DIAGNOSTICO_SOPORTES_<GI>.xlsx` en la carpeta del GI. No recorre Y: ni
+  copia texto de las páginas. Sesión normal, sin administrador:
+
+  ```powershell
+  cd C:\motor-glosas\repo
+  py tools\glosas_dispensario\diagnosticar_soportes.py --gi-carpeta "D:\USUARIO CARTERA\Documents\REVISION_SOPORTES_26OCT"
+  ```
+
+  Para mirar solo una factura, se agrega `--facturas HUS0000561312` al final.
 
 ## Flujo estándar de un lote
 
