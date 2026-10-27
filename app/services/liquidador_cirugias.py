@@ -15,10 +15,11 @@ cargado (Circular Externa 047 de 2025), y el grupo de cada CUPS lo sabe la
 tabla de homologación — no hay que buscarlo a mano.
 
 Se comprobó contra los valores REALES pactados con FAMISANAR (base del PC de
-cartera): cesárea (grupo 08) da $2.072.200 exacto; apendicectomía (grupo 07)
-da $1.885.200 contra $1.885.300 del contrato — cien pesos de diferencia por
-el orden del redondeo. El "UVB POR GRUPOS" del contrato ES este paquete con
-el −5% aplicado.
+cartera): con la regla de Yesid del 05-10-2026 (el porcentaje sobre la tarifa
+ya a la centena) la cesárea (grupo 08) da $2.072.200 y la apendicectomía (grupo
+07) $1.885.300, exactos. El "UVB POR GRUPOS" del contrato ES este paquete con
+el −5% aplicado. Las líneas del desglose van cada una a la centena, así que su
+suma puede diferir del total en $100 a $200: el total es el del contrato.
 
 Lo que este liquidador NO inventa:
   • Grupos especiales 20 al 23: la Circular no publica un código de
@@ -140,9 +141,14 @@ def liquidar_cirugia(cups: str | None, pct: float = 0.0, anio: int = 2026) -> di
     total_pesos = calcular_soat_con_factor(total_uvb, pct, anio)
     es_especial = grupo in ("20", "21", "22", "23")
 
+    # 27-10-2026: decía «es la suma de los cinco componentes», y las líneas (cada
+    # una a la centena) no suman el total: 471102 con −5 % da $1.885.500 en las
+    # líneas y $1.885.300 de total, que es el del contrato.
     nota = (
-        "El valor total es la suma de los cinco componentes del grupo "
+        "El valor total sale de la suma de las UVB de los componentes del grupo "
         f"quirúrgico {grupo} del Manual Tarifario SOAT 2026 (Circular 047/2025). "
+        "Cada línea del desglose va a la centena por separado, por eso la suma de "
+        "las líneas puede diferir del total en $100 a $200. "
     )
     if es_especial:
         nota += (
@@ -151,7 +157,10 @@ def liquidar_cirugia(cups: str | None, pct: float = 0.0, anio: int = 2026) -> di
         )
     if pct:
         signo = "más" if pct > 0 else "menos"
-        nota += f"Se aplicó el ajuste contractual de {signo} {abs(pct)}% sobre la UVB."
+        nota += (
+            f"Se aplicó el ajuste contractual de {signo} {abs(pct):g} % sobre la tarifa "
+            "en pesos, y otra vez a la centena."
+        )
 
     return {
         "cups": str(cups).strip(),

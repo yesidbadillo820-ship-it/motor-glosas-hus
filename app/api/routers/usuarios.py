@@ -2242,7 +2242,14 @@ def yo_asistente_proactivo(
         GlosaRecord,
     )
 
-    ESTADOS_CERRADOS = ["ACEPTADA", "LEVANTADA", "ARCHIVADA", "CONCILIADA"]
+    from app.services.motor_vencimientos import ESTADOS_CERRADOS as _CERRADOS_VENC
+    from app.services.motor_vencimientos import esta_en_juego
+    from app.services.vencimiento_dinamico import dias_vivos
+
+    # 27-10-2026: los mismos estados cerrados que Vencimientos. Con la lista
+    # corta de antes, una glosa ya radicada en el portal de la EPS seguía
+    # saliendo como crítica.
+    ESTADOS_CERRADOS = sorted(_CERRADOS_VENC)
     nombre = current_user.nombre or current_user.email
     ahora = ahora_utc()
     inicio_mes = ahora.replace(
@@ -2264,44 +2271,44 @@ def yo_asistente_proactivo(
 
     acciones = []
 
-    # 1. Vencidas (URGENTE)
-    vencidas = (
+    # 27-10-2026: el plazo se cuenta HOY, con la misma regla de Vencimientos y
+    # de «Mis glosas» (`dias_vivos`). Con el `dias_restantes` guardado —que se
+    # escribe al importar y nadie recalcula— una glosa recibida hace un mes
+    # salía tranquila. Una sola consulta para las dos cuentas.
+    abiertas = (
         db.query(GlosaRecord)
         .filter(GlosaRecord.gestor_nombre == nombre)
         .filter(~GlosaRecord.estado.in_(ESTADOS_CERRADOS))
-        .filter(GlosaRecord.dias_restantes < 0)
-        .order_by(GlosaRecord.dias_restantes.asc())
         .all()
     )
+    con_plazo = []
+    for g in abiertas:
+        if not esta_en_juego(g):
+            continue
+        dias = dias_vivos(g)
+        if dias is not None:
+            con_plazo.append((int(dias), g))
+    con_plazo.sort(key=lambda par: par[0])
+
+    # 1. Vencidas (URGENTE)
+    vencidas = [(d, g) for d, g in con_plazo if d < 0]
     if vencidas:
-        peor = vencidas[0]
+        peor = vencidas[0][0]
         acciones.append(
             {
                 "tipo": "URGENTE",
                 "prioridad": 1,
                 "icono": "🚨",
                 "titulo": f"{len(vencidas)} glosa(s) vencidas",
-                "mensaje": (
-                    f"La más antigua lleva "
-                    f"{abs(int(peor.dias_restantes or 0))} días vencida. "
-                    "Cerrá hoy o se archivan automáticamente."
-                ),
+                "mensaje": (f"La más antigua lleva {abs(peor)} días vencida. Ciérrelas hoy."),
                 "count": len(vencidas),
-                "glosa_ids": [g.id for g in vencidas[:5]],
-                "accion_recomendada": "Abre Mis Glosas y filtra por VENCIDA",
+                "glosa_ids": [g.id for _d, g in vencidas[:5]],
+                "accion_recomendada": "Abra Mis Glosas y filtre por VENCIDA",
             }
         )
 
     # 2. Críticas (IMPORTANTE) — solo abiertas con 0..3 dias
-    criticas = (
-        db.query(GlosaRecord)
-        .filter(GlosaRecord.gestor_nombre == nombre)
-        .filter(~GlosaRecord.estado.in_(ESTADOS_CERRADOS))
-        .filter(GlosaRecord.dias_restantes >= 0)
-        .filter(GlosaRecord.dias_restantes <= 3)
-        .order_by(GlosaRecord.dias_restantes.asc())
-        .all()
-    )
+    criticas = [(d, g) for d, g in con_plazo if 0 <= d <= 3]
     if criticas:
         acciones.append(
             {
@@ -2310,11 +2317,11 @@ def yo_asistente_proactivo(
                 "icono": "⏰",
                 "titulo": f"{len(criticas)} glosa(s) críticas",
                 "mensaje": (
-                    "Vencen en 3 días o menos. Atendé hoy para asegurar el cierre dentro de SLA."
+                    "Vencen en 3 días o menos. Atiéndalas hoy para contestarlas dentro del plazo."
                 ),
                 "count": len(criticas),
-                "glosa_ids": [g.id for g in criticas[:5]],
-                "accion_recomendada": ("Prioriza por valor: las más caras primero"),
+                "glosa_ids": [g.id for _d, g in criticas[:5]],
+                "accion_recomendada": "Empiece por las de mayor valor",
             }
         )
 
@@ -2336,13 +2343,12 @@ def yo_asistente_proactivo(
                 "icono": "💰",
                 "titulo": (f"{len(sin_dict)} glosa(s) de alto valor sin dictamen"),
                 "mensaje": (
-                    f"Valor total en juego: ${int(valor_total):,}. "
-                    "Un dictamen sólido aquí impacta directamente "
-                    "el recuperado del mes."
+                    f"Valor total en juego: ${int(valor_total):,}. ".replace(",", ".")
+                    + "Un dictamen sólido aquí impacta directamente el recuperado del mes."
                 ),
                 "count": len(sin_dict),
                 "glosa_ids": [g.id for g in sin_dict[:5]],
-                "accion_recomendada": ("Pide casos similares con /casos-similares-resueltos"),
+                "accion_recomendada": "Abra cada una y analícela, empezando por la de mayor valor",
             }
         )
 
@@ -2362,12 +2368,12 @@ def yo_asistente_proactivo(
                 "icono": "💬",
                 "titulo": f"{len(menciones)} mención(es) sin resolver",
                 "mensaje": (
-                    "Tus colegas te pidieron opinión en estas glosas. "
+                    "Sus colegas le pidieron opinión en estas glosas. "
                     "Responder construye colaboración."
                 ),
                 "count": len(menciones),
                 "glosa_ids": glosa_ids,
-                "accion_recomendada": "Abre cada glosa y responde al hilo",
+                "accion_recomendada": "Abra cada glosa y responda en el hilo",
             }
         )
 
@@ -2402,21 +2408,22 @@ def yo_asistente_proactivo(
                 prev_lev += 1
     tasa_actual = (100.0 * actual_lev / actual_dec) if actual_dec else 0.0
     tasa_prev = (100.0 * prev_lev / prev_dec) if prev_dec else 0.0
-    if prev_dec >= 3 and tasa_actual + 5 < tasa_prev:
+    # 27-10-2026: con el mes sin decisiones (o casi) no hay tasa que comparar;
+    # decía «Pasaste de 100.0% a 0.0%».
+    if prev_dec >= 3 and actual_dec >= 3 and tasa_actual + 5 < tasa_prev:
         acciones.append(
             {
                 "tipo": "MEJORAR",
                 "prioridad": 5,
                 "icono": "📉",
-                "titulo": "Tu tasa cayó vs mes anterior",
+                "titulo": "Su tasa bajó frente al mes anterior",
                 "mensaje": (
-                    f"Pasaste de {tasa_prev:.1f}% a {tasa_actual:.1f}%. "
-                    "Revisa qué cambió: ¿más ratificadas?, "
-                    "¿códigos nuevos?, ¿EPS distintas?"
+                    f"Pasó de {tasa_prev:.1f} % a {tasa_actual:.1f} %. ".replace(".", ",")
+                    + "Revise qué cambió: ¿más ratificadas?, ¿códigos nuevos?, ¿EPS distintas?"
                 ),
                 "count": int(prev_lev - actual_lev),
                 "glosa_ids": [],
-                "accion_recomendada": ("Revisa /yo/eps-mejor-rendimiento y /yo/comparativa-equipo"),
+                "accion_recomendada": "Compare por EPS en el Resumen del mes",
             }
         )
 
@@ -2429,13 +2436,12 @@ def yo_asistente_proactivo(
                 "icono": "✨",
                 "titulo": "Todo bajo control",
                 "mensaje": (
-                    "No tienes vencidas, ni críticas, ni "
-                    "menciones pendientes. Buen momento para "
-                    "revisar tu tasa y planear conciliaciones."
+                    "No tiene vencidas, ni críticas, ni menciones pendientes. "
+                    "Buen momento para revisar su tasa y planear conciliaciones."
                 ),
                 "count": 0,
                 "glosa_ids": [],
-                "accion_recomendada": "Abre Resumen del mes",
+                "accion_recomendada": "Abra el Resumen del mes",
             }
         )
 
