@@ -3530,3 +3530,66 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   **Respuesta de Yesid (27-10-2026):** «determinar». Lo determina Claude con el
   mapa del motor; lo que se aplique queda como «lo propuso Claude» en la
   bitácora del 27-10.
+
+  Lo que se aplicó el 27-10 (lo propuso Claude):
+  - por dentro sigue «DISPENSARIO MEDICO» (la base, la malla, las cláusulas y
+    el control de repetidas);
+  - lo que se lee dice «DISPENSARIO MEDICO BUCARAMANGA»: el papel, el texto del
+    dictamen, lo que lee la IA, el Excel radicable y el desplegable;
+  - la detección por texto ya no deja «DMBUG» como entidad;
+  - un dispensario de otra unidad (Nivel II Bogotá, Bahía Málaga, naval, aéreo)
+    no recibe el contrato 440-DIGSA, el texto fijo de tarifas ni la sigla DMBUG.
+
+  No se tocó el texto fijo «INTERPUESTA POR DMBUG», que es texto suyo, ni el
+  portal de los otros dispensarios, que sigue en SIMED sin comprobar.
+  *(27-10-2026 · `bitacora/2026-10-27_1131_pendientes-del-27-10-soportes-con-pagina-dispensario-textos-.md`)*
+- **P-118 · Los textos nuevos de tres errores.** Yesid, 27-10-2026: «ayudame a
+  corregir y dejar listo todos estos errores». La redacción la propuso Claude, y
+  falta que la confirme:
+  - **sin contrato, en el párrafo del tope:** «LA ENTIDAD TAMPOCO SEÑALA LA
+    NORMA DE LA QUE SALDRÍA EL TOPE QUE ALEGA. SE SOLICITA QUE LA PRECISE: SIN
+    ACUERDO DE VOLUNTADES, UN TOPE FIJADO POR LA ENTIDAD EN VÍA DE GLOSA NO ES
+    OPONIBLE AL PRESTADOR.» Ya no se citan los arts. 1602 C.C. y 871 C.Co., ni
+    el acuerdo modificatorio. En el texto fijo de TA sin contrato se quitó la
+    frase de esos dos artículos.
+  - **la TA aceptada sin un contrato que rija:** «ESTO CORRESPONDE A UN MAYOR
+    VALOR COBRADO FRENTE A LA TARIFA APLICABLE AL SERVICIO. SE AJUSTAN LOS
+    VALORES DANDO CUMPLIMIENTO A ESA TARIFA.»
+  - **sin cifra objetada:** «POR EL VALOR OBJETADO QUE CONSTA EN EL EXPEDIENTE».
+  - **lo objetado:** si la glosa solo trae lo cobrado y lo pactado, lo objetado
+    queda sin leer. Claude no tomó la diferencia: eso sería inventar la cifra.
+
+  *Mientras tanto:* así. Lo que lee la IA (TA-G01, las cláusulas de tarifa) no
+  se tocó: es de Jurídica (P-47). *(27-10-2026 · lo propuso Claude · confirma
+  Yesid)*
+
+### Consulta Normativa y Liquidador de tarifas
+
+- **P-119 · La lista de 132 normas sin verificar de la biblioteca.**
+  `consulta_normativa.py` lo dice desde el 26-08: la lista no está contrastada
+  norma por norma. Hay dos caminos:
+  - retirarla, y que la biblioteca busque en el corpus verificado del dictamen
+    (151 normas, 50 artículos con texto);
+  - dejarla, con el aviso que ya sale en pantalla desde el 27-10.
+
+  *Mientras tanto:* se deja, con el aviso, y con los títulos del Art. 56 y del
+  Art. 57 de la Ley 1438 corregidos al texto oficial. *(27-10-2026 · lo propuso
+  Claude · decide Yesid)*
+- **P-120 · Cuál manda para lo pactado en el liquidador.** Hoy sale de la tabla
+  de tarifas contratadas, la que se carga por Excel. No mira la malla ni el
+  contrato confirmado del share (MG-13 · 3). Si las fuentes no dicen lo mismo,
+  ¿cuál manda? ¿Y una casilla «Entidad» que llene sola el porcentaje del
+  contrato vigente? *Mientras tanto:* la tabla, como antes. *(27-10-2026 ·
+  decide Yesid)*
+- **P-121 · El SOAT 21106 «Comparativas de las regiones anteriores; al valor de
+  la región agregar».** ¿Se muestra sumado al de la región (21102 o 21105) o
+  suelto, como hoy ($45.200)? Es plata. *Mientras tanto:* suelto. *(27-10-2026
+  · decide Yesid)*
+- **P-122 · Liquidar 2025 y los contratos «SOAT SMLV»** (el Dispensario −20 %).
+  El liquidador solo conoce la UVB de 2026. Hacen falta la tabla y las unidades
+  oficiales de 2025. *Mientras tanto:* solo 2026. *(27-10-2026 · fuente: Yesid)*
+- **P-123 · 32 descripciones SOAT mezcladas con la del código vecino.** Vienen
+  de la lectura del escaneo de la Circular 047/2025; por ejemplo, el 32119 dice
+  «inseminación artificial) Consejería genética». Hay que releerlas contra el
+  PDF, con su UVB, y confirmar de qué trata la Circular 030 de 2013.
+  *(27-10-2026 · fuente: Yesid)*
