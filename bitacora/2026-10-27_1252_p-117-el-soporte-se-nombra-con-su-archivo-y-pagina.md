@@ -50,11 +50,19 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
 #### LO QUE SIGUE
 - **Correr el caso real** (sesión normal, sin permisos de administrador; recorre Y: una vez y lee los PDF de las facturas, así que **puede tardar varios minutos**, y no sube nada al portal):
 
+  Primero se ubica el export del lote. El 27-10 el comando con el nombre exacto («GLOSAS_Y_DEVOLUCIONES_26*.xlsx») no encontró nada en Descargas, y el bot paró con «argument --excel: expected one argument». Este comando solo lista, no toca nada:
+
   ```
   cd C:\motor-glosas\repo
   .\tools\autodeploy_motor_local.cmd YA
-  $export = Get-ChildItem "D:\USUARIO CARTERA\Downloads" -Filter "GLOSAS_Y_DEVOLUCIONES_26*.xlsx" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-  py tools\glosas_dispensario\bot_lote_dispensario.py --excel $export.FullName --gi REVISION_SOPORTES_26OCT --sin-cargue
+  Test-Path tools\glosas_dispensario\ubicar_pruebas.py
+  Get-ChildItem "D:\USUARIO CARTERA\Downloads","D:\USUARIO CARTERA\Documents" -Filter "*GLOSAS*.xlsx" -Recurse -Depth 2 -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 15 LastWriteTime, FullName | Format-Table -AutoSize -Wrap
+  ```
+
+  Con la ruta que salga (la del export del 26-10, con sus 80 facturas del Dispensario), se corre el bot. La ruta va entre comillas:
+
+  ```
+  py tools\glosas_dispensario\bot_lote_dispensario.py --excel "<ruta del export>" --gi REVISION_SOPORTES_26OCT --sin-cargue
   ```
 
   El resultado queda en `D:\USUARIO CARTERA\Documents\REVISION_SOPORTES_26OCT\respuestas_glosa_REVISION_SOPORTES_26OCT.xlsx`. Allí se miran las hojas SOPORTES CITADOS y CONTROL.
