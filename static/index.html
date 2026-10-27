@@ -924,8 +924,12 @@ body.dark #venc-badge-side, body.dark #alert-badge-side, body.dark #sn-sug-badge
 .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90}
 .sidebar-overlay.show{display:block}
 
+/* 27-10-2026: --alto-aviso es lo que miden las franjas de arriba (el aviso
+   festivo o el de capacitación; lo pone _hacerEspacioAlAviso). Sin él, con
+   el aviso puesto la cabecera bajaba y le tapaba al menú «Navegación» y
+   media caja de «Buscar en menú…». */
 @media(max-width:900px){
-  .sidebar-nav{position:fixed;top:58px;left:0;bottom:0;z-index:100;width:240px;transform:translateX(-100%);transition:transform .25s var(--ease)}
+  .sidebar-nav{position:fixed;top:calc(58px + var(--alto-aviso, 0px));left:0;bottom:0;z-index:100;width:240px;transform:translateX(-100%);transition:transform .25s var(--ease)}
   .sidebar-nav.open{transform:translateX(0);box-shadow:var(--sh-lg)}
   .sidebar-nav.collapsed{width:240px;transform:translateX(-100%)}
   .workspace{width:100%}
@@ -8834,6 +8838,8 @@ async function cargarBadgesConfianza(raiz){
 async function initApp(){
   document.getElementById('login-screen').classList.add('hidden');
   document.getElementById('app').classList.add('show');
+  // 27-10-2026: la lluvia del tema de temporada que esperaba a que se entrara.
+  try{ _lanzarLluviaPendiente(); }catch(e){}
   document.getElementById('hdr-user').textContent=USER_NAME;
   // 06-10-2026 (plan de estética, decisión de Yesid): arranca en CLARO. En
   // oscuro el escrito tenía un contraste de 1,09 a 1. El oscuro queda solo
@@ -8954,16 +8960,18 @@ function _mostrarBannerCapacitacion(mensaje){
       + 'padding:.45rem 1rem;font-size:.82rem;font-weight:600;text-align:center;'
       + 'box-shadow:0 2px 6px rgba(0,0,0,.15);letter-spacing:.2px;';
     document.body.appendChild(b);
-    // Empujar el layout hacia abajo
-    document.body.style.paddingTop = '32px';
   }
   b.textContent = '⚠ ' + mensaje;
   b.style.display = 'block';
+  // Empujar el layout hacia abajo. 27-10-2026: lo hace _hacerEspacioAlAviso,
+  // que mide esta franja y la del tema festivo; antes cada una ponía y
+  // quitaba el espacio por su lado y una le borraba el suyo a la otra.
+  _hacerEspacioAlAviso();
 }
 
 function _ocultarBannerCapacitacion(){
   var b = document.getElementById('banner-capacitacion');
-  if(b){ b.style.display = 'none'; document.body.style.paddingTop = ''; }
+  if(b){ b.style.display = 'none'; _hacerEspacioAlAviso(); }
 }
 
 // R64 P2: detección de nuevos deploys.
@@ -13284,7 +13292,13 @@ var TEMAS_FESTIVOS = {
   halloween:    {emoji:'🎃', icono:'🎃', color:'#ea580c', fuerte:'#c2410c', bg:'#fff7ed',
                  skin:'halloween',
                  particulas:['🎃','👻','🍬','🦇','🕷️'],
+                 // Con el disfraz, la lluvia sale con estos dibujos de color
+                 // (static/tema-halloween.css) y no con los emojis en gris.
+                 dibujos:['calabaza','fantasma','dulce','murcielago','arana'],
                  titulo:'¡Feliz Halloween!',
+                 // Lo que dice el saludo de Analizar mientras el aviso de
+                 // arriba ya trae el mensaje completo (no repetirlo).
+                 corto:'¡Feliz Halloween y feliz Día de los Niños!',
                  mensaje:'🎃 SINAC SC les desea un feliz Halloween y un mágico Día de los Niños a los peques del equipo.'},
   // Tema demo neutro para mostrar siempre en capacitación o demos
   lanzamiento:  {emoji:'🚀', icono:'🚀', color:'#0ea5e9', fuerte:'#0369a1', bg:'#f0f9ff',
@@ -13307,8 +13321,41 @@ function _elegirTemaFestivo(forzado, guardado){
   if(forzado === 'auto') return {tema: getTemaFestivoHoy(), guardar: ''};
   if(forzado && TEMAS_FESTIVOS[forzado]) return {tema: TEMAS_FESTIVOS[forzado], guardar: forzado};
   if(guardado === 'off') return {tema: null, guardar: null};
+  // 27-10-2026 (revisión): «Quitar tema» del aviso guarda
+  // 'off:<tema>:<día en que se quitó>' y apaga solo ESE tema en ESA
+  // temporada. Antes guardaba 'off' y, sin decirlo, apagaba también la
+  // Navidad y todos los que siguen (y un gestor sin acceso a Usuarios no
+  // podía volver a ponerlos). Cuando el tema del día es otro, o pasaron más
+  // de 15 días (ninguna temporada dura más de 8), sale solo y lo guardado
+  // se borra. «✕ Desactivar tema» de Usuarios sigue apagándolos todos.
+  var quitado = /^off:([a-z_]+):(\d{4})-(\d{2})-(\d{2})$/.exec(guardado || '');
+  if(quitado){
+    var hoy = getTemaFestivoHoy();
+    var dia = new Date(+quitado[2], +quitado[3] - 1, +quitado[4]);
+    var ahora = new Date(); ahora.setHours(0,0,0,0);
+    var dias = _diasEntre(dia, ahora);
+    if(hoy && hoy === TEMAS_FESTIVOS[quitado[1]] && dias >= 0 && dias <= 15) return {tema: null, guardar: null};
+    return {tema: hoy, guardar: ''};
+  }
   if(guardado && TEMAS_FESTIVOS[guardado]) return {tema: TEMAS_FESTIVOS[guardado], guardar: null};
   return {tema: getTemaFestivoHoy(), guardar: null};
+}
+
+// 27-10-2026 (revisión): lo que hace «Quitar tema» en el aviso de arriba.
+// Quita el tema que se está viendo, solo en esta temporada y solo en este
+// navegador (ver _elegirTemaFestivo).
+function quitarTemaDeTemporada(){
+  try{
+    var tema = window._temaFestivoActual, clave = '';
+    Object.keys(TEMAS_FESTIVOS).forEach(function(k){ if(TEMAS_FESTIVOS[k] === tema) clave = k; });
+    var hoy = new Date();
+    var fecha = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
+    try{ localStorage.setItem('_festivo_override', clave ? 'off:' + clave + ':' + fecha : 'off'); }catch(e){}
+    _quitarTemaFestivo();
+    toast('Tema quitado', 'No vuelve a salir en esta temporada en este navegador. Los de las '
+      + 'próximas fechas sí salen. Para verlo otra vez: abra el motor con ?festivo=auto al final '
+      + 'de la dirección.', 'info');
+  }catch(e){ console.warn('quitarTemaDeTemporada:', e); }
 }
 
 // 27-10-2026: el «disfraz» del tema. Si el tema trae `skin`, <html> lleva
@@ -13364,18 +13411,30 @@ function aplicarTemaFestivo(){
     var tema = eleccion.tema;
     if(!tema){ _quitarTemaFestivo(); return; }
     _ponerDisfraz(tema.skin || null);
-    // Pintar el saludo de Analizar (19-10-2026: el ícono va junto al saludo,
-    // como el de Claude, y el mensaje del día debajo).
-    var icon = document.getElementById('pa-saludo-icono');
-    var msg = document.getElementById('pa-festivo');
-    if(icon) icon.textContent = tema.icono;
-    if(msg){
-      msg.hidden = false;
-      msg.innerHTML = '<b>'+tema.titulo+'</b> · '+tema.mensaje;
-    }
     // Banner global visible en toda la app (sticky arriba del todo)
     _mostrarBannerFestivoGlobal(tema);
+    _pintarSaludoFestivo(tema);
   }catch(e){ console.warn('Tema festivo:', e); }
+}
+
+// Pinta el saludo de Analizar (19-10-2026: el ícono va junto al saludo,
+// como el de Claude, y el mensaje del día debajo).
+// 27-10-2026 (revisión): si el aviso de arriba está a la vista y el tema
+// trae una frase corta, el saludo lleva solo esa: el mensaje completo ya
+// está en el aviso, y salía dos veces seguidas (en el celular, cinco
+// renglones antes de la caja de la glosa). Si se cierra el aviso, vuelve
+// el mensaje completo.
+function _pintarSaludoFestivo(tema){
+  var icon = document.getElementById('pa-saludo-icono');
+  var msg = document.getElementById('pa-festivo');
+  if(icon) icon.textContent = tema.icono;
+  if(!msg) return;
+  var aviso = document.getElementById('banner-festivo-global');
+  var avisoALaVista = !!(aviso && aviso.parentNode && aviso.style.display !== 'none');
+  msg.hidden = false;
+  msg.innerHTML = (tema.corto && avisoALaVista)
+    ? '<b>' + tema.corto + '</b>'
+    : '<b>' + tema.titulo + '</b> · ' + tema.mensaje;
 }
 
 // Inyecta un <style> dinámico que tiñe SUTILMENTE toda la UI con el color
@@ -13473,11 +13532,15 @@ function _lanzarParticulasFestivas(tema, duracionMs){
     document.body.appendChild(layer);
 
     var N = 26;  // cantidad de partículas
+    // 27-10-2026: con disfraz, cada gota es un dibujo de color de la hoja
+    // del disfraz (clase fd-<dibujo>): la página pinta los emojis en gris.
+    var dibujos = (tema.skin && tema.dibujos && tema.dibujos.length) ? tema.dibujos : null;
     for(var i = 0; i < N; i++){
       (function(idx){
         var s = document.createElement('span');
         s.className = 'fest-particula';
-        s.textContent = tema.particulas[idx % tema.particulas.length];
+        if(dibujos) s.className = 'fest-particula fest-dibujo fd-' + dibujos[idx % dibujos.length];
+        else s.textContent = tema.particulas[idx % tema.particulas.length];
         var dur = 5 + Math.random() * 5;          // 5-10s de caída
         var delay = Math.random() * 4;            // escalonadas
         var size = 1.1 + Math.random() * 1.4;     // tamaños variados
@@ -13505,7 +13568,8 @@ function _detenerParticulasFestivas(){
 function _quitarTemaFestivo(){
   var b = document.getElementById('banner-festivo-global');
   if(b) b.remove();
-  _hacerEspacioAlAviso(0);
+  _hacerEspacioAlAviso();
+  window._lluviaFestivaPendiente = false;
   _quitarColoresTema();
   _detenerParticulasFestivas();
   _ponerDisfraz(null);
@@ -13557,7 +13621,8 @@ document.addEventListener('DOMContentLoaded', function(){
       var sel = document.getElementById('selector-festivo');
       if(sel){
         var cur = localStorage.getItem('_festivo_override') || '';
-        sel.value = cur;
+        // 'off:<tema>:<fecha>' es «Auto» con el tema de esta temporada quitado.
+        sel.value = cur.indexOf('off:') === 0 ? '' : cur;
       }
     }catch(e){}
   }, 1000);
@@ -13568,10 +13633,51 @@ document.addEventListener('DOMContentLoaded', function(){
 // deja lo que de verdad mide, y el motor se acorta eso mismo: antes quedaba
 // 36 px más alto que la ventana y, al correrse, la cabecera se metía debajo
 // del aviso.
-function _hacerEspacioAlAviso(alto){
+// 27-10-2026 (revisión): esta función es la ÚNICA que pone ese espacio. Mide
+// las franjas fijas de arriba que estén a la vista (el aviso festivo y el de
+// capacitación, que van las dos en top:0) y deja el de la más alta. Antes
+// cada franja ponía y quitaba el espacio por su lado: sin tema festivo, la
+// de capacitación se quedaba sin su espacio y tapaba el título. El alto
+// queda también en --alto-aviso, para el menú del celular (que es fijo).
+var _FRANJAS_DE_ARRIBA = ['banner-festivo-global', 'banner-capacitacion'];
+function _hacerEspacioAlAviso(){
+  var alto = 0;
+  _FRANJAS_DE_ARRIBA.forEach(function(id){
+    var b = document.getElementById(id);
+    if(!b || !b.parentNode || b.style.display === 'none') return;
+    alto = Math.max(alto, b.offsetHeight || 0);
+    // Si cambia de alto (se gira el celular, se angosta la ventana), la
+    // página se corre con ella.
+    if(window.ResizeObserver && !b._seMide){
+      b._seMide = true;
+      new ResizeObserver(function(){ _hacerEspacioAlAviso(); }).observe(b);
+    }
+  });
   document.body.style.paddingTop = alto ? alto + 'px' : '';
   var app = document.getElementById('app');
   if(app) app.style.height = alto ? 'calc(100vh - ' + alto + 'px)' : '';
+  var raiz = document.documentElement.style;
+  if(alto) raiz.setProperty('--alto-aviso', alto + 'px');
+  else raiz.removeProperty('--alto-aviso');
+}
+
+// 27-10-2026 (revisión): la lluvia del tema no se lanza mientras está la
+// pantalla de entrada: corría detrás de ella (que va encima de todo) y
+// terminaba antes de que la persona acabara de escribir la clave. Queda
+// pendiente y sale al entrar (initApp llama a _lanzarLluviaPendiente).
+function _lluviaDelTema(tema){
+  var entrada = document.getElementById('login-screen');
+  if(entrada && !entrada.classList.contains('hidden')){
+    window._lluviaFestivaPendiente = true;
+    return;
+  }
+  window._lluviaFestivaPendiente = false;
+  _lanzarParticulasFestivas(tema, 9000);
+}
+function _lanzarLluviaPendiente(){
+  if(!window._lluviaFestivaPendiente || !window._temaFestivoActual) return;
+  window._lluviaFestivaPendiente = false;
+  _lanzarParticulasFestivas(window._temaFestivoActual, 9000);
 }
 
 function _mostrarBannerFestivoGlobal(tema){
@@ -13598,23 +13704,17 @@ function _mostrarBannerFestivoGlobal(tema){
     close.style.cssText = 'position:absolute;right:14px;top:50%;transform:translateY(-50%);cursor:pointer;opacity:.6;font-weight:400;';
     close.onclick = function(){
       b.style.display = 'none';
-      _hacerEspacioAlAviso(0);
+      _hacerEspacioAlAviso();
       try{ sessionStorage.setItem('_festivo_cerrado', '1'); }catch(e){}
+      // Sin el aviso, el saludo de Analizar vuelve a llevar el mensaje entero.
+      if(window._temaFestivoActual) _pintarSaludoFestivo(window._temaFestivoActual);
     };
     b.appendChild(close);
     b.appendChild(document.createElement('span'));
     document.body.appendChild(b);
-    _hacerEspacioAlAviso(36);
-    // Si cambia de alto (se gira el celular, se angosta la ventana), la
-    // página se corre con él.
-    if(window.ResizeObserver){
-      new ResizeObserver(function(){
-        if(b.style.display !== 'none' && b.parentNode) _hacerEspacioAlAviso(b.offsetHeight || 36);
-      }).observe(b);
-    }
   }
   // Respetar si el usuario cerró el banner en esta sesión
-  try{ if(sessionStorage.getItem('_festivo_cerrado') === '1'){ b.style.display='none'; _hacerEspacioAlAviso(0); return; } }catch(e){}
+  try{ if(sessionStorage.getItem('_festivo_cerrado') === '1'){ b.style.display='none'; _hacerEspacioAlAviso(); return; } }catch(e){}
   b.style.background = tema.bg;
   b.style.color = tema.color;
   b.style.borderBottom = '2px solid ' + tema.color;
@@ -13625,17 +13725,19 @@ function _mostrarBannerFestivoGlobal(tema){
     ' <span onclick="_lanzarParticulasFestivas(window._temaFestivoActual,9000)" ' +
     'style="cursor:pointer;text-decoration:underline;margin-left:8px;font-weight:600;opacity:.85" ' +
     'title="Lanzar la animación de nuevo">🎉 celebrar</span>' +
-    // 27-10-2026: el tema se puede quitar desde el mismo aviso (queda
-    // apagado en este navegador, aunque la fecha caiga en temporada).
-    ' · <button type="button" onclick="cambiarTemaFestivo(\'off\')" ' +
+    // 27-10-2026: el tema se puede quitar desde el mismo aviso. Queda
+    // apagado en este navegador mientras dure su temporada; los de las
+    // próximas fechas sí salen (ver quitarTemaDeTemporada).
+    ' · <button type="button" onclick="quitarTemaDeTemporada()" ' +
     'style="background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;' +
     'text-decoration:underline;font-weight:600" ' +
-    'title="Quitar el tema de temporada en este navegador">Quitar tema</button>';
-  _hacerEspacioAlAviso(b.offsetHeight || 36);
+    'title="Quitar este tema en este navegador mientras dure su temporada">Quitar tema</button>';
+  _hacerEspacioAlAviso();
 
-  // 3) Lluvia de partículas decorativas (una vez al activar el tema).
+  // 3) Lluvia de partículas decorativas (una vez al activar el tema). Si
+  //    todavía está la pantalla de entrada, sale al entrar.
   window._temaFestivoActual = tema;
-  _lanzarParticulasFestivas(tema, 9000);
+  _lluviaDelTema(tema);
 }
 // Aplicar al cargar
 document.addEventListener('DOMContentLoaded', function(){

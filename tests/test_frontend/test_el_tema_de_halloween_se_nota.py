@@ -29,6 +29,21 @@ Lo que estas pruebas cuidan:
 - El aviso de arriba no tapa la cabecera: en el celular ocupa tres renglones y
   la página le dejaba siempre 36 px.
 - Toda letra del disfraz se lee: 4,5 a 1 o más (fórmula de las pautas WCAG).
+
+Lo que agregó la revisión del mismo día (tres revisores, en un navegador):
+
+- La luna va en el cielo que sobra entre la marca y los botones: fija a 290 px
+  tapaba «Buscar…», «Salir» o el anillo del progreso según el ancho.
+- «Quitar tema» del aviso quita solo el tema de esta temporada; apagaba
+  también la Navidad y los que siguen, sin decirlo.
+- El espacio de arriba tiene un solo dueño: sin tema festivo, la franja de
+  capacitación se quedaba sin su espacio y tapaba el título del motor.
+- En el celular, el menú se corre con el aviso (la cabecera le tapaba
+  «Navegación» y media caja del buscador).
+- La lluvia sale al entrar (corría detrás de la pantalla de entrada) y con
+  los dibujos de color (los emojis salen en gris).
+- La pantalla de entrada también se disfraza, el saludo no repite el aviso, y
+  la letra que va encima del dibujo del fondo también se lee.
 """
 
 from __future__ import annotations
@@ -239,6 +254,82 @@ def test_los_adornos_no_reciben_clics_ni_los_lee_el_lector():
                     assert r["decl"].get("pointer-events") == "none", s
 
 
+def test_la_luna_va_en_el_cielo_que_sobra():
+    """La luna es un pedazo más de la fila de la cabecera, entre la marca y los botones.
+
+    Fija a 290 px quedaba detrás de «Buscar…», «Salir», el anillo del
+    progreso o el bombillo, según el ancho de la ventana (1,1 a 1).
+    """
+    luna = _regla(f"{DISFRAZ} #app > header::before")
+    assert "position" not in luna, "fuera de la fila (position) vuelve a quedar encima de algo"
+    assert luna["order"] == "1" and luna["flex"] == "1 1 0" and luna["min-width"] == "0"
+    assert _regla(f"{DISFRAZ} #app > header > .hdr-right")["order"] == "2"
+    cuerpo = next(
+        r["cuerpo"]
+        for r in _reglas()
+        if r.get("selectores") == [f"{DISFRAZ} #app > header::before"]
+    )
+    assert "center / contain no-repeat" in cuerpo, "si sobra poco cielo, la luna se achica"
+    assert "290px" not in HOJA.read_text(encoding="utf-8")
+
+
+def test_los_botones_de_la_derecha_tapan_la_telarana():
+    """«Salir» quedaba rayado por la telaraña: los botones llevan el fondo de la noche."""
+    assert (
+        _regla(f"{DISFRAZ} #app > header .hdr-btn")["background-color"] == "var(--hw-noche-honda)"
+    )
+    # Y por debajo de 980 px (donde la cabecera esconde «SINAC») no salen.
+    escondidas = [
+        r
+        for r in _reglas()
+        if r.get("selectores") == [f"{DISFRAZ} .dz-telarana"] and r["decl"].get("display") == "none"
+    ]
+    assert escondidas and escondidas[0]["medios"][-1] == "@media (max-width: 980px)"
+
+
+def test_los_titulos_de_pantalla_se_disfrazan():
+    """Vencimientos, Malla, Automatización y Mi día seguían negros."""
+    claro = [r for r in _reglas() if r.get("decl", {}).get("color") == "var(--hw-calabaza-honda)"]
+    juntos = " ".join(s for r in claro for s in r["selectores"])
+    for clase in (".page-title", ".venc-title", ".malla-titulo", ".auto-titulo"):
+        assert clase in juntos, clase
+    assert _regla(f"{DISFRAZ} body:not(.dark) #p-mi-dia div:has(+ #midia-sub)")["--text"] == (
+        "var(--hw-calabaza-honda)"
+    )
+    assert 'id="midia-sub"' in HTML, "el título de Mi día se encuentra por su subtítulo"
+
+
+def test_las_tarjetas_del_tablero_tambien():
+    """Las seis tarjetas grandes del Tablero tienen una regla con dos id."""
+    assert _regla(f"{DISFRAZ} #p-dashboard #kpi-grid .kpi")["border-top"] == (
+        "3px solid var(--hw-naranja)"
+    )
+    assert "#p-dashboard #kpi-grid .kpi{" in HTML
+
+
+def test_la_entrada_se_disfraza_sin_tocar_el_formulario():
+    """Lo primero que se ve cada mañana: el panel de la izquierda, de noche."""
+    heroe = next(
+        r["cuerpo"] for r in _reglas() if r.get("selectores") == [f"{DISFRAZ} .login-hero"]
+    )
+    assert "var(--hw-noche)" in heroe
+    adornos = _regla(f"{DISFRAZ} .login-hero::after")
+    assert adornos["mask-image"] == "none", "sin esto la máscara del dibujo viejo los borra"
+    assert _regla(f"{DISFRAZ} .btn-login")["background"] == "var(--hw-calabaza)"
+    # Del formulario, solo el botón, la rayita de arriba y la letra de ayuda.
+    for r in _reglas():
+        for sel in r.get("selectores", []):
+            if (
+                ".login-box" in sel
+                or "login-field" in sel
+                or "#login-" in sel.replace("#login-screen", "")
+            ):
+                assert sel in (
+                    f"{DISFRAZ} .login-box::before",
+                    f"{DISFRAZ} body.dark .login-box",
+                ), sel
+
+
 # ─── 2. El papel no se disfraza ────────────────────────────────────────────
 
 
@@ -328,6 +419,22 @@ def _bloque_del_tema() -> str:
     return HTML[i : HTML.index("// Aplicar al cargar", i)]
 
 
+def _funcion(nombre: str) -> str:
+    """Una función de index.html, entera (hasta la llave que la cierra)."""
+    i = HTML.index(f"function {nombre}(")
+    return HTML[i : HTML.index("\n}\n", i) + 3]
+
+
+def _codigo() -> str:
+    # La franja de capacitación comparte con el aviso festivo el espacio de
+    # arriba: sus dos funciones van junto al bloque del tema.
+    return (
+        _bloque_del_tema()
+        + _funcion("_mostrarBannerCapacitacion")
+        + _funcion("_ocultarBannerCapacitacion")
+    )
+
+
 _ARNES = r"""
 const _Fecha = Date;
 const HOY = %(hoy)s;
@@ -336,10 +443,15 @@ global.Date = class extends _Fecha {
   static now() { return new _Fecha(HOY[0], HOY[1], HOY[2], 10).getTime(); }
 };
 let ids, avisos, almacen, sesion;
+global.setTimeout = () => 0;
+global.clearTimeout = () => {};
 function caja(tag) {
-  return {
-    tagName: tag, id: '', className: '', style: {}, dataset: {}, attrs: {}, hijos: [],
+  const c = {
+    tagName: tag, id: '', className: '', dataset: {}, attrs: {}, hijos: [],
     hidden: false, innerHTML: '', textContent: '', parentNode: null,
+    style: { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } },
+    classList: { _c: new Set(), add(k) { this._c.add(k); }, remove(k) { this._c.delete(k); },
+                 contains(k) { return this._c.has(k); } },
     setAttribute(k, v) { this.attrs[k] = String(v); },
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
     appendChild(c) { this.hijos.push(c); c.parentNode = this; if (c.id) ids[c.id] = c; return c; },
@@ -347,9 +459,16 @@ function caja(tag) {
     remove() {
       if (this.id && ids[this.id] === this) delete ids[this.id];
       if (this.parentNode) this.parentNode.hijos = this.parentNode.hijos.filter((x) => x !== this);
+      this.parentNode = null;
     },
     querySelector() { return null; },
   };
+  // El alto de cada franja: ALTOS por id, o ALTO_AVISO para cualquier div.
+  Object.defineProperty(c, 'offsetHeight', { get() {
+    const a = global.ALTOS || {};
+    return this.id in a ? a[this.id] : (tag === 'div' ? global.ALTO_AVISO || 0 : 0);
+  } });
+  return c;
 }
 function memoria(inicial) {
   const m = new Map(Object.entries(inicial || {}));
@@ -362,22 +481,25 @@ global.document = {
   documentElement: null, body: null, head: null,
   getElementById: (id) => ids[id] || null,
   querySelector: (s) => (s === '#app > header' ? cabecera : null),
-  createElement: (t) => { const c = caja(t); if (t === 'div') c.offsetHeight = global.ALTO_AVISO || 0; return c; },
+  createElement: (t) => caja(t),
   addEventListener: () => {},
 };
-global.matchMedia = () => ({ matches: true });
+global.matchMedia = (q) => ({ matches: /reduce/.test(q) ? !!global.MENOS_MOVIMIENTO : false });
 global.toast = (titulo, texto) => avisos.push(titulo);
-function reiniciar(busqueda, guardado) {
+function reiniciar(busqueda, guardado, entrada) {
   ids = {}; avisos = [];
   document.documentElement = caja('html');
   document.body = caja('body');
   document.head = caja('head');
   cabecera = caja('header');
   for (const id of ['pa-saludo-icono', 'pa-festivo', 'selector-festivo', 'app']) { const c = caja('div'); c.id = id; ids[id] = c; }
+  // La pantalla de entrada, a la vista (sin la clase hidden), si se pide.
+  if (entrada) { const c = caja('div'); c.id = 'login-screen'; ids['login-screen'] = c; }
   global.localStorage = memoria(guardado ? { _festivo_override: guardado } : {});
   global.sessionStorage = memoria({});
   global.location = { search: busqueda || '' };
 }
+function entrar() { ids['login-screen'].classList.add('hidden'); _lanzarLluviaPendiente(); }
 function estado() {
   const banner = ids['banner-festivo-global'];
   return {
@@ -389,6 +511,12 @@ function estado() {
     adornos_ocultos: ids['disfraz-adornos'] ? ids['disfraz-adornos'].getAttribute('aria-hidden') : null,
     colores_sueltos: !!ids['tema-festivo-style'],
     avisos: avisos.slice(),
+    arriba: document.body.style.paddingTop || '',
+    alto_aviso: document.documentElement.style['--alto-aviso'] || null,
+    saludo: ids['pa-festivo'].hidden ? null : ids['pa-festivo'].innerHTML,
+    lluvia: ids['festivo-particulas-layer']
+      ? ids['festivo-particulas-layer'].hijos.map((h) => h.className + '|' + h.textContent) : null,
+    lluvia_pendiente: !!window._lluviaFestivaPendiente,
   };
 }
 %(codigo)s
@@ -402,7 +530,7 @@ def _correr(pasos: str, hoy: tuple[int, int, int] = (2026, 9, 27)) -> dict:
     """Corre el JavaScript de verdad del tema festivo con una página de mentiras."""
     if not shutil.which("node"):  # pragma: no cover
         pytest.skip("node no está instalado en este entorno")
-    guion = _ARNES % {"hoy": json.dumps(list(hoy)), "codigo": _bloque_del_tema(), "pasos": pasos}
+    guion = _ARNES % {"hoy": json.dumps(list(hoy)), "codigo": _codigo(), "pasos": pasos}
     r = subprocess.run(
         ["node", "-e", guion], capture_output=True, text=True, timeout=60, encoding="utf-8"
     )
@@ -432,7 +560,7 @@ def test_en_temporada_el_disfraz_se_pone_solo():
     # Con disfraz no se inyectan encima los colores sueltos de los demás temas.
     assert not s["colores_sueltos"]
     assert "Quitar tema" in s["aviso_texto"]
-    assert "cambiarTemaFestivo('off')" in s["aviso_texto"]
+    assert "quitarTemaDeTemporada()" in s["aviso_texto"]
 
 
 def test_desactivar_queda_apagado_aunque_la_fecha_caiga_en_temporada():
@@ -461,6 +589,93 @@ def test_el_aviso_no_tapa_la_cabecera():
     )
     assert s["con"] == {"arriba": "56px", "alto": "calc(100vh - 56px)"}
     assert s["sin"] == {"arriba": "", "alto": ""}
+
+
+def test_el_espacio_de_arriba_tiene_un_solo_dueno():
+    """La franja de capacitación conserva su espacio con o sin tema festivo.
+
+    Las dos franjas van en top:0. Antes cada una ponía y quitaba el espacio por
+    su lado: sin tema festivo (casi todo el año) o con el tema quitado, el
+    tema le borraba el espacio a la de capacitación y la cabecera quedaba
+    debajo de la franja amarilla.
+    """
+    pasos = (
+        "ALTOS = {'banner-capacitacion': 27, 'banner-festivo-global': 56};"
+        # Fuera de temporada: capacitación y luego el tema (que no hay).
+        "reiniciar('', ''); _mostrarBannerCapacitacion('Capacitación 3 pm');"
+        "aplicarTemaFestivo(); salida.sin_tema = estado();"
+        # Con el tema apagado: igual.
+        "reiniciar('', 'off'); _mostrarBannerCapacitacion('Capacitación 3 pm');"
+        "aplicarTemaFestivo(); salida.apagado = estado();"
+    )
+    s = _correr(pasos, hoy=(2026, 10, 15))
+    for como in ("sin_tema", "apagado"):
+        assert s[como]["arriba"] == "27px", f"{como}: la franja de capacitación perdió su espacio"
+        assert s[como]["alto_aviso"] == "27px", como
+    s = _correr(
+        "ALTOS = {'banner-capacitacion': 27, 'banner-festivo-global': 56};"
+        "reiniciar('', ''); _mostrarBannerCapacitacion('Capacitación 3 pm'); aplicarTemaFestivo();"
+        "salida.las_dos = estado();"
+        "quitarTemaDeTemporada(); salida.sin_festivo = estado();"
+        "_ocultarBannerCapacitacion(); salida.ninguna = estado();"
+    )
+    assert s["las_dos"]["arriba"] == "56px", "con las dos, el espacio de la más alta"
+    assert s["sin_festivo"]["arriba"] == "27px"
+    assert s["ninguna"]["arriba"] == "" and s["ninguna"]["alto_aviso"] is None
+
+
+def test_el_menu_del_celular_corre_con_el_aviso():
+    """En el celular el menú es fijo: sin esto la cabecera le tapaba el comienzo."""
+    i = HTML.index("@media(max-width:900px){\n  .sidebar-nav{")
+    regla = HTML[i : HTML.index("}", i)]
+    assert "top:calc(58px + var(--alto-aviso, 0px))" in regla
+
+
+def test_quitar_tema_del_aviso_apaga_solo_esta_temporada():
+    """«Quitar tema» quita el de ahora; la Navidad y el próximo año sí salen.
+
+    Antes guardaba 'off' y apagaba todos los temas para siempre en ese
+    navegador, sin decirlo; y un gestor no entra a Usuarios para volver a
+    ponerlos.
+    """
+    s = _correr(
+        "reiniciar('', ''); aplicarTemaFestivo(); quitarTemaDeTemporada();"
+        "salida.al_quitar = estado();"
+        "salida.guardado = localStorage.getItem('_festivo_override');"
+        "aplicarTemaFestivo(); salida.al_volver = estado();"
+    )
+    assert s["guardado"] == "off:halloween:2026-10-27"
+    for momento in ("al_quitar", "al_volver"):
+        assert s[momento]["skin"] is None and not s[momento]["aviso"], momento
+    assert "Tema quitado" in s["al_quitar"]["avisos"]
+    # El 20 de diciembre: sale la Navidad y lo guardado se borra.
+    navidad = _correr(
+        "reiniciar('', 'off:halloween:2026-10-27'); aplicarTemaFestivo(); salida.e = estado();",
+        hoy=(2026, 11, 20),
+    )["e"]
+    assert navidad["aviso"] and "Navidad" in navidad["aviso_texto"]
+    assert navidad["guardado"] is None
+    # El año siguiente vuelve Halloween.
+    otro_anio = _correr(
+        "reiniciar('', 'off:halloween:2026-10-27'); aplicarTemaFestivo(); salida.e = estado();",
+        hoy=(2027, 9, 27),
+    )["e"]
+    assert otro_anio["skin"] == "halloween"
+
+
+def test_desactivar_en_usuarios_sigue_apagando_todos():
+    """«✕ Desactivar tema» (Usuarios) es el apagado de todos los temas."""
+    s = _correr(
+        "reiniciar('', 'off'); aplicarTemaFestivo(); salida.e = estado();",
+        hoy=(2026, 11, 20),
+    )["e"]
+    assert s["skin"] is None and not s["aviso"] and s["guardado"] == "off"
+
+
+def test_el_selector_muestra_auto_con_un_tema_quitado():
+    i = HTML.index("// Inicializar selector en el panel Usuarios")
+    bloque = HTML[i : HTML.index("});", i)]
+    assert "cur.indexOf('off:') === 0 ? '' : cur" in bloque
 
 
 def test_off_guardado_gana_a_la_fecha():
@@ -497,6 +712,53 @@ def test_los_demas_temas_no_llevan_disfraz():
         assert s[como]["skin"] is None, como
         assert not s[como]["adornos"], como
         assert s[como]["colores_sueltos"], f"{como}: los demás temas siguen como estaban"
+
+
+def test_la_lluvia_espera_a_que_se_entre_y_sale_con_dibujos():
+    """La lluvia corría detrás de la pantalla de entrada y terminaba antes de entrar.
+
+    Y era de emojis, que la página pinta en gris: con el disfraz cada gota es
+    un dibujo de color de la hoja (clase fd-<dibujo>), sin letra.
+    """
+    s = _correr(
+        "reiniciar('', '', true); aplicarTemaFestivo(); salida.en_la_entrada = estado();"
+        "entrar(); salida.al_entrar = estado();"
+        "reiniciar('', ''); aplicarTemaFestivo(); salida.con_sesion = estado();"
+        "MENOS_MOVIMIENTO = true; reiniciar('', '', true); aplicarTemaFestivo(); entrar();"
+        "salida.quieta = estado();"
+        "MENOS_MOVIMIENTO = false; reiniciar('', 'navidad'); aplicarTemaFestivo();"
+        "salida.navidad = estado();"
+    )
+    assert s["en_la_entrada"]["lluvia"] is None and s["en_la_entrada"]["lluvia_pendiente"]
+    for como in ("al_entrar", "con_sesion"):
+        gotas = s[como]["lluvia"]
+        assert gotas and len(gotas) == 26, como
+        assert all(
+            g.startswith("fest-particula fest-dibujo fd-") and g.endswith("|") for g in gotas
+        )
+    assert s["quieta"]["lluvia"] is None, "con menos movimiento no llueve"
+    # Los demás temas siguen con sus emojis.
+    assert all(not g.endswith("|") for g in s["navidad"]["lluvia"])
+    # Cada dibujo tiene su regla en la hoja, y initApp lanza la pendiente.
+    dibujos = _correr("salida.d = TEMAS_FESTIVOS.halloween.dibujos;")["d"]
+    escritas = {s for r in _reglas() for s in r.get("selectores", [])}
+    for d in dibujos:
+        assert f"{DISFRAZ} .fest-dibujo.fd-{d}" in escritas, d
+    # initApp (al entrar, o al abrir con la sesión guardada) lanza la que
+    # quedó pendiente, apenas se esconde la pantalla de entrada.
+    init = _funcion("initApp")
+    assert "_lanzarLluviaPendiente()" in init[: init.index("hdr-user")]
+
+
+def test_el_saludo_no_repite_el_aviso():
+    """Con el aviso a la vista, el saludo de Analizar lleva solo la frase corta."""
+    s = _correr(
+        "reiniciar('', ''); aplicarTemaFestivo(); salida.con_aviso = estado();"
+        "ids['banner-festivo-global'].hijos[0].onclick(); salida.cerrado = estado();"
+    )
+    assert s["con_aviso"]["saludo"] == "<b>¡Feliz Halloween y feliz Día de los Niños!</b>"
+    assert "Día de los Niños a los peques" in s["cerrado"]["saludo"]
+    assert s["cerrado"]["arriba"] == ""
 
 
 def test_fuera_de_temporada_solo_si_se_pide():
@@ -536,37 +798,74 @@ def _mezcla(arriba: str, alfa: float, abajo: str) -> str:
     )
 
 
-def _color(valor: str, raiz: dict[str, str]) -> str:
-    """Sigue los var(--x) de :root hasta llegar al color."""
+def _color(valor: str, *fuentes: dict[str, str]) -> str:
+    """Sigue los var(--x) (en las fuentes que se den, en orden) hasta el color."""
     while valor.startswith("var("):
-        valor = raiz[valor[4:].rstrip(")").split(",")[0].strip()]
+        nombre = valor[4:].rstrip(")").split(",")[0].strip()
+        valor = next(f[nombre] for f in fuentes if nombre in f)
     assert re.fullmatch(r"#[0-9a-fA-F]{6}", valor), valor
     return valor
+
+
+def _dibujo_del_fondo(oscuro: bool) -> tuple[str, float]:
+    """El color y la opacidad del dibujo de murciélagos y calabazas (body::before)."""
+    modo = "body.dark::before" if oscuro else "body::before"
+    for r in _reglas():
+        if r.get("selectores") == [f"{DISFRAZ} {modo}"]:
+            color = re.search(r"fill='%23([0-9A-Fa-f]{6})'", r["cuerpo"]).group(1)
+            return "#" + color, float(r["decl"]["opacity"])
+    raise AssertionError(f"falta la regla {modo}")
 
 
 def _pares() -> list[tuple[str, str, str]]:
     raiz = _root(HTML, ":root{")
     hw = _regla(DISFRAZ)
-    claro = {k: _color(raiz[k], raiz) for k in ("--text", "--text2", "--text3")}
-    claro.update(_regla(f"{DISFRAZ} body:not(.dark)"))
-    oscuro = _regla(f"{DISFRAZ} body.dark")
-    menu = _regla(f"{DISFRAZ} .sidebar-nav")
     c = {k: v for k, v in hw.items() if k.startswith("--")}
+
+    def col(valor: str, *mas: dict[str, str]) -> str:
+        return _color(valor, *mas, c, raiz)
+
+    claro = {k: col(raiz[k]) for k in ("--text", "--text2", "--text3")}
+    claro.update({k: col(v) for k, v in _regla(f"{DISFRAZ} body:not(.dark)").items()})
+    oscuro = {k: col(v) for k, v in _regla(f"{DISFRAZ} body.dark").items()}
+    menu_decl = _regla(f"{DISFRAZ} .sidebar-nav")
+    menu = {k: col(v, menu_decl) for k, v in menu_decl.items() if k.startswith("--")}
+    c = {k: col(v) for k, v in c.items()}
     pares: list[tuple[str, str, str]] = []
 
     def par(nombre: str, letra: str, fondo: str):
         pares.append((nombre, letra, fondo))
 
+    # La página con el dibujo del fondo encima (27-10-2026, revisión: el rojo
+    # de «Vencidos» bajaba de 4,55 a 4,05 donde pasa un murciélago).
+    dib_claro, op_claro = _dibujo_del_fondo(False)
+    dib_oscuro, op_oscuro = _dibujo_del_fondo(True)
+    claro_dibujo = _mezcla(dib_claro, op_claro, claro["--bg"])
+    oscuro_dibujo = _mezcla(dib_oscuro, op_oscuro, oscuro["--bg"])
+    assert op_claro <= 0.06 and op_oscuro <= 0.06, "el dibujo del fondo no pasa del 6 %"
+
     for t in ("--text", "--text2", "--text3", "--text4"):
         for f in ("--bg", "--bg-subtle"):
             par(f"claro {t} sobre {f}", claro[t], claro[f])
+        par(f"claro {t} sobre el dibujo del fondo", claro[t], claro_dibujo)
         par(f"claro {t} sobre tarjeta blanca", claro[t], "#ffffff")
         for f in ("--bg", "--bg-card", "--bg-subtle"):
             par(f"oscuro {t} sobre {f}", oscuro[t], oscuro[f])
+        par(f"oscuro {t} sobre el dibujo del fondo", oscuro[t], oscuro_dibujo)
         for f in ("--bg-card", "--bg-subtle"):
             par(f"menú {t} sobre {f}", menu[t], menu[f])
         for f in ("--hw-noche", "--hw-noche-honda"):
             par(f"menú {t} sobre {f}", menu[t], c[f])
+    # Soportes: una tarjeta casi transparente (azul al 4 %, en línea) encima
+    # del dibujo. Ahí el gris de --text3 de siempre bajaba a 4,36.
+    par(
+        "claro --text3 en la tarjeta de Soportes, encima del dibujo",
+        claro["--text3"],
+        _mezcla("#0ea5e9", 0.04, claro_dibujo),
+    )
+    par("rojo de la Malla sobre el dibujo del fondo", c["--hw-rojo"], claro_dibujo)
+    # La caja de entrada es blanca también en oscuro: su letra de ayuda.
+    par("letra de ayuda de la entrada (#fafbfc), en oscuro", c["--hw-gris-lila"], "#fafbfc")
     for f in ("--hw-noche", "--hw-noche-honda"):
         par(
             f"menú activo sobre {f}",
@@ -576,19 +875,27 @@ def _pares() -> list[tuple[str, str, str]]:
         par(f"cabecera: letra blanca sobre {f}", "#ffffff", c[f])
         par(f"cabecera: subtítulo sobre {f}", _mezcla("#ffffff", 0.62, c[f]), c[f])
         par(f"enlace del menú sobre {f}", c["--hw-lila"], c[f])
+    # «Salir» y los botones de la derecha: blanco al 50 % sobre su fondo de noche.
+    par(
+        "cabecera: «Salir» sobre su fondo",
+        _mezcla("#ffffff", 0.5, c["--hw-noche-honda"]),
+        c["--hw-noche-honda"],
+    )
     for f in ("--hw-noche-media", "--hw-noche"):
         par(f"aviso: letra sobre {f}", c["--hw-crema"], c[f])
         par(f"aviso: título sobre {f}", c["--hw-naranja-suave"], c[f])
+        # La pantalla de entrada: su letra más tenue es blanca al 60 %.
+        par(f"entrada: pie (blanco al 60 %) sobre {f}", _mezcla("#ffffff", 0.6, c[f]), c[f])
     par("botón principal", "#ffffff", c["--hw-calabaza"])
     par("botón principal, encima", "#ffffff", c["--hw-calabaza-honda"])
     par("botón secundario", c["--hw-morado-hondo"], c["--hw-lila-suave"])
-    par("botón secundario, encima", hw["--sinac-blue-900"], hw["--sinac-blue-100"])
+    par("botón secundario, encima", c["--sinac-blue-900"], c["--sinac-blue-100"])
     par(
         "botón secundario en oscuro",
         c["--hw-lila"],
         c["--hw-boton-oscuro"],
     )
-    for f in (claro["--bg"], claro["--bg-subtle"], "#ffffff"):
+    for f in (claro["--bg"], claro["--bg-subtle"], "#ffffff", claro_dibujo):
         par(f"enlace sobre {f}", c["--hw-morado"], f)
         par(f"pestaña elegida sobre {f}", c["--hw-morado"], f)
         par(f"título en claro sobre {f}", c["--hw-calabaza-honda"], f)
@@ -597,6 +904,7 @@ def _pares() -> list[tuple[str, str, str]]:
     for f in ("--bg", "--bg-card", "--bg-subtle"):
         par(f"título en oscuro sobre {f}", c["--hw-naranja-vivo"], oscuro[f])
         par(f"pestaña elegida en oscuro sobre {f}", c["--hw-lila"], oscuro[f])
+    par("título en oscuro sobre el dibujo del fondo", c["--hw-naranja-vivo"], oscuro_dibujo)
     return pares
 
 
@@ -788,3 +1096,146 @@ def test_el_navegador_lee_la_hoja_entera(en_el_navegador):
 
 def test_en_el_navegador_al_imprimir_no_sale_el_disfraz(en_el_navegador):
     assert en_el_navegador["imprimir"] == en_el_navegador["imprimir_sin"]
+
+
+# ─── 6. En un navegador de verdad: la cabecera y el menú del celular ───────
+# (27-10-2026, revisión). Se abre la página con el tema puesto y con TODOS los
+# botones de la cabecera a la vista (la más llena posible), y se mide.
+
+_CABECERA = r"""
+const path = require('path');
+const fs = require('fs');
+let playwright;
+try { playwright = require('playwright'); } catch (e) { console.log(JSON.stringify({sin: 'playwright'})); process.exit(0); }
+const STATIC = process.argv[2];
+async function servir(ctx) {
+  await ctx.addInitScript(() => { try { localStorage.setItem('_festivo_override', 'halloween'); } catch (e) {} });
+  await ctx.route('**/*', (route) => {
+    const u = new URL(route.request().url());
+    if (u.hostname !== 'motor.prueba') return route.abort();
+    if (!u.pathname.startsWith('/static/') && u.pathname !== '/') return route.fulfill({ status: 404, body: '' });
+    const archivo = u.pathname === '/' ? path.join(STATIC, 'index.html')
+      : path.join(STATIC, u.pathname.replace(/^\/static\//, ''));
+    if (!fs.existsSync(archivo)) return route.fulfill({ status: 404, body: '' });
+    const tipo = archivo.endsWith('.css') ? 'text/css' : archivo.endsWith('.js') ? 'text/javascript'
+      : archivo.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream';
+    return route.fulfill({ status: 200, contentType: tipo, body: fs.readFileSync(archivo) });
+  });
+}
+async function abrir(ctx) {
+  const page = await ctx.newPage();
+  await page.goto('http://motor.prueba/', { waitUntil: 'load' });
+  await page.waitForFunction(() => document.documentElement.dataset.skin === 'halloween', null, { timeout: 20000 });
+  await page.evaluate(() => {
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('app').classList.add('show');
+    for (const id of ['hdr-asistente-btn', 'hdr-progreso-btn', 'td-fab', 'fb-fab', 'asist-fab', 'pa-ia-badge']) {
+      const b = document.getElementById(id); if (b) b.style.display = 'flex';
+    }
+    document.getElementById('hdr-user').textContent = 'COORDINADOR DE PRUEBA';
+  });
+  await page.waitForTimeout(400);
+  return page;
+}
+function medirLuna() {
+  const h = document.querySelector('#app > header');
+  const izq = document.querySelector('.hdr-left').getBoundingClientRect();
+  const ancho = parseFloat(getComputedStyle(h, '::before').width) || 0;
+  const luna = { left: izq.right, right: izq.right + ancho };
+  const visible = (e) => { const r = e.getBoundingClientRect(); return r.width >= 1 && r.height >= 1 && getComputedStyle(e).visibility !== 'hidden'; };
+  const choques = [];
+  if (ancho > 0) {
+    for (const e of h.querySelectorAll('*')) {
+      if (e.closest('.disfraz-adornos') || e.matches('.hdr-left, .hdr-right') || !visible(e)) continue;
+      const r = e.getBoundingClientRect();
+      if (r.left < luna.right - 0.5 && luna.left < r.right - 0.5) choques.push(e.id || e.getAttribute('class') || e.tagName);
+    }
+  }
+  const der = Array.from(document.querySelector('.hdr-right').children).filter(visible).map((e) => e.getBoundingClientRect().left);
+  return { ancho, choques, hueco: Math.min(...der) - izq.right };
+}
+(async () => {
+  let nav;
+  try { nav = await playwright.chromium.launch(); }
+  catch (e) { console.log(JSON.stringify({sin: 'chromium'})); return; }
+  const salida = { luna: {} };
+  const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 } });
+  await servir(ctx);
+  const page = await abrir(ctx);
+  for (const w of [1024, 1100, 1180, 1280, 1366, 1440, 1920]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.waitForTimeout(250);
+    salida.luna[w] = await page.evaluate(medirLuna);
+  }
+  salida.boton = await page.evaluate(() => getComputedStyle(document.querySelector('#app > header .hdr-btn')).backgroundColor);
+  salida.kpi = await page.evaluate(() => {
+    const k = getComputedStyle(document.querySelector('#p-dashboard #kpi-grid .kpi'));
+    return k.borderTopWidth + ' ' + k.borderTopColor;
+  });
+  await page.setViewportSize({ width: 960, height: 900 });
+  await page.waitForTimeout(250);
+  salida.telas_960 = await page.evaluate(() => Array.from(document.querySelectorAll('.dz-telarana')).map((t) => getComputedStyle(t).display));
+  await ctx.close();
+  const cel = await nav.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await servir(cel);
+  const pc = await abrir(cel);
+  await pc.evaluate(() => toggleSidebar(true));
+  await pc.waitForTimeout(400);
+  salida.celular = await pc.evaluate(() => ({
+    aviso: document.getElementById('banner-festivo-global').offsetHeight,
+    cabecera: document.querySelector('#app > header').getBoundingClientRect().top,
+    menu: document.querySelector('.sidebar-nav').getBoundingClientRect().top,
+    ancho: document.documentElement.scrollWidth,
+  }));
+  await nav.close();
+  console.log(JSON.stringify(salida));
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+
+
+@pytest.fixture(scope="module")
+def en_la_cabecera(tmp_path_factory):
+    modulos = _modulos_de_node()
+    if not modulos:
+        pytest.skip("no hay node con Playwright en este equipo")
+    guion = tmp_path_factory.mktemp("cabecera") / "cabecera.js"
+    guion.write_text(_CABECERA, encoding="utf-8")
+    r = subprocess.run(
+        ["node", str(guion), str(STATIC)],
+        capture_output=True,
+        text=True,
+        timeout=240,
+        encoding="utf-8",
+        env={**os.environ, "NODE_PATH": modulos},
+    )
+    assert r.returncode == 0, r.stderr[-2000:]
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    if "sin" in datos:
+        pytest.skip(f"no se pudo abrir el navegador ({datos['sin']})")
+    return datos
+
+
+def test_en_el_navegador_la_luna_no_tapa_nada(en_la_cabecera):
+    """Ningún botón ni letra de la cabecera queda encima de la luna, en ningún ancho."""
+    for ancho, m in en_la_cabecera["luna"].items():
+        assert not m["choques"], f"a {ancho} px la luna queda detrás de {m['choques']}"
+        assert abs(m["ancho"] - max(0, m["hueco"])) <= 1, f"a {ancho} px no ocupa el hueco: {m}"
+    assert en_la_cabecera["luna"]["1920"]["ancho"] >= 60, "en una pantalla ancha la luna sí sale"
+
+
+def test_en_el_navegador_los_botones_tapan_la_telarana(en_la_cabecera):
+    assert en_la_cabecera["boton"] == "rgb(13, 6, 20)"
+    assert en_la_cabecera["telas_960"] == ["none", "none"]
+
+
+def test_en_el_navegador_las_tarjetas_del_tablero_van_en_naranja(en_la_cabecera):
+    assert en_la_cabecera["kpi"] == "3px rgb(234, 88, 12)"
+
+
+def test_en_el_navegador_el_menu_del_celular_arranca_bajo_la_cabecera(en_la_cabecera):
+    c = en_la_cabecera["celular"]
+    assert c["aviso"] > 36, "en el celular el aviso ocupa más de un renglón"
+    assert c["cabecera"] == c["aviso"], "la página le deja al aviso lo que mide"
+    # El menú arranca donde siempre respecto de la cabecera (58 px más abajo).
+    assert c["menu"] - c["cabecera"] == 58
+    assert c["ancho"] == 390, "sin desplazamiento a los lados"
