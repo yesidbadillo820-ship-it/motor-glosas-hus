@@ -2400,6 +2400,16 @@ preguntarle a los PDF (MP-09).
     sigue blanco con letra oscura, y al imprimir no sale nada del tema.
   - **El tema se puede quitar:** «✕ Desactivar tema» queda apagado aunque la
     fecha caiga en temporada.
+  - **Lo que decidió Claude al construir Halloween el 27-10. Yesid no lo ha
+    confirmado:**
+    - durante la temporada, el azul de SINAC pasa a morado en todo el motor,
+      también en la entrada;
+    - el fondo calabaza es #FFF7ED, porque con uno más oscuro el rojo de
+      «Vencidos» quedaba debajo de 4,5;
+    - en las pantallas vacías, el fantasmita reemplaza el dibujo de siempre;
+    - «Quitar tema», en el letrero, quita solo el tema de esa temporada. El de
+      la siguiente vuelve solo. «✕ Desactivar tema» los apaga todos;
+    - `?festivo=auto` devuelve la detección por fecha.
 
 - **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
   página, como el bot del lote del Dispensario (P-117).** Claude le explicó que
