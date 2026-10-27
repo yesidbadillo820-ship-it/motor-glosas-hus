@@ -3512,8 +3512,11 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   pantalla. Ninguna propuesta cambia. *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*
 
   27-10-2026: Yesid pidió «volver a enviar los codigos del cmd para asi salir
-  de dudas y leer los pdf». Se le dio el comando que copia ese PDF; se resuelve
-  leyéndolo.
+  de dudas y leer los pdf». Subió el PDF y se leyó: es el **OTROSÍ n.° 13 al
+  contrato IPS-001B-2022**, entre el Patrimonio Autónomo Fondo de Atención en
+  Salud PPL 2024 (Fiduprevisora) y el HUS, firmado el 31-05-2024, que prorroga
+  el contrato 2 meses desde el 01-06-2024. **Es de PPL.** La carpeta
+  `FIDEICOMISO` va con PPL (resuelta: lo dice el documento).
 - **P-116 · ¿«DISPENSARIO MEDICO BUCARAMANGA» en todo el motor?** Yesid pidió
   el 26-10 que «las de dispensario deben decir, DISPENSARIO MEDICO
   BUCARAMANGA porque tambien hay dispensario naval y aero». En «Contratos y

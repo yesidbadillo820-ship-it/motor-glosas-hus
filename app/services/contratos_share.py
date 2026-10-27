@@ -72,9 +72,11 @@ CARPETA_A_PAGADOR = {
     # Nombres viejos de CONTRATOS VIGENCIA ANTERIOR. AURORA-INPEC lo pidió
     # revisar Yesid (26-10): sus archivos son «Aurora 001_2010» y sus prórrogas
     # de 2011, la misma aseguradora. Los otros tres los propuso Claude por el
-    # nombre. FIDEICOMISO queda aparte: Yesid dice que ahí hay de FOMAG y de
-    # PPL, y su único archivo no dice de cuál es (P-115).
+    # nombre. FIDEICOMISO (P-115, 27-10): su único archivo, «Otrosí prorroga y
+    # adicion-8», es el OTROSÍ n.° 13 al contrato IPS-001B-2022 del Fondo
+    # Nacional de Salud PPL (Fiduprevisora), firmado el 31-05-2024: es de PPL.
     "AURORA-INPEC": "AURORA",
+    "FIDEICOMISO": "PPL",
     "SSSANTANDER": "SECRETARIA DE SANTANDER",
     "POLINAL": "POLICIA NACIONAL",
     "SALUDVIDA": "SALUD VIDA",
