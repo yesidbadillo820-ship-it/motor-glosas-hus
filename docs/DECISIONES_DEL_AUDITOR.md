@@ -2908,7 +2908,9 @@ aquí y pasa a su frente.
   - «Frase de MG-02»: si no se encuentra, «EL HOSPITAL PONE A DISPOSICIÓN DE LA
     ENTIDAD <documento>», y la glosa queda marcada para revisar.
 
-  → *Sin preguntar:* así.
+  → *Sin preguntar:* así. Construido el 27-10 (`tools/glosas_dispensario/ubicar_pruebas.py`,
+  paso 3b del bot de lotes); falta el caso real
+  (`bitacora/2026-10-27_1252_p-117-el-soporte-se-nombra-con-su-archivo-y-pagina.md`).
 
 ### ADRES y demás
 

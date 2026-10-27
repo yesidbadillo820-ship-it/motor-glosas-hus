@@ -65,7 +65,7 @@ Un caso real todavía no: GL-6763 sigue sin grabarse en el juego dorado.
 Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
 
 #### LO QUE SIGUE
-- Con esas respuestas, construir el buscador del soporte (archivo y página) para las plantillas del Dispensario, empezando por SOPORTE, MATERIALES y LISTA_PRECIOS, y probarlo con una factura real del lote del 26-10 antes del 03-11.
+- P-117 ya está construido: ver `bitacora/2026-10-27_1252_p-117-el-soporte-se-nombra-con-su-archivo-y-pagina.md`. Falta correrlo con el lote real del 26-10 antes del 03-11.
 - Volver a analizar una glosa del Dispensario y una de ASMET (GL-6763) en el PC. En el papel deben salir «DISPENSARIO MEDICO BUCARAMANGA» y lo objetado sin leer. Después se graban en el juego dorado.
 
 #### CHANGELOG
