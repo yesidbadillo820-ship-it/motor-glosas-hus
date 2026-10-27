@@ -287,14 +287,79 @@ def test_el_titulo_con_el_servicio_gana_al_archivo(tmp_path):
     }
 
 
-def test_el_archivo_gana_al_titulo_sin_el_servicio(tmp_path):
-    """Fuera del SOPORTE genérico, la página que nombra el servicio prueba más que
-    el título de otro procedimiento."""
+def test_el_archivo_solo_llena_lo_que_no_se_hallo(tmp_path):
+    """Revisión en contra del 27-10: la regla del archivo no cambia lo que ya se
+    citaba por título (fuera del SOPORTE genérico, el título sin el CUPS sigue
+    como antes); solo cita lo que antes iba con «pone a disposición»."""
     hev = _pdf(tmp_path, "HEV_1.pdf", ["DESCRIPCION QUIRURGICA 890201"])
     dqx = _pdf(tmp_path, "DQX_1.pdf", ["HISTORIA CLINICA - CIRUJANO", "PROCEDIMIENTO 471102"])
     hallado = up.ubicar_pruebas("TARIFA_SALDO", up.leer_pdfs([hev, dqx]), cups="471102")
-    assert hallado["LA DESCRIPCIÓN QUIRÚRGICA"]["archivo"] == "DQX_1.pdf"
-    assert hallado["LA DESCRIPCIÓN QUIRÚRGICA"]["pagina"] == 2
+    assert hallado["LA DESCRIPCIÓN QUIRÚRGICA"] == {
+        "archivo": "HEV_1.pdf",
+        "pagina": 1,
+        "termino": "DESCRIPCION QUIRURGICA",
+    }
+    # Sin ningún título, sí llena el hueco.
+    solo = up.ubicar_pruebas("TARIFA_SALDO", up.leer_pdfs([dqx]), cups="471102")
+    assert solo["LA DESCRIPCIÓN QUIRÚRGICA"]["pagina"] == 2
+
+
+def test_en_el_soporte_el_archivo_solo_si_no_se_hallo_ninguno(tmp_path):
+    """La HUS0000565790 (glosas 22 a 32) ya citaba la hoja de gasto del DQX. Una
+    página de insumos sin título no puede agregar «LA DESCRIPCIÓN QUIRÚRGICA
+    OBRA EN…» al lado de esa cita."""
+    dqx = _pdf(
+        tmp_path,
+        "DQX_900006037_HUS565790.pdf",
+        [
+            "HISTORIA CLINICA DESCRIPCION QUIRURGICA 471102",
+            "HOJA DE GASTO FMQ1672 SUTURA",
+            "FMQ1672 FMQ0540 TOTAL",
+        ],
+    )
+    hallado = up.ubicar_pruebas("SOPORTE", up.leer_pdfs([dqx]), cups="FMQ1672")
+    assert hallado == {
+        "LA HOJA DE GASTO": {
+            "archivo": "DQX_900006037_HUS565790.pdf",
+            "pagina": 2,
+            "termino": "HOJA DE GASTO",
+        }
+    }
+
+
+def test_la_continuacion_de_la_hoja_de_gasto_no_se_cita_como_otro_documento(tmp_path):
+    """En el HUS la hoja de gasto lleva el título solo en su primera hoja (los PDE
+    del lote del 26-10: el título en la 1 y los códigos en las demás) y en el DQX
+    va después de la descripción quirúrgica."""
+    dqx = _pdf(
+        tmp_path,
+        "DQX_1.pdf",
+        [
+            "HISTORIA CLINICA DESCRIPCION QUIRURGICA 471102",
+            "HOJA DE GASTO SUTURAS Y GASAS",
+            "FMQ1672 FMQ0540 TOTAL",
+        ],
+    )
+    assert up.ubicar_pruebas("SOPORTE", up.leer_pdfs([dqx]), cups="FMQ1672") == {}
+
+
+def test_el_pdx_de_la_568218_sigue_valiendo(tmp_path):
+    """La forma real: «DESCRIPCION QUIRURGICA» en la página 9 del PDX y el CUPS en
+    la 10. Yesid la miró el 27-10: «sí, la página 10 del PDX es el resultado»."""
+    pdx = _pdf(
+        tmp_path,
+        "PDX_900006037_HUS568218.PDF",
+        ["HISTORIA CLINICA - DESCRIPCION QUIRURGICA - PATOLOGIA", "HISTORIA CLINICA - 901221H"],
+    )
+    hallado = up.ubicar_pruebas("SOPORTE", up.leer_pdfs([pdx]), cups="901221H")
+    assert hallado == {
+        "EL REPORTE DE RESULTADO": {
+            "archivo": "PDX_900006037_HUS568218.PDF",
+            "pagina": 2,
+            "termino": "PDX",
+            "por_el_archivo": True,
+        }
+    }
 
 
 def test_un_archivo_que_no_es_de_ese_documento_no_cuenta(tmp_path):

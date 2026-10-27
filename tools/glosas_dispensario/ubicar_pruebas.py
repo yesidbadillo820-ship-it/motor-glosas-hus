@@ -13,10 +13,12 @@ Cómo se busca:
   documento página por página (`app/services/ubicacion_soportes.py`);
 - gana la página que además nombra el CUPS de la fila; en el SOPORTE genérico,
   una página que no lo nombra no cuenta;
-- si ningún título está en una página con el CUPS, vale la página que lo nombra
-  dentro del archivo de ese documento según la Res. 2284/2023 (DQX descripción
-  quirúrgica, PDX resultado, HAM administración, OPF orden), siempre que no traiga
-  el título de otro documento (`glosa_motor.PREFIJOS_DE_LOS_DOCUMENTOS`);
+- lo que así no se halla (lo que antes iba con «pone a disposición»; en el
+  SOPORTE genérico, solo si no se halló ninguno) se busca en el archivo de ese
+  documento según la Res. 2284/2023 (DQX descripción quirúrgica, PDX resultado,
+  HAM administración, OPF orden): vale la página que nombra el CUPS, sin el
+  título de otro documento y sin estar dentro de una hoja de gasto
+  (`glosa_motor.PREFIJOS_DE_LOS_DOCUMENTOS`);
 - un PDF escaneado sin capa de texto no da página: no se inventa una.
 
 No guarda ni imprime el texto de las páginas (traen datos del paciente): solo el
@@ -37,17 +39,14 @@ from glosa_motor import (
 
 from app.services.ubicacion_soportes import _sin_tildes, paginas_planas, primera_pagina
 
-# El encabezado de cada hoja del HUS dice «HISTORIA CLÍNICA»: no es el título de
-# otro documento.
-_TITULOS_DE_OTROS = {
-    d: tuple(
-        _sin_tildes(t)
-        for otro, terminos in TERMINOS_DE_LOS_DOCUMENTOS.items()
-        if otro not in (d, "LA HISTORIA CLÍNICA")
-        for t in terminos
-    )
-    for d in PREFIJOS_DE_LOS_DOCUMENTOS
+# Los títulos que marcan dónde empieza un documento. El encabezado de cada hoja
+# del HUS dice «HISTORIA CLÍNICA»: ese no cuenta.
+_TITULOS = {
+    d: tuple(_sin_tildes(t) for t in terminos)
+    for d, terminos in TERMINOS_DE_LOS_DOCUMENTOS.items()
+    if d != "LA HISTORIA CLÍNICA"
 }
+_HOJA_DE_GASTO = "LA HOJA DE GASTO"
 
 
 def leer_pdfs(rutas: list[Path]) -> list[tuple[str, list[str]]]:
@@ -70,13 +69,13 @@ def ubicar_pruebas(tipo: str, leidos: list[tuple[str, list[str]]], cups: str = "
     """{documento: {archivo, pagina, termino}} de lo que se halló.
 
     Entre varios archivos gana el primero cuya página trae el título y nombra
-    el CUPS; después, la página que nombra el CUPS en el archivo de ese
-    documento (`por_el_archivo`); si ninguna lo nombra, el primer título en el
-    orden del índice (salvo en el SOPORTE genérico, que exige el CUPS).
+    el CUPS; si ninguna lo nombra, el primer título en el orden del índice
+    (salvo en el SOPORTE genérico, que exige el CUPS). Lo que así no se halla se
+    busca en el archivo de ese documento (`por_el_archivo`).
     """
     if tipo not in DOCUMENTOS_QUE_INVOCA or not leidos:
         return {}
-    documentos, _alternativos = DOCUMENTOS_QUE_INVOCA[tipo]
+    documentos, alternativos = DOCUMENTOS_QUE_INVOCA[tipo]
     exige = tipo in EXIGE_EL_SERVICIO
     if exige and not str(cups or "").strip():
         return {}
@@ -93,14 +92,19 @@ def ubicar_pruebas(tipo: str, leidos: list[tuple[str, list[str]]], cups: str = "
                 mejor = (nombre, pagina, termino, con_el_servicio)
             if con_el_servicio:
                 break
-        if mejor and mejor[3]:
+        if mejor:
             hallazgos[documento] = _hallazgo(mejor[0], mejor[1], mejor[2])
-            continue
-        por_archivo = _en_su_archivo(documento, leidos, cups)
-        if por_archivo:
-            hallazgos[documento] = por_archivo
-        elif mejor:
-            hallazgos[documento] = _hallazgo(mejor[0], mejor[1], mejor[2])
+    # Revisión en contra del 27-10: la regla del archivo solo llena huecos. Si
+    # cambiara o se sumara a una cita por título, una página de insumos del DQX
+    # de la HUS0000565790 saldría como «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN…» al
+    # lado de su hoja de gasto, que ya estaba bien citada.
+    if alternativos and hallazgos:
+        return hallazgos
+    for documento in documentos:
+        if documento not in hallazgos:
+            por_archivo = _en_su_archivo(documento, leidos, cups)
+            if por_archivo:
+                hallazgos[documento] = por_archivo
     return hallazgos
 
 
@@ -116,20 +120,43 @@ def prefijo_del_archivo(nombre: str) -> str:
 
 def _en_su_archivo(documento: str, leidos: list[tuple[str, list[str]]], cups: str) -> dict:
     """La primera página que nombra el CUPS en el archivo de ese documento según
-    la Res. 2284/2023, sin el título de otro documento; vacío si no hay."""
+    la Res. 2284/2023 y que `vale_por_el_archivo`; vacío si no hay."""
     prefijos = PREFIJOS_DE_LOS_DOCUMENTOS.get(documento, ())
     junto = _sin_tildes(cups)
     if not prefijos or not junto:
         return {}
-    otros = _TITULOS_DE_OTROS[documento]
     for nombre, planas in leidos:
         prefijo = prefijo_del_archivo(nombre)
         if prefijo not in prefijos:
             continue
         for i, pagina in enumerate(planas):
-            if junto in pagina and not any(t in pagina for t in otros):
+            if junto in pagina and vale_por_el_archivo(documento, planas, i):
                 return {**_hallazgo(nombre, i, prefijo), "por_el_archivo": True}
     return {}
+
+
+def _titulos_de(pagina: str) -> set[str]:
+    return {d for d, titulos in _TITULOS.items() if any(t in pagina for t in titulos)}
+
+
+def vale_por_el_archivo(documento: str, planas: list[str], i: int) -> bool:
+    """¿La página `i` se puede citar como `documento` por el tipo de archivo?
+
+    No vale si trae el título de otro documento, ni si está dentro de una hoja
+    de gasto: en el HUS la hoja de gasto lleva el título solo en su primera
+    hoja (en el lote del 26-10, cada PDE lo trae en la página 1 y los códigos
+    en las demás) y en el DQX va después de la descripción quirúrgica. Otro
+    título más atrás no la descarta: en el PDX de la HUS0000568218,
+    «DESCRIPCION QUIRURGICA» está en la página 9 y la 10 es el resultado (lo
+    miró Yesid el 27-10).
+    """
+    if _titulos_de(planas[i]) - {documento}:
+        return False
+    for j in range(i, -1, -1):
+        antes = _titulos_de(planas[j])
+        if antes:
+            return documento in antes or _HOJA_DE_GASTO not in antes
+    return True
 
 
 def como_se_hallo(hallazgo: dict) -> str:

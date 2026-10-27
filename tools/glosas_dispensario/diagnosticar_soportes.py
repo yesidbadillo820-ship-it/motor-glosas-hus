@@ -314,18 +314,37 @@ def por_que_no(
         else:
             motivos.append(f"{doc}: revisar (el título está y la búsqueda no lo tomó)")
         if len(motivos) > antes:
-            motivos[-1] += _ni_en_su_archivo(doc, con_texto, cups)
+            motivos[-1] += _ni_en_su_archivo(doc, pdfs, cups)
     return " | ".join(motivos)
 
 
-def _ni_en_su_archivo(doc: str, con_texto: list[dict], cups: str) -> str:
-    """Lo que agrega el archivo de ese documento según la Res. 2284 (DQX, PDX…),
-    que la búsqueda también mira cuando la página nombra el CUPS."""
+def _ni_en_su_archivo(doc: str, pdfs: list[dict], cups: str) -> str:
+    """Lo que dice el archivo de ese documento según la Res. 2284 (DQX, PDX…),
+    donde la búsqueda también mira: si nombra el CUPS y por qué esa página no
+    valió, y cuántas de sus páginas no se pudieron leer (revisión del 27-10:
+    sin eso se culpaba al archivo de lo que nadie leyó)."""
     prefijos = PREFIJOS_DE_LOS_DOCUMENTOS.get(doc, ())
-    suyos = [p["archivo"] for p in con_texto if prefijo_del_archivo(p["archivo"]) in prefijos]
-    if not suyos or not str(cups or "").strip():
+    junto = _sin_tildes(cups)
+    if not prefijos or not junto:
         return ""
-    return f"; ni lo nombra una página sin otro título de {', '.join(suyos)}"
+    partes = []
+    for p in pdfs:
+        if prefijo_del_archivo(p["archivo"]) not in prefijos or not p["planas"]:
+            continue
+        con_el_cups = [(i + 1, junto) for i, x in enumerate(p["planas"]) if junto in x]
+        if con_el_cups:
+            parte = (
+                f"{p['archivo']} lo nombra en p. {_lista(con_el_cups)}, pero con el título "
+                "de otro documento o dentro de la hoja de gasto"
+            )
+        else:
+            parte = f"{p['archivo']} no nombra el CUPS"
+        sin = sum(1 for x in p["planas"] if not _con_texto(x))
+        if sin:
+            verbo = "no tiene" if sin == 1 else "no tienen"
+            parte += f" ({sin} de sus {len(p['planas'])} páginas {verbo} texto: puede estar ahí)"
+        partes.append(parte)
+    return "".join(f"; {parte}" for parte in partes)
 
 
 def diagnosticar_factura(

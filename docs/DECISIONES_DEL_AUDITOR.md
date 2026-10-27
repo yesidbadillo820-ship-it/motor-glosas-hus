@@ -2956,6 +2956,15 @@ aquí y pasa a su frente.
   descripción quirúrgica». **Y sobre el PDX:** «sí, la página 10 del PDX es el
   resultado». → *Sin preguntar:* la regla del tipo de archivo queda.
 
+  Ajuste del 27-10 en la noche, tras la revisión en contra (lo propuso Claude):
+  - la regla solo llena huecos. No cambia ni se suma a lo que ya se citaba por
+    título. En el SOPORTE genérico se usa solo si no se halló ningún documento;
+  - una página dentro de una hoja de gasto no se cita como otro documento. En
+    el HUS, la hoja de gasto lleva el título solo en su primera hoja y en el DQX
+    va después de la descripción quirúrgica.
+
+  Las dos páginas que miró Yesid se siguen citando igual.
+
 ### ADRES y demás
 
 - **P-33 · Cuentas del ADRES con pocos servicios registrados.** Falta saber por

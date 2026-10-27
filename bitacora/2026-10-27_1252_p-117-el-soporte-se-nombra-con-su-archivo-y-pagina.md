@@ -96,6 +96,12 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
 
 Con el arreglo deberían salir 33 de 38. Falta comprobarlo en la tercera corrida.
 
+**La revisión en contra del arreglo** (tres revisores y un verificador por hallazgo, 27-10 en la noche) confirmó dos defectos. Los dos quedaron corregidos con su prueba:
+- **Alta:** la regla del archivo podía sumar una cita falsa al lado de una buena. En la HUS0000565790, glosas 22 a 32, ya se citaba la hoja de gasto del DQX. Una página de insumos sin título, más adelante en ese mismo DQX, se habría citado como «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN…». Ahora la regla solo llena huecos: en el SOPORTE genérico, solo si no se halló ningún documento. Además, una página dentro de una hoja de gasto no vale por el archivo. La hoja de gasto del HUS lleva el título solo en su primera hoja: los PDE del lote lo traen en la página 1 y los códigos en las demás. La regla de «la sección del título anterior» que propuso el revisor no se aplicó completa: habría quitado la página 10 del PDX, que Yesid confirmó.
+- **Baja:** el porqué del diagnóstico decía «ni lo nombra» de un archivo con páginas escaneadas. Ahora dice si el archivo nombra el CUPS y en qué página, por qué no valió, y cuántas de sus páginas no tienen texto.
+
+Se descartaron 4 hallazgos, cada uno con su razón: un título que no está en la lista, una prueba que faltaba sin un defecto detrás, y dos que repetían el primero.
+
 #### PENDIENTE
 - **Mirar a ojo dos páginas** antes de dar por buena la regla del tipo de archivo:
   - el DQX de la HUS0000568235, página 3: **confirmado.** Yesid, 27-10: «sí, la página 3 es la descripción quirúrgica»;
@@ -180,3 +186,4 @@ Con el arreglo deberían salir 33 de 38. Falta comprobarlo en la tercera corrida
   - `por_que_no` dice si tampoco lo nombra el archivo de ese documento;
   - `codigo_del_prefijo` usa `prefijo_del_archivo`;
   - pruebas nuevas en los dos archivos de prueba de P-117.
+  - revisión en contra: `ubicar_pruebas` busca primero por título en todos los documentos y después llena huecos con `_en_su_archivo` (en SOPORTE, solo si no halló ninguno); `vale_por_el_archivo` (sin otro título en la página y fuera de una hoja de gasto); `diagnosticar_soportes._ni_en_su_archivo` dice dónde nombra el CUPS el archivo y cuántas páginas no tienen texto.

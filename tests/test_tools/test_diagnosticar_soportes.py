@@ -753,9 +753,49 @@ def test_el_diagnostico_cuenta_el_archivo_de_la_res_2284(tmp_path):
     )
     assert not resumen[0][10]  # halló: no hay porqué (la celda vacía vuelve como None)
     assert resumen[1][9] == "nada"
-    assert (
-        "ni lo nombra una página sin otro título de DQX_900006037_HUS568235.pdf" in resumen[1][10]
+    assert "DQX_900006037_HUS568235.pdf no nombra el CUPS" in resumen[1][10]
+
+
+def test_el_porque_del_archivo_no_olvida_las_paginas_escaneadas(tmp_path):
+    """Revisión en contra del 27-10: «ni lo nombra» de un DQX con una página sin
+    texto culpaba al archivo cuando nadie pudo leer esa página."""
+    y = tmp_path / "Y"
+    dqx = _pdf(
+        y,
+        "DQX_900006037_HUS568235.pdf",
+        [
+            "HISTORIA CLINICA - DESCRIPCION QUIRURGICA - CIRUJANO",
+            "HISTORIA CLINICA - HALLAZGOS DEL PROCEDIMIENTO",
+            "",
+        ],
     )
+    lineas = [_linea("HUS0000568235", 1, "SO5801", "772905", "SOPORTE")]
+    gi = _paquete(tmp_path, lineas, {"HUS0000568235": [dqx]})
+    assert diag.main(["--gi-carpeta", str(gi)]) == 0
+    motivo = _hoja(gi / f"DIAGNOSTICO_SOPORTES_{GI}.xlsx", "RESUMEN")[0][10]
+    assert "DQX_900006037_HUS568235.pdf no nombra el CUPS" in motivo
+    assert "1 de sus 3 páginas no tiene texto: puede estar ahí" in motivo
+
+
+def test_el_porque_del_archivo_dice_si_el_cups_esta_en_la_hoja_de_gasto(tmp_path):
+    y = tmp_path / "Y"
+    dqx = _pdf(
+        y,
+        "DQX_900006037_HUS565790.pdf",
+        [
+            "HISTORIA CLINICA DESCRIPCION QUIRURGICA 471102 CIRUJANO",
+            "HOJA DE GASTO SUTURAS Y GASAS DEL PROCEDIMIENTO",
+            "FMQ1672 FMQ0540 TOTAL DE LOS INSUMOS USADOS",
+        ],
+    )
+    lineas = [_linea("HUS0000565790", 22, "SO0601", "FMQ1672", "SOPORTE")]
+    gi = _paquete(tmp_path, lineas, {"HUS0000565790": [dqx]})
+    assert diag.main(["--gi-carpeta", str(gi)]) == 0
+    motivo = _hoja(gi / f"DIAGNOSTICO_SOPORTES_{GI}.xlsx", "RESUMEN")[0][10]
+    assert (
+        "DQX_900006037_HUS565790.pdf lo nombra en p. 3, pero con el título de otro "
+        "documento o dentro de la hoja de gasto"
+    ) in motivo
 
 
 @pytest.mark.parametrize("caso", ["pagina", "orden"])
