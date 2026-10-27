@@ -3701,6 +3701,10 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   impresos (Recomendado)»): la Circular 025 imprime el valor de cada
   componente pero no el total. El total es la suma de lo impreso para cada
   componente, y así cuadra peso a peso con las líneas. → *Sin preguntar:* así.
+  **Con un contrato con porcentaje** (Yesid, 27-10-2026: «% a cada línea y
+  sumar (Recomendado)»): a cada componente impreso se le aplica el %, se
+  redondea a la centena como un código suelto, y el total es la suma de esas
+  líneas. → *Sin preguntar:* así.
 - **P-123 · 32 descripciones SOAT mezcladas con la del código vecino.** Vienen
   de la lectura del escaneo de la Circular 047/2025; por ejemplo, el 32119 dice
   «inseminación artificial) Consejería genética». Hay que releerlas contra el
