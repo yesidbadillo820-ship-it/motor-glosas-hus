@@ -3536,6 +3536,9 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   de $47.450 y $1.423.500 parecen ser los de 2025. *Mientras tanto:* no se
   cambió ninguna cifra; la lista tiene ahora también el $58.375 de `uvb.py`.
   *(20-10-2026 · décima revisión en contra · decide Yesid)*
+  El 27-10 el manual de Consultorsalud que subió Yesid (no oficial, del
+  26-12-2024) trae $1.423.500 de SMLV y $47.450 diarios para 2025. Eso apoya
+  que esas cifras son de 2025, no de 2026. Sigue sin decidir.
 - **P-101 · La partición por dosis: ¿solo en las glosas de soportes (SO)?** En
   las de pertinencia (PE) y las clínicas (CL), el párrafo fijo le atribuye a la
   entidad «LA AUSENCIA TOTAL DE REGISTRO DE ADMINISTRACIÓN», que esa glosa no
@@ -3667,8 +3670,31 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 - **P-122 · Liquidar 2025 y los contratos «SOAT SMLV»** (el Dispensario −20 %).
   El liquidador solo conoce la UVB de 2026. Hacen falta la tabla y las unidades
   oficiales de 2025. *Mientras tanto:* solo 2026. *(27-10-2026 · fuente: Yesid)*
+
+  **Respuestas de Yesid (27-10-2026)**, en el chat, entre las opciones que le
+  dio Claude:
+  - «Rehacer el Liquidador (Recomendado)»: la estructura de la página de
+    tarifas SOAT de Arkangel;
+  - «No, solo SOAT y propias (Recomendado)»: entra 2025 al lado de 2026, desde
+    fuentes oficiales, sin ISS;
+  - para la página de presentación, «Para ofrecer el servicio».
+
+  Para 2025, la fuente es la Circular 025 de 2024 y la UVB es de $11.552.
+  **Valor de 2025** (Yesid, 27-10-2026: «El que imprime la Circular
+  (Recomendado)»): en los 416 códigos en que la Circular 025 imprime un valor
+  que difiere en $100 de UVB × $11.552 a la centena, el Liquidador usa el
+  valor impreso y muestra la cuenta al lado. → *Sin preguntar:* así.
 - **P-123 · 32 descripciones SOAT mezcladas con la del código vecino.** Vienen
   de la lectura del escaneo de la Circular 047/2025; por ejemplo, el 32119 dice
   «inseminación artificial) Consejería genética». Hay que releerlas contra el
   PDF, con su UVB, y confirmar de qué trata la Circular 030 de 2013.
   *(27-10-2026 · fuente: Yesid)*
+
+  El 27-10 se cotejaron con la imagen del PDF. No eran 32 sino 77: 38 traen
+  el texto del renglón vecino y 39 traen pedazos de un título. Además, 32
+  tienen letras mal leídas. Las UVB estaban todas bien. Se corrigieron el
+  19547, que estaba guardado como 119547, y el 37104, que faltaba.
+  **El código «24,2» de la Circular 047** («Uretrografía retrógrada», 15,90
+  UVB): Yesid, 27-10-2026, «21403 (Recomendado)». Es el que trae el
+  homologador CUPS-SOAT del hospital; el PDF no lo prueba. → *Sin
+  preguntar:* así.
