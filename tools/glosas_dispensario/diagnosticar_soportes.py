@@ -184,6 +184,9 @@ ENCABEZADOS: dict[str, tuple[list[str], list[int]]] = {
 }
 
 
+# Una página con menos letras que esto es casi seguro un escaneo con un pie o un
+# sello (el mismo umbral de extraer_factura_pdf._texto_util).
+MINIMO_DE_TEXTO = 30
 CON_TEXTO = "CON TEXTO"
 SIN_TEXTO = "SIN TEXTO (escaneado: sin OCR no se lee)"
 NO_ESTA = "NO SE ENCONTRÓ EL ARCHIVO (¿está conectada la unidad Y:?)"
@@ -227,8 +230,12 @@ def leer_pdf(ruta: str) -> dict:
     if not leido:
         return {"archivo": p.name, "estado": NO_ABRE, "planas": []}
     planas = leido[0][1]
-    estado = CON_TEXTO if any(x.strip() for x in planas) else SIN_TEXTO
+    estado = CON_TEXTO if any(_con_texto(x) for x in planas) else SIN_TEXTO
     return {"archivo": p.name, "estado": estado, "planas": planas}
+
+
+def _con_texto(pagina: str) -> bool:
+    return len("".join(pagina.split())) >= MINIMO_DE_TEXTO
 
 
 def _lista(paginas: list[tuple[int, str]]) -> str:
@@ -269,7 +276,8 @@ def por_que_no(
     # Revisión en contra del 27-10: con páginas escaneadas, «ningún PDF trae el
     # título» culpaba a los títulos cuando nadie pudo leer esas páginas.
     total = sum(len(p["planas"]) for p in pdfs if p["planas"])
-    sin_texto = sum(1 for p in pdfs if p["planas"] for x in p["planas"] if not x.strip())
+    sin_texto = sum(1 for p in pdfs if p["planas"] for x in p["planas"] if not _con_texto(x))
+    sin_leer = sum(1 for p in pdfs if p["estado"] in (NO_ESTA, NO_ABRE))
     motivos = []
     for doc in documentos:
         if doc in hallazgos:
@@ -277,10 +285,15 @@ def por_que_no(
         terminos = TERMINOS_DE_LOS_DOCUMENTOS[doc]
         con_titulo = [(p, paginas_con(p["planas"], terminos)) for p in con_texto]
         con_titulo = [(p, pags) for p, pags in con_titulo if pags]
-        if not con_titulo and sin_texto:
+        if not con_titulo and (sin_texto or sin_leer):
+            partes = []
+            if sin_texto:
+                partes.append(f"{sin_texto} de {total} páginas no tienen texto (escaneadas)")
+            if sin_leer:
+                partes.append(f"{sin_leer} PDF no se pudo leer (ver hoja ARCHIVOS)")
             motivos.append(
-                f"{doc}: ningún PDF con texto trae «{'», «'.join(terminos)}»; {sin_texto} de "
-                f"{total} páginas no tienen texto (escaneadas) y el documento puede estar ahí"
+                f"{doc}: ningún PDF con texto trae «{'», «'.join(terminos)}»; "
+                f"{' y '.join(partes)}, y el documento puede estar ahí"
             )
         elif not con_titulo:
             motivos.append(f"{doc}: ningún PDF trae «{'», «'.join(terminos)}»")
@@ -317,7 +330,7 @@ def diagnosticar_factura(
                 CODIGOS_SOPORTE.get(codigo, ""),
                 p["estado"],
                 len(p["planas"]) if p["planas"] else None,
-                sum(1 for x in p["planas"] if x.strip()) if p["planas"] else None,
+                sum(1 for x in p["planas"] if _con_texto(x)) if p["planas"] else None,
             ]
         )
     con_texto = [p for p in pdfs if p["estado"] == CON_TEXTO]
@@ -374,8 +387,8 @@ def diagnosticar_factura(
                 cups,
                 (" o " if alternativos else " y ").join(documentos),
                 "SÍ" if plantilla in EXIGE_EL_SERVICIO else "NO",
-                len(pdfs),
-                len(con_texto),
+                len(pdfs) if en_el_json else None,
+                len(con_texto) if en_el_json else None,
                 _halla_hoy(hallazgos),
                 por_que_no(plantilla, cups, pdfs, hallazgos, en_el_json),
             ]
@@ -477,7 +490,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     # PowerShell 5.1 entrega «"D:\...\GI\"» con la comilla pegada al final.
-    carpeta = Path(str(args.gi_carpeta).strip().strip('"').strip()).expanduser().resolve()
+    crudo = str(args.gi_carpeta).strip()
+    ruta_txt, _comilla, resto = crudo.partition('"')
+    if resto.strip():
+        print(
+            f"  Ojo: lo que venía después de la ruta («{resto.strip()}») se ignoró. Quite la "
+            "barra del final de la ruta y vuelva a escribirlo."
+        )
+    carpeta = Path(ruta_txt.strip() or crudo).expanduser().resolve()
     gi = carpeta.name
     if not carpeta.is_dir():
         print(
@@ -503,7 +523,8 @@ def main(argv: list[str] | None = None) -> int:
             "Ojo: el bot reescribe el Excel de respuestas de la carpeta del GI, y tarda varios "
             "minutos (recorre Y:). Si ese Excel ya tiene correcciones suyas, corra el bot con el "
             "mismo --gi y con --base apuntando a otra carpeta (por ejemplo "
-            '--base "D:\\USUARIO CARTERA\\Documents\\DIAGNOSTICOS"), y pase esa carpeta aquí.'
+            '--base "D:\\USUARIO CARTERA\\Documents\\DIAGNOSTICOS"), y pase aquí la carpeta '
+            "<base>\\<GI> que crea el bot."
         )
         return 1
     try:
@@ -554,7 +575,7 @@ def main(argv: list[str] | None = None) -> int:
             "ese archivo es de otra corrida del bot. Vuelva a correr el bot del lote."
         )
     filas: dict[str, list[list]] = {k: [] for k in ("RESUMEN", *HOJAS_DE_DATOS)}
-    total = {"sin_pdf": 0, "pdfs": 0, "con_texto": 0, "invocan": 0, "resueltas": 0}
+    total = {"sin_pdf": 0, "otra": 0, "pdfs": 0, "con_texto": 0, "invocan": 0, "resueltas": 0}
     for n, fac in enumerate(facturas, 1):
         rutas = pdfs_por_factura.get(fac, [])
         print(f"  {n}/{len(facturas)} {fac}: ", end="", flush=True)
@@ -573,7 +594,10 @@ def main(argv: list[str] | None = None) -> int:
             )
         for k in filas:
             filas[k].extend(r["filas"][k])
-        total["sin_pdf"] += 0 if rutas else 1
+        if not en_el_json:
+            total["otra"] += 1
+        elif not rutas:
+            total["sin_pdf"] += 1
         for k in ("pdfs", "con_texto", "invocan", "resueltas"):
             total[k] += r[k]
 
@@ -584,7 +608,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nNo pude guardar {destino}: ¿está abierto en Excel? Ciérrelo y vuelva a correr.")
         return 1
     print(
-        f"\nFacturas sin PDF: {total['sin_pdf']} de {len(facturas)}. "
+        f"\nFacturas sin PDF: {total['sin_pdf']} de {len(facturas)}"
+        + (f" (y de otra corrida: {total['otra']})" if total["otra"] else "")
+        + ". "
         f"PDF de esas facturas: {total['pdfs']}, con texto: {total['con_texto']}.\n"
         f"Glosas que nombran soportes: {total['invocan']}; la búsqueda de hoy halla soporte en "
         f"{total['resueltas']}.\n"

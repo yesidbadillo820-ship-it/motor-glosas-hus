@@ -39,7 +39,7 @@ Guía operativa del flujo: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`.
 
   ```powershell
   cd C:\motor-glosas\repo
-  py tools\glosas_dispensario\diagnosticar_soportes.py --gi-carpeta "D:\USUARIO CARTERA\Documents\REVISION_SOPORTES_26OCT"
+  py tools\glosas_dispensario\diagnosticar_soportes.py --gi-carpeta "D:\USUARIO CARTERA\Documents\REVISION_SOPORTES_26OCT_B"
   ```
 
   Para mirar solo una factura, se agrega `--facturas HUS0000561312` al final.

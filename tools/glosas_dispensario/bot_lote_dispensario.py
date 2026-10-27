@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -109,7 +110,9 @@ RE_FACTURA_EN_NOMBRE = re.compile(r"HUS0*(\d{4,})", re.IGNORECASE)
 
 
 def indexar_soportes(
-    rutas: list[str], no_recorridas: list[str] | None = None
+    rutas: list[str],
+    no_recorridas: list[str] | None = None,
+    subcarpetas_sin_leer: dict[str, int] | None = None,
 ) -> dict[str, list[Path]]:
     """Recorre UNA sola vez las carpetas de radicación y arma el índice
     {número de factura → PDF que le corresponde}.
@@ -134,13 +137,26 @@ def indexar_soportes(
         base = Path(raiz)
         if not base.is_dir():
             continue
-        try:
-            archivos = list(base.rglob("*.pdf"))
-        except OSError as e:
-            print(f"    (no pude recorrer {raiz}: {e})")
+        # 27-10-2026 (revisión en contra): desde Python 3.12, rglob se traga el
+        # error de una subcarpeta que no se puede leer (la red se cae) y la
+        # factura salía «sin soporte» sin ningún aviso. os.walk los reporta.
+        errores: list[OSError] = []
+        archivos = [
+            Path(carpeta) / nombre
+            for carpeta, _subcarpetas, nombres in os.walk(base, onerror=errores.append)
+            for nombre in nombres
+            if nombre.lower().endswith(".pdf")
+        ]
+        raiz_caida = [e for e in errores if Path(str(getattr(e, "filename", "") or "")) == base]
+        if raiz_caida:
+            print(f"    (no pude recorrer {raiz}: {raiz_caida[0]})")
             if no_recorridas is not None:
                 no_recorridas.append(raiz)
             continue
+        if errores:
+            print(f"    ({raiz}: {len(errores)} subcarpeta(s) no se pudieron leer)")
+            if subcarpetas_sin_leer is not None:
+                subcarpetas_sin_leer[raiz] = len(errores)
         for pdf in archivos:
             en_nombre = {m.group(1).lstrip("0") for m in RE_FACTURA_EN_NOMBRE.finditer(pdf.name)}
             en_carpeta = {
@@ -164,6 +180,15 @@ def rutas_que_no_existen(rutas: list[str]) -> list[str]:
     return [r for r in rutas if not Path(r).is_dir()]
 
 
+def _rutas_del_paso_3(rutas: list[str], extra: list[str] | None) -> list[str]:
+    """La lista de carpetas a recorrer: la de --rutas-soportes más --rutas-extra.
+
+    --rutas-soportes REEMPLAZA la lista; --rutas-extra le AGREGA (revisión del
+    27-10: el aviso mandaba a la opción que reemplaza, y seguirlo dejaba por
+    fuera las demás carpetas)."""
+    return [*rutas, *[r for r in (extra or []) if r not in rutas]]
+
+
 def carpetas_fuera_de_la_lista(rutas: list[str]) -> list[str]:
     """Las carpetas de radicación que hay en Y: y no están en la lista.
 
@@ -179,8 +204,13 @@ def carpetas_fuera_de_la_lista(rutas: list[str]) -> list[str]:
         except OSError:
             continue
         for c in sorted(hijas, key=lambda x: x.name):
-            if "SOPORTES RADICACION" in c.name.upper() and str(c).upper() not in en_la_lista:
-                fuera.append(str(c))
+            if "SOPORTES RADICACION" not in c.name.upper() or str(c).upper() in en_la_lista:
+                continue
+            # Una carpeta de la lista que la contiene (por ejemplo, Y:\ entero)
+            # ya la recorre.
+            if any(Path(r) in c.parents for r in rutas):
+                continue
+            fuera.append(str(c))
     return fuera
 
 
@@ -191,6 +221,7 @@ def soportes_por_factura(
     no_existen: list[str],
     no_recorridas: list[str] = (),
     fuera_de_la_lista: list[str] = (),
+    subcarpetas_sin_leer: dict[str, int] | None = None,
 ) -> dict:
     """Lo que el índice tiene de cada factura del lote, para el diagnóstico.
 
@@ -204,6 +235,7 @@ def soportes_por_factura(
         "rutas_que_no_existen": list(no_existen),
         "rutas_que_no_se_pudieron_recorrer": list(no_recorridas),
         "carpetas_fuera_de_la_lista": list(fuera_de_la_lista),
+        "subcarpetas_sin_leer": dict(subcarpetas_sin_leer or {}),
         "facturas": por_factura,
         "sin_soporte": [fac for fac, pdfs in por_factura.items() if not pdfs],
     }
@@ -871,7 +903,18 @@ def main() -> int:
     parser.add_argument(
         "--base", type=Path, default=Path(BASE_DEFECTO), help="Dónde crear la carpeta GI"
     )
-    parser.add_argument("--rutas-soportes", nargs="*", default=RUTAS_SOPORTES_DEFECTO)
+    parser.add_argument(
+        "--rutas-soportes",
+        nargs="*",
+        default=RUTAS_SOPORTES_DEFECTO,
+        help="REEMPLAZA la lista de carpetas de soportes de Y:",
+    )
+    parser.add_argument(
+        "--rutas-extra",
+        nargs="*",
+        default=None,
+        help="Carpetas de soportes que se AGREGAN a la lista (por ejemplo, un mes nuevo de Y:)",
+    )
     parser.add_argument(
         "--piloto", type=str, default=None, help="Cargar SOLO esta factura (piloto)"
     )
@@ -921,6 +964,7 @@ def main() -> int:
     # auditor deben quedar absolutas antes de pasárselas.
     args.excel = args.excel.expanduser().resolve()
     args.base = args.base.expanduser().resolve()
+    args.rutas_soportes = _rutas_del_paso_3(args.rutas_soportes, args.rutas_extra)
     # 27-10-2026, en el PC: con una ruta que no existía, el bot creaba la carpeta
     # del paquete y gen_lote.py reventaba con un error de openpyxl en inglés.
     if not args.excel.is_file() or args.excel.suffix.lower() not in (".xlsx", ".xlsm"):
@@ -996,17 +1040,24 @@ def main() -> int:
         print(f"      (no existe: {ruta})")
     fuera = carpetas_fuera_de_la_lista(args.rutas_soportes)
     for ruta in fuera:
-        print(
-            f"      (en Y: hay y no se recorre: {ruta}; agréguela con --rutas-soportes si hace falta)"
-        )
+        print(f'      (en Y: hay y no se recorre: {ruta}; agréguela con --rutas-extra "{ruta}")')
     no_recorridas: list[str] = []
-    indice_soportes = indexar_soportes(args.rutas_soportes, no_recorridas=no_recorridas)
+    sin_leer: dict[str, int] = {}
+    indice_soportes = indexar_soportes(
+        args.rutas_soportes, no_recorridas=no_recorridas, subcarpetas_sin_leer=sin_leer
+    )
     print(f"      Soportes indexados: {len(indice_soportes)} facturas con PDF a la vista")
     # Para diagnosticar_soportes.py: qué PDF tiene cada factura del lote.
     (carpeta_gi / f"soportes_por_factura_{gi}.json").write_text(
         json.dumps(
             soportes_por_factura(
-                indice_soportes, facturas, args.rutas_soportes, no_existen, no_recorridas, fuera
+                indice_soportes,
+                facturas,
+                args.rutas_soportes,
+                no_existen,
+                no_recorridas,
+                fuera,
+                sin_leer,
             ),
             ensure_ascii=False,
             indent=1,

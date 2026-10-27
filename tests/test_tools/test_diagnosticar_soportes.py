@@ -110,6 +110,7 @@ def test_el_json_lleva_solo_las_facturas_del_lote_en_el_orden_del_indice(tmp_pat
         "rutas_que_no_existen": ["Y:\\OCT"],
         "rutas_que_no_se_pudieron_recorrer": [],
         "carpetas_fuera_de_la_lista": [],
+        "subcarpetas_sin_leer": {},
         "facturas": {"HUS0000552002": [str(fev), str(hev)], "HUS0000564260": []},
         "sin_soporte": ["HUS0000564260"],
     }
@@ -166,6 +167,7 @@ def test_el_bot_avisa_lo_que_no_existe_y_deja_el_json(tmp_path, monkeypatch, cap
         "rutas_que_no_existen": [no_hay],
         "rutas_que_no_se_pudieron_recorrer": [],
         "carpetas_fuera_de_la_lista": [],
+        "subcarpetas_sin_leer": {},
         "facturas": {"HUS0000552002": [str(fev)], "HUS0000564260": []},
         "sin_soporte": ["HUS0000564260"],
     }
@@ -211,11 +213,16 @@ def _lote_de_prueba(tmp_path: Path) -> Path:
     hev = _pdf(
         y,
         "HEV_900006037_HUS552002.pdf",
+        # Cada página con el membrete, como las reales: una página con menos de
+        # 30 letras cuenta como escaneada (revisión del 27-10).
         [
-            "NOTA DE INGRESO",
-            "ORDEN MEDICA 903841 GLUCOSA",
-            "DESCRIPCION QUIRURGICA 471102",
-            "KARDEX",
+            f"{t} - HOSPITAL UNIVERSITARIO DE SANTANDER"
+            for t in (
+                "NOTA DE INGRESO",
+                "ORDEN MEDICA 903841 GLUCOSA",
+                "DESCRIPCION QUIRURGICA 471102",
+                "KARDEX",
+            )
         ],
     )
     epi = _pdf(y, "EPI_900006037_HUS552002.pdf", [""])  # escaneado
@@ -464,14 +471,13 @@ def test_la_lista_trae_la_carpeta_de_octubre():
 def test_una_carpeta_que_no_se_pudo_recorrer_no_se_da_por_recorrida(tmp_path, monkeypatch):
     sep = tmp_path / "SEP"
     sep.mkdir()
-    real = Path.rglob
 
-    def rglob(self, patron):
-        if self == sep:
-            raise OSError("WinError 59")
-        return real(self, patron)
+    def walk(top, *a, onerror=None, **k):
+        if onerror:
+            onerror(OSError(59, "WinError 59", str(sep)))
+        return iter(())
 
-    monkeypatch.setattr(Path, "rglob", rglob)
+    monkeypatch.setattr(bot.os, "walk", walk)
     no_recorridas: list[str] = []
     assert bot.indexar_soportes([str(sep)], no_recorridas=no_recorridas) == {}
     assert no_recorridas == [str(sep)]
@@ -589,3 +595,181 @@ def test_el_diagnostico_dice_lo_mismo_que_el_paso_3b_del_bot(tmp_path):
     assert "LA ORDEN MÉDICA: HEV_900006037_HUS552002.pdf p. 1" in resumen[1]
     assert all(v == (None, None) for (num, _d), v in citados.items() if num == 2)
     assert resumen[2] == "nada"
+
+
+# ─── Segunda revisión en contra del 27-10 ────────────────────────────────────
+
+
+def test_la_lectura_ocr_del_paso_3_tampoco_imprime_palabras_de_la_pagina(tmp_path):
+    """El paso 3 lee el FEV con OCR cuando no trae texto, y MuPDF imprimía las
+    palabras de una página mal escrita antes de que el 3b las apagara. Se prueba
+    en un proceso nuevo, como corre el bot en el PC: dentro de pytest otro módulo
+    puede haber cambiado ya adónde van los mensajes de MuPDF."""
+    guion = tmp_path / "ocr.py"
+    guion.write_text(
+        "import sys, types, pathlib, pymupdf\n"
+        f"sys.path.insert(0, {str(CARPETA)!r})\n"
+        "doc = pymupdf.open(); p = doc.new_page(); p.insert_text((50, 72), 'X')\n"
+        "doc.update_stream(p.get_contents()[0], "
+        "b'BT /helv 12 Tf 50 700 Td (DX) PACIENTE ZACARIAS) Tj ET')\n"
+        f"ruta = pathlib.Path({str(tmp_path / 'FEV_1_HUS1.pdf')!r}); doc.save(ruta); doc.close()\n"
+        "sys.modules['pytesseract'] = types.SimpleNamespace(image_to_string=lambda *a, **k: '')\n"
+        "import extraer_factura_pdf as ext\n"
+        "ext._con_ocr(ruta)\n",
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        [sys.executable, str(guion)], capture_output=True, text=True, cwd=RAIZ, timeout=120
+    )
+    assert r.returncode == 0, r.stderr
+    assert "ZACARIAS" not in r.stdout + r.stderr
+
+
+def test_una_subcarpeta_que_no_se_pudo_leer_se_dice(tmp_path, monkeypatch, capsys):
+    """Desde Python 3.12, rglob se traga el error de una subcarpeta: la factura
+    salía «sin soporte» sin ningún aviso."""
+    import os
+
+    sep = tmp_path / "SEP"
+    (sep / "OK" / "HUS552002").mkdir(parents=True)
+    _pdf(sep / "OK" / "HUS552002", "FEV_900006037_HUS552002.pdf", ["X"])
+    real = os.walk
+
+    def walk(top, *a, onerror=None, **k):
+        for raiz, dirs, archivos in real(top, *a, onerror=onerror, **k):
+            yield raiz, dirs, archivos
+        if onerror:
+            onerror(OSError(59, "red caída", str(sep / "MARTHA")))
+
+    monkeypatch.setattr(bot.os, "walk", walk)
+    sin_leer: dict = {}
+    indice = bot.indexar_soportes([str(sep)], subcarpetas_sin_leer=sin_leer)
+    assert "552002" in indice
+    assert sin_leer == {str(sep): 1}
+    assert "1 subcarpeta(s) no se pudieron leer" in capsys.readouterr().out
+
+
+def test_rutas_extra_agrega_sin_reemplazar_la_lista(tmp_path):
+    parser_args = bot._rutas_del_paso_3(["Y:\\SEP"], ["Y:\\OCT"])
+    assert parser_args == ["Y:\\SEP", "Y:\\OCT"]
+    assert bot._rutas_del_paso_3(["Y:\\SEP"], None) == ["Y:\\SEP"]
+
+
+def test_el_aviso_de_carpeta_fuera_de_la_lista_dice_rutas_extra(tmp_path, monkeypatch, capsys):
+    y = tmp_path / "Y"
+    sep = y / "9.SEPTIEMBRE - SOPORTES RADICACION"
+    octu = y / "10. OCTUBRE 2026 - SOPORTES RADICACION"
+    for c in (sep, octu):
+        c.mkdir(parents=True)
+    assert bot.carpetas_fuera_de_la_lista([str(y)]) == []  # la raíz ya las recorre
+    assert bot.carpetas_fuera_de_la_lista([str(sep)]) == [str(octu)]
+    fuente = (CARPETA / "bot_lote_dispensario.py").read_text(encoding="utf-8")
+    assert "agréguela con --rutas-extra" in fuente
+    assert "agréguela con --rutas-soportes" not in fuente
+
+
+def test_un_pdf_que_no_se_leyo_no_deja_culpar_a_los_titulos(tmp_path):
+    y = tmp_path / "Y"
+    fev = _pdf(y, "FEV_900006037_HUS561312.pdf", ["FACTURA ELECTRONICA DE VENTA 903841 " * 3])
+    hev = y / "HEV_900006037_HUS561312.pdf"  # está en el JSON, pero ya no en la ruta
+    lineas = [_linea("HUS0000561312", 1, "FA1905", "903841", "MISCODIFICACION")]
+    gi = _paquete(tmp_path, lineas, {"HUS0000561312": [fev, hev]})
+    assert diag.main(["--gi-carpeta", str(gi)]) == 0
+    motivo = _hoja(gi / f"DIAGNOSTICO_SOPORTES_{GI}.xlsx", "RESUMEN")[0][10]
+    assert "1 PDF no se pudo leer" in motivo
+    assert "ningún PDF trae" not in motivo
+
+
+def test_una_pagina_escaneada_con_solo_un_pie_cuenta_como_sin_texto(tmp_path):
+    y = tmp_path / "Y"
+    hev = _pdf(y, "HEV_900006037_HUS561312.pdf", ["Pag. 1", "Pag. 2", "Pag. 3"])
+    lineas = [_linea("HUS0000561312", 1, "FA1905", "903841", "MISCODIFICACION")]
+    gi = _paquete(tmp_path, lineas, {"HUS0000561312": [hev]})
+    assert diag.main(["--gi-carpeta", str(gi)]) == 0
+    archivo = _hoja(gi / f"DIAGNOSTICO_SOPORTES_{GI}.xlsx", "ARCHIVOS")[0]
+    assert archivo[5].startswith("SIN TEXTO")
+
+
+def test_la_factura_de_otra_corrida_no_se_cuenta_sin_pdf(tmp_path, capsys):
+    y = tmp_path / "Y"
+    fev = _pdf(y, "FEV_1_HUS0000561312.pdf", ["ORDEN MEDICA 903841"])
+    lineas = [
+        _linea("HUS0000561312", 1, "FA1905", "903841", "MISCODIFICACION"),
+        _linea("HUS0000564260", 1, "FA1905", "903841", "MISCODIFICACION"),
+    ]
+    gi = _paquete(tmp_path, lineas, {"HUS0000561312": [fev]})
+    datos = json.loads((gi / f"soportes_por_factura_{GI}.json").read_text(encoding="utf-8"))
+    del datos["facturas"]["HUS0000564260"]
+    (gi / f"soportes_por_factura_{GI}.json").write_text(json.dumps(datos), encoding="utf-8")
+    assert diag.main(["--gi-carpeta", str(gi)]) == 0
+    salida = capsys.readouterr().out
+    assert "Facturas sin PDF: 0 de 2" in salida
+    assert "de otra corrida: 1" in salida
+
+
+def test_el_mensaje_sin_json_dice_que_carpeta_pasar(tmp_path, capsys):
+    gi = tmp_path / GI
+    gi.mkdir()
+    (gi / f"dump_{GI}.json").write_text("[]", encoding="utf-8")
+    assert diag.main(["--gi-carpeta", str(gi)]) == 1
+    assert "la carpeta <base>\\<GI>" in capsys.readouterr().out
+
+
+def test_lo_que_queda_pegado_a_la_ruta_se_avisa(tmp_path, capsys):
+    lineas = [_linea("HUS0000561312", 1, "SO0101", "903841", "SOPORTE")]
+    gi = _paquete(tmp_path, lineas, {})
+    assert diag.main(["--gi-carpeta", str(gi) + '" --facturas HUS0000561312']) == 0
+    assert "se ignoró" in capsys.readouterr().out
+
+
+def test_el_readme_apunta_a_la_corrida_con_el_json():
+    readme = (CARPETA / "README.md").read_text(encoding="utf-8")
+    assert "REVISION_SOPORTES_26OCT_B" in readme
+
+
+@pytest.mark.parametrize("caso", ["pagina", "orden"])
+def test_el_diagnostico_sigue_al_bot_en_la_pagina_y_en_el_orden(tmp_path, caso):
+    """La prueba de equivalencia no detectaba que el diagnóstico perdiera el CUPS
+    o cambiara el orden de los PDF (revisión del 27-10)."""
+    sys.path.insert(0, str(CARPETA))
+    import glosa_motor as gm
+
+    raiz = tmp_path / "Y" / "SEP" / "HUS552002"
+    if caso == "pagina":
+        _pdf(raiz, "HEV_900006037_HUS552002.pdf", ["ORDEN MEDICA 890201", "ORDEN MEDICA 903841"])
+    else:
+        _pdf(raiz, "HEV_900006037_HUS552002.pdf", ["ORDEN MEDICA 890201"])
+        _pdf(raiz, "OPF_900006037_HUS552002.pdf", ["ORDEN MEDICA 903841"])
+    indice = bot.indexar_soportes([str(tmp_path / "Y" / "SEP")])
+    texto, tipo = gm.redactar(
+        "HUS0000552002", "FA1905", "903841", "GLUCOSA", 9000, "MALA CLASIFICACION CUPS"
+    )
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Respuestas Glosa"
+    ws.append(["Factura", "#", "Cód.", "S", "V", "A", "C", "Detalle"])
+    ws.append(["HUS0000552002", 1, "FA1905", "x", 1, 0, "RE9901", texto])
+    excel = tmp_path / "r.xlsx"
+    wb.save(excel)
+    lineas = [_linea("HUS0000552002", 1, "FA1905", "903841", tipo)]
+    bot.poner_pruebas_en_excel(excel, lineas, indice)
+    citado = next(
+        (r[4], r[5])
+        for r in load_workbook(excel)["SOPORTES CITADOS"].iter_rows(min_row=2, values_only=True)
+        if r[3] == "LA ORDEN MÉDICA"
+    )
+    gi = tmp_path / GI
+    gi.mkdir()
+    (gi / f"dump_{GI}.json").write_text(json.dumps(lineas), encoding="utf-8")
+    (gi / f"soportes_por_factura_{GI}.json").write_text(
+        json.dumps(bot.soportes_por_factura(indice, ["HUS0000552002"], [], [])), encoding="utf-8"
+    )
+    assert diag.main(["--gi-carpeta", str(gi)]) == 0
+    halla = _hoja(gi / f"DIAGNOSTICO_SOPORTES_{GI}.xlsx", "RESUMEN")[0][9]
+    assert f"LA ORDEN MÉDICA: {citado[0]} p. {citado[1]}" in halla
+    esperado = (
+        ("HEV_900006037_HUS552002.pdf", 2)
+        if caso == "pagina"
+        else ("OPF_900006037_HUS552002.pdf", 1)
+    )
+    assert citado == esperado

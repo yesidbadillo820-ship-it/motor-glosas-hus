@@ -63,7 +63,15 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
 - **Privacidad:** con una página mal escrita, la librería de PDF imprimía palabras de la página, que pueden ser nombres de pacientes. Se apagaron esos mensajes, como ya se hacía en `herramientas_pdf.py`.
 - **Revisiones en contra:**
   - la primera la hicieron tres revisores (lógica, privacidad y uso en Windows); encontraron 11 defectos, todos corregidos con su prueba;
-  - una segunda ronda verificó los arreglos.
+  - una segunda ronda verificó los arreglos: 8 cerrados y 3 todavía abiertos, más algunos defectos nuevos. También quedaron corregidos:
+    - el OCR del paso 3 también imprimía palabras de la página: comprobado en un proceso nuevo, y se apagó;
+    - con Python 3.12 o más nuevo, el recorrido de Y: se tragaba en silencio el error de una subcarpeta. Ahora se usa `os.walk`, que lo reporta, y el bot dice «N subcarpeta(s) no se pudieron leer»;
+    - el aviso mandaba a `--rutas-soportes`, que REEMPLAZA la lista. Ahora hay `--rutas-extra`, que AGREGA, y el aviso trae la línea lista;
+    - una carpeta raíz de la lista ya no marca como «fuera» a sus subcarpetas;
+    - el diagnóstico ya no culpa a los títulos cuando un PDF no se pudo leer o una página solo trae un pie;
+    - la factura de otra corrida no se cuenta como «sin PDF»;
+    - lo pegado después de la ruta se avisa;
+    - el README apunta a la corrida con el JSON.
 
 #### PENDIENTE
 - **El caso real, otra vez,** con octubre en la lista y con el diagnóstico. Los comandos van abajo. Primer vencimiento del lote: 03-11.
@@ -131,5 +139,7 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
     - el mensaje del paso 3b;
   - `app/services/ubicacion_soportes._paginas_de` apaga los mensajes de MuPDF;
   - `tools/clasificar_regimen_coosalud.py`, con octubre;
+  - `tools/glosas_dispensario/extraer_factura_pdf._con_ocr` apaga los mensajes de MuPDF;
+  - `indexar_soportes` recorre con `os.walk` (subcarpetas que no se leyeron) y hay `--rutas-extra`;
   - el README de la carpeta;
   - pruebas en `tests/test_tools/test_diagnosticar_soportes.py`.
