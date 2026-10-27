@@ -2928,6 +2928,9 @@ aquí y pasa a su frente.
   (DQX de la HUS0000568235, página 3; PDX de la HUS0000568218, página 10) y
   confirme que son lo que el texto dice. Si no lo son, se quita.
 
+  **Respuesta de Yesid (27-10-2026) sobre el DQX:** «sí, la página 3 es la
+  descripción quirúrgica». Falta la página 10 del PDX.
+
 ### ADRES y demás
 
 - **P-33 · Cuentas del ADRES con pocos servicios registrados.** Falta saber por
