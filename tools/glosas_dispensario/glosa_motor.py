@@ -734,6 +734,18 @@ TERMINOS_DE_LOS_DOCUMENTOS: dict[str, tuple[str, ...]] = {
     "LA HOJA DE GASTO": ("HOJA DE GASTO", "HOJA DE GASTOS"),
     "LA HISTORIA CLÍNICA": ("HISTORIA CLINICA",),
 }
+# El tipo de archivo de la Res. 2284/2023 (el prefijo del nombre: DQX_…, PDX_…)
+# también dice qué documento es. Se usa solo con una página que nombra el CUPS y
+# no trae el título de otro documento (lo propuso Claude, 27-10-2026: en el lote
+# del 26-10 la descripción quirúrgica titulaba la página 1 y nombraba el CUPS en
+# la 3, y el resultado del PDX no decía «REPORTE DE RESULTADO»). El HEV y el PDE
+# no van: traen de todo.
+PREFIJOS_DE_LOS_DOCUMENTOS: dict[str, tuple[str, ...]] = {
+    "LA DESCRIPCIÓN QUIRÚRGICA": ("DQX",),
+    "EL REPORTE DE RESULTADO": ("PDX",),
+    "EL REGISTRO DE ADMINISTRACIÓN": ("HAM",),
+    "LA ORDEN MÉDICA": ("OPF",),
+}
 # En el SOPORTE genérico la página tiene que nombrar el servicio glosado: la
 # descripción quirúrgica de OTRO procedimiento no prueba el que se glosó.
 EXIGE_EL_SERVICIO = frozenset({"SOPORTE"})

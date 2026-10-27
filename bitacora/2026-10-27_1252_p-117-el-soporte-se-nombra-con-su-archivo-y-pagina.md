@@ -73,8 +73,43 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
     - lo pegado después de la ruta se avisa;
     - el README apunta a la corrida con el JSON.
 
+**La segunda corrida, 27-10 en la noche** (ya con el #1017 fusionado; carpeta `REVISION_SOPORTES_26OCT_B`). Yesid pegó la salida de los dos comandos:
+- **Las 80 facturas con soporte en Y:** (antes, 70 sin soporte). Se recorrió de febrero a octubre, con 98.974 facturas con PDF a la vista (antes, 88.825).
+- **28 de las 38 glosas que nombran soportes** ya los nombran con su archivo y su página (antes, 0). Las otras 10 van con «el hospital pone a disposición…». Son de 5 facturas:
+  - HUS0000561312: 0 de 2. De sus 10 PDF, 4 no tienen texto.
+  - HUS0000565194: 0 de 1.
+  - HUS0000566511: 0 de 1.
+  - HUS0000568218: 3 de 7.
+  - HUS0000568235: 5 de 7.
+- **Las 9 facturas tienen PDF:** son 83, y 78 tienen texto. O sea, la falta ya no es de carpetas: hay que mirar en el Excel del diagnóstico (hoja RESUMEN) por qué no salen esas 10.
+- **32 de las 80 facturas** salen «SIN_LECTURA (instale Tesseract-OCR…)»: su FEV es escaneado, y sin OCR el bot no lo lee. Instalar Tesseract en el PC es P-39 y lo decide Yesid.
+- El paso 4 dice «299 sin cotejo posible» y «Sin tarifario a mano». Es lo esperado: desde DS-09 el cotejo contra el 440 es solo de consulta, y no se pasó el anexo.
+
+**El Excel del diagnóstico** (Yesid lo subió el 27-10 en la noche) dice por qué no salen esas 10:
+- **5 se arreglaron: la página con el CUPS no traía el título.**
+  - HUS0000568235, glosas 1 y 2: el DQX titula «DESCRIPCION QUIRURGICA» en la página 1 y nombra los CUPS 772905 y 813104 en la 3.
+  - HUS0000568218, glosas 18 a 20: el CUPS 901221H está en las páginas 10 y 11 del PDX, que es el archivo de resultados y no dice «REPORTE DE RESULTADO» en ninguna parte.
+
+  Desde ahora, el tipo de archivo de la Res. 2284/2023 (DQX, PDX, HAM, OPF) también dice qué documento es. Se usa solo con una página que nombra el CUPS y no trae el título de otro documento («HISTORIA CLÍNICA» no cuenta: es el encabezado de todas las hojas del HUS). El HEV y el PDE no entran, porque traen de todo. La hoja SOPORTES CITADOS dice «Archivo DQX de la Res. 2284/2023 y la página nombra el CUPS». Lo propuso Claude, y está anotado en P-117 de DECISIONES.
+- **3 no tienen arreglo con los PDF: el 21519H solo aparece en la factura** (HUS0000565194 glosa 2, HUS0000566511 glosa 8 y HUS0000568218 glosa 4). Ningún soporte nombra el 21519H, ni siquiera el 21519. Esas glosas siguen con «el hospital pone a disposición…».
+- **2 necesitan OCR: la HUS0000561312** (glosas 1 y 2, CUPS 224249-2). 28 de sus 48 páginas son escaneadas.
+
+Con el arreglo deberían salir 33 de 38. Falta comprobarlo en la tercera corrida.
+
+**La revisión en contra del arreglo** (tres revisores y un verificador por hallazgo, 27-10 en la noche) confirmó dos defectos. Los dos quedaron corregidos con su prueba:
+- **Alta:** la regla del archivo podía sumar una cita falsa al lado de una buena. En la HUS0000565790, glosas 22 a 32, ya se citaba la hoja de gasto del DQX. Una página de insumos sin título, más adelante en ese mismo DQX, se habría citado como «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN…». Ahora la regla solo llena huecos: en el SOPORTE genérico, solo si no se halló ningún documento. Además, una página dentro de una hoja de gasto no vale por el archivo. La hoja de gasto del HUS lleva el título solo en su primera hoja: los PDE del lote lo traen en la página 1 y los códigos en las demás. La regla de «la sección del título anterior» que propuso el revisor no se aplicó completa: habría quitado la página 10 del PDX, que Yesid confirmó.
+- **Baja:** el porqué del diagnóstico decía «ni lo nombra» de un archivo con páginas escaneadas. Ahora dice si el archivo nombra el CUPS y en qué página, por qué no valió, y cuántas de sus páginas no tienen texto.
+
+Se descartaron 4 hallazgos, cada uno con su razón: un título que no está en la lista, una prueba que faltaba sin un defecto detrás, y dos que repetían el primero.
+
 #### PENDIENTE
-- **El caso real, otra vez,** con octubre en la lista y con el diagnóstico. Los comandos van abajo. Primer vencimiento del lote: 03-11.
+- **Mirar a ojo dos páginas** antes de dar por buena la regla del tipo de archivo:
+  - el DQX de la HUS0000568235, página 3: **confirmado.** Yesid, 27-10: «sí, la página 3 es la descripción quirúrgica»;
+  - el PDX de la HUS0000568218, página 10: **confirmado.** Yesid, 27-10: «sí, la página 10 del PDX es el resultado».
+
+  La regla queda.
+- **La tercera corrida**, con el arreglo, para comprobar el 33 de 38. Primer vencimiento del lote: 03-11.
+- **El 21519H** no aparece en ningún soporte, solo en la factura. Quizá el resultado lo nombra por su descripción y no por el código. No se cambió.
 - **Si lo que está en Y: es lo mismo que se radicó** a la entidad. Si no lo es, «de los soportes radicados con la factura» sería falso. No está comprobado.
 - **Los títulos con que se busca cada documento** (`glosa_motor.TERMINOS_DE_LOS_DOCUMENTOS`). Son los habituales del HUS, pero no se han medido contra un expediente real. Si en el caso real algún documento no aparece y sí está, se agrega su título.
 - **Las frases que afirman sin decir «se anexa»** siguen como estaban: «reposa en la historia clínica», «consta en la nota operatoria», «anexa a la cuenta», «los RIPS anexos». Según MG-02 tampoco deberían afirmarse sin el documento. Se pueden pasar al mismo buscador.
@@ -113,7 +148,7 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
   py tools\glosas_dispensario\diagnosticar_soportes.py --gi-carpeta "D:\USUARIO CARTERA\Documents\REVISION_SOPORTES_26OCT_B"
   ```
 
-  Con la salida de pantalla y el Excel `DIAGNOSTICO_SOPORTES_REVISION_SOPORTES_26OCT_B.xlsx` (hojas RESUMEN y PALABRAS) se ajustan los títulos o la búsqueda con datos reales.
+  Con la salida de pantalla y el Excel `DIAGNOSTICO_SOPORTES_REVISION_SOPORTES_26OCT_B.xlsx` (hojas RESUMEN y PALABRAS) se ajustan los títulos o la búsqueda con datos reales. **Corrida el 27-10 en la noche** (resultado arriba). Falta que Yesid suba ese Excel, que no trae texto de las páginas, solo nombres de archivo, páginas y conteos.
 - Con ese caso revisado, se arma el paquete del lote con su GI real y se corre el piloto con la HUS0000567246.
 
 #### CHANGELOG
@@ -143,3 +178,12 @@ Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
   - `indexar_soportes` recorre con `os.walk` (subcarpetas que no se leyeron) y hay `--rutas-extra`;
   - el README de la carpeta;
   - pruebas en `tests/test_tools/test_diagnosticar_soportes.py`.
+- Caso real del 27-10 en la noche, el tipo de archivo de la Res. 2284:
+  - `glosa_motor.PREFIJOS_DE_LOS_DOCUMENTOS` (DQX, PDX, HAM, OPF);
+  - `ubicar_pruebas.prefijo_del_archivo`, `_en_su_archivo` y `como_se_hallo`. El hallazgo por archivo lleva `por_el_archivo: True` y `termino` = el prefijo;
+  - gana el título con el CUPS; después, el archivo con el CUPS; al final, el título sin el CUPS (fuera del SOPORTE genérico);
+  - la hoja SOPORTES CITADOS del bot y la hoja RESUMEN del diagnóstico usan `como_se_hallo`;
+  - `por_que_no` dice si tampoco lo nombra el archivo de ese documento;
+  - `codigo_del_prefijo` usa `prefijo_del_archivo`;
+  - pruebas nuevas en los dos archivos de prueba de P-117.
+  - revisión en contra: `ubicar_pruebas` busca primero por título en todos los documentos y después llena huecos con `_en_su_archivo` (en SOPORTE, solo si no halló ninguno); `vale_por_el_archivo` (sin otro título en la página y fuera de una hoja de gasto); `diagnosticar_soportes._ni_en_su_archivo` dice dónde nombra el CUPS el archivo y cuántas páginas no tienen texto.

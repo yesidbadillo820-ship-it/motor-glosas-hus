@@ -2377,6 +2377,30 @@ preguntarle a los PDF (MP-09).
     `2026-10-20_1218_claude-por-vertex-ruta-alterna`.
   - Pendiente de confirmar con una glosa real en el PC.
 
+- **MP-12 · Los temas de temporada tienen que notarse en toda la pantalla.**
+  Yesid, 27-10-2026:
+  - «habria una posibilidad de cambiarle como el color a el motor y colocarle
+    algo asi de hallowean, como algo muy tematico?»;
+  - sobre el tema que había: «si se nota el tema solo que no es algo muy
+    visible y no genera nada de cambios es como que solo sale una calbaza y
+    ya»;
+  - «y cuando se acabe el mes automáticamente se coloque un tema bien
+    navideño».
+
+  Lo que sigue lo propuso Claude el 27-10, y Yesid todavía no lo ha visto:
+  - **Halloween (25 al 31 de octubre):** se cambia toda la apariencia del
+    motor:
+    - la cabecera y el menú quedan de noche;
+    - los colores pasan a naranja y morado;
+    - hay telarañas, murciélagos y una araña.
+  - **Navidad:** se pone sola desde el 1 de noviembre hasta el 25 de
+    diciembre, con el mismo cambio completo. Antes iba del 18 al 25 de
+    diciembre. Del 26 de diciembre al 2 de enero sigue Año Nuevo, como estaba.
+  - **El papel no se disfraza** (regla del 06-10): el escrito para la EPS
+    sigue blanco con letra oscura, y al imprimir no sale nada del tema.
+  - **El tema se puede quitar:** «✕ Desactivar tema» queda apagado aunque la
+    fecha caiga en temporada.
+
 ### 5.9 Pre-auditoría SINAC: oficio de devolución
 
 - **PA-01 · El oficio de devolución imprime la observación completa.** Yesid
@@ -2913,6 +2937,33 @@ aquí y pasa a su frente.
   → *Sin preguntar:* así. Construido el 27-10 (`tools/glosas_dispensario/ubicar_pruebas.py`,
   paso 3b del bot de lotes); falta el caso real
   (`bitacora/2026-10-27_1252_p-117-el-soporte-se-nombra-con-su-archivo-y-pagina.md`).
+
+  **Caso real del 27-10 en la noche (lo propuso Claude):** en la segunda corrida
+  del lote del 26-10 se hallaron 28 de 38 soportes. En 5 de las 10 glosas que
+  quedaron sin soporte, la página con el CUPS no traía el título del documento:
+  - la descripción quirúrgica titulaba la página 1 del DQX y nombraba los CUPS en
+    la 3;
+  - el PDX de resultados no decía «REPORTE DE RESULTADO».
+
+  Desde entonces, el tipo de archivo de la Res. 2284/2023 (DQX descripción
+  quirúrgica, PDX resultado, HAM administración, OPF orden) también dice qué
+  documento es. Se usa solo con una página que nombra el CUPS y no trae el
+  título de otro documento. Falta que Yesid mire con sus ojos esas dos páginas
+  (DQX de la HUS0000568235, página 3; PDX de la HUS0000568218, página 10) y
+  confirme que son lo que el texto dice. Si no lo son, se quita.
+
+  **Respuesta de Yesid (27-10-2026) sobre el DQX:** «sí, la página 3 es la
+  descripción quirúrgica». **Y sobre el PDX:** «sí, la página 10 del PDX es el
+  resultado». → *Sin preguntar:* la regla del tipo de archivo queda.
+
+  Ajuste del 27-10 en la noche, tras la revisión en contra (lo propuso Claude):
+  - la regla solo llena huecos. No cambia ni se suma a lo que ya se citaba por
+    título. En el SOPORTE genérico se usa solo si no se halló ningún documento;
+  - una página dentro de una hoja de gasto no se cita como otro documento. En
+    el HUS, la hoja de gasto lleva el título solo en su primera hoja y en el DQX
+    va después de la descripción quirúrgica.
+
+  Las dos páginas que miró Yesid se siguen citando igual.
 
 ### ADRES y demás
 

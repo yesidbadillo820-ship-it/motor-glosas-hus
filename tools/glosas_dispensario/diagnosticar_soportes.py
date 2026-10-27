@@ -52,9 +52,15 @@ from bot_lote_dispensario import (  # noqa: E402
 from glosa_motor import (  # noqa: E402
     DOCUMENTOS_QUE_INVOCA,
     EXIGE_EL_SERVICIO,
+    PREFIJOS_DE_LOS_DOCUMENTOS,
     TERMINOS_DE_LOS_DOCUMENTOS,
 )
-from ubicar_pruebas import leer_pdfs, ubicar_pruebas  # noqa: E402
+from ubicar_pruebas import (  # noqa: E402
+    como_se_hallo,
+    leer_pdfs,
+    prefijo_del_archivo,
+    ubicar_pruebas,
+)
 
 # La misma normalización con que el paso 3b compara el CUPS con la página.
 from app.services.ubicacion_soportes import _sin_tildes  # noqa: E402
@@ -196,9 +202,7 @@ NO_ABRE = "NO SE PUDO ABRIR COMO PDF"
 def codigo_del_prefijo(nombre: str) -> str:
     """El código de soporte del nombre del archivo («HEV_900006037_HUS1.pdf» →
     «HEV»), si es uno del catálogo; si no, vacío."""
-    if "_" not in nombre:
-        return ""
-    prefijo = nombre.split("_", 1)[0].strip().upper()
+    prefijo = prefijo_del_archivo(nombre)
     return prefijo if prefijo in CODIGOS_SOPORTE else ""
 
 
@@ -246,7 +250,8 @@ def _halla_hoy(hallazgos: dict) -> str:
     if not hallazgos:
         return "nada"
     return "; ".join(
-        f"{doc}: {h['archivo']} p. {h['pagina']} («{h['termino']}»)" for doc, h in hallazgos.items()
+        f"{doc}: {h['archivo']} p. {h['pagina']} ({como_se_hallo(h)})"
+        for doc, h in hallazgos.items()
     )
 
 
@@ -282,6 +287,7 @@ def por_que_no(
     for doc in documentos:
         if doc in hallazgos:
             continue
+        antes = len(motivos)
         terminos = TERMINOS_DE_LOS_DOCUMENTOS[doc]
         con_titulo = [(p, paginas_con(p["planas"], terminos)) for p in con_texto]
         con_titulo = [(p, pags) for p, pags in con_titulo if pags]
@@ -307,7 +313,38 @@ def por_que_no(
             )
         else:
             motivos.append(f"{doc}: revisar (el título está y la búsqueda no lo tomó)")
+        if len(motivos) > antes:
+            motivos[-1] += _ni_en_su_archivo(doc, pdfs, cups)
     return " | ".join(motivos)
+
+
+def _ni_en_su_archivo(doc: str, pdfs: list[dict], cups: str) -> str:
+    """Lo que dice el archivo de ese documento según la Res. 2284 (DQX, PDX…),
+    donde la búsqueda también mira: si nombra el CUPS y por qué esa página no
+    valió, y cuántas de sus páginas no se pudieron leer (revisión del 27-10:
+    sin eso se culpaba al archivo de lo que nadie leyó)."""
+    prefijos = PREFIJOS_DE_LOS_DOCUMENTOS.get(doc, ())
+    junto = _sin_tildes(cups)
+    if not prefijos or not junto:
+        return ""
+    partes = []
+    for p in pdfs:
+        if prefijo_del_archivo(p["archivo"]) not in prefijos or not p["planas"]:
+            continue
+        con_el_cups = [(i + 1, junto) for i, x in enumerate(p["planas"]) if junto in x]
+        if con_el_cups:
+            parte = (
+                f"{p['archivo']} lo nombra en p. {_lista(con_el_cups)}, pero con el título "
+                "de otro documento o dentro de la hoja de gasto"
+            )
+        else:
+            parte = f"{p['archivo']} no nombra el CUPS"
+        sin = sum(1 for x in p["planas"] if not _con_texto(x))
+        if sin:
+            verbo = "no tiene" if sin == 1 else "no tienen"
+            parte += f" ({sin} de sus {len(p['planas'])} páginas {verbo} texto: puede estar ahí)"
+        partes.append(parte)
+    return "".join(f"; {parte}" for parte in partes)
 
 
 def diagnosticar_factura(

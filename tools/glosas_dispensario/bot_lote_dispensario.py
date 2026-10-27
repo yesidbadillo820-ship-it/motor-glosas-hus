@@ -277,7 +277,7 @@ def poner_pruebas_en_excel(
     from openpyxl.utils import get_column_letter
 
     from glosa_motor import DOCUMENTOS_QUE_INVOCA, con_las_pruebas
-    from ubicar_pruebas import aviso_de_lo_no_hallado, leer_pdfs, ubicar_pruebas
+    from ubicar_pruebas import aviso_de_lo_no_hallado, como_se_hallo, leer_pdfs, ubicar_pruebas
 
     con_pruebas = [
         d for d in lineas if _tipo_de_la_plantilla(d.get("tipo")) in DOCUMENTOS_QUE_INVOCA
@@ -350,7 +350,7 @@ def poner_pruebas_en_excel(
                         documento,
                         h[documento]["archivo"],
                         h[documento]["pagina"],
-                        f"Título «{h[documento]['termino']}» en esa página",
+                        como_se_hallo(h[documento]),
                     ]
                 )
             else:
