@@ -102,6 +102,18 @@ Con el arreglo deberían salir 33 de 38. Falta comprobarlo en la tercera corrida
 
 Se descartaron 4 hallazgos, cada uno con su razón: un título que no está en la lista, una prueba que faltaba sin un defecto detrás, y dos que repetían el primero.
 
+**La tercera corrida, 27-10 en la noche** (ya con el #1018 fusionado; carpeta `REVISION_SOPORTES_26OCT_C`). Yesid pegó la salida:
+- **«Soportes nombrados con archivo y página: 33»**, como se esperaba (antes, 28). Quedan 5 glosas con «pone a disposición»: las 3 del 21519H y las 2 de la HUS0000561312.
+- Soportes indexados: 99.740 facturas con PDF a la vista.
+- **La hoja SOPORTES CITADOS lo confirma** (Yesid pegó la salida del comando):
+  - HUS0000568235, glosas 1 y 2: `DQX_900006037_HUS568235.pdf`, página 3, «Archivo DQX de la Res. 2284/2023…»;
+  - HUS0000568218, glosas 19 y 20: `PDX_900006037_HUS568218.PDF`, página 10, «Archivo PDX…». La 18 llegó cortada en lo que se pegó, pero el total de 33 la incluye;
+  - HUS0000568218, glosa 4 (21519H): nada, como se esperaba;
+  - HUS0000565790, glosas 22 a 32: **solo la hoja de gasto**, en el DQX página 71 o 68, «Título «HOJA DE GASTO»…». No apareció ninguna descripción quirúrgica nueva: el defecto que halló la revisión en contra no está.
+
+  P-117 queda probado con el caso real (mandamiento 12).
+
+
 #### PENDIENTE
 - **Mirar a ojo dos páginas** antes de dar por buena la regla del tipo de archivo:
   - el DQX de la HUS0000568235, página 3: **confirmado.** Yesid, 27-10: «sí, la página 3 es la descripción quirúrgica»;
