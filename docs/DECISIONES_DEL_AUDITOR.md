@@ -3684,6 +3684,10 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   (Recomendado)»): en los 416 códigos en que la Circular 025 imprime un valor
   que difiere en $100 de UVB × $11.552 a la centena, el Liquidador usa el
   valor impreso y muestra la cuenta al lado. → *Sin preguntar:* así.
+  **Total de una cirugía de 2025** (Yesid, 27-10-2026: «Suma de los valores
+  impresos (Recomendado)»): la Circular 025 imprime el valor de cada
+  componente pero no el total. El total es la suma de lo impreso para cada
+  componente, y así cuadra peso a peso con las líneas. → *Sin preguntar:* así.
 - **P-123 · 32 descripciones SOAT mezcladas con la del código vecino.** Vienen
   de la lectura del escaneo de la Circular 047/2025; por ejemplo, el 32119 dice
   «inseminación artificial) Consejería genética». Hay que releerlas contra el
