@@ -2401,6 +2401,18 @@ preguntarle a los PDF (MP-09).
   - **El tema se puede quitar:** «✕ Desactivar tema» queda apagado aunque la
     fecha caiga en temporada.
 
+- **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
+  página, como el bot del lote del Dispensario (P-117).** Claude le explicó que
+  el arreglo de P-117 solo estaba en el bot del lote, y no en la pantalla.
+  Yesid, 27-10-2026: «sí, también quiero que la pantalla nombre el archivo y la
+  página». Se aplica lo que él escogió para P-117 el mismo día:
+  - se nombra en el texto;
+  - con la página del PDF;
+  - con «… OBRA EN EL ARCHIVO …, PÁGINA …»;
+  - si no se halla, va la frase de MG-02.
+
+  Cómo se arma en la pantalla va en la bitácora del frente.
+
 ### 5.9 Pre-auditoría SINAC: oficio de devolución
 
 - **PA-01 · El oficio de devolución imprime la observación completa.** Yesid
