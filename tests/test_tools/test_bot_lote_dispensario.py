@@ -11,7 +11,7 @@ from openpyxl import Workbook, load_workbook
 RAIZ = Path(__file__).resolve().parents[2] / "tools" / "glosas_dispensario"
 sys.path.insert(0, str(RAIZ))
 
-from bot_lote_dispensario import buscar_pdf_factura, enriquecer_excel, frase_anclaje  # noqa: E402
+from bot_lote_dispensario import buscar_pdf_factura, enriquecer_excel  # noqa: E402
 from tarifario_440 import cargar_tarifario, frase_tarifaria, tarifa_de  # noqa: E402
 
 
@@ -104,12 +104,6 @@ def test_indice_toma_la_factura_electronica_de_la_carpeta_de_la_factura(tmp_path
 
 
 # ── No invencion y enriquecimiento del Excel ────────────────────────────────
-def test_sin_datos_leidos_no_hay_frase_de_anclaje():
-    assert frase_anclaje("HUS0000500001", dict(paciente=None, total=None)) is None
-    frase = frase_anclaje("HUS0000500001", dict(paciente="PEREZ JUAN", total=123456))
-    assert "PEREZ JUAN" in frase and "$123.456" in frase
-
-
 def test_enriquecer_inserta_antes_del_cierre_y_es_idempotente(tmp_path):
     ruta = tmp_path / "resp.xlsx"
     wb = Workbook()

@@ -1,0 +1,906 @@
+{
+  "area": "ingles",
+  "version": 1,
+  "nota": "Lecciones escritas para este sistema siguiendo las competencias y componentes del Saber 11. No son material del ICFES.",
+  "lecciones": [
+    {
+      "id": "L-ING-01",
+      "titulo": "El mapa de la prueba de Inglés",
+      "componente": "Avisos y frases cotidianas",
+      "competencia": "Comprensión de textos cortos y avisos",
+      "minutos": 8,
+      "gancho": "Inglés pesa poco en el global (1 de 13), pero es la única prueba que te pone un nivel en la escala del Marco Común Europeo, la que usan muchos cursos y certificados de idiomas. Ese nivel queda escrito en tu reporte: vale la pena que diga lo que de verdad sabes.",
+      "idea": "La prueba de Inglés tiene siete partes y va de lo corto a lo largo: palabras, avisos, conversaciones, textos para completar y lecturas. Cada parte pide una habilidad distinta, y casi todas se resuelven buscando pistas, no traduciendo palabra por palabra.",
+      "explicacion": [
+        "Las **55 preguntas** de Inglés se responden todas en la **segunda sesión**. Vienen en **siete partes** que empiezan cortas y se van alargando: primero **palabras con su definición**, luego **avisos** (¿en qué lugar verías este letrero y para qué está ahí?) y después **conversaciones cortas** que hay que completar con la respuesta que encaja.",
+        "Más adelante viene un **texto con espacios en blanco**, donde se mide gramática (¿«because» o «because of»?, ¿«much» o «many»?), y después dos **lecturas**: en la primera se pregunta lo que el texto dice (literal) y en la segunda, más difícil, lo que se puede deducir de él (inferencia). Al final llega otro **texto para completar**, de gramática y vocabulario: es la parte con más preguntas, más o menos una de cada cinco.",
+        "El resultado se reporta en cuatro niveles alineados con el **Marco Común Europeo**: Pre A1 (por debajo de A1), A1, A2 y B1. Para subir de nivel no hace falta saberse el diccionario: hace falta **reconocer pistas**. La palabra interrogativa (where, how often), lo que viene después del espacio, el «but» que le da la vuelta a una frase.",
+        "Una regla de oro para toda la prueba: **lee primero la pregunta y después el texto**. Así sabes qué buscas y no gastas tiempo traduciendo lo que no te van a preguntar. Y no dejes nada en blanco: una pregunta sin marcar nunca suma."
+      ],
+      "ejemplo": {
+        "enunciado": "Where can you see this notice? «PLEASE TAKE A NUMBER AND WAIT UNTIL IT APPEARS ON THE SCREEN.» Options: in a bank / in a swimming pool / in a park / on a bus.",
+        "pasos": [
+          "Lee primero la pregunta: «Where…?» pide un lugar. Ya sabes qué buscar.",
+          "Subraya las palabras clave del aviso: «take a number» (tome un turno), «wait» (espere) y «screen» (pantalla).",
+          "Pregúntate en cuál de los lugares se reparten turnos con número que aparecen en una pantalla: en un banco, sí; en una piscina, en un parque o en un bus, no.",
+          "Descarta y marca. No tuviste que traducir todo el aviso: bastaron tres palabras."
+        ],
+        "respuesta": "In a bank. Los turnos con número que se anuncian en una pantalla son típicos de un banco (o de una oficina de atención); ninguno de los otros lugares funciona así."
+      },
+      "truco": "Antes de leer cualquier texto, lee la pregunta y subraya la palabra que pide el dato (where, why, how often, what does… mean). Esa palabra te dice qué buscar y qué ignorar.",
+      "errores": [
+        "Traducir el texto completo antes de mirar la pregunta: gastas tiempo en frases que no te preguntan. Lee primero la pregunta.",
+        "Escoger la respuesta que tiene una palabra igual a la del texto. Los distractores copian palabras a propósito; lo que importa es que el sentido coincida.",
+        "Dejar preguntas en blanco por miedo. Una pregunta sin marcar nunca suma: si no sabes, descarta lo imposible y escoge entre lo que queda."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Cuántas preguntas trae Inglés y en qué sesión va?",
+          "reverso": "55 preguntas, todas en la segunda sesión."
+        },
+        {
+          "frente": "¿En qué escala se reporta tu nivel de inglés?",
+          "reverso": "En cuatro niveles alineados con el Marco Común Europeo: Pre A1, A1, A2 y B1 (Guía de orientación Saber 11.° 2025-2)."
+        },
+        {
+          "frente": "¿Qué se lee primero: la pregunta o el texto?",
+          "reverso": "La pregunta: así sabes qué dato buscar."
+        },
+        {
+          "frente": "¿Cuánto pesa Inglés en el puntaje global?",
+          "reverso": "1 de 13. Las otras cuatro pruebas pesan 3 cada una."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Vas a resolver una lectura larga en inglés. ¿Qué conviene hacer primero?",
+          "opciones": [
+            "Leer la pregunta y subrayar qué dato pide.",
+            "Traducir el texto completo al español.",
+            "Buscar en las opciones palabras repetidas del texto.",
+            "Saltarse el texto y responder por intuición."
+          ],
+          "correcta": 0,
+          "porque": "Leer primero la pregunta te dice qué buscar en el texto; así no traduces de más y no caes en las palabras copiadas de los distractores."
+        },
+        {
+          "pregunta": "Una opción repite exactamente una palabra del aviso. ¿Qué significa eso?",
+          "opciones": [
+            "Que seguro es la correcta.",
+            "Que seguro es incorrecta.",
+            "Nada por sí solo: hay que comprobar que el sentido coincida.",
+            "Que la pregunta está mal hecha."
+          ],
+          "correcta": 2,
+          "porque": "Los distractores suelen copiar palabras del texto para atraer, pero a veces la correcta también las repite. Lo único que decide es si el sentido completo coincide con lo que dice el texto."
+        }
+      ],
+      "temas": [
+        "Dónde se ve un aviso",
+        "Avisos públicos"
+      ]
+    },
+    {
+      "id": "L-ING-02",
+      "titulo": "Avisos: piensa como detective, no como traductor",
+      "componente": "Avisos y frases cotidianas",
+      "competencia": "Comprensión de textos cortos y avisos",
+      "minutos": 9,
+      "gancho": "«Out of order» no es «fuera de orden» y «Keep off the grass» no te pide que guardes el pasto. Los avisos en inglés usan frases fijas que, traducidas palabra por palabra, dicen otra cosa.",
+      "idea": "Un aviso es corto y cada palabra cuenta. Hay frases fijas que se aprenden en bloque, y palabras pequeñas (up to, under, only, at any time) que cambian por completo a quién o cuándo aplica la regla.",
+      "explicacion": [
+        "Los avisos usan un idioma de telegrama: pocas palabras y sin adornos. Por eso hay **frases fijas** que conviene saberse completas: **out of order** (fuera de servicio), **staff only** (solo personal autorizado), **keep off the grass** (no pisar el pasto), **no entry** (prohibido entrar), **sold out** (agotado).",
+        "Las palabras pequeñas son las que más preguntan. **Up to 50% off** es «hasta 50 % de descuento»: el 50 % es el tope, no lo que tienen todos. **Under 12** es «menores de 12» y **over 18**, «mayores de 18». **At any time**, en una prohibición, significa «a ninguna hora».",
+        "Para la pregunta «¿dónde verías este aviso?», busca la palabra que **solo encaja en un lugar**: «cabin crew» y «take-off» solo existen en un avión; «borrow» y «return» con libros, en una biblioteca. Si una palabra encaja en varios lugares (como «seatbelt», que sirve en un carro, un taxi o un avión), no decide nada: sigue buscando.",
+        "Y responde **solo con lo que está escrito**. Si el aviso dice que el ascensor está dañado, no sabes si lo están arreglando ni por qué se dañó. El distractor que inventa una razón es de los más comunes."
+      ],
+      "ejemplo": {
+        "enunciado": "You see this sign at a concert hall: «TICKETS FOR TONIGHT'S SHOW ARE SOLD OUT. TICKETS FOR SATURDAY ARE STILL AVAILABLE.» What does it mean? Options: you can buy tickets for tonight at the door / there are no more tickets for tonight / tonight's show is free / Saturday's show has been cancelled.",
+        "pasos": [
+          "Ubica la frase fija: «sold out» significa «agotado», ya no hay boletas.",
+          "Fíjate a qué aplica: «for tonight's show», solo a la función de esta noche.",
+          "Lee la segunda frase: para el sábado las boletas están «still available», todavía hay.",
+          "Descarta lo que el aviso no dice: nadie habla de entrada gratis ni de cancelaciones, y si están agotadas no se pueden comprar en la puerta."
+        ],
+        "respuesta": "There are no more tickets for tonight. «Sold out» es agotado, y la segunda frase confirma que el problema es solo esta noche: para el sábado sí quedan."
+      },
+      "truco": "En cada aviso, encierra en un círculo las palabras pequeñas: up to, under, over, only, except, until, at any time. Casi siempre la pregunta gira alrededor de una de ellas.",
+      "errores": [
+        "Traducir las frases fijas palabra por palabra: «out of order» no es «fuera de orden», es «dañado». Apréndelas en bloque.",
+        "Confundir «under» (menos de) con «over» (más de) en los avisos de edades. Antes de responder, pregúntate a quién aplica la regla.",
+        "Escoger la respuesta que completa la historia («lo están limpiando», «es por la lluvia»). Si el aviso no lo dice, es un distractor."
+      ],
+      "tarjetas": [
+        {
+          "frente": "Out of order",
+          "reverso": "Fuera de servicio, dañado."
+        },
+        {
+          "frente": "Staff only",
+          "reverso": "Solo personal autorizado."
+        },
+        {
+          "frente": "Sold out",
+          "reverso": "Agotado: no quedan boletas o productos."
+        },
+        {
+          "frente": "Up to 50% off",
+          "reverso": "Hasta 50 % de descuento: el 50 % es el máximo."
+        },
+        {
+          "frente": "Children under 12",
+          "reverso": "Niños menores de 12 años."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Where can you see this notice? «PLEASE DO NOT FEED THE ANIMALS.»",
+          "opciones": [
+            "At a restaurant.",
+            "At a zoo.",
+            "At a supermarket.",
+            "At a hospital."
+          ],
+          "correcta": 1,
+          "porque": "«Feed» es «dar de comer», y lo que se prohíbe es darles comida a los animales: eso se ve en un zoológico. El restaurante atrae porque habla de comida, pero allí se alimenta a las personas."
+        },
+        {
+          "pregunta": "«STAFF ONLY» on a door means that",
+          "opciones": [
+            "anyone can go in.",
+            "the room is closed for repairs.",
+            "only the people who work there can go in.",
+            "visitors must pay to go in."
+          ],
+          "correcta": 2,
+          "porque": "«Staff» es el personal que trabaja en el lugar y «only» significa «solamente». El aviso deja entrar solo a los empleados; no habla de pagos ni de reparaciones."
+        },
+        {
+          "pregunta": "A sign says «NO SWIMMING AFTER 6 P.M.». What does it mean?",
+          "opciones": [
+            "You can swim only after 6 p.m.",
+            "Swimming lessons start at 6 p.m.",
+            "The pool is free after 6 p.m.",
+            "You cannot swim later than 6 p.m."
+          ],
+          "correcta": 3,
+          "porque": "«No swimming» prohíbe nadar y «after 6 p.m.» dice desde cuándo aplica la prohibición: de las seis de la tarde en adelante. Quien lee rápido invierte el sentido y cree que solo se puede nadar después de esa hora."
+        }
+      ],
+      "temas": [
+        "Avisos públicos",
+        "Avisos de servicio",
+        "Avisos comerciales",
+        "Avisos de normas",
+        "Notas y mensajes cortos"
+      ]
+    },
+    {
+      "id": "L-ING-03",
+      "titulo": "Palabras y definiciones: gana la pista completa",
+      "componente": "Vocabulario en contexto",
+      "competencia": "Uso del idioma en contexto",
+      "minutos": 9,
+      "gancho": "«This person works in a hospital and takes care of sick people, but is not a doctor.» ¿Ya sabes qué palabra es? En esta parte del examen cada definición es una adivinanza con varias pistas, y la respuesta tiene que cumplirlas todas.",
+      "idea": "En las preguntas de definiciones, cada frase de la descripción es una pista. Varias palabras cumplen una o dos pistas; solo la correcta las cumple todas.",
+      "explicacion": [
+        "En esta parte te dan una **descripción en inglés** y tú escoges la palabra que le corresponde. Las descripciones suelen hablar de profesiones (journalist, nurse, librarian), lugares (museum, pharmacy, airport), objetos (passport, umbrella, wallet) y actividades de todos los días.",
+        "El método es el de un detective: **separa la descripción en pistas**. «It is an official document» (pista 1) «with your photo and your nationality» (pista 2). «You must show it to travel to another country» (pista 3). El tiquete («ticket») cumple la pista 3, pero no la 1 ni la 2. El pasaporte («passport») cumple las tres.",
+        "Las descripciones usan arranques que conviene reconocer al vuelo: **a person who…** (una persona que…), **a place where…** (un lugar donde…), **something you use to…** (algo que usas para…), **you need it when…** (lo necesitas cuando…). Te dicen de una vez si buscas una persona, un lugar o un objeto.",
+        "Ojo con las palabras que **se parecen al español**: «library» es biblioteca (no librería), «publisher» es la editorial (no quien escribe) y «exit» es la salida (no el éxito). Si una palabra suena demasiado fácil por el parecido, compruébala con todas las pistas."
+      ],
+      "ejemplo": {
+        "enunciado": "Which word matches the description? «A person who works in a hospital and takes care of sick people, but who is not a doctor.» Options: surgeon / nurse / pharmacist / receptionist.",
+        "pasos": [
+          "Pista 1: «a person who works in a hospital». Las cuatro opciones podrían trabajar en un hospital: esta pista sola no decide.",
+          "Pista 2: «takes care of sick people». La recepcionista atiende las citas y el farmacéutico entrega medicamentos; ninguno de los dos cuida a los enfermos. Quedan surgeon y nurse.",
+          "Pista 3: «but who is not a doctor». El cirujano («surgeon») es médico, así que queda descartado.",
+          "Solo «nurse» (enfermera o enfermero) cumple las tres pistas."
+        ],
+        "respuesta": "Nurse. Es la única palabra que cumple las tres pistas: trabaja en un hospital, cuida a los enfermos y no es médico."
+      },
+      "truco": "Lee la descripción y, antes de mirar las opciones, di tú mismo la palabra en español. Después búscala en inglés entre las opciones. Si dudas entre dos, vuelve a las pistas una por una.",
+      "errores": [
+        "Quedarse con la primera pista. Casi todas las opciones cumplen una; la correcta las cumple todas. Lee la descripción hasta el final.",
+        "Confiar en el parecido con el español: «library» no es librería y «publisher» no es quien escribe. Comprueba el significado con la descripción.",
+        "No fijarse en si piden una persona, un lugar o un objeto. «A person who…», «a place where…» y «something you use to…» descartan de una vez la mitad de las opciones."
+      ],
+      "tarjetas": [
+        {
+          "frente": "A person who writes news for a newspaper",
+          "reverso": "journalist (periodista)"
+        },
+        {
+          "frente": "A place where you can borrow books",
+          "reverso": "library (biblioteca)"
+        },
+        {
+          "frente": "A place where you buy medicine",
+          "reverso": "pharmacy (farmacia; en Reino Unido también chemist's)"
+        },
+        {
+          "frente": "Something you use to stay dry when it rains",
+          "reverso": "umbrella (paraguas, sombrilla)"
+        },
+        {
+          "frente": "An official document with your photo that you need to travel abroad",
+          "reverso": "passport (pasaporte)"
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Which word matches the description? «A place where you can see old objects and works of art from the past.»",
+          "opciones": [
+            "factory",
+            "stadium",
+            "theatre",
+            "museum"
+          ],
+          "correcta": 3,
+          "porque": "Un museo («museum») exhibe objetos antiguos y obras de arte. El teatro atrae porque en español decimos «obras de teatro», pero «works of art» son pinturas y esculturas, no funciones actuadas."
+        },
+        {
+          "pregunta": "Which word matches the description? «Something you use to carry your money and your cards in your pocket.»",
+          "opciones": [
+            "wallet",
+            "suitcase",
+            "backpack",
+            "notebook"
+          ],
+          "correcta": 0,
+          "porque": "«Wallet» es la billetera: guarda la plata y las tarjetas y cabe en el bolsillo. La maleta («suitcase») y el morral («backpack») también cargan cosas, pero no caben en un bolsillo."
+        }
+      ],
+      "temas": [
+        "Relacionar palabras con definiciones",
+        "Falsos amigos"
+      ]
+    },
+    {
+      "id": "L-ING-04",
+      "titulo": "Conversaciones cortas: cada pregunta pide su dato",
+      "componente": "Diálogos cortos",
+      "competencia": "Comprensión de conversaciones",
+      "minutos": 10,
+      "gancho": "«How long», «how often», «how far» y «how much» empiezan igual, pero piden cuatro cosas distintas. En las conversaciones cortas del examen, confundirlas es la forma más rápida de perder puntos fáciles.",
+      "idea": "Para completar una conversación corta, identifica primero qué tipo de frase dijo la otra persona (una pregunta, un ofrecimiento, una disculpa, una buena noticia) y busca la respuesta que encaja con ese tipo, no la que suena bonito.",
+      "explicacion": [
+        "En esta parte alguien dice una frase y tú escoges la respuesta más natural. Lo primero es **clasificar la frase**: ¿es una pregunta por un dato?, ¿un ofrecimiento?, ¿una disculpa?, ¿una buena o una mala noticia? Cada tipo tiene sus respuestas típicas.",
+        "Si es una pregunta, la **palabra interrogativa** manda. **How long** pide duración (for two years); **how often**, frecuencia (twice a week); **how far**, distancia (about two kilometres); **how much**, precio o cantidad (15,000 pesos). **What does she look like?** pide cómo es físicamente, y **What does she like?**, qué le gusta.",
+        "Las rutinas sociales tienen respuestas fijas. A **thank you** se responde **you're welcome**; a **I'm sorry**, **don't worry** o **that's OK**; a una buena noticia, **congratulations** o **well done**; a una mala, **what a pity** o **I'm sorry to hear that**. El examen pone estas respuestas cruzadas para ver si las distingues.",
+        "Ojo con la cortesía: **Would you like…?** es un ofrecimiento (se acepta o se rechaza) y **Do you mind if…?** pregunta si algo te molesta, así que para dar permiso se dice **Not at all** o **No, go ahead**. Un «yes» ahí significaría «sí, me molesta»."
+      ],
+      "ejemplo": {
+        "enunciado": "Complete the dialogue. «Lucía: How far is the bus station from here? — Martín: ______» Options: Every twenty minutes. / About two kilometres. / Since this morning. / It costs 3,000 pesos.",
+        "pasos": [
+          "Clasifica la frase: es una pregunta por un dato.",
+          "Mira la palabra interrogativa: «how far» pide una distancia.",
+          "Revisa qué responde cada opción: «every twenty minutes» es frecuencia (how often), «since this morning» es un punto de partida (how long) e «it costs…» es un precio (how much).",
+          "Solo «about two kilometres» da una distancia."
+        ],
+        "respuesta": "About two kilometres. «How far» pregunta qué tan lejos queda algo, y la única opción que da una distancia es esa."
+      },
+      "truco": "Antes de leer las opciones, completa tú mentalmente la conversación con cualquier respuesta lógica (por ejemplo, «a dos kilómetros»). Luego busca la opción que da ese mismo tipo de dato.",
+      "errores": [
+        "Dejarse llevar por la primera palabra: una respuesta que empieza con «Yes» no siempre contesta lo que se preguntó. Lee la respuesta completa.",
+        "Confundir las rutinas: «You're welcome» responde a «thank you», no a «I'm sorry». Apréndelas en pares.",
+        "Responder «yes» a «Do you mind…?» para dar permiso. Con «mind» se da permiso diciendo que no molesta: «Not at all»."
+      ],
+      "tarjetas": [
+        {
+          "frente": "How long have you lived here?",
+          "reverso": "Pide duración: «For five years» o «Since 2021»."
+        },
+        {
+          "frente": "How often do you…?",
+          "reverso": "Pide frecuencia: «Twice a week», «Every day»."
+        },
+        {
+          "frente": "What does he look like?",
+          "reverso": "Pide el aspecto físico: «He's tall and has dark hair»."
+        },
+        {
+          "frente": "Do you mind if I sit here?",
+          "reverso": "Para dar permiso: «Not at all» o «No, go ahead»."
+        },
+        {
+          "frente": "I passed my exam!",
+          "reverso": "Buena noticia: «Congratulations!» o «Well done!»."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Complete the dialogue. «Would you like some more rice? — ______»",
+          "opciones": [
+            "Yes, I liked it yesterday.",
+            "No, thanks. I'm full.",
+            "You're welcome.",
+            "I'm sorry to hear that."
+          ],
+          "correcta": 1,
+          "porque": "«Would you like…?» es un ofrecimiento: se acepta o se rechaza. «No, thanks. I'm full» lo rechaza con cortesía y da la razón (ya está lleno). «You're welcome» responde a un agradecimiento."
+        },
+        {
+          "pregunta": "Complete the dialogue. «How long does the bus trip from Bucaramanga to Bogotá take? — ______»",
+          "opciones": [
+            "Twice a month.",
+            "It's about 400 kilometres away.",
+            "About nine hours.",
+            "With my aunt."
+          ],
+          "correcta": 2,
+          "porque": "«How long does it take?» pregunta cuánto tiempo dura algo, y la respuesta natural es una duración en horas. «Twice a month» es frecuencia y la de los kilómetros es una distancia, que respondería a «how far»."
+        },
+        {
+          "pregunta": "Complete the dialogue. «I'm sorry I'm late. The traffic was terrible. — ______»",
+          "opciones": [
+            "Congratulations!",
+            "You're welcome.",
+            "Yes, please.",
+            "Don't worry. We've just started."
+          ],
+          "correcta": 3,
+          "porque": "A una disculpa se responde quitándole importancia: «Don't worry». Añadir «We've just started» (apenas empezamos) es lo natural. «You're welcome» solo responde a un «thank you»."
+        }
+      ],
+      "temas": [
+        "Ofrecimientos",
+        "Preguntas con how long",
+        "Preguntas con how often",
+        "Disculpas",
+        "Pedir indicaciones",
+        "Pedir permiso",
+        "Describir personas",
+        "Felicitar y consolar"
+      ]
+    },
+    {
+      "id": "L-ING-05",
+      "titulo": "Pasado simple o presente perfecto: la pista del reloj",
+      "componente": "Gramática en contexto",
+      "competencia": "Uso del idioma en contexto",
+      "minutos": 12,
+      "gancho": "En Colombia decimos «el año pasado viajé» y también «este año viajé», sin pensarlo mucho. En inglés no da igual: la palabra de tiempo suele decidir qué verbo va, y el examen lo pregunta una y otra vez.",
+      "idea": "El pasado simple (I travelled) va con tiempos terminados: yesterday, last year, in 2020, ago. El presente perfecto (I have travelled) va con lo que sigue abierto hasta hoy: since, for, ever, never, yet, already, this year.",
+      "explicacion": [
+        "El **pasado simple** cuenta algo que pasó en un momento **terminado**: «We **travelled** to Cartagena **last December**». Sus señales: **yesterday, last week, last year, in 2019, two days ago, when I was a child**. Si la oración trae una de ellas, va pasado simple, aunque en español te suene a «hemos viajado».",
+        "El **presente perfecto** (have/has + participio) conecta el pasado con el presente: «My family **has lived** in Bucaramanga **since 2019**» (empezó en 2019 y siguen ahí). Sus señales: **since** (desde un momento), **for** (durante un periodo que llega hasta hoy), **ever, never, yet, already, just** y **this week / this year** (periodos que no han terminado).",
+        "Cuando la acción empezó en el pasado y **sigue en curso**, también verás el **presente perfecto continuo**: «I**'ve been helping** at my uncle's restaurant **since** I was fifteen». La idea es la misma: desde entonces hasta hoy.",
+        "Y si cuentas algo que pasó **antes de otro pasado**, aparece el **pasado perfecto** (had + participio): «Before that trip, I **had never seen** the sea». Sus pistas son **before, by the time** o **already** dentro de una historia contada en pasado."
+      ],
+      "ejemplo": {
+        "enunciado": "Choose the best option: «I ______ my cousin in Medellín three years ago, and I ______ him since then.» Options: visited / haven't seen — have visited / didn't see — visited / didn't see — have visited / haven't seen.",
+        "pasos": [
+          "Primer espacio: la señal es «three years ago», un momento terminado. Va pasado simple: «visited».",
+          "Segundo espacio: la señal es «since then», desde entonces hasta hoy. Va presente perfecto: «haven't seen».",
+          "Descarta las combinaciones con «have visited» (no se usa con «ago») y con «didn't see» (no se usa con «since»).",
+          "Lee la oración completa para confirmar: «Lo visité hace tres años y no lo he visto desde entonces»."
+        ],
+        "respuesta": "visited / haven't seen. «Ago» exige pasado simple y «since then» exige presente perfecto."
+      },
+      "truco": "Antes de mirar las opciones, busca en la oración la palabra de tiempo y clasifícala: ¿momento terminado (ago, last, yesterday, in 2020) o periodo abierto hasta hoy (since, yet, ever, this year, o for cuando el periodo llega hasta hoy)? Esa palabra ya decidió el verbo.",
+      "errores": [
+        "Usar el presente perfecto con «ago», «last…» o «yesterday» porque en español suena bien «he viajado». Con un momento terminado, siempre pasado simple.",
+        "Confundir «for» y «since»: «for» va con duraciones (for three years) y «since» con puntos de partida (since 2023, since I was fifteen).",
+        "Escribir «has» con I, you, we o they. «Has» es solo para he, she e it: I have lived, she has lived."
+      ],
+      "tarjetas": [
+        {
+          "frente": "¿Qué tiempo va con «ago», «last year» o «yesterday»?",
+          "reverso": "Pasado simple: «I saw her two days ago»."
+        },
+        {
+          "frente": "¿Qué tiempo va con «since» y con «for» cuando sigue hasta hoy?",
+          "reverso": "Presente perfecto: «I have studied here since 2023»."
+        },
+        {
+          "frente": "since vs. for",
+          "reverso": "since + punto de partida (since Monday); for + duración (for two weeks)."
+        },
+        {
+          "frente": "¿Cómo se forma el pasado perfecto?",
+          "reverso": "had + participio: «I had never seen the sea»."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Choose the best option: «Andrés ______ at this school since 2022.»",
+          "opciones": [
+            "studied",
+            "has studied",
+            "studies",
+            "is study"
+          ],
+          "correcta": 1,
+          "porque": "«Since 2022» marca un punto de partida en el pasado y una situación que sigue hasta hoy: eso pide presente perfecto, «has studied». El pasado simple «studied» diría que ya terminó."
+        },
+        {
+          "pregunta": "Choose the best option: «We ______ to San Andrés two years ago.»",
+          "opciones": [
+            "went",
+            "have gone",
+            "have been going",
+            "go"
+          ],
+          "correcta": 0,
+          "porque": "«Two years ago» señala un momento terminado del pasado, y con esos momentos el inglés usa el pasado simple: «went». El presente perfecto nunca va con «ago»."
+        },
+        {
+          "pregunta": "Choose the best option: «When we arrived at the cinema, the film ______ already ______.»",
+          "opciones": [
+            "has / started",
+            "is / starting",
+            "had / started",
+            "was / start"
+          ],
+          "correcta": 2,
+          "porque": "La película empezó ANTES de que ellos llegaran, y los dos hechos están en pasado. Lo que ocurre antes de otro pasado se dice con el pasado perfecto: «had already started»."
+        }
+      ],
+      "temas": [
+        "Presente perfecto con since",
+        "Presente perfecto continuo",
+        "Pasado simple",
+        "Pasado perfecto"
+      ]
+    },
+    {
+      "id": "L-ING-06",
+      "titulo": "Completar un texto: lo que va pegado al espacio decide",
+      "componente": "Gramática en contexto",
+      "competencia": "Uso del idioma en contexto",
+      "minutos": 12,
+      "gancho": "«Because» y «because of» significan lo mismo; «during» y «while», también. Entonces, ¿por qué una es correcta y la otra no? Porque en los textos para completar no basta con el significado: manda lo que viene pegado al espacio.",
+      "idea": "En los textos con espacios, mira siempre a los dos lados del hueco. Lo que viene después (un sustantivo, una oración completa, un verbo) y lo que viene antes (el sujeto, una palabra como «than» o «if») descartan casi todas las opciones.",
+      "explicacion": [
+        "Muchas parejas significan lo mismo pero se construyen distinto. **Because of** y **during** van con un **sustantivo** («because of the rain», «during the trip»); **because** y **while** van con una **oración completa**, con sujeto y verbo («because it was raining», «while we were travelling»).",
+        "Las palabras de cantidad dependen de si lo que sigue **se puede contar**: **many** y **a few** con contables («many eggs», «a few friends»); **much** y **a little** con incontables («much milk», «a little sugar»). Milk, water, money, information y advice son incontables en inglés.",
+        "Los pronombres relativos dependen de **qué reemplazan**: **who** para personas («the teacher who helped me»), **which** para cosas («the book which I read»), **where** para lugares («the town where I was born») y **whose** para el dueño de algo («the girl whose phone was stolen»). **That** sirve para personas y cosas en muchos casos.",
+        "Algunas palabras **amarran** la estructura. Después de **than** va un comparativo (hotter, more expensive); después de **if**, en el primer condicional, presente simple («if it rains»); después de **must**, el verbo sin «to» («must study»); y si el sujeto **recibe** la acción, voz pasiva («coffee **is grown** in Huila»)."
+      ],
+      "ejemplo": {
+        "enunciado": "Complete the text: «The match was cancelled ______ the storm, and ______ people were disappointed.» Options for the first gap: because / because of / while / although. Options for the second gap: much / many / a little / any.",
+        "pasos": [
+          "Primer espacio: después viene «the storm», un sustantivo sin verbo. Eso descarta «because», «while» y «although», que necesitan una oración completa.",
+          "Queda «because of»: «because of the storm» (por la tormenta).",
+          "Segundo espacio: después viene «people», que se cuenta (one person, two people). Eso descarta «much» y «a little», que son para incontables.",
+          "Entre «many» y «any», la oración es afirmativa y habla de una gran cantidad: «many people were disappointed»."
+        ],
+        "respuesta": "because of / many. «The storm» es un sustantivo (pide «because of») y «people» es contable (pide «many»)."
+      },
+      "truco": "Tapa las opciones y mira lo que viene justo después del espacio: ¿un sustantivo, una oración con verbo o un verbo suelto? Con esa sola mirada descartas dos o tres opciones antes de pensar en el significado.",
+      "errores": [
+        "Escoger por significado y no por estructura: «because» significa lo mismo que «because of», pero no puede ir antes de un sustantivo solo.",
+        "Usar «many» con incontables porque en español decimos «mucha leche» y «muchos huevos» con la misma palabra. En inglés cambia: much milk, many eggs.",
+        "Usar «which» para personas. Para personas va «who» (o «that»).",
+        "Poner «to» después de «must» o «can»: se dice «must study» y «can swim», sin «to»."
+      ],
+      "tarjetas": [
+        {
+          "frente": "because vs. because of",
+          "reverso": "because + oración (because it rained); because of + sustantivo (because of the rain)."
+        },
+        {
+          "frente": "while vs. during",
+          "reverso": "while + oración (while I was sleeping); during + sustantivo (during the night)."
+        },
+        {
+          "frente": "much vs. many",
+          "reverso": "much + incontable (much water); many + contable (many bottles)."
+        },
+        {
+          "frente": "who / which / where / whose",
+          "reverso": "persona / cosa / lugar / dueño."
+        },
+        {
+          "frente": "¿Cómo se forma la voz pasiva en presente?",
+          "reverso": "is/are + participio: «Coffee is grown in Huila»."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Choose the best option: «She fell asleep ______ the film.»",
+          "opciones": [
+            "during",
+            "while",
+            "because",
+            "when"
+          ],
+          "correcta": 0,
+          "porque": "Después del espacio viene «the film», un sustantivo sin verbo. «During» es el que va con sustantivos; «while» y «when» necesitarían una oración, como «while she was watching the film»."
+        },
+        {
+          "pregunta": "Choose the best option: «The girl ______ bike was stolen called the police.»",
+          "opciones": [
+            "who",
+            "which",
+            "whose",
+            "where"
+          ],
+          "correcta": 2,
+          "porque": "El espacio va entre «the girl» y «bike»: se habla de la bicicleta DE la niña. Para indicar de quién es algo se usa «whose». «Who» reemplazaría a la persona, pero aquí sigue un sustantivo que le pertenece."
+        }
+      ],
+      "temas": [
+        "Conectores de causa",
+        "Conectores de tiempo",
+        "Cuantificadores",
+        "Pronombres relativos",
+        "Voz pasiva",
+        "Comparativos",
+        "Primer condicional",
+        "Obligación con have to"
+      ]
+    },
+    {
+      "id": "L-ING-07",
+      "titulo": "Phrasal verbs y falsos amigos: no traduzcas por pedacitos",
+      "componente": "Vocabulario en contexto",
+      "competencia": "Uso del idioma en contexto",
+      "minutos": 10,
+      "gancho": "Si quieres contar que tu prima está embarazada y dices «she's embarrassed», en inglés dijiste que está avergonzada. Y si traduces «look after» como «mirar después», nunca vas a entender que alguien está cuidando a tu hermano.",
+      "idea": "Hay palabras que no se pueden traducir por partes: los phrasal verbs (verbo + partícula) cambian de sentido con la partícula, y los falsos amigos se parecen al español pero significan otra cosa. Las dos se aprenden en bloque y con un ejemplo.",
+      "explicacion": [
+        "Un **phrasal verb** es un verbo con una partícula (up, off, after, for…) que juntos significan algo nuevo. Con «look»: **look for** (buscar), **look after** (cuidar), **look like** (parecerse), **look forward to** (esperar con ganas). Con «give»: **give up** (dejar un hábito, rendirse). Con «put»: **put off** (aplazar).",
+        "Con «turn» hay una familia muy útil: **turn on** (prender), **turn off** (apagar), **turn up** (subir el volumen) y **turn down** (bajarlo, o rechazar una oferta). Nunca traduzcas la partícula sola: «take off» es quitarse una prenda o despegar un avión.",
+        "Un **falso amigo** se parece a una palabra del español pero significa otra cosa. Los que más caen: **embarrassed** (avergonzado; embarazada es **pregnant**), **library** (biblioteca; librería es **bookshop**), **actually** (en realidad; actualmente es **currently**), **realize** (darse cuenta; realizar es **carry out**), **attend** (asistir a clase; **assist** es ayudar), **sensible** (sensato; sensible es **sensitive**).",
+        "Hay combinaciones fijas, llamadas **colocaciones**, que tampoco se traducen por partes: se dice **make** an appointment (pedir una cita), make a decision y make a mistake (cometer un error), pero **do** homework, do the dishes y do your best. Con los **adverbios de intensidad** decide el contexto: **extremely** (extremadamente) refuerza mucho; **hardly** no es «duramente», sino «casi no» («I hardly slept»), y **nearly** es «casi».",
+        "La salida está en el **contexto**: la oración casi siempre trae una pista que descarta el falso amigo. «Four months ______, so the baby will be born in March» solo admite «pregnant». Lee la frase completa y pregúntate qué sentido necesita antes de buscar la palabra que te suena."
+      ],
+      "ejemplo": {
+        "enunciado": "Choose the best option: «The concert was ______ until next month because the singer was sick.» Options: put off / turned off / given up / looked after.",
+        "pasos": [
+          "Lee la oración completa y saca el sentido que se necesita: el concierto no se hizo por la enfermedad del cantante y se pasó para el mes siguiente.",
+          "Eso es «aplazar». Busca el phrasal verb que significa aplazar: «put off».",
+          "Descarta los demás: «turned off» es apagar (una máquina), «given up» es abandonar un hábito y «looked after» es cuidar.",
+          "Comprueba que la estructura encaje: «was put off until next month» (fue aplazado hasta el mes siguiente)."
+        ],
+        "respuesta": "put off. Significa aplazar, y la pista «until next month» lo confirma: el concierto no se canceló, se movió de fecha."
+      },
+      "truco": "Cuando dudes con un phrasal verb, no lo traduzcas: piensa en un verbo sencillo en español que encaje en la oración (aplazar, cuidar, dejar) y busca la opción que signifique eso.",
+      "errores": [
+        "Traducir la partícula por separado: «look after» no es «mirar después». Aprende cada phrasal verb completo y con una frase de ejemplo.",
+        "Escoger la palabra que suena igual al español: «embarrassed», «actually» o «library» casi nunca significan lo que parecen. Compruébalas con el contexto.",
+        "Confundir «turn up» y «turn down» (subir y bajar el volumen). Piensa en la flecha: up es hacia arriba, down hacia abajo."
+      ],
+      "tarjetas": [
+        {
+          "frente": "look after",
+          "reverso": "cuidar: «My grandmother looks after my brother»."
+        },
+        {
+          "frente": "put off",
+          "reverso": "aplazar: «The match was put off until Sunday»."
+        },
+        {
+          "frente": "give up",
+          "reverso": "dejar un hábito, rendirse: «He gave up smoking»."
+        },
+        {
+          "frente": "embarrassed",
+          "reverso": "avergonzado. Embarazada es «pregnant»."
+        },
+        {
+          "frente": "actually",
+          "reverso": "en realidad. Actualmente es «currently»."
+        },
+        {
+          "frente": "library",
+          "reverso": "biblioteca. Librería es «bookshop» (o «bookstore»)."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Choose the best option: «Could you ______ the TV? The baby is sleeping and it's too loud.»",
+          "opciones": [
+            "turn down",
+            "turn up",
+            "turn into",
+            "turn around"
+          ],
+          "correcta": 0,
+          "porque": "«Too loud» (demasiado duro) pide bajar el volumen, y eso es «turn down». «Turn up» haría lo contrario: subirlo, y despertaría al bebé."
+        },
+        {
+          "pregunta": "Choose the best option: «When I got to the door, I ______ that I had left my keys at home.»",
+          "opciones": [
+            "assisted",
+            "realized",
+            "attended",
+            "advertised"
+          ],
+          "correcta": 1,
+          "porque": "«Realize» es un falso amigo: no significa «realizar», sino «darse cuenta». Al llegar a la puerta, la persona se dio cuenta de que había dejado las llaves. «Assist» es ayudar, «attend» es asistir a un evento y «advertise» es hacer publicidad."
+        },
+        {
+          "pregunta": "Choose the best option: «Valeria is very ______: she always thinks carefully before making a decision.»",
+          "opciones": [
+            "sensitive",
+            "sympathetic",
+            "nervous",
+            "sensible"
+          ],
+          "correcta": 3,
+          "porque": "«Sensible» en inglés es un falso amigo: significa «sensata», alguien que piensa bien antes de decidir, justo lo que describe la oración. La que significa «sensible» (que se afecta con facilidad) es «sensitive», y «sympathetic» es «comprensiva»."
+        }
+      ],
+      "temas": [
+        "Phrasal verbs",
+        "Falsos amigos",
+        "Colocaciones con make y do",
+        "Adverbios de intensidad"
+      ]
+    },
+    {
+      "id": "L-ING-08",
+      "titulo": "Conversaciones largas: quién dijo qué y con qué intención",
+      "componente": "Conversación",
+      "competencia": "Comprensión de conversaciones",
+      "minutos": 12,
+      "gancho": "En una conversación de ocho líneas, el examen puede preguntarte qué piensa una persona y ponerte como opción una frase que dijo la otra. Es una trampa frecuente en esta parte, y se evita con un hábito de diez segundos.",
+      "idea": "En una conversación larga, cada idea tiene dueño. Antes de responder, ubica quién dijo la frase que importa y con qué intención: quejarse, aconsejar, ofrecer, rechazar o animar.",
+      "explicacion": [
+        "Las preguntas de conversación son de tres tipos: **qué pasa** (el problema, el plan, un dato), **qué quiere decir** una expresión y **qué piensa o siente** una de las personas. Para las tres, el primer paso es el mismo: **subrayar el nombre** de la persona por la que preguntan.",
+        "Cada idea tiene dueño. Si Daniel dice «I never finish the long readings» y Laura le responde «practise those with a clock», la queja es de Daniel y el consejo es de Laura. Un distractor frecuente pone la idea de una persona en boca de la otra.",
+        "Hay expresiones que avisan la intención: **I'd…**, **Why don't you…?** y **You should…** (dar un consejo); **I'm afraid…** (dar una mala noticia con cortesía: no tiene que ver con el miedo); **Not at all** (para nada); **I'm not sure** (duda); **You're right** (aceptar lo que dijo el otro).",
+        "Para la **actitud** de alguien (supportive, worried, critical, indifferent), no te quedes con una sola frase: mira lo que hace durante toda la conversación. Quien propone ideas y anima es «supportive» (de apoyo), aunque al principio haga una pregunta que suene a reproche."
+      ],
+      "ejemplo": {
+        "enunciado": "«Paula: I can't go to the concert on Friday. I have to work. — Mateo: That's a shame. Why don't you ask your boss for the afternoon off? — Paula: I'm afraid it's impossible. We're very busy this month.» What does Mateo suggest? Options: Paula should go to the concert alone / Paula should ask her boss for some free time / Paula should change her job / Paula should work on Saturday instead.",
+        "pasos": [
+          "Subraya el nombre de la pregunta: piden lo que sugiere Mateo, no lo que dice Paula.",
+          "Busca las líneas de Mateo. La señal de sugerencia es «Why don't you…?» (¿por qué no…?).",
+          "Lo que sigue es la sugerencia: «ask your boss for the afternoon off», pedir la tarde libre.",
+          "No te distraiga «I'm afraid it's impossible»: es la respuesta de Paula, que rechaza la idea con cortesía."
+        ],
+        "respuesta": "Paula should ask her boss for some free time. «Why don't you…?» introduce una sugerencia, y la de Mateo es pedirle la tarde libre al jefe."
+      },
+      "truco": "Cuando la pregunta nombre a una persona, ponle una marca a cada línea de esa persona antes de leer las opciones. Así no le atribuyes las palabras de la otra.",
+      "errores": [
+        "Atribuirle a una persona lo que dijo la otra. Antes de responder, verifica de quién es la frase que estás usando.",
+        "Leer «I'm afraid» como «tengo miedo». En una conversación casi siempre es «me temo que»: anuncia una mala noticia con cortesía.",
+        "Juzgar la actitud por una sola frase. Mira lo que la persona hace en toda la conversación: si propone, anima o critica."
+      ],
+      "tarjetas": [
+        {
+          "frente": "Why don't you…?",
+          "reverso": "Introduce una sugerencia: «¿Por qué no…?»."
+        },
+        {
+          "frente": "I'm afraid…",
+          "reverso": "«Me temo que…»: una mala noticia dicha con cortesía."
+        },
+        {
+          "frente": "Not at all",
+          "reverso": "«Para nada», «en absoluto». Ante «Is it far?», quiere decir que queda cerca."
+        },
+        {
+          "frente": "supportive",
+          "reverso": "Que apoya y anima a otra persona."
+        },
+        {
+          "frente": "That's a shame / What a pity",
+          "reverso": "«Qué lástima»: reacción ante una mala noticia."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "«Ana: The bus to Girardot leaves at six. — Luis: Six in the morning? I'm afraid I can't get up that early.» What does Luis mean?",
+          "opciones": [
+            "He is scared of travelling by bus.",
+            "He thinks six o'clock is too early for him.",
+            "He prefers to travel at night.",
+            "He has already bought his ticket."
+          ],
+          "correcta": 1,
+          "porque": "«I'm afraid…» no habla de miedo: es la manera cortés de dar una mala noticia («me temo que no puedo levantarme tan temprano»). Luis dice que las seis de la mañana es demasiado temprano para él."
+        },
+        {
+          "pregunta": "«Carlos: I failed the maths test again. — Diana: Don't give up. You should ask the teacher for extra exercises. I can help you on Saturdays, too.» What is Diana's attitude?",
+          "opciones": [
+            "critical",
+            "indifferent",
+            "worried",
+            "supportive"
+          ],
+          "correcta": 3,
+          "porque": "Diana lo anima a no rendirse («Don't give up»), le da un consejo («You should…») y le ofrece ayuda los sábados. Esa actitud de apoyo es «supportive»; no lo critica ni se muestra indiferente."
+        },
+        {
+          "pregunta": "En una conversación, Laura le dice a Daniel: «I'd start with the parts you always get wrong». ¿Qué está haciendo Laura?",
+          "opciones": [
+            "Contando lo que hizo ayer.",
+            "Quejándose de su propio examen.",
+            "Dándole un consejo.",
+            "Rechazando una invitación."
+          ],
+          "correcta": 2,
+          "porque": "«I'd» es la forma corta de «I would», e «I'd + verbo» es una manera muy común de aconsejar en inglés: «yo empezaría por…». No cuenta el pasado ni rechaza nada."
+        }
+      ],
+      "temas": [
+        "Comprensión de una conversación",
+        "Identificar un consejo",
+        "Inferencia en una conversación",
+        "Expresiones en una conversación",
+        "Actitud de un hablante",
+        "Cifras en una conversación"
+      ]
+    },
+    {
+      "id": "L-ING-09",
+      "titulo": "Lecturas largas: idea principal, detalles y cifras",
+      "componente": "Texto informativo",
+      "competencia": "Comprensión de textos largos",
+      "minutos": 12,
+      "gancho": "No necesitas entender cada palabra de una lectura larga para responder bien. Necesitas saber DÓNDE buscar: el título, la primera frase de cada párrafo y los números, que son datos que los distractores suelen alterar.",
+      "idea": "Para la idea principal, piensa en el texto completo; para un detalle, ubica el párrafo exacto y compara. Los distractores más comunes toman un dato de una sola línea o cambian un número que sí está en el texto.",
+      "explicacion": [
+        "Empieza con un **vistazo de 30 segundos**: lee el título y la primera frase de cada párrafo. Con eso sabes de qué trata el texto y en qué párrafo está cada cosa, sin haber traducido nada todavía.",
+        "Para la **idea principal** («What is the text mainly about?», «What is the purpose of the text?»), la respuesta correcta tiene que **cubrir todo el texto**, incluido el último párrafo. Un dato que aparece de paso en una sola línea casi nunca es la idea principal, aunque sea verdadero.",
+        "Para un **detalle** («According to the text…»), haz el camino al revés: lee la pregunta, ubica el párrafo, encuentra la frase y **solo entonces** mira las opciones. La correcta suele decir lo mismo **con otras palabras** (by accident = by chance; full = no rooms available).",
+        "Con las **cifras**, cuidado doble: el examen cambia «one month» por «six months» o mezcla una edad con una duración. Vuelve al párrafo y verifica cada número. Y si la pregunta pide una cuenta (dos noches a 60.000 pesos), hazla en el papel."
+      ],
+      "ejemplo": {
+        "enunciado": "«Every year, thousands of tourists visit Salento, a small town in Quindío. Most of them come to see the Cocora Valley, where the wax palm, Colombia's national tree, grows. The town is also famous for its colourful houses and its coffee farms.» What is this text mainly about? Options: the national tree of Colombia / the coffee farms of Quindío / why tourists visit Salento / how to build colourful houses.",
+        "pasos": [
+          "Lee la pregunta: «mainly about» pide la idea principal, la que cubre todo el texto.",
+          "Haz el inventario: el texto habla de los turistas que visitan Salento, del valle del Cocora, de las casas de colores y de las fincas cafeteras.",
+          "Pon a prueba cada opción: la palma de cera y las fincas son detalles de una sola línea. Lo que lo junta todo son los atractivos que llevan turistas a Salento.",
+          "Descarta lo que el texto no dice: nada explica cómo se construyen las casas."
+        ],
+        "respuesta": "Why tourists visit Salento. Es la única opción que abarca todo el texto; las demás son detalles verdaderos, pero de una sola línea."
+      },
+      "truco": "Para la idea principal, pregúntate: ¿esta opción serviría como título de TODO el texto? Si deja por fuera un párrafo entero, no es la idea principal.",
+      "errores": [
+        "Escoger como idea principal un dato verdadero pero de una sola línea. La idea principal resume el texto completo.",
+        "Responder un detalle de memoria. Vuelve siempre al párrafo y compara la frase con la opción.",
+        "No verificar los números. El examen cambia cifras reales del texto: revisa cada una antes de marcar."
+      ],
+      "tarjetas": [
+        {
+          "frente": "What is the text mainly about?",
+          "reverso": "Pide la idea principal: la que cubre todo el texto."
+        },
+        {
+          "frente": "According to the text…",
+          "reverso": "Pide un dato escrito: ubícalo en el párrafo antes de mirar las opciones."
+        },
+        {
+          "frente": "by accident",
+          "reverso": "Por accidente, por casualidad (igual que «by chance»)."
+        },
+        {
+          "frente": "¿Qué se lee en el vistazo de 30 segundos?",
+          "reverso": "El título y la primera frase de cada párrafo."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "Un texto tiene tres párrafos: el primero presenta un parque natural, el segundo explica cómo llegar y el tercero habla de los problemas que causa el turismo. ¿Cuál sería la mejor idea principal?",
+          "opciones": [
+            "Cómo llegar al parque.",
+            "Un parque natural y los retos de su turismo.",
+            "Los problemas del turismo en el mundo.",
+            "La historia de los parques naturales."
+          ],
+          "correcta": 1,
+          "porque": "La idea principal debe abarcar los tres párrafos: el parque, cómo se llega y el debate sobre el turismo. «Cómo llegar» cubre solo un párrafo, y «el turismo en el mundo» generaliza más allá de lo que dice el texto."
+        },
+        {
+          "pregunta": "The text says: «The museum is open from Tuesday to Sunday. It is closed on Mondays.» According to the text, which statement is true?",
+          "opciones": [
+            "You can visit the museum on a Saturday.",
+            "The museum opens every day.",
+            "The museum is open only at weekends.",
+            "The museum closes on Sundays."
+          ],
+          "correcta": 0,
+          "porque": "De martes a domingo incluye el sábado, así que sí se puede visitar ese día. Las demás contradicen el texto: no abre todos los días (cierra los lunes), no abre solo los fines de semana y el domingo sí está abierto."
+        }
+      ],
+      "temas": [
+        "Idea general de un texto",
+        "Detalle específico",
+        "Comprensión de cifras en un texto",
+        "Propósito de un texto",
+        "Vocabulario en un texto"
+      ]
+    },
+    {
+      "id": "L-ING-10",
+      "titulo": "Inferir y leer la postura del autor (nivel B1)",
+      "componente": "Texto informativo",
+      "competencia": "Comprensión de textos largos",
+      "minutos": 13,
+      "gancho": "Las preguntas más difíciles de Inglés no buscan una frase del texto: preguntan con qué estaría de acuerdo el autor o para qué puso un ejemplo. Suenan imposibles, pero tienen método, y el método empieza por desconfiar de «always», «never» y «only».",
+      "idea": "Inferir es sacar una conclusión que el texto apoya aunque no la diga con esas palabras. La respuesta correcta se puede defender con una frase del texto; los distractores exageran, invierten la postura o se salen del tema.",
+      "explicacion": [
+        "En las preguntas de inferencia («It can be inferred that…», «The writer would probably agree that…»), la respuesta no está copiada, pero **se puede defender con el texto**. Si no puedes señalar la frase que la apoya, desconfía de esa opción.",
+        "Los distractores de inferencia tienen tres formas. **Exageran** («screens are the ONLY reason»): vuelven absoluto lo que el texto dice con cuidado. **Invierten** la postura: el texto dice que los líderes aceptan ganar menos y la opción dice que quieren cobrar más. **Se salen** del tema con algo que suena lógico pero que el texto no trata.",
+        "Para la **función de un ejemplo** («Why does the writer mention…?»), mira la frase de antes: el ejemplo casi siempre sirve para demostrar lo que se acaba de decir. Si el texto dice que los médicos recomiendan de ocho a diez horas de sueño y luego habla de un estudiante que duerme cinco y media, el ejemplo muestra qué tan lejos queda la realidad de la recomendación.",
+        "Para la **postura del autor**, fíjate en los conectores y en las palabras que valoran: **however** (sin embargo) anuncia un giro; **encouraging** (alentador) o **worrying** (preocupante) muestran qué piensa el autor; y «say **otherwise**» después de una creencia anuncia que esa creencia se va a contradecir."
+      ],
+      "ejemplo": {
+        "enunciado": "«Plastic bags were banned in many shops in our city last year. Some people complained at first, but now most customers bring their own bags, and the river near the market is cleaner than before.» The writer would probably agree that the ban… Options: has had positive results / was a complete failure / should also apply to all plastic products / made all customers angry.",
+        "pasos": [
+          "Busca las palabras que valoran: «most customers bring their own bags» y «the river is cleaner than before». Son resultados buenos.",
+          "Fíjate en el giro: «Some people complained at first, but now…». El «but» dice que la queja fue al principio y que la situación cambió.",
+          "Pon a prueba cada opción con el texto: «a complete failure» y «made all customers angry» invierten lo que dice; «should apply to all plastic products» va más allá, porque el autor no lo propone.",
+          "Queda la única que puedes defender con una frase del texto."
+        ],
+        "respuesta": "has had positive results. Los clientes traen sus bolsas y el río está más limpio: el texto lo apoya. Las demás invierten la postura o dicen algo que el autor nunca plantea."
+      },
+      "truco": "Desconfía de las opciones con palabras absolutas (always, never, only, all, completely). En las preguntas de inferencia, la correcta suele ser la más prudente y la que puedes señalar en el texto.",
+      "errores": [
+        "Escoger lo que tú piensas, no lo que piensa el autor. La pregunta es qué apoya el texto, no cuál es tu opinión sobre el tema.",
+        "Caer en la exageración: si el texto dice «some» o «may», la opción con «all» o «always» va más lejos de lo que el autor dijo.",
+        "Ignorar los conectores. «However», «but» y «otherwise» marcan dónde está la verdadera postura del autor."
+      ],
+      "tarjetas": [
+        {
+          "frente": "It can be inferred that…",
+          "reverso": "Pide una conclusión que el texto apoya, aunque no la diga con esas palabras."
+        },
+        {
+          "frente": "however",
+          "reverso": "Sin embargo: anuncia un giro o una objeción."
+        },
+        {
+          "frente": "otherwise (después de una creencia)",
+          "reverso": "«Otra cosa», «lo contrario»: anuncia que esa creencia se va a contradecir."
+        },
+        {
+          "frente": "encouraging / worrying",
+          "reverso": "Alentador / preocupante: muestran la valoración del autor."
+        },
+        {
+          "frente": "Why does the writer mention…?",
+          "reverso": "Pregunta para qué sirve un ejemplo: mira la idea que viene justo antes."
+        }
+      ],
+      "chequeo": [
+        {
+          "pregunta": "A text says: «Some students learn better with music, but for many others it is a distraction.» Which statement would the writer agree with?",
+          "opciones": [
+            "Music always helps students learn.",
+            "Nobody should listen to music while studying.",
+            "The effect of music on studying is not the same for everyone.",
+            "Music is the main reason why students fail."
+          ],
+          "correcta": 2,
+          "porque": "El autor dice que a unos les ayuda y a otros los distrae: el efecto depende de la persona. Las respuestas con «always» y «nobody» exageran en un sentido o en el otro, y la de «la razón principal» dice algo que el texto no plantea."
+        },
+        {
+          "pregunta": "A text says: «Many people believe that bats are dangerous. Scientists say otherwise: most bats eat insects and help farmers.» What does «otherwise» show here?",
+          "opciones": [
+            "That the scientists disagree with that belief.",
+            "That the scientists agree with that belief.",
+            "That bats are dangerous only at night.",
+            "That farmers do not like bats."
+          ],
+          "correcta": 0,
+          "porque": "«Otherwise» después de una creencia indica que se dice lo contrario: los científicos no están de acuerdo con que los murciélagos sean peligrosos, y lo explican con lo que comen y con cómo ayudan a los agricultores."
+        },
+        {
+          "pregunta": "A text explains that a town's new bike lanes reduced traffic and then says: «For example, on Calle 10 there are now half as many cars at rush hour.» Why does the writer mention Calle 10?",
+          "opciones": [
+            "To complain about the traffic on Calle 10.",
+            "To show that bike lanes are dangerous.",
+            "To describe the history of Calle 10.",
+            "To give evidence that the bike lanes reduced traffic."
+          ],
+          "correcta": 3,
+          "porque": "«For example» anuncia que lo que sigue demuestra la idea anterior: que las ciclorrutas redujeron el tráfico. La mitad de los carros en hora pico es la prueba; el autor no se queja ni habla de peligros."
+        }
+      ],
+      "temas": [
+        "Inferencia y postura del autor",
+        "Punto de vista del autor",
+        "Función de un ejemplo",
+        "Propósito de un texto",
+        "Vocabulario en un texto"
+      ]
+    }
+  ]
+}

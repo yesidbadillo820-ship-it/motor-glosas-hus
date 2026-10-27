@@ -12,6 +12,32 @@
 #   app/services/normativa.py; se cita la resolución sin número de anexo).
 # - Nada de "re-liquidación" ni "no procede el rechazo total" (conceden rebaja).
 # Documentación completa: docs/ENTREGA_MODULO_GLOSAS_DISPENSARIO_SIMED.md
+#
+# 26-10-2026 — DS-09, DS-08 y DS-12 de docs/DECISIONES_DEL_AUDITOR.md:
+# - El Contrato 440-DIGSA/DMBUG-2025 rigió hasta el 30-07-2026, sin prórroga.
+#   Para servicios desde el 31-07-2026 el escrito NO lo menciona: decir que
+#   venció es darle el argumento a la entidad, y decir que está vigente es
+#   falso. El eje es la contradicción del pagador, que alega que no hay acuerdo
+#   y liquida a una tarifa que él mismo escoge. Esas plantillas son las de
+#   `arg_sin_contrato()`; las de `arg()` quedan para servicios hasta el
+#   30-07-2026 (`redactar(..., con_contrato=True)`). Yesid lo ratificó el
+#   26-10-2026 para el lote GLOSAS_Y_DEVOLUCIONES_26_OCTUBRE.
+# - Las glosas de TARIFAS (TA) van sin una sola cifra: tampoco el valor
+#   objetado en la apertura.
+# - Osteosíntesis: la Resolución 100 de 2026 con su Anexo No. 9, no la 194.
+
+import os
+import re
+import sys
+
+_RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _RAIZ not in sys.path:
+    sys.path.insert(0, _RAIZ)
+
+# El párrafo que fijó el área de Cartera el 17-09-2026 para «IPS sin acuerdo de
+# voluntades»: va literal, y vive en un solo lugar (el motor lo usa igual).
+from app.services.acuerdo_de_voluntades import TEXTO as TEXTO_AREA_SIN_ACUERDO  # noqa: E402
+from app.services.acuerdo_de_voluntades import objeta_falta_de_contrato  # noqa: E402
 
 
 def norm(s):
@@ -28,11 +54,14 @@ def money(v):
 # Sólo Dispensario / DSE Ejército (las demás entidades se omiten por indicación del auditor)
 disp = lambda e: any(k in e.upper() for k in ("DISPENSARIO", "EJERCITO", "MEBUG"))  # noqa: E731
 
-CIERRE = (
-    "Por lo expuesto, se solicita el levantamiento total de la glosa y el pago íntegro de lo facturado. "
+CIERRE_MESA = (
     "De persistir diferencias, la ESE HUS manifiesta su disposición a mesa de conciliación de glosas "
     "(art. 23, Decreto 4747 de 2007; Ley 1438 de 2011, art. 57). Comunicaciones: cartera@hus.gov.co, "
     "glosasydevoluciones@hus.gov.co."
+)
+CIERRE = (
+    "Por lo expuesto, se solicita el levantamiento total de la glosa y el pago íntegro de lo facturado. "
+    + CIERRE_MESA
 )
 
 
@@ -91,6 +120,22 @@ def clasificar(code, obs):
     # 4. Dispositivo médico / material de osteosíntesis con tarifa (código TA0601).
     if g == "TA0601":
         return "TARIFA_DISPOSITIVO"
+    # 4-bis (26-10-2026). Liquidación de procedimientos múltiples por la misma vía o
+    # el mismo cirujano: «NO PERTINENTE COMO SE FACTURÓ» no es pertinencia clínica.
+    if re.search(r"(?:IGUAL|MISMA)\s+V[IÍ]A|(?:IGUAL|MISMO)\s+CIRUJANO", o):
+        return "PROC_INDEPENDIENTE"
+    # 4-ter (26-10-2026). «No lugar a cobro» por estar incluido en otro servicio: el
+    # insumo o medicamento (FA06/FA07) va como material; el servicio, como
+    # procedimiento independiente. La remisión del paciente es de la regla 5.
+    if (
+        re.search(
+            r"NO\s+LUGAR\s+A\s+COBRO|SERVICIO\s+TRATANTE|VALOR\s+INTEGRAL|"
+            r"INCLUID[OA]S?\s+EN\s+(?:ESTANCIA|LABORATORIO|PRUEBAS)",
+            o,
+        )
+        and "REMITID" not in o
+    ):
+        return "MATERIALES" if g.startswith(("FA06", "FA07")) else "PROC_INDEPENDIENTE"
     # 5. Pertinencia clínica (remisión con diagnóstico, solicitud de estudios, yeso, no pertinente no-quirúrgico).
     if (
         "REMITIDO A ESTA IPS" in o
@@ -98,6 +143,7 @@ def clasificar(code, obs):
         or "YESO E INMOVIL" in o
         or "REMITIDA DE PRIMER NIVEL" in o
         or "INGRESA REMITID" in o
+        or "PACIENTE REMITID" in o
         or (
             "NO PERTINENTE" in o
             and "PROCEDIMIENTO QUIRURGICO" not in o
@@ -242,8 +288,8 @@ def arg(t):
             "del Ejército, Dispensario Médico de Bucaramanga— es parte de ese contrato, de modo que alegar 'IPS "
             "sin contrato' contraría sus propios actos (venire contra factum proprium). La tarifa institucional "
             "pactada prevalece sobre la referencia SOAT UVB que el pagador aplica de manera unilateral y sin "
-            "acuerdo que la sustituya. Se aporta el listado tarifario institucional que sustenta el cargo, por lo "
-            "que no procede el descuento de la diferencia glosada."
+            "acuerdo que la sustituya. El hospital pone a disposición de la entidad el listado tarifario "
+            "institucional que sustenta el cargo, por lo que no procede el descuento de la diferencia glosada."
         )
     if t == "TARIFA_SALDO":
         return (
@@ -259,8 +305,8 @@ def arg(t):
             "contractual (art. 1603 del Código Civil y 871 del Código de Comercio) y la teoría de los actos "
             "propios. Cuando la entidad pretende adicionalmente subsumir el procedimiento en otro acto quirúrgico "
             "como valor único, se precisa que se trata de un procedimiento autónomo, con identificación y "
-            "liquidación separada en la estructura de la tarifa institucional, según consta en la descripción "
-            "quirúrgica que se aporta. En consecuencia, no procede el descuento y se solicita el reconocimiento "
+            "liquidación separada en la estructura de la tarifa institucional. [[PRUEBAS]] En consecuencia, no "
+            "procede el descuento y se solicita el reconocimiento "
             "íntegro del valor facturado, con conciliación de la glosa de contenido tarifario conforme al Decreto "
             "4747 de 2007, art. 23."
         )
@@ -283,9 +329,9 @@ def arg(t):
             "En todo caso, la pertinencia del examen efectivamente practicado prevalece sobre una eventual "
             "discrepancia formal frente al inicialmente autorizado (prevalencia de lo sustancial sobre lo formal), "
             "y el servicio realmente prestado debe reconocerse íntegramente a la tarifa institucional vigente "
-            "(Resoluciones HUS 054 y 124 de 2026), sin que el pagador pueda enriquecerse sin causa. Con la "
-            "presente respuesta se aportan la orden médica y el resultado que acreditan su realización, por lo que "
-            "se solicita el reconocimiento íntegro del cargo."
+            "(Resoluciones HUS 054 y 124 de 2026), sin que el pagador pueda enriquecerse sin causa. Su "
+            "realización se acredita con la orden médica y el resultado. [[PRUEBAS]] Por lo anterior, se solicita "
+            "el reconocimiento íntegro del cargo."
         )
     if t == "PROC_INDEPENDIENTE":
         return (
@@ -313,8 +359,8 @@ def arg(t):
             "de la tarifa institucional de la ESE HUS: el día-cama se genera con la ocupación efectiva y el "
             "registro de ingreso del paciente al servicio, con los cuidados de enfermería y la disponibilidad "
             "asistencial correspondientes, sin que la norma contractual condicione su cobro a la pernoctación "
-            "completa ni al corte de medianoche. Las notas de ingreso y de enfermería que se aportan acreditan la "
-            "permanencia y la atención efectivamente prestada durante el día objetado, por lo que el cargo "
+            "completa ni al corte de medianoche. La permanencia y la atención efectivamente prestada durante el "
+            "día objetado se acreditan con las notas de ingreso y de enfermería. [[PRUEBAS]] Por ello, el cargo "
             "corresponde a un servicio real y liquidado a la tarifa institucional reconocida por el Contrato No. "
             "440-DIGSA/DMBUG-2025 (Resoluciones HUS 054 y 124 de 2026). En consecuencia, no procede el descuento "
             "del día de estancia facturado."
@@ -345,9 +391,9 @@ def arg(t):
             "procedimiento según el peso y la condición del paciente y la ficha técnica del producto. La cantidad "
             "administrada se ajusta a lo requerido y autorizado para el estudio; una vez emitida la autorización "
             "del apoyo diagnóstico por la entidad pagadora, no procede objetar las unidades efectivamente "
-            "empleadas en su ejecución, en aplicación de la teoría de los actos propios. Con la presente respuesta "
-            "se aportan la orden del contraste y el registro de administración que justifican el uso y la cantidad, "
-            "por lo que se solicita el levantamiento de la glosa y el pago íntegro de lo facturado."
+            "empleadas en su ejecución, en aplicación de la teoría de los actos propios. El uso y la cantidad se "
+            "justifican con la orden del contraste y el registro de administración. [[PRUEBAS]] Por lo anterior, se "
+            "solicita el levantamiento de la glosa y el pago íntegro de lo facturado."
         )
     if t == "INSUMO_FACTURA":
         return (
@@ -367,36 +413,35 @@ def arg(t):
         return (
             "el insumo o medicamento facturado fue efectivamente utilizado o administrado en la atención del "
             "paciente y registrado en la hoja de gasto, y su cobro por separado es procedente: no se trata de un "
-            "elemento comprendido dentro de los derechos de sala, los materiales de sujeción ni la estancia, pues "
-            "no figura en los listados de inclusión que invoca la entidad, correspondiendo a un consumo real, "
+            "elemento comprendido dentro de los derechos de sala, el ítem de materiales del grupo quirúrgico, los "
+            "materiales de sujeción ni la estancia, y la entidad no acredita que figure en un listado de inclusión "
+            "que obligue a las partes, correspondiendo a un consumo real, "
             "individualizable e independiente. Además, la tarifa institucional de la ESE HUS (Resoluciones HUS 054 "
             "y 124 de 2026), reconocida por la Cláusula Segunda del Contrato No. 440-DIGSA/DMBUG-2025 del cual la "
-            "entidad glosadora es parte, codifica y liquida estos ítems como facturables por separado. Con la "
-            "presente respuesta se aportan los soportes de consumo que justifican el cargo (Resolución 2284 de "
-            "2023)."
+            "entidad glosadora es parte, codifica y liquida estos ítems como facturables por separado. El cargo se "
+            "justifica con los soportes de consumo (Resolución 2284 de 2023). [[PRUEBAS]]"
         )
     if t == "SOPORTE":
         return (
             "el servicio, insumo o medicamento facturado fue efectivamente prestado, utilizado o administrado por "
             "indicación médica, y se encuentra soportado en la historia clínica remitida o en los sistemas de "
             "información asistencial del HUS, consultables por el equipo auditor, conforme a la integralidad de la "
-            "historia clínica exigida por la Resolución 1995 de 1999. Con la presente respuesta se anexa el "
-            "soporte específico que acredita la prestación —reporte de resultado con fecha y responsable para los "
-            "estudios; descripción quirúrgica y hoja de gasto para los insumos; hoja de administración con hora y "
-            "responsable para los medicamentos—, con lo cual queda sin sustento la objeción por ausencia de "
-            "soporte (Resolución 2284 de 2023). Por tratarse de un servicio realmente prestado y soportado, se "
-            "solicita el levantamiento de la glosa y el pago íntegro de lo facturado."
+            "historia clínica exigida por la Resolución 1995 de 1999. La prestación se acredita con su soporte "
+            "específico —reporte de resultado con fecha y responsable para los estudios; descripción quirúrgica y "
+            "hoja de gasto para los insumos; hoja de administración con hora y responsable para los "
+            "medicamentos—, con lo cual queda sin sustento la objeción por ausencia de soporte (Resolución 2284 "
+            "de 2023). [[PRUEBAS]] Por tratarse de un servicio realmente prestado y soportado, se solicita el "
+            "levantamiento de la glosa y el pago íntegro de lo facturado."
         )
     if t == "LISTA_PRECIOS":
         return (
             "la glosa por falta de lista de precios es improcedente, por cuanto el valor del servicio glosado "
             "corresponde a la tarifa institucional propia de la ESE HUS adoptada por acto administrativo "
             "(Resoluciones HUS 054 y 124 de 2026) y reconocida entre las partes por la Cláusula Segunda del "
-            "Contrato No. 440-DIGSA/DMBUG-2025. El tarifario institucional es un documento contractual preexistente que reposa en poder de ambas "
-            "partes y que en todo caso se aporta nuevamente con la presente respuesta (Resolución 2284 de 2023). Con la presente "
-            "respuesta se remite la fila tarifaria del código glosado y el "
-            "tarifario institucional aplicable, por lo que, subsistiendo el servicio efectivamente prestado, no "
-            "procede la glosa total."
+            "Contrato No. 440-DIGSA/DMBUG-2025. El tarifario institucional es un documento contractual preexistente "
+            "que reposa en poder de ambas partes (Resolución 2284 de 2023). El hospital pone a disposición de la "
+            "entidad la fila tarifaria del código glosado y el tarifario institucional aplicable, por lo que, "
+            "subsistiendo el servicio efectivamente prestado, no procede la glosa."
         )
     if t == "TARIFA_DISPOSITIVO":
         return (
@@ -411,7 +456,8 @@ def arg(t):
             "soportes de uso conformes con la Resolución 2284 de 2023, sin que sea exigible la factura de compra del "
             "proveedor para acreditar la prestación ni para fijar el valor, que se rige por la tarifa institucional "
             "y no por el costo de adquisición. En consecuencia, la diferencia glosada no es un mayor valor cobrado "
-            "y no procede su descuento; se aporta el tarifario institucional que sustenta el cargo."
+            "y no procede su descuento; el hospital pone a disposición de la entidad el tarifario institucional que "
+            "sustenta el cargo."
         )
     if t == "PERTINENCIA":
         return (
@@ -422,8 +468,9 @@ def arg(t):
             "amparado por la autonomía del Artículo 17 de la Ley Estatutaria 1751 de 2015, sin que el auditor "
             "pueda sustituir el criterio del tratante. La remisión del usuario a esta IPS no excluye la "
             "procedencia ni el pago de los servicios efectivamente realizados y soportados, por lo que la "
-            "objeción de pertinencia no está llamada a prosperar frente a los registros clínicos que se aportan, "
-            "y se solicita el levantamiento de la glosa y el pago íntegro de lo facturado (Decreto 4747 de 2007)."
+            "objeción de pertinencia no está llamada a prosperar frente a los registros clínicos de la atención. "
+            "[[PRUEBAS]] Por lo anterior, se solicita el levantamiento de la glosa y el pago íntegro de lo "
+            "facturado (Decreto 4747 de 2007)."
         )
     if t == "AUTORIZACION":
         return (
@@ -440,11 +487,351 @@ def arg(t):
     )
 
 
-def redactar(factura, code, cups, serv, valor, obs):
+# ─── Servicios desde el 31-07-2026: sin el contrato (DS-09) ────────────────
+
+_INSTITUCIONAL = (
+    "el valor facturado corresponde a la tarifa institucional propia de la ESE Hospital Universitario de "
+    "Santander, adoptada mediante el acto administrativo tarifario institucional vigente a la fecha de cada "
+    "prestación (Resoluciones HUS 054 y 124 de 2026, o la resolución que corresponda a dicha fecha), y no a "
+    "un mayor valor cobrado."
+)
+
+# La entidad dice que no hay contrato ni acuerdo: se le contesta con el texto
+# del área. Además de los patrones del motor, las formas que trae el export
+# del Dispensario («POR NO HABER ACUERDO CONTRACTUAL», «NO CUENTA CON
+# CONTRATO», «NO CUENTA CON UNA CONTRATACION ACTUAL»). Si la misma observación
+# dice que SÍ hay acuerdo o convenio de tarifas, o tarifa pactada, no es este
+# caso: el texto del área diría lo que la entidad no dijo.
+_SIN_ACUERDO_DISPENSARIO = re.compile(
+    r"NO\s+HABER\s+ACUERDO|NO\s+CUENTA\s+CON\s+(?:UNA\s+)?CONTRATACI[OÓ]N|"
+    r"NO\s+CUENTA\s+CON\s+CONTRATO|NO\s+SE\s+TIENE\s+CONTRATO|"
+    r"NO\s+(?:SE\s+TIENE|EXISTE|HAY)\s+(?:UN\s+)?(?:ACUERDO|CONVENIO)",
+    re.I,
+)
+_DICE_QUE_HAY_ACUERDO = re.compile(
+    r"SE\s+TIENE\s+(?:ACUERDO|CONVENIO|TARIFA\s+PACTADA)|(?:ACUERDO|CONVENIO)\s+DE\s+TARIFAS|"
+    r"TARIFAS?\s+PACTADAS?\s+A\s+OFERTA",
+    re.I,
+)
+# Lo que la entidad NIEGA no cuenta como lo que afirma: «NO SE TIENE TARIFA
+# PACTADA», «NO CUENTA CON UNA CONTRATACION ACTUAL O TARIFA PACTADA», «NO SE
+# EVIDENCIA TARIFA PACTADA», «SIN CONTRATO NI ACUERDO DE TARIFAS», «NO EXISTE
+# ACUERDO DE TARIFAS», «TARIFA NO INCLUIDA EN CONTRATO NO. 440» (26-10-2026).
+# Se quita antes de buscar acuerdos y valores de otro documento. «NO SE TIENE
+# CONTRATO SE TIENE ACUERDO…» no se toca: lo que viene después sí lo afirma.
+_NEGADO = re.compile(
+    r"(?:\bNO\s+(?:SE\s+TIENE|SE\s+EVIDENCIA|HAY|EXISTE|CUENTA\s+CON)|\bSIN|\bNI)\s+"
+    r"(?:(?:UNA?|EL|LA|CONTRATACI[OÓ]N|CONTRATO|ACTUAL|O|NI)\s+)*"
+    r"(?:TARIFAS?\s+PACTADAS?|(?:ACUERDO|CONVENIO)(?:\s+DE\s+(?:TARIFAS|VOLUNTADES))?)"
+    r"|NO\s+INCLUID[AO]S?\s+EN\s+(?:EL\s+)?CONTRATO(?:\s+NO\.?)?\s*440",
+    re.I,
+)
+# La entidad toma el valor de un anexo, una propuesta o un acuerdo de tarifas
+# de otra vigencia: el ajuste del año no se le puede negar en forma unilateral.
+_VALOR_DE_OTRA_VIGENCIA = re.compile(
+    r"ANEXO\s+ECON[OÓ]MICO|PROPUESTA\s+ECON[OÓ]MICA|(?:ACUERDO|CONVENIO)\s+DE\s+TARIFAS|OFERTA\s+INSTITUCIONAL|"
+    r"RECONOCIMIENTO\s+DEL\s+GASTO|ACTA\s+DE\s+RECONOCIMI|CONTRATO\s+(?:NO\.?\s*)?440|TARIFA\s+PACTADA|"
+    r"TARIFA\s+CONTRACTUAL",
+    re.I,
+)
+_GLOSA_TOTAL = re.compile(r"VALOR\s+TOTAL\s+DE\s+LA\s+FACTURA", re.I)
+# Un segundo motivo: «… NO LUGAR A COBRO … ADEMÁS MVC SEGÚN CONTRATO …».
+_ADEMAS_MVC = re.compile(r"ADEM[AÁ]S\s+(?:MVC|MAYOR\s+VALOR)", re.I)
+
+
+def alega_ademas_mvc(obs) -> bool:
+    """¿La entidad suma un mayor valor cobrado al motivo principal de la glosa?"""
+    return bool(_ADEMAS_MVC.search(norm(obs)))
+
+
+def _sin_lo_negado(o: str) -> str:
+    return _NEGADO.sub(" ", o)
+
+
+def alega_sin_acuerdo(obs) -> bool:
+    """¿La entidad objeta diciendo que no hay contrato ni acuerdo de voluntades?"""
+    o = norm(obs)
+    if _DICE_QUE_HAY_ACUERDO.search(_sin_lo_negado(o)):
+        return False
+    return objeta_falta_de_contrato(o) or bool(_SIN_ACUERDO_DISPENSARIO.search(o))
+
+
+def arg_tarifa_sin_contrato(obs) -> tuple[str, bool]:
+    """(argumento, ¿trae su propia petición?) de una glosa de TARIFAS sin el contrato.
+
+    Sin una sola cifra (DS-08). Si la entidad alega que no hay acuerdo, va el
+    texto del área, literal, que cierra con su propia petición.
+    """
+    o = norm(obs)
+    if alega_sin_acuerdo(o):
+        return _INSTITUCIONAL + " " + TEXTO_AREA_SIN_ACUERDO, True
+    partes = [
+        _INSTITUCIONAL,
+        "La entidad pagadora sustituye esa tarifa por un valor que ella misma escoge y lo aplica de manera "
+        "unilateral, sin título que la habilite para fijar el valor de las atenciones prestadas ni para "
+        "descontar diferencia alguna sobre lo facturado; y corresponde a quien objeta "
+        "motivar y soportar el valor que pretende aplicar (Resolución 2284 de 2023), lo que la objeción no "
+        "hace.",
+    ]
+    if _VALOR_DE_OTRA_VIGENCIA.search(_sin_lo_negado(o)):
+        partes.append(
+            "Que la entidad liquide con un valor tomado de otro documento —un anexo, una propuesta, un "
+            "acuerdo de tarifas o un acta propia— no la habilita para desconocer la tarifa institucional "
+            "vigente a la fecha de la prestación, que se actualiza por acto administrativo en cada anualidad."
+        )
+    if _GLOSA_TOTAL.search(o):
+        partes.append(
+            "Además, la objeción no se limita a una diferencia: descuenta el valor total de lo facturado, con "
+            "lo que desconoce íntegramente un servicio efectivamente prestado y soportado."
+        )
+        partes.append("En consecuencia, no procede el descuento del valor glosado.")
+    else:
+        partes.append("En consecuencia, no procede el descuento de la diferencia glosada.")
+    return " ".join(partes), False
+
+
+# Lo que cambia frente a `arg()` en cada plantilla: la cita del contrato sale,
+# y el resto del argumento queda igual, palabra por palabra.
+_SIN_CONTRATO = {
+    "TARIFA_SALDO": (
+        "(Resoluciones HUS 054 y 124 de 2026), reconocida entre las partes por la Cláusula Segunda del "
+        "Contrato Interadministrativo No. 440-DIGSA/DMBUG-2025, del cual la entidad glosadora es parte; por "
+        "ello, sustituir unilateralmente dicha tarifa por el esquema SOAT contraría sus propios actos y el "
+        "acuerdo vigente.",
+        "(Resoluciones HUS 054 y 124 de 2026), y sustituirla unilateralmente por el esquema SOAT carece de "
+        "título.",
+    ),
+    "RE_ENCUADRE": (
+        "Conforme a la Cláusula Tercera del Contrato No. 440-DIGSA/DMBUG-2025, las objeciones se tramitan en los "
+        "términos",
+        "Las objeciones se tramitan en los términos",
+    ),
+    "PROC_INDEPENDIENTE": (
+        "cuya estructura liquida estos actos por renglones separados y que fue reconocida por la Cláusula "
+        "Segunda del Contrato No. 440-DIGSA/DMBUG-2025 —del cual la entidad glosadora es parte, por lo que "
+        "alegar ausencia de contrato o de acuerdo tarifario contraría sus propios actos—, sin que",
+        "cuya estructura liquida estos actos por renglones separados, sin que",
+    ),
+    "ESTANCIA_CAUSACION": (
+        "liquidado a la tarifa institucional reconocida por el Contrato No. 440-DIGSA/DMBUG-2025 (Resoluciones "
+        "HUS 054 y 124 de 2026)",
+        "liquidado a la tarifa institucional de la ESE (Resoluciones HUS 054 y 124 de 2026)",
+    ),
+    "INSUMO_FACTURA": (
+        "(Resoluciones HUS 054 y 124 de 2026), reconocida por el Contrato No. 440-DIGSA/DMBUG-2025, y no por el "
+        "costo de adquisición; la atención contó con la autorización correspondiente conforme al procedimiento "
+        "contractual, por lo que no cabe alegar 'sobrecosto', 'sin contrato' ni 'sin autorización'.",
+        "(Resoluciones HUS 054 y 124 de 2026), y no por el costo de adquisición; la atención contó con la "
+        "autorización correspondiente, por lo que no cabe alegar 'sobrecosto' ni 'sin autorización'.",
+    ),
+    "MATERIALES": (
+        "(Resoluciones HUS 054 y 124 de 2026), reconocida por la Cláusula Segunda del Contrato No. "
+        "440-DIGSA/DMBUG-2025 del cual la entidad glosadora es parte, codifica",
+        "(Resoluciones HUS 054 y 124 de 2026) codifica",
+    ),
+    "LISTA_PRECIOS": (
+        "(Resoluciones HUS 054 y 124 de 2026) y reconocida entre las partes por la Cláusula Segunda del "
+        "Contrato No. 440-DIGSA/DMBUG-2025. El tarifario institucional es un documento contractual "
+        "preexistente que reposa en poder de ambas partes",
+        "(Resoluciones HUS 054 y 124 de 2026). El tarifario institucional es un acto administrativo "
+        "preexistente",
+    ),
+    "TARIFA_DISPOSITIVO": (
+        "la Resolución HUS 194 de 2025), reconocida entre las partes por la Cláusula Segunda del Contrato No. "
+        "440-DIGSA/DMBUG-2025 —del cual la entidad glosadora es parte—.",
+        "la Resolución 100 de 2026 con su Anexo No. 9).",
+    ),
+    "AUTORIZACION": (
+        "anexa a la cuenta conforme a la Cláusula Tercera del Contrato No. 440-DIGSA/DMBUG-2025.",
+        "anexa a la cuenta.",
+    ),
+    "FACTURACION": (
+        "liquidado a la tarifa del Contrato No. 440-DIGSA/DMBUG-2025 vigente entre las partes",
+        "liquidado a la tarifa institucional de la ESE (Resoluciones HUS 054 y 124 de 2026)",
+    ),
+}
+
+
+def arg_sin_contrato(t, obs="") -> tuple[str, bool]:
+    """(argumento, ¿trae su propia petición?) para servicios desde el 31-07-2026."""
+    if t == "TARIFA":
+        return arg_tarifa_sin_contrato(obs)
+    texto = arg(t)
+    if t in _SIN_CONTRATO:
+        viejo, nuevo = _SIN_CONTRATO[t]
+        viejo, nuevo = " ".join(viejo.split()), " ".join(nuevo.split())
+        plano = " ".join(texto.split())
+        if viejo not in plano:
+            raise ValueError(
+                f"La plantilla {t} cambió y ya no trae la cita del contrato que se quita."
+            )
+        texto = plano.replace(viejo, nuevo)
+    if "440" in texto:
+        raise ValueError(f"La plantilla {t} todavía nombra el contrato 440.")
+    if t != "TARIFA_DISPOSITIVO" and alega_ademas_mvc(obs):
+        # El segundo motivo también se contesta, sin cifras (DS-08).
+        texto += " En cuanto al mayor valor que la objeción alega además, " + _INSTITUCIONAL
+    if t != "TARIFA_DISPOSITIVO" and alega_sin_acuerdo(obs):
+        # La entidad alega además que no hay acuerdo (HUS0000566795 #2, 26-10-2026):
+        # va también el texto del área, que cierra con su propia petición. El
+        # material de osteosíntesis no: se defiende por precio (Resolución 100).
+        return texto + " " + TEXTO_AREA_SIN_ACUERDO, True
+    return texto, False
+
+
+# ─── El soporte que invoca la respuesta (P-117, 27-10-2026) ────────────────
+# El robot del SIMED no sube archivos (`--sin-soportes`, DS-16), así que el
+# texto no dice «se anexa» ni «se aporta». Yesid, 27-10-2026: el soporte se
+# NOMBRA, con el archivo y la página del PDF donde está («… OBRA EN EL ARCHIVO
+# <archivo>, PÁGINA <n>, DE LOS SOPORTES RADICADOS CON LA FACTURA»); si el
+# indexador no lo encuentra, va la frase de MG-02 («EL HOSPITAL PONE A
+# DISPOSICIÓN DE LA ENTIDAD …») y la glosa queda marcada para revisar.
+#
+# Qué documentos invoca cada plantilla: (documentos, ¿son alternativos?). Los del
+# SOPORTE genérico son alternativos —el resultado para un estudio, la
+# descripción quirúrgica y la hoja de gasto para un insumo, la hoja de
+# administración para un medicamento—: se nombra el que se halle, y si no se
+# halla ninguno se ofrece el soporte específico.
+MARCA_PRUEBAS = "[[PRUEBAS]]"
+DOCUMENTOS_QUE_INVOCA: dict[str, tuple[tuple[str, ...], bool]] = {
+    "TARIFA_SALDO": (("LA DESCRIPCIÓN QUIRÚRGICA",), False),
+    "MISCODIFICACION": (("LA ORDEN MÉDICA", "EL REPORTE DE RESULTADO"), False),
+    "ESTANCIA_CAUSACION": (("LA NOTA DE INGRESO", "LAS NOTAS DE ENFERMERÍA"), False),
+    "INSUMO_MEDICAMENTO": (("LA ORDEN MÉDICA", "EL REGISTRO DE ADMINISTRACIÓN"), False),
+    "MATERIALES": (("LA HOJA DE GASTO",), False),
+    "SOPORTE": (
+        (
+            "EL REPORTE DE RESULTADO",
+            "LA DESCRIPCIÓN QUIRÚRGICA",
+            "LA HOJA DE GASTO",
+            "EL REGISTRO DE ADMINISTRACIÓN",
+        ),
+        True,
+    ),
+    "PERTINENCIA": (("LA HISTORIA CLÍNICA",), False),
+}
+# Cómo se titula cada documento dentro de un expediente del HUS (sin tildes).
+TERMINOS_DE_LOS_DOCUMENTOS: dict[str, tuple[str, ...]] = {
+    "LA DESCRIPCIÓN QUIRÚRGICA": (
+        "DESCRIPCION QUIRURGICA",
+        "NOTA OPERATORIA",
+        "PROTOCOLO QUIRURGICO",
+    ),
+    "LA ORDEN MÉDICA": ("ORDEN MEDICA", "FORMULA MEDICA", "PRESCRIPCION"),
+    "EL REPORTE DE RESULTADO": (
+        "REPORTE DE RESULTADO",
+        "INFORME DE RESULTADO",
+        "RESULTADO DE LABORATORIO",
+        "RESULTADOS DE LABORATORIO",
+    ),
+    "LA NOTA DE INGRESO": ("NOTA DE INGRESO",),
+    "LAS NOTAS DE ENFERMERÍA": ("NOTAS DE ENFERMERIA", "NOTA DE ENFERMERIA"),
+    "EL REGISTRO DE ADMINISTRACIÓN": (
+        "HOJA DE ADMINISTRACION DE MEDICAMENTOS",
+        "REGISTRO DE ADMINISTRACION",
+        "KARDEX",
+    ),
+    "LA HOJA DE GASTO": ("HOJA DE GASTO", "HOJA DE GASTOS"),
+    "LA HISTORIA CLÍNICA": ("HISTORIA CLINICA",),
+}
+# En el SOPORTE genérico la página tiene que nombrar el servicio glosado: la
+# descripción quirúrgica de OTRO procedimiento no prueba el que se glosó.
+EXIGE_EL_SERVICIO = frozenset({"SOPORTE"})
+_SOPORTE_ESPECIFICO = "EL SOPORTE ESPECÍFICO DE LA PRESTACIÓN"
+
+
+def _y(nombres: list[str]) -> str:
+    return nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " Y " + nombres[-1]
+
+
+def oracion_de_las_pruebas(tipo: str, hallazgos: dict | None = None) -> str:
+    """La oración que nombra los soportes de la plantilla, armada con el dato.
+
+    `hallazgos` = {documento: {"archivo", "pagina"}} del indexador. Lo hallado
+    se nombra con su archivo y su página; lo que no, se ofrece (MG-02).
+    """
+    if tipo not in DOCUMENTOS_QUE_INVOCA:
+        return ""
+    documentos, alternativos = DOCUMENTOS_QUE_INVOCA[tipo]
+    hallazgos = hallazgos or {}
+    partes = []
+    for d in documentos:
+        h = hallazgos.get(d)
+        if h:
+            verbo = "OBRAN" if d.startswith(("LAS ", "LOS ")) else "OBRA"
+            partes.append(
+                f"{d} {verbo} EN EL ARCHIVO {str(h['archivo']).upper()}, PÁGINA {int(h['pagina'])}, "
+                "DE LOS SOPORTES RADICADOS CON LA FACTURA."
+            )
+    if alternativos:
+        if not partes:
+            partes.append(f"EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD {_SOPORTE_ESPECIFICO}.")
+    else:
+        faltan = [d for d in documentos if not hallazgos.get(d)]
+        if faltan:
+            partes.append(f"EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD {_y(faltan)}.")
+    return " ".join(partes)
+
+
+def no_hallados(tipo: str, hallazgos: dict | None = None) -> list[str]:
+    """Los documentos que la plantilla invoca y el indexador no encontró."""
+    if tipo not in DOCUMENTOS_QUE_INVOCA:
+        return []
+    documentos, alternativos = DOCUMENTOS_QUE_INVOCA[tipo]
+    hallazgos = hallazgos or {}
+    if alternativos:
+        return [] if any(hallazgos.get(d) for d in documentos) else [_SOPORTE_ESPECIFICO]
+    return [d for d in documentos if not hallazgos.get(d)]
+
+
+def con_las_pruebas(texto: str, tipo: str, hallazgos: dict | None) -> str:
+    """El escrito ya redactado, con la oración de las pruebas armada con lo hallado.
+
+    Cambia solo la oración que puso `redactar` (la de MG-02), que es del motor
+    y se sabe cuál es; el resto del texto queda igual.
+    """
+    antes = oracion_de_las_pruebas(tipo)
+    if not antes or not hallazgos:
+        return texto
+    return texto.replace(antes, oracion_de_las_pruebas(tipo, hallazgos), 1)
+
+
+def _poner_pruebas(texto: str, tipo: str) -> str:
+    return " ".join(texto.replace(MARCA_PRUEBAS, oracion_de_las_pruebas(tipo)).split())
+
+
+def argumento(t, obs="", con_contrato=False) -> str:
+    """El argumento de la plantilla tal como va en el escrito (sin la apertura)."""
+    return _argumento(t, obs, con_contrato)[0]
+
+
+def _argumento(t, obs, con_contrato) -> tuple[str, bool]:
+    texto, con_peticion = (arg(t), False) if con_contrato else arg_sin_contrato(t, obs)
+    return _poner_pruebas(texto, t), con_peticion
+
+
+def es_de_tarifas(code) -> bool:
+    return str(code or "").strip().upper().startswith("TA")
+
+
+def redactar(factura, code, cups, serv, valor, obs, con_contrato=False):
+    """El escrito de una objeción y su tipo.
+
+    `con_contrato=True` solo para servicios prestados hasta el 30-07-2026
+    (DS-09): cita el Contrato 440-DIGSA/DMBUG-2025. Por defecto, sin él.
+    """
     t = clasificar(code, obs)
+    argumento_, con_peticion = _argumento(t, obs, con_contrato)
+    # DS-08: en las glosas de tarifas, ni siquiera el valor objetado; tampoco
+    # cuando el escrito contesta además un mayor valor cobrado o la falta de acuerdo.
+    sin_cifra = es_de_tarifas(code) or (
+        not con_contrato and (alega_ademas_mvc(obs) or alega_sin_acuerdo(obs))
+    )
+    valor_txt = "" if sin_cifra else f" ({money(valor)})"
+    cierre = CIERRE_MESA if con_peticion else CIERRE
     txt = (
         f"ESE HUS no acepta la glosa aplicada a la factura {factura} por la Dirección de Sanidad del Ejército – "
-        f"Dispensario Médico de Bucaramanga. Frente al cargo por código {cups} {serv} ({money(valor)}), objetado "
-        f"bajo el concepto {code}: {arg(t)} {CIERRE}"
+        f"Dispensario Médico de Bucaramanga. Frente al cargo por código {cups} {serv}{valor_txt}, objetado "
+        f"bajo el concepto {code}: {argumento_} {cierre}"
     )
     return " ".join(txt.split()).upper(), t

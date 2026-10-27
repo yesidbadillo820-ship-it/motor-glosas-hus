@@ -47,12 +47,15 @@ class TestLaPreguntaSeContesta:
         # motor con uno a medias (test_el_lote_aguanta_un_reinicio.py).
         # 14-10-2026: y cuántos lotes de recepción corren (también suman en
         # analisis_en_curso, que es lo que lee el autodespliegue).
+        # 23-10-2026: y cuántos trabajos corren por detrás (la hoja de trabajo
+        # grande de Conciliación); también suman en analisis_en_curso.
         assert set(d) == {
             "segundos_inactivo",
             "hay_gente_trabajando",
             "umbral_segundos",
             "analisis_en_curso",
             "lotes_recepcion_en_curso",
+            "trabajos_por_detras_en_curso",
         }
         assert isinstance(d["hay_gente_trabajando"], bool)
         assert isinstance(d["segundos_inactivo"], int)

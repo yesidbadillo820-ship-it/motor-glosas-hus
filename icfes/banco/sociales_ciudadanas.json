@@ -45,10 +45,10 @@
       "dificultad": 4,
       "enunciado": "Que Colombia se defina como un Estado Social de Derecho (artículo 1 de la Constitución) implica que el Estado",
       "opciones": [
-        "se limita a garantizar el orden público y hacer cumplir las leyes.",
+        "se limita a garantizar el orden público y hacer cumplir las leyes, sin intervenir en la economía.",
         "puede desconocer la ley cuando busca el bienestar de la mayoría.",
         "además de someterse a la ley, debe garantizar condiciones materiales de vida digna.",
-        "asume la propiedad de los medios de producción del país."
+        "asume la propiedad de los medios de producción del país para repartir la riqueza por igual."
       ],
       "correcta": 2,
       "explicacion": "La palabra «social» agrega algo al Estado de Derecho clásico: no basta con que el poder esté sometido a la ley, también debe asegurar condiciones mínimas de vida digna, como salud, educación, trabajo y seguridad social. De ahí que en Colombia derechos como la salud se puedan exigir ante un juez.",
@@ -60,17 +60,17 @@
       "componente": "Constitución Política y derechos",
       "tema": "Mecanismos de participación ciudadana",
       "dificultad": 4,
-      "contexto": "En un municipio se discute un proyecto de minería a cielo abierto.\n\n**Vocero de la empresa:** «El proyecto traerá 1.200 empleos directos y regalías por $40.000 millones al año. El municipio necesita esos recursos para su hospital y sus vías».\n\n**Líder de la junta de acción comunal:** «Los empleos duran lo que dure la mina, quince años. El agua del páramo que se afecta la usamos nosotros y tres municipios más, y esa la necesitamos siempre».\n\n**Alcalde:** «Voy a convocar una consulta popular para que sean los habitantes quienes decidan».",
+      "contexto": "En un municipio se discute qué hacer con el lote del antiguo matadero, que es propiedad del municipio.\n\n**Vocero de los comerciantes:** «Si el lote se vende para un centro comercial, llegan 600 empleos y el municipio recibe $8.000 millones para su hospital y sus vías».\n\n**Líder de la junta de acción comunal:** «Esa plata se gasta una sola vez. Un parque junto a la quebrada que pasa por el lote lo usaríamos nosotros y tres barrios más, siempre».\n\n**Alcalde:** «Con el concepto favorable del concejo, voy a convocar una consulta popular para que sean los habitantes quienes decidan».",
       "enunciado": "La consulta popular que propone el alcalde es un mecanismo adecuado para este caso porque",
       "opciones": [
-        "permite que la empresa y la comunidad negocien el monto de las regalías.",
-        "reemplaza las funciones del concejo municipal durante el proyecto.",
-        "obliga al Congreso a expedir una ley sobre minería en ese territorio.",
+        "permite que los comerciantes y la comunidad negocien el precio del lote.",
+        "reemplaza las funciones del concejo municipal mientras se decide el futuro del lote.",
+        "obliga al Congreso a expedir una ley especial sobre el uso de ese lote.",
         "somete a decisión de los habitantes un asunto de trascendencia para el municipio."
       ],
       "correcta": 3,
-      "explicacion": "La consulta popular es una pregunta de carácter general sobre un asunto de trascendencia que la autoridad somete a la decisión del pueblo, y lo decidido es obligatorio. Encaja aquí porque el conflicto es sobre el uso del territorio del municipio, que afecta a todos sus habitantes.",
-      "trampa": "El distractor de la negociación de regalías convierte un mecanismo de decisión colectiva en una mesa de negocios entre dos partes. La consulta no negocia: pregunta y la respuesta obliga."
+      "explicacion": "La consulta popular es una pregunta de carácter general sobre un asunto de trascendencia que la autoridad somete a la decisión del pueblo, y lo decidido es obligatorio (artículo 103 de la Constitución y Ley 134 de 1994). Encaja aquí porque el conflicto es sobre el uso de un bien del municipio, que afecta a todos sus habitantes, y el alcalde la convoca con el concepto favorable del concejo, como lo pide la ley.",
+      "trampa": "El distractor de la negociación del precio convierte un mecanismo de decisión colectiva en una mesa de negocios entre dos partes. La consulta no negocia: pregunta, y la respuesta obliga."
     },
     {
       "id": "SOC-005",
@@ -116,11 +116,11 @@
       "opciones": [
         "el Consejo Nacional Electoral.",
         "la Defensoría del Pueblo.",
-        "la Contraloría General de la República.",
-        "la Corte Suprema de Justicia."
+        "una contraloría (municipal, departamental o la General).",
+        "la Sala Penal de la Corte Suprema de Justicia."
       ],
       "correcta": 2,
-      "explicacion": "La Contraloría ejerce el control fiscal: vigila cómo se administran y gastan los recursos públicos y puede exigir que se devuelva el dinero perdido. La Procuraduría investigaría la falta disciplinaria del alcalde y la Fiscalía el posible delito: son tres controles distintos sobre el mismo hecho.",
+      "explicacion": "Las contralorías ejercen el control fiscal: vigilan cómo se administran y gastan los recursos públicos y pueden exigir que se devuelva el dinero perdido. En un municipio lo hace la contraloría municipal o la departamental, y la Contraloría General de la República puede hacerlo de forma concurrente (artículos 267 y 272 de la Constitución). La Procuraduría investigaría la falta disciplinaria del alcalde y la Fiscalía el posible delito: son tres controles distintos sobre el mismo hecho.",
       "trampa": "El distractor «Defensoría del Pueblo» se marca porque suena a la entidad que defiende a los ciudadanos, pero su tarea es promover y defender los derechos humanos, no auditar la plata pública."
     },
     {
@@ -131,9 +131,9 @@
       "dificultad": 4,
       "enunciado": "Entre 1950 y 2020 Colombia pasó de ser un país mayoritariamente rural a uno mayoritariamente urbano. Una explicación que combina factores económicos y del conflicto armado es que",
       "opciones": [
-        "el campo dejó de producir alimentos y el país tuvo que importarlos.",
+        "el campo dejó de producir alimentos y el país tuvo que importar casi todo lo que consumía.",
         "la población rural disminuyó porque la natalidad en el campo fue siempre menor.",
-        "el gobierno prohibió por ley que las familias vivieran en zonas rurales.",
+        "el gobierno prohibió por ley que las familias campesinas siguieran viviendo en zonas rurales.",
         "la violencia expulsó población mientras las ciudades concentraban empleo y servicios."
       ],
       "correcta": 3,
@@ -184,7 +184,7 @@
       "dificultad": 4,
       "enunciado": "Antes de ejecutar un proyecto que afecta el territorio de una comunidad indígena, el Estado colombiano está obligado a realizar una consulta previa. El fundamento de esa obligación es",
       "opciones": [
-        "que las comunidades son dueñas del subsuelo del país.",
+        "que las comunidades indígenas son las dueñas del subsuelo que hay bajo sus territorios.",
         "que los proyectos en zonas rurales requieren permiso de los alcaldes.",
         "el derecho de esos pueblos a participar en las decisiones que los afectan.",
         "que ningún proyecto minero puede ejecutarse en Colombia."
@@ -203,7 +203,7 @@
       "opciones": [
         "la migración siempre reduce los índices de delito.",
         "los delitos registrados nunca reflejan la realidad.",
-        "el concejal no tiene competencia para hablar de seguridad.",
+        "el concejal no tiene competencia legal para opinar sobre la seguridad del municipio.",
         "confunde que dos cosas ocurran juntas con que una cause la otra."
       ],
       "correcta": 3,
@@ -220,8 +220,8 @@
       "opciones": [
         "perdió poder adquisitivo, porque los precios subieron más que su salario.",
         "ganó poder adquisitivo, porque su salario en pesos subió.",
-        "no hubo cambio, porque el aumento compensa la inflación.",
-        "ganó poder adquisitivo solo si ahorró parte del salario."
+        "no hubo cambio en su poder adquisitivo, porque el aumento del salario compensa la inflación.",
+        "ganó poder adquisitivo solo si ahorró una parte del salario durante todo el año."
       ],
       "correcta": 0,
       "explicacion": "Lo que importa no es cuántos pesos más se reciben sino cuánto se puede comprar con ellos. Si los precios suben 9 % y el salario solo 6 %, con el nuevo salario se compra menos que antes: hubo una pérdida real de cerca de 3 puntos.",
@@ -235,9 +235,9 @@
       "dificultad": 3,
       "enunciado": "De acuerdo con la Constitución, el objetivo de la actividad del Estado a través del Banco de la República es",
       "opciones": [
-        "financiar el gasto del Gobierno nacional.",
+        "financiar el gasto del Gobierno nacional emitiendo el dinero que este necesite.",
         "velar por mantener la capacidad adquisitiva de la moneda.",
-        "fijar cada año el salario mínimo del país.",
+        "fijar cada año el salario mínimo que rige en todo el país.",
         "administrar los impuestos que recaudan los municipios."
       ],
       "correcta": 1,
@@ -288,7 +288,7 @@
       "opciones": [
         "representa una proporción mayor del ingreso de quien gana menos.",
         "se cobra únicamente a las personas de menores ingresos.",
-        "disminuye cada año hasta desaparecer.",
+        "disminuye su tarifa cada año hasta desaparecer, como en una cuenta regresiva.",
         "solo lo pagan las empresas y no los ciudadanos."
       ],
       "correcta": 0,
@@ -306,7 +306,7 @@
         "se fusionaron en un solo partido político de gobierno.",
         "se alternaron la Presidencia y repartieron los cargos públicos por mitades.",
         "convocaron elecciones libres con participación de todos los partidos.",
-        "entregaron el poder a una junta militar por dieciséis años."
+        "entregaron el poder a una junta militar por dieciséis años para acabar con La Violencia."
       ],
       "correcta": 1,
       "explicacion": "El Frente Nacional fue un pacto para terminar la confrontación bipartidista de La Violencia: los dos partidos se turnaron la Presidencia cada cuatro años y repartieron por partes iguales los cargos del Estado, durante dieciséis años.",
@@ -345,6 +345,527 @@
       "correcta": 3,
       "explicacion": "El asesinato de Gaitán desató una revuelta en Bogotá y encendió una confrontación bipartidista que se extendió por buena parte del país durante los años cincuenta: el periodo conocido como La Violencia, que dejó cientos de miles de muertos.",
       "trampa": "Los distractores mezclan hechos de otras épocas: Panamá se separó en 1903, la Constitución de 1886 es anterior en más de sesenta años y el Frente Nacional empezó en 1958, diez años después. Ubicar la fecha primero descarta tres opciones de una."
+    },
+    {
+      "id": "SOC-021",
+      "competencia": "Pensamiento social",
+      "componente": "El tiempo y las culturas",
+      "tema": "Independencia de la Nueva Granada",
+      "dificultad": 2,
+      "enunciado": "La Batalla de Boyacá, librada el 7 de agosto de 1819, es considerada decisiva en la historia de Colombia porque",
+      "opciones": [
+        "derrotó al ejército realista y abrió el camino a la independencia de la Nueva Granada.",
+        "puso fin a la Guerra de los Mil Días entre liberales y conservadores con un tratado de paz.",
+        "marcó el inicio del levantamiento de los comuneros del Socorro contra los nuevos impuestos.",
+        "consolidó la separación de Panamá del territorio colombiano."
+      ],
+      "correcta": 0,
+      "explicacion": "En Boyacá, las tropas patriotas al mando de Simón Bolívar, con Francisco de Paula Santander en la vanguardia, derrotaron al ejército realista. Días después Bolívar entró a Santafé, el virrey huyó y el centro del virreinato quedó en manos patriotas; ese mismo año, el Congreso de Angostura creó la República de Colombia, conocida hoy como la Gran Colombia.",
+      "trampa": "Los distractores mezclan épocas: los comuneros se levantaron en 1781, la Guerra de los Mil Días fue entre 1899 y 1902 y Panamá se separó en 1903. Si ubicas 1819 en la línea del tiempo —la época de la independencia—, los tres se caen solos."
+    },
+    {
+      "id": "SOC-022",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "componente": "El tiempo y las culturas",
+      "tema": "Revolución Francesa e independencia",
+      "dificultad": 4,
+      "contexto": "Fragmento de la **Declaración de los Derechos del Hombre y del Ciudadano** (Francia, 1789):\n\n«Artículo 1. Los hombres nacen y permanecen libres e iguales en derechos. [...] Artículo 3. El principio de toda soberanía reside esencialmente en la Nación».\n\nEn la Nueva Granada, Antonio Nariño tradujo e imprimió este texto a finales del siglo XVIII. Fue encarcelado y condenado por ello.",
+      "enunciado": "Para las autoridades españolas de la época, la idea más peligrosa del fragmento era que",
+      "opciones": [
+        "proponía que Francia gobernara las colonias españolas en América.",
+        "prohibía la religión católica en todos los territorios de la Corona.",
+        "ubicaba el origen del poder en la Nación y no en el rey.",
+        "ordenaba repartir las tierras de los criollos entre los indígenas."
+      ],
+      "correcta": 2,
+      "explicacion": "En una monarquía absoluta, el poder del rey se justificaba por la tradición y por un supuesto origen divino. Decir que «toda soberanía reside en la Nación» significa que el poder legítimo viene del pueblo; por tanto, un gobierno que no lo represente puede ser cuestionado. Esa idea fue munición para los criollos que, años después, formaron juntas de gobierno propias.",
+      "trampa": "El distractor de que «Francia gobernara las colonias» confunde el origen del texto con su contenido. Que el documento fuera francés no lo hacía peligroso; lo peligroso era la idea, que servía en cualquier lugar donde mandara un rey."
+    },
+    {
+      "id": "SOC-023",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "componente": "El tiempo y las culturas",
+      "tema": "Separación de Panamá",
+      "dificultad": 4,
+      "enunciado": "La separación de Panamá, en noviembre de 1903, suele explicarse por varios factores que se combinaron. ¿Cuál de estas explicaciones los integra mejor?",
+      "opciones": [
+        "La venta del istmo a Estados Unidos, aprobada por el Congreso colombiano para pagar la deuda de la guerra.",
+        "La debilidad del Estado tras la Guerra de los Mil Días, sumada al descontento panameño y al interés de Estados Unidos en el canal.",
+        "Una invasión de Estados Unidos que ocupó Bogotá con sus tropas y obligó al Gobierno colombiano a firmar la entrega del istmo.",
+        "El triunfo de los liberales en la Guerra de los Mil Días, que exigieron la independencia de Panamá como premio por su victoria militar."
+      ],
+      "correcta": 1,
+      "explicacion": "Ningún factor por sí solo alcanza. Colombia salía arruinada y dividida de la Guerra de los Mil Días (1899-1902); en el istmo existía un descontento antiguo con el gobierno central; y Estados Unidos, que quería construir el canal, respaldó la separación después de que el Senado colombiano rechazara el Tratado Herrán-Hay en 1903. Los historiadores explican el hecho por la combinación de esos tres elementos.",
+      "trampa": "El distractor de la «venta aprobada por el Congreso» invierte lo ocurrido: el Senado colombiano rechazó el tratado que le daba a Estados Unidos el derecho a construir y controlar el canal, y fue después de ese rechazo que Estados Unidos apoyó la separación. Una opción que invierte el papel de un actor clave se descarta de inmediato."
+    },
+    {
+      "id": "SOC-024",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "componente": "El tiempo y las culturas",
+      "tema": "Revolución Industrial",
+      "dificultad": 3,
+      "contexto": "Dos testimonios imaginarios de Mánchester, Inglaterra, a comienzos del siglo XIX:\n\n**Dueño de una fábrica textil:** «Las máquinas de vapor producen en un día lo que antes tomaba un mes. Hoy miles de personas que vivían de la tierra tienen un salario y la ciudad crece».\n\n**Obrera de la misma fábrica:** «Trabajamos catorce horas diarias en salas sin aire, y hay niños trabajando a nuestro lado. Vivimos amontonados en barrios sin agua limpia».",
+      "enunciado": "La comparación de los dos testimonios permite concluir que",
+      "opciones": [
+        "la Revolución Industrial cambió muy poco la vida cotidiana de la población de Mánchester.",
+        "los testimonios se contradicen, así que al menos uno de los dos es falso.",
+        "la industrialización benefició por igual a los dueños de las fábricas y a sus trabajadores.",
+        "un mismo proceso histórico se valora distinto según el lugar social de quien lo vive."
+      ],
+      "correcta": 3,
+      "explicacion": "Los dos testimonios pueden ser ciertos a la vez: la producción sí se multiplicó y las ciudades sí crecieron, y también hubo jornadas extenuantes, trabajo infantil y barrios insalubres. Cada uno resalta la parte del proceso que vive desde su lugar: el que recibe las ganancias ve el progreso; la que pone el cuerpo ve el costo. Leer a varios actores es la forma de reconstruir un hecho completo.",
+      "trampa": "El distractor «al menos uno es falso» es el error más común al comparar posturas: creer que si dos personas valoran distinto un hecho, una de ellas miente. Aquí no se contradicen los datos, se contraponen las valoraciones."
+    },
+    {
+      "id": "SOC-025",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "componente": "El tiempo y las culturas",
+      "tema": "Conquista de América",
+      "dificultad": 4,
+      "contexto": "Dos historiadores opinan sobre cómo nombrar lo ocurrido a partir de 1492:\n\n**Historiadora 1:** «Hablar del “descubrimiento” de América es contar la historia desde Europa. Los millones de personas que ya vivían aquí no necesitaban que nadie las descubriera».\n\n**Historiador 2:** «La expresión “encuentro de dos mundos” suena amable, pero oculta que hubo conquista militar, trabajo forzado y un derrumbe de la población indígena».",
+      "enunciado": "¿En qué coinciden los dos historiadores?",
+      "opciones": [
+        "En que la llegada de Colón a América ocurrió años después de 1492.",
+        "En que lo más preciso es hablar de «encuentro de dos mundos».",
+        "En que el nombre que se le da al hecho no es neutral.",
+        "En que la conquista no afectó a la población que ya vivía en América."
+      ],
+      "correcta": 2,
+      "explicacion": "Cada uno critica una expresión distinta —la primera, «descubrimiento»; el segundo, «encuentro de dos mundos»—, pero por la misma razón: el nombre elegido refleja desde dónde se cuenta la historia y puede dejar por fuera a los pueblos indígenas o la violencia de la conquista. Esa es la coincidencia de fondo, aunque ataquen palabras diferentes.",
+      "trampa": "El distractor de «encuentro de dos mundos» atrae porque la historiadora 1 critica la palabra «descubrimiento» y uno supone que preferiría la otra. Pero esa preferencia no aparece en su texto, y el historiador 2 critica justamente esa expresión. No le atribuyas a un autor lo que no dijo."
+    },
+    {
+      "id": "SOC-026",
+      "competencia": "Pensamiento social",
+      "componente": "El tiempo y las culturas",
+      "tema": "Guerra Fría",
+      "dificultad": 3,
+      "enunciado": "Al periodo comprendido aproximadamente entre 1947 y 1991 se le llama «Guerra Fría» porque Estados Unidos y la Unión Soviética",
+      "opciones": [
+        "se disputaron la influencia mundial sin enfrentarse directamente en una guerra entre ellos.",
+        "libraron batallas directas entre sus ejércitos en territorio europeo durante más de cuarenta años.",
+        "se aliaron contra la Alemania nazi y mantuvieron esa alianza hasta 1991.",
+        "suspendieron todo comercio internacional para no depender económicamente de otros países."
+      ],
+      "correcta": 0,
+      "explicacion": "Las dos superpotencias que salieron de la Segunda Guerra Mundial representaban sistemas opuestos —el capitalismo liberal y el comunismo soviético— y compitieron en todo: armas nucleares, carrera espacial, economía e influencia sobre otros países. Nunca se atacaron directamente, en buena parte por el temor a una guerra nuclear, pero sí apoyaron bandos en conflictos de otros lugares, como Corea, Vietnam o Afganistán. El periodo terminó con la disolución de la Unión Soviética en 1991.",
+      "trampa": "El distractor de la alianza contra la Alemania nazi tiene una parte verdadera: sí fueron aliados en la Segunda Guerra Mundial. Pero esa alianza terminó con la guerra, en 1945, y lo que vino después fue la rivalidad. Una opción que empieza bien y termina mal sigue siendo incorrecta: léela completa."
+    },
+    {
+      "id": "SOC-027",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "componente": "El tiempo y las culturas",
+      "tema": "Diversidad étnica y cultural",
+      "dificultad": 4,
+      "contexto": "En una comunidad wayuu de La Guajira se discute qué lengua usar en la escuela.\n\n**Un padre de familia:** «Mis hijos tienen que aprender bien el español. Sin él no van a poder estudiar en la universidad ni conseguir trabajo en Riohacha».\n\n**La autoridad tradicional:** «Si la escuela solo enseña en español, en dos generaciones nadie hablará wayuunaiki y perderemos nuestra palabra».",
+      "enunciado": "De acuerdo con la Constitución de 1991, ¿qué solución atiende las dos preocupaciones?",
+      "opciones": [
+        "Enseñar solo en español, porque es la única lengua oficial en todo el territorio.",
+        "Enseñar solo en wayuunaiki, porque la comunidad tiene autonomía absoluta.",
+        "Suspender las clases hasta que el Congreso expida una ley sobre el caso.",
+        "Ofrecer una educación bilingüe, en wayuunaiki y en español."
+      ],
+      "correcta": 3,
+      "explicacion": "El artículo 10 dice que el castellano es el idioma oficial de Colombia, que las lenguas y dialectos de los grupos étnicos también son oficiales en sus territorios y que la enseñanza en las comunidades con tradiciones lingüísticas propias será bilingüe. La educación bilingüe responde a las dos preocupaciones: el padre gana el español que necesita y la autoridad conserva la lengua propia. Además, concreta el principio del artículo 7, que obliga al Estado a reconocer y proteger la diversidad étnica y cultural.",
+      "trampa": "El distractor «el español es la única lengua oficial en todo el territorio» suena verdadero porque el castellano sí es el idioma oficial del país. Pero el mismo artículo agrega que las lenguas de los grupos étnicos también son oficiales en sus territorios. La mitad de una norma puede llevar a la conclusión contraria."
+    },
+    {
+      "id": "SOC-028",
+      "competencia": "Pensamiento social",
+      "componente": "El tiempo y las culturas",
+      "tema": "Línea de tiempo de Colombia",
+      "dificultad": 3,
+      "enunciado": "¿Cuál de estas secuencias de hechos de la historia de Colombia está en orden cronológico, del más antiguo al más reciente?",
+      "opciones": [
+        "Grito de Independencia, Insurrección de los Comuneros, Guerra de los Mil Días, Bogotazo.",
+        "Insurrección de los Comuneros, Grito de Independencia, Guerra de los Mil Días, Bogotazo.",
+        "Insurrección de los Comuneros, Guerra de los Mil Días, Grito de Independencia, Bogotazo.",
+        "Grito de Independencia, Bogotazo, Insurrección de los Comuneros, Guerra de los Mil Días."
+      ],
+      "correcta": 1,
+      "explicacion": "Las fechas que ordenan la secuencia son: la Insurrección de los Comuneros, que estalló en El Socorro (Santander) en 1781; el Grito de Independencia del 20 de julio de 1810 en Santafé; la Guerra de los Mil Días, entre 1899 y 1902; y el Bogotazo, el 9 de abril de 1948. Colonia tardía, independencia, final del siglo XIX y mediados del XX: cuatro épocas en su orden.",
+      "trampa": "La confusión más frecuente es poner el Grito de Independencia antes que los Comuneros, porque se cree que toda rebeldía contra España vino después de 1810. Los comuneros se levantaron casi treinta años antes, contra nuevos impuestos y cobros de la Corona, y sin buscar todavía la independencia."
+    },
+    {
+      "id": "SOC-029",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "componente": "El tiempo y las culturas",
+      "tema": "Colapso demográfico indígena",
+      "dificultad": 4,
+      "enunciado": "En el siglo XVI la población indígena de América se redujo de forma drástica tras la llegada de los europeos. La explicación más completa de ese derrumbe es",
+      "opciones": [
+        "la migración masiva de los pueblos indígenas hacia Europa en los barcos de la Corona.",
+        "las guerras de conquista, que fueron la única causa de la caída de la población.",
+        "la combinación de epidemias nuevas, guerras de conquista y trabajo forzado.",
+        "una prohibición de la Corona española que impedía a los indígenas tener hijos."
+      ],
+      "correcta": 2,
+      "explicacion": "Varias causas se reforzaron entre sí. Las enfermedades traídas de Europa, como la viruela y el sarampión, encontraron poblaciones que nunca habían estado expuestas a ellas y causaron la mayor mortalidad. A eso se sumaron las guerras de conquista y el trabajo forzado en minas y encomiendas, que debilitaron aún más a las comunidades. Pensar el hecho como un sistema de causas, y no como una sola, es lo que pide este tipo de pregunta.",
+      "trampa": "El distractor de las guerras como «única causa» atrae porque la violencia de la conquista es lo más conocido. Pero la mayor mortalidad la causaron las epidemias. Desconfía de las opciones que dicen «única», «siempre» o «nunca» cuando se trata de explicar procesos históricos."
+    },
+    {
+      "id": "SOC-030",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "componente": "El tiempo y las culturas",
+      "tema": "Causas de la independencia",
+      "dificultad": 5,
+      "contexto": "Dos historiadores explican por qué la Nueva Granada inició su independencia en 1810.\n\n**Historiador 1:** «Sin la invasión de Napoleón a España en 1808 no se entiende nada. Cuando el rey Fernando VII quedó preso, en las colonias surgió la pregunta de quién mandaba, y los criollos formaron juntas de gobierno».\n\n**Historiadora 2:** «La invasión fue solo la chispa. Los criollos llevaban décadas resentidos porque los altos cargos se reservaban a los españoles peninsulares y el comercio se controlaba desde la metrópoli».",
+      "enunciado": "¿Cuál afirmación integra las dos posturas?",
+      "opciones": [
+        "La crisis de la monarquía abrió la oportunidad y el descontento criollo acumulado le dio fuerza al movimiento.",
+        "Solo la invasión francesa explica la independencia, porque sin ella los criollos no habrían formado juntas.",
+        "Solo el descontento criollo explica la independencia; la invasión francesa no tuvo ningún efecto en América.",
+        "Napoleón ordenó a los criollos independizarse para debilitar a la monarquía española desde América."
+      ],
+      "correcta": 0,
+      "explicacion": "Las dos posturas no se excluyen: responden a preguntas distintas. El historiador 1 explica el momento —por qué en 1808-1810 y no antes—: la caída del rey dejó un vacío de poder. La historiadora 2 explica la causa de fondo: el resentimiento acumulado de los criollos. La afirmación que integra ambas reconoce la ocasión y la causa a la vez.",
+      "trampa": "Los distractores que empiezan con «solo» toman una postura y borran la otra. Incluso el que se basa en la historiadora 2 la deforma: ella no dice que la invasión no influyó, dice que fue «la chispa». Cuando te pidan integrar posturas, la respuesta conserva lo que cada una aporta."
+    },
+    {
+      "id": "SOC-031",
+      "competencia": "Pensamiento social",
+      "componente": "Constitución Política y derechos",
+      "tema": "Revocatoria del mandato",
+      "dificultad": 2,
+      "enunciado": "Los habitantes de un municipio están inconformes porque el alcalde que eligieron no ha cumplido el programa de gobierno que inscribió como candidato. El mecanismo de participación que les permite retirarle el cargo es",
+      "opciones": [
+        "el cabildo abierto.",
+        "la iniciativa popular legislativa.",
+        "la acción de tutela.",
+        "la revocatoria del mandato."
+      ],
+      "correcta": 3,
+      "explicacion": "La revocatoria del mandato es un derecho político por medio del cual los ciudadanos dan por terminado el mandato que le confirieron a un gobernador o a un alcalde (Ley 134 de 1994). Se apoya en el voto programático (artículo 259): quien vota por un candidato le impone como mandato el programa que este presentó al inscribirse, y si no lo cumple, el pueblo puede retirarlo.",
+      "trampa": "El distractor «cabildo abierto» atrae porque también es un mecanismo de participación local, pero en el cabildo abierto los habitantes discuten asuntos de interés de la comunidad en una sesión pública del concejo o de la junta administradora local: se habla, no se retira a nadie del cargo. Ojo también: la revocatoria solo aplica a alcaldes y gobernadores, no al presidente ni a los congresistas."
+    },
+    {
+      "id": "SOC-032",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "componente": "Constitución Política y derechos",
+      "tema": "Plebiscito y referendo",
+      "dificultad": 4,
+      "contexto": "Dos ciudadanos discuten en la emisora del municipio.\n\n**Ciudadana 1:** «Si queremos que el pueblo apruebe o rechace un proyecto de ley, lo que toca es convocar un plebiscito».\n\n**Ciudadano 2:** «No. Cuando se trata de aprobar o rechazar un proyecto de norma, el mecanismo es el referendo. El plebiscito es para que el pueblo respalde o rechace una decisión del presidente».",
+      "enunciado": "De acuerdo con la Ley 134 de 1994, ¿cuál evaluación de la discusión es correcta?",
+      "opciones": [
+        "Tiene razón la ciudadana 1, porque plebiscito y referendo son dos nombres del mismo mecanismo.",
+        "Tiene razón el ciudadano 2, porque distingue bien el objeto de cada mecanismo.",
+        "Ninguno tiene razón, porque los proyectos de ley solo los puede votar el Congreso.",
+        "Tiene razón la ciudadana 1, porque el referendo solo sirve para revocar alcaldes."
+      ],
+      "correcta": 1,
+      "explicacion": "La Ley 134 de 1994 define el referendo como la convocatoria al pueblo para que apruebe o rechace un proyecto de norma jurídica o derogue o no una norma ya vigente. El plebiscito, en cambio, es el pronunciamiento del pueblo, convocado por el presidente de la República, para apoyar o rechazar una decisión del Ejecutivo. El ciudadano 2 distingue justamente eso: el referendo va sobre normas; el plebiscito, sobre decisiones del Gobierno.",
+      "trampa": "El distractor de que «solo el Congreso vota los proyectos de ley» parte de algo cierto —el Congreso es el que hace las leyes—, pero la Constitución también le permite al pueblo pronunciarse directamente sobre normas mediante el referendo (artículos 103 y 170, entre otros). La democracia colombiana es representativa y también participativa."
+    },
+    {
+      "id": "SOC-033",
+      "competencia": "Pensamiento social",
+      "componente": "Constitución Política y derechos",
+      "tema": "Acción popular y acción de grupo",
+      "dificultad": 4,
+      "enunciado": "Una curtiembre vierte sus desechos en una quebrada que atraviesa un barrio, y la contaminación afecta a todos los vecinos. Ellos quieren que un juez ordene detener los vertimientos y recuperar la quebrada. El mecanismo adecuado es",
+      "opciones": [
+        "la acción popular.",
+        "la acción de grupo.",
+        "el habeas corpus.",
+        "la revocatoria del mandato."
+      ],
+      "correcta": 0,
+      "explicacion": "La acción popular (artículo 88 de la Constitución, desarrollado por la Ley 472 de 1998) protege los derechos e intereses colectivos, como el ambiente sano y la salubridad pública. Su propósito es evitar el daño, hacer cesar la amenaza o volver las cosas a su estado anterior: exactamente lo que piden los vecinos, que se detengan los vertimientos y se recupere la quebrada.",
+      "trampa": "El distractor «acción de grupo» es el que más confunde, porque también aparece en el artículo 88 y también la presenta un conjunto de personas. La diferencia está en lo que se pide: la acción de grupo busca que se pague una indemnización por los perjuicios que sufrió cada persona; la acción popular busca proteger el derecho colectivo y detener el daño. Aquí los vecinos piden recuperar la quebrada, no que les paguen."
+    },
+    {
+      "id": "SOC-034",
+      "competencia": "Pensamiento social",
+      "componente": "Constitución Política y derechos",
+      "tema": "Clasificación de los derechos",
+      "dificultad": 3,
+      "enunciado": "La Constitución de 1991 agrupa los derechos en fundamentales; económicos, sociales y culturales; y colectivos y del ambiente. ¿Cuál de estos derechos pertenece al grupo de los colectivos y del ambiente?",
+      "opciones": [
+        "El libre desarrollo de la personalidad.",
+        "El debido proceso.",
+        "El derecho a gozar de un ambiente sano.",
+        "El derecho a la intimidad personal y familiar."
+      ],
+      "correcta": 2,
+      "explicacion": "El derecho a gozar de un ambiente sano está en el artículo 79, dentro del capítulo «De los derechos colectivos y del ambiente». Es colectivo porque su titular no es una persona sola sino la comunidad: el aire o un río contaminado afectan a todos. Los otros tres son derechos fundamentales del capítulo 1 del título II: libre desarrollo de la personalidad (artículo 16), intimidad (artículo 15) y debido proceso (artículo 29).",
+      "trampa": "El distractor de la intimidad atrae porque menciona a la familia y parece un derecho «de varios». Pero un derecho no es colectivo por involucrar a más de una persona: la intimidad sigue siendo un derecho de cada quien. Lo colectivo es lo que no se puede dividir entre personas, como el ambiente o el espacio público."
+    },
+    {
+      "id": "SOC-035",
+      "competencia": "Pensamiento social",
+      "componente": "El poder, la economía y las organizaciones sociales",
+      "tema": "Ramas del poder público",
+      "dificultad": 4,
+      "enunciado": "¿Cuál de estas entidades hace parte de la Rama Judicial del poder público en Colombia?",
+      "opciones": [
+        "La Procuraduría General de la Nación.",
+        "La Contraloría General de la República.",
+        "La Registraduría Nacional del Estado Civil.",
+        "La Fiscalía General de la Nación."
+      ],
+      "correcta": 3,
+      "explicacion": "La Fiscalía General de la Nación está dentro del título de la Rama Judicial en la Constitución, y el artículo 116 la incluye entre las autoridades que administran justicia, junto con las altas cortes, los tribunales y los jueces. La Procuraduría y la Contraloría son órganos de control, y la Registraduría hace parte de la organización electoral: son órganos autónomos que no pertenecen a ninguna de las tres ramas (artículo 113).",
+      "trampa": "El distractor de la Procuraduría atrae porque investiga a los funcionarios y suena a «justicia». Pero lo que investiga son faltas disciplinarias, como órgano de control; no persigue delitos. Quien investiga los delitos y acusa ante los jueces es la Fiscalía, y por eso está en la Rama Judicial."
+    },
+    {
+      "id": "SOC-036",
+      "competencia": "Pensamiento social",
+      "componente": "Constitución Política y derechos",
+      "tema": "Habeas data",
+      "dificultad": 2,
+      "enunciado": "Una joven pagó hace un año una deuda con un almacén, pero todavía aparece reportada como morosa en una central de riesgo y por eso le niegan un crédito. El derecho que le permite exigir que actualicen y rectifiquen esa información es",
+      "opciones": [
+        "el habeas corpus.",
+        "el habeas data.",
+        "el derecho a la libre asociación.",
+        "la objeción de conciencia."
+      ],
+      "correcta": 1,
+      "explicacion": "El artículo 15 de la Constitución reconoce el derecho de todas las personas a conocer, actualizar y rectificar las informaciones que se hayan recogido sobre ellas en bancos de datos y archivos. Eso es el habeas data. La joven puede reclamar primero ante la entidad que la reportó o ante la central de riesgo y, si no le corrigen el dato, acudir a la tutela.",
+      "trampa": "El distractor «habeas corpus» atrae solo por el parecido del nombre. «Corpus» es cuerpo: protege la libertad física de quien está detenido ilegalmente. «Data» es datos: protege la información personal. Recordar el significado de la palabra latina resuelve la duda."
+    },
+    {
+      "id": "SOC-037",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "componente": "Constitución Política y derechos",
+      "tema": "Libertad de expresión y buen nombre",
+      "dificultad": 4,
+      "contexto": "Un creador de contenido publicó un video en el que acusa a un tendero de su barrio de vender productos vencidos, sin mostrar ninguna prueba. El tendero pidió que lo retiraran.\n\n**Seguidora del creador:** «Obligarlo a borrar el video es censura. La Constitución garantiza la libertad de expresión».\n\n**Abogado del tendero:** «La libertad de informar no cubre acusaciones sin sustento. Ese video está destruyendo el buen nombre de mi cliente».",
+      "enunciado": "¿Cuál afirmación describe mejor la situación?",
+      "opciones": [
+        "Las dos posturas invocan derechos constitucionales, y la falta de pruebas pesa a favor del tendero.",
+        "Solo la seguidora se apoya en la Constitución, porque el buen nombre no es un derecho.",
+        "Solo el abogado se apoya en la Constitución, porque la libertad de expresión no es fundamental.",
+        "El conflicto debe resolverse con una consulta popular entre los vecinos."
+      ],
+      "correcta": 0,
+      "explicacion": "La libertad de expresión e información está en el artículo 20 y el derecho al buen nombre en el artículo 15: los dos son fundamentales, así que no gana quien cite un artículo, sino quien tenga el mejor argumento en el caso concreto. El mismo artículo 20 protege la información veraz e imparcial; por eso, cuando alguien presenta como hecho una acusación grave sin ninguna prueba, la balanza se inclina hacia el buen nombre del afectado.",
+      "trampa": "Los distractores que dicen «solo una postura se apoya en la Constitución» son la trampa típica de los conflictos entre derechos. En casos así casi nunca hay un derecho contra un no derecho: hay dos derechos que chocan y que se ponderan según los hechos; aquí, la ausencia de pruebas."
+    },
+    {
+      "id": "SOC-038",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "componente": "Constitución Política y derechos",
+      "tema": "Órganos de control y Fiscalía",
+      "dificultad": 5,
+      "enunciado": "Un funcionario de un ministerio recibió un soborno para entregarle un contrato a una empresa, y la obra quedó a medias con el dinero ya pagado. ¿Qué papel le corresponde a cada entidad frente a este mismo hecho?",
+      "opciones": [
+        "La Procuraduría investiga el delito, la Contraloría la falta disciplinaria y la Fiscalía el daño a los recursos públicos.",
+        "La Contraloría investiga el delito, la Fiscalía la falta disciplinaria y la Procuraduría el daño a los recursos públicos.",
+        "La Fiscalía investiga el delito, la Procuraduría la falta disciplinaria y la Contraloría el daño a los recursos públicos.",
+        "Solo la Fiscalía actúa, porque un mismo hecho no puede investigarse dos veces."
+      ],
+      "correcta": 2,
+      "explicacion": "Un solo hecho puede generar tres responsabilidades distintas, cada una con su autoridad. La Fiscalía investiga el soborno como delito y acusa ante un juez penal (artículo 250). La Procuraduría investiga y sanciona al funcionario por faltar a sus deberes como servidor público (artículo 277). La Contraloría establece la responsabilidad fiscal para recuperar el dinero público perdido (artículos 267 y 268). Son procesos que corren en paralelo.",
+      "trampa": "El distractor «un mismo hecho no puede investigarse dos veces» usa mal la garantía del artículo 29, que prohíbe juzgar a alguien dos veces por el mismo hecho. La Corte Constitucional ha explicado que esa garantía no impide que un hecho tenga a la vez consecuencias penales, disciplinarias y fiscales, porque cada proceso protege un bien jurídico distinto."
+    },
+    {
+      "id": "SOC-039",
+      "competencia": "Pensamiento social",
+      "componente": "El espacio, el territorio, el ambiente y la población",
+      "tema": "Regiones naturales de Colombia",
+      "dificultad": 2,
+      "enunciado": "Una región de Colombia se caracteriza por tener uno de los niveles de lluvia más altos del planeta, selva húmeda, ríos caudalosos como el Atrato y el San Juan, y una población mayoritariamente afrodescendiente. Se trata de la región",
+      "opciones": [
+        "Andina.",
+        "de la Orinoquía.",
+        "Caribe.",
+        "Pacífica."
+      ],
+      "correcta": 3,
+      "explicacion": "La región Pacífica, que incluye el Chocó y la franja costera de Valle del Cauca, Cauca y Nariño, es una de las zonas más lluviosas del mundo y una de las más biodiversas. La mayoría de su población es afrodescendiente, en buena parte descendiente de las personas esclavizadas que fueron llevadas a trabajar en las minas de oro durante la Colonia.",
+      "trampa": "El distractor «Caribe» atrae porque esa región también tiene una población afrodescendiente numerosa y porque el Atrato desemboca en el golfo de Urabá, en el mar Caribe. Pero la combinación de lluvias extremas, selva húmeda y el río San Juan apunta sin duda al Pacífico. Usa todas las pistas juntas, no una sola."
+    },
+    {
+      "id": "SOC-040",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "componente": "El espacio, el territorio, el ambiente y la población",
+      "tema": "Pisos térmicos",
+      "dificultad": 3,
+      "enunciado": "Colombia está en la zona intertropical, donde el sol calienta con fuerza todo el año; sin embargo, tiene nevados como el del Ruiz y la Sierra Nevada del Cocuy. La razón principal es que",
+      "opciones": [
+        "el país tiene cuatro estaciones y en el invierno nieva en las montañas.",
+        "la temperatura disminuye a medida que aumenta la altitud sobre el nivel del mar.",
+        "las corrientes frías del océano Pacífico congelan las cumbres de la cordillera.",
+        "los nevados están en el sur del país, que queda más cerca del Polo Sur."
+      ],
+      "correcta": 1,
+      "explicacion": "En Colombia el clima depende sobre todo de la altitud: en promedio, la temperatura baja unos 6 °C por cada 1.000 metros que se sube. Por eso, en un mismo departamento hay tierra caliente, templada, fría y páramo, y las cumbres que pasan de unos 4.800 a 5.000 metros conservan nieve todo el año. Esa escala de climas por altura es lo que se conoce como pisos térmicos.",
+      "trampa": "El distractor de las «cuatro estaciones» es la confusión más común: en Colombia no hay estaciones como en los países de latitudes altas, sino temporadas de lluvia y temporadas secas. Lo que la gente llama «invierno» en Colombia es la temporada de lluvias, no una época de frío con nieve."
+    },
+    {
+      "id": "SOC-041",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "componente": "El espacio, el territorio, el ambiente y la población",
+      "tema": "Páramos y agua",
+      "dificultad": 4,
+      "enunciado": "El páramo de Santurbán, entre Santander y Norte de Santander, abastece de agua a buena parte del área metropolitana de Bucaramanga. Desde una mirada sistémica, la protección de ese páramo concierne también a los habitantes de la ciudad porque",
+      "opciones": [
+        "el páramo capta y regula el agua que después llega a los acueductos de la ciudad.",
+        "los habitantes de Bucaramanga son los dueños legales de las tierras del páramo.",
+        "en la ciudad se consume el oro que se extrae en la zona del páramo.",
+        "el páramo produce la mayor parte de los alimentos que se venden en la ciudad."
+      ],
+      "correcta": 0,
+      "explicacion": "Los páramos funcionan como esponjas: sus suelos y su vegetación, como los frailejones, retienen el agua de la lluvia y la niebla y la sueltan poco a poco hacia quebradas y ríos que alimentan los acueductos. Por eso lo que pasa en la alta montaña —minería, ganadería, quemas— repercute en el agua que sale por la llave en una ciudad a decenas de kilómetros. Pensar de forma sistémica es ver esa conexión entre lugares distintos.",
+      "trampa": "El distractor de que los bumangueses son «dueños legales» del páramo confunde tener interés con tener propiedad. A una persona le puede afectar profundamente un territorio que no es suyo; justamente eso hace que el páramo sea un asunto de todos los que dependen de su agua."
+    },
+    {
+      "id": "SOC-042",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "componente": "El espacio, el territorio, el ambiente y la población",
+      "tema": "Densidad de población",
+      "dificultad": 3,
+      "contexto": "Datos aproximados de dos departamentos (cifras redondeadas):\n\n| Departamento | Superficie (km²) | Población (habitantes) |\n|---|---|---|\n| Atlántico | 3.400 | 2.800.000 |\n| Amazonas | 110.000 | 80.000 |\n\nDos estudiantes interpretan la tabla.\n\n**Ana:** «Amazonas tiene mucho más espacio por persona, pero Atlántico concentra muchísimos más habitantes en cada kilómetro cuadrado».\n\n**Luis:** «Como Amazonas es mucho más grande, tiene que tener más habitantes que Atlántico».",
+      "enunciado": "¿Cuál evaluación de las dos interpretaciones es correcta?",
+      "opciones": [
+        "Las dos son correctas, porque cada una mira un dato distinto de la tabla.",
+        "Solo la de Luis es correcta, porque a mayor superficie, mayor población.",
+        "Solo la de Ana es correcta, porque Atlántico es mucho más denso que Amazonas.",
+        "Ninguna es correcta, porque la tabla no permite comparar la población."
+      ],
+      "correcta": 2,
+      "explicacion": "La densidad de población es el número de habitantes dividido entre la superficie. Atlántico: 2.800.000 ÷ 3.400 ≈ 824 habitantes por km². Amazonas: 80.000 ÷ 110.000 ≈ 0,7 habitantes por km². Ana lee bien la tabla. Luis supone que un territorio más grande debe tener más gente, y la tabla muestra lo contrario: Amazonas es unas treinta y dos veces más grande, pero Atlántico tiene treinta y cinco veces más habitantes.",
+      "trampa": "El distractor «las dos son correctas porque miran datos distintos» suena conciliador, pero la afirmación de Luis no es un punto de vista: es un dato verificable y la tabla lo desmiente. Respetar distintas interpretaciones no significa aceptar las que contradicen la evidencia."
+    },
+    {
+      "id": "SOC-043",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "componente": "El espacio, el territorio, el ambiente y la población",
+      "tema": "Fenómeno de El Niño",
+      "dificultad": 4,
+      "enunciado": "Durante un fenómeno de El Niño intenso, el Gobierno colombiano suele pedir a los hogares y a las empresas que ahorren energía eléctrica. La cadena que explica esa petición es",
+      "opciones": [
+        "El Niño trae más lluvias → los ríos se desbordan → las redes eléctricas se dañan.",
+        "El Niño enfría el país → aumenta el uso de calentadores → la demanda de energía se dispara.",
+        "El Niño reduce el petróleo disponible → suben los combustibles → las plantas eléctricas se apagan.",
+        "El Niño reduce las lluvias → baja el nivel de los embalses → las hidroeléctricas generan menos."
+      ],
+      "correcta": 3,
+      "explicacion": "En Colombia, El Niño suele traer menos lluvias y temperaturas más altas en buena parte de las regiones Andina y Caribe. Como la mayor parte de la electricidad del país se produce en centrales hidroeléctricas, cuando bajan los embalses hay menos agua para generar, y el sistema tiene que ahorrar o recurrir a plantas térmicas, que son más costosas. En 1992 una sequía de este tipo llevó a un racionamiento de energía en todo el país.",
+      "trampa": "El distractor de «más lluvias» describe a La Niña, el fenómeno opuesto, que en Colombia trae lluvias intensas e inundaciones. Confundir los dos es el error más frecuente: El Niño seca, La Niña inunda."
+    },
+    {
+      "id": "SOC-044",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "componente": "El espacio, el territorio, el ambiente y la población",
+      "tema": "Deforestación en la Amazonía",
+      "dificultad": 5,
+      "contexto": "Dos posturas sobre la deforestación en el sur del Meta y el norte del Guaviare.\n\n**Campesino de la zona:** «Aquí tumbamos monte porque no hay otra forma de mantener a la familia. Sin vías para sacar la cosecha, lo único que da plata es meter unas vacas».\n\n**Investigadora ambiental:** «La mayor parte de lo que se deforesta no son parcelas familiares. Son grandes extensiones que se talan para acaparar tierra y venderla después para ganadería, con dinero de personas que no viven en la zona».",
+      "enunciado": "¿Cuál de estos datos ayudaría más a evaluar cuál de las dos posturas explica mejor la deforestación en esa zona?",
+      "opciones": [
+        "El número de especies de árboles que hay en la Amazonía colombiana.",
+        "El tamaño de los predios deforestados y quiénes figuran como sus dueños.",
+        "La temperatura promedio de la región durante los últimos diez años.",
+        "El año en que llegó la ganadería a Colombia durante la Colonia."
+      ],
+      "correcta": 1,
+      "explicacion": "Las dos posturas coinciden en que detrás de la tala está la ganadería, pero difieren en quién deforesta y por qué: familias que subsisten o grandes capitales que acaparan tierra. Saber si los predios talados son pequeños o enormes, y si sus dueños viven allí o lejos, pone a prueba justamente ese punto de desacuerdo. Un dato es útil cuando puede darle la razón a una postura o a la otra.",
+      "trampa": "El distractor de las especies de árboles atrae porque habla de la Amazonía y suena «ambiental», pero sirve igual para las dos posturas: no dice nada sobre quién tala ni por qué. Antes de elegir un dato, pregúntate: ¿cambiaría la conclusión según lo que diga?"
+    },
+    {
+      "id": "SOC-045",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "componente": "El espacio, el territorio, el ambiente y la población",
+      "tema": "Ordenamiento territorial y riesgo",
+      "dificultad": 3,
+      "enunciado": "Hace veinte años, un municipio permitió construir barrios en la orilla de un río que se desborda en las temporadas de lluvia. Hoy, en cada temporada invernal hay familias damnificadas y el municipio gasta en atención de emergencias. ¿Qué enseña este caso?",
+      "opciones": [
+        "Que una decisión sobre el uso del suelo puede generar costos sociales y económicos muchos años después.",
+        "Que las inundaciones son imprevisibles y que ninguna decisión del municipio habría podido evitar los daños.",
+        "Que el problema es solo de las familias afectadas, porque ellas eligieron libremente vivir en ese lugar.",
+        "Que el problema se resuelve con más ayudas humanitarias en cada temporada de lluvias."
+      ],
+      "correcta": 0,
+      "explicacion": "El río se desbordaba antes de que existieran los barrios: el riesgo era conocido. La decisión de permitir construir allí produjo, años después, damnificados, gastos de emergencia y pérdidas. Por eso existe el plan de ordenamiento territorial (Ley 388 de 1997), que define qué zonas de un municipio se pueden ocupar y cuáles no, por amenaza de inundación o de deslizamiento. Una mirada sistémica conecta la decisión de ayer con el problema de hoy.",
+      "trampa": "El distractor de las «ayudas humanitarias» atrae porque responde a una necesidad real y urgente, pero solo atiende el síntoma: habría que repetirlas cada temporada. La pregunta pide entender la causa, que está en la decisión sobre el uso del suelo."
+    },
+    {
+      "id": "SOC-046",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "componente": "El poder, la economía y las organizaciones sociales",
+      "tema": "Oferta y demanda",
+      "dificultad": 3,
+      "enunciado": "Una helada en el altiplano cundiboyacense quemó buena parte de los cultivos de papa. Si la demanda se mantiene igual, lo más probable es que en las semanas siguientes",
+      "opciones": [
+        "el precio de la papa baje, porque hay menos papa para vender.",
+        "el precio de la papa no cambie, porque los precios los fija el Gobierno.",
+        "el precio de la papa suba, porque hay menos oferta para la misma demanda.",
+        "la gente compre más papa que antes, porque escasea."
+      ],
+      "correcta": 2,
+      "explicacion": "Cuando la cantidad disponible de un producto cae y la cantidad que la gente quiere comprar sigue igual, los compradores compiten por menos unidades y el precio sube. Ese es el efecto de una reducción de la oferta. Además, el alza puede llevar a algunas familias a reemplazar la papa por otros alimentos, como la yuca o el plátano: un cambio en un mercado repercute en otros.",
+      "trampa": "El distractor «baja, porque hay menos papa» convierte la cantidad en precio sin razonar. Menos producto disponible no abarata: lo encarece. Y el distractor de que el Gobierno fija los precios no aplica en Colombia a la papa, cuyo precio se forma en el mercado."
+    },
+    {
+      "id": "SOC-047",
+      "competencia": "Pensamiento social",
+      "componente": "El poder, la economía y las organizaciones sociales",
+      "tema": "Elección presidencial",
+      "dificultad": 3,
+      "enunciado": "En la primera vuelta de una elección presidencial en Colombia, ningún candidato obtuvo la mitad más uno de los votos. De acuerdo con el artículo 190 de la Constitución,",
+      "opciones": [
+        "gana el candidato que haya sacado más votos, aunque no tenga la mayoría absoluta.",
+        "el Congreso elige al presidente entre los dos candidatos más votados.",
+        "se repite la primera vuelta con todos los candidatos inscritos.",
+        "tres semanas después se vota de nuevo, solo entre los dos candidatos más votados."
+      ],
+      "correcta": 3,
+      "explicacion": "El artículo 190 dice que el presidente se elige por la mitad más uno de los votos que depositen los ciudadanos. Si nadie alcanza esa mayoría, se hace una nueva votación tres semanas más tarde, en la que solo participan los dos candidatos con las votaciones más altas, y gana el que obtenga más votos. Así, nadie llega a la Casa de Nariño solo por ser el más votado en una primera vuelta dividida: necesita la mitad más uno o ganar la segunda vuelta frente a un único rival.",
+      "trampa": "El distractor de que «el Congreso elige» viene de sistemas de otros países: en la Constitución de 1991 al presidente lo eligen directamente los ciudadanos, en primera o en segunda vuelta. Y el de «gana el que tenga más votos» describe una mayoría simple, que en la elección presidencial colombiana no alcanza en primera vuelta."
+    },
+    {
+      "id": "SOC-048",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "componente": "El poder, la economía y las organizaciones sociales",
+      "tema": "Libre comercio",
+      "dificultad": 4,
+      "contexto": "Opiniones sobre un tratado de libre comercio (TLC) que elimina aranceles entre Colombia y otro país.\n\n**Exportadora de flores:** «Con el TLC nuestras flores entran sin pagar aranceles. Vamos a vender más y a contratar más gente».\n\n**Productor de leche:** «Ahora va a llegar leche en polvo importada, más barata porque en ese país la producción recibe subsidios. Muchos pequeños productores no vamos a aguantar esa competencia».",
+      "enunciado": "Al comparar las dos opiniones se puede afirmar que",
+      "opciones": [
+        "las dos rechazan el tratado, aunque por razones distintas.",
+        "solo la exportadora tiene razón, porque el libre comercio beneficia a todos.",
+        "ambas asumen que el tratado abre el mercado y lo juzgan según su sector.",
+        "las dos creen que el tratado no cambiará el empleo en el país."
+      ],
+      "correcta": 2,
+      "explicacion": "Ninguna de las dos discute que el TLC elimina aranceles: la exportadora lo celebra porque le abre un mercado, y el productor lo teme porque abre el suyo a la competencia extranjera. Lo que cambia es el lugar desde el que cada una mira: un mismo tratado crea ganadores y perdedores según el sector. Identificar ese interés detrás de cada opinión es parte de analizar perspectivas.",
+      "trampa": "El distractor «solo la exportadora tiene razón» toma partido con una generalización («beneficia a todos») que el propio texto desmiente: el productor de leche describe un perjuicio concreto. Las preguntas de perspectivas no piden escoger un ganador, sino entender de dónde sale cada postura."
+    },
+    {
+      "id": "SOC-049",
+      "competencia": "Pensamiento reflexivo y sistémico",
+      "componente": "El poder, la economía y las organizaciones sociales",
+      "tema": "Organización de las Naciones Unidas",
+      "dificultad": 4,
+      "enunciado": "La ONU se creó en 1945 para mantener la paz y la seguridad internacionales. Sin embargo, su Consejo de Seguridad a veces no logra aprobar medidas frente a una guerra, aunque la mayoría de sus miembros esté de acuerdo. Esto ocurre porque",
+      "opciones": [
+        "cualquiera de los cinco miembros permanentes puede vetar una resolución.",
+        "las resoluciones necesitan la aprobación unánime de todos los países del mundo.",
+        "el secretario general tiene la última palabra y puede anular las votaciones.",
+        "la Asamblea General debe ratificar cada resolución antes de que se aplique."
+      ],
+      "correcta": 0,
+      "explicacion": "El Consejo de Seguridad tiene quince miembros: diez elegidos por periodos de dos años y cinco permanentes, que son Estados Unidos, Rusia, China, Francia y el Reino Unido. Para aprobar una decisión de fondo se necesitan nueve votos a favor y que ninguno de los cinco permanentes vote en contra. Ese poder de veto refleja el reparto de poder que dejó la Segunda Guerra Mundial, y explica por qué el Consejo se bloquea cuando un miembro permanente está involucrado en un conflicto o protege a un aliado.",
+      "trampa": "El distractor de la «unanimidad de todos los países» exagera la regla: no hace falta que todos estén de acuerdo, basta con que uno de los cinco permanentes vote en contra para frenar la resolución. Ojo: la abstención de un miembro permanente no cuenta como veto."
+    },
+    {
+      "id": "SOC-050",
+      "competencia": "Interpretación y análisis de perspectivas",
+      "componente": "El poder, la economía y las organizaciones sociales",
+      "tema": "Descentralización y elección de alcaldes",
+      "dificultad": 4,
+      "contexto": "Hasta 1988, en Colombia los alcaldes eran nombrados por los gobernadores (el de Bogotá, por el presidente). A los gobernadores, a su vez, los nombraba el presidente, y solo se empezaron a elegir con la Constitución de 1991. Una reforma constitucional de 1986 estableció la elección popular de alcaldes, y la primera se hizo en 1988.\n\n**Politóloga:** «La elección popular acercó el poder a la gente: ahora el alcalde le rinde cuentas a quien vota por él y no a quien lo nombraba desde arriba».\n\n**Periodista regional:** «En varias zonas del país, grupos armados presionaron a candidatos y votantes, así que la elección no siempre fue libre».",
+      "enunciado": "¿Qué relación hay entre las dos posturas?",
+      "opciones": [
+        "Se contradicen, porque si la reforma fue buena no pudo haber presiones de grupos armados sobre los votantes.",
+        "Son compatibles: una valora el propósito de la reforma y la otra señala obstáculos en su aplicación.",
+        "Las dos rechazan la elección popular y piden que los gobernadores vuelvan a nombrar a los alcaldes.",
+        "Las dos afirman que la reforma no cambió nada en la forma de gobernar los municipios."
+      ],
+      "correcta": 1,
+      "explicacion": "La politóloga habla del diseño de la reforma: elegir al alcalde cambia a quién le rinde cuentas. El periodista habla de las condiciones reales en que se aplicó: en algunas regiones la violencia limitó la libertad del voto. Ambas cosas pueden ser ciertas a la vez. Distinguir entre lo que una norma busca y lo que pasa al aplicarla es clave para analizar cualquier reforma.",
+      "trampa": "El distractor «se contradicen» supone que una reforma es buena o mala del todo. Una crítica a cómo se aplicó algo no niega su propósito, y señalar un problema no equivale a pedir que se elimine: el periodista nunca propone volver a nombrar alcaldes."
     }
   ]
 }

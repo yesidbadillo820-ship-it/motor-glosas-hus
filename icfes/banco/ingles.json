@@ -86,8 +86,8 @@
       "opciones": [
         "No, thanks. I've just had one.",
         "Yes, I did it yesterday.",
-        "No, I don't know him.",
-        "Yes, it is very far."
+        "No, I don't know him very well.",
+        "Yes, it is very far from my house."
       ],
       "correcta": 0,
       "explicacion": "«Would you like…?» es un ofrecimiento y se responde aceptando o rechazando. «No, thanks. I've just had one» rechaza y además explica por qué, que es lo natural en una conversación.",
@@ -139,8 +139,8 @@
       "enunciado": "Choose the best answer to complete the dialogue.",
       "opciones": [
         "It opens at eight in the morning.",
-        "Yes, I read a book last night.",
-        "No, I don't like libraries very much.",
+        "Yes, I read a very good book there last night.",
+        "No, I don't like going to libraries very much.",
         "Sure. It's next to the bank, on your right."
       ],
       "correcta": 3,
@@ -174,9 +174,9 @@
       "contexto": "Read the conversation.\n\n**Laura:** Hi, Daniel. You look worried. What's wrong?\n**Daniel:** I have my English exam next week and I haven't started studying yet.\n**Laura:** Don't panic. How much time do you have every day?\n**Daniel:** About an hour, maybe two on weekends.\n**Laura:** That's enough if you use it well. I'd start with the parts you always get wrong.\n**Daniel:** That would be the long readings. I never finish them in time.\n**Laura:** Then practise those with a clock. Reading faster comes with practice, not with luck.",
       "enunciado": "What does Laura advise Daniel to do first?",
       "opciones": [
-        "To study for more hours every day.",
+        "To study for more hours every day, even on weekends.",
         "To start with the parts he usually gets wrong.",
-        "To take the exam on another date.",
+        "To ask the teacher to move the exam to another date.",
         "To read only on weekends."
       ],
       "correcta": 1,
@@ -282,9 +282,9 @@
       "contexto": "Read the text.\n\n**The Lost City**\n\nDeep in the Sierra Nevada de Santa Marta, in northern Colombia, lies an archaeological site known as Ciudad Perdida, or the Lost City. It was built by the Tayrona people around 800 AD, which makes it roughly 650 years older than Machu Picchu. The site was abandoned during the Spanish conquest and remained hidden by the jungle until 1972, when a group of treasure hunters found its stone stairway by accident.\n\nToday the only way to reach the city is on foot. The trek takes four days and covers about 46 kilometres through humid forest, with several river crossings. Visitors must go with an authorised guide, and the indigenous communities that still live in the area close the path for one month every year so that the site can rest.\n\nTourism has brought income to nearby villages, but it has also brought concern. Local leaders argue that the mountain is sacred and that the number of visitors should stay limited, even if that means earning less money.",
       "enunciado": "What is the text mainly about?",
       "opciones": [
-        "The history of the Spanish conquest in Colombia.",
-        "How to become an authorised tourist guide.",
-        "The best hiking routes in South America.",
+        "The history of the Spanish conquest in the north of Colombia.",
+        "How to become an authorised tourist guide in the Sierra Nevada.",
+        "The best hiking routes in South America for experienced walkers.",
         "An ancient site in Colombia and the debate about its tourism."
       ],
       "correcta": 3,
@@ -398,6 +398,546 @@
       "correcta": 1,
       "explicacion": "En el primer condicional, la parte del «if» va en presente simple y la otra en futuro con «will», aunque las dos hablen del futuro: «If it rains…, we will cancel…». Es una de las reglas más preguntadas del examen.",
       "trampa": "El distractor «will rain» es el error más común, porque la oración habla de mañana y uno quiere poner futuro en las dos partes. Después de «if» nunca va «will» en este tipo de condicional."
+    },
+    {
+      "id": "ING-023",
+      "competencia": "Comprensión de textos cortos y avisos",
+      "componente": "Avisos y frases cotidianas",
+      "tema": "Dónde se ve un aviso",
+      "dificultad": 2,
+      "contexto": "Read this notice:\n\n**FASTEN YOUR SEATBELT WHEN THE SIGN IS ON. THE CABIN CREW WILL SERVE DRINKS AFTER TAKE-OFF.**",
+      "enunciado": "Where can you see this notice?",
+      "opciones": [
+        "On a plane.",
+        "In a taxi.",
+        "At a bus station.",
+        "In a cinema."
+      ],
+      "correcta": 0,
+      "explicacion": "Las pistas que deciden son «cabin crew» (la tripulación de cabina, los auxiliares de vuelo) y «take-off» (el despegue). Solo un avión despega y lleva una tripulación que sirve bebidas, así que el aviso está en un avión.",
+      "trampa": "El distractor «In a taxi» atrae porque en un taxi también se usa cinturón («seatbelt»). Pero un taxi no despega ni tiene tripulación. En las preguntas de «where», busca la palabra que solo encaja en un lugar, no la que encaja en varios."
+    },
+    {
+      "id": "ING-024",
+      "competencia": "Comprensión de textos cortos y avisos",
+      "componente": "Avisos y frases cotidianas",
+      "tema": "Dónde se ve un aviso",
+      "dificultad": 3,
+      "contexto": "Read this notice:\n\n**STUDENTS MAY BORROW UP TO THREE BOOKS AT A TIME. PLEASE RETURN THEM WITHIN TWO WEEKS.**",
+      "enunciado": "Where can you see this notice?",
+      "opciones": [
+        "In a bookshop.",
+        "In a school library.",
+        "In a bank.",
+        "In a post office."
+      ],
+      "correcta": 1,
+      "explicacion": "«Borrow» es «pedir prestado» y «return» es «devolver»: los libros se piden prestados y se devuelven en dos semanas. Eso pasa en una biblioteca, y «students» indica que es la de un colegio o una universidad.",
+      "trampa": "El distractor «In a bookshop» engancha por la palabra «books», pero en una librería los libros se compran, no se prestan. Y «In a bank» atrae a quien asocia «borrow» con pedir un préstamo de plata: el aviso habla de libros, no de dinero."
+    },
+    {
+      "id": "ING-025",
+      "competencia": "Comprensión de textos cortos y avisos",
+      "componente": "Avisos y frases cotidianas",
+      "tema": "Avisos de normas",
+      "dificultad": 3,
+      "contexto": "You see this notice at a swimming pool:\n\n**CHILDREN UNDER 12 MUST BE ACCOMPANIED BY AN ADULT**",
+      "enunciado": "What does the notice say?",
+      "opciones": [
+        "Only children under 12 can use this pool.",
+        "Children over 12 must swim with an adult.",
+        "Children younger than 12 cannot come in alone.",
+        "Adults are not allowed to swim with children."
+      ],
+      "correcta": 2,
+      "explicacion": "«Under 12» significa «menores de 12 años» y «must be accompanied by an adult» quiere decir «deben venir con un adulto». Por tanto, un niño de menos de 12 años no puede entrar solo a la piscina.",
+      "trampa": "El distractor «Children over 12» cambia «under» (menos de) por «over» (más de), dos palabras que se confunden con facilidad. En los avisos con edades, horas o precios, revisa la preposición: ella decide a quién aplica la regla."
+    },
+    {
+      "id": "ING-026",
+      "competencia": "Comprensión de textos cortos y avisos",
+      "componente": "Avisos y frases cotidianas",
+      "tema": "Avisos comerciales",
+      "dificultad": 4,
+      "contexto": "You see this sign in a shoe shop:\n\n**SALE! UP TO 50% OFF ALL SPORTS SHOES — UNTIL SUNDAY**",
+      "enunciado": "What does the sign mean?",
+      "opciones": [
+        "Every pair of sports shoes is half price.",
+        "Sports shoes will cost 50% more after the sale ends on Sunday.",
+        "The shop is closed until Sunday, when the sale of sports shoes begins.",
+        "Sports shoes are on sale, with a maximum discount of 50%."
+      ],
+      "correcta": 3,
+      "explicacion": "«Off» indica un descuento y «up to» significa «hasta»: el 50 % es el descuento MÁXIMO, así que puede haber pares con menos rebaja. «Until Sunday» dice hasta cuándo dura la promoción.",
+      "trampa": "El distractor «Every pair… is half price» ignora «up to». Sin esas dos palabras el aviso diría que todo está a mitad de precio; con ellas, el 50 % es solo el tope. Es un truco muy común de los avisos de rebajas, en inglés y en español («hasta 50 %»)."
+    },
+    {
+      "id": "ING-027",
+      "competencia": "Comprensión de textos cortos y avisos",
+      "componente": "Avisos y frases cotidianas",
+      "tema": "Notas y mensajes cortos",
+      "dificultad": 3,
+      "contexto": "You receive this message from your football coach:\n\n«Hi team! Because of the rain, Saturday's match has been put off until Sunday. Same time (3 p.m.), same field. Don't forget your water bottles. — Coach Rodríguez»",
+      "enunciado": "What has changed?",
+      "opciones": [
+        "The day of the match.",
+        "The time of the match.",
+        "The place where they will play.",
+        "The things players must bring."
+      ],
+      "correcta": 0,
+      "explicacion": "«Put off» es un phrasal verb que significa «aplazar»: el partido pasa del sábado al domingo. El mismo mensaje aclara lo que NO cambia: «same time, same field», la misma hora y la misma cancha.",
+      "trampa": "El distractor «The time of the match» atrae porque el mensaje trae una hora escrita (3 p.m.) y uno asume que si aparece es porque cambió. Lee lo que acompaña al dato: «same time» dice justamente que la hora sigue igual."
+    },
+    {
+      "id": "ING-028",
+      "competencia": "Uso del idioma en contexto",
+      "componente": "Vocabulario en contexto",
+      "tema": "Relacionar palabras con definiciones",
+      "dificultad": 3,
+      "contexto": "Read the description:\n\n«This person writes news stories and reports for a newspaper, a radio station or a news website.»",
+      "enunciado": "Which word matches the description?",
+      "opciones": [
+        "librarian",
+        "journalist",
+        "publisher",
+        "postman"
+      ],
+      "correcta": 1,
+      "explicacion": "«Journalist» es «periodista»: la persona que escribe noticias y reportajes para un periódico, la radio o un portal de noticias. En esta parte del examen la clave es leer la definición completa y buscar la palabra que cumple TODO lo que dice.",
+      "trampa": "El distractor «publisher» se parece a «publicar» y por eso atrae, pero es la editorial: la empresa o la persona que publica y vende libros o revistas, no quien escribe las noticias. «Librarian» (bibliotecario) también engancha por estar relacionado con la lectura."
+    },
+    {
+      "id": "ING-029",
+      "competencia": "Uso del idioma en contexto",
+      "componente": "Vocabulario en contexto",
+      "tema": "Relacionar palabras con definiciones",
+      "dificultad": 2,
+      "contexto": "Read the description:\n\n«It is an official document with your photo and your nationality. You must show it to travel to another country.»",
+      "enunciado": "Which word matches the description?",
+      "opciones": [
+        "ticket",
+        "suitcase",
+        "passport",
+        "map"
+      ],
+      "correcta": 2,
+      "explicacion": "«Passport» es el pasaporte: un documento oficial, con foto y nacionalidad, que se presenta para viajar a otro país. Las tres pistas de la definición (oficial, con foto y nacionalidad, para viajar al exterior) solo las cumple él.",
+      "trampa": "El distractor «ticket» atrae porque también se necesita para viajar, pero es el tiquete o pasaje: no es un documento oficial ni lleva tu foto ni tu nacionalidad. Cuando dos palabras encajan con parte de la definición, gana la que encaja con toda."
+    },
+    {
+      "id": "ING-030",
+      "competencia": "Uso del idioma en contexto",
+      "componente": "Vocabulario en contexto",
+      "tema": "Falsos amigos",
+      "dificultad": 3,
+      "contexto": "My sister is four months ______, so the baby will be born in March.",
+      "enunciado": "Choose the option that best completes the sentence.",
+      "opciones": [
+        "embarrassed",
+        "ashamed",
+        "excited",
+        "pregnant"
+      ],
+      "correcta": 3,
+      "explicacion": "«Pregnant» significa «embarazada», y «four months pregnant» es la forma normal de decir «con cuatro meses de embarazo». La segunda parte de la oración (el bebé nacerá en marzo) lo confirma.",
+      "trampa": "El distractor «embarrassed» es un falso amigo clásico: suena a «embarazada», pero significa «avergonzada» (igual que «ashamed»). Las palabras que se parecen al español no siempre significan lo mismo: si una suena demasiado obvia, desconfía."
+    },
+    {
+      "id": "ING-031",
+      "competencia": "Uso del idioma en contexto",
+      "componente": "Vocabulario en contexto",
+      "tema": "Phrasal verbs",
+      "dificultad": 4,
+      "contexto": "My grandmother ______ my little brother in the afternoons, while my parents are at work.",
+      "enunciado": "Choose the option that best completes the sentence.",
+      "opciones": [
+        "looks after",
+        "looks for",
+        "looks like",
+        "looks forward to"
+      ],
+      "correcta": 0,
+      "explicacion": "«Look after» significa «cuidar a alguien»: la abuela cuida al hermanito mientras los papás trabajan. La partícula cambia todo el sentido del verbo «look», por eso estos verbos se aprenden completos y con un ejemplo.",
+      "trampa": "El distractor «looks for» atrae porque, traducido palabra por palabra, parece «mirar por», y en español «mirar por alguien» sí significa cuidarlo. «Look for» es buscar algo perdido; «look like», parecerse; «look forward to», esperar algo con ganas. Solo «look after» es cuidar."
+    },
+    {
+      "id": "ING-032",
+      "competencia": "Comprensión de conversaciones",
+      "componente": "Diálogos cortos",
+      "tema": "Pedir permiso",
+      "dificultad": 4,
+      "contexto": "**Sofía:** It's really hot in here. Do you mind if I open the window?\n**Mr. Pérez:** ______________",
+      "enunciado": "Choose the best answer to complete the dialogue.",
+      "opciones": [
+        "Yes, please open it.",
+        "Not at all. Go ahead.",
+        "No, I don't have one.",
+        "I'm fine, thank you."
+      ],
+      "correcta": 1,
+      "explicacion": "«Do you mind if…?» significa literalmente «¿te molesta si…?». Para dar permiso hay que decir que NO molesta: «Not at all» (para nada) y «Go ahead» (adelante, hágale). Es una fórmula de cortesía muy frecuente en las conversaciones.",
+      "trampa": "El distractor «Yes, please open it» suena amable, pero se contradice: responder «yes» a «do you mind?» es decir «sí, me molesta», y enseguida pide que la abra. Con «mind», el sí y el no funcionan al revés de lo que uno espera."
+    },
+    {
+      "id": "ING-033",
+      "competencia": "Comprensión de conversaciones",
+      "componente": "Diálogos cortos",
+      "tema": "Describir personas",
+      "dificultad": 3,
+      "contexto": "**Camila:** I'm meeting your brother at the airport tomorrow, but I've never seen him. What does he look like?\n**Juan:** ______________",
+      "enunciado": "Choose the best answer to complete the dialogue.",
+      "opciones": [
+        "He likes football and video games.",
+        "He works in a bank in Cali.",
+        "He's tall and has short curly hair.",
+        "He's fine, thanks for asking."
+      ],
+      "correcta": 2,
+      "explicacion": "«What does he look like?» pregunta por el aspecto físico: «¿cómo es (físicamente)?». Por eso la respuesta describe la estatura y el pelo. El contexto lo refuerza: Camila necesita reconocerlo en el aeropuerto.",
+      "trampa": "El distractor «He likes football…» cae en la trampa del parecido: «What does he like?» (¿qué le gusta?) y «What does he look like?» (¿cómo es?) se diferencian en una sola palabra. Lee la pregunta completa antes de mirar las respuestas."
+    },
+    {
+      "id": "ING-034",
+      "competencia": "Comprensión de conversaciones",
+      "componente": "Diálogos cortos",
+      "tema": "Preguntas con how often",
+      "dificultad": 2,
+      "contexto": "**Diego:** You look very fit! How often do you go to the gym?\n**Mariana:** ______________",
+      "enunciado": "Choose the best answer to complete the dialogue.",
+      "opciones": [
+        "For two hours.",
+        "With my cousin Andrés.",
+        "By bike. It's near.",
+        "Three times a week."
+      ],
+      "correcta": 3,
+      "explicacion": "«How often» pregunta por la frecuencia: cuántas veces se hace algo. La respuesta natural es del tipo «three times a week», «every day» u «once a month».",
+      "trampa": "El distractor «For two hours» responde a «how long» (cuánto dura), y «By bike» responde a «how» (cómo llegas). Cada pregunta con «how» pide un dato distinto: fíjate en la palabra que la acompaña."
+    },
+    {
+      "id": "ING-035",
+      "competencia": "Comprensión de conversaciones",
+      "componente": "Diálogos cortos",
+      "tema": "Felicitar y consolar",
+      "dificultad": 3,
+      "contexto": "**Natalia:** Guess what? I passed my driving test this morning!\n**Andrés:** ______________",
+      "enunciado": "Choose the best answer to complete the dialogue.",
+      "opciones": [
+        "Well done! You must be really happy.",
+        "What a pity. Better luck next time.",
+        "Never mind. You can take it again.",
+        "Bless you! Do you need a tissue?"
+      ],
+      "correcta": 0,
+      "explicacion": "«Pass a test» significa «aprobar un examen», así que Natalia da una buena noticia y lo que corresponde es felicitarla: «Well done!» (¡bien hecho!). «You must be really happy» es una suposición lógica: debes de estar feliz.",
+      "trampa": "Los distractores «What a pity» y «Never mind» consuelan a alguien a quien le fue mal. Atraen a quien cree que «passed» es solo «presenté»: en inglés, presentar un examen es «take a test» y aprobarlo es «pass a test»."
+    },
+    {
+      "id": "ING-036",
+      "competencia": "Comprensión de conversaciones",
+      "componente": "Conversación",
+      "tema": "Comprensión de una conversación",
+      "dificultad": 3,
+      "contexto": "Read the conversation.\n\n**Receptionist:** Good morning, Casa Verde Hostel. How can I help you?\n**Tomás:** Hello. I'd like to book a double room for this weekend, please. Friday and Saturday night.\n**Receptionist:** Let me check… I'm afraid our double rooms are full, but we still have a bed in a shared room.\n**Tomás:** How much is that?\n**Receptionist:** It's 60,000 pesos a night, and breakfast is included.\n**Tomás:** That's fine. Is the hostel far from the main square?\n**Receptionist:** Not at all. It's a five-minute walk. And if you come by bus, we can pick you up at the station for free.\n**Tomás:** Great. I'll arrive on Friday at about nine in the evening.\n**Receptionist:** Perfect. Could I have your full name, please?",
+      "enunciado": "Why can't Tomás get a double room?",
+      "opciones": [
+        "Because they are too expensive for him.",
+        "Because all of them are already taken.",
+        "Because he will arrive too late on Friday.",
+        "Because the hostel only has shared rooms."
+      ],
+      "correcta": 1,
+      "explicacion": "La recepcionista lo dice: «I'm afraid our double rooms are full». «Full» es «llenas», «sin cupo», y «I'm afraid…» no tiene nada que ver con el miedo: es la forma cortés de dar una mala noticia («me temo que…»).",
+      "trampa": "El distractor «too expensive» inventa una razón que nadie da: Tomás ni siquiera pregunta el precio de la habitación doble. Y «the hostel only has shared rooms» contradice el diálogo: dobles sí hay, pero están ocupadas. Responde con lo que dicen, no con lo que podría pasar."
+    },
+    {
+      "id": "ING-037",
+      "competencia": "Comprensión de conversaciones",
+      "componente": "Conversación",
+      "tema": "Cifras en una conversación",
+      "dificultad": 4,
+      "contexto": "Read the conversation.\n\n**Receptionist:** Good morning, Casa Verde Hostel. How can I help you?\n**Tomás:** Hello. I'd like to book a double room for this weekend, please. Friday and Saturday night.\n**Receptionist:** Let me check… I'm afraid our double rooms are full, but we still have a bed in a shared room.\n**Tomás:** How much is that?\n**Receptionist:** It's 60,000 pesos a night, and breakfast is included.\n**Tomás:** That's fine. Is the hostel far from the main square?\n**Receptionist:** Not at all. It's a five-minute walk. And if you come by bus, we can pick you up at the station for free.\n**Tomás:** Great. I'll arrive on Friday at about nine in the evening.\n**Receptionist:** Perfect. Could I have your full name, please?",
+      "enunciado": "How much will Tomás pay for his stay?",
+      "opciones": [
+        "60,000 pesos in total.",
+        "120,000 pesos, plus the cost of breakfast.",
+        "120,000 pesos, breakfast included.",
+        "180,000 pesos, breakfast included."
+      ],
+      "correcta": 2,
+      "explicacion": "Tomás reserva dos noches (viernes y sábado) y cada noche cuesta 60.000 pesos: 2 × 60.000 = 120.000. Además, la recepcionista aclara que «breakfast is included», es decir, el desayuno ya va incluido en ese precio.",
+      "trampa": "El distractor «60,000 pesos in total» toma el precio de UNA noche como si fuera el total. «Plus the cost of breakfast» ignora la palabra «included», y «180,000» cuenta una noche de más. En las preguntas con cifras, junta todos los datos antes de responder."
+    },
+    {
+      "id": "ING-038",
+      "competencia": "Comprensión de conversaciones",
+      "componente": "Conversación",
+      "tema": "Expresiones en una conversación",
+      "dificultad": 4,
+      "contexto": "Read the conversation.\n\n**Receptionist:** Good morning, Casa Verde Hostel. How can I help you?\n**Tomás:** Hello. I'd like to book a double room for this weekend, please. Friday and Saturday night.\n**Receptionist:** Let me check… I'm afraid our double rooms are full, but we still have a bed in a shared room.\n**Tomás:** How much is that?\n**Receptionist:** It's 60,000 pesos a night, and breakfast is included.\n**Tomás:** That's fine. Is the hostel far from the main square?\n**Receptionist:** Not at all. It's a five-minute walk. And if you come by bus, we can pick you up at the station for free.\n**Tomás:** Great. I'll arrive on Friday at about nine in the evening.\n**Receptionist:** Perfect. Could I have your full name, please?",
+      "enunciado": "When the receptionist answers «Not at all», she means that the hostel",
+      "opciones": [
+        "is not near any interesting places.",
+        "has no rooms at all this weekend.",
+        "does not offer transport from the station.",
+        "is very close to the main square."
+      ],
+      "correcta": 3,
+      "explicacion": "Tomás pregunta si el hostal queda lejos («Is the hostel far…?») y ella contesta «Not at all»: «para nada», «en absoluto». Es decir, NO queda lejos, y lo confirma enseguida: «It's a five-minute walk», a cinco minutos a pie.",
+      "trampa": "El distractor «has no rooms at all» engancha porque repite las palabras «at all». Pero «not at all» responde a la pregunta inmediatamente anterior: hay que mirar qué se acababa de preguntar. Una expresión negativa puede dar una noticia positiva."
+    },
+    {
+      "id": "ING-039",
+      "competencia": "Comprensión de conversaciones",
+      "componente": "Conversación",
+      "tema": "Comprensión de una conversación",
+      "dificultad": 3,
+      "contexto": "Read the conversation.\n\n**Valentina:** Have you decided what to do after finishing school?\n**Sebastián:** Not yet. My parents want me to study law in Bogotá, but I'm not sure.\n**Valentina:** Why not? You're good at debating.\n**Sebastián:** I know, but what I really enjoy is cooking. I've been helping at my uncle's restaurant every weekend since I was fifteen.\n**Valentina:** Then why don't you study gastronomy? There's a good programme here in Bucaramanga.\n**Sebastián:** I've thought about it. The problem is that my dad thinks cooking isn't a real career.\n**Valentina:** Take him to your uncle's restaurant on a Saturday. It's always full! Maybe he'll change his mind.\n**Sebastián:** You're right. I'll talk to him tonight, while I still feel brave.",
+      "enunciado": "Why is Sebastián not sure about studying law?",
+      "opciones": [
+        "Because he is not good at debating.",
+        "Because what he enjoys most is cooking.",
+        "Because his parents do not want him to go to Bogotá.",
+        "Because his uncle offered him a job."
+      ],
+      "correcta": 1,
+      "explicacion": "Sebastián lo explica con «I know, but what I really enjoy is cooking»: reconoce que es bueno para debatir, pero lo que de verdad le gusta es cocinar. El «but» marca dónde está su verdadera razón.",
+      "trampa": "El distractor «he is not good at debating» dice lo contrario del diálogo: Valentina afirma que sí es bueno y él responde «I know». El de los papás también se invierte: ellos SÍ quieren que estudie en Bogotá. Muchos distractores toman palabras del texto y les cambian el sentido."
+    },
+    {
+      "id": "ING-040",
+      "competencia": "Comprensión de conversaciones",
+      "componente": "Conversación",
+      "tema": "Presente perfecto continuo",
+      "dificultad": 4,
+      "contexto": "Read the conversation.\n\n**Valentina:** Have you decided what to do after finishing school?\n**Sebastián:** Not yet. My parents want me to study law in Bogotá, but I'm not sure.\n**Valentina:** Why not? You're good at debating.\n**Sebastián:** I know, but what I really enjoy is cooking. I've been helping at my uncle's restaurant every weekend since I was fifteen.\n**Valentina:** Then why don't you study gastronomy? There's a good programme here in Bucaramanga.\n**Sebastián:** I've thought about it. The problem is that my dad thinks cooking isn't a real career.\n**Valentina:** Take him to your uncle's restaurant on a Saturday. It's always full! Maybe he'll change his mind.\n**Sebastián:** You're right. I'll talk to him tonight, while I still feel brave.",
+      "enunciado": "How long has Sebastián been helping at his uncle's restaurant?",
+      "opciones": [
+        "Since he was fifteen years old.",
+        "For fifteen years.",
+        "Only for the last weekend.",
+        "Since his uncle opened it last year."
+      ],
+      "correcta": 0,
+      "explicacion": "Él dice «I've been helping… since I was fifteen». «Since» marca el punto de partida (desde que tenía quince años) y el presente perfecto continuo («I've been helping») indica que empezó entonces y todavía lo hace.",
+      "trampa": "El distractor «For fifteen years» confunde la edad con la duración: «since I was fifteen» dice cuándo empezó, no cuánto tiempo lleva. «For» va con duraciones (for two years) y «since» con puntos de partida (since 2023, since I was fifteen)."
+    },
+    {
+      "id": "ING-041",
+      "competencia": "Comprensión de conversaciones",
+      "componente": "Conversación",
+      "tema": "Actitud de un hablante",
+      "dificultad": 4,
+      "contexto": "Read the conversation.\n\n**Valentina:** Have you decided what to do after finishing school?\n**Sebastián:** Not yet. My parents want me to study law in Bogotá, but I'm not sure.\n**Valentina:** Why not? You're good at debating.\n**Sebastián:** I know, but what I really enjoy is cooking. I've been helping at my uncle's restaurant every weekend since I was fifteen.\n**Valentina:** Then why don't you study gastronomy? There's a good programme here in Bucaramanga.\n**Sebastián:** I've thought about it. The problem is that my dad thinks cooking isn't a real career.\n**Valentina:** Take him to your uncle's restaurant on a Saturday. It's always full! Maybe he'll change his mind.\n**Sebastián:** You're right. I'll talk to him tonight, while I still feel brave.",
+      "enunciado": "What is Valentina's attitude towards Sebastián's plans?",
+      "opciones": [
+        "She is critical of his wish to cook.",
+        "She is not interested in his problem.",
+        "She is worried that he will fail.",
+        "She is supportive and gives him ideas."
+      ],
+      "correcta": 3,
+      "explicacion": "Valentina lo anima en toda la conversación: le recuerda que es bueno para debatir, le propone estudiar gastronomía en Bucaramanga y le da una idea para convencer al papá («Take him to your uncle's restaurant»). Esa actitud, en inglés, es «supportive»: de apoyo.",
+      "trampa": "El distractor «critical» atrae por su primera pregunta, «Why not?», que puede sonar a reproche. Pero no lo critica: le pregunta por qué duda de una carrera para la que tiene talento. Para la actitud de alguien, mira la conversación completa, no una sola frase."
+    },
+    {
+      "id": "ING-042",
+      "competencia": "Uso del idioma en contexto",
+      "componente": "Gramática en contexto",
+      "tema": "Pasado simple",
+      "dificultad": 3,
+      "contexto": "Read the text and choose the best option for each gap.\n\n**My first trip to the sea**\n\nLast December, my family and I (1) ______ to Cartagena for the first time. We live in Tunja, so I (2) ______ seen the sea before that trip. On our first morning there, we walked along the beach (3) ______ the sun was rising. It was the most beautiful thing I have ever seen. I want to go back next December, but my parents say we (4) ______ save money first.",
+      "enunciado": "Which option best completes gap (1)?",
+      "opciones": [
+        "have travelled",
+        "travel",
+        "travelled",
+        "were travel"
+      ],
+      "correcta": 2,
+      "explicacion": "«Last December» es un momento terminado del pasado, y con tiempos terminados el inglés usa el pasado simple: «travelled». En inglés británico se dobla la l (travelled); en el estadounidense se escribe traveled.",
+      "trampa": "El distractor «have travelled» atrae porque en español a veces decimos «hemos viajado». Pero el presente perfecto no se usa con expresiones de tiempo terminado como «last December», «yesterday» o «in 2020»: esa expresión obliga al pasado simple."
+    },
+    {
+      "id": "ING-043",
+      "competencia": "Uso del idioma en contexto",
+      "componente": "Gramática en contexto",
+      "tema": "Pasado perfecto",
+      "dificultad": 5,
+      "contexto": "Read the text and choose the best option for each gap.\n\n**My first trip to the sea**\n\nLast December, my family and I (1) ______ to Cartagena for the first time. We live in Tunja, so I (2) ______ seen the sea before that trip. On our first morning there, we walked along the beach (3) ______ the sun was rising. It was the most beautiful thing I have ever seen. I want to go back next December, but my parents say we (4) ______ save money first.",
+      "enunciado": "Which option best completes gap (2)?",
+      "opciones": [
+        "had never",
+        "have never",
+        "has never",
+        "was never"
+      ],
+      "correcta": 0,
+      "explicacion": "Quien escribe cuenta algo anterior a otro hecho pasado: antes de ese viaje de diciembre, nunca había visto el mar. Lo anterior a un pasado se dice con el pasado perfecto, «had» + participio («had never seen»). Las palabras «before that trip» son la pista.",
+      "trampa": "El distractor «have never» sería correcto si hoy todavía no conociera el mar, pero el texto dice que ya lo vio en Cartagena. «Has never» falla además por concordancia (con «I» va «have»), y «was never seen» sería una voz pasiva: aquí el que mira es él."
+    },
+    {
+      "id": "ING-044",
+      "competencia": "Uso del idioma en contexto",
+      "componente": "Gramática en contexto",
+      "tema": "Conectores de tiempo",
+      "dificultad": 4,
+      "contexto": "Read the text and choose the best option for each gap.\n\n**My first trip to the sea**\n\nLast December, my family and I (1) ______ to Cartagena for the first time. We live in Tunja, so I (2) ______ seen the sea before that trip. On our first morning there, we walked along the beach (3) ______ the sun was rising. It was the most beautiful thing I have ever seen. I want to go back next December, but my parents say we (4) ______ save money first.",
+      "enunciado": "Which option best completes gap (3)?",
+      "opciones": [
+        "during",
+        "while",
+        "because of",
+        "despite"
+      ],
+      "correcta": 1,
+      "explicacion": "Después del espacio viene una oración completa, con sujeto y verbo: «the sun was rising». Para unir dos acciones que pasan al mismo tiempo con una oración así se usa «while» (mientras), que suele ir con el pasado continuo («was rising»).",
+      "trampa": "El distractor «during» significa casi lo mismo que «while», y por eso atrae. La diferencia es gramatical: «during», «because of» y «despite» van con un sustantivo («during the sunrise»), y «while» con una oración («while the sun was rising»)."
+    },
+    {
+      "id": "ING-045",
+      "competencia": "Uso del idioma en contexto",
+      "componente": "Gramática en contexto",
+      "tema": "Obligación con have to",
+      "dificultad": 3,
+      "contexto": "Read the text and choose the best option for each gap.\n\n**My first trip to the sea**\n\nLast December, my family and I (1) ______ to Cartagena for the first time. We live in Tunja, so I (2) ______ seen the sea before that trip. On our first morning there, we walked along the beach (3) ______ the sun was rising. It was the most beautiful thing I have ever seen. I want to go back next December, but my parents say we (4) ______ save money first.",
+      "enunciado": "Which option best completes gap (4)?",
+      "opciones": [
+        "must to",
+        "has to",
+        "having to",
+        "have to"
+      ],
+      "correcta": 3,
+      "explicacion": "Para hablar de una obligación se usa «have to» + verbo («we have to save money»), y con el sujeto «we» va «have», no «has». La frase dice que ahorrar es una condición necesaria antes de volver.",
+      "trampa": "El distractor «must to» mezcla dos estructuras: «must» también expresa obligación, pero nunca lleva «to» («we must save», no «we must to save»). Es un error muy común porque se le pega a «must» el «to» de «have to»."
+    },
+    {
+      "id": "ING-046",
+      "competencia": "Uso del idioma en contexto",
+      "componente": "Gramática en contexto",
+      "tema": "Voz pasiva",
+      "dificultad": 4,
+      "contexto": "Coffee ______ in many regions of Colombia, such as Huila, Caldas and Quindío, and then it is sold all over the world.",
+      "enunciado": "Choose the option that best completes the sentence.",
+      "opciones": [
+        "produces",
+        "is producing",
+        "is produced",
+        "has produce"
+      ],
+      "correcta": 2,
+      "explicacion": "El café no produce nada: alguien lo produce. Cuando lo importante es la cosa que recibe la acción, se usa la voz pasiva: «be» + participio («is produced»). La segunda parte de la oración usa la misma estructura («it is sold»), y eso confirma el patrón.",
+      "trampa": "El distractor «produces» diría que el café produce algo, como si fuera él el que trabaja. Es la trampa típica de la voz pasiva: pregúntate si el sujeto hace la acción o la recibe. Si la recibe, va «be» + participio."
+    },
+    {
+      "id": "ING-047",
+      "competencia": "Uso del idioma en contexto",
+      "componente": "Gramática en contexto",
+      "tema": "Pronombres relativos",
+      "dificultad": 2,
+      "contexto": "The teacher ______ helped me prepare for the Saber 11 exam is from Pasto.",
+      "enunciado": "Choose the option that best completes the sentence.",
+      "opciones": [
+        "who",
+        "which",
+        "where",
+        "whose"
+      ],
+      "correcta": 0,
+      "explicacion": "Para hablar de una persona se usa el pronombre relativo «who» (también valdría «that», que no aparece entre las opciones). Aquí «who» reemplaza a «the teacher» y es el sujeto de «helped».",
+      "trampa": "El distractor «which» es el relativo de cosas y animales, no de personas. «Where» se usa para lugares y «whose» indica posesión («the teacher whose class I like»). Primero pregúntate de qué habla el relativo: persona, cosa, lugar o dueño."
+    },
+    {
+      "id": "ING-048",
+      "competencia": "Uso del idioma en contexto",
+      "componente": "Gramática en contexto",
+      "tema": "Cuantificadores",
+      "dificultad": 3,
+      "contexto": "There isn't ______ milk in the fridge. Can you buy some on your way home?",
+      "enunciado": "Choose the option that best completes the sentence.",
+      "opciones": [
+        "many",
+        "a few",
+        "few",
+        "much"
+      ],
+      "correcta": 3,
+      "explicacion": "«Milk» es un sustantivo incontable (no se dice «two milks»), y con los incontables en oraciones negativas se usa «much». «Many», «a few» y «few» son para cosas que sí se cuentan, como «eggs» o «apples».",
+      "trampa": "El distractor «many» atrae porque en español decimos «mucha leche» y «muchos huevos» con la misma palabra. En inglés la palabra cambia: «much milk», «many eggs». Pregúntate si eso se puede contar de uno en uno."
+    },
+    {
+      "id": "ING-049",
+      "competencia": "Comprensión de textos largos",
+      "componente": "Texto informativo",
+      "tema": "Propósito de un texto",
+      "dificultad": 3,
+      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body releases melatonin, the hormone that makes us feel sleepy, later in the evening than in childhood, often around two hours later. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
+      "enunciado": "What is the main purpose of the text?",
+      "opciones": [
+        "To prove that most teenagers are lazy and need stricter rules at home.",
+        "To explain why teenagers often sleep too little and what could help.",
+        "To describe how school buses work and why they leave so early.",
+        "To ask parents to buy fewer phones, tablets and other electronic devices."
+      ],
+      "correcta": 1,
+      "explicacion": "El texto explica una causa (en la adolescencia el cuerpo produce la melatonina más tarde), muestra la consecuencia (dormir mucho menos de lo recomendado) y termina con posibles soluciones (clases más tarde y apagar pantallas). El propósito tiene que abarcar las tres partes.",
+      "trampa": "El distractor «To prove that most teenagers are lazy and need stricter rules at home» es justo la idea que el texto desmiente desde la segunda frase («Science says otherwise»). Y el de comprar menos aparatos exagera el consejo final, que solo habla de apagar las pantallas una hora antes de dormir."
+    },
+    {
+      "id": "ING-050",
+      "competencia": "Comprensión de textos largos",
+      "componente": "Texto informativo",
+      "tema": "Vocabulario en un texto",
+      "dificultad": 4,
+      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body releases melatonin, the hormone that makes us feel sleepy, later in the evening than in childhood, often around two hours later. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
+      "enunciado": "In the first paragraph, «Science says otherwise» means that science",
+      "opciones": [
+        "agrees with what many parents think about teenagers.",
+        "has not studied teenagers' sleep yet.",
+        "does not agree with what many parents think.",
+        "thinks that only some teenagers are lazy."
+      ],
+      "correcta": 2,
+      "explicacion": "«Otherwise» significa aquí «lo contrario» u «otra cosa». La frase anterior presenta lo que creen los padres (que los adolescentes son perezosos) y «Science says otherwise» anuncia que la ciencia no está de acuerdo; el resto del párrafo da la razón: la melatonina.",
+      "trampa": "El distractor «thinks that only some teenagers are lazy» suaviza la idea en vez de contradecirla, y por eso parece prudente. Pero el texto no dice que algunos sean perezosos: dice que la causa es biológica. Cuando no conozcas una palabra, lee lo que viene después: el texto suele explicarla."
+    },
+    {
+      "id": "ING-051",
+      "competencia": "Comprensión de textos largos",
+      "componente": "Texto informativo",
+      "tema": "Función de un ejemplo",
+      "dificultad": 4,
+      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body releases melatonin, the hormone that makes us feel sleepy, later in the evening than in childhood, often around two hours later. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
+      "enunciado": "Why does the writer mention a student who falls asleep at midnight and gets up at half past five?",
+      "opciones": [
+        "To show that school buses leave too early and should change their timetable.",
+        "To prove that the body starts producing melatonin at exactly midnight.",
+        "To describe a student who gets bad grades in his maths and English classes.",
+        "To give an example of a student who sleeps much less than recommended."
+      ],
+      "correcta": 3,
+      "explicacion": "Justo antes del ejemplo, el texto dice cuánto recomiendan dormir los médicos (de ocho a diez horas). El estudiante del ejemplo duerme solo cinco horas y media: el caso sirve para mostrar qué tan lejos queda la realidad de la recomendación.",
+      "trampa": "El distractor de los buses toma un detalle del ejemplo («to catch the school bus») y lo convierte en la razón de mencionarlo. Pregúntate qué idea apoya el ejemplo: aquí es la falta de sueño, no el horario del transporte."
+    },
+    {
+      "id": "ING-052",
+      "competencia": "Comprensión de textos largos",
+      "componente": "Texto informativo",
+      "tema": "Inferencia y postura del autor",
+      "dificultad": 5,
+      "contexto": "Read the text.\n\n**Why teenagers are always tired**\n\nMany parents think that teenagers find it hard to get up in the morning because they are lazy. Science says otherwise. During adolescence, the body releases melatonin, the hormone that makes us feel sleepy, later in the evening than in childhood, often around two hours later. As a result, a fifteen-year-old who goes to bed at ten o'clock may lie awake for a long time, even if he or she really wants to sleep.\n\nThe problem is that school does not wait. Doctors recommend between eight and ten hours of sleep a night for people aged 13 to 18, but a student who falls asleep at midnight and gets up at half past five to catch the school bus sleeps only five and a half hours. After several weeks, this lack of sleep affects memory, mood and concentration.\n\nSome schools have tried starting classes later, and the first results are encouraging: students arrive on time more often and pay more attention in class. However, changing the timetable is not easy, because it also affects parents' working hours and school transport. Meanwhile, experts suggest a simple habit that anyone can start tonight: switching off screens an hour before going to bed.",
+      "enunciado": "Which statement would the writer probably agree with?",
+      "opciones": [
+        "Teenagers who go to bed at ten always fall asleep quickly.",
+        "Schools should never change their timetables.",
+        "A small daily habit can help while bigger changes take time.",
+        "Screens are the only reason why teenagers feel tired."
+      ],
+      "correcta": 2,
+      "explicacion": "El último párrafo reconoce que cambiar el horario escolar es difícil («not easy») y, mientras tanto («meanwhile»), propone un hábito sencillo que se puede empezar esa misma noche. Eso es decir que un hábito pequeño ayuda mientras llegan los cambios grandes.",
+      "trampa": "El distractor de las pantallas como única causa exagera el consejo final: el texto explica que la causa principal es biológica (la melatonina llega más tarde) y presenta las pantallas solo como algo que ayuda. Palabras absolutas como «only», «always» o «never» suelen delatar a los distractores en este tipo de pregunta."
     }
   ]
 }

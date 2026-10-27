@@ -11,6 +11,7 @@ from app.models.db import UsuarioRecord, GlosaRecord
 from app.repositories.conciliacion_repository import ConciliacionRepository
 from app.repositories.audit_repository import AuditRepository
 from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin, get_usuario_actual
+from app.services.errores_de_archivo import mensaje_al_leer_excel
 
 router = APIRouter(prefix="/conciliaciones", tags=["conciliacion"])
 
@@ -749,7 +750,13 @@ async def _preparar_entrada(db, facturas, archivo_eps, encabezado):
     # de 11.239 renglones, varios segundos): se hace en otro hilo para que la
     # página siga atendiendo a los demás mientras tanto (23-10-2026).
     if crudo_eps and crudo_eps != crudo:
-        lista, filas_eps = await asyncio.to_thread(_lista_y_eps, crudo, crudo_eps)
+        lista, filas_eps = await asyncio.to_thread(
+            _lista_y_eps,
+            crudo,
+            crudo_eps,
+            nombre_facturas=principal.filename or "",
+            nombre_eps=otro.filename or "",
+        )
         resultado = await asyncio.to_thread(
             lambda: armador.armar(
                 lista, filas_eps, encabezado, memoria=armador.memoria_de(db, lista)
@@ -772,7 +779,12 @@ async def _preparar_entrada(db, facturas, archivo_eps, encabezado):
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001 - un libro dañado: se dice cuál fue el motivo
-        raise HTTPException(400, f"No se pudo leer el archivo: {e}") from e
+        # 24-10-2026: con contraseña o en .xls el motivo era «File is not a
+        # zip file»; ahora se dice qué hacer (ver `errores_de_archivo`).
+        raise HTTPException(
+            400,
+            mensaje_al_leer_excel(e, principal.filename, f"No se pudo leer el archivo: {e}"),
+        ) from e
 
 
 def _entrada_json(entrada) -> dict:
@@ -789,18 +801,29 @@ def _entrada_json(entrada) -> dict:
     }
 
 
-def _lista_y_eps(crudo_facturas: bytes, crudo_eps: bytes) -> tuple[list[str], list[dict]]:
+def _lista_y_eps(
+    crudo_facturas: bytes,
+    crudo_eps: bytes,
+    *,
+    nombre_facturas: str = "",
+    nombre_eps: str = "",
+) -> tuple[list[str], list[dict]]:
     """La lista de facturas y el consolidado de la EPS, ya leídos y validados.
 
     Los errores dicen QUÉ hacer, porque un 422 pelado deja al auditor
-    mirando la pantalla sin saber cuál de los dos archivos estaba mal.
+    mirando la pantalla sin saber cuál de los dos archivos estaba mal. Por
+    eso llegan los nombres (24-10-2026): el aviso de un Excel que no abre
+    dice cuál de los dos es.
     """
     from app.services import acta_conciliacion_armar as armador
 
     try:
         lista = armador.leer_lista_facturas(crudo_facturas)
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(400, f"No se pudo leer la lista de facturas: {e}") from e
+        raise HTTPException(
+            400,
+            mensaje_al_leer_excel(e, nombre_facturas, f"No se pudo leer la lista de facturas: {e}"),
+        ) from e
     if not lista:
         raise HTTPException(
             422,
@@ -811,7 +834,10 @@ def _lista_y_eps(crudo_facturas: bytes, crudo_eps: bytes) -> tuple[list[str], li
     try:
         filas_eps, _ = armador.leer_archivo_eps(crudo_eps)
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(400, f"No se pudo leer el archivo de la EPS: {e}") from e
+        raise HTTPException(
+            400,
+            mensaje_al_leer_excel(e, nombre_eps, f"No se pudo leer el archivo de la EPS: {e}"),
+        ) from e
     if not filas_eps:
         raise HTTPException(
             422,
@@ -855,6 +881,8 @@ def _mesa_json(db, mesa) -> dict:
     lineas = svc_mesa.lineas_de(db, mesa.id)
     quien = svc_mesa.tipo_de_entidad(mesa)
     cerrada = mesa.estado == svc_mesa.MESA_CERRADA
+    # Lo demás de la hoja de trabajo, solo para consulta (MC-20/MC-21).
+    consulta_titulos, consulta = svc_mesa.consulta_para_la_pantalla(lineas)
     return {
         "id": mesa.id,
         "estado": mesa.estado,
@@ -876,6 +904,7 @@ def _mesa_json(db, mesa) -> dict:
         "firmas": svc_mesa.firmas_de(mesa),
         "casillas_de_firma": list(svc_mesa.CASILLAS_DE_FIRMA),
         "resumen": svc_mesa.resumen(db, mesa.id),
+        "consulta_titulos": consulta_titulos,
         "lineas": [
             {
                 "id": x.id,
@@ -914,6 +943,8 @@ def _mesa_json(db, mesa) -> dict:
                 "centro_costo": x.centro_costo or "",
                 "cuenta_contable": x.cuenta_contable or "",
                 "concepto_nota": x.concepto_nota or "",
+                # Valores en el orden de `consulta_titulos`, o null.
+                "consulta": consulta.get(x.id),
             }
             for x in lineas
         ],
@@ -1265,25 +1296,37 @@ async def mesa_completar_con_hoja(
 
     _mesa_o_404(db, mesa_id)
     crudo, _con_macros = await _leer_upload_acta(archivo)
-    try:
-        entrada = armador.preparar_un_archivo(crudo, armador.Encabezado())
-    except ValueError as e:
-        raise HTTPException(422, str(e)) from e
-    except Exception as e:  # noqa: BLE001 - un libro dañado: se dice cuál fue el motivo
-        raise HTTPException(400, f"No se pudo leer el archivo: {e}") from e
-    if entrada.forma != armador.FORMA_HOJA_DE_TRABAJO:
-        # El acta que descarga la mesa no trae la nota crédito de la factura:
-        # completar con ella la dejaría en blanco en toda la mesa.
-        raise HTTPException(
-            422,
-            f"Ese archivo es un acta (hoja «{entrada.hoja}»), no la hoja de trabajo de la "
-            "EPS. Para completar la mesa se sube la hoja de trabajo con la que se abrió.",
-        )
-    r = svc_mesa.completar_con_hoja(db, mesa_id, entrada.resultado.acta.lineas)
-    if r.get("estado") == "cerrada":
-        raise HTTPException(409, r.get("detalle", "La mesa está cerrada."))
-    r["hoja"] = entrada.hoja
-    return {**r, "mesa": _mesa_json(db, _mesa_o_404(db, mesa_id))}
+
+    def _completar() -> dict:
+        # Leer la hoja (la del 22-10-2026 tiene 11.239 renglones), emparejar y
+        # devolver la mesa es trabajo pesado: va en otro hilo para que la
+        # página siga atendiendo a los demás (23-10-2026).
+        try:
+            entrada = armador.preparar_un_archivo(crudo, armador.Encabezado())
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        except Exception as e:  # noqa: BLE001 - un libro dañado: se dice cuál fue el motivo
+            raise HTTPException(
+                400,
+                mensaje_al_leer_excel(e, archivo.filename, f"No se pudo leer el archivo: {e}"),
+            ) from e
+        if entrada.forma != armador.FORMA_HOJA_DE_TRABAJO:
+            # El acta que descarga la mesa no trae la nota crédito de la factura:
+            # completar con ella la dejaría en blanco en toda la mesa.
+            raise HTTPException(
+                422,
+                f"Ese archivo es un acta (hoja «{entrada.hoja}»), no la hoja de trabajo de la "
+                "EPS. Para completar la mesa se sube la hoja de trabajo con la que se abrió.",
+            )
+        r = svc_mesa.completar_con_hoja(db, mesa_id, entrada.resultado.acta.lineas)
+        if r.get("estado") == "cerrada":
+            raise HTTPException(409, r.get("detalle", "La mesa está cerrada."))
+        r["hoja"] = entrada.hoja
+        return {**r, "mesa": _mesa_json(db, _mesa_o_404(db, mesa_id))}
+
+    import asyncio
+
+    return await asyncio.to_thread(_completar)
 
 
 @router.post("/mesa/{mesa_id}/completar-con-mallas")
@@ -1560,22 +1603,54 @@ async def mesa_subir_soporte(
             "reabrirla, y eso lo autoriza un coordinador.",
         )
 
-    contenido = await archivo.read()
+    factura = (factura or "").strip()
+    if not factura:
+        raise HTTPException(422, "No se indicó a qué factura pertenece el soporte.")
+    nombre = archivo.filename or "archivo"
+    # 24-10-2026, inventario con evidencia: la ruta hacía archivo.read() y
+    # tenía el archivo entero en memoria antes de mirar el tope. Ahora se
+    # escribe por pedazos de 1 MB y se corta a los 50 MB mientras llega, que
+    # es lo que guardar_soporte_en_disco ya hacía y nadie llamaba.
     try:
-        return svc_mesa.subir_soporte(
-            db,
-            mesa_id=mesa_id,
-            factura=factura,
-            nombre=archivo.filename or "archivo",
-            mime=archivo.content_type or "",
-            contenido=contenido,
-            autor=current_user.email,
-            nota=nota,
+        mime, relativa, tamano, sha256 = await svc_mesa.guardar_soporte_en_disco(
+            archivo, nombre, archivo.content_type or ""
         )
     except svc_mesa.SoporteRechazado as e:
         # 422 y no 500: el archivo está mal, el motor no. El texto del
         # motivo es el que ve el auditor en pantalla.
         raise HTTPException(422, str(e))
+    try:
+        return svc_mesa.registrar_soporte(
+            db,
+            mesa_id=mesa_id,
+            factura=factura,
+            nombre=nombre,
+            mime=mime,
+            ruta_relativa=relativa,
+            tamano=tamano,
+            sha256=sha256,
+            autor=current_user.email,
+            nota=nota,
+        )
+    except Exception:
+        # Sin su renglón en la base, el archivo no lo encuentra nadie. Pero si
+        # el error llegó después de guardar el renglón, el archivo se queda:
+        # borrarlo dejaba un soporte listado que ya no se puede bajar
+        # (revisión en contra del 24-10-2026).
+        from app.models.db import SoporteMesaRecord
+
+        try:
+            db.rollback()
+            guardado = (
+                db.query(SoporteMesaRecord.id)
+                .filter(SoporteMesaRecord.ruta_relativa == relativa)
+                .first()
+            )
+        except Exception:  # noqa: BLE001 — sin poder mirar, el archivo se queda
+            guardado = True
+        if not guardado:
+            (svc_mesa.carpeta_de_soportes() / relativa).unlink(missing_ok=True)
+        raise
 
 
 @router.get("/mesa/{mesa_id}/soportes-subidos/{soporte_id}")

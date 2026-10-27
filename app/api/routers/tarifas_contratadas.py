@@ -57,6 +57,28 @@ def _parsear_fecha_opcional(v: str) -> Optional[datetime]:
     return None
 
 
+# 24-10-2026. Los avisos le pedían al auditor «Pase eps_override=NOMBRE como
+# query param», que es como se llama el dato por dentro. Él no ve eso: ve una
+# casilla en la pantalla de Tarifas. Estos son los nombres de esas casillas,
+# copiados de static/index.html (la prueba comprueba que sigan siendo iguales).
+_CASILLA_EPS_EXCEL = "EPS (opcional, solo si el Excel no la trae clara)"
+_CASILLA_EPS_CSV = "EPS por defecto (si el CSV no trae columna eps)"
+
+
+def _aviso_no_se_guardo(eps: str) -> str:
+    """Lo que ve el auditor cuando la base de datos no acepta el guardado.
+
+    24-10-2026. Antes salía «Error al guardar: …» con la consulta SQL en
+    inglés pegada: no decía qué pasó ni qué hacer. La traza sigue yendo al
+    registro del servidor, para quien la tenga que revisar.
+    """
+    return (
+        f"No se guardaron las tarifas nuevas de {eps}: la base de datos no aceptó "
+        "el cambio. Las tarifas que ya había siguen como estaban. Vuelva a importar "
+        "el archivo; si se repite, mande un pantallazo de este aviso."
+    )
+
+
 # ─── Endpoints ───────────────────────────────────────────────────────────────
 
 
@@ -216,13 +238,17 @@ async def importar_csv(
         )
     if "eps" not in col_map and not eps_default:
         raise HTTPException(
-            400, "El CSV no trae columna 'eps'. Pase eps_default=NOMBRE como query param."
+            400,
+            f"El CSV no trae la columna 'eps'. Escriba el nombre de la EPS en la casilla "
+            f"«{_CASILLA_EPS_CSV}» y vuelva a importar el archivo.",
         )
 
     fuente = archivo.filename[:300]
     creadas = 0
     actualizadas = 0
     errores: list[str] = []
+    # Para decirle en el aviso de qué EPS no se guardaron las tarifas.
+    eps_del_archivo: set[str] = set()
     for idx, fila in enumerate(reader, start=2):  # start=2 porque fila 1 = encabezados
         try:
             cups_val = (fila.get(col_map["cups"]) or "").strip()
@@ -240,6 +266,7 @@ async def importar_csv(
             if not eps_val:
                 errores.append(f"Fila {idx}: EPS vacía y sin eps_default")
                 continue
+            eps_del_archivo.add(eps_val)
 
             contrato_val = (
                 (fila.get(col_map.get("contrato", "")) or "").strip()
@@ -305,7 +332,14 @@ async def importar_csv(
         db.commit()
     except Exception as e:
         db.rollback()
-        raise HTTPException(500, f"Error al guardar: {e}")
+        logger.error(
+            f"[TARIFAS] No se guardó el import CSV '{fuente}' de {current_user.email}: "
+            f"{type(e).__name__}: {e}"
+        )
+        eps_aviso = (
+            next(iter(eps_del_archivo)) if len(eps_del_archivo) == 1 else "las EPS de este archivo"
+        )
+        raise HTTPException(500, _aviso_no_se_guardo(eps_aviso))
 
     AuditRepository(db).registrar(
         usuario_email=current_user.email,
@@ -373,7 +407,8 @@ async def importar_excel(
 
     Auto-detecta EPS, nº de contrato y vigencia desde el encabezado de cada hoja.
     Upsert por (eps + cups + contrato). Si `reemplazar=true`, hace hard-delete
-    de las existentes para la EPS antes de insertar.
+    de las existentes para la EPS y carga las nuevas en un solo guardado: si la
+    base no lo acepta, quedan las que había.
     """
     if not archivo.filename.lower().endswith((".xlsx", ".xlsm")):
         raise HTTPException(400, "Solo se aceptan archivos .xlsx")
@@ -399,7 +434,8 @@ async def importar_excel(
     if not eps_val:
         raise HTTPException(
             400,
-            "No se pudo identificar la EPS en el Excel. Pase eps_override=NOMBRE como query param.",
+            f"No se pudo saber de qué EPS es este Excel. Escriba el nombre de la EPS en la "
+            f"casilla «{_CASILLA_EPS_EXCEL}» y vuelva a importar el archivo.",
         )
 
     # 13-08-2026. Hay anexos tarifarios que no dicen a qué contrato pertenecen
@@ -424,6 +460,11 @@ async def importar_excel(
 
     # Reemplazar: hard-delete de todas las tarifas de la EPS antes de insertar.
     # Usa la misma comparación case-insensitive que la búsqueda del motor.
+    # 24-10-2026. El borrado se guardaba solo, aquí mismo, antes de insertar
+    # las nuevas. Si después la base no aceptaba el guardado final, el
+    # rollback solo deshacía lo nuevo y la EPS quedaba SIN tarifas pactadas.
+    # Ahora borrado e inserción van en el mismo guardado (el de más abajo):
+    # o entra el archivo nuevo completo, o queda lo que había.
     eliminadas = 0
     if reemplazar:
         try:
@@ -432,14 +473,13 @@ async def importar_excel(
                 .filter(TarifaContratadaRecord.eps.ilike(eps_val))
                 .delete(synchronize_session=False)
             )
-            db.commit()
-            logger.warning(
-                f"[TARIFAS] Reemplazar=true · eliminadas {eliminadas} tarifas "
-                f"de eps='{eps_val}' por {current_user.email}"
-            )
         except Exception as e:
             db.rollback()
-            raise HTTPException(500, f"Error al borrar tarifas previas: {e}")
+            logger.error(
+                f"[TARIFAS] No se pudieron borrar las tarifas de eps='{eps_val}' "
+                f"para reemplazarlas: {type(e).__name__}: {e}"
+            )
+            raise HTTPException(500, _aviso_no_se_guardo(eps_val))
 
     creadas = 0
     actualizadas = 0
@@ -487,8 +527,21 @@ async def importar_excel(
     try:
         db.commit()
     except Exception as e:
+        # El rollback deshace también el borrado de «Reemplazar»: las
+        # tarifas que ya había siguen ahí.
         db.rollback()
-        raise HTTPException(500, f"Error al guardar: {e}")
+        logger.error(
+            f"[TARIFAS] No se guardó el import Excel '{fuente}' eps={eps_val} "
+            f"de {current_user.email} (reemplazar={reemplazar}): {type(e).__name__}: {e}"
+        )
+        raise HTTPException(500, _aviso_no_se_guardo(eps_val))
+
+    # Se avisa del borrado solo cuando de verdad quedó guardado.
+    if reemplazar:
+        logger.warning(
+            f"[TARIFAS] Reemplazar=true · eliminadas {eliminadas} tarifas "
+            f"de eps='{eps_val}' por {current_user.email}"
+        )
 
     AuditRepository(db).registrar(
         usuario_email=current_user.email,

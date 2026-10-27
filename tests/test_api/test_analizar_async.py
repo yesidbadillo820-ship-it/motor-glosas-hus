@@ -166,13 +166,23 @@ class TestElResultadoLlegaPorPeticionCorta:
 
 
 class TestUnAnalisisCaidoNoSePierdeEnSilencio:
-    def test_el_error_llega_con_su_causa(self, client, service_mock):
+    def test_el_error_llega_con_su_causa(self, client, service_mock, caplog):
+        """24-10-2026: la causa técnica ya no se le pega al aviso del auditor
+        («Error procesando análisis: <error de Python>»): va al registro del
+        servidor, y la pantalla dice qué hacer. El error sigue sin perderse en
+        silencio: llega como error, con su 500, y la causa queda registrada."""
+        import logging
+
+        from app.api.routers.analizar import ERROR_INTERNO_DEL_ANALISIS
+
+        caplog.set_level(logging.ERROR, logger="motor_glosas")
         service_mock.analizar = AsyncMock(side_effect=RuntimeError("la IA se cayó"))
         tid = client.post("/analizar/async", data=DATOS).json()["trace_id"]
         e = _esperar(client, tid)
         assert e["estado"] == "error", e
-        assert "la IA se cayó" in (e.get("detail") or "")
+        assert e.get("detail") == ERROR_INTERNO_DEL_ANALISIS
         assert e.get("status") == 500
+        assert "la IA se cayó" in caplog.text
 
 
 class TestElCaminoDeSiempreSigueIntacto:

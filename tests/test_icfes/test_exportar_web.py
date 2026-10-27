@@ -200,3 +200,41 @@ def test_exportar_dos_veces_deja_el_mismo_contenido(banco, tmp_path, config):
     primero = exportar(banco, tmp_path / "a.html", config).read_text(encoding="utf-8")
     segundo = exportar(banco, tmp_path / "b.html", config).read_text(encoding="utf-8")
     assert primero == segundo
+
+
+def test_los_datos_traen_las_lecciones(banco):
+    """Las lecciones viajan dentro del archivo: sin internet no hay otra forma."""
+    from icfes.lecciones import cargar_lecciones
+
+    datos = construir_datos(banco)
+    assert len(datos["lecciones"]) == len(cargar_lecciones())
+    for leccion in datos["lecciones"]:
+        assert leccion["tarjetas"] and leccion["chequeo"] and leccion["ejemplo"]["pasos"]
+        assert leccion["area"] in datos["areas"]
+
+
+def test_se_puede_exportar_sin_lecciones(banco, tmp_path):
+    html = exportar(banco, tmp_path / "app.html", lecciones=()).read_text(encoding="utf-8")
+    assert _leer_datos(html)["lecciones"] == []
+
+
+def test_la_app_trae_las_pantallas_del_juego(banco, tmp_path):
+    """Aprende, logros, la clase, el reto, las tarjetas y el diploma."""
+    html = exportar(banco, tmp_path / "app.html").read_text(encoding="utf-8")
+    for pantalla in ("vAprende", "vLogros", "vClase", "vReto", "vFlash", "vDiploma"):
+        assert f"function {pantalla}(" in html, f"falta la pantalla {pantalla}"
+
+
+def test_el_avance_se_guarda_en_un_solo_lugar(banco, tmp_path):
+    """Todo el juego (puntos, logros, lecciones) vive en el mismo objeto que ya
+    se guardaba: una sola escritura, protegida, y una sola copia de seguridad."""
+    html = exportar(banco, tmp_path / "app.html").read_text(encoding="utf-8")
+    assert html.count("localStorage.setItem") == 1
+
+
+def test_los_logros_no_repiten_id(banco, tmp_path):
+    html = exportar(banco, tmp_path / "app.html").read_text(encoding="utf-8")
+    bloque = html.split("const LOGROS = [", 1)[1].split("];", 1)[0]
+    ids = re.findall(r'\{id:"([a-z0-9-]+)"', bloque)
+    assert len(ids) >= 20
+    assert len(ids) == len(set(ids))

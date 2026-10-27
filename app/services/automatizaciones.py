@@ -274,6 +274,22 @@ class ErrorAutomatizacion(RuntimeError):
     """Falla previsible que se le puede explicar al auditor."""
 
 
+def _lo_que_dijo_el_bot(salida: str) -> str:
+    """Lo que el bot dijo al fallar, para el aviso de la pantalla.
+
+    Revisión en contra del 24-10-2026: se mostraban las últimas 500 letras de
+    la salida, y el aviso de SAVIA de columna faltante, que empieza diciendo
+    qué columna falta, pasa de 500. Si el bot dejó una línea «ERROR: …», va
+    esa línea entera, sin el «ERROR: »; si no, el final de la salida, como
+    antes.
+    """
+    lineas = [ln.strip() for ln in (salida or "").splitlines() if ln.strip()]
+    errores = [ln for ln in lineas if ln.upper().startswith("ERROR:")]
+    if errores:
+        return errores[-1][len("ERROR:") :].strip()[:1500]
+    return (salida or "").strip()[-500:]
+
+
 # ─── Resumen de lo que salió ──────────────────────────────────────────────
 # El archivo que produce una conversión se carga al ERP con plata adentro. La
 # regla del área es no hacer un cargue masivo sin haber mirado antes qué
@@ -469,7 +485,7 @@ def ejecutar(
         )
         if codigo not in (0, None) and not generados:
             raise ErrorAutomatizacion(
-                buffer.getvalue().strip()[-500:] or "La herramienta terminó con error"
+                _lo_que_dijo_el_bot(buffer.getvalue()) or "La herramienta terminó con error"
             )
         if not generados:
             raise ErrorAutomatizacion(

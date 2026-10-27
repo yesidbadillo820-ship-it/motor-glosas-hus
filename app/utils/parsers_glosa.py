@@ -413,6 +413,160 @@ def _es_pedazo_de_un_codigo(texto: str, ini: int, fin: int) -> bool:
     return bool(despues and _RE_BORDE_DE_CODIGO_DESPUES.search(despues))
 
 
+# Las unidades que nombra la glosa («3 UNIDADES», «CANTIDAD: 2», «5 DÍAS»).
+_RE_CANTIDAD_DE_UNIDADES = re.compile(
+    r"\b(\d{1,3})\s*(?:UNIDAD(?:ES|\(ES\))?|D[ÍI]AS?|SESIONES?)\b"
+    r"|\bCANTIDAD(?:ES)?\s*:?\s*(\d{1,3})\b",
+    re.IGNORECASE,
+)
+
+# ─── Lo cobrado y lo pactado que escribe la propia entidad (MG-13, 26-10-2026) ──
+# GL-6763: «se cobra $50.000 y esta pactado en $80.000». Las dos cifras se leen
+# por su etiqueta; el hueco entre la etiqueta y la cifra no puede cruzar la
+# etiqueta de la otra clase (en «VALOR COBRADO, ESTÁ PACTADO EN $80.000» esa
+# cifra es lo pactado, no lo cobrado).
+_CIFRA = r"\$?\s*(\d[\d.,]*\d(?:\s*MIL\b)?|\d+\s*MIL\b)"
+# El exceso glosado («MAYOR VALOR COBRADO POR $15.000», «UN MAYOR VALOR DE…»,
+# «EN EXCESO», «DIFERENCIA DE») no es lo cobrado (revisión en contra, 26-10).
+_SIN_PACTO = r"(?:(?!PACTAD|CONTRATAD|CONVENID|TARIFA|MAYOR|EXCESO|DIFERENCIA)[^\d$.;]){0,40}?"
+_SIN_COBRO = r"(?:(?!COBR|FACTUR)[^\d$.;]){0,40}?"
+_LO_COBRADO = [
+    re.compile(rf"\bSE\s+(?:COBR|FACTUR)(?:A|AN|Ó|O|ARON)\b{_SIN_PACTO}{_CIFRA}"),
+    re.compile(
+        rf"(?<!MAYOR )\bVALOR\s+(?:UNITARIO\s+)?(?:COBRAD|FACTURAD)[OA]S?\b"
+        rf"(?:\s+POR\s+(?:\w+\s+){{0,3}})?{_SIN_PACTO}{_CIFRA}"
+    ),
+    re.compile(
+        rf"(?<!MAYOR VALOR )\b(?:COBRAD|FACTURAD)[OA]S?\s+(?:POR\s+(?:\w+\s+){{0,3}})?"
+        rf"(?:EN\s+|DE\s+)?{_CIFRA}"
+    ),
+]
+_LO_PACTADO = [
+    re.compile(
+        rf"\b(?:EST[AÁ]N?|FUE|QUED[ÓO]|SE\s+ENCUENTRA)\s+(?:PACTAD|CONTRATAD|CONVENID)[OA]S?"
+        rf"\s+(?:EN|A|POR)\s+{_CIFRA}"
+    ),
+    re.compile(rf"\bLO\s+(?:PACTAD|CONTRATAD|CONVENID)O\s+(?:ES|SON|ERA|ASCIENDE\s+A)\s+{_CIFRA}"),
+    re.compile(rf"\bTARIFA\s+(?:PACTADA|CONTRATADA|CONVENIDA)\b{_SIN_COBRO}{_CIFRA}"),
+    re.compile(
+        rf"\bVALOR\s+(?:UNITARIO\s+)?(?:PACTAD|CONTRATAD|CONVENID)[OA]\b"
+        rf"(?:(?!COBR|FACTUR)[^\d$.;]){{0,140}}?{_CIFRA}"
+    ),
+    re.compile(
+        rf"\b(?:SUPERIOR|INFERIOR|MAYOR|MENOR)\s+(?:A\s+LA\s+TARIFA\s+PACTADA|AL?\s+(?:LO\s+)?"
+        rf"(?:PACTAD|CONTRATAD)O)\s+{_CIFRA}"
+    ),
+]
+_ALEGA_MAYOR_VALOR = re.compile(
+    r"MAYOR\s+VALOR|MAYOR\s+COBRO|SUPERIOR|EXCEDE|POR\s+ENCIMA|SOBRECOSTO|SOBREFACTUR"
+)
+
+
+# «SE COBRA $50.000 Y $60.000»: la cifra que sigue en la lista también es de
+# esa clase, y con dos ya no se afirma nada.
+_SIGUE_EN_LA_LISTA = re.compile(r"\s*(?:,|Y\b|E\b)\s*\$?\s*(\d[\d.,]*\d)")
+
+
+def _tiene_forma_de_plata(t: str, ini: int, fin: int) -> bool:
+    """¿El número es plata? Con «$» delante, separador de miles o «MIL», y sin
+    «%» detrás. Un CUPS, un código SOAT, un año, un porcentaje o el número de
+    una resolución no lo son (revisión en contra del 26-10: «SOAT -10%» salía
+    como $10 cobrados y «CUPS 890302» como $890.302 pactados)."""
+    crudo = t[ini:fin]
+    if re.match(r"\s*%", t[fin:]):
+        return False
+    if "MIL" in crudo or re.search(r"\d[.,]\d{3}", crudo):
+        return True
+    return "$" in t[max(0, ini - 3) : ini]
+
+
+def _tramos_por_etiqueta(patrones: list, t: str) -> dict:
+    """{inicio: (fin, valor)} de cada cifra rotulada con una de esas etiquetas."""
+    from app.utils.moneda import parse_valor_cop
+
+    vistas: dict = {}
+    for p in patrones:
+        for m in p.finditer(t):
+            if _es_pedazo_de_un_codigo(t, m.start(1), m.end(1)):
+                continue
+            if not _tiene_forma_de_plata(t, m.start(1), m.end(1)):
+                continue
+            v = float(parse_valor_cop(m.group(1)) or 0)
+            if v > 0:
+                vistas.setdefault(m.start(1), (m.end(1), v))
+                otra = _SIGUE_EN_LA_LISTA.match(t, m.end(1))
+                if otra:
+                    vistas.setdefault(
+                        otra.start(1), (otra.end(1), float(parse_valor_cop(otra.group(1)) or 0))
+                    )
+    return vistas
+
+
+def _cifras_por_etiqueta(patrones: list, t: str) -> dict:
+    return {ini: v for ini, (_fin, v) in _tramos_por_etiqueta(patrones, t).items()}
+
+
+def cobrado_y_pactado_de_la_glosa(texto: Optional[str]) -> Optional[dict]:
+    """Lo cobrado y lo pactado que escribe la propia entidad en la glosa.
+
+    Devuelve algo solo si hay UNA cifra distinta de cada clase:
+    {cobrado, pactado, relacion: MENOR|IGUAL|MAYOR (±$1), diferencia,
+    alega_mayor_valor, hay_unidades, se_contradice}. `se_contradice` es la
+    glosa de «mayor valor» cuyas propias cifras dicen que lo cobrado no supera
+    lo pactado; con unidades no se afirma (se compara una sola unidad, regla de
+    Yesid del 05-10, GL-4919). Son cifras de la entidad, no del contrato: lo
+    pactado de verdad lo dice el tarifario (pieza 3b).
+    """
+    t = re.sub(r"\s+", " ", (texto or "").upper())
+    if not t.strip():
+        return None
+    cobrado = _cifras_por_etiqueta(_LO_COBRADO, t)
+    pactado = _cifras_por_etiqueta(_LO_PACTADO, t)
+    for pos in set(cobrado) & set(pactado):  # la misma cifra no puede ser las dos
+        cobrado.pop(pos)
+        pactado.pop(pos)
+    vc, vp = set(cobrado.values()), set(pactado.values())
+    if len(vc) != 1 or len(vp) != 1:
+        return None
+    c, p = vc.pop(), vp.pop()
+    relacion = "IGUAL" if abs(c - p) <= 1 else ("MENOR" if c < p else "MAYOR")
+    alega = bool(_ALEGA_MAYOR_VALOR.search(t))
+    unidades = bool(_RE_CANTIDAD_DE_UNIDADES.search(t))
+    return {
+        "cobrado": c,
+        "pactado": p,
+        "relacion": relacion,
+        "diferencia": abs(c - p),
+        "alega_mayor_valor": alega,
+        "hay_unidades": unidades,
+        "se_contradice": alega and relacion in ("MENOR", "IGUAL") and not unidades,
+    }
+
+
+def sin_lo_cobrado_ni_lo_pactado(texto: Optional[str]) -> str:
+    """El texto con la cifra de lo cobrado y la de lo pactado borradas.
+
+    27-10-2026, GL-6763: «se cobra $50.000 y esta pactado en $80.000», sin
+    ninguna cifra rotulada como objetada, salía con «Valor objetado: $ 50.000»
+    porque el lector tomaba el primer «$». Lo facturado nunca es lo objetado
+    (31-08), y lo pactado tampoco. Se borran con espacios, en su sitio y sin
+    cambiar el largo, solo cuando hay UNA cifra de cada clase (la misma
+    condición de `cobrado_y_pactado_de_la_glosa`); lo demás queda igual.
+    """
+    if not texto:
+        return texto or ""
+    par = cobrado_y_pactado_de_la_glosa(texto)
+    t = texto.upper()
+    if not par or len(t) != len(texto):
+        return texto
+    letras = list(texto)
+    for patrones, valor in ((_LO_COBRADO, par["cobrado"]), (_LO_PACTADO, par["pactado"])):
+        for ini, (fin, v) in _tramos_por_etiqueta(patrones, t).items():
+            if abs(v - valor) <= 0.5:
+                letras[ini:fin] = " " * (fin - ini)
+    return "".join(letras)
+
+
 def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
     """Extrae valores de COP mencionados en el texto libre de la glosa.
 

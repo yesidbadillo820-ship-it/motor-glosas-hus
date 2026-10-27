@@ -1,0 +1,87 @@
+### P-117 · El soporte se nombra con su archivo y su página, y el Dispensario ya no dice «se anexa» (27-10)
+
+**Por qué.** Las plantillas del Dispensario decían que se adjuntaban documentos:
+- «CON LA PRESENTE RESPUESTA SE ANEXA EL SOPORTE ESPECÍFICO…»;
+- «SE APORTAN LOS SOPORTES DE CONSUMO…»;
+- «SE REMITE LA FILA TARIFARIA…».
+
+Pero el robot del SIMED corre con `--sin-soportes` y no sube nada. En el lote del 26-10 eran 43 textos de 11 facturas.
+
+Yesid pidió: «ya que tenemos en indenixador trabajando y buscando los soportes se deberia traer ese soporte e incluso la hoja y pagina de donde esta». Ese mismo día escogió, entre las opciones que le dio Claude:
+- **nombrar el soporte en el texto**, no subirlo;
+- con la **página del PDF**, contada desde 1;
+- con la frase «… **OBRA EN EL ARCHIVO** <archivo>, PÁGINA <n>, DE LOS SOPORTES RADICADOS CON LA FACTURA»;
+- si no se encuentra, la **frase de MG-02**, y la glosa queda marcada para revisar.
+
+Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
+
+**Lo que hace ahora el bot del lote.**
+- **Ninguna plantilla dice ya «se aporta», «se anexa» ni «se remite».** Cada plantilla dice qué documento invoca:
+  - la orden médica y el resultado;
+  - las notas de ingreso y de enfermería;
+  - la hoja de gasto;
+  - la descripción quirúrgica…
+
+  Mientras no se busque, la frase es la de MG-02: «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA ORDEN MÉDICA Y EL REPORTE DE RESULTADO.»
+- **En el paso 3, el bot ya recorre Y: y arma el índice de los PDF de cada factura.** Ahora además los abre, una sola vez por factura, y busca la página donde aparece el título de cada documento. Si la encuentra, el texto dice, por ejemplo: «LA ORDEN MÉDICA OBRA EN EL ARCHIVO HEV_900006037_HUS552002.PDF, PÁGINA 2, DE LOS SOPORTES RADICADOS CON LA FACTURA.»
+- **Gana la página que además nombra el CUPS de la glosa.** En la plantilla de soporte genérico es obligatorio: la descripción quirúrgica de otro procedimiento no prueba el servicio glosado, y entonces no se cita.
+- **Un PDF escaneado sin texto no da página.** No se inventa: va la frase de MG-02.
+- **Lo que no se halló queda marcado.** La glosa queda con «Revisar: no se halló en los PDF de la factura …» en la columna Aviso de la hoja CONTROL.
+- **Hoja nueva «SOPORTES CITADOS».** Por cada glosa dice qué documento se buscó y en qué archivo y página quedó, o que no se halló, para comprobarlo a ojo.
+- **El control del lote frena cualquier «se anexa».** Antes de subir, el control de formato de `gen_lote.py` ya no deja pasar ningún «SE ANEXA», «SE APORTAN» ni «SE REMITE». No cuenta lo que se cita de la entidad entre comillas.
+- **El tarifario no está en Y:.** Por eso la lista de precios, el tarifario del dispositivo y el listado tarifario no se buscan: van directo con «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD …».
+
+**Comprobado:**
+- con 54 pruebas nuevas, armadas con PDF de prueba hechos a propósito (página correcta, CUPS que desempata, PDF sin texto, factura sin PDF, el texto bajo los 4.000 caracteres);
+- con las 377 pruebas del Dispensario;
+- con la verificación completa.
+
+**Falta el caso real** (mandamiento 12), y es lo primero que sigue.
+
+**Importante para el lote del 26-10.** El paquete `respuestas_glosa_DISPENSARIO_26OCT.xlsx` que se le entregó el 26-10 se armó con las plantillas viejas y todavía dice «se anexa». Hay que volver a generarlo con el bot, después de fusionar este cambio.
+
+#### PENDIENTE
+- **El caso real.** Fusionar el PR y correr el bot sobre el export del 26-10 con `--sin-cargue`, que no sube nada al portal. Después, mirar a ojo 3 o 4 páginas de la hoja SOPORTES CITADOS. El comando va abajo. Primer vencimiento del lote: 03-11.
+- **Si lo que está en Y: es lo mismo que se radicó** a la entidad. Si no lo es, «de los soportes radicados con la factura» sería falso. No está comprobado.
+- **Los títulos con que se busca cada documento** (`glosa_motor.TERMINOS_DE_LOS_DOCUMENTOS`). Son los habituales del HUS, pero no se han medido contra un expediente real. Si en el caso real algún documento no aparece y sí está, se agrega su título.
+- **Las frases que afirman sin decir «se anexa»** siguen como estaban: «reposa en la historia clínica», «consta en la nota operatoria», «anexa a la cuenta», «los RIPS anexos». Según MG-02 tampoco deberían afirmarse sin el documento. Se pueden pasar al mismo buscador.
+- **`RUTAS_SOPORTES_DEFECTO` del bot llega hasta septiembre.** Un lote con facturas de octubre necesita agregar la carpeta de octubre de Y:.
+
+#### LO QUE SIGUE
+- **Correr el caso real** (sesión normal, sin permisos de administrador; recorre Y: una vez y lee los PDF de las facturas, así que **puede tardar varios minutos**, y no sube nada al portal):
+
+  Primero se ubica el export del lote. El 27-10 el comando con el nombre exacto («GLOSAS_Y_DEVOLUCIONES_26*.xlsx») no encontró nada en Descargas, y el bot paró con «argument --excel: expected one argument». Este comando solo lista, no toca nada:
+
+  ```
+  cd C:\motor-glosas\repo
+  .\tools\autodeploy_motor_local.cmd YA
+  Test-Path tools\glosas_dispensario\ubicar_pruebas.py
+  Get-ChildItem "D:\USUARIO CARTERA\Downloads","D:\USUARIO CARTERA\Documents" -Filter "*GLOSAS*.xlsx" -Recurse -Depth 2 -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 15 LastWriteTime, FullName | Format-Table -AutoSize -Wrap
+  ```
+
+  La lista del PC (27-10) dio el export del lote: `D:\USUARIO CARTERA\Downloads\GLOSAS Y DEVOLUCIONES 26 OCTUBRE.xlsx` (26-10, 2:32 p. m.). Con esa ruta, entre comillas:
+
+  ```
+  cd C:\motor-glosas\repo
+  py tools\glosas_dispensario\bot_lote_dispensario.py --excel "D:\USUARIO CARTERA\Downloads\GLOSAS Y DEVOLUCIONES 26 OCTUBRE.xlsx" --gi REVISION_SOPORTES_26OCT --sin-cargue
+  ```
+
+  (El 27-10 se corrió una vez con el texto «<ruta del export>» copiado tal cual. El bot creó la carpeta y `gen_lote.py` reventó con un error de openpyxl. Desde ese día el bot avisa en claro si el export no existe o no es .xlsx, y no crea nada.)
+
+  El resultado queda en `D:\USUARIO CARTERA\Documents\REVISION_SOPORTES_26OCT\respuestas_glosa_REVISION_SOPORTES_26OCT.xlsx`. Allí se miran las hojas SOPORTES CITADOS y CONTROL.
+- Con ese caso revisado, se arma el paquete del lote con su GI real y se corre el piloto con la HUS0000567246.
+
+#### CHANGELOG
+- `tools/glosas_dispensario/glosa_motor.py`:
+  - nuevas `MARCA_PRUEBAS`, `DOCUMENTOS_QUE_INVOCA`, `TERMINOS_DE_LOS_DOCUMENTOS` y `EXIGE_EL_SERVICIO`;
+  - nuevas `oracion_de_las_pruebas`, `no_hallados`, `con_las_pruebas`, `argumento` y `_argumento`; `redactar` usa `_argumento`;
+  - plantillas sin «se aporta», «se anexa» ni «se remite»: TARIFA (con contrato), TARIFA_SALDO, MISCODIFICACION, ESTANCIA_CAUSACION, INSUMO_MEDICAMENTO, MATERIALES, SOPORTE, LISTA_PRECIOS (con su par sin contrato), TARIFA_DISPOSITIVO y PERTINENCIA.
+- `tools/glosas_dispensario/ubicar_pruebas.py` (nuevo): `leer_pdfs`, `ubicar_pruebas` y `aviso_de_lo_no_hallado`.
+- `tools/glosas_dispensario/bot_lote_dispensario.py`:
+  - paso 3b `poner_pruebas_en_excel` (con `_tipo_de_la_plantilla`);
+  - se quitó `frase_anclaje`, que era código sin uso, junto con su prueba;
+  - desde el 27-10 en la tarde, `--excel` se revisa antes de crear la carpeta: debe existir y ser un .xlsx.
+- `tools/glosas_dispensario/gen_lote.py`: `_AFIRMA_QUE_SE_ADJUNTA` en el control de formato.
+- `app/services/ubicacion_soportes.py`: `paginas_planas` y `primera_pagina` públicas, con preferencia por la página que nombra un texto; `ubicar_documentos` las usa y devuelve lo mismo que antes.
+- `docs/ENTREGA_MODULO_GLOSAS_DISPENSARIO_SIMED.md` §8.2: la nota del 27-10.
+- Pruebas: `tests/test_tools/test_el_soporte_se_nombra_con_su_pagina.py`.

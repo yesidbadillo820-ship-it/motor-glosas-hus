@@ -30,6 +30,10 @@
   --medio:#fab219; --medio-t:#7E5300; --medio-f:#FEF6E4;
   --serio:#ec835a; --serio-t:#96421C; --serio-f:#FDEFE8;
   --critico:#d03b3b; --critico-t:#981919; --critico-f:#FCECEC;
+  /* juego: medallas, racha y puntos */
+  --oro:#C98A06; --oro-f:#FFF4D2; --plata:#7D8A9C; --plata-f:#EEF1F5;
+  --bronce:#B0672F; --bronce-f:#F8E9DC; --llama:#EA6A12; --llama-f:#FFEBDC;
+  --xp1:#6C5CE7; --xp2:#2a78d6; --velo:rgba(10,14,22,.55);
   /* forma */
   /* Superficie de vidrio de la capa de acabado. Va aca, con los demas: un
      token escrito despues del bloque oscuro se queda sin valor por defecto. */
@@ -69,6 +73,9 @@
     --medio:#fab219; --medio-t:#F7C948; --medio-f:#2A2110;
     --serio:#ec835a; --serio-t:#F3A183; --serio-f:#2A1A13;
     --critico:#d03b3b; --critico-t:#F07070; --critico-f:#2A1414;
+    --oro:#F2C14E; --oro-f:#2C2410; --plata:#B5C0CE; --plata-f:#222A35;
+    --bronce:#E09A63; --bronce-f:#2B1D13; --llama:#FF8A3D; --llama-f:#2E1A0E;
+    --xp1:#9C8CFF; --xp2:#5598e7; --velo:rgba(0,0,0,.66);
     --e1:0 1px 2px rgba(0,0,0,.4);
     --e2:0 1px 2px rgba(0,0,0,.4), 0 4px 12px -4px rgba(0,0,0,.6);
     --e3:0 2px 4px rgba(0,0,0,.5), 0 14px 30px -10px rgba(0,0,0,.85);
@@ -88,6 +95,9 @@
   --medio:#fab219; --medio-t:#F7C948; --medio-f:#2A2110;
   --serio:#ec835a; --serio-t:#F3A183; --serio-f:#2A1A13;
   --critico:#d03b3b; --critico-t:#F07070; --critico-f:#2A1414;
+  --oro:#F2C14E; --oro-f:#2C2410; --plata:#B5C0CE; --plata-f:#222A35;
+  --bronce:#E09A63; --bronce-f:#2B1D13; --llama:#FF8A3D; --llama-f:#2E1A0E;
+  --xp1:#9C8CFF; --xp2:#5598e7; --velo:rgba(0,0,0,.66);
   --e1:0 1px 2px rgba(0,0,0,.4);
   --e2:0 1px 2px rgba(0,0,0,.4), 0 4px 12px -4px rgba(0,0,0,.6);
   --e3:0 2px 4px rgba(0,0,0,.5), 0 14px 30px -10px rgba(0,0,0,.85);
@@ -417,6 +427,188 @@ table.datos tbody tr:hover{background:var(--sup2)}
 }
 
 /* ===========================================================================
+   EL JUEGO DEL ESTUDIO — puntos, niveles, logros, misiones, lecciones, tarjetas
+   y reto relámpago. Va antes del sistema común para no tocar ese bloque, que
+   es idéntico en las tres aplicaciones.
+   =========================================================================== */
+.chip-nivel{display:inline-flex; align-items:center; gap:6px; font-size:.78rem; font-weight:700;
+  padding:4px 10px 4px 4px; border-radius:99px; background:var(--sup); border:1px solid var(--linea);
+  white-space:nowrap; cursor:pointer}
+.chip-nivel .nv{width:24px; height:24px; border-radius:50%; display:grid; place-items:center;
+  color:#fff; font-size:.72rem; background:linear-gradient(135deg,var(--xp1),var(--xp2))}
+.chip-llama{display:inline-flex; align-items:center; gap:4px; font-weight:700; font-size:.82rem;
+  color:var(--llama); white-space:nowrap}
+.chip-llama.apagada{color:var(--tinta3)}
+.barra-der{display:flex; align-items:center; gap:var(--s3)}
+@media(max-width:520px){ .barra .cuenta .tenue{display:none} }
+
+.heroe{display:grid; grid-template-columns:auto 1fr; gap:var(--s4) var(--s5); align-items:center}
+@media(max-width:620px){ .heroe{grid-template-columns:1fr} .heroe .anillos{justify-content:center} }
+.anillos{display:flex; gap:var(--s4); align-items:center}
+.anillo{position:relative; width:104px; height:104px; flex:none}
+.anillo svg{width:100%; height:100%; transform:rotate(-90deg)}
+.anillo .fondo{fill:none; stroke:var(--sup3); stroke-width:10}
+.anillo .valor{fill:none; stroke-width:10; stroke-linecap:round;
+  transition:stroke-dashoffset .8s cubic-bezier(.2,.7,.3,1)}
+.anillo .centro{position:absolute; inset:0; display:grid; place-items:center; text-align:center;
+  line-height:1.05}
+.anillo .centro b{font-family:var(--mono); font-size:1.35rem; display:block}
+.anillo .centro span{font-size:.64rem; color:var(--tinta3); text-transform:uppercase;
+  letter-spacing:.07em; font-weight:650}
+.anillo.chico{width:78px; height:78px} .anillo.chico .centro b{font-size:1.05rem}
+.xpbar{height:12px; border-radius:99px; background:var(--sup3); overflow:hidden; margin:6px 0 4px}
+.xpbar i{display:block; height:100%; border-radius:99px;
+  background:linear-gradient(90deg,var(--xp1),var(--xp2)); transition:width .8s cubic-bezier(.2,.7,.3,1)}
+.nivel-tit{display:flex; align-items:baseline; gap:var(--s2); flex-wrap:wrap}
+.nivel-tit b{font-size:1.15rem}
+.frase{font-family:var(--serif); font-style:italic; color:var(--tinta2); border-left:3px solid var(--xp1);
+  padding:2px 0 2px var(--s3); margin:var(--s3) 0 0}
+
+.misiones{display:flex; flex-direction:column; gap:var(--s2)}
+.mision{display:grid; grid-template-columns:auto 1fr auto; gap:var(--s3); align-items:center;
+  padding:var(--s3); border:1px solid var(--linea); border-radius:var(--r2); background:var(--sup2)}
+.mision .ck{width:28px; height:28px; border-radius:50%; border:2px solid var(--linea); display:grid;
+  place-items:center; color:#fff}
+.mision.lista{border-color:transparent; background:var(--bien-f)}
+.mision.lista .ck{background:var(--bien); border-color:var(--bien)}
+.mision .tx b{display:block; font-size:.9rem}
+.mision .mini-barra{height:6px; border-radius:99px; background:var(--sup3); margin-top:6px; overflow:hidden}
+.mision .mini-barra i{display:block; height:100%; background:var(--marca); border-radius:99px}
+.mision .premio{font-family:var(--mono); font-size:.78rem; font-weight:700; color:var(--xp1);
+  white-space:nowrap}
+
+.ruta{position:relative; height:86px; margin:var(--s4) 6px var(--s2)}
+.ruta .via{position:absolute; left:0; right:0; top:34px; height:8px; border-radius:99px; background:var(--sup3)}
+.ruta .via i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,var(--xp1),var(--xp2))}
+.ruta .hito{position:absolute; top:26px; transform:translateX(-50%); display:flex; flex-direction:column;
+  align-items:center; gap:4px; width:90px}
+.ruta .hito i{width:24px; height:24px; border-radius:50%; background:var(--sup); border:3px solid var(--linea)}
+.ruta .hito.pasado i{border-color:var(--xp2); background:var(--xp2)}
+.ruta .hito span{font-size:.64rem; color:var(--tinta3); text-align:center; line-height:1.2}
+.ruta .hito.meta i{border-color:var(--oro); background:var(--oro-f)}
+.ruta .yo{position:absolute; top:0; transform:translateX(-50%); font-size:.68rem; font-weight:800;
+  color:var(--xp1); white-space:nowrap}
+.ruta .yo::after{content:""; display:block; width:2px; height:18px; margin:2px auto 0; background:var(--xp1)}
+@media(max-width:520px){ .ruta .hito span{display:none} .ruta .hito.meta span,.ruta .hito:first-of-type span{display:block} }
+
+.pestanas-area{display:flex; gap:var(--s2); overflow-x:auto; padding-bottom:4px; margin-bottom:var(--s4)}
+.pestanas-area button{white-space:nowrap; border-radius:99px; font-size:.84rem; padding:7px 14px}
+.pestanas-area button[aria-pressed="true"]{background:var(--marca); border-color:var(--marca); color:#fff}
+.lecciones{display:grid; gap:var(--s3); grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.lec-card{display:flex; flex-direction:column; gap:6px; text-align:left; align-items:stretch;
+  padding:var(--s4); border-radius:var(--r3); border:1px solid var(--linea); background:var(--sup);
+  box-shadow:var(--e1); position:relative; overflow:hidden; min-width:0}
+.lec-card::before{content:""; position:absolute; inset:0 auto 0 0; width:4px; background:var(--linea)}
+.lec-card.hecha::before{background:var(--bien)} .lec-card.perfecta::before{background:var(--oro)}
+.lec-card .n{font-family:var(--mono); font-size:.72rem; color:var(--tinta3)}
+.lec-card b{font-size:.98rem; line-height:1.3}
+.lec-card .g{font-size:.82rem; color:var(--tinta2); line-height:1.45}
+.lec-card .pie{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:auto;
+  padding-top:6px; font-size:.75rem; color:var(--tinta3)}
+
+.pasos-clase{display:flex; gap:6px; margin-bottom:var(--s4)}
+.pasos-clase i{flex:1; height:6px; border-radius:99px; background:var(--sup3)}
+.pasos-clase i.ok{background:var(--marca)} .pasos-clase i.ya{background:var(--xp1)}
+.gancho{font-size:1.25rem; font-family:var(--serif); line-height:1.45; margin-bottom:var(--s4)}
+.idea{border-radius:var(--r3); padding:var(--s4); background:linear-gradient(135deg,
+  color-mix(in srgb,var(--xp1) 12%,var(--sup)), color-mix(in srgb,var(--xp2) 10%,var(--sup)));
+  border:1px solid color-mix(in srgb,var(--xp1) 25%,transparent); font-size:1.02rem}
+.lectura-clase p{font-size:1.02rem; line-height:1.7}
+.paso-ej{display:flex; gap:var(--s3); padding:var(--s3); border-radius:var(--r2); background:var(--sup2);
+  border:1px solid var(--linea); margin-bottom:var(--s2)}
+.paso-ej .k{width:26px; height:26px; flex:none; border-radius:50%; background:var(--marca); color:#fff;
+  display:grid; place-items:center; font-weight:700; font-size:.8rem}
+.truco{border-radius:var(--r3); padding:var(--s4); background:var(--oro-f); border:1px solid
+  color-mix(in srgb,var(--oro) 35%,transparent); margin-bottom:var(--s3)}
+.truco .rot{color:var(--oro)}
+.error-comun{display:flex; gap:var(--s2); padding:var(--s2) 0; border-bottom:1px solid var(--linea2)}
+
+.mem{perspective:1100px; margin:var(--s2) 0 var(--s4)}
+.mem .cara-in{position:relative; min-height:200px; transition:transform .55s cubic-bezier(.2,.7,.3,1);
+  transform-style:preserve-3d; cursor:pointer}
+.mem.volteada .cara-in{transform:rotateY(180deg)}
+.mem .cara{position:absolute; inset:0; overflow:auto; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  border-radius:var(--r4); padding:var(--s5); display:grid; place-items:center; text-align:center;
+  font-size:1.12rem; line-height:1.5; border:1px solid var(--linea); box-shadow:var(--e2)}
+.mem .frente{background:linear-gradient(160deg,var(--sup),var(--marca-suave))}
+.mem .reves{background:linear-gradient(160deg,var(--sup),var(--bien-f)); transform:rotateY(180deg)}
+.mem .cara small{display:block; font-size:.68rem; color:var(--tinta3); text-transform:uppercase;
+  letter-spacing:.08em; margin-bottom:6px; font-weight:650}
+
+.medallas{display:grid; gap:var(--s3); grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.medalla{display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px;
+  padding:var(--s4) var(--s3); border-radius:var(--r3); border:1px solid var(--linea); background:var(--sup)}
+.medalla .disco{width:62px; height:62px; border-radius:50%; display:grid; place-items:center;
+  border:3px solid var(--plata); background:var(--plata-f); color:var(--plata)}
+.medalla.oro .disco{border-color:var(--oro); background:var(--oro-f); color:var(--oro)}
+.medalla.bronce .disco{border-color:var(--bronce); background:var(--bronce-f); color:var(--bronce)}
+.medalla b{font-size:.86rem; line-height:1.25}
+.medalla span{font-size:.72rem; color:var(--tinta3); line-height:1.35}
+.medalla.bloqueada{opacity:.62} .medalla.bloqueada .disco{filter:grayscale(1); border-style:dashed}
+.medalla .avance{width:100%; height:5px; border-radius:99px; background:var(--sup3); overflow:hidden}
+.medalla .avance i{display:block; height:100%; background:var(--tinta3)}
+
+.reto-reloj{font-family:var(--mono); font-size:3rem; font-weight:700; text-align:center; line-height:1;
+  letter-spacing:-.04em}
+.reto-reloj.urgente{color:var(--critico-t)}
+.reto-marcador{display:flex; justify-content:center; gap:var(--s5); margin:var(--s2) 0 var(--s4);
+  font-size:.86rem; color:var(--tinta2)}
+.reto-marcador b{font-family:var(--mono); font-size:1.2rem; color:var(--tinta)}
+.destello-bien{animation:destello-b .45s ease} .destello-mal{animation:destello-m .45s ease}
+@keyframes destello-b{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--bien) 60%,transparent)} 100%{box-shadow:0 0 0 18px transparent}}
+@keyframes destello-m{0%,100%{transform:none} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)}}
+
+.combo{display:inline-flex; align-items:center; gap:4px; font-weight:800; font-size:.8rem;
+  color:var(--llama); background:var(--llama-f); border-radius:99px; padding:3px 9px}
+.estrellas{display:flex; justify-content:center; gap:var(--s2); margin:var(--s2) 0 var(--s3); color:var(--oro)}
+.estrellas .ic{width:44px; height:44px} .estrellas .apagada{color:var(--linea)}
+@media (prefers-reduced-motion:no-preference){
+  .estrellas .ic{animation:salta .5s cubic-bezier(.2,1.4,.4,1) both}
+  .estrellas .ic:nth-child(2){animation-delay:.15s} .estrellas .ic:nth-child(3){animation-delay:.3s}
+  @keyframes salta{from{transform:scale(.2) rotate(-25deg); opacity:0} to{transform:none; opacity:1}}
+  .late{animation:late 1.6s ease-in-out infinite}
+  @keyframes late{0%,100%{transform:scale(1)} 50%{transform:scale(1.06)}}
+}
+
+.toasts{position:fixed; z-index:70; top:calc(env(safe-area-inset-top, 0px) + 12px); left:50%;
+  transform:translateX(-50%); display:flex; flex-direction:column; gap:6px; align-items:center;
+  pointer-events:none; width:min(420px, calc(100% - 32px))}
+.toast{background:var(--sup); border:1px solid var(--linea); box-shadow:var(--e3); border-radius:99px;
+  padding:8px 16px; font-size:.86rem; font-weight:650; display:flex; align-items:center; gap:8px}
+.toast b{color:var(--xp1); font-family:var(--mono)}
+@media (prefers-reduced-motion:no-preference){
+  .toast{animation:toast-in .3s cubic-bezier(.2,.8,.3,1) both}
+  @keyframes toast-in{from{opacity:0; transform:translateY(-10px) scale(.96)} to{opacity:1; transform:none}}
+}
+.velo{position:fixed; inset:0; z-index:80; background:var(--velo); display:grid; place-items:center;
+  padding:var(--s4)}
+.velo[hidden]{display:none}
+.modal{background:var(--sup); border-radius:var(--r4); box-shadow:var(--e3); padding:var(--s6) var(--s5);
+  max-width:420px; width:100%; text-align:center; border:1px solid var(--linea)}
+.modal .grande{width:96px; height:96px; margin:0 auto var(--s3); border-radius:50%; display:grid;
+  place-items:center; background:linear-gradient(135deg,var(--xp1),var(--xp2)); color:#fff}
+.modal .grande.oro{background:linear-gradient(135deg,var(--oro),var(--llama))}
+.modal h2{margin-bottom:var(--s2)}
+#confeti{position:fixed; inset:0; z-index:90; pointer-events:none; width:100%; height:100%}
+.hoja{position:fixed; left:0; right:0; bottom:0; z-index:85; background:var(--sup);
+  border-radius:var(--r4) var(--r4) 0 0; box-shadow:var(--e3); padding:var(--s4) var(--s4)
+  calc(var(--s4) + env(safe-area-inset-bottom, 0px)); display:grid; gap:var(--s2)}
+.hoja[hidden]{display:none}
+.hoja button{justify-content:flex-start; gap:var(--s3); padding:13px var(--s4); font-size:.95rem}
+.pasos-asistente{display:flex; gap:6px; margin:var(--s3) 0 var(--s4)}
+.pasos-asistente i{flex:1; height:5px; border-radius:99px; background:var(--sup3)}
+.pasos-asistente i.ok{background:var(--marca)}
+input[type="range"]{padding:0; accent-color:var(--marca)}
+.cifra-grande{font-family:var(--mono); font-size:2.4rem; font-weight:700; letter-spacing:-.04em}
+.diploma{border:6px double var(--oro); border-radius:var(--r3); padding:var(--s6) var(--s5);
+  text-align:center; background:linear-gradient(180deg,var(--oro-f),var(--sup))}
+.diploma h1{font-family:var(--serif); font-size:2.2rem}
+@media print{
+  .rail, .barra, .nav, .toasts, #confeti, .velo, .hoja, .fila-btn{display:none !important}
+  .app{display:block} .zona{padding:0}
+}
+
+/* ===========================================================================
    SISTEMA DE DISEÑO COMÚN — una sola fuente de verdad para las tres
    aplicaciones (ICFES, noruego, velas japonesas).
    ---------------------------------------------------------------------------
@@ -550,6 +742,20 @@ button:active:not(:disabled), .op:active:not([disabled]), .nodo:active{transform
 <symbol id="i-estrella" viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.9.9-4.25 4.15 1 5.85L12 17l-5.25 2.8 1-5.85L3.5 9.8l5.9-.9Z" fill="currentColor" stroke-width="1.4"/></symbol>
 <symbol id="i-estrella-no" viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.9.9-4.25 4.15 1 5.85L12 17l-5.25 2.8 1-5.85L3.5 9.8l5.9-.9Z"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 11.2v5"/><circle cx="12" cy="7.9" r="1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-trofeo" viewBox="0 0 24 24"><path d="M7.5 4h9v5.2a4.5 4.5 0 0 1-9 0Z"/><path d="M7.5 6H4.4a3 3 0 0 0 3.3 4.4M16.5 6h3.1a3 3 0 0 1-3.3 4.4"/><path d="M12 13.7v3.6M8.4 20.2h7.2M9.4 17.3h5.2v2.9H9.4Z"/></symbol>
+<symbol id="i-llama" viewBox="0 0 24 24"><path d="M12 21c-3.9 0-6.4-2.6-6.4-6 0-3.3 2.3-5 3.5-7.6.6 1.7 1.6 2.6 2.6 3 .2-3 1.3-5.4 3.6-7.4.1 3.4 3.1 5.6 3.1 10 0 4.6-2.8 8-6.4 8Z"/><path d="M12 21c-1.6 0-2.8-1.2-2.8-2.9 0-1.9 1.6-2.8 2.2-4.4 1.3 1.1 3.4 2.5 3.4 4.6 0 1.6-1.2 2.7-2.8 2.7Z"/></symbol>
+<symbol id="i-rayo" viewBox="0 0 24 24"><path d="M13.4 2.8 5 13.6h6.2l-1 7.6 8.4-10.8h-6.2Z"/></symbol>
+<symbol id="i-cartas" viewBox="0 0 24 24"><rect x="3.4" y="6.6" width="12.4" height="14" rx="2.2"/><path d="M8.2 6.6V5.4a2 2 0 0 1 2-2h8.4a2 2 0 0 1 2 2v10.2a2 2 0 0 1-2 2h-2.8"/></symbol>
+<symbol id="i-bandera" viewBox="0 0 24 24"><path d="M5.4 21V3.6"/><path d="M5.4 4.2h11.8l-2.6 4.2 2.6 4.2H5.4"/></symbol>
+<symbol id="i-sonido" viewBox="0 0 24 24"><path d="M4 9.4h3.6L12.4 5v14l-4.8-4.4H4Z"/><path d="M15.6 9a4.2 4.2 0 0 1 0 6M18.2 6.4a8 8 0 0 1 0 11.2"/></symbol>
+<symbol id="i-silencio" viewBox="0 0 24 24"><path d="M4 9.4h3.6L12.4 5v14l-4.8-4.4H4Z"/><path d="m16 9.6 4.8 4.8M20.8 9.6 16 14.4"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><circle cx="5.6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.4" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-cohete" viewBox="0 0 24 24"><path d="M14.6 4.2c2.6-.9 4.6-.8 5.2-.2.6.6.7 2.6-.2 5.2-1 2.9-3.6 5.8-6.8 7.6l-3.8-3.8c1.8-3.2 4.7-5.8 7.6-6.8Z"/><path d="m9 13 2 2M7.2 11.4 4 11.2l2.6-3.2 3.6.2M12.6 16.8l.2 3.2 3.2-2.6-.2-3.6"/><path d="M6.6 17.4c-1 .4-2.2 2.4-2.6 2.6.2-.4 2.2-1.6 2.6-2.6Z"/><circle cx="15.6" cy="8.4" r="1.4"/></symbol>
+<symbol id="i-bombillo" viewBox="0 0 24 24"><path d="M9 17.6h6M9.8 20.6h4.4"/><path d="M8.4 14.6a6 6 0 1 1 7.2 0c-.7.6-1 1.4-1 2.2V17H9.4v-.2c0-.8-.3-1.6-1-2.2Z"/></symbol>
+<symbol id="i-medalla" viewBox="0 0 24 24"><path d="M8 3.4h3l1 4M16 3.4h-3"/><path d="m8.6 3.4 2.6 5.4M15.4 3.4l-2.6 5.4"/><circle cx="12" cy="14.4" r="5.6"/><path d="m12 11.6.9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3Z" fill="currentColor" stroke-width="1"/></symbol>
+<symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="10.6" width="14" height="10" rx="2.4"/><path d="M8.4 10.6V8a3.6 3.6 0 0 1 7.2 0v2.6"/></symbol>
+<symbol id="i-flecha" viewBox="0 0 24 24"><path d="M4.6 12h14.6M13.6 6.4 19.2 12l-5.6 5.6"/></symbol>
+<symbol id="i-diploma" viewBox="0 0 24 24"><rect x="3.4" y="4.6" width="17.2" height="12.4" rx="1.8"/><path d="M7 8.6h10M7 11.6h6"/><circle cx="16.4" cy="15.6" r="2.4"/><path d="m15.2 17.6-.6 3 1.8-1 1.8 1-.6-3"/></symbol>
 </defs></svg>
 <div class="app">
   <aside class="rail" id="rail"></aside>
@@ -560,6 +766,11 @@ button:active:not(:disabled), .op:active:not([disabled]), .nodo:active{transform
 </div>
 <nav class="nav" id="nav"></nav>
 <div class="globo" id="globo"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="velo" id="velo" hidden></div>
+<div class="velo" id="velo-hoja" hidden onclick="cerrarHoja()"></div>
+<div class="hoja" id="hoja" hidden></div>
+<canvas id="confeti" aria-hidden="true"></canvas>
 <script>
 "use strict";
 const DATOS = /*<DATOS>*/{"preguntas":[],"areas":{},"plan":null,"escalas":null,"config":null}/*</DATOS>*/;
@@ -1106,42 +1317,58 @@ function activarGlobos(raiz){
 /* ===========================================================================
    Navegación y pantallas
    =========================================================================== */
-const VISTAS = [["inicio","casa","Inicio"],["estudiar","lapiz","Estudiar"],
-                ["simulacro","cronometro","Simulacro"],["progreso","tendencia","Progreso"],
-                ["plan","calendario","Plan"],["ajustes","engranaje","Ajustes"]];
+const VISTAS = [["inicio","casa","Inicio"],["aprende","libro","Aprende"],["estudiar","lapiz","Estudiar"],
+                ["simulacro","cronometro","Simulacro"],["logros","trofeo","Logros"],
+                ["progreso","tendencia","Progreso"],["plan","calendario","Plan"],["ajustes","engranaje","Ajustes"]];
+/* En el celular caben cinco botones abajo: los cuatro de todos los días y «Más». */
+const MOVIL = ["inicio","aprende","estudiar","simulacro"];
 let vista = "inicio", sesion = null, cronoID = null, BLOQUES_HOY = [];
 
 function ir(v){
   if(sesion && !confirmarSalida()) return;
-  vista = v; sesion = null; pintar(); window.scrollTo(0,0);
+  if(reto && reto.estado === "jugando" && !confirm("¿Abandonar el reto relámpago?")) return;
+  pararReto(); cerrarHoja();
+  vista = v; sesion = null; clase = null; reto = null; flash = null; diploma = false;
+  pintar(); window.scrollTo(0,0); celebrarPendientes();
 }
 function confirmarSalida(){
   if(sesion.i >= sesion.preguntas.length) return true;
   return confirm("Tienes una sesión sin terminar. ¿Salir de todos modos? Lo respondido queda guardado.");
 }
 
-function pintar(){
+function pintarBarra(){
   const c = E.config;
   const dias = c && c.examen ? aDias(c.examen) - aDias(hoyISO()) : null;
+  const a = avanceNivel(), r = racha(hoyISO());
+  document.getElementById("barra").innerHTML =
+    `<div class="marcaapp"><span class="sello">S11</span><b>Preparación ICFES</b></div>
+    <div class="barra-der">
+      <button class="chip-nivel" onclick="ir('logros')" title="${E.xp} XP · ${esc(a.titulo)}"><span class="nv">${a.n}</span>
+        <span class="num">${E.xp} XP</span></button>
+      <span class="chip-llama${r ? "" : " apagada"}" title="Días seguidos estudiando">${ic("llama")}<span class="num">${r}</span></span>` +
+    (dias !== null ? `<div class="cuenta"><b class="num">${dias > 0 ? dias : 0}</b>
+      <span class="mini tenue">${dias > 0 ? plural(dias,"día para el examen","días para el examen")
+        : dias === 0 ? "¡el examen es hoy!" : "el examen ya pasó"}</span></div>` : "") + `</div>`;
+}
+function pintar(){
+  const c = E.config;
   document.getElementById("rail").innerHTML =
     `<div class="marcaapp"><span class="sello">S11</span><b>Preparación ICFES</b></div>` +
     VISTAS.map(([id,icono,rotulo]) => `<button ${id===vista?'aria-current="page"':""} onclick="ir('${id}')">
       ${ic(icono)}<span>${rotulo}</span></button>`).join("") +
     `<div class="pin">${c&&c.examen ? `Examen<br><b>${fLarga(c.examen)}</b>` : "Sin fecha de examen"}</div>`;
-  document.getElementById("nav").innerHTML = VISTAS.map(([id,icono,rotulo]) =>
+  document.getElementById("nav").innerHTML = VISTAS.filter(([id]) => MOVIL.includes(id)).map(([id,icono,rotulo]) =>
     `<button ${id===vista?'aria-current="page"':""} onclick="ir('${id}')">
-      ${ic(icono)}<span>${rotulo}</span></button>`).join("");
-  document.getElementById("barra").innerHTML =
-    `<div class="marcaapp"><span class="sello">S11</span><b>Preparación ICFES</b></div>` +
-    (dias !== null ? `<div class="cuenta"><b class="num">${dias > 0 ? dias : 0}</b>
-      <span class="mini tenue">${dias > 0 ? plural(dias,"día para el examen","días para el examen")
-        : dias === 0 ? "¡el examen es hoy!" : "el examen ya pasó"}</span></div>` : "");
+      ${ic(icono)}<span>${rotulo}</span></button>`).join("") +
+    `<button ${MOVIL.includes(vista)?"":'aria-current="page"'} onclick="abrirHoja()">${ic("menu")}<span>Más</span></button>`;
+  pintarBarra();
 
   const app = document.getElementById("app");
-  const render = {inicio:vInicio, estudiar:vEstudiar, simulacro:vSimulacro,
-                  progreso:vProgreso, plan:vPlan, ajustes:vAjustes}[vista];
-  app.innerHTML = sesion ? vSesion() : render();
-  app.classList.toggle("lectura", !!sesion);
+  const render = {inicio:vInicio, aprende:vAprende, estudiar:vEstudiar, simulacro:vSimulacro,
+                  logros:vLogros, progreso:vProgreso, plan:vPlan, ajustes:vAjustes}[vista];
+  app.innerHTML = sesion ? vSesion() : clase ? vClase() : reto ? vReto() : flash ? vFlash()
+                : diploma ? vDiploma() : render();
+  app.classList.toggle("lectura", !!(sesion || clase || flash));
   app.querySelectorAll(".entra").forEach((el,i) => el.style.animationDelay = (i*40)+"ms");
   activarGlobos(app);
   if(document.getElementById("g-progreso")) activarLinea("g-progreso");
@@ -1164,7 +1391,8 @@ function vInicio(){
     <p class="tenue">${fLarga(hoy)}${sem ? ` · semana ${sem.numero} de ${plan.semanas.length}
       · fase «${esc(sem.fase)}»` : ""}</p>`;
 
-  h += `<div class="kpis" style="margin-top:var(--s4)">
+  h += `<div style="margin-top:var(--s4)">${heroeHTML()}</div>` + misionesHTML() + sigueHTML() + rutaHTML(plan);
+  h += `<div class="kpis">
     <div class="kpi"><span class="d">Último puntaje</span>
       <span class="v">${ult ? ult.global : "—"}</span>
       <span class="d">${ult && previo ? `<span class="delta ${ult.global>=previo.global?"sube":"baja"}">
@@ -1285,6 +1513,13 @@ function vEstudiar(){
     <p class="tenue">Después de cada pregunta vas a ver por qué la respuesta es la correcta y
     cuál es la trampa. Lee la explicación también cuando aciertes.</p>`;
 
+  h += `<div class="rejilla dos">
+    <div class="tarjeta"><span class="rot">60 segundos</span><h2>Reto relámpago</h2>
+      <p class="tenue">Preguntas cortas sin pausa. Tu récord: <b class="num">${E.retos.reduce((m,r) => Math.max(m, r.bien), 0)}</b>.</p>
+      <button class="bloque" onclick="iniciarReto()">${ic("rayo")} Jugar el reto</button></div>
+    <div class="tarjeta"><span class="rot">Memoria</span><h2>Tarjetas de las lecciones</h2>
+      <p class="tenue">Diez tarjetas que se voltean, de lo que ya estudiaste en Aprende.</p>
+      <button class="bloque" ${TOTAL_LECCIONES ? "" : "disabled"} onclick="iniciarFlash()">${ic("cartas")} Repasar tarjetas</button></div></div>`;
   h += `<div class="rejilla dos">`;
   h += `<div class="tarjeta${porRepasar?" acento":""}"><div class="enc"><div>
       <span class="rot">Lo más rentable del día</span><h2>Repaso espaciado</h2></div></div>
@@ -1373,6 +1608,7 @@ function muestra(lista, n){
   return c.slice(0, n);
 }
 function nuevaSesion(preguntas, extra){
+  COMBO = 0; xpSesion = 0;
   return Object.assign({preguntas, i:0, bien:0, respuestas:{}, inicio:Date.now(),
     marcaPregunta:Date.now(), crono:false, mostrando:false, elegida:undefined,
     barajado:null, causaPedida:false, modo:"practica"}, extra||{});
@@ -1455,7 +1691,7 @@ function vSimulacro(){
     <div class="kpi"><span class="d">Cada sesión</span><span class="v">4:30</span>
       <span class="d">horas seguidas</span></div>
     <div class="kpi"><span class="d">Calificables</span><span class="v">254</span>
-      <span class="d">más 24 de pilotaje</span></div></div>`;
+      <span class="d">más 24 del cuestionario socioeconómico</span></div></div>`;
 
   h += `<div class="tarjeta"><div class="enc"><div><span class="rot">Armar el simulacro</span>
       <h2>¿Cuál vas a presentar?</h2></div></div>
@@ -1592,6 +1828,9 @@ function vSesion(){
 
   let h = `<div class="hud" id="hud">
       <span class="paso">${esc(s.titulo || "Práctica")} · ${s.i+1} de ${s.preguntas.length}</span>
+      ${s.modo !== "simulacro" && COMBO >= 2 ? `<span class="combo">${ic("llama")} x${COMBO}</span>` : ""}
+      <button class="fantasma" style="padding:4px 6px" onclick="alternarSonido()"
+        title="${E.prefs.sonido ? "Silenciar" : "Activar sonido"}" aria-label="${E.prefs.sonido ? "Silenciar" : "Activar sonido"}">${ic(E.prefs.sonido ? "sonido" : "silencio")}</button>
       <span class="crono"><span class="ritmo ${ritmo}" id="ritmo"></span>
         <span id="crono">0:00</span>
         <span class="mini tenue" style="font-weight:400">${s.crono ? "restante"
@@ -1622,7 +1861,8 @@ function vSesion(){
   if(s.mostrando && s.modo !== "simulacro"){
     const bien = s.elegida === b.correcta;
     h += `<div class="veredicto ${bien?"si":"no"}">${bien?ic("check")+" Correcta":ic("equis")+" Incorrecta"}
-      <span class="mini tenue" style="font-weight:400">· ${Math.round(s.segundos)} segundos</span></div>`;
+      <span class="mini tenue" style="font-weight:400">· ${Math.round(s.segundos)} segundos</span>
+      ${bien ? `<span class="ficha marca">+${ultimoXP} XP${COMBO >= 3 ? ` · racha x${COMBO}` : ""}</span>` : ""}</div>`;
     h += `<div class="explica"><span class="rot">Por qué</span>${txt(p.explicacion)}</div>`;
     if(p.trampa) h += `<div class="explica trampa"><span class="rot">La trampa</span>${txt(p.trampa)}</div>`;
     if(!bien && !s.causaPedida){
@@ -1654,12 +1894,22 @@ function marcarPregunta(id){
 }
 function salirSesion(){ if(confirmarSalida()){ terminar(); } }
 
-function registrar(p, acerto, segundos, causa){
+function registrar(p, acerto, segundos, causa, modo){
   E.intentos.push({fecha:hoyISO(), id:p.id, area:p.area, competencia:p.competencia,
-                   tema:p.tema, acerto, segundos:Math.round(segundos), causa:causa||null});
+                   tema:p.tema, acerto, segundos:Math.round(segundos), causa:causa||null,
+                   hora:new Date().getHours(), modo:modo || (sesion ? sesion.modo : "practica")});
   E.tarjetas[p.id] = calificarTarjeta(E.tarjetas[p.id], calidadDe(acerto, segundos, causa),
                                       hoyISO(), E.config ? E.config.examen : null);
-  guardar();
+  const d = dia();
+  if(sesion && sesion.modo === "repaso") d.repaso++;
+  if(acerto){
+    COMBO++; d.combo = Math.max(d.combo, COMBO);
+    E.marcas.mejorCombo = Math.max(E.marcas.mejorCombo || 0, COMBO);
+    ganarXP(10 + Math.min(10, Math.max(0, COMBO-2)*2), "respuesta correcta", true);
+  } else {
+    ganarXP(2, "por intentarlo", true);
+  }
+  guardar(); revisarMisiones(); revisarLogros();
 }
 function responder(i){
   const s = sesion; if(s.mostrando) return;
@@ -1667,7 +1917,8 @@ function responder(i){
   s.elegida = i;
   s.segundos = (Date.now() - s.marcaPregunta)/1000;
   const acerto = i === b.correcta;
-  if(acerto) s.bien++;
+  if(acerto) s.bien++; else COMBO = 0;
+  if(s.modo !== "simulacro") sonar(acerto ? "bien" : "mal");
   s.respuestas[p.id] = b.orden[i];      // índice en el orden ORIGINAL de la pregunta
   if(s.modo === "simulacro"){
     registrar(p, acerto, s.segundos, acerto ? null : "adivine");
@@ -1707,8 +1958,16 @@ function terminar(){
       porArea:puntajes, global:puntajeGlobal(puntajes, DATOS.areas, ORDEN),
       escala:s.escala, segundos:Math.round((Date.now()-s.inicio)/1000)});
     guardar(); s.guardado = true;
+    ganarXP(60, "simulacro terminado");
   }
+  if(s.modo !== "simulacro" && !s.cerrada && s.preguntas.length >= 10 && s.bien === s.preguntas.length){
+    E.marcas.perfecto = true;
+  }
+  const pct = s.preguntas.length ? s.bien/s.preguntas.length : 0;
+  s.cerrada = true; guardar(); revisarLogros();
   s.i = s.preguntas.length; s.mostrando = false; pintar(); window.scrollTo(0,0);
+  if(pct >= 0.7 && s.preguntas.length >= 5) confeti();
+  celebrarPendientes();
 }
 
 function vResultado(){
@@ -1727,7 +1986,13 @@ function vResultado(){
   const pct = s.preguntas.length ? Math.round(s.bien/s.preguntas.length*100) : 0;
   const mins = Math.round((Date.now()-s.inicio)/60000);
 
-  let h = `<div class="entra"><h1>${esc(s.titulo||"Resultado")}</h1>
+  const estrellas = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0, nv = avanceNivel();
+  let h = `<div class="entra"><div class="tarjeta acento" style="text-align:center">
+    <div class="estrellas">` + [1,2,3].map(k => ic(k <= estrellas ? "estrella" : "estrella-no", k <= estrellas ? "" : "apagada")).join("") + `</div>
+    <h1>${esc(s.titulo||"Resultado")}</h1>
+    <p class="tenue">${["Cada error de hoy es un punto que no vas a perder en el examen.","Vas bien: lee las explicaciones de lo que fallaste.","¡Muy bien! Estás entrenando el ritmo del examen.","¡Excelente ronda!"][estrellas]}</p>
+    <p><span class="ficha marca">+${xpSesion} XP</span> <span class="ficha">Nivel ${nv.n} · ${esc(nv.titulo)}</span></p>
+    <div class="xpbar" style="max-width:360px;margin:var(--s2) auto 0"><i style="width:${(nv.pct*100).toFixed(1)}%"></i></div></div>
     <p class="tenue">${fLarga(hoyISO())} · ${mins} ${plural(mins,"minuto","minutos")}</p>`;
 
   h += `<div class="kpis">
@@ -2037,6 +2302,14 @@ function vAjustes(){
       <div class="fila-btn" style="margin-top:var(--s5)">
         <button class="pri" onclick="guardarAjustes()">Guardar</button></div></div>
 
+    <div class="tarjeta"><div class="enc"><div><span class="rot">El juego</span>
+      <h2>Meta del día y sonido</h2></div></div>
+      <label for="a-meta">Preguntas por día para cumplir la meta</label>
+      <input type="number" id="a-meta" min="3" max="80" value="${E.prefs.meta}">
+      <label class="check"><input type="checkbox" id="a-son" ${E.prefs.sonido ? "checked" : ""}>
+        Sonidos al acertar, fallar y ganar medallas</label>
+      <div class="fila-btn" style="margin-top:var(--s4)"><button onclick="guardarJuego()">Guardar</button></div></div>
+
     <div class="tarjeta"><div class="enc"><div><span class="rot">Tus datos</span>
       <h2>Copia de seguridad</h2></div></div>
       <p class="tenue">Tu avance vive solo en este navegador: nadie más lo ve y no se sube a
@@ -2064,7 +2337,7 @@ function vAjustes(){
       estructura y las competencias del Saber 11. No son preguntas del examen real: esas están
       en los cuadernillos que el ICFES publica gratis en su página.</p>
       <p class="tenue mini" style="margin-bottom:0">Banco actual:
-      <b>${DATOS.preguntas.length} preguntas</b> · ${ORDEN.map(k =>
+      <b>${DATOS.preguntas.length} preguntas</b> y <b>${TOTAL_LECCIONES} lecciones</b> · ${ORDEN.map(k =>
         `${DATOS.preguntas.filter(p=>p.area===k).length} de ${esc(nombreArea(k))}`).join(" · ")}.</p></div>
     </div>`;
 }
@@ -2078,6 +2351,13 @@ function guardarAjustes(){
     meta:isNaN(mt)?400:Math.max(0,Math.min(500,mt)), horas:isNaN(hs)?12:Math.max(1,hs),
     dias:isNaN(ds)?6:Math.max(1,Math.min(7,ds))};
   guardar(); ir("inicio");
+}
+function guardarJuego(){
+  const m = parseInt(document.getElementById("a-meta").value, 10);
+  E.prefs.meta = isNaN(m) ? 15 : Math.max(3, Math.min(80, m));
+  E.prefs.sonido = document.getElementById("a-son").checked;
+  const d = dia(); if(d.misiones) d.misiones[0].m = E.prefs.meta;
+  guardar(); toast("<b>Guardado</b> la meta y el sonido"); pintar();
 }
 function exportarDatos(){
   const caja = document.getElementById("caja-export");
@@ -2095,7 +2375,7 @@ function importarDatos(input){
     try{
       const d = JSON.parse(lector.result);
       if(!d || typeof d !== "object" || !Array.isArray(d.intentos)) throw new Error("formato");
-      E = Object.assign({}, BASE, d); guardar();
+      E = Object.assign({}, BASE, d); asegurarJuego(); guardar();
       alert("Avance cargado."); ir("inicio");
     }catch(e){ alert("Ese archivo no tiene el formato correcto."); }
   };
@@ -2103,21 +2383,868 @@ function importarDatos(input){
 }
 function borrarTodo(){
   if(!confirm("Se borra TODO tu avance de este navegador: intentos, simulacros y repasos. ¿Seguro?")) return;
-  E = JSON.parse(JSON.stringify(BASE)); guardar(); ir("inicio");
+  E = JSON.parse(JSON.stringify(BASE)); asegurarJuego(); guardar(); ir("inicio");
+}
+
+/* ===========================================================================
+   EL JUEGO DEL ESTUDIO
+   ---------------------------------------------------------------------------
+   Estudiar un año entero para un examen se abandona si no se siente avance.
+   Esta capa no cambia el plan ni el puntaje (eso sigue siendo el NUCLEO de
+   arriba): solo hace visible el esfuerzo y lo premia.
+
+   - Puntos (XP) por cada pregunta, con bono por racha de aciertos (combo).
+   - Niveles con nombre, del «Aspirante» a la «Leyenda del 500».
+   - Meta del día y misiones diarias, iguales todo el día.
+   - Logros (medallas) que se desbloquean solos.
+   - Lecciones con tarjetas de memoria y un chequeo al final.
+   - Reto relámpago: 60 segundos para acertar todas las que se pueda.
+   - Diploma al terminar todo el temario y acertar todo el banco.
+   =========================================================================== */
+const LECCIONES = DATOS.lecciones || [];
+const TOTAL_LECCIONES = LECCIONES.length;
+let COMBO = 0, xpSesion = 0, ultimoXP = 0;
+let clase = null, reto = null, flash = null, diploma = false, retoID = null;
+
+let MIGRADO = false;
+function asegurarJuego(){
+  if(typeof E.xp !== "number"){
+    MIGRADO = E.intentos.length > 0;
+    // Quien ya venía estudiando no arranca en cero: se le cuenta lo hecho.
+    E.xp = E.intentos.reduce((s,i) => s + (i.acerto ? 10 : 2), 0)
+         + E.simulacros.filter(s => s.global !== null && s.global !== undefined).length*60;
+  }
+  E.logros = E.logros || {}; E.lecciones = E.lecciones || {}; E.retos = E.retos || [];
+  E.flash = E.flash || {}; E.diario = E.diario || {}; E.marcas = E.marcas || {};
+  E.prefs = Object.assign({sonido:true, meta:15}, E.prefs || {});
+  const corte = deDias(aDias(hoyISO()) - 90);
+  for(const f of Object.keys(E.diario)) if(f < corte) delete E.diario[f];
+}
+asegurarJuego();
+
+function dia(){
+  const h = hoyISO();
+  return E.diario[h] || (E.diario[h] = {combo:0, lecciones:0, retos:0, flash:0, repaso:0, premios:{}});
+}
+function hoyIntentos(){ const h = hoyISO(); return E.intentos.filter(i => i.fecha === h).length; }
+
+/* ------------------------------------------------------------ niveles ---- */
+const TITULOS = [[1,"Aspirante"],[3,"Curioso"],[5,"Constante"],[7,"Estratega"],[9,"Analista"],
+                 [11,"Experto"],[14,"Maestro"],[17,"Élite"],[20,"Leyenda del 500"]];
+function xpDeNivel(n){ return 50*n*(n-1); }
+function nivelDe(xp){ let n = 1; while(xpDeNivel(n+1) <= xp) n++; return n; }
+function tituloDe(n){ let t = TITULOS[0][1]; for(const [desde,x] of TITULOS) if(n >= desde) t = x; return t; }
+function avanceNivel(){
+  const n = nivelDe(E.xp), a = xpDeNivel(n), b = xpDeNivel(n+1);
+  return {n, titulo:tituloDe(n), falta:b-E.xp, pct:(E.xp-a)/(b-a)};
+}
+function ganarXP(n, motivo, callado){
+  if(!n) return;
+  const antes = nivelDe(E.xp);
+  E.xp += n; xpSesion += n; ultimoXP = n;
+  if(!callado) toast(`<b>+${n} XP</b> ${esc(motivo)}`);
+  const ahora = nivelDe(E.xp);
+  if(ahora > antes) celebrar({tipo:"nivel", n:ahora});
+}
+
+/* ----------------------------------------------- avisos y celebraciones -- */
+function toast(html){
+  const c = document.getElementById("toasts"); if(!c) return;
+  const t = document.createElement("div"); t.className = "toast"; t.innerHTML = html;
+  c.appendChild(t); setTimeout(() => t.remove(), 2600);
+  while(c.children.length > 3) c.firstChild.remove();
+}
+const COLA = [];
+/* Nada interrumpe un reto en marcha ni un simulacro con reloj: lo que se gane
+   ahí espera en la cola y se celebra al terminar. */
+function puedeCelebrar(){
+  if(reto && reto.estado === "jugando") return false;
+  return !(sesion && sesion.modo === "simulacro" && sesion.i < sesion.preguntas.length);
+}
+function celebrar(c){ COLA.push(c); if(COLA.length === 1 && puedeCelebrar()) setTimeout(mostrarCelebracion, 250); }
+function celebrarPendientes(){ if(COLA.length && puedeCelebrar()) setTimeout(mostrarCelebracion, 450); }
+function mostrarCelebracion(){
+  const c = COLA[0], v = document.getElementById("velo"); if(!c || !v || !puedeCelebrar()) return;
+  if(!v.hidden) return;
+  let h = "";
+  if(c.tipo === "nivel"){
+    h = `<div class="grande late">${ic("cohete","gg")}</div><span class="rot">Subiste de nivel</span>
+      <h2 id="m-tit">Nivel ${c.n} · ${esc(tituloDe(c.n))}</h2>
+      <p class="tenue">Cada nivel es la prueba de que vienes cumpliendo. El día del examen se
+      nota quién estudió con constancia.</p>`;
+  } else if(c.tipo === "logro"){
+    h = `<div class="grande oro late">${ic(c.l.i,"gg")}</div><span class="rot">Logro desbloqueado</span>
+      <h2 id="m-tit">${esc(c.l.n)}</h2><p class="tenue">${esc(c.l.d)}</p>
+      <p><span class="ficha marca">+${c.l.xp} XP</span></p>`;
+  } else if(c.tipo === "meta"){
+    h = `<div class="grande late">${ic("bandera","gg")}</div><span class="rot">Meta del día</span>
+      <h2 id="m-tit">¡Cumpliste la meta de hoy!</h2><p class="tenue">${E.prefs.meta} preguntas.
+      Lo que sigas haciendo hoy es ganancia.</p><p><span class="ficha marca">+25 XP</span></p>`;
+  } else if(c.tipo === "diploma"){
+    h = `<div class="grande oro late">${ic("diploma","gg")}</div><span class="rot">Lo terminaste</span>
+      <h2 id="m-tit">Completaste todo el curso</h2><p class="tenue">Todas las lecciones y cada
+      pregunta del banco acertada al menos una vez. Tu diploma te espera en Logros.</p>`;
+  }
+  v.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-tit">${h}
+    <button class="pri bloque" id="m-ok" onclick="cerrarCelebracion()">¡Sigamos!</button></div>`;
+  v.hidden = false; confeti(); sonar("logro");
+  const b = document.getElementById("m-ok"); if(b) b.focus();
+}
+function cerrarCelebracion(){
+  COLA.shift(); const v = document.getElementById("velo"); if(v){ v.hidden = true; v.innerHTML = ""; }
+  if(COLA.length) setTimeout(mostrarCelebracion, 180); else pintarBarra();
+}
+function confeti(){
+  if(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.getElementById("confeti"); if(!cv || !cv.getContext) return;
+  const r = window.devicePixelRatio || 1, W = cv.width = innerWidth*r, H = cv.height = innerHeight*r;
+  const ctx = cv.getContext("2d"), est = getComputedStyle(document.documentElement);
+  const colores = ["--xp1","--xp2","--oro","--llama","--bien"].map(t => est.getPropertyValue(t).trim() || "#2a78d6");
+  const ps = Array.from({length:150}, (_, k) => ({x:W/2 + (Math.random()-.5)*W*.35, y:H*.38,
+    vx:(Math.random()-.5)*15*r, vy:(-Math.random()*15-5)*r, s:(3+Math.random()*4)*r,
+    c:colores[k % colores.length], rot:Math.random()*6, vr:(Math.random()-.5)*.35}));
+  let t = 0; cancelAnimationFrame(confeti.raf);
+  const paso = () => {
+    ctx.clearRect(0,0,W,H); t++;
+    for(const p of ps){
+      p.vy += .38*r; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.globalAlpha = Math.max(0, 1 - t/120);
+      ctx.fillStyle = p.c; ctx.fillRect(-p.s, -p.s/2, p.s*2, p.s); ctx.restore();
+    }
+    if(t < 120) confeti.raf = requestAnimationFrame(paso); else ctx.clearRect(0,0,W,H);
+  };
+  paso();
+}
+let AUDIO = null;
+function sonar(tipo){
+  if(!E.prefs.sonido) return;
+  try{
+    AUDIO = AUDIO || new (window.AudioContext || window.webkitAudioContext)();
+    const notas = {bien:[660,880], mal:[240,190], logro:[523,659,784,1047], voltear:[520]}[tipo] || [440];
+    notas.forEach((f,i) => {
+      const o = AUDIO.createOscillator(), g = AUDIO.createGain(), t0 = AUDIO.currentTime + i*0.09;
+      o.type = tipo === "mal" ? "triangle" : "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.11, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+      o.connect(g); g.connect(AUDIO.destination); o.start(t0); o.stop(t0 + 0.22);
+    });
+  }catch(e){ /* sin sonido en este navegador: no pasa nada */ }
+}
+function alternarSonido(){ E.prefs.sonido = !E.prefs.sonido; guardar(); pintar(); }
+
+/* --------------------------------------------------------------- logros -- */
+function areaFloja(){
+  const acum = {};
+  for(const i of E.intentos){ const a = acum[i.area] || (acum[i.area] = {b:0, t:0}); a.t++; if(i.acerto) a.b++; }
+  const con = ORDEN.filter(a => acum[a] && acum[a].t >= 5);
+  if(con.length) return con.sort((x,y) => acum[x].b/acum[x].t - acum[y].b/acum[y].t)[0];
+  const d = diagnostico();
+  return d.real ? ORDEN.slice().sort((x,y) => d.datos[x] - d.datos[y])[0] : null;
+}
+function ctxJuego(){
+  const acertadas = new Set(E.intentos.filter(i => i.acerto).map(i => i.id));
+  const porArea = {};
+  for(const l of LECCIONES){
+    const a = porArea[l.area] || (porArea[l.area] = {t:0, h:0}); a.t++; if(E.lecciones[l.id]) a.h++;
+  }
+  const mejorArea = Object.values(porArea).sort((x,y) => y.h/y.t - x.h/x.t)[0] || {t:0, h:0};
+  const fallo = {}, remontadas = new Set();
+  for(const i of E.intentos){ if(!i.acerto) fallo[i.id] = true; else if(fallo[i.id]) remontadas.add(i.id); }
+  return {
+    n:E.intentos.length, racha:racha(hoyISO()), combo:E.marcas.mejorCombo || 0,
+    sims:conGlobal().length, lec:LECCIONES.filter(l => E.lecciones[l.id]).length, mejorArea,
+    areas:new Set(E.intentos.map(i => i.area)).size,
+    retoMejor:E.retos.reduce((m,r) => Math.max(m, r.bien), 0),
+    temprano:E.intentos.some(i => typeof i.hora === "number" && i.hora < 7),
+    tarde:E.intentos.some(i => typeof i.hora === "number" && i.hora >= 22),
+    metas:E.marcas.metas || 0, flash:E.marcas.flash || 0, perfecto:!!E.marcas.perfecto,
+    remontadas:remontadas.size, acertadas:DATOS.preguntas.filter(p => acertadas.has(p.id)).length,
+    totalP:DATOS.preguntas.length,
+  };
+}
+const LOGROS = [
+  {id:"primer-paso", n:"Primer paso", d:"Responde tu primera pregunta.", i:"bandera", t:"bronce", xp:20, v:c => [c.n,1]},
+  {id:"diez", n:"Calentando motores", d:"Responde 10 preguntas.", i:"lapiz", t:"bronce", xp:20, v:c => [c.n,10]},
+  {id:"cien", n:"Cien en la bolsa", d:"Responde 100 preguntas.", i:"lapiz", t:"plata", xp:60, v:c => [c.n,100]},
+  {id:"quinientas", n:"Quinientas", d:"Responde 500 preguntas.", i:"lapiz", t:"oro", xp:150, v:c => [c.n,500]},
+  {id:"racha-3", n:"Tres al hilo", d:"Estudia 3 días seguidos.", i:"llama", t:"bronce", xp:30, v:c => [c.racha,3]},
+  {id:"racha-7", n:"Semana de fuego", d:"Estudia 7 días seguidos.", i:"llama", t:"plata", xp:80, v:c => [c.racha,7]},
+  {id:"racha-30", n:"Imparable", d:"Estudia 30 días seguidos.", i:"llama", t:"oro", xp:250, v:c => [c.racha,30]},
+  {id:"combo-5", n:"En racha", d:"Acierta 5 preguntas seguidas.", i:"rayo", t:"bronce", xp:25, v:c => [c.combo,5]},
+  {id:"combo-10", n:"Modo examen", d:"Acierta 10 preguntas seguidas.", i:"rayo", t:"plata", xp:60, v:c => [c.combo,10]},
+  {id:"perfecto", n:"Diez de diez", d:"Termina una práctica de 10 o más sin fallar ninguna.", i:"estrella", t:"oro", xp:100, v:c => [c.perfecto ? 1 : 0, 1]},
+  {id:"diagnostico", n:"Ya sé de dónde parto", d:"Haz tu primer simulacro con las cinco áreas.", i:"diana", t:"plata", xp:60, v:c => [c.sims,1]},
+  {id:"simulacros-5", n:"Curtido", d:"Haz 5 simulacros con las cinco áreas.", i:"diana", t:"oro", xp:150, v:c => [c.sims,5]},
+  {id:"leccion-1", n:"Primera lección", d:"Termina tu primera lección.", i:"libro", t:"bronce", xp:20, v:c => [c.lec,1]},
+  {id:"lecciones-10", n:"Ratón de biblioteca", d:"Termina 10 lecciones.", i:"libro", t:"plata", xp:80, v:c => [c.lec, Math.min(10, TOTAL_LECCIONES)]},
+  {id:"area-completa", n:"Área dominada", d:"Termina todas las lecciones de un área.", i:"medalla", t:"plata", xp:100, v:c => [c.mejorArea.h, c.mejorArea.t]},
+  {id:"todas-lecciones", n:"Todo el temario", d:"Termina todas las lecciones de las cinco áreas.", i:"diploma", t:"oro", xp:250, v:c => [c.lec, TOTAL_LECCIONES]},
+  {id:"explorador", n:"Explorador", d:"Practica en las cinco áreas.", i:"cohete", t:"bronce", xp:30, v:c => [c.areas,5]},
+  {id:"reflejos", n:"Reflejos", d:"Acierta 8 en un reto relámpago.", i:"rayo", t:"bronce", xp:30, v:c => [c.retoMejor,8]},
+  {id:"relampago", n:"Relámpago", d:"Acierta 15 en un reto relámpago.", i:"rayo", t:"oro", xp:100, v:c => [c.retoMejor,15]},
+  {id:"madrugador", n:"Madrugador", d:"Estudia antes de las 7 de la mañana.", i:"bombillo", t:"bronce", xp:20, v:c => [c.temprano ? 1 : 0, 1]},
+  {id:"buho", n:"Búho", d:"Estudia después de las 10 de la noche.", i:"bombillo", t:"bronce", xp:20, v:c => [c.tarde ? 1 : 0, 1]},
+  {id:"cumplidor", n:"Cumplidor", d:"Cumple la meta del día 7 veces.", i:"bandera", t:"plata", xp:80, v:c => [c.metas,7]},
+  {id:"memoria", n:"Memoria de elefante", d:"Repasa 50 tarjetas de memoria.", i:"cartas", t:"plata", xp:60, v:c => [c.flash,50]},
+  {id:"remontada", n:"Remontada", d:"Acierta 10 preguntas que antes habías fallado.", i:"repetir", t:"plata", xp:80, v:c => [c.remontadas,10]},
+  {id:"medio-banco", n:"Mitad del camino", d:"Acierta al menos una vez la mitad del banco.", i:"tendencia", t:"plata", xp:100, v:c => [c.acertadas, Math.ceil(c.totalP/2)]},
+  {id:"banco-completo", n:"Lo vi todo", d:"Acierta al menos una vez cada pregunta del banco.", i:"trofeo", t:"oro", xp:300, v:c => [c.acertadas, c.totalP]},
+];
+function revisarLogros(callado){
+  const c = ctxJuego(), nuevos = [];
+  for(const l of LOGROS){
+    if(E.logros[l.id]) continue;
+    const [a, m] = l.v(c);
+    if(m > 0 && a >= m){ E.logros[l.id] = hoyISO(); nuevos.push(l); }
+  }
+  for(const l of nuevos){ ganarXP(l.xp, "logro: " + l.n, true); if(!callado) celebrar({tipo:"logro", l}); }
+  // Quien ya venía estudiando antes del juego recibe sus medallas de una vez,
+  // sin una ventana por cada una.
+  if(callado && nuevos.length) toast(`<b>${nuevos.length} ${plural(nuevos.length,"medalla","medallas")}</b> por lo que ya habías hecho`);
+  const comp = completado();
+  if(comp.pct >= 0.9999 && !E.marcas.diploma){ E.marcas.diploma = hoyISO(); celebrar({tipo:"diploma"}); }
+  if(nuevos.length || E.marcas.diploma === hoyISO()) guardar();
+}
+
+/* ------------------------------------------------- meta y misiones ------- */
+function misiones(){
+  const h = hoyISO(), d = dia();
+  if(!d.misiones){
+    const pool = [];
+    if(TOTAL_LECCIONES && LECCIONES.some(l => !E.lecciones[l.id])) pool.push({id:"leccion", m:1});
+    pool.push({id:"reto", m:1}, {id:"combo", m:5});
+    const venc = vencidas(h).length;
+    if(venc) pool.push({id:"repaso", m:Math.max(1, Math.min(10, venc))});
+    if(Object.keys(E.lecciones).length) pool.push({id:"tarjetas", m:10});
+    const floja = areaFloja(); if(floja) pool.push({id:"floja", m:5, area:floja});
+    const elegidas = []; let k = aDias(h);
+    while(elegidas.length < 2 && pool.length){ elegidas.push(pool.splice(k % pool.length, 1)[0]); k = Math.floor(k/3) + 11; }
+    d.misiones = [{id:"meta", m:E.prefs.meta}].concat(elegidas);
+  }
+  const hoyArea = a => E.intentos.filter(i => i.fecha === h && i.area === a).length;
+  const def = {
+    meta:     m => ({t:`Responde ${m.m} preguntas`, a:hoyIntentos(), xp:25, accion:"ir('estudiar')"}),
+    leccion:  () => ({t:"Termina una lección", a:d.lecciones, xp:20, accion:"ir('aprende')"}),
+    reto:     () => ({t:"Haz un reto relámpago", a:d.retos, xp:15, accion:"iniciarReto()"}),
+    combo:    () => ({t:"Acierta 5 seguidas", a:d.combo, xp:20, accion:"ir('estudiar')"}),
+    repaso:   () => ({t:"Pon al día tu repaso", a:d.repaso, xp:20, accion:"iniciarRepaso()"}),
+    tarjetas: () => ({t:"Repasa 10 tarjetas de memoria", a:d.flash, xp:15, accion:"iniciarFlash()"}),
+    floja:    m => ({t:`5 preguntas de ${nombreArea(m.area)}`, a:hoyArea(m.area), xp:20, accion:`practicarArea('${m.area}')`}),
+  };
+  return d.misiones.map(m => Object.assign({id:m.id, m:m.m}, (def[m.id] || def.reto)(m)));
+}
+function revisarMisiones(){
+  const d = dia(); let cambio = false;
+  for(const m of misiones()){
+    if(m.a >= m.m && !d.premios[m.id]){
+      d.premios[m.id] = true; cambio = true;
+      if(m.id === "meta"){ E.marcas.metas = (E.marcas.metas || 0) + 1; ganarXP(m.xp, "meta del día", true); celebrar({tipo:"meta"}); }
+      else ganarXP(m.xp, "misión cumplida");
+    }
+  }
+  if(cambio) guardar();
+}
+function practicarArea(a){
+  filtro.area = a; filtro.competencia = ""; filtro.fuente = "todas"; filtro.dificultad = ""; filtro.cuantas = 10;
+  iniciarPractica();
+}
+
+/* ------------------------------------------------ cuánto del curso va ---- */
+function completado(){
+  const tl = TOTAL_LECCIONES, tp = DATOS.preguntas.length;
+  const lh = LECCIONES.filter(l => E.lecciones[l.id]).length;
+  const ac = new Set(E.intentos.filter(i => i.acerto).map(i => i.id));
+  const pa = DATOS.preguntas.filter(p => ac.has(p.id)).length;
+  const pct = tl ? (lh/tl)*0.4 + (tp ? pa/tp : 0)*0.6 : (tp ? pa/tp : 0);
+  return {pct, lh, tl, pa, tp};
+}
+const FRASES = [
+  "Cada pregunta de hoy es un punto el día del examen.",
+  "No se trata de estudiar más horas, sino de no saltarse los días.",
+  "Equivocarse aquí sale gratis. Equivocarse en el examen, no.",
+  "Lee la explicación también cuando aciertes: ahí está el atajo.",
+  "Un punto de Matemáticas vale tres veces uno de Inglés en el global.",
+  "El repaso espaciado es lo que evita que lo de hoy se te olvide en agosto.",
+  "Primero entiende qué te preguntan; después mira las opciones.",
+  "La constancia le gana al talento que no se presenta.",
+  "Diez minutos hoy valen más que tres horas el domingo.",
+  "Si una pregunta te atasca, márcala y sigue: el tiempo también se administra.",
+  "En Lectura Crítica la respuesta está en el texto, no en lo que tú opinas.",
+  "Haz las cuentas en el papel, no de memoria.",
+  "Tu racha es tuya: cuídala con poquito todos los días.",
+  "Los errores repetidos son el mapa de lo que te falta estudiar.",
+  "En Ciencias, una gráfica bien leída responde media pregunta.",
+  "En Sociales, piensa en quién gana y quién pierde con cada decisión.",
+  "En Inglés, el contexto te dice la palabra aunque no la conozcas.",
+  "Descansar también es parte del plan. Un plan que nadie aguanta no es plan.",
+  "Celebra lo pequeño: así se llega a lo grande.",
+  "El examen premia al que sabe leer bien la pregunta.",
+  "Hoy eres mejor que ayer si respondiste aunque sea una pregunta.",
+  "El simulacro no mide cuánto sabes: te dice dónde poner las horas.",
+  "Las trampas del examen se repiten. Apréndetelas y dejan de funcionar.",
+  "Duerme bien la semana del examen: el cansancio cuesta puntos.",
+  "Una lección al día y en un mes dominaste un área.",
+  "Si no entiendes algo, vuelve a la lección. Para eso está.",
+  "Ritmo: unos dos minutos por pregunta. Practícalo desde ya.",
+  "Tu meta no es el promedio. Tu meta es la tuya.",
+  "Lo difícil de hoy es lo fácil del examen.",
+  "Empieza. El impulso llega después de empezar.",
+];
+function fraseDelDia(){ return FRASES[aDias(hoyISO()) % FRASES.length]; }
+
+/* ------------------------------------------------- piezas de la portada -- */
+function anillo(p, centro, etq, color, clase){
+  const R = 44, C = 2*Math.PI*R, v = Math.max(0, Math.min(1, p || 0));
+  return `<div class="anillo ${clase || ""}" role="img" aria-label="${esc(etq)}: ${esc(centro)}">
+    <svg viewBox="0 0 104 104" aria-hidden="true"><circle class="fondo" cx="52" cy="52" r="${R}"/>
+      <circle class="valor" cx="52" cy="52" r="${R}" stroke="${color}"
+        stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-v)).toFixed(1)}"/></svg>
+    <div class="centro"><div><b>${centro}</b><span>${esc(etq)}</span></div></div></div>`;
+}
+function heroeHTML(){
+  const a = avanceNivel(), hoy = hoyISO(), n = hoyIntentos(), meta = E.prefs.meta, r = racha(hoy);
+  const comp = completado();
+  return `<div class="tarjeta heroe">
+    <div class="anillos">${anillo(n/meta, `${n}/${meta}`, "hoy", "var(--marca)")}
+      ${anillo(comp.pct, Math.floor(comp.pct*100) + "%", "del curso", "var(--xp1)", "chico")}</div>
+    <div style="min-width:0">
+      <div class="nivel-tit"><span class="rot">Nivel ${a.n}</span><b>${esc(a.titulo)}</b>
+        <span class="chip-llama${r ? "" : " apagada"}" title="Días seguidos estudiando">${ic("llama")}
+          ${r} ${plural(r,"día","días")}</span></div>
+      <div class="xpbar" role="progressbar" aria-label="Avance al siguiente nivel" aria-valuemin="0"
+        aria-valuemax="100" aria-valuenow="${Math.round(a.pct*100)}"><i style="width:${(a.pct*100).toFixed(1)}%"></i></div>
+      <span class="mini tenue"><span class="num">${E.xp}</span> XP · te faltan
+        <span class="num">${a.falta}</span> para el nivel ${a.n+1}</span>
+      <p class="frase">${esc(fraseDelDia())}</p></div></div>`;
+}
+function misionesHTML(){
+  const ms = misiones();
+  return `<div class="tarjeta"><div class="enc"><div><span class="rot">Misiones de hoy</span>
+      <h2>${ms.filter(m => m.a >= m.m).length} de ${ms.length} cumplidas</h2></div>
+      <span class="mini tenue">Cambian cada día</span></div>
+    <div class="misiones">` + ms.map(m => {
+      const lista = m.a >= m.m;
+      return `<div class="mision${lista ? " lista" : ""}"><span class="ck">${lista ? ic("check") : ""}</span>
+        <span class="tx"><b>${esc(m.t)}</b><span class="mini tenue num">${Math.min(m.a, m.m)} / ${m.m}</span>
+          <div class="mini-barra"><i style="width:${Math.min(1, m.a/m.m)*100}%"></i></div></span>
+        ${lista ? `<span class="premio">+${m.xp} XP</span>`
+          : `<button class="fantasma mini" onclick="${m.accion}">Ir ${ic("flecha")}</button>`}</div>`;
+    }).join("") + `</div></div>`;
+}
+function rutaHTML(plan){
+  if(!plan || !plan.semanas.length) return "";
+  const ini = aDias(plan.inicio), fin = aDias(plan.examen), hoy = aDias(hoyISO());
+  const largo = Math.max(1, fin - ini), pos = Math.max(0, Math.min(1, (hoy - ini)/largo));
+  const hitos = []; let previa = null;
+  for(const s of plan.semanas){
+    if(s.fase !== previa){ hitos.push({x:(aDias(s.inicio) - ini)/largo, t:s.fase, f:s.inicio}); previa = s.fase; }
+  }
+  hitos.push({x:1, t:"Examen", f:plan.examen, meta:true});
+  return `<div class="tarjeta"><div class="enc"><div><span class="rot">Tu ruta</span>
+      <h2>Del primer día al examen</h2></div>
+      <span class="ficha marca"><i class="pt"></i>${Math.round(pos*100)} % del camino</span></div>
+    <div class="ruta"><div class="via"><i style="width:${(pos*100).toFixed(1)}%"></i></div>
+      <span class="yo" style="left:${(pos*100).toFixed(1)}%">Hoy</span>` +
+      hitos.map(h => `<div class="hito${h.x <= pos ? " pasado" : ""}${h.meta ? " meta" : ""}${h.x < 0.12 ? " izq" : h.x > 0.88 ? " der" : ""}"
+        style="left:${(h.x*100).toFixed(1)}%"><i></i><span>${esc(h.t)}<br>${fMini(h.f)}</span></div>`).join("") +
+    `</div><p class="mini tenue" style="margin:0">Cada fase del plan tiene su objetivo. Mira el detalle
+      en <a href="#" onclick="ir('plan');return false">Plan</a>.</p></div>`;
+}
+function siguienteLeccion(){
+  const pend = LECCIONES.filter(l => !E.lecciones[l.id]); if(!pend.length) return null;
+  const floja = areaFloja();
+  return pend.find(l => l.area === floja) || pend[0];
+}
+function sigueHTML(){
+  const l = siguienteLeccion(), mejor = E.retos.reduce((m,r) => Math.max(m, r.bien), 0);
+  return `<div class="rejilla dos">
+    ${l ? `<div class="tarjeta acento"><span class="rot">Sigue aprendiendo</span>
+      <h2>${esc(l.titulo)}</h2><p class="tenue mini">${esc(nombreArea(l.area))} · ${l.minutos} min</p>
+      <p class="tenue">${txt(l.gancho)}</p>
+      <button class="pri" onclick="abrirLeccion('${l.id}')">${ic("libro")} Empezar la lección</button></div>`
+      : TOTAL_LECCIONES ? `<div class="tarjeta acento"><span class="rot">Lecciones</span><h2>¡Terminaste todas!</h2>
+      <p class="tenue">Repásalas con las tarjetas de memoria para que no se te olviden.</p>
+      <button class="pri" onclick="iniciarFlash()">${ic("cartas")} Repasar tarjetas</button></div>` : ""}
+    <div class="tarjeta"><span class="rot">Reto relámpago</span><h2>60 segundos, ¿cuántas aciertas?</h2>
+      <p class="tenue">Preguntas cortas, una tras otra, sin pausa. Tu récord: <b class="num">${mejor}</b>.</p>
+      <button onclick="iniciarReto()">${ic("rayo")} Jugar el reto</button></div></div>`;
+}
+
+/* --------------------------------------------------------------- APRENDE - */
+let areaAprende = "";
+function estadoLeccion(l){
+  const r = E.lecciones[l.id];
+  if(!r) return {clase:"", etq:"Sin empezar", f:""};
+  return r.bien === r.total ? {clase:"perfecta", etq:"Perfecta", f:"oro"} : {clase:"hecha", etq:"Hecha", f:"bien"};
+}
+function vAprende(){
+  if(!TOTAL_LECCIONES) return `<div class="entra"><h1>Aprende</h1><div class="tarjeta"><div class="vacio">
+    ${ic("libro","xl")}<h2>Todavía no hay lecciones</h2><p>Las lecciones viven en la carpeta
+    icfes/lecciones del sistema. Mientras tanto, practica desde Estudiar.</p></div></div></div>`;
+  const area = areaAprende || ORDEN.find(a => LECCIONES.some(l => l.area === a && !E.lecciones[l.id])) || ORDEN[0];
+  const comp = completado();
+  let h = `<div class="entra"><h1>Aprende</h1>
+    <p class="tenue">Lecciones cortas para entender el tema antes de practicarlo: una idea clave, un
+    ejemplo resuelto paso a paso, el truco para el examen, tarjetas de memoria y un chequeo final.</p>`;
+  h += `<div class="tarjeta heroe">${anillo(comp.tl ? comp.lh/comp.tl : 0, `${comp.lh}/${comp.tl}`, "lecciones", "var(--xp1)", "chico")}
+    <div><span class="rot">Tarjetas de memoria</span><h2>Lo esencial, en tarjetas que se voltean</h2>
+      <p class="tenue mini">${comp.lh ? "Diez tarjetas de las lecciones que ya hiciste."
+        : "Todavía no has hecho lecciones: salen diez tarjetas de todas, para ver cuánto sabes ya."}
+      Dices si te la sabías y las que no, vuelven.</p>
+      <button onclick="iniciarFlash()">${ic("cartas")} Repasar 10 tarjetas</button></div></div>`;
+  h += `<div class="pestanas-area" role="group" aria-label="Área">` + ORDEN.map(a => {
+    const del = LECCIONES.filter(l => l.area === a), hechas = del.filter(l => E.lecciones[l.id]).length;
+    return `<button aria-pressed="${a === area}" onclick="areaAprende='${a}'; pintar()">${esc(nombreArea(a))}
+      <span class="num mini">${hechas}/${del.length}</span></button>`;
+  }).join("") + `</div>`;
+  const lista = LECCIONES.filter(l => l.area === area);
+  h += `<div class="lecciones">` + lista.map((l, k) => {
+    const e = estadoLeccion(l);
+    return `<button class="lec-card ${e.clase}" onclick="abrirLeccion('${l.id}')">
+      <span class="n">Lección ${k+1} · ${esc(l.componente)}</span><b>${esc(l.titulo)}</b>
+      <span class="g">${txt(l.gancho)}</span>
+      <span class="pie"><span>${ic("cronometro")} ${l.minutos} min</span>
+        ${e.f ? `<span class="ficha ${e.f}"><i class="pt"></i>${e.etq}</span>` : `<span class="ficha">${e.etq}</span>`}</span></button>`;
+  }).join("") + `</div></div>`;
+  return h;
+}
+const PASOS_CLASE = ["Para empezar","La explicación","Ejemplo resuelto","El truco","Tarjetas","Comprueba","Listo"];
+function abrirLeccion(id){
+  const lec = LECCIONES.find(l => l.id === id); if(!lec) return;
+  if(sesion && !confirmarSalida()) return;
+  pararReto(); sesion = null; flash = null; diploma = false; vista = "aprende"; areaAprende = lec.area;
+  clase = {lec, paso:0, ej:1, mem:0, volteada:false, ch:{i:0, bien:0, elegida:undefined, mostrando:false, b:null}};
+  pintar(); window.scrollTo(0,0);
+}
+function moverClase(d){
+  const c = clase; if(!c) return;
+  c.paso = Math.max(0, Math.min(PASOS_CLASE.length-1, c.paso + d));
+  if(c.paso === PASOS_CLASE.length-1) terminarLeccion();
+  pintar(); window.scrollTo(0,0);
+}
+function terminarLeccion(){
+  const c = clase, l = c.lec, total = l.chequeo.length, previa = E.lecciones[l.id];
+  if(c.cerrada) return; c.cerrada = true;
+  if(!previa){
+    E.lecciones[l.id] = {fecha:hoyISO(), bien:c.ch.bien, total};
+    dia().lecciones++; ganarXP(30, "lección terminada");
+    if(c.ch.bien === total) ganarXP(10, "chequeo perfecto");
+    confeti(); sonar("logro");
+  } else if(c.ch.bien > previa.bien){ previa.bien = c.ch.bien; }
+  guardar(); revisarMisiones(); revisarLogros();
+}
+function vClase(){
+  const c = clase, l = c.lec, total = PASOS_CLASE.length;
+  const idx = LECCIONES.filter(x => x.area === l.area).indexOf(l) + 1;
+  let h = `<div class="pasos-clase" aria-hidden="true">` +
+    PASOS_CLASE.map((_, k) => `<i class="${k < c.paso ? "ok" : k === c.paso ? "ya" : ""}"></i>`).join("") + `</div>`;
+  h += `<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:var(--s3)">
+    <span class="ficha marca"><i class="pt"></i>${esc(nombreArea(l.area))} · lección ${idx}</span>
+    <span class="mini tenue">${PASOS_CLASE[c.paso]} · paso ${c.paso+1} de ${total}</span></div>
+    <h1 style="margin-bottom:var(--s4)">${esc(l.titulo)}</h1>`;
+  if(c.paso === 0){
+    h += `<p class="gancho">${txt(l.gancho)}</p>
+      <div class="idea"><span class="rot">La idea clave</span><p style="margin:4px 0 0">${txt(l.idea)}</p></div>
+      <p class="mini tenue" style="margin-top:var(--s4)">${esc(l.componente)} · ${esc(l.competencia)} · ${l.minutos} minutos</p>`;
+  } else if(c.paso === 1){
+    h += `<div class="lectura-clase">` + l.explicacion.map(p => `<p>${txt(p)}</p>`).join("") + `</div>`;
+  } else if(c.paso === 2){
+    h += `<div class="tarjeta plana"><span class="rot">El ejercicio</span>
+      <div class="enunciado" style="margin:6px 0 0">${txt(l.ejemplo.enunciado)}</div></div>`;
+    h += l.ejemplo.pasos.slice(0, c.ej).map((p, k) => `<div class="paso-ej entra"><span class="k">${k+1}</span>
+      <span>${txt(p)}</span></div>`).join("");
+    if(c.ej >= l.ejemplo.pasos.length){
+      h += `<div class="explica" style="background:var(--bien-f);border-color:transparent">
+        <span class="rot" style="color:var(--bien-t)">Respuesta</span>${txt(l.ejemplo.respuesta)}</div>`;
+    }
+  } else if(c.paso === 3){
+    h += `<div class="truco"><span class="rot">${ic("bombillo")} El truco para el examen</span>
+      <p style="margin:6px 0 0">${txt(l.truco)}</p></div>
+      <div class="tarjeta plana"><span class="rot">Errores que cuestan puntos</span>` +
+      l.errores.map(e => `<div class="error-comun">${ic("alerta")}<span>${txt(e)}</span></div>`).join("") + `</div>`;
+  } else if(c.paso === 4){
+    const t = l.tarjetas[c.mem];
+    h += `<p class="tenue">Tarjeta ${c.mem+1} de ${l.tarjetas.length}. Piensa la respuesta y voltéala
+      (clic o barra espaciadora).</p>
+      <div class="mem${c.volteada ? " volteada" : ""}" onclick="voltearClase()" role="button" tabindex="0"
+        aria-label="Voltear la tarjeta"><div class="cara-in">
+        <div class="cara frente"><div><small>Pregunta</small>${txt(t.frente)}</div></div>
+        <div class="cara reves"><div><small>Respuesta</small>${txt(t.reverso)}</div></div></div></div>`;
+  } else if(c.paso === 5){
+    h += chequeoHTML();
+  } else {
+    const r = E.lecciones[l.id] || {bien:c.ch.bien, total:l.chequeo.length};
+    const estrellas = r.bien === r.total ? 3 : r.bien >= r.total/2 ? 2 : 1;
+    h += `<div class="tarjeta acento" style="text-align:center"><div class="estrellas">` +
+      [1,2,3].map(k => ic(k <= estrellas ? "estrella" : "estrella-no", k <= estrellas ? "" : "apagada")).join("") +
+      `</div><h2>¡Lección terminada!</h2><p class="tenue">Chequeo: ${c.ch.bien} de ${l.chequeo.length}
+      correctas.</p></div>`;
+    const sig = LECCIONES.filter(x => x.area === l.area && !E.lecciones[x.id])[0] || siguienteLeccion();
+    h += `<div class="fila-btn">
+      <button class="pri" onclick="practicarLeccion('${l.id}')">${ic("lapiz")} Practicar este tema</button>
+      ${sig ? `<button onclick="abrirLeccion('${sig.id}')">Siguiente lección ${ic("flecha")}</button>` : ""}
+      <button class="fantasma" onclick="iniciarFlash('${l.id}')">${ic("cartas")} Repasar sus tarjetas</button></div>`;
+  }
+  const n = PASOS_CLASE.length - 1;
+  let avance = "";
+  if(c.paso === 2 && c.ej < l.ejemplo.pasos.length) avance = `<button class="pri" onclick="clase.ej++; pintar()">Ver el siguiente paso</button>`;
+  else if(c.paso === 4 && !c.volteada) avance = `<button class="pri" onclick="voltearClase()">Voltear</button>`;
+  else if(c.paso === 4 && c.mem < l.tarjetas.length-1) avance = `<button class="pri" onclick="clase.mem++; clase.volteada=false; pintar()">Siguiente tarjeta</button>`;
+  else if(c.paso === 5 && !(c.ch.i >= l.chequeo.length)) avance = c.ch.mostrando
+    ? `<button class="pri" onclick="seguirChequeo()">${c.ch.i+1 >= l.chequeo.length ? "Terminar" : "Siguiente pregunta"}</button>` : "";
+  else if(c.paso < n) avance = `<button class="pri" onclick="moverClase(1)">${c.paso === n-1 ? "Terminar la lección" : "Seguir"} ${ic("flecha")}</button>`;
+  h += `<div class="fila-btn" style="margin-top:var(--s5);justify-content:space-between">
+    <span class="fila-btn">${c.paso > 0 && c.paso < n ? `<button class="fantasma" onclick="moverClase(-1)">Atrás</button>` : ""}
+      <button class="fantasma" onclick="ir('aprende')">Salir</button></span>${avance}</div>`;
+  return h;
+}
+function voltearClase(){ if(!clase) return; clase.volteada = !clase.volteada; sonar("voltear"); pintar(); }
+function chequeoHTML(){
+  const c = clase, ch = c.ch, l = c.lec;
+  if(ch.i >= l.chequeo.length) return `<p class="tenue">Chequeo terminado: ${ch.bien} de ${l.chequeo.length}.</p>`;
+  const q = l.chequeo[ch.i];
+  if(!ch.b) ch.b = barajar(q);
+  const L = ["A","B","C","D"];
+  let h = `<p class="tenue">Pregunta ${ch.i+1} de ${l.chequeo.length}</p>
+    <div class="enunciado">${txt(q.pregunta)}</div><div class="opciones">` +
+    ch.b.opciones.map((o, k) => {
+      let cl = ""; if(ch.mostrando){ if(k === ch.b.correcta) cl = "buena"; else if(k === ch.elegida) cl = "mala"; }
+      return `<button class="op ${cl}" ${ch.mostrando ? "disabled" : ""} onclick="responderChequeo(${k})">
+        <span class="l">${L[k]}</span><span>${txt(o)}</span>
+        <span class="mk">${cl === "buena" ? ic("check") : cl === "mala" ? ic("equis") : ""}</span></button>`;
+    }).join("") + `</div>`;
+  if(ch.mostrando){
+    const bien = ch.elegida === ch.b.correcta;
+    h += `<div class="veredicto ${bien ? "si" : "no"}">${bien ? ic("check") + " ¡Bien!" : ic("equis") + " Casi"}</div>
+      <div class="explica"><span class="rot">Por qué</span>${txt(q.porque)}</div>`;
+  }
+  return h;
+}
+function responderChequeo(k){
+  const ch = clase.ch; if(ch.mostrando) return;
+  ch.elegida = k; ch.mostrando = true;
+  const bien = k === ch.b.correcta; if(bien) ch.bien++;
+  sonar(bien ? "bien" : "mal"); pintar();
+}
+function seguirChequeo(){
+  const ch = clase.ch; ch.i++; ch.mostrando = false; ch.elegida = undefined; ch.b = null;
+  if(ch.i >= clase.lec.chequeo.length) moverClase(1); else pintar();
+}
+function practicarLeccion(id){
+  const l = LECCIONES.find(x => x.id === id); if(!l) return;
+  const temas = new Set(l.temas || []);
+  let pool = DATOS.preguntas.filter(p => p.area === l.area && (p.componente === l.componente || temas.has(p.tema)));
+  if(pool.length < 4) pool = DATOS.preguntas.filter(p => p.area === l.area);
+  if(!pool.length) return;
+  clase = null; vista = "estudiar";
+  sesion = nuevaSesion(muestra(pool, Math.min(8, pool.length)), {titulo:"Práctica: " + l.titulo});
+  pintar(); window.scrollTo(0,0);
+}
+
+/* ------------------------------------------------- tarjetas de memoria --- */
+function iniciarFlash(idLeccion){
+  let fuente = idLeccion ? LECCIONES.filter(l => l.id === idLeccion)
+             : LECCIONES.filter(l => E.lecciones[l.id]);
+  if(!fuente.length) fuente = LECCIONES.slice();
+  const cartas = [];
+  for(const l of fuente) l.tarjetas.forEach((t, k) => cartas.push({clave:l.id + "#" + k, l, t}));
+  if(!cartas.length) return;
+  // Primero las que no se sabía y las que nunca ha visto; después, las más viejas.
+  const peso = c => { const r = E.flash[c.clave]; return !r ? 1 : !r.sabe ? 0 : 2 + (r.fecha || ""); };
+  cartas.sort((a,b) => String(peso(a)) < String(peso(b)) ? -1 : String(peso(a)) > String(peso(b)) ? 1 : 0);
+  if(sesion && !confirmarSalida()) return;
+  pararReto(); sesion = null; clase = null; diploma = false; vista = "aprende";
+  flash = {cartas:muestra(cartas.slice(0, 10), Math.min(10, cartas.length)), i:0, volteada:false, sabia:0, vistas:0, repetidas:new Set()};
+  pintar(); window.scrollTo(0,0);
+}
+function vFlash(){
+  const f = flash;
+  if(f.i >= f.cartas.length){
+    return `<div class="entra" style="text-align:center"><div class="estrellas">${ic("cartas","gg")}</div>
+      <h1>Tarjetas repasadas</h1><p class="tenue">${f.sabia} de ${f.vistas} te las sabías.
+      Las que no, el sistema te las vuelve a mostrar primero la próxima vez.</p>
+      <div class="fila-btn" style="justify-content:center">
+        <button class="pri" onclick="iniciarFlash()">Otras 10</button>
+        <button onclick="ir('aprende')">Volver a Aprende</button></div></div>`;
+  }
+  const c = f.cartas[f.i];
+  return `<div class="hud"><span class="paso">Tarjetas de memoria · ${f.i+1} de ${f.cartas.length}</span>
+      <span class="mini tenue">${esc(nombreArea(c.l.area))}</span></div>
+    <div class="progreso"><i style="width:${f.i/f.cartas.length*100}%"></i></div>
+    <p class="mini tenue">De la lección «${esc(c.l.titulo)}»</p>
+    <div class="mem${f.volteada ? " volteada" : ""}" onclick="voltearFlash()" role="button" tabindex="0"
+      aria-label="Voltear la tarjeta"><div class="cara-in">
+      <div class="cara frente"><div><small>Pregunta</small>${txt(c.t.frente)}</div></div>
+      <div class="cara reves"><div><small>Respuesta</small>${txt(c.t.reverso)}</div></div></div></div>
+    <div class="fila-btn" style="justify-content:center">${f.volteada
+      ? `<button onclick="calificarFlash(false)">Todavía no <kbd>2</kbd></button>
+         <button class="pri" onclick="calificarFlash(true)">${ic("check")} Me la sabía <kbd>1</kbd></button>`
+      : `<button class="pri" onclick="voltearFlash()">Voltear <kbd>Espacio</kbd></button>`}
+      <button class="fantasma" onclick="ir('aprende')">Salir</button></div>`;
+}
+function voltearFlash(){ if(!flash) return; flash.volteada = !flash.volteada; sonar("voltear"); pintar(); }
+function calificarFlash(sabe){
+  const f = flash, c = f.cartas[f.i];
+  E.flash[c.clave] = {sabe, fecha:hoyISO(), veces:((E.flash[c.clave] || {}).veces || 0) + 1};
+  f.vistas++; if(sabe) f.sabia++;
+  if(!sabe && !f.repetidas.has(c.clave)){ f.repetidas.add(c.clave); f.cartas.push(c); }
+  dia().flash++; E.marcas.flash = (E.marcas.flash || 0) + 1; ganarXP(1, "tarjeta", true);
+  f.i++; f.volteada = false; guardar();
+  if(f.i >= f.cartas.length){ revisarMisiones(); revisarLogros(); }
+  pintar();
+}
+
+/* ------------------------------------------------------ reto relámpago --- */
+const SEGUNDOS_RETO = 60;
+function poolReto(){
+  let p = DATOS.preguntas.filter(q => !q.contexto && q.dificultad <= 3 && q.enunciado.length <= 260);
+  if(p.length < 15) p = DATOS.preguntas.filter(q => !q.contexto);
+  if(p.length < 15) p = DATOS.preguntas.slice();
+  return muestra(p, p.length);
+}
+function iniciarReto(){
+  if(sesion && !confirmarSalida()) return;
+  pararReto(); sesion = null; clase = null; flash = null; diploma = false; vista = "estudiar";
+  COMBO = 0; xpSesion = 0;
+  reto = {fin:Date.now() + SEGUNDOS_RETO*1000, pool:poolReto(), i:0, bien:0, mal:0, b:null,
+          fallas:[], estado:"jugando", marca:Date.now(), destello:""};
+  pintar(); window.scrollTo(0,0);
+  retoID = setInterval(() => {
+    const queda = Math.max(0, (reto.fin - Date.now())/1000), caja = document.getElementById("reto-reloj");
+    if(caja){ caja.textContent = Math.ceil(queda); caja.classList.toggle("urgente", queda <= 10); }
+    if(queda <= 0) terminarReto();
+  }, 200);
+}
+function pararReto(){ if(retoID){ clearInterval(retoID); retoID = null; } }
+function terminarReto(){
+  pararReto(); if(!reto || reto.estado !== "jugando") return;
+  reto.estado = "fin";
+  const previo = E.retos.reduce((m,r) => Math.max(m, r.bien), 0);
+  E.retos.push({fecha:hoyISO(), bien:reto.bien, mal:reto.mal});
+  if(E.retos.length > 200) E.retos.splice(0, E.retos.length - 200);
+  reto.record = reto.bien > previo && reto.bien > 0;
+  dia().retos++; guardar(); revisarMisiones(); revisarLogros();
+  if(reto.record) confeti();
+  pintar(); celebrarPendientes();
+}
+function vReto(){
+  const r = reto;
+  if(r.estado === "fin"){
+    let h = `<div class="entra" style="text-align:center"><div class="estrellas">${ic("rayo","gg")}</div>
+      <span class="rot">Reto relámpago</span><h1>${r.bien} ${plural(r.bien,"acierto","aciertos")}</h1>
+      <p class="tenue">${r.record ? "¡Nuevo récord personal!" : `Tu récord: ${E.retos.reduce((m,x) => Math.max(m, x.bien), 0)}`}
+      · ${r.mal} ${plural(r.mal,"error","errores")} · +${xpSesion} XP</p>
+      <div class="fila-btn" style="justify-content:center"><button class="pri" onclick="iniciarReto()">Otra vez</button>
+      <button onclick="ir('inicio')">Inicio</button></div></div>`;
+    if(r.fallas.length){
+      h += `<div class="enc" style="margin-top:var(--s6)"><div><span class="rot">Para aprender</span>
+        <h2>Las que fallaste</h2></div></div>` + r.fallas.map(p => `<div class="tarjeta">
+        <div class="enunciado" style="font-size:1rem;margin-bottom:var(--s3)">${txt(p.enunciado)}</div>
+        <div class="explica" style="background:var(--bien-f);border-color:transparent"><span class="rot"
+          style="color:var(--bien-t)">Respuesta correcta</span>${txt(p.opciones[p.correcta])}</div>
+        <div class="explica"><span class="rot">Por qué</span>${txt(p.explicacion)}</div></div>`).join("");
+    }
+    return h;
+  }
+  if(r.i >= r.pool.length){ r.pool = poolReto(); r.i = 0; }
+  const p = r.pool[r.i]; if(!r.b) r.b = barajar(p);
+  const L = ["A","B","C","D"], queda = Math.max(0, Math.ceil((r.fin - Date.now())/1000)), mejor = E.retos.reduce((m,x) => Math.max(m, x.bien), 0);
+  return `<div class="reto-reloj${queda <= 10 ? " urgente" : ""}" id="reto-reloj" aria-live="off">${queda}</div>
+    <div class="reto-marcador"><span>Aciertos <b>${r.bien}</b></span><span>Racha <b>${COMBO}</b></span>
+      <span>Récord <b>${mejor}</b></span></div>
+    <div class="tarjeta ${r.destello}" id="reto-caja"><span class="ficha marca" style="margin-bottom:var(--s3)">
+      <i class="pt"></i>${esc(nombreArea(p.area))}</span>
+      <div class="enunciado">${txt(p.enunciado)}</div><div class="opciones">` +
+      r.b.opciones.map((o, k) => `<button class="op" onclick="responderReto(${k})"><span class="l">${L[k]}</span>
+        <span>${txt(o)}</span><span class="mk"></span></button>`).join("") + `</div></div>
+    <p class="teclas">Responde con <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd> · sin explicación
+      hasta el final: ¡velocidad!</p>
+    <div class="fila-btn" style="justify-content:center"><button class="fantasma" onclick="terminarReto()">Terminar ya</button></div>`;
+}
+function responderReto(k){
+  const r = reto; if(!r || r.estado !== "jugando") return;
+  const p = r.pool[r.i], bien = k === r.b.correcta;
+  const seg = (Date.now() - r.marca)/1000;
+  if(bien){ r.bien++; } else { r.mal++; COMBO = 0; r.fallas.push(p); }
+  registrar(p, bien, seg, bien ? null : "tiempo", "reto");
+  sonar(bien ? "bien" : "mal");
+  r.i++; r.b = null; r.marca = Date.now(); r.destello = bien ? "destello-bien" : "destello-mal";
+  pintar();
+}
+
+/* --------------------------------------------------------------- LOGROS -- */
+function vLogros(){
+  const a = avanceNivel(), c = ctxJuego(), comp = completado();
+  const ganados = LOGROS.filter(l => E.logros[l.id]).length;
+  let h = `<div class="entra"><h1>Logros</h1>
+    <p class="tenue">Todo lo que haces suma. Aquí está la prueba.</p>`;
+  h += `<div class="tarjeta heroe"><div class="anillos">${anillo(a.pct, a.n, "nivel", "var(--xp1)")}</div>
+    <div><span class="rot">Nivel ${a.n}</span><h2>${esc(a.titulo)}</h2>
+      <div class="xpbar"><i style="width:${(a.pct*100).toFixed(1)}%"></i></div>
+      <span class="mini tenue"><span class="num">${E.xp}</span> XP · ${a.falta} para el nivel ${a.n+1}
+        (${esc(tituloDe(a.n+1))})</span></div></div>`;
+  h += `<div class="kpis">
+    <div class="kpi"><span class="d">Medallas</span><span class="v">${ganados}/${LOGROS.length}</span><span class="d">desbloqueadas</span></div>
+    <div class="kpi"><span class="d">Mejor racha de aciertos</span><span class="v">${c.combo}</span><span class="d">seguidas</span></div>
+    <div class="kpi"><span class="d">Récord relámpago</span><span class="v">${c.retoMejor}</span><span class="d">en 60 segundos</span></div>
+    <div class="kpi"><span class="d">Días seguidos</span><span class="v">${c.racha}</span><span class="d">racha actual</span></div></div>`;
+  h += `<div class="tarjeta"><div class="enc"><div><span class="rot">La meta final</span>
+      <h2>Tu diploma</h2></div><span class="ficha ${comp.pct >= 0.9999 ? "bien" : "marca"}"><i class="pt"></i>
+      ${Math.floor(comp.pct*100)} %</span></div>
+    <p class="tenue">Se gana terminando las <b>${comp.tl}</b> lecciones (llevas ${comp.lh}) y acertando
+      al menos una vez cada una de las <b>${comp.tp}</b> preguntas del banco (llevas ${comp.pa}).</p>
+    <div class="xpbar"><i style="width:${(comp.pct*100).toFixed(1)}%"></i></div>
+    <button ${comp.pct >= 0.9999 ? "" : "disabled"} onclick="verDiploma()">${ic("diploma")}
+      ${comp.pct >= 0.9999 ? "Ver mi diploma" : "Se desbloquea al 100 %"}</button></div>`;
+  h += `<div class="enc" style="margin-top:var(--s5)"><div><span class="rot">Medallas</span>
+    <h2>${ganados} de ${LOGROS.length}</h2></div></div><div class="medallas">` + LOGROS.map(l => {
+      const ok = !!E.logros[l.id], [x, m] = l.v(c), pct = m ? Math.min(1, x/m) : 0;
+      return `<div class="medalla ${l.t}${ok ? "" : " bloqueada"}" title="${esc(l.d)}">
+        <span class="disco">${ic(ok ? l.i : "candado","g")}</span><b>${esc(l.n)}</b><span>${esc(l.d)}</span>
+        ${ok ? `<span class="ficha bien"><i class="pt"></i>${fMini(E.logros[l.id])}</span>`
+             : `<div class="avance" aria-label="${Math.min(x,m)} de ${m}"><i style="width:${pct*100}%"></i></div>
+                <span class="num">${Math.min(x, m)} / ${m}</span>`}</div>`;
+    }).join("") + `</div></div>`;
+  return h;
+}
+function verDiploma(){ pararReto(); clase = null; flash = null; diploma = true; pintar(); window.scrollTo(0,0); }
+function vDiploma(){
+  const c = E.config || {}, comp = completado(), hist = conGlobal(), ult = hist[hist.length-1];
+  return `<div class="diploma entra"><span class="rot">Preparación Saber 11</span>
+    <h1>Diploma de preparación</h1><p class="tenue">Se reconoce a</p>
+    <h2 style="font-size:1.8rem;margin:var(--s2) 0 var(--s4)">${esc(c.nombre || "quien estudió aquí")}</h2>
+    <p>por terminar las ${comp.tl} lecciones y acertar las ${comp.tp} preguntas del banco de práctica,
+    con ${E.intentos.length} respuestas en total, ${LOGROS.filter(l => E.logros[l.id]).length} medallas y
+    nivel ${nivelDe(E.xp)} (${esc(tituloDe(nivelDe(E.xp)))}).${ult ? ` Último simulacro: ${ult.global} puntos (estimado).` : ""}</p>
+    <p class="mini tenue">${fLarga(E.marcas.diploma || hoyISO())}</p></div>
+    <div class="fila-btn" style="margin-top:var(--s4);justify-content:center">
+      <button class="pri" onclick="window.print()">Imprimir</button>
+      <button onclick="diploma=false; pintar()">Volver</button></div>`;
+}
+
+/* ----------------------------------------------- asistente de arranque --- */
+function examenPorDefecto(){
+  // El Saber 11 de calendario A se presenta un domingo de agosto: se propone el
+  // segundo domingo, hasta que el ICFES publique la fecha y el estudiante la cambie.
+  const h = hoyISO(), a = (h.slice(5) < "07-01" ? 0 : 1) + Number(h.slice(0,4));
+  const d = new Date(a, 7, 8);
+  d.setDate(8 + (7 - d.getDay()) % 7);
+  return a + "-08-" + String(d.getDate()).padStart(2, "0");
+}
+let asistente = {paso:0, nombre:"", examen:"", meta:350, horas:10, dias:6};
+function bienvenida(){
+  const s = asistente; if(!s.examen) s.examen = examenPorDefecto();
+  const total = 5;
+  const nivelMeta = s.meta >= 400 ? "Lo logran menos de uno de cada veinte. Ambicioso: vamos."
+    : s.meta >= 330 ? "Muy por encima del promedio nacional, que ronda los 250 a 260."
+    : s.meta >= 270 ? "Por encima del promedio nacional." : "Una meta para arrancar; la puedes subir después.";
+  let h = `<div class="entra">`;
+  if(s.paso === 0){
+    h += `<div class="tarjeta acento" style="text-align:center;padding:var(--s6) var(--s5)">
+      <div class="estrellas">${ic("cohete","gg")}</div>
+      <h1>Tu Saber 11, en modo juego</h1>
+      <p class="tenue" style="max-width:34rem;margin:var(--s3) auto var(--s5)">Lecciones cortas, preguntas
+      con explicación, simulacros con el tiempo real, y puntos, niveles y medallas por cada paso.
+      Todo funciona sin internet y tus datos se quedan en este aparato.</p>
+      <div class="rejilla dos" style="text-align:left;margin-bottom:var(--s5)">
+        <div class="mision">${ic("libro","g")}<span class="tx"><b>${TOTAL_LECCIONES} lecciones</b>
+          <span class="mini tenue">idea clave, ejemplo y tarjetas</span></span><span></span></div>
+        <div class="mision">${ic("lapiz","g")}<span class="tx"><b>${DATOS.preguntas.length} preguntas</b>
+          <span class="mini tenue">con explicación y trampa</span></span><span></span></div>
+        <div class="mision">${ic("rayo","g")}<span class="tx"><b>Reto relámpago</b>
+          <span class="mini tenue">60 segundos contra tu récord</span></span><span></span></div>
+        <div class="mision">${ic("trofeo","g")}<span class="tx"><b>${LOGROS.length} medallas</b>
+          <span class="mini tenue">y un diploma al final</span></span><span></span></div></div>
+      <button class="pri" onclick="asistente.paso=1; pintar()">Empezar ${ic("flecha")}</button></div>`;
+  } else {
+    h += `<div class="tarjeta"><div class="pasos-asistente" aria-hidden="true">` +
+      Array.from({length:total}, (_, k) => `<i class="${k < s.paso ? "ok" : ""}"></i>`).join("") + `</div>`;
+    if(s.paso === 1){
+      h += `<span class="rot">Paso 1 de 4</span><h2>¿Cómo te llamas?</h2>
+        <label for="w-nom">Tu nombre</label>
+        <input id="w-nom" value="${esc(s.nombre)}" placeholder="Tu nombre" autocomplete="given-name"
+          oninput="asistente.nombre=this.value">`;
+    } else if(s.paso === 2){
+      h += `<span class="rot">Paso 2 de 4</span><h2>¿Cuándo presentas el examen?</h2>
+        <label for="w-fx">Fecha del examen</label>
+        <input type="date" id="w-fx" value="${esc(s.examen)}" onchange="asistente.examen=this.value">
+        <p class="mini tenue" style="margin-top:6px">Si todavía no sabes la fecha exacta, deja esta.
+        La cambias cuando el ICFES la publique y el plan se recalcula solo.</p>`;
+    } else if(s.paso === 3){
+      h += `<span class="rot">Paso 3 de 4</span><h2>¿A qué puntaje quieres llegar?</h2>
+        <div class="cifra-grande" id="w-mt-v">${s.meta}</div><span class="mini tenue">de 500</span>
+        <input type="range" id="w-mt" min="200" max="500" step="10" value="${s.meta}" aria-label="Meta de puntaje"
+          oninput="asistente.meta=Number(this.value); document.getElementById('w-mt-v').textContent=this.value">
+        <p class="tenue mini">${esc(nivelMeta)}</p>`;
+    } else if(s.paso === 4){
+      h += `<span class="rot">Paso 4 de 4</span><h2>¿Cuánto tiempo le puedes dar?</h2>
+        <label for="w-hs">Horas por semana: <b id="w-hs-v">${s.horas}</b></label>
+        <input type="range" id="w-hs" min="2" max="30" step="1" value="${s.horas}"
+          oninput="asistente.horas=Number(this.value); document.getElementById('w-hs-v').textContent=this.value">
+        <label for="w-ds">Días de estudio por semana: <b id="w-ds-v">${s.dias}</b></label>
+        <input type="range" id="w-ds" min="3" max="7" step="1" value="${s.dias}"
+          oninput="asistente.dias=Number(this.value); document.getElementById('w-ds-v').textContent=this.value">
+        <p class="mini tenue" style="margin-top:6px">Deja al menos un día de descanso. Un plan que
+        nadie aguanta no es un plan.</p>`;
+    }
+    const atras = `<button class="fantasma" onclick="asistente.paso--; pintar()">Atrás</button>`;
+    const sigue = s.paso < 4 ? `<button class="pri" onclick="asistente.paso++; pintar()">Seguir ${ic("flecha")}</button>`
+      : `<button class="pri" onclick="terminarAsistente()">${ic("check")} Armar mi plan</button>`;
+    h += `<div class="fila-btn" style="margin-top:var(--s5);justify-content:space-between">${atras}${sigue}</div></div>`;
+  }
+  h += `<div class="aviso info">${ic("info")}<span>Todo lo que respondas se guarda solo en este
+    navegador. No se sube a ningún lado y funciona sin internet.</span></div></div>`;
+  return h;
+}
+function terminarAsistente(){
+  const s = asistente;
+  if(!s.examen || aDias(s.examen) <= aDias(hoyISO())){ alert("Escoge una fecha de examen que todavía no haya pasado."); asistente.paso = 2; pintar(); return; }
+  E.config = {nombre:s.nombre.trim(), examen:s.examen, meta:s.meta, horas:s.horas, dias:s.dias};
+  guardar(); toast(`<b>¡Listo${s.nombre.trim() ? ", " + esc(s.nombre.trim()) : ""}!</b> Tu plan está armado`);
+  ir("inicio");
+}
+
+/* ------------------------------------------------------ menú del celular -- */
+function abrirHoja(){
+  const hj = document.getElementById("hoja"); if(!hj) return;
+  hj.innerHTML = VISTAS.filter(([id]) => !MOVIL.includes(id)).map(([id, icono, rotulo]) =>
+    `<button ${id === vista ? 'aria-current="page"' : ""} onclick="ir('${id}')">${ic(icono)}<span>${rotulo}</span></button>`).join("")
+    + `<button class="fantasma" onclick="cerrarHoja()">Cerrar</button>`;
+  hj.hidden = false; document.getElementById("velo-hoja").hidden = false;
+}
+function cerrarHoja(){
+  const hj = document.getElementById("hoja"), v = document.getElementById("velo-hoja");
+  if(hj) hj.hidden = true; if(v) v.hidden = true;
 }
 
 /* ------------------------------------------------------------- teclado --- */
 document.addEventListener("keydown", ev => {
-  if(!sesion || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if(ev.metaKey || ev.ctrlKey || ev.altKey) return;
   const t = ev.target;
   if(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
-  if(sesion.i >= sesion.preguntas.length) return;
-  const letra = "ABCD".indexOf(ev.key.toUpperCase());
+  if(ev.key === "Escape"){ const v = document.getElementById("velo"); if(v && !v.hidden){ cerrarCelebracion(); return; } cerrarHoja(); return; }
+  const letra = ev.key.length === 1 ? "ABCD".indexOf(ev.key.toUpperCase()) : -1;
+  if(reto && reto.estado === "jugando"){ if(letra >= 0){ ev.preventDefault(); responderReto(letra); } return; }
+  if(flash && flash.i < flash.cartas.length){
+    if(ev.key === " " || ev.key === "Enter"){ ev.preventDefault(); if(!flash.volteada) voltearFlash(); return; }
+    if(flash.volteada && (ev.key === "1" || ev.key === "2")){ ev.preventDefault(); calificarFlash(ev.key === "1"); }
+    return;
+  }
+  if(clase){
+    if(clase.paso === 4 && ev.key === " "){ ev.preventDefault(); voltearClase(); return; }
+    if(clase.paso === 5 && clase.ch.i < clase.lec.chequeo.length){
+      if(letra >= 0 && !clase.ch.mostrando){ ev.preventDefault(); responderChequeo(letra); return; }
+      if(ev.key === "Enter" && clase.ch.mostrando){ ev.preventDefault(); seguirChequeo(); }
+    }
+    return;
+  }
+  if(!sesion || sesion.i >= sesion.preguntas.length) return;
   if(letra >= 0 && !sesion.mostrando){ ev.preventDefault(); responder(letra); return; }
   if((ev.key === "Enter" || ev.key === " ") && sesion.mostrando){ ev.preventDefault(); siguiente(); }
 });
 
 pintar();
+revisarLogros(MIGRADO);
 </script>
 </body>
 </html>

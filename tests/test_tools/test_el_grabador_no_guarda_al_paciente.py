@@ -155,3 +155,19 @@ class TestElJuegoDorado:
             m = g._NOMBRE_EN_LA_FRASE.search(texto)
             assert not m, f"{p['id']}: hay un nombre de paciente después de «{m.group(0)[:12]}…»"
             assert not g._DOCUMENTO.search(texto), f"{p['id']}: hay un documento de identidad"
+
+
+class TestCuandoNoSeSabeQuienEs:
+    """26-10-2026 (GL-6763). El rótulo decía «DEFENSA TÉCNICA: PACIENTE NO
+    IDENTIFICADO EN LOS SOPORTES», y el grabador tomaba esas palabras como el
+    nombre: borraba «EN LOS SOPORTES» y «NO IDENTIFICADO» de todo el escrito."""
+
+    def test_el_relleno_no_es_un_nombre(self):
+        t = (
+            "DEFENSA TÉCNICA: PACIENTE NO IDENTIFICADO EN LOS SOPORTES\n"
+            "ESE HUS NO ACEPTA LA GLOSA: LO FACTURADO CONSTA EN LOS SOPORTES Y NO "
+            "IDENTIFICADO NINGÚN DEFECTO, SE SOLICITA EL LEVANTAMIENTO."
+        )
+        limpio = g._sin_paciente(t)
+        assert "CONSTA EN LOS SOPORTES Y NO IDENTIFICADO NINGÚN DEFECTO" in limpio
+        assert g._palabras_del_nombre(t) == set()

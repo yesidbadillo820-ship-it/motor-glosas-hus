@@ -1175,6 +1175,26 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .mesa-f-cuenta b{color:var(--text)}
 .mesa-rat-sin{color:var(--c-amber,#d97706);font-weight:600;white-space:nowrap}
 .mesa-nota{display:block;font-size:.66rem;color:var(--text3);white-space:nowrap}
+/* 24-10-2026: a 1366 px (la pantalla del PC de cartera) la tabla mide casi el
+   doble que su caja, y al escribir en «Acepta IPS» o en el texto no se veía de
+   qué factura era el renglón. Las tres primeras columnas (▸, ítem y factura)
+   quedan fijas a la izquierda; sus anchos se fijan para saber dónde empieza
+   cada una. El fondo es opaco para que lo que pasa por debajo no se vea. */
+.mesa-tabla th:nth-child(-n+3),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(-n+3){position:sticky;background:var(--bg-card);z-index:1}
+.mesa-tabla th:nth-child(-n+3){z-index:3;background:var(--bg)}
+.mesa-tabla th:nth-child(1),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(1){left:0;width:30px;min-width:30px;max-width:30px}
+.mesa-tabla th:nth-child(2),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(2){left:30px;width:54px;min-width:54px;max-width:54px}
+.mesa-tabla th:nth-child(3),.mesa-tabla tr:not(.mesa-detalle) td:nth-child(3){left:84px;max-width:190px;box-shadow:2px 0 0 var(--border)}
+.mesa-tabla tr:not(.mesa-detalle) td:nth-child(3) .mesa-nota{overflow:hidden;text-overflow:ellipsis}
+.mesa-tabla tr.falta td:nth-child(-n+3){background:color-mix(in srgb,var(--c-amber,#d97706) 8%,var(--bg-card))}
+/* Modo oscuro: las tarjetas de Conciliación seguían con el degradado blanco y
+   la letra clara casi no se leía (24-10-2026). */
+body.dark #p-conciliacion .form-card{background:var(--bg-card)}
+/* Los botones secundarios de Conciliación se veían igual que los principales
+   (.btn-sm les ponía fondo azul), y un botón con hidden seguía en pantalla
+   porque .btn trae display:inline-flex (24-10-2026). */
+#p-conciliacion .btn-ghost.btn-sm{background:transparent;color:var(--text2);border:1.5px solid var(--border2)}
+#p-conciliacion .btn[hidden]{display:none}
 /* Las firmas del acta (06-10-2026) */
 .mesa-firmas{margin:.7rem 0 .2rem;font-size:.78rem;border:1px solid var(--border);border-radius:var(--r-lg);padding:.45rem .8rem;background:var(--bg)}
 .mesa-firmas summary{cursor:pointer;font-weight:600}
@@ -1216,6 +1236,12 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .mesa-abrir{border:0;background:none;cursor:pointer;color:var(--text3);font-size:.8rem;padding:.1rem .25rem;line-height:1}
 .mesa-abrir:hover{color:var(--c-teal2)}
 .mesa-detalle td{background:var(--bg);padding:.6rem .9rem;font-size:.78rem;line-height:1.45;white-space:pre-wrap}
+/* La mesa por páginas y los datos de consulta de la hoja (23-10-2026) */
+.mesa-paginas{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.35rem 0;font-size:.76rem;color:var(--text2)}
+.mesa-paginas[hidden]{display:none}
+.mesa-paginas select{border:1px solid var(--border);border-radius:var(--r-sm,6px);padding:.15rem .3rem;font-size:.76rem;background:var(--bg-card);color:var(--text)}
+.mesa-consulta{margin-top:.5rem;padding:.4rem .6rem;border-left:3px solid var(--border);white-space:normal;color:var(--text2)}
+.mesa-consulta ul{margin:.25rem 0 0;padding-left:1.1rem}
 /* Insignia de soportes: tres estados, y «no sé» NO se pinta como «no hay». */
 .mesa-sop{font-size:.72rem;white-space:nowrap;cursor:default}
 .mesa-sop.si{color:var(--c-verde,#16a34a);font-weight:600}
@@ -1351,6 +1377,7 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .pill-code{background:var(--c-navy);color:#fff}
 .pill-time{background:var(--c-red-light);color:var(--c-red)}
 .pill-time.ok{background:var(--c-green-light);color:var(--c-green)}
+.pill-time.warn{background:var(--c-amber-light);color:var(--c-amber)}
 .pill-gray{background:var(--bg);color:var(--text3);border:1px solid var(--border)}
 .pill-teal{background:var(--c-teal-light);color:var(--c-teal)}
 .pill-etapa{background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-weight:700}
@@ -1647,6 +1674,33 @@ tbody tr:hover{background:var(--bg)}
    Llena las 12 columnas del PR #106 que consume el inyector
    contexto_contractual_enriquecido.py — sin estos datos el dictamen IA
    no citaba contrato/NIT/SECOP (auditoría 10-jun-2026). */
+/* Contratos y tarifas del share (MG-13, 26-10-2026) */
+.ctr-share-card{margin-bottom:1.5rem}
+.ctr-tarifas-manual{margin-top:2rem;padding-top:1.5rem;border-top:1px solid var(--border)}
+.ctr-tarifas-manual>.page-pad{padding:0;overflow:visible}
+.ctr-share-sub{font-size:.78rem;color:var(--text3);margin-top:.3rem;max-width:72ch;line-height:1.45}
+.ctr-share-estado{margin:.2rem 1.25rem .8rem;font-size:.8rem;color:var(--text3)}
+.ctr-share-estado.error{color:var(--c-red);font-weight:600}
+.ctr-share-aviso{margin:-.4rem 1.25rem .8rem;font-size:.78rem;color:var(--c-amber,var(--text2));font-weight:600}
+.ctr-share-nota{font-size:.74rem;color:var(--text3);padding:.25rem 0 .1rem;line-height:1.4}
+.ctr-share-lista{display:flex;flex-direction:column;gap:.7rem;padding:0 1.25rem 1.25rem}
+.ctr-share-pag{border:1px solid var(--border);border-radius:var(--r);padding:.7rem .85rem;background:var(--bg-card)}
+.ctr-share-pag-head{display:flex;justify-content:space-between;gap:.6rem;flex-wrap:wrap;align-items:center;font-size:.85rem}
+.ctr-share-pag-head b{color:var(--text)}
+.ctr-share-falta{color:var(--c-amber,#b45309);font-weight:700;font-size:.74rem}
+.ctr-share-listo{color:var(--sinac-green-700,#047857);font-weight:700;font-size:.74rem}
+.ctr-share-fila{display:grid;grid-template-columns:110px 1fr auto;gap:.6rem;align-items:center;padding:.35rem 0;border-top:1px dashed var(--border);font-size:.78rem}
+.ctr-share-fila .rol{color:var(--text3);font-weight:700;text-transform:uppercase;font-size:.66rem;letter-spacing:.04em}
+.ctr-share-fila .doc{overflow-wrap:anywhere;color:var(--text)}
+.ctr-share-fila .doc small{display:block;color:var(--text4)}
+.ctr-share-fila .ok{color:var(--sinac-green-700,#047857);font-weight:600}
+.ctr-share-fila .quien{color:var(--text4);font-style:italic}
+.ctr-share-pag details{margin-top:.4rem;font-size:.76rem}
+.ctr-share-pag details summary{cursor:pointer;color:var(--text3)}
+.ctr-share-pag table{width:100%;border-collapse:collapse;margin-top:.4rem}
+.ctr-share-pag td{padding:.25rem .35rem;border-top:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
+.ctr-share-pag td.acc{white-space:nowrap}
+@media (max-width:700px){.ctr-share-fila{grid-template-columns:1fr}}
 .ctr-meta-card{margin-bottom:1.5rem}
 .ctr-meta-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.15rem 1.25rem .4rem}
 .ctr-meta-title{font-family:var(--font-display);font-size:1.02rem;font-weight:800;color:var(--text);display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
@@ -3109,13 +3163,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
       <div class="sn-group">
         <div class="sn-label">Gestión</div>
-        <button class="sn-item" data-tip="Contratos" onclick="sidebarTab(this,'contratos')">
+        <button class="sn-item" data-tip="Contratos y tarifas" onclick="sidebarTab(this,'contratos')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M14 2H6A2 2 0 0 0 4 4V20A2 2 0 0 0 6 22H18A2 2 0 0 0 20 20V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
-          <span class="sn-item-label">Contratos</span>
-        </button>
-        <button class="sn-item" data-tip="Tarifas contratadas" onclick="sidebarTab(this,'tarifas')">
-          <svg class="i i-md" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-          <span class="sn-item-label">Tarifas</span>
+          <span class="sn-item-label">Contratos y tarifas</span>
         </button>
         <button class="sn-item" data-solo-coordinacion="1" data-tip="Usuarios" onclick="sidebarTab(this,'usuarios')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M17 21V19A4 4 0 0 0 13 15H5A4 4 0 0 0 1 19V21"/><circle cx="9" cy="7" r="4"/><path d="M23 21V19A4 4 0 0 0 20 15.13"/><path d="M16 3.13A4 4 0 0 1 16 11"/></svg>
@@ -3817,6 +3867,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             🔍 Todas <span id="mis-count-todas" style="background:var(--text3);color:#fff;padding:1px 8px;border-radius:10px;font-size:.7rem;margin-left:.3rem;">0</span>
           </button>
         </div>
+        <div id="mis-aviso-tope" hidden style="margin:-.5rem 0 .8rem;padding:.45rem .7rem;border-left:3px solid var(--c-amber,#d97706);background:color-mix(in srgb,var(--c-amber,#d97706) 8%,transparent);border-radius:var(--r-sm,6px);font-size:.8rem"></div>
 
         <!-- 26-08-2026: buscador y densidad.
              En un lote de 1.573 facturas, encontrar una pasando páginas es
@@ -4351,6 +4402,12 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <select id="h-eps" onchange="loadHist(1)"><option value="">Todas las EPS</option></select>
           <select id="h-estado" onchange="loadHist(1)">
             <option value="">Todos los estados</option>
+            <!-- 24-10-2026: faltaban los que más se buscan (sin responder,
+                 ratificada, conciliada); la glosa los toma todos. -->
+            <option value="RADICADA">Sin responder</option>
+            <option value="REQUIERE_SOPORTES">Requiere soportes</option>
+            <option value="RATIFICADA">Ratificada</option>
+            <option value="CONCILIADA">Conciliada</option>
             <option value="RESPONDIDA">Respondida</option>
             <option value="ACEPTADA">Aceptada</option>
             <option value="PARCIALMENTE_ACEPTADA">Parcialmente aceptada</option>
@@ -4380,7 +4437,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <option value="CL">CLÍNICO</option>
             </select>
           </div>
-          <div class="field-inline"><label for="h-semaforo">Semáforo</label>
+          <div class="field-inline"><label for="h-semaforo" title="El color con que entró la glosa al importarla, no el de hoy: el de hoy está en Vencimientos">Semáforo al importar</label>
             <select id="h-semaforo" onchange="loadHist(1)">
               <option value="">Todos</option>
               <option value="VERDE">Verde</option>
@@ -4406,6 +4463,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <th>Fecha</th>
               <th>Entidad</th>
               <th>Factura</th>
+              <th>Estado</th>
               <th>Código glosa</th>
               <th style="min-width:260px">Concepto glosa</th>
               <th>CUPS</th>
@@ -4703,6 +4761,23 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     <div class="panel" id="p-contratos">
       <div class="contratos-area">
 
+        <!-- Contratos y tarifas del share (MG-13, 26-10-2026): los documentos
+             oficiales de 7. CONTRATOS Y MINUTAS. El motor propone el contrato y
+             el tarifario vigentes; hasta que coordinación los confirma, no
+             entran al dictamen. -->
+        <div class="card-doc ctr-share-card" id="ctr-share">
+          <div class="ctr-meta-head">
+            <div>
+              <div class="ctr-meta-title">📁 Contratos y tarifas del share</div>
+              <div class="ctr-share-sub">Lo que hay en <b>\\Prime\servidor_cartera_glosas\…\7. CONTRATOS Y MINUTAS</b>, por EPS. El motor propone el contrato, los otrosíes y el tarifario vigentes; hasta que coordinación los confirma, no entran al dictamen. Solo se leen los nombres: no se abre ningún archivo.</div>
+            </div>
+            <button type="button" class="btn-sm ghost" id="ctr-share-releer" onclick="shareCargar(true)">Volver a leer el share</button>
+          </div>
+          <div class="ctr-share-estado" id="ctr-share-estado">Cargando…</div>
+          <div class="ctr-share-aviso" id="ctr-share-aviso" hidden></div>
+          <div class="ctr-share-lista" id="ctr-share-lista"></div>
+        </div>
+
         <!-- ── Editor de metadatos enriquecidos (PR #106 fase 2) ──
              Las 12 columnas que consume contexto_contractual_enriquecido.py
              para el bloque [CONTRATO VIGENTE — DATOS AUDITABLES] del prompt.
@@ -4798,16 +4873,17 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
         <div class="section-title">Contratos vigentes <span id="n-contratos">0</span></div>
         <div class="contratos-grid" id="contratos-grid"></div>
-      </div>
-    </div>
 
-    <!-- TARIFAS CONTRATADAS (admin) -->
-    <div class="panel" id="p-tarifas">
+    <!-- TARIFAS: dentro de la misma pantalla desde el 26-10-2026 (MG-13).
+         Conserva el id p-tarifas para los enlaces y atajos viejos; ya no es
+         un panel aparte. Va dentro de contratos-area, que es la que se
+         desplaza: afuera, le quitaba el alto a la sección del share. -->
+    <div class="ctr-tarifas-manual" id="p-tarifas">
       <div class="page-pad">
         <div class="page-head">
           <div>
-            <h2 class="page-title">💰 Tarifas contratadas por EPS</h2>
-            <p class="page-sub">Base de conocimiento para validar glosas por tarifas contra valores pactados en contratos.</p>
+            <h2 class="page-title">💰 Tarifas: carga manual</h2>
+            <p class="page-sub">Para lo que todavía no está en el share. Cuando se carguen los tarifarios confirmados del share, mandan esos (MG-13).</p>
           </div>
           <div class="page-actions toolbar-inline">
             <button class="btn-sm ghost" onclick="cargarTarifas()">Actualizar</button>
@@ -4961,6 +5037,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         </div>
       </div>
     </div>
+      </div><!-- /contratos-area -->
+    </div><!-- /p-contratos (contratos y tarifas) -->
 
     <!-- USUARIOS -->
     <div class="panel" id="p-usuarios">
@@ -5270,7 +5348,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <select id="mesa-f-factura" onchange="mesaFiltrar()"><option value="">Todas las facturas</option></select>
               </label>
               <label>Buscar
-                <input type="search" id="mesa-f-texto" placeholder="Factura, código o motivo" oninput="mesaFiltrar()">
+                <input type="search" id="mesa-f-texto" placeholder="Factura, código o motivo" oninput="mesaFiltrarPronto()">
               </label>
               <label>Mostrar
                 <select id="mesa-f-estado" onchange="mesaFiltrar()">
@@ -5284,6 +5362,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <button class="btn btn-ghost btn-sm" type="button" onclick="mesaFiltroLimpiar()">Quitar filtro</button>
               <span class="mesa-f-cuenta" id="mesa-f-cuenta"></span>
             </div>
+            <!-- La mesa por páginas (Yesid, 23-10-2026: «paginas»). Solo sale si
+                 los renglones no caben en una. -->
+            <div class="mesa-paginas" id="mesa-paginas-arriba" hidden></div>
             <div class="mesa-tabla-wrap">
               <table class="mesa-tabla" id="mesa-tabla">
                 <thead><tr>
@@ -5304,6 +5385,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <tbody id="mesa-filas"></tbody>
               </table>
             </div>
+            <div class="mesa-paginas" id="mesa-paginas-abajo" hidden></div>
             <!-- Quién firma el acta (06-10-2026): sale al pie del Excel. -->
             <details class="mesa-firmas" id="mesa-firmas">
               <summary>✍️ Quién firma el acta <span id="mesa-firmas-resumen" style="font-weight:400;color:var(--text3)"></span></summary>
@@ -5478,7 +5560,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <h1>Consulta Normativa y Liquidador de Tarifas</h1>
             <div class="panel-hero-sub">
               💰 <b>Liquida en línea</b> tarifas SOAT (UVB) y Propias HUS (SMDLV) por código CUPS o descripción —
-              equivalente local a miscuentasmedicas.com con los catálogos del HUS (Res. 054/2026 + 124/2026, Manual
+              equivalente local a miscuentasmedicas.com con los catálogos del HUS (Res. 054, 124 y 283 de 2026, Manual
               SOAT 2026 Circular 047/2025). 📚 También <b>consulta cualquier norma</b>: artículo, decreto, resolución,
               circular o sentencia. Más de 100 normas indexadas y 150+ códigos CUPS 2025.
             </div>
@@ -5499,7 +5581,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             homologados hacen el puente. Puede escribir sin tildes. Las
             <b>cirugías</b> salen con su desglose por grupo quirúrgico (sala +
             cirujano + ayudantía + anestesiólogo + materiales). Incluye las
-            <b>tarifas propias del HUS</b> (~1.900, valor fijo, aplican a
+            <b>tarifas propias del HUS</b> (2.594 de las Res. 054, 124 y 283 de 2026; valor fijo, aplican a
             <b>todas las EPS</b> con «tarifas propias»: COOSALUD, COMPENSAR,
             SALUD MÍA, AURORA, PPL, FAMISANAR…) y la <b>tarifa pactada</b> de
             cada contrato.
@@ -5508,7 +5590,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.7rem;margin-bottom:.8rem">
             <div class="field" style="margin:0">
               <label for="liq-q" style="font-size:.7rem">Código o descripción</label>
-              <input id="liq-q" type="text" placeholder="Ej: 873420, 21102 o 'radiografía de rodilla'" oninput="if(event.key==='Enter')liquidarTarifa();" />
+              <input id="liq-q" type="text" placeholder="Ej: 873420, 21102 o 'radiografía de rodilla'" onkeydown="if(event.key==='Enter')liquidarTarifa();" />
             </div>
             <div class="field" style="margin:0">
               <label for="liq-modalidad" style="font-size:.7rem">Modalidad</label>
@@ -5535,10 +5617,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <button class="btn-secondary" onclick="liquidarTarifa('soat-pleno')">SOAT pleno</button>
             <button class="btn-secondary" onclick="liquidarTarifa('soat-menos5')">SOAT -5%</button>
             <button class="btn-secondary" onclick="liquidarTarifa('soat-mas10')">SOAT +10%</button>
-            <span style="margin-left:auto;font-size:.7rem;color:var(--text3);align-self:center">UVB 2026: $12.110 · SMDLV 2026: $58.375</span>
+            <span id="liq-unidades" style="margin-left:auto;font-size:.7rem;color:var(--text3);align-self:center">UVB 2026: $12.110 · SMDLV 2026: $58.375 (aproximado)</span>
           </div>
 
-          <div id="liq-resultados" style="margin-top:.8rem"></div>
+          <div id="liq-resultados" aria-live="polite" style="margin-top:.8rem"></div>
         </div>
 
         <div class="form-card">
@@ -5567,7 +5649,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           </div>
         </div>
 
-        <div id="cn-resultados" style="margin-top:1.5rem;"></div>
+        <div id="cn-resultados" aria-live="polite" style="margin-top:1.5rem;"></div>
         </div>
       </div>
     </div>
@@ -8212,6 +8294,9 @@ var _ultimo403 = 0;
           _ultimo403 = Date.now();
           var ruta = '';
           try { ruta = (typeof entrada === 'string' ? entrada : (entrada && entrada.url) || ''); } catch(_){}
+          // Lo que llega por detrás se baja de /por-detras/…: el aviso nombra
+          // la pantalla que lo pidió (23-10-2026).
+          if (opciones && opciones.rutaAviso) ruta = opciones.rutaAviso;
           // Se lee sobre una COPIA: el original tiene que llegar intacto a
           // quien hizo la llamada.
           res.clone().json().then(function(cuerpo){
@@ -8784,10 +8869,7 @@ async function initApp(){
   // ese panel directo. Mismo patrón para otros hashes deep-link.
   try{
     var h = (window.location.hash||'').replace(/^#/,'');
-    if(h){
-      var btn = document.querySelector('.sn-item[onclick*="\''+h+'\'"]');
-      if(btn) setTimeout(function(){ btn.click(); }, 50);
-    }
+    if(h) setTimeout(function(){ irAPanel(h); }, 50);
   }catch(e){}
   // Verificar si mostrar onboarding (primera vez)
   if(typeof verificarOnboarding === 'function') verificarOnboarding();
@@ -9358,7 +9440,7 @@ document.addEventListener('keydown', function(e){
       'p-usuarios': 'loadUsuarios',
       'p-conciliacion': 'mesaListar', 'p-audit': 'loadAudit',
       'p-mi-desempeno': 'cargarMiDesempeno', 'p-papelera': 'cargarPapelera',
-      'p-tarifas': 'cargarTarifas', 'p-soportes': 'cargarSoportesEstado',
+      'p-contratos': 'contratosYTarifasRecargar', 'p-soportes': 'cargarSoportesEstado',
       'p-diagnostico': 'cargarDiagnostico',
     };
     var fnName = fnMap[activeId];
@@ -9769,6 +9851,10 @@ document.addEventListener('keydown', function(e){
 
 // ─── TABS ─────────────────────────────────────────────────────────────────
 function tab(btn,id){
+  // 26-10-2026 (MG-13): Contratos y Tarifas son una sola pantalla. Los
+  // enlaces y atajos viejos a «tarifas» llevan a ella.
+  var aTarifas = (id === 'tarifas');
+  if(aTarifas) id = 'contratos';
   document.querySelectorAll('.nb').forEach(function(b){b.classList.remove('active')});
   document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('active')});
   if(btn) btn.classList.add('active');
@@ -9807,8 +9893,10 @@ function tab(btn,id){
   if(id==='mi-desempeno') cargarMiDesempeno();
   if(id==='usuarios') cargar2FAEstado();
   if(id==='papelera') cargarPapelera();
-  if(id==='contratos') ctrMetaInit();
-  if(id==='tarifas'){ cargarTarifas(); poblarSelectEpsContratos(); }
+  if(id==='contratos'){
+    ctrMetaInit(); shareCargar(false); cargarTarifas(); poblarSelectEpsContratos();
+    if(aTarifas){ var _pt = document.getElementById('p-tarifas'); if(_pt) setTimeout(function(){ _pt.scrollIntoView({behavior:'smooth'}); }, 80); }
+  }
   if(id==='soportes') cargarSoportesEstado();
   if(id==='importacion-masiva') initImportacionMasiva();
   if(id==='diagnostico') cargarDiagnostico();
@@ -11180,7 +11268,21 @@ function expPintar(){
   if(d.conciliaciones.length){
     html += '<div class="exp-sec">Conciliaciones (' + d.conciliaciones.length + ')</div><div class="exp-lista">';
     d.conciliaciones.forEach(function(x){
-      html += '<div class="exp-item"><span>Acta ' + escHtml(x.acta_numero||'—') + ' · ' + (x.fecha_audiencia ? new Date(x.fecha_audiencia).toLocaleDateString('es-CO') : 'sin fecha') + '</span>'
+      var fecha = x.fecha_audiencia ? new Date(x.fecha_audiencia).toLocaleDateString('es-CO') : 'sin fecha';
+      // Revisión en contra del 24-10-2026: el renglón de la mesa que nadie
+      // decidió se veía con tres cifras en $0; se dice como lo dice la mesa
+      // («sin decidir»), con lo pendiente.
+      if(x.origen === 'MESA'){
+        // La mesa de conciliación (24-10-2026): lo que quedó en el renglón.
+        html += '<div class="exp-item"><span>Mesa #' + escHtml(String(x.mesa_id)) + ' · acta ' + escHtml(x.acta_numero||'—')
+              + ' · ' + fecha + ' · ' + escHtml(x.resultado === 'CERRADA' ? 'cerrada' : 'abierta') + '</span>'
+              + (x.sin_decidir
+                ? '<span>Sin decidir · pendiente ' + cop(x.pendiente) + ' (en el acta sale como ratificado, por la fórmula del modelo)</span></div>'
+                : '<span>Acepta IPS ' + cop(x.acepta_ips) + ' · Levanta EPS ' + cop(x.levanta_entidad)
+                  + ' · Ratificado ' + cop(x.ratificado) + '</span></div>');
+        return;
+      }
+      html += '<div class="exp-item"><span>Acta ' + escHtml(x.acta_numero||'—') + ' · ' + fecha + '</span>'
             + '<span>' + escHtml(x.resultado||'PROGRAMADA') + ' · ' + cop(x.valor_conciliado) + '</span></div>';
     });
     html += '</div>';
@@ -11351,7 +11453,10 @@ async function exportarERP(){
 }
 
 // ─── Liquidador de tarifas (SOAT UVB + Propias HUS SMDLV) ───
+// 27-10-2026: una búsqueda a la vez (dos clics lanzaban dos consultas).
+var _LIQ_BUSCANDO = false;
 async function liquidarTarifa(preset){
+  if(_LIQ_BUSCANDO) return;
   // Aplicar presets opcionales
   if(preset === 'soat-pleno'){
     document.getElementById('liq-modalidad').value = 'SOAT';
@@ -11370,14 +11475,19 @@ async function liquidarTarifa(preset){
   var anio = document.getElementById('liq-anio').value || '2026';
   var box = document.getElementById('liq-resultados');
   box.innerHTML = '<div style="color:var(--text3);padding:.8rem">Buscando…</div>';
+  _LIQ_BUSCANDO = true;
   try{
     var url = '/tarifa-liquidador/buscar?q=' + encodeURIComponent(q)
             + '&modalidad=' + encodeURIComponent(modalidad)
             + '&pct=' + pct + '&anio=' + anio + '&limite=30';
     var r = await fetch(url, {headers: authH()});
-    if(r.status === 401){ alert('Sesión expirada'); return; }
+    // 27-10-2026: con la sesión vencida salía un alert y quedaba «Buscando…».
+    if(r.status === 401){ box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Su sesión venció. Vuelva a entrar y repita la búsqueda.</div>'; return; }
     var d = await r.json();
-    if(!r.ok){ box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Error: ' + (d.detail || r.status) + '</div>'; return; }
+    if(!r.ok){ box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Error: ' + escHtml(String(d.detail || r.status)) + '</div>'; return; }
+    // La UVB y el SMDLV con que se calculó, del servidor (no escritos a mano).
+    var uniEl = document.getElementById('liq-unidades');
+    if(uniEl && d.uvb_vigente){ uniEl.textContent = 'UVB ' + d.anio + ': ' + fmtCOP(d.uvb_vigente) + ' · SMDLV ' + d.anio + ': ' + fmtCOP(d.smdlv_vigente) + ' (aproximado)'; }
     if(!d.resultados || !d.resultados.length){
       box.innerHTML = '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:.9rem 1.1rem;color:#92400e;font-size:.85rem">'
         + '<b>Sin resultados.</b> Pruebe con otro término o cambie la modalidad. '
@@ -11409,12 +11519,14 @@ async function liquidarTarifa(preset){
       // autoritativa: lo que el hospital tiene derecho a cobrar. Se resalta y
       // va de primero; el cálculo SOAT queda como referencia del Manual.
       var esPactado  = r.catalogo === 'PACTADO';
+      // 27-10-2026 (MG-06): con el contrato vencido la cifra no se llama pactada.
+      var esVencido  = r.catalogo === 'CONTRATO_VENCIDO';
       // Tarifa propia del HUS: valor FIJO en pesos, sin porcentaje SOAT.
       var esPropiaFija = r.modalidad === 'PROPIA_HUS_FIJA';
       var factor = (sinTarifa || sinHomol)
         ? '<span style="color:var(--text3);font-size:.7rem">' + (sinHomol ? 'sin código SOAT' : 'sin factor local') + '</span>'
-        : (esPactado
-            ? '<span style="font-size:.7rem;color:#7c2d12">' + escHtml(r.tipo_tarifa || 'pactado') + '</span>'
+        : ((esPactado || esVencido)
+            ? '<span style="font-size:.7rem;color:#7c2d12">' + escHtml(r.factor_texto || r.tipo_tarifa || 'pactado') + '</span>'
             : esPropiaFija
             ? '<span style="font-size:.7rem;color:#92400e">tarifa fija · sin % SOAT</span>'
             : (esCirugia
@@ -11425,6 +11537,7 @@ async function liquidarTarifa(preset){
       var bgCat, fgCat, labelCat;
       if(sinTarifa){       bgCat = '#f3f4f6'; fgCat = '#6b7280'; labelCat = 'CUPS · sin tarifa'; }
       else if(esPactado){  bgCat = '#fed7aa'; fgCat = '#7c2d12'; labelCat = 'PACTADO' + (r.eps ? ' · ' + escHtml(r.eps) : ''); }
+      else if(esVencido){  bgCat = '#f3f4f6'; fgCat = '#6b7280'; labelCat = 'CONTRATO VENCIDO' + (r.eps ? ' · ' + escHtml(r.eps) : ''); }
       else if(sinHomol){   bgCat = '#ede9fe'; fgCat = '#5b21b6'; labelCat = 'sin código SOAT'; }
       else if(esCirugia){  bgCat = '#dcfce7'; fgCat = '#065f46'; labelCat = 'CIRUGÍA · grupo ' + escHtml(r.grupo || ''); }
       else if(esIntegral){ bgCat = '#fce7f3'; fgCat = '#9d174d'; labelCat = 'PAQUETE INTEGRAL'; }
@@ -11435,7 +11548,9 @@ async function liquidarTarifa(preset){
         ? '<span style="font-size:.68rem;color:var(--text3);font-style:italic">consulta Manual SOAT oficial</span>'
         : (sinHomol
             ? '<span style="font-size:.68rem;color:#5b21b6;font-style:italic">el Manual SOAT no lo tarifa</span>'
-            : '<span style="font-weight:800;color:' + (esPactado ? '#7c2d12' : '#065f46') + ';font-size:' + (esPactado ? '1rem' : '.92rem') + '">' + fmt(r.valor_pesos) + '</span>');
+            : (r.valor_pesos == null && (esPactado || esVencido)
+                ? '<span style="font-size:.68rem;color:#7c2d12;font-style:italic">sin una sola cifra: ver la fórmula</span>'
+                : '<span style="font-weight:800;color:' + (esPactado ? '#7c2d12' : (esVencido ? '#6b7280' : '#065f46')) + ';font-size:' + (esPactado ? '1rem' : '.92rem') + '">' + fmt(r.valor_pesos) + '</span>'));
       // Cuando se llegó por el CUPS, se muestra el camino completo: el
       // auditor tiene que poder explicarle a la EPS de dónde salió la cifra.
       var origen = (r.codigo_cups && !sinHomol)
@@ -11466,16 +11581,16 @@ async function liquidarTarifa(preset){
           + '</td></tr>';
       }
       return '<tr style="border-bottom:1px solid rgba(0,0,0,.05);' + ((sinTarifa || sinHomol) ? 'background:#fafafa' : (esCirugia ? 'background:#f7fdf9' : '')) + '">'
-        + '<td style="padding:.5rem .7rem;font-family:var(--font-mono);font-weight:600;color:' + ((sinTarifa || sinHomol) ? '#6b7280' : 'var(--c-teal2)') + '">' + r.codigo + '</td>'
-        + '<td style="padding:.5rem .7rem;font-size:.78rem">' + escHtml(r.descripcion) + origen + '<div style="font-size:.65rem;color:var(--text3);margin-top:2px">' + escHtml(r.norma || '') + '</div></td>'
+        + '<td style="padding:.5rem .7rem;font-family:var(--font-mono);font-weight:600;color:' + ((sinTarifa || sinHomol) ? '#6b7280' : 'var(--c-teal2)') + '">' + escHtml(r.codigo) + '</td>'
+        + '<td style="padding:.5rem .7rem;font-size:.78rem">' + escHtml(r.descripcion) + origen + '<div style="font-size:.65rem;color:var(--text3);margin-top:2px">' + escHtml(r.norma || '') + '</div>'
+        // 27-10-2026: la cuenta de cada fila, no solo la de la primera.
+        + (r.formula ? '<div style="font-size:.63rem;color:var(--text3);margin-top:2px;font-family:var(--font-mono)">' + escHtml(r.formula) + '</div>' : '')
+        + '</td>'
         + '<td style="padding:.5rem .7rem;text-align:right;font-size:.78rem">' + factor + '</td>'
         + '<td style="padding:.5rem .7rem;text-align:right"><span style="background:' + bgCat + ';color:' + fgCat + ';padding:2px 8px;border-radius:10px;font-size:.65rem;font-weight:700">' + labelCat + '</span></td>'
         + '<td style="padding:.5rem .7rem;text-align:right">' + valorCol + '</td>'
         + '</tr>' + desglose;
     }).join('');
-    var formula = d.resultados[0] && d.resultados[0].formula
-      ? '<div style="margin-top:.5rem;font-size:.7rem;color:var(--text3);font-family:var(--font-mono)">Fórmula: ' + escHtml(d.resultados[0].formula) + '</div>'
-      : '';
     var fbCount = d.total_fallback_cups || 0;
     var fbTxt = fbCount > 0
       ? ' · <span style="color:#92400e">+' + fbCount + ' coincidencias en CUPS sin tarifa local</span>'
@@ -11491,16 +11606,19 @@ async function liquidarTarifa(preset){
       : '';
     box.innerHTML = aviso
       + '<div style="font-size:.8rem;color:var(--text2);margin-bottom:.5rem">'
-      + '<b>' + d.total_resultados + '</b> resultado(s) con tarifa para "<b>' + escHtml(q) + '</b>" · '
+      + '<b>' + d.total_resultados + '</b> resultado(s) con tarifa para "<b>' + escHtml(q) + '</b>"'
+      + ((d.total_mostrados != null && d.total_mostrados < d.total_resultados) ? ' (se muestran ' + d.total_mostrados + '; escriba algo más preciso para ver el resto)' : '')
+      + ' · '
       + 'modalidad <b>' + d.modalidad + '</b>' + (pct ? ' · <b>' + (pct>0?'+':'') + pct + '%</b>' : '')
       + pactTxt
       + fbTxt
       + '</div>'
       + '<div style="overflow-x:auto;border:1px solid var(--border);border-radius:8px"><table style="width:100%;border-collapse:collapse">'
-      + '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>'
-      + formula;
+      + '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
   }catch(e){
     box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Error de red: ' + escHtml(e.message) + '</div>';
+  }finally{
+    _LIQ_BUSCANDO = false;
   }
 }
 
@@ -11544,42 +11662,18 @@ async function consultarNormativa(){
       headers: Object.assign({'Content-Type':'application/json'}, authH()),
       body: JSON.stringify({pregunta: pregunta, limite: 8})
     });
+    if(r.status === 401){ cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Su sesión venció. Vuelva a entrar y repita la consulta.</div>'; return; }
     if(!r.ok){ cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Error ' + r.status + '</div>'; return; }
     var data = await r.json();
 
     var html = '';
 
-    // Ronda 52: bloque CUPS de homologación (si la pregunta traía un código específico)
-    if(data.homologacion_cups){
-      var h = data.homologacion_cups;
-      html += '<div class="form-card" style="margin-bottom:.8rem;border-left:4px solid #10b981;">';
-      html += '<div style="font-size:.78rem;color:#10b981;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Homologación CUPS — Res. 2641/2025</div>';
-      html += '<div style="font-size:1.05rem;font-weight:700;color:#0f172a;margin-top:.3rem;">';
-      html += escHtml(h.codigo_consultado || '') + ' → <span style="color:#10b981;">' + escHtml(h.cups_oficial || '') + '</span></div>';
-      if(h.descripcion){ html += '<div style="font-size:.9rem;color:var(--text2);margin-top:.3rem;">' + escHtml(h.descripcion) + '</div>'; }
-      if(h.fuente){ html += '<div style="font-size:.78rem;color:var(--text3);margin-top:.4rem;"><b>Fuente:</b> ' + escHtml(h.fuente) + ' · <b>Confianza:</b> ' + escHtml(h.confianza || '—') + '</div>'; }
-      html += '</div>';
-    }
-
-    // Ronda 52: bloque CUPS por descripción (si preguntó "qué CUPS para X" sin código)
-    if(data.busqueda_cups && data.busqueda_cups.coincidencias && data.busqueda_cups.coincidencias.length > 0){
-      var coinc = data.busqueda_cups.coincidencias;
-      html += '<div class="form-card" style="margin-bottom:.8rem;border-left:4px solid #3b82f6;">';
-      html += '<div style="font-size:.78rem;color:#3b82f6;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Códigos CUPS encontrados</div>';
-      html += '<div style="font-size:.85rem;color:var(--text3);margin-top:.2rem;">' + coinc.length + ' coincidencia(s) en el catálogo CUPS 2025 (Res. 2641/2025)</div>';
-      coinc.forEach(function(c){
-        html += '<div style="margin-top:.7rem;padding:.6rem .8rem;background:#eff6ff;border-radius:6px;">';
-        html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;">';
-        html += '<div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:1rem;font-weight:700;color:#1e40af;">' + escHtml(c.cups_oficial || '') + '</div>';
-        if(typeof c.score === 'number'){
-          html += '<div style="font-size:.7rem;color:var(--text3);">score ' + c.score.toFixed(2) + '</div>';
-        }
-        html += '</div>';
-        html += '<div style="font-size:.85rem;color:var(--text2);margin-top:.25rem;">' + escHtml(c.descripcion || '') + '</div>';
-        if(c.fuente){ html += '<div style="font-size:.72rem;color:var(--text3);margin-top:.2rem;">' + escHtml(c.fuente) + '</div>'; }
-        html += '</div>';
-      });
-      html += '</div>';
+    // 27-10-2026: se quitaron los bloques «Homologación CUPS» y «Códigos CUPS
+    // encontrados»: leían campos que esta ruta nunca devuelve. Para un CUPS, el
+    // liquidador de arriba hace el puente CUPS → SOAT.
+    // La lista no está verificada norma por norma: el servidor lo avisa.
+    if(data.aviso){
+      html += '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:.6rem .9rem;margin-bottom:.6rem;color:#92400e;font-size:.78rem"><b>Ojo:</b> ' + escHtml(data.aviso) + '</div>';
     }
 
     // Bloque de normas (resultado clásico TF-IDF)
@@ -11602,13 +11696,13 @@ async function consultarNormativa(){
       });
     }
 
-    if(!html){
-      cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">No se encontraron resultados. Intente con otros términos.</div>';
+    if(!data.resultados || !data.resultados.length){
+      cont.innerHTML = html + '<div style="padding:1rem;color:var(--text3);">No se encontraron resultados. Intente con otros términos.</div>';
       return;
     }
     cont.innerHTML = html;
   }catch(e){
-    cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Conexión: ' + e.message + '</div>';
+    cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Conexión: ' + escHtml(e.message) + '</div>';
   }
 }
 
@@ -11817,15 +11911,15 @@ async function listarNormas(){
       var badge = n.num_articulos > 0 ? '<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:10px;font-size:.7rem;">' + n.num_articulos + ' arts.</span>' : '';
       html += '<div class="form-card" style="padding:.7rem .9rem;margin:0;">';
       html += '<div style="display:flex;justify-content:space-between;gap:.5rem;align-items:start;">';
-      html += '<div style="font-weight:600;font-size:.85rem;color:#1e40af;">' + n.nombre + '</div>' + badge;
+      html += '<div style="font-weight:600;font-size:.85rem;color:#1e40af;">' + escHtml(n.nombre) + '</div>' + badge;
       html += '</div>';
-      html += '<div style="font-size:.75rem;color:var(--text3);margin-top:.25rem;">' + (n.titulo||'') + '</div>';
+      html += '<div style="font-size:.75rem;color:var(--text3);margin-top:.25rem;">' + escHtml(n.titulo||'') + '</div>';
       html += '</div>';
     });
     html += '</div>';
     cont.innerHTML = html;
   }catch(e){
-    cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Conexión: ' + e.message + '</div>';
+    cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Conexión: ' + escHtml(e.message) + '</div>';
   }
 }
 
@@ -13148,7 +13242,7 @@ function getTemaFestivoHoy(){
 // Catálogo de temas festivos — permite preview y fácil mantenimiento.
 // Claves usadas también en el query ?festivo=<clave> para probar.
 var TEMAS_FESTIVOS = {
-  madre:        {emoji:'💐', icono:'💐', color:'#ec4899', bg:'#fdf2f8',
+  madre:        {emoji:'💐', icono:'💐', color:'#ec4899', fuerte:'#be185d', bg:'#fdf2f8',
                  particulas:['💐','🌷','🌸','💖','🌹'],
                  titulo:'¡Feliz Día de la Madre!',
                  mensaje:'💐 SINAC SC desea un feliz Día de la Madre a todas las mamás del equipo HUS. Gracias por todo lo que hacen.'},
@@ -13168,11 +13262,11 @@ var TEMAS_FESTIVOS = {
                  particulas:['❤️','💕','💘','🌹','💝'],
                  titulo:'¡Feliz Día del Amor y la Amistad!',
                  mensaje:'❤️ SINAC SC les desea un día lleno de amor y amistad.'},
-  trabajador:   {emoji:'🛠️', icono:'🛠️', color:'#ea580c', bg:'#fff7ed',
+  trabajador:   {emoji:'🛠️', icono:'🛠️', color:'#ea580c', fuerte:'#c2410c', bg:'#fff7ed',
                  particulas:['🛠️','⚙️','👷','💪','🔧'],
                  titulo:'¡Feliz Día del Trabajador!',
                  mensaje:'🛠️ SINAC SC reconoce el trabajo y compromiso del equipo HUS.'},
-  independencia:{emoji:'🇨🇴', icono:'🇨🇴', color:'#eab308', bg:'#fefce8',
+  independencia:{emoji:'🇨🇴', icono:'🇨🇴', color:'#eab308', fuerte:'#a16207', bg:'#fefce8',
                  particulas:['🇨🇴','🎺','⭐','🟡','🔵'],
                  titulo:'¡Feliz 20 de Julio!',
                  mensaje:'🇨🇴 SINAC SC celebra con ustedes el Día de la Independencia.'},
@@ -13180,12 +13274,12 @@ var TEMAS_FESTIVOS = {
                  particulas:['🎖️','⚔️','🇨🇴','🐎','🏅'],
                  titulo:'Batalla de Boyacá',
                  mensaje:'🎖️ En memoria de la gesta libertaria de 1819.'},
-  halloween:    {emoji:'🎃', icono:'🎃', color:'#ea580c', bg:'#fff7ed',
+  halloween:    {emoji:'🎃', icono:'🎃', color:'#ea580c', fuerte:'#c2410c', bg:'#fff7ed',
                  particulas:['🎃','👻','🍬','🦇','🕷️'],
                  titulo:'¡Feliz Día de los Niños!',
                  mensaje:'🎃 SINAC SC les desea un día mágico a los peques del equipo.'},
   // Tema demo neutro para mostrar siempre en capacitación o demos
-  lanzamiento:  {emoji:'🚀', icono:'🚀', color:'#0ea5e9', bg:'#f0f9ff',
+  lanzamiento:  {emoji:'🚀', icono:'🚀', color:'#0ea5e9', fuerte:'#0369a1', bg:'#f0f9ff',
                  particulas:['🚀','⭐','✨','💡','🛰️'],
                  titulo:'¡Bienvenido a IA GLOSAS SINAC SC!',
                  mensaje:'🚀 Sistema inteligente de defensa de glosas · Desarrollado por SINAC SC SAS'},
@@ -13233,6 +13327,12 @@ function aplicarTemaFestivo(){
 function _aplicarColoresTema(tema){
   if(!tema || !tema.color) return;
   var c = tema.color;
+  // 26-10-2026: el color vivo del tema va en los bordes. La letra y el fondo
+  // de los botones (con letra blanca) llevan el tono fuerte, que se lee: el
+  // naranja de Halloween daba 3,56 de contraste y el amarillo del 20 de
+  // Julio 1,92, y el mínimo es 4,5. En modo oscuro los títulos siguen con el
+  // color vivo, que es el que se lee sobre fondo oscuro.
+  var f = tema.fuerte || c;
   // Mezclar con gris para variantes
   var bg = tema.bg || '#f8fafc';
   // Opacidades para overlays
@@ -13246,25 +13346,33 @@ function _aplicarColoresTema(tema){
     // Header superior: borde inferior del tema
     '.hdr{border-bottom:3px solid ' + c + ' !important}' +
     // Botón primario (Analizar con IA, etc.)
-    '.btn-primary,button.btn-primary{background:' + c + ' !important;border-color:' + c + ' !important}' +
+    '.btn-primary,button.btn-primary{background:' + f + ' !important;border-color:' + f + ' !important}' +
     '.btn-primary:hover{filter:brightness(0.92)}' +
     // Sidebar item activo
-    '.sn-item.active{background:' + c15 + ' !important;color:' + c + ' !important;border-left-color:' + c + ' !important}' +
-    '.sn-item.active .sn-item-label{color:' + c + ' !important;font-weight:700}' +
+    'body:not(.dark) .sn-item.active{background:' + c15 + ' !important;color:' + f + ' !important;border-left-color:' + c + ' !important}' +
+    'body:not(.dark) .sn-item.active .sn-item-label{color:' + f + ' !important;font-weight:700}' +
+    'body.dark .sn-item.active{background:' + c15 + ' !important;color:' + c + ' !important;border-left-color:' + c + ' !important}' +
+    'body.dark .sn-item.active .sn-item-label{color:' + c + ' !important;font-weight:700}' +
     // Tab activo en barra superior
-    '.nb.active{border-bottom-color:' + c + ' !important;color:' + c + ' !important}' +
+    '.nb.active{border-bottom-color:' + c + ' !important}' +
+    'body:not(.dark) .nb.active{color:' + f + ' !important}' +
+    'body.dark .nb.active{color:' + c + ' !important}' +
     // Acentos de análisis (valor, porcentaje de éxito)
-    '.stat-card-value{color:' + c + ' !important}' +
+    'body:not(.dark) .stat-card-value{color:' + f + ' !important}' +
+    'body.dark .stat-card-value{color:' + c + ' !important}' +
     // Badge status (conectado)
     '.status-pill{background:' + c15 + ' !important}' +
     // Empty-state icono
     '.empty-state-icon{color:' + c + ' !important}' +
     // Títulos de página
-    '.page-title{color:' + c + ' !important}' +
+    'body:not(.dark) .page-title{color:' + f + ' !important}' +
+    'body.dark .page-title{color:' + c + ' !important}' +
     // Footer sidebar
-    '.sb-footer-tag{color:' + c + ' !important}' +
+    'body:not(.dark) .sb-footer-tag{color:' + f + ' !important}' +
+    'body.dark .sb-footer-tag{color:' + c + ' !important}' +
     // Highlight sutil en login
-    '.login-title{color:' + c + ' !important}'
+    'body:not(.dark) .login-title{color:' + f + ' !important}' +
+    'body.dark .login-title{color:' + c + ' !important}'
   );
   document.head.appendChild(st);
 }
@@ -13532,7 +13640,7 @@ function _pintarDiagnostico(d){
     html += _diagBloque('Tarifas pactadas por CUPS',
       '<b>' + nt + '</b> filas cargadas. ' + escHtml(d.tarifas_pactadas_por_cups.diagnostico || '')
       + (nt === 0
-        ? ' Cargar el Excel de tarifas de una sola EPS en la pantalla <b>Tarifas</b> sube'
+        ? ' Cargar el Excel de tarifas de una sola EPS en <b>Contratos y tarifas → Tarifas: carga manual</b> sube'
           + ' de inmediato la precisión de las glosas TA*, que son las más mecánicas.'
         : ''),
       nt === 0 ? '#dc2626' : '#16a34a');
@@ -15495,6 +15603,18 @@ function aplicarPermisosDelMenu(){
   }
 }
 
+// Los paneles que ya no tienen botón propio en el menú: «Tarifas» vive dentro
+// de «Contratos y tarifas» desde el 26-10-2026 (MG-13). El buscador rápido, los
+// enlaces directos (/#tarifas) y los atajos pasan por aquí.
+var PANEL_ALIAS = {tarifas: 'contratos'};
+function irAPanel(id){
+  var destino = PANEL_ALIAS[id] || id;
+  var btn = document.querySelector('.sn-item[onclick*="\'' + destino + '\'"]');
+  if(!btn) return false;
+  if(destino !== id) sidebarTab(btn, id); else btn.click();
+  return true;
+}
+
 function sidebarTab(el, id){
   document.querySelectorAll('.sn-item').forEach(function(b){b.classList.remove('active')});
   if(el) el.classList.add('active');
@@ -15945,12 +16065,12 @@ function syncSidebarBadge(idLegacy, idSide){
   var txt = (legacy.textContent || '').trim();
   var n = parseInt(txt, 10);
   var vis = legacy.style.display !== 'none' && txt && txt !== '0';
-  // Color graduado por volumen (verde→ámbar→rojo)
-  if(!isNaN(n)){
-    if(n >= 20) side.style.background = 'var(--c-red)';
-    else if(n >= 5) side.style.background = '#f59e0b';
-    else side.style.background = '#10b981';
-  }
+  // 24-10-2026: aquí se le ponía al número un fondo verde, ámbar o rojo según
+  // la cantidad, con la letra gris de .sn-badge: «99+» quedaba gris sobre rojo
+  // (contraste 1,29 a 1; el mínimo es 4,5). Y al número de Alertas, que la
+  // regla de arriba deja siempre en rojo, lo volvía verde con menos de 20. El
+  // color lo pone la hoja de estilo (.sn-badge y #alert-badge-side), como
+  // dice la regla escrita del menú.
   // Pulse rojo solo cuando hay urgencia
   side.style.animation = (n >= 20) ? '' : 'none';
   // Truncar 99+ para no romper el layout
@@ -16007,10 +16127,14 @@ function _filtrarPorEstado(data){
   var filtro = window._mis_filtro || 'pendientes';
   if(filtro === 'todas') return data;
   if(filtro === 'respondidas'){
+    // Las mismas tres que cuenta el número de la pestaña: antes el número
+    // sumaba RESPONDIDA, CONCILIADA y LEVANTADA y la lista solo mostraba
+    // RESPONDIDA (decía 86 y mostraba 54; 24-10-2026).
     return data.filter(function(g){
       var e = (g.estado || '').toUpperCase();
       var wf = (g.workflow_state || '').toUpperCase();
-      return e === 'RESPONDIDA' || wf === 'RESPONDIDA';
+      var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
+      return terminales.indexOf(e) !== -1 || terminales.indexOf(wf) !== -1;
     });
   }
   // pendientes: todo lo que NO este en estado terminal (respondida/conciliada/levantada)
@@ -16082,7 +16206,8 @@ function _tipDelDia(stats){
     tips.push(rotacion[Math.floor(Math.random() * rotacion.length)]);
   }
   if(stats.completadas_hoy && stats.completadas_hoy > 0){
-    tips.push('✨ Lleva ' + stats.completadas_hoy + ' respondidas hoy: va bien.');
+    // Sin «hoy»: el número es lo respondido en la bandeja, no lo de hoy (24-10-2026).
+    tips.push('✨ Lleva ' + stats.completadas_hoy + ' respondidas en su bandeja: va bien.');
   }
   return tips.join(' · ');
 }
@@ -16263,6 +16388,24 @@ function alternarDensidad(){
   }catch(_){}
 })();
 
+// La lista de «Mis glosas» trae un tope (200; 500 para «Ver todas»). Si hay
+// más asignadas, se dice: antes la bandeja daba a entender que eso era todo, y
+// una glosa que no se ve no se contesta (inventario del 24-10-2026). El motor
+// pone primero las abiertas, así que lo que queda por fuera es lo respondido.
+function misAvisarTope(r, data){
+  var caja = document.getElementById('mis-aviso-tope');
+  if(!caja) return;
+  var total = parseInt((r.headers && r.headers.get('X-Total-Asignadas')) || '0', 10) || 0;
+  var tope = parseInt((r.headers && r.headers.get('X-Tope-Asignadas')) || '0', 10) || 0;
+  if(tope && total > tope){
+    caja.innerHTML = '⚠ Se muestran las primeras <b>' + tope + '</b> de <b>' + total + '</b> glosas asignadas'
+      + ' (primero las que no se han respondido). Las demás se buscan en <b>Historial</b>.';
+    caja.hidden = false;
+  } else {
+    caja.hidden = true;
+  }
+}
+
 async function loadMisGlosas(){
   var todas = document.getElementById('mis-todas') && document.getElementById('mis-todas').checked;
   var vista = window._mis_vista || '';
@@ -16282,7 +16425,14 @@ async function loadMisGlosas(){
   try{
     var r = await fetch(url, {headers: authH()});
     if(r.status === 401){ alert('Sesión expirada'); return; }
+    // Un error del motor o del túnel se dice en palabras, no con el texto
+    // crudo de la respuesta (24-10-2026).
+    if(!r.ok){
+      var ed = await r.json().catch(function(){ return {}; });
+      throw new Error(typeof ed.detail === 'string' ? ed.detail : _respuestaSinExplicacion(r.status));
+    }
     var data = await r.json();
+    misAvisarTope(r, data);
     // Enriquecer con mapa autopilot (Ronda 29)
     try{
       var mapa = await _cargarMapaAutopilot();
@@ -16336,7 +16486,9 @@ async function loadMisGlosas(){
         alta_cuantia: data.filter(function(g){ return (g.valor_objetado||0) >= 5_000_000; }).length,
         completadas_hoy: countResp,
       };
-      renderSaludoAsistente(statsAsist);
+      // Con una vista puesta los números son solo de la vista: el saludo
+      // diría «No tiene pendientes» sin ser cierto (24-10-2026).
+      if(!window._mis_vista) renderSaludoAsistente(statsAsist);
     }catch(_){ /* silencioso */ }
 
     _renderMisGlosas(data);
@@ -16370,6 +16522,30 @@ function _renderMisGlosas(dataRaw){
       if(lbl) lbl.style.display = 'inline-block';
     }
 
+    if(data.length === 0 && window._mis_vista){
+      // 24-10-2026: con una vista puesta («Aprobadas», «Urgentes»…) que no trae
+      // nada, salía «Sin glosas asignadas… pídale a un administrador que
+      // revise su Nombre», o «¡Todo al día!», y el gestor creía que su usuario
+      // estaba mal o que había terminado.
+      var chip = document.querySelector('.vista-chip[data-vista="' + window._mis_vista + '"]');
+      var nombreVista = chip ? chip.textContent.trim() : window._mis_vista;
+      // Revisión en contra del 24-10-2026: la vista puede traer glosas que la
+      // pestaña esconde (por ejemplo «Dictamen obsoleto», todas ya
+      // respondidas, vista desde «Pendientes»). Eso no es «ninguna glosa».
+      var enOtra = Array.isArray(dataRaw) ? dataRaw.length : 0;
+      var titulo = enOtra
+        ? 'La vista «' + escHtml(nombreVista) + '» no tiene glosas en esta pestaña: tiene ' + enOtra + ' en otra'
+        : 'Ninguna glosa en la vista «' + escHtml(nombreVista) + '»';
+      body.innerHTML = '<tr class="empty-row"><td colspan="13" style="border:none;padding:0">'
+        + '<div class="empty-state">'
+        + '<div class="es-title">' + titulo + '</div>'
+        + '<div class="es-hint">La vista filtra la lista: sus demás glosas siguen ahí.</div>'
+        + '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:1.2rem">'
+        + (enOtra ? '<button class="btn-sm ghost" onclick="setMisFiltro(\'todas\')">Ver las ' + enOtra + ' de la vista</button>' : '')
+        + '<button class="btn-sm ghost" onclick="aplicarVista(\'\')">Quitar la vista</button>'
+        + '</div></div></td></tr>';
+      return;
+    }
     if(data.length === 0){
       // UX premium: si el gestor SÍ tiene glosas pero el filtro actual las oculta
       // (ej. pestaña "Pendientes" con 0 pendientes porque ya respondió todas),
@@ -18683,6 +18859,13 @@ function paGuiaCerrar(){
 }
 
 // ─── CONTRATOS ────────────────────────────────────────────────────────────
+// P-116 (27-10-2026): el valor de la opción es la clave interna, la que esperan
+// la base y los contratos; lo que se lee es el nombre completo. La misma tabla
+// que app/services/pagador_normalizer.nombre_visible (una prueba las amarra).
+function etiquetaEntidad(nombre){
+  var NOMBRE_VISIBLE_ENTIDAD = {'DISPENSARIO MEDICO': 'DISPENSARIO MEDICO BUCARAMANGA', 'DMBUG': 'DISPENSARIO MEDICO BUCARAMANGA'};
+  return NOMBRE_VISIBLE_ENTIDAD[String(nombre || '').toUpperCase().trim()] || nombre;
+}
 async function loadContratos(){
   try{
     var r=await fetch('/contratos/',{headers:authH()});
@@ -18690,12 +18873,17 @@ async function loadContratos(){
     var sel=document.getElementById('eps-sel');
     var hEps=document.getElementById('h-eps');
     var grid=document.getElementById('contratos-grid');
+    // 26-10-2026 — rehacer las opciones borra lo escogido: recargar los
+    // contratos (tecla R en «Contratos y tarifas», guardar los metadatos) le
+    // dejaba a la glosa de Analizar «OTRA / SIN DEFINIR» y al filtro de
+    // Historial «Todas las EPS», sin que se viera. Se vuelve a poner al final.
+    var antesEps = sel.value, antesH = hEps.value;
     sel.innerHTML='<option value="OTRA / SIN DEFINIR">OTRA / SIN DEFINIR</option>';
     hEps.innerHTML='<option value="">Todas las EPS</option>';
     grid.innerHTML='';
     document.getElementById('n-contratos').textContent=data.length;
     data.forEach(function(c){
-      hEps.innerHTML+='<option value="'+escHtml(c.eps)+'">'+escHtml(c.eps)+'</option>';
+      hEps.innerHTML+='<option value="'+escHtml(c.eps)+'">'+escHtml(etiquetaEntidad(c.eps))+'</option>';
       grid.innerHTML+='<div class="contrato-card"><div class="contrato-eps">'+escHtml(c.eps)+'</div><div class="contrato-det">'+escHtml(c.detalles)+'</div></div>';
     });
     // 09-09-2026 — el desplegable de Analizar NO puede limitarse a las EPS
@@ -18710,10 +18898,14 @@ async function loadContratos(){
       if(r2.ok){
         var eps = await r2.json();
         (eps || []).forEach(function(nombre){
-          sel.innerHTML += '<option value="'+escHtml(nombre)+'">'+escHtml(nombre)+'</option>';
+          sel.innerHTML += '<option value="'+escHtml(nombre)+'">'+escHtml(etiquetaEntidad(nombre))+'</option>';
         });
       }
     }catch(e){ avisarNoCargo('las entidades sin contrato', e); }
+    [[sel, antesEps], [hEps, antesH]].forEach(function(par){
+      var s = par[0], v = par[1];
+      if(v && Array.prototype.some.call(s.options, function(o){ return o.value === v; })) s.value = v;
+    });
     // La guía conversacional copia este desplegable en su primer paso. Si
     // ya está pintada y todavía va en ese paso, se repinta para que las
     // entidades aparezcan sin que el gestor tenga que recargar.
@@ -20464,6 +20656,229 @@ async function ctrMetaInit(){
   if(seleccionada){ sel.value = seleccionada; }
 }
 
+// ─── Contratos y tarifas del share (MG-13, 26-10-2026) ─────────────────────
+// Lo que hay en 7. CONTRATOS Y MINUTAS por EPS, lo que el motor propone como
+// vigente y lo que coordinación confirmó. Hasta confirmar, no entra al
+// dictamen. Las rutas no viajan en los onclick: se guarda la respuesta en
+// SHARE y los botones dicen solo índices, para que un nombre de archivo con
+// comillas no rompa nada.
+var SHARE = null;
+var SHARE_ROL_TXT = {contrato:'Contrato', otrosi:'Otrosí', tarifario:'Tarifario'};
+var SHARE_TIPO_TXT = {
+  contrato:'contrato', otrosi:'otrosí', tarifario:'tarifario', anexo_tarifario:'anexo tarifario',
+  acta:'acta', acta_inicio:'acta de inicio', carta_intencion:'carta de intención', correo:'correo',
+  propuesta:'propuesta', malla:'malla', hoja:'hoja de cálculo', imagen:'imagen',
+  comprimido:'comprimido', otro:'otro'
+};
+
+// Si el servidor de archivos contesta lento, el motor sigue leyendo solo
+// (respuesta con «leyendo») y la tarjeta se vuelve a pedir cada 5 s, sin
+// forzar otra lectura, mientras la pantalla siga abierta (hasta 5 minutos).
+var SHARE_REINTENTO = null;
+async function shareCargar(forzar, intento){
+  var est = document.getElementById('ctr-share-estado');
+  var lista = document.getElementById('ctr-share-lista');
+  var boton = document.getElementById('ctr-share-releer');
+  if(!est || !lista) return;
+  clearTimeout(SHARE_REINTENTO);
+  if(!intento){
+    est.className = 'ctr-share-estado';
+    est.textContent = forzar ? 'Leyendo el share…' : 'Cargando…';
+  }
+  if(boton) boton.disabled = true;
+  try{
+    var r = await fetch('/contratos/share' + (forzar ? '?volver_a_leer=true' : ''), {headers: authH()});
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
+    // En un reintento con la misma lectura solo cambian el estado y el aviso:
+    // rehacer la lista cerraría el «Ver los N documento(s)» que el
+    // coordinador tenga abierto y le correría las EPS bajo el puntero.
+    var mismo = !!(intento && SHARE && SHARE.leido_en === d.leido_en && SHARE.accesible === d.accesible);
+    SHARE = d;
+    shareRender(mismo);
+    var abierta = (document.getElementById('p-contratos') || {classList: {contains: function(){ return false; }}}).classList.contains('active');
+    if(d.leyendo && abierta){
+      if((intento || 0) < 60){
+        SHARE_REINTENTO = setTimeout(function(){ shareCargar(false, (intento || 0) + 1); }, 5000);
+      }else{
+        var av = document.getElementById('ctr-share-aviso');
+        if(av){ av.hidden = false; av.textContent = '⚠ El servidor de archivos sigue sin contestar. Oprima «Volver a leer el share» en un rato.'; }
+      }
+    }
+  }catch(e){
+    est.className = 'ctr-share-estado error';
+    est.textContent = 'No se pudo leer el share: ' + e.message;
+  }finally{
+    if(boton) boton.disabled = false;
+  }
+}
+
+function contratosYTarifasRecargar(){
+  if(typeof loadContratos === 'function') loadContratos();
+  shareCargar(false);
+  cargarTarifas();
+}
+
+function _shareConfirmado(p, rol, ruta){
+  return (p.confirmados || []).filter(function(c){ return c.rol === rol && c.ruta_relativa === ruta; })[0] || null;
+}
+
+function _shareDoc(p, ruta){
+  for(var i = 0; i < p.documentos.length; i++){ if(p.documentos[i].ruta_relativa === ruta) return i; }
+  return -1;
+}
+
+function _shareCarpeta(ruta){
+  var partes = String(ruta || '').split('\\');
+  return partes.slice(1, -1).join(' › ');
+}
+
+// Confirmar y quitar son de coordinación (el servidor contesta 403 a los
+// demás): al auditor no se le ofrece un botón que va a fallar.
+function _sharePuedeConfirmar(){
+  return USER_ROL === 'SUPER_ADMIN' || USER_ROL === 'COORDINADOR';
+}
+function _shareFila(p, pi, rol, ruta){
+  var di = _shareDoc(p, ruta);
+  var d = di >= 0 ? p.documentos[di] : {nombre: ruta, anio: ''};
+  var c = _shareConfirmado(p, rol, ruta);
+  var puede = _sharePuedeConfirmar();
+  var accion = c
+    ? '<span class="ok">✔ confirmado por ' + escHtml(c.confirmado_por) + '</span> '
+      + (puede ? '<button type="button" class="btn-sm ghost" onclick="shareQuitar(' + c.id + ')">Quitar</button>' : '')
+    : (di < 0 ? '' : puede ? '<button type="button" class="btn-sm" onclick="shareConfirmar(' + pi + ',' + di + ',\'' + rol + '\')">Confirmar</button>'
+      : '<span class="quien">lo confirma coordinación</span>');
+  return '<div class="ctr-share-fila"><span class="rol">' + SHARE_ROL_TXT[rol] + (c ? '' : ' (propuesto)') + '</span>'
+    + '<span class="doc">' + escHtml(d.nombre) + '<small>' + escHtml(_shareCarpeta(ruta)) + (d.anio ? ' · ' + d.anio : '') + '</small></span>'
+    + '<span>' + accion + '</span></div>';
+}
+
+function _shareRolesDe(doc){
+  var ext = (doc.extension || '').toLowerCase();
+  if(['.xlsx','.xls','.xlsb','.xlsm'].indexOf(ext) >= 0) return ['tarifario'];
+  if(['.pdf','.doc','.docx','.tif','.tiff'].indexOf(ext) >= 0) return ['contrato','otrosi'];
+  return [];
+}
+
+// De dónde salió la propuesta del contrato (app/services/contratos_share.py,
+// proponer): la malla del motor es del 28-07 y no se entera de las renovaciones.
+var SHARE_ORIGEN_TXT = {
+  malla_no_vigente: 'Según la malla del motor, el contrato que tiene de esta EPS no rige hoy: revise si en la carpeta hay uno más nuevo antes de confirmar.',
+  mas_reciente: 'Ningún archivo trae el número de contrato que tiene la malla del motor: se propone el contrato más reciente por su nombre.',
+  sin_numero_en_la_malla: 'La malla del motor no tiene un número de contrato de esta EPS: se propone el contrato más reciente por su nombre.'
+};
+function _shareNotaOrigen(origen){
+  return SHARE_ORIGEN_TXT[origen] ? '<div class="ctr-share-nota">' + escHtml(SHARE_ORIGEN_TXT[origen]) + '</div>' : '';
+}
+function sharePagadorHtml(p, pi){
+  var pr = p.propuesta || {};
+  var confirmados = p.confirmados || [];
+  var tieneContrato = confirmados.some(function(c){ return c.rol === 'contrato'; });
+  var filas = [];
+  var vistos = {};
+  // Primero lo confirmado (aunque no sea lo que propuso el motor), y después
+  // lo propuesto que todavía no se confirma.
+  confirmados.forEach(function(c){ vistos[c.rol + '|' + c.ruta_relativa] = 1; filas.push(_shareFila(p, pi, c.rol, c.ruta_relativa)); });
+  (pr.contratos || []).forEach(function(r){ if(!vistos['contrato|' + r]) filas.push(_shareFila(p, pi, 'contrato', r)); });
+  (pr.otrosies || []).forEach(function(r){ if(!vistos['otrosi|' + r]) filas.push(_shareFila(p, pi, 'otrosi', r)); });
+  if(pr.tarifario && !vistos['tarifario|' + pr.tarifario]) filas.push(_shareFila(p, pi, 'tarifario', pr.tarifario));
+  var vigentes = p.documentos.filter(function(d){ return !d.vigencia_anterior; });
+  var anteriores = p.documentos.length - vigentes.length;
+  var tabla = vigentes.map(function(d){
+    var di = p.documentos.indexOf(d);
+    var botones = _sharePuedeConfirmar() ? _shareRolesDe(d).map(function(rol){
+      return _shareConfirmado(p, rol, d.ruta_relativa) ? ''
+        : '<button type="button" class="btn-sm ghost" onclick="shareConfirmar(' + pi + ',' + di + ',\'' + rol + '\')">' + SHARE_ROL_TXT[rol] + '</button>';
+    }).join(' ') : '';
+    return '<tr><td>' + escHtml(d.nombre) + '<br><small>' + escHtml(_shareCarpeta(d.ruta_relativa)) + '</small></td>'
+      + '<td>' + escHtml(SHARE_TIPO_TXT[d.tipo] || d.tipo) + '</td><td>' + escHtml(String(d.anio)) + '</td>'
+      + '<td class="acc">' + botones + '</td></tr>';
+  }).join('');
+  return '<div class="ctr-share-pag">'
+    + '<div class="ctr-share-pag-head"><span><b>' + escHtml(p.pagador) + '</b> · ' + vigentes.length + ' documento(s)'
+    + (anteriores ? ' · ' + anteriores + ' de vigencias anteriores' : '') + '</span>'
+    + (tieneContrato ? '<span class="ctr-share-listo">✔ contrato confirmado</span>' : '<span class="ctr-share-falta">⚠ sin contrato confirmado</span>')
+    + '</div>'
+    + _shareNotaOrigen(pr.origen)
+    + (filas.length ? filas.join('') : '<div class="ctr-share-fila"><span class="rol">—</span><span class="doc">El motor no encontró un contrato en esta carpeta. ' + (_sharePuedeConfirmar() ? 'Escójalo' : 'Coordinación lo escoge') + ' en la lista de abajo.</span><span></span></div>')
+    + (vigentes.length ? '<details data-pagador="' + escHtml(p.pagador) + '"><summary>Ver los ' + vigentes.length + ' documento(s) y escoger otro</summary><table>' + tabla + '</table></details>' : '')
+    + '</div>';
+}
+
+function shareRender(soloEstado){
+  var d = SHARE || {};
+  var est = document.getElementById('ctr-share-estado');
+  var lista = document.getElementById('ctr-share-lista');
+  var aviso = document.getElementById('ctr-share-aviso');
+  if(!est || !lista) return;
+  if(aviso){ aviso.hidden = true; aviso.textContent = ''; }
+  if(!d.accesible){
+    est.className = 'ctr-share-estado' + (d.leyendo ? '' : ' error');
+    est.textContent = d.aviso || 'El motor no alcanza la carpeta de contratos del share.';
+    lista.innerHTML = '';
+    return;
+  }
+  // Lo que no se pudo leer, o que se muestra lo último leído mientras el
+  // servidor contesta: se dice arriba, aparte del conteo.
+  if(aviso && d.aviso){ aviso.hidden = false; aviso.textContent = '⚠ ' + d.aviso; }
+  var pagadores = (d.pagadores || []).filter(function(p){ return p.documentos.some(function(x){ return !x.vigencia_anterior; }); });
+  var sinContrato = pagadores.filter(function(p){ return !(p.confirmados || []).some(function(c){ return c.rol === 'contrato'; }); }).length;
+  est.className = 'ctr-share-estado';
+  est.textContent = pagadores.length + ' EPS en el share · ' + sinContrato + ' sin contrato confirmado'
+    + (d.leido_en ? ' · leído ' + d.leido_en : '');
+  if(soloEstado) return;
+  // Las listas «Ver los N documento(s)» que estaban abiertas siguen abiertas.
+  var abiertos = {};
+  if(lista.querySelectorAll) Array.prototype.forEach.call(lista.querySelectorAll('details[open]'), function(x){ abiertos[x.getAttribute('data-pagador')] = 1; });
+  lista.innerHTML = pagadores.length
+    ? pagadores.map(function(p){ return sharePagadorHtml(p, d.pagadores.indexOf(p)); }).join('')
+    : '<div class="ctr-share-fila"><span class="doc">La carpeta de contratos está vacía.</span></div>';
+  if(lista.querySelectorAll) Array.prototype.forEach.call(lista.querySelectorAll('details[data-pagador]'), function(x){ if(abiertos[x.getAttribute('data-pagador')]) x.open = true; });
+}
+
+// Mientras se confirma o se quita, los botones de la tarjeta no responden:
+// un doble clic dejaba dos confirmaciones del mismo documento.
+var SHARE_GUARDANDO = false;
+function _shareBotones(apagados){
+  var l = document.getElementById('ctr-share-lista');
+  if(l) Array.prototype.forEach.call(l.querySelectorAll('button'), function(b){ b.disabled = apagados; });
+}
+async function shareConfirmar(pi, di, rol){
+  var p = (SHARE && SHARE.pagadores || [])[pi];
+  var doc = p && p.documentos[di];
+  if(!doc || SHARE_GUARDANDO) return;
+  SHARE_GUARDANDO = true;
+  _shareBotones(true);
+  try{
+    var r = await fetch('/contratos/share/confirmar', {
+      method: 'POST',
+      headers: Object.assign({'Content-Type': 'application/json'}, authH()),
+      body: JSON.stringify({pagador: p.pagador, rol: rol, ruta_relativa: doc.ruta_relativa})
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
+    toast('Contratos', SHARE_ROL_TXT[rol] + ' de ' + p.pagador + ' confirmado: ' + doc.nombre, 'success');
+    SHARE_GUARDANDO = false;
+    shareCargar(false);
+  }catch(e){ toast('Contratos', 'No se confirmó: ' + e.message, 'error'); }
+  finally{ SHARE_GUARDANDO = false; _shareBotones(false); }
+}
+
+async function shareQuitar(id){
+  if(SHARE_GUARDANDO) return;
+  SHARE_GUARDANDO = true;
+  _shareBotones(true);
+  try{
+    var r = await fetch('/contratos/share/confirmados/' + encodeURIComponent(id), {method: 'DELETE', headers: authH()});
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
+    toast('Contratos', 'Confirmación quitada: ese documento ya no cuenta como el vigente.', 'success');
+    SHARE_GUARDANDO = false;
+    shareCargar(false);
+  }catch(e){ toast('Contratos', 'No se quitó: ' + e.message, 'error'); }
+  finally{ SHARE_GUARDANDO = false; _shareBotones(false); }
+}
+
 function ctrMetaLimpiarForm(prefillIps){
   CTR_META_CAMPOS.forEach(function(par){ ctrMetaSet(par[0], ''); });
   if(prefillIps){
@@ -20509,7 +20924,7 @@ async function ctrMetaCargar(){
     if(info){
       info.textContent = d.pdf_subido_en
         ? ('PDF del contrato subido: '+new Date(d.pdf_subido_en).toLocaleDateString('es-CO'))
-        : 'Sin PDF del contrato (se sube en la pestaña Tarifas)';
+        : 'Sin PDF del contrato (se sube en Contratos y tarifas → Subir PDF del contrato)';
     }
   }catch(e){
     toast('Error de red', String(e), 'error');
@@ -20838,6 +21253,109 @@ function _servidorNoDisponible(estado){
 // tardó más de lo que aguanta el túnel (unos 100 segundos) y el túnel cortó.
 // Con la hoja de trabajo de 11 MB de Yesid salía «estaba caído o
 // reiniciándose» y mandaba a buscar el problema por el lado equivocado.
+// ── Lo pesado, por detrás (23-10-2026) ──
+// El túnel corta a los 100 s cualquier petición que no haya contestado
+// («error 524»). Con la hoja de trabajo grande, en el PC de cartera «Abrir
+// mesa en pantalla» los pasaba. Con la cabecera X-Por-Detras el motor contesta
+// «empecé» al instante (202), y aquí se pregunta cada 2 s cómo va. Al terminar
+// se devuelve la respuesta de siempre, la misma que habría dado fetch: quien
+// llama no cambia nada más. Ver app/core/por_detras.py.
+// `avance(segundos, sinRed)` se llama en cada vuelta, para que el auditor vea
+// que el motor sigue trabajando, o que se perdió la conexión y se reintenta.
+var POR_DETRAS_CADA_MS = 2000;
+// Cuánto tiempo seguido puede fallar la conexión (la red, el túnel que se
+// reinicia) antes de rendirse. Se mide en tiempo y no en intentos: con el
+// túnel lento, cada intento puede tardar 100 s (revisión del 23-10).
+var POR_DETRAS_SIN_RED_MS = 3 * 60 * 1000;
+var POR_DETRAS_OCUPADO = false;
+var POR_DETRAS_PUDO_SEGUIR = ' El trabajo pudo haber seguido en el motor: espere un par de minutos y, si era'
+  + ' «Abrir mesa en pantalla», búsquela en «Retomar una mesa…» (botón Actualizar) antes de volver a pulsar.';
+
+// Una respuesta armada aquí, con lo que leen los botones (ok, status y el
+// `detail` del json), para decir lo que pasó con palabras.
+function porDetrasAviso(estado, detalle){
+  return {ok: false, status: estado, headers: {get: function(){ return null; }},
+    json: function(){ return Promise.resolve({detail: detalle}); },
+    text: function(){ return Promise.resolve(detalle); }};
+}
+
+// Un trabajo pesado a la vez por página: un doble clic, o dos botones
+// seguidos, abrían la mesa dos veces (revisión del 23-10).
+async function fetchPorDetras(url, opciones, avance){
+  if(POR_DETRAS_OCUPADO){
+    // También en un aviso aparte: la línea de estado la reescribe el trabajo
+    // que sigue corriendo, y el segundo pedido parecía aceptado (revisión del 23-10).
+    var msg = 'Ya hay un trabajo pesado corriendo en esta página. Este pedido no se hizo: espere a que termine y vuelva a pulsar.';
+    if(typeof toast === 'function') toast('Espere a que termine el otro trabajo', msg, 'warning');
+    return porDetrasAviso(409, msg);
+  }
+  POR_DETRAS_OCUPADO = true;
+  try{ return await _fetchPorDetras(url, opciones, avance); }
+  finally{ POR_DETRAS_OCUPADO = false; }
+}
+
+async function _fetchPorDetras(url, opciones, avance){
+  var o = Object.assign({}, opciones || {});
+  o.headers = Object.assign({}, o.headers || {}, {'X-Por-Detras': '1'});
+  var r = await fetch(url, o);
+  var id = r.status === 202 ? r.headers.get('X-Trabajo-Id') : null;
+  if(!id) return r;  // un motor sin esto, o un error antes de empezar: lo de siempre
+  var segundos = 0, sinRedDesde = 0;
+  function esperar(){ return new Promise(function(listo){ setTimeout(listo, POR_DETRAS_CADA_MS); }); }
+  // Avisa que no hay conexión y dice si ya es hora de rendirse.
+  function sinRed(){
+    if(!sinRedDesde) sinRedDesde = Date.now();
+    if(avance){ try{ avance(segundos, true); }catch(_){} }
+    return Date.now() - sinRedDesde > POR_DETRAS_SIN_RED_MS;
+  }
+  while(true){
+    await esperar();
+    var e = null;
+    try{ e = await fetch('/por-detras/' + id, {headers: authH()}); }catch(_){ e = null; }
+    // 404: el motor se reinició y el trabajo se perdió. 401: venció la sesión.
+    // 428: falta cambiar la clave. Las tres traen su explicación.
+    if(e && (e.status === 404 || e.status === 401 || e.status === 428)) return e;
+    if(!e || !e.ok){
+      if(sinRed()) return porDetrasAviso(e ? e.status : 0, 'Se perdió la conexión con el motor mientras trabajaba.' + POR_DETRAS_PUDO_SEGUIR);
+      continue;
+    }
+    sinRedDesde = 0;
+    var d = await e.json().catch(function(){ return {}; });
+    segundos = d.segundos || 0;
+    if(avance){ try{ avance(segundos, false); }catch(_){} }
+    if(d.estado === 'listo') break;
+  }
+  // Bajar la respuesta. Ya está hecha y guardada: un tropiezo del túnel (502,
+  // 524…) no la pierde, se vuelve a pedir. Lo que trae la marca
+  // X-Por-Detras-Respuesta lo contestó el motor (aunque sea un 503 de la ruta,
+  // «falta el modelo del acta»): se entrega tal cual. El contenido se baja
+  // aquí mismo, para que un corte a mitad de la bajada también se reintente.
+  sinRedDesde = 0;
+  while(true){
+    var b = null;
+    try{
+      b = await fetch('/por-detras/' + id + '/respuesta', {headers: authH(), rutaAviso: url});
+      if(b.headers.get('X-Por-Detras-Respuesta') || !_servidorNoDisponible(b.status)){
+        var contenido = await b.arrayBuffer();
+        return new Response(contenido, {status: b.status, statusText: b.statusText, headers: b.headers});
+      }
+    }catch(_){ b = null; }
+    if(sinRed()){
+      return porDetrasAviso(b ? b.status : 0, 'El trabajo terminó en el motor, pero no se pudo bajar el resultado'
+        + ' porque se cayó la conexión. Si era «Abrir mesa en pantalla», no la abra otra vez: búsquela en'
+        + ' «Retomar una mesa…» (botón Actualizar).');
+    }
+    await esperar();
+  }
+}
+
+// El texto mientras corre lo pesado: el motor sigue vivo y cuánto lleva.
+function porDetrasTexto(base, segundos, sinRed){
+  if(sinRed) return base + ' Lleva ' + segundos + ' s. Sin conexión con el motor; reintentando (el trabajo sigue).';
+  return base + ' Lleva ' + segundos + ' s'
+    + (segundos >= 20 ? '; con una hoja grande puede tardar unos minutos. No cierre esta página.' : '.');
+}
+
 function _respuestaSinExplicacion(estado){
   var porQue = '';
   if(estado === 524 || estado === 504){
@@ -22547,11 +23065,41 @@ function renderMedallasDictamen(d, scoreColor){
     +'</div>';
 }
 
+// 26-10-2026 (GL-6763). La cabecera del resultado dice qué es cada dato. Yesid
+// vio «DEFENSA TÉCNICA: PACIENTE NO IDENTIFICADO EN LOS SOPORTES», «N/A»,
+// «Fechas no ingresadas» (en verde) y «$ 50.000» pegados al recuadro del
+// contrato, sin rótulo: parecía un renglón del contrato. El «N/A» era el código
+// de glosa que el texto no traía. El color de los términos es el que manda el
+// motor (`color_tiempo`); sin él, la regla de antes (EXTEMPOR).
+function pintarCabeceraResultado(d){
+  var cod = String(d.codigo_glosa || '').trim();
+  var pac = String(d.paciente || '').trim();
+  var sinPac = !pac || /NO IDENTIFICAD|^N\/?A$/i.test(pac);
+  var msg = String(d.mensaje_tiempo || '');
+  var tono = d.color_tiempo
+    ? ({'bg-emerald-500': 'pill-time ok', 'bg-red-600': 'pill-time', 'bg-amber-500': 'pill-time warn'}[d.color_tiempo] || 'pill-gray')
+    : (msg.indexOf('EXTEMPOR') >= 0 ? 'pill-time' : 'pill-time ok');
+  return '<div class="res-header">'
+    +'<div class="res-title">Defensa técnica</div>'
+    +'<div class="res-pills">'
+    +'<span class="pill pill-code">'+(cod && cod !== 'N/A' ? 'Código '+escHtml(cod) : 'Sin código de glosa')+'</span>'
+    +((d.etapa_procesal && d.etapa_procesal!=='INICIAL')
+        ? '<span class="pill pill-etapa">⚠️ ETAPA: '
+          +(d.etapa_procesal==='CONCILIACION'?'CONCILIACIÓN':'RATIFICACIÓN')
+          +' DETECTADA</span>'
+        : '')
+    +(msg ? '<span class="pill '+tono+'">Términos: '+escHtml(msg)+'</span>' : '')
+    +(d.valor_objetado && d.valor_objetado!=='$ 0.00' ? '<span class="pill pill-gray">Valor objetado: '+escHtml(d.valor_objetado)+'</span>' : '')
+    +'<span class="pill pill-gray">Paciente: '+escHtml(sinPac ? 'no identificado en los soportes' : pac)+'</span>'
+    // 06-10-2026 (plan de estética, etapa 2): el modelo de IA que escribió el
+    // dictamen lo ve el administrador; al gestor no le dice nada.
+    +((window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN' ? '<span class="pill pill-teal">'+escHtml(d.modelo_ia||'')+'</span>' : '')
+    +'</div></div>';
+}
+
 function renderResult(d){
-  // 15-09-2026: si el backend no manda `mensaje_tiempo`, esta línea reventaba
-  // y el dictamen NO se pintaba — pero el error se lo tragaba el catch de
-  // analizar(), así que en pantalla quedaba el dictamen del concepto anterior.
-  var isOk=!String((d && d.mensaje_tiempo) || '').includes('EXTEMPOR');
+  // 15-09-2026: sin `mensaje_tiempo` la cabecera reventaba y quedaba en pantalla
+  // el dictamen del concepto anterior; `pintarCabeceraResultado` lo tolera.
   var scoreColor=d.score>=85?'#15803d':d.score>=65?'#b45309':'#b91c1c';
   // Fijar la glosa actual para que los botones Refinar/Gold operen sobre ella
   CURRENT_GLOSA_ID = d.glosa_id || null;
@@ -22621,21 +23169,7 @@ function renderResult(d){
   // decisiones viejas: la evidencia va ANTES del escrito y de la conclusión
   // del motor (09-09), y lo que el motor corrigió solo va antes del escrito
   // (31-08).
-  var cabecera='<div class="res-header">'
-    +'<div class="res-title">'+d.resumen+'</div>'
-    +'<div class="res-pills">'
-    +'<span class="pill pill-code">'+d.codigo_glosa+'</span>'
-    +((d.etapa_procesal && d.etapa_procesal!=='INICIAL')
-        ? '<span class="pill pill-etapa">⚠️ ETAPA: '
-          +(d.etapa_procesal==='CONCILIACION'?'CONCILIACIÓN':'RATIFICACIÓN')
-          +' DETECTADA</span>'
-        : '')
-    +'<span class="pill '+(isOk?'pill-time ok':'pill-time')+'">'+d.mensaje_tiempo+'</span>'
-    +(d.valor_objetado!=='$ 0.00'?'<span class="pill pill-gray">'+d.valor_objetado+'</span>':'')
-    // 06-10-2026 (plan de estética, etapa 2): el modelo de IA que escribió el
-    // dictamen lo ve el administrador; al gestor no le dice nada.
-    +((window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN' ? '<span class="pill pill-teal">'+escHtml(d.modelo_ia||'')+'</span>' : '')
-    +'</div></div>';
+  var cabecera = pintarCabeceraResultado(d);
 
   // 09-09-2026 — LA EVIDENCIA, ANTES QUE EL ESCRITO Y QUE LA CONCLUSIÓN. Si el
   // auditor lee primero la conclusión, ya no revisa el renglón del contrato. Se
@@ -26872,8 +27406,11 @@ async function gaCargar(){
       fd2.append('paquete_id', d.paquete_id);
       fd2.append('archivo', bitacora);
       var r2 = await fetch('/glosas-adres/importar-bitacora', {method:'POST', headers: authH(), body: fd2});
-      var d2 = await r2.json();
+      var d2 = await r2.json().catch(function(){ return {}; });
+      // 24-10-2026: si el detallado no se cargó, se dice por qué (antes
+      // la pantalla callaba y el paquete parecía no tener detallado).
       if(r2.ok) estado.textContent += ' ' + d2.items + ' renglones del detallado.';
+      else estado.textContent += ' El detallado NO se cargó: ' + (d2.detail || _respuestaSinExplicacion(r2.status));
     }
     if(reparto){
       // 02-09-2026: quién audita cada factura. Si falla, el paquete YA quedó
@@ -27879,7 +28416,7 @@ function toggleFiltrosAvanzados(){
   var btn=document.getElementById('btn-filtros-adv');
   var visible = el.style.display !== 'none';
   el.style.display = visible ? 'none' : 'flex';
-  btn.innerHTML = 'Filtros avanzados ' + (visible ? '▾' : '▴');
+  histMarcarFiltrosAvanzados();
 }
 
 function limpiarFiltrosAvanzados(){
@@ -27965,6 +28502,52 @@ var estadoBadge={
   'RESPONDIDA':'badge-respondida','ACEPTADA':'badge-aceptada',
   'LEVANTADA':'badge-levantada','PARCIALMENTE_ACEPTADA':'badge-parcial'
 };
+// Cómo se lee cada estado en la columna «Estado» de Historial (24-10-2026).
+var HIST_ESTADO_TEXTO = {
+  RADICADA: 'Sin responder', REQUIERE_SOPORTES: 'Requiere soportes', RATIFICADA: 'Ratificada',
+  CONCILIADA: 'Conciliada', RESPONDIDA: 'Respondida', ACEPTADA: 'Aceptada',
+  PARCIALMENTE_ACEPTADA: 'Parcialmente aceptada', LEVANTADA: 'Levantada'
+};
+function histEstado(estado){
+  var e = String(estado || '').toUpperCase();
+  if(!e) return '—';
+  var clase = estadoBadge[e] ? 'badge ' + estadoBadge[e] : 'chip';
+  return '<span class="' + clase + '">' + escHtml(HIST_ESTADO_TEXTO[e] || e) + '</span>';
+}
+
+// La fecha en hora de Bogotá (AAAA-MM-DD). El motor la guarda en UTC y la
+// manda sin zona: cortar los 10 primeros caracteres ponía lo trabajado después
+// de las 7 p. m. en el día siguiente (24-10-2026).
+function histFechaBogota(v){
+  if(!v) return '—';
+  var s = String(v);
+  if(!/[zZ]|[+-]\d\d:?\d\d$/.test(s.slice(10))) s = s.replace(' ', 'T') + 'Z';
+  var d = new Date(s);
+  if(isNaN(d.getTime())) return String(v).substring(0, 10);
+  return d.toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
+}
+
+// Quita todos los filtros de Historial, también los de arriba (búsqueda, EPS y
+// estado), que «Limpiar» no tocaba.
+function histQuitarFiltros(){
+  ['h-search','h-eps','h-estado','h-desde','h-hasta','h-vmin','h-vmax','h-tipo','h-semaforo','h-workflow'].forEach(function(id){
+    var el = document.getElementById(id); if(el) el.value = '';
+  });
+  histMarcarFiltrosAvanzados();
+  loadHist(1);
+}
+
+// Cuántos filtros avanzados hay puestos, en el botón que los esconde: plegados,
+// no se veía que seguían filtrando (24-10-2026).
+function histMarcarFiltrosAvanzados(){
+  var btn = document.getElementById('btn-filtros-adv');
+  var el = document.getElementById('hist-filtros-adv');
+  if(!btn || !el) return;
+  var n = ['h-desde','h-hasta','h-vmin','h-vmax','h-tipo','h-semaforo','h-workflow'].filter(function(id){
+    var c = document.getElementById(id); return c && c.value !== '';
+  }).length;
+  btn.innerHTML = 'Filtros avanzados' + (n ? ' (' + n + ')' : '') + ' ' + (el.style.display !== 'none' ? '▴' : '▾');
+}
 
 function _trunc(str, n){
   if(!str) return '—';
@@ -27973,8 +28556,17 @@ function _trunc(str, n){
 
 function renderHist(rows){
   var body=document.getElementById('hist-body');
+  histMarcarFiltrosAvanzados();
   if(!rows.length){
-    body.innerHTML='<tr><td colspan="13" style="text-align:center;padding:2rem;color:var(--text3)">No se encontraron registros</td></tr>';
+    // Con filtros puestos se dice cuáles, con un botón para quitarlos: antes
+    // un filtro escondido dejaba creer que la glosa no existía (24-10-2026).
+    var hayFiltros = _histQueryParams().length > 0;
+    body.innerHTML = '<tr><td colspan="14" style="text-align:center;padding:2rem;color:var(--text3)">'
+      + (hayFiltros
+        ? 'Ningún registro con los filtros puestos. '
+          + '<button class="btn btn-ghost btn-sm" onclick="histQuitarFiltros()">Quitar todos los filtros</button>'
+        : 'No hay registros todavía.')
+      + '</td></tr>';
     return;
   }
   // Ronda 39: chip autopilot inline usando el mapa cacheado
@@ -27993,12 +28585,13 @@ function renderHist(rows){
     return '<span class="chip" title="Autopilot · confianza '+conf+'%" style="display:inline-block;background:'+col[0]+';color:'+col[1]+';font-size:.62rem;font-weight:700;padding:1px 6px;margin-left:4px;">🤖 '+info.estado.replace('_',' ')+'</span>';
   }
   body.innerHTML=rows.map(function(g){
-    var fechaCarga = g.creado_en ? g.creado_en.substring(0,10) : '—';
+    var fechaCarga = g.creado_en ? histFechaBogota(g.creado_en) : '—';
     var fechaRec = g.fecha_recepcion ? g.fecha_recepcion.substring(0,10) : fechaCarga;
     return '<tr>'
       +'<td>'+fechaCarga+'</td>'
       +'<td style="font-weight:500">'+escHtml(g.entidad||g.eps||'—')+'</td>'
       +'<td class="mono">'+escHtml(g.factura||'—')+'</td>'
+      +'<td>'+histEstado(g.estado)+'</td>'
       +'<td><span class="chip chip-estado">'+escHtml(g.codigo_glosa||'—')+'</span></td>'
       +'<td style="font-size:.75rem;color:var(--text2)" title="'+escHtml(g.concepto_glosa||'')+'">'+_trunc(g.concepto_glosa,90)+'</td>'
       +'<td class="mono">'+escHtml(g.cups||'—')+'</td>'
@@ -28037,7 +28630,9 @@ function exportCSV(){
                'VALOR OBJETADO','GLOSA','FECHA DE CARGUE','CODIGO RESPUESTA','VALOR ACEPTADO','OBSERVACION'];
   var csv=headers.join(',')+'\n';
   histData.forEach(function(g){
-    var fechaCarga = g.creado_en ? g.creado_en.substring(0,10) : '';
+    // El día de Colombia, como la columna Fecha y el filtro (revisión en contra
+    // del 24-10-2026): cortar el texto daba el día en hora universal.
+    var fechaCarga = g.creado_en ? histFechaBogota(g.creado_en) : '';
     var fechaRec = g.fecha_recepcion ? g.fecha_recepcion.substring(0,10) : fechaCarga;
     csv+=[
       esc(fechaRec),
@@ -31225,7 +31820,8 @@ async function armarVer(){
   fd.append('solo_revisar', 'true');
   armarEstado('Leyendo el archivo…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd},
+      function(s, sinRed){ armarEstado(porDetrasTexto('Leyendo el archivo…', s, sinRed), 'auto-corriendo'); });
     if(r.status===403){ armarEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     armarPintarParte(await r.json());
@@ -31244,7 +31840,8 @@ async function armarDescargar(){
   var fd = armarDatos(); if(!fd) return;
   armarEstado('Armando el acta…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd},
+      function(s, sinRed){ armarEstado(porDetrasTexto('Armando el acta…', s, sinRed), 'auto-corriendo'); });
     if(r.status===403){ armarEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var parte = {};
@@ -31277,11 +31874,13 @@ async function mesaAbrir(){
   // Con las mallas de la entidad (casilla 3), la mesa abre ya llena.
   var conMallas = ARMAR_MALLAS.length > 0;
   if(conMallas) mallasAlFormulario(fd, ARMAR_MALLAS);
-  armarEstado(conMallas
+  var armando = conMallas
     ? 'Armando la mesa y llenándola con ' + ARMAR_MALLAS.length + ' archivo(s) de la entidad… (cien mallas pueden tardar un minuto)'
-    : 'Armando la mesa…','auto-corriendo');
+    : 'Armando la mesa…';
+  armarEstado(armando,'auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/mesa/abrir', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/mesa/abrir', {method:'POST', headers: authH(), body: fd},
+      function(s, sinRed){ armarEstado(porDetrasTexto(armando, s, sinRed), 'auto-corriendo'); });
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status)),'auto-error'); return; }
     MESA = await r.json();
     var origen = MESA.entrada ? armarOrigen(MESA.entrada) + '. ' : '';
@@ -31341,74 +31940,78 @@ function mesaPintar(){
     : 'Cada cambio se guarda solo. Los renglones en ámbar necesitan que una persona decida.';
   mesaCifras();
 
-  var filas = MESA.lineas.map(function(l){
-    var falta = l.aviso ? ' class="falta"' : '';
-    var ro = cerrada ? ' disabled' : '';
-    var nc = l.cuenta_contable
-      ? escHtml(l.cuenta_contable + ' · ' + l.concepto_nota)
-      : (l.centro_costo ? '<span title="' + escHtml(l.centro_costo) + '">centro sin catálogo</span>' : '—');
-    // El tipo que trae la hoja se muestra aunque no sea uno de los tres.
-    var tipos = ['','ADMINISTRATIVA','MIXTA','MEDICO'];
-    if(l.tipo_glosa && tipos.indexOf(l.tipo_glosa) < 0) tipos.push(l.tipo_glosa);
-    var porConciliar = mesaPorConciliar(l);
-    return '<tr' + falta + ' data-id="' + l.id + '" title="' + escHtml(l.aviso || '') + '">'
-      + '<td><button class="mesa-abrir" title="Ver el motivo completo" onclick="mesaDesplegar(' + l.id + ', this)">▸</button></td>'
-      + '<td>' + escHtml(l.item) + '</td>'
-      + '<td class="cod">' + escHtml(l.factura)
-        + (l.abogado && l.abogado.trim() !== '-' ? '<span class="mesa-nota" title="Abogado asignado">Abog.: ' + escHtml(l.abogado) + '</span>' : '') + '</td>'
-      + '<td class="cod">' + escHtml(l.cod_glosa) + '<br><small style="color:var(--text3)">' + escHtml(l.tipificacion) + '</small></td>'
-      + '<td><span class="serv" title="' + escHtml(l.descripcion) + '">' + escHtml(l.descripcion) + '</span></td>'
-      + '<td data-celda="sop">' + mesaInsigniaSoportes(l.factura) + '</td>'
-      + '<td class="num">' + fmtCOP(l.glosa_inicial) + '</td>'
-      // Lo ya aceptado en la glosa inicial (13-10-2026): en su propia
-      // columna, para que el gestor no lo vuelva a aceptar.
-      + '<td class="num" data-previo="' + l.id + '">' + mesaCeldaPrevio(l) + '</td>'
-      // «Por conciliar» se escribe (13-10-2026), de $0 a lo glosado. Lo que
-      // no entra a la mesa queda como aceptado en la glosa inicial.
-      + '<td class="num" data-porc="' + l.id + '">' + mesaCeldaPorConciliar(l, cerrada) + '</td>'
-      + '<td><select onchange="mesaGuardar(' + l.id + ', {tipo_glosa: this.value})"' + ro + '>'
-        + tipos.map(function(t){
-            return '<option value="' + escHtml(t) + '"' + (t === l.tipo_glosa ? ' selected' : '') + '>' + escHtml(t||'— definir —') + '</option>';
-          }).join('')
-        + '</select></td>'
-      + '<td data-celda="sug">' + mesaInsigniaSugerencia(l.id) + '</td>'
-      + ['acepta_ips','levanta_entidad'].map(function(campo, i){
-          var boton = ['Acepta todo','Levanta todo'][i];
-          var ayuda = ['El hospital acepta todo lo por conciliar','La EPS levanta todo lo por conciliar'][i];
-          // Texto, no «number»: «25.100» es veinticinco mil cien, y el
-          // navegador lo leía 25,1 (caso real del 05-10-2026, mesa S.O.S.).
-          // Lo escrito viaja tal cual y lo lee el servidor, en pesos.
-          return '<td class="num"><input type="text" inputmode="decimal" class="num" value="' + fmtNum(l[campo]||0) + '"'
-            + ' onchange="mesaGuardar(' + l.id + ', {' + campo + ': this.value}, this)"' + ro + '>'
-            + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="' + ayuda + ' (pone ' + fmtCOP(porConciliar) + ' en esta casilla y deja la otra en cero)"'
-                + ' onclick="mesaTodo(' + l.id + ', \'' + campo + '\')">' + boton + '</button></div>')
-            + '</td>';
-        }).join('')
-      // El ratificado se calcula solo (como en el modelo del acta): no se escribe.
-      + '<td class="num"><span data-rat="' + l.id + '">' + mesaCeldaRatificado(l) + '</span>'
-        + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="La EPS ratifica todo lo por conciliar (pone ' + fmtCOP(porConciliar) + ' como ratificado y deja las otras en cero)"'
-            + ' onclick="mesaTodo(' + l.id + ', \'ratificado\')">Ratifica todo</button></div>')
-        + '</td>'
-      + '<td class="num"><input type="text" inputmode="decimal" class="num" value="' + fmtNum(l.valor_refacturar||0) + '"'
-        + ' title="Lo que se vuelve a facturar" onchange="mesaGuardar(' + l.id + ', {valor_refacturar: this.value}, this)"' + ro + '></td>'
-      + '<td class="txt" data-txt-celda="' + l.id + '">' + mesaCeldaTexto(l, cerrada) + '</td>'
-      + '<td class="mesa-nc">' + mesaCeldaNotaPrevia(l) + (l.nota_credito_previa && nc === '—' ? '' : nc) + '</td>'
-      + '<td><button class="btn btn-ghost btn-sm" style="padding:.15rem .45rem;font-size:.7rem"'
-        + ' onclick="mesaGestionar(' + l.id + ')">Gestionar</button></td>'
-      + '</tr>'
-      + '<tr class="mesa-detalle" id="mesa-det-' + l.id + '" hidden><td colspan="18">'
-        + escHtml(l.descripcion || '(sin motivo)')
-        + (l.aviso ? '\n\n⚠ ' + escHtml(l.aviso) : '')
-        + (l.nota_credito_previa ? '\n\nNota crédito que la factura ya tiene (' + fmtCOP(l.valor_nc_previa || 0) + '): ' + escHtml(l.nota_credito_previa) : '')
-      + '</td></tr>';
-  }).join('');
-  document.getElementById('mesa-filas').innerHTML = filas;
   mesaFiltroOpciones();
-  mesaFiltrar();
+  mesaPintarFilas();
   mesaPintarDatosActa();
   mesaPintarFirmas();
   mesaTraerSoportes();
   mesaTraerSugerencias();
+}
+
+// Un renglón de la mesa (y su detalle oculto). Antes iba dentro de
+// mesaPintar; con la mesa por páginas se dibuja solo la página que toca.
+function mesaFilaHtml(l, cerrada){
+  var falta = l.aviso ? ' class="falta"' : '';
+  var ro = cerrada ? ' disabled' : '';
+  var nc = l.cuenta_contable
+    ? escHtml(l.cuenta_contable + ' · ' + l.concepto_nota)
+    : (l.centro_costo ? '<span title="' + escHtml(l.centro_costo) + '">centro sin catálogo</span>' : '—');
+  // El tipo que trae la hoja se muestra aunque no sea uno de los tres.
+  var tipos = ['','ADMINISTRATIVA','MIXTA','MEDICO'];
+  if(l.tipo_glosa && tipos.indexOf(l.tipo_glosa) < 0) tipos.push(l.tipo_glosa);
+  var porConciliar = mesaPorConciliar(l);
+  return '<tr' + falta + ' data-id="' + l.id + '" title="' + escHtml(l.aviso || '') + '">'
+    + '<td><button class="mesa-abrir" title="Ver el motivo completo" onclick="mesaDesplegar(' + l.id + ', this)">▸</button></td>'
+    + '<td>' + escHtml(l.item) + '</td>'
+    + '<td class="cod">' + escHtml(l.factura)
+      + (l.abogado && l.abogado.trim() !== '-' ? '<span class="mesa-nota" title="Abogado asignado">Abog.: ' + escHtml(l.abogado) + '</span>' : '')
+      + mesaNotaRatificacionHoja(l, MESA.consulta_titulos) + '</td>'
+    + '<td class="cod">' + escHtml(l.cod_glosa) + '<br><small style="color:var(--text3)">' + escHtml(l.tipificacion) + '</small></td>'
+    + '<td><span class="serv" title="' + escHtml(l.descripcion) + '">' + escHtml(l.descripcion) + '</span></td>'
+    + '<td data-celda="sop">' + mesaInsigniaSoportes(l.factura) + '</td>'
+    + '<td class="num">' + fmtCOP(l.glosa_inicial) + '</td>'
+    // Lo ya aceptado en la glosa inicial (13-10-2026): en su propia
+    // columna, para que el gestor no lo vuelva a aceptar.
+    + '<td class="num" data-previo="' + l.id + '">' + mesaCeldaPrevio(l) + '</td>'
+    // «Por conciliar» se escribe (13-10-2026), de $0 a lo glosado. Lo que
+    // no entra a la mesa queda como aceptado en la glosa inicial.
+    + '<td class="num" data-porc="' + l.id + '">' + mesaCeldaPorConciliar(l, cerrada) + '</td>'
+    + '<td><select onchange="mesaGuardar(' + l.id + ', {tipo_glosa: this.value})"' + ro + '>'
+      + tipos.map(function(t){
+          return '<option value="' + escHtml(t) + '"' + (t === l.tipo_glosa ? ' selected' : '') + '>' + escHtml(t||'— definir —') + '</option>';
+        }).join('')
+      + '</select></td>'
+    + '<td data-celda="sug">' + mesaInsigniaSugerencia(l.id) + '</td>'
+    + ['acepta_ips','levanta_entidad'].map(function(campo, i){
+        var boton = ['Acepta todo','Levanta todo'][i];
+        var ayuda = ['El hospital acepta todo lo por conciliar','La EPS levanta todo lo por conciliar'][i];
+        // Texto, no «number»: «25.100» es veinticinco mil cien, y el
+        // navegador lo leía 25,1 (caso real del 05-10-2026, mesa S.O.S.).
+        // Lo escrito viaja tal cual y lo lee el servidor, en pesos.
+        return '<td class="num"><input type="text" inputmode="decimal" class="num" value="' + fmtNum(l[campo]||0) + '"'
+          + ' onchange="mesaGuardar(' + l.id + ', {' + campo + ': this.value}, this)"' + ro + '>'
+          + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="' + ayuda + ' (pone ' + fmtCOP(porConciliar) + ' en esta casilla y deja la otra en cero)"'
+              + ' onclick="mesaTodo(' + l.id + ', \'' + campo + '\')">' + boton + '</button></div>')
+          + '</td>';
+      }).join('')
+    // El ratificado se calcula solo (como en el modelo del acta): no se escribe.
+    + '<td class="num"><span data-rat="' + l.id + '">' + mesaCeldaRatificado(l) + '</span>'
+      + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="La EPS ratifica todo lo por conciliar (pone ' + fmtCOP(porConciliar) + ' como ratificado y deja las otras en cero)"'
+          + ' onclick="mesaTodo(' + l.id + ', \'ratificado\')">Ratifica todo</button></div>')
+      + '</td>'
+    + '<td class="num"><input type="text" inputmode="decimal" class="num" value="' + fmtNum(l.valor_refacturar||0) + '"'
+      + ' title="Lo que se vuelve a facturar" onchange="mesaGuardar(' + l.id + ', {valor_refacturar: this.value}, this)"' + ro + '></td>'
+    + '<td class="txt" data-txt-celda="' + l.id + '">' + mesaCeldaTexto(l, cerrada) + '</td>'
+    + '<td class="mesa-nc">' + mesaCeldaNotaPrevia(l) + (l.nota_credito_previa && nc === '—' ? '' : nc) + '</td>'
+    + '<td><button class="btn btn-ghost btn-sm" style="padding:.15rem .45rem;font-size:.7rem"'
+      + ' onclick="mesaGestionar(' + l.id + ')">Gestionar</button></td>'
+    + '</tr>'
+    + '<tr class="mesa-detalle" id="mesa-det-' + l.id + '" hidden><td colspan="18">'
+      + escHtml(l.descripcion || '(sin motivo)')
+      + (l.aviso ? '\n\n⚠ ' + escHtml(l.aviso) : '')
+      + (l.nota_credito_previa ? '\n\nNota crédito que la factura ya tiene (' + fmtCOP(l.valor_nc_previa || 0) + '): ' + escHtml(l.nota_credito_previa) : '')
+      + mesaHtmlConsulta(l, MESA.consulta_titulos)
+    + '</td></tr>';
 }
 
 // Lo ya aceptado en la glosa inicial (13-10-2026), en ámbar.
@@ -31539,34 +32142,191 @@ function mesaFiltroOpciones(){
   sel.value = porFactura[antes] ? antes : '';
 }
 
+// ── La mesa por páginas (Yesid, 23-10-2026: «paginas», MC-22) ──
+// La hoja de trabajo del 22-10 trajo 11.239 renglones: dibujarlos todos de una
+// vez le tomaba al navegador unos 40 s (medido en Chromium), y otro tanto cada
+// vez que la tabla se volvía a dibujar. Ahora el filtro escoge los renglones
+// sobre los DATOS y se dibuja solo la página que toca. Las cifras de arriba
+// siguen siendo de la mesa entera.
+var MESA_POR_PAGINA = 300;
+var MESA_PAGINA = 0, MESA_PAGINA_DE = null, MESA_FILTRO_ESPERA = null;
+// Los renglones que escogió el filtro, y de qué mesa (el objeto, no el número:
+// «Completar» trae la mesa de nuevo). Se vuelven a escoger SOLO cuando el
+// gestor cambia el filtro o llega otra mesa. Si se escogieran en cada página,
+// el renglón que se acaba de decidir saldría de «Solo los sin decidir», la
+// lista se correría y «Siguiente ›» se saltaría renglones sin decidir
+// (revisión del 23-10-2026). Así se portaba la tabla antes de las páginas: el
+// renglón decidido se queda en su sitio hasta que se cambie el filtro.
+var MESA_VISIBLES = [], MESA_VISIBLES_DE = null;
+// Cuántas veces se ha dibujado la tabla: si cambia mientras se guarda un
+// renglón, ese renglón se dibujó con lo de antes y hay que repintarlo.
+var MESA_DIBUJOS = 0;
+
+function mesaFiltroActual(){
+  return {
+    factura: (document.getElementById('mesa-f-factura') || {}).value || '',
+    texto: ((document.getElementById('mesa-f-texto') || {}).value || '').trim().toUpperCase(),
+    estado: (document.getElementById('mesa-f-estado') || {}).value || ''
+  };
+}
+
+// ¿El renglón pasa el filtro? Las mismas reglas de siempre, sin tocar la pantalla.
+function mesaPasaFiltro(l, f){
+  return (!f.factura || l.factura === f.factura)
+    && (!f.texto || [l.factura, l.cod_glosa, l.descripcion, l.tipificacion, l.abogado]
+          .join(' ').toUpperCase().indexOf(f.texto) >= 0)
+    && (f.estado !== 'sin' || mesaSinDecidir(l))
+    && (f.estado !== 'hechos' || !mesaSinDecidir(l))
+    && (f.estado !== 'aviso' || !!l.aviso)
+    && (f.estado !== 'previo' || (l.valor_aceptado_tramite || 0) > 0 || !!l.nota_credito_previa);
+}
+
+// Qué parte de la lista va en la página: nunca una página que no existe.
+function mesaPagina(total, pagina, porPagina){
+  var paginas = Math.max(1, Math.ceil(total / porPagina));
+  var p = Math.min(Math.max(0, Math.floor(Number(pagina) || 0)), paginas - 1);
+  return {pagina: p, paginas: paginas, desde: p * porPagina, hasta: Math.min(total, (p + 1) * porPagina)};
+}
+
+function mesaEscogerVisibles(){
+  var f = mesaFiltroActual();
+  MESA_VISIBLES = MESA.lineas.filter(function(l){ return mesaPasaFiltro(l, f); });
+  MESA_VISIBLES_DE = MESA;
+}
+
+function mesaPintarFilas(){
+  if(!MESA) return;
+  // Otra mesa empieza en su primera página.
+  if(MESA_PAGINA_DE !== MESA.id){ MESA_PAGINA = 0; MESA_PAGINA_DE = MESA.id; }
+  if(MESA_VISIBLES_DE !== MESA) mesaEscogerVisibles();
+  var cerrada = MESA.estado === 'CERRADA';
+  var visibles = MESA_VISIBLES;
+  var pag = mesaPagina(visibles.length, MESA_PAGINA, MESA_POR_PAGINA);
+  MESA_PAGINA = pag.pagina;
+  MESA_DIBUJOS += 1;
+  document.getElementById('mesa-filas').innerHTML = visibles.slice(pag.desde, pag.hasta)
+    .map(function(l){ return mesaFilaHtml(l, cerrada); }).join('');
+  mesaPintarPaginas(pag, visibles.length);
+  mesaPintarCuenta(visibles, mesaFiltroActual());
+}
+
+// Un solo renglón, otra vez, con lo que tiene ahora la mesa. El detalle (▸)
+// queda abierto o cerrado como estaba.
+function mesaRepintarFila(l){
+  var tr = document.querySelector('#mesa-filas tr[data-id="' + l.id + '"]');
+  var det = document.getElementById('mesa-det-' + l.id);
+  if(!tr || !det) return;
+  var caja = document.createElement('tbody');
+  caja.innerHTML = mesaFilaHtml(l, MESA.estado === 'CERRADA');
+  var trNuevo = caja.children[0], detNuevo = caja.children[1];
+  if(!det.hidden){
+    detNuevo.hidden = false;
+    var boton = trNuevo.querySelector('.mesa-abrir');
+    if(boton) boton.textContent = '▾';
+  }
+  tr.replaceWith(trNuevo);
+  det.replaceWith(detNuevo);
+}
+
+function mesaPintarCuenta(visibles, f){
+  var cuenta = document.getElementById('mesa-f-cuenta');
+  if(!cuenta || !MESA) return;
+  var glosado = 0, porConciliar = 0, facturas = {};
+  visibles.forEach(function(l){
+    glosado += l.glosa_inicial || 0; porConciliar += mesaPorConciliar(l); facturas[l.factura] = 1;
+  });
+  cuenta.innerHTML = visibles.length === MESA.lineas.length && !f.factura && !f.texto && !f.estado
+    ? '<b>' + visibles.length + '</b> renglón(es) de <b>' + Object.keys(facturas).length + '</b> factura(s)'
+    : 'Mostrando <b>' + visibles.length + '</b> de ' + MESA.lineas.length + ' renglones · '
+      + Object.keys(facturas).length + ' factura(s) · glosado <b>' + fmtCOP(glosado) + '</b>'
+      + ' · por conciliar <b>' + fmtCOP(porConciliar) + '</b>';
+}
+
+// La barra de páginas. Vacía si todo cabe en una (las mesas de siempre).
+function mesaHtmlPaginas(pag, total){
+  if(pag.paginas <= 1) return '';
+  var opciones = '';
+  for(var i = 0; i < pag.paginas; i++){
+    opciones += '<option value="' + i + '"' + (i === pag.pagina ? ' selected' : '') + '>' + (i + 1) + '</option>';
+  }
+  return '<button type="button" class="btn btn-ghost btn-sm" onclick="mesaIrAPagina(' + (pag.pagina - 1) + ')"'
+      + (pag.pagina === 0 ? ' disabled' : '') + '>‹ Anterior</button>'
+    + '<span>Página <b>' + (pag.pagina + 1) + '</b> de <b>' + pag.paginas + '</b> · renglones '
+      + (pag.desde + 1) + ' a ' + pag.hasta + ' de ' + total + '</span>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="mesaIrAPagina(' + (pag.pagina + 1) + ')"'
+      + (pag.pagina >= pag.paginas - 1 ? ' disabled' : '') + '>Siguiente ›</button>'
+    + '<label>Ir a la página <select onchange="mesaIrAPagina(this.value)">' + opciones + '</select></label>';
+}
+
+function mesaPintarPaginas(pag, total){
+  var html = mesaHtmlPaginas(pag, total);
+  ['mesa-paginas-arriba', 'mesa-paginas-abajo'].forEach(function(id){
+    var e = document.getElementById(id);
+    if(e){ e.innerHTML = html; e.hidden = !html; }
+  });
+}
+
+function mesaIrAPagina(n){
+  MESA_PAGINA = Math.floor(Number(n) || 0);
+  mesaPintarFilas();
+  var tabla = document.getElementById('mesa-tabla');
+  if(tabla) tabla.scrollIntoView({block: 'start'});
+}
+
+// Cambiar el filtro vuelve a escoger los renglones, desde la primera página.
 function mesaFiltrar(){
   if(!MESA) return;
-  var factura = (document.getElementById('mesa-f-factura') || {}).value || '';
-  var texto = ((document.getElementById('mesa-f-texto') || {}).value || '').trim().toUpperCase();
-  var estado = (document.getElementById('mesa-f-estado') || {}).value || '';
-  var vistos = 0, glosado = 0, porConciliar = 0, facturas = {};
-  MESA.lineas.forEach(function(l){
-    var ve = (!factura || l.factura === factura)
-      && (!texto || [l.factura, l.cod_glosa, l.descripcion, l.tipificacion, l.abogado]
-            .join(' ').toUpperCase().indexOf(texto) >= 0)
-      && (estado !== 'sin' || mesaSinDecidir(l))
-      && (estado !== 'hechos' || !mesaSinDecidir(l))
-      && (estado !== 'aviso' || !!l.aviso)
-      && (estado !== 'previo' || (l.valor_aceptado_tramite || 0) > 0 || !!l.nota_credito_previa);
-    var tr = document.querySelector('#mesa-filas tr[data-id="' + l.id + '"]');
-    if(tr) tr.hidden = !ve;
-    var det = document.getElementById('mesa-det-' + l.id);
-    if(det && !ve) det.hidden = true;
-    if(ve){ vistos += 1; glosado += l.glosa_inicial || 0; porConciliar += mesaPorConciliar(l); facturas[l.factura] = 1; }
+  MESA_PAGINA = 0;
+  mesaEscogerVisibles();
+  mesaPintarFilas();
+}
+
+// La búsqueda espera a que se deje de escribir: con miles de renglones,
+// dibujar en cada letra estorba.
+function mesaFiltrarPronto(){
+  clearTimeout(MESA_FILTRO_ESPERA);
+  MESA_FILTRO_ESPERA = setTimeout(mesaFiltrar, 250);
+}
+
+// ── Lo demás que trae la hoja de trabajo: SOLO para consulta (MC-20/MC-21) ──
+// No entra en ninguna cuenta ni va al acta. Los títulos llegan una vez por mesa
+// (`MESA.consulta_titulos`) y cada renglón trae sus valores en ese orden.
+function mesaHtmlConsulta(l, titulos){
+  if(!l.consulta || !titulos || !titulos.length) return '';
+  var items = [];
+  titulos.forEach(function(t, i){
+    var v = l.consulta[i];
+    if(v === null || v === undefined || v === '') return;
+    var plata = typeof v === 'number' && /VALOR|SALDO/i.test(t);
+    items.push('<li><b>' + escHtml(t) + ':</b> ' + (plata ? fmtCOP(v) : escHtml(String(v))) + '</li>');
   });
-  var cuenta = document.getElementById('mesa-f-cuenta');
-  if(cuenta){
-    cuenta.innerHTML = vistos === MESA.lineas.length && !factura && !texto && !estado
-      ? '<b>' + vistos + '</b> renglón(es) de <b>' + Object.keys(facturas).length + '</b> factura(s)'
-      : 'Mostrando <b>' + vistos + '</b> de ' + MESA.lineas.length + ' renglones · '
-        + Object.keys(facturas).length + ' factura(s) · glosado <b>' + fmtCOP(glosado) + '</b>'
-        + ' · por conciliar <b>' + fmtCOP(porConciliar) + '</b>';
+  if(!items.length) return '';
+  return '<div class="mesa-consulta"><b>De la hoja de trabajo, solo para consulta</b>'
+    + ' (no entra en ninguna cuenta ni va al acta):<ul>' + items.join('') + '</ul></div>';
+}
+
+// La ratificación que trae la hoja: el TOTAL de la factura, repetido en cada
+// renglón («VALOR TOTAL GLOSA RATIFICACION» en la hoja del 22-10). Solo
+// informativa para el gestor (Yesid, 23-10-2026, MC-20). Tiene que decir
+// TOTAL: un «VALOR RATIFICADO» por renglón es el de cada glosa, no el de la
+// factura, y se ve solo en el detalle, con su título.
+function mesaRatificacionHoja(l, titulos){
+  if(!l.consulta || !titulos) return 0;
+  for(var i = 0; i < titulos.length; i++){
+    var t = String(titulos[i]).toUpperCase();
+    if(t.indexOf('RATIFICA') >= 0 && t.indexOf('VALOR') >= 0 && t.indexOf('TOTAL') >= 0 && t.indexOf('ACEPTAD') < 0){
+      var v = l.consulta[i];
+      if(typeof v === 'number' && v > 0) return v;
+    }
   }
+  return 0;
+}
+
+function mesaNotaRatificacionHoja(l, titulos){
+  var v = mesaRatificacionHoja(l, titulos);
+  return v
+    ? '<span class="mesa-nota" title="Ratificación que trae la hoja de trabajo: es el TOTAL DE LA FACTURA, repetido en cada renglón. Solo para tenerla en cuenta: no entra en ninguna cuenta ni va al acta.">Ratif. hoja (factura): ' + fmtCOP(v) + '</span>'
+    : '';
 }
 
 function mesaFiltroLimpiar(){
@@ -31630,7 +32390,16 @@ function mesaFirmanteElegido(n, nombre){
   mesaGuardarFirmas();
 }
 
-async function mesaGuardarFirmas(){
+// 24-10-2026, revisión en contra: las firmas van al acta, así que se anotan
+// entre los guardados en camino, como los renglones y los datos del acta. Si
+// no, el gestor escribía el último nombre, pulsaba «Descargar acta en PDF» y
+// el acta salía sin esa firma. Devuelve false si no se guardaron, para que
+// la descarga y el cierre no sigan.
+function mesaGuardarFirmas(){
+  return mesaAnotarGuardado(_mesaGuardarFirmas());
+}
+
+async function _mesaGuardarFirmas(){
   if(!MESA) return;
   var firmas = Array.prototype.map.call(document.querySelectorAll('#mesa-firmas-grid [data-firma]'), function(caja){
     var f = {};
@@ -31647,14 +32416,15 @@ async function mesaGuardarFirmas(){
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
       mesaEstado('No se guardaron las firmas: ' + escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error');
-      return;
+      return false;
     }
     MESA.firmas = (await r.json()).firmas;
     var escritas = MESA.firmas.filter(function(f){ return f && f.nombre; }).length;
     var res = document.getElementById('mesa-firmas-resumen');
     if(res) res.textContent = escritas ? '· ' + escritas + ' firma(s) escrita(s)' : '· falta escribirlas';
     mesaEstado('Firmas guardadas.','auto-ok');
-  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+    return true;
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); return false; }
 }
 
 function mesaCifras(){
@@ -31850,7 +32620,7 @@ function mesaPintarPanel(d){
     h += (d.comentarios||[]).length
       ? d.comentarios.map(function(c){
           return '<div class="mesa-dr-com">' + escHtml(c.texto)
-               + '<small>' + escHtml(c.autor) + (c.creado_en ? ' · ' + c.creado_en.slice(0,16).replace('T',' ') : '') + '</small></div>';
+               + '<small>' + escHtml(c.autor) + (c.creado_en ? ' · ' + fmtFecha(c.creado_en) : '') + '</small></div>';
         }).join('')
       : '<span style="color:var(--text3)">Todavía nadie anotó nada sobre esta glosa.</span>';
   } else {
@@ -32053,12 +32823,12 @@ async function mesaVisorDescargar(){
   if(!a) return;
   try{
     var r = await fetch(a.url, {headers: authH()});
-    if(!r.ok){ toast('No se pudo descargar: ' + _respuestaSinExplicacion(r.status), 'error'); return; }
+    if(!r.ok){ toast('No se descargó el soporte', _respuestaSinExplicacion(r.status), 'error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), enl = document.createElement('a');
     enl.href = url; enl.download = a.nombre || 'soporte';
     document.body.appendChild(enl); enl.click(); enl.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
+  }catch(e){ toast('Error de conexión', e.message, 'error'); }
 }
 
 function mesaCajaDeSubida(factura){
@@ -32163,7 +32933,7 @@ async function mesaBajarSoporte(id, ev){
   if(!MESA) return;
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/soportes-subidos/' + id, {headers: authH()});
-    if(!r.ok){ toast('No se pudo bajar el soporte (HTTP ' + r.status + ')', 'error'); return; }
+    if(!r.ok){ toast('No se bajó el soporte', _respuestaSinExplicacion(r.status), 'error'); return; }
     var blob = await r.blob();
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -32171,7 +32941,7 @@ async function mesaBajarSoporte(id, ev){
     a.download = (r.headers.get('content-disposition')||'').split('filename="')[1]?.split('"')[0] || 'soporte';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
+  }catch(e){ toast('Error de conexión', e.message, 'error'); }
 }
 
 async function mesaQuitarSoporte(id){
@@ -32183,11 +32953,11 @@ async function mesaQuitarSoporte(id){
                         {method:'DELETE', headers: authH()});
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      toast(e.detail || ('No se pudo quitar (HTTP ' + r.status + ')'), 'error');
+      toast('No se quitó el soporte', typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status), 'error');
       return;
     }
     mesaCargarSubidos(cont ? cont.getAttribute('data-factura') : '');
-  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
+  }catch(e){ toast('Error de conexión', e.message, 'error'); }
 }
 
 async function mesaComentar(lineaId){
@@ -32207,8 +32977,42 @@ async function mesaComentar(lineaId){
   }catch(e){ toast('Error de conexión', escHtml(e.message), 'error'); }
 }
 
-async function mesaGuardar(lineaId, cambios, casilla){
+// Los guardados de la mesa que van en camino (24-10-2026). Cada casilla se
+// guarda al salir de ella; si el gestor escribe y pulsa enseguida «Descargar
+// acta» con la red lenta, el acta se armaba antes de que llegara el último
+// valor: ese renglón salía como ratificado y sin su frase, y la pantalla decía
+// «Guardado.». Las descargas y el cierre esperan a que terminen
+// (mesaEsperarGuardados).
+var MESA_GUARDANDO = new Set();
+
+function mesaAnotarGuardado(promesa){
+  MESA_GUARDANDO.add(promesa);
+  promesa.then(function(){ MESA_GUARDANDO.delete(promesa); }, function(){ MESA_GUARDANDO.delete(promesa); });
+  return promesa;
+}
+
+// Antes de armar el acta o cerrar la mesa: que lo escrito ya esté guardado.
+// Si algo no se guardó, no se sigue: el acta saldría sin ese cambio.
+async function mesaEsperarGuardados(){
+  if(!MESA_GUARDANDO.size) return true;
+  mesaEstado('Terminando de guardar lo último que escribió…','auto-corriendo');
+  var hechos = await Promise.allSettled(Array.from(MESA_GUARDANDO));
+  var fallaron = hechos.filter(function(h){ return h.status === 'rejected' || h.value === false; }).length;
+  if(fallaron){
+    mesaEstado('No se siguió: ' + fallaron + ' cambio(s) de lo último que escribió no se guardaron (vea el aviso).'
+      + ' Escríbalos otra vez y vuelva a pulsar.','auto-error');
+    return false;
+  }
+  return true;
+}
+
+function mesaGuardar(lineaId, cambios, casilla){
+  return mesaAnotarGuardado(_mesaGuardar(lineaId, cambios, casilla));
+}
+
+async function _mesaGuardar(lineaId, cambios, casilla){
   if(!MESA) return;
+  var dibujo = MESA_DIBUJOS;
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/linea/' + lineaId, {
       method:'PATCH', headers: Object.assign({'Content-Type':'application/json'}, authH()),
@@ -32247,6 +33051,10 @@ async function mesaGuardar(lineaId, cambios, casilla){
       var campo = Object.keys(cambios)[0];
       if(campo in d.valores) casilla.value = fmtNum(d.valores[campo]);
     }
+    // La tabla se volvió a dibujar mientras se guardaba (el gestor cambió el
+    // filtro o la página antes de que contestara el servidor): ese renglón
+    // salió con lo de antes y se repinta con lo que quedó guardado.
+    if(linea && dibujo !== MESA_DIBUJOS) mesaRepintarFila(linea);
     MESA.resumen = d.resumen;
     // El ratificado lo calcula el servidor: se muestra como quedó.
     var celda = document.querySelector('[data-rat="' + lineaId + '"]');
@@ -32354,11 +33162,13 @@ async function mesaCompletarConHoja(input){
   input.value = '';
   var caja = document.getElementById('mesa-completar-res');
   caja.hidden = true;
-  mesaEstado('Leyendo ' + escHtml(archivo.name) + '… (una hoja grande puede tardar un minuto)', 'auto-run');
+  var leyendo = 'Leyendo ' + escHtml(archivo.name) + '…';
+  mesaEstado(leyendo + ' (una hoja grande puede tardar un minuto)', 'auto-run');
   var fd = new FormData();
   fd.append('archivo', archivo);
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/completar-con-hoja', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/completar-con-hoja', {method:'POST', headers: authH(), body: fd},
+      function(s, sinRed){ mesaEstado(porDetrasTexto(leyendo, s, sinRed), 'auto-run'); });
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok){
       mesaEstado('No se completó: ' + escHtml(typeof d.detail === 'string' ? d.detail : _respuestaSinExplicacion(r.status)), 'auto-error');
@@ -32407,11 +33217,13 @@ async function mesaCompletarConMallas(input){
       + (sel.otros ? ' (' + sel.otros + ' archivo(s) de otro tipo, como los PDF).' : '.'), 'auto-error');
     return;
   }
-  mesaEstado('Leyendo ' + sel.archivos.length + ' archivo(s) de la entidad… (cien mallas pueden tardar un minuto)', 'auto-corriendo');
+  var leyendoMallas = 'Leyendo ' + sel.archivos.length + ' archivo(s) de la entidad…';
+  mesaEstado(leyendoMallas + ' (cien mallas pueden tardar un minuto)', 'auto-corriendo');
   var fd = new FormData();
   mallasAlFormulario(fd, sel.archivos);
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/completar-con-mallas', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/completar-con-mallas', {method:'POST', headers: authH(), body: fd},
+      function(s, sinRed){ mesaEstado(porDetrasTexto(leyendoMallas, s, sinRed), 'auto-corriendo'); });
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok){
       mesaEstado('No se completó: ' + escHtml(typeof d.detail === 'string' ? d.detail : _respuestaSinExplicacion(r.status)), 'auto-error');
@@ -32526,11 +33338,14 @@ function mesaTodo(lineaId, campo){
   mesaGuardar(lineaId, cambios).then(function(){ mesaPintar(); });
 }
 
-// Solo la cuenta del filtro, sin esconder nada: mientras el gestor escribe
-// en un renglón, ese renglón no se le va de la pantalla.
+// Solo la cuenta del filtro, sin volver a dibujar nada: mientras el gestor
+// escribe en un renglón, ese renglón no se le va de la pantalla. Cuenta los
+// mismos renglones que tiene la barra de páginas (los que escogió el filtro),
+// con las cifras de ahora.
 function mesaFiltroCuenta(){
-  var estado = (document.getElementById('mesa-f-estado') || {}).value || '';
-  if(!estado) mesaFiltrar();
+  if(!MESA) return;
+  if(MESA_VISIBLES_DE !== MESA) mesaEscogerVisibles();
+  mesaPintarCuenta(MESA_VISIBLES, mesaFiltroActual());
 }
 
 // ── Los datos del acta (06-10-2026) ──
@@ -32586,8 +33401,23 @@ function mesaPintarDatosActa(){
     '· acta ' + (MESA.numero_acta || '—') + ' · ' + (MESA.razon_social || '') + (MESA.estado === 'CERRADA' ? ' · CERRADA' : '');
 }
 
-async function mesaGuardarDatosActa(){
+function mesaGuardarDatosActa(){
+  return mesaAnotarGuardado(_mesaGuardarDatosActa());
+}
+
+// Si los datos del acta no se guardan, se dice junto a ellos (y en un aviso):
+// el pie de la mesa queda muy abajo y no se veía (24-10-2026).
+function mesaAvisarDatosNoGuardados(detalle){
+  var caja = document.getElementById('mesa-d-archivo');
+  if(caja){ caja.style.color = 'var(--c-red,#dc2626)'; caja.textContent = 'No se guardaron los datos del acta: ' + detalle; }
+  if(typeof toast === 'function') toast('No se guardaron los datos del acta', detalle, 'error');
+  mesaEstado('No se guardaron los datos del acta: ' + escHtml(detalle),'auto-error');
+}
+
+async function _mesaGuardarDatosActa(){
   if(!MESA) return;
+  var caja = document.getElementById('mesa-d-archivo');
+  if(caja) caja.style.color = '';
   var cuerpo = {};
   MESA_DATOS_ACTA.forEach(function(par){
     var i = document.getElementById(par[0]);
@@ -32600,8 +33430,8 @@ async function mesaGuardarDatosActa(){
     });
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      mesaEstado('No se guardaron los datos del acta: ' + escHtml(typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status)),'auto-error');
-      return;
+      mesaAvisarDatosNoGuardados(typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status));
+      return false;
     }
     var d = await r.json();
     Object.assign(MESA, cuerpo);
@@ -32618,12 +33448,13 @@ async function mesaGuardarDatosActa(){
       mesaListar();
       await mesaCargar(MESA.id);
       mesaEstado('Datos del acta guardados. Donde la entidad levanta, la frase ahora dice ' + escHtml(d.tipo_entidad_efectivo || 'EPS') + ' LEVANTA.','auto-ok');
-      return;
+      return true;
     }
     mesaPintarDatosActa();
     mesaListar();
     mesaEstado('Datos del acta guardados.','auto-ok');
-  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+    return true;
+  }catch(e){ mesaAvisarDatosNoGuardados('error de conexión (' + e.message + ')'); return false; }
 }
 
 // Antes de descargar: un acta sin NIT o sin número no sirve para firmar.
@@ -32636,10 +33467,11 @@ function mesaAvisarDatosQueFaltan(){
 }
 
 async function mesaDescargar(){
-  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
+  if(!MESA || !(await mesaEsperarGuardados()) || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el acta…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta.xlsx', {headers: authH()});
+    var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta.xlsx', {headers: authH()},
+      function(s, sinRed){ mesaEstado(porDetrasTexto('Armando el acta…', s, sinRed), 'auto-corriendo'); });
     if(!r.ok){ var e1 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el acta: ' + escHtml(e1.detail || (_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -32652,10 +33484,11 @@ async function mesaDescargar(){
 
 // El acta para firmar en PDF, con la cara del acta N° 868 (06-10-2026).
 async function mesaDescargarPdf(){
-  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
+  if(!MESA || !(await mesaEsperarGuardados()) || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el PDF del acta…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta.pdf', {headers: authH()});
+    var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta.pdf', {headers: authH()},
+      function(s, sinRed){ mesaEstado(porDetrasTexto('Armando el PDF del acta…', s, sinRed), 'auto-corriendo'); });
     if(!r.ok){ var e4 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el PDF: ' + escHtml(e4.detail || _respuestaSinExplicacion(r.status)),'auto-error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -32670,10 +33503,11 @@ async function mesaDescargarPdf(){
 }
 
 async function mesaDescargarOptimizada(){
-  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
+  if(!MESA || !(await mesaEsperarGuardados()) || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el acta optimizada…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta-optimizada.xlsx', {headers: authH()});
+    var r = await fetchPorDetras('/conciliaciones/mesa/' + MESA.id + '/acta-optimizada.xlsx', {headers: authH()},
+      function(s, sinRed){ mesaEstado(porDetrasTexto('Armando el acta optimizada…', s, sinRed), 'auto-corriendo'); });
     if(!r.ok){ var e3 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el acta optimizada: ' + escHtml(e3.detail || (_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var hallazgos = parseInt(r.headers.get('X-Hallazgos')||'0', 10) || 0;
@@ -32691,7 +33525,14 @@ async function mesaDescargarOptimizada(){
 }
 
 async function mesaCerrar(){
-  if(!MESA) return;
+  if(!MESA || !(await mesaEsperarGuardados())) return;
+  // Revisión en contra del 24-10-2026: el botón sigue a la vista con la mesa
+  // cerrada. Si ya está cerrada en esta pestaña, se dice sin preguntarle al
+  // motor; «la cerró otra persona» queda para cuando de verdad fue otro.
+  if((MESA.estado || '').toUpperCase() === 'CERRADA'){
+    mesaEstado('Esta mesa ya está cerrada. No se cambió nada.','auto-ok');
+    return;
+  }
   var r0 = MESA.resumen;
   var aviso = r0.sin_repartir
     ? 'Quedan ' + r0.sin_repartir + ' renglón(es) sin decidir: en el acta salen como ratificados '
@@ -32706,6 +33547,9 @@ async function mesaCerrar(){
     var d = await r.json();
     MESA.estado = 'CERRADA';
     mesaPintar(); mesaListar();
+    // 24-10-2026: si otra persona ya la había cerrado, se dice así, sin
+    // contar como propias las tipificaciones que no se guardaron ahora.
+    if(d.estado === 'ya_cerrada'){ mesaEstado('Esta mesa ya estaba cerrada (la cerró otra persona o en otra pestaña). No se cambió nada.','auto-ok'); return; }
     var msg = 'Mesa cerrada. Se guardaron ' + (d.aprendido ? d.aprendido.nuevas : 0)
       + ' tipificación(es) para la próxima.';
     if(d.aviso_memoria) msg = escHtml(d.aviso_memoria);
@@ -32748,7 +33592,8 @@ async function actaxRevisar(){
   actaxEstado('Cuadrando el acta…','auto-corriendo');
   try{
     var fd = new FormData(); fd.append('archivo', f);
-    var r = await fetch('/conciliaciones/acta-excel/revisar', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/acta-excel/revisar', {method:'POST', headers: authH(), body: fd},
+      function(s, sinRed){ actaxEstado(porDetrasTexto('Cuadrando el acta…', s, sinRed), 'auto-corriendo'); });
     if(r.status===403){ actaxEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var d = await r.json();
@@ -32777,7 +33622,8 @@ async function actaxOptimizar(){
   btn.textContent = 'Procesando…'; btn.disabled = true;
   try{
     var fd = new FormData(); fd.append('archivo', f);
-    var r = await fetch('/conciliaciones/acta-excel/optimizar', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/acta-excel/optimizar', {method:'POST', headers: authH(), body: fd},
+      function(s, sinRed){ actaxEstado(porDetrasTexto('Optimizando el acta…', s, sinRed), 'auto-corriendo'); });
     if(r.status===403){ actaxEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var blob = await r.blob();
@@ -32798,7 +33644,8 @@ async function actaxPdf(){
   actaxEstado('Armando el acta…','auto-corriendo');
   try{
     var fd = new FormData(); fd.append('archivo', f);
-    var r = await fetch('/conciliaciones/acta-excel/pdf', {method:'POST', headers: authH(), body: fd});
+    var r = await fetchPorDetras('/conciliaciones/acta-excel/pdf', {method:'POST', headers: authH(), body: fd},
+      function(s, sinRed){ actaxEstado(porDetrasTexto('Armando el acta…', s, sinRed), 'auto-corriendo'); });
     if(r.status===403){ actaxEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     // Desde el 06-10-2026 sale un PDF con la cara del acta N° 868 (antes era
@@ -33463,8 +34310,7 @@ function _spotComandos(query){
         icon:'➜', label:'Ir a: '+k.charAt(0).toUpperCase()+k.slice(1),
         sub:'Abre el panel '+paneles[k],
         run:function(){
-          var btn = document.querySelector('.sn-item[onclick*="\''+paneles[k]+'\'"]');
-          if(btn){ cerrarSpotlight(); btn.click(); }
+          if(irAPanel(paneles[k])) cerrarSpotlight();
           else toast('Panel no disponible', paneles[k], 'warning');
         }
       });
@@ -33967,9 +34813,7 @@ function accionSpotUsuario(id){
 }
 function accionSpotContrato(eps){
   cerrarSpotlight();
-  var tabs = document.querySelectorAll('.sn-item');
-  var cItem = Array.from(tabs).find(function(b){ return b.textContent.trim() === 'Contratos'; });
-  if(cItem) cItem.click();
+  irAPanel('contratos');
 }
 
 // Keyboard listeners
@@ -34198,15 +35042,36 @@ function paRenderPreview(d){
   if(d.valor_facturado > 0) filas.push(paPrevRow('Valor facturado', paFmtCOP(d.valor_facturado), false));
   if(d.cups) filas.push(paPrevRow('CUPS', d.cups, false));
   if(d.descripcion_servicio) filas.push(paPrevRow('Servicio', d.descripcion_servicio.slice(0,70), false));
+  // MG-13 pieza 3a (26-10-2026, GL-6763): lo cobrado y lo pactado que escribe
+  // la propia entidad. Si su glosa de «mayor valor» se contradice, se dice.
+  const cif = d.cifras_de_la_entidad;
+  if(cif){
+    filas.push(paPrevRow('Cobrado (según la glosa)', paFmtCOP(cif.cobrado), false));
+    filas.push(paPrevRow('Pactado (según la glosa)', paFmtCOP(cif.pactado), false));
+    if(cif.se_contradice){
+      filas.push(paPrevRow('Lo cobrado contra lo pactado',
+        (cif.relacion === 'IGUAL' ? 'Igual' : 'Menor') + ': según la propia glosa, no hay mayor valor cobrado', false));
+    }
+  }
   detec.innerHTML = filas.join('');
 
   // Contrato
   const contratoCard = document.getElementById('pa-prev-contrato-card');
   if(d.contrato && d.contrato.numero){
+    // Sin contrato no hay nada pactado: es la tarifa que rige a falta de pacto.
+    const sinPacto = /SIN CONTRATO/i.test(d.contrato.numero || '');
     const cFilas = [
       paPrevRow('Contrato vigente', d.contrato.numero || '—', false),
-      paPrevRow('Tarifa pactada', d.contrato.tarifa || '—', false),
+      paPrevRow(sinPacto ? 'Tarifa aplicada' : 'Tarifa pactada', d.contrato.tarifa || '—', false),
     ];
+    // MG-13 pieza 3a (decisión de Yesid del 26-10): el archivo, el año y quién lo
+    // confirmó van aquí, en la pantalla del auditor; el papel no los lleva.
+    const rolTxt = {contrato: 'Contrato confirmado', otrosi: 'Otrosí confirmado', tarifario: 'Tarifario confirmado'};
+    (d.contrato.confirmado_por_coordinacion || []).forEach(function(doc){
+      cFilas.push(paPrevRow(rolTxt[doc.rol] || 'Confirmado',
+        [doc.nombre, doc.anio, doc.confirmado_por ? 'confirmado por ' + doc.confirmado_por : '']
+          .filter(Boolean).join(' · '), false));
+    });
     document.getElementById('pa-prev-contrato').innerHTML = cFilas.join('');
     contratoCard.style.display = 'block';
   } else {

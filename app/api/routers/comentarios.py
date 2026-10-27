@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
-from app.core.tz import ahora_utc
+from app.core.tz import a_utc, ahora_utc
 from app.database import get_db
 from app.models.db import ComentarioGlosaRecord, GlosaRecord, UsuarioRecord
 from app.api.deps import get_usuario_actual, get_auditor_o_superior
@@ -44,8 +44,8 @@ def listar(
             "mencion": c.mencion,
             "resuelto": bool(c.resuelto),
             "resuelto_por": c.resuelto_por,
-            "resuelto_en": c.resuelto_en.isoformat() if c.resuelto_en else None,
-            "creado_en": c.creado_en.isoformat() if c.creado_en else None,
+            "resuelto_en": a_utc(c.resuelto_en).isoformat() if c.resuelto_en else None,
+            "creado_en": a_utc(c.creado_en).isoformat() if c.creado_en else None,
         }
         for c in comentarios
     ]

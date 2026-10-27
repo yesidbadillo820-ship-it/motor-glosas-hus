@@ -104,6 +104,25 @@ _RE_NUM_LETRA = re.compile(r"(?<=\d)(?=[A-Z])")
 _RE_LETRA_NUM = re.compile(r"(?<=[A-Z])(?=\d)")
 
 
+def avisar_a_la_pantalla(mensaje: str) -> None:
+    """Deja el aviso del bot también donde lo lee la pantalla Automatizaciones.
+
+    Revisión en contra del 24-10-2026. Por consola el bot avisa con su
+    registro, que sale en la consola. Corrido desde la pantalla, el registro va
+    al del motor y la pantalla solo lee lo que el bot escribe en la salida; el
+    auditor veía «La herramienta terminó con error» sin saber qué columna
+    faltaba. Se escribe en la salida de errores solo si el registro no está
+    saliendo ya por la consola, para no repetirlo allá.
+    """
+    import logging
+    import sys
+
+    consola = (sys.stdout, sys.stderr)
+    if any(getattr(h, "stream", None) in consola for h in logging.getLogger().handlers):
+        return
+    print(f"ERROR: {mensaje}", file=sys.stderr)
+
+
 def norm_header(h: object) -> str:
     """Normaliza un encabezado: mayúsculas, sin tildes, sin espacios de más."""
     s = unicodedata.normalize("NFKD", str(h or "").strip().upper())

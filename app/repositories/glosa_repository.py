@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from typing import Optional
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 from app.models.db import GlosaRecord
@@ -67,6 +68,53 @@ def buscar_duplicados_factura(
     if eps:
         q = q.filter(GlosaRecord.eps == eps.strip().upper())
     return q.order_by(GlosaRecord.creado_en.desc()).limit(max(1, int(limite))).all()
+
+
+def orden_abiertas_primero() -> tuple:
+    """El orden de «Mis glosas»: primero las abiertas, cada grupo por días.
+
+    24-10-2026: antes se ordenaba solo por la columna de días, sin separar: con
+    más asignadas que el tope, las respondidas de pocos días llenaban la lista
+    y glosas SIN RESPONDER quedaban por fuera de la bandeja, sin aviso
+    (inventario del 24-10: con 231 asignadas faltaban 15 abiertas). Lo usan la
+    lista del gestor y la de «Ver todas» (revisión en contra del 24-10).
+    """
+    from sqlalchemy import case
+
+    cerrada = case(
+        (
+            or_(
+                GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
+                GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
+            ),
+            1,
+        ),
+        else_=0,
+    )
+    return (cerrada.asc(), GlosaRecord.dias_restantes.asc())
+
+
+# Lo que /admin/dedup-historial escondió por duplicado no cuenta ni ocupa cupo
+# en «Mis glosas» (revisión en contra del 24-10-2026).
+_NO_OCULTA_POR_DUPLICADA = or_(
+    GlosaRecord.estado.is_(None), GlosaRecord.estado != "DUPLICADA_OCULTA"
+)
+
+# Lo que «Mis glosas» cuenta como ya respondido (la pestaña «Respondidas» y el
+# deduplicado de app/api/routers/glosas.py usan los mismos tres).
+ESTADOS_RESPONDIDOS = ("RESPONDIDA", "CONCILIADA", "LEVANTADA")
+
+
+def _inicio_del_dia_en_utc(dia):
+    """Las 00:00 de ese día en Bogotá, en UTC y sin zona (como se guarda
+    creado_en en SQLite). 00:00 de Bogotá son las 05:00 UTC."""
+    from datetime import datetime as _dt, timezone as _tz
+
+    from app.core.tz import TZ_BOGOTA
+
+    return (
+        _dt(dia.year, dia.month, dia.day, tzinfo=TZ_BOGOTA).astimezone(_tz.utc).replace(tzinfo=None)
+    )
 
 
 class GlosaRepository:
@@ -242,17 +290,21 @@ class GlosaRepository:
             q = q.filter(GlosaRecord.valor_objetado >= valor_min)
         if valor_max is not None:
             q = q.filter(GlosaRecord.valor_objetado <= valor_max)
+        # 24-10-2026: el día que escribe el auditor es un día de Bogotá, y
+        # creado_en se guarda en UTC (sin zona, en SQLite). Antes se comparaban
+        # tal cual y lo trabajado después de las 7 p. m. caía en el día
+        # siguiente, también en el Excel que va a radicación.
         if fecha_desde:
             try:
                 d = _dt.fromisoformat(fecha_desde)
-                q = q.filter(GlosaRecord.creado_en >= d)
+                q = q.filter(GlosaRecord.creado_en >= _inicio_del_dia_en_utc(d))
             except ValueError:
                 pass
         if fecha_hasta:
             try:
                 # Ronda 30: inclusive del día completo (antes excluía 'hasta').
                 d = _dt.strptime(fecha_hasta, "%Y-%m-%d") + _td(days=1)
-                q = q.filter(GlosaRecord.creado_en < d)
+                q = q.filter(GlosaRecord.creado_en < _inicio_del_dia_en_utc(d))
             except ValueError:
                 pass
         if search:
@@ -517,10 +569,19 @@ class GlosaRepository:
         )
 
     def analytics(self) -> AnalyticsResult:
-        from datetime import datetime
-        from sqlalchemy import extract
+        from datetime import date
 
-        now = datetime.now()
+        from app.core.tz import ahora_bogota
+
+        # 24-10-2026, inventario con evidencia: el mes se filtraba con
+        # extract(year/month) sobre creado_en. Con la función sobre la columna
+        # el índice de fecha no sirve, y cada pantalla abierta recorría todas
+        # las glosas cada 30 s. Ahora es un rango, que sí usa el índice, y es
+        # el mes de Colombia: una glosa de las 8 p. m. del último día ya no
+        # cuenta para el mes siguiente (creado_en se guarda en hora universal).
+        hoy = ahora_bogota().date()
+        primero = date(hoy.year, hoy.month, 1)
+        siguiente = date(hoy.year + (hoy.month == 12), hoy.month % 12 + 1, 1)
 
         stats = (
             self.db.query(
@@ -529,8 +590,8 @@ class GlosaRepository:
                 func.sum(GlosaRecord.valor_aceptado),
             )
             .filter(
-                extract("year", GlosaRecord.creado_en) == now.year,
-                extract("month", GlosaRecord.creado_en) == now.month,
+                GlosaRecord.creado_en >= _inicio_del_dia_en_utc(primero),
+                GlosaRecord.creado_en < _inicio_del_dia_en_utc(siguiente),
             )
             .first()
         )
@@ -606,34 +667,42 @@ class GlosaRepository:
         """Obtiene tendencias de los últimos N meses"""
         from datetime import datetime, timedelta
 
+        from app.core.tz import TZ_BOGOTA, a_utc
+
         desde = datetime.now() - timedelta(days=meses * 30)
 
-        resultados = (
+        # Revisión en contra del 24-10-2026: el mes es el de Colombia, como en
+        # la tarjeta del mes (analytics). Con extract() sobre creado_en, que se
+        # guarda en hora universal, una glosa de las 10 p. m. del último día
+        # caía en el mes siguiente y la gráfica no cuadraba con la tarjeta. Se
+        # agrupa aquí y no en la base para que sirva igual en SQLite y en
+        # PostgreSQL; son tres columnas de los últimos meses.
+        filas = (
             self.db.query(
-                func.extract("year", GlosaRecord.creado_en).label("year"),
-                func.extract("month", GlosaRecord.creado_en).label("month"),
-                func.count(GlosaRecord.id).label("count"),
-                func.sum(GlosaRecord.valor_objetado).label("obj"),
-                func.sum(GlosaRecord.valor_aceptado).label("acept"),
+                GlosaRecord.creado_en, GlosaRecord.valor_objetado, GlosaRecord.valor_aceptado
             )
             .filter(GlosaRecord.creado_en >= desde)
-            .group_by(
-                func.extract("year", GlosaRecord.creado_en),
-                func.extract("month", GlosaRecord.creado_en),
-            )
-            .order_by("year", "month")
             .all()
         )
+        por_mes: dict[str, list[float]] = {}
+        for creado, obj, acept in filas:
+            if creado is None:
+                continue
+            mes = a_utc(creado).astimezone(TZ_BOGOTA).strftime("%Y-%m")
+            suma = por_mes.setdefault(mes, [0, 0.0, 0.0])
+            suma[0] += 1
+            suma[1] += float(obj or 0)
+            suma[2] += float(acept or 0)
 
         return [
             {
-                "mes": f"{int(r.year)}-{int(r.month):02d}",
-                "count": r.count,
-                "objetado": float(r.obj or 0),
-                "aceptado": float(r.acept or 0),
-                "recuperado": float((r.obj or 0) - (r.acept or 0)),
+                "mes": mes,
+                "count": n,
+                "objetado": obj,
+                "aceptado": acept,
+                "recuperado": obj - acept,
             }
-            for r in resultados
+            for mes, (n, obj, acept) in sorted(por_mes.items())
         ]
 
     def top_glosas(self, limit: int = 10) -> list:
@@ -713,6 +782,79 @@ class GlosaRepository:
         """
         from sqlalchemy import or_
 
+        condiciones = self._condiciones_de_gestor(gestor_email, gestor_nombre, emails_equipo)
+        return (
+            self.db.query(GlosaRecord)
+            .filter(or_(*condiciones), _NO_OCULTA_POR_DUPLICADA)
+            .order_by(*orden_abiertas_primero())
+            .limit(limit)
+            .all()
+        )
+
+    def gemelas_cerradas_de(self, glosas: list[GlosaRecord], *filtros) -> list[GlosaRecord]:
+        """Las gemelas ya cerradas de las abiertas de la lista, que no vinieron en ella.
+
+        Revisión en contra del 24-10-2026. «Mis glosas» deduplica por (factura,
+        código, CUPS, etapa) y deja la versión cerrada, para que una fila vieja
+        de antes del arreglo contra duplicados no salga en Pendientes. Con las
+        abiertas primero y el tope, la gemela cerrada podía quedar por fuera del
+        corte y el deduplicado no tenía con qué compararla. Una sola consulta
+        por las facturas de las abiertas; `filtros` son los de la lista (de
+        quién son), para no traer glosas de otro gestor.
+        """
+        from sqlalchemy import or_
+
+        def clave(g: GlosaRecord) -> tuple[str, str, str, str]:
+            return (
+                (g.factura or "").strip().upper(),
+                (g.codigo_glosa or "").strip().upper(),
+                (getattr(g, "cups_servicio", None) or "").strip().upper(),
+                (g.etapa or "").strip().upper(),
+            )
+
+        def es_cerrada(g: GlosaRecord) -> bool:
+            return (g.estado or "").upper() in ESTADOS_RESPONDIDOS or (
+                g.workflow_state or ""
+            ).upper() in ESTADOS_RESPONDIDOS
+
+        abiertas = [g for g in glosas if not es_cerrada(g) and g.factura]
+        if not abiertas:
+            return []
+        claves = {clave(g) for g in abiertas}
+        ya = {g.id for g in glosas}
+        facturas = sorted({g.factura for g in abiertas})
+        extra: list[GlosaRecord] = []
+        for i in range(0, len(facturas), 500):
+            q = self.db.query(GlosaRecord).filter(
+                GlosaRecord.factura.in_(facturas[i : i + 500]),
+                or_(
+                    GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
+                    GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
+                ),
+                *filtros,
+            )
+            extra += [g for g in q.all() if g.id not in ya and clave(g) in claves]
+        return extra
+
+    def contar_por_gestor(
+        self,
+        gestor_email: str,
+        gestor_nombre: Optional[str] = None,
+        emails_equipo: Optional[list[str]] = None,
+    ) -> int:
+        """Cuántas glosas tiene asignadas en total (sin el tope de la lista),
+        para que la pantalla diga si le falta mostrar algunas."""
+        from sqlalchemy import or_
+
+        condiciones = self._condiciones_de_gestor(gestor_email, gestor_nombre, emails_equipo)
+        return (
+            self.db.query(GlosaRecord).filter(or_(*condiciones), _NO_OCULTA_POR_DUPLICADA).count()
+        )
+
+    @staticmethod
+    def _condiciones_de_gestor(
+        gestor_email: str, gestor_nombre: Optional[str], emails_equipo: Optional[list[str]]
+    ) -> list:
         condiciones = []
         # Incluir el email del usuario + todos los emails del equipo
         emails_a_incluir = [gestor_email]
@@ -727,14 +869,7 @@ class GlosaRepository:
         for e in emails_a_incluir:
             prefijo = e.split("@")[0] if "@" in e else e
             condiciones.append(GlosaRecord.gestor_nombre.ilike(f"%{prefijo}%"))
-
-        return (
-            self.db.query(GlosaRecord)
-            .filter(or_(*condiciones))
-            .order_by(GlosaRecord.dias_restantes.asc())
-            .limit(limit)
-            .all()
-        )
+        return condiciones
 
     def emails_del_mismo_equipo(self, equipo: Optional[str]) -> list[str]:
         """Retorna la lista de emails de todos los usuarios de un equipo dado."""

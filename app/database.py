@@ -88,6 +88,13 @@ else:
     registrar_pragmas_sqlite(engine)
 
 
+# 26-10-2026: cuando se están acabando las conexiones, el registro dice quién
+# las tiene (app/core/vigia_conexiones.py). Caso real en el PC: a las 9:46 se
+# acabaron las 15 y nada decía quién las tenía tomadas.
+from app.core.vigia_conexiones import vigilar as _vigilar_conexiones  # noqa: E402
+
+vigia_conexiones = _vigilar_conexiones(engine)
+
 # Fábrica de sesiones
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

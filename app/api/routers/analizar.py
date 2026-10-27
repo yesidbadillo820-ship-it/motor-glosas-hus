@@ -51,6 +51,7 @@ from app.utils.parsers_glosa import (
     _extraer_cups_servicio,
     _extraer_valores_glosa,
     _generar_banner_tarifa_html,
+    cobrado_y_pactado_de_la_glosa,
 )
 
 router = APIRouter(tags=["analizar"])
@@ -205,6 +206,16 @@ def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
     )
     return con_archivos[0]
 
+
+# Lo que ve el auditor cuando el análisis se cae por dentro. 24-10-2026: decía
+# «Error procesando análisis: <el error de Python>», y el auditor no sabía si
+# el problema era lo que había escrito. El error de verdad queda en el
+# registro del servidor, con su traza (`logger.error(..., exc_info=True)`).
+ERROR_INTERNO_DEL_ANALISIS = (
+    "El motor tuvo un error interno al analizar esta glosa; no es un problema de lo "
+    "que usted escribió. Vuelva a intentar una vez; si se repite, mande al chat un "
+    "pantallazo de este aviso."
+)
 
 # Cómo se llama cada campo del formulario en la pantalla.
 _NOMBRE_DEL_CAMPO = {
@@ -1287,7 +1298,7 @@ def _decidir_estado_y_codigo(
 _MOTIVO_ACEPTACION: dict[str, str] = {
     "TA": (
         "ESTO CORRESPONDE A UN MAYOR VALOR COBRADO FRENTE A LA TARIFA PACTADA "
-        "EN {contrato}. SE AJUSTAN LOS VALORES DANDO CUMPLIMIENTO A ESAS TARIFAS."
+        "EN EL {contrato}. SE AJUSTAN LOS VALORES DANDO CUMPLIMIENTO A ESAS TARIFAS."
     ),
     "FA": ("SE ACEPTA LA OBSERVACIÓN DE FACTURACIÓN Y SE PROCEDE AL AJUSTE DEL CARGO OBSERVADO."),
     "SO": (
@@ -1310,12 +1321,39 @@ _MOTIVO_ACEPTACION: dict[str, str] = {
 # dictamen que no explica de más es mejor que uno que explica mal.
 _MOTIVO_ACEPTACION_GENERICO = "SE PROCEDE AL AJUSTE CORRESPONDIENTE."
 
+# 27-10-2026: la TA aceptada sin un contrato que rija. Escribía «…TARIFA PACTADA
+# EN SIN CONTRATO PACTADO», «…EN SIN NÚMERO EN LA MALLA — no citar número…» o el
+# contrato vencido del Dispensario (DS-09). Sin contrato la tarifa no se llama
+# pactada (MG-06). El texto lo propuso Claude.
+_MOTIVO_ACEPTACION_TA_SIN_CONTRATO = (
+    "ESTO CORRESPONDE A UN MAYOR VALOR COBRADO FRENTE A LA TARIFA APLICABLE AL "
+    "SERVICIO. SE AJUSTAN LOS VALORES DANDO CUMPLIMIENTO A ESA TARIFA."
+)
+
+
+def _contrato_que_se_cita(ficha: Optional[dict]) -> str:
+    """El contrato que se puede nombrar en el papel, o «» si no rige ninguno.
+
+    Rige con las condiciones del BLOQUE 1 (`el_contrato_rige`); un rótulo de la
+    ficha («SIN NÚMERO EN LA MALLA…») no es un número. Si viene solo el número,
+    se le antepone CONTRATO, como en el resto del motor.
+    """
+    from app.services.glosa_ia_prompts import el_contrato_rige
+
+    numero = str((ficha or {}).get("numero") or "").strip()
+    if not numero or numero.upper().startswith("SIN ") or not el_contrato_rige(ficha):
+        return ""
+    return numero if numero.upper().startswith("CONTRATO") else f"CONTRATO {numero}"
+
 
 def _motivo_de_aceptacion(codigo_glosa: str, num_contrato: str) -> str:
     """El porqué de la aceptación, acorde con la causal de la glosa."""
     from app.services.plan_de_trabajo import familia_de
 
-    plantilla = _MOTIVO_ACEPTACION.get(familia_de(codigo_glosa))
+    familia = familia_de(codigo_glosa)
+    if familia == "TA" and not str(num_contrato or "").strip():
+        return _MOTIVO_ACEPTACION_TA_SIN_CONTRATO
+    plantilla = _MOTIVO_ACEPTACION.get(familia)
     if not plantilla:
         return _MOTIVO_ACEPTACION_GENERICO
     return plantilla.format(contrato=num_contrato)
@@ -1350,7 +1388,7 @@ def _construir_dictamen_aceptacion(
     """
     val_rechazado = val_obj - val_ac
     contrato_info = get_contrato(eps)
-    num_contrato = contrato_info.get("numero") or "CONTRATO VIGENTE ENTRE LAS PARTES"
+    num_contrato = _contrato_que_se_cita(contrato_info)
     servicio_descr = _descripcion_servicio(
         codigo_glosa,
         texto_glosa=tabla_excel,
@@ -2486,7 +2524,7 @@ async def _correr_analisis_en_fondo(
         _res.cerrar_error(trace_id, str(e.detail), e.status_code)
     except Exception as e:  # noqa: BLE001 — se registra, nunca se pierde en silencio
         logger.error(f"[{trace_id}] análisis en fondo cayó: {e}", exc_info=True)
-        _res.cerrar_error(trace_id, f"Error procesando análisis: {str(e)[:200]}", 500)
+        _res.cerrar_error(trace_id, ERROR_INTERNO_DEL_ANALISIS, 500)
     finally:
         try:
             _cerrar_db()
@@ -3830,9 +3868,11 @@ async def _analizar_impl(
             ),
         )
     except Exception as e:
+        # El error tal cual va al registro, con su traza; la pantalla (y la
+        # barra de progreso) solo muestran qué hacer (24-10-2026).
         logger.error(f"[{req_id}] Error en análisis: {e}", exc_info=True)
-        _publicar_progreso(_tid, "error", {"mensaje": str(e)[:200]})
-        raise HTTPException(status_code=500, detail=f"Error procesando análisis: {str(e)[:200]}")
+        _publicar_progreso(_tid, "error", {"mensaje": ERROR_INTERNO_DEL_ANALISIS})
+        raise HTTPException(status_code=500, detail=ERROR_INTERNO_DEL_ANALISIS)
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -3877,16 +3917,12 @@ async def preview_glosa(
     valores = _extraer_valores_glosa(texto)
 
     if (valores.get("objetado", 0) or 0) <= 0:
-        m_simple = re.search(r"\$\s*([\d][\d\.,]{2,})", texto)
-        if m_simple:
-            raw = re.sub(r"[^\d]", "", m_simple.group(1))
-            if raw:
-                try:
-                    v = float(raw)
-                    if 0 < v < 1_000_000_000:
-                        valores["objetado"] = v
-                except ValueError:
-                    pass
+        # 27-10-2026 (GL-6763): el recuadro lee lo objetado con el mismo lector
+        # que el motor usa para guardarlo. Su copia propia tomaba el primer «$»:
+        # mostraba los $50.000 cobrados como objetados.
+        v = objetado_del_texto(texto)
+        if 0 < v < 1_000_000_000:
+            valores["objetado"] = v
 
     eps_detectada = ""
     if not eps_form or eps_form.upper() in ("OTRA / SIN DEFINIR", "OTRA/SIN DEFINIR", ""):
@@ -3924,6 +3960,16 @@ async def preview_glosa(
                 "numero": contrato.get("numero", ""),
                 "tarifa": contrato.get("tarifa", ""),
                 "tipo": contrato.get("tipo", ""),
+                # MG-13 pieza 3a (decisión de Yesid del 26-10): el archivo, el año y
+                # quién lo confirmó se ven aquí, en la pantalla del auditor; el
+                # papel solo dice «EL CONTRATO SUSCRITO ENTRE LA ESE HUS Y <EPS>».
+                "confirmado_por_coordinacion": [
+                    {
+                        k: d.get(k)
+                        for k in ("rol", "nombre", "anio", "confirmado_por", "confirmado_en")
+                    }
+                    for d in contrato.get("_documentos_confirmados") or []
+                ],
             }
         except Exception:
             pass
@@ -3954,6 +4000,8 @@ async def preview_glosa(
         "cups": cups,
         "descripcion_servicio": descripcion,
         "contrato": contrato_info,
+        # Lo cobrado y lo pactado que escribe la propia entidad (MG-13 pieza 3a).
+        "cifras_de_la_entidad": cobrado_y_pactado_de_la_glosa(texto),
         "patron_auto": patron_auto,
         # La etapa que dice el texto, con la MISMA regla que usa el motor al
         # analizar: la guía la trae marcada al preguntarla (MP-03, 19-10).

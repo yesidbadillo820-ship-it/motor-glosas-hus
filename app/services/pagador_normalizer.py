@@ -109,3 +109,75 @@ def son_equivalentes(a: str, b: str) -> bool:
     if (na in nb or nb in na) and abs(len(na) - len(nb)) <= 6:
         return True
     return False
+
+
+# ─── El Dispensario de Bucaramanga, por su nombre (P-116, 27-10-2026) ────────
+# Yesid, 26-10: «las de dispensario deben decir, DISPENSARIO MEDICO BUCARAMANGA
+# porque tambien hay dispensario naval y aero»; el 27-10: «determinar». Lo que
+# se determinó (lo propuso Claude): la clave interna «DISPENSARIO MEDICO» no se
+# toca (la malla, la llave del contrato en la base, las cláusulas); lo que se
+# muestra y se escribe dice «DISPENSARIO MEDICO BUCARAMANGA», y al leer se
+# reconocen los dos nombres. Una sola tabla para todo el motor.
+NOMBRE_DEL_DMBUG = "DISPENSARIO MEDICO BUCARAMANGA"
+_NOMBRES_VIEJOS_DEL_DMBUG = ("DISPENSARIO MEDICO", "DMBUG")
+
+
+def _clave_sin_tildes(nombre: str) -> str:
+    return re.sub(r"\s+", " ", _quitar_diacriticos(nombre or "")).strip().upper()
+
+
+def nombre_visible(nombre: str) -> str:
+    """El nombre que se muestra y se escribe. Los nombres viejos del Dispensario
+    de Bucaramanga («DISPENSARIO MEDICO», «DMBUG») salen con el suyo; lo demás
+    sale igual."""
+    if _clave_sin_tildes(nombre) in _NOMBRES_VIEJOS_DEL_DMBUG:
+        return NOMBRE_DEL_DMBUG
+    return nombre
+
+
+def mismos_nombres(nombre: str) -> list[str]:
+    """Los nombres con que puede estar guardada la misma entidad (para buscar
+    por igualdad en la base: Historial, duplicados, plantillas)."""
+    if _clave_sin_tildes(nombre) in (*_NOMBRES_VIEJOS_DEL_DMBUG, NOMBRE_DEL_DMBUG):
+        return [NOMBRE_DEL_DMBUG, *_NOMBRES_VIEJOS_DEL_DMBUG, "DISPENSARIO MÉDICO"]
+    return [nombre]
+
+
+# Lo que nombra a OTRA unidad militar: con esto, el nombre no es el del
+# Dispensario de Bucaramanga aunque diga «DISPENSARIO» (Yesid: «tambien hay
+# dispensario naval y aero»). En la Suite están con NIT propio: Nivel II
+# Bogotá, Bahía Málaga, ESM CACOM 3, Hospital Naval Cartagena.
+_OTRA_UNIDAD = re.compile(
+    r"\b(?:NIVEL\s+I{1,3}|BOGOTA|BAHIA|MALAGA|NAVAL|ARMADA|AERE[OA]|FUERZA\s+AEREA|CACOM|"
+    r"COMANDO\s+AEREO|CARTAGENA|MEDELLIN|CALI|BARRANQUILLA|POLICIA)\b"
+)
+# U220311 (su código en el DGH) y DMBUG son solo suyos. DIGSA (la Dirección
+# General de Sanidad Militar) y la ciudad cuentan solo si no se nombra otra unidad.
+_SENAS_PROPIAS_DEL_DMBUG = re.compile(r"U220311|\bDMBUG\b")
+_SENAS_DEL_DMBUG = re.compile(r"\bDIGSA\b|BUCARAMANG")
+
+
+def es_el_dmbug(nombre: str) -> bool:
+    """¿El nombre es el del Dispensario Médico de Bucaramanga (DMBUG)?
+
+    Sí con sus señas (U220311, DMBUG, DIGSA, BUCARAMANGA) o con la clave vieja
+    a secas; no si nombra otra unidad o ciudad, aunque diga «DISPENSARIO».
+    """
+    n = _clave_sin_tildes(nombre)
+    if not n:
+        return False
+    if _SENAS_PROPIAS_DEL_DMBUG.search(n):
+        return True
+    if _OTRA_UNIDAD.search(n):
+        return False
+    if _SENAS_DEL_DMBUG.search(n):
+        return True
+    return n in _NOMBRES_VIEJOS_DEL_DMBUG
+
+
+def nombra_otra_unidad(nombre: str) -> bool:
+    """¿El nombre es el de otra unidad militar o de policía, y no el del DMBUG?
+    Con esto, «DISPENSARIO MEDICO NIVEL II BOGOTA» no recibe el contrato, el
+    texto fijo ni la sigla del de Bucaramanga."""
+    n = _clave_sin_tildes(nombre)
+    return bool(n) and not es_el_dmbug(n) and bool(_OTRA_UNIDAD.search(n))

@@ -76,7 +76,8 @@ tests/test_api/test_por_dia_semana.py       ← time-bomb de fechas (CI Tests)
 | `GENUSUARIO4_CONST = "999"` | constante (**str**) | Valor fijo de GENUSUARIO4 (texto, ver §13.5) |
 | `CODIGO_SUFIJO_DEFAULT = "01"` | constante | Sufijo para completar el código 4→6 |
 | `COLUMNAS_SAVIA` | dict de sets | Alias de encabezados de entrada (tolerante) |
-| `IDX_FALLBACK` | dict | Índices fijos 0..7 de respaldo |
+| `IDX_FALLBACK` | dict | Índices fijos 0..7 de respaldo (no para factura ni valor) |
+| `COLUMNAS_OBLIGATORIAS` | tupla | Factura y valor de la glosa: sólo por su nombre |
 | `_norm_header` | función | Normaliza encabezados (mayúsculas, sin tildes) |
 | `_resolver_columnas` | función | Mapea encabezado→índice con respaldo |
 | `_cell` | función | Lectura segura de celda (filas cortas) |
@@ -130,15 +131,22 @@ Para cada una: qué hace, cómo funciona, por qué existe, dependencias.
      mapeo por nombre debe ser tolerante (mismo criterio que el bot COOSALUD).
    - Usada por: `_resolver_columnas`.
 
-2. **`_resolver_columnas(headers) -> dict[str, int]`**
+2. **`_resolver_columnas(headers, ruta) -> dict[str, int]`**
    - Qué hace: para cada campo lógico de SAVIA (`factura`, `cod_servicio`,
      `servicio`, `cantidad`, `valor_unitario`, `valor_glosa`, `motivo`,
      `observacion`) busca el índice de columna por nombre contra los alias de
-     `COLUMNAS_SAVIA`; si no lo encuentra, cae al índice fijo de `IDX_FALLBACK`
-     (0..7, el layout observado de `SAVIA_SALUD_8.03.xlsx`) con un
-     `logger.debug`.
+     `COLUMNAS_SAVIA`. La factura y el valor de la glosa
+     (`COLUMNAS_OBLIGATORIAS`) tienen que aparecer por su nombre: si no,
+     levanta `ValueError` («no encontré la(s) columna(s) …», con los
+     encabezados leídos), que la pantalla de Objeciones DGH muestra como un
+     error 400 y la consola como un error sin archivo de salida. Las demás
+     caen al índice fijo de `IDX_FALLBACK` (0..7, el layout observado de
+     `SAVIA_SALUD_8.03.xlsx`) con un `logger.debug`.
    - Por qué existe: robustez ante cambios menores de encabezados sin romper
-     con archivos "tal cual".
+     con archivos "tal cual". Desde el 24-10-2026 el respaldo por posición ya
+     no vale para la factura ni el valor: si SAVIA renombraba la columna del
+     valor o metía una antes, OBJECIONES salía con el número de otra columna
+     sin aviso (regla 5 de CLAUDE.md).
 
 3. **`_cell(row, idx, clave)`**
    - Qué hace: devuelve `row[idx[clave]]` o `None` si la fila es más corta que

@@ -221,6 +221,12 @@ def extraer_puntos_eps(texto_glosa: str) -> dict:
     # Pertinencia clínica
     cuestiona_pertinencia = bool(_PAT_PERTINENCIA.search(texto))
 
+    # Lo cobrado y lo pactado que escribe la propia entidad, cuando su glosa de
+    # «mayor valor» se contradice (MG-13 pieza 3a, 26-10-2026, GL-6763).
+    from app.utils.parsers_glosa import cobrado_y_pactado_de_la_glosa
+
+    _cifras = cobrado_y_pactado_de_la_glosa(texto)
+
     return {
         "precio_regulado": bool(_PAT_PRECIO_REGULADO.search(texto)),
         "manual_alterno": (
@@ -237,6 +243,7 @@ def extraer_puntos_eps(texto_glosa: str) -> dict:
         "exige_devolucion": exige_devolucion,
         "normas_citadas_eps": normas_citadas_eps,
         "cuestiona_pertinencia": cuestiona_pertinencia,
+        "cifras_de_la_entidad": _cifras if _cifras and _cifras["se_contradice"] else None,
     }
 
 
@@ -253,6 +260,7 @@ def _vacio() -> dict:
         "exige_devolucion": False,
         "normas_citadas_eps": [],
         "cuestiona_pertinencia": False,
+        "cifras_de_la_entidad": None,
     }
 
 
@@ -364,6 +372,7 @@ def bloque_puntos_a_refutar(
     _desc_pactado = es_el_descuento_del_contrato(
         puntos.get("descuentos_citados") or puntos.get("descuento_aplicado"), contrato_que_rige
     )
+    _sin_leer = bool((contrato_que_rige or {}).get("_texto_no_leido"))
     nota_descuento = (
         f"⚠ El «{puntos['descuento_aplicado']}» que cita la glosa es lo que pacta el "
         "contrato del BLOQUE 1 "
@@ -376,6 +385,7 @@ def bloque_puntos_a_refutar(
     )
     tiene_algo = any(
         [
+            puntos.get("cifras_de_la_entidad"),
             puntos.get("valor_reconocido"),
             puntos.get("descuento_aplicado") and not _desc_pactado,
             puntos.get("cups_alternativo"),
@@ -427,6 +437,21 @@ def bloque_puntos_a_refutar(
         )
     partes.append("")
     n = 1
+    _cif = puntos.get("cifras_de_la_entidad")
+    if _cif:
+        # MG-13 pieza 3a (26-10-2026, GL-6763): la propia glosa de «mayor valor»
+        # dice que lo cobrado no supera lo pactado. Es lo más fuerte del caso.
+        from app.utils.parsers_glosa import _pesos
+
+        _como = "es MENOR que" if _cif["relacion"] == "MENOR" else "es IGUAL a"
+        partes.append(
+            f"  {n}. ESTE ES EL ARGUMENTO PRINCIPAL. La propia entidad escribe que se "
+            f"cobró {_pesos(_cif['cobrado'])} y que lo pactado es {_pesos(_cif['pactado'])}: "
+            f"lo cobrado {_como} lo pactado, así que NO HAY MAYOR VALOR COBRADO y la glosa "
+            "se contradice sola. Cita las dos cifras como palabras de la entidad («según "
+            "la propia glosa»), sin cláusulas ni porcentajes del contrato."
+        )
+        n += 1
     if puntos.get("valor_reconocido"):
         partes.append(
             f"  {n}. La EPS reconoce solo {puntos['valor_reconocido']} — "
@@ -434,7 +459,16 @@ def bloque_puntos_a_refutar(
             "VALOR FACTURADO según el contrato/manual aplicable."
         )
         n += 1
-    if puntos.get("descuento_aplicado") and not _desc_pactado:
+    if puntos.get("descuento_aplicado") and not _desc_pactado and _sin_leer:
+        # MG-13 pieza 3a (26-10-2026): el contrato lo confirmó coordinación pero
+        # no se ha leído: no se sabe si ese descuento es el pactado.
+        partes.append(
+            f"  {n}. La EPS aplica un descuento («{puntos['descuento_aplicado']}»). Exígele "
+            "que señale en qué parte del contrato suscrito se apoya, sin afirmar que es o "
+            "que no es el pactado: el motor todavía no ha leído ese contrato."
+        )
+        n += 1
+    elif puntos.get("descuento_aplicado") and not _desc_pactado:
         partes.append(
             f"  {n}. La EPS aplica un descuento unilateral "
             f'("{puntos["descuento_aplicado"]}") — invoca Art. 871 '

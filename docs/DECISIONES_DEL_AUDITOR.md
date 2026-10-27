@@ -402,6 +402,30 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(vigente · `CLAUDE.md:149-151`, `:335` y `:352-354`; 13-10-2026 · «ESTO YA
   LO SABIAS… GUARDA ESTO EN TU MEMORIA»; 14-10-2026 · «DEJAR TODO ESTO EN LA
   MEMORIA Y A LA PROXIMA QUE PIDA UN TRABAJO NO SE VUELVA A REPETIR ESTO»)*
+- **G-36 · Los documentos salen con el membrete de SINAC.** Yesid mandó
+  `FORMATO_OFICIOS_SINAC.docx` y preguntó «como dejar configurado este formato
+  para cada cosa que se pida en el chat de claude salga con este mismo
+  formato». La hoja es carta, con el logo arriba, la «S» de fondo y el pie con
+  la dirección, el NIT, los celulares y el correo. → *Sin preguntar:* el
+  documento se arma con la habilidad `.claude/skills/oficios-sinac/`, que es la
+  misma que se sube a claude.ai. *(26-10-2026 · chat de ese día)*
+  - *Lo propuso Claude* (falta que lo confirme):
+    - aplica a oficios, cartas, respuestas, informes, actas y demás escritos
+      formales en Word o PDF, y no a Excel, presentaciones ni páginas web;
+    - lo que no se sepa (consecutivo, quién firma, cargo) va entre corchetes.
+  - **La letra es Bookman Old Style**, en todo el texto del cuerpo. Lo pidió
+    así: «como cambiarle aca para que el tipo de letra sea Bookman Old Style».
+    El pie del membrete queda en la letra de la plantilla. *(26-10-2026 · chat
+    de ese día; `.claude/skills/oficios-sinac/scripts/armar_oficio.py`, `FUENTE`)*
+- **G-37 · La memoria del trabajo viaja a claude.ai.** Lo pidió así: «que cada
+  vez que yo abra un chat no relea lo que ya se ha subido si no al contrario ya
+  tenga clara esa información y ya sepa de qué hablar». → *Sin preguntar:* la
+  skill `contexto-cartera-hus` lleva este registro, las guías `CONTEXTO_*.md` y
+  la bitácora de los últimos 30 días. Cuando cambien las decisiones, se
+  regenera con `tools\EMPAQUETAR_SKILLS_CLAUDE.cmd` (sesión normal) y se
+  reemplaza en claude.ai. *(26-10-2026 · chat de ese día)*
+  - *Lo propuso Claude* (falta que lo confirme): no viajan los frentes
+    personales ni las notas de la red del hospital, y la ventana es de 30 días.
 
 ### Ya no se hace (cambiado después)
 
@@ -1019,10 +1043,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
     él mismo escoge.
   - Sin la fecha del servicio, el escrito no sale validado (DS-15).
 
-  Ojo: `glosa_motor.py` y `parrafo_tarifario()` todavía citan el 440 sin mirar la
-  fecha. → *Sin preguntar:* escoger el argumento según la fecha de cada renglón,
-  y revisar a mano esos textos del bot. *(17-09-2026; aprobado por Yesid el
-  05-10, GL-4895 · `BITACORA.md:7354-7368` y `:600-608`)*
+  Los bots de lotes del Dispensario (`gen_lote.py` y `bot_lote_dispensario.py`)
+  ya no nombran el contrato **por defecto**. Con `--con-contrato` vuelven a citarlo,
+  para un lote con servicios hasta el 30-07. La bandera vale para el
+  lote entero: el export no trae la fecha de cada servicio. Lo ratificó Yesid el
+  26-10-2026 con el lote GLOSAS_Y_DEVOLUCIONES_26_OCTUBRE (237 glosas de
+  tarifas, facturas de septiembre). Le preguntaron cómo responderlas y escogió
+  «Sin nombrar el contrato (Recomendado)». La opción y la redacción las propuso
+  Claude. → *Sin preguntar:* en un lote de servicios desde el 31-07, correr sin
+  la bandera; en uno anterior, con ella. *(17-09-2026; aprobado por Yesid el
+  05-10, GL-4895, y el 26-10-2026 · `BITACORA.md:7354-7368` y `:600-608`;
+  `bitacora/2026-10-26_*_dispensario-glosas-26-10-sin-contrato.md`)*
 - **DS-10 · Cuando la glosa es por falta de factura de compra o de cotización:
   el «argumento del 17-09»** (lo repitió).
   - La factura de compra no es un soporte exigible: no está en el numeral 2.8
@@ -1667,6 +1698,72 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     como antes (P-71).
   - → *Sin preguntar:* así, en toda entidad. *(14-10-2026 · batería b5dd0fd1, H07
     y H17; revisión en contra R1 a R7)*
+- **MG-13 · Contratos y tarifas, anclados a las carpetas del share.** Yesid
+  pidió unir las pantallas Contratos y Tarifas y anclarlas a las carpetas
+  oficiales: «ASI EVITAMOS TENER ESAS DOS OPCIONES POR SEPARADO… Y EL MOTOR
+  TENDRIA LOS ARGUMENTOS VALIDOS Y REALES DE TODO Y CUANDO SE ENVIE UNA GLOSA
+  POR TARIFA SEPA EL VALOR REAL». Las carpetas son las que él listó, con `Z:`
+  cambiada por `\\Prime\servidor_cartera_glosas` (G-10), para que sirva en todos
+  los PC:
+  - `…\0-INFORMACION COORDINACION\7. CONTRATOS Y MINUTAS\<EPS>`, incluida
+    `CONTRATOS VIGENCIA ANTERIOR`;
+  - `…\0-INFORMACION COORDINACION\2. NORMATIVIDAD\RESOLUCIONES HOSPITAL
+    UNIVERSITARIO DE SANTANDER\MALLAS DE CONTRATACION\2026\…` y
+    `…\HUS RESOLUCIONES 2026\…`.
+
+  Escogió entre las opciones que le dio Claude:
+  - **Manda el share.** Si una tarifa del share no coincide con una cargada a
+    mano, manda la del share. Lo cargado a mano queda para lo que no esté en el
+    share, y la pantalla avisa las diferencias.
+  - **El motor propone y el coordinador confirma** cuál documento de cada
+    carpeta es el contrato vigente y cuál su tarifario. Hasta que se confirme,
+    ese documento no se usa en el dictamen.
+  - **La IA para las cláusulas va después**, solo sobre los contratos
+    confirmados, y antes se le da la cuenta exacta. La primera fase, en sus
+    palabras: «Gratis, sin IA.»
+  - `17. SOPORTES TRAMITE INICIAL` no se recorre: puede traer datos de
+    pacientes (lo propuso Claude).
+
+  - **Los nombres de las carpetas viejas** (respuesta a P-115, 26-10-2026):
+    - «BASER 5-SANIDAD MILITAR - las de dispensario deben decir, DISPENSARIO
+      MEDICO BUCARAMANGA porque tambien hay dispensario naval y aero». En la
+      pantalla, el Dispensario y BASER 5 se llaman así; la malla del motor lo
+      sigue llamando «DISPENSARIO MEDICO» (ver P-116).
+    - «AURORA-INPEC - revisar si es el mismo AURORA». Claude revisó: sus
+      archivos son «Aurora 001_2010» y seis prórrogas de 2011, de la misma
+      aseguradora. Va con AURORA (lo propuso Claude).
+    - «FIDEICOMISO - esta fomag y esta PPL». Su único archivo, «Otrosí prorroga
+      y adicion-8», no dice de cuál es: queda aparte (P-115).
+  - **Pieza 3a: el contrato confirmado entra al dictamen** (26-10-2026). Al
+    ver un dictamen de ASMET que decía «SIN CONTRATO PACTADO» aunque
+    coordinación ya había confirmado su contrato, escogió, entre las opciones
+    que le dio Claude, «Pieza 3a ya (Recomendado)»:
+    - el dictamen dice cuál contrato confirmó coordinación (el archivo, el año
+      y quién lo confirmó) en vez de «SIN CONTRATO PACTADO»;
+    - no cita cláusulas que el motor todavía no ha leído;
+    - en el mismo cambio, el motor detecta cuando lo cobrado es menor que lo
+      pactado;
+    - el valor de la tarifa sale del tarifario confirmado en la pieza 3b,
+      cuando lleguen las muestras de Excel.
+
+    Ese mismo día, ante lo que mostró el mapa del motor, escogió también entre
+    las opciones que le dio Claude:
+    - **Glosa de tarifa (TA) con contrato confirmado y todavía no leído: «Como
+      EPS con contrato (Recomendado)».** El motor ya no usa el texto fijo de
+      «sin contrato» ni el código RE9602. Escribe la IA, con la orden de no
+      citar cláusulas, porcentajes ni valores que no haya leído, y sale con el
+      código que lleva una EPS con contrato. El dictamen directo (la plantilla
+      sin IA) queda apagado para estos casos.
+    - **Lo que dice el papel: «"El contrato suscrito" (Recomendado)».** El papel
+      dice «EL CONTRATO SUSCRITO ENTRE LA ESE HUS Y <EPS>», sin el nombre del
+      archivo interno ni el correo de quien lo confirmó. El archivo, el año y
+      quién lo confirmó se ven solo en la pantalla del auditor.
+    - **Si la malla y el share no coinciden: «Manda la malla (Recomendado)».**
+      El share se usa solo cuando la malla no conoce a esa EPS. Cuando la malla
+      se actualice, entra lo nuevo.
+
+  → *Sin preguntar:* así. *(26-10-2026 · chat, con el inventario de 1.545
+  archivos del share · `bitacora/2026-10-26_…contratos-y-tarifas…`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -1940,6 +2037,60 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     hojas». Tampoco se miran para saber si el archivo es un acta. Antes, esa
     prueba cargaba el libro entero, con las ocultas, y daba el «error 524».
   - Él no tiene que borrar las ocultas a mano antes de subir el archivo.
+  - → *Sin preguntar:* así.
+
+- **MC-20 · La ratificación de la hoja de trabajo es solo informativa.**
+  Yesid: «es solo informacion para tener en cuenta de los gestores».
+  *(23-10-2026, P-107)*
+  - En la hoja del 22-10, «VALOR TOTAL GLOSA RATIFICACION» es el total de la
+    FACTURA, repetido en cada renglón: $64.611.411 en 697 renglones de una
+    misma factura. Por eso no se pone como «VALOR RATIFICADO» del renglón: el
+    acta se inflaría cientos de veces.
+  - En la mesa se ve junto a la factura («Ratif. hoja (factura): $…», como el
+    abogado) y en el detalle del renglón. No entra en ninguna cuenta ni va al
+    acta.
+  - *Lo propuso Claude (revisión del 23-10):* la nota junto a la factura sale
+    solo para una columna de valor de ratificación que diga TOTAL. Un «VALOR
+    RATIFICADO» por renglón es el de cada glosa, no el de la factura: se ve
+    solo en el detalle, con su título.
+  - → *Sin preguntar:* así.
+
+- **MC-21 · Lo que no tiene casilla en el acta se ve en la mesa, para
+  consulta.** Yesid: «consultas». *(23-10-2026, P-108)*
+  - Toda columna de la hoja que el motor no usa va al detalle de cada renglón
+    («De la hoja de trabajo, solo para consulta»), con su título tal cual: las
+    fechas de ingreso, egreso y radicación, el saldo, el tipo de notificación,
+    la glosa total, las fechas de objeción y de respuesta, la respuesta a la
+    glosa inicial, la ratificación y la nota débito.
+  - No entra en ninguna cuenta ni va al acta.
+  - Lo vacío y los errores de Excel («#N/A») no se muestran.
+  - «Completar con la hoja» también los trae a una mesa ya abierta, y no los
+    cuenta como «actualizados».
+  - *Lo propuso Claude (revisión del 23-10):*
+    - la fecha de radicación y la respuesta a la glosa inicial también van:
+      el motor las leía, pero no las usaba y tampoco salían en la consulta;
+    - «Completar con la hoja» junta los datos título por título: lo que trae
+      la hoja nueva manda, y lo que no trae (otra versión, un «#N/A») se queda
+      como estaba;
+    - si dos columnas tienen el mismo título, cada una lleva su letra
+      («FECHA (columna D)»);
+    - un texto de más de 500 letras se corta con «…» al final.
+  - → *Sin preguntar:* así.
+
+- **MC-22 · La mesa se trabaja por páginas.** Yesid: «paginas». *(23-10-2026,
+  P-109)*
+  - Cada página tiene 300 renglones, y la barra de páginas va arriba y abajo de
+    la tabla. Una mesa que cabe en una página se ve igual que antes, sin barra.
+  - Los filtros (factura, búsqueda, estado) escogen sobre la mesa entera, y
+    cambiar el filtro vuelve a la primera página. Las cifras de arriba son
+    siempre de la mesa entera.
+  - *Lo propuso Claude (revisión del 23-10):* los renglones que escogió el
+    filtro se quedan quietos mientras se trabaja. Un renglón que se decide
+    con «Solo los sin decidir» no sale de su página hasta que se vuelve a
+    filtrar, como pasaba antes de las páginas. Si saliera, «Siguiente ›» se
+    saltaría renglones sin decidir.
+  - Con la mesa real de 11.239 renglones, dibujar una página toma 0,11 s;
+    antes, la tabla entera tomaba unos 40 s.
   - → *Sin preguntar:* así.
 
 - **MP-02 · «Siempre el mejor modelo de IA».** Es la última parte de la frase de
@@ -2649,6 +2800,17 @@ aquí y pasa a su frente.
 - **P-22 · SAVIA: el final del código (TA08 → TA0801).** *Mientras tanto:* se
   completa con «01». Si llega la tabla oficial, se usa `--mapa-codigos`.
   *(13-08-2026 · `BITACORA.md:18560-18562` · decide el área)*
+- **P-111 · Renglones en negativo o en $0 en el archivo de OBJECIONES.** Desde
+  el 24-10 la pantalla avisa «N renglón(es) con valor negativo o en cero
+  (facturas …): revíselos antes de subir el archivo a DGH». No se sabe cómo
+  recibe DGH un CROVALOBJ negativo: no se ha visto en un cargue real. Falta
+  que Yesid decida qué se hace con esos renglones:
+  - (a) subirlos así;
+  - (b) sacarlos del archivo, lo que choca con la regla 5 de CLAUDE.md;
+  - (c) corregirlos con la entidad antes de subir.
+
+  *Mientras tanto:* solo se avisa; no se saca ni se cambia ningún renglón.
+  *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
 
 ### Dispensario / SIMED
 
@@ -2662,7 +2824,10 @@ aquí y pasa a su frente.
   resolución de tarifas del HUS que regía en agosto de 2026 (la 124 de 2026 tiene
   que confirmarla el área). *Mientras tanto:* no inventar nada. El escrito lleva
   el texto entre corchetes «[ANEXAR EL ACTO ADMINISTRATIVO DEL ÁREA DE COSTOS QUE
-  FIJA EL PRECIO DE ESTE INSUMO]» y sale en ámbar. *(17-09-2026 ·
+  FIJA EL PRECIO DE ESTE INSUMO]» y sale en ámbar. En el bot de lotes del
+  Dispensario ese espacio no se sube al SIMED. La glosa no queda sin contestar
+  (DS-04): va con la plantilla del motor, y el texto del 17-09 queda en la hoja
+  PARA CONFIRMAR (26-10-2026, lo propuso Claude). *(17-09-2026 ·
   `BITACORA.md:24039-24044` y `:24540-24569` · lo entregan Costos y el área)*
 - **P-25 · Quién cuenta como «aseguradora» (DS-13).** *Mientras tanto:* las de
   aseguradoras y ARL se analizan, y las del Dispensario van con plantilla.
@@ -2712,6 +2877,40 @@ aquí y pasa a su frente.
   hacer lo mismo y avisarle en una línea que se aplicó DS-27; si lo confirma,
   DS-27 pasa a regla y este punto sale de aquí. *(14-10-2026 · lo propuso
   Claude · decide Yesid)*
+- **P-117 · Textos que dicen «se anexa» cuando el robot no sube nada.** Varias
+  plantillas de `glosa_motor.py` dicen «SE ANEXA EL SOPORTE ESPECÍFICO…», «SE
+  APORTAN LOS SOPORTES DE CONSUMO…» o «SE REMITE LA FILA TARIFARIA…». Las de
+  soportes, materiales y facturación son las más. Pero el robot corre
+  `--sin-soportes` (DS-16). En el lote del 26-10 son 43 textos de 11 facturas.
+  Falta que Yesid decida:
+  - (a) subir los soportes del share solo en esas facturas;
+  - (b) cambiar la frase de las plantillas a «obran en los soportes radicados
+    con la factura».
+
+  *Mientras tanto:* avisar en una línea y dejarle el comando de esas facturas
+  con soportes, para que él escoja. *(26-10-2026 · lo propuso Claude · decide
+  Yesid)*
+
+  **Respuesta de Yesid (27-10-2026):** «ya que tenemos en indenixador
+  trabajando y buscando los soportes se deberia traer ese soporte e incluso la
+  hoja y pagina de donde esta». Ninguna de las dos opciones: la frase nombra el
+  soporte real que encontró el indexador, con su hoja y su página. Cómo se
+  hace, y qué dice cuando el indexador no lo encuentra, va en
+  `bitacora/2026-10-27_1131_pendientes-del-27-10-soportes-con-pagina-dispensario-textos-.md`.
+
+  **Lo que escogió Yesid el 27-10-2026** (en el chat, entre las opciones que le
+  dio Claude):
+  - «Nombrarlo en el texto»: el texto dice el archivo y la página; el robot
+    sigue sin subir archivos;
+  - «Página del PDF»: la página contada desde 1, no el folio impreso;
+  - «…OBRA EN EL ARCHIVO»: «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO HEV
+    900006037 HUS552002, PÁGINA 3, DE LOS SOPORTES RADICADOS CON LA FACTURA.»;
+  - «Frase de MG-02»: si no se encuentra, «EL HOSPITAL PONE A DISPOSICIÓN DE LA
+    ENTIDAD <documento>», y la glosa queda marcada para revisar.
+
+  → *Sin preguntar:* así. Construido el 27-10 (`tools/glosas_dispensario/ubicar_pruebas.py`,
+  paso 3b del bot de lotes); falta el caso real
+  (`bitacora/2026-10-27_1252_p-117-el-soporte-se-nombra-con-su-archivo-y-pagina.md`).
 
 ### ADRES y demás
 
@@ -3050,6 +3249,19 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
   *(14-10-2026 · revisión en contra de MG-12 · decide Yesid)*
 
+- **P-112 · La hoja de recepción que llega sin la columna VALOR GLOSA.** Desde
+  el 24-10, si la columna del valor se llama distinto («VALOR GLOSA INICIAL»,
+  «VR GLOSA»…), la pantalla lo avisa y esas glosas no se mandan a la IA.
+  Quedan dos puntos que propuso Claude y que no ha confirmado Yesid:
+  - una glosa que ya estaba guardada conserva su valor, en vez de quedar en
+    $0. Antes quedaba en $0;
+  - el rescate de las 6 a. m. y el botón «Retomar la IA» todavía pueden
+    mandar a la IA una glosa en $0, porque queda RADICADA con su letrero.
+    ¿Deben saltarse las glosas en $0? Cada dictamen cuesta.
+
+  *Mientras tanto:* se conserva el valor guardado, y el rescate no se tocó.
+  *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
+
 ### Mesa de conciliación
 
 - **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,
@@ -3068,30 +3280,34 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   «INSTITUTO DE SEGUROS SOCIALES» sale ASEGURADORA. *Mientras tanto:* la
   casilla dice qué sugirió («Según la razón social (EPS)») y el gestor la
   cambia. *(19-10-2026 · revisión en contra · decide Yesid)*
-- **P-107 · La ratificación de la hoja de trabajo (columnas Y, Z, AA).** En la
-  hoja del 22-10, «VALOR TOTAL GLOSA RATIFICACION» es el total de la FACTURA,
-  repetido en cada renglón: $64.611.411 en 697 renglones de una misma factura.
-  En 7.764 renglones dice «#N/A». Ponerlo como «VALOR RATIFICADO» de cada
-  renglón inflaría el acta cientos de veces. *Mientras tanto:* no se lee.
-  ¿Se muestra como dato de la factura en la mesa? ¿Se reparte entre sus
-  renglones? ¿O no se usa? *(23-10-2026 · decide Yesid; es plata)*
-- **P-108 · Las demás columnas de la hoja de trabajo que no tienen dónde ir.**
-  Son SALDO (I), TIPO NOTIFICACION (J), GLOSA TOTAL SI/NO (K), las fechas de
-  objeción y de respuesta (L, M, N, X), las de ingreso y egreso (D, E) y la
-  nota débito (AE, AF). La nota débito dice «ND» en los 11.239 renglones. El
-  acta oficial no tiene casilla para ninguna de estas. *Mientras tanto:* no
-  se leen. ¿Quiere verlas en la mesa como datos de la factura, solo para
-  consulta? *(23-10-2026 · decide Yesid)*
-- **P-109 · Una mesa de 11.239 renglones en pantalla.** La hoja del 22-10 trae
-  11.239 renglones de 73 facturas; la mesa más grande hasta hoy tenía unos
-  1.300. El servidor la abre en unos 27 s, pero la pantalla dibuja todos los
-  renglones de una vez: medido en Chromium, unos 40 s, y otro tanto cada vez
-  que se vuelve a dibujar. *Lo propone Claude:* que la mesa muestre una
-  factura a la vez (las 73 en una lista, se abre una y se trabajan sus
-  renglones), o páginas de unos 300 renglones. *Mientras tanto:* para esta
-  hoja, «Armar y descargar acta» da el Excel en unos 25 s. *(23-10-2026 ·
-  decide Yesid)*
+- **P-110 · Las descripciones muy largas en el PDF del acta.** Con la hoja de
+  trabajo del 22-10, 1.239 descripciones pasan de 5.000 letras, y la más larga
+  tiene 32.680. En el PDF, cada una de esas ocupa varias páginas.
+  - Con 400 renglones reales salen 260 páginas, en 8,4 s en el contenedor.
+  - Con 1.600 salen 1.005 páginas en 35,6 s, y el tiempo crece al mismo paso
+    que los renglones.
+  - La mesa entera (11.239) daría unas 7.000 páginas, en unos 4 minutos en el
+    contenedor y bastante más en el PC.
+  - La primera cifra que se anotó, unas 12.900, estaba inflada: la mitad eran
+    páginas con solo la fila de títulos, un defecto que ya se arregló.
+  - El Excel del acta sí lleva el texto completo.
 
+  Falta que Yesid decida cómo va ese texto en el PDF que se firma:
+  - (a) completo, como hoy;
+  - (b) cortado a un largo fijo, con «… (texto completo en el acta en Excel)»;
+  - (c) otra forma.
+
+  Es un documento legal, así que no lo decide Claude. *Mientras tanto:*
+  completo, como hoy; el PDF ya no se cae, solo tarda (va por detrás, con su
+  contador). *(23-10-2026 · `bitacora/2026-10-23_1143_conciliacion-lo-pesado-por-detras-…`
+  · decide Yesid)*
+- **P-113 · Al cerrar la mesa, ¿cambia la glosa?** Hoy cerrar la mesa congela
+  el acta y aprende la tipificación, pero la glosa sigue con su estado y su
+  valor aceptado de antes. Desde el 24-10 el expediente y el Centro Documental
+  muestran la mesa con lo que quedó en el renglón (acepta IPS, levanta EPS,
+  ratificado). Falta que Yesid decida si, al cerrar, la glosa debe pasar a
+  CONCILIADA y llevar el valor que aceptó el hospital. *Mientras tanto:* no se
+  cambia nada de la glosa. *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · decide Yesid)*
 ### Analizar glosa
 
 - **P-83 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale
@@ -3290,3 +3506,104 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   «… PERTINENCIA EN CONCILIACIÓN». Eso ya se arregló: esa frase ya no cuenta como
   etapa. *Mientras tanto:* manda el texto. *(20-10-2026 · caso de Yesid ·
   decide Yesid)*
+
+- **P-114 · Los comentarios del equipo en «Analizar».** Las funciones que
+  pintan y envían los comentarios de una glosa existen, pero en la pantalla no
+  hay dónde pintarlos: no está la caja. Ni la versión más vieja disponible, del
+  06-10, la tenía. En la mesa de conciliación sí se ven. Falta que Yesid decida:
+  - (a) poner la caja en la pestaña «Herramientas» del resultado;
+  - (b) retirar esas funciones de la pantalla. Las rutas del motor se dejan.
+
+  *Mientras tanto:* nada cambia. *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · decide Yesid)*
+- **P-115 · El otrosí de la carpeta `FIDEICOMISO`.** Yesid dijo el 26-10
+  que en el fideicomiso «esta fomag y esta PPL» (lo demás de esta pregunta
+  quedó en MG-13). Esa carpeta de `CONTRATOS VIGENCIA ANTERIOR` tiene un solo
+  archivo, «Otrosí prorroga y adicion-8 (1) (1) (1).pdf», y el nombre no dice
+  de cuál de los dos es. Puede ser el otrosí 8 de PPL: en su carpeta están el
+  5, el 7, el 9 y el 10, y no el 8. Pero no está comprobado.
+
+  *Mientras tanto:* queda como «FIDEICOMISO», aparte, y no se ve en la
+  pantalla. Ninguna propuesta cambia. *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*
+
+  27-10-2026: Yesid pidió «volver a enviar los codigos del cmd para asi salir
+  de dudas y leer los pdf». Subió el PDF y se leyó: es el **OTROSÍ n.° 13 al
+  contrato IPS-001B-2022**, entre el Patrimonio Autónomo Fondo de Atención en
+  Salud PPL 2024 (Fiduprevisora) y el HUS, firmado el 31-05-2024, que prorroga
+  el contrato 2 meses desde el 01-06-2024. **Es de PPL.** La carpeta
+  `FIDEICOMISO` va con PPL (resuelta: lo dice el documento).
+- **P-116 · ¿«DISPENSARIO MEDICO BUCARAMANGA» en todo el motor?** Yesid pidió
+  el 26-10 que «las de dispensario deben decir, DISPENSARIO MEDICO
+  BUCARAMANGA porque tambien hay dispensario naval y aero». En «Contratos y
+  tarifas» ya se llama así. En el resto del motor (la malla, los dictámenes,
+  OBJECIONES y SIMED) sigue «DISPENSARIO MEDICO». Cambiarlo allá toca muchas
+  partes, y por eso no se hizo sin preguntar.
+
+  *Mientras tanto:* la pantalla traduce el nombre para buscar los números del
+  contrato en la malla. *(26-10-2026 · `bitacora/2026-10-26_1204_contratos-y-tarifas-anclados-al-share.md` · decide Yesid)*
+
+  **Respuesta de Yesid (27-10-2026):** «determinar». Lo determina Claude con el
+  mapa del motor; lo que se aplique queda como «lo propuso Claude» en la
+  bitácora del 27-10.
+
+  Lo que se aplicó el 27-10 (lo propuso Claude):
+  - por dentro sigue «DISPENSARIO MEDICO» (la base, la malla, las cláusulas y
+    el control de repetidas);
+  - lo que se lee dice «DISPENSARIO MEDICO BUCARAMANGA»: el papel, el texto del
+    dictamen, lo que lee la IA, el Excel radicable y el desplegable;
+  - la detección por texto ya no deja «DMBUG» como entidad;
+  - un dispensario de otra unidad (Nivel II Bogotá, Bahía Málaga, naval, aéreo)
+    no recibe el contrato 440-DIGSA, el texto fijo de tarifas ni la sigla DMBUG.
+
+  No se tocó el texto fijo «INTERPUESTA POR DMBUG», que es texto suyo, ni el
+  portal de los otros dispensarios, que sigue en SIMED sin comprobar.
+  *(27-10-2026 · `bitacora/2026-10-27_1131_pendientes-del-27-10-soportes-con-pagina-dispensario-textos-.md`)*
+- **P-118 · Los textos nuevos de tres errores.** Yesid, 27-10-2026: «ayudame a
+  corregir y dejar listo todos estos errores». La redacción la propuso Claude, y
+  falta que la confirme:
+  - **sin contrato, en el párrafo del tope:** «LA ENTIDAD TAMPOCO SEÑALA LA
+    NORMA DE LA QUE SALDRÍA EL TOPE QUE ALEGA. SE SOLICITA QUE LA PRECISE: SIN
+    ACUERDO DE VOLUNTADES, UN TOPE FIJADO POR LA ENTIDAD EN VÍA DE GLOSA NO ES
+    OPONIBLE AL PRESTADOR.» Ya no se citan los arts. 1602 C.C. y 871 C.Co., ni
+    el acuerdo modificatorio. En el texto fijo de TA sin contrato se quitó la
+    frase de esos dos artículos.
+  - **la TA aceptada sin un contrato que rija:** «ESTO CORRESPONDE A UN MAYOR
+    VALOR COBRADO FRENTE A LA TARIFA APLICABLE AL SERVICIO. SE AJUSTAN LOS
+    VALORES DANDO CUMPLIMIENTO A ESA TARIFA.»
+  - **sin cifra objetada:** «POR EL VALOR OBJETADO QUE CONSTA EN EL EXPEDIENTE».
+  - **lo objetado:** si la glosa solo trae lo cobrado y lo pactado, lo objetado
+    queda sin leer. Claude no tomó la diferencia: eso sería inventar la cifra.
+
+  *Mientras tanto:* así. Lo que lee la IA (TA-G01, las cláusulas de tarifa) no
+  se tocó: es de Jurídica (P-47). *(27-10-2026 · lo propuso Claude · confirma
+  Yesid)*
+
+### Consulta Normativa y Liquidador de tarifas
+
+- **P-119 · La lista de 132 normas sin verificar de la biblioteca.**
+  `consulta_normativa.py` lo dice desde el 26-08: la lista no está contrastada
+  norma por norma. Hay dos caminos:
+  - retirarla, y que la biblioteca busque en el corpus verificado del dictamen
+    (151 normas, 50 artículos con texto);
+  - dejarla, con el aviso que ya sale en pantalla desde el 27-10.
+
+  *Mientras tanto:* se deja, con el aviso, y con los títulos del Art. 56 y del
+  Art. 57 de la Ley 1438 corregidos al texto oficial. *(27-10-2026 · lo propuso
+  Claude · decide Yesid)*
+- **P-120 · Cuál manda para lo pactado en el liquidador.** Hoy sale de la tabla
+  de tarifas contratadas, la que se carga por Excel. No mira la malla ni el
+  contrato confirmado del share (MG-13 · 3). Si las fuentes no dicen lo mismo,
+  ¿cuál manda? ¿Y una casilla «Entidad» que llene sola el porcentaje del
+  contrato vigente? *Mientras tanto:* la tabla, como antes. *(27-10-2026 ·
+  decide Yesid)*
+- **P-121 · El SOAT 21106 «Comparativas de las regiones anteriores; al valor de
+  la región agregar».** ¿Se muestra sumado al de la región (21102 o 21105) o
+  suelto, como hoy ($45.200)? Es plata. *Mientras tanto:* suelto. *(27-10-2026
+  · decide Yesid)*
+- **P-122 · Liquidar 2025 y los contratos «SOAT SMLV»** (el Dispensario −20 %).
+  El liquidador solo conoce la UVB de 2026. Hacen falta la tabla y las unidades
+  oficiales de 2025. *Mientras tanto:* solo 2026. *(27-10-2026 · fuente: Yesid)*
+- **P-123 · 32 descripciones SOAT mezcladas con la del código vecino.** Vienen
+  de la lectura del escaneo de la Circular 047/2025; por ejemplo, el 32119 dice
+  «inseminación artificial) Consejería genética». Hay que releerlas contra el
+  PDF, con su UVB, y confirmar de qué trata la Circular 030 de 2013.
+  *(27-10-2026 · fuente: Yesid)*

@@ -175,8 +175,8 @@ extrapolar más allá de lo que el texto dice—. Cuarenta y una preguntas con p
 
 ### 5. Los simulacros oficiales del ICFES
 
-El banco de este sistema tiene 110 preguntas de práctica escritas siguiendo la
-estructura del Saber 11, y sirve para el entrenamiento diario. Pero **no son
+El banco de este sistema tiene 260 preguntas de práctica y 50 lecciones cortas,
+escritas siguiendo la estructura del Saber 11, y sirve para el entrenamiento diario. Pero **no son
 preguntas del examen real**. El ICFES publica cuadernillos de práctica gratis
 en su página: haz todos, completos y cronometrados, sobre todo en la fase 3.
 

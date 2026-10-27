@@ -555,6 +555,82 @@ def _buscar_fila_encabezado(
     return 0, {}
 
 
+def _textos_de_fila(ws, num_fila: int, tope: int = 30) -> list[str]:
+    """Los textos no vacíos de una fila del Excel (contada desde 1).
+
+    24-10-2026: cuando a una hoja le falta una columna, el aviso dice qué
+    encabezados se leyeron, para que el auditor vea de una vez cuál está
+    escrito distinto («VALOR GLOSA INICIAL», «VR GLOSA»…).
+    """
+    if num_fila < 1:
+        return []
+    for fila in ws.iter_rows(min_row=num_fila, max_row=num_fila, values_only=True):
+        textos = [re.sub(r"\s+", " ", str(c)).strip() for c in fila if c is not None]
+        return [t for t in textos if t][:tope]
+    return []
+
+
+def _aviso_hoja_sin_valor(
+    nombre_hoja: str, encabezados: list[str], en_cero: int, conservaron: int
+) -> str | None:
+    """El renglón de errores de una hoja de recepción sin la columna del valor.
+
+    24-10-2026: la hoja se acepta con que traiga FACTURA y VENCE; si la columna
+    del valor se llama distinto, todas sus glosas entraban en $0, se mandaban a
+    la IA y la pantalla decía «Importación completada» sin un solo aviso.
+    `en_cero`: las que quedaron en $0; `conservaron`: las que ya estaban
+    guardadas con su valor, que el archivo no tenía con qué cambiar.
+    """
+    total = en_cero + conservaron
+    if total == 0:
+        return None
+    partes = []
+    if en_cero:
+        partes.append(
+            "la glosa quedó en $0" if en_cero == 1 else f"las {en_cero} glosas quedaron en $0"
+        )
+    if conservaron:
+        partes.append(
+            "la glosa que ya estaba guardada conservó el valor que ya tenía"
+            if conservaron == 1
+            else f"las {conservaron} glosas que ya estaban guardadas conservaron el valor "
+            f"que ya tenían"
+        )
+    que_paso = "; ".join(partes)
+    ia = "No se mandó a la IA" if total == 1 else "Ninguna se mandó a la IA"
+    return (
+        f"Hoja '{nombre_hoja}': no encontré la columna VALOR GLOSA (encabezados leídos: "
+        f"{', '.join(encabezados) or 'ninguno'}). {que_paso[0].upper()}{que_paso[1:]}. "
+        f"{ia}: corrija el encabezado para que diga VALOR GLOSA y vuelva a subir el archivo."
+    )
+
+
+def _aviso_valor_de_fila(nombre_hoja: str, num_fila: int, factura: str, valor: float, crudo) -> str:
+    """El renglón de errores de una fila con el valor negativo o en $0.
+
+    24-10-2026: solo se avisa. La fila entra con el valor que trae, sin
+    borrarla ni cambiarla: el valor es de la entidad, y si está mal lo
+    corrige quien manda el archivo.
+    """
+    from app.services.mesa_conciliacion import pesos_del_texto
+
+    if valor < 0:
+        como = f"viene negativo (-{pesos_del_texto(abs(valor))})"
+    else:
+        texto = re.sub(r"\s+", " ", str(crudo)).strip() if crudo is not None else ""
+        if not texto:
+            como = "viene vacío, así que la glosa entró en $0"
+        elif isinstance(crudo, (int, float)) or re.fullmatch(r"[\s$0.,-]+", texto):
+            como = "viene en $0"
+        else:
+            como = f"se leyó como $0 (la celda dice «{texto[:40]}»)"
+    return (
+        f"Hoja '{nombre_hoja}', fila {num_fila} (factura {factura}): el VALOR GLOSA {como}. "
+        f"La fila se importó así: revise el valor en el archivo de la entidad antes de "
+        f"responder la glosa."
+    )
+
+
 def _a_fecha(valor) -> Optional[datetime]:
     """Acepta datetime, date, o string con varios formatos comunes."""
     if valor is None or valor == "":
@@ -1174,6 +1250,12 @@ class RecepcionService:
         total_procesadas = 0
         for tipo, nombre_hoja, fila_header, indices in plan:
             ws = wb[nombre_hoja]
+            # 24-10-2026: si la hoja de recepción no trae la columna del valor,
+            # el aviso dice qué encabezados se leyeron (se leen antes de abrir
+            # el recorrido de las filas).
+            encabezados_sin_valor = None
+            if tipo == "RECEPCION" and "valor_glosa" not in indices:
+                encabezados_sin_valor = _textos_de_fila(ws, fila_header)
             # Re-iterar desde la fila siguiente al encabezado detectado
             filas = ws.iter_rows(values_only=True)
             for _ in range(fila_header):
@@ -1198,6 +1280,7 @@ class RecepcionService:
                     hoy=hoy,
                     hoja_es_ratificada=hoja_es_ratificada,
                     nombre_hoja=nombre_hoja,
+                    encabezados_sin_valor=encabezados_sin_valor,
                 )
             else:  # CONCEPTOS
                 logger.info(
@@ -1324,8 +1407,20 @@ class RecepcionService:
         hoy: datetime,
         hoja_es_ratificada: bool,
         nombre_hoja: str,
+        encabezados_sin_valor: list[str] | None = None,
     ):
         """Procesa las filas de una hoja individual."""
+        # 24-10-2026: la hoja se acepta con que traiga FACTURA y VENCE, y la
+        # columna del valor solo se reconoce si se llama «VALOR GLOSA» o
+        # «VALOR». Con «VALOR GLOSA INICIAL», «VR GLOSA» o «VALOR OBJETADO»
+        # todas las glosas entraban en $0, se mandaban a la IA (cada dictamen
+        # cuesta) y la pantalla decía «Importación completada». No se agregan
+        # nombres de columna a ciegas: se avisa, una vez por hoja, y esas
+        # glosas no van a la IA hasta que el archivo llegue con su valor.
+        sin_valor = "valor_glosa" not in indices
+        en_cero = 0  # glosas de esta hoja que quedaron en $0
+        conservaron = 0  # ya guardadas con su valor, que el archivo no cambia
+        pos_aviso_hoja = len(resumen.errores)
         for num_fila, fila in enumerate(filas, start=2):
             if all(c is None or str(c).strip() == "" for c in fila):
                 continue
@@ -1390,6 +1485,18 @@ class RecepcionService:
                     resumen.errores.append(f"Fila {num_fila}: fechas VENCE/RECEPCION inválidas")
                     continue
 
+                # 24-10-2026: un valor negativo o en $0 se avisa, fila por fila,
+                # pero la fila entra igual y con el valor que trae. Si a la hoja
+                # le falta la columna, el aviso es uno solo para toda la hoja.
+                # Revisión en contra del mismo día: el aviso se escribe al
+                # terminar la fila, y solo si ese valor de verdad quedó
+                # guardado; una glosa ya contestada conserva el suyo.
+                aviso_valor = None
+                if not sin_valor and (valor < 0 or abs(valor) < 0.005):
+                    aviso_valor = _aviso_valor_de_fila(
+                        nombre_hoja, num_fila, factura, valor, _get("valor_glosa")
+                    )
+
                 # Flag del técnico para saltar extemporaneidad (ej. PPL/FOMAG con régimen especial)
                 skip_extemporaneidad = _no_aplicar_extemporaneidad(observacion_tecnico)
 
@@ -1446,6 +1553,11 @@ class RecepcionService:
                     )
 
                     dictamen = dictamen_pendiente(nota_obs)
+
+                # 24-10-2026: sin la columna del valor la IA respondería una glosa
+                # de $0 que no es de $0. No se manda; entra igual, con su letrero.
+                if sin_valor:
+                    requiere_ia = False
 
                 # Upsert por (factura + consecutivo_dgh) o solo factura si no hay consecutivo
                 q = self.db.query(GlosaRecord).filter(GlosaRecord.factura == factura)
@@ -1519,6 +1631,10 @@ class RecepcionService:
                         )
                         if existente.id is not None:
                             resumen.glosas_ids_todas.append(existente.id)
+                        if sin_valor:
+                            en_cero += 1  # duplicada con $0: ya estaba en $0
+                        if aviso_valor:  # idéntica: el valor guardado es el del archivo
+                            resumen.errores.append(aviso_valor)
                         continue
                     # Distinto en algún campo → actualizar (posible reimportación con correcciones)
                     respetar = glosa_ya_trabajada(existente)
@@ -1554,7 +1670,13 @@ class RecepcionService:
                             resumen.registrar_contestada_para_revisar(
                                 existente, "ratificada_sin_etapa", valor
                             )
-                        elif abs(float(existente.valor_objetado or 0) - float(valor)) >= 0.01:
+                        elif (
+                            not sin_valor
+                            and abs(float(existente.valor_objetado or 0) - float(valor)) >= 0.01
+                        ):
+                            # Sin la columna del valor el archivo no trae valor:
+                            # no es que la entidad lo haya cambiado a $0
+                            # (24-10-2026).
                             resumen.registrar_contestada_para_revisar(existente, "valor", valor)
                         for k in DATOS_DE_LA_RECEPCION:
                             if k in campos and campos[k] is not None:
@@ -1566,7 +1688,14 @@ class RecepcionService:
                         valor = float(existente.valor_objetado or 0)
                     else:
                         for k, v in campos.items():
+                            # 24-10-2026: si la hoja no trae la columna del
+                            # valor, el $0 no es un dato de la entidad: no pisa
+                            # el valor que la glosa ya tenía guardado.
+                            if sin_valor and k == "valor_objetado":
+                                continue
                             setattr(existente, k, v)
+                        if sin_valor:
+                            valor = float(existente.valor_objetado or 0)
                     resumen.actualizadas += 1
                     if existente.id is not None:
                         if requiere_ia:
@@ -1582,6 +1711,13 @@ class RecepcionService:
                             resumen.glosas_ids_para_auto_responder.append(nueva.id)
                         resumen.glosas_ids_todas.append(nueva.id)
 
+                if sin_valor:
+                    if abs(valor) < 0.005:
+                        en_cero += 1
+                    else:
+                        conservaron += 1
+                if aviso_valor and (valor < 0 or abs(valor) < 0.005):
+                    resumen.errores.append(aviso_valor)
                 resumen.total += 1
                 # 20-08-2026. Estos dos se contaban arriba, al clasificar la
                 # fila — ANTES de saber si la fila iba a entrar. Una fila que
@@ -1640,6 +1776,19 @@ class RecepcionService:
                 resumen.errores.append(f"Fila {num_fila}: {e}")
                 logger.warning(f"Error procesando fila {num_fila}: {e}")
                 continue
+
+        if sin_valor:
+            aviso = _aviso_hoja_sin_valor(
+                nombre_hoja, encabezados_sin_valor or [], en_cero, conservaron
+            )
+            if aviso:
+                # Primero el aviso de la hoja, antes de los de sus filas: es la
+                # causa de todo lo demás.
+                resumen.errores.insert(pos_aviso_hoja, aviso)
+                logger.warning(
+                    f"Hoja '{nombre_hoja}' sin columna VALOR GLOSA — {en_cero} glosas en $0, "
+                    f"{conservaron} conservaron su valor; ninguna va a la IA"
+                )
 
         try:
             self.db.commit()

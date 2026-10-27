@@ -36,6 +36,14 @@ Qué hace, en orden:
   7. Convierte las evidencias de la corrida (los .png del robot) en el PDF
      del paquete <GI>_EVIDENCIAS.pdf y deja todo dentro de la carpeta GI.
 
+Contrato 440 (DS-09): rigió hasta el 30-07-2026. Por defecto el bot NO lo
+nombra: gen_lote.py redacta sin contrato y el paso 5 no agrega los párrafos que
+lo citan (el tarifario y el de cada escenario del cotejo). Sí agrega lo leído
+en el PDF, salvo en los escritos que defienden la tarifa, que van sin cifras
+(DS-08). El cotejo queda en la hoja COTEJO DE COBRO solo como consulta.
+`--con-contrato` es para lotes con servicios hasta el 30-07-2026 y vuelve a
+citar el contrato.
+
 Reglas: piloto antes de masivo (use --piloto HUS...), credenciales del portal
 solo por variables de entorno (SIMED_USER / SIMED_PASSWORD), y español claro.
 """
@@ -152,19 +160,108 @@ def buscar_pdf_factura(fac: str, rutas: list[str]) -> Path | None:
     return buscar_en_indice(indexar_soportes(rutas), fac)
 
 
-def frase_anclaje(fac: str, datos: dict) -> str | None:
-    """SOLO con datos extraídos del PDF. Sin paciente ni total no hay frase."""
-    partes = [f"LA FACTURA {fac}"]
-    if datos.get("paciente"):
-        partes.append(f"EXPEDIDA A NOMBRE DEL PACIENTE {datos['paciente']}")
-    if datos.get("total"):
-        partes.append(f"POR VALOR TOTAL DE ${datos['total']:,.0f}".replace(",", "."))
-    if len(partes) == 1:
-        return None
-    return (
-        ", ".join(partes) + ", SE ANEXA COMO SOPORTE DE LA PRESENTE RESPUESTA "
-        "JUNTO CON SUS ANEXOS DE RADICACION."
+def _tipo_de_la_plantilla(tipo: str) -> str:
+    """La plantilla del motor de una línea del dump. «FACTURA DE COMPRA (X) ->
+    MATERIALES» es la plantilla MATERIALES; el texto del 17-09 solo, ninguna."""
+    t = str(tipo or "")
+    return t.split("->")[-1].strip() if "->" in t else t
+
+
+def poner_pruebas_en_excel(
+    ruta_excel: Path, lineas: list[dict], indice: dict[str, list[Path]]
+) -> tuple[int, int]:
+    """Paso 3b (P-117): nombra cada soporte que invoca la respuesta con el archivo
+    y la página del PDF donde está, y deja para revisar lo que no se halló.
+
+    Yesid, 27-10-2026: el soporte se nombra, no se sube (el robot corre
+    `--sin-soportes`); con la página del PDF; si no se halla, la frase de MG-02 y
+    la glosa marcada. Cambia solo la oración de las pruebas que puso el motor;
+    además escribe la hoja «SOPORTES CITADOS» para comprobarlo a ojo.
+    Devuelve (soportes citados, glosas que quedaron para revisar).
+    """
+    from openpyxl import load_workbook
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    from glosa_motor import DOCUMENTOS_QUE_INVOCA, con_las_pruebas
+    from ubicar_pruebas import aviso_de_lo_no_hallado, leer_pdfs, ubicar_pruebas
+
+    con_pruebas = [
+        d for d in lineas if _tipo_de_la_plantilla(d.get("tipo")) in DOCUMENTOS_QUE_INVOCA
+    ]
+    if not con_pruebas:
+        return 0, 0
+    facturas = sorted({d["factura"] for d in con_pruebas})
+    print(
+        f"      Buscando los soportes que se nombran, en los PDF de {len(facturas)} factura(s)..."
     )
+    leidos_por_factura = {}
+    for n, fac in enumerate(facturas, 1):
+        rutas = indice.get(factura_corta(fac), [])
+        leidos_por_factura[fac] = leer_pdfs(rutas)
+        print(f"        {n}/{len(facturas)} {fac}: {len(leidos_por_factura[fac])} PDF con texto")
+
+    hallados: dict[tuple[str, int], tuple[str, dict]] = {}
+    for d in con_pruebas:
+        tipo = _tipo_de_la_plantilla(d["tipo"])
+        hallados[(d["factura"], d["num"])] = (
+            tipo,
+            ubicar_pruebas(tipo, leidos_por_factura.get(d["factura"], []), d.get("cups", "")),
+        )
+
+    wb = load_workbook(ruta_excel)
+    ws = wb["Respuestas Glosa"]
+    for fila in ws.iter_rows(min_row=2):
+        clave = (str(fila[0].value or "").strip(), int(fila[1].value or 0))
+        if clave in hallados:
+            tipo, h = hallados[clave]
+            fila[7].value = con_las_pruebas(str(fila[7].value or ""), tipo, h)
+    por_revisar = 0
+    if "CONTROL" in wb.sheetnames:
+        for fila in wb["CONTROL"].iter_rows(min_row=2):
+            clave = (str(fila[0].value or "").strip(), int(fila[1].value or 0))
+            if clave not in hallados or fila[5].value != "Respuestas Glosa":
+                continue
+            aviso = aviso_de_lo_no_hallado(*hallados[clave])
+            if aviso:
+                por_revisar += 1
+                fila[6].value = " ".join(x for x in (fila[6].value, aviso) if x)
+
+    if "SOPORTES CITADOS" in wb.sheetnames:
+        del wb["SOPORTES CITADOS"]
+    hoja = wb.create_sheet("SOPORTES CITADOS")
+    hoja.append(
+        ["Factura", "# Objeción", "Plantilla", "Documento", "Archivo", "Página", "Cómo se halló"]
+    )
+    for celda in hoja[1]:
+        celda.font = Font(bold=True, color="FFFFFF")
+        celda.fill = PatternFill("solid", fgColor="1F4E78")
+    citados = 0
+    for (fac, num), (tipo, h) in sorted(hallados.items()):
+        documentos, _alt = DOCUMENTOS_QUE_INVOCA[tipo]
+        for documento in documentos:
+            if documento in h:
+                citados += 1
+                hoja.append(
+                    [
+                        fac,
+                        num,
+                        tipo,
+                        documento,
+                        h[documento]["archivo"],
+                        h[documento]["pagina"],
+                        f"Título «{h[documento]['termino']}» en esa página",
+                    ]
+                )
+            else:
+                hoja.append(
+                    [fac, num, tipo, documento, None, None, "No se halló: va la frase de MG-02"]
+                )
+    for i, ancho in enumerate([16, 10, 20, 34, 48, 8, 44], 1):
+        hoja.column_dimensions[get_column_letter(i)].width = ancho
+    hoja.freeze_panes = "A2"
+    wb.save(ruta_excel)
+    return citados, por_revisar
 
 
 def _plata(v) -> str:
@@ -263,6 +360,14 @@ def _reparto(cotejo: dict) -> str:
 def es_concepto_de_tarifas(codigo_glosa: str) -> bool:
     """Las causales TA**** del manual único de glosas son las de tarifas."""
     return str(codigo_glosa or "").strip().upper().startswith("TA")
+
+
+def defiende_la_tarifa(detalle: str) -> bool:
+    """¿El escrito de gen_lote.py defiende la tarifa? Entonces va sin cifras
+    (DS-08), aunque el código de la glosa no sea TA: «… ADEMÁS MVC», o la
+    entidad alega que no hay acuerdo."""
+    t = str(detalle or "").upper()
+    return "Y NO A UN MAYOR VALOR COBRADO" in t or "NO EXISTIRÍA UN ACUERDO DE VOLUNTADES" in t
 
 
 def parrafo_tarifario(cups: str, servicio: str, tarifa: dict | None) -> str | None:
@@ -718,6 +823,14 @@ def main() -> int:
         "--con-cabeza", action="store_true", help="Mostrar el navegador en el cargue"
     )
     parser.add_argument(
+        "--con-contrato",
+        action="store_true",
+        help=(
+            "Solo para servicios hasta el 30-07-2026: los textos citan el contrato 440 "
+            "(DS-09). Sin esta bandera ningún texto lo nombra."
+        ),
+    )
+    parser.add_argument(
         "--tarifario-servicios",
         type=Path,
         default=Path(BASE_DEFECTO) / "TARIFARIO_440" / "6.2 PRECIOS DE REFERENCIA.xlsx",
@@ -730,10 +843,25 @@ def main() -> int:
         help="Anexos de medicamentos y dispositivos del contrato 440 (CUM)",
     )
     args = parser.parse_args()
+    if args.redactar_aceptacion and not args.con_contrato:
+        print(
+            "--redactar-aceptacion solo sirve con --con-contrato: la aceptación se calcula "
+            "contra la tarifa del contrato 440, que no rige desde el 31-07-2026 (DS-09)."
+        )
+        return 1
     # gen_lote.py corre desde otra carpeta: las rutas relativas que escriba el
     # auditor deben quedar absolutas antes de pasárselas.
     args.excel = args.excel.expanduser().resolve()
     args.base = args.base.expanduser().resolve()
+    # 27-10-2026, en el PC: con una ruta que no existía, el bot creaba la carpeta
+    # del paquete y gen_lote.py reventaba con un error de openpyxl en inglés.
+    if not args.excel.is_file() or args.excel.suffix.lower() not in (".xlsx", ".xlsm"):
+        print(
+            f"No encuentro el export del lote (un .xlsx): {args.excel}\n"
+            "Revise la ruta, póngala entre comillas, y si el archivo es .xls ábralo en "
+            "Excel y guárdelo como .xlsx."
+        )
+        return 1
 
     asegurar_dependencias()
     from extraer_factura_pdf import extraer_datos_factura
@@ -753,7 +881,8 @@ def main() -> int:
     dump = carpeta_gi / f"dump_{gi}.json"
     print("[2/7] Generando respuestas con gen_lote.py (directriz CL incluida)...")
     r = subprocess.run(
-        [sys.executable, str(AQUI / "gen_lote.py"), str(args.excel), str(excel_resp), str(dump)],
+        [sys.executable, str(AQUI / "gen_lote.py"), str(args.excel), str(excel_resp), str(dump)]
+        + (["--con-contrato"] if args.con_contrato else []),
         cwd=AQUI,
     )
     if r.returncode != 0 or not excel_resp.is_file():
@@ -813,6 +942,14 @@ def main() -> int:
         ensure_ascii=False,
         indent=1,
     )
+    # 3b. P-117: cada soporte que nombra la respuesta, con su archivo y su página.
+    citados, por_revisar = poner_pruebas_en_excel(excel_resp, lineas, indice_soportes)
+    if citados or por_revisar:
+        print(
+            f"      Soportes nombrados con archivo y página: {citados}. Glosas con algún soporte "
+            f"que no se halló (van con «el hospital pone a disposición…»): {por_revisar} — "
+            "ver la columna Aviso de CONTROL y la hoja SOPORTES CITADOS."
+        )
 
     # 4. COTEJO DE COBRO: ¿de verdad se está cobrando de más?
     # Va ANTES de redactar porque el texto de la respuesta depende del
@@ -919,6 +1056,11 @@ def main() -> int:
             "SIGUE CON VALOR ACEPTADO EN 0: la aceptación la decide usted en la hoja "
             "'COTEJO DE COBRO'."
         )
+        if not args.con_contrato:
+            print(
+                "      OJO: esa sugerencia está calculada contra la tarifa del Anexo 6.2 del "
+                "contrato 440, que no rige para servicios desde el 31-07-2026 (DS-09)."
+            )
 
     # 5. LA REDACCIÓN, por escenario: el argumento de cada respuesta lo dicta
     # el veredicto del cotejo (a tarifa / vigencia 2026 / sobrecobro real), y
@@ -931,9 +1073,28 @@ def main() -> int:
     con_pdf = 0
     for d in lineas:
         clave = (d["factura"], d["num"])
+        if str(d.get("tipo", "")).startswith("FACTURA DE COMPRA"):
+            # DS-10: el texto del 17-09 va tal cual. Además no trae el
+            # encabezado «OBJETADO BAJO EL CONCEPTO X:» donde entra el párrafo.
+            continue
         datos = extraidos.get(d["factura"])
         servicio_pdf = servicios_hallados.get(clave)
         cot = cotejos[clave]
+        if not args.con_contrato:
+            # DS-09: el párrafo tarifario y el de cada escenario citan el 440.
+            # Queda lo leído en el PDF, sin la tarifa del anexo, y no en los
+            # escritos que defienden la tarifa, que van sin cifras (DS-08).
+            if es_concepto_de_tarifas(d.get("code", "")) or defiende_la_tarifa(
+                d.get("detalle", "")
+            ):
+                continue
+            parrafo = parrafo_evidencia(
+                datos, servicio_pdf, None, int(d.get("valor") or 0), d.get("cups", "")
+            )
+            if parrafo:
+                aperturas[clave] = parrafo
+                con_pdf += 1 if datos else 0
+            continue
         if es_concepto_de_tarifas(d.get("code", "")):
             # Directriz del auditor (07-09-2026): en las glosas de tarifas la
             # respuesta va SIN cifras. Ver `parrafo_tarifario`.
@@ -993,6 +1154,11 @@ def main() -> int:
                 "aceptación en el texto que se sube: está en la columna RESPUESTA SUGERIDA. "
                 "Para que el texto la lleve, corra con --redactar-aceptacion."
             )
+    elif not args.con_contrato:
+        print(
+            "[5/7] Sin nombrar el contrato (DS-09): las respuestas van con el texto de "
+            "gen_lote.py; el cotejo contra el 440 queda solo como consulta en la hoja."
+        )
     else:
         print("[5/7] Sin datos de PDF ni tarifas: las respuestas van con el texto del motor.")
     if sin_pdf:

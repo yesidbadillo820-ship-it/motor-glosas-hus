@@ -81,7 +81,7 @@
       "enunciado": "A partir de los datos, ¿qué explica que la energía disponible disminuya tanto en cada nivel?",
       "opciones": [
         "La mayor parte de la energía se pierde como calor y en el metabolismo.",
-        "Los organismos de cada nivel son cada vez más pequeños.",
+        "Los organismos de cada nivel son cada vez más pequeños y gastan menos energía.",
         "Los consumidores terciarios comen menos que los herbívoros.",
         "La energía se acumula en los productores y no se transfiere."
       ],
@@ -97,10 +97,10 @@
       "dificultad": 5,
       "enunciado": "En una isla azotada por vientos fuertes, con los años predominan los insectos con alas más cortas. La explicación evolutiva correcta es que",
       "opciones": [
-        "los insectos acortaron sus alas para resistir el viento.",
+        "los insectos acortaron sus alas a lo largo de su vida para resistir el viento.",
         "ya existían insectos de alas cortas y el viento favoreció su supervivencia.",
         "el viento desgastó las alas de los insectos y eso se heredó.",
-        "los insectos decidieron dejar de volar para no ser arrastrados."
+        "los insectos decidieron dejar de volar para no ser arrastrados por el viento."
       ],
       "correcta": 1,
       "explicacion": "La variación no la produce la necesidad: en la población ya había insectos con alas de distinto tamaño. El viento actúa como filtro, porque los de alas largas son arrastrados y dejan menos descendencia. Con las generaciones, la proporción de alas cortas aumenta. La selección natural escoge entre lo que ya existe.",
@@ -112,10 +112,10 @@
       "componente": "Biológico",
       "tema": "Homeostasis y regulación hormonal",
       "dificultad": 4,
-      "enunciado": "Después de almorzar, el nivel de glucosa en la sangre sube y minutos después vuelve a su valor normal. Esto ocurre porque el páncreas libera",
+      "enunciado": "Después de almorzar, el nivel de glucosa en la sangre sube y un par de horas después vuelve a su valor normal. Esto ocurre porque el páncreas libera",
       "opciones": [
         "adrenalina, que acelera el ritmo cardiaco.",
-        "glucagón, que libera glucosa desde el hígado.",
+        "glucagón, que hace que el hígado suelte hacia la sangre la glucosa que tiene guardada.",
         "insulina, que facilita la entrada de glucosa a las células.",
         "bilis, que descompone la glucosa en el intestino."
       ],
@@ -267,7 +267,7 @@
       "dificultad": 3,
       "enunciado": "El cloruro de sodio (NaCl) se forma cuando el sodio, un metal, cede un electrón al cloro, un no metal. Ese tipo de unión se llama enlace",
       "opciones": [
-        "covalente, porque los dos átomos comparten electrones.",
+        "covalente, porque el sodio y el cloro comparten un par de electrones.",
         "de hidrógeno, porque se forma un compuesto estable.",
         "metálico, porque uno de los elementos es un metal.",
         "iónico, porque hay transferencia de electrones entre los átomos."
@@ -350,12 +350,12 @@
       "componente": "Ciencia, tecnología y sociedad",
       "tema": "Diseño experimental",
       "dificultad": 4,
-      "contexto": "Un estudiante quiere saber si la cantidad de luz afecta el crecimiento del fríjol. Siembra cuatro materas idénticas, con la misma tierra, la misma cantidad de agua y la misma semilla, y las expone a distintas horas de luz al día. A las tres semanas mide la altura:\n\n| Matera | Horas de luz al día | Altura a las 3 semanas |\n|---|---|---|\n| 1 | 0 h | 4 cm |\n| 2 | 4 h | 11 cm |\n| 3 | 8 h | 19 cm |\n| 4 | 12 h | 20 cm |",
+      "contexto": "Un estudiante quiere saber si la cantidad de luz afecta el crecimiento del fríjol. Siembra cuatro materas idénticas, con la misma tierra, la misma cantidad de agua y la misma semilla, y las expone a distintas horas de luz al día. A las tres semanas seca cada planta y la pesa:\n\n| Matera | Horas de luz al día | Masa seca a las 3 semanas |\n|---|---|---|\n| 1 | 0 h | 0,3 g |\n| 2 | 4 h | 1,1 g |\n| 3 | 8 h | 1,9 g |\n| 4 | 12 h | 2,0 g |",
       "enunciado": "En el experimento del estudiante, la matera 1 (0 horas de luz) cumple la función de",
       "opciones": [
         "grupo control, para comparar contra la ausencia del factor estudiado.",
-        "variable dependiente, porque es la que se mide.",
-        "error experimental, porque la planta casi no creció.",
+        "variable dependiente, porque en ella se mide la masa que alcanza la planta.",
+        "error experimental, porque la planta casi no creció y el ensayo debe repetirse.",
         "muestra descartable, porque no aporta información."
       ],
       "correcta": 0,
@@ -368,16 +368,16 @@
       "componente": "Ciencia, tecnología y sociedad",
       "tema": "Interpretación de resultados",
       "dificultad": 5,
-      "contexto": "Un estudiante quiere saber si la cantidad de luz afecta el crecimiento del fríjol. Siembra cuatro materas idénticas, con la misma tierra, la misma cantidad de agua y la misma semilla, y las expone a distintas horas de luz al día. A las tres semanas mide la altura:\n\n| Matera | Horas de luz al día | Altura a las 3 semanas |\n|---|---|---|\n| 1 | 0 h | 4 cm |\n| 2 | 4 h | 11 cm |\n| 3 | 8 h | 19 cm |\n| 4 | 12 h | 20 cm |",
+      "contexto": "Un estudiante quiere saber si la cantidad de luz afecta el crecimiento del fríjol. Siembra cuatro materas idénticas, con la misma tierra, la misma cantidad de agua y la misma semilla, y las expone a distintas horas de luz al día. A las tres semanas seca cada planta y la pesa:\n\n| Matera | Horas de luz al día | Masa seca a las 3 semanas |\n|---|---|---|\n| 1 | 0 h | 0,3 g |\n| 2 | 4 h | 1,1 g |\n| 3 | 8 h | 1,9 g |\n| 4 | 12 h | 2,0 g |",
       "enunciado": "¿Cuál conclusión se puede sostener con los datos obtenidos?",
       "opciones": [
-        "A más horas de luz, el crecimiento aumenta siempre en la misma proporción.",
+        "A más horas de luz, el crecimiento aumenta siempre en la misma proporción, sin ningún límite.",
         "El crecimiento aumenta con la luz, pero el aumento se hace menor después de 8 horas.",
         "La luz no tiene ningún efecto sobre el crecimiento del fríjol.",
-        "Con 24 horas de luz la planta alcanzaría el doble de altura."
+        "Con 24 horas de luz la planta tendría el doble de masa que con 12 horas."
       ],
       "correcta": 1,
-      "explicacion": "De 0 a 4 horas la planta creció 7 cm, de 4 a 8 creció 8 cm, pero de 8 a 12 solo creció 1 cm. El efecto de la luz es claro, pero se va agotando: el crecimiento tiende a estabilizarse. Describir esa forma de la relación es leer bien los datos.",
+      "explicacion": "De 0 a 4 horas la masa aumentó 0,8 g, de 4 a 8 aumentó otros 0,8 g, pero de 8 a 12 solo 0,1 g. El efecto de la luz es claro, pero se va agotando: el crecimiento tiende a estabilizarse. Describir esa forma de la relación es leer bien los datos.",
       "trampa": "El distractor de las 24 horas extrapola más allá del rango medido. Un experimento solo permite concluir sobre las condiciones que efectivamente se probaron; lo que pase con 24 horas es una hipótesis, no un resultado."
     },
     {
@@ -413,6 +413,524 @@
       "correcta": 3,
       "explicacion": "El antibiótico elimina primero a las bacterias más sensibles. Si el tratamiento se corta, quedan vivas justamente las más resistentes, que ya no tienen con quién competir y se multiplican. Es selección natural ocurriendo en pocos días dentro del cuerpo del paciente.",
       "trampa": "El distractor de que «se acostumbran y aprenden» es la versión intuitiva y equivocada: una bacteria individual no cambia para adaptarse. Lo que cambia es la composición de la población, porque unas mueren y otras no."
+    },
+    {
+      "id": "CN-025",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "componente": "Biológico",
+      "tema": "Mitosis y meiosis",
+      "dificultad": 3,
+      "enunciado": "Una célula del testículo humano, con 46 cromosomas, realiza meiosis para formar espermatozoides. Al terminar el proceso completo, ¿qué células resultan?",
+      "opciones": [
+        "Dos células con 46 cromosomas cada una, idénticas a la original.",
+        "Cuatro células con 46 cromosomas cada una.",
+        "Cuatro células con 23 cromosomas cada una.",
+        "Dos células con 23 cromosomas cada una."
+      ],
+      "correcta": 2,
+      "explicacion": "La meiosis tiene dos divisiones seguidas y reduce a la mitad el número de cromosomas: de una célula con 46 salen cuatro con 23. Así, cuando el espermatozoide (23) se une al óvulo (23), el cigoto vuelve a tener 46. La mitosis, en cambio, produce dos células idénticas a la original y es la que sirve para crecer y reparar tejidos.",
+      "trampa": "El distractor de las dos células idénticas con 46 cromosomas describe la mitosis, no la meiosis. Si los gametos tuvieran 46 cromosomas, cada generación duplicaría la cantidad: por eso la meiosis tiene que reducirla a la mitad."
+    },
+    {
+      "id": "CN-026",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "componente": "Biológico",
+      "tema": "Del ADN a las proteínas",
+      "dificultad": 3,
+      "enunciado": "Un fragmento de la cadena de ADN que se usa como molde tiene la secuencia TACGGA. ¿Qué secuencia tendrá el ARN mensajero que se transcribe a partir de ella?",
+      "opciones": [
+        "AUGCCU",
+        "ATGCCT",
+        "UACGGA",
+        "TACGGA"
+      ],
+      "correcta": 0,
+      "explicacion": "En la transcripción, el ARN se arma complementario a la cadena molde, con una diferencia: en el ARN no hay timina (T) sino uracilo (U). Así, la T del molde se aparea con A, la A con U, la C con G y la G con C: TACGGA da AUGCCU. Ese AUG inicial es, además, el codón con el que empieza la gran mayoría de las proteínas.",
+      "trampa": "El distractor «ATGCCT» aparea bien las bases, pero pone timina, que no existe en el ARN: sería una cadena de ADN complementaria. Y «UACGGA» solo cambia las T por U sin aparear. Haz siempre dos chequeos: ¿es complementaria? ¿tiene U en vez de T?"
+    },
+    {
+      "id": "CN-027",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "componente": "Biológico",
+      "tema": "Herencia ligada al sexo",
+      "dificultad": 5,
+      "enunciado": "El daltonismo se debe a un alelo recesivo ubicado en el cromosoma X. Una mujer de visión normal, cuyo padre era daltónico, tiene hijos con un hombre de visión normal. ¿Qué probabilidad hay de que un hijo VARÓN de la pareja sea daltónico?",
+      "opciones": [
+        "0 %, porque ninguno de los dos padres es daltónico.",
+        "50 %, porque el hijo varón recibe una de las dos X de la madre.",
+        "25 %, porque el daltonismo es recesivo y sale en uno de cada cuatro hijos.",
+        "100 %, porque el abuelo materno era daltónico y el nieto lo hereda."
+      ],
+      "correcta": 1,
+      "explicacion": "La mujer recibió de su padre daltónico una X con el alelo, así que es portadora (XD Xd, donde D es el alelo de la visión normal y d el del daltonismo) aunque vea bien. El hombre es XD Y. Un hijo varón recibe la Y del padre y una de las dos X de la madre, cada una con la misma probabilidad: la mitad de los hijos varones heredará la Xd y, como no tiene otra X que la compense, será daltónico.",
+      "trampa": "El distractor «25 %» es la probabilidad calculada sobre TODOS los hijos, varones y mujeres juntos: de cuatro hijos posibles, uno sería varón daltónico. Pero la pregunta ya fijó que es varón. Lee bien sobre qué grupo se calcula la probabilidad, porque eso cambia la respuesta."
+    },
+    {
+      "id": "CN-028",
+      "competencia": "Explicación de fenómenos",
+      "componente": "Biológico",
+      "tema": "Sistema inmunológico y vacunas",
+      "dificultad": 3,
+      "enunciado": "Una vacuna contiene virus inactivados, o partes de ellos, que no causan la enfermedad. Aun así, protege durante años porque",
+      "opciones": [
+        "mata directamente a los virus que entren al cuerpo después de aplicarla.",
+        "contiene antibióticos que permanecen en la sangre por mucho tiempo.",
+        "hace que el cuerpo deje de tener células que el virus pueda infectar.",
+        "el sistema inmunológico aprende a reconocer el virus y guarda células de memoria."
+      ],
+      "correcta": 3,
+      "explicacion": "La vacuna le presenta al sistema inmunológico las señas del microorganismo (sus antígenos) sin el peligro de la enfermedad. El cuerpo produce anticuerpos y, sobre todo, guarda linfocitos de memoria. Si el virus real llega después, la respuesta es tan rápida y fuerte que la infección no alcanza a enfermar a la persona, o lo hace de forma leve.",
+      "trampa": "El distractor de los antibióticos mezcla dos cosas: los antibióticos atacan bacterias, no virus, y no se quedan años en la sangre. La vacuna no trae un arma contra el microbio: entrena al cuerpo para que fabrique la suya."
+    },
+    {
+      "id": "CN-029",
+      "competencia": "Indagación",
+      "componente": "Biológico",
+      "tema": "Enzimas y temperatura",
+      "dificultad": 4,
+      "contexto": "En el laboratorio se midió qué porcentaje de una muestra de almidón descompone la amilasa de la saliva en 5 minutos, a distintas temperaturas:\n\n| Temperatura | Almidón descompuesto en 5 min |\n|---|---|\n| 10 °C | 15 % |\n| 25 °C | 45 % |\n| 37 °C | 90 % |\n| 50 °C | 40 % |\n| 70 °C | 2 % |",
+      "enunciado": "¿Qué explica mejor que la actividad de la enzima caiga casi a cero a 70 °C?",
+      "opciones": [
+        "El calor altera la forma de la enzima y esta deja de encajar con el almidón.",
+        "A mayor temperatura las moléculas se mueven más despacio y no se encuentran.",
+        "La enzima se gasta, porque cada molécula de enzima solo sirve para una reacción.",
+        "El almidón se evapora antes de que la enzima alcance a actuar sobre él."
+      ],
+      "correcta": 0,
+      "explicacion": "Las enzimas son proteínas, y su función depende de su forma: el sitio activo encaja con la sustancia como una llave en su cerradura. Entre 10 y 37 °C la actividad sube porque las moléculas se mueven más y chocan más. Por encima de la temperatura óptima, el calor deforma (desnaturaliza) la proteína y el encaje se pierde. Por eso una fiebre muy alta es peligrosa.",
+      "trampa": "El distractor de que las moléculas «se mueven más despacio» invierte el efecto de la temperatura: el calor las agita MÁS. Lo que explica la caída no es el movimiento, sino que la enzima perdió su forma. La subida y la bajada de la tabla tienen causas distintas."
+    },
+    {
+      "id": "CN-030",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "componente": "Biológico",
+      "tema": "Relaciones entre especies",
+      "dificultad": 2,
+      "enunciado": "Muchas orquídeas colombianas crecen sobre las ramas de árboles altos: así reciben más luz, pero no le quitan agua ni nutrientes al árbol, que no gana ni pierde nada. Esta relación es un ejemplo de",
+      "opciones": [
+        "parasitismo.",
+        "mutualismo.",
+        "comensalismo.",
+        "competencia."
+      ],
+      "correcta": 2,
+      "explicacion": "En el comensalismo una especie se beneficia y la otra no resulta ni beneficiada ni perjudicada. La orquídea es una epífita: usa al árbol solo como soporte. Si le sacara savia sería parasitismo, como hace el muérdago, y si ambos ganaran sería mutualismo, como la abeja y la flor.",
+      "trampa": "El distractor «parasitismo» atrae porque la orquídea vive encima de otro ser vivo. Pero vivir encima no es lo mismo que alimentarse de él. Para clasificar una relación, pregunta qué gana y qué pierde CADA especie."
+    },
+    {
+      "id": "CN-031",
+      "competencia": "Indagación",
+      "componente": "Biológico",
+      "tema": "Respiración y fermentación",
+      "dificultad": 4,
+      "contexto": "Un grupo de estudiantes preparó cuatro botellas con 200 mL de agua cada una, les puso un globo en la boca y anotó si el globo se infló después de una hora:\n\n| Botella | Contenido | Temperatura | ¿Se infló el globo? |\n|---|---|---|---|\n| 1 | Agua y levadura | 35 °C | No |\n| 2 | Agua y azúcar | 35 °C | No |\n| 3 | Agua, levadura y azúcar | 35 °C | Sí, mucho |\n| 4 | Agua, levadura y azúcar | 5 °C | Muy poco |",
+      "enunciado": "¿Qué par de botellas permite concluir que la levadura necesita azúcar para producir el gas?",
+      "opciones": [
+        "La 2 y la 3, porque en las dos hay azúcar.",
+        "La 3 y la 4, porque entre ellas solo cambia la temperatura.",
+        "La 2 y la 4, porque en ninguna de las dos se infló mucho el globo.",
+        "La 1 y la 3, porque entre ellas solo cambia la presencia de azúcar."
+      ],
+      "correcta": 3,
+      "explicacion": "Para atribuirle un efecto a un factor hay que comparar dos montajes que se diferencien SOLO en ese factor. Las botellas 1 y 3 tienen la misma agua, la misma levadura y la misma temperatura; la única diferencia es el azúcar, y solo con azúcar se produce gas. La levadura usa el azúcar como alimento y libera dióxido de carbono, el mismo gas que esponja el pan.",
+      "trampa": "El distractor de las botellas 2 y 3 sí muestra una diferencia, pero entre esas dos lo que cambia es la levadura, no el azúcar: sirven para otra conclusión (que el gas lo produce la levadura). Antes de escoger un par, nombra la única cosa que cambia entre ellos."
+    },
+    {
+      "id": "CN-032",
+      "competencia": "Explicación de fenómenos",
+      "componente": "Biológico",
+      "tema": "Sistema nervioso y actos reflejos",
+      "dificultad": 3,
+      "enunciado": "Al tocar por accidente una olla caliente, una persona retira la mano antes de alcanzar a sentir el dolor. Esto es posible porque",
+      "opciones": [
+        "el dolor viaja más rápido por los músculos que por los nervios.",
+        "la orden de retirar la mano la da la médula espinal, sin esperar al cerebro.",
+        "la piel se contrae por sí sola cuando detecta el calor.",
+        "el cerebro decide retirar la mano antes de recibir la señal de la piel."
+      ],
+      "correcta": 1,
+      "explicacion": "Es un acto reflejo. La señal del receptor de la piel viaja por una neurona sensitiva hasta la médula espinal, y allí mismo, a través de una neurona de conexión, se activa una neurona motora que ordena al músculo contraerse. Ese camino corto, el arco reflejo, es más rápido que subir hasta el cerebro. La sensación de dolor llega al cerebro un instante después, cuando la mano ya se movió.",
+      "trampa": "El distractor de que «el cerebro decide antes de recibir la señal» es imposible: nadie decide sobre algo de lo que todavía no tiene información. La clave es que en el reflejo el cerebro no da la orden; solo se entera después."
+    },
+    {
+      "id": "CN-033",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "componente": "Biológico",
+      "tema": "Tipos de células",
+      "dificultad": 3,
+      "enunciado": "Al observar al microscopio un organismo de una sola célula, se ve que tiene pared celular, ribosomas y ADN suelto en el citoplasma, pero no tiene núcleo ni mitocondrias. Ese organismo es",
+      "opciones": [
+        "una bacteria, porque es una célula procariota.",
+        "una levadura, porque es un hongo de una sola célula.",
+        "un organismo eucariota, porque tiene pared celular y ribosomas.",
+        "una ameba, porque es un ser de una sola célula."
+      ],
+      "correcta": 0,
+      "explicacion": "Lo que separa a los dos grandes tipos de células es el núcleo. Las procariotas, como las bacterias, no lo tienen: su ADN está libre en el citoplasma y carecen de organelos con membrana, como las mitocondrias. Las eucariotas (hongos como la levadura, protozoos como la ameba, plantas y animales) sí tienen núcleo. La pared celular y los ribosomas aparecen en los dos tipos de células, así que no sirven para distinguirlas.",
+      "trampa": "Los distractores de la levadura y la ameba aciertan en que son seres de una sola célula, pero ambas son eucariotas y tienen núcleo. Ser unicelular no es lo mismo que ser procariota: busca siempre el dato del núcleo."
+    },
+    {
+      "id": "CN-034",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "componente": "Físico",
+      "tema": "Movimiento uniformemente acelerado",
+      "dificultad": 3,
+      "enunciado": "Una moto parte del reposo y acelera de manera constante a 3 m/s² durante 4 segundos. ¿Qué distancia recorre en ese tiempo?",
+      "opciones": [
+        "12 m",
+        "48 m",
+        "7 m",
+        "24 m"
+      ],
+      "correcta": 3,
+      "explicacion": "Cuando un cuerpo parte del reposo con aceleración constante, la distancia es d = ½ · a · t². Reemplazando: ½ × 3 × 4² = ½ × 3 × 16 = 24 m. Otra forma de verlo: al final de los 4 segundos su velocidad es 3 × 4 = 12 m/s, pero arrancó en cero, así que su velocidad promedio fue 6 m/s, y 6 × 4 = 24 m.",
+      "trampa": "El distractor «48 m» sale de olvidar el ½, o de usar la velocidad final como si la moto la hubiera tenido desde el principio (12 × 4). Y «12 m» es el número de la velocidad final, que se mide en m/s y no en metros. Revisa siempre las unidades de lo que te piden."
+    },
+    {
+      "id": "CN-035",
+      "competencia": "Explicación de fenómenos",
+      "componente": "Físico",
+      "tema": "Tercera ley de Newton",
+      "dificultad": 4,
+      "enunciado": "Un camión de 10.000 kg choca de frente contra un carro de 1.000 kg. Durante el choque, ¿qué ocurre con las fuerzas que se ejercen el uno al otro?",
+      "opciones": [
+        "El camión le hace al carro una fuerza diez veces mayor que la que recibe de él.",
+        "Las dos fuerzas son iguales en tamaño, pero el carro sufre una aceleración diez veces mayor.",
+        "El carro no le hace ninguna fuerza al camión, porque es mucho más liviano.",
+        "Las dos fuerzas son iguales, y por eso los dos vehículos sufren la misma aceleración."
+      ],
+      "correcta": 1,
+      "explicacion": "Por la tercera ley de Newton, si el camión empuja al carro, el carro empuja al camión con una fuerza del mismo tamaño y en sentido contrario. Lo que cambia es el efecto: según la segunda ley, a = F ÷ m, y como el carro tiene la décima parte de la masa, su aceleración es diez veces mayor. Por eso el carro sale peor librado, aunque las fuerzas sean iguales.",
+      "trampa": "El distractor de que el camión hace «una fuerza diez veces mayor» es la intuición más común, y es falsa: confunde la fuerza con su efecto. Las fuerzas del par acción-reacción siempre son iguales; lo que es distinto son las masas, y por eso las aceleraciones."
+    },
+    {
+      "id": "CN-036",
+      "competencia": "Indagación",
+      "componente": "Físico",
+      "tema": "Interpretación de datos de movimiento",
+      "dificultad": 4,
+      "contexto": "Un ciclista se desplaza en línea recta por una ciclovía. Un compañero anota su posición cada segundo:\n\n| Tiempo (s) | Posición (m) |\n|---|---|\n| 0 | 0 |\n| 1 | 4 |\n| 2 | 8 |\n| 3 | 8 |\n| 4 | 8 |\n| 5 | 14 |\n| 6 | 20 |",
+      "enunciado": "¿Cuál afirmación describe correctamente el movimiento del ciclista?",
+      "opciones": [
+        "Entre los 2 y los 4 segundos avanzó con una rapidez constante de 8 m/s.",
+        "Mantuvo la misma rapidez durante los 6 segundos.",
+        "Estuvo detenido entre los 2 y los 4 segundos, y después se movió más rápido que al comienzo.",
+        "Entre los 4 y los 6 segundos se movió más despacio que en los dos primeros segundos."
+      ],
+      "correcta": 2,
+      "explicacion": "La rapidez se saca del cambio de posición en cada intervalo. De 0 a 2 s pasó de 0 a 8 m: 4 m/s. De 2 a 4 s la posición no cambió (siguió en 8 m): estuvo quieto. De 4 a 6 s pasó de 8 a 20 m, o sea 12 m en 2 s: 6 m/s. Después de la pausa fue más rápido que al principio.",
+      "trampa": "El distractor de los «8 m/s» lee la posición (8 m) como si fuera la rapidez. Que la posición se repita no significa que vaya rápido: significa que no se movió. En una tabla de posición lo que importa es cuánto CAMBIA el dato, no su valor."
+    },
+    {
+      "id": "CN-037",
+      "competencia": "Explicación de fenómenos",
+      "componente": "Físico",
+      "tema": "Circuitos en serie y en paralelo",
+      "dificultad": 3,
+      "enunciado": "En una casa se funde el bombillo de la cocina, pero los de la sala y los cuartos siguen encendidos. Esto ocurre porque los bombillos de la casa están conectados",
+      "opciones": [
+        "en paralelo, y cada uno tiene su propio camino para la corriente.",
+        "en serie, y la corriente pasa por todos, uno tras otro.",
+        "en paralelo, y por eso todos comparten un único camino para la corriente.",
+        "en serie, y el bombillo fundido deja pasar la corriente hacia los demás."
+      ],
+      "correcta": 0,
+      "explicacion": "En un circuito en paralelo cada aparato está en su propia rama, conectada directamente a la fuente: si una rama se abre, las demás siguen cerradas y la corriente sigue llegando. En serie hay un solo camino, y si un elemento se daña, el circuito entero queda abierto. Por eso las instalaciones de las casas se hacen en paralelo; además, así cada aparato recibe el mismo voltaje.",
+      "trampa": "El distractor de que en paralelo «comparten un único camino» acierta en el nombre, pero describe la conexión en serie. No basta con reconocer la palabra correcta: revisa que la razón que la acompaña también lo sea."
+    },
+    {
+      "id": "CN-038",
+      "competencia": "Explicación de fenómenos",
+      "componente": "Físico",
+      "tema": "Presión en los líquidos",
+      "dificultad": 4,
+      "enunciado": "El muro de la represa de una hidroeléctrica se construye mucho más grueso en la base que en la parte de arriba. La razón física es que",
+      "opciones": [
+        "el agua del fondo es mucho más densa porque está más fría.",
+        "la presión atmosférica es mayor en la base de la represa que en la parte de arriba.",
+        "en el fondo el agua se mueve más rápido y golpea el muro con más fuerza.",
+        "la presión del agua aumenta con la profundidad."
+      ],
+      "correcta": 3,
+      "explicacion": "La presión de un líquido depende de la profundidad: P = densidad × g × h. A cada metro que se baja hay más agua encima empujando, y en agua dulce la presión crece cerca de una atmósfera por cada 10 metros. La parte baja del muro soporta el mayor empuje, y por eso se refuerza. Lo que importa es la profundidad, no cuánta agua haya a lo ancho del embalse.",
+      "trampa": "El distractor de la presión atmosférica atrae porque habla de presión, pero el aire empuja casi igual arriba y abajo del muro, y por los dos lados. El que cambia mucho con la altura es el empuje del agua, que es unas 800 veces más densa que el aire."
+    },
+    {
+      "id": "CN-039",
+      "competencia": "Explicación de fenómenos",
+      "componente": "Físico",
+      "tema": "Refracción de la luz",
+      "dificultad": 3,
+      "enunciado": "Un lápiz metido en parte en un vaso con agua parece quebrado justo donde entra al agua. Este efecto se debe a que",
+      "opciones": [
+        "la luz rebota en la superficie del agua, como en un espejo, y regresa al ojo.",
+        "el agua ejerce presión sobre el lápiz y lo dobla un poco donde entra.",
+        "la luz cambia de rapidez y de dirección al pasar del agua al aire.",
+        "el vidrio del vaso absorbe parte de la luz que viene de la parte sumergida."
+      ],
+      "correcta": 2,
+      "explicacion": "La refracción es el cambio de dirección que sufre la luz cuando pasa de un medio a otro en el que viaja con distinta rapidez: en el agua va más despacio que en el aire. La luz que sale de la parte sumergida se desvía al salir, y el ojo la interpreta como si viniera en línea recta desde otro punto. Por eso una piscina parece menos profunda de lo que es.",
+      "trampa": "El distractor del espejo describe la reflexión, que es cuando la luz rebota y regresa al mismo medio. En la refracción la luz atraviesa la superficie y sigue, pero desviada. Reflexión: rebota; refracción: pasa y se desvía."
+    },
+    {
+      "id": "CN-040",
+      "competencia": "Indagación",
+      "componente": "Físico",
+      "tema": "El péndulo y el control de variables",
+      "dificultad": 5,
+      "contexto": "Una estudiante midió el tiempo que tarda un péndulo en ir y volver (su periodo), cambiando la masa que cuelga y la longitud del hilo:\n\n| Ensayo | Masa | Longitud del hilo | Periodo |\n|---|---|---|---|\n| 1 | 50 g | 1,00 m | 2,0 s |\n| 2 | 100 g | 1,00 m | 2,0 s |\n| 3 | 50 g | 0,25 m | 1,0 s |\n| 4 | 100 g | 0,25 m | 1,0 s |",
+      "enunciado": "¿Qué conclusión permiten sacar estos datos?",
+      "opciones": [
+        "El periodo depende de la masa: al duplicarla, el periodo se duplica.",
+        "El periodo no depende de la masa, y al cuadruplicar la longitud el periodo se duplica.",
+        "Al cuadruplicar la longitud, el periodo también se cuadruplica.",
+        "No se puede concluir nada, porque en el experimento se cambiaron dos variables."
+      ],
+      "correcta": 1,
+      "explicacion": "Los ensayos 1 y 2 solo cambian la masa (de 50 a 100 g) y el periodo sigue en 2,0 s: la masa no influye. Los ensayos 3 y 1 solo cambian la longitud: de 0,25 m a 1,00 m el hilo es cuatro veces más largo, y el periodo pasa de 1,0 a 2,0 s, el doble. El periodo crece con la raíz cuadrada de la longitud, y la raíz de 4 es 2.",
+      "trampa": "El distractor de que «no se puede concluir nada» suena prudente, pero es falso: aunque en el experimento se cambiaron dos variables, hay parejas de ensayos en las que solo cambia una. Busca esas parejas antes de rendirte. Y el de que el periodo «se cuadruplica» supone que todo es proporcional, sin hacer la cuenta con la tabla."
+    },
+    {
+      "id": "CN-041",
+      "competencia": "Explicación de fenómenos",
+      "componente": "Físico",
+      "tema": "Propagación del sonido",
+      "dificultad": 2,
+      "enunciado": "En la Luna no hay atmósfera. Dos astronautas que están a pocos metros, aunque griten dentro de sus cascos, no pueden oírse sin usar el radio, porque",
+      "opciones": [
+        "el sonido necesita un medio material, como el aire, para propagarse.",
+        "en la Luna el sonido viaja tan rápido que el oído no alcanza a captarlo.",
+        "la gravedad de la Luna es demasiado débil para mover el sonido.",
+        "el frío de la Luna congela las ondas sonoras."
+      ],
+      "correcta": 0,
+      "explicacion": "El sonido es una onda mecánica: viaja porque unas partículas empujan a las vecinas. Sin aire entre los dos astronautas no hay partículas que transmitan la vibración, y el sonido no llega. El radio sí funciona porque usa ondas electromagnéticas, que pueden viajar en el vacío, igual que la luz del Sol que llega a la Tierra.",
+      "trampa": "El distractor de la gravedad débil mezcla un dato cierto de la Luna con una causa que no tiene relación. Al sonido no lo mueve la gravedad, sino el choque entre partículas: donde no hay materia, no hay sonido."
+    },
+    {
+      "id": "CN-042",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "componente": "Químico",
+      "tema": "Mol y masa molar",
+      "dificultad": 4,
+      "enunciado": "La masa molar del agua (H₂O) se calcula con las masas atómicas H = 1 g/mol y O = 16 g/mol. ¿Cuántos moles de agua hay en 90 gramos?",
+      "opciones": [
+        "0,2 mol",
+        "1.620 mol",
+        "5 mol",
+        "5,6 mol"
+      ],
+      "correcta": 2,
+      "explicacion": "Primero la masa molar: dos hidrógenos y un oxígeno dan 2 × 1 + 16 = 18 g/mol, es decir, un mol de agua tiene una masa de 18 g. Después se divide la masa entre la masa molar: 90 ÷ 18 = 5 mol. Comprobación rápida: 5 moles × 18 g = 90 g.",
+      "trampa": "El distractor «5,6 mol» sale de dividir 90 entre 16, como si el agua fuera solo oxígeno: hay que sumar los dos hidrógenos. El de «0,2 mol» divide al revés (18 ÷ 90) y el de «1.620 mol» multiplica. Recuerda la unidad: gramos divididos entre gramos por mol dan moles."
+    },
+    {
+      "id": "CN-043",
+      "competencia": "Indagación",
+      "componente": "Químico",
+      "tema": "Conservación de la masa",
+      "dificultad": 4,
+      "contexto": "Se hizo reaccionar vinagre con bicarbonato de sodio dos veces, pesando todo el montaje antes y después de la reacción. En los dos casos se vio un burbujeo fuerte.\n\n| Montaje | Masa antes | Masa después |\n|---|---|---|\n| Vaso abierto | 250,0 g | 247,8 g |\n| Frasco con tapa hermética | 250,0 g | 250,0 g |",
+      "enunciado": "¿Qué explica la diferencia entre los dos resultados?",
+      "opciones": [
+        "En el vaso abierto parte de la materia se destruyó durante la reacción.",
+        "En el frasco cerrado la reacción no ocurrió, y por eso la masa no cambió.",
+        "La conservación de la masa solo se cumple cuando la reacción ocurre en un recipiente cerrado.",
+        "En el vaso abierto el gas que se formó escapó al aire, y en el frasco cerrado quedó atrapado."
+      ],
+      "correcta": 3,
+      "explicacion": "La reacción produce dióxido de carbono, que es un gas: ese es el burbujeo. En el vaso abierto el gas se va al aire y la balanza ya no lo pesa, por eso marca 2,2 g menos. En el frasco cerrado el gas no puede salir y la masa total se mantiene. La materia no se crea ni se destruye, solo se transforma, y para comprobarlo hay que atrapar todos los productos.",
+      "trampa": "El distractor de que la conservación «solo se cumple en un recipiente cerrado» confunde la ley con la forma de medirla. La masa se conserva siempre; lo que pasa en el vaso abierto es que una parte se fue a donde la balanza no la ve. Y el de que la reacción no ocurrió lo desmiente el burbujeo, que se vio en los dos montajes."
+    },
+    {
+      "id": "CN-044",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "componente": "Químico",
+      "tema": "Separación de mezclas",
+      "dificultad": 2,
+      "enunciado": "En las salinas de Manaure, en La Guajira, se obtiene sal dejando agua de mar en grandes piscinas poco profundas, expuestas al sol y al viento. El método de separación que se aprovecha es",
+      "opciones": [
+        "la filtración.",
+        "la evaporación.",
+        "la decantación.",
+        "la imantación."
+      ],
+      "correcta": 1,
+      "explicacion": "El agua de mar es una mezcla homogénea: la sal está disuelta y no se ve. Para recuperarla se elimina el solvente: el sol y el viento evaporan el agua y la sal queda en el fondo como cristales. La filtración sirve para sólidos NO disueltos, como arena en agua, y la decantación, para un sólido que se asienta en el fondo o para dos líquidos que no se mezclan, como el agua y el aceite.",
+      "trampa": "El distractor «filtración» atrae porque es el método más conocido, pero la sal disuelta atraviesa cualquier filtro junto con el agua. Antes de escoger el método, pregúntate si lo que quieres separar está disuelto o no."
+    },
+    {
+      "id": "CN-045",
+      "competencia": "Explicación de fenómenos",
+      "componente": "Químico",
+      "tema": "Ácidos, bases y neutralización",
+      "dificultad": 3,
+      "enunciado": "Para aliviar la acidez estomacal se toma un antiácido con hidróxido de magnesio. Este medicamento funciona porque",
+      "opciones": [
+        "es una base que reacciona con el ácido del estómago y forma una sal y agua.",
+        "es un ácido más fuerte que desplaza al ácido del estómago y así calma el ardor.",
+        "diluye el ácido del estómago, como si se tomara mucha agua, sin reaccionar con él.",
+        "hace que el estómago deje de producir ácido para siempre."
+      ],
+      "correcta": 0,
+      "explicacion": "El jugo gástrico contiene ácido clorhídrico (HCl). El hidróxido de magnesio, Mg(OH)₂, es una base, y al encontrarse con el ácido ocurre una neutralización: Mg(OH)₂ + 2HCl → MgCl₂ + 2H₂O, es decir, se forman una sal y agua. Así sube el pH del estómago y baja la sensación de ardor.",
+      "trampa": "El distractor del «ácido más fuerte» va en la dirección contraria: agregar ácido a un estómago con acidez empeoraría el problema. Ácido más base da sal más agua; ácido más ácido solo da más acidez."
+    },
+    {
+      "id": "CN-046",
+      "competencia": "Explicación de fenómenos",
+      "componente": "Químico",
+      "tema": "Gases y presión",
+      "dificultad": 4,
+      "enunciado": "Un paquete de papas sellado se compra en Cartagena, a nivel del mar, y se lleva a Bogotá, a unos 2.600 metros de altura. Al llegar, el paquete se ve inflado. ¿Por qué?",
+      "opciones": [
+        "Las papas liberaron gas durante el viaje por el cambio de clima.",
+        "En Bogotá hace más frío, y el frío hace que los gases ocupen más espacio.",
+        "Afuera hay menos presión atmosférica, y el gas de adentro se expande hasta equilibrarla.",
+        "En Bogotá el aire tiene más oxígeno, que entra al paquete por los poros del empaque."
+      ],
+      "correcta": 2,
+      "explicacion": "A mayor altura hay menos aire encima y la presión atmosférica es menor: en Bogotá es cerca de tres cuartas partes de la del nivel del mar. El gas atrapado en el paquete empuja igual que antes, pero ahora el aire de afuera empuja menos, así que el gas se expande hasta que las presiones se igualan. A temperatura constante, si la presión baja, el volumen sube: es la ley de Boyle.",
+      "trampa": "El distractor del frío tiene el efecto al revés: al enfriarse, un gas se contrae, no se expande. Si la temperatura fuera lo único que cambiara, el paquete se vería más desinflado. Cuando dos causas compiten, mira cuál produce el efecto que se observa."
+    },
+    {
+      "id": "CN-047",
+      "competencia": "Indagación",
+      "componente": "Químico",
+      "tema": "Velocidad de reacción",
+      "dificultad": 3,
+      "contexto": "Se midió cuánto tarda en disolverse por completo una pastilla efervescente en un vaso de agua, en cuatro condiciones:\n\n| Agua | Pastilla | Tiempo |\n|---|---|---|\n| Fría (10 °C) | Entera | 120 s |\n| Caliente (40 °C) | Entera | 45 s |\n| Fría (10 °C) | Triturada | 60 s |\n| Caliente (40 °C) | Triturada | 20 s |",
+      "enunciado": "¿Qué conclusión se puede sacar de los datos?",
+      "opciones": [
+        "Solo la temperatura del agua afecta la rapidez de la reacción.",
+        "Triturar la pastilla hace que la reacción sea más lenta.",
+        "Con la pastilla triturada, la temperatura del agua ya no influye.",
+        "Calentar el agua y triturar la pastilla aceleran la reacción."
+      ],
+      "correcta": 3,
+      "explicacion": "Compara de a dos, cambiando una sola cosa. Con la pastilla entera, pasar de agua fría a caliente baja el tiempo de 120 a 45 s; con la triturada, de 60 a 20 s. En agua fría, triturar baja el tiempo de 120 a 60 s, y en caliente, de 45 a 20 s. Los dos factores aceleran la reacción: el calor hace que las partículas choquen más y con más energía, y triturar aumenta la superficie de contacto.",
+      "trampa": "El distractor de que «triturar la hace más lenta» sale de leer los tiempos al revés: un tiempo MENOR significa una reacción MÁS rápida. Cuando la tabla mida tiempos, recuerda que menos segundos es más velocidad."
+    },
+    {
+      "id": "CN-048",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "componente": "Químico",
+      "tema": "Estructura del átomo e isótopos",
+      "dificultad": 3,
+      "enunciado": "El carbono-14, que se usa para calcular la edad de restos arqueológicos, y el carbono-12, el más común, son isótopos del mismo elemento. Comparado con el carbono-12, el carbono-14 tiene",
+      "opciones": [
+        "dos protones más.",
+        "dos neutrones más.",
+        "dos electrones más, por lo que tiene carga negativa.",
+        "el mismo número de neutrones, pero una masa mayor."
+      ],
+      "correcta": 1,
+      "explicacion": "Todos los átomos de carbono tienen 6 protones: eso es lo que los hace carbono. El número que acompaña al nombre es el número de masa, la suma de protones y neutrones. El carbono-12 tiene 6 + 6 y el carbono-14 tiene 6 + 8. Los isótopos se diferencian solo en los neutrones; por eso se comportan igual en las reacciones químicas, pero tienen distinta masa.",
+      "trampa": "El distractor de los «dos protones más» describiría otro elemento: un átomo con 8 protones ya no es carbono, es oxígeno. Cambiar protones cambia el elemento; cambiar electrones forma un ion; solo cambiar neutrones da un isótopo."
+    },
+    {
+      "id": "CN-049",
+      "competencia": "Uso comprensivo del conocimiento científico",
+      "componente": "Químico",
+      "tema": "Reactivo límite",
+      "dificultad": 5,
+      "enunciado": "El amoníaco se produce según la ecuación N₂ + 3H₂ → 2NH₃. Si se mezclan 2 moles de nitrógeno (N₂) con 3 moles de hidrógeno (H₂), ¿cuál es el reactivo límite y cuántos moles de amoníaco se forman como máximo?",
+      "opciones": [
+        "El hidrógeno, y se forman 2 moles de amoníaco.",
+        "El nitrógeno, porque hay menos moles de él, y se forman 4 moles de amoníaco.",
+        "El hidrógeno, y se forman 6 moles de amoníaco.",
+        "El nitrógeno, y se forman 2 moles de amoníaco."
+      ],
+      "correcta": 0,
+      "explicacion": "La ecuación dice que cada mol de N₂ necesita 3 moles de H₂. Para usar los 2 moles de nitrógeno harían falta 6 de hidrógeno, y solo hay 3: el hidrógeno se acaba primero y es el reactivo límite. Con 3 moles de H₂ reacciona 1 mol de N₂ y se forman 2 moles de NH₃; sobra 1 mol de nitrógeno.",
+      "trampa": "El distractor que escoge el nitrógeno «porque hay menos moles de él» compara los moles directamente, sin tener en cuenta los coeficientes de la ecuación. El reactivo límite no es el que hay en menor cantidad, sino el que se acaba primero según la proporción en que reaccionan."
+    },
+    {
+      "id": "CN-050",
+      "competencia": "Indagación",
+      "componente": "Ciencia, tecnología y sociedad",
+      "tema": "Consumo de energía en el hogar",
+      "dificultad": 4,
+      "contexto": "Una familia de Medellín anotó los aparatos de su casa, su potencia promedio y cuánto tiempo los usa al día:\n\n| Aparato | Potencia promedio | Uso diario |\n|---|---|---|\n| Nevera | 100 W | 24 horas |\n| Ducha eléctrica | 3.000 W | 30 minutos |\n| Televisor | 120 W | 6 horas |\n| Plancha | 1.000 W | 30 minutos |",
+      "enunciado": "Según los datos, ¿cuál aparato consume más energía eléctrica al mes?",
+      "opciones": [
+        "La ducha eléctrica, porque tiene la mayor potencia.",
+        "El televisor, porque se usa más horas que la ducha y la plancha juntas.",
+        "La nevera, porque aunque su potencia es baja, funciona todo el día.",
+        "La plancha, porque convierte toda la energía en calor."
+      ],
+      "correcta": 2,
+      "explicacion": "La energía consumida es potencia por tiempo. En un día: nevera, 100 W × 24 h = 2.400 Wh (2,4 kWh); ducha, 3.000 W × 0,5 h = 1.500 Wh; televisor, 120 W × 6 h = 720 Wh; plancha, 1.000 W × 0,5 h = 500 Wh. La nevera gasta más porque, aunque su potencia es baja, está conectada las 24 horas. Como el uso se repite cada día, en el mes la proporción es la misma: unos 72 kWh de la nevera contra 45 kWh de la ducha. Por eso, para bajar el recibo de la luz, importa tanto cuánto tiempo se usa un aparato como su potencia.",
+      "trampa": "El distractor de la ducha confunde potencia con energía. La potencia dice qué tan rápido gasta un aparato; la energía, cuánto gastó en total. Un aparato potente usado poco tiempo puede gastar menos que uno débil prendido todo el día."
+    },
+    {
+      "id": "CN-051",
+      "competencia": "Explicación de fenómenos",
+      "componente": "Ciencia, tecnología y sociedad",
+      "tema": "Energía hidroeléctrica y clima",
+      "dificultad": 3,
+      "enunciado": "En Colombia, la mayor parte de la electricidad se produce en centrales hidroeléctricas. Durante un fenómeno de El Niño fuerte, el país suele preocuparse por un posible racionamiento de energía porque",
+      "opciones": [
+        "aumentan las tormentas eléctricas, que dañan las redes de transmisión.",
+        "las lluvias intensas llenan los embalses y obligan a cerrar las centrales.",
+        "con el calor la gente usa menos electricidad y las centrales dejan de producir.",
+        "llueve menos, bajan los niveles de los embalses y hay menos agua para mover las turbinas."
+      ],
+      "correcta": 3,
+      "explicacion": "Una hidroeléctrica transforma la energía potencial del agua almacenada en un embalse en energía eléctrica: el agua cae, mueve las turbinas y estas mueven los generadores. En Colombia, El Niño trae menos lluvias en buena parte del país; los ríos bajan su caudal y los embalses se vacían. Por eso depender tanto de una sola fuente hace vulnerable al sistema, y se buscan otras, como la solar y la eólica en La Guajira.",
+      "trampa": "El distractor de las lluvias intensas describe el fenómeno contrario, La Niña, que en Colombia trae inundaciones. Fíjate en qué cambia con cada fenómeno: El Niño, sequía; La Niña, lluvias. Y sigue la cadena de causa y efecto hasta llegar a las turbinas."
+    },
+    {
+      "id": "CN-052",
+      "competencia": "Explicación de fenómenos",
+      "componente": "Ciencia, tecnología y sociedad",
+      "tema": "Contaminación y bioacumulación",
+      "dificultad": 4,
+      "enunciado": "En ríos cercanos a zonas de minería de oro donde se usa mercurio, los análisis encuentran más mercurio en los peces grandes que se alimentan de otros peces que en los peces pequeños que comen algas. Esto se explica porque",
+      "opciones": [
+        "los peces grandes nadan más y absorben más mercurio por las branquias.",
+        "el mercurio se acumula en el cuerpo y pasa de presa a depredador, concentrándose en cada nivel.",
+        "los peces pequeños eliminan el mercurio a través de las algas que comen.",
+        "el mercurio solo afecta a los animales grandes, porque los pequeños son inmunes a él."
+      ],
+      "correcta": 1,
+      "explicacion": "El mercurio, sobre todo en forma de metilmercurio, no se descompone ni se elimina con facilidad: se queda en los tejidos. Un pez depredador come muchos peces pequeños a lo largo de su vida y acumula el mercurio de todos ellos. Así, la concentración aumenta en cada eslabón de la cadena alimentaria: a eso se le llama biomagnificación. Por eso las personas que comen con frecuencia peces depredadores de esos ríos son las más expuestas.",
+      "trampa": "El distractor de las branquias suena lógico, pero no explica por qué la diferencia sigue el orden de la cadena alimentaria. Cuando un contaminante aumenta de nivel en nivel, la causa está en lo que se come, no en lo que se respira."
+    },
+    {
+      "id": "CN-053",
+      "competencia": "Indagación",
+      "componente": "Ciencia, tecnología y sociedad",
+      "tema": "Evaluar afirmaciones con experimentos",
+      "dificultad": 4,
+      "enunciado": "Un comercial asegura que una bebida mejora la memoria. ¿Cuál de estos estudios serviría mejor para comprobarlo?",
+      "opciones": [
+        "Formar dos grupos al azar: uno toma la bebida y el otro una idéntica sin el ingrediente, sin saber cuál le tocó, y comparar una prueba de memoria.",
+        "Preguntarles a 200 personas que toman la bebida todos los días si sienten que su memoria mejoró desde que la empezaron a tomar, y contar cuántas dicen que sí.",
+        "Darles la bebida a 200 estudiantes antes de un examen de memoria y comprobar que la mayoría lo aprobó con una buena nota.",
+        "Comparar en una prueba de memoria a quienes compran la bebida por su cuenta con quienes nunca la compran, usando cientos de personas en cada grupo."
+      ],
+      "correcta": 0,
+      "explicacion": "Un buen experimento necesita un grupo de comparación (control), que los grupos se formen al azar para que sean parecidos en todo lo demás, y que nadie sepa qué recibió, porque creer que se tomó algo puede cambiar el resultado (el efecto placebo). Así, si el grupo de la bebida recuerda más, la diferencia se le puede atribuir al ingrediente y no a otra cosa.",
+      "trampa": "El distractor de comparar a quienes compran la bebida con quienes nunca la compran parece un buen estudio porque tiene dos grupos y muchas personas, pero esos grupos no se formaron al azar: quien la compra puede dormir distinto, estudiar más o tener más plata. Dos grupos que ya eran diferentes no sirven para saber qué causó la diferencia, por grandes que sean."
+    },
+    {
+      "id": "CN-054",
+      "competencia": "Indagación",
+      "componente": "Ciencia, tecnología y sociedad",
+      "tema": "Calidad del agua",
+      "dificultad": 5,
+      "contexto": "Un grupo ambiental midió el oxígeno disuelto y contó los peces en tres puntos de un río que pasa por un municipio que vierte allí sus aguas residuales sin tratar:\n\n| Punto de muestreo | Oxígeno disuelto | Peces contados |\n|---|---|---|\n| A: 2 km antes del municipio | 8 mg/L | 42 |\n| B: junto al vertimiento | 2 mg/L | 3 |\n| C: 15 km después del vertimiento | 6 mg/L | 27 |",
+      "enunciado": "¿Cuál conclusión es la que mejor se apoya en los datos?",
+      "opciones": [
+        "Los peces del punto B consumieron casi todo el oxígeno del agua.",
+        "El río no se ve afectado por el vertimiento, porque en el punto C vuelve a haber peces y más oxígeno.",
+        "El vertimiento se asocia con una caída del oxígeno y de los peces, y el río se recupera en parte aguas abajo.",
+        "En un punto 30 km después del vertimiento, el río tendrá otra vez 8 mg/L de oxígeno y 42 peces, como antes del municipio."
+      ],
+      "correcta": 2,
+      "explicacion": "Las aguas residuales traen mucha materia orgánica, y las bacterias que la descomponen gastan el oxígeno del agua: por eso en el punto B el oxígeno cae a 2 mg/L y casi no hay peces. Aguas abajo, la corriente vuelve a oxigenar el río y la materia orgánica se va degradando, así que en C los valores mejoran, pero sin llegar a los de A. La conclusión correcta dice las dos cosas: que hay daño y que la recuperación es parcial.",
+      "trampa": "El distractor de que «los peces consumieron el oxígeno» invierte la causa y el efecto: en B hay apenas 3 peces, muy pocos para gastar el oxígeno que el río sí tenía antes del municipio. Y el de los 30 km extrapola fuera de lo medido. Una buena conclusión no va más allá de los datos ni los lee al revés."
     }
   ]
 }

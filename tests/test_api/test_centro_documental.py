@@ -147,3 +147,81 @@ class TestPantalla:
         assert "Centro Documental" in html
         assert "exp-doc-grupo" in html
         assert "function expDescargar" in html  # descarga con la sesión, no <a> plano
+
+
+class TestLoQueEncontroElInventarioDel24_10:
+    def test_el_acta_vieja_baja_con_la_extension_de_lo_que_es(self, db_session, monkeypatch):
+        """Se bajaba como «Acta 710», sin extensión, y la ruta da HTML."""
+        from fastapi.testclient import TestClient
+
+        from app.api import deps
+        from app.database import get_db
+        from app.main import app
+        from app.models.db import UsuarioRecord
+
+        import app.services.soportes_autodiscovery_service as sas
+
+        monkeypatch.setattr(sas, "get_indexer", lambda: _IndexerFake())
+        g = _glosa(db_session)
+        c = ConciliacionRecord(glosa_id=g.id, acta_numero="710", resultado="ACUERDO_TOTAL")
+        db_session.add(c)
+        db_session.commit()
+        (acta,) = [
+            doc
+            for gr in cd.documentos_de(g, db_session)["grupos"]
+            for doc in gr["documentos"]
+            if doc["tipo"] == "ACTA DE CONCILIACIÓN"
+        ]
+        assert acta["nombre"] == "acta-conciliacion-710.html"
+        assert "Ctrl+P" in acta["nota"]
+
+        usuario = UsuarioRecord(id=1, email="aud@hus.gov.co", rol="COORDINADOR", activo=1)
+        app.dependency_overrides[get_db] = lambda: db_session
+        app.dependency_overrides[deps.get_usuario_actual] = lambda: usuario
+        try:
+            r = TestClient(app).get(acta["url"])
+        finally:
+            app.dependency_overrides.clear()
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/html")
+        assert "710" in r.text
+
+    def test_la_mesa_de_conciliacion_sale_en_la_carpeta(self, db_session, monkeypatch):
+        from app.models.db import MESA_ELIMINADA, MesaConciliacionRecord, MesaLineaRecord
+
+        import app.services.soportes_autodiscovery_service as sas
+
+        monkeypatch.setattr(sas, "get_indexer", lambda: _IndexerFake())
+        g = _glosa(db_session)
+        viva = MesaConciliacionRecord(
+            estado="CERRADA", numero_acta="806", fecha_conciliacion=datetime(2026, 9, 8)
+        )
+        borrada = MesaConciliacionRecord(estado=MESA_ELIMINADA, numero_acta="999")
+        db_session.add_all([viva, borrada])
+        db_session.flush()
+        for m in (viva, borrada):
+            db_session.add(
+                MesaLineaRecord(
+                    mesa_id=m.id,
+                    orden=1,
+                    glosa_id=g.id,
+                    factura=g.factura,
+                    cod_glosa="TA0601",
+                    glosa_inicial=1_000_000,
+                    acepta_ips=250_000,
+                    levanta_entidad=750_000,
+                    ratificado=0,
+                )
+            )
+        db_session.commit()
+        conc = next(
+            gr for gr in cd.documentos_de(g, db_session)["grupos"] if gr["nombre"] == "Conciliación"
+        )
+        (mesa,) = conc["documentos"]
+        assert mesa["tipo"] == "MESA DE CONCILIACIÓN"
+        assert mesa["nombre"] == f"Mesa #{viva.id} · acta 806"
+        assert mesa["fecha"].startswith("2026-09-08")
+        assert "Cerrada" in mesa["nota"]
+        assert "acepta IPS $250.000" in mesa["nota"] and "levanta EPS $750.000" in mesa["nota"]
+        # No promete una descarga que tarda: el acta es de toda la mesa.
+        assert mesa["url"] is None

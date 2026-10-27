@@ -91,3 +91,62 @@ class TestLosDosFormatos:
 
     def test_basura_no_revienta_la_importacion(self, db):
         assert _glosado(db, _csv("no es un numero")) == 0.0
+
+
+class TestLaBitacoraQueNoEsLaDeSiempre:
+    """24-10-2026, inventario con evidencia: con la bitácora guardada con comas,
+    con el título en minúscula o con solo el título, se cargaban 0 renglones
+    sin decir por qué, y el detallado que el paquete ya tenía quedaba borrado."""
+
+    def _con_detallado(self, db) -> int:
+        importar_bitacora(db, _csv("93340"), paquete_id=1)
+        return db.query(ItemDetalladoAdresRecord).count()
+
+    def test_separada_por_comas_se_lee_igual(self, db):
+        texto = _csv("93340").decode("utf-8-sig").replace(";", ",")
+        assert importar_bitacora(db, texto.encode("utf-8"), paquete_id=1) == 1
+        assert float(db.query(ItemDetalladoAdresRecord).one().valor_glosado) == 93_340.0
+
+    def test_con_comas_y_pesos_entre_comillas(self, db):
+        """Excel en Colombia escribe «1.589.100,00»: entre comillas, si separa con comas."""
+        fila = (
+            'HUS468334,h1,G,C1,SERVICIO,1,0,0,0,"1.589.100,00",AJUSTADA,1,0,codigo,1,TA01,'
+            'normal,"obs con, coma"'
+        )
+        texto = CABECERA.replace(";", ",") + "\n" + fila
+        assert _glosado(db, texto.encode("utf-8")) == 1_589_100.0
+
+    def test_los_titulos_en_minuscula(self, db):
+        texto = _csv("93340").decode("utf-8-sig")
+        cabecera, fila = texto.split("\n")
+        assert _glosado(db, (cabecera.lower() + "\n" + fila).encode("utf-8")) == 93_340.0
+
+    def test_una_observacion_con_salto_de_linea(self, db):
+        texto = _csv("93340").decode("utf-8-sig").replace(";obs", ';"obs\nen dos renglones"')
+        assert importar_bitacora(db, texto.encode("utf-8"), paquete_id=1) == 1
+        assert db.query(ItemDetalladoAdresRecord).one().observacion == "obs\nen dos renglones"
+
+    @pytest.mark.parametrize(
+        "contenido,dice",
+        [
+            (b"NUMERO;VALOR\nHUS1;100", "no trae las columnas FACTURA y ACCION"),
+            (CABECERA.encode("utf-8"), "solo trae los títulos"),
+            (b"PK\x03\x04\x00\x00 un xlsx", "llegó otro archivo"),
+        ],
+    )
+    def test_lo_que_no_es_la_bitacora_se_dice_y_no_borra_nada(self, db, contenido, dice):
+        antes = self._con_detallado(db)
+        with pytest.raises(ValueError, match=dice):
+            importar_bitacora(db, contenido, paquete_id=1)
+        assert db.query(ItemDetalladoAdresRecord).count() == antes == 1
+
+
+def test_la_pantalla_dice_si_el_detallado_no_se_cargo():
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+        encoding="utf-8"
+    )
+    i = html.index("fetch('/glosas-adres/importar-bitacora'")
+    tramo = html[i : i + 900]
+    assert "El detallado NO se cargó" in tramo and "d2.detail" in tramo

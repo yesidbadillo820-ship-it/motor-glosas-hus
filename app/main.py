@@ -31,6 +31,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from app.core.cabeceras_seguridad import CabecerasDeSeguridad
+from app.core.por_detras import PorDetras
 from app.core.correlation import CorrelationIdMiddleware
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
@@ -140,7 +141,12 @@ _INDICES_HISTORIAL = [
     ("ix_historial_creado_en", "creado_en"),
     ("ix_historial_factura", "factura"),
     ("ix_historial_workflow_state", "workflow_state"),
+    ("ix_historial_numero_radicado", "numero_radicado"),
 ]
+
+SQL_INDICE_FACTURA_NORMALIZADA = (
+    "CREATE INDEX IF NOT EXISTS ix_historial_factura_norm ON historial (upper(trim(factura)))"
+)
 
 # El chequeo de motores duplicados corre UNA vez por proceso: en las pruebas
 # el lifespan arranca cientos de veces y recorrer la tabla de procesos en
@@ -643,6 +649,18 @@ async def lifespan(app: FastAPI):
             except Exception:
                 pass
             logger.warning(f"MIGRACIÓN índice {_ix_nombre}: {e}")
+    # El del aviso de «factura ya cargada» es de una expresión, no de una
+    # columna: va aparte de _INDICES_HISTORIAL (24-10-2026).
+    try:
+        if _tiene_tabla("historial") and _tiene_columna("historial", "factura"):
+            db.execute(text(SQL_INDICE_FACTURA_NORMALIZADA))
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN índice ix_historial_factura_norm: {e}")
 
     # Pre-auditoría (23-09-2026, caso real): la alerta de facturas sin
     # enviar cruza `preaud_fuente_radicacion` contra `preaud_facturas` por
@@ -1812,6 +1830,53 @@ Obtener token en `/api/auth/login`.
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+
+# 24-10-2026: los errores que el motor no traduce, en palabras del auditor.
+# Ver app/core/errores_para_el_auditor.py: un dato rechazado salía en pantalla
+# como «[object Object]», y un error no previsto como «Internal Server Error»
+# en texto plano.
+async def _dato_rechazado(request, exc):
+    from fastapi.exceptions import RequestValidationError
+    from fastapi.responses import JSONResponse
+
+    from app.core.errores_para_el_auditor import texto_de_validacion
+
+    errores = exc.errors() if isinstance(exc, RequestValidationError) else []
+    # Revisión en contra del 24-10-2026: al registro va solo dónde y de qué
+    # tipo fue cada error. El «input» de Pydantic trae lo que mandó el usuario:
+    # el texto de la glosa, con el nombre del paciente, o el cuerpo entero.
+    donde = [(e.get("loc"), e.get("type")) for e in errores]
+    logger.info(f"[422] {request.method} {request.url.path}: {donde}")
+    return JSONResponse(status_code=422, content={"detail": texto_de_validacion(errores)})
+
+
+async def _error_inesperado(request, exc):
+    from fastapi.responses import JSONResponse
+
+    from app.core.errores_para_el_auditor import texto_de_error_inesperado
+
+    # El detalle técnico va al registro (Starlette lo vuelve a anotar después
+    # de este manejador); a la pantalla, lo que sirve para actuar.
+    logger.error(f"[500] {request.method} {request.url.path}: {exc!r}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": texto_de_error_inesperado(request.method, request.url.path)},
+    )
+
+
+from fastapi.exceptions import RequestValidationError as _RequestValidationError  # noqa: E402
+
+app.add_exception_handler(_RequestValidationError, _dato_rechazado)
+app.add_exception_handler(Exception, _error_inesperado)
+
+# 23-10-2026: el trabajo pesado (la hoja de trabajo grande de Conciliación)
+# corre por detrás y la pantalla pregunta cómo va. El túnel corta a los 100
+# segundos, y en el PC de cartera «Abrir mesa en pantalla» los pasaba. Ver
+# app/core/por_detras.py. Se declara PRIMERO a propósito: Starlette pone el
+# primero que se declara más cerca de las rutas, y el trabajo de atrás tiene
+# que ir directo a la ruta, sin la compresión ni las demás capas.
+app.add_middleware(PorDetras)
+
 # CORRECCIÓN: CORS restringido a orígenes configurados, no "*"
 allowed_origins = cfg.get_allowed_origins()
 app.add_middleware(
@@ -1824,10 +1889,10 @@ app.add_middleware(
     # que la pantalla salga de otro dominio, esos cuatro empiezan a fallar sin
     # explicación, porque el navegador ni siquiera manda la petición.
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Por-Detras"],
     # El identificador de la petición, para que la pantalla pueda mostrarlo
     # cuando algo falla y el auditor tenga qué pasarnos.
-    expose_headers=["X-Request-ID"],
+    expose_headers=["X-Request-ID", "X-Trabajo-Id"],
 )
 
 # R61 P2: GZip para responses >1KB. Reduce ~70% el peso de payloads
@@ -1899,24 +1964,36 @@ async def _cronometro_middleware(request, call_next):
     """
     import time as _t
 
+    from app.core.vigia_conexiones import peticion_actual
+
     _inicio = _t.perf_counter()
     _estado = 500
+    _por_detras = False
+    # Para que el vigía de conexiones sepa de qué petición es cada una
+    # (26-10-2026). La marca viaja con la petición hasta su hilo.
+    _marca = peticion_actual.set(f"{request.method} {request.url.path}")
     try:
         respuesta = await call_next(request)
         _estado = getattr(respuesta, "status_code", 200)
+        # El «empecé» de un trabajo por detrás no se anota: lo que de verdad
+        # tardó lo anota el trabajo al terminar (app/core/por_detras.py). Si
+        # no, «Diagnóstico» lo contaba dos veces (revisión del 23-10).
+        _por_detras = "x-trabajo-id" in respuesta.headers
         return respuesta
     finally:
         try:
             from app.services.tiempos_peticiones import anotar
 
-            anotar(
-                request.method,
-                request.url.path,
-                _estado,
-                _t.perf_counter() - _inicio,
-            )
+            if not _por_detras:
+                anotar(
+                    request.method,
+                    request.url.path,
+                    _estado,
+                    _t.perf_counter() - _inicio,
+                )
         except Exception:  # noqa: BLE001 — medir no puede tumbar una petición
             pass
+        peticion_actual.reset(_marca)
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -1939,6 +2016,7 @@ from app.api.routers.workflow import router as workflow_router
 from app.api.routers.alertas import router as alertas_router
 from app.api.routers.usuarios import router as usuarios_router
 from app.api.routers.conciliacion import router as conciliacion_router
+from app.api.routers.por_detras import router as por_detras_router
 from app.api.routers.audit import router as audit_router
 
 from app.api.routers.salud_total import router as salud_total_router
@@ -2016,6 +2094,7 @@ app.include_router(workflow_router)
 app.include_router(alertas_router)
 app.include_router(usuarios_router)
 app.include_router(conciliacion_router)
+app.include_router(por_detras_router)  # 23-10-2026: el trabajo pesado, por detrás
 app.include_router(audit_router)
 app.include_router(salud_total_router)
 app.include_router(tarifas_contratadas_router)

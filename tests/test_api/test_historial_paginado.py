@@ -176,3 +176,26 @@ class TestHistorialPaginado:
         r = client.get("/glosas/historial-paginado?search=GINECOLOGIA")
         d = r.json()
         assert any(it["paciente"] == "X" for it in d["items"])
+
+
+class TestLasFechasSonDeBogota:
+    """24-10-2026, inventario con evidencia: creado_en se guarda en UTC y el
+    día que escribe el auditor es de Bogotá. Una glosa guardada el 23 a las
+    8:30 p. m. (01:30 UTC del 24) salía en el 24, también en el Excel que va a
+    radicación."""
+
+    def _una_de_noche(self, db_session):
+        from datetime import datetime
+
+        # 01:30 del 24 en UTC = 8:30 p. m. del 23 en Bogotá. Así queda en SQLite.
+        _seed(db_session, paciente="DE NOCHE", creado_en=datetime(2026, 10, 24, 1, 30))
+
+    def test_sale_en_el_dia_de_bogota(self, client, db_session):
+        self._una_de_noche(db_session)
+        r = client.get("/glosas/historial-paginado?fecha_desde=2026-10-23&fecha_hasta=2026-10-23")
+        assert [it["paciente"] for it in r.json()["items"]] == ["DE NOCHE"]
+
+    def test_no_sale_en_el_dia_siguiente(self, client, db_session):
+        self._una_de_noche(db_session)
+        r = client.get("/glosas/historial-paginado?fecha_desde=2026-10-24&fecha_hasta=2026-10-24")
+        assert r.json()["items"] == []

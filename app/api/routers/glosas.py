@@ -2,7 +2,16 @@ import re
 import uuid
 from typing import Optional
 from datetime import date, datetime, timedelta, timezone
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, BackgroundTasks, Query
+from fastapi import (
+    APIRouter,
+    UploadFile,
+    File,
+    Depends,
+    HTTPException,
+    BackgroundTasks,
+    Query,
+    Response,
+)
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
@@ -18,6 +27,7 @@ from app.core.logging_utils import set_request_id, logger
 from app.api.deps import get_usuario_actual, get_auditor_o_superior, get_coordinador_o_admin
 from app.services.rate_limit_ia import consumir_cupo_ia as _consumir_cupo_ia
 from app.services.detector_requiere_soportes import sin_dictamen_real
+from app.services.pagador_normalizer import nombra_otra_unidad
 from app.models.db import (
     UsuarioRecord,
     GlosaRecord,
@@ -113,6 +123,10 @@ def _normalizar_eps(valor: str) -> str:
         return ""
     texto = re.sub(r"\s+", " ", str(valor).upper().strip())
     for patron, clave in _EPS_ALIASES:
+        # P-116: otro dispensario (Bogotá, Bahía Málaga, naval, aéreo) no se
+        # guarda con la clave del de Bucaramanga: se perdía cuál era.
+        if clave == "DISPENSARIO MEDICO" and nombra_otra_unidad(texto):
+            continue
         if patron in texto:
             return clave
     return texto
@@ -1761,6 +1775,14 @@ def alertas(
 
 
 # ─── Sprint #6 — Vencen en próximas 24h (alerta máxima urgencia) ────────
+# Lo que en la bandeja ya no se cuenta como pendiente: la vista vencen_hoy de
+# «Mis glosas» y el aviso rojo de «vencen en 24 h» usan los mismos
+# (revisión en contra del 24-10-2026).
+_CERRADOS_EN_LA_BANDEJA = frozenset(
+    {"RESPONDIDA", "CONCILIADA", "LEVANTADA", "ACEPTADA", "RATIFICADA", "ARCHIVADA"}
+)
+
+
 @router.get("/vencen-24h")
 def glosas_vencen_24h(
     db: Session = Depends(get_db),
@@ -1779,9 +1801,39 @@ def glosas_vencen_24h(
         "ARCHIVADA",
         "DUPLICADA_OCULTA",
     ]
+    # 24-10-2026: el plazo se cuenta al día de hoy, con la misma regla de
+    # Vencimientos (vencimiento_dinamico.dias_vivos). Antes se filtraba por la
+    # columna guardada al importar, y una glosa vencida no salía en este aviso,
+    # que es el más visible. La base solo descarta lo que no puede vencer
+    # pronto: para que quede un día hábil o menos, la glosa tuvo que llegar
+    # hace al menos (plazo − 1) días de calendario.
+    from sqlalchemy import and_, or_
+
+    from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
+    from app.services.motor_vencimientos import ESTADOS_CERRADOS
+    from app.services.vencimiento_dinamico import dias_vivos
+
+    # Revisión en contra del 24-10-2026: con el plazo vivo, toda glosa ya
+    # contestada de más de unas cuatro semanas daba 0 días y entraba al aviso
+    # (antes la frenaban los días guardados). Se cuenta lo mismo que muestra
+    # la vista vencen_hoy, que es la que abre «Ver y resolver ahora»: nada en
+    # un estado o un flujo cerrado, ni lo que ya no corre contra el reloj del
+    # hospital (radicada en la EPS, parcialmente aceptada). Se descarta en la
+    # base, para no cargar todas las respondidas.
+    cerrados = sorted(set(terminales) | _CERRADOS_EN_LA_BANDEJA | ESTADOS_CERRADOS)
+    hace = datetime.now(timezone.utc).date() - timedelta(days=DIAS_HABILES_LIMITE_EXTEMPORANEA - 1)
+    hace_dt = datetime(hace.year, hace.month, hace.day)
     base_q = db.query(GlosaRecord).filter(
-        GlosaRecord.dias_restantes <= 1,
-        GlosaRecord.estado.notin_(terminales),
+        or_(GlosaRecord.estado.is_(None), GlosaRecord.estado.notin_(cerrados)),
+        or_(GlosaRecord.workflow_state.is_(None), GlosaRecord.workflow_state.notin_(cerrados)),
+        or_(
+            GlosaRecord.dias_restantes <= 1,
+            GlosaRecord.fecha_recepcion <= hace_dt,
+            and_(
+                GlosaRecord.fecha_recepcion.is_(None),
+                GlosaRecord.fecha_radicacion_factura <= hace_dt,
+            ),
+        ),
     )
     # Auditor solo ve las suyas
     if current_user.rol == "AUDITOR":
@@ -1790,14 +1842,18 @@ def glosas_vencen_24h(
             | (GlosaRecord.gestor_nombre == current_user.email)
         )
 
-    rows = (
-        base_q.order_by(
-            GlosaRecord.dias_restantes.asc(),
-            GlosaRecord.valor_objetado.desc(),
-        )
-        .limit(200)
-        .all()
-    )
+    from app.services.motor_vencimientos import esta_en_juego
+
+    con_dias = []
+    for g in base_q.all():
+        if not esta_en_juego(g):  # la misma regla, sin depender de mayúsculas
+            continue
+        dias = dias_vivos(g)
+        if dias is not None and dias <= 1:
+            con_dias.append((dias, g))
+    con_dias.sort(key=lambda x: (x[0], -float(x[1].valor_objetado or 0)))
+    rows = [g for _, g in con_dias[:200]]
+    dias_de = {g.id: d for d, g in con_dias}
 
     valor_total_riesgo = sum(float(g.valor_objetado or 0) for g in rows)
 
@@ -1811,7 +1867,7 @@ def glosas_vencen_24h(
                 "eps": g.eps,
                 "codigo_glosa": g.codigo_glosa,
                 "valor_objetado": float(g.valor_objetado or 0),
-                "dias_restantes": int(g.dias_restantes or 0),
+                "dias_restantes": int(dias_de.get(g.id) or 0),
                 "estado": g.estado,
                 "fecha_vencimiento": (
                     g.fecha_vencimiento.isoformat() if g.fecha_vencimiento else None
@@ -2468,6 +2524,7 @@ def facturas_pendientes_agrupadas(
 
 @router.get("/mis-asignaciones")
 def mis_asignaciones(
+    response: Response,
     todas: bool = False,
     vista: Optional[str] = None,
     db: Session = Depends(get_db),
@@ -2490,23 +2547,43 @@ def mis_asignaciones(
     if todas and current_user.rol in ("SUPER_ADMIN", "COORDINADOR"):
         from app.models.db import GlosaRecord as _GR
 
-        glosas = (
-            db.query(_GR)
-            .filter(_GR.estado.notin_(["LEVANTADA", "CONCILIADA"]))
-            .order_by(_GR.dias_restantes.asc())
-            .limit(500)
-            .all()
-        )
+        de_quien = _GR.estado.notin_(["LEVANTADA", "CONCILIADA", "DUPLICADA_OCULTA"])
+        consulta = db.query(_GR).filter(de_quien)
+        tope = 500
+        total = consulta.count()
+        from app.repositories.glosa_repository import orden_abiertas_primero
+
+        # Revisión en contra del 24-10-2026: el mismo orden que la lista del
+        # gestor, para que el aviso «primero las que no se han respondido» sea
+        # cierto también aquí.
+        glosas = consulta.order_by(*orden_abiertas_primero()).limit(tope).all()
     else:
         # Si el usuario pertenece a un equipo (ej. EQUIPO_ASEGURADORAS),
         # agrupar asignaciones de todos los miembros del equipo.
         equipo = getattr(current_user, "equipo", None)
         emails_equipo = repo.emails_del_mismo_equipo(equipo) if equipo else None
+        tope = 200
         glosas = repo.listar_por_gestor(
             current_user.email,
             current_user.nombre,
+            limit=tope,
             emails_equipo=emails_equipo,
         )
+        total = repo.contar_por_gestor(current_user.email, current_user.nombre, emails_equipo)
+        from sqlalchemy import or_ as _or
+
+        de_quien = _or(
+            *repo._condiciones_de_gestor(current_user.email, current_user.nombre, emails_equipo)
+        )
+    # 24-10-2026: la lista tiene un tope; si hay más asignadas, la pantalla lo
+    # dice en vez de dar a entender que eso es todo (inventario del 24-10).
+    response.headers["X-Total-Asignadas"] = str(total)
+    response.headers["X-Tope-Asignadas"] = str(tope)
+
+    # Revisión en contra del 24-10-2026: las gemelas ya cerradas de las
+    # abiertas de la lista entran al deduplicado aunque hayan quedado por fuera
+    # del tope; si no, una glosa ya contestada salía en Pendientes.
+    glosas = glosas + repo.gemelas_cerradas_de(glosas, de_quien)
 
     # R-UI 27-abr-2026: deduplicar por (factura, código, cups, etapa)
     # quedándonos con la versión MÁS RECIENTE. Si una glosa antigua
@@ -2542,6 +2619,15 @@ def mis_asignaciones(
             visto[clave] = g
     glosas = list(visto.values())
 
+    # 24-10-2026: los días y el color, al día de hoy y con la misma regla de
+    # Vencimientos (vencimiento_dinamico.dias_vivos). Antes se leía la columna
+    # guardada al importar, que queda congelada: una glosa vencida se veía en
+    # «Óptimo» en la bandeja y CRÍTICA en Vencimientos.
+    from app.services.recepcion_service import _semaforo
+    from app.services.vencimiento_dinamico import dias_vivos
+
+    dias_de = {g.id: dias_vivos(g) for g in glosas}
+
     # R-UI 27-abr-2026: scoring de urgencia para priorización automática.
     # El gestor abre Mis glosas y ve PRIMERO lo que necesita atención
     # inmediata, sin tener que filtrar/ordenar manualmente.
@@ -2550,14 +2636,17 @@ def mis_asignaciones(
         estado = (g.estado or "").upper()
         wf = (getattr(g, "workflow_state", None) or "").upper()
         valor = float(g.valor_objetado or 0)
-        dias = int(g.dias_restantes or 999)
+        dias = int(999 if dias_de.get(g.id) is None else dias_de[g.id])
         terminales = {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
 
         # Aprobada pero no radicada → prioridad alta
         if wf == "APROBADA":
             return (88, "Aprobada — falta radicar")
-        # Vencidas
-        if dias <= 0 and estado not in terminales:
+        # Vencidas. Revisión en contra del 24-10-2026: también mira el flujo,
+        # como el color. Una respondida que la EPS ratificó o aceptó queda con
+        # el estado nuevo y el flujo en RESPONDIDA; con el plazo vivo (0 días)
+        # salía «⚡ VENCIDA», de primera.
+        if dias <= 0 and estado not in terminales and wf not in terminales:
             return (100, "VENCIDA")
         # Estados cerrados — sin urgencia
         if estado in terminales or wf in terminales:
@@ -2593,14 +2682,8 @@ def mis_asignaciones(
     if vista:
         vista_norm = vista.lower().strip()
         contratos_db = ContratoRepository(db).como_dict() or {}
-        terminales = {
-            "RESPONDIDA",
-            "CONCILIADA",
-            "LEVANTADA",
-            "ACEPTADA",
-            "RATIFICADA",
-            "ARCHIVADA",
-        }
+        terminales = _CERRADOS_EN_LA_BANDEJA
+        from app.services.motor_vencimientos import esta_en_juego
 
         # Vista "dictamen_obsoleto" — recorre el módulo dedicado. Cargamos
         # los IDs antes del filtro para no llamar dictamen_stale.es_stale
@@ -2621,14 +2704,20 @@ def mis_asignaciones(
             estado = (g.estado or "").upper()
             wf = (getattr(g, "workflow_state", None) or "").upper()
             valor = float(g.valor_objetado or 0)
-            dias = int(g.dias_restantes or 999)
+            dias = int(999 if dias_de.get(g.id) is None else dias_de[g.id])
             cod = (g.codigo_glosa or "").upper()
             eps_norm = (g.eps or "").upper().strip()
 
             if vista_norm == "urgentes":
                 return score >= 85 and estado not in terminales
             if vista_norm == "vencen_hoy":
-                return dias <= 1 and estado not in terminales and wf not in terminales
+                # Lo mismo que cuenta el aviso rojo (/glosas/vencen-24h).
+                return (
+                    dias <= 1
+                    and estado not in terminales
+                    and wf not in terminales
+                    and esta_en_juego(g)
+                )
             if vista_norm == "aprobadas":
                 return wf == "APROBADA"
             if vista_norm == "requieren_soportes":
@@ -2690,8 +2779,17 @@ def mis_asignaciones(
                 "gestor_nombre": g.gestor_nombre,
                 "valor_objetado": g.valor_objetado,
                 "estado": g.estado,
-                "prioridad": g.prioridad,
-                "dias_restantes": g.dias_restantes,
+                # El color de hoy para las que siguen abiertas; el guardado
+                # para las cerradas y las que no tienen plazo.
+                "prioridad": (
+                    _semaforo(dias_de[g.id])
+                    if dias_de.get(g.id) is not None
+                    and (g.estado or "").upper() not in {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
+                    and (getattr(g, "workflow_state", None) or "").upper()
+                    not in {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
+                    else g.prioridad
+                ),
+                "dias_restantes": dias_de.get(g.id),
                 "dias_radicacion_dgh": getattr(g, "dias_radicacion_dgh", None),
                 "fecha_vencimiento": g.fecha_vencimiento.isoformat()
                 if g.fecha_vencimiento
@@ -4320,11 +4418,14 @@ def _resolver_destino_con_vacaciones(db: Session, email: str) -> tuple[str, bool
     u = db.query(UsuarioRecord).filter(UsuarioRecord.email.ilike(email)).first()
     if not u:
         return email, False
+    # 26-10-2026: SQLite devuelve las fechas sin zona y «ahora» la lleva;
+    # compararlas así daba TypeError (500) apenas alguien tenía vacaciones
+    # con delegado. Mismo defecto que se vio en el PC con el asistente.
     if (
         u.vacaciones_desde
         and u.vacaciones_hasta
         and u.delega_a_email
-        and u.vacaciones_desde <= ahora <= u.vacaciones_hasta
+        and a_utc(u.vacaciones_desde) <= ahora <= a_utc(u.vacaciones_hasta)
     ):
         return u.delega_a_email, True
     return email, False
@@ -6701,6 +6802,25 @@ def _frenar_plata_del_reanalisis(
     freno_de_lo_ya_cerrado(glosa, nuevo)
 
 
+def _no_se_puede_reanalizar(glosa_id: int, e: Exception) -> HTTPException:
+    """El 422 de una glosa cuyos datos guardados no arman la entrada del motor.
+
+    24-10-2026: decía «No se pudo reconstruir el GlosaInput: 1 validation error
+    for GlosaInput … https://errors.pydantic.dev/…», en inglés, con el nombre
+    interno de la clase y un enlace. Ahora dice qué glosa y qué campo revisar,
+    con el mismo traductor del formulario de «Analizar»; el error tal cual se
+    queda en el registro del servidor.
+    """
+    from app.api.routers.analizar import _mensaje_de_validacion
+
+    logger.warning(f"[REANALIZAR] glosa {glosa_id}: no se pudo armar el GlosaInput ({e})")
+    return HTTPException(
+        422,
+        f"La glosa #{glosa_id} no se puede re-analizar con lo que tiene guardado. "
+        f"{_mensaje_de_validacion(e)}",
+    )
+
+
 @router.post("/{glosa_id}/reanalizar")
 async def reanalizar_glosa(
     glosa_id: int,
@@ -6853,9 +6973,9 @@ async def reanalizar_glosa(
                 valor_aceptado_parcial=parcial_pedida,
             )
         except Exception as e2:
-            raise HTTPException(422, f"No se pudo reconstruir el GlosaInput: {e2}")
+            raise _no_se_puede_reanalizar(glosa.id, e2) from e2
     except Exception as e:
-        raise HTTPException(422, f"No se pudo reconstruir el GlosaInput: {e}")
+        raise _no_se_puede_reanalizar(glosa.id, e) from e
 
     # Trazabilidad request-scoped (R56 P1)
     from app.core.logging_utils import glosa_id_var, user_email_var
@@ -7128,7 +7248,7 @@ def descargar_paquete_evidencia(
         "valor_aceptado": float(glosa.valor_aceptado or 0),
         "estado": glosa.estado,
         "modelo_ia": glosa.modelo_ia,
-        "creado_en": glosa.creado_en.isoformat() if glosa.creado_en else None,
+        "creado_en": a_utc(glosa.creado_en).isoformat() if glosa.creado_en else None,
     }
 
     # 2. Firma del dictamen actual (si existe)
@@ -7157,7 +7277,7 @@ def descargar_paquete_evidencia(
             {
                 "tipo": f"VERSION_{v.accion or 'CREAR'}",
                 "actor": v.autor_email,
-                "timestamp": v.creado_en.isoformat() if v.creado_en else None,
+                "timestamp": a_utc(v.creado_en).isoformat() if v.creado_en else None,
             }
         )
     for a in (
@@ -7170,7 +7290,7 @@ def descargar_paquete_evidencia(
             {
                 "tipo": f"AUDIT_{a.accion or 'ACCION'}",
                 "actor": a.usuario_email,
-                "timestamp": a.timestamp.isoformat() if a.timestamp else None,
+                "timestamp": a_utc(a.timestamp).isoformat() if a.timestamp else None,
                 "detalle": _detalle_legible(a.detalle)[0][:200],
             }
         )
@@ -7179,7 +7299,7 @@ def descargar_paquete_evidencia(
             {
                 "tipo": "COMENTARIO",
                 "actor": c.autor_email,
-                "timestamp": c.creado_en.isoformat() if c.creado_en else None,
+                "timestamp": a_utc(c.creado_en).isoformat() if c.creado_en else None,
                 "texto": (c.texto or "")[:200],
             }
         )
@@ -7197,7 +7317,7 @@ def descargar_paquete_evidencia(
                 + (c.output_tokens or 0),
                 "cost_usd": c.cost_usd,
                 "latency_ms": c.latency_ms,
-                "creado_en": c.creado_en.isoformat() if c.creado_en else None,
+                "creado_en": a_utc(c.creado_en).isoformat() if c.creado_en else None,
             }
         )
 
@@ -10921,7 +11041,7 @@ def timeline_glosa(
     if glosa.creado_en:
         eventos.append(
             {
-                "timestamp": glosa.creado_en.isoformat(),
+                "timestamp": a_utc(glosa.creado_en).isoformat(),
                 "tipo": "CREAR_GLOSA",
                 "actor": glosa.auditor_email or "—",
                 "detalle": f"Glosa creada · {glosa.eps} · {glosa.codigo_glosa}",
@@ -10939,7 +11059,7 @@ def timeline_glosa(
     for v in versiones:
         eventos.append(
             {
-                "timestamp": v.creado_en.isoformat() if v.creado_en else None,
+                "timestamp": a_utc(v.creado_en).isoformat() if v.creado_en else None,
                 "tipo": f"VERSION_{v.accion or 'CREAR'}",
                 "actor": v.autor_email or "—",
                 "detalle": v.mensaje_refinar or f"Snapshot del dictamen ({v.accion})",
@@ -10968,7 +11088,7 @@ def timeline_glosa(
             meta["constancia"] = constancia
         eventos.append(
             {
-                "timestamp": a.timestamp.isoformat() if a.timestamp else None,
+                "timestamp": a_utc(a.timestamp).isoformat() if a.timestamp else None,
                 "tipo": f"AUDIT_{a.accion or 'ACCION'}",
                 "actor": a.usuario_email or "—",
                 "detalle": detalle_txt[:300],
@@ -10984,7 +11104,7 @@ def timeline_glosa(
         if c.creado_en:
             eventos.append(
                 {
-                    "timestamp": c.creado_en.isoformat(),
+                    "timestamp": a_utc(c.creado_en).isoformat(),
                     "tipo": "COMENTARIO",
                     "actor": c.autor_email or "—",
                     "detalle": (c.texto or "")[:300],
@@ -10994,7 +11114,7 @@ def timeline_glosa(
         if c.resuelto_en:
             eventos.append(
                 {
-                    "timestamp": c.resuelto_en.isoformat(),
+                    "timestamp": a_utc(c.resuelto_en).isoformat(),
                     "tipo": "COMENTARIO_RESUELTO",
                     "actor": c.resuelto_por or "—",
                     "detalle": "Comentario marcado como resuelto",
@@ -11008,7 +11128,7 @@ def timeline_glosa(
         if c.creado_en:
             eventos.append(
                 {
-                    "timestamp": c.creado_en.isoformat(),
+                    "timestamp": a_utc(c.creado_en).isoformat(),
                     "tipo": "AI_CALL",
                     "actor": c.user_email or "—",
                     "detalle": f"{c.proveedor}/{c.modelo} · {c.latency_ms}ms · ${c.cost_usd:.5f}",
@@ -11103,6 +11223,51 @@ def construir_expediente(glosa_id: int, db: Session) -> dict:
             )
     except Exception:
         conciliaciones = []
+
+    # 24-10-2026, inventario con evidencia: desde el 06-10 la única forma de
+    # conciliar es la mesa, que guarda cada renglón enlazado a su glosa
+    # (MesaLineaRecord.glosa_id). El expediente solo leía la tabla vieja: una
+    # glosa ya conciliada en la mesa se veía como si nunca hubiera pasado por
+    # una audiencia, y se podía llevar a otra o contestarle a la EPS como si
+    # nada. Se muestran las cifras tal como quedaron, sin interpretarlas.
+    try:
+        from app.models.db import MESA_ELIMINADA, MesaConciliacionRecord, MesaLineaRecord
+        from app.services.mesa_conciliacion import sin_decidir
+
+        filas_mesa = (
+            db.query(MesaLineaRecord, MesaConciliacionRecord)
+            .join(MesaConciliacionRecord, MesaConciliacionRecord.id == MesaLineaRecord.mesa_id)
+            .filter(MesaLineaRecord.glosa_id == glosa_id)
+            .filter(MesaConciliacionRecord.estado != MESA_ELIMINADA)
+            .order_by(MesaConciliacionRecord.id.desc())
+            .all()
+        )
+        for linea, mesa in filas_mesa:
+            fecha = mesa.fecha_conciliacion
+            conciliaciones.append(
+                {
+                    "id": linea.id,
+                    "origen": "MESA",
+                    "mesa_id": mesa.id,
+                    # La fecha de la audiencia es un día, no una hora: va sin
+                    # zona para que la pantalla no la corra al día anterior.
+                    "fecha_audiencia": fecha.replace(tzinfo=None).isoformat() if fecha else None,
+                    "resultado": mesa.estado,
+                    "valor_conciliado": float(linea.acepta_ips or 0),
+                    "acta_numero": mesa.numero_acta,
+                    "acepta_ips": float(linea.acepta_ips or 0),
+                    "levanta_entidad": float(linea.levanta_entidad or 0),
+                    "ratificado": float(linea.ratificado or 0),
+                    # 24-10-2026, revisión en contra: un renglón que nadie
+                    # decidió se veía «ratificado $0». Se dice que está sin
+                    # decidir y cuánto queda pendiente, con la regla de la
+                    # mesa. No se decide aquí cómo sale en el acta (P-57).
+                    "pendiente": float(linea.pendiente or 0),
+                    "sin_decidir": sin_decidir(linea),
+                }
+            )
+    except Exception as e:  # noqa: BLE001 - el expediente no se cae por esto
+        logger.warning(f"[expediente {glosa_id}] no se leyeron las mesas de conciliación: {e}")
 
     soportes = []
     try:

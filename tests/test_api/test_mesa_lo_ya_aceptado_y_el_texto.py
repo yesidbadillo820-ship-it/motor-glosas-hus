@@ -708,7 +708,7 @@ class TestLaPantallaDeLaMesa:
         assert "NC de la factura" in celda and "l.nota_credito_previa" in celda
 
     def test_la_casilla_del_texto_vuelve_con_la_frase_del_servidor(self):
-        guardar = self.HTML[self.HTML.index("async function mesaGuardar(") :][:2500]
+        guardar = self.HTML[self.HTML.index("async function _mesaGuardar(") :][:2500]
         assert "linea.texto_conciliacion = d.texto_conciliacion" in guardar
         assert "mesaRepintarTexto(linea)" in guardar
 
@@ -729,7 +729,7 @@ class TestLaPantallaDeLaMesa:
     def test_el_texto_escrito_a_mano_se_marca(self):
         info = self.HTML[self.HTML.index("function mesaInfoTexto") :][:1200]
         assert "l.texto_a_mano" in info and "texto escrito a mano" in info
-        guardar = self.HTML[self.HTML.index("async function mesaGuardar(") :][:2500]
+        guardar = self.HTML[self.HTML.index("async function _mesaGuardar(") :][:2500]
         assert "linea.texto_a_mano = d.texto_a_mano" in guardar
 
     def test_no_se_corta_lo_que_el_gestor_esta_escribiendo(self):
@@ -747,8 +747,10 @@ class TestLaPantallaDeLaMesa:
 
     def test_el_filtro_muestra_lo_que_ya_tiene_algo_aceptado(self):
         assert 'value="previo"' in self.HTML
-        filtro = self.HTML[self.HTML.index("function mesaFiltrar()") :][:1500]
-        assert "estado !== 'previo'" in filtro
+        # Desde la mesa por páginas (23-10-2026) la regla del filtro vive en
+        # mesaPasaFiltro (filtra los datos, no esconde filas).
+        filtro = self.HTML[self.HTML.index("function mesaPasaFiltro(") :][:1500]
+        assert "f.estado !== 'previo'" in filtro
 
     def test_el_boton_de_completar_usa_la_ruta(self):
         assert 'onchange="mesaCompletarConHoja(this)"' in self.HTML

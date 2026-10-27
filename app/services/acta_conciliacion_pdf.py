@@ -204,6 +204,7 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
     from reportlab.platypus import (
         Image,
         KeepTogether,
+        LongTable,
         Paragraph,
         SimpleDocTemplate,
         Spacer,
@@ -248,7 +249,31 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
     margen = 22
     ancho = pagina[0] - 2 * margen
     total = totales(acta)
-    p = Paragraph
+
+    class _ParrafoQueRecuerda(Paragraph):
+        """Un párrafo que no vuelve a medirse si el ancho no cambió.
+
+        23-10-2026: al partir la tabla en páginas, reportlab mide cada celda
+        unas 13 veces, y con las descripciones de la hoja del 22-10 (1.239 de
+        más de 5.000 letras) era lo que más tardaba. La medida solo depende
+        del ancho (`Paragraph.wrap` no usa el alto): con el mismo ancho, la
+        misma respuesta. Con 200 renglones reales: de 13,0 s a 6,3 s, con el
+        mismo PDF.
+        """
+
+        def wrap(self, availWidth, availHeight):
+            medida = self.__dict__.get("_medida")
+            if medida is not None and medida[0] == availWidth:
+                _, self.width, self._wrapWidths, self.blPara, self.height = medida
+                return self.width, self.height
+            resultado = Paragraph.wrap(self, availWidth, availHeight)
+            # Con ancho casi cero Paragraph contesta «no cabe» sin medir: no
+            # hay medida nueva que guardar.
+            if availWidth > 0.001 and hasattr(self, "blPara"):
+                self._medida = (availWidth, self.width, self._wrapWidths, self.blPara, self.height)
+            return resultado
+
+    p = _ParrafoQueRecuerda
 
     # ── 1. Logos y título ──
     izq, der = logos_del_modelo(modelo)
@@ -361,7 +386,13 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
                 fila.append(p(_esc(valor), e_celda))
         filas.append(fila)
     fila_total = [""] * len(COLUMNAS)
-    fila_total[6] = p("TOTAL", e_total_c)
+    # «TOTAL» va centrado sobre dos columnas (COD GLOSA y DESCRIPCION) sin
+    # combinar celdas (ver la nota de la tabla, abajo): el párrafo se estira
+    # por la derecha sobre la columna vecina, con sangría negativa, y entre
+    # las dos no se dibuja raya (ver `rejilla`).
+    fila_total[6] = p(
+        "TOTAL", ParagraphStyle("total_doble", parent=e_total_c, rightIndent=-anchos[7])
+    )
     for i, clave in (
         (8, "valor_factura"),
         (9, "glosa_inicial"),
@@ -375,24 +406,57 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
         fila_total[i] = p(pesos(total[clave]), e_total)
     filas.append(fila_total)
     ultima = len(filas) - 1
+    rejilla = [
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("BOX", (0, 0), (-1, -1), 0.6, linea),
+        # La rejilla de adentro llega hasta el último renglón; en la fila
+        # TOTAL van las mismas rayas que dibujaba la celda combinada: todas,
+        # menos la que partiría «TOTAL» en dos.
+        ("INNERGRID", (0, 0), (-1, ultima - 1), 0.3, linea),
+        ("LINEABOVE", (0, ultima), (-1, ultima), 0.3, linea),
+        ("LINEAFTER", (0, ultima), (5, ultima), 0.3, linea),
+        ("LINEAFTER", (7, ultima), (len(COLUMNAS) - 2, ultima), 0.3, linea),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+    ]
     # Un renglón puede ser más alto que una hoja (en el acta NUEVA_1 hay
     # descripciones de 570 puntos): se parte entre dos páginas en vez de
     # tumbar el PDF entero.
-    tabla = Table(filas, colWidths=anchos, repeatRows=1, splitInRow=1)
+    #
+    # 23-10-2026: el acta de la mesa del 22-10 (11.239 renglones) no terminaba
+    # el PDF ni en 14 minutos, y pasaba de 3 GB. Cada vez que la tabla se parte
+    # en una página, reportlab vuelve a calcular las celdas combinadas de TODO
+    # lo que falta, y la única era «TOTAL», en la última fila: con mil páginas,
+    # mil veces la tabla entera. Ahora la tabla no tiene celdas combinadas (ver
+    # «TOTAL» arriba) y es una LongTable, que deja de medir cuando la hoja se
+    # llena. La fila TOTAL sigue dentro de la tabla: si cae sola en una página
+    # nueva, lleva encima la fila de títulos, como siempre.
+    #
+    # Los renglones más altos que media hoja van con el texto arriba y no al
+    # centro. Centrados, al partirlos entre páginas reportlab dejaba páginas
+    # con solo la fila de títulos repetida (12 de 19 con seis descripciones
+    # reales de la hoja del 22-10) y podía perder una línea de texto. Los
+    # demás renglones se ven igual que siempre.
+    alto_media_hoja = (pagina[1] - 2 * margen) / 2
+    altos = []
+    for n in range(1, ultima):
+        alto = max(
+            (celda.wrap(anchos[i] - 4, 10**7)[1] for i, celda in enumerate(filas[n]) if celda),
+            default=0,
+        )
+        if alto > alto_media_hoja:
+            altos.append(("VALIGN", (0, n), (-1, n), "TOP"))
+    tabla = LongTable(filas, colWidths=anchos, repeatRows=1, splitInRow=1)
     tabla.setStyle(
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, 0), azul),
                 ("BACKGROUND", (0, ultima), (-1, ultima), azul),
-                ("SPAN", (6, ultima), (7, ultima)),
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("BOX", (0, 0), (-1, -1), 0.6, linea),
-                ("INNERGRID", (0, 0), (-1, -1), 0.3, linea),
-                ("LEFTPADDING", (0, 0), (-1, -1), 2),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
-                ("TOPPADDING", (0, 0), (-1, -1), 2),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
             ]
+            + rejilla
+            + altos
         )
     )
 

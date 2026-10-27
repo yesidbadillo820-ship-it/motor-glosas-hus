@@ -477,7 +477,9 @@ function mostrarResultado(d){
   errs.innerHTML = '';
   if(d.errores && d.errores.length){
     errs.innerHTML = '<h3 style="color:#991b1b;margin-bottom:6px">Avisos / Errores</h3>' +
-      d.errores.map(e=>`<div class="err">${e}</div>`).join('');
+      // 24-10-2026: los avisos copian encabezados y celdas del Excel: se
+      // escapan, para que un «<» de la entidad no se pinte como HTML.
+      d.errores.map(e=>`<div class="err">${esc(e)}</div>`).join('');
   }
 
   // El plan de trabajo: qué hacer con cada glosa, no solo cuántas llegaron.

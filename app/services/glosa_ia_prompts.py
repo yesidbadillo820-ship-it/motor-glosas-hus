@@ -28,6 +28,8 @@ import os
 import re
 from typing import Optional
 
+from app.services.pagador_normalizer import nombre_visible
+
 logger = logging.getLogger("motor_glosas")
 
 
@@ -376,6 +378,46 @@ def _contrato_desde_bd(eps_upper: str) -> dict | None:
         return None
 
 
+def _contrato_confirmado_en_el_share(eps_upper: str) -> dict | None:
+    """La ficha del contrato que confirmó coordinación en «Contratos y tarifas».
+
+    MG-13, pieza 3a (26-10-2026, docs/DECISIONES_DEL_AUDITOR.md). Caso real
+    GL-6763: ASMET SALUD no está en la malla ni en el catálogo, y el dictamen
+    afirmaba ante la entidad «NO EXISTE CONTRATO PACTADO» aunque coordinación ya
+    había confirmado su contrato. Decisiones de Yesid del 26-10:
+      · el papel dice «EL CONTRATO SUSCRITO ENTRE LA ESE HUS Y <EPS>», sin el
+        archivo interno ni quién lo confirmó (eso va a la pantalla del auditor,
+        en `_documentos_confirmados`);
+      · no se citan cláusulas, porcentajes ni valores que el motor no ha leído:
+        la tarifa no se afirma y el factor queda en 1,00 (`_texto_no_leido`);
+      · manda la malla: esta ficha es el último respaldo de `get_contrato`,
+        después de la malla, el catálogo y la tabla de contratos.
+    """
+    try:
+        from app.services.contratos_share import contrato_confirmado_para
+
+        conf = contrato_confirmado_para(eps_upper)
+    except Exception:  # noqa: BLE001 — el share nunca tumba un dictamen
+        return None
+    if not conf:
+        return None
+    ficha = _contrato_sin_pacto()
+    ficha.update(
+        numero=f"CONTRATO SUSCRITO ENTRE LA ESE HUS Y {conf['pagador']}",
+        tarifa="LA PACTADA EN EL CONTRATO SUSCRITO ENTRE LAS PARTES",
+        factor=1.00,
+        tipo="CONTRATO VIGENTE",
+        nota=(
+            "Contrato confirmado por coordinación en «Contratos y tarifas». El motor "
+            "todavía no ha leído su texto ni su tarifario."
+        ),
+        _fuente="contrato confirmado por coordinación (share)",
+        _texto_no_leido=True,
+        _documentos_confirmados=conf["documentos"],
+    )
+    return ficha
+
+
 def _desde_malla(eps: str, dia) -> dict | None:
     """La ficha del contrato que regía ese día, según la malla oficial.
 
@@ -706,6 +748,11 @@ def get_contrato(eps: str, fecha_hecho=None) -> dict:
     desde_bd = _contrato_desde_bd(eps_upper)
     if desde_bd is not None:
         return desde_bd
+    # MG-13 pieza 3a: lo que confirmó coordinación, solo si nadie más conoce a
+    # la entidad (manda la malla).
+    confirmado = _contrato_confirmado_en_el_share(eps_upper)
+    if confirmado is not None:
+        return confirmado
     return _contrato_sin_pacto()
 
 
@@ -2346,8 +2393,8 @@ _TOKENS_PAGADOR_EN_TEXTO: tuple[tuple[str, str], ...] = (
     ("DUSAKAWI", "DUSAKAWI EPS"),
     ("PIJAOS", "PIJAOS SALUD EPS"),
     ("MALLAMAS", "MALLAMAS EPS"),
-    ("DMBUG", "DMBUG"),
-    ("DISPENSARIO MEDICO BUCARAMANGA", "DMBUG"),
+    ("DMBUG", "DISPENSARIO MEDICO"),
+    ("DISPENSARIO MEDICO BUCARAMANGA", "DISPENSARIO MEDICO"),
     # 09-09-2026 — EL DICTAMEN QUE SALIÓ CON EL CONTRATO DE OTRA ENTIDAD.
     # Prueba del auditor: una glosa que empezaba «DISPENSARIO MEDICO ·
     # FA0801 …» con el desplegable en FAMISANAR. Acá arriba solo estaba el
@@ -2358,11 +2405,11 @@ _TOKENS_PAGADOR_EN_TEXTO: tuple[tuple[str, str], ...] = (
     #
     # Es el mismo desastre que esta función vino a evitar en junio, pero al
     # revés: entonces el desplegable decía Dispensario y el texto una EPS.
-    ("DISPENSARIO MEDICO", "DMBUG"),
-    ("DISPENSARIO MÉDICO", "DMBUG"),
-    ("DIGSA", "DMBUG"),
-    ("SANIDAD EJERCITO", "DMBUG"),
-    ("SANIDAD EJÉRCITO", "DMBUG"),
+    ("DISPENSARIO MEDICO", "DISPENSARIO MEDICO"),
+    ("DISPENSARIO MÉDICO", "DISPENSARIO MEDICO"),
+    ("DIGSA", "DISPENSARIO MEDICO"),
+    ("SANIDAD EJERCITO", "DISPENSARIO MEDICO"),
+    ("SANIDAD EJÉRCITO", "DISPENSARIO MEDICO"),
     # «SANIDAD MILITAR» se retiró el mismo día que se agregó: aparece en prosa
     # corriente —«cotización avalada por sanidad militar»— describiendo un
     # régimen, no nombrando al pagador. Con ella, una glosa de FAMISANAR que
@@ -3610,6 +3657,16 @@ def get_system_prompt(
 CALCULADORA TARIFARIA OBLIGATORIA:
 - Falta la fecha del servicio: no se sabe qué contrato ni qué tarifa regían ese día. Mientras no se conozca, se liquida a SOAT PLENO (Manual Tarifario SOAT 2026 — Circular 047/2025 MinSalud, UVB 2026 = $12.110), SIN descuentos.
 - NO afirmes que hay o que no hay contrato pactado, ni que el descuento de la EPS tiene o no tiene respaldo en un contrato: sin la fecha no se sabe.
+"""
+        elif contrato.get("_texto_no_leido"):
+            # MG-13 pieza 3a (26-10-2026): el contrato lo confirmó coordinación,
+            # pero su tarifario no se ha leído. La rama de abajo («Sin contrato
+            # pactado… SOAT PLENO») le haría negar el contrato. Texto estático.
+            bloque_calculo = """
+CALCULADORA TARIFARIA:
+- Hay un contrato suscrito con la entidad (lo confirmó coordinación), pero el motor todavía no ha leído su tarifario: no se sabe qué tarifa pacta.
+- NO hagas cuentas con un factor ni con el SOAT, NO afirmes SOAT pleno ni un descuento pactado, y NO digas que el descuento de la EPS tiene o no tiene respaldo en el contrato.
+- Si la propia glosa escribe lo cobrado y lo pactado, compáralos como cifras de la entidad.
 """
         elif factor < 1.0:
             # 14-10-2026 (batería b5dd0fd1, R-07 de la revisión en contra): sin
@@ -6514,6 +6571,20 @@ def build_user_prompt(
                     "entidades." + _tarifa_sin_pacto
                 )
 
+    # MG-13 pieza 3a (26-10-2026). El contrato que confirmó coordinación: existe,
+    # pero el motor no ha leído su texto ni su tarifario. La ficha ya no dice
+    # «SIN CONTRATO PACTADO»; esto le dice a la IA qué no puede afirmar.
+    if contrato.get("_texto_no_leido"):
+        _nota_contrato = (
+            "\n  ⚠ ESTE CONTRATO LO CONFIRMÓ COORDINACIÓN, PERO EL MOTOR TODAVÍA NO HA "
+            "LEÍDO SU TEXTO NI SU TARIFARIO. No niegues el contrato ni escribas que no hay "
+            "contrato. No cites cláusulas ni numerales, no escribas porcentajes, descuentos "
+            "ni valores pactados que no estén en estos datos, no digas que se facturó a SOAT "
+            "pleno ni conforme a una tarifa pactada, y no afirmes desde o hasta cuándo rige. "
+            f"Nómbralo «EL {numero_contrato}». En <contrato> escribe «{numero_contrato}» y "
+            "en <tarifa> «LA PACTADA EN EL CONTRATO SUSCRITO ENTRE LAS PARTES»."
+        )
+
     # 13-10-2026 (batería 9c39ebc3, BB-2; decisión de Yesid del 09-10:
     # «institucional, como referencia»). Sin el CUPS en el anexo del contrato, el
     # valor viene del catálogo oficial del hospital, y este renglón lo llamaba
@@ -6557,6 +6628,19 @@ def build_user_prompt(
         else "• Valor facturado   : — (no está en los datos: no escribas un valor "
         "facturado ni lo iguales a lo objetado)"
     )
+    # MG-13 pieza 3a (26-10-2026, GL-6763): sin la cifra de la factura, pero con
+    # la de la propia glosa, el renglón no puede prohibirle a la IA lo que el
+    # punto 1 de la EPS le pide citar.
+    from app.utils.parsers_glosa import _pesos, cobrado_y_pactado_de_la_glosa
+
+    _cifras_entidad = cobrado_y_pactado_de_la_glosa(texto_glosa)
+    if not valor_facturado and _cifras_entidad and _cifras_entidad["se_contradice"]:
+        _renglon_valor_facturado = (
+            "• Valor facturado   : — (no está en los datos de la factura). La entidad "
+            f"escribe en su glosa que se cobró {_pesos(_cifras_entidad['cobrado'])} y que lo "
+            f"pactado es {_pesos(_cifras_entidad['pactado'])}: si las citas, di que son cifras "
+            "de la entidad, y no las iguales a lo objetado."
+        )
     # 14-10-2026 (batería b5dd0fd1, N06-C; regla de Yesid del 05-10, GL-4919). La
     # incubadora de N06 facturó $ 500.000 por día, tres días, y el renglón decía
     # «Valor facturado: $500.000» a secas: la IA escribió que el servicio «FUE
@@ -6657,7 +6741,7 @@ def build_user_prompt(
 
 ═══ BLOQUE 1: DATOS DEL CASO (AUTORITATIVOS — usa EXACTAMENTE estos) ═══
 • Tipo de glosa     : {nombre_tipo} ({codigo})
-• Entidad pagadora  : {eps}
+• Entidad pagadora  : {nombre_visible(eps)}
 • {_etiqueta_contrato} : {numero_contrato}{_nota_contrato}
 • Vigencia contrato : {_vigencia_contrato}
 • {_etiqueta_tarifa}: {tarifa}

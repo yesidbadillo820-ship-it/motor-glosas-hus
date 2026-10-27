@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from app.core.logging_utils import logger
+from app.core.tz import a_utc
 from app.models.db import (
     MESA_ABIERTA,
     MESA_CERRADA,
@@ -664,14 +665,28 @@ def abrir_con(
     db.add(mesa)
     db.flush()
 
+    # 24-10-2026: cada renglón preguntaba a la base dos veces (la contabilidad
+    # y la glosa del motor), con una búsqueda «factura LIKE '%…%'» que no
+    # puede usar índice y recorre todo el historial. Con la hoja del 22-10
+    # eran 22.367 consultas: 20,7 s con un historial de 30.000 glosas, y en el
+    # PC, con el historial de verdad, más (por eso pasaba de los 100 s). La
+    # misma pareja factura-código da la misma respuesta, así que se pregunta
+    # una vez por pareja.
+    ya_preguntado: dict[tuple[str, str], tuple] = {}
     for orden, linea in enumerate(resultado.acta.lineas):
         clave = armador.clave_factura(linea.factura)
-        centro, cuenta, concepto = _contables_de(db, clave, linea.cod_glosa)
+        pareja = (clave, linea.cod_glosa)
+        if pareja not in ya_preguntado:
+            ya_preguntado[pareja] = (
+                _contables_de(db, clave, linea.cod_glosa),
+                glosa_del_motor(db, clave, linea.cod_glosa),
+            )
+        (centro, cuenta, concepto), glosa_id = ya_preguntado[pareja]
         db.add(
             MesaLineaRecord(
                 mesa_id=mesa.id,
                 orden=orden,
-                glosa_id=glosa_del_motor(db, clave, linea.cod_glosa),
+                glosa_id=glosa_id,
                 item=linea.item,
                 radicado=linea.radicado[:60],
                 factura=linea.factura[:50],
@@ -701,6 +716,7 @@ def abrir_con(
                 valor_refacturar=_dinero(linea.valor_refacturar),
                 nota_credito_previa=(linea.nota_credito_previa or "")[:4000] or None,
                 valor_nc_previa=_dinero(linea.valor_nc_previa),
+                datos_consulta=consulta_a_texto(getattr(linea, "datos_consulta", None)),
                 aviso=_aviso_del_renglon(linea, avisos),
                 # Lo que traiga el acta empezada manda; si no, lo del DGH.
                 centro_costo=((_sabido(linea.centro_costo) or centro)[:200]) or None,
@@ -725,6 +741,72 @@ def _decidido(linea: Any) -> bool:
         or (linea.ratificado or 0) > _TOL
         or (linea.texto_conciliacion or "").strip()
     )
+
+
+def sin_decidir(linea: Any) -> bool:
+    """El renglón está «sin decidir», con la misma regla que la pantalla de
+    la mesa (`mesaSinDecidir` en static/index.html): nada aceptado, nada
+    levantado, nada ratificado ni escrito, y algo que conciliar.
+
+    24-10-2026, revisión en contra: el expediente y la carpeta mostraban ese
+    renglón como «ratificado $0» al cerrar la mesa, aunque la mesa lo pinta
+    «sin decidir». La frase de solo refacturar no cuenta como decisión,
+    igual que en la pantalla (19-10-2026).
+    """
+    texto = (linea.texto_conciliacion or "").strip()
+    if texto and _SOLO_REFACTURA.match(_sin_tildes(texto)):
+        texto = ""
+    decidido = (
+        (linea.acepta_ips or 0) > _TOL
+        or (linea.levanta_entidad or 0) > _TOL
+        or (linea.ratificado or 0) > _TOL
+        or bool(texto)
+    )
+    return not decidido and (linea.por_conciliar or 0) > _TOL
+
+
+def consulta_a_texto(datos: Optional[dict]) -> Optional[str]:
+    """Los datos de consulta de un renglón, para guardarlos (JSON)."""
+    return json.dumps(datos, ensure_ascii=False) if datos else None
+
+
+def consulta_de(linea: Any) -> dict:
+    """Los datos de consulta guardados en un renglón de la mesa, o {}.
+
+    Lo demás que trae la hoja de trabajo (ratificación, saldo, fechas…):
+    solo para que el gestor lo mire. No entra en ninguna cuenta (MC-20/21).
+    """
+    texto = getattr(linea, "datos_consulta", None)
+    if not texto:
+        return {}
+    try:
+        datos = json.loads(texto)
+    except (TypeError, ValueError):
+        return {}
+    return datos if isinstance(datos, dict) else {}
+
+
+def consulta_para_la_pantalla(lineas: list[Any]) -> tuple[list[str], dict[int, list]]:
+    """Los datos de consulta de la mesa, compactos para la pantalla.
+
+    Los títulos van UNA vez (en el orden en que aparecen en la hoja) y cada
+    renglón lleva solo sus valores en ese orden. Repetir los títulos en cada
+    renglón sumaba unos 7 MB a una mesa de 11.239 renglones (23-10-2026).
+    """
+    titulos: list[str] = []
+    posicion: dict[str, int] = {}
+    por_linea: dict[int, dict] = {}
+    for linea in lineas:
+        datos = consulta_de(linea)
+        if not datos:
+            continue
+        por_linea[linea.id] = datos
+        for titulo in datos:
+            if titulo not in posicion:
+                posicion[titulo] = len(titulos)
+                titulos.append(titulo)
+    valores = {lid: [datos.get(t) for t in titulos] for lid, datos in por_linea.items()}
+    return titulos, valores
 
 
 def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> dict:
@@ -823,6 +905,14 @@ def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> d
             linea.valor_nc_previa = _dinero(hoja.valor_nc_previa)
         if not linea.abogado and hoja.abogado:
             linea.abogado = hoja.abogado[:200]
+        # Los datos de consulta se juntan título por título: lo que trae la
+        # hoja de ahora manda, y lo que no trae (otra versión de la hoja, un
+        # «#N/A») se queda como estaba. Completar es llenar, nunca borrar.
+        # No cuentan como «actualizado»: el parte habla de lo que cambia
+        # cifras o decisiones, y esto no cambia ninguna.
+        nuevos = getattr(hoja, "datos_consulta", None)
+        if nuevos:
+            linea.datos_consulta = consulta_a_texto({**consulta_de(linea), **nuevos})
         despues = (
             round(linea.valor_aceptado_tramite or 0.0, 2),
             linea.nota_credito_previa or "",
@@ -1526,7 +1616,9 @@ def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
             # en la mesa para sostener la posición del hospital.
             "dictamen": glosa.dictamen or "",
             "dictamen_generado_en": (
-                glosa.dictamen_generado_en.isoformat() if glosa.dictamen_generado_en else None
+                a_utc(glosa.dictamen_generado_en).isoformat()
+                if glosa.dictamen_generado_en
+                else None
             ),
             "observacion_eps": getattr(glosa, "observacion_eps", "") or "",
         }
@@ -1544,7 +1636,7 @@ def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
             "autor": c.autor_nombre or c.autor_email or "",
             "texto": c.texto or "",
             "resuelto": bool(c.resuelto),
-            "creado_en": c.creado_en.isoformat() if c.creado_en else None,
+            "creado_en": a_utc(c.creado_en).isoformat() if c.creado_en else None,
         }
         for c in comentarios
     ]

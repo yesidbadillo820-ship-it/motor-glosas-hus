@@ -220,7 +220,7 @@ Click en **⭐ Centro Premium** del landing (o sidebar). Modal con 7 pestañas �
 ## 6. FAQ / Troubleshooting en vivo
 
 **P: No aparece la tarifa pactada, el banner dice "no encontrada".**
-R: Verificá que se haya cargado el Excel del contrato de esa EPS en **Tarifas contratadas** (sidebar → Tarifas). Si el contrato es nuevo, pedí al coordinador que lo cargue.
+R: Verificá que se haya cargado el Excel del contrato de esa EPS en **Contratos y tarifas** (sidebar → Contratos y tarifas → «Tarifas: carga manual», al final de la pantalla). Si el contrato es nuevo, pedí al coordinador que lo cargue.
 
 **P: El dictamen viene con "CUPS INDICADO EN EL EXPEDIENTE".**
 R: Quiere decir que el extractor no pudo identificar el CUPS en el texto. Asegurate de escribir `CUPS 890348` en el texto (con la palabra "CUPS" seguida del código).

@@ -58,6 +58,9 @@ htmlcov/
 
 # Claude Code local settings (personal, no se commitea)
 .claude/settings.local.json
+# Copias temporales del repositorio que usan los agentes que trabajan en
+# paralelo (24-10-2026). Son el repositorio entero: nunca se commitean.
+.claude/worktrees/
 
 # Self-hosted en HUS (deploy/) — secretos del túnel Cloudflare
 # El config.yml.example SÍ se commitea (template), el real NO.

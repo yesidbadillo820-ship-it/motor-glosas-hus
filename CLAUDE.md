@@ -322,6 +322,11 @@ A partir de ahí ese caso se prueba **gratis, sin llamar a la IA y en menos de u
 segundo**, en cada corrida, para siempre. Un defecto encontrado una vez no
 vuelve.
 
+En el PC de cartera no se graba dentro de `C:\motor-glosas\repo`: el
+autodespliegue lo deja igual a GitHub y el caso se pierde. Allá se usa
+`--salida "D:\...\caso.json"`, el archivo se sube al chat y aquí se pasa al
+juego con `--juntar` (26-10-2026, GL-6763).
+
 El juego dorado vive en `tests/golden/casos_glosas.json` y se versiona. El
 grabador **quita el nombre del paciente** antes de escribir, y hay una prueba
 que lo comprueba. Cada papel guardado declara sus propios defectos
