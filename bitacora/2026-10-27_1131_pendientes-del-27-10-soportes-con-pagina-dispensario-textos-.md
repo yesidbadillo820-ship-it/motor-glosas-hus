@@ -44,7 +44,7 @@ Un caso real todavía no: GL-6763 sigue sin grabarse en el juego dorado.
   - el índice de PDF por factura del bot de lotes;
   - el buscador de página (`app/services/ubicacion_soportes.py`), que abre el PDF y halla la página donde aparece el documento.
 
-  Para construirlo faltan cuatro respuestas de Yesid:
+  Para construirlo faltaban cuatro respuestas de Yesid (respondidas al final de la sesión, ver abajo):
   1. «Traer ese soporte», ¿es subirlo al SIMED con la respuesta o nombrarlo en el texto con archivo y página? Hoy el robot no puede subir nada: corre con `--sin-soportes` fijo, y si se le quita, sube la carpeta entera de la factura. La EPS ya ratificó 31 veces con «ANEXAN OTROS DOCUMENTOS QUE NO SE ESTAN SOLICITANDO».
   2. «Hoja y página», ¿es la página del PDF o el folio impreso en la hoja?
   3. El texto exacto. Ojo: el robot del SIMED quita los signos, y «HEV_900006037_HUS552002.pdf, PÁGINA 3» llega al portal como «HEV 900006037 HUS552002 pdf PAGINA 3».
@@ -57,8 +57,15 @@ Un caso real todavía no: GL-6763 sigue sin grabarse en el juego dorado.
 - **El portal de un dispensario de otra unidad.** Hoy sigue yendo a SIMED. No está comprobado si es el portal de ellos.
 - **Grabar GL-6763** con `tools\grabar_caso_real.py "<ruta>\GL-6763.pdf" --salida "<ruta>\caso_GL-6763.json"` y subir el JSON.
 
+**P-117, respondida el 27-10.** Yesid escogió:
+- nombrar el soporte en el texto, con el archivo y la página del PDF;
+- la frase «… OBRA EN EL ARCHIVO <archivo>, PÁGINA <n>, DE LOS SOPORTES RADICADOS CON LA FACTURA»;
+- si no se encuentra, la frase de MG-02, y la glosa queda marcada para revisar.
+
+Quedó en P-117 de `docs/DECISIONES_DEL_AUDITOR.md`.
+
 #### LO QUE SIGUE
-- Con las respuestas de P-117, construir el buscador del soporte (archivo y página) para las plantillas del Dispensario, empezando por SOPORTE, MATERIALES y LISTA_PRECIOS, y probarlo con una factura real del lote del 26-10 antes del 03-11.
+- Con esas respuestas, construir el buscador del soporte (archivo y página) para las plantillas del Dispensario, empezando por SOPORTE, MATERIALES y LISTA_PRECIOS, y probarlo con una factura real del lote del 26-10 antes del 03-11.
 - Volver a analizar una glosa del Dispensario y una de ASMET (GL-6763) en el PC. En el papel deben salir «DISPENSARIO MEDICO BUCARAMANGA» y lo objetado sin leer. Después se graban en el juego dorado.
 
 #### CHANGELOG

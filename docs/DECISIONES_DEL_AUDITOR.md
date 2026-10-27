@@ -2898,6 +2898,18 @@ aquí y pasa a su frente.
   hace, y qué dice cuando el indexador no lo encuentra, va en
   `bitacora/2026-10-27_1131_pendientes-del-27-10-soportes-con-pagina-dispensario-textos-.md`.
 
+  **Lo que escogió Yesid el 27-10-2026** (en el chat, entre las opciones que le
+  dio Claude):
+  - «Nombrarlo en el texto»: el texto dice el archivo y la página; el robot
+    sigue sin subir archivos;
+  - «Página del PDF»: la página contada desde 1, no el folio impreso;
+  - «…OBRA EN EL ARCHIVO»: «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO HEV
+    900006037 HUS552002, PÁGINA 3, DE LOS SOPORTES RADICADOS CON LA FACTURA.»;
+  - «Frase de MG-02»: si no se encuentra, «EL HOSPITAL PONE A DISPOSICIÓN DE LA
+    ENTIDAD <documento>», y la glosa queda marcada para revisar.
+
+  → *Sin preguntar:* así.
+
 ### ADRES y demás
 
 - **P-33 · Cuentas del ADRES con pocos servicios registrados.** Falta saber por
