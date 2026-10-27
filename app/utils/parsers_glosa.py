@@ -480,7 +480,8 @@ def _tiene_forma_de_plata(t: str, ini: int, fin: int) -> bool:
     return "$" in t[max(0, ini - 3) : ini]
 
 
-def _cifras_por_etiqueta(patrones: list, t: str) -> dict:
+def _tramos_por_etiqueta(patrones: list, t: str) -> dict:
+    """{inicio: (fin, valor)} de cada cifra rotulada con una de esas etiquetas."""
     from app.utils.moneda import parse_valor_cop
 
     vistas: dict = {}
@@ -492,11 +493,17 @@ def _cifras_por_etiqueta(patrones: list, t: str) -> dict:
                 continue
             v = float(parse_valor_cop(m.group(1)) or 0)
             if v > 0:
-                vistas.setdefault(m.start(1), v)
+                vistas.setdefault(m.start(1), (m.end(1), v))
                 otra = _SIGUE_EN_LA_LISTA.match(t, m.end(1))
                 if otra:
-                    vistas.setdefault(otra.start(1), float(parse_valor_cop(otra.group(1)) or 0))
+                    vistas.setdefault(
+                        otra.start(1), (otra.end(1), float(parse_valor_cop(otra.group(1)) or 0))
+                    )
     return vistas
+
+
+def _cifras_por_etiqueta(patrones: list, t: str) -> dict:
+    return {ini: v for ini, (_fin, v) in _tramos_por_etiqueta(patrones, t).items()}
 
 
 def cobrado_y_pactado_de_la_glosa(texto: Optional[str]) -> Optional[dict]:
@@ -534,6 +541,30 @@ def cobrado_y_pactado_de_la_glosa(texto: Optional[str]) -> Optional[dict]:
         "hay_unidades": unidades,
         "se_contradice": alega and relacion in ("MENOR", "IGUAL") and not unidades,
     }
+
+
+def sin_lo_cobrado_ni_lo_pactado(texto: Optional[str]) -> str:
+    """El texto con la cifra de lo cobrado y la de lo pactado borradas.
+
+    27-10-2026, GL-6763: «se cobra $50.000 y esta pactado en $80.000», sin
+    ninguna cifra rotulada como objetada, salía con «Valor objetado: $ 50.000»
+    porque el lector tomaba el primer «$». Lo facturado nunca es lo objetado
+    (31-08), y lo pactado tampoco. Se borran con espacios, en su sitio y sin
+    cambiar el largo, solo cuando hay UNA cifra de cada clase (la misma
+    condición de `cobrado_y_pactado_de_la_glosa`); lo demás queda igual.
+    """
+    if not texto:
+        return texto or ""
+    par = cobrado_y_pactado_de_la_glosa(texto)
+    t = texto.upper()
+    if not par or len(t) != len(texto):
+        return texto
+    letras = list(texto)
+    for patrones, valor in ((_LO_COBRADO, par["cobrado"]), (_LO_PACTADO, par["pactado"])):
+        for ini, (fin, v) in _tramos_por_etiqueta(patrones, t).items():
+            if abs(v - valor) <= 0.5:
+                letras[ini:fin] = " " * (fin - ini)
+    return "".join(letras)
 
 
 def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
