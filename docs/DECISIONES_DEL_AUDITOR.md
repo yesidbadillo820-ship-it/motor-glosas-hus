@@ -2442,6 +2442,22 @@ preguntarle a los PDF (MP-09).
       empezaba el 26-12).
 
     → *Sin preguntar:* así.
+  - **Lo que decidió Claude al construirlo el 28-10. Yesid no lo ha
+    confirmado:**
+    - en la Pre-auditoría, lo que es dato no se disfraza: la tabla de
+      facturas, las cifras de las tarjetas, el semáforo y el rojo de lo
+      vencido quedan con sus colores de siempre; las tarjetas solo llevan el
+      borde del tema;
+    - los botones azules de la Pre-auditoría pasan a morado en Halloween y a
+      verde pino en Navidad, no a naranja ni a rojo: ahí el rojo es de
+      devolver y de borrar;
+    - la Pre-auditoría solo cambia con los temas que traen disfraz
+      (Halloween y Navidad); con los demás (Año Nuevo, San Valentín…) sigue
+      como siempre;
+    - «Quitar tema» y «✕ Desactivar tema» valen para las dos páginas: lo
+      quitado en una queda quitado en la otra, en ese navegador;
+    - lo quitado con «Quitar tema» dura hasta 90 días (antes 60), para que
+      alcance de sobra la Navidad de 61 días.
 
 - **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
   página, como el bot del lote del Dispensario (P-117).** Claude le explicó que

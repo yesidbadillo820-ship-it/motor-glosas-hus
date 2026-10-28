@@ -69,8 +69,15 @@ COMUN = STATIC / "tema-disfraz-comun.css"
 TODO_DISFRAZ = "html[data-skin]"
 DS = STATIC / "sinac-ds.css"
 HTML = INDEX.read_text(encoding="utf-8")
+# 28-10-2026: qué tema va (la fecha, 'off', «Quitar tema», la vista previa),
+# el catálogo y los adornos viven en este archivo, que también usa la
+# Pre-auditoría. Las pruebas corren su JavaScript junto con el de index.html.
+COMPARTIDO = STATIC / "temas-festivos.js"
+JS_COMPARTIDO = COMPARTIDO.read_text(encoding="utf-8")
 DISFRAZ = 'html[data-skin="halloween"]'
 PAPEL = ("#p-analizar .result-area", "#f-factura-conceptos")
+# 28-10-2026: el cielo que sobra a la derecha del título de la Pre-auditoría.
+LUNA_PREAUDITORIA = ".pagina-preauditoria .cabecera-titulo::after"
 
 
 # ─── Leer la hoja ──────────────────────────────────────────────────────────
@@ -252,9 +259,10 @@ def test_los_adornos_no_reciben_clics_ni_los_lee_el_lector():
     assert contenedor["pointer-events"] == "none"
     assert contenedor["z-index"] == "-1", "van detrás de los botones de la cabecera"
     assert contenedor["overflow"] == "hidden", "no se salen de la cabecera"
-    i = HTML.index("function _ponerDisfraz(")
-    cuerpo = HTML[i : HTML.index("\n}\n", i)]
-    assert "a.setAttribute('aria-hidden', 'true');" in cuerpo
+    # 28-10-2026: los pone _ponerAdornosDelDisfraz (temas-festivos.js), que
+    # también usa la Pre-auditoría; _ponerDisfraz le dice dónde van en el motor.
+    assert "a.setAttribute('aria-hidden', 'true');" in _funcion("_ponerAdornosDelDisfraz")
+    assert "_ponerAdornosDelDisfraz(skin, [" in _funcion("_ponerDisfraz")
     # Los dibujos que se ponen encima de algo (con position) tampoco.
     for r in _reglas():
         for s in r.get("selectores", []):
@@ -269,15 +277,13 @@ def test_la_luna_va_en_el_cielo_que_sobra():
     Fija a 290 px quedaba detrás de «Buscar…», «Salir», el anillo del
     progreso o el bombillo, según el ancho de la ventana (1,1 a 1).
     """
-    luna = _regla(f"{DISFRAZ} #app > header::before")
+    # 28-10-2026: la misma luna va en la Pre-auditoría, a la derecha del título.
+    lunas = (f"{DISFRAZ} #app > header::before", f"{DISFRAZ} {LUNA_PREAUDITORIA}")
+    luna = _regla(*lunas)
     assert "position" not in luna, "fuera de la fila (position) vuelve a quedar encima de algo"
     assert luna["order"] == "1" and luna["flex"] == "1 1 0" and luna["min-width"] == "0"
     assert _regla(f"{DISFRAZ} #app > header > .hdr-right")["order"] == "2"
-    cuerpo = next(
-        r["cuerpo"]
-        for r in _reglas()
-        if r.get("selectores") == [f"{DISFRAZ} #app > header::before"]
-    )
+    cuerpo = next(r["cuerpo"] for r in _reglas() if r.get("selectores") == list(lunas))
     assert "center / contain no-repeat" in cuerpo, "si sobra poco cielo, la luna se achica"
     assert "290px" not in HOJA.read_text(encoding="utf-8")
 
@@ -428,16 +434,21 @@ def _bloque_del_tema() -> str:
 
 
 def _funcion(nombre: str) -> str:
-    """Una función de index.html, entera (hasta la llave que la cierra)."""
-    i = HTML.index(f"function {nombre}(")
-    return HTML[i : HTML.index("\n}\n", i) + 3]
+    """Una función entera (hasta la llave que la cierra), de index.html o del
+    archivo compartido de los temas (28-10-2026)."""
+    fuente = HTML if f"function {nombre}(" in HTML else JS_COMPARTIDO
+    i = fuente.index(f"function {nombre}(")
+    return fuente[i : fuente.index("\n}\n", i) + 3]
 
 
 def _codigo() -> str:
+    # 28-10-2026: primero el archivo compartido (static/temas-festivos.js),
+    # que la página carga antes que su propio JavaScript.
     # La franja de capacitación comparte con el aviso festivo el espacio de
     # arriba: sus dos funciones van junto al bloque del tema.
     return (
-        _bloque_del_tema()
+        JS_COMPARTIDO
+        + _bloque_del_tema()
         + _funcion("_mostrarBannerCapacitacion")
         + _funcion("_ocultarBannerCapacitacion")
     )

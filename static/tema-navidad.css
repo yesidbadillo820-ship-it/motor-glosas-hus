@@ -6,10 +6,13 @@
    navideño». Está en docs/DECISIONES_DEL_AUDITOR.md, MP-12.
 
    CÓMO FUNCIONA (igual que static/tema-halloween.css)
-   · El tema de Navidad (TEMAS_FESTIVOS.navidad en static/index.html: del 1
-     de noviembre al 25 de diciembre, o a la fuerza con ?festivo=navidad) le
-     pone a <html> el atributo data-skin="navidad". Todas las reglas de este
-     archivo empiezan por ese atributo: sin él no se aplica ninguna.
+   · El tema de Navidad (TEMAS_FESTIVOS.navidad en static/temas-festivos.js:
+     del 1 de noviembre al 31 de diciembre —hasta el 28-10-2026 iba al 25—,
+     o a la fuerza con ?festivo=navidad) le pone a <html> el atributo
+     data-skin="navidad". Todas las reglas de este archivo empiezan por ese
+     atributo: sin él no se aplica ninguna.
+   · 28-10-2026: vale para el motor (static/index.html) y para la
+     Pre-auditoría (static/preauditoria.html, sección 12).
    · Todo va dentro de @media screen: al imprimir no sale nada del disfraz.
    · EL PAPEL NO SE DISFRAZA (regla aprobada por Yesid el 06-10). Dentro de
      #f-factura-conceptos y #p-analizar .result-area rigen los colores del
@@ -106,8 +109,10 @@
      todo disfraz y vive una sola vez en static/tema-disfraz-comun.css
      (antes estaba copiada aquí y en la otra hoja). */
 
-  /* ── 3. La cabecera: noche de Navidad ───────────────────────────────── */
-  html[data-skin="navidad"] #app > header {
+  /* ── 3. La cabecera: noche de Navidad ─────────────────────────────────
+     28-10-2026: la de la Pre-auditoría también (sección 12). */
+  html[data-skin="navidad"] #app > header,
+  html[data-skin="navidad"] .pagina-preauditoria > header {
     background:
       radial-gradient(120% 140% at 50% -60%, rgba(34, 197, 94, 0.16) 0%, transparent 60%),
       linear-gradient(135deg, var(--nv-noche) 0%, var(--nv-noche-centro) 55%, var(--nv-noche-honda) 100%);
@@ -196,8 +201,9 @@
   /* La guirnalda: un cable con bombillos de colores a lo largo del borde
      de abajo, en los 10 px que la cabecera deja libres (los botones y las
      letras terminan antes). Los bombillos titilan despacio con el brillo
-     de .dz-luces, que va detrás. */
-  html[data-skin="navidad"] #app > header::after {
+     de .dz-luces, que va detrás. 28-10-2026: la misma en la Pre-auditoría. */
+  html[data-skin="navidad"] #app > header::after,
+  html[data-skin="navidad"] .pagina-preauditoria > header::after {
     height: 10px;
     opacity: 1;
     pointer-events: none;
@@ -755,5 +761,60 @@
     html[data-skin="navidad"] .dz-rama {
       display: none;
     }
+  }
+
+  /* ── 12. La Pre-auditoría (/preauditoria) ───────────────────────────
+     28-10-2026: Yesid, con la captura de esa página: «que el tema de
+     navidad se coloque desde el 1 de noviembre hasta el 31 de diciembre y
+     tambien se afecte el apartado de esta pagina». La página carga esta
+     hoja y static/temas-festivos.js, y se disfraza con lo mismo del motor:
+     la cabecera de noche de pino con la guirnalda, la estrella, la nieve y
+     las ramas (sección 3), la página crema con su dibujo (sección 5) y las
+     tarjetas con el borde rojo (sección 6). Lo que la ubica en la página
+     (el fondo, la cabecera que guarda sus adornos) está en
+     static/tema-disfraz-comun.css. Aquí va lo que es solo suyo.
+     Lo que es dato no se disfraza: la tabla de facturas, las cifras, el
+     semáforo y el rojo de lo vencido conservan sus colores, y los botones
+     rojos (devolver, borrar) y el verde siguen como estaban. Por eso aquí
+     los botones azules pasan a verde y no a rojo: un rojo más sería un
+     botón de devolver. */
+  /* El cielo con la estrella va de alto a alto de la cabecera (sus 10 px
+     de arriba y de abajo también), y la nieve cae lo que mide. */
+  html[data-skin="navidad"] .pagina-preauditoria .dz-cielo {
+    margin: -10px 0;
+    --nv-caida: 56px;
+  }
+  /* «← Motor de Glosas» y «Cerrar sesión», con el fondo de la noche, sin
+     transparencia: la rama de esa esquina pasa por detrás. */
+  html[data-skin="navidad"] .pagina-preauditoria > header :is(a, button) {
+    background-color: var(--nv-noche-honda);
+  }
+  html[data-skin="navidad"] .pagina-preauditoria > header :is(a, button):hover {
+    background-color: var(--nv-noche-encima);
+  }
+  /* La pestaña elegida: noche de pino, con la letra dorada y la raya roja
+     abajo (11 a 1). */
+  html[data-skin="navidad"] .pagina-preauditoria .tabs button.on {
+    background: var(--nv-noche);
+    border-color: var(--nv-noche);
+    color: var(--nv-oro-suave);
+    box-shadow: inset 0 -3px 0 var(--nv-rojo-vivo);
+  }
+  /* Los títulos, en rojo navideño (8,3 a 1 sobre blanco), como los del
+     motor, y el número de cada paso, rojo con letra blanca (6,5 a 1). */
+  html[data-skin="navidad"] .pagina-preauditoria :is(main h2, .modal h3) {
+    color: var(--nv-rojo-hondo);
+  }
+  html[data-skin="navidad"] .pagina-preauditoria .paso {
+    background: var(--nv-rojo);
+  }
+  /* Los botones azules, verde pino (7,1 a 1); los de borde, con la letra y
+     el borde verdes sobre blanco. */
+  html[data-skin="navidad"] .pagina-preauditoria .btn-azul {
+    background: var(--nv-verde-hondo);
+  }
+  html[data-skin="navidad"] .pagina-preauditoria .btn-borde {
+    color: var(--nv-verde-hondo);
+    border-color: var(--nv-verde);
   }
 }

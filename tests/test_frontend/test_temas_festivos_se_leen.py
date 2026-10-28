@@ -18,8 +18,14 @@ from pathlib import Path
 
 import pytest
 
-HTML = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(encoding="utf-8")
-_BLOQUE = HTML[HTML.index("var TEMAS_FESTIVOS = {") : HTML.index("function aplicarTemaFestivo(")]
+STATIC = Path(__file__).resolve().parents[2] / "static"
+HTML = (STATIC / "index.html").read_text(encoding="utf-8")
+# 28-10-2026: el catálogo de los temas vive en static/temas-festivos.js, que
+# usan el motor y la Pre-auditoría.
+_JS = (STATIC / "temas-festivos.js").read_text(encoding="utf-8")
+_BLOQUE = _JS[
+    _JS.index("var TEMAS_FESTIVOS = {") : _JS.index("\n};\n", _JS.index("var TEMAS_FESTIVOS = {"))
+]
 TEMAS = {
     m.group(1): (m.group(2), m.group(3))
     for m in re.finditer(

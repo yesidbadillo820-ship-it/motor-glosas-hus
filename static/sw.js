@@ -9,7 +9,10 @@
 // 1 de noviembre al 25 de diciembre) y cambia otra vez el tema festivo.
 // v12 (28-10-2026): llega static/tema-disfraz-comun.css (lo común a todo
 // disfraz) y cambian las dos hojas de disfraz y el tema festivo.
-const CACHE = 'hus-glosas-v12';
+// v13 (28-10-2026): llega static/temas-festivos.js (qué tema va, el mismo
+// para el motor y la Pre-auditoría), la Navidad va hasta el 31 de diciembre
+// y las tres hojas de disfraz traen lo de la Pre-auditoría.
+const CACHE = 'hus-glosas-v13';
 const RUNTIME_CACHE = 'hus-runtime-v1';
 const SHELL = [
   '/',

@@ -11,8 +11,9 @@
      ninguna. Pesan lo mismo que las de cada hoja (html[data-skin] y
      html[data-skin="navidad"] valen lo mismo), y esta hoja se carga antes.
    · Todo va dentro de @media screen: al imprimir no sale nada.
-   · Lo comprueban tests/test_frontend/test_el_tema_de_halloween_se_nota.py
-     y test_el_tema_de_navidad_se_nota.py.
+   · Lo comprueban tests/test_frontend/test_el_tema_de_halloween_se_nota.py,
+     test_el_tema_de_navidad_se_nota.py y (lo de la Pre-auditoría, sección
+     3) test_la_preauditoria_se_disfraza.py.
    ═══════════════════════════════════════════════════════════════════ */
 @media screen {
   /* ── 1. EL PAPEL NO SE DISFRAZA (regla aprobada por Yesid el 06-10) ──
@@ -94,5 +95,39 @@
     background-position: center;
     background-size: contain;
     background-repeat: no-repeat;
+  }
+
+  /* ── 3. La Pre-auditoría (/preauditoria) ───────────────────────────
+     28-10-2026: la página también se disfraza en Halloween y en Navidad
+     (Yesid: «que halloween tambien se vea en esa pagina porque al momento
+     no se ve»). Carga esta hoja, la de cada disfraz y
+     static/temas-festivos.js. Lo que va aquí la acomoda para los dos
+     disfraces; los colores de cada uno, en la sección 12 de su hoja. */
+  /* La página toma el fondo del disfraz (calabaza suave, crema); el
+     dibujo casi transparente lo pone la hoja de cada uno (body::before). */
+  html[data-skin] .pagina-preauditoria {
+    background: var(--bg, #f4f6fa);
+  }
+  /* La cabecera guarda adentro sus adornos: van detrás de la letra, del
+     logo y de los botones, y no se salen de ella. */
+  html[data-skin] .pagina-preauditoria > header {
+    position: relative;
+    isolation: isolate;
+  }
+  /* El título ocupa el alto de la fila: el cielo que sobra a su derecha
+     (la luna, la estrella) va de arriba abajo. Es un pedazo más de la
+     fila, después del título: nunca queda detrás de una letra, y si no
+     sobra espacio (celular), no sale. */
+  html[data-skin] .pagina-preauditoria .cabecera-titulo {
+    align-self: stretch;
+  }
+  /* La rayita de Halloween o la guirnalda de Navidad, en el borde de abajo. */
+  html[data-skin] .pagina-preauditoria > header::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
   }
 }

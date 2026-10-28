@@ -8,10 +8,13 @@
    una calbaza y ya». Antes solo cambiaban unos bordes y salía un aviso.
 
    CÓMO FUNCIONA
-   · El tema de Halloween (TEMAS_FESTIVOS.halloween en static/index.html:
-     del 25 al 31 de octubre, o a la fuerza con ?festivo=halloween) le pone
-     a <html> el atributo data-skin="halloween". Todas las reglas de este
-     archivo empiezan por ese atributo: sin él no se aplica ninguna.
+   · El tema de Halloween (TEMAS_FESTIVOS.halloween en
+     static/temas-festivos.js: del 25 al 31 de octubre, o a la fuerza con
+     ?festivo=halloween) le pone a <html> el atributo data-skin="halloween".
+     Todas las reglas de este archivo empiezan por ese atributo: sin él no
+     se aplica ninguna.
+   · 28-10-2026: vale para el motor (static/index.html) y para la
+     Pre-auditoría (static/preauditoria.html, sección 12).
    · Todo va dentro de @media screen: al imprimir no sale nada del disfraz.
    · EL PAPEL NO SE DISFRAZA (regla aprobada por Yesid el 06-10). Dentro de
      #f-factura-conceptos y #p-analizar .result-area rigen los colores del
@@ -113,8 +116,10 @@
      todo disfraz y vive una sola vez en static/tema-disfraz-comun.css
      (antes estaba copiada aquí y en la otra hoja). */
 
-  /* ── 3. La cabecera: de noche ───────────────────────────────────────── */
-  html[data-skin="halloween"] #app > header {
+  /* ── 3. La cabecera: de noche ─────────────────────────────────────────
+     28-10-2026: la de la Pre-auditoría también (sección 12). */
+  html[data-skin="halloween"] #app > header,
+  html[data-skin="halloween"] .pagina-preauditoria > header {
     background:
       radial-gradient(120% 140% at 50% -60%, rgba(124, 58, 237, 0.38) 0%, transparent 60%),
       linear-gradient(135deg, var(--hw-noche) 0%, var(--hw-noche-centro) 55%, var(--hw-noche-honda) 100%);
@@ -131,8 +136,11 @@
      más de la fila de la cabecera, entre la marca (.hdr-left) y los botones
      (.hdr-right), y ocupa solo el espacio que sobra: no puede quedar debajo
      de nada. Si sobra poco, la luna se achica; si no sobra nada (celular,
-     ventanas angostas), no sale. */
-  html[data-skin="halloween"] #app > header::before {
+     ventanas angostas), no sale.
+     28-10-2026: en la Pre-auditoría, la luna es el cielo que sobra a la
+     derecha del título (sección 12). */
+  html[data-skin="halloween"] #app > header::before,
+  html[data-skin="halloween"] .pagina-preauditoria .cabecera-titulo::after {
     content: "";
     order: 1;
     flex: 1 1 0;
@@ -157,7 +165,8 @@
     background-color: var(--hw-noche-encima);
   }
   /* La línea de abajo: naranja, y brilla despacio. */
-  html[data-skin="halloween"] #app > header::after {
+  html[data-skin="halloween"] #app > header::after,
+  html[data-skin="halloween"] .pagina-preauditoria > header::after {
     height: 2px;
     opacity: 1;
     background: linear-gradient(90deg, transparent 0%, var(--hw-naranja) 18%, var(--hw-naranja-suave) 50%, var(--hw-naranja) 82%, transparent 100%);
@@ -653,6 +662,7 @@
      murciélagos. */
   @media (prefers-reduced-motion: reduce) {
     html[data-skin="halloween"] #app > header::after,
+    html[data-skin="halloween"] .pagina-preauditoria > header::after,
     html[data-skin="halloween"] .sidebar-nav .sn-toggle::after,
     html[data-skin="halloween"] .empty-state::before,
     html[data-skin="halloween"] .empty-row td:has(> .empty-state-svg)::before,
@@ -676,5 +686,57 @@
     html[data-skin="halloween"] .dz-telarana {
       display: none;
     }
+  }
+
+  /* ── 12. La Pre-auditoría (/preauditoria) ───────────────────────────
+     28-10-2026: Yesid, con la captura de esa página: «que halloween
+     tambien se vea en esa pagina porque al momento no se ve». La página
+     carga esta hoja y static/temas-festivos.js, y se disfraza con lo mismo
+     del motor: la cabecera de noche con la luna, las telarañas, los
+     murciélagos y la rayita naranja (sección 3), la página calabaza con su
+     dibujo (sección 5) y las tarjetas con el borde naranja (sección 6). Lo
+     que la ubica en la página (el fondo, la cabecera que guarda sus
+     adornos) está en static/tema-disfraz-comun.css. Aquí va lo que es solo
+     suyo.
+     Lo que es dato no se disfraza: la tabla de facturas, las cifras, el
+     semáforo y el rojo de lo vencido conservan sus colores, y los botones
+     rojos (devolver, borrar) y el verde siguen como estaban. */
+  /* La luna va de alto a alto de la cabecera (sus 10 px de arriba y de
+     abajo también). */
+  html[data-skin="halloween"] .pagina-preauditoria .cabecera-titulo::after {
+    margin: -10px 0;
+  }
+  /* «← Motor de Glosas» y «Cerrar sesión», con el fondo de la noche, sin
+     transparencia: la telaraña de esa esquina pasa por detrás. */
+  html[data-skin="halloween"] .pagina-preauditoria > header :is(a, button) {
+    background-color: var(--hw-noche-honda);
+  }
+  html[data-skin="halloween"] .pagina-preauditoria > header :is(a, button):hover {
+    background-color: var(--hw-noche-encima);
+  }
+  /* La pestaña elegida: de noche, con la letra naranja y la raya naranja
+     abajo (10 a 1). */
+  html[data-skin="halloween"] .pagina-preauditoria .tabs button.on {
+    background: var(--hw-noche);
+    border-color: var(--hw-noche);
+    color: var(--hw-naranja-suave);
+    box-shadow: inset 0 -3px 0 var(--hw-naranja);
+  }
+  /* Los títulos, en calabaza (7,3 a 1 sobre blanco), y el número de cada
+     paso, calabaza con letra blanca (5,2 a 1). */
+  html[data-skin="halloween"] .pagina-preauditoria :is(main h2, .modal h3) {
+    color: var(--hw-calabaza-honda);
+  }
+  html[data-skin="halloween"] .pagina-preauditoria .paso {
+    background: var(--hw-calabaza);
+  }
+  /* Los botones azules, morados (7,1 a 1); los de borde, con la letra y el
+     borde morados sobre blanco. */
+  html[data-skin="halloween"] .pagina-preauditoria .btn-azul {
+    background: var(--hw-morado);
+  }
+  html[data-skin="halloween"] .pagina-preauditoria .btn-borde {
+    color: var(--hw-morado-hondo);
+    border-color: var(--hw-morado);
   }
 }

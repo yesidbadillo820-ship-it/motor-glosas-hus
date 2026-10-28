@@ -5,6 +5,8 @@ mes automáticamente se coloque un tema bien navideño». Está anotado en
 docs/DECISIONES_DEL_AUDITOR.md, MP-12: la Navidad va del 1 de noviembre al 25
 de diciembre (antes, del 18 al 25), con el mismo cambio completo de Halloween.
 Del 26 de diciembre al 2 de enero sigue Año Nuevo, sin disfraz, como estaba.
+El 28-10-2026 Yesid pidió que vaya «hasta el 31 de diciembre»: Año Nuevo queda
+del 1 al 2 de enero.
 
 El disfraz vive en `static/tema-navidad.css` y se activa con
 `<html data-skin="navidad">`, con la misma maquinaria de Halloween
@@ -25,8 +27,8 @@ sus herramientas para leer la hoja y correr el JavaScript):
 - Los adornos no reciben clics ni los lee el lector de pantalla, y no quedan
   encima de ningún botón ni letra, en anchos de 390 a 1920 px.
 - EL PAPEL NO SE DISFRAZA (regla del 06-10), en el código y en Chromium.
-- La fecha: el 31 de octubre sale Halloween, el 1 de noviembre y el 25 de
-  diciembre la Navidad, el 26 de diciembre Año Nuevo (sin disfraz).
+- La fecha: el 31 de octubre sale Halloween, el 1 de noviembre, el 25 y el 31
+  de diciembre la Navidad, el 1 de enero Año Nuevo (sin disfraz).
 - «Quitar tema» la quita toda la temporada, y vuelve sola al año siguiente.
 - Toda letra del disfraz se lee: 4,5 a 1 o más (también la del aviso de
   arriba, que en los demás temas tiene contraste bajo).
@@ -60,6 +62,7 @@ from test_el_tema_de_halloween_se_nota import (
     COMUN,
     DS,
     HTML,
+    JS_COMPARTIDO,
     PAPEL,
     STATIC,
     TODO_DISFRAZ,
@@ -87,6 +90,8 @@ from test_el_tema_de_halloween_se_nota import (
 HOJA = STATIC / "tema-navidad.css"
 DISFRAZ = 'html[data-skin="navidad"]'
 NO_PAPEL = ":not(:where(#p-analizar .result-area *, #f-factura-conceptos *))"
+# 28-10-2026: la guirnalda es la misma en el motor y en la Pre-auditoría.
+GUIRNALDA = (f"{DISFRAZ} #app > header::after", f"{DISFRAZ} .pagina-preauditoria > header::after")
 # Los días que se prueban (mes de 0 a 11, como en JavaScript).
 EN_NAVIDAD = (2026, 10, 15)
 
@@ -199,8 +204,10 @@ def test_menos_movimiento_apaga_las_animaciones():
 
 
 def _adornos_html() -> str:
-    i = HTML.index("var _ADORNOS_DISFRAZ = {")
-    bloque = HTML[i : HTML.index("\n};\n", i)]
+    # 28-10-2026: los adornos viven en static/temas-festivos.js (los usa
+    # también la Pre-auditoría).
+    i = JS_COMPARTIDO.index("var _ADORNOS_DISFRAZ = {")
+    bloque = JS_COMPARTIDO[i : JS_COMPARTIDO.index("\n};\n", i)]
     j = bloque.index("  navidad: ")
     return bloque[j:]
 
@@ -211,11 +218,11 @@ def test_los_adornos_no_reciben_clics_ni_los_lee_el_lector():
     # La caja no ocupa lugar: sus piezas quedan como si fueran de la cabecera.
     assert contenedor["display"] == "contents"
     assert contenedor["pointer-events"] == "none"
-    cuerpo = _funcion("_ponerDisfraz")
+    cuerpo = _funcion("_ponerAdornosDelDisfraz")
     assert "a.setAttribute('aria-hidden', 'true');" in cuerpo
     for pieza in (".dz-cielo", ".dz-copo", ".dz-luces", ".dz-rama"):
         assert _regla(f"{DISFRAZ} {pieza}")["pointer-events"] == "none", pieza
-    assert _regla(f"{DISFRAZ} #app > header::after")["pointer-events"] == "none"
+    assert _regla(*GUIRNALDA)["pointer-events"] == "none"
     for r in _reglas():
         for s in r.get("selectores", []):
             # Los dibujos que se ponen encima de algo (con position) tampoco.
@@ -258,9 +265,10 @@ def test_la_estrella_va_en_el_cielo_que_sobra():
 
 def test_la_guirnalda_va_en_el_borde_de_abajo():
     """La guirnalda ocupa los 10 px de abajo de la cabecera y titila despacio."""
-    guirnalda = _regla(f"{DISFRAZ} #app > header::after")
+    # 28-10-2026: la misma guirnalda va en la cabecera de la Pre-auditoría.
+    guirnalda = _regla(*GUIRNALDA)
     assert guirnalda["height"] == "10px"
-    cuerpo = _cuerpo(f"{DISFRAZ} #app > header::after")
+    cuerpo = next(r["cuerpo"] for r in _reglas() if r.get("selectores") == list(GUIRNALDA))
     assert "repeat-x" in cuerpo
     # Bombillos de cinco colores.
     assert len(set(re.findall(r"<ellipse[^>]*fill='%23([0-9A-F]{6})'", cuerpo))) == 5
@@ -602,14 +610,17 @@ def _tema_de(hoy: tuple[int, int, int]) -> str | None:
         ((2026, 10, 30), "navidad"),
         ((2026, 11, 18), "navidad"),
         ((2026, 11, 25), "navidad"),
-        ((2026, 11, 26), "anio_nuevo"),
+        # 28-10-2026: la Navidad va hasta el 31 de diciembre.
+        ((2026, 11, 26), "navidad"),
+        ((2026, 11, 31), "navidad"),
+        ((2027, 0, 1), "anio_nuevo"),
         ((2027, 0, 2), "anio_nuevo"),
         ((2027, 0, 3), None),
     ],
     ids=lambda x: "-".join(str(n) for n in x) if isinstance(x, tuple) else str(x),
 )
 def test_la_fecha_elige_el_tema(hoy, tema):
-    """El 31-10 es Halloween; del 1-11 al 25-12, Navidad; del 26-12 al 2-01, Año Nuevo."""
+    """El 31-10 es Halloween; del 1-11 al 31-12, Navidad; del 1 al 2-01, Año Nuevo."""
     assert _tema_de(hoy) == tema
 
 
@@ -620,7 +631,7 @@ def test_navidad_trae_su_disfraz_y_su_texto():
     assert n["corto"] == "¡Feliz temporada navideña!"
     assert n["mensaje"].startswith("🎄 SINAC SC les desea")
     assert set(n["dibujos"]) == {"copo", "estrella", "regalo", "baston", "esfera"}
-    assert '<option value="navidad">🎄 Navidad (1 nov – 25 dic)</option>' in HTML
+    assert '<option value="navidad">🎄 Navidad (1 nov – 31 dic)</option>' in HTML
 
 
 def test_en_temporada_el_disfraz_se_pone_solo():
@@ -638,19 +649,21 @@ def test_en_temporada_el_disfraz_se_pone_solo():
 
 
 def test_ano_nuevo_sigue_como_estaba():
-    e = _correr(
-        "reiniciar('', ''); aplicarTemaFestivo(); salida.e = estado();", hoy=(2026, 11, 26)
-    )["e"]
+    # 28-10-2026: Año Nuevo empieza el 1 de enero (antes, el 26 de diciembre).
+    e = _correr("reiniciar('', ''); aplicarTemaFestivo(); salida.e = estado();", hoy=(2027, 0, 1))[
+        "e"
+    ]
     assert e["skin"] is None and not e["adornos"]
     assert e["colores_sueltos"], "Año Nuevo sigue con sus colores de siempre"
     assert "Año Nuevo" in e["aviso_texto"]
 
 
 def test_quitar_tema_apaga_toda_la_navidad_y_vuelve_al_ano_siguiente():
-    """La Navidad dura 55 días: quitada el 2 de noviembre, no vuelve el 18.
+    """La Navidad dura 61 días: quitada el 2 de noviembre, no vuelve el 18.
 
     Antes «Quitar tema» la dejaba apagada 15 días, porque ningún tema duraba
-    más de 8.
+    más de 8. 28-10-2026: la Navidad va hasta el 31 de diciembre; quitada el
+    1 de noviembre, sigue quitada el 31.
     """
     s = _correr(
         "reiniciar('', ''); aplicarTemaFestivo(); quitarTemaDeTemporada();"
@@ -659,17 +672,22 @@ def test_quitar_tema_apaga_toda_la_navidad_y_vuelve_al_ano_siguiente():
     )
     assert s["guardado"] == "off:navidad:2026-11-02"
     assert s["e"]["skin"] is None and not s["e"]["aviso"]
-    for hoy in ((2026, 10, 18), (2026, 11, 25)):
+    for quitada, hoy in (
+        ("2026-11-02", (2026, 10, 18)),
+        ("2026-11-02", (2026, 11, 25)),
+        ("2026-11-02", (2026, 11, 31)),
+        ("2026-11-01", (2026, 11, 31)),  # el primer día y el último: 60 días
+    ):
         e = _correr(
-            "reiniciar('', 'off:navidad:2026-11-02'); aplicarTemaFestivo(); salida.e = estado();",
+            f"reiniciar('', 'off:navidad:{quitada}'); aplicarTemaFestivo(); salida.e = estado();",
             hoy=hoy,
         )["e"]
         assert e["skin"] is None and not e["aviso"], hoy
-        assert e["guardado"] == "off:navidad:2026-11-02", hoy
-    # El 26 de diciembre sale Año Nuevo y lo guardado se borra.
+        assert e["guardado"] == f"off:navidad:{quitada}", hoy
+    # El 1 de enero sale Año Nuevo y lo guardado se borra.
     e = _correr(
         "reiniciar('', 'off:navidad:2026-11-02'); aplicarTemaFestivo(); salida.e = estado();",
-        hoy=(2026, 11, 26),
+        hoy=(2027, 0, 1),
     )["e"]
     assert e["aviso"] and "Año Nuevo" in e["aviso_texto"] and e["guardado"] is None
     # Y el año siguiente vuelve la Navidad.
@@ -680,11 +698,50 @@ def test_quitar_tema_apaga_toda_la_navidad_y_vuelve_al_ano_siguiente():
     assert e["skin"] == "navidad"
 
 
+def test_lo_quitado_dura_toda_la_temporada_mas_larga():
+    """28-10-2026: con la Navidad hasta el 31 de diciembre, la temporada dura 61 días.
+
+    «Quitar tema» la deja quitada mientras sea su temporada, con un tope de
+    días (_DIAS_QUE_DURA_LO_QUITADO, en static/temas-festivos.js). Era de 60:
+    quitada el 1 de noviembre, el 31 de diciembre quedaba justo en el borde.
+    Se recorren tres años, día por día: ninguna temporada dura más que el
+    tope, y la misma no vuelve antes de que el tope se cumpla (lo quitado un
+    año no apaga la del año siguiente).
+    """
+    pasos = (
+        "const dias = [];"
+        "for (let t = new _Fecha(2026, 0, 1); t < new _Fecha(2029, 0, 1); t.setDate(t.getDate() + 1)) {"
+        "  HOY[0] = t.getFullYear(); HOY[1] = t.getMonth(); HOY[2] = t.getDate();"
+        "  const tema = getTemaFestivoHoy();"
+        "  dias.push(Object.keys(TEMAS_FESTIVOS).find((k) => TEMAS_FESTIVOS[k] === tema) || '');"
+        "}"
+        "salida.dias = dias; salida.tope = _DIAS_QUE_DURA_LO_QUITADO;"
+    )
+    s = _correr(pasos)
+    dias, tope = s["dias"], s["tope"]
+    temporadas: list[tuple[str, int, int]] = []
+    for i, tema in enumerate(dias):
+        if not tema:
+            continue
+        if temporadas and temporadas[-1][0] == tema and temporadas[-1][2] == i - 1:
+            temporadas[-1] = (tema, temporadas[-1][1], i)
+        else:
+            temporadas.append((tema, i, i))
+    navidades = [fin - ini + 1 for tema, ini, fin in temporadas if tema == "navidad"]
+    assert navidades == [61, 61, 61], "del 1 de noviembre al 31 de diciembre"
+    for tema, ini, fin in temporadas:
+        assert fin - ini <= tope, f"{tema} dura {fin - ini + 1} días y lo quitado, {tope}"
+    for tema in {t for t, _, _ in temporadas}:
+        inicios = [ini for t, ini, _ in temporadas if t == tema]
+        for antes, despues in zip(inicios, inicios[1:]):
+            assert despues - antes > tope, f"{tema} vuelve antes de que se venza lo quitado"
+
+
 def test_quitar_una_vista_previa_no_apaga_la_temporada():
     """28-10-2026 (revisión): la Navidad mirada antes de tiempo y quitada no salía después.
 
     Con ?festivo=navidad el 30 de octubre, «Quitar tema» guardaba
-    'off:navidad:2026-10-30', y como la Navidad ahora dura 55 días, el 2 de
+    'off:navidad:2026-10-30', y como la Navidad ya duraba 55 días, el 2 de
     noviembre y el 24 de diciembre seguía apagada en ese navegador, sin
     avisar. Ahora, si lo que se ve no es el tema de la fecha, se quita la
     vista previa y vuelve «Auto».
@@ -895,7 +952,9 @@ def test_la_sombra_de_la_cabecera_no_oscurece_la_letra_de_abajo(skin):
     """
     d = f'html[data-skin="{skin}"]'
     hoja = _hoja_de(skin)
-    sombra = _regla_de_la_hoja(f"{d} #app > header", hoja=hoja)["box-shadow"]
+    # 28-10-2026: la misma cabecera de noche va en la Pre-auditoría.
+    cabeceras = (f"{d} #app > header", f"{d} .pagina-preauditoria > header")
+    sombra = _regla_de_la_hoja(*cabeceras, hoja=hoja)["box-shadow"]
     afuera = [x.strip() for x in re.split(r",\s*(?![^()]*\))", sombra) if "inset" not in x]
     assert len(afuera) == 1, sombra
     raiz = _root(HTML, ":root{")
