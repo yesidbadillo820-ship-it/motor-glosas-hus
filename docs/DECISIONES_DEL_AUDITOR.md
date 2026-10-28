@@ -3719,3 +3719,10 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   UVB): Yesid, 27-10-2026, «21403 (Recomendado)». Es el que trae el
   homologador CUPS-SOAT del hospital; el PDF no lo prueba. → *Sin
   preguntar:* así.
+  **El CUPS 877831** («Ureterografía retrógrada a través de catéter o
+  ureterostomía», del uréter) también quedaba con base 21403, porque el
+  homologador lo empareja con ese código. Pero no es el mismo examen que la
+  uretrografía del 877871. Yesid, 28-10-2026: «Quitárselo al 877831
+  (Recomendado)». Solo el 877871 queda con base 21403, y el 877831 vuelve a
+  salir sin tarifa SOAT de base hasta que se sepa su código. → *Sin
+  preguntar:* así.
