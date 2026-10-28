@@ -2506,18 +2506,108 @@ preguntarle a los PDF (MP-09).
 
   Cómo se arma en la pantalla va en la bitácora del frente.
 
-  **Lo que escogió Yesid el 27-10-2026**, entre las opciones que le dio
-  Claude:
-  - **PDF subido con el «+»**: «Solo se nombra lo de Y: (Recomendado)». La
-    frase «… DE LOS SOPORTES RADICADOS CON LA FACTURA» solo se usa con los PDF
-    radicados en Y:. Un PDF subido no se nombra con archivo y página, pero el
-    motor lo sigue leyendo para analizar.
-  - **Epicrisis como página dentro del HEV** (sin archivo EPI): «Se quita,
-    pero queda para revisar (Recomendado)». El escrito nombra «LA EPICRISIS
-    OBRA EN EL ARCHIVO HEV_…, PÁGINA n» sin el «NO RADICAR TODAVÍA», y la
-    glosa queda marcada para que él mire esa página antes de radicar.
+  Ese mismo día Yesid decidió las dos preguntas del diseño (las trajo el chat
+  de MP-13):
+  - **Un PDF subido con el «+» que no está en Y:.** Yesid, 27-10-2026: «Solo
+    se nombra lo de Y:». La frase sale solo con los PDF radicados en el
+    servidor (el índice de soportes). Lo subido el motor lo sigue leyendo para
+    analizar, pero no lo nombra con archivo y página: la frase dice «DE LOS
+    SOPORTES RADICADOS CON LA FACTURA».
+  - **La epicrisis que es una página titulada EPICRISIS dentro del HEV, sin
+    archivo EPI.** Yesid, 27-10-2026: «Se quita, pero queda para revisar». El
+    escrito la nombra («LA EPICRISIS OBRA EN EL ARCHIVO HEV_…, PÁGINA n …») sin
+    el «⛔ NO RADICAR TODAVÍA … hace falta la epicrisis», y la glosa queda con
+    la nota «Revise» para mirar esa página antes de radicar. *(Ya no se hace:
+    lo reemplazó «Solo lo seguro», de Yesid, el 28-10, más abajo. Esa hoja ya
+    no se nombra en el escrito y el «NO RADICAR» se queda.)*
+
+    Dos cosas de cómo se aplicó las propuso Claude (no son de Yesid): el panel
+    «📎 Los soportes de esta glosa» tampoco dice que falta, para no
+    contradecir el escrito; y vale solo dentro del HEV (el archivo que el
+    índice de soportes clasifica como historia clínica), que es lo que se
+    decidió. Hallada en otro archivo, va a P-127.
+
+    Corrección del 28-10 (revisión en contra; *ya no aplica desde «Solo lo
+    seguro»*): vale solo la página **titulada** EPICRISIS, como lo dijo Yesid. Hasta ese día también valía una nota que la
+    mencionaba («SE DA EGRESO. SE ENTREGA EPICRISIS…»), y con eso se quitaba el
+    «NO RADICAR». Ahora esa nota no se cita, y el «NO RADICAR» se queda. Y si en
+    Y: está el EPI, se nombra el EPI, no el HEV (P-130).
+
+  **Lo que decidió Yesid el 28-10-2026, después de tres rondas de revisión**
+  (Claude le mostró que reconocer «el título» sin CUPS falla con listas y
+  menciones, y que corregir la frase de la IA dentro del escrito borró la
+  petición y una norma):
+  - «Solo lo seguro (Recomendado)». Un documento se nombra en dos casos:
+    - si está en su propio archivo de la Res. 2284 (epicrisis en el EPI,
+      descripción quirúrgica en el DQX, resultado en el PDX, orden en el OPF,
+      administración en el HAM);
+    - si su título está en la misma página que el CUPS, igual que el bot del
+      Dispensario.
+
+    Ya no se adivina el título de una hoja sin CUPS. La epicrisis que solo
+    está como hoja dentro del HEV sale en la pantalla como pista («puede estar
+    en el HEV, página n: revísela»), y el «NO RADICAR» se queda hasta que él
+    la confirme. Esto reemplaza el «Se quita, pero queda para revisar» del
+    27-10.
+  - «Frenar, no corregir (Recomendado)». Si la IA escribe una ubicación que el
+    motor no halló en Y:, el motor no toca el texto. Deja el escrito «NO
+    LISTO», con la frase señalada, y el auditor la corrige.
 
   → *Sin preguntar:* así.
+
+  Cómo quedó aplicado el mismo 28-10 (lo propuso Claude; las reglas son las de
+  Yesid, arriba):
+  - **Qué página se cita en el archivo propio**, en este orden:
+    - la que trae el título del documento y el CUPS de la glosa;
+    - si no hay, la primera que trae el título (dentro de su propio archivo el
+      título no puede ser la mención de otro documento);
+    - si ninguna trae el título, la que nombra el CUPS, como en el bot;
+    - si tampoco, la página 1, porque el archivo entero es ese documento.
+
+    Un archivo propio escaneado sigue sin dar página (P-126).
+  - **La epicrisis del HEV es pista aunque la hoja traiga el CUPS**, porque «solo
+    está como hoja dentro del HEV». La pista son las páginas del HEV que traen la
+    palabra (hasta 5), sin adivinar cuál es el título. Sale en «Lo que el escrito
+    cita» y en la nota «Revise», nunca en el escrito.
+  - **La ubicación de la IA se juzga contra lo que halló el motor.** Se mira el
+    archivo y la página juntos, y el documento que la frase nombra justo antes.
+    Así frena también «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO EPI_…, PÁGINA
+    1», aunque esa página sea la epicrisis. El freno es el que ya existía para un
+    dato que el motor no pudo confirmar («⛔ CONFIRME ESTE DATO ANTES DE
+    RADICAR»): no se agregó ninguna marca. El motor sigue poniendo su oración, y
+    el auditor quita la de la IA.
+  - El MIPRES «para revisar» de la segunda revisión ya no existe: con su título
+    y el CUPS en la misma página se nombra como cualquier otro.
+  - **Cuarta revisión en contra (28-10; lo propuso Claude, con las mismas dos
+    reglas de Yesid).** Dos revisores encontraron frases inventadas por la IA que
+    el freno dejaba pasar. Se arregló así, sin red nueva y sin tocar el texto:
+    - el documento que nombra la frase se busca primero en el pedazo justo antes
+      de la ubicación; si ahí no hay ninguno, en todo lo de antes, y si tampoco,
+      en lo de después. Ahora frenan «LA DESCRIPCIÓN QUIRÚRGICA, QUE OBRA EN EL
+      ARCHIVO EPI_…, PÁGINA 1» y «EN EL ARCHIVO HEV_…, PÁGINA 1, OBRAN LA
+      HISTORIA CLÍNICA Y LA EPICRISIS»;
+    - la página abreviada («FLS. 2 A 3», «PÁGS. 2 Y 3», «FOLS.», «PÁGINA NÚMERO
+      3») se reconoce con las mismas palabras del revisor de citas;
+    - nombrar el archivo propio sin página no frena: «LA HISTORIA CLÍNICA OBRA EN
+      EL ARCHIVO HEV_…» es la regla (a), y es lo que el bloque «EL SOPORTE QUE
+      LE PIDEN … NÓMBRELO» le pide a la IA. «LA EPICRISIS OBRA EN EL ARCHIVO
+      HEV_…» sigue frenando;
+    - la sección de un código adicional (la escribe otra llamada a la IA) pasa
+      por el mismo freno;
+    - un folio sin archivo que trae el mapa del auditor forense no frena: es
+      P-129, falta que Yesid lo confirme;
+    - una glosa que no busca en Y: (por ejemplo, una CL de pertinencia) sigue
+      sin freno: es P-128, lo decide Yesid.
+
+    Segunda revisión en contra (28-10; *ya no aplica desde «Solo lo seguro»*).
+    La regla del renglón todavía dejaba pasar
+    una nota de egreso escrita como párrafo: el PDF la parte por el ancho, y en 32
+    de 225 anchos «EPICRISIS» quedaba al comienzo de un renglón. También pasaban
+    los campos «EPICRISIS: PENDIENTE POR REALIZAR» o «CONSENTIMIENTO INFORMADO: NO
+    FIRMADO». Ahora la pantalla lee cómo está armada la página y solo cuenta un
+    renglón que es el título (P-130). Y el «NO RADICAR» se quita solo si el
+    escrito final dice que la epicrisis obra en esa página: nombrar la hoja para
+    otra cosa no basta.
 
 - **MP-14 · Las pantallas abiertas se recargan solas cuando llega una versión
   nueva del motor.** Yesid, 28-10-2026: «como hacemos para que en todos los pc
@@ -2633,6 +2723,14 @@ preguntarle a los PDF (MP-09).
   IA si la glosa nombraba urgencias o reclamaba la falta de autorización, y la
   red decidía con otro criterio. Desde el 13-10 vale MG-05; la falta de
   autorización sin urgencias quedó en P-42. *(`BITACORA.md:4062-4072`)*
+- MP-13, 27-10-2026: la epicrisis que era una hoja titulada EPICRISIS dentro del
+  HEV se nombraba en el escrito y quitaba el «NO RADICAR» («Se quita, pero queda
+  para revisar»). Desde el 28-10 vale «Solo lo seguro»: es una pista en la
+  pantalla y el «NO RADICAR» se queda.
+- MP-13, 28-10-2026 (revisiones en contra): la pantalla trataba de reconocer el
+  título de una hoja sin CUPS (primero «abre un renglón», después leyendo la
+  estructura de la página), y cambiaba en su sitio la frase de ubicación de la
+  IA. Desde ese mismo día valen «Solo lo seguro» y «Frenar, no corregir».
 
 ---
 
@@ -3860,6 +3958,161 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   *Mientras tanto:* así. Lo que lee la IA (TA-G01, las cláusulas de tarifa) no
   se tocó: es de Jurídica (P-47). *(27-10-2026 · lo propuso Claude · confirma
   Yesid)*
+- **P-130 · Qué documentos busca «Analizar glosa» para nombrarlos con su
+  página (MP-13).** Se buscan:
+  - los 8 del bot, con sus mismos títulos: la descripción quirúrgica, la orden
+    médica, el reporte de resultado, la nota de ingreso, las notas de
+    enfermería, el registro de administración, la hoja de gasto y la historia
+    clínica;
+  - 5 que ya buscaba la pantalla: la epicrisis, el MIPRES, el récord de
+    anestesia, el consentimiento informado y el certificado de agotamiento del
+    SOAT.
+
+  No se buscan los RIPS (no tienen página) ni la factura (saldría en casi toda
+  glosa). Se busca lo que la glosa nombra, aunque solo lo mencione («SEGÚN
+  HISTORIA CLÍNICA…»). En una SO que no nombra ninguno, se busca el soporte del
+  servicio en una página que nombre el CUPS de la glosa, no el que registró DGH
+  (ese puede ser de otro servicio de la factura). La historia clínica se halla
+  por el encabezado de cada hoja: sin CUPS, se cita la página 1.
+
+  Desde el 28-10 rige «Solo lo seguro» (Yesid, MP-13): un documento se nombra si
+  está en su archivo propio de la Res. 2284, o si su título está en la misma
+  página que el CUPS de la glosa, como en el bot. Lo que queda de lo que propuso
+  Claude en las revisiones del 28-10:
+  - primero se busca en el archivo propio del documento, como lo clasifica el
+    índice (el EPI para la epicrisis; el DQX, el PDX, el HAM y el OPF para los del
+    bot), y solo si ahí no está, en los demás, con el CUPS;
+  - la historia clínica se nombra solo en el HEV. Sin HEV no se nombra: el
+    encabezado «HISTORIA CLÍNICA» del OPF o del PDX no la hace historia clínica;
+  - la página que se cita en el archivo propio sin el CUPS está en MP-13.
+
+  Ya no aplica (lo reemplazó «Solo lo seguro»): contar solo la página donde el
+  nombre «abre un renglón», leer la estructura de la página para saber si un
+  renglón es el título, y el MIPRES «para revisar». La pantalla lee los PDF igual
+  que el bot (`paginas_planas`), y el bot no cambió.
+
+  Lo que no se sabe sin un caso real: cuántas veces el título y el CUPS no van en
+  la misma página fuera del archivo propio (un consentimiento o un MIPRES dentro
+  del HEV). Ahí la pantalla no lo nombra y lo ofrece con la frase de MG-02, que
+  es lo seguro: nombra menos, no de más.
+  *Mientras tanto:* así. *(27-10-2026 y 28-10-2026 · lo propuso Claude · confirma
+  Yesid)*
+- **P-125 · Cuánto se lee de Y: en cada glosa.** Hasta 25 PDF, ninguno de más
+  de 15 MB y 10 segundos. Las glosas de la misma factura usan lo ya leído.
+  Medido en el contenedor, en disco local: 25 PDF de prueba (865 páginas,
+  29,3 MB, el más grande de 11 MB, dos escaneados) en 1,9 a 2,1 segundos la
+  primera vez y en menos de 1 milisegundo la segunda; lo guardado en memoria
+  para esos 25 son unos 3,6 MB de texto. En \\Prime no se ha medido: el
+  registro del motor lo dice en cada glosa («[SOPORTES-PAGINAS] … s»). *Mientras tanto:* así; se apaga con
+  `GLOSA_NOMBRAR_SOPORTES=0`. *(27-10-2026 · lo propuso Claude · decide Yesid:
+  es tiempo de espera)*
+
+  Corrección del 28-10 (revisión en contra). La memoria de lo leído guardaba
+  hasta 64 PDF, sin tope de tamaño: con historias clínicas largas eran unos
+  350 MB, no «unas decenas». Se midió con 16 PDF de 13,9 MB y 1.290 páginas cada
+  uno (bajo el tope de 15 MB): quedaban 87 MB vivos. Ahora:
+  - la memoria tiene un tope de 64 MB de texto (`GLOSA_NOMBRAR_SOPORTES_CACHE_MB`).
+    Con esos mismos 16 PDF quedan 60 MB vivos, y en un lote que alterna tres
+    facturas de 25 PDF ya no se vuelve a leer nada (75 lecturas en vez de 300);
+  - la lectura va en un lector propio de 2 hilos, por bloques de 1 MB y mirando
+    el reloj. Ocho SO con un PDF de 40 s ya no frenan a una TA (0,2 s; antes
+    23 s), y en el masivo la fila vuelve al tope (17 s; antes 30 s);
+  - cinco glosas de la misma factura a la vez leen cada PDF una vez (25 lecturas
+    en vez de 100), y las cinco terminan;
+  - la extemporánea y la ratificada de texto fijo no leen Y: (0,3 s; antes 3,9 s).
+  *(28-10-2026 · lo propuso Claude)*
+
+  Segunda revisión en contra del 28-10. Con 2 hilos, y con los 10 segundos
+  contando mientras la glosa esperaba turno, el masivo con 8 filas a la vez
+  dejaba la mitad de las glosas sin leer todos sus PDF. Con 25 PDF a 0,15 s cada
+  uno, 4 de 8 glosas leyeron 0, 10 u 11, y ofrecían una epicrisis que sí estaba
+  en Y:. Ahora:
+  - el lector tiene 8 hilos, la concurrencia del masivo;
+  - lo leído del servidor que se tiene en memoria a la vez tiene un tope de
+    64 MB (`GLOSA_NOMBRAR_SOPORTES_VUELO_MB`);
+  - los 10 segundos de cada glosa empiezan cuando arranca su lectura. La espera
+    en la fila tiene un tope aparte de 10 segundos
+    (`GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS`);
+  - un error de tiempo del servidor en un PDF cuenta como «no se pudo abrir»
+    también para la glosa que esperaba esa misma lectura, y sigue con los demás.
+
+  Leer cómo está armada cada página (P-130) costaba más: los mismos 25 PDF de
+  prueba (865 páginas) pasaban de 1,7–1,8 s a 2,8–3,2 s. *Ya no aplica:* desde
+  la simplificación del 28-10 la pantalla lee los PDF planos, como el bot.
+
+  Simplificación del 28-10 (lo propuso Claude). Medido en el contenedor, en disco
+  local, en la misma corrida:
+  - abrir 25 PDF de prueba (1.542 páginas) tarda 2,8 s con la lectura plana; con
+    la estructura de la página tardaba 6,1 s;
+  - `leer_los_radicados` con 25 PDF (1.392 páginas, 20,8 MB) tarda 3,3 a 3,8 s;
+    antes, 7,8 a 8,2 s.
+
+  El lector pasa de 8 hilos a 4. Con PDF de tamaño real (22 PDF y 802 páginas
+  por factura), 8 hilos repartían PyMuPDF (que abre un PDF a la vez) entre 8
+  glosas, y todas llegaban juntas al plazo. Con 2, las últimas se quedaban en la
+  fila. Filas del masivo que leyeron todos sus PDF:
+
+  | Hilos | Share normal: 4 / 5 / 8 filas | Share de 0,15 s por PDF: 4 / 5 / 8 filas |
+  |---|---|---|
+  | 2 | 4 de 4 / 5 de 5 / 6 de 8 | 4 de 4 / 4 de 5 / 4 de 8 |
+  | 4 | 4 de 4 / 5 de 5 / 8 de 8 | 4 de 4 / 5 de 5 / 8 de 8 |
+  | 8 | 4 de 4 / 5 de 5 / 0 de 8 | 4 de 4 / 5 de 5 / 0 de 8 |
+
+  Con 4 hilos y el share colgado, la glosa que espera turno ya no espera los
+  10 s de la fila: en cuanto todos los lectores pasan su plazo, se va (cada fila
+  termina en 3,6 a 4,2 s).
+  *(28-10-2026 · lo propuso Claude)*
+
+  Cuarta revisión en contra del 28-10 (lo propuso Claude). La fila esperaba
+  10 s, lo mismo que el plazo de lectura. Con un share de 0,45 s por PDF, los
+  4 primeros lectores agotaban su plazo justo cuando se vencía la fila de los
+  demás, y las filas 5.ª a 8.ª del masivo no leían nada: ofrecían con MG-02 un
+  soporte que sí estaba en Y:. Ahora la fila alcanza una vuelta entera de los
+  lectores: el plazo, su margen y 1 s (16 s con los topes de siempre;
+  `GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS` lo cambia). Si el share no contesta,
+  no se espera la vuelta. Medido en el contenedor, con 25 PDF chicos por factura
+  y un share lento simulado:
+  - a 0,45 s por PDF, 8 filas: antes [21, 21, 21, 21, 0, 0, 0, 0] PDF leídos;
+    ahora 21 en las 8. El lote tarda 20 s en vez de 10 s;
+  - a 0,6 s por PDF, 8 filas: 16 en las 8; 5 filas a 0,45 s: 21 en las 5;
+  - a 0,15 s y con el share normal, 8 de 8 completas, como antes. Con PDF de
+    tamaño real (22 PDF, 802 páginas), 4, 5 y 8 filas completas.
+  *(28-10-2026 · lo propuso Claude)*
+- **P-126 · Un soporte que está en Y: con su propio archivo, pero escaneado.**
+  Si el EPI existe y no tiene capa de texto, no da página. Entonces el escrito
+  ofrece la epicrisis («EL HOSPITAL PONE A DISPOSICIÓN…», como manda P-117),
+  mientras la «Relación de soportes aportados» la lista como aportada. ¿Se
+  nombra el archivo sin la página («LA EPICRISIS OBRA EN EL ARCHIVO EPI_…»)?
+  *Mientras tanto:* lo de P-117: la frase de MG-02 y la nota «Revise».
+  *(27-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-127 · La epicrisis hallada como página dentro de otro archivo que no es
+  el HEV** (un resultado, una descripción quirúrgica), sin archivo EPI. Yesid
+  decidió el caso del HEV («Se quita, pero queda para revisar», MP-13, y desde el
+  28-10 «Solo lo seguro»); este no. *Mientras tanto:* con «Solo lo seguro» (28-10)
+  el escrito la nombra solo si la hoja trae el título y el CUPS de la glosa, como
+  en el bot; si no, la ofrece con la frase de MG-02. En los dos casos el «⛔ NO
+  RADICAR TODAVÍA … hace falta la epicrisis» se queda, y el auditor decide.
+  *(27-10-2026 y 28-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-128 · La ubicación que escribe la IA en una glosa que no busca en Y:.**
+  «Frenar, no corregir» (MP-13) se aplica en las glosas que piden un soporte:
+  ahí el motor lee Y: y sabe qué halló. En una glosa que no lo pide (por
+  ejemplo, una CL0101 de estancia), la IA ve los PDF de Y: con sus páginas en el
+  contexto y puede escribir «LA EPICRISIS OBRA EN EL ARCHIVO HEV_…, PÁGINA 2, DE
+  LOS SOPORTES RADICADOS CON LA FACTURA». Hoy eso sale LISTO. Ojo: en una CL es
+  normal que la IA cite folios de la historia que sí leyó, y frenarlos todos
+  frenaría la defensa. Una salida mínima sería frenar solo la frase con la forma
+  de P-117 («… OBRA EN EL ARCHIVO <PDF de Y:>, PÁGINA n …»), sin leer los PDF.
+  ¿Se frena? *Mientras tanto:* no se frena, como antes. *(28-10-2026 · lo
+  encontró la cuarta revisión en contra · decide Yesid)*
+- **P-129 · El folio que trae el mapa del auditor forense.** La regla
+  8.septdecies del prompt le pide a la IA citar el folio del mapa forense («… EN
+  LA DESCRIPCIÓN QUIRÚRGICA, FOLIO 47, …»), y ese mapa lo arma el motor leyendo
+  los PDF de Y:. El freno de MP-13 lo tomaba por una ubicación que el motor no
+  halló y dejaba NO LISTO justo la defensa que Yesid pidió el 27-08. *Mientras
+  tanto (lo propuso Claude):* un folio **sin archivo** que está en ese mapa no
+  frena; con el archivo, se juzga contra lo que halló la pantalla, como siempre.
+  No cuenta el mapa que arma Groq con el texto, que no es evidencia de folios.
+  *(28-10-2026 · lo propuso Claude · confirma Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

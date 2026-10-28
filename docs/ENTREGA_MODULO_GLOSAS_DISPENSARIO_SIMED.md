@@ -336,7 +336,9 @@ alucinación normativa y validación mecánica (chequeos de formato, totales).
 > - qué documento invoca cada plantilla está en
 >   `glosa_motor.DOCUMENTOS_QUE_INVOCA`;
 > - el bot lo busca en el paso 3b, con `ubicar_pruebas.py`, en los PDF que ya
->   indexó de Y:;
+>   indexó de Y:. Desde el 27-10 (MP-13) la búsqueda vive en
+>   `app/services/ubicacion_soportes.py`, la misma de «Analizar glosa», y
+>   `ubicar_pruebas.py` la envuelve con el catálogo del bot: da lo mismo;
 > - deja la hoja «SOPORTES CITADOS» para revisarlo a ojo.
 >
 > En lo que sigue, donde dice «se aporta», hoy se lee así.

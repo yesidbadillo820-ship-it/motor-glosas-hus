@@ -25,7 +25,7 @@ from app.services import grabadora_glosas as _grab
 from app.services import uvb as _uvb
 from app.services.pagador_normalizer import nombra_otra_unidad as _nombra_otra_unidad
 from app.services.pagador_normalizer import nombre_visible as _nombre_visible
-from app.models.schemas import GlosaInput, GlosaResult
+from app.models.schemas import GlosaInput, GlosaResult, SoportesCitados
 from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_forma_de_cups
 from app.utils.parsers_glosa import cobrado_y_pactado_de_la_glosa as _cobrado_y_pactado
@@ -14810,6 +14810,37 @@ class GlosaService:
                 logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_pr}")
         _anio_del_plan = getattr(_primera_del_rips, "year", None)
 
+        # 27-10-2026 (MP-13) — LAS PÁGINAS DE LOS PDF RADICADOS DE LA FACTURA.
+        # Yesid: «sí, también quiero que la pantalla nombre el archivo y la
+        # página». El escrito nombra el soporte que pide la glosa con el archivo
+        # y la página donde está (P-117), y eso solo se sabe leyendo los PDF que
+        # tiene el índice de Y: (el texto recortado del contexto no trae las
+        # páginas). «Solo se nombra lo de Y:» (Yesid, 27-10): lo subido con el
+        # «+» no entra aquí. Se lee solo si la glosa pide un documento, en un
+        # hilo aparte, con topes y con caché, y ANTES de escribir en `self` (la
+        # nota de la fecha del servicio explica por qué). Nunca tumba el
+        # análisis: lo que no se pudo leer, el escrito lo ofrece.
+        # 28-10-2026 (revisión en contra): en el lector propio de
+        # `ubicacion_soportes`, no en el ejecutor que comparte el motor (una
+        # lectura lenta de Y: frenaba a las demás glosas, y el masivo la esperaba
+        # entera), y no si la glosa va por texto fijo (no usa lo leído).
+        _radicados = None
+        _factura_de_y = str(getattr(data, "numero_factura", "") or "").strip()
+        if (
+            _factura_de_y
+            and _ubic.esta_prendido()
+            and _ubic.hay_que_buscar(texto_base)
+            and not self._va_por_texto_fijo_de_seguro(texto_base, data)
+        ):
+            try:
+                _radicados = await _ubic.leer_sin_estorbar(_factura_de_y)
+            except Exception as _e_rad:  # noqa: BLE001 — sin páginas, se ofrece
+                logger.warning(
+                    f"[SOPORTES-PAGINAS] factura {_factura_de_y}: no se alcanzaron a leer "
+                    f"({type(_e_rad).__name__})"
+                )
+                _radicados = _ubic.sin_leer()
+
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
         # glosa (caso real: dropdown="DISPENSARIO MEDICO" militar pero la
@@ -15099,34 +15130,7 @@ class GlosaService:
         # Ciclo de vida de la glosa (Caso J y regresión Caso Q, 02-09-2026).
         # Clasificar la etapa procesal —INICIAL / RATIFICACION / CONCILIACION—
         # para avisar al gestor con un badge y ajustar la defensa procesal.
-        _etapa_procesal = _rcf.clasificar_etapa_procesal(
-            texto_base, str(getattr(data, "etapa", "") or "")
-        )
-        # RUTEO A LA RATIFICACIÓN. «MANTIENE GLOSA», «se ratifica», «segunda
-        # instancia», «respuesta a conciliación» tienen que ir por la vía de
-        # ratificada (sostener la respuesta + exigir conciliación), NO tratarse
-        # como una glosa inicial de soportes. El Caso Q (SO0601 «MANTIENE
-        # GLOSA. EL HOSPITAL RESPONDIÓ FUERA DE TÉRMINOS») se respondía como si
-        # faltaran fotocopias. La ÚNICA excepción es la ratificación
-        # EXTEMPORÁNEA DE LA ENTIDAD: cuando las fechas radicación → recepción
-        # de la ratificación exceden el término, esa defensa de TIEMPO es la
-        # más fuerte y va al motor (caso SO0601 con fechas). Sin fechas que lo
-        # prueben, una ratificación es una ratificación.
-        _ratif_extemporanea = False
-        try:
-            _fx_rat = detectar_fechas_en_texto(texto_base)
-            _fr_rat = _fx_rat.get("fecha_radicacion")
-            _frat_rat = _fx_rat.get("fecha_ratificacion")
-            if _fr_rat and _frat_rat:
-                _dr_rat = self._calcular_dias_habiles(_fr_rat, _frat_rat)
-                _ratif_extemporanea = (
-                    _dr_rat is not None and _dr_rat > DIAS_HABILES_LIMITE_RATIFICACION
-                )
-        except Exception as _e_re:
-            logger.debug(f"[RATIF-EXTEMP] no evaluada: {_e_re}")
-        es_ratificacion = "RATIF" in str(data.etapa).upper() or (
-            _etapa_procesal != "INICIAL" and not _ratif_extemporanea
-        )
+        _etapa_procesal, es_ratificacion = self._etapa_y_ratificacion(texto_base, data)
         tiene_pdf = bool(contexto_pdf and len(contexto_pdf.strip()) > 0)
         # 09-10-2026 (revisión de la batería 1775d4c6) — UN SOLO «SIN SOPORTES».
         # Ni un soporte leído ni ninguno conocido en el servidor de radicación
@@ -15616,6 +15620,21 @@ class GlosaService:
         # del caso. Se arma en la rama de la IA; aquí se deja vacío para que
         # la regla ④ lo pueda consultar siempre.
         _aviso_expediente_vacio = ""
+        # 27-10-2026 (MP-13) — dónde está cada soporte que pide la glosa. Se arma
+        # en la rama de la IA; el texto fijo, la plantilla y la abstención no
+        # cambian. `_citas_puestas`: el escrito ya pasó por `con_las_citas`.
+        _ubicacion = None
+        _citas_puestas = False
+        _cups_del_texto = ""
+        # Lo que `con_las_citas` le pone al escrito: el freno «Responde a otra
+        # cosa» lee el escrito sin eso (juzga lo que escribió la IA). Desde la
+        # segunda revisión del 28-10, la lista de lo que de verdad puso
+        # (`poner_las_citas`).
+        _parrafo_de_citas: list[str] = []
+        # 28-10-2026 (Yesid: «Frenar, no corregir»): las frases de la IA con una
+        # ubicación que el motor no halló en Y:. El texto no se toca; al final el
+        # escrito queda NO LISTO con esas frases señaladas.
+        _ubicaciones_de_la_ia: list[dict] = []
 
         if argumento_fijo:
             pac_ia = "N/A"
@@ -16191,6 +16210,11 @@ class GlosaService:
                             cups_verificado = _m2.group(1)
                             break
 
+            # 27-10-2026 (MP-13): para ubicar el soporte se usa el CUPS de la
+            # glosa, no el de DGH, que puede ser el de otro servicio de la
+            # factura y haría citar la página de otro procedimiento (lo propuso
+            # Claude).
+            _cups_del_texto = cups_verificado or ""
             # 26-08-2026 — RESPALDO: el CUPS que DGH ya registró para esta
             # factura. El archivo de recepción no trae la columna, así que sin
             # esto el dictamen se queda sin poder nombrar el servicio. No se
@@ -16344,6 +16368,37 @@ class GlosaService:
                     logger.info(f"[SOPORTE-CON-NOMBRE] {codigo_det}: el archivo va en el prompt")
             except Exception as _e_sop:
                 logger.debug(f"[SOPORTE-CON-NOMBRE] no inyectado: {_e_sop}")
+
+            # 27-10-2026 (MP-13) — DÓNDE ESTÁ CADA SOPORTE QUE PIDE LA GLOSA, COMO
+            # DATO. Python ubica el documento en los PDF radicados (la misma
+            # búsqueda del bot, P-117) y la IA recibe la oración lista: la de
+            # «… OBRA EN EL ARCHIVO …, PÁGINA n …» o, si no se halló, la de MG-02.
+            # Sin esto, la IA ofrecería lo que Python sí halló. Y la página entra
+            # a la evidencia del revisor de citas: la ubicó el motor, no la IA, y
+            # no puede salir como «FOLIO INVENTADO».
+            try:
+                _ubicacion = _ubic.ubicar_para_la_pantalla(
+                    texto_ia, codigo_det, _radicados, _cups_del_texto
+                )
+                if _ubicacion:
+                    system_prompt = (
+                        system_prompt + "\n\n" + _ubic.instruccion_para_la_ia(_ubicacion)
+                    )
+                    if _ubic.paginas_como_evidencia(_ubicacion):
+                        _evidencia_leida = (
+                            _evidencia_leida + "\n" + _ubic.paginas_como_evidencia(_ubicacion)
+                        )
+                    logger.info(
+                        f"[SOPORTES-PAGINAS] {codigo_det}: "
+                        + "; ".join(
+                            f"{c['documento']} → "
+                            + (f"{c['archivo']} p. {c['pagina']}" if c["hallado"] else "no hallado")
+                            for c in _ubicacion["citas"]
+                        )
+                    )
+            except Exception as _e_ubi:  # noqa: BLE001 — sin el dato, como antes
+                _ubicacion = None
+                logger.debug(f"[SOPORTES-PAGINAS] no ubicados: {_e_ubi}")
 
             user_prompt = build_user_prompt(
                 texto_glosa=texto_ia,
@@ -19257,7 +19312,17 @@ class GlosaService:
             try:
                 if arg_ia and _rcf.glosa_exige_mipres(texto_base):
                     _con_mipres = _rcf.hay_mipres_en_soportes(contexto_pdf or "")
-                    _parr_mip = _rcf.parrafo_mipres(_con_mipres)
+                    # 28-10-2026 (MP-13, revisión en contra): con el dato de Y:, el
+                    # párrafo dice lo mismo que la frase de P-117 que va más abajo
+                    # (la oración del archivo y la página, o la de MG-02), en vez de
+                    # «APORTARÁ» o «OBRA ENTRE LOS SOPORTES DE ESTA RESPUESTA», que la
+                    # contradecían en el mismo escrito. Sin el dato, como siempre.
+                    _cita_mip = _ubic.cita_de(_ubicacion, "EL FORMATO MIPRES")
+                    _parr_mip = _rcf.parrafo_mipres(
+                        _con_mipres,
+                        oracion=_cita_mip["oracion"] if _cita_mip else None,
+                        hallado=bool(_cita_mip and _cita_mip.get("hallado")),
+                    )
                     if _rcf.es_evasion_devolucion(arg_ia):
                         arg_ia = _parr_mip
                         _correcciones_previas.append(
@@ -19275,31 +19340,33 @@ class GlosaService:
             except Exception as _e_mip:
                 logger.debug(f"[MIPRES] no aplicada: {_e_mip}")
 
-            # 03-09-2026 (V2, Pilar 3) — EL FOLIO EXACTO, NO «ESTÁ ADJUNTO».
-            # Decir «la epicrisis está adjunta» no prueba nada: al auditor de la
-            # EPS le toca buscarla. Acá Python abre los PDF, encuentra el
-            # documento que la glosa echa de menos y el escrito cita el folio
-            # REAL donde está. Si no aparece en ningún folio, no se cita nada:
-            # la ubicación no se inventa.
+            # 27-10-2026 (MP-13, P-117) — EL SOPORTE SE NOMBRA CON SU ARCHIVO Y SU
+            # PÁGINA. Reemplaza la red del 03-09 (V2, «EL SOPORTE REQUERIDO SE
+            # ENCUENTRA ÍNTEGRAMENTE VISIBLE … EN EL FOLIO n DEL ARCHIVO ADJUNTO»):
+            # decía «adjunto» sin que nada se adjuntara, solo miraba lo subido con
+            # el «+» y su folio salía como inventado en la revisión de citas. Rige
+            # lo que escogió Yesid el 27-10: lo hallado se nombra («… OBRA EN EL
+            # ARCHIVO …, PÁGINA n, DE LOS SOPORTES RADICADOS CON LA FACTURA.»); lo
+            # que no, se ofrece con la frase de MG-02 y queda para revisar. Si a la
+            # oración le falta, se pone antes de la petición; si ya está, no se
+            # repite. La ubicación no se inventa: sin página hallada no hay cita.
+            # Lo que escribió la IA no se toca (Yesid, 28-10: «Frenar, no
+            # corregir»): una ubicación suya que el motor no halló en Y: se anota
+            # aquí y frena al final. Un folio del mapa del auditor forense lo halló
+            # el motor (regla 8.septdecies; cuarta revisión del 28-10, P-129).
             try:
-                _docs_pedidos = _ubic.documentos_que_pide_la_glosa(texto_base)
-                _pdfs_crudos = list(pdfs_raw_para_multimodal or [])
-                if arg_ia and _docs_pedidos and _pdfs_crudos:
-                    _hallazgos = _ubic.ubicar_documentos(_pdfs_crudos, _docs_pedidos)
-                    _parr_folio = _ubic.parrafo_ubicacion_soportes(_hallazgos)
-                    if _parr_folio and "ÍNTEGRAMENTE VISIBLE" not in arg_ia.upper():
-                        arg_ia = arg_ia.rstrip() + " " + _parr_folio
-                        _correcciones_previas.append(
-                            "Ubiqué en los PDF el soporte que la entidad echa de menos y el "
-                            "escrito ahora cita el folio exacto: "
-                            + "; ".join(
-                                f"{h['documento']} → folio {h['folio']} de {h['archivo']}"
-                                for h in _hallazgos[:3]
-                            )
-                        )
-                        logger.info(f"[FOLIOS-REALES] {_hallazgos}")
-            except Exception as _e_fol:
-                logger.debug(f"[FOLIOS-REALES] no aplicada: {_e_fol}")
+                if arg_ia and _ubicacion:
+                    _del_forense = _ubic.folios_del_forense(_evidencia_leida)
+                    _ubicaciones_de_la_ia = _ubic.ubicaciones_sin_hallar(
+                        arg_ia, _ubicacion, _del_forense
+                    )
+                    arg_ia, _notas_citas, _parrafo_de_citas = _ubic.poner_las_citas(
+                        arg_ia, _ubicacion, poner=_antes_de_la_peticion, folios_forense=_del_forense
+                    )
+                    _correcciones_previas.extend(_notas_citas)
+                    _citas_puestas = True
+            except Exception as _e_cit:  # noqa: BLE001 — sin la garantía, como lo escribió la IA
+                logger.debug(f"[SOPORTES-PAGINAS] citas no puestas: {_e_cit}")
 
             arg_limpio = arg_ia.replace("<br/>", " ").replace("*", "")
             # Ronda 17 (26-jun-2026): aplicar normalización de MAYÚSCULAS
@@ -19483,6 +19550,43 @@ class GlosaService:
                     + _mc_secciones
                     + _mc.construir_nota_fallidos_html(_mc_fallidos)
                 )
+                # 28-10-2026 (MP-13, cuarta revisión en contra). La sección de cada
+                # código adicional la escribe otra llamada a la IA, con los nombres
+                # de los PDF de Y: a la vista, y su ubicación pasa por el mismo freno
+                # («Frenar, no corregir»): se juzga contra lo que el motor halló para
+                # el principal y para ese código, con el CUPS de su pedazo. No se mira
+                # el dictamen entero: la «RELACIÓN DE SOPORTES APORTADOS» nombra los
+                # PDF y frenaría sin razón.
+                try:
+                    if _mc_secciones and _radicados:
+                        _de_cada_codigo = []
+                        for _c_mc in _mc_adicionales:
+                            _t_mc = (
+                                _mc.tramo_del_codigo(texto_base, _c_mc, codigos_detectados)
+                                or texto_base
+                            )
+                            _de_cada_codigo.append(
+                                _ubic.ubicar_para_la_pantalla(
+                                    _t_mc, _c_mc, _radicados, _mc.cups_del_tramo(_t_mc)
+                                )
+                            )
+                        _u_mc = _ubic.para_el_freno(_ubicacion, *_de_cada_codigo)
+                        _de_las_secciones = _ubic.ubicaciones_sin_hallar(
+                            _ubic.texto_del_html(_mc_secciones),
+                            _u_mc,
+                            _ubic.folios_del_forense(_evidencia_leida),
+                        )
+                        if _de_las_secciones:
+                            _ubicaciones_de_la_ia = _ubicaciones_de_la_ia + _de_las_secciones
+                            _correcciones_previas = list(
+                                locals().get("_correcciones_previas") or []
+                            )
+                            _correcciones_previas += [
+                                _ubic.nota_de_ubicacion_sin_hallar(x, _u_mc)
+                                for x in _de_las_secciones
+                            ]
+                except Exception as _e_ub_mc:  # noqa: BLE001 — sin freno, como antes
+                    logger.debug(f"[SOPORTES-PAGINAS] secciones sin juzgar: {_e_ub_mc}")
                 if _mc_fallidos:
                     logger.warning(
                         f"[MULTI-CODIGO] códigos sin sección automática: {_mc_fallidos} "
@@ -20162,7 +20266,12 @@ class GlosaService:
                 _reclamo_eps = lo_que_echa_de_menos(str(getattr(data, "tabla_excel", "") or ""))
                 if not _defensa_de_la_ia:
                     _reclamo_eps = {}
-                _argumento_eps = _solo_texto_argumento(dictamen) or ""
+                # 27-10-2026 (MP-13): sin la frase que puso el motor para nombrar
+                # el soporte. Trae las palabras de la objeción («… LA EPICRISIS»),
+                # y un escrito que se iba por otro lado salía LISTO.
+                _argumento_eps = _ubic.sin_el_parrafo(
+                    _solo_texto_argumento(dictamen) or "", _parrafo_de_citas
+                )
                 if _reclamo_eps and not el_escrito_contesta(_argumento_eps, _reclamo_eps):
                     _por_que = por_que_no_contesta(_argumento_eps, _reclamo_eps)
                     dictamen = dictamen.rstrip() + (
@@ -20634,6 +20743,10 @@ class GlosaService:
                 _faltan = self._falta_el_soporte_de_la_causal(
                     str(getattr(data, "numero_factura", "") or ""), str(codigo_det or "")
                 )
+                # 28-10-2026 (MP-13). La epicrisis que solo está como hoja dentro
+                # del HEV ya no quita el «NO RADICAR» (Yesid, 28-10: «Solo lo
+                # seguro»; reemplaza el «Se quita, pero queda para revisar» del
+                # 27-10): sale en la pantalla como pista y él la confirma.
                 if _faltan:
                     _lista = _faltan[0] if len(_faltan) == 1 else " o ".join(_faltan)
                     logger.warning(
@@ -20648,6 +20761,23 @@ class GlosaService:
                     )
             except Exception as _e_fs:
                 logger.debug(f"[FALTA-SOPORTE] aviso no aplicado: {_e_fs}")
+
+            # 28-10-2026 (MP-13) — UNA UBICACIÓN QUE EL MOTOR NO HALLÓ EN Y:.
+            # Yesid: «Frenar, no corregir». La IA escribió un archivo, una página o
+            # un folio que no es lo que el motor halló en los PDF radicados. El
+            # texto no se toca: el escrito queda NO LISTO con esas frases
+            # señaladas, con el freno que ya existía para un dato que el motor no
+            # pudo confirmar. Solo las que siguen en el escrito final.
+            try:
+                _sin_hallar = _ubic.siguen_en_el_escrito(_ubicaciones_de_la_ia, dictamen)
+                if _sin_hallar:
+                    logger.warning(
+                        f"[SOPORTES-PAGINAS] {codigo_det}: {len(_sin_hallar)} ubicación(es) de "
+                        "la IA que el motor no halló en Y: — NO LISTO, sin tocar el texto"
+                    )
+                    dictamen = dictamen.rstrip() + "\n\n" + _ubic.aviso_de_ubicaciones(_sin_hallar)
+            except Exception as _e_ub:
+                logger.debug(f"[SOPORTES-PAGINAS] freno de ubicaciones no aplicado: {_e_ub}")
 
             # 29-09-2026 (GL-4675) — EL TEXTO DEL 17-09 SE RADICA COMPLETO O NO SE RADICA.
             # Lo que el texto no puede probar solo, el gestor lo completa antes:
@@ -22648,6 +22778,13 @@ class GlosaService:
                 if tipo_glosa == "SO_FACTURA_DE_COMPRA" and _fijo_compra
                 else None
             ),
+            # 27-10-2026 (MP-13): lo que el escrito cita de los soportes, para la
+            # pantalla. Solo si el escrito pasó por `con_las_citas`.
+            soportes_citados=(
+                SoportesCitados.model_validate(_ubicacion)
+                if _citas_puestas and _ubicacion
+                else None
+            ),
         )
         # Memoria (Render Free 512 MB): el análisis dejó en memoria PDFs
         # decodificados, prompts grandes, y caché de respuestas IA. Si no
@@ -23159,6 +23296,76 @@ class GlosaService:
             if valor_letras > 0:
                 return f"$ {int(round(valor_letras)):,}".replace(",", ".")
         return "$ 0.00"
+
+    def _etapa_y_ratificacion(self, texto_base: str, data) -> tuple[str, bool]:
+        """La etapa procesal y si la glosa va por la vía de ratificada.
+
+        Ciclo de vida de la glosa (Caso J y regresión Caso Q, 02-09-2026).
+        Clasificar la etapa procesal —INICIAL / RATIFICACION / CONCILIACION—
+        para avisar al gestor con un badge y ajustar la defensa procesal.
+
+        RUTEO A LA RATIFICACIÓN. «MANTIENE GLOSA», «se ratifica», «segunda
+        instancia», «respuesta a conciliación» tienen que ir por la vía de
+        ratificada (sostener la respuesta + exigir conciliación), NO tratarse
+        como una glosa inicial de soportes. El Caso Q (SO0601 «MANTIENE
+        GLOSA. EL HOSPITAL RESPONDIÓ FUERA DE TÉRMINOS») se respondía como si
+        faltaran fotocopias. La ÚNICA excepción es la ratificación
+        EXTEMPORÁNEA DE LA ENTIDAD: cuando las fechas radicación → recepción
+        de la ratificación exceden el término, esa defensa de TIEMPO es la
+        más fuerte y va al motor (caso SO0601 con fechas). Sin fechas que lo
+        prueben, una ratificación es una ratificación.
+
+        28-10-2026: salió de `analizar` para que la lectura de Y: (MP-13), que va
+        antes, sepa con la misma cuenta si la glosa va por texto fijo. Solo lee.
+        """
+        _etapa_procesal = _rcf.clasificar_etapa_procesal(
+            texto_base, str(getattr(data, "etapa", "") or "")
+        )
+        _ratif_extemporanea = False
+        try:
+            _fx_rat = detectar_fechas_en_texto(texto_base)
+            _fr_rat = _fx_rat.get("fecha_radicacion")
+            _frat_rat = _fx_rat.get("fecha_ratificacion")
+            if _fr_rat and _frat_rat:
+                _dr_rat = self._calcular_dias_habiles(_fr_rat, _frat_rat)
+                _ratif_extemporanea = (
+                    _dr_rat is not None and _dr_rat > DIAS_HABILES_LIMITE_RATIFICACION
+                )
+        except Exception as _e_re:
+            logger.debug(f"[RATIF-EXTEMP] no evaluada: {_e_re}")
+        es_ratificacion = "RATIF" in str(data.etapa).upper() or (
+            _etapa_procesal != "INICIAL" and not _ratif_extemporanea
+        )
+        return _etapa_procesal, es_ratificacion
+
+    def _va_por_texto_fijo_de_seguro(self, texto_base: str, data) -> bool:
+        """¿Ya se sabe, antes de leer Y:, que esta glosa va por texto fijo?
+
+        28-10-2026 (MP-13, revisión en contra): la extemporánea y la ratificada se
+        contestan con su texto fijo, que no nombra soportes, y aun así leían los PDF
+        de la factura en Y: (3,9 s en vez de 0,3 s con 25 PDF; con el share lento,
+        hasta 15 s por glosa). Con la misma cuenta de más abajo, sin escribir en
+        `self` ni esperar nada. Ante la duda, se lee (como antes):
+        - la ratificada de una aseguradora va al análisis, y la entidad del
+          formulario puede corregirse con la del texto más abajo: si cualquiera de
+          las dos es una aseguradora, se lee;
+        - la extemporánea, solo con las dos fechas del formulario (las del texto
+          no cambian el dictamen de fondo).
+        """
+        _, es_ratificacion = self._etapa_y_ratificacion(texto_base, data)
+        if es_ratificacion:
+            return not (
+                _ratificada_va_al_analisis(str(getattr(data, "eps", "") or ""))
+                or _ratificada_va_al_analisis(texto_base)
+            )
+        fr, frec = getattr(data, "fecha_radicacion", None), getattr(data, "fecha_recepcion", None)
+        if not (fr and frec):
+            return False
+        try:
+            dias = self._calcular_dias_habiles(str(fr), str(frec))
+        except Exception:  # noqa: BLE001 — sin la cuenta, se lee
+            return False
+        return dias is not None and dias > DIAS_HABILES_LIMITE_EXTEMPORANEA
 
     def _calcular_dias_habiles(self, f1, f2) -> Optional[int]:
         """Días hábiles entre f1 y f2 (strings ISO "YYYY-MM-DD...").

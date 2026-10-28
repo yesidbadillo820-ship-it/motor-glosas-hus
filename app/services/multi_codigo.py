@@ -621,6 +621,31 @@ def valores_por_codigo(texto_glosa: str, codigos: list[str]) -> dict[str, str]:
     return reparto
 
 
+def cups_del_tramo(tramo: str) -> str:
+    """El CUPS de ESTA causal, del pedazo de la glosa que le toca; vacío si no se sabe.
+
+    13-10-2026 (batería 9c39ebc3, EF-14): el #942 lo arregló solo en la principal,
+    y el SO0801 de N24 recibía «NO hay CUPS confiable». Con la misma guarda: el
+    pedazo manda solo si trae su propio renglón («CUPS x - servicio - Valor
+    objetado»); en una tabla con el CUPS antes del código, termina con el CUPS del
+    renglón siguiente. Lo usa también el freno de MP-13 (`glosa_service`), para
+    ubicar en Y: el soporte de la sección con su propio CUPS (28-10-2026).
+    """
+    if not tramo:
+        return ""
+    try:
+        from app.utils.parsers_glosa import (
+            _extraer_cups_servicio as _cups_del_pedazo,
+            _servicio_del_renglon_del_concepto as _renglon_del_pedazo,
+        )
+
+        if _renglon_del_pedazo(tramo):
+            return (_cups_del_pedazo(tramo, "") or ("", ""))[0] or ""
+    except Exception as e:  # noqa: BLE001 — sin CUPS, como antes
+        logger.debug(f"[MULTI-CODIGO] CUPS del pedazo no leído: {e}")
+    return ""
+
+
 async def _generar_seccion_codigo(
     *,
     servicio,
@@ -730,23 +755,7 @@ async def _generar_seccion_codigo(
             _documento = documento_que_ya_preciso(_tramo)
         except Exception as e:  # noqa: BLE001 — sin el documento, como antes
             logger.debug(f"[MULTI-CODIGO] {codigo}: documento no leído: {e}")
-    # 13-10-2026 (batería 9c39ebc3, EF-14): el CUPS de ESTA causal. El #942 lo
-    # arregló solo en la principal, y el SO0801 de N24 recibía «NO hay CUPS
-    # confiable». Con la misma guarda: el pedazo manda solo si trae su propio
-    # renglón («CUPS x - servicio - Valor objetado»); en una tabla con el CUPS
-    # antes del código, termina con el CUPS del renglón siguiente.
-    _cups_sec = ""
-    if _tramo:
-        try:
-            from app.utils.parsers_glosa import (
-                _extraer_cups_servicio as _cups_del_pedazo,
-                _servicio_del_renglon_del_concepto as _renglon_del_pedazo,
-            )
-
-            if _renglon_del_pedazo(_tramo):
-                _cups_sec = (_cups_del_pedazo(_tramo, "") or ("", ""))[0] or ""
-        except Exception as e:  # noqa: BLE001 — sin CUPS, como antes
-            logger.debug(f"[MULTI-CODIGO] {codigo}: CUPS del pedazo no leído: {e}")
+    _cups_sec = cups_del_tramo(_tramo)
 
     prefijo = codigo[:2].upper()
     system_prompt = get_system_prompt(

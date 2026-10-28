@@ -173,7 +173,8 @@ class TestVaAntesDelVeredicto:
         """Misma razón que con las tarifas: si el auditor lee primero la
         conclusión, ya no revisa la evidencia."""
         pagina = INDEX.read_text(encoding="utf-8", errors="ignore")
-        i_sop = pagina.index("+ renderEvidenciaSoportes(d.evidencia_soportes)")
+        # 27-10-2026 (MP-13): el llamado lleva además `d.soportes_citados`.
+        i_sop = pagina.index("+ renderEvidenciaSoportes(d.evidencia_soportes")
         i_riesgo = pagina.index(
             "renderRiesgoRatificacion(d.riesgo_ratificacion) : '')", i_sop - 3000
         )
