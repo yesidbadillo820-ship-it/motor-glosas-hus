@@ -1547,6 +1547,18 @@ fue precisando. Lo propio de cada entidad está en su frente.
   listas: [comando de Girón]». Respondió: «van como dijo la clínica». Que
   valga también para las 30 de Socorro lo leyó Claude de esa pregunta, y se
   le avisó al entregar los comandos.)*
+  - **28-10-2026, HUS.** Había 76 glosas y devoluciones que Salud Mía, EPS
+    SURA, la AIC y FAMISANAR subieron a SIIFA entre 33 y 150 días hábiles
+    después de formularlas. El hospital ya las había respondido en Dinámica.
+    Se le preguntó «¿Cómo van a SIIFA?» y escogió «Como en Dinámica»: con el
+    código, el texto y la fecha de Dinámica.
+  - Sobre 9 de FAMISANAR con 19 y 20 días hábiles escogió «Sí, van con las
+    71».
+  - El límite de 20 días hábiles para llamar «tarde» una subida a SIIFA lo
+    propuso Claude, y Yesid no lo ha fijado como regla.
+
+  → *Sin preguntar:* estas 85 se cargan así. Una tanda nueva se sigue
+  preguntando. *(28-10-2026 · chat, preguntas con opciones)*
 
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
