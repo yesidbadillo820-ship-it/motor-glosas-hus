@@ -31,6 +31,9 @@ Entidades que sabe leer hoy:
     MUTUAL SER   consolidado de 5 o 7 columnas, según el lote. La columna del
                  servicio («SERVICIO» o «Tecnología») trae el código, no el
                  nombre: el nombre va dentro de la observación.
+    SEGUROS      tampoco manda Excel: la liquidación de siniestros SOAT en PDF
+    MUNDIAL      («LIQ-…»), con varias reclamaciones por PDF. Se reconoce por
+                 su texto; un PDF que no es de MUNDIAL es de EMSSANAR.
 
 Las reglas fijas del formato (CTNCENCOS vacía, CROTIPOBJ por factura,
 SLNSERPRO sin códigos inventados, el 100% de los renglones) están en CLAUDE.md
@@ -322,6 +325,24 @@ ENTIDADES: tuple[Entidad, ...] = (
         ),
     ),
     Entidad(
+        id="mundial",
+        nombre="SEGUROS MUNDIAL (SOAT)",
+        # Como lo pidió Yesid el 28-10-2026: «OBJECIONES_SEGUROS MUNDIAL_[Fecha]».
+        corto="SEGUROS MUNDIAL",
+        modulo="organizar_objeciones_mundial",
+        # No se reconoce por encabezados: llega en PDF y se reconoce por su
+        # texto («LIQUIDACION DE SINIESTROS SOAT»).
+        senas=(),
+        columnas=0,
+        ayuda=(
+            "Liquidación de siniestros SOAT de SEGUROS MUNDIAL en PDF («LIQ-…»), una o "
+            "varias, cada una con sus reclamaciones. Se cargan los renglones objetados; "
+            "los procedimientos van con el SOAT que nombra MUNDIAL y los medicamentos e "
+            "insumos con el código del DGH."
+        ),
+        formato="pdf",
+    ),
+    Entidad(
         id="capital",
         nombre="CAPITAL SALUD",
         corto="CAPITAL_SALUD",
@@ -384,9 +405,14 @@ def detectar_entidad(datos: bytes) -> Entidad:
     devuelve un error que dice qué se leyó, en vez de procesar a ciegas con el
     lector equivocado (que es como salen los archivos malos sin que se note).
 
-    Un PDF es de EMSSANAR: es la única entidad que no manda Excel.
+    Un PDF es de SEGUROS MUNDIAL si es su liquidación de siniestros SOAT, y si
+    no, de EMSSANAR: son las dos entidades que no mandan Excel. Hasta el
+    28-10-2026 todo PDF se tomaba como de EMSSANAR, y la liquidación de MUNDIAL
+    no pasaba.
     """
     if es_pdf(datos):
+        if _cargar("organizar_objeciones_mundial").es_liquidacion_mundial(datos):
+            return entidad_por_id("mundial")
         return entidad_por_id("emssanar")
 
     cabecera = set(_encabezados(datos))
@@ -806,6 +832,24 @@ def _filas_axa(
     return filas
 
 
+def _filas_mundial(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+) -> list[dict]:
+    """Las liquidaciones de SEGUROS MUNDIAL, todas juntas (varias por PDF)."""
+    reclamos = bot.leer_liquidaciones(rutas, avisos)
+    objeciones = bot.objeciones_de(reclamos)
+    if not objeciones:
+        return []
+    filas = bot.construir_filas(objeciones, fecha, servicios, trazas, avisos)
+    avisos.extend(bot.topes_del_lote(filas, reclamos, servicios))
+    avisos.extend(bot.avisos_del_lote(objeciones, reclamos, servicios))
+    # Los procedimientos van con el SOAT que nombra MUNDIAL (P-80): para las
+    # reglas, ése tampoco es un código inventado. Va después del cruce, para
+    # que no cuente como un servicio del DGH.
+    servicios.update(bot.lineas_para_verificar(reclamos, servicios))
+    return filas
+
+
 _ARMADORES = {
     "famisanar": _filas_famisanar,
     "dispensario": _filas_dispensario,
@@ -821,6 +865,7 @@ _ARMADORES = {
     "norsalud": _filas_norsalud,
     "familiar": _filas_familiar,
     "axa": _filas_axa,
+    "mundial": _filas_mundial,
 }
 
 # Cuántas facturas se nombran en el aviso; las demás se cuentan.
@@ -1014,6 +1059,7 @@ def _escribir_objeciones(bot, entidad_id: str, filas: list[dict], salida: Path) 
         "norsalud",
         "familiar",
         "axa",
+        "mundial",
     ):
         bot.escribir_objeciones(filas, salida)
     elif entidad_id == "vco":

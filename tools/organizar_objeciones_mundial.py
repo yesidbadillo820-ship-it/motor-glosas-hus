@@ -1,0 +1,889 @@
+"""organizar_objeciones_mundial.py — Liquidación SOAT de SEGUROS MUNDIAL (PDF) → OBJECIONES (DGH).
+
+Toma la **liquidación de siniestros SOAT de SEGUROS MUNDIAL** (el PDF
+«LIQ-AAAAMMDD…», uno o varios) y la convierte al formato de 16 columnas (hoja
+`OBJECIONES`) que se importa en Dinámica Gerencial, el mismo de AXA, NORSALUD y
+las demás entidades.
+
+CÓMO VIENE LA LIQUIDACIÓN (lote del 23-10-2026):
+
+  - Una carta de pago con las reclamaciones del PDF (HUS554066…), y después
+    una liquidación por reclamación: el siniestro, la factura, y una tabla con
+    TODOS los renglones de la cuenta, objetados o no:
+        Código (el SOAT en los procedimientos; un código propio en los
+        medicamentos e insumos, 00010 «INSUMOS MEDICOS», 00000
+        «MEDICAMENTO»…) · Descripción · Cant · Valor Reclamado · Valor
+        Aprobado · Valor Objetado · Observación.
+  - La observación de lo objetado empieza por la causal, con el código VIEJO de
+    cuatro cifras de la Res. 3047 (6072 >> texto general >> lo propio), y casi
+    siempre nombra el ítem entre (** **).
+  - Cada renglón de la tabla va entre dos rayas: el bot lee por esas rayas, así
+    que una descripción en tres líneas sigue siendo un solo renglón.
+  - El PDF escribe «ti», «tí», «fi» y «fí» con letras especiales
+    (`LIGADURAS`): sin cambiarlas se leería «per nente» o «elas cas».
+
+  El bot comprueba cada liquidación contra sus propios totales (Valor de
+  Reclamación y Valor objetado). Si no cuadran al peso, se para: no se leyó
+  bien y no se entrega nada.
+
+LO QUE HACE CON CADA RENGLÓN OBJETADO:
+
+1. **El código de glosa (CRNCONOBJ).** DGH usa el Manual Único de la Res. 2284
+   (TA0701, CL0801…) y MUNDIAL manda el de la 3047 (6072, 2063…). Se pasa con
+   `CODIGO_DE_CAUSAL`: la primera cifra es el concepto (1 facturación → FA,
+   2 tarifas → TA, 5 cobertura → CO, 6 pertinencia → CL), las dos siguientes el
+   servicio (01 estancia, 06 materiales, 07 medicamentos, 08 apoyo
+   diagnóstico…), y el código que queda es el del catálogo oficial
+   (`app/services/catalogo_glosas.py`) que dice lo mismo. Donde la causal es
+   igual a una de AXA, va el mismo código que Yesid aprobó para AXA (OT-05).
+   La tabla la propuso Claude el 28-10-2026 (registro OT-07): falta que Yesid
+   la confirme. Una causal que no esté en la tabla sale sin código y se avisa.
+2. **El servicio (SLNSERPRO)**, nunca inventado y nunca vacío (DGH-06):
+     a. Un procedimiento, una consulta, una estancia o un laboratorio va con el
+        código SOAT que nombra MUNDIAL, como en AXA (P-80): la cuenta por
+        cobrar de una aseguradora SOAT tiene esos servicios por el SOAT, y DGH
+        rechazó el código del DGH en AXA. Las partes de una cirugía (14165C
+        cirujano, 14165AN anestesiólogo, 14165AY ayudante, 14165DS sala,
+        14165MT materiales) van con el código de la cirugía, 14165.
+     b. Un medicamento o un insumo va con el código del DGH de esa factura, por
+        el motor común (`_cruce_dgh`): el nombre que MUNDIAL pone entre (** **),
+        o su descripción, y lo que MUNDIAL dice que se cobró. Sólo entre los
+        medicamentos e insumos de la factura: un insumo nunca cae en una
+        estancia.
+     c. Si la factura tiene UN solo código de medicamentos e insumos en DGH, es
+        ése (la HUS0000551657 los tiene todos como «MED MEDICAMENTO ANULAR»).
+     d. Lo que no se resuelva se completa con un medicamento o insumo de la
+        misma factura, en BAJA y a REVISAR.
+3. **El valor** es lo objetado por MUNDIAL, tal cual (DGH-08). Lo que MUNDIAL
+   dice que se cobró es el tope: lo objetado nunca lo pasa.
+4. **CROTIPOBJ** por factura (0, 1 o 2) y **CTNCENCOS** vacía siempre.
+
+ENTREGA (DGH-11): `OBJECIONES_SEGUROS MUNDIAL_<DDMMAAAA>.xlsx`, el que se sube,
+y `CRUCE_SEGUROS MUNDIAL_<DDMMAAAA>.xlsx`, con la hoja REVISAR.
+
+USO:
+    py tools\\organizar_objeciones_mundial.py ^
+        --pdf "D:\\...\\LIQ-20261023008200.pdf" "D:\\...\\LIQ-20261023007991.pdf" ^
+        --servicios-dgh "D:\\...\\SERVICIOS_DE_FACTURAS_DGH.xlsx" ^
+        --salida        "D:\\...\\OBJECIONES_SEGUROS MUNDIAL_23102026.xlsx" ^
+        --reporte-cruce "D:\\...\\CRUCE_SEGUROS MUNDIAL_23102026.xlsx" ^
+        --fecha 2026-10-28
+
+INSTALACIÓN (una vez):  py -m pip install pymupdf openpyxl
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import logging
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+# Motor del cruce y lector de pesos, comunes a todos los bots.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _cruce_dgh import (  # noqa: E402
+    LineaDgh,
+    avisos_de_valor,
+    escribir_reporte_cruce,
+    factura_larga,
+    leer_servicios_dgh,
+    norm_desc,
+    palabras_desc,
+    parecido_desc,
+    resolver_servicio,
+    traza,
+    verificar_reglas,
+)
+from _dinero import a_texto  # noqa: E402
+from organizar_objeciones_axa import (  # noqa: E402
+    CLASE_SERVICIO,
+    CROCLAOBJ_CONST,
+    GENUSUARIO4_CONST,
+    clase_del_servicio,
+    construir_crdobserv,
+    crotipobj_factura,
+    escribir_objeciones,
+    nombre_soat,
+    soat_a_cups,
+)
+
+logger = logging.getLogger("organizar_mundial")
+
+ENTIDAD = "SEGUROS MUNDIAL"
+
+
+# ─── Los códigos de glosa: de la Res. 3047 (MUNDIAL) a la Res. 2284 (DGH) ────
+#
+# Lo propuso Claude el 28-10-2026 (registro OT-07); falta que Yesid lo
+# confirme. Cada uno sale del catálogo oficial (`app/services/catalogo_glosas`)
+# con lo que dice el texto de MUNDIAL. Los marcados (AXA) son los mismos que
+# Yesid aprobó para AXA el 19-10-2026 (OT-05).
+
+CODIGO_DE_CAUSAL: dict[str, str] = {
+    # Facturación
+    "1065": "SO0601",  # osteosíntesis sin el detalle del proveedor (DUDOSA: falta el soporte)
+    "1115": "FA0502",  # insumos incluidos en derechos de sala, Art. 49 (AXA)
+    "1116": "FA0105",  # servicios incluidos en la estancia
+    "1231": "TA5801",  # facturan un código y soportan otro: la diferencia (DUDOSA)
+    "1272": "FA5802",  # procedimiento incluido en otro (AXA)
+    # Tarifas
+    "2012": "TA0101",  # estancia u observación: diferencia de tarifa
+    "2063": "TA0601",  # materiales: mayor valor cobrado (AXA)
+    "2072": "TA0701",  # medicamentos: mayor valor cobrado (AXA)
+    "2084": "TA0801",  # apoyo diagnóstico: diferencia con la tarifa SOAT
+    # Cobertura
+    "5072": "CO0701",  # medicamentos sin relación con el siniestro
+    # Pertinencia
+    "6012": "CL0101",  # estancia no pertinente
+    "6022": "CL0201",  # consulta o interconsulta no pertinente
+    "6062": "CL0601",  # materiales no pertinentes (AXA)
+    "6072": "CL0701",  # medicamentos no pertinentes (AXA)
+    "6082": "CL0801",  # apoyo diagnóstico no pertinente (AXA)
+}
+
+# Los dos que no tienen un equivalente claro: se dicen en el aviso del lote.
+CAUSALES_DUDOSAS = frozenset({"1065", "1231"})
+
+
+# ─── Lectura del PDF ─────────────────────────────────────────────────────────
+
+# El PDF escribe estas sílabas con letras especiales (lo que pymupdf entrega).
+LIGADURAS = {
+    "\u099e": "ti",
+    "\u09a0": "tí",
+    "\u08f1": "fí",
+    "\ufb01": "fi",
+    "\ufb02": "fl",
+    "\ufb00": "ff",
+}
+
+# Las columnas de la tabla, en orden.
+COLUMNAS_PDF = ("codigo", "descripcion", "cantidad", "reclamado", "aprobado", "objetado", "texto")
+
+_RE_PLATA = re.compile(r"^-?[\d,]+\.\d{2}$")
+_RE_SINIESTRO = re.compile(r"siniestro\s+No\.\s*([\d-]+)", re.IGNORECASE)
+_RE_FACTURA = re.compile(r"\bHUS\d{5,}\b")
+_RE_LIQUIDACION = re.compile(r"\bLIQ-\d{8,}\b")
+_RE_CAUSAL = re.compile(r"^\s*(\d{4})\s*>>")
+_RE_NOMBRE = re.compile(r"\(\s*\*+\s*(.*?)\s*\*+\s*\)", re.DOTALL)
+_TOTALES = {
+    "t_reclamado": "Valor de Reclamación",
+    "t_objetado": "Valor objetado",
+    "t_pagado": "Valor Pagado",
+}
+
+# Códigos con que MUNDIAL junta lo que no tiene código propio: el ítem de
+# verdad está en la observación. Los tres primeros son medicamentos e insumos;
+# «00014 OTROS CONCEPTOS» puede ser cualquier cosa (en la HUS551657, las
+# glucometrías).
+CODIGOS_GENERICOS = frozenset({"00000", "00009", "00010", "00014"})
+GENERICOS_DE_SUMINISTRO = frozenset({"00000", "00009", "00010"})
+# Lo que MUNDIAL pone entre (** **) sin nombrar un ítem.
+# Lo que MUNDIAL pone en la observación sin nombrar un ítem: con eso no se
+# busca por nombre, sólo por lo que se cobró.
+_NOMBRES_QUE_NO_SON_ITEM = (
+    "ELEMENTOS PROPIOS",
+    "AYUDAS DIAGNOS",
+    "MEDICAMENTO",
+    "MATERIAL",
+    "INSUMO",
+    "OTROS CONCEPTOS",
+)
+# Las partes de una cirugía en el SOAT: cirujano, anestesiólogo, ayudante,
+# derechos de sala y materiales.
+SUFIJOS_DE_CIRUGIA = frozenset({"C", "CX", "AN", "AY", "DS", "MT"})
+_RE_CODIGO_SOAT = re.compile(r"^(\d{4,5})([A-Z]{1,2})?$")
+
+
+def _limpio(texto: str) -> str:
+    for raro, bien in LIGADURAS.items():
+        texto = texto.replace(raro, bien)
+    return texto
+
+
+def _plata(texto: str) -> int:
+    return int(round(float(texto.replace(",", ""))))
+
+
+def _texto(v: object) -> str:
+    return " ".join(str(v if v is not None else "").split())
+
+
+def _exigir_pymupdf():
+    try:
+        import pymupdf
+    except ImportError:  # pragma: no cover - depende de la instalación
+        sys.stderr.write("ERROR: falta pymupdf.\n    py -m pip install pymupdf\n")
+        raise
+    return pymupdf
+
+
+def es_liquidacion_mundial(datos: bytes) -> bool:
+    """¿Este PDF es una liquidación de siniestros SOAT de SEGUROS MUNDIAL?"""
+    pymupdf = _exigir_pymupdf()
+    try:
+        with pymupdf.open(stream=datos, filetype="pdf") as doc:
+            texto = " ".join(_limpio(doc[i].get_text()) for i in range(min(2, len(doc))))
+    except Exception:  # un PDF dañado no es de nadie: lo dice el lector que toque
+        return False
+    texto = texto.upper()
+    return "LIQUIDACION DE SINIESTROS SOAT" in texto and (
+        "SEGUROSMUNDIAL" in texto or "SINIESTRO NO." in texto
+    )
+
+
+def _rayas(pagina) -> list[tuple[float, float, float]]:
+    """(alto, desde x, hasta x) de cada raya horizontal de la página."""
+    rayas = []
+    for dibujo in pagina.get_drawings():
+        for item in dibujo.get("items", ()):
+            if item[0] == "re":
+                r = item[1]
+                if r.height <= 1.5 and r.width > 5:
+                    rayas.append((round(r.y0, 1), r.x0, r.x1))
+    return rayas
+
+
+def _bordes_de_columnas(rayas) -> list[float] | None:
+    """Dónde empieza cada una de las 7 columnas: las rayas de un renglón vienen
+    partidas por columna (código, descripción, cant, los tres valores y la
+    observación)."""
+    por_alto: dict[float, list[float]] = defaultdict(list)
+    for alto, x0, x1 in rayas:
+        por_alto[alto].append(x0)
+    for alto in sorted(por_alto):
+        inicios = sorted({round(x) for x in por_alto[alto]})
+        if len(inicios) >= 7:
+            return [float(x) for x in inicios[:7]]
+    return None
+
+
+def leer_liquidacion(ruta: Path) -> list[dict]:
+    """Las reclamaciones de un PDF de liquidación, con todos sus renglones.
+
+    Cada una: {"factura", "siniestro", "liquidacion", "archivo", "pagina",
+    "renglones": [...], y sus totales}. Para cuando no cuadra al peso con los
+    totales del propio PDF.
+    """
+    pymupdf = _exigir_pymupdf()
+    reclamos: list[dict] = []
+    actual: dict | None = None
+    bordes: list[float] | None = None
+    with pymupdf.open(str(ruta)) as doc:
+        for npag, pagina in enumerate(doc, start=1):
+            palabras = [(w[0], (w[1] + w[3]) / 2, _limpio(w[4])) for w in pagina.get_text("words")]
+            texto = " ".join(p[2] for p in palabras)
+            m = _RE_SINIESTRO.search(texto)
+            if m:
+                previo = texto[: m.start()]
+                liq = _RE_LIQUIDACION.findall(previo)
+                fac = _RE_FACTURA.search(texto[m.end() :])
+                actual = {
+                    "factura": factura_larga(fac.group(0)) if fac else "",
+                    "siniestro": m.group(1),
+                    "liquidacion": liq[-1] if liq else "",
+                    "archivo": ruta.name,
+                    "pagina": npag,
+                    "renglones": [],
+                }
+                reclamos.append(actual)
+            if actual is None:
+                continue
+            for clave, etiqueta in _TOTALES.items():
+                mt = re.search(re.escape(etiqueta) + r"\s*:\s*\$\s*([\d,]+(?:\.\d{2})?)", texto)
+                if mt:
+                    actual[clave] = _plata(mt.group(1))
+            rayas = _rayas(pagina)
+            bordes = _bordes_de_columnas(rayas) or bordes
+            if not bordes:
+                continue
+            altos = sorted(
+                {a for a, x0, x1 in rayas if x0 <= bordes[0] + 5 and x1 >= bordes[1] - 5}
+            )
+            for arriba, abajo in zip(altos, altos[1:]):
+                _leer_renglon([p for p in palabras if arriba <= p[1] < abajo], bordes, actual, npag)
+    return reclamos
+
+
+def _columna(x: float, bordes: list[float]) -> str:
+    nombre = COLUMNAS_PDF[0]
+    for borde, columna in zip(bordes, COLUMNAS_PDF):
+        if x >= borde - 2:
+            nombre = columna
+    return nombre
+
+
+def _leer_renglon(palabras, bordes, actual: dict, npag: int) -> None:
+    if not palabras:
+        return
+    celdas: dict[str, list[str]] = {c: [] for c in COLUMNAS_PDF}
+    for x, y, t in sorted(palabras, key=lambda p: (round(p[1]), p[0])):
+        celdas[_columna(x, bordes)].append(t)
+    if "Observación" in celdas["texto"] or "Código" in celdas["codigo"]:
+        return  # el encabezado de la tabla
+    if (celdas["codigo"] or celdas["descripcion"])[:1] == ["Total"]:
+        actual["fila_total"] = [
+            _plata(t)
+            for c in ("reclamado", "aprobado", "objetado")
+            for t in celdas[c]
+            if _RE_PLATA.match(t)
+        ]
+        return
+    plata = {
+        c: [_plata(t) for t in celdas[c] if _RE_PLATA.match(t)]
+        for c in ("reclamado", "aprobado", "objetado")
+    }
+    texto = _texto(" ".join(celdas["texto"]))
+    if not any(plata.values()):
+        # El renglón siguió en la página de abajo: es la misma observación.
+        if actual["renglones"] and not celdas["codigo"]:
+            previo = actual["renglones"][-1]
+            previo["texto"] = _texto(f"{previo['texto']} {texto}")
+            previo["descripcion"] = _texto(
+                f"{previo['descripcion']} {' '.join(celdas['descripcion'])}"
+            )
+        return
+    cantidad = "".join(celdas["cantidad"])
+    causal = _RE_CAUSAL.match(texto)
+    actual["renglones"].append(
+        {
+            # El código puede venir partido en dos líneas: «14165A» y «N».
+            "codigo": "".join(celdas["codigo"]).upper(),
+            "descripcion": _texto(" ".join(celdas["descripcion"])),
+            "cantidad": int(cantidad) if cantidad.isdigit() else 0,
+            "reclamado": sum(plata["reclamado"]),
+            "aprobado": sum(plata["aprobado"]),
+            "objetado": sum(plata["objetado"]),
+            "causal": causal.group(1) if causal else "",
+            "texto": texto,
+            "pagina": npag,
+        }
+    )
+
+
+def comprobar_reclamo(r: dict) -> list[str]:
+    """Lo que no cuadra entre los renglones leídos y los totales del PDF."""
+    fallas = []
+    for clave, campo in (("t_reclamado", "reclamado"), ("t_objetado", "objetado")):
+        suma = sum(x[campo] for x in r["renglones"])
+        dicho = r.get(clave)
+        if dicho is None:
+            fallas.append(f"no se encontró el «{_TOTALES[clave]}»")
+        elif suma != dicho:
+            fallas.append(
+                f"los renglones suman {a_texto(suma)} de {campo} y el PDF dice {a_texto(dicho)}"
+            )
+    if not r["factura"]:
+        fallas.append("no se encontró el número de la reclamación (HUS…)")
+    return fallas
+
+
+def leer_liquidaciones(rutas: list[Path], avisos: list[str] | None = None) -> list[dict]:
+    """Todas las reclamaciones de los PDF, comprobadas al peso.
+
+    Una reclamación repetida (el mismo PDF subido dos veces) se lee una vez.
+    """
+    reclamos: list[dict] = []
+    vistas: set[str] = set()
+    for ruta in rutas:
+        leidos = leer_liquidacion(ruta)
+        if not leidos:
+            raise ValueError(
+                f"{ruta.name} no parece una liquidación de siniestros SOAT de SEGUROS MUNDIAL: "
+                "no se encontró ninguna «Liquidación de siniestro No.»."
+            )
+        for r in leidos:
+            fallas = comprobar_reclamo(r)
+            if fallas:
+                raise ValueError(
+                    f"{ruta.name}, siniestro {r['siniestro']} ({r['factura'] or 'sin factura'}): "
+                    + "; ".join(fallas)
+                    + ". No se leyó bien: no se entrega nada."
+                )
+            if r["factura"] in vistas:
+                if avisos is not None:
+                    avisos.append(
+                        f"{r['factura']} viene dos veces (siniestro {r['siniestro']}): se usó "
+                        "la primera."
+                    )
+                continue
+            vistas.add(r["factura"])
+            reclamos.append(r)
+    return reclamos
+
+
+def nombre_del_item(renglon: dict) -> str:
+    """El ítem que MUNDIAL nombra en su observación, entre (** **), o lo que
+    sigue a «Se objeta» cuando no lo encierra. Vacío si no nombra uno."""
+    propio = renglon["texto"].split(">>")[-1]
+    m = _RE_NOMBRE.search(propio)
+    if m:
+        nombre = _texto(m.group(1).strip("*() "))
+    else:
+        m = re.search(r"Se\s+objeta(?:\(n\)|n)?\s+(.+?)(?:,|\.|\bno\s+pert)", propio, re.I)
+        nombre = _texto(m.group(1)) if m else ""
+    nombre = re.sub(r"^(?:IC\w+|\d+)\s+", "", nombre)  # «52 DEXTROSA…», «IC2920 Cateter…»
+    if not nombre or nombre.isdigit() or norm_desc(nombre).startswith(_NOMBRES_QUE_NO_SON_ITEM):
+        return ""
+    return nombre
+
+
+def objeciones_de(reclamos: list[dict]) -> list[dict]:
+    """Un renglón por cada cosa que MUNDIAL objetó, en el orden del PDF."""
+    salida = []
+    for r in reclamos:
+        for x in r["renglones"]:
+            if x["objetado"] <= 0:
+                continue
+            salida.append(
+                {
+                    "cxc": r["factura"],
+                    "siniestro": r["siniestro"],
+                    "liquidacion": r["liquidacion"],
+                    "archivo": r["archivo"],
+                    "pagina": x["pagina"],
+                    "codigo_mundial": x["codigo"],
+                    "descripcion": x["descripcion"],
+                    "nombre": nombre_del_item(x),
+                    "cantidad": x["cantidad"],
+                    "reclamado": x["reclamado"],
+                    "aprobado": x["aprobado"],
+                    "valor": x["objetado"],
+                    "causal": x["causal"],
+                    "codigo": CODIGO_DE_CAUSAL.get(x["causal"], ""),
+                    "texto": x["texto"],
+                    "detalle": _texto(x["texto"].split(">>")[-1]),
+                }
+            )
+    return salida
+
+
+# ─── El servicio de cada renglón ─────────────────────────────────────────────
+
+MOTIVO_SOAT = "va con el código SOAT que nombra MUNDIAL (P-80)"
+MOTIVO_CIRUGIA = "parte de la cirugía {soat}: va con el código de la cirugía (P-80)"
+MOTIVO_UNICO = "es el único código de medicamentos e insumos que la factura tiene en DGH"
+AVISO_UNICO = (
+    "DGH tiene todos los medicamentos e insumos de esta factura como «{nombre}»: confirmar"
+)
+AVISO_COMPLETADO = (
+    "lo completó el bot con un medicamento o insumo de esta factura ({porque}): confirmar"
+)
+AVISO_SIN_NOMBRE = (
+    "MUNDIAL no nombra el ítem ({codigo} «{desc}»): cruzó por lo que dice que se cobró; confirmar"
+)
+AVISO_MEDIA = "confianza MEDIA: confirmar el renglón"
+AVISO_PROCEDIMIENTO_DGH = (
+    "procedimiento con el código del DGH: en AXA, DGH sólo aceptó el SOAT en los "
+    "procedimientos (P-80); si lo rechaza, MUNDIAL no dijo el SOAT"
+)
+AVISO_SIN_CODIGO = "la causal {causal} no está en la tabla: sin código de glosa, DGH lo rechaza"
+AVISO_DUDOSA = "código de glosa propuesto sin equivalente claro ({causal} → {codigo}): confirmar"
+
+
+def codigo_soat(o: dict, lineas: list[LineaDgh] | None = None) -> tuple[str, str]:
+    """(código SOAT para SLNSERPRO, por qué), o ("", "") si no es un servicio
+    del tarifario SOAT.
+
+    Lo es si el código de MUNDIAL está en el manual SOAT con un nombre que se
+    parece a la descripción; o si es una parte de cirugía (14165C, 14165AN…)
+    de un código que está en la homologación CUPS→SOAT; o si la factura tiene
+    en el DGH un procedimiento homologado a ese código. Un código propio de
+    MUNDIAL para un medicamento (1551, 3014…) puede coincidir con un código
+    SOAT, pero su nombre no, ni la factura tiene ese procedimiento: por eso se
+    mira.
+    """
+    m = _RE_CODIGO_SOAT.match(o["codigo_mundial"])
+    if not m or o["codigo_mundial"] in CODIGOS_GENERICOS:
+        return "", ""
+    base, sufijo = m.group(1), m.group(2) or ""
+    nombre = nombre_soat().get(base, "")
+    if nombre and parecido_desc(norm_desc(o["descripcion"]), norm_desc(nombre)) >= 0.35:
+        return base, MOTIVO_SOAT
+    cups = soat_a_cups().get(base, frozenset())
+    if cups and sufijo in SUFIJOS_DE_CIRUGIA:
+        return base, MOTIVO_CIRUGIA.format(soat=base)
+    if cups and not sufijo and any(x.codigos & cups for x in lineas or () if not es_suministro(x)):
+        return base, MOTIVO_SOAT
+    return "", ""
+
+
+def es_suministro(linea: LineaDgh) -> bool:
+    """Un medicamento, un material o una OPF del DGH. «MED» («MEDICAMENTO
+    ANULAR») es como DGH tiene los de la HUS0000551657."""
+    codigo = str(linea.codigo or "").upper()
+    return codigo == "MED" or clase_del_servicio(codigo) != CLASE_SERVICIO
+
+
+def _completar(o: dict, nombre: str, suministros: list[LineaDgh]) -> tuple[LineaDgh, str]:
+    """El suministro de la factura con que se completa un renglón que no cruzó.
+
+    Como en NORSALUD: palabras en común con el ítem (2 puntos), y lo que
+    MUNDIAL dice que se cobró igual a la línea (1 punto). Entre iguales, uno
+    que alcance para lo objetado y que menos se haya usado. Nunca sale de la
+    factura: el código es del export del DGH.
+    """
+    mias = palabras_desc(norm_desc(nombre or o["descripcion"]))
+
+    def puntos(x: LineaDgh) -> int:
+        p = 2 if mias & palabras_desc(norm_desc(x.descripcion)) else 0
+        return p + (1 if abs(x.valor - o["reclamado"]) < 1 else 0)
+
+    elegido = max(suministros, key=lambda x: (puntos(x), x.valor >= o["valor"], -x.usos, -x.valor))
+    gano = puntos(elegido)
+    por_que = (
+        "lo nombra y vale lo mismo"
+        if gano >= 3
+        else "lo nombra"
+        if gano == 2
+        else "vale lo mismo"
+        if gano == 1
+        else "ninguno se parece: el que alcanza para lo objetado"
+    )
+    return elegido, por_que
+
+
+def _cruzar_suministro(o: dict, lineas: list[LineaDgh]):
+    """El renglón del DGH de un medicamento o insumo, por el motor común, sólo
+    entre los suministros de la factura. Con el nombre de la observación si el
+    código de MUNDIAL es genérico (00010 «INSUMOS MEDICOS»)."""
+    if o["codigo_mundial"] in CODIGOS_GENERICOS - GENERICOS_DE_SUMINISTRO:
+        suministros = list(lineas)
+    else:
+        suministros = [x for x in lineas if es_suministro(x)]
+    generico = o["codigo_mundial"] in CODIGOS_GENERICOS
+    nombre = o["nombre"] if (generico or not o["descripcion"]) else o["descripcion"]
+    cruce = resolver_servicio(
+        suministros,
+        descripcion=nombre if not (generico and not o["nombre"]) else "",
+        valor=o["reclamado"],
+        cantidad=o["cantidad"],
+    )
+    return cruce, suministros, nombre
+
+
+def construir_filas(
+    objeciones: list[dict],
+    fecha: _dt.datetime,
+    servicios_dgh: dict[str, list[LineaDgh]],
+    trazas: list[dict] | None = None,
+    avisos: list[str] | None = None,
+) -> list[dict]:
+    """Los renglones del formato OBJECIONES, uno por cosa objetada."""
+    consec: dict[str, int] = {}
+    codigos_factura: dict[str, set[str]] = defaultdict(set)
+    for o in objeciones:
+        if o["codigo"]:
+            codigos_factura[o["cxc"]].add(o["codigo"])
+    for lineas in servicios_dgh.values():
+        for x in lineas:
+            x.usos = 0
+
+    filas: list[dict] = []
+    for o in objeciones:
+        consec.setdefault(o["cxc"], len(consec) + 1)
+        lineas = servicios_dgh.get(o["cxc"], [])
+        soat, porque = codigo_soat(o, lineas)
+        aviso = ""
+        if soat:
+            # El servicio del DGH sólo va al reporte, para saber cuál es.
+            cruce = resolver_servicio(
+                [x for x in lineas if not es_suministro(x)],
+                descripcion=o["descripcion"],
+                valor=o["reclamado"],
+                cantidad=o["cantidad"],
+            )
+            slnserpro, confianza, motivo = soat, "ALTA", porque
+            nombre = o["descripcion"]
+        else:
+            cruce, suministros, nombre = _cruzar_suministro(o, lineas)
+            slnserpro, confianza, motivo = "", cruce.confianza, cruce.motivos
+            aviso = cruce.aviso
+            if cruce.linea is not None:
+                slnserpro = cruce.linea.codigo
+            elif len({x.codigo for x in suministros}) == 1:
+                unico = suministros[0]
+                unico.usos += 1
+                cruce.linea = unico
+                slnserpro, confianza, motivo = unico.codigo, "MEDIA", MOTIVO_UNICO
+                aviso = AVISO_UNICO.format(nombre=f"{unico.codigo} {unico.descripcion}")
+            elif suministros:
+                # DGH-06: ninguna celda vacía. Un suministro de la misma
+                # factura: el que más se parece (DGH-10, se completa, no se
+                # cruza).
+                elegido, por_que = _completar(o, nombre, suministros)
+                elegido.usos += 1
+                cruce.linea = elegido
+                slnserpro, confianza = elegido.codigo, "BAJA"
+                aviso = AVISO_COMPLETADO.format(porque=por_que)
+            if cruce.linea is not None and not es_suministro(cruce.linea):
+                aviso = "; ".join(a for a in (aviso, AVISO_PROCEDIMIENTO_DGH) if a)
+            if confianza != "ALTA" and not aviso:
+                # Todo lo que no es seguro va a REVISAR, con su porqué.
+                aviso = (
+                    AVISO_SIN_NOMBRE.format(codigo=o["codigo_mundial"], desc=o["descripcion"])
+                    if o["codigo_mundial"] in CODIGOS_GENERICOS and not o["nombre"]
+                    else AVISO_MEDIA
+                )
+        if not o["codigo"]:
+            aviso = "; ".join(a for a in (aviso, AVISO_SIN_CODIGO.format(causal=o["causal"])) if a)
+        elif o["causal"] in CAUSALES_DUDOSAS:
+            aviso = "; ".join(
+                a for a in (aviso, AVISO_DUDOSA.format(causal=o["causal"], codigo=o["codigo"])) if a
+            )
+        filas.append(
+            {
+                "CDCONSEC": str(consec[o["cxc"]]),
+                "CDFECDOC": fecha,
+                "CRNCXC": o["cxc"],
+                "CROFECOBJ": fecha,
+                "CROREFERE": None,
+                "CROOBSERV": None,
+                "CROCLAOBJ": CROCLAOBJ_CONST,
+                "CRNCLAOBJ": None,
+                "GENUSUARIO4": GENUSUARIO4_CONST,
+                "CRNCONOBJ": o["codigo"] or None,
+                "SLNSERPRO": slnserpro or None,
+                "IDRIPS": None,
+                "CTNCENCOS": None,  # siempre vacía (DGH-04)
+                "CROVALOBJ": o["valor"],
+                "CRDOBSERV": construir_crdobserv(
+                    o["codigo"],
+                    o["nombre"] or o["descripcion"],
+                    f"MUNDIAL {o['causal']} {o['detalle']}".strip(),
+                    o["valor"],
+                ),
+                "CROTIPOBJ": crotipobj_factura(codigos_factura[o["cxc"]]),
+            }
+        )
+        if trazas is not None:
+            tz = traza(
+                factura=o["cxc"],
+                codigo_objecion=o["codigo"],
+                valor=o["valor"],
+                cod_entidad=f"{o['codigo_mundial']} (causal {o['causal']})",
+                desc_entidad=nombre or o["descripcion"],
+                unitario_entidad=o["reclamado"],
+                observacion=o["texto"],
+                cruce=cruce,
+            )
+            tz["cod_dgh"] = slnserpro
+            if soat and cruce.linea is not None:
+                tz["servicio_dgh"] = (
+                    f"SOAT {soat}; en el DGH: {cruce.linea.codigo} {cruce.linea.descripcion}"
+                )
+            elif soat:
+                tz["servicio_dgh"] = f"SOAT {soat} {nombre_soat().get(soat, '')}".strip()
+            tz["confianza"], tz["motivos"], tz["aviso"] = confianza, motivo, aviso
+            trazas.append(tz)
+    return filas
+
+
+def lineas_para_verificar(
+    reclamos: list[dict], servicios_dgh: dict[str, list[LineaDgh]]
+) -> dict[str, list[LineaDgh]]:
+    """El export del DGH más los códigos SOAT de cada factura, con lo que
+    MUNDIAL dice que se cobró por ellos: un código SOAT no está en el export,
+    pero no es inventado (lo nombra MUNDIAL). No cambia `servicios_dgh`."""
+    salida = {cxc: list(lineas) for cxc, lineas in servicios_dgh.items()}
+    cobrado: dict[tuple[str, str], int] = defaultdict(int)
+    for r in reclamos:
+        for x in r["renglones"]:
+            soat, _ = codigo_soat(
+                {**x, "codigo_mundial": x["codigo"]}, servicios_dgh.get(r["factura"])
+            )
+            if soat:
+                cobrado[(r["factura"], soat)] += x["reclamado"]
+    for (cxc, soat), valor in cobrado.items():
+        salida.setdefault(cxc, []).append(
+            LineaDgh(
+                soat, f"SOAT {soat} {nombre_soat().get(soat, '')}", "", "", "", "", "", 1, valor
+            )
+        )
+    return salida
+
+
+def topes_del_lote(
+    filas: list[dict], reclamos: list[dict], servicios_dgh: dict[str, list[LineaDgh]]
+) -> list[str]:
+    """Lo objetado por código nunca pasa lo que MUNDIAL dice que se cobró por él
+    (DGH-09). Los SOAT, contra lo cobrado en toda la reclamación por ese
+    código; los del DGH no se pueden medir así y los mide `avisos_de_valor`."""
+    cobrado: dict[tuple[str, str], int] = defaultdict(int)
+    for r in reclamos:
+        for x in r["renglones"]:
+            soat, _ = codigo_soat(
+                {**x, "codigo_mundial": x["codigo"]}, servicios_dgh.get(r["factura"])
+            )
+            if soat:
+                cobrado[(r["factura"], soat)] += x["reclamado"]
+    objetado: dict[tuple[str, str], int] = defaultdict(int)
+    for f in filas:
+        objetado[(f["CRNCXC"], str(f["SLNSERPRO"]))] += int(f["CROVALOBJ"] or 0)
+    return [
+        f"{cxc}: el SOAT {cod} lleva {a_texto(v)} objetado y MUNDIAL dice que se cobraron "
+        f"{a_texto(cobrado[(cxc, cod)])}: DGH lo rechaza así."
+        for (cxc, cod), v in objetado.items()
+        if (cxc, cod) in cobrado and v > cobrado[(cxc, cod)]
+    ]
+
+
+def avisos_del_lote(
+    objeciones: list[dict], reclamos: list[dict], servicios_dgh: dict[str, list[LineaDgh]]
+) -> list[str]:
+    """Lo que el auditor tiene que ver antes de subir."""
+    avisos: list[str] = []
+    sin_codigo = sorted({o["causal"] or "(sin causal)" for o in objeciones if not o["codigo"]})
+    if sin_codigo:
+        avisos.append(
+            f"Causales de MUNDIAL sin código de glosa en la tabla: {', '.join(sin_codigo)}. Esos "
+            "renglones salen sin CRNCONOBJ y DGH los rechaza: falta que Yesid diga el código."
+        )
+    dudosas = sorted({o["causal"] for o in objeciones if o["causal"] in CAUSALES_DUDOSAS})
+    if dudosas:
+        avisos.append(
+            "Códigos de glosa sin equivalente claro en la Res. 2284 (en REVISAR): "
+            + ", ".join(f"{c} → {CODIGO_DE_CAUSAL[c]}" for c in dudosas)
+            + "."
+        )
+    avisos.append(
+        "Los códigos de glosa salen de la tabla de la Res. 3047 a la 2284 que propuso Claude "
+        "el 28-10-2026 (OT-07): falta que Yesid la confirme."
+    )
+    for r in reclamos:
+        lineas = servicios_dgh.get(r["factura"])
+        if lineas is None:
+            avisos.append(
+                f"{r['factura']} (siniestro {r['siniestro']}) no está en el export del DGH: sus "
+                "renglones no tienen de dónde sacar el servicio."
+            )
+            continue
+        anular = [x for x in lineas if str(x.codigo).upper() == "MED"]
+        if anular:
+            avisos.append(
+                f"{r['factura']}: DGH tiene {len(anular)} medicamento(s) e insumo(s), por "
+                f"{a_texto(sum(x.valor for x in anular))}, con el código MED «{anular[0].descripcion}». "
+                "Van con ese código, que es el que tiene la factura: confirmar en DGH que no "
+                "estén anulados."
+            )
+    return avisos
+
+
+# ─── CLI ─────────────────────────────────────────────────────────────────────
+
+
+def _parse_fecha(texto: str | None) -> _dt.datetime:
+    if not texto:
+        hoy = _dt.date.today()
+        return _dt.datetime(hoy.year, hoy.month, hoy.day)
+    try:
+        return _dt.datetime.strptime(texto.strip(), "%Y-%m-%d")
+    except ValueError:
+        logger.error("--fecha inválida: %r (use AAAA-MM-DD, p. ej. 2026-10-28)", texto)
+        sys.exit(2)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "--pdf", type=Path, nargs="+", required=True, help="Liquidación(es) de MUNDIAL en PDF"
+    )
+    ap.add_argument(
+        "--servicios-dgh",
+        type=Path,
+        required=True,
+        help="Export de servicios facturados del DGH de esas facturas",
+    )
+    ap.add_argument("--salida", type=Path, required=True, help="OBJECIONES_….xlsx que se sube")
+    ap.add_argument(
+        "--reporte-cruce", type=Path, default=None, help="CRUCE_….xlsx, con la hoja REVISAR"
+    )
+    ap.add_argument("--fecha", default=None, help="Fecha del cargue (AAAA-MM-DD)")
+    args = ap.parse_args(argv)
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        handlers=[logging.StreamHandler(sys.stdout)],
+    )
+    for ruta in [*args.pdf, args.servicios_dgh]:
+        if not ruta.is_file():
+            logger.error("No existe el archivo: %s", ruta)
+            return 1
+
+    avisos: list[str] = []
+    try:
+        reclamos = leer_liquidaciones(args.pdf, avisos)
+        servicios_dgh = leer_servicios_dgh(args.servicios_dgh, avisar=logger.warning)
+    except ValueError as e:
+        logger.error(str(e))
+        return 1
+    for r in reclamos:
+        logger.info(
+            "  %s (siniestro %s, %s): %d renglones, %s objetado — cuadra con el PDF.",
+            r["factura"],
+            r["siniestro"],
+            r["liquidacion"] or r["archivo"],
+            len(r["renglones"]),
+            a_texto(r["t_objetado"]),
+        )
+    objeciones = objeciones_de(reclamos)
+    if not objeciones:
+        logger.error("Las liquidaciones no traen nada objetado.")
+        return 1
+
+    trazas: list[dict] = []
+    filas = construir_filas(objeciones, _parse_fecha(args.fecha), servicios_dgh, trazas, avisos)
+    cuenta = {k: sum(1 for t in trazas if t["confianza"] == k) for k in ("ALTA", "MEDIA", "BAJA")}
+    logger.info("    ALTA=%d  MEDIA=%d  BAJA=%d", cuenta["ALTA"], cuenta["MEDIA"], cuenta["BAJA"])
+    vacias = sum(1 for f in filas if not f["SLNSERPRO"])
+    logger.info(
+        "  SLNSERPRO: %d de %d con código%s",
+        len(filas) - vacias,
+        len(filas),
+        f"  ⚠ {vacias} EN BLANCO: DGH rechaza el archivo así" if vacias else " (ninguna vacía)",
+    )
+    revision = [
+        {
+            "factura": f["CRNCXC"],
+            "slnserpro": f["SLNSERPRO"],
+            "ctncencos": f["CTNCENCOS"],
+            "crotipobj": f["CROTIPOBJ"],
+            "codigo_glosa": f["CRNCONOBJ"],
+            "valor": f["CROVALOBJ"],
+        }
+        for f in filas
+    ]
+    para_verificar = lineas_para_verificar(reclamos, servicios_dgh)
+    verificar_reglas(revision, para_verificar, avisar=logger.info)
+    avisos.extend(avisos_de_valor(revision, para_verificar))
+    avisos.extend(topes_del_lote(filas, reclamos, servicios_dgh))
+    avisos.extend(avisos_del_lote(objeciones, reclamos, servicios_dgh))
+    for aviso in avisos:
+        logger.warning("  ⚠ %s", aviso)
+
+    escribir_objeciones(filas, args.salida)
+    glosado = sum(r["t_objetado"] for r in reclamos)
+    va = sum(int(f["CROVALOBJ"] or 0) for f in filas)
+    logger.info("\nOBJECIONES: %d renglones → %s", len(filas), args.salida)
+    if args.reporte_cruce is not None:
+        escribir_reporte_cruce(trazas, args.reporte_cruce, entidad=ENTIDAD)
+        revisar = sum(1 for t in trazas if t["aviso"] or t["confianza"] in ("BAJA", "SIN CRUCE"))
+        logger.info("Detalle del cruce: %s (%d en la hoja REVISAR).", args.reporte_cruce, revisar)
+    logger.info(
+        "  Facturas: %d  |  Objetado por MUNDIAL: %s  |  En el archivo: %s%s",
+        len(reclamos),
+        a_texto(glosado),
+        a_texto(va),
+        "  (cuadra)" if va == glosado else f"  NO CUADRA por {a_texto(glosado - va)}",
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
