@@ -2531,6 +2531,28 @@ preguntarle a los PDF (MP-09).
     «NO RADICAR». Ahora esa nota no se cita, y el «NO RADICAR» se queda. Y si en
     Y: está el EPI, se nombra el EPI, no el HEV (P-124).
 
+  **Lo que decidió Yesid el 28-10-2026, después de tres rondas de revisión**
+  (Claude le mostró que reconocer «el título» sin CUPS falla con listas y
+  menciones, y que corregir la frase de la IA dentro del escrito borró la
+  petición y una norma):
+  - «Solo lo seguro (Recomendado)». Un documento se nombra en dos casos:
+    - si está en su propio archivo de la Res. 2284 (epicrisis en el EPI,
+      descripción quirúrgica en el DQX, resultado en el PDX, orden en el OPF,
+      administración en el HAM);
+    - si su título está en la misma página que el CUPS, igual que el bot del
+      Dispensario.
+
+    Ya no se adivina el título de una hoja sin CUPS. La epicrisis que solo
+    está como hoja dentro del HEV sale en la pantalla como pista («puede estar
+    en el HEV, página n: revísela»), y el «NO RADICAR» se queda hasta que él
+    la confirme. Esto reemplaza el «Se quita, pero queda para revisar» del
+    27-10.
+  - «Frenar, no corregir (Recomendado)». Si la IA escribe una ubicación que el
+    motor no halló en Y:, el motor no toca el texto. Deja el escrito «NO
+    LISTO», con la frase señalada, y el auditor la corrige.
+
+  → *Sin preguntar:* así.
+
     Segunda revisión en contra (28-10). La regla del renglón todavía dejaba pasar
     una nota de egreso escrita como párrafo: el PDF la parte por el ancho, y en 32
     de 225 anchos «EPICRISIS» quedaba al comienzo de un renglón. También pasaban
