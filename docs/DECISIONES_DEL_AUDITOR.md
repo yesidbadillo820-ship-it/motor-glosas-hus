@@ -1560,6 +1560,24 @@ fue precisando. Lo propio de cada entidad está en su frente.
   → *Sin preguntar:* estas 85 se cargan así. Una tanda nueva se sigue
   preguntando. *(28-10-2026 · chat, preguntas con opciones)*
 
+- **OT-09 · CLINICA CHICAMOCHA: MASIVO de trámites con una sola respuesta.**
+  Yesid: «trabajemos este excel como se han trabajado los archivos de tramite
+  de objeciones que le enviamos al ing como los de coosalud, que la fecha de
+  objeccion quede del 02/10/2026 codigo de la glosa RE9901 y motivo de la glosa
+  es pues que ESE HUS NO ACEPTA GLOSA.... Y LE COLCAS EL CAUSAL».
+  - Decidido por él: el formato del MASIVO de COOSALUD (CO-26, CO-27 y el
+    correo de CO-30), RE9901 en todos los renglones y la observación «ESE HUS
+    NO ACEPTA GLOSA» con la causal.
+  - *Lo propuso Claude, falta que lo confirme:*
+    - la fecha que dio va en FECHA DE CARGUE, porque las 34 columnas del
+      export, FechaObjecion incluida, van tal cual (CO-26);
+    - «el causal» es el código y el nombre del concepto de DGH («TA0801 - LOS
+      CARGOS POR APOYO…»);
+    - el valor aceptado es 0, porque RE9901 es no aceptar.
+  - → *Sin preguntar:* `py tools\masivo_tramites_dgh.py --export "<export de
+    SEGUIMIENTO>" --entidad "<ENTIDAD>" --fecha-cargue DD/MM/AAAA` (PowerShell,
+    sesión normal, desde `C:\motor-glosas\repo`). *(28-10-2026 · chat de ese
+    día)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -3815,6 +3833,36 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   APRECIACIÓN SUJETIVA AL MARGEN» quería decir «SUBJETIVA» y no se toca). ¿Se
   quedan la lista y esas dos? ¿O el motor solo avisa y usted corrige? *Mientras
   tanto:* se corrige y se avisa. *(28-10-2026 · lo propuso Claude · decide Yesid)*
+
+Las cuatro que siguen salieron el 28-10-2026 de la revisión de la batería de
+casos súper difíciles (`bitacora/2026-10-28_1614_bateria-de-casos-super-dificiles-de-la-ia.md`).
+En cada una, el motor le da a la IA dos órdenes que no caben juntas:
+
+- **P-140 · El art. 57 en una glosa de soportes a tiempo.** El módulo SO le
+  dice a la IA «si la glosa está dentro de términos, NO menciones el Art. 57».
+  La regla 8.septies le pide rebatir por su nombre toda norma que cite la
+  entidad. En D24 la entidad cita mal el art. 57 («cinco días calendario») para
+  amenazar con la aceptación tácita. ¿Se corrige el plazo (quince días
+  hábiles) o no se nombra el artículo? *Mientras tanto:* como está; la
+  batería no lo cuenta como falla. *(28-10-2026 · D24 · decide Yesid)*
+- **P-141 · El art. 168 en una urgencia de una ARL.** MG-09 dice que no vale
+  para las ARL, y MG-05 deja citar el 168 cuando la entidad nombra la urgencia.
+  El motor le dice a la ARL «VIENE AL CASO… puedes citarlo». Pero el caso B06
+  de la primera batería (una urgencia de POSITIVA) cuenta como falla que lo
+  cite. ¿Se cita en una urgencia de una ARL o no? *Mientras tanto:* el motor
+  como está y B06 como está; D03, la urgencia de ARL de la batería nueva, no lo
+  mide. *(28-10-2026 · revisión de la familia A · decide Yesid)*
+- **P-142 · El MIPRES: ¿exigible o adicional?** La lista del Anexo 1 que ve
+  la IA dice que lo que no figura en ella es un soporte adicional, que pedirlo
+  está prohibido (art. 21 del Decreto 4747) y que no se exige. El párrafo fijo
+  del MIPRES, que el motor pega si el escrito no lo nombra, dice que es un
+  soporte obligatorio. *Mientras tanto:* como está. *(28-10-2026 · D36 ·
+  decide Yesid)*
+- **P-143 · Un valor objetado negativo en «Analizar glosa».** «Valor objetado:
+  -$ 45.000» se analiza como si fueran $ 45.000, sin aviso. La importación de
+  la recepción sí avisa el negativo. ¿Se frena, se avisa o sigue así?
+  *Mientras tanto:* sigue así. *(28-10-2026 · revisión de la familia C ·
+  decide Yesid)*
 
 ### Mesa de conciliación
 
