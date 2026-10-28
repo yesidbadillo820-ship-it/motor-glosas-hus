@@ -107,13 +107,18 @@ Además, al revisar se encontró otro caso del mismo tipo que el 1: **la vista p
 #### PENDIENTE
 - Que Yesid vea lo que propuso Claude (MP-14) y diga si algo cambia: sobre todo, si el dictamen en pantalla debe hacer esperar la recarga, y los 10 minutos.
 - Cada PC, en las pestañas abiertas antes de esta versión: **una recarga normal (F5) la primera vez**. Ya no hace falta Ctrl+Shift+R.
-- **Comprobar Cloudflare después de desplegar** (sin comprobar todavía). En el PC de cartera, en PowerShell con la sesión normal, sin «Ejecutar como administrador»:
-  ```
-  cd C:\motor-glosas\repo
-  curl.exe -sI https://iaglosassinac.help/static/sinac-ds.css
-  ```
-  Tiene que salir `cache-control: no-cache`, y `cf-cache-status` no debe ser `HIT` con un `age` grande (vale `REVALIDATED`, `EXPIRED`, `MISS` o `DYNAMIC`). Si sale `HIT` con `age` de miles de segundos más de 2 horas después de desplegar, Cloudflare no está respetando el encabezado: entonces hace falta una regla «Bypass cache» para `/static/*.css` y `/static/*.js` en el panel de Cloudflare.
-- Correr el gate completo (`tools\VERIFICAR.cmd` o `bash scripts/verificar.sh`) antes de fusionar.
+- **Cloudflare, comprobado después de desplegar (28-10, 1:37 a 1:42 p. m.).** El PR #1024 se fusionó y Yesid desplegó con `autodeploy_motor_local.cmd YA`. `/sistema/version` dio `8e578cc`.
+  - **Lo que quedó bien: el borde de Cloudflare ya le pregunta al motor.** El mismo `sinac-ds.css?v=…`, pedido cinco veces seguidas, salió `MISS` o `REVALIDATED`, nunca `HIT`. Antes del cambio salía `HIT` con `age` de hasta 6.845 s, y la respuesta de Yesid de la 1:35 traía el mismo `x-request-id` que la de la 1:19: era la copia guardada. Esa copia de la dirección sin `?v=` vence sola a las 2 horas de guardada.
+  - **Lo que falta: al navegador, Cloudflare le sigue diciendo `Cache-Control: max-age=14400`.** Es el ajuste «Browser Cache TTL» del panel (4 horas), que cambia el `no-cache` del motor. `/sw.js` sí sale con su `no-store`, porque Cloudflare no cambia ese.
+    - Con el service worker v14 casi no pesa: la página pide el CSS y el JS con `no-cache`, y el borde le pregunta al motor.
+    - El hueco es la primera vez que un PC abre el motor, sin el service worker nuevo.
+  - **Arreglo propuesto a Yesid, que él decide en su cuenta de Cloudflare:** dash.cloudflare.com → iaglosassinac.help → Caching → Configuration → Browser Cache TTL → «Respect Existing Headers». Después, en PowerShell con la sesión normal:
+    ```
+    cd C:\motor-glosas\repo
+    curl.exe -sI "https://iaglosassinac.help/static/sinac-ds.css?v=prueba2"
+    ```
+    Debe salir `Cache-Control: no-cache`.
+- El gate completo dio VERDE antes de fusionar: 23.885 passed, 55 skipped, 0 failed.
 
 #### LO QUE SIGUE
 - Fusionar y, en la actualización siguiente, mirar en el PC de cartera que las pantallas se recarguen solas, también por el túnel. Es la prueba con un caso real: hasta hoy solo se probó con el motor de prueba.
