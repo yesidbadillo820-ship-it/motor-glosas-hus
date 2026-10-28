@@ -197,7 +197,27 @@ def _resumen(filas: list[dict]) -> list[tuple]:
     return sorted(resumen, key=lambda r: -r[5])
 
 
-def escribir_xlsx(filas: list[dict], ruta: Path) -> None:
+def alcance(sin_respuesta: bool, desde: str | None, hasta: str | None, factura: str | None) -> str:
+    """Lo que de verdad trae el informe, para la nota de la hoja RESUMEN.
+
+    Antes la nota decía siempre «Es TODO lo que SIIFA tiene registrado
+    (respondido y sin responder)», también en un informe de solo lo
+    pendiente: quien lo leía podía creer que la IPS tenía solo eso en SIIFA.
+    """
+    if sin_respuesta:
+        texto = "Es SOLO lo que SIIFA tiene SIN responder de la IPS"
+    else:
+        texto = "Es TODO lo que SIIFA tiene registrado de la IPS (respondido y sin responder)"
+    if factura:
+        texto += f", de la factura {factura}"
+    if desde or hasta:
+        texto += f", creado en SIIFA entre {desde or 'el comienzo'} y {hasta or 'hoy'}"
+    elif not factura:
+        texto += ", no solo lo del mes"
+    return texto + "."
+
+
+def escribir_xlsx(filas: list[dict], ruta: Path, nota: str | None = None) -> None:
     try:
         from openpyxl import Workbook
         from openpyxl.styles import Alignment, Font, PatternFill
@@ -270,9 +290,9 @@ def escribir_xlsx(filas: list[dict], ruta: Path) -> None:
     ws2.append([])
     ws2.append(
         [
-            "Es TODO lo que SIIFA tiene registrado de la IPS (respondido y sin "
-            "responder), no solo lo del mes. Una devolución vale lo de la factura "
-            "una sola vez, aunque SIIFA la traiga en muchos renglones."
+            (nota or alcance(False, None, None, None))
+            + " Una devolución vale lo de la factura una sola vez, aunque SIIFA la "
+            "traiga en muchos renglones."
         ]
     )
     for col, ancho in (("A", 34), ("B", 12), ("C", 11), ("D", 10), ("E", 14), ("F", 30)):
@@ -759,7 +779,7 @@ def main() -> None:
             pedido.name,
         )
 
-    escribir_xlsx(filas, destino)
+    escribir_xlsx(filas, destino, alcance(args.sin_respuesta, args.desde, args.hasta, args.factura))
     sin_respuesta = sum(1 for f in filas if f["tiene_respuesta"] == "NO")
     logger.info(
         "Listo: %d seguimientos (%d sin respuesta del HUS).%s",
