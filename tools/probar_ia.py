@@ -76,7 +76,10 @@ CASOS = RAIZ / "tools" / "bateria_ia_casos.json"
 # 05-10-2026 — la batería NUEVA (casos N01…): escenarios distintos para los
 # mismos tipos de error. Se corre con `--bateria 2` (tools\PROBAR_IA_NUEVA.cmd).
 CASOS_2 = RAIZ / "tools" / "bateria_ia_casos_2.json"
-BATERIAS = {"1": CASOS, "2": CASOS_2}
+# 28-10-2026 — la batería de casos SÚPER DIFÍCILES (D01…): cada caso junta dos o
+# más trampas a la vez. Se corre con `--bateria 3` (tools\PROBAR_IA_DIFICILES.cmd).
+CASOS_3 = RAIZ / "tools" / "bateria_ia_casos_3.json"
+BATERIAS = {"1": CASOS, "2": CASOS_2, "3": CASOS_3}
 CARPETA = RAIZ / "data" / "pruebas_ia"
 
 # ── Los chequeos ──────────────────────────────────────────────────────────
@@ -752,6 +755,9 @@ def factura_de_prueba(caso_id: str, vuelta: int) -> str:
     # la primera (B01…), aunque las dos se corran el mismo día.
     if caso_id.upper().startswith("N"):
         numero += 500
+    # Y la de casos súper difíciles (D01…), del 701 en adelante.
+    elif caso_id.upper().startswith("D"):
+        numero += 700
     return f"HUS99{numero:03d}{vuelta:02d}000"
 
 
@@ -1833,10 +1839,46 @@ def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) 
     return analizar
 
 
-def documento_de_la_bateria(casos: list[dict]) -> str:
+# 28-10-2026 — el comienzo del documento de la batería de casos súper difíciles.
+# Las otras dos usan el de la primera (sin cambios).
+ENCABEZADO_DIFICILES = [
+    "# Batería de casos súper difíciles — Motor de Glosas HUS",
+    "",
+    "{n} casos **inventados** (sin pacientes reales, con facturas que no existen) en los que "
+    "cada glosa junta dos o más trampas a la vez. Apuntan a lo que la calificación a mano del "
+    "28-10-2026 encontró que sigue fallando: normas con un contenido que no tienen, afirmar "
+    "sin prueba, conceder lo que objeta la entidad y no contestar la causal. Ninguno repite "
+    "un caso de las baterías B01… y N01…. Lo pidió Yesid el 28-10-2026: «dame ejemplos para "
+    "probar la IA de casos super dificiles de glosas».",
+    "",
+    "## Cómo se usan",
+    "",
+    "- **Solos, con el bot (recomendado):** en el PC del motor, "
+    "`tools\\PROBAR_IA_DIFICILES.cmd` (doble clic, sesión normal). Hace lo mismo que "
+    "`tools\\PROBAR_IA.cmd`: copia de la base, 3 vueltas por caso y un Excel con «falla X "
+    "de 3». Primero `.\\tools\\PROBAR_IA_DIFICILES.cmd --ensayo` (sin IA, en segundos).",
+    "- **A mano:** en «Analizar glosa», escoja la entidad y la etapa del caso, pegue el "
+    "texto de la glosa y ponga el número de factura inventado. Las fechas, solo donde el "
+    "caso las trae. Después borre esas glosas de prueba.",
+    "- **Para calificar a ojo:** cada caso dice por qué es difícil y qué debe salir bien. "
+    "Los chequeos automáticos no ven todo: lo que solo se ve leyendo está en «Lo que debe "
+    "salir bien».",
+    "",
+]
+
+
+def documento_de_la_bateria(casos: list[dict], encabezado: list[str] | None = None) -> str:
     """La batería como documento para leer o pegar a mano (se pasa a Word con
-    `tools/md_a_word.py`). Sale de `bateria_ia_casos.json`: nunca se desactualiza."""
-    lineas = [
+    `tools/md_a_word.py`). Sale de `bateria_ia_casos.json`: nunca se desactualiza.
+    Con `encabezado` (una lista de renglones; «{n}» es el número de casos), ese es el
+    comienzo del documento en vez del de la primera batería."""
+    if encabezado is not None:
+        return _documento(casos, [r.replace("{n}", str(len(casos))) for r in encabezado])
+    return _documento(casos, None)
+
+
+def _documento(casos: list[dict], encabezado: list[str] | None) -> str:
+    lineas = encabezado or [
         "# Batería de prueba de la IA — Motor de Glosas HUS",
         "",
         f"{len(casos)} casos **inventados** (sin pacientes reales, con facturas que no existen) "
@@ -1875,6 +1917,8 @@ def documento_de_la_bateria(casos: list[dict]) -> str:
             lineas += [f"## {grupo_actual}", ""]
         lineas += [f"### {caso['id']} — {caso['titulo']}", ""]
         lineas.append(f"- **Qué prueba:** {caso.get('que_prueba', '')}")
+        if caso.get("por_que_es_dificil"):
+            lineas.append(f"- **Por qué es difícil:** {caso['por_que_es_dificil']}")
         lineas.append(f"- **Entidad:** {caso['eps']} · **Etapa:** {caso.get('etapa', 'INICIAL')}")
         lineas.append(f"- **Factura (inventada):** {factura_de_prueba(caso['id'], 1)}")
         if caso.get("fecha_radicacion") or caso.get("fecha_recepcion"):
@@ -1897,6 +1941,8 @@ def documento_de_la_bateria(casos: list[dict]) -> str:
         if caso.get("no_dice"):
             lineas.append("- Dice alguna de estas frases: " + " / ".join(caso["no_dice"]))
         lineas.append("")
+        if caso.get("lo_que_debe_salir"):
+            lineas += ["**Lo que debe salir bien:**", "", caso["lo_que_debe_salir"], ""]
     return "\n".join(lineas)
 
 
@@ -1923,14 +1969,18 @@ def main(argv: list[str] | None = None) -> int:
         "--bateria",
         choices=sorted(BATERIAS),
         default="1",
-        help="1 = la primera (B01…), 2 = la nueva del 05-10-2026 (N01…)",
+        help="1 = la primera (B01…), 2 = la nueva del 05-10-2026 (N01…), "
+        "3 = la de casos súper difíciles del 28-10-2026 (D01…)",
     )
     parser.add_argument("--documento", default="", help="escribir la batería como .md y salir")
     args = parser.parse_args(argv)
 
     casos = cargar_casos(solo=args.casos.split(",") if args.casos else None, bateria=args.bateria)
     if args.documento:
-        Path(args.documento).write_text(documento_de_la_bateria(casos), encoding="utf-8")
+        encabezado = ENCABEZADO_DIFICILES if args.bateria == "3" else None
+        Path(args.documento).write_text(
+            documento_de_la_bateria(casos, encabezado), encoding="utf-8"
+        )
         print(f"Documento: {args.documento}")
         return 0
     if args.listar:
