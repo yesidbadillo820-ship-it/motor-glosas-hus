@@ -1825,7 +1825,6 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       HUS la hoja de gasto viene dentro del DQX;
     - SO07: la hoja de administración de medicamentos;
     - SO08: el resultado de apoyo diagnóstico (PDX);
-    - SO34: la epicrisis;
     - SO37: la orden médica (OPF);
     - SO39: el comprobante de recibido;
     - SO40: el registro de anestesia;

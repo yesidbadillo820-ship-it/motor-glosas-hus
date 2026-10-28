@@ -47,7 +47,6 @@ SOPORTE_QUE_PIDE_LA_CAUSAL: dict[str, tuple[str, ...]] = {
     "SO07": ("hoja_administracion_medicamentos", "historia_clinica"),
     "SO08": ("pdx", "historia_clinica"),
     "SO21": ("historia_clinica", "epicrisis"),
-    "SO34": ("epicrisis",),
     "SO37": ("otros_procedimientos", "historia_clinica"),
     "SO39": ("comprobante_recibido_cobro",),
     "SO40": ("registro_anestesia", "historia_clinica"),

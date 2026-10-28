@@ -16,7 +16,7 @@ Yesid, 28-10-2026: «dale, arregla el 1 y el 2». Está anotado en DECISIONES, M
   - historia clínica: la SO-G01 y la SO-G10.
 
   Si ninguna aplica, la IA escribe con las reglas de soportes del prompt.
-- **Lo que exige cada causal es el documento que ella nombra.** Se usan los nombres del Anexo Técnico 2 de la Res. 2284/2023, y después va la historia clínica: SO06, SO07, SO08, SO34, SO37, SO39, SO40, SO41 y SO58. Lo dicen el recuadro, la orden a la IA de nombrar el soporte y el orden en que el auditor forense lee los PDF.
+- **Lo que exige cada causal es el documento que ella nombra.** Se usan los nombres del Anexo Técnico 2 de la Res. 2284/2023, y después va la historia clínica: SO06, SO07, SO08, SO37, SO39, SO40, SO41 y SO58. La SO34 (epicrisis) se queda con la regla de la familia, que ya pide la epicrisis y lee la historia cuando falta. Lo dicen el recuadro, la orden a la IA de nombrar el soporte y el orden en que el auditor forense lee los PDF.
 - **El índice de soportes reconoce el DQX y el RAN**, que antes salían «otro», y corrige solo el índice que ya estaba guardado en el PC.
 
 **Con las tres glosas de Yesid (base de prueba con el banco del repositorio, atención del 10-09-2026):**
@@ -41,8 +41,10 @@ Yesid, 28-10-2026: «dale, arregla el 1 y el 2». Está anotado en DECISIONES, M
 - `app/services/glosa_service.py`:
   - le pasa `_primera_del_rips` a la escogencia;
   - nombres de los documentos nuevos en `_falta_el_soporte_de_la_causal` y en la tabla de soportes (`descripcion_quirurgica`, `registro_anestesia`).
-- `app/services/catalogo_glosas.py`: SO06, SO07, SO08, SO34, SO37, SO39, SO40, SO41 y SO58 en `SOPORTE_QUE_PIDE_LA_CAUSAL`.
+- `app/services/catalogo_glosas.py`: SO06, SO07, SO08, SO37, SO39, SO40, SO41 y SO58 en `SOPORTE_QUE_PIDE_LA_CAUSAL`.
 - `app/services/soportes_autodiscovery_service.py`: DQX y RAN en `TIPOS_SOPORTE`, y la reclasificación de lo guardado como «otro» al cargar el índice.
 - Nombres de `pdx`, `otros_procedimientos` y `comprobante_recibido_cobro` en `app/api/routers/analizar.py` y `app/services/anexos_soportes.py`.
 - Prueba nueva: `tests/test_services/test_las_plantillas_de_soportes_por_causal.py`, con 20 casos. Con el código de antes fallan 18; las 2 que pasan son de control.
+- Dos pruebas de guarda que vigilaban la regla vieja («a toda SO, las tres más usadas») pasan a vigilar la de MG-14: `test_bateria_9c39ebc3_bancota.py` (y una nueva, `test_las_de_soportes_van_con_su_documento`) y `test_las_plantillas_que_afirman_soportes.py` (`test_con_soportes_va_la_de_su_documento`).
+- El primer VERIFICAR salió ROJO (16 fallas): a la SO3401 se le había quitado la historia clínica de respaldo, y las pruebas de lectura de soportes vigilan que se lea cuando falta la epicrisis. Se dejó como estaba.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MG-14, P-131 y P-132.

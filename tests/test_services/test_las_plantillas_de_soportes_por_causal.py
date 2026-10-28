@@ -205,7 +205,6 @@ class TestLaCausalPideSuDocumento:
             ("SO0601", "descripcion_quirurgica"),
             ("SO0701", "hoja_administracion_medicamentos"),
             ("SO0801", "pdx"),
-            ("SO3401", "epicrisis"),
             ("SO3701", "otros_procedimientos"),
             ("SO3901", "comprobante_recibido_cobro"),
             ("SO4001", "registro_anestesia"),
@@ -218,6 +217,9 @@ class TestLaCausalPideSuDocumento:
 
     def test_la_sopa_de_la_familia_queda_para_las_demas(self):
         assert soportes_que_pide("SO0201") == ("historia_clinica", "epicrisis")
+        # La de la epicrisis ya la pide en la regla de la familia (y la historia
+        # se lee cuando falta: test_revision_b_soportes.py).
+        assert soportes_que_pide("SO3401") == ("historia_clinica", "epicrisis")
         assert soportes_que_pide("SO4201") == ()
 
     def test_ningun_documento_sale_crudo_en_el_recuadro_ni_para_la_ia(self):

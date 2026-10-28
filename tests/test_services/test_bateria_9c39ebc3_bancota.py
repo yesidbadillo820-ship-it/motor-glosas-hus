@@ -346,17 +346,35 @@ class TestLasGenericasSiguenComoHoy:
         assert "TA-G07" in _codigos(ejemplos)
 
     def test_las_otras_familias_no_cambian(self, banco_hus):
-        """La tabla es solo del banco TA."""
+        """La tabla es del banco TA y, desde MG-14 (28-10-2026), del SO: las demás
+        familias se sirven como siempre."""
         glosa = "SO0801 - NO SE ANEXA ORDEN MEDICA NI RESULTADO - CUPS 902210 - HEMOGRAMA IV"
         from app.services.few_shot_gold import la_plantilla_aplica_a_la_glosa
 
         # 13-10-2026 (revisión en contra, R1-08 a): la que cita el art. 168 (la
         # CO-G02) se aparta por otra regla, la del art. 168, que no es esta tabla
         # (ver test_bateria_9c39ebc3_molde.py), y esta glosa no es de urgencias.
-        for codigo in (c for c in _BANCO if not c.startswith("TA") and "168" not in _BANCO[c]):
+        for codigo in (
+            c for c in _BANCO if not c.startswith(("TA", "SO")) and "168" not in _BANCO[c]
+        ):
             assert la_plantilla_aplica_a_la_glosa(
                 codigo, "SO0801", glosa, "NUEVA EPS", _BANCO[codigo]
             )
+
+    def test_las_de_soportes_van_con_su_documento(self, banco_hus):
+        """MG-14 (Yesid, 28-10-2026: «dale, arregla el 1 y el 2»): la glosa pide la
+        orden médica y el resultado; le van la de órdenes y la de resultados, no
+        la de la historia clínica."""
+        glosa = "SO0801 - NO SE ANEXA ORDEN MEDICA NI RESULTADO - CUPS 902210 - HEMOGRAMA IV"
+        from app.services.few_shot_gold import la_plantilla_aplica_a_la_glosa
+
+        aplican = {
+            c
+            for c in _BANCO
+            if c.startswith("SO")
+            and la_plantilla_aplica_a_la_glosa(c, "SO0801", glosa, "NUEVA EPS", _BANCO[c])
+        }
+        assert aplican == {"SO-G05", "SO-G08"}
 
 
 # ═══════════════════════════════════════════════════════════════════════
