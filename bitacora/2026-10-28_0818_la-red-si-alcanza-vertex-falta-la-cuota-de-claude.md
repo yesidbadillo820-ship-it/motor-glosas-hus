@@ -80,12 +80,38 @@ Si el genérico alcanza a cubrir el 5.5, se usa ese. Si no, se arranca con
 **Sonnet 4.6**, que sirve igual para los dictámenes y solo cambia una línea del
 `.env` (`VERTEX_ANTHROPIC_MODEL`).
 
+**Google la negó el mismo 28-10, a los pocos minutos** (correo de
+`cloudquota@google.com`, caso `#076caa49325d4ee1b6`):
+
+> «Unfortunately, we are unable to grant you additional quota at this time.
+> If this is a new project please wait 48h until you resubmit the request or
+> until your Billing account has additional history.»
+
+No es un no definitivo: es que el proyecto es nuevo y la cuenta de facturación
+no tiene historial de uso. Google sugiere además hablar con un representante de
+ventas.
+
 #### PENDIENTE
 
-- **Esperar la respuesta de Google** al caso
-  `ba171c5c-0075-4c97-93a5-82d9c645caeb`. Llega por correo; el estado también
-  se ve en la pestaña «Solicitudes de aumento». Si pasan dos días, se responde
-  ese correo.
+- **Volver a pedir las mismas cinco cuotas el viernes 30-10** (48 horas
+  después), igual que el 28.
+- **Si la niegan otra vez**, responder al correo del caso
+  `#076caa49325d4ee1b6` explicando el uso y pidiendo un mínimo para arrancar
+  (50.000 tokens por minuto bastan):
+  > Institutional internal use: generating technical-legal responses to medical
+  > billing disputes for a public hospital in Colombia. The project has active
+  > billing. We need a minimal quota to start.
+- **Darle historial a la cuenta de facturación.** Los modelos de Google
+  (Gemini) en ese mismo proyecto sí suelen traer cuota. Usarlos genera el
+  historial que Google pide. Falta comprobar que respondan:
+  ```
+  $token = gcloud auth application-default print-access-token
+  $g = '{"contents":[{"role":"user","parts":[{"text":"Responde solo: OK"}]}]}'
+  [System.IO.File]::WriteAllText("$env:TEMP\prueba_gemini.json", $g)
+  curl.exe -sS -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d "@$env:TEMP\prueba_gemini.json" "https://us-central1-aiplatform.googleapis.com/v1/projects/motor-glosas-hus/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent"
+  ```
+  Esa prueba sirve además para confirmar que la facturación del proyecto está
+  activa, cosa que todavía no se ha podido descartar.
 - **Cuando llegue**, probar primero cuál modelo responde, antes de tocar el
   `.env`:
   ```
