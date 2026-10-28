@@ -58,12 +58,8 @@ _ERRATAS_VISTAS: dict[str, tuple[str, str]] = {
         "Batería del 28-10 (294d4772), N17-1 y N17-2: «LA TARIFA APLICABLE ES LA "
         "SULETORIA SOAT PLENO».",
     ),
-    "DISCUERNE": (
-        "DISPONE",
-        "Batería del 28-10 (294d4772), N16-1: «EL ARTÍCULO 1602 DEL CÓDIGO CIVIL, QUE "
-        "DISCUERNE «TODO CONTRATO…»». Va el verbo con que el escrito presenta lo que "
-        "dice la norma, como DISPUSIO en la lista de siempre (lo propuso Claude).",
-    ),
+    # «DISCUERNE» (N16-1) se quitó el 28-10-2026 (P-137, MG-16): podía ser
+    # «DISPONE» o «DISCIERNE», y escoger cambia lo que dice el escrito.
     "INPERTINENCIA": (
         "IMPERTINENCIA",
         "Batería del 28-10 (294d4772), N04-3 («LA ALEGACIÓN DE INPERTINENCIA DEL "
@@ -100,18 +96,8 @@ _ERRATAS_VISTAS: dict[str, tuple[str, str]] = {
 # Las que solo se corrigen en su frase o con su forma exacta: la palabra sola
 # podría ser otra cosa. (patrón, arreglo, dónde se vio)
 _ERRATAS_EN_SU_FRASE: tuple[tuple[re.Pattern[str], str, str], ...] = (
-    (
-        # «SUJETIVA AL MANUAL» es «SUJETA AL MANUAL». Solo delante de lo que fija
-        # una tarifa: «UNA APRECIACIÓN SUJETIVA AL MARGEN DE LA NORMA» o «SUJETIVA A
-        # JUICIO DEL AUDITOR» querían decir «SUBJETIVA», y eso no se adivina
-        # (segunda verificación del 28-10-2026). Lo propuso Claude (P-137).
-        re.compile(
-            r"\bSUJETIVA(?=\s+AL\s+(?:MANUAL|TARIFARIO|DECRETO|CONTRATO|ACUERDO)\b)",
-            re.IGNORECASE,
-        ),
-        "SUJETA",
-        "Batería del 28-10 (294d4772), N16-1: «CON TARIFA SUJETIVA AL MANUAL SOAT PLENO».",
-    ),
+    # «SUJETIVA AL MANUAL» → «SUJETA» se quitó el 28-10-2026 (P-137, MG-16): la
+    # palabra podía ser «SUBJETIVA», y escogerla cambia lo que dice el escrito.
     (
         # La mayúscula que se soltó a media palabra: se corrige solo así, exacta.
         re.compile(r"\bGLosas\b"),

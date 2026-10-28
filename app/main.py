@@ -1423,6 +1423,10 @@ async def lifespan(app: FastAPI):
                         _PGR.codigo_glosa == _cod_t,
                         _PGR.titulo == _viejo_t,
                     ).update({"titulo": _nuevo_t}, synchronize_session=False)
+                from app.services.few_shot_gold import (
+                    FRASES_RETIRADAS_DEL_BANCO as _FRASES_RETIRADAS,
+                )
+
                 hus_creadas = 0
                 hus_existentes = 0
                 hus_actualizadas = 0
@@ -1461,6 +1465,16 @@ async def lifespan(app: FastAPI):
                             "3047" in _arg_bd
                             and not any(m in _arg_bd for m in _MARCAS_NORMA_VIGENTE)
                             and any(m in arg for m in _MARCAS_NORMA_VIGENTE)
+                        ):
+                            existe.argumento = arg
+                            hus_actualizadas += 1
+                        # 28-10-2026 (MG-16, P-138): lo que se retiró del banco
+                        # («FOLIO/SECCIÓN DISTINTA A LA REVISADA», «SC-1990») se
+                        # cambia por la versión del archivo cuando esta ya no lo
+                        # trae. La SO-G09, que se funda en la sentencia, se queda
+                        # como está: no se sirve (`FRASES_RETIRADAS_DEL_BANCO`).
+                        elif any(f in _arg_bd.upper() for f in _FRASES_RETIRADAS) and not any(
+                            f in arg.upper() for f in _FRASES_RETIRADAS
                         ):
                             existe.argumento = arg
                             hus_actualizadas += 1

@@ -18541,7 +18541,9 @@ class GlosaService:
                             "contrato que rige con esta entidad: la casilla dice "
                             f"«{contrato_ia}», con su tarifa."
                         )
-                elif _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
+                # P-135 (MG-16, 28-10-2026): sin ninguna fecha del servicio, también
+                # con el contrato de hoy vigente (la ficha marcada sin fecha).
+                elif _ficha_vig and (_ficha_vig.get("_vigencia_vencida") or _es_sf_v(_ficha_vig)):
                     # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
                     # H17): «El recuadro dice "no determinado (falta la fecha del
                     # servicio)", sin liquidación.» Esta ficha solo se arma sin la
@@ -19527,6 +19529,11 @@ class GlosaService:
                     )
                     _correcciones_previas.extend(_notas_citas)
                     _citas_puestas = True
+                elif arg_ia and _ubic.esta_prendido():
+                    # P-128 (MG-16, 28-10-2026): la glosa no busca en Y:, y la IA
+                    # escribió un archivo con su página. Se frena sin tocar el texto.
+                    _ubicaciones_de_la_ia = _ubic.ubicaciones_sin_buscar(arg_ia)
+                    _ubic_sin_buscar = bool(_ubicaciones_de_la_ia)
             except Exception as _e_cit:  # noqa: BLE001 — sin la garantía, como lo escribió la IA
                 logger.debug(f"[SOPORTES-PAGINAS] citas no puestas: {_e_cit}")
 
@@ -20949,7 +20956,13 @@ class GlosaService:
                         f"[SOPORTES-PAGINAS] {codigo_det}: {len(_sin_hallar)} ubicación(es) de "
                         "la IA que el motor no halló en Y: — NO LISTO, sin tocar el texto"
                     )
-                    dictamen = dictamen.rstrip() + "\n\n" + _ubic.aviso_de_ubicaciones(_sin_hallar)
+                    dictamen = (
+                        dictamen.rstrip()
+                        + "\n\n"
+                        + _ubic.aviso_de_ubicaciones(
+                            _sin_hallar, sin_buscar=bool(locals().get("_ubic_sin_buscar"))
+                        )
+                    )
             except Exception as _e_ub:
                 logger.debug(f"[SOPORTES-PAGINAS] freno de ubicaciones no aplicado: {_e_ub}")
 
@@ -23710,7 +23723,8 @@ class GlosaService:
             "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),
         "pde": (
-            "Soporte de estancia",
+            # P-139 (MG-16, 28-10-2026): decía «Soporte de estancia».
+            "Evidencia del envío del trámite respectivo",
             "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024); Res. 3047/2008 Anexo 5 "
             "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),

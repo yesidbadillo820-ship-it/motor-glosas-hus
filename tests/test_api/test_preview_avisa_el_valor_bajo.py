@@ -67,8 +67,17 @@ def test_las_otras_glosas_no_avisan(pedir, glosa):
 
 def test_con_lo_facturado_en_la_glosa_compara_contra_eso(pedir):
     d = pedir(
-        "TA0201 - DIFERENCIA DE TARIFA - Valor facturado: $ 1.250.000 - Valor objetado: $ 1.250"
+        "SO0801 - NO SE ANEXA EL RESULTADO - Valor facturado: $ 1.250.000 - Valor objetado: $ 1.250"
     )
     assert d["valor_facturado"] == 1_250_000
     assert "lo facturado" in d["aviso_valor_objetado"]
     assert "¿Quiso decir $ 1.250.000?" in d["aviso_valor_objetado"]
+
+
+def test_en_una_glosa_de_tarifa_no_avisa(pedir):
+    """P-133 (MG-16, 28-10-2026): en una TA lo objetado suele ser la diferencia de
+    tarifa; un valor bajo no es señal de que falten los miles."""
+    d = pedir(
+        "TA0201 - DIFERENCIA DE TARIFA - Valor facturado: $ 1.250.000 - Valor objetado: $ 1.250"
+    )
+    assert not d["aviso_valor_objetado"]

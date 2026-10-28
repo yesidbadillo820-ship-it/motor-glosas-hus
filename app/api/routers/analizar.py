@@ -3962,9 +3962,16 @@ async def preview_glosa(
     # ese CUPS (o frente a lo facturado), la pantalla lo avisa. No va al papel.
     from app.services.tarifas_oficiales import aviso_valor_objetado_bajo
 
+    # P-133 (MG-16: Yesid delegó en Claude las preguntas abiertas del motor, 28-10-2026): en una glosa de tarifa (TA) lo objetado suele ser la
+    # diferencia, y un valor bajo no es señal de que falten los miles: ahí no avisa.
     try:
-        aviso_valor = aviso_valor_objetado_bajo(
-            valores.get("objetado", 0) or 0, cups, valores.get("facturado", 0) or 0
+        _es_de_tarifa = bool(re.search(r"\bTA\d{2}", str(texto or "").upper()))
+        aviso_valor = (
+            ""
+            if _es_de_tarifa
+            else aviso_valor_objetado_bajo(
+                valores.get("objetado", 0) or 0, cups, valores.get("facturado", 0) or 0
+            )
         )
     except Exception:  # noqa: BLE001 — un aviso nunca tumba la vista previa
         aviso_valor = ""

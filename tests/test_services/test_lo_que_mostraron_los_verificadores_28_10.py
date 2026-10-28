@@ -324,11 +324,6 @@ def test_lo_que_existe_o_no_esta_en_la_lista_no_cambia(texto):
         ("LA PRESENTACON DE SOPORTES", "LA PRESENTACIÓN DE SOPORTES"),
         ("LA RESOLUCON 2284", "LA RESOLUCIÓN 2284"),
         ("LA TARIFA SULETORIA SOAT PLENO", "LA TARIFA SUPLETORIA SOAT PLENO"),
-        ("CON TARIFA SUJETIVA AL MANUAL SOAT PLENO", "CON TARIFA SUJETA AL MANUAL SOAT PLENO"),
-        (
-            "EL ARTÍCULO 1602 DEL CÓDIGO CIVIL, QUE DISCUERNE «TODO CONTRATO»",
-            "EL ARTÍCULO 1602 DEL CÓDIGO CIVIL, QUE DISPONE «TODO CONTRATO»",
-        ),
         ("LA ALEGACIÓN DE INPERTINENCIA", "LA ALEGACIÓN DE IMPERTINENCIA"),
         ("NO CORRESPONDENTES A LOS AUTORIZADOS", "NO CORRESPONDIENTES A LOS AUTORIZADOS"),
         ("EL MANUAL ÚNICO DE GLosas", "EL MANUAL ÚNICO DE GLOSAS"),
@@ -341,9 +336,22 @@ def test_las_erratas_que_se_vieron_se_corrigen(mal, bien):
 
 
 def test_sujetiva_sin_la_a_no_se_adivina():
-    """«SUJETIVA AL MANUAL» es «SUJETA AL MANUAL» (N16-1); sin la «A» detrás, la
-    palabra podía ser «SUBJETIVA»: no se adivina."""
+    """La palabra podía ser «SUBJETIVA»: no se adivina."""
     assert _corregir("UNA APRECIACIÓN SUJETIVA.") == ("UNA APRECIACIÓN SUJETIVA.", [])
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "CON TARIFA SUJETIVA AL MANUAL SOAT PLENO",
+        "EL ARTÍCULO 1602 DEL CÓDIGO CIVIL, QUE DISCUERNE «TODO CONTRATO»",
+    ],
+)
+def test_lo_que_obliga_a_escoger_la_palabra_no_se_toca(frase):
+    """P-137 (MG-16, 28-10-2026): el corrector solo arregla erratas que no dejan
+    duda. «SUJETIVA» podía ser «SUJETA» o «SUBJETIVA», y «DISCUERNE», «DISPONE» o
+    «DISCIERNE»: escoger cambia lo que dice el escrito que se radica."""
+    assert _corregir(frase) == (frase, [])
 
 
 def test_la_lista_es_fija_y_cada_errata_dice_donde_se_vio():
