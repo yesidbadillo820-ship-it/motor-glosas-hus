@@ -148,9 +148,9 @@ def agente_juridico(
             "Res. 948/2026 (RIPS como soporte de la factura electrónica; "
             "Res. 2275/2023 si el servicio es anterior al 14-05-2026)"
         )
-        resultado["normas_secundarias"].append(
-            "Circular 030 de 2013 MinSalud (errores formales subsanables en la facturación)"
-        )
+        # 28-10-2026: aquí iba «Circular 030 de 2013 MinSalud (errores formales
+        # subsanables…)». Esa circular es de aclaración de cartera y no trata de
+        # errores formales (texto oficial, normograma de la Supersalud).
     elif prefijo == "AU":  # Autorización
         # 24-09-2026 (AU0601 y AU0602 de la HUS0000538275). El art. 168 iba como
         # norma primaria de TODA glosa AU, también en una cirugía programada que
@@ -213,9 +213,8 @@ def agente_juridico(
                 "Res. 948/2026 (factura electrónica de venta; Res. 2275/2023 si el "
                 "servicio es anterior al 14-05-2026)"
             )
-        resultado["normas_secundarias"].append(
-            "Circular 030 de 2013 (errores formales subsanables)"
-        )
+        # 28-10-2026: sin la «Circular 030 de 2013 (errores formales
+        # subsanables)», que no trata de eso (ver arriba, en SO).
 
     # Riesgos laborales: las mismas normas del bloque ARL del prompt
     # (`glosa_ia_prompts.REGIMEN_ESPECIAL`), donde se quitaron las del régimen

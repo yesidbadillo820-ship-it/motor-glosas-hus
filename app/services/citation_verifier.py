@@ -3255,6 +3255,194 @@ def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int
     return revisadas
 
 
+# ── Lo que se le atribuye a la norma ENTERA (28-10-2026) ─────────────────
+#
+# POR QUÉ. Prueba a mano de Yesid del 28-10, caso 3 (FAMISANAR, FA0201): «EN
+# VIRTUD DE LA RESOLUCIÓN 2284/2023 DEL MINISTERIO DE SALUD, QUE ESTABLECE LOS
+# CRITERIOS DE GLOSA Y RECHAZA LA SUPRESIÓN DE SERVICIOS SIN PRUEBA DE
+# DUPLICIDAD». El escrito salió «✓ VALIDADO» con «0 hallazgos»: la revisión de
+# arriba compara lo que se le atribuye a un ARTÍCULO con el texto de ese
+# artículo, y aquí no había artículo. La 2284 no dice nada de supresión, de
+# prueba ni de duplicidad.
+#
+# EL DATO es el texto oficial de la norma entera («materias_verificadas», de
+# app/data/materias_de_las_normas.json, copiado del normograma de la
+# Supersalud). Lo atribuido se parte en sus pedazos («LOS CRITERIOS DE GLOSA» /
+# «RECHAZA LA SUPRESIÓN…»), y un pedazo se da por ajeno a la norma solo si
+# NINGUNA de sus palabras con contenido aparece en ese texto. La regla es
+# estrecha a propósito: parafrasear es legítimo, y basta una palabra de la norma
+# («GLOSA») para no acusar. Lo que se escapa (una paráfrasis falsa que comparte
+# una palabra con la norma) es menos grave que una alarma falsa sobre un escrito
+# bueno, que enseña al auditor a no creerle al revisor.
+#
+# NO SE REVISA, porque no hay con qué comparar sin acusar en falso:
+# - la norma sin «materias_verificadas»;
+# - un artículo, parágrafo, numeral o anexo de la norma (eso lo mira la
+#   revisión por artículo);
+# - el verbo en plural, o la norma nombrada junto con otra («LA 2284 … Y EL
+#   DECRETO 1795/2000, QUE REGULAN…», caso 2): no se sabe qué le toca a cada una;
+# - lo que dice la entidad y no el hospital (`_lo_usa_como_fundamento`);
+# - el pedazo con un código o una cifra («LA CAUSAL TA0201», caso 6): puede
+#   estar en un anexo, y los anexos no están cargados.
+# Solo marca: no reescribe nada. El hallazgo es ATRIBUCION_FALSA en ALTA, como
+# el del artículo: deja el escrito NO LISTO (`_bloqueos_para_radicar`) y el
+# limpiador de citas no le borra oraciones (`dictamen_postprocesor`).
+PAT_NORMA_ENTERA = re.compile(
+    r"\b(RESOLUCI[ÓO]N|RES\.?|DECRETO|DEC\.?|LEY|CIRCULAR(?:\s+CONJUNTA|\s+EXTERNA)?|ACUERDO)"
+    r"\s*(?:N[oº°.]?\s*)?(\d{1,5})\s*(?:DE\s+|[/\-]\s*)(\d{2,4})\b",
+    re.IGNORECASE,
+)
+# Detrás de la norma: quién la expidió, si va, y el verbo con lo que se le atribuye.
+_LO_QUE_LE_ATRIBUYEN = re.compile(
+    r"(?:\s+(?:DEL?|DE\s+LA)\s+[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{2,60}?|\s*\([^()\n]{2,80}\))?"
+    r"\s*,?\s*(?:QUE\s+)?(?P<verbo>" + _VERBOS_DE_ATRIBUCION + r")\b"
+    r"\s*(?:QUE\s*)?:?\s*(?P<contenido>[^.;]{6,400})",
+    re.IGNORECASE,
+)
+_UNA_PARTE_DE_LA_NORMA_DELANTE = re.compile(
+    r"\b(?:ART[ÍI]?CULOS?|ARTS?|PAR[ÁA]GRAFOS?|NUMERAL(?:ES)?|LITERAL(?:ES)?|INCISOS?"
+    r"|ANEXOS?)\b[^.;]{0,30}$",
+    re.IGNORECASE,
+)
+_OTRA_NORMA_DELANTE_CON_Y = re.compile(
+    r"\b(?:" + _NORMAS_CITABLES + r"|C[ÓO]DIGO)\b[^.;]{0,100}?\b(?:Y|E)\s+(?:(?:LA|EL)\s+)?$",
+    re.IGNORECASE,
+)
+_PEDAZOS_DE_LO_ATRIBUIDO = re.compile(r"\s*(?:\bY\b|\bE\b|\bAS[ÍI]\s+COMO\b)\s*", re.IGNORECASE)
+_ES_VERBO_DE_ATRIBUCION = re.compile(r"^(?:" + _VERBOS_DE_ATRIBUCION + r")$", re.IGNORECASE)
+# Palabras que no dicen de qué trata una norma: las de relleno, y las que traen
+# casi todas las normas de salud («servicios», «salud», «entidades»…). Ya
+# normalizadas (minúscula y sin tilde), de cuatro letras o más.
+_PALABRAS_SIN_MATERIA = frozenset(
+    (
+        "para como entre sobre desde hasta contra segun cual cuales cuyo cuya dicha dicho "
+        "dichos dichas este esta estos estas esto todo toda todos todas cada otro otra otros "
+        "otras mismo misma mismos mismas aquel aquella donde cuando porque pues tanto solo "
+        "tambien ademas mediante sino tales alguna alguno algunos algunas ningun ninguna "
+        "debe deben debera deberan puede pueden podra podran sera seran sido haya hayan "
+        "tiene tienen tener hace hacen "
+        "servicio servicios salud entidad entidades sistema general seguridad social "
+        "nacional ministerio proteccion norma normas resolucion decreto circular leyes "
+        "articulo articulos"
+    ).split()
+)
+# (cómo se nombra, con qué artículo: «a la Resolución», «al Decreto»)
+_TIPO_DE_NORMA = {
+    "res": ("Resolución", "la"),
+    "dec": ("Decreto", "el"),
+    "ley": ("Ley", "la"),
+    "cir": ("Circular", "la"),
+    "acu": ("Acuerdo", "el"),
+}
+_PREFIJOS_DE_LA_NORMA: dict[str, frozenset] = {}
+
+
+def _prefijos_del_texto_oficial(clave: str, texto: str) -> frozenset:
+    """Los comienzos (4, 5 y 6 letras) de cada palabra del texto oficial."""
+    if clave not in _PREFIJOS_DE_LA_NORMA:
+        palabras = _normalizar(re.sub(r"https?://\S+", " ", texto)).split()
+        _PREFIJOS_DE_LA_NORMA[clave] = frozenset(
+            w[:k] for w in palabras for k in (4, 5, 6) if len(w) >= k
+        )
+    return _PREFIJOS_DE_LA_NORMA[clave]
+
+
+_DETERMINANTES = frozenset("la el los las lo un una unos unas su sus que a al de del".split())
+
+
+def _pedazo_ajeno_a_la_norma(pedazo: str, prefijos: frozenset, tras_la_y: bool = False) -> bool:
+    """¿Ninguna palabra con contenido del pedazo aparece en el texto oficial?
+
+    `tras_la_y`: el pedazo viene después de una «Y». Si no empieza por artículo
+    («… DE GLOSA Y REQUIERE PRUEBA DE EXCLUSIÓN», batería b5dd0fd1, N10-1), su
+    primera palabra es el verbo de lo que se le atribuye, no la materia: «se
+    requiere» está en los considerandos de la 2284 y no dice que trate de prueba.
+    """
+    palabras = _normalizar(pedazo).split()
+    if any(re.search(r"\d", w) for w in palabras):
+        return False  # un código o una cifra: puede estar en un anexo no cargado
+    if tras_la_y and len(palabras) > 1 and palabras[0] not in _DETERMINANTES:
+        palabras = palabras[1:]
+    con_contenido = [
+        # La «objeción» es la glosa: la norma dice «glosa» y el escrito puede decir
+        # «objeción» («LA 2284…, QUE EXIGE PRECISIÓN EN LA OBJECIÓN», texto fijo
+        # del dictamen directo, es su art. 4: «identificar las causas específicas
+        # de glosas»).
+        "glosa" if w.startswith(("objec", "objet")) else w
+        for w in palabras
+        if len(w) >= 4 and w not in _PALABRAS_SIN_MATERIA and not _ES_VERBO_DE_ATRIBUCION.match(w)
+    ]
+    return bool(con_contenido) and not any(w[:6] in prefijos for w in con_contenido)
+
+
+def _verificar_materias_de_la_norma(texto: str, issues: list[dict], normas: dict) -> int:
+    """Revisa que lo que el escrito le atribuye a una norma entera esté en ella.
+
+    Devuelve cuántas atribuciones alcanzó a revisar.
+    """
+    revisadas = 0
+    vistas: set[tuple[str, str]] = set()
+    for m in PAT_NORMA_ENTERA.finditer(texto):
+        tipo, numero, anio = m.group(1), m.group(2), m.group(3)
+        if len(anio) == 2:
+            anio = "20" + anio if int(anio) < 50 else "19" + anio
+        tipo_corto = _normalizar(tipo)[:3]
+        clave = _buscar_clave_norma(tipo_corto, numero, anio, normas)
+        materias = (normas.get(clave) or {}).get("materias_verificadas") if clave else None
+        if not materias or not materias.get("texto"):
+            continue
+        atribucion = _LO_QUE_LE_ATRIBUYEN.match(texto, m.end())
+        if not atribucion:
+            continue
+        verbo = atribucion.group("verbo").strip()
+        delante = texto[max(0, m.start() - 160) : m.start()]
+        if (
+            verbo[-1:].upper() == "N"
+            or _UNA_PARTE_DE_LA_NORMA_DELANTE.search(delante)
+            or _OTRA_NORMA_DELANTE_CON_Y.search(delante)
+            or not _lo_usa_como_fundamento(texto, m.start(), m.end())
+        ):
+            continue
+        revisadas += 1
+        prefijos = _prefijos_del_texto_oficial(clave, materias["texto"])
+        atribuido = _lo_que_se_le_atribuye(atribucion.group("contenido"))
+        tipo_llano, articulo = _TIPO_DE_NORMA.get(tipo_corto, (tipo.title(), "la"))
+        nombre = f"{tipo_llano} {numero} de {anio}"
+        a_la = "a la" if articulo == "la" else "al"
+        for n_pedazo, pedazo in enumerate(_PEDAZOS_DE_LO_ATRIBUIDO.split(atribuido)):
+            pedazo = pedazo.strip(" ,:")
+            if not _pedazo_ajeno_a_la_norma(pedazo, prefijos, tras_la_y=n_pedazo > 0):
+                continue
+            firma = (clave, _normalizar(pedazo))
+            if firma in vistas:
+                continue
+            vistas.add(firma)
+            temas = "; ".join(materias.get("temas") or []) or "otras materias"
+            issues.append(
+                {
+                    "tipo": "ATRIBUCION_FALSA",
+                    "severidad": "ALTA",
+                    "cita": f"{tipo_llano} {numero}/{anio}",
+                    "detalle": (
+                        f"El escrito le atribuye {a_la} {nombre} «{pedazo[:180]}"
+                        f"{'...' if len(pedazo) > 180 else ''}», y nada de eso aparece en "
+                        f"su texto oficial. {articulo.capitalize()} {nombre} trata de: "
+                        f"{temas}. Radicado así, a la entidad le basta mostrar el texto de la "
+                        "norma para desmontar el argumento. (Texto revisado: "
+                        f"{materias.get('alcance') or 'texto completo'}; normograma de la "
+                        f"Supersalud, {materias.get('fuente') or ''}, consultado el "
+                        f"{materias.get('consultado') or 's. f.'}.)"
+                    ),
+                    "sugerencia": (
+                        "Quite esa atribución, o cite la norma que de verdad lo dice. Si "
+                        "ninguna lo dice, preséntelo como argumento del hospital, sin "
+                        "atribuírselo a la norma."
+                    ),
+                }
+            )
+    return revisadas
+
+
 def verificar_citas(
     dictamen_html: str,
     eps: Optional[str] = None,
@@ -3657,6 +3845,8 @@ def verificar_citas(
 
     # 3b. Contenido atribuido a un artículo real que ese artículo no tiene.
     total_citas += _verificar_atribuciones(texto, issues, normas)
+    # 3c. Lo que se le atribuye a la norma entera, contra su texto oficial (28-10-2026).
+    total_citas += _verificar_materias_de_la_norma(texto, issues, normas)
 
     # 4. Citas VACÍAS: comillas abiertas para citar la norma, sin texto adentro.
     # Van antes de las citas literales porque no hay nada que contrastar contra

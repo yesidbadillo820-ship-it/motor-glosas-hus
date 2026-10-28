@@ -2957,13 +2957,44 @@ CIRCULARES = {
         "notas": "Reemplaza el uso de UVT (2023-2024). Todos los valores tarifarios SOAT se expresan ahora en UVB.",
         "keywords": ["UVB", "unidad valor básico", "025/2024", "SOAT"],
     },
+    # 28-10-2026 (prueba a mano de Yesid, caso 1; P-49 y P-123). La ficha decía
+    # «Errores formales subsanables en facturación» sin tener el texto, y el
+    # motor se lo enseñaba a la IA, que lo escribió en el caso 1. El texto
+    # oficial (normograma de la Supersalud) trata de otra cosa y no dice
+    # «errores formales» ni «subsanable» en ninguna parte. Su texto completo,
+    # sin los anexos, está en app/data/materias_de_las_normas.json.
     "CIRCULAR 030 DE 2013": {
-        "nombre": "Circular 030 de 2013 (MinSalud)",
-        "titulo": "Errores formales subsanables en facturación",
-        "ambito": "Errores formales — NO causal de glosa",
+        "nombre": "Circular Conjunta 030 de 2013 (MinSalud y Supersalud)",
+        "titulo": (
+            "Procedimiento de aclaración de cartera, depuración obligatoria de cuentas, pago "
+            "de facturación por prestación de servicios y recobros"
+        ),
+        "ambito": (
+            "Saneamiento de cartera entre pagadores e IPS: reporte por PISIS, cruce de "
+            "información y compromisos de pago"
+        ),
         "vigente": True,
-        "notas": "APLICA solo a errores verdaderamente formales (firma, fecha, código mal digitado). NO aplica a disputas sobre la naturaleza del servicio facturado (ej. FA0202 domiciliaria vs intrahospitalaria).",
-        "keywords": ["errores formales", "subsanables", "030/2013", "circular"],
+        "notas": (
+            "Circular Conjunta del 2 de septiembre de 2013 (Diario Oficial 48.918 del 19 de "
+            "septiembre de 2013), para EPS, IPS y entidades territoriales. Su numeral 1: «El "
+            "objetivo de la presente circular, es establecer un procedimiento de saneamiento y "
+            "aclaración de cuentas del sector salud a través del cruce de información…». Las "
+            "fechas del numeral 5.2 las modificó la Circular 41 de 2013. Es la de las mesas de "
+            "saneamiento de cartera: no sirve para defender una glosa de facturación."
+        ),
+        "verificada": (
+            "28-10-2026 contra el texto oficial (normograma Supersalud, "
+            "circular_minsaludps_0030_2013)"
+        ),
+        "keywords": [
+            "aclaración de cartera",
+            "depuración de cuentas",
+            "saneamiento de cartera",
+            "compromisos de pago",
+            "PISIS",
+            "030/2013",
+            "circular conjunta",
+        ],
     },
     "CIRCULAR 007 DE 2025": {
         # Corregida el 25-08-2026. El sistema la daba como "cronograma de
@@ -3812,6 +3843,49 @@ _cargar_titulos_de_los_articulos()
 
 
 # ═══════════════════════════════════════════════════════════════════
+#  DE QUÉ TRATA LA NORMA ENTERA (28-10-2026)
+# ═══════════════════════════════════════════════════════════════════
+#
+# Prueba a mano de Yesid del 28-10, caso 3. El escrito dijo que la Resolución
+# 2284 de 2023 «RECHAZA LA SUPRESIÓN DE SERVICIOS SIN PRUEBA DE DUPLICIDAD» y
+# el revisor de citas contestó «0 hallazgos»: solo sabía comparar lo que se le
+# atribuye a un ARTÍCULO con el texto de ese artículo, y de la 2284 tenía uno.
+#
+# Ahora tiene, como dato, el texto oficial de la norma entera
+# (app/data/materias_de_las_normas.json, del normograma de la Supersalud), en un
+# campo aparte —«materias_verificadas»—, nunca en «articulos»: no se le da a la
+# IA ni se usa para comparar citas entre comillas. Con él, el revisor mira si lo
+# que el escrito le atribuye a la norma entera está en ella
+# (`citation_verifier._verificar_materias_de_la_norma`).
+def _cargar_materias_de_las_normas() -> None:
+    import json
+    from pathlib import Path
+
+    ruta = Path(__file__).resolve().parent.parent / "data" / "materias_de_las_normas.json"
+    try:
+        datos = json.loads(ruta.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 — sin el archivo, el revisor no compara (como antes)
+        return
+    for clave, materias in (datos.get("normas") or {}).items():
+        norma = next(
+            (g[clave] for g in (LEYES, DECRETOS, RESOLUCIONES, CIRCULARES, ACUERDOS) if clave in g),
+            None,
+        )
+        if norma is None or not str(materias.get("texto") or "").strip():
+            continue
+        norma["materias_verificadas"] = {
+            "texto": str(materias["texto"]),
+            "temas": list(materias.get("temas") or []),
+            "alcance": str(materias.get("alcance") or ""),
+            "fuente": str(materias.get("fuente") or ""),
+            "consultado": str(datos.get("consultado") or ""),
+        }
+
+
+_cargar_materias_de_las_normas()
+
+
+# ═══════════════════════════════════════════════════════════════════
 #  ÍNDICE UNIFICADO (para búsquedas)
 # ═══════════════════════════════════════════════════════════════════
 
@@ -4012,10 +4086,11 @@ def normas_relevantes_para_codigo(codigo_glosa: str) -> List[str]:
             "RESOLUCION 054 DE 2026",
             "RESOLUCION 124 DE 2026",
         ],
+        # 28-10-2026: sin la Circular 030 de 2013, que es de aclaración de
+        # cartera y no de soportes (ver su ficha).
         "SO": [
             "RESOLUCION 1995 DE 1999",
             "RESOLUCION 866 DE 2021",
-            "CIRCULAR 030 DE 2013",
             "RESOLUCION 2284 DE 2023",
         ],
         # T-1025/2002 se retiro el 24-08-2026: verificada contra la relatoria de la
