@@ -93,3 +93,36 @@ def test_endpoints_sin_auth_son_publicos():
             r = c.get(path)
             # Cualquiera de 200 (file existe) o 404 (file no), NUNCA 401
             assert r.status_code != 401, f"REGRESIÓN: {path} requiere auth pero debería ser público"
+
+
+# ─── MP-14, revisión del 28-10-2026: el CSS y el JS se preguntan siempre ─────
+# Por el túnel, Cloudflare guardaba su copia de /static/*.css y *.js hasta 2
+# horas (salían «cf-cache-status: HIT» aunque se pidieran con no-cache), y la
+# recarga por versión nueva traía los estilos viejos. Cloudflare sí respeta lo
+# que dice el motor (/sw.js sale BYPASS): ahora el motor dice «no-cache».
+# Ver app/core/estaticos.py.
+
+
+def test_el_css_y_el_js_de_static_salen_con_no_cache():
+    from app.main import app
+
+    with TestClient(app) as c:
+        for ruta in ("/static/sinac-ds.css", "/static/sinac-ux.js", "/static/version-nueva.js"):
+            r = c.get(ruta)
+            assert r.status_code == 200, ruta
+            assert r.headers.get("cache-control") == "no-cache", ruta
+            # El ETag sigue: si no cambió, el motor contesta 304 y no se baja otra vez.
+            etiqueta = r.headers.get("etag")
+            assert etiqueta, ruta
+            r2 = c.get(ruta, headers={"If-None-Match": etiqueta})
+            assert r2.status_code == 304, ruta
+            assert r2.headers.get("cache-control") == "no-cache", ruta
+
+
+def test_las_imagenes_de_static_siguen_como_estaban():
+    from app.main import app
+
+    with TestClient(app) as c:
+        r = c.get("/static/logo.png")
+        assert r.status_code == 200
+        assert "no-cache" not in r.headers.get("cache-control", "")

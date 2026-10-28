@@ -2517,25 +2517,48 @@ preguntarle a los PDF (MP-09).
     actualizó: recargando…». Antes espera a que la persona deje de tocar la
     pantalla 20 segundos.
   - **Con algo a medias**, sale un aviso fijo con «Recargar ahora», y la
-    página recarga sola apenas eso termine. Lo que cuenta como «a medias»:
+    página recarga sola apenas eso termine. El aviso se puede minimizar (no
+    es «Después»: la recarga sigue en pie), y mientras está puesto la página
+    deja espacio abajo para que no tape botones. Lo que cuenta como «a
+    medias»:
     - un análisis o «Analizar todos» corriendo;
     - la pregunta a los PDF;
     - un trabajo «por detrás»;
     - una subida de archivo, o una respuesta del motor que no ha llegado;
-    - texto escrito o un archivo escogido sin enviar;
+    - el lote de Importación masiva que se está siguiendo, mientras avance
+      (si pasa 20 minutos sin avanzar, ya no se espera), y la importación de
+      recepción que se está procesando;
+    - texto escrito o un archivo escogido o soltado sin enviar, **o que el
+      motor rechazó** (un error al analizar, al crear un usuario, al registrar
+      un oficio): eso sigue «sin enviar»;
+    - la vista previa de Importación masiva sin confirmar;
     - el dictamen que está en pantalla o una glosa abierta;
     - en la Pre-auditoría, una ventana abierta.
   - **Si nadie toca la pantalla en 10 minutos** y no hay nada corriendo,
     recarga igual. Lo que está corriendo nunca se corta solo.
-  - **Lo escrito en la caja de «Analizar glosa»** se guarda antes de recargar
-    y vuelve solo. Los demás campos no se guardan.
-  - **«Recargar ahora»**, con algo corriendo, pregunta antes de cortarlo.
+  - **Todo lo escrito sin enviar se guarda antes de recargar y vuelve solo**
+    (revisión del 28-10; antes era solo la caja de «Analizar glosa»). Vuelve
+    aunque la página haya puesto algo sola al abrir (la hora de ahora en
+    «Registrar oficio»). Lo que no se puede guardar —un archivo escogido, lo
+    escrito en un campo de claves— se dice antes, en el aviso, y después, en
+    un aviso que se queda hasta «Entendido». Lo ya enviado no vuelve a la caja:
+    se dice dónde quedó («La glosa #N … quedó guardada: ábrala en «Mis
+    glosas»»).
+  - **«Recargar ahora»** pregunta antes si hay algo corriendo o algo que se
+    perdería.
+  - **La vista previa que la página manda sola al escribir no cuenta como
+    enviar**: no guarda nada.
   - **La versión nueva cuenta solo cuando el motor ya se reinició con ella.**
     Así no se recarga con el motor apagado, ni cuando solo cambió la
     documentación. Por una misma versión no se recarga dos veces (sin bucle).
-  - **La primera vez**, cada PC hace una recarga dura (Ctrl+Shift+R o
-    Ctrl+F5), porque el navegador todavía tiene la copia vieja de los estilos.
-    Después ya no hace falta.
+  - **La primera vez** (corregido en la revisión del 28-10): las pantallas que
+    se abrieron antes de esta versión no tienen la recarga sola; ahí basta
+    UNA recarga normal (F5, o «↻ Recargar» del aviso viejo). Cuando entra el
+    service worker nuevo, la página se recarga sola otra vez y queda con los
+    estilos nuevos. Ctrl+Shift+R no hace falta, y por el túnel tampoco servía.
+  - **El motor dice «no-cache» en las hojas de estilo y el JavaScript.** Por
+    el túnel, Cloudflare guardaba su propia copia hasta 2 horas y no hacía
+    caso de la recarga dura (medido con curl el 28-10).
 
   Cómo se construyó va en la bitácora del frente.
 

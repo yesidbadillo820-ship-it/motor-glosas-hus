@@ -178,6 +178,11 @@ self.addEventListener('fetch', (e) => {
   // «304, sigue igual» y no se baja de nuevo). El caché queda solo para cuando
   // no hay red. Las imágenes y las letras siguen como estaban: cambian poco y
   // pesan más.
+  //
+  // Ojo: por el túnel, Cloudflare guarda su propia copia y no hace caso del
+  // 'no-cache' que pide el navegador. Lo que sí respeta es lo que dice el
+  // motor: por eso el motor sirve el CSS y el JS con «Cache-Control:
+  // no-cache» (app/core/estaticos.py, revisión del 28-10).
   if (url.pathname.startsWith('/static/') && CODIGO.test(url.pathname)) {
     e.respondWith(
       fetch(req, { cache: 'no-cache' })
