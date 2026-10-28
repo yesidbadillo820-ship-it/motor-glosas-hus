@@ -80,6 +80,9 @@ _PERMITIDAS: dict[str, str] = {
     "tools/suite_cartera_hus/suite_cartera_hus.py::_fmt_pesos_compacto": (
         "formatea para mostrar en pantalla; no lee"
     ),
+    "tools/masivo_tramites_dgh.py::pesos": (
+        "formatea el valor del MASIVO como '$93.622.499,98' para el correo al Ing.; no lee"
+    ),
     # ── Rangos de páginas de PDF: no son pesos ───────────────────────────
     "tools/suite_cartera_hus/nucleo/pdf_tools.py::parse_paginas": (
         "parsea rangos de páginas ('1-3,7'), no valores monetarios"
