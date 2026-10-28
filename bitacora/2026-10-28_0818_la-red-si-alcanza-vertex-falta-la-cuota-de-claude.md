@@ -1,0 +1,98 @@
+### La red del HUS SÍ alcanza Vertex: Claude responde, falta la cuota de Google (27-10)
+
+**De dónde salió.** Yesid recargó créditos en Anthropic y el motor seguía sin
+cargar dictámenes con Claude: «antes recargue unos token y me dejo cargar los
+ditamenes en el motor con claude sonnet pero ahora no lo hace». Después insistió
+en que no se quedara en el «no»: «tenemos que buscar soluciones que no
+comprometan el motor… busca en millones de escenarios y dame soluciones que no
+comprometan ni la informacion ni el codigo del motor pero si permita usar los
+token de claude».
+
+Tenía razón: la solución ya estaba construida desde el 20-10 (la ruta Vertex) y
+no se le estaba ofreciendo. Se retomó ese camino.
+
+**Lo que se comprobó, con pruebas suyas en el PC (esto es lo importante).**
+
+La conclusión del 20-10 queda completada: la red corta `api.anthropic.com`,
+pero **sí deja pasar Vertex**. Una llamada de verdad al modelo desde el PC de
+cartera llegó hasta Google y volvió con respuesta. No se cortó la conexión.
+
+Eso confirma que la ruta Vertex es viable, y que no hay que tocar el filtro del
+hospital ni pedirle nada a Sistemas.
+
+**Lo que quedó configurado en el PC (sesión normal, sin administrador).**
+- Proyecto de Google: **`motor-glosas-hus`**, con la cuenta
+  `yesidbadillo820@gmail.com`.
+- En el Model Garden quedó habilitado **Claude Sonnet 5.5**
+  (`claude-sonnet-5-5`), en «Casos de uso estándar».
+- **No se usó clave JSON de cuenta de servicio.** La organización de Google lo
+  impide con la política `iam.disableServiceAccountKeyCreation`, y el propio
+  aviso de Google recomienda otra forma. Se usó la que Google aconseja: las
+  credenciales del propio usuario (ADC), con el Google Cloud CLI instalado en
+  el PC:
+  ```
+  gcloud auth application-default login
+  gcloud auth application-default set-quota-project motor-glosas-hus
+  ```
+  La credencial quedó en
+  `C:\Users\cartera\AppData\Roaming\gcloud\application_default_credentials.json`.
+- El motor **no necesita cambios de código** para esto: `AnthropicVertex` no
+  recibe credenciales explícitas, así que la librería de Google toma sola la
+  credencial del usuario. En el `.env` basta con no poner
+  `GOOGLE_APPLICATION_CREDENTIALS`, y el puente de `config.py` solo exporta esa
+  variable si trae valor.
+
+**Lo que falta, y por qué todavía no se prendió.**
+
+Google arranca **todos** los modelos de Anthropic con cuota **0** en un
+proyecto nuevo. La llamada de prueba contestó:
+
+```
+429 RESOURCE_EXHAUSTED — Quota exceeded for
+online_prediction_input_tokens_per_minute_per_base_model
+with base model: anthropic-claude-sonnet-5-5
+```
+
+Se probó también en `europe-west1` y `asia-southeast1`: el mismo 429. En la
+pantalla de Cuotas, los 28 renglones de Claude están en 0 (Mistral Codestral sí
+tiene 110.000, así que no es un bloqueo general). Todos dicen «Ajustable: Sí».
+
+**El `.env` se dejó quieto a propósito.** Si se pone `IA_RUTA_CLAUDE=vertex`
+antes de tener la cuota, el motor intentaría Claude y fallaría con ese mismo
+429 en cada dictamen. Mientras tanto sigue con Groq, sin que el auditor haga
+nada.
+
+#### PENDIENTE
+
+- **Lo hace Yesid en Google:** solicitar el aumento de cuota de
+  `online_prediction_input_tokens_per_minute_per_base_model` para
+  `anthropic-claude-sonnet-5-5`, en Global, US multi-region y `us-east5`.
+  Valor sugerido: 200.000. La pantalla avisa que Google está actualizando los
+  valores por defecto y puede tardar de 2 a 3 semanas; lo normal son horas.
+  El estado se ve en la pestaña «Solicitudes de aumento».
+- **Cuando la cuota salga**, agregar al `.env` del PC
+  (`C:\motor-glosas\repo\.env`) estas cuatro líneas y reiniciar el motor:
+  ```
+  IA_RUTA_CLAUDE=vertex
+  VERTEX_PROJECT_ID=motor-glosas-hus
+  VERTEX_REGION=us-east5
+  VERTEX_ANTHROPIC_MODEL=claude-sonnet-5-5
+  ```
+- **Falta comprobar con qué cuenta de Windows corre el motor.** Esta forma de
+  conectarse queda amarrada al usuario que inició sesión en Google (`cartera`).
+  Si el motor arranca con una tarea de Windows bajo otra cuenta, no verá esa
+  credencial y habrá que repetir el `login` con esa cuenta.
+- **Falta confirmar la facturación del proyecto.** El 429 llegó antes de que se
+  pudiera descartar; un proyecto sin tarjeta daría otro error, pero no se
+  comprobó.
+
+#### LO QUE SIGUE
+
+- Con la cuota aprobada: poner el `.env`, reiniciar, mirar **Diagnóstico →
+  Actualizar**, y correr **una glosa real** para ver que el dictamen salga por
+  Claude y no por Groq (mandamiento 12).
+
+#### CHANGELOG
+
+- Sin cambios de código. El motor ya traía todo lo necesario desde el 20-10
+  (`app/services/anthropic_endpoint.py`).
