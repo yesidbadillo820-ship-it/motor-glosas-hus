@@ -502,8 +502,11 @@
   }
   /* Enlaces: verdes en claro (6,2 a 1 o más); en el menú y la cabecera,
      que son de noche, verde claro. En oscuro se quedan como estaban:
-     varios viven en cajas blancas escritas a mano. */
-  html[data-skin="navidad"] body:not(.dark) a:not([class]):not(:where(#p-analizar .result-area *, #f-factura-conceptos *, .sidebar-nav *, #app > header *)) {
+     varios viven en cajas blancas escritas a mano.
+     En la Pre-auditoría no cambian: ahí cada enlace es un dato (el número
+     de la factura en el Consolidado, el radicado en Oficios) o va en un
+     aviso, y en verde se confundía con RADICADA (28-10-2026, revisión). */
+  html[data-skin="navidad"] body:not(.dark) a:not([class]):not(:where(#p-analizar .result-area *, #f-factura-conceptos *, .sidebar-nav *, #app > header *, .pagina-preauditoria *)) {
     color: var(--nv-verde-hondo);
   }
   html[data-skin="navidad"] :is(.sidebar-nav, #app > header) a:not([class]) {
@@ -775,9 +778,13 @@
      static/tema-disfraz-comun.css. Aquí va lo que es solo suyo.
      Lo que es dato no se disfraza: la tabla de facturas, las cifras, el
      semáforo y el rojo de lo vencido conservan sus colores, y los botones
-     rojos (devolver, borrar) y el verde siguen como estaban. Por eso aquí
-     los botones azules pasan a verde y no a rojo: un rojo más sería un
-     botón de devolver. */
+     rojos (devolver, borrar) y el verde siguen como estaban. En esta
+     página el rojo es devolver, borrar y lo vencido, y el verde es radicar
+     y OK (botón verde, RADICADA, «OK radicar», semáforo verde). Por eso los
+     botones azules y la raya de las tarjetas de cifras van en la noche de
+     pino de la cabecera, que aquí no significa nada (28-10-2026,
+     revisión: en verde, «Dejar pendiente» quedaba del color de «✔ …
+     radicar», y la raya roja iba también sobre «OK radicar»). */
   /* El cielo con la estrella va de alto a alto de la cabecera (sus 10 px
      de arriba y de abajo también), y la nieve cae lo que mide. */
   html[data-skin="navidad"] .pagina-preauditoria .dz-cielo {
@@ -808,13 +815,18 @@
   html[data-skin="navidad"] .pagina-preauditoria .paso {
     background: var(--nv-rojo);
   }
-  /* Los botones azules, verde pino (7,1 a 1); los de borde, con la letra y
-     el borde verdes sobre blanco. */
+  /* Los botones azules, en la noche de pino (15 a 1); los de borde, con la
+     letra y el borde de esa noche sobre blanco. */
   html[data-skin="navidad"] .pagina-preauditoria .btn-azul {
-    background: var(--nv-verde-hondo);
+    background: var(--nv-noche);
   }
   html[data-skin="navidad"] .pagina-preauditoria .btn-borde {
-    color: var(--nv-verde-hondo);
-    border-color: var(--nv-verde);
+    color: var(--nv-noche);
+    border-color: var(--nv-noche);
+  }
+  /* Las tarjetas de cifras: la raya de arriba, de noche de pino y no roja
+     (la sección 6 se la pone roja a las tarjetas del motor). */
+  html[data-skin="navidad"] .pagina-preauditoria .kpi {
+    border-top-color: var(--nv-noche);
   }
 }

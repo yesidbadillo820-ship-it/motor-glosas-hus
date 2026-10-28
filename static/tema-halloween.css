@@ -445,8 +445,11 @@
   }
   /* Enlaces: morados en claro (7,1 a 1); en el menú y la cabecera, que son
      de noche, lila. En oscuro se quedan como estaban: varios viven en cajas
-     blancas escritas a mano, y en lila no se leerían. */
-  html[data-skin="halloween"] body:not(.dark) a:not([class]):not(:where(#p-analizar .result-area *, #f-factura-conceptos *, .sidebar-nav *, #app > header *)) {
+     blancas escritas a mano, y en lila no se leerían.
+     En la Pre-auditoría no cambian: ahí cada enlace es un dato (el número
+     de la factura en el Consolidado, el radicado en Oficios) o va en un
+     aviso, y conserva el azul de la página (28-10-2026, revisión). */
+  html[data-skin="halloween"] body:not(.dark) a:not([class]):not(:where(#p-analizar .result-area *, #f-factura-conceptos *, .sidebar-nav *, #app > header *, .pagina-preauditoria *)) {
     color: var(--hw-morado);
   }
   html[data-skin="halloween"] :is(.sidebar-nav, #app > header) a:not([class]) {

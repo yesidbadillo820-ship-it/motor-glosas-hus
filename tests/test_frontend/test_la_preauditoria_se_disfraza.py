@@ -23,6 +23,11 @@ Pre-auditoría (static/preauditoria.html, en /preauditoria) no cargaba nada de
 - Lo que es dato no se disfraza: la tabla de facturas, las cifras y el rojo de
   «VENCIDA» y de lo vencido quedan con los mismos colores y se leen (4,5 a 1 o
   más). Al imprimir no sale nada del tema.
+- 28-10-2026 (revisión): eso se mide en todas las pestañas y en las ventanas
+  del oficio y de auditar, con sus enlaces (el número de la factura, el
+  radicado), que quedan en el azul de la página. Y ningún botón ni tarjeta toma
+  el color de un estado: aquí el rojo es devolver y lo vencido, y el verde es
+  radicar.
 
 Las pruebas de navegador abren la página en Chromium, con la API de mentiras
 (facturas inventadas, ningún paciente) y la fecha del navegador fija.
@@ -160,13 +165,71 @@ def test_la_letra_del_disfraz_se_lee(skin, nombre, letra, fondo):
     )
 
 
-def test_los_botones_azules_de_navidad_no_son_rojos():
-    """En la Pre-auditoría el rojo es de devolver y de borrar: un botón azul en rojo
-    se confundiría con ellos. En Navidad pasan a verde pino."""
-    boton = _regla(
-        'html[data-skin="navidad"] .pagina-preauditoria .btn-azul', hoja=_hoja("navidad")
-    )
-    assert boton["background"] == "var(--nv-verde-hondo)"
+def _tono(color: str) -> str:
+    """'rojo', 'verde' o '': el tono de un color, si es de los que en esta página
+    significan algo (rojo = devolver, borrar, vencido; verde = radicar, OK).
+
+    Se mira el matiz y cuánto color tiene: un color casi gris o casi negro (como la
+    noche de pino de la cabecera) no es de ninguno. El naranja de Halloween (20°)
+    tampoco es rojo.
+    """
+    r, g, b = (int(color.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
+    alto, bajo = max(r, g, b), min(r, g, b)
+    if alto - bajo < 60:
+        return ""
+    d = alto - bajo
+    if alto == r:
+        h = ((g - b) / d) % 6
+    elif alto == g:
+        h = (b - r) / d + 2
+    else:
+        h = (r - g) / d + 4
+    h = (h * 60) % 360
+    if 80 <= h <= 170:
+        return "verde"
+    if h <= 12 or h >= 340:
+        return "rojo"
+    return ""
+
+
+def test_el_tono_reconoce_los_colores_que_significan_algo():
+    """La regla de abajo, comprobada con los colores de la propia página."""
+    raiz = _root(TEXTO, ":root{")
+    assert _tono(raiz["--verde"]) == "verde"
+    assert _tono(raiz["--rojo"]) == "rojo"
+    assert _tono(raiz["--azul"]) == ""
+    # Lo que tenía la Navidad antes de la revisión del 28-10 (y que no debe volver):
+    # los botones en verde pino y la raya de las tarjetas en rojo vivo.
+    assert _tono("#166534") == "verde" and _tono("#dc2626") == "rojo"
+    # Lo de ahora y lo de Halloween no es de ninguno.
+    assert {_tono(c) for c in ("#0d2b20", "#6d28d9", "#5b21b6", "#ea580c")} == {""}
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_los_botones_y_las_tarjetas_no_toman_el_color_de_un_estado(skin):
+    """28-10-2026 (revisión): en esta página el rojo es devolver, borrar y lo vencido,
+    y el verde es radicar y OK (el botón verde, RADICADA, «OK radicar», el semáforo).
+
+    En Navidad los botones azules pasaban a verde («Dejar pendiente» quedaba del color
+    de «✔ … radicar», al lado) y la raya de las tarjetas de cifras era roja, también
+    sobre «OK radicar». Ahora van en la noche de pino de la cabecera.
+    """
+    d = f'html[data-skin="{skin}"]'
+    paleta = {k: v for k, v in _regla(d, hoja=_hoja(skin)).items() if k.startswith("--")}
+
+    def regla(sel: str) -> dict[str, str]:
+        return _regla(f"{d} .pagina-preauditoria {sel}", hoja=_hoja(skin))
+
+    colores = {
+        "fondo del botón azul": regla(".btn-azul")["background"],
+        "letra del botón de borde": regla(".btn-borde")["color"],
+        "borde del botón de borde": regla(".btn-borde")["border-color"],
+    }
+    if skin == "navidad":
+        colores["raya de las tarjetas de cifras"] = regla(".kpi")["border-top-color"]
+    for parte, valor in colores.items():
+        color = _color(valor, paleta)
+        assert _tono(color) == "", f"{skin}: {parte} es {color}, que aquí es {_tono(color)}"
 
 
 # ─── 3. En un navegador de verdad ──────────────────────────────────────────
@@ -191,6 +254,31 @@ const RESUMEN = { radicacion_facturas: 1200, radicacion_envios: 85, dgreport_fac
   radicacion_ultimo_archivo: 'RADICACION_PRUEBA.xlsx', radicacion_ultimo_cargue: '2026-10-27T15:20:00' };
 const PENDIENTES = { items, total: 12, vencidas: 5, valor_vencido: 1660000, page: 1, per_page: 50 };
 
+// 28-10-2026 (revisión): las otras pestañas y las dos ventanas, también con datos
+// inventados, para medir que sus tablas y sus enlaces no se disfrazan.
+const SEMAFOROS = ['VERDE', 'AMARILLO', 'ROJO', 'VENCIDO', 'COMPLETADO'];
+const OFICIOS = { page: 1, per_page: 20, total: 5, items: SEMAFOROS.map((s, i) => ({ id: i + 1,
+  numero_radicado: 'OF-PRUEBA-' + i, fecha_recibido: '2026-10-2' + i + 'T10:00:00', recepcionado_por: 'GESTOR DE PRUEBA',
+  auditores: ['AUDITOR UNO'], semaforo: { estado: s, dias_vencido: 3, dias_habiles_restantes: 4 },
+  envios_escritos: [{ envio: '22930' + i, total_facturas: 3, en_este_oficio: 3 }],
+  total_facturas: 3, pendientes: 1, radicar: 1, devueltas: 1, tiene_adres: i === 1 })) };
+const ESTADOS = ['NUEVA', 'EN_SUBSANACION', 'RADICADA', 'SUBSANADA', 'DEVUELTA_PEND_SUBSANACION', 'NUEVAMENTE_DEVUELTA', 'BLOQUEADA_LIMITE'];
+const FACTURAS = ESTADOS.map((e, i) => ({ id: i + 1, factura: 'PRUEBA' + (200 + i), envio: '22940' + i,
+  entidad: 'EPS UNO', valor: 100000 * (i + 1), correo_fe: 'SI', estado: e, ronda: 1, num_subsanacion: 0,
+  num_devoluciones: i % 3, max_devoluciones: 3, auditor: 'AUDITOR UNO' }));
+const CONSOLIDADO = { items: FACTURAS, total: 7, page: 1, per_page: 50 };
+const OFICIO_1 = Object.assign({}, OFICIOS.items[0], { devueltas_sin_oficio: 1, facturas: FACTURAS.slice(0, 4) });
+const FACTURA_1 = Object.assign({}, FACTURAS[0], { resultado: 'PENDIENTE', observaciones: '' });
+const DEVOLUCIONES = { page: 1, per_page: 20, total: 3, items: [0, 1, 2].map((i) => ({ id: i + 1,
+  consecutivo: 'DEV-PRUEBA-' + i, fecha_generado: '2026-10-2' + i + 'T10:00:00', oficio_radicado: 'OF-PRUEBA-' + i,
+  total_facturas: 2, total_valor: 300000, generado_por: 'GESTOR DE PRUEBA', pdf_url: '/x.pdf' })) };
+const ESTADISTICAS = { total_facturas: 40, auditadas: 30, pendientes: 10, radicar: 18, devueltas: 9, subsanadas: 3,
+  nuevamente_devueltas: 2, valor_total: 12345678, max_devoluciones: 3,
+  semaforo_oficios: { VERDE: 2, AMARILLO: 1, ROJO: 1, VENCIDO: 1, COMPLETADO: 3 },
+  por_auditor: [{ auditor: 'AUDITOR UNO', radicar: 9, devueltas: 4, pendientes: 2, valor: 100 }],
+  por_entidad: [{ entidad: 'EPS UNO', radicar: 9, devueltas: 5, pendientes: 3, valor: 100 }],
+  reincidentes: [{ factura: 'PRUEBA300', veces_devuelta: 3 }, { factura: 'PRUEBA301', veces_devuelta: 1 }] };
+
 async function contexto(nav, opciones) {
   const ctx = await nav.newContext(Object.assign({ viewport: { width: 1440, height: 900 } }, opciones || {}));
   await ctx.addInitScript(() => {
@@ -214,6 +302,12 @@ async function contexto(nav, opciones) {
     const json = (d) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) });
     if (u.pathname === '/preauditoria/fuentes/resumen') return json(RESUMEN);
     if (u.pathname === '/preauditoria/fuentes/pendientes-facturacion') return json(PENDIENTES);
+    if (u.pathname === '/preauditoria/oficios') return json(OFICIOS);
+    if (u.pathname === '/preauditoria/oficios/1') return json(OFICIO_1);
+    if (u.pathname === '/preauditoria/consolidado') return json(CONSOLIDADO);
+    if (u.pathname === '/preauditoria/facturas/1') return json(FACTURA_1);
+    if (u.pathname === '/preauditoria/oficios-devolucion') return json(DEVOLUCIONES);
+    if (u.pathname === '/preauditoria/estadisticas') return json(ESTADISTICAS);
     return json({});
   });
   return ctx;
@@ -245,8 +339,10 @@ function estado() {
   };
 }
 
-// La letra de los datos: la tabla de facturas y las cifras, con su fondo de verdad.
-function datos() {
+// La letra de los datos (lo que nombra `sel`), con su fondo de verdad. En Fuentes:
+// la tabla de facturas y las cifras.
+const SEL_FUENTES = '#tb-pendientes-fact td, #v-fuentes th, #pf-resumen .kpi .v, #pf-resumen .kpi .l, #src-resumen .kpi .v';
+function datos(sel) {
   const rgba = (c) => { const m = String(c).match(/rgba?\(([^)]+)\)/); const p = m[1].split(',').map(parseFloat); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
   const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
   const fondo = (el) => {
@@ -264,14 +360,46 @@ function datos() {
   };
   const hex = (c) => '#' + [c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
   const salida = [];
-  const sel = '#tb-pendientes-fact td, #v-fuentes th, #pf-resumen .kpi .v, #pf-resumen .kpi .l, #src-resumen .kpi .v';
   document.querySelectorAll(sel).forEach((el, i) => {
     const letra = rgba(getComputedStyle(el).color), f = fondo(el);
     const l1 = lum(letra), l2 = lum(f);
-    salida.push({ i, texto: el.textContent.trim().slice(0, 24), clase: el.parentElement.className || el.tagName,
+    salida.push({ i, texto: el.textContent.trim().slice(0, 24), clase: el.parentElement.className || el.tagName, enlace: el.tagName === 'A',
       letra: hex(letra), fondo: hex(f), contraste: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) });
   });
   return salida;
+}
+
+// Los botones (menos el verde de radicar y el rojo de devolver o borrar) y la raya de
+// las tarjetas de cifras no pueden tomar el color de un estado: en esta página el
+// rojo es devolver, borrar y lo vencido, y el verde es radicar y OK. Un color casi
+// gris o casi negro no es de ninguno, y el naranja de Halloween (20°) no es rojo.
+function tonos() {
+  const rgba = (c) => { const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map(parseFloat); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+  const tono = (c) => {
+    const alto = Math.max(c.r, c.g, c.b), bajo = Math.min(c.r, c.g, c.b), d = alto - bajo;
+    if (d < 60) return '';
+    let h = alto === c.r ? ((c.g - c.b) / d) % 6 : alto === c.g ? (c.b - c.r) / d + 2 : (c.r - c.g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    return h >= 80 && h <= 170 ? 'verde' : (h <= 12 || h >= 340) ? 'rojo' : '';
+  };
+  const malos = [];
+  const mirar = (el, parte, valor) => {
+    const c = rgba(valor);
+    if (!c || c.a < 0.5) return;
+    const t = tono(c);
+    if (t) malos.push((el.textContent.trim() || el.className) + ' · ' + parte + ' ' + valor + ' (' + t + ')');
+  };
+  let botones = 0, tarjetas = 0;
+  document.querySelectorAll('.btn').forEach((b) => {
+    if (b.matches('.btn-verde, .btn-rojo') || /color/.test(b.getAttribute('style') || '')) return;
+    botones++;
+    const cs = getComputedStyle(b);
+    mirar(b, 'fondo', cs.backgroundColor);
+    mirar(b, 'letra', cs.color);
+    if (cs.borderTopStyle !== 'none' && parseFloat(cs.borderTopWidth) > 0) mirar(b, 'borde', cs.borderTopColor);
+  });
+  document.querySelectorAll('.kpi').forEach((k) => { tarjetas++; mirar(k, 'raya', getComputedStyle(k).borderTopColor); });
+  return { malos, botones, tarjetas };
 }
 
 // Lo que se ve al imprimir (o lo que el tema podría cambiar).
@@ -319,7 +447,7 @@ function cielo() {
   let nav;
   try { nav = await playwright.chromium.launch(); }
   catch (e) { console.log(JSON.stringify({ sin: 'chromium' })); return; }
-  const salida = { fechas: {}, datos: {}, aspecto: {}, imprimir: {}, celular: {}, cielo: {}, quieto: {} };
+  const salida = { fechas: {}, datos: {}, aspecto: {}, imprimir: {}, celular: {}, cielo: {}, quieto: {}, pestanas: {}, tonos: {} };
 
   // La fecha elige el tema, como en el motor.
   for (const fecha of ['2026-10-24', '2026-10-28', '2026-10-31', '2026-11-01', '2026-11-15', '2026-12-25', '2026-12-31', '2027-01-01', '2027-01-03']) {
@@ -333,7 +461,7 @@ function cielo() {
   for (const [como, fecha, busqueda] of [['sin', '2026-11-15', '?festivo=off'], ['halloween', '2026-10-28', ''], ['navidad', '2026-11-15', '']]) {
     const ctx = await contexto(nav);
     const page = await abrir(ctx, fecha, busqueda);
-    salida.datos[como] = await page.evaluate(datos);
+    salida.datos[como] = await page.evaluate(datos, SEL_FUENTES);
     salida.aspecto[como] = await page.evaluate(aspecto);
     salida.cielo[como] = {};
     for (const ancho of [1024, 1280, 1366, 1440, 1920]) {
@@ -344,6 +472,44 @@ function cielo() {
     await page.emulateMedia({ media: 'print' });
     await page.waitForTimeout(300);
     salida.imprimir[como] = await page.evaluate(aspecto);
+    await ctx.close();
+  }
+
+  // 28-10-2026 (revisión): las otras pestañas y las dos ventanas. Sus tablas y sus
+  // enlaces (el número de la factura, el radicado del oficio, «No soy yo»), con y
+  // sin tema; y los botones y las tarjetas de cada una.
+  const PESTANAS = [
+    ['oficios', '#tb-oficios td.mono a', '#tb-oficios td, #tb-oficios td a, #tb-oficios .sem'],
+    ['consolidado', '#tb-consolidado td.mono a', '#tb-consolidado td, #tb-consolidado td a, #tb-consolidado .chip'],
+    ['devoluciones', '#tb-devoluciones td.mono', '#tb-devoluciones td'],
+    ['stats', '#tb-reincidentes td.mono', '#tb-reincidentes td, #tb-reincidentes .chip, #st-kpis .kpi .v, #st-kpis .kpi .l, #st-semaforo .kpi .v'],
+  ];
+  for (const [como, fecha, busqueda] of [['sin', '2026-11-15', '?festivo=off'], ['halloween', '2026-10-28', ''], ['navidad', '2026-11-15', '']]) {
+    const ctx = await contexto(nav);
+    const page = await abrir(ctx, fecha, busqueda);
+    const medidas = {};
+    const vistas = [await page.evaluate(tonos)];
+    for (const [tab, espera, sel] of PESTANAS) {
+      await page.click('.tabs button[data-v="' + tab + '"]');
+      await page.waitForSelector(espera);
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(250);
+      medidas[tab] = await page.evaluate(datos, sel);
+      vistas.push(await page.evaluate(tonos));
+    }
+    await page.evaluate(() => abrirOficio(1));
+    await page.waitForSelector('#m-oficio.on #mo-cuerpo table td');
+    await page.waitForTimeout(250);
+    medidas.ventana_oficio = await page.evaluate(datos, '#mo-cuerpo td, #mo-cuerpo td .chip, #mo-cuerpo .sem, #mo-cuerpo .aviso a');
+    vistas.push(await page.evaluate(tonos));
+    await page.evaluate(() => cerrarModal('m-oficio'));
+    await page.evaluate(() => abrirAuditar(1));
+    await page.waitForSelector('#m-auditar.on #au-botones');
+    await page.waitForTimeout(250);
+    medidas.ventana_auditar = await page.evaluate(datos, '#ma-cuerpo .chip, #ma-cuerpo .aviso, #ma-cuerpo .aviso a');
+    vistas.push(await page.evaluate(tonos));
+    salida.pestanas[como] = medidas;
+    salida.tonos[como] = vistas;
     await ctx.close();
   }
 
@@ -523,6 +689,57 @@ def test_en_el_navegador_lo_que_es_dato_no_se_disfraza(en_el_navegador, skin):
         assert b["contraste"] >= 4.5, f"{skin}: «{b['texto']}» da {b['contraste']:.2f}"
     # La fila de lo vencido sigue rosada.
     assert {c["fondo"] for c in vencidas} == {"#fde8e6"}
+
+
+# Cuántos enlaces hay en cada parte: el radicado de los 5 oficios, el número de las 7
+# facturas del Consolidado y «No soy yo — cambiar de usuario» en cada ventana.
+_ENLACES = {
+    "oficios": 5,
+    "consolidado": 7,
+    "devoluciones": 0,
+    "stats": 0,
+    "ventana_oficio": 1,
+    "ventana_auditar": 1,
+}
+
+
+@pytest.mark.parametrize("donde", list(_ENLACES))
+@pytest.mark.parametrize("skin", SKINS)
+def test_en_el_navegador_las_tablas_de_cada_pestana_no_se_disfrazan(en_el_navegador, skin, donde):
+    """28-10-2026 (revisión): la prueba de arriba solo medía la tabla de Fuentes.
+
+    En el Consolidado y en Oficios, el número de cada factura y el radicado de cada
+    oficio son enlaces, y la regla de los enlaces del motor los ponía verdes en
+    Navidad (el verde de RADICADA) y morados en Halloween. Ahora se miden todas las
+    pestañas y las dos ventanas: mismos colores que sin tema, y el enlace en el azul
+    de la página.
+    """
+    sin = en_el_navegador["pestanas"]["sin"][donde]
+    con = en_el_navegador["pestanas"][skin][donde]
+    assert len(con) == len(sin) > 0, f"{donde}: no se midió nada"
+    for a, b in zip(sin, con):
+        assert (b["texto"], b["letra"], b["fondo"]) == (a["texto"], a["letra"], a["fondo"]), (
+            f"{skin}, {donde}: «{b['texto']}» {a['letra']}/{a['fondo']} → {b['letra']}/{b['fondo']}"
+        )
+    enlaces = [c for c in con if c["enlace"]]
+    assert len(enlaces) == _ENLACES[donde], f"{donde}: {[e['texto'] for e in enlaces]}"
+    for e in enlaces:
+        assert e["letra"] == "#0b3d91", (
+            f"{skin}, {donde}: el enlace «{e['texto']}» va en {e['letra']}"
+        )
+        assert e["contraste"] >= 4.5, f"{skin}, {donde}: «{e['texto']}» da {e['contraste']:.2f}"
+
+
+@pytest.mark.parametrize("como", ["sin", *SKINS])
+def test_en_el_navegador_ningun_boton_ni_tarjeta_toma_el_color_de_un_estado(en_el_navegador, como):
+    """28-10-2026 (revisión): en Navidad, «Dejar pendiente» quedaba verde al lado de
+    «✔ Soportes completos — radicar», y las tarjetas de cifras llevaban una raya roja,
+    también «OK radicar». Se miran todas las pestañas y las dos ventanas."""
+    vistas = en_el_navegador["tonos"][como]
+    assert sum(v["botones"] for v in vistas) >= 40, "se miraron los botones de todas las vistas"
+    assert sum(v["tarjetas"] for v in vistas) >= 10, "y las tarjetas de cifras"
+    malos = sorted({m for v in vistas for m in v["malos"]})
+    assert not malos, f"{como}: {malos}"
 
 
 @pytest.mark.parametrize("skin", SKINS)

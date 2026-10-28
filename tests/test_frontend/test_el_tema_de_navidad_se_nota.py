@@ -707,6 +707,11 @@ def test_lo_quitado_dura_toda_la_temporada_mas_larga():
     Se recorren tres años, día por día: ninguna temporada dura más que el
     tope, y la misma no vuelve antes de que el tope se cumpla (lo quitado un
     año no apaga la del año siguiente).
+
+    28-10-2026 (revisión): lo segundo se medía de un comienzo de temporada al
+    siguiente (365 días), y con un tope de 320 la prueba seguía verde. Lo que
+    cuenta es el último día en que se puede quitar (el 31-12) hasta el primero
+    de la siguiente (el 1-11): 305 días. Ahora se mide así.
     """
     pasos = (
         "const dias = [];"
@@ -732,9 +737,26 @@ def test_lo_quitado_dura_toda_la_temporada_mas_larga():
     for tema, ini, fin in temporadas:
         assert fin - ini <= tope, f"{tema} dura {fin - ini + 1} días y lo quitado, {tope}"
     for tema in {t for t, _, _ in temporadas}:
-        inicios = [ini for t, ini, _ in temporadas if t == tema]
-        for antes, despues in zip(inicios, inicios[1:]):
-            assert despues - antes > tope, f"{tema} vuelve antes de que se venza lo quitado"
+        del_tema = [(ini, fin) for t, ini, fin in temporadas if t == tema]
+        for (_, fin_anterior), (inicio_siguiente, _) in zip(del_tema, del_tema[1:]):
+            # Quitado el último día de una temporada, el primero de la siguiente
+            # ya tiene que haberse vencido.
+            assert inicio_siguiente - fin_anterior > tope, (
+                f"{tema}: quitado el último día, sigue quitado cuando vuelve "
+                f"({inicio_siguiente - fin_anterior} días y lo quitado dura {tope})"
+            )
+
+
+def test_quitada_el_ultimo_dia_vuelve_al_ano_siguiente():
+    """28-10-2026 (revisión): la Navidad quitada el 31-12 sale el 1-11 del año
+    siguiente, aunque el navegador no haya abierto el motor entre medio (lo guardado
+    no se alcanzó a borrar con el Año Nuevo)."""
+    e = _correr(
+        "reiniciar('', 'off:navidad:2026-12-31'); aplicarTemaFestivo(); salida.e = estado();",
+        hoy=(2027, 10, 1),
+    )["e"]
+    assert e["skin"] == "navidad"
+    assert e["guardado"] is None, "lo guardado se borra"
 
 
 def test_quitar_una_vista_previa_no_apaga_la_temporada():

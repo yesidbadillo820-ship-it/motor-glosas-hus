@@ -2447,10 +2447,18 @@ preguntarle a los PDF (MP-09).
     - en la Pre-auditoría, lo que es dato no se disfraza: la tabla de
       facturas, las cifras de las tarjetas, el semáforo y el rojo de lo
       vencido quedan con sus colores de siempre; las tarjetas solo llevan el
-      borde del tema;
-    - los botones azules de la Pre-auditoría pasan a morado en Halloween y a
-      verde pino en Navidad, no a naranja ni a rojo: ahí el rojo es de
-      devolver y de borrar;
+      borde del tema. Tampoco los enlaces de las tablas (el número de la
+      factura en el Consolidado, el radicado en Oficios) ni el de «No soy
+      yo»: quedan en el azul de la página (revisión del 28-10; antes se
+      ponían verdes en Navidad y morados en Halloween);
+    - los botones azules de la Pre-auditoría pasan a morado en Halloween y,
+      en Navidad, a la noche de pino de la cabecera (verde casi negro); la
+      raya de las tarjetas de cifras, en Navidad, también va en esa noche.
+      En esa página el rojo es devolver, borrar y lo vencido, y el verde es
+      radicar y OK. En la revisión del 28-10 se vio que en verde pino
+      «Dejar pendiente» quedaba del color de «✔ … radicar», a su lado, y que
+      la raya roja iba también sobre «OK radicar». Los títulos y el número
+      de cada paso siguen en rojo navideño: son encabezados, no un estado;
     - la Pre-auditoría solo cambia con los temas que traen disfraz
       (Halloween y Navidad); con los demás (Año Nuevo, San Valentín…) sigue
       como siempre;
