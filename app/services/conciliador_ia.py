@@ -66,10 +66,10 @@ _CONTRAARGUMENTOS_PLANTILLA = {
             # 28-10-2026: decía «Circular 030/2013: …». Esa circular es de
             # aclaración de cartera y no trata de errores formales (texto
             # oficial, normograma de la Supersalud): se quitó la cita.
+            # P-134 (MG-16: Yesid delegó en Claude las preguntas abiertas del motor, 28-10-2026): «los errores formales son subsanables, no causan
+            # glosa válida» no tiene norma que lo diga: se quitó.
             "respuesta_sugerida": (
-                "Los errores formales son subsanables, "
-                "no causan glosa válida. La prestación efectiva del "
-                "servicio genera obligación de pago."
+                "La prestación efectiva del servicio genera obligación de pago."
             ),
         },
     ],

@@ -1614,18 +1614,50 @@ def nota_de_ubicacion_sin_hallar(item: dict, ubicacion: dict | None) -> str:
     )
 
 
-def aviso_de_ubicaciones(items: list[dict]) -> str:
+def aviso_de_ubicaciones(items: list[dict], sin_buscar: bool = False) -> str:
     """El aviso del motor (con la marca de `marcas_de_bloqueo` que deja el escrito
     NO LISTO) para las frases de `ubicaciones_sin_hallar`. Va en un solo renglón:
-    la voz del motor se quita del papel renglón por renglón."""
+    la voz del motor se quita del papel renglón por renglón. `sin_buscar`: las de
+    `ubicaciones_sin_buscar`, en una glosa que no busca en Y: (P-128)."""
     from html import escape
 
     frases = " · ".join(f"«{escape(x['frase'])}»" for x in items)
+    if sin_buscar:
+        return (
+            "⛔ CONFIRME ESTE DATO ANTES DE RADICAR: la IA escribió el archivo y la página de "
+            "un soporte, y en esta glosa el motor no busca en los PDF radicados en Y:, así que "
+            f"no lo comprobó. El motor no cambió el texto: {frases}. Compruébelo en el "
+            "soporte, o quítelo."
+        )
     return (
         "⛔ CONFIRME ESTE DATO ANTES DE RADICAR: la IA escribió una ubicación que el motor "
         f"no halló en los PDF radicados en Y:, y el motor no cambió el texto: {frases}. "
         "Corríjala con el archivo y la página de «Lo que el escrito cita», o quítela."
     )
+
+
+# 28-10-2026 (MG-16: Yesid delegó en Claude las preguntas abiertas del motor;
+# P-128). En una glosa que no busca en Y: (una CL de estancia), la IA puede escribir
+# «LA EPICRISIS OBRA EN EL ARCHIVO HEV_…PDF, PÁGINA 2» con la forma de P-117, y nadie
+# lo comprueba. La salida mínima que se propuso: frenar solo esa forma (un PDF
+# nombrado con su página), sin leer los PDF. Un folio suelto («FOLIO 25 DE LA
+# HISTORIA») no cuenta: en una CL es normal citar lo que la IA sí leyó.
+_RE_FORMA_DE_P117 = re.compile(
+    r"\bOBRAN?\s+EN\s+EL\s+ARCHIVO\s+[«\"]?[A-Z0-9][\w\- ]{2,80}?\.PDF[»\"]?\s*,?\s*"
+    r"(?:P[ÁA]GINAS?|P[ÁA]GS?\.?|FOLIOS?|FLS?\.?)\s+(?:N[UÚ]MERO\s+)?\d+",
+    re.IGNORECASE,
+)
+
+
+def ubicaciones_sin_buscar(argumento: str) -> list[dict]:
+    """[{frase, lugar}] de cada frase con la forma de P-117 en una glosa en la que el
+    motor no buscó en Y:. No cambia nada: es para frenar, como `ubicaciones_sin_hallar`."""
+    items: list[dict] = []
+    for frase in re.split(r"(?<=[.;])\s+(?=[A-ZÁÉÍÓÚÑ«])", str(argumento or "")):
+        m = _RE_FORMA_DE_P117.search(frase)
+        if m:
+            items.append({"frase": frase.strip(), "lugar": m.group(0)})
+    return items
 
 
 def siguen_en_el_escrito(items: list[dict], escrito: str | None) -> list[dict]:

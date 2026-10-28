@@ -1880,6 +1880,77 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     «otro». También corrige solo el índice que ya estaba guardado.
   *(28-10-2026 · chat · `bitacora/2026-10-28_…plantillas-de-soportes…`)*
 
+- **MG-15 · La tanda de la batería del 28-10 (73 de 100 a mano).** Yesid,
+  28-10-2026: «dale, haz la tanda de la batería». → *Sin preguntar:* así.
+
+  Cómo quedó aplicado (lo propuso Claude):
+  - **«DISPONE DE» afirma el soporte.** «EL HOSPITAL DISPONE DEL INFORME» y
+    «DISPONE DE LA DOCUMENTACIÓN REQUERIDA» (N24-1 y N24-3) entran en el freno de
+    los soportes afirmados sin soportes a la vista (la decisión del 09-10, «NO
+    LISTO»). «LA NORMA DISPONE QUE…» no cuenta.
+  - **El artículo que no existe se dice.** Si la entidad cita un artículo que no
+    existe (N15: el 30 de la Ley 1751, que termina en el 26) y el escrito no lo
+    dice, se le pide a la IA un segundo intento. Si insiste, el escrito queda NO
+    LISTO con «⛔ CONFIRME ESTE DATO ANTES DE RADICAR», sin tocar el texto.
+  - **La entidad se nombra.** Si el escrito no nombra a la entidad que glosó, eso
+    va en el pedido del segundo intento cuando ya hay otro motivo para pedirlo.
+    Sola no paga una llamada más: los escritos que copian una plantilla del banco
+    nunca la nombran. No deja el escrito NO LISTO.
+  *(28-10-2026 · chat · `bitacora/2026-10-28_…tanda-de-la-bateria…`)*
+
+- **MG-16 · Las preguntas abiertas del motor, delegadas en Claude.** Yesid,
+  28-10-2026: «despues de ya 1030 PR ya creo que estas preguntas las tienes muy
+  claras y ya sabes que debes actuar, corregir, anexar y demas». Se refería a
+  P-125 a P-139 y al choque de MG-01 con MG-03. → *Sin preguntar:* así.
+
+  Lo que escogió Claude en cada una, por esa delegación. En todas fue la opción
+  que no inventa nada y no deja pasar lo que la entidad pueda usar en contra:
+  - **P-125, P-126, P-127 y P-130** (qué y cuánto se lee de Y:): se quedan como
+    estaban. Se leen hasta 25 PDF, con plazo y 4 hilos. Un archivo propio
+    escaneado no da página. La epicrisis dentro de otro archivo se nombra solo
+    con su título y el CUPS en la misma página. Se buscan el archivo propio de la
+    Res. 2284 y el título con el CUPS.
+  - **P-128:** en una glosa que no busca en Y:, la frase con la forma de P-117
+    («… OBRA EN EL ARCHIVO X.PDF, PÁGINA n») se frena: NO LISTO, sin tocar el
+    texto. Un folio suelto no.
+  - **P-129:** el folio que da la evidencia forense del propio motor vale sin
+    frenarse.
+  - **P-131:** sin ninguna fecha del servicio, MG-12 vale también con el contrato
+    de hoy vigente.
+  - **P-132:** lo que el escrito le atribuye a la Res. 2284 y su texto oficial no
+    dice deja el escrito NO LISTO, como toda cita grave. Para que el motor no lo
+    enseñe, la frase que le da a la IA (P-53) ya no dice «la carga de la EPS de
+    especificar y probar su objeción (Res. 2284/2023 Anexo Técnico 1)». Ahora
+    dice «el deber de la EPS de especificar su objeción con una causal del Manual
+    Único de Glosas (Res. 2284/2023)». Con el documento ya precisado, no queda
+    carga: solo se ofrece.
+  - **P-133:** el aviso del valor objetado bajo se queda en el 1 %, y no sale en
+    las glosas de tarifa (TA), donde lo objetado suele ser la diferencia.
+  - **P-134:** el texto fijo de Salud Total (FACTURACIÓN) y la respuesta sugerida
+    del conciliador ya no dicen que «los errores formales son subsanables y no
+    constituyen causal de glosa»: ninguna norma lo dice.
+  - **P-135:** sin ninguna fecha del servicio, el recuadro del papel dice «NO
+    DETERMINADO» también con el contrato de hoy vigente, aunque la IA haya
+    escrito el contrato.
+  - **P-136:** lo que cuenta como condicional en el freno del cobro doble se queda
+    como lo dejó la segunda verificación.
+  - **P-137:** el corrector se queda con la lista fija de erratas que no dejan
+    duda. Salieron las dos que escogían la palabra: «DISCUERNE» y «SUJETIVA AL…».
+    Lo corregido sigue en «lo que el motor corrigió».
+  - **P-138:** de la SO-G01 se quitan la frase «… EN FOLIO/SECCIÓN DISTINTA A LA
+    REVISADA» y la sentencia «CSJ — SC-1990 DE 2024». La SO-G09, que se funda en
+    esa sentencia, no se sirve. Ningún ejemplo que las traiga se sirve, venga de
+    donde venga. Al arrancar, la SO-G01 vieja de la base del PC se cambia por la
+    del archivo.
+  - **P-139:** en la tabla del papel, el PDE se llama «Evidencia del envío del
+    trámite respectivo» (Anexo Técnico 2 de la Res. 2284).
+  - **MG-01 contra MG-03:**
+    - en el cobro doble y en las cantidades manda MG-01: decir que la EPS no
+      probó el hecho es negarlo;
+    - en las demás glosas rige MG-03: lo negado no es afirmar un soporte.
+    El código ya hacía eso.
+  *(28-10-2026 · chat · `bitacora/2026-10-28_…preguntas-delegadas…`)*
+
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
 - **MC-01 · La frase del acta la arma el motor.** En TEXTO DE LA CONCILIACIÓN
@@ -3467,6 +3538,12 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   (N06, N14). Hace falta una sola regla: o con esa fecha se toma el servicio como
   posterior, o sin fecha del servicio no se afirma la vigencia. *Mientras tanto:*
   como está. *(13-10-2026 · batería 9c39ebc3, BA-08 y BB-17 · decide Yesid)*
+  → *Yesid, 28-10-2026, a «¿la fecha de radicación vale como fecha del
+  servicio?»: «no». La fecha del servicio es la del RIPS; con solo la radicación
+  o la recepción el escrito no afirma la vigencia ni la tarifa del contrato
+  (MG-12). Cómo se aplica lo propuso Claude: el RIPS va primero y la del
+  formulario solo escoge el contrato cuando no hay RIPS. Falta aplicarlo
+  (bitácora `2026-10-28_1650_…`, PENDIENTE).*
 - **P-46 · Norma derogada: sin fecha, y dentro de una cláusula del contrato.**
   (a) Sin la fecha del servicio, la Res. 3047 sale como aviso MEDIA y el escrito
   LISTO (N14-3). ¿Se queda así, se avisa en «antes de radicar» como dato que
@@ -3561,6 +3638,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   carga se queda (sin el «especificar», porque ya especificó, y sin el art. 57,
   que no trata de la carga). *(13-10-2026 · revisión en contra, R5-05 · decide
   Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-54 · El argumento de «no es exigible» cuando el motor no sabe.** Por MG-04,
   la IA lo recibe solo si el documento que pide la entidad NO está en el Anexo 1
   para ese servicio. Cuando el motor no sabe de qué servicio se trata (N21), o no
@@ -3745,6 +3823,7 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   el contrato de hoy siga vigente. ¿Se queda así? ¿O solo cuando el contrato de
   hoy empezó después de la fecha de radicación? *Mientras tanto:* así.
   *(28-10-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-132 · Una atribución a la Res. 2284 que su texto no tiene, pero que la
   calificación a mano tomó por defecto menor.** Batería del 28-10, N14 vuelta 2
   (8 de 10): «LA RESOLUCIÓN 2284/2023 …, QUE ESTABLECE LAS CAUSALES DE GLOSA Y
@@ -3772,6 +3851,7 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
     atribuírselas es falso? *Mientras tanto:* así, las dos formas con veredicto
     distinto. *(28-10-2026, segunda verificación · lo propuso Claude · decide
     Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-133 · El aviso del valor objetado bajo: el umbral y las glosas de tarifa.**
   Caso 2 (POLICÍA, resonancia, «$ 640.00»): desde el 28-10 la pantalla avisa
   «Revise el valor objetado… ¿Quiso decir $ 640.000?» cuando lo objetado es menos
@@ -3781,6 +3861,7 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   avisar en una glosa de tarifa (TA), donde lo objetado es la diferencia y puede
   ser pequeña de verdad? *Mientras tanto:* 1 %, en todas las causales.
   *(28-10-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-134 · El texto fijo de Salud Total para FACTURACIÓN, sin norma.** Decía que
   la Circular 030 de 2013 hace subsanables los errores formales; la 030 trata del
   procedimiento de aclaración de cartera y depuración de cuentas, y no lo dice. El
@@ -3790,6 +3871,7 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   ÍNTEGRO. CARTERA@HUS.GOV.CO» (`salud_total_service.py`). ¿Se deja así, sin norma? ¿Se le pone la norma que sí lo diga (cuál)?
   ¿O se quita esa frase? *Mientras tanto:* así, sin norma. *(28-10-2026 · lo
   propuso Claude · decide Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-135 · El recuadro sin fecha cuando el contrato de hoy está vigente.** En el
   caso 6, sin fechas, la casilla del contrato dice ahora «NO DETERMINADO (FALTA LA
   FECHA DEL SERVICIO)», como cuando el contrato ya terminó, para no afirmar lo que
@@ -3799,6 +3881,7 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   DETERMINADO, o el contrato de hoy con una nota («si el servicio es desde el
   15-04-2026»)? *Mientras tanto:* NO DETERMINADO. *(28-10-2026 · lo propuso
   Claude · decide Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-136 · Qué cuenta como «dicho en condicional» en el freno del cobro doble
   (MG-01).** MG-01 dice que no cuenta lo dicho en condicional, con el ejemplo «si
   no hay duplicidad, anexará el registro». El motor, desde el 30-09, solo toma por
@@ -3819,6 +3902,7 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   formas («Y, DE CONFIRMARSE QUE NO EXISTE DUPLICIDAD, …»), donde hoy solo valen «SI»
   y «EN CASO DE»? *Mientras tanto:* así. *(28-10-2026 · lo propuso Claude · decide
   Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-137 · El corrector de palabras mal escritas cambia el escrito que se
   radica.** Desde el 28-10, el motor corrige en el escrito de la IA una lista fija
   de erratas que se vieron de verdad, cada una con dónde se vio
@@ -3833,6 +3917,7 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   APRECIACIÓN SUJETIVA AL MARGEN» quería decir «SUBJETIVA» y no se toca). ¿Se
   quedan la lista y esas dos? ¿O el motor solo avisa y usted corrige? *Mientras
   tanto:* se corrige y se avisa. *(28-10-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 
 Las cuatro que siguen salieron el 28-10-2026 de la revisión de la batería de
 casos súper difíciles (`bitacora/2026-10-28_1614_bateria-de-casos-super-dificiles-de-la-ia.md`).
@@ -4220,6 +4305,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   es lo seguro: nombra menos, no de más.
   *Mientras tanto:* así. *(27-10-2026 y 28-10-2026 · lo propuso Claude · confirma
   Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-125 · Cuánto se lee de Y: en cada glosa.** Hasta 25 PDF, ninguno de más
   de 15 MB y 10 segundos. Las glosas de la misma factura usan lo ya leído.
   Medido en el contenedor, en disco local: 25 PDF de prueba (865 páginas,
@@ -4301,6 +4387,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - a 0,15 s y con el share normal, 8 de 8 completas, como antes. Con PDF de
     tamaño real (22 PDF, 802 páginas), 4, 5 y 8 filas completas.
   *(28-10-2026 · lo propuso Claude)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-126 · Un soporte que está en Y: con su propio archivo, pero escaneado.**
   Si el EPI existe y no tiene capa de texto, no da página. Entonces el escrito
   ofrece la epicrisis («EL HOSPITAL PONE A DISPOSICIÓN…», como manda P-117),
@@ -4308,6 +4395,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   nombra el archivo sin la página («LA EPICRISIS OBRA EN EL ARCHIVO EPI_…»)?
   *Mientras tanto:* lo de P-117: la frase de MG-02 y la nota «Revise».
   *(27-10-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-127 · La epicrisis hallada como página dentro de otro archivo que no es
   el HEV** (un resultado, una descripción quirúrgica), sin archivo EPI. Yesid
   decidió el caso del HEV («Se quita, pero queda para revisar», MP-13, y desde el
@@ -4316,6 +4404,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   en el bot; si no, la ofrece con la frase de MG-02. En los dos casos el «⛔ NO
   RADICAR TODAVÍA … hace falta la epicrisis» se queda, y el auditor decide.
   *(27-10-2026 y 28-10-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-128 · La ubicación que escribe la IA en una glosa que no busca en Y:.**
   «Frenar, no corregir» (MP-13) se aplica en las glosas que piden un soporte:
   ahí el motor lee Y: y sabe qué halló. En una glosa que no lo pide (por
@@ -4327,6 +4416,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   de P-117 («… OBRA EN EL ARCHIVO <PDF de Y:>, PÁGINA n …»), sin leer los PDF.
   ¿Se frena? *Mientras tanto:* no se frena, como antes. *(28-10-2026 · lo
   encontró la cuarta revisión en contra · decide Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-129 · El folio que trae el mapa del auditor forense.** La regla
   8.septdecies del prompt le pide a la IA citar el folio del mapa forense («… EN
   LA DESCRIPCIÓN QUIRÚRGICA, FOLIO 47, …»), y ese mapa lo arma el motor leyendo
@@ -4336,6 +4426,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   frena; con el archivo, se juzga contra lo que halló la pantalla, como siempre.
   No cuenta el mapa que arma Groq con el texto, que no es evidencia de folios.
   *(28-10-2026 · lo propuso Claude · confirma Yesid)*
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 
 ### Consulta Normativa y Liquidador de tarifas
 
@@ -4417,7 +4508,28 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   Mientras tanto: la SO-G09 se sirve solo si la glosa habla de la carga de la
   prueba o es genérica, y la SO-G01 solo si habla de la historia clínica (MG-14).
   Lo propuso Claude, 28-10-2026.
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 - **P-139 · El PDE en la tabla de soportes del papel.** La tabla lo llama
   «Soporte de estancia». El Anexo Técnico 2 de la Res. 2284/2023 lo llama
   «Evidencia del envío del trámite respectivo». ¿Se corrige el nombre?
   Mientras tanto: como está. Lo vio Claude el 28-10-2026, sin tocarlo.
+  → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
+- **P-140 · La CO-G05 cita entre comillas el art. 8 de la Ley 1751 con otras
+  palabras.** La plantilla dice: «LOS SERVICIOS DE SALUD DEBEN PRESTARSE DE MANERA
+  COMPLETA PARA PREVENIR, PALIAR O CURAR LA ENFERMEDAD…». El texto oficial
+  (Secretaría del Senado, `ley_1751_2015.html`, consultado el 28-10-2026) dice:
+  «ARTÍCULO 8o. LA INTEGRALIDAD. Los servicios y tecnologías de salud deberán ser
+  suministrados de manera completa para prevenir, paliar o curar la enfermedad,
+  con independencia del origen de la enfermedad o condición de salud, del sistema
+  de provisión, cubrimiento o financiación definido por el legislador. No podrá
+  fragmentarse la responsabilidad en la prestación de un servicio de salud
+  específico en desmedro de la salud del usuario. En los casos en los que exista
+  duda sobre el alcance de un servicio o tecnología de salud cubierto por el
+  Estado, se entenderá que este comprende todos los elementos esenciales para
+  lograr su objetivo médico respecto de la necesidad específica de salud
+  diagnosticada.» ¿Se corrige la cita de la CO-G05 con el texto oficial?
+  Mientras tanto: el art. 8 no se carga al corpus del revisor de citas, porque
+  frenaría todos los escritos que copian la CO-G05. Lo vio Claude, 28-10-2026.
+  → *Yesid, 28-10-2026: «si es necesario claro». Se corrige con el texto oficial y
+  después se carga el art. 8 al corpus. Falta aplicarlo (bitácora
+  `2026-10-28_1650_…`, PENDIENTE).*

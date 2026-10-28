@@ -222,11 +222,15 @@ class TestLaCargaSinElArticulo57:
             gp.fallback_sin_soportes(False, "EPICRISIS DE LA ESTANCIA"),
         ):
             assert "art. 57" not in texto.lower()
-        assert "carga de la EPS de especificar y probar su objeción" in gp.FALLBACK_SIN_SOPORTES
-        # La carga se queda con el documento precisado (P-53, sin decidir).
-        assert "carga de la EPS de probar su objeción" in gp.fallback_sin_soportes(
-            False, "EPICRISIS DE LA ESTANCIA"
-        )
+        # MG-16 (28-10-2026, P-132 y P-53): la 2284 no dice que la entidad deba
+        # probar, y el Anexo Técnico 1 es la lista de soportes. Queda especificar.
+        assert "el deber de la EPS de especificar su objeción" in gp.FALLBACK_SIN_SOPORTES
+        assert "probar su objeción" not in gp.FALLBACK_SIN_SOPORTES
+        assert "Anexo Técnico 1" not in gp.FALLBACK_SIN_SOPORTES
+        # Con el documento ya precisado, no queda carga: solo se ofrece (P-53).
+        precisado = gp.fallback_sin_soportes(False, "EPICRISIS DE LA ESTANCIA")
+        assert "probar su objeción" not in precisado
+        assert "especificar su objeción" not in precisado
 
     def test_el_aviso_de_expediente(self):
         sin_doc = build_user_prompt(
@@ -248,8 +252,11 @@ class TestLaCargaSinElArticulo57:
             assert "AVISO DE EXPEDIENTE" in prompt
             assert "Ley 1438 art. 57" not in prompt
             assert "Ley 1438/2011 art. 57" not in prompt
-        assert "carga de la EPS de especificar y" in sin_doc
-        assert "carga de la EPS de probar su" in con_doc
+        # MG-16 (28-10-2026, P-132 y P-53): sin atribuirle a la 2284 una carga de
+        # probar; con el documento ya precisado, solo la normativa.
+        assert "el deber de la EPS de especificar su" in sin_doc
+        assert "probar su" not in sin_doc and "probar su" not in con_doc
+        assert "Anexo Técnico 1)" not in sin_doc and "Anexo Técnico 1)" not in con_doc
 
     def test_control_el_57_de_los_plazos_sigue(self):
         assert "NO el Art. 57 de la Ley 1438, que es el trámite de glosas" in gp.SYSTEM_BASE

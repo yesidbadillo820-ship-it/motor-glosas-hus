@@ -94,7 +94,9 @@ ESCRITO_SO = (
 )
 
 # Lo que el prompt NO debe decir cuando el caso trae la regla.
-_CARGA_DE_LA_EPS = "la carga de la EPS de especificar"
+# MG-16 (28-10-2026): «la carga de la EPS de especificar y probar» pasó a ser el deber
+# de especificar la objeción con una causal del Manual Único (P-132 y P-53).
+_CARGA_DE_LA_EPS = "el deber de la EPS de especificar su objeción"
 _PRECISE = "exige a la entidad que precise cuál echa de menos"
 _MOLDE_FA = "CARGA QUE RECAE"
 

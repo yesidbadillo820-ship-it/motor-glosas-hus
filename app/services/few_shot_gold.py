@@ -150,6 +150,11 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     r"|CUENTA\s+CON\s+(?:EL|LA|LOS|LAS)\s+(?:HISTORIA\s+CL[ÍI]NICA|EPICRISIS|NOTAS?\s+DE"
     r"|HOJA\s+DE|DESCRIPCI[ÓO]N\s+QUIR|INFORME|[ÓO]RDEN(?:ES)?\s+M[ÉE]DICA|RESULTADOS?\s+DE"
     r"|LECTURA|RIPS|DOCUMENTOS?\s+(?:REQUERIDOS|SOPORTE|DEL\s+CASO))"
+    # 28-10-2026 (batería del 28-10, N24-1 y N24-3, calificados no radicables; Yesid:
+    # «dale, haz la tanda de la batería»): «EL HOSPITAL DISPONE DEL INFORME» y
+    # «DISPONE DE LA DOCUMENTACIÓN REQUERIDA EN SUS SISTEMAS» salían LISTO sin
+    # ningún soporte a la vista. «LA NORMA DISPONE QUE…» no lleva «DE» y no cuenta.
+    rf"|DISPONE\s+DE(?:L|\s+(?:EL|LA|LOS|LAS))?\s+(?:{_DOC_ENTERO_DEL_CASO}|DOCUMENTACI[ÓO]N)"
     r"|SE\s+(?:ANEXARON|ADJUNTARON|APORTARON|ALLEGARON)\b)",
     re.IGNORECASE,
 )
@@ -456,9 +461,9 @@ _LA_PLANTILLA_APLICA_SI: dict[str, tuple[str, ...]] = {
     "SO-G06": (r"EPICRISIS",),
     "SO-G07": (r"\bMEDICAMENT",),
     "SO-G08": (r"APOYO\s+DIAGN|AYUDAS?\s+DIAGN|\bRESULTADOS?\b|LABORATORI|IM[ÁA]GENES",),
-    # La SO-G09 cita la sentencia SC-1990 de 2024 de la Corte Suprema, que el
-    # motor no puede comprobar (P-138): solo si la glosa habla de la carga de la
-    # prueba o es genérica, como dice su título.
+    # La SO-G09 se funda en la sentencia SC-1990 de 2024 de la Corte Suprema, que
+    # el motor no puede comprobar: desde MG-16 (P-138) no se sirve
+    # (`FRASES_RETIRADAS_DEL_BANCO`). La condición queda por si se reescribe.
     "SO-G09": (r"CARGA\s+(?:DIN[ÁA]MICA\s+)?DE\s+LA\s+PRUEBA|GEN[ÉE]RIC",),
     "SO-G10": (r"HISTORIA\s+CL[ÍI]NICA",),
 }
@@ -673,6 +678,17 @@ def con_el_plan_de_beneficios_del_anio(argumento: str, anio: int | None) -> str:
     return _RE_PLAN_DE_BENEFICIOS_DEL_BANCO.sub(norma, argumento)
 
 
+# 28-10-2026 (MG-16: Yesid delegó en Claude las preguntas abiertas del motor; P-138).
+# Lo que se retiró del banco de soportes. La SO-G01 decía «EL SOPORTE ESPECÍFICO QUE
+# ECHA DE MENOS LA AUDITORÍA… SE ENCUENTRA EFECTIVAMENTE INCORPORADO… EN
+# FOLIO/SECCIÓN DISTINTA A LA REVISADA» (afirma que está sin decir dónde, y el motor
+# ya lo nombra con su archivo y su página, MP-13) y citaba la sentencia «CSJ —
+# SC-1990 DE 2024», que el motor no puede comprobar y en la que se funda la SO-G09.
+# Ningún ejemplo que las traiga se sirve, venga de donde venga: la base del PC
+# guarda las plantillas viejas y los escritos aprendidos de ellas.
+FRASES_RETIRADAS_DEL_BANCO = ("SC-1990", "DISTINTA A LA REVISADA")
+
+
 def obtener_ejemplos_gold(
     db,
     eps: str,
@@ -828,6 +844,12 @@ def obtener_ejemplos_gold(
         )
 
     def _no_sirve_para_este_caso(arg: str) -> bool:
+        if any(f in (arg or "").upper() for f in FRASES_RETIRADAS_DEL_BANCO):
+            logger.info(
+                f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — trae una frase "
+                "retirada del banco (MG-16, P-138)"
+            )
+            return True
         if _cita_una_norma_derogada(arg):
             logger.info(
                 f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — cita una norma "

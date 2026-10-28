@@ -3942,10 +3942,14 @@ def build_contrato_context(eps: str, fecha_factura: str = "") -> str:
 # marcaba como atribución falsa grave. Se quita el artículo, no la carga: quitarla
 # es la pregunta P-53, sin decidir. Igual en el aviso de expediente y en la regla
 # 8.septdecies.
+# 28-10-2026 (MG-16: Yesid delegó en Claude las preguntas abiertas del motor, 28-10-2026; P-132 y P-53). Decía «la carga de la EPS de especificar y
+# probar su objeción (Res. 2284/2023 Anexo Técnico 1…)». El Anexo Técnico 1 es la
+# lista de soportes y la 2284 no dice que la entidad deba probar; el revisor de
+# citas lo marca como atribución falsa y deja el escrito NO LISTO (P-132), así que
+# el motor no lo enseña. Queda lo que la 2284 sí dice: las causales son específicas.
 _FALLBACK_CON_LA_CARGA = (
-    ", la normativa y la "
-    "carga de la EPS de especificar y probar su objeción "
-    "(Res. 2284/2023 Anexo Técnico 1, sustituido por el Anexo 1 de la Res. 1885/2024)."
+    ", la normativa y el deber de la EPS de especificar su objeción con una causal del "
+    "Manual Único de Glosas (Res. 2284/2023)."
 )
 _FALLBACK_PIDE_QUE_PRECISE = "; ofrécelo y exige a la entidad que precise cuál echa de menos."
 FALLBACK_SIN_SOPORTES = (
@@ -3998,9 +4002,11 @@ def fallback_sin_soportes(
         # «especificar», porque ya especificó.
         # 14-10-2026 (batería b5dd0fd1, SM-05): la oración que lo ofrece, no «por
         # su nombre», que la IA copiaba en el escrito.
+        # P-53 (MG-16, 28-10-2026): la entidad ya especificó, y no hay carga que
+        # atribuirle a la norma: el escrito solo ofrece el documento.
         return FALLBACK_SIN_SOPORTES.replace(
             _FALLBACK_CON_LA_CARGA,
-            _FALLBACK_CON_LA_CARGA.replace("de especificar y probar", "de probar"),
+            " y la normativa.",
         ).replace(
             _FALLBACK_PIDE_QUE_PRECISE,
             f". La entidad ya precisó «{documento_que_precisa}»: no le pidas precisarlo; "
@@ -6239,10 +6245,11 @@ def build_user_prompt(
                 # (aprobada el 30-09): ofrecer el documento y exigir que precisen.
                 # 13-10-2026 (batería 9c39ebc3, EF-5 y BB-4): sin pedirle a la
                 # entidad lo que ya precisó (ver `_ya_lo_preciso_la_entidad`).
+                # MG-16 (28-10-2026, P-132 y P-53): lo mismo que `_FALLBACK_CON_LA_CARGA`.
                 _regla_2_del_aviso = (
                     "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
-                    "     del contrato, la normativa y la carga de la EPS de especificar y\n"
-                    "     probar su objeción (Res. 2284/2023 Anexo Técnico 1).\n"
+                    "     del contrato, la normativa y el deber de la EPS de especificar su\n"
+                    "     objeción con una causal del Manual Único de Glosas (Res. 2284/2023).\n"
                 )
                 _cierre_de_la_regla_3 = (
                     "; ofrécelo y exige a la entidad que precise cuál echa de menos.\n"
@@ -6266,12 +6273,11 @@ def build_user_prompt(
                         "     probarlo."
                     )
                 elif documento_que_precisa:
-                    # La carga de probar la objeción se queda (P-53, sin decidir);
-                    # solo se va «especificar», porque ya especificó.
+                    # P-53 (MG-16, 28-10-2026): la entidad ya especificó; no queda
+                    # carga que atribuirle a la norma, solo se ofrece el documento.
                     _regla_2_del_aviso = (
                         "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
-                        "     del contrato, la normativa y la carga de la EPS de probar su\n"
-                        "     objeción (Res. 2284/2023 Anexo Técnico 1).\n"
+                        "     del contrato y la normativa.\n"
                     )
                     # 14-10-2026 (batería b5dd0fd1, SM-05): la oración que lo
                     # ofrece; «ofrécelo por su nombre» salía copiado en el escrito.

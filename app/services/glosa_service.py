@@ -17526,6 +17526,7 @@ class GlosaService:
                         evidencia=_evidencia_leida,
                         documento_que_precisa=_documento_precisado,
                         regla_del_caso=bool(_regla_auditor),
+                        eps=str(data.eps or ""),
                     )
                     # 08-10-2026 (decisión de Yesid, «segundo intento con la
                     # lista») — lo grave de la revisión de citas también va al
@@ -17992,6 +17993,37 @@ class GlosaService:
                                     )
                         except Exception as _e_sf2:  # noqa: BLE001 — sin el freno, como antes
                             logger.debug(f"[CONTRATO-SIN-FECHA] no revisado: {_e_sf2}")
+                        # 28-10-2026 (batería del 28-10, N15): la entidad cita un
+                        # artículo que no existe y el escrito no lo dice.
+                        try:
+                            from app.services.citation_verifier import (
+                                articulos_que_el_escrito_no_refuta as _sin_refutar,
+                            )
+
+                            for _a in _sin_refutar(_arg, texto_ia or ""):
+                                _de = (
+                                    "del"
+                                    if _a["norma"].startswith(("DECRETO", "ACUERDO"))
+                                    else "de la"
+                                )
+                                _bloq.append(
+                                    {
+                                        "regla": "articulo_que_no_existe",
+                                        "mensaje": (
+                                            f"La entidad cita el ARTÍCULO {_a['articulo']} {_de} "
+                                            f"{_a['norma']}, que NO EXISTE (esa norma termina en "
+                                            f"el artículo {_a['ultimo']}), y el escrito no lo dice."
+                                        ),
+                                        "sugerencia": (
+                                            f"Dilo en una línea: «EL ARTÍCULO {_a['articulo']} "
+                                            f"{_de.upper()} {_a['norma']} NO EXISTE: ESA NORMA "
+                                            f"TERMINA EN EL ARTÍCULO {_a['ultimo']}.» Sin inventarle "
+                                            "contenido ni discutir su aplicación."
+                                        ),
+                                    }
+                                )
+                        except Exception as _e_ai:  # noqa: BLE001 — sin el dato, como antes
+                            logger.debug(f"[ARTICULO-INEXISTENTE] no revisado: {_e_ai}")
                         return _bloq
 
                     _defectos.extend(_defectos_que_bloquean(res_ia))
@@ -18092,12 +18124,16 @@ class GlosaService:
                     # vuelve a producir longitud similar) y gastamos
                     # ~$0.05 + ~25s en latencia por nada. Tratamos esa
                     # regla como soft warning y NO disparamos retry.
-                    _solo_largo = (
-                        len(_defectos) == 1 and _defectos[0].get("regla") == "demasiado_largo"
+                    # 28-10-2026 (MG-15): la entidad sin nombrar tampoco paga sola un
+                    # segundo intento (los escritos que copian la plantilla del banco
+                    # nunca la nombran); va en el pedido cuando hay otro motivo.
+                    _solo_largo = bool(_defectos) and all(
+                        _d.get("regla") in ("demasiado_largo", "entidad_no_mencionada")
+                        for _d in _defectos
                     )
                     if _solo_largo:
                         logger.info(
-                            "[VALIDACION-IA] Solo demasiado_largo — "
+                            "[VALIDACION-IA] Solo demasiado_largo o la entidad sin nombrar — "
                             "retry omitido para ahorrar tokens (~$0.05). "
                             "Aceptando primera respuesta."
                         )
@@ -18213,6 +18249,7 @@ class GlosaService:
                                         evidencia=_evidencia_leida,
                                         documento_que_precisa=_documento_precisado,
                                         regla_del_caso=bool(_regla_auditor),
+                                        eps=str(data.eps or ""),
                                     )
                                     + _defectos_de_citas(res_retry)
                                     + _defectos_que_bloquean(res_retry)
@@ -18504,7 +18541,9 @@ class GlosaService:
                             "contrato que rige con esta entidad: la casilla dice "
                             f"«{contrato_ia}», con su tarifa."
                         )
-                elif _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
+                # P-135 (MG-16, 28-10-2026): sin ninguna fecha del servicio, también
+                # con el contrato de hoy vigente (la ficha marcada sin fecha).
+                elif _ficha_vig and (_ficha_vig.get("_vigencia_vencida") or _es_sf_v(_ficha_vig)):
                     # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
                     # H17): «El recuadro dice "no determinado (falta la fecha del
                     # servicio)", sin liquidación.» Esta ficha solo se arma sin la
@@ -19490,6 +19529,11 @@ class GlosaService:
                     )
                     _correcciones_previas.extend(_notas_citas)
                     _citas_puestas = True
+                elif arg_ia and _ubic.esta_prendido():
+                    # P-128 (MG-16, 28-10-2026): la glosa no busca en Y:, y la IA
+                    # escribió un archivo con su página. Se frena sin tocar el texto.
+                    _ubicaciones_de_la_ia = _ubic.ubicaciones_sin_buscar(arg_ia)
+                    _ubic_sin_buscar = bool(_ubicaciones_de_la_ia)
             except Exception as _e_cit:  # noqa: BLE001 — sin la garantía, como lo escribió la IA
                 logger.debug(f"[SOPORTES-PAGINAS] citas no puestas: {_e_cit}")
 
@@ -20912,9 +20956,49 @@ class GlosaService:
                         f"[SOPORTES-PAGINAS] {codigo_det}: {len(_sin_hallar)} ubicación(es) de "
                         "la IA que el motor no halló en Y: — NO LISTO, sin tocar el texto"
                     )
-                    dictamen = dictamen.rstrip() + "\n\n" + _ubic.aviso_de_ubicaciones(_sin_hallar)
+                    dictamen = (
+                        dictamen.rstrip()
+                        + "\n\n"
+                        + _ubic.aviso_de_ubicaciones(
+                            _sin_hallar, sin_buscar=bool(locals().get("_ubic_sin_buscar"))
+                        )
+                    )
             except Exception as _e_ub:
                 logger.debug(f"[SOPORTES-PAGINAS] freno de ubicaciones no aplicado: {_e_ub}")
+
+            # 28-10-2026 (batería del 28-10, N15; Yesid: «dale, haz la tanda de la
+            # batería»). La entidad cita un artículo que no existe y, después del
+            # segundo intento, el escrito sigue sin decirlo: NO LISTO, con la marca
+            # que ya existía para un dato que hay que confirmar. Solo marca.
+            try:
+                from app.services.citation_verifier import (
+                    articulos_que_el_escrito_no_refuta as _sin_refutar_fin,
+                )
+
+                # Lo que escribió la IA cuenta: una red del motor puede recortar la
+                # refutación del papel («…SOLO TIENE 26 ARTÍCULOS» quedaba «…26»).
+                _lo_que_escribio = str(locals().get("arg_ia") or "")
+                _glosa_ai = str(locals().get("texto_ia") or "")
+                _en_la_ia = (
+                    {a["articulo"] for a in _sin_refutar_fin(_lo_que_escribio, _glosa_ai)}
+                    if _lo_que_escribio
+                    else None
+                )
+                _no_lo_refuta = [
+                    _a
+                    for _a in _sin_refutar_fin(_sin_la_voz_del_motor(dictamen), _glosa_ai)
+                    if _en_la_ia is None or _a["articulo"] in _en_la_ia
+                ]
+                for _a in _no_lo_refuta:
+                    _de = "del" if _a["norma"].startswith(("DECRETO", "ACUERDO")) else "de la"
+                    dictamen = dictamen.rstrip() + (
+                        "\n\n⛔ CONFIRME ESTE DATO ANTES DE RADICAR: la entidad cita el "
+                        f"ARTÍCULO {_a['articulo']} {_de} {_a['norma']}, que no existe (esa norma "
+                        f"termina en el artículo {_a['ultimo']}), y el escrito no lo dice. Dígalo "
+                        "en una línea antes de radicar: callarlo es darle por bueno el artículo."
+                    )
+            except Exception as _e_ai2:  # noqa: BLE001 — sin el dato, como antes
+                logger.debug(f"[ARTICULO-INEXISTENTE] freno no aplicado: {_e_ai2}")
 
             # 29-09-2026 (GL-4675) — EL TEXTO DEL 17-09 SE RADICA COMPLETO O NO SE RADICA.
             # Lo que el texto no puede probar solo, el gestor lo completa antes:
@@ -23639,7 +23723,8 @@ class GlosaService:
             "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),
         "pde": (
-            "Soporte de estancia",
+            # P-139 (MG-16, 28-10-2026): decía «Soporte de estancia».
+            "Evidencia del envío del trámite respectivo",
             "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024); Res. 3047/2008 Anexo 5 "
             "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),

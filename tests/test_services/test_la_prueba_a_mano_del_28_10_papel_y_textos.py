@@ -573,3 +573,29 @@ async def test_la_autocritica_tampoco_deja_la_errata(monkeypatch):
     papel = (res.dictamen or "").upper()
     assert "GARANTIZA LA INTEGRALIDAD" in papel, "se quedó el escrito anterior"
     assert "FORMLES" not in papel and "LOS ERRORES FORMALES SON SUBSANABLES" in papel
+
+
+@pytest.mark.asyncio
+async def test_p135_sin_fechas_la_casilla_no_afirma_el_contrato_que_escribio_la_ia(monkeypatch):
+    """P-135 (MG-16: Yesid delegó en Claude las preguntas abiertas, 28-10-2026). Sin
+    ninguna fecha del servicio y con el contrato de hoy vigente, aunque la IA haya
+    escrito el contrato y su tarifa en las casillas, el recuadro dice «NO
+    DETERMINADO», como con el contrato terminado."""
+    from app.services.glosa_ia_prompts import CONTRATO_SIN_FECHA, TARIFA_SIN_FECHA
+
+    res, llamadas = await _analizar(
+        monkeypatch,
+        "FAMISANAR EPS",
+        GLOSA_6,
+        ESCRITO_6,
+        casillas=(
+            "<contrato>CONTRATO S-13-1-03-1-04958</contrato><tarifa>SOAT UVB VIGENTE -5 %</tarifa>"
+        ),
+        contratos_db={"FAMISANAR EPS": "CONTRATO S-13-1-03-1-04958"},
+    )
+    assert llamadas
+    papel = res.dictamen or ""
+    assert (_casilla(papel, "Contrato") or "").upper() == CONTRATO_SIN_FECHA.upper()
+    for etiqueta in ("Tarifa pactada", "Tarifa aplicada"):
+        assert "SOAT UVB VIGENTE -5 %" not in (_casilla(papel, etiqueta) or "")
+    assert TARIFA_SIN_FECHA.upper() in papel.upper()

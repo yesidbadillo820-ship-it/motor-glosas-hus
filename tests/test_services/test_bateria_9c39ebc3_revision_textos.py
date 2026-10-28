@@ -67,8 +67,8 @@ def test_el_respaldo_sin_soportes_conserva_la_carga():
     from app.services.glosa_ia_prompts import fallback_sin_soportes
 
     texto = fallback_sin_soportes(documento_que_precisa="EPICRISIS")
-    assert "carga de la EPS de probar su objeción" in texto
-    assert "especificar" not in texto
+    # 28-10-2026 (MG-16, P-132): con el documento ya precisado no queda carga.
+    assert "carga de la EPS" not in texto and "probar su objeción" not in texto
     assert "pases la carga" not in texto
     assert "no le pidas precisarlo" in texto
 

@@ -548,6 +548,41 @@ def _extraer_argumento_xml(xml: str) -> Optional[str]:
     return (m.group(1) or "").strip()
 
 
+# Palabras del nombre de una entidad que no la distinguen de otra.
+_PALABRAS_QUE_NO_NOMBRAN = frozenset(
+    {"EPS", "EPSS", "SAS", "ENTIDAD", "PROMOTORA", "SALUD", "NUEVA", "MEDICO", "NACIONAL"}
+)
+
+
+def _sin_tildes_mayus(texto: str) -> str:
+    import unicodedata
+
+    return "".join(
+        c
+        for c in unicodedata.normalize("NFD", str(texto or "").upper())
+        if not unicodedata.combining(c)
+    )
+
+
+def _nombra_la_entidad(argumento: str, eps: str) -> bool:
+    """¿El escrito nombra a la entidad? Basta su nombre entero o una palabra que
+    la distinga («FAMISANAR», «DISPENSARIO», «POLICIA»). Si su nombre no tiene
+    ninguna («NUEVA EPS»), tiene que ir entero. Sin entidad conocida («OTRA / SIN
+    DEFINIR»), no se pide nada."""
+    nombre = re.sub(r"\s+", " ", _sin_tildes_mayus(eps)).strip()
+    if not nombre or "SIN DEFINIR" in nombre:
+        return True
+    texto = re.sub(r"\s+", " ", _sin_tildes_mayus(argumento))
+    if nombre in texto:
+        return True
+    distintivas = [
+        w
+        for w in re.findall(r"[A-Z0-9]+", nombre)
+        if len(w) >= 4 and w not in _PALABRAS_QUE_NO_NOMBRAN
+    ]
+    return bool(distintivas) and any(re.search(rf"\b{w}\b", texto) for w in distintivas)
+
+
 def detectar_defectos_criticos(
     dictamen_xml: str,
     *,
@@ -563,6 +598,7 @@ def detectar_defectos_criticos(
     evidencia: Optional[str] = None,
     documento_que_precisa: str = "",
     regla_del_caso: bool = False,
+    eps: str = "",
 ) -> list[dict]:
     """Detecta defectos CRÍTICOS que justifican retry de la IA.
 
@@ -863,6 +899,19 @@ def detectar_defectos_criticos(
                     "sugerencia": (f'Cita explícitamente "GLOSA {codigo_glosa}" en el escrito.'),
                 }
             )
+
+    # 7b. 28-10-2026 (batería del 28-10; Yesid: «dale, haz la tanda de la batería»).
+    # Nueve escritos no nombraban la entidad (NUEVA EPS en N08 ×3, N13 ×2 y N19 ×2,
+    # y FOMAG en N12-2), aunque el molde pide «INTERPUESTA POR <ENTIDAD>». Como el
+    # código de arriba: solo pide el segundo intento, no deja el escrito NO LISTO.
+    if eps and not _nombra_la_entidad(arg, eps):
+        defectos.append(
+            {
+                "regla": "entidad_no_mencionada",
+                "mensaje": f'El escrito no nombra a la entidad que glosó ("{eps}").',
+                "sugerencia": f"Nómbrala en el primer párrafo: «INTERPUESTA POR {eps.upper()}».",
+            }
+        )
 
     # 8. Si hay valor numérico exacto pedido, debe aparecer
     if valor_objetado and not str(valor_objetado).upper().startswith("EL VALOR"):

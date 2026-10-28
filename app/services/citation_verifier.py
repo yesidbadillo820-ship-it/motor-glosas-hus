@@ -307,6 +307,58 @@ _NIEGA_EL_ARTICULO = re.compile(
     r"|\b[ÚU]LTIMO\s+ART[ÍI]CULO\b[^.;]{0,40}?\bES\s+EL\s+(?:ART[ÍI]CULO\s+)?\d",
     re.IGNORECASE,
 )
+
+
+def articulos_que_el_escrito_no_refuta(escrito: str, texto_glosa: str) -> list[dict]:
+    """Los artículos que no existen, citados por la entidad, que el escrito no dice
+    que no existen (en el formato de `articulos_que_no_existen`).
+
+    28-10-2026 (batería del 28-10, N15; Yesid: «dale, haz la tanda de la batería»).
+    La entidad citó el artículo 30 de la Ley 1751 (que termina en el 26). El motor
+    ya se lo da a la IA como dato verificado, y dos de tres escritos no lo decían:
+    «LA SUPUESTA LIMITACIÓN… CITADA EN EL ARTÍCULO 30… NO SE AJUSTA A LA NORMATIVA».
+    Cuenta como dicho una oración que niega el artículo o la norma
+    (`_NIEGA_EL_ARTICULO`, «EL SUPUESTO ARTÍCULO 30») y nombra el artículo o el
+    número de la norma. Solo marca: no reescribe nada."""
+    from html import unescape
+
+    faltan: list[dict] = []
+    # El papel final llega en HTML: sin las etiquetas, las oraciones se parten igual.
+    plano = " ".join(unescape(re.sub(r"<[^>]+>", " ", escrito or "")).split())
+    oraciones = re.split(r"(?<=[.;])\s+", plano)
+    for a in articulos_que_no_existen(texto_glosa or ""):
+        numero = re.search(r"\d{2,5}", a["norma"])
+        nombra = re.compile(
+            rf"\bART[ÍI]CULO\s+{re.escape(a['articulo'])}\b|\bART\.\s*{re.escape(a['articulo'])}\b"
+            + (rf"|\b{numero.group(0)}\b" if numero else ""),
+            re.IGNORECASE,
+        )
+        supuesto = re.compile(
+            rf"\b(?:SUPUEST|PRETENDID|PRESUNT)[OA]\s+ART[ÍI]CULO\s+{re.escape(a['articulo'])}\b",
+            re.IGNORECASE,
+        )
+        # «EL ARTÍCULO 30… NO EXISTE»: el artículo como sujeto de «NO EXISTE».
+        sujeto = re.compile(
+            rf"\bART[ÍI]CULO\s+{re.escape(a['articulo'])}\b[^.;]{{0,80}}?"
+            + _NO_EXISTE_COMO_SUJETO.pattern,
+            re.IGNORECASE,
+        )
+
+        # Como en la regla de la refutación (14-10-2026): la negación puede ir en la
+        # oración que nombra el artículo o en la que sigue («…EL ARTÍCULO 30 DE LA LEY
+        # 1751 LIMITA… ESA LEY TERMINA EN EL ARTÍCULO 26»).
+        def _niega(o: str) -> bool:
+            return bool(_NIEGA_EL_ARTICULO.search(o) or supuesto.search(o) or sujeto.search(o))
+
+        if not any(
+            nombra.search(o)
+            and (_niega(o) or (k + 1 < len(oraciones) and _niega(oraciones[k + 1])))
+            for k, o in enumerate(oraciones)
+        ):
+            faltan.append(a)
+    return faltan
+
+
 # «EL SUPUESTO ARTÍCULO 30»: el adjetivo pegado a la cita.
 _SUPUESTO_DELANTE = re.compile(
     r"\b(?:SUPUEST|PRETENDID|PRESUNT)[OA]S?\s+(?:[A-ZÁÉÍÓÚÑ]+\s+)?$", re.IGNORECASE
