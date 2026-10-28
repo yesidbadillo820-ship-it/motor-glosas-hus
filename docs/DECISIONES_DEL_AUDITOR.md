@@ -1767,6 +1767,14 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   → *Sin preguntar:* así. *(26-10-2026 · chat, con el inventario de 1.545
   archivos del share · `bitacora/2026-10-26_…contratos-y-tarifas…`)*
 
+  **FAMISANAR, 28-10-2026.** El motor tomaba como tarifa del contrato
+  S-13-1-03-1-04958 el archivo `PROPUESTA_2026_BASE_FINAL_FAMISANAR.xlsx`. Por
+  el nombre, Claude le preguntó si era una propuesta. Yesid: «es el anexo
+  firmado del contrato con FAMISANAR». → *Sin preguntar:* ese archivo es el
+  anexo tarifario del contrato. Que en ese anexo una consulta vaya con tarifa
+  propia ($254.500 para la 890202) y no con SOAT −5 % es lo que pacta el
+  anexo, y el renglón manda sobre la modalidad general del contrato.
+
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
 - **MC-01 · La frase del acta la arma el motor.** En TEXTO DE LA CONCILIACIÓN
