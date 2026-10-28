@@ -115,6 +115,12 @@ ventas.
   Con eso se respondió al correo del caso `#076caa49325d4ee1b6`, sin esperar
   las 48 horas, citando el ID de la cuenta, el estado y el gasto, y pidiendo un
   mínimo de 50.000 tokens por minuto para arrancar.
+
+  **El reclamo escaló a un caso de soporte con persona asignada:
+  `#76978865` — «Quota Increase Request For motor-glosas-hus»**, abierto el
+  28-10 a las 8:49 desde `cloudsupport@google.com`. Es un canal distinto del
+  automático de `cloudquota@google.com`. Ahí es donde hay que mirar la
+  respuesta.
 - **Ojo (no frena la cuota, pero es un riesgo):** esa cuenta de facturación
   tiene **un solo administrador**, `yesidbadillo820@gmail.com`. Si se pierde el
   acceso a ese correo, se pierde el control de la facturación. Conviene agregar
