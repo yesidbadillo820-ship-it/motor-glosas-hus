@@ -101,9 +101,28 @@ ventas.
   > Institutional internal use: generating technical-legal responses to medical
   > billing disputes for a public hospital in Colombia. The project has active
   > billing. We need a minimal quota to start.
-- **Darle historial a la cuenta de facturación.** Los modelos de Google
-  (Gemini) en ese mismo proyecto sí suelen traer cuota. Usarlos genera el
-  historial que Google pide. Falta comprobar que respondan:
+- **Lo que Google alegó NO corresponde.** Se revisó la cuenta de facturación
+  el 28-10 y tiene historial de sobra:
+  - cuenta «motor glosas», ID `01B560-7DCA51-8387E3`, tipo Directa;
+  - estado **Activo**;
+  - **gasto de US$836 en los últimos 30 días**.
+
+  Las dos «verificaciones de estado» que marca la consola son solo
+  recomendaciones (dar acceso a informes de facturación y tener más de un
+  administrador), no problemas que frenen nada. Las alertas de presupuesto
+  están en verde.
+
+  Con eso se respondió al correo del caso `#076caa49325d4ee1b6`, sin esperar
+  las 48 horas, citando el ID de la cuenta, el estado y el gasto, y pidiendo un
+  mínimo de 50.000 tokens por minuto para arrancar.
+- **Ojo (no frena la cuota, pero es un riesgo):** esa cuenta de facturación
+  tiene **un solo administrador**, `yesidbadillo820@gmail.com`. Si se pierde el
+  acceso a ese correo, se pierde el control de la facturación. Conviene agregar
+  un segundo administrador.
+- **Lo de darle historial con Gemini quedó descartado**, porque el historial ya
+  existe. De todos modos, `gemini-2.5-flash` no está disponible en ese proyecto
+  (404), así que si alguna vez se necesita un modelo de Google por Vertex, hay
+  que listar primero cuáles hay:
   ```
   $token = gcloud auth application-default print-access-token
   $g = '{"contents":[{"role":"user","parts":[{"text":"Responde solo: OK"}]}]}'
