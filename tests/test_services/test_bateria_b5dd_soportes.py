@@ -330,9 +330,8 @@ class TestLaOracionQueLoOfrece:
         assert "probar la ausencia le toca a ella" in an.contexto_para_la_ia(
             GLOSA_N13, documento_que_precisa=DOC_N13
         )
-        assert "carga de la EPS de probar su objeción" in fallback_sin_soportes(
-            documento_que_precisa=DOC_N13
-        )
+        # 28-10-2026 (MG-16, P-132): con el documento precisado no queda carga.
+        assert "probar su objeción" not in fallback_sin_soportes(documento_que_precisa=DOC_N13)
 
     def test_la_sugerencia_de_la_lista_de_soportes(self):
         """Va tal cual al segundo intento (validador_dictamen la pasa sin cambio)."""
@@ -940,15 +939,15 @@ class TestPactaSuntServanda:
         assert "ni invoques principios del contrato (pacta sunt servanda)" in user
         plano = " ".join(user.split())
         assert "fundamenta en las cláusulas del contrato" not in plano
-        # La carga de la EPS se queda (P-53).
-        assert "la carga de la EPS de probar su objeción" in plano
+        # 28-10-2026 (MG-16, P-132): la 2284 no habla de probar.
+        assert "carga de la EPS de probar su objeción" not in plano
 
     def test_el_respaldo_sin_el_contrato(self):
         from app.services.glosa_ia_prompts import FALLBACK_SIN_SOPORTES, fallback_sin_soportes
 
         sin = fallback_sin_soportes(sin_el_contrato=True)
         assert "cláusulas del contrato" not in sin
-        assert "fundamenta en la normativa y la carga de la EPS" in sin
+        assert "la normativa y el deber de la EPS de especificar su objeción" in sin
         # Control: con el contrato en juego, como antes.
         assert fallback_sin_soportes(sin_el_contrato=False) == FALLBACK_SIN_SOPORTES
 

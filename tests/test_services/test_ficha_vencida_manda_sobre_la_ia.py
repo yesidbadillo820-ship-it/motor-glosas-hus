@@ -57,7 +57,11 @@ class TestLaFichaDiceLaVerdad:
 class TestElMotorNoLeCreeAlModelo:
     def test_existe_la_guarda_que_pisa_el_xml(self):
         assert "_ficha_vig" in MOTOR, "se perdió la guarda de vigencia vencida"
-        assert 'if _ficha_vig and _ficha_vig.get("_vigencia_vencida"):' in MOTOR
+        # 28-10-2026 (MG-16, P-135): también la ficha sin ninguna fecha del servicio.
+        assert (
+            'if _ficha_vig and (_ficha_vig.get("_vigencia_vencida") or _es_sf_v(_ficha_vig)):'
+            in MOTOR
+        )
 
     def test_la_guarda_pisa_las_dos_casillas(self):
         assert "contrato_ia = _num_ficha" in MOTOR

@@ -3491,6 +3491,12 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   (N06, N14). Hace falta una sola regla: o con esa fecha se toma el servicio como
   posterior, o sin fecha del servicio no se afirma la vigencia. *Mientras tanto:*
   como está. *(13-10-2026 · batería 9c39ebc3, BA-08 y BB-17 · decide Yesid)*
+  → *Yesid, 28-10-2026, a «¿la fecha de radicación vale como fecha del
+  servicio?»: «no». La fecha del servicio es la del RIPS; con solo la radicación
+  o la recepción el escrito no afirma la vigencia ni la tarifa del contrato
+  (MG-12). Cómo se aplica lo propuso Claude: el RIPS va primero y la del
+  formulario solo escoge el contrato cuando no hay RIPS. Falta aplicarlo
+  (bitácora `2026-10-28_1650_…`, PENDIENTE).*
 - **P-46 · Norma derogada: sin fecha, y dentro de una cláusula del contrato.**
   (a) Sin la fecha del servicio, la Res. 3047 sale como aviso MEDIA y el escrito
   LISTO (N14-3). ¿Se queda así, se avisa en «antes de radicar» como dato que
@@ -4447,3 +4453,6 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   diagnosticada.» ¿Se corrige la cita de la CO-G05 con el texto oficial?
   Mientras tanto: el art. 8 no se carga al corpus del revisor de citas, porque
   frenaría todos los escritos que copian la CO-G05. Lo vio Claude, 28-10-2026.
+  → *Yesid, 28-10-2026: «si es necesario claro». Se corrige con el texto oficial y
+  después se carga el art. 8 al corpus. Falta aplicarlo (bitácora
+  `2026-10-28_1650_…`, PENDIENTE).*
