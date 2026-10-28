@@ -63,6 +63,10 @@ RAIZ = Path(__file__).resolve().parents[2]
 STATIC = RAIZ / "static"
 INDEX = STATIC / "index.html"
 HOJA = STATIC / "tema-halloween.css"
+# 28-10-2026: lo que vale igual para todo disfraz (el papel no se disfraza, el
+# tamaño de la lluvia con dibujos) vive una sola vez en esta hoja.
+COMUN = STATIC / "tema-disfraz-comun.css"
+TODO_DISFRAZ = "html[data-skin]"
 DS = STATIC / "sinac-ds.css"
 HTML = INDEX.read_text(encoding="utf-8")
 DISFRAZ = 'html[data-skin="halloween"]'
@@ -359,7 +363,8 @@ def _variables_que_cambia_el_disfraz() -> tuple[dict[str, str], set[str]]:
 def test_el_papel_vuelve_a_los_colores_de_siempre_en_los_dos_modos():
     raiz, tocadas = _variables_que_cambia_el_disfraz()
     assert {"--c-teal", "--grad-header", "--sds-blue-600"} <= tocadas
-    papel = _regla(*(f"{DISFRAZ} {p}" for p in PAPEL))
+    # 28-10-2026: la regla que lo devuelve es la misma para todo disfraz.
+    papel = _regla(*(f"{TODO_DISFRAZ} {p}" for p in PAPEL), hoja=COMUN)
     for v in sorted(tocadas):
         assert v in papel, f"{v} cambia con el disfraz y el papel no lo devuelve"
         assert _normal(papel[v]) == _normal(raiz[v]), f"{v}: {papel[v]} ≠ {raiz[v]}"
@@ -368,7 +373,7 @@ def test_el_papel_vuelve_a_los_colores_de_siempre_en_los_dos_modos():
 def test_el_papel_vuelve_al_claro_en_modo_claro():
     raiz = _root(HTML, ":root{")
     claro = _regla(f"{DISFRAZ} body:not(.dark)")
-    papel = _regla(*(f"{DISFRAZ} body:not(.dark) {p}" for p in PAPEL))
+    papel = _regla(*(f"{TODO_DISFRAZ} body:not(.dark) {p}" for p in PAPEL), hoja=COMUN)
     for v in claro:
         assert v in papel, f"{v} cambia en claro y el papel no lo devuelve"
         assert _normal(papel[v]) == _normal(raiz[v]), f"{v}: {papel[v]} ≠ {raiz[v]}"
@@ -386,19 +391,17 @@ def test_en_oscuro_el_papel_lo_devuelve_la_regla_del_06_10():
 
 
 def test_nada_del_disfraz_entra_al_papel():
-    """Fuera de las reglas que lo devuelven, ninguna regla apunta adentro del papel."""
-    permitidas = {
-        *(f"{DISFRAZ} {p}" for p in PAPEL),
-        *(f"{DISFRAZ} body:not(.dark) {p}" for p in PAPEL),
-        f"{DISFRAZ} body:not(.dark) #p-analizar.pa-con-resultado > .result-area",
-        f"{DISFRAZ} body:not(.dark) :is(#p-analizar .result-area, #f-factura-conceptos) ::selection",
-        f"{DISFRAZ} body.dark :is(#p-analizar .result-area, #f-factura-conceptos) ::selection",
-    }
+    """Ninguna regla de la hoja apunta adentro del papel.
+
+    28-10-2026: las que lo devuelven a los colores de siempre son las mismas
+    para todo disfraz y viven en static/tema-disfraz-comun.css.
+    """
     for r in _reglas():
         for s in r.get("selectores", []):
             visible = _sin_not(s)
-            if "result-area" in visible or "f-factura-conceptos" in visible:
-                assert s in permitidas, f"esta regla le pone disfraz al papel: {s}"
+            assert "result-area" not in visible and "f-factura-conceptos" not in visible, (
+                f"esta regla le pone disfraz al papel: {s}"
+            )
     # Y las que pintan botones, enlaces, tarjetas, lo vacío y el foco —que
     # también existen dentro del papel— lo dejan afuera.
     generales = re.compile(

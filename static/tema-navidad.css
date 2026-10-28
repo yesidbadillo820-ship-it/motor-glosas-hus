@@ -13,8 +13,9 @@
    · Todo va dentro de @media screen: al imprimir no sale nada del disfraz.
    · EL PAPEL NO SE DISFRAZA (regla aprobada por Yesid el 06-10). Dentro de
      #f-factura-conceptos y #p-analizar .result-area rigen los colores del
-     modo claro de siempre, en claro y en oscuro (sección 2). Las reglas de
-     los botones, enlaces y tarjetas lo dejan afuera con
+     modo claro de siempre, en claro y en oscuro (la misma regla para todo
+     disfraz, en static/tema-disfraz-comun.css). Las reglas de los botones,
+     enlaces y tarjetas lo dejan afuera con
      :not(:where(#p-analizar .result-area *, #f-factura-conceptos *)), que
      no sube la especificidad. Lo que llega a la EPS no lleva nada de esto.
    · Toda letra se lee: 4,5 a 1 o más. Lo calcula
@@ -100,71 +101,20 @@
   }
 
   /* ── 2. EL PAPEL NO SE DISFRAZA ──────────────────────────────────────
-     Aquí adentro vuelve todo lo que la sección 1 cambió, con el mismo
-     valor que tiene en :root de static/index.html y en sinac-ds.css. En
-     oscuro, el fondo y la letra los pone ya la regla del 06-10
-     (body.dark #p-analizar .result-area, en index.html). */
-  html[data-skin="navidad"] #p-analizar .result-area,
-  html[data-skin="navidad"] #f-factura-conceptos {
-    --sinac-blue-900: #0B3D91;
-    --sinac-blue-800: #0D47A1;
-    --sinac-blue-700: #1565C0;
-    --sinac-blue-600: #1976D2;
-    --sinac-blue-500: #1E88E5;
-    --sinac-blue-400: #42A5F5;
-    --sinac-blue-200: #BBDEFB;
-    --sinac-blue-100: #E3F2FD;
-    --sinac-blue-50: #F5FAFF;
-    --navy: var(--sinac-blue-900);
-    --navy2: var(--sinac-blue-800);
-    --teal: var(--sinac-blue-700);
-    --teal2: var(--sinac-blue-500);
-    --teal-light: var(--sinac-blue-100);
-    --c-navy: var(--sinac-blue-900);
-    --c-navy2: var(--sinac-blue-800);
-    --c-teal: var(--sinac-blue-700);
-    --c-teal2: var(--sinac-blue-600);
-    --c-teal-light: var(--sinac-blue-100);
-    --c-blue: var(--sinac-blue-700);
-    --c-blue-light: var(--sinac-blue-50);
-    --border-focus: var(--sinac-blue-500);
-    --grad-navy: linear-gradient(135deg,var(--sinac-blue-900) 0%,var(--sinac-blue-800) 50%,var(--sinac-blue-700) 100%);
-    --grad-teal: linear-gradient(135deg,var(--sinac-blue-700) 0%,var(--sinac-blue-600) 50%,var(--sinac-blue-500) 100%);
-    --grad-sinac: linear-gradient(135deg,var(--sinac-blue-700) 0%,var(--sinac-green-600) 100%);
-    --grad-header: linear-gradient(135deg,var(--sinac-blue-900) 0%,var(--sinac-blue-700) 100%);
-    --sds-blue-50: var(--sinac-blue-50, #F5FAFF);
-    --sds-blue-500: var(--sinac-blue-500, #1E88E5);
-    --sds-blue-600: var(--sinac-blue-600, #1976D2);
-    --sds-blue-700: var(--sinac-blue-700, #1565C0);
-    --sds-blue-900: var(--sinac-blue-900, #0B3D91);
-  }
-  html[data-skin="navidad"] body:not(.dark) #p-analizar .result-area,
-  html[data-skin="navidad"] body:not(.dark) #f-factura-conceptos {
-    --bg: var(--sinac-off-white);
-    --bg-subtle: var(--sinac-gray-50);
-    --border: var(--sinac-gray-100);
-    --border2: var(--sinac-gray-200);
-    --text3: var(--sinac-gray-600);
-    --text4: var(--sinac-gray-400);
-  }
-  /* El resultado queda en una hoja del color de siempre, para que los
-     copos y bastones del fondo no se asomen detrás del escrito. */
-  html[data-skin="navidad"] body:not(.dark) #p-analizar.pa-con-resultado > .result-area {
-    background: var(--bg);
-    border-radius: 16px;
-  }
-  /* Su fondo en línea es casi transparente: sobre la crema se teñía. Es el
-     mismo verde agua sobre el fondo claro de siempre, ya mezclado. */
-  html[data-skin="navidad"] body:not(.dark) #f-factura-conceptos {
-    background-color: #eaf6f7 !important;
-  }
+     Dentro de #f-factura-conceptos y #p-analizar .result-area vuelve todo
+     lo que la sección 1 cambió. 28-10-2026: esa regla es la misma para
+     todo disfraz y vive una sola vez en static/tema-disfraz-comun.css
+     (antes estaba copiada aquí y en la otra hoja). */
 
   /* ── 3. La cabecera: noche de Navidad ───────────────────────────────── */
   html[data-skin="navidad"] #app > header {
     background:
       radial-gradient(120% 140% at 50% -60%, rgba(34, 197, 94, 0.16) 0%, transparent 60%),
       linear-gradient(135deg, var(--nv-noche) 0%, var(--nv-noche-centro) 55%, var(--nv-noche-honda) 100%);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 6px 26px rgba(7, 26, 18, 0.45);
+    /* 28-10-2026 (revisión): la sombra tiene la fuerza de la de siempre
+       (index.html: 0 4px 24px al 18 %). Al 45 % oscurecía la letra que
+       queda justo debajo al bajar la página: la gris de ayuda daba 3,2. */
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 4px 24px rgba(7, 26, 18, 0.18);
   }
   /* Los adornos que pone el JavaScript (_ADORNOS_DISFRAZ.navidad, con
      aria-hidden). La caja no ocupa lugar (display:contents): sus piezas
@@ -384,6 +334,26 @@
     transform-origin: 50% 0;
     animation: nv-mecer 5.2s ease-in-out infinite alternate;
   }
+  /* 28-10-2026 (revisión): la nieve también cae en ese renglón, alrededor
+     de la esfera, entre la palabra «Navegación» (termina antes de los
+     100 px) y el botón de plegar (empieza después de los 200). Son los
+     mismos copos de la cabecera (_ADORNOS_MENU en index.html). En la
+     cabecera solo caben donde sobra cielo, y con los botones a la vista no
+     sobra nada de 1024 a 1280 px ni de 1536 a 1600: ahí no se veía nieve.
+     Caen 60 px en vez de 82: el renglón es más bajo que la cabecera. */
+  html[data-skin="navidad"] .disfraz-menu {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 100px;
+    right: 48px;
+    overflow: hidden;
+    pointer-events: none;
+    --nv-caida: 60px;
+  }
+  html[data-skin="navidad"] .sidebar-nav.collapsed .disfraz-menu {
+    display: none;
+  }
 
   /* ── 5. La página: crema con copos, estrellitas y bastones ───────────
      El dibujo va en una capa fija detrás de todo, al 6 % (al 5 % en
@@ -552,12 +522,6 @@
   html[data-skin="navidad"] body.dark ::selection {
     background: rgba(251, 191, 36, 0.3);
   }
-  html[data-skin="navidad"] body:not(.dark) :is(#p-analizar .result-area, #f-factura-conceptos) ::selection {
-    background: rgba(2, 132, 199, 0.22);
-  }
-  html[data-skin="navidad"] body.dark :is(#p-analizar .result-area, #f-factura-conceptos) ::selection {
-    background: rgba(125, 211, 252, 0.22);
-  }
   html[data-skin="navidad"] ::-webkit-scrollbar-thumb {
     background: rgba(21, 128, 61, 0.35);
     background-clip: padding-box;
@@ -622,11 +586,22 @@
       url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><defs><radialGradient id='h'><stop offset='.3' stop-color='%23FDE68A' stop-opacity='.5'/><stop offset='1' stop-color='%23FDE68A' stop-opacity='0'/></radialGradient></defs><circle cx='60' cy='60' r='58' fill='url(%23h)'/><path d='M60 34L66.1 51.6L84.7 52L69.9 63.2L75.3 81L60 70.4L44.7 81L50.1 63.2L35.3 52L53.9 51.6Z' fill='%23FDE68A' stroke='%23FBBF24' stroke-width='1.6' stroke-linejoin='round'/><path d='M60 14v12M60 94v12M14 60h12M94 60h12' stroke='%23FEF3C7' stroke-width='1.4' stroke-linecap='round' stroke-opacity='.8'/></svg>") right 28px top 24px / 120px 120px no-repeat,
       url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 200'><g fill='%23FFFFFF' fill-opacity='.5'><circle cx='18' cy='22' r='1.1'/><circle cx='70' cy='150' r='.8'/><circle cx='120' cy='40' r='1.3'/><circle cx='176' cy='118' r='.9'/><circle cx='232' cy='70' r='1'/><circle cx='40' cy='96' r='.7'/><circle cx='206' cy='176' r='1.1'/></g></svg>") 0 0 / 260px 200px repeat;
   }
-  /* El paisaje va abajo a la derecha, donde no llega la letra. */
+  /* El paisaje (pinos con luces, regalos y nieve) vive en una variable:
+     en el computador va abajo a la derecha del panel de la izquierda, y en
+     el celular al pie de la pantalla (sección de abajo).
+     28-10-2026 (revisión): la nieve arranca desde el borde de abajo y sube
+     en curva (antes empezaba con un escalón recto, que se veía cortado), y
+     los regalos se apoyan sobre ella (antes quedaban metidos en el blanco).
+     La nieve es gris azulado claro para que también se vea sobre la página
+     crema del celular. */
+  html[data-skin="navidad"] #login-screen {
+    --nv-paisaje: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 130'><rect x='144.5' y='108' width='11' height='9.2' fill='%235B3A1E'/><path d='M150 16L122.4 54.3H177.6Z' fill='%2316A34A'/><path d='M150 37.5L115 85H185Z' fill='%2315803D'/><path d='M150 63.5L107.7 108H192.3Z' fill='%23166534'/><rect x='210.2' y='106' width='7.7' height='6.4' fill='%235B3A1E'/><path d='M214 42L194.8 68.7H233.2Z' fill='%2315803D'/><path d='M214 56.9L189.7 90H238.3Z' fill='%23166534'/><path d='M214 75.1L184.6 106H243.4Z' fill='%2314532D'/><rect x='88.8' y='108' width='6.5' height='5.4' fill='%235B3A1E'/><path d='M92 54L75.8 76.5H108.2Z' fill='%2315803D'/><path d='M92 66.6L71.5 94.5H112.5Z' fill='%23166534'/><path d='M92 81.9L67.2 108H116.8Z' fill='%2314532D'/><path d='M150 6L151.9 11.4L157.6 11.5L153 15L154.7 20.5L150 17.2L145.3 20.5L147 15L142.4 11.5L148.1 11.4Z' fill='%23FACC15'/><g><circle cx='140' cy='52' r='2.4' fill='%23EF4444'/><circle cx='160' cy='66' r='2.4' fill='%23FACC15'/><circle cx='136' cy='84' r='2.4' fill='%2360A5FA'/><circle cx='166' cy='92' r='2.4' fill='%23EF4444'/><circle cx='150' cy='40' r='2' fill='%23FACC15'/></g><path d='M0 130Q52 102 92 108Q144 116 182 104Q220 92 260 102V130Z' fill='%23E2E8F0'/><path d='M30 118.5Q60.8 106.4 92 110Q144 116 182 106Q220 96 260 104' fill='none' stroke='%23FFFFFF' stroke-width='1.4'/><g><rect x='52' y='93' width='24' height='17' rx='1.5' fill='%23DC2626'/><rect x='61.5' y='93' width='5' height='17' fill='%23FACC15'/><rect x='52' y='99' width='24' height='4' fill='%23FACC15'/><path d='M64 93c-5-6-10-2-5 0M64 93c5-6 10-2 5 0' fill='none' stroke='%23FACC15' stroke-width='1.6'/></g><g><rect x='176' y='91' width='19' height='14' rx='1.5' fill='%2316A34A'/><rect x='183.5' y='91' width='4' height='14' fill='%23DC2626'/></g><g><rect x='226' y='87.5' width='15' height='12' rx='1.2' fill='%23FACC15'/><rect x='232' y='87.5' width='3' height='12' fill='%23DC2626'/></g><g fill='%23FFFFFF' fill-opacity='.85'><circle cx='30' cy='30' r='1.6'/><circle cx='64' cy='56' r='1.3'/><circle cx='196' cy='20' r='1.5'/><circle cx='246' cy='48' r='1.2'/><circle cx='112' cy='12' r='1.1'/><circle cx='22' cy='80' r='1.2'/><circle cx='240' cy='84' r='1.4'/></g></svg>");
+  }
+  /* En el computador, abajo a la derecha, donde no llega la letra. */
   html[data-skin="navidad"] .login-hero::after {
     -webkit-mask-image: none;
     mask-image: none;
-    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 130'><rect x='144.5' y='108' width='11' height='9.2' fill='%235B3A1E'/><path d='M150 16L122.4 54.3H177.6Z' fill='%2316A34A'/><path d='M150 37.5L115 85H185Z' fill='%2315803D'/><path d='M150 63.5L107.7 108H192.3Z' fill='%23166534'/><rect x='210.2' y='106' width='7.7' height='6.4' fill='%235B3A1E'/><path d='M214 42L194.8 68.7H233.2Z' fill='%2315803D'/><path d='M214 56.9L189.7 90H238.3Z' fill='%23166534'/><path d='M214 75.1L184.6 106H243.4Z' fill='%2314532D'/><rect x='88.8' y='108' width='6.5' height='5.4' fill='%235B3A1E'/><path d='M92 54L75.8 76.5H108.2Z' fill='%2315803D'/><path d='M92 66.6L71.5 94.5H112.5Z' fill='%23166534'/><path d='M92 81.9L67.2 108H116.8Z' fill='%2314532D'/><path d='M150 6L151.9 11.4L157.6 11.5L153 15L154.7 20.5L150 17.2L145.3 20.5L147 15L142.4 11.5L148.1 11.4Z' fill='%23FACC15'/><g><circle cx='140' cy='52' r='2.4' fill='%23EF4444'/><circle cx='160' cy='66' r='2.4' fill='%23FACC15'/><circle cx='136' cy='84' r='2.4' fill='%2360A5FA'/><circle cx='166' cy='92' r='2.4' fill='%23EF4444'/><circle cx='150' cy='40' r='2' fill='%23FACC15'/></g><path d='M0 130V112Q40 100 92 108T182 104T260 102V130Z' fill='%23F1F5F9'/><path d='M0 114Q40 104 92 110T182 106T260 104' fill='none' stroke='%23FFFFFF' stroke-width='1.4'/><g><rect x='52' y='106' width='24' height='17' rx='1.5' fill='%23DC2626'/><rect x='61.5' y='106' width='5' height='17' fill='%23FACC15'/><rect x='52' y='112' width='24' height='4' fill='%23FACC15'/><path d='M64 106c-5-6-10-2-5 0M64 106c5-6 10-2 5 0' fill='none' stroke='%23FACC15' stroke-width='1.6'/></g><g><rect x='176' y='110' width='19' height='14' rx='1.5' fill='%2316A34A'/><rect x='183.5' y='110' width='4' height='14' fill='%23DC2626'/></g><g><rect x='226' y='112' width='15' height='12' rx='1.2' fill='%23FACC15'/><rect x='232' y='112' width='3' height='12' fill='%23DC2626'/></g><g fill='%23FFFFFF' fill-opacity='.85'><circle cx='30' cy='30' r='1.6'/><circle cx='64' cy='56' r='1.3'/><circle cx='196' cy='20' r='1.5'/><circle cx='246' cy='48' r='1.2'/><circle cx='112' cy='12' r='1.1'/><circle cx='22' cy='80' r='1.2'/><circle cx='240' cy='84' r='1.4'/></g></svg>") right 0 bottom 0 / 260px 130px no-repeat;
+    background: var(--nv-paisaje) right 0 bottom 0 / 260px 130px no-repeat;
   }
   html[data-skin="navidad"] .login-hero-wordmark .wm-dot {
     background: var(--nv-oro);
@@ -657,7 +632,15 @@
     --text4: var(--nv-gris-verde);
   }
   /* En el celular el panel es una franja arriba del formulario: solo una
-     estrella chica en la esquina, para no quedar detrás de las letras. */
+     estrella chica en la esquina, para no quedar detrás de las letras.
+     28-10-2026 (revisión): el paisaje baja al pie de la pantalla, en lo
+     crema que sobra debajo de la caja de entrada (en un celular de 844 px
+     quedaban unos 230 px vacíos y lo único navideño era la estrella). Va
+     contra el borde derecho, como en el computador (la nieve termina ahí
+     en recto), y detrás de la caja (que tiene z-index 1 y es blanca): nunca
+     queda encima de un campo ni del botón. Solo sale si la pantalla mide
+     780 px de alto o más: en una más baja no queda espacio libre y los
+     pinos quedarían cortados por la caja. */
   @media (max-width: 860px) {
     html[data-skin="navidad"] .login-hero::before {
       background-size: 56px 56px, 260px 200px;
@@ -667,18 +650,24 @@
       display: none;
     }
   }
+  @media (max-width: 860px) and (min-height: 780px) {
+    html[data-skin="navidad"] .login-form-pane::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 130px;
+      pointer-events: none;
+      background: var(--nv-paisaje) right 0 bottom 0 / 260px 130px no-repeat;
+    }
+  }
 
   /* ── 10. La lluvia del aviso, con dibujos de color ──────────────────
      La página pinta los emojis en gris (font-variant-emoji: text). Con el
      disfraz, _lanzarParticulasFestivas (index.html) pone cada gota vacía y
      con la clase fd-<dibujo>, y el dibujo sale de aquí. */
-  html[data-skin="navidad"] .fest-particula.fest-dibujo {
-    width: 1em;
-    height: 1em;
-    background-position: center;
-    background-size: contain;
-    background-repeat: no-repeat;
-  }
+  /* El tamaño de cada gota va en static/tema-disfraz-comun.css. */
   html[data-skin="navidad"] .fest-dibujo.fd-copo {
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='11' fill='%23EFF6FF' fill-opacity='.9'/><path d='M12 12L12 3M12 6.6L10.1 4.7M12 6.6L13.9 4.7M12 12L19.8 7.5M16.7 9.3L17.4 6.7M16.7 9.3L19.3 10M12 12L19.8 16.5M16.7 14.7L19.3 14M16.7 14.7L17.4 17.3M12 12L12 21M12 17.4L13.9 19.3M12 17.4L10.1 19.3M12 12L4.2 16.5M7.3 14.7L6.6 17.3M7.3 14.7L4.7 14M12 12L4.2 7.5M7.3 9.3L4.7 10M7.3 9.3L6.6 6.7' fill='none' stroke='%232563EB' stroke-width='1.8' stroke-linecap='round'/></svg>");
   }
@@ -720,7 +709,8 @@
       transform: translateY(-6px);
     }
   }
-  /* Bajan meciéndose de lado a lado, y se apagan antes de llegar abajo. */
+  /* Bajan meciéndose de lado a lado, y se apagan antes de llegar abajo.
+     Cuánto bajan lo dice --nv-caida: 82 px en la cabecera, 60 en el menú. */
   @keyframes nv-nevar {
     0% {
       transform: translate3d(0, 0, 0) rotate(0deg);
@@ -730,13 +720,13 @@
       opacity: 0.9;
     }
     50% {
-      transform: translate3d(7px, 40px, 0) rotate(90deg);
+      transform: translate3d(7px, calc(var(--nv-caida, 82px) / 2), 0) rotate(90deg);
     }
     85% {
       opacity: 0.9;
     }
     100% {
-      transform: translate3d(-3px, 82px, 0) rotate(180deg);
+      transform: translate3d(-3px, var(--nv-caida, 82px), 0) rotate(180deg);
       opacity: 0;
     }
   }

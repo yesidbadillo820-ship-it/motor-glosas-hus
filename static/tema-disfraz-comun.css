@@ -1,0 +1,98 @@
+/* ═══════════════════════════════════════════════════════════════════
+   LO COMÚN A TODO DISFRAZ — Motor Glosas HUS (28-10-2026)
+
+   Los disfraces de temporada (static/tema-halloween.css y
+   static/tema-navidad.css) se activan con <html data-skin="…">. Lo que
+   vale igual para todos vive aquí, una sola vez: antes estaba copiado
+   tal cual en cada hoja (50 renglones seguidos), y si cambiaba una
+   variable de :root, o llegaba un tercer disfraz, había que acordarse de
+   tocar cada una.
+   · Las reglas empiezan por html[data-skin]: sin disfraz no se aplica
+     ninguna. Pesan lo mismo que las de cada hoja (html[data-skin] y
+     html[data-skin="navidad"] valen lo mismo), y esta hoja se carga antes.
+   · Todo va dentro de @media screen: al imprimir no sale nada.
+   · Lo comprueban tests/test_frontend/test_el_tema_de_halloween_se_nota.py
+     y test_el_tema_de_navidad_se_nota.py.
+   ═══════════════════════════════════════════════════════════════════ */
+@media screen {
+  /* ── 1. EL PAPEL NO SE DISFRAZA (regla aprobada por Yesid el 06-10) ──
+     Dentro de #f-factura-conceptos y #p-analizar .result-area vuelve todo
+     lo que un disfraz cambia, con el mismo valor que tiene en :root de
+     static/index.html y en sinac-ds.css. En oscuro, el fondo y la letra
+     los pone ya la regla del 06-10 (body.dark #p-analizar .result-area, en
+     index.html). Lo que llega a la EPS no lleva nada del disfraz. */
+  html[data-skin] #p-analizar .result-area,
+  html[data-skin] #f-factura-conceptos {
+    --sinac-blue-900: #0B3D91;
+    --sinac-blue-800: #0D47A1;
+    --sinac-blue-700: #1565C0;
+    --sinac-blue-600: #1976D2;
+    --sinac-blue-500: #1E88E5;
+    --sinac-blue-400: #42A5F5;
+    --sinac-blue-200: #BBDEFB;
+    --sinac-blue-100: #E3F2FD;
+    --sinac-blue-50: #F5FAFF;
+    --navy: var(--sinac-blue-900);
+    --navy2: var(--sinac-blue-800);
+    --teal: var(--sinac-blue-700);
+    --teal2: var(--sinac-blue-500);
+    --teal-light: var(--sinac-blue-100);
+    --c-navy: var(--sinac-blue-900);
+    --c-navy2: var(--sinac-blue-800);
+    --c-teal: var(--sinac-blue-700);
+    --c-teal2: var(--sinac-blue-600);
+    --c-teal-light: var(--sinac-blue-100);
+    --c-blue: var(--sinac-blue-700);
+    --c-blue-light: var(--sinac-blue-50);
+    --border-focus: var(--sinac-blue-500);
+    --grad-navy: linear-gradient(135deg,var(--sinac-blue-900) 0%,var(--sinac-blue-800) 50%,var(--sinac-blue-700) 100%);
+    --grad-teal: linear-gradient(135deg,var(--sinac-blue-700) 0%,var(--sinac-blue-600) 50%,var(--sinac-blue-500) 100%);
+    --grad-sinac: linear-gradient(135deg,var(--sinac-blue-700) 0%,var(--sinac-green-600) 100%);
+    --grad-header: linear-gradient(135deg,var(--sinac-blue-900) 0%,var(--sinac-blue-700) 100%);
+    --sds-blue-50: var(--sinac-blue-50, #F5FAFF);
+    --sds-blue-500: var(--sinac-blue-500, #1E88E5);
+    --sds-blue-600: var(--sinac-blue-600, #1976D2);
+    --sds-blue-700: var(--sinac-blue-700, #1565C0);
+    --sds-blue-900: var(--sinac-blue-900, #0B3D91);
+  }
+  html[data-skin] body:not(.dark) #p-analizar .result-area,
+  html[data-skin] body:not(.dark) #f-factura-conceptos {
+    --bg: var(--sinac-off-white);
+    --bg-subtle: var(--sinac-gray-50);
+    --border: var(--sinac-gray-100);
+    --border2: var(--sinac-gray-200);
+    --text3: var(--sinac-gray-600);
+    --text4: var(--sinac-gray-400);
+  }
+  /* El resultado queda en una hoja del color de siempre, para que los
+     dibujos del fondo de cada disfraz no se asomen detrás del escrito. */
+  html[data-skin] body:not(.dark) #p-analizar.pa-con-resultado > .result-area {
+    background: var(--bg);
+    border-radius: 16px;
+  }
+  /* Su fondo en línea es casi transparente: sobre la página de cada
+     disfraz se teñía. Es el mismo verde agua sobre el fondo claro de
+     siempre, ya mezclado. */
+  html[data-skin] body:not(.dark) #f-factura-conceptos {
+    background-color: #eaf6f7 !important;
+  }
+  /* La selección del texto, con el color de siempre. */
+  html[data-skin] body:not(.dark) :is(#p-analizar .result-area, #f-factura-conceptos) ::selection {
+    background: rgba(2, 132, 199, 0.22);
+  }
+  html[data-skin] body.dark :is(#p-analizar .result-area, #f-factura-conceptos) ::selection {
+    background: rgba(125, 211, 252, 0.22);
+  }
+
+  /* ── 2. La lluvia del aviso, con dibujos de color ──────────────────
+     Con disfraz, _lanzarParticulasFestivas (index.html) pone cada gota
+     vacía y con la clase fd-<dibujo>; el tamaño va aquí y el dibujo, en la
+     hoja de cada disfraz. */
+  html[data-skin] .fest-particula.fest-dibujo {
+    width: 1em;
+    height: 1em;
+    background-position: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+  }
+}

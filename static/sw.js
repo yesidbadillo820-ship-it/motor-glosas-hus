@@ -7,7 +7,9 @@
 // y cambia el JavaScript del tema festivo en index.html.
 // v11 (27-10-2026): llega static/tema-navidad.css (el disfraz de Navidad, del
 // 1 de noviembre al 25 de diciembre) y cambia otra vez el tema festivo.
-const CACHE = 'hus-glosas-v11';
+// v12 (28-10-2026): llega static/tema-disfraz-comun.css (lo común a todo
+// disfraz) y cambian las dos hojas de disfraz y el tema festivo.
+const CACHE = 'hus-glosas-v12';
 const RUNTIME_CACHE = 'hus-runtime-v1';
 const SHELL = [
   '/',

@@ -2924,6 +2924,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <link rel="stylesheet" href="/static/healthtech.css">
 <!-- SINAC Analizar PRO — gauge, dictamen héroe, loading premium, chips con identidad -->
 <link rel="stylesheet" href="/static/sinac-analizar-pro.css">
+<!-- 28-10-2026: lo común a todo disfraz (el papel no se disfraza, el tamaño
+     de la lluvia con dibujos). Va antes de la hoja de cada disfraz. -->
+<link rel="stylesheet" href="/static/tema-disfraz-comun.css">
 <!-- 27-10-2026: el disfraz de Halloween. Solo se aplica con
      <html data-skin="halloween"> (lo pone aplicarTemaFestivo) y nunca al imprimir. -->
 <link rel="stylesheet" href="/static/tema-halloween.css">
@@ -13363,6 +13366,20 @@ function quitarTemaDeTemporada(){
   try{
     var tema = window._temaFestivoActual, clave = '';
     Object.keys(TEMAS_FESTIVOS).forEach(function(k){ if(TEMAS_FESTIVOS[k] === tema) clave = k; });
+    // 28-10-2026 (revisión): si lo que se ve es una vista previa (?festivo=…
+    // o el selector de Usuarios) y no el tema de la fecha, se quita la vista
+    // previa y vuelve «Auto». Antes se guardaba la temporada del tema
+    // mirado: la Navidad vista el 30 de octubre y quitada no salía en todo
+    // noviembre ni diciembre en ese navegador, y sin avisar.
+    var deLaFecha = getTemaFestivoHoy();
+    if(!clave || tema !== deLaFecha){
+      try{ localStorage.removeItem('_festivo_override'); }catch(e){}
+      _quitarTemaFestivo();
+      _mostrarTemaFestivo(deLaFecha);
+      toast('Vista previa quitada', 'Vuelve el tema que corresponde a la fecha de hoy. Cada '
+        + 'tema sale solo en su temporada.', 'info');
+      return;
+    }
     var hoy = new Date();
     var fecha = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
     try{ localStorage.setItem('_festivo_override', clave ? 'off:' + clave + ':' + fecha : 'off'); }catch(e){}
@@ -13398,26 +13415,45 @@ var _ADORNOS_DISFRAZ = {
     + '<span class="dz-copo dz-c5"></span>'
     + '</span>'
 };
+// 28-10-2026 (revisión): lo que va en el renglón «Navegación» del menú, que
+// en el computador se ve siempre. El cielo de la cabecera no sale cuando los
+// botones la llenan (de 1024 a 1280 px, y de 1536 a 1600 px, que es lo que
+// da un portátil con Windows al 125 %): ahí la nieve de la Navidad no se
+// veía en ninguna parte.
+var _ADORNOS_MENU = {
+  navidad: '<span class="dz-copo dz-c1"></span>'
+    + '<span class="dz-copo dz-c2"></span>'
+    + '<span class="dz-copo dz-c3"></span>'
+    + '<span class="dz-copo dz-c4"></span>'
+    + '<span class="dz-copo dz-c5"></span>'
+};
 function _ponerDisfraz(skin){
   var raiz = document.documentElement;
-  var viejos = document.getElementById('disfraz-adornos');
+  // Dónde va cada grupo de adornos: [id, lugar, clase, adornos por disfraz].
+  var grupos = [
+    ['disfraz-adornos', '#app > header', 'disfraz-adornos', _ADORNOS_DISFRAZ],
+    ['disfraz-menu', '#sidebar-nav .sn-toggle', 'disfraz-menu', _ADORNOS_MENU]
+  ];
   if(!skin){
     if(raiz && raiz.dataset) delete raiz.dataset.skin;
-    if(viejos) viejos.remove();
+    grupos.forEach(function(g){ var v = document.getElementById(g[0]); if(v) v.remove(); });
     return;
   }
   raiz.dataset.skin = skin;
-  if(viejos && viejos.getAttribute('data-skin') === skin) return;
-  if(viejos) viejos.remove();
-  var cabecera = document.querySelector('#app > header');
-  if(!cabecera || !_ADORNOS_DISFRAZ[skin]) return;
-  var a = document.createElement('div');
-  a.id = 'disfraz-adornos';
-  a.className = 'disfraz-adornos';
-  a.setAttribute('aria-hidden', 'true');
-  a.setAttribute('data-skin', skin);
-  a.innerHTML = _ADORNOS_DISFRAZ[skin];
-  cabecera.insertBefore(a, cabecera.firstChild);
+  grupos.forEach(function(g){
+    var viejos = document.getElementById(g[0]);
+    if(viejos && viejos.getAttribute('data-skin') === skin) return;
+    if(viejos) viejos.remove();
+    var lugar = document.querySelector(g[1]);
+    if(!lugar || !g[3][skin]) return;
+    var a = document.createElement('div');
+    a.id = g[0];
+    a.className = g[2];
+    a.setAttribute('aria-hidden', 'true');
+    a.setAttribute('data-skin', skin);
+    a.innerHTML = g[3][skin];
+    lugar.insertBefore(a, lugar.firstChild);
+  });
 }
 
 function aplicarTemaFestivo(){
@@ -13436,13 +13472,16 @@ function aplicarTemaFestivo(){
         else localStorage.removeItem('_festivo_override');
       }catch(e){}
     }
-    var tema = eleccion.tema;
-    if(!tema){ _quitarTemaFestivo(); return; }
-    _ponerDisfraz(tema.skin || null);
-    // Banner global visible en toda la app (sticky arriba del todo)
-    _mostrarBannerFestivoGlobal(tema);
-    _pintarSaludoFestivo(tema);
+    _mostrarTemaFestivo(eleccion.tema);
   }catch(e){ console.warn('Tema festivo:', e); }
+}
+// Pone en pantalla el tema que se eligió (o lo quita, si no hay).
+function _mostrarTemaFestivo(tema){
+  if(!tema){ _quitarTemaFestivo(); return; }
+  _ponerDisfraz(tema.skin || null);
+  // Banner global visible en toda la app (sticky arriba del todo)
+  _mostrarBannerFestivoGlobal(tema);
+  _pintarSaludoFestivo(tema);
 }
 
 // Pinta el saludo de Analizar (19-10-2026: el ícono va junto al saludo,

@@ -30,11 +30,26 @@ sus herramientas para leer la hoja y correr el JavaScript):
 - «Quitar tema» la quita toda la temporada, y vuelve sola al año siguiente.
 - Toda letra del disfraz se lee: 4,5 a 1 o más (también la del aviso de
   arriba, que en los demás temas tiene contraste bajo).
+
+Lo que agregó la revisión del 28-10 (tres revisores, en un navegador):
+
+- Lo común a todo disfraz (el papel no se disfraza, el tamaño de la lluvia)
+  vive una sola vez en `static/tema-disfraz-comun.css` y se mide contra
+  Halloween y Navidad; ninguna hoja lo vuelve a copiar.
+- La sombra de la cabecera no oscurece la letra que queda justo debajo al
+  bajar la página (en los dos disfraces).
+- Quitar una vista previa (la Navidad mirada antes del 1 de noviembre) no
+  apaga la temporada: vuelve «Auto».
+- La nieve también cae en el renglón «Navegación» del menú: en la cabecera
+  no salía de 1024 a 1280 px ni de 1536 a 1600.
+- En la entrada, la nieve ya no se ve cortada y los regalos se apoyan en
+  ella; en el celular, el paisaje va al pie de la pantalla.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import subprocess
@@ -42,10 +57,12 @@ import subprocess
 import pytest
 from test_el_tema_de_halloween_se_nota import (
     _NAVEGADOR,
+    COMUN,
     DS,
     HTML,
     PAPEL,
     STATIC,
+    TODO_DISFRAZ,
     _bloques,
     _color,
     _contraste,
@@ -305,6 +322,124 @@ def test_lo_vacio_lleva_el_muneco_de_nieve():
     assert dibujo["animation"].startswith("nv-flotar")
 
 
+def test_la_nieve_tambien_cae_en_el_menu():
+    """28-10-2026 (revisión): la nieve del cielo de la cabecera no salía de 1024
+    a 1280 px ni de 1536 a 1600 (con los botones a la vista no sobra cielo).
+    Ahora los mismos copos caen también en el renglón «Navegación» del menú,
+    entre la palabra y el botón de plegar, que en el computador siempre se ve.
+    """
+    i = HTML.index("var _ADORNOS_MENU = {")
+    bloque = HTML[i : HTML.index("\n};\n", i)]
+    assert len(re.findall(r"dz-copo dz-c\d", bloque)) == 5
+    assert "halloween" not in bloque, "Halloween sigue como estaba"
+    cuerpo = _funcion("_ponerDisfraz")
+    assert "['disfraz-menu', '#sidebar-nav .sn-toggle', 'disfraz-menu', _ADORNOS_MENU]" in cuerpo
+    menu = _regla(f"{DISFRAZ} .disfraz-menu")
+    assert menu["position"] == "absolute" and menu["overflow"] == "hidden"
+    assert menu["pointer-events"] == "none"
+    assert menu["left"] == "100px" and menu["right"] == "48px", "entre la palabra y el botón"
+    assert menu["--nv-caida"] == "60px", "el renglón es más bajo que la cabecera"
+    assert _regla(f"{DISFRAZ} .sidebar-nav.collapsed .disfraz-menu")["display"] == "none"
+    # Cuánto caen lo dice --nv-caida (en la cabecera, 82 px, como antes).
+    assert "var(--nv-caida, 82px)" in _fotogramas()["nv-nevar"]
+
+
+def test_la_nieve_del_menu_se_pone_y_se_quita():
+    """Se pone con el disfraz (sin clics ni lector de pantalla) y se va con él."""
+    pasos = (
+        "const menu = caja('div'); const _qs = document.querySelector;"
+        "document.querySelector = (q) => (q === '#sidebar-nav .sn-toggle' ? menu : _qs(q));"
+        "reiniciar('', ''); aplicarTemaFestivo();"
+        "const m = ids['disfraz-menu'];"
+        "salida.puesto = {en_el_menu: !!m && menu.hijos.includes(m),"
+        " oculto: m ? m.getAttribute('aria-hidden') : null, clase: m ? m.className : null,"
+        " copos: m ? (m.innerHTML.match(/dz-copo /g) || []).length : 0};"
+        "cambiarTemaFestivo('off');"
+        "salida.quitado = {menu: !!ids['disfraz-menu'], hijos: menu.hijos.length};"
+    )
+    s = _correr(pasos, hoy=EN_NAVIDAD)
+    assert s["puesto"] == {
+        "en_el_menu": True,
+        "oculto": "true",
+        "clase": "disfraz-menu",
+        "copos": 5,
+    }
+    assert s["quitado"] == {"menu": False, "hijos": 0}
+    # Halloween no lleva nada en el menú.
+    h = _correr(pasos.replace("cambiarTemaFestivo('off');", ""), hoy=(2026, 9, 27))
+    assert h["puesto"]["en_el_menu"] is False and h["quitado"]["hijos"] == 0
+
+
+def _segmentos(d: str) -> list[tuple[tuple[float, float], ...]]:
+    """Las curvas (Q y T) de un trazo SVG, cada una con sus tres puntos."""
+    curvas, x, y, ctrl = [], 0.0, 0.0, (0.0, 0.0)
+    for orden, numeros in re.findall(r"([MQTVHZ])([^MQTVHZ]*)", d):
+        v = [float(n) for n in re.findall(r"-?[\d.]+", numeros)]
+        if orden == "M":
+            x, y = v
+        elif orden == "V":
+            y = v[0]
+        elif orden == "H":
+            x = v[0]
+        elif orden in "QT":
+            c = (v[0], v[1]) if orden == "Q" else (2 * x - ctrl[0], 2 * y - ctrl[1])
+            fin = (v[-2], v[-1])
+            curvas.append(((x, y), c, fin))
+            ctrl, (x, y) = c, fin
+    return curvas
+
+
+def _alto_de_la_nieve(d: str, x: float) -> float:
+    """La altura del borde de la nieve en la x dada (curvas que solo avanzan)."""
+    for (x0, y0), (x1, y1), (x2, y2) in _segmentos(d):
+        if x0 <= x <= x2:
+            lo, hi = 0.0, 1.0
+            for _ in range(60):
+                t = (lo + hi) / 2
+                if (1 - t) ** 2 * x0 + 2 * (1 - t) * t * x1 + t * t * x2 < x:
+                    lo = t
+                else:
+                    hi = t
+            return (1 - t) ** 2 * y0 + 2 * (1 - t) * t * y1 + t * t * y2
+    raise AssertionError(f"la nieve no pasa por x={x}")
+
+
+def test_el_paisaje_de_la_entrada_no_se_ve_cortado():
+    """28-10-2026 (revisión): la nieve empezaba con un escalón recto de 18 px
+    (se veía cortada a la izquierda) y los regalos quedaban metidos dentro del
+    blanco, 15 a 25 px por debajo del borde.
+    """
+    paisaje = _cuerpo(f"{DISFRAZ} #login-screen")
+    assert "--nv-paisaje:" in paisaje
+    nieve = re.search(r"<path d='(M0 130[^']*)' fill='%23E2E8F0'/>", paisaje).group(1)
+    assert nieve.startswith("M0 130Q"), "la nieve sube en curva desde el borde de abajo"
+    assert nieve.endswith("260 102V130Z"), "termina en el borde derecho del panel"
+    regalos = re.findall(
+        r"<g><rect x='([\d.]+)' y='([\d.]+)' width='([\d.]+)' height='([\d.]+)'", paisaje
+    )
+    assert len(regalos) == 3
+    for x, y, ancho, alto in ((float(n) for n in r) for r in regalos):
+        base = y + alto
+        bordes = [_alto_de_la_nieve(nieve, x + f * ancho) for f in (0, 0.5, 1)]
+        assert min(bordes) - 0.5 <= base <= max(bordes) + 4, (
+            f"el regalo de x={x:g} no se apoya en la nieve: base {base:g}, nieve {bordes}"
+        )
+    # En el computador va abajo a la derecha del panel; en el celular, al pie.
+    assert _regla(f"{DISFRAZ} .login-hero::after")["background"].startswith("var(--nv-paisaje)")
+
+
+def test_en_el_celular_la_entrada_lleva_el_paisaje_al_pie():
+    """28-10-2026 (revisión): en el celular lo único navideño era una estrella."""
+    reglas = [r for r in _reglas() if r.get("selectores") == [f"{DISFRAZ} .login-form-pane::after"]]
+    assert len(reglas) == 1
+    pie = reglas[0]
+    assert pie["medios"][-1] == "@media (max-width: 860px) and (min-height: 780px)", (
+        "en una pantalla baja no hay espacio libre: no sale"
+    )
+    assert pie["decl"]["pointer-events"] == "none" and pie["decl"]["height"] == "130px"
+    assert pie["decl"]["background"].startswith("var(--nv-paisaje) right 0 bottom 0")
+
+
 def test_la_entrada_se_disfraza_sin_tocar_el_formulario():
     """Lo primero que se ve cada mañana: el panel de la izquierda, de noche navideña."""
     assert "var(--nv-noche)" in _cuerpo(f"{DISFRAZ} .login-hero")
@@ -324,12 +459,62 @@ def test_la_entrada_se_disfraza_sin_tocar_el_formulario():
                 ), sel
 
 
-# ─── 2. El papel no se disfraza ────────────────────────────────────────────
+# ─── 2. El papel no se disfraza (lo común a todo disfraz) ──────────────────
+# 28-10-2026 (revisión): la regla que devuelve el papel a los colores de
+# siempre estaba copiada tal cual en las dos hojas (50 renglones). Ahora vive
+# una sola vez en static/tema-disfraz-comun.css, con html[data-skin] (pesa lo
+# mismo que html[data-skin="navidad"]), y se mide contra cada disfraz.
+
+SKINS = ("halloween", "navidad")
 
 
-def _variables_que_cambia_el_disfraz() -> tuple[dict[str, str], set[str]]:
+def _hoja_de(skin: str):
+    return STATIC / f"tema-{skin}.css"
+
+
+def test_la_hoja_comun_existe_y_va_antes_de_cada_disfraz():
+    assert COMUN.exists(), "falta static/tema-disfraz-comun.css"
+    cabeza = HTML[: HTML.index("</head>")]
+    enlace = '<link rel="stylesheet" href="/static/tema-disfraz-comun.css">'
+    assert enlace in cabeza
+    assert cabeza.index('href="/static/sinac-analizar-pro.css"') < cabeza.index(enlace)
+    for skin in SKINS:
+        assert cabeza.index(enlace) < cabeza.index(f'href="/static/tema-{skin}.css"'), skin
+
+
+def test_la_hoja_comun_va_en_media_screen_y_solo_con_disfraz():
+    css = _sin_comentarios(COMUN.read_text(encoding="utf-8"))
+    assert [e for e, _ in _bloques(css)] == ["@media screen"], "al imprimir no sale nada"
+    reglas = _reglas_de_la_hoja(COMUN)
+    assert len(reglas) >= 6
+    for r in reglas:
+        assert r["medios"] == ("@media screen",)
+        for sel in r["selectores"]:
+            assert sel.startswith(f"{TODO_DISFRAZ} "), f"sin disfraz no se aplica nada: {sel}"
+    assert "url(" not in css and "@import" not in css
+
+
+def test_ninguna_hoja_vuelve_a_copiar_lo_comun():
+    """Lo que vive en la hoja común no se vuelve a escribir en la de un disfraz."""
+    comunes = {
+        tuple(sel.replace(TODO_DISFRAZ, "", 1) for sel in r["selectores"])
+        for r in _reglas_de_la_hoja(COMUN)
+    }
+    for skin in SKINS:
+        d = f'html[data-skin="{skin}"]'
+        for r in _reglas_de_la_hoja(_hoja_de(skin)):
+            if "selectores" not in r:
+                continue
+            propia = tuple(sel.replace(d, "", 1) for sel in r["selectores"])
+            assert propia not in comunes, f"{skin} repite una regla común: {r['selectores']}"
+
+
+def _variables_que_cambia(skin: str) -> tuple[dict[str, str], set[str]]:
+    """Las variables de :root que el disfraz cambia, y las que salen de ellas."""
     raiz = {**_root(HTML, ":root{"), **_root(DS.read_text(encoding="utf-8"), ":root {")}
-    cambiadas = {v for v in _regla(DISFRAZ) if v in raiz}
+    cambiadas = {
+        v for v in _regla_de_la_hoja(f'html[data-skin="{skin}"]', hoja=_hoja_de(skin)) if v in raiz
+    }
     assert "--sinac-blue-700" in cambiadas
     derivadas: set[str] = set()
     while True:
@@ -344,21 +529,23 @@ def _variables_que_cambia_el_disfraz() -> tuple[dict[str, str], set[str]]:
         derivadas |= nuevas
 
 
-def test_el_papel_vuelve_a_los_colores_de_siempre_en_los_dos_modos():
-    raiz, tocadas = _variables_que_cambia_el_disfraz()
+@pytest.mark.parametrize("skin", SKINS)
+def test_el_papel_vuelve_a_los_colores_de_siempre_en_los_dos_modos(skin):
+    raiz, tocadas = _variables_que_cambia(skin)
     assert {"--c-teal", "--grad-header", "--sds-blue-600"} <= tocadas
-    papel = _regla(*(f"{DISFRAZ} {p}" for p in PAPEL))
+    papel = _regla_de_la_hoja(*(f"{TODO_DISFRAZ} {p}" for p in PAPEL), hoja=COMUN)
     for v in sorted(tocadas):
-        assert v in papel, f"{v} cambia con el disfraz y el papel no lo devuelve"
+        assert v in papel, f"{v} cambia con {skin} y el papel no lo devuelve"
         assert _normal(papel[v]) == _normal(raiz[v]), f"{v}: {papel[v]} ≠ {raiz[v]}"
 
 
-def test_el_papel_vuelve_al_claro_en_modo_claro():
+@pytest.mark.parametrize("skin", SKINS)
+def test_el_papel_vuelve_al_claro_en_modo_claro(skin):
     raiz = _root(HTML, ":root{")
-    claro = _regla(f"{DISFRAZ} body:not(.dark)")
-    papel = _regla(*(f"{DISFRAZ} body:not(.dark) {p}" for p in PAPEL))
+    claro = _regla_de_la_hoja(f'html[data-skin="{skin}"] body:not(.dark)', hoja=_hoja_de(skin))
+    papel = _regla_de_la_hoja(*(f"{TODO_DISFRAZ} body:not(.dark) {p}" for p in PAPEL), hoja=COMUN)
     for v in claro:
-        assert v in papel, f"{v} cambia en claro y el papel no lo devuelve"
+        assert v in papel, f"{v} cambia en claro con {skin} y el papel no lo devuelve"
         assert _normal(papel[v]) == _normal(raiz[v]), f"{v}: {papel[v]} ≠ {raiz[v]}"
 
 
@@ -372,18 +559,13 @@ def test_en_oscuro_el_papel_lo_devuelve_la_regla_del_06_10():
 
 
 def test_nada_del_disfraz_entra_al_papel():
-    permitidas = {
-        *(f"{DISFRAZ} {p}" for p in PAPEL),
-        *(f"{DISFRAZ} body:not(.dark) {p}" for p in PAPEL),
-        f"{DISFRAZ} body:not(.dark) #p-analizar.pa-con-resultado > .result-area",
-        f"{DISFRAZ} body:not(.dark) :is(#p-analizar .result-area, #f-factura-conceptos) ::selection",
-        f"{DISFRAZ} body.dark :is(#p-analizar .result-area, #f-factura-conceptos) ::selection",
-    }
+    """Ninguna regla de la hoja de Navidad apunta adentro del papel."""
     for r in _reglas():
         for s in r.get("selectores", []):
             visible = _sin_not(s)
-            if "result-area" in visible or "f-factura-conceptos" in visible:
-                assert s in permitidas, f"esta regla le pone disfraz al papel: {s}"
+            assert "result-area" not in visible and "f-factura-conceptos" not in visible, (
+                f"esta regla le pone disfraz al papel: {s}"
+            )
     generales = re.compile(
         r"\.btn-(primary|secondary)|\sa:not|\.card\b|\.stat-card-value|\.empty-(state|row)"
         r"|:focus-visible|\(input, textarea, select\):focus"
@@ -496,6 +678,44 @@ def test_quitar_tema_apaga_toda_la_navidad_y_vuelve_al_ano_siguiente():
         hoy=(2027, 10, 1),
     )["e"]
     assert e["skin"] == "navidad"
+
+
+def test_quitar_una_vista_previa_no_apaga_la_temporada():
+    """28-10-2026 (revisión): la Navidad mirada antes de tiempo y quitada no salía después.
+
+    Con ?festivo=navidad el 30 de octubre, «Quitar tema» guardaba
+    'off:navidad:2026-10-30', y como la Navidad ahora dura 55 días, el 2 de
+    noviembre y el 24 de diciembre seguía apagada en ese navegador, sin
+    avisar. Ahora, si lo que se ve no es el tema de la fecha, se quita la
+    vista previa y vuelve «Auto».
+    """
+    for busqueda, guardado, hoy in (
+        ("?festivo=navidad", "", (2026, 9, 30)),  # por la dirección
+        ("", "navidad", (2026, 9, 31)),  # por el selector de Usuarios
+    ):
+        s = _correr(
+            f"reiniciar('{busqueda}', '{guardado}'); aplicarTemaFestivo(); salida.vista = estado();"
+            "quitarTemaDeTemporada(); salida.quitada = estado();",
+            hoy=hoy,
+        )
+        assert s["vista"]["skin"] == "navidad", busqueda or guardado
+        q = s["quitada"]
+        assert q["guardado"] is None, f"{busqueda or guardado}: se guardó {q['guardado']}"
+        assert q["skin"] == "halloween", "vuelve el tema de la fecha"
+        assert "Vista previa quitada" in q["avisos"]
+        for despues in ((2026, 10, 2), (2026, 11, 24)):
+            e = _correr(
+                f"reiniciar('', '{q['guardado'] or ''}'); aplicarTemaFestivo(); salida.e = estado();",
+                hoy=despues,
+            )["e"]
+            assert e["skin"] == "navidad", f"{despues}: la Navidad no salió"
+    # Quitada en su temporada sí queda quitada (la prueba de arriba lo mide entero).
+    s = _correr(
+        "reiniciar('?festivo=navidad', ''); aplicarTemaFestivo(); quitarTemaDeTemporada();"
+        "salida.g = localStorage.getItem('_festivo_override');",
+        hoy=(2026, 10, 5),
+    )
+    assert s["g"] == "off:navidad:2026-11-05"
 
 
 def test_halloween_quitado_no_apaga_la_navidad():
@@ -647,6 +867,60 @@ def test_la_letra_del_disfraz_se_lee(nombre, letra, fondo):
     assert _contraste(letra, fondo) >= 4.5, (
         f"{nombre}: {letra} sobre {fondo} da {_contraste(letra, fondo):.2f} (mínimo 4,5)"
     )
+
+
+def _blanco_bajo_la_sombra(sombra: str, distancia: float) -> str:
+    """El blanco que queda a `distancia` px debajo de la cabecera, con su sombra.
+
+    Una sombra de caja es la caja corrida y difuminada con una campana de
+    Gauss de desviación blur/2 (así la dibuja el navegador). Debajo de un borde
+    largo, lo que alcanza a cubrir es Φ((corrimiento − distancia) / desviación).
+    """
+    m = re.fullmatch(r"0 (\d+)px (\d+)px rgba\((\d+), (\d+), (\d+), ([\d.]+)\)", sombra)
+    assert m, f"sombra que no se sabe leer: {sombra}"
+    corrida, blur, r, g, b, alfa = (float(n) for n in m.groups())
+    z = (corrida - distancia) / (blur / 2)
+    cubre = alfa * 0.5 * (1 + math.erf(z / math.sqrt(2)))
+    return _mezcla(f"#{int(r):02x}{int(g):02x}{int(b):02x}", cubre, "#ffffff")
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_la_sombra_de_la_cabecera_no_oscurece_la_letra_de_abajo(skin):
+    """28-10-2026 (revisión): al bajar la página, la letra pasa justo debajo de la cabecera.
+
+    La sombra del disfraz (al 45 %, 6 px abajo y 26 de difuminado) dejaba el
+    blanco de ahí en #B5BBB8: la letra gris de ayuda daba 3,2 a 1 hasta unos
+    11 px más abajo (sin tema, 4,4 en el primer píxel y 4,55 a los 2). Ahora
+    tiene la fuerza de la de siempre.
+    """
+    d = f'html[data-skin="{skin}"]'
+    hoja = _hoja_de(skin)
+    sombra = _regla_de_la_hoja(f"{d} #app > header", hoja=hoja)["box-shadow"]
+    afuera = [x.strip() for x in re.split(r",\s*(?![^()]*\))", sombra) if "inset" not in x]
+    assert len(afuera) == 1, sombra
+    raiz = _root(HTML, ":root{")
+    paleta = {k: v for k, v in _regla_de_la_hoja(d, hoja=hoja).items() if k.startswith("--")}
+    claro = {k: raiz[k] for k in ("--text", "--text2", "--text3")}
+    claro.update(_regla_de_la_hoja(f"{d} body:not(.dark)", hoja=hoja))
+    letras = {
+        t: _color(claro[t], paleta, raiz) for t in ("--text", "--text2", "--text3", "--text4")
+    }
+    titulo = next(
+        r["decl"]["color"]
+        for r in _reglas_de_la_hoja(hoja)
+        if any(
+            sel.startswith(f"{d} body:not(.dark) :is(.page-title")
+            for sel in r.get("selectores", [])
+        )
+    )
+    letras["título"] = _color(titulo, paleta, raiz)
+    for distancia in (0, 1, 2, 4, 8):
+        fondo = _blanco_bajo_la_sombra(afuera[0], distancia)
+        for nombre, letra in letras.items():
+            assert _contraste(letra, fondo) >= 4.5, (
+                f"{skin}: {nombre} ({letra}) a {distancia} px de la cabecera, sobre {fondo}, "
+                f"da {_contraste(letra, fondo):.2f}"
+            )
 
 
 def test_el_aviso_de_navidad_trae_sus_colores():
@@ -818,12 +1092,32 @@ function medir() {
     return !(e && (e === b || b.contains(e)));
   }).map(nombre);
   // 5. Ningún adorno recibe clics.
-  const con_clic = Array.from(document.querySelectorAll('.disfraz-adornos *'))
+  const con_clic = Array.from(document.querySelectorAll('.disfraz-adornos *, .disfraz-menu, .disfraz-menu *'))
     .filter((e) => getComputedStyle(e).pointerEvents !== 'none').map(nombre);
   if (g.pointerEvents !== 'none') con_clic.push('header::after');
+  // 6. La nieve del menú (28-10-2026): entre «Navegación» y el botón de
+  //    plegar, sin tocar ni la palabra ni el botón, y a la vista.
+  const nm = document.getElementById('disfraz-menu');
+  let menu = null;
+  if (nm) {
+    const r = nm.getBoundingClientRect();
+    const renglon = nm.parentElement.getBoundingClientRect();
+    const rango = document.createRange();
+    rango.selectNodeContents(document.querySelector('.sn-toggle-label'));
+    const boton = document.querySelector('.sn-toggle button').getBoundingClientRect();
+    const sb = document.querySelector('.sidebar-nav').getBoundingClientRect();
+    menu = {
+      ancho: r.width,
+      a_la_vista: r.width > 40 && sb.right > 0 && sb.left < innerWidth && getComputedStyle(nm).display !== 'none',
+      copos: Array.from(nm.querySelectorAll('.dz-copo')).filter((c) => getComputedStyle(c).display !== 'none').length,
+      tapa_la_palabra: corta(r, rango.getBoundingClientRect()),
+      tapa_el_boton: corta(r, boton),
+      en_su_renglon: r.top >= renglon.top - 0.5 && r.bottom <= renglon.bottom + 0.5,
+    };
+  }
   return {
     cielo: { ancho: cielo.width, hueco: Math.min(...der) - izq.right, choques: choques_cielo },
-    debajo_de_ramas, en_la_guirnalda, sin_clic, con_clic,
+    debajo_de_ramas, en_la_guirnalda, sin_clic, con_clic, menu,
     guirnalda: g.height,
     ramas: Array.from(document.querySelectorAll('.dz-rama')).map((r) => getComputedStyle(r).display),
     ancho: document.documentElement.scrollWidth,
@@ -846,7 +1140,7 @@ const sinDisfraz = `(() => {
   const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 } });
   await servir(ctx);
   const page = await abrir(ctx);
-  for (const w of [768, 960, 1024, 1100, 1180, 1280, 1366, 1440, 1920]) {
+  for (const w of [768, 960, 1024, 1100, 1180, 1280, 1366, 1440, 1536, 1600, 1920]) {
     await page.setViewportSize({ width: w, height: 900 });
     await page.waitForTimeout(250);
     salida.anchos[w] = await page.evaluate(medir);
@@ -876,6 +1170,7 @@ const sinDisfraz = `(() => {
   salida.anchos[390].sin_clic_sin_disfraz = await pc.evaluate(sinDisfraz);
   await pc.evaluate(() => toggleSidebar(true));
   await pc.waitForTimeout(400);
+  salida.menu_celular = (await pc.evaluate(medir)).menu;
   salida.celular = await pc.evaluate(() => ({
     aviso: document.getElementById('banner-festivo-global').offsetHeight,
     cabecera: document.querySelector('#app > header').getBoundingClientRect().top,
@@ -883,6 +1178,36 @@ const sinDisfraz = `(() => {
     ancho: document.documentElement.scrollWidth,
   }));
   await cel.close();
+  // La entrada (28-10-2026, revisión): en el celular, el paisaje al pie; los
+  // campos y el botón reciben el clic.
+  salida.entrada = {};
+  for (const [w, h, oscuro] of [[390, 844, false], [390, 844, true], [390, 667, false], [1440, 900, false]]) {
+    const ce = await nav.newContext({ viewport: { width: w, height: h }, isMobile: w < 700, hasTouch: w < 700 });
+    await servir(ce);
+    const pe = await ce.newPage();
+    await pe.goto('http://motor.prueba/', { waitUntil: 'load' });
+    await pe.waitForFunction(() => document.documentElement.dataset.skin === 'navidad', null, { timeout: 20000 });
+    await pe.evaluate((o) => document.body.classList.toggle('dark', o), oscuro);
+    await pe.waitForTimeout(300);
+    salida.entrada[`${w}x${h}${oscuro ? '_oscuro' : ''}`] = await pe.evaluate(() => {
+      const golpe = (sel) => {
+        const e = document.querySelector(sel), r = e.getBoundingClientRect();
+        const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!t && (t === e || e.contains(t));
+      };
+      const pie = getComputedStyle(document.querySelector('.login-form-pane'), '::after');
+      const heroe = getComputedStyle(document.querySelector('.login-hero'), '::after');
+      return {
+        pie: pie.backgroundImage.startsWith('url("data:image/svg+xml') ? pie.height : null,
+        heroe: heroe.display !== 'none' && heroe.backgroundImage.startsWith('url("data:image/svg+xml'),
+        clics: ['#login-email', '#login-pass', '.btn-login'].map(golpe),
+        libre: document.querySelector('.login-form-pane').getBoundingClientRect().bottom
+          - document.querySelector('.login-box').getBoundingClientRect().bottom,
+        ancho: document.documentElement.scrollWidth,
+      };
+    });
+    await ce.close();
+  }
   // Con menos movimiento.
   const quieto = await nav.newContext({ viewport: { width: 1920, height: 900 }, reducedMotion: 'reduce' });
   await servir(quieto);
@@ -964,3 +1289,43 @@ def test_en_el_navegador_con_menos_movimiento_nada_se_mueve(en_la_cabecera):
     assert q["animaciones"] == [], q["animaciones"]
     assert set(q["copos"]) == {"none"}
     assert not q["lluvia"]
+
+
+def test_en_el_navegador_la_nieve_se_ve_en_todos_los_anchos(en_la_cabecera):
+    """28-10-2026 (revisión): de 1024 a 1280 y de 1536 a 1600 px no había ni estrella ni nieve.
+
+    El cielo de la cabecera solo existe donde sobra espacio; la nieve del
+    renglón «Navegación» se ve en el computador en cualquier ancho.
+    """
+    for ancho in ("1024", "1100", "1180", "1280", "1366", "1440", "1536", "1600", "1920"):
+        m = en_la_cabecera["anchos"][ancho]["menu"]
+        assert m and m["a_la_vista"] and m["copos"] == 5, f"a {ancho} px no se ve la nieve: {m}"
+    assert en_la_cabecera["anchos"]["1920"]["cielo"]["ancho"] >= 60, "y la estrella, donde cabe"
+
+
+def test_en_el_navegador_la_nieve_del_menu_no_tapa_nada(en_la_cabecera):
+    menus = {a: m["menu"] for a, m in en_la_cabecera["anchos"].items() if m["menu"]}
+    menus["390 con el menú abierto"] = en_la_cabecera["menu_celular"]
+    assert menus["390 con el menú abierto"]["a_la_vista"], "en el celular, con el menú abierto"
+    for ancho, m in menus.items():
+        assert not m["tapa_la_palabra"], f"a {ancho} px la nieve pasa por «Navegación»"
+        assert not m["tapa_el_boton"], f"a {ancho} px la nieve pasa por el botón de plegar"
+        assert m["en_su_renglon"], f"a {ancho} px la nieve se sale de su renglón"
+
+
+@pytest.mark.parametrize("pantalla", ["390x844", "390x844_oscuro"])
+def test_en_el_navegador_la_entrada_del_celular_es_navidena(en_la_cabecera, pantalla):
+    e = en_la_cabecera["entrada"][pantalla]
+    assert e["pie"] == "130px", "el paisaje va al pie de la pantalla"
+    assert e["libre"] >= 130, "y cabe entero debajo de la caja de entrada"
+    assert e["clics"] == [True, True, True], "el correo, la clave e «Ingresar» reciben el clic"
+    assert e["ancho"] == 390
+
+
+def test_en_el_navegador_la_entrada_baja_o_de_computador_sin_paisaje_al_pie(en_la_cabecera):
+    baja = en_la_cabecera["entrada"]["390x667"]
+    assert baja["pie"] is None, "en una pantalla baja los pinos quedarían cortados por la caja"
+    assert baja["clics"] == [True, True, True]
+    grande = en_la_cabecera["entrada"]["1440x900"]
+    assert grande["pie"] is None and grande["heroe"], "en el computador va en el panel"
+    assert grande["clics"] == [True, True, True]

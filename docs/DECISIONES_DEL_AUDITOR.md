@@ -2421,6 +2421,15 @@ preguntarle a los PDF (MP-09).
       siempre;
     - «Quitar tema» deja quitada toda la Navidad (55 días). Antes lo quitado
       volvía a los 15 días, porque ningún tema duraba más de 8.
+  - **Lo que decidió Claude en la revisión del 28-10. Yesid no lo ha
+    confirmado:**
+    - «Quitar tema» sobre una vista previa (la Navidad mirada con
+      ?festivo=navidad o con el selector antes del 1 de noviembre) quita la
+      vista previa y vuelve «Auto»: la Navidad sale igual el 1 de noviembre;
+    - la nieve también cae en el renglón «Navegación» del menú, porque en la
+      cabecera no cabe cuando los botones la llenan;
+    - en el celular, el paisaje de pinos y regalos va al pie de la entrada
+      (solo en pantallas de 780 px de alto o más).
 
 - **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
   página, como el bot del lote del Dispensario (P-117).** Claude le explicó que

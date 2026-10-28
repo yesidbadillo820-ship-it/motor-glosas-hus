@@ -40,6 +40,16 @@
   - Mis glosas vacía;
   - con `?festivo=off`.
 
+**La revisión del 28-10 (tres revisores, en un navegador). Lo que se arregló:**
+- **La sombra de la cabecera** oscurecía la letra que queda justo debajo al bajar la página. La letra gris de ayuda daba 3,2 a 1 en los primeros 10 px (en Mando, Contratos y tarifas, Usuarios y Automatización). Ahora la sombra tiene la fuerza de la de siempre, y esa letra da 4,98 a 1 en el primer píxel y más de 5 desde el segundo (medido en Chromium). Se arregló igual en Halloween, que tenía la misma sombra.
+- **Quitar una vista previa ya no apaga la Navidad.** Si alguien la miraba antes de tiempo (con `?festivo=navidad` el 30 de octubre) y pulsaba «Quitar tema», la Navidad no salía en todo noviembre ni diciembre en ese navegador, y sin avisar. Ahora, si lo que se ve no es el tema de la fecha, «Quitar tema» quita la vista previa y vuelve «Auto».
+- **La nieve se ve en todos los anchos.** La estrella y los copos de la cabecera solo caben en el cielo que sobra entre la marca y los botones. Con los botones a la vista no sobra nada de 1024 a 1280 px, ni de 1536 a 1600 (lo que da un portátil con Windows al 125 %). Ahora los copos también caen en el renglón «Navegación» del menú, alrededor de la esfera, sin tocar la palabra ni el botón de plegar.
+- **La entrada:** la nieve del paisaje empezaba con un escalón recto y se veía cortada; ahora sube en curva desde abajo, y los regalos quedan apoyados encima (antes estaban metidos dentro del blanco).
+- **La entrada en el celular** casi no era navideña: solo tenía una estrella. Ahora los pinos con los regalos van al pie de la pantalla, debajo de la caja de entrada. Salen solo en pantallas de 780 px de alto o más; en una más baja la caja los taparía a medias.
+- **Lo común a los dos disfraces** (que el papel no se disfrace, el tamaño de la lluvia) estaba copiado en las dos hojas: 50 renglones iguales. Ahora vive una sola vez, en `static/tema-disfraz-comun.css`. Halloween se ve igual píxel por píxel (comparado en claro, oscuro, 1024, 1440 y 390 px, y en la entrada).
+- **Una precisión sobre la entrega anterior:** a la prueba de Halloween no solo se le cambiaron dos comentarios. Se ajustaron cinco pruebas, porque la Navidad ya trae disfraz y el 15 de noviembre ya es Navidad. Lo que Halloween hace en pantalla no cambió. En esta revisión se le cambiaron tres más: ahora leen la regla del papel en la hoja común.
+- **Cómo se comprobó la revisión:** la prueba de Navidad pasa a 175 casos y la de Halloween sigue con 136; las dos corrieron verdes, y toda la carpeta `tests/test_frontend/` también (1.727). Cada arreglo nuevo se probó también al revés: con el defecto puesto otra vez, su prueba falla. Las fotos se volvieron a sacar (01 a 11, más la 12 de la entrada en el celular y la 13 a 1536 px con la nieve en el menú).
+
 #### PENDIENTE
 - **Que Yesid mire las fotos y confirme lo que decidió Claude** (anotado en DECISIONES, MP-12):
   - el azul pasa a verde pino;
@@ -49,12 +59,24 @@
   - «Quitar tema» quita toda la Navidad.
 - **Visto y no arreglado** (no es de este cambio; pasa igual sin tema):
   - con la cabecera llena (coordinador, con todos los botones a la vista) y la ventana angosta, los botones de la derecha se montan sobre los de la izquierda. A 768 px, la campana tapa el botón del menú;
-  - el letrero de los otros temas sigue con contraste bajo (20 de Julio ~1,9; San Valentín ~4,3).
+  - el letrero de los otros temas sigue con contraste bajo (20 de Julio ~1,9; San Valentín ~4,3);
+  - sin tema, la letra gris de ayuda da 4,43 en el primer píxel bajo la cabecera (la sombra de siempre). No se tocó.
+- **Visto en la revisión y no arreglado:**
+  - en Halloween, la rayita naranja que brilla bajo la cabecera echa su luz unos 3 px hacia abajo: ahí la letra gris de ayuda da 4,2 a 4,4. Halloween termina el 31 y es parte de su diseño; no se tocó;
+  - la estrella de la cabecera sigue saliendo solo donde sobra cielo. En los anchos donde no cabe, la Navidad se ve en la nieve del menú, la guirnalda, las ramas y el arbolito con su estrella junto a SINAC;
+  - en el celular, la cabecera no tiene cielo: ni estrella ni nieve arriba (la nieve sale al abrir el menú).
 
 #### LO QUE SIGUE
 - Fusionar antes del viernes 31. El sábado 1 de noviembre la Navidad tiene que salir sola, y el autodespliegue la deja en el PC.
 
 #### CHANGELOG
+- 28-10 (revisión):
+  - `static/tema-disfraz-comun.css` (nuevo): el papel no se disfraza y el tamaño de la lluvia con dibujos, para todo disfraz (`html[data-skin]`), dentro de `@media screen`; se enlaza antes de las hojas de cada disfraz;
+  - `static/tema-halloween.css` y `static/tema-navidad.css`: sin el bloque copiado; la sombra de la cabecera pasa a `0 4px 24px` al 18 %;
+  - `static/tema-navidad.css`: `.disfraz-menu` (la nieve del renglón «Navegación»), `--nv-caida` en `nv-nevar` (82 px en la cabecera, 60 en el menú), `--nv-paisaje` en `#login-screen` (la nieve en curva y los regalos encima), y `.login-form-pane::after` en el celular;
+  - `static/index.html`: `_ADORNOS_MENU` y `_ponerDisfraz` con dos grupos de adornos (cabecera y menú); `_mostrarTemaFestivo` (el final de `aplicarTemaFestivo`); `quitarTemaDeTemporada` quita la vista previa si el tema no es el de la fecha;
+  - `static/sw.js`: caché v12;
+  - pruebas: la de Navidad suma lo común (contra los dos disfraces), la sombra, la vista previa, la nieve del menú, el paisaje y la entrada del celular; la de Halloween lee la regla del papel en la hoja común.
 - `static/tema-navidad.css` (nuevo):
   - todas las reglas van dentro de `@media screen` y bajo `html[data-skin="navidad"]`;
   - los dibujos van en SVG dentro de la hoja;
