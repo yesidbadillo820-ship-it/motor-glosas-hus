@@ -1531,6 +1531,35 @@ fue precisando. Lo propio de cada entidad está en su frente.
   o el botón, que desde el 28-10 reconoce la liquidación por su texto. Los
   códigos de glosa y el SOAT en los procedimientos están pendientes (P-124).
   *(28-10-2026 · chat de ese día)*
+- **OT-08 · SIIFA: las glosas de EPS SURA formuladas en marzo y subidas a SIIFA
+  el 07-10 van como dijo la clínica.** Son 37: 7 de Girón ($127.950,
+  formuladas el 02-03-2026) y 30 de Socorro ($27.929.622, entre ellas la de
+  la factura DHMB1034921, cuyo texto la clínica cambió el 22-10). Van con el
+  código y el texto que puso cada clínica, y no con RE9502 por extemporáneas.
+  En Girón son RE9602 en las de tarifa y RE9901 en las SO6101. En Socorro es
+  RE9901: el 23-10, el archivo de la clínica (`OCT_SOCORRO_22102026_1.xlsx`)
+  traía RE9901 en las 3.557 glosas. → *Sin preguntar:* estas 37 se cargan
+  así. Si otra EPS sube tarde a SIIFA otra tanda, la decisión no se extiende
+  sola: se aparta sin código y se pregunta antes de cargar. *(27-10-2026 ·
+  chat. La pregunta, sobre las 7 de Girón, fue: «Es la misma pregunta que las
+  30 de Socorro: ¿van como dijo la clínica, o con RE9502 (extemporánea)?
+  Vencen el 29-10, pasado mañana. Si van como dijo la clínica, ya están
+  listas: [comando de Girón]». Respondió: «van como dijo la clínica». Que
+  valga también para las 30 de Socorro lo leyó Claude de esa pregunta, y se
+  le avisó al entregar los comandos.)*
+  - **28-10-2026, HUS.** Había 76 glosas y devoluciones que Salud Mía, EPS
+    SURA, la AIC y FAMISANAR subieron a SIIFA entre 33 y 150 días hábiles
+    después de formularlas. El hospital ya las había respondido en Dinámica.
+    Se le preguntó «¿Cómo van a SIIFA?» y escogió «Como en Dinámica»: con el
+    código, el texto y la fecha de Dinámica.
+  - Sobre 9 de FAMISANAR con 19 y 20 días hábiles escogió «Sí, van con las
+    71».
+  - El límite de 20 días hábiles para llamar «tarde» una subida a SIIFA lo
+    propuso Claude, y Yesid no lo ha fijado como regla.
+
+  → *Sin preguntar:* estas 85 se cargan así. Una tanda nueva se sigue
+  preguntando. *(28-10-2026 · chat, preguntas con opciones)*
+
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
