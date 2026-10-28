@@ -123,3 +123,7 @@ la necesita está en P-140 a P-143):
 - **`docs/DECISIONES_DEL_AUDITOR.md`**: P-140 a P-143.
 - El bot ya sabía correr la tercera batería desde el PR #1025 (`--bateria 3`,
   facturas HUS997…).
+- **`tests/test_tools/test_los_bots_no_se_cierran_sin_avisar.py`**:
+  `PROBAR_IA_DIFICILES.cmd` va en la lista de los que no llevan pausa propia,
+  como `PROBAR_IA_NUEVA.cmd`: llama a `PROBAR_IA.cmd`, que sí espera. Sin eso
+  la revisión daba ROJO (se vio después de fusionar el #1029).
