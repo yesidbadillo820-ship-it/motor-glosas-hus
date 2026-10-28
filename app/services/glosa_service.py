@@ -18124,12 +18124,16 @@ class GlosaService:
                     # vuelve a producir longitud similar) y gastamos
                     # ~$0.05 + ~25s en latencia por nada. Tratamos esa
                     # regla como soft warning y NO disparamos retry.
-                    _solo_largo = (
-                        len(_defectos) == 1 and _defectos[0].get("regla") == "demasiado_largo"
+                    # 28-10-2026 (MG-15): la entidad sin nombrar tampoco paga sola un
+                    # segundo intento (los escritos que copian la plantilla del banco
+                    # nunca la nombran); va en el pedido cuando hay otro motivo.
+                    _solo_largo = bool(_defectos) and all(
+                        _d.get("regla") in ("demasiado_largo", "entidad_no_mencionada")
+                        for _d in _defectos
                     )
                     if _solo_largo:
                         logger.info(
-                            "[VALIDACION-IA] Solo demasiado_largo — "
+                            "[VALIDACION-IA] Solo demasiado_largo o la entidad sin nombrar — "
                             "retry omitido para ahorrar tokens (~$0.05). "
                             "Aceptando primera respuesta."
                         )
@@ -20958,9 +20962,21 @@ class GlosaService:
                     articulos_que_el_escrito_no_refuta as _sin_refutar_fin,
                 )
 
-                for _a in _sin_refutar_fin(
-                    _sin_la_voz_del_motor(dictamen), locals().get("texto_ia") or ""
-                ):
+                # Lo que escribió la IA cuenta: una red del motor puede recortar la
+                # refutación del papel («…SOLO TIENE 26 ARTÍCULOS» quedaba «…26»).
+                _lo_que_escribio = str(locals().get("arg_ia") or "")
+                _glosa_ai = str(locals().get("texto_ia") or "")
+                _en_la_ia = (
+                    {a["articulo"] for a in _sin_refutar_fin(_lo_que_escribio, _glosa_ai)}
+                    if _lo_que_escribio
+                    else None
+                )
+                _no_lo_refuta = [
+                    _a
+                    for _a in _sin_refutar_fin(_sin_la_voz_del_motor(dictamen), _glosa_ai)
+                    if _en_la_ia is None or _a["articulo"] in _en_la_ia
+                ]
+                for _a in _no_lo_refuta:
                     _de = "del" if _a["norma"].startswith(("DECRETO", "ACUERDO")) else "de la"
                     dictamen = dictamen.rstrip() + (
                         "\n\n⛔ CONFIRME ESTE DATO ANTES DE RADICAR: la entidad cita el "

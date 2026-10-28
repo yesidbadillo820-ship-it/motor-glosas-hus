@@ -1845,8 +1845,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     existe (N15: el 30 de la Ley 1751, que termina en el 26) y el escrito no lo
     dice, se le pide a la IA un segundo intento. Si insiste, el escrito queda NO
     LISTO con «⛔ CONFIRME ESTE DATO ANTES DE RADICAR», sin tocar el texto.
-  - **La entidad se nombra.** Si el escrito no nombra a la entidad que glosó, se
-    le pide a la IA un segundo intento. No deja el escrito NO LISTO.
+  - **La entidad se nombra.** Si el escrito no nombra a la entidad que glosó, eso
+    va en el pedido del segundo intento cuando ya hay otro motivo para pedirlo.
+    Sola no paga una llamada más: los escritos que copian una plantilla del banco
+    nunca la nombran. No deja el escrito NO LISTO.
   *(28-10-2026 · chat · `bitacora/2026-10-28_…tanda-de-la-bateria…`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)

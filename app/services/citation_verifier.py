@@ -320,8 +320,12 @@ def articulos_que_el_escrito_no_refuta(escrito: str, texto_glosa: str) -> list[d
     Cuenta como dicho una oración que niega el artículo o la norma
     (`_NIEGA_EL_ARTICULO`, «EL SUPUESTO ARTÍCULO 30») y nombra el artículo o el
     número de la norma. Solo marca: no reescribe nada."""
+    from html import unescape
+
     faltan: list[dict] = []
-    oraciones = re.split(r"(?<=[.;])\s+", escrito or "")
+    # El papel final llega en HTML: sin las etiquetas, las oraciones se parten igual.
+    plano = " ".join(unescape(re.sub(r"<[^>]+>", " ", escrito or "")).split())
+    oraciones = re.split(r"(?<=[.;])\s+", plano)
     for a in articulos_que_no_existen(texto_glosa or ""):
         numero = re.search(r"\d{2,5}", a["norma"])
         nombra = re.compile(
@@ -339,10 +343,17 @@ def articulos_que_el_escrito_no_refuta(escrito: str, texto_glosa: str) -> list[d
             + _NO_EXISTE_COMO_SUJETO.pattern,
             re.IGNORECASE,
         )
+
+        # Como en la regla de la refutación (14-10-2026): la negación puede ir en la
+        # oración que nombra el artículo o en la que sigue («…EL ARTÍCULO 30 DE LA LEY
+        # 1751 LIMITA… ESA LEY TERMINA EN EL ARTÍCULO 26»).
+        def _niega(o: str) -> bool:
+            return bool(_NIEGA_EL_ARTICULO.search(o) or supuesto.search(o) or sujeto.search(o))
+
         if not any(
-            (_NIEGA_EL_ARTICULO.search(o) or supuesto.search(o) or sujeto.search(o))
-            and nombra.search(o)
-            for o in oraciones
+            nombra.search(o)
+            and (_niega(o) or (k + 1 < len(oraciones) and _niega(oraciones[k + 1])))
+            for k, o in enumerate(oraciones)
         ):
             faltan.append(a)
     return faltan

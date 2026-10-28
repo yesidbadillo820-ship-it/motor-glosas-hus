@@ -9,7 +9,13 @@
    - si insiste, el escrito queda NO LISTO con «⛔ CONFIRME ESTE DATO ANTES DE RADICAR», sin tocarle el texto.
 
    De los 78 escritos, marca justo N15-1 y N15-3. Se probó con el motor completo y la IA simulada.
-3. **La entidad sin nombrar.** El validador del segundo intento ahora pide que el escrito nombre a la entidad, como ya pedía el código. No deja el escrito NO LISTO. De los 78 escritos, lo pediría en 15: los 9 que marcó la calificación y otros 6 que dicen «la entidad pagadora».
+3. **La entidad sin nombrar.** El validador del segundo intento ahora pide que el escrito nombre a la entidad, como ya pedía el código. No deja el escrito NO LISTO. De los 78 escritos, falta en 15: los 9 que marcó la calificación y otros 6 que dicen «la entidad pagadora».
+
+   El primer VERIFICAR salió ROJO, con 8 fallas: esa regla pedía sola un segundo intento, y lo pedía siempre en los escritos que copian una plantilla del banco, porque nunca nombran a la entidad. Ahora va en el pedido solo cuando hay otro motivo, como el aviso de «demasiado largo», y no paga una llamada más por sí sola.
+
+   En el mismo VERIFICAR salieron dos errores del freno del artículo inexistente, ya corregidos:
+   - no aceptaba la refutación en la oración siguiente («…ESA LEY TERMINA EN EL ARTÍCULO 26»), como sí la acepta la regla de la refutación del 14-10;
+   - leía el papel final en HTML sin quitarle las etiquetas.
 
 **Lo que se miró y no se cambió:**
 - **El art. 8 de la Ley 1751 en el corpus.** El texto oficial se bajó de la Secretaría del Senado y quedó copiado en DECISIONES, P-140. No se cargó: la plantilla CO-G05 lo cita entre comillas con otras palabras, y el revisor de citas frenaría todos los escritos que la copien. Primero decide Yesid.
@@ -24,6 +30,7 @@
 - **P-45 (Yesid):** la fecha de radicación como fecha del servicio. De eso depende el N25.
 - **La cuenta de la tarifa del escrito contra la del motor**, con fecha y contrato: falta un detector, con casos reales para no dar alarmas falsas.
 - **Confirmar con la batería de verdad** que N22 ya sale NO LISTO.
+- **Visto, sin tocar:** una red del motor recorta «…ESA LEY ESTATUTARIA SOLO TIENE 26 ARTÍCULOS» a «…SOLO TIENE 26» en el papel final (prueba `test_bateria_b5dd_citas_revision.py`). Por eso el freno final también mira lo que escribió la IA. Falta buscar cuál red es.
 
 #### LO QUE SIGUE
 - Fusionar. Después, que Yesid corra `tools\PROBAR_IA_NUEVA.cmd` (PowerShell, sesión normal, desde `C:\motor-glosas\repo`), para medir contra el 73 de 100. La calificación a mano de los 78 cuesta tokens: avisar antes.
