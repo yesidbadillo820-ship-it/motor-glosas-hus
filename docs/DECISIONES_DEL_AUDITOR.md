@@ -2400,6 +2400,41 @@ preguntarle a los PDF (MP-09).
     sigue blanco con letra oscura, y al imprimir no sale nada del tema.
   - **El tema se puede quitar:** «✕ Desactivar tema» queda apagado aunque la
     fecha caiga en temporada.
+  - **Lo que decidió Claude al construir Halloween el 27-10. Yesid no lo ha
+    confirmado:**
+    - durante la temporada, el azul de SINAC pasa a morado en todo el motor,
+      también en la entrada;
+    - el fondo calabaza es #FFF7ED, porque con uno más oscuro el rojo de
+      «Vencidos» quedaba debajo de 4,5;
+    - en las pantallas vacías, el fantasmita reemplaza el dibujo de siempre;
+    - «Quitar tema», en el letrero, quita solo el tema de esa temporada. El de
+      la siguiente vuelve solo. «✕ Desactivar tema» los apaga todos;
+    - `?festivo=auto` devuelve la detección por fecha.
+
+- **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
+  página, como el bot del lote del Dispensario (P-117).** Claude le explicó que
+  el arreglo de P-117 solo estaba en el bot del lote, y no en la pantalla.
+  Yesid, 27-10-2026: «sí, también quiero que la pantalla nombre el archivo y la
+  página». Se aplica lo que él escogió para P-117 el mismo día:
+  - se nombra en el texto;
+  - con la página del PDF;
+  - con «… OBRA EN EL ARCHIVO …, PÁGINA …»;
+  - si no se halla, va la frase de MG-02.
+
+  Cómo se arma en la pantalla va en la bitácora del frente.
+
+  **Lo que escogió Yesid el 27-10-2026**, entre las opciones que le dio
+  Claude:
+  - **PDF subido con el «+»**: «Solo se nombra lo de Y: (Recomendado)». La
+    frase «… DE LOS SOPORTES RADICADOS CON LA FACTURA» solo se usa con los PDF
+    radicados en Y:. Un PDF subido no se nombra con archivo y página, pero el
+    motor lo sigue leyendo para analizar.
+  - **Epicrisis como página dentro del HEV** (sin archivo EPI): «Se quita,
+    pero queda para revisar (Recomendado)». El escrito nombra «LA EPICRISIS
+    OBRA EN EL ARCHIVO HEV_…, PÁGINA n» sin el «NO RADICAR TODAVÍA», y la
+    glosa queda marcada para que él mire esa página antes de radicar.
+
+  → *Sin preguntar:* así.
 
 ### 5.9 Pre-auditoría SINAC: oficio de devolución
 
@@ -3524,6 +3559,9 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   de $47.450 y $1.423.500 parecen ser los de 2025. *Mientras tanto:* no se
   cambió ninguna cifra; la lista tiene ahora también el $58.375 de `uvb.py`.
   *(20-10-2026 · décima revisión en contra · decide Yesid)*
+  El 27-10 el manual de Consultorsalud que subió Yesid (no oficial, del
+  26-12-2024) trae $1.423.500 de SMLV y $47.450 diarios para 2025. Eso apoya
+  que esas cifras son de 2025, no de 2026. Sigue sin decidir.
 - **P-101 · La partición por dosis: ¿solo en las glosas de soportes (SO)?** En
   las de pertinencia (PE) y las clínicas (CL), el párrafo fijo le atribuye a la
   entidad «LA AUSENCIA TOTAL DE REGISTRO DE ADMINISTRACIÓN», que esa glosa no
@@ -3655,8 +3693,39 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 - **P-122 · Liquidar 2025 y los contratos «SOAT SMLV»** (el Dispensario −20 %).
   El liquidador solo conoce la UVB de 2026. Hacen falta la tabla y las unidades
   oficiales de 2025. *Mientras tanto:* solo 2026. *(27-10-2026 · fuente: Yesid)*
+
+  **Respuestas de Yesid (27-10-2026)**, en el chat, entre las opciones que le
+  dio Claude:
+  - «Rehacer el Liquidador (Recomendado)»: la estructura de la página de
+    tarifas SOAT de Arkangel;
+  - «No, solo SOAT y propias (Recomendado)»: entra 2025 al lado de 2026, desde
+    fuentes oficiales, sin ISS;
+  - para la página de presentación, «Para ofrecer el servicio».
+
+  Para 2025, la fuente es la Circular 025 de 2024 y la UVB es de $11.552.
+  **Valor de 2025** (Yesid, 27-10-2026: «El que imprime la Circular
+  (Recomendado)»): en los 416 códigos en que la Circular 025 imprime un valor
+  que difiere en $100 de UVB × $11.552 a la centena, el Liquidador usa el
+  valor impreso y muestra la cuenta al lado. → *Sin preguntar:* así.
+  **Total de una cirugía de 2025** (Yesid, 27-10-2026: «Suma de los valores
+  impresos (Recomendado)»): la Circular 025 imprime el valor de cada
+  componente pero no el total. El total es la suma de lo impreso para cada
+  componente, y así cuadra peso a peso con las líneas. → *Sin preguntar:* así.
+  **Con un contrato con porcentaje** (Yesid, 27-10-2026: «% a cada línea y
+  sumar (Recomendado)»): a cada componente impreso se le aplica el %, se
+  redondea a la centena como un código suelto, y el total es la suma de esas
+  líneas. → *Sin preguntar:* así.
 - **P-123 · 32 descripciones SOAT mezcladas con la del código vecino.** Vienen
   de la lectura del escaneo de la Circular 047/2025; por ejemplo, el 32119 dice
   «inseminación artificial) Consejería genética». Hay que releerlas contra el
   PDF, con su UVB, y confirmar de qué trata la Circular 030 de 2013.
   *(27-10-2026 · fuente: Yesid)*
+
+  El 27-10 se cotejaron con la imagen del PDF. No eran 32 sino 77: 38 traen
+  el texto del renglón vecino y 39 traen pedazos de un título. Además, 32
+  tienen letras mal leídas. Las UVB estaban todas bien. Se corrigieron el
+  19547, que estaba guardado como 119547, y el 37104, que faltaba.
+  **El código «24,2» de la Circular 047** («Uretrografía retrógrada», 15,90
+  UVB): Yesid, 27-10-2026, «21403 (Recomendado)». Es el que trae el
+  homologador CUPS-SOAT del hospital; el PDF no lo prueba. → *Sin
+  preguntar:* así.
