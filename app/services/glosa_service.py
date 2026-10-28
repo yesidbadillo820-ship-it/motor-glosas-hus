@@ -12564,10 +12564,20 @@ def _la_carga_habla_del_tema(texto: str, m: "re.Match[str]") -> bool:
 # SOPORTE QUE DEMUESTRE LA DUPLICIDAD», «LA CARGA DE LA PRUEBA DE LA SUPUESTA
 # DUPLICIDAD RECAE EN LA EPS» y «LA SUPUESTA DUPLICIDAD NO SE CORROBORA…
 # INEXISTENCIA DE PRUEBA DE DUPLICIDAD». Solo marca; no cambia el escrito.
+#
+# 28-10-2026 (prueba a mano de Yesid, caso 3, GL-6842, la misma glosa N18): el
+# escrito salió VALIDADO con «NO CONFIGURA DUPLICIDAD NI INCONSISTENCIA» (sin el
+# SE) y «LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS… NO SE CORROBORA» (lo que no se
+# corrobora es la facturación de dos, no «la duplicidad»). Es el mismo detector:
+# solo reconoce también esas dos formas.
 _DUPLICIDAD_NOMBRADA = r"(?:LA\s+)?(?:(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s+)?DUPLICIDAD"
 _RE_NIEGA_DUPLICIDAD = re.compile(
-    r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|SE\s+CONFIGURA))\s+"
+    r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|(?:SE\s+)?CONFIGURA))\s+"
     r"(?:NINGUNA\s+)?DUPLICIDAD|\bEVENTOS\s+INDEPENDIENTES\b"
+    # «LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS… NO SE CORROBORA» (28-10-2026).
+    r"|\b(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s+(?:DOBLE\s+)?(?:FACTURACI[OÓ]N|COBRO)\s+"
+    r"DE\s+(?:DOS|2)\b[^.;]{0,160}?\bNO\s+SE\s+"
+    r"(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA)\b"
     r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?"
     r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS)"
     r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
@@ -15048,6 +15058,12 @@ class GlosaService:
             raise GlosaSinDatosError(MENSAJE_CONCEPTO_SIN_GLOSA)
 
         msg_tiempo, color_tiempo, dias = "Fechas no ingresadas", "bg-slate-500", 0
+        # 28-10-2026 (prueba a mano de Yesid, caso 6, GL-6845): sin las dos fechas,
+        # `dias` se queda en 0 para el semáforo, y ese 0 llegaba a la IA como «0 días
+        # hábiles (DENTRO DE TÉRMINOS)»: el escrito dijo «EL TRÁMITE SE REALIZÓ EN 0
+        # DÍAS HÁBILES DENTRO DEL PLAZO». A la IA solo van los días contados con las
+        # fechas del formulario; sin ellas, «Sin datos de fechas» (`build_user_prompt`).
+        _dias_para_la_ia: Optional[int] = None
         _ext_texto_det = None  # Ronda 32: extemporaneidad INFERIDA del texto
         # Aceptación parcial declarada por el propio hospital en el texto
         # pegado (05-08-2026). Señal para avisar, nunca para mover plata.
@@ -15066,6 +15082,7 @@ class GlosaService:
                     color_tiempo = "bg-amber-500"
                 else:
                     dias = dias_calc
+                    _dias_para_la_ia = dias_calc
                     # PLAZO LEGAL: 20 días hábiles para que la EPS formule glosa (Art. 57 Ley 1438/2011 + Dec. 4747/2007)
                     es_extemporanea = dias > DIAS_HABILES_LIMITE_EXTEMPORANEA
                     msg_tiempo = (
@@ -16407,7 +16424,8 @@ class GlosaService:
                 eps=data.eps,
                 numero_factura=data.numero_factura,
                 numero_radicado=data.numero_radicado,
-                dias_habiles=dias,
+                # Sin las dos fechas, None: «Sin datos de fechas» (28-10-2026).
+                dias_habiles=_dias_para_la_ia,
                 es_extemporanea=es_extemporanea,
                 cups_verificado=cups_verificado or None,
                 valor_objetado=valor_raw,
@@ -17532,13 +17550,21 @@ class GlosaService:
                     # H07): sin la fecha del servicio, la ficha del contrato, para el
                     # freno de abajo. Es la misma que lee el recuadro del papel.
                     from app.services.contrato_sin_fecha import (
+                        con_la_fecha_que_falta as _con_la_fecha_sf,
                         es_ficha_sin_fecha as _es_ficha_sf_reintento,
                     )
 
                     try:
                         from app.services.glosa_ia_prompts import get_contrato as _get_ctr_sf
 
-                        _ficha_sf_ia = _get_ctr_sf(str(data.eps or ""), _fecha_servicio)
+                        # 28-10-2026 (caso 6 de la prueba a mano): también sin
+                        # ninguna fecha con el contrato de hoy vigente.
+                        _ficha_sf_ia = _con_la_fecha_sf(
+                            _get_ctr_sf(str(data.eps or ""), _fecha_servicio),
+                            _fecha_servicio,
+                            str(codigo_det or ""),
+                            str(texto_ia or texto_base or ""),
+                        )
                     except Exception as _e_sf:  # noqa: BLE001 — sin la ficha, sin el freno
                         logger.debug(f"[CONTRATO-SIN-FECHA] ficha no leída: {_e_sf}")
                         _ficha_sf_ia = None
@@ -18335,9 +18361,22 @@ class GlosaService:
                     la_causal_toca_el_contrato as _toca_v,
                 )
 
-                _ficha_vig = _get_ctr_v(
-                    str(getattr(data, "eps", "") or ""),
+                from app.services.contrato_sin_fecha import (
+                    con_la_fecha_que_falta as _con_la_fecha_v,
+                )
+
+                # 28-10-2026 (caso 6 de la prueba a mano): sin ninguna fecha del
+                # servicio, la ficha va marcada aunque el contrato de hoy siga
+                # vigente; la leen la autocrítica, las redes del contrato y el freno
+                # del final (`es_ficha_sin_fecha`). El recuadro del papel, no.
+                _ficha_vig = _con_la_fecha_v(
+                    _get_ctr_v(
+                        str(getattr(data, "eps", "") or ""),
+                        _fecha_servicio,
+                    ),
                     _fecha_servicio,
+                    str(locals().get("codigo_det") or ""),
+                    str(locals().get("texto_ia") or texto_base or ""),
                 )
                 if _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
                     # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
@@ -19526,7 +19565,7 @@ class GlosaService:
                     contexto_pdf=contexto_pdf or "",
                     numero_factura=data.numero_factura,
                     numero_radicado=data.numero_radicado,
-                    dias_habiles=dias,
+                    dias_habiles=_dias_para_la_ia,
                     es_extemporanea=es_extemporanea,
                     es_ratificacion=es_ratificacion,
                     tono=getattr(data, "tono", "conciliador") or "conciliador",

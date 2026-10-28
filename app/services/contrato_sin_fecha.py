@@ -17,8 +17,11 @@ IA y, si insiste, deja el escrito NO LISTO, como con el cobro doble (MG-01).
 
 «Sin la fecha del servicio» es lo que el motor ya trata así: la ficha del contrato
 que arma `glosa_ia_prompts.get_contrato` cuando el formulario no trae fecha y el
-contrato de hoy ya terminó (`es_ficha_sin_fecha`). Lo de la fecha de radicación
-como fecha del servicio es otra pregunta (P-45) y aquí no se toca.
+contrato de hoy ya terminó (`es_ficha_sin_fecha`) y, desde el 28-10-2026, la que
+marca `con_la_fecha_que_falta` cuando no hay ninguna fecha del servicio en una
+glosa de contrato o de tarifa, aunque el contrato de hoy siga vigente. Lo de la
+fecha de radicación como fecha del servicio es otra pregunta (P-45) y aquí no se
+toca.
 
 Sí cuenta, aunque la oración traiga un NO: lo que la negación no toca. «EL VALOR
 FACTURADO NO SUPERA LA TARIFA PACTADA DE SOAT -15 %», «LA ENTIDAD NO APLICÓ EL
@@ -462,10 +465,50 @@ def es_ficha_sin_fecha(ficha) -> bool:
 
     Es la que arma `get_contrato` cuando el formulario no trae la fecha y el
     contrato de la entidad ya terminó a la fecha de hoy: no se sabe cuál regía.
+    Desde el 28-10-2026, también la que marca `con_la_fecha_que_falta`: sin
+    ninguna fecha del servicio, aunque el contrato de hoy siga vigente.
     """
     if not isinstance(ficha, dict):
         return False
-    return bool(ficha.get("_vigencia_vencida") or ficha.get("_tarifa_indeterminada"))
+    return bool(
+        ficha.get("_vigencia_vencida")
+        or ficha.get("_tarifa_indeterminada")
+        or ficha.get("_sin_fecha_del_servicio")
+    )
+
+
+def con_la_fecha_que_falta(ficha, fecha_servicio, codigo: str = "", texto_glosa: str = ""):
+    """La ficha, marcada «sin la fecha del servicio» también con el contrato de hoy vigente.
+
+    28-10-2026 (prueba a mano de Yesid, caso 6, GL-6845, TA0201 de FAMISANAR sin
+    fechas). El escrito afirmó «EL VALOR PACTADO EN EL CONTRATO S-13-1-03-1-04958 ES
+    $254.500» y salió VALIDADO: este freno solo miraba la ficha del contrato que ya
+    terminó a hoy. El de FAMISANAR sigue vigente, pero empezó el 15-04-2026, y sin la
+    fecha del servicio no se sabe si cubría la atención ni qué tarifa regía (MG-06:
+    la tarifa del contrato no se afirma sin esa fecha; MG-12: «Si el escrito afirma
+    la vigencia o la tarifa del contrato, segundo intento y NO LISTO»).
+
+    Se marca solo si no hay NINGUNA fecha del servicio (ni la del formulario ni la
+    del RIPS: P-45 no se toca), si la ficha nombra un contrato y si la causal es de
+    contrato o de tarifa (`la_causal_toca_el_contrato`, la regla del BLOQUE 1).
+    Devuelve una copia: la ficha del catálogo es la misma para todas las glosas. No
+    cambia lo que recibe la IA ni el recuadro del papel; con la marca, el segundo
+    intento, las redes del contrato y el freno del final tratan el escrito como sin
+    fecha.
+    """
+    if not isinstance(ficha, dict) or fecha_servicio is not None or es_ficha_sin_fecha(ficha):
+        return ficha
+    numero = str(ficha.get("numero") or "").strip().upper()
+    if not numero or numero == "SIN CONTRATO PACTADO":
+        return ficha
+    try:
+        from app.services.glosa_ia_prompts import la_causal_toca_el_contrato
+
+        if not la_causal_toca_el_contrato(codigo, texto_glosa):
+            return ficha
+    except Exception:  # noqa: BLE001 — sin la regla del BLOQUE 1, como antes
+        return ficha
+    return {**ficha, "_sin_fecha_del_servicio": True}
 
 
 def _oraciones(texto: str):
