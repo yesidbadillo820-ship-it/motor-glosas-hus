@@ -63,6 +63,80 @@ CITADOS = {
     ],
 }
 
+HEV = "HEV_900006037_HUS568235.pdf"
+
+EPICRISIS_CITADA = {
+    "pdf_en_el_servidor": 3,
+    "pdf_leidos": 3,
+    "pdf_sin_texto": 0,
+    "motivo": None,
+    "citas": [
+        {
+            "documento": "LA EPICRISIS",
+            "tipo": "epicrisis",
+            "hallado": True,
+            "para_revisar": False,
+            "archivo": "EPI_900006037_HUS568235.pdf",
+            "pagina": 1,
+            "como_se_hallo": "Título «EPICRISIS» en esa página",
+            "oracion": "LA EPICRISIS OBRA EN EL ARCHIVO EPI_900006037_HUS568235.PDF, PÁGINA 1, "
+            "DE LOS SOPORTES RADICADOS CON LA FACTURA.",
+        }
+    ],
+}
+
+# La revisión del 28-10 (factura con el EPI escaneado): la historia clínica sí se
+# halló, la epicrisis no.
+HISTORIA_SI_EPICRISIS_NO = {
+    "pdf_en_el_servidor": 3,
+    "pdf_leidos": 2,
+    "pdf_sin_texto": 1,
+    "motivo": None,
+    "citas": [
+        {
+            "documento": "LA HISTORIA CLÍNICA",
+            "tipo": "historia_clinica",
+            "hallado": True,
+            "para_revisar": False,
+            "archivo": HEV,
+            "pagina": 1,
+            "como_se_hallo": "Título «HISTORIA CLINICA» en esa página",
+            "oracion": "LA HISTORIA CLÍNICA OBRA EN EL ARCHIVO HEV_900006037_HUS568235.PDF, "
+            "PÁGINA 1, DE LOS SOPORTES RADICADOS CON LA FACTURA.",
+        },
+        {
+            "documento": "LA EPICRISIS",
+            "tipo": "epicrisis",
+            "hallado": False,
+            "para_revisar": False,
+            "archivo": None,
+            "pagina": None,
+            "como_se_hallo": None,
+            "oracion": "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA EPICRISIS.",
+        },
+    ],
+}
+
+EPICRISIS_EN_EL_HEV = {
+    "pdf_en_el_servidor": 2,
+    "pdf_leidos": 2,
+    "pdf_sin_texto": 0,
+    "motivo": None,
+    "citas": [
+        {
+            "documento": "LA EPICRISIS",
+            "tipo": "epicrisis",
+            "hallado": True,
+            "para_revisar": True,
+            "archivo": HEV,
+            "pagina": 5,
+            "como_se_hallo": "Título «EPICRISIS» en esa página",
+            "oracion": "LA EPICRISIS OBRA EN EL ARCHIVO HEV_900006037_HUS568235.PDF, PÁGINA 5, "
+            "DE LOS SOPORTES RADICADOS CON LA FACTURA.",
+        }
+    ],
+}
+
 ARMANDOSE = {
     "pdf_en_el_servidor": 0,
     "pdf_leidos": 0,
@@ -174,10 +248,43 @@ class TestLoQueElEscritoCita:
         assert "<img" not in html
         assert "&lt;img" in html
 
-    def test_con_lo_hallado_el_remate_dice_que_ya_lo_nombra(self, tmp_path):
-        txt = _texto(_pintar(tmp_path, ESTA, CITADOS))
+    def test_con_lo_que_exige_la_causal_citado_el_remate_dice_que_ya_lo_nombra(self, tmp_path):
+        txt = _texto(_pintar(tmp_path, ESTA, EPICRISIS_CITADA))
         assert "El escrito ya lo nombra con su archivo y su página" in txt
         assert "Nómbrelo en el escrito con su folio" not in txt
+
+    def test_si_lo_citado_es_otro_documento_sigue_pidiendo_el_folio(self, tmp_path):
+        """Revisión del 28-10: la causal exige la epicrisis y lo citado es la
+        descripción quirúrgica (o la historia clínica, que se halla por el
+        encabezado). El escrito no nombra la epicrisis: decir «ya lo nombra» era
+        falso."""
+        for sc in (CITADOS, HISTORIA_SI_EPICRISIS_NO):
+            txt = _texto(_pintar(tmp_path, ESTA, sc))
+            assert "El escrito ya lo nombra" not in txt
+            assert "Nómbrelo en el escrito con su folio" in txt
+
+    def test_la_epicrisis_dentro_del_hev_queda_para_revisar(self, tmp_path):
+        """Yesid, 27-10-2026: «Se quita, pero queda para revisar». La página está
+        dentro de la historia clínica: ni «Citado» ni el verde de «está el soporte»."""
+        ev = json.loads(json.dumps(ESTA))
+        ev["hay_en_el_expediente"] = [
+            {"tipo": "historia_clinica", "nombre": "la historia clínica", "archivo": HEV}
+        ]
+        html = _pintar(tmp_path, ev, EPICRISIS_EN_EL_HEV)
+        txt = _texto(html)
+        assert "Citado" not in txt
+        assert "Para revisar" in txt and HEV in txt and "página 5" in txt
+        assert "dentro de la historia clínica" in txt
+        assert "Está el soporte que la causal exige" not in txt
+        assert "compruebe que es la epicrisis de esta atención" in txt
+        assert "#10b981" not in html, "sale con el borde verde de «resuelto»"
+
+    def test_sin_leer_ninguno_no_dice_que_no_se_hallo(self, tmp_path):
+        """«Todavía no sé» no es «no está» (09-09): con el índice armándose, el
+        servidor caído o el tiempo agotado no se buscó en nada."""
+        txt = _texto(_pintar(tmp_path, ESTA, ARMANDOSE))
+        assert "no se halló" not in txt
+        assert "no se pudo buscar todavía" in txt
 
     def test_sin_lo_hallado_el_remate_sigue_pidiendo_el_folio(self, tmp_path):
         txt = _texto(_pintar(tmp_path, ESTA, ARMANDOSE))

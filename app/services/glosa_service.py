@@ -14820,14 +14820,20 @@ class GlosaService:
         # hilo aparte, con topes y con caché, y ANTES de escribir en `self` (la
         # nota de la fecha del servicio explica por qué). Nunca tumba el
         # análisis: lo que no se pudo leer, el escrito lo ofrece.
+        # 28-10-2026 (revisión en contra): en el lector propio de
+        # `ubicacion_soportes`, no en el ejecutor que comparte el motor (una
+        # lectura lenta de Y: frenaba a las demás glosas, y el masivo la esperaba
+        # entera), y no si la glosa va por texto fijo (no usa lo leído).
         _radicados = None
         _factura_de_y = str(getattr(data, "numero_factura", "") or "").strip()
-        if _factura_de_y and _ubic.esta_prendido() and _ubic.hay_que_buscar(texto_base):
+        if (
+            _factura_de_y
+            and _ubic.esta_prendido()
+            and _ubic.hay_que_buscar(texto_base)
+            and not self._va_por_texto_fijo_de_seguro(texto_base, data)
+        ):
             try:
-                _radicados = await asyncio.wait_for(
-                    asyncio.to_thread(_ubic.leer_los_radicados, _factura_de_y),
-                    timeout=_ubic.segundos_de_lectura() + 5,
-                )
+                _radicados = await _ubic.leer_sin_estorbar(_factura_de_y)
             except Exception as _e_rad:  # noqa: BLE001 — sin páginas, se ofrece
                 logger.warning(
                     f"[SOPORTES-PAGINAS] factura {_factura_de_y}: no se alcanzaron a leer "
@@ -15124,34 +15130,7 @@ class GlosaService:
         # Ciclo de vida de la glosa (Caso J y regresión Caso Q, 02-09-2026).
         # Clasificar la etapa procesal —INICIAL / RATIFICACION / CONCILIACION—
         # para avisar al gestor con un badge y ajustar la defensa procesal.
-        _etapa_procesal = _rcf.clasificar_etapa_procesal(
-            texto_base, str(getattr(data, "etapa", "") or "")
-        )
-        # RUTEO A LA RATIFICACIÓN. «MANTIENE GLOSA», «se ratifica», «segunda
-        # instancia», «respuesta a conciliación» tienen que ir por la vía de
-        # ratificada (sostener la respuesta + exigir conciliación), NO tratarse
-        # como una glosa inicial de soportes. El Caso Q (SO0601 «MANTIENE
-        # GLOSA. EL HOSPITAL RESPONDIÓ FUERA DE TÉRMINOS») se respondía como si
-        # faltaran fotocopias. La ÚNICA excepción es la ratificación
-        # EXTEMPORÁNEA DE LA ENTIDAD: cuando las fechas radicación → recepción
-        # de la ratificación exceden el término, esa defensa de TIEMPO es la
-        # más fuerte y va al motor (caso SO0601 con fechas). Sin fechas que lo
-        # prueben, una ratificación es una ratificación.
-        _ratif_extemporanea = False
-        try:
-            _fx_rat = detectar_fechas_en_texto(texto_base)
-            _fr_rat = _fx_rat.get("fecha_radicacion")
-            _frat_rat = _fx_rat.get("fecha_ratificacion")
-            if _fr_rat and _frat_rat:
-                _dr_rat = self._calcular_dias_habiles(_fr_rat, _frat_rat)
-                _ratif_extemporanea = (
-                    _dr_rat is not None and _dr_rat > DIAS_HABILES_LIMITE_RATIFICACION
-                )
-        except Exception as _e_re:
-            logger.debug(f"[RATIF-EXTEMP] no evaluada: {_e_re}")
-        es_ratificacion = "RATIF" in str(data.etapa).upper() or (
-            _etapa_procesal != "INICIAL" and not _ratif_extemporanea
-        )
+        _etapa_procesal, es_ratificacion = self._etapa_y_ratificacion(texto_base, data)
         tiene_pdf = bool(contexto_pdf and len(contexto_pdf.strip()) > 0)
         # 09-10-2026 (revisión de la batería 1775d4c6) — UN SOLO «SIN SOPORTES».
         # Ni un soporte leído ni ninguno conocido en el servidor de radicación
@@ -19327,7 +19306,17 @@ class GlosaService:
             try:
                 if arg_ia and _rcf.glosa_exige_mipres(texto_base):
                     _con_mipres = _rcf.hay_mipres_en_soportes(contexto_pdf or "")
-                    _parr_mip = _rcf.parrafo_mipres(_con_mipres)
+                    # 28-10-2026 (MP-13, revisión en contra): con el dato de Y:, el
+                    # párrafo dice lo mismo que la frase de P-117 que va más abajo
+                    # (la oración del archivo y la página, o la de MG-02), en vez de
+                    # «APORTARÁ» o «OBRA ENTRE LOS SOPORTES DE ESTA RESPUESTA», que la
+                    # contradecían en el mismo escrito. Sin el dato, como siempre.
+                    _cita_mip = _ubic.cita_de(_ubicacion, "EL FORMATO MIPRES")
+                    _parr_mip = _rcf.parrafo_mipres(
+                        _con_mipres,
+                        oracion=_cita_mip["oracion"] if _cita_mip else None,
+                        hallado=bool(_cita_mip and _cita_mip.get("hallado")),
+                    )
                     if _rcf.es_evasion_devolucion(arg_ia):
                         arg_ia = _parr_mip
                         _correcciones_previas.append(
@@ -20723,6 +20712,10 @@ class GlosaService:
                         f"[FALTA-SOPORTE] {codigo_det}: la epicrisis está dentro de otro "
                         "archivo y el escrito la nombra; queda para revisar."
                     )
+                    # Esta nota dice lo mismo que la de `con_las_citas` para esa
+                    # página y además por qué no está el «NO RADICAR»: va una sola.
+                    _ya_dicho = {_ubic.nota_para_revisar(c) for c in _suple.values()}
+                    _correcciones = [c for c in _correcciones if c not in _ya_dicho]
                     _correcciones.append(_ubic.nota_de_lo_que_suple(_suple))
                     _faltan = []
                 if _faltan:
@@ -23257,6 +23250,76 @@ class GlosaService:
             if valor_letras > 0:
                 return f"$ {int(round(valor_letras)):,}".replace(",", ".")
         return "$ 0.00"
+
+    def _etapa_y_ratificacion(self, texto_base: str, data) -> tuple[str, bool]:
+        """La etapa procesal y si la glosa va por la vía de ratificada.
+
+        Ciclo de vida de la glosa (Caso J y regresión Caso Q, 02-09-2026).
+        Clasificar la etapa procesal —INICIAL / RATIFICACION / CONCILIACION—
+        para avisar al gestor con un badge y ajustar la defensa procesal.
+
+        RUTEO A LA RATIFICACIÓN. «MANTIENE GLOSA», «se ratifica», «segunda
+        instancia», «respuesta a conciliación» tienen que ir por la vía de
+        ratificada (sostener la respuesta + exigir conciliación), NO tratarse
+        como una glosa inicial de soportes. El Caso Q (SO0601 «MANTIENE
+        GLOSA. EL HOSPITAL RESPONDIÓ FUERA DE TÉRMINOS») se respondía como si
+        faltaran fotocopias. La ÚNICA excepción es la ratificación
+        EXTEMPORÁNEA DE LA ENTIDAD: cuando las fechas radicación → recepción
+        de la ratificación exceden el término, esa defensa de TIEMPO es la
+        más fuerte y va al motor (caso SO0601 con fechas). Sin fechas que lo
+        prueben, una ratificación es una ratificación.
+
+        28-10-2026: salió de `analizar` para que la lectura de Y: (MP-13), que va
+        antes, sepa con la misma cuenta si la glosa va por texto fijo. Solo lee.
+        """
+        _etapa_procesal = _rcf.clasificar_etapa_procesal(
+            texto_base, str(getattr(data, "etapa", "") or "")
+        )
+        _ratif_extemporanea = False
+        try:
+            _fx_rat = detectar_fechas_en_texto(texto_base)
+            _fr_rat = _fx_rat.get("fecha_radicacion")
+            _frat_rat = _fx_rat.get("fecha_ratificacion")
+            if _fr_rat and _frat_rat:
+                _dr_rat = self._calcular_dias_habiles(_fr_rat, _frat_rat)
+                _ratif_extemporanea = (
+                    _dr_rat is not None and _dr_rat > DIAS_HABILES_LIMITE_RATIFICACION
+                )
+        except Exception as _e_re:
+            logger.debug(f"[RATIF-EXTEMP] no evaluada: {_e_re}")
+        es_ratificacion = "RATIF" in str(data.etapa).upper() or (
+            _etapa_procesal != "INICIAL" and not _ratif_extemporanea
+        )
+        return _etapa_procesal, es_ratificacion
+
+    def _va_por_texto_fijo_de_seguro(self, texto_base: str, data) -> bool:
+        """¿Ya se sabe, antes de leer Y:, que esta glosa va por texto fijo?
+
+        28-10-2026 (MP-13, revisión en contra): la extemporánea y la ratificada se
+        contestan con su texto fijo, que no nombra soportes, y aun así leían los PDF
+        de la factura en Y: (3,9 s en vez de 0,3 s con 25 PDF; con el share lento,
+        hasta 15 s por glosa). Con la misma cuenta de más abajo, sin escribir en
+        `self` ni esperar nada. Ante la duda, se lee (como antes):
+        - la ratificada de una aseguradora va al análisis, y la entidad del
+          formulario puede corregirse con la del texto más abajo: si cualquiera de
+          las dos es una aseguradora, se lee;
+        - la extemporánea, solo con las dos fechas del formulario (las del texto
+          no cambian el dictamen de fondo).
+        """
+        _, es_ratificacion = self._etapa_y_ratificacion(texto_base, data)
+        if es_ratificacion:
+            return not (
+                _ratificada_va_al_analisis(str(getattr(data, "eps", "") or ""))
+                or _ratificada_va_al_analisis(texto_base)
+            )
+        fr, frec = getattr(data, "fecha_radicacion", None), getattr(data, "fecha_recepcion", None)
+        if not (fr and frec):
+            return False
+        try:
+            dias = self._calcular_dias_habiles(str(fr), str(frec))
+        except Exception:  # noqa: BLE001 — sin la cuenta, se lee
+            return False
+        return dias is not None and dias > DIAS_HABILES_LIMITE_EXTEMPORANEA
 
     def _calcular_dias_habiles(self, f1, f2) -> Optional[int]:
         """Días hábiles entre f1 y f2 (strings ISO "YYYY-MM-DD...").

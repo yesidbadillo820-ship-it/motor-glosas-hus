@@ -197,7 +197,8 @@ class TestQueDocumentoBusca:
 
 
 def _leidos(*archivos: tuple[str, bytes]) -> list[tuple[str, list[str]]]:
-    return [(nombre, us.paginas_planas(datos)) for nombre, datos in archivos]
+    """Las páginas como las lee la pantalla (`leer_los_radicados`): con renglones."""
+    return [(nombre, us.paginas_con_renglones(datos)) for nombre, datos in archivos]
 
 
 def _ubicar(texto, codigo, leidos, cups=""):
@@ -245,7 +246,9 @@ class TestLaBusqueda:
         assert u["citas"] == [
             {
                 "documento": "LA EPICRISIS",
+                "tipo": "epicrisis",
                 "hallado": False,
+                "para_revisar": False,
                 "archivo": None,
                 "pagina": None,
                 "como_se_hallo": None,
@@ -302,9 +305,9 @@ class TestLeerLosRadicados:
         abiertos: list[str] = []
         original = us._planas_en_cache
 
-        def _contando(ruta, tamano_kb, fecha_mod):
+        def _contando(ruta, tamano_kb, fecha_mod, **k):
             abiertos.append(os.path.basename(ruta))
-            return original(ruta, tamano_kb, fecha_mod)
+            return original(ruta, tamano_kb, fecha_mod, **k)
 
         monkeypatch.setattr(us, "_planas_en_cache", _contando)
         monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_MAX_PDF", "3")
@@ -320,20 +323,30 @@ class TestLeerLosRadicados:
             for i in range(5)
         ]
         _con_indice(monkeypatch, tmp_path, {FACTURA: archivos})
-        reloj = iter([0.0, 0.0, 4.0, 11.0, 12.0, 13.0, 14.0])
-        r = us.leer_los_radicados(FACTURA, reloj=lambda: next(reloj))
-        assert len(r["leidos"]) == 2
-        assert r["sin_leer"] == 3
-        assert "2 de 5" in r["motivo"] and "tiempo" in r["motivo"]
+        # Un share que tarda 4 s por archivo, con el reloj simulado: con el tope de
+        # 10 s se leen 3 (a los 0, 4 y 8 s) y el cuarto ya no se abre.
+        ahora = [0.0]
+        original = us._planas_en_cache
+
+        def _lento(ruta, tamano_kb, fecha_mod, **k):
+            planas = original(ruta, tamano_kb, fecha_mod, **k)
+            ahora[0] += 4.0
+            return planas
+
+        monkeypatch.setattr(us, "_planas_en_cache", _lento)
+        r = us.leer_los_radicados(FACTURA, reloj=lambda: ahora[0])
+        assert len(r["leidos"]) == 3
+        assert r["sin_leer"] == 2
+        assert "3 de 5" in r["motivo"] and "tiempo" in r["motivo"]
 
     def test_la_cache_no_vuelve_a_leer_el_mismo_pdf(self, monkeypatch, tmp_path):
         _con_indice(monkeypatch, tmp_path, {FACTURA: [(EPI, "EPI", "epicrisis", _epi_de_12())]})
         lecturas: list[str] = []
         original = us._leer_bytes
 
-        def _contando(ruta):
+        def _contando(ruta, **k):
             lecturas.append(ruta)
-            return original(ruta)
+            return original(ruta, **k)
 
         monkeypatch.setattr(us, "_leer_bytes", _contando)
         primera = us.leer_los_radicados(FACTURA)
@@ -350,7 +363,7 @@ class TestLeerLosRadicados:
     def test_un_archivo_que_no_se_puede_abrir(self, monkeypatch, tmp_path):
         _con_indice(monkeypatch, tmp_path, {FACTURA: [(EPI, "EPI", "epicrisis", _epi_de_12())]})
 
-        def _red_caida(ruta):
+        def _red_caida(ruta, **k):
             raise OSError("la red se cayó")
 
         monkeypatch.setattr(us, "_leer_bytes", _red_caida)

@@ -183,7 +183,14 @@ class SoporteCitado(BaseModel):
     """
 
     documento: str  # «LA DESCRIPCIÓN QUIRÚRGICA»
+    # 28-10-2026: el tipo con que el índice de soportes clasifica el archivo de ese
+    # documento («epicrisis», «historia_clinica»…), o None si el índice no tiene
+    # uno. Con él la pantalla sabe si lo citado es lo que exige la causal.
+    tipo: Optional[str] = None
     hallado: bool
+    # 28-10-2026: la epicrisis hallada dentro de la historia clínica (el HEV). Yesid,
+    # 27-10: «Se quita, pero queda para revisar»: se nombra, pero no como probada.
+    para_revisar: bool = False
     archivo: Optional[str] = None  # el nombre real del archivo en Y:, tal cual
     pagina: Optional[int] = Field(default=None, ge=1)  # la página del PDF, desde 1
     como_se_hallo: Optional[str] = None  # «Título «EPICRISIS» en esa página»

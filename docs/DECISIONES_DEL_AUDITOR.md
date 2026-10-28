@@ -2525,6 +2525,12 @@ preguntarle a los PDF (MP-09).
     índice de soportes clasifica como historia clínica), que es lo que se
     decidió. Hallada en otro archivo, va a P-127.
 
+    Corrección del 28-10 (revisión en contra): vale solo la página **titulada**
+    EPICRISIS, como lo dijo Yesid. Hasta ese día también valía una nota que la
+    mencionaba («SE DA EGRESO. SE ENTREGA EPICRISIS…»), y con eso se quitaba el
+    «NO RADICAR». Ahora esa nota no se cita, y el «NO RADICAR» se queda. Y si en
+    Y: está el EPI, se nombra el EPI, no el HEV (P-124).
+
 - **MP-14 · Las pantallas abiertas se recargan solas cuando llega una versión
   nueva del motor.** Yesid, 28-10-2026: «como hacemos para que en todos los pc
   donde esten trabajando se les reinicie a la fuerza la pagina para que puedan
@@ -3882,7 +3888,24 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   servicio en una página que nombre el CUPS de la glosa, no el que registró DGH
   (ese puede ser de otro servicio de la factura). La historia clínica se halla
   por el encabezado de cada hoja: sin CUPS, se cita la página 1.
-  *Mientras tanto:* así. *(27-10-2026 · lo propuso Claude · confirma Yesid)*
+
+  Desde la revisión en contra del 28-10 (también lo propuso Claude), la pantalla
+  busca en los PDF más estricto que el bot, que sigue igual:
+  - cuenta solo una página donde el nombre del documento abre un renglón, que
+    es como se titula en el HUS. Una nota que lo nombra de paso («SE ENTREGA
+    EPICRISIS», «PACIENTE FIRMA CONSENTIMIENTO INFORMADO») no es el documento:
+    va la frase de MG-02 y la nota «Revise»;
+  - primero se busca en el archivo propio del documento, como lo clasifica el
+    índice (el EPI para la epicrisis; el DQX, el PDX, el HAM y el OPF para los del
+    bot), y solo si ahí no está, en los demás;
+  - la historia clínica se nombra solo en el HEV. Sin HEV no se nombra: el
+    encabezado «HISTORIA CLÍNICA» del OPF o del PDX no la hace historia clínica.
+
+  Lo que no se sabe sin un caso real: si en los PDF del HUS el título abre su
+  renglón. Si no lo abre («FORMATO MIPRES», «RESUMEN DE EPICRISIS»), la pantalla
+  no lo nombra y lo ofrece con la frase de MG-02, que es lo seguro.
+  *Mientras tanto:* así. *(27-10-2026 y 28-10-2026 · lo propuso Claude · confirma
+  Yesid)*
 - **P-125 · Cuánto se lee de Y: en cada glosa.** Hasta 25 PDF, ninguno de más
   de 15 MB y 10 segundos. Las glosas de la misma factura usan lo ya leído.
   Medido en el contenedor, en disco local: 25 PDF de prueba (865 páginas,
@@ -3892,6 +3915,21 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   registro del motor lo dice en cada glosa («[SOPORTES-PAGINAS] … s»). *Mientras tanto:* así; se apaga con
   `GLOSA_NOMBRAR_SOPORTES=0`. *(27-10-2026 · lo propuso Claude · decide Yesid:
   es tiempo de espera)*
+
+  Corrección del 28-10 (revisión en contra). La memoria de lo leído guardaba
+  hasta 64 PDF, sin tope de tamaño: con historias clínicas largas eran unos
+  350 MB, no «unas decenas». Se midió con 16 PDF de 13,9 MB y 1.290 páginas cada
+  uno (bajo el tope de 15 MB): quedaban 87 MB vivos. Ahora:
+  - la memoria tiene un tope de 64 MB de texto (`GLOSA_NOMBRAR_SOPORTES_CACHE_MB`).
+    Con esos mismos 16 PDF quedan 60 MB vivos, y en un lote que alterna tres
+    facturas de 25 PDF ya no se vuelve a leer nada (75 lecturas en vez de 300);
+  - la lectura va en un lector propio de 2 hilos, por bloques de 1 MB y mirando
+    el reloj. Ocho SO con un PDF de 40 s ya no frenan a una TA (0,2 s; antes
+    23 s), y en el masivo la fila vuelve al tope (17 s; antes 30 s);
+  - cinco glosas de la misma factura a la vez leen cada PDF una vez (25 lecturas
+    en vez de 100), y las cinco terminan;
+  - la extemporánea y la ratificada de texto fijo no leen Y: (0,3 s; antes 3,9 s).
+  *(28-10-2026 · lo propuso Claude)*
 - **P-126 · Un soporte que está en Y: con su propio archivo, pero escaneado.**
   Si el EPI existe y no tiene capa de texto, no da página. Entonces el escrito
   ofrece la epicrisis («EL HOSPITAL PONE A DISPOSICIÓN…», como manda P-117),
