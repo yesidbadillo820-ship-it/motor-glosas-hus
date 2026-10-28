@@ -435,6 +435,20 @@ def aviso_de_la_cuenta_soat(info_tarifa: dict | None, *, eps: str = "", fecha_se
                 "de la malla que regía el día del servicio. Revise el contrato antes de usarla."
             )
         )
+    # 28-10-2026 (P-123, segunda revisión en contra): un CUPS cuya equivalencia SOAT
+    # descartó el auditor (877831 → 21403) no se manda a hacer «a mano»: eso invita a
+    # liquidarlo con el código descartado. Se dice la razón del dato y nada más.
+    from app.services.tarifas_oficiales import equivalencias_descartadas_de_un_cups
+
+    descartadas = (
+        []
+        if info_tarifa.get("soat_2026")
+        else [info_tarifa["soat_descartado"]]
+        if info_tarifa.get("soat_descartado")
+        else equivalencias_descartadas_de_un_cups(tarifa.get("codigo_cups"))
+    )
+    if descartadas:
+        return f"{pacto}, y el motor no hizo la cuenta. {descartadas[0]}"
     motivo = info_tarifa.get("base_soat_motivo") or (
         ""
         if info_tarifa.get("soat_2026")

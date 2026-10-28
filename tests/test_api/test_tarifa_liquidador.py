@@ -167,7 +167,8 @@ class TestManualSoatCompleto:
         fila = d["resultados"][0]
         assert fila["factor_uvb"] == 1223.71
         assert fila["valor_pesos"] == 14_819_100
-        assert fila["norma"] == "CIRCULAR_047_2025"
+        # 27-10-2026: el nombre de la circular, no la clave interna «CIRCULAR_047_2025».
+        assert "Circular 047 de 2025" in fila["norma"]
 
     def test_el_menos_cinco_de_famisanar_sobre_una_cirugia(self, client):
         """SOAT −5%: $14.819.100 × 0,95 = $14.078.145 → $14.078.100.

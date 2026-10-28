@@ -293,6 +293,29 @@ def test_la_pantalla_de_verdad(tmp_path):
     for f in medido["fallas"]:
         fallas.append(f"en el tablero del lote, «{f['texto']}» tiene contraste {f['contraste']}")
 
+    # 27-10-2026 — el liquidador de tarifas rehecho: la ficha carga y se lee en
+    # claro y en oscuro.
+    liq = gestor["liquidador"]
+    if not liq["cargo"]:
+        fallas.append("la ficha del liquidador no cargó")
+    if liq["filas"] < 10:
+        fallas.append(f"«Tarifas más consultadas» pintó {liq['filas']} filas")
+    # Revisión del 27-10: el campo de búsqueda quedaba a 1.275 px con una ventana
+    # de 900, y el contraste se medía sin ningún resultado en la tabla.
+    if not liq["calculadora"]["a_la_vista"]:
+        fallas.append(
+            f"la calculadora del liquidador no se ve al entrar: el campo está a "
+            f"{liq['calculadora']['y']} px"
+        )
+    if liq["busqueda_filas"] < 2:
+        fallas.append(f"la búsqueda del liquidador pintó {liq['busqueda_filas']} filas")
+    for modo in ("claro", "oscuro"):
+        for f in liq[modo]["fallas"]:
+            fallas.append(
+                f"en el liquidador, en {modo}, «{f['texto']}» tiene contraste {f['contraste']} "
+                f"(mínimo {f['minimo']}): letra {f['letra']} sobre {f['fondo']}"
+            )
+
     # Etapa 9 — el celular y el teclado (06-10).
     cel = informe["celular"]
     if cel["ancho_pagina"] > cel["ancho_ventana"]:
@@ -311,6 +334,23 @@ def test_la_pantalla_de_verdad(tmp_path):
         )
     if cel["teclado"] != {"etapa": "RATIFICACION", "marcado": "true"}:
         fallas.append(f"«Etapa» no se elige con el teclado: {cel['teclado']}")
+    # 27-10-2026 (ronda 2) — el liquidador en el celular: el botón junto al campo y a
+    # la vista, y al menos una cifra de la fila sin deslizar la tabla de lado.
+    liq_cel = cel["liquidador"]
+    if not liq_cel["boton_a_la_vista"] or liq_cel["boton_arriba"] - liq_cel["campo_abajo"] > 60:
+        fallas.append(f"a 390 px el botón «Buscar y liquidar» no queda junto al campo: {liq_cel}")
+    if not liq_cel.get("hay_tabla") or not liq_cel.get("cifras_a_la_vista"):
+        fallas.append(f"a 390 px no se ve ninguna cifra del liquidador sin deslizar: {liq_cel}")
+    elif liq_cel["ancho_pagina"] > cel["ancho_ventana"]:
+        fallas.append(f"a 390 px el liquidador corre la página de lado: {liq_cel}")
+    # 28-10-2026 (ronda 3) — el modo «Grupo quirúrgico» y «Tarifas más consultadas»
+    # tampoco obligan a deslizar la tabla para ver un valor.
+    for cual in ("grupo", "frecuentes"):
+        caja = liq_cel.get(cual) or {}
+        if not caja.get("hay_tabla") or not caja.get("cifras_a_la_vista"):
+            fallas.append(f"a 390 px no se ve ninguna cifra de «{cual}» sin deslizar: {caja}")
+        elif caja.get("desliza_de_lado"):
+            fallas.append(f"a 390 px la tabla de «{cual}» se desliza de lado: {caja}")
     if not gestor["deteccion_despues"]:
         fallas.append("después de un resultado, la detección automática ya no sale")
     etiquetas = gestor["etiquetas"]
