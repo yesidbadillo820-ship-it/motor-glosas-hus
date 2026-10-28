@@ -2430,6 +2430,18 @@ preguntarle a los PDF (MP-09).
       cabecera no cabe cuando los botones la llenan;
     - en el celular, el paisaje de pinos y regalos va al pie de la entrada
       (solo en pantallas de 780 px de alto o más).
+  - **Yesid, 28-10-2026**, con la captura de la Pre-auditoría: «que el tema
+    de navidad se coloque desde el 1 de noviembre hasta el 31 de diciembre y
+    tambien se afecte el apartado de esta pagina y que halloween tambien se
+    vea en esa pagina porque al momento no se ve».
+    - **Navidad: del 1 de noviembre al 31 de diciembre.** Esto reemplaza el
+      «hasta el 25» de arriba.
+    - **La Pre-auditoría** (`/preauditoria`) también se disfraza en Halloween
+      y en Navidad.
+    - **Año Nuevo** queda del 1 al 2 de enero (lo propuso Claude: antes
+      empezaba el 26-12).
+
+    → *Sin preguntar:* así.
 
 - **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
   página, como el bot del lote del Dispensario (P-117).** Claude le explicó que
