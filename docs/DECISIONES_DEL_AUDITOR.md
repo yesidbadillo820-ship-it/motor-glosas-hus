@@ -2500,6 +2500,45 @@ preguntarle a los PDF (MP-09).
 
   → *Sin preguntar:* así.
 
+- **MP-14 · Las pantallas abiertas se recargan solas cuando llega una versión
+  nueva del motor.** Yesid, 28-10-2026: «como hacemos para que en todos los pc
+  donde esten trabajando se les reinicie a la fuerza la pagina para que puedan
+  ver las actualizaciones?». Ese mismo día, la Pre-auditoría le salió con la
+  cabecera azul después de fusionar el tema de Halloween: la recarga traía los
+  estilos viejos.
+
+  → *Sin preguntar:* la página se recarga a la fuerza en todos los PC donde
+  estén trabajando.
+
+  Lo que sigue lo propuso Claude el 28-10, y Yesid todavía no lo ha visto:
+  - **Vale para todas las páginas**: el motor, la Pre-auditoría y las demás.
+    Ya no hay botón «Después».
+  - **Sin nada a medias**, la página recarga sola con el aviso «El motor se
+    actualizó: recargando…». Antes espera a que la persona deje de tocar la
+    pantalla 20 segundos.
+  - **Con algo a medias**, sale un aviso fijo con «Recargar ahora», y la
+    página recarga sola apenas eso termine. Lo que cuenta como «a medias»:
+    - un análisis o «Analizar todos» corriendo;
+    - la pregunta a los PDF;
+    - un trabajo «por detrás»;
+    - una subida de archivo, o una respuesta del motor que no ha llegado;
+    - texto escrito o un archivo escogido sin enviar;
+    - el dictamen que está en pantalla o una glosa abierta;
+    - en la Pre-auditoría, una ventana abierta.
+  - **Si nadie toca la pantalla en 10 minutos** y no hay nada corriendo,
+    recarga igual. Lo que está corriendo nunca se corta solo.
+  - **Lo escrito en la caja de «Analizar glosa»** se guarda antes de recargar
+    y vuelve solo. Los demás campos no se guardan.
+  - **«Recargar ahora»**, con algo corriendo, pregunta antes de cortarlo.
+  - **La versión nueva cuenta solo cuando el motor ya se reinició con ella.**
+    Así no se recarga con el motor apagado, ni cuando solo cambió la
+    documentación. Por una misma versión no se recarga dos veces (sin bucle).
+  - **La primera vez**, cada PC hace una recarga dura (Ctrl+Shift+R o
+    Ctrl+F5), porque el navegador todavía tiene la copia vieja de los estilos.
+    Después ya no hace falta.
+
+  Cómo se construyó va en la bitácora del frente.
+
 ### 5.9 Pre-auditoría SINAC: oficio de devolución
 
 - **PA-01 · El oficio de devolución imprime la observación completa.** Yesid

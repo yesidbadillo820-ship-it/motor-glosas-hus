@@ -113,6 +113,9 @@
      misma cifra salía escrita distinto que en el portal. -->
 <link rel="stylesheet" href="/static/sinac-ds.css"/>
 <script src="/static/sinac-ux.js" defer></script>
+<!-- 28-10-2026 (MP-14): al llegar una versión nueva del motor, la página se
+     recarga sola sin perder lo que esté a medias (el mismo de todas las páginas). -->
+<script src="/static/version-nueva.js"></script>
 <!-- 28-10-2026 (MP-12): los temas de temporada, como en el motor. Yesid:
      «que halloween tambien se vea en esa pagina porque al momento no se
      ve». Las hojas solo se aplican con <html data-skin="…"> y nunca al
@@ -1377,6 +1380,14 @@ function paQuitarTema(){
   }catch(e){ console.warn('paQuitarTema:', e); }
 }
 try{ paPonerTema(_temaFestivoDeLaPagina()); }catch(e){ console.warn('Tema de temporada:', e); }
+
+// MP-14 (28-10-2026): con una ventana abierta (auditar una factura, el oficio,
+// generar la devolución) la recarga por versión nueva espera a que se cierre,
+// o a 10 minutos sin tocar nada. Lo propuso Claude: ahí se marca a mano lo de
+// la factura y no todo es texto. La lógica vive en static/version-nueva.js.
+if(window.SDS_VERSION) SDS_VERSION.aMedias(function(){
+  return document.querySelector('.modal-fondo.on') ? 'la ventana que está abierta' : '';
+});
 </script>
 </body>
 </html>

@@ -3071,6 +3071,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <!-- 28-10-2026: qué tema de temporada va hoy (la fecha, ?festivo=…, «Quitar
      tema»), el mismo para el motor y la Pre-auditoría. -->
 <script src="/static/temas-festivos.js"></script>
+<!-- 28-10-2026 (MP-14): al llegar una versión nueva del motor, la página se
+     recarga sola sin perder lo que esté a medias. Va en la cabeza, antes que
+     todo lo demás, para contar desde el principio lo que se le manda al motor. -->
+<script src="/static/version-nueva.js"></script>
 </head>
 <body>
 
@@ -9156,8 +9160,8 @@ async function checkHealth(){
           _ocultarBannerCapacitacion();
         }
       }catch(_){}
-      // R64 P2: detectar nuevos deploys comparando commit hash
-      _chequearVersionDeploy();
+      // La versión nueva ya no se pregunta aquí: lo hace static/version-nueva.js,
+      // el mismo para todas las páginas (MP-14, 28-10-2026).
     } else {
       dot.classList.add('off');
       dot.style.background = '#dc2626';
@@ -9195,63 +9199,43 @@ function _ocultarBannerCapacitacion(){
   if(b){ b.style.display = 'none'; _hacerEspacioAlAviso(); }
 }
 
-// R64 P2: detección de nuevos deploys.
-// Al primer poll de /health, guarda el commit en window. En polls
-// subsiguientes, si el commit cambió → muestra banner "Nueva versión"
-// con botón Recargar. No interrumpe el trabajo del usuario, solo avisa.
-window._versionDeployActual = null;
-window._versionDeployYaAviso = false;
-async function _chequearVersionDeploy(){
-  if(window._versionDeployYaAviso) return;  // ya mostró banner
-  try{
-    var r = await fetch('/sistema/version', {cache: 'no-store'});
-    if(!r.ok) return;
-    var d = await r.json();
-    var commit = d.commit_full || d.commit || '';
-    if(!commit) return;
-    if(window._versionDeployActual === null){
-      // Primera vez — guardamos el baseline
-      window._versionDeployActual = commit;
-      return;
-    }
-    if(commit !== window._versionDeployActual){
-      // Hubo deploy
-      window._versionDeployYaAviso = true;
-      _mostrarBannerNuevoDeploy(d);
-    }
-  }catch(_){ /* silent */ }
-}
-
-function _mostrarBannerNuevoDeploy(versionInfo){
-  var b = document.getElementById('banner-deploy');
-  if(b) return;
-  b = document.createElement('div');
-  b.id = 'banner-deploy';
-  b.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9998;'
-    + 'background:linear-gradient(135deg,#0ea5e9,#1e40af);color:#fff;'
-    + 'padding:14px 18px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.2);'
-    + 'font-size:.85rem;max-width:340px;display:flex;flex-direction:column;gap:.6rem;';
-  b.innerHTML =
-    '<div style="display:flex;align-items:center;gap:.5rem;font-weight:700;">'
-    + '<span style="font-size:1.1rem;">🚀</span> Nueva versión disponible'
-    + '</div>'
-    + '<div style="font-size:.78rem;opacity:.92;">'
-    // 06-10-2026 (plan de estética, etapa 2): el número de versión («commit»)
-    // es para el administrador; al gestor solo se le dice qué hacer.
-    + 'Se instaló una actualización del motor. Recargue la página para usarla.'
-    + ((window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN'
-       ? ' <span style="font-family:ui-monospace,monospace;background:rgba(255,255,255,.18);padding:1px 6px;border-radius:4px;">'
-         + escHtml(versionInfo.commit || '?') + '</span>'
-       : '')
-    + '</div>'
-    + '<div style="display:flex;gap:.5rem;justify-content:flex-end;">'
-    + '<button onclick="document.getElementById(\'banner-deploy\').remove();window._versionDeployYaAviso=true;" '
-    + 'style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);padding:.3rem .7rem;border-radius:6px;font-size:.75rem;cursor:pointer;">Después</button>'
-    + '<button onclick="location.reload();" '
-    + 'style="background:#fff;color:#1e40af;border:none;padding:.3rem .8rem;border-radius:6px;font-size:.75rem;font-weight:700;cursor:pointer;">↻ Recargar</button>'
-    + '</div>';
-  document.body.appendChild(b);
-}
+// ─── VERSIÓN NUEVA: LA PÁGINA SE RECARGA SOLA (MP-14, 28-10-2026) ────────
+// Aquí había un aviso «Nueva versión disponible» con «Después» y «↻ Recargar»
+// (R64 P2). La gente le daba «Después» y seguía con la versión vieja. Yesid,
+// el 28-10-2026: «como hacemos para que en todos los pc donde esten
+// trabajando se les reinicie a la fuerza la pagina para que puedan ver las
+// actualizaciones?».
+//
+// La lógica vive ahora en static/version-nueva.js, la misma para todas las
+// páginas. Esta pantalla solo le dice qué tiene que esperar. Lo que se manda
+// al motor, la subida de archivos y el texto escrito sin enviar ya los cuenta
+// el archivo compartido.
+(function(){
+  if(!window.SDS_VERSION) return;
+  // Lo que está CORRIENDO: si se recarga, se corta.
+  SDS_VERSION.corriendo(function(){
+    if(window._lote && window._lote.activo) return '«Analizar todos» de la factura';
+    if(typeof PA_CONSULTA !== 'undefined' && PA_CONSULTA.enCurso) return 'la pregunta a los PDF';
+    // La flecha queda apagada mientras se analiza (paEnviar mira lo mismo).
+    var flecha = document.getElementById('btn-analizar');
+    if(flecha && flecha.disabled) return 'el análisis de la glosa';
+    if(typeof POR_DETRAS_OCUPADO !== 'undefined' && POR_DETRAS_OCUPADO) return 'un trabajo que el motor está haciendo por detrás';
+    var cargando = document.getElementById('loading');
+    if(cargando && cargando.classList.contains('show')) return 'lo que se está cargando';
+    return '';
+  });
+  // Lo que quedó A MEDIAS: espera, pero si nadie toca la pantalla en 10
+  // minutos recarga (está guardado en Mis glosas). Lo propuso Claude: que el
+  // dictamen recién hecho no desaparezca de la pantalla mientras se lee.
+  SDS_VERSION.aMedias(function(){
+    if(window._glosa_id_actual) return 'la glosa #' + window._glosa_id_actual + ', que está abierta';
+    if(typeof lastResult !== 'undefined' && lastResult) return 'el dictamen que está en pantalla';
+    return '';
+  });
+  // Lo escrito en la caja de «Analizar glosa» se guarda antes de recargar y
+  // vuelve solo: una glosa pegada no se pierde.
+  SDS_VERSION.conservar(['f-glosa'], 'la caja de la glosa');
+})();
 
 // ─── DARK MODE ────────────────────────────────────────────────────────────
 function toggleDark(){
