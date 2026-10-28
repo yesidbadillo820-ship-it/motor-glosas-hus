@@ -16964,6 +16964,9 @@ class GlosaService:
                         sin_soportes=bool(_aviso_expediente_vacio) or _sin_soporte_alguno,
                         anio_del_servicio=getattr(_primera_del_rips, "year", None),
                         el_motor_pone_la_cuenta=_motor_con_cuenta,
+                        # 28-10-2026: el mismo día con que el revisor de citas
+                        # juzga el escrito; sin él, como antes.
+                        primer_dia_del_servicio=locals().get("_primera_del_rips"),
                     )
                 finally:
                     _db_fs.close()
@@ -23462,6 +23465,16 @@ class GlosaService:
         ),
         "comprobante_recibido_cobro": ("Comprobante de recibido de cobro", "Res. 2284/2023"),
         "furips": ("FURIPS", "Circular 022/2023"),
+        # 28-10-2026: el indexador ya reconoce el DQX y el RAN (antes «otro», y la
+        # fila salía con el nombre del archivo). Norma: la del Anexo 1 vigente.
+        "descripcion_quirurgica": (
+            "Descripción quirúrgica",
+            "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024)",
+        ),
+        "registro_anestesia": (
+            "Registro de anestesia",
+            "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024)",
+        ),
         # 27-08-2026 — ESTOS CUATRO CITABAN UNA NORMA DEROGADA.
         # Decían «Res. 3047/2008 Anexo 5», y esa resolución está derogada
         # desde el 1 de abril de 2026 por el artículo 20 de la Res. 2335 de
@@ -23558,6 +23571,12 @@ class GlosaService:
                 "factura_electronica": "la factura electrónica",
                 "rips": "los RIPS",
                 "cuv": "el CUV",
+                # 28-10-2026: las causales de soportes que nombran su documento.
+                "descripcion_quirurgica": "la descripción quirúrgica",
+                "registro_anestesia": "el registro de anestesia",
+                "pdx": "el resultado de los procedimientos de apoyo diagnóstico",
+                "otros_procedimientos": "la orden o prescripción facultativa",
+                "comprobante_recibido_cobro": "el comprobante de recibido del usuario",
             }
             return [nombres.get(p, p) for p in pedidos]
         except Exception as e:  # noqa: BLE001 — sin índice no se acusa

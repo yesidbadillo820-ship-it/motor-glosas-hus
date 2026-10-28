@@ -1794,6 +1794,46 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   propia ($254.500 para la 890202) y no con SOAT −5 % es lo que pacta el
   anexo, y el renglón manda sobre la modalidad general del contrato.
 
+- **MG-14 · Cada glosa de soportes recibe la plantilla de su documento, y
+  ninguna que cite una norma ya derogada.** Yesid probó en «Analizar glosa»
+  tres glosas de soportes del Dispensario (GL-6847 a GL-6849). El soporte salió
+  bien nombrado, pero los tres escritos quedaron NO LISTO por el resto del
+  texto: copiaban de la base del PC la SO-G01 y la SO-G02 viejas, que fundan la
+  defensa en la Res. 3047 de 2008, la 4331 de 2012 y la 2275 de 2023. Además, a
+  toda SO le llegaba la plantilla de «historia clínica integral», y el recuadro
+  decía que la SO0801 exigía la historia clínica y la epicrisis. Claude le
+  propuso arreglar las dos cosas, y Yesid, 28-10-2026: «dale, arregla el 1 y el
+  2». → *Sin preguntar:* así.
+
+  Cómo quedó aplicado (lo propuso Claude):
+  - **No se le sirve a la IA ninguna plantilla ni ejemplo que el revisor de
+    citas frenaría** por citar una norma ya derogada el primer día del servicio
+    (el del RIPS). Vale para las del banco, para las aprendidas y para los
+    escritos viejos. Sin esa fecha, como antes. Por eso la SO-G01, la SO-G02 y
+    la SO-G04 del banco no se sirven para servicios desde el 01-04-2026.
+  - **Cada plantilla de soportes se sirve solo si la glosa habla de su
+    documento**, por su texto o por el concepto del Manual Único:
+    - la SO-G08 en el apoyo diagnóstico;
+    - la SO-G04 en lo quirúrgico;
+    - la SO-G07 en los medicamentos;
+    - la SO-G01 y la SO-G10 si la glosa habla de la historia clínica.
+    Sin ninguna, la IA escribe con las reglas de soportes del prompt.
+  - **Lo que exige la causal sale del documento que ella nombra**, con los
+    nombres del Anexo Técnico 2 de la Res. 2284/2023, y después la historia
+    clínica:
+    - SO06 y SO58: la descripción quirúrgica. La SO06 va con ella porque en el
+      HUS la hoja de gasto viene dentro del DQX;
+    - SO07: la hoja de administración de medicamentos;
+    - SO08: el resultado de apoyo diagnóstico (PDX);
+    - SO34: la epicrisis;
+    - SO37: la orden médica (OPF);
+    - SO39: el comprobante de recibido;
+    - SO40: el registro de anestesia;
+    - SO41: la descripción quirúrgica.
+  - **El índice de soportes reconoce el DQX y el RAN**, que antes salían
+    «otro». También corrige solo el índice que ya estaba guardado.
+  *(28-10-2026 · chat · `bitacora/2026-10-28_…plantillas-de-soportes…`)*
+
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
 - **MC-01 · La frase del acta la arma el motor.** En TEXTO DE LA CONCILIACIÓN
@@ -4182,3 +4222,19 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   (Recomendado)». Solo el 877871 queda con base 21403, y el 877831 vuelve a
   salir sin tarifa SOAT de base hasta que se sepa su código. → *Sin
   preguntar:* así.
+
+- **P-131 · La sentencia «CSJ SC-1990 de 2024» y el «folio o sección distinta
+  a la revisada» del banco de soportes.** La SO-G01 dice «EL SOPORTE ESPECÍFICO
+  QUE ECHA DE MENOS LA AUDITORÍA … SE ENCUENTRA EFECTIVAMENTE INCORPORADO EN LOS
+  ARCHIVOS APORTADOS EN FOLIO/SECCIÓN DISTINTA A LA REVISADA». Eso afirma que
+  el soporte está sin decir dónde, y el motor ya sabe nombrarlo con su archivo y
+  su página (MP-13). Además, cita la sentencia SC-1990 de 2024 de la Corte
+  Suprema, que el motor no tiene cómo comprobar. Esa misma sentencia es el
+  fundamento de la SO-G09. ¿Se quitan la frase y la sentencia, o se dejan?
+  Mientras tanto: la SO-G09 se sirve solo si la glosa habla de la carga de la
+  prueba o es genérica, y la SO-G01 solo si habla de la historia clínica (MG-14).
+  Lo propuso Claude, 28-10-2026.
+- **P-132 · El PDE en la tabla de soportes del papel.** La tabla lo llama
+  «Soporte de estancia». El Anexo Técnico 2 de la Res. 2284/2023 lo llama
+  «Evidencia del envío del trámite respectivo». ¿Se corrige el nombre?
+  Mientras tanto: como está. Lo vio Claude el 28-10-2026, sin tocarlo.

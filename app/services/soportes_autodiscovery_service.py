@@ -68,6 +68,12 @@ TIPOS_SOPORTE = {
     "OPF": "otros_procedimientos",
     "PDE": "pde",
     "PDX": "pdx",
+    # 28-10-2026 (GL-6847 a GL-6849): la descripción quirúrgica y el registro de
+    # anestesia (Res. 2284/2023, Anexo Técnico 2) salían «otro» en el recuadro de
+    # los soportes, y la causal que los pide no los veía. `extractor_folios` y
+    # el auditor forense ya los reconocían por su nombre.
+    "DQX": "descripcion_quirurgica",
+    "RAN": "registro_anestesia",
     "RIPS": "rips",
     "FURIPS": "furips",
     "RESULTADOSMSPS": "resultados_msps",
@@ -460,6 +466,15 @@ class SoportesIndexer:
                         meta = _extraer_metadata_path(Path(e.ruta), self.raiz)
                         e.mes, e.anio, e.eps = meta.get("mes"), meta.get("anio"), meta.get("eps")
                         e.env = meta.get("env", e.env)
+            # 28-10-2026: lo que se guardó como «otro» antes de que el indexador
+            # conociera un prefijo (DQX y RAN) se clasifica otra vez por su
+            # nombre. Es solo texto: no viaja a la red.
+            for filas in indice.values():
+                for e in filas:
+                    if e.tipo == "otro":
+                        clas = _clasificar_archivo(e.nombre_archivo or "")
+                        if clas:
+                            e.tipo_codigo, e.tipo = clas
             self._indice = indice
             _sacar_el_indice_del_camino_del_recolector()
             self._firmas = {k: (v[0], v[1]) for k, v in (datos.get("firmas") or {}).items()}

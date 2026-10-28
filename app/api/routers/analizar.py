@@ -3117,6 +3117,12 @@ _NOMBRE_DEL_SOPORTE = {
     "rips": "los RIPS",
     "cuv": "el CUV",
     "autorizacion": "la autorización",
+    # 28-10-2026: los de las causales de soportes que nombran su documento
+    # (`catalogo_glosas.SOPORTE_QUE_PIDE_LA_CAUSAL`), con el nombre del Anexo
+    # Técnico 2 de la Res. 2284/2023. Antes salían «pdx» y «otros_procedimientos».
+    "pdx": "el resultado de los procedimientos de apoyo diagnóstico",
+    "otros_procedimientos": "la orden o prescripción facultativa",
+    "comprobante_recibido_cobro": "el comprobante de recibido del usuario",
 }
 
 
