@@ -8,15 +8,19 @@
    una calbaza y ya». Antes solo cambiaban unos bordes y salía un aviso.
 
    CÓMO FUNCIONA
-   · El tema de Halloween (TEMAS_FESTIVOS.halloween en static/index.html:
-     del 25 al 31 de octubre, o a la fuerza con ?festivo=halloween) le pone
-     a <html> el atributo data-skin="halloween". Todas las reglas de este
-     archivo empiezan por ese atributo: sin él no se aplica ninguna.
+   · El tema de Halloween (TEMAS_FESTIVOS.halloween en
+     static/temas-festivos.js: del 25 al 31 de octubre, o a la fuerza con
+     ?festivo=halloween) le pone a <html> el atributo data-skin="halloween".
+     Todas las reglas de este archivo empiezan por ese atributo: sin él no
+     se aplica ninguna.
+   · 28-10-2026: vale para el motor (static/index.html) y para la
+     Pre-auditoría (static/preauditoria.html, sección 12).
    · Todo va dentro de @media screen: al imprimir no sale nada del disfraz.
    · EL PAPEL NO SE DISFRAZA (regla aprobada por Yesid el 06-10). Dentro de
      #f-factura-conceptos y #p-analizar .result-area rigen los colores del
-     modo claro de siempre, en claro y en oscuro (sección 2). Las reglas de
-     los botones, enlaces y tarjetas lo dejan afuera con
+     modo claro de siempre, en claro y en oscuro (la misma regla para todo
+     disfraz, en static/tema-disfraz-comun.css). Las reglas de los botones,
+     enlaces y tarjetas lo dejan afuera con
      :not(:where(#p-analizar .result-area *, #f-factura-conceptos *)), que
      no sube la especificidad. Lo que llega a la EPS no lleva nada de esto.
    · Toda letra se lee: 4,5 a 1 o más (3 a 1 solo en letra grande). Lo
@@ -107,71 +111,22 @@
   }
 
   /* ── 2. EL PAPEL NO SE DISFRAZA ──────────────────────────────────────
-     Aquí adentro vuelve todo lo que la sección 1 cambió, con el mismo
-     valor que tiene en :root de static/index.html y en sinac-ds.css. En
-     oscuro, el fondo y la letra los pone ya la regla del 06-10
-     (body.dark #p-analizar .result-area, en index.html). */
-  html[data-skin="halloween"] #p-analizar .result-area,
-  html[data-skin="halloween"] #f-factura-conceptos {
-    --sinac-blue-900: #0B3D91;
-    --sinac-blue-800: #0D47A1;
-    --sinac-blue-700: #1565C0;
-    --sinac-blue-600: #1976D2;
-    --sinac-blue-500: #1E88E5;
-    --sinac-blue-400: #42A5F5;
-    --sinac-blue-200: #BBDEFB;
-    --sinac-blue-100: #E3F2FD;
-    --sinac-blue-50: #F5FAFF;
-    --navy: var(--sinac-blue-900);
-    --navy2: var(--sinac-blue-800);
-    --teal: var(--sinac-blue-700);
-    --teal2: var(--sinac-blue-500);
-    --teal-light: var(--sinac-blue-100);
-    --c-navy: var(--sinac-blue-900);
-    --c-navy2: var(--sinac-blue-800);
-    --c-teal: var(--sinac-blue-700);
-    --c-teal2: var(--sinac-blue-600);
-    --c-teal-light: var(--sinac-blue-100);
-    --c-blue: var(--sinac-blue-700);
-    --c-blue-light: var(--sinac-blue-50);
-    --border-focus: var(--sinac-blue-500);
-    --grad-navy: linear-gradient(135deg,var(--sinac-blue-900) 0%,var(--sinac-blue-800) 50%,var(--sinac-blue-700) 100%);
-    --grad-teal: linear-gradient(135deg,var(--sinac-blue-700) 0%,var(--sinac-blue-600) 50%,var(--sinac-blue-500) 100%);
-    --grad-sinac: linear-gradient(135deg,var(--sinac-blue-700) 0%,var(--sinac-green-600) 100%);
-    --grad-header: linear-gradient(135deg,var(--sinac-blue-900) 0%,var(--sinac-blue-700) 100%);
-    --sds-blue-50: var(--sinac-blue-50, #F5FAFF);
-    --sds-blue-500: var(--sinac-blue-500, #1E88E5);
-    --sds-blue-600: var(--sinac-blue-600, #1976D2);
-    --sds-blue-700: var(--sinac-blue-700, #1565C0);
-    --sds-blue-900: var(--sinac-blue-900, #0B3D91);
-  }
-  html[data-skin="halloween"] body:not(.dark) #p-analizar .result-area,
-  html[data-skin="halloween"] body:not(.dark) #f-factura-conceptos {
-    --bg: var(--sinac-off-white);
-    --bg-subtle: var(--sinac-gray-50);
-    --border: var(--sinac-gray-100);
-    --border2: var(--sinac-gray-200);
-    --text3: var(--sinac-gray-600);
-    --text4: var(--sinac-gray-400);
-  }
-  /* El resultado queda en una hoja del color de siempre, para que la
-     calabaza y los murciélagos del fondo no se asomen detrás del escrito. */
-  html[data-skin="halloween"] body:not(.dark) #p-analizar.pa-con-resultado > .result-area {
-    background: var(--bg);
-    border-radius: 16px;
-  }
-  /* Su fondo en línea es casi transparente: sobre la calabaza se teñía.
-     Es el mismo verde agua sobre el fondo claro de siempre, ya mezclado. */
-  html[data-skin="halloween"] body:not(.dark) #f-factura-conceptos {
-    background-color: #eaf6f7 !important;
-  }
+     Dentro de #f-factura-conceptos y #p-analizar .result-area vuelve todo
+     lo que la sección 1 cambió. 28-10-2026: esa regla es la misma para
+     todo disfraz y vive una sola vez en static/tema-disfraz-comun.css
+     (antes estaba copiada aquí y en la otra hoja). */
 
-  /* ── 3. La cabecera: de noche ───────────────────────────────────────── */
-  html[data-skin="halloween"] #app > header {
+  /* ── 3. La cabecera: de noche ─────────────────────────────────────────
+     28-10-2026: la de la Pre-auditoría también (sección 12). */
+  html[data-skin="halloween"] #app > header,
+  html[data-skin="halloween"] .pagina-preauditoria > header {
     background:
       radial-gradient(120% 140% at 50% -60%, rgba(124, 58, 237, 0.38) 0%, transparent 60%),
       linear-gradient(135deg, var(--hw-noche) 0%, var(--hw-noche-centro) 55%, var(--hw-noche-honda) 100%);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 6px 26px rgba(13, 6, 20, 0.45);
+    /* 28-10-2026 (revisión): la sombra tiene la fuerza de la de siempre
+       (index.html: 0 4px 24px al 18 %). Al 45 % oscurecía la letra que
+       queda justo debajo al bajar la página: la gris de ayuda daba 3,2. */
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 4px 24px rgba(13, 6, 20, 0.18);
   }
   /* La luna, unas estrellas y un murciélago quieto, en el cielo libre que
      queda entre la marca y los botones.
@@ -181,8 +136,11 @@
      más de la fila de la cabecera, entre la marca (.hdr-left) y los botones
      (.hdr-right), y ocupa solo el espacio que sobra: no puede quedar debajo
      de nada. Si sobra poco, la luna se achica; si no sobra nada (celular,
-     ventanas angostas), no sale. */
-  html[data-skin="halloween"] #app > header::before {
+     ventanas angostas), no sale.
+     28-10-2026: en la Pre-auditoría, la luna es el cielo que sobra a la
+     derecha del título (sección 12). */
+  html[data-skin="halloween"] #app > header::before,
+  html[data-skin="halloween"] .pagina-preauditoria .cabecera-titulo::after {
     content: "";
     order: 1;
     flex: 1 1 0;
@@ -207,7 +165,8 @@
     background-color: var(--hw-noche-encima);
   }
   /* La línea de abajo: naranja, y brilla despacio. */
-  html[data-skin="halloween"] #app > header::after {
+  html[data-skin="halloween"] #app > header::after,
+  html[data-skin="halloween"] .pagina-preauditoria > header::after {
     height: 2px;
     opacity: 1;
     background: linear-gradient(90deg, transparent 0%, var(--hw-naranja) 18%, var(--hw-naranja-suave) 50%, var(--hw-naranja) 82%, transparent 100%);
@@ -486,8 +445,11 @@
   }
   /* Enlaces: morados en claro (7,1 a 1); en el menú y la cabecera, que son
      de noche, lila. En oscuro se quedan como estaban: varios viven en cajas
-     blancas escritas a mano, y en lila no se leerían. */
-  html[data-skin="halloween"] body:not(.dark) a:not([class]):not(:where(#p-analizar .result-area *, #f-factura-conceptos *, .sidebar-nav *, #app > header *)) {
+     blancas escritas a mano, y en lila no se leerían.
+     En la Pre-auditoría no cambian: ahí cada enlace es un dato (el número
+     de la factura en el Consolidado, el radicado en Oficios) o va en un
+     aviso, y conserva el azul de la página (28-10-2026, revisión). */
+  html[data-skin="halloween"] body:not(.dark) a:not([class]):not(:where(#p-analizar .result-area *, #f-factura-conceptos *, .sidebar-nav *, #app > header *, .pagina-preauditoria *)) {
     color: var(--hw-morado);
   }
   html[data-skin="halloween"] :is(.sidebar-nav, #app > header) a:not([class]) {
@@ -508,12 +470,6 @@
   }
   html[data-skin="halloween"] body.dark ::selection {
     background: rgba(167, 139, 250, 0.35);
-  }
-  html[data-skin="halloween"] body:not(.dark) :is(#p-analizar .result-area, #f-factura-conceptos) ::selection {
-    background: rgba(2, 132, 199, 0.22);
-  }
-  html[data-skin="halloween"] body.dark :is(#p-analizar .result-area, #f-factura-conceptos) ::selection {
-    background: rgba(125, 211, 252, 0.22);
   }
   html[data-skin="halloween"] ::-webkit-scrollbar-thumb {
     background: rgba(124, 58, 237, 0.35);
@@ -633,13 +589,7 @@
      en gris (font-variant-emoji: text): caían manchas grises. Con el
      disfraz, _lanzarParticulasFestivas (index.html) pone cada gota vacía y
      con la clase fd-<dibujo>, y el dibujo sale de aquí. */
-  html[data-skin="halloween"] .fest-particula.fest-dibujo {
-    width: 1em;
-    height: 1em;
-    background-position: center;
-    background-size: contain;
-    background-repeat: no-repeat;
-  }
+  /* El tamaño de cada gota va en static/tema-disfraz-comun.css. */
   html[data-skin="halloween"] .fest-dibujo.fd-calabaza {
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 60'><path d='M31 15c0-6 2-10 7-12' fill='none' stroke='%234D7C0F' stroke-width='4' stroke-linecap='round'/><ellipse cx='20' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='44' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='32' cy='37' rx='13' ry='21.5' fill='%23F97316'/><path d='M19 32l5-7 5 7zM35 32l5-7 5 7zM29.5 39h5l-2.5-4z' fill='%231B0B2E'/><path d='M17 43c8 9 22 9 30 0l-4 1-2 3-3-3-3 3-3-3-3 3-2-3z' fill='%231B0B2E'/></svg>");
   }
@@ -715,6 +665,7 @@
      murciélagos. */
   @media (prefers-reduced-motion: reduce) {
     html[data-skin="halloween"] #app > header::after,
+    html[data-skin="halloween"] .pagina-preauditoria > header::after,
     html[data-skin="halloween"] .sidebar-nav .sn-toggle::after,
     html[data-skin="halloween"] .empty-state::before,
     html[data-skin="halloween"] .empty-row td:has(> .empty-state-svg)::before,
@@ -738,5 +689,57 @@
     html[data-skin="halloween"] .dz-telarana {
       display: none;
     }
+  }
+
+  /* ── 12. La Pre-auditoría (/preauditoria) ───────────────────────────
+     28-10-2026: Yesid, con la captura de esa página: «que halloween
+     tambien se vea en esa pagina porque al momento no se ve». La página
+     carga esta hoja y static/temas-festivos.js, y se disfraza con lo mismo
+     del motor: la cabecera de noche con la luna, las telarañas, los
+     murciélagos y la rayita naranja (sección 3), la página calabaza con su
+     dibujo (sección 5) y las tarjetas con el borde naranja (sección 6). Lo
+     que la ubica en la página (el fondo, la cabecera que guarda sus
+     adornos) está en static/tema-disfraz-comun.css. Aquí va lo que es solo
+     suyo.
+     Lo que es dato no se disfraza: la tabla de facturas, las cifras, el
+     semáforo y el rojo de lo vencido conservan sus colores, y los botones
+     rojos (devolver, borrar) y el verde siguen como estaban. */
+  /* La luna va de alto a alto de la cabecera (sus 10 px de arriba y de
+     abajo también). */
+  html[data-skin="halloween"] .pagina-preauditoria .cabecera-titulo::after {
+    margin: -10px 0;
+  }
+  /* «← Motor de Glosas» y «Cerrar sesión», con el fondo de la noche, sin
+     transparencia: la telaraña de esa esquina pasa por detrás. */
+  html[data-skin="halloween"] .pagina-preauditoria > header :is(a, button) {
+    background-color: var(--hw-noche-honda);
+  }
+  html[data-skin="halloween"] .pagina-preauditoria > header :is(a, button):hover {
+    background-color: var(--hw-noche-encima);
+  }
+  /* La pestaña elegida: de noche, con la letra naranja y la raya naranja
+     abajo (10 a 1). */
+  html[data-skin="halloween"] .pagina-preauditoria .tabs button.on {
+    background: var(--hw-noche);
+    border-color: var(--hw-noche);
+    color: var(--hw-naranja-suave);
+    box-shadow: inset 0 -3px 0 var(--hw-naranja);
+  }
+  /* Los títulos, en calabaza (7,3 a 1 sobre blanco), y el número de cada
+     paso, calabaza con letra blanca (5,2 a 1). */
+  html[data-skin="halloween"] .pagina-preauditoria :is(main h2, .modal h3) {
+    color: var(--hw-calabaza-honda);
+  }
+  html[data-skin="halloween"] .pagina-preauditoria .paso {
+    background: var(--hw-calabaza);
+  }
+  /* Los botones azules, morados (7,1 a 1); los de borde, con la letra y el
+     borde morados sobre blanco. */
+  html[data-skin="halloween"] .pagina-preauditoria .btn-azul {
+    background: var(--hw-morado);
+  }
+  html[data-skin="halloween"] .pagina-preauditoria .btn-borde {
+    color: var(--hw-morado-hondo);
+    border-color: var(--hw-morado);
   }
 }

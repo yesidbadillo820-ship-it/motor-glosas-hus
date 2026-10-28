@@ -2924,9 +2924,18 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <link rel="stylesheet" href="/static/healthtech.css">
 <!-- SINAC Analizar PRO — gauge, dictamen héroe, loading premium, chips con identidad -->
 <link rel="stylesheet" href="/static/sinac-analizar-pro.css">
+<!-- 28-10-2026: lo común a todo disfraz (el papel no se disfraza, el tamaño
+     de la lluvia con dibujos). Va antes de la hoja de cada disfraz. -->
+<link rel="stylesheet" href="/static/tema-disfraz-comun.css">
 <!-- 27-10-2026: el disfraz de Halloween. Solo se aplica con
      <html data-skin="halloween"> (lo pone aplicarTemaFestivo) y nunca al imprimir. -->
 <link rel="stylesheet" href="/static/tema-halloween.css">
+<!-- 27-10-2026: el disfraz de Navidad (28-10-2026: del 1 de noviembre al
+     31 de diciembre). Igual que el de Halloween: solo con <html data-skin="navidad">. -->
+<link rel="stylesheet" href="/static/tema-navidad.css">
+<!-- 28-10-2026: qué tema de temporada va hoy (la fecha, ?festivo=…, «Quitar
+     tema»), el mismo para el motor y la Pre-auditoría. -->
+<script src="/static/temas-festivos.js"></script>
 </head>
 <body>
 
@@ -5065,7 +5074,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <option value="lanzamiento">🚀 Lanzamiento / Capacitación</option>
                 <option value="madre">💐 Día de la Madre</option>
                 <option value="padre">👔 Día del Padre</option>
-                <option value="navidad">🎄 Navidad</option>
+                <option value="navidad">🎄 Navidad (1 nov – 31 dic)</option>
                 <option value="anio_nuevo">🎆 Año Nuevo</option>
                 <option value="valentin">❤️ San Valentín</option>
                 <option value="trabajador">🛠️ Día del Trabajador</option>
@@ -13189,232 +13198,72 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
 // ─── LANDING KPIs (mini-dashboard en panel Analizar) ───────────
 // ─── TEMA FESTIVO ──────────────────────────────────────────────────────────
 // Aplica un tema visual + mensaje de SINAC SC según la fecha actual.
-// Soporta días móviles (madre = 2º domingo mayo; padre = 3º domingo junio)
-// y fijos (navidad, año nuevo, san valentín, independencia). Si ningún
-// tema aplica, no cambia nada.
-function _segundoDomingoMes(anio, mes0){
-  // mes0: 0-indexado (enero=0). Devuelve Date del 2º domingo.
-  var d = new Date(anio, mes0, 1);
-  // primer domingo
-  while(d.getDay() !== 0) d.setDate(d.getDate() + 1);
-  d.setDate(d.getDate() + 7);
-  return d;
-}
-function _tercerDomingoMes(anio, mes0){
-  var d = new Date(anio, mes0, 1);
-  while(d.getDay() !== 0) d.setDate(d.getDate() + 1);
-  d.setDate(d.getDate() + 14);
-  return d;
-}
-function _diasEntre(a, b){
-  // Diferencia en días calendario (b - a), redondeada.
-  return Math.round((b - a) / 86400000);
-}
-function getTemaFestivoHoy(){
-  // Busca coincidencia de la fecha actual con las festividades del catálogo.
-  // Los textos/colores están en TEMAS_FESTIVOS; acá solo la lógica de fecha.
-  // VENTANA: cada festividad se activa desde N días antes hasta el día del
-  // evento (inclusive). Así el equipo ve el tema toda la semana previa, no
-  // solo el día exacto (feedback Yesid 17-jun: "pasó el día del padre y
-  // nunca cambió" — porque el detector exigía el día exacto y un domingo
-  // nadie entra al sistema).
-  var hoy = new Date(); hoy.setHours(0,0,0,0);
-  var anio = hoy.getFullYear();
-  var mes = hoy.getMonth();     // 0-11
-  var dia = hoy.getDate();
-
-  // Helper: ¿hoy está en la ventana [evento - antesDias, evento]?
-  function enVentana(fechaEvento, antesDias){
-    fechaEvento.setHours(0,0,0,0);
-    var d = _diasEntre(hoy, fechaEvento);  // >0 si el evento es futuro
-    return d >= 0 && d <= antesDias;
-  }
-
-  // Día de la Madre Colombia: 2º domingo de mayo (móvil) — ventana 6 días
-  if(mes === 4 && enVentana(_segundoDomingoMes(anio, 4), 6)) return TEMAS_FESTIVOS.madre;
-  // Día del Padre Colombia: 3er domingo de junio (móvil) — ventana 6 días
-  if(mes === 5 && enVentana(_tercerDomingoMes(anio, 5), 6)) return TEMAS_FESTIVOS.padre;
-  // Navidad: 18→25 diciembre
-  if(mes === 11 && dia >= 18 && dia <= 25) return TEMAS_FESTIVOS.navidad;
-  // Año Nuevo: 26 dic → 2 enero
-  if((mes === 11 && dia >= 26) || (mes === 0 && dia <= 2)) return TEMAS_FESTIVOS.anio_nuevo;
-  // San Valentín: 10→14 feb
-  if(mes === 1 && dia >= 10 && dia <= 14) return TEMAS_FESTIVOS.valentin;
-  // Día del Trabajador: 28 abr → 1 mayo
-  if((mes === 3 && dia >= 28) || (mes === 4 && dia === 1)) return TEMAS_FESTIVOS.trabajador;
-  // Independencia Colombia: 15→20 julio
-  if(mes === 6 && dia >= 15 && dia <= 20) return TEMAS_FESTIVOS.independencia;
-  // Batalla de Boyacá: 7 agosto
-  if(mes === 7 && (dia === 6 || dia === 7)) return TEMAS_FESTIVOS.boyaca;
-  // Día de los Niños / Halloween: 25→31 octubre
-  if(mes === 9 && dia >= 25 && dia <= 31) return TEMAS_FESTIVOS.halloween;
-  return null;
-}
-// Catálogo de temas festivos — permite preview y fácil mantenimiento.
-// Claves usadas también en el query ?festivo=<clave> para probar.
-var TEMAS_FESTIVOS = {
-  madre:        {emoji:'💐', icono:'💐', color:'#ec4899', fuerte:'#be185d', bg:'#fdf2f8',
-                 particulas:['💐','🌷','🌸','💖','🌹'],
-                 titulo:'¡Feliz Día de la Madre!',
-                 mensaje:'💐 SINAC SC desea un feliz Día de la Madre a todas las mamás del equipo HUS. Gracias por todo lo que hacen.'},
-  padre:        {emoji:'👔', icono:'👔', color:'#0369a1', bg:'#eff6ff',
-                 particulas:['👔','👨‍👧','⚽','🎣','🏆'],
-                 titulo:'¡Feliz Día del Padre!',
-                 mensaje:'👔 SINAC SC desea un feliz Día del Padre a todos los papás del equipo HUS.'},
-  navidad:      {emoji:'🎄', icono:'🎄', color:'#dc2626', bg:'#fef2f2',
-                 particulas:['🎄','❄️','🎁','⭐','🔔'],
-                 titulo:'¡Feliz Navidad!',
-                 mensaje:'🎄 SINAC SC les desea una Navidad llena de paz y unión familiar.'},
-  anio_nuevo:   {emoji:'🎆', icono:'🎆', color:'#7c3aed', bg:'#f5f3ff',
-                 particulas:['🎆','🎇','🥂','✨','🎉'],
-                 titulo:'¡Feliz Año Nuevo!',
-                 mensaje:'🎆 SINAC SC les desea un año lleno de éxitos y recuperaciones exitosas.'},
-  valentin:     {emoji:'❤️', icono:'❤️', color:'#e11d48', bg:'#fff1f2',
-                 particulas:['❤️','💕','💘','🌹','💝'],
-                 titulo:'¡Feliz Día del Amor y la Amistad!',
-                 mensaje:'❤️ SINAC SC les desea un día lleno de amor y amistad.'},
-  trabajador:   {emoji:'🛠️', icono:'🛠️', color:'#ea580c', fuerte:'#c2410c', bg:'#fff7ed',
-                 particulas:['🛠️','⚙️','👷','💪','🔧'],
-                 titulo:'¡Feliz Día del Trabajador!',
-                 mensaje:'🛠️ SINAC SC reconoce el trabajo y compromiso del equipo HUS.'},
-  independencia:{emoji:'🇨🇴', icono:'🇨🇴', color:'#eab308', fuerte:'#a16207', bg:'#fefce8',
-                 particulas:['🇨🇴','🎺','⭐','🟡','🔵'],
-                 titulo:'¡Feliz 20 de Julio!',
-                 mensaje:'🇨🇴 SINAC SC celebra con ustedes el Día de la Independencia.'},
-  boyaca:       {emoji:'🎖️', icono:'🎖️', color:'#1d4ed8', bg:'#eff6ff',
-                 particulas:['🎖️','⚔️','🇨🇴','🐎','🏅'],
-                 titulo:'Batalla de Boyacá',
-                 mensaje:'🎖️ En memoria de la gesta libertaria de 1819.'},
-  // 27-10-2026: Halloween trae «disfraz» (skin): static/tema-halloween.css
-  // le cambia los colores a todo el motor. Yesid: «si se nota el tema solo
-  // que no es algo muy visible y no genera nada de cambios es como que solo
-  // sale una calbaza y ya». En Colombia el 31 es Halloween y Día de los Niños.
-  halloween:    {emoji:'🎃', icono:'🎃', color:'#ea580c', fuerte:'#c2410c', bg:'#fff7ed',
-                 skin:'halloween',
-                 particulas:['🎃','👻','🍬','🦇','🕷️'],
-                 // Con el disfraz, la lluvia sale con estos dibujos de color
-                 // (static/tema-halloween.css) y no con los emojis en gris.
-                 dibujos:['calabaza','fantasma','dulce','murcielago','arana'],
-                 titulo:'¡Feliz Halloween!',
-                 // Lo que dice el saludo de Analizar mientras el aviso de
-                 // arriba ya trae el mensaje completo (no repetirlo).
-                 corto:'¡Feliz Halloween y feliz Día de los Niños!',
-                 mensaje:'🎃 SINAC SC les desea un feliz Halloween y un mágico Día de los Niños a los peques del equipo.'},
-  // Tema demo neutro para mostrar siempre en capacitación o demos
-  lanzamiento:  {emoji:'🚀', icono:'🚀', color:'#0ea5e9', fuerte:'#0369a1', bg:'#f0f9ff',
-                 particulas:['🚀','⭐','✨','💡','🛰️'],
-                 titulo:'¡Bienvenido a IA GLOSAS SINAC SC!',
-                 mensaje:'🚀 Sistema inteligente de defensa de glosas · Desarrollado por SINAC SC SAS'},
-};
-
-// Decide qué tema va, sin tocar la pantalla. `forzado` es lo que trae la
-// dirección (?festivo=…) y `guardado`, lo que quedó en este navegador
-// («_festivo_override»). Devuelve el tema (o null) y qué guardar.
-// 27-10-2026: 'off' se GUARDA y gana a la fecha. Antes «✕ Desactivar tema»
-// borraba lo guardado y volvía a mirar la fecha: del 25 al 31 de octubre el
-// tema se volvía a poner solo y no había cómo quitarlo. '' (o 'auto') es
-// «Auto»: lo decide la fecha.
-function _elegirTemaFestivo(forzado, guardado){
-  forzado = (forzado || '').toLowerCase().trim();
-  if(forzado === 'none') forzado = 'off';
-  if(forzado === 'off') return {tema: null, guardar: 'off'};
-  if(forzado === 'auto') return {tema: getTemaFestivoHoy(), guardar: ''};
-  if(forzado && TEMAS_FESTIVOS[forzado]) return {tema: TEMAS_FESTIVOS[forzado], guardar: forzado};
-  if(guardado === 'off') return {tema: null, guardar: null};
-  // 27-10-2026 (revisión): «Quitar tema» del aviso guarda
-  // 'off:<tema>:<día en que se quitó>' y apaga solo ESE tema en ESA
-  // temporada. Antes guardaba 'off' y, sin decirlo, apagaba también la
-  // Navidad y todos los que siguen (y un gestor sin acceso a Usuarios no
-  // podía volver a ponerlos). Cuando el tema del día es otro, o pasaron más
-  // de 15 días (ninguna temporada dura más de 8), sale solo y lo guardado
-  // se borra. «✕ Desactivar tema» de Usuarios sigue apagándolos todos.
-  var quitado = /^off:([a-z_]+):(\d{4})-(\d{2})-(\d{2})$/.exec(guardado || '');
-  if(quitado){
-    var hoy = getTemaFestivoHoy();
-    var dia = new Date(+quitado[2], +quitado[3] - 1, +quitado[4]);
-    var ahora = new Date(); ahora.setHours(0,0,0,0);
-    var dias = _diasEntre(dia, ahora);
-    if(hoy && hoy === TEMAS_FESTIVOS[quitado[1]] && dias >= 0 && dias <= 15) return {tema: null, guardar: null};
-    return {tema: hoy, guardar: ''};
-  }
-  if(guardado && TEMAS_FESTIVOS[guardado]) return {tema: TEMAS_FESTIVOS[guardado], guardar: null};
-  return {tema: getTemaFestivoHoy(), guardar: null};
-}
+// 28-10-2026 (MP-12): qué tema va (la fecha, ?festivo=…, 'off', «Quitar
+// tema», la vista previa), el catálogo TEMAS_FESTIVOS y los adornos de cada
+// disfraz viven en static/temas-festivos.js, que también usa la
+// Pre-auditoría. Aquí queda cómo se pinta el tema en el motor.
 
 // 27-10-2026 (revisión): lo que hace «Quitar tema» en el aviso de arriba.
 // Quita el tema que se está viendo, solo en esta temporada y solo en este
-// navegador (ver _elegirTemaFestivo).
+// navegador. Lo que se guarda lo decide _quitarTemaGuardado
+// (temas-festivos.js): si lo que se ve es una vista previa (?festivo=… o el
+// selector de Usuarios) y no el tema de la fecha, se quita la vista previa
+// y vuelve «Auto» (28-10-2026, revisión).
 function quitarTemaDeTemporada(){
   try{
-    var tema = window._temaFestivoActual, clave = '';
-    Object.keys(TEMAS_FESTIVOS).forEach(function(k){ if(TEMAS_FESTIVOS[k] === tema) clave = k; });
-    var hoy = new Date();
-    var fecha = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
-    try{ localStorage.setItem('_festivo_override', clave ? 'off:' + clave + ':' + fecha : 'off'); }catch(e){}
+    var r = _quitarTemaGuardado(window._temaFestivoActual);
     _quitarTemaFestivo();
+    if(r.vistaPrevia){
+      _mostrarTemaFestivo(r.tema);
+      toast('Vista previa quitada', 'Vuelve el tema que corresponde a la fecha de hoy. Cada '
+        + 'tema sale solo en su temporada.', 'info');
+      return;
+    }
     toast('Tema quitado', 'No vuelve a salir en esta temporada en este navegador. Los de las '
       + 'próximas fechas sí salen. Para verlo otra vez: abra el motor con ?festivo=auto al final '
       + 'de la dirección.', 'info');
   }catch(e){ console.warn('quitarTemaDeTemporada:', e); }
 }
 
-// 27-10-2026: el «disfraz» del tema. Si el tema trae `skin`, <html> lleva
-// data-skin="<skin>" y su hoja (static/tema-<skin>.css) cambia los colores
-// de todo el motor; si no trae, se quita. Los adornos van dentro de la
-// cabecera, sin clics y escondidos para el lector de pantalla; los dibuja
-// la hoja. El resultado (el papel) no se disfraza: lo cuida la misma hoja.
-var _ADORNOS_DISFRAZ = {
-  halloween: '<span class="dz-telarana dz-telarana-izq"></span>'
-    + '<span class="dz-telarana dz-telarana-der"></span>'
-    + '<span class="dz-murcielago dz-m1"></span>'
-    + '<span class="dz-murcielago dz-m2"></span>'
-    + '<span class="dz-murcielago dz-m3"></span>'
+// 28-10-2026 (revisión): lo que va en el renglón «Navegación» del menú, que
+// en el computador se ve siempre. El cielo de la cabecera no sale cuando los
+// botones la llenan (de 1024 a 1280 px, y de 1536 a 1600 px, que es lo que
+// da un portátil con Windows al 125 %): ahí la nieve de la Navidad no se
+// veía en ninguna parte.
+var _ADORNOS_MENU = {
+  navidad: '<span class="dz-copo dz-c1"></span>'
+    + '<span class="dz-copo dz-c2"></span>'
+    + '<span class="dz-copo dz-c3"></span>'
+    + '<span class="dz-copo dz-c4"></span>'
+    + '<span class="dz-copo dz-c5"></span>'
 };
+// 27-10-2026: el «disfraz» del tema. En el motor, los adornos de cada
+// disfraz (_ADORNOS_DISFRAZ, en temas-festivos.js) van en la cabecera, y los
+// de la Navidad también en el renglón «Navegación» del menú.
 function _ponerDisfraz(skin){
-  var raiz = document.documentElement;
-  var viejos = document.getElementById('disfraz-adornos');
-  if(!skin){
-    if(raiz && raiz.dataset) delete raiz.dataset.skin;
-    if(viejos) viejos.remove();
-    return;
-  }
-  raiz.dataset.skin = skin;
-  if(viejos && viejos.getAttribute('data-skin') === skin) return;
-  if(viejos) viejos.remove();
-  var cabecera = document.querySelector('#app > header');
-  if(!cabecera || !_ADORNOS_DISFRAZ[skin]) return;
-  var a = document.createElement('div');
-  a.id = 'disfraz-adornos';
-  a.className = 'disfraz-adornos';
-  a.setAttribute('aria-hidden', 'true');
-  a.setAttribute('data-skin', skin);
-  a.innerHTML = _ADORNOS_DISFRAZ[skin];
-  cabecera.insertBefore(a, cabecera.firstChild);
+  // Dónde va cada grupo de adornos: [id, lugar, clase, adornos por disfraz].
+  _ponerAdornosDelDisfraz(skin, [
+    ['disfraz-adornos', '#app > header', 'disfraz-adornos', _ADORNOS_DISFRAZ],
+    ['disfraz-menu', '#sidebar-nav .sn-toggle', 'disfraz-menu', _ADORNOS_MENU]
+  ]);
 }
 
 function aplicarTemaFestivo(){
   try{
-    // 1) Query string: ?festivo=madre → fuerza un tema para preview
-    //    y lo persiste en localStorage para que dure la sesión.
-    //    ?festivo=off lo apaga y ?festivo=auto vuelve a la fecha.
-    var params = new URLSearchParams(window.location.search || '');
-    var guardado = '';
-    try{ guardado = localStorage.getItem('_festivo_override') || ''; }catch(e){}
-    // 2) Lo guardado en el navegador y 3) la fecha: ver _elegirTemaFestivo.
-    var eleccion = _elegirTemaFestivo(params.get('festivo'), guardado);
-    if(eleccion.guardar !== null){
-      try{
-        if(eleccion.guardar) localStorage.setItem('_festivo_override', eleccion.guardar);
-        else localStorage.removeItem('_festivo_override');
-      }catch(e){}
-    }
-    var tema = eleccion.tema;
-    if(!tema){ _quitarTemaFestivo(); return; }
-    _ponerDisfraz(tema.skin || null);
-    // Banner global visible en toda la app (sticky arriba del todo)
-    _mostrarBannerFestivoGlobal(tema);
-    _pintarSaludoFestivo(tema);
+    // 1) La dirección: ?festivo=madre fuerza un tema para verlo antes de
+    //    tiempo y queda guardado; ?festivo=off lo apaga y ?festivo=auto
+    //    vuelve a la fecha. 2) Lo guardado en el navegador y 3) la fecha.
+    //    Lo decide _temaFestivoDeLaPagina (temas-festivos.js).
+    _mostrarTemaFestivo(_temaFestivoDeLaPagina());
   }catch(e){ console.warn('Tema festivo:', e); }
+}
+// Pone en pantalla el tema que se eligió (o lo quita, si no hay).
+function _mostrarTemaFestivo(tema){
+  if(!tema){ _quitarTemaFestivo(); return; }
+  _ponerDisfraz(tema.skin || null);
+  // Banner global visible en toda la app (sticky arriba del todo)
+  _mostrarBannerFestivoGlobal(tema);
+  _pintarSaludoFestivo(tema);
 }
 
 // Pinta el saludo de Analizar (19-10-2026: el ícono va junto al saludo,

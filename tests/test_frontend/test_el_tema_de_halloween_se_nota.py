@@ -21,7 +21,9 @@ Lo que estas pruebas cuidan:
   `#f-factura-conceptos` y `#p-analizar .result-area` rigen los colores del
   modo claro de siempre, en claro y en oscuro. Se mira en el código y en un
   navegador de verdad.
-- Solo Halloween trae disfraz.
+- Halloween trae disfraz. Desde el 27-10 también la Navidad, que tiene su
+  propia prueba (`test_el_tema_de_navidad_se_nota.py`) y usa estas mismas
+  herramientas para leer la hoja y correr el JavaScript.
 - «✕ Desactivar tema» (y «Quitar tema», nuevo en el aviso de arriba) lo
   dejan apagado aunque la fecha caiga en temporada. Antes «Desactivar» borraba
   lo guardado y el tema se volvía a poner solo. Se prueba corriendo el
@@ -61,10 +63,21 @@ RAIZ = Path(__file__).resolve().parents[2]
 STATIC = RAIZ / "static"
 INDEX = STATIC / "index.html"
 HOJA = STATIC / "tema-halloween.css"
+# 28-10-2026: lo que vale igual para todo disfraz (el papel no se disfraza, el
+# tamaño de la lluvia con dibujos) vive una sola vez en esta hoja.
+COMUN = STATIC / "tema-disfraz-comun.css"
+TODO_DISFRAZ = "html[data-skin]"
 DS = STATIC / "sinac-ds.css"
 HTML = INDEX.read_text(encoding="utf-8")
+# 28-10-2026: qué tema va (la fecha, 'off', «Quitar tema», la vista previa),
+# el catálogo y los adornos viven en este archivo, que también usa la
+# Pre-auditoría. Las pruebas corren su JavaScript junto con el de index.html.
+COMPARTIDO = STATIC / "temas-festivos.js"
+JS_COMPARTIDO = COMPARTIDO.read_text(encoding="utf-8")
 DISFRAZ = 'html[data-skin="halloween"]'
 PAPEL = ("#p-analizar .result-area", "#f-factura-conceptos")
+# 28-10-2026: el cielo que sobra a la derecha del título de la Pre-auditoría.
+LUNA_PREAUDITORIA = ".pagina-preauditoria .cabecera-titulo::after"
 
 
 # ─── Leer la hoja ──────────────────────────────────────────────────────────
@@ -126,9 +139,12 @@ def _declaraciones(cuerpo: str) -> dict[str, str]:
     return salida
 
 
-def _reglas() -> list[dict]:
-    """Todas las reglas de la hoja, con el @media en el que van."""
-    css = _sin_comentarios(HOJA.read_text(encoding="utf-8"))
+def _reglas(hoja: Path = HOJA) -> list[dict]:
+    """Todas las reglas de la hoja, con el @media en el que van.
+
+    27-10-2026: la hoja se puede pasar (la usa también la prueba de Navidad).
+    """
+    css = _sin_comentarios(hoja.read_text(encoding="utf-8"))
     reglas: list[dict] = []
 
     def recorrer(texto: str, medios: tuple[str, ...]):
@@ -151,10 +167,10 @@ def _reglas() -> list[dict]:
     return reglas
 
 
-def _regla(*selectores: str) -> dict[str, str]:
+def _regla(*selectores: str, hoja: Path = HOJA) -> dict[str, str]:
     """Las declaraciones de la regla que tiene exactamente esos selectores."""
     buscados = [" ".join(s.split()) for s in selectores]
-    for r in _reglas():
+    for r in _reglas(hoja):
         if r.get("selectores") == buscados:
             return r["decl"]
     raise AssertionError(f"no está la regla {buscados}")
@@ -243,9 +259,10 @@ def test_los_adornos_no_reciben_clics_ni_los_lee_el_lector():
     assert contenedor["pointer-events"] == "none"
     assert contenedor["z-index"] == "-1", "van detrás de los botones de la cabecera"
     assert contenedor["overflow"] == "hidden", "no se salen de la cabecera"
-    i = HTML.index("function _ponerDisfraz(")
-    cuerpo = HTML[i : HTML.index("\n}\n", i)]
-    assert "a.setAttribute('aria-hidden', 'true');" in cuerpo
+    # 28-10-2026: los pone _ponerAdornosDelDisfraz (temas-festivos.js), que
+    # también usa la Pre-auditoría; _ponerDisfraz le dice dónde van en el motor.
+    assert "a.setAttribute('aria-hidden', 'true');" in _funcion("_ponerAdornosDelDisfraz")
+    assert "_ponerAdornosDelDisfraz(skin, [" in _funcion("_ponerDisfraz")
     # Los dibujos que se ponen encima de algo (con position) tampoco.
     for r in _reglas():
         for s in r.get("selectores", []):
@@ -260,15 +277,13 @@ def test_la_luna_va_en_el_cielo_que_sobra():
     Fija a 290 px quedaba detrás de «Buscar…», «Salir», el anillo del
     progreso o el bombillo, según el ancho de la ventana (1,1 a 1).
     """
-    luna = _regla(f"{DISFRAZ} #app > header::before")
+    # 28-10-2026: la misma luna va en la Pre-auditoría, a la derecha del título.
+    lunas = (f"{DISFRAZ} #app > header::before", f"{DISFRAZ} {LUNA_PREAUDITORIA}")
+    luna = _regla(*lunas)
     assert "position" not in luna, "fuera de la fila (position) vuelve a quedar encima de algo"
     assert luna["order"] == "1" and luna["flex"] == "1 1 0" and luna["min-width"] == "0"
     assert _regla(f"{DISFRAZ} #app > header > .hdr-right")["order"] == "2"
-    cuerpo = next(
-        r["cuerpo"]
-        for r in _reglas()
-        if r.get("selectores") == [f"{DISFRAZ} #app > header::before"]
-    )
+    cuerpo = next(r["cuerpo"] for r in _reglas() if r.get("selectores") == list(lunas))
     assert "center / contain no-repeat" in cuerpo, "si sobra poco cielo, la luna se achica"
     assert "290px" not in HOJA.read_text(encoding="utf-8")
 
@@ -354,7 +369,8 @@ def _variables_que_cambia_el_disfraz() -> tuple[dict[str, str], set[str]]:
 def test_el_papel_vuelve_a_los_colores_de_siempre_en_los_dos_modos():
     raiz, tocadas = _variables_que_cambia_el_disfraz()
     assert {"--c-teal", "--grad-header", "--sds-blue-600"} <= tocadas
-    papel = _regla(*(f"{DISFRAZ} {p}" for p in PAPEL))
+    # 28-10-2026: la regla que lo devuelve es la misma para todo disfraz.
+    papel = _regla(*(f"{TODO_DISFRAZ} {p}" for p in PAPEL), hoja=COMUN)
     for v in sorted(tocadas):
         assert v in papel, f"{v} cambia con el disfraz y el papel no lo devuelve"
         assert _normal(papel[v]) == _normal(raiz[v]), f"{v}: {papel[v]} ≠ {raiz[v]}"
@@ -363,7 +379,7 @@ def test_el_papel_vuelve_a_los_colores_de_siempre_en_los_dos_modos():
 def test_el_papel_vuelve_al_claro_en_modo_claro():
     raiz = _root(HTML, ":root{")
     claro = _regla(f"{DISFRAZ} body:not(.dark)")
-    papel = _regla(*(f"{DISFRAZ} body:not(.dark) {p}" for p in PAPEL))
+    papel = _regla(*(f"{TODO_DISFRAZ} body:not(.dark) {p}" for p in PAPEL), hoja=COMUN)
     for v in claro:
         assert v in papel, f"{v} cambia en claro y el papel no lo devuelve"
         assert _normal(papel[v]) == _normal(raiz[v]), f"{v}: {papel[v]} ≠ {raiz[v]}"
@@ -381,19 +397,17 @@ def test_en_oscuro_el_papel_lo_devuelve_la_regla_del_06_10():
 
 
 def test_nada_del_disfraz_entra_al_papel():
-    """Fuera de las reglas que lo devuelven, ninguna regla apunta adentro del papel."""
-    permitidas = {
-        *(f"{DISFRAZ} {p}" for p in PAPEL),
-        *(f"{DISFRAZ} body:not(.dark) {p}" for p in PAPEL),
-        f"{DISFRAZ} body:not(.dark) #p-analizar.pa-con-resultado > .result-area",
-        f"{DISFRAZ} body:not(.dark) :is(#p-analizar .result-area, #f-factura-conceptos) ::selection",
-        f"{DISFRAZ} body.dark :is(#p-analizar .result-area, #f-factura-conceptos) ::selection",
-    }
+    """Ninguna regla de la hoja apunta adentro del papel.
+
+    28-10-2026: las que lo devuelven a los colores de siempre son las mismas
+    para todo disfraz y viven en static/tema-disfraz-comun.css.
+    """
     for r in _reglas():
         for s in r.get("selectores", []):
             visible = _sin_not(s)
-            if "result-area" in visible or "f-factura-conceptos" in visible:
-                assert s in permitidas, f"esta regla le pone disfraz al papel: {s}"
+            assert "result-area" not in visible and "f-factura-conceptos" not in visible, (
+                f"esta regla le pone disfraz al papel: {s}"
+            )
     # Y las que pintan botones, enlaces, tarjetas, lo vacío y el foco —que
     # también existen dentro del papel— lo dejan afuera.
     generales = re.compile(
@@ -411,7 +425,7 @@ def test_nada_del_disfraz_entra_al_papel():
     assert revisadas >= 10
 
 
-# ─── 3. Solo Halloween trae disfraz, y se puede quitar ─────────────────────
+# ─── 3. Halloween trae disfraz, y se puede quitar ──────────────────────────
 
 
 def _bloque_del_tema() -> str:
@@ -420,16 +434,21 @@ def _bloque_del_tema() -> str:
 
 
 def _funcion(nombre: str) -> str:
-    """Una función de index.html, entera (hasta la llave que la cierra)."""
-    i = HTML.index(f"function {nombre}(")
-    return HTML[i : HTML.index("\n}\n", i) + 3]
+    """Una función entera (hasta la llave que la cierra), de index.html o del
+    archivo compartido de los temas (28-10-2026)."""
+    fuente = HTML if f"function {nombre}(" in HTML else JS_COMPARTIDO
+    i = fuente.index(f"function {nombre}(")
+    return fuente[i : fuente.index("\n}\n", i) + 3]
 
 
 def _codigo() -> str:
+    # 28-10-2026: primero el archivo compartido (static/temas-festivos.js),
+    # que la página carga antes que su propio JavaScript.
     # La franja de capacitación comparte con el aviso festivo el espacio de
     # arriba: sus dos funciones van junto al bloque del tema.
     return (
-        _bloque_del_tema()
+        JS_COMPARTIDO
+        + _bloque_del_tema()
         + _funcion("_mostrarBannerCapacitacion")
         + _funcion("_ocultarBannerCapacitacion")
     )
@@ -538,18 +557,21 @@ def _correr(pasos: str, hoy: tuple[int, int, int] = (2026, 9, 27)) -> dict:
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
-def test_solo_halloween_trae_disfraz():
+def test_halloween_trae_disfraz_y_cada_disfraz_su_hoja():
+    """27-10-2026: Navidad también trae disfraz (test_el_tema_de_navidad_se_nota.py)."""
     salida = _correr(
         "salida.skins = Object.keys(TEMAS_FESTIVOS).filter((k) => TEMAS_FESTIVOS[k].skin);"
         "salida.halloween = TEMAS_FESTIVOS.halloween;"
     )
-    assert salida["skins"] == ["halloween"]
+    assert sorted(salida["skins"]) == ["halloween", "navidad"]
     h = salida["halloween"]
     assert h["skin"] == "halloween"
     assert h["titulo"] == "¡Feliz Halloween!"
     assert "Día de los Niños" in h["mensaje"], "en Colombia el 31 también es el Día de los Niños"
+    cabeza = HTML[: HTML.index("</head>")]
     for skin in salida["skins"]:
         assert (STATIC / f"tema-{skin}.css").exists(), skin
+        assert f'<link rel="stylesheet" href="/static/tema-{skin}.css">' in cabeza, skin
     assert '<option value="halloween">🎃 Halloween / Día de los Niños</option>' in HTML
 
 
@@ -608,7 +630,8 @@ def test_el_espacio_de_arriba_tiene_un_solo_dueno():
         "reiniciar('', 'off'); _mostrarBannerCapacitacion('Capacitación 3 pm');"
         "aplicarTemaFestivo(); salida.apagado = estado();"
     )
-    s = _correr(pasos, hoy=(2026, 10, 15))
+    # 27-10-2026: el 15 de noviembre ya es Navidad; fuera de temporada es septiembre.
+    s = _correr(pasos, hoy=(2026, 8, 15))
     for como in ("sin_tema", "apagado"):
         assert s[como]["arriba"] == "27px", f"{como}: la franja de capacitación perdió su espacio"
         assert s[como]["alto_aviso"] == "27px", como
@@ -703,12 +726,13 @@ def test_auto_lo_vuelve_a_poner_en_temporada():
 
 
 def test_los_demas_temas_no_llevan_disfraz():
+    # 27-10-2026: Navidad ya trae disfraz; el ejemplo sin disfraz es Año Nuevo.
     s = _correr(
-        "reiniciar('', 'navidad'); aplicarTemaFestivo(); salida.navidad = estado();"
-        "reiniciar('', ''); aplicarTemaFestivo(); cambiarTemaFestivo('navidad');"
+        "reiniciar('', 'anio_nuevo'); aplicarTemaFestivo(); salida.anio_nuevo = estado();"
+        "reiniciar('', ''); aplicarTemaFestivo(); cambiarTemaFestivo('anio_nuevo');"
         "salida.cambio = estado();"
     )
-    for como in ("navidad", "cambio"):
+    for como in ("anio_nuevo", "cambio"):
         assert s[como]["skin"] is None, como
         assert not s[como]["adornos"], como
         assert s[como]["colores_sueltos"], f"{como}: los demás temas siguen como estaban"
@@ -726,8 +750,8 @@ def test_la_lluvia_espera_a_que_se_entre_y_sale_con_dibujos():
         "reiniciar('', ''); aplicarTemaFestivo(); salida.con_sesion = estado();"
         "MENOS_MOVIMIENTO = true; reiniciar('', '', true); aplicarTemaFestivo(); entrar();"
         "salida.quieta = estado();"
-        "MENOS_MOVIMIENTO = false; reiniciar('', 'navidad'); aplicarTemaFestivo();"
-        "salida.navidad = estado();"
+        "MENOS_MOVIMIENTO = false; reiniciar('', 'anio_nuevo'); aplicarTemaFestivo();"
+        "salida.anio_nuevo = estado();"
     )
     assert s["en_la_entrada"]["lluvia"] is None and s["en_la_entrada"]["lluvia_pendiente"]
     for como in ("al_entrar", "con_sesion"):
@@ -738,7 +762,7 @@ def test_la_lluvia_espera_a_que_se_entre_y_sale_con_dibujos():
         )
     assert s["quieta"]["lluvia"] is None, "con menos movimiento no llueve"
     # Los demás temas siguen con sus emojis.
-    assert all(not g.endswith("|") for g in s["navidad"]["lluvia"])
+    assert all(not g.endswith("|") for g in s["anio_nuevo"]["lluvia"])
     # Cada dibujo tiene su regla en la hoja, y initApp lanza la pendiente.
     dibujos = _correr("salida.d = TEMAS_FESTIVOS.halloween.dibujos;")["d"]
     escritas = {s for r in _reglas() for s in r.get("selectores", [])}
@@ -762,12 +786,13 @@ def test_el_saludo_no_repite_el_aviso():
 
 
 def test_fuera_de_temporada_solo_si_se_pide():
+    # 27-10-2026: el 15 de noviembre ya es Navidad; fuera de temporada es septiembre.
     s = _correr(
-        "reiniciar('', ''); aplicarTemaFestivo(); salida.noviembre = estado();"
+        "reiniciar('', ''); aplicarTemaFestivo(); salida.septiembre = estado();"
         "reiniciar('?festivo=halloween', ''); aplicarTemaFestivo(); salida.a_la_fuerza = estado();",
-        hoy=(2026, 10, 15),
+        hoy=(2026, 8, 15),
     )
-    assert s["noviembre"]["skin"] is None and not s["noviembre"]["aviso"]
+    assert s["septiembre"]["skin"] is None and not s["septiembre"]["aviso"]
     assert s["a_la_fuerza"]["skin"] == "halloween"
     assert s["a_la_fuerza"]["guardado"] == "halloween"
 
@@ -952,6 +977,8 @@ const fs = require('fs');
 let playwright;
 try { playwright = require('playwright'); } catch (e) { console.log(JSON.stringify({sin: 'playwright'})); process.exit(0); }
 const STATIC = process.argv[2];
+// 27-10-2026: el mismo guion mide el disfraz de Navidad (argumento 3).
+const SKIN = process.argv[3] || 'halloween';
 (async () => {
   let nav;
   try { nav = await playwright.chromium.launch(); }
@@ -1009,18 +1036,18 @@ const STATIC = process.argv[2];
   const salida = {};
   // Cuántas reglas leyó el navegador de la hoja: una regla con un selector
   // que no entiende se pierde entera, sin avisar.
-  salida.reglas_leidas = await page.evaluate(() => {
-    const hoja = Array.from(document.styleSheets).find((s) => (s.href || '').endsWith('/tema-halloween.css'));
+  salida.reglas_leidas = await page.evaluate((skin) => {
+    const hoja = Array.from(document.styleSheets).find((s) => (s.href || '').endsWith('/tema-' + skin + '.css'));
     if (!hoja) return null;
     const contar = (lista) => Array.from(lista).reduce((n, r) => n + (r instanceof CSSMediaRule ? contar(r.cssRules) : 1), 0);
     return contar(hoja.cssRules);
-  });
+  }, SKIN);
   for (const oscuro of [false, true]) {
     // Se espera a que terminen las transiciones de color (el fondo tarda 0,2 s).
     await page.evaluate((o) => { document.body.classList.toggle('dark', o); delete document.documentElement.dataset.skin; }, oscuro);
     await page.waitForTimeout(600);
     const sin = await medir();
-    await page.evaluate(() => { document.documentElement.dataset.skin = 'halloween'; });
+    await page.evaluate((skin) => { document.documentElement.dataset.skin = skin; }, SKIN);
     await page.waitForTimeout(600);
     const con = await medir();
     salida[oscuro ? 'oscuro' : 'claro'] = { sin, con };

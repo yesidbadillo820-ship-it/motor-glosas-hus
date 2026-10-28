@@ -2410,6 +2410,62 @@ preguntarle a los PDF (MP-09).
     - «Quitar tema», en el letrero, quita solo el tema de esa temporada. El de
       la siguiente vuelve solo. «✕ Desactivar tema» los apaga todos;
     - `?festivo=auto` devuelve la detección por fecha.
+  - **Lo que decidió Claude al construir la Navidad el 27-10. Yesid no lo ha
+    confirmado:**
+    - durante la temporada, el azul de SINAC pasa a verde pino en todo el
+      motor, también en la entrada; los botones principales van en rojo
+      (#B91C1C) y los secundarios en verde;
+    - el morado y el rosado que Mis glosas y la etapa de Analizar tienen
+      escritos aparte también pasan a rojo y verde;
+    - en las pantallas vacías, un muñeco de nieve reemplaza el dibujo de
+      siempre;
+    - «Quitar tema» deja quitada toda la Navidad (55 días). Antes lo quitado
+      volvía a los 15 días, porque ningún tema duraba más de 8.
+  - **Lo que decidió Claude en la revisión del 28-10. Yesid no lo ha
+    confirmado:**
+    - «Quitar tema» sobre una vista previa (la Navidad mirada con
+      ?festivo=navidad o con el selector antes del 1 de noviembre) quita la
+      vista previa y vuelve «Auto»: la Navidad sale igual el 1 de noviembre;
+    - la nieve también cae en el renglón «Navegación» del menú, porque en la
+      cabecera no cabe cuando los botones la llenan;
+    - en el celular, el paisaje de pinos y regalos va al pie de la entrada
+      (solo en pantallas de 780 px de alto o más).
+  - **Yesid, 28-10-2026**, con la captura de la Pre-auditoría: «que el tema
+    de navidad se coloque desde el 1 de noviembre hasta el 31 de diciembre y
+    tambien se afecte el apartado de esta pagina y que halloween tambien se
+    vea en esa pagina porque al momento no se ve».
+    - **Navidad: del 1 de noviembre al 31 de diciembre.** Esto reemplaza el
+      «hasta el 25» de arriba.
+    - **La Pre-auditoría** (`/preauditoria`) también se disfraza en Halloween
+      y en Navidad.
+    - **Año Nuevo** queda del 1 al 2 de enero (lo propuso Claude: antes
+      empezaba el 26-12).
+
+    → *Sin preguntar:* así.
+  - **Lo que decidió Claude al construirlo el 28-10. Yesid no lo ha
+    confirmado:**
+    - en la Pre-auditoría, lo que es dato no se disfraza: la tabla de
+      facturas, las cifras de las tarjetas, el semáforo y el rojo de lo
+      vencido quedan con sus colores de siempre; las tarjetas solo llevan el
+      borde del tema. Tampoco los enlaces de las tablas (el número de la
+      factura en el Consolidado, el radicado en Oficios) ni el de «No soy
+      yo»: quedan en el azul de la página (revisión del 28-10; antes se
+      ponían verdes en Navidad y morados en Halloween);
+    - los botones azules de la Pre-auditoría pasan a morado en Halloween y,
+      en Navidad, a la noche de pino de la cabecera (verde casi negro); la
+      raya de las tarjetas de cifras, en Navidad, también va en esa noche.
+      En esa página el rojo es devolver, borrar y lo vencido, y el verde es
+      radicar y OK. En la revisión del 28-10 se vio que en verde pino
+      «Dejar pendiente» quedaba del color de «✔ … radicar», a su lado, y que
+      la raya roja iba también sobre «OK radicar». Los títulos y el número
+      de cada paso siguen en rojo navideño: son encabezados, no un estado;
+    - la Pre-auditoría solo cambia con los temas que traen disfraz
+      (Halloween y Navidad); con los demás (Año Nuevo, San Valentín…) sigue
+      como siempre;
+    - «Quitar tema» y «✕ Desactivar tema» valen para las dos páginas: lo
+      quitado en una queda quitado en la otra, en ese navegador;
+    - lo quitado con «Quitar tema» dura hasta 90 días (antes 60), para que
+      alcance de sobra la Navidad de 61 días.
 
 - **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
   página, como el bot del lote del Dispensario (P-117).** Claude le explicó que
