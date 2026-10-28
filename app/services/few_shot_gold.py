@@ -457,7 +457,7 @@ _LA_PLANTILLA_APLICA_SI: dict[str, tuple[str, ...]] = {
     "SO-G07": (r"\bMEDICAMENT",),
     "SO-G08": (r"APOYO\s+DIAGN|AYUDAS?\s+DIAGN|\bRESULTADOS?\b|LABORATORI|IM[ÁA]GENES",),
     # La SO-G09 cita la sentencia SC-1990 de 2024 de la Corte Suprema, que el
-    # motor no puede comprobar (P-131): solo si la glosa habla de la carga de la
+    # motor no puede comprobar (P-138): solo si la glosa habla de la carga de la
     # prueba o es genérica, como dice su título.
     "SO-G09": (r"CARGA\s+(?:DIN[ÁA]MICA\s+)?DE\s+LA\s+PRUEBA|GEN[ÉE]RIC",),
     "SO-G10": (r"HISTORIA\s+CL[ÍI]NICA",),

@@ -25,9 +25,9 @@ Yesid, 28-10-2026: «dale, arregla el 1 y el 2». Está anotado en DECISIONES, M
 - la SO5801 no recibe ninguna, porque la SO-G04 cita la 3047; con una atención de 2025, sí la recibe.
 
 #### PENDIENTE
-- **P-131 (para Yesid):** la SO-G01 dice que el soporte está «en folio o sección distinta a la revisada» y cita la sentencia «CSJ SC-1990 de 2024», que el motor no puede comprobar. La misma sentencia es el fundamento de la SO-G09. ¿Se quitan o se dejan? Mientras tanto, solo se sirven cuando la glosa habla de lo suyo.
-- **P-132:** la tabla de soportes del papel llama al PDE «Soporte de estancia». El Anexo Técnico 2 lo llama «Evidencia del envío del trámite respectivo». Visto, sin tocar.
-- **Visto, sin tocar:** la SO-G04, la SO-G07, la SO-G08 y la SO-G10 afirman lo que dicen los documentos («ESTÁ SUSCRITA POR EL CIRUJANO… CONTIENE TÉCNICA OPERATORIA», «LOS MEDICAMENTOS FACTURADOS COINCIDEN EXACTAMENTE», «REPOSAN EN EL SISTEMA»). Con soportes en Y: se sirven igual. Es texto del banco que aprobó Yesid: va con P-131.
+- **P-138 (para Yesid):** la SO-G01 dice que el soporte está «en folio o sección distinta a la revisada» y cita la sentencia «CSJ SC-1990 de 2024», que el motor no puede comprobar. La misma sentencia es el fundamento de la SO-G09. ¿Se quitan o se dejan? Mientras tanto, solo se sirven cuando la glosa habla de lo suyo.
+- **P-139:** la tabla de soportes del papel llama al PDE «Soporte de estancia». El Anexo Técnico 2 lo llama «Evidencia del envío del trámite respectivo». Visto, sin tocar.
+- **Visto, sin tocar:** la SO-G04, la SO-G07, la SO-G08 y la SO-G10 afirman lo que dicen los documentos («ESTÁ SUSCRITA POR EL CIRUJANO… CONTIENE TÉCNICA OPERATORIA», «LOS MEDICAMENTOS FACTURADOS COINCIDEN EXACTAMENTE», «REPOSAN EN EL SISTEMA»). Con soportes en Y: se sirven igual. Es texto del banco que aprobó Yesid: va con P-138.
 
 #### LO QUE SIGUE
 - Fusionar. Después, que Yesid vuelva a analizar las mismas glosas, HUS0000568218 (objeciones 5 y 19) y HUS0000568235 (objeción 1), y mire que el escrito ya no cite la 3047, la 4331 ni la 2275, y que no hable de la historia clínica en la fluoroscopia.
@@ -47,4 +47,4 @@ Yesid, 28-10-2026: «dale, arregla el 1 y el 2». Está anotado en DECISIONES, M
 - Prueba nueva: `tests/test_services/test_las_plantillas_de_soportes_por_causal.py`, con 20 casos. Con el código de antes fallan 18; las 2 que pasan son de control.
 - Dos pruebas de guarda que vigilaban la regla vieja («a toda SO, las tres más usadas») pasan a vigilar la de MG-14: `test_bateria_9c39ebc3_bancota.py` (y una nueva, `test_las_de_soportes_van_con_su_documento`) y `test_las_plantillas_que_afirman_soportes.py` (`test_con_soportes_va_la_de_su_documento`).
 - El primer VERIFICAR salió ROJO (16 fallas): a la SO3401 se le había quitado la historia clínica de respaldo, y las pruebas de lectura de soportes vigilan que se lea cuando falta la epicrisis. Se dejó como estaba.
-- `docs/DECISIONES_DEL_AUDITOR.md`: MG-14, P-131 y P-132.
+- `docs/DECISIONES_DEL_AUDITOR.md`: MG-14, P-138 y P-139 (eran P-131 y P-132; el arreglo del dictamen del mismo día ya usaba esos números).

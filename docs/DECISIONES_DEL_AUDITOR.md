@@ -4329,7 +4329,7 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   salir sin tarifa SOAT de base hasta que se sepa su código. → *Sin
   preguntar:* así.
 
-- **P-131 · La sentencia «CSJ SC-1990 de 2024» y el «folio o sección distinta
+- **P-138 · La sentencia «CSJ SC-1990 de 2024» y el «folio o sección distinta
   a la revisada» del banco de soportes.** La SO-G01 dice «EL SOPORTE ESPECÍFICO
   QUE ECHA DE MENOS LA AUDITORÍA … SE ENCUENTRA EFECTIVAMENTE INCORPORADO EN LOS
   ARCHIVOS APORTADOS EN FOLIO/SECCIÓN DISTINTA A LA REVISADA». Eso afirma que
@@ -4340,7 +4340,7 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   Mientras tanto: la SO-G09 se sirve solo si la glosa habla de la carga de la
   prueba o es genérica, y la SO-G01 solo si habla de la historia clínica (MG-14).
   Lo propuso Claude, 28-10-2026.
-- **P-132 · El PDE en la tabla de soportes del papel.** La tabla lo llama
+- **P-139 · El PDE en la tabla de soportes del papel.** La tabla lo llama
   «Soporte de estancia». El Anexo Técnico 2 de la Res. 2284/2023 lo llama
   «Evidencia del envío del trámite respectivo». ¿Se corrige el nombre?
   Mientras tanto: como está. Lo vio Claude el 28-10-2026, sin tocarlo.
