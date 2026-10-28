@@ -2437,6 +2437,141 @@ body.focus-mode .focus-exit:hover{background:var(--c-navy2)}
   display:flex;align-items:center;gap:.75rem;margin-top:1rem;flex-wrap:wrap;
 }
 
+/* ─── LIQUIDADOR DE TARIFAS (27-10-2026) ─────────────────────────
+   La pantalla «Consulta Normativa y Liquidador de Tarifas» rehecha con la
+   estructura que mostró Yesid. Sin colores escritos en los elementos: todo con
+   las variables de la página (que body.dark redefine) y .sds-estado. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#p-consulta-normativa .liq-cuerpo{padding:var(--sds-sp-6,24px) var(--sds-sp-8,32px);max-width:1100px;margin:0 auto}
+#p-consulta-normativa .liq-seccion{margin-bottom:var(--sds-sp-4,16px)}
+#p-consulta-normativa .liq-h2{font-size:1.05rem;font-weight:700;color:var(--text);margin:0 0 var(--sds-sp-3,12px);letter-spacing:-.01em}
+#p-consulta-normativa .liq-entrada p{font-size:.88rem;color:var(--text2);line-height:1.55;max-width:820px;margin:.35rem 0}
+#p-consulta-normativa .liq-fuente{display:block;font-size:.7rem;color:var(--text3);margin-top:2px}
+#p-consulta-normativa .liq-verificacion{font-size:.78rem;color:var(--text2);margin-top:.6rem}
+#p-consulta-normativa .liq-aviso{border-left:3px solid var(--c-teal2);background:var(--bg-subtle);border-radius:var(--r);padding:.6rem .8rem}
+#p-consulta-normativa .liq-tabla{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-card)}
+#p-consulta-normativa .liq-tabla table{width:100%;border-collapse:collapse;font-size:.8rem;color:var(--text)}
+#p-consulta-normativa .liq-tabla caption{text-align:left;font-size:.72rem;color:var(--text3);padding:.5rem .7rem;caption-side:top}
+#p-consulta-normativa .liq-tabla th,#p-consulta-normativa .liq-tabla td{padding:.45rem .7rem;border-bottom:1px solid var(--border);vertical-align:top;text-align:left}
+#p-consulta-normativa .liq-tabla thead th{background:var(--bg-subtle);font-size:.68rem;color:var(--text3);text-transform:uppercase;letter-spacing:.03em}
+#p-consulta-normativa .liq-tabla tbody th{font-weight:600;color:var(--text)}
+#p-consulta-normativa .liq-tabla .liq-num{text-align:right;font-variant-numeric:tabular-nums}
+#p-consulta-normativa .liq-tabla th.liq-num,#p-consulta-normativa .liq-tabla .liq-num b{white-space:nowrap}
+#p-consulta-normativa .liq-tabla td.liq-num{min-width:7.5rem}
+#p-consulta-normativa #liq-resultados td:nth-child(2),#p-consulta-normativa #liq-frecuentes-cuerpo td:nth-child(2){min-width:14rem}
+#p-consulta-normativa .liq-tabla .liq-categoria th{background:var(--bg-subtle);color:var(--text2);font-size:.72rem}
+#p-consulta-normativa .liq-formula{display:block;font-family:var(--font-mono);font-size:.64rem;color:var(--text3);margin-top:2px;white-space:normal}
+#p-consulta-normativa .liq-nota{display:block;font-size:.68rem;color:var(--text3);margin-top:2px}
+#p-consulta-normativa .liq-cod{font-family:var(--font-mono);font-weight:600;color:var(--c-teal2);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px;font-size:inherit}
+#p-consulta-normativa .liq-cod:focus-visible{outline:2px solid var(--border-focus);outline-offset:2px}
+#p-consulta-normativa .liq-mudo{color:var(--text3)}
+#p-consulta-normativa .liq-estado-neutro{color:var(--text3);background:transparent}
+#p-consulta-normativa .liq-estado-neutro::before{content:"\2022"}
+#p-consulta-normativa .liq-error{padding:.7rem .9rem;border:1px solid var(--border2);border-radius:var(--r);background:var(--bg-subtle);color:var(--text);font-size:.82rem;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+#p-consulta-normativa .liq-ojo{padding:.6rem .9rem;border-left:3px solid var(--sds-revisar);background:var(--bg-subtle);border-radius:var(--r);color:var(--text);font-size:.8rem;margin-bottom:.6rem}
+#p-consulta-normativa .liq-cargando{color:var(--text3);padding:.8rem}
+#p-consulta-normativa .liq-modo{border:1px solid var(--border);border-radius:var(--r);padding:.4rem .8rem .55rem;margin:0 0 .8rem;display:flex;gap:1rem;flex-wrap:wrap;align-items:center}
+#p-consulta-normativa .liq-modo legend{font-size:.7rem;color:var(--text3);padding:0 .3rem}
+#p-consulta-normativa .liq-modo label{font-size:.82rem;color:var(--text);display:inline-flex;gap:.35rem;align-items:center;cursor:pointer;white-space:nowrap;text-transform:none;letter-spacing:normal;margin:0}
+#p-consulta-normativa .liq-modo input[type=radio]{width:auto;margin:0;flex:none}
+/* El atributo hidden tiene que ganarle a los display de arriba (flex, grid). */
+#p-consulta-normativa [hidden]{display:none !important}
+#p-consulta-normativa .liq-controles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.7rem;margin-bottom:.8rem}
+/* 27-10-2026 (ronda 2): el campo de búsqueda ocupa su renglón, con el botón al lado. */
+#p-consulta-normativa .liq-campo-q{grid-column:1/-1}
+#p-consulta-normativa .liq-q-fila{display:flex;gap:.5rem;flex-wrap:wrap;align-items:stretch}
+#p-consulta-normativa .liq-q-fila input{flex:1 1 14rem;width:auto;min-width:0}
+#p-consulta-normativa .liq-q-fila button{flex:none}
+#p-consulta-normativa .liq-botones{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem;align-items:center}
+#p-consulta-normativa .liq-unidades{margin-left:auto;font-size:.72rem;color:var(--text3)}
+#p-consulta-normativa .liq-no-hace{font-size:.74rem;color:var(--text3);margin:.2rem 0 .4rem}
+#p-consulta-normativa .liq-plegable{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--bg-card);padding:.2rem 1rem;margin-bottom:var(--sds-sp-3,12px);color:var(--text)}
+#p-consulta-normativa .liq-plegable>summary{cursor:pointer;font-weight:700;font-size:.95rem;padding:.7rem 0;color:var(--text)}
+#p-consulta-normativa .liq-plegable[open]>summary{border-bottom:1px solid var(--border);margin-bottom:.6rem}
+#p-consulta-normativa .liq-plegable>div{padding-bottom:.8rem}
+#p-consulta-normativa .liq-lista{margin:.2rem 0 .4rem 1.2rem;font-size:.84rem;color:var(--text2);line-height:1.55}
+#p-consulta-normativa .liq-lista li{margin-bottom:.5rem}
+#p-consulta-normativa .liq-lista b{color:var(--text)}
+#p-consulta-normativa .liq-cat{padding:2px 8px;border-radius:10px;font-size:.65rem;font-weight:700;white-space:nowrap;border:1px solid var(--border2);color:var(--text2);background:var(--bg-subtle)}
+/* 27-10-2026 (revisión): con --c-teal2 la etiqueta daba 4,29 a 1 sobre --bg-subtle
+   (mínimo 4,5); --c-teal da 5,35. */
+#p-consulta-normativa .liq-cat-soat{color:var(--c-teal)}
+#p-consulta-normativa .liq-saltos{margin:.55rem 0 0;font-size:.85rem;display:flex;gap:.4rem 1.2rem;flex-wrap:wrap}
+#p-consulta-normativa .liq-saltos a{color:var(--c-teal);font-weight:600;text-underline-offset:2px}
+#p-consulta-normativa .liq-de-donde{margin-top:.6rem;max-width:820px}
+#p-consulta-normativa .liq-de-donde>summary{cursor:pointer;font-size:.82rem;font-weight:600;color:var(--text2);padding:.2rem 0}
+#p-consulta-normativa .liq-de-donde[open]>summary{margin-bottom:.3rem}
+#p-consulta-normativa .liq-ficha-estado{margin-top:.6rem}
+#p-consulta-normativa .liq-impreso{display:block;font-size:.7rem;color:var(--text);margin-top:2px;font-weight:600}
+#p-consulta-normativa .liq-cat-pactado{border-color:var(--sds-plata);color:var(--sds-plata);background:var(--sds-plata-bg)}
+#p-consulta-normativa .liq-fila-gris{background:var(--bg-subtle)}
+#p-consulta-normativa .liq-desglose{padding:0 .7rem .7rem 1.4rem;background:var(--bg-subtle)}
+#p-consulta-normativa .liq-desglose table{width:100%;border-collapse:collapse}
+#p-consulta-normativa .liq-desglose td{padding:.25rem .6rem;font-size:.72rem;color:var(--text2);border-bottom:0}
+#p-consulta-normativa .empty-state{flex:none}
+body.dark #p-consulta-normativa .panel-hero,
+body.dark #p-consulta-normativa .form-card,
+body.dark #p-consulta-normativa .liq-seccion{background:var(--bg-card)}
+body.dark #p-consulta-normativa .liq-cat-pactado{background:transparent;border-color:currentColor;color:var(--text)}
+/* En oscuro el azul de la marca (blue-600) queda en 3,4 a 1 sobre la tarjeta: los
+   códigos, los enlaces y la etiqueta del titular van con la letra del modo. Lo
+   midió la prueba del navegador el 27-10-2026. */
+#p-consulta-normativa .liq-cuerpo a{color:var(--c-teal2)}
+body.dark #p-consulta-normativa .liq-cod,
+body.dark #p-consulta-normativa .liq-cuerpo a,
+body.dark #p-consulta-normativa .liq-cat-soat,
+body.dark #p-consulta-normativa .liq-saltos a,
+body.dark #p-consulta-normativa .panel-hero-tag{color:var(--text)}
+@media (max-width:640px){
+  #p-consulta-normativa .liq-cuerpo{padding:1rem}
+  #p-consulta-normativa .liq-tabla tbody th:first-child{position:sticky;left:0;background:var(--bg-card);z-index:1}
+  #p-consulta-normativa .liq-unidades{margin-left:0;width:100%}
+  /* 27-10-2026 (ronda 2): en el celular cada resultado es una tarjeta: el código y el
+     catálogo arriba, enseguida la cifra de cada año y debajo la explicación. Antes la
+     tabla se deslizaba de lado y la primera cifra quedaba en x = 541, fuera de la caja
+     (de 36 a 354). Las celdas llevan role (la tabla sigue siendo tabla para el lector
+     de pantalla) y su nombre en data-col, porque la tarjeta no tiene encabezado. */
+  #p-consulta-normativa #liq-resultados .liq-tabla{overflow-x:visible}
+  #p-consulta-normativa #liq-resultados .liq-tabla>table>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  #p-consulta-normativa #liq-resultados .liq-tabla>table,#p-consulta-normativa #liq-resultados .liq-tabla>table>tbody{display:block}
+  #p-consulta-normativa #liq-resultados .liq-tabla>table>caption{display:block}
+  #p-consulta-normativa #liq-resultados .liq-tabla>table>tbody>tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:.7rem;padding:.6rem .7rem;border-bottom:1px solid var(--border)}
+  #p-consulta-normativa #liq-resultados .liq-tabla>table>tbody>tr>th,#p-consulta-normativa #liq-resultados .liq-tabla>table>tbody>tr>td{display:block;min-width:0;padding:.2rem 0;border-bottom:0;text-align:left;position:static}
+  #p-consulta-normativa #liq-resultados .liq-c-cod{order:1}
+  #p-consulta-normativa #liq-resultados .liq-c-cat{order:2;text-align:right}
+  #p-consulta-normativa #liq-resultados .liq-c-valor{order:3}
+  #p-consulta-normativa #liq-resultados .liq-c-otro{order:4}
+  #p-consulta-normativa #liq-resultados .liq-c-factor{order:5;grid-column:1/-1}
+  #p-consulta-normativa #liq-resultados .liq-c-desc{order:6;grid-column:1/-1}
+  #p-consulta-normativa #liq-resultados td[data-col]::before{content:attr(data-col);display:block;font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text3);margin-bottom:1px}
+  #p-consulta-normativa #liq-resultados td.liq-c-cat::before{content:none}
+  #p-consulta-normativa #liq-resultados .liq-cat{white-space:normal;display:inline-block}
+  #p-consulta-normativa #liq-resultados .liq-tabla>table>tbody>tr.liq-fila-desglose{display:block;padding:0}
+  #p-consulta-normativa #liq-resultados .liq-tabla>table>tbody>tr.liq-fila-desglose>td{padding:.2rem .7rem .7rem}
+  #p-consulta-normativa #liq-resultados .liq-desglose table,#p-consulta-normativa #liq-resultados .liq-desglose tbody{display:block}
+  #p-consulta-normativa #liq-resultados .liq-desglose tr{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:.6rem;padding:.3rem 0;border-bottom:1px solid var(--border)}
+  #p-consulta-normativa #liq-resultados .liq-desglose td{display:block;min-width:0;padding:0}
+  #p-consulta-normativa #liq-resultados .liq-desglose td:first-child{grid-column:1/-1}
+  /* 28-10-2026 (ronda 3): el modo «Grupo quirúrgico» y «Tarifas más consultadas», igual:
+     una tarjeta por fila, el componente o el código arriba, enseguida el valor de cada año
+     y debajo las UVB. Antes la primera cifra quedaba en x = 419 y en x = 444. */
+  #p-consulta-normativa #liq-grupo-resultados .liq-tabla,#p-consulta-normativa #liq-frecuentes-cuerpo .liq-tabla{overflow-x:visible}
+  #p-consulta-normativa #liq-grupo-resultados .liq-tabla>table>thead,#p-consulta-normativa #liq-frecuentes-cuerpo .liq-tabla>table>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  #p-consulta-normativa #liq-grupo-resultados .liq-tabla>table,#p-consulta-normativa #liq-grupo-resultados .liq-tabla>table>tbody,#p-consulta-normativa #liq-frecuentes-cuerpo .liq-tabla>table,#p-consulta-normativa #liq-frecuentes-cuerpo .liq-tabla>table>tbody{display:block}
+  #p-consulta-normativa #liq-grupo-resultados .liq-tabla>table>caption,#p-consulta-normativa #liq-frecuentes-cuerpo .liq-tabla>table>caption{display:block}
+  #p-consulta-normativa #liq-grupo-resultados .liq-tabla>table>tbody>tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:.7rem;padding:.6rem .7rem;border-bottom:1px solid var(--border)}
+  #p-consulta-normativa #liq-frecuentes-cuerpo .liq-tabla>table>tbody>tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:.7rem;padding:.6rem .7rem;border-bottom:1px solid var(--border)}
+  #p-consulta-normativa #liq-grupo-resultados .liq-tabla>table>tbody>tr>th,#p-consulta-normativa #liq-grupo-resultados .liq-tabla>table>tbody>tr>td,#p-consulta-normativa #liq-frecuentes-cuerpo .liq-tabla>table>tbody>tr>th,#p-consulta-normativa #liq-frecuentes-cuerpo .liq-tabla>table>tbody>tr>td{display:block;min-width:0;padding:.2rem 0;border-bottom:0;text-align:left;position:static}
+  #p-consulta-normativa #liq-grupo-resultados .liq-c-cab,#p-consulta-normativa #liq-frecuentes-cuerpo .liq-c-cab{order:1;grid-column:1/-1}
+  #p-consulta-normativa #liq-grupo-resultados .liq-c-valor,#p-consulta-normativa #liq-frecuentes-cuerpo .liq-c-valor{order:2}
+  #p-consulta-normativa #liq-grupo-resultados .liq-c-uvb,#p-consulta-normativa #liq-frecuentes-cuerpo .liq-c-uvb{order:3}
+  #p-consulta-normativa #liq-grupo-resultados .liq-c-desc,#p-consulta-normativa #liq-frecuentes-cuerpo .liq-c-desc{order:4;grid-column:1/-1}
+  #p-consulta-normativa #liq-grupo-resultados .liq-c-vacia{display:none}
+  #p-consulta-normativa #liq-grupo-resultados td[data-col]::before,#p-consulta-normativa #liq-frecuentes-cuerpo td[data-col]::before{content:attr(data-col);display:block;font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text3);margin-bottom:1px}
+  #p-consulta-normativa #liq-frecuentes-cuerpo .liq-tabla>table>tbody>tr.liq-categoria{display:block;padding:0}
+  #p-consulta-normativa #liq-frecuentes-cuerpo .liq-tabla>table>tbody>tr.liq-categoria>th{padding:.4rem .7rem}
+}
+
 /* ─── EMPTY STATES ───────────────────────────────────────────── */
 .empty-state{
   padding:3rem 2rem;text-align:center;max-width:480px;margin:2rem auto;
@@ -2903,8 +3038,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 .pa-resp-notas{margin:var(--sds-sp-3,12px) 0 0;padding-left:1.1rem;font-size:.82rem;color:var(--text2)}
 /* Lo que no está comprobado del todo: para revisar a ojo o sin comprobar. */
 .pa-resp-subtitulo{margin-top:var(--sds-sp-4,16px);font-size:.86rem;font-weight:700;color:var(--text2)}
-.pa-resp-dudoso{border-color:var(--sds-revisar,#8A6200)}
-.pa-resp-motivo{margin-top:var(--sds-sp-1,4px);font-size:.82rem;color:var(--sds-revisar,#8A6200)}
+.pa-resp-dudoso{border-color:var(--sds-revisar)}
+.pa-resp-motivo{margin-top:var(--sds-sp-1,4px);font-size:.82rem;color:var(--sds-revisar)}
 .pa-resp-contexto{color:var(--text3)}
 .pa-resp-cita.pa-resp-sin-comprobar{border-left-color:var(--sds-contradicho,#be123c);font-style:italic}
 .pa-resp-leidos,.pa-resp-pie,.pa-resp-admin,.pa-resp-vacio{margin-top:var(--sds-sp-3,12px);font-size:.78rem;color:var(--text3)}
@@ -5552,47 +5687,77 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     </div>
 
     <!-- CONSULTA NORMATIVA -->
+    <!-- 27-10-2026: rehecha con la estructura de la página que mostró Yesid
+         (datos clave, calculadora, paso a paso, frecuentes, topes, fuentes).
+         Ninguna cifra va escrita aquí: todas llegan de GET /tarifa-liquidador/ficha. -->
     <div class="panel" id="p-consulta-normativa">
       <div style="flex:1 1 auto;overflow-y:auto;overflow-x:hidden;width:100%;min-height:0;">
         <div class="panel-hero">
           <div class="panel-hero-inner">
             <span class="panel-hero-tag">Liquidador + biblioteca legal</span>
-            <h1>Consulta Normativa y Liquidador de Tarifas</h1>
-            <div class="panel-hero-sub">
-              💰 <b>Liquida en línea</b> tarifas SOAT (UVB) y Propias HUS (SMDLV) por código CUPS o descripción —
-              equivalente local a miscuentasmedicas.com con los catálogos del HUS (Res. 054, 124 y 283 de 2026, Manual
-              SOAT 2026 Circular 047/2025). 📚 También <b>consulta cualquier norma</b>: artículo, decreto, resolución,
-              circular o sentencia. Más de 100 normas indexadas y 150+ códigos CUPS 2025.
-            </div>
+            <h1>Liquidador de tarifas SOAT y tarifas propias del HUS</h1>
+            <section id="liq-entrada" class="liq-entrada" aria-label="De dónde salen las tarifas">
+              <!-- 27-10-2026 (revisión): la calculadora tiene que verse al entrar. Lo de
+                   arriba se acortó: la explicación larga y la verificación van plegadas,
+                   y el enlace a la biblioteca no lo borra la ficha al cargar. -->
+              <div class="panel-hero-sub">
+                Liquide en línea las tarifas del Manual SOAT (en UVB) y las tarifas propias del HUS, por el
+                CUPS de la factura, el código SOAT o el nombre del procedimiento.
+              </div>
+              <p class="liq-saltos">
+                <a href="#cn-pregunta" onclick="return liqIrA(event, 'cn-pregunta')">Ir a la biblioteca de normas</a>
+              </p>
+              <div id="liq-ficha-estado" class="liq-ficha-estado" hidden></div>
+              <details id="liq-de-donde" class="liq-de-donde">
+                <summary>De dónde salen las tarifas, cuándo se verificaron y qué rige si hay contrato</summary>
+                <div id="liq-entrada-texto" class="panel-hero-sub"><span class="skeleton skeleton-line" aria-hidden="true"></span></div>
+                <p id="liq-verificacion" class="liq-verificacion" aria-live="polite"><span class="skeleton skeleton-line medium" aria-hidden="true"></span></p>
+                <p id="liq-aviso-contrato" class="liq-aviso" hidden></p>
+              </details>
+            </section>
           </div>
         </div>
-        <div style="padding:1.75rem 2rem;max-width:1100px;margin:0 auto;">
+        <div class="liq-cuerpo">
 
-        <!-- ─── LIQUIDADOR DE TARIFAS (SOAT UVB + Propias HUS SMDLV) ─── -->
-        <div class="form-card" style="border:2px solid #0d9488;background:linear-gradient(135deg,#f0fdfa,#ccfbf1)">
-          <h3 style="color:#0f766e">💰 Liquidador de tarifas (SOAT UVB + Propias HUS)</h3>
-          <p style="font-size:.78rem;color:var(--text3);margin-bottom:1rem">
-            Calcula el valor en pesos a partir del código CUPS o descripción.
-            Equivalente local a miscuentasmedicas.com pero con los catálogos
-            oficiales del HUS (Res. 054/2026 + 124/2026) y el <b>Manual SOAT 2026
-            completo</b>: los 1.507 códigos de la Circular Externa 047 de 2025
-            (UVB $12.110). Escriba el <b>CUPS de la factura</b> (873420), el código
-            SOAT (21102) o el nombre del procedimiento: los 10.024 CUPS
-            homologados hacen el puente. Puede escribir sin tildes. Las
-            <b>cirugías</b> salen con su desglose por grupo quirúrgico (sala +
-            cirujano + ayudantía + anestesiólogo + materiales). Incluye las
-            <b>tarifas propias del HUS</b> (2.594 de las Res. 054, 124 y 283 de 2026; valor fijo, aplican a
-            <b>todas las EPS</b> con «tarifas propias»: COOSALUD, COMPENSAR,
-            SALUD MÍA, AURORA, PPL, FAMISANAR…) y la <b>tarifa pactada</b> de
-            cada contrato.
+        <!-- 2. Datos clave (plegado desde el 27-10, para que la calculadora se vea al entrar;
+             la UVB del año sale igual al lado de los botones de la calculadora) -->
+        <details id="liq-datos-clave" class="liq-plegable" aria-busy="true">
+          <summary id="liq-datos-clave-t">Datos clave 2026 y 2025: UVB, circulares, topes, redondeo y SMDLV</summary>
+          <div id="liq-datos-clave-cuerpo"><span class="skeleton skeleton-line" aria-hidden="true"></span><span class="skeleton skeleton-line medium" aria-hidden="true"></span><span class="skeleton skeleton-line short" aria-hidden="true"></span></div>
+        </details>
+
+        <!-- 3. Calculadora (lo de siempre, más el modo por grupo quirúrgico) -->
+        <section id="liq-calculadora" class="form-card liq-seccion" aria-labelledby="liq-calculadora-t">
+          <h2 class="liq-h2" id="liq-calculadora-t">💰 Calculadora de tarifas</h2>
+          <p class="liq-nota" style="font-size:.78rem;margin-bottom:.8rem">
+            Escriba el <b>CUPS de la factura</b>, el código SOAT o el nombre del procedimiento; puede escribir
+            sin tildes. Las <b>cirugías</b> salen con su desglose por grupo quirúrgico (sala, cirujano, ayudantía,
+            anestesiólogo y materiales). Salen también las <b>tarifas propias del HUS</b> (valor fijo, para todas
+            las EPS con «tarifas propias») y la <b>tarifa pactada</b> de cada contrato cargado.
           </p>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.7rem;margin-bottom:.8rem">
-            <div class="field" style="margin:0">
+          <fieldset class="liq-modo">
+            <legend>Buscar por</legend>
+            <label><input type="radio" name="liq-modo" value="codigo" checked onchange="liqCambiarModo()" /> Código o nombre</label>
+            <label><input type="radio" name="liq-modo" value="grupo" onchange="liqCambiarModo()" /> Grupo quirúrgico</label>
+          </fieldset>
+
+          <div class="liq-controles">
+            <!-- 27-10-2026 (ronda 2): el botón va junto al campo. En el celular quedaba
+                 debajo de modalidad, porcentaje y año, por fuera de la pantalla. -->
+            <div class="field liq-campo-q" style="margin:0" id="liq-campo-q">
               <label for="liq-q" style="font-size:.7rem">Código o descripción</label>
-              <input id="liq-q" type="text" placeholder="Ej: 873420, 21102 o 'radiografía de rodilla'" onkeydown="if(event.key==='Enter')liquidarTarifa();" />
+              <div class="liq-q-fila">
+                <input id="liq-q" type="text" placeholder="Ej: 873420, 21102 o 'radiografía de rodilla'" onkeydown="if(event.key==='Enter')liquidarTarifa();" />
+                <button class="btn btn-primary" id="liq-buscar" type="button" onclick="liquidarTarifa()">🔎 Buscar y liquidar</button>
+              </div>
             </div>
-            <div class="field" style="margin:0">
+            <div class="field" style="margin:0" id="liq-campo-grupo" hidden>
+              <label for="liq-grupo" style="font-size:.7rem">Grupo quirúrgico</label>
+              <select id="liq-grupo"><option value="">Cargando los grupos…</option></select>
+              <button class="btn-secondary" id="liq-grupo-reintentar" type="button" onclick="liqFichaCargar(true)" hidden style="margin-top:.4rem">Reintentar</button>
+            </div>
+            <div class="field" style="margin:0" id="liq-campo-modalidad">
               <label for="liq-modalidad" style="font-size:.7rem">Modalidad</label>
               <select id="liq-modalidad">
                 <option value="AMBOS">SOAT + Propias HUS</option>
@@ -5602,27 +5767,74 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             </div>
             <div class="field" style="margin:0">
               <label for="liq-pct" style="font-size:.7rem">% contractual</label>
-              <input id="liq-pct" type="number" step="1" value="0" placeholder="0" title="Ej: -5 para SOAT-5%, +10 para SOAT+10%" />
+              <input id="liq-pct" type="number" step="1" value="0" placeholder="0" title="Ej: -5 para SOAT -5 %, +10 para SOAT +10 %" />
             </div>
             <div class="field" style="margin:0">
-              <label for="liq-anio" style="font-size:.7rem">Año</label>
+              <label for="liq-anio" style="font-size:.7rem">Año en que se prestó el servicio</label>
               <select id="liq-anio">
                 <option value="2026" selected>2026</option>
+                <option value="2025">2025</option>
               </select>
             </div>
           </div>
 
-          <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem">
-            <button class="btn-primary" onclick="liquidarTarifa()">🔎 Buscar y liquidar</button>
+          <div class="liq-botones" id="liq-botones-codigo">
             <button class="btn-secondary" onclick="liquidarTarifa('soat-pleno')">SOAT pleno</button>
             <button class="btn-secondary" onclick="liquidarTarifa('soat-menos5')">SOAT -5%</button>
             <button class="btn-secondary" onclick="liquidarTarifa('soat-mas10')">SOAT +10%</button>
-            <span id="liq-unidades" style="margin-left:auto;font-size:.7rem;color:var(--text3);align-self:center">UVB 2026: $12.110 · SMDLV 2026: $58.375 (aproximado)</span>
+            <span id="liq-unidades" class="liq-unidades"></span>
           </div>
+          <div class="liq-botones" id="liq-botones-grupo" hidden>
+            <button class="btn btn-primary" id="liq-grupo-btn" onclick="liquidarGrupo()">Liquidar el grupo</button>
+          </div>
+          <p class="liq-no-hace">No liquida procedimientos múltiples ni bilaterales, ni los adicionales que la Circular trae sin código: esas reglas del Manual no están cargadas en el motor.</p>
 
           <div id="liq-resultados" aria-live="polite" style="margin-top:.8rem"></div>
-        </div>
+          <div id="liq-grupo-resultados" aria-live="polite" style="margin-top:.8rem" hidden></div>
+        </section>
 
+        <!-- 4. Paso a paso -->
+        <section id="liq-pasos" class="form-card liq-seccion" aria-labelledby="liq-pasos-t" aria-busy="true">
+          <h2 class="liq-h2" id="liq-pasos-t">Cómo liquidar una tarifa SOAT, paso a paso</h2>
+          <div id="liq-pasos-cuerpo"><span class="skeleton skeleton-line" aria-hidden="true"></span><span class="skeleton skeleton-line medium" aria-hidden="true"></span></div>
+        </section>
+
+        <!-- 5. Tarifas más consultadas -->
+        <section id="liq-frecuentes" class="form-card liq-seccion" aria-labelledby="liq-frecuentes-t" aria-busy="true">
+          <h2 class="liq-h2" id="liq-frecuentes-t">Tarifas más consultadas</h2>
+          <div id="liq-frecuentes-cuerpo"><span class="skeleton skeleton-line" aria-hidden="true"></span><span class="skeleton skeleton-line" aria-hidden="true"></span><span class="skeleton skeleton-line medium" aria-hidden="true"></span></div>
+        </section>
+
+        <!-- 6 a 10: plegadas, para que la calculadora no quede enterrada -->
+        <details id="liq-topes" class="liq-plegable">
+          <summary>Topes de cobertura SOAT 2026 y 2025</summary>
+          <div id="liq-topes-cuerpo" aria-live="polite"><span class="liq-cargando">Cargando…</span></div>
+        </details>
+        <details id="liq-uvb-uvt" class="liq-plegable">
+          <summary>UVB y UVT: por qué hay dos unidades</summary>
+          <div id="liq-uvb-uvt-cuerpo"><span class="liq-cargando">Cargando…</span></div>
+        </details>
+        <details id="liq-errores" class="liq-plegable">
+          <summary>Errores frecuentes al liquidar</summary>
+          <div id="liq-errores-cuerpo"><span class="liq-cargando">Cargando…</span></div>
+        </details>
+        <details id="liq-incluye" class="liq-plegable">
+          <summary>Qué incluye y qué no</summary>
+          <div id="liq-incluye-cuerpo"><span class="liq-cargando">Cargando…</span></div>
+        </details>
+        <details id="liq-preguntas" class="liq-plegable">
+          <summary>Preguntas frecuentes</summary>
+          <div id="liq-preguntas-cuerpo"><span class="liq-cargando">Cargando…</span></div>
+        </details>
+
+        <!-- 11. Fuentes oficiales -->
+        <section id="liq-fuentes" class="form-card liq-seccion" aria-labelledby="liq-fuentes-t" aria-busy="true">
+          <h2 class="liq-h2" id="liq-fuentes-t">Fuentes oficiales</h2>
+          <div id="liq-fuentes-cuerpo"><span class="skeleton skeleton-line" aria-hidden="true"></span><span class="skeleton skeleton-line short" aria-hidden="true"></span></div>
+        </section>
+
+        <!-- 12. Biblioteca de normas (sin cambios de fondo) -->
+        <h2 class="liq-h2" style="margin-top:1.5rem">Biblioteca de normas</h2>
         <div class="form-card">
           <h3>Buscar en la biblioteca</h3>
 
@@ -9887,6 +10099,8 @@ function tab(btn,id){
   if(id==='expediente'){ var _eq=document.getElementById('exp-q'); if(_eq && !EXP.datos) setTimeout(function(){_eq.focus()},60); }
   if(id==='usuarios'){ loadUsuarios(); cargarVacacionesPropias(); }
   if(id==='conciliacion') mesaListar();
+  // 27-10-2026: la ficha del liquidador (datos clave, frecuentes, topes, fuentes).
+  if(id==='consulta-normativa') liqFichaCargar();
   if(id==='audit') loadAudit(1);
   if(id==='mis-glosas'){ loadMisGlosas(); cargarPresetsMisGlosas(); }
   if(id==='gold') cargarPlantillasGold();
@@ -11455,6 +11669,7 @@ async function exportarERP(){
 // ─── Liquidador de tarifas (SOAT UVB + Propias HUS SMDLV) ───
 // 27-10-2026: una búsqueda a la vez (dos clics lanzaban dos consultas).
 var _LIQ_BUSCANDO = false;
+var _LIQ_EN_COLA = null;
 async function liquidarTarifa(preset){
   if(_LIQ_BUSCANDO) return;
   // Aplicar presets opcionales
@@ -11474,7 +11689,8 @@ async function liquidarTarifa(preset){
   var pct = parseFloat(document.getElementById('liq-pct').value || '0');
   var anio = document.getElementById('liq-anio').value || '2026';
   var box = document.getElementById('liq-resultados');
-  box.innerHTML = '<div style="color:var(--text3);padding:.8rem">Buscando…</div>';
+  box.setAttribute('aria-busy', 'true');
+  box.innerHTML = '<div class="liq-cargando">Buscando…</div>';
   _LIQ_BUSCANDO = true;
   try{
     var url = '/tarifa-liquidador/buscar?q=' + encodeURIComponent(q)
@@ -11482,30 +11698,49 @@ async function liquidarTarifa(preset){
             + '&pct=' + pct + '&anio=' + anio + '&limite=30';
     var r = await fetch(url, {headers: authH()});
     // 27-10-2026: con la sesión vencida salía un alert y quedaba «Buscando…».
-    if(r.status === 401){ box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Su sesión venció. Vuelva a entrar y repita la búsqueda.</div>'; return; }
-    var d = await r.json();
-    if(!r.ok){ box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Error: ' + escHtml(String(d.detail || r.status)) + '</div>'; return; }
+    if(r.status === 401){ box.innerHTML = _liqError('Su sesión venció. Vuelva a entrar y repita la búsqueda.'); return; }
+    var d = await _liqLeer(r);
+    if(!r.ok){ box.innerHTML = _liqError('No se pudo buscar: ' + _liqDetalle(d, r.status), 'liquidarTarifa()'); return; }
     // La UVB y el SMDLV con que se calculó, del servidor (no escritos a mano).
     var uniEl = document.getElementById('liq-unidades');
-    if(uniEl && d.uvb_vigente){ uniEl.textContent = 'UVB ' + d.anio + ': ' + fmtCOP(d.uvb_vigente) + ' · SMDLV ' + d.anio + ': ' + fmtCOP(d.smdlv_vigente) + ' (aproximado)'; }
+    if(uniEl && d.uvb_vigente){ uniEl.textContent = _liqRotuloUnidades(d); }
+    var aviso = d.advertencia
+      ? '<div class="liq-ojo"><b>Ojo:</b> ' + escHtml(d.advertencia) + '</div>'
+      : '';
     if(!d.resultados || !d.resultados.length){
-      box.innerHTML = '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:.9rem 1.1rem;color:#92400e;font-size:.85rem">'
+      box.innerHTML = aviso + '<div class="liq-ojo">'
         + '<b>Sin resultados.</b> Pruebe con otro término o cambie la modalidad. '
         + 'Si tiene el factor del documento físico, puede liquidarlo manualmente abajo.'
         + '</div>'
         + _liquidadorManualHtml(modalidad, pct, anio);
       return;
     }
-    var fmt = function(n){ return n == null ? '—' : fmtCOP(n||0); };
-    var head = '<tr style="border-bottom:2px solid var(--border);background:var(--bg-subtle)">'
-      + '<th style="text-align:left;padding:.5rem .7rem;font-size:.7rem;color:var(--text3);text-transform:uppercase">Código</th>'
-      + '<th style="text-align:left;padding:.5rem .7rem;font-size:.7rem;color:var(--text3);text-transform:uppercase">Descripción</th>'
-      + '<th style="text-align:right;padding:.5rem .7rem;font-size:.7rem;color:var(--text3);text-transform:uppercase">Factor</th>'
-      + '<th style="text-align:right;padding:.5rem .7rem;font-size:.7rem;color:var(--text3);text-transform:uppercase">Catálogo</th>'
-      + '<th style="text-align:right;padding:.5rem .7rem;font-size:.7rem;color:var(--text3);text-transform:uppercase">Valor calculado</th>'
+    // 27-10-2026: el otro año al lado (2025 si se pidió 2026, y al revés).
+    var otro = (d.anios_comparados || []).filter(function(a){ return String(a) !== String(d.anio); })[0];
+    // 27-10-2026 (ronda 2): el porcentaje con que liquidó el servidor, no el que tenga
+    // el campo ahora (se pudo cambiar mientras buscaba).
+    if(d.porcentaje_aplicado !== null && d.porcentaje_aplicado !== undefined) pct = Number(d.porcentaje_aplicado) || 0;
+    // Las celdas llevan role y el nombre de su columna (data-col): en el celular la
+    // fila es una tarjeta sin encabezado, y el lector de pantalla sigue viendo la tabla.
+    var colValor = 'Valor ' + d.anio;
+    var colOtro = otro ? 'Valor ' + otro : '';
+    var head = '<tr role="row">'
+      + '<th scope="col" role="columnheader">Código</th>'
+      + '<th scope="col" role="columnheader">Descripción</th>'
+      + '<th scope="col" role="columnheader" class="liq-num">Factor</th>'
+      + '<th scope="col" role="columnheader" class="liq-num">Catálogo</th>'
+      + '<th scope="col" role="columnheader" class="liq-num">' + escHtml(colValor) + '</th>'
+      + (otro ? '<th scope="col" role="columnheader" class="liq-num">' + escHtml(colOtro) + '</th>' : '')
       + '</tr>';
+    var columnas = otro ? 6 : 5;
+    var celda = function(clase, col, html){
+      return '<td role="cell" class="' + clase + '" data-col="' + escHtml(col) + '">' + html + '</td>';
+    };
+    var nota = function(t){ return '<span class="liq-nota">' + escHtml(t) + '</span>'; };
     var rows = d.resultados.map(function(r){
       var sinTarifa = r.modalidad === 'SIN_TARIFA_LOCAL';
+      // 28-10-2026 (P-123): un CUPS cuya equivalencia SOAT descartó el auditor (877831).
+      var sinBaseSoat = r.catalogo === 'CUPS_SIN_BASE_SOAT';
       // El Manual SOAT no le asigna código a este CUPS. No es un fallo de
       // búsqueda: es un hecho a favor del hospital y se muestra como tal.
       var sinHomol = r.modalidad === 'SIN_HOMOLOGACION_SOAT';
@@ -11519,106 +11754,188 @@ async function liquidarTarifa(preset){
       // autoritativa: lo que el hospital tiene derecho a cobrar. Se resalta y
       // va de primero; el cálculo SOAT queda como referencia del Manual.
       var esPactado  = r.catalogo === 'PACTADO';
-      // 27-10-2026 (MG-06): con el contrato vencido la cifra no se llama pactada.
+      // 27-10-2026 (MG-06): sin un contrato que cubra el año del servicio la cifra no
+      // se llama pactada: el que ya venció y (ronda 2) el que todavía no regía.
       var esVencido  = r.catalogo === 'CONTRATO_VENCIDO';
+      var esNoVigente = r.catalogo === 'CONTRATO_NO_VIGENTE';
+      // 28-10-2026 (ronda 3): «desde» posterior a «hasta». No es pactado ni vencido.
+      var esAlReves = r.catalogo === 'CONTRATO_FECHAS_AL_REVES';
+      var esContrato = esPactado || esVencido || esNoVigente || esAlReves;
       // Tarifa propia del HUS: valor FIJO en pesos, sin porcentaje SOAT.
       var esPropiaFija = r.modalidad === 'PROPIA_HUS_FIJA';
-      var factor = (sinTarifa || sinHomol)
-        ? '<span style="color:var(--text3);font-size:.7rem">' + (sinHomol ? 'sin código SOAT' : 'sin factor local') + '</span>'
-        : ((esPactado || esVencido)
-            ? '<span style="font-size:.7rem;color:#7c2d12">' + escHtml(r.factor_texto || r.tipo_tarifa || 'pactado') + '</span>'
+      // El año pedido, como lo manda el servidor en `por_anio`, y su estado.
+      var propio = (r.por_anio || []).filter(function(x){ return String(x.anio) === String(d.anio); })[0];
+      var estado = r.estado || (propio && propio.estado) || '';
+      // 27-10-2026 (revisión): el año pedido sin tabla SOAT verificada no se liquida
+      // con la de otro año; la fila llega sin cifra y lo dice. La cirugía también.
+      var sinTabla = r.modalidad === 'SOAT_NO_VERIFICADO' || (esCirugia && estado === 'no_verificado');
+      // 28-10-2026 (ronda 3): una pactada «SOAT ± %» del año sin tabla decía «sin una sola
+      // cifra: ver la fórmula», como si el CUPS tuviera varias equivalencias SOAT.
+      var pactadaSinTabla = esPactado && r.valor_pesos == null && estado === 'no_verificado';
+      // El aviso de vigencia (parte del año) va junto a la cifra, una vez por fila.
+      var avisoVig = (esPactado && r.aviso_vigencia) ? _liqAvisoVigencia(r.aviso_vigencia) : '';
+      var pctTxt = pct ? ' · ' + (pct>0?'+':'') + pct + '%' : '';
+      var factor = (sinTarifa || sinHomol || sinTabla)
+        ? '<span class="liq-mudo">' + (sinHomol ? 'sin código SOAT' : (sinTabla ? 'tabla no verificada' : 'sin factor local')) + '</span>'
+        : (esContrato
+            // «VALOR_FIJO» es la clave de la base: se lee «valor fijo».
+            ? '<span>' + escHtml(_liqSinClave(r.factor_texto || r.tipo_tarifa || 'pactado')) + '</span>'
             : esPropiaFija
-            ? '<span style="font-size:.7rem;color:#92400e">tarifa fija · sin % SOAT</span>'
-            : (esCirugia
-                ? (r.factor_uvb + ' UVB (suma)' + (pct ? ' · ' + (pct>0?'+':'') + pct + '%' : ''))
-                : (r.factor_uvb != null
-                    ? (r.factor_uvb + ' UVB' + (pct ? ' · ' + (pct>0?'+':'') + pct + '%' : ''))
-                    : (r.factor_smdlv + ' SMDLV'))));
-      var bgCat, fgCat, labelCat;
-      if(sinTarifa){       bgCat = '#f3f4f6'; fgCat = '#6b7280'; labelCat = 'CUPS · sin tarifa'; }
-      else if(esPactado){  bgCat = '#fed7aa'; fgCat = '#7c2d12'; labelCat = 'PACTADO' + (r.eps ? ' · ' + escHtml(r.eps) : ''); }
-      else if(esVencido){  bgCat = '#f3f4f6'; fgCat = '#6b7280'; labelCat = 'CONTRATO VENCIDO' + (r.eps ? ' · ' + escHtml(r.eps) : ''); }
-      else if(sinHomol){   bgCat = '#ede9fe'; fgCat = '#5b21b6'; labelCat = 'sin código SOAT'; }
-      else if(esCirugia){  bgCat = '#dcfce7'; fgCat = '#065f46'; labelCat = 'CIRUGÍA · grupo ' + escHtml(r.grupo || ''); }
-      else if(esIntegral){ bgCat = '#fce7f3'; fgCat = '#9d174d'; labelCat = 'PAQUETE INTEGRAL'; }
-      else if(viaCups){    bgCat = '#dcfce7'; fgCat = '#065f46'; labelCat = 'CUPS → SOAT'; }
-      else if(r.catalogo === 'PROPIA_HUS'){ bgCat = '#fef3c7'; fgCat = '#92400e'; labelCat = 'PROPIA HUS'; }
-      else {               bgCat = '#dbeafe'; fgCat = '#1e40af'; labelCat = 'SOAT 2026'; }
+            ? '<span class="liq-mudo">tarifa fija · sin % SOAT</span>'
+            : (r.factor_uvb != null
+                ? (_liqUvb(r.factor_uvb) + ' UVB' + (esCirugia ? ' (suma)' : '') + pctTxt)
+                : (r.factor_smdlv != null
+                    ? (_liqUvb(r.factor_smdlv) + ' SMDLV')
+                    // 27-10-2026 (ronda 2): el 19646 de 2025 trae la UVB vacía porque la
+                    // Circular 025 no la deja leer; salía «— SMDLV».
+                    : ((r.modalidad === 'SOAT_PLENO' || r.modalidad === 'SOAT_PCT')
+                        ? '<span class="liq-mudo">UVB ilegible en la Circular</span>' + pctTxt
+                        : '<span class="liq-mudo">—</span>'))));
+      var claseCat, labelCat;
+      if(sinTarifa){       claseCat = ''; labelCat = sinBaseSoat ? 'CUPS · sin base SOAT' : 'CUPS · sin tarifa'; }
+      else if(esPactado){  claseCat = 'liq-cat-pactado'; labelCat = 'PACTADO' + (r.eps ? ' · ' + escHtml(r.eps) : ''); }
+      else if(esVencido){  claseCat = ''; labelCat = 'CONTRATO VENCIDO' + (r.eps ? ' · ' + escHtml(r.eps) : ''); }
+      else if(esNoVigente){ claseCat = ''; labelCat = 'NO VIGENTE EN ' + escHtml(d.anio) + (r.eps ? ' · ' + escHtml(r.eps) : ''); }
+      else if(esAlReves){  claseCat = ''; labelCat = 'FECHAS AL REVÉS' + (r.eps ? ' · ' + escHtml(r.eps) : ''); }
+      else if(sinHomol){   claseCat = ''; labelCat = 'sin código SOAT'; }
+      else if(esCirugia){  claseCat = 'liq-cat-soat'; labelCat = 'CIRUGÍA · grupo ' + escHtml(r.grupo || ''); }
+      else if(esIntegral){ claseCat = 'liq-cat-soat'; labelCat = 'PAQUETE INTEGRAL'; }
+      else if(viaCups){    claseCat = 'liq-cat-soat'; labelCat = 'CUPS → SOAT'; }
+      else if(r.catalogo === 'PROPIA_HUS'){ claseCat = ''; labelCat = 'PROPIA HUS'; }
+      else {               claseCat = 'liq-cat-soat'; labelCat = 'SOAT ' + escHtml(d.anio); }
+      // 27-10-2026 (revisión): la cifra va en la columna de su año. Una propia del
+      // HUS de 2026 o una pactada calculada con la tabla SOAT de 2026 no se pone
+      // bajo «Valor 2025». El año lo dice el servidor (`anio_del_valor`).
+      var anioCifra = _liqAnioDeLaCifra(r, d);
+      var esDeOtroAnio = anioCifra !== String(d.anio);
+      var enSuColumna = esDeOtroAnio && otro && String(otro) === anioCifra;
+      var estiloCifra = 'font-size:' + (esPactado ? '1rem' : '.92rem');
+      var cifra = '<b style="' + estiloCifra + '">' + _liqPesos(r.valor_pesos) + '</b>';
+      // 27-10-2026 (ronda 2). La cifra es la que manda el servidor: en 2025, lo impreso
+      // por la Circular 025, con el % del contrato (decisión de Yesid del 27-10-2026). La
+      // frase de la decisión y la cuenta con la UVB ya vienen en la fórmula de la fila:
+      // aquí va solo el sello, para no repetirla.
       var valorCol = sinTarifa
-        ? '<span style="font-size:.68rem;color:var(--text3);font-style:italic">consulta Manual SOAT oficial</span>'
+        ? '<span class="liq-nota">' + (sinBaseSoat ? 'sin tarifa SOAT de base' : 'consulte el Manual SOAT oficial') + '</span>'
         : (sinHomol
-            ? '<span style="font-size:.68rem;color:#5b21b6;font-style:italic">el Manual SOAT no lo tarifa</span>'
-            : (r.valor_pesos == null && (esPactado || esVencido)
-                ? '<span style="font-size:.68rem;color:#7c2d12;font-style:italic">sin una sola cifra: ver la fórmula</span>'
-                : '<span style="font-weight:800;color:' + (esPactado ? '#7c2d12' : (esVencido ? '#6b7280' : '#065f46')) + ';font-size:' + (esPactado ? '1rem' : '.92rem') + '">' + fmt(r.valor_pesos) + '</span>'));
+            ? '<span class="liq-nota">el Manual SOAT no lo tarifa</span>'
+            : (esAlReves
+                // El texto lo manda el servidor (`aviso_vigencia`); sin cifra en ninguna columna.
+                ? nota(_liqMayuscula(r.aviso_vigencia || 'las fechas del contrato están al revés: revise el contrato') + '.')
+                : (r.valor_pesos == null && (esVencido || esNoVigente)
+                ? nota('El contrato no cubre un servicio prestado en ' + d.anio + ': no es lo pactado para ese año.')
+                : (pactadaSinTabla
+                    ? _liqEstado('no_verificado') + avisoVig
+                    // 28-10-2026 (segunda revisión en contra): la razón que manda el servidor
+                    // (877831: el auditor descartó su equivalencia SOAT), no «ver la fórmula».
+                    : (r.valor_pesos == null && esPactado && r.motivo_sin_cifra
+                    ? nota(r.motivo_sin_cifra) + avisoVig
+                    : (r.valor_pesos == null && esPactado
+                    ? '<span class="liq-nota">sin una sola cifra: ver la fórmula</span>' + avisoVig
+                    : (r.valor_pesos == null && sinTabla
+                        ? _liqEstado('no_verificado')
+                        : (enSuColumna
+                            ? nota(_liqSinCifraDelAnio(r, d.anio, anioCifra))
+                            : _liqCifraDelAnio({valor_pesos: r.valor_pesos, estado: estado}, estiloCifra)
+                              + avisoVig
+                              // El total de la cirugía con su cuenta al lado (en 2025, la suma de
+                              // lo impreso y la cuenta con la suma de las UVB).
+                              + (esCirugia && propio && propio.formula ? '<span class="liq-formula">' + escHtml(propio.formula) + '</span>' : '')
+                              + (esDeOtroAnio ? nota(_liqSinCifraDelAnio(r, d.anio, anioCifra)) : '')))))))));
       // Cuando se llegó por el CUPS, se muestra el camino completo: el
       // auditor tiene que poder explicarle a la EPS de dónde salió la cifra.
-      var origen = (r.codigo_cups && !sinHomol)
-        ? '<div style="font-size:.65rem;color:#065f46;margin-top:2px;font-weight:600">CUPS ' + escHtml(r.codigo_cups) + ' · ' + escHtml(r.descripcion_cups || '') + '</div>'
+      var origen = (r.codigo_cups && !sinHomol && !sinTarifa)
+        ? '<span class="liq-nota" style="font-weight:600">CUPS ' + escHtml(r.codigo_cups) + (r.descripcion_cups ? ' · ' + escHtml(r.descripcion_cups) : '') + '</span>'
         : '';
+      // 27-10-2026: el título de la tabla de la Circular («Sala especial» de la
+      // UCI o de quemados), cuando la descripción sola no dice qué es.
+      var seccion = r.seccion ? '<span class="liq-nota">' + escHtml(r.seccion) + '</span>' : '';
       // Desglose de la cirugía: las cinco líneas del grupo quirúrgico, para
-      // que el auditor le enseñe a la EPS de qué se compone el valor.
+      // que el auditor le enseñe a la EPS de qué se compone el valor. En 2025 cada
+      // línea es lo impreso con el % del contrato, y el total es su suma (P-122).
       var desglose = '';
       if(esCirugia && r.desglose && r.desglose.length){
         var lineas = r.desglose.map(function(l){
+          // Sin la tabla del año no es que la Circular no lo tarife: falta la tabla en el
+          // motor. Cada línea dice «No verificado» y la razón va una vez, en la fila.
           var val = l.disponible
-            ? '<span style="font-weight:600">' + fmt(l.valor_pesos) + '</span>'
-            : '<span style="color:#9d174d;font-style:italic;font-size:.7rem">no tarifado en la Circular</span>';
-          var uvb = l.disponible ? (l.uvb + ' UVB') : '—';
-          return '<tr>'
-            + '<td style="padding:.25rem .6rem;font-size:.72rem;color:var(--text2)">— ' + escHtml(l.concepto) + '</td>'
-            + '<td style="padding:.25rem .6rem;font-family:var(--font-mono);font-size:.7rem;color:var(--text3)">' + escHtml(String(l.codigo_soat || '—')) + '</td>'
-            + '<td style="padding:.25rem .6rem;text-align:right;font-size:.72rem;color:var(--text3)">' + uvb + '</td>'
-            + '<td style="padding:.25rem .6rem;text-align:right;font-size:.75rem">' + val + '</td>'
+            ? _liqCifraDelAnio(_liqLineaComoAnio(l))
+              + (l.difiere_de_la_circular && l.formula ? '<span class="liq-formula">' + escHtml(l.formula) + '</span>' : '')
+            : (sinTabla ? _liqEstado('no_verificado') : _liqEstado('no_verificado', 'No tarifado en la Circular'));
+          var uvb = l.disponible ? (_liqUvb(l.uvb) + ' UVB') : '—';
+          var motivo = (!sinTabla && l.motivo_no_disponible) ? '<span class="liq-nota">' + escHtml(l.motivo_no_disponible) + '</span>' : '';
+          return '<tr role="row">'
+            + '<td role="cell">— ' + escHtml(l.concepto) + motivo + '</td>'
+            + '<td role="cell" style="font-family:var(--font-mono)">' + escHtml(String(l.codigo_soat || '—')) + '</td>'
+            + '<td role="cell" class="liq-num">' + uvb + '</td>'
+            + '<td role="cell" class="liq-num">' + val + '</td>'
             + '</tr>';
         }).join('');
-        desglose = '<tr><td colspan="5" style="padding:0 .7rem .7rem 1.4rem;background:#f0fdf4">'
-          + '<div style="font-size:.68rem;color:#065f46;font-weight:700;margin:.4rem 0 .3rem">Desglose del grupo quirúrgico ' + escHtml(r.grupo || '') + (pct ? ' (con ' + (pct>0?'+':'') + pct + '%)' : '') + ':</div>'
-          + '<table style="width:100%;border-collapse:collapse"><tbody>' + lineas + '</tbody></table>'
-          + (r.componentes_faltantes && r.componentes_faltantes.length
-              ? '<div style="font-size:.66rem;color:#9d174d;margin-top:.35rem">Sin tarifa en la Circular para este grupo: ' + escHtml(r.componentes_faltantes.join(', ')) + '. Debe soportarse aparte.</div>'
+        desglose = '<tr role="row" class="liq-fila-desglose"><td role="cell" colspan="' + columnas + '" class="liq-desglose">'
+          + '<div class="liq-nota" style="font-weight:700;margin:.4rem 0 .3rem">Desglose del grupo quirúrgico ' + escHtml(r.grupo || '') + (pct ? ' (con ' + (pct>0?'+':'') + pct + '%)' : '') + ':</div>'
+          + '<table role="table"><tbody role="rowgroup">' + lineas + '</tbody></table>'
+          + (!sinTabla && r.componentes_faltantes && r.componentes_faltantes.length
+              ? '<div class="liq-nota">Sin tarifa en la Circular para este grupo: ' + escHtml(r.componentes_faltantes.join(', ')) + '. Debe soportarse aparte.</div>'
               : '')
           + '</td></tr>';
       }
-      return '<tr style="border-bottom:1px solid rgba(0,0,0,.05);' + ((sinTarifa || sinHomol) ? 'background:#fafafa' : (esCirugia ? 'background:#f7fdf9' : '')) + '">'
-        + '<td style="padding:.5rem .7rem;font-family:var(--font-mono);font-weight:600;color:' + ((sinTarifa || sinHomol) ? '#6b7280' : 'var(--c-teal2)') + '">' + escHtml(r.codigo) + '</td>'
-        + '<td style="padding:.5rem .7rem;font-size:.78rem">' + escHtml(r.descripcion) + origen + '<div style="font-size:.65rem;color:var(--text3);margin-top:2px">' + escHtml(r.norma || '') + '</div>'
-        // 27-10-2026: la cuenta de cada fila, no solo la de la primera.
-        + (r.formula ? '<div style="font-size:.63rem;color:var(--text3);margin-top:2px;font-family:var(--font-mono)">' + escHtml(r.formula) + '</div>' : '')
-        + '</td>'
-        + '<td style="padding:.5rem .7rem;text-align:right;font-size:.78rem">' + factor + '</td>'
-        + '<td style="padding:.5rem .7rem;text-align:right"><span style="background:' + bgCat + ';color:' + fgCat + ';padding:2px 8px;border-radius:10px;font-size:.65rem;font-weight:700">' + labelCat + '</span></td>'
-        + '<td style="padding:.5rem .7rem;text-align:right">' + valorCol + '</td>'
+      var celdaOtro = '';
+      if(otro){
+        var cmp = (r.por_anio || []).filter(function(x){ return String(x.anio) === String(otro); })[0];
+        celdaOtro = celda('liq-num liq-c-otro', colOtro, enSuColumna
+          ? cifra + '<span class="liq-nota">valor de ' + escHtml(anioCifra) + ', como referencia</span>'
+          : (cmp
+              ? _liqCeldaAnio(cmp)
+              // 28-10-2026 (ronda 3): el texto para el lector de pantalla negaba la cifra de un
+              // año que el contrato sí cubre (valor fijo); la razón va en la explicación de la fila.
+              : '<span class="liq-mudo">—<span class="sr-only">' + (esContrato ? ' sin cifra para ese año: vea la explicación de la fila' : ' no aplica: no es una tarifa del Manual SOAT') + '</span></span>'));
+      }
+      return '<tr role="row" class="' + ((sinTarifa || sinHomol) ? 'liq-fila-gris' : '') + '">'
+        + '<th scope="row" role="rowheader" class="liq-c-cod" style="font-family:var(--font-mono)">' + escHtml(r.codigo) + '</th>'
+        + celda('liq-c-desc', 'Descripción', escHtml(r.descripcion || '') + seccion + origen + '<span class="liq-nota">' + escHtml(r.norma || '') + '</span>'
+          // 27-10-2026: la cuenta de cada fila, no solo la de la primera.
+          + (r.formula ? '<span class="liq-formula">' + escHtml(r.formula) + '</span>' : ''))
+        + celda('liq-num liq-c-factor', 'Factor', factor)
+        + celda('liq-num liq-c-cat', 'Catálogo', '<span class="liq-cat ' + claseCat + '">' + labelCat + '</span>')
+        + celda('liq-num liq-c-valor', colValor, valorCol)
+        + celdaOtro
         + '</tr>' + desglose;
     }).join('');
     var fbCount = d.total_fallback_cups || 0;
     var fbTxt = fbCount > 0
-      ? ' · <span style="color:#92400e">+' + fbCount + ' coincidencias en CUPS sin tarifa local</span>'
+      ? ' · +' + fbCount + ' coincidencias en CUPS sin tarifa local'
       : '';
     // Cuántas tarifas PACTADAS (contrato) se encontraron para lo buscado.
     var pactTxt = (d.total_pactadas || 0) > 0
-      ? ' · <b style="color:#7c2d12">' + d.total_pactadas + ' pactada(s) en contrato</b>'
+      ? ' · <b>' + d.total_pactadas + ' pactada(s) en contrato</b>'
       : '';
-    // El backend avisa cuando el año pedido no tiene UVB propia y se liquidó
-    // con la del último año conocido. Una cifra así no se puede radicar.
-    var aviso = d.advertencia
-      ? '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:.7rem .9rem;margin-bottom:.6rem;color:#92400e;font-size:.78rem"><b>Ojo:</b> ' + escHtml(d.advertencia) + '</div>'
+    // 27-10-2026 (ronda 2): y cuántos contratos no cubren el año del servicio.
+    var sinCubrir = (d.total_contratos_vencidos || 0) + (d.total_contratos_no_vigentes || 0);
+    var sinCubrirTxt = sinCubrir > 0
+      ? ' · ' + sinCubrir + ' contrato(s) que no cubren un servicio de ' + escHtml(d.anio)
       : '';
+    // 28-10-2026 (ronda 3): y los que tienen las fechas al revés.
+    if((d.total_contratos_fechas_al_reves || 0) > 0) sinCubrirTxt += ' · ' + d.total_contratos_fechas_al_reves + ' contrato(s) con las fechas al revés';
     box.innerHTML = aviso
       + '<div style="font-size:.8rem;color:var(--text2);margin-bottom:.5rem">'
       + '<b>' + d.total_resultados + '</b> resultado(s) con tarifa para "<b>' + escHtml(q) + '</b>"'
       + ((d.total_mostrados != null && d.total_mostrados < d.total_resultados) ? ' (se muestran ' + d.total_mostrados + '; escriba algo más preciso para ver el resto)' : '')
       + ' · '
-      + 'modalidad <b>' + d.modalidad + '</b>' + (pct ? ' · <b>' + (pct>0?'+':'') + pct + '%</b>' : '')
+      + 'modalidad <b>' + escHtml(d.modalidad) + '</b>' + (pct ? ' · <b>' + (pct>0?'+':'') + pct + '%</b>' : '')
       + pactTxt
+      + sinCubrirTxt
       + fbTxt
       + '</div>'
-      + '<div style="overflow-x:auto;border:1px solid var(--border);border-radius:8px"><table style="width:100%;border-collapse:collapse">'
-      + '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
+      + '<div class="liq-tabla"><table role="table">'
+      + '<caption>Resultados del liquidador para «' + escHtml(q) + '», servicios prestados en ' + escHtml(d.anio) + '</caption>'
+      + '<thead role="rowgroup">' + head + '</thead><tbody role="rowgroup">' + rows + '</tbody></table></div>';
   }catch(e){
-    box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Error de red: ' + escHtml(e.message) + '</div>';
+    box.innerHTML = _liqError(_liqQuePaso(e), 'liquidarTarifa()');
   }finally{
     _LIQ_BUSCANDO = false;
+    box.removeAttribute('aria-busy');
+    // 27-10-2026 (revisión): el código que se pulsó mientras esta búsqueda corría.
+    if(_LIQ_EN_COLA){ var siguiente = _LIQ_EN_COLA; _LIQ_EN_COLA = null; liqUsarCodigo(siguiente.codigo, siguiente.catalogo); }
   }
 }
 
@@ -11626,9 +11943,10 @@ function _liquidadorManualHtml(modalidad, pct, anio){
   return '<div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:.8rem 1rem;margin-top:.6rem">'
     + '<div style="font-size:.75rem;font-weight:700;color:var(--text2);margin-bottom:.5rem">Liquidación manual sin código</div>'
     + '<div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">'
+    + '<label class="sr-only" for="liq-manual-factor">Factor (UVB o SMDLV)</label>'
     + '<input type="number" step="0.01" id="liq-manual-factor" placeholder="Factor (UVB o SMDLV)" style="width:180px;padding:.4rem .6rem;border:1px solid var(--border);border-radius:6px"/>'
     + '<button class="btn-secondary" onclick="liquidarManual(\'' + modalidad + '\',' + pct + ',' + anio + ')">Calcular</button>'
-    + '<span id="liq-manual-result" style="font-size:.85rem;font-weight:700;color:#065f46"></span>'
+    + '<span id="liq-manual-result" style="font-size:.85rem;font-weight:700;color:var(--text)"></span>'
     + '</div>'
     + '</div>';
 }
@@ -11644,11 +11962,474 @@ async function liquidarManual(modalidad, pct, anio){
       headers: {...authH(), 'Content-Type':'application/json'},
       body: JSON.stringify({factor: factor, modalidad: modalidad, pct: pct, anio: parseInt(anio)}),
     });
-    var d = await r.json();
-    if(!r.ok){ toast('Error', d.detail || 'No se pudo calcular', 'error'); return; }
+    var d = await _liqLeer(r);
+    if(!r.ok){ toast('Error', _liqDetalle(d, r.status), 'error'); return; }
     var resEl = document.getElementById('liq-manual-result');
-    if(resEl) resEl.textContent = '= ' + fmtCOP((d.valor_pesos||0)) + ' (' + d.formula + ')';
-  }catch(e){ toast('Error', e.message, 'error'); }
+    if(resEl) resEl.textContent = '= ' + _liqPesos(d.valor_pesos) + ' (' + d.formula + ')';
+  }catch(e){ toast('No se pudo calcular', _liqQuePaso(e), 'error'); }
+}
+
+// ─── La ficha del liquidador (27-10-2026) ────────────────────────────────
+// Todo lo que rodea la calculadora —datos clave 2026 y 2025, pasos, tarifas
+// frecuentes, topes, fuentes— llega de GET /tarifa-liquidador/ficha. La pantalla
+// no escribe ninguna cifra a mano: si la ficha no carga, dice que no cargó.
+var _LIQ_FICHA = null;
+var _LIQ_FICHA_CARGANDO = false;
+var _LIQ_GRUPO_BUSCANDO = false;
+var _LIQ_SECCIONES = ['liq-datos-clave', 'liq-pasos', 'liq-frecuentes', 'liq-fuentes'];
+
+// Un peso nulo es «—», nunca «$0»: SDS_FMT.cop(null) devuelve $0, y un 2025
+// sin dato pintado como $0 sería una cifra falsa.
+function _liqPesos(v){ return (v === null || v === undefined || v === '') ? '—' : fmtCOP(v); }
+// 7.44 → «7,44», como la escribe la Circular (y la fórmula de la misma fila).
+function _liqUvb(v){ return (v === null || v === undefined) ? '—' : String(v).replace('.', ','); }
+function _liqDetalle(d, status){
+  var det = d && d.detail;
+  if(Array.isArray(det)) return det.map(function(x){ return (x && x.msg) || String(x); }).join('; ');
+  return String(det || status || 'sin detalle');
+}
+var _LIQ_ETIQUETAS = {
+  error: ['es-contradicho', 'No se pudo cargar'],
+  verificado: ['es-probado', 'Verificado'],
+  // 27-10-2026 (ronda 2): decía «Difiere de la Circular» junto a una cifra que es,
+  // justamente, la que imprime la Circular (decisión de Yesid del 27-10-2026). Lo que
+  // difiere es la cuenta con la UVB.
+  difiere_de_la_circular: ['es-revisar', 'Impreso distinto de la cuenta'],
+  parte_del_anio: ['es-revisar', 'Rige solo parte del año'],
+  aproximado: ['es-revisar', 'Aproximado'],
+  no_verificado: ['es-revisar', 'No verificado'],
+  sin_dato: ['liq-estado-neutro', 'Sin dato'],
+  sin_codigo: ['liq-estado-neutro', 'Sin código ese año'],
+  cargado: ['liq-estado-neutro', 'Cargado en el motor']
+};
+function _liqEstado(estado, texto){
+  var e = _LIQ_ETIQUETAS[estado] || ['es-revisar', 'No verificado'];
+  return '<span class="sds-estado ' + e[0] + '">' + escHtml(texto || e[1]) + '</span>';
+}
+// `sinAlerta`: cuando el mismo error ya se anunció en otra caja (role=alert una sola vez).
+function _liqError(texto, reintentar, sinAlerta){
+  return '<div class="liq-error"' + (sinAlerta ? '' : ' role="alert"') + '>' + _liqEstado('error') + ' <span>' + escHtml(texto) + '</span>'
+    + (reintentar ? ' <button class="btn-secondary" onclick="' + reintentar + '">Reintentar</button>' : '')
+    + '</div>';
+}
+// 27-10-2026 (revisión): una respuesta que no es JSON (el «502» en HTML de un
+// proxy, un servidor reiniciándose) salía como «Unexpected token '<'… is not valid
+// JSON». Se marca para decirlo en castellano.
+async function _liqLeer(r){
+  try{ return await r.json(); }
+  catch(_){ var e = new Error('respuesta ilegible'); e.liqIlegible = true; e.liqStatus = r.status; throw e; }
+}
+function _liqQuePaso(e){
+  try{ console.error('[liquidador]', e); }catch(_){}
+  if(e && e.liqIlegible) return 'El servidor del motor respondió algo que no se pudo leer'
+    + (e.liqStatus && e.liqStatus !== 200 ? ' (respuesta ' + e.liqStatus + ')' : '')
+    + '. Puede estar reiniciándose: espere un momento y pulse «Reintentar».';
+  if(e && e.name === 'TypeError') return 'No hubo conexión con el servidor del motor. Revise la red y pulse «Reintentar».';
+  return 'No se pudo completar la consulta. Pulse «Reintentar»; si el error sigue, avise al área de sistemas.';
+}
+// El rótulo de las unidades: el SMDLV solo si es de ese año (P-100: el de 2026 es
+// aproximado). Si el servidor no manda `smdlv_propio`, solo 2026 lo tiene.
+function _liqSmdlvPropio(d){
+  if(d.smdlv_propio === true || d.smdlv_propio === false) return d.smdlv_propio;
+  return String(d.anio) === '2026';
+}
+function _liqRotuloUnidades(d){
+  var smdlv = (_liqSmdlvPropio(d) && d.smdlv_vigente) ? _liqPesos(d.smdlv_vigente) + ' (aproximado)' : 'sin dato';
+  return 'UVB ' + d.anio + ': ' + _liqPesos(d.uvb_vigente) + ' · SMDLV ' + d.anio + ': ' + smdlv;
+}
+// ¿De qué año es la cifra de una fila? Lo dice el servidor en `anio_del_valor`: las
+// propias del HUS, 2026; una pactada, el año de la tabla SOAT con que la calculó o el
+// pedido (nulo si no hay cifra). Lo demás es del año pedido. 27-10-2026 (ronda 2): ya
+// no se lee el año en el texto «SOAT plena NNNN» de la fórmula.
+function _liqAnioDeLaCifra(r, d){
+  var a = r.anio_del_valor;
+  return (a === null || a === undefined || a === '') ? String(d.anio) : String(a);
+}
+function _liqSinCifraDelAnio(r, anio, anioCifra){
+  if(r.catalogo === 'PROPIA_HUS' || r.modalidad === 'PROPIA_HUS_FIJA')
+    return 'sin resolución de ' + anio + ' (se muestra la de ' + anioCifra + ')';
+  return 'sin cifra con la tabla de ' + anio + ' (se muestra la de ' + anioCifra + ')';
+}
+// 27-10-2026. En 416 códigos de 2025 la Circular 025 imprime en pesos un valor que no
+// es el de la cuenta con la UVB ($100 arriba o abajo). Yesid decidió el 27-10-2026
+// («El que imprime la Circular», registro de decisiones del auditor, P-122) que se usa
+// el valor impreso y la cuenta va al lado. El servidor ya manda lo impreso, con el %
+// del contrato, en `valor_pesos`, y la cuenta en `valor_formula` y en la fórmula.
+// 27-10-2026 (ronda 2): la pantalla armaba además su propia frase («La Circular de 2025
+// imprime…», «Se usa el valor impreso…», «La cuenta con la UVB da…»), y la fila la
+// decía dos y tres veces. Aquí va la cifra y el sello; la frase, una vez, la del
+// servidor.
+function _liqCifraDelAnio(v, estilo){
+  var b = '<b' + (estilo ? ' style="' + estilo + '"' : '') + '>' + _liqPesos(v ? v.valor_pesos : null) + '</b>';
+  if(!v || v.estado !== 'difiere_de_la_circular') return b;
+  return b + '<div>' + _liqEstado('difiere_de_la_circular') + '</div>';
+}
+// Una línea del desglose de la cirugía, con la forma de un año de `por_anio`.
+function _liqLineaComoAnio(l){
+  return {valor_pesos: l.valor_pesos, estado: l.difiere_de_la_circular ? 'difiere_de_la_circular' : 'verificado'};
+}
+// «VALOR_FIJO» (la clave de la base) → «valor fijo». Un texto ya escrito queda igual.
+function _liqSinClave(t){
+  t = String(t || '');
+  return /^[A-Z][A-Z0-9_]*$/.test(t) && t.indexOf('_') >= 0 ? t.replace(/_/g, ' ').toLowerCase() : t;
+}
+// «las fechas…» → «Las fechas…» (los avisos del servidor empiezan en minúscula).
+function _liqMayuscula(t){ t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+// El aviso de la vigencia del contrato que manda el servidor («el contrato rige solo
+// desde el 01-07-2025: revise la fecha del servicio»), junto a la cifra. 28-10-2026
+// (ronda 3): una sola vez por fila; la fórmula del servidor ya no lo repite.
+function _liqAvisoVigencia(aviso){
+  var t = String(aviso || '');
+  return '<div>' + _liqEstado('parte_del_anio') + '</div><span class="liq-impreso">'
+    + escHtml(_liqMayuscula(t)) + (/[.]$/.test(t) ? '' : '.') + '</span>';
+}
+function liqIrA(ev, id){
+  if(ev && ev.preventDefault) ev.preventDefault();
+  var el = document.getElementById(id);
+  if(el){
+    if(el.scrollIntoView) el.scrollIntoView({behavior: 'smooth', block: 'center'});
+    try{ el.focus({preventScroll: true}); }catch(_){ try{ el.focus(); }catch(__){} }
+  }
+  return false;
+}
+function _liqFuente(f){ return f ? '<span class="liq-fuente">Fuente: ' + escHtml(f) + '</span>' : ''; }
+function _liqPonerHtml(id, html){ var el = document.getElementById(id); if(el) el.innerHTML = html; }
+
+// La celda de un año: la cifra, o por qué no la hay. Una pactada trae además si el
+// contrato cubre ese año (`vigencia_del_contrato`, MG-06): si no lo cubre, no hay cifra.
+// La fórmula del servidor ya trae la frase de la decisión; la nota dice lo mismo, así
+// que va solo cuando no hay fórmula (27-10-2026, ronda 2: salía dos veces).
+// 28-10-2026 (ronda 3): la vigencia manda sobre «no verificado». Sin la tabla 2025, la
+// columna 2025 de un contrato que no cubre 2025 decía «No verificado»: lo que hay que
+// decir es que el contrato no cubre ese año, con tabla o sin ella.
+// 28-10-2026 (segunda revisión en contra): con las fechas al revés el aviso salía tres
+// veces en la fila; va una vez, en la columna del año pedido. Aquí, sin cifra y mudo.
+function _liqCeldaAnio(v){
+  if(!v) return '<span class="liq-mudo">—<span class="sr-only"> sin dato</span></span>';
+  var nota = v.nota ? '<span class="liq-nota">' + escHtml(v.nota) + '</span>' : '';
+  if(v.vigencia_del_contrato === 'fechas_al_reves')
+    return '<span class="liq-mudo">—<span class="sr-only"> sin cifra: vea el aviso de la fila</span></span>';
+  if(v.vigencia_del_contrato === 'fuera_del_anio')
+    return '<span class="liq-nota">El contrato no cubre un servicio prestado en ' + escHtml(v.anio) + '.</span>';
+  if(v.estado === 'no_verificado') return _liqEstado('no_verificado') + nota;
+  if(v.estado === 'sin_codigo') return '<span class="liq-mudo">—<span class="sr-only"> sin tarifa en la tabla de ese año</span></span>' + nota;
+  var html = _liqCifraDelAnio(v);
+  if(v.vigencia_del_contrato === 'parte_del_anio')
+    html += '<div>' + _liqEstado('parte_del_anio') + '</div><span class="liq-impreso">Revise la fecha del servicio.</span>';
+  if(v.uvb_texto) html += '<span class="liq-nota">' + escHtml(v.uvb_texto) + ' UVB</span>';
+  html += v.formula ? '<span class="liq-formula">' + escHtml(v.formula) + '</span>' : nota;
+  return html;
+}
+
+function liqCambiarModo(){
+  var sel = document.querySelector('input[name="liq-modo"]:checked');
+  var grupo = sel && sel.value === 'grupo';
+  var mostrar = function(id, si){ var el = document.getElementById(id); if(el) el.hidden = !si; };
+  mostrar('liq-campo-q', !grupo);
+  mostrar('liq-campo-modalidad', !grupo);
+  mostrar('liq-botones-codigo', !grupo);
+  mostrar('liq-resultados', !grupo);
+  mostrar('liq-campo-grupo', grupo);
+  mostrar('liq-botones-grupo', grupo);
+  mostrar('liq-grupo-resultados', grupo);
+  if(grupo && !_LIQ_FICHA) liqFichaCargar();
+}
+
+async function liquidarGrupo(){
+  if(_LIQ_GRUPO_BUSCANDO) return;
+  var sel = document.getElementById('liq-grupo');
+  var grupo = sel ? sel.value : '';
+  if(!grupo){
+    var sinLista = !(_LIQ_FICHA && _LIQ_FICHA.grupos_quirurgicos && _LIQ_FICHA.grupos_quirurgicos.length);
+    toast('Grupo quirúrgico', sinLista ? 'La lista de grupos no se pudo cargar. Pulse «Reintentar» debajo de la lista.' : 'Escoja un grupo de la lista', 'warning');
+    return;
+  }
+  var pct = parseFloat(document.getElementById('liq-pct').value || '0');
+  var anio = document.getElementById('liq-anio').value || '2026';
+  var box = document.getElementById('liq-grupo-resultados');
+  var btn = document.getElementById('liq-grupo-btn');
+  box.setAttribute('aria-busy', 'true');
+  box.innerHTML = '<div class="liq-cargando">Liquidando…</div>';
+  _LIQ_GRUPO_BUSCANDO = true;
+  if(btn) btn.disabled = true;
+  try{
+    var r = await fetch('/tarifa-liquidador/grupo?grupo=' + encodeURIComponent(grupo) + '&pct=' + pct + '&anio=' + anio, {headers: authH()});
+    if(r.status === 401){ box.innerHTML = _liqError('Su sesión venció. Vuelva a entrar y repita la liquidación.'); return; }
+    var d = await _liqLeer(r);
+    if(!r.ok){ box.innerHTML = _liqError('No se pudo liquidar el grupo: ' + _liqDetalle(d, r.status), 'liquidarGrupo()'); return; }
+    box.innerHTML = _liqGrupoHtml(d);
+  }catch(e){
+    box.innerHTML = _liqError(_liqQuePaso(e), 'liquidarGrupo()');
+  }finally{
+    _LIQ_GRUPO_BUSCANDO = false;
+    if(btn) btn.disabled = false;
+    box.removeAttribute('aria-busy');
+  }
+}
+
+// El grupo quirúrgico con sus cinco componentes, un año al lado del otro.
+// 27-10-2026 (ronda 2): 2025 salía entero «No verificado» aunque su tabla estuviera,
+// porque solo se pintaban las cifras de un año «verificado», y con algún componente
+// impreso distinto de la cuenta el servidor dice «difiere_de_la_circular». En 2025 el
+// total es la suma de lo impreso de cada línea (decisión de Yesid del 27-10-2026) y en
+// 2026 sale de la suma de las UVB: cada año dice el suyo.
+// 28-10-2026 (ronda 3): en el celular cada fila es una tarjeta, como en la búsqueda: el
+// componente arriba y enseguida el valor de cada año. Antes la tabla se deslizaba de lado y
+// la primera cifra quedaba en x = 419, fuera de la caja (de 36 a 354). Las celdas llevan
+// role y su nombre en data-col, porque la tarjeta no tiene encabezado.
+function _liqGrupoHtml(d){
+  var anios = d.por_anio || [];
+  var conCifras = function(a){ return a.estado === 'verificado' || a.estado === 'difiere_de_la_circular'; };
+  var td = function(clase, col, html, extra){
+    return '<td role="cell" class="' + clase + '"' + (col ? ' data-col="' + escHtml(col) + '"' : '') + (extra || '') + '>' + html + '</td>';
+  };
+  var sinCifras = function(a){ return td('liq-num liq-c-valor', 'Valor ' + a.anio, _liqEstado(a.estado === 'sin_codigo' ? 'sin_codigo' : 'no_verificado'), ' colspan="2"'); };
+  var base = anios.filter(function(a){ return a.lineas && a.lineas.length; })[0];
+  var pct = d.porcentaje_aplicado || 0;
+  var head = '<tr role="row"><th scope="col" role="columnheader">Componente</th><th scope="col" role="columnheader">Código SOAT</th>'
+    + anios.map(function(a){ return '<th scope="col" role="columnheader" class="liq-num">UVB ' + escHtml(a.anio) + '</th><th scope="col" role="columnheader" class="liq-num">Valor ' + escHtml(a.anio) + '</th>'; }).join('')
+    + '</tr>';
+  var filas = '';
+  if(base){
+    filas = base.lineas.map(function(l, i){
+      var celdas = anios.map(function(a){
+        if(!conCifras(a)) return sinCifras(a);
+        var x = (a.lineas || [])[i] || {};
+        if(!x.disponible) return td('liq-num liq-c-uvb', 'UVB ' + a.anio, '—') + td('liq-num liq-c-valor', 'Valor ' + a.anio, _liqEstado('no_verificado', 'No tarifado en la Circular'));
+        return td('liq-num liq-c-uvb', 'UVB ' + a.anio, _liqUvb(x.uvb))
+          + td('liq-num liq-c-valor', 'Valor ' + a.anio, _liqCifraDelAnio(_liqLineaComoAnio(x))
+          + (x.formula ? '<span class="liq-formula">' + escHtml(x.formula) + '</span>' : ''));
+      }).join('');
+      return '<tr role="row"><th scope="row" role="rowheader" class="liq-c-cab">' + escHtml(l.concepto)
+        + (l.motivo_no_disponible ? '<span class="liq-nota">' + escHtml(l.motivo_no_disponible) + '</span>' : '')
+        + '</th>' + td('liq-c-desc', 'Código SOAT', escHtml(l.codigo_soat || '—'), ' style="font-family:var(--font-mono)"') + celdas + '</tr>';
+    }).join('');
+    var rotulos = anios.filter(conCifras).map(function(a){ return a.total_rotulo || 'Total'; });
+    var unRotulo = rotulos.every(function(x){ return x === rotulos[0]; });
+    filas += '<tr role="row"><th scope="row" role="rowheader" class="liq-c-cab">' + escHtml(unRotulo ? (rotulos[0] || 'Total') : 'Total') + '</th>' + td('liq-c-vacia', '', '')
+      + anios.map(function(a){
+          if(!conCifras(a)) return sinCifras(a);
+          return td('liq-num liq-c-uvb', 'UVB ' + a.anio, '<b>' + _liqUvb(a.total_uvb) + '</b>')
+            + td('liq-num liq-c-valor', 'Valor ' + a.anio, _liqCifraDelAnio({valor_pesos: a.total_pesos, estado: a.estado})
+            + (unRotulo ? '' : '<span class="liq-nota">' + escHtml(a.total_rotulo || '') + '</span>')
+            + (a.formula_total ? '<span class="liq-formula">' + escHtml(a.formula_total) + '</span>' : ''));
+        }).join('')
+      + '</tr>';
+  }
+  // La nota de cada año, salvo la que ya va abajo (la del año pedido).
+  var notas = anios.filter(function(a){ return a.nota && a.nota !== d.nota; })
+    .map(function(a){ return '<span class="liq-nota">' + escHtml(a.anio) + ': ' + escHtml(a.nota) + '</span>'; }).join('');
+  return (d.advertencia ? '<div class="liq-ojo"><b>Ojo:</b> ' + escHtml(d.advertencia) + '</div>' : '')
+    + '<div class="liq-tabla"><table role="table">'
+    + '<caption>' + escHtml(d.etiqueta) + (pct ? ' con ' + (pct>0?'+':'') + pct + ' %' : ' a SOAT pleno') + ', Manual Tarifario SOAT</caption>'
+    + '<thead role="rowgroup">' + head + '</thead><tbody role="rowgroup">' + (filas || '<tr role="row">' + td('', '', _liqEstado('no_verificado'), ' colspan="' + (2 + 2 * anios.length) + '"') + '</tr>') + '</tbody></table></div>'
+    + '<p class="liq-nota" style="margin-top:.4rem">' + escHtml(d.nota || '') + '</p>' + notas;
+}
+
+// `catalogo`: 'SOAT' cuando el código es del Manual SOAT («Tarifas más consultadas»).
+function liqUsarCodigo(codigo, catalogo){
+  // 27-10-2026 (revisión): con una búsqueda en curso, el campo cambiaba y la
+  // búsqueda nueva se perdía. Ahora espera a que termine la que va.
+  if(_LIQ_BUSCANDO){
+    _LIQ_EN_COLA = {codigo: codigo, catalogo: catalogo};
+    toast('Calculadora', 'Hay una búsqueda en curso: el código ' + codigo + ' se liquida apenas termine.', 'info');
+    return;
+  }
+  var radio = document.querySelector('input[name="liq-modo"][value="codigo"]');
+  if(radio && !radio.checked){ radio.checked = true; liqCambiarModo(); }
+  // Con «Solo Propias HUS», un código SOAT daba «Sin resultados».
+  var mod = document.getElementById('liq-modalidad');
+  if(catalogo === 'SOAT' && mod && mod.value === 'PROPIA'){
+    mod.value = 'AMBOS';
+    toast('Modalidad cambiada', 'El ' + codigo + ' es un código del Manual SOAT: con «Solo Propias HUS» no sale. Se buscó con «SOAT + Propias HUS».', 'info');
+  }
+  var campo = document.getElementById('liq-q');
+  if(campo){ campo.value = codigo; }
+  var calc = document.getElementById('liq-calculadora');
+  if(calc && calc.scrollIntoView) calc.scrollIntoView({behavior: 'smooth', block: 'start'});
+  liquidarTarifa();
+}
+
+async function liqFichaCargar(forzar){
+  if(_LIQ_FICHA && !forzar){ _liqPintarFicha(_LIQ_FICHA); return; }
+  if(_LIQ_FICHA_CARGANDO) return;
+  _LIQ_FICHA_CARGANDO = true;
+  _LIQ_SECCIONES.forEach(function(id){ var el = document.getElementById(id); if(el) el.setAttribute('aria-busy', 'true'); });
+  var selG = document.getElementById('liq-grupo');
+  if(selG && !(_LIQ_FICHA && _LIQ_FICHA.grupos_quirurgicos)) selG.innerHTML = '<option value="">Cargando los grupos…</option>';
+  var rg = document.getElementById('liq-grupo-reintentar');
+  if(rg) rg.hidden = true;
+  try{
+    var r = await fetch('/tarifa-liquidador/ficha', {headers: authH()});
+    // Con la sesión vencida no es la conexión: no se avisa «revise la conexión».
+    if(r.status === 401){ _liqFichaError('Su sesión venció. Vuelva a entrar.', false); return; }
+    var d = await _liqLeer(r);
+    if(!r.ok){ _liqFichaError('El servidor respondió: ' + _liqDetalle(d, r.status) + '.', false); return; }
+    _LIQ_FICHA = d;
+    _liqPintarFicha(d);
+  }catch(e){
+    _liqFichaError(_liqQuePaso(e), !(e && e.liqIlegible) && e && e.name === 'TypeError');
+  }finally{
+    _LIQ_FICHA_CARGANDO = false;
+    _LIQ_SECCIONES.forEach(function(id){ var el = document.getElementById(id); if(el) el.removeAttribute('aria-busy'); });
+  }
+}
+
+// 27-10-2026 (revisión): el error se dice una vez, arriba y con role=alert; las
+// secciones dicen que no cargaron sin repetir la alarma. El selector de grupos
+// también sale de la ficha: dice que no cargó y deja «Reintentar».
+// `sinConexion`: solo entonces se avisa además «revise la conexión».
+function _liqFichaError(texto, sinConexion){
+  var reintentar = 'liqFichaCargar(true)';
+  var est = document.getElementById('liq-ficha-estado');
+  if(est){
+    est.innerHTML = '<div class="liq-error" role="alert">' + _liqEstado('error', 'No se pudo cargar la ficha del liquidador')
+      + ' <span>' + escHtml(texto) + '</span> <button class="btn-secondary" onclick="' + reintentar + '">Reintentar</button></div>';
+    est.hidden = false;
+  }
+  _liqPonerHtml('liq-verificacion', _liqEstado('no_verificado', 'Sin verificar: no se pudo leer la ficha del servidor'));
+  var msg = _liqError('Esta sección no se muestra hasta que cargue la ficha del liquidador.', reintentar, true);
+  // 27-10-2026 (ronda 2): también «De dónde salen las tarifas…», que se quedaba con la
+  // barra de carga animada para siempre.
+  ['liq-entrada-texto', 'liq-datos-clave-cuerpo', 'liq-pasos-cuerpo', 'liq-frecuentes-cuerpo', 'liq-fuentes-cuerpo', 'liq-topes-cuerpo', 'liq-uvb-uvt-cuerpo', 'liq-errores-cuerpo', 'liq-incluye-cuerpo', 'liq-preguntas-cuerpo'].forEach(function(id){ _liqPonerHtml(id, msg); });
+  var selG = document.getElementById('liq-grupo');
+  if(selG && !(_LIQ_FICHA && _LIQ_FICHA.grupos_quirurgicos && _LIQ_FICHA.grupos_quirurgicos.length)){
+    selG.innerHTML = '<option value="">No se pudieron cargar los grupos</option>';
+  }
+  var rg = document.getElementById('liq-grupo-reintentar');
+  if(rg) rg.hidden = false;
+  if(sinConexion && typeof avisarNoCargo === 'function') avisarNoCargo('la ficha del liquidador de tarifas', texto);
+}
+
+function _liqPintarFicha(d){
+  var anios = d.anios || [];
+  var titulos = anios.map(function(a){ return a.anio; });
+  // Se quita el aviso de un intento anterior que falló.
+  var est = document.getElementById('liq-ficha-estado');
+  if(est){ est.innerHTML = ''; est.hidden = true; }
+  var rg = document.getElementById('liq-grupo-reintentar');
+  if(rg) rg.hidden = true;
+  // 1. Entrada
+  var ent = d.entrada || {};
+  _liqPonerHtml('liq-entrada-texto', (ent.parrafos || []).map(function(p){
+    return '<p>' + escHtml(p.texto) + _liqFuente(p.fuente) + '</p>';
+  }).join(''));
+  _liqPonerHtml('liq-verificacion', escHtml(ent.verificacion || 'Valores sin verificar contra la fuente.'));
+  var aviso = document.getElementById('liq-aviso-contrato');
+  if(aviso && ent.aviso_contrato){ aviso.innerHTML = escHtml(ent.aviso_contrato.texto) + _liqFuente(ent.aviso_contrato.fuente); aviso.hidden = false; }
+  // La UVB y el SMDLV del año de siempre, del servidor.
+  var uniEl = document.getElementById('liq-unidades');
+  var a0 = anios[0];
+  if(uniEl && a0 && !uniEl.textContent){ uniEl.textContent = 'UVB ' + a0.anio + ': ' + (a0.uvb_texto || 'no verificada') + (a0.smdlv_texto ? ' · SMDLV ' + a0.anio + ': ' + a0.smdlv_texto + ' (aproximado)' : ''); }
+  // El año sin tabla verificada lo dice en el selector.
+  var selAnio = document.getElementById('liq-anio');
+  if(selAnio){
+    Array.prototype.forEach.call(selAnio.options, function(op){
+      var a = anios.filter(function(x){ return String(x.anio) === op.value; })[0];
+      if(a) op.textContent = a.anio + (a.tabla_cargada ? '' : ' (tabla no verificada)');
+    });
+  }
+  // 2. Datos clave
+  var filasDk = (d.datos_clave || []).map(function(f){
+    var celdas = titulos.map(function(t){
+      var c = (f.valores || []).filter(function(x){ return x.anio === t; })[0];
+      if(!c || !c.texto) return '<td>' + _liqEstado((c && c.estado) || 'no_verificado') + (c && c.nota ? '<span class="liq-nota">' + escHtml(c.nota) + '</span>' : '') + '</td>';
+      var marca = (c.estado === 'verificado') ? '' : ' ' + _liqEstado(c.estado);
+      return '<td>' + escHtml(c.texto) + marca + (c.nota ? '<span class="liq-nota">' + escHtml(c.nota) + '</span>' : '') + '</td>';
+    }).join('');
+    return '<tr><th scope="row">' + escHtml(f.dato) + '</th>' + celdas + '<td><span class="liq-nota">' + escHtml(f.fuente) + '</span></td></tr>';
+  }).join('');
+  _liqPonerHtml('liq-datos-clave-cuerpo', '<div class="liq-tabla"><table><caption>Datos clave del Manual SOAT, ' + escHtml(titulos.join(' y ')) + '</caption><thead><tr><th scope="col">Dato</th>'
+    + titulos.map(function(t){ return '<th scope="col">' + escHtml(t) + '</th>'; }).join('')
+    + '<th scope="col">Fuente</th></tr></thead><tbody>' + filasDk + '</tbody></table></div>');
+  // 3. El selector de grupos quirúrgicos sale de la ficha, no de una lista en el JS.
+  var selG = document.getElementById('liq-grupo');
+  if(selG && d.grupos_quirurgicos && d.grupos_quirurgicos.length){
+    var previo = selG.value;
+    selG.innerHTML = '<option value="">Escoja el grupo…</option>' + d.grupos_quirurgicos.map(function(g){
+      return '<option value="' + escHtml(g.grupo) + '">' + escHtml(g.etiqueta) + '</option>';
+    }).join('');
+    if(previo) selG.value = previo;
+  } else if(selG){
+    selG.innerHTML = '<option value="">La ficha no trae los grupos quirúrgicos</option>';
+  }
+  // 4. Paso a paso
+  _liqPonerHtml('liq-pasos-cuerpo', '<ol class="liq-lista">' + (d.pasos || []).map(function(p){
+    return '<li><b>' + escHtml(p.titulo) + '.</b> ' + escHtml(p.texto)
+      + (p.ejemplo ? '<span class="liq-formula">Ejemplo: ' + escHtml(p.ejemplo) + '</span>' : '')
+      + _liqFuente(p.fuente) + '</li>';
+  }).join('') + '</ol>');
+  // 5. Tarifas más consultadas
+  var frec = d.frecuentes || [];
+  var conCifra = frec.filter(function(f){ return (f.valores || []).some(function(v){ return v.valor_pesos !== null && v.valor_pesos !== undefined; }); });
+  if(!frec.length || !conCifra.length){
+    var cuenta = d.conteos ? d.conteos.soat_2026 : null;
+    _liqPonerHtml('liq-frecuentes-cuerpo', '<div class="empty-state"><div class="es-title">El catálogo SOAT no está completo en este equipo</div><div class="es-hint">'
+      + (cuenta !== null ? 'Carga ' + escHtml(cuenta) + ' códigos. ' : '') + 'Avise al área de sistemas: la herramienta VERIFICAR_CATALOGOS_SOAT lo revisa.</div></div>');
+  } else {
+    var cat = null;
+    var filasF = frec.map(function(f){
+      var sep = '';
+      if(f.categoria !== cat){ cat = f.categoria; sep = '<tr role="row" class="liq-categoria"><th scope="rowgroup" role="rowheader" colspan="' + (2 + 2 * titulos.length) + '">' + escHtml(cat) + '</th></tr>'; }
+      // 28-10-2026 (ronda 3): en el celular, una tarjeta por código (ver _liqGrupoHtml).
+      var td = function(clase, col, html){ return '<td role="cell" class="' + clase + '" data-col="' + escHtml(col) + '">' + html + '</td>'; };
+      var celdas = titulos.map(function(t){
+        var v = (f.valores || []).filter(function(x){ return x.anio === t; })[0];
+        if(!v || v.valor_pesos === null || v.valor_pesos === undefined) return td('liq-num liq-c-uvb', 'UVB ' + t, '—') + td('liq-num liq-c-valor', 'Valor ' + t, _liqCeldaAnio(v));
+        return td('liq-num liq-c-uvb', 'UVB ' + t, escHtml(v.uvb_texto || '—')) + td('liq-num liq-c-valor', 'Valor ' + t, _liqCeldaAnio({anio: v.anio, valor_pesos: v.valor_pesos, estado: v.estado, nota: v.nota}));
+      }).join('');
+      return sep + '<tr role="row"><th scope="row" role="rowheader" class="liq-c-cab"><button class="liq-cod" data-codigo="' + escHtml(f.codigo) + '" onclick="liqUsarCodigo(this.dataset.codigo, \'SOAT\')" title="Liquidar este código en la calculadora">' + escHtml(f.codigo) + '</button></th>'
+        + td('liq-c-desc', 'Servicio', escHtml(f.descripcion || '—') + (f.seccion ? '<span class="liq-nota">' + escHtml(f.seccion) + '</span>' : '')
+        + '<span class="liq-nota">Circular 047, pág. ' + escHtml(f.pagina_2026) + '</span>') + celdas + '</tr>';
+    }).join('');
+    _liqPonerHtml('liq-frecuentes-cuerpo', '<p class="liq-nota" style="margin-bottom:.5rem">Pulse un código para liquidarlo en la calculadora, con su fórmula y lo pactado.</p>'
+      + '<div class="liq-tabla"><table role="table"><caption>Tarifas más consultadas, Manual SOAT ' + escHtml(titulos.join(' y ')) + ' (SOAT pleno)</caption><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Código</th><th scope="col" role="columnheader">Servicio</th>'
+      + titulos.map(function(t){ return '<th scope="col" role="columnheader" class="liq-num">UVB ' + escHtml(t) + '</th><th scope="col" role="columnheader" class="liq-num">Valor ' + escHtml(t) + '</th>'; }).join('')
+      + '</tr></thead><tbody role="rowgroup">' + filasF + '</tbody></table></div>');
+  }
+  // 6. Topes
+  var topes = d.topes || {filas: [], notas: []};
+  var filasT = (topes.filas || []).map(function(t){
+    return '<tr><th scope="row">' + escHtml(t.concepto) + '<span class="liq-nota">' + escHtml(t.fuente) + '</span></th><td class="liq-num">' + escHtml(t.uvt_texto) + ' UVT</td>'
+      + titulos.map(function(a){
+          var v = (t.valores || []).filter(function(x){ return x.anio === a; })[0];
+          return '<td class="liq-num">' + (v && v.pesos_texto ? escHtml(v.pesos_texto) : _liqEstado('no_verificado')) + '</td>';
+        }).join('') + '</tr>';
+  }).join('');
+  _liqPonerHtml('liq-topes-cuerpo', (filasT
+      ? '<div class="liq-tabla"><table><caption>Topes por víctima de accidente de tránsito, en UVT y en pesos</caption><thead><tr><th scope="col">Concepto</th><th scope="col" class="liq-num">UVT</th>'
+        + titulos.map(function(a){ return '<th scope="col" class="liq-num">' + escHtml(a) + '</th>'; }).join('') + '</tr></thead><tbody>' + filasT + '</tbody></table></div>'
+      : _liqEstado('no_verificado', 'Sin fuente cargada'))
+    + '<ul class="liq-lista">' + (topes.notas || []).map(function(n){
+        return '<li>' + (n.estado !== 'verificado' ? _liqEstado(n.estado) + ' ' : '') + escHtml(n.texto) + _liqFuente(n.fuente) + '</li>';
+      }).join('') + '</ul>');
+  // 7. UVB y UVT
+  _liqPonerHtml('liq-uvb-uvt-cuerpo', (d.uvb_uvt || []).map(function(p){
+    return '<p class="liq-lista" style="margin-left:0">' + escHtml(p.texto) + _liqFuente(p.fuente) + '</p>';
+  }).join(''));
+  // 8. Errores frecuentes
+  _liqPonerHtml('liq-errores-cuerpo', '<ol class="liq-lista">' + (d.errores_frecuentes || []).map(function(e){
+    return '<li><b>' + escHtml(e.titulo) + '.</b> ' + escHtml(e.texto) + _liqFuente(e.fuente) + '</li>';
+  }).join('') + '</ol>');
+  // 9. Qué incluye y qué no (y lo que falta decidir)
+  var lista = function(items){ return '<ul class="liq-lista">' + (items || []).map(function(x){
+    return '<li>' + (x.estado && x.estado !== 'verificado' ? _liqEstado(x.estado) + ' ' : '') + escHtml(x.texto) + _liqFuente(x.fuente) + '</li>';
+  }).join('') + '</ul>'; };
+  _liqPonerHtml('liq-incluye-cuerpo', '<h3 class="liq-h2" style="font-size:.9rem">Incluye</h3>' + lista(d.incluye)
+    + '<h3 class="liq-h2" style="font-size:.9rem">No incluye</h3>' + lista(d.no_incluye)
+    + ((d.pendientes && d.pendientes.length) ? '<h3 class="liq-h2" style="font-size:.9rem">Pendiente de decisión del auditor</h3>' + lista(d.pendientes) : ''));
+  // 10. Preguntas frecuentes
+  _liqPonerHtml('liq-preguntas-cuerpo', (d.preguntas || []).map(function(p){
+    return '<details class="liq-lista" style="margin-left:0"><summary><b>' + escHtml(p.pregunta) + '</b></summary><p>' + escHtml(p.respuesta) + _liqFuente(p.fuente) + '</p></details>';
+  }).join(''));
+  // 11. Fuentes oficiales
+  _liqPonerHtml('liq-fuentes-cuerpo', '<ul class="liq-lista">' + (d.fuentes || []).map(function(f){
+    var enlace = (f.enlace && /^https:\/\//.test(f.enlace))
+      ? ' <a href="' + escHtml(f.enlace) + '" target="_blank" rel="noopener noreferrer">Ver el documento oficial</a>'
+      : ' <span class="liq-nota">Enlace oficial no registrado en el motor.</span>';
+    return '<li>' + _liqEstado(f.estado) + ' <b>' + escHtml(f.nombre) + '</b> (' + escHtml(f.fecha_norma) + '). ' + escHtml(f.que_se_toma) + enlace
+      + '<span class="liq-nota">Revisado el ' + escHtml(f.verificado_el) + ': ' + escHtml(f.verificado_contra) + '</span></li>';
+  }).join('') + '</ul>');
 }
 
 async function consultarNormativa(){

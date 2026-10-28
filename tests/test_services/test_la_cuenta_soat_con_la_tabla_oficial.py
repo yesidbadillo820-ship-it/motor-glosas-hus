@@ -413,6 +413,92 @@ class TestElRecuadro:
         assert aviso_de_la_cuenta_soat(info) == ""
 
 
+class TestLaUreterografia877831:
+    """28-10-2026, decisión de Yesid («Quitárselo al 877831 (Recomendado)», registro del
+    auditor P-123). El recuadro de un contrato «SOAT −X %» del 877831 decía «el CUPS no
+    tiene un solo código SOAT con tarifa directa en la Circular 047. Hágala a mano antes de
+    radicar»: no es la razón (sí tiene uno, el 21403, y el auditor lo descartó) y «hágala a
+    mano» invita a liquidarlo con ese código. La razón sale del dato
+    `EQUIVALENCIAS_SOAT_DESCARTADAS`, no de una red."""
+
+    def _aviso(self, cups: str, anio):
+        from app.services.generador.tarifas import aviso_de_la_cuenta_soat
+        from app.services.glosa_service import _con_la_base_soat
+        from app.services.tarifa_lookup_service import evaluar_glosa_tarifa
+
+        fila = _fila(
+            codigo_cups=cups,
+            descripcion="URETEROGRAFIA RETROGRADA A TRAVES DE CATETER O URETEROSTOMIA",
+        )
+        info = evaluar_glosa_tarifa(_db(fila), "COOSALUD", cups, valor_objetado=180_000)
+        info = _con_la_base_soat(
+            info,
+            anio,
+            "la primera fecha del RIPS (10-06-2026)",
+            eps="COOSALUD",
+            fecha_del_servicio=date(2026, 6, 10),
+        )
+        return info, aviso_de_la_cuenta_soat(info, eps="COOSALUD", fecha_servicio=date(2026, 6, 10))
+
+    @pytest.mark.parametrize("anio", [2026, 2025, None])
+    def test_dice_que_el_auditor_descarto_el_21403(self, anio):
+        from app.services.tarifas_oficiales import equivalencia_soat_descartada
+
+        info, aviso = self._aviso("877831", anio)
+        assert info.get("soat_2026") is None and not info.get("base_soat_comprobada")
+        assert info["base_soat_motivo"] == equivalencia_soat_descartada("877831", "21403")
+        # −15 %, el de la malla de COOSALUD para ese contrato (si no, no hay cuenta).
+        assert aviso.startswith(f"El contrato {CONTRATO} pacta SOAT menos 15 %"), aviso
+        assert "no tiene un solo código SOAT" not in aviso, aviso
+        assert "Hágala a mano" not in aviso and "a mano" not in aviso, aviso
+        assert "21403" in aviso and "28-10-2026" in aviso and "auditor" in aviso, aviso
+        assert "no se liquida con el 21403" in aviso, aviso
+        assert "hasta que se sepa el código SOAT de este CUPS" in aviso, aviso
+        assert "$" not in aviso, aviso
+
+    def test_el_cuadro_de_la_tarifa_tampoco_manda_a_hacerla_a_mano(self):
+        """Verificación del cierre, 28-10: en «Analizar», el cuadro de la tarifa (encima del
+        dictamen) decía «la cuenta se hace a mano» y «el SOAT base hay que buscarlo a mano»,
+        en contra del recuadro de abajo y de la decisión P-123."""
+        from app.services.tarifa_lookup_service import evaluar_glosa_tarifa
+        from app.utils.parsers_glosa import _generar_banner_tarifa_html
+
+        fila = _fila(codigo_cups="877831", descripcion="URETEROGRAFIA RETROGRADA")
+        info = evaluar_glosa_tarifa(_db(fila), "COOSALUD", "877831", valor_objetado=180_000)
+        razon = info["recomendacion"]["razon"]
+        assert "a mano" not in razon and "21403" in razon and "28-10-2026" in razon, razon
+        cuadro = _generar_banner_tarifa_html(info)
+        assert "a mano" not in cuadro, cuadro
+        assert "descartó la equivalencia" in cuadro, cuadro
+
+    def test_una_fila_sin_cups_tambien_dice_la_razon(self):
+        """La fila del anexo sin CUPS se halla por el código interno del hospital: la razón
+        sale del CUPS que se consultó, no del de la fila (verificación del cierre, 28-10)."""
+        from app.services.generador.tarifas import aviso_de_la_cuenta_soat
+        from app.services.glosa_service import _con_la_base_soat
+        from app.services.tarifa_lookup_service import evaluar_glosa_tarifa
+
+        fila = _fila(codigo_cups=None, codigo_ips="877831-H", descripcion="URETEROGRAFIA")
+        info = evaluar_glosa_tarifa(_db(fila), "COOSALUD", "877831", valor_objetado=180_000)
+        info = _con_la_base_soat(
+            info,
+            2026,
+            "la fecha del servicio",
+            eps="COOSALUD",
+            fecha_del_servicio=date(2026, 6, 10),
+        )
+        aviso = aviso_de_la_cuenta_soat(info, eps="COOSALUD", fecha_servicio=date(2026, 6, 10))
+        assert "a mano" not in aviso and "no se liquida con el 21403" in aviso, aviso
+
+    def test_el_877871_sigue_con_su_cuenta(self):
+        """La uretrografía 877871 conserva el 21403: 15,90 × $12.110 = $192.549 →
+        $192.500; con −15 %: $192.500 × 85 % = $163.625 → $163.600."""
+        info, aviso = self._aviso("877871", 2026)
+        assert info["base_soat_comprobada"]["codigo_soat"] == "21403"
+        assert info["base_soat_comprobada"]["pactado"] == 163_600
+        assert "Código SOAT 21403" in aviso and "$ 163.600" in aviso, aviso
+
+
 class TestElContratoSigueVerificado:
     def test_una_fila_soat_es_contrato_aunque_lo_pactado_este_en_cero(self):
         """Las plantillas que niegan el contrato se siguen apartando."""

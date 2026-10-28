@@ -4,7 +4,11 @@ Marco normativo completo:
 
 1) MANUAL SOAT 2026 — expresado en UVB
    - Circular Externa 047 de 2025 del Ministerio de Salud y Protección Social
-   - Resolución MinHacienda 31/12/2025: UVB 2026 = $12.110
+   - Resolución MinHacienda 3488 del 31-12-2025: UVB 2026 = $12.110 (la cita
+     el Ministerio de Salud en su Circular Externa 048 de 2025, pág. 4)
+   - Para los servicios de 2025: Circular Externa 025 de 2024 y Resolución
+     MinHacienda 3914 del 17-12-2024, UVB 2025 = $11.552 (la cita el Ministerio
+     de Salud en «Cuotas moderadoras y copagos 2025», págs. 2 y 3)
    - Decreto 780/2016 (marco general sector salud) — Anexo Técnico No. 1
    - Fórmula: valor_pesos = Tarifa_UVB × $12.110 → centena más próxima
    - Aplica a: accidentes de tránsito (SOAT), desastres, atentados, eventos
@@ -36,7 +40,25 @@ from __future__ import annotations
 # ─── UVB (Manual SOAT 2026) ─────────────────────────────────────────────────
 
 UVB_2026: int = 12_110
-UVB_POR_VIGENCIA: dict[int, int] = {2026: UVB_2026}
+# 27-10-2026. La de 2025 entra porque ya está cargada su tabla (la Circular 025
+# de 2024, `app/data/soat_uvb_2025.json.gz`). Solo se pone la UVB de un año
+# cuando hay con qué liquidarlo: la de 2024 ($10.951, Res. 3268 de 2023) no se
+# pone, porque no se tiene la tabla de ese año y la de 2026 no le sirve.
+UVB_2025: int = 11_552
+UVB_POR_VIGENCIA: dict[int, int] = {2025: UVB_2025, 2026: UVB_2026}
+# De dónde sale cada UVB. MinHacienda no deja bajar sus resoluciones sin un
+# captcha; el número, la fecha y el valor se leyeron en documentos oficiales del
+# Ministerio de Salud que las citan (verificado el 27-10-2026).
+FUENTE_UVB_POR_VIGENCIA: dict[int, str] = {
+    2025: (
+        "Resolución 3914 del 17-12-2024 del Ministerio de Hacienda, citada por el "
+        "Ministerio de Salud en «Cuotas moderadoras y copagos 2025», págs. 2 y 3"
+    ),
+    2026: (
+        "Resolución 3488 del 31-12-2025 del Ministerio de Hacienda, citada por el "
+        "Ministerio de Salud en la Circular Externa 048 de 2025, pág. 4"
+    ),
+}
 
 
 # ─── SMDLV (tarifas propias HUS) ────────────────────────────────────────────
@@ -82,8 +104,22 @@ def valor_smdlv_vigente(anio: int = 2026) -> int:
     return SMDLV_POR_VIGENCIA[max(SMDLV_POR_VIGENCIA.keys())]
 
 
+def anio_con_uvb_propia(anio: int) -> bool:
+    """True si para ese año se conoce la UVB de verdad (y su tabla está cargada)."""
+    return anio in UVB_POR_VIGENCIA
+
+
+def anio_con_smdlv_propio(anio: int) -> bool:
+    """True si para ese año se conoce el SMDLV de las tarifas propias del HUS."""
+    return anio in SMDLV_POR_VIGENCIA
+
+
 def anio_con_unidad_propia(anio: int) -> bool:
     """True si para ese año se conoce la UVB y el SMDLV de verdad.
+
+    27-10-2026: con la UVB de 2025 cargada y sin el SMDLV de 2025, 2025 da
+    False aquí. Quien necesite saber solo una de las dos usa
+    `anio_con_uvb_propia` o `anio_con_smdlv_propio`.
 
     18-08-2026. `valor_uvb_vigente` y `valor_smdlv_vigente` caen al último
     año conocido cuando les piden otro, y lo hacen en silencio: pedir 2024
@@ -91,7 +127,7 @@ def anio_con_unidad_propia(anio: int) -> bool:
     la unidad de este año da una cifra equivocada presentada como oficial.
     Quien consulte por un año sin dato tiene que enterarse.
     """
-    return anio in UVB_POR_VIGENCIA and anio in SMDLV_POR_VIGENCIA
+    return anio_con_uvb_propia(anio) and anio_con_smdlv_propio(anio)
 
 
 def _redondear_a_centena(v: float) -> int:

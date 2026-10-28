@@ -13325,10 +13325,22 @@ def _con_la_base_soat(
         return info_tarifa
     soat = info_tarifa.get("soat_2026")
     if not soat:
+        # 28-10-2026 (P-123): si el auditor descartó la equivalencia del CUPS (877831 →
+        # 21403), la razón es esa, la del dato, no «no tiene un solo código SOAT».
+        from app.services.tarifas_oficiales import equivalencias_descartadas_de_un_cups
+
+        descartadas = (
+            [info_tarifa["soat_descartado"]]
+            if info_tarifa.get("soat_descartado")
+            else equivalencias_descartadas_de_un_cups(
+                (info_tarifa.get("tarifa") or {}).get("codigo_cups")
+            )
+        )
         return {
             **info_tarifa,
-            "base_soat_motivo": "el CUPS no tiene un solo código SOAT con tarifa directa en "
-            "la Circular 047",
+            "base_soat_motivo": descartadas[0]
+            if descartadas
+            else "el CUPS no tiene un solo código SOAT con tarifa directa en la Circular 047",
         }
     if anio != 2026:
         motivo = (

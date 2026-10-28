@@ -810,6 +810,12 @@ def _generar_banner_tarifa_html(info_tarifa: dict) -> str:
                 f"{_pesos(_s['valor_pleno'])}; con el porcentaje del contrato, {_pesos(_con)}, "
                 "si el servicio es de 2026)"
             )
+        elif info_tarifa.get("soat_descartado"):
+            # 28-10-2026 (P-123): no «a mano», que invita a usar el código descartado.
+            pact_txt = (
+                f"SOAT {signo}{factor:.0f}% (sin tarifa SOAT de base: el auditor descartó "
+                "la equivalencia de este CUPS)"
+            )
         else:
             pact_txt = (
                 f"SOAT {signo}{factor:.0f}% (el CUPS no tiene un solo código SOAT con "
