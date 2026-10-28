@@ -63,8 +63,11 @@ _CONTRAARGUMENTOS_PLANTILLA = {
         },
         {
             "titulo": "La EPS dirá: 'errores formales en facturación'",
+            # 28-10-2026: decía «Circular 030/2013: …». Esa circular es de
+            # aclaración de cartera y no trata de errores formales (texto
+            # oficial, normograma de la Supersalud): se quitó la cita.
             "respuesta_sugerida": (
-                "Circular 030/2013: los errores formales son subsanables, "
+                "Los errores formales son subsanables, "
                 "no causan glosa válida. La prestación efectiva del "
                 "servicio genera obligación de pago."
             ),
@@ -237,8 +240,8 @@ def preparar_audiencia(
             "Circular 047/2025 MinSalud (Manual SOAT 2026 indexado a UVB)",
             "Res. 2284/2023 (Manual Único de Glosas)",
         ],
+        # 28-10-2026: sin la Circular 030/2013, que no trata de errores formales.
         "FA": [
-            "Circular 030/2013 (errores formales subsanables)",
             "Art. 177 Ley 100/1993 (deber EPS de pagar)",
             "Res. 948/2026 (factura electrónica; Res. 2275/2023 para servicios anteriores al 14-05-2026)",
         ],

@@ -526,10 +526,11 @@ def bloque_puntos_a_refutar(
             # hospital, no de la resolución (su art. 1 solo define la historia).
             + "Fundamento: la historia clínica, que la Resolución 1995/1999 define "
             "(documento privado, obligatorio y sometido a reserva) y que es, para el "
-            "hospital, la prueba documental idónea, la norma de RIPS vigente al momento "
+            "hospital, la prueba documental idónea, y la norma de RIPS vigente al momento "
+            # 28-10-2026: sin «y Circular 030/2013 si son errores formales
+            # subsanables»: esa circular es de aclaración de cartera.
             "de la prestación (Res. 948/2026; Res. 2275/2023 si el servicio "
-            "es anterior al 14-05-2026), y Circular "
-            "030/2013 si son errores formales subsanables."
+            "es anterior al 14-05-2026)."
         )
         n += 1
     if puntos.get("cuestiona_pertinencia"):

@@ -1001,9 +1001,18 @@ def _pesos(valor: float) -> str:
     return "$" + f"{int(round(valor)):,}".replace(",", ".")
 
 
-def contexto_tarifa_oficial(cups: str) -> str:
+def contexto_tarifa_oficial(cups: str, para_el_auditor: bool = False) -> str:
     """Construye un bloque de texto para inyectar al prompt IA con los
     valores oficiales conocidos del CUPS. Devuelve cadena vacía si no hay match.
+
+    28-10-2026 (prueba a mano de Yesid, caso 4) — `para_el_auditor`. El recuadro
+    ámbar «COMPLETE LA CUENTA DE TARIFA» copiaba este mismo bloque, escrito para
+    la IA y de tú («úsalo como referencia»), y lo cortaba a los 400 caracteres:
+    terminaba en «…ESE HUS,». Con `para_el_auditor=True` salen las mismas cifras,
+    en el mismo formato, pero lo que se le pide a quien lo lee va de usted, para
+    Cartera, y sin comillas. Lo que recibe la IA no cambia: el motor lee de ahí
+    sus totales (`totales_soat_del_bloque`) y se aprovecha la memoria del
+    proveedor.
     """
     bloques: list[str] = []
 
@@ -1025,9 +1034,15 @@ def contexto_tarifa_oficial(cups: str) -> str:
             )
             # 09-10-2026 (batería 71cab92a; decisión de Yesid: «Institucional, como
             # referencia»): es la tarifa del HUS, no la pactada con la entidad.
-            + "Este es el valor publicado en la resolución institucional del HUS. "
-            "No está pactado con la entidad: úsalo como referencia citando la "
-            f"{_res}, sin llamarlo «tarifa pactada»."
+            + (
+                "Es el valor publicado en la resolución institucional del HUS. No está "
+                f"pactado con la entidad: úselo como referencia, citando la {_res}, y no "
+                "lo llame tarifa pactada."
+                if para_el_auditor
+                else "Este es el valor publicado en la resolución institucional del HUS. "
+                "No está pactado con la entidad: úsalo como referencia citando la "
+                f"{_res}, sin llamarlo «tarifa pactada»."
+            )
         )
 
     # Tarifa publicada por niveles: se avisa, no se elige.
@@ -1038,10 +1053,15 @@ def contexto_tarifa_oficial(cups: str) -> str:
             f"[TARIFA PROPIA HUS POR NIVELES - CUPS {cups}]\n"
             f"La Resolución 283 de 2026 publica este código con {len(niveles)} "
             f"valores distintos: {_lista}.\n"
-            "NO afirmes ninguno de esos valores como la tarifa del caso: la "
-            "resolución no dice cuál aplica. Indica que la tarifa institucional "
-            "de este procedimiento está publicada por niveles y debe verificarse "
-            "contra el nivel efectivamente prestado."
+            + (
+                "La resolución no dice cuál aplica: no escriba ninguno como la tarifa "
+                "del caso sin verificar el nivel efectivamente prestado."
+                if para_el_auditor
+                else "NO afirmes ninguno de esos valores como la tarifa del caso: la "
+                "resolución no dice cuál aplica. Indica que la tarifa institucional "
+                "de este procedimiento está publicada por niveles y debe verificarse "
+                "contra el nivel efectivamente prestado."
+            )
         )
 
     soat = buscar_tarifa_soat_2026(cups)
@@ -1050,11 +1070,17 @@ def contexto_tarifa_oficial(cups: str) -> str:
             f"[TARIFA SOAT 2026 - Circular 047/2025 · CUPS {soat['codigo_cups']}]\n"
             f"Descripción: {soat['descripcion']}\n"
             f"Factor: {soat['factor_uvb']} UVB × $12.110 = {_pesos(soat['valor_pesos_2026'])}\n"
-            "Este es el valor SOAT pleno vigente 2026. Si el contrato pactó "
-            f"'SOAT -X%', aplicar: {_pesos(soat['valor_pesos_2026'])} × (1 - X/100), "
-            # 20-10-2026 (frente «soat-pct»): la regla de Yesid del 05-10
-            # (`uvb.aplicar_porcentaje`), la misma con que el motor revisa la cifra.
-            "y llevar el resultado a la centena más próxima."
+            + (
+                "Es el valor SOAT pleno vigente 2026. Si el contrato pactó SOAT menos "
+                f"un porcentaje, aplíquelo sobre {_pesos(soat['valor_pesos_2026'])} y "
+                "lleve el resultado a la centena más próxima."
+                if para_el_auditor
+                else "Este es el valor SOAT pleno vigente 2026. Si el contrato pactó "
+                f"'SOAT -X%', aplicar: {_pesos(soat['valor_pesos_2026'])} × (1 - X/100), "
+                # 20-10-2026 (frente «soat-pct»): la regla de Yesid del 05-10
+                # (`uvb.aplicar_porcentaje`), la misma con que el motor revisa la cifra.
+                "y llevar el resultado a la centena más próxima."
+            )
         )
 
     # ── Cirugías: el SOAT no las tarifa por CUPS, sino por GRUPO ────────
@@ -1103,17 +1129,27 @@ def contexto_tarifa_oficial(cups: str) -> str:
                         f"{_pesos(liq.get('uvb_vigente'))} = "
                         f"{_pesos(liq.get('total_pesos'))} a SOAT PLENO."
                         f"{aviso_faltan}\n"
-                        "USA ESTAS CIFRAS. En una glosa de tarifa gana quien hace la "
-                        "cuenta: escribe el grupo quirúrgico, las UVB y el total, y "
-                        "compáralos con el valor facturado. Si lo facturado es IGUAL o "
-                        "MENOR que este total, dilo con las dos cifras — no hay mayor "
-                        "valor que glosar. Si el contrato pactó 'SOAT -X%', aplica el "
-                        # 20-10-2026 (frente «soat-pct»): a la centena, la regla de
-                        # Yesid del 05-10 (`uvb.aplicar_porcentaje`).
-                        "descuento sobre este total y lleva el resultado a la centena "
-                        "más próxima; muestra la operación. NUNCA "
-                        "escribas que el valor 'corresponde exactamente' sin exhibir "
-                        "la liquidación."
+                        + (
+                            "En una glosa de tarifa gana quien hace la cuenta: escriba el "
+                            "grupo quirúrgico, las UVB y el total, y compárelos con lo "
+                            "facturado. Si lo facturado es igual o menor que este total, "
+                            "dígalo con las dos cifras: no hay mayor valor que glosar. Si el "
+                            "contrato pactó SOAT menos un porcentaje, aplíquelo sobre este "
+                            "total, lleve el resultado a la centena más próxima y muestre "
+                            "la operación."
+                            if para_el_auditor
+                            else "USA ESTAS CIFRAS. En una glosa de tarifa gana quien hace la "
+                            "cuenta: escribe el grupo quirúrgico, las UVB y el total, y "
+                            "compáralos con el valor facturado. Si lo facturado es IGUAL o "
+                            "MENOR que este total, dilo con las dos cifras — no hay mayor "
+                            "valor que glosar. Si el contrato pactó 'SOAT -X%', aplica el "
+                            # 20-10-2026 (frente «soat-pct»): a la centena, la regla de
+                            # Yesid del 05-10 (`uvb.aplicar_porcentaje`).
+                            "descuento sobre este total y lleva el resultado a la centena "
+                            "más próxima; muestra la operación. NUNCA "
+                            "escribas que el valor 'corresponde exactamente' sin exhibir "
+                            "la liquidación."
+                        )
                     )
         except Exception:  # noqa: BLE001 — sin liquidación el bloque simplemente no va
             pass
@@ -1183,11 +1219,14 @@ _RE_CANDIDATOS_A_CUPS = re.compile(r"\b(?=[0-9A-Z]*[0-9])[0-9]{2,7}[A-Z]?[0-9]{0
 _MAX_CUPS_EN_EL_PROMPT = 3
 
 
-def contexto_de_los_cups_del_texto(texto: str) -> str:
+def contexto_de_los_cups_del_texto(texto: str, para_el_auditor: bool = False) -> str:
     """La liquidación oficial de los códigos del texto que el catálogo reconoce.
 
     Cadena vacía si ninguno existe — que es lo honesto: sin código en el
     catálogo no hay cifra que exhibir, y escribir una sería inventarla.
+
+    Con `para_el_auditor=True`, escrita para Cartera y de usted: es la que lleva
+    el recuadro ámbar «COMPLETE LA CUENTA DE TARIFA» (`contexto_tarifa_oficial`).
     """
     if not texto:
         return ""
@@ -1198,7 +1237,7 @@ def contexto_de_los_cups_del_texto(texto: str) -> str:
     contextos: list[str] = []
     reconocidos: list[str] = []
     for cand in vistos:
-        ctx = contexto_tarifa_oficial(cand)
+        ctx = contexto_tarifa_oficial(cand, para_el_auditor=para_el_auditor)
         if ctx:
             contextos.append(ctx.strip())
             reconocidos.append(cand)
@@ -1209,7 +1248,11 @@ def contexto_de_los_cups_del_texto(texto: str) -> str:
     if len(contextos) == 1:
         return contextos[0]
     encabezado = (
-        f"EL TEXTO TRAE {len(contextos)} CÓDIGOS QUE EL CATÁLOGO RECONOCE "
+        f"El texto trae {len(contextos)} códigos que el catálogo reconoce "
+        f"({', '.join(reconocidos)}). Use el del servicio que la entidad objetó y "
+        "no mezcle las liquidaciones.\n\n"
+        if para_el_auditor
+        else f"EL TEXTO TRAE {len(contextos)} CÓDIGOS QUE EL CATÁLOGO RECONOCE "
         f"({', '.join(reconocidos)}). Usa el del servicio que la entidad objetó "
         "y no mezcles las liquidaciones.\n\n"
     )
@@ -1309,3 +1352,103 @@ def frase_de_la_tarifa_institucional(texto: str) -> str:
             f"1996, QUE SE APORTA COMO SOPORTE DE LA TARIFA APLICADA. "
         )
     return ""
+
+
+# ── El valor objetado que parece bajo para el servicio ───────────────────
+#
+# 28-10-2026 (prueba a mano de Yesid, caso 2). Escribió «$ 640.00» para una
+# resonancia magnética de cerebro (CUPS 883101) y el motor leyó $ 640: un punto
+# con dos cifras detrás se lee como centavos, y es una lectura defendible. Pero
+# esa resonancia vale $ 662.400 en la tarifa propia del HUS y $ 3.924.200 a SOAT
+# pleno, y el escrito salió diciendo «VALOR OBJETADO DE $ 640».
+#
+# El motor no cambia la cifra solo (la escribió el auditor, G-19): la compara
+# con lo que sabe del servicio y, si parece que faltan los miles, lo dice en la
+# pantalla. Es un dato, no una red: no toca el escrito ni sale en el papel.
+#
+# Cuándo avisa (lo propuso Claude el 28-10, sin decisión de Yesid):
+#   · lo objetado es menos del 1 % de la tarifa más baja que el motor conoce del
+#     CUPS (la SOAT plena 2026 y la propia del HUS), y
+#   · con tres ceros más, la cifra cae entre la mitad de esa tarifa y el doble de
+#     la más alta: es decir, parece el valor del servicio sin los miles.
+# Con lo facturado en la glosa se compara con eso: menos del 1 %, y con tres
+# ceros más no pasa lo facturado ni queda por debajo de su mitad. Un ajuste de
+# unos pocos pesos (un redondeo) no avisa: con los miles tampoco sería el valor
+# del servicio. Sin CUPS conocido ni facturado no hay con qué comparar.
+_FRACCION_QUE_PARECE_BAJA = 0.01
+
+
+def _pesos_con_espacio(valor: float) -> str:
+    """$ 640.000 — como lo escribe la pantalla de «Analizar glosa»."""
+    return "$ " + f"{int(round(valor)):,}".replace(",", ".")
+
+
+def aviso_valor_objetado_bajo(
+    valor_objetado: float, cups: str | None, valor_facturado: float = 0
+) -> str:
+    """El aviso de la pantalla cuando lo objetado parece bajo para el servicio.
+
+    Cadena vacía si no hay motivo o no hay con qué comparar. No cambia la cifra.
+    """
+    try:
+        objetado = float(valor_objetado or 0)
+        facturado = float(valor_facturado or 0)
+    except (TypeError, ValueError):
+        return ""
+    if objetado <= 0:
+        return ""
+    con_los_miles = objetado * 1000
+    cierre = (
+        f"¿Quiso decir {_pesos_con_espacio(con_los_miles)}? El motor no lo cambió: si es "
+        "así, corríjalo en la glosa antes de analizar."
+    )
+
+    if facturado > 0:
+        if objetado < facturado * _FRACCION_QUE_PARECE_BAJA and (
+            facturado / 2 <= con_los_miles <= facturado
+        ):
+            return (
+                f"Revise el valor objetado: {_pesos_con_espacio(objetado)} parece bajo "
+                f"frente a lo facturado ({_pesos_con_espacio(facturado)}). {cierre}"
+            )
+        return ""
+
+    cups = str(cups or "").strip()
+    if not cups:
+        return ""
+    referencias: list[tuple[float, str]] = []
+    try:
+        soat = base_soat_2026_de_un_cups(cups)
+    except Exception:  # noqa: BLE001 — sin la tabla SOAT, con lo demás
+        soat = None
+    if soat and soat.get("valor_pleno"):
+        referencias.append((float(soat["valor_pleno"]), "tarifa SOAT plena 2026"))
+    try:
+        propia = buscar_tarifa_propia_hus(cups)
+    except Exception:  # noqa: BLE001 — sin el catálogo del HUS, con lo demás
+        propia = None
+    if propia and propia.get("valor_pesos_2026"):
+        referencias.append((float(propia["valor_pesos_2026"]), "tarifa propia del HUS 2026"))
+    if not referencias:
+        return ""
+    mas_baja = min(valor for valor, _ in referencias)
+    mas_alta = max(valor for valor, _ in referencias)
+    if not (
+        objetado < mas_baja * _FRACCION_QUE_PARECE_BAJA
+        and mas_baja / 2 <= con_los_miles <= mas_alta * 2
+    ):
+        return ""
+    try:
+        from app.services.cups_soat_service import descripcion_cups
+
+        nombre = (descripcion_cups(cups) or "").strip()
+    except Exception:  # noqa: BLE001 — sin el catálogo CUPS, con el del HUS
+        nombre = ""
+    if not nombre and propia:
+        nombre = str(propia.get("descripcion") or "").strip()
+    valor_ref, de_donde = referencias[0]
+    return (
+        f"Revise el valor objetado: {_pesos_con_espacio(objetado)} parece bajo para "
+        f"{nombre or 'este servicio'} (CUPS {cups}), cuya {de_donde} es "
+        f"{_pesos_con_espacio(valor_ref)}. {cierre}"
+    )

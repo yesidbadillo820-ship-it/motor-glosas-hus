@@ -19,6 +19,7 @@ Patrón de stubs de _llamar_ia tomado de test_glosa_service_qg_wire.py.
 
 from __future__ import annotations
 
+import datetime
 import logging
 
 import pytest
@@ -110,11 +111,16 @@ def _servicio():
 def _data(texto: str):
     from app.models.schemas import GlosaInput
 
+    # 28-10-2026: con la fecha. Sin ninguna fecha del servicio, el «CONFORME A LO
+    # PACTADO» de la respuesta de prueba afirma la tarifa del contrato sin saber
+    # cuál regía (MG-12, caso 6 de la prueba a mano) y pide un segundo intento, y
+    # estas pruebas cuentan las llamadas a la IA de las secciones, no eso.
     return GlosaInput(
         eps="FAMISANAR EPS",
         etapa="RESPUESTA A GLOSA",
         tabla_excel=texto,
         valor_aceptado="0",
+        fecha_radicacion=datetime.date(2026, 10, 1),
     )
 
 

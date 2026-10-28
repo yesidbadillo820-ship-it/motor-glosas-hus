@@ -343,8 +343,13 @@ def _recomendacion(
     motivo_glosa: str = "",
     soat_2026: dict | None = None,
     soat_descartado: str | None = None,
+    facturado_asumido: bool = False,
 ) -> dict:
     """Compara facturado vs pactado y sugiere acción.
+
+    `facturado_asumido` (28-10-2026): el facturado no se leyó, se supuso igual a
+    lo objetado. Sobre un supuesto no se concluye: se recomienda como si faltara
+    («❔ Falta el valor facturado») y se le pregunta al auditor la cifra.
 
     Reglas VALOR_FIJO:
       - facturado == pactado (±$1) → glosa INJUSTIFICADA (defender 100%)
@@ -364,6 +369,15 @@ def _recomendacion(
     """
     tolerancia = 1.0
     cuestiona_contrato = _motivo_cuestiona_contrato(motivo_glosa)
+    # 28-10-2026 (prueba a mano de Yesid, caso 4, GL-6843, ratificación COOSALUD).
+    # El cuadro dijo «✅ Defender 100% (facturado < pactado) … La glosa es
+    # INJUSTIFICADA» con un facturado de $9.800 que nadie leyó: se supuso igual a lo
+    # objetado. En el mismo análisis el recuadro ámbar decía que el motor no pudo
+    # hacer la cuenta. El supuesto se sigue mostrando, marcado, en la fila del
+    # facturado; lo que ya no hace es sostener una conclusión.
+    supuesto = facturado_asumido and valor_facturado > 0
+    if supuesto:
+        valor_facturado = 0.0
 
     # Rama SOAT_PORCENTAJE: siempre inferir SOAT base implícito de HUS y EPS
     # desde los valores facturado/reconocido, y explicar la discrepancia.
@@ -471,10 +485,17 @@ def _recomendacion(
             "titulo": "❔ Falta el valor facturado",
             "razon": (
                 f"La tarifa pactada del contrato es {_pesos(valor_pactado)}, pero en "
-                "este caso no quedó registrado cuánto facturó el hospital, así que no "
-                "hay con qué compararla. Capture el valor facturado y vuelva a "
-                "analizar. NO se puede afirmar que la glosa sea injustificada sin esa "
-                "cifra."
+                + (
+                    "este caso el facturado no se leyó de la factura: el motor lo supuso "
+                    f"igual a lo objetado ({_pesos(valor_objetado)}), y con una cifra "
+                    "supuesta no hay con qué compararla. ¿Cuánto facturó el hospital por "
+                    "este servicio? Confírmelo en la factura y vuelva a analizar. "
+                    if supuesto
+                    else "este caso no quedó registrado cuánto facturó el hospital, así "
+                    "que no hay con qué compararla. Capture el valor facturado y vuelva "
+                    "a analizar. "
+                )
+                + "NO se puede afirmar que la glosa sea injustificada sin esa cifra."
             ),
             "valor_a_defender": valor_objetado,
             "valor_a_aceptar": 0.0,
@@ -687,6 +708,7 @@ def evaluar_glosa_tarifa(
         motivo_glosa=motivo_glosa,
         soat_2026=soat_2026,
         soat_descartado=soat_descartado,
+        facturado_asumido=facturado_asumido,
     )
 
     # Ronda 45: detectar si el match fue por homologación (el cups del auditor

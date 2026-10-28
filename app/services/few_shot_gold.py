@@ -438,6 +438,29 @@ _LA_PLANTILLA_APLICA_SI: dict[str, tuple[str, ...]] = {
     # ACUERDO DE VOLUNTADES"». No le sirve a N22: FAMISANAR tiene contrato a
     # SOAT −5 %, que es justo lo que la glosa reconoce.
     "TA-G11": (r"\bSOAT|\bUVB\b", _NO_HAY_ACUERDO),
+    # 28-10-2026 (Yesid: «dale, arregla el 1 y el 2»). Las de soportes no tenían
+    # condición, y el banco se sirve por usos: a toda SO le llegaba primero la
+    # SO-G01 («HISTORIA CLÍNICA INTEGRAL APORTADA»), también a la SO0801 de una
+    # fluoroscopia y a la SO5801 de una osteotomía (GL-6847 a GL-6849). Ahora cada
+    # una contesta solo la glosa que habla de su documento, por su texto o por el
+    # concepto del Manual Único (lo propuso Claude). Sin ninguna, no hay modo
+    # plantilla y la IA escribe con las reglas de soportes del prompt.
+    "SO-G01": (r"HISTORIA\s+CL[ÍI]NICA",),
+    "SO-G02": (
+        r"SOPORTES?\s+M[ÍI]NIMOS|TOTALIDAD\s+DE\s+(?:LOS\s+)?SOPORTES|\bSIN\s+SOPORTES"
+        r"|NING[ÚU]N\s+SOPORTE",
+    ),
+    "SO-G03": (r"AUTORIZACI",),
+    "SO-G04": (r"QUIR[ÚU]RGIC|OPERATORI|ANESTESI|INTERVENCIONIS",),
+    "SO-G05": (r"\b[ÓO]RDEN(?:ES)?\s+M[ÉE]DICA|PRESCRIPCI|F[ÓO]RMULA\s+M[ÉE]DICA",),
+    "SO-G06": (r"EPICRISIS",),
+    "SO-G07": (r"\bMEDICAMENT",),
+    "SO-G08": (r"APOYO\s+DIAGN|AYUDAS?\s+DIAGN|\bRESULTADOS?\b|LABORATORI|IM[ÁA]GENES",),
+    # La SO-G09 cita la sentencia SC-1990 de 2024 de la Corte Suprema, que el
+    # motor no puede comprobar (P-138): solo si la glosa habla de la carga de la
+    # prueba o es genérica, como dice su título.
+    "SO-G09": (r"CARGA\s+(?:DIN[ÁA]MICA\s+)?DE\s+LA\s+PRUEBA|GEN[ÉE]RIC",),
+    "SO-G10": (r"HISTORIA\s+CL[ÍI]NICA",),
 }
 
 # DS-11 (docs/DECISIONES_DEL_AUDITOR.md, Dispensario): no se cita «el Decreto 2423
@@ -660,6 +683,7 @@ def obtener_ejemplos_gold(
     sin_soportes: bool = False,
     anio_del_servicio: int | None = None,
     el_motor_pone_la_cuenta: bool = False,
+    primer_dia_del_servicio=None,
 ) -> list[dict]:
     """Devuelve hasta N dictámenes ganadores del par (eps, codigo).
 
@@ -685,6 +709,10 @@ def obtener_ejemplos_gold(
     `el_motor_pone_la_cuenta` (09-10-2026): si el párrafo de tarifa que el motor
     pega trae su propia cuenta. Sin ella, no se sirve la plantilla TA que el
     freno de la tarifa sin cifras bloquearía.
+
+    `primer_dia_del_servicio` (28-10-2026): el de la primera atención del RIPS,
+    el mismo con que el revisor de citas juzga el escrito. Con él no se sirve el
+    ejemplo que cita una norma ya derogada ese día (`_cita_una_norma_derogada`).
     """
     if not db or not eps or not codigo:
         return []
@@ -772,7 +800,40 @@ def obtener_ejemplos_gold(
         except Exception:  # noqa: BLE001 — sin el freno, como antes
             return False
 
+    def _cita_una_norma_derogada(arg: str) -> bool:
+        """28-10-2026 (Yesid: «dale, arregla el 1 y el 2»; GL-6847 a GL-6849, el
+        Dispensario). Los escritos copiaban de la base del PC la SO-G01 y la
+        SO-G02 viejas («ANEXO TÉCNICO No. 5 DE LA RESOLUCIÓN 3047 DE 2008»,
+        «RES. 4331/2012», «RIPS JSON RES. 2275/2023»), y el revisor de citas
+        dejaba el escrito NO LISTO, con razón: la atención era de septiembre de
+        2026. La corrección del arranque (`main.py`) solo alcanza las filas con
+        el título exacto del banco y sin la norma vigente, y la SO-G01, la SO-G02
+        y la SO-G04 del propio repositorio todavía nombran la 3047. Es la regla
+        del 30-09: no se sirve el ejemplo que el propio motor frenaría, venga de
+        donde venga (banco, Gold aprendida o histórico). Sin la fecha del
+        servicio el revisor no la da por grave, y aquí tampoco: como antes."""
+        if primer_dia_del_servicio is None:
+            return False
+        try:
+            from app.services.citation_verifier import verificar_citas
+
+            reporte = verificar_citas(
+                arg, eps=eps_norm, primer_dia_del_servicio=primer_dia_del_servicio
+            )
+        except Exception:  # noqa: BLE001 — sin el revisor, como antes
+            return False
+        return any(
+            i.get("tipo") == "NORMA_DEROGADA" and i.get("severidad") == "ALTA"
+            for i in reporte.get("issues") or []
+        )
+
     def _no_sirve_para_este_caso(arg: str) -> bool:
+        if _cita_una_norma_derogada(arg):
+            logger.info(
+                f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — cita una norma "
+                "que ya estaba derogada el primer día del servicio"
+            )
+            return True
         if _bloqueada_por_la_tarifa_sin_cifras(arg):
             logger.info(
                 f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — afirma que el "

@@ -325,8 +325,11 @@ class TestLasReplicasQueAfirmanSoportes:
         sin = clausulas_para_codigo(codigo, max_clausulas=9, sin_soportes=True)
         assert any(frase in c for c in todas)
         assert not any(frase in c for c in sin)
-        # Las demás réplicas de la familia siguen.
-        assert sin and len(sin) == len(todas) - 1
+        # Las demás réplicas de la familia siguen. La FA ya no tiene otra: la
+        # segunda era la de la Circular 030 de 2013, que no dice lo que se le
+        # atribuía (28-10-2026, test_prueba_a_mano_2810_citas).
+        assert len(sin) == len(todas) - 1
+        assert sin or codigo.startswith("FA")
 
     def test_con_soportes_queda_igual(self):
         from app.services.clausulas_anti_rebatimiento import clausulas_para_codigo

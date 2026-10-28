@@ -1794,6 +1794,45 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   propia ($254.500 para la 890202) y no con SOAT −5 % es lo que pacta el
   anexo, y el renglón manda sobre la modalidad general del contrato.
 
+- **MG-14 · Cada glosa de soportes recibe la plantilla de su documento, y
+  ninguna que cite una norma ya derogada.** Yesid probó en «Analizar glosa»
+  tres glosas de soportes del Dispensario (GL-6847 a GL-6849). El soporte salió
+  bien nombrado, pero los tres escritos quedaron NO LISTO por el resto del
+  texto: copiaban de la base del PC la SO-G01 y la SO-G02 viejas, que fundan la
+  defensa en la Res. 3047 de 2008, la 4331 de 2012 y la 2275 de 2023. Además, a
+  toda SO le llegaba la plantilla de «historia clínica integral», y el recuadro
+  decía que la SO0801 exigía la historia clínica y la epicrisis. Claude le
+  propuso arreglar las dos cosas, y Yesid, 28-10-2026: «dale, arregla el 1 y el
+  2». → *Sin preguntar:* así.
+
+  Cómo quedó aplicado (lo propuso Claude):
+  - **No se le sirve a la IA ninguna plantilla ni ejemplo que el revisor de
+    citas frenaría** por citar una norma ya derogada el primer día del servicio
+    (el del RIPS). Vale para las del banco, para las aprendidas y para los
+    escritos viejos. Sin esa fecha, como antes. Por eso la SO-G01, la SO-G02 y
+    la SO-G04 del banco no se sirven para servicios desde el 01-04-2026.
+  - **Cada plantilla de soportes se sirve solo si la glosa habla de su
+    documento**, por su texto o por el concepto del Manual Único:
+    - la SO-G08 en el apoyo diagnóstico;
+    - la SO-G04 en lo quirúrgico;
+    - la SO-G07 en los medicamentos;
+    - la SO-G01 y la SO-G10 si la glosa habla de la historia clínica.
+    Sin ninguna, la IA escribe con las reglas de soportes del prompt.
+  - **Lo que exige la causal sale del documento que ella nombra**, con los
+    nombres del Anexo Técnico 2 de la Res. 2284/2023, y después la historia
+    clínica:
+    - SO06 y SO58: la descripción quirúrgica. La SO06 va con ella porque en el
+      HUS la hoja de gasto viene dentro del DQX;
+    - SO07: la hoja de administración de medicamentos;
+    - SO08: el resultado de apoyo diagnóstico (PDX);
+    - SO37: la orden médica (OPF);
+    - SO39: el comprobante de recibido;
+    - SO40: el registro de anestesia;
+    - SO41: la descripción quirúrgica.
+  - **El índice de soportes reconoce el DQX y el RAN**, que antes salían
+    «otro». También corrige solo el índice que ya estaba guardado.
+  *(28-10-2026 · chat · `bitacora/2026-10-28_…plantillas-de-soportes…`)*
+
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
 - **MC-01 · La frase del acta la arma el motor.** En TEXTO DE LA CONCILIACIÓN
@@ -3641,6 +3680,113 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   *Mientras tanto:* se conserva el valor guardado, y el rescate no se tocó.
   *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
 
+Las siete que siguen salieron de la prueba a mano de Yesid del 28-10 (seis
+glosas inventadas en «Analizar glosa») y de lo que se arregló ese día. El detalle
+está en `bitacora/2026-10-28_1414_dictamen-lo-que-mostro-la-prueba-a-mano-del-28-10.md`.
+Las cinco primeras se anotaron como P-130 a P-134 y se corrieron un número el
+mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-13
+(«Qué documentos busca "Analizar glosa"»).
+
+- **P-131 · MG-12 también con el contrato de hoy vigente, cuando no hay ninguna
+  fecha.** MG-12 se aplicaba cuando falta la fecha del servicio y el contrato de
+  la entidad ya terminó. En el caso 6 (TA0201 de FAMISANAR, sin fechas) el
+  contrato S-13-1-03-1-04958 sigue vigente, pero empezó el 15-04-2026: sin la
+  fecha no se sabe si cubría la atención ni qué tarifa regía. Desde el 28-10, lo
+  propuso Claude: si no hay **ninguna** fecha del servicio (ni la del formulario
+  ni la del RIPS) y la causal es de contrato o de tarifa, el escrito que afirma la
+  tarifa del contrato tiene segundo intento y, si insiste, queda NO LISTO, aunque
+  el contrato de hoy siga vigente. ¿Se queda así? ¿O solo cuando el contrato de
+  hoy empezó después de la fecha de radicación? *Mientras tanto:* así.
+  *(28-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-132 · Una atribución a la Res. 2284 que su texto no tiene, pero que la
+  calificación a mano tomó por defecto menor.** Batería del 28-10, N14 vuelta 2
+  (8 de 10): «LA RESOLUCIÓN 2284/2023 …, QUE ESTABLECE LAS CAUSALES DE GLOSA Y
+  EXIGE QUE LA ENTIDAD DEMUESTRE LA INCONSISTENCIA». La 2284 (considerandos y
+  artículos 1 a 13) no dice eso, así que el revisor de citas lo marca grave y el
+  escrito queda NO LISTO. Lo mismo N13 vuelta 1 (7 de 10) con la Circular 030 de
+  2013 «QUE ESTABLECE QUE LOS ERRORES FORMLES SON SUBSANABLES». ¿Una atribución
+  que el texto oficial no tiene deja siempre NO LISTO, o solo avisa cuando el
+  resto del argumento se sostiene? *Mientras tanto:* NO LISTO, como toda cita
+  grave desde el 08-09. *(28-10-2026 · lo propuso Claude · decide Yesid)*
+  - Desde la segunda verificación del 28-10, la 030 con «errores formales» o
+    «subsanable» se marca en cualquier forma de citarla, también sin verbo («EN
+    APLICACIÓN DE LA CIRCULAR 030/2013, LOS ERRORES FORMALES… SON SUBSANABLES»,
+    el caso 1 tal cual). Con eso pasan a NO LISTO el caso 1, N19 vuelta 1 (6 de
+    10, retoque menor) y N19 vuelta 2 (5 de 10, no radicable). Sigue sin marcarse
+    «LA CIRCULAR 030/2013 RECUERDA QUE…» (N13 vuelta 2, 7 de 10): «recuerda» no
+    es un verbo con que el revisor sepa que se le atribuye algo a la norma.
+  - Lo que no se pudo decidir sin usted: «… QUE ESTABLECE EL PROCEDIMIENTO DE
+    GLOSAS Y RECLAMACIONES» sale LISTO (es el N18 vuelta 1, 9 de 10), pero «… DE
+    GLOSAS Y LAS RECLAMACIONES» o «… Y LA CONCILIACIÓN» salen NO LISTO, porque con
+    el artículo («LAS», «LA») el revisor lo toma por otra materia, igual que «Y LA
+    COBERTURA DEL PLAN DE BENEFICIOS», que sí debe marcarse. El texto cargado de
+    la 2284 no trae «reclamación» ni «conciliación», pero sus anexos no están
+    cargados. ¿La 2284 trata de las reclamaciones y de la conciliación, o
+    atribuírselas es falso? *Mientras tanto:* así, las dos formas con veredicto
+    distinto. *(28-10-2026, segunda verificación · lo propuso Claude · decide
+    Yesid)*
+- **P-133 · El aviso del valor objetado bajo: el umbral y las glosas de tarifa.**
+  Caso 2 (POLICÍA, resonancia, «$ 640.00»): desde el 28-10 la pantalla avisa
+  «Revise el valor objetado… ¿Quiso decir $ 640.000?» cuando lo objetado es menos
+  del 1 % de la tarifa más baja que el motor conoce del CUPS (la SOAT plena 2026 o
+  la propia del HUS) y, con tres ceros más, cae cerca de ella. No cambia la cifra
+  ni sale en el papel. Lo propuso Claude. Dos preguntas: ¿el 1 % está bien? ¿Debe
+  avisar en una glosa de tarifa (TA), donde lo objetado es la diferencia y puede
+  ser pequeña de verdad? *Mientras tanto:* 1 %, en todas las causales.
+  *(28-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-134 · El texto fijo de Salud Total para FACTURACIÓN, sin norma.** Decía que
+  la Circular 030 de 2013 hace subsanables los errores formales; la 030 trata del
+  procedimiento de aclaración de cartera y depuración de cuentas, y no lo dice. El
+  28-10 se le quitó la norma, sin reemplazo. Hoy dice: «ESE HUS RECHAZA LA GLOSA
+  POR FACTURACIÓN. LOS ERRORES FORMALES SON SUBSANABLES Y NO CONSTITUYEN CAUSAL DE
+  GLOSA. LA PRESTACIÓN DEL SERVICIO GENERA LA OBLIGACIÓN DE PAGO. SE EXIGE EL PAGO
+  ÍNTEGRO. CARTERA@HUS.GOV.CO» (`salud_total_service.py`). ¿Se deja así, sin norma? ¿Se le pone la norma que sí lo diga (cuál)?
+  ¿O se quita esa frase? *Mientras tanto:* así, sin norma. *(28-10-2026 · lo
+  propuso Claude · decide Yesid)*
+- **P-135 · El recuadro sin fecha cuando el contrato de hoy está vigente.** En el
+  caso 6, sin fechas, la casilla del contrato dice ahora «NO DETERMINADO (FALTA LA
+  FECHA DEL SERVICIO)», como cuando el contrato ya terminó, para no afirmar lo que
+  se le frena al escrito (P-131). Pero la pantalla del auditor sigue mostrando
+  «Contrato vigente: CONTRATO S-13-1-03-1-04958», y el cuadro de la tarifa, la del
+  anexo con «Vigencia hasta: 2027-04-15». ¿El recuadro del papel dice NO
+  DETERMINADO, o el contrato de hoy con una nota («si el servicio es desde el
+  15-04-2026»)? *Mientras tanto:* NO DETERMINADO. *(28-10-2026 · lo propuso
+  Claude · decide Yesid)*
+- **P-136 · Qué cuenta como «dicho en condicional» en el freno del cobro doble
+  (MG-01).** MG-01 dice que no cuenta lo dicho en condicional, con el ejemplo «si
+  no hay duplicidad, anexará el registro». El motor, desde el 30-09, solo toma por
+  condicional el «SI» y el «EN CASO DE» que van delante de la negación, en la misma
+  oración y a menos de 80 letras. El 28-10 se vio que la fórmula que usted aprobó,
+  dicha con otras palabras, quedaba NO LISTO: «EL HOSPITAL VERIFICARÁ LA SUPUESTA
+  FACTURACIÓN DE DOS CONSULTAS EN SUS REGISTROS Y, SI NO SE ACREDITA UNA NOTA DE
+  EVOLUCIÓN POR CADA UNA, RECONOCERÁ EL VALOR». Lo propuso Claude, y así quedó:
+  solo en esa forma («LA SUPUESTA FACTURACIÓN DE DOS… NO SE ACREDITA»), cuenta
+  también el condicional que abre la cláusula detrás de una coma, de dos puntos o
+  de una «Y»: «Y, SI…», «: SI…», «Y, EN CASO DE QUE…», «Y, DE CONFIRMARSE…», «Y, EN
+  EL EVENTO EN QUE…» y «Y, CUANDO…». Un «CUANDO» o un «SIEMPRE QUE» pegados a lo que
+  repite la glosa no cuentan, ni «AUN CUANDO», «CUANDO EN REALIDAD» o «EN EL EVENTO
+  DE ATENCIÓN» (esos sí niegan, y quedan NO LISTO). Una primera versión del 28-10
+  (37004611) contaba todo eso en todas las formas y dejaba pasar negaciones de
+  verdad; se corrigió el mismo día. Dos preguntas: ¿está bien contar como
+  condicional, en esa forma, lo de la lista? ¿Debe contar también en las demás
+  formas («Y, DE CONFIRMARSE QUE NO EXISTE DUPLICIDAD, …»), donde hoy solo valen «SI»
+  y «EN CASO DE»? *Mientras tanto:* así. *(28-10-2026 · lo propuso Claude · decide
+  Yesid)*
+- **P-137 · El corrector de palabras mal escritas cambia el escrito que se
+  radica.** Desde el 28-10, el motor corrige en el escrito de la IA una lista fija
+  de erratas que se vieron de verdad, cada una con dónde se vio
+  (`app/services/palabras_mal_escritas.py`): FORMLES → FORMALES, SULETORIA →
+  SUPLETORIA, INPERTINENCIA → IMPERTINENCIA, CORRESPONDENTES → CORRESPONDIENTES,
+  «GLosas» → «GLOSAS», y SUBSANBLES, PRESENTACON y RESOLUCON, que armó la
+  verificación como variantes del caso 1. Lo corregido sale en «lo que el motor
+  corrigió». Dos de la lista no arreglan una letra, sino que escogen la palabra:
+  «QUE DISCUERNE «TODO CONTRATO…»» queda «QUE DISPONE» (podía ser «DISCIERNE»), y
+  «TARIFA SUJETIVA AL MANUAL» queda «SUJETA AL MANUAL» (solo delante de «AL
+  MANUAL», «AL TARIFARIO», «AL DECRETO», «AL CONTRATO» o «AL ACUERDO»: «UNA
+  APRECIACIÓN SUJETIVA AL MARGEN» quería decir «SUBJETIVA» y no se toca). ¿Se
+  quedan la lista y esas dos? ¿O el motor solo avisa y usted corrige? *Mientras
+  tanto:* se corrige y se avisa. *(28-10-2026 · lo propuso Claude · decide Yesid)*
+
 ### Mesa de conciliación
 
 - **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,
@@ -4182,3 +4328,19 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   (Recomendado)». Solo el 877871 queda con base 21403, y el 877831 vuelve a
   salir sin tarifa SOAT de base hasta que se sepa su código. → *Sin
   preguntar:* así.
+
+- **P-138 · La sentencia «CSJ SC-1990 de 2024» y el «folio o sección distinta
+  a la revisada» del banco de soportes.** La SO-G01 dice «EL SOPORTE ESPECÍFICO
+  QUE ECHA DE MENOS LA AUDITORÍA … SE ENCUENTRA EFECTIVAMENTE INCORPORADO EN LOS
+  ARCHIVOS APORTADOS EN FOLIO/SECCIÓN DISTINTA A LA REVISADA». Eso afirma que
+  el soporte está sin decir dónde, y el motor ya sabe nombrarlo con su archivo y
+  su página (MP-13). Además, cita la sentencia SC-1990 de 2024 de la Corte
+  Suprema, que el motor no tiene cómo comprobar. Esa misma sentencia es el
+  fundamento de la SO-G09. ¿Se quitan la frase y la sentencia, o se dejan?
+  Mientras tanto: la SO-G09 se sirve solo si la glosa habla de la carga de la
+  prueba o es genérica, y la SO-G01 solo si habla de la historia clínica (MG-14).
+  Lo propuso Claude, 28-10-2026.
+- **P-139 · El PDE en la tabla de soportes del papel.** La tabla lo llama
+  «Soporte de estancia». El Anexo Técnico 2 de la Res. 2284/2023 lo llama
+  «Evidencia del envío del trámite respectivo». ¿Se corrige el nombre?
+  Mientras tanto: como está. Lo vio Claude el 28-10-2026, sin tocarlo.
