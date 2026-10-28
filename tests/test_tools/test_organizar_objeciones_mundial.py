@@ -1,0 +1,482 @@
+"""Tests del bot de SEGUROS MUNDIAL (tools/organizar_objeciones_mundial.py).
+
+SEGUROS MUNDIAL es un seguro SOAT y no manda Excel: manda la liquidación de
+siniestros en PDF («LIQ-…»), con varias reclamaciones por PDF y TODOS los
+renglones de cada cuenta, objetados o no. El lote real del 23-10-2026 trajo 5
+facturas y 101 renglones objetados por $19.531.471.
+
+Lo que hay que cuidar:
+- que el PDF se lea completo, por las rayas de la tabla (una descripción en
+  tres líneas es un solo renglón; un código partido en dos líneas es uno), y
+  que si no cuadra al peso con sus totales, no se entregue nada;
+- que el código de glosa de la Res. 3047 pase al de la 2284 con la tabla, y
+  que una causal nueva no reciba un código inventado;
+- que los procedimientos vayan con el SOAT que nombra MUNDIAL (P-80) y las
+  partes de una cirugía con el código de la cirugía; que un código propio de
+  MUNDIAL para un medicamento no se confunda con un SOAT;
+- que los medicamentos e insumos vayan con el código del DGH, por el nombre de
+  la observación cuando el código de MUNDIAL es genérico, y que ninguna celda
+  de SLNSERPRO quede vacía (DGH-06).
+
+Los PDF de estas pruebas se arman a propósito, con la forma del real y sin
+datos de pacientes.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import io
+import sys
+from pathlib import Path
+
+import pytest
+
+_TOOLS = Path(__file__).resolve().parent.parent.parent / "tools"
+sys.path.insert(0, str(_TOOLS))
+
+import _cruce_dgh as cd  # noqa: E402
+import organizar_objeciones_mundial as bot  # noqa: E402
+
+openpyxl = pytest.importorskip("openpyxl")
+pymupdf = pytest.importorskip("pymupdf")
+
+_FECHA = dt.datetime(2026, 10, 28)
+F = "HUS0000554066"
+F2 = "HUS0000551657"
+
+# Dónde empieza cada columna en el PDF real (las rayas vienen partidas así).
+_BORDES = [30, 64, 212, 237, 297, 357, 417, 566]
+
+
+def _plata(v: int) -> str:
+    return f"{v:,}.00"
+
+
+def _pagina(doc, reclamo: dict) -> None:
+    p = doc.new_page(width=595.5, height=842)
+    p.insert_text((200, 40), "LIQUIDACION DE SINIESTROS SOAT", fontsize=9)
+    p.insert_text((40, 60), reclamo.get("liq", "LIQ-20261023101088"), fontsize=7)
+    p.insert_text(
+        (40, 80),
+        f"Liquididación de siniestro No. {reclamo.get('siniestro', '14-2026-1')}",
+        fontsize=7,
+    )
+    p.insert_text((40, 95), f"Número de reclamacion: {reclamo['factura']}", fontsize=7)
+
+    def raya(y):
+        for x0, x1 in zip(_BORDES, _BORDES[1:]):
+            p.draw_rect(pymupdf.Rect(x0, y, x1 + 1, y + 1), color=(0, 0, 0), fill=(0, 0, 0))
+
+    y = 120
+    raya(y)
+    for x, t in zip(
+        (32, 113, 215, 244, 306, 367, 464),
+        ("Código", "Descripción", "Cant", "Reclamado", "Aprobado", "Objetado", "Observación"),
+    ):
+        p.insert_text((x, y + 15), t, fontsize=7)
+    y += 25
+    raya(y)
+    for codigo, desc, cant, recl, apr, obj, obs in reclamo["renglones"]:
+        codigos = codigo if isinstance(codigo, list) else [codigo]
+        alto = max(len(desc), len(obs), len(codigos)) * 10 + 8
+        for i, c in enumerate(codigos):
+            p.insert_text((38, y + 12 + i * 10), c, fontsize=7)
+        for i, d in enumerate(desc):
+            p.insert_text((67, y + 12 + i * 10), d, fontsize=7)
+        for i, o in enumerate(obs):
+            p.insert_text((420, y + 12 + i * 10), o, fontsize=7)
+        p.insert_text((223, y + 12), str(cant), fontsize=7)
+        for x, v in ((250, recl), (310, apr), (372, obj)):
+            p.insert_text((x, y + 12), _plata(v), fontsize=7)
+        y += alto
+        raya(y)
+    recl = reclamo.get("t_recl", sum(r[3] for r in reclamo["renglones"]))
+    apr = sum(r[4] for r in reclamo["renglones"])
+    obj = reclamo.get("t_obj", sum(r[5] for r in reclamo["renglones"]))
+    p.insert_text((38, y + 12), "Total", fontsize=7)
+    for x, v in ((250, recl), (310, apr), (372, obj)):
+        p.insert_text((x, y + 12), _plata(v), fontsize=7)
+    raya(y + 18)
+    p.insert_text((40, y + 40), f"Valor de Reclamación: ${_plata(recl)}", fontsize=7)
+    p.insert_text((40, y + 50), f"Valor objetado: ${_plata(obj)}", fontsize=7)
+    p.insert_text((40, y + 60), f"Valor Pagado: ${_plata(apr)}", fontsize=7)
+
+
+def _pdf(tmp_path: Path, reclamos: list[dict], nombre: str = "LIQ-20261023008200.pdf") -> Path:
+    doc = pymupdf.open()
+    carta = doc.new_page(width=595.5, height=842)
+    carta.insert_text((40, 60), "LIQUIDACION DE SINIESTROS SOAT", fontsize=9)
+    carta.insert_text((40, 80), "Nos permitimos informarle que hemos realizado un pago", fontsize=7)
+    for r in reclamos:
+        _pagina(doc, r)
+    ruta = tmp_path / nombre
+    doc.save(str(ruta))
+    doc.close()
+    return ruta
+
+
+# Un renglón: (código, [descripción], cant, reclamado, aprobado, objetado, [observación])
+_FENITOINA = (
+    "1551",
+    ["FENITOINA SODICA x 100 MG", "(EPAMIN) CAPSULA"],
+    3,
+    2400,
+    0,
+    2400,
+    [
+        "6072 >> Los cargos por medicamentos no son",
+        "pertinentes. >> Se objeta medicamento",
+        "(**FENITOINA SODICA x 100 MG **), no pertinente.",
+    ],
+)
+_TAC = (
+    "21708",
+    ["TOMOGRAFIA COMPUTARIZADA", "COLUMNA CERVICAL, DORSAL O", "LUMBAR (HASTA TRES ESPACIOS)"],
+    1,
+    711500,
+    0,
+    711500,
+    ["6082 >> Los cargos por ayudas diagnosticas", "no son pertinentes. >> Se objeta el TAC."],
+)
+_CATETER = (
+    "00010",
+    ["INSUMOS MEDICOS"],
+    1,
+    5800,
+    4412,
+    1388,
+    ["2063 >> Los cargos por materiales presentan", "diferencias. >> Se objeta MVC", "(**CATETER INTRAVENOSO 18**), se reconoce."],
+)  # fmt: skip
+_TOBRADEX = ("3207", ["TOBRAMICINA AL 3%"], 1, 18200, 18200, 0, [])
+
+
+def _dgh(lineas):
+    """{factura: [LineaDgh]}; cada línea es (factura, código, desc, cant, valor)."""
+    fuera: dict[str, list] = {}
+    for factura, codigo, desc, cant, valor in lineas:
+        fuera.setdefault(factura, []).append(
+            cd.LineaDgh(codigo, desc, "", "", "", "", "", cant, valor)
+        )
+    for ls in fuera.values():
+        peso, indice = cd.pesos_propios(ls), cd.indice_palabras(ls)
+        for x in ls:
+            x.pesos, x.indice = peso, indice
+    return fuera
+
+
+_LINEAS = [
+    (F, "20097693-5", "FENITOINA SODICA X 100 MG CAPSULA", 3, 2400),
+    (F, "879201", "TOMOGRAFIA COMPUTADA DE COLUMNA SEGMENTOS CERVICAL", 1, 711500),
+    (F, "FMQ0112", "CATETER INTRAVENOSO 18", 1, 5800),
+    (F, "230345-1", "TOBRAMICINA 3 MG + DEXAMETASONA 1 MG SOL. OFT", 1, 18200),
+    (F, "FMQ0158", "EQUIPO DE BOMBA DE INFUSION (ESTANDAR)", 1, 42800),
+]
+
+
+def _armar(tmp_path, renglones, lineas=None, factura=F):
+    reclamos = bot.leer_liquidaciones([_pdf(tmp_path, [{"factura": factura[:3] + factura[7:],
+                                                        "renglones": renglones}])])  # fmt: skip
+    objeciones = bot.objeciones_de(reclamos)
+    trazas: list[dict] = []
+    servicios = _dgh(lineas if lineas is not None else _LINEAS)
+    filas = bot.construir_filas(objeciones, _FECHA, servicios, trazas, [])
+    return reclamos, objeciones, filas, trazas
+
+
+# ─── La lectura del PDF ──────────────────────────────────────────────────────
+
+
+class TestLaLecturaDelPdf:
+    def test_lee_cada_renglon_completo_y_cuadra_con_sus_totales(self, tmp_path):
+        (r,) = bot.leer_liquidaciones([_pdf(tmp_path, [{"factura": "HUS554066",
+                                                        "renglones": [_FENITOINA, _TOBRADEX, _TAC]}])])  # fmt: skip
+        assert r["factura"] == F and r["siniestro"] == "14-2026-1"
+        assert [x["codigo"] for x in r["renglones"]] == ["1551", "3207", "21708"]
+        tac = r["renglones"][2]
+        assert tac["descripcion"].startswith("TOMOGRAFIA COMPUTARIZADA COLUMNA")
+        assert "(HASTA TRES ESPACIOS)" in tac["descripcion"], "las tres líneas son un renglón"
+        assert (tac["reclamado"], tac["aprobado"], tac["objetado"]) == (711500, 0, 711500)
+        assert tac["causal"] == "6082"
+        assert (r["t_reclamado"], r["t_objetado"]) == (732100, 713900)
+
+    def test_un_codigo_partido_en_dos_lineas_es_uno(self, tmp_path):
+        cirugia = (["14165A", "N"], ["REDUCCION ABIERTA FRACTURA"], 1, 411700, 333025, 78675,
+                   ["1231 >> Los cargos por procedimientos >>", "Facturan 14165 y soportan 13273."])  # fmt: skip
+        (r,) = bot.leer_liquidaciones([_pdf(tmp_path, [{"factura": "HUS552942",
+                                                        "renglones": [cirugia]}])])  # fmt: skip
+        assert r["renglones"][0]["codigo"] == "14165AN"
+
+    def test_si_no_cuadra_con_sus_totales_no_se_entrega_nada(self, tmp_path):
+        ruta = _pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_FENITOINA], "t_obj": 9999}])
+        with pytest.raises(ValueError, match="No se leyó bien"):
+            bot.leer_liquidaciones([ruta])
+
+    def test_varias_reclamaciones_en_un_pdf_y_la_repetida_se_lee_una_vez(self, tmp_path):
+        ruta = _pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_FENITOINA]},
+                               {"factura": "HUS551657", "siniestro": "14-2026-2", "renglones": [_TAC]}])  # fmt: skip
+        otra = _pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_FENITOINA]}], "OTRA.pdf")
+        avisos: list[str] = []
+        reclamos = bot.leer_liquidaciones([ruta, otra], avisos)
+        assert [r["factura"] for r in reclamos] == [F, F2]
+        assert any("dos veces" in a for a in avisos)
+
+    def test_un_pdf_que_no_es_una_liquidacion(self, tmp_path):
+        doc = pymupdf.open()
+        doc.new_page().insert_text((40, 60), "Objeción a Factura N° HUS0000548556", fontsize=9)
+        ruta = tmp_path / "otro.pdf"
+        doc.save(str(ruta))
+        with pytest.raises(ValueError, match="no parece una liquidación"):
+            bot.leer_liquidaciones([ruta])
+        assert not bot.es_liquidacion_mundial(ruta.read_bytes())
+        assert bot.es_liquidacion_mundial(_pdf(tmp_path, [{"factura": "HUS1234567",
+                                                           "renglones": [_TAC]}]).read_bytes())  # fmt: skip
+        assert not bot.es_liquidacion_mundial(b"%PDF-1.4 roto")
+
+    def test_las_letras_especiales_del_pdf(self):
+        assert bot._limpio("perঞnente diagnósঞco Arঠculo Radiograࣱa") == (
+            "pertinente diagnóstico Artículo Radiografía"
+        )
+
+    @pytest.mark.parametrize(
+        ("texto", "nombre"),
+        [
+            ("6063 >> x >> Se objeta MVC (**CATETER INTRAVENOSO 18**), se reconoce.", "CATETER INTRAVENOSO 18"),
+            ("1115 >> x >> Se objeta (n) (**elementos propios de sala de cirugía**), no.", ""),
+            ("6062 >> x >> Se objeta equipo de bomba, no pertinente.", "equipo de bomba"),
+            ("1065 >> x >> SE OBJETA MATERIAL DE OSTEOSÍNTESIS, IPS FACTURA SIN", ""),
+            ("6072 >> x >> Se objeta medicamento (**52 DEXTROSA AL 5% x 500 ML**), no.", "DEXTROSA AL 5% x 500 ML"),
+        ],
+    )  # fmt: skip
+    def test_el_item_que_nombra_la_observacion(self, texto, nombre):
+        assert bot.nombre_del_item({"texto": texto}) == nombre
+
+
+# ─── El código de glosa ──────────────────────────────────────────────────────
+
+
+class TestElCodigoDeGlosa:
+    def test_la_tabla_sale_del_catalogo_oficial(self):
+        """Ningún código inventado: todos están en el Manual Único de la Res. 2284."""
+        fuente = (
+            Path(__file__).resolve().parents[2] / "app/services/catalogo_glosas.py"
+        ).read_text(encoding="utf-8")
+        for causal, codigo in bot.CODIGO_DE_CAUSAL.items():
+            assert f'    "{codigo}":' in fuente, f"{causal} → {codigo} no está en el catálogo"
+
+    def test_las_que_ya_aprobo_yesid_para_axa_son_las_mismas(self):
+        """OT-05: medicamento no pertinente CL0701, MVC TA0701, material MVC
+        TA0601, material no pertinente CL0601, Art. 49 FA0502, ayuda
+        diagnóstica no pertinente CL0801, incluido en otro FA5802."""
+        t = bot.CODIGO_DE_CAUSAL
+        assert (t["6072"], t["2072"], t["2063"], t["6062"], t["1115"], t["6082"], t["1272"]) == (
+            "CL0701", "TA0701", "TA0601", "CL0601", "FA0502", "CL0801", "FA5802",
+        )  # fmt: skip
+
+    def test_una_causal_nueva_no_recibe_un_codigo_inventado(self, tmp_path):
+        nueva = ("1551", ["FENITOINA SODICA x 100 MG"], 3, 2400, 0, 2400,
+                 ["9999 >> Una causal que no está.", ">> Se objeta."])  # fmt: skip
+        _, objeciones, filas, trazas = _armar(tmp_path, [nueva])
+        assert filas[0]["CRNCONOBJ"] is None
+        assert "9999" in trazas[0]["aviso"]
+        avisos = bot.avisos_del_lote(objeciones, [], {})
+        assert any("sin código de glosa" in a and "9999" in a for a in avisos)
+
+
+# ─── El servicio de cada renglón ─────────────────────────────────────────────
+
+
+class TestElServicio:
+    def test_el_procedimiento_va_con_su_soat_y_el_medicamento_con_el_dgh(self, tmp_path):
+        _, _, filas, trazas = _armar(tmp_path, [_FENITOINA, _TOBRADEX, _TAC, _CATETER])
+        assert [(f["SLNSERPRO"], f["CRNCONOBJ"], f["CROVALOBJ"]) for f in filas] == [
+            ("20097693-5", "CL0701", 2400),
+            ("21708", "CL0801", 711500),
+            ("FMQ0112", "TA0601", 1388),
+        ], "lo aprobado sin objetar (TOBRADEX) no va"
+        assert "879201" in trazas[1]["servicio_dgh"], "el reporte dice cuál es en el DGH"
+        assert all(f["CTNCENCOS"] is None for f in filas)
+        assert {f["CROTIPOBJ"] for f in filas} == {2}, "CL y TA en la misma factura: MIXTA"
+
+    def test_las_partes_de_una_cirugia_van_con_la_cirugia(self):
+        o = {"codigo_mundial": "14165AN", "descripcion": "REDUCCION ABIERTA FRACTURA"}
+        assert bot.codigo_soat(o)[0] == "14165"
+        o = {"codigo_mundial": "2230CX", "descripcion": "BLEFARORRAFIA (CX) GRUPO 4"}
+        assert bot.codigo_soat(o)[0] == "2230"
+
+    def test_un_codigo_de_medicamento_de_mundial_no_es_un_soat(self):
+        for codigo, desc in (("3014", "CLORURO DE SODIO BP 0.9% x 500 ML BOLSA"),
+                             ("1551", "FENITOINA SODICA x 100 MG"), ("153", "CEFRADINA 1 GR"),
+                             ("00010", "INSUMOS MEDICOS")):  # fmt: skip
+            assert bot.codigo_soat({"codigo_mundial": codigo, "descripcion": desc}) == ("", "")
+
+    def test_el_insumo_generico_sin_nombre_cruza_por_lo_cobrado_y_va_a_revisar(self, tmp_path):
+        bomba = ("00010", ["INSUMOS MEDICOS"], 1, 42800, 0, 42800,
+                 ["6062 >> Los cargos por materiales >>", "(**elementos propios de sala**)."])  # fmt: skip
+        _, _, filas, trazas = _armar(tmp_path, [bomba])
+        assert filas[0]["SLNSERPRO"] == "FMQ0158"
+        assert trazas[0]["confianza"] != "ALTA" and "no nombra el ítem" in trazas[0]["aviso"]
+
+    def test_si_la_factura_tiene_un_solo_codigo_de_suministros_es_ese(self, tmp_path):
+        """La HUS0000551657 tiene en DGH todos sus medicamentos e insumos como
+        «MED MEDICAMENTO ANULAR»."""
+        lineas = [(F2, "MED", "MEDICAMENTO ANULAR", 1, 500000),
+                  (F2, "10A004", "INTERNACION COMPLEJIDAD ALTA", 1, 376900)]  # fmt: skip
+        reclamos, objeciones, filas, trazas = _armar(tmp_path, [_FENITOINA, _CATETER], lineas, F2)
+        assert [f["SLNSERPRO"] for f in filas] == ["MED", "MED"]
+        assert all("MEDICAMENTO ANULAR" in t["aviso"] for t in trazas)
+        avisos = bot.avisos_del_lote(objeciones, reclamos, _dgh(lineas))
+        assert any("MED «MEDICAMENTO ANULAR»" in a for a in avisos)
+
+    def test_lo_que_no_cruza_se_completa_y_nunca_queda_vacio(self, tmp_path):
+        raro = ("IC9999", ["Elemento que la factura no tiene"], 1, 7777, 0, 7777,
+                ["6062 >> Los cargos por materiales >>", "Se objeta elemento raro, no pertinente."])  # fmt: skip
+        _, _, filas, trazas = _armar(tmp_path, [raro])
+        assert filas[0]["SLNSERPRO"], "DGH-06: nunca vacío"
+        assert filas[0]["SLNSERPRO"] in {x[1] for x in _LINEAS}, "y sale de la factura"
+        assert trazas[0]["confianza"] == "BAJA" and "lo completó el bot" in trazas[0]["aviso"]
+
+    def test_un_insumo_nunca_cae_en_un_procedimiento(self, tmp_path):
+        cateter = ("IC2920", ["Cateter insyte 18,20,22 unidad"], 1, 711500, 0, 711500,
+                   ["6062 >> x >>", "Se objeta cateter, no pertinente."])  # fmt: skip
+        _, _, filas, _ = _armar(tmp_path, [cateter])
+        assert filas[0]["SLNSERPRO"] != "879201", "vale lo mismo que el TAC, pero no es un TAC"
+
+
+# ─── El archivo y la pantalla ────────────────────────────────────────────────
+
+
+def _export_dgh(ruta: Path, lineas) -> Path:
+    wb = openpyxl.Workbook()
+    wb.active.append(["SERVICIOS DGH", "DESCRIPCION INSTITUCIONAL", "SLNSERPRO_CUPS",
+                      "DESCRIPCION CUPS", "CODIGO_MEDICAMENTO", "FACTURA", "aaa",
+                      "CAT_SERVICIOS", "Vr_SERVICIO", "SALDO_FACT"])  # fmt: skip
+    for factura, codigo, desc, cant, valor in lineas:
+        wb.active.append([codigo, desc, codigo, desc, "", factura, None, cant, valor, 1])
+    wb.save(str(ruta))
+    return ruta
+
+
+def test_por_la_linea_de_comandos_cuadra_y_cumple_las_reglas(tmp_path):
+    pdf = _pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_FENITOINA, _TOBRADEX, _TAC]}])
+    dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS)
+    salida, cruce = tmp_path / "O.xlsx", tmp_path / "C.xlsx"
+    assert bot.main(["--pdf", str(pdf), "--servicios-dgh", str(dgh), "--salida", str(salida),
+                     "--reporte-cruce", str(cruce), "--fecha", "2026-10-28"]) == 0  # fmt: skip
+    ws = openpyxl.load_workbook(str(salida)).active
+    cols = [c.value for c in ws[1]]
+    assert len(cols) == 16 and cols[12] == "CTNCENCOS"
+    filas = [dict(zip(cols, r, strict=True)) for r in ws.iter_rows(min_row=2, values_only=True)]
+    assert sum(f["CROVALOBJ"] for f in filas) == 713900
+    assert {f["CDCONSEC"] for f in filas} == {"1"}
+    assert all(f["CDFECDOC"].date() == dt.date(2026, 10, 28) for f in filas)
+    assert {"CRUCE", "REVISAR", "RESUMEN"} <= set(openpyxl.load_workbook(str(cruce)).sheetnames)
+
+
+class TestLaPantalla:
+    def test_reconoce_la_liquidacion_y_un_pdf_que_no_es_suyo_sigue_siendo_de_emssanar(
+        self, tmp_path
+    ):
+        from app.services import objeciones_dgh_service as svc
+
+        mundial = _pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_TAC]}]).read_bytes()
+        assert svc.detectar_entidad(mundial).id == "mundial"
+        assert svc.detectar_entidad(b"%PDF-1.4 cualquier cosa").id == "emssanar"
+
+    def test_de_punta_a_punta(self, tmp_path):
+        from app.services import objeciones_dgh_service as svc
+
+        uno = _pdf(
+            tmp_path, [{"factura": "HUS554066", "renglones": [_FENITOINA, _TAC]}]
+        ).read_bytes()
+        pdfs = [uno, uno]  # el mismo PDF subido dos veces
+        dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS).read_bytes()
+        r = svc.procesar(pdfs, dgh, fecha="2026-10-28")
+        assert r.entidad_id == "mundial" and r.objeciones == 2, "la factura repetida se lee una vez"
+        assert r.reglas_ok, r.fallas_reglas
+        assert r.nombre_objeciones == "OBJECIONES_SEGUROS MUNDIAL_28102026.xlsx"
+        ws = openpyxl.load_workbook(io.BytesIO(r.objeciones_xlsx)).active
+        assert [c.value for c in ws["K"]][1:] == ["20097693-5", "21708"]
+
+
+# ─── Lo que encontró la revisión independiente (28-10-2026) ─────────────────
+
+
+class TestLoQueEncontroLaRevision:
+    def test_el_renglon_partido_entre_dos_paginas_con_el_pedazo_del_codigo(self, tmp_path):
+        """El 14165CX de la HUS552942 empieza en la página 4 y sigue en la 5,
+        con la «X» del código abajo: se perdía la razón de MUNDIAL."""
+        reclamo = {"renglones": [{"codigo": "14165C", "descripcion": "REDUCCION ABIERTA",
+                                  "texto": "1231 >> Los cargos por procedimientos", "causal": "1231"}]}  # fmt: skip
+        bordes = [30.0, 64.0, 212.0, 237.0, 297.0, 357.0, 417.0]
+        palabras = [
+            (38, 100, "X"),
+            (67, 100, "FRACTURA"),
+            (420, 100, "Facturan"),
+            (440, 100, "14165"),
+        ]
+        bot._leer_renglon(palabras, bordes, reclamo, 5)
+        (r,) = reclamo["renglones"]
+        assert r["codigo"] == "14165CX"
+        assert r["texto"].endswith("Facturan 14165") and r["descripcion"].endswith("FRACTURA")
+
+    def test_la_letra_fi_al_final_de_la_linea(self):
+        assert bot._ligadura_partida("examenfí sico y lesiones") == "examen físico y lesiones"
+        assert bot._ligadura_partida("Radiografía de pie") == "Radiografía de pie"
+
+    @pytest.mark.parametrize(
+        ("causal", "descripcion", "detalle", "es_servicio", "codigo"),
+        [
+            ("1115", "POTASIO", "No se reconocen, incluidos en estancia de uci", True, "FA0105"),
+            ("1115", "INSUMOS MEDICOS", "elementos propios de sala, art.49", False, "FA0502"),
+            ("2012", "CONSULTA DE URGENCIAS MEDICAS", "Se objeta MVC", True, "TA0201"),
+            ("2012", "OBSERVACION", "mayor de 6 horas", True, "TA0101"),
+            ("6062", "OTROS CONCEPTOS", "GLUCOMETRIA no pertinente", True, "CL0801"),
+            ("6062", "INSUMOS MEDICOS", "equipo de bomba no pertinente", False, "CL0601"),
+            ("1231", "REDUCCION ABIERTA", "Facturan 14165 y soportan 13273", True, "FA5801"),
+        ],
+    )  # fmt: skip
+    def test_el_codigo_sigue_al_servicio_cuando_la_causal_habla_de_otro(
+        self, causal, descripcion, detalle, es_servicio, codigo
+    ):
+        o = {"causal": causal, "descripcion": descripcion, "detalle": detalle}
+        assert bot.codigo_de_glosa(o, es_servicio) == codigo
+
+    def test_si_ningun_suministro_alcanza_no_se_escoge_el_mas_barato(self):
+        lineas = _dgh([(F, "FMQ2048-1", "TAPABOCAS DESECHABLE", 1, 500),
+                       (F, "FMO00527", "TORNILLO TIPO HERBERT", 1, 650700)])[F]  # fmt: skip
+        o = {"descripcion": "LIGAMENTORRAFIA", "reclamado": 662100, "valor": 662100}
+        elegido, por_que = bot._completar(o, "", lineas)
+        assert elegido.codigo == "FMO00527" and "menos de lo objetado" in por_que
+
+    def test_un_medicamento_con_codigo_que_no_tiene_forma_de_medicamento(self):
+        """MG0038 LIDOCAINA o 150101 ENSURE: los trae el export con código de
+        medicamento, aunque su código parezca de un procedimiento."""
+        linea = cd.LineaDgh("150101", "ENSURE", "", "", "", "150101", "", 1, 5000)
+        assert bot.es_suministro(linea)
+        assert not bot.es_suministro(cd.LineaDgh("890602", "CUIDADO", "", "", "", None, "", 1, 1))
+
+    def test_una_cirugia_sin_su_parte_va_con_su_soat_si_la_factura_la_tiene(self):
+        lineas = _dgh([(F, "817204", "LIGAMENTORRAFIA O REINSERCION DE LIGAMENTOS VIA ABIERTA",
+                        1, 662100)])[F]  # fmt: skip
+        o = {"codigo_mundial": "14332", "descripcion": "LIGAMENTORRAFIA O REINSERCION LIGAMENTOS"}
+        assert bot.codigo_soat(o, lineas)[0] == "14332"
+
+    def test_una_factura_sin_suministros_igual_no_queda_vacia(self, tmp_path):
+        lineas = [(F, "883909", "RESONANCIA MAGNETICA CON ANGIOGRAFIA", 1, 3139400)]
+        _, _, filas, trazas = _armar(tmp_path, [_CATETER], lineas)
+        assert filas[0]["SLNSERPRO"] == "883909" and trazas[0]["confianza"] == "BAJA"
+
+    def test_dos_liquidaciones_distintas_de_la_misma_factura_paran_todo(self, tmp_path):
+        una = _pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_FENITOINA]}])
+        otra = _pdf(tmp_path, [{"factura": "HUS554066", "siniestro": "14-2026-9",
+                                "renglones": [_TAC]}], "RELIQ.pdf")  # fmt: skip
+        with pytest.raises(ValueError, match="dos liquidaciones distintas"):
+            bot.leer_liquidaciones([una, otra])
+
+    def test_el_item_despues_de_elementos_propios_de_sala(self):
+        texto = (
+            "1115 >> x >> Se objeta (n) (**elementos propios de sala de cirugía BAYONETA**), no."
+        )
+        assert bot.nombre_del_item({"texto": texto}) == "BAYONETA"
+        texto = "6072 >> x >> Se objeta medicamento (**FENITOINA x 100 MG (EPAMIN) **), no."
+        assert bot.nombre_del_item({"texto": texto}) == "FENITOINA x 100 MG (EPAMIN)"

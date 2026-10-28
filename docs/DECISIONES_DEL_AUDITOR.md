@@ -844,7 +844,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   un servicio de la misma factura, marcado en REVISAR: «no puede ir ninguna celda
   de SLNSERPRO vacía, por eso le envié los archivos necesarios para analizar la
   glosa y colocar el servicio». Ya lo cumplen los bots del ADRES (el de la base),
-  COOSALUD, NORSALUD, FAMILIAR y AXA. Todavía dejan la celda en blanco los de
+  COOSALUD, NORSALUD, FAMILIAR, AXA y SEGUROS MUNDIAL. Todavía dejan la celda en blanco los de
   FAMISANAR, MUTUAL, SALUD TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario,
   VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
@@ -935,7 +935,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   correr (CO-25). → *Sin preguntar:* decir en una línea si el trámite queda para
   después. *(09-10-2026 · chat L3213)*
 - **DGH-16 · Pantalla «Objeciones DGH».** Está bien que no procese a ciegas un
-  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 14).
+  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 15).
   Si una entidad cambió los nombres de las columnas, se agregan los nuevos sin
   quitar los viejos. La entidad también se puede escoger a mano. → *Sin
   preguntar:* hacerlo con el lote real que trajo. *(08-09 a 08-10-2026 ·
@@ -1512,6 +1512,25 @@ fue precisando. Lo propio de cada entidad está en su frente.
   día, al ver el archivo: «en mutual la glosa esta por 23.595.888 y el archivo
   que usted me entrego da menos» —era AXA—. Cómo se completa lo propuso
   Claude.)*
+- **OT-07 · SEGUROS MUNDIAL (SOAT): la liquidación en PDF.** MUNDIAL manda
+  la liquidación de siniestros SOAT en PDF («LIQ-…»), con varias
+  reclamaciones por PDF y todos los renglones de cada cuenta. Del pedido del
+  28-10-2026 salen tres cosas:
+  - los nombres de los archivos: «OBJECIONES_SEGUROS MUNDIAL_[Fecha].xlsx» y
+    «CRUCE_SEGUROS MUNDIAL_[Fecha].xlsx», con su hoja REVISAR;
+  - las reglas de siempre: el cruce por puntaje, CROTIPOBJ por factura y
+    CTNCENCOS vacía;
+  - «Mantén TODOS los renglones».
+
+  El mismo pedido decía «dejando SLNSERPRO vacío en los que no logres cruzar
+  con seguridad». Eso es lo que se hacía antes del 17-09, y desde ese día vale
+  DGH-06: DGH rechaza el archivo con la celda vacía. Así que lo que no cruza se
+  completa con un servicio de la misma factura y va a REVISAR, y se le avisó.
+  Lo pasó por el botón «Objeciones DGH» y no pasó: el botón tomaba todo PDF
+  como de EMSSANAR. → *Sin preguntar:* `tools/organizar_objeciones_mundial.py`
+  o el botón, que desde el 28-10 reconoce la liquidación por su texto. Los
+  códigos de glosa y el SOAT en los procedimientos están pendientes (P-124).
+  *(28-10-2026 · chat de ese día)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -2928,6 +2947,54 @@ aquí y pasa a su frente.
 
   *Mientras tanto:* solo se avisa; no se saca ni se cambia ningún renglón.
   *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
+
+- **P-124 · SEGUROS MUNDIAL: el código de glosa, el SOAT y el «MED».**
+  MUNDIAL manda la causal con el código viejo de la Res. 3047, de cuatro
+  cifras (6072, 2063…), y DGH usa el de la 2284.
+
+  *Mientras tanto (lo propuso Claude, 28-10-2026):*
+  - **Los códigos de glosa** salen de la tabla `CODIGO_DE_CAUSAL` del bot,
+    con códigos del catálogo oficial (`app/services/catalogo_glosas.py`):
+
+    | Causal | Código | Qué dice |
+    |---|---|---|
+    | 1065 | SO0601 | osteosíntesis sin el detalle del proveedor |
+    | 1115 | FA0502 | incluido en derechos de sala |
+    | 1116 | FA0105 | incluido en la estancia |
+    | 1272 | FA5802 | incluido en otro procedimiento |
+    | 2012 | TA0101 | tarifa de estancia u observación |
+    | 2063 | TA0601 | MVC de materiales |
+    | 2072 | TA0701 | MVC de medicamentos |
+    | 2084 | TA0801 | tarifa de apoyo diagnóstico |
+    | 5072 | CO0701 | medicamento sin relación con el siniestro |
+    | 6012 | CL0101 | estancia no pertinente |
+    | 6022 | CL0201 | interconsulta no pertinente |
+    | 6062 | CL0601 | material no pertinente |
+    | 6072 | CL0701 | medicamento no pertinente |
+    | 6082 | CL0801 | apoyo diagnóstico no pertinente |
+
+    Las siete que coinciden con AXA usan el mismo código que Yesid aprobó
+    allá (OT-05). La 1231 («facturan un código y soportan otro») no tiene
+    equivalente claro: va con FA5801, y la otra opción es TA5801.
+
+    Cuando MUNDIAL usa la causal en otro servicio del que nombra, el código
+    sigue al servicio, y el renglón va a REVISAR:
+    - 1115 en laboratorios «incluidos en la estancia de UCI» → FA0105;
+    - 2012 en una consulta de urgencias → TA0201;
+    - 6062 en la glucometría → CL0801.
+
+    Esto último salió de la revisión independiente del mismo día.
+  - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
+    estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
+    como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con
+    el código de la cirugía. Falta un cargue de MUNDIAL que lo confirme.
+  - **La factura con el código MED.** La HUS0000551657 tiene en DGH los 92
+    medicamentos e insumos con el código MED «MEDICAMENTO ANULAR», por
+    $1.145.408. Van con ese código, que es el único que la factura tiene, y
+    se avisa. Hay que mirar en DGH si están anulados.
+
+  *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf` ·
+  decide Yesid)*
 
 ### Dispensario / SIMED
 
