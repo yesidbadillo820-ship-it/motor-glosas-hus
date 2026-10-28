@@ -2531,7 +2531,7 @@ preguntarle a los PDF (MP-09).
     seguro»*): vale solo la página **titulada** EPICRISIS, como lo dijo Yesid. Hasta ese día también valía una nota que la
     mencionaba («SE DA EGRESO. SE ENTREGA EPICRISIS…»), y con eso se quitaba el
     «NO RADICAR». Ahora esa nota no se cita, y el «NO RADICAR» se queda. Y si en
-    Y: está el EPI, se nombra el EPI, no el HEV (P-124).
+    Y: está el EPI, se nombra el EPI, no el HEV (P-130).
 
   **Lo que decidió Yesid el 28-10-2026, después de tres rondas de revisión**
   (Claude le mostró que reconocer «el título» sin CUPS falla con listas y
@@ -2605,7 +2605,7 @@ preguntarle a los PDF (MP-09).
     de 225 anchos «EPICRISIS» quedaba al comienzo de un renglón. También pasaban
     los campos «EPICRISIS: PENDIENTE POR REALIZAR» o «CONSENTIMIENTO INFORMADO: NO
     FIRMADO». Ahora la pantalla lee cómo está armada la página y solo cuenta un
-    renglón que es el título (P-124). Y el «NO RADICAR» se quita solo si el
+    renglón que es el título (P-130). Y el «NO RADICAR» se quita solo si el
     escrito final dice que la epicrisis obra en esa página: nombrar la hoja para
     otra cosa no basta.
 
@@ -3958,7 +3958,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   *Mientras tanto:* así. Lo que lee la IA (TA-G01, las cláusulas de tarifa) no
   se tocó: es de Jurídica (P-47). *(27-10-2026 · lo propuso Claude · confirma
   Yesid)*
-- **P-124 · Qué documentos busca «Analizar glosa» para nombrarlos con su
+- **P-130 · Qué documentos busca «Analizar glosa» para nombrarlos con su
   página (MP-13).** Se buscan:
   - los 8 del bot, con sus mismos títulos: la descripción quirúrgica, la orden
     médica, el reporte de resultado, la nota de ingreso, las notas de
@@ -4036,7 +4036,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   - un error de tiempo del servidor en un PDF cuenta como «no se pudo abrir»
     también para la glosa que esperaba esa misma lectura, y sigue con los demás.
 
-  Leer cómo está armada cada página (P-124) costaba más: los mismos 25 PDF de
+  Leer cómo está armada cada página (P-130) costaba más: los mismos 25 PDF de
   prueba (865 páginas) pasaban de 1,7–1,8 s a 2,8–3,2 s. *Ya no aplica:* desde
   la simplificación del 28-10 la pantalla lee los PDF planos, como el bot.
 

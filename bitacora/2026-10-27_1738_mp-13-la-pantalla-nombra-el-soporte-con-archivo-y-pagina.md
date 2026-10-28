@@ -35,8 +35,10 @@ En \\Prime falta medirlo: el registro del motor lo dice en cada glosa («[SOPORT
 
 **Falta el caso real** (mandamiento 12).
 
+**Cambio de número (28-10).** La primera pregunta de este frente se llamaba P-124, pero ese número ya lo tenía SEGUROS MUNDIAL, de otro chat fusionado el mismo día. Pasó a ser **P-130**; P-125 a P-129 no cambian.
+
 #### PENDIENTE
-- **P-124 a P-127** en la sección 7 de `docs/DECISIONES_DEL_AUDITOR.md`, las cuatro «lo propuso Claude»: qué documentos busca la pantalla, cuánto se lee de Y: en cada glosa, qué hacer con un soporte que está en Y: con su propio archivo pero escaneado, y la epicrisis hallada dentro de un archivo que no es el HEV.
+- **P-125 a P-127 y P-130** en la sección 7 de `docs/DECISIONES_DEL_AUDITOR.md`, las cuatro «lo propuso Claude»: qué documentos busca la pantalla, cuánto se lee de Y: en cada glosa, qué hacer con un soporte que está en Y: con su propio archivo pero escaneado, y la epicrisis hallada dentro de un archivo que no es el HEV.
 - **P-128 y P-129** (cuarta revisión del 28-10): si se frena la ubicación que escribe la IA en una glosa que no busca en Y:, y si el folio del mapa del auditor forense sigue sin frenar, como quedó.
 - **Lo que no cuadra (se le avisa a Yesid):** con un EPI escaneado, el escrito ofrece la epicrisis («PONE A DISPOSICIÓN») mientras la «Relación de soportes aportados» la lista como aportada. Es lo que manda P-117 (sin página, MG-02), y es P-126.
 - **Riesgos que solo se ven con el caso real:**
@@ -184,7 +186,7 @@ Dos revisores leyeron la simplificación buscando qué falla, y probaron cada ca
   ```
   Luego, en «Analizar glosa», se analiza una glosa SO del lote del 26-10 que el bot ya citó (hoja SOPORTES CITADOS de `REVISION_SOPORTES_26OCT_B`). Debe citar el mismo archivo y la misma página que el bot. Hay que fijarse en que no salga «Un hallazgo GRAVE en la revisión de citas» y en los segundos de `[SOPORTES-PAGINAS]` en el registro. El papel que salga se graba con `tools/grabar_caso_real.py --salida "D:\…\caso.json"` (fuera de `C:\motor-glosas\repo`).
 - En el caso real, mirar también una SO de epicrisis con la factura sin EPI: el escrito la ofrece, queda el «NO RADICAR» y la pantalla dice en qué páginas del HEV puede estar.
-- Pasar P-124 a P-129 a Yesid, una vez. P-128 (el freno en una glosa que no busca en Y:) y P-129 (el folio del mapa forense) son de la cuarta revisión del 28-10.
+- Pasar P-125 a P-130 a Yesid, una vez. P-128 (el freno en una glosa que no busca en Y:) y P-129 (el folio del mapa forense) son de la cuarta revisión del 28-10.
 
 #### CHANGELOG
 - `app/services/ubicacion_soportes.py`: recibe la búsqueda de P-117, con el mismo texto y la misma lógica (`TERMINOS_DE_LOS_DOCUMENTOS`, `PREFIJOS_DE_LOS_DOCUMENTOS`, `SOPORTE_GENERICO`, `ubicar_en_los_pdf`, `vale_por_el_archivo`, `como_se_hallo`, `leer_pdfs`, las oraciones). El catálogo del bot va por defecto. Nuevo para la pantalla: `DOCUMENTOS_DE_LA_PANTALLA` (13), `documentos_que_busca_la_pantalla`, `hay_que_buscar`, `leer_los_radicados` (topes por entorno `GLOSA_NOMBRAR_SOPORTES_MAX_PDF` y `GLOSA_NOMBRAR_SOPORTES_SEGUNDOS`, caché `lru_cache(64)` solo en memoria, un candado para PyMuPDF), `ubicar_para_la_pantalla`, `instruccion_para_la_ia`, `paginas_como_evidencia`, `con_las_citas`, `lo_que_suple` y `nota_de_lo_que_suple`. Se retiran `TERMINOS_POR_DOCUMENTO`, `ubicar_documentos`, `parrafo_ubicacion_soportes` y `documentos_que_pide_la_glosa` (V2, 03-09). El módulo sigue sin importar pydantic ni el motor web arriba (una prueba lo vigila).
@@ -196,7 +198,7 @@ Dos revisores leyeron la simplificación buscando qué falla, y probaron cada ca
 - `static/index.html`: `renderSoportesCitados` (bloque «Lo que el escrito cita», `no-print`, solo variables de color), `renderEvidenciaSoportes(ev, sc)` (sin el panel de siempre, una tarjeta mínima que tampoco se imprime) y el remate verde.
 - `glosa_service`: el freno «EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ» lee el argumento sin `_parrafo_de_citas` (`ubicacion_soportes.parrafo_que_agrega` y `sin_el_parrafo`).
 - Pruebas: nuevas `tests/test_services/test_la_pantalla_nombra_el_soporte_con_su_pagina.py` (51), `tests/test_frontend/test_la_pantalla_dice_donde_esta_el_soporte.py` (12) y `tests/test_tools/test_el_bot_y_la_pantalla_buscan_igual.py` (5); reescrita `tests/test_services/test_folios_reales_en_pdf.py` (de la frase V2 a la de P-117); en `test_el_auditor_ve_que_soporte_le_falta.py` solo cambió la cadena que busca el llamado; en `test_el_dictamen_no_inventa_folios.py` la guardiana «la evidencia se arma en un solo lugar» ahora admite una sola suma más, la de `paginas_como_evidencia` (la página que ubicó el motor), y nada más. Las del bot y el juego dorado no se tocaron.
-- Documentos: `docs/DECISIONES_DEL_AUDITOR.md` (MP-13 y P-124 a P-127), `docs/PLAN_MOTOR_OCTUBRE_2026.md` y `docs/ENTREGA_MODULO_GLOSAS_DISPENSARIO_SIMED.md`.
+- Documentos: `docs/DECISIONES_DEL_AUDITOR.md` (MP-13, P-125 a P-127 y P-130), `docs/PLAN_MOTOR_OCTUBRE_2026.md` y `docs/ENTREGA_MODULO_GLOSAS_DISPENSARIO_SIMED.md`.
 - Batería entera en la copia aislada: `pytest -x -q -n 8` → 23.102 passed, 55 skipped, 0 failed (449,9 s). `ruff format --check .` y `ruff check . --select F,W6`, limpios.
 - Revisión en contra (28-10):
   - `ubicacion_soportes.py`:
