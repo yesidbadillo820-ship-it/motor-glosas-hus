@@ -2974,6 +2974,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
   border:0;border-radius:999px;background:var(--bg-subtle);font-size:.78rem}
 #p-analizar #pa-preview-vivo .pa-prev-row .value{font-weight:600}
 #p-analizar #pa-preview-vivo .pa-prev-row.pa-sin-dato{display:none}
+/* El aviso del valor objetado que parece bajo (28-10-2026): renglón entero. */
+#p-analizar #pa-preview-vivo .pa-prev-aviso{flex-basis:100%}
 
 /* Atajos debajo de la caja, como las sugerencias de Claude */
 .pa-accesos{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem;margin-top:.4rem}
@@ -36020,6 +36022,14 @@ function paRenderPreview(d){
       filas.push(paPrevRow('Lo cobrado contra lo pactado',
         (cif.relacion === 'IGUAL' ? 'Igual' : 'Menor') + ': según la propia glosa, no hay mayor valor cobrado', false));
     }
+  }
+  // 28-10-2026 (prueba a mano de Yesid, caso 2): «$ 640.00» para una resonancia
+  // se lee $ 640. La cifra se queda; si parece que le faltan los miles para ese
+  // CUPS, el servidor lo dice y aquí se pinta, con la palabra «Revise». No va al
+  // papel.
+  if(d.aviso_valor_objetado){
+    filas.push('<div class="pa-aviso pa-aviso-revisar pa-prev-aviso" role="status">⚠ '
+      + escHtml(d.aviso_valor_objetado) + '</div>');
   }
   detec.innerHTML = filas.join('');
 

@@ -3957,6 +3957,18 @@ async def preview_glosa(
 
     cups, descripcion = _extraer_cups_servicio(texto, "")
 
+    # 28-10-2026 (prueba a mano de Yesid, caso 2): «$ 640.00» para una resonancia
+    # se lee $ 640. La cifra no se cambia; si parece que le faltan los miles para
+    # ese CUPS (o frente a lo facturado), la pantalla lo avisa. No va al papel.
+    from app.services.tarifas_oficiales import aviso_valor_objetado_bajo
+
+    try:
+        aviso_valor = aviso_valor_objetado_bajo(
+            valores.get("objetado", 0) or 0, cups, valores.get("facturado", 0) or 0
+        )
+    except Exception:  # noqa: BLE001 — un aviso nunca tumba la vista previa
+        aviso_valor = ""
+
     contrato_info = None
     eps_para_contrato = eps_form or eps_detectada
     if eps_para_contrato:
@@ -4002,6 +4014,8 @@ async def preview_glosa(
         "objetado_del_freno": objetado_del_texto(texto),
         "valor_facturado": valores.get("facturado", 0) or 0,
         "valor_reconocido": valores.get("reconocido", 0) or 0,
+        # «Revise el valor objetado: $ 640 parece bajo para…» o "" (28-10-2026).
+        "aviso_valor_objetado": aviso_valor,
         "eps_detectada": eps_detectada,
         "cups": cups,
         "descripcion_servicio": descripcion,

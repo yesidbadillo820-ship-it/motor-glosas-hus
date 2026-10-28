@@ -18355,6 +18355,7 @@ class GlosaService:
                     NO_AFIRMAR_SIN_FECHA,
                     TARIFA_SIN_FECHA,
                 )
+                from app.services.glosa_ia_prompts import el_contrato_rige as _rige_v
                 from app.services.glosa_ia_prompts import get_contrato as _get_ctr_v
 
                 from app.services.glosa_ia_prompts import (
@@ -18378,7 +18379,78 @@ class GlosaService:
                     str(locals().get("codigo_det") or ""),
                     str(locals().get("texto_ia") or texto_base or ""),
                 )
-                if _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
+
+                # 09-10-2026 (batería 71cab92a, C07): sin fecha, la IA ya no
+                # recibe la ficha sino «NO AFIRMAR (FALTA LA FECHA…)», y eso
+                # devuelve en las casillas. Se pisan igual, pero no se anota
+                # que el dictamen afirmaba algo: no afirmó nada. Tampoco si
+                # devolvió lo mismo que va al papel.
+                def _no_afirmo(casilla: str) -> bool:
+                    _c = str(casilla or "").upper()
+                    return any(
+                        marca in _c
+                        for marca in (
+                            NO_AFIRMAR_SIN_FECHA,
+                            CONTRATO_SIN_FECHA,
+                            TARIFA_SIN_FECHA,
+                        )
+                    )
+
+                # 14-10-2026 (batería b5dd0fd1, H17 a) y 28-10-2026 (prueba a mano
+                # de Yesid, caso 3). En una causal que no toca el contrato ni la
+                # tarifa, el BLOQUE 1 le pide a la IA dejar vacías <contrato> y
+                # <tarifa> (MG-06), y el papel las llevaba igual cuando la IA no
+                # obedecía. Hasta el 28-10 el motor solo las vaciaba sin la fecha
+                # y con el contrato ya terminado (N15, FA0201 de COMPENSAR, salía
+                # «CONTRATO CON VIGENCIA TERMINADA» y «SE LIQUIDA A SOAT PLENO»).
+                # En el caso 3 (FA0201 de FAMISANAR, cobro doble) el contrato rige
+                # y el papel salió con «Contrato: SIN CONTRATO PACTADO», mientras
+                # la pantalla mostraba «Contrato vigente: CONTRATO
+                # S-13-1-03-1-04958». Ahora se vacían en toda causal que no toca
+                # el contrato, con fecha o sin ella: el recuadro dice lo mismo
+                # que el escrito, que en esa causal no habla del contrato.
+                #
+                # 14-10-2026 (R-05 de la revisión en contra): las dos casillas
+                # se vacían SIEMPRE, no solo cuando traen la marca. Si la IA
+                # escribía «CONTRATO CSS009-2024 VIGENTE», esa afirmación llegaba
+                # al recuadro del papel (MG-06).
+                _toca_la_causal = _toca_v(codigo_det, texto_ia or texto_base)
+                if not _toca_la_causal:
+                    # La nota, solo si la casilla afirmaba algo (un número, un
+                    # contrato vigente, que no lo hay, o una tarifa), no si decía
+                    # «NO APLICA».
+                    if any(
+                        not _no_afirmo(_c)
+                        and re.search(
+                            r"\d|VIGENTE|PACTAD|SOAT|UVB|%|CONTRATO", str(_c or "").upper()
+                        )
+                        for _c in (contrato_ia, tarifa_ia)
+                    ):
+                        _correcciones_previas.append(
+                            "El recuadro traía el contrato o la tarifa en una causal "
+                            "que no es de contrato ni de tarifa: esas casillas se "
+                            "dejaron vacías, como el escrito, que no habla del contrato."
+                        )
+                    contrato_ia = tarifa_ia = ""
+                elif _rige_v(_ficha_vig) and re.search(
+                    r"\bSIN\s+CONTRATO|\bNO\s+(?:EXISTE|HAY|MEDIA)\s+(?:UN\s+)?CONTRATO"
+                    r"|\bAUSENCIA\s+DE\s+CONTRATO",
+                    str(contrato_ia or "").upper(),
+                ):
+                    # 28-10-2026 (prueba a mano de Yesid, caso 3): en una causal de
+                    # contrato o de tarifa, la casilla no puede decir que no hay
+                    # contrato cuando el motor tiene el que rige y la pantalla lo
+                    # muestra: dice el de la ficha del motor, con su tarifa. Sin la
+                    # fecha y con el contrato terminado no se llega aquí: esa
+                    # ficha no rige y la casilla dice «NO DETERMINADO» (abajo).
+                    contrato_ia = str(_ficha_vig.get("numero") or "")
+                    tarifa_ia = str(_ficha_vig.get("tarifa") or "")
+                    _correcciones_previas.append(
+                        "El recuadro decía que no hay contrato, y el motor tiene el "
+                        "contrato que rige con esta entidad: la casilla dice "
+                        f"«{contrato_ia}», con su tarifa."
+                    )
+                elif _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
                     # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
                     # H17): «El recuadro dice "no determinado (falta la fecha del
                     # servicio)", sin liquidación.» Esta ficha solo se arma sin la
@@ -18389,59 +18461,11 @@ class GlosaService:
                     # contrato que terminó y lo que pactaba) lo sigue diciendo el
                     # aviso del auditor, «FALTA LA FECHA DEL SERVICIO…», que no se
                     # radica. Qué tarifa rige y la cuenta no cambian (MG-06, P-43).
+                    # La causal toca el contrato (la que no, ya se vació arriba): sin
+                    # la fecha las casillas dicen «NO DETERMINADO (FALTA LA FECHA
+                    # DEL SERVICIO)» (decisión de Yesid del 14-10, arriba).
                     _num_ficha = CONTRATO_SIN_FECHA
                     _tar_ficha = TARIFA_SIN_FECHA
-
-                    # 09-10-2026 (batería 71cab92a, C07): sin fecha, la IA ya no
-                    # recibe la ficha sino «NO AFIRMAR (FALTA LA FECHA…)», y eso
-                    # devuelve en las casillas. Se pisan igual, pero no se anota
-                    # que el dictamen afirmaba algo: no afirmó nada. Tampoco si
-                    # devolvió lo mismo que va al papel.
-                    def _no_afirmo(casilla: str) -> bool:
-                        _c = str(casilla or "").upper()
-                        return any(
-                            marca in _c
-                            for marca in (
-                                NO_AFIRMAR_SIN_FECHA,
-                                CONTRATO_SIN_FECHA,
-                                TARIFA_SIN_FECHA,
-                            )
-                        )
-
-                    # 14-10-2026 (batería b5dd0fd1, H17 a). En una causal que no
-                    # toca el contrato ni la tarifa (N15, FA0201 de COMPENSAR, sin
-                    # fecha) el recuadro del papel salía con «CONTRATO CON VIGENCIA
-                    # TERMINADA» y «SE LIQUIDA A SOAT PLENO»; con fecha, la misma
-                    # glosa sale sin esos renglones, porque el BLOQUE 1 pide dejarlos
-                    # vacíos. Ahora sale igual sin fecha (MG-06): no se pisan con la
-                    # ficha, y la marca para la IA, si la devolvió, no llega al
-                    # papel. En las causales de tarifa sin fecha las casillas dicen
-                    # «NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)» (decisión de
-                    # Yesid del 14-10, arriba).
-                    #
-                    # 14-10-2026 (R-05 de la revisión en contra): las dos casillas
-                    # se vacían SIEMPRE, no solo cuando traen la marca. Si la IA
-                    # escribía «CONTRATO CSS009-2024 VIGENTE», antes la ficha lo
-                    # tapaba y quedaba la nota de corrección; con el arreglo de
-                    # arriba esa afirmación llegaba al recuadro del papel, y sin
-                    # fecha el contrato no se da como vigente (MG-06). Es lo que
-                    # pide el BLOQUE 1 en esa causal: casillas vacías.
-                    _toca_la_causal = _toca_v(codigo_det, texto_ia or texto_base)
-                    if not _toca_la_causal:
-                        _num_ficha = _tar_ficha = ""
-                        # La nota, solo si la casilla afirmaba algo (un número, un
-                        # contrato vigente o una tarifa), no si decía «NO APLICA».
-                        if any(
-                            not _no_afirmo(_c)
-                            and re.search(r"\d|VIGENTE|PACTAD|SOAT|UVB|%", str(_c or "").upper())
-                            for _c in (contrato_ia, tarifa_ia)
-                        ):
-                            _correcciones_previas.append(
-                                "El recuadro traía el contrato o la tarifa en una causal "
-                                "que no es de contrato ni de tarifa, sin la fecha del "
-                                "servicio: esas casillas se dejaron vacías."
-                            )
-                        contrato_ia = tarifa_ia = ""
 
                     if _num_ficha and _num_ficha != contrato_ia:
                         if contrato_ia and not _no_afirmo(contrato_ia):
@@ -18725,16 +18749,13 @@ class GlosaService:
             # Headers Markdown al inicio de línea (### Título → Título)
             arg_ia = re.sub(r"(?m)^#{1,6}\s+", "", arg_ia)
 
-            # 10) Typos inventados por la IA (palabras que no existen)
-            _TYPOS_IA = {
-                r"\bSERJURAR\b": "ESTAR SUJETA A",
-                r"\bSERJUROS\b": "SUJETOS",
-                r"\bREINTEGRAMENTE\b": "ÍNTEGRAMENTE",
-                r"\bDISPUSIO\b": "DISPONE",
-                r"\bCONFIGURANDO\s+UN\s+INCUMPLIMIENTO\b": "CONFIGURA UN INCUMPLIMIENTO",
-            }
-            for pat, repl in _TYPOS_IA.items():
-                arg_ia = re.sub(pat, repl, arg_ia, flags=re.IGNORECASE)
+            # 10) Typos inventados por la IA (palabras que no existen).
+            # 28-10-2026 (prueba a mano de Yesid, caso 1, «ERRORES FORMLES»): la
+            # lista fija de este paso se mudó a `palabras_mal_escritas`, que
+            # además corrige la letra que falta, la repetida de más y dos letras
+            # cambiadas de lugar en las palabras frecuentes del escrito. Es el
+            # mismo paso, no una red nueva. El auditor ve lo que se cambió.
+            arg_ia = self._corregir_palabras_del_escrito(arg_ia, _correcciones_previas)
 
             # 10b) Sanitizer global: eliminar "injustificado/a/os/as" en
             # todas sus formas (directiva ESE HUS mayo 2026 — Yesid).
@@ -19071,6 +19092,12 @@ class GlosaService:
                                         f"[AUTO-CRITICA] score={_score_val}→refinado "
                                         f"({len(_defectos)} defectos corregidos) "
                                         f"via {_modelo_refinado}"
+                                    )
+                                    # 28-10-2026: el paso 10 (las palabras mal
+                                    # escritas) le faltaba a esta lista, y la
+                                    # errata puede llegar en la versión reescrita.
+                                    arg_ia = self._corregir_palabras_del_escrito(
+                                        arg_ia, _correcciones_previas
                                     )
                             else:
                                 # 08-10-2026: antes se descartaba en silencio.
@@ -20237,7 +20264,13 @@ class GlosaService:
                             contexto_de_los_cups_del_texto as _liq_ref,
                         )
 
-                        _referencia = _liq_ref(str(getattr(data, "tabla_excel", "") or ""))
+                        # 28-10-2026 (prueba a mano de Yesid, caso 4): la referencia
+                        # escrita para Cartera, de usted, y completa. Antes era la
+                        # que recibe la IA («úsalo como referencia»), cortada a los
+                        # 400 caracteres: terminaba en «…ESE HUS,».
+                        _referencia = _liq_ref(
+                            str(getattr(data, "tabla_excel", "") or ""), para_el_auditor=True
+                        )
                     except Exception:  # noqa: BLE001 — sin la referencia, el aviso igual
                         _referencia = ""
                     dictamen = dictamen.rstrip() + (
@@ -20252,8 +20285,14 @@ class GlosaService:
                         "rige, las UVB o la multiplicación y el total, y compárelos con lo "
                         "facturado. Es un dato que falta, no un error del escrito."
                         + (
-                            "<br><b>Como referencia, el tarifario oficial da:</b> "
-                            + _esc_lq(" ".join(str(_referencia).split())[:400])
+                            "<br><b>Como referencia, el tarifario oficial da:</b><br>"
+                            # Renglón por renglón y sin cortar: un recorte por
+                            # caracteres deja la frase a medias.
+                            + "<br>".join(
+                                _esc_lq(" ".join(_renglon.split()))
+                                for _renglon in str(_referencia).splitlines()
+                                if _renglon.strip()
+                            )
                             if _referencia
                             else ""
                         )
@@ -23752,6 +23791,27 @@ class GlosaService:
                 f"<td {celda}>{norma}</td></tr>"
             )
         return filas, len(soportes), ""
+
+    @staticmethod
+    def _corregir_palabras_del_escrito(texto: str, correcciones: list[str]) -> str:
+        """El paso 10 de la limpieza del escrito de la IA: las palabras mal escritas.
+
+        28-10-2026 (prueba a mano de Yesid, caso 1, «ERRORES FORMLES»). Ver
+        `palabras_mal_escritas`. Lo que se cambió se anota en `correcciones`, que
+        el auditor ve en «lo que el motor corrigió». Nunca tumba un dictamen.
+        """
+        try:
+            from app.services.palabras_mal_escritas import corregir_palabras_mal_escritas
+
+            nuevo, cambios = corregir_palabras_mal_escritas(texto or "")
+        except Exception as e:  # noqa: BLE001 — sin el corrector, el texto como venía
+            logger.debug(f"[PALABRAS-MAL-ESCRITAS] no aplicado: {e}")
+            return texto
+        if cambios:
+            pares = ", ".join(f"«{antes}» por «{despues}»" for antes, despues in cambios[:8])
+            correcciones.append(f"Se corrigieron palabras mal escritas en el escrito: {pares}.")
+            logger.info(f"[PALABRAS-MAL-ESCRITAS] {pares}")
+        return nuevo
 
     def _generar_dictamen_html(
         self,
