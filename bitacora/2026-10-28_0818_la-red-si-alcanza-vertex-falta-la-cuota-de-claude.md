@@ -62,14 +62,40 @@ antes de tener la cuota, el motor intentaría Claude y fallaría con ese mismo
 429 en cada dictamen. Mientras tanto sigue con Groq, sin que el auditor haga
 nada.
 
+**La solicitud de cuota, enviada el 28-10 a las 8:30.**
+
+En la lista de cuotas **no aparece** `anthropic-claude-sonnet-5-5`: es un
+modelo nuevo y Google todavía no publicó su renglón (la propia pantalla avisa
+que los valores por defecto se están actualizando, de 2 a 3 semanas). Lo que sí
+está listado es el genérico `anthropic-claude-sonnet` y los `sonnet-4-5` y
+`sonnet-4-6`.
+
+Por eso se pidieron **cinco cuotas**, de 0 a **200.000** tokens por minuto, en
+el caso **ID ba171c5c-0075-4c97-93a5-82d9c645caeb**:
+- `anthropic-claude-sonnet` (el genérico, que suele cubrir toda la familia):
+  Global y US multi-region;
+- `anthropic-claude-sonnet-4-6`: Global, US multi-region y `us-east5`.
+
+Si el genérico alcanza a cubrir el 5.5, se usa ese. Si no, se arranca con
+**Sonnet 4.6**, que sirve igual para los dictámenes y solo cambia una línea del
+`.env` (`VERTEX_ANTHROPIC_MODEL`).
+
 #### PENDIENTE
 
-- **Lo hace Yesid en Google:** solicitar el aumento de cuota de
-  `online_prediction_input_tokens_per_minute_per_base_model` para
-  `anthropic-claude-sonnet-5-5`, en Global, US multi-region y `us-east5`.
-  Valor sugerido: 200.000. La pantalla avisa que Google está actualizando los
-  valores por defecto y puede tardar de 2 a 3 semanas; lo normal son horas.
-  El estado se ve en la pestaña «Solicitudes de aumento».
+- **Esperar la respuesta de Google** al caso
+  `ba171c5c-0075-4c97-93a5-82d9c645caeb`. Llega por correo; el estado también
+  se ve en la pestaña «Solicitudes de aumento». Si pasan dos días, se responde
+  ese correo.
+- **Cuando llegue**, probar primero cuál modelo responde, antes de tocar el
+  `.env`:
+  ```
+  $token = gcloud auth application-default print-access-token
+  foreach ($m in @("claude-sonnet-5-5","claude-sonnet-4-6")) {
+    Write-Host "`n=== $m ==="
+    curl.exe -sS -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d "@$env:TEMP\prueba_vertex.json" "https://us-east5-aiplatform.googleapis.com/v1/projects/motor-glosas-hus/locations/us-east5/publishers/anthropic/models/${m}:rawPredict"
+  }
+  ```
+  El que conteste `"text":"OK"` es el que va en `VERTEX_ANTHROPIC_MODEL`.
 - **Cuando la cuota salga**, agregar al `.env` del PC
   (`C:\motor-glosas\repo\.env`) estas cuatro líneas y reiniciar el motor:
   ```
