@@ -353,6 +353,13 @@ Deja dos archivos: el de cargue (sólo lo que sube sin problemas) y
 | Código contra tipo | RE99xx es de glosa, RE95/96/97xx de devolución |
 | Fecha anterior a la formulación, o formulación con fecha futura cuando la respuesta va sin fecha (el bot pone la del día) | SIIFA la rechaza. Pasó con 222 glosas de SANITAS en Socorro fechadas 09-11-2026: se cargan desde ese día |
 
+Además, **el bot de cargue limpia el texto antes de mandarlo**: Excel guarda
+el salto de línea como «_x000D_», y así lo entregaba el lector, escrito. En
+pantalla no se ve, pero llegaba a SIIFA, que no deja corregirlo. Pasó con 89
+de las 150 respuestas del HUS sacadas de Dinámica el 28-10. Ahora «_x000D_»
+y los saltos de línea se vuelven un espacio
+(`responder_glosas_siifa.limpiar_observacion`).
+
 ### El informe final del cargue (`siifa_informe_del_cargue.py`)
 
 Después de cargar, se baja el informe otra vez y se cruza con los reportes:

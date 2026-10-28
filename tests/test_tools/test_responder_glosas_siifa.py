@@ -211,3 +211,25 @@ def test_el_cliente_falso_calza_con_el_cliente_real():
         assert len(params_reales) == len(params_falsos), (
             f"{metodo}(): el real recibe {params_reales} y el falso {params_falsos}"
         )
+
+
+def test_el_texto_llega_a_siifa_sin_la_marca_del_salto_de_linea(tmp_path):
+    """Excel guarda el salto de línea como «_x000D_» y openpyxl lo entrega escrito.
+
+    Pasó con las respuestas del HUS sacadas de Dinámica el 28-10: 89 de 150
+    lo traían, y SIIFA no deja corregir una respuesta enviada.
+    """
+    fila = _fila(15110544)
+    fila["OBSERVACION_RESPUESTA"] = (
+        "ESE HUS NO ACEPTA._x000D_\nSE SOLICITA_x000d_  EL LEVANTAMIENTO.\r\n"
+    )
+    cliente = ClienteFalso()
+
+    _procesar(tmp_path, _excel(tmp_path, [fila]), cliente)
+
+    assert cliente.glosas[0][2] == "ESE HUS NO ACEPTA. SE SOLICITA EL LEVANTAMIENTO."
+
+
+def test_limpiar_observacion_no_toca_un_texto_limpio():
+    assert bot.limpiar_observacion("ESE HUS NO ACEPTA.") == "ESE HUS NO ACEPTA."
+    assert bot.limpiar_observacion(None) == ""
