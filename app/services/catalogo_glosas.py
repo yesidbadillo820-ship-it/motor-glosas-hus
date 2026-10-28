@@ -33,8 +33,25 @@ SOPORTE_QUE_PIDE_LA_CAUSAL: dict[str, tuple[str, ...]] = {
     # SOPORTES — la glosa ES sobre el documento que falta.
     "SO": ("historia_clinica", "epicrisis"),
     "SO01": ("epicrisis", "hoja_atencion_urgencias"),
+    # 28-10-2026 (Yesid: «dale, arregla el 1 y el 2»; GL-6847 a GL-6849). Estas
+    # causales nombran su documento en el Manual Único, y caían en la regla de la
+    # familia: la SO0801 de una fluoroscopia «exigía la historia clínica y la
+    # epicrisis», el recuadro daba por resuelto lo que no lo estaba y a la IA se
+    # le mandaba nombrar la HEV y la EPI. Ahora va primero el documento de la
+    # causal (los nombres del Anexo Técnico 2 de la Res. 2284/2023) y después la
+    # historia, que también lo puede traer. La SO06 (dispositivos médicos en
+    # procedimientos) va con la descripción quirúrgica porque en el HUS la hoja
+    # de gasto viene dentro del DQX (lote del Dispensario del 26-10): lo propuso
+    # Claude.
+    "SO06": ("descripcion_quirurgica", "historia_clinica"),
+    "SO07": ("hoja_administracion_medicamentos", "historia_clinica"),
+    "SO08": ("pdx", "historia_clinica"),
     "SO21": ("historia_clinica", "epicrisis"),
-    "SO41": ("historia_clinica",),
+    "SO37": ("otros_procedimientos", "historia_clinica"),
+    "SO39": ("comprobante_recibido_cobro",),
+    "SO40": ("registro_anestesia", "historia_clinica"),
+    "SO41": ("descripcion_quirurgica", "historia_clinica"),
+    "SO58": ("descripcion_quirurgica", "historia_clinica"),
     # 13-10-2026 (batería 9c39ebc3): la SO61 es «campo(s) de RIPS con
     # inconsistencias». Caía en la regla de la familia (historia y epicrisis),
     # así que la IA nunca recibía el RIPS aunque estuviera en el servidor, y

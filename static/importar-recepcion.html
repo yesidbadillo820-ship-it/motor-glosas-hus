@@ -70,6 +70,9 @@
      misma cifra salía escrita distinto que en el portal. -->
 <link rel="stylesheet" href="/static/sinac-ds.css"/>
 <script src="/static/sinac-ux.js" defer></script>
+<!-- 28-10-2026 (MP-14): al llegar una versión nueva del motor, la página se
+     recarga sola sin perder lo que esté a medias (el mismo de todas las páginas). -->
+<script src="/static/version-nueva.js"></script>
 </head>
 <body>
 <div class="sinac-band">
@@ -219,6 +222,13 @@ function mostrarProcesando(d){
 }
 
 let _pollTimer = null;
+// MP-14, revisión del 28-10: mientras se sigue la importación (cada 3 s, con su
+// corte a los 10 min), la recarga por versión nueva espera. Antes la página se
+// recargaba a mitad y el recuadro de avance desaparecía sin avisar el final.
+// La lógica vive en static/version-nueva.js.
+if(window.SDS_VERSION) SDS_VERSION.corriendo(function(){
+  return _pollTimer ? 'la importación que se está procesando' : '';
+});
 async function pollEstado(id){
   const btn = document.getElementById('btn');
   let intentos = 0;
@@ -229,7 +239,7 @@ async function pollEstado(id){
       const r = await fetch('/glosas/importar-recepcion/'+id+'/status', {
         headers:{'Authorization':'Bearer '+TOKEN}
       });
-      if(r.status === 401){ clearInterval(_pollTimer); sesionExpirada(); return; }
+      if(r.status === 401){ clearInterval(_pollTimer); _pollTimer=null; sesionExpirada(); return; }
       if(!r.ok) return;
       const s = await r.json();
       cargarHistorial();

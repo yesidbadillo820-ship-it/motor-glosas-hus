@@ -6,6 +6,18 @@ del Manual de Régimen Tarifario indexadas en UVB para la vigencia 2026.
 Uso:
     python tools/generar_soat_uvb_2026_json.py /ruta/Circular_Externa_047_2025.pdf
 
+27-10-2026: después de leer el PDF se aplican las correcciones de
+``tools/correcciones_circular_047_2025.json``, cada una comprobada en la imagen
+de su página: el código 119547 que es el 19547, el 37104 que el lector botaba,
+116 descripciones mezcladas con el renglón vecino o mal leídas por el escaneo y
+el título de sección de 115 renglones («Sala especial» de la UCI o de quemados).
+Ninguna cambia una UVB. Si lo leído no es lo que la corrección espera, el
+generador se detiene en vez de corregir a ciegas.
+
+Y un código que el PDF no prueba, cargado por decisión del auditor
+(«codigos_por_decision»): el renglón «Uretrografía retrógrada», que la Circular
+imprime con el código «24,2», es el 21403 (Yesid, 27-10-2026).
+
 Fuente: MINISTERIO DE SALUD Y PROTECCIÓN SOCIAL, Circular Externa 047 del
 30 de diciembre de 2025 — «Indexación de tarifas del Manual de Régimen
 Tarifario expresadas en UVB que regirán a partir de la vigencia 2026».
@@ -27,6 +39,8 @@ Salida JSON:
       "_meta": {...},
       "tarifas": {
         "19001": {"uvb": 5.93, "descripcion": "Acetaminofén"},
+        "38525": {"uvb": 187.38, "descripcion": "Sala especial",
+                  "seccion": "UNIDAD DE CUIDADO INTENSIVO - ..."},
         ...
       }
     }
@@ -42,6 +56,7 @@ import sys
 
 _AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _OUT = os.path.join(_AQUI, "app", "data", "soat_uvb_2026.json.gz")
+_CORRECCIONES = os.path.join(_AQUI, "tools", "correcciones_circular_047_2025.json")
 
 # Fronteras de columna medidas sobre el PDF oficial (ancho de página 614 pt).
 _X_FIN_CODIGO = 175.0
@@ -198,7 +213,8 @@ def _leer_pagina(pagina) -> list[tuple[str, float, str]]:
 # contrato dice cuál aplica; hay que poder distinguirlas en pantalla para no
 # mostrar dos cifras del mismo procedimiento sin explicar la diferencia.
 # En este documento el bloque es exactamente el rango >= 500000; ningún otro
-# código llega tan alto (lo más cercano por debajo es 119547, de laboratorio).
+# código llega tan alto. (Antes se leía un «119547»: es el 19547 con un 1 de
+# más, ver las correcciones.)
 _HEADER_INTEGRAL = "INTERVENCIONES QUIR"
 
 
@@ -206,7 +222,60 @@ def _es_integral(codigo: str) -> bool:
     return codigo.isdigit() and int(codigo) >= 500000
 
 
-def generar(src_pdf: str, out_path: str = _OUT, version: str = "") -> dict:
+def aplicar_correcciones(tarifas: dict[str, dict], ruta: str = _CORRECCIONES) -> dict:
+    """Aplica las correcciones comprobadas en la imagen del PDF. Devuelve el resumen.
+
+    Cada corrección dice qué se leyó («leido») y qué dice la Circular. Si lo
+    leído ya no es eso —porque el PDF o el lector cambiaron—, se detiene con
+    ValueError: una corrección vieja aplicada sobre otra lectura sería inventar.
+    """
+    with open(ruta, encoding="utf-8") as fh:
+        corr = json.load(fh)
+
+    for c in corr["codigos_mal_leidos"]:
+        fila = tarifas.get(c["leido"])
+        if fila is None or c["codigo"] in tarifas or abs(fila["uvb"] - c["uvb"]) >= 0.0005:
+            raise ValueError(
+                f"La corrección {c['leido']} → {c['codigo']} ya no cuadra con lo leído"
+            )
+        tarifas[c["codigo"]] = tarifas.pop(c["leido"])
+    for a in corr["codigos_que_faltan"]:
+        if a["codigo"] in tarifas:
+            raise ValueError(f"El {a['codigo']} ya se lee solo: quite la corrección")
+        tarifas[a["codigo"]] = {"uvb": a["uvb"], "descripcion": a["descripcion"]}
+    # 27-10-2026: el renglón que la Circular imprime con un código que no es código
+    # («24,2»), cargado con el que decidió el auditor. Nunca encima de uno leído.
+    for a in corr.get("codigos_por_decision") or []:
+        if a["codigo"] in tarifas:
+            raise ValueError(f"El {a['codigo']} ya se lee del PDF: revise la decisión")
+        tarifas[a["codigo"]] = {"uvb": a["uvb"], "descripcion": a["descripcion"]}
+    for codigo, d in corr["descripciones"].items():
+        fila = tarifas.get(codigo)
+        if fila is None or fila["descripcion"] != d["leido"]:
+            raise ValueError(f"La descripción del {codigo} ya no es la que se corrigió")
+        fila["descripcion"] = d["circular"]
+    for codigo, sec in corr["secciones"].items():
+        if codigo not in tarifas:
+            raise ValueError(f"El título de sección es de un código que no está: {codigo}")
+        tarifas[codigo]["seccion"] = sec["encabezado"]
+
+    return {
+        "verificado_el": corr["verificado_el"],
+        "codigos_mal_leidos": [c["codigo"] for c in corr["codigos_mal_leidos"]],
+        "codigos_que_faltaban": [a["codigo"] for a in corr["codigos_que_faltan"]],
+        "codigos_por_decision": [a["codigo"] for a in corr.get("codigos_por_decision") or []],
+        "descripciones": len(corr["descripciones"]),
+        "secciones": len(corr["secciones"]),
+        "no_se_cargan": corr["no_se_cargan"],
+        "notas_de_la_tabla": corr["notas_de_la_tabla"],
+        "numerales_sin_codigo": corr["numerales_sin_codigo"],
+        "enlace": corr["enlace"],
+    }
+
+
+def generar(
+    src_pdf: str, out_path: str = _OUT, version: str = "", correcciones: str | None = _CORRECCIONES
+) -> dict:
     import pdfplumber  # dependencia ya declarada en requirements.txt
 
     tarifas: dict[str, dict] = {}
@@ -232,6 +301,8 @@ def generar(src_pdf: str, out_path: str = _OUT, version: str = "") -> dict:
                 elif len(desc) > len(previo["descripcion"]):
                     previo["descripcion"] = desc
 
+    corregido = aplicar_correcciones(tarifas, correcciones) if correcciones else None
+
     data = {
         "_meta": {
             "fuente": (
@@ -251,6 +322,7 @@ def generar(src_pdf: str, out_path: str = _OUT, version: str = "") -> dict:
             "header_integral_encontrado": vio_header_integral,
             "codigos_en_conflicto": sorted(set(repetidos_en_conflicto)),
             "version": version or "2026-CIRCULAR-047-2025",
+            "correcciones": corregido,
         },
         "tarifas": dict(sorted(tarifas.items())),
     }

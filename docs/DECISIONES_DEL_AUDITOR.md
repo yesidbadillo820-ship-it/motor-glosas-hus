@@ -210,7 +210,9 @@ decida (mandamiento 9 de `CLAUDE.md`).
   - `Y:` = `\\Prime\radicacion_2026`, con una carpeta por mes, como
     `Y:\8. AGOSTO 2026 - SOPORTES RADICACION`. Hay meses que se llaman distinto:
     `Y:\9.SEPTIEMBRE - SOPORTES RADICACION` y
-    `Y:\2. FEBRERO 2026 - SOPORTES RADICACION CARPETA 2`.
+    `Y:\2. FEBRERO 2026 - SOPORTES RADICACION CARPETA 2`. La de octubre es
+    `Y:\10. OCTUBRE 2026 - SOPORTES RADICACION` (listado del PC, 27-10-2026: ahí
+    estaba la HUS0000565194 del lote del Dispensario del 26-10).
   - `Z:` = `\\Prime\servidor_cartera_glosas`. Las notificaciones están en
     `Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\1-INFORMACION GESTORES\01. NOTIFICACION GLOSAS Y DEVOLUCIONES\2026`.
   - Las del Dispensario están en DS-18, y las del ADRES en AD-22.
@@ -842,7 +844,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   un servicio de la misma factura, marcado en REVISAR: «no puede ir ninguna celda
   de SLNSERPRO vacía, por eso le envié los archivos necesarios para analizar la
   glosa y colocar el servicio». Ya lo cumplen los bots del ADRES (el de la base),
-  COOSALUD, NORSALUD, FAMILIAR y AXA. Todavía dejan la celda en blanco los de
+  COOSALUD, NORSALUD, FAMILIAR, AXA y SEGUROS MUNDIAL. Todavía dejan la celda en blanco los de
   FAMISANAR, MUTUAL, SALUD TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario,
   VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
@@ -933,7 +935,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   correr (CO-25). → *Sin preguntar:* decir en una línea si el trámite queda para
   después. *(09-10-2026 · chat L3213)*
 - **DGH-16 · Pantalla «Objeciones DGH».** Está bien que no procese a ciegas un
-  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 14).
+  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 15).
   Si una entidad cambió los nombres de las columnas, se agregan los nuevos sin
   quitar los viejos. La entidad también se puede escoger a mano. → *Sin
   preguntar:* hacerlo con el lote real que trajo. *(08-09 a 08-10-2026 ·
@@ -1510,7 +1512,26 @@ fue precisando. Lo propio de cada entidad está en su frente.
   día, al ver el archivo: «en mutual la glosa esta por 23.595.888 y el archivo
   que usted me entrego da menos» —era AXA—. Cómo se completa lo propuso
   Claude.)*
-- **OT-07 · SIIFA: las glosas de EPS SURA formuladas en marzo y subidas a SIIFA
+- **OT-07 · SEGUROS MUNDIAL (SOAT): la liquidación en PDF.** MUNDIAL manda
+  la liquidación de siniestros SOAT en PDF («LIQ-…»), con varias
+  reclamaciones por PDF y todos los renglones de cada cuenta. Del pedido del
+  28-10-2026 salen tres cosas:
+  - los nombres de los archivos: «OBJECIONES_SEGUROS MUNDIAL_[Fecha].xlsx» y
+    «CRUCE_SEGUROS MUNDIAL_[Fecha].xlsx», con su hoja REVISAR;
+  - las reglas de siempre: el cruce por puntaje, CROTIPOBJ por factura y
+    CTNCENCOS vacía;
+  - «Mantén TODOS los renglones».
+
+  El mismo pedido decía «dejando SLNSERPRO vacío en los que no logres cruzar
+  con seguridad». Eso es lo que se hacía antes del 17-09, y desde ese día vale
+  DGH-06: DGH rechaza el archivo con la celda vacía. Así que lo que no cruza se
+  completa con un servicio de la misma factura y va a REVISAR, y se le avisó.
+  Lo pasó por el botón «Objeciones DGH» y no pasó: el botón tomaba todo PDF
+  como de EMSSANAR. → *Sin preguntar:* `tools/organizar_objeciones_mundial.py`
+  o el botón, que desde el 28-10 reconoce la liquidación por su texto. Los
+  códigos de glosa y el SOAT en los procedimientos están pendientes (P-124).
+  *(28-10-2026 · chat de ese día)*
+- **OT-08 · SIIFA: las glosas de EPS SURA formuladas en marzo y subidas a SIIFA
   el 07-10 van como dijo la clínica.** Son 37: 7 de Girón ($127.950,
   formuladas el 02-03-2026) y 30 de Socorro ($27.929.622, entre ellas la de
   la factura DHMB1034921, cuyo texto la clínica cambió el 22-10). Van con el
@@ -1781,6 +1802,53 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
   → *Sin preguntar:* así. *(26-10-2026 · chat, con el inventario de 1.545
   archivos del share · `bitacora/2026-10-26_…contratos-y-tarifas…`)*
+
+  **FAMISANAR, 28-10-2026.** El motor tomaba como tarifa del contrato
+  S-13-1-03-1-04958 el archivo `PROPUESTA_2026_BASE_FINAL_FAMISANAR.xlsx`. Por
+  el nombre, Claude le preguntó si era una propuesta. Yesid: «es el anexo
+  firmado del contrato con FAMISANAR». → *Sin preguntar:* ese archivo es el
+  anexo tarifario del contrato. Que en ese anexo una consulta vaya con tarifa
+  propia ($254.500 para la 890202) y no con SOAT −5 % es lo que pacta el
+  anexo, y el renglón manda sobre la modalidad general del contrato.
+
+- **MG-14 · Cada glosa de soportes recibe la plantilla de su documento, y
+  ninguna que cite una norma ya derogada.** Yesid probó en «Analizar glosa»
+  tres glosas de soportes del Dispensario (GL-6847 a GL-6849). El soporte salió
+  bien nombrado, pero los tres escritos quedaron NO LISTO por el resto del
+  texto: copiaban de la base del PC la SO-G01 y la SO-G02 viejas, que fundan la
+  defensa en la Res. 3047 de 2008, la 4331 de 2012 y la 2275 de 2023. Además, a
+  toda SO le llegaba la plantilla de «historia clínica integral», y el recuadro
+  decía que la SO0801 exigía la historia clínica y la epicrisis. Claude le
+  propuso arreglar las dos cosas, y Yesid, 28-10-2026: «dale, arregla el 1 y el
+  2». → *Sin preguntar:* así.
+
+  Cómo quedó aplicado (lo propuso Claude):
+  - **No se le sirve a la IA ninguna plantilla ni ejemplo que el revisor de
+    citas frenaría** por citar una norma ya derogada el primer día del servicio
+    (el del RIPS). Vale para las del banco, para las aprendidas y para los
+    escritos viejos. Sin esa fecha, como antes. Por eso la SO-G01, la SO-G02 y
+    la SO-G04 del banco no se sirven para servicios desde el 01-04-2026.
+  - **Cada plantilla de soportes se sirve solo si la glosa habla de su
+    documento**, por su texto o por el concepto del Manual Único:
+    - la SO-G08 en el apoyo diagnóstico;
+    - la SO-G04 en lo quirúrgico;
+    - la SO-G07 en los medicamentos;
+    - la SO-G01 y la SO-G10 si la glosa habla de la historia clínica.
+    Sin ninguna, la IA escribe con las reglas de soportes del prompt.
+  - **Lo que exige la causal sale del documento que ella nombra**, con los
+    nombres del Anexo Técnico 2 de la Res. 2284/2023, y después la historia
+    clínica:
+    - SO06 y SO58: la descripción quirúrgica. La SO06 va con ella porque en el
+      HUS la hoja de gasto viene dentro del DQX;
+    - SO07: la hoja de administración de medicamentos;
+    - SO08: el resultado de apoyo diagnóstico (PDX);
+    - SO37: la orden médica (OPF);
+    - SO39: el comprobante de recibido;
+    - SO40: el registro de anestesia;
+    - SO41: la descripción quirúrgica.
+  - **El índice de soportes reconoce el DQX y el RAN**, que antes salían
+    «otro». También corrige solo el índice que ya estaba guardado.
+  *(28-10-2026 · chat · `bitacora/2026-10-28_…plantillas-de-soportes…`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -2392,6 +2460,273 @@ preguntarle a los PDF (MP-09).
     `2026-10-20_1218_claude-por-vertex-ruta-alterna`.
   - Pendiente de confirmar con una glosa real en el PC.
 
+- **MP-12 · Los temas de temporada tienen que notarse en toda la pantalla.**
+  Yesid, 27-10-2026:
+  - «habria una posibilidad de cambiarle como el color a el motor y colocarle
+    algo asi de hallowean, como algo muy tematico?»;
+  - sobre el tema que había: «si se nota el tema solo que no es algo muy
+    visible y no genera nada de cambios es como que solo sale una calbaza y
+    ya»;
+  - «y cuando se acabe el mes automáticamente se coloque un tema bien
+    navideño».
+
+  Lo que sigue lo propuso Claude el 27-10, y Yesid todavía no lo ha visto:
+  - **Halloween (25 al 31 de octubre):** se cambia toda la apariencia del
+    motor:
+    - la cabecera y el menú quedan de noche;
+    - los colores pasan a naranja y morado;
+    - hay telarañas, murciélagos y una araña.
+  - **Navidad:** se pone sola desde el 1 de noviembre hasta el 25 de
+    diciembre, con el mismo cambio completo. Antes iba del 18 al 25 de
+    diciembre. Del 26 de diciembre al 2 de enero sigue Año Nuevo, como estaba.
+  - **El papel no se disfraza** (regla del 06-10): el escrito para la EPS
+    sigue blanco con letra oscura, y al imprimir no sale nada del tema.
+  - **El tema se puede quitar:** «✕ Desactivar tema» queda apagado aunque la
+    fecha caiga en temporada.
+  - **Lo que decidió Claude al construir Halloween el 27-10. Yesid no lo ha
+    confirmado:**
+    - durante la temporada, el azul de SINAC pasa a morado en todo el motor,
+      también en la entrada;
+    - el fondo calabaza es #FFF7ED, porque con uno más oscuro el rojo de
+      «Vencidos» quedaba debajo de 4,5;
+    - en las pantallas vacías, el fantasmita reemplaza el dibujo de siempre;
+    - «Quitar tema», en el letrero, quita solo el tema de esa temporada. El de
+      la siguiente vuelve solo. «✕ Desactivar tema» los apaga todos;
+    - `?festivo=auto` devuelve la detección por fecha.
+  - **Lo que decidió Claude al construir la Navidad el 27-10. Yesid no lo ha
+    confirmado:**
+    - durante la temporada, el azul de SINAC pasa a verde pino en todo el
+      motor, también en la entrada; los botones principales van en rojo
+      (#B91C1C) y los secundarios en verde;
+    - el morado y el rosado que Mis glosas y la etapa de Analizar tienen
+      escritos aparte también pasan a rojo y verde;
+    - en las pantallas vacías, un muñeco de nieve reemplaza el dibujo de
+      siempre;
+    - «Quitar tema» deja quitada toda la Navidad (55 días). Antes lo quitado
+      volvía a los 15 días, porque ningún tema duraba más de 8.
+  - **Lo que decidió Claude en la revisión del 28-10. Yesid no lo ha
+    confirmado:**
+    - «Quitar tema» sobre una vista previa (la Navidad mirada con
+      ?festivo=navidad o con el selector antes del 1 de noviembre) quita la
+      vista previa y vuelve «Auto»: la Navidad sale igual el 1 de noviembre;
+    - la nieve también cae en el renglón «Navegación» del menú, porque en la
+      cabecera no cabe cuando los botones la llenan;
+    - en el celular, el paisaje de pinos y regalos va al pie de la entrada
+      (solo en pantallas de 780 px de alto o más).
+  - **Yesid, 28-10-2026**, con la captura de la Pre-auditoría: «que el tema
+    de navidad se coloque desde el 1 de noviembre hasta el 31 de diciembre y
+    tambien se afecte el apartado de esta pagina y que halloween tambien se
+    vea en esa pagina porque al momento no se ve».
+    - **Navidad: del 1 de noviembre al 31 de diciembre.** Esto reemplaza el
+      «hasta el 25» de arriba.
+    - **La Pre-auditoría** (`/preauditoria`) también se disfraza en Halloween
+      y en Navidad.
+    - **Año Nuevo** queda del 1 al 2 de enero (lo propuso Claude: antes
+      empezaba el 26-12).
+
+    → *Sin preguntar:* así.
+  - **Lo que decidió Claude al construirlo el 28-10. Yesid no lo ha
+    confirmado:**
+    - en la Pre-auditoría, lo que es dato no se disfraza: la tabla de
+      facturas, las cifras de las tarjetas, el semáforo y el rojo de lo
+      vencido quedan con sus colores de siempre; las tarjetas solo llevan el
+      borde del tema. Tampoco los enlaces de las tablas (el número de la
+      factura en el Consolidado, el radicado en Oficios) ni el de «No soy
+      yo»: quedan en el azul de la página (revisión del 28-10; antes se
+      ponían verdes en Navidad y morados en Halloween);
+    - los botones azules de la Pre-auditoría pasan a morado en Halloween y,
+      en Navidad, a la noche de pino de la cabecera (verde casi negro); la
+      raya de las tarjetas de cifras, en Navidad, también va en esa noche.
+      En esa página el rojo es devolver, borrar y lo vencido, y el verde es
+      radicar y OK. En la revisión del 28-10 se vio que en verde pino
+      «Dejar pendiente» quedaba del color de «✔ … radicar», a su lado, y que
+      la raya roja iba también sobre «OK radicar». Los títulos y el número
+      de cada paso siguen en rojo navideño: son encabezados, no un estado;
+    - la Pre-auditoría solo cambia con los temas que traen disfraz
+      (Halloween y Navidad); con los demás (Año Nuevo, San Valentín…) sigue
+      como siempre;
+    - «Quitar tema» y «✕ Desactivar tema» valen para las dos páginas: lo
+      quitado en una queda quitado en la otra, en ese navegador;
+    - lo quitado con «Quitar tema» dura hasta 90 días (antes 60), para que
+      alcance de sobra la Navidad de 61 días.
+
+- **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
+  página, como el bot del lote del Dispensario (P-117).** Claude le explicó que
+  el arreglo de P-117 solo estaba en el bot del lote, y no en la pantalla.
+  Yesid, 27-10-2026: «sí, también quiero que la pantalla nombre el archivo y la
+  página». Se aplica lo que él escogió para P-117 el mismo día:
+  - se nombra en el texto;
+  - con la página del PDF;
+  - con «… OBRA EN EL ARCHIVO …, PÁGINA …»;
+  - si no se halla, va la frase de MG-02.
+
+  Cómo se arma en la pantalla va en la bitácora del frente.
+
+  Ese mismo día Yesid decidió las dos preguntas del diseño (las trajo el chat
+  de MP-13):
+  - **Un PDF subido con el «+» que no está en Y:.** Yesid, 27-10-2026: «Solo
+    se nombra lo de Y:». La frase sale solo con los PDF radicados en el
+    servidor (el índice de soportes). Lo subido el motor lo sigue leyendo para
+    analizar, pero no lo nombra con archivo y página: la frase dice «DE LOS
+    SOPORTES RADICADOS CON LA FACTURA».
+  - **La epicrisis que es una página titulada EPICRISIS dentro del HEV, sin
+    archivo EPI.** Yesid, 27-10-2026: «Se quita, pero queda para revisar». El
+    escrito la nombra («LA EPICRISIS OBRA EN EL ARCHIVO HEV_…, PÁGINA n …») sin
+    el «⛔ NO RADICAR TODAVÍA … hace falta la epicrisis», y la glosa queda con
+    la nota «Revise» para mirar esa página antes de radicar. *(Ya no se hace:
+    lo reemplazó «Solo lo seguro», de Yesid, el 28-10, más abajo. Esa hoja ya
+    no se nombra en el escrito y el «NO RADICAR» se queda.)*
+
+    Dos cosas de cómo se aplicó las propuso Claude (no son de Yesid): el panel
+    «📎 Los soportes de esta glosa» tampoco dice que falta, para no
+    contradecir el escrito; y vale solo dentro del HEV (el archivo que el
+    índice de soportes clasifica como historia clínica), que es lo que se
+    decidió. Hallada en otro archivo, va a P-127.
+
+    Corrección del 28-10 (revisión en contra; *ya no aplica desde «Solo lo
+    seguro»*): vale solo la página **titulada** EPICRISIS, como lo dijo Yesid. Hasta ese día también valía una nota que la
+    mencionaba («SE DA EGRESO. SE ENTREGA EPICRISIS…»), y con eso se quitaba el
+    «NO RADICAR». Ahora esa nota no se cita, y el «NO RADICAR» se queda. Y si en
+    Y: está el EPI, se nombra el EPI, no el HEV (P-130).
+
+  **Lo que decidió Yesid el 28-10-2026, después de tres rondas de revisión**
+  (Claude le mostró que reconocer «el título» sin CUPS falla con listas y
+  menciones, y que corregir la frase de la IA dentro del escrito borró la
+  petición y una norma):
+  - «Solo lo seguro (Recomendado)». Un documento se nombra en dos casos:
+    - si está en su propio archivo de la Res. 2284 (epicrisis en el EPI,
+      descripción quirúrgica en el DQX, resultado en el PDX, orden en el OPF,
+      administración en el HAM);
+    - si su título está en la misma página que el CUPS, igual que el bot del
+      Dispensario.
+
+    Ya no se adivina el título de una hoja sin CUPS. La epicrisis que solo
+    está como hoja dentro del HEV sale en la pantalla como pista («puede estar
+    en el HEV, página n: revísela»), y el «NO RADICAR» se queda hasta que él
+    la confirme. Esto reemplaza el «Se quita, pero queda para revisar» del
+    27-10.
+  - «Frenar, no corregir (Recomendado)». Si la IA escribe una ubicación que el
+    motor no halló en Y:, el motor no toca el texto. Deja el escrito «NO
+    LISTO», con la frase señalada, y el auditor la corrige.
+
+  → *Sin preguntar:* así.
+
+  Cómo quedó aplicado el mismo 28-10 (lo propuso Claude; las reglas son las de
+  Yesid, arriba):
+  - **Qué página se cita en el archivo propio**, en este orden:
+    - la que trae el título del documento y el CUPS de la glosa;
+    - si no hay, la primera que trae el título (dentro de su propio archivo el
+      título no puede ser la mención de otro documento);
+    - si ninguna trae el título, la que nombra el CUPS, como en el bot;
+    - si tampoco, la página 1, porque el archivo entero es ese documento.
+
+    Un archivo propio escaneado sigue sin dar página (P-126).
+  - **La epicrisis del HEV es pista aunque la hoja traiga el CUPS**, porque «solo
+    está como hoja dentro del HEV». La pista son las páginas del HEV que traen la
+    palabra (hasta 5), sin adivinar cuál es el título. Sale en «Lo que el escrito
+    cita» y en la nota «Revise», nunca en el escrito.
+  - **La ubicación de la IA se juzga contra lo que halló el motor.** Se mira el
+    archivo y la página juntos, y el documento que la frase nombra justo antes.
+    Así frena también «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO EPI_…, PÁGINA
+    1», aunque esa página sea la epicrisis. El freno es el que ya existía para un
+    dato que el motor no pudo confirmar («⛔ CONFIRME ESTE DATO ANTES DE
+    RADICAR»): no se agregó ninguna marca. El motor sigue poniendo su oración, y
+    el auditor quita la de la IA.
+  - El MIPRES «para revisar» de la segunda revisión ya no existe: con su título
+    y el CUPS en la misma página se nombra como cualquier otro.
+  - **Cuarta revisión en contra (28-10; lo propuso Claude, con las mismas dos
+    reglas de Yesid).** Dos revisores encontraron frases inventadas por la IA que
+    el freno dejaba pasar. Se arregló así, sin red nueva y sin tocar el texto:
+    - el documento que nombra la frase se busca primero en el pedazo justo antes
+      de la ubicación; si ahí no hay ninguno, en todo lo de antes, y si tampoco,
+      en lo de después. Ahora frenan «LA DESCRIPCIÓN QUIRÚRGICA, QUE OBRA EN EL
+      ARCHIVO EPI_…, PÁGINA 1» y «EN EL ARCHIVO HEV_…, PÁGINA 1, OBRAN LA
+      HISTORIA CLÍNICA Y LA EPICRISIS»;
+    - la página abreviada («FLS. 2 A 3», «PÁGS. 2 Y 3», «FOLS.», «PÁGINA NÚMERO
+      3») se reconoce con las mismas palabras del revisor de citas;
+    - nombrar el archivo propio sin página no frena: «LA HISTORIA CLÍNICA OBRA EN
+      EL ARCHIVO HEV_…» es la regla (a), y es lo que el bloque «EL SOPORTE QUE
+      LE PIDEN … NÓMBRELO» le pide a la IA. «LA EPICRISIS OBRA EN EL ARCHIVO
+      HEV_…» sigue frenando;
+    - la sección de un código adicional (la escribe otra llamada a la IA) pasa
+      por el mismo freno;
+    - un folio sin archivo que trae el mapa del auditor forense no frena: es
+      P-129, falta que Yesid lo confirme;
+    - una glosa que no busca en Y: (por ejemplo, una CL de pertinencia) sigue
+      sin freno: es P-128, lo decide Yesid.
+
+    Segunda revisión en contra (28-10; *ya no aplica desde «Solo lo seguro»*).
+    La regla del renglón todavía dejaba pasar
+    una nota de egreso escrita como párrafo: el PDF la parte por el ancho, y en 32
+    de 225 anchos «EPICRISIS» quedaba al comienzo de un renglón. También pasaban
+    los campos «EPICRISIS: PENDIENTE POR REALIZAR» o «CONSENTIMIENTO INFORMADO: NO
+    FIRMADO». Ahora la pantalla lee cómo está armada la página y solo cuenta un
+    renglón que es el título (P-130). Y el «NO RADICAR» se quita solo si el
+    escrito final dice que la epicrisis obra en esa página: nombrar la hoja para
+    otra cosa no basta.
+
+- **MP-14 · Las pantallas abiertas se recargan solas cuando llega una versión
+  nueva del motor.** Yesid, 28-10-2026: «como hacemos para que en todos los pc
+  donde esten trabajando se les reinicie a la fuerza la pagina para que puedan
+  ver las actualizaciones?». Ese mismo día, la Pre-auditoría le salió con la
+  cabecera azul después de fusionar el tema de Halloween: la recarga traía los
+  estilos viejos.
+
+  → *Sin preguntar:* la página se recarga a la fuerza en todos los PC donde
+  estén trabajando.
+
+  Lo que sigue lo propuso Claude el 28-10, y Yesid todavía no lo ha visto:
+  - **Vale para todas las páginas**: el motor, la Pre-auditoría y las demás.
+    Ya no hay botón «Después».
+  - **Sin nada a medias**, la página recarga sola con el aviso «El motor se
+    actualizó: recargando…». Antes espera a que la persona deje de tocar la
+    pantalla 20 segundos.
+  - **Con algo a medias**, sale un aviso fijo con «Recargar ahora», y la
+    página recarga sola apenas eso termine. El aviso se puede minimizar (no
+    es «Después»: la recarga sigue en pie), y mientras está puesto la página
+    deja espacio abajo para que no tape botones. Lo que cuenta como «a
+    medias»:
+    - un análisis o «Analizar todos» corriendo;
+    - la pregunta a los PDF;
+    - un trabajo «por detrás»;
+    - una subida de archivo, o una respuesta del motor que no ha llegado;
+    - el lote de Importación masiva que se está siguiendo, mientras avance
+      (si pasa 20 minutos sin avanzar, ya no se espera), y la importación de
+      recepción que se está procesando;
+    - texto escrito o un archivo escogido o soltado sin enviar, **o que el
+      motor rechazó** (un error al analizar, al crear un usuario, al registrar
+      un oficio): eso sigue «sin enviar»;
+    - la vista previa de Importación masiva sin confirmar;
+    - el dictamen que está en pantalla o una glosa abierta;
+    - en la Pre-auditoría, una ventana abierta.
+  - **Si nadie toca la pantalla en 10 minutos** y no hay nada corriendo,
+    recarga igual. Lo que está corriendo nunca se corta solo.
+  - **Todo lo escrito sin enviar se guarda antes de recargar y vuelve solo**
+    (revisión del 28-10; antes era solo la caja de «Analizar glosa»). Vuelve
+    aunque la página haya puesto algo sola al abrir (la hora de ahora en
+    «Registrar oficio»). Lo que no se puede guardar —un archivo escogido, lo
+    escrito en un campo de claves— se dice antes, en el aviso, y después, en
+    un aviso que se queda hasta «Entendido». Lo ya enviado no vuelve a la caja:
+    se dice dónde quedó («La glosa #N … quedó guardada: ábrala en «Mis
+    glosas»»).
+  - **«Recargar ahora»** pregunta antes si hay algo corriendo o algo que se
+    perdería.
+  - **La vista previa que la página manda sola al escribir no cuenta como
+    enviar**: no guarda nada.
+  - **La versión nueva cuenta solo cuando el motor ya se reinició con ella.**
+    Así no se recarga con el motor apagado, ni cuando solo cambió la
+    documentación. Por una misma versión no se recarga dos veces (sin bucle).
+  - **La primera vez** (corregido en la revisión del 28-10): las pantallas que
+    se abrieron antes de esta versión no tienen la recarga sola; ahí basta
+    UNA recarga normal (F5, o «↻ Recargar» del aviso viejo). Cuando entra el
+    service worker nuevo, la página se recarga sola otra vez y queda con los
+    estilos nuevos. Ctrl+Shift+R no hace falta, y por el túnel tampoco servía.
+  - **El motor dice «no-cache» en las hojas de estilo y el JavaScript.** Por
+    el túnel, Cloudflare guardaba su propia copia hasta 2 horas y no hacía
+    caso de la recarga dura (medido con curl el 28-10).
+
+  Cómo se construyó va en la bitácora del frente.
+
 ### 5.9 Pre-auditoría SINAC: oficio de devolución
 
 - **PA-01 · El oficio de devolución imprime la observación completa.** Yesid
@@ -2444,6 +2779,14 @@ preguntarle a los PDF (MP-09).
   IA si la glosa nombraba urgencias o reclamaba la falta de autorización, y la
   red decidía con otro criterio. Desde el 13-10 vale MG-05; la falta de
   autorización sin urgencias quedó en P-42. *(`BITACORA.md:4062-4072`)*
+- MP-13, 27-10-2026: la epicrisis que era una hoja titulada EPICRISIS dentro del
+  HEV se nombraba en el escrito y quitaba el «NO RADICAR» («Se quita, pero queda
+  para revisar»). Desde el 28-10 vale «Solo lo seguro»: es una pista en la
+  pantalla y el «NO RADICAR» se queda.
+- MP-13, 28-10-2026 (revisiones en contra): la pantalla trataba de reconocer el
+  título de una hoja sin CUPS (primero «abre un renglón», después leyendo la
+  estructura de la página), y cambiaba en su sitio la frase de ubicación de la
+  IA. Desde ese mismo día valen «Solo lo seguro» y «Frenar, no corregir».
 
 ---
 
@@ -2829,6 +3172,54 @@ aquí y pasa a su frente.
   *Mientras tanto:* solo se avisa; no se saca ni se cambia ningún renglón.
   *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
 
+- **P-124 · SEGUROS MUNDIAL: el código de glosa, el SOAT y el «MED».**
+  MUNDIAL manda la causal con el código viejo de la Res. 3047, de cuatro
+  cifras (6072, 2063…), y DGH usa el de la 2284.
+
+  *Mientras tanto (lo propuso Claude, 28-10-2026):*
+  - **Los códigos de glosa** salen de la tabla `CODIGO_DE_CAUSAL` del bot,
+    con códigos del catálogo oficial (`app/services/catalogo_glosas.py`):
+
+    | Causal | Código | Qué dice |
+    |---|---|---|
+    | 1065 | SO0601 | osteosíntesis sin el detalle del proveedor |
+    | 1115 | FA0502 | incluido en derechos de sala |
+    | 1116 | FA0105 | incluido en la estancia |
+    | 1272 | FA5802 | incluido en otro procedimiento |
+    | 2012 | TA0101 | tarifa de estancia u observación |
+    | 2063 | TA0601 | MVC de materiales |
+    | 2072 | TA0701 | MVC de medicamentos |
+    | 2084 | TA0801 | tarifa de apoyo diagnóstico |
+    | 5072 | CO0701 | medicamento sin relación con el siniestro |
+    | 6012 | CL0101 | estancia no pertinente |
+    | 6022 | CL0201 | interconsulta no pertinente |
+    | 6062 | CL0601 | material no pertinente |
+    | 6072 | CL0701 | medicamento no pertinente |
+    | 6082 | CL0801 | apoyo diagnóstico no pertinente |
+
+    Las siete que coinciden con AXA usan el mismo código que Yesid aprobó
+    allá (OT-05). La 1231 («facturan un código y soportan otro») no tiene
+    equivalente claro: va con FA5801, y la otra opción es TA5801.
+
+    Cuando MUNDIAL usa la causal en otro servicio del que nombra, el código
+    sigue al servicio, y el renglón va a REVISAR:
+    - 1115 en laboratorios «incluidos en la estancia de UCI» → FA0105;
+    - 2012 en una consulta de urgencias → TA0201;
+    - 6062 en la glucometría → CL0801.
+
+    Esto último salió de la revisión independiente del mismo día.
+  - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
+    estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
+    como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con
+    el código de la cirugía. Falta un cargue de MUNDIAL que lo confirme.
+  - **La factura con el código MED.** La HUS0000551657 tiene en DGH los 92
+    medicamentos e insumos con el código MED «MEDICAMENTO ANULAR», por
+    $1.145.408. Van con ese código, que es el único que la factura tiene, y
+    se avisa. Hay que mirar en DGH si están anulados.
+
+  *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf` ·
+  decide Yesid)*
+
 ### Dispensario / SIMED
 
 - **P-23 · El art. 87 del Decreto 2423 en el texto de osteosíntesis.** El texto
@@ -2928,6 +3319,33 @@ aquí y pasa a su frente.
   → *Sin preguntar:* así. Construido el 27-10 (`tools/glosas_dispensario/ubicar_pruebas.py`,
   paso 3b del bot de lotes); falta el caso real
   (`bitacora/2026-10-27_1252_p-117-el-soporte-se-nombra-con-su-archivo-y-pagina.md`).
+
+  **Caso real del 27-10 en la noche (lo propuso Claude):** en la segunda corrida
+  del lote del 26-10 se hallaron 28 de 38 soportes. En 5 de las 10 glosas que
+  quedaron sin soporte, la página con el CUPS no traía el título del documento:
+  - la descripción quirúrgica titulaba la página 1 del DQX y nombraba los CUPS en
+    la 3;
+  - el PDX de resultados no decía «REPORTE DE RESULTADO».
+
+  Desde entonces, el tipo de archivo de la Res. 2284/2023 (DQX descripción
+  quirúrgica, PDX resultado, HAM administración, OPF orden) también dice qué
+  documento es. Se usa solo con una página que nombra el CUPS y no trae el
+  título de otro documento. Falta que Yesid mire con sus ojos esas dos páginas
+  (DQX de la HUS0000568235, página 3; PDX de la HUS0000568218, página 10) y
+  confirme que son lo que el texto dice. Si no lo son, se quita.
+
+  **Respuesta de Yesid (27-10-2026) sobre el DQX:** «sí, la página 3 es la
+  descripción quirúrgica». **Y sobre el PDX:** «sí, la página 10 del PDX es el
+  resultado». → *Sin preguntar:* la regla del tipo de archivo queda.
+
+  Ajuste del 27-10 en la noche, tras la revisión en contra (lo propuso Claude):
+  - la regla solo llena huecos. No cambia ni se suma a lo que ya se citaba por
+    título. En el SOPORTE genérico se usa solo si no se halló ningún documento;
+  - una página dentro de una hoja de gasto no se cita como otro documento. En
+    el HUS, la hoja de gasto lleva el título solo en su primera hoja y en el DQX
+    va después de la descripción quirúrgica.
+
+  Las dos páginas que miró Yesid se siguen citando igual.
 
 ### ADRES y demás
 
@@ -3279,6 +3697,113 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   *Mientras tanto:* se conserva el valor guardado, y el rescate no se tocó.
   *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
 
+Las siete que siguen salieron de la prueba a mano de Yesid del 28-10 (seis
+glosas inventadas en «Analizar glosa») y de lo que se arregló ese día. El detalle
+está en `bitacora/2026-10-28_1414_dictamen-lo-que-mostro-la-prueba-a-mano-del-28-10.md`.
+Las cinco primeras se anotaron como P-130 a P-134 y se corrieron un número el
+mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-13
+(«Qué documentos busca "Analizar glosa"»).
+
+- **P-131 · MG-12 también con el contrato de hoy vigente, cuando no hay ninguna
+  fecha.** MG-12 se aplicaba cuando falta la fecha del servicio y el contrato de
+  la entidad ya terminó. En el caso 6 (TA0201 de FAMISANAR, sin fechas) el
+  contrato S-13-1-03-1-04958 sigue vigente, pero empezó el 15-04-2026: sin la
+  fecha no se sabe si cubría la atención ni qué tarifa regía. Desde el 28-10, lo
+  propuso Claude: si no hay **ninguna** fecha del servicio (ni la del formulario
+  ni la del RIPS) y la causal es de contrato o de tarifa, el escrito que afirma la
+  tarifa del contrato tiene segundo intento y, si insiste, queda NO LISTO, aunque
+  el contrato de hoy siga vigente. ¿Se queda así? ¿O solo cuando el contrato de
+  hoy empezó después de la fecha de radicación? *Mientras tanto:* así.
+  *(28-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-132 · Una atribución a la Res. 2284 que su texto no tiene, pero que la
+  calificación a mano tomó por defecto menor.** Batería del 28-10, N14 vuelta 2
+  (8 de 10): «LA RESOLUCIÓN 2284/2023 …, QUE ESTABLECE LAS CAUSALES DE GLOSA Y
+  EXIGE QUE LA ENTIDAD DEMUESTRE LA INCONSISTENCIA». La 2284 (considerandos y
+  artículos 1 a 13) no dice eso, así que el revisor de citas lo marca grave y el
+  escrito queda NO LISTO. Lo mismo N13 vuelta 1 (7 de 10) con la Circular 030 de
+  2013 «QUE ESTABLECE QUE LOS ERRORES FORMLES SON SUBSANABLES». ¿Una atribución
+  que el texto oficial no tiene deja siempre NO LISTO, o solo avisa cuando el
+  resto del argumento se sostiene? *Mientras tanto:* NO LISTO, como toda cita
+  grave desde el 08-09. *(28-10-2026 · lo propuso Claude · decide Yesid)*
+  - Desde la segunda verificación del 28-10, la 030 con «errores formales» o
+    «subsanable» se marca en cualquier forma de citarla, también sin verbo («EN
+    APLICACIÓN DE LA CIRCULAR 030/2013, LOS ERRORES FORMALES… SON SUBSANABLES»,
+    el caso 1 tal cual). Con eso pasan a NO LISTO el caso 1, N19 vuelta 1 (6 de
+    10, retoque menor) y N19 vuelta 2 (5 de 10, no radicable). Sigue sin marcarse
+    «LA CIRCULAR 030/2013 RECUERDA QUE…» (N13 vuelta 2, 7 de 10): «recuerda» no
+    es un verbo con que el revisor sepa que se le atribuye algo a la norma.
+  - Lo que no se pudo decidir sin usted: «… QUE ESTABLECE EL PROCEDIMIENTO DE
+    GLOSAS Y RECLAMACIONES» sale LISTO (es el N18 vuelta 1, 9 de 10), pero «… DE
+    GLOSAS Y LAS RECLAMACIONES» o «… Y LA CONCILIACIÓN» salen NO LISTO, porque con
+    el artículo («LAS», «LA») el revisor lo toma por otra materia, igual que «Y LA
+    COBERTURA DEL PLAN DE BENEFICIOS», que sí debe marcarse. El texto cargado de
+    la 2284 no trae «reclamación» ni «conciliación», pero sus anexos no están
+    cargados. ¿La 2284 trata de las reclamaciones y de la conciliación, o
+    atribuírselas es falso? *Mientras tanto:* así, las dos formas con veredicto
+    distinto. *(28-10-2026, segunda verificación · lo propuso Claude · decide
+    Yesid)*
+- **P-133 · El aviso del valor objetado bajo: el umbral y las glosas de tarifa.**
+  Caso 2 (POLICÍA, resonancia, «$ 640.00»): desde el 28-10 la pantalla avisa
+  «Revise el valor objetado… ¿Quiso decir $ 640.000?» cuando lo objetado es menos
+  del 1 % de la tarifa más baja que el motor conoce del CUPS (la SOAT plena 2026 o
+  la propia del HUS) y, con tres ceros más, cae cerca de ella. No cambia la cifra
+  ni sale en el papel. Lo propuso Claude. Dos preguntas: ¿el 1 % está bien? ¿Debe
+  avisar en una glosa de tarifa (TA), donde lo objetado es la diferencia y puede
+  ser pequeña de verdad? *Mientras tanto:* 1 %, en todas las causales.
+  *(28-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-134 · El texto fijo de Salud Total para FACTURACIÓN, sin norma.** Decía que
+  la Circular 030 de 2013 hace subsanables los errores formales; la 030 trata del
+  procedimiento de aclaración de cartera y depuración de cuentas, y no lo dice. El
+  28-10 se le quitó la norma, sin reemplazo. Hoy dice: «ESE HUS RECHAZA LA GLOSA
+  POR FACTURACIÓN. LOS ERRORES FORMALES SON SUBSANABLES Y NO CONSTITUYEN CAUSAL DE
+  GLOSA. LA PRESTACIÓN DEL SERVICIO GENERA LA OBLIGACIÓN DE PAGO. SE EXIGE EL PAGO
+  ÍNTEGRO. CARTERA@HUS.GOV.CO» (`salud_total_service.py`). ¿Se deja así, sin norma? ¿Se le pone la norma que sí lo diga (cuál)?
+  ¿O se quita esa frase? *Mientras tanto:* así, sin norma. *(28-10-2026 · lo
+  propuso Claude · decide Yesid)*
+- **P-135 · El recuadro sin fecha cuando el contrato de hoy está vigente.** En el
+  caso 6, sin fechas, la casilla del contrato dice ahora «NO DETERMINADO (FALTA LA
+  FECHA DEL SERVICIO)», como cuando el contrato ya terminó, para no afirmar lo que
+  se le frena al escrito (P-131). Pero la pantalla del auditor sigue mostrando
+  «Contrato vigente: CONTRATO S-13-1-03-1-04958», y el cuadro de la tarifa, la del
+  anexo con «Vigencia hasta: 2027-04-15». ¿El recuadro del papel dice NO
+  DETERMINADO, o el contrato de hoy con una nota («si el servicio es desde el
+  15-04-2026»)? *Mientras tanto:* NO DETERMINADO. *(28-10-2026 · lo propuso
+  Claude · decide Yesid)*
+- **P-136 · Qué cuenta como «dicho en condicional» en el freno del cobro doble
+  (MG-01).** MG-01 dice que no cuenta lo dicho en condicional, con el ejemplo «si
+  no hay duplicidad, anexará el registro». El motor, desde el 30-09, solo toma por
+  condicional el «SI» y el «EN CASO DE» que van delante de la negación, en la misma
+  oración y a menos de 80 letras. El 28-10 se vio que la fórmula que usted aprobó,
+  dicha con otras palabras, quedaba NO LISTO: «EL HOSPITAL VERIFICARÁ LA SUPUESTA
+  FACTURACIÓN DE DOS CONSULTAS EN SUS REGISTROS Y, SI NO SE ACREDITA UNA NOTA DE
+  EVOLUCIÓN POR CADA UNA, RECONOCERÁ EL VALOR». Lo propuso Claude, y así quedó:
+  solo en esa forma («LA SUPUESTA FACTURACIÓN DE DOS… NO SE ACREDITA»), cuenta
+  también el condicional que abre la cláusula detrás de una coma, de dos puntos o
+  de una «Y»: «Y, SI…», «: SI…», «Y, EN CASO DE QUE…», «Y, DE CONFIRMARSE…», «Y, EN
+  EL EVENTO EN QUE…» y «Y, CUANDO…». Un «CUANDO» o un «SIEMPRE QUE» pegados a lo que
+  repite la glosa no cuentan, ni «AUN CUANDO», «CUANDO EN REALIDAD» o «EN EL EVENTO
+  DE ATENCIÓN» (esos sí niegan, y quedan NO LISTO). Una primera versión del 28-10
+  (37004611) contaba todo eso en todas las formas y dejaba pasar negaciones de
+  verdad; se corrigió el mismo día. Dos preguntas: ¿está bien contar como
+  condicional, en esa forma, lo de la lista? ¿Debe contar también en las demás
+  formas («Y, DE CONFIRMARSE QUE NO EXISTE DUPLICIDAD, …»), donde hoy solo valen «SI»
+  y «EN CASO DE»? *Mientras tanto:* así. *(28-10-2026 · lo propuso Claude · decide
+  Yesid)*
+- **P-137 · El corrector de palabras mal escritas cambia el escrito que se
+  radica.** Desde el 28-10, el motor corrige en el escrito de la IA una lista fija
+  de erratas que se vieron de verdad, cada una con dónde se vio
+  (`app/services/palabras_mal_escritas.py`): FORMLES → FORMALES, SULETORIA →
+  SUPLETORIA, INPERTINENCIA → IMPERTINENCIA, CORRESPONDENTES → CORRESPONDIENTES,
+  «GLosas» → «GLOSAS», y SUBSANBLES, PRESENTACON y RESOLUCON, que armó la
+  verificación como variantes del caso 1. Lo corregido sale en «lo que el motor
+  corrigió». Dos de la lista no arreglan una letra, sino que escogen la palabra:
+  «QUE DISCUERNE «TODO CONTRATO…»» queda «QUE DISPONE» (podía ser «DISCIERNE»), y
+  «TARIFA SUJETIVA AL MANUAL» queda «SUJETA AL MANUAL» (solo delante de «AL
+  MANUAL», «AL TARIFARIO», «AL DECRETO», «AL CONTRATO» o «AL ACUERDO»: «UNA
+  APRECIACIÓN SUJETIVA AL MARGEN» quería decir «SUBJETIVA» y no se toca). ¿Se
+  quedan la lista y esas dos? ¿O el motor solo avisa y usted corrige? *Mientras
+  tanto:* se corrige y se avisa. *(28-10-2026 · lo propuso Claude · decide Yesid)*
+
 ### Mesa de conciliación
 
 - **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,
@@ -3488,6 +4013,9 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   de $47.450 y $1.423.500 parecen ser los de 2025. *Mientras tanto:* no se
   cambió ninguna cifra; la lista tiene ahora también el $58.375 de `uvb.py`.
   *(20-10-2026 · décima revisión en contra · decide Yesid)*
+  El 27-10 el manual de Consultorsalud que subió Yesid (no oficial, del
+  26-12-2024) trae $1.423.500 de SMLV y $47.450 diarios para 2025. Eso apoya
+  que esas cifras son de 2025, no de 2026. Sigue sin decidir.
 - **P-101 · La partición por dosis: ¿solo en las glosas de soportes (SO)?** En
   las de pertinencia (PE) y las clínicas (CL), el párrafo fijo le atribuye a la
   entidad «LA AUSENCIA TOTAL DE REGISTRO DE ADMINISTRACIÓN», que esa glosa no
@@ -3593,6 +4121,161 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   *Mientras tanto:* así. Lo que lee la IA (TA-G01, las cláusulas de tarifa) no
   se tocó: es de Jurídica (P-47). *(27-10-2026 · lo propuso Claude · confirma
   Yesid)*
+- **P-130 · Qué documentos busca «Analizar glosa» para nombrarlos con su
+  página (MP-13).** Se buscan:
+  - los 8 del bot, con sus mismos títulos: la descripción quirúrgica, la orden
+    médica, el reporte de resultado, la nota de ingreso, las notas de
+    enfermería, el registro de administración, la hoja de gasto y la historia
+    clínica;
+  - 5 que ya buscaba la pantalla: la epicrisis, el MIPRES, el récord de
+    anestesia, el consentimiento informado y el certificado de agotamiento del
+    SOAT.
+
+  No se buscan los RIPS (no tienen página) ni la factura (saldría en casi toda
+  glosa). Se busca lo que la glosa nombra, aunque solo lo mencione («SEGÚN
+  HISTORIA CLÍNICA…»). En una SO que no nombra ninguno, se busca el soporte del
+  servicio en una página que nombre el CUPS de la glosa, no el que registró DGH
+  (ese puede ser de otro servicio de la factura). La historia clínica se halla
+  por el encabezado de cada hoja: sin CUPS, se cita la página 1.
+
+  Desde el 28-10 rige «Solo lo seguro» (Yesid, MP-13): un documento se nombra si
+  está en su archivo propio de la Res. 2284, o si su título está en la misma
+  página que el CUPS de la glosa, como en el bot. Lo que queda de lo que propuso
+  Claude en las revisiones del 28-10:
+  - primero se busca en el archivo propio del documento, como lo clasifica el
+    índice (el EPI para la epicrisis; el DQX, el PDX, el HAM y el OPF para los del
+    bot), y solo si ahí no está, en los demás, con el CUPS;
+  - la historia clínica se nombra solo en el HEV. Sin HEV no se nombra: el
+    encabezado «HISTORIA CLÍNICA» del OPF o del PDX no la hace historia clínica;
+  - la página que se cita en el archivo propio sin el CUPS está en MP-13.
+
+  Ya no aplica (lo reemplazó «Solo lo seguro»): contar solo la página donde el
+  nombre «abre un renglón», leer la estructura de la página para saber si un
+  renglón es el título, y el MIPRES «para revisar». La pantalla lee los PDF igual
+  que el bot (`paginas_planas`), y el bot no cambió.
+
+  Lo que no se sabe sin un caso real: cuántas veces el título y el CUPS no van en
+  la misma página fuera del archivo propio (un consentimiento o un MIPRES dentro
+  del HEV). Ahí la pantalla no lo nombra y lo ofrece con la frase de MG-02, que
+  es lo seguro: nombra menos, no de más.
+  *Mientras tanto:* así. *(27-10-2026 y 28-10-2026 · lo propuso Claude · confirma
+  Yesid)*
+- **P-125 · Cuánto se lee de Y: en cada glosa.** Hasta 25 PDF, ninguno de más
+  de 15 MB y 10 segundos. Las glosas de la misma factura usan lo ya leído.
+  Medido en el contenedor, en disco local: 25 PDF de prueba (865 páginas,
+  29,3 MB, el más grande de 11 MB, dos escaneados) en 1,9 a 2,1 segundos la
+  primera vez y en menos de 1 milisegundo la segunda; lo guardado en memoria
+  para esos 25 son unos 3,6 MB de texto. En \\Prime no se ha medido: el
+  registro del motor lo dice en cada glosa («[SOPORTES-PAGINAS] … s»). *Mientras tanto:* así; se apaga con
+  `GLOSA_NOMBRAR_SOPORTES=0`. *(27-10-2026 · lo propuso Claude · decide Yesid:
+  es tiempo de espera)*
+
+  Corrección del 28-10 (revisión en contra). La memoria de lo leído guardaba
+  hasta 64 PDF, sin tope de tamaño: con historias clínicas largas eran unos
+  350 MB, no «unas decenas». Se midió con 16 PDF de 13,9 MB y 1.290 páginas cada
+  uno (bajo el tope de 15 MB): quedaban 87 MB vivos. Ahora:
+  - la memoria tiene un tope de 64 MB de texto (`GLOSA_NOMBRAR_SOPORTES_CACHE_MB`).
+    Con esos mismos 16 PDF quedan 60 MB vivos, y en un lote que alterna tres
+    facturas de 25 PDF ya no se vuelve a leer nada (75 lecturas en vez de 300);
+  - la lectura va en un lector propio de 2 hilos, por bloques de 1 MB y mirando
+    el reloj. Ocho SO con un PDF de 40 s ya no frenan a una TA (0,2 s; antes
+    23 s), y en el masivo la fila vuelve al tope (17 s; antes 30 s);
+  - cinco glosas de la misma factura a la vez leen cada PDF una vez (25 lecturas
+    en vez de 100), y las cinco terminan;
+  - la extemporánea y la ratificada de texto fijo no leen Y: (0,3 s; antes 3,9 s).
+  *(28-10-2026 · lo propuso Claude)*
+
+  Segunda revisión en contra del 28-10. Con 2 hilos, y con los 10 segundos
+  contando mientras la glosa esperaba turno, el masivo con 8 filas a la vez
+  dejaba la mitad de las glosas sin leer todos sus PDF. Con 25 PDF a 0,15 s cada
+  uno, 4 de 8 glosas leyeron 0, 10 u 11, y ofrecían una epicrisis que sí estaba
+  en Y:. Ahora:
+  - el lector tiene 8 hilos, la concurrencia del masivo;
+  - lo leído del servidor que se tiene en memoria a la vez tiene un tope de
+    64 MB (`GLOSA_NOMBRAR_SOPORTES_VUELO_MB`);
+  - los 10 segundos de cada glosa empiezan cuando arranca su lectura. La espera
+    en la fila tiene un tope aparte de 10 segundos
+    (`GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS`);
+  - un error de tiempo del servidor en un PDF cuenta como «no se pudo abrir»
+    también para la glosa que esperaba esa misma lectura, y sigue con los demás.
+
+  Leer cómo está armada cada página (P-130) costaba más: los mismos 25 PDF de
+  prueba (865 páginas) pasaban de 1,7–1,8 s a 2,8–3,2 s. *Ya no aplica:* desde
+  la simplificación del 28-10 la pantalla lee los PDF planos, como el bot.
+
+  Simplificación del 28-10 (lo propuso Claude). Medido en el contenedor, en disco
+  local, en la misma corrida:
+  - abrir 25 PDF de prueba (1.542 páginas) tarda 2,8 s con la lectura plana; con
+    la estructura de la página tardaba 6,1 s;
+  - `leer_los_radicados` con 25 PDF (1.392 páginas, 20,8 MB) tarda 3,3 a 3,8 s;
+    antes, 7,8 a 8,2 s.
+
+  El lector pasa de 8 hilos a 4. Con PDF de tamaño real (22 PDF y 802 páginas
+  por factura), 8 hilos repartían PyMuPDF (que abre un PDF a la vez) entre 8
+  glosas, y todas llegaban juntas al plazo. Con 2, las últimas se quedaban en la
+  fila. Filas del masivo que leyeron todos sus PDF:
+
+  | Hilos | Share normal: 4 / 5 / 8 filas | Share de 0,15 s por PDF: 4 / 5 / 8 filas |
+  |---|---|---|
+  | 2 | 4 de 4 / 5 de 5 / 6 de 8 | 4 de 4 / 4 de 5 / 4 de 8 |
+  | 4 | 4 de 4 / 5 de 5 / 8 de 8 | 4 de 4 / 5 de 5 / 8 de 8 |
+  | 8 | 4 de 4 / 5 de 5 / 0 de 8 | 4 de 4 / 5 de 5 / 0 de 8 |
+
+  Con 4 hilos y el share colgado, la glosa que espera turno ya no espera los
+  10 s de la fila: en cuanto todos los lectores pasan su plazo, se va (cada fila
+  termina en 3,6 a 4,2 s).
+  *(28-10-2026 · lo propuso Claude)*
+
+  Cuarta revisión en contra del 28-10 (lo propuso Claude). La fila esperaba
+  10 s, lo mismo que el plazo de lectura. Con un share de 0,45 s por PDF, los
+  4 primeros lectores agotaban su plazo justo cuando se vencía la fila de los
+  demás, y las filas 5.ª a 8.ª del masivo no leían nada: ofrecían con MG-02 un
+  soporte que sí estaba en Y:. Ahora la fila alcanza una vuelta entera de los
+  lectores: el plazo, su margen y 1 s (16 s con los topes de siempre;
+  `GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS` lo cambia). Si el share no contesta,
+  no se espera la vuelta. Medido en el contenedor, con 25 PDF chicos por factura
+  y un share lento simulado:
+  - a 0,45 s por PDF, 8 filas: antes [21, 21, 21, 21, 0, 0, 0, 0] PDF leídos;
+    ahora 21 en las 8. El lote tarda 20 s en vez de 10 s;
+  - a 0,6 s por PDF, 8 filas: 16 en las 8; 5 filas a 0,45 s: 21 en las 5;
+  - a 0,15 s y con el share normal, 8 de 8 completas, como antes. Con PDF de
+    tamaño real (22 PDF, 802 páginas), 4, 5 y 8 filas completas.
+  *(28-10-2026 · lo propuso Claude)*
+- **P-126 · Un soporte que está en Y: con su propio archivo, pero escaneado.**
+  Si el EPI existe y no tiene capa de texto, no da página. Entonces el escrito
+  ofrece la epicrisis («EL HOSPITAL PONE A DISPOSICIÓN…», como manda P-117),
+  mientras la «Relación de soportes aportados» la lista como aportada. ¿Se
+  nombra el archivo sin la página («LA EPICRISIS OBRA EN EL ARCHIVO EPI_…»)?
+  *Mientras tanto:* lo de P-117: la frase de MG-02 y la nota «Revise».
+  *(27-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-127 · La epicrisis hallada como página dentro de otro archivo que no es
+  el HEV** (un resultado, una descripción quirúrgica), sin archivo EPI. Yesid
+  decidió el caso del HEV («Se quita, pero queda para revisar», MP-13, y desde el
+  28-10 «Solo lo seguro»); este no. *Mientras tanto:* con «Solo lo seguro» (28-10)
+  el escrito la nombra solo si la hoja trae el título y el CUPS de la glosa, como
+  en el bot; si no, la ofrece con la frase de MG-02. En los dos casos el «⛔ NO
+  RADICAR TODAVÍA … hace falta la epicrisis» se queda, y el auditor decide.
+  *(27-10-2026 y 28-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-128 · La ubicación que escribe la IA en una glosa que no busca en Y:.**
+  «Frenar, no corregir» (MP-13) se aplica en las glosas que piden un soporte:
+  ahí el motor lee Y: y sabe qué halló. En una glosa que no lo pide (por
+  ejemplo, una CL0101 de estancia), la IA ve los PDF de Y: con sus páginas en el
+  contexto y puede escribir «LA EPICRISIS OBRA EN EL ARCHIVO HEV_…, PÁGINA 2, DE
+  LOS SOPORTES RADICADOS CON LA FACTURA». Hoy eso sale LISTO. Ojo: en una CL es
+  normal que la IA cite folios de la historia que sí leyó, y frenarlos todos
+  frenaría la defensa. Una salida mínima sería frenar solo la frase con la forma
+  de P-117 («… OBRA EN EL ARCHIVO <PDF de Y:>, PÁGINA n …»), sin leer los PDF.
+  ¿Se frena? *Mientras tanto:* no se frena, como antes. *(28-10-2026 · lo
+  encontró la cuarta revisión en contra · decide Yesid)*
+- **P-129 · El folio que trae el mapa del auditor forense.** La regla
+  8.septdecies del prompt le pide a la IA citar el folio del mapa forense («… EN
+  LA DESCRIPCIÓN QUIRÚRGICA, FOLIO 47, …»), y ese mapa lo arma el motor leyendo
+  los PDF de Y:. El freno de MP-13 lo tomaba por una ubicación que el motor no
+  halló y dejaba NO LISTO justo la defensa que Yesid pidió el 27-08. *Mientras
+  tanto (lo propuso Claude):* un folio **sin archivo** que está en ese mapa no
+  frena; con el archivo, se juzga contra lo que halló la pantalla, como siempre.
+  No cuenta el mapa que arma Groq con el texto, que no es evidencia de folios.
+  *(28-10-2026 · lo propuso Claude · confirma Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
@@ -3619,8 +4302,62 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 - **P-122 · Liquidar 2025 y los contratos «SOAT SMLV»** (el Dispensario −20 %).
   El liquidador solo conoce la UVB de 2026. Hacen falta la tabla y las unidades
   oficiales de 2025. *Mientras tanto:* solo 2026. *(27-10-2026 · fuente: Yesid)*
+
+  **Respuestas de Yesid (27-10-2026)**, en el chat, entre las opciones que le
+  dio Claude:
+  - «Rehacer el Liquidador (Recomendado)»: la estructura de la página de
+    tarifas SOAT de Arkangel;
+  - «No, solo SOAT y propias (Recomendado)»: entra 2025 al lado de 2026, desde
+    fuentes oficiales, sin ISS;
+  - para la página de presentación, «Para ofrecer el servicio».
+
+  Para 2025, la fuente es la Circular 025 de 2024 y la UVB es de $11.552.
+  **Valor de 2025** (Yesid, 27-10-2026: «El que imprime la Circular
+  (Recomendado)»): en los 416 códigos en que la Circular 025 imprime un valor
+  que difiere en $100 de UVB × $11.552 a la centena, el Liquidador usa el
+  valor impreso y muestra la cuenta al lado. → *Sin preguntar:* así.
+  **Total de una cirugía de 2025** (Yesid, 27-10-2026: «Suma de los valores
+  impresos (Recomendado)»): la Circular 025 imprime el valor de cada
+  componente pero no el total. El total es la suma de lo impreso para cada
+  componente, y así cuadra peso a peso con las líneas. → *Sin preguntar:* así.
+  **Con un contrato con porcentaje** (Yesid, 27-10-2026: «% a cada línea y
+  sumar (Recomendado)»): a cada componente impreso se le aplica el %, se
+  redondea a la centena como un código suelto, y el total es la suma de esas
+  líneas. → *Sin preguntar:* así.
 - **P-123 · 32 descripciones SOAT mezcladas con la del código vecino.** Vienen
   de la lectura del escaneo de la Circular 047/2025; por ejemplo, el 32119 dice
   «inseminación artificial) Consejería genética». Hay que releerlas contra el
   PDF, con su UVB, y confirmar de qué trata la Circular 030 de 2013.
   *(27-10-2026 · fuente: Yesid)*
+
+  El 27-10 se cotejaron con la imagen del PDF. No eran 32 sino 77: 38 traen
+  el texto del renglón vecino y 39 traen pedazos de un título. Además, 32
+  tienen letras mal leídas. Las UVB estaban todas bien. Se corrigieron el
+  19547, que estaba guardado como 119547, y el 37104, que faltaba.
+  **El código «24,2» de la Circular 047** («Uretrografía retrógrada», 15,90
+  UVB): Yesid, 27-10-2026, «21403 (Recomendado)». Es el que trae el
+  homologador CUPS-SOAT del hospital; el PDF no lo prueba. → *Sin
+  preguntar:* así.
+  **El CUPS 877831** («Ureterografía retrógrada a través de catéter o
+  ureterostomía», del uréter) también quedaba con base 21403, porque el
+  homologador lo empareja con ese código. Pero no es el mismo examen que la
+  uretrografía del 877871. Yesid, 28-10-2026: «Quitárselo al 877831
+  (Recomendado)». Solo el 877871 queda con base 21403, y el 877831 vuelve a
+  salir sin tarifa SOAT de base hasta que se sepa su código. → *Sin
+  preguntar:* así.
+
+- **P-138 · La sentencia «CSJ SC-1990 de 2024» y el «folio o sección distinta
+  a la revisada» del banco de soportes.** La SO-G01 dice «EL SOPORTE ESPECÍFICO
+  QUE ECHA DE MENOS LA AUDITORÍA … SE ENCUENTRA EFECTIVAMENTE INCORPORADO EN LOS
+  ARCHIVOS APORTADOS EN FOLIO/SECCIÓN DISTINTA A LA REVISADA». Eso afirma que
+  el soporte está sin decir dónde, y el motor ya sabe nombrarlo con su archivo y
+  su página (MP-13). Además, cita la sentencia SC-1990 de 2024 de la Corte
+  Suprema, que el motor no tiene cómo comprobar. Esa misma sentencia es el
+  fundamento de la SO-G09. ¿Se quitan la frase y la sentencia, o se dejan?
+  Mientras tanto: la SO-G09 se sirve solo si la glosa habla de la carga de la
+  prueba o es genérica, y la SO-G01 solo si habla de la historia clínica (MG-14).
+  Lo propuso Claude, 28-10-2026.
+- **P-139 · El PDE en la tabla de soportes del papel.** La tabla lo llama
+  «Soporte de estancia». El Anexo Técnico 2 de la Res. 2284/2023 lo llama
+  «Evidencia del envío del trámite respectivo». ¿Se corrige el nombre?
+  Mientras tanto: como está. Lo vio Claude el 28-10-2026, sin tocarlo.

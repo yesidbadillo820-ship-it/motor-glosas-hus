@@ -84,7 +84,7 @@ no va en esta cuenta.
   `siifa_verificar_cargue.py` con `--constancias` en una carpeta nueva.
 - Las 30 de EPS SURA formuladas en marzo ($27.929.622), entre ellas
   DHMB1034921: decidido el 27-10, van como dijo la clínica, con RE9901
-  (OT-07). Se cargan con el comando del 27-10 antes del 29-10 (ver
+  (OT-08). Se cargan con el comando del 27-10 antes del 29-10 (ver
   `2026-10-27_1342_siifa-giron-cargue-27-10.md`).
 - Las 104 que la clínica ahora acepta y que en SIIFA quedaron como no
   aceptadas.

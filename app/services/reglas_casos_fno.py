@@ -589,12 +589,29 @@ def es_evasion_devolucion(argumento: str) -> bool:
     return bool(_RE_EVASION_DEVOLUCION.search(argumento or ""))
 
 
-def parrafo_mipres(con_mipres: bool) -> str:
+def parrafo_mipres(con_mipres: bool, oracion: str | None = None, hallado: bool = False) -> str:
+    """El párrafo del Caso N.
+
+    `oracion` (28-10-2026, MP-13): la que el motor ya sabe del MIPRES en los PDF
+    radicados en Y: —«EL FORMATO MIPRES OBRA EN EL ARCHIVO …, PÁGINA n, DE LOS
+    SOPORTES RADICADOS CON LA FACTURA.» si lo halló (`hallado`), o la de MG-02
+    («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD EL FORMATO MIPRES.») si no—.
+    Con ella el párrafo no promete aportarlo ni dice que obra «entre los soportes
+    de esta respuesta», que en el mismo escrito contradecían esa oración. Sin
+    ella, como siempre.
+    """
     base = (
         "EN CUANTO A LA OBJECIÓN POR EL FORMATO MIPRES: PARA LOS MEDICAMENTOS NO "
         "FINANCIADOS CON LA UPC (NO PBS), EL FORMATO MIPRES DILIGENCIADO POR EL "
         "MÉDICO TRATANTE ES SOPORTE OBLIGATORIO DE LA PRESCRIPCIÓN. "
     )
+    if oracion and hallado:
+        return base + oracion + " POR LO ANTERIOR, SE SOLICITA LEVANTAR LA GLOSA."
+    if oracion:
+        return base + (
+            "LA FÓRMULA MANUAL NO SUSTITUYE EL FORMATO MIPRES. " + oracion + " ESTA "
+            "RESPUESTA NO CONSTITUYE DEVOLUCIÓN: EL SERVICIO ESTÁ IDENTIFICADO."
+        )
     if con_mipres:
         return base + (
             "DICHO FORMATO OBRA ENTRE LOS SOPORTES DE ESTA RESPUESTA, POR LO QUE SE "

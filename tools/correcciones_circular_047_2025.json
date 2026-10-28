@@ -1,0 +1,1238 @@
+{
+ "_explica": "Correcciones a la lectura automática de la Circular Externa 047 de 2025 (MinSalud), que aplica tools/generar_soat_uvb_2026_json.py después de leer el PDF. Cada una se comprobó en la IMAGEN de la página que se indica, el 27-10-2026, sobre el PDF de 49 páginas que entregó Yesid ese día (sha256 55bf771a…, el mismo archivo que publica minsalud.gov.co). Ninguna cambia una UVB: las 1.507 UVB leídas son las de la Circular. El generador solo aplica una corrección si lo leído es exactamente lo que dice «leido»; si no, se detiene, para que nadie corrija a ciegas un renglón que cambió. Segunda revisión del 27-10-2026: 7 descripciones más (38114, 19405, 19103, 19806, 19809, 23102 y 19575), que el cotejo encontró con la Circular 025 de 2024 y el Decreto 2644 de 2022 y que se vieron en la imagen de la 047; y el renglón «24,2», que se carga como 21403 por decisión de Yesid («codigos_por_decision»). El 19145 «(neutrafización)» y el 31211 «venose» no se tocan: así los imprime la imagen de la Circular 047.",
+ "verificado_el": "27-10-2026",
+ "pdf_sha256": "55bf771a36f5960bfcc02b432d7f007232a080385751562c5478068f634e6bdc",
+ "enlace": "https://www.minsalud.gov.co/Normatividad_Nuevo/Circular%20Externa%20No.%20047%20de%202025.pdf",
+ "codigos_mal_leidos": [
+  {
+   "leido": "119547",
+   "codigo": "19547",
+   "uvb": 13.62,
+   "pagina": 11,
+   "motivo": "La imagen dice 19547 (Hepatitis B, anticuerpo anti superficial), entre el 19546 y el 19548; el escaneo le pegó un 1 adelante."
+  }
+ ],
+ "codigos_que_faltan": [
+  {
+   "codigo": "37104",
+   "uvb": 6.62,
+   "descripcion": "Dilatación instrumental o manual de la vagina, sesión",
+   "pagina": 38,
+   "motivo": "El escaneo leyó «37104~» y el lector lo descartó; su texto quedó pegado al del 37105."
+  }
+ ],
+ "codigos_por_decision": [
+  {
+   "codigo_en_pdf": "24,2",
+   "codigo": "21403",
+   "uvb": 15.9,
+   "descripcion": "Uretrografía retrógrada",
+   "pagina": 21,
+   "decision": "Yesid, 27-10-2026: «21403 (Recomendado)». La Circular imprime «24,2» en la casilla del código, entre el 21401 y el 21404. Es el código que trae el homologador CUPS-SOAT del hospital (CUPS 877871), y el Decreto 2423 de 1996 (pág. 96) trae «21403 Uretrografía retrógrada» entre el 21401 y el 21404, sin un 21402. El PDF de la Circular no lo prueba: es decisión del auditor."
+  }
+ ],
+ "descripciones": {
+  "19083": {
+   "leido": "Anticuerpos anti-células parleta les",
+   "circular": "Anticuerpos anti-células parietales",
+   "pagina": 4,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "19098": {
+   "leido": "Anticuerpos anti-nucleares extractadles totales(ENA)",
+   "circular": "Anticuerpos anti-nucleares extractables totales(ENA)",
+   "pagina": 5,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "19103": {
+   "leido": "Anticuerpos anti-PMI",
+   "circular": "Anticuerpos anti-PM1",
+   "pagina": 5,
+   "motivo": "letras mal leídas por el escaneo (segunda revisión del 27-10-2026: la encontró el cotejo con la Circular 025 de 2024, pág. 4 y el Decreto 2644 de 2022, y se vio en la imagen de esta página)"
+  },
+  "19109": {
+   "leido": "Anticuerpos anti-RNP y SMo RQ y LA",
+   "circular": "Anticuerpos anti-RNP y SM o RO y LA",
+   "pagina": 5,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "19284": {
+   "leido": "Creatincinasa con separación de ¡soenzimas",
+   "circular": "Creatincinasa con separación de isoenzimas",
+   "pagina": 7,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "19376": {
+   "leido": "Esferoides 17 Cetos",
+   "circular": "Esteroides 17 Cetos",
+   "pagina": 9,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "19405": {
+   "leido": "Factor Vil",
+   "circular": "Factor VII",
+   "pagina": 9,
+   "motivo": "letras mal leídas por el escaneo (segunda revisión del 27-10-2026: la encontró el cotejo con la Circular 025 de 2024, pág. 8 y el Decreto 2644 de 2022, y se vio en la imagen de esta página)"
+  },
+  "19459": {
+   "leido": "Fosfatasa alcalina ¡soenzimas •",
+   "circular": "Fosfatasa alcalina isoenzimas",
+   "pagina": 10,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "19510": {
+   "leido": "Hemoclasificaclón, prueba globular",
+   "circular": "Hemoclasificación, prueba globular",
+   "pagina": 11,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "19575": {
+   "leido": "Histocompatibilidad, estudio completo (HLA, A BC DR etc,) y prueba cruzada",
+   "circular": "Histocompatibilidad, estudio completo (HLA, A BC DR, etc,) y prueba cruzada",
+   "pagina": 12,
+   "motivo": "letras mal leídas por el escaneo (segunda revisión del 27-10-2026: la encontró el cotejo con la Circular 025 de 2024, pág. 10 y el Decreto 2644 de 2022, y se vio en la imagen de esta página)"
+  },
+  "19613": {
+   "leido": "iontoforesis",
+   "circular": "Iontoforesis",
+   "pagina": 13,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "19684": {
+   "leido": "Líquido sinovia!, examen físico y cito químico incluye glucosa y test de mucina)",
+   "circular": "Líquido sinovial, examen físico y cito químico incluye: glucosa y test de mucina)",
+   "pagina": 14,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "19805": {
+   "leido": "Protamjna",
+   "circular": "Protamina",
+   "pagina": 15,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "19806": {
+   "leido": "Proteína C reactiva POR, prueba cuantitativa de alta precisión",
+   "circular": "Proteína C reactiva PCR, prueba cuantitativa de alta precisión",
+   "pagina": 15,
+   "motivo": "letras mal leídas por el escaneo (segunda revisión del 27-10-2026: la encontró el cotejo con la Circular 025 de 2024, pág. 12 y el Decreto 2644 de 2022, y se vio en la imagen de esta página)"
+  },
+  "19809": {
+   "leido": "Proteína C reactiva POR, prueba semicuantitativa",
+   "circular": "Proteína C reactiva PCR, prueba semicuantitativa",
+   "pagina": 15,
+   "motivo": "letras mal leídas por el escaneo (segunda revisión del 27-10-2026: la encontró el cotejo con la Circular 025 de 2024, pág. 12 y el Decreto 2644 de 2022, y se vio en la imagen de esta página)"
+  },
+  "19867": {
+   "leido": "Salmonella, identificación serológlca",
+   "circular": "Salmonella, identificación serológica",
+   "pagina": 16,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "19902": {
+   "leido": "Tallo",
+   "circular": "Talio",
+   "pagina": 17,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "21127": {
+   "leido": "Poiitomografía de conductos auditivos internos",
+   "circular": "Politomografía de conductos auditivos internos",
+   "pagina": 19,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "21205": {
+   "leido": "Proyecciones adicionales de tórax: apicograma, de cúbito lateral, oblicuas, lateral con bario, etc,, cada una",
+   "circular": "Proyecciones adicionales de tórax: apicograma, de cúbito lateral, oblicuas, lateral con bario, etc,, cada una; agregar",
+   "pagina": 20,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "21206": {
+   "leido": "agregar Tomografía de tórax AP",
+   "circular": "Tomografía de tórax AP",
+   "pagina": 20,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "21302": {
+   "leido": "simple con proyecciones adicionales, serie de abdomen agudo",
+   "circular": "Abdomen simple con proyecciones adicionales, serie de abdomen agudo",
+   "pagina": 20,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "21404": {
+   "leido": "Uretrografía retrógrada Genitografía o vaginografía",
+   "circular": "Genitografía o vaginografía",
+   "pagina": 21,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "21430": {
+   "leido": "Linfangiog rafia",
+   "circular": "Linfangiografía",
+   "pagina": 21,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "21445": {
+   "leido": "Angioplastia•",
+   "circular": "Angioplastia",
+   "pagina": 21,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "21450": {
+   "leido": "Faringolaringog rafia",
+   "circular": "Faringolaringografía",
+   "pagina": 22,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "23102": {
+   "leido": "Estudio completo de impotencia (incluye: falo dinamia estudio vascular)",
+   "circular": "Estudio completo de impotencia (incluye: falo dinamia y estudio vascular)",
+   "pagina": 25,
+   "motivo": "letras mal leídas por el escaneo (segunda revisión del 27-10-2026: la encontró el cotejo con la Circular 025 de 2024, pág. 20 y el Decreto 2644 de 2022, y se vio en la imagen de esta página)"
+  },
+  "23107": {
+   "leido": "Bloqueo de nervios pudendos Esfinteromanometria",
+   "circular": "Esfinteromanometría",
+   "pagina": 25,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "24121": {
+   "leido": "Gases alveolares (gases arteriales, cocientes respiratorios, cálculo espacios muertos en reposo y en",
+   "circular": "Gases alveolares (gases arteriales, cocientes respiratorios, cálculo espacios muertos en reposo y en esfuerzo y cálculo consumo de oxígeno)",
+   "pagina": 26,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "24122": {
+   "leido": "esfuerzo y cálculo consumo de oxígeno) Punción pleural",
+   "circular": "Punción pleural",
+   "pagina": 26,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "25100": {
+   "leido": "Estudio electrofisiológlco transesofagico",
+   "circular": "Estudio electrofisiológico transesofagico",
+   "pagina": 26,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "25101": {
+   "leido": "Estudio electrofisiológlco convencional (no incluye cateterismo)",
+   "circular": "Estudio electrofisiológico convencional (no incluye cateterismo)",
+   "pagina": 26,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "25130": {
+   "leido": "Trombóllsis intracoronaria",
+   "circular": "Trombólisis intracoronaria",
+   "pagina": 27,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "26107": {
+   "leido": "Bloqueo seno carotldeo",
+   "circular": "Bloqueo seno carotideo",
+   "pagina": 28,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "26110": {
+   "leido": "Bloqueo piejo braquial",
+   "circular": "Bloqueo plejo braquial",
+   "pagina": 28,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "26114": {
+   "leido": "Bloqueo piejo celiaco",
+   "circular": "Bloqueo plejo celiaco",
+   "pagina": 28,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "26116": {
+   "leido": "Electrocorticog rafia",
+   "circular": "Electrocorticografía",
+   "pagina": 28,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "27124": {
+   "leido": "Electronistagmog rafia",
+   "circular": "Electronistagmografía",
+   "pagina": 29,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "27129": {
+   "leido": "Electrococleog rafia",
+   "circular": "Electrococleografía",
+   "pagina": 29,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "28101": {
+   "leido": "Ultrasonog rafia",
+   "circular": "Ultrasonografía",
+   "pagina": 29,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "28126": {
+   "leido": "Electrooculograma (bilateral) •",
+   "circular": "Electrooculograma (bilateral)",
+   "pagina": 29,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "31122": {
+   "leido": "Extremidades, articular, cadera pediátrica, hombro o rodilla •",
+   "circular": "Extremidades, articular, cadera pediátrica, hombro o rodilla",
+   "pagina": 31,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "31125": {
+   "leido": "Derivación o drenaje; a la zona, agregar Imagen y doppler pulsado espectral (DÚPLEX",
+   "circular": "Derivación o drenaje; a la zona, agregar",
+   "pagina": 32,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31201": {
+   "leido": "mesentéricas, arterias femorales y poplítea, arteria de piernas, venas yugulares internas, venas axilares y humerales, vena cava inferior, vena aorta, venas",
+   "circular": "Imagen y doppler pulsado espectral (DÚPLEX SCANNING), de: arterias carótidas arterias vertebrales, arterias axilares y humerales, aorta abdominal, troanco celíaco, arterias ilíacas, arterias renales, arterias mesentéricas, arterias femorales y poplítea, arteria de piernas, venas yugulares internas, venas axilares y humerales, vena cava inferior, vena aorta, venas ilíacas, venas renales, venas femorales iliopoplíteas, venas profundas de pierna, mapeo de venas superficiales de MM,II, mapeo de venas superficiales de MM,SS, masas vasculares o transcraneal",
+   "pagina": 32,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31202": {
+   "leido": "de MM,SS, masas vasculares o transcraneal Oculopletismografía",
+   "circular": "Oculopletismografía",
+   "pagina": 32,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31209": {
+   "leido": "Pletismografía de pies y gruesos artejos Doppler continuo bidireccional, peri orbitario, arterial o",
+   "circular": "Pletismografía de pies y gruesos artejos",
+   "pagina": 32,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31210": {
+   "leido": "venoso de MMSS aorta abdominal y arterias ilíacas venas cava inferior e ilíacas, arterial o de venas profundas de MMII, circulación peneana, circulación",
+   "circular": "Doppler continuo bidireccional, peri orbitario, arterial o venoso de MMSS aorta abdominal y arterias ilíacas, venas cava inferior e ilíacas, arterial o de venas profundas de MMII, circulación peneana, circulación venosa o arterial escrotal",
+   "pagina": 32,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31211": {
+   "leido": "venosa o arterial escrotal Doppler continuo bidireccional, carótidas, arterias vertebrales, arterial o venose de MMII",
+   "circular": "Doppler continuo bidireccional, carótidas, arterias vertebrales, arterial o venose de MMII",
+   "pagina": 32,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31213": {
+   "leido": "Doppler continuo bidireccional para mapeo arterial Doppler con análisis espectral, peri orbitario, arterial o",
+   "circular": "Doppler continuo bidireccional para mapeo arterial",
+   "pagina": 32,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31214": {
+   "leido": "venoso de MMSS, aorta abdominal y arterias ilíacas venas cava inferior e ilíacas, arterial o de venas profundas de MMII, circulación peneana, circulación",
+   "circular": "Doppler con análisis espectral, peri orbitario, arterial o venoso de MMSS, aorta abdominal y arterias ilíacas, venas cava inferior e ilíacas, arterial o de venas profundas de MMII, circulación peneana, circulación venosa o arterial escrotal",
+   "pagina": 32,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31215": {
+   "leido": "Doppler con análisis espectral, carótidas, arterias vertebrales, arterial o venoso de MMII, aorta abdominal",
+   "circular": "Doppler con análisis espectral, carótidas, arterias vertebrales, arterial o venoso de MMII, aorta abdominal y arterias ilíacas, o de venas cava inferior e ilíacas",
+   "pagina": 32,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31216": {
+   "leido": "y arterias ilíacas, o de venas cava inferior e ilíacas Fono angiografía carotidea",
+   "circular": "Fono angiografía carotidea",
+   "pagina": 32,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31221": {
+   "leido": "Estudio de control de trasplantes Incremento del 30% en la facturación Doppler color en",
+   "circular": "Estudio de control de trasplantes",
+   "pagina": 33,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31301": {
+   "leido": "estudio practicado Articulaciones: pie y cuello del pie, rodilla, cadera codo, hombro, tempero mandibular",
+   "circular": "Articulaciones: pie y cuello del pie, rodilla, cadera, codo, hombro, temporo mandibular",
+   "pagina": 33,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31302": {
+   "leido": "Comparativas de las articulaciones anteriores Cráneo (base de Cráneo, órbitas, cerebro, silla turca)",
+   "circular": "Comparativas de las articulaciones anteriores",
+   "pagina": 33,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31303": {
+   "leido": "columna, cervical, columna torácica, columna lumbosacra, tórax (corazón, grandes vasos, mediastino y pulmones), abdomen y pelvis, sistema músculo",
+   "circular": "Cráneo (base de Cráneo, órbitas, cerebro, silla turca), columna, cervical, columna torácica, columna lumbosacra, tórax (corazón, grandes vasos, mediastino y pulmones), abdomen y pelvis, sistema músculo esquelético",
+   "pagina": 33,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31304": {
+   "leido": "Examen de control en las regiones anteriores, por la misma causa que originó el examen inicial y en un",
+   "circular": "Examen de control en las regiones anteriores, por la misma causa que originó el examen inicial y en un lapso no mayor a seis (6) meses",
+   "pagina": 33,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "31305": {
+   "leido": "lapso no mayor a seis (6) meses Segmento adicional de columna vertebral",
+   "circular": "Segmento adicional de columna vertebral",
+   "pagina": 33,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "32118": {
+   "leido": "Estudio de penetración de espermatozoides en oocitos desnudos de Hamster (incluye: preparación de los",
+   "circular": "Estudio de penetración de espermatozoides en oocitos desnudos de Hamster (incluye: preparación de los espermatozoides del paciente en caso de proceder a inseminación artificial)",
+   "pagina": "33-34",
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "32119": {
+   "leido": "inseminación artificial) Consejería genética",
+   "circular": "Consejería genética",
+   "pagina": 34,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "33103": {
+   "leido": "múltiples en encéfalo, tórax, abdominal parcial, pelvis raquis, extremidades o glándula mamaria; ganglionar pre y post operatorio de mama; cuello y mediastino",
+   "circular": "Tipo III Profilaxis de encéfalo y raquis; campos múltiples en encéfalo, tórax, abdominal parcial, pelvis, raquis, extremidades o glándula mamaria; ganglionar pre y post operatorio de mama; cuello y mediastino; hemitórax o hemiabdomen, bilateral en cara y cuello",
+   "pagina": 34,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "33105": {
+   "leido": "dosis parcial, pelvis, raquis o extremidades; o glándula mamaria; ganglionar pre y post operatorio de mama cuello y mediastino; hemitórax o hemiabdomen",
+   "circular": "Tipo Especial Entidades benignas; paleación en una dosis parcial, pelvis, raquis o extremidades; o glándula mamaria; ganglionar pre y post operatorio de mama; cuello y mediastino; hemitórax o hemiabdomen, bilateral en cara y cuello",
+   "pagina": 34,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "33201": {
+   "leido": "bilateral en cara y cuello Tipo I Tratamientos superficiales y combinados o dosis de refuerzo, con Rx hasta 139 Kvp",
+   "circular": "Tipo I Tratamientos superficiales y combinados o dosis de refuerzo, con Rx hasta 139 Kvp",
+   "pagina": 34,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "34105": {
+   "leido": "Tratamiento inmunoterapéutico completo (hipo sensibilización), de alergia en mayores de 6 años por",
+   "circular": "Tratamiento inmunoterapéutico completo (hipo-sensibilización), de alergia en mayores de 6 años por picadura de pulga",
+   "pagina": 35,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "35102": {
+   "leido": "picadura de pulga Valoración por Psicólogo",
+   "circular": "Valoración por Psicólogo",
+   "pagina": 35,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "35116": {
+   "leido": "Terapia electroconvulsive, sesión (sin anestesia ni relajante) establecidas para los procedimientos de Servicios",
+   "circular": "Terapia electroconvulsiva, sesión (sin anestesia ni relajante)",
+   "pagina": 35,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "36100": {
+   "leido": "de Salud Oral, son las siguientes Consulta especializada",
+   "circular": "Consulta especializada",
+   "pagina": 35,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "36102": {
+   "leido": "Consulta de urgencias (para solución de problemas agudos, dolorosos, hemorrágicos, traumáticos o",
+   "circular": "Consulta de urgencias (para solución de problemas agudos, dolorosos, hemorrágicos, traumáticos o infecciosos)",
+   "pagina": 35,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "36103": {
+   "leido": "infecciosos) Radiografías intraorales (periapicales y/o coronales)",
+   "circular": "Radiografías intraorales (periapicales y/o coronales)",
+   "pagina": 35,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "36210": {
+   "leido": "Reconstrucción tercio incisa! con resina de foto curado",
+   "circular": "Reconstrucción tercio incisal con resina de foto curado",
+   "pagina": 36,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "36601": {
+   "leido": "Exodoncla simple de unir radiculares",
+   "circular": "Exodoncia simple de unir radiculares",
+   "pagina": 37,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "36908": {
+   "leido": "Aplicación de sellantes de foto curado en fosetas y fisuras (cada diente) establecidas para los procedimientos de Diagnóstico y",
+   "circular": "Aplicación de sellantes de foto curado en fosetas y fisuras (cada diente)",
+   "pagina": 38,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "37100": {
+   "leido": "son las siguientes Examen bajo anestesia",
+   "circular": "Examen bajo anestesia",
+   "pagina": 38,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "37105": {
+   "leido": "Dilatación instrumental o manual de la vagina, sesión Monitoria fetal anteparto, sesión",
+   "circular": "Monitoria fetal anteparto, sesión",
+   "pagina": 38,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "37203": {
+   "leido": "Infiltración intra articular, bolsa sinovia!, ligamentosa neuroma o de punto muscular doloroso",
+   "circular": "Infiltración intra articular, bolsa sinovial, ligamentosa, neuroma o de punto muscular doloroso",
+   "pagina": 38,
+   "motivo": "letras mal leídas por el escaneo"
+  },
+  "37405": {
+   "leido": "VERRUGAS Y LUNARES De una a tres",
+   "circular": "De una a tres",
+   "pagina": 39,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "37701": {
+   "leido": "SOCIAL Consulta social, sesión",
+   "circular": "Consulta social, sesión",
+   "pagina": 39,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38111": {
+   "leido": "INSTITUCIONES DE PRIMER NIVEL Habitación unipersonal",
+   "circular": "Habitación unipersonal",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38114": {
+   "leido": "Habitación de cu_a_tr_o_ _ó _m ás camas",
+   "circular": "Habitación de cuatro ó más camas",
+   "pagina": 40,
+   "motivo": "letras mal leídas por el escaneo (segunda revisión del 27-10-2026: la encontró el cotejo con la Circular 025 de 2024, pág. 31 y el Decreto 2644 de 2022, y se vio en la imagen de esta página)"
+  },
+  "38121": {
+   "leido": "DE SEGUNDO NIVEL Habitación unipersonal",
+   "circular": "Habitación unipersonal",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38131": {
+   "leido": "DE TERGER NIVEL Habitación unipersonal",
+   "circular": "Habitación unipersonal",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38221": {
+   "leido": "A LA ATENCIÓN PSIQUIÁTRICA Habitación unipersonal",
+   "circular": "Habitación unipersonal",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38224": {
+   "leido": "Habitación de cuatro ó más camas DE TERCER NIVEL DEDICADAS",
+   "circular": "Habitación de cuatro ó más camas",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38231": {
+   "leido": "A LA ATENCIÓN PSIQUIÁTRICA Habitación unipersonal",
+   "circular": "Habitación unipersonal",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38233": {
+   "leido": "de tres camas",
+   "circular": "Habitación de tres camas",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38234": {
+   "leido": "de cuatro ó más camas DE SEGUNDO NIVEL DEDICADAS A LA",
+   "circular": "Habitación de cuatro ó más camas",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38261": {
+   "leido": "unipersonal",
+   "circular": "Habitación unipersonal",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38262": {
+   "leido": "bipersonal",
+   "circular": "Habitación bipersonal",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38263": {
+   "leido": "de tres camas",
+   "circular": "Habitación de tres camas",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38264": {
+   "leido": "de cuatro ó más camas",
+   "circular": "Habitación de cuatro ó más camas",
+   "pagina": 40,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38274": {
+   "leido": "Habitación de cuatro ó más camas anteriores se aplicarán para la hospitalización del",
+   "circular": "Habitación de cuatro ó más camas",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38325": {
+   "leido": "DE SEGUNDO Y TERCER NIVEL | Habitación unipersonal, bipersonal ó de más camas",
+   "circular": "Habitación unipersonal, bipersonal ó de más camas",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38435": {
+   "leido": "TRASPLANTE | Sala especial CUIDADO INTENSIVO",
+   "circular": "Sala especial",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38525": {
+   "leido": "DE SEGUNDO Y TERCER NIVEL | Sala especial QUEMADOS",
+   "circular": "Sala especial",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38625": {
+   "leido": "DE SEGUNDO Y TERCER NIVEL Cuidado intermedio",
+   "circular": "Cuidado intermedio",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38715": {
+   "leido": "DE PRIMER NIVEL Sala especial",
+   "circular": "Sala especial",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38725": {
+   "leido": "DE SEGUNDO NIVEL ~ ~ | Sala especial",
+   "circular": "Sala especial",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38735": {
+   "leido": "DE TERCER NIVEL | Sala especial CUIDADO INTERMEDIO",
+   "circular": "Sala especial",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38915": {
+   "leido": "DEL PRIMER NIVEL | Sala de observación ~",
+   "circular": "Sala de observación",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38925": {
+   "leido": "DE SEGUNDO NIVEL | Sala de observación",
+   "circular": "Sala de observación",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "38935": {
+   "leido": "DE TERCER NIVEL | Sala de observación",
+   "circular": "Sala de observación",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "39000": {
+   "leido": "profesionales del cirujano o ginecoobstetra Grupo 02",
+   "circular": "Grupo 02",
+   "pagina": 41,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "39100": {
+   "leido": "del anestesiólogo Grupo 02",
+   "circular": "Grupo 02",
+   "pagina": 42,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "39155": {
+   "leido": "Cardioversion de pacientes en tratamiento no quirúrgico de ayudantía quirúrgica",
+   "circular": "Cardioversión de pacientes en tratamiento no quirúrgico",
+   "pagina": 42,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "39202": {
+   "leido": "Derechos de sala para curaciones DE SUTURA, CURACION, MEDICAMENTOS Y",
+   "circular": "Derechos de sala para curaciones",
+   "pagina": 44,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "39204": {
+   "leido": "DE SALA DE CIRUGÍA Grupo 02",
+   "circular": "Grupo 02",
+   "pagina": 44,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "39301": {
+   "leido": "OXÍGENO, AGENTES Y GASES ANESTÉSICOS GRUPOS 02 - 03",
+   "circular": "GRUPOS 02 - 03",
+   "pagina": 44,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "39360": {
+   "leido": "Actividad individual o grupal de promoción, prevención o protección específica (por cada sesión) para la atención paciente psiquiátrico en Programa de",
+   "circular": "Actividad individual o grupal de promoción, prevención o protección específica (por cada sesión)",
+   "pagina": 45,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "40108": {
+   "leido": "Atención de salud oral, incluidas las acciones de promoción, prevención y protección, Por sesión Acciones de promoción de la salud, prevención de la",
+   "circular": "Atención de salud oral, incluidas las acciones de promoción, prevención y protección, Por sesión",
+   "pagina": 46,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "40109": {
+   "leido": "Amazonas, Arauca, Casanare, Cagueta, Chocó Guajira, Guainía, Guaviare, Meta, Putumayo, San Andrés y Providencia, Sucre, Vaupés, Vichada y Región de Urabá, Se exceptúan los municipios de",
+   "circular": "Acciones de promoción de la salud, prevención de la enfermedad y protección Departamentos de: Amazonas, Arauca, Casanare, Caquetá, Chocó, Guajira, Guainía, Guaviare, Meta, Putumayo, San Andrés y Providencia, Sucre, Vaupés, Vichada y Región de Urabá, Se exceptúan los municipios de Arauca, Florencia, Riohacha, Sincelejo, Villavicencio y Yopal",
+   "pagina": 46,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "40124": {
+   "leido": "Acciones de promoción de la salud, prevención de la enfermedad y protección específica, Por sesión INTEGRAL AMBULATORIA U HOSPITALIZADA DE",
+   "circular": "Acciones de promoción de la salud, prevención de la enfermedad y protección específica, Por sesión",
+   "pagina": 46,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "502001": {
+   "leido": "QUIRÚRGICAS Y PROCEDIMIENTOS Resección de pterigión; incluye plastia libre",
+   "circular": "Resección de pterigión; incluye plastia libre",
+   "pagina": 46,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "512002": {
+   "leido": "Atención del parto vaginal (normal o intervenido con fórceps o espátulas); incluye: episiorrafia y/o",
+   "circular": "Atención del parto vaginal (normal o intervenido con fórceps o espátulas); incluye: episiorrafia y/o perineorrafia",
+   "pagina": 47,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "512003": {
+   "leido": "períneorrafia Legrado uterino post parto o por aborto",
+   "circular": "Legrado uterino post parto o por aborto",
+   "pagina": 47,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "513020": {
+   "leido": "Osteosíntesis de cuello de fémur (subcapital intertrocantérica, o sub- trocantérica) condílea o",
+   "circular": "Osteosíntesis de cuello de fémur (subcapital, intertrocantérica, o sub- trocantérica) condílea o supracondílea",
+   "pagina": 48,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "513021": {
+   "leido": "supracondilea Osteosíntesis de tibia con clavo intramedular o placa",
+   "circular": "Osteosíntesis de tibia con clavo intramedular o placa",
+   "pagina": 48,
+   "motivo": "texto del renglón vecino o de un título"
+  },
+  "513032": {
+   "leido": "Reparación quirúrgica post-traumática del tendón de Aqulles",
+   "circular": "Reparación quirúrgica post-traumática del tendón de Aquiles",
+   "pagina": 48,
+   "motivo": "letras mal leídas por el escaneo"
+  }
+ },
+ "secciones": {
+  "37405": {
+   "encabezado": "CAUTERIZACIÓN O FULGURACIÓN EN PIEL (SESIÓN), INCLUYE VERRUGAS Y LUNARES",
+   "pagina": 39
+  },
+  "37406": {
+   "encabezado": "CAUTERIZACIÓN O FULGURACIÓN EN PIEL (SESIÓN), INCLUYE VERRUGAS Y LUNARES",
+   "pagina": 39
+  },
+  "37407": {
+   "encabezado": "CAUTERIZACIÓN O FULGURACIÓN EN PIEL (SESIÓN), INCLUYE VERRUGAS Y LUNARES",
+   "pagina": 39
+  },
+  "37701": {
+   "encabezado": "TRABAJO SOCIAL",
+   "pagina": 39
+  },
+  "37702": {
+   "encabezado": "TRABAJO SOCIAL",
+   "pagina": 39
+  },
+  "37703": {
+   "encabezado": "TRABAJO SOCIAL",
+   "pagina": 39
+  },
+  "37704": {
+   "encabezado": "TRABAJO SOCIAL",
+   "pagina": 39
+  },
+  "38111": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE PRIMER NIVEL",
+   "pagina": 40
+  },
+  "38112": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE PRIMER NIVEL",
+   "pagina": 40
+  },
+  "38113": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE PRIMER NIVEL",
+   "pagina": 40
+  },
+  "38114": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE PRIMER NIVEL",
+   "pagina": 40
+  },
+  "38121": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL",
+   "pagina": 40
+  },
+  "38122": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL",
+   "pagina": 40
+  },
+  "38123": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL",
+   "pagina": 40
+  },
+  "38124": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL",
+   "pagina": 40
+  },
+  "38131": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE TERCER NIVEL",
+   "pagina": 40
+  },
+  "38132": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE TERCER NIVEL",
+   "pagina": 40
+  },
+  "38133": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE TERCER NIVEL",
+   "pagina": 40
+  },
+  "38134": {
+   "encabezado": "MEDICINA INTERNA, CIRUGIA, GINECO OBSTETRICIA Y PEDIATRÍA - INSTITUCIONES DE TERCER NIVEL",
+   "pagina": 40
+  },
+  "38221": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL DEDICADAS EXCLUSIVAMENTE A LA ATENCIÓN PSIQUIÁTRICA",
+   "pagina": 40
+  },
+  "38222": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL DEDICADAS EXCLUSIVAMENTE A LA ATENCIÓN PSIQUIÁTRICA",
+   "pagina": 40
+  },
+  "38223": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL DEDICADAS EXCLUSIVAMENTE A LA ATENCIÓN PSIQUIÁTRICA",
+   "pagina": 40
+  },
+  "38224": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL DEDICADAS EXCLUSIVAMENTE A LA ATENCIÓN PSIQUIÁTRICA",
+   "pagina": 40
+  },
+  "38225": {
+   "encabezado": "Señálese para la atención paciente psiquiátrico en Programa de \"Hospital de Día\" - INSTITUCIONES DE SEGUNDO NIVEL",
+   "pagina": 45
+  },
+  "38231": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE TERCER NIVEL DEDICADAS EXCLUSIVAMENTE A LA ATENCIÓN PSIQUIÁTRICA",
+   "pagina": 40
+  },
+  "38232": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE TERCER NIVEL DEDICADAS EXCLUSIVAMENTE A LA ATENCIÓN PSIQUIÁTRICA",
+   "pagina": 40
+  },
+  "38233": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE TERCER NIVEL DEDICADAS EXCLUSIVAMENTE A LA ATENCIÓN PSIQUIÁTRICA",
+   "pagina": 40
+  },
+  "38234": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE TERCER NIVEL DEDICADAS EXCLUSIVAMENTE A LA ATENCIÓN PSIQUIÁTRICA",
+   "pagina": 40
+  },
+  "38235": {
+   "encabezado": "Señálese para la atención paciente psiquiátrico en Programa de \"Hospital de Día\" - INSTITUCIONES DE TERCER NIVEL",
+   "pagina": 45
+  },
+  "38261": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL DEDICADAS A LA ATENCIÓN DE VARIAS ESPECIALIDADES INCLUÍDA LA PSIQUIATRÍA",
+   "pagina": 40
+  },
+  "38262": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL DEDICADAS A LA ATENCIÓN DE VARIAS ESPECIALIDADES INCLUÍDA LA PSIQUIATRÍA",
+   "pagina": 40
+  },
+  "38263": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL DEDICADAS A LA ATENCIÓN DE VARIAS ESPECIALIDADES INCLUÍDA LA PSIQUIATRÍA",
+   "pagina": 40
+  },
+  "38264": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE SEGUNDO NIVEL DEDICADAS A LA ATENCIÓN DE VARIAS ESPECIALIDADES INCLUÍDA LA PSIQUIATRÍA",
+   "pagina": 40
+  },
+  "38271": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE TERCER NIVEL DEDICADAS A LA ATENCIÓN DE VARIAS ESPECIALIDADES INCLUÍDA LA PSIQUIATRÍA",
+   "pagina": 41
+  },
+  "38272": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE TERCER NIVEL DEDICADAS A LA ATENCIÓN DE VARIAS ESPECIALIDADES INCLUÍDA LA PSIQUIATRÍA",
+   "pagina": 41
+  },
+  "38273": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE TERCER NIVEL DEDICADAS A LA ATENCIÓN DE VARIAS ESPECIALIDADES INCLUÍDA LA PSIQUIATRÍA",
+   "pagina": 41
+  },
+  "38274": {
+   "encabezado": "PSIQUIATRÍA - INSTITUCIONES DE TERCER NIVEL DEDICADAS A LA ATENCIÓN DE VARIAS ESPECIALIDADES INCLUÍDA LA PSIQUIATRÍA",
+   "pagina": 41
+  },
+  "38325": {
+   "encabezado": "CRÓNICO SOMÁTICO - INSTITUCIONES DE SEGUNDO Y TERCER NIVEL",
+   "pagina": 41
+  },
+  "38435": {
+   "encabezado": "UNIDAD DE TRASPLANTE",
+   "pagina": 41
+  },
+  "38525": {
+   "encabezado": "UNIDAD DE CUIDADO INTENSIVO - INSTITUCIONES DE SEGUNDO Y TERCER NIVEL",
+   "pagina": 41
+  },
+  "38625": {
+   "encabezado": "UNIDAD DE QUEMADOS - INSTITUCIONES DE SEGUNDO Y TERCER NIVEL",
+   "pagina": 41
+  },
+  "38635": {
+   "encabezado": "UNIDAD DE QUEMADOS - INSTITUCIONES DE SEGUNDO Y TERCER NIVEL",
+   "pagina": 41
+  },
+  "38715": {
+   "encabezado": "INCUBADORA - INSTITUCIONES DE PRIMER NIVEL",
+   "pagina": 41
+  },
+  "38725": {
+   "encabezado": "INCUBADORA - INSTITUCIONES DE SEGUNDO NIVEL",
+   "pagina": 41
+  },
+  "38735": {
+   "encabezado": "INCUBADORA - INSTITUCIONES DE TERCER NIVEL",
+   "pagina": 41
+  },
+  "38825": {
+   "encabezado": "UNIDAD DE CUIDADO INTERMEDIO - INSTITUCIONES DE SEGUNDO Y TERCER NIVEL DE ATENCIÓN",
+   "pagina": 41
+  },
+  "38915": {
+   "encabezado": "INSTITUCIONES DEL PRIMER NIVEL",
+   "pagina": 41
+  },
+  "38925": {
+   "encabezado": "INSTITUCIONES DE SEGUNDO NIVEL",
+   "pagina": 41
+  },
+  "38935": {
+   "encabezado": "INSTITUCIONES DE TERCER NIVEL",
+   "pagina": 41
+  },
+  "39000": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39001": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39002": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39003": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39004": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39005": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39006": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39007": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39008": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39009": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39010": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39011": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39012": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39013": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39014": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39015": {
+   "encabezado": "Servicios profesionales del cirujano o ginecoobstetra",
+   "pagina": "41-42"
+  },
+  "39100": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39101": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39102": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39103": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39104": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39105": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39106": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39107": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39108": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39109": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39110": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39111": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39112": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39113": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39114": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39115": {
+   "encabezado": "Servicios profesionales del anestesiólogo",
+   "pagina": 42
+  },
+  "39117": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39118": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39119": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39120": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39121": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39122": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39123": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39124": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39125": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39126": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39127": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39128": {
+   "encabezado": "Servicios profesionales de ayudantía quirúrgica",
+   "pagina": "42-43"
+  },
+  "39204": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39205": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39206": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39207": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39208": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39209": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39210": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39211": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39212": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39213": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39214": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39215": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39216": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39217": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39218": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39219": {
+   "encabezado": "DERECHOS DE SALA DE CIRUGÍA",
+   "pagina": 44
+  },
+  "39222": {
+   "encabezado": "INSUFICIENCIA RENAL AGUDA O CRÓNICA",
+   "pagina": 44
+  },
+  "39223": {
+   "encabezado": "DERECHOS DE SALA EN DIÁLISIS PERITONEAL",
+   "pagina": 44
+  },
+  "39301": {
+   "encabezado": "MATERIALES DE SUTURA, CURACIÓN, MEDICAMENTOS Y SOLUCIONES OXÍGENO, AGENTES Y GASES ANESTÉSICOS",
+   "pagina": 44
+  },
+  "39302": {
+   "encabezado": "MATERIALES DE SUTURA, CURACIÓN, MEDICAMENTOS Y SOLUCIONES OXÍGENO, AGENTES Y GASES ANESTÉSICOS",
+   "pagina": 44
+  },
+  "39303": {
+   "encabezado": "MATERIALES DE SUTURA, CURACIÓN, MEDICAMENTOS Y SOLUCIONES OXÍGENO, AGENTES Y GASES ANESTÉSICOS",
+   "pagina": 44
+  },
+  "39304": {
+   "encabezado": "MATERIALES DE SUTURA, CURACIÓN, MEDICAMENTOS Y SOLUCIONES OXÍGENO, AGENTES Y GASES ANESTÉSICOS",
+   "pagina": 44
+  }
+ },
+ "no_se_cargan": [
+  {
+   "codigo_en_pdf": "23106",
+   "descripcion": "Bloqueo de nervios pudendos",
+   "uvb_en_pdf": null,
+   "pagina": 25,
+   "motivo": "La Circular imprime el renglón con la casilla de la tarifa en blanco: no hay UVB que cargar."
+  }
+ ],
+ "notas_de_la_tabla": [
+  {
+   "pagina": 33,
+   "despues_de": "31221",
+   "texto": "Incremento del 30% en la facturación Doppler color en vasculares no invasivos): Cuando el examen se realice con doppler color, se reconocerá adicionalmente un 30% sobre el valor de la tarifa establecida para el estudio practicado."
+  },
+  {
+   "pagina": 41,
+   "despues_de": "38274",
+   "texto": "Las tarifas anteriores se aplicarán para la hospitalización del paciente en los servicios de Cuidado Especial e Institucional Corriente"
+  }
+ ],
+ "numerales_sin_codigo": [
+  {
+   "numeral": "26.3",
+   "uvb": 42.85,
+   "porcentaje": null,
+   "texto": "26.3. Los estudios radiológicos que se requiera se reconocerán de acuerdo con las tarifas establecidas en el numeral 23 del anexo, adicionalmente se reconocerá el valor de 42.85 unidades de valor básico -UVB- por estudio sobre los valores determinados en este Artículo, cuando para su realización se realicen registros en película.",
+   "pagina": 49
+  },
+  {
+   "numeral": "34.9",
+   "uvb": 33.31,
+   "porcentaje": 30,
+   "texto": "34.9. Cuando el procedimiento se realice con acelerador lineal, se reconocerá un valor adicional del treinta por ciento (30%) sobre la tarifa correspondiente al tipo de tratamiento ordenado. Así mismo, cuando complementariamente se utilicen equipos de simulación, la tarifa del tipo de tratamiento practicado se incrementará en 33.31 unidades de valor básico -UVB-.",
+   "pagina": 49
+  },
+  {
+   "numeral": "47.8",
+   "uvb": 1.68,
+   "porcentaje": null,
+   "texto": "47.8. Para efecto del reconocimiento de los servicios médicos especializados, en la atención intrahospitalaria de psiquiatría y del paciente psiquiátrico en el Programa \"Hospital de Día\", se establece un valor de 1.68 unidades de valor básico -UVB-.",
+   "pagina": 49
+  }
+ ]
+}

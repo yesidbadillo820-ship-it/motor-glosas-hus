@@ -537,11 +537,16 @@ CATALOGO_NORMAS = [
         ],
     },
     {
+        # 28-10-2026: decía «Errores formales subsanables en glosas». El texto
+        # oficial (normograma de la Supersalud) trata de la aclaración de cartera.
         "clave": "CIRCULAR 030 DE 2013 MINSALUD",
-        "nombre": "Circular 030 de 2013 MinSalud",
-        "titulo": "Errores formales subsanables en glosas",
+        "nombre": "Circular Conjunta 030 de 2013 MinSalud y Supersalud",
+        "titulo": (
+            "Procedimiento de aclaración de cartera, depuración obligatoria de cuentas, "
+            "pago de facturación por prestación de servicios y recobros"
+        ),
         "vigente": True,
-        "keywords": ["errores formales", "subsanables", "glosas"],
+        "keywords": ["aclaración de cartera", "depuración de cuentas", "saneamiento", "PISIS"],
     },
     # ─── ACUERDOS ───
     {

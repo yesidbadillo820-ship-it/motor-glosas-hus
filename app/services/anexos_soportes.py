@@ -1150,6 +1150,10 @@ _COMO_SE_LLAMA = {
     "rips": "los RIPS radicados",
     "cuv": "el CUV — constancia de validación del Ministerio",
     "autorizacion": "la autorización",
+    # 28-10-2026: los mismos de `analizar._NOMBRE_DEL_SOPORTE`.
+    "pdx": "el resultado de los procedimientos de apoyo diagnóstico",
+    "otros_procedimientos": "la orden o prescripción facultativa",
+    "comprobante_recibido_cobro": "el comprobante de recibido del usuario",
 }
 
 

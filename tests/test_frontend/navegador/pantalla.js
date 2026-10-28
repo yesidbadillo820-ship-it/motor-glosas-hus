@@ -441,8 +441,88 @@ async function medirCelular(navegador) {
     etapa: document.getElementById('etapa-v').value,
     marcado: document.querySelector('.etapa-btn[data-v="RATIFICACION"]').getAttribute('aria-pressed'),
   }));
+  datos.liquidador = await medirLiquidadorCelular(page);
   await contexto.close();
   return datos;
+}
+
+// 27-10-2026 (ronda 2). El liquidador en el celular: el botón «Buscar y liquidar»
+// quedaba a 872 px (debajo de la pantalla de 844), después de modalidad, porcentaje
+// y año; y la primera cifra de la fila quedaba en x = 541, fuera de la caja de la
+// tabla (de 36 a 354): había que deslizarla de lado para ver un solo valor.
+async function medirLiquidadorCelular(page) {
+  await page.evaluate(() => sidebarTab(null, 'consulta-normativa'));
+  await page
+    .waitForFunction(() => window._LIQ_FICHA || document.querySelector('#liq-ficha-estado .liq-error'), null, {
+      timeout: 20000,
+    })
+    .catch(() => {});
+  const entrada = await page.evaluate(() => {
+    const q = document.getElementById('liq-q').getBoundingClientRect();
+    const b = document.getElementById('liq-buscar').getBoundingClientRect();
+    return {
+      campo_abajo: Math.round(q.bottom),
+      boton_arriba: Math.round(b.top),
+      boton_a_la_vista: b.top >= 0 && b.bottom <= innerHeight,
+    };
+  });
+  await page.evaluate(() => {
+    document.getElementById('liq-q').value = '39145';
+    document.getElementById('liq-anio').value = '2025';
+    document.getElementById('liq-modalidad').value = 'AMBOS';
+    document.getElementById('liq-pct').value = '-5';
+    liquidarTarifa();
+  });
+  await page
+    .waitForFunction(() => document.querySelector('#liq-resultados table, #liq-resultados .liq-error'), null, {
+      timeout: 20000,
+    })
+    .catch(() => {});
+  const fila = await page.evaluate(cifrasALaVista, '#liq-resultados');
+  // 28-10-2026 (ronda 3): el modo «Grupo quirúrgico» y «Tarifas más consultadas» también.
+  // Antes la primera cifra quedaba en x = 419 (grupo) y en x = 444 (frecuentes), con la
+  // caja de 36 a 354: había que deslizar la tabla para ver un valor.
+  await page.evaluate(() => {
+    document.querySelector('input[name="liq-modo"][value="grupo"]').checked = true;
+    liqCambiarModo();
+    document.getElementById('liq-grupo').value = '7';
+    document.getElementById('liq-anio').value = '2025';
+    document.getElementById('liq-pct').value = '-16';
+    liquidarGrupo();
+  });
+  await page
+    .waitForFunction(() => document.querySelector('#liq-grupo-resultados table, #liq-grupo-resultados .liq-error'), null, {
+      timeout: 20000,
+    })
+    .catch(() => {});
+  const grupo = await page.evaluate(cifrasALaVista, '#liq-grupo-resultados');
+  const frecuentes = await page.evaluate(cifrasALaVista, '#liq-frecuentes-cuerpo');
+  return { ...entrada, ...fila, grupo, frecuentes };
+}
+
+// ¿Se ve al menos una cifra de la primera fila con cifras sin deslizar la tabla de lado?
+function cifrasALaVista(sel) {
+  const caja = document.querySelector(sel + ' .liq-tabla');
+  if (!caja) return { hay_tabla: false };
+  const c = caja.getBoundingClientRect();
+  const tr = Array.from(caja.querySelectorAll(':scope > table > tbody > tr')).find((x) =>
+    Array.from(x.querySelectorAll('b')).some((b) => /\$\s?\d/.test(b.textContent)),
+  );
+  const cifras = tr ? Array.from(tr.querySelectorAll('b')).filter((x) => /\$\s?\d/.test(x.textContent)) : [];
+  const a_la_vista = cifras.filter((x) => {
+    const r = x.getBoundingClientRect();
+    // Una caja escondida mide 0: eso no es «a la vista».
+    return r.width > 0 && r.left >= Math.max(c.left, 0) - 1 && r.right <= Math.min(c.right, innerWidth) + 1;
+  });
+  return {
+    hay_tabla: true,
+    cifras: cifras.length,
+    cifras_a_la_vista: a_la_vista.length,
+    primera_x: cifras[0] ? Math.round(cifras[0].getBoundingClientRect().left) : null,
+    caja: [Math.round(c.left), Math.round(c.right)],
+    desliza_de_lado: caja.scrollWidth > caja.clientWidth + 1,
+    ancho_pagina: document.documentElement.scrollWidth,
+  };
 }
 
 // Etapa 9: la «detección automática» tiene que volver después de un
@@ -572,6 +652,59 @@ async function recorrerMenu(page) {
   return { botones: nombres, repetidos, sin_permiso: sinPermiso };
 }
 
+// 27-10-2026. El liquidador de tarifas rehecho: que la ficha cargue y que todo se
+// lea en claro y en oscuro (la tarjeta tenía un fondo claro escrito a mano que en
+// oscuro dejaba letra clara sobre fondo claro). Se abren los plegables.
+async function medirLiquidador(page) {
+  await page.evaluate(() => sidebarTab(null, 'consulta-normativa'));
+  await page
+    .waitForFunction(() => window._LIQ_FICHA || document.querySelector('#liq-datos-clave .liq-error'), null, {
+      timeout: 20000,
+    })
+    .catch(() => {});
+  // 27-10-2026 (revisión): la calculadora se tiene que ver al entrar, sin bajar.
+  const calculadora = await page.evaluate(() => {
+    const q = document.getElementById('liq-q').getBoundingClientRect();
+    return { y: Math.round(q.top), a_la_vista: q.top >= 0 && q.bottom <= innerHeight };
+  });
+  await page.evaluate(() => {
+    document.querySelectorAll('#p-consulta-normativa details').forEach((d) => (d.open = true));
+  });
+  const cargo = await page.evaluate(() => !!window._LIQ_FICHA);
+  const filas = await page.evaluate(() => document.querySelectorAll('#liq-frecuentes-cuerpo tbody tr').length);
+  const zonas = ['#p-consulta-normativa'];
+  // 27-10-2026 (revisión): se mide también con resultados en la tabla. Antes se
+  // medía con #liq-resultados vacío y la etiqueta «SOAT 2026» (4,29 a 1) no se veía.
+  // Año 2025 y −5 %: salen el sello «Impreso distinto de la cuenta» (39145) y el desglose
+  // de la cirugía (471102).
+  const claro = { medidos: 0, fallas: [] };
+  const oscuro = { medidos: 0, fallas: [] };
+  let busqueda_filas = 0;
+  for (const q of ['39145', '471102']) {
+    await page.evaluate((q) => {
+      document.getElementById('liq-q').value = q;
+      document.getElementById('liq-anio').value = '2025';
+      document.getElementById('liq-modalidad').value = 'AMBOS';
+      document.getElementById('liq-pct').value = '-5';
+      liquidarTarifa();
+    }, q);
+    await page
+      .waitForFunction(() => document.querySelector('#liq-resultados table, #liq-resultados .liq-error, #liq-resultados .liq-ojo'), null, {
+        timeout: 20000,
+      })
+      .catch(() => {});
+    busqueda_filas += await page.evaluate(() => document.querySelectorAll('#liq-resultados tbody tr').length);
+    for (const [oscuroSi, acum] of [[false, claro], [true, oscuro]]) {
+      await ponerModo(page, oscuroSi);
+      const m = await page.evaluate(medirContraste, zonas);
+      acum.medidos += m.medidos;
+      acum.fallas.push(...m.fallas);
+    }
+    await ponerModo(page, false);
+  }
+  return { cargo, filas, claro, oscuro, calculadora, busqueda_filas };
+}
+
 // Elementos fijos (flotantes) que quedan encima del resultado.
 async function flotantesSobreElResultado(page) {
   return page.evaluate(() => {
@@ -629,6 +762,8 @@ async function flotantesSobreElResultado(page) {
         datos.deteccion_despues = await medirDeteccionDespues(page);
         datos.lote = await medirLote(page);
         datos.contraste_lote = await page.evaluate(medirContraste, ['#f-factura-conceptos']);
+        await cerrarLoQueEstorba(page);
+        datos.liquidador = await medirLiquidador(page);
       }
       // Al final, porque cada botón cambia de pantalla.
       await cerrarLoQueEstorba(page);

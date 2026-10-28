@@ -342,8 +342,14 @@ def _recomendacion(
     valor_reconocido: float = 0.0,
     motivo_glosa: str = "",
     soat_2026: dict | None = None,
+    soat_descartado: str | None = None,
+    facturado_asumido: bool = False,
 ) -> dict:
     """Compara facturado vs pactado y sugiere acción.
+
+    `facturado_asumido` (28-10-2026): el facturado no se leyó, se supuso igual a
+    lo objetado. Sobre un supuesto no se concluye: se recomienda como si faltara
+    («❔ Falta el valor facturado») y se le pregunta al auditor la cifra.
 
     Reglas VALOR_FIJO:
       - facturado == pactado (±$1) → glosa INJUSTIFICADA (defender 100%)
@@ -363,6 +369,15 @@ def _recomendacion(
     """
     tolerancia = 1.0
     cuestiona_contrato = _motivo_cuestiona_contrato(motivo_glosa)
+    # 28-10-2026 (prueba a mano de Yesid, caso 4, GL-6843, ratificación COOSALUD).
+    # El cuadro dijo «✅ Defender 100% (facturado < pactado) … La glosa es
+    # INJUSTIFICADA» con un facturado de $9.800 que nadie leyó: se supuso igual a lo
+    # objetado. En el mismo análisis el recuadro ámbar decía que el motor no pudo
+    # hacer la cuenta. El supuesto se sigue mostrando, marcado, en la fila del
+    # facturado; lo que ya no hace es sostener una conclusión.
+    supuesto = facturado_asumido and valor_facturado > 0
+    if supuesto:
+        valor_facturado = 0.0
 
     # Rama SOAT_PORCENTAJE: siempre inferir SOAT base implícito de HUS y EPS
     # desde los valores facturado/reconocido, y explicar la discrepancia.
@@ -438,6 +453,8 @@ def _recomendacion(
                 + (
                     _la_tabla_soat(soat_2026, factor_pct)
                     if soat_2026
+                    else f" {soat_descartado}"
+                    if soat_descartado
                     else " El CUPS no tiene un solo código SOAT con tarifa directa en la "
                     "Circular 047/2025 MinSalud, así que el SOAT base hay que buscarlo a "
                     "mano en el Manual SOAT 2026 (UVB 2026 = $12.110) y calcular tarifa "
@@ -468,10 +485,17 @@ def _recomendacion(
             "titulo": "❔ Falta el valor facturado",
             "razon": (
                 f"La tarifa pactada del contrato es {_pesos(valor_pactado)}, pero en "
-                "este caso no quedó registrado cuánto facturó el hospital, así que no "
-                "hay con qué compararla. Capture el valor facturado y vuelva a "
-                "analizar. NO se puede afirmar que la glosa sea injustificada sin esa "
-                "cifra."
+                + (
+                    "este caso el facturado no se leyó de la factura: el motor lo supuso "
+                    f"igual a lo objetado ({_pesos(valor_objetado)}), y con una cifra "
+                    "supuesta no hay con qué compararla. ¿Cuánto facturó el hospital por "
+                    "este servicio? Confírmelo en la factura y vuelva a analizar. "
+                    if supuesto
+                    else "este caso no quedó registrado cuánto facturó el hospital, así "
+                    "que no hay con qué compararla. Capture el valor facturado y vuelva "
+                    "a analizar. "
+                )
+                + "NO se puede afirmar que la glosa sea injustificada sin esa cifra."
             ),
             "valor_a_defender": valor_objetado,
             "valor_a_aceptar": 0.0,
@@ -658,6 +682,20 @@ def evaluar_glosa_tarifa(
 
         soat_2026 = base_soat_2026_de_un_cups((tarifa.codigo_cups or cups or "").strip())
 
+    # 28-10-2026 (P-123, cierre del Liquidador): si el auditor descartó la equivalencia
+    # SOAT del CUPS (877831 → 21403), la razón viaja como dato (`soat_descartado`) para
+    # el cuadro de la tarifa, la recomendación y el recuadro del dictamen. Se mira el CUPS
+    # consultado y el de la fila: una fila sin CUPS se halla por el código interno.
+    soat_descartado = None
+    if es_soat_pct and valor_soat_base <= 0 and not soat_2026:
+        from app.services.tarifas_oficiales import equivalencias_descartadas_de_un_cups
+
+        for _c in (cups, tarifa.codigo_cups):
+            _motivos = equivalencias_descartadas_de_un_cups((_c or "").strip())
+            if _motivos:
+                soat_descartado = _motivos[0]
+                break
+
     valor_pactado_calc = calcular_valor_pactado(tarifa, valor_soat_base=valor_soat_base)
 
     recomendacion = _recomendacion(
@@ -669,6 +707,8 @@ def evaluar_glosa_tarifa(
         valor_reconocido=valor_reconocido,
         motivo_glosa=motivo_glosa,
         soat_2026=soat_2026,
+        soat_descartado=soat_descartado,
+        facturado_asumido=facturado_asumido,
     )
 
     # Ronda 45: detectar si el match fue por homologación (el cups del auditor
@@ -774,6 +814,8 @@ def evaluar_glosa_tarifa(
         # «SOAT ± X %» sin base: el análisis la vuelve lo pactado si comprueba
         # que el servicio es de 2026.
         "soat_2026": soat_2026,
+        # La razón, si el auditor descartó la equivalencia SOAT del CUPS (P-123), o None.
+        "soat_descartado": soat_descartado,
         "recomendacion": recomendacion,
         "homologacion_2641": {
             "aplicada": homologado,

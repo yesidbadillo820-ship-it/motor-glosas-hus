@@ -36,7 +36,7 @@ Encontraron:
   Ahora el corte va por el medio.
 - **76 renglones son de tandas que la EPS subió tarde a SIIFA**, entre 33 y
   151 días hábiles después de formularlas. Son 58 de Salud Mía, 16 de EPS SURA
-  de marzo, 1 devolución de la AIC y 1 de FAMISANAR. OT-07 manda apartarlas
+  de marzo, 1 devolución de la AIC y 1 de FAMISANAR. OT-08 manda apartarlas
   sin código y preguntar. Se apartaron, y se le preguntó al auditor. El límite
   de 20 días hábiles lo propuso Claude.
 - **3 textos no cuadran con su código** y quedaron aparte:
@@ -55,7 +55,7 @@ Encontraron:
 | Hoja | Renglones | Facturas | Valor | Qué se hace |
 |---|---|---|---|---|
 | RESPUESTAS | 71 | 29 | $24.818.922 | Se cargan (piloto 32376726) |
-| SUBIDAS_TARDE_A_SIIFA | 76 | 27 | $16.466.682 | Pregunta de OT-07 al auditor |
+| SUBIDAS_TARDE_A_SIIFA | 76 | 27 | $16.466.682 | Pregunta de OT-08 al auditor |
 | DECIDE_TEXTO | 3 | 3 | $858.467 | Decide el auditor |
 | NO_CUADRA | 1 | 1 | $227.200 | Decide el auditor |
 | SIN_RESPUESTA_EN_DGH | 63 | 24 | $10.295.358 | Hay que escribirlas |
@@ -72,7 +72,7 @@ arregló: ahora la nota dice qué trae el informe de verdad.
 
 #### PENDIENTE
 - Cargar las 71 (piloto 32376726 primero) y verificarlas.
-- Respuesta del auditor a la pregunta de OT-07 sobre las 76 subidas tarde, y
+- Respuesta del auditor a la pregunta de OT-08 sobre las 76 subidas tarde, y
   a las 3 de DECIDE_TEXTO.
 - NO_CUADRA: HUS465912 (TA2301, $227.200; en Dinámica, $814.461).
 - Las 63 sin respuesta en Dinámica. Las 2 de HUS465912 vencen el 29-10.

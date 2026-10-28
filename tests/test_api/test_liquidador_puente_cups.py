@@ -105,7 +105,7 @@ class TestElAnioSinUvbAvisa:
     def test_2026_no_lleva_advertencia(self, client):
         assert _buscar(client, "873420", anio=2026)["advertencia"] is None
 
-    @pytest.mark.parametrize("anio", [2023, 2024, 2025])
+    @pytest.mark.parametrize("anio", [2023, 2024])
     def test_un_anio_sin_unidad_propia_avisa(self, client, anio):
         """Liquidar una factura vieja con la UVB de hoy da una cifra que no
         se puede radicar. Antes se hacía en silencio."""
@@ -113,6 +113,17 @@ class TestElAnioSinUvbAvisa:
         assert aviso is not None
         assert str(anio) in aviso
         assert "$12.110" in aviso
+
+    def test_2025_se_liquida_con_su_uvb_y_avisa_lo_que_falta(self, client):
+        """27-10-2026: 2025 ya tiene su tabla (Circular 025 de 2024) y su UVB
+        ($11.552, Res. MinHacienda 3914 de 2024). Lo que le falta es el SMDLV de
+        las propias del HUS, y el aviso dice eso, no que falte la UVB."""
+        d = _buscar(client, "873420", anio=2025)
+        assert d["uvb_vigente"] == 11_552
+        aviso = d["advertencia"]
+        assert aviso is not None and "2025" in aviso
+        assert "$11.552" in aviso and "SMDLV" in aviso
+        assert "No se conoce la UVB" not in aviso
 
     def test_los_pesos_del_aviso_van_a_la_colombiana(self, client):
         aviso = _buscar(client, "873420", anio=2024)["advertencia"]

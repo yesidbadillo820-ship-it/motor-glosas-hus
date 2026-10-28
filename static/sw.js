@@ -1,9 +1,24 @@
 // Service Worker para Motor Glosas HUS - cache shell + estrategia red-primero para datos.
 // ⚠ IMPORTANTE: subir la versión del cache cada vez que cambie el HTML/CSS/JS
 //   estático para que los clientes existentes reciban la nueva versión.
+//   (Desde la v14 el CSS y el JS de /static/ van red-primero y llegan solos;
+//   las imágenes y las letras siguen saliendo del caché y sí lo necesitan.)
 // v9 (07-10-2026): el cambio de nombre borra, en cada navegador, las
 // respuestas de la API que la v8 guardó por error (ver abajo).
-const CACHE = 'hus-glosas-v9';
+// v10 (27-10-2026): llega static/tema-halloween.css (el disfraz de Halloween)
+// y cambia el JavaScript del tema festivo en index.html.
+// v11 (27-10-2026): llega static/tema-navidad.css (el disfraz de Navidad, del
+// 1 de noviembre al 25 de diciembre) y cambia otra vez el tema festivo.
+// v12 (28-10-2026): llega static/tema-disfraz-comun.css (lo común a todo
+// disfraz) y cambian las dos hojas de disfraz y el tema festivo.
+// v13 (28-10-2026): llega static/temas-festivos.js (qué tema va, el mismo
+// para el motor y la Pre-auditoría), la Navidad va hasta el 31 de diciembre
+// y las tres hojas de disfraz traen lo de la Pre-auditoría.
+// v14 (28-10-2026, MP-14): las hojas de estilo y el JavaScript de /static/ pasan
+// a RED-primero (ver abajo, «la cabecera azul»), y llega static/version-nueva.js
+// (la página se recarga sola al llegar una versión nueva). El nombre nuevo
+// borra, en cada navegador, las copias viejas que el v13 seguía sirviendo.
+const CACHE = 'hus-glosas-v14';
 const RUNTIME_CACHE = 'hus-runtime-v1';
 const SHELL = [
   '/',
@@ -26,6 +41,8 @@ const CACHEABLE_API_PATTERNS = [
 
 // Lo único que puede salir del caché sin preguntarle al servidor.
 const ESTATICO = /\.(?:css|js|mjs|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|otf|webmanifest|map)$/i;
+// Las hojas de estilo y el JavaScript: esos van RED-primero (28-10-2026).
+const CODIGO = /\.(?:css|js|mjs)$/i;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -148,6 +165,42 @@ self.addEventListener('fetch', (e) => {
   }
 
   if (!esEstatico) return; // la API: que la maneje el navegador, sin caché
+
+  // LA CABECERA AZUL (28-10-2026, MP-14). Las hojas de estilo y el JavaScript
+  // de /static/ salían «del caché primero» y se ponían al día por detrás, como
+  // las imágenes. Así la PRIMERA recarga después de una versión nueva traía la
+  // página nueva con los estilos viejos: ese día, después de fusionar el tema
+  // de Halloween, la Pre-auditoría le salió a Yesid con la cabecera azul de
+  // siempre, y solo una segunda recarga la disfrazaba.
+  //
+  // Ahora van RED-primero, como las páginas, y con 'no-cache': el navegador le
+  // pregunta al motor aunque tenga su copia (si no cambió, el motor contesta
+  // «304, sigue igual» y no se baja de nuevo). El caché queda solo para cuando
+  // no hay red. Las imágenes y las letras siguen como estaban: cambian poco y
+  // pesan más.
+  //
+  // Ojo: por el túnel, Cloudflare guarda su propia copia y no hace caso del
+  // 'no-cache' que pide el navegador. Lo que sí respeta es lo que dice el
+  // motor: por eso el motor sirve el CSS y el JS con «Cache-Control:
+  // no-cache» (app/core/estaticos.py, revisión del 28-10).
+  if (url.pathname.startsWith('/static/') && CODIGO.test(url.pathname)) {
+    e.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .catch(() => fetch(req))
+        .then((networkResp) => {
+          if (networkResp && networkResp.ok) {
+            const clone = networkResp.clone();
+            caches.open(CACHE).then((c) => c.put(req, clone)).catch(() => {});
+            return networkResp;
+          }
+          // El motor contestó con error (por ejemplo, reiniciándose): mejor la
+          // copia que había que una página sin estilos.
+          return caches.match(req).then((cached) => cached || networkResp);
+        })
+        .catch(() => caches.match(req).then((cached) => cached || Response.error()))
+    );
+    return;
+  }
 
   // Estáticos (imágenes, fuentes, íconos): cache-first con actualización
   // en segundo plano.

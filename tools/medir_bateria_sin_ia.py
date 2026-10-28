@@ -58,6 +58,7 @@ USO (desde la raíz del repositorio, con el Python del motor)
   python tools/medir_bateria_sin_ia.py                 # las 3 IA falsas, 58 casos, 1 vuelta
   python tools/medir_bateria_sin_ia.py --texto contesta
   python tools/medir_bateria_sin_ia.py --bateria 2 --vueltas 3
+  python tools/medir_bateria_sin_ia.py --bateria 3 --texto contesta   # casos súper difíciles
   python tools/medir_bateria_sin_ia.py --salida C:\\temp\\medicion
 
   En el PC: PowerShell en la carpeta del repositorio, sesión normal (sin
@@ -746,7 +747,8 @@ def informe(resumenes: dict[str, dict], args: argparse.Namespace) -> str:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--texto", choices=(*VARIANTES, "todos"), default="todos")
-    p.add_argument("--bateria", choices=("1", "2", "ambas"), default="ambas")
+    # 28-10-2026: «3» es la de casos súper difíciles (D01…); «ambas» sigue siendo la 1 y la 2.
+    p.add_argument("--bateria", choices=("1", "2", "3", "ambas"), default="ambas")
     p.add_argument("--vueltas", type=int, default=1)
     p.add_argument("--casos", default="", help="solo estos casos (B05,N17)")
     p.add_argument("--repo", default=os.getcwd(), help="raíz del repositorio del motor")

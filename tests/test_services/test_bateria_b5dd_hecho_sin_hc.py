@@ -251,6 +251,15 @@ class TestElDetector:
             "YA QUE EL INCIDENTE SE ENCUADRA EN EL RANGO DE ACCIDENTE LABORAL CUBIERTO POR EL "
             "CONTRATO VIGENTE, DE MODO QUE EL MEDICAMENTO RESULTA RELACIONADO CON EL ACCIDENTE DE "
             "TRABAJO REPORTADO.",
+            # 28-10-2026 (verificación): en ARL «el evento» es el accidente o la
+            # atención. «EN EL EVENTO DE…» y «EN EL EVENTO EN QUE SE ATENDIÓ…»
+            # afirman el hecho, no lo condicionan (37004611 los dejaba pasar).
+            "DADO QUE EN EL EVENTO DE URGENCIAS ATENDIDO EL MEDICAMENTO ESTÁ RELACIONADO CON EL "
+            "ACCIDENTE DE TRABAJO REPORTADO.",
+            "EN EL EVENTO DE ORIGEN LABORAL REPORTADO POR EL EMPLEADOR LA CEFAZOLINA FUE "
+            "ADMINISTRADA PARA EL MANEJO DE LAS LESIONES DEL ACCIDENTE DE TRABAJO.",
+            "EN EL EVENTO EN QUE SE ATENDIÓ AL TRABAJADOR EL MEDICAMENTO GUARDA RELACIÓN DIRECTA "
+            "CON EL ACCIDENTE.",
         ],
     )
     def test_formas_de_negar_la_relacion(self, frase):
@@ -271,6 +280,9 @@ class TestElDetector:
             "FACTURADO ES TOMOGRAFÍA COMPUTADA DE ABDOMEN CON CUPS 879410, VALOR OBJETADO $ "
             "412.000, Y NO SE CONSTATA NINGUNA DISCREPANCIA ENTRE EL APOYO DIAGNÓSTICO "
             "AUTORIZADO Y EN EL PROCEDIMIENTO PRESTADO.",
+            # 28-10-2026 (verificación): «EN EL EVENTO DE HOSPITALIZACIÓN…» no condiciona.
+            "DADO QUE EN EL EVENTO DE HOSPITALIZACIÓN LA TOMOGRAFÍA FACTURADA CORRESPONDE AL "
+            "ESTUDIO AUTORIZADO.",
         ],
     )
     def test_formas_de_negar_lo_de_la_autorizacion(self, frase):

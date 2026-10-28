@@ -341,7 +341,14 @@ TARIFAS_SOAT_2026: dict[str, tuple[float, int, str, str]] = {
         "CIRCULAR_047_2025",
     ),
     "19505": (0.567, 6_900, "Hematocrito", "CIRCULAR_047_2025"),
-    "19575": (305.70, 3_702_000, "Histocompatibilidad, estudio completo HLA", "CIRCULAR_047_2025"),
+    # 27-10-2026: la descripción estaba recortada («…estudio completo HLA») y tapaba que
+    # la tarifa incluye la prueba cruzada. Es la de la Circular 047, pág. 12.
+    "19575": (
+        305.70,
+        3_702_000,
+        "Histocompatibilidad, estudio completo (HLA, A BC DR, etc,) y prueba cruzada",
+        "CIRCULAR_047_2025",
+    ),
 }
 
 
@@ -549,6 +556,22 @@ _RUTA_SOAT_2026 = os.path.join(
 )
 _CACHE_SOAT_2026: dict[str, tuple[float, int, str, str]] | None = None
 _CACHE_INTEGRALES: set[str] | None = None
+_CACHE_SECCIONES_2026: dict[str, str] | None = None
+_CACHE_META_SOAT_2026: dict | None = None
+
+# 27-10-2026. La tabla de 2025 (Circular Externa 025 de 2024), para liquidar los
+# servicios prestados en 2025 con la tarifa de su año (la Circular 047 manda la
+# UVB «del año de prestación del servicio»). La genera
+# tools/generar_soat_uvb_2025_json.py; trae la UVB, el valor que imprime la
+# Circular y la página. La descripción solo en los 8 renglones que la Circular 047
+# trae mal; las demás salen de la tabla de 2026. El valor de 2025 es el impreso
+# (decisión de Yesid del 27-10-2026), y el 19646 va sin UVB (ilegible).
+_RUTA_SOAT_2025 = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "data", "soat_uvb_2025.json.gz"
+)
+_CACHE_SOAT_2025: dict[str, dict] | None = None
+_CACHE_META_SOAT_2025: dict | None = None
+_CACHE_SOAT_2025_TUPLAS: dict[str, tuple[float, int, str, str]] | None = None
 
 _RUTA_PROPIAS = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "data", "tarifas_propias_hus.json.gz"
@@ -564,7 +587,7 @@ def tarifas_soat_2026_completas() -> dict[str, tuple[float, int, str, str]]:
     Se lee una sola vez y se deja en memoria. Si el archivo no está, devuelve
     los cuatro códigos transcritos a mano y el sistema sigue funcionando.
     """
-    global _CACHE_SOAT_2026, _CACHE_INTEGRALES
+    global _CACHE_SOAT_2026, _CACHE_INTEGRALES, _CACHE_SECCIONES_2026, _CACHE_META_SOAT_2026
     if _CACHE_SOAT_2026 is not None:
         return _CACHE_SOAT_2026
 
@@ -572,9 +595,12 @@ def tarifas_soat_2026_completas() -> dict[str, tuple[float, int, str, str]]:
 
     catalogo: dict[str, tuple[float, int, str, str]] = {}
     integrales: set[str] = set()
+    secciones: dict[str, str] = {}
+    meta: dict = {}
     try:
         with gzip.open(_RUTA_SOAT_2026, "rt", encoding="utf-8") as f:
             datos = json.load(f)
+        meta = dict(datos.get("_meta") or {})
         for codigo, fila in (datos.get("tarifas") or {}).items():
             cod = str(codigo).strip().upper()
             uvb = float(fila["uvb"])
@@ -586,16 +612,199 @@ def tarifas_soat_2026_completas() -> dict[str, tuple[float, int, str, str]]:
             )
             if fila.get("integral"):
                 integrales.add(cod)
+            if fila.get("seccion"):
+                secciones[cod] = str(fila["seccion"]).strip()
     except (OSError, EOFError, ValueError, KeyError, TypeError):
         # Catálogo ausente o dañado: se sigue con lo transcrito a mano. Nunca
         # se inventa una tarifa para rellenar.
         catalogo = {}
+        meta = {}
 
-    # Lo transcrito a mano manda sobre lo leído del escaneo.
-    catalogo.update(TARIFAS_SOAT_2026)
+    # Lo transcrito a mano manda sobre lo leído del escaneo en la UVB y en los pesos.
+    # 27-10-2026: la descripción, no. El 19575 escrito a mano la recortaba; manda la
+    # del catálogo completo, que ya trae las correcciones cotejadas con la imagen.
+    for cod, (uvb_mano, pesos_mano, desc_mano, norma_mano) in TARIFAS_SOAT_2026.items():
+        leida = catalogo.get(cod, (0, 0, "", ""))[2]
+        catalogo[cod] = (uvb_mano, pesos_mano, leida or desc_mano, norma_mano)
     _CACHE_SOAT_2026 = catalogo
     _CACHE_INTEGRALES = integrales
+    _CACHE_SECCIONES_2026 = secciones
+    _CACHE_META_SOAT_2026 = meta
     return catalogo
+
+
+def seccion_soat_2026(codigo: str) -> str:
+    """El título bajo el que la Circular 047 imprime el código, o «».
+
+    27-10-2026: «Sala especial» es de la UCI (38525) o de la unidad de quemados
+    (38635) según el título de la tabla; la descripción sola no lo dice.
+    """
+    if _CACHE_SECCIONES_2026 is None:
+        tarifas_soat_2026_completas()
+    return (_CACHE_SECCIONES_2026 or {}).get(str(codigo).strip().upper(), "")
+
+
+def meta_soat_2026() -> dict:
+    """El `_meta` del catálogo 2026 (correcciones, renglones sin cargar…), o {}."""
+    if _CACHE_META_SOAT_2026 is None:
+        tarifas_soat_2026_completas()
+    return dict(_CACHE_META_SOAT_2026 or {})
+
+
+def _cargar_soat_2025() -> None:
+    global _CACHE_SOAT_2025, _CACHE_META_SOAT_2025
+    try:
+        with gzip.open(_RUTA_SOAT_2025, "rt", encoding="utf-8") as f:
+            datos = json.load(f)
+        # Un código vale si trae su UVB, o si la UVB es ilegible y trae el valor impreso
+        # (el 19646, 27-10-2026: el valor que se usa en 2025 es el impreso).
+        tabla = {
+            str(c).strip().upper(): dict(fila)
+            for c, fila in (datos.get("tarifas") or {}).items()
+            if isinstance(fila, dict)
+            and (
+                float(fila.get("uvb") or 0) > 0
+                or (fila.get("uvb") is None and int(fila.get("valor_circular") or 0) > 0)
+            )
+        }
+        meta = dict(datos.get("_meta") or {})
+    except (OSError, EOFError, ValueError, KeyError, TypeError):
+        # Sin el archivo no hay 2025: la pantalla lo dice «no verificado»;
+        # nunca se calcula 2025 con la tabla de 2026.
+        tabla, meta = {}, {}
+    _CACHE_SOAT_2025 = tabla
+    _CACHE_META_SOAT_2025 = meta
+
+
+def tarifas_soat_2025() -> dict[str, dict]:
+    """Tabla SOAT 2025 de la Circular 025 de 2024:
+    {código: {uvb, valor_circular, pagina, comprobacion}}. {} si no está.
+
+    `uvb` es None en el 19646 (la Circular lo imprime ilegible); `descripcion` solo
+    viene en los renglones que la Circular 047 trae mal."""
+    if _CACHE_SOAT_2025 is None:
+        _cargar_soat_2025()
+    return _CACHE_SOAT_2025 or {}
+
+
+def meta_soat_2025() -> dict:
+    """El `_meta` de la tabla 2025 (fuente, página, cotejo), o {}."""
+    if _CACHE_META_SOAT_2025 is None:
+        _cargar_soat_2025()
+    return dict(_CACHE_META_SOAT_2025 or {})
+
+
+def tabla_soat_2025_verificada() -> bool:
+    """True si la tabla 2025 está cargada y cada código quedó comprobado."""
+    tabla = tarifas_soat_2025()
+    return bool(tabla) and all(f.get("comprobacion") != "sin_comprobar" for f in tabla.values())
+
+
+def olvidar_catalogos_soat() -> None:
+    """Vacía la memoria de las tablas SOAT 2025 y 2026 (para las pruebas)."""
+    global _CACHE_SOAT_2026, _CACHE_INTEGRALES, _CACHE_SECCIONES_2026, _CACHE_META_SOAT_2026
+    global _CACHE_SOAT_2025, _CACHE_META_SOAT_2025, _CACHE_SOAT_2025_TUPLAS
+    _CACHE_SOAT_2026 = _CACHE_INTEGRALES = _CACHE_SECCIONES_2026 = _CACHE_META_SOAT_2026 = None
+    _CACHE_SOAT_2025 = _CACHE_META_SOAT_2025 = _CACHE_SOAT_2025_TUPLAS = None
+
+
+# 27-10-2026. La circular cuya tabla liquida los servicios de cada año. Es la única
+# relación «año → circular» del liquidador: la usan la etiqueta y la norma de cada
+# fila, la nota de la cirugía, el respaldo sin tarifa local, /info-unidades y la
+# ficha. Antes estaba escrita en cinco sitios, y la cirugía de 2025 salía rotulada
+# «Manual SOAT 2026» con cifras de la Circular 025. Un año sin tabla propia (2024,
+# 2027…) se liquida con la de 2026, y lo dice el aviso del año.
+_CIRCULAR_SOAT: dict[int, dict] = {
+    2025: {"clave": "CIRCULAR_025_2024", "numero": "025", "de": 2024, "fecha": "31-12-2024"},
+    2026: {"clave": "CIRCULAR_047_2025", "numero": "047", "de": 2025, "fecha": "30-12-2025"},
+}
+
+
+def circular_soat_del_anio(anio: int) -> dict:
+    """La circular con que se liquida un servicio de ese año, con sus textos.
+
+    {«anio_tabla»: 2025, «clave»: «CIRCULAR_025_2024», «corta»: «Circular 025 de
+    2024», «con_fecha»: «Circular Externa 025 del 31-12-2024 (Ministerio de
+    Salud)», «manual»: «Manual Tarifario SOAT 2025», «norma»: «Manual Tarifario
+    SOAT 2025 (Circular 025 de 2024)», «catalogo»: «SOAT_2025»}.
+    """
+    tabla = 2025 if anio == 2025 else 2026
+    c = _CIRCULAR_SOAT[tabla]
+    corta = f"Circular {c['numero']} de {c['de']}"
+    return {
+        "anio_tabla": tabla,
+        "clave": c["clave"],
+        "corta": corta,
+        "con_fecha": f"Circular Externa {c['numero']} del {c['fecha']} (Ministerio de Salud)",
+        "fuente": f"Circular Externa {c['numero']} de {c['de']} del Ministerio de Salud",
+        "manual": f"Manual Tarifario SOAT {tabla}",
+        "norma": f"Manual Tarifario SOAT {tabla} ({corta})",
+        "catalogo": f"SOAT_{tabla}",
+    }
+
+
+def norma_soat_del_anio(anio: int) -> str:
+    """La clave de la circular con que se liquida ese año."""
+    return circular_soat_del_anio(anio)["clave"]
+
+
+def tabla_soat_cargada(anio: int) -> bool:
+    """¿Hay con qué liquidar ese año de verdad? Su UVB, y su tabla cargada y comprobada.
+
+    27-10-2026. Es el mismo control para la ficha, la búsqueda, el grupo quirúrgico
+    y lo pactado: antes la búsqueda solo miraba la UVB, y con la tabla 2025 ausente
+    o con códigos sin comprobar no se comportaba como decía la ficha.
+    """
+    from app.services.uvb import anio_con_uvb_propia
+
+    if not anio_con_uvb_propia(anio):
+        return False
+    if anio == 2025:
+        return tabla_soat_2025_verificada()
+    return bool(tarifas_soat_2026_completas())
+
+
+def nota_sin_tabla_soat(anio: int) -> str:
+    """Lo que se dice cuando ese año no tiene su tabla SOAT cargada y comprobada."""
+    return (
+        f"La tabla SOAT de {anio} no está cargada y verificada en este equipo, o falta su "
+        "UVB: ese año va sin cifra."
+    )
+
+
+def tarifas_soat_por_anio(anio: int) -> dict[str, tuple[float | None, int, str, str]]:
+    """El catálogo SOAT del año de prestación, con la forma de
+    `tarifas_soat_2026_completas`: {código: (uvb, valor_pesos, descripción, norma)}.
+
+    - 2025: la Circular 025 de 2024. `valor_pesos` es el que imprime la Circular:
+      lo decidió Yesid el 27-10-2026 («El que imprime la Circular»); la cuenta con
+      la UVB 2025 la da `uvb.calcular_valor_pesos`. La UVB es None en el 19646
+      (ilegible en la Circular). La descripción es la de la Circular 047, salvo en
+      los renglones que la tabla 2025 trae con el texto de la 025. Sin la tabla
+      2025 cargada y comprobada (`tabla_soat_cargada`), o sin la UVB 2025,
+      devuelve {}: nunca la de 2026.
+    - Cualquier otro año: el de 2026, como siempre (y el liquidador avisa cuando
+      el año no tiene UVB propia).
+    """
+    global _CACHE_SOAT_2025_TUPLAS
+    if anio != 2025:
+        return tarifas_soat_2026_completas()
+    from app.services.uvb import calcular_valor_pesos
+
+    if not tabla_soat_cargada(2025):
+        return {}
+    if _CACHE_SOAT_2025_TUPLAS is None:
+        nombres = tarifas_soat_2026_completas()
+        clave = norma_soat_del_anio(2025)
+        tuplas: dict[str, tuple[float | None, int, str, str]] = {}
+        for cod, fila in tarifas_soat_2025().items():
+            uvb = float(fila["uvb"]) if fila.get("uvb") is not None else None
+            impreso = fila.get("valor_circular")
+            pesos = int(impreso) if impreso else calcular_valor_pesos(uvb or 0.0, 2025)
+            descripcion = fila.get("descripcion") or (nombres.get(cod) or (0, 0, "", ""))[2]
+            tuplas[cod] = (uvb, pesos, descripcion, clave)
+        _CACHE_SOAT_2025_TUPLAS = tuplas
+    return _CACHE_SOAT_2025_TUPLAS
 
 
 def es_atencion_integral(codigo: str) -> bool:
@@ -659,8 +868,47 @@ def pactado_soat(valor_pleno, factor_pct) -> int:
     return aplicar_porcentaje(valor_pleno, factor_pct)
 
 
-def base_soat_2026_de_un_cups(cups: str | None) -> dict | None:
-    """La tarifa SOAT plena 2026 de un CUPS, o None si no se puede afirmar."""
+# 28-10-2026, decisión de Yesid (registro del auditor, P-123: «Quitárselo al 877831
+# (Recomendado)»). La equivalencia CUPS → SOAT del hospital empareja con el SOAT 21403
+# («Uretrografía retrógrada», el renglón «24,2» de la Circular 047) dos CUPS: el 877871
+# (uretrografía, de la uretra) y el 877831 («Ureterografía retrógrada a través de
+# catéter o ureterostomía», del uréter), que es otro examen. Solo el 877871 queda con
+# base 21403; el 877831 va sin tarifa SOAT de base hasta que se sepa su código.
+# La equivalencia no se toca (la usan otras pantallas): aquí se descarta ese par, para
+# el liquidador y para la base del dictamen (`codigo_soat_unico_de_un_cups`). Cada par
+# lleva el texto que ve Cartera: en el liquidador y, desde el 28-10-2026 (segunda
+# revisión en contra), también en el recuadro del dictamen, en vez de «el CUPS no tiene
+# un solo código SOAT… Hágala a mano», que invitaba a liquidarlo con el código descartado.
+EQUIVALENCIAS_SOAT_DESCARTADAS: dict[tuple[str, str], str] = {
+    ("877831", "21403"): (
+        "Sin tarifa SOAT de base. La tabla de equivalencias del hospital empareja este CUPS "
+        "(ureterografía, del uréter) con el SOAT 21403, que es la uretrografía retrógrada "
+        "(de la uretra): otro examen. Por decisión del auditor del 28-10-2026 se descartó esa "
+        "equivalencia: no se liquida con el 21403 hasta que se sepa el código SOAT de este CUPS."
+    ),
+}
+
+
+def equivalencia_soat_descartada(cups: str | None, codigo_soat: str | None) -> str | None:
+    """El motivo si el par CUPS → SOAT está descartado por decisión del auditor, o None."""
+    clave = (str(cups or "").strip().upper(), str(codigo_soat or "").strip().upper())
+    return EQUIVALENCIAS_SOAT_DESCARTADAS.get(clave)
+
+
+def equivalencias_descartadas_de_un_cups(cups: str | None) -> list[str]:
+    """Los motivos de los pares de este CUPS que descartó el auditor (vacío si ninguno)."""
+    cups = str(cups or "").strip().upper()
+    return [m for (c, _soat), m in EQUIVALENCIAS_SOAT_DESCARTADAS.items() if c == cups]
+
+
+def codigo_soat_unico_de_un_cups(cups: str | None) -> str | None:
+    """El único código SOAT de un CUPS que se tarifa directo en UVB, o None.
+
+    Las reglas de arriba: un solo código en la equivalencia, de clase «PUNTOS»,
+    con tarifa en la Circular 047, que no sea un paquete integral ni un componente
+    de cirugía. No depende del año: la tarifa de ese código la da la tabla del año.
+    Un par descartado por el auditor (`EQUIVALENCIAS_SOAT_DESCARTADAS`) no cuenta.
+    """
     if not cups:
         return None
     try:
@@ -669,7 +917,12 @@ def base_soat_2026_de_un_cups(cups: str | None) -> dict | None:
         filas = homologar_cups_a_soat(cups)
     except Exception:  # noqa: BLE001 — sin la equivalencia no se afirma nada
         return None
-    reales = [f for f in filas if str(f.get("soat") or "").strip()]
+    reales = [
+        f
+        for f in filas
+        if str(f.get("soat") or "").strip()
+        and not equivalencia_soat_descartada(cups, f.get("soat"))
+    ]
     codigos = {str(f["soat"]).strip().upper() for f in reales}
     clases = {str(f.get("clase") or "").strip().upper() for f in reales}
     if len(codigos) != 1 or clases != {"PUNTOS"}:
@@ -683,14 +936,60 @@ def base_soat_2026_de_un_cups(cups: str | None) -> dict | None:
         return None
     if _COMPONENTE_DE_CIRUGIA.search(descripcion or ""):
         return None
-    return {
+    return codigo
+
+
+def base_soat_de_un_cups(cups: str | None, anio: int = 2026) -> dict | None:
+    """La tarifa SOAT plena de un CUPS con la tabla y la UVB del año de prestación.
+
+    27-10-2026, revisión en contra: la pactada «SOAT −5 %» de un servicio de 2025
+    se calculaba con la tabla y la UVB de 2026. Con 2025 la base es la de la
+    Circular 025 de 2024: el valor que imprime la Circular (decisión de Yesid del
+    27-10-2026), con la cuenta con la UVB en `valor_formula`; sin esa tabla cargada
+    y comprobada, None: nunca la de 2026.
+    """
+    codigo = codigo_soat_unico_de_un_cups(cups)
+    if codigo is None:
+        return None
+    fila = tarifas_soat_por_anio(anio).get(codigo)
+    if not fila:
+        return None
+    uvb, pesos, descripcion, _norma = fila
+    if not pesos or pesos <= 0 or (uvb is not None and uvb <= 0):
+        return None
+    if uvb is None and anio != 2025:
+        return None
+    from app.services.uvb import calcular_valor_pesos
+
+    circular = circular_soat_del_anio(anio)
+    base = {
         "codigo_soat": codigo,
         "descripcion": str(descripcion or "").strip(),
-        "uvb": float(uvb),
+        "uvb": float(uvb) if uvb is not None else None,
+        # 2025: el valor que imprime la Circular 025 (decisión de Yesid del 27-10-2026).
         "valor_pleno": int(pesos),
-        "anio": 2026,
-        "fuente": "Circular Externa 047 de 2025 del Ministerio de Salud",
+        "anio": circular["anio_tabla"],
+        "fuente": circular["fuente"],
     }
+    if anio == 2025:
+        # Lo de 2025 va aparte: el dictamen (2026) recibe el mismo diccionario de antes.
+        impreso = tarifas_soat_2025().get(codigo) or {}
+        base["valor_circular"] = impreso.get("valor_circular")
+        base["pagina"] = impreso.get("pagina")
+        # La cuenta con la UVB 2025, a la centena; None si la UVB es ilegible (19646).
+        base["valor_formula"] = calcular_valor_pesos(float(uvb), 2025) if uvb is not None else None
+    return base
+
+
+def base_soat_2026_de_un_cups(cups: str | None) -> dict | None:
+    """La tarifa SOAT plena 2026 de un CUPS, o None si no se puede afirmar.
+
+    La usa el dictamen (`tarifa_lookup_service`). Desde el 27-10-2026 los CUPS
+    906223 (SOAT 19547, $164.900) y 962301 (SOAT 37104, $80.200) ya tienen base:
+    el 19547 estaba guardado como 119547 y el 37104 faltaba. Con el 21403 cargado, el
+    877871 también ($192.500); el 877831 no (decisión de Yesid del 28-10-2026, P-123).
+    """
+    return base_soat_de_un_cups(cups, 2026)
 
 
 def _pesos(valor: float) -> str:
@@ -702,9 +1001,18 @@ def _pesos(valor: float) -> str:
     return "$" + f"{int(round(valor)):,}".replace(",", ".")
 
 
-def contexto_tarifa_oficial(cups: str) -> str:
+def contexto_tarifa_oficial(cups: str, para_el_auditor: bool = False) -> str:
     """Construye un bloque de texto para inyectar al prompt IA con los
     valores oficiales conocidos del CUPS. Devuelve cadena vacía si no hay match.
+
+    28-10-2026 (prueba a mano de Yesid, caso 4) — `para_el_auditor`. El recuadro
+    ámbar «COMPLETE LA CUENTA DE TARIFA» copiaba este mismo bloque, escrito para
+    la IA y de tú («úsalo como referencia»), y lo cortaba a los 400 caracteres:
+    terminaba en «…ESE HUS,». Con `para_el_auditor=True` salen las mismas cifras,
+    en el mismo formato, pero lo que se le pide a quien lo lee va de usted, para
+    Cartera, y sin comillas. Lo que recibe la IA no cambia: el motor lee de ahí
+    sus totales (`totales_soat_del_bloque`) y se aprovecha la memoria del
+    proveedor.
     """
     bloques: list[str] = []
 
@@ -726,9 +1034,15 @@ def contexto_tarifa_oficial(cups: str) -> str:
             )
             # 09-10-2026 (batería 71cab92a; decisión de Yesid: «Institucional, como
             # referencia»): es la tarifa del HUS, no la pactada con la entidad.
-            + "Este es el valor publicado en la resolución institucional del HUS. "
-            "No está pactado con la entidad: úsalo como referencia citando la "
-            f"{_res}, sin llamarlo «tarifa pactada»."
+            + (
+                "Es el valor publicado en la resolución institucional del HUS. No está "
+                f"pactado con la entidad: úselo como referencia, citando la {_res}, y no "
+                "lo llame tarifa pactada."
+                if para_el_auditor
+                else "Este es el valor publicado en la resolución institucional del HUS. "
+                "No está pactado con la entidad: úsalo como referencia citando la "
+                f"{_res}, sin llamarlo «tarifa pactada»."
+            )
         )
 
     # Tarifa publicada por niveles: se avisa, no se elige.
@@ -739,10 +1053,15 @@ def contexto_tarifa_oficial(cups: str) -> str:
             f"[TARIFA PROPIA HUS POR NIVELES - CUPS {cups}]\n"
             f"La Resolución 283 de 2026 publica este código con {len(niveles)} "
             f"valores distintos: {_lista}.\n"
-            "NO afirmes ninguno de esos valores como la tarifa del caso: la "
-            "resolución no dice cuál aplica. Indica que la tarifa institucional "
-            "de este procedimiento está publicada por niveles y debe verificarse "
-            "contra el nivel efectivamente prestado."
+            + (
+                "La resolución no dice cuál aplica: no escriba ninguno como la tarifa "
+                "del caso sin verificar el nivel efectivamente prestado."
+                if para_el_auditor
+                else "NO afirmes ninguno de esos valores como la tarifa del caso: la "
+                "resolución no dice cuál aplica. Indica que la tarifa institucional "
+                "de este procedimiento está publicada por niveles y debe verificarse "
+                "contra el nivel efectivamente prestado."
+            )
         )
 
     soat = buscar_tarifa_soat_2026(cups)
@@ -751,11 +1070,17 @@ def contexto_tarifa_oficial(cups: str) -> str:
             f"[TARIFA SOAT 2026 - Circular 047/2025 · CUPS {soat['codigo_cups']}]\n"
             f"Descripción: {soat['descripcion']}\n"
             f"Factor: {soat['factor_uvb']} UVB × $12.110 = {_pesos(soat['valor_pesos_2026'])}\n"
-            "Este es el valor SOAT pleno vigente 2026. Si el contrato pactó "
-            f"'SOAT -X%', aplicar: {_pesos(soat['valor_pesos_2026'])} × (1 - X/100), "
-            # 20-10-2026 (frente «soat-pct»): la regla de Yesid del 05-10
-            # (`uvb.aplicar_porcentaje`), la misma con que el motor revisa la cifra.
-            "y llevar el resultado a la centena más próxima."
+            + (
+                "Es el valor SOAT pleno vigente 2026. Si el contrato pactó SOAT menos "
+                f"un porcentaje, aplíquelo sobre {_pesos(soat['valor_pesos_2026'])} y "
+                "lleve el resultado a la centena más próxima."
+                if para_el_auditor
+                else "Este es el valor SOAT pleno vigente 2026. Si el contrato pactó "
+                f"'SOAT -X%', aplicar: {_pesos(soat['valor_pesos_2026'])} × (1 - X/100), "
+                # 20-10-2026 (frente «soat-pct»): la regla de Yesid del 05-10
+                # (`uvb.aplicar_porcentaje`), la misma con que el motor revisa la cifra.
+                "y llevar el resultado a la centena más próxima."
+            )
         )
 
     # ── Cirugías: el SOAT no las tarifa por CUPS, sino por GRUPO ────────
@@ -804,17 +1129,27 @@ def contexto_tarifa_oficial(cups: str) -> str:
                         f"{_pesos(liq.get('uvb_vigente'))} = "
                         f"{_pesos(liq.get('total_pesos'))} a SOAT PLENO."
                         f"{aviso_faltan}\n"
-                        "USA ESTAS CIFRAS. En una glosa de tarifa gana quien hace la "
-                        "cuenta: escribe el grupo quirúrgico, las UVB y el total, y "
-                        "compáralos con el valor facturado. Si lo facturado es IGUAL o "
-                        "MENOR que este total, dilo con las dos cifras — no hay mayor "
-                        "valor que glosar. Si el contrato pactó 'SOAT -X%', aplica el "
-                        # 20-10-2026 (frente «soat-pct»): a la centena, la regla de
-                        # Yesid del 05-10 (`uvb.aplicar_porcentaje`).
-                        "descuento sobre este total y lleva el resultado a la centena "
-                        "más próxima; muestra la operación. NUNCA "
-                        "escribas que el valor 'corresponde exactamente' sin exhibir "
-                        "la liquidación."
+                        + (
+                            "En una glosa de tarifa gana quien hace la cuenta: escriba el "
+                            "grupo quirúrgico, las UVB y el total, y compárelos con lo "
+                            "facturado. Si lo facturado es igual o menor que este total, "
+                            "dígalo con las dos cifras: no hay mayor valor que glosar. Si el "
+                            "contrato pactó SOAT menos un porcentaje, aplíquelo sobre este "
+                            "total, lleve el resultado a la centena más próxima y muestre "
+                            "la operación."
+                            if para_el_auditor
+                            else "USA ESTAS CIFRAS. En una glosa de tarifa gana quien hace la "
+                            "cuenta: escribe el grupo quirúrgico, las UVB y el total, y "
+                            "compáralos con el valor facturado. Si lo facturado es IGUAL o "
+                            "MENOR que este total, dilo con las dos cifras — no hay mayor "
+                            "valor que glosar. Si el contrato pactó 'SOAT -X%', aplica el "
+                            # 20-10-2026 (frente «soat-pct»): a la centena, la regla de
+                            # Yesid del 05-10 (`uvb.aplicar_porcentaje`).
+                            "descuento sobre este total y lleva el resultado a la centena "
+                            "más próxima; muestra la operación. NUNCA "
+                            "escribas que el valor 'corresponde exactamente' sin exhibir "
+                            "la liquidación."
+                        )
                     )
         except Exception:  # noqa: BLE001 — sin liquidación el bloque simplemente no va
             pass
@@ -884,11 +1219,14 @@ _RE_CANDIDATOS_A_CUPS = re.compile(r"\b(?=[0-9A-Z]*[0-9])[0-9]{2,7}[A-Z]?[0-9]{0
 _MAX_CUPS_EN_EL_PROMPT = 3
 
 
-def contexto_de_los_cups_del_texto(texto: str) -> str:
+def contexto_de_los_cups_del_texto(texto: str, para_el_auditor: bool = False) -> str:
     """La liquidación oficial de los códigos del texto que el catálogo reconoce.
 
     Cadena vacía si ninguno existe — que es lo honesto: sin código en el
     catálogo no hay cifra que exhibir, y escribir una sería inventarla.
+
+    Con `para_el_auditor=True`, escrita para Cartera y de usted: es la que lleva
+    el recuadro ámbar «COMPLETE LA CUENTA DE TARIFA» (`contexto_tarifa_oficial`).
     """
     if not texto:
         return ""
@@ -899,7 +1237,7 @@ def contexto_de_los_cups_del_texto(texto: str) -> str:
     contextos: list[str] = []
     reconocidos: list[str] = []
     for cand in vistos:
-        ctx = contexto_tarifa_oficial(cand)
+        ctx = contexto_tarifa_oficial(cand, para_el_auditor=para_el_auditor)
         if ctx:
             contextos.append(ctx.strip())
             reconocidos.append(cand)
@@ -910,7 +1248,11 @@ def contexto_de_los_cups_del_texto(texto: str) -> str:
     if len(contextos) == 1:
         return contextos[0]
     encabezado = (
-        f"EL TEXTO TRAE {len(contextos)} CÓDIGOS QUE EL CATÁLOGO RECONOCE "
+        f"El texto trae {len(contextos)} códigos que el catálogo reconoce "
+        f"({', '.join(reconocidos)}). Use el del servicio que la entidad objetó y "
+        "no mezcle las liquidaciones.\n\n"
+        if para_el_auditor
+        else f"EL TEXTO TRAE {len(contextos)} CÓDIGOS QUE EL CATÁLOGO RECONOCE "
         f"({', '.join(reconocidos)}). Usa el del servicio que la entidad objetó "
         "y no mezcles las liquidaciones.\n\n"
     )
@@ -1010,3 +1352,103 @@ def frase_de_la_tarifa_institucional(texto: str) -> str:
             f"1996, QUE SE APORTA COMO SOPORTE DE LA TARIFA APLICADA. "
         )
     return ""
+
+
+# ── El valor objetado que parece bajo para el servicio ───────────────────
+#
+# 28-10-2026 (prueba a mano de Yesid, caso 2). Escribió «$ 640.00» para una
+# resonancia magnética de cerebro (CUPS 883101) y el motor leyó $ 640: un punto
+# con dos cifras detrás se lee como centavos, y es una lectura defendible. Pero
+# esa resonancia vale $ 662.400 en la tarifa propia del HUS y $ 3.924.200 a SOAT
+# pleno, y el escrito salió diciendo «VALOR OBJETADO DE $ 640».
+#
+# El motor no cambia la cifra solo (la escribió el auditor, G-19): la compara
+# con lo que sabe del servicio y, si parece que faltan los miles, lo dice en la
+# pantalla. Es un dato, no una red: no toca el escrito ni sale en el papel.
+#
+# Cuándo avisa (lo propuso Claude el 28-10, sin decisión de Yesid):
+#   · lo objetado es menos del 1 % de la tarifa más baja que el motor conoce del
+#     CUPS (la SOAT plena 2026 y la propia del HUS), y
+#   · con tres ceros más, la cifra cae entre la mitad de esa tarifa y el doble de
+#     la más alta: es decir, parece el valor del servicio sin los miles.
+# Con lo facturado en la glosa se compara con eso: menos del 1 %, y con tres
+# ceros más no pasa lo facturado ni queda por debajo de su mitad. Un ajuste de
+# unos pocos pesos (un redondeo) no avisa: con los miles tampoco sería el valor
+# del servicio. Sin CUPS conocido ni facturado no hay con qué comparar.
+_FRACCION_QUE_PARECE_BAJA = 0.01
+
+
+def _pesos_con_espacio(valor: float) -> str:
+    """$ 640.000 — como lo escribe la pantalla de «Analizar glosa»."""
+    return "$ " + f"{int(round(valor)):,}".replace(",", ".")
+
+
+def aviso_valor_objetado_bajo(
+    valor_objetado: float, cups: str | None, valor_facturado: float = 0
+) -> str:
+    """El aviso de la pantalla cuando lo objetado parece bajo para el servicio.
+
+    Cadena vacía si no hay motivo o no hay con qué comparar. No cambia la cifra.
+    """
+    try:
+        objetado = float(valor_objetado or 0)
+        facturado = float(valor_facturado or 0)
+    except (TypeError, ValueError):
+        return ""
+    if objetado <= 0:
+        return ""
+    con_los_miles = objetado * 1000
+    cierre = (
+        f"¿Quiso decir {_pesos_con_espacio(con_los_miles)}? El motor no lo cambió: si es "
+        "así, corríjalo en la glosa antes de analizar."
+    )
+
+    if facturado > 0:
+        if objetado < facturado * _FRACCION_QUE_PARECE_BAJA and (
+            facturado / 2 <= con_los_miles <= facturado
+        ):
+            return (
+                f"Revise el valor objetado: {_pesos_con_espacio(objetado)} parece bajo "
+                f"frente a lo facturado ({_pesos_con_espacio(facturado)}). {cierre}"
+            )
+        return ""
+
+    cups = str(cups or "").strip()
+    if not cups:
+        return ""
+    referencias: list[tuple[float, str]] = []
+    try:
+        soat = base_soat_2026_de_un_cups(cups)
+    except Exception:  # noqa: BLE001 — sin la tabla SOAT, con lo demás
+        soat = None
+    if soat and soat.get("valor_pleno"):
+        referencias.append((float(soat["valor_pleno"]), "tarifa SOAT plena 2026"))
+    try:
+        propia = buscar_tarifa_propia_hus(cups)
+    except Exception:  # noqa: BLE001 — sin el catálogo del HUS, con lo demás
+        propia = None
+    if propia and propia.get("valor_pesos_2026"):
+        referencias.append((float(propia["valor_pesos_2026"]), "tarifa propia del HUS 2026"))
+    if not referencias:
+        return ""
+    mas_baja = min(valor for valor, _ in referencias)
+    mas_alta = max(valor for valor, _ in referencias)
+    if not (
+        objetado < mas_baja * _FRACCION_QUE_PARECE_BAJA
+        and mas_baja / 2 <= con_los_miles <= mas_alta * 2
+    ):
+        return ""
+    try:
+        from app.services.cups_soat_service import descripcion_cups
+
+        nombre = (descripcion_cups(cups) or "").strip()
+    except Exception:  # noqa: BLE001 — sin el catálogo CUPS, con el del HUS
+        nombre = ""
+    if not nombre and propia:
+        nombre = str(propia.get("descripcion") or "").strip()
+    valor_ref, de_donde = referencias[0]
+    return (
+        f"Revise el valor objetado: {_pesos_con_espacio(objetado)} parece bajo para "
+        f"{nombre or 'este servicio'} (CUPS {cups}), cuya {de_donde} es "
+        f"{_pesos_con_espacio(valor_ref)}. {cierre}"
+    )

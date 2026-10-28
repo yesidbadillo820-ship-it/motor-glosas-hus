@@ -757,6 +757,13 @@ _RE_NEGADO_DELANTE = re.compile(r"\b(?:NO|NI|NUNCA|JAM[ÁA]S|TAMPOCO)\s+$", re.I
 # 14-10-2026 (R-05): lo condicionado que no empieza por «SI» («DE CONFIRMARSE
 # QUE…», «CUANDO…», «EN LA MEDIDA EN QUE…», «SIEMPRE QUE…»). Es propio: el de
 # MG-01 (`glosa_service._RE_CONDICIONAL_DELANTE`) no se toca.
+#
+# 28-10-2026: una versión del arreglo de ese día (37004611) le sumó «EN EL EVENTO
+# (EN) QUE/DE» para compartirla con MG-01, y se quitó en el commit siguiente. En
+# ARL y en SOAT «el evento» es el accidente o la atención: «EN EL EVENTO DE
+# URGENCIAS ATENDIDO EL MEDICAMENTO ESTÁ RELACIONADO CON EL ACCIDENTE» o «EN EL
+# EVENTO EN QUE SE ATENDIÓ AL TRABAJADOR…» afirman el hecho, no lo condicionan, y
+# con eso salían LISTO sin la historia clínica a la vista.
 _RE_CONDICIONAL_DELANTE = re.compile(
     r"\b(?:SI(?!\s+BIEN\b)|EN\s+CASO\s+DE(?:\s+QUE)?|DE\s+(?:CONFIRMARSE|COMPROBARSE|VERIFICARSE|"
     r"ACREDITARSE|PROBARSE|DEMOSTRARSE|ESTABLECERSE)|CUANDO|EN\s+LA\s+MEDIDA\s+(?:EN\s+)?QUE|"

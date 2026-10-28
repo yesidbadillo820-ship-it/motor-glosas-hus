@@ -94,6 +94,10 @@ BANDERAS = (
     "GLOSA_MULTIMODAL_AUTO",
     "ROUTING_VALOR_SOLO_MIN",
     "ANTHROPIC_MODEL_OPUS",
+    # 27-10-2026 (MP-13): si se leen los PDF de Y: para nombrar el soporte con
+    # su archivo y su página. La repetición vuelve a leer el share, como la
+    # fecha del RIPS.
+    "GLOSA_NOMBRAR_SOPORTES",
 )
 
 # Papeles de las llamadas a la IA dentro de un análisis. El de la llamada

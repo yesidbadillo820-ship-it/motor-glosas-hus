@@ -81,7 +81,7 @@ Contando desde el día en que la EPS las subió a SIIFA, todas quedaron a tiempo
 - **Las 8 devoluciones de Socorro** siguen sin respuesta de la clínica.
 - **DHMB1034921** (EPS SURA, $423.000): la glosa se formuló el 13-03 y la EPS
   la subió a SIIFA el 07-10. Decidido el 27-10: va como dijo la clínica, con
-  RE9901 (OT-07), junto con las otras 29 de EPS SURA de marzo.
+  RE9901 (OT-08), junto con las otras 29 de EPS SURA de marzo.
 
 #### LO QUE SIGUE
 - Después del cargue, bajar lo pendiente (`--sin-respuesta`) y confirmar que
