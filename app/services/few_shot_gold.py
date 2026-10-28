@@ -150,6 +150,11 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     r"|CUENTA\s+CON\s+(?:EL|LA|LOS|LAS)\s+(?:HISTORIA\s+CL[ÍI]NICA|EPICRISIS|NOTAS?\s+DE"
     r"|HOJA\s+DE|DESCRIPCI[ÓO]N\s+QUIR|INFORME|[ÓO]RDEN(?:ES)?\s+M[ÉE]DICA|RESULTADOS?\s+DE"
     r"|LECTURA|RIPS|DOCUMENTOS?\s+(?:REQUERIDOS|SOPORTE|DEL\s+CASO))"
+    # 28-10-2026 (batería del 28-10, N24-1 y N24-3, calificados no radicables; Yesid:
+    # «dale, haz la tanda de la batería»): «EL HOSPITAL DISPONE DEL INFORME» y
+    # «DISPONE DE LA DOCUMENTACIÓN REQUERIDA EN SUS SISTEMAS» salían LISTO sin
+    # ningún soporte a la vista. «LA NORMA DISPONE QUE…» no lleva «DE» y no cuenta.
+    rf"|DISPONE\s+DE(?:L|\s+(?:EL|LA|LOS|LAS))?\s+(?:{_DOC_ENTERO_DEL_CASO}|DOCUMENTACI[ÓO]N)"
     r"|SE\s+(?:ANEXARON|ADJUNTARON|APORTARON|ALLEGARON)\b)",
     re.IGNORECASE,
 )

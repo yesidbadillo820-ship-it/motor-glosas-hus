@@ -1833,6 +1833,22 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     «otro». También corrige solo el índice que ya estaba guardado.
   *(28-10-2026 · chat · `bitacora/2026-10-28_…plantillas-de-soportes…`)*
 
+- **MG-15 · La tanda de la batería del 28-10 (73 de 100 a mano).** Yesid,
+  28-10-2026: «dale, haz la tanda de la batería». → *Sin preguntar:* así.
+
+  Cómo quedó aplicado (lo propuso Claude):
+  - **«DISPONE DE» afirma el soporte.** «EL HOSPITAL DISPONE DEL INFORME» y
+    «DISPONE DE LA DOCUMENTACIÓN REQUERIDA» (N24-1 y N24-3) entran en el freno de
+    los soportes afirmados sin soportes a la vista (la decisión del 09-10, «NO
+    LISTO»). «LA NORMA DISPONE QUE…» no cuenta.
+  - **El artículo que no existe se dice.** Si la entidad cita un artículo que no
+    existe (N15: el 30 de la Ley 1751, que termina en el 26) y el escrito no lo
+    dice, se le pide a la IA un segundo intento. Si insiste, el escrito queda NO
+    LISTO con «⛔ CONFIRME ESTE DATO ANTES DE RADICAR», sin tocar el texto.
+  - **La entidad se nombra.** Si el escrito no nombra a la entidad que glosó, se
+    le pide a la IA un segundo intento. No deja el escrito NO LISTO.
+  *(28-10-2026 · chat · `bitacora/2026-10-28_…tanda-de-la-bateria…`)*
+
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
 - **MC-01 · La frase del acta la arma el motor.** En TEXTO DE LA CONCILIACIÓN
@@ -4344,3 +4360,19 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   «Soporte de estancia». El Anexo Técnico 2 de la Res. 2284/2023 lo llama
   «Evidencia del envío del trámite respectivo». ¿Se corrige el nombre?
   Mientras tanto: como está. Lo vio Claude el 28-10-2026, sin tocarlo.
+- **P-140 · La CO-G05 cita entre comillas el art. 8 de la Ley 1751 con otras
+  palabras.** La plantilla dice: «LOS SERVICIOS DE SALUD DEBEN PRESTARSE DE MANERA
+  COMPLETA PARA PREVENIR, PALIAR O CURAR LA ENFERMEDAD…». El texto oficial
+  (Secretaría del Senado, `ley_1751_2015.html`, consultado el 28-10-2026) dice:
+  «ARTÍCULO 8o. LA INTEGRALIDAD. Los servicios y tecnologías de salud deberán ser
+  suministrados de manera completa para prevenir, paliar o curar la enfermedad,
+  con independencia del origen de la enfermedad o condición de salud, del sistema
+  de provisión, cubrimiento o financiación definido por el legislador. No podrá
+  fragmentarse la responsabilidad en la prestación de un servicio de salud
+  específico en desmedro de la salud del usuario. En los casos en los que exista
+  duda sobre el alcance de un servicio o tecnología de salud cubierto por el
+  Estado, se entenderá que este comprende todos los elementos esenciales para
+  lograr su objetivo médico respecto de la necesidad específica de salud
+  diagnosticada.» ¿Se corrige la cita de la CO-G05 con el texto oficial?
+  Mientras tanto: el art. 8 no se carga al corpus del revisor de citas, porque
+  frenaría todos los escritos que copian la CO-G05. Lo vio Claude, 28-10-2026.

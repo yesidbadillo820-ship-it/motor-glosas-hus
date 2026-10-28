@@ -17526,6 +17526,7 @@ class GlosaService:
                         evidencia=_evidencia_leida,
                         documento_que_precisa=_documento_precisado,
                         regla_del_caso=bool(_regla_auditor),
+                        eps=str(data.eps or ""),
                     )
                     # 08-10-2026 (decisión de Yesid, «segundo intento con la
                     # lista») — lo grave de la revisión de citas también va al
@@ -17992,6 +17993,37 @@ class GlosaService:
                                     )
                         except Exception as _e_sf2:  # noqa: BLE001 — sin el freno, como antes
                             logger.debug(f"[CONTRATO-SIN-FECHA] no revisado: {_e_sf2}")
+                        # 28-10-2026 (batería del 28-10, N15): la entidad cita un
+                        # artículo que no existe y el escrito no lo dice.
+                        try:
+                            from app.services.citation_verifier import (
+                                articulos_que_el_escrito_no_refuta as _sin_refutar,
+                            )
+
+                            for _a in _sin_refutar(_arg, texto_ia or ""):
+                                _de = (
+                                    "del"
+                                    if _a["norma"].startswith(("DECRETO", "ACUERDO"))
+                                    else "de la"
+                                )
+                                _bloq.append(
+                                    {
+                                        "regla": "articulo_que_no_existe",
+                                        "mensaje": (
+                                            f"La entidad cita el ARTÍCULO {_a['articulo']} {_de} "
+                                            f"{_a['norma']}, que NO EXISTE (esa norma termina en "
+                                            f"el artículo {_a['ultimo']}), y el escrito no lo dice."
+                                        ),
+                                        "sugerencia": (
+                                            f"Dilo en una línea: «EL ARTÍCULO {_a['articulo']} "
+                                            f"{_de.upper()} {_a['norma']} NO EXISTE: ESA NORMA "
+                                            f"TERMINA EN EL ARTÍCULO {_a['ultimo']}.» Sin inventarle "
+                                            "contenido ni discutir su aplicación."
+                                        ),
+                                    }
+                                )
+                        except Exception as _e_ai:  # noqa: BLE001 — sin el dato, como antes
+                            logger.debug(f"[ARTICULO-INEXISTENTE] no revisado: {_e_ai}")
                         return _bloq
 
                     _defectos.extend(_defectos_que_bloquean(res_ia))
@@ -18213,6 +18245,7 @@ class GlosaService:
                                         evidencia=_evidencia_leida,
                                         documento_que_precisa=_documento_precisado,
                                         regla_del_caso=bool(_regla_auditor),
+                                        eps=str(data.eps or ""),
                                     )
                                     + _defectos_de_citas(res_retry)
                                     + _defectos_que_bloquean(res_retry)
@@ -20915,6 +20948,28 @@ class GlosaService:
                     dictamen = dictamen.rstrip() + "\n\n" + _ubic.aviso_de_ubicaciones(_sin_hallar)
             except Exception as _e_ub:
                 logger.debug(f"[SOPORTES-PAGINAS] freno de ubicaciones no aplicado: {_e_ub}")
+
+            # 28-10-2026 (batería del 28-10, N15; Yesid: «dale, haz la tanda de la
+            # batería»). La entidad cita un artículo que no existe y, después del
+            # segundo intento, el escrito sigue sin decirlo: NO LISTO, con la marca
+            # que ya existía para un dato que hay que confirmar. Solo marca.
+            try:
+                from app.services.citation_verifier import (
+                    articulos_que_el_escrito_no_refuta as _sin_refutar_fin,
+                )
+
+                for _a in _sin_refutar_fin(
+                    _sin_la_voz_del_motor(dictamen), locals().get("texto_ia") or ""
+                ):
+                    _de = "del" if _a["norma"].startswith(("DECRETO", "ACUERDO")) else "de la"
+                    dictamen = dictamen.rstrip() + (
+                        "\n\n⛔ CONFIRME ESTE DATO ANTES DE RADICAR: la entidad cita el "
+                        f"ARTÍCULO {_a['articulo']} {_de} {_a['norma']}, que no existe (esa norma "
+                        f"termina en el artículo {_a['ultimo']}), y el escrito no lo dice. Dígalo "
+                        "en una línea antes de radicar: callarlo es darle por bueno el artículo."
+                    )
+            except Exception as _e_ai2:  # noqa: BLE001 — sin el dato, como antes
+                logger.debug(f"[ARTICULO-INEXISTENTE] freno no aplicado: {_e_ai2}")
 
             # 29-09-2026 (GL-4675) — EL TEXTO DEL 17-09 SE RADICA COMPLETO O NO SE RADICA.
             # Lo que el texto no puede probar solo, el gestor lo completa antes:
