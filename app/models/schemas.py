@@ -174,6 +174,19 @@ class GlosaGuardadaSinFactura(BaseModel):
     codigo_respuesta: Optional[str] = None
 
 
+class PistaDelSoporte(BaseModel):
+    """Dónde PUEDE estar un soporte que el motor no nombró (MP-13).
+
+    28-10-2026. Yesid, «Solo lo seguro»: la epicrisis que solo está como hoja
+    dentro del HEV no se nombra en el escrito ni quita el «NO RADICAR»; sale en la
+    pantalla como pista para que él la revise. Son las páginas del HEV que traen
+    la palabra, sin adivinar si es el título o una nota que la nombra.
+    """
+
+    archivo: str  # el nombre real del HEV en Y:, tal cual
+    paginas: list[int] = Field(default_factory=list)  # las del PDF, desde 1 (hasta 5)
+
+
 class SoporteCitado(BaseModel):
     """Un soporte que pide la glosa y dónde lo halló el motor (P-117 / MP-13).
 
@@ -188,13 +201,12 @@ class SoporteCitado(BaseModel):
     # uno. Con él la pantalla sabe si lo citado es lo que exige la causal.
     tipo: Optional[str] = None
     hallado: bool
-    # 28-10-2026: la epicrisis hallada dentro de la historia clínica (el HEV). Yesid,
-    # 27-10: «Se quita, pero queda para revisar»: se nombra, pero no como probada.
-    para_revisar: bool = False
     archivo: Optional[str] = None  # el nombre real del archivo en Y:, tal cual
     pagina: Optional[int] = Field(default=None, ge=1)  # la página del PDF, desde 1
     como_se_hallo: Optional[str] = None  # «Título «EPICRISIS» en esa página»
     oracion: str  # la que va en el escrito (la de P-117 o la de MG-02)
+    # 28-10-2026: solo si no se halló (hoy, la epicrisis que solo está en el HEV).
+    pista: Optional[PistaDelSoporte] = None
 
 
 class SoportesCitados(BaseModel):

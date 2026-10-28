@@ -15628,9 +15628,13 @@ class GlosaService:
         _cups_del_texto = ""
         # Lo que `con_las_citas` le pone al escrito: el freno «Responde a otra
         # cosa» lee el escrito sin eso (juzga lo que escribió la IA). Desde la
-        # segunda revisión del 28-10, la lista de lo que de verdad puso, medida
-        # sobre el escrito ya corregido (`poner_las_citas`).
+        # segunda revisión del 28-10, la lista de lo que de verdad puso
+        # (`poner_las_citas`).
         _parrafo_de_citas: list[str] = []
+        # 28-10-2026 (Yesid: «Frenar, no corregir»): las frases de la IA con una
+        # ubicación que el motor no halló en Y:. El texto no se toca; al final el
+        # escrito queda NO LISTO con esas frases señaladas.
+        _ubicaciones_de_la_ia: list[dict] = []
 
         if argumento_fijo:
             pac_ia = "N/A"
@@ -19314,13 +19318,10 @@ class GlosaService:
                     # «APORTARÁ» o «OBRA ENTRE LOS SOPORTES DE ESTA RESPUESTA», que la
                     # contradecían en el mismo escrito. Sin el dato, como siempre.
                     _cita_mip = _ubic.cita_de(_ubicacion, "EL FORMATO MIPRES")
-                    # Segunda revisión del 28-10: el MIPRES hallado en otro archivo va
-                    # «para revisar» y el párrafo no pide levantar con esa página.
                     _parr_mip = _rcf.parrafo_mipres(
                         _con_mipres,
                         oracion=_cita_mip["oracion"] if _cita_mip else None,
                         hallado=bool(_cita_mip and _cita_mip.get("hallado")),
-                        para_revisar=bool(_cita_mip and _cita_mip.get("para_revisar")),
                     )
                     if _rcf.es_evasion_devolucion(arg_ia):
                         arg_ia = _parr_mip
@@ -19349,8 +19350,12 @@ class GlosaService:
             # que no, se ofrece con la frase de MG-02 y queda para revisar. Si a la
             # oración le falta, se pone antes de la petición; si ya está, no se
             # repite. La ubicación no se inventa: sin página hallada no hay cita.
+            # Lo que escribió la IA no se toca (Yesid, 28-10: «Frenar, no
+            # corregir»): una ubicación suya que el motor no halló en Y: se anota
+            # aquí y frena al final.
             try:
                 if arg_ia and _ubicacion:
+                    _ubicaciones_de_la_ia = _ubic.ubicaciones_sin_hallar(arg_ia, _ubicacion)
                     arg_ia, _notas_citas, _parrafo_de_citas = _ubic.poner_las_citas(
                         arg_ia, _ubicacion, poner=_antes_de_la_peticion
                     )
@@ -20697,33 +20702,10 @@ class GlosaService:
                 _faltan = self._falta_el_soporte_de_la_causal(
                     str(getattr(data, "numero_factura", "") or ""), str(codigo_det or "")
                 )
-                # 27-10-2026 (MP-13). La epicrisis que es una página titulada
-                # EPICRISIS dentro de otro archivo (el HEV), sin archivo EPI, y que
-                # el escrito ya nombra con su archivo y su página. Yesid: «Se
-                # quita, pero queda para revisar»: sin el «NO RADICAR», y con la
-                # nota que pide revisar esa página antes de radicar. Segunda
-                # revisión del 28-10: solo si el escrito, tal como quedó, dice que
-                # la epicrisis obra en esa página.
-                _suple = _ubic.lo_que_suple(_ubicacion, escrito=dictamen) if _citas_puestas else {}
-                if (
-                    _faltan
-                    and _suple
-                    and not self._falta_el_soporte_de_la_causal(
-                        str(getattr(data, "numero_factura", "") or ""),
-                        str(codigo_det or ""),
-                        suplidos=set(_suple),
-                    )
-                ):
-                    logger.info(
-                        f"[FALTA-SOPORTE] {codigo_det}: la epicrisis está dentro de otro "
-                        "archivo y el escrito la nombra; queda para revisar."
-                    )
-                    # Esta nota dice lo mismo que la de `con_las_citas` para esa
-                    # página y además por qué no está el «NO RADICAR»: va una sola.
-                    _ya_dicho = {_ubic.nota_para_revisar(c) for c in _suple.values()}
-                    _correcciones = [c for c in _correcciones if c not in _ya_dicho]
-                    _correcciones.append(_ubic.nota_de_lo_que_suple(_suple))
-                    _faltan = []
+                # 28-10-2026 (MP-13). La epicrisis que solo está como hoja dentro
+                # del HEV ya no quita el «NO RADICAR» (Yesid, 28-10: «Solo lo
+                # seguro»; reemplaza el «Se quita, pero queda para revisar» del
+                # 27-10): sale en la pantalla como pista y él la confirma.
                 if _faltan:
                     _lista = _faltan[0] if len(_faltan) == 1 else " o ".join(_faltan)
                     logger.warning(
@@ -20738,6 +20720,23 @@ class GlosaService:
                     )
             except Exception as _e_fs:
                 logger.debug(f"[FALTA-SOPORTE] aviso no aplicado: {_e_fs}")
+
+            # 28-10-2026 (MP-13) — UNA UBICACIÓN QUE EL MOTOR NO HALLÓ EN Y:.
+            # Yesid: «Frenar, no corregir». La IA escribió un archivo, una página o
+            # un folio que no es lo que el motor halló en los PDF radicados. El
+            # texto no se toca: el escrito queda NO LISTO con esas frases
+            # señaladas, con el freno que ya existía para un dato que el motor no
+            # pudo confirmar. Solo las que siguen en el escrito final.
+            try:
+                _sin_hallar = _ubic.siguen_en_el_escrito(_ubicaciones_de_la_ia, dictamen)
+                if _sin_hallar:
+                    logger.warning(
+                        f"[SOPORTES-PAGINAS] {codigo_det}: {len(_sin_hallar)} ubicación(es) de "
+                        "la IA que el motor no halló en Y: — NO LISTO, sin tocar el texto"
+                    )
+                    dictamen = dictamen.rstrip() + "\n\n" + _ubic.aviso_de_ubicaciones(_sin_hallar)
+            except Exception as _e_ub:
+                logger.debug(f"[SOPORTES-PAGINAS] freno de ubicaciones no aplicado: {_e_ub}")
 
             # 29-09-2026 (GL-4675) — EL TEXTO DEL 17-09 SE RADICA COMPLETO O NO SE RADICA.
             # Lo que el texto no puede probar solo, el gestor lo completa antes:
@@ -23468,10 +23467,7 @@ class GlosaService:
     }
 
     def _falta_el_soporte_de_la_causal(
-        self,
-        numero_factura: Optional[str],
-        codigo_glosa: str,
-        suplidos: Optional[set[str]] = None,
+        self, numero_factura: Optional[str], codigo_glosa: str
     ) -> list[str]:
         """Los soportes que esa causal necesita y que NO están en el expediente.
 
@@ -23509,9 +23505,6 @@ class GlosaService:
                 except Exception:  # noqa: BLE001 — sin estado, se sigue como antes
                     pass
             hallados = {str((s or {}).get("tipo") or "").strip().lower() for s in _encontrados}
-            # 27-10-2026 (MP-13): lo que suple un soporte sin archivo propio (la
-            # epicrisis dentro del HEV, `ubicacion_soportes.lo_que_suple`).
-            hallados |= set(suplidos or ())
             # Basta con UNO de los soportes que sirven para la causal: la
             # epicrisis y la hoja de urgencias prueban lo mismo según el caso.
             if hallados & set(pedidos):

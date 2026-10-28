@@ -2517,7 +2517,9 @@ preguntarle a los PDF (MP-09).
     archivo EPI.** Yesid, 27-10-2026: «Se quita, pero queda para revisar». El
     escrito la nombra («LA EPICRISIS OBRA EN EL ARCHIVO HEV_…, PÁGINA n …») sin
     el «⛔ NO RADICAR TODAVÍA … hace falta la epicrisis», y la glosa queda con
-    la nota «Revise» para mirar esa página antes de radicar.
+    la nota «Revise» para mirar esa página antes de radicar. *(Ya no se hace:
+    lo reemplazó «Solo lo seguro», de Yesid, el 28-10, más abajo. Esa hoja ya
+    no se nombra en el escrito y el «NO RADICAR» se queda.)*
 
     Dos cosas de cómo se aplicó las propuso Claude (no son de Yesid): el panel
     «📎 Los soportes de esta glosa» tampoco dice que falta, para no
@@ -2525,8 +2527,8 @@ preguntarle a los PDF (MP-09).
     índice de soportes clasifica como historia clínica), que es lo que se
     decidió. Hallada en otro archivo, va a P-127.
 
-    Corrección del 28-10 (revisión en contra): vale solo la página **titulada**
-    EPICRISIS, como lo dijo Yesid. Hasta ese día también valía una nota que la
+    Corrección del 28-10 (revisión en contra; *ya no aplica desde «Solo lo
+    seguro»*): vale solo la página **titulada** EPICRISIS, como lo dijo Yesid. Hasta ese día también valía una nota que la
     mencionaba («SE DA EGRESO. SE ENTREGA EPICRISIS…»), y con eso se quitaba el
     «NO RADICAR». Ahora esa nota no se cita, y el «NO RADICAR» se queda. Y si en
     Y: está el EPI, se nombra el EPI, no el HEV (P-124).
@@ -2553,7 +2555,32 @@ preguntarle a los PDF (MP-09).
 
   → *Sin preguntar:* así.
 
-    Segunda revisión en contra (28-10). La regla del renglón todavía dejaba pasar
+  Cómo quedó aplicado el mismo 28-10 (lo propuso Claude; las reglas son las de
+  Yesid, arriba):
+  - **Qué página se cita en el archivo propio**, en este orden:
+    - la que trae el título del documento y el CUPS de la glosa;
+    - si no hay, la primera que trae el título (dentro de su propio archivo el
+      título no puede ser la mención de otro documento);
+    - si ninguna trae el título, la que nombra el CUPS, como en el bot;
+    - si tampoco, la página 1, porque el archivo entero es ese documento.
+
+    Un archivo propio escaneado sigue sin dar página (P-126).
+  - **La epicrisis del HEV es pista aunque la hoja traiga el CUPS**, porque «solo
+    está como hoja dentro del HEV». La pista son las páginas del HEV que traen la
+    palabra (hasta 5), sin adivinar cuál es el título. Sale en «Lo que el escrito
+    cita» y en la nota «Revise», nunca en el escrito.
+  - **La ubicación de la IA se juzga contra lo que halló el motor.** Se mira el
+    archivo y la página juntos, y el documento que la frase nombra justo antes.
+    Así frena también «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO EPI_…, PÁGINA
+    1», aunque esa página sea la epicrisis. El freno es el que ya existía para un
+    dato que el motor no pudo confirmar («⛔ CONFIRME ESTE DATO ANTES DE
+    RADICAR»): no se agregó ninguna marca. El motor sigue poniendo su oración, y
+    el auditor quita la de la IA.
+  - El MIPRES «para revisar» de la segunda revisión ya no existe: con su título
+    y el CUPS en la misma página se nombra como cualquier otro.
+
+    Segunda revisión en contra (28-10; *ya no aplica desde «Solo lo seguro»*).
+    La regla del renglón todavía dejaba pasar
     una nota de egreso escrita como párrafo: el PDF la parte por el ancho, y en 32
     de 225 anchos «EPICRISIS» quedaba al comienzo de un renglón. También pasaban
     los campos «EPICRISIS: PENDIENTE POR REALIZAR» o «CONSENTIMIENTO INFORMADO: NO
@@ -2676,6 +2703,14 @@ preguntarle a los PDF (MP-09).
   IA si la glosa nombraba urgencias o reclamaba la falta de autorización, y la
   red decidía con otro criterio. Desde el 13-10 vale MG-05; la falta de
   autorización sin urgencias quedó en P-42. *(`BITACORA.md:4062-4072`)*
+- MP-13, 27-10-2026: la epicrisis que era una hoja titulada EPICRISIS dentro del
+  HEV se nombraba en el escrito y quitaba el «NO RADICAR» («Se quita, pero queda
+  para revisar»). Desde el 28-10 vale «Solo lo seguro»: es una pista en la
+  pantalla y el «NO RADICAR» se queda.
+- MP-13, 28-10-2026 (revisiones en contra): la pantalla trataba de reconocer el
+  título de una hoja sin CUPS (primero «abre un renglón», después leyendo la
+  estructura de la página), y cambiaba en su sitio la frase de ubicación de la
+  IA. Desde ese mismo día valen «Solo lo seguro» y «Frenar, no corregir».
 
 ---
 
@@ -3920,42 +3955,26 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   (ese puede ser de otro servicio de la factura). La historia clínica se halla
   por el encabezado de cada hoja: sin CUPS, se cita la página 1.
 
-  Desde la revisión en contra del 28-10 (también lo propuso Claude), la pantalla
-  busca en los PDF más estricto que el bot, que sigue igual:
-  - cuenta solo una página donde el nombre del documento abre un renglón, que
-    es como se titula en el HUS. Una nota que lo nombra de paso («SE ENTREGA
-    EPICRISIS», «PACIENTE FIRMA CONSENTIMIENTO INFORMADO») no es el documento:
-    va la frase de MG-02 y la nota «Revise»;
+  Desde el 28-10 rige «Solo lo seguro» (Yesid, MP-13): un documento se nombra si
+  está en su archivo propio de la Res. 2284, o si su título está en la misma
+  página que el CUPS de la glosa, como en el bot. Lo que queda de lo que propuso
+  Claude en las revisiones del 28-10:
   - primero se busca en el archivo propio del documento, como lo clasifica el
     índice (el EPI para la epicrisis; el DQX, el PDX, el HAM y el OPF para los del
-    bot), y solo si ahí no está, en los demás;
+    bot), y solo si ahí no está, en los demás, con el CUPS;
   - la historia clínica se nombra solo en el HEV. Sin HEV no se nombra: el
-    encabezado «HISTORIA CLÍNICA» del OPF o del PDX no la hace historia clínica.
+    encabezado «HISTORIA CLÍNICA» del OPF o del PDX no la hace historia clínica;
+  - la página que se cita en el archivo propio sin el CUPS está en MP-13.
 
-  Segunda revisión en contra del 28-10 (lo propuso Claude):
-  - «abre un renglón» quiere decir «es el título». La pantalla lee cómo arma
-    PyMuPDF la página (bloques, renglones, tamaño de letra y negrilla). Un
-    renglón que sigue el párrafo de arriba se le junta: así una nota partida por
-    el ancho («… SE ENTREGA» / «EPICRISIS, FORMULA MEDICA …») vuelve a ser una
-    sola frase. Es título el renglón que es el nombre del documento solo, o con
-    un calificativo corto sin «:», sin coma y sin verbo («EPICRISIS DE EGRESO»,
-    «CONSENTIMIENTO INFORMADO PARA PROCEDIMIENTO QUIRURGICO»). También con un
-    número o un rótulo corto delante («1. EPICRISIS», «HISTORIA CLINICA -
-    EPICRISIS»), y partido en dos renglones cortos («DESCRIPCION» /
-    «QUIRURGICA»). No es título un campo («EPICRISIS: PENDIENTE POR REALIZAR»,
-    «MIPRES: PENDIENTE DE DILIGENCIAR»), ni el número de un campo («MIPRES No.
-    2026…»), ni una lista («EPICRISIS Y FORMULA MEDICA»);
-  - **el MIPRES hallado fuera de un archivo propio** (el índice no tiene uno para
-    el MIPRES) se nombra, pero va «para revisar», como la epicrisis del HEV. El
-    párrafo del MIPRES no pide levantar la glosa con base en esa página. *Decide
-    Yesid si se queda así.*
+  Ya no aplica (lo reemplazó «Solo lo seguro»): contar solo la página donde el
+  nombre «abre un renglón», leer la estructura de la página para saber si un
+  renglón es el título, y el MIPRES «para revisar». La pantalla lee los PDF igual
+  que el bot (`paginas_planas`), y el bot no cambió.
 
-  Lo que no se sabe sin un caso real: si en los PDF del HUS el título va solo en
-  su renglón. Si no va («FORMATO MIPRES», «RESUMEN DE EPICRISIS»), o si una
-  lista de documentos entregados trae uno por renglón debajo de un encabezado sin
-  verbo («DOCUMENTOS DE EGRESO» / «EPICRISIS»), la pantalla se equivoca. En el
-  primer caso no lo nombra y lo ofrece con la frase de MG-02, que es lo seguro;
-  en el segundo lo nombraría, y por eso hace falta el caso real.
+  Lo que no se sabe sin un caso real: cuántas veces el título y el CUPS no van en
+  la misma página fuera del archivo propio (un consentimiento o un MIPRES dentro
+  del HEV). Ahí la pantalla no lo nombra y lo ofrece con la frase de MG-02, que
+  es lo seguro: nombra menos, no de más.
   *Mientras tanto:* así. *(27-10-2026 y 28-10-2026 · lo propuso Claude · confirma
   Yesid)*
 - **P-125 · Cuánto se lee de Y: en cada glosa.** Hasta 25 PDF, ninguno de más
@@ -3997,9 +4016,31 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   - un error de tiempo del servidor en un PDF cuenta como «no se pudo abrir»
     también para la glosa que esperaba esa misma lectura, y sigue con los demás.
 
-  Leer cómo está armada cada página (P-124) cuesta más. Los mismos 25 PDF de
-  prueba (865 páginas) pasan de 1,7–1,8 s a 2,8–3,2 s, en disco local y dentro
-  del tope de 10 s.
+  Leer cómo está armada cada página (P-124) costaba más: los mismos 25 PDF de
+  prueba (865 páginas) pasaban de 1,7–1,8 s a 2,8–3,2 s. *Ya no aplica:* desde
+  la simplificación del 28-10 la pantalla lee los PDF planos, como el bot.
+
+  Simplificación del 28-10 (lo propuso Claude). Medido en el contenedor, en disco
+  local, en la misma corrida:
+  - abrir 25 PDF de prueba (1.542 páginas) tarda 2,8 s con la lectura plana; con
+    la estructura de la página tardaba 6,1 s;
+  - `leer_los_radicados` con 25 PDF (1.392 páginas, 20,8 MB) tarda 3,3 a 3,8 s;
+    antes, 7,8 a 8,2 s.
+
+  El lector pasa de 8 hilos a 4. Con PDF de tamaño real (22 PDF y 802 páginas
+  por factura), 8 hilos repartían PyMuPDF (que abre un PDF a la vez) entre 8
+  glosas, y todas llegaban juntas al plazo. Con 2, las últimas se quedaban en la
+  fila. Filas del masivo que leyeron todos sus PDF:
+
+  | Hilos | Share normal: 4 / 5 / 8 filas | Share de 0,15 s por PDF: 4 / 5 / 8 filas |
+  |---|---|---|
+  | 2 | 4 de 4 / 5 de 5 / 6 de 8 | 4 de 4 / 4 de 5 / 4 de 8 |
+  | 4 | 4 de 4 / 5 de 5 / 8 de 8 | 4 de 4 / 5 de 5 / 8 de 8 |
+  | 8 | 4 de 4 / 5 de 5 / 0 de 8 | 4 de 4 / 5 de 5 / 0 de 8 |
+
+  Con 4 hilos y el share colgado, la glosa que espera turno ya no espera los
+  10 s de la fila: en cuanto todos los lectores pasan su plazo, se va (cada fila
+  termina en 3,6 a 4,2 s).
   *(28-10-2026 · lo propuso Claude)*
 - **P-126 · Un soporte que está en Y: con su propio archivo, pero escaneado.**
   Si el EPI existe y no tiene capa de texto, no da página. Entonces el escrito
@@ -4010,10 +4051,12 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   *(27-10-2026 · lo propuso Claude · decide Yesid)*
 - **P-127 · La epicrisis hallada como página dentro de otro archivo que no es
   el HEV** (un resultado, una descripción quirúrgica), sin archivo EPI. Yesid
-  decidió el caso del HEV («Se quita, pero queda para revisar», MP-13); este
-  no. *Mientras tanto:* el escrito la nombra con su archivo y su página, y el
-  «⛔ NO RADICAR TODAVÍA … hace falta la epicrisis» se queda: salen las dos
-  cosas y el auditor decide. *(27-10-2026 · lo propuso Claude · decide Yesid)*
+  decidió el caso del HEV («Se quita, pero queda para revisar», MP-13, y desde el
+  28-10 «Solo lo seguro»); este no. *Mientras tanto:* con «Solo lo seguro» (28-10)
+  el escrito la nombra solo si la hoja trae el título y el CUPS de la glosa, como
+  en el bot; si no, la ofrece con la frase de MG-02. En los dos casos el «⛔ NO
+  RADICAR TODAVÍA … hace falta la epicrisis» se queda, y el auditor decide.
+  *(27-10-2026 y 28-10-2026 · lo propuso Claude · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

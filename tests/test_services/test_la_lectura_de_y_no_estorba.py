@@ -179,8 +179,9 @@ class TestUnaLecturaLentaNoFrenaAlMotor:
     def test_con_los_lectores_colgados_no_se_espera(self, monkeypatch, tmp_path, soltar):
         """Con el share caído, cada lectura nueva esperaría su tope entero en la
         fila del lector. Si todos los lectores siguen ocupados después de su plazo,
-        la glosa no espera: dice que no se alcanzó a leer. (Desde la segunda
-        revisión del 28-10 son 8 lectores, no 2: se ocupan todos a la vez.)"""
+        la glosa no espera: dice que no se alcanzó a leer. (Se ocupan todos los
+        lectores a la vez: 8 desde la segunda revisión del 28-10, 4 desde la
+        simplificación de ese día.)"""
         n = us.HILOS_DEL_LECTOR
         _con_indice(monkeypatch, tmp_path, _facturas(n + 2))
         monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_SEGUNDOS", "0.2")
@@ -202,6 +203,35 @@ class TestUnaLecturaLentaNoFrenaAlMotor:
         r, s = asyncio.run(_tres())
         assert s < 0.2
         assert r["leidos"] == [] and r["motivo"]
+
+    def test_la_que_ya_esperaba_en_la_fila_tampoco_espera_los_10_s(
+        self, monkeypatch, tmp_path, soltar
+    ):
+        """Simplificación del 28-10: con 4 lectores, las filas 5.ª a 8.ª del masivo
+        entraban a la fila antes de que los lectores quedaran colgados, y con el
+        share caído esperaban los 10 s de la fila. Ahora, en cuanto todos pasan su
+        plazo y su margen, la que espera turno se va."""
+        n = us.HILOS_DEL_LECTOR + 2
+        _con_indice(monkeypatch, tmp_path, _facturas(n))
+        monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_SEGUNDOS", "0.2")
+        monkeypatch.setattr(us, "MARGEN_DE_ESPERA", 0.3)
+
+        def colgado(ruta, *a, **k):
+            soltar.wait(20)
+            raise OSError("sin respuesta")
+
+        monkeypatch.setattr(us, "_leer_bytes", colgado)
+
+        async def todas():
+            t = time.monotonic()
+            res = await asyncio.gather(
+                *[us.leer_sin_estorbar(f"HUS0000{560000 + i}") for i in range(n)]
+            )
+            return res, time.monotonic() - t
+
+        res, s = asyncio.run(todas())
+        assert s < 3.0, f"esperó {s:.1f} s en la fila"
+        assert [r["motivo"] for r in res[-2:]] == [us.LECTORES_OCUPADOS] * 2
 
 
 class TestLaMismaFacturaSeLeeUnaVez:
@@ -300,10 +330,11 @@ class TestElTextoFijoNoLeeY:
 # El lector tenía 2 hilos y el plazo de 10 s empezaba a correr mientras la glosa
 # esperaba en la fila: en el masivo con 8 filas a la vez, 4 de 8 glosas leían
 # 0, 10 u 11 de sus 25 PDF y ofrecían una epicrisis que sí estaba en Y:, y el
-# motivo culpaba al tiempo de lectura. Ahora el lector tiene tantos hilos como
-# la concurrencia más alta que lo llama (8, la del masivo), con un tope de lo que
-# se tiene en memoria a la vez; el plazo empieza cuando la lectura de ESA glosa
-# arranca, y la espera en la fila tiene su propio tope.
+# motivo culpaba al tiempo de lectura. Desde entonces hay un tope de lo que se
+# tiene en memoria a la vez; el plazo empieza cuando la lectura de ESA glosa
+# arranca, y la espera en la fila tiene su propio tope. Los hilos pasaron a 8 y,
+# con la lectura plana de la simplificación del 28-10, a 4: con PDF de tamaño
+# real, 8 hilos repartían PyMuPDF entre 8 glosas y ninguna terminaba.
 
 
 def _de_varios_pdf(n: int, pdfs: int, epi_en: int) -> dict:

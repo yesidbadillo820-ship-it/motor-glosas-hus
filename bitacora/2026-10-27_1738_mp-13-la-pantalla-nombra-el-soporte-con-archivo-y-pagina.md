@@ -14,7 +14,7 @@ Quedó en MP-13 de `docs/DECISIONES_DEL_AUDITOR.md` (sección 5.8).
 - **La página que halló el motor no sale como «folio inventado»**: la revisión de citas la toma como leída.
 - **La frase del motor no tapa el freno «Responde a otra cosa».** La batería entera lo mostró: como la frase trae las palabras de la objeción («… LA EPICRISIS»), un escrito de la IA que se iba por otro lado salía LISTO. Ahora ese freno lee el escrito sin la frase que puso el motor (si la escribió la IA, sí cuenta).
 - **Lo subido con el «+» no se nombra** con archivo y página (decisión de Yesid). El motor lo sigue leyendo para analizar, como siempre.
-- **La epicrisis dentro del HEV:** el escrito la nombra en esa página, sin el «⛔ NO RADICAR TODAVÍA … hace falta la epicrisis», y queda la nota «Revise» para abrir esa página y comprobar que es la epicrisis de esa atención antes de radicar. Dos cosas las propuso Claude y quedaron marcadas así en DECISIONES: el panel de soportes tampoco dice que falta (para no contradecir el escrito), y vale solo dentro del HEV, que es lo que Yesid decidió. Si la página está en otro archivo (un resultado, una descripción quirúrgica), salen las dos cosas y el auditor decide (P-127).
+- **La epicrisis dentro del HEV:** el escrito la nombra en esa página, sin el «⛔ NO RADICAR TODAVÍA … hace falta la epicrisis», y queda la nota «Revise» para abrir esa página y comprobar que es la epicrisis de esa atención antes de radicar. *(Ya no: desde la simplificación del 28-10, abajo, esa hoja es una pista en la pantalla y el «NO RADICAR» se queda.)* Dos cosas las propuso Claude y quedaron marcadas así en DECISIONES: el panel de soportes tampoco dice que falta (para no contradecir el escrito), y vale solo dentro del HEV, que es lo que Yesid decidió. Si la página está en otro archivo (un resultado, una descripción quirúrgica), salen las dos cosas y el auditor decide (P-127).
 - **En pantalla**, dentro de la tarjeta «📎 Los soportes de esta glosa» y antes del escrito, sale el bloque nuevo **«Lo que el escrito cita»**: un renglón por documento, «Citado» con el archivo y la página, o «Para revisar» si no se halló, y al pie en cuántos PDF se buscó y cuántos son escaneados. No se imprime: es trabajo interno, como «Revise». Se lee igual en modo oscuro (contraste mínimo medido 4,56 a 1).
 - **El bot del Dispensario sigue dando lo mismo.** La búsqueda pasó a vivir en el motor y el bot la usa desde ahí. Se comparó la versión vieja con la nueva en 180.000 casos armados al azar: iguales. Sus pruebas pasan sin tocarlas.
 
@@ -40,7 +40,8 @@ En \\Prime falta medirlo: el registro del motor lo dice en cada glosa («[SOPORT
 - **Lo que no cuadra (se le avisa a Yesid):** con un EPI escaneado, el escrito ofrece la epicrisis («PONE A DISPOSICIÓN») mientras la «Relación de soportes aportados» la lista como aportada. Es lo que manda P-117 (sin página, MG-02), y es P-126.
 - **Riesgos que solo se ven con el caso real:**
   - cuánto tarda leer de \\Prime;
-  - si en los PDF del HUS el título de cada documento abre su renglón (ver la revisión del 28-10, abajo). Si no lo abre, la pantalla no lo nombra y lo ofrece: nombra menos que el bot, pero no afirma de más;
+  - cuántas veces, fuera de su archivo propio, el título y el CUPS no van en la misma página (un consentimiento o un MIPRES dentro del HEV). Ahí la pantalla no lo nombra y lo ofrece: nombra menos que el bot, pero no afirma de más (ver la simplificación del 28-10, abajo);
+  - cuántas veces la IA escribe una página o un folio que no es de Y: en una frase que habla de un soporte. Ahí el escrito queda NO LISTO aunque la frase sea de otra cosa; el texto no cambia, y el auditor la mira;
   - se busca lo que la glosa nombra, aunque sea de paso: una glosa que diga «PRESCRIPCIÓN» hace buscar la orden médica (es uno de sus títulos en el catálogo del bot).
 - **«Mis glosas» y «Re-analizar»** muestran solo el escrito guardado: ahí se ve la frase, pero no el bloque ni la nota «Revise». Guardarlo es otro cambio.
 
@@ -95,6 +96,60 @@ Medido con la sonda del revisor (25 PDF a 0,15 s cada uno): 8 filas a la vez, 8 
 
 **El bot del Dispensario da exactamente lo mismo.** La regla nueva es solo de la pantalla. Con el corpus del revisor (220 PDF y 50.382 casos), la salida es idéntica byte a byte a la de antes de MP-13. Sus pruebas pasan sin tocarlas.
 
+#### SIMPLIFICACIÓN DEL 28-10
+
+**Por qué.** Hubo tres rondas de revisión en contra, y en las tres apareció lo mismo. Adivinar si un renglón es el **título** de un documento, en una hoja que no trae el CUPS, falla:
+- una lista de documentos entregados («PLAN:» / «2. EPICRISIS»);
+- una nota partida en renglones («… FAMILIAR LLEVA» / «EPICRISIS»);
+- un campo («EPICRISIS: PENDIENTE»).
+
+Además, leer cómo está armada cada página costaba 2,5 veces más. Y corregir dentro del escrito la frase de ubicación que escribió la IA borró la petición de levantar la glosa y una norma (la Ley 1438, el artículo 2.5.3.4.2.4). Claude se lo mostró a Yesid, y él decidió dos cosas el 28-10 (quedaron en MP-13 de `docs/DECISIONES_DEL_AUDITOR.md`):
+- **«Solo lo seguro».** Un documento se nombra con su archivo y su página en solo dos casos:
+  - si está en **su propio archivo** de la Res. 2284: la epicrisis en el EPI, la descripción quirúrgica en el DQX, el resultado en el PDX, la orden en el OPF, la administración en el HAM y la historia clínica en el HEV;
+  - si su **título está en la misma página que el CUPS** de la glosa, que es la regla del bot del Dispensario.
+- **«Frenar, no corregir».** Si la IA escribe una ubicación que el motor no halló en Y:, el motor no toca el texto. El escrito queda NO LISTO, con la frase señalada, y el auditor la corrige.
+
+**Lo que hace ahora «Analizar glosa».**
+- **Lee los PDF igual que el bot**, el texto de cada página sin más. Se quitó todo lo que trataba de reconocer el título de una hoja.
+- **Lo que tiene archivo propio se nombra ahí.** La página que se cita, en este orden (lo propuso Claude):
+  - la que trae el título del documento y el CUPS de la glosa;
+  - si no hay, la primera que trae el título: dentro de su propio archivo, el título no puede ser la mención de otro documento;
+  - si ninguna trae el título, la que nombra el CUPS, como en el bot;
+  - si tampoco, la **página 1**, porque el archivo entero es ese documento.
+
+  Un archivo propio escaneado sigue sin dar página (P-126).
+- **Lo que no tiene archivo propio** (el consentimiento, el MIPRES, el récord de anestesia, las notas de enfermería, la hoja de gasto…) se nombra solo si su título y el CUPS están en la misma página. Si no, va la frase de MG-02 («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD …») y la nota «Revise».
+- **La epicrisis que solo está como hoja dentro del HEV ya no se nombra en el escrito**, aunque la hoja traiga el CUPS. El escrito la ofrece, el «⛔ NO RADICAR TODAVÍA … hace falta la epicrisis» se queda, y en la pantalla sale como **pista**. En «Lo que el escrito cita» dice «Puede estar en HEV_…, páginas 3 y 4 (una hoja de la historia clínica): revíselas». La nota «Revise» dice lo mismo. Son las páginas del HEV que traen la palabra, hasta 5, sin adivinar cuál es el título. El panel de soportes vuelve a decir que falta la epicrisis, igual que el escrito.
+- **Una epicrisis en otro archivo** (un PDX, un DQX), sin EPI, se nombra solo con el título y el CUPS en la misma página, y el «NO RADICAR» se queda (P-127).
+- **Ya no hay citas «para revisar».** Lo que se nombra es seguro, y el MIPRES «para revisar» de la segunda revisión se quitó.
+- **La frase de ubicación que escribe la IA no se toca.** Si da un archivo, una página o un folio que el motor no halló en Y:, la frase se queda tal cual, con su petición y sus normas. El motor pone su propia oración, como siempre. El escrito queda **NO LISTO** con el aviso «⛔ CONFIRME ESTE DATO ANTES DE RADICAR: la IA escribió una ubicación que el motor no halló…», que no va en el papel. La nota «Revise: la IA escribió una ubicación que el motor no halló en Y: «…»» dice qué halló el motor. Es el freno que ya existía para un dato que el motor no pudo confirmar: no se agregó ninguna marca ni ninguna red. Se retiró la que cambiaba la frase en su sitio.
+- La frase de la IA se juzga por **el archivo y la página juntos**, y por el documento que nombra justo antes. Así frenan, por ejemplo:
+  - «LA EPICRISIS OBRA EN SOPORTES.PDF, PÁGINA 3» (sin la palabra «archivo»);
+  - «… SE ENCUENTRA EN EL ARCHIVO EPI_…, PÁGINA 5» (otra página);
+  - «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO EPI_…, PÁGINA 1» (otro documento en esa página).
+
+  La oración del motor escrita con otros espacios, «PÁG. 1» o «FOLIO 1 DEL ARCHIVO» no frena. Un folio sin archivo cuenta solo si la frase habla de un soporte («A FOLIO 25 DE LA HISTORIA CLÍNICA» frena; «EL FOLIO 2 DE SU COMUNICACIÓN», de la entidad, no).
+- Se conserva de la segunda revisión:
+  - el lector de Y: con su plazo y su tope de memoria;
+  - «ya lo nombra», que exige el documento en la misma frase;
+  - el freno «EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ», que lee el escrito sin lo que puso el motor.
+
+**Leer Y: vuelve a costar lo de antes.** Medido en el contenedor, en disco local, en la misma corrida:
+- abrir 25 PDF de prueba (1.542 páginas) tarda 2,8 s; con la estructura de la página tardaba 6,1 s;
+- leer los PDF radicados de una factura de 25 PDF (1.392 páginas, 20,8 MB) tarda 3,3 a 3,8 s; antes, 7,8 a 8,2 s.
+
+**El lector pasa de 8 hilos a 4.** Con PDF de tamaño real (22 PDF y 802 páginas por factura), 8 hilos repartían PyMuPDF entre 8 glosas, y en el masivo de 8 filas ninguna terminaba. Con 2, las últimas se quedaban en la fila. Con 4, el masivo de 4, 5 y 8 filas lee todos sus PDF, con el share normal y con uno de 0,15 s por PDF (la tabla está en P-125). Con el share colgado, la glosa que espera turno ya no espera los 10 s de la fila: en cuanto todos los lectores pasan su plazo, se va (cada fila, 3,6 a 4,2 s).
+
+**El bot del Dispensario da lo mismo, byte a byte.** Son 50.382 casos sobre 220 PDF (la huella sha1 es la misma de antes de MP-13, 346ca688…). Su búsqueda volvió al código del 27-10, sin los cambios de la pantalla: son las mismas 16 funciones, letra por letra.
+
+**Comprobado:**
+- con 70 pruebas nuevas, con PDF de prueba armados de verdad y casos tomados de las sondas de la tercera revisión. En la copia de la versión anterior fallan 62 de las 70; las 8 que pasan vigilan lo que no debe cambiar (el EPI escaneado, el bot, el freno «no habla de lo que la entidad pidió», la oración del motor escrita por la IA). De los seis archivos de pruebas nuevos o cambiados fallan allá 85 de 208;
+- con el motor completo y la IA simulada:
+  - la lista «2. EPICRISIS» del HEV ya no se cita, y el «NO RADICAR» se queda;
+  - con el EPI, se nombra el EPI;
+  - con R4 y R4b, la petición, la Ley 1438 y el artículo 2.5.3.4.2.4 quedan en el escrito, que sale NO LISTO;
+- con la batería entera: 23.232 pruebas en verde y 55 saltadas, ninguna fallida, en 12 min 38 s (8 procesos, con el contenedor compartido); el formato y los errores de todo el repositorio, limpios; el juego dorado (297), igual y sin tocarlo.
+
 #### LO QUE SIGUE
 - **El caso real.** En el PC, después de fusionar, en sesión normal:
   ```
@@ -102,7 +157,8 @@ Medido con la sonda del revisor (25 PDF a 0,15 s cada uno): 8 filas a la vez, 8 
   .\tools\autodeploy_motor_local.cmd YA
   ```
   Luego, en «Analizar glosa», se analiza una glosa SO del lote del 26-10 que el bot ya citó (hoja SOPORTES CITADOS de `REVISION_SOPORTES_26OCT_B`). Debe citar el mismo archivo y la misma página que el bot. Hay que fijarse en que no salga «Un hallazgo GRAVE en la revisión de citas» y en los segundos de `[SOPORTES-PAGINAS]` en el registro. El papel que salga se graba con `tools/grabar_caso_real.py --salida "D:\…\caso.json"` (fuera de `C:\motor-glosas\repo`).
-- Pasar P-124, P-125, P-126 y P-127 a Yesid, una vez.
+- En el caso real, mirar también una SO de epicrisis con la factura sin EPI: el escrito la ofrece, queda el «NO RADICAR» y la pantalla dice en qué páginas del HEV puede estar.
+- Pasar P-124, P-125, P-126 y P-127 a Yesid, una vez (quedaron al día con la simplificación del 28-10).
 
 #### CHANGELOG
 - `app/services/ubicacion_soportes.py`: recibe la búsqueda de P-117, con el mismo texto y la misma lógica (`TERMINOS_DE_LOS_DOCUMENTOS`, `PREFIJOS_DE_LOS_DOCUMENTOS`, `SOPORTE_GENERICO`, `ubicar_en_los_pdf`, `vale_por_el_archivo`, `como_se_hallo`, `leer_pdfs`, las oraciones). El catálogo del bot va por defecto. Nuevo para la pantalla: `DOCUMENTOS_DE_LA_PANTALLA` (13), `documentos_que_busca_la_pantalla`, `hay_que_buscar`, `leer_los_radicados` (topes por entorno `GLOSA_NOMBRAR_SOPORTES_MAX_PDF` y `GLOSA_NOMBRAR_SOPORTES_SEGUNDOS`, caché `lru_cache(64)` solo en memoria, un candado para PyMuPDF), `ubicar_para_la_pantalla`, `instruccion_para_la_ia`, `paginas_como_evidencia`, `con_las_citas`, `lo_que_suple` y `nota_de_lo_que_suple`. Se retiran `TERMINOS_POR_DOCUMENTO`, `ubicar_documentos`, `parrafo_ubicacion_soportes` y `documentos_que_pide_la_glosa` (V2, 03-09). El módulo sigue sin importar pydantic ni el motor web arriba (una prueba lo vigila).
@@ -154,3 +210,23 @@ Medido con la sonda del revisor (25 PDF a 0,15 s cada uno): 8 filas a la vez, 8 
     - en `test_la_lectura_de_y_no_estorba.py`, «los lectores colgados» ocupa los 8 hilos, y el masivo con el share caído calienta el motor antes de medir (el primer análisis de cada proceso tardaba 13 s con 8 procesos en 4 núcleos).
   - Las del bot y el juego dorado no se tocaron.
   - Batería entera en la copia aislada: `pytest -q -n 8` → 23.243 passed, 55 skipped, 0 failed (444 s). `ruff format --check .` y `ruff check . --select F,W6`, limpios. El juego dorado, igual y sin tocarlo.
+- Simplificación del 28-10 (Yesid: «Solo lo seguro» y «Frenar, no corregir»):
+  - `ubicacion_soportes.py`:
+    - se retiran `paginas_con_renglones`, `_renglones_de`, `_sigue_el_parrafo`, `_queda_abierto`, `_calificativo_corto`, `_es_titulo`, `_lo_titula`, `_plana` y `como_titulo`;
+    - `primera_pagina`, `ubicar_en_los_pdf`, `_en_su_archivo` y `_titulos_de` vuelven, letra por letra, al código del 27-10 (1a50b038);
+    - la pantalla lee con `paginas_planas`;
+    - nuevo `ubicar_lo_seguro` (`_de_su_archivo`, `_por_titulo`, `_por_su_archivo`, `_los_demas`), `pista_en_el_hev` y `texto_de_la_pista`. Las citas llevan `pista` en vez de `para_revisar`, y `como_se_hallo` dice «se cita la página 1» si es el caso;
+    - se retiran `_corregir_las_frases`, `_cambiar_tramo`, `_inicio_del_sujeto`, `_otros_archivos`, `_para_revisar`, `nota_para_revisar`, `lo_que_suple` y `nota_de_lo_que_suple`;
+    - nuevos `ubicaciones_sin_hallar` (con `_archivos_nombrados`, `_el_mas_cercano`, `_lo_que_nombra_antes` y `_habla_de_un_soporte`), `nota_de_ubicacion_sin_hallar`, `aviso_de_ubicaciones` y `siguen_en_el_escrito`;
+    - `HILOS_DEL_LECTOR = 4`, y `_lectores_colgados`, que también se mira mientras la glosa espera turno.
+  - `glosa_service.py`: se retira el bloque que quitaba el «NO RADICAR» con la hoja del HEV, y el parámetro `suplidos` de `_falta_el_soporte_de_la_causal`. Se anotan las ubicaciones de la IA antes de `poner_las_citas`, y al final se pone el aviso «⛔ CONFIRME ESTE DATO ANTES DE RADICAR» si siguen en el escrito. Usa la marca que ya existía en `marcas_de_bloqueo`: no hay marca nueva ni red nueva.
+  - `reglas_casos_fno.parrafo_mipres`: sin `para_revisar`, como en ccc56745.
+  - `analizar.py`: `_evidencia_de_los_soportes` sin `suplidos`, como antes de MP-13.
+  - `schemas.py`: `PistaDelSoporte`; `SoporteCitado.pista` en lugar de `para_revisar`.
+  - `static/index.html`: `renderPistaDelSoporte`; se quitan el renglón «Para revisar» de lo hallado y el remate azul de la epicrisis del HEV.
+  - Pruebas:
+    - nueva `tests/test_services/test_la_pantalla_nombra_solo_lo_seguro.py`;
+    - se retiran `test_la_pantalla_distingue_el_titulo_de_la_mencion.py` y `test_la_frase_de_la_ia_se_corrige_en_su_sitio.py`: eran de la regla del renglón y de la corrección en su sitio, y lo que valía de la segunda pasó a la nueva;
+    - se ajustaron a las dos decisiones `test_la_pantalla_nombra_el_soporte_con_su_pagina.py`, `test_la_pantalla_no_cita_una_mencion.py`, `test_folios_reales_en_pdf.py` (los PDF de prueba llevan el CUPS), `test_la_pantalla_dice_donde_esta_el_soporte.py` y `test_la_lectura_de_y_no_estorba.py` (una prueba nueva: la fila con el share colgado).
+  - Contra ec092164 fallan 62 de las 70 pruebas nuevas y 85 de las 208 de los seis archivos nuevos o cambiados. Las que pasan vigilan lo que no debe cambiar. Las del bot y el juego dorado no se tocaron.
+  - Batería entera en la copia aislada: `pytest -p no:cacheprovider -q -n 8` → 23.232 passed, 55 skipped, 0 failed (758 s). `ruff format --check .` y `ruff check . --select F,W6`, limpios. El juego dorado, 297, igual.

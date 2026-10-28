@@ -75,7 +75,6 @@ EPICRISIS_CITADA = {
             "documento": "LA EPICRISIS",
             "tipo": "epicrisis",
             "hallado": True,
-            "para_revisar": False,
             "archivo": "EPI_900006037_HUS568235.pdf",
             "pagina": 1,
             "como_se_hallo": "Título «EPICRISIS» en esa página",
@@ -97,7 +96,6 @@ HISTORIA_SI_EPICRISIS_NO = {
             "documento": "LA HISTORIA CLÍNICA",
             "tipo": "historia_clinica",
             "hallado": True,
-            "para_revisar": False,
             "archivo": HEV,
             "pagina": 1,
             "como_se_hallo": "Título «HISTORIA CLINICA» en esa página",
@@ -108,7 +106,6 @@ HISTORIA_SI_EPICRISIS_NO = {
             "documento": "LA EPICRISIS",
             "tipo": "epicrisis",
             "hallado": False,
-            "para_revisar": False,
             "archivo": None,
             "pagina": None,
             "como_se_hallo": None,
@@ -117,7 +114,9 @@ HISTORIA_SI_EPICRISIS_NO = {
     ],
 }
 
-EPICRISIS_EN_EL_HEV = {
+# Yesid, 28-10-2026 («Solo lo seguro»): la epicrisis que solo está como hoja del HEV
+# no se nombra; va como pista, con las páginas del HEV que traen la palabra.
+EPICRISIS_PISTA_EN_EL_HEV = {
     "pdf_en_el_servidor": 2,
     "pdf_leidos": 2,
     "pdf_sin_texto": 0,
@@ -126,13 +125,12 @@ EPICRISIS_EN_EL_HEV = {
         {
             "documento": "LA EPICRISIS",
             "tipo": "epicrisis",
-            "hallado": True,
-            "para_revisar": True,
-            "archivo": HEV,
-            "pagina": 5,
-            "como_se_hallo": "Título «EPICRISIS» en esa página",
-            "oracion": "LA EPICRISIS OBRA EN EL ARCHIVO HEV_900006037_HUS568235.PDF, PÁGINA 5, "
-            "DE LOS SOPORTES RADICADOS CON LA FACTURA.",
+            "hallado": False,
+            "archivo": None,
+            "pagina": None,
+            "como_se_hallo": None,
+            "oracion": "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA EPICRISIS.",
+            "pista": {"archivo": HEV, "paginas": [3, 5]},
         }
     ],
 }
@@ -263,26 +261,35 @@ class TestLoQueElEscritoCita:
             assert "El escrito ya lo nombra" not in txt
             assert "Nómbrelo en el escrito con su folio" in txt
 
-    def test_la_epicrisis_dentro_del_hev_queda_para_revisar(self, tmp_path):
-        """Yesid, 27-10-2026: «Se quita, pero queda para revisar». La página está
-        dentro de la historia clínica: ni «Citado» ni el verde de «está el soporte»."""
+    def test_la_epicrisis_del_hev_es_una_pista(self, tmp_path):
+        """Yesid, 28-10-2026: la hoja del HEV sale como pista, no como cita. El
+        escrito la ofrece y el panel sigue diciendo que falta la epicrisis."""
         ev = json.loads(json.dumps(ESTA))
         ev["hay_en_el_expediente"] = [
             {"tipo": "historia_clinica", "nombre": "la historia clínica", "archivo": HEV}
         ]
-        html = _pintar(tmp_path, ev, EPICRISIS_EN_EL_HEV)
+        ev["faltan"] = ["la epicrisis"]
+        html = _pintar(tmp_path, ev, EPICRISIS_PISTA_EN_EL_HEV)
         txt = _texto(html)
         assert "Citado" not in txt
-        assert "Para revisar" in txt and HEV in txt and "página 5" in txt
-        assert "dentro de la historia clínica" in txt
-        assert "Está el soporte que la causal exige" not in txt
-        assert "compruebe que es la epicrisis de esta atención" in txt
+        assert "Para revisar" in txt and "no se halló en los PDF radicados" in txt
+        assert f"Puede estar en {HEV}, páginas 3 y 5" in txt and "revíselas" in txt
+        assert "Falta la epicrisis" in txt
         assert "#10b981" not in html, "sale con el borde verde de «resuelto»"
 
-    def test_el_mipres_en_otro_archivo_queda_para_revisar_sin_decir_historia(self, tmp_path):
-        """Segunda revisión del 28-10: el MIPRES hallado en una página del OPF (no hay
-        archivo propio del MIPRES en Y:) va «Para revisar». No está dentro de la
-        historia clínica, y el renglón no lo dice."""
+    def test_la_pista_de_una_sola_pagina(self, tmp_path):
+        sc = json.loads(json.dumps(EPICRISIS_PISTA_EN_EL_HEV))
+        sc["citas"][0]["pista"]["paginas"] = [4]
+        txt = _texto(_pintar(tmp_path, None, sc, solo_citados=True))
+        assert f"Puede estar en {HEV}, página 4" in txt and "revísela." in txt
+
+    def test_sin_pista_no_dice_donde_puede_estar(self, tmp_path):
+        txt = _texto(_pintar(tmp_path, ESTA, ARMANDOSE))
+        assert "Puede estar en" not in txt
+
+    def test_una_cita_hallada_siempre_dice_citado(self, tmp_path):
+        """Desde «Solo lo seguro» no hay citas «para revisar»: lo que se nombra es
+        seguro (su archivo propio, o su título con el CUPS en la misma página)."""
         opf = "OPF_900006037_HUS568235.pdf"
         sc = {
             "pdf_en_el_servidor": 1,
@@ -294,7 +301,6 @@ class TestLoQueElEscritoCita:
                     "documento": "EL FORMATO MIPRES",
                     "tipo": None,
                     "hallado": True,
-                    "para_revisar": True,
                     "archivo": opf,
                     "pagina": 2,
                     "como_se_hallo": "Título «MIPRES» en esa página",
@@ -304,11 +310,8 @@ class TestLoQueElEscritoCita:
             ],
         }
         txt = _texto(_pintar(tmp_path, None, sc, solo_citados=True))
-        assert "Para revisar" in txt and "Citado" not in txt
+        assert "Citado" in txt and "Para revisar" not in txt
         assert opf in txt and "página 2" in txt
-        assert "historia clínica" not in txt
-        assert "Hallado en otro archivo" in txt
-        assert "compruebe que es el formato mipres de esta atención" in txt
 
     def test_sin_leer_ninguno_no_dice_que_no_se_hallo(self, tmp_path):
         """«Todavía no sé» no es «no está» (09-09): con el índice armándose, el

@@ -16,16 +16,20 @@ documento cualquier página que trajera su nombre, aunque fuera de paso:
   trae ese encabezado, aunque estuviera el HEV o aunque faltara.
 
 Ahora, solo en la pantalla (el bot del Dispensario sigue igual):
-- el término cuenta si abre un renglón de la página, que es como se titula un
-  documento (justo después del encabezado del HUS);
 - primero se busca en el archivo propio del documento según el índice de
   soportes (EPI, DQX, PDX, HAM, OPF) y, solo si ahí no está, en los demás;
-- la historia clínica se nombra solo en el HEV.
+- la historia clínica se nombra solo en el HEV;
+- desde el 28-10 rige «Solo lo seguro» (Yesid): fuera de su archivo propio, un
+  documento se nombra solo con su título y el CUPS de la glosa en la misma
+  página. Hasta ese día la pantalla trataba de adivinar si el término era el
+  título de la hoja («abre un renglón»), y las revisiones en contra mostraron
+  que eso falla. La epicrisis del HEV es solo una pista.
 
 También se prueba aquí lo demás que encontró esa revisión sobre el texto: la red
 del MIPRES ya no contradice la frase de P-117, una frase que la IA deforma un
 poco no se repite, y una frase con la forma de P-117 que nombra un archivo que
-no está radicado en Y: se quita («Solo se nombra lo de Y:», Yesid, 27-10-2026).
+no está radicado en Y: frena el escrito sin tocarlo («Solo se nombra lo de Y:»,
+Yesid, 27-10-2026; «Frenar, no corregir», 28-10-2026).
 
 Los PDF se arman de verdad con PyMuPDF; los pacientes y los textos son inventados.
 """
@@ -64,8 +68,8 @@ LA_DEL_EPI = (
 
 
 def _leidos(*archivos: tuple[str, bytes]) -> list[tuple[str, list[str]]]:
-    """Las páginas como las lee la pantalla: con sus renglones."""
-    return [(nombre, list(us.paginas_con_renglones(datos))) for nombre, datos in archivos]
+    """Las páginas como las lee la pantalla, que es como las lee el bot."""
+    return [(nombre, us.paginas_planas(datos)) for nombre, datos in archivos]
 
 
 def _hev(*extra: str) -> bytes:
@@ -114,12 +118,14 @@ class TestUnaMencionNoEsElDocumento:
         u = _ubicar(glosa, glosa[:6], _leidos((HEV, hev)))
         assert not _cita(u, documento)["hallado"], documento
 
-    def test_la_pagina_titulada_gana_a_la_mencion(self):
-        """La mención en la 3 y la página titulada EPICRISIS en la 4: va la 4."""
+    def test_ni_la_pagina_titulada_del_hev_se_nombra(self):
+        """La mención en la 3 y la página titulada EPICRISIS en la 4. Desde «Solo lo
+        seguro» (28-10) ninguna se nombra: las dos van en la pista, sin adivinar
+        cuál es el título."""
         hev = _hev(ENC + "\nEPICRISIS\nRESUMEN DEL EGRESO DEL PACIENTE")
         c = _cita(_ubicar(SO_EPI, "SO0101", _leidos((HEV, hev))), "LA EPICRISIS")
-        assert (c["hallado"], c["pagina"]) == (True, 4)
-        assert c["como_se_hallo"] == "Título «EPICRISIS» en esa página"
+        assert not c["hallado"]
+        assert c["pista"] == {"archivo": HEV, "paginas": [3, 4]}
 
     def test_el_titulo_que_abre_la_hoja_tambien_cuenta(self):
         epi = _pdf(["EPICRISIS\nRESUMEN DEL EGRESO"])
@@ -145,12 +151,12 @@ class TestPrimeroElArchivoPropio:
         u = _ubicar(SO_EPI, "SO0101", _leidos((HEV, hev), (EPI, _epi())))
         c = _cita(u, "LA EPICRISIS")
         assert (c["archivo"], c["pagina"]) == (EPI, 1)
-        assert c["tipo"] == "epicrisis" and not c["para_revisar"]
+        assert c["tipo"] == "epicrisis" and c["pista"] is None
 
-    def test_sin_el_epi_se_busca_en_los_demas(self):
+    def test_sin_el_epi_el_hev_es_solo_pista(self):
         hev = _hev(ENC + "\nEPICRISIS\nRESUMEN")
         c = _cita(_ubicar(SO_EPI, "SO0101", _leidos((HEV, hev))), "LA EPICRISIS")
-        assert (c["archivo"], c["pagina"], c["para_revisar"]) == (HEV, 4, True)
+        assert (c["hallado"], c["pista"]["archivo"], c["pista"]["paginas"]) == (False, HEV, [3, 4])
 
     def test_la_historia_clinica_es_el_hev_aunque_el_cups_este_en_otro(self):
         texto = "CL0201 NO PERTINENTE EL HEMOGRAMA 902210 SEGUN HISTORIA CLINICA"
@@ -205,22 +211,22 @@ class TestElMotor:
         assert "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA EPICRISIS" in d
         assert not any("título" in c.lower() for c in r.correcciones or [])
 
-    async def test_con_la_pagina_titulada_se_nombra_esa(self, monkeypatch, tmp_path):
+    async def test_con_la_pagina_titulada_va_la_pista(self, monkeypatch, tmp_path):
+        """Yesid, 28-10: la epicrisis que solo está como hoja del HEV sale en la
+        pantalla como pista, no en el escrito, y el «NO RADICAR» se queda."""
         hev = _hev(ENC + "\nEPICRISIS\nRESUMEN DEL EGRESO DEL PACIENTE")
         _con_indice(monkeypatch, tmp_path, {FACTURA: [(HEV, "HEV", "historia_clinica", hev)]})
         r = await _motor(monkeypatch, respuesta=CONTESTA).analizar(
             _glosa(texto=SO_EPI, factura=FACTURA), contexto_pdf="", contratos_db={}
         )
         d = _plano(r.dictamen).upper()
-        assert "HEV_900006037_HUS600001.PDF, PÁGINA 4, DE LOS SOPORTES" in d
-        assert "PÁGINA 3" not in d
-        assert "NO RADICAR TODAVÍA" not in d
+        assert "OBRA EN EL ARCHIVO HEV_" not in d
+        assert "NO RADICAR TODAVÍA" in d
         revise = [c for c in r.correcciones or [] if "antes de radicar" in c]
-        assert len([c for c in revise if "página 4" in c]) == 1, revise
-        # En «Revisado» no queda como si estuviera probada.
-        assert not any(c.startswith("Nombré") and "HEV_" in c for c in r.correcciones or [])
+        assert any("HEV_900006037_HUS600001.pdf, páginas 3 y 4" in c for c in revise), revise
+        assert not any(c.startswith("Nombré") for c in r.correcciones or [])
         cita = r.soportes_citados.citas[0]
-        assert (cita.para_revisar, cita.tipo) == (True, "epicrisis")
+        assert (cita.hallado, cita.tipo, cita.pista.paginas) == (False, "epicrisis", [3, 4])
 
     async def test_el_consentimiento_mencionado_se_ofrece(self, monkeypatch, tmp_path):
         _con_indice(monkeypatch, tmp_path, {FACTURA: [(HEV, "HEV", "historia_clinica", _hev())]})
@@ -296,6 +302,10 @@ FA_MIPRES = (
     f"FA0102 | {FACTURA} | NUEVA EPS. MEDICAMENTO NO PBS RITUXIMAB SIN FORMATO MIPRES. "
     "VALOR OBJETADO $4.000.000."
 )
+# El MIPRES no tiene archivo propio: se nombra solo con su título y el CUPS de la
+# glosa en la misma página («Solo lo seguro», 28-10).
+CUPS_MIPRES = "999103"
+FA_MIPRES_CUPS = FA_MIPRES.replace("RITUXIMAB", f"RITUXIMAB {CUPS_MIPRES}")
 EVADE = (
     "ESE HUS NO ACEPTA LA GLOSA FA0102. NO EXISTE EVIDENCIA SUFICIENTE EN LOS SOPORTES LEÍDOS "
     "PARA AFIRMAR MÁS. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
@@ -305,11 +315,14 @@ EVADE = (
 class TestElMipres:
     async def test_hallado_en_y_se_nombra_y_no_se_promete(self, monkeypatch, tmp_path):
         opf = _pdf(
-            [ENC + "\nORDENES MEDICAS\nRITUXIMAB 500 MG", ENC + "\nMIPRES\nNO PBS RITUXIMAB"]
+            [
+                ENC + "\nORDENES MEDICAS\nRITUXIMAB 500 MG",
+                ENC + f"\nMIPRES\nNO PBS RITUXIMAB {CUPS_MIPRES}",
+            ]
         )
         _con_indice(monkeypatch, tmp_path, {FACTURA: [(OPF, "OPF", "otros_procedimientos", opf)]})
         r = await _motor(monkeypatch, respuesta=EVADE).analizar(
-            _glosa(texto=FA_MIPRES, factura=FACTURA), contexto_pdf="", contratos_db={}
+            _glosa(texto=FA_MIPRES_CUPS, factura=FACTURA), contexto_pdf="", contratos_db={}
         )
         d = _plano(r.dictamen).upper()
         assert (
@@ -318,6 +331,17 @@ class TestElMipres:
         )
         assert "APORTARÁ" not in d
         assert "PONE A DISPOSICIÓN DE LA ENTIDAD EL FORMATO MIPRES" not in d
+
+    async def test_sin_el_cups_en_la_pagina_no_se_nombra(self, monkeypatch, tmp_path):
+        """La hoja titulada MIPRES sin el CUPS de la glosa: no es seguro, se ofrece."""
+        opf = _pdf([ENC + "\nORDENES MEDICAS\nRITUXIMAB 500 MG", ENC + "\nMIPRES\nNO PBS"])
+        _con_indice(monkeypatch, tmp_path, {FACTURA: [(OPF, "OPF", "otros_procedimientos", opf)]})
+        r = await _motor(monkeypatch, respuesta=EVADE).analizar(
+            _glosa(texto=FA_MIPRES_CUPS, factura=FACTURA), contexto_pdf="", contratos_db={}
+        )
+        d = _plano(r.dictamen).upper()
+        assert "EL FORMATO MIPRES OBRA EN EL ARCHIVO" not in d
+        assert d.count("PONE A DISPOSICIÓN DE LA ENTIDAD EL FORMATO MIPRES") == 1
 
     async def test_sin_hallar_se_ofrece_una_sola_vez(self, monkeypatch, tmp_path):
         opf = _pdf([ENC + "\nORDENES MEDICAS\nRITUXIMAB 500 MG"])
@@ -389,23 +413,30 @@ class TestLaFraseDeformadaNoSeRepite:
 
 
 class TestSoloSeNombraLoDeY:
+    """Lo que escribe la IA con un archivo que no está en Y: no se quita: frena
+    (Yesid, 28-10-2026: «Frenar, no corregir»)."""
+
     SUBIDO = (
         "LA EPICRISIS OBRA EN EL ARCHIVO SOPORTES.PDF, PÁGINA 3, DE LOS SOPORTES RADICADOS CON "
         "LA FACTURA."
     )
 
-    def test_la_frase_de_un_archivo_que_no_esta_en_y_se_quita(self):
+    def test_la_frase_de_un_archivo_que_no_esta_en_y_se_queda_y_se_senala(self):
         u = _ubicar(SO_EPI, "SO0101", _leidos((HEV, _hev())))
         escrito = "ESE HUS NO ACEPTA LA GLOSA. " + self.SUBIDO + " SE SOLICITA LEVANTAR LA GLOSA."
         texto, notas = us.con_las_citas(escrito, u)
-        assert "SOPORTES.PDF" not in texto.upper()
-        assert texto.startswith("ESE HUS NO ACEPTA LA GLOSA.")
-        assert "SE SOLICITA LEVANTAR LA GLOSA." in texto
-        assert any("SOPORTES.PDF" in n.upper() and "antes de radicar" in n for n in notas)
+        assert texto.startswith(escrito)
+        assert [x["frase"] for x in us.ubicaciones_sin_hallar(escrito, u)] == [self.SUBIDO]
+        assert any(
+            n.startswith("Revise: la IA escribió una ubicación que el motor no halló en Y:")
+            and "SOPORTES.PDF" in n
+            and "antes de radicar" in n
+            for n in notas
+        )
 
-    def test_un_documento_que_el_motor_no_hallo_tampoco(self):
+    def test_un_documento_que_el_motor_no_hallo_ahi_tambien_frena(self):
         """La IA imita la forma con un archivo de Y:, para un documento que el motor
-        no halló ahí: tampoco es una cita del motor."""
+        no halló ahí: no es una cita del motor. Se queda, y frena."""
         u = _ubicar(
             f"SO0101 | {FACTURA} | NUEVA EPS. NO SE ADJUNTA LA EPICRISIS NI LA ORDEN MEDICA.",
             "SO0101",
@@ -416,13 +447,17 @@ class TestSoloSeNombraLoDeY:
             "SOPORTES RADICADOS CON LA FACTURA."
         )
         texto, _ = us.con_las_citas("ESE HUS NO ACEPTA. " + falsa, u)
-        assert "LA ORDEN MÉDICA OBRA EN EL ARCHIVO" not in texto
+        assert falsa in texto
         assert LA_DEL_EPI in texto
+        assert [x["frase"] for x in us.ubicaciones_sin_hallar("ESE HUS NO ACEPTA. " + falsa, u)]
 
-    def test_la_del_motor_se_queda(self):
+    def test_la_del_motor_se_queda_y_no_frena(self):
         u = _ubicar(SO_EPI, "SO0101", _leidos((EPI, _epi())))
         escrito = "ESE HUS NO ACEPTA. " + LA_DEL_EPI
-        assert us.con_las_citas(escrito, u)[0] == escrito
+        texto, notas = us.con_las_citas(escrito, u)
+        assert texto == escrito
+        assert us.ubicaciones_sin_hallar(escrito, u) == []
+        assert not any(n.startswith("Revise: la IA") for n in notas)
 
     async def test_en_el_motor(self, monkeypatch, tmp_path):
         _con_indice(monkeypatch, tmp_path, {FACTURA: []})
@@ -433,7 +468,13 @@ class TestSoloSeNombraLoDeY:
             contratos_db={},
             pdfs_raw_para_multimodal=[("soportes.pdf", _pdf(["A", "B", "EPICRISIS"]))],
         )
-        assert "SOPORTES.PDF, PÁGINA" not in _plano(r.dictamen).upper()
+        d = _plano(r.dictamen).upper()
+        assert "SOPORTES.PDF, PÁGINA 3" in d  # el motor no tocó lo que escribió la IA
+        assert "CONFIRME ESTE DATO ANTES DE RADICAR" in d
+        assert r.bloqueado_para_radicar
+        assert "El escrito da por cierto un dato que el motor no pudo confirmar" in (
+            r.motivos_bloqueo or []
+        )
 
 
 # ── 7. El tipo de cada documento es el del índice de soportes ──────────────

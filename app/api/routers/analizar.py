@@ -13,7 +13,7 @@ import asyncio
 import os
 import re
 from datetime import date
-from typing import Iterable, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from sqlalchemy.orm import Session
@@ -3126,15 +3126,8 @@ def _evidencia_de_los_soportes(
     codigo_glosa: str,
     contexto_pdf: Optional[str],
     no_exigibles: Optional[list[str]] = None,
-    suplidos: Optional[Iterable[str]] = None,
 ) -> Optional[dict]:
     """Qué soportes pide esta causal, cuáles hay y cuáles faltan.
-
-    `suplidos` (27-10-2026, MP-13): los tipos que suple un soporte sin archivo
-    propio que el escrito ya nombra con su archivo y su página
-    (`ubicacion_soportes.lo_que_suple`: la epicrisis dentro del HEV). Yesid: «Se
-    quita, pero queda para revisar»: el panel no dice que falta, y la nota
-    «Revise» del dictamen pide comprobar esa página.
 
     09-09-2026, la otra mitad del pedido de Yesid: «que cuando analicen una
     glosa vean qué van a auditar». Para una glosa de TARIFAS eso es el renglón
@@ -3234,7 +3227,7 @@ def _evidencia_de_los_soportes(
     # Lo que falta solo se puede afirmar si el índice contestó. Basta UNO de
     # los soportes que sirven para la causal: la epicrisis y la hoja de
     # urgencias prueban lo mismo según el caso.
-    tipos_presentes = {s["tipo"] for s in hay} | set(suplidos or ())
+    tipos_presentes = {s["tipo"] for s in hay}
     if construyendo or not pide:
         faltan: list[str] = []
     elif tipos_presentes & set(pide):
@@ -3776,20 +3769,12 @@ async def _analizar_impl(
         except Exception as _e_ev:
             logger.debug(f"[{req_id}] evidencia de tarifa no armada: {_e_ev}")
         try:
-            from app.services.ubicacion_soportes import lo_que_suple
-
             resultado.evidencia_soportes = _evidencia_de_los_soportes(
                 service,
                 numero_factura,
                 resultado.codigo_glosa or "",
                 contexto_pdf,
                 no_exigibles=resultado.no_exigibles_contestados,
-                # Lo mismo que quitó el «NO RADICAR»: solo si el escrito final lo
-                # nombra (segunda revisión del 28-10).
-                suplidos=lo_que_suple(
-                    resultado.soportes_citados.model_dump() if resultado.soportes_citados else None,
-                    escrito=resultado.dictamen or "",
-                ),
             )
         except Exception as _e_es:
             logger.debug(f"[{req_id}] evidencia de soportes no armada: {_e_es}")

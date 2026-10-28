@@ -23632,18 +23632,14 @@ function renderEvidenciaSoportes(ev, sc){
   var pideTipos = pide.map(function(x){ return x && x.tipo; });
   var citasSc = (sc && sc.citas) || [];
   var deLaCausal = function(c){ return !!(c && c.hallado && c.tipo && pideTipos.indexOf(c.tipo) >= 0); };
-  var yaCitado = citasSc.some(function(c){ return deLaCausal(c) && !c.para_revisar; });
-  // La epicrisis hallada dentro de la historia clínica (Yesid, 27-10: «Se quita,
-  // pero queda para revisar»): no es «está el soporte», es «compruebe la página».
-  var suplidoPorRevisar = citasSc.filter(function(c){ return deLaCausal(c) && c.para_revisar; })[0];
-  var hayPropio = hay.some(function(h){ return h && pideTipos.indexOf(h.tipo) >= 0; });
+  var yaCitado = citasSc.some(deLaCausal);
 
   var falta = faltan.length > 0;
   // Con documentos que el motor no puede verificar, el recuadro NO sale
   // verde. El verde dice «esto está resuelto», y sobre lo que no se pudo
   // mirar eso es una tranquilidad falsa — la que costó dar por probados
   // $55.882.100 en la objeción del Dispensario.
-  var hayDuda = ev.no_se_pudo_consultar || noLoVeo.length > 0 || (!!suplidoPorRevisar && !hayPropio);
+  var hayDuda = ev.no_se_pudo_consultar || noLoVeo.length > 0;
   var borde = hayDuda ? '#3b82f6' : (falta ? '#dc2626' : '#10b981');
   var fondo = hayDuda ? 'linear-gradient(135deg,#eff6ff,#dbeafe)'
             : (falta ? 'linear-gradient(135deg,#fef2f2,#fee2e2)'
@@ -23703,17 +23699,6 @@ function renderEvidenciaSoportes(ev, sc){
       + ' — es literalmente lo que la entidad está pidiendo, '
       + (uno ? 'y ningún argumento jurídico lo reemplaza.' : 'y ningún argumento jurídico los reemplaza.')
       + '</div>';
-  } else if(pide.length && suplidoPorRevisar && !yaCitado){
-    remate = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#dbeafe;'
-      + 'border:1px solid #3b82f6;font-size:.85rem;color:#1e3a8a">'
-      + '<b>Para revisar:</b> '
-      + (hayPropio ? 'está el soporte que la causal exige, pero ' : '')
-      + 'el escrito nombra ' + escHtml(String(suplidoPorRevisar.documento || '').toLowerCase())
-      + ' dentro de la historia clínica (' + escHtml(suplidoPorRevisar.archivo || '')
-      + ', página ' + escHtml(suplidoPorRevisar.pagina) + '). Abra esa página y compruebe que es '
-      + escHtml(String(suplidoPorRevisar.documento || '').toLowerCase())
-      + ' de esta atención antes de radicar.'
-      + '</div>';
   } else if(pide.length){
     remate = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#ecfdf5;'
       + 'border:1px solid #10b981;font-size:.85rem;color:#065f46">'
@@ -23769,6 +23754,21 @@ function renderEvidenciaSoportes(ev, sc){
 // variables de color, para que se lea igual en modo oscuro. Va como «var … =
 // function»: las pruebas que corren el panel con Node lo cortan hasta la
 // siguiente «function» y así lo llevan consigo.
+//
+// 28-10-2026 — la pista del HEV. Yesid, «Solo lo seguro»: la epicrisis que solo
+// está como hoja dentro del HEV no se nombra en el escrito y el «NO RADICAR» se
+// queda; aquí se le dice dónde puede estar, para que él la revise.
+var renderPistaDelSoporte = function(p){
+  var paginas = (p && p.paginas) || [];
+  if(!paginas.length) return '';
+  var cuales = paginas.length === 1
+    ? 'página ' + escHtml(paginas[0])
+    : 'páginas ' + paginas.slice(0, -1).map(escHtml).join(', ') + ' y ' + escHtml(paginas[paginas.length - 1]);
+  return '<div style="font-size:.74rem;color:var(--text)">Puede estar en '
+    + escHtml(p.archivo || '') + ', ' + cuales
+    + ' (una hoja de la historia clínica): ' + (paginas.length === 1 ? 'revísela' : 'revíselas')
+    + '. Si es la de esta atención, nómbrela usted en el escrito.</div>';
+};
 var renderSoportesCitados = function(sc){
   if(!sc) return '';
   var citas = sc.citas || [];
@@ -23778,22 +23778,10 @@ var renderSoportesCitados = function(sc){
   var sinBuscar = !!sc.motivo && !Number(sc.pdf_leidos || 0);
   var renglon = function(c){
     if(c.hallado){
-      var revisar = !!c.para_revisar;
       return '<li style="margin:.3rem 0">'
-        + (revisar ? '<span class="sds-estado es-revisar">Para revisar</span> '
-                   : '<span class="sds-estado es-probado">Citado</span> ')
+        + '<span class="sds-estado es-probado">Citado</span> '
         + '<b>' + escHtml(c.documento) + '</b> → ' + escHtml(c.archivo || '')
         + ', página ' + escHtml(c.pagina)
-        // Segunda revisión del 28-10: «para revisar» también es el MIPRES hallado
-        // en otro archivo (no tiene uno propio en Y:); ahí no dice «historia clínica».
-        + (revisar
-            ? '<div style="font-size:.74rem;color:var(--text)">'
-              + (/^HEV[_ ]/i.test(String(c.archivo || ''))
-                  ? 'Hallada dentro de la historia clínica: '
-                  : 'Hallado en otro archivo, no en uno propio: ')
-              + 'abra esa página y compruebe que es ' + escHtml(String(c.documento || '').toLowerCase())
-              + ' de esta atención.</div>'
-            : '')
         + (c.como_se_hallo
             ? '<div style="font-size:.74rem;color:var(--text3)">' + escHtml(c.como_se_hallo) + '</div>'
             : '')
@@ -23805,6 +23793,7 @@ var renderSoportesCitados = function(sc){
       + (sinBuscar ? 'no se pudo buscar todavía (vea abajo); el escrito lo '
                    : 'no se halló en los PDF radicados; el escrito lo ')
       + 'ofrece («EL HOSPITAL PONE A DISPOSICIÓN…»). Búsquelo antes de radicar.'
+      + renderPistaDelSoporte(c.pista)
       + '</li>';
   };
   var lista = citas.length

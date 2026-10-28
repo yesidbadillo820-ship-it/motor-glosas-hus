@@ -14,13 +14,15 @@ Ese mismo día decidió otras dos cosas, que también se prueban aquí:
   servidor (el índice de soportes). Un PDF subido con el «+» no se nombra con
   archivo y página.
 - La epicrisis que es una página titulada EPICRISIS dentro del HEV, sin archivo
-  EPI: «Se quita, pero queda para revisar». El escrito la nombra en esa página
-  sin el «⛔ NO RADICAR TODAVÍA … hace falta la epicrisis», y la glosa queda
-  marcada para revisar esa página antes de radicar.
+  EPI: «Se quita, pero queda para revisar». El 28-10 lo reemplazó «Solo lo
+  seguro»: esa hoja ya no se nombra en el escrito, sale en la pantalla como
+  pista y el «⛔ NO RADICAR TODAVÍA … hace falta la epicrisis» se queda (lo
+  prueba también `test_la_pantalla_nombra_solo_lo_seguro.py`).
 
-La búsqueda es la misma del bot (`ubicacion_soportes.ubicar_en_los_pdf`), con el
-catálogo de la pantalla. Los PDF se arman de verdad con PyMuPDF; los pacientes
-y los textos son inventados.
+La búsqueda de la pantalla (`ubicacion_soportes.ubicar_lo_seguro`) usa las
+mismas piezas del bot (`primera_pagina`, `vale_por_el_archivo`) con el catálogo
+de la pantalla, y lee los PDF igual que el bot (`paginas_planas`). Los PDF se
+arman de verdad con PyMuPDF; los pacientes y los textos son inventados.
 """
 
 from __future__ import annotations
@@ -197,8 +199,9 @@ class TestQueDocumentoBusca:
 
 
 def _leidos(*archivos: tuple[str, bytes]) -> list[tuple[str, list[str]]]:
-    """Las páginas como las lee la pantalla (`leer_los_radicados`): con renglones."""
-    return [(nombre, us.paginas_con_renglones(datos)) for nombre, datos in archivos]
+    """Las páginas como las lee la pantalla (`leer_los_radicados`), que es como
+    las lee el bot: el texto plano de cada página (`paginas_planas`)."""
+    return [(nombre, us.paginas_planas(datos)) for nombre, datos in archivos]
 
 
 def _ubicar(texto, codigo, leidos, cups=""):
@@ -248,11 +251,11 @@ class TestLaBusqueda:
                 "documento": "LA EPICRISIS",
                 "tipo": "epicrisis",
                 "hallado": False,
-                "para_revisar": False,
                 "archivo": None,
                 "pagina": None,
                 "como_se_hallo": None,
                 "oracion": "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA EPICRISIS.",
+                "pista": None,
             }
         ]
 
@@ -665,9 +668,11 @@ class TestElMotorLoNombra:
 
 
 class TestLaEpicrisisDentroDelHev:
-    """Yesid, 27-10-2026: «Se quita, pero queda para revisar»."""
+    """Yesid, 27-10-2026: «Se quita, pero queda para revisar». Desde el 28-10,
+    «Solo lo seguro»: la hoja del HEV no se nombra, va como pista en la pantalla,
+    y el «NO RADICAR» se queda."""
 
-    async def test_se_nombra_sin_el_no_radicar_y_queda_para_revisar(self, monkeypatch, tmp_path):
+    async def test_no_se_nombra_y_el_no_radicar_se_queda(self, monkeypatch, tmp_path):
         hev = _pdf(
             [
                 "HISTORIA CLINICA\nINGRESO",
@@ -678,35 +683,24 @@ class TestLaEpicrisisDentroDelHev:
         _con_indice(monkeypatch, tmp_path, {FACTURA: [(HEV, "HEV", "historia_clinica", hev)]})
         r = await _motor(monkeypatch).analizar(_glosa(), contexto_pdf="", contratos_db={})
         d = _plano(r.dictamen).upper()
-        assert (
-            "LA EPICRISIS OBRA EN EL ARCHIVO HEV_900006037_HUS549506.PDF, PÁGINA 3, DE LOS "
-            "SOPORTES RADICADOS CON LA FACTURA." in d
-        )
-        assert "NO RADICAR TODAVÍA" not in d
+        assert "OBRA EN EL ARCHIVO HEV_" not in d
+        assert "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA EPICRISIS" in d
+        assert "NO RADICAR TODAVÍA" in d
+        cita = r.soportes_citados.citas[0]
+        assert (cita.hallado, cita.pista.archivo, cita.pista.paginas) == (False, HEV, [3])
         revise = [c for c in r.correcciones or [] if "antes de radicar" in c]
-        assert any("HEV_900006037_HUS549506.pdf" in c and "página 3" in c for c in revise)
+        assert any("HEV_900006037_HUS549506.pdf, página 3" in c for c in revise)
 
     async def test_sin_esa_pagina_el_no_radicar_sigue(self, monkeypatch, tmp_path):
         hev = _pdf(["HISTORIA CLINICA\nINGRESO", "HISTORIA CLINICA\nEVOLUCION"])
         _con_indice(monkeypatch, tmp_path, {FACTURA: [(HEV, "HEV", "historia_clinica", hev)]})
         r = await _motor(monkeypatch).analizar(_glosa(), contexto_pdf="", contratos_db={})
         assert "NO RADICAR TODAVÍA" in _plano(r.dictamen).upper()
+        assert r.soportes_citados.citas[0].pista is None
 
-    def test_solo_el_hev_suple_la_epicrisis(self):
-        """Yesid decidió la página dentro del HEV (el archivo de historia clínica,
-        como lo clasifica el índice: «HEV_» o «HEV »). En otro archivo —un
-        resultado, una descripción quirúrgica— no lo decidió: ahí sigue como
-        antes, salen las dos cosas y el auditor decide (mandamiento 9)."""
-        epicrisis = _pdf(["RESULTADO", "EPICRISIS"])
-        for nombre in (HEV, "HEV 900006037 HUS549506.pdf", "hev_900006037_hus549506.pdf"):
-            u = _ubicar(SO_EPICRISIS, "SO0101", _leidos((nombre, epicrisis)))
-            assert set(us.lo_que_suple(u)) == {"epicrisis"}, nombre
-        for nombre in ("PDX_900006037_HUS549506.pdf", "HEVOLUCION.pdf", EPI):
-            u = _ubicar(SO_EPICRISIS, "SO0101", _leidos((nombre, epicrisis)))
-            assert u["citas"][0]["hallado"]
-            assert us.lo_que_suple(u) == {}, nombre
-
-    async def test_en_otro_archivo_el_no_radicar_sigue(self, monkeypatch, tmp_path):
+    async def test_en_otro_archivo_sin_el_cups_tampoco_se_nombra(self, monkeypatch, tmp_path):
+        """P-127: la hoja titulada EPICRISIS en un PDX, sin archivo EPI. Sin el CUPS
+        de la glosa en esa página no es seguro: va la frase de MG-02."""
         pdx = "PDX_900006037_HUS549506.pdf"
         _con_indice(
             monkeypatch,
@@ -715,10 +709,12 @@ class TestLaEpicrisisDentroDelHev:
         )
         r = await _motor(monkeypatch).analizar(_glosa(), contexto_pdf="", contratos_db={})
         d = _plano(r.dictamen).upper()
-        assert "LA EPICRISIS OBRA EN EL ARCHIVO PDX_900006037_HUS549506.PDF, PÁGINA 2" in d
+        assert "OBRA EN EL ARCHIVO PDX_" not in d
         assert "NO RADICAR TODAVÍA" in d
 
-    def test_el_panel_tampoco_dice_que_falta(self, monkeypatch, tmp_path):
+    def test_el_panel_dice_que_falta(self, monkeypatch, tmp_path):
+        """El panel dice lo mismo que el escrito: con la epicrisis solo en el HEV,
+        falta la epicrisis (antes, con la hoja del HEV, no lo decía)."""
         from app.api.routers.analizar import _evidencia_de_los_soportes
 
         _con_indice(
@@ -726,11 +722,7 @@ class TestLaEpicrisisDentroDelHev:
             tmp_path,
             {FACTURA: [(HEV, "HEV", "historia_clinica", _pdf(["EPICRISIS"]))]},
         )
-        sin = _evidencia_de_los_soportes(None, FACTURA, "SO0101", "")
-        assert sin["faltan"]
-        u = _ubicar(SO_EPICRISIS, "SO0101", _leidos((HEV, _pdf(["EPICRISIS"]))))
-        con = _evidencia_de_los_soportes(None, FACTURA, "SO0101", "", suplidos=us.lo_que_suple(u))
-        assert con["faltan"] == []
+        assert _evidencia_de_los_soportes(None, FACTURA, "SO0101", "")["faltan"]
 
 
 class TestLaFraseDelMotorNoTapaLosFrenos:

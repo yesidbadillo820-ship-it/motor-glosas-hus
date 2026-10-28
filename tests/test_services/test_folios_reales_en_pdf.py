@@ -24,6 +24,10 @@ hallazgo por documento y no uno por archivo.
 La regla de siempre no cambió: si el título NO aparece en ninguna página, no se
 cita página. Lo que no se halla se ofrece con la frase de MG-02 («EL HOSPITAL
 PONE A DISPOSICIÓN DE LA ENTIDAD …»). La página no se inventa.
+
+28-10-2026 (Yesid, «Solo lo seguro»): fuera de su archivo propio de la Res. 2284
+(«soportes.pdf» no lo es), el título cuenta solo con el CUPS de la glosa en la
+misma página, como en el bot. Por eso las hojas de prueba traen el CUPS 890201.
 """
 
 from __future__ import annotations
@@ -40,6 +44,7 @@ from tests.test_services.test_la_pantalla_nombra_el_soporte_con_su_pagina import
 
 FACTURA = "HUS0000601111"
 SO0101 = "SO0101 | HUS0000601111 | NUEVA EPS. NO SE ADJUNTA LA EPICRISIS. VALOR OBJETADO $500.000."
+CUPS = "890201"
 
 
 @pytest.fixture(autouse=True)
@@ -52,7 +57,7 @@ def _sin_cache(monkeypatch):
 
 @pytest.fixture(scope="module")
 def expediente() -> bytes:
-    return _pdf(["PORTADA", "ORDEN MEDICA", "EPICRISIS DEL PACIENTE", "ANEXOS"])
+    return _pdf(["PORTADA", "ORDEN MEDICA", f"EPICRISIS DEL PACIENTE {CUPS}", "ANEXOS"])
 
 
 def _radicados(*archivos: tuple[str, bytes]) -> dict:
@@ -67,8 +72,8 @@ def _radicados(*archivos: tuple[str, bytes]) -> dict:
     }
 
 
-def _citas(texto, *archivos, codigo="SO0101"):
-    u = us.ubicar_para_la_pantalla(texto, codigo, _radicados(*archivos))
+def _citas(texto, *archivos, codigo="SO0101", cups=CUPS):
+    u = us.ubicar_para_la_pantalla(texto, codigo, _radicados(*archivos), cups)
     return {c["documento"]: c for c in (u or {}).get("citas", [])}
 
 
@@ -94,6 +99,11 @@ class TestUbicarLaPaginaReal:
         c = _citas(SO0101, ("soportes.pdf", expediente))["LA EPICRISIS"]
         assert (c["hallado"], c["archivo"], c["pagina"]) == (True, "soportes.pdf", 3)
 
+    def test_sin_el_cups_en_un_archivo_que_no_es_el_suyo_no_se_ubica(self, expediente):
+        """«Solo lo seguro» (28-10): el título solo, fuera del EPI, no basta."""
+        c = _citas(SO0101, ("soportes.pdf", expediente), cups="")["LA EPICRISIS"]
+        assert c["hallado"] is False
+
     def test_lo_que_no_esta_no_se_ubica(self, expediente):
         c = _citas("FA0102 NO SE ADJUNTA FORMATO MIPRES", ("soportes.pdf", expediente))
         assert c["EL FORMATO MIPRES"]["hallado"] is False
@@ -108,9 +118,8 @@ class TestUbicarLaPaginaReal:
         assert c["LA EPICRISIS"]["hallado"] is False
 
     def test_un_hallazgo_por_documento_el_primero_del_indice(self, expediente):
-        # Una hoja titulada MIPRES. «MIPRES No 123» es el número en una fórmula, no
-        # el formato, y desde la segunda revisión del 28-10 no se cita.
-        otro = _pdf(["EPICRISIS", "MIPRES"])
+        # Una hoja titulada MIPRES, con el CUPS de la glosa.
+        otro = _pdf([f"EPICRISIS {CUPS}", f"MIPRES {CUPS}"])
         c = _citas(
             "NO SE ADJUNTA LA EPICRISIS NI EL MIPRES",
             ("soportes.pdf", expediente),
@@ -138,11 +147,12 @@ class TestLaFraseQueSeEscribe:
         assert c["oracion"] == "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA EPICRISIS."
 
     def test_con_varios_cada_uno_su_oracion(self, expediente):
-        otro = _pdf(["MIPRES"])  # titulada MIPRES (ver la prueba de arriba)
+        otro = _pdf([f"MIPRES {CUPS}"])  # titulada MIPRES, con el CUPS
         u = us.ubicar_para_la_pantalla(
             "NO SE ADJUNTA LA EPICRISIS NI EL MIPRES",
             "SO0101",
             _radicados(("soportes.pdf", expediente), ("mipres.pdf", otro)),
+            CUPS,
         )
         texto, _ = us.con_las_citas("ESE HUS NO ACEPTA LA GLOSA.", u)
         assert "SOPORTES.PDF, PÁGINA 3" in texto and "MIPRES.PDF, PÁGINA 1" in texto
