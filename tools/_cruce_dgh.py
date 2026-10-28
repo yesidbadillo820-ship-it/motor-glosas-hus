@@ -388,6 +388,7 @@ class LineaDgh:
         "valor",
         "unitario",
         "usos",
+        "cod_med",
     )
 
     def __init__(
@@ -403,6 +404,9 @@ class LineaDgh:
         self.palabras = {d: palabras_desc(d) for d in self.descripciones}
         self.pesos: dict[str, float] | None = None
         self.indice: dict[str, list[LineaDgh]] | None = None
+        # El código de medicamento del export: lo traen los medicamentos y
+        # los insumos, nunca un procedimiento (lo usa el bot de MUNDIAL).
+        self.cod_med = cod_med
         self.codigos: set[str] = set()
         for c in (codigo, cups, cod_med):
             self.codigos |= variantes_codigo(c)

@@ -124,13 +124,13 @@ ENTIDAD = "SEGUROS MUNDIAL"
 
 CODIGO_DE_CAUSAL: dict[str, str] = {
     # Facturación
-    "1065": "SO0601",  # osteosíntesis sin el detalle del proveedor (DUDOSA: falta el soporte)
-    "1115": "FA0502",  # insumos incluidos en derechos de sala, Art. 49 (AXA)
+    "1065": "SO0601",  # osteosíntesis sin el detalle de cargos ni la factura del proveedor
+    "1115": "FA0502",  # incluido en derechos de sala, Art. 49 (AXA); en la estancia, FA0105
     "1116": "FA0105",  # servicios incluidos en la estancia
-    "1231": "TA5801",  # facturan un código y soportan otro: la diferencia (DUDOSA)
+    "1231": "FA5801",  # facturan un código y soportan otro (DUDOSA: o TA5801)
     "1272": "FA5802",  # procedimiento incluido en otro (AXA)
     # Tarifas
-    "2012": "TA0101",  # estancia u observación: diferencia de tarifa
+    "2012": "TA0101",  # estancia u observación: diferencia de tarifa; en una consulta, TA0201
     "2063": "TA0601",  # materiales: mayor valor cobrado (AXA)
     "2072": "TA0701",  # medicamentos: mayor valor cobrado (AXA)
     "2084": "TA0801",  # apoyo diagnóstico: diferencia con la tarifa SOAT
@@ -139,13 +139,34 @@ CODIGO_DE_CAUSAL: dict[str, str] = {
     # Pertinencia
     "6012": "CL0101",  # estancia no pertinente
     "6022": "CL0201",  # consulta o interconsulta no pertinente
-    "6062": "CL0601",  # materiales no pertinentes (AXA)
+    "6062": "CL0601",  # materiales no pertinentes (AXA); en un laboratorio, CL0801
     "6072": "CL0701",  # medicamentos no pertinentes (AXA)
     "6082": "CL0801",  # apoyo diagnóstico no pertinente (AXA)
 }
 
-# Los dos que no tienen un equivalente claro: se dicen en el aviso del lote.
-CAUSALES_DUDOSAS = frozenset({"1065", "1231"})
+# La que no tiene un equivalente claro: se dice en el aviso del lote.
+CAUSALES_DUDOSAS = frozenset({"1231"})
+
+
+def codigo_de_glosa(o: dict, es_servicio: bool) -> str:
+    """El código de la 2284 de un renglón: el de su causal, salvo cuando MUNDIAL
+    usa la causal en otro servicio del que nombra su texto general (revisión
+    del 28-10-2026):
+    - 1115 (incluido en derechos de sala) sobre laboratorios que, dice el
+      propio texto, van incluidos en la ESTANCIA → FA0105;
+    - 2012 (tarifa de estancia) sobre una CONSULTA → TA0201;
+    - 6062 (materiales no pertinentes) sobre un laboratorio o un procedimiento
+      (la glucometría) → CL0801.
+    """
+    codigo = CODIGO_DE_CAUSAL.get(o["causal"], "")
+    texto = norm_desc(f"{o['descripcion']} {o['detalle']}")
+    if o["causal"] == "1115" and "ESTANCIA" in norm_desc(o["detalle"]):
+        return "FA0105"
+    if o["causal"] == "2012" and "CONSULTA" in texto:
+        return "TA0201"
+    if o["causal"] == "6062" and es_servicio:
+        return "CL0801"
+    return codigo
 
 
 # ─── Lectura del PDF ─────────────────────────────────────────────────────────
@@ -204,6 +225,13 @@ def _limpio(texto: str) -> str:
     return texto
 
 
+def _ligadura_partida(texto: str) -> str:
+    """«examenfí sico» → «examen físico»: cuando la letra especial cae al final
+    de una línea, queda pegada a la palabra de antes. Ninguna palabra termina
+    en «fí» o «tí» seguida de otra que empieza en minúscula."""
+    return re.sub(r"(\w)(fí|tí) (?=[a-záéíóúñ])", r"\1 \2", texto)
+
+
 def _plata(texto: str) -> int:
     return int(round(float(texto.replace(",", ""))))
 
@@ -233,6 +261,46 @@ def es_liquidacion_mundial(datos: bytes) -> bool:
     return "LIQUIDACION DE SINIESTROS SOAT" in texto and (
         "SEGUROSMUNDIAL" in texto or "SINIESTRO NO." in texto
     )
+
+
+def _palabras(pagina) -> list[tuple[float, float, str]]:
+    """(x de inicio, y del centro, texto) de cada palabra, armadas letra por
+    letra. `get_text("words")` bota la letra especial de «fí» («Radiogra a»),
+    y esa letra no tiene ancho: la que sigue queda separada aunque sea de la
+    misma palabra."""
+    letras = []
+    for bloque in pagina.get_text("rawdict").get("blocks", ()):
+        for linea in bloque.get("lines", ()):
+            for span in linea.get("spans", ()):
+                for c in span.get("chars", ()):
+                    x0, y0, x1, y1 = c["bbox"]
+                    letras.append((x0, x1, (y0 + y1) / 2, c["c"]))
+    renglones: list[tuple[float, list]] = []
+    for x0, x1, y, ch in sorted(letras, key=lambda c: (c[2], c[0])):
+        if renglones and abs(renglones[-1][0] - y) <= 1.5:
+            renglones[-1][1].append((x0, x1, ch))
+        else:
+            renglones.append((y, [(x0, x1, ch)]))
+    palabras = []
+    for y, letras_del_renglon in renglones:
+        actual, inicio, fin, previa = [], 0.0, None, ""
+        for x0, x1, ch in sorted(letras_del_renglon):
+            separa = ch.isspace() or (
+                fin is not None and x0 - fin > 1.2 and not (previa in LIGADURAS and x0 - fin < 6)
+            )
+            if separa and actual:
+                palabras.append((inicio, y, _limpio("".join(actual))))
+                actual = []
+            if ch.isspace():
+                fin, previa = x1, ch
+                continue
+            if not actual:
+                inicio = x0
+            actual.append(ch)
+            fin, previa = x1, ch
+        if actual:
+            palabras.append((inicio, y, _limpio("".join(actual))))
+    return palabras
 
 
 def _rayas(pagina) -> list[tuple[float, float, float]]:
@@ -274,7 +342,7 @@ def leer_liquidacion(ruta: Path) -> list[dict]:
     bordes: list[float] | None = None
     with pymupdf.open(str(ruta)) as doc:
         for npag, pagina in enumerate(doc, start=1):
-            palabras = [(w[0], (w[1] + w[3]) / 2, _limpio(w[4])) for w in pagina.get_text("words")]
+            palabras = _palabras(pagina)
             texto = " ".join(p[2] for p in palabras)
             m = _RE_SINIESTRO.search(texto)
             if m:
@@ -336,15 +404,20 @@ def _leer_renglon(palabras, bordes, actual: dict, npag: int) -> None:
         c: [_plata(t) for t in celdas[c] if _RE_PLATA.match(t)]
         for c in ("reclamado", "aprobado", "objetado")
     }
-    texto = _texto(" ".join(celdas["texto"]))
-    if not any(plata.values()):
-        # El renglón siguió en la página de abajo: es la misma observación.
-        if actual["renglones"] and not celdas["codigo"]:
+    texto = _ligadura_partida(_texto(" ".join(celdas["texto"])))
+    if not any(plata.values()) and not celdas["cantidad"]:
+        # El renglón siguió en la página de abajo: es el mismo, aunque traiga
+        # el pedazo que sobró del código («14165C» arriba y «X» abajo).
+        if actual["renglones"]:
             previo = actual["renglones"][-1]
-            previo["texto"] = _texto(f"{previo['texto']} {texto}")
+            previo["codigo"] += "".join(celdas["codigo"]).upper()
+            previo["texto"] = _ligadura_partida(_texto(f"{previo['texto']} {texto}"))
             previo["descripcion"] = _texto(
                 f"{previo['descripcion']} {' '.join(celdas['descripcion'])}"
             )
+            if not previo["causal"]:
+                causal = _RE_CAUSAL.match(previo["texto"])
+                previo["causal"] = causal.group(1) if causal else ""
         return
     cantidad = "".join(celdas["cantidad"])
     causal = _RE_CAUSAL.match(texto)
@@ -385,9 +458,10 @@ def leer_liquidaciones(rutas: list[Path], avisos: list[str] | None = None) -> li
     """Todas las reclamaciones de los PDF, comprobadas al peso.
 
     Una reclamación repetida (el mismo PDF subido dos veces) se lee una vez.
+    Dos liquidaciones distintas de la misma factura paran todo.
     """
     reclamos: list[dict] = []
-    vistas: set[str] = set()
+    vistas: dict[str, tuple] = {}
     for ruta in rutas:
         leidos = leer_liquidacion(ruta)
         if not leidos:
@@ -403,14 +477,21 @@ def leer_liquidaciones(rutas: list[Path], avisos: list[str] | None = None) -> li
                     + "; ".join(fallas)
                     + ". No se leyó bien: no se entrega nada."
                 )
+            huella = (r["siniestro"], r["liquidacion"], r["t_reclamado"], r["t_objetado"])
             if r["factura"] in vistas:
+                if vistas[r["factura"]] != huella:
+                    raise ValueError(
+                        f"{r['factura']} viene en dos liquidaciones distintas (siniestros "
+                        f"{vistas[r['factura']][0]} y {r['siniestro']}). ¿Es una "
+                        "reliquidación? Lo decide el auditor: no se entrega nada."
+                    )
                 if avisos is not None:
                     avisos.append(
-                        f"{r['factura']} viene dos veces (siniestro {r['siniestro']}): se usó "
-                        "la primera."
+                        f"{r['factura']} viene dos veces, igual (siniestro {r['siniestro']}): "
+                        "se leyó una vez."
                     )
                 continue
-            vistas.add(r["factura"])
+            vistas[r["factura"]] = huella
             reclamos.append(r)
     return reclamos
 
@@ -421,7 +502,9 @@ def nombre_del_item(renglon: dict) -> str:
     propio = renglon["texto"].split(">>")[-1]
     m = _RE_NOMBRE.search(propio)
     if m:
-        nombre = _texto(m.group(1).strip("*() "))
+        nombre = _texto(m.group(1).strip("* "))
+        # «elementos propios de sala de cirugía BAYONETA…»: el ítem es lo que sigue.
+        nombre = re.sub(r"(?i)^elementos\s+propios\s+de\s+sala\s+de\s+cirug\S*\s*", "", nombre)
     else:
         m = re.search(r"Se\s+objeta(?:\(n\)|n)?\s+(.+?)(?:,|\.|\bno\s+pert)", propio, re.I)
         nombre = _texto(m.group(1)) if m else ""
@@ -481,6 +564,10 @@ AVISO_PROCEDIMIENTO_DGH = (
     "procedimientos (P-80); si lo rechaza, MUNDIAL no dijo el SOAT"
 )
 AVISO_SIN_CODIGO = "la causal {causal} no está en la tabla: sin código de glosa, DGH lo rechaza"
+AVISO_SIN_FACTURA = "la factura no está en el export del DGH: SLNSERPRO vacío, DGH lo rechaza"
+AVISO_OTRO_SERVICIO = (
+    "MUNDIAL usa la causal {causal} en otro servicio: va con {codigo} y no con {tabla}; confirmar"
+)
 AVISO_DUDOSA = "código de glosa propuesto sin equivalente claro ({causal} → {codigo}): confirmar"
 
 
@@ -506,16 +593,27 @@ def codigo_soat(o: dict, lineas: list[LineaDgh] | None = None) -> tuple[str, str
     cups = soat_a_cups().get(base, frozenset())
     if cups and sufijo in SUFIJOS_DE_CIRUGIA:
         return base, MOTIVO_CIRUGIA.format(soat=base)
-    if cups and not sufijo and any(x.codigos & cups for x in lineas or () if not es_suministro(x)):
-        return base, MOTIVO_SOAT
+    if cups and not sufijo:
+        procedimientos = [x for x in lineas or () if not es_suministro(x)]
+        desc = norm_desc(o["descripcion"])
+        if any(x.codigos & cups for x in procedimientos) or any(
+            parecido_desc(desc, d) >= 0.35 for x in procedimientos for d in x.descripciones
+        ):
+            return base, MOTIVO_SOAT
     return "", ""
 
 
 def es_suministro(linea: LineaDgh) -> bool:
-    """Un medicamento, un material o una OPF del DGH. «MED» («MEDICAMENTO
-    ANULAR») es como DGH tiene los de la HUS0000551657."""
+    """Un medicamento, un material o una OPF del DGH: lo que trae código de
+    medicamento en el export (2024000965, MG0038, 150101… no tienen la forma de
+    uno), o la forma de su código. «MED» («MEDICAMENTO ANULAR») es como DGH
+    tiene los de la HUS0000551657."""
     codigo = str(linea.codigo or "").upper()
-    return codigo == "MED" or clase_del_servicio(codigo) != CLASE_SERVICIO
+    return (
+        bool(getattr(linea, "cod_med", None))
+        or codigo == "MED"
+        or clase_del_servicio(codigo) != CLASE_SERVICIO
+    )
 
 
 def _completar(o: dict, nombre: str, suministros: list[LineaDgh]) -> tuple[LineaDgh, str]:
@@ -532,7 +630,12 @@ def _completar(o: dict, nombre: str, suministros: list[LineaDgh]) -> tuple[Linea
         p = 2 if mias & palabras_desc(norm_desc(x.descripcion)) else 0
         return p + (1 if abs(x.valor - o["reclamado"]) < 1 else 0)
 
-    elegido = max(suministros, key=lambda x: (puntos(x), x.valor >= o["valor"], -x.usos, -x.valor))
+    def clave(x: LineaDgh):
+        alcanza = x.valor >= o["valor"]
+        # Si alcanza, el más cercano a lo objetado; si ninguno alcanza, el mayor.
+        return (puntos(x), alcanza, -x.usos, -x.valor if alcanza else x.valor)
+
+    elegido = max(suministros, key=clave)
     gano = puntos(elegido)
     por_que = (
         "lo nombra y vale lo mismo"
@@ -541,8 +644,10 @@ def _completar(o: dict, nombre: str, suministros: list[LineaDgh]) -> tuple[Linea
         if gano == 2
         else "vale lo mismo"
         if gano == 1
-        else "ninguno se parece: el que alcanza para lo objetado"
+        else "ninguno se parece"
     )
+    if elegido.valor < o["valor"]:
+        por_que += f"; OJO: vale {a_texto(elegido.valor)}, menos de lo objetado"
     return elegido, por_que
 
 
@@ -574,10 +679,6 @@ def construir_filas(
 ) -> list[dict]:
     """Los renglones del formato OBJECIONES, uno por cosa objetada."""
     consec: dict[str, int] = {}
-    codigos_factura: dict[str, set[str]] = defaultdict(set)
-    for o in objeciones:
-        if o["codigo"]:
-            codigos_factura[o["cxc"]].add(o["codigo"])
     for lineas in servicios_dgh.values():
         for x in lineas:
             x.usos = 0
@@ -598,6 +699,12 @@ def construir_filas(
             )
             slnserpro, confianza, motivo = soat, "ALTA", porque
             nombre = o["descripcion"]
+            if cruce.linea is None:
+                # Para el reporte: las líneas del DGH homologadas a ese SOAT.
+                cups = soat_a_cups().get(soat, frozenset())
+                cruce.linea = next(
+                    (x for x in lineas if not es_suministro(x) and x.codigos & cups), None
+                )
         else:
             cruce, suministros, nombre = _cruzar_suministro(o, lineas)
             slnserpro, confianza, motivo = "", cruce.confianza, cruce.motivos
@@ -610,11 +717,11 @@ def construir_filas(
                 cruce.linea = unico
                 slnserpro, confianza, motivo = unico.codigo, "MEDIA", MOTIVO_UNICO
                 aviso = AVISO_UNICO.format(nombre=f"{unico.codigo} {unico.descripcion}")
-            elif suministros:
+            elif suministros or lineas:
                 # DGH-06: ninguna celda vacía. Un suministro de la misma
-                # factura: el que más se parece (DGH-10, se completa, no se
-                # cruza).
-                elegido, por_que = _completar(o, nombre, suministros)
+                # factura —o, si no tiene ninguno, cualquier servicio suyo—:
+                # el que más se parece (DGH-10, se completa, no se cruza).
+                elegido, por_que = _completar(o, nombre, suministros or lineas)
                 elegido.usos += 1
                 cruce.linea = elegido
                 slnserpro, confianza = elegido.codigo, "BAJA"
@@ -628,12 +735,34 @@ def construir_filas(
                     if o["codigo_mundial"] in CODIGOS_GENERICOS and not o["nombre"]
                     else AVISO_MEDIA
                 )
-        if not o["codigo"]:
+        es_servicio = bool(soat) or (cruce.linea is not None and not es_suministro(cruce.linea))
+        codigo = codigo_de_glosa(o, es_servicio)
+        if not slnserpro:
+            aviso = "; ".join(a for a in (aviso, AVISO_SIN_FACTURA) if a)
+        if not codigo:
             aviso = "; ".join(a for a in (aviso, AVISO_SIN_CODIGO.format(causal=o["causal"])) if a)
         elif o["causal"] in CAUSALES_DUDOSAS:
             aviso = "; ".join(
-                a for a in (aviso, AVISO_DUDOSA.format(causal=o["causal"], codigo=o["codigo"])) if a
+                a for a in (aviso, AVISO_DUDOSA.format(causal=o["causal"], codigo=codigo)) if a
             )
+        elif codigo != o["codigo"]:
+            aviso = "; ".join(
+                a
+                for a in (
+                    aviso,
+                    AVISO_OTRO_SERVICIO.format(
+                        causal=o["causal"], tabla=o["codigo"], codigo=codigo
+                    ),
+                )
+                if a
+            )
+        # La etiqueta del CRDOBSERV: el ítem que nombra MUNDIAL si su código
+        # es genérico (00010 «INSUMOS MEDICOS»); si no, su descripción.
+        etiqueta = (
+            o["nombre"] or o["descripcion"]
+            if o["codigo_mundial"] in CODIGOS_GENERICOS
+            else o["descripcion"] or o["nombre"]
+        )
         filas.append(
             {
                 "CDCONSEC": str(consec[o["cxc"]]),
@@ -645,28 +774,30 @@ def construir_filas(
                 "CROCLAOBJ": CROCLAOBJ_CONST,
                 "CRNCLAOBJ": None,
                 "GENUSUARIO4": GENUSUARIO4_CONST,
-                "CRNCONOBJ": o["codigo"] or None,
+                "CRNCONOBJ": codigo or None,
                 "SLNSERPRO": slnserpro or None,
                 "IDRIPS": None,
                 "CTNCENCOS": None,  # siempre vacía (DGH-04)
                 "CROVALOBJ": o["valor"],
                 "CRDOBSERV": construir_crdobserv(
-                    o["codigo"],
-                    o["nombre"] or o["descripcion"],
+                    codigo,
+                    etiqueta,
                     f"MUNDIAL {o['causal']} {o['detalle']}".strip(),
                     o["valor"],
                 ),
-                "CROTIPOBJ": crotipobj_factura(codigos_factura[o["cxc"]]),
+                "CROTIPOBJ": None,  # por factura, al final
             }
         )
         if trazas is not None:
             tz = traza(
                 factura=o["cxc"],
-                codigo_objecion=o["codigo"],
+                codigo_objecion=codigo,
                 valor=o["valor"],
                 cod_entidad=f"{o['codigo_mundial']} (causal {o['causal']})",
                 desc_entidad=nombre or o["descripcion"],
-                unitario_entidad=o["reclamado"],
+                unitario_entidad=round(o["reclamado"] / o["cantidad"])
+                if o["cantidad"]
+                else o["reclamado"],
                 observacion=o["texto"],
                 cruce=cruce,
             )
@@ -679,6 +810,13 @@ def construir_filas(
                 tz["servicio_dgh"] = f"SOAT {soat} {nombre_soat().get(soat, '')}".strip()
             tz["confianza"], tz["motivos"], tz["aviso"] = confianza, motivo, aviso
             trazas.append(tz)
+    # CROTIPOBJ por factura, con los códigos que de verdad quedaron (DGH-05).
+    por_factura: dict[str, set[str]] = defaultdict(set)
+    for f in filas:
+        if f["CRNCONOBJ"]:
+            por_factura[f["CRNCXC"]].add(f["CRNCONOBJ"])
+    for f in filas:
+        f["CROTIPOBJ"] = crotipobj_factura(por_factura[f["CRNCXC"]])
     return filas
 
 
@@ -742,6 +880,14 @@ def avisos_del_lote(
             f"Causales de MUNDIAL sin código de glosa en la tabla: {', '.join(sin_codigo)}. Esos "
             "renglones salen sin CRNCONOBJ y DGH los rechaza: falta que Yesid diga el código."
         )
+    con_soat = [o for o in objeciones if codigo_soat(o, servicios_dgh.get(o["cxc"]))[0]]
+    if con_soat:
+        avisos.append(
+            f"{len(con_soat)} renglón(es), por {a_texto(sum(o['valor'] for o in con_soat))}, van "
+            "con el código SOAT que nombra MUNDIAL, como en AXA (P-80). Es el primer cargue de "
+            "MUNDIAL: si DGH dice «la cuenta por cobrar no tiene asociado el servicio», se corre "
+            "otra vez con ese archivo de errores (P-124)."
+        )
     dudosas = sorted({o["causal"] for o in objeciones if o["causal"] in CAUSALES_DUDOSAS})
     if dudosas:
         avisos.append(
@@ -751,7 +897,7 @@ def avisos_del_lote(
         )
     avisos.append(
         "Los códigos de glosa salen de la tabla de la Res. 3047 a la 2284 que propuso Claude "
-        "el 28-10-2026 (OT-07): falta que Yesid la confirme."
+        "el 28-10-2026 (P-124): falta que Yesid la confirme."
     )
     for r in reclamos:
         lineas = servicios_dgh.get(r["factura"])

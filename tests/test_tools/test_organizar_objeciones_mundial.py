@@ -385,14 +385,10 @@ class TestLaPantalla:
     def test_de_punta_a_punta(self, tmp_path):
         from app.services import objeciones_dgh_service as svc
 
-        pdfs = [
-            _pdf(
-                tmp_path, [{"factura": "HUS554066", "renglones": [_FENITOINA, _TAC]}]
-            ).read_bytes(),
-            _pdf(
-                tmp_path, [{"factura": "HUS554066", "renglones": [_CATETER]}], "B.pdf"
-            ).read_bytes(),
-        ]
+        uno = _pdf(
+            tmp_path, [{"factura": "HUS554066", "renglones": [_FENITOINA, _TAC]}]
+        ).read_bytes()
+        pdfs = [uno, uno]  # el mismo PDF subido dos veces
         dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS).read_bytes()
         r = svc.procesar(pdfs, dgh, fecha="2026-10-28")
         assert r.entidad_id == "mundial" and r.objeciones == 2, "la factura repetida se lee una vez"
@@ -400,3 +396,87 @@ class TestLaPantalla:
         assert r.nombre_objeciones == "OBJECIONES_SEGUROS MUNDIAL_28102026.xlsx"
         ws = openpyxl.load_workbook(io.BytesIO(r.objeciones_xlsx)).active
         assert [c.value for c in ws["K"]][1:] == ["20097693-5", "21708"]
+
+
+# ─── Lo que encontró la revisión independiente (28-10-2026) ─────────────────
+
+
+class TestLoQueEncontroLaRevision:
+    def test_el_renglon_partido_entre_dos_paginas_con_el_pedazo_del_codigo(self, tmp_path):
+        """El 14165CX de la HUS552942 empieza en la página 4 y sigue en la 5,
+        con la «X» del código abajo: se perdía la razón de MUNDIAL."""
+        reclamo = {"renglones": [{"codigo": "14165C", "descripcion": "REDUCCION ABIERTA",
+                                  "texto": "1231 >> Los cargos por procedimientos", "causal": "1231"}]}  # fmt: skip
+        bordes = [30.0, 64.0, 212.0, 237.0, 297.0, 357.0, 417.0]
+        palabras = [
+            (38, 100, "X"),
+            (67, 100, "FRACTURA"),
+            (420, 100, "Facturan"),
+            (440, 100, "14165"),
+        ]
+        bot._leer_renglon(palabras, bordes, reclamo, 5)
+        (r,) = reclamo["renglones"]
+        assert r["codigo"] == "14165CX"
+        assert r["texto"].endswith("Facturan 14165") and r["descripcion"].endswith("FRACTURA")
+
+    def test_la_letra_fi_al_final_de_la_linea(self):
+        assert bot._ligadura_partida("examenfí sico y lesiones") == "examen físico y lesiones"
+        assert bot._ligadura_partida("Radiografía de pie") == "Radiografía de pie"
+
+    @pytest.mark.parametrize(
+        ("causal", "descripcion", "detalle", "es_servicio", "codigo"),
+        [
+            ("1115", "POTASIO", "No se reconocen, incluidos en estancia de uci", True, "FA0105"),
+            ("1115", "INSUMOS MEDICOS", "elementos propios de sala, art.49", False, "FA0502"),
+            ("2012", "CONSULTA DE URGENCIAS MEDICAS", "Se objeta MVC", True, "TA0201"),
+            ("2012", "OBSERVACION", "mayor de 6 horas", True, "TA0101"),
+            ("6062", "OTROS CONCEPTOS", "GLUCOMETRIA no pertinente", True, "CL0801"),
+            ("6062", "INSUMOS MEDICOS", "equipo de bomba no pertinente", False, "CL0601"),
+            ("1231", "REDUCCION ABIERTA", "Facturan 14165 y soportan 13273", True, "FA5801"),
+        ],
+    )  # fmt: skip
+    def test_el_codigo_sigue_al_servicio_cuando_la_causal_habla_de_otro(
+        self, causal, descripcion, detalle, es_servicio, codigo
+    ):
+        o = {"causal": causal, "descripcion": descripcion, "detalle": detalle}
+        assert bot.codigo_de_glosa(o, es_servicio) == codigo
+
+    def test_si_ningun_suministro_alcanza_no_se_escoge_el_mas_barato(self):
+        lineas = _dgh([(F, "FMQ2048-1", "TAPABOCAS DESECHABLE", 1, 500),
+                       (F, "FMO00527", "TORNILLO TIPO HERBERT", 1, 650700)])[F]  # fmt: skip
+        o = {"descripcion": "LIGAMENTORRAFIA", "reclamado": 662100, "valor": 662100}
+        elegido, por_que = bot._completar(o, "", lineas)
+        assert elegido.codigo == "FMO00527" and "menos de lo objetado" in por_que
+
+    def test_un_medicamento_con_codigo_que_no_tiene_forma_de_medicamento(self):
+        """MG0038 LIDOCAINA o 150101 ENSURE: los trae el export con código de
+        medicamento, aunque su código parezca de un procedimiento."""
+        linea = cd.LineaDgh("150101", "ENSURE", "", "", "", "150101", "", 1, 5000)
+        assert bot.es_suministro(linea)
+        assert not bot.es_suministro(cd.LineaDgh("890602", "CUIDADO", "", "", "", None, "", 1, 1))
+
+    def test_una_cirugia_sin_su_parte_va_con_su_soat_si_la_factura_la_tiene(self):
+        lineas = _dgh([(F, "817204", "LIGAMENTORRAFIA O REINSERCION DE LIGAMENTOS VIA ABIERTA",
+                        1, 662100)])[F]  # fmt: skip
+        o = {"codigo_mundial": "14332", "descripcion": "LIGAMENTORRAFIA O REINSERCION LIGAMENTOS"}
+        assert bot.codigo_soat(o, lineas)[0] == "14332"
+
+    def test_una_factura_sin_suministros_igual_no_queda_vacia(self, tmp_path):
+        lineas = [(F, "883909", "RESONANCIA MAGNETICA CON ANGIOGRAFIA", 1, 3139400)]
+        _, _, filas, trazas = _armar(tmp_path, [_CATETER], lineas)
+        assert filas[0]["SLNSERPRO"] == "883909" and trazas[0]["confianza"] == "BAJA"
+
+    def test_dos_liquidaciones_distintas_de_la_misma_factura_paran_todo(self, tmp_path):
+        una = _pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_FENITOINA]}])
+        otra = _pdf(tmp_path, [{"factura": "HUS554066", "siniestro": "14-2026-9",
+                                "renglones": [_TAC]}], "RELIQ.pdf")  # fmt: skip
+        with pytest.raises(ValueError, match="dos liquidaciones distintas"):
+            bot.leer_liquidaciones([una, otra])
+
+    def test_el_item_despues_de_elementos_propios_de_sala(self):
+        texto = (
+            "1115 >> x >> Se objeta (n) (**elementos propios de sala de cirugía BAYONETA**), no."
+        )
+        assert bot.nombre_del_item({"texto": texto}) == "BAYONETA"
+        texto = "6072 >> x >> Se objeta medicamento (**FENITOINA x 100 MG (EPAMIN) **), no."
+        assert bot.nombre_del_item({"texto": texto}) == "FENITOINA x 100 MG (EPAMIN)"

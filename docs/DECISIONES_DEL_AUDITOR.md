@@ -2958,6 +2958,7 @@ aquí y pasa a su frente.
 
     | Causal | Código | Qué dice |
     |---|---|---|
+    | 1065 | SO0601 | osteosíntesis sin el detalle del proveedor |
     | 1115 | FA0502 | incluido en derechos de sala |
     | 1116 | FA0105 | incluido en la estancia |
     | 1272 | FA5802 | incluido en otro procedimiento |
@@ -2973,9 +2974,16 @@ aquí y pasa a su frente.
     | 6082 | CL0801 | apoyo diagnóstico no pertinente |
 
     Las siete que coinciden con AXA usan el mismo código que Yesid aprobó
-    allá (OT-05). Hay dos sin equivalente claro, que van a REVISAR:
-    - 1065 → SO0601: osteosíntesis sin el detalle del proveedor;
-    - 1231 → TA5801: facturan un código y soportan otro.
+    allá (OT-05). La 1231 («facturan un código y soportan otro») no tiene
+    equivalente claro: va con FA5801, y la otra opción es TA5801.
+
+    Cuando MUNDIAL usa la causal en otro servicio del que nombra, el código
+    sigue al servicio, y el renglón va a REVISAR:
+    - 1115 en laboratorios «incluidos en la estancia de UCI» → FA0105;
+    - 2012 en una consulta de urgencias → TA0201;
+    - 6062 en la glucometría → CL0801.
+
+    Esto último salió de la revisión independiente del mismo día.
   - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
     estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
     como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con

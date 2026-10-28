@@ -42,13 +42,41 @@ empieza por la causal con el código viejo de la Res. 3047, de cuatro cifras
 
 **Lo que propuso Claude y falta que Yesid confirme (P-124):**
 
-- **La tabla de los códigos de glosa, de la 3047 a la 2284.** Las 7 causales
-  iguales a las de AXA llevan el código que él aprobó allá (OT-05). Las otras
-  salen del catálogo oficial. Dos no tienen equivalente claro y van a REVISAR:
-  1065 → SO0601 y 1231 → TA5801.
+- **La tabla de los códigos de glosa, de la 3047 a la 2284.**
+  - Las 7 causales iguales a las de AXA llevan el código que él aprobó allá
+    (OT-05). Las otras salen del catálogo oficial.
+  - La 1231 no tiene equivalente claro: va con FA5801, y la otra opción es
+    TA5801.
+  - Cuando MUNDIAL usa una causal en otro servicio del que nombra, el código
+    sigue al servicio y el renglón va a REVISAR: la 1115 en 8 laboratorios
+    «incluidos en la estancia» va con FA0105, la 2012 en una consulta con
+    TA0201, y la 6062 en la glucometría con CL0801.
 - **Los procedimientos van con el SOAT que nombra MUNDIAL**, como en AXA
   (P-80). Las partes de una cirugía (14165C, 14165AN…) van con el código de la
   cirugía (14165).
+
+**La revisión independiente (tres revisores, el mismo día).**
+
+- **Ninguno encontró algo que DGH vaya a rechazar.** Rehicieron la lectura de
+  los PDF por su cuenta: dan los mismos 101 renglones, en el mismo orden y por
+  los mismos valores.
+- **Dos textos de CRDOBSERV estaban mal y se arreglaron:**
+  - el 14165CX de la HUS552942, que empieza en una página y sigue en la
+    otra, había perdido la razón de MUNDIAL;
+  - el 21101 decía «Radiogra a» y «examen sico».
+- **Se arreglaron fallas del bot que habrían salido en otro lote**, cada una
+  con su prueba:
+  - completar con el insumo más barato cuando ninguno alcanza;
+  - una cirugía sin su parte (14332) que caía en un insumo;
+  - medicamentos que el export trae con código de medicamento pero con forma
+    de procedimiento (MG0038, 150101);
+  - una factura sin suministros que dejaba la celda vacía;
+  - dos liquidaciones distintas de la misma factura, de las que se botaba
+    una.
+- **Las etiquetas del CRDOBSERV** llevan ahora la descripción de MUNDIAL, y no
+  la última palabra de su texto («diferencia»).
+- **Archivo corregido.** Le cambian 15 códigos de glosa y textos. Los valores y
+  los SLNSERPRO son los mismos. Se le volvió a entregar completo.
 
 #### PENDIENTE
 
@@ -66,7 +94,12 @@ empieza por la causal con el código viejo de la Res. 3047, de cuatro cifras
 
 #### CHANGELOG
 
+- **`tools/_cruce_dgh.py`**: `LineaDgh.cod_med`, el código de medicamento del
+  export (sólo se guarda; ningún criterio del cruce cambia).
 - **`tools/organizar_objeciones_mundial.py`** (nuevo):
+  - `_palabras()`: las palabras armadas letra por letra (la «fí» sin ancho), y
+    `_ligadura_partida()`.
+  - `codigo_de_glosa()`: el código sigue al servicio en 1115, 2012 y 6062.
   - `leer_liquidacion()` y `leer_liquidaciones()`: leen el PDF con pymupdf por
     las rayas de la tabla, cambian las letras especiales (`LIGADURAS`) y
     comprueban cada reclamación contra sus totales.
