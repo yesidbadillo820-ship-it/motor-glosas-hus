@@ -198,6 +198,19 @@
   html[data-skin="navidad"] #app > header .hdr-btn:hover {
     background-color: var(--nv-noche-encima);
   }
+  /* La campana y el botón del Asistente también: traen su fondo medio
+     transparente escrito en la etiqueta (por eso el !important), y con la
+     cabecera llena a 1024 px la campana queda justo donde termina la rama
+     de la izquierda (28-10-2026: la rama llegaba al píxel 120 y la campana
+     empezaba en el 119). Con fondo de noche la punta pasa por detrás. */
+  html[data-skin="navidad"] #app > header #hdr-notif-btn,
+  html[data-skin="navidad"] #app > header #hdr-asistente-btn {
+    background-color: var(--nv-noche-honda) !important;
+  }
+  html[data-skin="navidad"] #app > header #hdr-notif-btn:hover,
+  html[data-skin="navidad"] #app > header #hdr-asistente-btn:hover {
+    background-color: var(--nv-noche-encima) !important;
+  }
   /* La guirnalda: un cable con bombillos de colores a lo largo del borde
      de abajo, en los 10 px que la cabecera deja libres (los botones y las
      letras terminan antes). Los bombillos titilan despacio con el brillo
