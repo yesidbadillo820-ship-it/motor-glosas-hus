@@ -570,6 +570,32 @@ def _no_lo_afirma(oracion: str, m: "re.Match[str]", eps: str = "") -> bool:
     return False
 
 
+def _sin_partir_palabras(oracion: str, ini: int, fin: int) -> tuple[int, int]:
+    """El tramo [ini, fin) corrido hasta los espacios: ni una palabra ni una cifra
+    quedan partidas, y el signo «$» no se separa de su cifra.
+
+    28-10-2026 (verificación de los arreglos de la prueba a mano, caso 6): el aviso
+    cortaba a 40 letras justas y decía «…EL CONTRATO S-13-1-03-1-04958 ES $25…»,
+    una cifra que el escrito no tiene ($254.500).
+    """
+    fin = min(len(oracion), fin)
+    while fin < len(oracion) and not oracion[fin].isspace():
+        fin += 1
+    if oracion[:fin].rstrip().endswith("$"):  # «ES $ 254.500»: la cifra va con su signo
+        fin = len(oracion[:fin].rstrip())
+        while fin < len(oracion) and oracion[fin].isspace():
+            fin += 1
+        while fin < len(oracion) and not oracion[fin].isspace():
+            fin += 1
+    ini = max(0, ini)
+    while ini > 0 and not oracion[ini - 1].isspace():
+        ini -= 1
+    antes = oracion[:ini].rstrip()
+    if antes.endswith("$"):
+        ini = len(antes) - 1
+    return ini, fin
+
+
 def afirmaciones_del_contrato(texto: str, eps: str = "") -> list[str]:
     """Las frases del escrito que afirman la vigencia o la tarifa del contrato.
 
@@ -587,9 +613,8 @@ def afirmaciones_del_contrato(texto: str, eps: str = "") -> list[str]:
         for m in _AFIRMA.finditer(oracion):
             if _no_lo_afirma(oracion, m, eps or ""):
                 continue
-            ini = max(0, m.start() - 40)
-            fin = min(len(oracion), m.end() + 40)
-            frase = " ".join(oracion[ini:fin].split())
+            ini, fin = _sin_partir_palabras(oracion, max(0, m.start() - 40), m.end() + 40)
+            frase = " ".join(oracion[ini:fin].split()).rstrip(",;:")
             frase = ("…" if ini else "") + frase + ("…" if fin < len(oracion) else "")
             if frase not in frases:
                 frases.append(frase)

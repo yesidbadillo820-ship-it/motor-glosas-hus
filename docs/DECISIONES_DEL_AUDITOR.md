@@ -3680,6 +3680,59 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   *Mientras tanto:* se conserva el valor guardado, y el rescate no se tocó.
   *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
 
+Las cinco que siguen salieron de la prueba a mano de Yesid del 28-10 (seis
+glosas inventadas en «Analizar glosa») y de lo que se arregló ese día. El detalle
+está en `bitacora/2026-10-28_1414_dictamen-lo-que-mostro-la-prueba-a-mano-del-28-10.md`.
+
+- **P-130 · MG-12 también con el contrato de hoy vigente, cuando no hay ninguna
+  fecha.** MG-12 se aplicaba cuando falta la fecha del servicio y el contrato de
+  la entidad ya terminó. En el caso 6 (TA0201 de FAMISANAR, sin fechas) el
+  contrato S-13-1-03-1-04958 sigue vigente, pero empezó el 15-04-2026: sin la
+  fecha no se sabe si cubría la atención ni qué tarifa regía. Desde el 28-10, lo
+  propuso Claude: si no hay **ninguna** fecha del servicio (ni la del formulario
+  ni la del RIPS) y la causal es de contrato o de tarifa, el escrito que afirma la
+  tarifa del contrato tiene segundo intento y, si insiste, queda NO LISTO, aunque
+  el contrato de hoy siga vigente. ¿Se queda así? ¿O solo cuando el contrato de
+  hoy empezó después de la fecha de radicación? *Mientras tanto:* así.
+  *(28-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-131 · Una atribución a la Res. 2284 que su texto no tiene, pero que la
+  calificación a mano tomó por defecto menor.** Batería del 28-10, N14 vuelta 2
+  (8 de 10): «LA RESOLUCIÓN 2284/2023 …, QUE ESTABLECE LAS CAUSALES DE GLOSA Y
+  EXIGE QUE LA ENTIDAD DEMUESTRE LA INCONSISTENCIA». La 2284 (considerandos y
+  artículos 1 a 13) no dice eso, así que el revisor de citas lo marca grave y el
+  escrito queda NO LISTO. Lo mismo N13 vuelta 1 (7 de 10) con la Circular 030 de
+  2013 «QUE ESTABLECE QUE LOS ERRORES FORMLES SON SUBSANABLES». ¿Una atribución
+  que el texto oficial no tiene deja siempre NO LISTO, o solo avisa cuando el
+  resto del argumento se sostiene? *Mientras tanto:* NO LISTO, como toda cita
+  grave desde el 08-09. *(28-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-132 · El aviso del valor objetado bajo: el umbral y las glosas de tarifa.**
+  Caso 2 (POLICÍA, resonancia, «$ 640.00»): desde el 28-10 la pantalla avisa
+  «Revise el valor objetado… ¿Quiso decir $ 640.000?» cuando lo objetado es menos
+  del 1 % de la tarifa más baja que el motor conoce del CUPS (la SOAT plena 2026 o
+  la propia del HUS) y, con tres ceros más, cae cerca de ella. No cambia la cifra
+  ni sale en el papel. Lo propuso Claude. Dos preguntas: ¿el 1 % está bien? ¿Debe
+  avisar en una glosa de tarifa (TA), donde lo objetado es la diferencia y puede
+  ser pequeña de verdad? *Mientras tanto:* 1 %, en todas las causales.
+  *(28-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-133 · El texto fijo de Salud Total para FACTURACIÓN, sin norma.** Decía que
+  la Circular 030 de 2013 hace subsanables los errores formales; la 030 trata del
+  procedimiento de aclaración de cartera y depuración de cuentas, y no lo dice. El
+  28-10 se le quitó la norma, sin reemplazo. Hoy dice: «ESE HUS RECHAZA LA GLOSA
+  POR FACTURACIÓN. LOS ERRORES FORMALES SON SUBSANABLES Y NO CONSTITUYEN CAUSAL DE
+  GLOSA. LA PRESTACIÓN DEL SERVICIO GENERA LA OBLIGACIÓN DE PAGO. SE EXIGE EL PAGO
+  ÍNTEGRO. CARTERA@HUS.GOV.CO» (`salud_total_service.py`). ¿Se deja así, sin norma? ¿Se le pone la norma que sí lo diga (cuál)?
+  ¿O se quita esa frase? *Mientras tanto:* así, sin norma. *(28-10-2026 · lo
+  propuso Claude · decide Yesid)*
+- **P-134 · El recuadro sin fecha cuando el contrato de hoy está vigente.** En el
+  caso 6, sin fechas, la casilla del contrato dice ahora «NO DETERMINADO (FALTA LA
+  FECHA DEL SERVICIO)», como cuando el contrato ya terminó, para no afirmar lo que
+  se le frena al escrito (P-130). Pero la pantalla del auditor sigue mostrando
+  «Contrato vigente: CONTRATO S-13-1-03-1-04958», y el cuadro de la tarifa, la del
+  anexo con «Vigencia hasta: 2027-04-15». ¿El recuadro del papel dice NO
+  DETERMINADO, o el contrato de hoy con una nota («si el servicio es desde el
+  15-04-2026»)? *Mientras tanto:* NO DETERMINADO. *(28-10-2026 · lo propuso
+  Claude · decide Yesid)*
+
 ### Mesa de conciliación
 
 - **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,

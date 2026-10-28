@@ -25,10 +25,12 @@ c) Caso 2 (POLICÍA, resonancia magnética de cerebro). Yesid escribió «$ 640.
    glosa» avisa que el valor parece bajo para ese CUPS y pregunta si quiso decir
    $ 640.000. No lo cambia solo y no sale en el papel.
 d) Caso 1 (NUEVA EPS, SO0801). La IA escribió «ERRORES FORMLES». El corrector de
-   palabras inventadas que ya tenía el motor (el paso 10, una lista fija) ahora
-   también corrige la letra que falta, la que sobra repetida y las dos letras
-   cambiadas de lugar en las palabras frecuentes del escrito, sin tocar nombres
-   propios, códigos ni lo que va entre comillas.
+   palabras inventadas que ya tenía el motor (el paso 10, una lista fija) lleva
+   ahora también las erratas que se vieron en los escritos reales del 28-10
+   (FORMLES, SULETORIA, DISCUERNE…), sin tocar nombres propios, códigos ni lo que
+   va entre comillas. El mismo día se probó a generar las erratas a una letra de
+   distancia y cambiaba palabras que existen («HA RESTADO» → «HA PRESTADO»): se
+   volvió a la lista fija (test_lo_que_mostraron_los_verificadores_28_10.py).
 """
 
 from __future__ import annotations
@@ -430,7 +432,7 @@ async def test_el_aviso_no_sale_en_el_papel(monkeypatch):
 
 
 # ═══════════════════════════════════════════════════════════════════════
-#  d) Las palabras con una letra de menos, de más o cambiada de lugar
+#  d) Las palabras mal escritas que se vieron de verdad
 # ═══════════════════════════════════════════════════════════════════════
 
 
@@ -446,17 +448,13 @@ async def test_caso_1_el_papel_dice_errores_formales(monkeypatch):
 @pytest.mark.parametrize(
     "mal,bien",
     [
-        ("LOS ERRORES FORMLES", "LOS ERRORES FORMALES"),  # una letra de menos
-        ("LOS SOPROTES APORTADOS", "LOS SOPORTES APORTADOS"),  # dos letras cambiadas
-        ("LOS SOPPORTES DE LA GLOSA SO0801", "LOS SOPORTES DE LA GLOSA SO0801"),  # una de más
-        ("LA FACTRUA HUS0000999931", "LA FACTURA HUS0000999931"),
-        ("SE SOLICTA EL LEVANTAMIENTO", "SE SOLICITA EL LEVANTAMIENTO"),
+        ("LOS ERRORES FORMLES", "LOS ERRORES FORMALES"),  # caso 1 de la prueba a mano
+        ("LOS ERRORES FORMLES DE LA GLOSA SO0801", "LOS ERRORES FORMALES DE LA GLOSA SO0801"),
         ("LA RESOLUCON 2284", "LA RESOLUCIÓN 2284"),
         ("los errores formles", "los errores formales"),  # en minúscula
-        ("LA ATENCON PRESTADA", "LA ATENCIÓN PRESTADA"),
     ],
 )
-def test_corrige_una_letra(mal, bien):
+def test_corrige_las_erratas_de_la_lista(mal, bien):
     texto, cambios = corregir_palabras_mal_escritas(mal)
     assert texto == bien
     assert len(cambios) == 1
@@ -479,7 +477,7 @@ def test_corrige_una_letra(mal, bien):
         "LA RESPUESTA REPUESTA",
         "EL ERROR FORMAL",
         "LA RESOLUCION SIN TILDE Y EL ARTICULO SIN TILDE",
-        # Puede ser GLOSA con una S de más o GLOSAS con dos letras cambiadas: no se adivina
+        # Una errata que no está en la lista no se adivina (GLOSA o GLOSAS)
         "LA GLOSSA SO0801",
         # Lo que va entre comillas es una cita: no se toca
         "«LOS ERRORES FORMLES SON SUBSANABLES»",

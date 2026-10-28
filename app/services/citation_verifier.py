@@ -3347,22 +3347,80 @@ def _prefijos_del_texto_oficial(clave: str, texto: str) -> frozenset:
     return _PREFIJOS_DE_LA_NORMA[clave]
 
 
-_DETERMINANTES = frozenset("la el los las lo un una unos unas su sus que a al de del".split())
+# ── Lo que va después de la «Y» (verificación del 28-10-2026) ──
+#
+# POR QUÉ. Partir lo atribuido en cada «Y» y juzgar sola la cola dejaba NO LISTO
+# escritos buenos. «LA 2284 …, QUE ESTABLECE EL PROCEDIMIENTO DE GLOSAS Y
+# RECLAMACIONES» (batería del 28-10, N18 vuelta 1, 9 de 10 a mano) quedaba acusado
+# por «RECLAMACIONES», que no está en el texto oficial; igual «TAXATIVAS E
+# INMODIFICABLES», «ESPECÍFICA Y MOTIVADA», «GLOBALES Y GENÉRICAS» o «SON TAXATIVAS
+# Y NO ADMITEN INTERPRETACIÓN EXTENSIVA», que son el art. 4 dicho con otras
+# palabras.
+#
+# LA REGLA. La cola se juzga sola cuando es OTRA cosa que se le atribuye a la
+# norma, y eso se ve en cómo empieza:
+# - por un artículo o por «QUE» («… Y LA COBERTURA DEL PLAN DE BENEFICIOS», «… Y
+#   QUE LA EPS DEBE PROBAR…»): otra materia;
+# - por uno de los verbos de lo que hace una norma, en singular, con «NO»,
+#   «TAMBIÉN» o «ADEMÁS» delante o sin ellos («… Y RECHAZA LA SUPRESIÓN…», caso 3
+#   de la prueba a mano; «… Y REQUIERE PRUEBA DE EXCLUSIÓN», N10-1 de b5dd0fd1):
+#   otra cosa que la norma haría. El verbo no es la materia y no se compara.
+# Cualquier otra cola (un sustantivo o un adjetivo de la misma lista, el segundo
+# verbo de la oración que va detrás de «QUE», como «NO ADMITEN») es parte del
+# mismo núcleo, el pedazo de antes, y va con él: si el núcleo trae una palabra de
+# la norma, no se acusa. El núcleo se sigue juzgando solo: una cola nunca lo
+# rescata («LOS ERRORES FORMALES SON SUBSANABLES Y NO IMPONEN RECHAZO», N19-3).
+#
+# Un verbo que no está en la lista hace que la cola vaya con su núcleo: se escapa
+# una atribución falsa antes que acusar una buena (la regla de arriba).
+_EMPIEZA_OTRA_MATERIA = frozenset("la el los las lo un una unos unas su sus que".split())
+_VERBOS_DE_LO_QUE_HACE_UNA_NORMA = frozenset(
+    (
+        "establece dispone senala consagra indica impone fija otorga exige obliga garantiza "
+        "faculta autoriza reconoce atribuye confiere preceptua preve contempla ordena determina "
+        "estipula prescribe prohibe reglamenta regula reafirma "
+        "rechaza requiere permite impide sanciona presume define adopta condiciona limita "
+        "restringe excluye incluye asigna radica traslada protege ampara confirma expresa "
+        "invalida anula descarta niega veda considera supedita contiene crea instituye exonera "
+        "exime"
+    ).split()
+)
+_ANTES_DEL_VERBO = frozenset("no tambien ademas".split())
 
 
-def _pedazo_ajeno_a_la_norma(pedazo: str, prefijos: frozenset, tras_la_y: bool = False) -> bool:
+def _verbo_al_comienzo(palabras: list[str]) -> int:
+    """Cuántas palabras del comienzo son el verbo de lo que hace la norma, con su
+    «NO», «TAMBIÉN» o «ADEMÁS» delante (0 si no empieza por uno de esos verbos)."""
+    i = 0
+    while i < len(palabras) and palabras[i] in _ANTES_DEL_VERBO:
+        i += 1
+    if i < len(palabras) and palabras[i] in _VERBOS_DE_LO_QUE_HACE_UNA_NORMA:
+        return i + 1
+    return 0
+
+
+def _se_juzga_sola(cola: str) -> bool:
+    """¿Lo que va después de la «Y» es otra cosa que se le atribuye a la norma?"""
+    palabras = _normalizar(cola).split()
+    return bool(palabras) and (
+        palabras[0] in _EMPIEZA_OTRA_MATERIA or _verbo_al_comienzo(palabras) > 0
+    )
+
+
+def _pedazo_ajeno_a_la_norma(pedazo: str, prefijos: frozenset) -> bool:
     """¿Ninguna palabra con contenido del pedazo aparece en el texto oficial?
 
-    `tras_la_y`: el pedazo viene después de una «Y». Si no empieza por artículo
-    («… DE GLOSA Y REQUIERE PRUEBA DE EXCLUSIÓN», batería b5dd0fd1, N10-1), su
-    primera palabra es el verbo de lo que se le atribuye, no la materia: «se
-    requiere» está en los considerandos de la 2284 y no dice que trate de prueba.
+    Si el pedazo empieza por el verbo de lo que se le atribuye («… DE GLOSA Y
+    REQUIERE PRUEBA DE EXCLUSIÓN», batería b5dd0fd1, N10-1), el verbo no es la
+    materia: «se requiere» está en los considerandos de la 2284 y no dice que
+    trate de prueba.
     """
     palabras = _normalizar(pedazo).split()
     if any(re.search(r"\d", w) for w in palabras):
         return False  # un código o una cifra: puede estar en un anexo no cargado
-    if tras_la_y and len(palabras) > 1 and palabras[0] not in _DETERMINANTES:
-        palabras = palabras[1:]
+    n_verbo = _verbo_al_comienzo(palabras)
+    if n_verbo and len(palabras) > n_verbo:
+        palabras = palabras[n_verbo:]
     con_contenido = [
         # La «objeción» es la glosa: la norma dice «glosa» y el escrito puede decir
         # «objeción» («LA 2284…, QUE EXIGE PRECISIÓN EN LA OBJECIÓN», texto fijo
@@ -3411,7 +3469,9 @@ def _verificar_materias_de_la_norma(texto: str, issues: list[dict], normas: dict
         a_la = "a la" if articulo == "la" else "al"
         for n_pedazo, pedazo in enumerate(_PEDAZOS_DE_LO_ATRIBUIDO.split(atribuido)):
             pedazo = pedazo.strip(" ,:")
-            if not _pedazo_ajeno_a_la_norma(pedazo, prefijos, tras_la_y=n_pedazo > 0):
+            if n_pedazo > 0 and not _se_juzga_sola(pedazo):
+                continue  # parte del núcleo de antes, que ya se juzgó
+            if not _pedazo_ajeno_a_la_norma(pedazo, prefijos):
                 continue
             firma = (clave, _normalizar(pedazo))
             if firma in vistas:

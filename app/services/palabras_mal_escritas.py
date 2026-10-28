@@ -2,42 +2,37 @@
 
 Es el paso 10 de la limpieza del escrito de la IA en `glosa_service`
 («Typos inventados por la IA»), que antes vivía allá como una lista fija de
-cinco palabras. La lista sigue igual (`_TYPOS_IA`).
+cinco palabras. Esa lista sigue igual (`_TYPOS_IA`).
 
 28-10-2026 (prueba a mano de Yesid, caso 1, NUEVA EPS SO0801). La IA escribió
 «LOS ERRORES FORMLES EN LA PRESENTACIÓN DE SOPORTES SON SUBSANABLES» y el
-escrito salió «LISTO». La lista fija no podía verlo: habría que agregar una
-entrada por cada errata posible. Ahora este mismo paso también corrige, en las
-palabras frecuentes del escrito (`_VOCABULARIO`), los tres errores de una letra
-que no convierten una palabra en otra que exista:
+escrito salió «LISTO». Se probó a corregir, en las palabras frecuentes del
+escrito, toda errata a una letra de distancia (unas 4.200 generadas). La
+verificación del mismo día, con el motor completo, mostró que así se cambiaban
+palabras que existen y el sentido del escrito: «LA ENTIDAD HA RESTADO $ 5.000»
+quedaba «HA PRESTADO», «OBERTURA» quedaba «COBERTURA», «FORALES» quedaba
+«FORMALES», «EVOLUCIONE» quedaba «EVOLUCIONES» y «DISPON» quedaba «DISPONE».
+Eso es una red que reescribe el escrito. Se volvió a una LISTA FIJA: solo las
+erratas que se vieron de verdad (`_ERRATAS_VISTAS`), cada una con dónde se vio.
+Nada se genera. Una errata nueva se agrega a la lista cuando aparezca en un
+escrito real, con su fuente.
 
-  · la letra que falta:                   FORMLES  → FORMALES
-  · la letra repetida de más:             SOPPORTES → SOPORTES
-  · dos letras seguidas cambiadas de lugar: SOPROTES → SOPORTES
-
-No corrige la letra CAMBIADA por otra (SOPORTA no es SOPORTE mal escrito, es
-otra palabra), ni la letra que falta en una palabra de menos de siete letras
-(a FORMAL le falta una letra y queda FORMA, que existe). Tampoco toca:
-
+No se toca:
   · lo que va entre comillas: es una cita, y se revisa contra la norma tal cual;
   · lo que va dentro de una etiqueta (los estilos del papel);
-  · las palabras con números o pegadas a ellos (los códigos: SO0801, 890302H);
   · las palabras con mayúscula inicial y lo demás en minúscula (los nombres
-    propios: «Clinica Chicamocha»);
-  · una palabra que podría venir de dos palabras del vocabulario: no se adivina;
-  · las palabras que existen y quedan a una letra de una del vocabulario
-    (`_VALIDAS_CERCANAS`).
+    propios), salvo las de la lista con su forma exacta («GLosas»).
 
-La comparación es sin tildes («RESOLUCION» es «RESOLUCIÓN»); lo que se pone es
-la palabra del vocabulario, con sus tildes, en la misma caja (mayúscula o
-minúscula) que traía. Lo propuso Claude el 28-10; Yesid no lo ha revisado.
+La comparación es sin tildes («RESOLUCON» con o sin tilde); lo que se pone es la
+palabra corregida, con sus tildes, en la misma caja (mayúscula o minúscula) que
+traía. Lo que se cambió lo ve el auditor en «lo que el motor corrigió». Lo
+propuso Claude el 28-10; Yesid no lo ha revisado.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
-from functools import lru_cache
 
 # El paso 10 de antes, tal cual: palabras que la IA inventó y su arreglo.
 _TYPOS_IA = {
@@ -48,54 +43,75 @@ _TYPOS_IA = {
     r"\bCONFIGURANDO\s+UN\s+INCUMPLIMIENTO\b": "CONFIGURA UN INCUMPLIMIENTO",
 }
 
-# Las palabras frecuentes del escrito de una glosa, con sus formas (singular y
-# plural, masculino y femenino) para que una forma bien escrita nunca se tome por
-# la otra mal escrita. Salen de los papeles reales del juego dorado y de los
-# textos fijos del motor.
-_VOCABULARIO = """
-GLOSA GLOSAS GLOSADO GLOSADA GLOSADOS GLOSADAS
-SOPORTE SOPORTES FORMAL FORMALES ERRORES
-FACTURA FACTURAS FACTURADO FACTURADA FACTURADOS FACTURADAS FACTURACIÓN
-SERVICIO SERVICIOS ENTIDAD ENTIDADES
-CONTRATO CONTRATOS CONTRACTUAL TARIFA TARIFAS TARIFARIO TARIFARIA
-RESOLUCIÓN ARTÍCULO ARTÍCULOS DECRETO CIRCULAR
-LEVANTAMIENTO CONFORMIDAD HOSPITAL HOSPITALARIO HOSPITALARIA
-PACIENTE PACIENTES PROCEDIMIENTO PROCEDIMIENTOS HISTORIA CLÍNICA CLÍNICAS CLÍNICO
-DOCUMENTO DOCUMENTOS DOCUMENTAL DISPOSICIÓN PRESENTACIÓN SUBSANABLE SUBSANABLES
-OBJETADO OBJETADA OBJETADOS OBJECIÓN VALOR
-ATENCIÓN AUTORIZACIÓN PERTINENCIA COBERTURA MINISTERIO NORMAS NORMATIVA NORMATIVO
-SOLICITA RESPUESTA CONCEPTO EXPUESTO PRESTADO PRESTADOS PRESTACIÓN PRESTADOR
-MÉDICO MÉDICA MÉDICOS MÉDICAS RESULTADO RESULTADOS DIAGNÓSTICO DIAGNÓSTICA
-CONSULTA ESPECIALISTA CONCILIACIÓN RATIFICACIÓN EXTEMPORÁNEA
-INSTITUCIÓN INSTITUCIONAL MANUAL PACTADA PACTADO VIGENTE VIGENCIA
-APLICACIÓN EXPEDIENTE REGISTRO EVIDENCIA EVIDENCIAN PROCEDENTE IMPROCEDENTE
-RECONOCIMIENTO ADMINISTRATIVA ADMINISTRATIVO CORRESPONDE CORRESPONDIENTE
-CORRESPONDIENTES ESTABLECE DISPONE MEDICAMENTO MEDICAMENTOS INSUMO INSUMOS
-URGENCIA URGENCIAS EVOLUCIÓN OPORTUNA OPORTUNIDAD INCONSISTENCIA AUSENCIA
-PRÁCTICA FUNDAMENTO PRUEBA PRUEBAS SALUD SISTEMA SEGURIDAD SOCIAL
-DEVOLUCIÓN DEVOLUCIONES OBLIGATORIO RECLAMACIÓN SUPERINTENDENCIA NACIONAL
-EXIGIBLE EXIGIBLES ANEXO ANEXOS LABORATORIO REQUISITO REQUISITOS TRÁMITE
-RESOLUCIONES OBJECIONES ATENCIONES AUTORIZACIONES PRESTACIONES PRESENTACIONES
-DISPOSICIONES RECLAMACIONES CONCILIACIONES RATIFICACIONES INSTITUCIONES
-APLICACIONES EVOLUCIONES TRÁMITES REGISTROS FUNDAMENTOS EVIDENCIAS
-""".split()
+# Las erratas que se vieron de verdad: la palabra mal escrita (en mayúscula y sin
+# tildes), cómo queda, y dónde se vio. Ninguna es una palabra del español.
+_ERRATAS_VISTAS: dict[str, tuple[str, str]] = {
+    "FORMLES": (
+        "FORMALES",
+        "Prueba a mano de Yesid del 28-10-2026, caso 1 (NUEVA EPS SO0801), y batería "
+        "del 28-10 (294d4772): N13 ×3, N18-3, N19 ×3 y N24-1.",
+    ),
+    "SULETORIA": (
+        "SUPLETORIA",
+        "Batería del 28-10 (294d4772), N17-1 y N17-2: «LA TARIFA APLICABLE ES LA "
+        "SULETORIA SOAT PLENO».",
+    ),
+    "DISCUERNE": (
+        "DISPONE",
+        "Batería del 28-10 (294d4772), N16-1: «EL ARTÍCULO 1602 DEL CÓDIGO CIVIL, QUE "
+        "DISCUERNE «TODO CONTRATO…»». Va el verbo con que el escrito presenta lo que "
+        "dice la norma, como DISPUSIO en la lista de siempre (lo propuso Claude).",
+    ),
+    "INPERTINENCIA": (
+        "IMPERTINENCIA",
+        "Batería del 28-10 (294d4772), N04-3 («LA ALEGACIÓN DE INPERTINENCIA DEL "
+        "MEDICAMENTO»), y GL-4662 del 28-09-2026 («NO EXISTE IMPERIO DE "
+        "INPERTINENCIA», tests/test_services/test_la_observacion_de_la_entidad.py).",
+    ),
+    "CORRESPONDENTES": (
+        "CORRESPONDIENTES",
+        "Batería b5dd0fd1 del 14-10-2026, N09-3: «APOYOS DIAGNÓSTICOS NO "
+        "CORRESPONDENTES A LOS AUTORIZADOS» "
+        "(tests/test_services/test_bateria_b5dd_hecho_sin_hc.py).",
+    ),
+    # Estas tres no salieron en un escrito de la IA: las armó la verificación del
+    # 28-10 (r3_variantes_motor) a partir del caso 1, para ver si el corrector las
+    # veía. Van porque son erratas de las mismas palabras del caso 1 y ninguna es
+    # una palabra del español.
+    "SUBSANBLES": (
+        "SUBSANABLES",
+        "Variante del caso 1 de la prueba a mano, armada en la verificación del "
+        "28-10-2026 (no vista todavía en un escrito real).",
+    ),
+    "PRESENTACON": (
+        "PRESENTACIÓN",
+        "Variante del caso 1 de la prueba a mano, armada en la verificación del "
+        "28-10-2026 (no vista todavía en un escrito real).",
+    ),
+    "RESOLUCON": (
+        "RESOLUCIÓN",
+        "Variante del caso 1 de la prueba a mano, armada en la verificación del "
+        "28-10-2026 (no vista todavía en un escrito real).",
+    ),
+}
 
-# Palabras que existen y quedan a una letra de una del vocabulario: «CÍNICA» es
-# CLÍNICA sin la L, «CIRCULA» es CIRCULAR sin la R, «REPUESTA» es RESPUESTA sin la
-# S, «PATADA» es PACTADA sin la C, «MEDIAS» y «MEDIOS» son MÉDICAS y MÉDICOS sin
-# la C, «DOCUMENTA» es DOCUMENTAL sin la L. Van sin tildes. Las de «MEDIAS»,
-# «MEDIOS» y «DOCUMENTA» salieron al pasar el corrector por los 17 millones de
-# caracteres en español del repositorio (la bitácora, docs/, los comentarios del
-# código, la batería y el juego dorado): fue lo único que cambiaba sin ser errata.
-_VALIDAS_CERCANAS = frozenset(
-    "CINICA CINICAS CINICO CINICOS CIRCULA REPUESTA PATADA PATADO MEDIAS MEDIOS DOCUMENTA".split()
+# Las que solo se corrigen en su frase o con su forma exacta: la palabra sola
+# podría ser otra cosa. (patrón, arreglo, dónde se vio)
+_ERRATAS_EN_SU_FRASE: tuple[tuple[re.Pattern[str], str, str], ...] = (
+    (
+        # «SUJETIVA AL MANUAL» es «SUJETA AL MANUAL»; sin la «A» detrás podría ser
+        # «SUBJETIVA», y eso no se adivina.
+        re.compile(r"\bSUJETIVA(?=\s+AL?\b)", re.IGNORECASE),
+        "SUJETA",
+        "Batería del 28-10 (294d4772), N16-1: «CON TARIFA SUJETIVA AL MANUAL SOAT PLENO».",
+    ),
+    (
+        # La mayúscula que se soltó a media palabra: se corrige solo así, exacta.
+        re.compile(r"\bGLosas\b"),
+        "GLOSAS",
+        "Batería del 28-10 (294d4772), N24-1: «EL MANUAL ÚNICO DE GLosas».",
+    ),
 )
-
-# Desde qué largo una palabra del vocabulario se corrige por la letra que falta:
-# a una palabra corta le falta una letra y suele quedar otra que existe.
-_LARGO_PARA_LA_LETRA_QUE_FALTA = 7
-# Desde qué largo se mira una palabra del escrito.
-_LARGO_MINIMO = 5
 
 _LETRAS = "A-Za-zÁÉÍÓÚÜÑáéíóúüñ"
 _RE_PALABRA = re.compile(rf"(?<![\w.@/&#-])[{_LETRAS}]+(?![\w@/-])")
@@ -108,36 +124,7 @@ def _sin_tildes(palabra: str) -> str:
         c
         for c in unicodedata.normalize("NFD", palabra.upper())
         if unicodedata.category(c) != "Mn" or c == "̃"  # la Ñ se queda
-    ).replace("Ñ", "Ñ")
-
-
-@lru_cache(maxsize=1)
-def _variantes() -> tuple[frozenset[str], dict[str, str | None]]:
-    """Las palabras del vocabulario (sin tildes) y cada errata de una letra con su
-    arreglo. Si una errata puede venir de dos palabras, va None: no se adivina."""
-    bien = frozenset(_sin_tildes(p) for p in _VOCABULARIO)
-    erratas: dict[str, str | None] = {}
-
-    def _anotar(errata: str, palabra: str) -> None:
-        if errata in bien or errata in _VALIDAS_CERCANAS or len(errata) < _LARGO_MINIMO:
-            return
-        if errata in erratas and erratas[errata] != palabra:
-            erratas[errata] = None
-        else:
-            erratas.setdefault(errata, palabra)
-
-    for palabra in _VOCABULARIO:
-        p = _sin_tildes(palabra)
-        n = len(p)
-        if n >= _LARGO_PARA_LA_LETRA_QUE_FALTA:
-            for i in range(n):  # la letra que falta
-                _anotar(p[:i] + p[i + 1 :], palabra)
-        for i in range(n):  # la letra repetida de más
-            _anotar(p[: i + 1] + p[i] + p[i + 1 :], palabra)
-        for i in range(n - 1):  # dos letras seguidas cambiadas de lugar
-            if p[i] != p[i + 1]:
-                _anotar(p[:i] + p[i + 1] + p[i] + p[i + 2 :], palabra)
-    return bien, erratas
+    ).replace("Ñ", "Ñ")
 
 
 def _en_su_caja(palabra: str, como_venia: str) -> str | None:
@@ -149,17 +136,23 @@ def _en_su_caja(palabra: str, como_venia: str) -> str | None:
 
 
 def _corregir_tramo(tramo: str, cambios: list[tuple[str, str]]) -> str:
-    _, erratas = _variantes()
-
     def _sub(m: re.Match[str]) -> str:
         palabra = m.group(0)
-        arreglo = erratas.get(_sin_tildes(palabra))
-        nueva = _en_su_caja(arreglo, palabra) if arreglo else None
+        vista = _ERRATAS_VISTAS.get(_sin_tildes(palabra))
+        nueva = _en_su_caja(vista[0], palabra) if vista else None
         if not nueva:
             return palabra
         cambios.append((palabra, nueva))
         return nueva
 
+    for patron, arreglo, _donde in _ERRATAS_EN_SU_FRASE:
+
+        def _sub_frase(m: re.Match[str], arreglo: str = arreglo) -> str:
+            nueva = _en_su_caja(arreglo, m.group(0)) or arreglo
+            cambios.append((m.group(0), nueva))
+            return nueva
+
+        tramo = patron.sub(_sub_frase, tramo)
     return _RE_PALABRA.sub(_sub, tramo)
 
 

@@ -12575,9 +12575,11 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|(?:SE\s+)?CONFIGURA))\s+"
     r"(?:NINGUNA\s+)?DUPLICIDAD|\bEVENTOS\s+INDEPENDIENTES\b"
     # «LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS… NO SE CORROBORA» (28-10-2026).
+    # La negación va al final del tramo (`niega_al_final`): lo condicionado se
+    # mira delante de ella, no delante del comienzo (`donde_niega_la_duplicidad`).
     r"|\b(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s+(?:DOBLE\s+)?(?:FACTURACI[OÓ]N|COBRO)\s+"
-    r"DE\s+(?:DOS|2)\b[^.;]{0,160}?\bNO\s+SE\s+"
-    r"(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA)\b"
+    r"DE\s+(?:DOS|2)\b[^.;]{0,160}?(?P<niega_al_final>\bNO\s+SE\s+"
+    r"(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA)\b)"
     r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?"
     r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS)"
     r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
@@ -12604,10 +12606,18 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     re.IGNORECASE,
 )
 # Lo condicionado no niega: «SI NO HAY DUPLICIDAD, ANEXARÁ EL REGISTRO» es la
-# otra mitad de la fórmula del 30-09. Solo cuenta el «si» de la misma oración.
-_RE_CONDICIONAL_DELANTE = re.compile(
-    r"\b(?:SI(?!\s+BIEN\b)|EN\s+CASO\s+DE(?:\s+QUE)?)\b[^.;:,]*$", re.IGNORECASE
-)
+# otra mitad de la fórmula del 30-09. Solo cuenta el condicional de la misma
+# oración, sin coma ni dos puntos de por medio.
+#
+# 28-10-2026 (verificación de los arreglos de la prueba a mano): la fórmula que
+# pide MG-01 quedaba NO LISTO. «EL HOSPITAL VERIFICARÁ LA SUPUESTA FACTURACIÓN DE
+# DOS CONSULTAS EN SUS REGISTROS Y, SI NO SE ACREDITA UNA NOTA DE EVOLUCIÓN POR
+# CADA UNA, RECONOCERÁ EL VALOR»: el «SI» está dentro del tramo que reconoce el
+# patrón, y solo se miraba delante de su comienzo. Ahora se mira delante de la
+# negación (`niega_al_final`). Y el condicional es el mismo que ya usaba el freno
+# del hecho sin la historia clínica («CUANDO», «DE CONFIRMARSE», «EN EL EVENTO EN
+# QUE», «SIEMPRE QUE»…): una sola lista para los dos frenos.
+_RE_CONDICIONAL_DELANTE = _hecho_sin_hc._RE_CONDICIONAL_DELANTE
 
 
 def _cobro_doble_concreto(texto_glosa: str) -> bool:
@@ -12664,7 +12674,10 @@ def donde_niega_la_duplicidad(texto: str) -> "re.Match[str] | None":
     (`tools/probar_ia.py`), para que el Excel diga lo mismo que el freno."""
     texto = texto or ""
     for m in _RE_NIEGA_DUPLICIDAD.finditer(texto):
-        if _RE_CONDICIONAL_DELANTE.search(texto[max(0, m.start() - 80) : m.start()]):
+        # Dónde niega: al comienzo («SIN DUPLICIDAD») o al final del tramo («LA
+        # SUPUESTA FACTURACIÓN DE DOS… Y, SI NO SE ACREDITA…», 28-10-2026).
+        niega = m.start("niega_al_final") if m.group("niega_al_final") else m.start()
+        if _RE_CONDICIONAL_DELANTE.search(texto[max(0, niega - 200) : niega]):
             continue
         if _la_carga_habla_del_tema(texto, m):
             return m
@@ -18772,10 +18785,12 @@ class GlosaService:
 
             # 10) Typos inventados por la IA (palabras que no existen).
             # 28-10-2026 (prueba a mano de Yesid, caso 1, «ERRORES FORMLES»): la
-            # lista fija de este paso se mudó a `palabras_mal_escritas`, que
-            # además corrige la letra que falta, la repetida de más y dos letras
-            # cambiadas de lugar en las palabras frecuentes del escrito. Es el
-            # mismo paso, no una red nueva. El auditor ve lo que se cambió.
+            # lista fija de este paso se mudó a `palabras_mal_escritas`, con las
+            # erratas que se vieron de verdad en los escritos (FORMLES, SULETORIA…),
+            # cada una con dónde se vio. Nada generado: la verificación del 28-10
+            # mostró que generarlas cambiaba palabras que existen («HA RESTADO» →
+            # «HA PRESTADO»). Es el mismo paso, no una red nueva. El auditor ve lo
+            # que se cambió.
             arg_ia = self._corregir_palabras_del_escrito(arg_ia, _correcciones_previas)
 
             # 10b) Sanitizer global: eliminar "injustificado/a/os/as" en

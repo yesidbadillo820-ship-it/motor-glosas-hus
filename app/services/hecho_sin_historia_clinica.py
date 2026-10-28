@@ -755,11 +755,14 @@ _RE_CORTE = re.compile(r",|" + _FIN_DE_ORACION)
 # (MG-01: «SI SE CONFIRMA…» no niega nada) y lo que dice la entidad.
 _RE_NEGADO_DELANTE = re.compile(r"\b(?:NO|NI|NUNCA|JAM[ÁA]S|TAMPOCO)\s+$", re.IGNORECASE)
 # 14-10-2026 (R-05): lo condicionado que no empieza por «SI» («DE CONFIRMARSE
-# QUE…», «CUANDO…», «EN LA MEDIDA EN QUE…», «SIEMPRE QUE…»). Es propio: el de
-# MG-01 (`glosa_service._RE_CONDICIONAL_DELANTE`) no se toca.
+# QUE…», «CUANDO…», «EN LA MEDIDA EN QUE…», «SIEMPRE QUE…»). Desde el 28-10-2026
+# (verificación de los arreglos de la prueba a mano) es también el del freno del
+# cobro doble, MG-01 (`glosa_service._RE_CONDICIONAL_DELANTE`), que solo conocía
+# «SI» y «EN CASO DE»; y lleva «EN EL EVENTO EN QUE».
 _RE_CONDICIONAL_DELANTE = re.compile(
     r"\b(?:SI(?!\s+BIEN\b)|EN\s+CASO\s+DE(?:\s+QUE)?|DE\s+(?:CONFIRMARSE|COMPROBARSE|VERIFICARSE|"
     r"ACREDITARSE|PROBARSE|DEMOSTRARSE|ESTABLECERSE)|CUANDO|EN\s+LA\s+MEDIDA\s+(?:EN\s+)?QUE|"
+    r"EN\s+EL\s+EVENTO\s+(?:EN\s+)?(?:QUE|DE)|"
     r"SIEMPRE\s+(?:Y\s+CUANDO|QUE)|A\s+MENOS\s+QUE|SALVO\s+QUE)\b[^.;:,]*$",
     re.IGNORECASE,
 )
