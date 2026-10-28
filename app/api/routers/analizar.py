@@ -3784,8 +3784,11 @@ async def _analizar_impl(
                 resultado.codigo_glosa or "",
                 contexto_pdf,
                 no_exigibles=resultado.no_exigibles_contestados,
+                # Lo mismo que quitó el «NO RADICAR»: solo si el escrito final lo
+                # nombra (segunda revisión del 28-10).
                 suplidos=lo_que_suple(
-                    resultado.soportes_citados.model_dump() if resultado.soportes_citados else None
+                    resultado.soportes_citados.model_dump() if resultado.soportes_citados else None,
+                    escrito=resultado.dictamen or "",
                 ),
             )
         except Exception as _e_es:

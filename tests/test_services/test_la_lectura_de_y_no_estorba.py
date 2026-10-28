@@ -132,6 +132,9 @@ class TestUnaLecturaLentaNoFrenaAlMotor:
 
         monkeypatch.setattr(us, "_leer_bytes", colgado)
         servicio = _motor(monkeypatch)
+        # Calentar: el primer análisis de cada proceso carga el motor (con 8
+        # procesos en 4 núcleos, 13 s). Lo que se mide aquí es la lectura.
+        asyncio.run(servicio.analizar(_ta(1), contexto_pdf="", contratos_db={}))
         salida: dict = {}
 
         def fila():
@@ -175,9 +178,11 @@ class TestUnaLecturaLentaNoFrenaAlMotor:
 
     def test_con_los_lectores_colgados_no_se_espera(self, monkeypatch, tmp_path, soltar):
         """Con el share caído, cada lectura nueva esperaría su tope entero en la
-        fila del lector. Si los dos lectores siguen ocupados después de su plazo,
-        la glosa no espera: dice que no se alcanzó a leer."""
-        _con_indice(monkeypatch, tmp_path, _facturas(4))
+        fila del lector. Si todos los lectores siguen ocupados después de su plazo,
+        la glosa no espera: dice que no se alcanzó a leer. (Desde la segunda
+        revisión del 28-10 son 8 lectores, no 2: se ocupan todos a la vez.)"""
+        n = us.HILOS_DEL_LECTOR
+        _con_indice(monkeypatch, tmp_path, _facturas(n + 2))
         monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_SEGUNDOS", "0.2")
         monkeypatch.setattr(us, "MARGEN_DE_ESPERA", 0.3)
 
@@ -188,11 +193,10 @@ class TestUnaLecturaLentaNoFrenaAlMotor:
         monkeypatch.setattr(us, "_leer_bytes", colgado)
 
         async def _tres():
-            for i in range(2):
-                await us.leer_sin_estorbar(f"HUS0000{560000 + i}")
+            await asyncio.gather(*[us.leer_sin_estorbar(f"HUS0000{560000 + i}") for i in range(n)])
             await asyncio.sleep(0.1)
             t = time.monotonic()
-            r = await us.leer_sin_estorbar("HUS0000560003")
+            r = await us.leer_sin_estorbar(f"HUS0000{560000 + n + 1}")
             return r, time.monotonic() - t
 
         r, s = asyncio.run(_tres())
@@ -290,3 +294,193 @@ class TestElTextoFijoNoLeeY:
         nombra el soporte."""
         glosa = _so(0).model_copy(update={"etapa": "RATIFICACION", "eps": "SEGUROS BOLIVAR"})
         assert await self._lecturas(monkeypatch, tmp_path, glosa) == ["HUS0000560000"]
+
+
+# ── Segunda revisión en contra (28-10-2026) ────────────────────────────────
+# El lector tenía 2 hilos y el plazo de 10 s empezaba a correr mientras la glosa
+# esperaba en la fila: en el masivo con 8 filas a la vez, 4 de 8 glosas leían
+# 0, 10 u 11 de sus 25 PDF y ofrecían una epicrisis que sí estaba en Y:, y el
+# motivo culpaba al tiempo de lectura. Ahora el lector tiene tantos hilos como
+# la concurrencia más alta que lo llama (8, la del masivo), con un tope de lo que
+# se tiene en memoria a la vez; el plazo empieza cuando la lectura de ESA glosa
+# arranca, y la espera en la fila tiene su propio tope.
+
+
+def _de_varios_pdf(n: int, pdfs: int, epi_en: int) -> dict:
+    """`n` facturas de `pdfs` PDF cada una; la epicrisis en el lugar `epi_en`."""
+    por = {}
+    for i in range(n):
+        archivos = []
+        for k in range(pdfs):
+            if k == epi_en:
+                archivos.append(
+                    (f"EPI_900006037_HUS{560000 + i}.pdf", "EPI", "epicrisis", _epi_de_12())
+                )
+            else:
+                archivos.append(
+                    (f"PDX_{k:02d}_HUS{560000 + i}.pdf", "PDX", "pdx", _pdf([f"HOJA {k} DE {i}"]))
+                )
+        por[f"HUS0000{560000 + i}"] = archivos
+    return por
+
+
+def _nombra_su_epicrisis(i: int, r) -> bool:
+    sc = r.soportes_citados
+    return bool(
+        sc
+        and sc.pdf_leidos == sc.pdf_en_el_servidor
+        and any(c.hallado and c.archivo == f"EPI_900006037_HUS{560000 + i}.pdf" for c in sc.citas)
+    )
+
+
+class TestLasUltimasDelMasivoTambienLeen:
+    @pytest.mark.parametrize("filas", [8, 12])
+    def test_el_masivo_con_un_share_normal(self, monkeypatch, tmp_path, soltar, filas):
+        """Como el masivo: un hilo por fila, cada uno con `asyncio.run`. Cada glosa
+        tiene 10 PDF a 0,15 s (1,5 s) y un plazo de 5 s (holgado: PyMuPDF abre un PDF
+        a la vez entre todas). Con 2 hilos y el plazo corriendo en la fila, desde la
+        7.ª no le alcanzaba."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        from app.services.glosa_service import GlosaService
+
+        _con_indice(monkeypatch, tmp_path, _de_varios_pdf(filas, 10, epi_en=6))
+        monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_SEGUNDOS", "5")
+        monkeypatch.setattr(us, "_leer_bytes", _lento(0.15, soltar))
+        _motor(monkeypatch)
+
+        def fila(i):
+            return i, asyncio.run(
+                GlosaService(groq_api_key=None).analizar(_so(i), contexto_pdf="", contratos_db={})
+            )
+
+        with ThreadPoolExecutor(max_workers=filas) as ex:
+            res = list(ex.map(fila, range(filas)))
+        cortas = {
+            i: (r.soportes_citados.pdf_leidos, r.soportes_citados.motivo)
+            for i, r in res
+            if not _nombra_su_epicrisis(i, r)
+        }
+        assert cortas == {}
+
+    async def test_generar_lote_con_un_solo_servicio(self, monkeypatch, tmp_path, soltar):
+        """Como `/glosas/generar-lote` (gather en el lazo del motor), con 8 a la vez."""
+        _con_indice(monkeypatch, tmp_path, _de_varios_pdf(8, 10, epi_en=6))
+        monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_SEGUNDOS", "5")
+        monkeypatch.setattr(us, "_leer_bytes", _lento(0.15, soltar))
+        servicio = _motor(monkeypatch)
+        res = await asyncio.gather(
+            *[servicio.analizar(_so(i), contexto_pdf="", contratos_db={}) for i in range(8)]
+        )
+        assert [i for i, r in enumerate(res) if not _nombra_su_epicrisis(i, r)] == []
+
+    def test_el_plazo_empieza_cuando_arranca_su_lectura(self, monkeypatch, tmp_path, soltar):
+        """Más glosas que hilos: la que espera turno tiene su plazo entero cuando
+        le llega (el plazo es de 1,5 s y cada lectura tarda 0,6 s). Son 10: con 2
+        hilos y el plazo contando en la fila, de la 5.ª en adelante no alcanzaban."""
+        n = max(10, us.HILOS_DEL_LECTOR + 2)
+        _con_indice(monkeypatch, tmp_path, _facturas(n))
+        monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_SEGUNDOS", "1.5")
+        monkeypatch.setattr(us, "_leer_bytes", _lento(0.6, soltar))
+
+        async def todas():
+            return await asyncio.gather(
+                *[us.leer_sin_estorbar(f"HUS0000{560000 + i}") for i in range(n)]
+            )
+
+        res = asyncio.run(todas())
+        assert [len(r["leidos"]) for r in res] == [1] * n, [r["motivo"] for r in res]
+
+    def test_la_espera_en_la_fila_tiene_su_tope(self, monkeypatch, tmp_path, soltar):
+        """Con todos los lectores ocupados (aún en su plazo), la que espera en la fila
+        no espera para siempre: a su tope dice que no se alcanzó a leer."""
+        n = us.HILOS_DEL_LECTOR + 1
+        _con_indice(monkeypatch, tmp_path, _facturas(n))
+        monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_SEGUNDOS", "5")
+        monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS", "0.3")
+        monkeypatch.setattr(us, "_leer_bytes", _lento(3.0, soltar))
+
+        async def la_ultima():
+            ocupadas = [
+                asyncio.ensure_future(us.leer_sin_estorbar(f"HUS0000{560000 + i}"))
+                for i in range(n - 1)
+            ]
+            await asyncio.sleep(0.1)
+            t = time.monotonic()
+            r = await us.leer_sin_estorbar(f"HUS0000{560000 + n - 1}")
+            s = time.monotonic() - t
+            soltar.set()
+            await asyncio.gather(*ocupadas)
+            return r, s
+
+        r, s = asyncio.run(la_ultima())
+        assert s < 1.0
+        assert r["leidos"] == [] and r["motivo"] == us.LECTORES_OCUPADOS
+
+
+class TestUnErrorDelShareNoCortaAlQueEspera:
+    def test_un_timeouterror_del_share_es_un_pdf_que_no_se_pudo_abrir(self, monkeypatch, tmp_path):
+        """Desde Python 3.11 el `TimeoutError` del share es el mismo de
+        `concurrent.futures`. El que esperaba esa lectura lo tomaba como «se acabó
+        el plazo» y dejaba de leer los demás PDF (0 de 5; el dueño, 4 de 5)."""
+        archivos = [(f"PDX_{k}_HUS560000.pdf", "PDX", "pdx", _pdf([f"HOJA {k}"])) for k in range(4)]
+        archivos.insert(0, ("PDX_LENTO_HUS560000.pdf", "PDX", "pdx", _pdf(["LENTO"])))
+        _con_indice(monkeypatch, tmp_path, {"HUS0000560000": archivos})
+        original = us._leer_bytes
+
+        def share(ruta, *a, **k):
+            if "LENTO" in str(ruta):
+                time.sleep(0.4)
+                raise TimeoutError(110, "Connection timed out")
+            return original(ruta, *a, **k)
+
+        monkeypatch.setattr(us, "_leer_bytes", share)
+        salidas: dict = {}
+
+        def leer(nombre, espera):
+            time.sleep(espera)
+            salidas[nombre] = us.leer_los_radicados("HUS0000560000")
+
+        hilos = [
+            threading.Thread(target=leer, args=("primero", 0)),
+            threading.Thread(target=leer, args=("segundo", 0.1)),
+        ]
+        for h in hilos:
+            h.start()
+        for h in hilos:
+            h.join(10)
+        for nombre in ("primero", "segundo"):
+            s = salidas[nombre]
+            assert (len(s["leidos"]), s["sin_leer"]) == (4, 1), (nombre, s["motivo"])
+            assert "no se pudo abrir" in s["motivo"] and "tiempo" not in s["motivo"]
+
+
+class TestElTopeDeMemoria:
+    def test_lo_que_se_lee_a_la_vez_tiene_tope(self, monkeypatch, tmp_path, soltar):
+        """Con 8 hilos, lo leído del share que está en memoria a la vez no pasa del
+        tope (aquí 1 MB, con archivos de 600 KB: de a uno), y todas terminan."""
+        n = us.HILOS_DEL_LECTOR
+        indice = _con_indice(monkeypatch, tmp_path, _facturas(n))
+        for filas in indice._por.values():
+            for f in filas:
+                f["tamano_kb"] = 600
+        monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_VUELO_MB", "1")
+        monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_SEGUNDOS", "5")
+        lento = _lento(0.1, soltar)
+        maximo = [0]
+
+        def midiendo(ruta, *a, **k):
+            maximo[0] = max(maximo[0], us.bytes_en_vuelo())
+            return lento(ruta, *a, **k)
+
+        monkeypatch.setattr(us, "_leer_bytes", midiendo)
+
+        async def todas():
+            return await asyncio.gather(
+                *[us.leer_sin_estorbar(f"HUS0000{560000 + i}") for i in range(n)]
+            )
+
+        res = asyncio.run(todas())
+        assert [len(r["leidos"]) for r in res] == [1] * n
+        assert 0 < maximo[0] <= 1024 * 1024
+        assert us.bytes_en_vuelo() == 0

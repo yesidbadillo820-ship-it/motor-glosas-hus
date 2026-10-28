@@ -70,6 +70,31 @@ Tres revisores leyeron el cambio buscando qué falla. Encontraron 16 cosas, y se
 
 **El bot del Dispensario da lo mismo.** Sus pruebas pasan sin tocarlas. Además, con 40 PDF armados de verdad y 1.500 combinaciones por plantilla, en dos semillas, da el mismo resultado antes y después del arreglo. Y en 180.000 casos al azar da lo mismo que la versión de antes de MP-13.
 
+#### SEGUNDA REVISIÓN EN CONTRA (28-10)
+
+Dos revisores más leyeron el arreglo buscando qué falla, con PDF armados de verdad y el motor completo con la IA simulada. Encontraron 9 cosas, y se arreglaron todas, cada una con su prueba (tomadas de sus mismas sondas), que primero falló.
+
+**Lo que dice el escrito.**
+- **Una nota escrita como párrafo ya no se cita como el documento.** El PDF parte el párrafo por el ancho de la caja, y en 32 de 225 combinaciones de ancho y letra «EPICRISIS» quedaba al comienzo de un renglón («… SE ENTREGA» / «EPICRISIS, FORMULA MEDICA …»). El escrito decía entonces «LA EPICRISIS OBRA EN EL ARCHIVO HEV_…, PÁGINA 3» y se quitaba el «⛔ NO RADICAR». Ahora la pantalla lee cómo está armada la página: un renglón que sigue la frase de arriba se le junta, y solo cuenta un renglón que es el título. Con las mismas 225 combinaciones, sale 0.
+- **Un campo no es un título.** Ya no se citan «EPICRISIS: PENDIENTE POR REALIZAR», «CONSENTIMIENTO INFORMADO: NO FIRMADO, FAMILIAR AUSENTE», «MIPRES: PENDIENTE DE DILIGENCIAR» ni «MIPRES No. 2026…» (el número del MIPRES en la fórmula no es el formato). Van con la frase de MG-02 y la nota «Revise».
+- **Los títulos de verdad que se bloqueaban, ahora sí se nombran:** partidos en dos renglones («DESCRIPCION» / «QUIRURGICA»), «HISTORIA CLINICA - EPICRISIS», «1. EPICRISIS», «EPICRISIS DE EGRESO» o un título en negrilla.
+- **El MIPRES hallado en otro archivo va «para revisar».** El índice no tiene un archivo propio para el MIPRES. Si el motor halla una hoja titulada MIPRES en el OPF, el escrito la nombra, pero el párrafo del MIPRES ya no termina en «POR LO ANTERIOR, SE SOLICITA LEVANTAR LA GLOSA». La nota «Revise» pide mirar esa hoja antes de radicar. En pantalla sale «Para revisar», sin decir «historia clínica». Lo propuso Claude; decide Yesid.
+- **La frase de la IA se corrige solo en su tramo.** Antes, al quitar una frase de la IA con un archivo o una página equivocados, se iba la oración entera: «… ARTÍCULO 2.5.3.4.2.4 DEL DECRETO 780 DE 2016, LA EPICRISIS OBRA EN …» quedaba «… ARTÍCULO 2.5.3.4.2.», que es otro artículo, y se perdía el fundamento de la Ley 1438 y la Res. 2284. Ahora el tramo equivocado («LA EPICRISIS OBRA EN … FACTURA.») se cambia en su sitio por la oración del motor; si el motor no halló ese documento, se quita solo ese tramo. Lo que va antes no se toca. Una cita correcta con el nombre entre comillas o con guiones ya no se borra.
+- **«Solo se nombra lo de Y:» se juzga por el archivo.** Ya no pasan «PÁGINAS 3 Y 4», «PÁGINA N.° 3», la frase sin «DE LOS SOPORTES RADICADOS CON LA FACTURA» ni «FOLIO 3 DEL ARCHIVO» con el PDF subido con el «+». Si el escrito nombra con página un archivo que no está en Y: sin decir que algo «obra» ahí, va a «Revise».
+- **El «NO RADICAR» se quita solo si el escrito final dice que la epicrisis obra en esa hoja.** Nombrar la hoja del HEV para otra cosa («TAL COMO CONSTA EN EL ARCHIVO HEV_…, PÁGINA 4, EL PACIENTE EGRESÓ…») ya no basta. Si alguna corrección de más adelante se llevara la oración, el «NO RADICAR» se queda. El panel de soportes usa la misma regla.
+- **El freno «EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ» ya no se calla** cuando se quita una frase de la IA: lee el escrito sin lo que de verdad puso el motor.
+
+**Que las últimas glosas del masivo también lean Y:.** Con 2 hilos y los 10 segundos contando mientras la glosa esperaba turno, el masivo con 8 filas a la vez dejaba 4 de 8 glosas leyendo 0, 10 u 11 de sus 25 PDF, y ofrecían una epicrisis que sí estaba. Ahora:
+- el lector tiene 8 hilos, y lo leído que está en memoria a la vez tiene un tope de 64 MB;
+- los 10 segundos empiezan cuando arranca la lectura de esa glosa, y la espera en la fila tiene un tope aparte de 10 segundos;
+- un error de tiempo del servidor en un PDF ya no deja sin leer los demás a la glosa que esperaba esa misma lectura.
+
+Leer cómo está armada cada página cuesta más. Los mismos 25 PDF de prueba de arriba (865 páginas) pasan de 1,7–1,8 s a 2,8–3,2 s, en disco local y dentro del tope de 10 s.
+
+Medido con la sonda del revisor (25 PDF a 0,15 s cada uno): 8 filas a la vez, 8 de 8 leen sus 25 PDF en 6,3 s; con 6 filas, 6 de 6; con «generar-lote», 5 de 5. Con el servidor sin contestar, cada fila termina en 3,6 a 4,6 s. Quedan 8 hilos del lector, ninguno de más.
+
+**El bot del Dispensario da exactamente lo mismo.** La regla nueva es solo de la pantalla. Con el corpus del revisor (220 PDF y 50.382 casos), la salida es idéntica byte a byte a la de antes de MP-13. Sus pruebas pasan sin tocarlas.
+
 #### LO QUE SIGUE
 - **El caso real.** En el PC, después de fusionar, en sesión normal:
   ```
@@ -107,3 +132,25 @@ Tres revisores leyeron el cambio buscando qué falla. Encontraron 16 cosas, y se
   - Pruebas nuevas: `tests/test_services/test_la_pantalla_no_cita_una_mencion.py` y `tests/test_services/test_la_lectura_de_y_no_estorba.py`, más 3 casos en la de Node. En `test_la_pantalla_nombra_el_soporte_con_su_pagina.py` se ajustaron los ayudantes a la lectura nueva: las páginas con renglones, los dobles que aceptan el plazo y el reloj simulado del tope de tiempo. Corridas contra la versión de antes del arreglo (el commit de MP-13), fallan 44 de las 49 nuevas o cambiadas. Las 5 que pasan son las que vigilan que nada cambie donde no debe: el bot, la red del MIPRES sin el dato, la glosa de término y la ratificada de una aseguradora, que sí leen Y:, y el remate con la epicrisis citada. Las del bot y el juego dorado no se tocaron.
   - Batería entera tras la revisión, en la copia aislada: `pytest -q -n 8` → 23.150 passed, 55 skipped, 0 failed (483,8 s). `ruff format --check .` y `ruff check . --select F,W6`, limpios. El juego dorado, igual y sin tocarlo.
   - En el navegador, con el motor de prueba: con el EPI escaneado, el remate ya no dice «ya lo nombra»; la epicrisis dentro del HEV sale en «Para revisar» con el remate azul; con el buscador armándose, «no se pudo buscar todavía». Sin errores en la página, en escritorio y en celular.
+- Segunda revisión en contra (28-10):
+  - `ubicacion_soportes.py`:
+    - `paginas_con_renglones` lee `get_text("dict")` (`_renglones_de`) y junta el renglón que sigue el párrafo (`_sigue_el_parrafo`, `_queda_abierto`). Sin los saltos, el texto es el mismo de `paginas_planas` (2.901 páginas comparadas);
+    - `_lo_titula` y `_es_titulo` reemplazan a `_abre_un_renglon`;
+    - `_para_revisar` (la epicrisis del HEV y el MIPRES fuera de un archivo propio) y `nota_para_revisar` según el caso;
+    - `_corregir_las_frases` reemplaza a `_sin_las_que_no_son_de_y` y a `_RE_FRASE_P117`. Se apoya en `_fin_de_frase`, `_inicio_de_frase`, `_inicio_del_sujeto`, `_cambiar_tramo` y `_otros_archivos`;
+    - `_archivo_comparable` y `_comparable` igualan comillas, guiones y guion bajo;
+    - `_ya_lo_nombra` exige el documento en la misma frase;
+    - `poner_las_citas` devuelve lo que puso el motor. `con_las_citas` queda igual por fuera;
+    - `sin_el_parrafo` acepta una lista, y `lo_que_suple(…, escrito=)`;
+    - `leer_los_radicados` y `ubicar_para_la_pantalla` llevan los nombres de los PDF de Y: (`nombres`, `archivos_en_y`);
+    - el lector: `HILOS_DEL_LECTOR = 8`, `ESPERA_EN_LA_FILA` (`GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS`), `TOPE_EN_VUELO_MB` (`GLOSA_NOMBRAR_SOPORTES_VUELO_MB`, `bytes_en_vuelo`). El plazo empieza en `_leer_en_el_lector`, y el `TimeoutError` del share en una lectura compartida sube como `OSError`.
+  - `glosa_service.py`: `poner_las_citas` en vez de `parrafo_que_agrega` + `con_las_citas` (el freno lee el escrito sin lo puesto); `lo_que_suple(…, escrito=dictamen)` antes de quitar el «NO RADICAR»; la red del MIPRES recibe `para_revisar`. No se agregó ninguna red.
+  - `reglas_casos_fno.parrafo_mipres(…, para_revisar=)`: sin él, igual que antes.
+  - `analizar.py`: el panel usa `lo_que_suple(…, escrito=resultado.dictamen)`.
+  - `static/index.html`: el renglón «Para revisar» dice «Hallado en otro archivo» si no es el HEV.
+  - Pruebas nuevas: `tests/test_services/test_la_pantalla_distingue_el_titulo_de_la_mencion.py` y `tests/test_services/test_la_frase_de_la_ia_se_corrige_en_su_sitio.py`, más 6 en `test_la_lectura_de_y_no_estorba.py` y 1 en la de Node. Contra el commit anterior fallan 49 de las 97 nuevas o cambiadas. Las que pasan vigilan lo que no debe cambiar: los 32 anchos en que la regla vieja ya acertaba, el bot, el texto igual al de siempre, los títulos que ya se hallaban y las pruebas que solo se adaptaron.
+  - Pruebas cambiadas, con su razón escrita en la prueba:
+    - en `test_folios_reales_en_pdf.py`, la hoja «MIPRES No 123» pasa a ser una hoja titulada MIPRES (el número de la fórmula ya no se cita);
+    - en `test_la_lectura_de_y_no_estorba.py`, «los lectores colgados» ocupa los 8 hilos, y el masivo con el share caído calienta el motor antes de medir (el primer análisis de cada proceso tardaba 13 s con 8 procesos en 4 núcleos).
+  - Las del bot y el juego dorado no se tocaron.
+  - Batería entera en la copia aislada: `pytest -q -n 8` → 23.243 passed, 55 skipped, 0 failed (444 s). `ruff format --check .` y `ruff check . --select F,W6`, limpios. El juego dorado, igual y sin tocarlo.

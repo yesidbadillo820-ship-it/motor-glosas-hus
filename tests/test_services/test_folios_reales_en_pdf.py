@@ -108,7 +108,9 @@ class TestUbicarLaPaginaReal:
         assert c["LA EPICRISIS"]["hallado"] is False
 
     def test_un_hallazgo_por_documento_el_primero_del_indice(self, expediente):
-        otro = _pdf(["EPICRISIS", "MIPRES No 123"])
+        # Una hoja titulada MIPRES. «MIPRES No 123» es el número en una fórmula, no
+        # el formato, y desde la segunda revisión del 28-10 no se cita.
+        otro = _pdf(["EPICRISIS", "MIPRES"])
         c = _citas(
             "NO SE ADJUNTA LA EPICRISIS NI EL MIPRES",
             ("soportes.pdf", expediente),
@@ -136,7 +138,7 @@ class TestLaFraseQueSeEscribe:
         assert c["oracion"] == "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA EPICRISIS."
 
     def test_con_varios_cada_uno_su_oracion(self, expediente):
-        otro = _pdf(["MIPRES No 123"])
+        otro = _pdf(["MIPRES"])  # titulada MIPRES (ver la prueba de arriba)
         u = us.ubicar_para_la_pantalla(
             "NO SE ADJUNTA LA EPICRISIS NI EL MIPRES",
             "SO0101",

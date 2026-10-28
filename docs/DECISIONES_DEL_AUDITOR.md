@@ -2531,6 +2531,15 @@ preguntarle a los PDF (MP-09).
     «NO RADICAR». Ahora esa nota no se cita, y el «NO RADICAR» se queda. Y si en
     Y: está el EPI, se nombra el EPI, no el HEV (P-124).
 
+    Segunda revisión en contra (28-10). La regla del renglón todavía dejaba pasar
+    una nota de egreso escrita como párrafo: el PDF la parte por el ancho, y en 32
+    de 225 anchos «EPICRISIS» quedaba al comienzo de un renglón. También pasaban
+    los campos «EPICRISIS: PENDIENTE POR REALIZAR» o «CONSENTIMIENTO INFORMADO: NO
+    FIRMADO». Ahora la pantalla lee cómo está armada la página y solo cuenta un
+    renglón que es el título (P-124). Y el «NO RADICAR» se quita solo si el
+    escrito final dice que la epicrisis obra en esa página: nombrar la hoja para
+    otra cosa no basta.
+
 - **MP-14 · Las pantallas abiertas se recargan solas cuando llega una versión
   nueva del motor.** Yesid, 28-10-2026: «como hacemos para que en todos los pc
   donde esten trabajando se les reinicie a la fuerza la pagina para que puedan
@@ -3901,9 +3910,30 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   - la historia clínica se nombra solo en el HEV. Sin HEV no se nombra: el
     encabezado «HISTORIA CLÍNICA» del OPF o del PDX no la hace historia clínica.
 
-  Lo que no se sabe sin un caso real: si en los PDF del HUS el título abre su
-  renglón. Si no lo abre («FORMATO MIPRES», «RESUMEN DE EPICRISIS»), la pantalla
-  no lo nombra y lo ofrece con la frase de MG-02, que es lo seguro.
+  Segunda revisión en contra del 28-10 (lo propuso Claude):
+  - «abre un renglón» quiere decir «es el título». La pantalla lee cómo arma
+    PyMuPDF la página (bloques, renglones, tamaño de letra y negrilla). Un
+    renglón que sigue el párrafo de arriba se le junta: así una nota partida por
+    el ancho («… SE ENTREGA» / «EPICRISIS, FORMULA MEDICA …») vuelve a ser una
+    sola frase. Es título el renglón que es el nombre del documento solo, o con
+    un calificativo corto sin «:», sin coma y sin verbo («EPICRISIS DE EGRESO»,
+    «CONSENTIMIENTO INFORMADO PARA PROCEDIMIENTO QUIRURGICO»). También con un
+    número o un rótulo corto delante («1. EPICRISIS», «HISTORIA CLINICA -
+    EPICRISIS»), y partido en dos renglones cortos («DESCRIPCION» /
+    «QUIRURGICA»). No es título un campo («EPICRISIS: PENDIENTE POR REALIZAR»,
+    «MIPRES: PENDIENTE DE DILIGENCIAR»), ni el número de un campo («MIPRES No.
+    2026…»), ni una lista («EPICRISIS Y FORMULA MEDICA»);
+  - **el MIPRES hallado fuera de un archivo propio** (el índice no tiene uno para
+    el MIPRES) se nombra, pero va «para revisar», como la epicrisis del HEV. El
+    párrafo del MIPRES no pide levantar la glosa con base en esa página. *Decide
+    Yesid si se queda así.*
+
+  Lo que no se sabe sin un caso real: si en los PDF del HUS el título va solo en
+  su renglón. Si no va («FORMATO MIPRES», «RESUMEN DE EPICRISIS»), o si una
+  lista de documentos entregados trae uno por renglón debajo de un encabezado sin
+  verbo («DOCUMENTOS DE EGRESO» / «EPICRISIS»), la pantalla se equivoca. En el
+  primer caso no lo nombra y lo ofrece con la frase de MG-02, que es lo seguro;
+  en el segundo lo nombraría, y por eso hace falta el caso real.
   *Mientras tanto:* así. *(27-10-2026 y 28-10-2026 · lo propuso Claude · confirma
   Yesid)*
 - **P-125 · Cuánto se lee de Y: en cada glosa.** Hasta 25 PDF, ninguno de más
@@ -3929,6 +3959,25 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   - cinco glosas de la misma factura a la vez leen cada PDF una vez (25 lecturas
     en vez de 100), y las cinco terminan;
   - la extemporánea y la ratificada de texto fijo no leen Y: (0,3 s; antes 3,9 s).
+  *(28-10-2026 · lo propuso Claude)*
+
+  Segunda revisión en contra del 28-10. Con 2 hilos, y con los 10 segundos
+  contando mientras la glosa esperaba turno, el masivo con 8 filas a la vez
+  dejaba la mitad de las glosas sin leer todos sus PDF. Con 25 PDF a 0,15 s cada
+  uno, 4 de 8 glosas leyeron 0, 10 u 11, y ofrecían una epicrisis que sí estaba
+  en Y:. Ahora:
+  - el lector tiene 8 hilos, la concurrencia del masivo;
+  - lo leído del servidor que se tiene en memoria a la vez tiene un tope de
+    64 MB (`GLOSA_NOMBRAR_SOPORTES_VUELO_MB`);
+  - los 10 segundos de cada glosa empiezan cuando arranca su lectura. La espera
+    en la fila tiene un tope aparte de 10 segundos
+    (`GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS`);
+  - un error de tiempo del servidor en un PDF cuenta como «no se pudo abrir»
+    también para la glosa que esperaba esa misma lectura, y sigue con los demás.
+
+  Leer cómo está armada cada página (P-124) cuesta más. Los mismos 25 PDF de
+  prueba (865 páginas) pasan de 1,7–1,8 s a 2,8–3,2 s, en disco local y dentro
+  del tope de 10 s.
   *(28-10-2026 · lo propuso Claude)*
 - **P-126 · Un soporte que está en Y: con su propio archivo, pero escaneado.**
   Si el EPI existe y no tiene capa de texto, no da página. Entonces el escrito

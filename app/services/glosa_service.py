@@ -15627,8 +15627,10 @@ class GlosaService:
         _citas_puestas = False
         _cups_del_texto = ""
         # Lo que `con_las_citas` le pone al escrito: el freno «Responde a otra
-        # cosa» lee el escrito sin eso (juzga lo que escribió la IA).
-        _parrafo_de_citas = ""
+        # cosa» lee el escrito sin eso (juzga lo que escribió la IA). Desde la
+        # segunda revisión del 28-10, la lista de lo que de verdad puso, medida
+        # sobre el escrito ya corregido (`poner_las_citas`).
+        _parrafo_de_citas: list[str] = []
 
         if argumento_fijo:
             pac_ia = "N/A"
@@ -19312,10 +19314,13 @@ class GlosaService:
                     # «APORTARÁ» o «OBRA ENTRE LOS SOPORTES DE ESTA RESPUESTA», que la
                     # contradecían en el mismo escrito. Sin el dato, como siempre.
                     _cita_mip = _ubic.cita_de(_ubicacion, "EL FORMATO MIPRES")
+                    # Segunda revisión del 28-10: el MIPRES hallado en otro archivo va
+                    # «para revisar» y el párrafo no pide levantar con esa página.
                     _parr_mip = _rcf.parrafo_mipres(
                         _con_mipres,
                         oracion=_cita_mip["oracion"] if _cita_mip else None,
                         hallado=bool(_cita_mip and _cita_mip.get("hallado")),
+                        para_revisar=bool(_cita_mip and _cita_mip.get("para_revisar")),
                     )
                     if _rcf.es_evasion_devolucion(arg_ia):
                         arg_ia = _parr_mip
@@ -19346,8 +19351,7 @@ class GlosaService:
             # repite. La ubicación no se inventa: sin página hallada no hay cita.
             try:
                 if arg_ia and _ubicacion:
-                    _parrafo_de_citas = _ubic.parrafo_que_agrega(arg_ia, _ubicacion)
-                    arg_ia, _notas_citas = _ubic.con_las_citas(
+                    arg_ia, _notas_citas, _parrafo_de_citas = _ubic.poner_las_citas(
                         arg_ia, _ubicacion, poner=_antes_de_la_peticion
                     )
                     _correcciones_previas.extend(_notas_citas)
@@ -20697,8 +20701,10 @@ class GlosaService:
                 # EPICRISIS dentro de otro archivo (el HEV), sin archivo EPI, y que
                 # el escrito ya nombra con su archivo y su página. Yesid: «Se
                 # quita, pero queda para revisar»: sin el «NO RADICAR», y con la
-                # nota que pide revisar esa página antes de radicar.
-                _suple = _ubic.lo_que_suple(_ubicacion) if _citas_puestas else {}
+                # nota que pide revisar esa página antes de radicar. Segunda
+                # revisión del 28-10: solo si el escrito, tal como quedó, dice que
+                # la epicrisis obra en esa página.
+                _suple = _ubic.lo_que_suple(_ubicacion, escrito=dictamen) if _citas_puestas else {}
                 if (
                     _faltan
                     and _suple

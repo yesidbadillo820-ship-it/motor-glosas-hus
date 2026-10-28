@@ -23784,8 +23784,13 @@ var renderSoportesCitados = function(sc){
                    : '<span class="sds-estado es-probado">Citado</span> ')
         + '<b>' + escHtml(c.documento) + '</b> → ' + escHtml(c.archivo || '')
         + ', página ' + escHtml(c.pagina)
+        // Segunda revisión del 28-10: «para revisar» también es el MIPRES hallado
+        // en otro archivo (no tiene uno propio en Y:); ahí no dice «historia clínica».
         + (revisar
-            ? '<div style="font-size:.74rem;color:var(--text)">Hallada dentro de la historia clínica: '
+            ? '<div style="font-size:.74rem;color:var(--text)">'
+              + (/^HEV[_ ]/i.test(String(c.archivo || ''))
+                  ? 'Hallada dentro de la historia clínica: '
+                  : 'Hallado en otro archivo, no en uno propio: ')
               + 'abra esa página y compruebe que es ' + escHtml(String(c.documento || '').toLowerCase())
               + ' de esta atención.</div>'
             : '')

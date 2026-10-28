@@ -279,6 +279,37 @@ class TestLoQueElEscritoCita:
         assert "compruebe que es la epicrisis de esta atención" in txt
         assert "#10b981" not in html, "sale con el borde verde de «resuelto»"
 
+    def test_el_mipres_en_otro_archivo_queda_para_revisar_sin_decir_historia(self, tmp_path):
+        """Segunda revisión del 28-10: el MIPRES hallado en una página del OPF (no hay
+        archivo propio del MIPRES en Y:) va «Para revisar». No está dentro de la
+        historia clínica, y el renglón no lo dice."""
+        opf = "OPF_900006037_HUS568235.pdf"
+        sc = {
+            "pdf_en_el_servidor": 1,
+            "pdf_leidos": 1,
+            "pdf_sin_texto": 0,
+            "motivo": None,
+            "citas": [
+                {
+                    "documento": "EL FORMATO MIPRES",
+                    "tipo": None,
+                    "hallado": True,
+                    "para_revisar": True,
+                    "archivo": opf,
+                    "pagina": 2,
+                    "como_se_hallo": "Título «MIPRES» en esa página",
+                    "oracion": "EL FORMATO MIPRES OBRA EN EL ARCHIVO OPF_900006037_HUS568235.PDF, "
+                    "PÁGINA 2, DE LOS SOPORTES RADICADOS CON LA FACTURA.",
+                }
+            ],
+        }
+        txt = _texto(_pintar(tmp_path, None, sc, solo_citados=True))
+        assert "Para revisar" in txt and "Citado" not in txt
+        assert opf in txt and "página 2" in txt
+        assert "historia clínica" not in txt
+        assert "Hallado en otro archivo" in txt
+        assert "compruebe que es el formato mipres de esta atención" in txt
+
     def test_sin_leer_ninguno_no_dice_que_no_se_hallo(self, tmp_path):
         """«Todavía no sé» no es «no está» (09-09): con el índice armándose, el
         servidor caído o el tiempo agotado no se buscó en nada."""
