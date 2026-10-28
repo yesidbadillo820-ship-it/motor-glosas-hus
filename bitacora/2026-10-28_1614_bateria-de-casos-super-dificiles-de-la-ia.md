@@ -49,14 +49,14 @@ Los casos, para pegarlos a mano: `docs/BATERIA_PRUEBA_IA_DIFICILES.md`.
 #### PENDIENTE
 - Que Yesid corra la batería en el PC y se califique con la misma regla de
   10 puntos del 28-10.
-- Cuatro preguntas nuevas en el registro, P-125 a P-128: el art. 57 en una
+- Cuatro preguntas nuevas en el registro, P-140 a P-143: el art. 57 en una
   glosa de soportes a tiempo, el art. 168 en una urgencia de ARL, el MIPRES y
   el valor objetado negativo.
 
 #### LO QUE SIGUE
 Lo que encontró la revisión en el motor. Cada punto trae la evidencia en el
 resultado de los revisores, y ninguno necesita una decisión de Yesid (lo que
-la necesita está en P-125 a P-128):
+la necesita está en P-140 a P-143):
 - **La regla del cobro doble y de las cantidades (MG-01) solo se enciende con
   ciertas palabras.** Se queda apagada con dos CUPS distintos para el mismo
   acto, con «ya fue cobrado en otra factura», con «la IPS cobra 10 y solo
@@ -120,6 +120,6 @@ la necesita está en P-125 a P-128):
   completos, sin repetir los de las otras baterías, facturas que no chocan, sin
   datos de pacientes, el .cmd, el documento al día y tres chequeos que separan
   el escrito bueno del malo (D08, D16 y D37).
-- **`docs/DECISIONES_DEL_AUDITOR.md`**: P-125 a P-128.
+- **`docs/DECISIONES_DEL_AUDITOR.md`**: P-140 a P-143.
 - El bot ya sabía correr la tercera batería desde el PR #1025 (`--bateria 3`,
   facturas HUS997…).

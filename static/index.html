@@ -2974,6 +2974,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
   border:0;border-radius:999px;background:var(--bg-subtle);font-size:.78rem}
 #p-analizar #pa-preview-vivo .pa-prev-row .value{font-weight:600}
 #p-analizar #pa-preview-vivo .pa-prev-row.pa-sin-dato{display:none}
+/* El aviso del valor objetado que parece bajo (28-10-2026): renglón entero. */
+#p-analizar #pa-preview-vivo .pa-prev-aviso{flex-basis:100%}
 
 /* Atajos debajo de la caja, como las sugerencias de Claude */
 .pa-accesos{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem;margin-top:.4rem}
@@ -23597,8 +23599,19 @@ function renderRiesgoRatificacion(r){
 //
 // Igual que con las tarifas, el motor ya tenía los tres datos y los horneaba
 // como HTML dentro del dictamen. Acá se pintan como lo que son.
-function renderEvidenciaSoportes(ev){
-  if(!ev) return '';
+function renderEvidenciaSoportes(ev, sc){
+  // 27-10-2026 (MP-13) — lo que el escrito cita de los soportes, con su archivo
+  // y su página (`renderSoportesCitados`, abajo). Sin el panel de siempre, va
+  // solo en una tarjeta mínima; sin los dos, no se pinta nada.
+  var citado = renderSoportesCitados(sc);
+  if(!ev){
+    if(!citado) return '';
+    // Sin el panel de siempre, la tarjeta entera es trabajo interno: no-print.
+    return '<div class="card-premium no-print" style="margin-top:1rem;padding:1rem 1.3rem;border:1px solid var(--border)">'
+      + '<div style="font-weight:800;letter-spacing:.04em;font-size:.78rem;text-transform:uppercase;'
+      + 'color:var(--text2)">📎 Los soportes de esta glosa</div>'
+      + citado + '</div>';
+  }
   var pide = ev.pide_la_causal || [];
   var hay = ev.hay_en_el_expediente || [];
   var adj = ev.se_adjunto_en_este_analisis || [];
@@ -23612,7 +23625,16 @@ function renderEvidenciaSoportes(ev){
   var noExig = ev.no_exigibles_contestados || [];
   // Sin nada que decir, no se estorba: una glosa de tarifas sin requisitos
   // de soporte y sin expediente indexado no necesita este recuadro.
-  if(!pide.length && !noLoVeo.length && !noExig.length && !hay.length && !adj.length && !ev.no_se_pudo_consultar) return '';
+  if(!pide.length && !noLoVeo.length && !noExig.length && !hay.length && !adj.length && !ev.no_se_pudo_consultar && !citado) return '';
+  // Con el soporte que exige la causal nombrado con su archivo y su página, el
+  // remate verde ya no le pide al auditor que lo nombre: lo nombró el motor.
+  // Revisión del 28-10: solo si lo citado es lo que exige la causal (por el tipo
+  // del índice). Con la epicrisis exigida y la historia clínica citada, decir
+  // «ya lo nombra» era falso: el escrito ofrecía la epicrisis.
+  var pideTipos = pide.map(function(x){ return x && x.tipo; });
+  var citasSc = (sc && sc.citas) || [];
+  var deLaCausal = function(c){ return !!(c && c.hallado && c.tipo && pideTipos.indexOf(c.tipo) >= 0); };
+  var yaCitado = citasSc.some(deLaCausal);
 
   var falta = faltan.length > 0;
   // Con documentos que el motor no puede verificar, el recuadro NO sale
@@ -23682,8 +23704,10 @@ function renderEvidenciaSoportes(ev){
   } else if(pide.length){
     remate = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#ecfdf5;'
       + 'border:1px solid #10b981;font-size:.85rem;color:#065f46">'
-      + '<b>Está el soporte que la causal exige.</b> Nómbrelo en el escrito con su '
-      + 'folio y su fecha: la entidad no discute lo que está señalado.'
+      + '<b>Está el soporte que la causal exige.</b> '
+      + (yaCitado
+          ? 'El escrito ya lo nombra con su archivo y su página (arriba, en «Lo que el escrito cita»). Compruébelo a ojo antes de radicar.'
+          : 'Nómbrelo en el escrito con su folio y su fecha: la entidad no discute lo que está señalado.')
       + '</div>';
   }
 
@@ -23715,11 +23739,96 @@ function renderEvidenciaSoportes(ev){
     + escHtml(ev.factura || '') + ' · lo que se exige, lo que hay y lo que falta.</div>'
     + '</div></div>'
     + '<div style="display:flex;gap:.6rem;flex-wrap:wrap">' + columnas + '</div>'
+    + citado
     + remate
     + noExigibles
     + '</div>'
   );
 }
+
+// ─── LO QUE EL ESCRITO CITA (MP-13, 27-10-2026) ──────────────────────
+// Yesid: «sí, también quiero que la pantalla nombre el archivo y la página».
+// El escrito nombra cada soporte que pide la glosa con el archivo y la página
+// donde el motor lo halló en los PDF radicados de la factura (P-117); lo que no
+// halló, lo ofrece («EL HOSPITAL PONE A DISPOSICIÓN…») y queda para revisar.
+// Aquí se ve renglón por renglón, antes del escrito, para comprobarlo a ojo.
+// No va en el papel (no-print): es trabajo interno, como «Revise». Solo
+// variables de color, para que se lea igual en modo oscuro. Va como «var … =
+// function»: las pruebas que corren el panel con Node lo cortan hasta la
+// siguiente «function» y así lo llevan consigo.
+//
+// 28-10-2026 — la pista del HEV. Yesid, «Solo lo seguro»: la epicrisis que solo
+// está como hoja dentro del HEV no se nombra en el escrito y el «NO RADICAR» se
+// queda; aquí se le dice dónde puede estar, para que él la revise.
+var renderPistaDelSoporte = function(p){
+  var paginas = (p && p.paginas) || [];
+  if(!paginas.length) return '';
+  var cuales = paginas.length === 1
+    ? 'página ' + escHtml(paginas[0])
+    : 'páginas ' + paginas.slice(0, -1).map(escHtml).join(', ') + ' y ' + escHtml(paginas[paginas.length - 1]);
+  return '<div style="font-size:.74rem;color:var(--text)">Puede estar en '
+    + escHtml(p.archivo || '') + ', ' + cuales
+    + ' (una hoja de la historia clínica): ' + (paginas.length === 1 ? 'revísela' : 'revíselas')
+    + '. Si es la de esta atención, nómbrela usted en el escrito.</div>';
+};
+var renderSoportesCitados = function(sc){
+  if(!sc) return '';
+  var citas = sc.citas || [];
+  if(!citas.length && !sc.motivo) return '';
+  // «Todavía no sé» no es «no está» (09-09): con el índice armándose, el
+  // servidor caído o el tiempo agotado no se buscó en ningún PDF.
+  var sinBuscar = !!sc.motivo && !Number(sc.pdf_leidos || 0);
+  var renglon = function(c){
+    if(c.hallado){
+      return '<li style="margin:.3rem 0">'
+        + '<span class="sds-estado es-probado">Citado</span> '
+        + '<b>' + escHtml(c.documento) + '</b> → ' + escHtml(c.archivo || '')
+        + ', página ' + escHtml(c.pagina)
+        + (c.como_se_hallo
+            ? '<div style="font-size:.74rem;color:var(--text3)">' + escHtml(c.como_se_hallo) + '</div>'
+            : '')
+        + '</li>';
+    }
+    return '<li style="margin:.3rem 0">'
+      + '<span class="sds-estado es-revisar">Para revisar</span> '
+      + '<b>' + escHtml(c.documento) + '</b>: '
+      + (sinBuscar ? 'no se pudo buscar todavía (vea abajo); el escrito lo '
+                   : 'no se halló en los PDF radicados; el escrito lo ')
+      + 'ofrece («EL HOSPITAL PONE A DISPOSICIÓN…»). Búsquelo antes de radicar.'
+      + renderPistaDelSoporte(c.pista)
+      + '</li>';
+  };
+  var lista = citas.length
+    ? '<ul style="list-style:none;margin:0;padding:0;font-size:.82rem;line-height:1.5;color:var(--text)">'
+      + citas.map(renglon).join('') + '</ul>'
+    : '';
+  // «Todavía no se sabe» o el tope de lectura: en «para revisar», nunca en el
+  // rojo de «falta».
+  var motivo = sc.motivo
+    ? '<div style="margin-top:.35rem;font-size:.8rem;color:var(--text)">'
+      + '<span class="sds-estado es-revisar">Para revisar</span> ' + escHtml(sc.motivo) + '</div>'
+    : '';
+  var total = Number(sc.pdf_en_el_servidor || 0);
+  var leidos = Number(sc.pdf_leidos || 0);
+  var escaneados = Number(sc.pdf_sin_texto || 0);
+  var pie = '';
+  if(total){
+    pie = 'Se buscó en ' + leidos + (leidos < total ? ' de ' + total : '')
+      + ' PDF radicados de la factura'
+      + (escaneados ? ' · ' + escaneados + (escaneados === 1 ? ' es escaneado y no da página'
+                                                             : ' son escaneados y no dan página') : '')
+      + '.';
+  } else if(!sc.motivo){
+    pie = 'La factura no tiene PDF en el servidor de radicación.';
+  }
+  return '<div class="no-print" style="margin-top:.6rem;background:var(--bg-card);'
+    + 'border:1px solid var(--border);border-radius:8px;padding:.6rem .75rem">'
+    + '<div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;'
+    + 'color:var(--text3);font-weight:700;margin-bottom:.35rem">Lo que el escrito cita</div>'
+    + lista + motivo
+    + (pie ? '<div style="margin-top:.35rem;font-size:.74rem;color:var(--text3)">' + escHtml(pie) + '</div>' : '')
+    + '</div>';
+};
 
 // ─── LA EVIDENCIA DE LA TARIFA ───────────────────────────────────────
 // 09-09-2026, pedido de Yesid: «que cuando analicen una glosa vean qué van a
@@ -24037,7 +24146,7 @@ function renderResult(d){
   // arma aquí, antes que el riesgo y la recomendación (pestaña «Por qué»).
   var evidencia = ''
     + renderEvidenciaTarifa(d.evidencia_tarifa)
-    + renderEvidenciaSoportes(d.evidencia_soportes);
+    + renderEvidenciaSoportes(d.evidencia_soportes, d.soportes_citados);
 
   var avisoCitasSinRevisar = ''
     +(_vc && _vc.verificado === false
@@ -35913,6 +36022,14 @@ function paRenderPreview(d){
       filas.push(paPrevRow('Lo cobrado contra lo pactado',
         (cif.relacion === 'IGUAL' ? 'Igual' : 'Menor') + ': según la propia glosa, no hay mayor valor cobrado', false));
     }
+  }
+  // 28-10-2026 (prueba a mano de Yesid, caso 2): «$ 640.00» para una resonancia
+  // se lee $ 640. La cifra se queda; si parece que le faltan los miles para ese
+  // CUPS, el servidor lo dice y aquí se pinta, con la palabra «Revise». No va al
+  // papel.
+  if(d.aviso_valor_objetado){
+    filas.push('<div class="pa-aviso pa-aviso-revisar pa-prev-aviso" role="status">⚠ '
+      + escHtml(d.aviso_valor_objetado) + '</div>');
   }
   detec.innerHTML = filas.join('');
 

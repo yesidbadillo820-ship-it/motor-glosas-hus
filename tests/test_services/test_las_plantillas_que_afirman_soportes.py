@@ -100,9 +100,13 @@ def test_sin_soportes_no_se_sirven(banco_hus):
     assert not any(e.startswith(_BANCO["SO-G10"][:80]) for e in ejemplos)
 
 
-def test_con_soportes_siguen_como_antes(banco_hus):
+def test_con_soportes_va_la_de_su_documento(banco_hus):
+    """Con soportes a la vista. Hasta el 28-10 se servían las tres SO más usadas
+    (SO-G01, SO-G02 y SO-G03), hablara la glosa de lo que hablara. Desde MG-14
+    (Yesid, 28-10-2026: «dale, arregla el 1 y el 2»), a una glosa por la
+    epicrisis le va la de la epicrisis."""
     ejemplos = _ejemplos(banco_hus, "SO0101", sin_soportes=False)
-    assert [e[:80] for e in ejemplos] == [_BANCO[c][:80] for c in ("SO-G01", "SO-G02", "SO-G03")]
+    assert [e[:80] for e in ejemplos] == [_BANCO["SO-G06"][:80]]
 
 
 def test_la_que_se_aparta_deja_su_lugar_a_la_siguiente(banco_hus):

@@ -251,10 +251,21 @@ class TestElCableadoNoSeSuelta:
             if isinstance(n, ast.Assign)
             and any(isinstance(t, ast.Name) and t.id == "_evidencia_leida" for t in n.targets)
         ]
-        assert len(asignaciones) == 1, "la evidencia debe armarse en un solo lugar"
-        expr = ast.unparse(asignaciones[0].value)
+        # 27-10-2026 (MP-13): la única suma permitida después es la página que
+        # ubicó el MOTOR en los PDF radicados (`paginas_como_evidencia`), que la
+        # IA también recibe en la oración lista. Nada que escriba la IA entra.
+        base = [a for a in asignaciones if "paginas_como_evidencia" not in ast.unparse(a.value)]
+        assert len(base) == 1, "la evidencia debe armarse en un solo lugar"
+        expr = ast.unparse(base[0].value)
         assert "contexto_pdf" in expr
         assert "texto_base" in expr
+        for otra in asignaciones:
+            if otra is base[0]:
+                continue
+            suma = ast.unparse(otra.value)
+            assert suma.startswith("_evidencia_leida + "), suma
+            assert "_ubic.paginas_como_evidencia(" in suma, suma
+        assert len(asignaciones) <= 2, "solo se suma la página que ubicó el motor"
 
 
 class TestLaInstruccionQueCausabaElFolioInventado:

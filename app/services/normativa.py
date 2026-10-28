@@ -277,9 +277,15 @@ NORMAS_VIGENTES: dict[str, dict] = {
         "vigente": True,
     },
     # Circulares
+    # 28-10-2026: decía «Subsanación de errores formales en facturación». El
+    # texto oficial (normograma de la Supersalud) trata de otra cosa.
     "CIRCULAR 030/2013": {
-        "nombre": "Circular 030 de 2013 (MINSALUD)",
-        "resumen": "Subsanación de errores formales en facturación. Aplica SOLO a errores formales (no a disputas de naturaleza del servicio).",
+        "nombre": "Circular Conjunta 030 de 2013 (MINSALUD y SUPERSALUD)",
+        "resumen": (
+            "Procedimiento de aclaración de cartera, depuración obligatoria de cuentas, pago "
+            "de facturación por prestación de servicios y recobros (reporte por PISIS, cruce "
+            "de información y compromisos de pago). No trata de las glosas."
+        ),
         "tipo": "CIRCULAR",
         "vigente": True,
     },

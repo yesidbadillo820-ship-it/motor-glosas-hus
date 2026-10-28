@@ -38,7 +38,7 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
     "SO": [
         {
             "contra": "La EPS alega que los soportes 'no son legibles' o 'no son suficientes'.",
-            "preanulacion": "SIN QUE SEA ADMISIBLE RECHAZAR SOPORTES QUE OBRAN EN EL EXPEDIENTE INSTITUCIONAL BAJO ARGUMENTOS DE LEGIBILIDAD O FORMATO, PUES LA HISTORIA CLÍNICA, QUE LA RESOLUCIÓN 1995 DE 1999 DEFINE COMO DOCUMENTO PRIVADO, OBLIGATORIO Y SOMETIDO A RESERVA, ES PRUEBA DOCUMENTAL IDÓNEA, Y LOS ERRORES FORMALES SON SUBSANABLES (CIRCULAR 030/2013).",
+            "preanulacion": "SIN QUE SEA ADMISIBLE RECHAZAR SOPORTES QUE OBRAN EN EL EXPEDIENTE INSTITUCIONAL BAJO ARGUMENTOS DE LEGIBILIDAD O FORMATO, PUES LA HISTORIA CLÍNICA, QUE LA RESOLUCIÓN 1995 DE 1999 DEFINE COMO DOCUMENTO PRIVADO, OBLIGATORIO Y SOMETIDO A RESERVA, ES PRUEBA DOCUMENTAL IDÓNEA.",
             "afirma_soportes": True,
         },
         {
@@ -93,10 +93,11 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
             "preanulacion": "SIN QUE SEA ADMISIBLE SUBSUMIR EL SERVICIO FACTURADO EN UN PAQUETE CONTRACTUAL QUE NO LO CONTEMPLA, PUES LA NATURALEZA DEL CUPS FACTURADO Y LA HISTORIA CLÍNICA (RES. 1995/1999) ACREDITAN SU INDEPENDENCIA.",
             "afirma_soportes": True,
         },
-        {
-            "contra": "La EPS pretende aplicar la Circular 030/2013 a disputas de naturaleza del servicio.",
-            "preanulacion": "LA CIRCULAR 030 DE 2013 APLICA TAXATIVAMENTE A ERRORES FORMALES SUBSANABLES, NO A DISPUTAS SOBRE LA NATURALEZA O EL ALCANCE DEL SERVICIO PRESTADO.",
-        },
+        # 28-10-2026: aquí iba «LA CIRCULAR 030 DE 2013 APLICA TAXATIVAMENTE A
+        # ERRORES FORMALES SUBSANABLES…». Esa circular es de aclaración de
+        # cartera y no dice nada de errores formales (texto oficial, normograma
+        # de la Supersalud). Se quitó sin reemplazo: no hay norma verificada que
+        # diga eso. Lo mismo con el final de la primera cláusula SO.
     ],
     "IN": [
         {

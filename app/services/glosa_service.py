@@ -25,7 +25,7 @@ from app.services import grabadora_glosas as _grab
 from app.services import uvb as _uvb
 from app.services.pagador_normalizer import nombra_otra_unidad as _nombra_otra_unidad
 from app.services.pagador_normalizer import nombre_visible as _nombre_visible
-from app.models.schemas import GlosaInput, GlosaResult
+from app.models.schemas import GlosaInput, GlosaResult, SoportesCitados
 from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_forma_de_cups
 from app.utils.parsers_glosa import cobrado_y_pactado_de_la_glosa as _cobrado_y_pactado
@@ -12564,10 +12564,22 @@ def _la_carga_habla_del_tema(texto: str, m: "re.Match[str]") -> bool:
 # SOPORTE QUE DEMUESTRE LA DUPLICIDAD», «LA CARGA DE LA PRUEBA DE LA SUPUESTA
 # DUPLICIDAD RECAE EN LA EPS» y «LA SUPUESTA DUPLICIDAD NO SE CORROBORA…
 # INEXISTENCIA DE PRUEBA DE DUPLICIDAD». Solo marca; no cambia el escrito.
+#
+# 28-10-2026 (prueba a mano de Yesid, caso 3, GL-6842, la misma glosa N18): el
+# escrito salió VALIDADO con «NO CONFIGURA DUPLICIDAD NI INCONSISTENCIA» (sin el
+# SE) y «LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS… NO SE CORROBORA» (lo que no se
+# corrobora es la facturación de dos, no «la duplicidad»). Es el mismo detector:
+# solo reconoce también esas dos formas.
 _DUPLICIDAD_NOMBRADA = r"(?:LA\s+)?(?:(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s+)?DUPLICIDAD"
 _RE_NIEGA_DUPLICIDAD = re.compile(
-    r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|SE\s+CONFIGURA))\s+"
+    r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|(?:SE\s+)?CONFIGURA))\s+"
     r"(?:NINGUNA\s+)?DUPLICIDAD|\bEVENTOS\s+INDEPENDIENTES\b"
+    # «LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS… NO SE CORROBORA» (28-10-2026).
+    # La negación va al final del tramo (`niega_al_final`): lo condicionado se
+    # mira delante de ella, no delante del comienzo (`donde_niega_la_duplicidad`).
+    r"|\b(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s+(?:DOBLE\s+)?(?:FACTURACI[OÓ]N|COBRO)\s+"
+    r"DE\s+(?:DOS|2)\b[^.;]{0,160}?(?P<niega_al_final>\bNO\s+SE\s+"
+    r"(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA)\b)"
     r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?"
     r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS)"
     r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
@@ -12597,6 +12609,31 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
 # otra mitad de la fórmula del 30-09. Solo cuenta el «si» de la misma oración.
 _RE_CONDICIONAL_DELANTE = re.compile(
     r"\b(?:SI(?!\s+BIEN\b)|EN\s+CASO\s+DE(?:\s+QUE)?)\b[^.;:,]*$", re.IGNORECASE
+)
+# 28-10-2026 (verificación de los arreglos de la prueba a mano). La fórmula que
+# pide MG-01 quedaba NO LISTO: «EL HOSPITAL VERIFICARÁ LA SUPUESTA FACTURACIÓN DE
+# DOS CONSULTAS EN SUS REGISTROS Y, SI NO SE ACREDITA UNA NOTA DE EVOLUCIÓN POR
+# CADA UNA, RECONOCERÁ EL VALOR». En la forma que niega al final del tramo
+# (`niega_al_final`), el «SI» queda DENTRO del tramo, y solo se miraba delante de
+# su comienzo. Esa forma, y solo esa, mira también el condicional que abre la
+# cláusula de la negación: detrás de una coma, de dos puntos o de una «Y» («Y,
+# SI…», «: SI…», «Y, DE CONFIRMARSE…», «Y, EN EL EVENTO EN QUE…»). Un «CUANDO»
+# pegado a lo que repite la glosa («…EL MISMO DÍA CUANDO SOLO HAY UNA NOTA… NO SE
+# CORROBORA») no abre una cláusula y no cuenta.
+#
+# La primera versión de este arreglo (37004611) tomó para todas las formas la
+# lista del freno del hecho sin la historia clínica, con 200 letras de ventana,
+# y dejó pasar negaciones que no son condicionales: «CUANDO EN REALIDAD NO EXISTE
+# DUPLICIDAD», «AUN CUANDO…», «EN EL EVENTO DE ATENCIÓN… NO EXISTE DUPLICIDAD», o
+# un «VERIFIQUE SI…» a más de 80 letras. Las demás formas siguen como el 30-09:
+# solo «SI» y «EN CASO DE», con 80 letras. Qué más cuenta como condicional en
+# MG-01 lo decide Yesid (P-136).
+_RE_CONDICIONAL_QUE_ABRE_LA_CLAUSULA = re.compile(
+    r"(?:[,:]|\bY\b)\s*,?\s*"
+    r"(?:SI(?!\s+BIEN\b)|EN\s+CASO\s+DE(?:\s+QUE)?|EN\s+EL\s+EVENTO\s+(?:EN|DE)\s+QUE"
+    r"|DE\s+(?:CONFIRMARSE|COMPROBARSE|VERIFICARSE|ACREDITARSE|PROBARSE|DEMOSTRARSE|"
+    r"ESTABLECERSE)|CUANDO(?!\s+(?:EN\s+REALIDAD|LO\s+CIERTO)\b))\b[^.;:,]*$",
+    re.IGNORECASE,
 )
 
 
@@ -12655,6 +12692,12 @@ def donde_niega_la_duplicidad(texto: str) -> "re.Match[str] | None":
     texto = texto or ""
     for m in _RE_NIEGA_DUPLICIDAD.finditer(texto):
         if _RE_CONDICIONAL_DELANTE.search(texto[max(0, m.start() - 80) : m.start()]):
+            continue
+        # «LA SUPUESTA FACTURACIÓN DE DOS… Y, SI NO SE ACREDITA…» (28-10-2026): el
+        # condicional que abre la cláusula de la negación, dentro del tramo.
+        if m.group("niega_al_final") and _RE_CONDICIONAL_QUE_ABRE_LA_CLAUSULA.search(
+            texto[m.start() : m.start("niega_al_final")]
+        ):
             continue
         if _la_carga_habla_del_tema(texto, m):
             return m
@@ -14810,6 +14853,37 @@ class GlosaService:
                 logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_pr}")
         _anio_del_plan = getattr(_primera_del_rips, "year", None)
 
+        # 27-10-2026 (MP-13) — LAS PÁGINAS DE LOS PDF RADICADOS DE LA FACTURA.
+        # Yesid: «sí, también quiero que la pantalla nombre el archivo y la
+        # página». El escrito nombra el soporte que pide la glosa con el archivo
+        # y la página donde está (P-117), y eso solo se sabe leyendo los PDF que
+        # tiene el índice de Y: (el texto recortado del contexto no trae las
+        # páginas). «Solo se nombra lo de Y:» (Yesid, 27-10): lo subido con el
+        # «+» no entra aquí. Se lee solo si la glosa pide un documento, en un
+        # hilo aparte, con topes y con caché, y ANTES de escribir en `self` (la
+        # nota de la fecha del servicio explica por qué). Nunca tumba el
+        # análisis: lo que no se pudo leer, el escrito lo ofrece.
+        # 28-10-2026 (revisión en contra): en el lector propio de
+        # `ubicacion_soportes`, no en el ejecutor que comparte el motor (una
+        # lectura lenta de Y: frenaba a las demás glosas, y el masivo la esperaba
+        # entera), y no si la glosa va por texto fijo (no usa lo leído).
+        _radicados = None
+        _factura_de_y = str(getattr(data, "numero_factura", "") or "").strip()
+        if (
+            _factura_de_y
+            and _ubic.esta_prendido()
+            and _ubic.hay_que_buscar(texto_base)
+            and not self._va_por_texto_fijo_de_seguro(texto_base, data)
+        ):
+            try:
+                _radicados = await _ubic.leer_sin_estorbar(_factura_de_y)
+            except Exception as _e_rad:  # noqa: BLE001 — sin páginas, se ofrece
+                logger.warning(
+                    f"[SOPORTES-PAGINAS] factura {_factura_de_y}: no se alcanzaron a leer "
+                    f"({type(_e_rad).__name__})"
+                )
+                _radicados = _ubic.sin_leer()
+
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
         # glosa (caso real: dropdown="DISPENSARIO MEDICO" militar pero la
@@ -15017,6 +15091,12 @@ class GlosaService:
             raise GlosaSinDatosError(MENSAJE_CONCEPTO_SIN_GLOSA)
 
         msg_tiempo, color_tiempo, dias = "Fechas no ingresadas", "bg-slate-500", 0
+        # 28-10-2026 (prueba a mano de Yesid, caso 6, GL-6845): sin las dos fechas,
+        # `dias` se queda en 0 para el semáforo, y ese 0 llegaba a la IA como «0 días
+        # hábiles (DENTRO DE TÉRMINOS)»: el escrito dijo «EL TRÁMITE SE REALIZÓ EN 0
+        # DÍAS HÁBILES DENTRO DEL PLAZO». A la IA solo van los días contados con las
+        # fechas del formulario; sin ellas, «Sin datos de fechas» (`build_user_prompt`).
+        _dias_para_la_ia: Optional[int] = None
         _ext_texto_det = None  # Ronda 32: extemporaneidad INFERIDA del texto
         # Aceptación parcial declarada por el propio hospital en el texto
         # pegado (05-08-2026). Señal para avisar, nunca para mover plata.
@@ -15035,6 +15115,7 @@ class GlosaService:
                     color_tiempo = "bg-amber-500"
                 else:
                     dias = dias_calc
+                    _dias_para_la_ia = dias_calc
                     # PLAZO LEGAL: 20 días hábiles para que la EPS formule glosa (Art. 57 Ley 1438/2011 + Dec. 4747/2007)
                     es_extemporanea = dias > DIAS_HABILES_LIMITE_EXTEMPORANEA
                     msg_tiempo = (
@@ -15099,34 +15180,7 @@ class GlosaService:
         # Ciclo de vida de la glosa (Caso J y regresión Caso Q, 02-09-2026).
         # Clasificar la etapa procesal —INICIAL / RATIFICACION / CONCILIACION—
         # para avisar al gestor con un badge y ajustar la defensa procesal.
-        _etapa_procesal = _rcf.clasificar_etapa_procesal(
-            texto_base, str(getattr(data, "etapa", "") or "")
-        )
-        # RUTEO A LA RATIFICACIÓN. «MANTIENE GLOSA», «se ratifica», «segunda
-        # instancia», «respuesta a conciliación» tienen que ir por la vía de
-        # ratificada (sostener la respuesta + exigir conciliación), NO tratarse
-        # como una glosa inicial de soportes. El Caso Q (SO0601 «MANTIENE
-        # GLOSA. EL HOSPITAL RESPONDIÓ FUERA DE TÉRMINOS») se respondía como si
-        # faltaran fotocopias. La ÚNICA excepción es la ratificación
-        # EXTEMPORÁNEA DE LA ENTIDAD: cuando las fechas radicación → recepción
-        # de la ratificación exceden el término, esa defensa de TIEMPO es la
-        # más fuerte y va al motor (caso SO0601 con fechas). Sin fechas que lo
-        # prueben, una ratificación es una ratificación.
-        _ratif_extemporanea = False
-        try:
-            _fx_rat = detectar_fechas_en_texto(texto_base)
-            _fr_rat = _fx_rat.get("fecha_radicacion")
-            _frat_rat = _fx_rat.get("fecha_ratificacion")
-            if _fr_rat and _frat_rat:
-                _dr_rat = self._calcular_dias_habiles(_fr_rat, _frat_rat)
-                _ratif_extemporanea = (
-                    _dr_rat is not None and _dr_rat > DIAS_HABILES_LIMITE_RATIFICACION
-                )
-        except Exception as _e_re:
-            logger.debug(f"[RATIF-EXTEMP] no evaluada: {_e_re}")
-        es_ratificacion = "RATIF" in str(data.etapa).upper() or (
-            _etapa_procesal != "INICIAL" and not _ratif_extemporanea
-        )
+        _etapa_procesal, es_ratificacion = self._etapa_y_ratificacion(texto_base, data)
         tiene_pdf = bool(contexto_pdf and len(contexto_pdf.strip()) > 0)
         # 09-10-2026 (revisión de la batería 1775d4c6) — UN SOLO «SIN SOPORTES».
         # Ni un soporte leído ni ninguno conocido en el servidor de radicación
@@ -15616,6 +15670,21 @@ class GlosaService:
         # del caso. Se arma en la rama de la IA; aquí se deja vacío para que
         # la regla ④ lo pueda consultar siempre.
         _aviso_expediente_vacio = ""
+        # 27-10-2026 (MP-13) — dónde está cada soporte que pide la glosa. Se arma
+        # en la rama de la IA; el texto fijo, la plantilla y la abstención no
+        # cambian. `_citas_puestas`: el escrito ya pasó por `con_las_citas`.
+        _ubicacion = None
+        _citas_puestas = False
+        _cups_del_texto = ""
+        # Lo que `con_las_citas` le pone al escrito: el freno «Responde a otra
+        # cosa» lee el escrito sin eso (juzga lo que escribió la IA). Desde la
+        # segunda revisión del 28-10, la lista de lo que de verdad puso
+        # (`poner_las_citas`).
+        _parrafo_de_citas: list[str] = []
+        # 28-10-2026 (Yesid: «Frenar, no corregir»): las frases de la IA con una
+        # ubicación que el motor no halló en Y:. El texto no se toca; al final el
+        # escrito queda NO LISTO con esas frases señaladas.
+        _ubicaciones_de_la_ia: list[dict] = []
 
         if argumento_fijo:
             pac_ia = "N/A"
@@ -16191,6 +16260,11 @@ class GlosaService:
                             cups_verificado = _m2.group(1)
                             break
 
+            # 27-10-2026 (MP-13): para ubicar el soporte se usa el CUPS de la
+            # glosa, no el de DGH, que puede ser el de otro servicio de la
+            # factura y haría citar la página de otro procedimiento (lo propuso
+            # Claude).
+            _cups_del_texto = cups_verificado or ""
             # 26-08-2026 — RESPALDO: el CUPS que DGH ya registró para esta
             # factura. El archivo de recepción no trae la columna, así que sin
             # esto el dictamen se queda sin poder nombrar el servicio. No se
@@ -16345,6 +16419,37 @@ class GlosaService:
             except Exception as _e_sop:
                 logger.debug(f"[SOPORTE-CON-NOMBRE] no inyectado: {_e_sop}")
 
+            # 27-10-2026 (MP-13) — DÓNDE ESTÁ CADA SOPORTE QUE PIDE LA GLOSA, COMO
+            # DATO. Python ubica el documento en los PDF radicados (la misma
+            # búsqueda del bot, P-117) y la IA recibe la oración lista: la de
+            # «… OBRA EN EL ARCHIVO …, PÁGINA n …» o, si no se halló, la de MG-02.
+            # Sin esto, la IA ofrecería lo que Python sí halló. Y la página entra
+            # a la evidencia del revisor de citas: la ubicó el motor, no la IA, y
+            # no puede salir como «FOLIO INVENTADO».
+            try:
+                _ubicacion = _ubic.ubicar_para_la_pantalla(
+                    texto_ia, codigo_det, _radicados, _cups_del_texto
+                )
+                if _ubicacion:
+                    system_prompt = (
+                        system_prompt + "\n\n" + _ubic.instruccion_para_la_ia(_ubicacion)
+                    )
+                    if _ubic.paginas_como_evidencia(_ubicacion):
+                        _evidencia_leida = (
+                            _evidencia_leida + "\n" + _ubic.paginas_como_evidencia(_ubicacion)
+                        )
+                    logger.info(
+                        f"[SOPORTES-PAGINAS] {codigo_det}: "
+                        + "; ".join(
+                            f"{c['documento']} → "
+                            + (f"{c['archivo']} p. {c['pagina']}" if c["hallado"] else "no hallado")
+                            for c in _ubicacion["citas"]
+                        )
+                    )
+            except Exception as _e_ubi:  # noqa: BLE001 — sin el dato, como antes
+                _ubicacion = None
+                logger.debug(f"[SOPORTES-PAGINAS] no ubicados: {_e_ubi}")
+
             user_prompt = build_user_prompt(
                 texto_glosa=texto_ia,
                 contexto_pdf=contexto_pdf,
@@ -16352,7 +16457,8 @@ class GlosaService:
                 eps=data.eps,
                 numero_factura=data.numero_factura,
                 numero_radicado=data.numero_radicado,
-                dias_habiles=dias,
+                # Sin las dos fechas, None: «Sin datos de fechas» (28-10-2026).
+                dias_habiles=_dias_para_la_ia,
                 es_extemporanea=es_extemporanea,
                 cups_verificado=cups_verificado or None,
                 valor_objetado=valor_raw,
@@ -16909,6 +17015,9 @@ class GlosaService:
                         sin_soportes=bool(_aviso_expediente_vacio) or _sin_soporte_alguno,
                         anio_del_servicio=getattr(_primera_del_rips, "year", None),
                         el_motor_pone_la_cuenta=_motor_con_cuenta,
+                        # 28-10-2026: el mismo día con que el revisor de citas
+                        # juzga el escrito; sin él, como antes.
+                        primer_dia_del_servicio=locals().get("_primera_del_rips"),
                     )
                 finally:
                     _db_fs.close()
@@ -17474,13 +17583,21 @@ class GlosaService:
                     # H07): sin la fecha del servicio, la ficha del contrato, para el
                     # freno de abajo. Es la misma que lee el recuadro del papel.
                     from app.services.contrato_sin_fecha import (
+                        con_la_fecha_que_falta as _con_la_fecha_sf,
                         es_ficha_sin_fecha as _es_ficha_sf_reintento,
                     )
 
                     try:
                         from app.services.glosa_ia_prompts import get_contrato as _get_ctr_sf
 
-                        _ficha_sf_ia = _get_ctr_sf(str(data.eps or ""), _fecha_servicio)
+                        # 28-10-2026 (caso 6 de la prueba a mano): también sin
+                        # ninguna fecha con el contrato de hoy vigente.
+                        _ficha_sf_ia = _con_la_fecha_sf(
+                            _get_ctr_sf(str(data.eps or ""), _fecha_servicio),
+                            _fecha_servicio,
+                            str(codigo_det or ""),
+                            str(texto_ia or texto_base or ""),
+                        )
                     except Exception as _e_sf:  # noqa: BLE001 — sin la ficha, sin el freno
                         logger.debug(f"[CONTRATO-SIN-FECHA] ficha no leída: {_e_sf}")
                         _ficha_sf_ia = None
@@ -18271,17 +18388,123 @@ class GlosaService:
                     NO_AFIRMAR_SIN_FECHA,
                     TARIFA_SIN_FECHA,
                 )
+                from app.services.glosa_ia_prompts import el_contrato_rige as _rige_v
                 from app.services.glosa_ia_prompts import get_contrato as _get_ctr_v
 
                 from app.services.glosa_ia_prompts import (
                     la_causal_toca_el_contrato as _toca_v,
                 )
 
-                _ficha_vig = _get_ctr_v(
-                    str(getattr(data, "eps", "") or ""),
-                    _fecha_servicio,
+                from app.services.contrato_sin_fecha import (
+                    con_la_fecha_que_falta as _con_la_fecha_v,
                 )
-                if _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
+                from app.services.contrato_sin_fecha import (
+                    es_ficha_sin_fecha as _es_sf_v,
+                )
+
+                # 28-10-2026 (caso 6 de la prueba a mano): sin ninguna fecha del
+                # servicio, la ficha va marcada aunque el contrato de hoy siga
+                # vigente; la leen la autocrítica, las redes del contrato y el freno
+                # del final (`es_ficha_sin_fecha`). El recuadro del papel, no, salvo
+                # la casilla que dice «sin contrato» (abajo).
+                _ficha_vig = _con_la_fecha_v(
+                    _get_ctr_v(
+                        str(getattr(data, "eps", "") or ""),
+                        _fecha_servicio,
+                    ),
+                    _fecha_servicio,
+                    str(locals().get("codigo_det") or ""),
+                    str(locals().get("texto_ia") or texto_base or ""),
+                )
+
+                # 09-10-2026 (batería 71cab92a, C07): sin fecha, la IA ya no
+                # recibe la ficha sino «NO AFIRMAR (FALTA LA FECHA…)», y eso
+                # devuelve en las casillas. Se pisan igual, pero no se anota
+                # que el dictamen afirmaba algo: no afirmó nada. Tampoco si
+                # devolvió lo mismo que va al papel.
+                def _no_afirmo(casilla: str) -> bool:
+                    _c = str(casilla or "").upper()
+                    return any(
+                        marca in _c
+                        for marca in (
+                            NO_AFIRMAR_SIN_FECHA,
+                            CONTRATO_SIN_FECHA,
+                            TARIFA_SIN_FECHA,
+                        )
+                    )
+
+                # 14-10-2026 (batería b5dd0fd1, H17 a) y 28-10-2026 (prueba a mano
+                # de Yesid, caso 3). En una causal que no toca el contrato ni la
+                # tarifa, el BLOQUE 1 le pide a la IA dejar vacías <contrato> y
+                # <tarifa> (MG-06), y el papel las llevaba igual cuando la IA no
+                # obedecía. Hasta el 28-10 el motor solo las vaciaba sin la fecha
+                # y con el contrato ya terminado (N15, FA0201 de COMPENSAR, salía
+                # «CONTRATO CON VIGENCIA TERMINADA» y «SE LIQUIDA A SOAT PLENO»).
+                # En el caso 3 (FA0201 de FAMISANAR, cobro doble) el contrato rige
+                # y el papel salió con «Contrato: SIN CONTRATO PACTADO», mientras
+                # la pantalla mostraba «Contrato vigente: CONTRATO
+                # S-13-1-03-1-04958». Ahora se vacían en toda causal que no toca
+                # el contrato, con fecha o sin ella: el recuadro dice lo mismo
+                # que el escrito, que en esa causal no habla del contrato.
+                #
+                # 14-10-2026 (R-05 de la revisión en contra): las dos casillas
+                # se vacían SIEMPRE, no solo cuando traen la marca. Si la IA
+                # escribía «CONTRATO CSS009-2024 VIGENTE», esa afirmación llegaba
+                # al recuadro del papel (MG-06).
+                _toca_la_causal = _toca_v(codigo_det, texto_ia or texto_base)
+                if not _toca_la_causal:
+                    # La nota, solo si la casilla afirmaba algo (un número, un
+                    # contrato vigente, que no lo hay, o una tarifa), no si decía
+                    # «NO APLICA».
+                    if any(
+                        not _no_afirmo(_c)
+                        and re.search(
+                            r"\d|VIGENTE|PACTAD|SOAT|UVB|%|CONTRATO", str(_c or "").upper()
+                        )
+                        for _c in (contrato_ia, tarifa_ia)
+                    ):
+                        _correcciones_previas.append(
+                            "El recuadro traía el contrato o la tarifa en una causal "
+                            "que no es de contrato ni de tarifa: esas casillas se "
+                            "dejaron vacías, como el escrito, que no habla del contrato."
+                        )
+                    contrato_ia = tarifa_ia = ""
+                elif _rige_v(_ficha_vig) and re.search(
+                    r"\bSIN\s+CONTRATO|\bNO\s+(?:EXISTE|HAY|MEDIA)\s+(?:UN\s+)?CONTRATO"
+                    r"|\bAUSENCIA\s+DE\s+CONTRATO",
+                    str(contrato_ia or "").upper(),
+                ):
+                    # 28-10-2026 (prueba a mano de Yesid, caso 3): en una causal de
+                    # contrato o de tarifa, la casilla no puede decir que no hay
+                    # contrato cuando el motor tiene el que rige y la pantalla lo
+                    # muestra: dice el de la ficha del motor, con su tarifa. Sin la
+                    # fecha y con el contrato terminado no se llega aquí: esa
+                    # ficha no rige y la casilla dice «NO DETERMINADO» (abajo).
+                    if _es_sf_v(_ficha_vig):
+                        # 28-10-2026 (al juntar los arreglos de la prueba a mano,
+                        # caso 6): sin ninguna fecha del servicio la ficha va
+                        # marcada (`con_la_fecha_que_falta`) y el escrito que afirma
+                        # la tarifa del contrato queda NO LISTO (MG-12). La casilla
+                        # tampoco la afirma: dice lo mismo que con el contrato
+                        # terminado, ni «sin contrato» ni la tarifa pactada.
+                        _numero_sf = str(_ficha_vig.get("numero") or "").strip()
+                        contrato_ia = CONTRATO_SIN_FECHA
+                        tarifa_ia = TARIFA_SIN_FECHA
+                        _correcciones_previas.append(
+                            "El recuadro decía que no hay contrato. El motor tiene el "
+                            f"contrato «{_numero_sf}» con esta entidad, pero sin la fecha "
+                            "del servicio no se sabe si cubría la atención: la casilla "
+                            f"dice «{CONTRATO_SIN_FECHA}»."
+                        )
+                    else:
+                        contrato_ia = str(_ficha_vig.get("numero") or "")
+                        tarifa_ia = str(_ficha_vig.get("tarifa") or "")
+                        _correcciones_previas.append(
+                            "El recuadro decía que no hay contrato, y el motor tiene el "
+                            "contrato que rige con esta entidad: la casilla dice "
+                            f"«{contrato_ia}», con su tarifa."
+                        )
+                elif _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
                     # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
                     # H17): «El recuadro dice "no determinado (falta la fecha del
                     # servicio)", sin liquidación.» Esta ficha solo se arma sin la
@@ -18292,59 +18515,11 @@ class GlosaService:
                     # contrato que terminó y lo que pactaba) lo sigue diciendo el
                     # aviso del auditor, «FALTA LA FECHA DEL SERVICIO…», que no se
                     # radica. Qué tarifa rige y la cuenta no cambian (MG-06, P-43).
+                    # La causal toca el contrato (la que no, ya se vació arriba): sin
+                    # la fecha las casillas dicen «NO DETERMINADO (FALTA LA FECHA
+                    # DEL SERVICIO)» (decisión de Yesid del 14-10, arriba).
                     _num_ficha = CONTRATO_SIN_FECHA
                     _tar_ficha = TARIFA_SIN_FECHA
-
-                    # 09-10-2026 (batería 71cab92a, C07): sin fecha, la IA ya no
-                    # recibe la ficha sino «NO AFIRMAR (FALTA LA FECHA…)», y eso
-                    # devuelve en las casillas. Se pisan igual, pero no se anota
-                    # que el dictamen afirmaba algo: no afirmó nada. Tampoco si
-                    # devolvió lo mismo que va al papel.
-                    def _no_afirmo(casilla: str) -> bool:
-                        _c = str(casilla or "").upper()
-                        return any(
-                            marca in _c
-                            for marca in (
-                                NO_AFIRMAR_SIN_FECHA,
-                                CONTRATO_SIN_FECHA,
-                                TARIFA_SIN_FECHA,
-                            )
-                        )
-
-                    # 14-10-2026 (batería b5dd0fd1, H17 a). En una causal que no
-                    # toca el contrato ni la tarifa (N15, FA0201 de COMPENSAR, sin
-                    # fecha) el recuadro del papel salía con «CONTRATO CON VIGENCIA
-                    # TERMINADA» y «SE LIQUIDA A SOAT PLENO»; con fecha, la misma
-                    # glosa sale sin esos renglones, porque el BLOQUE 1 pide dejarlos
-                    # vacíos. Ahora sale igual sin fecha (MG-06): no se pisan con la
-                    # ficha, y la marca para la IA, si la devolvió, no llega al
-                    # papel. En las causales de tarifa sin fecha las casillas dicen
-                    # «NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)» (decisión de
-                    # Yesid del 14-10, arriba).
-                    #
-                    # 14-10-2026 (R-05 de la revisión en contra): las dos casillas
-                    # se vacían SIEMPRE, no solo cuando traen la marca. Si la IA
-                    # escribía «CONTRATO CSS009-2024 VIGENTE», antes la ficha lo
-                    # tapaba y quedaba la nota de corrección; con el arreglo de
-                    # arriba esa afirmación llegaba al recuadro del papel, y sin
-                    # fecha el contrato no se da como vigente (MG-06). Es lo que
-                    # pide el BLOQUE 1 en esa causal: casillas vacías.
-                    _toca_la_causal = _toca_v(codigo_det, texto_ia or texto_base)
-                    if not _toca_la_causal:
-                        _num_ficha = _tar_ficha = ""
-                        # La nota, solo si la casilla afirmaba algo (un número, un
-                        # contrato vigente o una tarifa), no si decía «NO APLICA».
-                        if any(
-                            not _no_afirmo(_c)
-                            and re.search(r"\d|VIGENTE|PACTAD|SOAT|UVB|%", str(_c or "").upper())
-                            for _c in (contrato_ia, tarifa_ia)
-                        ):
-                            _correcciones_previas.append(
-                                "El recuadro traía el contrato o la tarifa en una causal "
-                                "que no es de contrato ni de tarifa, sin la fecha del "
-                                "servicio: esas casillas se dejaron vacías."
-                            )
-                        contrato_ia = tarifa_ia = ""
 
                     if _num_ficha and _num_ficha != contrato_ia:
                         if contrato_ia and not _no_afirmo(contrato_ia):
@@ -18628,16 +18803,15 @@ class GlosaService:
             # Headers Markdown al inicio de línea (### Título → Título)
             arg_ia = re.sub(r"(?m)^#{1,6}\s+", "", arg_ia)
 
-            # 10) Typos inventados por la IA (palabras que no existen)
-            _TYPOS_IA = {
-                r"\bSERJURAR\b": "ESTAR SUJETA A",
-                r"\bSERJUROS\b": "SUJETOS",
-                r"\bREINTEGRAMENTE\b": "ÍNTEGRAMENTE",
-                r"\bDISPUSIO\b": "DISPONE",
-                r"\bCONFIGURANDO\s+UN\s+INCUMPLIMIENTO\b": "CONFIGURA UN INCUMPLIMIENTO",
-            }
-            for pat, repl in _TYPOS_IA.items():
-                arg_ia = re.sub(pat, repl, arg_ia, flags=re.IGNORECASE)
+            # 10) Typos inventados por la IA (palabras que no existen).
+            # 28-10-2026 (prueba a mano de Yesid, caso 1, «ERRORES FORMLES»): la
+            # lista fija de este paso se mudó a `palabras_mal_escritas`, con las
+            # erratas que se vieron de verdad en los escritos (FORMLES, SULETORIA…),
+            # cada una con dónde se vio. Nada generado: la verificación del 28-10
+            # mostró que generarlas cambiaba palabras que existen («HA RESTADO» →
+            # «HA PRESTADO»). Es el mismo paso, no una red nueva. El auditor ve lo
+            # que se cambió.
+            arg_ia = self._corregir_palabras_del_escrito(arg_ia, _correcciones_previas)
 
             # 10b) Sanitizer global: eliminar "injustificado/a/os/as" en
             # todas sus formas (directiva ESE HUS mayo 2026 — Yesid).
@@ -18975,6 +19149,12 @@ class GlosaService:
                                         f"({len(_defectos)} defectos corregidos) "
                                         f"via {_modelo_refinado}"
                                     )
+                                    # 28-10-2026: el paso 10 (las palabras mal
+                                    # escritas) le faltaba a esta lista, y la
+                                    # errata puede llegar en la versión reescrita.
+                                    arg_ia = self._corregir_palabras_del_escrito(
+                                        arg_ia, _correcciones_previas
+                                    )
                             else:
                                 # 08-10-2026: antes se descartaba en silencio.
                                 logger.warning(
@@ -19257,7 +19437,17 @@ class GlosaService:
             try:
                 if arg_ia and _rcf.glosa_exige_mipres(texto_base):
                     _con_mipres = _rcf.hay_mipres_en_soportes(contexto_pdf or "")
-                    _parr_mip = _rcf.parrafo_mipres(_con_mipres)
+                    # 28-10-2026 (MP-13, revisión en contra): con el dato de Y:, el
+                    # párrafo dice lo mismo que la frase de P-117 que va más abajo
+                    # (la oración del archivo y la página, o la de MG-02), en vez de
+                    # «APORTARÁ» o «OBRA ENTRE LOS SOPORTES DE ESTA RESPUESTA», que la
+                    # contradecían en el mismo escrito. Sin el dato, como siempre.
+                    _cita_mip = _ubic.cita_de(_ubicacion, "EL FORMATO MIPRES")
+                    _parr_mip = _rcf.parrafo_mipres(
+                        _con_mipres,
+                        oracion=_cita_mip["oracion"] if _cita_mip else None,
+                        hallado=bool(_cita_mip and _cita_mip.get("hallado")),
+                    )
                     if _rcf.es_evasion_devolucion(arg_ia):
                         arg_ia = _parr_mip
                         _correcciones_previas.append(
@@ -19275,31 +19465,33 @@ class GlosaService:
             except Exception as _e_mip:
                 logger.debug(f"[MIPRES] no aplicada: {_e_mip}")
 
-            # 03-09-2026 (V2, Pilar 3) — EL FOLIO EXACTO, NO «ESTÁ ADJUNTO».
-            # Decir «la epicrisis está adjunta» no prueba nada: al auditor de la
-            # EPS le toca buscarla. Acá Python abre los PDF, encuentra el
-            # documento que la glosa echa de menos y el escrito cita el folio
-            # REAL donde está. Si no aparece en ningún folio, no se cita nada:
-            # la ubicación no se inventa.
+            # 27-10-2026 (MP-13, P-117) — EL SOPORTE SE NOMBRA CON SU ARCHIVO Y SU
+            # PÁGINA. Reemplaza la red del 03-09 (V2, «EL SOPORTE REQUERIDO SE
+            # ENCUENTRA ÍNTEGRAMENTE VISIBLE … EN EL FOLIO n DEL ARCHIVO ADJUNTO»):
+            # decía «adjunto» sin que nada se adjuntara, solo miraba lo subido con
+            # el «+» y su folio salía como inventado en la revisión de citas. Rige
+            # lo que escogió Yesid el 27-10: lo hallado se nombra («… OBRA EN EL
+            # ARCHIVO …, PÁGINA n, DE LOS SOPORTES RADICADOS CON LA FACTURA.»); lo
+            # que no, se ofrece con la frase de MG-02 y queda para revisar. Si a la
+            # oración le falta, se pone antes de la petición; si ya está, no se
+            # repite. La ubicación no se inventa: sin página hallada no hay cita.
+            # Lo que escribió la IA no se toca (Yesid, 28-10: «Frenar, no
+            # corregir»): una ubicación suya que el motor no halló en Y: se anota
+            # aquí y frena al final. Un folio del mapa del auditor forense lo halló
+            # el motor (regla 8.septdecies; cuarta revisión del 28-10, P-129).
             try:
-                _docs_pedidos = _ubic.documentos_que_pide_la_glosa(texto_base)
-                _pdfs_crudos = list(pdfs_raw_para_multimodal or [])
-                if arg_ia and _docs_pedidos and _pdfs_crudos:
-                    _hallazgos = _ubic.ubicar_documentos(_pdfs_crudos, _docs_pedidos)
-                    _parr_folio = _ubic.parrafo_ubicacion_soportes(_hallazgos)
-                    if _parr_folio and "ÍNTEGRAMENTE VISIBLE" not in arg_ia.upper():
-                        arg_ia = arg_ia.rstrip() + " " + _parr_folio
-                        _correcciones_previas.append(
-                            "Ubiqué en los PDF el soporte que la entidad echa de menos y el "
-                            "escrito ahora cita el folio exacto: "
-                            + "; ".join(
-                                f"{h['documento']} → folio {h['folio']} de {h['archivo']}"
-                                for h in _hallazgos[:3]
-                            )
-                        )
-                        logger.info(f"[FOLIOS-REALES] {_hallazgos}")
-            except Exception as _e_fol:
-                logger.debug(f"[FOLIOS-REALES] no aplicada: {_e_fol}")
+                if arg_ia and _ubicacion:
+                    _del_forense = _ubic.folios_del_forense(_evidencia_leida)
+                    _ubicaciones_de_la_ia = _ubic.ubicaciones_sin_hallar(
+                        arg_ia, _ubicacion, _del_forense
+                    )
+                    arg_ia, _notas_citas, _parrafo_de_citas = _ubic.poner_las_citas(
+                        arg_ia, _ubicacion, poner=_antes_de_la_peticion, folios_forense=_del_forense
+                    )
+                    _correcciones_previas.extend(_notas_citas)
+                    _citas_puestas = True
+            except Exception as _e_cit:  # noqa: BLE001 — sin la garantía, como lo escribió la IA
+                logger.debug(f"[SOPORTES-PAGINAS] citas no puestas: {_e_cit}")
 
             arg_limpio = arg_ia.replace("<br/>", " ").replace("*", "")
             # Ronda 17 (26-jun-2026): aplicar normalización de MAYÚSCULAS
@@ -19456,7 +19648,7 @@ class GlosaService:
                     contexto_pdf=contexto_pdf or "",
                     numero_factura=data.numero_factura,
                     numero_radicado=data.numero_radicado,
-                    dias_habiles=dias,
+                    dias_habiles=_dias_para_la_ia,
                     es_extemporanea=es_extemporanea,
                     es_ratificacion=es_ratificacion,
                     tono=getattr(data, "tono", "conciliador") or "conciliador",
@@ -19483,6 +19675,43 @@ class GlosaService:
                     + _mc_secciones
                     + _mc.construir_nota_fallidos_html(_mc_fallidos)
                 )
+                # 28-10-2026 (MP-13, cuarta revisión en contra). La sección de cada
+                # código adicional la escribe otra llamada a la IA, con los nombres
+                # de los PDF de Y: a la vista, y su ubicación pasa por el mismo freno
+                # («Frenar, no corregir»): se juzga contra lo que el motor halló para
+                # el principal y para ese código, con el CUPS de su pedazo. No se mira
+                # el dictamen entero: la «RELACIÓN DE SOPORTES APORTADOS» nombra los
+                # PDF y frenaría sin razón.
+                try:
+                    if _mc_secciones and _radicados:
+                        _de_cada_codigo = []
+                        for _c_mc in _mc_adicionales:
+                            _t_mc = (
+                                _mc.tramo_del_codigo(texto_base, _c_mc, codigos_detectados)
+                                or texto_base
+                            )
+                            _de_cada_codigo.append(
+                                _ubic.ubicar_para_la_pantalla(
+                                    _t_mc, _c_mc, _radicados, _mc.cups_del_tramo(_t_mc)
+                                )
+                            )
+                        _u_mc = _ubic.para_el_freno(_ubicacion, *_de_cada_codigo)
+                        _de_las_secciones = _ubic.ubicaciones_sin_hallar(
+                            _ubic.texto_del_html(_mc_secciones),
+                            _u_mc,
+                            _ubic.folios_del_forense(_evidencia_leida),
+                        )
+                        if _de_las_secciones:
+                            _ubicaciones_de_la_ia = _ubicaciones_de_la_ia + _de_las_secciones
+                            _correcciones_previas = list(
+                                locals().get("_correcciones_previas") or []
+                            )
+                            _correcciones_previas += [
+                                _ubic.nota_de_ubicacion_sin_hallar(x, _u_mc)
+                                for x in _de_las_secciones
+                            ]
+                except Exception as _e_ub_mc:  # noqa: BLE001 — sin freno, como antes
+                    logger.debug(f"[SOPORTES-PAGINAS] secciones sin juzgar: {_e_ub_mc}")
                 if _mc_fallidos:
                     logger.warning(
                         f"[MULTI-CODIGO] códigos sin sección automática: {_mc_fallidos} "
@@ -20091,7 +20320,13 @@ class GlosaService:
                             contexto_de_los_cups_del_texto as _liq_ref,
                         )
 
-                        _referencia = _liq_ref(str(getattr(data, "tabla_excel", "") or ""))
+                        # 28-10-2026 (prueba a mano de Yesid, caso 4): la referencia
+                        # escrita para Cartera, de usted, y completa. Antes era la
+                        # que recibe la IA («úsalo como referencia»), cortada a los
+                        # 400 caracteres: terminaba en «…ESE HUS,».
+                        _referencia = _liq_ref(
+                            str(getattr(data, "tabla_excel", "") or ""), para_el_auditor=True
+                        )
                     except Exception:  # noqa: BLE001 — sin la referencia, el aviso igual
                         _referencia = ""
                     dictamen = dictamen.rstrip() + (
@@ -20106,8 +20341,14 @@ class GlosaService:
                         "rige, las UVB o la multiplicación y el total, y compárelos con lo "
                         "facturado. Es un dato que falta, no un error del escrito."
                         + (
-                            "<br><b>Como referencia, el tarifario oficial da:</b> "
-                            + _esc_lq(" ".join(str(_referencia).split())[:400])
+                            "<br><b>Como referencia, el tarifario oficial da:</b><br>"
+                            # Renglón por renglón y sin cortar: un recorte por
+                            # caracteres deja la frase a medias.
+                            + "<br>".join(
+                                _esc_lq(" ".join(_renglon.split()))
+                                for _renglon in str(_referencia).splitlines()
+                                if _renglon.strip()
+                            )
                             if _referencia
                             else ""
                         )
@@ -20162,7 +20403,12 @@ class GlosaService:
                 _reclamo_eps = lo_que_echa_de_menos(str(getattr(data, "tabla_excel", "") or ""))
                 if not _defensa_de_la_ia:
                     _reclamo_eps = {}
-                _argumento_eps = _solo_texto_argumento(dictamen) or ""
+                # 27-10-2026 (MP-13): sin la frase que puso el motor para nombrar
+                # el soporte. Trae las palabras de la objeción («… LA EPICRISIS»),
+                # y un escrito que se iba por otro lado salía LISTO.
+                _argumento_eps = _ubic.sin_el_parrafo(
+                    _solo_texto_argumento(dictamen) or "", _parrafo_de_citas
+                )
                 if _reclamo_eps and not el_escrito_contesta(_argumento_eps, _reclamo_eps):
                     _por_que = por_que_no_contesta(_argumento_eps, _reclamo_eps)
                     dictamen = dictamen.rstrip() + (
@@ -20634,6 +20880,10 @@ class GlosaService:
                 _faltan = self._falta_el_soporte_de_la_causal(
                     str(getattr(data, "numero_factura", "") or ""), str(codigo_det or "")
                 )
+                # 28-10-2026 (MP-13). La epicrisis que solo está como hoja dentro
+                # del HEV ya no quita el «NO RADICAR» (Yesid, 28-10: «Solo lo
+                # seguro»; reemplaza el «Se quita, pero queda para revisar» del
+                # 27-10): sale en la pantalla como pista y él la confirma.
                 if _faltan:
                     _lista = _faltan[0] if len(_faltan) == 1 else " o ".join(_faltan)
                     logger.warning(
@@ -20648,6 +20898,23 @@ class GlosaService:
                     )
             except Exception as _e_fs:
                 logger.debug(f"[FALTA-SOPORTE] aviso no aplicado: {_e_fs}")
+
+            # 28-10-2026 (MP-13) — UNA UBICACIÓN QUE EL MOTOR NO HALLÓ EN Y:.
+            # Yesid: «Frenar, no corregir». La IA escribió un archivo, una página o
+            # un folio que no es lo que el motor halló en los PDF radicados. El
+            # texto no se toca: el escrito queda NO LISTO con esas frases
+            # señaladas, con el freno que ya existía para un dato que el motor no
+            # pudo confirmar. Solo las que siguen en el escrito final.
+            try:
+                _sin_hallar = _ubic.siguen_en_el_escrito(_ubicaciones_de_la_ia, dictamen)
+                if _sin_hallar:
+                    logger.warning(
+                        f"[SOPORTES-PAGINAS] {codigo_det}: {len(_sin_hallar)} ubicación(es) de "
+                        "la IA que el motor no halló en Y: — NO LISTO, sin tocar el texto"
+                    )
+                    dictamen = dictamen.rstrip() + "\n\n" + _ubic.aviso_de_ubicaciones(_sin_hallar)
+            except Exception as _e_ub:
+                logger.debug(f"[SOPORTES-PAGINAS] freno de ubicaciones no aplicado: {_e_ub}")
 
             # 29-09-2026 (GL-4675) — EL TEXTO DEL 17-09 SE RADICA COMPLETO O NO SE RADICA.
             # Lo que el texto no puede probar solo, el gestor lo completa antes:
@@ -22648,6 +22915,13 @@ class GlosaService:
                 if tipo_glosa == "SO_FACTURA_DE_COMPRA" and _fijo_compra
                 else None
             ),
+            # 27-10-2026 (MP-13): lo que el escrito cita de los soportes, para la
+            # pantalla. Solo si el escrito pasó por `con_las_citas`.
+            soportes_citados=(
+                SoportesCitados.model_validate(_ubicacion)
+                if _citas_puestas and _ubicacion
+                else None
+            ),
         )
         # Memoria (Render Free 512 MB): el análisis dejó en memoria PDFs
         # decodificados, prompts grandes, y caché de respuestas IA. Si no
@@ -23160,6 +23434,76 @@ class GlosaService:
                 return f"$ {int(round(valor_letras)):,}".replace(",", ".")
         return "$ 0.00"
 
+    def _etapa_y_ratificacion(self, texto_base: str, data) -> tuple[str, bool]:
+        """La etapa procesal y si la glosa va por la vía de ratificada.
+
+        Ciclo de vida de la glosa (Caso J y regresión Caso Q, 02-09-2026).
+        Clasificar la etapa procesal —INICIAL / RATIFICACION / CONCILIACION—
+        para avisar al gestor con un badge y ajustar la defensa procesal.
+
+        RUTEO A LA RATIFICACIÓN. «MANTIENE GLOSA», «se ratifica», «segunda
+        instancia», «respuesta a conciliación» tienen que ir por la vía de
+        ratificada (sostener la respuesta + exigir conciliación), NO tratarse
+        como una glosa inicial de soportes. El Caso Q (SO0601 «MANTIENE
+        GLOSA. EL HOSPITAL RESPONDIÓ FUERA DE TÉRMINOS») se respondía como si
+        faltaran fotocopias. La ÚNICA excepción es la ratificación
+        EXTEMPORÁNEA DE LA ENTIDAD: cuando las fechas radicación → recepción
+        de la ratificación exceden el término, esa defensa de TIEMPO es la
+        más fuerte y va al motor (caso SO0601 con fechas). Sin fechas que lo
+        prueben, una ratificación es una ratificación.
+
+        28-10-2026: salió de `analizar` para que la lectura de Y: (MP-13), que va
+        antes, sepa con la misma cuenta si la glosa va por texto fijo. Solo lee.
+        """
+        _etapa_procesal = _rcf.clasificar_etapa_procesal(
+            texto_base, str(getattr(data, "etapa", "") or "")
+        )
+        _ratif_extemporanea = False
+        try:
+            _fx_rat = detectar_fechas_en_texto(texto_base)
+            _fr_rat = _fx_rat.get("fecha_radicacion")
+            _frat_rat = _fx_rat.get("fecha_ratificacion")
+            if _fr_rat and _frat_rat:
+                _dr_rat = self._calcular_dias_habiles(_fr_rat, _frat_rat)
+                _ratif_extemporanea = (
+                    _dr_rat is not None and _dr_rat > DIAS_HABILES_LIMITE_RATIFICACION
+                )
+        except Exception as _e_re:
+            logger.debug(f"[RATIF-EXTEMP] no evaluada: {_e_re}")
+        es_ratificacion = "RATIF" in str(data.etapa).upper() or (
+            _etapa_procesal != "INICIAL" and not _ratif_extemporanea
+        )
+        return _etapa_procesal, es_ratificacion
+
+    def _va_por_texto_fijo_de_seguro(self, texto_base: str, data) -> bool:
+        """¿Ya se sabe, antes de leer Y:, que esta glosa va por texto fijo?
+
+        28-10-2026 (MP-13, revisión en contra): la extemporánea y la ratificada se
+        contestan con su texto fijo, que no nombra soportes, y aun así leían los PDF
+        de la factura en Y: (3,9 s en vez de 0,3 s con 25 PDF; con el share lento,
+        hasta 15 s por glosa). Con la misma cuenta de más abajo, sin escribir en
+        `self` ni esperar nada. Ante la duda, se lee (como antes):
+        - la ratificada de una aseguradora va al análisis, y la entidad del
+          formulario puede corregirse con la del texto más abajo: si cualquiera de
+          las dos es una aseguradora, se lee;
+        - la extemporánea, solo con las dos fechas del formulario (las del texto
+          no cambian el dictamen de fondo).
+        """
+        _, es_ratificacion = self._etapa_y_ratificacion(texto_base, data)
+        if es_ratificacion:
+            return not (
+                _ratificada_va_al_analisis(str(getattr(data, "eps", "") or ""))
+                or _ratificada_va_al_analisis(texto_base)
+            )
+        fr, frec = getattr(data, "fecha_radicacion", None), getattr(data, "fecha_recepcion", None)
+        if not (fr and frec):
+            return False
+        try:
+            dias = self._calcular_dias_habiles(str(fr), str(frec))
+        except Exception:  # noqa: BLE001 — sin la cuenta, se lee
+            return False
+        return dias is not None and dias > DIAS_HABILES_LIMITE_EXTEMPORANEA
+
     def _calcular_dias_habiles(self, f1, f2) -> Optional[int]:
         """Días hábiles entre f1 y f2 (strings ISO "YYYY-MM-DD...").
 
@@ -23255,6 +23599,16 @@ class GlosaService:
         ),
         "comprobante_recibido_cobro": ("Comprobante de recibido de cobro", "Res. 2284/2023"),
         "furips": ("FURIPS", "Circular 022/2023"),
+        # 28-10-2026: el indexador ya reconoce el DQX y el RAN (antes «otro», y la
+        # fila salía con el nombre del archivo). Norma: la del Anexo 1 vigente.
+        "descripcion_quirurgica": (
+            "Descripción quirúrgica",
+            "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024)",
+        ),
+        "registro_anestesia": (
+            "Registro de anestesia",
+            "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024)",
+        ),
         # 27-08-2026 — ESTOS CUATRO CITABAN UNA NORMA DEROGADA.
         # Decían «Res. 3047/2008 Anexo 5», y esa resolución está derogada
         # desde el 1 de abril de 2026 por el artículo 20 de la Res. 2335 de
@@ -23351,6 +23705,12 @@ class GlosaService:
                 "factura_electronica": "la factura electrónica",
                 "rips": "los RIPS",
                 "cuv": "el CUV",
+                # 28-10-2026: las causales de soportes que nombran su documento.
+                "descripcion_quirurgica": "la descripción quirúrgica",
+                "registro_anestesia": "el registro de anestesia",
+                "pdx": "el resultado de los procedimientos de apoyo diagnóstico",
+                "otros_procedimientos": "la orden o prescripción facultativa",
+                "comprobante_recibido_cobro": "el comprobante de recibido del usuario",
             }
             return [nombres.get(p, p) for p in pedidos]
         except Exception as e:  # noqa: BLE001 — sin índice no se acusa
@@ -23487,6 +23847,27 @@ class GlosaService:
                 f"<td {celda}>{norma}</td></tr>"
             )
         return filas, len(soportes), ""
+
+    @staticmethod
+    def _corregir_palabras_del_escrito(texto: str, correcciones: list[str]) -> str:
+        """El paso 10 de la limpieza del escrito de la IA: las palabras mal escritas.
+
+        28-10-2026 (prueba a mano de Yesid, caso 1, «ERRORES FORMLES»). Ver
+        `palabras_mal_escritas`. Lo que se cambió se anota en `correcciones`, que
+        el auditor ve en «lo que el motor corrigió». Nunca tumba un dictamen.
+        """
+        try:
+            from app.services.palabras_mal_escritas import corregir_palabras_mal_escritas
+
+            nuevo, cambios = corregir_palabras_mal_escritas(texto or "")
+        except Exception as e:  # noqa: BLE001 — sin el corrector, el texto como venía
+            logger.debug(f"[PALABRAS-MAL-ESCRITAS] no aplicado: {e}")
+            return texto
+        if cambios:
+            pares = ", ".join(f"«{antes}» por «{despues}»" for antes, despues in cambios[:8])
+            correcciones.append(f"Se corrigieron palabras mal escritas en el escrito: {pares}.")
+            logger.info(f"[PALABRAS-MAL-ESCRITAS] {pares}")
+        return nuevo
 
     def _generar_dictamen_html(
         self,

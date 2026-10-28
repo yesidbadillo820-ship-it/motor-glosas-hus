@@ -1175,7 +1175,7 @@ Select-String -Path C:\motor-glosas\repo\data\autodeploy.log -Pattern BACKUP | S
 | 3.1 | `bitacora/2026-10-06_1328…md:51-52` |
 | 3.2 | `pdf_service.py:117-135`; lectura de PDF con PyMuPDF (ya instalado) |
 | 3.3 | `pdf_service.py:138-198`; `analizar.py:443-453`; `bitacora/2026-10-06_1328…md:51` (3 a 5 s), `:121-125` (memoria en el PC y en el contenedor), `:136-137` (700 MB), `:155-157` (5 y 7 lectores), `:174-176` (46 autorizaciones), `:195-199` (ventana de error y español); `tools/AUDITAR_DEV_EPS.cmd:48-61`; `docs/PLAN_MOTOR_SIN_IA_DE_PAGO.md:185-187` (plan B) |
-| 3.4 | `ubicacion_soportes.py` (11 títulos); `extractor_folios.py`; base local (SQLite) |
+| 3.4 | `ubicacion_soportes.py` (desde el 27-10, MP-13: la búsqueda de P-117, con los 8 documentos del bot y 13 en la pantalla; antes, 11 títulos); `extractor_folios.py`; base local (SQLite) |
 | 4.2 | el triage hoy solo es un freno: `glosa_service.py:6562` |
 | 4.5 | `docs/PLAN_MOTOR_SIN_IA_DE_PAGO.md:224`; `BITACORA.md:24011-24013` |
 | 5.1 | `normativa_completa.py:310-334` (art. 57); `plan_octubre/medir/patrones.py`, `noverif.py` |

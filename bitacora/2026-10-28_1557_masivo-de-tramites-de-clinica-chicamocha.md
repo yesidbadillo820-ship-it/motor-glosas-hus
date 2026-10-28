@@ -30,7 +30,7 @@ los renglones:
   trámite documentado el 28/10 puede no pasar en DGH.
 
 #### PENDIENTE
-- Que Yesid confirme lo que propuso Claude en OT-08: la fecha en FECHA DE
+- Que Yesid confirme lo que propuso Claude en OT-09: la fecha en FECHA DE
   CARGUE y «el causal» como el código y el nombre del concepto.
 - El resultado del cargue del Ing., sobre todo en la HUS0000461740.
 
@@ -45,4 +45,4 @@ los renglones:
   por archivo y el correo para el Ing. Al terminar relee lo escrito.
 - **`tests/test_tools/test_masivo_tramites_dgh.py`**: 11 pruebas con un export
   armado a propósito.
-- **`docs/DECISIONES_DEL_AUDITOR.md`**: OT-08.
+- **`docs/DECISIONES_DEL_AUDITOR.md`**: OT-09.

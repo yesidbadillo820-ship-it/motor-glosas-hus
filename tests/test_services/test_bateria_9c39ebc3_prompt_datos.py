@@ -509,7 +509,12 @@ class TestSinPlenaPrueba:
         from app.services.clausulas_anti_rebatimiento import clausulas_para_codigo
 
         texto = " ".join(clausulas_para_codigo("SO0101"))
-        assert "Y LOS ERRORES FORMALES SON SUBSANABLES (CIRCULAR 030/2013)." in texto
+        # 28-10-2026: la cláusula terminaba «…, Y LOS ERRORES FORMALES SON
+        # SUBSANABLES (CIRCULAR 030/2013).». Esa circular no dice eso
+        # (test_prueba_a_mano_2810_citas): el resto sigue igual.
+        assert "QUE LA RESOLUCIÓN 1995 DE 1999 DEFINE COMO DOCUMENTO PRIVADO" in texto
+        assert "ES PRUEBA DOCUMENTAL IDÓNEA." in texto
+        assert "030" not in texto
 
 
 # ═══════════════════════════════════════════════════════════════════════
