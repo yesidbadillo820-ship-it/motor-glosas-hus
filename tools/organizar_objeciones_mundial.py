@@ -97,7 +97,7 @@ from _cruce_dgh import (  # noqa: E402
     traza,
     verificar_reglas,
 )
-from _dinero import a_texto  # noqa: E402
+from _dinero import a_entero, a_texto  # noqa: E402
 from organizar_objeciones_axa import (  # noqa: E402
     CLASE_SERVICIO,
     CROCLAOBJ_CONST,
@@ -232,10 +232,6 @@ def _ligadura_partida(texto: str) -> str:
     return re.sub(r"(\w)(fí|tí) (?=[a-záéíóúñ])", r"\1 \2", texto)
 
 
-def _plata(texto: str) -> int:
-    return int(round(float(texto.replace(",", ""))))
-
-
 def _texto(v: object) -> str:
     return " ".join(str(v if v is not None else "").split())
 
@@ -363,7 +359,7 @@ def leer_liquidacion(ruta: Path) -> list[dict]:
             for clave, etiqueta in _TOTALES.items():
                 mt = re.search(re.escape(etiqueta) + r"\s*:\s*\$\s*([\d,]+(?:\.\d{2})?)", texto)
                 if mt:
-                    actual[clave] = _plata(mt.group(1))
+                    actual[clave] = a_entero(mt.group(1))
             rayas = _rayas(pagina)
             bordes = _bordes_de_columnas(rayas) or bordes
             if not bordes:
@@ -394,14 +390,14 @@ def _leer_renglon(palabras, bordes, actual: dict, npag: int) -> None:
         return  # el encabezado de la tabla
     if (celdas["codigo"] or celdas["descripcion"])[:1] == ["Total"]:
         actual["fila_total"] = [
-            _plata(t)
+            a_entero(t)
             for c in ("reclamado", "aprobado", "objetado")
             for t in celdas[c]
             if _RE_PLATA.match(t)
         ]
         return
     plata = {
-        c: [_plata(t) for t in celdas[c] if _RE_PLATA.match(t)]
+        c: [a_entero(t) for t in celdas[c] if _RE_PLATA.match(t)]
         for c in ("reclamado", "aprobado", "objetado")
     }
     texto = _ligadura_partida(_texto(" ".join(celdas["texto"])))
