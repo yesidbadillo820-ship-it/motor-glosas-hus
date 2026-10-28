@@ -17,7 +17,12 @@
   a{color:var(--azul); text-decoration:none;}
   header{background:var(--azul); color:#fff; padding:10px 22px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
   header img{height:34px; background:#fff; border-radius:6px; padding:3px 8px;}
-  header h1{font-size:1.05rem; font-weight:600; flex:1; min-width:200px;}
+  /* 28-10-2026: el título va dentro de .cabecera-titulo, que ocupa lo que
+     sobra de la fila (antes lo ocupaba el h1). Sin tema se ve igual; con el
+     de temporada, el cielo con la luna o la estrella va ahí, a la derecha
+     del título, sin tapar nada. */
+  header .cabecera-titulo{flex:1; min-width:200px; display:flex; align-items:center;}
+  header h1{font-size:1.05rem; font-weight:600;}
   header .hd-user{font-size:.85rem; opacity:.9;}
   header button{background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.4); border-radius:6px; padding:5px 12px; cursor:pointer; font-size:.8rem;}
   header a.volver{color:#fff; font-size:.85rem; border:1px solid rgba(255,255,255,.4); border-radius:6px; padding:5px 12px;}
@@ -94,18 +99,34 @@
   .src-box{display:flex; gap:16px; flex-wrap:wrap;}
   .src-box .card{flex:1; min-width:280px;}
   .badge-num{display:inline-block; background:var(--azul-claro); color:var(--azul); border-radius:8px; padding:2px 8px; font-weight:700; font-size:.8rem;}
+  /* El letrero del tema de temporada (28-10-2026, MP-12): un renglón arriba
+     de la cabecera, que no tapa nada. Sus colores los pone la hoja de cada
+     disfraz (static/tema-halloween.css, static/tema-navidad.css). Al
+     imprimir no sale, ni él ni los adornos. */
+  #banner-festivo-global{position:relative; padding:7px 44px; font-size:.82rem; font-weight:600; text-align:center; line-height:1.45; background:var(--azul-claro); color:var(--azul-osc); border-bottom:1px solid var(--borde);}
+  #banner-festivo-global .bf-boton{background:none; border:0; padding:0; font:inherit; color:inherit; text-decoration:underline; cursor:pointer;}
+  #banner-festivo-global .bf-cerrar{position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:0; padding:6px 8px; font:inherit; font-size:.95rem; line-height:1; color:inherit; opacity:.8; cursor:pointer;}
+  @media print{ #banner-festivo-global, .disfraz-adornos{display:none !important;} }
 </style>
 <!-- Sistema de diseño SINAC: tokens (--sds-*) y formato único de plata,
      números y fechas (window.SDS_FMT). Antes esta página no lo cargaba y la
      misma cifra salía escrita distinto que en el portal. -->
 <link rel="stylesheet" href="/static/sinac-ds.css"/>
 <script src="/static/sinac-ux.js" defer></script>
+<!-- 28-10-2026 (MP-12): los temas de temporada, como en el motor. Yesid:
+     «que halloween tambien se vea en esa pagina porque al momento no se
+     ve». Las hojas solo se aplican con <html data-skin="…"> y nunca al
+     imprimir; qué tema va lo decide temas-festivos.js, el mismo del motor. -->
+<link rel="stylesheet" href="/static/tema-disfraz-comun.css">
+<link rel="stylesheet" href="/static/tema-halloween.css">
+<link rel="stylesheet" href="/static/tema-navidad.css">
+<script src="/static/temas-festivos.js"></script>
 </head>
-<body>
+<body class="pagina-preauditoria">
 
 <header>
   <img src="/static/sinac-logo.png" alt="SINAC">
-  <h1>Pre-auditoría — el consolidado como base de datos</h1>
+  <div class="cabecera-titulo"><h1>Pre-auditoría — el consolidado como base de datos</h1></div>
   <span class="hd-user" id="hd-user"></span>
   <a class="volver" href="/">← Motor de Glosas</a>
   <button onclick="salir()">Cerrar sesión</button>
@@ -1293,6 +1314,69 @@ async function cargarStats(){
   cargarResumenFuentes();
   cargarPendientesFacturacion();
 })();
+</script>
+<script>
+// ── El tema de temporada (28-10-2026, MP-12) ───────────────────────────
+// Yesid, 28-10-2026, con la captura de esta página: «que el tema de navidad
+// se coloque desde el 1 de noviembre hasta el 31 de diciembre y tambien se
+// afecte el apartado de esta pagina y que halloween tambien se vea en esa
+// pagina porque al momento no se ve».
+// Qué tema va (la fecha, ?festivo=…, 'off', «Quitar tema», la vista previa)
+// lo decide static/temas-festivos.js, el mismo del motor, y lo guardado en
+// el navegador vale para las dos páginas. Aquí solo se pinta: el disfraz
+// (Halloween y Navidad) y el letrero de arriba. Los temas sin disfraz (Año
+// Nuevo, San Valentín…) no cambian esta página. Va en su propio bloque,
+// después del de la página: si algo del tema fallara, la página sigue igual.
+function paPonerTema(tema){
+  var skin = (tema && tema.skin) || null;
+  window._temaFestivoActual = skin ? tema : null;
+  // Los adornos van junto al título: el cielo que sobra a su derecha.
+  _ponerAdornosDelDisfraz(skin, [['disfraz-adornos', '.cabecera-titulo', 'disfraz-adornos', _ADORNOS_DISFRAZ]]);
+  paLetrero(skin ? tema : null);
+}
+// El letrero de arriba: el saludo del tema con «Quitar tema», o una nota
+// (lo que pasó al quitarlo). Con ✕ se cierra hasta cerrar el navegador,
+// igual que en el motor.
+function paLetrero(tema, nota){
+  var b = document.getElementById('banner-festivo-global');
+  var cerrado = false;
+  try{ cerrado = sessionStorage.getItem('_festivo_cerrado') === '1'; }catch(e){}
+  if(!nota && (!tema || cerrado)){ if(b) b.remove(); return; }
+  if(!b){
+    b = document.createElement('div');
+    b.id = 'banner-festivo-global';
+    document.body.insertBefore(b, document.body.firstChild);
+  }
+  b.innerHTML = (nota || (tema.emoji + ' <b>' + tema.titulo + '</b> · '
+      + tema.mensaje.replace(/^[^\s]+\s/, '')  // sin repetir el emoji del comienzo
+      + ' · <button type="button" class="bf-boton" onclick="paQuitarTema()" '
+      + 'title="Quitar este tema en este navegador mientras dure su temporada">Quitar tema</button>'))
+    + '<button type="button" class="bf-cerrar" onclick="paCerrarLetrero()" '
+    + 'title="Cerrar el letrero" aria-label="Cerrar el letrero">✕</button>';
+  if(nota) setTimeout(function(){ if(b.parentNode && !window._temaFestivoActual) b.remove(); }, 12000);
+}
+function paCerrarLetrero(){
+  if(window._temaFestivoActual){ try{ sessionStorage.setItem('_festivo_cerrado', '1'); }catch(e){} }
+  var b = document.getElementById('banner-festivo-global');
+  if(b) b.remove();
+}
+// «Quitar tema»: lo que se guarda lo decide _quitarTemaGuardado, igual que
+// en el motor. Si era el tema de la fecha, queda quitado en este navegador
+// mientras dure su temporada (aquí y en el motor); si era una vista previa,
+// vuelve el tema de la fecha.
+function paQuitarTema(){
+  try{
+    var r = _quitarTemaGuardado(window._temaFestivoActual);
+    paPonerTema(r.tema);
+    if(r.vistaPrevia){
+      if(!window._temaFestivoActual) paLetrero(null, 'Vista previa quitada. Cada tema sale solo en su temporada.');
+      return;
+    }
+    paLetrero(null, 'Tema quitado: no vuelve a salir en esta temporada en este navegador, '
+      + 'tampoco en el motor. Para verlo otra vez: abra la página con ?festivo=auto al final de la dirección.');
+  }catch(e){ console.warn('paQuitarTema:', e); }
+}
+try{ paPonerTema(_temaFestivoDeLaPagina()); }catch(e){ console.warn('Tema de temporada:', e); }
 </script>
 </body>
 </html>

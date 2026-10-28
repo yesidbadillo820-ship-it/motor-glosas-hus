@@ -1,0 +1,745 @@
+/* ═══════════════════════════════════════════════════════════════════
+   DISFRAZ DE HALLOWEEN — Motor Glosas HUS (27-10-2026)
+
+   Lo pidió Yesid el 27-10-2026: «habria una posibilidad de cambiarle como
+   el color a el motor y colocarle algo asi de hallowean, como algo muy
+   tematico?». Del tema que ya había dijo: «si se nota el tema solo que no
+   es algo muy visible y no genera nada de cambios es como que solo sale
+   una calbaza y ya». Antes solo cambiaban unos bordes y salía un aviso.
+
+   CÓMO FUNCIONA
+   · El tema de Halloween (TEMAS_FESTIVOS.halloween en
+     static/temas-festivos.js: del 25 al 31 de octubre, o a la fuerza con
+     ?festivo=halloween) le pone a <html> el atributo data-skin="halloween".
+     Todas las reglas de este archivo empiezan por ese atributo: sin él no
+     se aplica ninguna.
+   · 28-10-2026: vale para el motor (static/index.html) y para la
+     Pre-auditoría (static/preauditoria.html, sección 12).
+   · Todo va dentro de @media screen: al imprimir no sale nada del disfraz.
+   · EL PAPEL NO SE DISFRAZA (regla aprobada por Yesid el 06-10). Dentro de
+     #f-factura-conceptos y #p-analizar .result-area rigen los colores del
+     modo claro de siempre, en claro y en oscuro (la misma regla para todo
+     disfraz, en static/tema-disfraz-comun.css). Las reglas de los botones,
+     enlaces y tarjetas lo dejan afuera con
+     :not(:where(#p-analizar .result-area *, #f-factura-conceptos *)), que
+     no sube la especificidad. Lo que llega a la EPS no lleva nada de esto.
+   · Toda letra se lee: 4,5 a 1 o más (3 a 1 solo en letra grande). Lo
+     calcula tests/test_frontend/test_el_tema_de_halloween_se_nota.py.
+   · Los adornos (telarañas, murciélagos, araña, fantasma) no reciben clics
+     (pointer-events:none), el lector de pantalla no los lee, van debajo de
+     los menús, avisos y ventanas, y se quedan quietos si el equipo pidió
+     menos movimiento (sección 11). Solo mueven transform y opacity.
+   · Para quitarlo: «Quitar tema» en el aviso de arriba, o «✕ Desactivar
+     tema» en Usuarios › Tema festivo. Para volver: «Auto», o abrir el
+     motor con ?festivo=auto al final de la dirección.
+   ═══════════════════════════════════════════════════════════════════ */
+@media screen {
+  /* ── 1. La paleta ────────────────────────────────────────────────────
+     El azul SINAC se vuelve morado, tono por tono y con la misma
+     luminosidad (calculada con la fórmula de las pautas WCAG): la letra que
+     se leía en azul se lee igual en morado, y la que no se leía queda igual
+     que antes, ni mejor ni peor.
+     Va sobre <html> porque ahí se calculan los colores que salen de ese
+     azul (--c-teal, --grad-header, --sds-blue-…). */
+  html[data-skin="halloween"] {
+    --sinac-blue-900: #5518aa;
+    --sinac-blue-800: #601cc0;
+    --sinac-blue-700: #813be3;
+    --sinac-blue-600: #9053e6;
+    --sinac-blue-500: #9f69ea;
+    --sinac-blue-400: #b58cee;
+    --sinac-blue-200: #e3d3f9;
+    --sinac-blue-100: #f4eefc;
+    --sinac-blue-50: #fbf9fe;
+
+    /* Los colores propios del disfraz. */
+    --hw-noche: #1b0b2e;
+    --hw-noche-honda: #0d0614;
+    --hw-noche-centro: #150823;
+    --hw-noche-media: #2e1065;
+    --hw-calabaza: #c2410c;
+    --hw-calabaza-honda: #9a3412;
+    --hw-naranja: #ea580c;
+    --hw-naranja-vivo: #fb923c;
+    --hw-naranja-suave: #fdba74;
+    --hw-crema: #ffedd5;
+    --hw-morado: #6d28d9;
+    --hw-morado-hondo: #5b21b6;
+    --hw-morado-noche: #3b0764;
+    --hw-morado-claro: #a78bfa;
+    --hw-lila: #c4b5fd;
+    --hw-lila-suave: #f5f3ff;
+    --hw-boton-oscuro: #2e1f42;
+    /* El blanco al 10 % de un botón de la cabecera, ya mezclado con la noche. */
+    --hw-noche-encima: #251f2c;
+    /* El gris de la letra de ayuda en las cajas blancas (5,8 a 1 sobre
+       blanco) y el rojo que se lee encima del dibujo del fondo (5,4 a 1). */
+    --hw-gris-lila: #6b5e78;
+    --hw-rojo: #b91c1c;
+  }
+
+  /* Modo claro (el de arranque): la página color calabaza muy suave. Las
+     tarjetas siguen blancas. --text4 se oscurece: el gris de siempre daba
+     2,4 a 1 sobre la calabaza.
+     27-10-2026 (revisión): la letra que va directo sobre la página también
+     queda encima del dibujo de murciélagos y calabazas (sección 5), que
+     oscurece el fondo a #F3E9E5. El gris de --text3 (#546E7A) bajaba ahí a
+     4,36 en Soportes, cuya tarjeta es casi transparente: con #4B6470 da
+     5,05. El papel lo devuelve al de siempre (sección 2). */
+  html[data-skin="halloween"] body:not(.dark) {
+    --bg: #fff7ed;
+    --bg-subtle: #fffaf4;
+    --border: #f5dfc5;
+    --border2: #ebc9a2;
+    --text3: #4b6470;
+    --text4: var(--hw-gris-lila);
+  }
+
+  /* Modo oscuro: noche morada. --text, --text2 y --text3 tienen la misma
+     luminosidad que los del oscuro de siempre: donde se leían se leen igual.
+     --text4 es más claro: el de siempre (#607D8B) no llegaba a 4,5 a 1. */
+  html[data-skin="halloween"] body.dark {
+    --bg: #120a1c;
+    --bg-card: #1d1029;
+    --bg-subtle: #26153a;
+    --border: #3b2152;
+    --border2: #4e2c6e;
+    --text: #f3eef7;
+    --text2: #c8b4db;
+    --text3: #b196cd;
+    --text4: #9d88ba;
+  }
+
+  /* ── 2. EL PAPEL NO SE DISFRAZA ──────────────────────────────────────
+     Dentro de #f-factura-conceptos y #p-analizar .result-area vuelve todo
+     lo que la sección 1 cambió. 28-10-2026: esa regla es la misma para
+     todo disfraz y vive una sola vez en static/tema-disfraz-comun.css
+     (antes estaba copiada aquí y en la otra hoja). */
+
+  /* ── 3. La cabecera: de noche ─────────────────────────────────────────
+     28-10-2026: la de la Pre-auditoría también (sección 12). */
+  html[data-skin="halloween"] #app > header,
+  html[data-skin="halloween"] .pagina-preauditoria > header {
+    background:
+      radial-gradient(120% 140% at 50% -60%, rgba(124, 58, 237, 0.38) 0%, transparent 60%),
+      linear-gradient(135deg, var(--hw-noche) 0%, var(--hw-noche-centro) 55%, var(--hw-noche-honda) 100%);
+    /* 28-10-2026 (revisión): la sombra tiene la fuerza de la de siempre
+       (index.html: 0 4px 24px al 18 %). Al 45 % oscurecía la letra que
+       queda justo debajo al bajar la página: la gris de ayuda daba 3,2. */
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 4px 24px rgba(13, 6, 20, 0.18);
+  }
+  /* La luna, unas estrellas y un murciélago quieto, en el cielo libre que
+     queda entre la marca y los botones.
+     27-10-2026 (revisión): antes iba fija a 290 px del borde y, según el
+     ancho de la ventana, quedaba detrás de «Buscar…», «Salir», el anillo
+     del progreso o el bombillo (1,1 a 1: no se veían). Ahora es un pedazo
+     más de la fila de la cabecera, entre la marca (.hdr-left) y los botones
+     (.hdr-right), y ocupa solo el espacio que sobra: no puede quedar debajo
+     de nada. Si sobra poco, la luna se achica; si no sobra nada (celular,
+     ventanas angostas), no sale.
+     28-10-2026: en la Pre-auditoría, la luna es el cielo que sobra a la
+     derecha del título (sección 12). */
+  html[data-skin="halloween"] #app > header::before,
+  html[data-skin="halloween"] .pagina-preauditoria .cabecera-titulo::after {
+    content: "";
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    align-self: stretch;
+    pointer-events: none;
+    background:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 62'><defs><radialGradient id='h'><stop offset='.5' stop-color='%23FDE68A' stop-opacity='.5'/><stop offset='1' stop-color='%23FDE68A' stop-opacity='0'/></radialGradient></defs><circle cx='42' cy='31' r='29' fill='url(%23h)'/><circle cx='42' cy='31' r='15' fill='%23FEF3C7'/><circle cx='37' cy='26' r='3' fill='%23FDE68A'/><circle cx='47' cy='35' r='2.2' fill='%23FDE68A'/><circle cx='44' cy='24' r='1.4' fill='%23FDE68A'/><path fill='%230D0614' transform='translate(-138 0)' d='M206 22l-1-2-.3 2c-1-.8-2.2-.6-3 .2-1.6-2-4.4-3-7.8-2.6 1.6.8 2.4 2.2 2 3.8-1.2-.4-2.6-.2-3.8.6 2 .4 3.4 1.6 4 3.2 1.2-1 3-1.2 4.4-.4 1.4.8 2.4 2 3.2 3.6.4.6.9.9 1.3.9s.9-.3 1.3-.9c.8-1.6 1.8-2.8 3.2-3.6 1.4-.8 3.2-.6 4.4.4.6-1.6 2-2.8 4-3.2-1.2-.8-2.6-1-3.8-.6-.4-1.6.4-3 2-3.8-3.4-.4-6.2.6-7.8 2.6-.8-.8-2-1-3-.2l-.3-2z'/></svg>") center / contain no-repeat,
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 62'><g fill='%23FFFFFF'><circle cx='14' cy='12' r='1'/><circle cx='52' cy='45' r='.8'/><circle cx='96' cy='10' r='1.1'/><circle cx='131' cy='49' r='.7'/><circle cx='163' cy='21' r='1'/></g></svg>") 0 50% / 180px 100% repeat-x;
+  }
+  html[data-skin="halloween"] #app > header > .hdr-right {
+    order: 2;
+  }
+  /* Los botones de la derecha llevan el fondo de la noche, sin
+     transparencia: la telaraña de esa esquina pasaba por detrás de «Salir»
+     (letra blanca al 50 %) y lo dejaba rayado. Así la tela queda detrás del
+     botón y la palabra se lee entera. */
+  html[data-skin="halloween"] #app > header .hdr-btn {
+    background-color: var(--hw-noche-honda);
+  }
+  html[data-skin="halloween"] #app > header .hdr-btn:hover {
+    background-color: var(--hw-noche-encima);
+  }
+  /* La línea de abajo: naranja, y brilla despacio. */
+  html[data-skin="halloween"] #app > header::after,
+  html[data-skin="halloween"] .pagina-preauditoria > header::after {
+    height: 2px;
+    opacity: 1;
+    background: linear-gradient(90deg, transparent 0%, var(--hw-naranja) 18%, var(--hw-naranja-suave) 50%, var(--hw-naranja) 82%, transparent 100%);
+    box-shadow: 0 0 10px 1px rgba(249, 115, 22, 0.7);
+    animation: hw-brillo 3.6s ease-in-out infinite alternate;
+  }
+  html[data-skin="halloween"] .hdr-wordmark .wm-dot {
+    background: var(--hw-naranja-vivo);
+    box-shadow: 0 0 8px rgba(251, 146, 60, 0.85);
+  }
+  /* 🎃 junto a la marca. Es un dibujo y no la letra del emoji: la página
+     pinta los emojis en blanco y negro (font-variant-emoji: text). */
+  html[data-skin="halloween"] .hdr-wordmark::after {
+    content: "";
+    align-self: center;
+    width: 20px;
+    height: 19px;
+    margin-left: 0.2rem;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 60'><path d='M31 15c0-6 2-10 7-12' fill='none' stroke='%234D7C0F' stroke-width='4' stroke-linecap='round'/><ellipse cx='20' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='44' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='32' cy='37' rx='13' ry='21.5' fill='%23F97316'/><path d='M19 32l5-7 5 7zM35 32l5-7 5 7zM29.5 39h5l-2.5-4z' fill='%231B0B2E'/><path d='M17 43c8 9 22 9 30 0l-4 1-2 3-3-3-3 3-3-3-3 3-2-3z' fill='%231B0B2E'/></svg>") center / contain no-repeat;
+  }
+
+  /* Los adornos que pone el JavaScript dentro de la cabecera (aria-hidden):
+     dos telarañas en las esquinas y tres murciélagos que la cruzan cada
+     40 a 60 segundos. Van detrás de los botones y recortados a la cabecera.
+     Los murciélagos son morados (#7C3AED): si pasan detrás del título, la
+     letra blanca se sigue leyendo (5,7 a 1). */
+  html[data-skin="halloween"] .disfraz-adornos {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  html[data-skin="halloween"] .dz-telarana {
+    position: absolute;
+    top: 0;
+    width: 110px;
+    height: 110px;
+    opacity: 0.28;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><path fill='none' stroke='%23F5EEFF' stroke-width='1' d='M0 0L125 0M0 0L121 32M0 0L106 66M0 0L80 96M0 0L47 116M0 0L0 125M26 0Q21 3 25 7Q20 9 22 14Q16 14 17 20Q11 18 10 24Q4 21 0 26M50 0Q41 5 48 13Q38 16 42 26Q31 27 32 38Q21 35 19 46Q8 40 0 50M74 0Q60 8 71 19Q56 24 63 39Q46 40 48 57Q31 52 28 69Q12 60 0 74M98 0Q80 10 95 25Q74 32 83 52Q61 53 63 75Q41 69 37 91Q15 79 0 98'/></svg>") 0 0 / 100% 100% no-repeat;
+  }
+  html[data-skin="halloween"] .dz-telarana-izq {
+    left: 0;
+  }
+  html[data-skin="halloween"] .dz-telarana-der {
+    right: 0;
+    transform: scaleX(-1);
+  }
+  html[data-skin="halloween"] .dz-murcielago {
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 34px;
+    height: 17px;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 32'><path fill='%237C3AED' d='M32 8.5 30.4 4.2 30 9.2C27.6 7.6 24.8 7.8 23 9.6 19.4 5 12.6 2.6 4.6 3.4 8.4 5.4 10.2 8.8 9.6 12.6 6.6 11.6 3.4 12 0.6 13.8 5.4 14.8 8.8 17.6 10.2 21.4 13 19.2 17.2 18.8 20.4 20.4 23.6 22 26.4 25.4 28.4 29 29.6 30.6 30.8 31.4 32 31.8 33.2 31.4 34.4 30.6 35.6 29 37.6 25.4 40.4 22 43.6 20.4 46.8 18.8 51 19.2 53.8 21.4 55.2 17.6 58.6 14.8 63.4 13.8 60.6 12 57.4 11.6 54.4 12.6 53.8 8.8 55.6 5.4 59.4 3.4 51.4 2.6 44.6 5 41 9.6 39.2 7.8 36.4 7.6 34 9.2L33.6 4.2Z'/></svg>") center / contain no-repeat;
+    animation: hw-vuelo 47s linear 4s infinite both;
+  }
+  html[data-skin="halloween"] .dz-m2 {
+    top: 32px;
+    width: 24px;
+    height: 12px;
+    animation-duration: 53s;
+    animation-delay: 13s;
+  }
+  html[data-skin="halloween"] .dz-m3 {
+    top: 18px;
+    width: 28px;
+    height: 14px;
+    animation-duration: 59s;
+    animation-delay: 27s;
+  }
+
+  /* ── 4. El menú lateral: de noche, con la araña colgando ─────────────
+     Se cambian sus colores por dentro, como en el modo oscuro: la letra
+     clara sobre la noche (de 7,2 a 16 a 1). */
+  html[data-skin="halloween"] .sidebar-nav {
+    --bg-card: var(--hw-noche);
+    --bg-subtle: #2a1543;
+    --border: #3b2152;
+    --border2: #4e2c6e;
+    --text: #f5eeff;
+    --text2: #e4d7f5;
+    --text3: #c9b6e4;
+    --text4: #b9a3d9;
+    background: linear-gradient(180deg, var(--hw-noche) 0%, var(--hw-noche-honda) 100%);
+    border-right-color: var(--bg-subtle);
+    color: var(--text);
+  }
+  html[data-skin="halloween"] .sidebar-nav .sn-item:hover,
+  html[data-skin="halloween"] .sidebar-nav .sn-mas-toggle:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+  }
+  html[data-skin="halloween"] .sidebar-nav .sn-item.active,
+  html[data-skin="halloween"] .sidebar-nav .sn-item.active .sn-item-label,
+  html[data-skin="halloween"] .sidebar-nav .sn-item.active svg {
+    color: var(--hw-naranja-suave);
+  }
+  html[data-skin="halloween"] .sidebar-nav .sn-item.active {
+    background: rgba(251, 146, 60, 0.16);
+  }
+  html[data-skin="halloween"] .sidebar-nav .sn-item.active::before {
+    background: var(--hw-naranja-vivo);
+    box-shadow: 0 0 8px rgba(251, 146, 60, 0.8);
+  }
+  html[data-skin="halloween"] .sidebar-nav .sn-badge {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: transparent;
+    color: var(--text2);
+  }
+  html[data-skin="halloween"] .sidebar-nav .sn-item.active .sn-badge {
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--hw-naranja-suave);
+  }
+  html[data-skin="halloween"] .sidebar-nav .sn-search input {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+  }
+  html[data-skin="halloween"] .sidebar-nav .sn-search input::placeholder {
+    color: var(--text3);
+  }
+  html[data-skin="halloween"] .sidebar-nav .sn-search input:focus {
+    border-color: var(--hw-naranja);
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.25);
+  }
+  html[data-skin="halloween"] .sidebar-nav .sn-search::before {
+    filter: invert(1);
+  }
+  html[data-skin="halloween"] .sidebar-nav .sn-brand-footer img {
+    border-radius: 8px;
+  }
+  /* La araña cuelga de la cabecera sobre el renglón «Navegación», entre la
+     palabra y el botón de plegar: ahí no hay ningún campo. Con el menú
+     plegado no cabe y no sale. */
+  html[data-skin="halloween"] .sidebar-nav:not(.collapsed) .sn-toggle {
+    position: relative;
+  }
+  html[data-skin="halloween"] .sidebar-nav:not(.collapsed) .sn-toggle::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 128px;
+    width: 18px;
+    height: 34px;
+    pointer-events: none;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 44'><path d='M12 0V27' stroke='%23C9B6E4' stroke-width='.8'/><g fill='none' stroke='%23E9D5FF' stroke-width='1.3' stroke-linecap='round'><path d='M9 31Q4 27 1.5 29M8.6 33.5Q3 32 1 35.5M9 35.5Q4 37 2.6 41M10 37Q7 40 6.6 43.5M15 31Q20 27 22.5 29M15.4 33.5Q21 32 23 35.5M15 35.5Q20 37 21.4 41M14 37Q17 40 17.4 43.5'/></g><ellipse cx='12' cy='35' rx='4.6' ry='5.4' fill='%23E9D5FF'/><circle cx='12' cy='28.6' r='3' fill='%23E9D5FF'/><circle cx='10.9' cy='28.4' r='.8' fill='%23EA580C'/><circle cx='13.1' cy='28.4' r='.8' fill='%23EA580C'/></svg>") top center / contain no-repeat;
+    transform-origin: 50% 0;
+    animation: hw-mecer 4.8s ease-in-out infinite alternate;
+  }
+
+  /* ── 5. La página: calabaza suave con murciélagos y calabacitas ──────
+     El dibujo va en una capa fija detrás de todo, al 6 % (al 5 % en
+     oscuro): se nota sin estorbar la lectura. */
+  html[data-skin="halloween"] body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 220'><g fill='%233B0764'><path transform='translate(18 26) scale(.7) rotate(-12 32 16)' d='M32 8.5 30.4 4.2 30 9.2C27.6 7.6 24.8 7.8 23 9.6 19.4 5 12.6 2.6 4.6 3.4 8.4 5.4 10.2 8.8 9.6 12.6 6.6 11.6 3.4 12 0.6 13.8 5.4 14.8 8.8 17.6 10.2 21.4 13 19.2 17.2 18.8 20.4 20.4 23.6 22 26.4 25.4 28.4 29 29.6 30.6 30.8 31.4 32 31.8 33.2 31.4 34.4 30.6 35.6 29 37.6 25.4 40.4 22 43.6 20.4 46.8 18.8 51 19.2 53.8 21.4 55.2 17.6 58.6 14.8 63.4 13.8 60.6 12 57.4 11.6 54.4 12.6 53.8 8.8 55.6 5.4 59.4 3.4 51.4 2.6 44.6 5 41 9.6 39.2 7.8 36.4 7.6 34 9.2L33.6 4.2Z'/><path transform='translate(140 150) scale(.5) rotate(10 32 16)' d='M32 8.5 30.4 4.2 30 9.2C27.6 7.6 24.8 7.8 23 9.6 19.4 5 12.6 2.6 4.6 3.4 8.4 5.4 10.2 8.8 9.6 12.6 6.6 11.6 3.4 12 0.6 13.8 5.4 14.8 8.8 17.6 10.2 21.4 13 19.2 17.2 18.8 20.4 20.4 23.6 22 26.4 25.4 28.4 29 29.6 30.6 30.8 31.4 32 31.8 33.2 31.4 34.4 30.6 35.6 29 37.6 25.4 40.4 22 43.6 20.4 46.8 18.8 51 19.2 53.8 21.4 55.2 17.6 58.6 14.8 63.4 13.8 60.6 12 57.4 11.6 54.4 12.6 53.8 8.8 55.6 5.4 59.4 3.4 51.4 2.6 44.6 5 41 9.6 39.2 7.8 36.4 7.6 34 9.2L33.6 4.2Z'/><g transform='translate(128 36) scale(.55)'><path d='M31 15c0-6 2-10 7-12' fill='none' stroke='%233B0764' stroke-width='4' stroke-linecap='round'/><ellipse cx='20' cy='37' rx='15' ry='20'/><ellipse cx='44' cy='37' rx='15' ry='20'/><ellipse cx='32' cy='37' rx='13' ry='21.5'/></g><g transform='translate(34 140) scale(.42)'><path d='M31 15c0-6 2-10 7-12' fill='none' stroke='%233B0764' stroke-width='4' stroke-linecap='round'/><ellipse cx='20' cy='37' rx='15' ry='20'/><ellipse cx='44' cy='37' rx='15' ry='20'/><ellipse cx='32' cy='37' rx='13' ry='21.5'/></g></g></svg>") 0 0 / 220px 220px repeat;
+    opacity: 0.06;
+  }
+  html[data-skin="halloween"] body.dark::before {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 220'><g fill='%23FB923C'><path transform='translate(18 26) scale(.7) rotate(-12 32 16)' d='M32 8.5 30.4 4.2 30 9.2C27.6 7.6 24.8 7.8 23 9.6 19.4 5 12.6 2.6 4.6 3.4 8.4 5.4 10.2 8.8 9.6 12.6 6.6 11.6 3.4 12 0.6 13.8 5.4 14.8 8.8 17.6 10.2 21.4 13 19.2 17.2 18.8 20.4 20.4 23.6 22 26.4 25.4 28.4 29 29.6 30.6 30.8 31.4 32 31.8 33.2 31.4 34.4 30.6 35.6 29 37.6 25.4 40.4 22 43.6 20.4 46.8 18.8 51 19.2 53.8 21.4 55.2 17.6 58.6 14.8 63.4 13.8 60.6 12 57.4 11.6 54.4 12.6 53.8 8.8 55.6 5.4 59.4 3.4 51.4 2.6 44.6 5 41 9.6 39.2 7.8 36.4 7.6 34 9.2L33.6 4.2Z'/><path transform='translate(140 150) scale(.5) rotate(10 32 16)' d='M32 8.5 30.4 4.2 30 9.2C27.6 7.6 24.8 7.8 23 9.6 19.4 5 12.6 2.6 4.6 3.4 8.4 5.4 10.2 8.8 9.6 12.6 6.6 11.6 3.4 12 0.6 13.8 5.4 14.8 8.8 17.6 10.2 21.4 13 19.2 17.2 18.8 20.4 20.4 23.6 22 26.4 25.4 28.4 29 29.6 30.6 30.8 31.4 32 31.8 33.2 31.4 34.4 30.6 35.6 29 37.6 25.4 40.4 22 43.6 20.4 46.8 18.8 51 19.2 53.8 21.4 55.2 17.6 58.6 14.8 63.4 13.8 60.6 12 57.4 11.6 54.4 12.6 53.8 8.8 55.6 5.4 59.4 3.4 51.4 2.6 44.6 5 41 9.6 39.2 7.8 36.4 7.6 34 9.2L33.6 4.2Z'/><g transform='translate(128 36) scale(.55)'><path d='M31 15c0-6 2-10 7-12' fill='none' stroke='%23FB923C' stroke-width='4' stroke-linecap='round'/><ellipse cx='20' cy='37' rx='15' ry='20'/><ellipse cx='44' cy='37' rx='15' ry='20'/><ellipse cx='32' cy='37' rx='13' ry='21.5'/></g><g transform='translate(34 140) scale(.42)'><path d='M31 15c0-6 2-10 7-12' fill='none' stroke='%23FB923C' stroke-width='4' stroke-linecap='round'/><ellipse cx='20' cy='37' rx='15' ry='20'/><ellipse cx='44' cy='37' rx='15' ry='20'/><ellipse cx='32' cy='37' rx='13' ry='21.5'/></g></g></svg>");
+    opacity: 0.05;
+  }
+
+  /* ── 6. Tarjetas, títulos y botones (el papel queda afuera) ──────────── */
+  html[data-skin="halloween"] :is(.form-card, .card, .kpi, .stat-card, .chart-card):not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) {
+    border-top: 3px solid var(--hw-naranja);
+  }
+  html[data-skin="halloween"] body.dark :is(.form-card, .card, .kpi, .stat-card, .chart-card):not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) {
+    border-top-color: var(--hw-naranja-vivo);
+  }
+  /* Las seis tarjetas grandes del Tablero tienen su propia regla, con dos
+     id (#p-dashboard #kpi-grid .kpi), y la de arriba no les alcanzaba. */
+  html[data-skin="halloween"] #p-dashboard #kpi-grid .kpi {
+    border-top: 3px solid var(--hw-naranja);
+  }
+  html[data-skin="halloween"] body.dark #p-dashboard #kpi-grid .kpi {
+    border-top-color: var(--hw-naranja-vivo);
+  }
+  /* El rojo de «Vencidos» en la Malla contractual va directo sobre la
+     página: encima del dibujo del fondo bajaba de 4,55 a 4,05 a 1. */
+  html[data-skin="halloween"] body:not(.dark) .m-rojo {
+    --m-color: var(--hw-rojo);
+  }
+  html[data-skin="halloween"] .form-card h3::before {
+    background: linear-gradient(180deg, var(--hw-naranja-vivo), var(--hw-calabaza));
+  }
+  /* 27-10-2026 (revisión): también los títulos de Vencimientos, Malla,
+     Gobierno de IA, Inteligencia, Expediente, Automatización y Radicar,
+     que no usan .page-title. */
+  html[data-skin="halloween"] body:not(.dark) :is(.page-title, .form-card h3, .venc-title, .malla-titulo, .auto-titulo):not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) {
+    color: var(--hw-calabaza-honda);
+  }
+  html[data-skin="halloween"] body.dark :is(.page-title, .form-card h3, .pa-saludo, .venc-title, .malla-titulo, .auto-titulo):not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) {
+    color: var(--hw-naranja-vivo);
+  }
+  /* «Mi día» no tiene clase: lleva color:var(--text) escrito en línea. Se
+     le cambia la variable a ese solo título (el que va antes de su
+     subtítulo, #midia-sub). */
+  html[data-skin="halloween"] body:not(.dark) #p-mi-dia div:has(+ #midia-sub) {
+    --text: var(--hw-calabaza-honda);
+  }
+  html[data-skin="halloween"] body.dark #p-mi-dia div:has(+ #midia-sub) {
+    --text: var(--hw-naranja-vivo);
+  }
+  html[data-skin="halloween"] body:not(.dark) .pa-saludo {
+    color: var(--hw-morado-noche);
+  }
+  html[data-skin="halloween"] body:not(.dark) .stat-card-value:not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) {
+    color: var(--hw-calabaza);
+  }
+  html[data-skin="halloween"] body.dark .stat-card-value:not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) {
+    color: var(--hw-naranja-vivo);
+  }
+  /* El saludo de Analizar lleva la calabaza de color, no el emoji gris. */
+  html[data-skin="halloween"] .pa-saludo-icono {
+    display: inline-block;
+    width: 2.3rem;
+    height: 2.2rem;
+    font-size: 0;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 60'><path d='M31 15c0-6 2-10 7-12' fill='none' stroke='%234D7C0F' stroke-width='4' stroke-linecap='round'/><ellipse cx='20' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='44' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='32' cy='37' rx='13' ry='21.5' fill='%23F97316'/><path d='M19 32l5-7 5 7zM35 32l5-7 5 7zM29.5 39h5l-2.5-4z' fill='%231B0B2E'/><path d='M17 43c8 9 22 9 30 0l-4 1-2 3-3-3-3 3-3-3-3 3-2-3z' fill='%231B0B2E'/></svg>") center / contain no-repeat;
+  }
+  /* La caja de Analizar, con el borde naranja. */
+  html[data-skin="halloween"] .pa-caja {
+    border-color: rgba(234, 88, 12, 0.45);
+    box-shadow: 0 1px 2px rgba(59, 7, 100, 0.05), 0 8px 28px rgba(234, 88, 12, 0.12);
+  }
+  html[data-skin="halloween"] .pa-caja:focus-within {
+    border-color: var(--hw-naranja);
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.2);
+  }
+  html[data-skin="halloween"] .pa-enviar {
+    background: var(--hw-calabaza);
+  }
+  /* Botón principal: naranja fuerte con letra blanca (5,18 a 1). */
+  html[data-skin="halloween"] .btn-primary:not(:where(#p-analizar .result-area *, #f-factura-conceptos *)),
+  html[data-skin="halloween"] #p-analizar .sidebar .btn-primary:not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) {
+    background: var(--hw-calabaza);
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(154, 52, 18, 0.3), 0 4px 12px -2px rgba(194, 65, 12, 0.35);
+  }
+  html[data-skin="halloween"] .btn-primary:not(:where(#p-analizar .result-area *, #f-factura-conceptos *)):hover,
+  html[data-skin="halloween"] #p-analizar .sidebar .btn-primary:not(:where(#p-analizar .result-area *, #f-factura-conceptos *)):hover {
+    background: var(--hw-calabaza-honda);
+  }
+  /* Botón secundario: morado (8,19 a 1 en claro; 8,18 en oscuro). */
+  html[data-skin="halloween"] body:not(.dark) .btn-secondary:not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) {
+    background: var(--hw-lila-suave);
+    color: var(--hw-morado-hondo);
+    border-color: var(--hw-lila);
+  }
+  html[data-skin="halloween"] body:not(.dark) .btn-secondary:not(:where(#p-analizar .result-area *, #f-factura-conceptos *)):hover {
+    background: var(--sinac-blue-100);
+    color: var(--sinac-blue-900);
+    border-color: var(--hw-morado-claro);
+  }
+  /* En oscuro el fondo es opaco: hay botones dentro de cajas blancas
+     escritas a mano, y con fondo transparente la letra lila no se leía. */
+  html[data-skin="halloween"] body.dark .btn-secondary:not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) {
+    background: var(--hw-boton-oscuro);
+    color: var(--hw-lila);
+    border-color: var(--border2);
+  }
+  /* La pestaña elegida de Tablero / Glosas ADRES: el morado medio daba 4,3
+     a 1 sobre la calabaza (el azul de siempre, 4,4 sobre blanco). */
+  html[data-skin="halloween"] body:not(.dark) .rep-tab.active {
+    color: var(--hw-morado);
+    border-bottom-color: var(--hw-naranja);
+  }
+  html[data-skin="halloween"] body.dark .rep-tab.active {
+    color: var(--hw-lila);
+    border-bottom-color: var(--hw-naranja-vivo);
+  }
+  /* Enlaces: morados en claro (7,1 a 1); en el menú y la cabecera, que son
+     de noche, lila. En oscuro se quedan como estaban: varios viven en cajas
+     blancas escritas a mano, y en lila no se leerían.
+     En la Pre-auditoría no cambian: ahí cada enlace es un dato (el número
+     de la factura en el Consolidado, el radicado en Oficios) o va en un
+     aviso, y conserva el azul de la página (28-10-2026, revisión). */
+  html[data-skin="halloween"] body:not(.dark) a:not([class]):not(:where(#p-analizar .result-area *, #f-factura-conceptos *, .sidebar-nav *, #app > header *, .pagina-preauditoria *)) {
+    color: var(--hw-morado);
+  }
+  html[data-skin="halloween"] :is(.sidebar-nav, #app > header) a:not([class]) {
+    color: var(--hw-lila);
+  }
+
+  /* ── 7. Foco, selección y barras de desplazamiento ──────────────────── */
+  html[data-skin="halloween"] body :focus-visible:not(input, textarea, select):not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) {
+    outline: 2px solid var(--hw-naranja);
+    outline-offset: 2px;
+  }
+  html[data-skin="halloween"] body :is(input, textarea, select):focus:not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) {
+    border-color: var(--hw-naranja);
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.22);
+  }
+  html[data-skin="halloween"] ::selection {
+    background: rgba(234, 88, 12, 0.28);
+  }
+  html[data-skin="halloween"] body.dark ::selection {
+    background: rgba(167, 139, 250, 0.35);
+  }
+  html[data-skin="halloween"] ::-webkit-scrollbar-thumb {
+    background: rgba(124, 58, 237, 0.35);
+    background-clip: padding-box;
+    border: 2px solid transparent;
+  }
+  html[data-skin="halloween"] ::-webkit-scrollbar-thumb:hover {
+    background: rgba(234, 88, 12, 0.6);
+    background-clip: padding-box;
+    border: 2px solid transparent;
+  }
+  html[data-skin="halloween"] body.dark ::-webkit-scrollbar-thumb {
+    background: rgba(167, 139, 250, 0.3);
+    background-clip: padding-box;
+  }
+
+  /* ── 8. El aviso de arriba y el fantasmita de lo vacío ──────────────── */
+  /* El aviso pone sus colores en línea: por eso el !important. */
+  html[data-skin="halloween"] #banner-festivo-global {
+    background: linear-gradient(90deg, var(--hw-noche-media) 0%, var(--hw-noche) 50%, var(--hw-noche-media) 100%) !important;
+    color: var(--hw-crema) !important;
+    border-bottom: 2px solid var(--hw-naranja-vivo) !important;
+    box-shadow: 0 2px 14px rgba(249, 115, 22, 0.35) !important;
+  }
+  html[data-skin="halloween"] #banner-festivo-global b {
+    color: var(--hw-naranja-suave);
+  }
+  /* El fantasmita reemplaza el dibujo de siempre en lo vacío: «¡Todo al
+     día!», «Sin glosas asignadas»… («Cargando…» no lo lleva). */
+  html[data-skin="halloween"] .empty-state:not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) > :is(.es-emoji, .empty-state-icon),
+  html[data-skin="halloween"] .empty-row td:has(> .empty-state-svg):not(:where(#p-analizar .result-area *, #f-factura-conceptos *)) > .empty-state-svg {
+    display: none;
+  }
+  html[data-skin="halloween"] .empty-state:not(:where(#p-analizar .result-area *, #f-factura-conceptos *))::before,
+  html[data-skin="halloween"] .empty-row td:has(> .empty-state-svg):not(:where(#p-analizar .result-area *, #f-factura-conceptos *))::before {
+    content: "";
+    display: block;
+    flex-shrink: 0;
+    width: 46px;
+    height: 52px;
+    margin: 0 auto 0.7rem;
+    pointer-events: none;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 72'><path d='M32 4C18 4 10 15 10 29v36l7-6 7 6 8-6 8 6 7-6 7 6V29C54 15 46 4 32 4z' fill='%23FFFFFF' stroke='%236D28D9' stroke-width='2.5' stroke-linejoin='round'/><ellipse cx='25' cy='29' rx='3.6' ry='5' fill='%231B0B2E'/><ellipse cx='39' cy='29' rx='3.6' ry='5' fill='%231B0B2E'/><ellipse cx='32' cy='42' rx='4' ry='5' fill='%231B0B2E'/><ellipse cx='20' cy='37' rx='3' ry='2' fill='%23FDBA74' opacity='.7'/><ellipse cx='44' cy='37' rx='3' ry='2' fill='%23FDBA74' opacity='.7'/></svg>") center / contain no-repeat;
+    animation: hw-flotar 3.2s ease-in-out infinite alternate;
+  }
+
+  /* ── 9. La pantalla de entrada ──────────────────────────────────────
+     27-10-2026 (revisión): es lo primero que se ve cada mañana y no tenía
+     nada de Halloween (solo el azul pasaba a morado): el aviso, la lluvia
+     y los adornos de la cabecera quedan debajo de ella. Se disfraza el
+     panel de la izquierda, que es de mirar y no tiene campos: cielo de
+     noche, luna, estrellas, murciélagos, una telaraña y calabazas. El
+     formulario solo cambia el color del botón y de la rayita de arriba. */
+  html[data-skin="halloween"] .login-hero {
+    background:
+      radial-gradient(70% 55% at 85% 12%, rgba(124, 58, 237, 0.35) 0%, transparent 70%),
+      linear-gradient(160deg, var(--hw-noche-media) 0%, var(--hw-noche) 48%, var(--hw-noche-honda) 100%);
+  }
+  /* Las estrellas van tenues (al 50 %): una blanca entera, al lado de una
+     palabra, parecía un punto del texto. */
+  html[data-skin="halloween"] .login-hero::before {
+    background:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><defs><radialGradient id='h'><stop offset='.45' stop-color='%23FDE68A' stop-opacity='.45'/><stop offset='1' stop-color='%23FDE68A' stop-opacity='0'/></radialGradient></defs><circle cx='60' cy='60' r='58' fill='url(%23h)'/><circle cx='60' cy='60' r='30' fill='%23FEF3C7'/><circle cx='50' cy='50' r='6' fill='%23FDE68A'/><circle cx='70' cy='68' r='4.4' fill='%23FDE68A'/><circle cx='64' cy='46' r='2.8' fill='%23FDE68A'/></svg>") right 28px top 28px / 120px 120px no-repeat,
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 200'><g fill='%23FFFFFF' fill-opacity='.5'><circle cx='18' cy='22' r='1.1'/><circle cx='70' cy='150' r='.8'/><circle cx='120' cy='40' r='1.3'/><circle cx='176' cy='118' r='.9'/><circle cx='232' cy='70' r='1'/><circle cx='40' cy='96' r='.7'/><circle cx='206' cy='176' r='1.1'/></g></svg>") 0 0 / 260px 200px repeat;
+  }
+  html[data-skin="halloween"] .login-hero::after {
+    -webkit-mask-image: none;
+    mask-image: none;
+    background:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><path fill='none' stroke='%23F5EEFF' stroke-opacity='.32' stroke-width='1' d='M0 0L125 0M0 0L121 32M0 0L106 66M0 0L80 96M0 0L47 116M0 0L0 125M26 0Q21 3 25 7Q20 9 22 14Q16 14 17 20Q11 18 10 24Q4 21 0 26M50 0Q41 5 48 13Q38 16 42 26Q31 27 32 38Q21 35 19 46Q8 40 0 50M74 0Q60 8 71 19Q56 24 63 39Q46 40 48 57Q31 52 28 69Q12 60 0 74M98 0Q80 10 95 25Q74 32 83 52Q61 53 63 75Q41 69 37 91Q15 79 0 98'/></svg>") left top / 120px 120px no-repeat,
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 90'><g fill='%230D0614' fill-opacity='.9'><path transform='translate(8 34) scale(.8)' d='M32 8.5 30.4 4.2 30 9.2C27.6 7.6 24.8 7.8 23 9.6 19.4 5 12.6 2.6 4.6 3.4 8.4 5.4 10.2 8.8 9.6 12.6 6.6 11.6 3.4 12 0.6 13.8 5.4 14.8 8.8 17.6 10.2 21.4 13 19.2 17.2 18.8 20.4 20.4 23.6 22 26.4 25.4 28.4 29 29.6 30.6 30.8 31.4 32 31.8 33.2 31.4 34.4 30.6 35.6 29 37.6 25.4 40.4 22 43.6 20.4 46.8 18.8 51 19.2 53.8 21.4 55.2 17.6 58.6 14.8 63.4 13.8 60.6 12 57.4 11.6 54.4 12.6 53.8 8.8 55.6 5.4 59.4 3.4 51.4 2.6 44.6 5 41 9.6 39.2 7.8 36.4 7.6 34 9.2L33.6 4.2Z'/><path transform='translate(96 6) scale(.55) rotate(-8 32 16)' d='M32 8.5 30.4 4.2 30 9.2C27.6 7.6 24.8 7.8 23 9.6 19.4 5 12.6 2.6 4.6 3.4 8.4 5.4 10.2 8.8 9.6 12.6 6.6 11.6 3.4 12 0.6 13.8 5.4 14.8 8.8 17.6 10.2 21.4 13 19.2 17.2 18.8 20.4 20.4 23.6 22 26.4 25.4 28.4 29 29.6 30.6 30.8 31.4 32 31.8 33.2 31.4 34.4 30.6 35.6 29 37.6 25.4 40.4 22 43.6 20.4 46.8 18.8 51 19.2 53.8 21.4 55.2 17.6 58.6 14.8 63.4 13.8 60.6 12 57.4 11.6 54.4 12.6 53.8 8.8 55.6 5.4 59.4 3.4 51.4 2.6 44.6 5 41 9.6 39.2 7.8 36.4 7.6 34 9.2L33.6 4.2Z'/><path transform='translate(160 54) scale(.45) rotate(10 32 16)' d='M32 8.5 30.4 4.2 30 9.2C27.6 7.6 24.8 7.8 23 9.6 19.4 5 12.6 2.6 4.6 3.4 8.4 5.4 10.2 8.8 9.6 12.6 6.6 11.6 3.4 12 0.6 13.8 5.4 14.8 8.8 17.6 10.2 21.4 13 19.2 17.2 18.8 20.4 20.4 23.6 22 26.4 25.4 28.4 29 29.6 30.6 30.8 31.4 32 31.8 33.2 31.4 34.4 30.6 35.6 29 37.6 25.4 40.4 22 43.6 20.4 46.8 18.8 51 19.2 53.8 21.4 55.2 17.6 58.6 14.8 63.4 13.8 60.6 12 57.4 11.6 54.4 12.6 53.8 8.8 55.6 5.4 59.4 3.4 51.4 2.6 44.6 5 41 9.6 39.2 7.8 36.4 7.6 34 9.2L33.6 4.2Z'/></g></svg>") right 150px top 36px / 220px 90px no-repeat,
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 90'><g transform='translate(0 40) scale(.78)'><path d='M31 15c0-6 2-10 7-12' fill='none' stroke='%234D7C0F' stroke-width='4' stroke-linecap='round'/><ellipse cx='20' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='44' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='32' cy='37' rx='13' ry='21.5' fill='%23F97316'/><path d='M19 32l5-7 5 7zM35 32l5-7 5 7zM29.5 39h5l-2.5-4z' fill='%231B0B2E'/><path d='M17 43c8 9 22 9 30 0l-4 1-2 3-3-3-3 3-3-3-3 3-2-3z' fill='%231B0B2E'/></g><g transform='translate(52 0) scale(1.45)'><path d='M31 15c0-6 2-10 7-12' fill='none' stroke='%234D7C0F' stroke-width='4' stroke-linecap='round'/><ellipse cx='20' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='44' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='32' cy='37' rx='13' ry='21.5' fill='%23F97316'/><path d='M19 32l5-7 5 7zM35 32l5-7 5 7zM29.5 39h5l-2.5-4z' fill='%231B0B2E'/><path d='M17 43c8 9 22 9 30 0l-4 1-2 3-3-3-3 3-3-3-3 3-2-3z' fill='%231B0B2E'/></g><g transform='translate(142 44) scale(.7)'><path d='M31 15c0-6 2-10 7-12' fill='none' stroke='%234D7C0F' stroke-width='4' stroke-linecap='round'/><ellipse cx='20' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='44' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='32' cy='37' rx='13' ry='21.5' fill='%23F97316'/><path d='M19 32l5-7 5 7zM35 32l5-7 5 7zM29.5 39h5l-2.5-4z' fill='%231B0B2E'/><path d='M17 43c8 9 22 9 30 0l-4 1-2 3-3-3-3 3-3-3-3 3-2-3z' fill='%231B0B2E'/></g></svg>") right 40px bottom 28px / 200px 90px no-repeat;
+  }
+  html[data-skin="halloween"] .login-hero-wordmark .wm-dot {
+    background: var(--hw-naranja-vivo);
+    box-shadow: 0 0 8px rgba(251, 146, 60, 0.85);
+  }
+  html[data-skin="halloween"] .login-hero-bullets .lhb-ico {
+    background: rgba(251, 146, 60, 0.18);
+    border-color: rgba(251, 146, 60, 0.45);
+  }
+  html[data-skin="halloween"] :is(#login-screen, .login-form-pane) {
+    background: var(--bg);
+  }
+  html[data-skin="halloween"] .login-box::before {
+    background: linear-gradient(90deg, var(--hw-calabaza), var(--hw-naranja-vivo), var(--hw-morado));
+  }
+  /* «Ingresar», naranja como los demás botones principales (5,18 a 1). */
+  html[data-skin="halloween"] .btn-login {
+    background: var(--hw-calabaza);
+    box-shadow: 0 4px 12px -2px rgba(194, 65, 12, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+  html[data-skin="halloween"] .btn-login:hover {
+    background: var(--hw-calabaza-honda);
+    box-shadow: 0 8px 20px -4px rgba(194, 65, 12, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+  /* La caja de entrada es blanca también en oscuro (está escrita así en
+     index.html): la letra de ayuda de los campos («usuario@hus.gov.co»)
+     vuelve a un gris oscuro. Con el lila del oscuro daba 3,04 a 1. */
+  html[data-skin="halloween"] body.dark .login-box {
+    --text4: var(--hw-gris-lila);
+  }
+  /* En el celular el panel es una franja arriba del formulario: solo una
+     luna chica en la esquina, para no quedar detrás de las letras. */
+  @media (max-width: 860px) {
+    html[data-skin="halloween"] .login-hero::before {
+      background-size: 56px 56px, 260px 200px;
+      background-position: right 12px top 10px, 0 0;
+    }
+    html[data-skin="halloween"] .login-hero::after {
+      display: none;
+    }
+  }
+
+  /* ── 10. La lluvia del aviso, con dibujos de color ──────────────────
+     27-10-2026 (revisión): la lluvia era de emojis y la página los pinta
+     en gris (font-variant-emoji: text): caían manchas grises. Con el
+     disfraz, _lanzarParticulasFestivas (index.html) pone cada gota vacía y
+     con la clase fd-<dibujo>, y el dibujo sale de aquí. */
+  /* El tamaño de cada gota va en static/tema-disfraz-comun.css. */
+  html[data-skin="halloween"] .fest-dibujo.fd-calabaza {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 60'><path d='M31 15c0-6 2-10 7-12' fill='none' stroke='%234D7C0F' stroke-width='4' stroke-linecap='round'/><ellipse cx='20' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='44' cy='37' rx='15' ry='20' fill='%23C2410C'/><ellipse cx='32' cy='37' rx='13' ry='21.5' fill='%23F97316'/><path d='M19 32l5-7 5 7zM35 32l5-7 5 7zM29.5 39h5l-2.5-4z' fill='%231B0B2E'/><path d='M17 43c8 9 22 9 30 0l-4 1-2 3-3-3-3 3-3-3-3 3-2-3z' fill='%231B0B2E'/></svg>");
+  }
+  html[data-skin="halloween"] .fest-dibujo.fd-fantasma {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 72'><path d='M32 4C18 4 10 15 10 29v36l7-6 7 6 8-6 8 6 7-6 7 6V29C54 15 46 4 32 4z' fill='%23FFFFFF' stroke='%236D28D9' stroke-width='2.5' stroke-linejoin='round'/><ellipse cx='25' cy='29' rx='3.6' ry='5' fill='%231B0B2E'/><ellipse cx='39' cy='29' rx='3.6' ry='5' fill='%231B0B2E'/><ellipse cx='32' cy='42' rx='4' ry='5' fill='%231B0B2E'/><ellipse cx='20' cy='37' rx='3' ry='2' fill='%23FDBA74' opacity='.7'/><ellipse cx='44' cy='37' rx='3' ry='2' fill='%23FDBA74' opacity='.7'/></svg>");
+  }
+  html[data-skin="halloween"] .fest-dibujo.fd-dulce {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 32'><path d='M15 16 2 5v22zM49 16 62 5v22z' fill='%23A78BFA'/><ellipse cx='32' cy='16' rx='18' ry='11' fill='%23F97316'/><path d='M23 8c4 4 4 12 0 16M32 5.5c4 5 4 16 0 21M41 8c4 4 4 12 0 16' fill='none' stroke='%23FFEDD5' stroke-width='2'/></svg>");
+  }
+  html[data-skin="halloween"] .fest-dibujo.fd-murcielago {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 32'><path fill='%237C3AED' d='M32 8.5 30.4 4.2 30 9.2C27.6 7.6 24.8 7.8 23 9.6 19.4 5 12.6 2.6 4.6 3.4 8.4 5.4 10.2 8.8 9.6 12.6 6.6 11.6 3.4 12 0.6 13.8 5.4 14.8 8.8 17.6 10.2 21.4 13 19.2 17.2 18.8 20.4 20.4 23.6 22 26.4 25.4 28.4 29 29.6 30.6 30.8 31.4 32 31.8 33.2 31.4 34.4 30.6 35.6 29 37.6 25.4 40.4 22 43.6 20.4 46.8 18.8 51 19.2 53.8 21.4 55.2 17.6 58.6 14.8 63.4 13.8 60.6 12 57.4 11.6 54.4 12.6 53.8 8.8 55.6 5.4 59.4 3.4 51.4 2.6 44.6 5 41 9.6 39.2 7.8 36.4 7.6 34 9.2L33.6 4.2Z'/></svg>");
+  }
+  html[data-skin="halloween"] .fest-dibujo.fd-arana {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 44'><path d='M12 0V27' stroke='%23C9B6E4' stroke-width='.8'/><g fill='none' stroke='%236D28D9' stroke-width='1.3' stroke-linecap='round'><path d='M9 31Q4 27 1.5 29M8.6 33.5Q3 32 1 35.5M9 35.5Q4 37 2.6 41M10 37Q7 40 6.6 43.5M15 31Q20 27 22.5 29M15.4 33.5Q21 32 23 35.5M15 35.5Q20 37 21.4 41M14 37Q17 40 17.4 43.5'/></g><ellipse cx='12' cy='35' rx='4.6' ry='5.4' fill='%236D28D9'/><circle cx='12' cy='28.6' r='3' fill='%236D28D9'/><circle cx='10.9' cy='28.4' r='.8' fill='%23EA580C'/><circle cx='13.1' cy='28.4' r='.8' fill='%23EA580C'/></svg>");
+  }
+
+  /* ── 11. El movimiento ──────────────────────────────────────────────── */
+  @keyframes hw-brillo {
+    from {
+      opacity: 0.65;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes hw-mecer {
+    from {
+      transform: rotate(-7deg);
+    }
+    to {
+      transform: rotate(7deg);
+    }
+  }
+  @keyframes hw-flotar {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(-6px);
+    }
+  }
+  /* Cruzan en los primeros 7 a 9 segundos de la vuelta y el resto del
+     tiempo esperan fuera de la vista. */
+  @keyframes hw-vuelo {
+    0% {
+      transform: translate3d(-80px, 4px, 0) rotate(-6deg);
+      opacity: 0;
+    }
+    1% {
+      opacity: 0.9;
+    }
+    4% {
+      transform: translate3d(25vw, -4px, 0) rotate(5deg);
+    }
+    8% {
+      transform: translate3d(50vw, 6px, 0) rotate(-5deg);
+    }
+    12% {
+      transform: translate3d(75vw, -3px, 0) rotate(5deg);
+    }
+    15% {
+      transform: translate3d(calc(100vw + 80px), 4px, 0) rotate(-4deg);
+      opacity: 0.9;
+    }
+    15.1%,
+    100% {
+      transform: translate3d(calc(100vw + 80px), 4px, 0);
+      opacity: 0;
+    }
+  }
+
+  /* Si el equipo pidió menos movimiento, nada se mueve y no cruzan
+     murciélagos. */
+  @media (prefers-reduced-motion: reduce) {
+    html[data-skin="halloween"] #app > header::after,
+    html[data-skin="halloween"] .pagina-preauditoria > header::after,
+    html[data-skin="halloween"] .sidebar-nav .sn-toggle::after,
+    html[data-skin="halloween"] .empty-state::before,
+    html[data-skin="halloween"] .empty-row td:has(> .empty-state-svg)::before,
+    html[data-skin="halloween"] .dz-murcielago {
+      animation: none !important;
+    }
+    html[data-skin="halloween"] .dz-murcielago {
+      display: none;
+    }
+  }
+
+  /* En el celular no caben las telarañas (tapaban la marca). La luna no
+     necesita regla: en el celular no sobra cielo en la cabecera y no sale.
+     27-10-2026 (revisión): se esconden desde 980 px, donde la cabecera
+     esconde la palabra SINAC: de ahí para abajo la tela de la izquierda
+     pasaba detrás del nombre del motor y la de la derecha detrás del
+     nombre de la persona, que son letra blanca a medias y quedaban rayados.
+     Por encima de 980 px solo pasan detrás de «SINAC» (blanca entera) y
+     de los botones de la derecha (con fondo de noche, sección 3). */
+  @media (max-width: 980px) {
+    html[data-skin="halloween"] .dz-telarana {
+      display: none;
+    }
+  }
+
+  /* ── 12. La Pre-auditoría (/preauditoria) ───────────────────────────
+     28-10-2026: Yesid, con la captura de esa página: «que halloween
+     tambien se vea en esa pagina porque al momento no se ve». La página
+     carga esta hoja y static/temas-festivos.js, y se disfraza con lo mismo
+     del motor: la cabecera de noche con la luna, las telarañas, los
+     murciélagos y la rayita naranja (sección 3), la página calabaza con su
+     dibujo (sección 5) y las tarjetas con el borde naranja (sección 6). Lo
+     que la ubica en la página (el fondo, la cabecera que guarda sus
+     adornos) está en static/tema-disfraz-comun.css. Aquí va lo que es solo
+     suyo.
+     Lo que es dato no se disfraza: la tabla de facturas, las cifras, el
+     semáforo y el rojo de lo vencido conservan sus colores, y los botones
+     rojos (devolver, borrar) y el verde siguen como estaban. */
+  /* La luna va de alto a alto de la cabecera (sus 10 px de arriba y de
+     abajo también). */
+  html[data-skin="halloween"] .pagina-preauditoria .cabecera-titulo::after {
+    margin: -10px 0;
+  }
+  /* «← Motor de Glosas» y «Cerrar sesión», con el fondo de la noche, sin
+     transparencia: la telaraña de esa esquina pasa por detrás. */
+  html[data-skin="halloween"] .pagina-preauditoria > header :is(a, button) {
+    background-color: var(--hw-noche-honda);
+  }
+  html[data-skin="halloween"] .pagina-preauditoria > header :is(a, button):hover {
+    background-color: var(--hw-noche-encima);
+  }
+  /* La pestaña elegida: de noche, con la letra naranja y la raya naranja
+     abajo (10 a 1). */
+  html[data-skin="halloween"] .pagina-preauditoria .tabs button.on {
+    background: var(--hw-noche);
+    border-color: var(--hw-noche);
+    color: var(--hw-naranja-suave);
+    box-shadow: inset 0 -3px 0 var(--hw-naranja);
+  }
+  /* Los títulos, en calabaza (7,3 a 1 sobre blanco), y el número de cada
+     paso, calabaza con letra blanca (5,2 a 1). */
+  html[data-skin="halloween"] .pagina-preauditoria :is(main h2, .modal h3) {
+    color: var(--hw-calabaza-honda);
+  }
+  html[data-skin="halloween"] .pagina-preauditoria .paso {
+    background: var(--hw-calabaza);
+  }
+  /* Los botones azules, morados (7,1 a 1); los de borde, con la letra y el
+     borde morados sobre blanco. */
+  html[data-skin="halloween"] .pagina-preauditoria .btn-azul {
+    background: var(--hw-morado);
+  }
+  html[data-skin="halloween"] .pagina-preauditoria .btn-borde {
+    color: var(--hw-morado-hondo);
+    border-color: var(--hw-morado);
+  }
+}
