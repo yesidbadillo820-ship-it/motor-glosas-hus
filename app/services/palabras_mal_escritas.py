@@ -26,7 +26,9 @@ No se toca:
 La comparación es sin tildes («RESOLUCON» con o sin tilde); lo que se pone es la
 palabra corregida, con sus tildes, en la misma caja (mayúscula o minúscula) que
 traía. Lo que se cambió lo ve el auditor en «lo que el motor corrigió». Lo
-propuso Claude el 28-10; Yesid no lo ha revisado.
+propuso Claude el 28-10; Yesid no lo ha revisado (P-137 de
+docs/DECISIONES_DEL_AUDITOR.md, con las dos que escogen la palabra: DISCUERNE →
+DISPONE y «SUJETIVA AL» → «SUJETA AL»).
 """
 
 from __future__ import annotations
@@ -99,9 +101,14 @@ _ERRATAS_VISTAS: dict[str, tuple[str, str]] = {
 # podría ser otra cosa. (patrón, arreglo, dónde se vio)
 _ERRATAS_EN_SU_FRASE: tuple[tuple[re.Pattern[str], str, str], ...] = (
     (
-        # «SUJETIVA AL MANUAL» es «SUJETA AL MANUAL»; sin la «A» detrás podría ser
-        # «SUBJETIVA», y eso no se adivina.
-        re.compile(r"\bSUJETIVA(?=\s+AL?\b)", re.IGNORECASE),
+        # «SUJETIVA AL MANUAL» es «SUJETA AL MANUAL». Solo delante de lo que fija
+        # una tarifa: «UNA APRECIACIÓN SUJETIVA AL MARGEN DE LA NORMA» o «SUJETIVA A
+        # JUICIO DEL AUDITOR» querían decir «SUBJETIVA», y eso no se adivina
+        # (segunda verificación del 28-10-2026). Lo propuso Claude (P-137).
+        re.compile(
+            r"\bSUJETIVA(?=\s+AL\s+(?:MANUAL|TARIFARIO|DECRETO|CONTRATO|ACUERDO)\b)",
+            re.IGNORECASE,
+        ),
         "SUJETA",
         "Batería del 28-10 (294d4772), N16-1: «CON TARIFA SUJETIVA AL MANUAL SOAT PLENO».",
     ),

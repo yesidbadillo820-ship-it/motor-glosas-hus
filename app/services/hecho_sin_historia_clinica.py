@@ -755,14 +755,18 @@ _RE_CORTE = re.compile(r",|" + _FIN_DE_ORACION)
 # (MG-01: «SI SE CONFIRMA…» no niega nada) y lo que dice la entidad.
 _RE_NEGADO_DELANTE = re.compile(r"\b(?:NO|NI|NUNCA|JAM[ÁA]S|TAMPOCO)\s+$", re.IGNORECASE)
 # 14-10-2026 (R-05): lo condicionado que no empieza por «SI» («DE CONFIRMARSE
-# QUE…», «CUANDO…», «EN LA MEDIDA EN QUE…», «SIEMPRE QUE…»). Desde el 28-10-2026
-# (verificación de los arreglos de la prueba a mano) es también el del freno del
-# cobro doble, MG-01 (`glosa_service._RE_CONDICIONAL_DELANTE`), que solo conocía
-# «SI» y «EN CASO DE»; y lleva «EN EL EVENTO EN QUE».
+# QUE…», «CUANDO…», «EN LA MEDIDA EN QUE…», «SIEMPRE QUE…»). Es propio: el de
+# MG-01 (`glosa_service._RE_CONDICIONAL_DELANTE`) no se toca.
+#
+# 28-10-2026: una versión del arreglo de ese día (37004611) le sumó «EN EL EVENTO
+# (EN) QUE/DE» para compartirla con MG-01, y se quitó en el commit siguiente. En
+# ARL y en SOAT «el evento» es el accidente o la atención: «EN EL EVENTO DE
+# URGENCIAS ATENDIDO EL MEDICAMENTO ESTÁ RELACIONADO CON EL ACCIDENTE» o «EN EL
+# EVENTO EN QUE SE ATENDIÓ AL TRABAJADOR…» afirman el hecho, no lo condicionan, y
+# con eso salían LISTO sin la historia clínica a la vista.
 _RE_CONDICIONAL_DELANTE = re.compile(
     r"\b(?:SI(?!\s+BIEN\b)|EN\s+CASO\s+DE(?:\s+QUE)?|DE\s+(?:CONFIRMARSE|COMPROBARSE|VERIFICARSE|"
     r"ACREDITARSE|PROBARSE|DEMOSTRARSE|ESTABLECERSE)|CUANDO|EN\s+LA\s+MEDIDA\s+(?:EN\s+)?QUE|"
-    r"EN\s+EL\s+EVENTO\s+(?:EN\s+)?(?:QUE|DE)|"
     r"SIEMPRE\s+(?:Y\s+CUANDO|QUE)|A\s+MENOS\s+QUE|SALVO\s+QUE)\b[^.;:,]*$",
     re.IGNORECASE,
 )

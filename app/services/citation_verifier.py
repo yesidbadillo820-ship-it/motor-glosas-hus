@@ -3373,6 +3373,12 @@ def _prefijos_del_texto_oficial(clave: str, texto: str) -> frozenset:
 #
 # Un verbo que no está en la lista hace que la cola vaya con su núcleo: se escapa
 # una atribución falsa antes que acusar una buena (la regla de arriba).
+#
+# 28-10-2026 (segunda verificación): «Y PROSCRIBE…», «Y DESAUTORIZA…», «Y SE OPONE
+# A…» y «Y A SU VEZ RECHAZA…» son lo que hace una norma y se escapaban. Se
+# sumaron. «ADMITE» y «TOLERA» no: «… ES TAXATIVA Y NO ADMITE INTERPRETACIÓN
+# EXTENSIVA» es el art. 4 de la 2284 dicho en singular (la lista, la
+# codificación), y juzgado solo se acusaría en falso.
 _EMPIEZA_OTRA_MATERIA = frozenset("la el los las lo un una unos unas su sus que".split())
 _VERBOS_DE_LO_QUE_HACE_UNA_NORMA = frozenset(
     (
@@ -3382,18 +3388,24 @@ _VERBOS_DE_LO_QUE_HACE_UNA_NORMA = frozenset(
         "rechaza requiere permite impide sanciona presume define adopta condiciona limita "
         "restringe excluye incluye asigna radica traslada protege ampara confirma expresa "
         "invalida anula descarta niega veda considera supedita contiene crea instituye exonera "
-        "exime"
+        "exime proscribe desautoriza opone"
     ).split()
 )
-_ANTES_DEL_VERBO = frozenset("no tambien ademas".split())
+_ANTES_DEL_VERBO = frozenset("no tambien ademas se".split())
 
 
 def _verbo_al_comienzo(palabras: list[str]) -> int:
     """Cuántas palabras del comienzo son el verbo de lo que hace la norma, con su
-    «NO», «TAMBIÉN» o «ADEMÁS» delante (0 si no empieza por uno de esos verbos)."""
+    «NO», «TAMBIÉN», «ADEMÁS», «SE» o «A SU VEZ» delante (0 si no empieza por uno
+    de esos verbos)."""
     i = 0
-    while i < len(palabras) and palabras[i] in _ANTES_DEL_VERBO:
-        i += 1
+    while i < len(palabras):
+        if palabras[i] in _ANTES_DEL_VERBO:
+            i += 1
+        elif palabras[i : i + 3] == ["a", "su", "vez"]:
+            i += 3
+        else:
+            break
     if i < len(palabras) and palabras[i] in _VERBOS_DE_LO_QUE_HACE_UNA_NORMA:
         return i + 1
     return 0
@@ -3433,6 +3445,39 @@ def _pedazo_ajeno_a_la_norma(pedazo: str, prefijos: frozenset) -> bool:
     return bool(con_contenido) and not any(w[:6] in prefijos for w in con_contenido)
 
 
+# ── Lo que la norma NO dice (28-10-2026, segunda verificación) ──
+#
+# POR QUÉ. A la Circular 030 de 2013 la IA le atribuye que «los errores formales
+# son subsanables» (prueba a mano de Yesid, caso 1, y la batería del 28-10: N13,
+# N18-3, N19, N24-1). La 030 trata de la aclaración de cuentas y la depuración de
+# cartera, y su texto no trae ni una vez «error», «formal» ni «subsan». La regla de
+# arriba no lo veía cuando lo atribuido compartía otra palabra con el texto («LOS
+# ERRORES FORMALES EN LA FACTURACIÓN SON SUBSANABLES»: «facturación» sí está), ni
+# cuando la cita va sin verbo («EN APLICACIÓN DE LA CIRCULAR 030/2013, LOS ERRORES
+# FORMLES… SON SUBSANABLES», el caso 1 tal cual).
+#
+# EL DATO es «lo_que_no_dice» de la norma en app/data/materias_de_las_normas.json:
+# grupos de raíces que el texto oficial no tiene (una prueba lo comprueba contra
+# ese texto). Si lo atribuido trae todas las raíces de un grupo, es atribución
+# falsa, con o sin otras palabras de la norma. Sin verbo, lo atribuido es la
+# cláusula que sigue a la cita cuando el hospital se apoya en ella («EN APLICACIÓN
+# DE…», «CONFORME A…», «SEGÚN…»), y solo se mira contra este dato: la regla
+# general sigue necesitando el verbo. Solo marca, como la de arriba.
+_LA_CLAUSULA_DETRAS_DE_LA_CITA = re.compile(r"\s*,?\s*(?P<contenido>[^.;]{6,400})")
+_CITA_OTRA_NORMA = re.compile(
+    r"\b(?:" + _NORMAS_CITABLES + r"|C[ÓO]DIGO|ART[ÍI]?CULOS?|ARTS?)\b", re.IGNORECASE
+)
+
+
+def _lo_que_la_norma_no_dice(atribuido: str, no_dice: list) -> list[str]:
+    """Las raíces de lo que la norma no dice que trae lo atribuido, o []."""
+    palabras = _normalizar(atribuido).split()
+    for raices in no_dice or ():
+        if raices and all(any(w.startswith(r) for w in palabras) for r in raices):
+            return list(raices)
+    return []
+
+
 def _verificar_materias_de_la_norma(texto: str, issues: list[dict], normas: dict) -> int:
     """Revisa que lo que el escrito le atribuye a una norma entera esté en ella.
 
@@ -3449,10 +3494,22 @@ def _verificar_materias_de_la_norma(texto: str, issues: list[dict], normas: dict
         materias = (normas.get(clave) or {}).get("materias_verificadas") if clave else None
         if not materias or not materias.get("texto"):
             continue
+        no_dice = materias.get("no_dice") or []
         atribucion = _LO_QUE_LE_ATRIBUYEN.match(texto, m.end())
-        if not atribucion:
-            continue
-        verbo = atribucion.group("verbo").strip()
+        if atribucion:
+            verbo = atribucion.group("verbo").strip()
+            contenido = atribucion.group("contenido")
+        else:
+            # Sin verbo: solo contra lo que la norma no dice, y solo si el
+            # hospital se apoya en ella («EN APLICACIÓN DE LA CIRCULAR 030/2013, …»).
+            detras = _LA_CLAUSULA_DETRAS_DE_LA_CITA.match(texto, m.end()) if no_dice else None
+            if (
+                not detras
+                or not _FUNDAMENTO_DELANTE.search(texto[max(0, m.start() - 80) : m.start()])
+                or _CITA_OTRA_NORMA.search(_lo_que_se_le_atribuye(detras.group("contenido")))
+            ):
+                continue
+            verbo, contenido = "", detras.group("contenido")
         delante = texto[max(0, m.start() - 160) : m.start()]
         if (
             verbo[-1:].upper() == "N"
@@ -3463,10 +3520,43 @@ def _verificar_materias_de_la_norma(texto: str, issues: list[dict], normas: dict
             continue
         revisadas += 1
         prefijos = _prefijos_del_texto_oficial(clave, materias["texto"])
-        atribuido = _lo_que_se_le_atribuye(atribucion.group("contenido"))
+        atribuido = _lo_que_se_le_atribuye(contenido)
         tipo_llano, articulo = _TIPO_DE_NORMA.get(tipo_corto, (tipo.title(), "la"))
         nombre = f"{tipo_llano} {numero} de {anio}"
         a_la = "a la" if articulo == "la" else "al"
+        raices = _lo_que_la_norma_no_dice(atribuido, no_dice)
+        if raices:
+            firma = (clave, _normalizar(atribuido))
+            if firma not in vistas:
+                vistas.add(firma)
+                temas = "; ".join(materias.get("temas") or []) or "otras materias"
+                issues.append(
+                    {
+                        "tipo": "ATRIBUCION_FALSA",
+                        "severidad": "ALTA",
+                        "cita": f"{tipo_llano} {numero}/{anio}",
+                        "detalle": (
+                            f"El escrito le atribuye {a_la} {nombre} «{atribuido[:180]}"
+                            f"{'...' if len(atribuido) > 180 else ''}», y su texto oficial no "
+                            "trae ni una vez una palabra que empiece por "
+                            f"«{'» ni por «'.join(raices)}». "
+                            f"{articulo.capitalize()} {nombre} trata de: {temas}. Radicado así, "
+                            "a la entidad le basta mostrar el texto de la norma para desmontar "
+                            "el argumento. (Texto revisado: "
+                            f"{materias.get('alcance') or 'texto completo'}; normograma de la "
+                            f"Supersalud, {materias.get('fuente') or ''}, consultado el "
+                            f"{materias.get('consultado') or 's. f.'}.)"
+                        ),
+                        "sugerencia": (
+                            "Quite esa atribución, o cite la norma que de verdad lo dice. Si "
+                            "ninguna lo dice, preséntelo como argumento del hospital, sin "
+                            "atribuírselo a la norma."
+                        ),
+                    }
+                )
+            continue
+        if not atribucion:
+            continue  # sin verbo, solo se mira lo que la norma no dice
         for n_pedazo, pedazo in enumerate(_PEDAZOS_DE_LO_ATRIBUIDO.split(atribuido)):
             pedazo = pedazo.strip(" ,:")
             if n_pedazo > 0 and not _se_juzga_sola(pedazo):

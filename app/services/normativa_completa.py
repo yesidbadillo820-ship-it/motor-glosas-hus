@@ -3879,6 +3879,13 @@ def _cargar_materias_de_las_normas() -> None:
             "alcance": str(materias.get("alcance") or ""),
             "fuente": str(materias.get("fuente") or ""),
             "consultado": str(datos.get("consultado") or ""),
+            # Lo que el texto no dice y la IA le atribuye (28-10-2026): grupos de
+            # raíces, en minúscula y sin tildes (`citation_verifier`).
+            "no_dice": [
+                [str(r) for r in grupo]
+                for grupo in ((materias.get("lo_que_no_dice") or {}).get("raices") or [])
+                if grupo
+            ],
         }
 
 

@@ -12606,18 +12606,35 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     re.IGNORECASE,
 )
 # Lo condicionado no niega: «SI NO HAY DUPLICIDAD, ANEXARÁ EL REGISTRO» es la
-# otra mitad de la fórmula del 30-09. Solo cuenta el condicional de la misma
-# oración, sin coma ni dos puntos de por medio.
-#
-# 28-10-2026 (verificación de los arreglos de la prueba a mano): la fórmula que
-# pide MG-01 quedaba NO LISTO. «EL HOSPITAL VERIFICARÁ LA SUPUESTA FACTURACIÓN DE
+# otra mitad de la fórmula del 30-09. Solo cuenta el «si» de la misma oración.
+_RE_CONDICIONAL_DELANTE = re.compile(
+    r"\b(?:SI(?!\s+BIEN\b)|EN\s+CASO\s+DE(?:\s+QUE)?)\b[^.;:,]*$", re.IGNORECASE
+)
+# 28-10-2026 (verificación de los arreglos de la prueba a mano). La fórmula que
+# pide MG-01 quedaba NO LISTO: «EL HOSPITAL VERIFICARÁ LA SUPUESTA FACTURACIÓN DE
 # DOS CONSULTAS EN SUS REGISTROS Y, SI NO SE ACREDITA UNA NOTA DE EVOLUCIÓN POR
-# CADA UNA, RECONOCERÁ EL VALOR»: el «SI» está dentro del tramo que reconoce el
-# patrón, y solo se miraba delante de su comienzo. Ahora se mira delante de la
-# negación (`niega_al_final`). Y el condicional es el mismo que ya usaba el freno
-# del hecho sin la historia clínica («CUANDO», «DE CONFIRMARSE», «EN EL EVENTO EN
-# QUE», «SIEMPRE QUE»…): una sola lista para los dos frenos.
-_RE_CONDICIONAL_DELANTE = _hecho_sin_hc._RE_CONDICIONAL_DELANTE
+# CADA UNA, RECONOCERÁ EL VALOR». En la forma que niega al final del tramo
+# (`niega_al_final`), el «SI» queda DENTRO del tramo, y solo se miraba delante de
+# su comienzo. Esa forma, y solo esa, mira también el condicional que abre la
+# cláusula de la negación: detrás de una coma, de dos puntos o de una «Y» («Y,
+# SI…», «: SI…», «Y, DE CONFIRMARSE…», «Y, EN EL EVENTO EN QUE…»). Un «CUANDO»
+# pegado a lo que repite la glosa («…EL MISMO DÍA CUANDO SOLO HAY UNA NOTA… NO SE
+# CORROBORA») no abre una cláusula y no cuenta.
+#
+# La primera versión de este arreglo (37004611) tomó para todas las formas la
+# lista del freno del hecho sin la historia clínica, con 200 letras de ventana,
+# y dejó pasar negaciones que no son condicionales: «CUANDO EN REALIDAD NO EXISTE
+# DUPLICIDAD», «AUN CUANDO…», «EN EL EVENTO DE ATENCIÓN… NO EXISTE DUPLICIDAD», o
+# un «VERIFIQUE SI…» a más de 80 letras. Las demás formas siguen como el 30-09:
+# solo «SI» y «EN CASO DE», con 80 letras. Qué más cuenta como condicional en
+# MG-01 lo decide Yesid (P-136).
+_RE_CONDICIONAL_QUE_ABRE_LA_CLAUSULA = re.compile(
+    r"(?:[,:]|\bY\b)\s*,?\s*"
+    r"(?:SI(?!\s+BIEN\b)|EN\s+CASO\s+DE(?:\s+QUE)?|EN\s+EL\s+EVENTO\s+(?:EN|DE)\s+QUE"
+    r"|DE\s+(?:CONFIRMARSE|COMPROBARSE|VERIFICARSE|ACREDITARSE|PROBARSE|DEMOSTRARSE|"
+    r"ESTABLECERSE)|CUANDO(?!\s+(?:EN\s+REALIDAD|LO\s+CIERTO)\b))\b[^.;:,]*$",
+    re.IGNORECASE,
+)
 
 
 def _cobro_doble_concreto(texto_glosa: str) -> bool:
@@ -12674,10 +12691,13 @@ def donde_niega_la_duplicidad(texto: str) -> "re.Match[str] | None":
     (`tools/probar_ia.py`), para que el Excel diga lo mismo que el freno."""
     texto = texto or ""
     for m in _RE_NIEGA_DUPLICIDAD.finditer(texto):
-        # Dónde niega: al comienzo («SIN DUPLICIDAD») o al final del tramo («LA
-        # SUPUESTA FACTURACIÓN DE DOS… Y, SI NO SE ACREDITA…», 28-10-2026).
-        niega = m.start("niega_al_final") if m.group("niega_al_final") else m.start()
-        if _RE_CONDICIONAL_DELANTE.search(texto[max(0, niega - 200) : niega]):
+        if _RE_CONDICIONAL_DELANTE.search(texto[max(0, m.start() - 80) : m.start()]):
+            continue
+        # «LA SUPUESTA FACTURACIÓN DE DOS… Y, SI NO SE ACREDITA…» (28-10-2026): el
+        # condicional que abre la cláusula de la negación, dentro del tramo.
+        if m.group("niega_al_final") and _RE_CONDICIONAL_QUE_ABRE_LA_CLAUSULA.search(
+            texto[m.start() : m.start("niega_al_final")]
+        ):
             continue
         if _la_carga_habla_del_tema(texto, m):
             return m

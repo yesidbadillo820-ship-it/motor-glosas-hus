@@ -27,6 +27,23 @@ escritos buenos, cada una comprobada con el motor entero:
 
 4. El aviso de MG-12 cortaba la frase en mitad de la cifra («…ES $25…»).
 
+Una segunda verificación, sobre el commit que arregló lo anterior (37004611),
+encontró lo que ese arreglo dañaba o dejaba pasar:
+
+5. El freno del cobro doble tomó para todas sus formas la lista de condicionales
+   del freno del hecho sin la historia clínica, con 200 letras de ventana: «CUANDO
+   EN REALIDAD NO EXISTE DUPLICIDAD», «AUN CUANDO…», «EN EL EVENTO DE ATENCIÓN…»
+   o un «VERIFIQUE SI…» lejano salían LISTO. Las formas de siempre volvieron a lo
+   del 30-09; solo la que niega al final del tramo mira el condicional que abre la
+   cláusula de la negación.
+6. Esa lista compartida le sumó «EN EL EVENTO DE…» al freno del hecho sin la
+   historia clínica, y en ARL «el evento» es el accidente. Se quitó (está en
+   test_bateria_b5dd_hecho_sin_hc.py).
+7. El revisor de citas dejaba pasar «Y PROSCRIBE…», «Y DESAUTORIZA…», «Y SE OPONE
+   A…» y «Y A SU VEZ RECHAZA…», y la Circular 030 con «errores formales» en otras
+   formas: el caso 1 tal cual, «EN LA FACTURACIÓN», el N24-1.
+8. El corrector cambiaba «APRECIACIÓN SUJETIVA AL MARGEN» por «SUJETA AL MARGEN».
+
 Las glosas de la batería y de la prueba a mano son inventadas: ningún paciente.
 """
 
@@ -113,6 +130,10 @@ class TestLaColaSeJuzgaConSuNucleo:
             "A PAGAR INTERESES MORATORIOS POR LAS GLOSAS INFUNDADAS,",
             "LA RESOLUCIÓN 2284 DE 2023, QUE ADOPTA EL MANUAL ÚNICO Y LO HACE OBLIGATORIO PARA "
             "LAS PARTES,",
+            # El art. 4 en singular (segunda verificación del 28-10): «ADMITE» no
+            # entró en la lista de verbos por esto.
+            "LA RESOLUCIÓN 2284 DE 2023, QUE ESTABLECE QUE LA LISTA DE CAUSALES ES TAXATIVA Y NO "
+            "ADMITE INTERPRETACIÓN EXTENSIVA,",
         ],
     )
     def test_lo_que_trata_la_2284_dicho_en_lista_no_se_acusa(self, frase):
@@ -151,6 +172,16 @@ class TestLaColaSeJuzgaConSuNucleo:
                 "EPS DEBE PROBAR LA DUPLICIDAD,",
                 "DUPLICIDAD",
             ),
+            # Segunda verificación del 28-10: el caso 3 con otro verbo de lo que
+            # hace una norma, o con «A SU VEZ» o «SE» delante.
+            *(
+                (
+                    "LA RESOLUCIÓN 2284/2023 DEL MINISTERIO DE SALUD, QUE ESTABLECE LOS CRITERIOS "
+                    f"DE GLOSA Y {verbo} LA SUPRESIÓN DE SERVICIOS SIN PRUEBA DE DUPLICIDAD,",
+                    "SUPRESIÓN DE SERVICIOS SIN PRUEBA DE DUPLICIDAD",
+                )
+                for verbo in ("A SU VEZ RECHAZA", "SE OPONE A", "PROSCRIBE", "DESAUTORIZA")
+            ),
         ],
     )
     def test_lo_que_la_norma_haria_ademas_se_sigue_acusando(self, frase, lo_acusado):
@@ -177,6 +208,72 @@ class TestLaColaSeJuzgaConSuNucleo:
             "LEVANTAMIENTO."
         )
         assert len(_atribuciones_falsas(texto, "030")) == 1
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            # El caso 1 de la prueba a mano, tal cual (con la errata de la IA).
+            "EN APLICACIÓN DE LA CIRCULAR 030/2013, LOS ERRORES FORMLES EN LA PRESENTACIÓN DE "
+            "SOPORTES SON SUBSANABLES.",
+            "SEGÚN LA CIRCULAR 030/2013 LOS ERRORES FORMALES NO SON CAUSAL DE GLOSA.",
+            # «FACTURACIÓN» sí está en la 030: con la regla general no se acusaba.
+            "LA CIRCULAR 030 DE 2013, QUE ESTABLECE QUE LOS ERRORES FORMALES EN LA FACTURACIÓN "
+            "SON SUBSANABLES, RESPALDA ESTA RESPUESTA.",
+            # Batería del 28-10, N24-1 y N19-1, tal cual.
+            "ASÍ COMO LA CIRCULAR 030/2013 QUE ESTABLECE LA SUBSANABILIDAD DE ERRORES FORMLES EN "
+            "LA FACTURACIÓN, SE RECHAZA LA IMPUGNACIÓN POR INEXISTENCIA DE EPICRISIS.",
+            "Y DE ACUERDO CON LA CIRCULAR 030/2013, QUE DISPONE QUE LOS ERRORES FORMLES SON "
+            "SUBSANABLES SIN IMPONER SANCIONES ADICIONALES, SE SOLICITA EL LEVANTAMIENTO.",
+        ],
+    )
+    def test_la_030_con_errores_formales_se_acusa_en_cualquier_forma(self, frase):
+        texto = "ESE HUS NO ACEPTA LA GLOSA. " + frase + " SE SOLICITA EL LEVANTAMIENTO."
+        hallazgos = _atribuciones_falsas(texto, "030")
+        assert len(hallazgos) == 1, hallazgos
+        assert hallazgos[0]["severidad"] == "ALTA"
+        assert "no trae ni una vez" in hallazgos[0]["detalle"]
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            # Lo que la 030 sí trata, o lo que no se le atribuye a ella.
+            "CONFORME A LA CIRCULAR 030 DE 2013, LA DEPURACIÓN DE CARTERA SE HACE EN MESAS DE "
+            "ACLARACIÓN.",
+            "LA CIRCULAR 030 DE 2013, QUE ESTABLECE EL PROCEDIMIENTO FORMAL DE ACLARACIÓN DE "
+            "CUENTAS, SE APLICA.",
+            "CONFORME A LA CIRCULAR 030/2013, Y AL DECRETO 4747 DE 2007, LOS ERRORES FORMALES SON "
+            "SUBSANABLES.",
+            "LA ENTIDAD AFIRMA QUE, SEGÚN LA CIRCULAR 030/2013, LOS ERRORES FORMALES NO SON "
+            "SUBSANABLES.",
+        ],
+    )
+    def test_lo_que_la_030_si_trata_o_no_se_le_atribuye_no_se_acusa(self, frase):
+        texto = "ESE HUS NO ACEPTA LA GLOSA. " + frase + " SE SOLICITA EL LEVANTAMIENTO."
+        assert _atribuciones_falsas(texto, "030") == []
+
+    def test_lo_que_no_dice_la_030_se_comprueba_contra_su_texto(self):
+        """El dato: cada raíz de «lo_que_no_dice» falta de verdad en el texto oficial."""
+        import json
+        import unicodedata
+        from pathlib import Path
+
+        import app.services.normativa_completa as nc
+
+        ruta = Path(nc.__file__).resolve().parent.parent / "data" / "materias_de_las_normas.json"
+        normas = json.loads(ruta.read_text(encoding="utf-8"))["normas"]
+        con_dato = {k: v for k, v in normas.items() if v.get("lo_que_no_dice")}
+        assert "CIRCULAR 030 DE 2013" in con_dato
+        for clave, norma in con_dato.items():
+            llano = "".join(
+                c
+                for c in unicodedata.normalize("NFKD", norma["texto"].lower())
+                if not unicodedata.combining(c)
+            )
+            raices = [r for grupo in norma["lo_que_no_dice"]["raices"] for r in grupo]
+            assert raices, clave
+            for raiz in raices:
+                assert raiz == raiz.lower() and raiz not in llano, (clave, raiz)
+        assert nc._TODAS_LAS_NORMAS["CIRCULAR 030 DE 2013"]["materias_verificadas"]["no_dice"]
 
     def test_n14_vuelta_2_sigue_acusado_porque_la_2284_no_lo_dice(self):
         hallazgos = _atribuciones_falsas(N14_2_LO_ATRIBUIDO)
@@ -209,6 +306,9 @@ def _corregir(texto: str):
         "LA CIRCULAR QUE CIRCULA Y LA RESPUESTA REPUESTA.",
         # Una errata que nadie vio en un escrito real no se adivina.
         "LOS SOPROTES DE LA FACTRUA.",
+        # «SUJETIVA» que quería decir «SUBJETIVA» (segunda verificación del 28-10).
+        "LA GLOSA OBEDECE A UNA APRECIACIÓN SUJETIVA AL MARGEN DE LA NORMA.",
+        "UNA VALORACIÓN SUJETIVA A JUICIO DEL AUDITOR.",
     ],
 )
 def test_lo_que_existe_o_no_esta_en_la_lista_no_cambia(texto):
@@ -294,6 +394,22 @@ def test_lo_condicionado_dentro_del_tramo_no_niega(texto):
         "LA ALEGADA FACTURACIÓN DE DOS CONSULTAS NO SE ACREDITA EN LOS REGISTROS DEL HOSPITAL.",
         # «SI BIEN» no es condicional.
         "SI BIEN LA ENTIDAD LO AFIRMA, LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS NO SE DEMUESTRA.",
+        # Segunda verificación del 28-10 (37004611 los dejaba pasar): nada de esto
+        # está en condicional, y MG-01 solo exceptúa lo condicionado.
+        "ESE HUS NO ACEPTA LA GLOSA FA0201 POR VALOR OBJETADO DE $ 52.000, DADO QUE LA ENTIDAD "
+        "ALEGA DOS CONSULTAS EL MISMO DÍA CUANDO EN REALIDAD NO EXISTE DUPLICIDAD ALGUNA.",
+        "PUES AUN CUANDO LA ENTIDAD ALEGA DOS CONSULTAS EL MISMO DÍA NO EXISTE DUPLICIDAD.",
+        "DADO QUE EN EL EVENTO DE ATENCIÓN DEL PACIENTE NO EXISTE DUPLICIDAD.",
+        "CUANDO SE REVISAN LOS REGISTROS DEL HOSPITAL NO SE EVIDENCIA DUPLICIDAD ALGUNA EN LA "
+        "FACTURACIÓN DE LAS CONSULTAS.",
+        "SE SOLICITA A LA ENTIDAD QUE VERIFIQUE SI LAS DOS CONSULTAS FUERON PRESTADAS POR EL "
+        "MISMO PROFESIONAL EN LA MISMA FECHA Y HORA DE ATENCIÓN PUES EN LOS REGISTROS DEL "
+        "HOSPITAL NO EXISTE DUPLICIDAD.",
+        # Repite la glosa con «CUANDO» o «SIEMPRE QUE» pegados: no abren una cláusula.
+        "DADO QUE LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS EL MISMO DÍA CUANDO SOLO HAY UNA NOTA "
+        "DE EVOLUCIÓN NO SE CORROBORA EN LOS DOCUMENTOS PRESENTADOS.",
+        "LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS, QUE LA ENTIDAD OBJETA SIEMPRE QUE HAY UNA SOLA "
+        "NOTA DE EVOLUCIÓN NO SE CORROBORA EN LOS REGISTROS.",
     ],
 )
 def test_lo_que_niega_sin_condicion_sigue_frenando(texto):
@@ -408,3 +524,46 @@ def test_n18_vuelta_1_por_el_motor_no_queda_no_listo_por_las_citas(monkeypatch):
     assert not any("citas" in m for m in (r.motivos_bloqueo or [])), r.motivos_bloqueo
     # «DE CONFIRMARSE UN DOBLE COBRO, RECONOCERÁ EL VALOR» es la fórmula de MG-01.
     assert not any("cobro doble" in m for m in (r.motivos_bloqueo or [])), r.motivos_bloqueo
+
+
+# El motor entero, con la glosa del caso 3: lo que 37004611 dejaba LISTO.
+@pytest.mark.parametrize(
+    "negacion",
+    [
+        "DADO QUE LA ENTIDAD ALEGA DOS CONSULTAS EL MISMO DÍA CUANDO EN REALIDAD NO EXISTE "
+        "DUPLICIDAD ALGUNA.",
+        "DADO QUE LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS EL MISMO DÍA CUANDO SOLO HAY UNA NOTA "
+        "DE EVOLUCIÓN NO SE CORROBORA EN LOS DOCUMENTOS PRESENTADOS.",
+    ],
+    ids=["cuando-en-realidad", "supuesta-con-cuando"],
+)
+def test_el_cobro_doble_negado_sin_condicion_queda_no_listo_por_el_motor(monkeypatch, negacion):
+    escrito = (
+        "ESE HUS NO ACEPTA LA GLOSA FA0201 POR CONCEPTO DE FACTURACIÓN, INTERPUESTA POR FAMISANAR "
+        "EPS, RESPECTO DEL SERVICIO DE CONSULTA DE CONTROL POR ESPECIALISTA, CUPS 890302, POR "
+        f"VALOR OBJETADO DE $ 52.000, {negacion} DE ACUERDO CON EL CÓDIGO DE COMERCIO ART. 871, "
+        "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    )
+    r = _motor(monkeypatch, "FAMISANAR EPS", GLOSA_N18, escrito)
+    assert r.bloqueado_para_radicar, r.motivos_bloqueo
+    assert any("cobro doble" in m for m in (r.motivos_bloqueo or [])), r.motivos_bloqueo
+
+
+GLOSA_CASO_1 = (
+    "SO0801 - Ausencia o inconsistencia en soportes que evidencian la práctica del apoyo "
+    "diagnóstico - NO SE ANEXA ORDEN MEDICA NI RESULTADO DEL HEMOGRAMA - CUPS 902210 - HEMOGRAMA "
+    "IV - Valor objetado: $ 23.800"
+)
+
+
+def test_caso_1_tal_cual_por_el_motor_queda_no_listo_por_la_030(monkeypatch):
+    """El caso 1 de la prueba a mano salió LISTO con «10 citas · 0 hallazgos»."""
+    from tests.test_services.test_prueba_a_mano_2810_citas import ESCRITO_CASO_1
+
+    r = _motor(monkeypatch, "NUEVA EPS", GLOSA_CASO_1, ESCRITO_CASO_1)
+    issues = (r.verificacion_citas or {}).get("issues") or []
+    falsas = [i for i in issues if i["tipo"] == "ATRIBUCION_FALSA" and "030" in (i["cita"] or "")]
+    assert len(falsas) == 1, issues
+    assert "ERRORES FORMALES" in falsas[0]["detalle"]  # ya con la errata corregida
+    assert r.bloqueado_para_radicar
+    assert any("citas" in m for m in (r.motivos_bloqueo or [])), r.motivos_bloqueo
