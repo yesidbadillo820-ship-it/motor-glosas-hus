@@ -63,6 +63,7 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 from typing import Optional
 
 from app.core.logging_utils import logger
+from app.services.extractor_folios import _PALABRA_FOLIO
 
 
 def _sin_tildes(s: str) -> str:
@@ -725,8 +726,9 @@ HILOS_DEL_LECTOR = 4
 # Lo que se espera, además del plazo, a que el lector entregue: el último bloque
 # y abrir el PDF (PyMuPDF no se puede cortar a la mitad).
 MARGEN_DE_ESPERA = 5.0
-# Lo que una glosa espera en la fila del lector a que le toque turno.
-ESPERA_EN_LA_FILA = 10.0
+# Lo que una glosa espera en la fila del lector a que le toque turno, además de
+# una vuelta entera de los lectores (`espera_en_la_fila`).
+VUELTA_DE_MAS = 1.0
 TOPE_DE_LA_CACHE_MB = 64
 # Lo leído del servidor que se tiene en memoria a la vez, entre todos los hilos
 # del lector (por el tamaño que dice el índice). Uno solo más grande sí se lee.
@@ -747,7 +749,18 @@ _BYTES_EN_VUELO = 0
 
 
 def espera_en_la_fila() -> float:
-    return _de_entorno("GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS", ESPERA_EN_LA_FILA)
+    """Lo que una glosa espera turno en el lector: por defecto, una vuelta entera
+    de los lectores (el plazo de lectura, su margen y 1 s), 16 s con los topes de
+    siempre. Cuarta revisión del 28-10 (lo propuso Claude): con la fila de 10 s,
+    igual al plazo, y un share de 0,45 s por PDF, las filas 5.ª a 8.ª del masivo
+    se iban justo cuando les llegaba el turno, sin leer nada, y ofrecían con
+    MG-02 un soporte que sí estaba en Y:. Si el share no contesta, no se espera la
+    vuelta: `leer_sin_estorbar` se va en cuanto todos los lectores pasan su plazo
+    y su margen. `GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS` lo cambia."""
+    return _de_entorno(
+        "GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS",
+        segundos_de_lectura() + MARGEN_DE_ESPERA + VUELTA_DE_MAS,
+    )
 
 
 def bytes_en_vuelo() -> int:
@@ -933,7 +946,7 @@ async def leer_sin_estorbar(numero_factura: str) -> dict:
 
     No usa el ejecutor que comparte el motor: una lectura lenta de Y: no le quita
     hilos a las demás glosas, y `asyncio.run` (el masivo) no la espera al cerrar.
-    Se espera en la fila hasta `ESPERA_EN_LA_FILA`, y desde que la lectura
+    Se espera en la fila hasta `espera_en_la_fila()`, y desde que la lectura
     arranca, su plazo más el margen. Si los lectores siguen ocupados con lecturas
     que ya pasaron su plazo (el share no contesta), no se espera en la fila: se
     dice que no se alcanzó a leer. Eso se mira también mientras la glosa espera
@@ -1256,9 +1269,17 @@ def _comparable(texto: str) -> str:
     return re.sub(r"[_\-]", " ", re.sub(r"[\"'`]", "", _sin_tildes(texto)))
 
 
-_PAGINA_N = r"(?:PAGINA|PAG\.?|FOLIO)\s*(?:NO\.?\s*)?"
-# Palabras tras las que un punto no cierra la frase («PÁG. 7», «N.° 3», «ART. 5»).
-_ABREVIATURAS = frozenset("PAG N NO NRO NUM ART ARTS DR DRA SR SRA INC LIT PAR".split())
+# La página, el folio o la hoja con su número, con las mismas palabras del revisor
+# de citas (`extractor_folios._PALABRA_FOLIO`), más «PÁG» sin punto y «FOLS.»
+# (cuarta revisión del 28-10: «FLS. 2 A 3» y «PÁGS. 2 Y 3» pasaban sin freno).
+_PALABRA_PAGINA = r"(?:" + _PALABRA_FOLIO + r"|P[ÁA]GS?\b|FOLS?\b\.?)"
+_NUMERO_DE = r"(?:N(?:O|RO|UM|[UÚ]MERO)?S?\.?\s*[°º]?\s*)?"
+_PAGINA_N = r"(?i:" + _PALABRA_PAGINA + r")\s*" + _NUMERO_DE
+# Palabras tras las que un punto no cierra la frase («PÁG. 7», «N.° 3», «ART. 5»,
+# «FLS. 2»).
+_ABREVIATURAS = frozenset(
+    "PAG PAGS FL FLS FOL FOLS N NO NOS NRO NROS NUM ART ARTS DR DRA SR SRA INC LIT PAR".split()
+)
 _RE_SIGNO = re.compile(r"\.(?=\s|$)|[;\n<>]")
 
 
@@ -1353,19 +1374,43 @@ def _lo_ofrece(oraciones: list[str], documento: str) -> bool:
 #   documento del catálogo, «SOPORTES», «RADICADO», «EXPEDIENTE», «ANEXO»): «EL
 #   FOLIO 2 DE SU COMUNICACIÓN» no es una ubicación en Y:;
 # - un archivo sin página tiene que ser uno de los PDF de la factura en Y:;
-# - lo que la frase nombra justo antes de la ubicación (desde la última coma)
-#   tiene que ser lo que el motor halló ahí: «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN
-#   EL ARCHIVO EPI_…, PÁGINA 1» no vale aunque esa página sea la epicrisis.
+# - lo que la frase nombra para esa ubicación tiene que ser lo que el motor halló
+#   ahí: «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO EPI_…, PÁGINA 1» no vale
+#   aunque esa página sea la epicrisis.
+#
+# Cuarta revisión en contra del 28-10 (lo propuso Claude):
+# - Qué nombra la frase para la ubicación (`_lo_que_nombra`): el pedazo justo
+#   antes, desde la última coma; si no nombra ningún documento, todo lo de antes,
+#   desde la ubicación anterior de la misma frase o desde su inicio; si tampoco,
+#   lo de después, hasta la ubicación siguiente o el fin de la frase. Con el
+#   corte en la coma a secas pasaban «LA DESCRIPCIÓN QUIRÚRGICA, QUE OBRA EN EL
+#   ARCHIVO EPI_…, PÁGINA 1» y «EN EL ARCHIVO HEV_…, PÁGINA 1, OBRAN LA HISTORIA
+#   CLÍNICA Y LA EPICRISIS». Sin el corte en la coma frenaría la frase buena que
+#   abre con lo que pidió la entidad («RESPECTO DE LA HISTORIA CLÍNICA Y LA
+#   EPICRISIS, LA EPICRISIS OBRA EN EL ARCHIVO EPI_…, PÁGINA 1»).
+# - La página se reconoce con las mismas palabras que el revisor de citas
+#   (`extractor_folios._PALABRA_FOLIO`: «FLS.», «PÁGS.»…), más «PÁG» sin punto y
+#   «FOLS.», y con el número escrito «NÚMERO». «FLS. 2 A 3» pasaba sin freno.
+# - Un archivo sin página vale también para el documento cuyo archivo propio es
+#   ese (`ARCHIVOS_PROPIOS_DE_LA_PANTALLA`: la historia clínica en el HEV, la
+#   epicrisis en el EPI…), que es la regla (a) de «Solo lo seguro». Es lo que le
+#   pide a la IA el bloque «EL SOPORTE QUE LE PIDEN YA ESTÁ EN EL EXPEDIENTE —
+#   NÓMBRELO»: nombrar el HEV dejaba el escrito NO LISTO.
+# - Un folio sin archivo que trae el mapa del auditor forense (`folios_del_forense`)
+#   no frena: ese mapa lo arma el motor leyendo los PDF de Y:, y la regla
+#   8.septdecies del prompt le pide a la IA citarlo así («… EN LA DESCRIPCIÓN
+#   QUIRÚRGICA, FOLIO 47, …»). El revisor de citas ya mira ese folio contra la
+#   evidencia. Lo tiene que confirmar Yesid (P-129).
 _RE_ARCHIVO = re.compile(
-    r"\bARCHIVO\s+(?P<nombre>[^,;\n<>]+?)(?=\s*[,;]|\s+(?:P[ÁA]GINAS?|P[ÁA]G\b|FOLIOS?|HOJAS?"
-    r"|DE\s+LOS\s+SOPORTES|RADICAD)|\.(?:\s|$)|$)",
+    r"\bARCHIVO\s+(?P<nombre>[^,;\n<>]+?)(?=\s*[,;]|\s+(?:P[ÁA]GINAS?|P[ÁA]GS?\b|FOLIOS?|FOLS?\b"
+    r"|FLS?\b|HOJAS?|DE\s+LOS\s+SOPORTES|RADICAD)|\.(?:\s|$)|$)",
     re.IGNORECASE,
 )
 _RE_UN_PDF = re.compile(r"[\w\-]+\.\s?PDF\b", re.IGNORECASE)
 _RE_NOMBRE_2284 = re.compile(r"\b[A-Z]{2,6}_\d{5,}\w*", re.IGNORECASE)
 _RE_PAGINA = re.compile(
-    r"\b(?:P[ÁA]GINAS?|P[ÁA]G\.?|FOLIOS?|HOJAS?)\s*(?:N(?:O|RO|UM)?\.?\s*[°º]?\s*)?"
-    r"(?P<n>\d{1,4}(?:\s*(?:,|Y|AL|A|-|–)\s*\d{1,4})*)",
+    r"\b" + _PALABRA_PAGINA + r"\s*" + _NUMERO_DE + r"(?P<n>\d{1,4}(?:\s*(?:,|Y|AL|A|-|–|—|HASTA)"
+    r"\s*\d{1,4})*)",
     re.IGNORECASE,
 )
 
@@ -1414,19 +1459,64 @@ def _habla_de_un_soporte(frase: str) -> bool:
     )
 
 
-def _lo_que_nombra_antes(texto: str, inicio_de_frase: int, donde: int) -> set[str]:
-    """Los documentos del catálogo que la frase nombra justo antes de la ubicación,
-    desde la última coma, punto y coma o dos puntos."""
-    previo = texto[inicio_de_frase:donde]
+def _documentos_en(tramo: str) -> set[str]:
+    c = _comparable(tramo)
+    return {d for d in DOCUMENTOS_DE_LA_PANTALLA if _nombra_al_documento(c, d)}
+
+
+def _lo_que_nombra(
+    texto: str, frase: tuple[int, int], lugar: tuple[int, int], cortes: list[tuple[int, int]]
+) -> set[str]:
+    """Los documentos del catálogo que la frase nombra para la ubicación que ocupa
+    `lugar`: los del pedazo justo antes, desde la última coma o los dos puntos; si
+    no nombra ninguno, los de todo lo de antes, desde la ubicación anterior de la
+    misma frase (`cortes`) o desde su inicio; si tampoco, los de después, hasta la
+    ubicación siguiente o el fin de la frase."""
+    ini, fin = frase
+    desde, hasta = lugar
+    antes = max([ini] + [e for _, e in cortes if e <= desde])
+    despues = min([fin] + [s for s, _ in cortes if s >= hasta])
+    previo = texto[antes:desde]
     k = max(previo.rfind(","), previo.rfind(";"), previo.rfind(":"))
-    tramo = _comparable(previo[k + 1 :])
-    return {d for d in DOCUMENTOS_DE_LA_PANTALLA if _nombra_al_documento(tramo, d)}
+    for tramo in (previo[k + 1 :], previo, texto[hasta:despues]):
+        nombrados = _documentos_en(tramo)
+        if nombrados:
+            return nombrados
+    return set()
 
 
-def ubicaciones_sin_hallar(argumento: str, ubicacion: dict | None) -> list[dict]:
+def _propios_del_archivo(nombre: str) -> set[str]:
+    """Los documentos cuyo archivo propio de la Res. 2284 es ese («HEV_…»: la
+    historia clínica; «EPI_…»: la epicrisis). Regla (a) de «Solo lo seguro»."""
+    return {d for d, suyos in ARCHIVOS_PROPIOS_DE_LA_PANTALLA.items() if es_del_tipo(nombre, suyos)}
+
+
+def folios_del_forense(evidencia: str) -> frozenset[int]:
+    """Los folios del mapa del auditor forense: el bloque «EVIDENCIA FORENSE (folios
+    auditados de los soportes)» que el router pone en el contexto, armado leyendo
+    los PDF de Y:. No cuenta el mapa que armó Groq con el texto (su encabezado lo
+    dice, y no es evidencia de folios: revisión del 28-09), ni un bloque sin su
+    cierre, ni las marcas «--- PÁG n ---» de cada PDF, que están en casi cualquier
+    PDF y no dicen de cuál."""
+    from app.services.extractor_folios import _BLOQUE_FORENSE, folios_en_evidencia
+
+    folios: set[int] = set()
+    for m in _BLOQUE_FORENSE.finditer(str(evidencia or "")):
+        bloque = m.group()
+        if "ARMADA POR GROQ" in bloque[:200].upper() or "FIN EVIDENCIA FORENSE" not in bloque:
+            continue
+        folios |= folios_en_evidencia(bloque)
+    return frozenset(folios)
+
+
+def ubicaciones_sin_hallar(
+    argumento: str, ubicacion: dict | None, folios_forense: frozenset[int] | set[int] = frozenset()
+) -> list[dict]:
     """[{frase, lugar}] de cada frase del escrito que da una ubicación (un archivo,
     una página o un folio) que el motor no halló en Y:. No cambia nada: es para
-    frenar («Frenar, no corregir», Yesid, 28-10-2026). Vacía si no se buscó."""
+    frenar («Frenar, no corregir», Yesid, 28-10-2026). Vacía si no se buscó.
+    `folios_forense`: los del mapa del auditor forense (`folios_del_forense`); un
+    folio sin archivo que esté ahí lo halló el motor."""
     if not argumento or not ubicacion or not ubicacion.get("citas"):
         return []
     halladas = _halladas(ubicacion)
@@ -1440,6 +1530,8 @@ def ubicaciones_sin_hallar(argumento: str, ubicacion: dict | None) -> list[dict]
     conocidos = None if en_y is None else {_archivo_comparable(n) for n in en_y}
     texto = str(argumento)
     archivos = _archivos_nombrados(texto)
+    paginas_del_texto = list(_RE_PAGINA.finditer(texto))
+    cortes = [(a[0], a[1]) for a in archivos] + [(p.start(), p.end()) for p in paginas_del_texto]
     salida: list[dict] = []
 
     def frase_de(pos: int) -> tuple[int, int]:
@@ -1451,7 +1543,7 @@ def ubicaciones_sin_hallar(argumento: str, ubicacion: dict | None) -> list[dict]
             salida.append({"frase": frase, "lugar": " ".join(lugar.split())})
 
     con_pagina: set[tuple[int, int, str]] = set()
-    for p in _RE_PAGINA.finditer(texto):
+    for p in paginas_del_texto:
         ini, fin = frase_de(p.start())
         de_la_frase = [a for a in archivos if ini <= a[0] and a[1] <= fin]
         archivo = _el_mas_cercano(p, de_la_frase)
@@ -1459,29 +1551,50 @@ def ubicaciones_sin_hallar(argumento: str, ubicacion: dict | None) -> list[dict]
         if archivo:
             con_pagina.add(archivo)
             docs = [en_el_lugar.get((archivo[2], n)) for n in paginas]
-            desde = min(archivo[0], p.start())
-            lugar = texto[desde : max(archivo[1], p.end())]
+            desde, hasta = min(archivo[0], p.start()), max(archivo[1], p.end())
         else:
             if not _habla_de_un_soporte(texto[ini:fin]):
                 continue
+            if paginas and all(n in folios_forense for n in paginas):
+                continue  # el folio del mapa forense: lo halló el motor (P-129)
             docs = [
                 set().union(*[d for (_, pag), d in en_el_lugar.items() if pag == n] or [set()])
                 or None
                 for n in paginas
             ]
-            desde, lugar = p.start(), p.group()
-        nombrados = _lo_que_nombra_antes(texto, ini, desde)
+            desde, hasta = p.start(), p.end()
+        nombrados = _lo_que_nombra(texto, (ini, fin), (desde, hasta), cortes)
         if any(d is None for d in docs) or any(not nombrados <= d for d in docs):
-            senalar(ini, fin, lugar)
+            senalar(ini, fin, texto[desde:hasta])
     for archivo in archivos:
         if archivo in con_pagina:
             continue
         ini, fin = frase_de(archivo[0])
         fuera_de_y = conocidos is not None and archivo[2] not in conocidos
-        nombrados = _lo_que_nombra_antes(texto, ini, archivo[0])
-        if fuera_de_y or not nombrados <= en_el_archivo.get(archivo[2], set()):
+        nombrados = _lo_que_nombra(texto, (ini, fin), (archivo[0], archivo[1]), cortes)
+        valen = en_el_archivo.get(archivo[2], set()) | _propios_del_archivo(archivo[2])
+        if fuera_de_y or not nombrados <= valen:
             senalar(ini, fin, texto[archivo[0] : archivo[1]])
     return salida
+
+
+def para_el_freno(*ubicaciones: dict | None) -> dict | None:
+    """Una sola ubicación con las citas de todas: la del código principal y la de
+    cada código adicional. Con ella se juzga la sección que la IA escribió para
+    cada adicional (cuarta revisión del 28-10). None si ninguna buscó."""
+    validas = [u for u in ubicaciones if u and u.get("citas")]
+    if not validas:
+        return None
+    en_y = next((u["archivos_en_y"] for u in validas if u.get("archivos_en_y") is not None), None)
+    return {**validas[0], "citas": [c for u in validas for c in u["citas"]], "archivos_en_y": en_y}
+
+
+def texto_del_html(html: str) -> str:
+    """El texto de un pedazo de HTML del dictamen, con cada etiqueta como un salto
+    de renglón (que corta la frase, como en el escrito)."""
+    from html import unescape
+
+    return unescape(re.sub(r"<[^>]+>", "\n", str(html or "")))
 
 
 def nota_de_ubicacion_sin_hallar(item: dict, ubicacion: dict | None) -> str:
@@ -1562,7 +1675,10 @@ def con_las_citas(argumento: str, ubicacion: dict | None, poner=None) -> tuple[s
 
 
 def poner_las_citas(
-    argumento: str, ubicacion: dict | None, poner=None
+    argumento: str,
+    ubicacion: dict | None,
+    poner=None,
+    folios_forense: frozenset[int] | set[int] = frozenset(),
 ) -> tuple[str, list[str], list[str]]:
     """El escrito con la garantía de P-117, las notas para el auditor y las
     oraciones que puso el motor (para los frenos que juzgan lo que escribió la
@@ -1576,14 +1692,14 @@ def poner_las_citas(
     - Si el escrito ofrece algo que sí se halló, no se reescribe: queda la nota.
     - Lo que escribió la IA no se toca («Frenar, no corregir», Yesid, 28-10-2026).
       Una frase con una ubicación que el motor no halló en Y: lleva su nota
-      «Revise» (`ubicaciones_sin_hallar`), y quien llama deja el escrito NO LISTO
-      (`aviso_de_ubicaciones`).
+      «Revise» (`ubicaciones_sin_hallar`, con los folios del mapa forense), y quien
+      llama deja el escrito NO LISTO (`aviso_de_ubicaciones`).
     El sello no cambia: es la marca «para revisar» de P-117, como la columna
     Aviso del bot.
     """
     if not argumento or not ubicacion or not ubicacion.get("citas"):
         return argumento, [], []
-    sin_hallar = ubicaciones_sin_hallar(argumento, ubicacion)
+    sin_hallar = ubicaciones_sin_hallar(argumento, ubicacion, folios_forense)
     texto = argumento
     oraciones = _oraciones(texto)
     halladas, faltan = _halladas(ubicacion), _no_halladas(ubicacion)

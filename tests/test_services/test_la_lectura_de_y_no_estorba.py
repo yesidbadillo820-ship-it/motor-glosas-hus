@@ -449,6 +449,55 @@ class TestLasUltimasDelMasivoTambienLeen:
         assert r["leidos"] == [] and r["motivo"] == us.LECTORES_OCUPADOS
 
 
+class TestLaFilaAlcanzaUnaVuelta:
+    """Cuarta revisión en contra del 28-10. La fila esperaba 10 s, lo mismo que el
+    plazo de lectura: con un share de 0,45 s por PDF, los 4 primeros lectores
+    agotaban su plazo justo cuando la fila de los demás se vencía, y las filas 5.ª a
+    8.ª del masivo no leían nada (`masivo_cpu.py`: [20, 20, 20, 0, 0, 20, 0, 0]).
+    Ahora la fila alcanza una vuelta entera de los lectores; si el share no
+    contesta, no se espera (`test_la_que_ya_esperaba_en_la_fila_tampoco_espera_los_10_s`)."""
+
+    def test_por_defecto_la_fila_espera_una_vuelta(self, monkeypatch):
+        monkeypatch.delenv("GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS", raising=False)
+        monkeypatch.delenv("GLOSA_NOMBRAR_SOPORTES_SEGUNDOS", raising=False)
+        assert us.espera_en_la_fila() > us.segundos_de_lectura() + us.MARGEN_DE_ESPERA
+        monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_SEGUNDOS", "20")
+        assert us.espera_en_la_fila() > 20 + us.MARGEN_DE_ESPERA
+        monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS", "3")
+        assert us.espera_en_la_fila() == 3.0
+
+    def test_la_segunda_tanda_lee_cuando_la_primera_agota_su_plazo(
+        self, monkeypatch, tmp_path, soltar
+    ):
+        """El doble de glosas que lectores, cada una con 4 PDF que no alcanza a leer
+        en su plazo: la que esperaba turno lee algo cuando le llega."""
+        n = 2 * us.HILOS_DEL_LECTOR
+        _con_indice(
+            monkeypatch,
+            tmp_path,
+            {
+                f"HUS0000{560000 + i}": [
+                    (f"PDX_{k}_HUS{560000 + i}.pdf", "PDX", "pdx", _pdf([f"HOJA {k}"]))
+                    for k in range(4)
+                ]
+                for i in range(n)
+            },
+        )
+        monkeypatch.delenv("GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS", raising=False)
+        monkeypatch.setenv("GLOSA_NOMBRAR_SOPORTES_SEGUNDOS", "0.6")
+        monkeypatch.setattr(us, "MARGEN_DE_ESPERA", 0.3)
+        monkeypatch.setattr(us, "_leer_bytes", _lento(0.25, soltar))
+
+        async def todas():
+            return await asyncio.gather(
+                *[us.leer_sin_estorbar(f"HUS0000{560000 + i}") for i in range(n)]
+            )
+
+        res = asyncio.run(todas())
+        leidos = [len(r["leidos"]) for r in res]
+        assert all(0 < k < 4 for k in leidos), leidos
+
+
 class TestUnErrorDelShareNoCortaAlQueEspera:
     def test_un_timeouterror_del_share_es_un_pdf_que_no_se_pudo_abrir(self, monkeypatch, tmp_path):
         """Desde Python 3.11 el `TimeoutError` del share es el mismo de

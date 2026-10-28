@@ -37,6 +37,7 @@ En \\Prime falta medirlo: el registro del motor lo dice en cada glosa («[SOPORT
 
 #### PENDIENTE
 - **P-124 a P-127** en la sección 7 de `docs/DECISIONES_DEL_AUDITOR.md`, las cuatro «lo propuso Claude»: qué documentos busca la pantalla, cuánto se lee de Y: en cada glosa, qué hacer con un soporte que está en Y: con su propio archivo pero escaneado, y la epicrisis hallada dentro de un archivo que no es el HEV.
+- **P-128 y P-129** (cuarta revisión del 28-10): si se frena la ubicación que escribe la IA en una glosa que no busca en Y:, y si el folio del mapa del auditor forense sigue sin frenar, como quedó.
 - **Lo que no cuadra (se le avisa a Yesid):** con un EPI escaneado, el escrito ofrece la epicrisis («PONE A DISPOSICIÓN») mientras la «Relación de soportes aportados» la lista como aportada. Es lo que manda P-117 (sin página, MG-02), y es P-126.
 - **Riesgos que solo se ven con el caso real:**
   - cuánto tarda leer de \\Prime;
@@ -150,6 +151,31 @@ Además, leer cómo está armada cada página costaba 2,5 veces más. Y corregir
   - con R4 y R4b, la petición, la Ley 1438 y el artículo 2.5.3.4.2.4 quedan en el escrito, que sale NO LISTO;
 - con la batería entera: 23.232 pruebas en verde y 55 saltadas, ninguna fallida, en 12 min 38 s (8 procesos, con el contenedor compartido); el formato y los errores de todo el repositorio, limpios; el juego dorado (297), igual y sin tocarlo.
 
+#### CUARTA REVISIÓN EN CONTRA (28-10)
+
+Dos revisores leyeron la simplificación buscando qué falla, y probaron cada caso con el motor completo y la IA simulada. Encontraron 7 cosas. Se comprobaron todas y se arreglaron 6, cada una con su prueba. Se respetaron las dos reglas de Yesid: no se adivina ningún título y no se toca el texto de la IA.
+
+**Frases inventadas que salían LISTO, y ahora frenan.**
+- **El documento con una coma de por medio.** «LA DESCRIPCIÓN QUIRÚRGICA, QUE OBRA EN EL ARCHIVO EPI_…, PÁGINA 1, …» pasaba, porque el freno solo miraba lo que iba después de la última coma. También pasaban «LA EPICRISIS, QUE HACE PARTE DE LA HISTORIA CLÍNICA, OBRA EN EL ARCHIVO HEV_…, PÁGINA 1» y «EN EL ARCHIVO HEV_…, PÁGINA 1, OBRAN LA HISTORIA CLÍNICA Y LA EPICRISIS». Así el escrito decía que la epicrisis estaba en el HEV, que es justo lo que Yesid no quiere. Ahora el freno busca el documento primero en el pedazo justo antes de la ubicación; si ahí no hay ninguno, en todo lo de antes, y si tampoco, en lo de después (lo propuso Claude). No se quitó del todo el corte en la coma, porque así frenaría la frase buena que abre con lo que pidió la entidad: «RESPECTO DE LA HISTORIA CLÍNICA Y LA EPICRISIS, LA EPICRISIS OBRA EN EL ARCHIVO EPI_…, PÁGINA 1».
+- **La página abreviada.** «FLS. 2 A 3», «PÁGS. 2 Y 3», «FOLS. 3», «PAGS. 3», «FL. 3» y «PÁGINA NÚMERO 3» no se reconocían. Ahora el freno usa las mismas palabras que el revisor de citas, más «PÁG» sin punto y «FOLS.». Si la IA escribe la página que sí halló el motor con esas formas («FLS. 1»), no frena y el motor no repite su frase.
+- **La sección de un código adicional.** Cuando la glosa trae dos códigos, la sección del segundo la escribe otra llamada a la IA, y su frase no pasaba por el freno. Ahora pasa, juzgada contra lo que el motor halló para el código principal y para ese código, con el CUPS de su pedazo. Solo se mira la sección: la «RELACIÓN DE SOPORTES APORTADOS» nombra los PDF y frenaría sin razón.
+
+**Respuestas buenas que salían NO LISTO, y ya no.**
+- **El folio del mapa del auditor forense.** La regla del prompt le pide a la IA citar el folio que trae ese mapa, por ejemplo «… EN LA DESCRIPCIÓN QUIRÚRGICA, FOLIO 47, …». El mapa lo arma el motor leyendo los PDF de Y:, pero el freno lo tomaba por una ubicación inventada, y dejaba NO LISTO la defensa que Yesid pidió el 27-08. Pasaba en toda glosa de soportes y en las de pertinencia que nombran la historia clínica. Ahora un folio **sin archivo** que está en ese mapa no frena. Con el archivo se juzga como siempre. El mapa que arma Groq con el texto no cuenta. Esto cruza dos reglas (la del prompt y «Frenar, no corregir»): lo propuso Claude y quedó para que Yesid lo confirme (P-129).
+- **El HEV nombrado como la historia clínica.** El bloque «EL SOPORTE QUE LE PIDEN YA ESTÁ EN EL EXPEDIENTE — NÓMBRELO» le pide a la IA nombrar el archivo, y la IA escribía «LA HISTORIA CLÍNICA OBRA EN EL ARCHIVO HEV_…». El freno la paraba. Ahora un archivo sin página vale también para el documento cuyo archivo propio es ese: la historia clínica en el HEV, la epicrisis en el EPI. Es la regla (a) de «Solo lo seguro». «LA EPICRISIS OBRA EN EL ARCHIVO HEV_…» y «LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO HEV_…» siguen frenando.
+
+**La fila del lector.** La glosa que esperaba turno se iba a los 10 s, lo mismo que dura la lectura de las que iban adelante. Con un servidor lento (0,45 s por PDF), las filas 5.ª a 8.ª del masivo no leían nada y ofrecían un soporte que sí estaba en Y:. Ahora espera una vuelta entera de los lectores, 16 s (lo propuso Claude). Si el servidor no contesta, no espera. Medido con 25 PDF por factura y el servidor lento simulado: antes leían [21, 21, 21, 21, 0, 0, 0, 0] PDF; ahora 21 en las 8. El costo: con ese servidor lento, el lote de 8 tarda 20 s en vez de 10 s. Con el servidor normal no cambia nada (8 de 8 completas, igual que antes, también con PDF de tamaño real).
+
+**Lo que no se arregló, y por qué.**
+- **Una glosa que no busca en Y:** (por ejemplo, una CL de estancia) puede traer «LA EPICRISIS OBRA EN EL ARCHIVO HEV_…, PÁGINA 2, …», y sale LISTO. Frenar ahí cambia hasta dónde llega «Frenar, no corregir», y en una CL es normal citar folios de la historia. Eso lo decide Yesid (P-128). Mientras tanto queda como antes.
+
+**El bot del Dispensario no cambió.** Sus 16 funciones son letra por letra las de antes, y 180.000 casos al azar dan lo mismo que el bot de antes de MP-13.
+
+**Comprobado:**
+- con 38 pruebas nuevas: 36 en `test_la_pantalla_nombra_solo_lo_seguro.py` (6 con el motor completo y la IA simulada) y 2 en `test_la_lectura_de_y_no_estorba.py`. En la copia de la versión anterior fallan 25 de las 38; las 13 que pasan vigilan lo que no debe cambiar (la frase buena sigue sin frenar, «PÁG 3» que ya se reconocía, el HEV con otro documento sigue frenando, la sección que nombra lo que halló su código);
+- las sondas de los dos revisores, corridas otra vez: las de M1, M2 y M3, la del multi-código, la del folio forense y la del HEV que pide nombrar el bloque «NÓMBRELO» dan lo que pidieron;
+- con la batería entera: seguía corriendo al hacer el commit (registro en /tmp/claude-0/-home-user-motor-glosas-hus/f7600728-984d-52f4-a29a-9a155772437a/scratchpad/mp13/simple/fix4/bateria.log); antes, formato, errores, juego dorado (297) y los 7 archivos de MP-13 y multi-código (274 pruebas) en verde.
+
 #### LO QUE SIGUE
 - **El caso real.** En el PC, después de fusionar, en sesión normal:
   ```
@@ -158,7 +184,7 @@ Además, leer cómo está armada cada página costaba 2,5 veces más. Y corregir
   ```
   Luego, en «Analizar glosa», se analiza una glosa SO del lote del 26-10 que el bot ya citó (hoja SOPORTES CITADOS de `REVISION_SOPORTES_26OCT_B`). Debe citar el mismo archivo y la misma página que el bot. Hay que fijarse en que no salga «Un hallazgo GRAVE en la revisión de citas» y en los segundos de `[SOPORTES-PAGINAS]` en el registro. El papel que salga se graba con `tools/grabar_caso_real.py --salida "D:\…\caso.json"` (fuera de `C:\motor-glosas\repo`).
 - En el caso real, mirar también una SO de epicrisis con la factura sin EPI: el escrito la ofrece, queda el «NO RADICAR» y la pantalla dice en qué páginas del HEV puede estar.
-- Pasar P-124, P-125, P-126 y P-127 a Yesid, una vez (quedaron al día con la simplificación del 28-10).
+- Pasar P-124 a P-129 a Yesid, una vez. P-128 (el freno en una glosa que no busca en Y:) y P-129 (el folio del mapa forense) son de la cuarta revisión del 28-10.
 
 #### CHANGELOG
 - `app/services/ubicacion_soportes.py`: recibe la búsqueda de P-117, con el mismo texto y la misma lógica (`TERMINOS_DE_LOS_DOCUMENTOS`, `PREFIJOS_DE_LOS_DOCUMENTOS`, `SOPORTE_GENERICO`, `ubicar_en_los_pdf`, `vale_por_el_archivo`, `como_se_hallo`, `leer_pdfs`, las oraciones). El catálogo del bot va por defecto. Nuevo para la pantalla: `DOCUMENTOS_DE_LA_PANTALLA` (13), `documentos_que_busca_la_pantalla`, `hay_que_buscar`, `leer_los_radicados` (topes por entorno `GLOSA_NOMBRAR_SOPORTES_MAX_PDF` y `GLOSA_NOMBRAR_SOPORTES_SEGUNDOS`, caché `lru_cache(64)` solo en memoria, un candado para PyMuPDF), `ubicar_para_la_pantalla`, `instruccion_para_la_ia`, `paginas_como_evidencia`, `con_las_citas`, `lo_que_suple` y `nota_de_lo_que_suple`. Se retiran `TERMINOS_POR_DOCUMENTO`, `ubicar_documentos`, `parrafo_ubicacion_soportes` y `documentos_que_pide_la_glosa` (V2, 03-09). El módulo sigue sin importar pydantic ni el motor web arriba (una prueba lo vigila).
@@ -230,3 +256,16 @@ Además, leer cómo está armada cada página costaba 2,5 veces más. Y corregir
     - se ajustaron a las dos decisiones `test_la_pantalla_nombra_el_soporte_con_su_pagina.py`, `test_la_pantalla_no_cita_una_mencion.py`, `test_folios_reales_en_pdf.py` (los PDF de prueba llevan el CUPS), `test_la_pantalla_dice_donde_esta_el_soporte.py` y `test_la_lectura_de_y_no_estorba.py` (una prueba nueva: la fila con el share colgado).
   - Contra ec092164 fallan 62 de las 70 pruebas nuevas y 85 de las 208 de los seis archivos nuevos o cambiados. Las que pasan vigilan lo que no debe cambiar. Las del bot y el juego dorado no se tocaron.
   - Batería entera en la copia aislada: `pytest -p no:cacheprovider -q -n 8` → 23.232 passed, 55 skipped, 0 failed (758 s). `ruff format --check .` y `ruff check . --select F,W6`, limpios. El juego dorado, 297, igual.
+- Cuarta revisión en contra (28-10):
+  - `ubicacion_soportes.py`:
+    - `_lo_que_nombra` reemplaza a `_lo_que_nombra_antes`: el pedazo desde la última coma; si no nombra ningún documento, todo lo de antes, hasta la ubicación anterior de la frase; si tampoco, lo de después (`_documentos_en`, `cortes`);
+    - `_RE_PAGINA` y `_PAGINA_N` con `_PALABRA_PAGINA` (la `_PALABRA_FOLIO` de `extractor_folios`, más «PÁG» sin punto y «FOLS.») y `_NUMERO_DE` («NÚMERO»); `_RE_ARCHIVO` corta también en «PÁGS», «FLS» y «FOLS»; `_ABREVIATURAS` suma PAGS, FL, FLS, FOL, FOLS, NOS y NROS;
+    - un archivo sin página vale para su documento propio (`_propios_del_archivo`, con `ARCHIVOS_PROPIOS_DE_LA_PANTALLA` y `es_del_tipo`);
+    - `folios_del_forense` y `ubicaciones_sin_hallar(…, folios_forense=)`, también en `poner_las_citas`: un folio sin archivo del mapa forense no frena (P-129);
+    - `para_el_freno` y `texto_del_html`, para juzgar las secciones del multi-código;
+    - `espera_en_la_fila()`: por defecto, el plazo, el margen y `VUELTA_DE_MAS` (1 s). Se retira la constante `ESPERA_EN_LA_FILA`.
+  - `multi_codigo.py`: `cups_del_tramo` sale de `_generar_seccion_codigo`, igual que estaba, para que el freno use el mismo CUPS de la sección.
+  - `glosa_service.py`: el freno del principal recibe los folios del mapa forense (`_evidencia_leida`); cada sección adicional pasa por `ubicaciones_sin_hallar` con `para_el_freno(_ubicacion, <la de cada código>)`, y sus frases se suman a `_ubicaciones_de_la_ia` y sus notas a `_correcciones_previas`. El freno del final es el mismo: no hay red nueva.
+  - Pruebas: 36 nuevas en `tests/test_services/test_la_pantalla_nombra_solo_lo_seguro.py` (sección 6) y 2 en `tests/test_services/test_la_lectura_de_y_no_estorba.py` (`TestLaFilaAlcanzaUnaVuelta`). Contra c293ae6a fallan 25 de las 38. No se cambió ninguna prueba anterior.
+  - Documentos: `docs/DECISIONES_DEL_AUDITOR.md` (MP-13, P-125, P-128 y P-129).
+  - Batería entera en la copia aislada: seguía corriendo al hacer el commit (registro en /tmp/claude-0/-home-user-motor-glosas-hus/f7600728-984d-52f4-a29a-9a155772437a/scratchpad/mp13/simple/fix4/bateria.log); antes, formato, errores, juego dorado (297) y los 7 archivos de MP-13 y multi-código (274 pruebas) en verde

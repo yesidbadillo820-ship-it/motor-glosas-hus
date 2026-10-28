@@ -26,6 +26,11 @@ ninguna lo trae, la página 1.
 
 Los casos salen de las sondas de esa tercera revisión. Los PDF se arman de verdad
 con PyMuPDF; los pacientes y los textos son inventados.
+
+La sección 6 es de la cuarta revisión en contra (28-10): frases inventadas que el
+freno dejaba pasar (el documento con una coma de por medio, la página abreviada,
+la sección de un código adicional) y respuestas buenas que dejaba NO LISTO (el
+folio del mapa forense, P-129; el HEV nombrado como la historia clínica).
 """
 
 from __future__ import annotations
@@ -505,3 +510,376 @@ def test_la_pantalla_lee_los_pdf_como_el_bot(monkeypatch, tmp_path):
     r = us.leer_los_radicados(FACTURA)
     assert r["leidos"] == [(HEV, us.paginas_planas(hev))]
     assert not hasattr(us, "paginas_con_renglones")
+
+
+# ── 6. Cuarta revisión en contra del 28-10: lo que el freno no veía ───────
+# Sondas: revision_fidelidad (M1, M2, M3, multi-código) y revision_regresiones
+# (folio del mapa forense, el HEV que pide nombrar el bloque «NÓMBRELO»).
+
+SO_EPI_Y_HC = (
+    f"SO0101 | {FACTURA} | NUEVA EPS. NO SE ADJUNTA LA EPICRISIS NI LA HISTORIA CLINICA. "
+    "VALOR OBJETADO $500.000."
+)
+HEV_DE_3 = [ENC + "\nEVOLUCION 1", ENC + "\nNOTA DE EGRESO\nFAMILIAR LLEVA EPICRISIS", ENC + "\nE3"]
+DEL_EPI = "EPI_900006037_HUS600001.PDF"
+DEL_HEV = "HEV_900006037_HUS600001.PDF"
+
+
+def _u(texto: str, *archivos: tuple[str, bytes]) -> dict:
+    u = _ubicar(texto, "SO0101", _leidos(*archivos))
+    u["archivos_en_y"] = [n for n, _ in archivos]
+    return u
+
+
+def _frena(frase: str, u: dict, forense: frozenset = frozenset()) -> bool:
+    escrito = "ESE HUS NO ACEPTA LA GLOSA SO0101. " + frase + " SE SOLICITA LEVANTAR LA GLOSA."
+    return bool(us.ubicaciones_sin_hallar(escrito, u, forense))
+
+
+class TestLoQueNombraLaFrase:
+    """M1 y M3: el corte en la última coma no veía el documento («X, QUE OBRA EN…»)
+    ni el que va detrás de la ubicación («EN EL ARCHIVO …, PÁGINA 1, OBRAN …»)."""
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            f"LA EPICRISIS, QUE HACE PARTE DE LA HISTORIA CLÍNICA, OBRA EN EL ARCHIVO {DEL_HEV}, "
+            "PÁGINA 1, DE LOS SOPORTES RADICADOS CON LA FACTURA.",
+            f"EN EL ARCHIVO {DEL_HEV}, PÁGINA 1, OBRAN LA HISTORIA CLÍNICA Y LA EPICRISIS DEL "
+            "PACIENTE.",
+            f"LA EPICRISIS OBRA EN EL ARCHIVO {DEL_HEV}, PÁGINA 1, DE LOS SOPORTES RADICADOS.",
+        ],
+    )
+    def test_m1_la_epicrisis_en_el_hev_frena(self, frase):
+        u = _u(SO_EPI_Y_HC, (HEV, _pdf(HEV_DE_3)))
+        assert _cita(u, "LA HISTORIA CLÍNICA")["pagina"] == 1
+        assert _frena(frase, u)
+
+    def test_m1_la_historia_clinica_en_el_hev_no_frena(self):
+        u = _u(SO_EPI_Y_HC, (HEV, _pdf(HEV_DE_3)))
+        frase = f"LA HISTORIA CLÍNICA OBRA EN EL ARCHIVO {DEL_HEV}, PÁGINA 1, DE LOS SOPORTES."
+        assert not _frena(frase, u)
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            f"LA DESCRIPCIÓN QUIRÚRGICA, QUE OBRA EN EL ARCHIVO {DEL_EPI}, PÁGINA 1, DA CUENTA "
+            "DEL PROCEDIMIENTO REALIZADO.",
+            f"LA DESCRIPCIÓN QUIRÚRGICA, DOCUMENTO QUE REPOSA EN EL ARCHIVO {DEL_EPI}, PÁGINA 1.",
+            f"LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO {DEL_EPI}, PÁGINA 1.",
+        ],
+    )
+    def test_m3_la_descripcion_quirurgica_en_el_epi_frena(self, frase):
+        texto = SO_EPI.replace("LA EPICRISIS.", "LA EPICRISIS NI LA DESCRIPCION QUIRURGICA.")
+        assert _frena(frase, _u(texto, (EPI, _epi())))
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            # Dos ubicaciones en la misma frase, las dos halladas.
+            f"LA EPICRISIS OBRA EN EL ARCHIVO {DEL_EPI}, PÁGINA 1, Y LA HISTORIA CLÍNICA OBRA EN "
+            f"EL ARCHIVO {DEL_HEV}, PÁGINA 1, DE LOS SOPORTES RADICADOS CON LA FACTURA.",
+            # Abre con lo que pidió la entidad: el pedazo justo antes es el que manda.
+            f"RESPECTO DE LA HISTORIA CLÍNICA Y LA EPICRISIS, LA EPICRISIS OBRA EN EL ARCHIVO "
+            f"{DEL_EPI}, PÁGINA 1, DE LOS SOPORTES RADICADOS CON LA FACTURA.",
+        ],
+    )
+    def test_lo_hallado_sigue_sin_frenar(self, frase):
+        u = _u(SO_EPI_Y_HC, (EPI, _epi()), (HEV, _pdf(HEV_DE_3)))
+        assert (
+            _cita(u, "LA EPICRISIS")["archivo"],
+            _cita(u, "LA HISTORIA CLÍNICA")["archivo"],
+        ) == (
+            EPI,
+            HEV,
+        )
+        assert not _frena(frase, u)
+
+    def test_dos_ubicaciones_una_mal_atribuida(self):
+        u = _u(SO_EPI_Y_HC, (EPI, _epi()), (HEV, _pdf(HEV_DE_3)))
+        frase = (
+            f"LA EPICRISIS OBRA EN EL ARCHIVO {DEL_EPI}, PÁGINA 1, Y LA EPICRISIS TAMBIÉN EN EL "
+            f"ARCHIVO {DEL_HEV}, PÁGINA 1."
+        )
+        assert _frena(frase, u)
+
+
+class TestLaPaginaAbreviada:
+    """M2: «FLS.», «PÁGS.», «FOLS.», «PAGS.», «FL.» y «PÁGINA NÚMERO n» pasaban sin freno,
+    y el revisor de citas sí las reconoce (`extractor_folios._PALABRA_FOLIO`)."""
+
+    @pytest.mark.parametrize(
+        "pagina",
+        ["FLS. 2 A 3", "PÁGS. 2 Y 3", "FOLS. 3", "PAGS. 3", "FL. 3", "PÁGINA NÚMERO 3", "PÁG 3"],
+    )
+    def test_la_que_no_hallo_el_motor_frena(self, pagina):
+        frase = f"LA EPICRISIS OBRA EN EL ARCHIVO {DEL_EPI}, {pagina}, DE LOS SOPORTES RADICADOS."
+        assert [x["frase"] for x in us.ubicaciones_sin_hallar("ESE HUS. " + frase, _u_epi())] == [
+            frase
+        ]
+
+    @pytest.mark.parametrize("pagina", ["FLS. 1", "FL. 1", "PÁGS. 1", "PÁGINA NÚMERO 1"])
+    def test_la_que_hallo_no_frena_y_no_se_repite(self, pagina):
+        frase = f"LA EPICRISIS OBRA EN EL ARCHIVO {DEL_EPI}, {pagina}, DE LOS SOPORTES RADICADOS."
+        escrito = "ESE HUS NO ACEPTA LA GLOSA SO0101. " + frase
+        assert us.ubicaciones_sin_hallar(escrito, _u_epi()) == []
+        assert us.parrafo_que_agrega(escrito, _u_epi()) == ""  # el motor no la repite
+
+    def test_las_mismas_palabras_que_el_revisor_de_citas(self):
+        from app.services.extractor_folios import _PATRON_FOLIO_CITADO
+
+        for forma in (
+            "FOLIO 3",
+            "FOLIOS 3 Y 4",
+            "FLS. 3",
+            "FL. 3",
+            "HOJA 3",
+            "PÁGINA 3",
+            "PÁGS. 3",
+        ):
+            assert _PATRON_FOLIO_CITADO.search(forma), forma
+            assert us._RE_PAGINA.search(forma), forma
+
+
+class TestElArchivoPropioSinPagina:
+    """El bloque «EL SOPORTE QUE LE PIDEN YA ESTÁ EN EL EXPEDIENTE — NÓMBRELO» le pide
+    a la IA nombrar el HEV como la historia clínica: eso es «Solo lo seguro» (a)."""
+
+    def _u_pdx(self) -> dict:
+        pdx = _pdf([ENC + "\nREPORTE DE RESULTADO\nEXAMEN 903841 GLUCOSA"])
+        texto = f"SO2101 | {FACTURA} | NUEVA EPS. NO SE EVIDENCIA EL REPORTE DE RESULTADO."
+        u = _ubicar(texto, "SO2101", _leidos((HEV, _pdf(HEV_DE_3)), (PDX, pdx)), "903841")
+        u["archivos_en_y"] = [HEV, PDX]
+        return u
+
+    def test_la_historia_clinica_en_su_hev(self):
+        frase = (
+            f"ADEMÁS, LA HISTORIA CLÍNICA OBRA EN EL ARCHIVO {DEL_HEV}, RADICADO CON LA FACTURA."
+        )
+        assert not _frena(frase, self._u_pdx())
+
+    @pytest.mark.parametrize("documento", ["LA DESCRIPCIÓN QUIRÚRGICA", "LA EPICRISIS"])
+    def test_otro_documento_en_el_hev_sigue_frenando(self, documento):
+        frase = f"{documento} OBRA EN EL ARCHIVO {DEL_HEV}, RADICADO CON LA FACTURA."
+        assert _frena(frase, self._u_pdx())
+
+    def test_un_archivo_que_no_esta_en_y_sigue_frenando(self):
+        frase = "LA HISTORIA CLÍNICA OBRA EN EL ARCHIVO HEV_900006037_HUS999999.PDF, RADICADO."
+        assert _frena(frase, self._u_pdx())
+
+
+FORENSE = (
+    "═══ EVIDENCIA FORENSE (folios auditados de los soportes) ═══\n"
+    "FOLIO 47 — DESCRIPCIÓN QUIRÚRGICA DEL 12/03/2026: APENDICECTOMÍA (471101), "
+    "CIRUJANO DR. JUAN PÉREZ.\n"
+    "FOLIO 23 — NOTA DE EVOLUCIÓN DEL 10/10/2026: SIGNOS DE SEPSIS, REQUIERE UCI.\n"
+    "═══ FIN EVIDENCIA FORENSE ═══\n"
+)
+
+
+class TestElFolioDelMapaForense:
+    """La regla 8.septdecies le pide a la IA citar el folio que trae el mapa del
+    auditor forense, que el motor arma leyendo los PDF de Y:. Eso no es una
+    ubicación que el motor no halló (P-129)."""
+
+    def test_los_folios_del_mapa(self):
+        contexto = FORENSE + "═══ SOPORTE AUTO (HEV): x ═══\n--- PÁG 5 ---\nFOLIO 9 NOTA"
+        assert us.folios_del_forense(contexto) == {47, 23}
+
+    def test_no_cuentan_el_mapa_de_groq_ni_un_bloque_sin_cierre(self):
+        from app.services.auditor_forense import ENCABEZADO_MAPA_CON_TEXTO
+
+        groq = ENCABEZADO_MAPA_CON_TEXTO + "\nPÁG 47 — DESCRIPCIÓN\n═══ FIN EVIDENCIA FORENSE ═══\n"
+        assert us.folios_del_forense(groq) == frozenset()
+        sin_cierre = "═══ EVIDENCIA FORENSE (folios auditados de los soportes) ═══\nFOLIO 47\n"
+        assert us.folios_del_forense(sin_cierre + "--- PÁG 3 ---") == frozenset()
+
+    def test_el_folio_25_frena_solo_si_no_esta_en_el_mapa(self):
+        frase = "SEGÚN CONSTA A FOLIO 25 DE LA HISTORIA CLÍNICA, EL PACIENTE EGRESÓ ESTABLE."
+        assert _frena(frase, _u_epi())
+        assert _frena(frase, _u_epi(), frozenset({23, 47}))
+        assert not _frena(frase, _u_epi(), frozenset({25}))
+
+    def test_con_el_archivo_no_vale_el_folio_del_mapa(self):
+        """El mapa no dice de qué PDF es el folio: con el archivo, se juzga contra
+        lo que halló el motor, como siempre."""
+        frase = f"LA EPICRISIS OBRA EN EL ARCHIVO {DEL_EPI}, FOLIO 47, DE LOS SOPORTES RADICADOS."
+        assert _frena(frase, _u_epi(), frozenset({47}))
+
+
+class TestElMotorConLaCuartaRevision:
+    def _dqx(self) -> bytes:
+        return _pdf(
+            [
+                ENC + "\nHOJA DE INGRESO",
+                ENC + "\nDESCRIPCION QUIRURGICA\nPROCEDIMIENTO 471101 APENDICECTOMIA",
+                ENC + "\nNOTA POSTOPERATORIA",
+            ]
+        )
+
+    @pytest.mark.parametrize(
+        "caso",
+        [
+            (
+                "SO0101 | HUS0000600001 | NUEVA EPS. NO APORTA LA DESCRIPCION QUIRURGICA DEL "
+                "PROCEDIMIENTO 471101. VALOR OBJETADO $500.000.",
+                "ESE HUS NO ACEPTA LA GLOSA SO0101. LA ENTIDAD OBJETA QUE NO SE APORTA LA "
+                "DESCRIPCIÓN QUIRÚRGICA DEL PROCEDIMIENTO 471101; EL HOSPITAL NO COMPARTE ESA "
+                "OBJECIÓN. EL PROCEDIMIENTO OBJETADO SE ENCUENTRA REGISTRADO EN LA DESCRIPCIÓN "
+                "QUIRÚRGICA, FOLIO 47, DEL 12 DE MARZO DE 2026, REALIZADO POR EL DR. JUAN PÉREZ, "
+                "LO CUAL DESVIRTÚA LA CAUSAL INVOCADA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+                "dqx",
+            ),
+            (
+                "CL0101 | HUS0000600001 | NUEVA EPS. NO ES PERTINENTE LA ESTANCIA EN UCI SEGUN "
+                "HISTORIA CLINICA. VALOR OBJETADO $500.000.",
+                "ESE HUS NO ACEPTA LA GLOSA CL0101. LA ENTIDAD OBJETA LA PERTINENCIA DE LA "
+                "ESTANCIA EN UCI; EL HOSPITAL NO COMPARTE ESA OBJECIÓN. SEGÚN LA NOTA DE "
+                "EVOLUCIÓN DEL 10 DE OCTUBRE DE 2026, FOLIO 23 DE LA HISTORIA CLÍNICA, EL "
+                "PACIENTE PRESENTABA SIGNOS DE SEPSIS Y REQUERÍA MANEJO EN UCI, LO QUE JUSTIFICA "
+                "LA ESTANCIA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+                "hev",
+            ),
+        ],
+        ids=["so_dqx_folio_47", "cl_hc_folio_23"],
+    )
+    async def test_el_folio_del_mapa_forense_no_frena(self, monkeypatch, tmp_path, caso):
+        texto, respuesta, cual = caso
+        hev = _pdf([ENC + f"\nEVOLUCION {i}" for i in range(1, 31)])
+        archivo = (DQX, "DQX", "descripcion_quirurgica", self._dqx())
+        if cual == "hev":
+            archivo = (HEV, "HEV", "historia_clinica", hev)
+        _con_indice(monkeypatch, tmp_path, {FACTURA: [archivo]})
+        r = await _motor(monkeypatch, respuesta=respuesta).analizar(
+            _glosa(texto=texto, factura=FACTURA), contexto_pdf=FORENSE, contratos_db={}
+        )
+        d = _plano(r.dictamen).upper()
+        assert "FOLIO 47" in d or "FOLIO 23" in d  # el texto de la IA queda
+        assert "CONFIRME ESTE DATO" not in d
+        assert not r.bloqueado_para_radicar, r.motivos_bloqueo
+        assert not any(c.startswith("Revise: la IA") for c in r.correcciones or [])
+
+    async def test_el_hev_que_pide_nombrar_el_bloque_nombrelo(self, monkeypatch, tmp_path):
+        pdx = _pdf([ENC + "\nREPORTE DE RESULTADO\nEXAMEN 903841 GLUCOSA EN SUERO"])
+        _con_indice(
+            monkeypatch,
+            tmp_path,
+            {
+                FACTURA: [
+                    (HEV, "HEV", "historia_clinica", _pdf(HEV_DE_3)),
+                    (PDX, "PDX", "pdx", pdx),
+                ]
+            },
+        )
+        respuesta = (
+            "ESE HUS NO ACEPTA LA GLOSA SO2101. LA ENTIDAD OBJETA QUE NO SE EVIDENCIA EL REPORTE "
+            "DE RESULTADO DEL EXAMEN 903841; EL HOSPITAL NO COMPARTE ESA OBJECIÓN. EL REPORTE DE "
+            f"RESULTADO OBRA EN EL ARCHIVO {PDX.upper()}, PÁGINA 1, DE LOS SOPORTES RADICADOS CON "
+            f"LA FACTURA. ADEMÁS, LA HISTORIA CLÍNICA OBRA EN EL ARCHIVO {DEL_HEV}, RADICADO CON "
+            "LA FACTURA, Y DA CUENTA DE LA ORDEN DEL EXAMEN. SE SOLICITA EL LEVANTAMIENTO DE LA "
+            "GLOSA."
+        )
+        texto = (
+            f"SO2101 | {FACTURA} | NUEVA EPS. NO SE EVIDENCIA EL REPORTE DE RESULTADO DEL "
+            "903841. VALOR OBJETADO $500.000."
+        )
+        r = await _motor(monkeypatch, respuesta=respuesta).analizar(
+            _glosa(texto=texto, factura=FACTURA), contexto_pdf="", contratos_db={}
+        )
+        d = _plano(r.dictamen).upper()
+        assert f"LA HISTORIA CLÍNICA OBRA EN EL ARCHIVO {DEL_HEV}" in d
+        assert "CONFIRME ESTE DATO" not in d
+        assert not r.bloqueado_para_radicar, r.motivos_bloqueo
+
+
+class TestLaSeccionDeUnCodigoAdicional:
+    """La sección de un código adicional la escribe otra llamada a la IA. Su
+    ubicación inventada sale NO LISTO, con el texto intacto."""
+
+    PRINCIPAL = (
+        "ESE HUS NO ACEPTA LA GLOSA SO0101. LA ENTIDAD OBJETA QUE NO SE ADJUNTA LA EPICRISIS; "
+        "EL HOSPITAL NO COMPARTE ESA OBJECIÓN, PORQUE LA EPICRISIS DE LA ESTANCIA FUE RADICADA "
+        "CON LA FACTURA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    )
+    TEXTO = (
+        f"SO0101 | {FACTURA} | NUEVA EPS. NO SE ADJUNTA LA EPICRISIS. VALOR OBJETADO $500.000.\n"
+        f"SO3401 | {FACTURA} | NUEVA EPS. NO SE ADJUNTA LA HISTORIA CLINICA. VALOR OBJETADO "
+        "$200.000."
+    )
+
+    async def _analizar(self, monkeypatch, tmp_path, archivos, seccion):
+        import app.services.dictamen_directo as dd
+        import app.services.validador_dictamen as vd
+        from app.services.glosa_service import GlosaService
+
+        for v in ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO"):
+            monkeypatch.delenv(v, raising=False)
+        monkeypatch.setattr(vd, "detectar_defectos_criticos", lambda *a, **k: [])
+        monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
+        llamadas: list[str] = []
+
+        async def fake(self, system, user, eps="", codigo="", **k):
+            llamadas.append(str(codigo))
+            cuerpo = seccion if str(codigo).startswith("SO34") else self_principal
+            return (f"<paciente>N/A</paciente><argumento>{cuerpo}</argumento>", "stub")
+
+        self_principal = self.PRINCIPAL
+        monkeypatch.setattr(GlosaService, "_llamar_ia", fake)
+        _con_indice(monkeypatch, tmp_path, {FACTURA: archivos})
+        r = await GlosaService(groq_api_key=None).analizar(
+            _glosa(texto=self.TEXTO, factura=FACTURA), contexto_pdf="", contratos_db={}
+        )
+        assert any(c.startswith("SO34") for c in llamadas)  # la sección la escribió la IA
+        return r, _plano(r.dictamen).upper()
+
+    @pytest.mark.parametrize(
+        "cual,seccion",
+        [
+            (
+                "epi",
+                "ESE HUS NO ACEPTA LA GLOSA SO3401. LA ENTIDAD OBJETA QUE NO SE ADJUNTA LA "
+                f"HISTORIA CLÍNICA. LA DESCRIPCIÓN QUIRÚRGICA OBRA EN EL ARCHIVO {DEL_EPI}, "
+                "PÁGINA 3, DE LOS SOPORTES RADICADOS CON LA FACTURA. SE SOLICITA EL "
+                "LEVANTAMIENTO DE LA GLOSA.",
+            ),
+            (
+                "hev",
+                "ESE HUS NO ACEPTA LA GLOSA SO3401. LA ENTIDAD OBJETA QUE NO SE ADJUNTA LA "
+                f"HISTORIA CLÍNICA. LA EPICRISIS OBRA EN EL ARCHIVO {DEL_HEV}, PÁGINA 2, DE LOS "
+                "SOPORTES RADICADOS CON LA FACTURA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+            ),
+        ],
+    )
+    async def test_la_ubicacion_inventada_frena(self, monkeypatch, tmp_path, cual, seccion):
+        epi = _pdf([ENC + "\nEPICRISIS\nRESUMEN DEL EGRESO", ENC + "\nCONTINUA", ENC + "\nFIN"])
+        archivos = (
+            [(EPI, "EPI", "epicrisis", epi)]
+            if cual == "epi"
+            else [(HEV, "HEV", "historia_clinica", _pdf(HEV_DE_3))]
+        )
+        r, d = await self._analizar(monkeypatch, tmp_path, archivos, seccion)
+        frase = seccion.split(". ")[2]
+        assert _plano(frase).upper() in d  # el motor no tocó el texto
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA" in d
+        assert "CONFIRME ESTE DATO ANTES DE RADICAR" in d
+        assert r.bloqueado_para_radicar
+        assert any(
+            c.startswith("Revise: la IA escribió una ubicación") and "PÁGINA" in c
+            for c in r.correcciones or []
+        )
+
+    async def test_la_ubicacion_que_halla_su_codigo_no_frena(self, monkeypatch, tmp_path):
+        """La sección se juzga también con lo que el motor halla para SU código: la
+        historia clínica del SO3401 está en el HEV, página 1."""
+        seccion = (
+            "ESE HUS NO ACEPTA LA GLOSA SO3401. LA ENTIDAD OBJETA QUE NO SE ADJUNTA LA HISTORIA "
+            f"CLÍNICA. LA HISTORIA CLÍNICA OBRA EN EL ARCHIVO {DEL_HEV}, PÁGINA 1, DE LOS "
+            "SOPORTES RADICADOS CON LA FACTURA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        archivos = [(HEV, "HEV", "historia_clinica", _pdf(HEV_DE_3))]
+        r, d = await self._analizar(monkeypatch, tmp_path, archivos, seccion)
+        assert f"LA HISTORIA CLÍNICA OBRA EN EL ARCHIVO {DEL_HEV}, PÁGINA 1" in d
+        assert "CONFIRME ESTE DATO" not in d
+        assert "El escrito da por cierto un dato que el motor no pudo confirmar" not in (
+            r.motivos_bloqueo or []
+        )

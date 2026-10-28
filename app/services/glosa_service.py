@@ -19352,12 +19352,16 @@ class GlosaService:
             # repite. La ubicación no se inventa: sin página hallada no hay cita.
             # Lo que escribió la IA no se toca (Yesid, 28-10: «Frenar, no
             # corregir»): una ubicación suya que el motor no halló en Y: se anota
-            # aquí y frena al final.
+            # aquí y frena al final. Un folio del mapa del auditor forense lo halló
+            # el motor (regla 8.septdecies; cuarta revisión del 28-10, P-129).
             try:
                 if arg_ia and _ubicacion:
-                    _ubicaciones_de_la_ia = _ubic.ubicaciones_sin_hallar(arg_ia, _ubicacion)
+                    _del_forense = _ubic.folios_del_forense(_evidencia_leida)
+                    _ubicaciones_de_la_ia = _ubic.ubicaciones_sin_hallar(
+                        arg_ia, _ubicacion, _del_forense
+                    )
                     arg_ia, _notas_citas, _parrafo_de_citas = _ubic.poner_las_citas(
-                        arg_ia, _ubicacion, poner=_antes_de_la_peticion
+                        arg_ia, _ubicacion, poner=_antes_de_la_peticion, folios_forense=_del_forense
                     )
                     _correcciones_previas.extend(_notas_citas)
                     _citas_puestas = True
@@ -19546,6 +19550,43 @@ class GlosaService:
                     + _mc_secciones
                     + _mc.construir_nota_fallidos_html(_mc_fallidos)
                 )
+                # 28-10-2026 (MP-13, cuarta revisión en contra). La sección de cada
+                # código adicional la escribe otra llamada a la IA, con los nombres
+                # de los PDF de Y: a la vista, y su ubicación pasa por el mismo freno
+                # («Frenar, no corregir»): se juzga contra lo que el motor halló para
+                # el principal y para ese código, con el CUPS de su pedazo. No se mira
+                # el dictamen entero: la «RELACIÓN DE SOPORTES APORTADOS» nombra los
+                # PDF y frenaría sin razón.
+                try:
+                    if _mc_secciones and _radicados:
+                        _de_cada_codigo = []
+                        for _c_mc in _mc_adicionales:
+                            _t_mc = (
+                                _mc.tramo_del_codigo(texto_base, _c_mc, codigos_detectados)
+                                or texto_base
+                            )
+                            _de_cada_codigo.append(
+                                _ubic.ubicar_para_la_pantalla(
+                                    _t_mc, _c_mc, _radicados, _mc.cups_del_tramo(_t_mc)
+                                )
+                            )
+                        _u_mc = _ubic.para_el_freno(_ubicacion, *_de_cada_codigo)
+                        _de_las_secciones = _ubic.ubicaciones_sin_hallar(
+                            _ubic.texto_del_html(_mc_secciones),
+                            _u_mc,
+                            _ubic.folios_del_forense(_evidencia_leida),
+                        )
+                        if _de_las_secciones:
+                            _ubicaciones_de_la_ia = _ubicaciones_de_la_ia + _de_las_secciones
+                            _correcciones_previas = list(
+                                locals().get("_correcciones_previas") or []
+                            )
+                            _correcciones_previas += [
+                                _ubic.nota_de_ubicacion_sin_hallar(x, _u_mc)
+                                for x in _de_las_secciones
+                            ]
+                except Exception as _e_ub_mc:  # noqa: BLE001 — sin freno, como antes
+                    logger.debug(f"[SOPORTES-PAGINAS] secciones sin juzgar: {_e_ub_mc}")
                 if _mc_fallidos:
                     logger.warning(
                         f"[MULTI-CODIGO] códigos sin sección automática: {_mc_fallidos} "

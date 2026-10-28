@@ -2578,6 +2578,26 @@ preguntarle a los PDF (MP-09).
     el auditor quita la de la IA.
   - El MIPRES «para revisar» de la segunda revisión ya no existe: con su título
     y el CUPS en la misma página se nombra como cualquier otro.
+  - **Cuarta revisión en contra (28-10; lo propuso Claude, con las mismas dos
+    reglas de Yesid).** Dos revisores encontraron frases inventadas por la IA que
+    el freno dejaba pasar. Se arregló así, sin red nueva y sin tocar el texto:
+    - el documento que nombra la frase se busca primero en el pedazo justo antes
+      de la ubicación; si ahí no hay ninguno, en todo lo de antes, y si tampoco,
+      en lo de después. Ahora frenan «LA DESCRIPCIÓN QUIRÚRGICA, QUE OBRA EN EL
+      ARCHIVO EPI_…, PÁGINA 1» y «EN EL ARCHIVO HEV_…, PÁGINA 1, OBRAN LA
+      HISTORIA CLÍNICA Y LA EPICRISIS»;
+    - la página abreviada («FLS. 2 A 3», «PÁGS. 2 Y 3», «FOLS.», «PÁGINA NÚMERO
+      3») se reconoce con las mismas palabras del revisor de citas;
+    - nombrar el archivo propio sin página no frena: «LA HISTORIA CLÍNICA OBRA EN
+      EL ARCHIVO HEV_…» es la regla (a), y es lo que el bloque «EL SOPORTE QUE
+      LE PIDEN … NÓMBRELO» le pide a la IA. «LA EPICRISIS OBRA EN EL ARCHIVO
+      HEV_…» sigue frenando;
+    - la sección de un código adicional (la escribe otra llamada a la IA) pasa
+      por el mismo freno;
+    - un folio sin archivo que trae el mapa del auditor forense no frena: es
+      P-129, falta que Yesid lo confirme;
+    - una glosa que no busca en Y: (por ejemplo, una CL de pertinencia) sigue
+      sin freno: es P-128, lo decide Yesid.
 
     Segunda revisión en contra (28-10; *ya no aplica desde «Solo lo seguro»*).
     La regla del renglón todavía dejaba pasar
@@ -4042,6 +4062,22 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   10 s de la fila: en cuanto todos los lectores pasan su plazo, se va (cada fila
   termina en 3,6 a 4,2 s).
   *(28-10-2026 · lo propuso Claude)*
+
+  Cuarta revisión en contra del 28-10 (lo propuso Claude). La fila esperaba
+  10 s, lo mismo que el plazo de lectura. Con un share de 0,45 s por PDF, los
+  4 primeros lectores agotaban su plazo justo cuando se vencía la fila de los
+  demás, y las filas 5.ª a 8.ª del masivo no leían nada: ofrecían con MG-02 un
+  soporte que sí estaba en Y:. Ahora la fila alcanza una vuelta entera de los
+  lectores: el plazo, su margen y 1 s (16 s con los topes de siempre;
+  `GLOSA_NOMBRAR_SOPORTES_FILA_SEGUNDOS` lo cambia). Si el share no contesta,
+  no se espera la vuelta. Medido en el contenedor, con 25 PDF chicos por factura
+  y un share lento simulado:
+  - a 0,45 s por PDF, 8 filas: antes [21, 21, 21, 21, 0, 0, 0, 0] PDF leídos;
+    ahora 21 en las 8. El lote tarda 20 s en vez de 10 s;
+  - a 0,6 s por PDF, 8 filas: 16 en las 8; 5 filas a 0,45 s: 21 en las 5;
+  - a 0,15 s y con el share normal, 8 de 8 completas, como antes. Con PDF de
+    tamaño real (22 PDF, 802 páginas), 4, 5 y 8 filas completas.
+  *(28-10-2026 · lo propuso Claude)*
 - **P-126 · Un soporte que está en Y: con su propio archivo, pero escaneado.**
   Si el EPI existe y no tiene capa de texto, no da página. Entonces el escrito
   ofrece la epicrisis («EL HOSPITAL PONE A DISPOSICIÓN…», como manda P-117),
@@ -4057,6 +4093,26 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   en el bot; si no, la ofrece con la frase de MG-02. En los dos casos el «⛔ NO
   RADICAR TODAVÍA … hace falta la epicrisis» se queda, y el auditor decide.
   *(27-10-2026 y 28-10-2026 · lo propuso Claude · decide Yesid)*
+- **P-128 · La ubicación que escribe la IA en una glosa que no busca en Y:.**
+  «Frenar, no corregir» (MP-13) se aplica en las glosas que piden un soporte:
+  ahí el motor lee Y: y sabe qué halló. En una glosa que no lo pide (por
+  ejemplo, una CL0101 de estancia), la IA ve los PDF de Y: con sus páginas en el
+  contexto y puede escribir «LA EPICRISIS OBRA EN EL ARCHIVO HEV_…, PÁGINA 2, DE
+  LOS SOPORTES RADICADOS CON LA FACTURA». Hoy eso sale LISTO. Ojo: en una CL es
+  normal que la IA cite folios de la historia que sí leyó, y frenarlos todos
+  frenaría la defensa. Una salida mínima sería frenar solo la frase con la forma
+  de P-117 («… OBRA EN EL ARCHIVO <PDF de Y:>, PÁGINA n …»), sin leer los PDF.
+  ¿Se frena? *Mientras tanto:* no se frena, como antes. *(28-10-2026 · lo
+  encontró la cuarta revisión en contra · decide Yesid)*
+- **P-129 · El folio que trae el mapa del auditor forense.** La regla
+  8.septdecies del prompt le pide a la IA citar el folio del mapa forense («… EN
+  LA DESCRIPCIÓN QUIRÚRGICA, FOLIO 47, …»), y ese mapa lo arma el motor leyendo
+  los PDF de Y:. El freno de MP-13 lo tomaba por una ubicación que el motor no
+  halló y dejaba NO LISTO justo la defensa que Yesid pidió el 27-08. *Mientras
+  tanto (lo propuso Claude):* un folio **sin archivo** que está en ese mapa no
+  frena; con el archivo, se juzga contra lo que halló la pantalla, como siempre.
+  No cuenta el mapa que arma Groq con el texto, que no es evidencia de folios.
+  *(28-10-2026 · lo propuso Claude · confirma Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
