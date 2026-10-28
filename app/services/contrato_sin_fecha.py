@@ -494,7 +494,9 @@ def con_la_fecha_que_falta(ficha, fecha_servicio, codigo: str = "", texto_glosa:
     Devuelve una copia: la ficha del catálogo es la misma para todas las glosas. No
     cambia lo que recibe la IA ni el recuadro del papel; con la marca, el segundo
     intento, las redes del contrato y el freno del final tratan el escrito como sin
-    fecha.
+    fecha. Del recuadro, solo la casilla en la que la IA escribió «sin contrato»:
+    dice «NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)» y no la tarifa pactada
+    (`glosa_service`, al juntar los arreglos del 28-10-2026).
     """
     if not isinstance(ficha, dict) or fecha_servicio is not None or es_ficha_sin_fecha(ficha):
         return ficha

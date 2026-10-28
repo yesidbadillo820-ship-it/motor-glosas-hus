@@ -231,9 +231,10 @@ async def test_sin_casillas_no_se_anota_nada(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_en_una_glosa_de_tarifa_la_casilla_dice_el_contrato_del_motor(monkeypatch):
-    """Caso 6 (TA0201, FAMISANAR, sin fechas): el motor tiene el contrato
-    S-13-1-03-1-04958, vigente hoy. Si la IA escribe «SIN CONTRATO PACTADO» en la
-    casilla, el papel dice el contrato que el motor encontró, no «sin contrato»."""
+    """La glosa del caso 6 (TA0201, FAMISANAR), con la fecha: el motor tiene el
+    contrato S-13-1-03-1-04958, que rige. Si la IA escribe «SIN CONTRATO PACTADO»
+    en la casilla, el papel dice el contrato que el motor encontró, no «sin
+    contrato»."""
     res, llamadas = await _analizar(
         monkeypatch,
         "FAMISANAR EPS",
@@ -241,6 +242,7 @@ async def test_en_una_glosa_de_tarifa_la_casilla_dice_el_contrato_del_motor(monk
         ESCRITO_6,
         casillas=CASILLAS_3,
         contratos_db={"FAMISANAR EPS": "CONTRATO S-13-1-03-1-04958"},
+        fecha_radicacion=date(2026, 9, 15),
     )
     assert llamadas, "la escribió la IA, como en la pantalla de Yesid"
     papel = res.dictamen or ""
@@ -250,6 +252,37 @@ async def test_en_una_glosa_de_tarifa_la_casilla_dice_el_contrato_del_motor(monk
     assert "SOAT UVB VIGENTE -5 %" in tarifa
     assert "SOAT PLENO" not in tarifa
     assert any("el motor tiene el contrato" in c for c in res.correcciones or [])
+
+
+@pytest.mark.asyncio
+async def test_caso_6_sin_fechas_la_casilla_no_afirma_lo_que_se_le_frena_al_escrito(monkeypatch):
+    """Caso 6 tal como lo probó Yesid: sin fechas. Al juntar los arreglos del 28-10,
+    el papel salía con «Tarifa pactada: SOAT UVB VIGENTE -5 %» en el recuadro y, en
+    el mismo papel, NO LISTO porque el escrito afirmaba la tarifa del contrato sin
+    la fecha del servicio (MG-12). Sin la fecha, la casilla dice «NO DETERMINADO»,
+    ni «sin contrato» ni la tarifa pactada, como con el contrato terminado."""
+    from app.services.glosa_ia_prompts import CONTRATO_SIN_FECHA, TARIFA_SIN_FECHA
+
+    res, llamadas = await _analizar(
+        monkeypatch,
+        "FAMISANAR EPS",
+        GLOSA_6,
+        ESCRITO_6,
+        casillas=CASILLAS_3,
+        contratos_db={"FAMISANAR EPS": "CONTRATO S-13-1-03-1-04958"},
+    )
+    assert llamadas
+    papel = res.dictamen or ""
+    assert "SIN CONTRATO PACTADO" not in papel
+    assert (_casilla(papel, "Contrato") or "").upper() == CONTRATO_SIN_FECHA.upper()
+    for etiqueta in ("Tarifa pactada", "Tarifa aplicada"):
+        assert "SOAT UVB VIGENTE -5 %" not in (_casilla(papel, etiqueta) or "")
+    assert TARIFA_SIN_FECHA.upper() in papel.upper()
+    correcciones = res.correcciones or []
+    assert not any("el motor tiene el contrato que rige" in c for c in correcciones)
+    assert any("S-13-1-03-1-04958" in c and "no se sabe si cubría" in c for c in correcciones)
+    # El freno del grupo 1 sigue: el escrito queda NO LISTO por afirmar la tarifa.
+    assert any("NO listo para radicar" in c for c in correcciones)
 
 
 @pytest.mark.asyncio

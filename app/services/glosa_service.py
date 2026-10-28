@@ -18365,11 +18365,15 @@ class GlosaService:
                 from app.services.contrato_sin_fecha import (
                     con_la_fecha_que_falta as _con_la_fecha_v,
                 )
+                from app.services.contrato_sin_fecha import (
+                    es_ficha_sin_fecha as _es_sf_v,
+                )
 
                 # 28-10-2026 (caso 6 de la prueba a mano): sin ninguna fecha del
                 # servicio, la ficha va marcada aunque el contrato de hoy siga
                 # vigente; la leen la autocrítica, las redes del contrato y el freno
-                # del final (`es_ficha_sin_fecha`). El recuadro del papel, no.
+                # del final (`es_ficha_sin_fecha`). El recuadro del papel, no, salvo
+                # la casilla que dice «sin contrato» (abajo).
                 _ficha_vig = _con_la_fecha_v(
                     _get_ctr_v(
                         str(getattr(data, "eps", "") or ""),
@@ -18443,13 +18447,30 @@ class GlosaService:
                     # muestra: dice el de la ficha del motor, con su tarifa. Sin la
                     # fecha y con el contrato terminado no se llega aquí: esa
                     # ficha no rige y la casilla dice «NO DETERMINADO» (abajo).
-                    contrato_ia = str(_ficha_vig.get("numero") or "")
-                    tarifa_ia = str(_ficha_vig.get("tarifa") or "")
-                    _correcciones_previas.append(
-                        "El recuadro decía que no hay contrato, y el motor tiene el "
-                        "contrato que rige con esta entidad: la casilla dice "
-                        f"«{contrato_ia}», con su tarifa."
-                    )
+                    if _es_sf_v(_ficha_vig):
+                        # 28-10-2026 (al juntar los arreglos de la prueba a mano,
+                        # caso 6): sin ninguna fecha del servicio la ficha va
+                        # marcada (`con_la_fecha_que_falta`) y el escrito que afirma
+                        # la tarifa del contrato queda NO LISTO (MG-12). La casilla
+                        # tampoco la afirma: dice lo mismo que con el contrato
+                        # terminado, ni «sin contrato» ni la tarifa pactada.
+                        _numero_sf = str(_ficha_vig.get("numero") or "").strip()
+                        contrato_ia = CONTRATO_SIN_FECHA
+                        tarifa_ia = TARIFA_SIN_FECHA
+                        _correcciones_previas.append(
+                            "El recuadro decía que no hay contrato. El motor tiene el "
+                            f"contrato «{_numero_sf}» con esta entidad, pero sin la fecha "
+                            "del servicio no se sabe si cubría la atención: la casilla "
+                            f"dice «{CONTRATO_SIN_FECHA}»."
+                        )
+                    else:
+                        contrato_ia = str(_ficha_vig.get("numero") or "")
+                        tarifa_ia = str(_ficha_vig.get("tarifa") or "")
+                        _correcciones_previas.append(
+                            "El recuadro decía que no hay contrato, y el motor tiene el "
+                            "contrato que rige con esta entidad: la casilla dice "
+                            f"«{contrato_ia}», con su tarifa."
+                        )
                 elif _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
                     # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
                     # H17): «El recuadro dice "no determinado (falta la fecha del
