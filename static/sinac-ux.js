@@ -83,6 +83,9 @@
     const backdrop = document.createElement('div');
     backdrop.className = 'sds-palette-backdrop';
     backdrop.id = 'sds-palette-backdrop';
+    // Lo escrito en la búsqueda rápida no es trabajo que se pierda: la recarga
+    // por versión nueva no lo espera (static/version-nueva.js, MP-14).
+    backdrop.setAttribute('data-version-ignora', '1');
     backdrop.innerHTML = `
       <div class="sds-palette" role="dialog" aria-label="Comando rápido">
         <input

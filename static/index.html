@@ -3071,6 +3071,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <!-- 28-10-2026: qué tema de temporada va hoy (la fecha, ?festivo=…, «Quitar
      tema»), el mismo para el motor y la Pre-auditoría. -->
 <script src="/static/temas-festivos.js"></script>
+<!-- 28-10-2026 (MP-14): al llegar una versión nueva del motor, la página se
+     recarga sola sin perder lo que esté a medias. Va en la cabeza, antes que
+     todo lo demás, para contar desde el principio lo que se le manda al motor. -->
+<script src="/static/version-nueva.js"></script>
 </head>
 <body>
 
@@ -9156,8 +9160,8 @@ async function checkHealth(){
           _ocultarBannerCapacitacion();
         }
       }catch(_){}
-      // R64 P2: detectar nuevos deploys comparando commit hash
-      _chequearVersionDeploy();
+      // La versión nueva ya no se pregunta aquí: lo hace static/version-nueva.js,
+      // el mismo para todas las páginas (MP-14, 28-10-2026).
     } else {
       dot.classList.add('off');
       dot.style.background = '#dc2626';
@@ -9195,63 +9199,68 @@ function _ocultarBannerCapacitacion(){
   if(b){ b.style.display = 'none'; _hacerEspacioAlAviso(); }
 }
 
-// R64 P2: detección de nuevos deploys.
-// Al primer poll de /health, guarda el commit en window. En polls
-// subsiguientes, si el commit cambió → muestra banner "Nueva versión"
-// con botón Recargar. No interrumpe el trabajo del usuario, solo avisa.
-window._versionDeployActual = null;
-window._versionDeployYaAviso = false;
-async function _chequearVersionDeploy(){
-  if(window._versionDeployYaAviso) return;  // ya mostró banner
-  try{
-    var r = await fetch('/sistema/version', {cache: 'no-store'});
-    if(!r.ok) return;
-    var d = await r.json();
-    var commit = d.commit_full || d.commit || '';
-    if(!commit) return;
-    if(window._versionDeployActual === null){
-      // Primera vez — guardamos el baseline
-      window._versionDeployActual = commit;
-      return;
+// ─── VERSIÓN NUEVA: LA PÁGINA SE RECARGA SOLA (MP-14, 28-10-2026) ────────
+// Aquí había un aviso «Nueva versión disponible» con «Después» y «↻ Recargar»
+// (R64 P2). La gente le daba «Después» y seguía con la versión vieja. Yesid,
+// el 28-10-2026: «como hacemos para que en todos los pc donde esten
+// trabajando se les reinicie a la fuerza la pagina para que puedan ver las
+// actualizaciones?».
+//
+// La lógica vive ahora en static/version-nueva.js, la misma para todas las
+// páginas. Esta pantalla solo le dice qué tiene que esperar. Lo que se manda
+// al motor, la subida de archivos y el texto escrito sin enviar ya los cuenta
+// el archivo compartido.
+(function(){
+  if(!window.SDS_VERSION) return;
+  // Lo que está CORRIENDO: si se recarga, se corta.
+  SDS_VERSION.corriendo(function(){
+    if(window._lote && window._lote.activo) return '«Analizar todos» de la factura';
+    if(typeof PA_CONSULTA !== 'undefined' && PA_CONSULTA.enCurso) return 'la pregunta a los PDF';
+    // La flecha queda apagada mientras se analiza (paEnviar mira lo mismo).
+    var flecha = document.getElementById('btn-analizar');
+    if(flecha && flecha.disabled) return 'el análisis de la glosa';
+    if(typeof POR_DETRAS_OCUPADO !== 'undefined' && POR_DETRAS_OCUPADO) return 'un trabajo que el motor está haciendo por detrás';
+    var cargando = document.getElementById('loading');
+    if(cargando && cargando.classList.contains('show')) return 'lo que se está cargando';
+    // El lote de Importación masiva que esta pantalla sigue cada 3 s (revisión
+    // del 28-10: se recargaba a mitad y desaparecía el avance). Cuenta mientras
+    // avance: si el motor se reinició en pleno lote, el lote queda en
+    // «PROCESANDO» para siempre, y la pantalla no puede esperarlo para siempre.
+    if(typeof _imPollTimer !== 'undefined' && _imPollTimer
+       && typeof _imPollCambio !== 'undefined' && Date.now() - _imPollCambio < 20*60*1000){
+      return 'el lote de importación masiva que está corriendo';
     }
-    if(commit !== window._versionDeployActual){
-      // Hubo deploy
-      window._versionDeployYaAviso = true;
-      _mostrarBannerNuevoDeploy(d);
+    return '';
+  });
+  // Lo que quedó A MEDIAS: espera, pero si nadie toca la pantalla en 10
+  // minutos recarga (está guardado en Mis glosas). Lo propuso Claude: que el
+  // dictamen recién hecho no desaparezca de la pantalla mientras se lee.
+  SDS_VERSION.aMedias(function(){
+    if(window._glosa_id_actual) return 'la glosa #' + window._glosa_id_actual + ', que está abierta';
+    if(typeof lastResult !== 'undefined' && lastResult) return 'el dictamen que está en pantalla';
+    // Importación masiva (revisión del 28-10): la vista previa esperando
+    // «Confirmar y procesar», o el archivo escogido o soltado sin previsualizar.
+    // Ese archivo no queda en ningún campo: solo esta pantalla sabe que está.
+    if(typeof IM_STATE !== 'undefined' && IM_STATE && !IM_STATE.enviado){
+      if(IM_STATE.preview_data) return 'la vista previa del lote de importación masiva, sin confirmar';
+      if(IM_STATE.archivo) return 'el archivo de la importación masiva, sin previsualizar';
     }
-  }catch(_){ /* silent */ }
-}
-
-function _mostrarBannerNuevoDeploy(versionInfo){
-  var b = document.getElementById('banner-deploy');
-  if(b) return;
-  b = document.createElement('div');
-  b.id = 'banner-deploy';
-  b.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9998;'
-    + 'background:linear-gradient(135deg,#0ea5e9,#1e40af);color:#fff;'
-    + 'padding:14px 18px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.2);'
-    + 'font-size:.85rem;max-width:340px;display:flex;flex-direction:column;gap:.6rem;';
-  b.innerHTML =
-    '<div style="display:flex;align-items:center;gap:.5rem;font-weight:700;">'
-    + '<span style="font-size:1.1rem;">🚀</span> Nueva versión disponible'
-    + '</div>'
-    + '<div style="font-size:.78rem;opacity:.92;">'
-    // 06-10-2026 (plan de estética, etapa 2): el número de versión («commit»)
-    // es para el administrador; al gestor solo se le dice qué hacer.
-    + 'Se instaló una actualización del motor. Recargue la página para usarla.'
-    + ((window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN'
-       ? ' <span style="font-family:ui-monospace,monospace;background:rgba(255,255,255,.18);padding:1px 6px;border-radius:4px;">'
-         + escHtml(versionInfo.commit || '?') + '</span>'
-       : '')
-    + '</div>'
-    + '<div style="display:flex;gap:.5rem;justify-content:flex-end;">'
-    + '<button onclick="document.getElementById(\'banner-deploy\').remove();window._versionDeployYaAviso=true;" '
-    + 'style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);padding:.3rem .7rem;border-radius:6px;font-size:.75rem;cursor:pointer;">Después</button>'
-    + '<button onclick="location.reload();" '
-    + 'style="background:#fff;color:#1e40af;border:none;padding:.3rem .8rem;border-radius:6px;font-size:.75rem;font-weight:700;cursor:pointer;">↻ Recargar</button>'
-    + '</div>';
-  document.body.appendChild(b);
-}
+    return '';
+  });
+  // Al volver de la recarga se dice dónde quedó lo que estaba en pantalla. Lo
+  // escrito sin enviar (la glosa pegada, un formulario a medias) lo guarda y
+  // lo devuelve solo el archivo compartido; una glosa ya analizada no vuelve
+  // a la caja como «sin enviar», para que no la analicen dos veces.
+  SDS_VERSION.alRecargar(function(){
+    var id = (typeof lastResult !== 'undefined' && lastResult && lastResult.glosa_id) || window._glosa_id_actual;
+    if(id) return 'La glosa #' + id + ' que estaba en pantalla quedó guardada: ábrala en «Mis glosas».';
+    return '';
+  });
+  SDS_VERSION.alRecargar(function(){
+    if(typeof IM_STATE === 'undefined' || !IM_STATE || IM_STATE.enviado || !IM_STATE.archivo) return '';
+    return 'Importación masiva: hay que volver a escoger el archivo «' + IM_STATE.archivo.name + '».';
+  });
+})();
 
 // ─── DARK MODE ────────────────────────────────────────────────────────────
 function toggleDark(){
@@ -10412,6 +10421,10 @@ var IM_STATE = {
   archivo: null,         // File object con XLSX/CSV crudo
   texto_pegado: '',
   preview_data: null,    // resultado del endpoint /preview cuando exista
+  // El lote ya se mandó con «Confirmar y procesar». Mientras no, el archivo o
+  // la vista previa están a medias y la recarga por versión nueva los espera
+  // (static/version-nueva.js, revisión del 28-10).
+  enviado: false,
 };
 
 async function initImportacionMasiva(){
@@ -10477,6 +10490,7 @@ function _imSetFile(f){
     return;
   }
   IM_STATE.archivo = f;
+  IM_STATE.enviado = false;
   IM_STATE.texto_pegado = '';  // si subis archivo, ignoramos el textarea
   var info = document.getElementById('im-file-info');
   if(info){
@@ -10597,6 +10611,7 @@ async function previewImportMasiva(){
   // alertar si el usuario esta a punto de subir el mismo Excel 2 veces.
   var resBox = document.getElementById('im-result');
   resBox.innerHTML = '<div style="background:#fef3c7;border-left:3px solid #d97706;padding:.7rem .9rem;border-radius:6px;font-size:.8rem;color:#7c2d12;">⏳ Generando previsualización del lote...</div>';
+  IM_STATE.enviado = false;
 
   var ta = document.getElementById('im-textarea');
   var texto = (ta && ta.value || '').trim();
@@ -10778,6 +10793,7 @@ async function confirmarImportMasiva(){
       resBox.innerHTML = '<div style="color:#991b1b;font-size:.85rem;">❌ '+escHtml(data.detail || 'El servidor respondió con error '+r.status)+'</div>';
       return;
     }
+    IM_STATE.enviado = true;
     toast('Lote enviado', (data.total_filas||0) + ' glosas en cola', 'success');
     // F1.3: si el backend devolvio lote_id, arrancar el polling de
     // progreso. Sino, mostrar mensaje estatico (compat con BDs sin
@@ -10797,13 +10813,18 @@ async function confirmarImportMasiva(){
 
 // IM F1.3: polling de progreso del lote en BD
 var _imPollTimer = null;
+// Cuándo avanzó el lote por última vez: la recarga por versión nueva lo espera
+// mientras avance (ver el registro de SDS_VERSION, revisión del 28-10).
+var _imPollCambio = 0, _imPollProcesadas = null;
 function _imIniciarPollingLote(lote_id, batch_id, total_filas){
   if(_imPollTimer){ clearInterval(_imPollTimer); }
+  _imPollCambio = Date.now(); _imPollProcesadas = null;
   var tick = async function(){
     try{
       var r = await fetch('/glosas/importar-masiva/lote/'+lote_id+'/status', {headers:authH()});
       if(!r.ok) return;
       var s = await r.json();
+      if(s.procesadas !== _imPollProcesadas){ _imPollProcesadas = s.procesadas; _imPollCambio = Date.now(); }
       _imRenderProgresoLote(s, batch_id);
       if(s.estado === 'COMPLETO' || s.estado === 'ERROR' || s.estado === 'CANCELADO'){
         clearInterval(_imPollTimer);
@@ -22493,6 +22514,11 @@ async function analizar(modoOverride){
 // lo objetado (422). Repetir la misma cifra daría lo mismo y volvía a pagar la
 // IA: el botón pregunta otra vez el valor (paPedirOtroValor).
 function mostrarErrorAnalisis(titulo, motivo, otroValor){
+  // «Los datos del formulario siguen ahí»: y si llega una versión nueva, la
+  // recarga los espera y los guarda (static/version-nueva.js, revisión del
+  // 28-10). El análisis se manda en dos tiempos: el motor acepta el envío y
+  // falla después, por detrás; sin esto, lo escrito quedaba como «enviado».
+  if(window.SDS_VERSION && SDS_VERSION.sinEnviar) SDS_VERSION.sinEnviar(document.getElementById('p-analizar'));
   var area = document.getElementById('result-area');
   if(!area) return;
   area.innerHTML = '<div class="res-error" role="alert">'

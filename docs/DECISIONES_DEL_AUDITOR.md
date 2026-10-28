@@ -1786,6 +1786,14 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   → *Sin preguntar:* así. *(26-10-2026 · chat, con el inventario de 1.545
   archivos del share · `bitacora/2026-10-26_…contratos-y-tarifas…`)*
 
+  **FAMISANAR, 28-10-2026.** El motor tomaba como tarifa del contrato
+  S-13-1-03-1-04958 el archivo `PROPUESTA_2026_BASE_FINAL_FAMISANAR.xlsx`. Por
+  el nombre, Claude le preguntó si era una propuesta. Yesid: «es el anexo
+  firmado del contrato con FAMISANAR». → *Sin preguntar:* ese archivo es el
+  anexo tarifario del contrato. Que en ese anexo una consulta vaya con tarifa
+  propia ($254.500 para la 890202) y no con SOAT −5 % es lo que pacta el
+  anexo, y el renglón manda sobre la modalidad general del contrato.
+
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
 - **MC-01 · La frase del acta la arma el motor.** En TEXTO DE LA CONCILIACIÓN
@@ -2510,6 +2518,68 @@ preguntarle a los PDF (MP-09).
     glosa queda marcada para que él mire esa página antes de radicar.
 
   → *Sin preguntar:* así.
+
+- **MP-14 · Las pantallas abiertas se recargan solas cuando llega una versión
+  nueva del motor.** Yesid, 28-10-2026: «como hacemos para que en todos los pc
+  donde esten trabajando se les reinicie a la fuerza la pagina para que puedan
+  ver las actualizaciones?». Ese mismo día, la Pre-auditoría le salió con la
+  cabecera azul después de fusionar el tema de Halloween: la recarga traía los
+  estilos viejos.
+
+  → *Sin preguntar:* la página se recarga a la fuerza en todos los PC donde
+  estén trabajando.
+
+  Lo que sigue lo propuso Claude el 28-10, y Yesid todavía no lo ha visto:
+  - **Vale para todas las páginas**: el motor, la Pre-auditoría y las demás.
+    Ya no hay botón «Después».
+  - **Sin nada a medias**, la página recarga sola con el aviso «El motor se
+    actualizó: recargando…». Antes espera a que la persona deje de tocar la
+    pantalla 20 segundos.
+  - **Con algo a medias**, sale un aviso fijo con «Recargar ahora», y la
+    página recarga sola apenas eso termine. El aviso se puede minimizar (no
+    es «Después»: la recarga sigue en pie), y mientras está puesto la página
+    deja espacio abajo para que no tape botones. Lo que cuenta como «a
+    medias»:
+    - un análisis o «Analizar todos» corriendo;
+    - la pregunta a los PDF;
+    - un trabajo «por detrás»;
+    - una subida de archivo, o una respuesta del motor que no ha llegado;
+    - el lote de Importación masiva que se está siguiendo, mientras avance
+      (si pasa 20 minutos sin avanzar, ya no se espera), y la importación de
+      recepción que se está procesando;
+    - texto escrito o un archivo escogido o soltado sin enviar, **o que el
+      motor rechazó** (un error al analizar, al crear un usuario, al registrar
+      un oficio): eso sigue «sin enviar»;
+    - la vista previa de Importación masiva sin confirmar;
+    - el dictamen que está en pantalla o una glosa abierta;
+    - en la Pre-auditoría, una ventana abierta.
+  - **Si nadie toca la pantalla en 10 minutos** y no hay nada corriendo,
+    recarga igual. Lo que está corriendo nunca se corta solo.
+  - **Todo lo escrito sin enviar se guarda antes de recargar y vuelve solo**
+    (revisión del 28-10; antes era solo la caja de «Analizar glosa»). Vuelve
+    aunque la página haya puesto algo sola al abrir (la hora de ahora en
+    «Registrar oficio»). Lo que no se puede guardar —un archivo escogido, lo
+    escrito en un campo de claves— se dice antes, en el aviso, y después, en
+    un aviso que se queda hasta «Entendido». Lo ya enviado no vuelve a la caja:
+    se dice dónde quedó («La glosa #N … quedó guardada: ábrala en «Mis
+    glosas»»).
+  - **«Recargar ahora»** pregunta antes si hay algo corriendo o algo que se
+    perdería.
+  - **La vista previa que la página manda sola al escribir no cuenta como
+    enviar**: no guarda nada.
+  - **La versión nueva cuenta solo cuando el motor ya se reinició con ella.**
+    Así no se recarga con el motor apagado, ni cuando solo cambió la
+    documentación. Por una misma versión no se recarga dos veces (sin bucle).
+  - **La primera vez** (corregido en la revisión del 28-10): las pantallas que
+    se abrieron antes de esta versión no tienen la recarga sola; ahí basta
+    UNA recarga normal (F5, o «↻ Recargar» del aviso viejo). Cuando entra el
+    service worker nuevo, la página se recarga sola otra vez y queda con los
+    estilos nuevos. Ctrl+Shift+R no hace falta, y por el túnel tampoco servía.
+  - **El motor dice «no-cache» en las hojas de estilo y el JavaScript.** Por
+    el túnel, Cloudflare guardaba su propia copia hasta 2 horas y no hacía
+    caso de la recarga dura (medido con curl el 28-10).
+
+  Cómo se construyó va en la bitácora del frente.
 
 ### 5.9 Pre-auditoría SINAC: oficio de devolución
 

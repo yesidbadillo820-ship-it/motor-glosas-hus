@@ -33,7 +33,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from app.core.cabeceras_seguridad import CabecerasDeSeguridad
 from app.core.por_detras import PorDetras
 from app.core.correlation import CorrelationIdMiddleware
-from fastapi.staticfiles import StaticFiles
+from app.core.estaticos import EstaticosQueSePreguntan
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -1996,7 +1996,10 @@ async def _cronometro_middleware(request, call_next):
         peticion_actual.reset(_marca)
 
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# El CSS y el JS de /static/ salen con «Cache-Control: no-cache»: por el túnel,
+# Cloudflare guardaba su copia hasta 2 horas y la recarga por versión nueva
+# traía los estilos viejos (MP-14, 28-10-2026). Ver app/core/estaticos.py.
+app.mount("/static", EstaticosQueSePreguntan(directory="static"), name="static")
 
 from app.api.routers.auth_router import router as auth_router
 from app.api.routers.glosas import router as glosas_router
