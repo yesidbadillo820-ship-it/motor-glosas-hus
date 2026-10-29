@@ -1864,6 +1864,9 @@ body.dark .stat-card.accent-negro .n{color:#e2e8f0}
    y lo que no cabía en la ventana no existía para el usuario. */
 .malla-area{display:flex;flex-direction:column;gap:1rem;padding:1.1rem 1.25rem;flex:1;min-height:0;overflow-y:auto;scroll-behavior:smooth}
 .malla-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
+.hdr-ir-nueva{color:#fff;text-decoration:none;font-size:.74rem;font-weight:600;padding:.3rem .7rem;border-radius:20px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);margin-right:.5rem;white-space:nowrap}
+.hdr-ir-nueva:hover{background:rgba(255,255,255,.18)}
+@media (max-width:900px){.hdr-ir-nueva{display:none}}
 .exp-otras{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-top:.55rem;font-size:.78rem;color:var(--text3)}
 .malla-titulo{margin:0;font-size:1.15rem;font-weight:700}
 .malla-sub{margin:.3rem 0 0;color:var(--text2);font-size:.88rem}
@@ -3149,6 +3152,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       </div>
     </div>
     <div class="hdr-right">
+      <!-- 29-10-2026 (PN-17): la página principal es la nueva (/); esta queda en
+           /clasica. Este botón vuelve a la principal. -->
+      <a href="/" class="hdr-ir-nueva" title="Volver a la página principal">← Página principal</a>
       <div class="hdr-kpis" id="hdr-kpis" style="display:flex;align-items:center;gap:.8rem;padding:.25rem .7rem;margin-right:.4rem;background:rgba(255,255,255,.08);border-radius:20px;font-size:.7rem;color:rgba(255,255,255,.85);font-weight:600;letter-spacing:.2px;">
         <span id="hdr-kpi-glosas" title="Glosas registradas este mes — el contador arranca de cero cada día 1" style="display:inline-flex;align-items:center;gap:.3rem">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.85"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>

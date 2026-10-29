@@ -25,6 +25,19 @@
   var pantallas = {};
   var ordenPantallas = [];
 
+  // ── La página de siempre vive en /clasica (29-10-2026) ──────────────
+  // Yesid: «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL» (PN-17). Desde
+  // ese día / es esta página, y la de siempre queda en /clasica. Los enlaces
+  // y marcadores viejos de la de siempre (/#analizar, /?tab=mis-glosas,
+  // /?responder=12, el acceso directo del celular) siguen llegando a ella.
+  var CLASICA = '/clasica';
+  V2.CLASICA = CLASICA;
+  (function () {
+    var q = location.search || '';
+    var h = location.hash || '';
+    if (/[?&](tab|responder)=/.test(q) || /^#[A-Za-z][\w-]*$/.test(h)) location.replace(CLASICA + q + h);
+  })();
+
   function leer(llave) {
     try {
       return localStorage.getItem(llave) || '';
@@ -92,7 +105,7 @@
   // Dónde está el calendario de las mesas: en «Conciliación» de la página de
   // siempre, donde se arman las actas (Yesid, 29-10-2026: «me gustaria que
   // esta parte estuviera alla»). Inicio lo enlaza.
-  V2.rutaCalendario = '/#conciliacion';
+  V2.rutaCalendario = CLASICA + '#conciliacion';
   // La fecha de hoy como «AAAA-MM-DD», en la hora del equipo.
   V2.hoyISO = function () {
     return V2.isoDe(new Date());
@@ -465,7 +478,7 @@
   // Las pantallas que se mudaron a su página de siempre (Yesid, 29-10-2026:
   // «colocamos todo donde debe ir sin tener paginas por aparte»). Un enlace
   // viejo a #/calendario o a #/preauditoria lleva a donde está ahora.
-  var MUDADAS = { calendario: '/#conciliacion', preauditoria: '/preauditoria' };
+  var MUDADAS = { calendario: CLASICA + '#conciliacion', preauditoria: '/preauditoria' };
 
   function mostrarLaDeLaDireccion() {
     if (!sesion.token) return;
@@ -659,10 +672,87 @@
     // «Configuración» es la pantalla de usuarios de la página de siempre, que
     // solo abre coordinación.
     document.getElementById('sn-configuracion').classList.toggle('oculto', !V2.esCoordinacion());
+    pintarMasHerramientas();
     if (!location.hash) history.replaceState(null, '', '#/inicio');
     llenarEntidades();
     mostrarLaDeLaDireccion();
     if (leerDireccion().id !== 'inicio') V2.actualizarInsignias();
+  }
+
+  // ── «Más herramientas»: lo de la página de siempre que este menú no trae ──
+  // PN-04: «no queremos quitar botones o cosas que son importantes». Desde que
+  // esta es la página principal (PN-17), todo lo que el menú de la de siempre
+  // ofrece sigue a un clic: cada renglón abre /clasica#<pantalla>. Lo ve quien
+  // lo ve allá: «coord», coordinación y administración; «admin», solo
+  // administración; el gestor (AUDITOR), las que tienen `gestor` (las de
+  // AUDITOR_TABS_PERMITIDAS de static/index.html: una prueba vigila que
+  // coincidan). «Mi día» y «Mi desempeño», coordinación las abre desde
+  // «Expediente» (PN-16).
+  var MAS_HERRAMIENTAS = [
+    { id: 'mis-glosas', t: 'Mis glosas', ico: 'bandeja', gestor: true },
+    { id: 'historial', t: 'Historial', ico: 'reloj', gestor: true },
+    { id: 'vencimientos', t: 'Vencimientos', ico: 'alerta', gestor: true },
+    { id: 'mi-dia', t: 'Mi día', ico: 'calendario', gestor: true, enExpediente: true },
+    { id: 'mi-desempeno', t: 'Mi desempeño', ico: 'informes', gestor: true, enExpediente: true },
+    { id: 'expediente', t: 'Expediente', ico: 'buscar', quien: 'coord' },
+    { id: 'malla', t: 'Malla contractual', ico: 'contratos', gestor: true },
+    { id: 'automatizacion', t: 'Automatización', ico: 'regenerar', gestor: true },
+    { id: 'radicar', t: 'Radicar en portales', ico: 'enviar', gestor: true },
+    { id: 'mando', t: 'Mando ejecutivo', ico: 'informes', quien: 'coord' },
+    { id: 'dashboard', t: 'Tablero', ico: 'informes' },
+    { id: 'glosas-adres', t: 'Glosas ADRES', ico: 'nota', gestor: true },
+    { id: 'audit', t: 'Auditoría', ico: 'ojo' },
+    { id: 'pre-auditoria', t: 'Pre-auditoría concurrente', ico: 'preauditoria' },
+    { id: 'salud-total', t: 'Salud Total', ico: 'nota', gestor: true },
+    { id: 'validador-adres', t: 'Validador ADRES', ico: 'validador', gestor: true },
+    { id: 'soportes', t: 'Soportes', ico: 'pdf', gestor: true },
+    { id: 'importacion-masiva', t: 'Importación masiva', ico: 'descargar', gestor: true },
+    { id: 'importar-recepcion', t: 'Importar recepción', ico: 'descargar', quien: 'coord', href: '/importar-recepcion' },
+    { id: 'papelera', t: 'Papelera', ico: 'papelera', gestor: true },
+    { id: 'admin-sugerencias', t: 'Sugerencias', ico: 'nota', quien: 'admin' },
+    { id: 'diagnostico', t: 'Diagnóstico', ico: 'configuracion', quien: 'admin' },
+  ];
+  V2.MAS_HERRAMIENTAS = MAS_HERRAMIENTAS;
+  function veLaHerramienta(h) {
+    var coord = V2.esCoordinacion();
+    if (h.quien === 'admin') return sesion.rol === 'SUPER_ADMIN';
+    if (h.quien === 'coord') return coord;
+    if (h.enExpediente && coord) return false;
+    if (sesion.rol === 'AUDITOR') return !!h.gestor;
+    return true;
+  }
+  function pintarMasHerramientas() {
+    var caja = document.getElementById('sn-mas');
+    if (!caja) return;
+    var lista = MAS_HERRAMIENTAS.filter(veLaHerramienta);
+    caja.classList.toggle('oculto', !lista.length);
+    if (!lista.length) return;
+    var abierto = leer('v2_menu_mas') === '1';
+    caja.innerHTML =
+      '<button type="button" class="sn-item sn-mas-btn" id="sn-mas-btn" aria-expanded="' + abierto + '" aria-controls="sn-mas-lista" ' +
+      'title="Lo de la página de siempre que este menú todavía no trae">' +
+      '<span class="sn-ico" data-icono="mas_opciones" aria-hidden="true"></span><span class="sn-item-label">Más herramientas</span>' +
+      '<span class="sn-badge sn-badge-azul">' + lista.length + '</span><span class="sn-mas-flecha" aria-hidden="true">›</span></button>' +
+      '<div class="sn-mas-lista" id="sn-mas-lista"' + (abierto ? '' : ' hidden') + '>' +
+      lista
+        .map(function (h) {
+          return (
+            '<a class="sn-item sn-sub" href="' + V2.esc(h.href || CLASICA + '#' + h.id) + '" title="' + V2.esc(h.t) + ', en la página de siempre">' +
+            '<span class="sn-ico" data-icono="' + h.ico + '" aria-hidden="true"></span><span class="sn-item-label">' + V2.esc(h.t) + '</span>' +
+            '<span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>'
+          );
+        })
+        .join('') +
+      '</div>';
+    V2.pintarIconos(caja);
+    var boton = caja.querySelector('#sn-mas-btn');
+    boton.onclick = function () {
+      var lista2 = caja.querySelector('#sn-mas-lista');
+      var abrir = lista2.hidden;
+      lista2.hidden = !abrir;
+      boton.setAttribute('aria-expanded', String(abrir));
+      guardar('v2_menu_mas', abrir ? '1' : null);
+    };
   }
 
   // ── La entidad de la barra de arriba ────────────────────────────────

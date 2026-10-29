@@ -58,10 +58,10 @@ def test_v2_ya_no_tiene_calendario_aparte():
     assert not (RAIZ / "static" / "v2" / "v2-calendario.js").exists()
     assert "v2-calendario.js" not in V2
     menu = V2[V2.index('data-icono="conciliaciones"') - 200 :][:600]
-    assert 'href="/#conciliacion"' in menu
+    assert 'href="/clasica#conciliacion"' in menu
     # Los enlaces viejos a #/calendario llevan a la pestaña.
-    assert "calendario: '/#conciliacion'" in V2_BASE
-    assert "V2.rutaCalendario = '/#conciliacion'" in V2_BASE
+    assert "calendario: CLASICA + '#conciliacion'" in V2_BASE
+    assert "V2.rutaCalendario = CLASICA + '#conciliacion'" in V2_BASE
 
 
 def test_el_viewer_solo_mira():

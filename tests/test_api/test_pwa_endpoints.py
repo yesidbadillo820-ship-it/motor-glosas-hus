@@ -135,7 +135,12 @@ def test_la_pagina_nueva_y_la_clasica_abren_sin_cache():
     from app.main import app
 
     with TestClient(app) as c:
-        for ruta, marca in (("/v2", "V2.arrancar()"), ("/clasica", 'id="app"')):
+        # Desde el 29-10-2026 (PN-17) / es la nueva y la de siempre vive en /clasica.
+        for ruta, marca in (
+            ("/", "V2.arrancar()"),
+            ("/v2", "V2.arrancar()"),
+            ("/clasica", "doLogin"),
+        ):
             r = c.get(ruta)
             assert r.status_code == 200, ruta
             assert marca in r.text, ruta

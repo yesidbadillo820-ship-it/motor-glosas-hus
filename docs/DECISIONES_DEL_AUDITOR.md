@@ -3048,6 +3048,19 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     pantallas de todos los días del gestor. Por eso al gestor no se le quitan
     «Mi día» ni «Mi desempeño» (P-157).
   *(29-10-2026 · chat de ese día · `static/index.html`, `data-en-expediente`)*
+- **PN-17 · La página nueva es la principal.** Sus palabras: «SIGUE CON TODO
+  PRIMERO EMPIEZA CON LO QUE CREAS MAS IMPORTANTE Y EMPIEZA CON LA FUSION DE V2
+  A LA PAGINA PRINCIPAL». Resuelve P-152. → *Sin preguntar:* `/` abre la
+  página nueva y la de siempre queda en `/clasica`, con todas sus pantallas.
+  - *Lo propuso Claude:*
+    - lo que el menú nuevo todavía no trae está en «Más herramientas» (↗ a
+      `/clasica`). Cada quien ve allí lo mismo que en la de siempre, para no
+      quitar ningún botón (PN-04);
+    - los enlaces y marcadores viejos (`/#analizar`, `/?tab=…`,
+      `/?responder=…`, el acceso directo del celular) llegan a `/clasica`;
+    - la de siempre tiene un botón «← Página principal»;
+    - `/v2` sigue abriendo la página nueva.
+  *(29-10-2026 · chat de ese día · `app/api/routers/pwa.py`, `static/v2/v2-base.js`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -4790,6 +4803,8 @@ Claude; nada está aprobado.
 - **P-152 · ¿Cuándo pasa `/v2` a ser la página principal?** *Mientras
   tanto:* nunca sin su orden; la página de hoy sigue igual. *(29-10-2026 ·
   plan, etapa 5 · decide Yesid)*
+  → *Yesid, 29-10-2026: «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL».
+  Pasó a la sección 5.10 (PN-17).*
 - **P-153 · ¿Se guarda en la glosa el nombre del paciente leído de la
   factura?** Lo pidió como «el nombre del paciente […] sigue si traerlos»
   (PN-10). *Mientras tanto:* sí, en el campo de siempre y solo si la glosa no

@@ -22,7 +22,7 @@ CLASICA = (RAIZ / "static" / "index.html").read_text(encoding="utf-8")
 
 # Lo que hace cada botón de «Mis glosas» y la ruta con que lo hace.
 ACCIONES_DE_MIS_GLOSAS = {
-    "Responder / Ver en Analizar": "/?responder=",
+    "Responder / Ver en Analizar": "'?responder='",
     "PDF de la respuesta (radicable)": "/dictamen.pdf",
     "Marcar respondida": "/transicionar",
     "Marcar radicada (con el número)": "/marcar-radicada",

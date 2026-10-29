@@ -793,4 +793,6 @@ Se marca solo lo hecho **y probado**, con fecha y evidencia.
 - [ ] 4 Validador RIPS
 - [ ] 4 Informes
 - [ ] 4 Ingreso — 29-10-2026: como la maqueta, con los logos (PN-14, PN-15)
-- [ ] 5 Cambio de página (orden de Yesid)
+- [ ] 5 Cambio de página (orden de Yesid) — 29-10-2026: la ordenó (PN-17). `/`
+  es la nueva y la de siempre queda en `/clasica`; lo que el menú nuevo no
+  trae está en «Más herramientas». Falta el caso real del PC

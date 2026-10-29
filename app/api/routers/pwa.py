@@ -8,7 +8,8 @@ Originalmente vivían dentro de app/main.py. Se extraen acá para:
      headers agresivos) de la lógica de negocio
 
 Endpoints servidos aquí:
-  - GET /                           → shell React (static/index.html)
+  - GET /                           → la página principal (static/v2.html desde
+                                       el 29-10-2026; la de siempre, en /clasica)
   - GET /manifest.webmanifest       → manifiesto PWA
   - GET /sw.js                      → service worker (SIEMPRE no-store)
   - GET /icon-192.png / icon-512.png → iconos PWA generados con Pillow
@@ -44,7 +45,11 @@ _NO_STORE_HEADERS = {
 
 @router.get("/")
 def root():
-    return FileResponse("static/index.html", headers=_NO_STORE_HEADERS)
+    """La página principal. Desde el 29-10-2026 es la nueva (static/v2.html):
+    Yesid, «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL» (PN-17). La de
+    siempre sigue en /clasica, y la nueva lleva allá los enlaces viejos
+    (/#analizar, /?tab=…, /?responder=…)."""
+    return FileResponse("static/v2.html", headers=_NO_STORE_HEADERS)
 
 
 @router.get("/manifest.webmanifest")
@@ -124,7 +129,7 @@ def importar_masiva():
     """
     from fastapi.responses import RedirectResponse
 
-    return RedirectResponse(url="/#importacion-masiva", status_code=302)
+    return RedirectResponse(url="/clasica#importacion-masiva", status_code=302)
 
 
 @router.get("/importar-recepcion")
@@ -134,19 +139,17 @@ def importar_recepcion_page():
 
 @router.get("/v2")
 def pagina_nueva():
-    """La página nueva del motor (29-10-2026, docs/PLAN_NUEVO_ESQUEMA_PAGINA.md):
-    la bandeja con la ficha y el PDF del soporte, el calendario de
-    conciliaciones y el aspecto de las maquetas. Vive al lado de la de
-    siempre (/), que no cambia hasta que Yesid lo ordene (P-152)."""
+    """La página nueva del motor (29-10-2026, docs/PLAN_NUEVO_ESQUEMA_PAGINA.md).
+    Desde PN-17 es también la de /; esta dirección sigue sirviéndola para los
+    marcadores que ya la tenían."""
     return FileResponse("static/v2.html", headers=_NO_STORE_HEADERS)
 
 
 @router.get("/clasica")
 def pagina_de_siempre():
-    """La página de siempre también en /clasica (29-10-2026). Prepara el
-    cambio de la etapa 5 del plan: el día que Yesid lo ordene, / pasa a ser
-    la nueva y la de siempre sigue aquí, por si algo falta. Hoy / y /clasica
-    sirven la misma página."""
+    """La página de siempre (static/index.html). Desde el 29-10-2026 (PN-17)
+    / es la nueva, y esta sigue aquí con todas sus pantallas: el menú de la
+    nueva la abre (↗) para lo que todavía no trae."""
     return FileResponse("static/index.html", headers=_NO_STORE_HEADERS)
 
 
