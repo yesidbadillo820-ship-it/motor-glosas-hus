@@ -560,6 +560,136 @@ def test_los_soportes_sin_la_ruta_del_disco_y_con_auditoria(
     assert db_session.query(AuditLogRecord).filter_by(accion="LISTAR_SOPORTES_FACTURA").count() == 1
 
 
+def _fila(nombre, tipo, codigo, kb=100, mes="OCTUBRE"):
+    return {
+        "nombre_archivo": nombre,
+        "tipo": tipo,
+        "tipo_codigo": codigo,
+        "ruta": "/no/se/manda/" + nombre,
+        "tamano_kb": kb,
+        "mes": mes,
+        "anio": 2026,
+    }
+
+
+def test_primero_el_soporte_que_la_glosa_necesita_y_sin_repetidos(como, db_session, monkeypatch):
+    """Yesid, 29-10-2026: la ficha «me saco todos pero todos los soportes […]
+    solo saca el pdf que se necesita» (PN-05). Lo que cita el escrito va
+    primero, con su página; después lo que pide la causal (SO0101 pide la
+    epicrisis y la hoja de urgencias); lo demás va al final. El mismo archivo
+    dos veces en el índice (dos carpetas) sale una sola vez."""
+    from app.services import soportes_autodiscovery_service as sas
+
+    g = _glosa(db_session, codigo_glosa="SO0101", dictamen="<p>escrito</p>")
+    db_session.commit()
+    resultado = _Resultado(False, [])
+    resultado.soportes_citados = {
+        "citas": [
+            {
+                "documento": "LA DESCRIPCIÓN QUIRÚRGICA",
+                "hallado": True,
+                "archivo": "DQX_900006037_HUS999101.PDF",
+                "pagina": 3,
+            },
+            {"documento": "LA ORDEN MÉDICA", "hallado": False},
+        ]
+    }
+    veredicto_guardado.guardar(g, resultado, g.dictamen)
+    db_session.commit()
+    filas = [
+        _fila("FEV_900006037_HUS999101.pdf", "factura_electronica", "FEV"),
+        _fila("FEV_900006037_HUS999101.pdf", "factura_electronica", "FEV", mes="NOVIEMBRE"),
+        _fila("HAU_900006037_HUS999101.pdf", "hoja_atencion_urgencias", "HAU"),
+        _fila("DQX_900006037_HUS999101.PDF", "descripcion_quirurgica", "DQX"),
+        _fila("EPI_900006037_HUS999101.pdf", "epicrisis", "EPI"),
+        _fila("EPI_900006037_HUS999101.pdf", "epicrisis", "EPI"),
+    ]
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso(filas))
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/soportes").json()
+    nombres = [x["nombre"] for x in d["soportes"]]
+    assert nombres == [
+        "DQX_900006037_HUS999101.PDF",
+        "EPI_900006037_HUS999101.pdf",
+        "HAU_900006037_HUS999101.pdf",
+        "FEV_900006037_HUS999101.pdf",
+    ]
+    assert d["repetidos"] == 2
+    citado, epi, hau, fev = d["soportes"]
+    assert (citado["citado"], citado["pagina"]) == (True, 3)
+    assert "cita el escrito" in citado["por_que"]
+    assert (epi["exigido"], hau["exigido"], fev["exigido"], fev["citado"]) == (
+        True,
+        True,
+        False,
+        False,
+    )
+    assert "SO0101" in epi["por_que"] and fev["por_que"] is None
+    assert d["exige"] == ["la epicrisis", "la hoja de atención de urgencias"]
+
+
+def test_si_el_escrito_cambio_no_se_usan_las_paginas_de_antes(como, db_session, monkeypatch):
+    from app.services import soportes_autodiscovery_service as sas
+
+    g = _glosa(db_session, codigo_glosa="TA0201", dictamen="<p>escrito</p>")
+    resultado = _Resultado(False, [])
+    resultado.soportes_citados = {
+        "citas": [
+            {"documento": "X", "hallado": True, "archivo": "EPI_1_HUS999101.pdf", "pagina": 2}
+        ]
+    }
+    veredicto_guardado.guardar(g, resultado, g.dictamen)
+    g.dictamen = "<p>escrito editado</p>"
+    db_session.commit()
+    filas = [
+        _fila("EPI_1_HUS999101.pdf", "epicrisis", "EPI"),
+        _fila("FEV_1_HUS999101.pdf", "factura_electronica", "FEV"),
+    ]
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso(filas))
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/soportes").json()
+    # Sin citas vigentes, manda lo que pide la causal (TA pide la factura).
+    assert [x["nombre"] for x in d["soportes"]] == ["FEV_1_HUS999101.pdf", "EPI_1_HUS999101.pdf"]
+    assert not any(x["citado"] for x in d["soportes"])
+
+
+def test_la_lista_filtra_por_causal_y_por_lo_que_vence(como, db_session, monkeypatch):
+    """«Vencen en ≤ 3 días» cuenta igual que la tarjeta de Inicio."""
+    from datetime import datetime
+
+    monkeypatch.delenv("VENCIMIENTOS_UMBRAL_CRITICO", raising=False)
+    ta = _glosa(db_session, codigo_glosa="TA0201", fecha_recepcion=datetime(2020, 1, 2))
+    so = _glosa(
+        db_session, factura="HUS0000999141", codigo_glosa=None, fecha_recepcion=datetime.now()
+    )
+    db_session.add(ConceptoGlosaRecord(glosa_id=so.id, codigo_glosa="SO0101", valor_objetado=1))
+    sin_fecha = _glosa(
+        db_session,
+        factura="HUS0000999142",
+        fecha_recepcion=None,
+        fecha_radicacion_factura=None,
+        dias_restantes=1,
+    )
+    db_session.commit()
+    cli = como(GESTOR)
+    assert [i["id"] for i in cli.get("/bandeja-glosas?causal=so").json()["items"]] == [so.id]
+    assert ta.id in [i["id"] for i in cli.get("/bandeja-glosas?causal=TA").json()["items"]]
+    assert cli.get("/bandeja-glosas?causal=TA0201").status_code == 422
+    vencen = {i["id"] for i in cli.get("/bandeja-glosas?vence=true").json()["items"]}
+    assert vencen == {ta.id, sin_fecha.id}
+    resumen = cli.get("/bandeja-glosas/resumen").json()
+    assert resumen["por_vencer"]["glosas"] == len(vencen)
+
+
+def test_lo_que_esta_en_disputa_en_una_glosa_ya_decidida(como, db_session):
+    levantada = _glosa(db_session, estado="LEVANTADA", valor_objetado=1000)
+    ratificada = _glosa(
+        db_session, factura="HUS0000999151", estado="RATIFICADA", valor_objetado=800
+    )
+    assert como(GESTOR).get(f"/bandeja-glosas/{levantada.id}").json()["valores"]["en_disputa"] == 0
+    assert (
+        como(GESTOR).get(f"/bandeja-glosas/{ratificada.id}").json()["valores"]["en_disputa"] == 800
+    )
+
+
 def test_sin_soportes_dice_por_que(como, db_session, monkeypatch):
     from app.services import soportes_autodiscovery_service as sas
 

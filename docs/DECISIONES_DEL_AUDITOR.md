@@ -2911,6 +2911,39 @@ la sección 7, «Página nueva».
   con la siguiente». → *Sin preguntar:* al cerrar una etapa se le muestran las
   fotos de la página (claro, oscuro, temas de temporada, celular) y no se
   empieza la siguiente hasta que él diga. *(29-10-2026 · chat de ese día)*
+- **PN-04 · La página nueva no quita botones.** Lo dijo al ver la bandeja de
+  `/v2`: «no queremos quitar botones o cosas que son importantes y que hoy por
+  hoy se usan en gran manera la idea de esta implementacion es hacer el
+  programa mas dinamico mas premiun». → *Sin preguntar:* cada pantalla de
+  `/v2` lleva todas las acciones de su equivalente en la página de siempre. Si
+  una no está todavía en `/v2`, abre la página de siempre (↗).
+  *(29-10-2026 · chat de ese día)*
+  - *Lo propuso Claude* (falta que lo confirme):
+    - «Radicación y plazos» y el «Validador RIPS» vuelven al menú, aunque la
+      maqueta no los trae;
+    - la ficha de la bandeja lleva las acciones de «Mis glosas»; volver a
+      escribir el escrito se hace en «Analizar» (`/?responder=<id>`), no desde
+      la bandeja, para no llamar a la IA sin sus opciones.
+- **PN-05 · La ficha muestra el PDF que se necesita.** Sus palabras: «aca me
+  saco todos pero todos los soportes, en el ejemplo esta mejor esplicado y
+  solo saca el pdf que se necesita». → *Sin preguntar:* arriba van los
+  soportes que cita el escrito, con su página, y los del tipo que pide la
+  causal (`catalogo_glosas.soportes_que_pide`). Los demás PDF de la factura
+  quedan plegados y un archivo repetido en el índice sale una sola vez.
+  *(29-10-2026 · chat de ese día; `app/services/bandeja_glosas.py`, `soportes_de`)*
+- **PN-06 · La maqueta es un apoyo, no un molde.** Sus palabras: «la maqueta
+  como su nombre lo dice es un pie de apoyo para nosotros implementar una buena
+  mejora y version en nuestro sistema aprovechar los plugins que tenemos como
+  frontend-design que nos ayuden a el diseño». → *Sin preguntar:* se toma de
+  la maqueta la idea y el orden. El diseño se trabaja con la guía
+  `frontend-design`, sin copiar textos de ejemplo ni funciones que el motor
+  no tiene. *(29-10-2026 · chat de ese día)*
+- **PN-07 · Las glosas van a tener fechas.** Claude preguntó qué plazo vale
+  para una glosa sin fecha de recepción ni de radicación. Respuesta: «el
+  plazo todas tendrian fechas ya que despues de esto voy a empezar a subir el
+  excel de recepcion este excel siempre traera fechas». → *Sin preguntar:* no
+  se inventa una regla para las glosas sin fecha. Las fechas llegan con el
+  Excel de recepción. *(29-10-2026 · chat de ese día)*
 
 ### Ya no se hace (cambiado después)
 

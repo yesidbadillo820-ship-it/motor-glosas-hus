@@ -772,7 +772,11 @@ Se marca solo lo hecho **y probado**, con fecha y evidencia.
 - [ ] 2 Calendario: carga de las 145 del Excel real, con totales que cuadran
 - [ ] 3.0 Ficha que se cae con `radicado_info` — arreglado en el código el 29-10 (`tests/test_api/test_la_ficha_de_la_glosa_con_radicado.py`); falta el caso real
 - [ ] 3.1 Veredicto guardado al analizar
-- [ ] 3.2 y 3.3 Bandeja: lista y ficha, con el PDF de Y:
+- [ ] 3.2 y 3.3 Bandeja: lista y ficha, con el PDF de Y: — 29-10-2026: rehecha
+  en el código con lo que pidió Yesid al verla. Lleva todas las acciones de
+  Mis glosas (PN-04) y solo el PDF que se necesita, sin repetidos (PN-05).
+  Tiene fotos y la verificación local en VERDE (bitácora `2026-10-29_1408_…`).
+  Falta su visto bueno y el caso real del PC
 - [ ] 4 Pre-auditoría y RIPS
 - [ ] 4 Radicación y plazos
 - [ ] 4 Validador RIPS
