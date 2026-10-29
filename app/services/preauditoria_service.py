@@ -68,6 +68,7 @@ def tope_devoluciones(canon: "FacturaPreauditoriaRecord") -> int:
 # Un mismo envío puede cargarse en hasta 3 oficios distintos: el original y
 # las recargas de subsanación (facturación reenvía las devueltas con el
 # MISMO número de envío dentro de un oficio nuevo — caso real 30-07-2026).
+# El ADRES no tiene este tope (ver `envio_sin_tope_de_cargas`).
 MAX_OFICIOS_POR_ENVIO = 3
 
 
@@ -87,6 +88,24 @@ def tope_cargas_envio(db: Session, envio: str) -> int:
         .scalar()
     )
     return MAX_OFICIOS_POR_ENVIO + int(extra or 0)
+
+
+def envio_sin_tope_de_cargas(src: list) -> bool:
+    """¿Este envío se puede cargar sin el tope de 3 oficios? Solo el del ADRES.
+
+    29-10-2026. Yesid tenía 60 envíos del ADRES (una factura cada uno) que no
+    se dejaban volver a cargar: «no me deja cargarlas mas de 3 veces y necesito
+    cargalas nuevamente». Los 60 estaban en los mismos tres oficios y ninguna
+    factura había llegado al tope de 3 devoluciones: era el paquete completo
+    que el ADRES devuelve (AD-15). A la pregunta de cómo resolverlo escogió
+    «ADRES sin tope de cargas»: el envío del ADRES se vuelve a cargar cada vez
+    que el ADRES devuelva el paquete. El tope de 3 devoluciones por factura
+    sigue igual, y las demás entidades siguen con 3 cargas por envío.
+
+    Cuenta como del ADRES solo si TODAS las facturas del envío en la fuente lo
+    son: un envío mezclado se queda con el tope.
+    """
+    return bool(src) and all(es_adres(r.nit, r.entidad) for r in src)
 
 
 # Plazo para auditar un oficio: 3 días hábiles (lunes a viernes),
@@ -1348,6 +1367,7 @@ def preview_envio(db: Session, oficio: OficioRecepcionRecord, envio: str) -> dic
         ),
         "veces_cargado": len(cargas),
         "max_cargas_envio": tope_cargas_envio(db, envio),
+        "sin_tope_de_cargas": envio_sin_tope_de_cargas(src),
         "oficios_donde_cargado": _radicados_de_cargas(db, cargas),
         "total_en_fuente": len(src),
         "nuevas": nuevas,
@@ -1403,18 +1423,6 @@ def escribir_envio(db: Session, oficio: OficioRecepcionRecord, envio: str, usuar
             "envio": envio,
             "cargado_en": a_utc(aqui.cargado_en).isoformat() if aqui.cargado_en else None,
         }
-    tope_envio = tope_cargas_envio(db, envio)
-    if len(cargas) >= tope_envio:
-        radicados = ", ".join(_radicados_de_cargas(db, cargas))
-        return {
-            "ya_cargado": True,
-            "mensaje": (
-                f"El envío {envio} ya fue cargado en {len(cargas)} oficios ({radicados}): "
-                f"el proceso acepta máximo {tope_envio}."
-            ),
-            "envio": envio,
-        }
-
     src = facturas_de_envio(db, envio)
     if not src:
         return {
@@ -1422,6 +1430,20 @@ def escribir_envio(db: Session, oficio: OficioRecepcionRecord, envio: str, usuar
             "mensaje": (
                 f"El envío {envio} no existe en la Radicación de Cuentas cargada. "
                 "Suba o actualice la fuente."
+            ),
+            "envio": envio,
+        }
+
+    # El ADRES devuelve el paquete completo: su envío no tiene tope de cargas.
+    sin_tope = envio_sin_tope_de_cargas(src)
+    tope_envio = tope_cargas_envio(db, envio)
+    if not sin_tope and len(cargas) >= tope_envio:
+        radicados = ", ".join(_radicados_de_cargas(db, cargas))
+        return {
+            "ya_cargado": True,
+            "mensaje": (
+                f"El envío {envio} ya fue cargado en {len(cargas)} oficios ({radicados}): "
+                f"el proceso acepta máximo {tope_envio}."
             ),
             "envio": envio,
         }
@@ -1556,7 +1578,8 @@ def escribir_envio(db: Session, oficio: OficioRecepcionRecord, envio: str, usuar
 
         if cargas and not nuevas and not reingresos and not reingresos_adres:
             # Recarga que no trajo nada: ninguna factura del envío estaba devuelta.
-            # Se permite (la regla es hasta 3 oficios) pero se avisa con claridad.
+            # Se permite (la regla es hasta 3 oficios; el ADRES, sin tope) pero
+            # se avisa con claridad.
             advertencias.append(
                 f"La recarga no movió ninguna factura: ninguna del envío {envio} estaba "
                 "devuelta (las radicadas y las pendientes se quedan donde están)."
@@ -1584,7 +1607,7 @@ def escribir_envio(db: Session, oficio: OficioRecepcionRecord, envio: str, usuar
         total_cargas = (
             db.query(EnvioCargadoRecord).filter(EnvioCargadoRecord.envio == envio).count()
         )
-        if total_cargas > tope_envio:
+        if not sin_tope and total_cargas > tope_envio:
             db.rollback()
             return {
                 "ya_cargado": True,

@@ -3790,3 +3790,78 @@ class TestPendientesDeFacturacion:
         d = client.get("/preauditoria/fuentes/pendientes-facturacion?per_page=5").json()
         assert d["per_page"] == 5
         assert len(d["items"]) == 1
+
+
+# ------------------------------------------------------------------
+# El ADRES no tiene tope de cargas por envío (29-10-2026)
+# ------------------------------------------------------------------
+
+
+class TestElAdresNoTieneTopeDeCargas:
+    """Yesid tenía 60 envíos del ADRES, de una factura cada uno, cargados en los
+    mismos tres oficios: «no me deja cargarlas mas de 3 veces y necesito
+    cargalas nuevamente». Ninguna factura había llegado al tope de 3
+    devoluciones: era el paquete completo que el ADRES devuelve (AD-15).
+    Escogió «ADRES sin tope de cargas». Las demás entidades siguen con 3
+    (`test_tope_de_3_oficios_por_envio`)."""
+
+    def _adres(self, client, *facturas):
+        _subir_radicacion(
+            client,
+            [_rad_fila(ENV, f, 250700, nit=svc.NIT_ADRES, entidad=ENTIDAD_ADRES) for f in facturas],
+        )
+        _subir_dgreport(client, list(facturas))
+
+    def _cargar_y_radicar(self, client, radicado, fecha):
+        o = _crear_oficio(client, radicado, fecha)
+        r = _escribir(client, o["id"], ENV).json()
+        assert r["ya_cargado"] is False, r
+        assert _radicar(client, _factura_id(client, F1)).status_code == 200
+        return o
+
+    def test_el_paquete_devuelto_entra_una_cuarta_y_una_quinta_vez(self, client):
+        self._adres(client, F1)
+        self._cargar_y_radicar(client, "FHUS-ADR-1", "2026-10-01T08:00")
+        self._cargar_y_radicar(client, "FHUS-ADR-2", "2026-10-08T08:00")
+        self._cargar_y_radicar(client, "FHUS-ADR-3", "2026-10-15T08:00")
+        o4 = _crear_oficio(client, "FHUS-ADR-4", "2026-10-22T08:00")
+        p = client.get(f"/preauditoria/oficios/{o4['id']}/envios/{ENV}/preview").json()
+        assert p["sin_tope_de_cargas"] is True and p["veces_cargado"] == 3
+        r = _escribir(client, o4["id"], ENV).json()
+        assert r["ya_cargado"] is False and r["reingresos_adres"] == 1
+        h = client.get(f"/preauditoria/facturas/{F1}/historial").json()["actual"]
+        assert h["oficio_fhus"] == "FHUS-ADR-4"
+        assert _radicar(client, _factura_id(client, F1)).status_code == 200
+        o5 = _crear_oficio(client, "FHUS-ADR-5", "2026-10-29T08:00")
+        assert _escribir(client, o5["id"], ENV).json()["ya_cargado"] is False
+
+    def test_el_tope_de_3_devoluciones_por_factura_sigue_igual(self, client):
+        self._adres(client, F1)
+        for n in (1, 2, 3):
+            o = _crear_oficio(client, f"FHUS-DEV-{n}", f"2026-10-0{n}T08:00")
+            assert _escribir(client, o["id"], ENV).json()["ya_cargado"] is False
+            assert _devolver(client, _factura_id(client, F1)).status_code == 200
+        o4 = _crear_oficio(client, "FHUS-DEV-4", "2026-10-04T08:00")
+        r = _escribir(client, o4["id"], ENV).json()
+        assert r["ya_cargado"] is False  # el envío sí entra
+        assert any("3 devoluciones" in a for a in r["alertas_limite_devoluciones"])
+        # pero la factura no se puede devolver una cuarta vez
+        assert _devolver(client, _factura_id(client, F1)).status_code != 200
+
+    def test_un_envio_mezclado_conserva_el_tope(self, client):
+        _subir_radicacion(
+            client,
+            [
+                _rad_fila(ENV, F1, 250700, nit=svc.NIT_ADRES, entidad=ENTIDAD_ADRES),
+                _rad_fila(ENV, F2, 98000),  # otra entidad en el mismo envío
+            ],
+        )
+        for n in (1, 2, 3):
+            o = _crear_oficio(client, f"FHUS-MIX-{n}", f"2026-10-0{n}T08:00")
+            assert _escribir(client, o["id"], ENV).json()["ya_cargado"] is False
+            assert _devolver(client, _factura_id(client, F2)).status_code == 200
+        o4 = _crear_oficio(client, "FHUS-MIX-4", "2026-10-04T08:00")
+        p = client.get(f"/preauditoria/oficios/{o4['id']}/envios/{ENV}/preview").json()
+        assert p["sin_tope_de_cargas"] is False
+        r = _escribir(client, o4["id"], ENV).json()
+        assert r["ya_cargado"] is True and "máximo 3" in r["mensaje"]

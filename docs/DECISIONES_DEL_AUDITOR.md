@@ -1397,6 +1397,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
   Vuelven como una ronda nueva, sin gastar el cupo de 3 devoluciones. En las demás
   entidades, una factura radicada no se mueve. → *Sin preguntar:* aplicarlo así.
   *(25-08-2026 · `BITACORA.md:22786-22806`)*
+  - **El envío del ADRES no tiene tope de cargas.** Tenía 60 envíos del
+    ADRES, de una factura cada uno, cargados en los mismos tres oficios, y no
+    se dejaban volver a cargar: «no me deja cargarlas mas de 3 veces y
+    necesito cargalas nuevamente». A la pregunta de cómo resolverlo escogió
+    «ADRES sin tope de cargas (Recomendado)». → *Sin preguntar:* el envío del
+    ADRES se vuelve a cargar cada vez que el ADRES devuelva el paquete. El
+    tope de 3 devoluciones por factura sigue igual, y las demás entidades
+    siguen con 3 cargas por envío. *(29-10-2026 · chat de ese día;
+    `app/services/preauditoria_service.py`, `envio_sin_tope_de_cargas`)*
+    - **Lo propuso Claude** (falta que lo confirme): un envío que mezcla
+      facturas del ADRES con las de otra entidad se queda con el tope de 3.
 - **AD-16 · El Excel que exporta el paquete.** La Hoja1 lleva las 26 columnas de
   la macro, con el encabezado en la fila 1. Las hojas de informe van antes, con
   «CÓMO LEER» de primera. El GESTOR sale del rastro del sistema y nunca se
