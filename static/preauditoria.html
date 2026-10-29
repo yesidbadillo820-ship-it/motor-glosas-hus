@@ -762,10 +762,18 @@ async function previewEnvio(id){
     var enOtros=(p.oficios_donde_cargado||[]).join(', ');
     if(p.ya_cargado){
       h+='<div class="aviso aviso-warn">⚠️ Este envío YA fue cargado en este oficio.</div>';
-    }else if(p.veces_cargado>=p.max_cargas_envio){
+    }else if(!p.sin_tope_de_cargas && p.veces_cargado>=p.max_cargas_envio){
       h+='<div class="aviso aviso-err">Este envío ya fue cargado en '+p.veces_cargado+' oficios ('+esc(enOtros)+'): el proceso acepta máximo '+p.max_cargas_envio+'.</div>';
-    }else if(p.veces_cargado>0 && p.reingresos>0){
-      h+='<div class="aviso aviso-warn">Este envío ya salió en <b>'+esc(enOtros)+'</b>. Al cargarlo aquí reingresarán sus <b>'+p.reingresos+'</b> devuelta(s) como subsanación (carga '+(p.veces_cargado+1)+' de '+p.max_cargas_envio+'); las demás se quedan donde están.</div>';
+    }else if(p.veces_cargado>0 && (p.reingresos>0 || p.reingresos_adres>0)){
+      // El ADRES no tiene tope de cargas por envío (29-10-2026): devuelve el
+      // paquete completo y el envío vuelve cuantas veces haga falta.
+      var carga=p.sin_tope_de_cargas
+        ? 'carga '+(p.veces_cargado+1)+'; el ADRES no tiene tope de cargas por envío'
+        : 'carga '+(p.veces_cargado+1)+' de '+p.max_cargas_envio;
+      // Las del ADRES que vuelven con el paquete también entran (AD-15): antes
+      // este aviso decía «no moverá ninguna factura» y sí las movía.
+      var vuelven=(p.reingresos||0)+(p.reingresos_adres||0);
+      h+='<div class="aviso aviso-warn">Este envío ya salió en <b>'+esc(enOtros)+'</b>. Al cargarlo aquí volverán a entrar <b>'+vuelven+'</b> factura(s) para auditarse ('+carga+'); las demás se quedan donde están.</div>';
     }else if(p.veces_cargado>0){
       h+='<div class="aviso aviso-warn">Este envío ya salió en <b>'+esc(enOtros)+'</b> y ninguna de sus facturas está devuelta: cargarlo aquí no moverá ninguna factura.</div>';
     }

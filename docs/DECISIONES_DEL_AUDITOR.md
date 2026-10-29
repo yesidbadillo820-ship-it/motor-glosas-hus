@@ -1397,6 +1397,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
   Vuelven como una ronda nueva, sin gastar el cupo de 3 devoluciones. En las demás
   entidades, una factura radicada no se mueve. → *Sin preguntar:* aplicarlo así.
   *(25-08-2026 · `BITACORA.md:22786-22806`)*
+  - **El envío del ADRES no tiene tope de cargas.** Tenía 60 envíos del
+    ADRES, de una factura cada uno, cargados en los mismos tres oficios, y no
+    se dejaban volver a cargar: «no me deja cargarlas mas de 3 veces y
+    necesito cargalas nuevamente». A la pregunta de cómo resolverlo escogió
+    «ADRES sin tope de cargas (Recomendado)». → *Sin preguntar:* el envío del
+    ADRES se vuelve a cargar cada vez que el ADRES devuelva el paquete. El
+    tope de 3 devoluciones por factura sigue igual, y las demás entidades
+    siguen con 3 cargas por envío. *(29-10-2026 · chat de ese día;
+    `app/services/preauditoria_service.py`, `envio_sin_tope_de_cargas`)*
+    - **Lo propuso Claude** (falta que lo confirme): un envío que mezcla
+      facturas del ADRES con las de otra entidad se queda con el tope de 3.
 - **AD-16 · El Excel que exporta el paquete.** La Hoja1 lleva las 26 columnas de
   la macro, con el encabezado en la fila 1. Las hojas de informe van antes, con
   «CÓMO LEER» de primera. El GESTOR sale del rastro del sistema y nunca se
@@ -2144,6 +2155,18 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     tampoco cambie si la regla de la frase cambia otra vez, y que en una mesa
     cerrada no se pueda cambiar el tipo de entidad (EPS o aseguradora). Así lo
     hace hoy el motor.
+- **MC-23 · El PDF del acta no sale «montado».** Yesid mandó el PDF del acta
+  Nº 899 (68 glosas), en el que el encabezado azul salía otra vez a mitad de
+  hoja y la glosa siguiente quedaba partida entre dos hojas. Sus palabras:
+  «arreglar en el motor que cuando descargue un pdf no me salgan montados».
+  → *Sin preguntar:* el encabezado sale una sola vez, arriba de cada hoja, y
+  una glosa no queda repartida entre dos hojas. *(22-10-2026 · chat de ese
+  día; `app/services/acta_conciliacion_pdf.py`)*
+  - **Lo propuso Claude** (falta que lo confirme): una glosa más alta que una
+    hoja entera sí se parte, porque es la única forma de que salga. Se alinea
+    arriba y deja por lo menos unos tres renglones a cada lado del corte. La
+    misma tabla se usa en el oficio de devolución (PA-01) y en la evidencia
+    del ADRES (`app/services/tabla_pdf_entre_hojas.py`).
 
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 
@@ -2846,11 +2869,14 @@ preguntarle a los PDF (MP-09).
   PDF del oficio, que sacaba la segunda cortada («… [texto recortado: 84 letras
   más en el sistema]»). Sus palabras: «pero el pdf me lo saca asi pero no es
   mucho y la idea es que salga todo». → *Sin preguntar:* la observación sale
-  entera, y si una factura no cabe en la hoja, sigue en la siguiente.
-  *(21-10-2026 · chat de ese día; `app/services/oficio_devolucion_pdf.py`)*
-  - **Lo propuso Claude** (falta que lo confirme): solo un dato absurdo, de más
-    de 20.000 letras en una sola factura (unas ocho hojas), se recorta, y el
-    oficio lo dice.
+  entera. *(21-10-2026 · chat de ese día; `app/services/oficio_devolucion_pdf.py`)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - una factura más alta que una hoja sigue en la hoja siguiente; en la
+      continuación sale solo el resto de la observación, sin el número de
+      factura. Una factura que cabe en una hoja no se parte: pasa entera;
+    - solo se recorta una factura cuyas observaciones juntas pasan de 20.000
+      letras (unas once hojas, medido con texto en mayúsculas), y el oficio lo
+      dice.
 
 ### Ya no se hace (cambiado después)
 

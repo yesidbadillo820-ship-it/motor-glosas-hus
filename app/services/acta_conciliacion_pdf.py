@@ -33,6 +33,7 @@ from app.services.acta_conciliacion_excel import (
     _fecha_de,
     numero_de_acta_limpio,
 )
+from app.services.tabla_pdf_entre_hojas import alto_de_la_hoja, tabla_entre_hojas
 
 AZUL = "#033783"  # el azul de las franjas del modelo 2026
 TITULO = (
@@ -204,7 +205,6 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
     from reportlab.platypus import (
         Image,
         KeepTogether,
-        LongTable,
         Paragraph,
         SimpleDocTemplate,
         Spacer,
@@ -448,7 +448,16 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
         )
         if alto > alto_media_hoja:
             altos.append(("VALIGN", (0, n), (-1, n), "TOP"))
-    tabla = LongTable(filas, colWidths=anchos, repeatRows=1, splitInRow=1)
+    #
+    # 22-10-2026, acta Nº 899 («que cuando descargue un pdf no me salgan
+    # montados»): con la tabla de reportlab tal cual, el encabezado salía otra
+    # vez a mitad de hoja y la glosa siguiente quedaba partida. Ahora un
+    # renglón que cabe en una hoja pasa entero a la siguiente y solo se parte
+    # el más alto que una hoja (ver `tabla_pdf_entre_hojas.py`). Sigue siendo
+    # una LongTable (`larga=True`).
+    tabla = tabla_entre_hojas(
+        filas, alto_de_la_hoja(pagina[1], margen, margen), larga=True, colWidths=anchos
+    )
     tabla.setStyle(
         TableStyle(
             [
