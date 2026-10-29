@@ -13252,19 +13252,27 @@ def codigos_de_glosa(texto: str) -> list[str]:
 def _fecha_del_servicio(data):
     """(fecha, RIPS): la fecha del servicio y, si salió del RIPS, de dónde.
 
-    Manda la del formulario (radicación o, sin ella, recepción), y entonces el
-    RIPS va en None. 25-09-2026 (GL-4646): sin fecha en el formulario, la de
-    ingreso que dice el RIPS del expediente. Sin ninguna, la ficha del contrato
-    le pedía a la IA «VERIFICAR LA FECHA DEL SERVICIO» y la IA lo copió al
-    escrito. Sin ninguna de las dos, (None, None), como antes.
+    Manda la de ingreso que dice el RIPS del expediente. Sin ella, la del
+    formulario (radicación o, sin ella, recepción), y entonces el RIPS va en None.
+    Sin ninguna, (None, None).
+
+    25-09-2026 (GL-4646): sin fecha en el formulario se tomaba la del RIPS. Sin
+    ninguna, la ficha del contrato le pedía a la IA «VERIFICAR LA FECHA DEL
+    SERVICIO» y la IA lo copió al escrito.
+
+    28-10-2026 — P-45. Yesid: «¿la fecha de radicación vale como fecha del
+    servicio? no». Por eso el RIPS va primero, aunque el formulario traiga fecha.
+    La del formulario solo escoge el contrato y la tarifa cuando no hay RIPS, y
+    con ella el escrito no afirma la vigencia ni la tarifa del contrato (MG-12,
+    `_fecha_servicio_cierta` en `analizar`).
     """
+    rips = _fechas_del_rips(data)
+    if rips and rips.fecha_ingreso:
+        return rips.fecha_ingreso.date(), rips
     radicacion = getattr(data, "fecha_radicacion", None)
     del_formulario = radicacion or getattr(data, "fecha_recepcion", None)
     if del_formulario:
         return del_formulario, None
-    rips = _fechas_del_rips(data)
-    if rips and rips.fecha_ingreso:
-        return rips.fecha_ingreso.date(), rips
     return None, None
 
 
@@ -13455,10 +13463,12 @@ def _nota_de_la_fecha_del_rips(fecha, rips) -> str:
     """Lo que lee el gestor en «Revisado» cuando la fecha salió del RIPS; "" si no."""
     if fecha is None or rips is None:
         return ""
-    cual = _LA_FECHA_DEL_RIPS_ES.get(str(rips.tipo_atencion or "").upper(), "la de ingreso")
+    cual = _LA_FECHA_DEL_RIPS_ES.get(
+        str(getattr(rips, "tipo_atencion", "") or "").upper(), "la de ingreso"
+    )
     return (
-        f"La fecha del servicio no venía en el formulario: tomé {cual} que dice el "
-        f"RIPS del expediente ({rips.archivo or 'RIPS'}, {fecha.strftime('%d-%m-%Y')}). "
+        f"La fecha del servicio la tomé del RIPS del expediente: {cual} "
+        f"({getattr(rips, 'archivo', None) or 'RIPS'}, {fecha.strftime('%d-%m-%Y')}). "
         "Si la respuesta depende del contrato o de la tarifa, se escogieron con esa "
         "fecha. Si la atención tuvo varias fechas, confírmela antes de radicar."
     )
@@ -14768,8 +14778,9 @@ class GlosaService:
 
             await indice_caliente_sin_congelar()
 
-        # 25-09-2026 — LA FECHA DEL SERVICIO, UNA SOLA VEZ POR ANÁLISIS: la del
-        # formulario o, sin ella, la de ingreso del RIPS del expediente. Con
+        # 25-09-2026 — LA FECHA DEL SERVICIO, UNA SOLA VEZ POR ANÁLISIS: la de
+        # ingreso del RIPS del expediente o, sin ella, la del formulario (desde
+        # el 28-10-2026, P-45: antes mandaba la del formulario). Con
         # ella se escogen el contrato y la tarifa en TODOS los caminos (texto
         # fijo, dictamen directo, IA, red de vigencia y MAOS). La revisión
         # encontró tres que seguían con la del formulario —y sin ella, con la
@@ -14790,6 +14801,11 @@ class GlosaService:
                 data, "fecha_recepcion", None
             )
             _rips_servicio = None
+        # 28-10-2026 — P-45. Yesid: «¿la fecha de radicación vale como fecha del
+        # servicio? no». La del formulario sigue escogiendo el contrato y la tarifa
+        # (MG-06, P-43), pero no es la del servicio: sin la del RIPS, el escrito no
+        # afirma la vigencia ni la tarifa del contrato (MG-12), igual que sin fecha.
+        _fecha_servicio_cierta = _fecha_servicio if _rips_servicio is not None else None
         _nota_fecha_rips = _nota_de_la_fecha_del_rips(_fecha_servicio, _rips_servicio)
         # ── La base SOAT de los contratos «SOAT menos X %» (05-10-2026) ──
         # Aprobado por Yesid. La tarifa SOAT 2026 del CUPS se vuelve lo pactado
@@ -17595,7 +17611,7 @@ class GlosaService:
                         # ninguna fecha con el contrato de hoy vigente.
                         _ficha_sf_ia = _con_la_fecha_sf(
                             _get_ctr_sf(str(data.eps or ""), _fecha_servicio),
-                            _fecha_servicio,
+                            _fecha_servicio_cierta,
                             str(codigo_det or ""),
                             str(texto_ia or texto_base or ""),
                         )
@@ -18024,6 +18040,31 @@ class GlosaService:
                                 )
                         except Exception as _e_ai:  # noqa: BLE001 — sin el dato, como antes
                             logger.debug(f"[ARTICULO-INEXISTENTE] no revisado: {_e_ai}")
+                        # 29-10-2026 (batería del 29-10, N17-2): el escrito no pide el
+                        # levantamiento. Solo con la respuesta entera: a una cortada
+                        # le falta el final por otra razón.
+                        try:
+                            from app.services.validador_dictamen import (
+                                pide_el_levantamiento as _pide_lev,
+                            )
+
+                            if _arg_xml and not _pide_lev(_arg, bool(es_ratificacion)):
+                                _bloq.append(
+                                    {
+                                        "regla": "no_pide_el_levantamiento",
+                                        "mensaje": (
+                                            "El escrito no le pide a la entidad el "
+                                            "levantamiento de la glosa."
+                                        ),
+                                        "sugerencia": (
+                                            "Cierra con «SE SOLICITA EL LEVANTAMIENTO DE LA "
+                                            "GLOSA.» Una mesa de auditoría o una revisión "
+                                            "conjunta no reemplazan esa petición."
+                                        ),
+                                    }
+                                )
+                        except Exception as _e_pl:  # noqa: BLE001 — sin el freno, como antes
+                            logger.debug(f"[PETICION] no revisada: {_e_pl}")
                         return _bloq
 
                     _defectos.extend(_defectos_que_bloquean(res_ia))
@@ -18449,7 +18490,7 @@ class GlosaService:
                         str(getattr(data, "eps", "") or ""),
                         _fecha_servicio,
                     ),
-                    _fecha_servicio,
+                    _fecha_servicio_cierta,
                     str(locals().get("codigo_det") or ""),
                     str(locals().get("texto_ia") or texto_base or ""),
                 )
@@ -20999,6 +21040,27 @@ class GlosaService:
                     )
             except Exception as _e_ai2:  # noqa: BLE001 — sin el dato, como antes
                 logger.debug(f"[ARTICULO-INEXISTENTE] freno no aplicado: {_e_ai2}")
+
+            # 29-10-2026 (batería del 29-10, N17-2; Yesid: «dale, arregla lo del
+            # N17-2»). Después del segundo intento, el escrito de la IA sigue sin
+            # pedir el levantamiento: NO LISTO. Solo marca; el texto no se toca.
+            try:
+                from app.services.validador_dictamen import pide_el_levantamiento as _pide_fin
+
+                if (
+                    modo_resp == "defender"
+                    and str(locals().get("arg_ia") or "").strip()
+                    and not _pide_fin(
+                        _sin_la_voz_del_motor(dictamen), bool(locals().get("es_ratificacion"))
+                    )
+                ):
+                    dictamen = dictamen.rstrip() + (
+                        "\n\n⛔ EL ESCRITO NO PIDE EL LEVANTAMIENTO DE LA GLOSA: cierra sin "
+                        "pedirle a la entidad que la levante. Agregue al final «SE SOLICITA EL "
+                        "LEVANTAMIENTO DE LA GLOSA.» antes de radicar."
+                    )
+            except Exception as _e_pl2:  # noqa: BLE001 — sin el freno, como antes
+                logger.debug(f"[PETICION] freno no aplicado: {_e_pl2}")
 
             # 29-09-2026 (GL-4675) — EL TEXTO DEL 17-09 SE RADICA COMPLETO O NO SE RADICA.
             # Lo que el texto no puede probar solo, el gestor lo completa antes:

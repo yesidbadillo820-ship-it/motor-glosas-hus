@@ -100,6 +100,11 @@ def _preparar_entorno(monkeypatch):
     import app.services.lo_que_pide_la_entidad as lpe
 
     monkeypatch.setattr(lpe, "el_escrito_contesta", lambda *a, **k: True)
+    # P-45 (29-10-2026): la fecha del servicio sale del RIPS, no de la radicación.
+    import app.services.glosa_service as gs
+    from tests.test_services.rips_de_prueba import rips_de
+
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: rips_de(datetime.date(2026, 10, 1)))
 
 
 def _servicio():
@@ -111,7 +116,8 @@ def _servicio():
 def _data(texto: str):
     from app.models.schemas import GlosaInput
 
-    # 28-10-2026: con la fecha. Sin ninguna fecha del servicio, el «CONFORME A LO
+    # 28-10-2026: con la fecha (desde el 29-10, P-45, la del RIPS: `_preparar_entorno`).
+    # Sin ninguna fecha del servicio, el «CONFORME A LO
     # PACTADO» de la respuesta de prueba afirma la tarifa del contrato sin saber
     # cuál regía (MG-12, caso 6 de la prueba a mano) y pide un segundo intento, y
     # estas pruebas cuentan las llamadas a la IA de las secciones, no eso.

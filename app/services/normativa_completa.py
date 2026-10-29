@@ -431,6 +431,27 @@ LEYES = {
                 "aplicacion": "Salud como derecho fundamental",
                 "keywords": ["derecho fundamental", "salud", "autonomía"],
             },
+            # 29-10-2026 — P-140 (Yesid, 28-10-2026: «si es necesario claro»). Texto
+            # oficial de la Secretaría del Senado (ley_1751_2015.html, consultado el
+            # 28-10-2026). Sin él, el revisor de citas daba por falsa toda cita
+            # literal del art. 8, también la correcta de la plantilla CO-G05.
+            "8": {
+                "titulo": "La integralidad",
+                "texto": (
+                    "Los servicios y tecnologías de salud deberán ser suministrados de manera "
+                    "completa para prevenir, paliar o curar la enfermedad, con independencia del "
+                    "origen de la enfermedad o condición de salud, del sistema de provisión, "
+                    "cubrimiento o financiación definido por el legislador. No podrá "
+                    "fragmentarse la responsabilidad en la prestación de un servicio de salud "
+                    "específico en desmedro de la salud del usuario. En los casos en los que "
+                    "exista duda sobre el alcance de un servicio o tecnología de salud cubierto "
+                    "por el Estado, se entenderá que este comprende todos los elementos "
+                    "esenciales para lograr su objetivo médico respecto de la necesidad "
+                    "específica de salud diagnosticada."
+                ),
+                "aplicacion": "Integralidad: no se fragmenta la responsabilidad de un servicio.",
+                "keywords": ["integralidad", "fragmentar", "servicio completo"],
+            },
             "15": {
                 # 25-08-2026: el epígrafe real es solo «Prestaciones de salud».
                 "titulo": "Prestaciones de salud",

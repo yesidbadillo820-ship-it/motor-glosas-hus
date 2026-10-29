@@ -564,6 +564,31 @@ def _sin_tildes_mayus(texto: str) -> str:
     )
 
 
+# 29-10-2026 (batería del 29-10, N17-2; Yesid: «dale, arregla lo del N17-2»). El
+# escrito cerró con «SE SOLICITA RESPETUOSAMENTE UNA REVISIÓN CONJUNTA DE LA GLOSA
+# EN MESA DE AUDITORÍA MÉDICA» y salió LISTO: no le pedía a la entidad que
+# levantara la glosa. Es el mismo chequeo de la batería (`tools/probar_ia.py`,
+# `pide_levantamiento`): en una ratificación también vale pedir la conciliación.
+_PIDE_EL_LEVANTAMIENTO = re.compile(r"LEVANTAMIENTO|LEVANTAR\s+LA\s+GLOSA", re.IGNORECASE)
+_PIDE_LA_CONCILIACION = re.compile(r"SE\s+SOLICITA[^.]{0,80}?CONCILIACI", re.IGNORECASE)
+_ACEPTA = re.compile(r"\bACEPTA\b", re.IGNORECASE)
+_NO_ACEPTA = re.compile(r"\bNO\s+ACEPTA\b", re.IGNORECASE)
+
+
+def pide_el_levantamiento(argumento: str, ratificacion: bool = False) -> bool:
+    """¿El escrito de defensa le pide a la entidad que levante la glosa?
+
+    True también cuando no hay nada que pedir: el escrito vacío (de eso se ocupa
+    `argumento_vacio`) o el que acepta la glosa sin defender nada.
+    """
+    texto = argumento or ""
+    if not texto.strip() or _PIDE_EL_LEVANTAMIENTO.search(texto):
+        return True
+    if ratificacion and _PIDE_LA_CONCILIACION.search(texto):
+        return True
+    return bool(_ACEPTA.search(texto)) and not _NO_ACEPTA.search(texto)
+
+
 def _nombra_la_entidad(argumento: str, eps: str) -> bool:
     """¿El escrito nombra a la entidad? Basta su nombre entero o una palabra que
     la distinga («FAMISANAR», «DISPENSARIO», «POLICIA»). Si su nombre no tiene

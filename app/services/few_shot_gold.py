@@ -686,7 +686,17 @@ def con_el_plan_de_beneficios_del_anio(argumento: str, anio: int | None) -> str:
 # SC-1990 DE 2024», que el motor no puede comprobar y en la que se funda la SO-G09.
 # Ningún ejemplo que las traiga se sirve, venga de donde venga: la base del PC
 # guarda las plantillas viejas y los escritos aprendidos de ellas.
-FRASES_RETIRADAS_DEL_BANCO = ("SC-1990", "DISTINTA A LA REVISADA")
+#
+# 29-10-2026 — P-140 (Yesid, 28-10-2026: «si es necesario claro»). La CO-G05 citaba
+# entre comillas el art. 8 de la Ley 1751 con otras palabras («LOS SERVICIOS DE
+# SALUD DEBEN PRESTARSE…»); el texto oficial dice «LOS SERVICIOS Y TECNOLOGÍAS DE
+# SALUD DEBERÁN SER SUMINISTRADOS…». El revisor de citas la daba por falsa. Al
+# arrancar, la CO-G05 vieja de la base del PC se cambia por la del archivo.
+FRASES_RETIRADAS_DEL_BANCO = (
+    "SC-1990",
+    "DISTINTA A LA REVISADA",
+    "LOS SERVICIOS DE SALUD DEBEN PRESTARSE DE MANERA COMPLETA",
+)
 
 
 def obtener_ejemplos_gold(

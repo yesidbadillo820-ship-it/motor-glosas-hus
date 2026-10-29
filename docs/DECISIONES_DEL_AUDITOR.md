@@ -1903,6 +1903,17 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     - en las demás glosas rige MG-03: lo negado no es afirmar un soporte.
     El código ya hacía eso.
   *(28-10-2026 · chat · `bitacora/2026-10-28_…preguntas-delegadas…`)*
+- **MG-17 · El escrito de defensa pide el levantamiento.** Yesid, 29-10-2026: «dale,
+  arregla lo del N17-2 y lo que necesites». En la batería del 29-10, el N17-2 cerró con
+  «SE SOLICITA RESPETUOSAMENTE UNA REVISIÓN CONJUNTA DE LA GLOSA EN MESA DE AUDITORÍA
+  MÉDICA» y salió LISTO.
+  - *Cómo se aplicó lo propuso Claude.* Si el escrito de la IA no pide el
+    levantamiento, la IA tiene un segundo intento. Si insiste, el escrito queda NO
+    LISTO con «⛔ EL ESCRITO NO PIDE EL LEVANTAMIENTO DE LA GLOSA», sin tocarle el
+    texto. Es el mismo chequeo de la batería: en una ratificación también vale pedir
+    la conciliación, y el escrito que acepta la glosa no tiene que pedir nada.
+  - Con el mismo «y lo que necesites» se aplicaron P-45 y P-140 (sección 7).
+  *(29-10-2026 · chat · `bitacora/2026-10-29_0814_…`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -3495,8 +3506,8 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   servicio?»: «no». La fecha del servicio es la del RIPS; con solo la radicación
   o la recepción el escrito no afirma la vigencia ni la tarifa del contrato
   (MG-12). Cómo se aplica lo propuso Claude: el RIPS va primero y la del
-  formulario solo escoge el contrato cuando no hay RIPS. Falta aplicarlo
-  (bitácora `2026-10-28_1650_…`, PENDIENTE).*
+  formulario solo escoge el contrato cuando no hay RIPS. Aplicado el 29-10-2026
+  (MG-17, bitácora `2026-10-29_0814_…`).*
 - **P-46 · Norma derogada: sin fecha, y dentro de una cláusula del contrato.**
   (a) Sin la fecha del servicio, la Res. 3047 sale como aviso MEDIA y el escrito
   LISTO (N14-3). ¿Se queda así, se avisa en «antes de radicar» como dato que
@@ -4454,5 +4465,6 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   Mientras tanto: el art. 8 no se carga al corpus del revisor de citas, porque
   frenaría todos los escritos que copian la CO-G05. Lo vio Claude, 28-10-2026.
   → *Yesid, 28-10-2026: «si es necesario claro». Se corrige con el texto oficial y
-  después se carga el art. 8 al corpus. Falta aplicarlo (bitácora
-  `2026-10-28_1650_…`, PENDIENTE).*
+  después se carga el art. 8 al corpus. Aplicado el 29-10-2026 (MG-17, bitácora
+  `2026-10-29_0814_…`): con el art. 8 cargado, la cita corregida pasa, la vieja
+  sigue frenada y la paráfrasis «prohíbe fragmentar la atención» no se frena.*

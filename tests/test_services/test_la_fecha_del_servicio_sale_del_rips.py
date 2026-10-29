@@ -207,7 +207,14 @@ class TestElShareDeSoportes:
 
 
 class TestQueFechaManda:
-    def test_la_del_formulario_manda(self, expediente):
+    def test_el_rips_manda_aunque_venga_la_del_formulario(self, expediente):
+        # 29-10-2026 — P-45. Yesid, 28-10: «¿la fecha de radicación vale como fecha
+        # del servicio? no». Antes mandaba la del formulario.
+        data = SimpleNamespace(fecha_radicacion=date(2026, 8, 20), numero_factura=FACTURA)
+        assert _fecha_del_formulario(data) == date(2026, 4, 2)
+
+    def test_sin_rips_la_del_formulario(self, monkeypatch):
+        monkeypatch.setattr(sas, "get_indexer", lambda: _Indice([]))
         data = SimpleNamespace(fecha_radicacion=date(2026, 8, 20), numero_factura=FACTURA)
         assert _fecha_del_formulario(data) == date(2026, 8, 20)
 
