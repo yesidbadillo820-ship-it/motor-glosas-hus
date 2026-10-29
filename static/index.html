@@ -3061,6 +3061,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <link rel="stylesheet" href="/static/healthtech.css">
 <!-- SINAC Analizar PRO — gauge, dictamen héroe, loading premium, chips con identidad -->
 <link rel="stylesheet" href="/static/sinac-analizar-pro.css">
+<!-- 29-10-2026: el calendario de las mesas, dentro de «Conciliación». -->
+<link rel="stylesheet" href="/static/conciliacion-calendario.css">
 <!-- 28-10-2026: lo común a todo disfraz (el papel no se disfraza, el tamaño
      de la lluvia con dibujos). Va antes de la hoja de cada disfraz. -->
 <link rel="stylesheet" href="/static/tema-disfraz-comun.css">
@@ -5352,6 +5354,11 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     <!-- CONCILIACIÓN -->
     <div class="panel" id="p-conciliacion">
       <div class="concil-area">
+        <!-- 29-10-2026: el calendario de las mesas vive aquí, donde se arman
+             y se trabajan las actas (Yesid: «ya tenemos la pagina de
+             conciliaciones que es donde se hacen las mesas, me gustaria que
+             esta parte estuviera alla»). Lo pinta static/conciliacion-calendario.js. -->
+        <section class="form-card cc" id="cc-calendario" aria-labelledby="cc-titulo-sec"></section>
         <!-- Desde el 06-10-2026 la pestaña tiene UN solo camino (pedido de
              Yesid: «quitar esta parte… esto es un trabajo grande»). Se
              quitaron el formulario de audiencias individuales con su
@@ -10139,7 +10146,7 @@ function tab(btn,id){
   if(id==='gobierno-ia') gobCargar();
   if(id==='expediente'){ var _eq=document.getElementById('exp-q'); if(_eq && !EXP.datos) setTimeout(function(){_eq.focus()},60); }
   if(id==='usuarios'){ loadUsuarios(); cargarVacacionesPropias(); }
-  if(id==='conciliacion') mesaListar();
+  if(id==='conciliacion'){ mesaListar(); if(window.CalendarioConciliacion) CalendarioConciliacion.mostrar(); }
   // 27-10-2026: la ficha del liquidador (datos clave, frecuentes, topes, fuentes).
   if(id==='consulta-normativa') liqFichaCargar();
   if(id==='audit') loadAudit(1);
@@ -37195,5 +37202,7 @@ function preAudModal(titulo, cuerpo){
 <script src="/static/sinac-asistente.js"></script>
 <!-- SINAC Analizar PRO — transforma gauge/chips/dictamen vía MutationObserver -->
 <script src="/static/sinac-analizar-pro.js"></script>
+<!-- 29-10-2026: el calendario de las mesas en «Conciliación». -->
+<script src="/static/conciliacion-calendario.js"></script>
 </body>
 </html>

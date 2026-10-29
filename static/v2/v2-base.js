@@ -15,7 +15,7 @@
    · el tema de temporada (lo decide static/temas-festivos.js, como en las
      otras páginas: aquí solo se pinta) y el modo oscuro (la misma llave
      «dark» de la página de siempre).
-   Cada pantalla vive en su archivo (v2-inicio.js, v2-calendario.js,
+   Cada pantalla vive en su archivo (v2-inicio.js,
    v2-bandeja.js, v2-pantallas.js) y se registra con V2.pantalla().
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
@@ -89,8 +89,10 @@
   V2.fechaHora = function (v) {
     return window.SDS_FMT ? SDS_FMT.fecha(v) : String(v || '—');
   };
-  // Dónde está el calendario de conciliaciones: Inicio y el menú lo enlazan.
-  V2.rutaCalendario = '#/calendario';
+  // Dónde está el calendario de las mesas: en «Conciliación» de la página de
+  // siempre, donde se arman las actas (Yesid, 29-10-2026: «me gustaria que
+  // esta parte estuviera alla»). Inicio lo enlaza.
+  V2.rutaCalendario = '/#conciliacion';
   // La fecha de hoy como «AAAA-MM-DD», en la hora del equipo.
   V2.hoyISO = function () {
     return V2.isoDe(new Date());
@@ -460,8 +462,18 @@
     return { id: pantallas[id] ? id : 'inicio', params: new URLSearchParams((m && m[2]) || '') };
   }
 
+  // Las pantallas que se mudaron a su página de siempre (Yesid, 29-10-2026:
+  // «colocamos todo donde debe ir sin tener paginas por aparte»). Un enlace
+  // viejo a #/calendario lleva a donde está ahora.
+  var MUDADAS = { calendario: '/#conciliacion' };
+
   function mostrarLaDeLaDireccion() {
     if (!sesion.token) return;
+    var vieja = (location.hash || '').match(/^#\/([\w-]+)/);
+    if (vieja && MUDADAS[vieja[1]]) {
+      location.replace(MUDADAS[vieja[1]]);
+      return;
+    }
     var d = leerDireccion();
     var def = pantallas[d.id];
     var cont = document.getElementById('v2-pantalla');
