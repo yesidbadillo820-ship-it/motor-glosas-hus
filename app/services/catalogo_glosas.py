@@ -594,6 +594,26 @@ def pertenece_a_tipo(codigo: str) -> str:
     return ""
 
 
+#: Yesid, 29-10-2026, al ver un escrito que no nombraba ni paciente ni
+#: servicio ni folio: «en casos de tarifas (TA) pienso que no es necesario que
+#: me nombre pacientes ni nada puesto que aca es meramete cosas contractuales
+#: [...] en cobertura (CO) es mas de lo mismo». Esas dos familias se defienden
+#: con el contrato, la tarifa y el plan; las demás (pertinencia, soportes,
+#: autorización, facturación…), con la prueba de la historia clínica: el folio
+#: o la página, el servicio y quién lo hizo.
+FAMILIAS_SIN_PRUEBA_CLINICA = frozenset({"TA", "CO"})
+
+
+def pide_la_prueba_clinica(codigos) -> bool:
+    """¿La glosa se defiende con la historia clínica (folio, servicio, médico)?
+
+    No, si todas sus causales son de tarifas o de cobertura. Sin ningún código
+    reconocible, sí: se queda como estaba."""
+    familias = {pertenece_a_tipo(str(c or "")) for c in codigos or ()}
+    familias.discard("")
+    return not familias or not familias <= FAMILIAS_SIN_PRUEBA_CLINICA
+
+
 def sugerir_codigo_respuesta(
     tipo_glosa: str,
     es_extemporanea: bool = False,

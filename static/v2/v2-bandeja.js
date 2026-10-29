@@ -473,7 +473,14 @@
       '</div>' +
       // El caso
       '<section class="fx-sec"><h3>El caso</h3><dl class="fx-datos">' +
-      datoFicha('Paciente', paciente, c.paciente_completo && paciente ? '<button type="button" class="v2-btn-fila" id="fx-documento">' + icono('ojo') + 'Ver el documento (RIPS)</button><span id="fx-doc"></span>' : paciente ? 'Solo lo ve su gestor y coordinación.' : '') +
+      '<div id="fx-paciente-dato">' +
+      datoFicha(
+        'Paciente',
+        paciente || (c.paciente_completo ? '<span class="v2-tenue">Buscándolo en la factura de Y:…</span>' : ''),
+        c.paciente_completo && paciente
+          ? '<button type="button" class="v2-btn-fila" id="fx-documento">' + icono('ojo') + 'Ver el documento (RIPS)</button><span id="fx-doc"></span>'
+          : paciente || !c.paciente_completo ? 'Solo lo ve su gestor y coordinación.' : ''
+      ) + '</div>' +
       datoFicha('Entidad', esc(c.entidad), c.nit ? 'NIT ' + esc(c.nit) : '') +
       datoFicha('Responsable', esc(c.responsable || 'Sin asignar')) +
       datoFicha('Fecha de la glosa', c.fecha_glosa ? V2.fechaDia(c.fecha_glosa) : '', c.fuente_fecha_glosa ? esc(c.fuente_fecha_glosa) : '') +
@@ -498,6 +505,16 @@
       (f.escrito.html ? '<span><button type="button" class="v2-btn-fila" data-accion="copiar">' + icono('copiar') + 'Copiar</button> ' +
         '<button type="button" class="v2-btn-fila" data-accion="pdf">' + icono('pdf') + 'PDF</button></span>' : '') + '</div>' +
       (f.escrito.normas.length ? '<div class="fx-normas">' + f.escrito.normas.map(function (n) { return '<span class="fx-norma">' + esc(n) + '</span>'; }).join('') + '</div>' : '') +
+      // Yesid, 29-10-2026: «no es lo mismo decir segun ley se anexa soporte a
+      // decir segun el folio x de la pagina x el servicio x fue realizado por
+      // el doct@r x». En tarifas y cobertura no aplica (es del contrato).
+      (f.escrito.prueba && f.escrito.prueba.aplica && f.escrito.prueba.cita === false
+        ? '<div class="fx-sin-prueba" role="note">' + icono('alerta') + '<div><b>Este escrito no dice dónde está la prueba.</b> ' +
+          'No da el folio ni la página del soporte, ni el servicio y quien lo hizo. Con los PDF de Y:, el motor lo escribe así: ' +
+          '«según la epicrisis, folio 3, el servicio … lo realizó el Dr. …». Pesa más ante la entidad.' +
+          (V2.puedeEditar() ? '<div><button type="button" class="btn-secondary btn-sm" data-accion="responder">' + icono('analizar') + 'Volver a escribirlo en Analizar</button></div>' : '') +
+          '</div></div>'
+        : '') +
       (f.escrito.html ? '<iframe class="v2-escrito" id="fx-escrito" title="El escrito de respuesta" sandbox=""></iframe>' : V2.vacio('Todavía no hay escrito', 'Use «Responder en Analizar» para que el motor lo arme.')) +
       '</section>' +
       (V2.puedeEditar()
@@ -532,10 +549,43 @@
           });
       };
     }
+    // La hoja de recepción no trae el nombre del paciente (sale «N/A»): se lee
+    // de la factura (FEV) en Y: y queda guardado en la glosa (Yesid, 29-10:
+    // «el nombre del paciente y el servicio sigue sin traerlos»).
+    if (!paciente && c.paciente_completo) buscarPaciente(caja, f);
     var botonEnv = caja.querySelector('#fx-buscar-enviadas');
     if (botonEnv) botonEnv.onclick = function () { buscarEnviadas(caja, f); };
     pintarCitasQueFaltan(caja, f);
     cargarSoportes(caja, f);
+  }
+
+  function buscarPaciente(caja, f) {
+    var dato = caja.querySelector('#fx-paciente-dato');
+    api('/bandeja-glosas/' + f.id + '/paciente')
+      .then(function (d) {
+        if (!dato.isConnected) return;
+        if (d.nombre) {
+          dato.innerHTML = datoFicha(
+            'Paciente',
+            esc(d.nombre),
+            (d.documentos && d.documentos.length ? '<b>' + esc(d.documentos.join(', ')) + '</b> · ' : '') +
+              'leído de la factura ' + esc(d.fuente || '') + (d.guardado ? ', y guardado en la glosa' : '')
+          );
+          f.caso.paciente = d.nombre;
+          // Y en la lista de la izquierda, sin recargarla.
+          var enLista = document.querySelector('.bj-fila[data-glosa="' + f.id + '"] .bj-paciente');
+          if (enLista) {
+            enLista.textContent = d.nombre;
+            enLista.title = d.nombre;
+            enLista.classList.remove('v2-tenue');
+          }
+        } else {
+          dato.innerHTML = datoFicha('Paciente', '', esc(d.problema || 'La factura no lo trae.'));
+        }
+      })
+      .catch(function (e) {
+        if (dato.isConnected) dato.innerHTML = datoFicha('Paciente', '', esc(e.message));
+      });
   }
 
   // ── Las acciones ────────────────────────────────────────────────────
