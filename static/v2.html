@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es" translate="no">
+<head>
+<meta charset="UTF-8"/>
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Motor de Glosas — página nueva</title>
+<!--
+  PÁGINA NUEVA DEL MOTOR (/v2) — 29-10-2026
+
+  Yesid, 29-10-2026: «arranca la etapa 1 del plan Y TODAS LAS DEMAS», sobre
+  docs/PLAN_NUEVO_ESQUEMA_PAGINA.md. Es otra forma de trabajar: la glosa
+  entera en una pantalla (la bandeja), el calendario de conciliaciones y el
+  aspecto de las maquetas (menú lateral, barra de arriba, tarjetas con
+  cifras, tablas con etiquetas y paneles de detalle).
+
+  Vive al lado de la página de siempre (/), que no se toca. Usa la misma
+  sesión (hus_token en el navegador), las mismas rutas del motor, el mismo
+  sistema de diseño, los mismos temas de temporada (static/temas-festivos.js)
+  y la misma recarga sola (static/version-nueva.js).
+
+  La cabecera, el menú y las tarjetas llevan los mismos nombres que en la
+  página de siempre (#app > header, .sidebar-nav, .sn-item, .stat-card,
+  .btn-primary, .empty-state): así Halloween y Navidad la visten sin tocar
+  las hojas de los temas.
+
+  El código de cada pantalla está en static/v2/.
+-->
+<link rel="manifest" href="/manifest.webmanifest"/>
+<meta name="theme-color" content="#0B3D91"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/static/sinac-ds.css"/>
+<link rel="stylesheet" href="/static/v2/v2.css"/>
+<link rel="stylesheet" href="/static/tema-disfraz-comun.css"/>
+<link rel="stylesheet" href="/static/tema-halloween.css"/>
+<link rel="stylesheet" href="/static/tema-navidad.css"/>
+<script src="/static/temas-festivos.js"></script>
+<script src="/static/version-nueva.js"></script>
+</head>
+<body class="pagina-v2">
+
+<!-- ═══ Ingreso: la misma cuenta y la misma clave de la página de siempre ═══ -->
+<div id="login-screen" class="v2-login oculto" role="main">
+  <div class="login-box">
+    <div class="v2-login-marca">
+      <img src="/static/sinac-logo.png" alt="SINAC SC SAS" class="v2-login-logo"/>
+      <div class="v2-login-titulo">Motor de Glosas</div>
+      <div class="v2-login-sub">E.S.E. Hospital Universitario de Santander</div>
+    </div>
+    <form id="login-form" autocomplete="on">
+      <label class="v2-campo">Correo
+        <input id="login-email" type="email" autocomplete="username" required/>
+      </label>
+      <label class="v2-campo">Clave
+        <input id="login-pass" type="password" autocomplete="current-password" required/>
+      </label>
+      <label class="v2-campo oculto" id="login-totp-field">Código de 6 dígitos de su aplicación
+        <input id="login-totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"/>
+      </label>
+      <div id="login-error" class="v2-error oculto" role="alert"></div>
+      <button type="submit" class="btn-primary v2-login-btn" id="btn-login">Ingresar</button>
+    </form>
+    <p class="v2-login-nota">Su rol lo da su cuenta. Si es la primera vez que entra, la página le pide cambiar la clave.</p>
+  </div>
+</div>
+
+<!-- ═══ La aplicación ═══ -->
+<div id="app" class="oculto">
+  <header>
+    <div class="hdr-left">
+      <button class="hdr-btn v2-menu-btn" id="v2-menu-btn" type="button" aria-label="Abrir o cerrar el menú" title="Menú">☰</button>
+      <a class="hdr-wordmark" href="#/inicio" title="SINAC SC SAS · Inicio">SINAC<span class="wm-dot"></span></a>
+      <div class="hdr-brand-sep" aria-hidden="true"></div>
+      <div class="hdr-badge"><img src="/static/logo.png" alt="HUS"/></div>
+      <div class="hdr-brand-txt">
+        <div class="hdr-title">Motor de Glosas</div>
+        <div class="hdr-sub">E.S.E. HUS · <span class="hdr-powered">página nueva</span></div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <form class="v2-buscar" id="v2-buscar" role="search">
+        <input id="v2-buscar-q" type="search" placeholder="Buscar factura…" aria-label="Buscar una factura en la bandeja"/>
+      </form>
+      <span class="hdr-user" id="v2-usuario"></span>
+      <span class="v2-rol" id="v2-rol"></span>
+      <button class="hdr-btn" id="v2-oscuro" type="button" title="Modo oscuro" aria-label="Cambiar entre modo claro y oscuro"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+      <a class="hdr-btn v2-hdr-link" href="/" title="Volver a la página de siempre">Página de siempre</a>
+      <button class="hdr-btn v2-hdr-link" id="v2-salir" type="button">Salir</button>
+    </div>
+  </header>
+
+  <div class="main-layout">
+    <aside class="sidebar-nav" id="sidebar-nav" aria-label="Menú">
+      <div class="sn-group">
+        <div class="sn-label">Trabajo</div>
+        <a class="sn-item" href="#/inicio" data-pantalla="inicio"><span class="sn-ico" aria-hidden="true">⌂</span><span class="sn-item-label">Inicio</span></a>
+        <a class="sn-item" href="#/bandeja" data-pantalla="bandeja"><span class="sn-ico" aria-hidden="true">▤</span><span class="sn-item-label">Bandeja de glosas</span></a>
+        <a class="sn-item" href="#/calendario" data-pantalla="calendario"><span class="sn-ico" aria-hidden="true">▦</span><span class="sn-item-label">Calendario de conciliaciones</span></a>
+        <a class="sn-item" href="#/plazos" data-pantalla="plazos"><span class="sn-ico" aria-hidden="true">◷</span><span class="sn-item-label">Radicación y plazos</span></a>
+      </div>
+      <div class="sn-group">
+        <div class="sn-label">Herramientas</div>
+        <a class="sn-item" href="#/preauditoria" data-pantalla="preauditoria"><span class="sn-ico" aria-hidden="true">✓</span><span class="sn-item-label">Pre-auditoría y RIPS</span></a>
+        <a class="sn-item" href="#/validador" data-pantalla="validador"><span class="sn-ico" aria-hidden="true">⚑</span><span class="sn-item-label">Validador RIPS</span></a>
+        <a class="sn-item" href="#/informes" data-pantalla="informes"><span class="sn-ico" aria-hidden="true">▥</span><span class="sn-item-label">Informes</span></a>
+      </div>
+      <div class="sn-group">
+        <div class="sn-label">En la página de siempre</div>
+        <a class="sn-item" href="/#analizar"><span class="sn-ico" aria-hidden="true">✎</span><span class="sn-item-label">Analizar glosa ↗</span></a>
+        <a class="sn-item" href="/#conciliacion"><span class="sn-ico" aria-hidden="true">⚖</span><span class="sn-item-label">Mesa de conciliación ↗</span></a>
+        <a class="sn-item" href="/#mis-glosas"><span class="sn-ico" aria-hidden="true">☰</span><span class="sn-item-label">Mis glosas ↗</span></a>
+      </div>
+      <div class="sn-pie">Desarrollado por SINAC SC SAS</div>
+    </aside>
+
+    <main class="workspace" id="v2-pantalla" tabindex="-1">
+      <div class="v2-cargando">Cargando…</div>
+    </main>
+  </div>
+</div>
+
+<div id="v2-avisos" class="v2-avisos" aria-live="polite"></div>
+
+<script src="/static/sinac-ux.js"></script>
+<script src="/static/v2/v2-base.js"></script>
+<script src="/static/v2/v2-inicio.js"></script>
+<script src="/static/v2/v2-calendario.js"></script>
+<script src="/static/v2/v2-bandeja.js"></script>
+<script src="/static/v2/v2-pantallas.js"></script>
+<script>V2.arrancar();</script>
+</body>
+</html>

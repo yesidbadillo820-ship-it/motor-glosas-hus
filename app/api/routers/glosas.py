@@ -1538,6 +1538,10 @@ async def generar_lote(
                 g.dictamen_generado_en = datetime.now(_tz.utc)
                 g.score = res.score
                 g.modelo_ia = res.modelo_ia
+                # El LISTO / NO LISTO con la huella del escrito (29-10-2026).
+                from app.services import veredicto_guardado
+
+                veredicto_guardado.guardar(g, res, plata["dictamen_final"])
                 if not g.codigo_respuesta:
                     g.codigo_respuesta = (
                         _cod.group(0)
@@ -7092,6 +7096,10 @@ async def reanalizar_glosa(
     if hasattr(glosa, "score"):
         glosa.score = resultado.score
     glosa.actualizado_en = ahora_utc()
+    # El LISTO / NO LISTO con la huella del escrito (29-10-2026, paso 3.1).
+    from app.services import veredicto_guardado
+
+    veredicto_guardado.guardar(glosa, resultado, plata["dictamen_final"])
     db.commit()
     db.refresh(glosa)
 

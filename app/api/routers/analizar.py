@@ -2189,6 +2189,18 @@ async def _persistir_y_responder(
             fecha_radicacion_factura=_radicacion_del_formulario,
         )
 
+    # El LISTO / NO LISTO queda guardado con la huella del escrito (29-10-2026,
+    # paso 3.1 del plan de la página nueva): la bandeja lo muestra sin
+    # volver a analizar. Si falla, el análisis sigue: es un dato de pantalla.
+    try:
+        from app.services import veredicto_guardado
+
+        veredicto_guardado.guardar(glosa, resultado, dictamen_final)
+        db.commit()
+    except Exception as _e_ver:
+        db.rollback()
+        logger.warning(f"[{req_id}] [VEREDICTO] no se guardó: {_e_ver}")
+
     if estado == "RADICADA" and not _veredicto_de_la_eps(glosa) and not _nota_credito_de(glosa):
         glosa_repo.actualizar_estado(
             glosa.id,
