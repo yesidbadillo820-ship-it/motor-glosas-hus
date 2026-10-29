@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+
+<html lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-tertiary-container": "#ff8e49", "inverse-primary": "#b6c4ff", "secondary-container": "#92f5a4", "secondary-fixed": "#95f8a7", "secondary-fixed-dim": "#79db8d", "inverse-surface": "#283044", "on-tertiary-fixed-variant": "#763300", "inverse-on-surface": "#eef0ff", "surface-container-highest": "#dae2fd", "on-primary": "#ffffff", "primary": "#00236f", "surface-dim": "#d2d9f4", "outline-variant": "#c5c5d3", "on-tertiary-fixed": "#331200", "on-secondary-container": "#007233", "on-error": "#ffffff", "outline": "#757682", "error-container": "#ffdad6", "on-primary-container": "#90a8ff", "on-primary-fixed": "#00164e", "primary-fixed": "#dce1ff", "surface": "#faf8ff", "tertiary-fixed": "#ffdbca", "on-primary-fixed-variant": "#264191", "on-secondary": "#ffffff", "surface-container": "#eaedff", "surface-variant": "#dae2fd", "on-background": "#131b2e", "surface-tint": "#4059aa", "on-surface-variant": "#444651", "on-surface": "#131b2e", "primary-fixed-dim": "#b6c4ff", "on-secondary-fixed-variant": "#005323", "on-error-container": "#93000a", "surface-container-low": "#f2f3ff", "on-tertiary": "#ffffff", "tertiary-fixed-dim": "#ffb68e", "surface-container-lowest": "#ffffff", "surface-container-high": "#e2e7ff", "tertiary-container": "#6c2e00", "background": "#faf8ff", "tertiary": "#4a1d00", "error": "#ba1a1a", "surface-bright": "#faf8ff", "on-secondary-fixed": "#00210a", "secondary": "#006d30", "primary-container": "#1e3a8a" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-md": "0.75rem", "space-lg": "1rem", "space-sm": "0.5rem", "space-xs": "0.25rem", "margin-compact": "1rem", "gutter": "1rem", "space-xl": "1.5rem", "gutter-dense": "0.5rem", "margin": "1.5rem" }, "fontFamily": { "headline-sm": ["Inter"], "body-sm": ["Inter"], "headline-lg": ["Inter"], "mono-currency": ["JetBrains Mono"], "headline-xl": ["Inter"], "mono-code": ["JetBrains Mono"], "label-xs": ["Inter"], "body-md": ["Inter"] }, "fontSize": { "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-sm": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-lg": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "mono-currency": ["13px", { "lineHeight": "18px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "headline-xl": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "mono-code": ["11px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "label-xs": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "400" }] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col flex-1 min-h-0"><div class="h-16 px-space-lg flex items-center justify-between bg-surface-container-low"><div class="flex items-center gap-space-sm min-w-0"><div class="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary shrink-0 font-headline-sm text-headline-sm">H</div><div class="flex flex-col min-w-0 leading-tight"><span class="font-headline-sm text-body-sm font-semibold text-primary truncate">E.S.E. HUS Bucaramanga</span><span class="font-mono-code text-mono-code text-on-surface-variant truncate">SINAC SC • Auditoría IA</span></div></div><button class="p-space-xs text-on-surface-variant hover:text-on-surface rounded hover:bg-surface-container-high transition-colors" type="button"><span class="material-symbols-outlined text-[18px]">menu_open</span></button></div><div class="px-space-md py-space-sm"><div class="px-space-sm py-space-xs rounded bg-surface-container-low flex items-center justify-between text-on-surface-variant"><span class="font-mono-code text-mono-code uppercase text-on-surface-variant">Res. 2284/2023 • Activa</span><span class="w-2 h-2 rounded-full bg-secondary"></span></div></div><nav class="flex-1 overflow-y-auto px-space-sm py-space-xs space-y-0.5" data-active-classes="bg-primary-container text-on-primary font-semibold"><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="inicio" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">grid_view</span><span>Inicio</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="bandeja-de-glosas" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">inbox</span><span>Bandeja de glosas</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-error-container text-on-error-container font-semibold">14 por vencer</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="analizar-glosa" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">neurology</span><span>Analizar glosa</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold">Nuevo</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="conciliaciones" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">handshake</span><span>Conciliaciones</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-surface-container-highest text-primary font-semibold">6 activas</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="objeciones-dgh" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">assignment_late</span><span>Objeciones DGH</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="pre-auditoria" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">fact_check</span><span>Pre-auditoría</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="contratos-y-tarifas" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">contract</span><span>Contratos y tarifas</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="informes" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">analytics</span><span>Informes</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="normatividad-resolucion-2284-de-2023" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">gavel</span><span class="truncate">Normatividad (Res. 2284)</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="configuracion" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">settings</span><span>Configuración</span></div></a></nav></div><div class="p-space-md bg-surface-container-low"><div class="rounded-lg bg-surface-container-lowest p-space-sm shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex items-center gap-space-xs text-on-surface-variant mb-1"><span class="material-symbols-outlined text-[15px] text-secondary">verified_user</span><span class="font-label-xs text-label-xs uppercase tracking-wider text-on-surface-variant">Sede Universitaria</span></div><p class="font-mono-code text-mono-code text-on-surface-variant">Desarrollado por SINAC SC SAS para E.S.E. HUS Bucaramanga.</p></div></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl z-40 shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 px-space-lg flex items-center justify-between gap-space-md"><div class="flex-1 max-w-xl"><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-space-md text-[18px] text-on-surface-variant">search</span><input class="w-full h-9 pl-10 pr-space-md bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-all" placeholder="Buscar por factura (ej. FE-84920), radicado, paciente o CUPS (ej. 890201)..." type="text"/></div></div><div class="flex items-center gap-space-md shrink-0"><div class="relative flex items-center"><label class="sr-only" for="eps-selector">Aseguradora</label><select class="h-9 px-space-md pr-8 bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none cursor-pointer" id="eps-selector"><option value="all">E.S.E. HUS - Todas las EPS</option><option value="nueva-eps">Nueva EPS</option><option value="sanitas">EPS Sanitas</option><option value="salud-total">Salud Total EPS</option><option value="famisanar">EPS Famisanar</option><option value="sura">EPS Sura</option></select><span class="material-symbols-outlined absolute right-2 text-[16px] text-on-surface-variant pointer-events-none">expand_more</span></div><div class="flex items-center gap-space-xs"><button class="relative p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Avisos reglamentarios" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-error ring-2 ring-surface-container-lowest"></span></button><button class="p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Alternar Tema Claro / Oscuro" type="button"><span class="material-symbols-outlined text-[20px]">light_mode</span></button></div><div class="flex items-center gap-space-md pl-space-sm"><div class="flex items-center gap-space-sm"><img alt="Profile" class="w-8 h-8 rounded-full object-cover shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDH11GlJFZhFPLHWMR_GKxgYGPDU8Vkz13hDFUnH63ovuPRXcg9bUyj0UJffnVQal8axfamvcPBPrw2kozKlbgiuVJ2-V5F2k65PFpMz9gv3vhUAhMTNDH5HpjR6zlX4lzbkWIJOo9rt-uoeRcHHQWF7wez1xrWlbx-WvI5pXtcXE5Gja02M-kEVzK6z-MWOMehMB7uQ3kWqo5Sevm5GbK9anNEsQ-NJRTlOQgte1c"/><div class="flex flex-col text-left leading-tight"><span class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Dra. Claudia R. Méndez</span><div class="flex items-center gap-1"><span class="font-label-xs text-label-xs text-on-surface-variant">Auditora Principal</span><label class="sr-only" for="role-fast-switch">Cambiar Rol</label><select class="bg-transparent font-mono-code text-mono-code text-primary font-medium focus:outline-none cursor-pointer p-0" id="role-fast-switch"><option value="auditor">Rol: Auditor</option><option value="coordinador">Rol: Coordinador</option><option value="consulta">Rol: Consulta</option></select></div></div></div></div></div></div></header><main class="relative pt-16 bg-surface w-full px-space-xl"><div class="flex flex-col w-full pb-space-xl">
+<!-- ENCABEZADO DE PANTALLA -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md py-space-lg mb-space-md">
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-space-xs mb-1">
+<span class="font-mono-code text-mono-code uppercase px-space-xs py-0.5 rounded bg-surface-container text-primary font-semibold tracking-wider">E.S.E. HUS • SINAC SC</span>
+<span class="text-outline-variant">•</span>
+<span class="font-mono-code text-mono-code text-on-surface-variant">Ciclo Contable 2024-Q4</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight font-semibold">Inicio · Panel Operativo de Auditoría</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Resumen de términos perentorios, escritos prioritarios y compromisos de conciliación para la jornada de hoy.</p>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<button class="h-9 px-space-md rounded-lg bg-surface-container-lowest text-on-surface font-body-sm text-body-sm font-medium shadow-sm hover:bg-surface-container-low transition-colors flex items-center gap-space-xs" onclick="alert('Generando consolidado perentorio del día en PDF para E.S.E. HUS...')" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">picture_as_pdf</span>
+<span>Descargar Informe del Día (PDF)</span>
+</button>
+<button class="h-9 px-space-md rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-medium shadow-sm hover:opacity-95 transition-opacity flex items-center gap-space-xs" onclick="alert('Abriendo editor normativo de respuesta técnica Resolución 2284...')" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>Nueva Respuesta a Glosa</span>
+</button>
+</div>
+</div>
+<!-- CUATRO TARJETAS DE CIFRA (KPIs INTERACTIVOS) -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md mb-space-xl">
+<!-- Tarjeta 1 -->
+<div class="group relative bg-surface-container-lowest rounded-xl p-space-md shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col justify-between" onclick="window.location.hash='#bandeja-de-glosas'">
+<div>
+<div class="flex items-center justify-between text-on-surface-variant mb-space-xs">
+<span class="font-label-xs text-label-xs uppercase tracking-wider text-on-surface-variant font-semibold">Glosas abiertas</span>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary transition-colors">inbox</span>
+</div>
+<div class="flex items-baseline gap-2 mb-1">
+<span class="font-headline-xl text-headline-xl text-on-surface font-semibold tracking-tight">342</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-normal">glosas</span>
+</div>
+<p class="font-mono-currency text-mono-currency text-on-surface font-semibold tabular-nums">$ 4.829.410.200 <span class="font-label-xs text-label-xs text-on-surface-variant font-normal">COP</span></p>
+</div>
+<div class="pt-space-md mt-space-sm bg-surface-container-low/40 -mx-space-md -mb-space-md px-space-md pb-space-sm rounded-b-xl flex items-center justify-between">
+<span class="font-label-xs text-label-xs text-on-surface-variant truncate">Distribuido en 7 EPS</span>
+<span class="font-label-xs text-label-xs font-semibold text-primary group-hover:underline flex items-center gap-0.5">
+          Ver bandeja <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- Tarjeta 2 -->
+<div class="group relative bg-surface-container-lowest rounded-xl p-space-md shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col justify-between" onclick="window.location.hash='#lo-que-vence-primero'">
+<div>
+<div class="flex items-center justify-between text-on-surface-variant mb-space-xs">
+<span class="font-label-xs text-label-xs uppercase tracking-wider text-error font-semibold flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-error animate-pulse"></span> Por vencer en ≤ 48 horas
+          </span>
+<span class="material-symbols-outlined text-[18px] text-error">priority_high</span>
+</div>
+<div class="flex items-baseline gap-2 mb-1">
+<span class="font-headline-xl text-headline-xl text-error font-semibold tracking-tight">14</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-normal">facturas</span>
+</div>
+<p class="font-mono-currency text-mono-currency text-error font-semibold tabular-nums">$ 773.400.200 <span class="font-label-xs text-label-xs text-on-surface-variant font-normal">COP</span></p>
+</div>
+<div class="pt-space-md mt-space-sm bg-error-container/20 -mx-space-md -mb-space-md px-space-md pb-space-sm rounded-b-xl flex items-center justify-between">
+<span class="font-label-xs text-label-xs text-on-error-container truncate font-medium">Término perentorio Dec. 4747 / L. 1438</span>
+<span class="font-label-xs text-label-xs font-semibold text-error group-hover:underline flex items-center gap-0.5">
+          Priorizar hoy <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- Tarjeta 3 -->
+<div class="group relative bg-surface-container-lowest rounded-xl p-space-md shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col justify-between" onclick="window.location.hash='#listas-radicacion'">
+<div>
+<div class="flex items-center justify-between text-on-surface-variant mb-space-xs">
+<span class="font-label-xs text-label-xs uppercase tracking-wider text-secondary font-semibold">Listas para radicar</span>
+<span class="material-symbols-outlined text-[18px] text-secondary">verified</span>
+</div>
+<div class="flex items-baseline gap-2 mb-1">
+<span class="font-headline-xl text-headline-xl text-on-surface font-semibold tracking-tight">128</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-normal">escritos</span>
+</div>
+<p class="font-mono-currency text-mono-currency text-secondary font-semibold tabular-nums">$ 1.940.120.000 <span class="font-label-xs text-label-xs text-on-surface-variant font-normal">COP</span></p>
+</div>
+<div class="pt-space-md mt-space-sm bg-secondary-container/20 -mx-space-md -mb-space-md px-space-md pb-space-sm rounded-b-xl flex items-center justify-between">
+<span class="font-label-xs text-label-xs text-on-secondary-container truncate font-medium">Soportes completos Res. 2284</span>
+<span class="font-label-xs text-label-xs font-semibold text-secondary group-hover:underline flex items-center gap-0.5">
+          Revisar lote <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- Tarjeta 4 -->
+<div class="group relative bg-surface-container-lowest rounded-xl p-space-md shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col justify-between" onclick="window.location.hash='#conciliaciones'">
+<div>
+<div class="flex items-center justify-between text-on-surface-variant mb-space-xs">
+<span class="font-label-xs text-label-xs uppercase tracking-wider text-primary font-semibold">En conciliación semanal</span>
+<span class="material-symbols-outlined text-[18px] text-primary">handshake</span>
+</div>
+<div class="flex items-baseline gap-2 mb-1">
+<span class="font-headline-xl text-headline-xl text-on-surface font-semibold tracking-tight">6</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-normal">mesas técnicas</span>
+</div>
+<p class="font-mono-currency text-mono-currency text-primary font-semibold tabular-nums">$ 1.115.890.000 <span class="font-label-xs text-label-xs text-on-surface-variant font-normal">COP</span></p>
+</div>
+<div class="pt-space-md mt-space-sm bg-surface-container-highest/40 -mx-space-md -mb-space-md px-space-md pb-space-sm rounded-b-xl flex items-center justify-between">
+<span class="font-label-xs text-label-xs text-primary truncate font-medium">Citaciones con acta previa</span>
+<span class="font-label-xs text-label-xs font-semibold text-primary group-hover:underline flex items-center gap-0.5">
+          Cronograma <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+</div>
+<!-- DISPOSICIÓN PRINCIPAL EN DOS COLUMNAS (2/3 y 1/3) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg mb-space-xl">
+<!-- COLUMNA IZQUIERDA (2/3 de ancho: 8 columnas) -->
+<div class="lg:col-span-8 flex flex-col gap-space-md">
+<div class="bg-surface-container-lowest rounded-xl shadow-sm flex flex-col overflow-hidden">
+<!-- Header de la tabla -->
+<div class="p-space-md bg-surface-container-lowest flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-error">notification_important</span>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Lo que vence primero</h2>
+<span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-error-container text-on-error-container font-semibold">14 cuentas perentorias</span>
+</div>
+<span class="font-label-xs text-label-xs text-on-surface-variant">Cuentas radicadas con objeción formal según términos de Ley 1438 de 2011</span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-2 top-2 text-[16px] text-on-surface-variant">filter_alt</span>
+<input class="h-8 pl-7 pr-space-sm bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container-lowest transition-colors w-48" id="quick-filter-table" onkeyup="filterRows(this.value)" placeholder="Filtrar factura o código..." type="text"/>
+</div>
+<button class="h-8 px-space-sm bg-surface-container-low hover:bg-surface-container text-on-surface-variant rounded-lg font-label-xs text-label-xs flex items-center gap-1 transition-colors" title="Exportar vista" type="button">
+<span class="material-symbols-outlined text-[16px]">file_download</span>
+<span>CSV</span>
+</button>
+</div>
+</div>
+<!-- Tabla -->
+<div class="overflow-x-auto w-full">
+<table class="w-full text-left border-collapse" id="peremptory-table">
+<thead>
+<tr class="bg-surface-container-low text-on-surface-variant">
+<th class="py-2.5 px-space-md font-label-xs text-label-xs uppercase tracking-wider font-semibold">Factura y Radicado</th>
+<th class="py-2.5 px-space-md font-label-xs text-label-xs uppercase tracking-wider font-semibold">Entidad</th>
+<th class="py-2.5 px-space-md font-label-xs text-label-xs uppercase tracking-wider font-semibold">Causal (Res. 2284)</th>
+<th class="py-2.5 px-space-md font-label-xs text-label-xs uppercase tracking-wider font-semibold text-right">Valor Objetado</th>
+<th class="py-2.5 px-space-md font-label-xs text-label-xs uppercase tracking-wider font-semibold text-center">Término</th>
+<th class="py-2.5 px-space-md font-label-xs text-label-xs uppercase tracking-wider font-semibold">Estado del Escrito</th>
+<th class="py-2.5 px-space-md font-label-xs text-label-xs uppercase tracking-wider font-semibold text-right">Acción</th>
+</tr>
+</thead>
+<tbody class="divide-y-0 text-on-surface font-body-sm text-body-sm">
+<!-- Fila 1 (Vence hoy) -->
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-code text-mono-code font-bold text-primary">FE-84920</span>
+<span class="font-mono-code text-[10px] text-on-surface-variant">RAD-2024-098231</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Nueva EPS</span>
+<span class="font-label-xs text-[10px] text-on-surface-variant">Régimen Contributivo</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container text-on-surface font-semibold shrink-0">TA0201</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate max-w-[150px]" title="Tarifa aplicada no coincide con anexo técnico 2024">Tarifa no pactada</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<span class="font-mono-currency text-mono-currency font-semibold tabular-nums text-on-surface">$ 29.400.000</span>
+</td>
+<td class="py-2.5 px-space-md text-center">
+<span class="font-label-xs text-label-xs px-2 py-0.5 rounded-full bg-error text-on-error font-bold uppercase tracking-wider animate-pulse inline-block">Hoy (0 d)</span>
+</td>
+<td class="py-2.5 px-space-md">
+<span class="font-label-xs text-[10px] px-2 py-0.5 rounded font-semibold uppercase tracking-wider bg-[#DCFCE7] text-[#15803D] inline-flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">check_circle</span> LISTO PARA RADICAR
+                  </span>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<button class="h-7 px-2.5 rounded bg-surface-container-high hover:bg-primary hover:text-on-primary text-primary font-label-xs text-label-xs font-semibold transition-colors flex items-center gap-1 ml-auto" onclick="alert('Abriendo expediente digital de Factura FE-84920...')" type="button">
+<span>Abrir</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</td>
+</tr>
+<!-- Fila 2 (Vence hoy) -->
+<tr class="hover:bg-surface-container-low/60 transition-colors bg-surface-container-lowest">
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-code text-mono-code font-bold text-primary">FE-85102</span>
+<span class="font-mono-code text-[10px] text-on-surface-variant">RAD-2024-098412</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">EPS Famisanar</span>
+<span class="font-label-xs text-[10px] text-on-surface-variant">Régimen Subsidiado</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container text-on-surface font-semibold shrink-0">SO0101</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate max-w-[150px]" title="Falta nota operatoria en folio 148">Falta nota operatoria</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<span class="font-mono-currency text-mono-currency font-semibold tabular-nums text-on-surface">$ 41.250.000</span>
+</td>
+<td class="py-2.5 px-space-md text-center">
+<span class="font-label-xs text-label-xs px-2 py-0.5 rounded-full bg-error text-on-error font-bold uppercase tracking-wider inline-block">Hoy (0 d)</span>
+</td>
+<td class="py-2.5 px-space-md">
+<span class="font-label-xs text-[10px] px-2 py-0.5 rounded font-semibold uppercase tracking-wider bg-[#FEE2E2] text-[#B91C1C] inline-flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">cancel</span> NO LISTO - SIN NOTA OP.
+                  </span>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<button class="h-7 px-2.5 rounded bg-surface-container-high hover:bg-primary hover:text-on-primary text-primary font-label-xs text-label-xs font-semibold transition-colors flex items-center gap-1 ml-auto" onclick="alert('Abriendo visor clínico para Factura FE-85102...')" type="button">
+<span>Abrir</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</td>
+</tr>
+<!-- Fila 3 (1 día hábil) -->
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-code text-mono-code font-bold text-primary">FE-85219</span>
+<span class="font-mono-code text-[10px] text-on-surface-variant">RAD-2024-098550</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">EPS Sanitas</span>
+<span class="font-label-xs text-[10px] text-on-surface-variant">Régimen Contributivo</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container text-on-surface font-semibold shrink-0">AU0101</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate max-w-[150px]" title="Falta adjuntar soporte de autorización de urgencias">Falta autorización</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<span class="font-mono-currency text-mono-currency font-semibold tabular-nums text-on-surface">$ 14.850.000</span>
+</td>
+<td class="py-2.5 px-space-md text-center">
+<span class="font-label-xs text-label-xs px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-semibold uppercase tracking-wider inline-block">1 día hábil</span>
+</td>
+<td class="py-2.5 px-space-md">
+<span class="font-label-xs text-[10px] px-2 py-0.5 rounded font-semibold uppercase tracking-wider bg-[#FEF3C7] text-[#B45309] inline-flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">pending</span> COMPLETE — AUTORIZACIÓN
+                  </span>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<button class="h-7 px-2.5 rounded bg-surface-container-high hover:bg-primary hover:text-on-primary text-primary font-label-xs text-label-xs font-semibold transition-colors flex items-center gap-1 ml-auto" onclick="alert('Abriendo expediente digital de Factura FE-85219...')" type="button">
+<span>Abrir</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</td>
+</tr>
+<!-- Fila 4 (1 día hábil) -->
+<tr class="hover:bg-surface-container-low/60 transition-colors bg-surface-container-lowest">
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-code text-mono-code font-bold text-primary">FE-85340</span>
+<span class="font-mono-code text-[10px] text-on-surface-variant">RAD-2024-098603</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">EPS Sura</span>
+<span class="font-label-xs text-[10px] text-on-surface-variant">Régimen Contributivo</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container text-on-surface font-semibold shrink-0">CL0101</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate max-w-[150px]" title="Pertinencia médica estancia UCI neonatal">Pertinencia médica UCI</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<span class="font-mono-currency text-mono-currency font-semibold tabular-nums text-on-surface">$ 58.700.000</span>
+</td>
+<td class="py-2.5 px-space-md text-center">
+<span class="font-label-xs text-label-xs px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-semibold uppercase tracking-wider inline-block">1 día hábil</span>
+</td>
+<td class="py-2.5 px-space-md">
+<span class="font-label-xs text-[10px] px-2 py-0.5 rounded font-semibold uppercase tracking-wider bg-[#DCFCE7] text-[#15803D] inline-flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">check_circle</span> LISTO PARA RADICAR
+                  </span>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<button class="h-7 px-2.5 rounded bg-surface-container-high hover:bg-primary hover:text-on-primary text-primary font-label-xs text-label-xs font-semibold transition-colors flex items-center gap-1 ml-auto" onclick="alert('Abriendo expediente digital de Factura FE-85340...')" type="button">
+<span>Abrir</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</td>
+</tr>
+<!-- Fila 5 (2 días hábiles) -->
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-code text-mono-code font-bold text-primary">FE-85490</span>
+<span class="font-mono-code text-[10px] text-on-surface-variant">RAD-2024-098711</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Salud Total EPS</span>
+<span class="font-label-xs text-[10px] text-on-surface-variant">Régimen Contributivo</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container text-on-surface font-semibold shrink-0">CO0101</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate max-w-[150px]" title="Glosa de cobertura en procedimiento de alta complejidad">Cobertura técnica</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<span class="font-mono-currency text-mono-currency font-semibold tabular-nums text-on-surface">$ 19.320.000</span>
+</td>
+<td class="py-2.5 px-space-md text-center">
+<span class="font-label-xs text-label-xs px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-semibold uppercase tracking-wider inline-block">2 días hábiles</span>
+</td>
+<td class="py-2.5 px-space-md">
+<span class="font-label-xs text-[10px] px-2 py-0.5 rounded font-semibold uppercase tracking-wider bg-[#EFF6FF] text-[#1D4ED8] inline-flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">handshake</span> EN CONCILIACIÓN
+                  </span>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<button class="h-7 px-2.5 rounded bg-surface-container-high hover:bg-primary hover:text-on-primary text-primary font-label-xs text-label-xs font-semibold transition-colors flex items-center gap-1 ml-auto" onclick="alert('Abriendo expediente digital de Factura FE-85490...')" type="button">
+<span>Abrir</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</td>
+</tr>
+<!-- Fila 6 (2 días hábiles) -->
+<tr class="hover:bg-surface-container-low/60 transition-colors bg-surface-container-lowest">
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-code text-mono-code font-bold text-primary">FE-85611</span>
+<span class="font-mono-code text-[10px] text-on-surface-variant">RAD-2024-098845</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Asmet Salud</span>
+<span class="font-label-xs text-[10px] text-on-surface-variant">Régimen Subsidiado</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container text-on-surface font-semibold shrink-0">FA0201</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate max-w-[150px]" title="Glosa de liquidación aritmética en medicamentos POS">Facturación y cálculo</span>
+</div>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<span class="font-mono-currency text-mono-currency font-semibold tabular-nums text-on-surface">$ 8.240.000</span>
+</td>
+<td class="py-2.5 px-space-md text-center">
+<span class="font-label-xs text-label-xs px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-semibold uppercase tracking-wider inline-block">2 días hábiles</span>
+</td>
+<td class="py-2.5 px-space-md">
+<span class="font-label-xs text-[10px] px-2 py-0.5 rounded font-semibold uppercase tracking-wider bg-[#DCFCE7] text-[#15803D] inline-flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">check_circle</span> LISTO PARA RADICAR
+                  </span>
+</td>
+<td class="py-2.5 px-space-md text-right">
+<button class="h-7 px-2.5 rounded bg-surface-container-high hover:bg-primary hover:text-on-primary text-primary font-label-xs text-label-xs font-semibold transition-colors flex items-center gap-1 ml-auto" onclick="alert('Abriendo expediente digital de Factura FE-85611...')" type="button">
+<span>Abrir</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Footer de la tabla con paginación de auditoría -->
+<div class="p-space-sm bg-surface-container-low/70 flex items-center justify-between text-on-surface-variant font-label-xs text-label-xs">
+<span>Mostrando 6 de 14 expedientes perentorios activos</span>
+<div class="flex items-center gap-1">
+<span class="font-mono-code text-mono-code text-on-surface-variant mr-2">Pág 1 de 3</span>
+<button class="w-6 h-6 rounded bg-surface-container-lowest text-on-surface flex items-center justify-center hover:bg-surface-container transition-colors disabled:opacity-40" disabled="" type="button">
+<span class="material-symbols-outlined text-[14px]">chevron_left</span>
+</button>
+<button class="w-6 h-6 rounded bg-surface-container-lowest text-on-surface flex items-center justify-center hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- COLUMNA DERECHA (1/3 de ancho: 4 columnas) -->
+<div class="lg:col-span-4 flex flex-col gap-space-md">
+<!-- BLOQUE 1: Mesas de conciliación de esta semana -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-md flex flex-col">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px] text-primary">groups</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Mesas de esta semana</h2>
+</div>
+<span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container text-primary font-semibold">2 programadas</span>
+</div>
+<p class="font-label-xs text-label-xs text-on-surface-variant mb-space-md">Compromisos de concertación perentoria bilateral con EPS.</p>
+<div class="flex flex-col gap-space-sm">
+<!-- Tarjeta A -->
+<div class="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<span class="font-body-sm text-body-sm font-semibold text-on-surface">Nueva EPS</span>
+<span class="font-mono-currency text-[12px] text-primary font-bold tabular-nums">$ 420.000.000</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-mono-code text-mono-code">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">calendar_today</span>
+<span>Martes 19-11-2024 · 09:00 a.m.</span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-label-xs text-[11px] pt-1">
+<span class="truncate max-w-[160px]" title="Responsable: Dra. Claudia Méndez (Auditora Ppal)">Dra. Claudia Méndez (Ppal)</span>
+<a class="text-primary font-semibold hover:underline flex items-center gap-0.5" href="#" onclick="alert('Abriendo enlace seguro Microsoft Teams para Sala Conciliación Nueva EPS...'); return false;">
+<span class="material-symbols-outlined text-[14px]">videocam</span> Teams
+              </a>
+</div>
+</div>
+<!-- Tarjeta B -->
+<div class="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<span class="font-body-sm text-body-sm font-semibold text-on-surface">EPS Sanitas</span>
+<span class="font-mono-currency text-[12px] text-primary font-bold tabular-nums">$ 695.890.000</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-mono-code text-mono-code">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">calendar_today</span>
+<span>Jueves 21-11-2024 · 02:30 p.m.</span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-label-xs text-[11px] pt-1">
+<span class="truncate max-w-[160px]" title="Responsable: Dr. Jorge Restrepo (Asesor Jurídico)">Dr. Jorge Restrepo (Jurídico)</span>
+<span class="text-on-surface-variant font-medium flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[14px]">meeting_room</span> Sala Piso 4 HUS
+              </span>
+</div>
+</div>
+</div>
+</div>
+<!-- BLOQUE 2: Escritos que el motor dejó NO LISTO -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-md flex flex-col">
+<div class="flex items-center justify-between mb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px] text-error">assignment_late</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Validaciones pendientes</h2>
+</div>
+<span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-error-container text-on-error-container font-semibold">3 bloqueos</span>
+</div>
+<p class="font-label-xs text-label-xs text-on-surface-variant mb-space-md">Escritos detenidos por inconsistencia normativa o documental.</p>
+<div class="flex flex-col gap-space-sm">
+<!-- Item 1 -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1">
+<span class="font-mono-code text-mono-code font-bold text-primary">FE-85102</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant">(EPS Famisanar)</span>
+</div>
+<span class="font-mono-code text-[10px] px-1 py-0.5 rounded bg-surface-container text-on-surface font-semibold">Glosa SO0101</span>
+</div>
+<p class="font-body-sm text-[11px] text-on-surface-variant leading-relaxed">
+              Falta firma digital o folio quirúrgico en HCE. Folio 148 de epicrisis no coincide con CUPS facturado.
+            </p>
+<div class="flex justify-end pt-1">
+<button class="h-6 px-2 rounded bg-surface-container-highest text-primary hover:bg-primary hover:text-on-primary font-label-xs text-[11px] font-semibold transition-colors flex items-center gap-1" onclick="alert('Abriendo gestor documental de soportes para FE-85102...')" type="button">
+<span>Revisar soportes</span>
+<span class="material-symbols-outlined text-[12px]">open_in_new</span>
+</button>
+</div>
+</div>
+<!-- Item 2 -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1">
+<span class="font-mono-code text-mono-code font-bold text-primary">FE-89241</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant">(Nueva EPS)</span>
+</div>
+<span class="font-mono-code text-[10px] px-1 py-0.5 rounded bg-surface-container text-on-surface font-semibold">Glosa TA0201</span>
+</div>
+<p class="font-body-sm text-[11px] text-on-surface-variant leading-relaxed">
+              Desfase sobre manual tarifario convenido (SOAT - 12% vs ISS 2001 + 15%). Requiere ajuste contable previo.
+            </p>
+<div class="flex justify-end pt-1">
+<button class="h-6 px-2 rounded bg-surface-container-highest text-primary hover:bg-primary hover:text-on-primary font-label-xs text-[11px] font-semibold transition-colors flex items-center gap-1" onclick="alert('Abriendo comparador de contratos y tarifas para FE-89241...')" type="button">
+<span>Ver anexo tarifario</span>
+<span class="material-symbols-outlined text-[12px]">open_in_new</span>
+</button>
+</div>
+</div>
+<!-- Item 3 -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1">
+<span class="font-mono-code text-mono-code font-bold text-primary">FE-85219</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant">(EPS Sanitas)</span>
+</div>
+<span class="font-mono-code text-[10px] px-1 py-0.5 rounded bg-surface-container text-on-surface font-semibold">Glosa AU0101</span>
+</div>
+<p class="font-body-sm text-[11px] text-on-surface-variant leading-relaxed">
+              Número de autorización registrado en RIPS pero no anexado al expediente digital PDF.
+            </p>
+<div class="flex justify-end pt-1">
+<button class="h-6 px-2 rounded bg-surface-container-highest text-primary hover:bg-primary hover:text-on-primary font-label-xs text-[11px] font-semibold transition-colors flex items-center gap-1" onclick="alert('Vinculando archivo de autorización a radicado FE-85219...')" type="button">
+<span>Vincular soporte</span>
+<span class="material-symbols-outlined text-[12px]">attachment</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- SECCIÓN INFERIOR COMPLETA (FULL WIDTH): PANEL ANALÍTICO -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-lg flex flex-col w-full">
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-sm pb-space-md mb-space-md bg-surface-container-lowest">
+<div>
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[20px] text-primary">analytics</span>
+<h2 class="font-headline-lg text-headline-lg text-on-surface">Valor glosado por entidad aseguradora</h2>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Consolidado financiero de objeciones según radicación institucional HUS (en millones de pesos COP).</p>
+</div>
+<!-- Leyenda Técnica -->
+<div class="flex flex-wrap items-center gap-space-md text-on-surface font-label-xs text-label-xs">
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-3 rounded bg-primary-container shrink-0"></span>
+<span class="text-on-surface-variant">Glosado Total (Objetado)</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-3 rounded bg-[#15803D] shrink-0"></span>
+<span class="text-on-surface-variant">Aceptado / Recuperado EPS</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-3 rounded bg-[#B45309] shrink-0"></span>
+<span class="text-on-surface-variant">En Trámite / Litigio Activo</span>
+</div>
+</div>
+</div>
+<!-- Gráfico de barras horizontales detallado -->
+<div class="flex flex-col gap-space-md w-full">
+<!-- EPS 1: Nueva EPS -->
+<div class="flex flex-col gap-1 group">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between text-body-sm text-body-sm font-medium gap-1">
+<div class="flex items-center gap-2">
+<span class="text-on-surface font-semibold w-36 truncate">Nueva EPS</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant font-mono-code">(94 facturas activas)</span>
+</div>
+<div class="flex items-center gap-4 text-right">
+<span class="font-mono-currency text-mono-currency text-on-surface font-semibold tabular-nums">$ 1.840.500.000</span>
+<span class="font-mono-code text-[11px] text-secondary font-bold tabular-nums">54.2% recuperado</span>
+</div>
+</div>
+<div class="w-full h-3 bg-surface-container-low rounded-full overflow-hidden flex">
+<div class="bg-[#15803D] h-full" style="width: 54.2%;" title="Recuperado: $ 997.551.000 COP"></div>
+<div class="bg-[#B45309] h-full" style="width: 32.8%;" title="En litigio: $ 603.684.000 COP"></div>
+<div class="bg-primary-container h-full" style="width: 13.0%;" title="En trámite inicial: $ 239.265.000 COP"></div>
+</div>
+</div>
+<!-- EPS 2: EPS Sanitas -->
+<div class="flex flex-col gap-1 group">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between text-body-sm text-body-sm font-medium gap-1">
+<div class="flex items-center gap-2">
+<span class="text-on-surface font-semibold w-36 truncate">EPS Sanitas</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant font-mono-code">(78 facturas activas)</span>
+</div>
+<div class="flex items-center gap-4 text-right">
+<span class="font-mono-currency text-mono-currency text-on-surface font-semibold tabular-nums">$ 1.250.300.000</span>
+<span class="font-mono-code text-[11px] text-secondary font-bold tabular-nums">61.0% recuperado</span>
+</div>
+</div>
+<div class="w-full h-3 bg-surface-container-low rounded-full overflow-hidden flex">
+<div class="bg-[#15803D] h-full" style="width: 61.0%;" title="Recuperado: $ 762.683.000 COP"></div>
+<div class="bg-[#B45309] h-full" style="width: 28.0%;" title="En litigio: $ 350.084.000 COP"></div>
+<div class="bg-primary-container h-full" style="width: 11.0%;" title="En trámite inicial: $ 137.533.000 COP"></div>
+</div>
+</div>
+<!-- EPS 3: EPS Famisanar -->
+<div class="flex flex-col gap-1 group">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between text-body-sm text-body-sm font-medium gap-1">
+<div class="flex items-center gap-2">
+<span class="text-on-surface font-semibold w-36 truncate">EPS Famisanar</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant font-mono-code">(52 facturas activas)</span>
+</div>
+<div class="flex items-center gap-4 text-right">
+<span class="font-mono-currency text-mono-currency text-on-surface font-semibold tabular-nums">$ 682.400.000</span>
+<span class="font-mono-code text-[11px] text-secondary font-bold tabular-nums">48.5% recuperado</span>
+</div>
+</div>
+<div class="w-full h-3 bg-surface-container-low rounded-full overflow-hidden flex">
+<div class="bg-[#15803D] h-full" style="width: 48.5%;" title="Recuperado: $ 330.964.000 COP"></div>
+<div class="bg-[#B45309] h-full" style="width: 36.5%;" title="En litigio: $ 249.076.000 COP"></div>
+<div class="bg-primary-container h-full" style="width: 15.0%;" title="En trámite inicial: $ 102.360.000 COP"></div>
+</div>
+</div>
+<!-- EPS 4: EPS Sura -->
+<div class="flex flex-col gap-1 group">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between text-body-sm text-body-sm font-medium gap-1">
+<div class="flex items-center gap-2">
+<span class="text-on-surface font-semibold w-36 truncate">EPS Sura</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant font-mono-code">(41 facturas activas)</span>
+</div>
+<div class="flex items-center gap-4 text-right">
+<span class="font-mono-currency text-mono-currency text-on-surface font-semibold tabular-nums">$ 410.820.000</span>
+<span class="font-mono-code text-[11px] text-secondary font-bold tabular-nums">72.1% recuperado</span>
+</div>
+</div>
+<div class="w-full h-3 bg-surface-container-low rounded-full overflow-hidden flex">
+<div class="bg-[#15803D] h-full" style="width: 72.1%;" title="Recuperado: $ 296.201.220 COP"></div>
+<div class="bg-[#B45309] h-full" style="width: 18.9%;" title="En litigio: $ 77.645.000 COP"></div>
+<div class="bg-primary-container h-full" style="width: 9.0%;" title="En trámite inicial: $ 36.973.780 COP"></div>
+</div>
+</div>
+<!-- EPS 5: Salud Total EPS -->
+<div class="flex flex-col gap-1 group">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between text-body-sm text-body-sm font-medium gap-1">
+<div class="flex items-center gap-2">
+<span class="text-on-surface font-semibold w-36 truncate">Salud Total EPS</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant font-mono-code">(33 facturas activas)</span>
+</div>
+<div class="flex items-center gap-4 text-right">
+<span class="font-mono-currency text-mono-currency text-on-surface font-semibold tabular-nums">$ 315.600.000</span>
+<span class="font-mono-code text-[11px] text-secondary font-bold tabular-nums">64.3% recuperado</span>
+</div>
+</div>
+<div class="w-full h-3 bg-surface-container-low rounded-full overflow-hidden flex">
+<div class="bg-[#15803D] h-full" style="width: 64.3%;" title="Recuperado: $ 202.930.800 COP"></div>
+<div class="bg-[#B45309] h-full" style="width: 22.7%;" title="En litigio: $ 71.641.200 COP"></div>
+<div class="bg-primary-container h-full" style="width: 13.0%;" title="En trámite inicial: $ 41.028.000 COP"></div>
+</div>
+</div>
+<!-- EPS 6: Asmet Salud -->
+<div class="flex flex-col gap-1 group">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between text-body-sm text-body-sm font-medium gap-1">
+<div class="flex items-center gap-2">
+<span class="text-on-surface font-semibold w-36 truncate">Asmet Salud</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant font-mono-code">(24 facturas activas)</span>
+</div>
+<div class="flex items-center gap-4 text-right">
+<span class="font-mono-currency text-mono-currency text-on-surface font-semibold tabular-nums">$ 189.790.200</span>
+<span class="font-mono-code text-[11px] text-secondary font-bold tabular-nums">41.8% recuperado</span>
+</div>
+</div>
+<div class="w-full h-3 bg-surface-container-low rounded-full overflow-hidden flex">
+<div class="bg-[#15803D] h-full" style="width: 41.8%;" title="Recuperado: $ 79.332.300 COP"></div>
+<div class="bg-[#B45309] h-full" style="width: 43.2%;" title="En litigio: $ 81.989.366 COP"></div>
+<div class="bg-primary-container h-full" style="width: 15.0%;" title="En trámite inicial: $ 28.468.534 COP"></div>
+</div>
+</div>
+<!-- EPS 7: Coosalud -->
+<div class="flex flex-col gap-1 group">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between text-body-sm text-body-sm font-medium gap-1">
+<div class="flex items-center gap-2">
+<span class="text-on-surface font-semibold w-36 truncate">Coosalud EPS</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant font-mono-code">(20 facturas activas)</span>
+</div>
+<div class="flex items-center gap-4 text-right">
+<span class="font-mono-currency text-mono-currency text-on-surface font-semibold tabular-nums">$ 140.000.000</span>
+<span class="font-mono-code text-[11px] text-secondary font-bold tabular-nums">58.0% recuperado</span>
+</div>
+</div>
+<div class="w-full h-3 bg-surface-container-low rounded-full overflow-hidden flex">
+<div class="bg-[#15803D] h-full" style="width: 58.0%;" title="Recuperado: $ 81.200.000 COP"></div>
+<div class="bg-[#B45309] h-full" style="width: 27.0%;" title="En litigio: $ 37.800.000 COP"></div>
+<div class="bg-primary-container h-full" style="width: 15.0%;" title="En trámite inicial: $ 21.000.000 COP"></div>
+</div>
+</div>
+</div>
+<!-- Metadatos de auditoría institucional al pie del informe -->
+<div class="mt-space-lg pt-space-sm flex flex-col sm:flex-row items-center justify-between text-on-surface-variant font-mono-code text-mono-code gap-space-xs">
+<span>Corte de cálculo normativo: 18-11-2024 · 07:45 a.m. (Generado por motor SINAC SC)</span>
+<span>Base legal: Ley 1122/2007 • Dec. 4747/2007 • Ley 1438/2011 • Res. 2284/2023 MinSalud</span>
+</div>
+</div>
+<script>
+    function filterRows(keyword) {
+      const term = keyword.toLowerCase().trim();
+      const rows = document.querySelectorAll('#peremptory-table tbody tr');
+      rows.forEach(row => {
+        const text = row.innerText.toLowerCase();
+        row.style.display = text.includes(term) ? '' : 'none';
+      });
+    }
+  </script>
+</div></main></div></body></html>
