@@ -100,4 +100,10 @@ def test_cada_quien_ve_lo_mismo_que_en_la_de_siempre():
 
 
 def test_la_de_siempre_tiene_como_volver():
-    assert '<a href="/" class="hdr-ir-nueva"' in CLASICA
+    """El enlace va arriba del menú lateral, que se ve en cualquier ancho y en
+    el celular. En la cabecera no cabía a 1024 px. No es un «sn-item», para
+    que el reparto del menú del gestor no lo meta en «Más herramientas»."""
+    nav = CLASICA[CLASICA.index('id="sidebar-nav"') :]
+    nav = nav[: nav.index('class="sn-search"')]
+    assert '<a href="/" class="sn-volver"' in nav
+    assert "hdr-ir-nueva" not in CLASICA

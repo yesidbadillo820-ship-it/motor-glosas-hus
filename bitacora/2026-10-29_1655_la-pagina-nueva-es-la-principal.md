@@ -7,8 +7,10 @@ etapa 5 del plan.
 
 **Lo que se hizo.**
 - `iaglosassinac.help/` abre la página nueva.
-- La de siempre queda en `/clasica`, con todas sus pantallas, y tiene un
-  botón «← Página principal» para volver.
+- La de siempre queda en `/clasica`, con todas sus pantallas. Arriba de su
+  menú lateral tiene el enlace «Página principal» para volver. Primero se puso
+  en la cabecera, pero a 1024 px ya no cabía (quedaba debajo de las ramas de
+  Navidad, lo pilló la revisión) y en el celular quedaba escondido.
 - **Más herramientas.** El menú nuevo tiene abajo el grupo «Más herramientas».
   Ahí está, a un clic, todo lo que el menú de siempre ofrece y el nuevo todavía
   no trae: Mis glosas, Historial, Vencimientos, Malla contractual, el Tablero,
@@ -81,7 +83,7 @@ la sesión normal; solo cuenta y no saca datos de pacientes.
 - `static/v2.html`, `v2-bandeja.js`, `v2-inicio.js` y `v2-pantallas.js`: los
   enlaces ↗ van a `/clasica`.
 - `static/v2.html` y `v2.css`: el lugar y los estilos de «Más herramientas».
-- `static/index.html`: el botón «← Página principal».
+- `static/index.html`: el enlace «Página principal» arriba del menú lateral (`.sn-volver`).
 - `static/preauditoria.html`: «Ver en el motor» va a `/clasica#pre-auditoria`.
 - `static/manifest.webmanifest`: los accesos directos.
 - Pruebas:
