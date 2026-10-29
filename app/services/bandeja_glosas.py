@@ -27,7 +27,7 @@ import threading
 from html import unescape
 from typing import Any, Optional
 
-from sqlalchemy import and_, case, func, or_
+from sqlalchemy import and_, case, func, or_, true
 from sqlalchemy.orm import Session, load_only
 
 from app.models.db import (
@@ -160,6 +160,24 @@ def _de_quien(db: Session, usuario: UsuarioRecord, query, alcance: str):
     return query, alcance
 
 
+def _ve_al_paciente(usuario: UsuarioRecord):
+    """`_puede_ver_paciente` escrita como condición de la consulta:
+    coordinación ve todo; el gestor, lo suyo (por correo o por nombre) y lo
+    que no tiene dueño."""
+    if es_coordinacion(usuario):
+        return true()
+    sin_correo = func.coalesce(func.trim(GlosaRecord.auditor_email), "") == ""
+    sin_nombre = func.coalesce(func.trim(GlosaRecord.gestor_nombre), "") == ""
+    condiciones = [and_(sin_correo, sin_nombre)]
+    correo = (usuario.email or "").strip().lower()
+    if correo:
+        condiciones.append(func.lower(func.trim(GlosaRecord.auditor_email)) == correo)
+    nombre = (getattr(usuario, "nombre", "") or "").strip().lower()
+    if nombre:
+        condiciones.append(func.lower(func.trim(GlosaRecord.gestor_nombre)) == nombre)
+    return or_(*condiciones)
+
+
 def _de_la_entidad(query, entidad: str):
     if entidad.strip():
         patron = f"%{entidad.strip()}%"
@@ -232,9 +250,12 @@ def lista(
             GlosaRecord.numero_radicado.ilike(patron),
             GlosaRecord.consecutivo_dgh.ilike(patron),
         ]
-        # Buscar por paciente no se le deja al VIEWER: el nombre no lo ve.
+        # Buscar por paciente solo donde el nombre se ve (la regla de
+        # `_puede_ver_paciente`): si no, el gestor confirmaría el nombre de
+        # un paciente que la pantalla le oculta (Ley 1581/2012). El VIEWER
+        # no busca por paciente.
         if usuario.rol != ROL_VIEWER:
-            condiciones.append(GlosaRecord.paciente.ilike(patron))
+            condiciones.append(and_(GlosaRecord.paciente.ilike(patron), _ve_al_paciente(usuario)))
         query = query.filter(or_(*condiciones))
 
     total = query.count()

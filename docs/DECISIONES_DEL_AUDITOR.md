@@ -428,6 +428,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
   reemplaza en claude.ai. *(26-10-2026 · chat de ese día)*
   - *Lo propuso Claude* (falta que lo confirme): no viajan los frentes
     personales ni las notas de la red del hospital, y la ventana es de 30 días.
+- **G-38 · Claude trabaja solo: sin agentes ni flujos de trabajo.** Durante la
+  etapa 1 de la página nueva, Claude lanzó un flujo de varios revisores. Las
+  palabras de Yesid: «Detén el flujo de agentes. De aquí en adelante trabaja
+  solo, sin agentes ni flujos de trabajo, para no gastar tanto cupo». → *Sin
+  preguntar:* Claude no lanza subagentes ni flujos de trabajo. La revisión y
+  las pruebas las hace él mismo en el chat. Si un trabajo de verdad lo
+  necesitara, primero lo propone con su costo (G-24) y espera la orden.
+  *(29-10-2026 · chat de ese día)*
 
 ### Ya no se hace (cambiado después)
 

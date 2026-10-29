@@ -178,6 +178,37 @@ def test_el_viewer_no_busca_por_el_nombre_del_paciente(como, db_session):
     assert como(CONSULTA).get("/bandeja-glosas?q=999101").json()["total"] == 1
 
 
+def test_el_gestor_no_busca_por_el_nombre_de_un_paciente_que_no_ve(como, db_session):
+    """Ley 1581/2012: con el equipo, el gestor ve en la lista glosas de su
+    compañera, pero con el paciente en iniciales. Buscar por ese nombre no
+    puede encontrarlas: confirmaría quién es el paciente."""
+    db_session.add_all(
+        [
+            UsuarioRecord(**{**GESTOR, "equipo": "CARTERA"}),
+            UsuarioRecord(**{**OTRO, "equipo": "CARTERA"}),
+        ]
+    )
+    db_session.commit()
+    ajena = _glosa(
+        db_session,
+        factura="HUS0000999131",
+        paciente="MARIA DE PRUEBA AJENA",
+        auditor_email=OTRO["email"],
+        gestor_nombre="Gestora Dos",
+    )
+    propia = _glosa(db_session, factura="HUS0000999132", paciente="MARIA DE PRUEBA PROPIA")
+    gestor = como({**GESTOR, "equipo": "CARTERA"})
+    lista = gestor.get("/bandeja-glosas").json()["items"]
+    assert ajena.id in [i["id"] for i in lista], "la del equipo sí sale en la lista"
+    assert [i["paciente"] for i in lista if i["id"] == ajena.id] == ["M. D. P. A."]
+    por_nombre = {i["id"] for i in gestor.get("/bandeja-glosas?q=MARIA DE PRUEBA").json()["items"]}
+    assert propia.id in por_nombre and ajena.id not in por_nombre
+    # Por factura sí la encuentra: el número de factura no es dato del paciente.
+    assert [i["id"] for i in gestor.get("/bandeja-glosas?q=999131").json()["items"]] == [ajena.id]
+    todas = como(COORDINACION).get("/bandeja-glosas?alcance=todas&q=MARIA DE PRUEBA").json()
+    assert {ajena.id, propia.id} <= {i["id"] for i in todas["items"]}
+
+
 def test_filtros_de_entidad_estado_y_veredicto(como, db_session):
     a = _glosa(db_session, factura="HUS0000999101", eps="SANITAS")
     b = _glosa(db_session, factura="HUS0000999102", veredicto_radicar="LISTO")

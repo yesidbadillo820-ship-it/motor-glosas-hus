@@ -423,7 +423,10 @@
       .then(function (d) {
         function celda(v) {
           var t = String(v === null || v === undefined ? '' : v);
-          return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+          // Un texto que empieza con = + - @ Excel lo toma como fórmula: se le
+          // antepone un apóstrofo (los números se dejan como números).
+          if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+          return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
         }
         var filas = [['Factura', 'Radicado', 'Entidad', 'NIT', 'Código', 'Causal', 'Valor objetado', 'Días hábiles que quedan', 'Estado del escrito']];
         d.items.forEach(function (g) {

@@ -45,6 +45,23 @@ la siguiente». Las dos órdenes quedaron como PN-01, PN-02 y PN-03 en
   menú plegado, oscuro, Halloween, Navidad, portátil y celular. Ningún error en
   la consola y ninguna pantalla con desplazamiento de lado.
 
+**La revisión antes de subir, y la orden de no usar agentes.** Para revisar
+lo hecho, Claude lanzó un flujo de varios revisores automáticos. Yesid lo
+detuvo: «Detén el flujo de agentes. De aquí en adelante trabaja solo, sin
+agentes ni flujos de trabajo, para no gastar tanto cupo» (quedó como G-38).
+Antes de pararse, dos revisores dejaron 17 hallazgos, que nadie verificó.
+Claude revisó él mismo los de la etapa 1 y arregló dos:
+- **Buscar por el nombre del paciente.** Un gestor podía encontrar, por el
+  nombre, una glosa de su equipo cuyo paciente la pantalla le muestra en
+  iniciales, y así confirmar quién es. Ahora la búsqueda por nombre solo mira
+  donde el nombre se ve (la regla de `_puede_ver_paciente`). Buscar por
+  factura o radicado sigue igual. Prueba:
+  `test_el_gestor_no_busca_por_el_nombre_de_un_paciente_que_no_ve`; sin el
+  arreglo falla.
+- **El CSV de Inicio y las fórmulas de Excel.** Un texto que empieza con
+  `=`, `+`, `-` o `@` (por ejemplo, el nombre de una entidad mal escrito)
+  Excel lo tomaba como fórmula. Ahora se le antepone un apóstrofo.
+
 **Lo que no cuadra (visto de paso).**
 - `SDS_FMT.fechaCorta` (sinac-ux.js) corre un día hacia atrás las fechas
   «AAAA-MM-DD» en Bogotá: `new Date('2026-11-03')` es la medianoche de
@@ -77,6 +94,35 @@ la siguiente». Las dos órdenes quedaron como PN-01, PN-02 y PN-03 en
      citada;
   4. medir cuánto tarda en abrir un PDF desde `\\Prime`.
 
+- **Los hallazgos sin verificar de las etapas 2 y 3.** Los dejó la revisión
+  automática detenida. Se revisan, uno por uno y sin agentes, cuando
+  arranque cada etapa:
+  - **calendario** (`app/services/agenda_conciliaciones.py`,
+    `static/v2/v2-calendario.js`):
+    - un Excel muy chico pero armado a propósito podría dejar al motor
+      ocupado al cargarlo;
+    - el Excel que se baja convierte en fórmula un texto que empiece con «=»;
+    - las mesas repetidas entre hojas no se quitarían, porque la clave
+      lleva un contador global;
+    - al editar una mesa se perdería el acta unida;
+    - una fecha con hora o con un espacio daría error 500;
+    - un valor infinito quedaría guardado y rompería el mes;
+    - una hoja con semanas incompletas cambiaría fechas sin avisar;
+  - **bandeja** (`app/services/bandeja_glosas.py`,
+    `app/api/routers/bandeja_glosas.py`, `static/v2/v2-bandeja.js`):
+    - la lista de soportes de Y: y el PDF del escrito se le entregarían a
+      quien no ve al paciente de esa glosa;
+    - la búsqueda por nombre de paciente quedaría en el historial del
+      navegador;
+    - un enlace armado podría hacer que la página llame otras rutas;
+    - la ficha muestra «En disputa» el valor completo aunque la glosa ya
+      esté cerrada.
+- **«Lo que vence primero» con glosas sin fecha.** Una glosa sin fecha de
+  recepción ni de radicación no tiene desde dónde contar el plazo. La lista
+  la pone al final, aunque su plazo guardado diga 0 o 2 días (también lo
+  señaló la revisión). Ordenarla bien pide decidir qué plazo vale para una
+  glosa sin fechas: es de Yesid.
+
 #### LO QUE SIGUE
 - Con el visto bueno de Yesid: la etapa 2 (el calendario de conciliaciones)
   con la maqueta `conciliaciones_motor_de_glosas_ia`, y otra vez fotos.
@@ -100,8 +146,11 @@ la siguiente». Las dos órdenes quedaron como PN-01, PN-02 y PN-03 en
   `v2-calendario.js`, `v2-bandeja.js`, `v2-pantallas.js`). Los dibujos del
   menú van dentro de la página (nada de internet salvo la letra, como la de
   siempre). Los temas de temporada y la recarga sola funcionan igual.
+- La búsqueda por nombre de paciente de `/bandeja-glosas` solo mira donde
+  el nombre se ve (`_ve_al_paciente`). El CSV de Inicio neutraliza las
+  fórmulas de Excel.
 - Pruebas nuevas: `test_calendario_de_conciliaciones.py` (43),
-  `test_agenda_conciliaciones.py` (8), `test_bandeja_de_glosas.py` (22),
+  `test_agenda_conciliaciones.py` (8), `test_bandeja_de_glosas.py` (23),
   `test_el_veredicto_se_guarda.py` (5) y la de `/v2` y `/clasica` en
   `test_pwa_endpoints.py`; `/v2` entró en las listas de páginas de las pruebas
   de pantalla.
