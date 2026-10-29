@@ -132,6 +132,24 @@ def importar_recepcion_page():
     return FileResponse("static/importar-recepcion.html", headers=_NO_STORE_HEADERS)
 
 
+@router.get("/v2")
+def pagina_nueva():
+    """La página nueva del motor (29-10-2026, docs/PLAN_NUEVO_ESQUEMA_PAGINA.md):
+    la bandeja con la ficha y el PDF del soporte, el calendario de
+    conciliaciones y el aspecto de las maquetas. Vive al lado de la de
+    siempre (/), que no cambia hasta que Yesid lo ordene (P-152)."""
+    return FileResponse("static/v2.html", headers=_NO_STORE_HEADERS)
+
+
+@router.get("/clasica")
+def pagina_de_siempre():
+    """La página de siempre también en /clasica (29-10-2026). Prepara el
+    cambio de la etapa 5 del plan: el día que Yesid lo ordene, / pasa a ser
+    la nueva y la de siempre sigue aquí, por si algo falta. Hoy / y /clasica
+    sirven la misma página."""
+    return FileResponse("static/index.html", headers=_NO_STORE_HEADERS)
+
+
 @router.get("/preauditoria")
 def preauditoria_page():
     """Módulo de Pre-auditoría SINAC: oficios recibidos, semáforo de plazo,

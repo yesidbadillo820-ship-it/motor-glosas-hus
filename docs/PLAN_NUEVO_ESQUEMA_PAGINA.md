@@ -320,6 +320,15 @@ un renglón por mesa, escrito a mano: «ENTIDAD - tipo - responsable».
 
 ## 5. Las etapas
 
+**Lo que ordenó Yesid el 29-10-2026, ya con el plan escrito**
+(`docs/DECISIONES_DEL_AUDITOR.md`, sección 5.10):
+- PN-01: «arranca la etapa 1 del plan Y TODAS LAS DEMAS».
+- PN-02: el aspecto es el de las maquetas de Google Stitch, que quedaron en
+  `docs/diseno_stitch_2026-10-29/` (PR #1036): una carpeta por pantalla, con su
+  foto y su HTML, y `DESIGN.md`. Las cifras y los textos los pone el motor.
+- PN-03: «Al terminar cada etapa, para y muéstrame las fotos antes de seguir
+  con la siguiente». Ninguna etapa empieza sin su visto bueno a la anterior.
+
 ### Etapa 0 — Lo que hay que tener a mano (una vez, sin código)
 
 - **0.1 Las maquetas, guardadas en el repositorio.** El docx que Yesid subió
@@ -752,8 +761,13 @@ Todo esto lo propuso Claude. Mientras Yesid no diga otra cosa, se hace lo de
 
 Se marca solo lo hecho **y probado**, con fecha y evidencia.
 
-- [ ] 0.1 Maquetas en `docs/maquetas_v2/` con su `LEEME.md`
-- [ ] 1 Armazón `/v2` e Inicio (fotos + caso real)
+- [x] 0.1 Maquetas en el repositorio — 29-10-2026: quedaron en
+  `docs/diseno_stitch_2026-10-29/` con su `README.md` y `DESIGN.md` (PR #1036,
+  las subió Yesid), no en `docs/maquetas_v2/`
+- [ ] 1 Armazón `/v2` e Inicio (fotos + caso real) — 29-10-2026: hecho en el
+  código con el diseño de Stitch, verificación local en VERDE y fotos con el
+  motor de prueba (bitácora `2026-10-29_1242_…`). Falta el visto bueno de
+  Yesid a las fotos (PN-03) y el caso real del PC
 - [ ] 2 Calendario: tabla, rutas y pantalla
 - [ ] 2 Calendario: carga de las 145 del Excel real, con totales que cuadran
 - [ ] 3.0 Ficha que se cae con `radicado_info` — arreglado en el código el 29-10 (`tests/test_api/test_la_ficha_de_la_glosa_con_radicado.py`); falta el caso real

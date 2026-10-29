@@ -428,6 +428,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
   reemplaza en claude.ai. *(26-10-2026 · chat de ese día)*
   - *Lo propuso Claude* (falta que lo confirme): no viajan los frentes
     personales ni las notas de la red del hospital, y la ventana es de 30 días.
+- **G-38 · Claude trabaja solo: sin agentes ni flujos de trabajo.** Durante la
+  etapa 1 de la página nueva, Claude lanzó un flujo de varios revisores. Las
+  palabras de Yesid: «Detén el flujo de agentes. De aquí en adelante trabaja
+  solo, sin agentes ni flujos de trabajo, para no gastar tanto cupo». → *Sin
+  preguntar:* Claude no lanza subagentes ni flujos de trabajo. La revisión y
+  las pruebas las hace él mismo en el chat. Si un trabajo de verdad lo
+  necesitara, primero lo propone con su costo (G-24) y espera la orden.
+  *(29-10-2026 · chat de ese día)*
 
 ### Ya no se hace (cambiado después)
 
@@ -2881,6 +2889,29 @@ preguntarle a los PDF (MP-09).
       letras (unas once hojas, medido con texto en mayúsculas), y el oficio lo
       dice.
 
+### 5.10 Página nueva (`/v2`)
+
+Plan: `docs/PLAN_NUEVO_ESQUEMA_PAGINA.md`. Lo pendiente de este frente está en
+la sección 7, «Página nueva».
+
+- **PN-01 · El plan arranca, con todas sus etapas.** Sus palabras: «arranca la
+  etapa 1 del plan Y TODAS LAS DEMAS». → *Sin preguntar:* se construye en
+  `/v2`, en el orden del plan (armazón e Inicio, calendario, bandeja, demás
+  pantallas). La página de siempre no se cambia sin su orden (P-152).
+  *(29-10-2026 · chat de ese día; resuelve P-144)*
+- **PN-02 · El aspecto es el de las maquetas de Google Stitch.** Sus palabras:
+  «el diseño de Stitch quedó en docs/diseno_stitch_2026-10-29/ (10 pantallas
+  con su foto, su HTML y DESIGN.md). Trae lo último de motor-glosas y sigue
+  ese diseño». → *Sin preguntar:* cada pantalla de `/v2` se arma con la forma,
+  los colores y las letras de su maqueta. Las cifras y los textos los pone el
+  motor: los de la maqueta son de ejemplo y algunos no son ciertos (lo dice el
+  `README.md` de esa carpeta). *(29-10-2026 · chat de ese día; PR #1036)*
+- **PN-03 · Después de cada etapa se para y se muestran las fotos.** Sus
+  palabras: «Al terminar cada etapa, para y muéstrame las fotos antes de seguir
+  con la siguiente». → *Sin preguntar:* al cerrar una etapa se le muestran las
+  fotos de la página (claro, oscuro, temas de temporada, celular) y no se
+  empieza la siguiente hasta que él diga. *(29-10-2026 · chat de ese día)*
+
 ### Ya no se hace (cambiado después)
 
 - AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
@@ -4587,6 +4618,9 @@ Claude; nada está aprobado.
   el armazón, el calendario, la bandeja, las demás pantallas y, al final, el
   cambio de página. *Mientras tanto:* ese orden. *(29-10-2026 · plan, secciones
   1 y 5 · decide Yesid)*
+  → *Yesid, 29-10-2026: «arranca la etapa 1 del plan Y TODAS LAS DEMAS». Pasó a
+  la sección 5.10 (PN-01), con PN-02 (el diseño de Stitch) y PN-03 (parar y
+  mostrar las fotos después de cada etapa).*
 - **P-145 · Calendario: ¿quién anota, cambia y quita mesas?** *Mientras
   tanto:* lo hace AUDITOR o más, como en la mesa de conciliación de hoy, y el
   VIEWER solo mira. Quitar no borra: la mesa queda con quién y cuándo, y se

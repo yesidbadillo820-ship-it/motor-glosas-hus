@@ -38,6 +38,7 @@ PAGINAS = [
     "importar-masiva.html",
     "presentacion-ia.html",
     "terapia-fisica-paciente-encamado.html",
+    "v2.html",
 ]
 
 
