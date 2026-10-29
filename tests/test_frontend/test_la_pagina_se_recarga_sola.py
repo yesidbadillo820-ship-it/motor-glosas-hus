@@ -1327,6 +1327,11 @@ async function escribirFecha(page, sel, mmddaaaa, hhmm) {
 }
 // Soltar un archivo de verdad (el evento «drop» de dispatchEvent es de mentiras).
 async function soltarArchivo(page, ctx, sel, ruta) {
+  // Se suelta donde la persona lo suelta: en la casilla, a la vista. Desde el
+  // 29-10-2026 el calendario de las mesas va arriba en «Conciliación» y la
+  // casilla de «Armar el acta» quedó más abajo: sin bajar, el archivo caía
+  // fuera de la ventana y la prueba no veía ningún archivo.
+  await page.locator(sel).scrollIntoViewIfNeeded();
   const caja = await page.locator(sel).boundingBox();
   const x = caja.x + caja.width / 2, y = caja.y + caja.height / 2;
   const cdp = await ctx.newCDPSession(page);
