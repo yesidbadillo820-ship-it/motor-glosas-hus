@@ -755,6 +755,13 @@
     });
     var selGestor = cont.querySelector('#inf-gestor');
     if (selGestor) llenarGestores(selGestor, f.gestor);
+    // La lista de entidades de arriba puede llegar después de abrir la pantalla.
+    var arriba = document.getElementById('v2-entidad');
+    var selEnt = cont.querySelector('#inf-entidad');
+    if (arriba && selEnt && selEnt.options.length !== arriba.options.length) {
+      selEnt.innerHTML = arriba.innerHTML;
+      selEnt.value = V2.entidad();
+    }
     cont.querySelector('#inf-conteo').textContent =
       V2.num(t.glosas) + (t.glosas === 1 ? ' glosa' : ' glosas') + ' · ' + V2.num(t.facturas) + (t.facturas === 1 ? ' factura' : ' facturas') +
       (d.alcance === 'mias' ? ' · solo las suyas' : '');
