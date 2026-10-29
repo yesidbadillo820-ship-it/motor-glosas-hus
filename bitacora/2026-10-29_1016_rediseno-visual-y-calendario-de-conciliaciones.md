@@ -75,6 +75,12 @@ Los servicios de cada glosa, con su CUPS y su descripción, están en la tabla d
 
 En lugar de la «probabilidad de éxito» inventada, la maqueta puede mostrar el LISTO o NO LISTO del motor, con sus motivos y su confianza.
 
+**Prompts para Google Stitch.** Yesid pidió cómo pedirle a Stitch un diseño «mil veces premium». Claude escribió `docs/PROMPTS_STITCH_REDISENO.md`, con un prompt para el sistema de diseño y nueve para las pantallas, todos con las reglas del motor:
+- sin sellos;
+- sin porcentajes de éxito;
+- códigos de la Res. 2284;
+- pesos y fechas en el formato del motor.
+
 #### PENDIENTE
 - Que Yesid diga si arranca el plan, y en qué chat. Claude le dio el costo estimado; un chat nuevo sale más barato.
 
