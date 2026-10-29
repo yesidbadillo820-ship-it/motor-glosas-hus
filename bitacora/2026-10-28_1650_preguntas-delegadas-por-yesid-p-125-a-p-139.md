@@ -33,18 +33,7 @@
 Quedaron anotadas en DECISIONES. No alcanzaron a aplicarse: Yesid pidió parar al llegar al 70 % del consumo semanal.
 
 #### PENDIENTE
-- **Aplicar P-45.** Se empezó en una copia aparte, sin subir nada. El cambio es corto:
-  1. en `glosa_service._fecha_del_servicio`, el RIPS va primero y la radicación o la recepción solo cuando no hay RIPS;
-  2. en `analizar`, `_fecha_servicio_cierta = _fecha_servicio if _rips_servicio is not None else None`, que se pasa como segundo dato a las dos llamadas de `con_la_fecha_que_falta` (la del segundo intento y la del recuadro);
-  3. la nota de «Revisado» dice «La fecha del servicio la tomé del RIPS del expediente: …», y no «no venía en el formulario».
-
-  Con eso fallan 20 pruebas que usan la radicación como «con la fecha». Hay que pasarlas al RIPS de mentira (`SimpleNamespace(fecha_ingreso=datetime(...), primera_fecha=...)` en `gs._fechas_del_rips`), revisando una por una que no se esconda un error. Son: `test_multi_codigo.py`, `test_revision_j_soat_pct.py`, `test_sin_fecha_no_se_afirma_el_contrato*.py`, `test_la_cuenta_soat_con_la_tabla_oficial.py`, `test_bateria_b5dd_citas.py`, `test_la_fecha_del_servicio_sale_del_rips.py`, `test_plantilla_uvb_y_aviso_anexos.py`, `test_prueba_a_mano_28_10_afirmar_sin_prueba.py` y `test_la_prueba_a_mano_del_28_10_papel_y_textos.py`.
-
-  Ojo: en el PC, sin el RIPS del expediente, van a subir los NO LISTO de las glosas de contrato y de tarifa. Es lo que Yesid decidió, pero hay que decírselo.
-- **Aplicar P-140:**
-  - la cita de la CO-G05 en `data/plantillas_hus_base.json`, con el texto oficial que ya está copiado en DECISIONES;
-  - la corrección en sitio de la CO-G05 vieja en `app/main.py`;
-  - después, el art. 8 al corpus (`normativa_completa.py`, «LEY 1751 DE 2015»), comprobando que no frene la paráfrasis «prohíbe fragmentar la atención».
+- **P-45 y P-140:** se aplicaron el 29-10 (bitácora `2026-10-29_0814_…`, MG-17).
 
 #### LO QUE SIGUE
 - Fusionar y volver a analizar en el PC una glosa de Salud Total por facturación, una SO del Dispensario y la glosa de tarifa del caso 2 de la prueba a mano (para ver que ya no sale el aviso del valor bajo).

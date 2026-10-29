@@ -95,14 +95,14 @@ class TestLaUvbNoSeAfirmaAOjo:
     def test_el_motor_le_pasa_la_fecha_del_servicio(self):
         """La llamada va con la fecha ya calculada, una sola vez por análisis
         (25-09-2026): hay otra prueba que mira una ventana fija de texto antes
-        de `tipo_glosa = "TA_TARIFA"`. La fecha es la del formulario y, sin
-        ella, la del RIPS del expediente."""
+        de `tipo_glosa = "TA_TARIFA"`. La fecha es la del RIPS del expediente y,
+        sin ella, la del formulario (P-45, 29-10-2026)."""
         motor = io.open("app/services/glosa_service.py", encoding="utf-8").read()
         i = motor.index("argumento_fijo = generar_texto_injustificada(")
         assert "fecha_hecho=_fecha_servicio," in motor[i : i + 300]
         assert "await asyncio.to_thread(_fecha_del_servicio, data)" in motor
         j = motor.index("def _fecha_del_servicio(data):")
-        helper = motor[j : j + 900]
+        helper = motor[j : j + 1800]
         assert 'getattr(data, "fecha_radicacion", None)' in helper
         assert 'getattr(data, "fecha_recepcion", None)' in helper
 

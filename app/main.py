@@ -1473,6 +1473,8 @@ async def lifespan(app: FastAPI):
                         # cambia por la versión del archivo cuando esta ya no lo
                         # trae. La SO-G09, que se funda en la sentencia, se queda
                         # como está: no se sirve (`FRASES_RETIRADAS_DEL_BANCO`).
+                        # 29-10-2026 (P-140): también la CO-G05 con la cita vieja
+                        # del art. 8 de la Ley 1751.
                         elif any(f in _arg_bd.upper() for f in _FRASES_RETIRADAS) and not any(
                             f in arg.upper() for f in _FRASES_RETIRADAS
                         ):

@@ -156,7 +156,11 @@ async def _analizar(monkeypatch, eps, glosa, escrito, casillas="", contratos_db=
     monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
     monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: [])
     monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
-    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
+    # P-45 (29-10-2026): la fecha del servicio sale del RIPS, no de la radicación.
+    from tests.test_services.rips_de_prueba import rips_de
+
+    _rips = rips_de(datos.get("fecha_radicacion"))
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: _rips)
     monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
     llamadas: list[tuple[str, str]] = []
 

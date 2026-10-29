@@ -74,6 +74,12 @@ def _analizar(client, db_session, monkeypatch, argumento: str, **datos):  # noqa
     monkeypatch.setattr(GlosaService, "_llamar_ia", _ia)
     base = dict(etapa="RESPUESTA", valor_aceptado="0", modo_respuesta="defender")
     base.update(datos)
+    # P-45 (29-10-2026): la fecha del servicio sale del RIPS, no de la radicación.
+    import app.services.glosa_service as _gs
+    from tests.test_services.rips_de_prueba import rips_de
+
+    _rips = rips_de(base.get("fecha_radicacion"))
+    monkeypatch.setattr(_gs, "_fechas_del_rips", lambda data: _rips)
     r = client.post("/analizar", data=base)
     assert r.status_code == 200, r.text[:300]
     g = db_session.query(GlosaRecord).order_by(GlosaRecord.id.desc()).first()
@@ -385,6 +391,12 @@ def _lo_que_recibe_la_ia(client, db_session, monkeypatch, **datos):  # noqa: F81
     monkeypatch.setattr(GlosaService, "_llamar_ia", _ia)
     base = dict(etapa="RESPUESTA", valor_aceptado="0", modo_respuesta="defender")
     base.update(datos)
+    # P-45 (29-10-2026): la fecha del servicio sale del RIPS, no de la radicación.
+    import app.services.glosa_service as _gs
+    from tests.test_services.rips_de_prueba import rips_de
+
+    _rips = rips_de(base.get("fecha_radicacion"))
+    monkeypatch.setattr(_gs, "_fechas_del_rips", lambda data: _rips)
     r = client.post("/analizar", data=base)
     assert r.status_code == 200, r.text[:300]
     return recibido

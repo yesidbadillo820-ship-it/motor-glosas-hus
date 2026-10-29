@@ -19,9 +19,9 @@ IA y, si insiste, deja el escrito NO LISTO, como con el cobro doble (MG-01).
 que arma `glosa_ia_prompts.get_contrato` cuando el formulario no trae fecha y el
 contrato de hoy ya terminó (`es_ficha_sin_fecha`) y, desde el 28-10-2026, la que
 marca `con_la_fecha_que_falta` cuando no hay ninguna fecha del servicio en una
-glosa de contrato o de tarifa, aunque el contrato de hoy siga vigente. Lo de la
-fecha de radicación como fecha del servicio es otra pregunta (P-45) y aquí no se
-toca.
+glosa de contrato o de tarifa, aunque el contrato de hoy siga vigente. La fecha
+de radicación o de recepción no es la del servicio (P-45, Yesid, 28-10-2026): con
+solo esa, la ficha también va marcada.
 
 Sí cuenta, aunque la oración traiga un NO: lo que la negación no toca. «EL VALOR
 FACTURADO NO SUPERA LA TARIFA PACTADA DE SOAT -15 %», «LA ENTIDAD NO APLICÓ EL
@@ -488,15 +488,18 @@ def con_la_fecha_que_falta(ficha, fecha_servicio, codigo: str = "", texto_glosa:
     la tarifa del contrato no se afirma sin esa fecha; MG-12: «Si el escrito afirma
     la vigencia o la tarifa del contrato, segundo intento y NO LISTO»).
 
-    Se marca solo si no hay NINGUNA fecha del servicio (ni la del formulario ni la
-    del RIPS: P-45 no se toca), si la ficha nombra un contrato y si la causal es de
-    contrato o de tarifa (`la_causal_toca_el_contrato`, la regla del BLOQUE 1).
+    Se marca solo si no hay fecha del servicio, si la ficha nombra un contrato y si
+    la causal es de contrato o de tarifa (`la_causal_toca_el_contrato`, la regla del BLOQUE 1).
     Devuelve una copia: la ficha del catálogo es la misma para todas las glosas. No
     cambia lo que recibe la IA ni el recuadro del papel; con la marca, el segundo
     intento, las redes del contrato y el freno del final tratan el escrito como sin
     fecha. Del recuadro, solo la casilla en la que la IA escribió «sin contrato»:
     dice «NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)» y no la tarifa pactada
     (`glosa_service`, al juntar los arreglos del 28-10-2026).
+
+    La fecha del servicio es solo la del RIPS. P-45, Yesid, 28-10-2026: «¿la fecha
+    de radicación vale como fecha del servicio? no». `glosa_service` pasa aquí
+    `_fecha_servicio_cierta`, que con solo la radicación o la recepción va en None.
     """
     if not isinstance(ficha, dict) or fecha_servicio is not None or es_ficha_sin_fecha(ficha):
         return ficha

@@ -47,6 +47,7 @@ from datetime import date
 import pytest
 
 from app.services.glosa_ia_prompts import NO_AFIRMAR_SIN_FECHA, get_contrato
+from tests.test_services.rips_de_prueba import rips_de
 
 # El texto del recuadro, escrito aquí y no importado: así los controles de abajo
 # corren también con el código de antes (2f9e0868) y se ve que no cambian.
@@ -294,7 +295,7 @@ class _SinExpediente:
         return {}
 
 
-async def _analizar(monkeypatch, glosa, escritos, fecha=None, casillas=""):
+async def _analizar(monkeypatch, glosa, escritos, fecha=None, casillas="", con_rips=True):
     """El motor completo; la IA contesta `escritos` en orden (el último se repite)."""
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
@@ -307,7 +308,10 @@ async def _analizar(monkeypatch, glosa, escritos, fecha=None, casillas=""):
     monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
     monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: [])
     monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
-    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
+    # P-45 (29-10-2026): la fecha del servicio sale del RIPS, no de la radicación.
+    # Con `con_rips=False`, la fecha va solo en la radicación.
+    _rips = rips_de(fecha) if con_rips else None
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: _rips)
     monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
     llamadas: list[str] = []
 
@@ -427,6 +431,17 @@ async def test_control_con_la_fecha_no_se_frena(monkeypatch):
     assert MOTIVO not in (res.motivos_bloqueo or [])
     contrato, _ = _recuadro(res.dictamen)
     assert CONTRATO_SIN_FECHA not in contrato
+
+
+@pytest.mark.asyncio
+async def test_p45_con_solo_la_radicacion_se_frena(monkeypatch):
+    """29-10-2026 — P-45. Yesid, 28-10-2026: «¿la fecha de radicación vale como fecha
+    del servicio? no». La misma fecha del control de arriba, pero solo en la
+    radicación y sin RIPS: el escrito que afirma el contrato queda NO LISTO."""
+    res, _ = await _analizar(
+        monkeypatch, TA_COMPENSAR, [ESCRITO_AFIRMA], fecha=date(2025, 6, 1), con_rips=False
+    )
+    assert MOTIVO in (res.motivos_bloqueo or [])
 
 
 @pytest.mark.asyncio

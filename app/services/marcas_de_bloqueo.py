@@ -199,6 +199,11 @@ MARCAS_DE_BLOQUEO = (
     # 29-09-2026 (GL-4675). El texto del 17-09 dice que lo facturado es
     # «EXACTAMENTE» el precio del Anexo No. 9. Si lo objetado no cuadra con ese
     # precio (más de una unidad, otro porcentaje), eso no está probado.
+    # 29-10-2026 (batería del 29-10, N17-2).
+    (
+        "EL ESCRITO NO PIDE EL LEVANTAMIENTO DE LA GLOSA",
+        "No le pide a la entidad el levantamiento de la glosa",
+    ),
     (
         "CONFIRME ESTE DATO ANTES DE RADICAR",
         "El escrito da por cierto un dato que el motor no pudo confirmar",

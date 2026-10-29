@@ -49,6 +49,7 @@ import pytest
 
 from app.services.contrato_sin_fecha import afirmaciones_del_contrato
 from app.services.glosa_ia_prompts import get_contrato
+from tests.test_services.rips_de_prueba import rips_de
 
 MOTIVO = "Afirma la vigencia o la tarifa del contrato sin la fecha del servicio"
 
@@ -266,7 +267,8 @@ async def _analizar(monkeypatch, glosa, escritos, eps="COMPENSAR", fecha=None, e
     monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
     monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: [])
     monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
-    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
+    # P-45 (29-10-2026): la fecha del servicio sale del RIPS, no de la radicación.
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: rips_de(fecha))
     monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
     llamadas: list[str] = []
 

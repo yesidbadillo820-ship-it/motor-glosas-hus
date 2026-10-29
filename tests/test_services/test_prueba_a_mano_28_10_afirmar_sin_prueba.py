@@ -35,6 +35,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from tests.test_services.rips_de_prueba import rips_de
 
 # ── Lo que pegó Yesid y lo que devolvió la IA (casos.md, 28-10-2026) ────────
 
@@ -136,7 +137,8 @@ def _motor(
     monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
     monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: [])
     monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
-    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
+    # P-45 (29-10-2026): la fecha del servicio sale del RIPS, no de la radicación.
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: rips_de(fecha_radicacion))
     monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
     recibido: list[tuple[str, str]] = []
     pendientes = list(respuestas)
