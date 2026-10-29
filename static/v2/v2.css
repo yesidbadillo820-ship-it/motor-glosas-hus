@@ -639,6 +639,49 @@ body.dark .v2-cal-festivo, body.dark .v2-cal-dia.festivo .v2-cal-num { color: #F
 .v2-cal-lado { display: grid; grid-template-columns: 1fr 300px; gap: 16px; align-items: start; }
 .v2-notas-mes textarea { width: 100%; min-height: 110px; }
 
+/* ── Radicación y plazos: lo radicado en Y: y en qué se convirtió ──────
+   El recorrido es lo que cuenta la historia: cuatro pasos en fila, unidos
+   por una flecha, del total radicado a lo que terminó en glosa,
+   ratificación o devolución. */
+.rd { margin-bottom: 8px; }
+.rd-avance { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; padding: 8px 10px; border-radius: var(--r); background: var(--bg-subtle); font-size: .88rem; }
+.rd-camino { list-style: none; margin: 0; padding: 4px 12px 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+.rd-paso {
+  position: relative; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--r);
+  background: var(--bg-subtle); border-top: 3px solid var(--rd-color, var(--st-azul)); min-width: 0;
+}
+.rd-paso + .rd-paso::before {
+  content: '›'; position: absolute; left: -17px; top: 50%; transform: translateY(-50%);
+  font-size: 1.6rem; line-height: 1; color: var(--text4);
+}
+.rd-azul { --rd-color: var(--st-azul); }
+.rd-ambar { --rd-color: var(--st-ambar); }
+.rd-morado { --rd-color: #7c3aed; }
+.rd-rojo { --rd-color: var(--st-rojo-fuerte); }
+body.dark .rd-morado { --rd-color: #c4b5fd; }
+.rd-paso-k { font-size: .8rem; font-weight: 600; color: var(--text2); }
+.rd-paso-n { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.02em; color: var(--rd-color); line-height: 1.15; }
+.rd-paso small { color: var(--text3); font-size: .78rem; line-height: 1.35; }
+.rd-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 0 12px 12px; }
+.rd-bloque { border: 1px solid var(--border); border-radius: var(--r); padding: 10px 12px; }
+.rd-bloque h3 { margin: 0 0 6px; font-size: .95rem; font-weight: 600; }
+.rd-bloque p { margin: 0 0 6px; font-size: .88rem; line-height: 1.45; }
+.rd-codigos { display: flex; flex-wrap: wrap; gap: 6px; }
+.rd-codigo { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: .82rem; padding: 2px 6px 2px 2px; border-radius: var(--r-sm); background: var(--bg-subtle); }
+.rd-sub { margin: 10px 0 4px !important; font-weight: 600; }
+.rd-lista { list-style: none; margin: 0; padding: 0; font-size: .85rem; }
+.rd-lista li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px dashed var(--border); }
+.rd-grupos { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 1100px) {
+  .rd-camino { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rd-paso:nth-child(3)::before { display: none; }
+  .rd-dos { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .rd-camino { grid-template-columns: 1fr; gap: 10px; }
+  .rd-paso + .rd-paso::before { display: none; }
+}
+
 /* ── Inicio: «Lo primero de hoy» (Yesid, 29-10-2026) ──────────────────
    Es lo único de la pantalla con voz propia: una lista en orden de
    urgencia, con una franja de color a la izquierda de cada renglón (rojo:
