@@ -47,6 +47,34 @@
 
 **Lo que tiene el motor hoy.** La tabla de conciliaciones (`ConciliacionRecord`) va atada a UNA glosa y no tiene enlace. Hay una consulta de próximas audiencias (`app/api/routers/admin.py`), pero no hay calendario. Una mesa del cronograma es de una entidad y abarca muchas facturas: el calendario necesita su propia tabla de mesas, que después se pueda unir a sus glosas y a su acta.
 
+**No es solo verse distinto: es otro esquema de trabajo.** Yesid, 29-10-2026, sobre la bandeja de la maqueta: «no es solo rediseño visual […] esto es un esquema totalmente diferente mas completo ya que trae hasta el nombre del usuario el tipo de procedimiento y hasta el pdf de soporte para volver a subirlo a la entidad». La bandeja de la maqueta trae, en una sola pantalla:
+- a la izquierda, la lista de glosas con factura, radicado, entidad y su NIT, paciente, servicio, código y valor;
+- a la derecha:
+  - la ficha del caso: paciente, documento, entidad, procedimiento y fecha de la glosa;
+  - lo facturado y lo glosado;
+  - el motivo de la entidad, entre comillas;
+  - el escrito ya armado, con sus normas;
+  - el PDF del soporte, para verlo, bajarlo y volver a subirlo al portal de la entidad.
+
+**Lo que el motor ya guarda de cada glosa (`GlosaRecord`):**
+- la factura y el radicado;
+- la entidad, el paciente y el código;
+- lo objetado y lo aceptado;
+- el estado y el escrito;
+- los días que quedan y el vencimiento;
+- el responsable y el gestor;
+- la confianza;
+- las fechas de radicación, recepción y entrega;
+- la decisión de la entidad y lo recuperado.
+
+Los servicios de cada glosa, con su CUPS y su descripción, están en la tabla de conceptos.
+
+**Lo que habría que agregar:**
+- lo facturado, si no viene en la glosa;
+- una ruta que entregue el PDF del soporte que el índice encontró en Y:, con su archivo y su página, para verlo y bajarlo. Hoy solo se bajan los soportes subidos a una mesa (`conciliacion.py`). Debe ser solo de lectura, y solo dentro de la carpeta de soportes.
+
+En lugar de la «probabilidad de éxito» inventada, la maqueta puede mostrar el LISTO o NO LISTO del motor, con sus motivos y su confianza.
+
 #### PENDIENTE
 - Que Yesid diga si arranca el plan, y en qué chat. Claude le dio el costo estimado; un chat nuevo sale más barato.
 
