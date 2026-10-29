@@ -81,6 +81,25 @@ En lugar de la «probabilidad de éxito» inventada, la maqueta puede mostrar el
 - códigos de la Res. 2284;
 - pesos y fechas en el formato del motor.
 
+**Lo que salió de Stitch (29-10).** Yesid subió el zip con las 10 pantallas. Quedaron en `docs/diseno_stitch_2026-10-29/` (con su README), así que no hay que volver a pedirlas.
+- **Cumplen lo pedido:**
+  - sin sellos ni porcentajes de éxito;
+  - el rol lo da la cuenta;
+  - los códigos son de la Res. 2284.
+- **La bandeja** trae todo lo que pidió Yesid:
+  - la ficha;
+  - el motivo de la entidad;
+  - el NO LISTO con sus motivos y lo que hay que completar;
+  - las normas verificadas;
+  - el escrito;
+  - los soportes con su archivo, su página, Ver y Descargar.
+- **El calendario** tiene los mismos tipos de mesa del Excel. Cada mesa tiene su enlace de Teams, y hay una lista de mesas sin acta.
+- **Lo que no se toma como cierto:**
+  - unas frases legales de ejemplo («Acuerdo 256 de 2001 derogado por la Res. 2284», «cobro ejecutivo según Ley 1438», «Dec. 4747 art. 14»);
+  - «canal cifrado TLS 1.3»;
+  - «hash SHA-256 verificado»;
+  - funciones que el motor no tiene, como «auto-vincular soporte».
+
 #### PENDIENTE
 - Que Yesid diga si arranca el plan, y en qué chat. Claude le dio el costo estimado; un chat nuevo sale más barato.
 

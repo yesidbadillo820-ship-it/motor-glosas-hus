@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+
+<html lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-tertiary-container": "#ff8e49", "inverse-primary": "#b6c4ff", "secondary-container": "#92f5a4", "secondary-fixed": "#95f8a7", "secondary-fixed-dim": "#79db8d", "inverse-surface": "#283044", "on-tertiary-fixed-variant": "#763300", "inverse-on-surface": "#eef0ff", "surface-container-highest": "#dae2fd", "on-primary": "#ffffff", "primary": "#00236f", "surface-dim": "#d2d9f4", "outline-variant": "#c5c5d3", "on-tertiary-fixed": "#331200", "on-secondary-container": "#007233", "on-error": "#ffffff", "outline": "#757682", "error-container": "#ffdad6", "on-primary-container": "#90a8ff", "on-primary-fixed": "#00164e", "primary-fixed": "#dce1ff", "surface": "#faf8ff", "tertiary-fixed": "#ffdbca", "on-primary-fixed-variant": "#264191", "on-secondary": "#ffffff", "surface-container": "#eaedff", "surface-variant": "#dae2fd", "on-background": "#131b2e", "surface-tint": "#4059aa", "on-surface-variant": "#444651", "on-surface": "#131b2e", "primary-fixed-dim": "#b6c4ff", "on-secondary-fixed-variant": "#005323", "on-error-container": "#93000a", "surface-container-low": "#f2f3ff", "on-tertiary": "#ffffff", "tertiary-fixed-dim": "#ffb68e", "surface-container-lowest": "#ffffff", "surface-container-high": "#e2e7ff", "tertiary-container": "#6c2e00", "background": "#faf8ff", "tertiary": "#4a1d00", "error": "#ba1a1a", "surface-bright": "#faf8ff", "on-secondary-fixed": "#00210a", "secondary": "#006d30", "primary-container": "#1e3a8a" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-md": "0.75rem", "space-lg": "1rem", "space-sm": "0.5rem", "space-xs": "0.25rem", "margin-compact": "1rem", "gutter": "1rem", "space-xl": "1.5rem", "gutter-dense": "0.5rem", "margin": "1.5rem" }, "fontFamily": { "headline-sm": ["Inter"], "body-sm": ["Inter"], "headline-lg": ["Inter"], "mono-currency": ["JetBrains Mono"], "headline-xl": ["Inter"], "mono-code": ["JetBrains Mono"], "label-xs": ["Inter"], "body-md": ["Inter"] }, "fontSize": { "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-sm": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-lg": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "mono-currency": ["13px", { "lineHeight": "18px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "headline-xl": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "mono-code": ["11px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "label-xs": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "400" }] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col flex-1 min-h-0"><div class="h-16 px-space-lg flex items-center justify-between bg-surface-container-low"><div class="flex items-center gap-space-sm min-w-0"><div class="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary shrink-0 font-headline-sm text-headline-sm">H</div><div class="flex flex-col min-w-0 leading-tight"><span class="font-headline-sm text-body-sm font-semibold text-primary truncate">E.S.E. HUS Bucaramanga</span><span class="font-mono-code text-mono-code text-on-surface-variant truncate">SINAC SC • Auditoría IA</span></div></div><button class="p-space-xs text-on-surface-variant hover:text-on-surface rounded hover:bg-surface-container-high transition-colors" type="button"><span class="material-symbols-outlined text-[18px]">menu_open</span></button></div><div class="px-space-md py-space-sm"><div class="px-space-sm py-space-xs rounded bg-surface-container-low flex items-center justify-between text-on-surface-variant"><span class="font-mono-code text-mono-code uppercase text-on-surface-variant">Res. 2284/2023 • Activa</span><span class="w-2 h-2 rounded-full bg-secondary"></span></div></div><nav class="flex-1 overflow-y-auto px-space-sm py-space-xs space-y-0.5" data-active-classes="bg-primary-container text-on-primary font-semibold"><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="inicio" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">grid_view</span><span>Inicio</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="bandeja-de-glosas" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">inbox</span><span>Bandeja de glosas</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-error-container text-on-error-container font-semibold">14 por vencer</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="analizar-glosa" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">neurology</span><span>Analizar glosa</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold">Nuevo</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="conciliaciones" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">handshake</span><span>Conciliaciones</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-surface-container-highest text-primary font-semibold">6 activas</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="objeciones-dgh" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">assignment_late</span><span>Objeciones DGH</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="pre-auditoria" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">fact_check</span><span>Pre-auditoría</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="contratos-y-tarifas" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">contract</span><span>Contratos y tarifas</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="informes" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">analytics</span><span>Informes</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="normatividad-resolucion-2284-de-2023" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">gavel</span><span class="truncate">Normatividad (Res. 2284)</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="configuracion" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">settings</span><span>Configuración</span></div></a></nav></div><div class="p-space-md bg-surface-container-low"><div class="rounded-lg bg-surface-container-lowest p-space-sm shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex items-center gap-space-xs text-on-surface-variant mb-1"><span class="material-symbols-outlined text-[15px] text-secondary">verified_user</span><span class="font-label-xs text-label-xs uppercase tracking-wider text-on-surface-variant">Sede Universitaria</span></div><p class="font-mono-code text-mono-code text-on-surface-variant">Desarrollado por SINAC SC SAS para E.S.E. HUS Bucaramanga.</p></div></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl z-40 shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 px-space-lg flex items-center justify-between gap-space-md"><div class="flex-1 max-w-xl"><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-space-md text-[18px] text-on-surface-variant">search</span><input class="w-full h-9 pl-10 pr-space-md bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-all" placeholder="Buscar por factura (ej. FE-84920), radicado, paciente o CUPS (ej. 890201)..." type="text"/></div></div><div class="flex items-center gap-space-md shrink-0"><div class="relative flex items-center"><label class="sr-only" for="eps-selector">Aseguradora</label><select class="h-9 px-space-md pr-8 bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none cursor-pointer" id="eps-selector"><option value="all">E.S.E. HUS - Todas las EPS</option><option value="nueva-eps">Nueva EPS</option><option value="sanitas">EPS Sanitas</option><option value="salud-total">Salud Total EPS</option><option value="famisanar">EPS Famisanar</option><option value="sura">EPS Sura</option></select><span class="material-symbols-outlined absolute right-2 text-[16px] text-on-surface-variant pointer-events-none">expand_more</span></div><div class="flex items-center gap-space-xs"><button class="relative p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Avisos reglamentarios" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-error ring-2 ring-surface-container-lowest"></span></button><button class="p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Alternar Tema Claro / Oscuro" type="button"><span class="material-symbols-outlined text-[20px]">light_mode</span></button></div><div class="flex items-center gap-space-md pl-space-sm"><div class="flex items-center gap-space-sm"><img alt="Profile" class="w-8 h-8 rounded-full object-cover shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDH11GlJFZhFPLHWMR_GKxgYGPDU8Vkz13hDFUnH63ovuPRXcg9bUyj0UJffnVQal8axfamvcPBPrw2kozKlbgiuVJ2-V5F2k65PFpMz9gv3vhUAhMTNDH5HpjR6zlX4lzbkWIJOo9rt-uoeRcHHQWF7wez1xrWlbx-WvI5pXtcXE5Gja02M-kEVzK6z-MWOMehMB7uQ3kWqo5Sevm5GbK9anNEsQ-NJRTlOQgte1c"/><div class="flex flex-col text-left leading-tight"><span class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Dra. Claudia R. Méndez</span><div class="flex items-center gap-1"><span class="font-label-xs text-label-xs text-on-surface-variant">Auditora Principal</span><label class="sr-only" for="role-fast-switch">Cambiar Rol</label><select class="bg-transparent font-mono-code text-mono-code text-primary font-medium focus:outline-none cursor-pointer p-0" id="role-fast-switch"><option value="auditor">Rol: Auditor</option><option value="coordinador">Rol: Coordinador</option><option value="consulta">Rol: Consulta</option></select></div></div></div></div></div></div></header><main class="relative pt-16 bg-surface w-full px-space-xl"><div class="flex flex-col w-full pb-space-xl">
+<!-- Active Navigation Sync for Shell (Objeciones DGH) -->
+<script>
+    (function() {
+      try {
+        const navLinks = document.querySelectorAll('aside nav a');
+        navLinks.forEach(link => {
+          if (link.getAttribute('data-path') === 'objeciones-dgh') {
+            link.classList.remove('text-on-surface-variant', 'hover:bg-surface-container', 'hover:text-on-surface');
+            link.classList.add('bg-primary-container', 'text-on-primary', 'font-semibold');
+            const icon = link.querySelector('.material-symbols-outlined');
+            if (icon) icon.classList.add('text-on-primary');
+          } else {
+            link.classList.remove('bg-primary-container', 'text-on-primary', 'font-semibold');
+          }
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    })();
+  </script>
+<!-- 1. Encabezado institucional & Metadatos -->
+<header class="w-full bg-surface-container-lowest rounded-xl p-space-lg shadow-sm mb-space-lg">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<div class="space-y-1">
+<div class="flex items-center gap-space-xs text-on-surface-variant">
+<span class="font-label-xs text-label-xs tracking-wider uppercase font-semibold text-primary">Subdirección Financiera y Gestión de Cartera</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<span class="font-label-xs text-label-xs tracking-wider uppercase font-semibold">Interoperabilidad Dinámica Gerencial (DGH)</span>
+</div>
+<div class="flex items-baseline gap-space-md flex-wrap">
+<h1 class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight">Objeciones DGH · Generador de archivo plano</h1>
+<span class="font-mono-code text-mono-code px-space-sm py-0.5 rounded bg-surface-container text-primary font-semibold">Módulo DGH Activo · v3.2</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant max-w-4xl">
+          Estructuración pericial del archivo plano de objeciones por factura y servicio hospitalario para cargue masivo en el ERP Dinámica Gerencial conforme al catálogo de glosas Res. 2284/2023 de Minsalud.
+        </p>
+</div>
+<div class="flex items-center gap-space-sm shrink-0 flex-wrap">
+<div class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-surface-container-low text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-secondary">verified</span>
+<span class="font-label-xs text-label-xs font-semibold">Plantilla oficial 16 columnas DGH</span>
+</div>
+<div class="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-1 rounded-lg">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">calendar_today</span>
+<label class="sr-only" for="dgh-period-selector">Período Fiscal DGH</label>
+<select class="bg-transparent font-mono-code text-mono-code text-primary font-medium focus:outline-none cursor-pointer pr-space-xs" id="dgh-period-selector">
+<option value="2024-11">Período: Noviembre 2024</option>
+<option value="2024-10">Período: Octubre 2024</option>
+<option value="2024-09">Período: Septiembre 2024</option>
+</select>
+</div>
+</div>
+</div>
+<!-- Stepper de avance pericial -->
+<div class="mt-space-lg pt-space-md bg-surface-container-low/50 rounded-lg p-space-md">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md relative">
+<!-- Paso 1 -->
+<div class="flex items-start gap-space-sm p-space-sm rounded-lg bg-surface-container-lowest shadow-sm">
+<div class="w-7 h-7 rounded-full bg-secondary text-on-secondary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1">
+<span class="font-label-xs text-label-xs uppercase font-semibold text-secondary">Paso 1 · Completado</span>
+</div>
+<p class="font-headline-sm text-body-sm font-semibold text-on-surface truncate">1. Cargar insumos</p>
+<p class="font-mono-code text-mono-code text-on-surface-variant truncate">2 archivos verificados (UTF-8)</p>
+</div>
+</div>
+<!-- Paso 2 -->
+<div class="flex items-start gap-space-sm p-space-sm rounded-lg bg-surface-container-lowest shadow-sm">
+<div class="w-7 h-7 rounded-full bg-secondary text-on-secondary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1">
+<span class="font-label-xs text-label-xs uppercase font-semibold text-secondary">Paso 2 · Completado</span>
+</div>
+<p class="font-headline-sm text-body-sm font-semibold text-on-surface truncate">2. Cruce y homologación</p>
+<p class="font-mono-code text-mono-code text-on-surface-variant truncate">1.402 asignados / 18 pendientes</p>
+</div>
+</div>
+<!-- Paso 3 -->
+<div class="flex items-start gap-space-sm p-space-sm rounded-lg bg-primary-container text-on-primary shadow-sm">
+<div class="w-7 h-7 rounded-full bg-on-primary text-primary flex items-center justify-center shrink-0 font-mono-code font-bold text-mono-code">
+            3
+          </div>
+<div class="min-w-0">
+<div class="flex items-center gap-1">
+<span class="font-label-xs text-label-xs uppercase font-semibold text-on-primary-container">Paso 3 · Acción requerida</span>
+</div>
+<p class="font-headline-sm text-body-sm font-semibold text-on-primary truncate">3. Revisión y descarga DGH</p>
+<p class="font-mono-code text-mono-code text-on-primary-container truncate">18 por sanear antes de exportar</p>
+</div>
+</div>
+</div>
+<!-- Progress Bar -->
+<div class="w-full bg-surface-container-high h-1.5 rounded-full mt-space-md overflow-hidden">
+<div class="bg-primary h-full rounded-full transition-all duration-500" style="width: 88%"></div>
+</div>
+</div>
+</header>
+<!-- 2. Sección del Paso 1: Insumos Cargados & Validación Sintáctica -->
+<section class="grid grid-cols-1 xl:grid-cols-2 gap-space-lg mb-space-lg">
+<!-- Card A: Lote Glosas EPS -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[22px]">table_chart</span>
+</div>
+<div>
+<span class="font-label-xs text-label-xs uppercase text-on-surface-variant font-semibold">Fuente Externa · Entidad Aseguradora</span>
+<h2 class="font-headline-sm text-headline-sm font-semibold text-on-surface">Lote de glosas de la entidad (XLSX / CSV)</h2>
+</div>
+</div>
+<span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold">Cargado</span>
+</div>
+<div class="bg-surface-container-low rounded-lg p-space-md mb-space-md">
+<div class="flex items-center justify-between mb-1">
+<span class="font-mono-code text-body-sm font-bold text-primary truncate">GLOSAS_NUEVA_EPS_LOTE_NOV2024.xlsx</span>
+<span class="font-mono-code text-mono-code text-on-surface-variant">4.2 MB</span>
+</div>
+<div class="grid grid-cols-2 gap-space-sm mt-space-sm">
+<div class="bg-surface-container-lowest p-space-xs px-space-sm rounded">
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase block">Registros objeción</span>
+<span class="font-mono-currency text-mono-currency font-bold text-on-surface">1.420 filas</span>
+</div>
+<div class="bg-surface-container-lowest p-space-xs px-space-sm rounded">
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase block">Valor total objetado</span>
+<span class="font-mono-currency text-mono-currency font-bold text-error">$ 348.600.000 COP</span>
+</div>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-between pt-space-xs text-on-surface-variant font-mono-code text-mono-code">
+<span class="flex items-center gap-1 text-secondary font-medium">
+<span class="material-symbols-outlined text-[15px]">check_circle</span> Separador ';' detectado
+        </span>
+<button class="hover:text-primary transition-colors flex items-center gap-1 text-body-sm">
+<span class="material-symbols-outlined text-[16px]">sync</span> Reemplazar archivo
+        </button>
+</div>
+</div>
+<!-- Card B: Export Facturación DGH -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[22px]">database</span>
+</div>
+<div>
+<span class="font-label-xs text-label-xs uppercase text-on-surface-variant font-semibold">Fuente Interna · ERP Hospitalario</span>
+<h2 class="font-headline-sm text-headline-sm font-semibold text-on-surface">Export maestro de facturación DGH (TXT / CSV)</h2>
+</div>
+</div>
+<span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold">Cargado</span>
+</div>
+<div class="bg-surface-container-low rounded-lg p-space-md mb-space-md">
+<div class="flex items-center justify-between mb-1">
+<span class="font-mono-code text-body-sm font-bold text-primary truncate">DGH_FAC_SERVICIOS_OCT_NOV_2024.csv</span>
+<span class="font-mono-code text-mono-code text-on-surface-variant">12.8 MB</span>
+</div>
+<div class="grid grid-cols-2 gap-space-sm mt-space-sm">
+<div class="bg-surface-container-lowest p-space-xs px-space-sm rounded">
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase block">Ítems con CC/Cuenta</span>
+<span class="font-mono-currency text-mono-currency font-bold text-on-surface">18.940 registros</span>
+</div>
+<div class="bg-surface-container-lowest p-space-xs px-space-sm rounded">
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase block">Integridad sintáctica</span>
+<span class="font-mono-code text-mono-code font-bold text-secondary">UTF-8 sin BOM (Válida)</span>
+</div>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-between pt-space-xs text-on-surface-variant font-mono-code text-mono-code">
+<span class="flex items-center gap-1 text-secondary font-medium">
+<span class="material-symbols-outlined text-[15px]">check_circle</span> 16 columnas DGH verificadas
+        </span>
+<button class="hover:text-primary transition-colors flex items-center gap-1 text-body-sm">
+<span class="material-symbols-outlined text-[16px]">sync</span> Reemplazar archivo
+        </button>
+</div>
+</div>
+</section>
+<!-- 3. Sección del Paso 2: Resumen Algorítmico y Muestra de Homologación -->
+<section class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm mb-space-lg">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md mb-space-md">
+<div>
+<div class="flex items-center gap-space-xs text-on-surface-variant mb-0.5">
+<span class="material-symbols-outlined text-[16px] text-primary">psychology</span>
+<span class="font-label-xs text-label-xs uppercase font-semibold">Motor de Clasificación y Cruce Pericial</span>
+</div>
+<h3 class="font-headline-lg text-headline-lg font-bold text-on-surface">Cruce algorítmico de facturas y servicios DGH</h3>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="font-mono-code text-mono-code px-space-sm py-1 rounded bg-surface-container text-on-surface font-semibold">
+          Total procesado: 1.420 renglones
+        </span>
+</div>
+</div>
+<!-- Triage Metric Cards -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md mb-space-lg">
+<div class="p-space-md rounded-lg bg-surface-container-low flex flex-col justify-between">
+<div class="flex items-center justify-between mb-space-xs">
+<span class="font-label-xs text-label-xs uppercase font-semibold text-on-surface-variant">Confianza Alta (Automático)</span>
+<span class="w-2.5 h-2.5 rounded-full bg-secondary"></span>
+</div>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-headline-xl text-headline-xl font-bold text-secondary">1.354</span>
+<span class="font-mono-code text-mono-code text-on-surface-variant font-medium">(95.3%)</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Coincidencia unívoca de factura, CUPS y centro de costo DGH.</p>
+</div>
+<div class="p-space-md rounded-lg bg-surface-container-low flex flex-col justify-between">
+<div class="flex items-center justify-between mb-space-xs">
+<span class="font-label-xs text-label-xs uppercase font-semibold text-on-surface-variant">Confianza Media (Probable)</span>
+<span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+</div>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-headline-xl text-headline-xl font-bold text-tertiary-container">48</span>
+<span class="font-mono-code text-mono-code text-on-surface-variant font-medium">(3.4%)</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Homologación por fecha de estancia y valor unitario del servicio.</p>
+</div>
+<div class="p-space-md rounded-lg bg-error-container/40 flex flex-col justify-between">
+<div class="flex items-center justify-between mb-space-xs">
+<span class="font-label-xs text-label-xs uppercase font-bold text-on-error-container">Atención prioritaria</span>
+<span class="w-2.5 h-2.5 rounded-full bg-error"></span>
+</div>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-headline-xl text-headline-xl font-bold text-error">18</span>
+<span class="font-mono-code text-mono-code text-on-error-container font-semibold">(1.3% para revisar)</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-error-container mt-1">Factura multifactorial con múltiples servicios facturados simultáneos.</p>
+</div>
+</div>
+<!-- Muestra rápida de cruce general (colapsable visual) -->
+<div class="rounded-lg bg-surface-container-low overflow-hidden">
+<div class="px-space-md py-space-sm bg-surface-container flex items-center justify-between">
+<span class="font-label-xs text-label-xs font-semibold uppercase text-on-surface">Muestra de homologación DGH (Lote procesado)</span>
+<span class="font-mono-code text-mono-code text-on-surface-variant">Mostrando 4 de 1.354 asignados automáticamente</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left font-body-sm">
+<thead>
+<tr class="bg-surface-container-high/60 font-label-xs text-label-xs uppercase text-on-surface-variant">
+<th class="px-space-md py-space-xs font-semibold">Factura DGH</th>
+<th class="px-space-md py-space-xs font-semibold">Código Glosa (2284)</th>
+<th class="px-space-md py-space-xs font-semibold text-right">Valor Objetado</th>
+<th class="px-space-md py-space-xs font-semibold">Servicio DGH Asignado</th>
+<th class="px-space-md py-space-xs font-semibold">Código CTNCENCOS</th>
+<th class="px-space-md py-space-xs font-semibold text-center">Nivel Confianza</th>
+</tr>
+</thead>
+<tbody class="divide-y-0 text-body-sm font-body-sm">
+<tr class="hover:bg-surface-container-lowest transition-colors">
+<td class="px-space-md py-2 font-mono-code font-bold text-primary">FE-84102</td>
+<td class="px-space-md py-2"><span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-semibold">TA0201</span></td>
+<td class="px-space-md py-2 text-right font-mono-currency font-medium">$ 1.840.000</td>
+<td class="px-space-md py-2 text-on-surface font-medium">UCI Adultos · Intensivo</td>
+<td class="px-space-md py-2 font-mono-code text-on-surface-variant">CC-102-UCIA</td>
+<td class="px-space-md py-2 text-center">
+<span class="inline-flex items-center gap-1 font-mono-code text-mono-code px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> Alta (99.4%)
+                </span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-lowest transition-colors">
+<td class="px-space-md py-2 font-mono-code font-bold text-primary">FE-84115</td>
+<td class="px-space-md py-2"><span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-semibold">SO0101</span></td>
+<td class="px-space-md py-2 text-right font-mono-currency font-medium">$ 450.000</td>
+<td class="px-space-md py-2 text-on-surface font-medium">Laboratorio Clínico Central</td>
+<td class="px-space-md py-2 font-mono-code text-on-surface-variant">CC-304-LAB</td>
+<td class="px-space-md py-2 text-center">
+<span class="inline-flex items-center gap-1 font-mono-code text-mono-code px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> Alta (98.1%)
+                </span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-lowest transition-colors">
+<td class="px-space-md py-2 font-mono-code font-bold text-primary">FE-84220</td>
+<td class="px-space-md py-2"><span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-semibold">FA0201</span></td>
+<td class="px-space-md py-2 text-right font-mono-currency font-medium">$ 3.120.500</td>
+<td class="px-space-md py-2 text-on-surface font-medium">Farmacia Hospitalaria / Insumos</td>
+<td class="px-space-md py-2 font-mono-code text-on-surface-variant">CC-501-FARM</td>
+<td class="px-space-md py-2 text-center">
+<span class="inline-flex items-center gap-1 font-mono-code text-mono-code px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> Alta (97.0%)
+                </span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-lowest transition-colors">
+<td class="px-space-md py-2 font-mono-code font-bold text-primary">FE-84305</td>
+<td class="px-space-md py-2"><span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-semibold">AU0101</span></td>
+<td class="px-space-md py-2 text-right font-mono-currency font-medium">$ 890.000</td>
+<td class="px-space-md py-2 text-on-surface font-medium">Cirugía General / Pabellón Quirúrgico</td>
+<td class="px-space-md py-2 font-mono-code text-on-surface-variant">CC-201-QX</td>
+<td class="px-space-md py-2 text-center">
+<span class="inline-flex items-center gap-1 font-mono-code text-mono-code px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span> Media (84.2%)
+                </span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- 4. Sección Prioritaria: Paso 3 - Hoja REVISAR & Discrepancias -->
+<section class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm mb-space-lg">
+<!-- Banner de Advertencia Técnica -->
+<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-space-md p-space-md rounded-lg bg-surface-container-low mb-space-lg">
+<div class="flex items-start gap-space-sm">
+<span class="material-symbols-outlined text-[24px] text-error shrink-0 mt-0.5">report_problem</span>
+<div>
+<h4 class="font-headline-sm text-body-sm font-bold text-on-surface">Hoja REVISAR · Asignación pericial pendiente</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            18 renglones de la glosa requieren asignación manual de servicio para garantizar que no exista ninguna celda vacía antes de exportar a Dinámica Gerencial.
+          </p>
+</div>
+</div>
+<div class="flex items-center gap-space-xs shrink-0">
+<button class="px-space-md py-1.5 rounded bg-surface-container-high hover:bg-surface-container-highest text-primary font-body-sm text-body-sm font-semibold transition-colors flex items-center gap-1" id="btn-auto-assign">
+<span class="material-symbols-outlined text-[16px]">auto_fix_high</span> Aplicar sugerencia IA en todos
+        </button>
+</div>
+</div>
+<!-- Tabla Interactiva de la Hoja REVISAR -->
+<div class="rounded-lg bg-surface-container-low overflow-hidden mb-space-lg">
+<div class="overflow-x-auto">
+<table class="w-full text-left font-body-sm" id="discrepancy-table">
+<thead>
+<tr class="bg-surface-container text-on-surface-variant font-label-xs text-label-xs uppercase">
+<th class="px-space-md py-space-sm font-semibold">No. Factura &amp; Radicado</th>
+<th class="px-space-md py-space-sm font-semibold">Paciente (Res. 1995)</th>
+<th class="px-space-md py-space-sm font-semibold">Concepto / CUPS Objetado</th>
+<th class="px-space-md py-space-sm font-semibold text-right">Valor Objetado (COP)</th>
+<th class="px-space-md py-space-sm font-semibold min-w-[280px]">Servicio Asignado en DGH</th>
+<th class="px-space-md py-space-sm font-semibold text-center">Estado</th>
+</tr>
+</thead>
+<tbody class="divide-y-0 font-body-sm">
+<!-- Fila 1 -->
+<tr class="hover:bg-surface-container-lowest transition-colors group">
+<td class="px-space-md py-space-sm">
+<div class="font-mono-code font-bold text-primary">FE-84920</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">RAD-2024-91044</div>
+</td>
+<td class="px-space-md py-space-sm">
+<div class="text-on-surface font-medium truncate max-w-[150px]">C.M.A. · CC ***542</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">Hosp. General Cama 312</div>
+</td>
+<td class="px-space-md py-space-sm">
+<div class="font-medium text-on-surface">890201 · Consulta especializada</div>
+<div class="font-mono-code text-mono-code text-error font-medium">Glosa: SO0101 (Sin soporte)</div>
+</td>
+<td class="px-space-md py-space-sm text-right font-mono-currency font-bold text-on-surface">
+                $ 185.000
+              </td>
+<td class="px-space-md py-space-sm">
+<select class="w-full h-8 px-space-xs rounded bg-surface-container-lowest text-on-surface font-body-sm text-body-sm focus:outline-none focus:bg-surface-container-lowest cursor-pointer shadow-sm row-select" data-row-id="1">
+<option disabled="" selected="" value="">Seleccionar servicio de la factura...</option>
+<option value="105">Urgencias Adultos (CC-105-URG)</option>
+<option value="301">Consulta Externa Especializada (CC-301-CEXT)</option>
+<option value="102">UCI Adultos (CC-102-UCIA)</option>
+</select>
+</td>
+<td class="px-space-md py-space-sm text-center">
+<span class="status-badge inline-flex items-center gap-1 font-mono-code text-mono-code px-2 py-0.5 rounded bg-error-container text-on-error-container font-semibold" data-badge-id="1">
+<span class="material-symbols-outlined text-[13px]">warning</span> Requiere selección
+                </span>
+</td>
+</tr>
+<!-- Fila 2 -->
+<tr class="hover:bg-surface-container-lowest transition-colors group">
+<td class="px-space-md py-space-sm">
+<div class="font-mono-code font-bold text-primary">FE-84955</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">RAD-2024-91089</div>
+</td>
+<td class="px-space-md py-space-sm">
+<div class="text-on-surface font-medium truncate max-w-[150px]">L.P.S. · TI ***891</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">Pabellón Pediátrico</div>
+</td>
+<td class="px-space-md py-space-sm">
+<div class="font-medium text-on-surface">391100 · Cateterismo periférico</div>
+<div class="font-mono-code text-mono-code text-error font-medium">Glosa: TA0201 (Tarifa pactada)</div>
+</td>
+<td class="px-space-md py-space-sm text-right font-mono-currency font-bold text-on-surface">
+                $ 420.000
+              </td>
+<td class="px-space-md py-space-sm">
+<select class="w-full h-8 px-space-xs rounded bg-surface-container-lowest text-on-surface font-body-sm text-body-sm focus:outline-none cursor-pointer shadow-sm row-select" data-row-id="2">
+<option disabled="" value="">Seleccionar servicio de la factura...</option>
+<option selected="" value="201">Pabellón Quirúrgico Central (CC-201-QX)</option>
+<option value="103">UCI Pediátrica (CC-103-UCIP)</option>
+<option value="105">Urgencias Pediátricas (CC-105-UPED)</option>
+</select>
+</td>
+<td class="px-space-md py-space-sm text-center">
+<span class="status-badge inline-flex items-center gap-1 font-mono-code text-mono-code px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold" data-badge-id="2">
+<span class="material-symbols-outlined text-[13px]">check</span> Asignado ✓
+                </span>
+</td>
+</tr>
+<!-- Fila 3 -->
+<tr class="hover:bg-surface-container-lowest transition-colors group">
+<td class="px-space-md py-space-sm">
+<div class="font-mono-code font-bold text-primary">FE-85012</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">RAD-2024-91211</div>
+</td>
+<td class="px-space-md py-space-sm">
+<div class="text-on-surface font-medium truncate max-w-[150px]">J.F.G. · CC ***102</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">UCI Coronaria</div>
+</td>
+<td class="px-space-md py-space-sm">
+<div class="font-medium text-on-surface">992101 · Oxigenoterapia continua</div>
+<div class="font-mono-code text-mono-code text-error font-medium">Glosa: AU0101 (Sin autorización)</div>
+</td>
+<td class="px-space-md py-space-sm text-right font-mono-currency font-bold text-on-surface">
+                $ 1.150.000
+              </td>
+<td class="px-space-md py-space-sm">
+<select class="w-full h-8 px-space-xs rounded bg-surface-container-lowest text-on-surface font-body-sm text-body-sm focus:outline-none cursor-pointer shadow-sm row-select" data-row-id="3">
+<option disabled="" selected="" value="">Seleccionar servicio de la factura...</option>
+<option value="102">UCI Adultos / Coronaria (CC-102-UCIA)</option>
+<option value="204">Terapia Respiratoria (CC-204-TR)</option>
+<option value="105">Urgencias Médicas (CC-105-URG)</option>
+</select>
+</td>
+<td class="px-space-md py-space-sm text-center">
+<span class="status-badge inline-flex items-center gap-1 font-mono-code text-mono-code px-2 py-0.5 rounded bg-error-container text-on-error-container font-semibold" data-badge-id="3">
+<span class="material-symbols-outlined text-[13px]">warning</span> Requiere selección
+                </span>
+</td>
+</tr>
+<!-- Fila 4 -->
+<tr class="hover:bg-surface-container-lowest transition-colors group">
+<td class="px-space-md py-space-sm">
+<div class="font-mono-code font-bold text-primary">FE-85140</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">RAD-2024-91304</div>
+</td>
+<td class="px-space-md py-space-sm">
+<div class="text-on-surface font-medium truncate max-w-[150px]">M.T.R. · CC ***778</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">Sala de Partos</div>
+</td>
+<td class="px-space-md py-space-sm">
+<div class="font-medium text-on-surface">541101 · Laparoscopia diagnóstica</div>
+<div class="font-mono-code text-mono-code text-error font-medium">Glosa: SO0101 (Soporte incompleto)</div>
+</td>
+<td class="px-space-md py-space-sm text-right font-mono-currency font-bold text-on-surface">
+                $ 2.480.000
+              </td>
+<td class="px-space-md py-space-sm">
+<select class="w-full h-8 px-space-xs rounded bg-surface-container-lowest text-on-surface font-body-sm text-body-sm focus:outline-none cursor-pointer shadow-sm row-select" data-row-id="4">
+<option disabled="" selected="" value="">Seleccionar servicio de la factura...</option>
+<option value="302">Sala de Partos y Ginecología (CC-302-GIN)</option>
+<option value="201">Quirófano Central (CC-201-QX)</option>
+<option value="101">Hospitalización Ginecológica (CC-101-HOSP)</option>
+</select>
+</td>
+<td class="px-space-md py-space-sm text-center">
+<span class="status-badge inline-flex items-center gap-1 font-mono-code text-mono-code px-2 py-0.5 rounded bg-error-container text-on-error-container font-semibold" data-badge-id="4">
+<span class="material-symbols-outlined text-[13px]">warning</span> Requiere selección
+                </span>
+</td>
+</tr>
+<!-- Fila 5 -->
+<tr class="hover:bg-surface-container-lowest transition-colors group">
+<td class="px-space-md py-space-sm">
+<div class="font-mono-code font-bold text-primary">FE-85219</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">RAD-2024-91410</div>
+</td>
+<td class="px-space-md py-space-sm">
+<div class="text-on-surface font-medium truncate max-w-[150px]">A.B.V. · CC ***429</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">Observación Urgencias</div>
+</td>
+<td class="px-space-md py-space-sm">
+<div class="font-medium text-on-surface">903841 · Perfil lipídico y enzimas</div>
+<div class="font-mono-code text-mono-code text-error font-medium">Glosa: FA0201 (Doble facturación)</div>
+</td>
+<td class="px-space-md py-space-sm text-right font-mono-currency font-bold text-on-surface">
+                $ 96.000
+              </td>
+<td class="px-space-md py-space-sm">
+<select class="w-full h-8 px-space-xs rounded bg-surface-container-lowest text-on-surface font-body-sm text-body-sm focus:outline-none cursor-pointer shadow-sm row-select" data-row-id="5">
+<option disabled="" value="">Seleccionar servicio de la factura...</option>
+<option selected="" value="304">Laboratorio Clínico Central (CC-304-LAB)</option>
+<option value="105">Urgencias Adultos (CC-105-URG)</option>
+</select>
+</td>
+<td class="px-space-md py-space-sm text-center">
+<span class="status-badge inline-flex items-center gap-1 font-mono-code text-mono-code px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold" data-badge-id="5">
+<span class="material-symbols-outlined text-[13px]">check</span> Asignado ✓
+                </span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Pagination/Summary bar -->
+<div class="px-space-md py-space-sm bg-surface-container flex items-center justify-between text-on-surface-variant font-mono-code text-mono-code">
+<span>Mostrando 5 de 18 renglones con discrepancia</span>
+<div class="flex items-center gap-space-xs">
+<button class="px-2 py-1 rounded bg-surface-container-lowest text-on-surface disabled:opacity-50" disabled="">Anterior</button>
+<span class="px-2 py-1 rounded bg-primary text-on-primary font-bold">1</span>
+<button class="px-2 py-1 rounded bg-surface-container-lowest text-on-surface">2</button>
+<button class="px-2 py-1 rounded bg-surface-container-lowest text-on-surface">3</button>
+<button class="px-2 py-1 rounded bg-surface-container-lowest text-on-surface">Siguiente</button>
+</div>
+</div>
+</div>
+<!-- Reglas Fijas DGH & Descargas Finales en Bento Split -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
+<!-- Sección B: Reglas Fijas de Importación (7 columnas) -->
+<div class="lg:col-span-7 bg-surface-container-low rounded-lg p-space-md flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px] text-secondary">fact_check</span>
+<h5 class="font-headline-sm text-body-sm font-bold text-on-surface">Lista de verificación de reglas fijas DGH</h5>
+</div>
+<span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold">4 / 4 Conformes</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-space-md">
+            Parámetros de integridad estructural exigidos por el cargador masivo de Dinámica Gerencial para evitar caídas de base de datos o inconsistencias contables:
+          </p>
+<div class="space-y-space-xs font-body-sm">
+<!-- Regla 1 -->
+<div class="flex items-start gap-space-sm p-space-xs bg-surface-container-lowest rounded">
+<span class="material-symbols-outlined text-[18px] text-secondary shrink-0 mt-0.5">check_circle</span>
+<div class="min-w-0 flex-1">
+<span class="font-mono-code text-mono-code font-bold text-primary">1. CTNCENCOS vacía</span>
+<span class="text-on-surface font-body-sm block">El código técnico centro de costo secundario se preserva sin caracteres nulos ni espacios inválidos conforme a la especificación de interfaz DGH.</span>
+</div>
+</div>
+<!-- Regla 2 -->
+<div class="flex items-start gap-space-sm p-space-xs bg-surface-container-lowest rounded">
+<span class="material-symbols-outlined text-[18px] text-secondary shrink-0 mt-0.5">check_circle</span>
+<div class="min-w-0 flex-1">
+<span class="font-mono-code text-mono-code font-bold text-primary">2. Ninguna celda de servicio vacía</span>
+<span class="text-on-surface font-body-sm block">100% de los 1.420 renglones con servicio DGH debidamente parametrizado (incluyendo los 18 resueltos en la mesa pericial).</span>
+</div>
+</div>
+<!-- Regla 3 -->
+<div class="flex items-start gap-space-sm p-space-xs bg-surface-container-lowest rounded">
+<span class="material-symbols-outlined text-[18px] text-secondary shrink-0 mt-0.5">check_circle</span>
+<div class="min-w-0 flex-1">
+<span class="font-mono-code text-mono-code font-bold text-primary">3. Código de glosa limpio</span>
+<span class="text-on-surface font-body-sm block">Sin caracteres especiales, tildes, saltos de línea ni espacios ocultos; estricto formato alfanumérico Res. 2284/2023 (<code class="font-mono-code text-primary">TA0201</code>, <code class="font-mono-code text-primary">SO0101</code>, <code class="font-mono-code text-primary">AU0101</code>).</span>
+</div>
+</div>
+<!-- Regla 4 -->
+<div class="flex items-start gap-space-sm p-space-xs bg-surface-container-lowest rounded">
+<span class="material-symbols-outlined text-[18px] text-secondary shrink-0 mt-0.5">check_circle</span>
+<div class="min-w-0 flex-1">
+<span class="font-mono-code text-mono-code font-bold text-primary">4. 100 % de renglones con valores sin cambiar</span>
+<span class="text-on-surface font-body-sm block">Integridad monetaria y de cantidades inalterada frente al archivo original de la EPS (<span class="font-mono-currency font-semibold text-primary">$ 348.600.000 COP</span> coincidentes al centavo).</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Sección C: Centro de Exportación y Descarga (5 columnas) -->
+<div class="lg:col-span-5 bg-surface-container p-space-md rounded-lg flex flex-col justify-between">
+<div>
+<span class="font-label-xs text-label-xs uppercase font-semibold text-primary block mb-1">Cierre de Proceso &amp; Exportación</span>
+<h5 class="font-headline-sm text-body-sm font-bold text-on-surface mb-1">Archivos de interfaz listos</h5>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-space-md">
+            Los archivos generados cumplen la especificación de delimitación requerida por el módulo de gestión de cartera DGH del HUS.
+          </p>
+<!-- Status Box -->
+<div class="bg-surface-container-lowest p-space-sm rounded-lg mb-space-md">
+<div class="flex items-center gap-space-xs text-secondary font-mono-code text-mono-code font-bold mb-1">
+<span class="material-symbols-outlined text-[16px]">task_alt</span> LISTO PARA IMPORTACIÓN MASIVA
+            </div>
+<p class="font-mono-code text-mono-code text-on-surface-variant">
+              Hash SHA-256: e8b94f...92a1c · 1.420 registros validados
+            </p>
+</div>
+</div>
+<div class="space-y-space-xs">
+<!-- Botón Primario: Archivo Plano DGH -->
+<button class="w-full h-11 px-space-md bg-primary hover:bg-primary-container text-on-primary rounded-lg font-headline-sm text-body-sm font-semibold transition-all flex items-center justify-between shadow-sm" id="btn-export-dgh">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[20px]">download</span>
+<span>Descargar OBJECIONES (16 columnas)</span>
+</div>
+<span class="font-mono-code text-mono-code px-1.5 py-0.5 rounded bg-surface-container-lowest/20 text-on-primary uppercase">.txt DGH</span>
+</button>
+<!-- Botón Secundario: Cruce Excel Respaldo -->
+<button class="w-full h-10 px-space-md bg-surface-container-lowest hover:bg-surface-container-low text-on-surface rounded-lg font-body-sm text-body-sm font-semibold transition-all flex items-center justify-between shadow-sm" id="btn-export-backup">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px] text-secondary">table_view</span>
+<span>Descargar CRUCE (respaldo pericial)</span>
+</div>
+<span class="font-mono-code text-mono-code text-on-surface-variant">.xlsx (auditable)</span>
+</button>
+<!-- Opciones Rápidas / Log -->
+<div class="flex items-center justify-between pt-space-xs">
+<button class="text-on-surface-variant hover:text-primary font-mono-code text-mono-code flex items-center gap-1 transition-colors" id="btn-view-log">
+<span class="material-symbols-outlined text-[14px]">terminal</span> Ver log de ejecución
+            </button>
+<button class="text-on-surface-variant hover:text-primary font-mono-code text-mono-code flex items-center gap-1 transition-colors" id="btn-copy-clipboard">
+<span class="material-symbols-outlined text-[14px]">content_copy</span> Copiar encabezados DGH
+            </button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Interactive Modal: Terminal Log Preview (Hidden by default) -->
+<div class="hidden fixed inset-0 bg-inverse-surface/40 backdrop-blur-sm z-50 flex items-center justify-center p-space-md" id="modal-log">
+<div class="bg-surface-container-lowest rounded-xl max-w-2xl w-full p-space-lg shadow-xl">
+<div class="flex items-center justify-between pb-space-sm mb-space-sm bg-surface-container-low p-space-sm rounded-lg">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px] text-primary">terminal</span>
+<span class="font-headline-sm text-body-sm font-bold text-on-surface">Consola de Homologación DGH v3.2</span>
+</div>
+<button class="text-on-surface-variant hover:text-on-surface" id="btn-close-log">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<div class="bg-inverse-surface text-inverse-on-surface font-mono-code text-mono-code p-space-md rounded-lg h-64 overflow-y-auto space-y-1">
+<p class="text-secondary-fixed">[2024-11-20 14:32:01] INICIANDO PARSER: GLOSAS_NUEVA_EPS_LOTE_NOV2024.xlsx ... OK</p>
+<p class="text-inverse-on-surface">[2024-11-20 14:32:02] PARSER DGH: 18.940 registros indexados en memoria.</p>
+<p class="text-inverse-on-surface">[2024-11-20 14:32:04] MATRIZ CUPS &amp; FACTURAS: Ejecutando cruce con modelo Res. 2284.</p>
+<p class="text-secondary-fixed">[2024-11-20 14:32:08] HOMOLOGACIÓN ALTA: 1.354 renglones asociados a CC de Dinámica Gerencial.</p>
+<p class="text-tertiary-fixed">[2024-11-20 14:32:09] HOMOLOGACIÓN MEDIA: 48 renglones asociados por correlación horaria.</p>
+<p class="text-error-container">[2024-11-20 14:32:10] DISCREPANCIAS: 18 renglones derivados a la hoja REVISAR.</p>
+<p class="text-secondary-fixed">[2024-11-20 14:32:12] SANEAMIENTO PERICIAL: Regla CTNCENCOS validada. Sin saltos de línea.</p>
+<p class="text-on-primary-container">[2024-11-20 14:32:15] ARCHIVO DGH_OBJECIONES_NOV2024.txt estructurado listo para exportar.</p>
+</div>
+<div class="mt-space-md flex justify-end">
+<button class="px-space-md py-1.5 bg-primary text-on-primary rounded font-body-sm text-body-sm font-semibold" id="btn-modal-done">Cerrar registro</button>
+</div>
+</div>
+</div>
+<!-- Toast Notifier for Micro-interactions -->
+<div class="fixed bottom-6 right-6 bg-inverse-surface text-inverse-on-surface px-space-md py- space-sm rounded-lg shadow-xl font-body-sm text-body-sm flex items-center gap-space-sm opacity-0 transition-opacity duration-300 pointer-events-none z-50" id="toast-notify">
+<span class="material-symbols-outlined text-[18px] text-secondary" id="toast-icon">check_circle</span>
+<span id="toast-msg">Mensaje del sistema</span>
+</div>
+<!-- Micro-interactions Script -->
+<script>
+    (function() {
+      // Toast utility
+      function showToast(message, icon = 'check_circle') {
+        const toast = document.getElementById('toast-notify');
+        const msg = document.getElementById('toast-msg');
+        const icn = document.getElementById('toast-icon');
+        if (toast && msg && icn) {
+          msg.textContent = message;
+          icn.textContent = icon;
+          toast.classList.remove('opacity-0', 'pointer-events-none');
+          toast.classList.add('opacity-100');
+          setTimeout(() => {
+            toast.classList.remove('opacity-100');
+            toast.classList.add('opacity-0', 'pointer-events-none');
+          }, 3200);
+        }
+      }
+
+      // Dropdown changes in Hoja REVISAR
+      const selects = document.querySelectorAll('.row-select');
+      selects.forEach(select => {
+        select.addEventListener('change', function() {
+          const rowId = this.getAttribute('data-row-id');
+          const badge = document.querySelector(`.status-badge[data-badge-id="${rowId}"]`);
+          if (badge) {
+            badge.className = 'status-badge inline-flex items-center gap-1 font-mono-code text-mono-code px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold';
+            badge.innerHTML = '<span class="material-symbols-outlined text-[13px]">check</span> Asignado ✓';
+          }
+          showToast(`Servicio homologado para factura ${this.closest('tr').querySelector('.text-primary').textContent.trim()}`);
+        });
+      });
+
+      // Quick apply AI suggestion to all pending
+      const btnAutoAssign = document.getElementById('btn-auto-assign');
+      if (btnAutoAssign) {
+        btnAutoAssign.addEventListener('click', function() {
+          selects.forEach(sel => {
+            if (!sel.value) {
+              sel.selectedIndex = 1; // pick first available
+              const rowId = sel.getAttribute('data-row-id');
+              const badge = document.querySelector(`.status-badge[data-badge-id="${rowId}"]`);
+              if (badge) {
+                badge.className = 'status-badge inline-flex items-center gap-1 font-mono-code text-mono-code px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold';
+                badge.innerHTML = '<span class="material-symbols-outlined text-[13px]">check</span> Asignado ✓';
+              }
+            }
+          });
+          showToast('18 discrepancias resueltas con el algoritmo de sugerencia DGH');
+        });
+      }
+
+      // Export Buttons
+      const btnExportDgh = document.getElementById('btn-export-dgh');
+      if (btnExportDgh) {
+        btnExportDgh.addEventListener('click', function() {
+          showToast('Generando plano OBJECIONES_DGH_NOV2024.txt (16 columnas)...');
+        });
+      }
+
+      const btnExportBackup = document.getElementById('btn-export-backup');
+      if (btnExportBackup) {
+        btnExportBackup.addEventListener('click', function() {
+          showToast('Descargando CRUCE_TRAZABILIDAD_DGH.xlsx...');
+        });
+      }
+
+      // Copy Clipboard
+      const btnCopyClipboard = document.getElementById('btn-copy-clipboard');
+      if (btnCopyClipboard) {
+        btnCopyClipboard.addEventListener('click', function() {
+          navigator.clipboard?.writeText("NUMFAC;FADFECH;NITGLO;CODRAD;VALOBJ;CTNCENCOS;SERCOD;GLOCOD;AUTNUM;MOTGLO;VALACEP;VALCONC;OBSERV;USRNOM;FECRAD;ESTREC");
+          showToast('Cabecera oficial 16 columnas DGH copiada al portapapeles');
+        });
+      }
+
+      // Modal Log Handlers
+      const btnViewLog = document.getElementById('btn-view-log');
+      const modalLog = document.getElementById('modal-log');
+      const btnCloseLog = document.getElementById('btn-close-log');
+      const btnModalDone = document.getElementById('btn-modal-done');
+
+      if (btnViewLog && modalLog) {
+        btnViewLog.addEventListener('click', () => modalLog.classList.remove('hidden'));
+      }
+      if (btnCloseLog && modalLog) {
+        btnCloseLog.addEventListener('click', () => modalLog.classList.add('hidden'));
+      }
+      if (btnModalDone && modalLog) {
+        btnModalDone.addEventListener('click', () => modalLog.classList.add('hidden'));
+      }
+    })();
+  </script>
+</div></main></div></body></html>

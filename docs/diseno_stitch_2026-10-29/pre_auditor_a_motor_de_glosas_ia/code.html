@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+
+<html lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-tertiary-container": "#ff8e49", "inverse-primary": "#b6c4ff", "secondary-container": "#92f5a4", "secondary-fixed": "#95f8a7", "secondary-fixed-dim": "#79db8d", "inverse-surface": "#283044", "on-tertiary-fixed-variant": "#763300", "inverse-on-surface": "#eef0ff", "surface-container-highest": "#dae2fd", "on-primary": "#ffffff", "primary": "#00236f", "surface-dim": "#d2d9f4", "outline-variant": "#c5c5d3", "on-tertiary-fixed": "#331200", "on-secondary-container": "#007233", "on-error": "#ffffff", "outline": "#757682", "error-container": "#ffdad6", "on-primary-container": "#90a8ff", "on-primary-fixed": "#00164e", "primary-fixed": "#dce1ff", "surface": "#faf8ff", "tertiary-fixed": "#ffdbca", "on-primary-fixed-variant": "#264191", "on-secondary": "#ffffff", "surface-container": "#eaedff", "surface-variant": "#dae2fd", "on-background": "#131b2e", "surface-tint": "#4059aa", "on-surface-variant": "#444651", "on-surface": "#131b2e", "primary-fixed-dim": "#b6c4ff", "on-secondary-fixed-variant": "#005323", "on-error-container": "#93000a", "surface-container-low": "#f2f3ff", "on-tertiary": "#ffffff", "tertiary-fixed-dim": "#ffb68e", "surface-container-lowest": "#ffffff", "surface-container-high": "#e2e7ff", "tertiary-container": "#6c2e00", "background": "#faf8ff", "tertiary": "#4a1d00", "error": "#ba1a1a", "surface-bright": "#faf8ff", "on-secondary-fixed": "#00210a", "secondary": "#006d30", "primary-container": "#1e3a8a" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-md": "0.75rem", "space-lg": "1rem", "space-sm": "0.5rem", "space-xs": "0.25rem", "margin-compact": "1rem", "gutter": "1rem", "space-xl": "1.5rem", "gutter-dense": "0.5rem", "margin": "1.5rem" }, "fontFamily": { "headline-sm": ["Inter"], "body-sm": ["Inter"], "headline-lg": ["Inter"], "mono-currency": ["JetBrains Mono"], "headline-xl": ["Inter"], "mono-code": ["JetBrains Mono"], "label-xs": ["Inter"], "body-md": ["Inter"] }, "fontSize": { "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-sm": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-lg": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "mono-currency": ["13px", { "lineHeight": "18px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "headline-xl": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "mono-code": ["11px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "label-xs": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "400" }] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col flex-1 min-h-0"><div class="h-16 px-space-lg flex items-center justify-between bg-surface-container-low"><div class="flex items-center gap-space-sm min-w-0"><div class="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary shrink-0 font-headline-sm text-headline-sm">H</div><div class="flex flex-col min-w-0 leading-tight"><span class="font-headline-sm text-body-sm font-semibold text-primary truncate">E.S.E. HUS Bucaramanga</span><span class="font-mono-code text-mono-code text-on-surface-variant truncate">SINAC SC • Auditoría IA</span></div></div><button class="p-space-xs text-on-surface-variant hover:text-on-surface rounded hover:bg-surface-container-high transition-colors" type="button"><span class="material-symbols-outlined text-[18px]">menu_open</span></button></div><div class="px-space-md py-space-sm"><div class="px-space-sm py-space-xs rounded bg-surface-container-low flex items-center justify-between text-on-surface-variant"><span class="font-mono-code text-mono-code uppercase text-on-surface-variant">Res. 2284/2023 • Activa</span><span class="w-2 h-2 rounded-full bg-secondary"></span></div></div><nav class="flex-1 overflow-y-auto px-space-sm py-space-xs space-y-0.5" data-active-classes="bg-primary-container text-on-primary font-semibold"><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="inicio" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">grid_view</span><span>Inicio</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="bandeja-de-glosas" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">inbox</span><span>Bandeja de glosas</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-error-container text-on-error-container font-semibold">14 por vencer</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="analizar-glosa" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">neurology</span><span>Analizar glosa</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold">Nuevo</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="conciliaciones" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">handshake</span><span>Conciliaciones</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-surface-container-highest text-primary font-semibold">6 activas</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="objeciones-dgh" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">assignment_late</span><span>Objeciones DGH</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="pre-auditoria" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">fact_check</span><span>Pre-auditoría</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="contratos-y-tarifas" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">contract</span><span>Contratos y tarifas</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="informes" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">analytics</span><span>Informes</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="normatividad-resolucion-2284-de-2023" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">gavel</span><span class="truncate">Normatividad (Res. 2284)</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="configuracion" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">settings</span><span>Configuración</span></div></a></nav></div><div class="p-space-md bg-surface-container-low"><div class="rounded-lg bg-surface-container-lowest p-space-sm shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex items-center gap-space-xs text-on-surface-variant mb-1"><span class="material-symbols-outlined text-[15px] text-secondary">verified_user</span><span class="font-label-xs text-label-xs uppercase tracking-wider text-on-surface-variant">Sede Universitaria</span></div><p class="font-mono-code text-mono-code text-on-surface-variant">Desarrollado por SINAC SC SAS para E.S.E. HUS Bucaramanga.</p></div></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl z-40 shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 px-space-lg flex items-center justify-between gap-space-md"><div class="flex-1 max-w-xl"><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-space-md text-[18px] text-on-surface-variant">search</span><input class="w-full h-9 pl-10 pr-space-md bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-all" placeholder="Buscar por factura (ej. FE-84920), radicado, paciente o CUPS (ej. 890201)..." type="text"/></div></div><div class="flex items-center gap-space-md shrink-0"><div class="relative flex items-center"><label class="sr-only" for="eps-selector">Aseguradora</label><select class="h-9 px-space-md pr-8 bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none cursor-pointer" id="eps-selector"><option value="all">E.S.E. HUS - Todas las EPS</option><option value="nueva-eps">Nueva EPS</option><option value="sanitas">EPS Sanitas</option><option value="salud-total">Salud Total EPS</option><option value="famisanar">EPS Famisanar</option><option value="sura">EPS Sura</option></select><span class="material-symbols-outlined absolute right-2 text-[16px] text-on-surface-variant pointer-events-none">expand_more</span></div><div class="flex items-center gap-space-xs"><button class="relative p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Avisos reglamentarios" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-error ring-2 ring-surface-container-lowest"></span></button><button class="p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Alternar Tema Claro / Oscuro" type="button"><span class="material-symbols-outlined text-[20px]">light_mode</span></button></div><div class="flex items-center gap-space-md pl-space-sm"><div class="flex items-center gap-space-sm"><img alt="Profile" class="w-8 h-8 rounded-full object-cover shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDH11GlJFZhFPLHWMR_GKxgYGPDU8Vkz13hDFUnH63ovuPRXcg9bUyj0UJffnVQal8axfamvcPBPrw2kozKlbgiuVJ2-V5F2k65PFpMz9gv3vhUAhMTNDH5HpjR6zlX4lzbkWIJOo9rt-uoeRcHHQWF7wez1xrWlbx-WvI5pXtcXE5Gja02M-kEVzK6z-MWOMehMB7uQ3kWqo5Sevm5GbK9anNEsQ-NJRTlOQgte1c"/><div class="flex flex-col text-left leading-tight"><span class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Dra. Claudia R. Méndez</span><div class="flex items-center gap-1"><span class="font-label-xs text-label-xs text-on-surface-variant">Auditora Principal</span><label class="sr-only" for="role-fast-switch">Cambiar Rol</label><select class="bg-transparent font-mono-code text-mono-code text-primary font-medium focus:outline-none cursor-pointer p-0" id="role-fast-switch"><option value="auditor">Rol: Auditor</option><option value="coordinador">Rol: Coordinador</option><option value="consulta">Rol: Consulta</option></select></div></div></div></div></div></div></header><main class="relative pt-16 bg-surface w-full px-space-xl"><div class="flex flex-col w-full pb-16 space-y-space-lg">
+<!-- ENCABEZADO DE PÁGINA Y METADATOS NORMATIVOS -->
+<header class="flex flex-col gap-space-sm pt-space-md">
+<div class="flex items-center gap-space-xs text-on-surface-variant font-label-xs text-label-xs uppercase tracking-wider">
+<span>SUBDIRECCIÓN FINANCIERA Y GESTIÓN DE CARTERA</span>
+<span class="text-outline-variant">/</span>
+<span class="text-primary font-semibold">PRE-AUDITORÍA Y BLINDAJE PREVENTIVO (RES. 2275/2023 &amp; RES. 2284/2023)</span>
+</div>
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<div class="flex flex-col max-w-4xl space-y-1">
+<h1 class="font-headline-xl text-headline-xl font-bold text-on-surface tracking-tight">
+          Pre-auditoría de facturación institucional
+        </h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+          Validación ex-ante de facturas electrónicas en salud (FES) y archivos RIPS JSON según Resolución 2275 de 2023. Detección temprana de discrepancias contractuales, soportes probatorios y tipificación de glosas prevenibles.
+        </p>
+</div>
+<!-- Acciones de Cabecera -->
+<div class="flex items-center gap-space-sm shrink-0">
+<div class="flex items-center bg-surface-container-low px-space-md py-1.5 rounded-lg">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant mr-space-xs">folder_zip</span>
+<label class="sr-only" for="lote-selector">Selección de Lote Activo</label>
+<select class="bg-transparent font-mono-code text-mono-code font-semibold text-primary focus:outline-none cursor-pointer pr-space-xs" id="lote-selector">
+<option value="nov_q2_2024">Lote: Noviembre 2024 - Quincena 2</option>
+<option value="nov_q1_2024">Lote: Noviembre 2024 - Quincena 1</option>
+<option value="oct_q2_2024">Lote: Octubre 2024 - Quincena 2</option>
+</select>
+</div>
+<button class="inline-flex items-center gap-space-xs px-space-md py-2 rounded-lg bg-surface-container-lowest text-on-surface font-body-sm text-body-sm font-medium hover:bg-surface-container shadow-sm transition-colors" title="Exportar consolidado de hallazgos" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-secondary-container">file_download</span>
+<span>Descargar informe en Excel (.xlsx)</span>
+</button>
+</div>
+</div>
+</header>
+<!-- ZONA DE CARGA Y VALIDACIÓN SINTÁCTICA DEL LOTE -->
+<section class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm">
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+<div class="flex items-start md:items-center gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-lg bg-surface-container-low flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[26px]">inventory_2</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-space-sm flex-wrap">
+<span class="font-mono-code text-mono-code font-semibold text-on-surface truncate">
+              LOTE_FAC_NOV_Q2_2024.zip
+            </span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono-code font-medium bg-secondary-container text-on-secondary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+              Lote validado sintácticamente
+            </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+            1.140 facturas con JSON RIPS y XML UBL 2.1 procesadas · 12.450 registros RIPS analizados · Cruce contractual completado en 3.2s
+          </p>
+</div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<button class="inline-flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container-low text-on-surface font-body-sm text-body-sm hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">sync</span>
+<span>Re-procesar sintaxis</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container-low text-primary font-body-sm text-body-sm font-semibold hover:bg-surface-container transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">upload_file</span>
+<span>Cargar nuevo lote</span>
+</button>
+</div>
+</div>
+</section>
+<!-- TARJETAS ANALÍTICAS DE RESULTADOS Y CIFRAS FORENSES -->
+<section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
+<!-- 1: Sin observaciones (Listas para radicar) -->
+<div class="relative bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-secondary"></div>
+<div>
+<div class="flex items-center justify-between text-on-surface-variant mb-space-xs">
+<span class="font-label-xs text-label-xs uppercase tracking-wider font-semibold text-on-secondary-container">
+            Sin observaciones (Listas)
+          </span>
+<span class="material-symbols-outlined text-[20px] text-secondary">check_circle</span>
+</div>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-headline-xl text-headline-xl font-bold text-on-surface">942</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">(82.6%)</span>
+</div>
+<div class="font-mono-currency text-mono-currency font-semibold text-secondary mt-1">
+          $ 3.418.900.000 <span class="font-label-xs text-[10px] text-on-surface-variant uppercase">COP</span>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-space-md pt-space-xs bg-surface-container-low px-2 py-1 rounded">
+        Cumplimiento 100% soportes, RIPS y anexo contractual.
+      </p>
+</div>
+<!-- 2: Con advertencias (Revisión sugerida) -->
+<div class="relative bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-on-tertiary-container"></div>
+<div>
+<div class="flex items-center justify-between text-on-surface-variant mb-space-xs">
+<span class="font-label-xs text-label-xs uppercase tracking-wider font-semibold text-tertiary-container">
+            Con advertencias (Revisión)
+          </span>
+<span class="material-symbols-outlined text-[20px] text-on-tertiary-container">warning</span>
+</div>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-headline-xl text-headline-xl font-bold text-on-surface">116</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">(10.2%)</span>
+</div>
+<div class="font-mono-currency text-mono-currency font-semibold text-tertiary-container mt-1">
+          $ 512.400.000 <span class="font-label-xs text-[10px] text-on-surface-variant uppercase">COP</span>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-space-md pt-space-xs bg-surface-container-low px-2 py-1 rounded">
+        Observaciones de digitación o folios no invalidantes.
+      </p>
+</div>
+<!-- 3: Con errores críticos (Devolución / Glosa Segura) -->
+<div class="relative bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-error"></div>
+<div>
+<div class="flex items-center justify-between text-on-surface-variant mb-space-xs">
+<span class="font-label-xs text-label-xs uppercase tracking-wider font-semibold text-error">
+            Críticos (Devolución segura)
+          </span>
+<span class="material-symbols-outlined text-[20px] text-error">dangerous</span>
+</div>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-headline-xl text-headline-xl font-bold text-error">82</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">(7.2%)</span>
+</div>
+<div class="font-mono-currency text-mono-currency font-semibold text-error mt-1">
+          $ 418.150.000 <span class="font-label-xs text-[10px] text-on-surface-variant uppercase">COP</span>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-space-md pt-space-xs bg-surface-container-low px-2 py-1 rounded">
+        Bloqueadas: causales taxativas Ley 1438 y Res. 2284.
+      </p>
+</div>
+<!-- 4: Total protegido / en riesgo -->
+<div class="relative bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
+<div>
+<div class="flex items-center justify-between text-on-surface-variant mb-space-xs">
+<span class="font-label-xs text-label-xs uppercase tracking-wider font-semibold text-primary">
+            Valor protegido / en riesgo
+          </span>
+<span class="material-symbols-outlined text-[20px] text-primary">shield</span>
+</div>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-headline-xl text-headline-xl font-bold text-primary">198</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">facturas observadas</span>
+</div>
+<div class="font-mono-currency text-mono-currency font-bold text-primary-container mt-1">
+          $ 930.550.000 <span class="font-label-xs text-[10px] text-on-surface-variant uppercase">COP</span>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-space-md pt-space-xs bg-surface-container-low px-2 py-1 rounded">
+        Contingencia pericial interceptada previa radicación EPS.
+      </p>
+</div>
+</section>
+<!-- BARRA DE FILTROS Y BÚSQUEDA TÉCNICA -->
+<section class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-space-md">
+<!-- Pestañas de estado -->
+<div class="flex items-center justify-between border-b-0 overflow-x-auto gap-space-sm pb-1">
+<div class="flex items-center gap-space-xs">
+<button class="inline-flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-semibold transition-colors" type="button">
+<span>Todos los hallazgos</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container-lowest/20 font-mono-code text-[11px]">198</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container text-error font-body-sm text-body-sm font-medium hover:bg-surface-container-high transition-colors" type="button">
+<span>Errores críticos</span>
+<span class="px-1.5 py-0.2 rounded-full bg-error-container text-on-error-container font-mono-code text-[11px] font-semibold">82</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container text-tertiary-container font-body-sm text-body-sm font-medium hover:bg-surface-container-high transition-colors" type="button">
+<span>Advertencias</span>
+<span class="px-1.5 py-0.2 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-mono-code text-[11px] font-semibold">116</span>
+</button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container text-secondary font-body-sm text-body-sm font-medium hover:bg-surface-container-high transition-colors" type="button">
+<span>Corregidas hoy</span>
+<span class="px-1.5 py-0.2 rounded-full bg-secondary-container text-on-secondary-container font-mono-code text-[11px] font-semibold">34</span>
+</button>
+</div>
+<div class="flex items-center gap-space-xs shrink-0 text-on-surface-variant font-mono-code text-mono-code">
+<span class="material-symbols-outlined text-[16px] text-secondary">verified</span>
+<span>Motor Reglas: R2284_v2.4</span>
+</div>
+</div>
+<!-- Controles de filtrado multifactorial -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-space-sm pt-space-xs">
+<!-- Input de búsqueda por factura / cups -->
+<div class="md:col-span-4 relative flex items-center">
+<span class="material-symbols-outlined absolute left-space-md text-[18px] text-on-surface-variant">search</span>
+<input class="w-full h-9 pl-9 pr-space-md bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container-lowest focus:shadow transition-all" placeholder="Filtrar por factura (ej. FE-89210) o CUPS..." type="text"/>
+</div>
+<!-- Filtro EPS -->
+<div class="md:col-span-3 relative flex items-center">
+<label class="sr-only" for="filtro-aseguradora">Aseguradora EPS</label>
+<select class="w-full h-9 px-space-md pr-8 bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none cursor-pointer" id="filtro-aseguradora">
+<option value="">Aseguradora: Todas las EPS</option>
+<option value="nueva-eps">Nueva EPS S.A.</option>
+<option value="sanitas">EPS Sanitas</option>
+<option value="famisanar">EPS Famisanar</option>
+<option value="sura">EPS Sura</option>
+<option value="salud-total">Salud Total EPS</option>
+</select>
+<span class="material-symbols-outlined absolute right-2 text-[16px] text-on-surface-variant pointer-events-none">expand_more</span>
+</div>
+<!-- Filtro Gravedad -->
+<div class="md:col-span-2 relative flex items-center">
+<label class="sr-only" for="filtro-gravedad">Gravedad del hallazgo</label>
+<select class="w-full h-9 px-space-md pr-8 bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none cursor-pointer" id="filtro-gravedad">
+<option value="">Gravedad: Todas</option>
+<option value="critica">Crítica (Devolución)</option>
+<option value="media">Media (Glosa)</option>
+<option value="baja">Informativa</option>
+</select>
+<span class="material-symbols-outlined absolute right-2 text-[16px] text-on-surface-variant pointer-events-none">expand_more</span>
+</div>
+<!-- Filtro Causal Taxativa Res 2284 -->
+<div class="md:col-span-3 relative flex items-center">
+<label class="sr-only" for="filtro-causal">Tipo de causal prevenida</label>
+<select class="w-full h-9 px-space-md pr-8 bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none cursor-pointer" id="filtro-causal">
+<option value="">Causal prevenida: Todas</option>
+<option value="AU">AU - Autorizaciones previas</option>
+<option value="SO">SO - Soportes y Epicrisis</option>
+<option value="TA">TA - Tarifas y Liquidación</option>
+<option value="CO">CO - Cobertura y Pertinencia</option>
+<option value="FA">FA - Facturación y Duplicidad</option>
+</select>
+<span class="material-symbols-outlined absolute right-2 text-[16px] text-on-surface-variant pointer-events-none">expand_more</span>
+</div>
+</div>
+</section>
+<!-- ARQUITECTURA SPLIT-VIEW PRINCIPAL (65% TABLA DE HALLAZGOS / 35% PANEL DE DETALLE Y SOPORTE) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- A. TABLA DE HALLAZGOS PREVENTIVOS (65% -> 8 de 12 columnas en Desktop Grande) -->
+<div class="lg:col-span-8 flex flex-col bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+<div class="p-space-md bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[18px] text-primary">checklist_rtl</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Expedientes con inconsistencias detectadas</span>
+<span class="font-mono-code text-mono-code px-2 py-0.5 rounded bg-surface-container text-on-surface-variant">Lote activo</span>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-mono-code text-mono-code">
+<span class="inline-block w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+<span>1 seleccionado</span>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low text-on-surface-variant font-label-xs text-label-xs uppercase tracking-wider select-none">
+<th class="py-2.5 px-3 w-8 text-center">
+<input aria-label="Seleccionar todas las facturas" class="rounded text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</th>
+<th class="py-2.5 px-3 font-semibold">Factura</th>
+<th class="py-2.5 px-3 font-semibold">Paciente</th>
+<th class="py-2.5 px-3 font-semibold">Servicio</th>
+<th class="py-2.5 px-3 font-semibold min-w-[220px]">Qué encontró el motor</th>
+<th class="py-2.5 px-3 font-semibold text-center">Causal prevenida</th>
+<th class="py-2.5 px-3 font-semibold text-right">Valor en riesgo</th>
+<th class="py-2.5 px-3 font-semibold text-center">Gravedad</th>
+</tr>
+</thead>
+<tbody class="divide-y-0 text-on-surface font-body-sm text-body-sm">
+<!-- FILA 1 (ACTIVA SELECCIONADA) -->
+<tr class="bg-primary/5 hover:bg-primary/10 transition-colors cursor-pointer" onclick="selectRow(1)">
+<td class="py-3 px-3 text-center">
+<input aria-label="Seleccionar FE-89210" checked="" class="rounded text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-mono-code text-mono-code font-bold text-primary">FE-89210</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="font-medium text-on-surface">C. M. Mendoza</div>
+<div class="font-mono-code text-[11px] text-on-surface-variant">CC ***812</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="text-on-surface-variant">UCI Adultos</span>
+</td>
+<td class="py-3 px-3">
+<p class="line-clamp-2 text-on-surface font-medium text-body-sm leading-tight">
+                  Falta el número de autorización en soporte JSON RIPS (XML FES no coincide con código de pre-autorización Nueva EPS).
+                </p>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="font-mono-code text-mono-code px-2 py-0.5 rounded bg-surface-container text-primary font-bold" title="Causal Res. 2284: Falta de autorización previa">
+                  AU0101
+                </span>
+</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<span class="font-mono-currency text-mono-currency font-semibold text-error">
+                  $ 38.450.000
+                </span>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-xs text-label-xs font-semibold bg-error-container text-on-error-container">
+<span class="material-symbols-outlined text-[13px]">dangerous</span>
+                  Devolución
+                </span>
+</td>
+</tr>
+<!-- FILA 2 -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer" onclick="selectRow(2)">
+<td class="py-3 px-3 text-center">
+<input aria-label="Seleccionar FE-89215" class="rounded text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="font-mono-code text-mono-code font-bold text-on-surface">FE-89215</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="font-medium text-on-surface">J. E. Rojas</div>
+<div class="font-mono-code text-[11px] text-on-surface-variant">TI ***429</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="text-on-surface-variant">Pabellón Quirúrgico</span>
+</td>
+<td class="py-3 px-3">
+<p class="line-clamp-2 text-on-surface-variant text-body-sm leading-tight">
+                  El soporte de epicrisis no contiene la firma digital certificada del médico tratante (folio 14).
+                </p>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="font-mono-code text-mono-code px-2 py-0.5 rounded bg-surface-container text-on-surface font-semibold" title="Causal Res. 2284: Soporte clínico incompleto">
+                  SO0101
+                </span>
+</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<span class="font-mono-currency text-mono-currency font-medium text-on-surface">
+                  $ 14.800.000
+                </span>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-xs text-label-xs font-semibold bg-tertiary-fixed text-on-tertiary-fixed">
+<span class="material-symbols-outlined text-[13px]">warning</span>
+                  Advertencia
+                </span>
+</td>
+</tr>
+<!-- FILA 3 -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer" onclick="selectRow(3)">
+<td class="py-3 px-3 text-center">
+<input aria-label="Seleccionar FE-89222" class="rounded text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="font-mono-code text-mono-code font-bold text-on-surface">FE-89222</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="font-medium text-on-surface">M. A. Silva</div>
+<div class="font-mono-code text-[11px] text-on-surface-variant">CC ***904</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="text-on-surface-variant">Urgencias - Observ.</span>
+</td>
+<td class="py-3 px-3">
+<p class="line-clamp-2 text-on-surface-variant text-body-sm leading-tight">
+                  El CUPS 890201 facturado no está parametrizado en la tarifa del Otrosí No. 04 suscrito.
+                </p>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="font-mono-code text-mono-code px-2 py-0.5 rounded bg-surface-container text-primary font-bold" title="Causal Res. 2284: Tarifa no pactada">
+                  TA0201
+                </span>
+</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<span class="font-mono-currency text-mono-currency font-semibold text-error">
+                  $ 52.600.000
+                </span>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-xs text-label-xs font-semibold bg-error-container text-on-error-container">
+<span class="material-symbols-outlined text-[13px]">dangerous</span>
+                  Devolución
+                </span>
+</td>
+</tr>
+<!-- FILA 4 -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer" onclick="selectRow(4)">
+<td class="py-3 px-3 text-center">
+<input aria-label="Seleccionar FE-89230" class="rounded text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="font-mono-code text-mono-code font-bold text-on-surface">FE-89230</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="font-medium text-on-surface">L. P. Gómez</div>
+<div class="font-mono-code text-[11px] text-on-surface-variant">CC ***311</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="text-on-surface-variant">Ortopedia Central</span>
+</td>
+<td class="py-3 px-3">
+<p class="line-clamp-2 text-on-surface-variant text-body-sm leading-tight">
+                  La orden médica y descripción quirúrgica carecen de hora de inicio y salida de quirófano.
+                </p>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="font-mono-code text-mono-code px-2 py-0.5 rounded bg-surface-container text-on-surface font-semibold" title="Causal Res. 2284: Ausencia descripción qx">
+                  SO0201
+                </span>
+</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<span class="font-mono-currency text-mono-currency font-medium text-on-surface">
+                  $ 9.200.000
+                </span>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-xs text-label-xs font-semibold bg-tertiary-fixed text-on-tertiary-fixed">
+<span class="material-symbols-outlined text-[13px]">warning</span>
+                  Advertencia
+                </span>
+</td>
+</tr>
+<!-- FILA 5 -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer" onclick="selectRow(5)">
+<td class="py-3 px-3 text-center">
+<input aria-label="Seleccionar FE-89245" class="rounded text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="font-mono-code text-mono-code font-bold text-on-surface">FE-89245</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="font-medium text-on-surface">R. T. Peñaloza</div>
+<div class="font-mono-code text-[11px] text-on-surface-variant">CC ***650</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="text-on-surface-variant">Farmacia Alto Costo</span>
+</td>
+<td class="py-3 px-3">
+<p class="line-clamp-2 text-on-surface-variant text-body-sm leading-tight">
+                  Doble facturación potencial: servicio de interconsulta ya radicado en cuenta previa del mismo egreso.
+                </p>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="font-mono-code text-mono-code px-2 py-0.5 rounded bg-surface-container text-primary font-bold" title="Causal Res. 2284: Facturación duplicada">
+                  FA0201
+                </span>
+</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<span class="font-mono-currency text-mono-currency font-semibold text-error">
+                  $ 24.300.000
+                </span>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-xs text-label-xs font-semibold bg-error-container text-on-error-container">
+<span class="material-symbols-outlined text-[13px]">dangerous</span>
+                  Devolución
+                </span>
+</td>
+</tr>
+<!-- FILA 6 -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer" onclick="selectRow(6)">
+<td class="py-3 px-3 text-center">
+<input aria-label="Seleccionar FE-89251" class="rounded text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="font-mono-code text-mono-code font-bold text-on-surface">FE-89251</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="font-medium text-on-surface">H. D. Rueda</div>
+<div class="font-mono-code text-[11px] text-on-surface-variant">CC ***198</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="text-on-surface-variant">Laboratorio Clínico</span>
+</td>
+<td class="py-3 px-3">
+<p class="line-clamp-2 text-on-surface-variant text-body-sm leading-tight">
+                  Inconsistencia en código CIE-10 principal entre epicrisis y RIPS JSON (S06.2 vs S06.0).
+                </p>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="font-mono-code text-mono-code px-2 py-0.5 rounded bg-surface-container text-on-surface font-semibold" title="Causal Res. 2284: Coherencia diagnóstica">
+                  CO0101
+                </span>
+</td>
+<td class="py-3 px-3 text-right whitespace-nowrap">
+<span class="font-mono-currency text-mono-currency font-medium text-on-surface">
+                  $ 6.150.000
+                </span>
+</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-xs text-label-xs font-semibold bg-tertiary-fixed text-on-tertiary-fixed">
+<span class="material-symbols-outlined text-[13px]">warning</span>
+                  Advertencia
+                </span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Paginador de tabla -->
+<div class="p-space-md bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-space-sm font-body-sm text-body-sm text-on-surface-variant">
+<span>Mostrando 6 de 198 hallazgos identificados</span>
+<div class="flex items-center gap-1">
+<button class="px-2 py-1 rounded hover:bg-surface-container text-on-surface-variant disabled:opacity-40" disabled="" type="button">
+            Anterior
+          </button>
+<button class="w-8 h-8 rounded bg-primary text-on-primary font-semibold text-center" type="button">1</button>
+<button class="w-8 h-8 rounded hover:bg-surface-container text-on-surface text-center" type="button">2</button>
+<button class="w-8 h-8 rounded hover:bg-surface-container text-on-surface text-center" type="button">3</button>
+<button class="w-8 h-8 rounded hover:bg-surface-container text-on-surface text-center" type="button">4</button>
+<button class="px-2 py-1 rounded hover:bg-surface-container text-on-surface" type="button">
+            Siguiente
+          </button>
+</div>
+</div>
+</div>
+<!-- B. PANEL LATERAL DE DETALLE Y SOPORTE PROBATORIO (35% -> 4 de 12 columnas en Desktop Grande) -->
+<aside class="lg:col-span-4 flex flex-col bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden sticky top-20">
+<!-- Encabezado del caso activo -->
+<div class="p-space-md bg-surface-container-low flex flex-col space-y-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm font-bold text-primary">FE-89210</span>
+<span class="font-label-xs text-label-xs px-2 py-0.5 rounded bg-surface-container text-on-surface-variant uppercase font-semibold">FES UBL 2.1</span>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-xs text-label-xs font-semibold bg-error-container text-on-error-container">
+<span class="material-symbols-outlined text-[13px]">block</span>
+            Devolución inminente
+          </span>
+</div>
+<div class="flex items-center justify-between text-body-sm text-on-surface-variant">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-primary">domain</span>
+<span class="font-semibold text-on-surface">Nueva EPS S.A.</span>
+</div>
+<span class="font-mono-code text-[11px] bg-surface-container px-1.5 py-0.5 rounded">Régimen Contributivo</span>
+</div>
+</div>
+<!-- Métricas del expediente en riesgo -->
+<div class="grid grid-cols-2 gap-space-sm p-space-md bg-surface-container-lowest">
+<div class="p-space-sm rounded-lg bg-surface-container-low">
+<span class="font-label-xs text-[10px] uppercase tracking-wider text-on-surface-variant block">Valor Total Factura</span>
+<span class="font-mono-currency text-mono-currency font-semibold text-on-surface">$ 42.600.000</span>
+</div>
+<div class="p-space-sm rounded-lg bg-error-container/40">
+<span class="font-label-xs text-[10px] uppercase tracking-wider text-error block font-semibold">Valor en Riesgo</span>
+<span class="font-mono-currency text-mono-currency font-bold text-error">$ 38.450.000</span>
+</div>
+</div>
+<!-- Resumen del Hallazgo Preventivo y Motor IA -->
+<div class="p-space-md space-y-space-md">
+<div class="space-y-1">
+<div class="flex items-center gap-1 text-error font-semibold font-label-xs text-label-xs uppercase tracking-wider">
+<span class="material-symbols-outlined text-[15px]">report_problem</span>
+<span>Hallazgo Preventivo Detectado</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface leading-snug">
+            Falta el número de autorización en soporte JSON RIPS frente a la factura electrónica. La aseguradora glosaría con causal taxativa <span class="font-mono-code font-bold text-primary">AU0101</span> generando rechazo inmediato de la radicación.
+          </p>
+</div>
+<!-- Sugerencia del motor de glosas -->
+<div class="p-space-md rounded-lg bg-surface-container-low flex flex-col space-y-2">
+<div class="flex items-center gap-1.5 text-primary font-semibold font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[18px]">neurology</span>
+<span>Dictamen y Remediación IA (SINAC)</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+            Se localizó en la bandeja de pre-autorizaciones del portal NEPS el soporte emitido preliminarmente:
+          </p>
+<div class="p-space-sm rounded bg-surface-container-lowest flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-mono-code text-mono-code font-bold text-primary">AUT-NEPS-2024-918231</span>
+<span class="font-label-xs text-[10px] text-on-surface-variant">Emitida: 12-10-2024 · Servicio UCI Adultos</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-secondary">check_circle</span>
+</div>
+<p class="font-label-xs text-label-xs text-on-surface-variant italic">
+            Vincular este radicado en el nodo RIPS correspondiente antes de radicar la cuenta formalmente.
+          </p>
+</div>
+<!-- Visor de Soporte y Página Exacta -->
+<div class="space-y-space-xs">
+<div class="flex items-center justify-between text-on-surface-variant font-label-xs text-label-xs uppercase tracking-wider font-semibold">
+<span>Soporte Digital Indexado</span>
+<span class="text-primary font-mono-code">Folio 4 de 18</span>
+</div>
+<div class="p-space-sm rounded-lg bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[20px] text-error">picture_as_pdf</span>
+<div class="flex flex-col min-w-0">
+<span class="font-mono-code text-mono-code text-on-surface font-semibold truncate">HC_89210_Epicrisis_y_Ordenes.pdf</span>
+<span class="font-label-xs text-[10px] text-on-surface-variant">18 folios indexados con firma digital</span>
+</div>
+</div>
+<button class="p-1 rounded text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors" title="Descargar PDF" type="button">
+<span class="material-symbols-outlined text-[18px]">download</span>
+</button>
+</div>
+<!-- Recuadro simulado de visualización de documento / extracto -->
+<div class="relative p-space-md rounded-lg bg-surface-container-lowest shadow-inner text-on-surface font-mono-code text-[11px] leading-relaxed select-text space-y-1">
+<div class="text-outline text-[10px] uppercase font-semibold">Extracto Página 4 (Admisión y Cobertura):</div>
+<p class="text-on-surface-variant">
+              "...Ingresa paciente con cuadro de choque séptico secundario a neumonía multilobar. 
+              <mark class="bg-tertiary-fixed text-on-tertiary-fixed px-1 py-0.5 rounded font-semibold">
+                Paciente remitido con código de pre-autorización verbal por Urgencias, pendiente registro definitivo en sistema de cuentas médicas...
+              </mark>
+              Se mantiene en ventilación mecánica invasiva modo PRVC..."
+            </p>
+</div>
+<div class="flex items-center justify-between gap-space-sm pt-1">
+<button class="inline-flex items-center gap-1 font-body-sm text-body-sm text-primary font-semibold hover:underline" type="button">
+<span class="material-symbols-outlined text-[16px]">visibility</span>
+<span>Ver soporte completo (Visor PDF)</span>
+</button>
+<span class="font-label-xs text-label-xs text-on-surface-variant">Hash SHA-256 verificado</span>
+</div>
+</div>
+<!-- Acciones de remediación en el panel -->
+<div class="pt-space-sm space-y-space-xs">
+<!-- Botón primario de remediación -->
+<button class="w-full h-10 px-space-md rounded-lg bg-primary text-on-primary font-body-sm text-body-sm font-semibold hover:bg-primary-container flex items-center justify-center gap-space-xs shadow transition-colors" onclick="resolverHallazgo()" type="button">
+<span class="material-symbols-outlined text-[18px]">task_alt</span>
+<span>Marcar como corregida</span>
+</button>
+<!-- Botón secundario: Auto-vincular soporte -->
+<button class="w-full h-9 px-space-md rounded-lg bg-surface-container-low text-primary font-body-sm text-body-sm font-semibold hover:bg-surface-container flex items-center justify-center gap-space-xs transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px] text-secondary">link</span>
+<span>Auto-vincular soporte (AUT-NEPS-2024-918231)</span>
+</button>
+<!-- Botón terciario: Re-auditar -->
+<button class="w-full h-8 px-space-md rounded-lg bg-transparent text-on-surface-variant font-body-sm text-body-sm hover:text-on-surface hover:bg-surface-container flex items-center justify-center gap-space-xs transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">refresh</span>
+<span>Re-auditar factura individual</span>
+</button>
+</div>
+</div>
+<!-- Pie de auditoría con sello forense SINAC SC SAS -->
+<div class="p-space-md bg-surface-container-low text-on-surface-variant font-mono-code text-[10px] flex items-center justify-between">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px] text-secondary">security</span>
+          Pre-auditoría pericial SINAC SC
+        </span>
+<span>ID Regla: AU-NEPS-019</span>
+</div>
+</aside>
+</div>
+</div>
+<script>
+  // Micro-interacción: Selección activa en el menú lateral para reflejar 'Pre-auditoría'
+  (function initActiveMenu() {
+    const navItems = document.querySelectorAll('aside nav a');
+    navItems.forEach(item => {
+      if (item.getAttribute('data-path') === 'pre-auditoria') {
+        item.classList.add('bg-primary-container', 'text-on-primary', 'font-semibold');
+        item.classList.remove('text-on-surface-variant');
+      } else {
+        item.classList.remove('bg-primary-container', 'text-on-primary', 'font-semibold');
+      }
+    });
+  })();
+
+  // Micro-interacción: Selección de fila en tabla
+  function selectRow(index) {
+    const rows = document.querySelectorAll('tbody tr');
+    rows.forEach((row, i) => {
+      const checkbox = row.querySelector('input[type="checkbox"]');
+      if (i === index - 1) {
+        row.classList.add('bg-primary/5');
+        row.classList.remove('hover:bg-surface-container-low');
+        if (checkbox) checkbox.checked = true;
+      } else {
+        row.classList.remove('bg-primary/5');
+        row.classList.add('hover:bg-surface-container-low');
+        if (checkbox) checkbox.checked = false;
+      }
+    });
+  }
+
+  // Micro-interacción: Remediación inmediata
+  function resolverHallazgo() {
+    const activeBadge = document.querySelector('aside .bg-error-container');
+    if (activeBadge) {
+      activeBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-xs text-label-xs font-semibold bg-secondary-container text-on-secondary-container';
+      activeBadge.innerHTML = '<span class="material-symbols-outlined text-[13px]">verified</span> Corregida para radicación';
+    }
+  }
+</script></main></div></body></html>

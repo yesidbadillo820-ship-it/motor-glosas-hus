@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ingreso al Sistema · Motor de Glosas IA</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              primary: '#1E3A8A',
+              navy: '#0F172A',
+              accent: '#2563EB',
+              subtle: '#EFF6FF',
+            },
+            status: {
+              readyBg: '#DCFCE7',
+              readyText: '#15803D',
+              amberBg: '#FEF3C7',
+              amberText: '#B45309',
+              errorBg: '#FEE2E2',
+              errorText: '#B91C1C',
+            }
+          },
+          borderRadius: {
+            'custom': '10px',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen p-4 md:p-8 flex flex-col justify-start items-center">
+
+  <!-- Selector Superior de Modo para Inspección de Diseño -->
+  <header class="w-full max-w-7xl mb-6 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white border border-slate-200 rounded-[10px] px-6 py-3.5 shadow-sm">
+    <div class="flex items-center gap-3">
+      <div class="w-2.5 h-2.5 rounded-full bg-blue-700 animate-pulse"></div>
+      <div class="text-xs uppercase tracking-wider font-semibold text-slate-500">
+        E.S.E. Hospital Universitario de Santander · Pantalla de Acceso Oficial
+      </div>
+      <span class="inline-block text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-mono font-medium">Res. 2284/2023</span>
+    </div>
+    
+    <div class="flex items-center gap-3">
+      <span class="text-xs font-medium text-slate-500">Visualizar vista:</span>
+      <div class="inline-flex p-1 bg-slate-100 rounded-lg border border-slate-200 text-xs font-medium">
+        <button id="tab-light" onclick="toggleTheme('light')" class="px-3 py-1 rounded-md bg-white text-slate-900 shadow-sm transition font-medium flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="5" stroke-width="2"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+          </svg>
+          Modo Claro (Predeterminado)
+        </button>
+        <button id="tab-dark" onclick="toggleTheme('dark')" class="px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 transition font-medium flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          </svg>
+          Modo Oscuro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal de la Pantalla de Ingreso -->
+  <main id="auth-app-frame" class="w-full max-w-7xl bg-white border border-slate-200 rounded-[10px] shadow-sm overflow-hidden transition-colors duration-300">
+    <div class="grid grid-cols-1 lg:grid-cols-12 min-h-[680px]">
+      
+      <!-- MITAD IZQUIERDA: Identidad Institucional y Propuesta de Valor -->
+      <section id="left-brand-panel" class="lg:col-span-7 bg-[#0F172A] text-white p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden transition-colors duration-300 border-b lg:border-b-0 lg:border-r border-slate-800">
+        <!-- Textura sutil y profesional de ingeniería (sin sellos ni decoraciones innecesarias) -->
+        <div class="absolute inset-0 opacity-[0.03] pointer-events-none" style="background-image: radial-gradient(#ffffff 1px, transparent 1px); background-size: 24px 24px;"></div>
+        
+        <!-- Bloque Superior: Marca y Entidad -->
+        <div class="relative z-10">
+          <div class="flex items-center gap-3 mb-6">
+            <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-lg tracking-wider border border-blue-400/30 shadow-inner">
+              H
+            </div>
+            <div>
+              <div class="text-xs font-semibold tracking-wider uppercase text-blue-300">
+                Plataforma de Auditoría Forense y Jurídica
+              </div>
+              <div class="text-[13px] text-slate-300">
+                E.S.E. Hospital Universitario de Santander · Desarrollado por SINAC SC SAS
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-8">
+            <h1 class="text-3xl lg:text-4xl font-bold tracking-tight text-white mb-3">
+              Motor de Glosas IA
+            </h1>
+            <p class="text-slate-300 text-sm max-w-xl leading-relaxed">
+              Gestión técnico-científica y jurídica para la objeción fundamentada de cuentas médicas hospitalarias conforme a los lineamientos de la Resolución 2284 de 2023.
+            </p>
+          </div>
+        </div>
+
+        <!-- Bloque Intermedio: Las 3 frases obligatorias del producto -->
+        <div class="my-10 relative z-10 space-y-4">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            Alcance del Motor
+          </div>
+
+          <!-- Frase 1 -->
+          <div id="feature-card-1" class="flex items-start gap-4 p-4 rounded-[10px] bg-slate-800/60 border border-slate-700/80 transition-colors">
+            <div class="mt-0.5 w-7 h-7 rounded-md bg-blue-900/60 border border-blue-500/30 flex items-center justify-center shrink-0 text-blue-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-white">
+                Escritos de respuesta con normas verificadas
+              </p>
+              <p class="text-xs text-slate-300 mt-0.5 leading-normal">
+                Sustentación jurídica vinculada a manuales de tarifas, Decreto 4747 y Ley 1438 de 2011 sin alegatos improcedentes.
+              </p>
+            </div>
+          </div>
+
+          <!-- Frase 2 -->
+          <div id="feature-card-2" class="flex items-start gap-4 p-4 rounded-[10px] bg-slate-800/60 border border-slate-700/80 transition-colors">
+            <div class="mt-0.5 w-7 h-7 rounded-md bg-emerald-900/60 border border-emerald-500/30 flex items-center justify-center shrink-0 text-emerald-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-white">
+                Cada escrito dice si está listo para radicar y por qué
+              </p>
+              <p class="text-xs text-slate-300 mt-0.5 leading-normal">
+                Determinación binaria y objetiva del estado del expediente: sin promesas de éxito, señalando causales y faltantes.
+              </p>
+            </div>
+          </div>
+
+          <!-- Frase 3 -->
+          <div id="feature-card-3" class="flex items-start gap-4 p-4 rounded-[10px] bg-slate-800/60 border border-slate-700/80 transition-colors">
+            <div class="mt-0.5 w-7 h-7 rounded-md bg-amber-900/60 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 3v5h5M9 13h6M9 17h3"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-white">
+                Soportes ubicados con su archivo y su página
+              </p>
+              <p class="text-xs text-slate-300 mt-0.5 leading-normal">
+                Indexación exacta a historia clínica, notas operatorias, órdenes médicas y trazabilidad documental hospitalaria.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bloque Inferior: Pie de Transparencia Operativa -->
+        <div class="relative z-10 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+          <span>Sede Universitaria Bucaramanga · Carrera 33 # 28-126</span>
+          <span class="font-mono text-slate-400 text-[11px]">SINAC SC · v2.4.0</span>
+        </div>
+      </section>
+
+
+      <!-- MITAD DERECHA: Tarjeta y Formulario de Ingreso -->
+      <section id="right-form-panel" class="lg:col-span-5 bg-white p-8 lg:p-14 flex flex-col justify-center transition-colors duration-300">
+        <div class="w-full max-w-md mx-auto">
+          
+          <!-- Encabezado de la tarjeta -->
+          <div class="mb-8">
+            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-slate-100 border border-slate-200 text-slate-700 text-xs font-medium mb-3" id="env-badge">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              Servidor Seguro Institucional HUS
+            </div>
+            <h2 id="login-title" class="text-2xl font-bold tracking-tight text-slate-900">
+              Ingresar al sistema
+            </h2>
+            <p id="login-subtitle" class="text-sm text-slate-500 mt-1">
+              Ingrese con sus credenciales institucionales autorizadas.
+            </p>
+          </div>
+
+          <!-- Mensaje Informativo: El rol es asignado por la cuenta (Requisito) -->
+          <div id="role-info-box" class="mb-6 p-3.5 rounded-[10px] bg-slate-50 border border-slate-200 text-slate-600 text-xs flex items-start gap-2.5">
+            <svg class="w-4 h-4 text-blue-700 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <div>
+              <span class="font-semibold text-slate-800" id="role-info-bold">Acceso por perfil asignado:</span>
+              El rol operativo (Coordinador, Auditor o Consulta) se valida automáticamente a partir del directorio institucional activo.
+            </div>
+          </div>
+
+          <!-- Formulario de Autenticación -->
+          <form id="login-form" onsubmit="event.preventDefault(); handleLogin();" class="space-y-5">
+            
+            <!-- Campo: Correo Institucional -->
+            <div>
+              <label for="email" id="label-email" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+                Correo institucional
+              </label>
+              <div class="relative rounded-lg shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                  </svg>
+                </div>
+                <input 
+                  type="email" 
+                  id="email" 
+                  name="email"
+                  value="c.mendez@hus.gov.co" 
+                  placeholder="usuario@hus.gov.co" 
+                  required
+                  class="block w-full pl-10 pr-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-[8px] text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition"
+                />
+              </div>
+              <p id="email-helper" class="text-[11px] text-slate-500 mt-1.5 flex items-center justify-between">
+                <span>Dominio autorizado: <code class="font-mono text-slate-600">@hus.gov.co</code></span>
+                <span class="text-emerald-700 font-medium">Directorio activo sincronizado</span>
+              </p>
+            </div>
+
+            <!-- Campo: Contraseña con Botón de Mostrar/Ocultar -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label for="password" id="label-password" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                  Contraseña
+                </label>
+                <a href="#olvido-contrasena" id="link-forgot" class="text-xs font-medium text-blue-700 hover:text-blue-800 transition hover:underline">
+                  ¿Olvidó su contraseña?
+                </a>
+              </div>
+              
+              <div class="relative rounded-lg shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                  </svg>
+                </div>
+                <input 
+                  type="password" 
+                  id="password" 
+                  name="password"
+                  value="••••••••••••"
+                  placeholder="Introduzca su contraseña" 
+                  required
+                  class="block w-full pl-10 pr-11 py-2.5 text-sm bg-white border border-slate-300 rounded-[8px] text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition"
+                />
+                <!-- Botón de Mostrar / Ocultar Contraseña -->
+                <button 
+                  type="button" 
+                  id="toggle-password-btn" 
+                  onclick="togglePasswordVisibility()" 
+                  class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none"
+                  title="Mostrar contraseña"
+                  aria-label="Mostrar contraseña"
+                >
+                  <!-- Icono Ojo (Mostrar) -->
+                  <svg id="eye-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                  </svg>
+                  <!-- Icono Ojo Tachado (Ocultar) - Oculto por defecto -->
+                  <svg id="eye-off-icon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Botón de Envío: Ingresar -->
+            <div class="pt-2">
+              <button 
+                type="submit" 
+                id="submit-btn" 
+                class="w-full flex items-center justify-center gap-2 py-2.5 px-4 border border-transparent rounded-[8px] shadow-sm text-sm font-medium text-white bg-blue-900 hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-700 transition"
+              >
+                <span>Ingresar</span>
+                <svg class="w-4 h-4 text-blue-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+                </svg>
+              </button>
+            </div>
+          </form>
+
+          <!-- Banner de Validación Normativa y Soporte Técnico -->
+          <div class="mt-8 pt-6 border-t border-slate-200" id="support-footer">
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <span class="flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+                Canal cifrado TLS 1.3
+              </span>
+              <a href="#soporte" id="link-support" class="text-slate-600 hover:text-slate-900 transition underline underline-offset-2">
+                Mesa de ayuda SINAC SC
+              </a>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Comparativa Simultánea de Modo Claro y Modo Oscuro para Evaluación Rápida -->
+  <section class="w-full max-w-7xl mt-12 mb-8">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">
+          Comparativa de Especificación de Diseño · Modo Claro y Modo Oscuro
+        </h3>
+        <p class="text-xs text-slate-500">
+          Ambas variantes respetan el contraste WCAG AA, esquinas de 10 px y retícula de 8 px sin decoraciones no solicitadas.
+        </p>
+      </div>
+      <span class="text-xs font-mono bg-slate-200 text-slate-700 px-2.5 py-1 rounded">E.S.E. HUS · Manual v2.4.0</span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      
+      <!-- Ficha Miniatura: Versión Clara -->
+      <div class="bg-white border border-slate-200 rounded-[10px] p-5 shadow-sm">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+            <span class="text-xs font-semibold text-slate-800">Versión 1 · Modo Claro (Clínico Estándar)</span>
+          </div>
+          <span class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-medium">Fondo Neutro Slate-50</span>
+        </div>
+        <div class="bg-slate-50 rounded-lg p-4 border border-slate-200 text-xs space-y-2">
+          <div class="flex justify-between text-slate-600">
+            <span>Panel Izquierdo:</span>
+            <span class="font-mono text-slate-800 font-medium">Azul Marino #0F172A</span>
+          </div>
+          <div class="flex justify-between text-slate-600">
+            <span>Tarjeta de Ingreso:</span>
+            <span class="font-mono text-slate-800 font-medium">Blanco Puro #FFFFFF</span>
+          </div>
+          <div class="flex justify-between text-slate-600">
+            <span>Botón Ingresar:</span>
+            <span class="font-mono text-slate-800 font-medium">Azul Primario #1E3A8A</span>
+          </div>
+          <div class="flex justify-between text-slate-600">
+            <span>Etiquetas & Textos:</span>
+            <span class="font-mono text-slate-800 font-medium">Slate-700 / Slate-900 (Contraste AA &gt; 7:1)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ficha Miniatura: Versión Oscura -->
+      <div class="bg-slate-900 border border-slate-800 rounded-[10px] p-5 shadow-sm text-slate-200">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-400"></span>
+            <span class="text-xs font-semibold text-white">Versión 2 · Modo Oscuro (Baja Luminosidad)</span>
+          </div>
+          <span class="text-[11px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-medium">Fondo Dark Slate-950</span>
+        </div>
+        <div class="bg-slate-950/60 rounded-lg p-4 border border-slate-800 text-xs space-y-2">
+          <div class="flex justify-between text-slate-400">
+            <span>Panel Izquierdo:</span>
+            <span class="font-mono text-slate-200 font-medium">Deep Dark #090D16</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Tarjeta de Ingreso:</span>
+            <span class="font-mono text-slate-200 font-medium">Surface Slate #131B2E</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Botón Ingresar:</span>
+            <span class="font-mono text-slate-200 font-medium">Azul Vibrante #2563EB</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Etiquetas & Textos:</span>
+            <span class="font-mono text-slate-200 font-medium">Slate-200 / Slate-100 (Contraste AA &gt; 9:1)</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Script Interactivo de Cambio de Tema y Contraseña -->
+  <script>
+    let currentTheme = 'light';
+
+    function toggleTheme(mode) {
+      currentTheme = mode;
+      const appFrame = document.getElementById('auth-app-frame');
+      const leftPanel = document.getElementById('left-brand-panel');
+      const rightPanel = document.getElementById('right-form-panel');
+      const tabLight = document.getElementById('tab-light');
+      const tabDark = document.getElementById('tab-dark');
+      
+      const loginTitle = document.getElementById('login-title');
+      const loginSubtitle = document.getElementById('login-subtitle');
+      const envBadge = document.getElementById('env-badge');
+      const roleBox = document.getElementById('role-info-box');
+      const roleBold = document.getElementById('role-info-bold');
+      const labelEmail = document.getElementById('label-email');
+      const labelPass = document.getElementById('label-password');
+      const emailInput = document.getElementById('email');
+      const passInput = document.getElementById('password');
+      const submitBtn = document.getElementById('submit-btn');
+      const linkForgot = document.getElementById('link-forgot');
+      const supportFooter = document.getElementById('support-footer');
+      const linkSupport = document.getElementById('link-support');
+      const emailHelper = document.getElementById('email-helper');
+
+      const card1 = document.getElementById('feature-card-1');
+      const card2 = document.getElementById('feature-card-2');
+      const card3 = document.getElementById('feature-card-3');
+
+      if (mode === 'dark') {
+        // Pestañas
+        tabDark.className = "px-3 py-1 rounded-md bg-slate-900 text-white shadow-sm transition font-medium flex items-center gap-1.5";
+        tabLight.className = "px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 transition font-medium flex items-center gap-1.5";
+
+        // Panel Izquierdo
+        leftPanel.className = "lg:col-span-7 bg-[#090D16] text-white p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden transition-colors duration-300 border-b lg:border-b-0 lg:border-r border-slate-800";
+        card1.className = "flex items-start gap-4 p-4 rounded-[10px] bg-slate-900/90 border border-slate-800 transition-colors";
+        card2.className = "flex items-start gap-4 p-4 rounded-[10px] bg-slate-900/90 border border-slate-800 transition-colors";
+        card3.className = "flex items-start gap-4 p-4 rounded-[10px] bg-slate-900/90 border border-slate-800 transition-colors";
+
+        // Panel Derecho (Oscuro)
+        rightPanel.className = "lg:col-span-5 bg-[#131B2E] p-8 lg:p-14 flex flex-col justify-center transition-colors duration-300";
+        appFrame.className = "w-full max-w-7xl bg-[#131B2E] border border-slate-800 rounded-[10px] shadow-lg overflow-hidden transition-colors duration-300";
+
+        loginTitle.className = "text-2xl font-bold tracking-tight text-white";
+        loginSubtitle.className = "text-sm text-slate-400 mt-1";
+        
+        envBadge.className = "inline-flex items-center gap-2 px-2.5 py-1 rounded bg-slate-800/80 border border-slate-700 text-slate-300 text-xs font-medium mb-3";
+        roleBox.className = "mb-6 p-3.5 rounded-[10px] bg-slate-900/80 border border-slate-800 text-slate-300 text-xs flex items-start gap-2.5";
+        roleBold.className = "font-semibold text-slate-100";
+
+        labelEmail.className = "block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2";
+        labelPass.className = "block text-xs font-semibold text-slate-300 uppercase tracking-wider";
+        
+        emailInput.className = "block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-900 border border-slate-700 rounded-[8px] text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition";
+        passInput.className = "block w-full pl-10 pr-11 py-2.5 text-sm bg-slate-900 border border-slate-700 rounded-[8px] text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition";
+
+        submitBtn.className = "w-full flex items-center justify-center gap-2 py-2.5 px-4 border border-transparent rounded-[8px] shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition";
+        linkForgot.className = "text-xs font-medium text-blue-400 hover:text-blue-300 transition hover:underline";
+        
+        supportFooter.className = "mt-8 pt-6 border-t border-slate-800 text-slate-400";
+        linkSupport.className = "text-slate-300 hover:text-white transition underline underline-offset-2";
+        emailHelper.className = "text-[11px] text-slate-400 mt-1.5 flex items-center justify-between";
+
+      } else {
+        // Pestañas
+        tabLight.className = "px-3 py-1 rounded-md bg-white text-slate-900 shadow-sm transition font-medium flex items-center gap-1.5";
+        tabDark.className = "px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 transition font-medium flex items-center gap-1.5";
+
+        // Panel Izquierdo
+        leftPanel.className = "lg:col-span-7 bg-[#0F172A] text-white p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden transition-colors duration-300 border-b lg:border-b-0 lg:border-r border-slate-800";
+        card1.className = "flex items-start gap-4 p-4 rounded-[10px] bg-slate-800/60 border border-slate-700/80 transition-colors";
+        card2.className = "flex items-start gap-4 p-4 rounded-[10px] bg-slate-800/60 border border-slate-700/80 transition-colors";
+        card3.className = "flex items-start gap-4 p-4 rounded-[10px] bg-slate-800/60 border border-slate-700/80 transition-colors";
+
+        // Panel Derecho (Claro)
+        rightPanel.className = "lg:col-span-5 bg-white p-8 lg:p-14 flex flex-col justify-center transition-colors duration-300";
+        appFrame.className = "w-full max-w-7xl bg-white border border-slate-200 rounded-[10px] shadow-sm overflow-hidden transition-colors duration-300";
+
+        loginTitle.className = "text-2xl font-bold tracking-tight text-slate-900";
+        loginSubtitle.className = "text-sm text-slate-500 mt-1";
+        
+        envBadge.className = "inline-flex items-center gap-2 px-2.5 py-1 rounded bg-slate-100 border border-slate-200 text-slate-700 text-xs font-medium mb-3";
+        roleBox.className = "mb-6 p-3.5 rounded-[10px] bg-slate-50 border border-slate-200 text-slate-600 text-xs flex items-start gap-2.5";
+        roleBold.className = "font-semibold text-slate-800";
+
+        labelEmail.className = "block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2";
+        labelPass.className = "block text-xs font-semibold text-slate-700 uppercase tracking-wider";
+        
+        emailInput.className = "block w-full pl-10 pr-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-[8px] text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition";
+        passInput.className = "block w-full pl-10 pr-11 py-2.5 text-sm bg-white border border-slate-300 rounded-[8px] text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition";
+
+        submitBtn.className = "w-full flex items-center justify-center gap-2 py-2.5 px-4 border border-transparent rounded-[8px] shadow-sm text-sm font-medium text-white bg-blue-900 hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-700 transition";
+        linkForgot.className = "text-xs font-medium text-blue-700 hover:text-blue-800 transition hover:underline";
+        
+        supportFooter.className = "mt-8 pt-6 border-t border-slate-200 text-slate-500";
+        linkSupport.className = "text-slate-600 hover:text-slate-900 transition underline underline-offset-2";
+        emailHelper.className = "text-[11px] text-slate-500 mt-1.5 flex items-center justify-between";
+      }
+    }
+
+    // Alternar visibilidad de contraseña
+    function togglePasswordVisibility() {
+      const passInput = document.getElementById('password');
+      const eyeIcon = document.getElementById('eye-icon');
+      const eyeOffIcon = document.getElementById('eye-off-icon');
+
+      if (passInput.type === 'password') {
+        passInput.type = 'text';
+        eyeIcon.classList.add('hidden');
+        eyeOffIcon.classList.remove('hidden');
+      } else {
+        passInput.type = 'password';
+        eyeIcon.classList.remove('hidden');
+        eyeOffIcon.classList.add('hidden');
+      }
+    }
+
+    function handleLogin() {
+      const email = document.getElementById('email').value;
+      const btn = document.getElementById('submit-btn');
+      btn.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Validando perfil en HUS...`;
+      setTimeout(() => {
+        btn.innerHTML = `<span>Ingresar</span><svg class="w-4 h-4 text-blue-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>`;
+      }, 1200);
+    }
+  </script>
+</body>
+</html>
