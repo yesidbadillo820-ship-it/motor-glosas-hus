@@ -43,11 +43,12 @@
   - una celda no trae fecha;
   - hay un cuadro de «Notas» por mes.
 
+**Cómo se arma el cronograma.** Yesid, 29-10-2026: «se van armando mes a mes cada vez que sale una concilicion no es como que se tenga toda la programacion a definida». Por eso octubre tiene una mesa y noviembre y diciembre ninguna. El calendario tiene que servir para agregar cada mesa cuando sale, no para planear el año.
+
 **Lo que tiene el motor hoy.** La tabla de conciliaciones (`ConciliacionRecord`) va atada a UNA glosa y no tiene enlace. Hay una consulta de próximas audiencias (`app/api/routers/admin.py`), pero no hay calendario. Una mesa del cronograma es de una entidad y abarca muchas facturas: el calendario necesita su propia tabla de mesas, que después se pueda unir a sus glosas y a su acta.
 
 #### PENDIENTE
 - Que Yesid diga si arranca el plan, y en qué chat. Claude le dio el costo estimado; un chat nuevo sale más barato.
-- Preguntarle por qué octubre tiene una sola mesa y noviembre y diciembre ninguna: ¿se dejó de usar el Excel o se lleva en otro lado?
 
 #### LO QUE SIGUE
 - El plan de trabajo:
