@@ -3036,6 +3036,18 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   ciertos: de la maqueta no se copia el perfil de demostración, la versión ni
   el «Servidor seguro institucional». Los temas de temporada lo disfrazan
   como al de la página de siempre. *(29-10-2026 · chat de ese día)*
+- **PN-16 · «Mi día», «Mi desempeño» e «Inteligencia» se abren desde
+  «Expediente».** Sus palabras, con los tres botones del menú de la página de
+  siempre: «estos apartados me gustaria quitarlos o unificarlos en el boton que
+  dice EXPEDIENTE porque veo que son cosas que no me aportan nada y si me
+  llenan todo». → *Sin preguntar:* para coordinación y administración salen
+  del menú, y «Expediente» los ofrece arriba («También desde aquí»). No se
+  borra ninguna pantalla.
+  - *Lo propuso Claude:* «Expediente» es solo de coordinación, y su decisión
+    del 06-10 («6 arriba, el resto plegado») deja «Mi día» entre las seis
+    pantallas de todos los días del gestor. Por eso al gestor no se le quitan
+    «Mi día» ni «Mi desempeño» (P-157).
+  *(29-10-2026 · chat de ese día · `static/index.html`, `data-en-expediente`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -4806,3 +4818,8 @@ Claude; nada está aprobado.
   del motor que a la de los oficios. *Mientras tanto:* solo las cifras arriba
   de `/preauditoria` (PN-13), sin tocar su trabajo con los oficios.
   *(29-10-2026 · chat · decide Yesid)*
+- **P-157 · ¿Al gestor también se le quitan «Mi día» y «Mi desempeño»?** Él no
+  tiene «Expediente», así que perdería esas pantallas. Además, «Mi día» es una
+  de sus seis pantallas de todos los días (decisión del 06-10). *Mientras
+  tanto:* el gestor las sigue viendo en su menú. *(29-10-2026 · chat · decide
+  Yesid)*
