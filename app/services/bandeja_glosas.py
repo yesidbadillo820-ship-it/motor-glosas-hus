@@ -532,7 +532,7 @@ def resumen(
 
     umbral = umbral_critico()
     n_abiertas, valor_abiertas = 0, 0.0
-    n_vencer, valor_vencer, n_vencidas = 0, 0.0, 0
+    n_vencer, valor_vencer, n_vencidas, valor_vencidas = 0, 0.0, 0, 0.0
     for g in base.options(
         load_only(
             GlosaRecord.id,
@@ -551,6 +551,7 @@ def resumen(
             valor_vencer += valor
             if dias <= 0:
                 n_vencidas += 1
+                valor_vencidas += valor
 
     calificadas = {
         ver: (int(n or 0), float(v or 0))
@@ -566,6 +567,21 @@ def resumen(
     listas = calificadas.get(veredicto_guardado.LISTO, (0, 0.0))
     no_listas = calificadas.get(veredicto_guardado.NO_LISTO, (0, 0.0))
 
+    # Las ratificadas: la entidad sostuvo la glosa y lo que sigue es la mesa
+    # de conciliación (por eso no cuentan como abiertas en «Mi día»). Inicio
+    # las pone en «Lo primero de hoy» (Yesid, 29-10-2026: «que tenga cosas
+    # mas importantes»).
+    ratificadas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    ratificadas, _ = _de_quien(db, usuario, ratificadas, alcance)
+    n_ratif, valor_ratif = (
+        _de_la_entidad(ratificadas, entidad)
+        .filter(func.upper(GlosaRecord.estado) == "RATIFICADA")
+        .with_entities(
+            func.count(GlosaRecord.id), func.coalesce(func.sum(GlosaRecord.valor_objetado), 0)
+        )
+        .one()
+    )
+
     barras = por_entidad(db, usuario, alcance=alcance, entidad=entidad)
     return {
         "alcance": alcance,
@@ -574,10 +590,12 @@ def resumen(
             "glosas": n_vencer,
             "valor": valor_vencer,
             "vencidas": n_vencidas,
+            "valor_vencidas": valor_vencidas,
             "umbral_dias": umbral,
         },
         "listas": {"glosas": listas[0], "valor": listas[1]},
         "no_listas": {"glosas": no_listas[0], "valor": no_listas[1]},
+        "ratificadas": {"glosas": int(n_ratif or 0), "valor": float(valor_ratif or 0)},
         "entidades_con_abiertas": barras["entidades_con_abiertas"],
         "por_entidad": barras["entidades"],
         "total_entidades": barras["total_entidades"],

@@ -410,7 +410,13 @@ def test_las_cifras_de_inicio_salen_de_la_misma_regla_de_la_bandeja(como, db_ses
     )
     d = como(GESTOR).get("/bandeja-glosas/resumen").json()
     assert d["abiertas"] == {"glosas": 4, "valor": 1500}
-    assert d["por_vencer"] == {"glosas": 2, "valor": 300, "vencidas": 1, "umbral_dias": 3}
+    assert d["por_vencer"] == {
+        "glosas": 2,
+        "valor": 300,
+        "vencidas": 1,
+        "valor_vencidas": 100,
+        "umbral_dias": 3,
+    }
     assert d["listas"] == {"glosas": 1, "valor": 200}
     assert d["no_listas"] == {"glosas": 1, "valor": 400}
     # La tarjeta y la lista dicen lo mismo.
@@ -418,6 +424,30 @@ def test_las_cifras_de_inicio_salen_de_la_misma_regla_de_la_bandeja(como, db_ses
     assert (lista["total"], lista["valor_total"]) == (4, 1500)
     todas = como(COORDINACION).get("/bandeja-glosas/resumen?alcance=todas").json()
     assert todas["abiertas"]["glosas"] == 5 and todas["por_vencer"]["glosas"] == 3
+
+
+def test_las_ratificadas_para_lo_primero_de_hoy(como, db_session):
+    """Inicio, «Lo primero de hoy» (Yesid, 29-10-2026: «que tenga cosas mas
+    importantes»): las ratificadas del gestor esperan la mesa. No cuentan
+    como abiertas, y la pestaña «Ratificadas» de la bandeja trae las mismas."""
+    _glosa(db_session, valor_objetado=300, estado="RATIFICADA")
+    _glosa(db_session, factura="HUS0000999121", valor_objetado=500, estado="RATIFICADA")
+    _glosa(db_session, factura="HUS0000999122", valor_objetado=900)  # abierta
+    _glosa(  # de otro gestor
+        db_session,
+        factura="HUS0000999123",
+        valor_objetado=7000,
+        estado="RATIFICADA",
+        auditor_email=OTRO["email"],
+        gestor_nombre="Gestora Dos",
+    )
+    d = como(GESTOR).get("/bandeja-glosas/resumen").json()
+    assert d["ratificadas"] == {"glosas": 2, "valor": 800}
+    assert d["abiertas"]["glosas"] == 1
+    lista = como(GESTOR).get("/bandeja-glosas?vista=todas&estado=RATIFICADA").json()
+    assert (lista["total"], lista["valor_total"]) == (2, 800)
+    todas = como(COORDINACION).get("/bandeja-glosas/resumen?alcance=todas").json()
+    assert todas["ratificadas"]["glosas"] == 3
 
 
 def test_lo_que_vence_primero_va_arriba_aunque_no_tenga_recepcion(como, db_session):

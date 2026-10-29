@@ -42,6 +42,21 @@
   function deQuien() {
     return V2.alcancePropio() === 'mias' ? 'las suyas' : 'todo el hospital';
   }
+  // Yesid, 29-10-2026: «quisiera que aca se salude al gestor». El nombre es
+  // el de la sesión («YESID PEREZ» → «Yesid»); si es un correo, lo de antes
+  // de la @.
+  function saludo() {
+    var h = new Date().getHours();
+    var parte = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
+    var n = String(V2.sesion.nombre || '').trim();
+    if (n.indexOf('@') > 0) n = n.split('@')[0].replace(/[._-]+/g, ' ');
+    var primero = n.split(/\s+/)[0] || '';
+    if (primero) primero = primero.charAt(0).toUpperCase() + primero.slice(1).toLowerCase();
+    return parte + (primero ? ', ' + primero : '');
+  }
+  function cuantas(n, una, varias) {
+    return V2.num(n) + ' ' + (n === 1 ? una : varias);
+  }
 
   // ── Las piezas de la tabla ──────────────────────────────────────────
   function plazo(dias, umbral) {
@@ -76,14 +91,16 @@
     var entidad = V2.entidad();
     cont.innerHTML =
       V2.cabeza(
-        'Inicio · Panel operativo de auditoría',
-        'Lo que vence, los escritos que el motor ya calificó y las mesas de conciliación de esta semana' +
+        saludo(),
+        'Esto es lo primero de hoy en ' + (V2.alcancePropio() === 'mias' ? 'lo que tiene a su cargo' : 'todo el hospital') +
           (entidad ? ', solo de <b>' + esc(entidad) + '</b>' : '') +
-          '. Pase el ratón por una cifra para ver de dónde sale.',
+          '. Abajo, las cifras: pase el ratón por una para ver de dónde sale.',
         '<a class="btn-secondary" href="#/plazos">' + V2.icono('reloj') + 'Radicación y plazos</a>' +
           (V2.puedeEditar() ? '<a class="btn-primary" href="/#analizar">' + V2.icono('mas') + 'Nueva respuesta a glosa</a>' : ''),
         fechaLarga(new Date())
       ) +
+      '<section class="v2-hoy" id="ini-hoy" aria-labelledby="ini-hoy-t"><h2 class="v2-hoy-titulo" id="ini-hoy-t">Lo primero de hoy</h2>' +
+      '<div id="ini-hoy-lista">' + V2.cargando('Mirando lo urgente…') + '</div></section>' +
       '<div class="stat-grid stat-grid-4" id="ini-tarjetas">' + V2.cargando('Leyendo las cifras…') + '</div>' +
       '<div class="v2-inicio-medio">' +
       '<section class="v2-caja" aria-labelledby="ini-vence-t">' +
@@ -149,6 +166,7 @@
       var agenda = r[1];
       var mesas = agenda._error ? null : agenda.mesas || [];
       if (!res._error) estado.umbral = res.por_vencer.umbral_dias;
+      pintarHoy(cont, res, agenda, mesas);
       pintarTarjetas(cont, res, agenda, mesas, sem);
       pintarMesas(cont, agenda, mesas);
       pintarBarras(cont, res);
@@ -157,6 +175,123 @@
       else V2.insigniasDe(res._error ? null : res, mesas);
       V2.pintarIconos(cont);
     });
+  }
+
+  // «Lo primero de hoy» (Yesid, 29-10-2026: «que tenga cosas mas
+  // importantes»): lo que no da espera, en orden. Primero lo que ya se vence,
+  // después las mesas de hoy, los escritos que el motor detuvo, las
+  // ratificadas que van a conciliación, lo que vence en pocos días y lo que
+  // ya se puede radicar. Cada renglón lleva a la bandeja ya filtrada.
+  function pintarHoy(cont, res, agenda, mesas) {
+    var caja = cont.querySelector('#ini-hoy-lista');
+    if (res._error) {
+      V2.error(caja, res._error, function () {
+        V2.recargarPantalla();
+      });
+      return;
+    }
+    var pv = res.por_vencer;
+    var hoy = V2.hoyISO();
+    var renglones = [];
+    function poner(r) {
+      renglones.push(r);
+    }
+    if (pv.vencidas) {
+      poner({
+        tono: 'rojo',
+        texto: '<b>' + cuantas(pv.vencidas, 'glosa', 'glosas') + '</b> ' + (pv.vencidas === 1 ? 'vence hoy o ya se venció' : 'vencen hoy o ya se vencieron'),
+        plata: pv.valor_vencidas,
+        enlace: '#/bandeja?vence=1',
+        accion: pv.vencidas === 1 ? 'Responderla' : 'Responderlas',
+        fuente: 'Glosas abiertas con 0 días hábiles o menos, contados hoy (GET /bandeja-glosas/resumen)',
+      });
+    }
+    (mesas || [])
+      .filter(function (m) {
+        return String(m.fecha || '').slice(0, 10) === hoy && m.estado !== 'CANCELADA' && m.estado !== 'REALIZADA';
+      })
+      .slice(0, 3)
+      .forEach(function (m) {
+        var enlace = V2.enlaceSeguro(m.enlace);
+        poner({
+          tono: 'azul',
+          texto:
+            'Mesa de conciliación con <b>' + esc(m.entidad || 'sin entidad') + '</b>' +
+            (m.hora_inicio ? ' a las ' + esc(m.hora_inicio) : ' hoy') +
+            (m.tipo_nombre ? ' <span class="v2-tenue">· ' + esc(m.tipo_nombre) + '</span>' : ''),
+          enlace: enlace || V2.rutaCalendario,
+          externo: !!enlace,
+          accion: enlace ? 'Entrar a la reunión' : 'Ver la mesa',
+          fuente: 'El calendario de conciliaciones (GET /agenda-conciliaciones)',
+        });
+      });
+    if (res.no_listas.glosas) {
+      poner({
+        tono: 'ambar',
+        texto:
+          'El motor detuvo <b>' + cuantas(res.no_listas.glosas, 'escrito', 'escritos') + '</b>: ' +
+          (res.no_listas.glosas === 1 ? 'tiene un motivo que corregir' : 'cada uno tiene su motivo que corregir') + ' antes de radicar',
+        plata: res.no_listas.valor,
+        enlace: '#/bandeja?veredicto=NO_LISTO',
+        accion: res.no_listas.glosas === 1 ? 'Corregirlo' : 'Corregirlos',
+        fuente: 'Glosas abiertas que el motor calificó «No listo» al escribir',
+      });
+    }
+    if (res.ratificadas && res.ratificadas.glosas) {
+      poner({
+        tono: 'morado',
+        texto:
+          '<b>' + cuantas(res.ratificadas.glosas, 'glosa ratificada', 'glosas ratificadas') + '</b> ' +
+          (res.ratificadas.glosas === 1 ? 'espera' : 'esperan') + ' la mesa de conciliación',
+        plata: res.ratificadas.valor,
+        enlace: '#/bandeja?pestana=ratificadas',
+        accion: res.ratificadas.glosas === 1 ? 'Verla' : 'Verlas',
+        fuente: 'Glosas en estado RATIFICADA: la entidad sostuvo la glosa y sigue la conciliación',
+      });
+    }
+    var pronto = pv.glosas - pv.vencidas;
+    if (pronto > 0) {
+      poner({
+        tono: 'ambar',
+        texto:
+          '<b>' + cuantas(pronto, 'glosa', 'glosas') + '</b> ' + (pv.vencidas ? 'más ' : '') + (pronto === 1 ? 'vence' : 'vencen') +
+          ' en ' + pv.umbral_dias + ' días hábiles o menos',
+        plata: Math.max(0, pv.valor - (pv.valor_vencidas || 0)),
+        enlace: '#/bandeja?vence=1',
+        accion: pronto === 1 ? 'Adelantarla' : 'Adelantarlas',
+        fuente: 'Glosas abiertas a ' + pv.umbral_dias + ' días hábiles o menos del vencimiento, contados hoy',
+      });
+    }
+    if (res.listas.glosas) {
+      poner({
+        tono: 'verde',
+        texto: '<b>' + cuantas(res.listas.glosas, 'escrito está listo', 'escritos están listos') + '</b> para radicar',
+        plata: res.listas.valor,
+        enlace: '#/bandeja?veredicto=LISTO',
+        accion: 'Radicar',
+        fuente: 'Glosas abiertas que el motor calificó LISTO al escribir',
+      });
+    }
+    if (!renglones.length) {
+      caja.innerHTML =
+        '<p class="v2-hoy-nada">' + V2.icono('ok') +
+        'Nada urgente hoy: ninguna glosa vence en ' + pv.umbral_dias + ' días hábiles, no hay mesas hoy ni escritos detenidos.</p>';
+      return;
+    }
+    caja.innerHTML =
+      '<ol class="v2-hoy-lista">' +
+      renglones
+        .map(function (r) {
+          return (
+            '<li class="v2-hoy-renglon v2-hoy-' + r.tono + '" title="' + esc(r.fuente) + '">' +
+            '<span class="v2-hoy-texto">' + r.texto + '</span>' +
+            (r.plata ? '<span class="v2-plata v2-hoy-plata">' + V2.cop(r.plata) + '</span>' : '<span class="v2-hoy-plata"></span>') +
+            '<a class="v2-hoy-ir" href="' + esc(r.enlace) + '"' + (r.externo ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' +
+            esc(r.accion) + V2.icono(r.externo ? 'video' : 'flecha') + '</a></li>'
+          );
+        })
+        .join('') +
+      '</ol>';
   }
 
   function pintarTarjetas(cont, res, agenda, mesas, sem) {
@@ -235,7 +370,7 @@
         icono: 'conciliaciones',
         tono: 'azul',
         pie: 'Del ' + V2.fechaDia(sem.desde).slice(0, 5) + ' al ' + V2.fechaDia(sem.hasta).slice(0, 5),
-        enlace: '#/calendario',
+        enlace: V2.rutaCalendario,
         textoEnlace: 'Cronograma',
         fuente:
           'GET /agenda-conciliaciones · las mesas de lunes a domingo, sin las canceladas. La plata es la suma de las que tienen valor anotado.',
@@ -269,7 +404,7 @@
     chip.className = 'v2-chip v2-chip-azul';
     chip.textContent = programadas + (programadas === 1 ? ' programada' : ' programadas');
     if (!vivas.length) {
-      caja.innerHTML = V2.vacio('No hay mesas anotadas esta semana', '<a href="#/calendario">Abrir el calendario</a> para anotar una.');
+      caja.innerHTML = V2.vacio('No hay mesas anotadas esta semana', '<a href="' + V2.rutaCalendario + '">Abrir el calendario</a> para anotar una.');
       return;
     }
     caja.innerHTML =
@@ -297,7 +432,7 @@
         })
         .join('') +
       (vivas.length > 4
-        ? '<p style="margin:10px 0 0"><a href="#/calendario">Ver las ' + vivas.length + ' de la semana →</a></p>'
+        ? '<p style="margin:10px 0 0"><a href="' + V2.rutaCalendario + '">Ver las ' + vivas.length + ' de la semana →</a></p>'
         : '');
   }
 

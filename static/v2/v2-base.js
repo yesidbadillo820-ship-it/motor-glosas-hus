@@ -89,6 +89,8 @@
   V2.fechaHora = function (v) {
     return window.SDS_FMT ? SDS_FMT.fecha(v) : String(v || '—');
   };
+  // Dónde está el calendario de conciliaciones: Inicio y el menú lo enlazan.
+  V2.rutaCalendario = '#/calendario';
   // La fecha de hoy como «AAAA-MM-DD», en la hora del equipo.
   V2.hoyISO = function () {
     return V2.isoDe(new Date());

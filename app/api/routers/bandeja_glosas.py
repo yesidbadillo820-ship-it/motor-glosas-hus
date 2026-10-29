@@ -89,6 +89,7 @@ class CifraOut(BaseModel):
 
 class PorVencerOut(CifraOut):
     vencidas: int
+    valor_vencidas: float = 0
     umbral_dias: int
 
 
@@ -98,6 +99,7 @@ class ResumenOut(BaseModel):
     por_vencer: PorVencerOut
     listas: CifraOut
     no_listas: CifraOut
+    ratificadas: CifraOut
     entidades_con_abiertas: int
     por_entidad: list[EntidadGlosadaOut]
     total_entidades: int

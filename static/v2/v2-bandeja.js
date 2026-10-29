@@ -53,12 +53,15 @@
     { k: 'listas', t: 'Listas para radicar', f: { vista: 'abiertas', veredicto: 'LISTO', vence: false }, cifra: function (r) { return r.listas.glosas; }, tono: 'verde' },
     { k: 'nolistas', t: 'No listas', f: { vista: 'abiertas', veredicto: 'NO_LISTO', vence: false }, cifra: function (r) { return r.no_listas.glosas; }, tono: 'rojo' },
     { k: 'sin', t: 'Sin calificar', f: { vista: 'abiertas', veredicto: 'SIN', vence: false } },
+    // La entidad sostuvo la glosa: sigue la mesa de conciliación (Inicio las
+    // pone en «Lo primero de hoy»).
+    { k: 'ratificadas', t: 'Ratificadas', f: { vista: 'todas', veredicto: '', vence: false, estado: 'RATIFICADA' }, cifra: function (r) { return r.ratificadas ? r.ratificadas.glosas : null; }, tono: 'morado' },
     { k: 'cerradas', t: 'Cerradas', f: { vista: 'cerradas', veredicto: '', vence: false } },
     { k: 'todas', t: 'Todas', f: { vista: 'todas', veredicto: '', vence: false } },
   ];
 
   // Coordinación abre con todas; el gestor, con las suyas (P-149).
-  var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, causal: '', entidad: '', q: '', pagina: 1 };
+  var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, estado: '', causal: '', entidad: '', q: '', pagina: 1 };
   var elegida = null;
   var urlVisor = null;
 
@@ -72,6 +75,7 @@
     filtros.vista = p.f.vista;
     filtros.veredicto = p.f.veredicto;
     filtros.vence = p.f.vence;
+    filtros.estado = p.f.estado || '';
     filtros.pagina = 1;
   }
   function plazo(d) {
@@ -103,6 +107,7 @@
       '/bandeja-glosas?alcance=' + filtros.alcance + '&vista=' + filtros.vista + '&pagina=' + pagina + '&por_pagina=' + porPagina +
       (filtros.veredicto ? '&veredicto=' + filtros.veredicto : '') +
       (filtros.vence ? '&vence=true' : '') +
+      (filtros.estado ? '&estado=' + filtros.estado : '') +
       (filtros.causal ? '&causal=' + filtros.causal : '') +
       (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : '') +
       (filtros.q ? '&q=' + encodeURIComponent(filtros.q) : '')
@@ -118,6 +123,7 @@
     if (params.get('veredicto') === 'LISTO') aplicarPestana('listas');
     else if (params.get('veredicto') === 'NO_LISTO') aplicarPestana('nolistas');
     else if (params.get('vence')) aplicarPestana('vencen');
+    else if (params.get('pestana')) aplicarPestana(params.get('pestana'));
     if (params.has('entidad') || V2.entidad()) filtros.entidad = params.get('entidad') || V2.entidad();
     filtros.pagina = 1;
     elegida = params.get('glosa');

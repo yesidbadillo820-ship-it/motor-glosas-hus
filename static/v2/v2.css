@@ -481,6 +481,8 @@ body:has(#banner-festivo-global) #app { height: calc(100vh - 34px); }
 .bj-cifra { font-family: var(--font-mono); font-size: .76rem; font-weight: 600; padding: 1px 6px; border-radius: var(--r-sm); background: var(--st-papel-medio); color: var(--st-azul); }
 .bj-pestana-rojo .bj-cifra { background: var(--st-rojo-suave); color: var(--st-rojo-tinta); }
 .bj-pestana-verde .bj-cifra { background: var(--st-verde-fondo); color: var(--st-verde); }
+.bj-pestana-morado .bj-cifra { background: rgba(124, 58, 237, .12); color: #6d28d9; }
+body.dark .bj-pestana-morado .bj-cifra { color: #c4b5fd; }
 
 .bj-lista { overflow: hidden; }
 .bj-lista-cabeza { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px; background: var(--bg-subtle); font-size: .86rem; color: var(--text2); }
@@ -631,6 +633,48 @@ body.dark .v2-cal-festivo, body.dark .v2-cal-dia.festivo .v2-cal-num { color: #F
 .v2-leyenda .v2-mesa { width: auto; display: inline-block; cursor: default; }
 .v2-cal-lado { display: grid; grid-template-columns: 1fr 300px; gap: 16px; align-items: start; }
 .v2-notas-mes textarea { width: 100%; min-height: 110px; }
+
+/* ── Inicio: «Lo primero de hoy» (Yesid, 29-10-2026) ──────────────────
+   Es lo único de la pantalla con voz propia: una lista en orden de
+   urgencia, con una franja de color a la izquierda de cada renglón (rojo:
+   ya se vence; azul: mesa de hoy; ámbar: detenido o por vencer; morado:
+   ratificadas; verde: listo) y el paso siguiente a la derecha. */
+.v2-hoy { margin: 4px 0 18px; }
+.v2-hoy-titulo { margin: 0 0 8px; font-size: 1rem; font-weight: 650; letter-spacing: -0.01em; color: var(--text2); }
+.v2-hoy-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; counter-reset: hoy; }
+.v2-hoy-renglon {
+  counter-increment: hoy; position: relative;
+  display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; align-items: center; gap: 12px;
+  padding: 10px 12px 10px 14px; background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--r); box-shadow: var(--sh); --hoy-color: var(--st-azul);
+}
+.v2-hoy-renglon::before {
+  content: counter(hoy); width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: .8rem; font-weight: 700; color: var(--hoy-color);
+  background: color-mix(in srgb, var(--hoy-color) 13%, transparent);
+}
+.v2-hoy-renglon::after { content: ''; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--hoy-color); }
+.v2-hoy-rojo { --hoy-color: var(--st-rojo-fuerte); }
+.v2-hoy-ambar { --hoy-color: var(--st-ambar); }
+.v2-hoy-verde { --hoy-color: var(--st-verde); }
+.v2-hoy-morado { --hoy-color: #7c3aed; }
+body.dark .v2-hoy-morado { --hoy-color: #c4b5fd; }
+.v2-hoy-texto { font-size: .95rem; line-height: 1.4; min-width: 0; }
+.v2-hoy-texto b { font-weight: 650; }
+.v2-hoy-plata { font-size: .88rem; white-space: nowrap; }
+.v2-hoy-ir {
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: .86rem; font-weight: 600;
+  color: var(--hoy-color); text-decoration: none; padding: 5px 10px; border-radius: var(--r);
+  border: 1px solid color-mix(in srgb, var(--hoy-color) 35%, transparent);
+}
+.v2-hoy-ir:hover { background: color-mix(in srgb, var(--hoy-color) 10%, transparent); }
+.v2-hoy-ir [data-icono], .v2-hoy-ir .v2-ico { width: 15px; height: 15px; }
+.v2-hoy-nada { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 14px; border-radius: var(--r); background: var(--st-verde-fondo); color: var(--st-verde); font-weight: 500; }
+@media (max-width: 640px) {
+  .v2-hoy-renglon { grid-template-columns: 26px minmax(0, 1fr); gap: 6px 10px; }
+  .v2-hoy-plata { grid-column: 2; }
+  .v2-hoy-ir { grid-column: 2; justify-self: start; }
+}
 
 /* ── Inicio (maqueta inicio_motor_de_glosas_ia) ─────────────────────── */
 .v2-inicio-medio { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin: 16px 0; align-items: start; }
