@@ -2945,6 +2945,98 @@ la sección 7, «Página nueva».
   se inventa una regla para las glosas sin fecha. Las fechas llegan con el
   Excel de recepción. *(29-10-2026 · chat de ese día)*
 
+Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
+(«listo vamos por partes»), con las fotos de `/v2` en el PC.
+
+- **PN-08 · Inicio saluda al gestor y pone lo más importante.** Sus palabras:
+  «quisiera que aca se salude al gestor y que tenga cosas mas importes». →
+  *Sin preguntar:* Inicio abre con «Buenos días / Buenas tardes, <nombre>».
+  - *Lo propuso Claude* (falta que lo confirme): debajo va «Lo primero de
+    hoy», en este orden: lo que vence hoy o ya se venció, las mesas de hoy,
+    los escritos «No listo», las ratificadas que esperan la mesa, lo que vence
+    en 3 días hábiles y lo listo para radicar. Cada renglón abre la bandeja
+    ya filtrada (la pestaña «Ratificadas» es nueva).
+  *(29-10-2026 · chat de ese día)*
+- **PN-09 · El escrito clínico dice dónde está la prueba; el de tarifas y
+  cobertura, no.** Sus palabras: «no es lo mismo decir segun ley se anexa
+  soporte a decir segun el folio x de la pagina x el servicio x fue realizado
+  por el doct@r x como lo muestra su trazabilidad […] en casos de tarifas (TA)
+  pienso que no es necesario que me nombre pacientes ni nada puesto que aca es
+  meramete cosas contractuales […] en cobertura (CO) es mas de lo mismo el
+  hospital universitario es un hospital de 3 - 4 nivel el cual tiene un
+  amplio catalogo de servicio incluidos en el plan de beneficios de salud». →
+  *Sin preguntar:*
+  - en las causales clínicas (CL, SO, AU, FA…) el escrito nombra el
+    documento, el folio o la página, el servicio y quién lo hizo. El motor ya
+    se lo pide a la IA cuando tiene el mapa de folios del auditor forense; el
+    escrito de su foto (HUS0000538275) salió el 28-09 sin ese mapa, porque no
+    respondió ninguna IA que lee PDF (bitácora de ese día);
+  - en las glosas que son solo de tarifas o de cobertura no se lee el mapa
+    de folios ni hace falta nombrar al paciente: se defienden con el
+    contrato, la tarifa y el plan;
+  - en cobertura, el escrito puede decir que el HUS es de tercer y cuarto
+    nivel de complejidad, con un amplio portafolio de servicios.
+  - *Lo propuso Claude:*
+    - la ficha de la bandeja avisa cuando el escrito de una causal clínica
+      no da el folio ni la página, con «Volver a escribirlo en Analizar». Es
+      un aviso, no un freno (P-155);
+    - si el gestor sube PDF a mano en una de tarifas, esos sí se leen;
+    - con la Policía el escrito dice solo el nivel de complejidad y no afirma
+      qué incluye su plan (MG-11). La frase «incluidos en el plan de
+      beneficios» no se agregó: el módulo de cobertura ya argumenta la
+      inclusión en el plan y las exclusiones taxativas.
+  *(29-10-2026 · chat de ese día · `app/api/routers/analizar.py`,
+  `app/services/catalogo_glosas.py`, `glosa_ia_prompts.py`, módulo CO)*
+- **PN-10 · El nombre del paciente sale de la factura.** Sus palabras: «el
+  nombre del paciente y el servicio sigue si traerlos». La hoja de recepción
+  no trae el nombre (la glosa queda con «N/A»). → *Sin preguntar:* la ficha
+  lo lee de la factura (FEV) que está en Y:, con el lector del bot de
+  devoluciones (probado con las 1.569 facturas reales del 06-10-2026).
+  - *Lo propuso Claude:* el nombre leído se guarda en la glosa (P-153). Solo
+    lo ve y lo pide quien ve al paciente (E00), y queda en la auditoría.
+  *(29-10-2026 · chat de ese día)*
+- **PN-11 · Radicación y plazos muestra lo radicado en Y: y en qué se
+  convirtió.** Sus palabras: «seria bueno es colocar esos datos y que se vea
+  que se ha radicado que soporte se han enviado y de eso que se convierte en
+  glosas asi llevamos un control muy bueno de calidad». → *Sin preguntar:* la
+  pantalla trae las cifras del informe de lo radicado en Y: (las mismas de su
+  Excel): radicadas → glosadas → ratificadas → devueltas, la calidad de los
+  soportes, las causales que más llegan y las tablas por entidad, por quién
+  radicó y por mes. Lo que sigue de ese pedido, que el motor aprenda de las
+  ratificadas qué contestar, es P-154. *(29-10-2026 · chat de ese día)*
+- **PN-12 · El calendario de las mesas vive en «Conciliación».** Sus
+  palabras: «tenemos una buena implementacion de el calendario pero me
+  gustaria que fuera mas como el ejemplo […] ya tenemos la pagina de
+  conciliaciones que es donde se hacen las mesas, me gustaria que esta parte
+  estuviera alla, asi de esta manera optimizamos la pagina y colocamos todo
+  donde debe ir sin tener paginas por aparte». → *Sin preguntar:* el
+  calendario va arriba en la pestaña «Conciliación» de la página de siempre,
+  con la forma de la maqueta, y en `/v2` «Conciliaciones» abre esa pestaña.
+  No hay calendario aparte. *(29-10-2026 · chat de ese día ·
+  `static/conciliacion-calendario.js`)*
+- **PN-13 · La pre-auditoría, en su página.** Sus palabras: «igual la pagina
+  de preauditoria». → *Sin preguntar:* `/v2` no tiene pantalla de
+  pre-auditoría aparte: el menú abre `/preauditoria`.
+  - *Lo propuso Claude:* las cifras que mostraba `/v2` (pendientes, listas,
+    devueltas con su tasa, lo que Facturación no ha radicado, el semáforo de
+    los oficios y los RIPS de 90 días) van arriba de `/preauditoria`, con las
+    tarjetas de la maqueta. Rehacer la página como la maqueta es P-156.
+  *(29-10-2026 · chat de ese día)*
+- **PN-14 · `/v2` lleva los logos de la página de siempre.** Sus palabras:
+  «recuerda en la v2 colocar logos y demas que ya tenemos en la v1 antes de
+  fusionar todo esto para ir viendo como se ve». → *Sin preguntar:* el logo
+  del HUS (`static/logo.png`), el de SINAC (`static/sinac-logo.png`) y la
+  marca «SINAC●» van en `/v2` donde los pone la página de siempre. Los
+  archivos de los logos no se tocan. *(29-10-2026 · chat de ese día)*
+- **PN-15 · El ingreso de `/v2` es como el de la maqueta.** Sus palabras:
+  «este inicio o me gusta nada todo plano y sin anda de brillo, porque el del
+  ejemplo creo yo que es mas completo». → *Sin preguntar:* el ingreso tiene el
+  panel oscuro con la marca y lo que hace el motor, y la tarjeta para entrar,
+  como la maqueta `pantalla_de_ingreso_motor_de_glosas_ia`. Los textos son
+  ciertos: de la maqueta no se copia el perfil de demostración, la versión ni
+  el «Servidor seguro institucional». Los temas de temporada lo disfrazan
+  como al de la página de siempre. *(29-10-2026 · chat de ese día)*
+
 ### Ya no se hace (cambiado después)
 
 - AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
@@ -4686,3 +4778,31 @@ Claude; nada está aprobado.
 - **P-152 · ¿Cuándo pasa `/v2` a ser la página principal?** *Mientras
   tanto:* nunca sin su orden; la página de hoy sigue igual. *(29-10-2026 ·
   plan, etapa 5 · decide Yesid)*
+- **P-153 · ¿Se guarda en la glosa el nombre del paciente leído de la
+  factura?** Lo pidió como «el nombre del paciente […] sigue si traerlos»
+  (PN-10). *Mientras tanto:* sí, en el campo de siempre y solo si la glosa no
+  lo traía. Así la lista y la búsqueda lo tienen. *(29-10-2026 · chat · lo
+  propuso Claude · decide Yesid)*
+- **P-154 · Que el motor aprenda de las ratificadas qué contestar.** Sus
+  palabras, al pedir la radicación en pantalla: «yo subo el excel de lo que
+  llega de glosa, devoluciones y ratificadas y asi el motor lleva un control
+  exacto y sabe con precision que contestar para bajar el indice de
+  ratificacion y hasta incluso devoluciones». *Mientras tanto:* la pantalla
+  muestra cuánto se ratifica y se devuelve por entidad y por causal. Falta
+  cómo aprende el escrito: la propuesta es que, al responder una glosa de una
+  entidad y una causal que esa entidad ya ratificó, la IA reciba la respuesta
+  que se le ratificó y el motivo, para no repetirla. Cambia lo que escribe la
+  IA y cuesta probarlo con casos reales. *(29-10-2026 · chat · decide Yesid)*
+- **P-155 · El escrito clínico sin folio: ¿aviso o «No listo»?** *Mientras
+  tanto:* la ficha avisa y ofrece volver a escribirlo, pero el veredicto no
+  cambia. Con su orden, si el motor tenía los PDF de Y: y el escrito de una
+  causal clínica no da ni folio ni página, la IA tiene un segundo intento y,
+  si insiste, el escrito queda «No listo». *(29-10-2026 · chat · lo propuso
+  Claude · decide Yesid)*
+- **P-156 · ¿La pre-auditoría se rehace como su maqueta?** La maqueta
+  `pre_auditor_a_motor_de_glosas_ia` muestra otra cosa: un lote de facturas
+  con sus hallazgos, una ficha por factura con el extracto del soporte y
+  «Marcar como corregida». Eso se parece más a la pre-auditoría concurrente
+  del motor que a la de los oficios. *Mientras tanto:* solo las cifras arriba
+  de `/preauditoria` (PN-13), sin tocar su trabajo con los oficios.
+  *(29-10-2026 · chat · decide Yesid)*

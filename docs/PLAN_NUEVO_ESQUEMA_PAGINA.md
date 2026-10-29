@@ -410,6 +410,11 @@ compara Inicio con la maqueta.
 
 ### Etapa 2 — El calendario de conciliaciones
 
+> **29-10-2026, cambiado por Yesid (PN-12):** el calendario no va en una
+> pantalla aparte de `/v2`, sino arriba en la pestaña «Conciliación» de la
+> página de siempre, donde se arman las actas. Lo de abajo sigue valiendo
+> para lo que se ve y lo que hace.
+
 **Lo que se ve.**
 - **El mes, grande.**
   - Siete columnas, con los festivos de Colombia marcados.
@@ -768,7 +773,10 @@ Se marca solo lo hecho **y probado**, con fecha y evidencia.
   código con el diseño de Stitch, verificación local en VERDE y fotos con el
   motor de prueba (bitácora `2026-10-29_1242_…`). Falta el visto bueno de
   Yesid a las fotos (PN-03) y el caso real del PC
-- [ ] 2 Calendario: tabla, rutas y pantalla
+- [ ] 2 Calendario: tabla, rutas y pantalla — 29-10-2026: por orden de Yesid
+  (PN-12) el calendario vive en la pestaña «Conciliación» de la página de
+  siempre, con la forma de la maqueta (`static/conciliacion-calendario.js`);
+  `/v2` ya no tiene calendario aparte. Falta el caso real del PC
 - [ ] 2 Calendario: carga de las 145 del Excel real, con totales que cuadran
 - [ ] 3.0 Ficha que se cae con `radicado_info` — arreglado en el código el 29-10 (`tests/test_api/test_la_ficha_de_la_glosa_con_radicado.py`); falta el caso real
 - [ ] 3.1 Veredicto guardado al analizar
@@ -777,9 +785,12 @@ Se marca solo lo hecho **y probado**, con fecha y evidencia.
   Mis glosas (PN-04) y solo el PDF que se necesita, sin repetidos (PN-05).
   Tiene fotos y la verificación local en VERDE (bitácora `2026-10-29_1408_…`).
   Falta su visto bueno y el caso real del PC
-- [ ] 4 Pre-auditoría y RIPS
-- [ ] 4 Radicación y plazos
+- [ ] 4 Pre-auditoría y RIPS — 29-10-2026: sin pantalla aparte en `/v2`
+  (PN-13); sus cifras van arriba de `/preauditoria`. Rehacerla como la
+  maqueta es P-156
+- [ ] 4 Radicación y plazos — 29-10-2026: con lo radicado en Y: y en qué se
+  convirtió (PN-11). Falta armar el informe real en el PC
 - [ ] 4 Validador RIPS
 - [ ] 4 Informes
-- [ ] 4 Ingreso
+- [ ] 4 Ingreso — 29-10-2026: como la maqueta, con los logos (PN-14, PN-15)
 - [ ] 5 Cambio de página (orden de Yesid)
