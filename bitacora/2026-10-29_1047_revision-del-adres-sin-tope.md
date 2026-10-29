@@ -32,8 +32,11 @@ arreglarlo.
 
 3. **Al quitar una carga, una factura SUBSANADA volvía como RADICADA.**
    - Caso: se quitaba la 4.ª carga (con la papelera o eliminando el oficio).
-   - Las 60 facturas del caso real están SUBSANADA con 0 devoluciones, y el
-     motor decidía el estado por las devoluciones.
+   - Le pasaba a una factura SUBSANADA con 0 devoluciones (radicada en cada
+     vuelta del paquete, AD-15): el motor decidía el estado por las
+     devoluciones. *Corregido el mismo 29-10:* aquí decía que las 60 del caso
+     real tenían 0 devoluciones, y eso no estaba comprobado. Según la consulta
+     de Yesid, la mayoría tiene 1 o 2, y a esas no les pasaba.
    - Ahora vuelven al estado que quedó grabado en su historial.
    - El defecto venía de antes y pasaba también con la 2.ª y la 3.ª carga.
 

@@ -109,16 +109,27 @@ def envio_sin_tope_de_cargas(src: list) -> bool:
     entidad olvidada ahí dejaba al paquete del ADRES con el tope para siempre,
     sin forma de quitarla desde el motor (revisión del 29-10-2026).
     """
-    rezagadas = {r["factura"] for r in facturas_de_fuente_rezagada(src)}
-    vigentes = [r for r in src if r.factura not in rezagadas] or src
+    vigentes = _filas_vigentes(src)
     return bool(vigentes) and all(es_adres(r.nit, r.entidad) for r in vigentes)
 
 
+def _filas_vigentes(src: list) -> list:
+    """Las filas del envío sin las rezagadas de un cargue anterior (si todas lo
+    fueran, todas)."""
+    rezagadas = {r["factura"] for r in facturas_de_fuente_rezagada(src)}
+    return [r for r in src if r.factura not in rezagadas] or src
+
+
 def _facturas_de_otra_entidad(src: list) -> list[str]:
-    """Las facturas que no son del ADRES en un envío que sí trae del ADRES."""
-    if not any(es_adres(r.nit, r.entidad) for r in src):
+    """Las facturas que no son del ADRES en un envío que sí trae del ADRES.
+
+    Mira las mismas filas que `envio_sin_tope_de_cargas`: si no, el aviso
+    nombraba una factura rezagada que ya no cuenta para el tope.
+    """
+    vigentes = _filas_vigentes(src)
+    if not any(es_adres(r.nit, r.entidad) for r in vigentes):
         return []
-    return [r.factura for r in src if not es_adres(r.nit, r.entidad)]
+    return [r.factura for r in vigentes if not es_adres(r.nit, r.entidad)]
 
 
 # Plazo para auditar un oficio: 3 días hábiles (lunes a viernes),
@@ -1078,8 +1089,12 @@ def _donde_quedo(factura: str, ubicada, oficio_id: int, paso: Optional[dict] = N
         )
     elif canon.resultado_actual == RESULTADO_PENDIENTE:
         motivo = (
+            # Volver a escribir el envío aquí ya no sirve («El envío ya fue
+            # cargado en este oficio»): la salida real es quitar el envío con
+            # la ✕, que es de coordinación (revisión del 29-10-2026).
             f"sigue pendiente de auditar en el oficio {donde}: resuélvala allá "
-            "(radicar o devolver) y después vuelva a escribir el envío aquí."
+            "(radicar o devolver). Para que entre aquí, coordinación tiene que "
+            "quitar el envío de este oficio (✕) y volver a escribirlo."
         )
     elif canon.resultado_actual == RESULTADO_RADICAR:
         motivo = f"ya estaba radicada en el oficio {donde}: no vuelve a entrar."
@@ -1324,8 +1339,12 @@ def preview_envio(db: Session, oficio: OficioRecepcionRecord, envio: str) -> dic
             clasif = "YA_ABIERTA"
             pendientes_otro += 1
         dg = db.query(DgReportRecord).filter(DgReportRecord.factura == r.factura).one_or_none()
+        # SUBSANADA también está radicada (tras subsanar): antes la vista previa
+        # la contaba como «sin radicar» y le ponía el plazo VENCIDA (revisión
+        # del 29-10-2026; son las facturas del paquete del ADRES que vuelve).
         plazo = dictamen_plazo(
-            r.f_factura, ya_radicada=(canon is not None and canon.estado == "RADICADA")
+            r.f_factura,
+            ya_radicada=(canon is not None and canon.estado in (ESTADO_RADICADA, ESTADO_SUBSANADA)),
         )
         facturas.append(
             {
@@ -2205,6 +2224,15 @@ def _deshacer_facturas(db: Session, facturas: list, oficio_id: int) -> tuple[int
                 "RADICADA",
                 "SUBSANADA",
             )
+            # La devolución hecha EN ESTE oficio se va con la carga: el cupo de
+            # 3 tiene que volver a cuadrar con el historial que queda, igual que
+            # al «Dejar pendiente» (auditar_factura con PENDIENTE). Sin esto,
+            # una factura devuelta 3 veces volvía BLOQUEADA con solo 2
+            # devoluciones en el historial (revisión del 29-10-2026). Al entrar
+            # aquí como reingreso quedó PENDIENTE, así que una DEVUELTA solo
+            # puede venir de este oficio.
+            if f.resultado_actual == RESULTADO_DEVUELTA and f.num_devoluciones > 0:
+                f.num_devoluciones -= 1
             db.query(FacturaEventoRecord).filter(
                 FacturaEventoRecord.factura_id == f.id,
                 FacturaEventoRecord.oficio_id == oficio_id,
@@ -2529,8 +2557,9 @@ def quitar_factura(
 
     Se comporta igual que quitar un envío, pero para una sola factura:
       - Si nació aquí (ronda 1): se borra con sus eventos.
-      - Si venía reingresada de una devolución: NO se borra; se revierte el
-        reingreso y vuelve a su estado devuelto anterior, con su historial.
+      - Si venía de un oficio anterior (reingreso de una devolución, o del
+        paquete del ADRES): NO se borra; se revierte el reingreso y vuelve al
+        estado que tenía antes de este oficio, con su historial.
     El registro del envío se queda (es la historia de por dónde anduvo) pero
     se le descuenta esta factura del conteo.
 
@@ -2562,6 +2591,9 @@ def quitar_factura(
     factura = factura_row.factura
     envio = factura_row.envio_actual
     borradas, revertidas = _deshacer_facturas(db, [factura_row], oficio.id)
+    # El estado en que quedó, para que la pantalla no diga «devuelta» de una
+    # del ADRES que vuelve RADICADA o SUBSANADA (revisión del 29-10-2026).
+    estado_final = None if borradas else factura_row.estado
     # El envío sigue cargado (con una factura menos): así el registro conserva
     # por dónde anduvo y el tope de 3 oficios no se altera.
     cargado = (
@@ -2588,6 +2620,8 @@ def quitar_factura(
         "radicado": oficio.numero_radicado,
         "borrada": bool(borradas),
         "reingreso_revertido": bool(revertidas),
+        "estado": estado_final,
+        "estado_en_palabras": _en_palabras(estado_final) if estado_final else None,
     }
 
 

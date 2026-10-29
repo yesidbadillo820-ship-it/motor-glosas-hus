@@ -760,6 +760,8 @@ async function previewEnvio(id){
     // de envío), o envío nuevo.
     var h='';
     var enOtros=(p.oficios_donde_cargado||[]).join(', ');
+    // La misma condición con que escribir_envio rechaza la carga: no entra nada.
+    var bloqueado=p.ya_cargado || (!p.sin_tope_de_cargas && p.veces_cargado>=p.max_cargas_envio);
     if(p.ya_cargado){
       h+='<div class="aviso aviso-warn">⚠️ Este envío YA fue cargado en este oficio.</div>';
     }else if(!p.sin_tope_de_cargas && p.veces_cargado>=p.max_cargas_envio){
@@ -786,7 +788,7 @@ async function previewEnvio(id){
     // ADRES devuelve el paquete completo: sus facturas ya radicadas vuelven a
     // entrar. Se anuncia ANTES de cargar, porque es la excepción a la regla de
     // que una radicada no se mueve.
-    if(p.reingresos_adres>0){
+    if(!bloqueado && p.reingresos_adres>0){
       h+='<div class="aviso aviso-info">🔁 <b>'+p.reingresos_adres+'</b> factura(s) de <b>ADRES</b> ya estaban radicadas y van a volver a entrar para auditarse: ADRES devuelve el paquete completo. No gastan cupo de devoluciones.</div>';
     }
     // Facturas que la fuente arrastra de un cargue anterior: puede que
@@ -823,7 +825,11 @@ async function commitEnvio(id){
     msg.innerHTML=h;
     document.getElementById('env-num').value='';
     await Promise.all([cargarOficios(), cargarConsolidado()]);
-    abrirOficio(id);
+    // abrirOficio vuelve a pintar la ventana con un env-msg vacío: sin esto el
+    // auditor nunca veía el resultado de la carga ni sus alertas (revisión
+    // del 29-10-2026).
+    await abrirOficio(id);
+    var msg2=document.getElementById('env-msg'); if(msg2) msg2.innerHTML=h;
   }catch(e){ msg.innerHTML='<div class="aviso aviso-err">'+esc(e.message)+'</div>'; }
 }
 function selTodos(chk){
@@ -840,10 +846,13 @@ async function eliminarEnvio(oficioId, envio){
   }catch(e){ alert(e.message); }
 }
 async function quitarFactura(oficioId, facturaId, factura){
-  if(!confirm('¿Quitar la factura '+factura+' de este oficio?\n\nÚselo cuando la factura entró por error (por ejemplo, si facturación ya la sacó del envío pero la fuente todavía la traía).\n\nSi nació en este oficio se borra con su historial; si venía reingresada de una devolución, vuelve a su estado devuelto anterior.\n\nPara recuperarla habría que quitar el envío completo (✕) y volver a escribirlo.')) return;
+  if(!confirm('¿Quitar la factura '+factura+' de este oficio?\n\nÚselo cuando la factura entró por error (por ejemplo, si facturación ya la sacó del envío pero la fuente todavía la traía).\n\nSi nació en este oficio se borra con su historial; si venía de un oficio anterior, vuelve al estado que tenía allá.\n\nPara recuperarla habría que quitar el envío completo (✕) y volver a escribirlo.')) return;
   try{
     var d=await api('/preauditoria/oficios/'+oficioId+'/facturas/'+facturaId,{method:'DELETE'});
-    alert('Factura '+d.factura+' quitada del oficio'+(d.reingreso_revertido?' (volvió a su estado devuelto anterior)':'')+'.');
+    // Una del ADRES que venía radicada vuelve RADICADA o SUBSANADA, no
+    // devuelta: el aviso dice el estado real que devuelve el servidor.
+    var nota=!d.reingreso_revertido?'':(d.estado_en_palabras?' (volvió a quedar '+d.estado_en_palabras+', como estaba antes de este oficio)':' (volvió al estado que tenía antes de este oficio)');
+    alert('Factura '+d.factura+' quitada del oficio'+nota+'.');
     await Promise.all([cargarOficios(), cargarConsolidado()]);
     abrirOficio(oficioId);
   }catch(e){ alert(e.message); }
