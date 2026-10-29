@@ -42,28 +42,62 @@
 </head>
 <body class="pagina-v2">
 
-<!-- ═══ Ingreso: la misma cuenta y la misma clave de la página de siempre ═══ -->
+<!-- ═══ Ingreso: la misma cuenta y la misma clave de la página de siempre ═══
+     29-10-2026. Yesid, al ver el ingreso de /v2: «este inicio no me gusta nada
+     todo plano y sin nada de brillo, porque el del ejemplo creo yo que es mas
+     completo». El ejemplo es la maqueta pantalla_de_ingreso_motor_de_glosas_ia
+     (docs/diseno_stitch_2026-10-29): a la izquierda el panel oscuro con la
+     marca y lo que hace el motor, a la derecha la tarjeta para entrar. Las
+     clases login-hero, login-box y btn-login son las del ingreso de la página
+     de siempre: así los temas de temporada (tema-halloween.css,
+     tema-navidad.css) disfrazan también este. -->
 <div id="login-screen" class="v2-login oculto" role="main">
-  <div class="login-box">
-    <div class="v2-login-marca">
-      <img src="/static/sinac-logo.png" alt="SINAC SC SAS" class="v2-login-logo"/>
-      <div class="v2-login-titulo">Motor de Glosas</div>
-      <div class="v2-login-sub">E.S.E. Hospital Universitario de Santander</div>
+  <section class="login-hero" aria-label="Motor de Glosas IA">
+    <div class="v2-lh-marca">
+      <span class="v2-lh-hus"><img src="/static/logo.png" alt="E.S.E. Hospital Universitario de Santander"/></span>
+      <div class="login-hero-wordmark"><span class="wm">SINAC</span><span class="wm-dot" aria-hidden="true"></span><span class="wm-sub">SC SAS</span></div>
     </div>
-    <form id="login-form" autocomplete="on">
-      <label class="v2-campo">Correo
-        <input id="login-email" type="email" autocomplete="username" required/>
-      </label>
-      <label class="v2-campo">Clave
-        <input id="login-pass" type="password" autocomplete="current-password" required/>
-      </label>
-      <label class="v2-campo oculto" id="login-totp-field">Código de 6 dígitos de su aplicación
-        <input id="login-totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"/>
-      </label>
-      <div id="login-error" class="v2-error oculto" role="alert"></div>
-      <button type="submit" class="btn-primary v2-login-btn" id="btn-login">Ingresar</button>
-    </form>
-    <p class="v2-login-nota">Su rol lo da su cuenta. Si es la primera vez que entra, la página le pide cambiar la clave.</p>
+    <h1 class="login-hero-claim">Motor de Glosas IA</h1>
+    <p class="login-hero-subclaim">Las respuestas técnicas y jurídicas a las glosas de las entidades, con la norma colombiana y la Resolución 2284 de 2023. E.S.E. Hospital Universitario de Santander, Bucaramanga.</p>
+    <ul class="login-hero-bullets" aria-label="Lo que hace el motor">
+      <li><span class="lhb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+        <div><b>Escritos con las normas verificadas</b><span>Cada cita se coteja con el texto oficial antes de radicar.</span></div></li>
+      <li><span class="lhb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 5-5.5"/></svg></span>
+        <div><b>Cada escrito dice si está listo para radicar y por qué</b><span>Listo o no listo, con el motivo y lo que falta.</span></div></li>
+      <li><span class="lhb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+        <div><b>Los soportes, con su archivo y su página</b><span>El PDF que pide la glosa, del servidor de radicación, abierto en la página que cita el escrito.</span></div></li>
+    </ul>
+    <div class="login-hero-foot"><span class="v2-lh-norma"><i aria-hidden="true"></i>Res. 2284/2023 · vigente</span><span>Desarrollado por SINAC SC SAS para la E.S.E. HUS</span></div>
+  </section>
+  <div class="login-form-pane">
+    <div class="login-box">
+      <div class="v2-lb-cab">
+        <span class="v2-lb-chip"><i aria-hidden="true"></i>Conexión cifrada</span>
+        <h2 class="v2-lb-titulo">Ingresar al sistema</h2>
+        <p class="v2-lb-sub">Con su correo y su clave del motor, las mismas de la página de siempre.</p>
+      </div>
+      <div class="v2-lb-info" role="note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        <span><b>Su rol lo da su cuenta:</b> coordinación, gestor o consulta. No hay que escogerlo. Si es la primera vez que entra, la página le pide cambiar la clave.</span>
+      </div>
+      <form id="login-form" autocomplete="on">
+        <label class="v2-campo v2-lb-campo">Correo
+          <span class="v2-lb-entrada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          <input id="login-email" type="email" autocomplete="username" placeholder="usuario@hus.gov.co" required/></span>
+        </label>
+        <label class="v2-campo v2-lb-campo">Clave
+          <span class="v2-lb-entrada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          <input id="login-pass" type="password" autocomplete="current-password" required/>
+          <button type="button" class="v2-lb-ojo" id="login-ver-clave" aria-label="Mostrar la clave" aria-pressed="false" title="Mostrar la clave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+        </label>
+        <label class="v2-campo oculto" id="login-totp-field">Código de 6 dígitos de su aplicación
+          <input id="login-totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"/>
+        </label>
+        <div id="login-error" class="v2-error oculto" role="alert"></div>
+        <button type="submit" class="btn-primary btn-login v2-login-btn" id="btn-login">Ingresar <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <div class="v2-login-pie"><img src="/static/sinac-logo.png" alt="SINAC SC SAS" class="v2-login-logo"/></div>
+    </div>
   </div>
 </div>
 
@@ -77,6 +111,8 @@
   <header>
     <div class="hdr-left">
       <button class="hdr-btn hdr-icono v2-menu-btn" id="v2-menu-btn" type="button" aria-label="Abrir o cerrar el menú" title="Menú"><span data-icono="menu"></span></button>
+      <!-- La marca de la página de siempre (Yesid, 29-10-2026: «recuerda en la v2 colocar logos y demas que ya tenemos en la v1»). -->
+      <span class="v2-wordmark" title="SINAC SC SAS">SINAC<i aria-hidden="true"></i></span>
       <form class="v2-buscar" id="v2-buscar" role="search">
         <span class="v2-buscar-ico" data-icono="buscar" aria-hidden="true"></span>
         <input id="v2-buscar-q" type="search" placeholder="Buscar por factura, radicado o paciente…" aria-label="Buscar una factura en la bandeja"/>
@@ -103,10 +139,10 @@
   <div class="main-layout">
     <aside class="sidebar-nav" id="sidebar-nav" aria-label="Menú">
       <div class="sn-marca">
-        <a class="sn-marca-logo" href="#/inicio" title="Inicio · E.S.E. Hospital Universitario de Santander" aria-label="Inicio">H</a>
+        <a class="sn-marca-logo" href="#/inicio" title="Inicio · E.S.E. Hospital Universitario de Santander" aria-label="Inicio"><img src="/static/logo.png" alt="E.S.E. Hospital Universitario de Santander"/></a>
         <div class="sn-marca-txt">
-          <span class="sn-marca-nombre">E.S.E. HUS Bucaramanga</span>
-          <span class="sn-marca-sub">SINAC SC · Motor de Glosas</span>
+          <span class="sn-marca-nombre">Motor de Glosas</span>
+          <span class="sn-marca-sub">E.S.E. HUS · SINAC SC</span>
         </div>
         <button class="hdr-btn hdr-icono sn-plegar" id="v2-plegar" type="button" title="Plegar o desplegar el menú" aria-label="Plegar o desplegar el menú"><span data-icono="plegar"></span></button>
       </div>
@@ -118,9 +154,9 @@
         <a class="sn-item" href="#/bandeja" data-pantalla="bandeja"><span class="sn-ico" data-icono="bandeja" aria-hidden="true"></span><span class="sn-item-label">Bandeja de glosas</span><span class="sn-badge sn-badge-rojo oculto" id="sn-badge-bandeja"></span></a>
         <a class="sn-item" href="#/plazos" data-pantalla="plazos"><span class="sn-ico" data-icono="reloj" aria-hidden="true"></span><span class="sn-item-label">Radicación y plazos</span></a>
         <a class="sn-item" href="/#analizar" title="Abre en la página de siempre"><span class="sn-ico" data-icono="analizar" aria-hidden="true"></span><span class="sn-item-label">Analizar glosa</span><span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>
-        <a class="sn-item" href="#/calendario" data-pantalla="calendario"><span class="sn-ico" data-icono="conciliaciones" aria-hidden="true"></span><span class="sn-item-label">Conciliaciones</span><span class="sn-badge sn-badge-azul oculto" id="sn-badge-conciliaciones"></span></a>
+        <a class="sn-item" href="/#conciliacion" title="El calendario de las mesas y las actas, en la página de siempre"><span class="sn-ico" data-icono="conciliaciones" aria-hidden="true"></span><span class="sn-item-label">Conciliaciones</span><span class="sn-badge sn-badge-azul oculto" id="sn-badge-conciliaciones"></span><span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>
         <a class="sn-item" href="/#objeciones-dgh" title="Abre en la página de siempre"><span class="sn-ico" data-icono="objeciones" aria-hidden="true"></span><span class="sn-item-label">Objeciones DGH</span><span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>
-        <a class="sn-item" href="#/preauditoria" data-pantalla="preauditoria"><span class="sn-ico" data-icono="preauditoria" aria-hidden="true"></span><span class="sn-item-label">Pre-auditoría</span></a>
+        <a class="sn-item" href="/preauditoria" title="La pre-auditoría, en su página"><span class="sn-ico" data-icono="preauditoria" aria-hidden="true"></span><span class="sn-item-label">Pre-auditoría</span><span class="sn-fuera" aria-label="en su página">↗</span></a>
         <a class="sn-item" href="#/validador" data-pantalla="validador"><span class="sn-ico" data-icono="validador" aria-hidden="true"></span><span class="sn-item-label">Validador RIPS</span></a>
         <a class="sn-item" href="/#contratos" title="Abre en la página de siempre"><span class="sn-ico" data-icono="contratos" aria-hidden="true"></span><span class="sn-item-label">Contratos y tarifas</span><span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>
         <a class="sn-item" href="#/informes" data-pantalla="informes"><span class="sn-ico" data-icono="informes" aria-hidden="true"></span><span class="sn-item-label">Informes</span></a>
@@ -129,7 +165,7 @@
       </nav>
       <div class="sn-pie">
         <div class="sn-pie-caja">
-          <div class="sn-pie-titulo"><span data-icono="escudo" aria-hidden="true"></span>Hospital Universitario</div>
+          <img src="/static/sinac-logo.png" alt="SINAC SC SAS" class="sn-pie-logo"/>
           <p>Desarrollado por SINAC SC SAS para la E.S.E. HUS, Bucaramanga.</p>
         </div>
       </div>
@@ -146,7 +182,6 @@
 <script src="/static/sinac-ux.js"></script>
 <script src="/static/v2/v2-base.js"></script>
 <script src="/static/v2/v2-inicio.js"></script>
-<script src="/static/v2/v2-calendario.js"></script>
 <script src="/static/v2/v2-bandeja.js"></script>
 <script src="/static/v2/v2-pantallas.js"></script>
 <script>V2.arrancar();</script>

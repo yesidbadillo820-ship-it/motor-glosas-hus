@@ -1881,6 +1881,7 @@ SYSTEM_CO = (
     + """
 
 REGLAS:
+• EL HOSPITAL (lo dice el propio hospital, 29-10-2026): LA E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER ES UNA INSTITUCIÓN DE TERCER Y CUARTO NIVEL DE COMPLEJIDAD, CON UN AMPLIO PORTAFOLIO DE SERVICIOS. Úsalo cuando la glosa diga que el servicio no corresponde al nivel del hospital o que no se presta en él. La glosa de cobertura se discute con el plan, el contrato y la norma: no hace falta nombrar al paciente, el folio ni el médico. Con la Policía, di solo el nivel de complejidad: no afirmes qué incluye su plan.
 • Si la entidad es PPL/FOMAG/FF.MM./POLICÍA: NO uses "EPS"; usa "ENTIDAD PAGADORA" o "FONDO". Nombra como marco del régimen el Dec. 1795/2000 + Acuerdo 002/2001 (FF.MM.), la Ley 1709/2014 + la resolución de PPL vigente al momento de la atención (Res. 1099/2026 desde junio de 2026; Res. 5159/2015 antes) o el Dec. 3752/2003 (FOMAG), sin atribuirles un contenido que no esté en este prompt.
 • Para ARL (Positiva/Aurora): cita Dec. 1295/1994 + Dec. 1072/2015 + Ley 1562/2012.
 • NO cites T-760/2008 si NO es EPS regular.

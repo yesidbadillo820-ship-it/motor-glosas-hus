@@ -532,7 +532,7 @@ def resumen(
 
     umbral = umbral_critico()
     n_abiertas, valor_abiertas = 0, 0.0
-    n_vencer, valor_vencer, n_vencidas = 0, 0.0, 0
+    n_vencer, valor_vencer, n_vencidas, valor_vencidas = 0, 0.0, 0, 0.0
     for g in base.options(
         load_only(
             GlosaRecord.id,
@@ -551,6 +551,7 @@ def resumen(
             valor_vencer += valor
             if dias <= 0:
                 n_vencidas += 1
+                valor_vencidas += valor
 
     calificadas = {
         ver: (int(n or 0), float(v or 0))
@@ -566,6 +567,21 @@ def resumen(
     listas = calificadas.get(veredicto_guardado.LISTO, (0, 0.0))
     no_listas = calificadas.get(veredicto_guardado.NO_LISTO, (0, 0.0))
 
+    # Las ratificadas: la entidad sostuvo la glosa y lo que sigue es la mesa
+    # de conciliación (por eso no cuentan como abiertas en «Mi día»). Inicio
+    # las pone en «Lo primero de hoy» (Yesid, 29-10-2026: «que tenga cosas
+    # mas importantes»).
+    ratificadas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    ratificadas, _ = _de_quien(db, usuario, ratificadas, alcance)
+    n_ratif, valor_ratif = (
+        _de_la_entidad(ratificadas, entidad)
+        .filter(func.upper(GlosaRecord.estado) == "RATIFICADA")
+        .with_entities(
+            func.count(GlosaRecord.id), func.coalesce(func.sum(GlosaRecord.valor_objetado), 0)
+        )
+        .one()
+    )
+
     barras = por_entidad(db, usuario, alcance=alcance, entidad=entidad)
     return {
         "alcance": alcance,
@@ -574,13 +590,38 @@ def resumen(
             "glosas": n_vencer,
             "valor": valor_vencer,
             "vencidas": n_vencidas,
+            "valor_vencidas": valor_vencidas,
             "umbral_dias": umbral,
         },
         "listas": {"glosas": listas[0], "valor": listas[1]},
         "no_listas": {"glosas": no_listas[0], "valor": no_listas[1]},
+        "ratificadas": {"glosas": int(n_ratif or 0), "valor": float(valor_ratif or 0)},
         "entidades_con_abiertas": barras["entidades_con_abiertas"],
         "por_entidad": barras["entidades"],
         "total_entidades": barras["total_entidades"],
+    }
+
+
+# «Según el folio x de la página x el servicio x fue realizado por el doctor
+# x» (Yesid, 29-10-2026): un escrito que da dónde está la prueba nombra un
+# folio o una página con su número.
+_RE_CITA_LA_PRUEBA = re.compile(
+    r"\bFOLIOS?\s*(?:N[°ºO]?\.?\s*)?\d+|\bP[ÁA]G(?:INA)?S?\.?\s*(?:N[°ºO]?\.?\s*)?\d+",
+    re.I,
+)
+
+
+def la_prueba_del_escrito(texto: str, codigos: list) -> dict:
+    """¿El escrito dice dónde está la prueba? Solo se mira en las glosas que
+    se defienden con la historia clínica: en tarifas y cobertura no aplica
+    (`catalogo_glosas.pide_la_prueba_clinica`). Es un aviso de la ficha, no un
+    freno: el veredicto del escrito lo pone el motor al escribir."""
+    from app.services.catalogo_glosas import pide_la_prueba_clinica
+
+    aplica = bool(texto) and pide_la_prueba_clinica(codigos)
+    return {
+        "aplica": aplica,
+        "cita": bool(_RE_CITA_LA_PRUEBA.search(texto or "")) if aplica else None,
     }
 
 
@@ -690,6 +731,9 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
             "texto": texto,
             "generado_en": _iso(g.dictamen_generado_en),
             "normas": normas[:40],
+            "prueba": la_prueba_del_escrito(
+                texto, [g.codigo_glosa] + [c["codigo"] for c in conceptos]
+            ),
         },
         "veredicto": dict(
             veredicto_guardado.leer(g),
@@ -884,6 +928,90 @@ def documento_del_paciente(factura: Optional[str]) -> dict:
         "problema": None,
         "fuente": rips.get("nombre_archivo"),
     }
+
+
+#: Lo que dice una glosa que no trae el nombre del paciente (la hoja de
+#: recepción del Dispensario no lo trae: `recepcion_service` pone «N/A»).
+_SIN_NOMBRE = re.compile(r"^\s*(?:N\s*/?\s*A|NULL|NONE|-*|SIN DATO)?\s*$", re.I)
+
+
+def le_falta_el_paciente(glosa: Any) -> bool:
+    return bool(_SIN_NOMBRE.match(str(getattr(glosa, "paciente", "") or "")))
+
+
+def paciente_de_la_factura(factura: Optional[str]) -> dict:
+    """El nombre y el documento del paciente, leídos de la factura (FEV) que
+    está en Y: para esta factura.
+
+    Yesid, 29-10-2026, al ver la bandeja: «el nombre del paciente y el
+    servicio sigue sin traerlos». La lectura es la del bot de devoluciones
+    (`tools/auditar_devoluciones_eps.py`, `datos_fev`), probada con las 1.569
+    facturas de la corrida real del 06-10-2026: el bloque «Paciente <número>»
+    de la factura del DGH, sin confundirlo con la EPS ni con el hospital. Solo
+    se lee la capa de texto (sin OCR: tarda) y con un tope de espera, porque
+    Y: es un disco de red."""
+    from pathlib import Path
+
+    from app.services.soportes_autodiscovery_service import get_indexer
+
+    vacio = {"nombre": None, "documentos": [], "fuente": None}
+    if not factura:
+        return vacio | {"problema": "La glosa no tiene factura."}
+    try:
+        filas = get_indexer().lookup(factura, auto_rebuild=False) or []
+    except Exception:  # noqa: BLE001
+        filas = []
+    fevs = [
+        s
+        for s in filas
+        if s.get("ruta")
+        and (s.get("tipo") == "factura_electronica" or s.get("tipo_codigo") == "FEV")
+        and str(s.get("nombre_archivo") or s.get("ruta")).lower().endswith(".pdf")
+    ]
+    if not fevs:
+        return vacio | {"problema": "No hay factura (FEV) en PDF en el servidor de radicación."}
+    fev = fevs[0]
+    leido: list = []
+
+    def _leer() -> None:
+        from tools import auditar_devoluciones_eps as lector
+
+        ruta = Path(fev["ruta"])
+        leido.append(lector.datos_fev(lector._texto_pdf(ruta, ocr=False), [ruta]))
+
+    hilo = threading.Thread(target=_leer, name="fev-paciente", daemon=True)
+    hilo.start()
+    hilo.join(ESPERA_RIPS_S)
+    if not leido:
+        return vacio | {"problema": "El servidor de radicación no respondió a tiempo."}
+    datos = leido[0]
+    if datos.get("sin_texto"):
+        return vacio | {
+            "problema": "La factura está escaneada (sin texto): el nombre no se puede leer sin OCR."
+        }
+    nombre = (datos.get("nombre") or "").strip() or None
+    documentos = [f"{t} {n}".strip() for t, n in datos.get("docs") or []]
+    return {
+        "nombre": nombre,
+        "documentos": documentos,
+        "fuente": fev.get("nombre_archivo"),
+        "problema": None if nombre else "La factura no trae el nombre del paciente donde se busca.",
+    }
+
+
+def completar_el_paciente(db: Session, g: GlosaRecord) -> dict:
+    """Si la glosa no trae el nombre, lo lee de la factura y lo guarda en el
+    campo de siempre (`paciente`), para que la lista y la búsqueda lo tengan.
+    Nunca escribe encima de un nombre que ya está."""
+    if not le_falta_el_paciente(g):
+        return {"nombre": g.paciente, "documentos": [], "fuente": "la glosa", "problema": None}
+    salida = paciente_de_la_factura(g.factura)
+    salida["guardado"] = False
+    if salida.get("nombre"):
+        g.paciente = salida["nombre"]
+        db.commit()
+        salida["guardado"] = True
+    return salida
 
 
 def puede_ver_paciente(usuario: UsuarioRecord, glosa: Any) -> bool:

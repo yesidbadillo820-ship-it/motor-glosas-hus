@@ -45,9 +45,13 @@ def test_sus_funciones_tampoco_quedan_sueltas(funcion):
 
 
 def test_al_entrar_a_la_pestana_se_cargan_las_mesas():
-    """Antes cargaba la tabla vieja (`loadConciliaciones`)."""
+    """Antes cargaba la tabla vieja (`loadConciliaciones`). Desde el 29-10-2026
+    también pinta el calendario de las mesas, que vive en esta pestaña."""
     assert "'p-conciliacion': 'mesaListar'" in HTML
-    assert "if(id==='conciliacion') mesaListar();" in HTML
+    assert (
+        "if(id==='conciliacion'){ mesaListar(); "
+        "if(window.CalendarioConciliacion) CalendarioConciliacion.mostrar(); }" in HTML
+    )
 
 
 def test_la_pestana_explica_el_camino_nuevo():

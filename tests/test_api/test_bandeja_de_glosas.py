@@ -410,7 +410,13 @@ def test_las_cifras_de_inicio_salen_de_la_misma_regla_de_la_bandeja(como, db_ses
     )
     d = como(GESTOR).get("/bandeja-glosas/resumen").json()
     assert d["abiertas"] == {"glosas": 4, "valor": 1500}
-    assert d["por_vencer"] == {"glosas": 2, "valor": 300, "vencidas": 1, "umbral_dias": 3}
+    assert d["por_vencer"] == {
+        "glosas": 2,
+        "valor": 300,
+        "vencidas": 1,
+        "valor_vencidas": 100,
+        "umbral_dias": 3,
+    }
     assert d["listas"] == {"glosas": 1, "valor": 200}
     assert d["no_listas"] == {"glosas": 1, "valor": 400}
     # La tarjeta y la lista dicen lo mismo.
@@ -418,6 +424,30 @@ def test_las_cifras_de_inicio_salen_de_la_misma_regla_de_la_bandeja(como, db_ses
     assert (lista["total"], lista["valor_total"]) == (4, 1500)
     todas = como(COORDINACION).get("/bandeja-glosas/resumen?alcance=todas").json()
     assert todas["abiertas"]["glosas"] == 5 and todas["por_vencer"]["glosas"] == 3
+
+
+def test_las_ratificadas_para_lo_primero_de_hoy(como, db_session):
+    """Inicio, «Lo primero de hoy» (Yesid, 29-10-2026: «que tenga cosas mas
+    importantes»): las ratificadas del gestor esperan la mesa. No cuentan
+    como abiertas, y la pestaña «Ratificadas» de la bandeja trae las mismas."""
+    _glosa(db_session, valor_objetado=300, estado="RATIFICADA")
+    _glosa(db_session, factura="HUS0000999121", valor_objetado=500, estado="RATIFICADA")
+    _glosa(db_session, factura="HUS0000999122", valor_objetado=900)  # abierta
+    _glosa(  # de otro gestor
+        db_session,
+        factura="HUS0000999123",
+        valor_objetado=7000,
+        estado="RATIFICADA",
+        auditor_email=OTRO["email"],
+        gestor_nombre="Gestora Dos",
+    )
+    d = como(GESTOR).get("/bandeja-glosas/resumen").json()
+    assert d["ratificadas"] == {"glosas": 2, "valor": 800}
+    assert d["abiertas"]["glosas"] == 1
+    lista = como(GESTOR).get("/bandeja-glosas?vista=todas&estado=RATIFICADA").json()
+    assert (lista["total"], lista["valor_total"]) == (2, 800)
+    todas = como(COORDINACION).get("/bandeja-glosas/resumen?alcance=todas").json()
+    assert todas["ratificadas"]["glosas"] == 3
 
 
 def test_lo_que_vence_primero_va_arriba_aunque_no_tenga_recepcion(como, db_session):
@@ -783,3 +813,107 @@ def test_la_respuesta_enviada_con_sus_candados(como, db_session, monkeypatch, tm
         .status_code
         == 403
     )
+
+
+# ── El paciente leído de la factura (punto 2 del 29-10-2026) ─────────────
+
+# La factura del DGH con capa de texto, como en la corrida real del 06-10-2026
+# (`tests/test_tools/test_auditar_dev_eps.py`). Datos inventados.
+_FEV_TEXTO = [
+    "NIT 900.006.037-4",
+    "FACTURA ELECTRONICA DE VENTA HUS0000999101",
+    "CLIENTE NUEVA EPS",
+    "NIT 900156264",
+    "Paciente 63000222",
+    "CARMEN ROSA VILLAMIZAR DURAN",
+    "Tipo Subsidiado",
+    "Tipo Doc",
+    "Fecha Nac 01/01/1980",
+    "CédulaCiudadanía",
+    "CODIGO NOMBRE CANTIDAD VALOR",
+]
+
+
+def _fev(tmp_path, renglones=_FEV_TEXTO):
+    import fitz
+
+    ruta = tmp_path / "FEV_900006037_HUS0000999101.pdf"
+    doc = fitz.open()
+    pagina = doc.new_page()
+    for i, r in enumerate(renglones):
+        pagina.insert_text((50, 60 + 16 * i), r, fontsize=10)
+    doc.save(str(ruta))
+    doc.close()
+    return [{"nombre_archivo": ruta.name, "tipo": "factura_electronica", "ruta": str(ruta)}]
+
+
+def test_el_paciente_que_no_trae_la_hoja_sale_de_la_factura(
+    como, db_session, monkeypatch, tmp_path
+):
+    """Yesid, 29-10-2026: «el nombre del paciente y el servicio sigue sin
+    traerlos». La hoja de recepción deja «N/A»: se lee de la factura (FEV) en
+    Y:, se guarda en la glosa y la lista ya lo trae."""
+    from app.services import soportes_autodiscovery_service as sas
+
+    g = _glosa(db_session, paciente="N/A")
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso(_fev(tmp_path)))
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/paciente").json()
+    assert d["nombre"] == "CARMEN ROSA VILLAMIZAR DURAN"
+    assert d["documentos"] == ["CC 63000222"] and d["guardado"] is True
+    assert d["fuente"] == "FEV_900006037_HUS0000999101.pdf"
+    db_session.refresh(g)
+    assert g.paciente == "CARMEN ROSA VILLAMIZAR DURAN"
+    assert db_session.query(AuditLogRecord).filter_by(accion="VER_PACIENTE_FEV").count() == 1
+    assert como(GESTOR).get("/bandeja-glosas?q=VILLAMIZAR").json()["total"] == 1
+    # El VIEWER y el gestor de otra glosa no lo piden.
+    assert como(CONSULTA).get(f"/bandeja-glosas/{g.id}/paciente").status_code == 403
+
+
+def test_el_nombre_que_ya_esta_no_se_cambia(como, db_session, monkeypatch, tmp_path):
+    from app.services import soportes_autodiscovery_service as sas
+
+    g = _glosa(db_session, paciente="PACIENTE DE PRUEBA")
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso(_fev(tmp_path)))
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/paciente").json()
+    assert d["nombre"] == "PACIENTE DE PRUEBA" and d["guardado"] is False
+    db_session.refresh(g)
+    assert g.paciente == "PACIENTE DE PRUEBA"
+
+
+def test_sin_factura_en_y_o_sin_el_nombre_lo_dice(como, db_session, monkeypatch, tmp_path):
+    from app.services import soportes_autodiscovery_service as sas
+
+    g = _glosa(db_session, paciente="")
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso([]))
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/paciente").json()
+    assert d["nombre"] is None and "No hay factura" in d["problema"]
+    # Una factura sin el bloque del paciente: no se inventa (ni «Tipo Subsidiado»).
+    sin_paciente = _fev(tmp_path, ["FACTURA ELECTRONICA DE VENTA", "Tipo Subsidiado"])
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso(sin_paciente))
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/paciente").json()
+    assert d["nombre"] is None and d["guardado"] is False
+    db_session.refresh(g)
+    assert g.paciente == ""
+
+
+def test_el_aviso_del_escrito_que_no_dice_donde_esta_la_prueba(como, db_session):
+    """«no es lo mismo decir segun ley se anexa soporte a decir segun el folio
+    x de la pagina x el servicio x fue realizado por el doct@r x». En tarifas
+    y cobertura no aplica."""
+    generico = "<p>SE ANEXA LA HISTORIA CLÍNICA. SE SOLICITA EL LEVANTAMIENTO.</p>"
+    con_folio = "<p>SEGÚN LA EPICRISIS, FOLIO 3, EL SERVICIO LO REALIZÓ EL DR. PÉREZ.</p>"
+    con_pagina = "<p>LA DESCRIPCIÓN QUIRÚRGICA, PÁGINA 12 DEL ARCHIVO, LO REGISTRA.</p>"
+    clinica = _glosa(db_session, codigo_glosa="CL0101", dictamen=generico)
+    citada = _glosa(db_session, factura="HUS0000999131", codigo_glosa="SO0101", dictamen=con_folio)
+    pagina = _glosa(db_session, factura="HUS0000999132", codigo_glosa="AU0101", dictamen=con_pagina)
+    tarifa = _glosa(db_session, factura="HUS0000999133", codigo_glosa="TA0201", dictamen=generico)
+    sin_escrito = _glosa(db_session, factura="HUS0000999134", codigo_glosa="CL0101")
+
+    def prueba(g):
+        return como(GESTOR).get(f"/bandeja-glosas/{g.id}").json()["escrito"]["prueba"]
+
+    assert prueba(clinica) == {"aplica": True, "cita": False}
+    assert prueba(citada) == {"aplica": True, "cita": True}
+    assert prueba(pagina) == {"aplica": True, "cita": True}
+    assert prueba(tarifa) == {"aplica": False, "cita": None}
+    assert prueba(sin_escrito) == {"aplica": False, "cita": None}

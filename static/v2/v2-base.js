@@ -15,7 +15,7 @@
    · el tema de temporada (lo decide static/temas-festivos.js, como en las
      otras páginas: aquí solo se pinta) y el modo oscuro (la misma llave
      «dark» de la página de siempre).
-   Cada pantalla vive en su archivo (v2-inicio.js, v2-calendario.js,
+   Cada pantalla vive en su archivo (v2-inicio.js,
    v2-bandeja.js, v2-pantallas.js) y se registra con V2.pantalla().
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
@@ -89,6 +89,10 @@
   V2.fechaHora = function (v) {
     return window.SDS_FMT ? SDS_FMT.fecha(v) : String(v || '—');
   };
+  // Dónde está el calendario de las mesas: en «Conciliación» de la página de
+  // siempre, donde se arman las actas (Yesid, 29-10-2026: «me gustaria que
+  // esta parte estuviera alla»). Inicio lo enlaza.
+  V2.rutaCalendario = '/#conciliacion';
   // La fecha de hoy como «AAAA-MM-DD», en la hora del equipo.
   V2.hoyISO = function () {
     return V2.isoDe(new Date());
@@ -458,8 +462,18 @@
     return { id: pantallas[id] ? id : 'inicio', params: new URLSearchParams((m && m[2]) || '') };
   }
 
+  // Las pantallas que se mudaron a su página de siempre (Yesid, 29-10-2026:
+  // «colocamos todo donde debe ir sin tener paginas por aparte»). Un enlace
+  // viejo a #/calendario o a #/preauditoria lleva a donde está ahora.
+  var MUDADAS = { calendario: '/#conciliacion', preauditoria: '/preauditoria' };
+
   function mostrarLaDeLaDireccion() {
     if (!sesion.token) return;
+    var vieja = (location.hash || '').match(/^#\/([\w-]+)/);
+    if (vieja && MUDADAS[vieja[1]]) {
+      location.replace(MUDADAS[vieja[1]]);
+      return;
+    }
     var d = leerDireccion();
     var def = pantallas[d.id];
     var cont = document.getElementById('v2-pantalla');
@@ -865,6 +879,19 @@
       if (q) V2.ir('#/bandeja?q=' + encodeURIComponent(q));
     });
     document.getElementById('login-form').addEventListener('submit', entrar);
+    // El ojo de la clave: mostrarla o esconderla.
+    var ojo = document.getElementById('login-ver-clave');
+    if (ojo) {
+      ojo.addEventListener('click', function () {
+        var clave = document.getElementById('login-pass');
+        var ver = clave.type === 'password';
+        clave.type = ver ? 'text' : 'password';
+        ojo.setAttribute('aria-pressed', String(ver));
+        ojo.setAttribute('aria-label', ver ? 'Esconder la clave' : 'Mostrar la clave');
+        ojo.title = ojo.getAttribute('aria-label');
+        clave.focus();
+      });
+    }
     window.addEventListener('hashchange', mostrarLaDeLaDireccion);
     try {
       if (typeof _temaFestivoDeLaPagina === 'function') ponerTema(_temaFestivoDeLaPagina());

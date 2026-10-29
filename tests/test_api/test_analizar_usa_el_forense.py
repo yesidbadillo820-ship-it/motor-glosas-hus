@@ -153,3 +153,32 @@ class TestElAuditorSabeQueEstaPasando:
         assert "auditor_forense_inicio: function" in index, (
             "el motor manda un aviso que la pantalla no sabe mostrar"
         )
+
+
+class TestTarifasYCoberturaSinFolios:
+    """Yesid, 29-10-2026: «en casos de tarifas (TA) pienso que no es necesario
+    que me nombre pacientes ni nada puesto que aca es meramete cosas
+    contractuales […] en cobertura (CO) es mas de lo mismo». Esas glosas no
+    gastan la llamada que lee los folios; las de la historia clínica, sí."""
+
+    def test_solo_tarifas_o_cobertura_no_piden_la_prueba_clinica(self):
+        from app.services.catalogo_glosas import pide_la_prueba_clinica
+
+        assert not pide_la_prueba_clinica(["TA0201"])
+        assert not pide_la_prueba_clinica(["CO0101", "TA0801"])
+        assert pide_la_prueba_clinica(["CL0101"])
+        assert pide_la_prueba_clinica(["SO0101", "TA0201"])  # mixta: sí
+        assert pide_la_prueba_clinica(["AU0602", "FA0201"])
+        # Sin código reconocible se queda como estaba: se leen los folios.
+        assert pide_la_prueba_clinica([])
+        assert pide_la_prueba_clinica(["", None])
+
+    def test_analizar_apaga_el_forense_en_tarifas_y_cobertura(self):
+        fuente = (
+            Path(__file__).resolve().parents[2] / "app" / "api" / "routers" / "analizar.py"
+        ).read_text(encoding="utf-8")
+        bloque = fuente[fuente.index("pide_la_prueba_clinica(causales_del_texto") - 300 :][:900]
+        assert "not pdfs_raw" in bloque, "los PDF que sube el gestor a mano sí se leen"
+        assert "_forense_on = False" in bloque
+        # Y se dice en «Revisado» por qué no hay mapa de folios.
+        assert "_avisos_forense.append" in bloque

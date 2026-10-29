@@ -33,6 +33,17 @@ def estado(current_user: UsuarioRecord = Depends(get_auditor_o_superior)):
     return svc.estado_actual()
 
 
+@router.get("/pantalla", summary="Las cifras del último informe, para la pantalla")
+def pantalla(current_user: UsuarioRecord = Depends(get_auditor_o_superior)):
+    """Radicadas → glosadas → ratificadas → devueltas, por entidad, por quién
+    radicó y por mes, y la calidad de los soportes (página nueva, 29-10-2026).
+    Sin números de factura ni datos de pacientes."""
+    datos = svc.leer_pantalla()
+    if datos is None:
+        return {"hay": False}
+    return {"hay": True, **datos}
+
+
 @router.get("/descargar", summary="El último informe de lo radicado en Y: (Excel)")
 def descargar(current_user: UsuarioRecord = Depends(get_auditor_o_superior)):
     ruta = svc.ultimo_archivo()

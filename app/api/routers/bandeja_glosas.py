@@ -89,6 +89,7 @@ class CifraOut(BaseModel):
 
 class PorVencerOut(CifraOut):
     vencidas: int
+    valor_vencidas: float = 0
     umbral_dias: int
 
 
@@ -98,6 +99,7 @@ class ResumenOut(BaseModel):
     por_vencer: PorVencerOut
     listas: CifraOut
     no_listas: CifraOut
+    ratificadas: CifraOut
     entidades_con_abiertas: int
     por_entidad: list[EntidadGlosadaOut]
     total_entidades: int
@@ -145,11 +147,17 @@ class ConceptoOut(BaseModel):
     motivo_entidad: Optional[str] = None
 
 
+class PruebaOut(BaseModel):
+    aplica: bool = False
+    cita: Optional[bool] = None
+
+
 class EscritoOut(BaseModel):
     html: str = ""
     texto: str = ""
     generado_en: Optional[str] = None
     normas: list[str] = []
+    prueba: PruebaOut = PruebaOut()
 
 
 class VeredictoOut(BaseModel):
@@ -324,6 +332,43 @@ def documento(
             "VER_DOCUMENTO_PACIENTE",
             "historial",
             f"glosa={g.id} factura={(g.factura or '')[:50]} fuente=RIPS",
+            request,
+        )
+    return salida
+
+
+class PacienteOut(BaseModel):
+    nombre: Optional[str] = None
+    documentos: list[str] = []
+    fuente: Optional[str] = None
+    problema: Optional[str] = None
+    guardado: bool = False
+
+
+@router.get("/{glosa_id:int}/paciente", response_model=PacienteOut)
+def paciente(
+    glosa_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """El nombre del paciente de una glosa que llegó sin él (la hoja de
+    recepción no lo trae), leído de la factura (FEV) en Y:. Se guarda en la
+    glosa, que es el campo de siempre del nombre, para que la lista y la
+    búsqueda lo tengan. Solo para quien ve el paciente de esta glosa."""
+    g = _glosa(db, glosa_id)
+    if not svc.puede_ver_paciente(current_user, g):
+        raise HTTPException(
+            403, "Los datos del paciente de esta glosa solo los ve su gestor y coordinación."
+        )
+    salida = svc.completar_el_paciente(db, g)
+    if salida.get("guardado"):
+        _auditar(
+            db,
+            current_user,
+            "VER_PACIENTE_FEV",
+            "historial",
+            f"glosa={g.id} factura={(g.factura or '')[:50]} fuente={salida.get('fuente') or ''}",
             request,
         )
     return salida
