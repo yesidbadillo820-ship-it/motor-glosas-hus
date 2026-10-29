@@ -107,21 +107,101 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; }
 .v2-ico svg, [data-icono] svg { width: 100%; height: 100%; display: block; }
 [data-icono] { display: inline-flex; flex-shrink: 0; }
 
-/* ── El ingreso (la maqueta propia llega en la etapa 4) ─────────────── */
-.v2-login {
-  min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
-  background: var(--grad-header);
+/* ── El ingreso (29-10-2026) ──────────────────────────────────────────
+   Yesid: «este inicio no me gusta nada todo plano y sin nada de brillo». La
+   forma es la de la maqueta pantalla_de_ingreso_motor_de_glosas_ia: el panel
+   oscuro con la marca a la izquierda y la tarjeta a la derecha. El brillo
+   está en un solo lugar, el panel: un resplandor azul y una retícula tenue
+   que se desvanece. Las clases login-* son las del ingreso de la página de
+   siempre, para que los temas de temporada lo disfracen igual. */
+.v2-login { min-height: 100vh; display: flex; align-items: stretch; background: var(--bg); }
+.v2-login .login-hero {
+  flex: 0 0 56%; max-width: 56%; position: relative; overflow: hidden; color: #fff;
+  display: flex; flex-direction: column; justify-content: center; padding: 56px 64px;
+  background:
+    radial-gradient(60% 50% at 18% 18%, rgba(59, 130, 246, .28) 0%, transparent 70%),
+    radial-gradient(55% 45% at 90% 92%, rgba(34, 197, 94, .14) 0%, transparent 70%),
+    linear-gradient(155deg, #0f172a 0%, #0b1a3d 52%, #1e3a8a 100%);
 }
+.v2-login .login-hero::before, .v2-login .login-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.v2-login .login-hero::before { background: radial-gradient(40% 35% at 75% 20%, rgba(147, 197, 253, .16), transparent 70%); }
+.v2-login .login-hero::after {
+  background-image: linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 72%); mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 72%);
+}
+.v2-login .login-hero > * { position: relative; z-index: 1; max-width: 600px; }
+.v2-lh-marca { display: flex; align-items: center; gap: 16px; margin-bottom: 34px; }
+.v2-lh-hus { width: 150px; height: 58px; overflow: hidden; display: flex; align-items: center; background: #fff; border-radius: 10px; padding: 0 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
+.v2-lh-hus img { width: 100%; height: auto; display: block; }
+.v2-login .login-hero-wordmark { display: flex; align-items: baseline; gap: 6px; }
+.v2-login .login-hero-wordmark .wm { font-weight: 800; font-size: 1.45rem; letter-spacing: .14em; line-height: 1; }
+.v2-login .login-hero-wordmark .wm-dot { width: 9px; height: 9px; border-radius: 2px; background: #22c55e; box-shadow: 0 0 10px rgba(34, 197, 94, .7); display: inline-block; }
+.v2-login .login-hero-wordmark .wm-sub { font-size: .74rem; font-weight: 600; letter-spacing: .08em; color: rgba(255, 255, 255, .78); }
+.v2-login .login-hero-claim { margin: 0 0 14px; font-weight: 800; font-size: clamp(2.1rem, 3.6vw, 3.1rem); line-height: 1.08; letter-spacing: -.025em; }
+.v2-login .login-hero-subclaim { margin: 0 0 30px; font-size: 1rem; line-height: 1.6; color: rgba(255, 255, 255, .84); max-width: 54ch; }
+.v2-login .login-hero-bullets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.v2-login .login-hero-bullets li {
+  display: flex; gap: 14px; align-items: flex-start; padding: 13px 15px; border-radius: 12px;
+  background: rgba(255, 255, 255, .055); border: 1px solid rgba(255, 255, 255, .1);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+.v2-login .login-hero-bullets .lhb-ico {
+  flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+  background: rgba(96, 165, 250, .16); border: 1px solid rgba(147, 197, 253, .35); color: #bfdbfe;
+}
+.v2-login .login-hero-bullets .lhb-ico svg { width: 18px; height: 18px; }
+.v2-login .login-hero-bullets b { display: block; font-size: .95rem; font-weight: 650; margin-bottom: 2px; }
+.v2-login .login-hero-bullets span:not(.lhb-ico) { display: block; font-size: .84rem; line-height: 1.45; color: rgba(255, 255, 255, .7); }
+.v2-login .login-hero-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 34px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .12); font-size: .78rem; color: rgba(255, 255, 255, .62); }
+.v2-lh-norma { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-mono); color: rgba(255, 255, 255, .85); }
+.v2-lh-norma i { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, .8); }
+/* La tarjeta. */
+.v2-login .login-form-pane { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px; background: var(--bg); }
 .v2-login .login-box {
-  width: 100%; max-width: 400px; background: var(--bg-card); color: var(--text);
-  border-radius: var(--r-lg); padding: 28px; box-shadow: var(--sh-lg);
+  position: relative; width: 100%; max-width: 410px; background: var(--bg-card); color: var(--text);
+  border-radius: 16px; padding: 32px 30px 24px; overflow: hidden;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, .18), 0 0 0 1px var(--border);
 }
-.v2-login-marca { display: flex; flex-direction: column; gap: 4px; margin-bottom: 20px; }
-.v2-login-logo { width: 210px; max-width: 100%; height: auto; margin-bottom: 10px; }
-.v2-login-titulo { font-weight: 700; font-size: 1.3rem; letter-spacing: -0.02em; }
-.v2-login-sub { color: var(--text3); font-size: .85rem; }
-.v2-login-btn { width: 100%; margin-top: 8px; height: 40px; }
-.v2-login-nota { color: var(--text3); font-size: .8rem; margin: 14px 0 0; }
+.v2-login .login-box::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #1e3a8a, #2563eb, #22c55e); }
+@media (prefers-reduced-motion: no-preference) {
+  .v2-login:not(.oculto) .login-box { animation: v2-entra .45s var(--ease-out) both; }
+  @keyframes v2-entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+}
+.v2-lb-chip { display: inline-flex; align-items: center; gap: 6px; font-size: .74rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--st-verde-fondo); color: var(--st-verde); }
+.v2-lb-chip i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.v2-lb-titulo { margin: 12px 0 4px; font-size: 1.5rem; font-weight: 750; letter-spacing: -.02em; color: var(--st-azul); }
+.v2-lb-sub { margin: 0 0 16px; font-size: .88rem; color: var(--text2); }
+.v2-lb-info { display: flex; gap: 10px; padding: 11px 12px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border); font-size: .8rem; line-height: 1.45; color: var(--text2); margin-bottom: 18px; }
+.v2-lb-info svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--st-azul-vivo); margin-top: 1px; }
+.v2-lb-info b { color: var(--text); }
+.v2-lb-campo { font-size: .76rem; letter-spacing: .02em; }
+.v2-lb-entrada { position: relative; display: flex; align-items: center; }
+.v2-lb-entrada > svg { position: absolute; left: 11px; width: 17px; height: 17px; color: var(--text3); pointer-events: none; }
+.v2-campo .v2-lb-entrada input { width: 100%; height: 42px; padding-left: 36px; border: 1px solid var(--border2); background: var(--bg-card); font-size: .95rem; }
+.v2-lb-ojo { position: absolute; right: 6px; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--text3); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.v2-lb-ojo:hover { background: var(--bg-subtle); color: var(--text); }
+.v2-lb-ojo[aria-pressed="true"] { color: var(--st-azul-vivo); }
+.v2-lb-ojo svg { width: 18px; height: 18px; }
+.v2-campo .v2-lb-entrada #login-pass { padding-right: 42px; }
+.v2-login-btn {
+  width: 100%; height: 44px; margin-top: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: .98rem;
+  box-shadow: 0 8px 18px -6px rgba(30, 58, 138, .55);
+}
+.v2-login-btn svg { width: 18px; height: 18px; }
+.v2-login-pie { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; justify-content: center; }
+.v2-login-logo { width: 100%; max-height: 42px; object-fit: contain; display: block; }
+body.dark .v2-login-pie { background: #fff; border-radius: 10px; border: 0; padding: 6px 10px; }
+body.dark .v2-login .login-box { box-shadow: 0 24px 48px -12px rgba(0, 0, 0, .6), 0 0 0 1px var(--border); }
+body.dark .v2-login .login-hero { background: radial-gradient(60% 50% at 18% 18%, rgba(37, 99, 235, .22) 0%, transparent 70%), linear-gradient(155deg, #090d16 0%, #0b1224 60%, #111c3d 100%); }
+@media (max-width: 960px) {
+  .v2-login { flex-direction: column; }
+  .v2-login .login-hero { flex: none; max-width: none; padding: 28px 20px; }
+  .v2-login .login-hero-bullets, .v2-login .login-hero-foot { display: none; }
+  .v2-login .login-hero-subclaim { margin-bottom: 0; font-size: .9rem; }
+  .v2-lh-marca { margin-bottom: 18px; }
+  .v2-login .login-form-pane { padding: 20px 16px 32px; }
+}
 
 /* ── Campos ─────────────────────────────────────────────────────────── */
 .v2-campo { display: flex; flex-direction: column; gap: 4px; font-size: .79rem; font-weight: 600; color: var(--text2); margin-bottom: 12px; }
@@ -226,13 +306,26 @@ a.btn-secondary, body.dark a.btn-secondary { color: var(--text); }
   height: var(--alto-barra); flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px;
   background: var(--bg-subtle);
 }
+/* El logo del HUS, como en la página de siempre: sobre blanco, también en
+   el oscuro (el logo tiene letras oscuras). */
 .sn-marca-logo {
-  width: 34px; height: 34px; border-radius: var(--r); background: var(--st-azul-boton); color: #fff; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1.14rem; font-weight: 600;
+  width: 104px; height: 44px; border-radius: var(--r); background: #fff; flex-shrink: 0; padding: 0 3px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 0 0 1px var(--border);
 }
-body.dark .sn-marca-logo { color: #fff; }
+/* El archivo del logo tiene mucho blanco arriba y abajo: se encaja por el
+   ancho y el recuadro recorta el blanco (el archivo no se toca). */
+.sn-marca-logo img { width: 100%; height: auto; display: block; flex-shrink: 0; }
+.sn-pie-logo { display: block; width: 100%; max-height: 44px; object-fit: contain; margin: 0 0 6px; }
+body.dark .sn-pie-logo { background: #fff; border-radius: 6px; padding: 3px 6px; }
+/* La marca SINAC de la barra de arriba (la misma «SINAC●» de la página de siempre). */
+.v2-wordmark {
+  display: inline-flex; align-items: baseline; gap: 4px; flex-shrink: 0; user-select: none;
+  font-weight: 800; font-size: 1.05rem; letter-spacing: .14em; color: var(--st-azul); line-height: 1;
+}
+html[data-skin] .v2-wordmark { color: #fff; }
+.v2-wordmark i { width: 7px; height: 7px; border-radius: 2px; background: #22c55e; display: inline-block; box-shadow: 0 0 8px rgba(34, 197, 94, .5); }
 .sn-marca-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; flex: 1; }
-.sn-marca-nombre { font-size: .93rem; font-weight: 600; color: var(--st-azul); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sn-marca-nombre { font-size: .9rem; font-weight: 600; color: var(--st-azul); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sn-marca-sub { font-family: var(--font-mono); font-size: .76rem; font-weight: 500; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sn-plegar { color: var(--text2); padding: 5px; }
 .sn-plegar:hover { color: var(--text); background: var(--bg-hover); }
@@ -274,6 +367,7 @@ body.dark .sn-item { color: var(--text2); }
 #app.plegado .sn-fuera, #app.plegado .sn-pie { display: none; }
 #app.plegado .sn-marca { flex-direction: column; justify-content: center; gap: 4px; height: auto; min-height: var(--alto-barra); padding: 8px 0; }
 #app.plegado .sn-item { justify-content: center; padding: 10px 0; }
+#app.plegado .sn-marca-logo { width: 56px; height: 40px; }
 
 .workspace { grid-column: 2; grid-row: 2; overflow-y: auto; padding: 4px 24px 40px; min-width: 0; outline: none; }
 
@@ -782,7 +876,7 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
   .stat-grid-4 { grid-template-columns: minmax(0, 1fr); }
   .fx-tiles { grid-template-columns: minmax(0, 1fr); }
   .fx-mas { margin-left: 0; }
-  .v2-hdr-select, .v2-cuenta { display: none; }
+  .v2-hdr-select, .v2-cuenta, .v2-wordmark { display: none; }
   .page-title { font-size: 1.43rem; }
   .v2-caja-herr .v2-control { width: 100%; }
 }

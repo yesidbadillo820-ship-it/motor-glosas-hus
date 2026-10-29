@@ -879,6 +879,19 @@
       if (q) V2.ir('#/bandeja?q=' + encodeURIComponent(q));
     });
     document.getElementById('login-form').addEventListener('submit', entrar);
+    // El ojo de la clave: mostrarla o esconderla.
+    var ojo = document.getElementById('login-ver-clave');
+    if (ojo) {
+      ojo.addEventListener('click', function () {
+        var clave = document.getElementById('login-pass');
+        var ver = clave.type === 'password';
+        clave.type = ver ? 'text' : 'password';
+        ojo.setAttribute('aria-pressed', String(ver));
+        ojo.setAttribute('aria-label', ver ? 'Esconder la clave' : 'Mostrar la clave');
+        ojo.title = ojo.getAttribute('aria-label');
+        clave.focus();
+      });
+    }
     window.addEventListener('hashchange', mostrarLaDeLaDireccion);
     try {
       if (typeof _temaFestivoDeLaPagina === 'function') ponerTema(_temaFestivoDeLaPagina());
