@@ -763,17 +763,22 @@ async function previewEnvio(id){
     if(p.ya_cargado){
       h+='<div class="aviso aviso-warn">⚠️ Este envío YA fue cargado en este oficio.</div>';
     }else if(!p.sin_tope_de_cargas && p.veces_cargado>=p.max_cargas_envio){
-      h+='<div class="aviso aviso-err">Este envío ya fue cargado en '+p.veces_cargado+' oficios ('+esc(enOtros)+'): el proceso acepta máximo '+p.max_cargas_envio+'.</div>';
-    }else if(p.veces_cargado>0 && (p.reingresos>0 || p.reingresos_adres>0)){
+      // Si trae facturas del ADRES, se dice por qué este paquete sí tiene tope.
+      var otras=(p.facturas_de_otra_entidad||[]).length
+        ? ' El envío del ADRES no tiene tope, pero este trae también facturas de otra entidad: '+esc(p.facturas_de_otra_entidad.join(', '))+'.'
+        : '';
+      h+='<div class="aviso aviso-err">Este envío ya fue cargado en '+p.veces_cargado+' oficios ('+esc(enOtros)+'): el proceso acepta máximo '+p.max_cargas_envio+'.'+otras+'</div>';
+    }else if(p.veces_cargado>0 && (p.reingresos>0 || p.reingresos_adres>0 || p.nuevas>0)){
       // El ADRES no tiene tope de cargas por envío (29-10-2026): devuelve el
       // paquete completo y el envío vuelve cuantas veces haga falta.
       var carga=p.sin_tope_de_cargas
         ? 'carga '+(p.veces_cargado+1)+'; el ADRES no tiene tope de cargas por envío'
         : 'carga '+(p.veces_cargado+1)+' de '+p.max_cargas_envio;
-      // Las del ADRES que vuelven con el paquete también entran (AD-15): antes
-      // este aviso decía «no moverá ninguna factura» y sí las movía.
-      var vuelven=(p.reingresos||0)+(p.reingresos_adres||0);
-      h+='<div class="aviso aviso-warn">Este envío ya salió en <b>'+esc(enOtros)+'</b>. Al cargarlo aquí volverán a entrar <b>'+vuelven+'</b> factura(s) para auditarse ('+carga+'); las demás se quedan donde están.</div>';
+      // Las del ADRES que vuelven con el paquete también entran (AD-15), y las
+      // que facturación agregó al envío también: antes este aviso decía «no
+      // moverá ninguna factura» y sí las movía.
+      var entran=(p.reingresos||0)+(p.reingresos_adres||0)+(p.nuevas||0);
+      h+='<div class="aviso aviso-warn">Este envío ya salió en <b>'+esc(enOtros)+'</b>. Al cargarlo aquí entrarán <b>'+entran+'</b> factura(s) para auditarse ('+carga+'); las demás se quedan donde están.</div>';
     }else if(p.veces_cargado>0){
       h+='<div class="aviso aviso-warn">Este envío ya salió en <b>'+esc(enOtros)+'</b> y ninguna de sus facturas está devuelta: cargarlo aquí no moverá ninguna factura.</div>';
     }

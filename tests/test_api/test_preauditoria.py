@@ -3863,5 +3863,133 @@ class TestElAdresNoTieneTopeDeCargas:
         o4 = _crear_oficio(client, "FHUS-MIX-4", "2026-10-04T08:00")
         p = client.get(f"/preauditoria/oficios/{o4['id']}/envios/{ENV}/preview").json()
         assert p["sin_tope_de_cargas"] is False
+        # Y se dice por qué: trae una factura de otra entidad.
+        assert p["facturas_de_otra_entidad"] == [F2]
         r = _escribir(client, o4["id"], ENV).json()
         assert r["ya_cargado"] is True and "máximo 3" in r["mensaje"]
+        assert f"otra entidad: {F2}" in r["mensaje"]
+
+    # --- Revisión del 29-10-2026 -------------------------------------------
+
+    def test_una_fila_rezagada_de_otra_entidad_no_le_pone_tope(self, client, db_session):
+        """Facturación sacó del envío una factura de otra entidad: su fila vieja
+        se queda en la fuente (`facturas_de_fuente_rezagada`) y no se puede
+        borrar desde el motor. Antes, con esa fila, el paquete del ADRES volvía
+        al tope de 3 para siempre."""
+        from datetime import timedelta
+
+        from app.core.tz import ahora_utc
+
+        _subir_radicacion(
+            client,
+            [
+                _rad_fila(ENV, F1, 250700, nit=svc.NIT_ADRES, entidad=ENTIDAD_ADRES),
+                _rad_fila(ENV, F2, 98000),
+            ],
+        )
+        for fila in db_session.query(RadicacionCuentaRecord).all():
+            fila.importado_en = fila.actualizado_en = ahora_utc() - timedelta(days=30)
+        db_session.commit()
+        # El Excel nuevo ya no trae F2: queda rezagada.
+        self._adres(client, F1)
+        for n in (1, 2, 3):
+            self._cargar_y_radicar(client, f"FHUS-REZ-{n}", f"2026-10-0{n}T08:00")
+        o4 = _crear_oficio(client, "FHUS-REZ-4", "2026-10-04T08:00")
+        p = client.get(f"/preauditoria/oficios/{o4['id']}/envios/{ENV}/preview").json()
+        assert p["facturas_rezagadas"] == [F2]
+        assert p["sin_tope_de_cargas"] is True
+        r = _escribir(client, o4["id"], ENV).json()
+        assert r["ya_cargado"] is False and r["reingresos_adres"] == 1
+
+    def test_quitar_la_cuarta_carga_la_deja_subsanada_como_estaba(self, client, db_session):
+        """Las 60 del caso real están SUBSANADA con 0 devoluciones. Al quitar una
+        carga, el motor las devolvía como RADICADA (su regla era «SUBSANADA si
+        tiene devoluciones»)."""
+        _autoriza_coordinacion(db_session)
+        self._adres(client, F1)
+        for n in (1, 2, 3):
+            self._cargar_y_radicar(client, f"FHUS-DES-{n}", f"2026-10-0{n}T08:00")
+        antes = client.get(f"/preauditoria/facturas/{F1}/historial").json()["actual"]
+        assert antes["estado"] == "SUBSANADA" and antes["ronda"] == 3
+        o4 = _crear_oficio(client, "FHUS-DES-4", "2026-10-04T08:00")
+        assert _escribir(client, o4["id"], ENV).json()["reingresos_adres"] == 1
+        assert client.delete(f"/preauditoria/oficios/{o4['id']}/envios/{ENV}").status_code == 200
+        despues = client.get(f"/preauditoria/facturas/{F1}/historial").json()["actual"]
+        assert despues["ronda"] == 3 and despues["oficio_fhus"] == "FHUS-DES-3"
+        assert despues["estado"] == "SUBSANADA"
+
+    def test_dos_cargas_a_la_vez_en_dos_oficios_no_reingresan_dos_veces(
+        self, tmp_path, monkeypatch
+    ):
+        """Dos personas cargan el mismo envío del ADRES en dos oficios en el
+        mismo momento. Sin el tope, ya nada detenía a la segunda: la factura
+        reingresaba dos veces con la misma ronda y el primer oficio quedaba con
+        un reingreso fantasma que no dejaba eliminarlo. Se usa una base en
+        archivo, con dos conexiones de verdad, como en el PC de cartera."""
+        from app.api.deps import get_usuario_actual
+        from app.database import registrar_pragmas_sqlite
+        from app.main import app
+        from app.models.db import OficioRecepcionRecord
+
+        motor = create_engine(
+            f"sqlite:///{tmp_path}/carrera.db",
+            connect_args={"check_same_thread": False, "timeout": 5},
+        )
+        registrar_pragmas_sqlite(motor)
+        Base.metadata.create_all(motor)
+        Sesion = sessionmaker(bind=motor)
+
+        def _usuario():
+            return UsuarioRecord(
+                id=1, nombre="CLAUDIA", email="c@hus.gov.co", rol="AUDITOR", activo=1
+            )
+
+        s = Sesion()
+        s.add(_usuario())
+        s.commit()
+        s.close()
+
+        def _db():
+            s = Sesion()
+            try:
+                yield s
+            finally:
+                s.close()
+
+        app.dependency_overrides[get_db] = _db
+        app.dependency_overrides[get_usuario_actual] = _usuario
+        try:
+            c = TestClient(app)
+            self._adres(c, F1)
+            for n in (1, 2):
+                self._cargar_y_radicar(c, f"FHUS-CAR-{n}", f"2026-10-0{n}T08:00")
+            ox = _crear_oficio(c, "FHUS-CAR-X", "2026-10-04T08:00")
+            oy = _crear_oficio(c, "FHUS-CAR-Y", "2026-10-05T08:00")
+
+            original = svc.facturas_de_envio
+
+            def _entra_otra(db, envio):
+                # Y ya leyó las cargas del envío; en ese momento X carga y confirma.
+                monkeypatch.setattr(svc, "facturas_de_envio", original)
+                sx = Sesion()
+                rx = svc.escribir_envio(sx, sx.get(OficioRecepcionRecord, ox["id"]), envio, "X")
+                sx.close()
+                assert rx["ya_cargado"] is False, rx
+                return original(db, envio)
+
+            monkeypatch.setattr(svc, "facturas_de_envio", _entra_otra)
+            sy = Sesion()
+            ry = svc.escribir_envio(sy, sy.get(OficioRecepcionRecord, oy["id"]), ENV, "Y")
+            sy.close()
+
+            assert ry["ya_cargado"] is True and "al mismo tiempo" in ry["mensaje"]
+            eventos = c.get(f"/preauditoria/facturas/{F1}/historial").json()["eventos"]
+            reingresos = [e for e in eventos if e["tipo"] == "REINGRESO"]
+            assert [e["oficio_fhus"] for e in reingresos][-1] == "FHUS-CAR-X"
+            assert "FHUS-CAR-Y" not in [e["oficio_fhus"] for e in eventos]
+            assert c.get(f"/preauditoria/oficios/{oy['id']}").json()["total_facturas"] == 0
+            # Y se puede volver a intentar en Y cuando X ya terminó.
+            assert _radicar(c, _factura_id(c, F1)).status_code == 200
+            assert _escribir(c, oy["id"], ENV).json()["ya_cargado"] is False
+        finally:
+            app.dependency_overrides.clear()
