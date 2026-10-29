@@ -4574,3 +4574,48 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   después se carga el art. 8 al corpus. Aplicado el 29-10-2026 (MG-17, bitácora
   `2026-10-29_0814_…`): con el art. 8 cargado, la cita corregida pasa, la vieja
   sigue frenada y la paráfrasis «prohíbe fragmentar la atención» no se frena.*
+
+### Página nueva (`/v2`): bandeja, calendario de conciliaciones y aspecto de las maquetas
+
+Salen del plan del 29-10-2026 (`docs/PLAN_NUEVO_ESQUEMA_PAGINA.md`, sección 9),
+que se armó con lo que Yesid trajo ese día: las 10 maquetas y el cronograma de
+conciliaciones (`bitacora/2026-10-29_1016_…`). Todo lo de abajo lo propuso
+Claude; nada está aprobado.
+
+- **P-144 · ¿Arranca el plan, y en qué orden?** El plan propone una página
+  aparte (`/v2`), pantalla por pantalla, sin tocar la de hoy. El orden sería:
+  el armazón, el calendario, la bandeja, las demás pantallas y, al final, el
+  cambio de página. *Mientras tanto:* ese orden. *(29-10-2026 · plan, secciones
+  1 y 5 · decide Yesid)*
+- **P-145 · Calendario: ¿quién anota, cambia y quita mesas?** *Mientras
+  tanto:* lo hace AUDITOR o más, como en la mesa de conciliación de hoy, y el
+  VIEWER solo mira. Quitar no borra: la mesa queda con quién y cuándo, y se
+  recupera, como MC-09. *(29-10-2026 · plan, etapa 2 · decide Yesid)*
+- **P-146 · Calendario: los tipos y los estados de una mesa.** *Mientras
+  tanto:*
+  - los tipos son los del Excel: glosas, SOAT, cartera, devoluciones, covid y
+    circular 030, más «otro»;
+  - los estados son programada, realizada, reprogramada y cancelada.
+
+  *(29-10-2026 · plan, etapa 2 · decide Yesid)*
+- **P-147 · ¿El Excel del cronograma se sigue llevando?** *Mientras tanto:* el
+  calendario es la fuente, y «Bajar en Excel» lo entrega con la misma forma, una
+  hoja por mes. *(29-10-2026 · plan, etapa 2 · decide Yesid)*
+- **P-148 · Las mesas dudosas del Excel: ¿quién las revisa?** Son las 33 sin
+  tipo, la celda sin fecha y las entidades que no están en el catálogo.
+  *Mientras tanto:* entran al calendario marcadas «para revisar», con el
+  renglón original a la vista. *(29-10-2026 · plan, etapa 2 · decide Yesid)*
+- **P-149 · Bandeja: ¿qué ve cada uno al abrirla?** *Mientras tanto:* el
+  gestor ve lo suyo pendiente, ordenado por vencimiento, y coordinación ve
+  todo. *(29-10-2026 · plan, etapa 3 · decide Yesid)*
+- **P-150 · El PDF para volver a subir al portal: ¿completo o solo la página
+  citada?** *Mientras tanto:* completo, tal como está en Y: y con su nombre de
+  la Res. 2284 (por ejemplo `EPI_900006037_HUS549506.PDF`), abierto en la
+  página que cita el escrito. *(29-10-2026 · plan, etapa 3 · decide Yesid)*
+- **P-151 · El documento del paciente en la ficha.** El motor no lo guarda.
+  *Mientras tanto:* se lee del RIPS de la factura al abrir la ficha, sin
+  guardarlo, y si no hay RIPS dice «sin dato». *(29-10-2026 · plan, secciones
+  3.2 y 7 · decide Yesid)*
+- **P-152 · ¿Cuándo pasa `/v2` a ser la página principal?** *Mientras
+  tanto:* nunca sin su orden; la página de hoy sigue igual. *(29-10-2026 ·
+  plan, etapa 5 · decide Yesid)*
