@@ -3043,6 +3043,10 @@ class TestOficioQueYaCumplio:
         falta = ficha["envios_escritos"][0]["faltantes"][0]
         assert falta["cerrado"] is False
         assert "resuélvala allá" in falta["motivo"]
+        # Volver a escribirlo aquí ya no entra («ya fue cargado en este
+        # oficio»): el aviso manda a quitar el envío con la ✕ (29-10-2026).
+        assert "quitar el envío de este oficio" in falta["motivo"]
+        assert "vuelva a escribir el envío aquí" not in falta["motivo"]
         assert ficha["semaforo"]["estado"] != "COMPLETADO"
 
 
@@ -3496,6 +3500,20 @@ class TestPlazoYMesesEnElConsolidado:
         _, filas = self._filas_facturas(client)
         assert filas[F1][self.COL_VENCIDA].value == "ya radicada"
 
+    def test_la_radicada_tras_subsanar_tampoco(self, client, db_session):
+        """SUBSANADA también está radicada: el Excel le ponía VENCIDA
+        (revisión del 29-10-2026)."""
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        _subir_dgreport(client, [F1])
+        a = _crear_oficio(client, "FHUS-XL-A", "2026-10-01T08:00")
+        _escribir(client, a["id"], ENV)
+        _devolver(client, _factura_id(client, F1))
+        b = _crear_oficio(client, "FHUS-XL-B", "2026-10-02T08:00")
+        _escribir(client, b["id"], ENV)
+        _radicar(client, _factura_id(client, F1))
+        _, filas = self._filas_facturas(client)
+        assert filas[F1][self.COL_VENCIDA].value == "ya radicada"
+
     def test_sin_ruta_del_servidor_los_meses_lo_dicen(self, client, db_session):
         # En el entorno de prueba no hay config/facturacion_electronica_root.txt:
         # la celda debe DECIRLO, no fingir que la factura no tiene RIPS.
@@ -3902,9 +3920,9 @@ class TestElAdresNoTieneTopeDeCargas:
         assert r["ya_cargado"] is False and r["reingresos_adres"] == 1
 
     def test_quitar_la_cuarta_carga_la_deja_subsanada_como_estaba(self, client, db_session):
-        """Las 60 del caso real están SUBSANADA con 0 devoluciones. Al quitar una
-        carga, el motor las devolvía como RADICADA (su regla era «SUBSANADA si
-        tiene devoluciones»)."""
+        """Una SUBSANADA del ADRES con 0 devoluciones (radicada en cada vuelta del
+        paquete, AD-15). Al quitar una carga, el motor la devolvía como RADICADA
+        (su regla era «SUBSANADA si tiene devoluciones»)."""
         _autoriza_coordinacion(db_session)
         self._adres(client, F1)
         for n in (1, 2, 3):
@@ -3993,3 +4011,121 @@ class TestElAdresNoTieneTopeDeCargas:
             assert _escribir(c, oy["id"], ENV).json()["ya_cargado"] is False
         finally:
             app.dependency_overrides.clear()
+
+
+class TestLaSegundaRevisionDelAdres:
+    """Defectos que encontró la segunda revisión del cambio «el ADRES sin tope de
+    cargas» (29-10-2026). Venían de antes, pero el paquete del ADRES que vuelve
+    una y otra vez cae justo en ellos."""
+
+    def test_quitar_la_tercera_devolucion_le_devuelve_el_cupo(self, client, db_session):
+        """Devuelta en A, B y C (queda BLOQUEADA). Si coordinación quita la
+        factura de C antes de generar el oficio de devolución, el historial
+        queda con 2 devoluciones y el contador decía 3: volvía BLOQUEADA y ya no
+        se dejaba devolver nunca más."""
+        _autoriza_coordinacion(db_session)
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        _subir_dgreport(client, [F1])
+        ofs = []
+        for i, n in enumerate("ABC"):
+            o = _crear_oficio(client, f"FHUS-BL-{n}", f"2026-10-0{i + 1}T08:00")
+            ofs.append(o)
+            assert _escribir(client, o["id"], ENV).json()["ya_cargado"] is False
+            assert _devolver(client, _factura_id(client, F1)).status_code == 200
+        fid = _factura_id(client, F1)
+        r = client.delete(f"/preauditoria/oficios/{ofs[2]['id']}/facturas/{fid}")
+        assert r.status_code == 200, r.text
+        actual = client.get(f"/preauditoria/facturas/{F1}/historial").json()["actual"]
+        assert actual["oficio_fhus"] == "FHUS-BL-B"
+        assert actual["num_devoluciones"] == 2
+        assert actual["estado"] == "NUEVAMENTE_DEVUELTA"
+        # Y la tercera devolución se puede volver a hacer.
+        assert (
+            client.delete(f"/preauditoria/oficios/{ofs[2]['id']}/envios/{ENV}").status_code == 200
+        )
+        d = _crear_oficio(client, "FHUS-BL-D", "2026-10-04T08:00")
+        assert _escribir(client, d["id"], ENV).json()["ya_cargado"] is False
+        assert _devolver(client, _factura_id(client, F1)).status_code == 200
+
+    def test_quitar_el_envio_tambien_devuelve_el_cupo(self, client, db_session):
+        _autoriza_coordinacion(db_session)
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        _subir_dgreport(client, [F1])
+        a = _crear_oficio(client, "FHUS-QE-A", "2026-10-01T08:00")
+        _escribir(client, a["id"], ENV)
+        assert _devolver(client, _factura_id(client, F1)).status_code == 200
+        b = _crear_oficio(client, "FHUS-QE-B", "2026-10-02T08:00")
+        _escribir(client, b["id"], ENV)
+        assert _devolver(client, _factura_id(client, F1)).status_code == 200
+        assert client.delete(f"/preauditoria/oficios/{b['id']}/envios/{ENV}").status_code == 200
+        actual = client.get(f"/preauditoria/facturas/{F1}/historial").json()["actual"]
+        assert actual["oficio_fhus"] == "FHUS-QE-A" and actual["num_devoluciones"] == 1
+
+    def test_la_subsanada_no_sale_como_sin_radicar_en_la_vista_previa(self, client):
+        """Devuelta, reingresada y radicada (SUBSANADA): el plazo dejó de correr.
+        La vista previa la contaba como «sin radicar» y le ponía VENCIDA."""
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        _subir_dgreport(client, [F1])
+        a = _crear_oficio(client, "FHUS-PL-A", "2026-10-01T08:00")
+        _escribir(client, a["id"], ENV)
+        assert _devolver(client, _factura_id(client, F1)).status_code == 200
+        b = _crear_oficio(client, "FHUS-PL-B", "2026-10-02T08:00")
+        _escribir(client, b["id"], ENV)
+        assert _radicar(client, _factura_id(client, F1)).status_code == 200
+        actual = client.get(f"/preauditoria/facturas/{F1}/historial").json()["actual"]
+        assert actual["estado"] == "SUBSANADA"
+        c = _crear_oficio(client, "FHUS-PL-C", "2026-10-03T08:00")
+        p = client.get(f"/preauditoria/oficios/{c['id']}/envios/{ENV}/preview").json()
+        assert p["facturas"][0]["plazo"]["texto"] == "ya radicada"
+        assert p["alerta_plazo"] == ""
+
+    def test_quitar_una_del_adres_dice_el_estado_en_que_queda(self, client, db_session):
+        """Una del ADRES que venía radicada vuelve SUBSANADA, no «devuelta»."""
+        _autoriza_coordinacion(db_session)
+        _subir_radicacion(
+            client, [_rad_fila(ENV, F1, 250700, nit=svc.NIT_ADRES, entidad=ENTIDAD_ADRES)]
+        )
+        _subir_dgreport(client, [F1])
+        for n in (1, 2):
+            o = _crear_oficio(client, f"FHUS-QA-{n}", f"2026-10-0{n}T08:00")
+            assert _escribir(client, o["id"], ENV).json()["ya_cargado"] is False
+            assert _radicar(client, _factura_id(client, F1)).status_code == 200
+        o3 = _crear_oficio(client, "FHUS-QA-3", "2026-10-03T08:00")
+        assert _escribir(client, o3["id"], ENV).json()["reingresos_adres"] == 1
+        r = client.delete(f"/preauditoria/oficios/{o3['id']}/facturas/{_factura_id(client, F1)}")
+        d = r.json()
+        assert d["reingreso_revertido"] is True
+        assert d["estado"] == "SUBSANADA"
+        assert d["estado_en_palabras"] == "radicada tras subsanar"
+
+    def test_el_aviso_del_envio_mezclado_no_nombra_las_rezagadas(self, client, db_session):
+        """El aviso de «trae también facturas de otra entidad» mira las mismas
+        filas que la regla del tope: una rezagada ya no cuenta."""
+        from datetime import timedelta
+
+        from app.core.tz import ahora_utc
+
+        _subir_radicacion(
+            client,
+            [
+                _rad_fila(ENV, F1, 250700, nit=svc.NIT_ADRES, entidad=ENTIDAD_ADRES),
+                _rad_fila(ENV, F2, 98000),
+                _rad_fila(ENV, F3, 12000),
+            ],
+        )
+        for fila in db_session.query(RadicacionCuentaRecord).all():
+            fila.importado_en = fila.actualizado_en = ahora_utc() - timedelta(days=30)
+        db_session.commit()
+        # El Excel nuevo ya no trae F3: queda rezagada. F2 sigue siendo de AXA.
+        _subir_radicacion(
+            client,
+            [
+                _rad_fila(ENV, F1, 250700, nit=svc.NIT_ADRES, entidad=ENTIDAD_ADRES),
+                _rad_fila(ENV, F2, 98000),
+            ],
+        )
+        o = _crear_oficio(client, "FHUS-RZ-1", "2026-10-01T08:00")
+        p = client.get(f"/preauditoria/oficios/{o['id']}/envios/{ENV}/preview").json()
+        assert p["facturas_rezagadas"] == [F3]
+        assert p["sin_tope_de_cargas"] is False
+        assert p["facturas_de_otra_entidad"] == [F2]

@@ -106,3 +106,80 @@ def test_el_envio_mezclado_dice_por_que_tiene_tope():
 def test_un_envio_de_otra_entidad_con_tope_no_nombra_al_adres():
     aviso = _aviso({"veces_cargado": 3})
     assert "acepta máximo 3" in aviso and "ADRES" not in aviso
+
+
+# --- Segunda revisión del 29-10-2026 --------------------------------------
+
+
+def test_el_anuncio_del_adres_no_sale_si_la_carga_se_va_a_rechazar():
+    """«Van a volver a entrar» no se dice de un envío que no va a entrar."""
+    ya_aqui = _aviso({"ya_cargado": True, "veces_cargado": 1, "reingresos_adres": 1})
+    assert "van a volver a entrar" not in ya_aqui
+    mezclado = _aviso(
+        {"veces_cargado": 3, "facturas_de_otra_entidad": ["HUS1"], "reingresos_adres": 1}
+    )
+    assert "acepta máximo 3" in mezclado and "van a volver a entrar" not in mezclado
+    entra = _aviso({"veces_cargado": 3, "sin_tope_de_cargas": True, "reingresos_adres": 1})
+    assert "van a volver a entrar" in entra
+
+
+def _correr(guion: str) -> str:
+    if not shutil.which("node"):  # pragma: no cover
+        pytest.skip("node no está instalado en este entorno")
+    r = subprocess.run(
+        ["node", "-e", guion], capture_output=True, text=True, timeout=30, encoding="utf-8"
+    )
+    assert r.returncode == 0, f"la función falló:\n{r.stderr[:600]}"
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def test_el_resultado_de_la_carga_queda_a_la_vista():
+    """commitEnvio escribía el resultado y enseguida abrirOficio volvía a pintar
+    la ventana con un env-msg vacío: el auditor nunca veía «Cargado» ni las
+    alertas de devoluciones."""
+    respuesta = {
+        "ya_cargado": False,
+        "nuevas": 1,
+        "reingresos": 0,
+        "reingresos_adres": 0,
+        "omitidas": 0,
+        "alertas_limite_devoluciones": ["HUS1 ya lleva 3 devoluciones"],
+        "advertencias": [],
+    }
+    guion = "\n".join(
+        [
+            _esc(),
+            "var el={'env-num':{value:'229304'},'env-msg':{innerHTML:''}};",
+            "var document={getElementById:function(i){ return el[i]; }};",
+            "async function api(){ return %s; }" % json.dumps(respuesta),
+            "async function cargarOficios(){} async function cargarConsolidado(){}",
+            # Como la de verdad: vuelve a pintar la ventana, con un env-msg nuevo.
+            "async function abrirOficio(){ el['env-msg']={innerHTML:''}; }",
+            _fuente_de("commitEnvio"),
+            "commitEnvio(1).then(function(){ console.log(JSON.stringify(el['env-msg'].innerHTML)); });",
+        ]
+    )
+    salida = _correr(guion)
+    assert "Cargado" in salida and "ya lleva 3 devoluciones" in salida
+
+
+def test_quitar_una_factura_dice_el_estado_en_que_queda():
+    respuesta = {
+        "factura": "HUS1",
+        "reingreso_revertido": True,
+        "estado": "SUBSANADA",
+        "estado_en_palabras": "radicada tras subsanar",
+    }
+    guion = "\n".join(
+        [
+            "var avisos=[];",
+            "function confirm(){ return true; } function alert(t){ avisos.push(t); }",
+            "async function api(){ return %s; }" % json.dumps(respuesta),
+            "async function cargarOficios(){} async function cargarConsolidado(){}",
+            "async function abrirOficio(){}",
+            _fuente_de("quitarFactura"),
+            "quitarFactura(1, 2, 'HUS1').then(function(){ console.log(JSON.stringify(avisos[0])); });",
+        ]
+    )
+    salida = _correr(guion)
+    assert "radicada tras subsanar" in salida and "devuelto" not in salida
