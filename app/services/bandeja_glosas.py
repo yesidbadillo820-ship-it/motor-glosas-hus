@@ -27,7 +27,7 @@ import threading
 from html import unescape
 from typing import Any, Optional
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import Session, load_only
 
 from app.models.db import (
@@ -131,6 +131,61 @@ def _filtro_de_quien(db: Session, usuario: UsuarioRecord):
     )
 
 
+def _cerrada():
+    """Un estado vacío NO es cerrado (como en Mi día). En SQL, «vacío IN (…)»
+    no da ni sí ni no, y con el NOT de «abiertas» la glosa se perdía: por eso
+    cada lado exige que el campo tenga valor."""
+    return or_(
+        and_(GlosaRecord.estado.isnot(None), GlosaRecord.estado.in_(sorted(ESTADOS_CERRADOS))),
+        and_(
+            GlosaRecord.workflow_state.isnot(None),
+            GlosaRecord.workflow_state.in_(sorted(WORKFLOW_CERRADOS)),
+        ),
+    )
+
+
+def _fecha_base():
+    """Desde dónde corre el plazo (`vencimiento_dinamico.dias_restantes_de`)."""
+    return func.coalesce(GlosaRecord.fecha_recepcion, GlosaRecord.fecha_radicacion_factura)
+
+
+def _de_quien(db: Session, usuario: UsuarioRecord, query, alcance: str):
+    """Lo que le toca ver: coordinación y el VIEWER pueden ver todas; el
+    gestor, lo suyo. Devuelve (query, alcance que de verdad se aplicó)."""
+    ve_todas = es_coordinacion(usuario) or usuario.rol == ROL_VIEWER
+    if alcance != "todas" or not ve_todas:
+        if usuario.rol != ROL_VIEWER:
+            query = query.filter(_filtro_de_quien(db, usuario))
+        alcance = "mias" if usuario.rol != ROL_VIEWER else "todas"
+    return query, alcance
+
+
+def _de_la_entidad(query, entidad: str):
+    if entidad.strip():
+        patron = f"%{entidad.strip()}%"
+        query = query.filter(
+            or_(GlosaRecord.eps.ilike(patron), GlosaRecord.tercero_nombre.ilike(patron))
+        )
+    return query
+
+
+def _primer_motivo(texto: Optional[str]) -> Optional[str]:
+    """El primer motivo del NO LISTO guardado, para la lista de Inicio."""
+    import json
+
+    try:
+        motivos = json.loads(texto) if texto else []
+    except (TypeError, ValueError):
+        return None
+    for m in motivos if isinstance(motivos, list) else []:
+        if isinstance(m, dict):
+            m = m.get("texto") or m.get("motivo") or m.get("detalle") or ""
+        m = str(m or "").strip()
+        if m:
+            return m[:300]
+    return None
+
+
 def lista(
     db: Session,
     usuario: UsuarioRecord,
@@ -156,30 +211,14 @@ def lista(
     )
 
     ve_todas = es_coordinacion(usuario) or usuario.rol == ROL_VIEWER
-    if alcance != "todas" or not ve_todas:
-        if usuario.rol != ROL_VIEWER:
-            query = query.filter(_filtro_de_quien(db, usuario))
-        alcance = "mias" if usuario.rol != ROL_VIEWER else "todas"
+    query, alcance = _de_quien(db, usuario, query, alcance)
 
-    # Un estado vacío NO es cerrado (como en Mi día). En SQL, «vacío IN (…)» no
-    # da ni sí ni no, y con el NOT de «abiertas» la glosa se perdía: por eso
-    # cada lado exige que el campo tenga valor.
-    cerrada = or_(
-        and_(GlosaRecord.estado.isnot(None), GlosaRecord.estado.in_(sorted(ESTADOS_CERRADOS))),
-        and_(
-            GlosaRecord.workflow_state.isnot(None),
-            GlosaRecord.workflow_state.in_(sorted(WORKFLOW_CERRADOS)),
-        ),
-    )
+    cerrada = _cerrada()
     if vista == "abiertas":
         query = query.filter(~cerrada)
     elif vista == "cerradas":
         query = query.filter(cerrada)
-    if entidad.strip():
-        patron = f"%{entidad.strip()}%"
-        query = query.filter(
-            or_(GlosaRecord.eps.ilike(patron), GlosaRecord.tercero_nombre.ilike(patron))
-        )
+    query = _de_la_entidad(query, entidad)
     if estado.strip():
         query = query.filter(GlosaRecord.estado == estado.strip().upper())
     if veredicto in (veredicto_guardado.LISTO, veredicto_guardado.NO_LISTO):
@@ -199,15 +238,23 @@ def lista(
         query = query.filter(or_(*condiciones))
 
     total = query.count()
+    # Lo glosado de TODO lo filtrado (no solo de la página), en una consulta:
+    # es la cifra de las tarjetas de Inicio.
+    valor_total = (
+        query.with_entities(func.coalesce(func.sum(GlosaRecord.valor_objetado), 0))
+        .order_by(None)
+        .scalar()
+    )
     filas = (
         # Lo que más pronto vence, arriba: el plazo corre desde la recepción
         # de la glosa (o, sin ella, desde la radicación de la factura), como
         # lo cuenta `vencimiento_dinamico.dias_vivos`.
+        # Es la misma fecha base de `dias_vivos`: la recepción y, sin ella, la
+        # radicación de la factura (antes una glosa sin recepción quedaba al
+        # final aunque su plazo, contado desde la radicación, ya corriera).
         query.order_by(
-            GlosaRecord.fecha_recepcion.is_(None),
-            GlosaRecord.fecha_recepcion.asc(),
-            GlosaRecord.fecha_radicacion_factura.is_(None),
-            GlosaRecord.fecha_radicacion_factura.asc(),
+            _fecha_base().is_(None),
+            _fecha_base().asc(),
             GlosaRecord.id.desc(),
         )
         .offset((pagina - 1) * por_pagina)
@@ -225,6 +272,7 @@ def lista(
                 load_only(
                     ConceptoGlosaRecord.glosa_id,
                     ConceptoGlosaRecord.codigo_glosa,
+                    ConceptoGlosaRecord.nombre_glosa,
                     ConceptoGlosaRecord.cups_codigo,
                     ConceptoGlosaRecord.cups_descripcion,
                     ConceptoGlosaRecord.valor_objetado,
@@ -240,12 +288,17 @@ def lista(
     con_veredicto = [g.id for g in filas if g.veredicto_radicar]
     huellas: dict[int, str] = {}
     escritos: dict[int, str] = {}
+    motivos: dict[int, Optional[str]] = {}
     if con_veredicto:
-        for gid, dictamen, h in db.query(
-            GlosaRecord.id, GlosaRecord.dictamen, GlosaRecord.veredicto_huella
+        for gid, dictamen, h, m in db.query(
+            GlosaRecord.id,
+            GlosaRecord.dictamen,
+            GlosaRecord.veredicto_huella,
+            GlosaRecord.veredicto_motivos,
         ).filter(GlosaRecord.id.in_(con_veredicto)):
             escritos[gid] = dictamen
             huellas[gid] = h
+            motivos[gid] = _primer_motivo(m)
 
     items = []
     for g in filas:
@@ -266,6 +319,7 @@ def lista(
                 "paciente": nombre,
                 "paciente_completo": completo,
                 "codigo": (g.codigo_glosa or (primero.codigo_glosa if primero else None)),
+                "nombre_codigo": primero.nombre_glosa if primero else None,
                 "conceptos": len(cs),
                 "cups": g.cups_servicio or (primero.cups_codigo if primero else None),
                 "servicio": g.servicio_descripcion
@@ -278,17 +332,178 @@ def lista(
                 "fecha_vencimiento": _iso(g.fecha_vencimiento),
                 "responsable": g.gestor_nombre or g.responsable or g.auditor_email,
                 "veredicto": ver or veredicto_guardado.SIN_CALIFICAR,
+                "veredicto_motivo": motivos.get(g.id)
+                if ver == veredicto_guardado.NO_LISTO
+                else None,
                 "confianza": g.confianza_score,
             }
         )
     return {
         "items": items,
         "total": total,
+        "valor_total": float(valor_total or 0),
         "pagina": pagina,
         "por_pagina": por_pagina,
         "alcance": alcance,
         "vista": vista,
         "puede_ver_todas": ve_todas,
+    }
+
+
+def por_entidad(
+    db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = "", tope: int = 8
+) -> dict:
+    """Lo glosado por entidad, para las barras de Inicio (maqueta de Stitch del
+    29-10-2026): de TODAS las glosas que le tocan (abiertas y cerradas), cuánto
+    se objetó, cuánto se recuperó (`valor_recuperado`), cuánto aceptó el
+    hospital (`valor_aceptado`) y cuánto sigue en disputa en lo abierto.
+
+    Lo que no cuadra no se reparte a ojo: si una glosa cerrada no tiene anotado
+    ni lo recuperado ni lo aceptado, esa plata va a «sin anotar».
+
+    Una sola consulta agrupada; el nombre de la entidad se resuelve después,
+    por cada combinación distinta (que son pocas), con el mismo resolvedor de
+    la lista.
+    """
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+
+    query = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    query, alcance = _de_quien(db, usuario, query, alcance)
+    query = _de_la_entidad(query, entidad)
+    abierta = ~_cerrada()
+    objetado = func.coalesce(GlosaRecord.valor_objetado, 0)
+    aceptado = func.coalesce(GlosaRecord.valor_aceptado, 0)
+    filas = (
+        query.with_entities(
+            GlosaRecord.eps,
+            GlosaRecord.tercero_nombre,
+            GlosaRecord.eps_codigo,
+            func.count(GlosaRecord.id),
+            func.sum(case((abierta, 1), else_=0)),
+            func.sum(objetado),
+            func.sum(func.coalesce(GlosaRecord.valor_recuperado, 0)),
+            func.sum(aceptado),
+            func.sum(case((abierta, objetado - aceptado), else_=0)),
+        )
+        .group_by(GlosaRecord.eps, GlosaRecord.tercero_nombre, GlosaRecord.eps_codigo)
+        .order_by(None)
+        .all()
+    )
+
+    class _Fila:  # lo que necesita el resolvedor de la entidad
+        def __init__(self, eps, tercero, codigo):
+            self.eps, self.tercero_nombre, self.eps_codigo = eps, tercero, codigo
+
+    grupos: dict[str, dict] = {}
+    for eps, tercero, codigo, n, n_abiertas, obj, rec, acep, disputa in filas:
+        nombre = (_entidad(_Fila(eps, tercero, codigo)) or "").strip() or "Sin entidad"
+        gr = grupos.setdefault(
+            nombre,
+            {
+                "entidad": nombre,
+                "glosas": 0,
+                "abiertas": 0,
+                "glosado": 0.0,
+                "recuperado": 0.0,
+                "aceptado": 0.0,
+                "en_disputa": 0.0,
+            },
+        )
+        gr["glosas"] += int(n or 0)
+        gr["abiertas"] += int(n_abiertas or 0)
+        gr["glosado"] += float(obj or 0)
+        gr["recuperado"] += float(rec or 0)
+        gr["aceptado"] += float(acep or 0)
+        gr["en_disputa"] += max(0.0, float(disputa or 0))
+    for gr in grupos.values():
+        gr["sin_anotar"] = max(
+            0.0, gr["glosado"] - gr["recuperado"] - gr["aceptado"] - gr["en_disputa"]
+        )
+    ordenadas = sorted(grupos.values(), key=lambda x: x["glosado"], reverse=True)
+    return {
+        "entidades": ordenadas[: max(1, tope)],
+        "total_entidades": len(ordenadas),
+        "entidades_con_abiertas": sum(1 for e in ordenadas if e["abiertas"]),
+        "alcance": alcance,
+    }
+
+
+def resumen(
+    db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = ""
+) -> dict:
+    """Las cifras de Inicio (maqueta de Stitch del 29-10-2026), con la MISMA
+    regla de la bandeja: lo abierto es lo de «Mi día», y el gestor ve lo suyo.
+
+    * abiertas: cuántas y cuánto se glosó en ellas;
+    * por_vencer: las abiertas a `umbral_critico()` días hábiles o menos del
+      vencimiento, contadas con `dias_vivos` (la regla de Vencimientos), y de
+      ellas las ya vencidas;
+    * listas / no_listas: lo que el motor calificó al escribir. Se cuenta con
+      lo guardado; si el escrito se editó después, la bandeja lo muestra como
+      «El escrito cambió» (comprobar la huella de todas costaría leer todos
+      los escritos);
+    * por_entidad: las barras de abajo.
+
+    Tres consultas: la de los plazos, la de los veredictos y la agrupada.
+    """
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services.vencimiento_dinamico import umbral_critico
+
+    base = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    base, alcance = _de_quien(db, usuario, base, alcance)
+    base = _de_la_entidad(base, entidad).filter(~_cerrada())
+
+    umbral = umbral_critico()
+    n_abiertas, valor_abiertas = 0, 0.0
+    n_vencer, valor_vencer, n_vencidas = 0, 0.0, 0
+    for g in base.options(
+        load_only(
+            GlosaRecord.id,
+            GlosaRecord.fecha_recepcion,
+            GlosaRecord.fecha_radicacion_factura,
+            GlosaRecord.dias_restantes,
+            GlosaRecord.valor_objetado,
+        )
+    ):
+        valor = float(g.valor_objetado or 0)
+        n_abiertas += 1
+        valor_abiertas += valor
+        dias = _dias(g)
+        if dias is not None and dias <= umbral:
+            n_vencer += 1
+            valor_vencer += valor
+            if dias <= 0:
+                n_vencidas += 1
+
+    calificadas = {
+        ver: (int(n or 0), float(v or 0))
+        for ver, n, v in base.with_entities(
+            GlosaRecord.veredicto_radicar,
+            func.count(GlosaRecord.id),
+            func.coalesce(func.sum(GlosaRecord.valor_objetado), 0),
+        )
+        .filter(GlosaRecord.veredicto_radicar.isnot(None))
+        .group_by(GlosaRecord.veredicto_radicar)
+        .order_by(None)
+    }
+    listas = calificadas.get(veredicto_guardado.LISTO, (0, 0.0))
+    no_listas = calificadas.get(veredicto_guardado.NO_LISTO, (0, 0.0))
+
+    barras = por_entidad(db, usuario, alcance=alcance, entidad=entidad)
+    return {
+        "alcance": alcance,
+        "abiertas": {"glosas": n_abiertas, "valor": valor_abiertas},
+        "por_vencer": {
+            "glosas": n_vencer,
+            "valor": valor_vencer,
+            "vencidas": n_vencidas,
+            "umbral_dias": umbral,
+        },
+        "listas": {"glosas": listas[0], "valor": listas[1]},
+        "no_listas": {"glosas": no_listas[0], "valor": no_listas[1]},
+        "entidades_con_abiertas": barras["entidades_con_abiertas"],
+        "por_entidad": barras["entidades"],
+        "total_entidades": barras["total_entidades"],
     }
 
 

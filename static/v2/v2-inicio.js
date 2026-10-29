@@ -1,211 +1,493 @@
 /* ═══════════════════════════════════════════════════════════════════
    /v2 — INICIO (29-10-2026, etapa 1 del plan)
 
-   Tarjetas con cifras de verdad, cada una con su fuente al pasar el ratón
-   (mandamiento 10). Nada de «porcentaje de éxito» de las maquetas: nadie lo
-   mide (plan, sección 6).
-   · Lo que vence: GET /alertas/vencimientos, con los días hábiles contados
-     hoy (motor_vencimientos). El VIEWER no lo ve (AUDITOR o más).
-   · Lo glosado en glosas abiertas: GET /glosas/stats/dashboard-completo
-     (kpis_globales: abiertas y valor_pendiente, la suma del valor objetado de
-     las que no están aceptadas, levantadas, archivadas ni conciliadas).
-   · Lo suyo: GET /mi-dia/tablero (por responder, por revisar, por radicar).
+   La forma es la de la maqueta de Google Stitch que trajo Yesid el 29-10
+   («sigue ese diseño»): docs/diseno_stitch_2026-10-29/inicio_motor_de_glosas_ia.
+   Las cifras son del motor, cada una con su fuente al pasar el ratón
+   (mandamiento 10). De la maqueta NO se copia lo que el motor no sabe
+   (plan, sección 6): el régimen de la entidad, los porcentajes de éxito, el
+   «informe del día en PDF», la base legal del pie ni los textos de ejemplo.
+
+   · Las cuatro tarjetas y las barras: GET /bandeja-glosas/resumen, con la
+     regla de la bandeja (lo abierto es lo de «Mi día»; el gestor ve lo suyo,
+     coordinación todo). Los días son hábiles y se cuentan hoy, como en
+     Vencimientos.
+   · Lo que vence primero: GET /bandeja-glosas, la misma lista de la bandeja
+     (de lo que menos tiempo le queda a lo que más).
+   · Validaciones pendientes: la bandeja con veredicto NO_LISTO.
    · Las mesas de esta semana: GET /agenda-conciliaciones (etapa 2).
+   · La entidad de la barra de arriba filtra todo lo de esta pantalla.
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
   var esc = V2.esc;
+  var api = V2.api;
+  var POR_PAGINA = 6;
+  var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
-  function lunesDe(d) {
-    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    var dia = (x.getDay() + 6) % 7; // lunes = 0
-    x.setDate(x.getDate() - dia);
-    return x;
+  function fechaLarga(d) {
+    return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + V2.MESES[d.getMonth()] + ' de ' + d.getFullYear();
+  }
+  function diaDeLaSemana(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return '';
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return DIAS[d.getDay()].charAt(0).toUpperCase() + DIAS[d.getDay()].slice(1);
+  }
+  function filtrosComunes() {
+    var p = 'alcance=' + V2.alcancePropio();
+    if (V2.entidad()) p += '&entidad=' + encodeURIComponent(V2.entidad());
+    return p;
+  }
+  function deQuien() {
+    return V2.alcancePropio() === 'mias' ? 'las suyas' : 'todo el hospital';
   }
 
+  // ── Las piezas de la tabla ──────────────────────────────────────────
+  function plazo(dias, umbral) {
+    if (dias === null || dias === undefined) {
+      return '<span class="v2-plazo v2-plazo-gris" title="Sin fecha de recepción ni de radicación: no hay desde dónde contar">Sin fecha</span>';
+    }
+    if (dias <= 0) {
+      return '<span class="v2-plazo v2-plazo-rojo" title="El plazo se cumple hoy o ya se cumplió">0 días</span>';
+    }
+    var texto = dias === 1 ? '1 día' : dias + ' días';
+    var tono = dias <= umbral ? 'ambar' : 'azul';
+    return '<span class="v2-plazo v2-plazo-' + tono + '" title="' + texto + ' hábiles">' + texto + '</span>';
+  }
+  var ESCRITO = {
+    LISTO: ['verde', 'ok', 'Listo', 'Listo para radicar: el motor calificó el escrito y no le ve bloqueo.', 'Listo para radicar'],
+    NO_LISTO: ['rojo', 'no', 'No listo', 'El motor encontró un bloqueo: ábrala para ver el motivo.', 'No listo'],
+    ESCRITO_CAMBIO: ['ambar', 'alerta', 'Cambió', 'El escrito se editó después de calificarlo: hay que volver a calificarlo.', 'El escrito cambió'],
+    SIN_CALIFICAR: ['gris', 'pausa', 'Sin calificar', 'Todavía no hay escrito calificado por el motor.', 'Sin calificar'],
+  };
+  function estadoDelEscrito(v) {
+    var e = ESCRITO[v] || ESCRITO.SIN_CALIFICAR;
+    return (
+      '<span class="v2-tag v2-tag-' + e[0] + ' v2-estado-escrito" title="' + esc(e[3]) + '">' + V2.icono(e[1]) + esc(e[2]) + '</span>'
+    );
+  }
+  function referencia(g) {
+    return g.radicado ? 'Rad. ' + g.radicado : g.consecutivo_dgh ? 'DGH ' + g.consecutivo_dgh : 'Glosa #' + g.id;
+  }
+
+  // ── La pantalla ─────────────────────────────────────────────────────
   function mostrar(cont) {
+    var entidad = V2.entidad();
     cont.innerHTML =
       V2.cabeza(
-        'Inicio',
-        'Lo que vence, lo que tiene a cargo y las mesas de conciliación de esta semana. ' +
-          'Pase el ratón por una cifra para ver de dónde sale.',
-        '<a class="btn-primary" href="#/bandeja">Abrir la bandeja</a>'
+        'Inicio · Panel operativo de auditoría',
+        'Lo que vence, los escritos que el motor ya calificó y las mesas de conciliación de esta semana' +
+          (entidad ? ', solo de <b>' + esc(entidad) + '</b>' : '') +
+          '. Pase el ratón por una cifra para ver de dónde sale.',
+        '<a class="btn-secondary" href="#/plazos">' + V2.icono('reloj') + 'Radicación y plazos</a>' +
+          (V2.puedeEditar() ? '<a class="btn-primary" href="/#analizar">' + V2.icono('mas') + 'Nueva respuesta a glosa</a>' : ''),
+        fechaLarga(new Date())
       ) +
-      '<div class="stat-grid" id="ini-tarjetas">' + V2.cargando('Leyendo las cifras…') + '</div>' +
-      '<div class="v2-cal-lado" style="margin-top:18px">' +
-      '<section><h2 class="v2-seccion-titulo">Lo más urgente</h2><div id="ini-urgente">' + V2.cargando() + '</div></section>' +
-      '<section><h2 class="v2-seccion-titulo">Mesas de conciliación de esta semana</h2><div id="ini-mesas">' + V2.cargando() + '</div></section>' +
-      '</div>';
-    cargar(cont);
+      '<div class="stat-grid stat-grid-4" id="ini-tarjetas">' + V2.cargando('Leyendo las cifras…') + '</div>' +
+      '<div class="v2-inicio-medio">' +
+      '<section class="v2-caja" aria-labelledby="ini-vence-t">' +
+      '<div class="v2-caja-cabeza"><div class="v2-caja-titulo"><span data-icono="alerta" class="v2-ico-rojo"></span><div>' +
+      '<h2 id="ini-vence-t">Lo que vence primero <span id="ini-vence-chip"></span></h2>' +
+      '<p>Las glosas abiertas, de la que menos tiempo le queda a la que más. Días hábiles contados hoy.</p></div></div>' +
+      '<div class="v2-caja-herr"><input class="v2-control" id="ini-filtro" type="search" placeholder="Filtrar por factura o radicado…" aria-label="Filtrar por factura o radicado"/>' +
+      '<button type="button" class="btn-secondary btn-sm" id="ini-csv" title="Bajar esta lista (hasta 100 glosas) para abrirla en Excel">' +
+      V2.icono('descargar') + 'CSV</button></div></div>' +
+      '<div id="ini-vence">' + V2.cargando() + '</div></section>' +
+      '<div class="v2-columna">' +
+      '<section class="v2-caja" aria-labelledby="ini-mesas-t"><div class="v2-caja-cabeza"><div class="v2-caja-titulo">' +
+      '<span data-icono="conciliaciones" class="v2-ico-azul"></span><div><h2 id="ini-mesas-t">Mesas de esta semana <span id="ini-mesas-chip"></span></h2>' +
+      '<p>Las anotadas en el calendario de conciliaciones.</p></div></div></div>' +
+      '<div class="v2-caja-cuerpo" id="ini-mesas">' + V2.cargando() + '</div></section>' +
+      '<section class="v2-caja" aria-labelledby="ini-validar-t"><div class="v2-caja-cabeza"><div class="v2-caja-titulo">' +
+      '<span data-icono="objeciones" class="v2-ico-rojo"></span><div><h2 id="ini-validar-t">Validaciones pendientes <span id="ini-validar-chip"></span></h2>' +
+      '<p>Escritos que el motor calificó «No listo», con el primer motivo.</p></div></div></div>' +
+      '<div class="v2-caja-cuerpo" id="ini-validar">' + V2.cargando() + '</div></section>' +
+      '</div></div>' +
+      '<section class="v2-caja" aria-labelledby="ini-barras-t" id="ini-barras-caja">' +
+      '<div class="v2-caja-cabeza"><div class="v2-caja-titulo"><span data-icono="informes" class="v2-ico-azul"></span><div>' +
+      '<h2 id="ini-barras-t">Valor glosado por entidad</h2>' +
+      '<p>Todas las glosas que ' + (V2.alcancePropio() === 'mias' ? 'tiene a cargo' : 'tiene el motor') +
+      ', abiertas y cerradas: lo recuperado, lo que aceptó el hospital, lo que sigue en disputa y lo cerrado sin el valor anotado.</p></div></div>' +
+      '<div class="v2-leyenda-barras" aria-hidden="true"><span><i class="b-recuperado"></i>Recuperado</span><span><i class="b-aceptado"></i>Aceptado por el hospital</span>' +
+      '<span><i class="b-disputa"></i>En disputa (abiertas)</span><span><i class="b-sin-anotar"></i>Cerrado sin valor anotado</span></div></div>' +
+      '<div id="ini-barras">' + V2.cargando() + '</div></section>';
+
+    var estado = { pagina: 1, q: '', umbral: 3 };
+    cargarResumenYMesas(cont, estado);
+    cargarLista(cont, estado);
+    cargarNoListos(cont);
+
+    var espera = null;
+    cont.querySelector('#ini-filtro').addEventListener('input', function () {
+      var v = this.value.trim();
+      clearTimeout(espera);
+      espera = setTimeout(function () {
+        estado.q = v;
+        estado.pagina = 1;
+        cargarLista(cont, estado);
+      }, 300);
+    });
+    cont.querySelector('#ini-csv').addEventListener('click', function () {
+      bajarCsv(this, estado);
+    });
   }
 
-  function cargar(cont) {
-    var tarjetas = cont.querySelector('#ini-tarjetas');
-    var hoy = new Date();
-    var lunes = lunesDe(hoy);
-    var domingo = new Date(lunes);
-    domingo.setDate(lunes.getDate() + 6);
+  // ── Tarjetas, mesas y barras ────────────────────────────────────────
+  function cargarResumenYMesas(cont, estado) {
+    var sem = V2.semana();
+    var conEntidad = V2.entidad() ? '&entidad=' + encodeURIComponent(V2.entidad()) : '';
+    Promise.all([
+      api('/bandeja-glosas/resumen?' + filtrosComunes()).catch(function (e) {
+        return { _error: e };
+      }),
+      api('/agenda-conciliaciones?desde=' + sem.desde + '&hasta=' + sem.hasta + conEntidad).catch(function (e) {
+        return { _error: e };
+      }),
+    ]).then(function (r) {
+      var res = r[0];
+      var agenda = r[1];
+      var mesas = agenda._error ? null : agenda.mesas || [];
+      if (!res._error) estado.umbral = res.por_vencer.umbral_dias;
+      pintarTarjetas(cont, res, agenda, mesas, sem);
+      pintarMesas(cont, agenda, mesas);
+      pintarBarras(cont, res);
+      // Las insignias del menú son de todo lo suyo, sin la entidad elegida.
+      if (V2.entidad()) V2.actualizarInsignias();
+      else V2.insigniasDe(res._error ? null : res, mesas);
+      V2.pintarIconos(cont);
+    });
+  }
 
-    var pedidos = [
-      api('/alertas/vencimientos').catch(function (e) {
-        return { _error: e };
-      }),
-      api('/glosas/stats/dashboard-completo').catch(function (e) {
-        return { _error: e };
-      }),
-      api('/mi-dia/tablero?por_columna=5').catch(function (e) {
-        return { _error: e };
-      }),
-      api('/agenda-conciliaciones?desde=' + V2.isoDe(lunes) + '&hasta=' + V2.isoDe(domingo)).catch(function (e) {
-        return { _error: e };
-      }),
-    ];
-    Promise.all(pedidos).then(function (r) {
-      var venc = r[0], tablero = r[1], midia = r[2], agenda = r[3];
-      var html = '';
-      if (venc._error) {
-        html += V2.tarjeta({
-          etiqueta: 'Vencimientos',
-          valor: '—',
-          nota: esc(venc._error.estado === 403 ? 'Su rol no ve los vencimientos.' : venc._error.message),
-          tono: 'gris',
-        });
-      } else {
-        var c = venc.conteos || {};
-        html += V2.tarjeta({
-          etiqueta: 'Vencidas',
-          valor: V2.num(c.VENCIDA),
-          nota: 'Glosas abiertas con el plazo ya cumplido.',
-          tono: c.VENCIDA ? 'rojo' : 'verde',
-          fuente: 'GET /alertas/vencimientos · días hábiles contados hoy',
-          enlace: '#/plazos',
-          textoEnlace: 'Ver plazos',
-        });
-        html += V2.tarjeta({
-          etiqueta: 'Vencen en 2 días hábiles o menos',
-          valor: V2.num(c.CRITICA),
-          nota: 'Hay que contestarlas ya.',
-          tono: c.CRITICA ? 'ambar' : 'verde',
-          fuente: 'GET /alertas/vencimientos · nivel CRÍTICA (umbral ' + esc((venc.umbrales || {}).critica) + ' días)',
-        });
-        html += V2.tarjeta({
-          etiqueta: 'En riesgo (hasta ' + esc((venc.umbrales || {}).preventivo || 10) + ' días)',
-          valor: V2.num(venc.total_en_riesgo),
-          nota: V2.cop(venc.valor_en_riesgo) + ' objetados.',
-          fuente: 'GET /alertas/vencimientos · suma del valor objetado de las glosas en riesgo',
-        });
-      }
-      if (!tablero._error && tablero.kpis_globales) {
-        var k = tablero.kpis_globales;
-        html += V2.tarjeta({
-          etiqueta: 'Glosas abiertas',
-          valor: V2.num(k.abiertas),
-          nota: V2.cop(k.valor_pendiente) + ' glosados en ellas.',
-          fuente:
-            'GET /glosas/stats/dashboard-completo · suma del valor objetado de las glosas que no están ' +
-            'aceptadas, levantadas, archivadas ni conciliadas',
-          tono: 'gris',
-        });
-      }
-      if (!midia._error) {
-        var porHacer =
-          ((midia.responder || {}).cantidad || 0) + ((midia.revisar || {}).cantidad || 0) + ((midia.radicar || {}).cantidad || 0);
-        html += V2.tarjeta({
-          etiqueta: 'A su cargo',
-          valor: V2.num(porHacer),
-          nota:
-            V2.num((midia.responder || {}).cantidad) + ' por responder · ' + V2.num((midia.revisar || {}).cantidad) +
-            ' por revisar · ' + V2.num((midia.radicar || {}).cantidad) + ' por radicar',
-          fuente: 'GET /mi-dia/tablero · sus glosas abiertas (o las de su equipo)',
-          enlace: '#/bandeja',
-          textoEnlace: 'Ir a la bandeja',
-        });
-      }
-      var mesas = (!agenda._error && agenda.mesas) || [];
+  function pintarTarjetas(cont, res, agenda, mesas, sem) {
+    var html = '';
+    var fuente = 'GET /bandeja-glosas/resumen · ' + deQuien() + ', con la regla de «Mi día» para lo abierto';
+    if (res._error) {
+      html += V2.tarjeta({ etiqueta: 'Glosas', valor: '—', nota: esc(res._error.message), tono: 'gris', icono: 'bandeja' });
+    } else {
+      var entidadTexto = V2.entidad()
+        ? 'Solo ' + esc(V2.entidad())
+        : 'En ' + V2.num(res.entidades_con_abiertas) + (res.entidades_con_abiertas === 1 ? ' entidad' : ' entidades');
+      html += V2.tarjeta({
+        etiqueta: 'Glosas abiertas',
+        valor: V2.num(res.abiertas.glosas),
+        unidad: res.abiertas.glosas === 1 ? 'glosa' : 'glosas',
+        plata: res.abiertas.valor,
+        icono: 'bandeja',
+        pie: entidadTexto,
+        enlace: '#/bandeja',
+        textoEnlace: 'Ver bandeja',
+        fuente: fuente + '. La plata es lo glosado (valor objetado).',
+      });
+      var pv = res.por_vencer;
+      html += V2.tarjeta({
+        etiqueta: 'Vencen en ≤ ' + pv.umbral_dias + ' días hábiles',
+        valor: V2.num(pv.glosas),
+        unidad: pv.glosas === 1 ? 'glosa' : 'glosas',
+        plata: pv.valor,
+        icono: 'alerta',
+        tono: pv.glosas ? 'rojo' : 'gris',
+        latido: pv.glosas > 0,
+        pie: pv.vencidas ? V2.num(pv.vencidas) + (pv.vencidas === 1 ? ' ya vencida' : ' ya vencidas') : 'Ninguna vencida',
+        enlace: '#/plazos',
+        textoEnlace: 'Priorizar hoy',
+        fuente:
+          fuente + '. Días hábiles que quedan, contados hoy desde la recepción de la glosa (o la radicación de la factura), como en Vencimientos.',
+      });
+      html += V2.tarjeta({
+        etiqueta: 'Listas para radicar',
+        valor: V2.num(res.listas.glosas),
+        unidad: res.listas.glosas === 1 ? 'escrito' : 'escritos',
+        plata: res.listas.valor,
+        icono: 'ok',
+        tono: 'verde',
+        pie: res.no_listas.glosas ? V2.num(res.no_listas.glosas) + ' más quedaron «No listo»' : 'El motor no les ve bloqueo',
+        enlace: '#/bandeja?veredicto=LISTO',
+        textoEnlace: 'Revisar',
+        fuente:
+          fuente + '. Lo que el motor calificó LISTO al escribir; si el escrito se editó después, la bandeja lo muestra como «El escrito cambió».',
+      });
+    }
+    if (!mesas) {
+      html += V2.tarjeta({
+        etiqueta: 'En conciliación esta semana',
+        valor: '—',
+        nota: esc(agenda._error.message),
+        tono: 'gris',
+        icono: 'conciliaciones',
+      });
+    } else {
       var vivas = mesas.filter(function (m) {
         return m.estado !== 'CANCELADA';
       });
-      html += V2.tarjeta({
-        etiqueta: 'Mesas de conciliación esta semana',
-        valor: agenda._error ? '—' : V2.num(vivas.length),
-        nota: agenda._error ? esc(agenda._error.message) : 'Del ' + V2.fechaDia(V2.isoDe(lunes)) + ' al ' + V2.fechaDia(V2.isoDe(domingo)) + '.',
-        fuente: 'GET /agenda-conciliaciones · el calendario de conciliaciones',
-        enlace: '#/calendario',
-        textoEnlace: 'Abrir el calendario',
+      var conValor = vivas.filter(function (m) {
+        return m.valor !== null && m.valor !== undefined;
       });
-      tarjetas.innerHTML = html;
-
-      pintarUrgente(cont.querySelector('#ini-urgente'), venc);
-      pintarMesas(cont.querySelector('#ini-mesas'), agenda, vivas);
-    });
+      var suma = conValor.reduce(function (a, m) {
+        return a + (Number(m.valor) || 0);
+      }, 0);
+      html += V2.tarjeta({
+        etiqueta: 'En conciliación esta semana',
+        valor: V2.num(vivas.length),
+        unidad: vivas.length === 1 ? 'mesa' : 'mesas',
+        plata: conValor.length ? suma : null,
+        nota: conValor.length ? '' : vivas.length ? 'Sin valor anotado en las mesas.' : '',
+        icono: 'conciliaciones',
+        tono: 'azul',
+        pie: 'Del ' + V2.fechaDia(sem.desde).slice(0, 5) + ' al ' + V2.fechaDia(sem.hasta).slice(0, 5),
+        enlace: '#/calendario',
+        textoEnlace: 'Cronograma',
+        fuente:
+          'GET /agenda-conciliaciones · las mesas de lunes a domingo, sin las canceladas. La plata es la suma de las que tienen valor anotado.',
+      });
+    }
+    cont.querySelector('#ini-tarjetas').innerHTML = html;
+    var chip = cont.querySelector('#ini-vence-chip');
+    if (!res._error && chip) {
+      chip.className = 'v2-chip ' + (res.por_vencer.glosas ? 'v2-chip-rojo' : 'v2-chip-azul');
+      chip.textContent = res.por_vencer.glosas
+        ? V2.num(res.por_vencer.glosas) + ' en ' + res.por_vencer.umbral_dias + ' días o menos'
+        : 'Nada en ' + res.por_vencer.umbral_dias + ' días';
+    }
   }
 
-  function pintarUrgente(caja, venc) {
-    if (venc._error) {
-      caja.innerHTML = V2.vacio('Sin vencimientos para su rol', esc(venc._error.message));
+  function pintarMesas(cont, agenda, mesas) {
+    var caja = cont.querySelector('#ini-mesas');
+    if (!mesas) {
+      V2.error(caja, agenda._error, function () {
+        V2.recargarPantalla();
+      });
       return;
     }
-    var filas = (venc.glosas || []).slice(0, 10);
-    if (!filas.length) {
-      caja.innerHTML = V2.vacio('Nada en riesgo', 'Ninguna glosa abierta vence en los próximos días.');
-      return;
-    }
-    var tono = { VENCIDA: 'rojo', CRITICA: 'ambar', ALTA: 'ambar', PREVENTIVO: 'azul' };
-    var nombre = { VENCIDA: 'Vencida', CRITICA: 'Crítica', ALTA: 'Alta', PREVENTIVO: 'Preventiva' };
-    caja.innerHTML =
-      '<div class="tbl-wrap"><table class="v2-tabla"><thead><tr><th>Factura</th><th>Entidad</th><th>Código</th>' +
-      '<th class="v2-num">Objetado</th><th>Días</th><th>Responsable</th></tr></thead><tbody>' +
-      filas
-        .map(function (g) {
-          return (
-            '<tr class="v2-fila-clic" data-glosa="' + esc(g.id) + '" tabindex="0">' +
-            '<td class="v2-mono">' + esc(g.factura) + '</td><td>' + esc(g.eps) + '</td><td>' + esc(g.codigo_glosa || '—') + '</td>' +
-            '<td class="v2-num">' + V2.cop(g.valor_objetado) + '</td>' +
-            '<td>' + V2.etiqueta((nombre[g.urgencia] || g.urgencia) + ' · ' + g.dias_restantes, tono[g.urgencia] || 'gris') + '</td>' +
-            '<td>' + esc(g.responsable || g.gestor || 'Sin asignar') + '</td></tr>'
-          );
-        })
-        .join('') +
-      '</tbody></table></div>';
-    caja.querySelectorAll('tr[data-glosa]').forEach(function (tr) {
-      function abrir() {
-        V2.ir('#/bandeja?glosa=' + encodeURIComponent(tr.getAttribute('data-glosa')));
-      }
-      tr.onclick = abrir;
-      tr.onkeydown = function (e) {
-        if (e.key === 'Enter') abrir();
-      };
+    var vivas = mesas.filter(function (m) {
+      return m.estado !== 'CANCELADA';
     });
-  }
-
-  function pintarMesas(caja, agenda, vivas) {
-    if (agenda._error) {
-      V2.error(caja, agenda._error);
-      return;
-    }
+    var programadas = vivas.filter(function (m) {
+      return m.estado === 'PROGRAMADA';
+    }).length;
+    var chip = cont.querySelector('#ini-mesas-chip');
+    chip.className = 'v2-chip v2-chip-azul';
+    chip.textContent = programadas + (programadas === 1 ? ' programada' : ' programadas');
     if (!vivas.length) {
-      caja.innerHTML = V2.vacio(
-        'No hay mesas esta semana',
-        'Cuando salga una conciliación, anótela en el <a href="#/calendario">calendario</a> con su enlace.'
-      );
+      caja.innerHTML = V2.vacio('No hay mesas anotadas esta semana', '<a href="#/calendario">Abrir el calendario</a> para anotar una.');
       return;
     }
     caja.innerHTML =
-      '<ul class="v2-lista-simple">' +
       vivas
+        .slice(0, 4)
         .map(function (m) {
           var enlace = V2.enlaceSeguro(m.enlace);
+          var donde = enlace
+            ? '<a class="v2-enlace-chico" href="' + esc(enlace) + '" target="_blank" rel="noopener noreferrer">' +
+              '<span data-icono="video"></span>Entrar a la reunión</a>'
+            : m.lugar
+            ? '<span class="v2-tarjetita-meta" title="' + esc(m.lugar) + '"><span data-icono="lugar"></span>' + esc(m.lugar) + '</span>'
+            : '<span class="v2-tenue">' + esc(m.modalidad ? m.modalidad.toLowerCase() : 'Sin enlace ni lugar') + '</span>';
           return (
-            '<li><b>' + V2.fechaDia(m.fecha) + (m.hora_inicio ? ' ' + esc(m.hora_inicio) : '') + '</b> ' +
-            '<span>' + esc(m.entidad) + '</span> ' + V2.etiqueta(m.tipo_nombre || 'Sin tipo', 'azul') +
-            (enlace ? ' <a class="btn-secondary btn-sm" href="' + esc(enlace) + '" target="_blank" rel="noopener noreferrer">Entrar a la reunión</a>' : '') +
-            '</li>'
+            '<div class="v2-tarjetita">' +
+            '<div class="v2-tarjetita-fila"><b title="' + esc(m.entidad) + '">' + esc(m.entidad) + '</b>' +
+            (m.valor !== null && m.valor !== undefined ? '<span class="v2-plata v2-ico-azul">' + V2.cop(m.valor) + '</span>' : V2.etiqueta(m.tipo_nombre, 'azul')) +
+            '</div>' +
+            '<div class="v2-tarjetita-meta"><span data-icono="calendario"></span>' + esc(diaDeLaSemana(m.fecha)) + ' ' +
+            esc(V2.fechaDia(m.fecha)) + (m.hora_inicio ? ' · ' + esc(m.hora_inicio) : '') +
+            (m.estado === 'REALIZADA' ? ' · ' + V2.etiqueta('Realizada', 'verde') : '') + '</div>' +
+            '<div class="v2-tarjetita-fila"><span class="v2-tenue" title="Responsable">' + esc(m.responsable || 'Sin responsable') + '</span>' + donde + '</div>' +
+            '</div>'
           );
         })
         .join('') +
-      '</ul>';
+      (vivas.length > 4
+        ? '<p style="margin:10px 0 0"><a href="#/calendario">Ver las ' + vivas.length + ' de la semana →</a></p>'
+        : '');
   }
 
-  var api = V2.api;
+  function pintarBarras(cont, res) {
+    var caja = cont.querySelector('#ini-barras');
+    if (res._error) {
+      V2.error(caja, res._error, function () {
+        V2.recargarPantalla();
+      });
+      return;
+    }
+    var ents = res.por_entidad || [];
+    if (!ents.length) {
+      caja.innerHTML = V2.vacio('Todavía no hay glosas', 'Las barras salen cuando el motor tenga glosas de alguna entidad.');
+      return;
+    }
+    function trozo(clase, valor, total, nombre) {
+      if (!valor || !total) return '';
+      var ancho = Math.max(0.5, (100 * valor) / total);
+      return '<span class="' + clase + '" style="width:' + ancho.toFixed(2) + '%" title="' + esc(nombre + ': ' + V2.cop(valor)) + '"></span>';
+    }
+    var ahora = new Date();
+    caja.innerHTML =
+      '<div class="v2-barras">' +
+      ents
+        .map(function (e) {
+          return (
+            '<div><div class="v2-barra-cabeza"><div><span class="v2-barra-nombre">' + esc(e.entidad) + '</span> ' +
+            '<span class="v2-tenue v2-mono">(' + V2.num(e.glosas) + (e.glosas === 1 ? ' glosa' : ' glosas') + ', ' +
+            V2.num(e.abiertas) + (e.abiertas === 1 ? ' abierta' : ' abiertas') + ')</span></div>' +
+            '<div class="v2-barra-cifras"><span class="v2-plata">' + V2.cop(e.glosado) + '</span>' +
+            '<span class="v2-mono" style="color:var(--st-verde);font-weight:600">' + V2.cop(e.recuperado) + ' recuperado</span></div></div>' +
+            '<div class="v2-barra" role="img" aria-label="' +
+            esc(
+              e.entidad + ': glosado ' + V2.cop(e.glosado) + ', recuperado ' + V2.cop(e.recuperado) + ', aceptado ' +
+                V2.cop(e.aceptado) + ', en disputa ' + V2.cop(e.en_disputa) + ', sin anotar ' + V2.cop(e.sin_anotar)
+            ) + '">' +
+            trozo('b-recuperado', e.recuperado, e.glosado, 'Recuperado') +
+            trozo('b-aceptado', e.aceptado, e.glosado, 'Aceptado por el hospital') +
+            trozo('b-disputa', e.en_disputa, e.glosado, 'En disputa') +
+            trozo('b-sin-anotar', e.sin_anotar, e.glosado, 'Cerrado sin valor anotado') +
+            '</div></div>'
+          );
+        })
+        .join('') +
+      '</div>' +
+      '<div class="v2-pie-datos"><span>Corte: ' + esc(V2.fechaHora(ahora.toISOString())) + ' · calculado por el motor con lo guardado' +
+      (res.total_entidades > ents.length ? ' · se ven las ' + ents.length + ' con más glosado de ' + res.total_entidades : '') +
+      '</span><span>Fuente: GET /bandeja-glosas/resumen</span></div>';
+  }
+
+  // ── Lo que vence primero ────────────────────────────────────────────
+  function rutaDeLaLista(estado, porPagina, pagina) {
+    return (
+      '/bandeja-glosas?' + filtrosComunes() + '&vista=abiertas&por_pagina=' + porPagina + '&pagina=' + pagina +
+      (estado.q ? '&q=' + encodeURIComponent(estado.q) : '')
+    );
+  }
+  function cargarLista(cont, estado) {
+    var caja = cont.querySelector('#ini-vence');
+    caja.innerHTML = V2.cargando();
+    api(rutaDeLaLista(estado, POR_PAGINA, estado.pagina))
+      .then(function (d) {
+        if (!d.items.length) {
+          caja.innerHTML = estado.q
+            ? V2.vacio('Nada con «' + estado.q + '»', 'Pruebe con otra factura o radicado.')
+            : V2.vacio('¡Todo al día!', 'No hay glosas abiertas ' + (V2.alcancePropio() === 'mias' ? 'a su cargo' : '') + '.');
+          return;
+        }
+        var paginas = Math.max(1, Math.ceil(d.total / d.por_pagina));
+        var desde = (d.pagina - 1) * d.por_pagina + 1;
+        caja.innerHTML =
+          '<div style="overflow-x:auto"><table class="v2-tabla v2-tabla-densa"><thead><tr>' +
+          '<th>Factura y radicado</th><th>Entidad</th><th>Causal (Res. 2284)</th><th class="v2-num">Valor objetado</th>' +
+          '<th style="text-align:center" title="Días hábiles que quedan">Término</th><th>Escrito</th></tr></thead><tbody>' +
+          d.items
+            .map(function (g) {
+              var causal = g.nombre_codigo || g.servicio || '';
+              return (
+                // La fila entera abre la ficha en la bandeja; la factura es el enlace (teclado).
+                '<tr class="v2-fila-clic" data-glosa="' + g.id + '"><td><a class="v2-factura" href="#/bandeja?glosa=' + g.id +
+                '" title="Abrir la ficha en la bandeja">' + esc(g.factura || '—') + '</a><div class="v2-tenue v2-mono" style="white-space:nowrap">' +
+                esc(referencia(g)) + '</div></td>' +
+                '<td><div class="v2-recorte" style="font-weight:500" title="' + esc((g.entidad || '') + (g.nit ? ' · NIT ' + g.nit : '')) + '">' + esc(g.entidad || '—') + '</div></td>' +
+                '<td><div style="display:flex;align-items:center;gap:6px">' + (g.codigo ? '<span class="v2-codigo">' + esc(g.codigo) + '</span>' : '') +
+                '<span class="v2-tenue v2-recorte" title="' + esc(causal) + '">' + esc(causal || (g.codigo ? '' : 'Sin código')) + '</span></div></td>' +
+                '<td class="v2-num"><span class="v2-plata">' + V2.cop(g.valor_objetado) + '</span></td>' +
+                '<td style="text-align:center">' + plazo(g.dias, estado.umbral) + '</td>' +
+                '<td>' + estadoDelEscrito(g.veredicto) + '</td></tr>'
+              );
+            })
+            .join('') +
+          '</tbody></table></div>' +
+          '<div class="v2-paginas"><span>Mostrando ' + desde + '–' + (desde + d.items.length - 1) + ' de ' + V2.num(d.total) +
+          (d.total === 1 ? ' glosa abierta' : ' glosas abiertas') + '</span>' +
+          '<span class="v2-paginas-botones"><span class="v2-mono" style="margin-right:6px">Pág ' + d.pagina + ' de ' + paginas + '</span>' +
+          '<button type="button" data-pag="-1" aria-label="Página anterior"' + (d.pagina <= 1 ? ' disabled' : '') + '>' + V2.icono('izquierda') + '</button>' +
+          '<button type="button" data-pag="1" aria-label="Página siguiente"' + (d.pagina >= paginas ? ' disabled' : '') + '>' + V2.icono('derecha') + '</button></span></div>';
+        caja.querySelectorAll('tr[data-glosa]').forEach(function (tr) {
+          tr.addEventListener('click', function (e) {
+            if (!e.target.closest('a')) V2.ir('#/bandeja?glosa=' + tr.getAttribute('data-glosa'));
+          });
+        });
+        caja.querySelectorAll('[data-pag]').forEach(function (b) {
+          b.onclick = function () {
+            estado.pagina += Number(b.getAttribute('data-pag'));
+            cargarLista(cont, estado);
+          };
+        });
+      })
+      .catch(function (e) {
+        V2.error(caja, e, function () {
+          cargarLista(cont, estado);
+        });
+      });
+  }
+
+  // El CSV para Excel: sin el nombre del paciente, con punto y coma y la
+  // marca de UTF-8 para que las tildes salgan bien.
+  function bajarCsv(boton, estado) {
+    boton.disabled = true;
+    api(rutaDeLaLista(estado, 100, 1))
+      .then(function (d) {
+        function celda(v) {
+          var t = String(v === null || v === undefined ? '' : v);
+          return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+        }
+        var filas = [['Factura', 'Radicado', 'Entidad', 'NIT', 'Código', 'Causal', 'Valor objetado', 'Días hábiles que quedan', 'Estado del escrito']];
+        d.items.forEach(function (g) {
+          filas.push([
+            g.factura,
+            g.radicado || g.consecutivo_dgh || '',
+            g.entidad,
+            g.nit || '',
+            g.codigo || '',
+            g.nombre_codigo || g.servicio || '',
+            Math.round(g.valor_objetado || 0),
+            g.dias === null || g.dias === undefined ? '' : g.dias,
+            (ESCRITO[g.veredicto] || ESCRITO.SIN_CALIFICAR)[4],
+          ]);
+        });
+        var texto = '﻿' + filas.map(function (f) {
+          return f.map(celda).join(';');
+        }).join('\r\n');
+        V2.bajar(new Blob([texto], { type: 'text/csv;charset=utf-8' }), 'lo_que_vence_primero_' + V2.hoyISO() + '.csv');
+        if (d.total > d.items.length) V2.aviso('Se bajaron las primeras ' + d.items.length + ' de ' + d.total + '. Para todas, use Informes.', 'info');
+      })
+      .catch(function (e) {
+        V2.aviso(e.message, 'error');
+      })
+      .then(function () {
+        boton.disabled = false;
+      });
+  }
+
+  // ── Validaciones pendientes ─────────────────────────────────────────
+  function cargarNoListos(cont) {
+    var caja = cont.querySelector('#ini-validar');
+    api('/bandeja-glosas?' + filtrosComunes() + '&vista=abiertas&veredicto=NO_LISTO&por_pagina=5')
+      .then(function (d) {
+        var chip = cont.querySelector('#ini-validar-chip');
+        chip.className = 'v2-chip ' + (d.total ? 'v2-chip-rojo' : 'v2-chip-azul');
+        chip.textContent = d.total + (d.total === 1 ? ' no listo' : ' no listos');
+        if (!d.items.length) {
+          caja.innerHTML = V2.vacio('Ningún escrito detenido', 'Lo que el motor deje «No listo» aparece aquí con su motivo.');
+          return;
+        }
+        caja.innerHTML =
+          d.items
+            .slice(0, 3)
+            .map(function (g) {
+              return (
+                '<div class="v2-tarjetita"><div class="v2-tarjetita-fila"><span><span class="v2-factura">' + esc(g.factura || '—') +
+                '</span> <span class="v2-tenue">(' + esc(g.entidad || '—') + ')</span></span>' +
+                (g.codigo ? '<span class="v2-codigo">Glosa ' + esc(g.codigo) + '</span>' : '') + '</div>' +
+                '<p class="v2-tarjetita-texto">' + esc(g.veredicto_motivo || 'El motor no guardó el motivo: ábrala para verlo.') + '</p>' +
+                '<div style="display:flex;justify-content:flex-end"><a class="v2-btn-fila" href="#/bandeja?glosa=' + g.id + '">Revisar en la bandeja' +
+                V2.icono('flecha') + '</a></div></div>'
+              );
+            })
+            .join('') +
+          (d.total > 3 ? '<p style="margin:10px 0 0"><a href="#/bandeja?veredicto=NO_LISTO">Ver los ' + d.total + ' →</a></p>' : '');
+        V2.pintarIconos(caja);
+      })
+      .catch(function (e) {
+        V2.error(caja, e, function () {
+          cargarNoListos(cont);
+        });
+      });
+  }
+
   V2.pantalla('inicio', { titulo: 'Inicio', mostrar: mostrar });
 })();

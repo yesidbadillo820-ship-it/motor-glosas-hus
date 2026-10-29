@@ -254,6 +254,157 @@ def test_traer_la_pagina_no_cuesta_una_consulta_por_glosa(como, db_session):
     assert contar(3) == contar(30)
 
 
+def test_lo_glosado_suma_todo_lo_filtrado_no_solo_la_pagina(como, db_session):
+    """La tarjeta «Glosas abiertas» de Inicio (maqueta de Stitch) dice cuántas
+    son y cuánto suman: la suma es de todas, aunque la página traiga cinco."""
+    for k in range(7):
+        _glosa(db_session, factura=f"HUS00009993{k:02d}", valor_objetado=100000 + k)
+    _glosa(db_session, factura="HUS0000999399", valor_objetado=5000000, estado="LEVANTADA")
+    _glosa(db_session, factura="HUS0000999398", valor_objetado=None)
+    d = como(GESTOR).get("/bandeja-glosas?por_pagina=5").json()
+    assert len(d["items"]) == 5 and d["total"] == 8
+    assert d["valor_total"] == sum(100000 + k for k in range(7))  # sin la cerrada; vacío = 0
+    assert como(GESTOR).get("/bandeja-glosas?entidad=nadie").json()["valor_total"] == 0
+
+
+def test_la_lista_trae_el_nombre_de_la_causal_y_el_primer_motivo_del_no_listo(como, db_session):
+    g = _glosa(db_session, codigo_glosa=None, dictamen="<p>escrito</p>")
+    db_session.add(
+        ConceptoGlosaRecord(
+            glosa_id=g.id,
+            codigo_glosa="SO0101",
+            nombre_glosa="Ausencia del soporte",
+            valor_objetado=1,
+        )
+    )
+    veredicto_guardado.guardar(
+        g, _Resultado(True, ["No contesta lo que la entidad objeta", "Otro"]), g.dictamen
+    )
+    listo = _glosa(db_session, factura="HUS0000999104", dictamen="<p>otro</p>")
+    veredicto_guardado.guardar(listo, _Resultado(False, []), listo.dictamen)
+    db_session.commit()
+    items = {i["id"]: i for i in como(GESTOR).get("/bandeja-glosas").json()["items"]}
+    assert items[g.id]["nombre_codigo"] == "Ausencia del soporte"
+    assert items[g.id]["veredicto_motivo"] == "No contesta lo que la entidad objeta"
+    assert items[listo.id]["veredicto"] == "LISTO" and items[listo.id]["veredicto_motivo"] is None
+    # Si el escrito cambió, el motivo de antes ya no se muestra como vigente.
+    g.dictamen = "<p>escrito editado</p>"
+    db_session.commit()
+    items = {i["id"]: i for i in como(GESTOR).get("/bandeja-glosas").json()["items"]}
+    assert items[g.id]["veredicto"] == "ESCRITO_CAMBIO" and items[g.id]["veredicto_motivo"] is None
+
+
+def test_lo_glosado_por_entidad_para_las_barras_de_inicio(como, db_session):
+    # NUEVA EPS: una abierta con algo aceptado y una levantada con lo recuperado.
+    _glosa(db_session, valor_objetado=1000, valor_aceptado=200)
+    _glosa(
+        db_session,
+        factura="HUS0000999105",
+        valor_objetado=500,
+        valor_recuperado=500,
+        estado="LEVANTADA",
+    )
+    # Una cerrada sin nada anotado: su plata va a «sin anotar», no se reparte.
+    _glosa(db_session, factura="HUS0000999106", valor_objetado=300, estado="CONCILIADA")
+    _glosa(db_session, factura="HUS0000999107", eps="SANITAS", valor_objetado=4000)
+    # De otra gestora: el gestor no la cuenta; coordinación sí.
+    _glosa(
+        db_session,
+        factura="HUS0000999108",
+        eps="COOSALUD",
+        valor_objetado=9000,
+        auditor_email=OTRO["email"],
+        gestor_nombre="Gestora Dos",
+    )
+    d = como(GESTOR).get("/bandeja-glosas/resumen").json()
+    assert d["alcance"] == "mias" and d["total_entidades"] == 2
+    assert d["entidades_con_abiertas"] == 2
+    por = {e["entidad"].upper(): e for e in d["por_entidad"]}
+    assert list(por) == ["SANITAS", "NUEVA EPS"]  # de más a menos glosado
+    nueva = por["NUEVA EPS"]
+    assert (nueva["glosas"], nueva["abiertas"], nueva["glosado"]) == (3, 1, 1800)
+    assert (nueva["recuperado"], nueva["aceptado"], nueva["en_disputa"]) == (500, 200, 800)
+    assert nueva["sin_anotar"] == 300
+    todas = como(COORDINACION).get("/bandeja-glosas/resumen?alcance=todas").json()
+    assert todas["total_entidades"] == 3
+    assert todas["por_entidad"][0]["entidad"].upper() == "COOSALUD"
+    # El gestor no puede pedir «todas».
+    assert como(GESTOR).get("/bandeja-glosas/resumen?alcance=todas").json()["alcance"] == "mias"
+    solo = como(COORDINACION).get("/bandeja-glosas/resumen?alcance=todas&entidad=sanit")
+    assert [e["entidad"].upper() for e in solo.json()["por_entidad"]] == ["SANITAS"]
+
+
+def test_las_cifras_de_inicio_salen_de_la_misma_regla_de_la_bandeja(como, db_session, monkeypatch):
+    """Las tarjetas de Inicio: abiertas, por vencer (con el plazo vivo de
+    Vencimientos), listas y no listas. Lo cerrado y lo ajeno no cuenta."""
+    monkeypatch.delenv("VENCIMIENTOS_UMBRAL_CRITICO", raising=False)
+    sin_fechas = dict(fecha_recepcion=None, fecha_radicacion_factura=None)
+    _glosa(db_session, valor_objetado=100, dias_restantes=0, **sin_fechas)  # vencida
+    _glosa(
+        db_session,
+        factura="HUS0000999111",
+        valor_objetado=200,
+        dias_restantes=2,
+        veredicto_radicar="LISTO",
+        **sin_fechas,
+    )
+    _glosa(
+        db_session,
+        factura="HUS0000999112",
+        valor_objetado=400,
+        dias_restantes=15,
+        veredicto_radicar="NO_LISTO",
+        **sin_fechas,
+    )
+    _glosa(  # con tiempo de sobra
+        db_session, factura="HUS0000999113", valor_objetado=800, dias_restantes=12, **sin_fechas
+    )
+    _glosa(
+        db_session,
+        factura="HUS0000999114",
+        valor_objetado=5000,
+        dias_restantes=0,
+        estado="LEVANTADA",
+        veredicto_radicar="LISTO",
+        **sin_fechas,
+    )
+    _glosa(
+        db_session,
+        factura="HUS0000999115",
+        valor_objetado=7000,
+        dias_restantes=1,
+        auditor_email=OTRO["email"],
+        gestor_nombre="Gestora Dos",
+        **sin_fechas,
+    )
+    d = como(GESTOR).get("/bandeja-glosas/resumen").json()
+    assert d["abiertas"] == {"glosas": 4, "valor": 1500}
+    assert d["por_vencer"] == {"glosas": 2, "valor": 300, "vencidas": 1, "umbral_dias": 3}
+    assert d["listas"] == {"glosas": 1, "valor": 200}
+    assert d["no_listas"] == {"glosas": 1, "valor": 400}
+    # La tarjeta y la lista dicen lo mismo.
+    lista = como(GESTOR).get("/bandeja-glosas").json()
+    assert (lista["total"], lista["valor_total"]) == (4, 1500)
+    todas = como(COORDINACION).get("/bandeja-glosas/resumen?alcance=todas").json()
+    assert todas["abiertas"]["glosas"] == 5 and todas["por_vencer"]["glosas"] == 3
+
+
+def test_lo_que_vence_primero_va_arriba_aunque_no_tenga_recepcion(como, db_session):
+    """El plazo corre desde la recepción y, sin ella, desde la radicación de la
+    factura (`dias_restantes_de`): la lista ordena con esa misma fecha."""
+    from datetime import datetime
+
+    reciente = _glosa(db_session, fecha_recepcion=datetime(2026, 10, 20))
+    vieja_sin_recepcion = _glosa(
+        db_session,
+        factura="HUS0000999121",
+        fecha_recepcion=None,
+        fecha_radicacion_factura=datetime(2026, 9, 1),
+    )
+    ids = [i["id"] for i in como(GESTOR).get("/bandeja-glosas").json()["items"]]
+    assert ids.index(vieja_sin_recepcion.id) < ids.index(reciente.id)
+
+
 # ── La ficha ─────────────────────────────────────────────────────────────
 
 

@@ -44,6 +44,7 @@ class GlosaDeLaBandejaOut(BaseModel):
     paciente: Optional[str] = None
     paciente_completo: bool = False
     codigo: Optional[str] = None
+    nombre_codigo: Optional[str] = None
     conceptos: int = 0
     cups: Optional[str] = None
     servicio: Optional[str] = None
@@ -55,17 +56,51 @@ class GlosaDeLaBandejaOut(BaseModel):
     fecha_vencimiento: Optional[str] = None
     responsable: Optional[str] = None
     veredicto: str
+    veredicto_motivo: Optional[str] = None
     confianza: Optional[float] = None
 
 
 class BandejaOut(BaseModel):
     items: list[GlosaDeLaBandejaOut]
     total: int
+    valor_total: float = 0
     pagina: int
     por_pagina: int
     alcance: str
     vista: str
     puede_ver_todas: bool
+
+
+class EntidadGlosadaOut(BaseModel):
+    entidad: str
+    glosas: int
+    abiertas: int
+    glosado: float
+    recuperado: float
+    aceptado: float
+    en_disputa: float
+    sin_anotar: float
+
+
+class CifraOut(BaseModel):
+    glosas: int
+    valor: float
+
+
+class PorVencerOut(CifraOut):
+    vencidas: int
+    umbral_dias: int
+
+
+class ResumenOut(BaseModel):
+    alcance: str
+    abiertas: CifraOut
+    por_vencer: PorVencerOut
+    listas: CifraOut
+    no_listas: CifraOut
+    entidades_con_abiertas: int
+    por_entidad: list[EntidadGlosadaOut]
+    total_entidades: int
 
 
 class CasoOut(BaseModel):
@@ -203,6 +238,19 @@ def lista(
         pagina=pagina,
         por_pagina=por_pagina,
     )
+
+
+@router.get("/resumen", response_model=ResumenOut)
+def resumen(
+    alcance: str = Query("mias", pattern="^(mias|todas)$"),
+    entidad: str = Query("", max_length=80),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Las cifras de Inicio con la regla de la bandeja: abiertas, por vencer,
+    listas y no listas, y lo glosado por entidad (objetado, recuperado,
+    aceptado, en disputa y sin anotar). Sin datos de pacientes."""
+    return svc.resumen(db, current_user, alcance=alcance, entidad=entidad)
 
 
 @router.get("/{glosa_id:int}", response_model=FichaOut)

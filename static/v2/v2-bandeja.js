@@ -55,6 +55,10 @@
   // ── La pantalla ─────────────────────────────────────────────────────
   function mostrar(cont, params) {
     filtros.q = params.get('q') || '';
+    // Desde Inicio: «Listas para radicar», «Ver los no listos» y la entidad
+    // escogida en la barra de arriba.
+    if (params.has('veredicto')) filtros.veredicto = params.get('veredicto');
+    if (params.has('entidad') || V2.entidad()) filtros.entidad = params.get('entidad') || V2.entidad();
     filtros.pagina = 1;
     if (!filtros.alcance) filtros.alcance = V2.esCoordinacion() ? 'todas' : 'mias';
     var glosaInicial = params.get('glosa');
