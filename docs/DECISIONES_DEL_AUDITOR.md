@@ -1408,6 +1408,9 @@ fue precisando. Lo propio de cada entidad está en su frente.
     `app/services/preauditoria_service.py`, `envio_sin_tope_de_cargas`)*
     - **Lo propuso Claude** (falta que lo confirme): un envío que mezcla
       facturas del ADRES con las de otra entidad se queda con el tope de 3.
+      No cuentan las filas rezagadas de un cargue anterior de la Radicación,
+      y el aviso nombra las facturas de la otra entidad. *(29-10-2026,
+      revisión del cambio)*
 - **AD-16 · El Excel que exporta el paquete.** La Hoja1 lleva las 26 columnas de
   la macro, con el encabezado en la fila 1. Las hojas de informe van antes, con
   «CÓMO LEER» de primera. El GESTOR sale del rastro del sistema y nunca se
