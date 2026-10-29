@@ -338,18 +338,21 @@ def _descartes(despues: str, *, con_system: bool) -> list[str]:
 
 
 class TestLaAutocriticaConLoQueElSystemLeDio:
-    _CON_ART_8 = _ANTES_CL.replace(
+    # 29-10-2026: era el art. 8, pero desde P-140 el revisor de citas lo tiene y ya
+    # no se descarta con o sin el system. El 14 lo nombra el system de CL y el
+    # revisor no lo tiene: sirve para lo mismo.
+    _CON_ART_14 = _ANTES_CL.replace(
         "SE SOLICITA",
-        "EL ARTÍCULO 8 DE LA LEY 1751 DE 2015 CONSAGRA LA INTEGRALIDAD. SE SOLICITA",
+        "EL ARTÍCULO 14 DE LA LEY 1751 DE 2015 RIGE LA ATENCIÓN. SE SOLICITA",
     )
 
-    def test_el_art_8_de_la_ley_1751_del_system_no_se_descarta(self):
-        assert _descartes(self._CON_ART_8, con_system=True) == []
+    def test_el_articulo_de_la_ley_1751_del_system_no_se_descarta(self):
+        assert _descartes(self._CON_ART_14, con_system=True) == []
 
     def test_sin_el_system_si_se_descartaba(self):
         """Lo que pasaba antes: solo contaba el user prompt."""
-        avisos = _descartes(self._CON_ART_8, con_system=False)
-        assert any("Art. 8 LEY 1751/2015" in a for a in avisos), avisos
+        avisos = _descartes(self._CON_ART_14, con_system=False)
+        assert any("Art. 14 LEY 1751/2015" in a for a in avisos), avisos
 
     def test_control_un_articulo_que_nadie_le_dio_se_sigue_descartando(self):
         despues = _ANTES_CL.replace(
