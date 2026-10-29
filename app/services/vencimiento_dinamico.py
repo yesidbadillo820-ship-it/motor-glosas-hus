@@ -68,6 +68,20 @@ def dias_restantes_hoy(fecha_base: Any, hoy: Optional[date] = None) -> Optional[
     return max(0, DIAS_HABILES_LIMITE_EXTEMPORANEA - consumidos)
 
 
+def dias_habiles_entre(desde: Any, hasta: Any) -> Optional[int]:
+    """Los días hábiles que pasaron de `desde` a `hasta`, con la misma cuenta
+    del plazo: el propio día de `desde` no cuenta, ni los sábados, domingos y
+    festivos. 0 si `hasta` no es posterior; None sin alguna de las dos."""
+    base, fin = _a_fecha(desde), _a_fecha(hasta)
+    if base is None or fin is None:
+        return None
+    if fin <= base:
+        return 0
+    from app.services.extemporaneidad_texto import _cargar_feriados
+
+    return _consumidos(base, fin, tuple(_cargar_feriados()))
+
+
 @lru_cache(maxsize=8192)
 def _consumidos(base: date, hoy: date, feriados: tuple[str, ...]) -> int:
     """Los días hábiles entre la fecha base y hoy, contados una sola vez.
