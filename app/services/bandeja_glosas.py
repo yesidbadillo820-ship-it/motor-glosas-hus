@@ -48,6 +48,10 @@ from app.services.mi_dia import ESTADOS_CERRADOS, WORKFLOW_CERRADOS  # noqa: E40
 
 POR_PAGINA_MAX = 100
 
+#: Las que ya no tienen plata en disputa (la RATIFICADA sí la tiene: va a
+#: conciliación).
+_YA_DECIDIDAS = frozenset(ESTADOS_CERRADOS) - {"RATIFICADA"}
+
 _COLUMNAS_LISTA = (
     GlosaRecord.id,
     GlosaRecord.factura,
@@ -149,6 +153,41 @@ def _fecha_base():
     return func.coalesce(GlosaRecord.fecha_recepcion, GlosaRecord.fecha_radicacion_factura)
 
 
+def _fecha_limite_por_vencer(umbral: int, hoy=None):
+    """La fecha base más reciente a la que le quedan `umbral` días hábiles o
+    menos, contados como `vencimiento_dinamico.dias_restantes_hoy` (con los
+    festivos). Todo lo recibido ese día o antes «vence en ≤ umbral días»."""
+    from datetime import date, timedelta
+
+    from app.services.vencimiento_dinamico import dias_restantes_hoy
+
+    hoy = hoy or date.today()
+    d = hoy
+    for _ in range(400):
+        dias = dias_restantes_hoy(d, hoy)
+        if dias is not None and dias <= umbral:
+            return d
+        d -= timedelta(days=1)
+    return None
+
+
+def _por_vencer():
+    """Condición de la consulta para «vencen en ≤ umbral días hábiles»: la
+    misma cuenta del resumen de Inicio (`dias_vivos`), con la fecha base y, sin
+    ella, el plazo guardado."""
+    from datetime import datetime, time, timedelta
+
+    from app.services.vencimiento_dinamico import umbral_critico
+
+    umbral = umbral_critico()
+    limite = _fecha_limite_por_vencer(umbral)
+    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes <= umbral)
+    if limite is None:
+        return sin_fecha
+    hasta = datetime.combine(limite + timedelta(days=1), time.min)
+    return or_(and_(_fecha_base().isnot(None), _fecha_base() < hasta), sin_fecha)
+
+
 def _de_quien(db: Session, usuario: UsuarioRecord, query, alcance: str):
     """Lo que le toca ver: coordinación y el VIEWER pueden ver todas; el
     gestor, lo suyo. Devuelve (query, alcance que de verdad se aplicó)."""
@@ -216,6 +255,8 @@ def lista(
     q: str = "",
     pagina: int = 1,
     por_pagina: int = 30,
+    causal: str = "",
+    vence: bool = False,
 ) -> dict:
     """La lista de la bandeja (P-149, lo propuso Claude): el gestor ve lo suyo
     abierto, ordenado por vencimiento; coordinación puede ver todo. El VIEWER
@@ -239,6 +280,21 @@ def lista(
     query = _de_la_entidad(query, entidad)
     if estado.strip():
         query = query.filter(GlosaRecord.estado == estado.strip().upper())
+    if causal.strip():
+        # La familia de la causal (TA, SO, AU…): en la cabecera o en un concepto.
+        familia = causal.strip().upper()[:2] + "%"
+        query = query.filter(
+            or_(
+                GlosaRecord.codigo_glosa.ilike(familia),
+                GlosaRecord.id.in_(
+                    db.query(ConceptoGlosaRecord.glosa_id).filter(
+                        ConceptoGlosaRecord.codigo_glosa.ilike(familia)
+                    )
+                ),
+            )
+        )
+    if vence:
+        query = query.filter(_por_vencer())
     if veredicto in (veredicto_guardado.LISTO, veredicto_guardado.NO_LISTO):
         query = query.filter(GlosaRecord.veredicto_radicar == veredicto)
     elif veredicto == "SIN":
@@ -611,13 +667,21 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
             "fecha_vencimiento": _iso(g.fecha_vencimiento),
             "dias": _dias(g),
             "responsable": g.gestor_nombre or g.responsable or g.auditor_email,
+            # Para los botones de la ficha (los mismos de «Mis glosas»).
+            "workflow_state": g.workflow_state,
+            "auditor_email": g.auditor_email,
+            "numero_nota_credito": g.numero_nota_credito,
         },
         "valores": {
             "facturado": facturado if facturado > 0 else None,
             "fuente_facturado": "la factura completa, de la hoja I/R" if facturado > 0 else None,
             "objetado": objetado,
             "aceptado": aceptado,
-            "en_disputa": round(max(objetado - aceptado, 0), 2),
+            # Una glosa ya decidida (levantada, aceptada, conciliada…) no tiene
+            # nada en disputa; la ratificada sí: sigue a conciliación.
+            "en_disputa": 0.0
+            if (g.estado or "").upper() in _YA_DECIDIDAS
+            else round(max(objetado - aceptado, 0), 2),
             "recuperado": float(g.valor_recuperado or 0),
         },
         "conceptos": conceptos,
@@ -635,12 +699,51 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
     }
 
 
-def soportes_de(factura: Optional[str]) -> dict:
+#: Cómo se llama, para el gestor, cada tipo del índice de soportes.
+NOMBRE_DEL_TIPO = {
+    "factura_electronica": "la factura electrónica",
+    "xml_cufe": "el XML de la factura",
+    "historia_clinica": "la historia clínica",
+    "epicrisis": "la epicrisis",
+    "hoja_administracion_medicamentos": "la hoja de administración de medicamentos",
+    "hoja_atencion_urgencias": "la hoja de atención de urgencias",
+    "comprobante_recibido_cobro": "el comprobante de recibido",
+    "otros_procedimientos": "la orden o el procedimiento",
+    "descripcion_quirurgica": "la descripción quirúrgica",
+    "registro_anestesia": "el registro de anestesia",
+    "pdx": "el resultado del examen",
+    "rips": "el RIPS",
+    "cuv": "el CUV",
+    "furips": "el FURIPS",
+}
+
+
+def soportes_de(
+    factura: Optional[str], codigo_glosa: Optional[str] = None, citas: Optional[list] = None
+) -> dict:
     """Los PDF de la factura en Y:, del índice de soportes, sin reconstruirlo
     mientras el gestor espera y sin la ruta del disco (la pantalla abre cada
-    uno con /soportes-auto/archivo, que ya pone sus candados)."""
+    uno con /soportes-auto/archivo, que ya pone sus candados).
+
+    Yesid, 29-10-2026, viendo la ficha: «aca me saco todos pero todos los
+    soportes […] solo saca el pdf que se necesita» (PN-05). Por eso cada
+    archivo dice si la glosa lo necesita:
+    - `citado`: el escrito lo nombra, con la página donde está (MP-13);
+    - `exigido`: es el tipo de documento que pide la causal
+      (`catalogo_glosas.soportes_que_pide`, el mismo mapa con que el motor
+      escoge qué leer).
+    Los necesarios van primero; los demás también vienen, para no quitar
+    nada, y la pantalla los muestra plegados. Un mismo archivo que el índice
+    tiene dos veces (el mismo nombre en dos carpetas) sale una sola vez.
+    """
     if not factura or len(factura.strip()) < 3:
-        return {"soportes": [], "construyendo": False, "motivo": "La glosa no tiene factura."}
+        return {
+            "soportes": [],
+            "construyendo": False,
+            "motivo": "La glosa no tiene factura.",
+            "exige": [],
+            "repetidos": 0,
+        }
     try:
         from app.services.soportes_autodiscovery_service import get_indexer
 
@@ -652,19 +755,64 @@ def soportes_de(factura: Optional[str]) -> dict:
             "soportes": [],
             "construyendo": False,
             "motivo": f"No se pudo consultar el índice de soportes: {exc}",
+            "exige": [],
+            "repetidos": 0,
         }
-    return {
-        "soportes": [
+    from app.services.catalogo_glosas import soportes_que_pide
+
+    exige = tuple(soportes_que_pide(codigo_glosa or "") or ())
+    paginas: dict[str, Optional[int]] = {}
+    documentos: dict[str, str] = {}
+    for c in citas or []:
+        if isinstance(c, dict) and c.get("hallado") and c.get("archivo"):
+            clave = str(c["archivo"]).strip().lower()
+            paginas.setdefault(clave, c.get("pagina"))
+            documentos.setdefault(clave, str(c.get("documento") or "").strip())
+
+    vistos: set[str] = set()
+    soportes = []
+    for s in filas:
+        nombre = s.get("nombre_archivo")
+        clave = str(nombre or "").strip().lower()
+        if not clave or clave in vistos:
+            continue
+        vistos.add(clave)
+        tipo = s.get("tipo")
+        citado = clave in paginas
+        exigido = bool(tipo) and tipo in exige
+        if citado:
+            por_que = "Lo cita el escrito" + (
+                f" ({documentos[clave].lower()})" if documentos.get(clave) else ""
+            )
+        elif exigido:
+            por_que = f"Es {NOMBRE_DEL_TIPO.get(tipo, tipo)}, que pide la causal {codigo_glosa}"
+        else:
+            por_que = None
+        soportes.append(
             {
-                "nombre": s.get("nombre_archivo"),
-                "tipo": s.get("tipo"),
+                "nombre": nombre,
+                "tipo": tipo,
                 "tipo_codigo": s.get("tipo_codigo"),
                 "kb": s.get("tamano_kb"),
                 "mes": s.get("mes"),
                 "anio": s.get("anio"),
+                "citado": citado,
+                "exigido": exigido,
+                "pagina": paginas.get(clave) if citado else None,
+                "por_que": por_que,
             }
-            for s in filas
-        ],
+        )
+    # Primero lo que cita el escrito, después lo que pide la causal (en el
+    # orden en que lo pide), después lo demás, como venía del índice.
+    orden_exige = {t: i for i, t in enumerate(exige)}
+    soportes.sort(
+        key=lambda x: (
+            0 if x["citado"] else 1 if x["exigido"] else 2,
+            orden_exige.get(x["tipo"], 99),
+        )
+    )
+    return {
+        "soportes": soportes,
         "construyendo": construyendo,
         "motivo": None
         if filas
@@ -673,6 +821,8 @@ def soportes_de(factura: Optional[str]) -> dict:
             if construyendo
             else "No hay soportes de esta factura en el servidor de radicación (Y:)."
         ),
+        "exige": [NOMBRE_DEL_TIPO.get(t, t) for t in exige],
+        "repetidos": len([f for f in filas if f.get("nombre_archivo")]) - len(soportes),
     }
 
 
@@ -740,6 +890,25 @@ def puede_ver_paciente(usuario: UsuarioRecord, glosa: Any) -> bool:
     from app.api.routers.glosas import _puede_ver_paciente
 
     return bool(_puede_ver_paciente(usuario, glosa))
+
+
+def soportes_de_la_glosa(db: Session, g: GlosaRecord) -> dict:
+    """`soportes_de` con lo de esta glosa: su código (o el del primer
+    concepto) y lo que cita su escrito, si el escrito no cambió desde que se
+    calificó (`veredicto_guardado.leer`)."""
+    codigo = g.codigo_glosa
+    if not codigo:
+        primero = (
+            db.query(ConceptoGlosaRecord.codigo_glosa)
+            .filter(ConceptoGlosaRecord.glosa_id == g.id)
+            .order_by(ConceptoGlosaRecord.id)
+            .first()
+        )
+        codigo = primero[0] if primero else None
+    citados = veredicto_guardado.leer(g).get("soportes_citados") or {}
+    return soportes_de(
+        g.factura, codigo, citados.get("citas") if isinstance(citados, dict) else None
+    )
 
 
 def glosa_o_error(db: Session, glosa_id: int) -> GlosaRecord:

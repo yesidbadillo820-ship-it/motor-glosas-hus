@@ -9107,6 +9107,16 @@ async function initApp(){
     var h = (window.location.hash||'').replace(/^#/,'');
     if(h) setTimeout(function(){ irAPanel(h); }, 50);
   }catch(e){}
+  // 29-10-2026: la ficha de la página nueva (/v2) manda aquí con
+  // /?responder=<id> para abrir esa glosa en «Analizar», igual que el botón
+  // «Responder» de Mis glosas. Se quita de la dirección para no reabrirla.
+  try{
+    var mResp = (window.location.search||'').match(/[?&]responder=(\d+)/);
+    if(mResp && typeof responderGlosa === 'function'){
+      history.replaceState(null, '', window.location.pathname + window.location.hash);
+      setTimeout(function(){ responderGlosa(parseInt(mResp[1], 10)); }, 120);
+    }
+  }catch(e){}
   // Verificar si mostrar onboarding (primera vez)
   if(typeof verificarOnboarding === 'function') verificarOnboarding();
   await loadContratos();

@@ -122,6 +122,9 @@ class CasoOut(BaseModel):
     fecha_vencimiento: Optional[str] = None
     dias: Optional[int] = None
     responsable: Optional[str] = None
+    workflow_state: Optional[str] = None
+    auditor_email: Optional[str] = None
+    numero_nota_credito: Optional[str] = None
 
 
 class ValoresOut(BaseModel):
@@ -176,12 +179,18 @@ class SoporteOut(BaseModel):
     kb: Optional[int] = None
     mes: Optional[str] = None
     anio: Optional[int] = None
+    citado: bool = False
+    exigido: bool = False
+    pagina: Optional[int] = None
+    por_que: Optional[str] = None
 
 
 class SoportesOut(BaseModel):
     soportes: list[SoporteOut]
     construyendo: bool = False
     motivo: Optional[str] = None
+    exige: list[str] = []
+    repetidos: int = 0
 
 
 class DocumentoOut(BaseModel):
@@ -223,6 +232,8 @@ def lista(
     q: str = Query("", max_length=80),
     pagina: int = Query(1, ge=1),
     por_pagina: int = Query(30, ge=5, le=svc.POR_PAGINA_MAX),
+    causal: str = Query("", pattern="^([A-Za-z]{2})?$"),
+    vence: bool = False,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -237,6 +248,8 @@ def lista(
         q=q,
         pagina=pagina,
         por_pagina=por_pagina,
+        causal=causal,
+        vence=vence,
     )
 
 
@@ -272,11 +285,12 @@ def soportes(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
-    """Los PDF de la factura en Y:, sin la ruta del disco. Saber qué historias
-    clínicas hay ya es dato del paciente: queda en la auditoría, como en
-    /soportes-auto/factura."""
+    """Los PDF de la factura en Y:, sin la ruta del disco, con lo que la glosa
+    necesita primero (lo que cita el escrito y lo que pide la causal, PN-05).
+    Saber qué historias clínicas hay ya es dato del paciente: queda en la
+    auditoría, como en /soportes-auto/factura."""
     g = _glosa(db, glosa_id)
-    salida = svc.soportes_de(g.factura)
+    salida = svc.soportes_de_la_glosa(db, g)
     _auditar(
         db,
         current_user,
