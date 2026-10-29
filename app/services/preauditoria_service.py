@@ -1415,12 +1415,14 @@ def escribir_envio(db: Session, oficio: OficioRecepcionRecord, envio: str, usuar
       nueva + evento REINGRESO.
     - Recarga en un oficio posterior (facturación reenvía las subsanaciones
       con el MISMO número de envío): permitida hasta completar
-      MAX_OFICIOS_POR_ENVIO oficios distintos. Al recargar, reingresan las
-      facturas devueltas; las radicadas y las aún pendientes se omiten con
-      su advertencia.
+      `tope_cargas_envio` oficios distintos (MAX_OFICIOS_POR_ENVIO más las
+      devoluciones extra autorizadas). Al recargar, reingresan las facturas
+      devueltas; las radicadas y las aún pendientes se omiten con su
+      advertencia.
     - EXCEPCIÓN ADRES: ADRES devuelve el PAQUETE completo, así traiga facturas
       ya radicadas. Solo para esa entidad, una factura RADICADA vuelve a entrar
-      como una ronda nueva (sin gastar el cupo de las 3 devoluciones).
+      como una ronda nueva (sin gastar el cupo de las 3 devoluciones). Por eso
+      su envío tampoco tiene tope de cargas (`envio_sin_tope_de_cargas`).
     """
     envio = str(envio).strip()
     cargas = (
