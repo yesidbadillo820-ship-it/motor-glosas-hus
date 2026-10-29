@@ -464,8 +464,8 @@
 
   // Las pantallas que se mudaron a su página de siempre (Yesid, 29-10-2026:
   // «colocamos todo donde debe ir sin tener paginas por aparte»). Un enlace
-  // viejo a #/calendario lleva a donde está ahora.
-  var MUDADAS = { calendario: '/#conciliacion' };
+  // viejo a #/calendario o a #/preauditoria lleva a donde está ahora.
+  var MUDADAS = { calendario: '/#conciliacion', preauditoria: '/preauditoria' };
 
   function mostrarLaDeLaDireccion() {
     if (!sesion.token) return;

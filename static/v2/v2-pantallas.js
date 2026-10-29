@@ -313,119 +313,6 @@
     pintar('por_entidad');
   }
 
-  // ════════ Pre-auditoría y RIPS ══════════════════════════════════════
-  var SEMAFORO = [
-    ['VERDE', 'En plazo', 'verde'],
-    ['AMARILLO', 'Por vencer', 'ambar'],
-    ['ROJO', 'Último día', 'rojo'],
-    ['VENCIDO', 'Vencidos', 'rojo'],
-    ['COMPLETADO', 'Completados', 'gris'],
-  ];
-
-  function preauditoria(cont) {
-    cont.innerHTML =
-      V2.cabeza(
-        'Pre-auditoría y RIPS',
-        'Los oficios recibidos con su semáforo de plazo, las facturas auditadas y devueltas, y las facturas que facturación no ha radicado.',
-        '<a class="btn-primary" href="/preauditoria">Abrir la Pre-auditoría completa ↗</a>'
-      ) +
-      '<div class="stat-grid" id="pa-tarjetas">' + V2.cargando() + '</div>' +
-      '<h2 class="v2-seccion-titulo">Semáforo de los oficios</h2><div class="stat-grid" id="pa-semaforo"></div>' +
-      '<h2 class="v2-seccion-titulo">Oficios recibidos</h2><div class="v2-filtros"><select class="v2-control" id="pa-estado" aria-label="Semáforo">' +
-      '<option value="">Todos</option>' + SEMAFORO.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + '</option>'; }).join('') +
-      '</select><input class="v2-control" id="pa-q" placeholder="Número de radicado" aria-label="Buscar oficio"/></div><div id="pa-oficios">' + V2.cargando() + '</div>' +
-      '<h2 class="v2-seccion-titulo">Pre-auditoría de RIPS (últimos 90 días)</h2><div class="stat-grid" id="pa-rips">' + V2.cargando() + '</div>';
-
-    Promise.all([
-      seguro(api('/preauditoria/estadisticas')),
-      seguro(api('/preauditoria/fuentes/pendientes-facturacion?page=1&per_page=1')),
-    ]).then(function (r) {
-      var e = r[0], p = r[1];
-      var t = cont.querySelector('#pa-tarjetas');
-      if (e._error) {
-        V2.error(t, e._error);
-        return;
-      }
-      t.innerHTML =
-        V2.tarjeta({ etiqueta: 'Facturas en la pre-auditoría', valor: V2.num(e.total_facturas), nota: V2.cop(e.valor_total) + ' en total', fuente: 'GET /preauditoria/estadisticas' }) +
-        V2.tarjeta({ etiqueta: 'Pendientes de auditar', valor: V2.num(e.pendientes), tono: e.pendientes ? 'ambar' : 'verde', fuente: 'GET /preauditoria/estadisticas' }) +
-        V2.tarjeta({ etiqueta: 'Para radicar', valor: V2.num(e.radicar), tono: 'verde', fuente: 'GET /preauditoria/estadisticas' }) +
-        V2.tarjeta({
-          etiqueta: 'Devueltas',
-          valor: V2.num(e.devueltas),
-          nota: Math.round((e.tasa_devolucion || 0) * 100) + ' % de las auditadas',
-          tono: 'rojo',
-          fuente: 'GET /preauditoria/estadisticas · devueltas sobre auditadas',
-        }) +
-        (p._error
-          ? ''
-          : V2.tarjeta({
-              etiqueta: 'Sin radicar por facturación',
-              valor: V2.num(p.total),
-              nota: V2.num(p.vencidas) + ' pasan de 12 días hábiles (' + V2.cop(p.valor_vencido) + ')',
-              tono: p.vencidas ? 'rojo' : 'gris',
-              fuente: 'GET /preauditoria/fuentes/pendientes-facturacion · alerta de 12 días hábiles',
-            }));
-      var s = e.semaforo_oficios || {};
-      cont.querySelector('#pa-semaforo').innerHTML = SEMAFORO.map(function (x) {
-        return V2.tarjeta({ etiqueta: x[1], valor: V2.num(s[x[0]]), tono: x[2], fuente: 'GET /preauditoria/estadisticas · semaforo_oficios' });
-      }).join('');
-    });
-
-    function cargarOficios() {
-      var caja = cont.querySelector('#pa-oficios');
-      var estado = cont.querySelector('#pa-estado').value;
-      var q = cont.querySelector('#pa-q').value.trim();
-      caja.innerHTML = V2.cargando();
-      api('/preauditoria/oficios?page=1&per_page=30' + (estado ? '&estado=' + estado : '') + (q ? '&q=' + encodeURIComponent(q) : ''))
-        .then(function (d) {
-          if (!(d.items || []).length) {
-            caja.innerHTML = V2.vacio('No hay oficios con ese filtro', '');
-            return;
-          }
-          var tono = { VERDE: 'verde', AMARILLO: 'ambar', ROJO: 'rojo', VENCIDO: 'rojo', COMPLETADO: 'gris' };
-          caja.innerHTML =
-            '<div class="tbl-wrap"><table class="v2-tabla"><thead><tr><th>Radicado</th><th>Recibido</th><th>Semáforo</th><th class="v2-num">Facturas</th>' +
-            '<th class="v2-num">Pendientes</th><th class="v2-num">Radicar</th><th class="v2-num">Devueltas</th><th>Auditores</th></tr></thead><tbody>' +
-            d.items.map(function (o) {
-              var sem = o.semaforo || {};
-              return (
-                '<tr><td class="v2-mono">' + esc(o.numero_radicado) + (o.tiene_adres ? ' ' + V2.etiqueta('ADRES', 'morado') : '') + '</td><td>' + V2.fechaDia(o.fecha_recibido) + '</td><td>' +
-                V2.etiqueta((sem.estado || '') + (sem.dias_habiles_restantes !== undefined && sem.dias_habiles_restantes !== null && sem.estado !== 'COMPLETADO' ? ' · ' + sem.dias_habiles_restantes + ' d' : ''), tono[sem.estado] || 'gris') +
-                '</td><td class="v2-num">' + V2.num(o.total_facturas) + '</td><td class="v2-num">' + V2.num(o.pendientes) + '</td><td class="v2-num">' + V2.num(o.radicar) +
-                '</td><td class="v2-num">' + V2.num(o.devueltas) + '</td><td>' + esc((o.auditores || []).join(', ')) + '</td></tr>'
-              );
-            }).join('') +
-            '</tbody></table><div class="v2-paginas"><span>' + V2.num(d.total) + ' oficios</span><a href="/preauditoria">Ver todos en la Pre-auditoría ↗</a></div></div>';
-        })
-        .catch(function (e) {
-          V2.error(caja, e, cargarOficios);
-        });
-    }
-    cont.querySelector('#pa-estado').onchange = cargarOficios;
-    var demora;
-    cont.querySelector('#pa-q').oninput = function () {
-      clearTimeout(demora);
-      demora = setTimeout(cargarOficios, 300);
-    };
-    cargarOficios();
-
-    seguro(api('/pre-auditoria/resumen')).then(function (r) {
-      var caja = cont.querySelector('#pa-rips');
-      if (r._error) {
-        caja.innerHTML = '<p class="v2-tenue">' + esc(r._error.message) + '</p>';
-        return;
-      }
-      var pe = r.por_estado || {};
-      caja.innerHTML =
-        V2.tarjeta({ etiqueta: 'Facturas evaluadas', valor: V2.num(r.evaluaciones), fuente: 'GET /pre-auditoria/resumen · últimos ' + esc(r.dias) + ' días' }) +
-        V2.tarjeta({ etiqueta: 'Aprobadas', valor: V2.num(pe.APROBADO), tono: 'verde' }) +
-        V2.tarjeta({ etiqueta: 'Con advertencia', valor: V2.num(pe.ADVERTENCIA), tono: 'ambar' }) +
-        V2.tarjeta({ etiqueta: 'Bloqueadas', valor: V2.num(pe.BLOQUEO), tono: 'rojo', nota: V2.num(r.facturas_corregidas) + ' se corrigieron después' }) +
-        V2.tarjeta({ etiqueta: 'Riesgo sin resolver', valor: V2.cop(r.riesgo_sin_resolver), tono: 'gris', fuente: 'GET /pre-auditoria/resumen' });
-    });
-  }
-
   // ════════ Validador RIPS ════════════════════════════════════════════
   function validador(cont) {
     cont.innerHTML =
@@ -646,7 +533,6 @@
   }
 
   V2.pantalla('plazos', { titulo: 'Radicación y plazos', mostrar: plazos });
-  V2.pantalla('preauditoria', { titulo: 'Pre-auditoría y RIPS', mostrar: preauditoria });
   V2.pantalla('validador', { titulo: 'Validador RIPS', mostrar: validador });
   V2.pantalla('informes', { titulo: 'Informes', mostrar: informes });
 })();
