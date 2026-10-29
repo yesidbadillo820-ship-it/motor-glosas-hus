@@ -29,7 +29,16 @@ etapa 5 del plan.
   herramientas» abierto (coordinación y gestor), el enlace viejo que llega a
   `/clasica` y el botón de volver.
 
+**La revisión de datos de pacientes que estaba pendiente.** Se miró en el
+código y quedó como P-158 y P-159, con una propuesta para cada una. No se
+cambió ninguna regla: son decisiones de Yesid.
+- El PDF radicable del escrito lo baja cualquier usuario con sesión e imprime
+  el nombre completo del paciente. La descarga no queda en la auditoría.
+- Los PDF de Y: los abre cualquier usuario con sesión, también el de consulta.
+  Esas aperturas sí quedan en la auditoría.
+
 #### PENDIENTE
+- **Lo que decide Yesid de los datos de pacientes:** P-158 y P-159.
 - **El caso real en el PC**, después del autodespliegue:
   1. entrar a `iaglosassinac.help`: debe salir el ingreso nuevo;
   2. abrir algo de «Más herramientas»;

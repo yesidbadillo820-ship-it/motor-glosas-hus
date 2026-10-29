@@ -4833,6 +4833,29 @@ Claude; nada está aprobado.
   del motor que a la de los oficios. *Mientras tanto:* solo las cifras arriba
   de `/preauditoria` (PN-13), sin tocar su trabajo con los oficios.
   *(29-10-2026 · chat · decide Yesid)*
+- **P-158 · El PDF radicable del escrito: ¿quién lo baja y con qué nombre?**
+  *Hallado el 29-10-2026, comprobado en el código.*
+  - `/glosas/{id}/dictamen.pdf` lo baja cualquier usuario con sesión, incluido
+    el de consulta (VIEWER) y el gestor de una glosa que no es suya.
+  - El PDF imprime el nombre completo del paciente
+    (`app/services/dictamen_pdf.py`), aunque en las listas ese nombre se le
+    tapa con iniciales a quien no le corresponde (regla E00, Ley 1581).
+  - La descarga no queda en la auditoría.
+
+  *Propuesta (lo propuso Claude):* quien no ve al paciente baja el PDF con las
+  iniciales, y cada descarga queda en la auditoría. *Mientras tanto:* sigue
+  como está; no se cambia sin su orden. *(29-10-2026 · chat · decide Yesid)*
+- **P-159 · Los PDF de Y: (historia clínica, epicrisis): ¿quién los abre?**
+  *Hallado el 29-10-2026, comprobado en el código.*
+  - `/soportes-auto/archivo` y la lista `/soportes-auto/factura/{numero}`
+    los abre cualquier usuario con sesión, incluido el de consulta.
+  - Cada apertura sí queda en la auditoría (VER_SOPORTE_FACTURA).
+  - El gestor los necesita también para glosas que todavía no tiene asignadas,
+    por ejemplo al analizar una nueva.
+
+  *Propuesta (lo propuso Claude):* el usuario de consulta (VIEWER) no los
+  abre, y gestores y coordinación siguen igual, con la auditoría. *Mientras
+  tanto:* sigue como está. *(29-10-2026 · chat · decide Yesid)*
 - **P-157 · ¿Al gestor también se le quitan «Mi día» y «Mi desempeño»?** Él no
   tiene «Expediente», así que perdería esas pantallas. Además, «Mi día» es una
   de sus seis pantallas de todos los días (decisión del 06-10). *Mientras
