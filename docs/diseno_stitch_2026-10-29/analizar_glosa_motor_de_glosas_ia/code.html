@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+
+<html lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-tertiary-container": "#ff8e49", "inverse-primary": "#b6c4ff", "secondary-container": "#92f5a4", "secondary-fixed": "#95f8a7", "secondary-fixed-dim": "#79db8d", "inverse-surface": "#283044", "on-tertiary-fixed-variant": "#763300", "inverse-on-surface": "#eef0ff", "surface-container-highest": "#dae2fd", "on-primary": "#ffffff", "primary": "#00236f", "surface-dim": "#d2d9f4", "outline-variant": "#c5c5d3", "on-tertiary-fixed": "#331200", "on-secondary-container": "#007233", "on-error": "#ffffff", "outline": "#757682", "error-container": "#ffdad6", "on-primary-container": "#90a8ff", "on-primary-fixed": "#00164e", "primary-fixed": "#dce1ff", "surface": "#faf8ff", "tertiary-fixed": "#ffdbca", "on-primary-fixed-variant": "#264191", "on-secondary": "#ffffff", "surface-container": "#eaedff", "surface-variant": "#dae2fd", "on-background": "#131b2e", "surface-tint": "#4059aa", "on-surface-variant": "#444651", "on-surface": "#131b2e", "primary-fixed-dim": "#b6c4ff", "on-secondary-fixed-variant": "#005323", "on-error-container": "#93000a", "surface-container-low": "#f2f3ff", "on-tertiary": "#ffffff", "tertiary-fixed-dim": "#ffb68e", "surface-container-lowest": "#ffffff", "surface-container-high": "#e2e7ff", "tertiary-container": "#6c2e00", "background": "#faf8ff", "tertiary": "#4a1d00", "error": "#ba1a1a", "surface-bright": "#faf8ff", "on-secondary-fixed": "#00210a", "secondary": "#006d30", "primary-container": "#1e3a8a" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-md": "0.75rem", "space-lg": "1rem", "space-sm": "0.5rem", "space-xs": "0.25rem", "margin-compact": "1rem", "gutter": "1rem", "space-xl": "1.5rem", "gutter-dense": "0.5rem", "margin": "1.5rem" }, "fontFamily": { "headline-sm": ["Inter"], "body-sm": ["Inter"], "headline-lg": ["Inter"], "mono-currency": ["JetBrains Mono"], "headline-xl": ["Inter"], "mono-code": ["JetBrains Mono"], "label-xs": ["Inter"], "body-md": ["Inter"] }, "fontSize": { "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-sm": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-lg": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "mono-currency": ["13px", { "lineHeight": "18px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "headline-xl": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "mono-code": ["11px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "label-xs": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "400" }] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col flex-1 min-h-0"><div class="h-16 px-space-lg flex items-center justify-between bg-surface-container-low"><div class="flex items-center gap-space-sm min-w-0"><div class="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary shrink-0 font-headline-sm text-headline-sm">H</div><div class="flex flex-col min-w-0 leading-tight"><span class="font-headline-sm text-body-sm font-semibold text-primary truncate">E.S.E. HUS Bucaramanga</span><span class="font-mono-code text-mono-code text-on-surface-variant truncate">SINAC SC • Auditoría IA</span></div></div><button class="p-space-xs text-on-surface-variant hover:text-on-surface rounded hover:bg-surface-container-high transition-colors" type="button"><span class="material-symbols-outlined text-[18px]">menu_open</span></button></div><div class="px-space-md py-space-sm"><div class="px-space-sm py-space-xs rounded bg-surface-container-low flex items-center justify-between text-on-surface-variant"><span class="font-mono-code text-mono-code uppercase text-on-surface-variant">Res. 2284/2023 • Activa</span><span class="w-2 h-2 rounded-full bg-secondary"></span></div></div><nav class="flex-1 overflow-y-auto px-space-sm py-space-xs space-y-0.5" data-active-classes="bg-primary-container text-on-primary font-semibold"><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="inicio" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">grid_view</span><span>Inicio</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="bandeja-de-glosas" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">inbox</span><span>Bandeja de glosas</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-error-container text-on-error-container font-semibold">14 por vencer</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="analizar-glosa" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">neurology</span><span>Analizar glosa</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold">Nuevo</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="conciliaciones" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">handshake</span><span>Conciliaciones</span></div><span class="font-mono-code text-mono-code px-space-xs py-0.5 rounded bg-surface-container-highest text-primary font-semibold">6 activas</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="objeciones-dgh" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">assignment_late</span><span>Objeciones DGH</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="pre-auditoria" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">fact_check</span><span>Pre-auditoría</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="contratos-y-tarifas" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">contract</span><span>Contratos y tarifas</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="informes" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">analytics</span><span>Informes</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="normatividad-resolucion-2284-de-2023" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">gavel</span><span class="truncate">Normatividad (Res. 2284)</span></div></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="configuracion" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">settings</span><span>Configuración</span></div></a></nav></div><div class="p-space-md bg-surface-container-low"><div class="rounded-lg bg-surface-container-lowest p-space-sm shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex items-center gap-space-xs text-on-surface-variant mb-1"><span class="material-symbols-outlined text-[15px] text-secondary">verified_user</span><span class="font-label-xs text-label-xs uppercase tracking-wider text-on-surface-variant">Sede Universitaria</span></div><p class="font-mono-code text-mono-code text-on-surface-variant">Desarrollado por SINAC SC SAS para E.S.E. HUS Bucaramanga.</p></div></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl z-40 shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 px-space-lg flex items-center justify-between gap-space-md"><div class="flex-1 max-w-xl"><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-space-md text-[18px] text-on-surface-variant">search</span><input class="w-full h-9 pl-10 pr-space-md bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-all" placeholder="Buscar por factura (ej. FE-84920), radicado, paciente o CUPS (ej. 890201)..." type="text"/></div></div><div class="flex items-center gap-space-md shrink-0"><div class="relative flex items-center"><label class="sr-only" for="eps-selector">Aseguradora</label><select class="h-9 px-space-md pr-8 bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none cursor-pointer" id="eps-selector"><option value="all">E.S.E. HUS - Todas las EPS</option><option value="nueva-eps">Nueva EPS</option><option value="sanitas">EPS Sanitas</option><option value="salud-total">Salud Total EPS</option><option value="famisanar">EPS Famisanar</option><option value="sura">EPS Sura</option></select><span class="material-symbols-outlined absolute right-2 text-[16px] text-on-surface-variant pointer-events-none">expand_more</span></div><div class="flex items-center gap-space-xs"><button class="relative p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Avisos reglamentarios" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-error ring-2 ring-surface-container-lowest"></span></button><button class="p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Alternar Tema Claro / Oscuro" type="button"><span class="material-symbols-outlined text-[20px]">light_mode</span></button></div><div class="flex items-center gap-space-md pl-space-sm"><div class="flex items-center gap-space-sm"><img alt="Profile" class="w-8 h-8 rounded-full object-cover shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDH11GlJFZhFPLHWMR_GKxgYGPDU8Vkz13hDFUnH63ovuPRXcg9bUyj0UJffnVQal8axfamvcPBPrw2kozKlbgiuVJ2-V5F2k65PFpMz9gv3vhUAhMTNDH5HpjR6zlX4lzbkWIJOo9rt-uoeRcHHQWF7wez1xrWlbx-WvI5pXtcXE5Gja02M-kEVzK6z-MWOMehMB7uQ3kWqo5Sevm5GbK9anNEsQ-NJRTlOQgte1c"/><div class="flex flex-col text-left leading-tight"><span class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Dra. Claudia R. Méndez</span><div class="flex items-center gap-1"><span class="font-label-xs text-label-xs text-on-surface-variant">Auditora Principal</span><label class="sr-only" for="role-fast-switch">Cambiar Rol</label><select class="bg-transparent font-mono-code text-mono-code text-primary font-medium focus:outline-none cursor-pointer p-0" id="role-fast-switch"><option value="auditor">Rol: Auditor</option><option value="coordinador">Rol: Coordinador</option><option value="consulta">Rol: Consulta</option></select></div></div></div></div></div></div></header><main class="relative pt-16 bg-surface w-full px-space-xl"><div class="flex flex-col w-full pb-16">
+<!-- ENCABEZADO DE SECCIÓN -->
+<header class="py-space-lg flex flex-col md:flex-row md:items-end justify-between gap-space-md">
+<div>
+<div class="flex items-center gap-2 mb-1">
+<span class="font-mono-code text-mono-code text-on-surface-variant uppercase tracking-wider">Módulo Pericial Forense</span>
+<span class="text-on-surface-variant text-label-xs">•</span>
+<span class="font-mono-code text-mono-code text-secondary font-semibold">Resolución 2284 de 2023</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Analizar glosa</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 max-w-3xl">
+        Ingreso de objeciones de EPS, extracción automática de causales de la Res. 2284/2023, indexación probatoria y dictamen de viabilidad del escrito.
+      </p>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-secondary-container/30 text-on-secondary-container font-mono-code text-mono-code font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+        Motor Jurídico v2.4 Activo
+      </span>
+<button class="h-9 px-space-md rounded bg-surface-container-low hover:bg-surface-container text-on-surface font-body-sm text-body-sm flex items-center gap-1.5 shadow-sm transition-colors" type="button">
+<span class="material-symbols-outlined text-[17px] text-on-surface-variant">history</span>
+<span>Historial (3)</span>
+</button>
+<button class="h-9 px-space-md rounded bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm flex items-center gap-1.5 shadow-sm transition-colors" onclick="document.getElementById('glosa-form').reset();" type="button">
+<span class="material-symbols-outlined text-[17px]">restart_alt</span>
+<span>Limpiar formulario</span>
+</button>
+</div>
+</header>
+<!-- PRIMER PASO: CAPTURA DEL CASO (FORMULARIO) -->
+<section class="mt-space-sm bg-surface-container-lowest rounded-xl shadow-sm p-space-lg">
+<div class="flex items-center justify-between pb-space-md mb-space-md">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-mono-code text-mono-code font-bold">1</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Captura y radicación de la objeción EPS</h2>
+</div>
+<span class="font-mono-code text-mono-code text-on-surface-variant">Expediente ESE-HUS-2024-85420</span>
+</div>
+<form class="space-y-space-md" id="glosa-form" onsubmit="event.preventDefault();">
+<!-- Fila 1: Metadatos del trámite -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-space-md">
+<!-- Entidad Aseguradora -->
+<div class="lg:col-span-2">
+<label class="block font-label-xs text-label-xs uppercase text-on-surface-variant mb-1.5" for="aseguradora">Entidad Aseguradora (EPS / EOC)</label>
+<div class="relative">
+<select class="w-full h-9 pl-space-md pr-8 bg-surface-container-low rounded font-body-sm text-body-sm text-on-surface focus:outline-none focus:bg-surface-container-lowest cursor-pointer" id="aseguradora">
+<option selected="" value="neps">Nueva EPS S.A. - NIT 900.156.264-2</option>
+<option value="sanitas">EPS Sanitas S.A.S. - NIT 800.251.440-6</option>
+<option value="salud-total">Salud Total S.A. EPS - NIT 800.130.907-4</option>
+<option value="famisanar">EPS Famisanar SAS - NIT 830.003.564-7</option>
+<option value="sura">EPS Sura - NIT 800.088.702-2</option>
+</select>
+<span class="material-symbols-outlined absolute right-2 top-2 text-[18px] text-on-surface-variant pointer-events-none">expand_more</span>
+</div>
+</div>
+<!-- Etapa del trámite -->
+<div>
+<label class="block font-label-xs text-label-xs uppercase text-on-surface-variant mb-1.5" for="etapa">Etapa del trámite</label>
+<div class="relative">
+<select class="w-full h-9 pl-space-md pr-8 bg-surface-container-low rounded font-body-sm text-body-sm text-on-surface focus:outline-none focus:bg-surface-container-lowest cursor-pointer" id="etapa">
+<option selected="" value="inicial">Respuesta inicial (Ley 1438)</option>
+<option value="ratificacion">Ratificación / Segunda instancia</option>
+<option value="conciliacion">Mesa técnica bilateral</option>
+</select>
+<span class="material-symbols-outlined absolute right-2 top-2 text-[18px] text-on-surface-variant pointer-events-none">expand_more</span>
+</div>
+</div>
+<!-- Número de Factura -->
+<div>
+<label class="block font-label-xs text-label-xs uppercase text-on-surface-variant mb-1.5" for="factura">No. Factura Electrónica</label>
+<div class="relative">
+<span class="absolute left-3 top-2 font-mono-code text-mono-code text-on-surface-variant">FE-</span>
+<input class="w-full h-9 pl-9 pr-space-md bg-surface-container-low rounded font-mono-currency text-mono-currency text-on-surface font-semibold focus:outline-none focus:bg-surface-container-lowest" id="factura" type="text" value="85420"/>
+</div>
+</div>
+<!-- Fechas legales -->
+<div>
+<label class="block font-label-xs text-label-xs uppercase text-on-surface-variant mb-1.5" for="fecha-recepcion">Recepción objeción EPS</label>
+<div class="relative">
+<input class="w-full h-9 px-space-md bg-surface-container-low rounded font-mono-currency text-mono-currency text-on-surface focus:outline-none focus:bg-surface-container-lowest" id="fecha-recepcion" type="text" value="02-11-2024"/>
+<span class="material-symbols-outlined absolute right-2.5 top-2 text-[17px] text-on-surface-variant pointer-events-none">calendar_today</span>
+</div>
+</div>
+</div>
+<!-- Fila 2: Texto de la glosa y detector ministerial -->
+<div>
+<div class="flex items-center justify-between mb-1.5">
+<label class="font-label-xs text-label-xs uppercase text-on-surface-variant" for="glosa-raw">
+            Texto literal de la glosa comunicada por la aseguradora
+          </label>
+<div class="flex items-center gap-2">
+<span class="font-mono-code text-mono-code px-2 py-0.5 rounded bg-surface-container-high text-primary font-semibold">
+              2 causales detectadas: TA0201 y SO0101
+            </span>
+<span class="font-mono-code text-mono-code text-on-surface-variant">364 caracteres</span>
+</div>
+</div>
+<textarea class="w-full p-space-md bg-surface-container-low rounded font-mono-code text-body-sm text-on-surface leading-relaxed focus:outline-none focus:bg-surface-container-lowest shadow-inner resize-y" id="glosa-raw" rows="4">Se glosa la factura por considerar que la estancia en UCI Adultos y honorarios sobrepasa el porcentaje pactado en el Otrosí No. 04 del contrato vigente. La entidad aplica tarifa base ISS 2001 + 15% en lugar de SOAT pleno liquidado por la IPS. Adicionalmente falta nota operatoria legible y registro de signos vitales del procedimiento CUPS 890201.</textarea>
+</div>
+<!-- Fila 3: Importes y disparo analítico -->
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md pt-space-xs">
+<div class="flex flex-wrap items-center gap-space-lg">
+<div>
+<span class="block font-label-xs text-label-xs uppercase text-on-surface-variant mb-1">Valor total objetado estimado</span>
+<div class="font-mono-currency text-headline-sm font-semibold text-error">
+              $ 29.400.000 <span class="text-label-xs font-normal text-on-surface-variant">COP</span>
+</div>
+</div>
+<div class="w-px h-8 bg-surface-container-high hidden sm:block"></div>
+<div>
+<label class="block font-label-xs text-label-xs uppercase text-on-surface-variant mb-1" for="valor-aceptado">Valor aceptado por el hospital</label>
+<div class="relative w-44">
+<span class="absolute left-2.5 top-1.5 font-mono-code text-mono-code text-on-surface-variant">$</span>
+<input class="w-full h-8 pl-6 pr-space-md bg-surface-container-low rounded font-mono-currency text-mono-currency font-semibold text-right text-on-surface focus:outline-none focus:bg-surface-container-lowest" id="valor-aceptado" type="text" value="0"/>
+<span class="absolute right-2 top-2 font-mono-code text-[9px] text-on-surface-variant">COP</span>
+</div>
+</div>
+<div class="w-px h-8 bg-surface-container-high hidden sm:block"></div>
+<div>
+<span class="block font-label-xs text-label-xs uppercase text-on-surface-variant mb-1">Término de Ley 1438 (15 días hábiles)</span>
+<div class="flex items-center gap-1.5 font-mono-code text-mono-code text-secondary font-semibold">
+<span class="material-symbols-outlined text-[16px]">schedule</span>
+<span>Vence en 6 días hábiles (20-11-2024)</span>
+</div>
+</div>
+</div>
+<button class="h-10 px-space-xl rounded bg-primary-container hover:bg-primary text-on-primary font-body-sm text-body-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition-all shrink-0" type="button">
+<span class="material-symbols-outlined text-[19px]">neurology</span>
+<span>Analizar glosa y generar escrito</span>
+</button>
+</div>
+</form>
+</section>
+<!-- STEPPER DE PROCESAMIENTO ANALÍTICO -->
+<section class="mt-space-lg bg-surface-container-lowest rounded-xl shadow-sm p-space-md">
+<div class="flex items-center justify-between mb-space-sm px-space-xs">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-label-xs text-label-xs uppercase tracking-wider text-on-surface-variant font-semibold">Ciclo Pericial Forense Automatizado</span>
+</div>
+<span class="font-mono-code text-mono-code text-secondary font-semibold">100% Completado • 1.48s</span>
+</div>
+<!-- Timeline Grid de 5 pasos -->
+<div class="grid grid-cols-1 md:grid-cols-5 gap-space-sm">
+<!-- Paso 1 -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col justify-between">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label-xs text-label-xs uppercase text-on-surface-variant">Fase 1</span>
+<span class="material-symbols-outlined text-[16px] text-secondary">check_circle</span>
+</div>
+<div>
+<div class="font-headline-sm text-body-sm text-on-surface font-semibold">Leyendo la glosa</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant truncate">Causales TA0201 y SO0101</div>
+</div>
+</div>
+<!-- Paso 2 -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col justify-between">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label-xs text-label-xs uppercase text-on-surface-variant">Fase 2</span>
+<span class="material-symbols-outlined text-[16px] text-secondary">check_circle</span>
+</div>
+<div>
+<div class="font-headline-sm text-body-sm text-on-surface font-semibold">Buscando soportes</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant truncate">3 folios indexados en HC</div>
+</div>
+</div>
+<!-- Paso 3 -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col justify-between">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label-xs text-label-xs uppercase text-on-surface-variant">Fase 3</span>
+<span class="material-symbols-outlined text-[16px] text-secondary">check_circle</span>
+</div>
+<div>
+<div class="font-headline-sm text-body-sm text-on-surface font-semibold">Revisando contrato</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant truncate">Otrosí No. 04 cotejado</div>
+</div>
+</div>
+<!-- Paso 4 -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col justify-between">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label-xs text-label-xs uppercase text-on-surface-variant">Fase 4</span>
+<span class="material-symbols-outlined text-[16px] text-secondary">check_circle</span>
+</div>
+<div>
+<div class="font-headline-sm text-body-sm text-on-surface font-semibold">Escribiendo respuesta</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant truncate">Borrador pericial formulado</div>
+</div>
+</div>
+<!-- Paso 5 -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col justify-between">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label-xs text-label-xs uppercase text-on-surface-variant">Fase 5</span>
+<span class="material-symbols-outlined text-[16px] text-secondary">check_circle</span>
+</div>
+<div>
+<div class="font-headline-sm text-body-sm text-on-surface font-semibold">Citas jurídicas</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant truncate">5 normas verificadas</div>
+</div>
+</div>
+</div>
+</section>
+<!-- SEGUNDO PASO: RESULTADO DEL ANÁLISIS EN DOS COLUMNAS -->
+<div class="mt-space-lg grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- COLUMNA IZQUIERDA (5 columnas = ~42%): RECUADRO DEL CASO Y DETERMINACIÓN TÉCNICA -->
+<div class="lg:col-span-5 space-y-space-md">
+<!-- Tarjeta 1: Causales de la Resolución 2284 de 2023 -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-md">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">policy</span>
+<h3 class="font-headline-sm text-body-sm font-semibold text-on-surface">Causales Tipificadas Res. 2284/2023</h3>
+</div>
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase">Codificación MinSalud</span>
+</div>
+<div class="space-y-space-sm">
+<div class="p-space-sm rounded bg-surface-container-low">
+<div class="flex items-center justify-between mb-1">
+<span class="px-2 py-0.5 rounded bg-surface-container-highest font-mono-code text-mono-code font-bold text-primary">TA0201</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant">Monto: $ 24.100.000 COP</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Tarifas / Liquidación errónea de estancia y procedimientos</p>
+<p class="font-mono-code text-mono-code text-on-surface-variant mt-1">Divergencia en manual liquidatorio pactado: aplicación unilateral de ISS 2001 sobre SOAT convenido en otrosí.</p>
+</div>
+<div class="p-space-sm rounded bg-surface-container-low">
+<div class="flex items-center justify-between mb-1">
+<span class="px-2 py-0.5 rounded bg-surface-container-highest font-mono-code text-mono-code font-bold text-primary">SO0101</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant">Monto: $ 5.300.000 COP</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-medium">Soportes clínicos faltantes / Ilegibilidad imputada</p>
+<p class="font-mono-code text-mono-code text-on-surface-variant mt-1">Reclamación de nota quirúrgica y monitoreo UCI en CUPS 890201 (Consulta/Interconsulta especializada).</p>
+</div>
+</div>
+</div>
+<!-- Tarjeta 2: Contrato y Tarifa -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-md">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">contract</span>
+<h3 class="font-headline-sm text-body-sm font-semibold text-on-surface">Contrato y Tarifa Aplicable</h3>
+</div>
+<span class="font-mono-code text-mono-code text-on-surface-variant">NEPS-2024-C081</span>
+</div>
+<div class="p-space-sm rounded bg-surface-container-low mb-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-body-sm text-body-sm text-on-surface font-medium">Otrosí No. 04 (Vigencia 2024)</span>
+<span class="font-mono-code text-mono-code text-secondary font-semibold">SOAT + 25% Adultos</span>
+</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant mt-1">
+            Suscrito el 15-01-2024 • Cláusula Quinta: Liquidación preferente en estancias críticas.
+          </div>
+</div>
+<!-- Alerta de precisión requerida -->
+<div class="p-space-sm rounded bg-tertiary-fixed/40 flex items-start gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-on-tertiary-fixed-variant shrink-0 mt-0.5">warning</span>
+<div class="text-on-tertiary-fixed-variant">
+<div class="font-body-sm text-body-sm font-semibold">Observación en el cuerpo de la glosa:</div>
+<p class="font-mono-code text-mono-code mt-0.5 leading-snug">
+              NO DETERMINADO: la aseguradora omitió la fecha de prestación efectiva en el cuerpo de la objeción para cotejar el cambio de vigencia tarifaria del Otrosí anterior.
+            </p>
+</div>
+</div>
+</div>
+<!-- Tarjeta 3: Liquidación Financiera Forense -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-md">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">payments</span>
+<h3 class="font-headline-sm text-body-sm font-semibold text-on-surface">Liquidación Financiera Forense</h3>
+</div>
+<span class="font-label-xs text-label-xs uppercase text-on-surface-variant">Moneda Legal (COP)</span>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between items-center py-1">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Valor facturado IPS (FE-85420)</span>
+<span class="font-mono-currency text-mono-currency font-medium text-on-surface">$ 42.600.000</span>
+</div>
+<div class="flex justify-between items-center py-1">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Valor objetado EPS</span>
+<span class="font-mono-currency text-mono-currency font-medium text-error">$ 29.400.000</span>
+</div>
+<div class="flex justify-between items-center py-1">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Valor aceptado por el hospital</span>
+<span class="font-mono-currency text-mono-currency font-medium text-on-surface">$ 0</span>
+</div>
+<div class="pt-2 mt-1 bg-surface-container-low p-space-sm rounded flex justify-between items-center">
+<div>
+<span class="font-headline-sm text-body-sm font-bold text-primary block">Valor ratificado en cobro perentorio</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant">Sujeto a cobro ejecutivo según Ley 1438</span>
+</div>
+<span class="font-mono-currency text-headline-sm font-bold text-primary">$ 29.400.000</span>
+</div>
+</div>
+</div>
+<!-- Tarjeta 4: Soportes Encontrados -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-md">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">attachment</span>
+<h3 class="font-headline-sm text-body-sm font-semibold text-on-surface">Soportes Indexados (3 folios)</h3>
+</div>
+<span class="font-mono-code text-mono-code text-secondary font-semibold">100% Cotejados</span>
+</div>
+<div class="space-y-space-xs">
+<!-- Soporte 1 -->
+<div class="p-space-sm rounded bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-[20px] text-primary shrink-0">description</span>
+<div class="min-w-0">
+<div class="font-mono-code text-mono-code font-bold text-on-surface truncate">HC_85420_Epicrisis_UCI.pdf</div>
+<div class="font-label-xs text-label-xs text-on-surface-variant truncate">Epicrisis médica • Pág. 3 (Estancia UCI)</div>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="px-2 py-1 rounded text-primary hover:bg-surface-container-highest font-mono-code text-mono-code font-semibold" type="button">Ver</button>
+<button class="p-1 rounded text-on-surface-variant hover:text-on-surface" title="Descargar" type="button"><span class="material-symbols-outlined text-[16px]">download</span></button>
+</div>
+</div>
+<!-- Soporte 2 -->
+<div class="p-space-sm rounded bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-[20px] text-primary shrink-0">gavel</span>
+<div class="min-w-0">
+<div class="font-mono-code text-mono-code font-bold text-on-surface truncate">Contrato_NEPS_Otrosi_04.pdf</div>
+<div class="font-label-xs text-label-xs text-on-surface-variant truncate">Minuta contractual • Pág. 12 (Tarifas pactadas)</div>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="px-2 py-1 rounded text-primary hover:bg-surface-container-highest font-mono-code text-mono-code font-semibold" type="button">Ver</button>
+<button class="p-1 rounded text-on-surface-variant hover:text-on-surface" title="Descargar" type="button"><span class="material-symbols-outlined text-[16px]">download</span></button>
+</div>
+</div>
+<!-- Soporte 3 -->
+<div class="p-space-sm rounded bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-[20px] text-primary shrink-0">verified</span>
+<div class="min-w-0">
+<div class="font-mono-code text-mono-code font-bold text-on-surface truncate">Aut_NEPS_098231_UCI.pdf</div>
+<div class="font-label-xs text-label-xs text-on-surface-variant truncate">Autorización inicial • Pág. 1 (Cobertura completa)</div>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button class="px-2 py-1 rounded text-primary hover:bg-surface-container-highest font-mono-code text-mono-code font-semibold" type="button">Ver</button>
+<button class="p-1 rounded text-on-surface-variant hover:text-on-surface" title="Descargar" type="button"><span class="material-symbols-outlined text-[16px]">download</span></button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- COLUMNA DERECHA (7 columnas = ~58%): ESCRITO GENERADO, DICTAMEN OBJETIVO Y REVISIÓN DE CITAS -->
+<div class="lg:col-span-7 space-y-space-md">
+<!-- TARJETA SUPERIOR: DICTAMEN OBJETIVO BINARIO CON TOGGLE VISUAL -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-md border-l-4 border-l-error" id="dictamen-card">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-sm">
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-1 rounded bg-error-container text-on-error-container font-mono-code text-mono-code font-bold flex items-center gap-1" id="dictamen-pill">
+<span class="material-symbols-outlined text-[15px]">cancel</span>
+              NO LISTO PARA RADICAR
+            </span>
+<span class="font-mono-code text-mono-code text-on-surface-variant">3 hallazgos pendientes</span>
+</div>
+<!-- Selector de Toggle para auditor: previsualizar listo vs bloqueado -->
+<div class="inline-flex rounded-lg bg-surface-container-low p-0.5 text-label-xs font-mono-code">
+<button class="px-2.5 py-1 rounded bg-surface-container-lowest text-on-surface font-semibold shadow-xs" id="toggle-no-listo" onclick="setDictamenState('no-listo')" type="button">
+              Simular Bloqueo (Actual)
+            </button>
+<button class="px-2.5 py-1 rounded text-on-surface-variant hover:text-on-surface" id="toggle-listo" onclick="setDictamenState('listo')" type="button">
+              Simular Corregido (Listo)
+            </button>
+</div>
+</div>
+<div class="space-y-space-sm mt-2" id="dictamen-content-no-listo">
+<div class="p-space-sm rounded bg-error-container/20 text-on-surface text-body-sm">
+<p class="font-headline-sm text-body-sm font-semibold text-error mb-1.5 flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[17px]">report</span>
+              Completar estos 3 hallazgos antes de proceder a la radicación perentoria:
+            </p>
+<ul class="space-y-1 font-body-sm text-body-sm pl-1 text-on-surface">
+<li class="flex items-start gap-1.5">
+<span class="text-error font-bold leading-tight">•</span>
+<span>Afirma la tarifa del contrato sin especificar la fecha de prestación efectiva del servicio (octubre 2024) en el acápite probatorio.</span>
+</li>
+<li class="flex items-start gap-1.5">
+<span class="text-error font-bold leading-tight">•</span>
+<span>Falta adjuntar la certificación de vigencia del anexo tarifario suscrito por la Dirección de Cuentas Médicas de la EPS.</span>
+</li>
+<li class="flex items-start gap-1.5">
+<span class="text-error font-bold leading-tight">•</span>
+<span>No solicita formalmente el levantamiento total de la glosa en el petitorio final conforme al Art. 57 de la Ley 1438 de 2011.</span>
+</li>
+</ul>
+</div>
+</div>
+<div class="hidden space-y-space-sm mt-2" id="dictamen-content-listo">
+<div class="p-space-sm rounded bg-secondary-container/25 text-on-surface text-body-sm">
+<p class="font-headline-sm text-body-sm font-semibold text-secondary mb-1 flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[17px]">verified</span>
+              Expediente blindado: cumple 100% con los requisitos procesales de la Res. 2284/2023.
+            </p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+              Términos de notificación en regla, soportes firmados digitalmente e imputación normativa libre de causales no tipificadas. Puede radicarse formalmente en la plataforma transaccional de Nueva EPS.
+            </p>
+</div>
+</div>
+</div>
+<!-- VISOR DEL ESCRITO TÉCNICO-CIENTÍFICO GENERADO -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+<!-- Barra de herramientas del documento -->
+<div class="px-space-md py-space-sm bg-surface-container-low flex flex-wrap items-center justify-between gap-space-sm">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">edit_document</span>
+<span class="font-headline-sm text-body-sm font-semibold text-on-surface">Escrito Pericial Generado</span>
+<span class="font-mono-code text-mono-code px-2 py-0.5 rounded bg-surface-container-highest text-primary">Borrador Oficial</span>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="h-8 px-2.5 rounded bg-surface-container-lowest hover:bg-surface-container text-on-surface font-body-sm text-body-sm flex items-center gap-1 shadow-xs transition-colors" onclick="navigator.clipboard.writeText(document.getElementById('escrito-cuerpo').innerText); alert('Escrito copiado al portapapeles');" title="Copiar al portapapeles" type="button">
+<span class="material-symbols-outlined text-[16px]">content_copy</span>
+<span>Copiar</span>
+</button>
+<button class="h-8 px-2.5 rounded bg-surface-container-lowest hover:bg-surface-container text-on-surface font-body-sm text-body-sm flex items-center gap-1 shadow-xs transition-colors" title="Descargar formato Word" type="button">
+<span class="material-symbols-outlined text-[16px] text-primary">article</span>
+<span>Descargar .docx</span>
+</button>
+<button class="h-8 px-space-md rounded bg-primary-container hover:bg-primary text-on-primary font-body-sm text-body-sm font-semibold flex items-center gap-1 transition-colors shadow-xs" type="button">
+<span class="material-symbols-outlined text-[16px]">save</span>
+<span>Guardar en bandeja</span>
+</button>
+</div>
+</div>
+<!-- Hoja de Lectura Formal -->
+<div class="p-space-lg font-body-md text-on-surface leading-relaxed max-h-[460px] overflow-y-auto space-y-space-md text-[13.5px]" id="escrito-cuerpo">
+<!-- Membrete -->
+<div class="flex justify-between items-start pb-space-sm bg-surface-container-low/50 p-space-sm rounded">
+<div>
+<div class="font-headline-sm text-body-sm font-bold text-primary">EMPRESA SOCIAL DEL ESTADO</div>
+<div class="font-headline-sm text-body-sm font-semibold text-on-surface">HOSPITAL UNIVERSITARIO DE SANTANDER - E.S.E. HUS</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">NIT: 804.001.320-5 • Bucaramanga, Santander</div>
+</div>
+<div class="text-right">
+<div class="font-mono-code text-mono-code font-bold text-primary">RAD: RESP-2024-85420-HUS</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant">Fecha: 14 de noviembre de 2024</div>
+</div>
+</div>
+<!-- Encabezado destinatario -->
+<div class="space-y-0.5">
+<p class="font-semibold text-on-surface">Señores:</p>
+<p class="font-semibold text-on-surface">GERENCIA DE AUDITORÍA MÉDICA Y CUENTAS MÉDICAS</p>
+<p class="text-primary font-semibold">NUEVA EPS S.A.</p>
+<p class="text-on-surface-variant">Cra. 27 # 45-12, Bucaramanga, Santander</p>
+<p class="font-mono-code text-mono-code text-on-surface pt-1">
+<span class="font-bold">ASUNTO:</span> RESPUESTA PERENTORIA A OBJECIÓN - FACTURA ELECTRÓNICA FE-85420.
+            </p>
+</div>
+<p>
+            En ejercicio de las facultades procesales y técnicas consagradas en el <strong>Artículo 57 de la Ley 1438 de 2011</strong>, el <strong>Artículo 14 del Decreto 4747 de 2007</strong> y en estricto cumplimiento de los términos y catálogo taxativo de la <strong>Resolución 2284 de 2023</strong> expedida por el Ministerio de Salud y Protección Social, la E.S.E. HUS da contestación dentro de los 15 días hábiles a la comunicación de objeción radicada por su representada el pasado 02-11-2024, respecto de la factura <strong>FE-85420</strong> por valor de <strong>$ 42.600.000 COP</strong>.
+          </p>
+<!-- Bloque Técnico 1 -->
+<div class="pl-3 bg-surface-container-low/40 py-2 pr-2 rounded">
+<p class="font-semibold text-primary">1. RESPECTO DE LA OBJECIÓN TA0201 (DISCORDANCIA TARIFARIA EN UCI ADULTOS):</p>
+<p class="mt-1">
+              Su entidad objetó <strong>$ 24.100.000 COP</strong> aduciendo liquidación sobre ISS 2001 + 15%. Desvirtuamos categóricamente dicha glosa: el <em>Otrosí No. 04 suscrito el 15 de enero de 2024</em> estipula en su Cláusula Quinta que la estancia en UCI Adultos se factura a tarifa <strong>SOAT + 25%</strong>. No es procedente la modificación unilateral de manuales tarifarios en el marco de la auditoría médica, so pena de vulnerar el principio de buena fe y la prohibición expresa contenida en la Circular Conjunta 030 de MinSalud.
+            </p>
+</div>
+<!-- Bloque Técnico 2 -->
+<div class="pl-3 bg-surface-container-low/40 py-2 pr-2 rounded">
+<p class="font-semibold text-primary">2. RESPECTO DE LA OBJECIÓN SO0101 (SOPORTES CLÍNICOS CUPS 890201):</p>
+<p class="mt-1">
+              Objeto por <strong>$ 5.300.000 COP</strong> por presunta falta de nota operatoria legible. Adjuntamos al presente expediente la <em>Epicrisis Médica folio 3</em>, con constancia de valoración diaria por intensivista, debidamente firmada de forma electrónica según la Ley 527 de 1999, que certifica el servicio brindado con indicación de signos vitales minuto a minuto.
+            </p>
+</div>
+<!-- Petitorio -->
+<div class="space-y-1">
+<p class="font-semibold text-on-surface uppercase font-headline-sm text-body-sm">PETICIÓN FORMAL:</p>
+<p>
+              Solicitamos el <strong>LEVANTAMIENTO TOTAL</strong> de las glosas formuladas por un valor acumulado de <strong>$ 29.400.000 COP</strong>, y la ratificación del pago integral de la factura <strong>FE-85420</strong> dentro del término legal perentorio, absteniéndose de retener montos sin sustento normativo.
+            </p>
+</div>
+<div class="pt-space-md text-on-surface-variant flex justify-between items-end">
+<div>
+<p class="font-bold text-on-surface">DRA. CLAUDIA R. MÉNDEZ</p>
+<p class="text-label-xs font-mono-code">Auditora Médico-Forense • E.S.E. HUS Bucaramanga</p>
+<p class="text-label-xs font-mono-code">T.P. 68-12948-MD • Dictamen asistido por SINAC SC SAS</p>
+</div>
+<div class="text-right">
+<span class="inline-flex items-center gap-1 font-mono-code text-label-xs text-secondary">
+<span class="material-symbols-outlined text-[14px]">lock</span> Firma Digital Verificada
+              </span>
+</div>
+</div>
+</div>
+</div>
+<!-- SECCIÓN: REVISIÓN DE CITAS NORMATIVAS (TABLA / FICHAS OBJETIVAS) -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-md">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">gavel</span>
+<h3 class="font-headline-sm text-body-sm font-semibold text-on-surface">Validación de Corpus Jurídico</h3>
+</div>
+<span class="font-label-xs text-label-xs text-on-surface-variant">5 citas analizadas</span>
+</div>
+<div class="space-y-space-xs">
+<!-- Ficha 1 -->
+<div class="p-space-sm rounded bg-surface-container-low flex items-center justify-between gap-space-sm">
+<div class="min-w-0">
+<div class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Decreto 4747 de 2007 - Art. 14</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant truncate">Términos de respuesta a objeciones y glosas (15 días)</div>
+</div>
+<span class="px-2 py-0.5 rounded bg-secondary-container/40 text-on-secondary-container font-mono-code text-mono-code font-bold shrink-0">
+              ✓ Verificada en corpus
+            </span>
+</div>
+<!-- Ficha 2 -->
+<div class="p-space-sm rounded bg-surface-container-low flex items-center justify-between gap-space-sm">
+<div class="min-w-0">
+<div class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Ley 1438 de 2011 - Art. 57</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant truncate">Trámite de glosas y prohibición de no retención indebida</div>
+</div>
+<span class="px-2 py-0.5 rounded bg-secondary-container/40 text-on-secondary-container font-mono-code text-mono-code font-bold shrink-0">
+              ✓ Verificada en corpus
+            </span>
+</div>
+<!-- Ficha 3 -->
+<div class="p-space-sm rounded bg-surface-container-low flex items-center justify-between gap-space-sm">
+<div class="min-w-0">
+<div class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Resolución 2284 de 2023 - Anexo Técnico</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant truncate">Manual Único de Glosas, Cód. Taxativo TA0201 y SO0101</div>
+</div>
+<span class="px-2 py-0.5 rounded bg-secondary-container/40 text-on-secondary-container font-mono-code text-mono-code font-bold shrink-0">
+              ✓ Verificada en corpus
+            </span>
+</div>
+<!-- Ficha 4 (Alerta) -->
+<div class="p-space-sm rounded bg-surface-container-low flex items-center justify-between gap-space-sm">
+<div class="min-w-0">
+<div class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Decreto 2423 de 1996 - Art. 48</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant truncate">Manual Tarifario SOAT (Estancias y derechos de sala)</div>
+</div>
+<span class="px-2 py-0.5 rounded bg-tertiary-fixed/60 text-on-tertiary-fixed font-mono-code text-mono-code font-bold shrink-0">
+              ⚠ Modificada / Verificar Circular
+            </span>
+</div>
+<!-- Ficha 5 (Derogada) -->
+<div class="p-space-sm rounded bg-surface-container-low flex items-center justify-between gap-space-sm">
+<div class="min-w-0">
+<div class="font-body-sm text-body-sm font-semibold text-on-surface truncate">Acuerdo 256 de 2001 - Art. 12</div>
+<div class="font-mono-code text-mono-code text-on-surface-variant truncate">Régimen tarifario anterior del CNSSS</div>
+</div>
+<span class="px-2 py-0.5 rounded bg-error-container text-on-error-container font-mono-code text-mono-code font-bold shrink-0">
+              ✕ Derogada expresamente por Res. 2284
+            </span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  function setDictamenState(state) {
+    const card = document.getElementById('dictamen-card');
+    const pill = document.getElementById('dictamen-pill');
+    const btnNoListo = document.getElementById('toggle-no-listo');
+    const btnListo = document.getElementById('toggle-listo');
+    const contentNoListo = document.getElementById('dictamen-content-no-listo');
+    const contentListo = document.getElementById('dictamen-content-listo');
+
+    if (state === 'listo') {
+      card.classList.remove('border-l-error');
+      card.classList.add('border-l-secondary');
+      
+      pill.className = 'px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container font-mono-code text-mono-code font-bold flex items-center gap-1';
+      pill.innerHTML = '<span class="material-symbols-outlined text-[15px]">verified</span> LISTO PARA RADICAR';
+      
+      btnNoListo.className = 'px-2.5 py-1 rounded text-on-surface-variant hover:text-on-surface';
+      btnListo.className = 'px-2.5 py-1 rounded bg-surface-container-lowest text-on-surface font-semibold shadow-xs';
+      
+      contentNoListo.classList.add('hidden');
+      contentListo.classList.remove('hidden');
+    } else {
+      card.classList.remove('border-l-secondary');
+      card.classList.add('border-l-error');
+      
+      pill.className = 'px-2.5 py-1 rounded bg-error-container text-on-error-container font-mono-code text-mono-code font-bold flex items-center gap-1';
+      pill.innerHTML = '<span class="material-symbols-outlined text-[15px]">cancel</span> NO LISTO PARA RADICAR';
+      
+      btnListo.className = 'px-2.5 py-1 rounded text-on-surface-variant hover:text-on-surface';
+      btnNoListo.className = 'px-2.5 py-1 rounded bg-surface-container-lowest text-on-surface font-semibold shadow-xs';
+      
+      contentListo.classList.add('hidden');
+      contentNoListo.classList.remove('hidden');
+    }
+  }
+</script></main></div></body></html>
