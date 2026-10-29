@@ -37,7 +37,24 @@ cambió ninguna regla: son decisiones de Yesid.
 - Los PDF de Y: los abre cualquier usuario con sesión, también el de consulta.
   Esas aperturas sí quedan en la auditoría.
 
+**P-154, el primer paso.** El motor ya aprende algo de las decisiones de la
+entidad (`app/services/aprendizaje_feedback.py`):
+- si la entidad levanta, el escrito que ganó pasa a modelo («Gold»);
+- si ratifica, se retira ese modelo.
+
+Pero eso solo pasa cuando alguien marca la decisión a mano, y la IA nunca ve
+qué ratificó la entidad ni por qué. Al subir la hoja de ratificadas, la glosa
+recibe el texto fijo de ratificada. El escrito que no le bastó a la entidad
+queda en las versiones (`dictamen_versiones`) o en la glosa inicial.
+
+Antes de cambiar lo que escribe la IA hay que ver cuántas ratificadas sirven
+para aprender: las que traen el motivo de la entidad y el escrito anterior.
+Para eso se dejó `tools\DIAGNOSTICO_RATIFICADAS.cmd`. Es de doble clic, con
+la sesión normal; solo cuenta y no saca datos de pacientes.
+
 #### PENDIENTE
+- **Correr `tools\DIAGNOSTICO_RATIFICADAS.cmd` en el PC** y traer lo que diga:
+  con eso se arma P-154.
 - **Lo que decide Yesid de los datos de pacientes:** P-158 y P-159.
 - **El caso real en el PC**, después del autodespliegue:
   1. entrar a `iaglosassinac.help`: debe salir el ingreso nuevo;

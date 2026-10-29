@@ -4820,6 +4820,10 @@ Claude; nada está aprobado.
   entidad y una causal que esa entidad ya ratificó, la IA reciba la respuesta
   que se le ratificó y el motivo, para no repetirla. Cambia lo que escribe la
   IA y cuesta probarlo con casos reales. *(29-10-2026 · chat · decide Yesid)*
+  → *Yesid, 29-10-2026: «SIGUE CON TODO». Primer paso, sin tocar lo que escribe
+  la IA: `tools\DIAGNOSTICO_RATIFICADAS.cmd` cuenta en el PC cuántas
+  ratificadas traen el motivo de la entidad y guardan el escrito que no le
+  bastó. Con esas cifras se arma lo que aprende el motor.*
 - **P-155 · El escrito clínico sin folio: ¿aviso o «No listo»?** *Mientras
   tanto:* la ficha avisa y ofrece volver a escribirlo, pero el veredicto no
   cambia. Con su orden, si el motor tenía los PDF de Y: y el escrito de una
