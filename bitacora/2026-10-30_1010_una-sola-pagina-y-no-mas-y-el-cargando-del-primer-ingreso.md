@@ -18,6 +18,19 @@ ESTOS BOTONES ESTEN EN». Quedó como PN-20 en `docs/DECISIONES_DEL_AUDITOR.md`.
   - una prueba armó a propósito un HTML al que le falta ese botón. Con el
     código de antes, la página se queda en «Cargando…», igual que en la foto
     de Yesid. Con el de ahora, abre con todo el menú.
+- **Comprobado en el motor de verdad** (15:31 UTC, después de abrir el PR).
+  Yesid mandó otra foto: «NADA SE QUEDO HAY». Era la versión de antes: arriba
+  todavía «Página de siempre», y el motor en vivo seguía en 6e05b16 (el
+  #1044), sin este arreglo.
+  - Medido con curl, el motor pide `no-cache`, pero Cloudflare le entrega al
+    navegador `max-age=14400` en cada .js y .css de `/static/`.
+  - Es decir: «guárdelo 4 horas sin preguntar».
+  - Por eso el navegador seguía con el JavaScript de antes del despliegue de
+    las 9:48 (hora del PC).
+  - Con la huella eso deja de importar: un archivo que cambia tiene otra
+    dirección.
+  - Mientras se despliega este arreglo, en el PC sirve Ctrl+Shift+R, que trae
+    todo de nuevo.
 - **Los tres arreglos:**
   - **La huella.** Cada página sale con la huella de cada .css y .js en su
     dirección (`/static/v2/v2-base.js?v=3f9a01c2d4`). La huella sale del
@@ -88,9 +101,11 @@ ESTOS BOTONES ESTEN EN». Quedó como PN-20 en `docs/DECISIONES_DEL_AUDITOR.md`.
   1. entrar con la clave y ver que abre de una, sin F5, con todo el menú;
   2. Glosas ADRES y Normatividad desde el menú;
   3. abrir un marcador viejo a `/clasica`, que debe quedar en la principal.
-- En el PC no se vio qué copia vieja tenía guardada el navegador de Yesid.
-  La causa sale del síntoma y de la prueba que lo reproduce: muy probable,
-  sin comprobar allá.
+- Las 4 horas de Cloudflare siguen puestas para todo `/static/`. Las
+  páginas principales ya no dependen de eso, por la huella. Si se quiere
+  quitar del todo, la opción «Browser Cache TTL: Respect Existing Headers»
+  está en el panel de Cloudflare, y la decide quien lo administre. No se
+  tocó.
 
 #### LO QUE SIGUE
 - Lo que diga Yesid de las fotos, y las preguntas que siguen abiertas (P-153

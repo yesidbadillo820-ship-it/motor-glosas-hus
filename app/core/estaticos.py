@@ -32,15 +32,21 @@ pasó a ser una sola (PR #1044), Yesid entró y la página se le quedó en
 «Cargando…», con medio menú, hasta que le dio F5. Era la misma mezcla, al
 revés de la cabecera azul: el HTML de una versión con el JavaScript de la
 otra. El JavaScript buscaba un botón que en ese HTML no estaba, y se paraba.
-Preguntar antes de usar la copia no alcanza cuando una de las dos respuestas
-viene de otra parte (el service worker con el motor reiniciándose, una
-pestaña que se quedó con la de antes).
+Preguntar antes de usar la copia no alcanza: se midió con curl ese mismo día
+(15:31 UTC, motor en 6e05b16). El motor manda `no-cache`, pero Cloudflare le
+entrega al navegador `Cache-Control: max-age=14400` en /static/v2/v2-base.js,
+/static/sinac-ds.css y /static/version-nueva.js (`cf-cache-status: MISS`).
+Es la «caché del navegador» de 4 horas de Cloudflare, que reemplaza un
+`no-cache` sin max-age. Así el navegador usa su copia de hasta 4 horas sin
+preguntar. /sw.js (no-store, max-age=0) sí pasa tal cual.
 
 Ahora las páginas salen con la huella de cada .css y .js en su dirección:
 `/static/v2/v2-base.js?v=3f9a01c2d4`. La huella sale del contenido del
 archivo, así que cambia solo cuando el archivo cambia. Una página nueva pide
 direcciones nuevas, que no están guardadas en ningún lado: o llega el
-archivo de su misma versión, o no llega ninguno. Nunca uno de antes.
+archivo de su misma versión, o no llega ninguno. Nunca uno de antes. Las 4
+horas de Cloudflare dejan de importar, porque solo valen para la misma
+dirección, y un archivo que no cambió puede seguir guardado sin riesgo.
 """
 
 from __future__ import annotations
