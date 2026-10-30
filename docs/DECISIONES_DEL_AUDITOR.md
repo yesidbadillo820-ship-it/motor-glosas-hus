@@ -3178,9 +3178,12 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       las citas de normas. No mira los folios contra los PDF: eso solo se ve
       al analizar. La ficha avisa que se calificó en lote. Si la revisión de
       citas no corre, la glosa queda sin calificar.
-    - **El escrito.** Va en párrafos de texto; el de formato es el PDF. Si la
-      glosa no lo tiene, sale el de sus conceptos o el de la última versión
-      guardada, y la ficha dice cuál es.
+    - **El escrito.** Si la glosa no lo tiene, sale el de sus conceptos o el de
+      la última versión guardada, y la ficha dice cuál es.
+      - *30-10-2026, más tarde:* primero salió en párrafos de texto, y Yesid:
+        «se daño el escrito vea comos sale todo feo». La tabla de arriba quedaba
+        partida renglón por renglón. → *Sin preguntar:* el escrito va con su
+        formato, en su marco, que toma el alto del escrito.
     - **El código.** Si no está guardado, se lee del escrito, pero solo si es
       un código del manual (RE9901, RE9502…).
     - **La búsqueda.** Si la ficha abierta no está entre lo buscado, se abre

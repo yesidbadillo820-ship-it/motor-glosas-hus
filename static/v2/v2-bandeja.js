@@ -606,11 +606,14 @@
           '</div></div>'
         : '') +
       // 30-10-2026, Yesid: «"El escrito" aparece vacío: muestra el escrito
-      // guardado». Va en párrafos de texto (el de formato es el PDF).
+      // guardado». El marco salía vacío cuando el escrito de la glosa no
+      // tenía texto: ahora el motor manda el guardado (el de la glosa, o el de
+      // sus conceptos, o su última versión) y lo dice. Va con su formato, en
+      // el marco: en párrafos de texto la tabla de arriba quedaba partida
+      // renglón por renglón («se daño el escrito vea comos sale todo feo»).
       (f.escrito.parrafos.length
         ? (f.escrito.fuente ? '<p class="fx-escrito-fuente">' + icono('alerta') + 'La glosa no tenía el escrito a la mano: este es el de ' + esc(f.escrito.fuente) + '.</p>' : '') +
-          '<div class="v2-escrito" id="fx-escrito" tabindex="0" aria-label="El escrito de respuesta">' +
-          f.escrito.parrafos.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>'
+          '<iframe class="v2-escrito" id="fx-escrito" title="El escrito de respuesta" sandbox="allow-same-origin"></iframe>'
         : V2.vacio('Todavía no hay escrito', 'Use «Responder en Analizar» para que el motor lo arme.')) +
       '</section>' +
       (V2.puedeEditar()
@@ -619,6 +622,21 @@
         : '') +
       '</article>';
 
+    var marcoEscrito = caja.querySelector('#fx-escrito');
+    if (marcoEscrito) {
+      // Sin «allow-scripts»: lo que traiga el escrito no corre. Con
+      // «allow-same-origin» la ficha puede medirlo y darle su alto.
+      marcoEscrito.onload = function () {
+        try {
+          var alto = marcoEscrito.contentDocument.documentElement.scrollHeight;
+          marcoEscrito.style.height = Math.min(Math.max(alto + 4, 420), 900) + 'px';
+        } catch (e) {}
+      };
+      marcoEscrito.srcdoc =
+        '<!DOCTYPE html><html lang="es" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate">' +
+        '<style>body{font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.55;color:#131b2e;background:#fff;margin:16px}</style></head><body>' +
+        f.escrito.html + '</body></html>';
+    }
     V2.pintarIconos(caja);
     activarAcciones(cont, caja, f);
     var botonDoc = caja.querySelector('#fx-documento');

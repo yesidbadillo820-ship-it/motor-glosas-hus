@@ -756,13 +756,10 @@ def la_prueba_del_escrito(texto: str, codigos: list) -> dict:
 
 
 def parrafos_del_escrito(html: Optional[str]) -> list[str]:
-    """El escrito en párrafos de texto, para leerlo en la ficha (30-10-2026).
-
-    Yesid: «"El escrito" aparece vacío: muestra el escrito guardado». Antes
-    iba en un marco con el HTML tal cual, y lo que el escrito guardado traía
-    para la página de siempre (estilos, cajas) no se veía en el marco. En
-    texto, escapado por la pantalla, el escrito se lee siempre. El de formato
-    sigue en «PDF»."""
+    """El escrito en párrafos de texto (30-10-2026): dice si el escrito tiene
+    algo que leer. La ficha lo muestra con su formato, en su marco: en
+    párrafos, la tabla de arriba quedaba partida renglón por renglón (Yesid:
+    «se daño el escrito vea comos sale todo feo»)."""
     t = re.sub(r"(?is)<(script|style|head|title)[^>]*>.*?</\1>", " ", html or "")
     t = re.sub(r"(?i)<br\s*/?>", "\n", t)
     t = re.sub(r"(?i)</(p|div|tr|li|h[1-6]|table|blockquote|section|ul|ol)\s*>", "\n", t)
