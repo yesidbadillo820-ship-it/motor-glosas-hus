@@ -64,6 +64,21 @@
     return document.getElementById('v2-marcos');
   }
 
+  // Lo que se le dice a la de adentro del aspecto: el modo oscuro y el tema
+  // de temporada ('halloween', 'navidad'… o '' si no va ninguno).
+  function aspecto() {
+    var clave = '';
+    try {
+      if (window._temaFestivoActual && typeof _claveDelTema === 'function') clave = _claveDelTema(window._temaFestivoActual);
+    } catch (e) {}
+    return { oscuro: document.body.classList.contains('dark'), festivo: clave };
+  }
+  function avisarAspecto() {
+    Object.keys(estado).forEach(function (m) {
+      if (estado[m].listo) avisar(m, 'tema', aspecto());
+    });
+  }
+
   function avisar(marco, tipo, datos) {
     var e = estado[marco];
     if (!e || !e.el || !e.el.contentWindow) return;
@@ -130,7 +145,7 @@
     esconder();
   }
 
-  V2.marcos = { mostrar: mostrar, esconder: esconder, cerrarTodos: cerrarTodos, DE_SIEMPRE: DE_SIEMPRE };
+  V2.marcos = { mostrar: mostrar, esconder: esconder, cerrarTodos: cerrarTodos, avisarAspecto: avisarAspecto, DE_SIEMPRE: DE_SIEMPRE };
 
   // Lo que dice la página de adentro.
   window.addEventListener('message', function (ev) {
@@ -145,7 +160,7 @@
     if (m.tipo === 'lista') {
       var e = estado[marco];
       e.listo = true;
-      avisar(marco, 'tema', { oscuro: document.body.classList.contains('dark') });
+      avisar(marco, 'tema', aspecto());
       if (e.pendiente) {
         avisar(marco, e.pendiente[0], e.pendiente[1]);
         e.pendiente = null;
@@ -196,9 +211,7 @@
     var oscuro = document.body.classList.contains('dark');
     if (oscuro === oscuroAntes) return;
     oscuroAntes = oscuro;
-    Object.keys(estado).forEach(function (m) {
-      if (estado[m].listo) avisar(m, 'tema', { oscuro: oscuro });
-    });
+    avisarAspecto();
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   // Las pantallas: una por cada una de la página de siempre, y la recepción.

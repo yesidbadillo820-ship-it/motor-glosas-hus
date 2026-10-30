@@ -278,11 +278,33 @@ def test_adentro_no_se_pierden_las_herramientas_de_la_barra():
         assert repetido in escondido, repetido
 
 
-def test_adentro_no_se_pone_ni_se_guarda_el_tema_de_temporada():
-    """?festivo=off lo guardaría para siempre en el navegador del auditor."""
-    bloque = FESTIVOS[FESTIVOS.index("function _temaFestivoDeLaPagina") :][:500]
-    assert "if(window.EMBEBIDA && window.EMBEBIDA.activa) return null;" in bloque
-    assert bloque.index("return null;") < bloque.index("localStorage")
+def test_adentro_va_el_mismo_tema_de_temporada_y_no_se_guarda_nada():
+    """30-10-2026, Yesid: «en analizar glosa se quita el tema de halloween».
+    Adentro va el mismo tema que afuera, decidido con lo guardado y la fecha,
+    sin mirar la dirección del marco y sin guardar nada (?festivo=off lo
+    apagaría para siempre en el navegador del auditor)."""
+    bloque = FESTIVOS[FESTIVOS.index("function _temaFestivoDeLaPagina") :][:900]
+    adentro = "if(window.EMBEBIDA && window.EMBEBIDA.activa) return _elegirTemaFestivo('', guardado).tema;"
+    assert adentro in bloque
+    assert bloque.index(adentro) < bloque.index("localStorage.setItem")
+    assert bloque.index(adentro) < bloque.index("window.location.search")
+    # Adentro no van el aviso de arriba ni la lluvia: los lleva la de afuera.
+    mostrar = CLASICA[CLASICA.index("function _mostrarTemaFestivo(tema){") :][:700]
+    assert mostrar.index("EMBEBIDA.activa") < mostrar.index("_mostrarBannerFestivoGlobal(tema)")
+    # La luna, los murciélagos y las telarañas ya están en la cabecera de afuera.
+    assert "html.embebida[data-skin] #app > header::before" in CLASICA
+    assert (
+        "html.embebida .disfraz-adornos,html.embebida .disfraz-menu{display:none!important}"
+        in CLASICA
+    )
+
+
+def test_el_tema_de_adentro_sigue_al_de_afuera():
+    """Si afuera se quita el tema (o se cambia), adentro también."""
+    assert "api.alCambiarTemporada(d.festivo)" in PUENTE
+    assert "EMBEBIDA.alCambiarTemporada = function(clave){" in CLASICA
+    assert "return { oscuro: document.body.classList.contains('dark'), festivo: clave };" in MARCOS
+    assert "if (V2.marcos && V2.marcos.avisarAspecto) V2.marcos.avisarAspecto();" in V2_BASE
 
 
 def test_responder_no_le_quita_a_la_de_siempre_que_esta_adentro():
@@ -414,6 +436,34 @@ const salida = { errores: [] };
 
   salida.caminos = Array.from(new Set(caminos));
 
+  // EL TEMA DE TEMPORADA ADENTRO (30-10). Con Halloween puesto afuera,
+  // Analizar lo lleva adentro, sin la luna repetida y sin guardar nada.
+  const c0 = await nav.newContext({ viewport: { width: 1280, height: 800 } });
+  const p0 = await c0.newPage();
+  await p0.goto(BASE + '/?festivo=halloween');
+  await p0.evaluate(([t, n, rol]) => {
+    localStorage.setItem('hus_token', t); localStorage.setItem('hus_user', n); localStorage.setItem('hus_rol', rol);
+    localStorage.setItem('hus_onboarding_visto', '1');
+  }, [s.access_token, s.nombre, s.rol]);
+  await p0.goto(BASE + '/?p=tema#/analizar');
+  const m0 = p0.frameLocator('#v2-marcos iframe[data-marco="clasica"]');
+  await m0.locator('#p-analizar').waitFor({ state: 'visible', timeout: 60000 });
+  const f0 = p0.frames().find((x) => x.url().includes('/clasica?embebida=1'));
+  await f0.waitForFunction(() => document.documentElement.dataset.skin === 'halloween', null, { timeout: 10000 });
+  salida.temaAdentro = await f0.evaluate(() => ({
+    skin: document.documentElement.dataset.skin || '',
+    luna: getComputedStyle(document.querySelector('#app > header'), '::before').display,
+    aviso: !!document.querySelector('#banner-festivo-global:not([style*="none"])') && getComputedStyle(document.getElementById('banner-festivo-global')).display !== 'none',
+    guardado: localStorage.getItem('_festivo_override'),
+  }));
+  // Afuera se quita el tema: adentro sigue a la de afuera. (El 30-10 se va;
+  // otro día era una vista previa y vuelve el de la fecha, como afuera.)
+  await p0.click('#banner-festivo-global .bf-boton');
+  const afuera = await p0.evaluate(() => document.documentElement.dataset.skin || '');
+  await f0.waitForFunction((x) => (document.documentElement.dataset.skin || '') === x, afuera, { timeout: 10000 });
+  salida.temaQuitado = { afuera, adentro: await f0.evaluate(() => document.documentElement.dataset.skin || '') };
+  await c0.close();
+
   // EL «CARGANDO…» DEL 30-10. Un HTML al que le falta lo que el JavaScript
   // busca (la mezcla de versiones): la página abre igual, con todo el menú.
   const sesionDe = async (c) => {
@@ -509,6 +559,17 @@ def test_en_el_navegador_las_dos_solas_llevan_a_la_principal(en_el_navegador):
     assert s["clasicaSola"] == "/#/vencimientos"
     assert s["recepcionSola"] == "/#/importar-recepcion"
     assert s["sinHuella"] == [], "cada .css y .js lleva su huella"
+
+
+def test_en_el_navegador_el_tema_de_temporada_llega_adentro(en_el_navegador):
+    """30-10-2026: «en analizar glosa se quita el tema de halloween»."""
+    t = en_el_navegador["temaAdentro"]
+    assert t["skin"] == "halloween"
+    assert t["luna"] == "none", "la luna ya está en la cabecera de afuera"
+    assert t["aviso"] is False, "el aviso de arriba lo lleva la de afuera"
+    assert t["guardado"] == "halloween", "adentro no se guarda nada distinto"
+    q = en_el_navegador["temaQuitado"]
+    assert q["adentro"] == q["afuera"] != "halloween", q
 
 
 def test_en_el_navegador_no_se_queda_en_cargando(en_el_navegador):

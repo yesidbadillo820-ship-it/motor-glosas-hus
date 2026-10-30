@@ -3133,6 +3133,60 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       es como las pide la principal para su marco. Nadie llega ahí con un
       enlace.
   *(30-10-2026 · chat de ese día · `app/api/routers/pwa.py`, `static/v2.html`)*
+- **PN-21 · El tema de temporada también adentro.** Sus palabras, con las
+  fotos de Analizar, la recepción, Objeciones y Conciliación: «en analizar
+  glosa se quita el tema de halloween». → *Sin preguntar:* las pantallas de
+  siempre que van dentro de la principal llevan el mismo tema que afuera.
+  Si afuera se quita, adentro también.
+  - *Lo propuso Claude:*
+    - **Lo que no se repite.** Adentro no van la luna, los murciélagos ni el
+      letrero de arriba, porque ya están en la cabecera de afuera.
+    - **Lo que no se guarda.** Adentro no se guarda nada en el navegador.
+    - **La recepción** no lleva tema todavía.
+  *(30-10-2026 · chat de ese día · `static/temas-festivos.js`, `static/index.html`)*
+- **PN-22 · La bandeja, corregida.** Sus palabras: «Revisé la bandeja.
+  Corrige: (1) el documento del paciente va oculto, menos los últimos 4
+  dígitos, en la lista y en la ficha; (2) los contadores Listas/No listas
+  sirven poco porque casi todo está "sin calificar": agrega una forma de
+  calificar en lote las que ya tienen escrito, sin llamar a la IA, y que "Sin
+  calificar" muestre su número; (3) "Vencen en ≤ 3 días" (1.972), las
+  "críticas" del Inicio (3151) y Vencimientos (3778) deben salir de una sola
+  regla; (4) "El escrito" aparece vacío: muestra el escrito guardado; (5)
+  "Código de respuesta: Sin dato": muéstralo o di dónde se escoge; (6) en la
+  lista, el nombre corto de la entidad». → *Sin preguntar:*
+  1. **El documento.** Sale con los últimos 4 dígitos, también el leído del
+     RIPS o de la factura. El motor lo tapa antes de mandarlo a la pantalla.
+  2. **Calificar en lote, sin IA.** Está en la pestaña «Sin calificar», que
+     ya trae su número.
+  3. **Una sola regla de vencimiento** para la bandeja, el Inicio,
+     Vencimientos, el aviso de Analizar y el saludo.
+  4. **El escrito guardado se lee en la ficha.**
+  5. **El código de respuesta.** Sale con su significado y de dónde salió.
+     Si no hay, la ficha dice dónde se pone: Analizar glosa.
+  6. **La lista** lleva el nombre corto de la entidad.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **La regla de vencimiento:**
+      - es la tabla del área que ya usaba Vencimientos: crítica a 2 días
+        hábiles o menos (VENCIMIENTOS_DIAS_CRITICA);
+      - cuenta también la glosa respondida que no se ha radicado en la EPS;
+      - no cuenta las duplicadas ocultas.
+
+      La bandeja usaba 3 días y dejaba por fuera la respondida. Por eso la
+      pestaña dice ahora «≤ 2 días». Si prefiere 3, se cambia ese valor y
+      cambian todas a la vez.
+    - **Lo que mira el lote.** Las marcas que el motor dejó en el escrito y
+      las citas de normas. No mira los folios contra los PDF: eso solo se ve
+      al analizar. La ficha avisa que se calificó en lote. Si la revisión de
+      citas no corre, la glosa queda sin calificar.
+    - **El escrito.** Va en párrafos de texto; el de formato es el PDF. Si la
+      glosa no lo tiene, sale el de sus conceptos o el de la última versión
+      guardada, y la ficha dice cuál es.
+    - **El código.** Si no está guardado, se lee del escrito, pero solo si es
+      un código del manual (RE9901, RE9502…).
+    - **La búsqueda.** Si la ficha abierta no está entre lo buscado, se abre
+      la primera de lo buscado. En la foto de Yesid, la lista mostraba la
+      HUS0000561312 y la ficha era la HUS0000542049.
+  *(30-10-2026 · chat de ese día · `app/services/bandeja_glosas.py`, `static/v2/v2-bandeja.js`)*
 
 ### Ya no se hace (cambiado después)
 

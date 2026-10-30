@@ -117,7 +117,12 @@ class TestQueVaEnRojo:
     def test_sin_dato_no_es_critica(self):
         assert es_critica(None) is False
 
-    def test_el_umbral_por_defecto_es_tres(self):
+    def test_el_umbral_es_el_de_la_tabla_del_area(self, monkeypatch):
+        """30-10-2026: una sola regla con Vencimientos (Yesid: «deben salir de
+        una sola regla»). Antes este módulo tenía el suyo, 3 días."""
+        monkeypatch.delenv("VENCIMIENTOS_DIAS_CRITICA", raising=False)
+        assert umbral_critico() == 2
+        monkeypatch.setenv("VENCIMIENTOS_DIAS_CRITICA", "3")
         assert umbral_critico() == 3
 
 

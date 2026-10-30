@@ -145,6 +145,10 @@ class GlosaRecord(Base):
     veredicto_soportes = Column(Text, nullable=True)  # JSON: SoportesCitados (MP-13)
     veredicto_en = Column(DateTime(timezone=True), nullable=True)
     veredicto_huella = Column(String(64), nullable=True)  # sha256 del escrito calificado
+    # 30-10-2026: cómo se calificó. Vacío = al analizar (con todo lo que el
+    # motor leyó); «LOTE_SIN_IA» = después, sobre el escrito guardado, sin IA
+    # y sin los PDF (`veredicto_guardado.calificar_sin_ia`).
+    veredicto_origen = Column(String(20), nullable=True)
 
     __table_args__ = (
         Index("ix_historial_alertas", "dias_restantes", "estado"),

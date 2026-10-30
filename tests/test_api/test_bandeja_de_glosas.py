@@ -368,7 +368,7 @@ def test_lo_glosado_por_entidad_para_las_barras_de_inicio(como, db_session):
 def test_las_cifras_de_inicio_salen_de_la_misma_regla_de_la_bandeja(como, db_session, monkeypatch):
     """Las tarjetas de Inicio: abiertas, por vencer (con el plazo vivo de
     Vencimientos), listas y no listas. Lo cerrado y lo ajeno no cuenta."""
-    monkeypatch.delenv("VENCIMIENTOS_UMBRAL_CRITICO", raising=False)
+    monkeypatch.delenv("VENCIMIENTOS_DIAS_CRITICA", raising=False)
     sin_fechas = dict(fecha_recepcion=None, fecha_radicacion_factura=None)
     _glosa(db_session, valor_objetado=100, dias_restantes=0, **sin_fechas)  # vencida
     _glosa(
@@ -415,7 +415,8 @@ def test_las_cifras_de_inicio_salen_de_la_misma_regla_de_la_bandeja(como, db_ses
         "valor": 300,
         "vencidas": 1,
         "valor_vencidas": 100,
-        "umbral_dias": 3,
+        # La tabla del área, la misma de Vencimientos (30-10-2026: una sola regla).
+        "umbral_dias": 2,
     }
     assert d["listas"] == {"glosas": 1, "valor": 200}
     assert d["no_listas"] == {"glosas": 1, "valor": 400}
@@ -682,10 +683,11 @@ def test_si_el_escrito_cambio_no_se_usan_las_paginas_de_antes(como, db_session, 
 
 
 def test_la_lista_filtra_por_causal_y_por_lo_que_vence(como, db_session, monkeypatch):
-    """«Vencen en ≤ 3 días» cuenta igual que la tarjeta de Inicio."""
+    """«Vencen en ≤ 2 días» cuenta igual que la tarjeta de Inicio (hasta el
+    30-10-2026 eran 3; desde ese día, la tabla del área, como Vencimientos)."""
     from datetime import datetime
 
-    monkeypatch.delenv("VENCIMIENTOS_UMBRAL_CRITICO", raising=False)
+    monkeypatch.delenv("VENCIMIENTOS_DIAS_CRITICA", raising=False)
     ta = _glosa(db_session, codigo_glosa="TA0201", fecha_recepcion=datetime(2020, 1, 2))
     so = _glosa(
         db_session, factura="HUS0000999141", codigo_glosa=None, fecha_recepcion=datetime.now()
@@ -754,7 +756,9 @@ def test_el_documento_del_paciente_sale_del_rips(como, db_session, monkeypatch, 
     g = _glosa(db_session)
     monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso(_rips(tmp_path)))
     d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/documento").json()
-    assert d["documento"] == "CC 1098765432" and d["fuente"].startswith("RIPS_")
+    # Tapado, con los últimos 4 dígitos (Yesid, 30-10-2026; Ley 1581/2012).
+    assert d["documento"] == "CC ••••5432" and d["fuente"].startswith("RIPS_")
+    assert "1098765432" not in str(d)
     assert db_session.query(AuditLogRecord).filter_by(accion="VER_DOCUMENTO_PACIENTE").count() == 1
     assert como(CONSULTA).get(f"/bandeja-glosas/{g.id}/documento").status_code == 403
     ajena = _glosa(
@@ -859,7 +863,7 @@ def test_el_paciente_que_no_trae_la_hoja_sale_de_la_factura(
     monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso(_fev(tmp_path)))
     d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/paciente").json()
     assert d["nombre"] == "CARMEN ROSA VILLAMIZAR DURAN"
-    assert d["documentos"] == ["CC 63000222"] and d["guardado"] is True
+    assert d["documentos"] == ["CC ••••0222"] and d["guardado"] is True
     assert d["fuente"] == "FEV_900006037_HUS0000999101.pdf"
     db_session.refresh(g)
     assert g.paciente == "CARMEN ROSA VILLAMIZAR DURAN"
@@ -917,3 +921,202 @@ def test_el_aviso_del_escrito_que_no_dice_donde_esta_la_prueba(como, db_session)
     assert prueba(pagina) == {"aplica": True, "cita": True}
     assert prueba(tarifa) == {"aplica": False, "cita": None}
     assert prueba(sin_escrito) == {"aplica": False, "cita": None}
+
+
+# ── La revisión de Yesid del 30-10-2026, punto por punto ─────────────────
+# «Revisé la bandeja. Corrige: (1) el documento del paciente va oculto, menos
+# los últimos 4 dígitos, en la lista y en la ficha; (2) […] agrega una forma de
+# calificar en lote las que ya tienen escrito, sin llamar a la IA, y que «Sin
+# calificar» muestre su número; (3) «Vencen en ≤ 3 días» (1.972), las
+# «críticas» del Inicio (3151) y Vencimientos (3778) deben salir de una sola
+# regla; (4) «El escrito» aparece vacío: muestra el escrito guardado; (5)
+# «Código de respuesta: Sin dato»: muéstralo o di dónde se escoge; (6) en la
+# lista, el nombre corto de la entidad.»
+
+
+def test_1_el_documento_del_paciente_sale_tapado_en_la_lista_y_en_la_ficha(como, db_session):
+    g = _glosa(db_session, paciente="ANA MATEUS DE DIAZ CC 28203834")
+    fila = como(GESTOR).get("/bandeja-glosas").json()["items"][0]
+    assert fila["paciente"] == "ANA MATEUS DE DIAZ CC ••••3834"
+    caso = como(GESTOR).get(f"/bandeja-glosas/{g.id}").json()["caso"]
+    assert caso["paciente"] == "ANA MATEUS DE DIAZ CC ••••3834"
+    # La factura y el NIT no son documentos del paciente: no se tapan.
+    from app.services.bandeja_glosas import ocultar_documento
+
+    assert ocultar_documento("HUS0000549506 NIT 900.006.037-4") == "HUS0000549506 NIT 900.006.037-4"
+    assert ocultar_documento("CC 1.098.765.432") == "CC ••••5432"
+
+
+def test_2_sin_calificar_muestra_su_numero(como, db_session):
+    _glosa(db_session, factura="HUS0000999201", dictamen="<p>Escrito guardado.</p>")
+    _glosa(db_session, factura="HUS0000999202")  # sin escrito
+    _glosa(
+        db_session,
+        factura="HUS0000999203",
+        dictamen="<p>x</p>",
+        veredicto_radicar="LISTO",
+        veredicto_huella=veredicto_guardado.huella("<p>x</p>"),
+    )
+    d = como(GESTOR).get("/bandeja-glosas/resumen").json()
+    assert d["sin_calificar"] == {"glosas": 2, "valor": 300000, "con_escrito": 1}
+
+
+def test_2_calificar_en_lote_sin_ia(como, db_session, monkeypatch):
+    """LISTO / NO LISTO con las marcas del escrito y la revisión de citas, sin
+    IA. Queda marcado como calificado en lote, y la ficha lo dice."""
+    import app.services.citation_verifier as cv
+
+    monkeypatch.setattr(
+        cv, "verificar_citas", lambda d, eps=None, **k: {"issues": [], "verificado": True}
+    )
+
+    def _no_hay_ia(*a, **k):
+        raise AssertionError("calificar en lote no llama a la IA")
+
+    import app.services.glosa_service as gs
+
+    monkeypatch.setattr(gs, "llamar_ia", _no_hay_ia, raising=False)
+    limpio = _glosa(db_session, factura="HUS0000999211", dictamen="<p>El escrito defiende.</p>")
+    bloqueado = _glosa(
+        db_session,
+        factura="HUS0000999212",
+        dictamen="<p>NO SE IDENTIFICÓ LA ENTIDAD PAGADORA. Escrito.</p>",
+    )
+    vacio = _glosa(db_session, factura="HUS0000999213", dictamen="<p>&nbsp;</p>")
+    sin_escrito = _glosa(db_session, factura="HUS0000999214")
+    ajena = _glosa(
+        db_session,
+        factura="HUS0000999215",
+        dictamen="<p>De otra gestora.</p>",
+        auditor_email=OTRO["email"],
+        gestor_nombre="Gestora Dos",
+    )
+    assert como(CONSULTA).post("/bandeja-glosas/calificar-sin-ia").status_code == 403
+    r = como(GESTOR).post("/bandeja-glosas/calificar-sin-ia")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert (d["revisadas"], d["listas"], d["no_listas"], d["sin_calificar"]) == (3, 1, 1, 1)
+    assert d["quedan"] == 0 and d["alcance"] == "mias"
+    for g in (limpio, bloqueado, vacio, sin_escrito, ajena):
+        db_session.refresh(g)
+    assert limpio.veredicto_radicar == "LISTO" and limpio.veredicto_origen == "LOTE_SIN_IA"
+    assert bloqueado.veredicto_radicar == "NO_LISTO"
+    assert vacio.veredicto_radicar is None and sin_escrito.veredicto_radicar is None
+    assert ajena.veredicto_radicar is None, "el gestor califica solo lo suyo"
+    ficha = como(GESTOR).get(f"/bandeja-glosas/{limpio.id}").json()
+    assert ficha["veredicto"]["estado"] == "LISTO"
+    assert ficha["veredicto"]["origen"] == "LOTE_SIN_IA"
+    auditoria = db_session.query(AuditLogRecord).filter_by(accion="CALIFICAR_SIN_IA").all()
+    assert len(auditoria) == 1 and "listas=1" in auditoria[0].detalle
+    # La que no se pudo calificar no vuelve a salir: la vuelta siguiente sigue
+    # desde donde quedó.
+    otra = como(GESTOR).post(f"/bandeja-glosas/calificar-sin-ia?despues_de={d['ultimo_id']}")
+    assert otra.json()["revisadas"] == 0
+
+
+def test_2_sin_la_revision_de_citas_no_se_califica(como, db_session, monkeypatch):
+    """Un LISTO adivinado es peor que un «sin calificar»."""
+    import app.services.citation_verifier as cv
+
+    monkeypatch.setattr(cv, "verificar_citas", lambda d, eps=None, **k: {"verificado": False})
+    g = _glosa(db_session, dictamen="<p>El escrito defiende.</p>")
+    d = como(GESTOR).post("/bandeja-glosas/calificar-sin-ia").json()
+    assert d["sin_calificar"] == 1 and d["listas"] == 0
+    db_session.refresh(g)
+    assert g.veredicto_radicar is None
+
+
+def test_3_vencen_pronto_inicio_y_vencimientos_salen_de_una_sola_regla(
+    como, db_session, monkeypatch
+):
+    """La tabla del área (crítica a 2 días) y lo que está en juego: también la
+    respondida sin radicar; no la radicada en la EPS, ni la resuelta, ni la
+    duplicada oculta."""
+    monkeypatch.delenv("VENCIMIENTOS_DIAS_CRITICA", raising=False)
+    sin_fechas = dict(fecha_recepcion=None, fecha_radicacion_factura=None)
+    _glosa(db_session, factura="HUS0000999221", dias_restantes=0, **sin_fechas)
+    _glosa(db_session, factura="HUS0000999222", dias_restantes=2, **sin_fechas)
+    _glosa(db_session, factura="HUS0000999223", dias_restantes=3, **sin_fechas)  # no
+    _glosa(  # respondida y sin radicar: el plazo sigue corriendo
+        db_session,
+        factura="HUS0000999224",
+        dias_restantes=1,
+        workflow_state="RESPONDIDA",
+        estado="RESPONDIDA",
+        **sin_fechas,
+    )
+    _glosa(  # ya en el portal de la EPS: el reloj del hospital se detuvo
+        db_session,
+        factura="HUS0000999225",
+        dias_restantes=1,
+        workflow_state="RADICADA_EN_EPS",
+        **sin_fechas,
+    )
+    _glosa(db_session, factura="HUS0000999226", dias_restantes=1, estado="LEVANTADA", **sin_fechas)
+    _glosa(
+        db_session,
+        factura="HUS0000999227",
+        dias_restantes=1,
+        estado="DUPLICADA_OCULTA",
+        **sin_fechas,
+    )
+    resumen = como(COORDINACION).get("/bandeja-glosas/resumen?alcance=todas").json()
+    assert resumen["por_vencer"]["glosas"] == 3 and resumen["por_vencer"]["umbral_dias"] == 2
+    lista = como(COORDINACION).get("/bandeja-glosas?alcance=todas&vista=todas&vence=true").json()
+    assert lista["total"] == 3
+    tablero = como(COORDINACION).get("/alertas/vencimientos").json()
+    conteos = tablero["conteos"]
+    assert conteos["VENCIDA"] + conteos["CRITICA"] == 3, tablero
+
+
+def test_4_el_escrito_guardado_se_lee_en_la_ficha(como, db_session):
+    from app.models.db import DictamenVersionRecord
+
+    g = _glosa(
+        db_session, dictamen="<div><p>Primer párrafo.</p><p>Segundo <b>párrafo</b>.</p></div>"
+    )
+    escrito = como(GESTOR).get(f"/bandeja-glosas/{g.id}").json()["escrito"]
+    assert escrito["parrafos"] == ["Primer párrafo.", "Segundo párrafo ."]
+    assert escrito["fuente"] is None
+    # La glosa sin escrito guardado: el de la última versión, diciendo cuál.
+    vacia = _glosa(db_session, factura="HUS0000999231", dictamen="<p></p>")
+    db_session.add(
+        DictamenVersionRecord(
+            glosa_id=vacia.id, dictamen_html="<p>Versión guardada.</p>", accion="CREAR"
+        )
+    )
+    db_session.commit()
+    escrito = como(GESTOR).get(f"/bandeja-glosas/{vacia.id}").json()["escrito"]
+    assert escrito["parrafos"] == ["Versión guardada."]
+    assert escrito["fuente"].startswith("la versión guardada del")
+    # Sin nada guardado en ninguna parte: vacío, sin inventar.
+    nada = _glosa(db_session, factura="HUS0000999232")
+    escrito = como(GESTOR).get(f"/bandeja-glosas/{nada.id}").json()["escrito"]
+    assert escrito["parrafos"] == [] and escrito["html"] == ""
+
+
+def test_5_el_codigo_de_respuesta_dice_de_donde_sale(como, db_session):
+    guardado = _glosa(db_session, codigo_respuesta="RE9502", dictamen="<p>Escrito RE9901.</p>")
+    caso = como(GESTOR).get(f"/bandeja-glosas/{guardado.id}").json()["caso"]
+    assert caso["codigo_respuesta"] == "RE9502"
+    assert caso["codigo_respuesta_fuente"] == "guardado con la glosa"
+    assert "extemporánea" in caso["codigo_respuesta_significado"]
+    del_escrito = _glosa(
+        db_session, factura="HUS0000999241", dictamen="<p>ESTADO: RESPUESTA RE9901</p>"
+    )
+    caso = como(GESTOR).get(f"/bandeja-glosas/{del_escrito.id}").json()["caso"]
+    assert (caso["codigo_respuesta"], caso["codigo_respuesta_fuente"]) == (
+        "RE9901",
+        "leído del escrito",
+    )
+    # Un «RE» que no es del manual no se toma por código.
+    nada = _glosa(db_session, factura="HUS0000999242", dictamen="<p>Ver RE2284 y RE0000.</p>")
+    caso = como(GESTOR).get(f"/bandeja-glosas/{nada.id}").json()["caso"]
+    assert caso["codigo_respuesta"] is None and caso["codigo_respuesta_fuente"] is None
+
+
+def test_6_la_lista_trae_el_nombre_corto_de_la_entidad(como, db_session):
+    _glosa(db_session, eps="DIRECCION DE SANIDAD EJERCITO - DISPENSARIO MEDICO BUCARAMANGA")
+    fila = como(GESTOR).get("/bandeja-glosas").json()["items"][0]
+    assert fila["entidad_corta"] == "DISPENSARIO MEDICO BUCARAMANGA"
+    assert fila["entidad"].startswith("DIRECCION DE SANIDAD")

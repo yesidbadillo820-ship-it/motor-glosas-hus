@@ -68,9 +68,11 @@
     }
   });
 
-  // El modo oscuro sigue al de la página nueva (los dos guardan «dark»).
+  // El modo oscuro sigue al de la página nueva (los dos guardan «dark»), y
+  // el tema de temporada también (30-10-2026), si la página sabe ponerlo.
   api.alRecibir('tema', function (d) {
     if (document.body) document.body.classList.toggle('dark', !!d.oscuro);
+    if (typeof d.festivo === 'string' && typeof api.alCambiarTemporada === 'function') api.alCambiarTemporada(d.festivo);
   });
 
   // Un enlace a otra página del motor no se abre dentro del marco: quedaría

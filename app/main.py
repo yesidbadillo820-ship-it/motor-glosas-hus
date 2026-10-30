@@ -441,6 +441,8 @@ async def lifespan(app: FastAPI):
         ("veredicto_soportes", "TEXT"),
         ("veredicto_en", "TIMESTAMP WITH TIME ZONE"),
         ("veredicto_huella", "VARCHAR(64)"),
+        # Cómo se calificó (30-10-2026): vacío al analizar, LOTE_SIN_IA después.
+        ("veredicto_origen", "VARCHAR(20)"),
     ]
     for col_name, col_ddl in _HISTORIAL_MISSING_COLUMNS:
         try:

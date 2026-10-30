@@ -906,6 +906,8 @@
       _ponerAdornosDelDisfraz(skin, [['disfraz-adornos', '#app > header', 'disfraz-adornos', _ADORNOS_DISFRAZ]]);
     }
     letrero(tema);
+    // Las pantallas de adentro llevan el mismo tema (v2-embebidas.js).
+    if (V2.marcos && V2.marcos.avisarAspecto) V2.marcos.avisarAspecto();
   }
   function letrero(tema, nota) {
     var b = document.getElementById('banner-festivo-global');
