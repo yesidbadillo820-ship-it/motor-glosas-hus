@@ -47,10 +47,14 @@ ENCABEZADOS = [
 ]
 
 
-def _acta(tmp_path: Path, renglones: list[tuple[str, int, int, int | None]]) -> Path:
-    """renglones: (factura, glosa, acepta, nota anotada a la derecha o None).
-    Misma anatomía del acta 910: encabezado en la fila 4 desde la columna C, y
-    la nota cuatro columnas después de la última del formato."""
+def _acta(
+    tmp_path: Path,
+    renglones: list[tuple],
+    columna_con_titulo: tuple[str, object] | None = None,
+) -> Path:
+    """renglones: (factura, glosa, acepta, nota anotada a la derecha o None
+    [, texto de la conciliación]). Misma anatomía del acta 910: encabezado en
+    la fila 4 desde la columna C, y la nota en AA, sin título."""
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "ACTA"
@@ -62,12 +66,18 @@ def _acta(tmp_path: Path, renglones: list[tuple[str, int, int, int | None]]) -> 
     ws["V2"] = "910"
     for j, et in enumerate(ENCABEZADOS, start=3):
         ws.cell(row=4, column=j, value=et)
-    for i, (fac, glosa, acepta, nota) in enumerate(renglones, start=1):
+    if columna_con_titulo is not None:
+        ws.cell(row=4, column=25, value=columna_con_titulo[0])
+    for i, renglon in enumerate(renglones, start=1):
+        fac, glosa, acepta, nota = renglon[:4]
+        texto = renglon[4] if len(renglon) > 4 else "EN CONCILIACION LA ESE HUS ACEPTA"
         fila = 4 + i
         valores = [i, "AR005075", fac, "2026-05-12", "ADMINISTRATIVO", "TARIFAS", "TA0801"]
-        valores += ["SE GLOSA MVC", 1_000_000, glosa, glosa, acepta, glosa - acepta, 0, "ACEPTA"]
+        valores += ["SE GLOSA MVC", 1_000_000, glosa, glosa, acepta, glosa - acepta, 0, texto]
         for j, v in enumerate(valores, start=3):
             ws.cell(row=fila, column=j, value=v)
+        if columna_con_titulo is not None:
+            ws.cell(row=fila, column=25, value=columna_con_titulo[1])
         if nota is not None:
             ws.cell(row=fila, column=27, value=nota)
     ruta = tmp_path / "acta.xlsx"
@@ -96,12 +106,15 @@ def _nota_en_share(
     factura_rips: str,
     valor: str,
     cuv_ok: bool = True,
+    con_rips: bool = True,
+    con_ad: bool = True,
 ) -> Path:
     c = share / periodo / "FACTURAS_NOTA" / carpeta
     (c / "RIPS").mkdir(parents=True)
-    (c / "RIPS" / f"Rips_{carpeta}.json").write_text(
-        json.dumps({"numFactura": factura_rips}), encoding="utf-8"
-    )
+    if con_rips:
+        (c / "RIPS" / f"Rips_{carpeta}.json").write_text(
+            json.dumps({"numFactura": factura_rips}), encoding="utf-8"
+        )
     res = {"ResultState": cuv_ok, "CodigoUnicoValidacion": "cuv-de-prueba" if cuv_ok else ""}
     if not cuv_ok:
         res["ResultadosValidacion"] = [
@@ -109,12 +122,13 @@ def _nota_en_share(
         ]
     (c / "RIPS" / "ResultadosDoker_20261029.json").write_text(json.dumps(res), encoding="utf-8")
     # El AttachedDocument trae la nota adentro, escapada, como el de la DIAN.
-    (c / f"ad0900006037{carpeta}.xml").write_text(
+    xml = (
         "<AttachedDocument><cbc:Description>&lt;cac:LegalMonetaryTotal&gt;"
         f'&lt;cbc:PayableAmount currencyID="COP"&gt;{valor}&lt;/cbc:PayableAmount&gt;'
-        "&lt;/cac:LegalMonetaryTotal&gt;</cbc:Description></AttachedDocument>",
-        encoding="utf-8",
+        "&lt;/cac:LegalMonetaryTotal&gt;</cbc:Description></AttachedDocument>"
     )
+    nombre = f"ad0900006037{carpeta}.xml" if con_ad else f"nc0900006037{carpeta}.xml"
+    (c / nombre).write_text(xml, encoding="utf-8")
     return c
 
 
@@ -289,3 +303,156 @@ def test_cada_pdf_se_lee_una_vez_aunque_la_extension_venga_en_mayusculas(tmp_pat
 
     assert codigo == 0
     assert _reporte(destino)["HUS0000523882"]["estado"] == "LISTA"
+
+
+# ── Lo que encontró la revisión del 30-10-2026 ─────────────────────────────
+def _una_lista(tmp_path):
+    """Una factura que sí cuadra, para ver que las demás no la tumban."""
+    _pdf(tmp_path / "PDF_NC", "NC277065.pdf", "340115", "277065", "HUS0000523882")
+    _nota_en_share(tmp_path / "share", "202610", "340115", "HUS523882", "3919.00")
+    return ("HUS0000523882", 3919, 3919, 277065)
+
+
+def test_un_pdf_danado_no_tumba_la_corrida(tmp_path):
+    acta = _acta(tmp_path, [_una_lista(tmp_path), ("HUS0000523846", 100, 100, 277060)])
+    (tmp_path / "PDF_NC" / "NC277060.pdf").write_bytes(b"")
+
+    codigo, destino = _correr(tmp_path, acta)
+
+    assert codigo == 1
+    rep = _reporte(destino)
+    assert rep["HUS0000523882"]["estado"] == "LISTA"
+    assert rep["HUS0000523846"]["estado"] == "SIN_PDF"
+    with (destino / "reporte_notas_acta_910.csv").open(encoding="utf-8-sig") as fh:
+        ilegibles = [r for r in csv.DictReader(fh) if r["estado"] == "PDF_ILEGIBLE"]
+    assert ilegibles and "NC277060.pdf" in ilegibles[0]["detalle"]
+
+
+def test_el_nombre_del_archivo_no_reemplaza_lo_que_dice_el_pdf(tmp_path):
+    """DS-25: un NC277065.pdf que por dentro es la 277099 no pasa por el nombre."""
+    acta = _acta(tmp_path, [("HUS0000523882", 3919, 3919, 277065)])
+    _pdf(tmp_path / "PDF_NC", "NC277065.pdf", "340199", "277099", "HUS0000523882")
+    _nota_en_share(tmp_path / "share", "202610", "340199", "HUS523882", "3919.00")
+
+    _, destino = _correr(tmp_path, acta)
+
+    assert _reporte(destino)["HUS0000523882"]["estado"] == "NOTA_DISTINTA_AL_ACTA"
+
+
+def test_sin_rips_no_se_da_por_buena_la_factura(tmp_path):
+    acta = _acta(tmp_path, [("HUS0000523882", 3919, 3919, 277065)])
+    _pdf(tmp_path / "PDF_NC", "NC277065.pdf", "340115", "277065", "HUS0000523882")
+    _nota_en_share(tmp_path / "share", "202610", "340115", "", "3919.00", con_rips=False)
+
+    _, destino = _correr(tmp_path, acta)
+
+    assert _reporte(destino)["HUS0000523882"]["estado"] == "SIN_RIPS"
+    assert not (destino / "340115").exists()
+
+
+def test_una_nota_de_una_factura_sin_aceptado_se_senala(tmp_path):
+    acta = _acta(tmp_path, [("HUS0000523847", 1607097, 0, None)])
+    _pdf(tmp_path / "PDF_NC", "NC277064.pdf", "340114", "277064", "HUS0000523847")
+    (tmp_path / "share" / "202610").mkdir(parents=True)
+
+    codigo, destino = _correr(tmp_path, acta)
+
+    assert codigo == 1
+    r = _reporte(destino)["HUS0000523847"]
+    assert r["estado"] == "NOTA_SIN_ACEPTADO_EN_EL_ACTA" and "NC277064.pdf" in r["pdf"]
+
+
+def test_un_peso_de_diferencia_no_cuadra(tmp_path):
+    acta = _acta(tmp_path, [("HUS0000523882", 3919, 3919, 277065)])
+    _pdf(tmp_path / "PDF_NC", "NC277065.pdf", "340115", "277065", "HUS0000523882")
+    _nota_en_share(tmp_path / "share", "202610", "340115", "HUS523882", "3920.00")
+
+    _, destino = _correr(tmp_path, acta)
+
+    r = _reporte(destino)["HUS0000523882"]
+    assert r["estado"] == "VALOR_NO_CUADRA" and "$3.920" in r["detalle"]
+
+
+def test_sin_attached_document_no_se_sube_el_xml_crudo(tmp_path):
+    acta = _acta(tmp_path, [("HUS0000523882", 3919, 3919, 277065)])
+    _pdf(tmp_path / "PDF_NC", "NC277065.pdf", "340115", "277065", "HUS0000523882")
+    _nota_en_share(tmp_path / "share", "202610", "340115", "HUS523882", "3919", con_ad=False)
+
+    _, destino = _correr(tmp_path, acta)
+
+    assert _reporte(destino)["HUS0000523882"]["estado"] == "SIN_XML"
+
+
+def test_la_nota_de_un_tramite_anterior_avisa_y_no_es_el_piloto(tmp_path, capsys):
+    """Acta 910: la HUS0000486731 «YA FUE ACEPTADO EN TRAMITE INICIAL … NC 248222»."""
+    texto = (
+        "SE EVIDENCIA QUE ELVALOR FUE ACEPTADO EN TRAMITE INICIAL Nº 165334 DE 20/04/2026, "
+        "SEGÚN LA NC Nº 248222 DEL 20/04/2026"
+    )
+    acta = _acta(
+        tmp_path,
+        [("HUS0000486731", 45411, 45411, 248222, texto), _una_lista(tmp_path)],
+    )
+    _pdf(tmp_path / "PDF_NC", "NC248222.pdf", "318222", "248222", "HUS0000486731")
+    _nota_en_share(tmp_path / "share", "202604", "318222", "HUS486731", "45411.00")
+
+    codigo, destino = _correr(tmp_path, acta)
+
+    assert codigo == 0
+    r = _reporte(destino)["HUS0000486731"]
+    assert r["estado"] == "LISTA" and "TRAMITE INICIAL" in r["aviso"]
+    salida = capsys.readouterr().out
+    assert "OJO:" in salida
+    assert "Piloto sugerido (la de menor valor sin avisos): nota 340115" in salida
+
+
+def test_la_misma_factura_escrita_de_dos_formas_suma_junta(tmp_path):
+    acta = _acta(
+        tmp_path,
+        [("HUS0000523882", 3919, 3919, 277065), ("HUS523882", 4038, 4038, None)],
+    )
+    _pdf(tmp_path / "PDF_NC", "NC277065.pdf", "340115", "277065", "HUS0000523882")
+    _nota_en_share(tmp_path / "share", "202610", "340115", "HUS523882", "7957.00")
+
+    codigo, destino = _correr(tmp_path, acta)
+
+    assert codigo == 0
+    assert _reporte(destino)["HUS0000523882"]["aceptado_acta"] == "7957"
+
+
+def test_una_columna_de_apoyo_con_titulo_no_se_toma_como_la_nota(tmp_path):
+    acta = _acta(
+        tmp_path,
+        [("HUS0000523846", 100, 100, 277060)],
+        columna_con_titulo=("CTA CONTABLE NC2", 41050501),
+    )
+    _, facturas = nad.leer_acta_y_notas(acta)
+    assert facturas[0].nota_acta == "277060"
+
+
+def test_con_periodos_y_sin_share_avisa_que_no_hay_share(tmp_path, capsys):
+    acta = _acta(tmp_path, [("HUS0000523846", 100, 100, None)])
+    (tmp_path / "PDF_NC").mkdir()
+
+    codigo, _ = _correr(tmp_path, acta, "--periodos", "202610")
+
+    assert codigo == 2
+    assert "¿está conectado el share?" in capsys.readouterr().out
+
+
+def test_si_no_puede_copiar_sigue_con_las_demas(tmp_path):
+    acta = _acta(
+        tmp_path,
+        [("HUS0000523846", 100, 100, 277060), _una_lista(tmp_path)],
+    )
+    _pdf(tmp_path / "PDF_NC", "NC277060.pdf", "340110", "277060", "HUS0000523846")
+    _nota_en_share(tmp_path / "share", "202610", "340110", "HUS523846", "100.00")
+    # Un archivo «abierto»: en su lugar hay una carpeta con el mismo nombre.
+    (tmp_path / "NOTAS" / "340110" / "NC_340110_HUS523846.pdf").mkdir(parents=True)
+
+    codigo, destino = _correr(tmp_path, acta)
+
+    assert codigo == 1
+    rep = _reporte(destino)
+    assert rep["HUS0000523846"]["estado"] == "ERROR_COPIA"
+    assert rep["HUS0000523882"]["estado"] == "LISTA"

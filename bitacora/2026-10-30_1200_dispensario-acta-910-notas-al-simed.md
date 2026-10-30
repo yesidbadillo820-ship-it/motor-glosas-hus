@@ -57,6 +57,20 @@ No se probó con PowerShell: aquí no se pudo instalar.
   de PDF de `renombrar_y_organizar_notas.py`, `_rips_match` y
   `_resultados_json` de `verificar_cuv_notas.py`, y `valor_nota_xml` de
   `cargar_soportes_simed.py`.
-- `tests/test_tools/test_notas_acta_dispensario.py`: 13 pruebas, incluida una
+- Una revisión en contra (3 revisores y un escéptico por hallazgo) encontró
+  esto, y todo se arregló:
+  - un PDF dañado, un archivo abierto o el share caído tumbaban la corrida
+    sin reporte;
+  - una nota sin RIPS pasaba como «de la misma factura»;
+  - el chequeo de la nota del acta aceptaba el nombre del archivo (DS-25);
+  - el PDF de una factura sin aceptado desaparecía;
+  - la 248222 de abril salía de piloto;
+  - se toleraba un peso de diferencia;
+  - se subía el XML crudo si faltaba el AttachedDocument;
+  - la ayuda partía las líneas con «^» (G-08).
+
+  Ahora el veredicto del CUV sale de `verificar_cuv_notas.procesar_carpeta_ne`,
+  y cada periodo del share se lista una sola vez.
+- `tests/test_tools/test_notas_acta_dispensario.py`: 25 pruebas, incluida una
   que comprueba que el robot del SIMED encuentra lo que se armó.
 - `docs/CONTEXTO_DISPENSARIO_NOTAS.md`: sección de las notas de un acta.
