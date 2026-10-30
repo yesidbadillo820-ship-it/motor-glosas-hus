@@ -49,6 +49,17 @@ corrigió. También se corrigió esto:
 - lo de las 104 lo decide el auditor;
 - el desglose de las 63 del HUS.
 
+**Sin el HUS (30-10).** El auditor pidió «QUITAR LAS DEL HUS DE ESE
+INFORME». El informe quedó solo con las clínicas Socorro, Girón y Guane, en 6
+páginas. Las cifras quedaron así:
+- **Subido en octubre:** 3.516 ítems, 1.253 facturas y $174.308.478, más las
+  3 de Girón por identificar.
+- **Después del corte del 23-10:** 41 (30 de Socorro y 11 de Girón).
+- **Trabajado por archivo:** 6.624 ítems; sin repetir, 4.617.
+- **Apartado:** 446 por archivo; sin repetir, 224.
+
+Las cifras del HUS siguen en esta nota, arriba, y en la del 28-10.
+
 #### PENDIENTE
 - Las pantallas del cargue y de la verificación de las 30 de Socorro, las 11
   de Girón y las 149 del HUS, para confirmar el informe. La de Girón dice
