@@ -18,7 +18,11 @@
 // a RED-primero (ver abajo, «la cabecera azul»), y llega static/version-nueva.js
 // (la página se recarga sola al llegar una versión nueva). El nombre nuevo
 // borra, en cada navegador, las copias viejas que el v13 seguía sirviendo.
-const CACHE = 'hus-glosas-v14';
+// v15 (30-10-2026): las páginas piden cada .css y .js con su huella
+// (/static/v2/v2-base.js?v=3f9a01c2d4, app/core/estaticos.py). Al guardar una
+// huella nueva se borran las de antes del mismo archivo, y el nombre nuevo
+// borra lo que guardó la v14: la página se quedaba en «Cargando…» hasta F5.
+const CACHE = 'hus-glosas-v15';
 const RUNTIME_CACHE = 'hus-runtime-v1';
 const SHELL = [
   '/',
@@ -190,7 +194,16 @@ self.addEventListener('fetch', (e) => {
         .then((networkResp) => {
           if (networkResp && networkResp.ok) {
             const clone = networkResp.clone();
-            caches.open(CACHE).then((c) => c.put(req, clone)).catch(() => {});
+            caches.open(CACHE).then((c) => {
+              c.put(req, clone);
+              // Con huella, la copia de antes del mismo archivo ya no sirve.
+              if (url.search) {
+                c.keys().then((llaves) => llaves.forEach((k) => {
+                  const u = new URL(k.url);
+                  if (u.pathname === url.pathname && u.search !== url.search) c.delete(k);
+                }));
+              }
+            }).catch(() => {});
             return networkResp;
           }
           // El motor contestó con error (por ejemplo, reiniciándose): mejor la

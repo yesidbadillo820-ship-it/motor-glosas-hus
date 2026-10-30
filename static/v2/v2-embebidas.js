@@ -33,6 +33,7 @@
   // recuperada…). Los ids son los de static/index.html.
   var DE_SIEMPRE = {
     analizar: 'Analizar glosa',
+    'glosas-adres': 'Glosas ADRES',
     conciliacion: 'Conciliaciones',
     'objeciones-dgh': 'Objeciones DGH',
     contratos: 'Contratos y tarifas',

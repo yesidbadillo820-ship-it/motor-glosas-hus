@@ -56,7 +56,8 @@ def test_la_raiz_es_la_nueva_y_la_de_siempre_queda_en_clasica():
 
     with TestClient(app) as c:
         assert "V2.arrancar()" in c.get("/").text
-        assert "doLogin" in c.get("/clasica").text
+        # Desde el 30-10-2026 (PN-20) solo se abre dentro de la nueva (test_una_sola_pagina.py).
+        assert "doLogin" in c.get("/clasica?embebida=1").text
         r = c.get("/importar-masiva", follow_redirects=False)
         assert r.headers["location"] == "/#/importacion-masiva"
 

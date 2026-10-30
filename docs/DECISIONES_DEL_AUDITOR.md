@@ -3091,6 +3091,7 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - **Lo que se conserva.** `/clasica` y `/importar-recepcion` abiertas solas
       siguen funcionando: «Página de siempre» y los marcadores viejos.
   *(30-10-2026 · chat de ese día · `static/embebida.js`, `static/v2/v2-embebidas.js`)*
+  - *30-10-2026, más tarde:* ya no se conserva. Solas no abren (PN-20).
 - **PN-19 · Arriba en el menú, solo las del día a día.** Sus palabras, con la
   foto del menú: «DEJAR ACA LAS MAS IMPORTANTES». Se le preguntó cuáles, y
   escogió «las del día a día». → *Sin preguntar:* el menú de la izquierda lleva,
@@ -3103,6 +3104,35 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   «Más herramientas», a un clic. No se borra ninguna, y cada quien las ve como
   antes: el gestor ve las tres primeras, y Configuración es de coordinación.
   *(30-10-2026 · chat de ese día · `static/v2.html`, `static/v2/v2-base.js`)*
+  - *30-10-2026, más tarde:* Glosas ADRES y Normatividad suben al menú (PN-20).
+- **PN-20 · Una sola página, y no más.** Sus palabras, ya desplegada la página
+  única: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE SALGA SOLO UNA, UNA Y NO
+  MAS QUE ESTE TODO MAS LO QUE HEMOS IMPLEMENTADO». → *Sin preguntar:*
+  - **La página de siempre ya no se abre sola.** `/clasica` lleva a `/`, con lo
+    que traiga (`/clasica#vencimientos` abre Vencimientos dentro de la
+    principal).
+  - **La recepción tampoco.** `/importar-recepcion` lleva a
+    `/#/importar-recepcion`.
+  - **Se quita el botón «Página de siempre»** de la barra de arriba.
+
+  Lo de siempre sigue completo, dentro de la principal (PN-18). La
+  pre-auditoría sigue en su página (PN-13).
+
+  El mismo día, con la foto de dos botones y la del menú: «ME GUSTARIA QUE
+  ESTOS BOTONES ESTEN EN» (la frase llegó cortada; las fotos eran Glosas ADRES,
+  Normatividad (Res. 2284) y el menú de la izquierda). → *Sin preguntar:* los
+  dos van en el menú de la izquierda, y salen de «Más herramientas». Los ve
+  también el gestor, como antes.
+  - *Lo propuso Claude:*
+    - **El orden.** Glosas ADRES va debajo de Analizar glosa, y Normatividad
+      encima de Informes.
+    - **El ícono.** Glosas ADRES lleva un escudo y no el lápiz de la de
+      siempre, para no quedar con el mismo dibujo de Analizar glosa, justo
+      encima.
+    - **Para pruebas.** Las dos solas siguen abriendo con `?embebida=1`, que
+      es como las pide la principal para su marco. Nadie llega ahí con un
+      enlace.
+  *(30-10-2026 · chat de ese día · `app/api/routers/pwa.py`, `static/v2.html`)*
 
 ### Ya no se hace (cambiado después)
 

@@ -15,6 +15,12 @@ Cómo quedó:
 - solo `/clasica` y `/importar-recepcion` se dejan meter en un marco, y solo del
   mismo motor (SAMEORIGIN); lo demás sigue con DENY.
 
+PN-20 (30-10-2026), Yesid: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE SALGA
+SOLO UNA, UNA Y NO MAS». Desde ese día esas dos solo se abren dentro de la
+principal (con `?embebida=1`): solas, el motor lleva a `/` y a esa pantalla. Y
+con la foto de dos botones, «ME GUSTARIA QUE ESTOS BOTONES ESTEN EN» el menú:
+Glosas ADRES y Normatividad (Res. 2284) subieron.
+
 Aquí se prueba eso por el texto, y en un navegador de verdad: el menú abre
 cada pantalla sin salir de `/`, cambiar de pantalla no recarga el marco, un
 enlace viejo (/#vencimientos) se abre dentro, la recepción tiene su marco, el
@@ -54,7 +60,7 @@ def cliente():
         yield c
 
 
-@pytest.mark.parametrize("ruta", ["/clasica", "/importar-recepcion"])
+@pytest.mark.parametrize("ruta", ["/clasica?embebida=1", "/importar-recepcion?embebida=1"])
 def test_solo_el_motor_puede_meter_estas_dos_en_un_marco(cliente, ruta):
     r = cliente.get(ruta)
     assert r.status_code == 200
@@ -72,6 +78,50 @@ def test_lo_demas_sigue_sin_poderse_meter_en_un_marco(cliente, ruta):
 def test_importar_masiva_se_abre_dentro_de_la_principal(cliente):
     r = cliente.get("/importar-masiva", follow_redirects=False)
     assert r.headers["location"] == "/#/importacion-masiva"
+
+
+@pytest.mark.parametrize(
+    "ruta, destino",
+    [
+        ("/clasica", "/"),
+        # La principal lleva /?tab=… y /?responder=… a su pantalla (v2-base.js);
+        # el #… de /clasica#vencimientos lo conserva el navegador.
+        ("/clasica?tab=analizar", "/?tab=analizar"),
+        ("/clasica?responder=12", "/?responder=12"),
+        ("/importar-recepcion", "/#/importar-recepcion"),
+    ],
+)
+def test_solas_ya_no_se_abren_llevan_a_la_principal(cliente, ruta, destino):
+    """PN-20: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE SALGA SOLO UNA»."""
+    r = cliente.get(ruta, follow_redirects=False)
+    assert r.status_code == 302, ruta
+    assert r.headers["location"] == destino
+
+
+def test_la_principal_ya_no_ofrece_la_pagina_de_siempre():
+    assert "Página de siempre" not in V2_HTML
+    assert 'href="/clasica"' not in V2_HTML
+    manifiesto = (STATIC / "manifest.webmanifest").read_text(encoding="utf-8")
+    assert "/clasica" not in manifiesto and '"url": "/#/analizar"' in manifiesto
+
+
+def test_los_botones_de_adentro_que_llevan_a_otra_pagina_pasan_por_afuera():
+    """Un onclick con location.href, adentro, cargaba la otra página en el
+    marco: ahora /importar-recepcion sola lleva a /, que no se deja meter en
+    un marco. EMBEBIDA.ir se la pasa a la de afuera."""
+    assert "ir: function (url) {" in PUENTE
+    assert "if (activa) api.avisar('abrir', { url: url });" in PUENTE
+    for llamada in (
+        "EMBEBIDA.ir('/importar-recepcion')",
+        "EMBEBIDA.ir('/importar-masiva')",
+        "EMBEBIDA.ir('/preauditoria')",
+        "EMBEBIDA.ir(\\'/importar-recepcion\\')",
+    ):
+        assert llamada in CLASICA, llamada
+    # Solo quedan los dos del menú lateral, que adentro no se ve, y los dos
+    # textos con que aplicarRestriccionesRol() los reconoce.
+    sueltos = re.findall(r"location\.href\s*=\s*\\?'/(?:importar|preauditoria)", CLASICA)
+    assert len(sueltos) == 4, sueltos
 
 
 # ── El menú de la nueva ya no sale ───────────────────────────────────────
@@ -114,8 +164,9 @@ def test_cada_pantalla_del_menu_tiene_quien_la_muestre():
 
 def test_arriba_solo_las_del_dia_a_dia():
     """PN-19 (30-10-2026): «DEJAR ACA LAS MAS IMPORTANTES», y Yesid escogió las
-    del día a día. Las otras cuatro siguen a un clic, en «Más herramientas»,
-    y cada quien las ve como antes."""
+    del día a día. Las otras siguen a un clic, en «Más herramientas», y cada
+    quien las ve como antes. PN-20, el mismo día: «ME GUSTARIA QUE ESTOS
+    BOTONES ESTEN EN» el menú, con la foto de Glosas ADRES y Normatividad."""
     menu = _menu_v2()
     arriba = re.findall(r'<span class="sn-item-label">([^<]+)</span>', menu)
     assert arriba == [
@@ -123,10 +174,12 @@ def test_arriba_solo_las_del_dia_a_dia():
         "Bandeja de glosas",
         "Radicación y plazos",
         "Analizar glosa",
+        "Glosas ADRES",
         "Conciliaciones",
         "Objeciones DGH",
         "Pre-auditoría",
         "Importar recepción",
+        "Normatividad (Res. 2284)",
         "Informes",
     ], arriba
     bloque = V2_BASE[V2_BASE.index("var MAS_HERRAMIENTAS = [") :]
@@ -134,15 +187,19 @@ def test_arriba_solo_las_del_dia_a_dia():
     for renglon in (
         "{ id: 'validador', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true }",
         "{ id: 'contratos', t: 'Contratos y tarifas', ico: 'contratos', gestor: true }",
-        "{ id: 'consulta-normativa', t: 'Normatividad (Res. 2284)', ico: 'normas', gestor: true }",
         "{ id: 'usuarios', t: 'Configuración', ico: 'configuracion', quien: 'coord' }",
     ):
         assert renglon in bloque, renglon
-    assert "importar-recepcion" not in bloque
+    for subio in ("importar-recepcion", "glosas-adres", "consulta-normativa"):
+        assert f"id: '{subio}'" not in bloque, subio
+        assert subio in _de_siempre() or subio == "importar-recepcion", subio
+    # Los dos que subieron los ve también el gestor (AUDITOR_TABS_PERMITIDAS).
+    permitidas = CLASICA[CLASICA.index("var AUDITOR_TABS_PERMITIDAS = {") :]
+    permitidas = permitidas[: permitidas.index("};")]
+    for subio in ("glosas-adres", "consulta-normativa"):
+        assert re.search(rf"'{subio}':\s*true", permitidas), subio
     # «Importar recepción» es de coordinación, como en la de siempre.
-    assert (
-        "getElementById('sn-recepcion').classList.toggle('oculto', !V2.esCoordinacion())" in V2_BASE
-    )
+    assert "if (recepcion) recepcion.classList.toggle('oculto', !V2.esCoordinacion());" in V2_BASE
     assert "if (id === 'importar-recepcion') return V2.esCoordinacion();" in MARCOS
     # El Validador RIPS es de esta página: no va al marco de la de siempre.
     assert "if (!h.propia) DE_SIEMPRE[h.id] = h.t;" in MARCOS
@@ -305,6 +362,13 @@ const salida = { errores: [] };
   salida.oscuroAdentro = true;
   await page.click('#v2-oscuro');
 
+  // Los dos que subieron al menú (PN-20) abren adentro, en el mismo marco.
+  await page.click('#sidebar-nav a[data-pantalla="glosas-adres"]');
+  await marco.locator('#p-glosas-adres').waitFor({ state: 'visible', timeout: 15000 });
+  await page.click('#sidebar-nav a[data-pantalla="consulta-normativa"]');
+  await marco.locator('#p-consulta-normativa').waitFor({ state: 'visible', timeout: 15000 });
+  salida.subieron = { hash: new URL(page.url()).hash, mismo: await f.evaluate(() => window.__sigueSiendoLaMisma === 1) };
+
   // Inicio: el marco se esconde y vuelve el contenido.
   await page.click('#sidebar-nav a[data-pantalla="inicio"]');
   await page.waitForSelector('.v2-hoy-lista, .v2-hoy-nada');
@@ -323,6 +387,19 @@ const salida = { errores: [] };
     titulo: document.querySelector('h1').textContent,
   }));
 
+  // PN-20: las dos solas ya no se abren; llevan a la principal, a esa pantalla.
+  await page.goto(BASE + '/clasica#vencimientos');
+  await page.waitForFunction(() => location.hash === '#/vencimientos', null, { timeout: 15000 });
+  salida.clasicaSola = new URL(page.url()).pathname + new URL(page.url()).hash;
+  await page.goto(BASE + '/importar-recepcion');
+  await page.frameLocator('#v2-marcos iframe[data-marco="recepcion"]').locator('#btn').waitFor({ state: 'visible', timeout: 30000 });
+  salida.recepcionSola = new URL(page.url()).pathname + new URL(page.url()).hash;
+  // Cada .css y .js de la página lleva su huella (app/core/estaticos.py).
+  salida.sinHuella = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('script[src^="/static/"], link[rel="stylesheet"][href^="/static/"]'))
+      .map((e) => e.getAttribute('src') || e.getAttribute('href'))
+      .filter((u) => !/\?v=[0-9a-f]{10}$/.test(u)));
+
   // Un marcador viejo de la de siempre se abre dentro.
   await page.goto(BASE + '/?festivo=off#vencimientos');
   const m2 = page.frameLocator('#v2-marcos iframe[data-marco="clasica"]');
@@ -336,6 +413,43 @@ const salida = { errores: [] };
   salida.marcosTrasSalir = await page.$$eval('#v2-marcos iframe', (xs) => xs.length);
 
   salida.caminos = Array.from(new Set(caminos));
+
+  // EL «CARGANDO…» DEL 30-10. Un HTML al que le falta lo que el JavaScript
+  // busca (la mezcla de versiones): la página abre igual, con todo el menú.
+  const sesionDe = async (c) => {
+    const p = await c.newPage();
+    await p.goto(BASE + '/?festivo=off');
+    await p.evaluate(([t, n, rol]) => {
+      localStorage.setItem('hus_token', t); localStorage.setItem('hus_user', n); localStorage.setItem('hus_rol', rol);
+      localStorage.setItem('hus_onboarding_visto', '1');
+    }, [s.access_token, s.nombre, s.rol]);
+    return p;
+  };
+  const c1 = await nav.newContext({ viewport: { width: 1280, height: 800 } });
+  const p1 = await sesionDe(c1);
+  await c1.route((u) => u.pathname === '/' && u.searchParams.get('p') === 'mezcla', async (r) => {
+    const resp = await r.fetch();
+    const html = (await resp.text()).replace('id="sn-recepcion"', 'id="sn-recepcion-de-otra-version"');
+    return r.fulfill({ response: resp, body: html });
+  });
+  await p1.goto(BASE + '/?festivo=off&p=mezcla#/inicio');
+  await p1.waitForSelector('.v2-hoy-lista, .v2-hoy-nada', { timeout: 30000 });
+  salida.mezcla = await p1.evaluate(() => ({
+    cargando: !!document.querySelector('#v2-pantalla .v2-cargando'),
+    mas: !!document.getElementById('sn-mas-btn'),
+  }));
+
+  // Un JavaScript que no llega (el motor reiniciándose): avisa y se recarga sola.
+  const c2 = await nav.newContext({ viewport: { width: 1280, height: 800 } });
+  const p2 = await sesionDe(c2);
+  let tumbar = true;
+  await c2.route(/\/static\/v2\/v2-pantallas\.js/, (r) => (tumbar ? r.abort() : r.continue()));
+  await p2.goto(BASE + '/?festivo=off&p=incompleta#/inicio');
+  await p2.waitForFunction(() => /actualizando/.test((document.querySelector('.v2-cargando') || {}).textContent || ''), null, { timeout: 15000 });
+  salida.incompleta = await p2.$eval('.v2-cargando', (e) => e.textContent);
+  tumbar = false;
+  await p2.waitForSelector('.v2-hoy-lista, .v2-hoy-nada', { timeout: 30000 });
+  salida.seRecargo = true;
   await nav.close();
   console.log(JSON.stringify(salida));
 })()
@@ -382,3 +496,24 @@ def test_en_el_navegador_la_recepcion_y_los_marcadores_viejos(en_el_navegador):
     assert s["recepcion"]["titulo"] == "Importar recepción"
     assert s["marcador"] == {"camino": "/", "hash": "#/vencimientos"}
     assert s["marcosTrasSalir"] == 0
+
+
+def test_en_el_navegador_glosas_adres_y_normatividad_abren_desde_el_menu(en_el_navegador):
+    """PN-20: los dos botones de la foto, en el menú, y adentro, sin recargar."""
+    assert en_el_navegador["subieron"] == {"hash": "#/consulta-normativa", "mismo": True}
+
+
+def test_en_el_navegador_las_dos_solas_llevan_a_la_principal(en_el_navegador):
+    """PN-20: «SALGA SOLO UNA, UNA Y NO MAS»."""
+    s = en_el_navegador
+    assert s["clasicaSola"] == "/#/vencimientos"
+    assert s["recepcionSola"] == "/#/importar-recepcion"
+    assert s["sinHuella"] == [], "cada .css y .js lleva su huella"
+
+
+def test_en_el_navegador_no_se_queda_en_cargando(en_el_navegador):
+    """30-10-2026: la página se quedaba en «Cargando…», con medio menú, hasta F5."""
+    s = en_el_navegador
+    assert s["mezcla"] == {"cargando": False, "mas": True}
+    assert "actualizando" in s["incompleta"]
+    assert s["seRecargo"] is True

@@ -800,4 +800,6 @@ Se marca solo lo hecho **y probado**, con fecha y evidencia.
   es la nueva y la de siempre queda en `/clasica`; lo que el menú nuevo no
   trae está en «Más herramientas». Falta el caso real del PC. 30-10-2026 (PN-18):
   nada se sale; las pantallas de siempre y la importación de la recepción se
-  abren dentro de la principal, en un marco (bitácora `2026-10-30_0907_…`)
+  abren dentro de la principal, en un marco (bitácora `2026-10-30_0907_…`).
+  30-10-2026 (PN-20): una sola, y no más; `/clasica` e `/importar-recepcion`
+  solas llevan a la principal, y Glosas ADRES y Normatividad suben al menú

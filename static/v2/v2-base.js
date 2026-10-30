@@ -34,6 +34,9 @@
   // lleve a otro lado». Los enlaces y marcadores viejos de la de siempre
   // (/#analizar, /?tab=mis-glosas, /?responder=12, el acceso directo del
   // celular) ya no salen de aquí: abren esa pantalla dentro de esta página.
+  // PN-20, el mismo día: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE SALGA
+  // SOLO UNA». /clasica sola ya no se abre: el motor lleva a / con lo que
+  // traiga (/clasica?tab=…, /clasica#…), y esto lo abre aquí dentro.
   var CLASICA = '/clasica';
   V2.CLASICA = CLASICA;
   (function () {
@@ -679,21 +682,42 @@
     return ((partes[0] || '?').charAt(0) + (partes.length > 1 ? partes[partes.length - 1].charAt(0) : '')).toUpperCase();
   }
 
+  // Al abrir, cada paso va por su lado (30-10-2026). Ese día, después de
+  // fusionar la página única, Yesid entró y la página se quedó en «Cargando…»,
+  // con medio menú, hasta que le dio F5: el navegador juntó el HTML de una
+  // versión con el JavaScript de la otra, el JavaScript buscó un botón que
+  // ese HTML no tenía y todo lo que seguía no corrió. La huella en la
+  // dirección de cada archivo (app/core/estaticos.py) evita la mezcla; esto
+  // evita que un paso que falle se lleve a los demás.
+  function paso(nombre, fn) {
+    try {
+      fn();
+    } catch (e) {
+      console.error('Al abrir la página (' + nombre + '):', e);
+    }
+  }
+  function ponerTexto(id, texto) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = texto;
+  }
   function abrirLaAplicacion() {
-    document.getElementById('login-screen').classList.add('oculto');
-    document.getElementById('app').classList.remove('oculto');
-    document.getElementById('v2-usuario').textContent = sesion.nombre;
-    document.getElementById('v2-iniciales').textContent = iniciales(sesion.nombre);
-    document.getElementById('v2-rol').textContent = NOMBRE_ROL[sesion.rol] || sesion.rol || '';
-    // «Configuración» es la pantalla de usuarios de la página de siempre, que
-    // solo abre coordinación.
+    paso('ingreso', function () {
+      document.getElementById('login-screen').classList.add('oculto');
+      document.getElementById('app').classList.remove('oculto');
+    });
+    ponerTexto('v2-usuario', sesion.nombre);
+    ponerTexto('v2-iniciales', iniciales(sesion.nombre));
+    ponerTexto('v2-rol', NOMBRE_ROL[sesion.rol] || sesion.rol || '');
     // «Importar recepción» es de coordinación, como en la página de siempre.
-    document.getElementById('sn-recepcion').classList.toggle('oculto', !V2.esCoordinacion());
-    pintarMasHerramientas();
+    var recepcion = document.getElementById('sn-recepcion');
+    if (recepcion) recepcion.classList.toggle('oculto', !V2.esCoordinacion());
+    paso('más herramientas', pintarMasHerramientas);
     if (!location.hash) history.replaceState(null, '', '#/inicio');
-    llenarEntidades();
-    mostrarLaDeLaDireccion();
-    if (leerDireccion().id !== 'inicio') V2.actualizarInsignias();
+    paso('entidades', llenarEntidades);
+    paso('pantalla', mostrarLaDeLaDireccion);
+    paso('insignias', function () {
+      if (leerDireccion().id !== 'inicio') V2.actualizarInsignias();
+    });
   }
 
   // ── «Más herramientas»: lo de la página de siempre que este menú no trae ──
@@ -711,10 +735,12 @@
   // IMPORTANTES», y escogió las del día a día. Bajaron a este grupo Validador
   // RIPS (pantalla propia de esta página: `propia`), Contratos y tarifas,
   // Normatividad y Configuración; Importar recepción subió al menú.
+  // PN-20, el mismo día, con la foto de los dos botones: «ME GUSTARIA QUE
+  // ESTOS BOTONES ESTEN EN» el menú. Glosas ADRES y Normatividad (Res. 2284)
+  // subieron (static/v2.html); los dos los ve también el gestor.
   var MAS_HERRAMIENTAS = [
     { id: 'validador', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true },
     { id: 'contratos', t: 'Contratos y tarifas', ico: 'contratos', gestor: true },
-    { id: 'consulta-normativa', t: 'Normatividad (Res. 2284)', ico: 'normas', gestor: true },
     { id: 'usuarios', t: 'Configuración', ico: 'configuracion', quien: 'coord' },
     { id: 'mis-glosas', t: 'Mis glosas', ico: 'bandeja', gestor: true },
     { id: 'historial', t: 'Historial', ico: 'reloj', gestor: true },
@@ -727,7 +753,6 @@
     { id: 'radicar', t: 'Radicar en portales', ico: 'enviar', gestor: true },
     { id: 'mando', t: 'Mando ejecutivo', ico: 'informes', quien: 'coord' },
     { id: 'dashboard', t: 'Tablero', ico: 'informes' },
-    { id: 'glosas-adres', t: 'Glosas ADRES', ico: 'nota', gestor: true },
     { id: 'audit', t: 'Auditoría', ico: 'ojo' },
     { id: 'pre-auditoria', t: 'Pre-auditoría concurrente', ico: 'preauditoria' },
     { id: 'salud-total', t: 'Salud Total', ico: 'nota', gestor: true },
