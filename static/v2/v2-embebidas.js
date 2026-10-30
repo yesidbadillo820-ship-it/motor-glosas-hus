@@ -46,8 +46,10 @@
     'resumen-mes': 'Resumen del mes',
     'gobierno-ia': 'Gobierno IA',
   };
+  // Las de «Más herramientas» que son de la página de siempre (las `propia`,
+  // como el Validador RIPS, son pantallas de esta página).
   (V2.MAS_HERRAMIENTAS || []).forEach(function (h) {
-    if (h.id !== 'importar-recepcion') DE_SIEMPRE[h.id] = h.t;
+    if (!h.propia) DE_SIEMPRE[h.id] = h.t;
   });
 
   var MARCOS = {
@@ -211,7 +213,7 @@
       return x.id === id;
     })[0];
     if (h && V2.veLaHerramienta) return V2.veLaHerramienta(h);
-    if (id === 'usuarios') return V2.esCoordinacion(); // como «Configuración» en el menú
+    if (id === 'importar-recepcion') return V2.esCoordinacion(); // como en el menú
     return true;
   }
   Object.keys(DE_SIEMPRE).forEach(function (id) {

@@ -687,7 +687,8 @@
     document.getElementById('v2-rol').textContent = NOMBRE_ROL[sesion.rol] || sesion.rol || '';
     // «Configuración» es la pantalla de usuarios de la página de siempre, que
     // solo abre coordinación.
-    document.getElementById('sn-configuracion').classList.toggle('oculto', !V2.esCoordinacion());
+    // «Importar recepción» es de coordinación, como en la página de siempre.
+    document.getElementById('sn-recepcion').classList.toggle('oculto', !V2.esCoordinacion());
     pintarMasHerramientas();
     if (!location.hash) history.replaceState(null, '', '#/inicio');
     llenarEntidades();
@@ -705,7 +706,16 @@
   // AUDITOR_TABS_PERMITIDAS de static/index.html: una prueba vigila que
   // coincidan). «Mi día» y «Mi desempeño», coordinación las abre desde
   // «Expediente» (PN-16).
+  //
+  // 30-10-2026 (PN-19): Yesid, con el menú en la mano: «DEJAR ACA LAS MAS
+  // IMPORTANTES», y escogió las del día a día. Bajaron a este grupo Validador
+  // RIPS (pantalla propia de esta página: `propia`), Contratos y tarifas,
+  // Normatividad y Configuración; Importar recepción subió al menú.
   var MAS_HERRAMIENTAS = [
+    { id: 'validador', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true },
+    { id: 'contratos', t: 'Contratos y tarifas', ico: 'contratos', gestor: true },
+    { id: 'consulta-normativa', t: 'Normatividad (Res. 2284)', ico: 'normas', gestor: true },
+    { id: 'usuarios', t: 'Configuración', ico: 'configuracion', quien: 'coord' },
     { id: 'mis-glosas', t: 'Mis glosas', ico: 'bandeja', gestor: true },
     { id: 'historial', t: 'Historial', ico: 'reloj', gestor: true },
     { id: 'vencimientos', t: 'Vencimientos', ico: 'alerta', gestor: true },
@@ -724,7 +734,6 @@
     { id: 'validador-adres', t: 'Validador ADRES', ico: 'validador', gestor: true },
     { id: 'soportes', t: 'Soportes', ico: 'pdf', gestor: true },
     { id: 'importacion-masiva', t: 'Importación masiva', ico: 'descargar', gestor: true },
-    { id: 'importar-recepcion', t: 'Importar recepción', ico: 'descargar', quien: 'coord' },
     { id: 'papelera', t: 'Papelera', ico: 'papelera', gestor: true },
     { id: 'admin-sugerencias', t: 'Sugerencias', ico: 'nota', quien: 'admin' },
     { id: 'diagnostico', t: 'Diagnóstico', ico: 'configuracion', quien: 'admin' },

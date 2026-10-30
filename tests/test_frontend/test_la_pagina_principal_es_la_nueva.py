@@ -89,6 +89,8 @@ def test_cada_quien_ve_lo_mismo_que_en_la_de_siempre():
     lista = lista[: lista.index("};")]
     del_gestor = set(re.findall(r"'([\w-]+)':\s*true", lista))
     for pantalla, renglon in _mas_herramientas().items():
+        if "propia: true" in renglon:
+            continue  # una pantalla de la nueva (el Validador RIPS, PN-19), no de la de siempre
         attrs = menu.get(pantalla, "")
         if "data-solo-admin" in attrs:
             assert "quien: 'admin'" in renglon, pantalla

@@ -3091,6 +3091,18 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - **Lo que se conserva.** `/clasica` y `/importar-recepcion` abiertas solas
       siguen funcionando: «Página de siempre» y los marcadores viejos.
   *(30-10-2026 · chat de ese día · `static/embebida.js`, `static/v2/v2-embebidas.js`)*
+- **PN-19 · Arriba en el menú, solo las del día a día.** Sus palabras, con la
+  foto del menú: «DEJAR ACA LAS MAS IMPORTANTES». Se le preguntó cuáles, y
+  escogió «las del día a día». → *Sin preguntar:* el menú de la izquierda lleva,
+  en este orden:
+  - Inicio, Bandeja de glosas, Radicación y plazos, Analizar glosa;
+  - Conciliaciones, Objeciones DGH, Pre-auditoría;
+  - Importar recepción (solo coordinación) e Informes.
+
+  Validador RIPS, Contratos y tarifas, Normatividad y Configuración bajan a
+  «Más herramientas», a un clic. No se borra ninguna, y cada quien las ve como
+  antes: el gestor ve las tres primeras, y Configuración es de coordinación.
+  *(30-10-2026 · chat de ese día · `static/v2.html`, `static/v2/v2-base.js`)*
 
 ### Ya no se hace (cambiado después)
 

@@ -56,8 +56,19 @@ Quedó como PN-18 en `docs/DECISIONES_DEL_AUDITOR.md`.
 - **Se conserva lo de antes:** `/clasica` («Página de siempre») y
   `/importar-recepcion` abiertas solas siguen funcionando.
 
+**El menú, más corto (PN-19).** Mientras se probaba esto, Yesid mandó la foto
+del menú: «DEJAR ACA LAS MAS IMPORTANTES». Se le preguntó cuáles y escogió las
+del día a día.
+- **Arriba quedan:** Inicio, Bandeja de glosas, Radicación y plazos, Analizar
+  glosa, Conciliaciones, Objeciones DGH, Pre-auditoría, Importar recepción
+  (solo coordinación) e Informes.
+- **Bajaron a «Más herramientas», a un clic:** Validador RIPS, Contratos y
+  tarifas, Normatividad y Configuración. No se borró ninguna, y cada quien las
+  ve como antes.
+
 **Cómo se probó.**
-- Prueba nueva, `test_una_sola_pagina.py`, con 22 pruebas. En un navegador de
+- Prueba nueva, `test_una_sola_pagina.py`, con 23 pruebas (una es la del
+  menú corto). En un navegador de
   verdad comprueba:
   - que el menú nunca saca de `/`;
   - que cambiar de pantalla no recarga;
@@ -108,6 +119,9 @@ Quedó como PN-18 en `docs/DECISIONES_DEL_AUDITOR.md`.
   - al salir se cierran los marcos.
 - `static/v2.html`: el menú sin ↗ (salvo la pre-auditoría), el lugar
   `#v2-marcos` y el script nuevo.
+- `static/v2.html` y `v2-base.js`: el menú corto (PN-19). Importar recepción
+  sube (`#sn-recepcion`, coordinación); las otras cuatro bajan a
+  `MAS_HERRAMIENTAS` (el Validador RIPS con `propia`).
 - `static/v2/v2.css`: el marco.
 - `v2-bandeja.js`, `v2-inicio.js`, `v2-pantallas.js` y `preauditoria.html`:
   los enlaces van a `#/…`.

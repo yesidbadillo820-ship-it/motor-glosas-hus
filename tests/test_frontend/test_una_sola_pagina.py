@@ -108,8 +108,44 @@ def test_cada_pantalla_del_menu_tiene_quien_la_muestre():
     propias = {"inicio", "bandeja", "plazos", "validador", "informes"}
     en_marco = _de_siempre() | (_mas_herramientas() - {"importar-recepcion"})
     for p in re.findall(r'data-pantalla="([\w-]+)"', _menu_v2()):
-        assert p in propias or p in en_marco, p
+        assert p in propias or p in en_marco or p == "importar-recepcion", p
     assert "V2.pantalla('importar-recepcion'" in MARCOS
+
+
+def test_arriba_solo_las_del_dia_a_dia():
+    """PN-19 (30-10-2026): «DEJAR ACA LAS MAS IMPORTANTES», y Yesid escogió las
+    del día a día. Las otras cuatro siguen a un clic, en «Más herramientas»,
+    y cada quien las ve como antes."""
+    menu = _menu_v2()
+    arriba = re.findall(r'<span class="sn-item-label">([^<]+)</span>', menu)
+    assert arriba == [
+        "Inicio",
+        "Bandeja de glosas",
+        "Radicación y plazos",
+        "Analizar glosa",
+        "Conciliaciones",
+        "Objeciones DGH",
+        "Pre-auditoría",
+        "Importar recepción",
+        "Informes",
+    ], arriba
+    bloque = V2_BASE[V2_BASE.index("var MAS_HERRAMIENTAS = [") :]
+    bloque = bloque[: bloque.index("];")]
+    for renglon in (
+        "{ id: 'validador', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true }",
+        "{ id: 'contratos', t: 'Contratos y tarifas', ico: 'contratos', gestor: true }",
+        "{ id: 'consulta-normativa', t: 'Normatividad (Res. 2284)', ico: 'normas', gestor: true }",
+        "{ id: 'usuarios', t: 'Configuración', ico: 'configuracion', quien: 'coord' }",
+    ):
+        assert renglon in bloque, renglon
+    assert "importar-recepcion" not in bloque
+    # «Importar recepción» es de coordinación, como en la de siempre.
+    assert (
+        "getElementById('sn-recepcion').classList.toggle('oculto', !V2.esCoordinacion())" in V2_BASE
+    )
+    assert "if (id === 'importar-recepcion') return V2.esCoordinacion();" in MARCOS
+    # El Validador RIPS es de esta página: no va al marco de la de siempre.
+    assert "if (!h.propia) DE_SIEMPRE[h.id] = h.t;" in MARCOS
 
 
 def test_ninguna_pantalla_del_menu_de_siempre_queda_por_fuera():
