@@ -7,6 +7,9 @@
      «CUPS» salió «TAZAS», «01-04-2026» salió «04-01-2026», y «Copiar texto» copia lo que se ve.
      Un escrito que se radica no se traduce: translate="no" y la etiqueta de Google lo impiden. -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<!-- 30-10-2026 (PN-18): dentro de la página nueva (?embebida=1) esta página no
+     pone su cabecera ni su menú. Va primero, para que no se vean ni un instante. -->
+<script src="/static/embebida.js"></script>
 <title>IA GLOSAS SINAC SC — ESE HUS</title>
 <link rel="manifest" href="/manifest.webmanifest"/>
 <meta name="theme-color" content="#0B3D91"/>
@@ -729,6 +732,29 @@ header::after{
 
 /* ─── NAV TABS (fallback horizontal, ahora deprecado) ─── */
 .nav-bar{display:none}
+
+/* ═══ DENTRO DE LA PÁGINA NUEVA (30-10-2026, PN-18) ═══════════════════
+   Yesid: «quiero una fusion, union todo en una sola pagina». La página
+   nueva muestra esta dentro de un marco (static/embebida.js pone la clase
+   «embebida»). La marca, el usuario, el modo oscuro, «Salir» y el menú ya
+   los pone la nueva: aquí se esconden. Las herramientas de la barra
+   (notificaciones, lo urgente, «Pregúntele al motor», tareas, sugerencias,
+   la nota privada, el progreso, el buscador de acciones y los atajos) se
+   quedan, en una barra delgada y clara (PN-04: no se quitan botones). */
+html.embebida header{background:var(--bg-card);height:46px;padding:0 1rem;box-shadow:none;border-bottom:1px solid var(--border);justify-content:flex-end}
+html.embebida header::after{display:none}
+html.embebida .hdr-left,html.embebida #hdr-user,html.embebida #btn-install-pwa,
+html.embebida header .hdr-btn[onclick="toggleDark()"],html.embebida header .hdr-btn[onclick="logout()"],
+html.embebida .sidebar-nav,html.embebida .sidebar-overlay,html.embebida .btn-menu-mobile,
+html.embebida #banner-festivo-global{display:none!important}
+html.embebida header .hdr-right{gap:.5rem}
+html.embebida header .hdr-right > button,html.embebida header .status-pill,html.embebida #hdr-kpis{color:var(--text2)!important;background:var(--bg-subtle)!important}
+html.embebida header .hdr-right > button svg{color:var(--text2)}
+html.embebida header .hdr-ico{color:var(--text2)}
+html.embebida header .search-trigger{border-color:var(--border)!important}
+html.embebida header .search-trigger span,html.embebida .pa-cmdk-hint,html.embebida .status-pill span{color:var(--text2)!important}
+html.embebida #hdr-kpi-pendientes{color:var(--c-amber)!important}
+html.embebida #hdr-progreso-btn svg circle:first-child{stroke:var(--border)}
 
 /* ─── SIDEBAR NAV (lateral, estilo Linear/Epic) ────────────── */
 .main-layout{flex:1;display:flex;overflow:hidden;min-height:0}
@@ -9157,7 +9183,9 @@ async function initApp(){
   try{
     var mResp = (window.location.search||'').match(/[?&]responder=(\d+)/);
     if(mResp && typeof responderGlosa === 'function'){
-      history.replaceState(null, '', window.location.pathname + window.location.hash);
+      // Sin perder lo demás de la dirección (?embebida=1, 30-10-2026).
+      var resto = (window.location.search || '').replace(/[?&]responder=\d+/, '').replace(/^&/, '?');
+      history.replaceState(null, '', window.location.pathname + resto + window.location.hash);
       setTimeout(function(){ responderGlosa(parseInt(mResp[1], 10)); }, 120);
     }
   }catch(e){}
@@ -37254,5 +37282,41 @@ function preAudModal(titulo, cuerpo){
 <script src="/static/sinac-analizar-pro.js"></script>
 <!-- 29-10-2026: el calendario de las mesas en «Conciliación». -->
 <script src="/static/conciliacion-calendario.js"></script>
+<script>
+// ═══ DENTRO DE LA PÁGINA NUEVA (30-10-2026, PN-18) ══════════════════════
+// El puente vive en static/embebida.js; aquí van los ganchos de esta página.
+(function(){
+  if(!(window.EMBEBIDA && EMBEBIDA.activa)) return;
+  // La pantalla que se abre por dentro (un «Responder» de Mis glosas, un
+  // atajo) se le dice a la nueva, para su menú y su dirección.
+  var tabDeSiempre = window.tab;
+  window.tab = function(btn, id){
+    var r = tabDeSiempre.apply(this, arguments);
+    EMBEBIDA.avisar('pantalla', {id: id});
+    return r;
+  };
+  EMBEBIDA.alRecibir('ir', function(d){
+    if(!d.id) return;
+    if(!irAPanel(d.id)) tab(null, d.id);
+  });
+  EMBEBIDA.alRecibir('responder', function(d){
+    var id = parseInt(d.id, 10);
+    if(id && typeof responderGlosa === 'function') responderGlosa(id);
+  });
+  // Sin sesión, la clave se pide en la nueva, no aquí dentro.
+  var salirDeSiempre = window.logout;
+  window.logout = function(){
+    salirDeSiempre.apply(this, arguments);
+    EMBEBIDA.avisar('sin-sesion');
+  };
+  // El recorrido de bienvenida enseña el menú de esta página, que aquí no se ve.
+  window.verificarOnboarding = function(){};
+  window.addEventListener('DOMContentLoaded', function(){
+    if(!TOKEN){ EMBEBIDA.avisar('sin-sesion'); return; }
+    // Después de abrir la pantalla de la dirección (initApp, 50 ms).
+    setTimeout(function(){ EMBEBIDA.avisar('lista'); }, 150);
+  });
+})();
+</script>
 </body>
 </html>

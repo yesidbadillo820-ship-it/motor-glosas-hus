@@ -4,66 +4,99 @@
   <meta charset="UTF-8" />
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Importar Recepción · IA GLOSAS SINAC SC</title>
+  <!-- 30-10-2026 (PN-18): esta pantalla vive dentro de la página principal
+       (/#/importar-recepcion, en un marco). Yesid: «IMPORTAR RECEPCION ESTA
+       ULTIMA ME GUSTARIA FUSIONARLA, UNIFICARLA Y QUE SE VEA MEJOR TODO EN UNA
+       SOLA PAGINA». Allí no pone su franja ni «Volver al panel». Abierta sola
+       (un marcador viejo) sigue funcionando igual. -->
+  <script src="/static/embebida.js"></script>
+  <title>Importar recepción · IA GLOSAS SINAC SC</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
   <style>
-    /* ═══ REDISEÑO SINAC 11-jun-2026 — paleta institucional azul+verde+blanco ═══ */
+    /* 30-10-2026 (PN-18): con el aspecto de la página nueva (docs/
+       diseno_stitch_2026-10-29/DESIGN.md): papel blanco con borde fino, la
+       letra Inter, el azul de la marca para lo que se hace y los colores de
+       estado solo donde dicen algo. Los nombres de las clases son los de
+       antes: el código de abajo no cambió. */
     :root{
-      --sinac-blue-900:#0B3D91; --sinac-blue-800:#0D47A1; --sinac-blue-700:#1565C0;
+      --st-fondo:#faf8ff; --st-papel:#ffffff; --st-papel-bajo:#f2f3ff; --st-tinta:#131b2e;
+      --st-tenue:#475569; --st-linea:#e2e8f0; --st-azul:#00236f; --st-azul-boton:#1e3a8a; --st-azul-vivo:#1d4ed8;
+      --st-verde:#15803d; --st-ambar:#b45309; --st-rojo:#b91c1c;
+      /* Los de antes siguen: el código de la pantalla los usa en sus botones. */
+      --sinac-blue-900:#0B3D91; --sinac-blue-800:#0D47A1; --sinac-blue-700:#1e3a8a;
       --sinac-blue-100:#E3F2FD; --sinac-blue-50:#F5FAFF;
-      --sinac-green-700:#2E7D32; --sinac-green-600:#388E3C; --sinac-green-100:#E8F5E9;
-      --sinac-gray-900:#212B36; --sinac-gray-700:#455A64; --sinac-gray-500:#607D8B;
-      --sinac-gray-200:#CFD8DC; --sinac-gray-100:#ECEFF1; --sinac-gray-50:#F5F7FA;
-      --grad-header:linear-gradient(135deg,#0B3D91 0%,#1565C0 100%);
+      --sinac-green-700:#15803d; --sinac-green-600:#16a34a; --sinac-green-100:#dcfce7;
+      --sinac-gray-900:#131b2e; --sinac-gray-700:#334155; --sinac-gray-500:#475569;
+      --sinac-gray-200:#cbd5e1; --sinac-gray-100:#e2e8f0; --sinac-gray-50:#f8fafc;
+    }
+    body.dark{
+      --st-fondo:#0b0f19; --st-papel:#111827; --st-papel-bajo:#172033; --st-tinta:#e5e7eb;
+      --st-tenue:#a3adc2; --st-linea:#24324d; --st-azul:#93c5fd; --st-azul-boton:#2563eb;
+      --sinac-gray-900:#e5e7eb; --sinac-gray-700:#cbd5e1; --sinac-gray-500:#a3adc2;
+      --sinac-gray-100:#24324d; --sinac-gray-50:#172033;
     }
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:'Inter','Segoe UI',Arial,sans-serif;background:#F8FAFC;color:var(--sinac-gray-900);padding:0 0 40px}
+    body{font-family:'Inter','Segoe UI',Arial,sans-serif;background:var(--st-fondo);color:var(--st-tinta);padding:0 0 40px;font-size:14px;line-height:1.5}
     .sinac-band{
-      background:var(--grad-header);color:#fff;padding:14px 24px;margin-bottom:22px;
+      background:linear-gradient(135deg,#0B3D91 0%,#1565C0 100%);color:#fff;padding:14px 24px;margin-bottom:22px;
       display:flex;align-items:center;gap:12px;
-      box-shadow:0 4px 16px rgba(11,61,145,.18);
     }
-    .sinac-band .wm{font-family:'Manrope','Inter',sans-serif;font-weight:800;font-size:18px;letter-spacing:.14em}
+    .sinac-band .wm{font-weight:800;font-size:18px;letter-spacing:.14em}
     .sinac-band .wm-dot{display:inline-block;width:7px;height:7px;border-radius:2px;background:#66BB6A;margin-left:4px;vertical-align:baseline}
     .sinac-band .sep{width:1px;height:24px;background:rgba(255,255,255,.25)}
     .sinac-band .sub{font-size:12px;color:rgba(255,255,255,.85);font-weight:500}
-    .wrap{max-width:1000px;margin:0 auto;padding:0 20px}
-    h1{font-family:'Manrope','Inter',sans-serif;color:var(--sinac-blue-900);font-size:24px;font-weight:800;letter-spacing:-.01em;margin-bottom:6px}
-    h2,h3{font-family:'Manrope','Inter',sans-serif;letter-spacing:-.01em}
-    p.lead{color:var(--sinac-gray-500);margin-bottom:22px;font-size:13px}
-    .card{background:#fff;border-radius:12px;border:1px solid var(--sinac-gray-100);box-shadow:0 1px 2px rgba(11,61,145,.04),0 1px 3px rgba(11,61,145,.05);padding:24px;margin-bottom:18px;border-top:3px solid var(--sinac-blue-700)}
-    label{display:block;font-weight:600;margin-bottom:8px;color:var(--sinac-gray-700)}
-    input[type=file]{width:100%;padding:12px;border:2px dashed var(--sinac-gray-200);border-radius:8px;background:var(--sinac-gray-50);cursor:pointer;font-family:inherit}
-    input[type=file]:hover{border-color:var(--sinac-blue-700);background:var(--sinac-blue-50)}
-    input[type=file]:focus-visible{outline:3px solid rgba(21,101,192,.35);outline-offset:2px}
-    button{background:var(--sinac-blue-700);color:#fff;border:0;padding:12px 24px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:background .15s,transform .12s,box-shadow .15s}
-    button:hover{background:var(--sinac-blue-800);transform:translateY(-1px);box-shadow:0 4px 12px rgba(11,61,145,.18)}
-    button:focus-visible{outline:3px solid rgba(21,101,192,.35);outline-offset:2px}
-    button:disabled{background:var(--sinac-gray-500);cursor:not-allowed;transform:none;box-shadow:none}
-    .back{display:inline-block;margin-bottom:12px;color:var(--sinac-blue-700);text-decoration:none;font-size:13px;font-weight:600}
+    html.embebida .sinac-band,html.embebida .back{display:none}
+    .wrap{max-width:1180px;margin:0 auto;padding:4px 24px 0}
+    html.embebida .wrap{padding-top:20px}
+    .miga{display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--st-tenue);margin-bottom:6px}
+    .miga-chip{background:var(--st-papel-bajo);color:var(--st-azul);padding:2px 7px;border-radius:4px;font-weight:600}
+    h1{color:var(--st-tinta);font-size:1.6rem;font-weight:600;letter-spacing:-.02em;margin-bottom:4px}
+    h2,h3{font-weight:600;letter-spacing:-.01em;color:var(--st-tinta)}
+    h2{font-size:1.14rem}
+    h3{font-size:1rem}
+    p.lead{color:var(--st-tenue);margin-bottom:18px;font-size:.93rem;max-width:78ch}
+    .card{background:var(--st-papel);border-radius:12px;border:1px solid var(--st-linea);box-shadow:0 1px 2px rgba(19,27,46,.04);padding:20px 22px;margin-bottom:16px}
+    .subir{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;align-items:start}
+    .subir-que{background:var(--st-papel-bajo);border-radius:10px;padding:14px 16px;font-size:.86rem;color:var(--st-tenue)}
+    .subir-que b{color:var(--st-tinta)}
+    .subir-que ul{margin:6px 0 0 18px}
+    .subir-que li+li{margin-top:4px}
+    label{display:block;font-weight:600;margin-bottom:8px;color:var(--st-tinta)}
+    input[type=file]{width:100%;padding:26px 16px;border:2px dashed var(--st-linea);border-radius:10px;background:var(--st-papel-bajo);cursor:pointer;font-family:inherit;color:var(--st-tenue)}
+    input[type=file]:hover{border-color:var(--st-azul-vivo)}
+    input[type=file]:focus-visible{outline:2px solid var(--st-azul-vivo);outline-offset:2px}
+    button{background:var(--st-azul-boton);color:#fff;border:0;padding:10px 20px;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;font-family:inherit;transition:background .15s,box-shadow .15s}
+    button:hover{filter:brightness(1.08);box-shadow:0 2px 8px rgba(30,58,138,.18)}
+    button:focus-visible{outline:2px solid var(--st-azul-vivo);outline-offset:2px}
+    button:disabled{background:#64748b;cursor:not-allowed;box-shadow:none;filter:none}
+    .back{display:inline-block;margin-bottom:12px;color:var(--st-azul-vivo);text-decoration:none;font-size:13px;font-weight:600}
     .back:hover{text-decoration:underline}
-    .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:15px 0}
-    .stat{background:var(--sinac-blue-50);border:1px solid var(--sinac-blue-100);border-radius:8px;padding:14px;text-align:center}
-    .stat .n{font-family:'Manrope','Inter',sans-serif;font-size:22px;font-weight:800;color:var(--sinac-blue-800)}
-    .stat .l{font-size:11px;color:var(--sinac-gray-500);margin-top:4px;letter-spacing:.04em}
-    .semaforo{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:15px 0}
-    .sem{border-radius:8px;padding:14px;text-align:center;color:#fff}
-    .sem .n{font-family:'Manrope','Inter',sans-serif;font-size:22px;font-weight:800}
-    .sem .l{font-size:11px;margin-top:4px}
-    .sem.verde{background:var(--sinac-green-600)}
-    .sem.amarillo{background:#eab308}
-    .sem.rojo{background:#dc2626}
-    .sem.negro{background:#111827}
-    .gestor{background:var(--sinac-gray-50);border-left:3px solid var(--sinac-blue-700);border-radius:6px;padding:10px 14px;margin:10px 0}
-    .gestor-head{font-weight:bold;color:var(--sinac-blue-800);margin-bottom:4px}
-    .gestor ul{margin-left:18px;font-size:12px;color:var(--sinac-gray-700)}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+    .stat{background:var(--st-papel);border:1px solid var(--st-linea);border-radius:10px;padding:12px 14px}
+    .stat .n{font-size:1.5rem;font-weight:700;color:var(--st-tinta);font-variant-numeric:tabular-nums}
+    .stat .l{font-size:.7rem;color:var(--st-tenue);margin-top:2px;letter-spacing:.06em;font-weight:600}
+    .semaforo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+    .sem{border-radius:10px;padding:12px 14px;background:var(--st-papel);border:1px solid var(--st-linea);border-left:4px solid}
+    .sem .n{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+    .sem .l{font-size:.72rem;margin-top:2px;color:var(--st-tenue);font-weight:600}
+    .sem.verde{border-left-color:#15803d}.sem.verde .n{color:#15803d}
+    .sem.amarillo{border-left-color:#ca8a04}.sem.amarillo .n{color:#a16207}
+    .sem.rojo{border-left-color:#dc2626}.sem.rojo .n{color:#b91c1c}
+    .sem.negro{border-left-color:#131b2e}.sem.negro .n{color:var(--st-tinta)}
+    .gestor{background:var(--st-papel-bajo);border-left:3px solid var(--st-azul-boton);border-radius:8px;padding:10px 14px;margin:10px 0}
+    .gestor-head{font-weight:600;color:var(--st-tinta);margin-bottom:4px}
+    .gestor ul{margin-left:18px;font-size:12px;color:var(--st-tenue)}
     .badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;color:#fff;margin-left:4px}
-    .err{background:#fee2e2;color:#991b1b;padding:10px;border-radius:6px;margin:6px 0;font-size:12px;border-left:3px solid #dc2626}
-    .ok{background:var(--sinac-green-100);color:#1B5E20;padding:12px;border-radius:8px;border-left:3px solid var(--sinac-green-600)}
+    .err{background:#fee2e2;color:#991b1b;padding:10px 12px;border-radius:8px;margin:6px 0;font-size:12.5px;border-left:3px solid #dc2626}
+    .ok{background:#dcfce7;color:#14532d;padding:12px;border-radius:8px;border-left:3px solid #16a34a}
+    body.dark .err{background:rgba(239,68,68,.14);color:#fecaca}
+    body.dark .ok{background:rgba(34,197,94,.14);color:#bbf7d0}
     .hidden{display:none}
     .spin{display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top:2px solid transparent;border-radius:50%;animation:sp 1s linear infinite;margin-right:8px;vertical-align:middle}
     @keyframes sp{to{transform:rotate(360deg)}}
+    @media (prefers-reduced-motion: reduce){ .spin{animation:none} }
+    @media (max-width:760px){ .subir{grid-template-columns:minmax(0,1fr)} .wrap{padding:4px 16px 0} }
   </style>
 <!-- Sistema de diseño SINAC: tokens (--sds-*) y formato único de plata,
      números y fechas (window.SDS_FMT). Antes esta página no lo cargaba y la
@@ -82,14 +115,27 @@
 </div>
 <div class="wrap">
   <a class="back" href="/">← Volver al panel</a>
-  <h1>📥 Importar Excel de Recepción</h1>
-  <p class="lead">Sube el archivo Excel que envía el equipo de recepción. Cada fila se registrará como una glosa, se detectarán automáticamente ratificaciones y extemporaneidades, y se enviará una notificación a todos los gestores configurados.</p>
+  <div class="miga"><span class="miga-chip">E.S.E. HUS · SINAC SC</span><span aria-hidden="true">•</span><span>Recepción de glosas</span></div>
+  <h1>Importar recepción</h1>
+  <p class="lead">Suba el Excel que envía el equipo de recepción. Cada fila queda como una glosa, el motor detecta las ratificadas y las extemporáneas, y avisa por correo a los gestores.</p>
 
-  <div class="card">
-    <label for="file">Archivo Excel (.xlsx)</label>
-    <input id="file" type="file" accept=".xlsx,.xls" />
-    <div style="margin-top:16px">
-      <button id="btn">Subir y procesar</button>
+  <div class="card subir">
+    <div>
+      <label for="file">Archivo Excel de la recepción (.xlsx)</label>
+      <input id="file" type="file" accept=".xlsx,.xls" />
+      <div style="margin-top:14px">
+        <button id="btn">Subir y procesar</button>
+      </div>
+    </div>
+    <div class="subir-que">
+      <b>Qué hace el motor con el archivo</b>
+      <ul>
+        <li>Lee las hojas de recepción (INICIAL y RATIFICADA, o I y R del DGH).</li>
+        <li>Registra cada glosa y no repite las que ya estaban.</li>
+        <li>Marca las ratificadas y las extemporáneas, y pone el semáforo de días.</li>
+        <li>Le reparte a cada gestor lo suyo y le avisa por correo.</li>
+        <li>Debajo queda el plan: qué hacer con cada glosa, lo más urgente primero.</li>
+      </ul>
     </div>
   </div>
 
@@ -127,8 +173,8 @@
   </div>
 
   <div id="historial-card" class="card">
-    <h2 style="color:#1e3a8a;margin-bottom:6px">🗂️ Importaciones recientes</h2>
-    <p class="lead" style="margin-bottom:14px">Descargá el Excel-respuesta anotado (RESPUESTA IA / ESTADO IA / ID GLOSA) de cualquier importación, aunque no haya llegado el correo. Se regenera al momento con los dictámenes que la IA tenga listos.</p>
+    <h2 style="margin-bottom:6px">Importaciones recientes</h2>
+    <p class="lead" style="margin-bottom:14px">Descargue el Excel-respuesta anotado (RESPUESTA IA / ESTADO IA / ID GLOSA) de cualquier importación, aunque no haya llegado el correo. Se regenera al momento con los dictámenes que la IA tenga listos.</p>
     <div id="historial-lista"><div style="color:#6b7280;font-size:13px">Cargando…</div></div>
   </div>
 </div>
@@ -136,9 +182,16 @@
 <script>
 const TOKEN = localStorage.getItem('hus_token') || sessionStorage.getItem('hus_token');
 
-if(!TOKEN){
-  alert('Debes iniciar sesión primero');
+// 30-10-2026 (PN-18): dentro de la página principal, la clave se pide allá
+// (y no se carga la página principal dentro de este marco).
+function irAlIngreso(mensaje){
+  if(window.EMBEBIDA && EMBEBIDA.activa){ EMBEBIDA.avisar('sin-sesion'); return; }
+  if(mensaje) alert(mensaje);
   window.location.href = '/';
+}
+
+if(!TOKEN){
+  irAlIngreso('Debes iniciar sesión primero');
 }
 
 // Sesión expirada (JWT vencido): cualquier fetch devuelve 401 aunque el
@@ -151,8 +204,7 @@ function sesionExpirada(){
   _yaRedirigiendo = true;
   localStorage.removeItem('hus_token');
   sessionStorage.removeItem('hus_token');
-  alert('Tu sesión expiró. Vuelve a iniciar sesión.');
-  window.location.href = '/';
+  irAlIngreso('Tu sesión expiró. Vuelve a iniciar sesión.');
 }
 
 function colorSem(s){
@@ -176,8 +228,7 @@ document.getElementById('btn').addEventListener('click', async ()=>{
       body:fd
     });
     if(r.status === 401){
-      alert('Sesión expirada. Vuelve a iniciar sesión.');
-      window.location.href = '/';
+      irAlIngreso('Sesión expirada. Vuelve a iniciar sesión.');
       return;
     }
     const d = await r.json();
@@ -1139,6 +1190,8 @@ async function cargarHistorial(){
 }
 
 cargarHistorial();
+// Dentro de la página principal: avisa que ya cargó (static/embebida.js).
+if(window.EMBEBIDA && EMBEBIDA.activa) EMBEBIDA.avisar('lista');
 </script>
 </body>
 </html>

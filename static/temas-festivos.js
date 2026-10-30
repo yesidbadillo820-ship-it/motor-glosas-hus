@@ -208,6 +208,9 @@ function _elegirTemaFestivo(forzado, guardado){
 // guardado en el navegador, guarda lo que toque (una vista previa, 'off',
 // o borra lo que ya no vale) y devuelve el tema, o null si no va ninguno.
 function _temaFestivoDeLaPagina(){
+  // 30-10-2026 (PN-18): dentro de la página nueva el tema lo lleva ella. Aquí
+  // no se pone, y no se guarda nada: ?festivo=off lo apagaría para siempre.
+  if(window.EMBEBIDA && window.EMBEBIDA.activa) return null;
   var params = new URLSearchParams(window.location.search || '');
   var guardado = '';
   try{ guardado = localStorage.getItem('_festivo_override') || ''; }catch(e){}

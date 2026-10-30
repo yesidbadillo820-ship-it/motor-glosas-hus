@@ -6,9 +6,10 @@ que son importantes y que hoy por hoy se usan en gran manera» (PN-04 en
 las acciones de «Mis glosas» de la página de siempre (`static/index.html`,
 `loadMisGlosas`): si alguna se cae, esta prueba lo dice.
 
-Y «Responder» / «Abrir en Analizar» manda a la página de siempre con
-`/?responder=<id>`, que abre esa glosa en «Analizar» como el botón de Mis
-glosas.
+Y «Responder» / «Abrir en Analizar» abre esa glosa en «Analizar» como el
+botón de Mis glosas: desde el 30-10-2026 (PN-18), dentro de la página
+principal (`#/analizar?responder=<id>`, que la de siempre recibe en su marco
+con `?responder=<id>`).
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ CLASICA = (RAIZ / "static" / "index.html").read_text(encoding="utf-8")
 
 # Lo que hace cada botón de «Mis glosas» y la ruta con que lo hace.
 ACCIONES_DE_MIS_GLOSAS = {
-    "Responder / Ver en Analizar": "'?responder='",
+    "Responder / Ver en Analizar": "'#/analizar?responder='",
     "PDF de la respuesta (radicable)": "/dictamen.pdf",
     "Marcar respondida": "/transicionar",
     "Marcar radicada (con el número)": "/marcar-radicada",
