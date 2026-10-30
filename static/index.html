@@ -3628,7 +3628,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <button type="button" class="pa-acceso" onclick="prepararElDia()" title="Aplica el texto fijo y marca respondidas las ratificadas y extemporáneas en un clic">⚡ Preparar el día</button>
             <button type="button" class="pa-acceso" onclick="verBorradoresAutoPilot()" title="Bandeja de salida del piloto automático: lo que el motor dejó esperando su aprobación. Nada sale sin su clic.">📤 Borradores del piloto automático</button>
             <button type="button" class="pa-acceso" onclick="verBandejaEsperaEPS()" title="Libro de radicación: lo que ya se subió al portal de la EPS con su comprobante, y lo que quedó atorado esperando que usted mire el portal.">📮 En espera de EPS</button>
-            <button type="button" class="pa-acceso" onclick="window.location.href='/importar-recepcion'" title="Subir un Excel con muchas glosas: el motor procesa cada una">📥 Importar Excel masivo</button>
+            <button type="button" class="pa-acceso" onclick="EMBEBIDA.ir('/importar-recepcion')" title="Subir un Excel con muchas glosas: el motor procesa cada una">📥 Importar Excel masivo</button>
           </div>
 
           <div id="pa-form-clasico" hidden>
@@ -14982,9 +14982,9 @@ var CP_ACCIONES = [
   {seccion:"Herramientas", icono:"💚", titulo:"Salud Total", hint:"Procesar TXT", tab:"salud-total"},
   {seccion:"Herramientas", icono:"🧾", titulo:"Validador ADRES", hint:"FURIPS y autorizaciones", tab:"validador-adres"},
   // Acciones rápidas
-  {seccion:"Acciones", icono:"📥", titulo:"Importar recepción", hint:"Excel recepción", soloCoordinacion:true, accion:function(){window.location.href='/importar-recepcion'}},
-  {seccion:"Acciones", icono:"📤", titulo:"Importación masiva", hint:"Excel masivo", accion:function(){window.location.href='/importar-masiva'}},
-  {seccion:"Acciones", icono:"🧾", titulo:"Pre-auditoría", hint:"Consolidado de facturas", accion:function(){window.location.href='/preauditoria'}},
+  {seccion:"Acciones", icono:"📥", titulo:"Importar recepción", hint:"Excel recepción", soloCoordinacion:true, accion:function(){EMBEBIDA.ir('/importar-recepcion')}},
+  {seccion:"Acciones", icono:"📤", titulo:"Importación masiva", hint:"Excel masivo", accion:function(){EMBEBIDA.ir('/importar-masiva')}},
+  {seccion:"Acciones", icono:"🧾", titulo:"Pre-auditoría", hint:"Consolidado de facturas", accion:function(){EMBEBIDA.ir('/preauditoria')}},
   {seccion:"Acciones", icono:"💼", titulo:"Exportar a ERP", hint:"CSV contable", accion:function(){cerrarCommandPalette();exportarERP()}},
   {seccion:"Acciones", icono:"🌓", titulo:"Alternar modo oscuro", hint:"Light ↔ Dark", accion:function(){cerrarCommandPalette();toggleDark()}},
   {seccion:"Acciones", icono:"🎯", titulo:"Modo Focus", hint:"Ocultar UI para análisis profundo (Esc para salir)", accion:function(){cerrarCommandPalette();toggleModoFocus(true)}},
@@ -17530,7 +17530,7 @@ function _renderMisGlosas(dataRaw){
           '<code>GESTOR</code> del Excel (ej: "YESID PEREZ").' +
         '</div>' +
         '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:.8rem">' +
-          '<button class="btn-sm btn-primary" onclick="window.location.href=\'/importar-recepcion\'" '+
+          '<button class="btn-sm btn-primary" onclick="EMBEBIDA.ir(\'/importar-recepcion\')" '+
                   'title="Subir el Excel del DGH para crear glosas">📥 Importar recepción</button> ' +
           '<button class="btn-sm ghost" onclick="loadMisGlosas()" title="Recargar la lista">🔄 Recargar</button>' +
         '</div>' +

@@ -34,7 +34,7 @@
     {
       "name": "Analizar nueva",
       "short_name": "Analizar",
-      "url": "/clasica?tab=analizar",
+      "url": "/#/analizar",
       "description": "Analizar una nueva glosa"
     }
   ]

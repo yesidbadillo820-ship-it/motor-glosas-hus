@@ -15,9 +15,13 @@
    2. Es el puente con la página nueva, con mensajes del mismo origen:
       · avisar(tipo, datos): «lista», «pantalla» (cambió la pantalla por
         dentro), «sin-sesion», «abrir» (un enlace a otra página);
-      · alRecibir(tipo, fn): «ir», «responder», «tema».
+      · alRecibir(tipo, fn): «ir», «responder», «tema»;
+      · ir(url): abre otra página del motor. Adentro se la pasa a la de
+        afuera; fuera de un marco, va directo. Para los botones que no son
+        enlaces (onclick), que el puente no ve.
 
-   Fuera de un marco no hace nada: /clasica sigue siendo la de siempre.
+   Fuera de un marco no hace nada. Desde el 30-10-2026 (PN-20) /clasica e
+   /importar-recepcion solas ya no se abren: el motor lleva a la principal.
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -35,6 +39,10 @@
     avisar: function () {},
     alRecibir: function (tipo, fn) {
       oyentes[tipo] = fn;
+    },
+    ir: function (url) {
+      if (activa) api.avisar('abrir', { url: url });
+      else window.location.href = url;
     },
   };
   window.EMBEBIDA = api;
