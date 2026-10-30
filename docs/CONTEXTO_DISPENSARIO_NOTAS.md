@@ -224,6 +224,34 @@ Si en el piloto no halla el campo, deja en `debug_screenshots\` el
 pantallazo y la lista de campos visibles (`*_campos_nota_rta_glosa.txt`), que
 es lo que se necesita para ajustarlo.
 
+### Notas de un ACTA de conciliación (`tools/notas_acta_dispensario.py`, 30-10-2026)
+
+Cuando el área manda el Excel del acta (hoja ACTA) con el número de la nota
+anotado a la derecha de cada factura, y los PDF de las notas (NC277060.pdf…),
+un solo comando hace los pasos 1 a 4:
+
+    py tools\notas_acta_dispensario.py --acta "<acta.xlsx>" --pdfs "<carpeta PDF_NC>" ^
+        --destino "<carpeta NOTAS>"
+
+- Lee del acta lo que acepta la IPS en cada factura (suma de sus renglones).
+- Lee de cada PDF la **Nota Electrónica**, el número interno del CRRP («NOTA
+  Crédito N°») y la factura. El número que anota el área (277060) es el
+  interno, no la Nota Electrónica (DS-25): se usa solo para comprobar que el
+  PDF es el de esa factura.
+- Busca la Nota Electrónica en el share, en todos los periodos.
+- Deja lista la nota solo si se cumplen tres cosas:
+  - el RIPS es de la misma factura;
+  - el Ministerio le dio CUV;
+  - el valor de la nota (XML) es lo que acepta el acta.
+- Para cada nota lista arma `<NOTAS>\<NE>\` con NC_, XML_ y CUV_ (HUS
+  corto) y la anota en `lista_notas_acta_<N>.csv`. La que no cuadra queda en
+  `reporte_notas_acta_<N>.csv` con el porqué (VALOR_NO_CUADRA, CUV_RECHAZADO,
+  NOTA_DISTINTA_AL_ACTA, SIN_NOTA_EN_SHARE…), y no se copia.
+- Al final sugiere el piloto: la nota de menor valor.
+
+Después, el robot de siempre en «Facturas Conciliadas»: el piloto con
+`--solo <NE> --con-cabeza` y luego `--lista "<NOTAS>\lista_notas_acta_<N>.csv"`.
+
 ### Estados posibles del cargue
 
 | Estado | Significado |
