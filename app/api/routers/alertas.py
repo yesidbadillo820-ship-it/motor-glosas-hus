@@ -129,9 +129,18 @@ def tablero_vencimientos(
     from app.models.db import GlosaRecord
     from app.services.motor_vencimientos import Destinatarios, Umbrales, evaluar
 
-    q = db.query(GlosaRecord)
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services.bandeja_glosas import en_juego
+
+    # 30-10-2026, una sola regla con la bandeja y el Inicio (Yesid: «deben
+    # salir de una sola regla»). Antes se leían todas las glosas con el plazo
+    # guardado: entraban las duplicadas ocultas y quedaban por fuera las que
+    # tienen fecha de recepción pero no el plazo guardado. Ahora: sin las
+    # duplicadas ocultas, y solo las que siguen en juego (`evaluar` las
+    # filtra igual; aquí se piden menos a la base).
+    q = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
     if not incluir_cerradas:
-        q = q.filter(GlosaRecord.dias_restantes.isnot(None))
+        q = q.filter(en_juego())
     resumen = evaluar(q.all())
 
     umbrales = Umbrales.desde_entorno()
@@ -187,7 +196,13 @@ def notificar_vencimientos(
             "bandejas": {},
         }
 
-    resumen = evaluar(db.query(GlosaRecord).filter(GlosaRecord.dias_restantes.isnot(None)).all())
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services.bandeja_glosas import en_juego
+
+    # Las mismas glosas del tablero (30-10-2026, una sola regla).
+    resumen = evaluar(
+        db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA).filter(en_juego()).all()
+    )
     bandejas = agrupar_por_destinatario(resumen, destinatarios)
 
     plan = {

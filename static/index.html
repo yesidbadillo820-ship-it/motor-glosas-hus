@@ -755,6 +755,12 @@ html.embebida header .search-trigger{border-color:var(--border)!important}
 html.embebida header .search-trigger span,html.embebida .pa-cmdk-hint,html.embebida .status-pill span{color:var(--text2)!important}
 html.embebida #hdr-kpi-pendientes{color:var(--c-amber)!important}
 html.embebida #hdr-progreso-btn svg circle:first-child{stroke:var(--border)}
+/* 30-10-2026: con el tema de temporada, adentro va el disfraz (los colores,
+   el fondo, el saludo), pero la luna, los murciélagos y las telarañas ya
+   están en la cabecera de afuera: la barra delgada sigue clara. */
+html.embebida[data-skin] #app > header{background:var(--bg-card);box-shadow:none}
+html.embebida[data-skin] #app > header::before,html.embebida[data-skin] #app > header::after,
+html.embebida .disfraz-adornos,html.embebida .disfraz-menu{display:none!important}
 
 /* ─── SIDEBAR NAV (lateral, estilo Linear/Epic) ────────────── */
 .main-layout{flex:1;display:flex;overflow:hidden;min-height:0}
@@ -14147,6 +14153,14 @@ function aplicarTemaFestivo(){
 function _mostrarTemaFestivo(tema){
   if(!tema){ _quitarTemaFestivo(); return; }
   _ponerDisfraz(tema.skin || null);
+  // 30-10-2026: dentro de la página principal, el aviso de arriba y la
+  // lluvia ya los pone ella. Aquí van los colores, el disfraz y el saludo.
+  if(window.EMBEBIDA && EMBEBIDA.activa){
+    window._temaFestivoActual = tema;
+    if(tema.skin) _quitarColoresTema(); else _aplicarColoresTema(tema);
+    _pintarSaludoFestivo(tema);
+    return;
+  }
   // Banner global visible en toda la app (sticky arriba del todo)
   _mostrarBannerFestivoGlobal(tema);
   _pintarSaludoFestivo(tema);
@@ -14166,6 +14180,8 @@ function _pintarSaludoFestivo(tema){
   if(!msg) return;
   var aviso = document.getElementById('banner-festivo-global');
   var avisoALaVista = !!(aviso && aviso.parentNode && aviso.style.display !== 'none');
+  // Dentro de la página principal, el aviso completo lo lleva ella arriba.
+  if(window.EMBEBIDA && EMBEBIDA.activa) avisoALaVista = true;
   msg.hidden = false;
   msg.innerHTML = (tema.corto && avisoALaVista)
     ? '<b>' + tema.corto + '</b>'
@@ -37303,6 +37319,13 @@ function preAudModal(titulo, cuerpo){
     var id = parseInt(d.id, 10);
     if(id && typeof responderGlosa === 'function') responderGlosa(id);
   });
+  // El tema de temporada sigue al de afuera (si allá se quita, aquí también).
+  EMBEBIDA.alCambiarTemporada = function(clave){
+    var tema = (clave && TEMAS_FESTIVOS[clave]) || null;
+    if(tema === (window._temaFestivoActual || null)) return;
+    if(tema) _mostrarTemaFestivo(tema);
+    else { _quitarTemaFestivo(); window._temaFestivoActual = null; }
+  };
   // Sin sesión, la clave se pide en la nueva, no aquí dentro.
   var salirDeSiempre = window.logout;
   window.logout = function(){

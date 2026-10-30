@@ -19,25 +19,26 @@ La columna guardada queda solo como respaldo para glosas sin fechas.
 Reglas duras:
   - Sin fecha base no se inventa plazo: devuelve None y manda el respaldo.
   - El conteo se topa en 0 (0 = vencida, como ya lo leen tablero y pantalla).
-  - A 3 días hábiles o menos (configurable), la glosa es CRÍTICA: rojo.
+  - A 2 días hábiles o menos, la glosa es CRÍTICA: rojo. Es el umbral de la
+    tabla del área (`motor_vencimientos.Umbrales`, VENCIMIENTOS_DIAS_CRITICA).
+    Hasta el 30-10-2026 este módulo tenía el suyo (3 días), y la bandeja decía
+    «Vencen en ≤ 3 días: 1.972» mientras Vencimientos decía 3.778. Yesid: «deben
+    salir de una sola regla».
 """
 
 from __future__ import annotations
 
-import os
 from datetime import date, datetime
 from functools import lru_cache
 from typing import Any, Optional
 
-# A cuántos días hábiles del vencimiento se pinta el rojo en pantalla.
-UMBRAL_CRITICO_DIAS = 3
-
 
 def umbral_critico() -> int:
-    try:
-        return max(0, int(os.getenv("VENCIMIENTOS_UMBRAL_CRITICO", UMBRAL_CRITICO_DIAS)))
-    except (TypeError, ValueError):
-        return UMBRAL_CRITICO_DIAS
+    """A cuántos días hábiles del vencimiento la glosa es crítica: el de la
+    tabla del área, el mismo de Vencimientos (una sola regla, 30-10-2026)."""
+    from app.services.motor_vencimientos import Umbrales
+
+    return Umbrales.desde_entorno().critica
 
 
 def _a_fecha(v: Any) -> Optional[date]:

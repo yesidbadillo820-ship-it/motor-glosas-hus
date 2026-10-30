@@ -12,7 +12,9 @@ el índice conoce para esa factura y deja la auditoría.
 
 Datos del paciente (Ley 1581/2012): la lista y la ficha aplican la regla de
 `_paciente_visible`; el documento solo se lee para quien puede ver el paciente
-de esa glosa, y queda en la auditoría, igual que listar sus soportes.
+de esa glosa, y queda en la auditoría, igual que listar sus soportes. Desde el
+30-10-2026 el documento sale tapado, con los últimos 4 dígitos
+(`svc.ocultar_documento`).
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ class GlosaDeLaBandejaOut(BaseModel):
     radicado: Optional[str] = None
     consecutivo_dgh: Optional[str] = None
     entidad: str = ""
+    entidad_corta: str = ""
     nit: Optional[str] = None
     paciente: Optional[str] = None
     paciente_completo: bool = False
@@ -93,12 +96,17 @@ class PorVencerOut(CifraOut):
     umbral_dias: int
 
 
+class SinCalificarOut(CifraOut):
+    con_escrito: int = 0
+
+
 class ResumenOut(BaseModel):
     alcance: str
     abiertas: CifraOut
     por_vencer: PorVencerOut
     listas: CifraOut
     no_listas: CifraOut
+    sin_calificar: SinCalificarOut
     ratificadas: CifraOut
     entidades_con_abiertas: int
     por_entidad: list[EntidadGlosadaOut]
@@ -110,6 +118,7 @@ class CasoOut(BaseModel):
     radicado: Optional[str] = None
     consecutivo_dgh: Optional[str] = None
     entidad: str = ""
+    entidad_corta: str = ""
     entidad_completa: Optional[str] = None
     nit: Optional[str] = None
     paciente: Optional[str] = None
@@ -117,6 +126,8 @@ class CasoOut(BaseModel):
     etapa: Optional[str] = None
     estado: Optional[str] = None
     codigo_respuesta: Optional[str] = None
+    codigo_respuesta_significado: Optional[str] = None
+    codigo_respuesta_fuente: Optional[str] = None
     fecha_glosa: Optional[str] = None
     fuente_fecha_glosa: Optional[str] = None
     fecha_recepcion: Optional[str] = None
@@ -155,6 +166,8 @@ class PruebaOut(BaseModel):
 class EscritoOut(BaseModel):
     html: str = ""
     texto: str = ""
+    parrafos: list[str] = []
+    fuente: Optional[str] = None
     generado_en: Optional[str] = None
     normas: list[str] = []
     prueba: PruebaOut = PruebaOut()
@@ -167,6 +180,7 @@ class VeredictoOut(BaseModel):
     soportes_citados: Optional[dict] = None
     calificado_en: Optional[str] = None
     veredicto_anterior: Optional[str] = None
+    origen: Optional[str] = None
     confianza: Optional[float] = None
     confianza_nivel: Optional[str] = None
 
@@ -272,6 +286,46 @@ def resumen(
     listas y no listas, y lo glosado por entidad (objetado, recuperado,
     aceptado, en disputa y sin anotar). Sin datos de pacientes."""
     return svc.resumen(db, current_user, alcance=alcance, entidad=entidad)
+
+
+class CalificarOut(BaseModel):
+    revisadas: int
+    listas: int
+    no_listas: int
+    sin_calificar: int
+    ultimo_id: int
+    quedan: int
+    alcance: str
+
+
+@router.post("/calificar-sin-ia", response_model=CalificarOut)
+def calificar_sin_ia(
+    request: Request,
+    alcance: str = Query("mias", pattern="^(mias|todas)$"),
+    entidad: str = Query("", max_length=80),
+    despues_de: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Califica, sin IA, las abiertas «sin calificar» que ya tienen escrito
+    (30-10-2026). Va de a 100: la pantalla vuelve a pedir con `despues_de`
+    hasta que `quedan` sea 0. El gestor, lo suyo; coordinación, lo que vea.
+    No cambia ningún escrito; queda en la auditoría."""
+    salida = svc.calificar_sin_ia(
+        db, current_user, alcance=alcance, entidad=entidad, despues_de=despues_de
+    )
+    if salida["revisadas"]:
+        _auditar(
+            db,
+            current_user,
+            "CALIFICAR_SIN_IA",
+            "historial",
+            f"revisadas={salida['revisadas']} listas={salida['listas']} "
+            f"no_listas={salida['no_listas']} sin_calificar={salida['sin_calificar']} "
+            f"alcance={salida['alcance']} entidad={entidad[:40]} hasta_id={salida['ultimo_id']}",
+            request,
+        )
+    return salida
 
 
 @router.get("/{glosa_id:int}", response_model=FichaOut)
