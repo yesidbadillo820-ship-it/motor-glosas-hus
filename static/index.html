@@ -777,6 +777,19 @@ header::after{
   transition:background .15s var(--ease-out),color .15s var(--ease-out);
 }
 .sn-toggle button:hover{background:var(--bg-subtle);color:var(--text)}
+/* El enlace de vuelta a la página principal (29-10-2026, PN-17). */
+.sn-volver{
+  display:flex;align-items:center;gap:.7rem;margin:0 .5rem .45rem;
+  padding:.5rem .65rem;border-radius:7px;border:1px solid var(--border2);
+  font-size:.815rem;font-weight:600;color:var(--text2);text-decoration:none;
+  position:relative;transition:background .15s var(--ease-out),color .15s var(--ease-out);
+}
+.sn-volver:hover{background:var(--bg-subtle);color:var(--text)}
+.sn-volver:focus-visible{outline:2px solid var(--c-amber);outline-offset:2px}
+.sn-volver svg{flex-shrink:0;width:17px;height:17px;color:var(--text3)}
+.sidebar-nav.collapsed .sn-volver{justify-content:center;padding:.55rem}
+.sidebar-nav.collapsed .sn-volver .sn-item-label{display:none}
+.sidebar-nav.collapsed .sn-volver:hover::after{content:attr(data-tip);position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);background:var(--navy);color:#fff;padding:5px 10px;border-radius:6px;font-size:.72rem;font-weight:500;white-space:nowrap;z-index:100;box-shadow:var(--sh-md)}
 
 /* Los grupos se separan con AIRE, no con una línea a todo el ancho:
    la línea partía el menú en bloques y competía con el item activo. */
@@ -3249,6 +3262,16 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <svg class="i i-md" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
         </button>
       </div>
+
+      <!-- 29-10-2026 (PN-17): la página principal es la nueva (/); esta queda en
+           /clasica. Este enlace vuelve a la principal. Va aquí y no en la
+           cabecera: ahí ya no cabe a 1024 px (se metía debajo de las ramas de
+           Navidad) y en el celular quedaba escondido. No lleva la clase
+           sn-item para que el reparto del menú del gestor no lo mueva. -->
+      <a href="/" class="sn-volver" data-tip="Página principal" title="Volver a la página principal">
+        <svg class="i i-md" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <span class="sn-item-label">Página principal</span>
+      </a>
 
       <!-- 12-features-premium: Search input para filtrar items del sidebar -->
       <div class="sn-search" style="position:relative">

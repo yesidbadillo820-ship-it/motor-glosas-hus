@@ -367,6 +367,16 @@ body.dark .sn-item { color: var(--text2); }
 #app.plegado .sn-fuera, #app.plegado .sn-pie { display: none; }
 #app.plegado .sn-marca { flex-direction: column; justify-content: center; gap: 4px; height: auto; min-height: var(--alto-barra); padding: 8px 0; }
 #app.plegado .sn-item { justify-content: center; padding: 10px 0; }
+/* «Más herramientas» (PN-17): lo de la página de siempre, plegado en un grupo. */
+.sn-mas { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.sn-mas-btn { width: 100%; border: 0; background: none; cursor: pointer; font: inherit; text-align: left; }
+.sn-mas-flecha { font-size: 1.1rem; line-height: 1; color: var(--text3); transition: transform .15s; }
+.sn-mas-btn[aria-expanded="true"] .sn-mas-flecha { transform: rotate(90deg); }
+.sn-mas-lista { display: flex; flex-direction: column; gap: 1px; }
+.sn-mas-lista[hidden] { display: none; }
+.sn-sub { padding: 6px 12px 6px 22px; font-size: .88rem; }
+#app.plegado .sn-sub { padding: 8px 0; }
+#app.plegado .sn-mas-flecha { display: none; }
 #app.plegado .sn-marca-logo { width: 56px; height: 40px; }
 
 .workspace { grid-column: 2; grid-row: 2; overflow-y: auto; padding: 4px 24px 40px; min-width: 0; outline: none; }
@@ -832,6 +842,66 @@ body.dark .v2-hoy-morado { --hoy-color: #c4b5fd; }
 .b-sin-anotar { background: #9a9cab; }
 body.dark .b-disputa { background: #3b82f6; }
 .v2-pie-datos { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 16px 14px; font-family: var(--font-mono); font-size: .79rem; color: var(--text2); border-top: 1px solid var(--border); }
+
+/* ── Informes (29-10-2026, con la maqueta de Stitch) ────────────────── */
+/* Las dos líneas de «Recibidas y contestadas»: validadas con la guía de
+   gráficas (banda de luz, daltonismo y contraste), en claro y en oscuro. */
+:root { --inf-serie-1: #2563eb; --inf-serie-2: #16a34a; }
+body.dark { --inf-serie-1: #3b82f6; }
+.inf-filtros { margin-bottom: 14px; }
+.inf-filtros-der { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.inf-conteo { font-family: var(--font-mono); font-size: .79rem; color: var(--text2); background: var(--bg-subtle); padding: 3px 9px; border-radius: 999px; }
+.inf-conteo:empty { display: none; }
+.inf-filtros-fila { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
+.inf-filtros-fila .v2-campo { flex: 1 1 160px; min-width: 150px; margin: 0; }
+.inf-filtros-fila .v2-campo[hidden] { display: none; }
+.inf-recargando { opacity: .55; transition: opacity .15s; pointer-events: none; }
+.inf-tarjetas { margin-bottom: 14px; }
+.inf-cambio { font-size: .79rem; color: var(--text2); }
+.inf-cambio-bien { color: var(--st-verde); }
+.inf-cambio-mal { color: var(--st-rojo); }
+.inf-medio { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; margin-bottom: 14px; align-items: start; }
+.inf-medio .v2-sub, .inf-tiempo .v2-sub, .inf-gestores .v2-sub { margin: 2px 0 0; font-size: .86rem; }
+.inf-nota { padding: 0 16px 14px; margin: 0; font-size: .82rem; }
+.inf-causales { list-style: none; margin: 0; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.inf-causal-cabeza { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 5px; font-size: .9rem; }
+.inf-causal-nombre { font-weight: 600; }
+.inf-causal-pista { height: 10px; border-radius: 999px; background: var(--bg-subtle); overflow: hidden; }
+.inf-causal-pista span { display: block; height: 100%; background: var(--st-azul-boton); border-radius: 0 4px 4px 0; }
+.inf-tiempo, .inf-gestores { margin-bottom: 14px; }
+.inf-leyenda-linea { display: flex; gap: 16px; font-size: .79rem; color: var(--text2); }
+.inf-leyenda-linea span { display: inline-flex; align-items: center; gap: 6px; }
+.inf-clave { display: inline-block; width: 16px; height: 2px; border-radius: 2px; flex-shrink: 0; }
+.inf-clave-rec { background: var(--inf-serie-1); }
+.inf-clave-con { background: var(--inf-serie-2); }
+.inf-linea { position: relative; }
+.inf-svg { display: block; max-width: 100%; overflow: visible; }
+.inf-svg:focus-visible { outline: 2px solid var(--st-azul-vivo); outline-offset: 4px; border-radius: 4px; }
+.inf-rejilla { stroke: var(--border); stroke-width: 1; }
+.inf-eje { fill: var(--text2); font-size: 11px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.inf-l { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.inf-l-rec { stroke: var(--inf-serie-1); }
+.inf-l-con { stroke: var(--inf-serie-2); }
+.inf-punto { stroke: var(--bg-card); stroke-width: 2; }
+.inf-p-rec { fill: var(--inf-serie-1); }
+.inf-p-con { fill: var(--inf-serie-2); }
+.inf-mira { stroke: var(--text3); stroke-width: 1; }
+.inf-captura { fill: transparent; cursor: crosshair; }
+.inf-lectura { position: absolute; top: 8px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--sh-md); padding: 8px 10px; font-size: .82rem; pointer-events: none; min-width: 150px; }
+.inf-lectura-titulo { color: var(--text2); margin-bottom: 4px; }
+.inf-lectura-fila { display: flex; align-items: center; gap: 8px; }
+.inf-lectura-fila b { font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+.inf-lectura-fila span { color: var(--text2); }
+.inf-tabla-vista { margin-top: 10px; font-size: .86rem; }
+.inf-tabla-vista summary { cursor: pointer; color: var(--st-azul); font-weight: 600; }
+.inf-como { margin-bottom: 14px; padding: 12px 16px; }
+.inf-como summary { cursor: pointer; font-weight: 600; }
+.inf-como dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 10px 0 0; font-size: .86rem; }
+.inf-como dt { font-weight: 600; }
+.inf-como dd { margin: 0; color: var(--text2); }
+@media (max-width: 1100px) { .inf-medio { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .inf-como dl { grid-template-columns: minmax(0, 1fr); } }
+@media print { .inf-filtros, .inf-tabla-vista { display: none !important; } }
 
 /* ── Con tema de temporada, la barra de arriba es de noche: letra clara ─ */
 html[data-skin] #app > header {

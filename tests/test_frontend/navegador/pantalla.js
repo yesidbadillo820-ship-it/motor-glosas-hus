@@ -136,7 +136,7 @@ async function sinInternet(contexto) {
 async function entrar(contexto, email) {
   await sinInternet(contexto);
   const page = await contexto.newPage();
-  await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE + '/clasica', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#login-email', { timeout: 120000 });
   await page.fill('#login-email', email);
   await page.fill('#login-pass', CLAVE);

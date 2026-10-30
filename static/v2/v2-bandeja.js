@@ -18,7 +18,7 @@
 
    Nada aquí llama a la IA: se muestra lo que el motor ya escribió. Para
    volver a escribir, «Responder en Analizar» abre la glosa en la página de
-   siempre (/?responder=<id>), con todas sus opciones.
+   siempre (/clasica?responder=<id>), con todas sus opciones.
    Rutas: /bandeja-glosas (app/api/routers/bandeja_glosas.py), las de la
    glosa (/glosas/{id}/…, /workflow/{id}/transicionar) y, para los PDF de Y:,
    /soportes-auto/archivo (con sus candados desde el 03-09).
@@ -134,7 +134,7 @@
         'Escoja una glosa: a la derecha sale el caso, lo que dice el motor del escrito, los soportes que la glosa necesita ' +
           'y todo lo que se puede hacer con ella.',
         '<button type="button" class="btn-secondary" id="bj-csv">' + icono('descargar') + 'Bajar la lista</button>' +
-          '<a class="btn-primary" href="/#analizar">' + icono('mas') + 'Analizar una glosa nueva</a>'
+          '<a class="btn-primary" href="' + V2.CLASICA + '#analizar">' + icono('mas') + 'Analizar una glosa nueva</a>'
       ) +
       '<div class="bj-pestanas" role="tablist" aria-label="Qué glosas ver" id="bj-pestanas"></div>' +
       '<div class="v2-filtros bj-filtros">' +
@@ -630,7 +630,7 @@
   function hacer(cont, boton, f, k) {
     var c = f.caso;
     if (k === 'responder') {
-      location.href = '/?responder=' + encodeURIComponent(f.id);
+      location.href = V2.CLASICA + '?responder=' + encodeURIComponent(f.id);
     } else if (k === 'pdf') {
       boton.disabled = true;
       api('/glosas/' + f.id + '/dictamen.pdf', { blob: true })
@@ -665,7 +665,7 @@
     } else if (k === 'nota') {
       notaCredito(cont, f);
     } else if (k === 'conciliacion') {
-      location.href = '/#conciliacion';
+      location.href = V2.CLASICA + '#conciliacion';
     } else if (k === 'reasignar') {
       reasignar(cont, f);
     } else if (k === 'eliminar') {

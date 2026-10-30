@@ -2,8 +2,9 @@
    /v2 — LAS DEMÁS PANTALLAS (29-10-2026, etapa 4 del plan)
 
    Radicación y plazos, Pre-auditoría y RIPS, Validador RIPS e Informes, con
-   el aspecto de las maquetas y SOLO con las rutas que el motor ya tiene: no
-   hay lógica nueva aquí. Lo que estas pantallas no hacen todavía (auditar una
+   el aspecto de las maquetas y con las rutas del motor: no hay lógica de
+   negocio aquí. Informes tiene su ruta propia desde el 29-10-2026
+   (GET /informes/gestion, app/services/informe_gestion.py). Lo que estas pantallas no hacen todavía (auditar una
    factura, armar el oficio de devolución) se hace en su pantalla de siempre,
    con el enlace ↗.
 
@@ -49,7 +50,7 @@
         'Radicación y plazos',
         'Lo que se radicó en Y:, qué soportes se enviaron y en qué se convirtió: glosa, ratificación o devolución. ' +
           'Debajo, lo que vence y la cola del robot que radica en los portales.',
-        '<a class="btn-secondary" href="/#vencimientos">Vencimientos en la página de siempre ↗</a>'
+        '<a class="btn-secondary" href="' + V2.CLASICA + '#vencimientos">Vencimientos en la página de siempre ↗</a>'
       ) +
       '<section class="v2-caja rd" id="rd" aria-labelledby="rd-t">' + V2.cargando('Leyendo el último informe de lo radicado…') + '</section>' +
       '<h2 class="v2-seccion-titulo">Lo que vence</h2>' +
@@ -448,6 +449,13 @@
   }
 
   // ════════ Informes ══════════════════════════════════════════════════
+  // 29-10-2026: con la forma de su maqueta de Stitch. Las cifras salen de
+  // GET /informes/gestion (app/services/informe_gestion.py), y cada una dice
+  // de qué dato sale (mandamiento 10). De la maqueta no se copió lo que el
+  // motor no guarda: la historia de los «no listo» corregidos, la
+  // especialidad de cada auditor ni los semáforos de días (nadie los fijó).
+
+  // Los informes que ya se podían bajar (PN-04: no se quitan botones).
   // [título, para qué sirve, cómo se pide, nombre del archivo].
   var DESCARGAS = [
     ['Excel radicable de las glosas', 'Las glosas con su respuesta, en el formato radicable.',
@@ -465,33 +473,211 @@
       'CALENDARIO_CONCILIACIONES.xlsx'],
   ];
 
-  function informes(cont) {
+  var PERIODOS = [
+    ['mes', 'Este mes'],
+    ['trimestre', 'Últimos 3 meses'],
+    ['anio', 'Este año'],
+    ['todo', 'Todo'],
+    ['fechas', 'Escoger fechas'],
+  ];
+  // Las familias de la Res. 2284 de 2023, con el nombre del catálogo.
+  var CAUSALES = [
+    ['TA', 'Tarifas'], ['SO', 'Soportes'], ['AU', 'Autorización'], ['FA', 'Facturación'],
+    ['CO', 'Cobertura'], ['CL', 'Calidad / pertinencia'], ['SA', 'Seguimiento a los acuerdos'],
+  ];
+  var ESTADOS = [['sin_contestar', 'Sin contestar'], ['contestadas', 'Contestadas'], ['ratificadas', 'Ratificadas']];
+  var COMO_SE_CUENTA = [
+    ['Período', 'la fecha de llegada de la glosa; si no la tiene, cuándo se cargó al motor.'],
+    ['Glosado', 'la suma de lo objetado (valor_objetado).'],
+    ['Contestado', 'lo glosado en las glosas respondidas (RESPONDIDA, LEVANTADA, ACEPTADA, RATIFICADA o CONCILIADA) o marcadas radicadas.'],
+    ['A tiempo', 'de las contestadas con fecha de radicado, las que se respondieron antes de vencer, con la misma cuenta de días hábiles de Vencimientos.'],
+    ['Aceptado', 'lo que el hospital aceptó (valor_aceptado).'],
+    ['Recuperado', 'lo que la entidad levantó (valor_recuperado).'],
+    ['Efectividad', 'recuperado sobre recuperado más aceptado, en pesos.'],
+  ];
+  var FUENTE = 'GET /informes/gestion';
+
+  // Los filtros se recuerdan mientras la pestaña esté abierta: cambiar la
+  // entidad de arriba vuelve a pintar la pantalla y no se pierden.
+  function filtrosGuardados() {
+    try {
+      var f = JSON.parse(sessionStorage.getItem('v2_informes') || 'null');
+      if (f && typeof f === 'object') return f;
+    } catch (e) {}
+    return { periodo: 'trimestre', desde: '', hasta: '', gestor: '', familia: '', estado: '' };
+  }
+  function guardarFiltros(f) {
+    try {
+      sessionStorage.setItem('v2_informes', JSON.stringify(f));
+    } catch (e) {}
+  }
+  function rango(f) {
     var hoy = new Date();
+    if (f.periodo === 'mes') return { desde: V2.isoDe(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), hasta: V2.isoDe(hoy) };
+    if (f.periodo === 'trimestre') return { desde: V2.isoDe(new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1)), hasta: V2.isoDe(hoy) };
+    if (f.periodo === 'anio') return { desde: V2.isoDe(new Date(hoy.getFullYear(), 0, 1)), hasta: V2.isoDe(hoy) };
+    if (f.periodo === 'fechas') return { desde: f.desde || '', hasta: f.hasta || '' };
+    return { desde: '', hasta: '' };
+  }
+  function consulta(f) {
+    var r = rango(f);
+    var partes = [];
+    function poner(k, v) {
+      if (v) partes.push(k + '=' + encodeURIComponent(v));
+    }
+    poner('desde', r.desde);
+    poner('hasta', r.hasta);
+    poner('entidad', V2.entidad());
+    if (V2.esCoordinacion()) poner('gestor', f.gestor);
+    poner('familia', f.familia);
+    poner('estado', f.estado);
+    return partes.join('&');
+  }
+  function opciones(lista, elegida, vacia) {
+    return (vacia ? '<option value="">' + esc(vacia) + '</option>' : '') +
+      lista.map(function (o) {
+        return '<option value="' + esc(o[0]) + '"' + (o[0] === elegida ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join('');
+  }
+  function pct(v) {
+    return v === null || v === undefined ? '—' : String(v).replace('.', ',') + ' %';
+  }
+  // «↑ 12,8 % más que …» con el color de si subir es bueno; las palabras
+  // dicen lo mismo que el color.
+  function cambio(actual, antes, subirEsBueno, periodo) {
+    if (!antes) return '';
+    var d = ((actual - antes) / antes) * 100;
+    if (!isFinite(d)) return '';
+    var r = Math.round(Math.abs(d) * 10) / 10;
+    if (r === 0) return '<span class="inf-cambio">Igual que ' + esc(periodo) + '</span>';
+    var sube = d > 0;
+    var tono = subirEsBueno === null ? '' : sube === subirEsBueno ? ' inf-cambio-bien' : ' inf-cambio-mal';
+    return '<span class="inf-cambio' + tono + '">' + (sube ? '↑ ' : '↓ ') + String(r).replace('.', ',') + ' % ' +
+      (sube ? 'más' : 'menos') + ' que ' + esc(periodo) + '</span>';
+  }
+
+  var gestoresVistos = {};
+
+  function informes(cont) {
+    var f = filtrosGuardados();
+    var hoy = new Date();
+    var r = rango(f);
     cont.innerHTML =
-      V2.cabeza('Informes', 'Las cifras del mes y los informes que el motor ya sabe armar, para bajarlos.') +
-      '<div class="stat-grid" id="in-tarjetas">' + V2.cargando() + '</div>' +
-      '<h2 class="v2-seccion-titulo">Bajar</h2><div class="stat-grid" id="in-descargas"></div>' +
+      V2.cabeza(
+        'Informes de gestión',
+        'Lo glosado, lo contestado, lo aceptado y lo recuperado, por entidad, por causal y por gestor. Pase el mouse sobre una cifra para ver de qué dato sale.',
+        '<button type="button" class="btn-secondary" id="inf-imprimir">' + V2.icono('pdf') + ' Imprimir</button>' +
+          '<button type="button" class="btn-primary" id="inf-excel">' + V2.icono('descargar') + ' Bajar en Excel</button>',
+        'Informes y analítica'
+      ) +
+      '<section class="v2-panel inf-filtros" aria-label="Filtros del informe"><div class="v2-panel-cabeza"><h2>Filtros</h2>' +
+      '<div class="inf-filtros-der"><span class="inf-conteo" id="inf-conteo"></span>' +
+      '<button type="button" class="btn-secondary btn-sm" id="inf-limpiar">Restablecer filtros</button></div></div>' +
+      '<div class="v2-panel-cuerpo inf-filtros-fila">' +
+      '<label class="v2-campo">Período<select class="v2-control" id="inf-periodo">' + opciones(PERIODOS, f.periodo) + '</select></label>' +
+      '<label class="v2-campo inf-fecha"' + (f.periodo === 'fechas' ? '' : ' hidden') + '>Desde<input class="v2-control" type="date" id="inf-desde" value="' + esc(r.desde) + '"/></label>' +
+      '<label class="v2-campo inf-fecha"' + (f.periodo === 'fechas' ? '' : ' hidden') + '>Hasta<input class="v2-control" type="date" id="inf-hasta" value="' + esc(r.hasta) + '"/></label>' +
+      '<label class="v2-campo">Entidad<select class="v2-control" id="inf-entidad"></select></label>' +
+      (V2.esCoordinacion() ? '<label class="v2-campo">Gestor<select class="v2-control" id="inf-gestor"></select></label>' : '') +
+      '<label class="v2-campo">Causal (Res. 2284)<select class="v2-control" id="inf-familia">' + opciones(CAUSALES.map(function (c) {
+        return [c[0], c[0] + ' · ' + c[1]];
+      }), f.familia, 'Todas las causales') + '</select></label>' +
+      '<label class="v2-campo">Estado<select class="v2-control" id="inf-estado">' + opciones(ESTADOS, f.estado, 'Todos los estados') + '</select></label>' +
+      '</div></section>' +
+      '<div id="inf-cuerpo">' + V2.cargando('Contando las glosas…') + '</div>' +
+      '<h2 class="v2-seccion-titulo">Otros informes para bajar</h2><div class="stat-grid" id="in-descargas"></div>' +
       '<h2 class="v2-seccion-titulo">Informe ejecutivo del mes</h2><div class="v2-filtros">' +
       '<select class="v2-control" id="in-mes" aria-label="Mes">' +
       V2.MESES.map(function (m, i) {
         return '<option value="' + (i + 1) + '"' + (i === hoy.getMonth() ? ' selected' : '') + '>' + m + '</option>';
       }).join('') +
       '</select><input class="v2-control" id="in-anio" type="number" min="2024" max="2100" value="' + hoy.getFullYear() + '" aria-label="Año"/>' +
-      '<button type="button" class="btn-primary" id="in-ejecutivo">Abrir el informe ejecutivo</button></div>';
+      '<button type="button" class="btn-primary" id="in-ejecutivo">Abrir el informe ejecutivo</button></div>' +
+      '<p class="v2-tenue">El informe ejecutivo cuenta lo recuperado como glosado menos aceptado; por eso sus cifras no son las mismas de arriba.</p>';
+    V2.pintarIconos(cont);
 
-    seguro(api('/glosas/stats/mes-actual')).then(function (m) {
-      var t = cont.querySelector('#in-tarjetas');
-      if (m._error) {
-        V2.error(t, m._error);
-        return;
+    // La entidad es la misma de la barra de arriba: cambiarla aquí la cambia allá.
+    var arriba = document.getElementById('v2-entidad');
+    var selEnt = cont.querySelector('#inf-entidad');
+    selEnt.innerHTML = arriba ? arriba.innerHTML : '<option value="">Todas las entidades</option>';
+    selEnt.value = V2.entidad();
+    selEnt.onchange = function () {
+      if (!arriba) return;
+      arriba.value = selEnt.value;
+      arriba.dispatchEvent(new Event('change'));
+    };
+
+    var ultimo = null;
+    function cargar() {
+      guardarFiltros(f);
+      var cuerpo = cont.querySelector('#inf-cuerpo');
+      // Mientras vuelve a contar, lo de antes se queda, más tenue.
+      if (ultimo) cuerpo.classList.add('inf-recargando');
+      else cuerpo.innerHTML = V2.cargando('Contando las glosas…');
+      api('/informes/gestion?' + consulta(f))
+        .then(function (d) {
+          ultimo = d;
+          cuerpo.classList.remove('inf-recargando');
+          pintar(cont, cuerpo, d, f);
+        })
+        .catch(function (e) {
+          cuerpo.classList.remove('inf-recargando');
+          V2.error(cuerpo, e, cargar);
+        });
+    }
+    function cambiar(clave, valor) {
+      f[clave] = valor;
+      cargar();
+    }
+    cont.querySelector('#inf-periodo').onchange = function () {
+      f.periodo = this.value;
+      cont.querySelectorAll('.inf-fecha').forEach(function (x) {
+        x.hidden = f.periodo !== 'fechas';
+      });
+      if (f.periodo === 'fechas') {
+        var rr = rango({ periodo: 'trimestre' });
+        f.desde = f.desde || rr.desde;
+        f.hasta = f.hasta || rr.hasta;
+        cont.querySelector('#inf-desde').value = f.desde;
+        cont.querySelector('#inf-hasta').value = f.hasta;
       }
-      t.innerHTML =
-        V2.tarjeta({ etiqueta: 'Glosas que llegaron este mes', valor: V2.num(m.creadas), fuente: 'GET /glosas/stats/mes-actual' }) +
-        V2.tarjeta({ etiqueta: 'Cerradas este mes', valor: V2.num(m.cerradas), tono: 'verde', fuente: 'GET /glosas/stats/mes-actual' }) +
-        V2.tarjeta({ etiqueta: 'Levantadas', valor: V2.num(m.levantadas), tono: 'verde', nota: 'Tasa de levantamiento: ' + esc(m.tasa_levantamiento_pct) + ' %', fuente: 'GET /glosas/stats/mes-actual · levantadas sobre cerradas' }) +
-        V2.tarjeta({ etiqueta: 'Glosado este mes', valor: V2.cop(m.valor_objetado_mes), tono: 'gris', fuente: 'GET /glosas/stats/mes-actual' }) +
-        V2.tarjeta({ etiqueta: 'Recuperado este mes', valor: V2.cop(m.valor_recuperado_mes), tono: 'verde', fuente: 'GET /glosas/stats/mes-actual' });
-    });
+      cargar();
+    };
+    cont.querySelector('#inf-desde').onchange = function () {
+      cambiar('desde', this.value);
+    };
+    cont.querySelector('#inf-hasta').onchange = function () {
+      cambiar('hasta', this.value);
+    };
+    cont.querySelector('#inf-familia').onchange = function () {
+      cambiar('familia', this.value);
+    };
+    cont.querySelector('#inf-estado').onchange = function () {
+      cambiar('estado', this.value);
+    };
+    var selGestor = cont.querySelector('#inf-gestor');
+    if (selGestor) {
+      llenarGestores(selGestor, f.gestor);
+      selGestor.onchange = function () {
+        cambiar('gestor', this.value);
+      };
+    }
+    cont.querySelector('#inf-limpiar').onclick = function () {
+      guardarFiltros({ periodo: 'trimestre', desde: '', hasta: '', gestor: '', familia: '', estado: '' });
+      if (V2.entidad() && arriba) {
+        arriba.value = '';
+        arriba.dispatchEvent(new Event('change'));
+      } else {
+        V2.recargarPantalla();
+      }
+    };
+    cont.querySelector('#inf-excel').onclick = function () {
+      bajar(this, api('/informes/gestion.xlsx?' + consulta(f), { blob: true }), 'INFORME_DE_GESTION.xlsx');
+    };
+    cont.querySelector('#inf-imprimir').onclick = function () {
+      window.print();
+    };
+
     var caja = cont.querySelector('#in-descargas');
     caja.innerHTML = DESCARGAS.map(function (d, i) {
       return (
@@ -530,6 +716,351 @@
           b.disabled = false;
         });
     };
+
+    // La gráfica de la línea se vuelve a dibujar si cambia el ancho.
+    var espera = null;
+    function alCambiarElAncho() {
+      clearTimeout(espera);
+      espera = setTimeout(function () {
+        var g = cont.querySelector('#inf-linea');
+        if (g && ultimo) lineaDelTiempo(g, ultimo.en_el_tiempo);
+      }, 150);
+    }
+    window.addEventListener('resize', alCambiarElAncho);
+    window.addEventListener('hashchange', function parar() {
+      window.removeEventListener('resize', alCambiarElAncho);
+      window.removeEventListener('hashchange', parar);
+    });
+    cargar();
+  }
+
+  function llenarGestores(sel, elegido) {
+    var lista = Object.keys(gestoresVistos)
+      .map(function (c) {
+        return [c, gestoresVistos[c]];
+      })
+      .sort(function (a, b) {
+        return a[1].localeCompare(b[1]);
+      });
+    if (elegido && !gestoresVistos[elegido]) lista.unshift([elegido, elegido]);
+    sel.innerHTML = opciones(lista, elegido, 'Todos los gestores');
+  }
+
+  function pintar(cont, cuerpo, d, f) {
+    var t = d.totales;
+    var antes = d.anterior;
+    var periodoAntes = antes ? 'los ' + V2.num(diasEntre(antes.desde, antes.hasta)) + ' días anteriores' : '';
+    (d.por_gestor || []).forEach(function (g) {
+      if (g.correo) gestoresVistos[g.correo] = g.gestor;
+    });
+    var selGestor = cont.querySelector('#inf-gestor');
+    if (selGestor) llenarGestores(selGestor, f.gestor);
+    // La lista de entidades de arriba puede llegar después de abrir la pantalla.
+    var arriba = document.getElementById('v2-entidad');
+    var selEnt = cont.querySelector('#inf-entidad');
+    if (arriba && selEnt && selEnt.options.length !== arriba.options.length) {
+      selEnt.innerHTML = arriba.innerHTML;
+      selEnt.value = V2.entidad();
+    }
+    cont.querySelector('#inf-conteo').textContent =
+      V2.num(t.glosas) + (t.glosas === 1 ? ' glosa' : ' glosas') + ' · ' + V2.num(t.facturas) + (t.facturas === 1 ? ' factura' : ' facturas') +
+      (d.alcance === 'mias' ? ' · solo las suyas' : '');
+
+    if (!t.glosas) {
+      cuerpo.innerHTML = V2.vacio(
+        'No hay glosas con estos filtros',
+        'Pruebe con un período más largo o con «Restablecer filtros».'
+      );
+      return;
+    }
+    var aTiempo = t.contestadas_con_fecha
+      ? V2.num(t.a_tiempo) + ' de ' + V2.num(t.contestadas_con_fecha) + ' con fecha de radicado, a tiempo' +
+        (t.dias_habiles_promedio !== null ? ' · ' + String(t.dias_habiles_promedio).replace('.', ',') + ' días hábiles en promedio' : '')
+      : 'Ninguna tiene fecha de radicado: no se pueden contar los días';
+    cuerpo.innerHTML =
+      '<div class="stat-grid stat-grid-4 inf-tarjetas">' +
+      V2.tarjeta({
+        etiqueta: 'Valor glosado', icono: 'bandeja', valor: V2.cop(t.glosado), tono: 'gris',
+        nota: V2.num(t.glosas) + ' glosas en ' + V2.num(t.facturas) + ' facturas',
+        pie: antes ? cambio(t.glosado, antes.glosado, null, periodoAntes) : '',
+        fuente: FUENTE + ' · suma de valor_objetado',
+      }) +
+      V2.tarjeta({
+        etiqueta: 'Valor contestado', icono: 'enviar', valor: V2.cop(t.valor_contestado),
+        nota: V2.num(t.contestadas) + ' contestadas · ' + esc(aTiempo) +
+          (t.ratificadas ? '<br/>' + V2.num(t.ratificadas) + ' ratificadas por ' + V2.cop(t.valor_ratificado) : ''),
+        pie: antes ? cambio(t.valor_contestado, antes.valor_contestado, true, periodoAntes) : '',
+        fuente: FUENTE + ' · glosas RESPONDIDA, LEVANTADA, ACEPTADA, RATIFICADA o CONCILIADA, o marcadas radicadas',
+      }) +
+      V2.tarjeta({
+        etiqueta: 'Aceptado por el hospital', icono: 'alerta', valor: V2.cop(t.aceptado), tono: 'ambar',
+        nota: 'En ' + V2.num(t.glosas_con_aceptado) + (t.glosas_con_aceptado === 1 ? ' glosa' : ' glosas'),
+        pie: antes ? cambio(t.aceptado, antes.aceptado, false, periodoAntes) : '',
+        fuente: FUENTE + ' · suma de valor_aceptado',
+      }) +
+      V2.tarjeta({
+        etiqueta: 'Valor recuperado', icono: 'ok', valor: V2.cop(t.recuperado), tono: 'verde',
+        nota: 'Efectividad ' + pct(t.efectividad_pct) + ' · en ' + V2.num(t.glosas_con_recuperado) +
+          (t.glosas_con_recuperado === 1 ? ' glosa' : ' glosas'),
+        pie: antes ? cambio(t.recuperado, antes.recuperado, true, periodoAntes) : '',
+        fuente: FUENTE + ' · suma de valor_recuperado; efectividad = recuperado ÷ (recuperado + aceptado)',
+      }) +
+      '</div>' +
+      '<div class="inf-medio">' +
+      '<section class="v2-panel"><div class="v2-panel-cabeza"><div><h2>Por entidad</h2>' +
+      '<p class="v2-sub">Lo glosado por cada entidad y en qué terminó.</p></div>' +
+      '<div class="v2-leyenda-barras"><span><i class="b-recuperado"></i>Recuperado</span><span><i class="b-aceptado"></i>Aceptado</span>' +
+      '<span><i class="b-sin-anotar"></i>Ni recuperado ni aceptado</span></div></div>' +
+      '<div id="inf-entidades"></div></section>' +
+      '<section class="v2-panel"><div class="v2-panel-cabeza"><div><h2>Causales de la glosa</h2>' +
+      '<p class="v2-sub">Qué parte de lo glosado es de cada familia (Res. 2284 de 2023).</p></div></div>' +
+      '<div id="inf-causales"></div></section></div>' +
+      '<section class="v2-panel inf-tiempo"><div class="v2-panel-cabeza"><div><h2>Recibidas y contestadas, por ' + (d.en_el_tiempo.paso === 'mes' ? 'mes' : 'semana') + '</h2>' +
+      '<p class="v2-sub">Contestadas cuenta solo las que tienen fecha de radicado.</p></div>' +
+      '<div class="inf-leyenda-linea"><span><i class="inf-clave inf-clave-rec"></i>Recibidas</span><span><i class="inf-clave inf-clave-con"></i>Contestadas</span></div></div>' +
+      '<div class="v2-panel-cuerpo"><div class="inf-linea" id="inf-linea"></div>' +
+      '<details class="inf-tabla-vista"><summary>Ver como tabla</summary><div class="tbl-wrap" id="inf-linea-tabla"></div></details></div></section>' +
+      (d.por_gestor ? '<section class="v2-panel inf-gestores"><div class="v2-panel-cabeza"><div><h2>Por gestor</h2>' +
+        '<p class="v2-sub">Lo que tiene cada gestor en el período. Solo lo ve coordinación.</p></div></div><div id="inf-gestores"></div></section>' : '') +
+      '<details class="v2-panel inf-como"><summary>Cómo se cuenta cada cifra</summary><dl>' +
+      COMO_SE_CUENTA.map(function (c) {
+        return '<dt>' + esc(c[0]) + '</dt><dd>' + esc(c[1]) + '</dd>';
+      }).join('') +
+      '</dl></details>' +
+      '<div class="v2-pie-datos"><span>Corte: ' + esc(V2.fechaHora(new Date().toISOString())) +
+      (d.desde || d.hasta ? ' · del ' + esc(d.desde ? V2.fechaDia(d.desde) : 'comienzo') + ' al ' + esc(d.hasta ? V2.fechaDia(d.hasta) : 'hoy') : ' · todo lo guardado') +
+      '</span><span>Fuente: ' + FUENTE + '</span></div>';
+    V2.pintarIconos(cuerpo);
+    porEntidad(cuerpo.querySelector('#inf-entidades'), d);
+    porCausal(cuerpo.querySelector('#inf-causales'), d.por_causal);
+    lineaDelTiempo(cuerpo.querySelector('#inf-linea'), d.en_el_tiempo);
+    tablaDelTiempo(cuerpo.querySelector('#inf-linea-tabla'), d.en_el_tiempo);
+    if (d.por_gestor) porGestor(cuerpo.querySelector('#inf-gestores'), d.por_gestor);
+  }
+
+  function diasEntre(desde, hasta) {
+    var a = new Date(desde + 'T00:00:00');
+    var b = new Date(hasta + 'T00:00:00');
+    return Math.round((b - a) / 86400000) + 1;
+  }
+
+  function porEntidad(caja, d) {
+    var ents = d.por_entidad;
+    function trozo(clase, valor, total, nombre) {
+      if (!valor || !total) return '';
+      var ancho = Math.max(0.5, (100 * valor) / total);
+      return '<span class="' + clase + '" style="width:' + ancho.toFixed(2) + '%" title="' + esc(nombre + ': ' + V2.cop(valor)) + '"></span>';
+    }
+    caja.innerHTML =
+      '<div class="v2-barras">' +
+      ents.map(function (e) {
+        var resto = Math.max(0, e.glosado - e.recuperado - e.aceptado);
+        return (
+          '<div><div class="v2-barra-cabeza"><div><span class="v2-barra-nombre">' + esc(e.entidad) + '</span> ' +
+          '<span class="v2-tenue v2-mono">(' + V2.num(e.glosas) + (e.glosas === 1 ? ' glosa' : ' glosas') + ')</span></div>' +
+          '<div class="v2-barra-cifras"><span class="v2-plata">' + V2.cop(e.glosado) + '</span>' +
+          '<span class="v2-mono v2-tenue">' + V2.cop(e.recuperado) + ' recuperado · ' + V2.cop(e.aceptado) + ' aceptado</span></div></div>' +
+          '<div class="v2-barra" role="img" aria-label="' +
+          esc(e.entidad + ': glosado ' + V2.cop(e.glosado) + ', recuperado ' + V2.cop(e.recuperado) + ', aceptado ' + V2.cop(e.aceptado) +
+            ', ni recuperado ni aceptado ' + V2.cop(resto)) + '">' +
+          trozo('b-recuperado', e.recuperado, e.glosado, 'Recuperado') +
+          trozo('b-aceptado', e.aceptado, e.glosado, 'Aceptado por el hospital') +
+          trozo('b-sin-anotar', resto, e.glosado, 'Ni recuperado ni aceptado') +
+          '</div></div>'
+        );
+      }).join('') +
+      '</div>' +
+      (d.total_entidades > ents.length
+        ? '<p class="v2-tenue inf-nota">Se ven las ' + ents.length + ' con más glosado de ' + d.total_entidades + '. El Excel las trae todas.</p>'
+        : '');
+  }
+
+  function porCausal(caja, causales) {
+    var mayor = causales.reduce(function (m, c) {
+      return Math.max(m, c.glosado);
+    }, 0);
+    caja.innerHTML =
+      '<ul class="inf-causales">' +
+      causales.map(function (c) {
+        var ancho = mayor ? Math.max(0.5, (100 * c.glosado) / mayor) : 0;
+        var nombre = (c.familia ? c.familia + ' · ' : '') + c.nombre;
+        return (
+          '<li><div class="inf-causal-cabeza"><span class="inf-causal-nombre">' + esc(nombre) + '</span>' +
+          '<span class="inf-causal-cifras"><b>' + pct(c.pct) + '</b> <span class="v2-tenue v2-mono">' + V2.cop(c.glosado) + ' · ' +
+          V2.num(c.glosas) + (c.glosas === 1 ? ' glosa' : ' glosas') + '</span></span></div>' +
+          '<div class="inf-causal-pista"><span style="width:' + ancho.toFixed(2) + '%" title="' +
+          esc(nombre + ': ' + V2.cop(c.glosado) + ' (' + pct(c.pct) + ')') + '"></span></div></li>'
+        );
+      }).join('') +
+      '</ul>';
+  }
+
+  // Dos líneas (recibidas y contestadas) en un solo eje, con la raya que
+  // sigue al mouse y la lectura de las dos cifras. Con el teclado: flechas.
+  function lineaDelTiempo(caja, tiempo) {
+    var pts = tiempo.puntos || [];
+    if (!pts.length) {
+      caja.innerHTML = V2.vacio('Sin fechas para dibujar', 'Las glosas de estos filtros no tienen fecha de llegada.');
+      return;
+    }
+    var W = Math.max(300, caja.clientWidth || 760);
+    var H = 230;
+    var m = { izq: 40, der: 14, arr: 12, aba: 26 };
+    var maximo = 0;
+    pts.forEach(function (p) {
+      maximo = Math.max(maximo, p.recibidas, p.contestadas);
+    });
+    var paso = pasoLimpio(Math.max(1, maximo) / 4);
+    var tope = Math.max(paso, Math.ceil(maximo / paso) * paso);
+    function x(i) {
+      return pts.length === 1 ? (m.izq + W - m.der) / 2 : m.izq + (i * (W - m.izq - m.der)) / (pts.length - 1);
+    }
+    function y(v) {
+      return m.arr + (H - m.arr - m.aba) * (1 - v / tope);
+    }
+    function camino(clave) {
+      return pts.map(function (p, i) {
+        return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p[clave]).toFixed(1);
+      }).join(' ');
+    }
+    var lineas = '';
+    for (var v = 0; v <= tope; v += paso) {
+      lineas += '<line class="inf-rejilla" x1="' + m.izq + '" x2="' + (W - m.der) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/>' +
+        '<text class="inf-eje" x="' + (m.izq - 8) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + V2.num(v) + '</text>';
+    }
+    var cada = Math.max(1, Math.ceil(pts.length / Math.max(2, Math.floor((W - m.izq - m.der) / 70))));
+    var etiquetas = pts.map(function (p, i) {
+      if (i % cada && i !== pts.length - 1) return '';
+      if (i !== pts.length - 1 && pts.length - 1 - i < cada) return '';
+      return '<text class="inf-eje" x="' + x(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(p.etiqueta) + '</text>';
+    }).join('');
+    var u = pts.length - 1;
+    caja.innerHTML =
+      '<svg class="inf-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" tabindex="0" role="img" aria-label="' +
+      esc('Recibidas y contestadas por ' + tiempo.paso + ', ' + pts.length + ' puntos. Use las flechas para leer cada uno; la tabla está debajo.') + '">' +
+      lineas + etiquetas +
+      '<path class="inf-l inf-l-rec" d="' + camino('recibidas') + '"/>' +
+      '<path class="inf-l inf-l-con" d="' + camino('contestadas') + '"/>' +
+      '<circle class="inf-punto inf-p-rec" r="4" cx="' + x(u).toFixed(1) + '" cy="' + y(pts[u].recibidas).toFixed(1) + '"/>' +
+      '<circle class="inf-punto inf-p-con" r="4" cx="' + x(u).toFixed(1) + '" cy="' + y(pts[u].contestadas).toFixed(1) + '"/>' +
+      // En un SVG el atributo «hidden» no esconde nada: se usa display.
+      '<line class="inf-mira" id="inf-mira" y1="' + m.arr + '" y2="' + (H - m.aba) + '" style="display:none"/>' +
+      '<circle class="inf-punto inf-p-rec" id="inf-mira-rec" r="4" style="display:none"/>' +
+      '<circle class="inf-punto inf-p-con" id="inf-mira-con" r="4" style="display:none"/>' +
+      '<rect class="inf-captura" x="' + m.izq + '" y="0" width="' + (W - m.izq - m.der) + '" height="' + H + '"/>' +
+      '</svg><div class="inf-lectura" id="inf-lectura" hidden></div>';
+    var svg = caja.querySelector('svg');
+    var mira = caja.querySelector('#inf-mira');
+    var mRec = caja.querySelector('#inf-mira-rec');
+    var mCon = caja.querySelector('#inf-mira-con');
+    var lectura = caja.querySelector('#inf-lectura');
+    var actual = -1;
+    function fila(clase, valor, nombre) {
+      var div = document.createElement('div');
+      div.className = 'inf-lectura-fila';
+      var i = document.createElement('i');
+      i.className = 'inf-clave ' + clase;
+      var b = document.createElement('b');
+      b.textContent = V2.num(valor);
+      var s = document.createElement('span');
+      s.textContent = nombre;
+      div.appendChild(i);
+      div.appendChild(b);
+      div.appendChild(s);
+      return div;
+    }
+    function mostrar(i) {
+      actual = Math.max(0, Math.min(u, i));
+      var p = pts[actual];
+      var cx = x(actual);
+      mira.setAttribute('x1', cx);
+      mira.setAttribute('x2', cx);
+      mRec.setAttribute('cx', cx);
+      mRec.setAttribute('cy', y(p.recibidas));
+      mCon.setAttribute('cx', cx);
+      mCon.setAttribute('cy', y(p.contestadas));
+      mira.style.display = mRec.style.display = mCon.style.display = '';
+      lectura.textContent = '';
+      var titulo = document.createElement('div');
+      titulo.className = 'inf-lectura-titulo';
+      titulo.textContent = (tiempo.paso === 'mes' ? '' : 'Semana del ') + p.etiqueta;
+      lectura.appendChild(titulo);
+      lectura.appendChild(fila('inf-clave-rec', p.recibidas, 'recibidas'));
+      lectura.appendChild(fila('inf-clave-con', p.contestadas, 'contestadas'));
+      lectura.hidden = false;
+      var izq = cx + 12;
+      if (izq + lectura.offsetWidth > W) izq = cx - 12 - lectura.offsetWidth;
+      lectura.style.left = Math.max(0, izq) + 'px';
+    }
+    function esconder() {
+      mira.style.display = mRec.style.display = mCon.style.display = 'none';
+      lectura.hidden = true;
+    }
+    svg.addEventListener('pointermove', function (e) {
+      var caj = svg.getBoundingClientRect();
+      var px = ((e.clientX - caj.left) * W) / caj.width;
+      var i = pts.length === 1 ? 0 : Math.round(((px - m.izq) * (pts.length - 1)) / (W - m.izq - m.der));
+      mostrar(i);
+    });
+    svg.addEventListener('pointerleave', esconder);
+    svg.addEventListener('blur', esconder);
+    svg.addEventListener('focus', function () {
+      mostrar(actual < 0 ? u : actual);
+    });
+    svg.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        mostrar((actual < 0 ? u : actual) + (e.key === 'ArrowLeft' ? -1 : 1));
+      } else if (e.key === 'Escape') {
+        esconder();
+      }
+    });
+  }
+
+  // 1, 2 o 5 por una potencia de diez: los números del eje quedan redondos.
+  function pasoLimpio(bruto) {
+    var p = Math.pow(10, Math.floor(Math.log10(bruto)));
+    var n = bruto / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+  }
+
+  function tablaDelTiempo(caja, tiempo) {
+    caja.innerHTML =
+      '<table class="v2-tabla v2-tabla-densa"><thead><tr><th>' + (tiempo.paso === 'mes' ? 'Mes' : 'Semana del') +
+      '</th><th class="v2-num">Recibidas</th><th class="v2-num">Contestadas</th></tr></thead><tbody>' +
+      (tiempo.puntos || []).map(function (p) {
+        return '<tr><td>' + esc(p.etiqueta) + '</td><td class="v2-num">' + V2.num(p.recibidas) + '</td><td class="v2-num">' +
+          V2.num(p.contestadas) + '</td></tr>';
+      }).join('') +
+      '</tbody></table>';
+  }
+
+  function porGestor(caja, gestores) {
+    if (!gestores.length) {
+      caja.innerHTML = V2.vacio('Sin gestores en este período');
+      return;
+    }
+    caja.innerHTML =
+      '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa"><thead><tr>' +
+      '<th>Gestor</th><th class="v2-num">Glosas</th><th class="v2-num">Contestadas</th><th class="v2-num">A tiempo</th>' +
+      '<th class="v2-num" title="Días hábiles de la llegada de la glosa al radicado, en promedio">Días hábiles</th>' +
+      '<th class="v2-num" title="El último veredicto del motor sobre el escrito">Listos / no listos</th>' +
+      '<th class="v2-num">Glosado</th><th class="v2-num">Recuperado</th>' +
+      '<th class="v2-num" title="Recuperado ÷ (recuperado + aceptado)">Efectividad</th></tr></thead><tbody>' +
+      gestores.map(function (g) {
+        return (
+          '<tr><td><b>' + esc(g.gestor) + '</b>' + (g.correo ? '<div class="v2-tenue v2-mono">' + esc(g.correo) + '</div>' : '') + '</td>' +
+          '<td class="v2-num">' + V2.num(g.glosas) + '<div class="v2-tenue">' + V2.num(g.facturas) + ' fact.</div></td>' +
+          '<td class="v2-num">' + V2.num(g.contestadas) + '</td>' +
+          '<td class="v2-num">' + (g.contestadas_con_fecha ? V2.num(g.a_tiempo) + ' de ' + V2.num(g.contestadas_con_fecha) : '—') + '</td>' +
+          '<td class="v2-num">' + (g.dias_habiles_promedio === null ? '—' : String(g.dias_habiles_promedio).replace('.', ',')) + '</td>' +
+          '<td class="v2-num">' + V2.num(g.listos) + ' / ' + V2.num(g.no_listos) + '</td>' +
+          '<td class="v2-num v2-plata">' + V2.cop(g.glosado) + '</td>' +
+          '<td class="v2-num v2-plata">' + V2.cop(g.recuperado) + '</td>' +
+          '<td class="v2-num">' + pct(g.efectividad_pct) + '</td></tr>'
+        );
+      }).join('') +
+      '</tbody></table></div>';
   }
 
   V2.pantalla('plazos', { titulo: 'Radicación y plazos', mostrar: plazos });

@@ -1008,7 +1008,7 @@ let marca = 'uno';
   const base = () => page.evaluate(() => window.SDS_VERSION && SDS_VERSION.estado().base && SDS_VERSION.estado().base.commit).catch(() => null);
   const esperarBase = async (c) => { for (let i = 0; i < 80; i++) { if ((await base()) === c) return true; await espera(250); } return false; };
 
-  await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE + '/clasica', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#login-email', { timeout: 120000 });
   await page.fill('#login-email', 'gestor@prueba.local');
   await page.fill('#login-pass', CLAVE);
@@ -1089,7 +1089,7 @@ let marca = 'uno';
   // 7. A 390 px el aviso cabe en la pantalla.
   const cel = await contexto.newPage();
   await cel.setViewportSize({ width: 390, height: 780 });
-  await cel.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+  await cel.goto(BASE + '/clasica', { waitUntil: 'domcontentloaded' });
   await cel.waitForSelector('#app.show', { timeout: 120000 });
   await cel.fill('#f-glosa', GLOSA);
   for (let i = 0; i < 80; i++) {
@@ -1306,7 +1306,7 @@ async function base(page, c) {
   return false;
 }
 async function entrar(page) {
-  await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE + '/clasica', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#login-email', { timeout: 120000 });
   await page.fill('#login-email', 'coordinador@prueba.local');
   await page.fill('#login-pass', CLAVE);

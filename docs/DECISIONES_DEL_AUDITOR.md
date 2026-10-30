@@ -3048,6 +3048,19 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     pantallas de todos los días del gestor. Por eso al gestor no se le quitan
     «Mi día» ni «Mi desempeño» (P-157).
   *(29-10-2026 · chat de ese día · `static/index.html`, `data-en-expediente`)*
+- **PN-17 · La página nueva es la principal.** Sus palabras: «SIGUE CON TODO
+  PRIMERO EMPIEZA CON LO QUE CREAS MAS IMPORTANTE Y EMPIEZA CON LA FUSION DE V2
+  A LA PAGINA PRINCIPAL». Resuelve P-152. → *Sin preguntar:* `/` abre la
+  página nueva y la de siempre queda en `/clasica`, con todas sus pantallas.
+  - *Lo propuso Claude:*
+    - lo que el menú nuevo todavía no trae está en «Más herramientas» (↗ a
+      `/clasica`). Cada quien ve allí lo mismo que en la de siempre, para no
+      quitar ningún botón (PN-04);
+    - los enlaces y marcadores viejos (`/#analizar`, `/?tab=…`,
+      `/?responder=…`, el acceso directo del celular) llegan a `/clasica`;
+    - la de siempre tiene un botón «← Página principal»;
+    - `/v2` sigue abriendo la página nueva.
+  *(29-10-2026 · chat de ese día · `app/api/routers/pwa.py`, `static/v2/v2-base.js`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -4790,6 +4803,8 @@ Claude; nada está aprobado.
 - **P-152 · ¿Cuándo pasa `/v2` a ser la página principal?** *Mientras
   tanto:* nunca sin su orden; la página de hoy sigue igual. *(29-10-2026 ·
   plan, etapa 5 · decide Yesid)*
+  → *Yesid, 29-10-2026: «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL».
+  Pasó a la sección 5.10 (PN-17).*
 - **P-153 · ¿Se guarda en la glosa el nombre del paciente leído de la
   factura?** Lo pidió como «el nombre del paciente […] sigue si traerlos»
   (PN-10). *Mientras tanto:* sí, en el campo de siempre y solo si la glosa no
@@ -4805,6 +4820,10 @@ Claude; nada está aprobado.
   entidad y una causal que esa entidad ya ratificó, la IA reciba la respuesta
   que se le ratificó y el motivo, para no repetirla. Cambia lo que escribe la
   IA y cuesta probarlo con casos reales. *(29-10-2026 · chat · decide Yesid)*
+  → *Yesid, 29-10-2026: «SIGUE CON TODO». Primer paso, sin tocar lo que escribe
+  la IA: `tools\DIAGNOSTICO_RATIFICADAS.cmd` cuenta en el PC cuántas
+  ratificadas traen el motivo de la entidad y guardan el escrito que no le
+  bastó. Con esas cifras se arma lo que aprende el motor.*
 - **P-155 · El escrito clínico sin folio: ¿aviso o «No listo»?** *Mientras
   tanto:* la ficha avisa y ofrece volver a escribirlo, pero el veredicto no
   cambia. Con su orden, si el motor tenía los PDF de Y: y el escrito de una
@@ -4818,6 +4837,29 @@ Claude; nada está aprobado.
   del motor que a la de los oficios. *Mientras tanto:* solo las cifras arriba
   de `/preauditoria` (PN-13), sin tocar su trabajo con los oficios.
   *(29-10-2026 · chat · decide Yesid)*
+- **P-158 · El PDF radicable del escrito: ¿quién lo baja y con qué nombre?**
+  *Hallado el 29-10-2026, comprobado en el código.*
+  - `/glosas/{id}/dictamen.pdf` lo baja cualquier usuario con sesión, incluido
+    el de consulta (VIEWER) y el gestor de una glosa que no es suya.
+  - El PDF imprime el nombre completo del paciente
+    (`app/services/dictamen_pdf.py`), aunque en las listas ese nombre se le
+    tapa con iniciales a quien no le corresponde (regla E00, Ley 1581).
+  - La descarga no queda en la auditoría.
+
+  *Propuesta (lo propuso Claude):* quien no ve al paciente baja el PDF con las
+  iniciales, y cada descarga queda en la auditoría. *Mientras tanto:* sigue
+  como está; no se cambia sin su orden. *(29-10-2026 · chat · decide Yesid)*
+- **P-159 · Los PDF de Y: (historia clínica, epicrisis): ¿quién los abre?**
+  *Hallado el 29-10-2026, comprobado en el código.*
+  - `/soportes-auto/archivo` y la lista `/soportes-auto/factura/{numero}`
+    los abre cualquier usuario con sesión, incluido el de consulta.
+  - Cada apertura sí queda en la auditoría (VER_SOPORTE_FACTURA).
+  - El gestor los necesita también para glosas que todavía no tiene asignadas,
+    por ejemplo al analizar una nueva.
+
+  *Propuesta (lo propuso Claude):* el usuario de consulta (VIEWER) no los
+  abre, y gestores y coordinación siguen igual, con la auditoría. *Mientras
+  tanto:* sigue como está. *(29-10-2026 · chat · decide Yesid)*
 - **P-157 · ¿Al gestor también se le quitan «Mi día» y «Mi desempeño»?** Él no
   tiene «Expediente», así que perdería esas pantallas. Además, «Mi día» es una
   de sus seis pantallas de todos los días (decisión del 06-10). *Mientras
