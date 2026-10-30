@@ -3061,6 +3061,36 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - la de siempre tiene un botón «← Página principal»;
     - `/v2` sigue abriendo la página nueva.
   *(29-10-2026 · chat de ese día · `app/api/routers/pwa.py`, `static/v2/v2-base.js`)*
+  - *30-10-2026:* lo de «Más herramientas» y los enlaces viejos ya no salen a
+    `/clasica`: se abren dentro de la principal (PN-18).
+- **PN-18 · Una sola página: nada se sale.** Sus palabras, con la página nueva
+  abierta: «no quiero que si le doy analizar glosa se salga y me lleve a otro
+  lado quiero una fusion, union todo en una sola pagina la unica que van a
+  otras paginas son PREAUDITORIA Y IMPORTAR RECEPCION ESTA ULTIMA ME GUSTARIA
+  FUSIONARLA, UNIFICARLA Y QUE SE VEA MEJOR TODO EN UNA SOLA PAGINA». → *Sin
+  preguntar:* todo se abre dentro de la página principal (`/`), con su menú y
+  su barra de arriba:
+  - Analizar glosa, Conciliaciones, Objeciones DGH, Contratos, Normatividad,
+    Configuración y todo lo de «Más herramientas»;
+  - la importación de la recepción, con el aspecto de la página nueva.
+  La pre-auditoría sigue en su página (PN-13).
+  - *Lo propuso Claude:*
+    - **Cómo se unen.** Las pantallas que la página nueva todavía no tiene
+      propias se muestran dentro de ella, en un marco, con su mismo código.
+      Así no se pierde ningún botón ni ningún aviso de los que él fue pidiendo
+      (PN-04): la recepción sola tiene once pruebas. Se van rehaciendo propias
+      una por una.
+    - **Lo que se quita adentro.** Se esconde lo repetido: la marca, el
+      usuario, el modo oscuro, «Salir» y el menú. Las herramientas de la barra
+      se quedan, en una barra delgada: notificaciones, lo urgente, «Pregúntele
+      al motor», tareas, sugerencias, la nota privada, el progreso, el buscador
+      de acciones y los atajos.
+    - **Las cabeceras.** Solo `/clasica` y `/importar-recepcion` se dejan meter
+      en un marco, y solo del mismo motor (`SAMEORIGIN`); todo lo demás sigue
+      con `DENY`.
+    - **Lo que se conserva.** `/clasica` y `/importar-recepcion` abiertas solas
+      siguen funcionando: «Página de siempre» y los marcadores viejos.
+  *(30-10-2026 · chat de ese día · `static/embebida.js`, `static/v2/v2-embebidas.js`)*
 
 ### Ya no se hace (cambiado después)
 

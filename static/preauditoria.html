@@ -1397,7 +1397,7 @@ async function cargarResumenArriba(){
     var pe=rips.por_estado||{};
     html+='<span style="margin-left:auto">RIPS (últimos '+esc(rips.dias)+' días): <b>'+esc(rips.evaluaciones||0)+'</b> evaluadas · <b>'+esc(pe.APROBADO||0)+'</b> aprobadas · <b>'+
       esc(pe.ADVERTENCIA||0)+'</b> con advertencia · <b>'+esc(pe.BLOQUEO||0)+'</b> bloqueadas · riesgo sin resolver <b>'+cop(rips.riesgo_sin_resolver)+'</b></span>'+
-      '<a href="/clasica#pre-auditoria">Ver en el motor ↗</a>';
+      '<a href="/#/pre-auditoria">Ver en el motor ↗</a>';
   }
   caja.innerHTML=html+'</div>';
 }

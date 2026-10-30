@@ -42,6 +42,18 @@ _NO_STORE_HEADERS = {
     "Expires": "0",
 }
 
+# 30-10-2026 (PN-18): la página nueva muestra DENTRO de ella la de siempre y
+# la de la recepción («quiero una fusion, union todo en una sola pagina»,
+# Yesid). Solo esas dos se dejan meter en un marco, y solo del mismo motor
+# (SAMEORIGIN y frame-ancestors 'self'): otro sitio sigue sin poder, que es
+# lo que cuida el DENY de app/core/cabeceras_seguridad.py. Las demás
+# respuestas siguen con DENY.
+_EN_MARCO_DEL_MOTOR = {
+    **_NO_STORE_HEADERS,
+    "X-Frame-Options": "SAMEORIGIN",
+    "Content-Security-Policy": "frame-ancestors 'self'",
+}
+
 
 @router.get("/")
 def root():
@@ -125,16 +137,19 @@ def importar_masiva():
     """LEGACY: la página standalone fue migrada al SPA principal en
     el panel `p-importacion-masiva`. Para no romper bookmarks viejos,
     redirigimos al SPA con un hash que el cliente lee y abre el panel
-    correcto (ver hashchange listener en index.html).
+    correcto. Desde el 30-10-2026 (PN-18) ese panel se abre dentro de la página
+    principal.
     """
     from fastapi.responses import RedirectResponse
 
-    return RedirectResponse(url="/clasica#importacion-masiva", status_code=302)
+    return RedirectResponse(url="/#/importacion-masiva", status_code=302)
 
 
 @router.get("/importar-recepcion")
 def importar_recepcion_page():
-    return FileResponse("static/importar-recepcion.html", headers=_NO_STORE_HEADERS)
+    """La importación de la recepción. Desde el 30-10-2026 (PN-18) la página
+    nueva la muestra dentro de ella (/#/importar-recepcion)."""
+    return FileResponse("static/importar-recepcion.html", headers=_EN_MARCO_DEL_MOTOR)
 
 
 @router.get("/v2")
@@ -149,8 +164,9 @@ def pagina_nueva():
 def pagina_de_siempre():
     """La página de siempre (static/index.html). Desde el 29-10-2026 (PN-17)
     / es la nueva, y esta sigue aquí con todas sus pantallas: el menú de la
-    nueva la abre (↗) para lo que todavía no trae."""
-    return FileResponse("static/index.html", headers=_NO_STORE_HEADERS)
+    nueva la abre para lo que todavía no trae; desde el 30-10-2026 (PN-18), dentro
+    de ella, en un marco (static/v2/v2-embebidas.js)."""
+    return FileResponse("static/index.html", headers=_EN_MARCO_DEL_MOTOR)
 
 
 @router.get("/preauditoria")
