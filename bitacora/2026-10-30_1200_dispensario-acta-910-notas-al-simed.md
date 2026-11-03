@@ -53,6 +53,18 @@ el acta y los 6 PDF:
   carpeta del share no tiene un RIPS legible. Se le pidió el listado de esa
   carpeta.
 
+**Cómo saber qué está validado y qué está cargado (03-11).** Yesid pidió
+los comandos.
+- **El CUV (validada o rechazada):** se vuelve a correr el bot y se lee su
+  reporte. También se pueden listar los ResultadosDoker de cada nota con su
+  fecha, para ver si SISTEMAS ya la revalidó.
+- **El cargue:** `buscar_gi_facturas.py` con las 6 facturas, y a mano en
+  «Facturas Conciliadas». No hay un robot que solo consulte el SIMED.
+- **Lo que no cuadraba:** el comando del piloto de la guía no llevaba
+  `--evidencias-dir`. Sin eso, el robot no toma el pantallazo de cierre, y la
+  nota nunca aparece como subida. Se le agregó a la guía, junto con
+  `--reporte` fuera del repositorio.
+
 #### PENDIENTE
 - Que SISTEMAS revalide las 5 notas de octubre.
 - Ver qué tiene la carpeta de la 306287 en el share. Sigue abierto si esa

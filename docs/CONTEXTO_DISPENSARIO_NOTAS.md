@@ -261,7 +261,22 @@ La carpeta `--pdfs` debe tener solo las notas del acta, copiadas allí
 
 Después, el robot de siempre en «Facturas Conciliadas»: el piloto con
 `--solo <NE> --con-cabeza` y luego `--lista "<NOTAS>\lista_notas_acta_<N>.csv"`
-(nunca `--todas`, DS-23).
+(nunca `--todas`, DS-23). A las dos corridas se les pone
+`--reporte "<NOTAS>\reporte_carga_simed_<N>.csv" --evidencias-dir "<carpeta del acta>\EVIDENCIA"`.
+Sin `--evidencias-dir` el robot no toma el pantallazo de «Registro completado»,
+y entonces `buscar_gi_facturas.py` no tiene cómo mostrar la nota como subida
+(DS-19). Sin `--reporte`, el reporte queda dentro de `C:\motor-glosas\repo`.
+
+**Para saber qué está validado y qué está cargado**, sin tocar el portal:
+- El CUV: se vuelve a correr `notas_acta_dispensario.py` con el mismo comando,
+  que no repite nada. LISTA = validada; CUV_RECHAZADO = sigue rechazada, con
+  su código.
+- El cargue: `py tools\buscar_gi_facturas.py <facturas>`, que da por SUBIDA
+  solo la que tiene pantallazo de cierre, y el `reporte_carga_simed_<N>.csv`.
+- No hay un robot que solo consulte el SIMED. A mano, en «Facturas
+  Conciliadas» se filtra por la factura en formato corto. Si sale «No se
+  encontraron registros», el robot la toma como YA_PROCESADA y no la toca: ya
+  se envió, o el acta todavía no está en el portal.
 
 ### Estados posibles del cargue
 
