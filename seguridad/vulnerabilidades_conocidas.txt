@@ -31,6 +31,13 @@
 PYSEC-2024-232       # python-jose 3.3.0 → 3.4.0  (CVE-2024-33663)
 PYSEC-2024-233       # python-jose 3.3.0 → 3.4.0  (CVE-2024-33664)
 PYSEC-2025-185       # python-jose 3.3.0 → sin corregir  (CVE-2024-29370)
+# 03-11-2026 · PYSEC-2026-4298: revisada una por una. Es el arreglo incompleto de
+# CVE-2024-33663 y no hay versión que la corrija (afecta hasta la 3.5.0). Solo
+# sirve contra un servicio que verifica con una CLAVE PÚBLICA sin fijar el
+# algoritmo. El motor firma y verifica con SECRET_KEY, que es simétrica, y fija
+# algorithms=["HS256"] en sus tres jwt.decode (api/deps.py, core/por_detras.py,
+# core/rate_limit.py): no tiene clave pública que usar para falsificar el token.
+PYSEC-2026-4298      # python-jose 3.3.0 → sin corregir  (CVE-2026-85394)
 PYSEC-2026-1325      # ecdsa 0.19.2 → sin corregir  (CVE-2024-23342)
 PYSEC-2026-1471      # jinja2 3.1.5 → 3.1.6  (CVE-2025-27516)
 PYSEC-2026-161       # starlette 0.41.3 → 1.0.1  (CVE-2026-48710)
