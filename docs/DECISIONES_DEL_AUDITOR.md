@@ -3850,6 +3850,32 @@ aquí y pasa a su frente.
   sin preguntar. *Mientras tanto:* no hacer ninguna de las dos cosas sin su
   palabra, y avisar el costo. *(06-10-2026 · `bitacora/2026-10-06_1328_…:198-207` ·
   decide Yesid)*
+- **P-160 · Por dónde se contestan las glosas de SANITAS y de UISALUD.** No lo
+  dijo Yesid: sale de los correos ya enviados, que él subió el 03-11-2026.
+  - **SANITAS**, inicial y ratificada: por correo a `glosas@colsanitas.com`,
+    desde `radicadevoluciones@sinacsc.com` (GI-19-5558-2026, GI-19-5580-2026 y
+    GR-19-2236-2026). El asunto es «SANITAS_NOTIFICACIÓN RESPUESTA A GLOSA
+    INICIAL/RATIFICADA <consecutivo>». Se adjunta:
+    - el archivo de notificación de SANITAS, `900006037.xls(x)`, hoja «Glosa»
+      de 66 columnas, con las tres últimas llenas: ACEPTA, NO_ACEPTA y
+      OBSERVACIONES_RESPUESTA_GLOSA;
+    - un PDF por factura;
+    - en las iniciales, también el oficio GI.
+
+    La ficha de entidades da además `glosascuentasmedicas@colsanitas.com`, que
+    no aparece en ninguno de los tres envíos.
+  - **UISALUD:** por correo a `salud@uis.edu.co` y
+    `facturacion.uisalud@uis.edu.co` (GI-33-4728-2026 y GI-30-5502-2026). Se
+    adjunta el PDF del trámite de objeción de Dinámica, uno por factura. La
+    ficha «UIS» de `tools/suite_cartera_hus/config/entidades.json` tiene vacío
+    el canal de glosas.
+  - **Ninguna de las dos va por SIIFA:** SIIFA no tenía ninguna de las tres
+    facturas del 03-11.
+
+  *Mientras tanto:* contestar así. Falta que Yesid lo confirme, y decir si se
+  completa la ficha de entidades con esto.
+  *(03-11-2026 · `bitacora/2026-11-03_1056_canal-de-respuesta-de-glosas-sanitas-y-uisalud.md` ·
+  decide Yesid)*
 
 ### Motor de Glosas
 

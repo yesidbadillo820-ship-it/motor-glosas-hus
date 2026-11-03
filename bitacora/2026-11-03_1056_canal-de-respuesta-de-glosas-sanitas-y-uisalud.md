@@ -74,11 +74,57 @@ archivo; el contenido no se ha leído):
   `D:\USUARIO CARTERA\Documents\PRUEBA_CANAL_GLOSAS_03112026`. Se probó con
   archivos de ensayo.
 
+**Lo que mostraron los comprobantes de envío.** Yesid subió el ZIP
+`PRUEBA_CANAL_GLOSAS_03112026.zip`, con lo que copió el lector. Todos los
+PDF traen texto: son el correo enviado, impreso desde el webmail SOGo de
+sinacsc.com.
+- **SANITAS** (GI-19-5558-2026 del 05-10, GI-19-5580-2026 del 15-10 y
+  GR-19-2236-2026 del 23-09):
+  - se manda desde `radicadevoluciones@sinacsc.com` a
+    **`glosas@colsanitas.com`**. `glosascuentasmedicas@colsanitas.com`, que
+    da la ficha, no aparece en ninguno de los tres envíos;
+  - el asunto es «SANITAS_NOTIFICACIÓN RESPUESTA A GLOSA RATIFICADA
+    GR-19-2236-2026»; las iniciales dicen «… A GLOSA INICIAL …»;
+  - el cuerpo: «SEÑORES / SANITAS EPS / De acuerdo al asunto me permito
+    emitir trámites de respuestas a GLOSA RATIFICADA, en documentos adjuntos
+    para su respectiva validación y pertinencia. / Consecutivo: … / Sin otro
+    particular.»;
+  - los adjuntos de la ratificada: un PDF por factura y `900006037.xls`. En
+    las iniciales va también el oficio GI en PDF, y en la GI-19-5580 un
+    `SOPORTES.zip`.
+- **El Excel de SANITAS** (`900006037.xlsx` de GI-19-5558-2026) es el mismo
+  archivo de notificación de la EPS: hoja «Glosa», 66 columnas, un renglón
+  por objeción. El hospital llena las tres últimas: ACEPTA (0), NO_ACEPTA (el
+  valor) y OBSERVACIONES_RESPUESTA_GLOSA (el texto). El archivo de 7 columnas
+  que lee `organizar_objeciones_sanitas.py` es otra versión, más corta.
+- **El oficio de remisión de la ratificada** (`GR-19-2236-2026.pdf`):
+  - el título es «REMISION RESPUESTA GLOSA RATIFICADA», con el número de
+    oficio, la entidad, el gestor y la fecha;
+  - una tabla por factura: fecha y valor de la glosa, valor aceptado y valor
+    no aceptado, más el total;
+  - la nota del art. 57 de la Ley 1438 de 2011 y la firma del gestor.
+- **UIS** (GI-30-5502-2026 del 21-09, desde `glosashus13@sinacsc.com`, y
+  GI-33-4728-2026 del 10-04, desde `glosashus09@sinacsc.com`):
+  - van a **`salud@uis.edu.co` y `facturacion.uisalud@uis.edu.co`**;
+  - el asunto es «NOTIFICACION DE RESPUESTA GLOSA INICIAL UISALUD
+    <consecutivo>»;
+  - el adjunto es el PDF del «TRAMITE DE OBJECIÓN» impreso desde Dinámica,
+    uno por factura (`HUS0000550157.pdf`, 4 páginas).
+- **Lo que no cuadra:** en el comprobante de la GI-30-5502-2026 (21-09) solo
+  figuran como adjuntos una JPG de 48,3 KiB y una PNG de 14,4 KiB. El PDF
+  `HUS0000550157.pdf` no aparece; en el de abril (GI-33-4728) sí aparece el
+  PDF de la factura. Puede que la respuesta inicial de esa factura le haya
+  llegado a UIS sin el PDF: está por confirmar en la carpeta de enviados de
+  `glosashus13@sinacsc.com`.
+- Quedó como pendiente P-160 en `docs/DECISIONES_DEL_AUDITOR.md`, para que
+  Yesid lo confirme.
+
 #### PENDIENTE
-- El correo exacto de SANITAS y de UIS sale de los comprobantes de envío.
-  Falta que Yesid corra el lector y pegue la salida. La ficha da para SANITAS
-  `glosas@colsanitas.com` y `glosascuentasmedicas@colsanitas.com`; para las
-  glosas de UIS no da ningún correo.
+- Que Yesid confirme P-160 y diga si se completa la ficha de entidades
+  (`entidades.json`: UIS sin canal de glosas, SANITAS con un correo que no
+  se usa).
+- Revisar si el correo de la GI-30-5502-2026 (UIS, 21-09) llevó el PDF de la
+  respuesta.
 - Qué plataforma se usó en las dos ratificadas de SANITAS que dicen
   PLATAFORMA (febrero y junio): nadie lo ha dicho.
 - Contestar las tres ratificadas: la HUS0000552338 vence el 03-11, y las
