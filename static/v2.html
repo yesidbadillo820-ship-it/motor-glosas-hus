@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es" translate="no">
+<head>
+<meta charset="UTF-8"/>
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Motor de Glosas — página nueva</title>
+<!--
+  PÁGINA NUEVA DEL MOTOR (/v2) — 29-10-2026
+
+  Yesid, 29-10-2026: «arranca la etapa 1 del plan Y TODAS LAS DEMAS», sobre
+  docs/PLAN_NUEVO_ESQUEMA_PAGINA.md. Es otra forma de trabajar: la glosa
+  entera en una pantalla (la bandeja), el calendario de conciliaciones y el
+  aspecto de las maquetas. El mismo día: «sigue ese diseño» — el de Google
+  Stitch, en docs/diseno_stitch_2026-10-29/ (una carpeta por pantalla, con
+  su foto, su HTML y DESIGN.md). Las cifras y los textos los pone el motor:
+  los de la maqueta son de ejemplo.
+
+  Desde el 29-10-2026 (PN-17) es la página principal (/), y desde el 30-10
+  (PN-18 y PN-20) la única: las pantallas de la de siempre se abren dentro de
+  ella (static/v2/v2-embebidas.js). Usa la misma sesión (hus_token en el
+  navegador), las mismas rutas del motor, el mismo sistema de diseño, los
+  mismos temas de temporada (static/temas-festivos.js) y la misma recarga sola
+  (static/version-nueva.js).
+
+  La cabecera, el menú y las tarjetas llevan los mismos nombres que en la
+  página de siempre (#app > header, .sidebar-nav, .sn-item, .stat-card,
+  .btn-primary, .empty-state): así Halloween y Navidad la visten sin tocar
+  las hojas de los temas.
+
+  El código de cada pantalla está en static/v2/.
+-->
+<link rel="manifest" href="/manifest.webmanifest"/>
+<meta name="theme-color" content="#0B3D91"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/static/sinac-ds.css"/>
+<link rel="stylesheet" href="/static/v2/v2.css"/>
+<link rel="stylesheet" href="/static/tema-disfraz-comun.css"/>
+<link rel="stylesheet" href="/static/tema-halloween.css"/>
+<link rel="stylesheet" href="/static/tema-navidad.css"/>
+<script src="/static/temas-festivos.js"></script>
+<script src="/static/version-nueva.js"></script>
+</head>
+<body class="pagina-v2">
+
+<!-- ═══ Ingreso: la misma cuenta y la misma clave de la página de siempre ═══
+     29-10-2026. Yesid, al ver el ingreso de /v2: «este inicio no me gusta nada
+     todo plano y sin nada de brillo, porque el del ejemplo creo yo que es mas
+     completo». El ejemplo es la maqueta pantalla_de_ingreso_motor_de_glosas_ia
+     (docs/diseno_stitch_2026-10-29): a la izquierda el panel oscuro con la
+     marca y lo que hace el motor, a la derecha la tarjeta para entrar. Las
+     clases login-hero, login-box y btn-login son las del ingreso de la página
+     de siempre: así los temas de temporada (tema-halloween.css,
+     tema-navidad.css) disfrazan también este. -->
+<div id="login-screen" class="v2-login oculto" role="main">
+  <section class="login-hero" aria-label="Motor de Glosas IA">
+    <div class="v2-lh-marca">
+      <span class="v2-lh-hus"><img src="/static/logo.png" alt="E.S.E. Hospital Universitario de Santander"/></span>
+      <div class="login-hero-wordmark"><span class="wm">SINAC</span><span class="wm-dot" aria-hidden="true"></span><span class="wm-sub">SC SAS</span></div>
+    </div>
+    <h1 class="login-hero-claim">Motor de Glosas IA</h1>
+    <p class="login-hero-subclaim">Las respuestas técnicas y jurídicas a las glosas de las entidades, con la norma colombiana y la Resolución 2284 de 2023. E.S.E. Hospital Universitario de Santander, Bucaramanga.</p>
+    <ul class="login-hero-bullets" aria-label="Lo que hace el motor">
+      <li><span class="lhb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+        <div><b>Escritos con las normas verificadas</b><span>Cada cita se coteja con el texto oficial antes de radicar.</span></div></li>
+      <li><span class="lhb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 5-5.5"/></svg></span>
+        <div><b>Cada escrito dice si está listo para radicar y por qué</b><span>Listo o no listo, con el motivo y lo que falta.</span></div></li>
+      <li><span class="lhb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+        <div><b>Los soportes, con su archivo y su página</b><span>El PDF que pide la glosa, del servidor de radicación, abierto en la página que cita el escrito.</span></div></li>
+    </ul>
+    <div class="login-hero-foot"><span class="v2-lh-norma"><i aria-hidden="true"></i>Res. 2284/2023 · vigente</span><span>Desarrollado por SINAC SC SAS para la E.S.E. HUS</span></div>
+  </section>
+  <div class="login-form-pane">
+    <div class="login-box">
+      <div class="v2-lb-cab">
+        <span class="v2-lb-chip"><i aria-hidden="true"></i>Conexión cifrada</span>
+        <h2 class="v2-lb-titulo">Ingresar al sistema</h2>
+        <p class="v2-lb-sub">Con su correo y su clave del motor, las mismas de la página de siempre.</p>
+      </div>
+      <div class="v2-lb-info" role="note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        <span><b>Su rol lo da su cuenta:</b> coordinación, gestor o consulta. No hay que escogerlo. Si es la primera vez que entra, la página le pide cambiar la clave.</span>
+      </div>
+      <form id="login-form" autocomplete="on">
+        <label class="v2-campo v2-lb-campo">Correo
+          <span class="v2-lb-entrada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          <input id="login-email" type="email" autocomplete="username" placeholder="usuario@hus.gov.co" required/></span>
+        </label>
+        <label class="v2-campo v2-lb-campo">Clave
+          <span class="v2-lb-entrada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          <input id="login-pass" type="password" autocomplete="current-password" required/>
+          <button type="button" class="v2-lb-ojo" id="login-ver-clave" aria-label="Mostrar la clave" aria-pressed="false" title="Mostrar la clave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+        </label>
+        <label class="v2-campo oculto" id="login-totp-field">Código de 6 dígitos de su aplicación
+          <input id="login-totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"/>
+        </label>
+        <div id="login-error" class="v2-error oculto" role="alert"></div>
+        <button type="submit" class="btn-primary btn-login v2-login-btn" id="btn-login">Ingresar <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <div class="v2-login-pie"><img src="/static/sinac-logo.png" alt="SINAC SC SAS" class="v2-login-logo"/></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ La aplicación ═══
+     El aspecto es el de la maqueta de Google Stitch del 29-10-2026
+     (docs/diseno_stitch_2026-10-29/inicio_motor_de_glosas_ia): el menú blanco
+     a la izquierda, de arriba abajo, y la barra de arriba solo sobre el
+     contenido. La cabecera sigue siendo «#app > header» y el menú
+     «.sidebar-nav»: así los temas de temporada la siguen vistiendo. -->
+<div id="app" class="oculto">
+  <header>
+    <div class="hdr-left">
+      <button class="hdr-btn hdr-icono v2-menu-btn" id="v2-menu-btn" type="button" aria-label="Abrir o cerrar el menú" title="Menú"><span data-icono="menu"></span></button>
+      <!-- La marca de la página de siempre (Yesid, 29-10-2026: «recuerda en la v2 colocar logos y demas que ya tenemos en la v1»). -->
+      <span class="v2-wordmark" title="SINAC SC SAS">SINAC<i aria-hidden="true"></i></span>
+      <form class="v2-buscar" id="v2-buscar" role="search">
+        <span class="v2-buscar-ico" data-icono="buscar" aria-hidden="true"></span>
+        <input id="v2-buscar-q" type="search" placeholder="Buscar por factura, radicado o paciente…" aria-label="Buscar una factura en la bandeja"/>
+      </form>
+    </div>
+    <div class="hdr-right">
+      <label class="v2-sr" for="v2-entidad">Entidad</label>
+      <select class="v2-hdr-select" id="v2-entidad" title="Ver las cifras de una sola entidad">
+        <option value="">E.S.E. HUS · Todas las entidades</option>
+      </select>
+      <button class="hdr-btn hdr-icono" id="v2-oscuro" type="button" title="Modo claro u oscuro" aria-label="Cambiar entre modo claro y oscuro"><span data-icono="luna"></span></button>
+      <div class="v2-cuenta" title="El rol lo da su cuenta">
+        <span class="v2-avatar" id="v2-iniciales" aria-hidden="true"></span>
+        <span class="v2-cuenta-txt">
+          <span class="hdr-user" id="v2-usuario"></span>
+          <span class="v2-cuenta-rol">Rol: <b id="v2-rol"></b></span>
+        </span>
+      </div>
+      <button class="hdr-btn v2-hdr-link" id="v2-salir" type="button">Salir</button>
+    </div>
+  </header>
+
+  <div class="main-layout">
+    <aside class="sidebar-nav" id="sidebar-nav" aria-label="Menú">
+      <div class="sn-marca">
+        <a class="sn-marca-logo" href="#/inicio" title="Inicio · E.S.E. Hospital Universitario de Santander" aria-label="Inicio"><img src="/static/logo.png" alt="E.S.E. Hospital Universitario de Santander"/></a>
+        <div class="sn-marca-txt">
+          <span class="sn-marca-nombre">Motor de Glosas</span>
+          <span class="sn-marca-sub">E.S.E. HUS · SINAC SC</span>
+        </div>
+        <button class="hdr-btn hdr-icono sn-plegar" id="v2-plegar" type="button" title="Plegar o desplegar el menú" aria-label="Plegar o desplegar el menú"><span data-icono="plegar"></span></button>
+      </div>
+      <div class="sn-norma" title="Los códigos de glosa y los plazos que usa el motor son los de la Resolución 2284 de 2023">
+        <span>Res. 2284/2023 · vigente</span><span class="sn-norma-punto" aria-hidden="true"></span>
+      </div>
+      <nav class="sn-lista">
+        <!-- 30-10-2026 (PN-19): arriba solo las del día a día. Validador RIPS,
+             Contratos y tarifas y Configuración están en «Más herramientas».
+             PN-20, el mismo día: Glosas ADRES y Normatividad suben al menú. -->
+        <a class="sn-item" href="#/inicio" data-pantalla="inicio"><span class="sn-ico" data-icono="inicio" aria-hidden="true"></span><span class="sn-item-label">Inicio</span></a>
+        <a class="sn-item" href="#/bandeja" data-pantalla="bandeja"><span class="sn-ico" data-icono="bandeja" aria-hidden="true"></span><span class="sn-item-label">Bandeja de glosas</span><span class="sn-badge sn-badge-rojo oculto" id="sn-badge-bandeja"></span></a>
+        <a class="sn-item" href="#/plazos" data-pantalla="plazos"><span class="sn-ico" data-icono="reloj" aria-hidden="true"></span><span class="sn-item-label">Radicación y plazos</span></a>
+        <a class="sn-item" href="#/analizar" data-pantalla="analizar"><span class="sn-ico" data-icono="analizar" aria-hidden="true"></span><span class="sn-item-label">Analizar glosa</span></a>
+        <a class="sn-item" href="#/glosas-adres" data-pantalla="glosas-adres"><span class="sn-ico" data-icono="escudo" aria-hidden="true"></span><span class="sn-item-label">Glosas ADRES</span></a>
+        <a class="sn-item" href="#/conciliacion" data-pantalla="conciliacion"><span class="sn-ico" data-icono="conciliaciones" aria-hidden="true"></span><span class="sn-item-label">Conciliaciones</span><span class="sn-badge sn-badge-azul oculto" id="sn-badge-conciliaciones"></span></a>
+        <a class="sn-item" href="#/objeciones-dgh" data-pantalla="objeciones-dgh"><span class="sn-ico" data-icono="objeciones" aria-hidden="true"></span><span class="sn-item-label">Objeciones DGH</span></a>
+        <a class="sn-item" href="/preauditoria" title="La pre-auditoría, en su página"><span class="sn-ico" data-icono="preauditoria" aria-hidden="true"></span><span class="sn-item-label">Pre-auditoría</span><span class="sn-fuera" aria-label="en su página">↗</span></a>
+        <a class="sn-item oculto" href="#/importar-recepcion" data-pantalla="importar-recepcion" id="sn-recepcion"><span class="sn-ico" data-icono="descargar" aria-hidden="true"></span><span class="sn-item-label">Importar recepción</span></a>
+        <a class="sn-item" href="#/consulta-normativa" data-pantalla="consulta-normativa"><span class="sn-ico" data-icono="normas" aria-hidden="true"></span><span class="sn-item-label">Normatividad (Res. 2284)</span></a>
+        <a class="sn-item" href="#/informes" data-pantalla="informes"><span class="sn-ico" data-icono="informes" aria-hidden="true"></span><span class="sn-item-label">Informes</span></a>
+        <!-- Lo de la página de siempre que este menú no trae (PN-04, PN-17): lo pinta v2-base.js. -->
+        <div class="sn-mas" id="sn-mas"></div>
+      </nav>
+      <div class="sn-pie">
+        <div class="sn-pie-caja">
+          <img src="/static/sinac-logo.png" alt="SINAC SC SAS" class="sn-pie-logo"/>
+          <p>Desarrollado por SINAC SC SAS para la E.S.E. HUS, Bucaramanga.</p>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace" id="v2-pantalla" tabindex="-1">
+      <div class="v2-cargando">Cargando…</div>
+    </main>
+    <!-- 30-10-2026 (PN-18): las pantallas de siempre, dentro de esta página
+         (static/v2/v2-embebidas.js). -->
+    <div class="workspace v2-marcos oculto" id="v2-marcos"></div>
+  </div>
+</div>
+
+<div id="v2-avisos" class="v2-avisos" aria-live="polite"></div>
+
+<script>
+  // 30-10-2026: si un JavaScript no llega (el motor se estaba reiniciando con
+  // la versión nueva), la página no se queda en «Cargando…»: lo anota aquí y,
+  // abajo, se recarga sola (static/v2/v2-base.js, «Si algo no llegó»).
+  window.V2_NO_LLEGARON = [];
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'SCRIPT' && t.src) window.V2_NO_LLEGARON.push(t.src);
+  }, true);
+</script>
+<script src="/static/sinac-ux.js"></script>
+<script src="/static/v2/v2-base.js"></script>
+<script src="/static/v2/v2-inicio.js"></script>
+<script src="/static/v2/v2-bandeja.js"></script>
+<script src="/static/v2/v2-pantallas.js"></script>
+<script src="/static/v2/v2-embebidas.js"></script>
+<script>
+  if (window.V2 && V2.arrancar && !window.V2_NO_LLEGARON.length) {
+    try { sessionStorage.removeItem('v2_recarga_incompleta'); } catch (e) {}
+    V2.arrancar();
+  } else (function () {
+    // No llegó todo: se avisa y se recarga sola, esperando cada vez más
+    // (el motor puede tardar en volver). Después de cinco intentos, se pide F5.
+    var ESPERAS = [5, 10, 20, 30, 60];
+    var intento = { desde: Date.now(), n: 0 };
+    try {
+      var guardado = JSON.parse(sessionStorage.getItem('v2_recarga_incompleta') || 'null');
+      if (guardado && Date.now() - guardado.desde < 300000) intento = guardado;
+    } catch (e) {}
+    var caja = document.querySelector('.v2-cargando');
+    var agotado = intento.n >= ESPERAS.length;
+    var espera = agotado ? 0 : ESPERAS[intento.n];
+    if (caja) {
+      caja.textContent = agotado
+        ? 'La página no terminó de cargar. Oprima F5 en un momento.'
+        : 'El motor se está actualizando. La página se recarga sola en ' + espera + ' segundos…';
+      document.getElementById('login-screen').classList.add('oculto');
+      document.getElementById('app').classList.remove('oculto');
+    }
+    if (agotado) return;
+    intento.n += 1;
+    try { sessionStorage.setItem('v2_recarga_incompleta', JSON.stringify(intento)); } catch (e) {}
+    setTimeout(function () { location.reload(); }, espera * 1000);
+  })();
+</script>
+</body>
+</html>

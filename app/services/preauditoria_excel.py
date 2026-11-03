@@ -281,8 +281,11 @@ def _reunir(db: Session) -> list[dict]:
             for oid in oficios_de_envio.get(envio, ())
             if oid != f.oficio_actual_id
         )
+        # SUBSANADA también está radicada (tras subsanar), igual que en la
+        # vista previa del envío.
         plazo = dictamen_plazo(
-            _fecha(rad.f_factura if rad else None), ya_radicada=(f.estado == "RADICADA")
+            _fecha(rad.f_factura if rad else None),
+            ya_radicada=(f.estado in ("RADICADA", "SUBSANADA")),
         )
         # 23-09-2026, reunión con Facturación: 12 días hábiles desde que se
         # genera la factura hasta que le llega a Pre-auditoría. Se cuenta con

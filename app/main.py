@@ -433,6 +433,16 @@ async def lifespan(app: FastAPI):
         # Por cuál hoja de la recepción entró la glosa (20-10-2026). Las
         # viejas quedan en blanco, que es la verdad.
         ("etapa_recepcion", "VARCHAR(20)"),
+        # El veredicto del motor sobre el escrito (29-10-2026, paso 3.1 del
+        # plan de la página nueva). Las glosas viejas quedan «sin calificar».
+        ("veredicto_radicar", "VARCHAR(12)"),
+        ("veredicto_motivos", "TEXT"),
+        ("veredicto_faltan", "TEXT"),
+        ("veredicto_soportes", "TEXT"),
+        ("veredicto_en", "TIMESTAMP WITH TIME ZONE"),
+        ("veredicto_huella", "VARCHAR(64)"),
+        # Cómo se calificó (30-10-2026): vacío al analizar, LOTE_SIN_IA después.
+        ("veredicto_origen", "VARCHAR(20)"),
     ]
     for col_name, col_ddl in _HISTORIAL_MISSING_COLUMNS:
         try:
@@ -2048,6 +2058,8 @@ from app.api.routers.comentarios import router as comentarios_router
 from app.api.routers.informes import router as informes_router
 from app.api.routers.mi_desempeno import router as mi_desempeno_router
 from app.api.routers.mi_dia import router as mi_dia_router
+from app.api.routers.agenda_conciliaciones import router as agenda_conciliaciones_router
+from app.api.routers.bandeja_glosas import router as bandeja_glosas_router
 from app.api.routers.vida import router as vida_router
 from app.api.routers.busqueda_semantica import router as busqueda_semantica_router
 from app.api.routers.dos_fa import router as dos_fa_router
@@ -2125,6 +2137,8 @@ app.include_router(comentarios_router)
 app.include_router(informes_router)
 app.include_router(mi_desempeno_router)
 app.include_router(mi_dia_router)
+app.include_router(agenda_conciliaciones_router)  # Calendario de conciliaciones (/v2, 29-10-2026)
+app.include_router(bandeja_glosas_router)  # Bandeja con la ficha y el PDF (/v2, 29-10-2026)
 app.include_router(vida_router)  # Capa de Vida (ronda 32): saludo + celebraciones
 app.include_router(busqueda_semantica_router)
 app.include_router(dos_fa_router)

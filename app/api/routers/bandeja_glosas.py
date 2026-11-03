@@ -1,0 +1,490 @@
+"""Las rutas de la bandeja de glosas de la página nueva (29-10-2026).
+
+Plan: `docs/PLAN_NUEVO_ESQUEMA_PAGINA.md`, etapa 3. La lógica vive en
+`app/services/bandeja_glosas.py`.
+
+OJO CON LA RUTA: `/bandeja` ya es el lector de correos de la bandeja
+institucional (`bandeja.py`). Esta cuelga de `/bandeja-glosas`.
+
+El PDF de los soportes de Y: no tiene ruta aquí: la pantalla usa
+`/soportes-auto/archivo`, que desde el 03-09-2026 solo entrega un archivo que
+el índice conoce para esa factura y deja la auditoría.
+
+Datos del paciente (Ley 1581/2012): la lista y la ficha aplican la regla de
+`_paciente_visible`; el documento solo se lee para quien puede ver el paciente
+de esa glosa, y queda en la auditoría, igual que listar sus soportes. Desde el
+30-10-2026 el documento sale tapado, con los últimos 4 dígitos
+(`svc.ocultar_documento`).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_auditor_o_superior, get_usuario_actual
+from app.database import get_db
+from app.models.db import UsuarioRecord
+from app.repositories.audit_repository import AuditRepository
+from app.services import bandeja_glosas as svc
+
+router = APIRouter(prefix="/bandeja-glosas", tags=["bandeja-glosas"])
+
+
+class GlosaDeLaBandejaOut(BaseModel):
+    id: int
+    factura: Optional[str] = None
+    radicado: Optional[str] = None
+    consecutivo_dgh: Optional[str] = None
+    entidad: str = ""
+    entidad_corta: str = ""
+    nit: Optional[str] = None
+    paciente: Optional[str] = None
+    paciente_completo: bool = False
+    codigo: Optional[str] = None
+    nombre_codigo: Optional[str] = None
+    conceptos: int = 0
+    cups: Optional[str] = None
+    servicio: Optional[str] = None
+    valor_objetado: float = 0
+    valor_aceptado: float = 0
+    estado: Optional[str] = None
+    etapa: Optional[str] = None
+    dias: Optional[int] = None
+    fecha_vencimiento: Optional[str] = None
+    responsable: Optional[str] = None
+    veredicto: str
+    veredicto_motivo: Optional[str] = None
+    confianza: Optional[float] = None
+
+
+class BandejaOut(BaseModel):
+    items: list[GlosaDeLaBandejaOut]
+    total: int
+    valor_total: float = 0
+    pagina: int
+    por_pagina: int
+    alcance: str
+    vista: str
+    puede_ver_todas: bool
+
+
+class EntidadGlosadaOut(BaseModel):
+    entidad: str
+    glosas: int
+    abiertas: int
+    glosado: float
+    recuperado: float
+    aceptado: float
+    en_disputa: float
+    sin_anotar: float
+
+
+class CifraOut(BaseModel):
+    glosas: int
+    valor: float
+
+
+class PorVencerOut(CifraOut):
+    vencidas: int
+    valor_vencidas: float = 0
+    umbral_dias: int
+
+
+class SinCalificarOut(CifraOut):
+    con_escrito: int = 0
+
+
+class ResumenOut(BaseModel):
+    alcance: str
+    abiertas: CifraOut
+    por_vencer: PorVencerOut
+    listas: CifraOut
+    no_listas: CifraOut
+    sin_calificar: SinCalificarOut
+    ratificadas: CifraOut
+    entidades_con_abiertas: int
+    por_entidad: list[EntidadGlosadaOut]
+    total_entidades: int
+
+
+class CasoOut(BaseModel):
+    factura: Optional[str] = None
+    radicado: Optional[str] = None
+    consecutivo_dgh: Optional[str] = None
+    entidad: str = ""
+    entidad_corta: str = ""
+    entidad_completa: Optional[str] = None
+    nit: Optional[str] = None
+    paciente: Optional[str] = None
+    paciente_completo: bool = False
+    etapa: Optional[str] = None
+    estado: Optional[str] = None
+    codigo_respuesta: Optional[str] = None
+    codigo_respuesta_significado: Optional[str] = None
+    codigo_respuesta_fuente: Optional[str] = None
+    fecha_glosa: Optional[str] = None
+    fuente_fecha_glosa: Optional[str] = None
+    fecha_recepcion: Optional[str] = None
+    fecha_radicacion_factura: Optional[str] = None
+    fecha_vencimiento: Optional[str] = None
+    dias: Optional[int] = None
+    responsable: Optional[str] = None
+    workflow_state: Optional[str] = None
+    auditor_email: Optional[str] = None
+    numero_nota_credito: Optional[str] = None
+
+
+class ValoresOut(BaseModel):
+    facturado: Optional[float] = None
+    fuente_facturado: Optional[str] = None
+    objetado: float = 0
+    aceptado: float = 0
+    en_disputa: float = 0
+    recuperado: float = 0
+
+
+class ConceptoOut(BaseModel):
+    codigo: Optional[str] = None
+    nombre: Optional[str] = None
+    cups: Optional[str] = None
+    servicio: Optional[str] = None
+    valor_objetado: float = 0
+    motivo_entidad: Optional[str] = None
+
+
+class PruebaOut(BaseModel):
+    aplica: bool = False
+    cita: Optional[bool] = None
+
+
+class EscritoOut(BaseModel):
+    html: str = ""
+    texto: str = ""
+    parrafos: list[str] = []
+    fuente: Optional[str] = None
+    generado_en: Optional[str] = None
+    normas: list[str] = []
+    prueba: PruebaOut = PruebaOut()
+
+
+class VeredictoOut(BaseModel):
+    estado: str
+    motivos: list = []
+    faltan: list = []
+    soportes_citados: Optional[dict] = None
+    calificado_en: Optional[str] = None
+    veredicto_anterior: Optional[str] = None
+    origen: Optional[str] = None
+    confianza: Optional[float] = None
+    confianza_nivel: Optional[str] = None
+
+
+class FichaOut(BaseModel):
+    id: int
+    caso: CasoOut
+    valores: ValoresOut
+    conceptos: list[ConceptoOut]
+    escrito: EscritoOut
+    veredicto: VeredictoOut
+
+
+class SoporteOut(BaseModel):
+    nombre: Optional[str] = None
+    tipo: Optional[str] = None
+    tipo_codigo: Optional[str] = None
+    kb: Optional[int] = None
+    mes: Optional[str] = None
+    anio: Optional[int] = None
+    citado: bool = False
+    exigido: bool = False
+    pagina: Optional[int] = None
+    por_que: Optional[str] = None
+
+
+class SoportesOut(BaseModel):
+    soportes: list[SoporteOut]
+    construyendo: bool = False
+    motivo: Optional[str] = None
+    exige: list[str] = []
+    repetidos: int = 0
+
+
+class DocumentoOut(BaseModel):
+    documento: Optional[str] = None
+    problema: Optional[str] = None
+    fuente: Optional[str] = None
+
+
+def _auditar(
+    db: Session, usuario: UsuarioRecord, accion: str, tabla: str, detalle: str, request: Request
+) -> None:
+    try:
+        AuditRepository(db).registrar(
+            usuario_email=usuario.email,
+            usuario_rol=getattr(usuario, "rol", "") or "",
+            accion=accion,
+            tabla=tabla,
+            detalle=detalle[:500],
+            ip=request.client.host if request.client else None,
+        )
+    except Exception:  # noqa: BLE001 — la auditoría nunca tumba la respuesta
+        pass
+
+
+def _glosa(db: Session, glosa_id: int):
+    try:
+        return svc.glosa_o_error(db, glosa_id)
+    except svc.GlosaNoEncontrada as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("", response_model=BandejaOut)
+def lista(
+    alcance: str = Query("mias", pattern="^(mias|todas)$"),
+    vista: str = Query("abiertas", pattern="^(abiertas|cerradas|todas)$"),
+    entidad: str = "",
+    estado: str = "",
+    veredicto: str = Query("", pattern="^(|LISTO|NO_LISTO|SIN)$"),
+    q: str = Query("", max_length=80),
+    pagina: int = Query(1, ge=1),
+    por_pagina: int = Query(30, ge=5, le=svc.POR_PAGINA_MAX),
+    causal: str = Query("", pattern="^([A-Za-z]{2})?$"),
+    vence: bool = False,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    return svc.lista(
+        db,
+        current_user,
+        alcance=alcance,
+        vista=vista,
+        entidad=entidad,
+        estado=estado,
+        veredicto=veredicto,
+        q=q,
+        pagina=pagina,
+        por_pagina=por_pagina,
+        causal=causal,
+        vence=vence,
+    )
+
+
+@router.get("/resumen", response_model=ResumenOut)
+def resumen(
+    alcance: str = Query("mias", pattern="^(mias|todas)$"),
+    entidad: str = Query("", max_length=80),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Las cifras de Inicio con la regla de la bandeja: abiertas, por vencer,
+    listas y no listas, y lo glosado por entidad (objetado, recuperado,
+    aceptado, en disputa y sin anotar). Sin datos de pacientes."""
+    return svc.resumen(db, current_user, alcance=alcance, entidad=entidad)
+
+
+class CalificarOut(BaseModel):
+    revisadas: int
+    listas: int
+    no_listas: int
+    sin_calificar: int
+    ultimo_id: int
+    quedan: int
+    alcance: str
+
+
+@router.post("/calificar-sin-ia", response_model=CalificarOut)
+def calificar_sin_ia(
+    request: Request,
+    alcance: str = Query("mias", pattern="^(mias|todas)$"),
+    entidad: str = Query("", max_length=80),
+    despues_de: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Califica, sin IA, las abiertas «sin calificar» que ya tienen escrito
+    (30-10-2026). Va de a 100: la pantalla vuelve a pedir con `despues_de`
+    hasta que `quedan` sea 0. El gestor, lo suyo; coordinación, lo que vea.
+    No cambia ningún escrito; queda en la auditoría."""
+    salida = svc.calificar_sin_ia(
+        db, current_user, alcance=alcance, entidad=entidad, despues_de=despues_de
+    )
+    if salida["revisadas"]:
+        _auditar(
+            db,
+            current_user,
+            "CALIFICAR_SIN_IA",
+            "historial",
+            f"revisadas={salida['revisadas']} listas={salida['listas']} "
+            f"no_listas={salida['no_listas']} sin_calificar={salida['sin_calificar']} "
+            f"alcance={salida['alcance']} entidad={entidad[:40]} hasta_id={salida['ultimo_id']}",
+            request,
+        )
+    return salida
+
+
+@router.get("/{glosa_id:int}", response_model=FichaOut)
+def ficha(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    try:
+        return svc.ficha(db, current_user, glosa_id)
+    except svc.GlosaNoEncontrada as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/{glosa_id:int}/soportes", response_model=SoportesOut)
+def soportes(
+    glosa_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Los PDF de la factura en Y:, sin la ruta del disco, con lo que la glosa
+    necesita primero (lo que cita el escrito y lo que pide la causal, PN-05).
+    Saber qué historias clínicas hay ya es dato del paciente: queda en la
+    auditoría, como en /soportes-auto/factura."""
+    g = _glosa(db, glosa_id)
+    salida = svc.soportes_de_la_glosa(db, g)
+    _auditar(
+        db,
+        current_user,
+        "LISTAR_SOPORTES_FACTURA",
+        "soportes_share",
+        f"factura={(g.factura or '')[:50]} encontrados={len(salida['soportes'])} desde=bandeja",
+        request,
+    )
+    return salida
+
+
+@router.get("/{glosa_id:int}/documento", response_model=DocumentoOut)
+def documento(
+    glosa_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """El documento del paciente, leído del RIPS de la factura (no se guarda).
+    Solo para quien ve el paciente de esta glosa (la regla de las listas)."""
+    g = _glosa(db, glosa_id)
+    if not svc.puede_ver_paciente(current_user, g):
+        raise HTTPException(
+            403, "Los datos del paciente de esta glosa solo los ve su gestor y coordinación."
+        )
+    salida = svc.documento_del_paciente(g.factura)
+    if salida.get("documento"):
+        _auditar(
+            db,
+            current_user,
+            "VER_DOCUMENTO_PACIENTE",
+            "historial",
+            f"glosa={g.id} factura={(g.factura or '')[:50]} fuente=RIPS",
+            request,
+        )
+    return salida
+
+
+class PacienteOut(BaseModel):
+    nombre: Optional[str] = None
+    documentos: list[str] = []
+    fuente: Optional[str] = None
+    problema: Optional[str] = None
+    guardado: bool = False
+
+
+@router.get("/{glosa_id:int}/paciente", response_model=PacienteOut)
+def paciente(
+    glosa_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """El nombre del paciente de una glosa que llegó sin él (la hoja de
+    recepción no lo trae), leído de la factura (FEV) en Y:. Se guarda en la
+    glosa, que es el campo de siempre del nombre, para que la lista y la
+    búsqueda lo tengan. Solo para quien ve el paciente de esta glosa."""
+    g = _glosa(db, glosa_id)
+    if not svc.puede_ver_paciente(current_user, g):
+        raise HTTPException(
+            403, "Los datos del paciente de esta glosa solo los ve su gestor y coordinación."
+        )
+    salida = svc.completar_el_paciente(db, g)
+    if salida.get("guardado"):
+        _auditar(
+            db,
+            current_user,
+            "VER_PACIENTE_FEV",
+            "historial",
+            f"glosa={g.id} factura={(g.factura or '')[:50]} fuente={salida.get('fuente') or ''}",
+            request,
+        )
+    return salida
+
+
+@router.get("/{glosa_id:int}/respuestas-enviadas")
+def respuestas_enviadas(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Lo que ya se le envió a la entidad por esta factura (MC-16): los
+    archivos de RESPUESTA GLOSAS (GI-GR-DEV) en Z:, con su número estable."""
+    from app.services import respuestas_glosa_enviadas as enviadas
+
+    g = _glosa(db, glosa_id)
+    if not g.factura:
+        return {"estado": "SIN_RESPUESTA", "archivos": [], "detalle": "La glosa no tiene factura."}
+    return enviadas.de_la_factura(g.factura)
+
+
+@router.get("/{glosa_id:int}/respuesta-enviada")
+def archivo_de_la_respuesta(
+    glosa_id: int,
+    request: Request,
+    archivo: str = Query(..., pattern="^[0-9a-f]{16}$"),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Abre un archivo de la respuesta ya enviada de esta glosa, con los mismos
+    candados de la mesa de conciliación: la ruta nunca viene de la pantalla, el
+    archivo tiene que ser de esa factura y estar dentro de las carpetas de las
+    respuestas (`respuestas_glosa_enviadas.ruta_del_archivo`)."""
+    from app.services import respuestas_glosa_enviadas as enviadas
+
+    g = _glosa(db, glosa_id)
+    ruta = enviadas.ruta_del_archivo(g.factura or "", archivo) if g.factura else None
+    if ruta is None:
+        raise HTTPException(
+            404, "Ese archivo no está entre lo enviado de esa factura, o ya no está en la carpeta."
+        )
+    _auditar(
+        db,
+        current_user,
+        "VER_RESPUESTA_GLOSA_ENVIADA",
+        "respuestas_glosa_share",
+        f"glosa={g.id} factura={(g.factura or '')[:50]} archivo={Path(ruta).name[:120]}",
+        request,
+    )
+    media = {
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".xml": "application/xml",
+        ".json": "application/json",
+        ".txt": "text/plain; charset=utf-8",
+    }.get(Path(ruta).suffix.lower(), "application/octet-stream")
+    return FileResponse(
+        ruta,
+        media_type=media,
+        filename=Path(ruta).name,
+        content_disposition_type="inline",
+        headers={"Cache-Control": "private, no-store"},
+    )

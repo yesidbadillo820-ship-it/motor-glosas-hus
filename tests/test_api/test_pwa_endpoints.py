@@ -126,3 +126,23 @@ def test_las_imagenes_de_static_siguen_como_estaban():
         r = c.get("/static/logo.png")
         assert r.status_code == 200
         assert "no-cache" not in r.headers.get("cache-control", "")
+
+
+def test_la_pagina_nueva_y_la_clasica_abren_sin_cache():
+    """La página nueva (/v2, plan del 29-10-2026) y la de siempre por su
+    nombre nuevo (/clasica, lista para la etapa 5) salen sin caché, como /:
+    así la recarga sola (version-nueva.js) siempre trae lo último."""
+    from app.main import app
+
+    with TestClient(app) as c:
+        # Desde el 29-10-2026 (PN-17) / es la nueva y la de siempre vive en /clasica;
+        # desde el 30-10 (PN-20), solo dentro de la nueva (?embebida=1).
+        for ruta, marca in (
+            ("/", "V2.arrancar()"),
+            ("/v2", "V2.arrancar()"),
+            ("/clasica?embebida=1", "doLogin"),
+        ):
+            r = c.get(ruta)
+            assert r.status_code == 200, ruta
+            assert marca in r.text, ruta
+            assert "no-store" in r.headers.get("cache-control", "").lower(), ruta

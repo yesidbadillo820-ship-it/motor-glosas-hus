@@ -43,6 +43,7 @@ CORREN_SOLOS = {
     "servidor_motor_local.cmd": "lo arranca arrancar_motor_glosas.cmd al prender el PC",
     "tunel_motor_local.cmd": "lo arranca arrancar_motor_glosas.cmd al prender el PC",
     "PROBAR_IA_NUEVA.cmd": "llama a PROBAR_IA.cmd, que sí espera",
+    "PROBAR_IA_DIFICILES.cmd": "llama a PROBAR_IA.cmd, que sí espera",
 }
 
 

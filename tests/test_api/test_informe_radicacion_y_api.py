@@ -124,6 +124,57 @@ def test_arranca_avisa_y_se_descarga(entorno):
         app.dependency_overrides.clear()
 
 
+def test_la_pantalla_nueva_trae_las_cifras_sin_facturas(entorno):
+    """«Radicación y plazos» de /v2 (Yesid, 29-10-2026: «que se vea que se ha
+    radicado que soporte se han enviado y de eso que se convierte en glosas»):
+    las cuentas del RESUMEN del Excel, por entidad, quién y mes, y la calidad
+    de los soportes. Sin números de factura ni rutas."""
+    from app.models.db import GlosaRecord
+
+    entorno.add(
+        GlosaRecord(
+            eps="POSITIVA",
+            factura="HUS0000900070",
+            codigo_glosa="SO0101",
+            valor_objetado=50_000,
+            estado="PENDIENTE",
+        )
+    )
+    entorno.commit()
+    app = _cliente(entorno)
+    try:
+        with TestClient(app) as c:
+            assert c.get("/radicacion-y/pantalla").json() == {"hay": False}
+            c.post("/radicacion-y/generar")
+            for _ in range(100):
+                if c.get("/radicacion-y/estado").json()["estado"] != "GENERANDO":
+                    break
+                time.sleep(0.05)
+            d = c.get("/radicacion-y/pantalla").json()
+            assert d["hay"] is True and d["generado_en"]
+            assert d["total"]["facturas"] == 1 and d["total"]["valor"] == 321_000
+            assert d["total"]["glosadas"] == 1 and d["total"]["glosado"] == 50_000
+            assert d["por_entidad"][0]["nombre"] == "POSITIVA COMPAÑIA DE SEGUROS"
+            assert d["por_quien"][0]["nombre"] == "KARIN"
+            assert d["por_mes"][0]["facturas"] == 1
+            # OTROS.pdf no cumple el Anexo 2: la factura cuenta como «con problema».
+            assert d["calidad"]["con_problema"] == {
+                "facturas": 1,
+                "glosadas": 1,
+                "devueltas": 0,
+                "pct_glosadas": 1.0,
+                "pct_devueltas": 0.0,
+            }
+            assert d["calidad"]["en_regla"]["facturas"] == 0
+            assert d["codigos_glosa"] == [{"codigo": "SO0101", "facturas": 1}]
+            texto = str(d)
+            assert "900070" not in texto and "ENV-" not in texto
+        with TestClient(_cliente(entorno, rol="VIEWER")) as c:
+            assert c.get("/radicacion-y/pantalla").status_code == 403
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_un_perfil_de_consulta_no_lo_ve(entorno):
     app = _cliente(entorno, rol="VIEWER")
     try:

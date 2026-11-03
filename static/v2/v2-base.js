@@ -1,0 +1,1053 @@
+/* ═══════════════════════════════════════════════════════════════════
+   PÁGINA NUEVA (/v2) — LO COMÚN A TODAS LAS PANTALLAS (29-10-2026)
+
+   Plan: docs/PLAN_NUEVO_ESQUEMA_PAGINA.md, etapa 1. Aquí vive lo que usan
+   todas las pantallas de /v2:
+   · la sesión: la misma de la página de siempre (hus_token, hus_user y
+     hus_rol en el navegador), y el ingreso propio de /v2 (POST /token, con
+     la doble verificación);
+   · api(): las consultas al motor con la clave, y los errores dichos en
+     palabras del área (nunca un «Error 500» suelto);
+   · los avisos, el formato de la plata y de las fechas (SDS_FMT de
+     sinac-ux.js, el mismo de todas las páginas);
+   · las rutas de pantalla (#/inicio, #/bandeja?q=…): cambian al navegar y
+     funcionan con «Atrás»;
+   · el tema de temporada (lo decide static/temas-festivos.js, como en las
+     otras páginas: aquí solo se pinta) y el modo oscuro (la misma llave
+     «dark» de la página de siempre).
+   Cada pantalla vive en su archivo (v2-inicio.js,
+   v2-bandeja.js, v2-pantallas.js) y se registra con V2.pantalla(). Las que
+   esta página todavía no tiene propias se muestran dentro de ella, en un
+   marco (v2-embebidas.js, 30-10-2026, PN-18).
+   ═══════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  var V2 = (window.V2 = window.V2 || {});
+  var pantallas = {};
+  var ordenPantallas = [];
+
+  // ── La página de siempre vive en /clasica (29-10-2026) ──────────────
+  // Yesid: «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL» (PN-17). Desde
+  // ese día / es esta página, y la de siempre queda en /clasica.
+  // 30-10-2026 (PN-18): «no quiero que si le doy analizar glosa se salga y me
+  // lleve a otro lado». Los enlaces y marcadores viejos de la de siempre
+  // (/#analizar, /?tab=mis-glosas, /?responder=12, el acceso directo del
+  // celular) ya no salen de aquí: abren esa pantalla dentro de esta página.
+  // PN-20, el mismo día: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE SALGA
+  // SOLO UNA». /clasica sola ya no se abre: el motor lleva a / con lo que
+  // traiga (/clasica?tab=…, /clasica#…), y esto lo abre aquí dentro.
+  var CLASICA = '/clasica';
+  V2.CLASICA = CLASICA;
+  (function () {
+    var q = location.search || '';
+    var h = location.hash || '';
+    var tab = q.match(/[?&]tab=([\w-]+)/);
+    var responder = q.match(/[?&]responder=(\d+)/);
+    var vieja = h.match(/^#([A-Za-z][\w-]*)$/);
+    if (!tab && !responder && !vieja) return;
+    var destino = responder ? '#/analizar?responder=' + responder[1] : '#/' + (tab ? tab[1] : vieja[1]);
+    history.replaceState(null, '', location.pathname + destino);
+  })();
+
+  function leer(llave) {
+    try {
+      return localStorage.getItem(llave) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+  function guardar(llave, valor) {
+    try {
+      if (valor === null) localStorage.removeItem(llave);
+      else localStorage.setItem(llave, valor);
+    } catch (e) {}
+  }
+
+  var sesion = (V2.sesion = {
+    token: leer('hus_token'),
+    nombre: leer('hus_user'),
+    rol: (leer('hus_rol') || '').toUpperCase(),
+  });
+
+  V2.esCoordinacion = function () {
+    return sesion.rol === 'SUPER_ADMIN' || sesion.rol === 'COORDINADOR';
+  };
+  // AUDITOR o más: los que trabajan las glosas y las mesas (app/api/deps.py,
+  // get_auditor_o_superior). El VIEWER solo mira.
+  V2.puedeEditar = function () {
+    return V2.esCoordinacion() || sesion.rol === 'AUDITOR';
+  };
+  var NOMBRE_ROL = {
+    SUPER_ADMIN: 'Administración',
+    COORDINADOR: 'Coordinación',
+    AUDITOR: 'Gestor',
+    VIEWER: 'Consulta',
+  };
+
+  // ── Texto y formato ─────────────────────────────────────────────────
+  V2.esc = function (s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+  // La plata, siempre con el formateador compartido (sinac-ux.js).
+  V2.cop = function (v) {
+    if (window.SDS_FMT) return SDS_FMT.cop(v);
+    return '$' + Math.round(Number(v) || 0);
+  };
+  V2.num = function (v) {
+    return window.SDS_FMT ? SDS_FMT.num(v) : String(Math.round(Number(v) || 0));
+  };
+  // Una fecha «AAAA-MM-DD» (o el comienzo de una fecha con hora) como
+  // «DD/MM/AAAA», sin pasar por la zona horaria: new Date('2026-11-03') es la
+  // medianoche de Greenwich, que en Bogotá todavía es el 2 de noviembre.
+  V2.fechaDia = function (v) {
+    if (!v) return '—';
+    var m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return window.SDS_FMT ? SDS_FMT.fechaCorta(v) : String(v);
+    return m[3] + '/' + m[2] + '/' + m[1];
+  };
+  V2.fechaHora = function (v) {
+    return window.SDS_FMT ? SDS_FMT.fecha(v) : String(v || '—');
+  };
+  // Dónde está el calendario de las mesas: en «Conciliación» de la página de
+  // siempre, donde se arman las actas (Yesid, 29-10-2026: «me gustaria que
+  // esta parte estuviera alla»). Inicio lo enlaza.
+  V2.rutaCalendario = '#/conciliacion';
+  // La fecha de hoy como «AAAA-MM-DD», en la hora del equipo.
+  V2.hoyISO = function () {
+    return V2.isoDe(new Date());
+  };
+  V2.isoDe = function (d) {
+    return (
+      d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2)
+    );
+  };
+  V2.MESES = [
+    'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+    'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+  ];
+
+  // ── Los dibujos (los de la maqueta, hechos aquí: nada de internet) ───
+  // Trazos de 24×24 con el color de la letra. V2.icono('bandeja') da el
+  // dibujo listo para meter en un texto; los [data-icono] de la página se
+  // llenan solos al arrancar.
+  var TRAZOS = {
+    inicio: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    bandeja: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    analizar: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    conciliaciones: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    objeciones: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11v4"/><path d="M12 18h.01"/>',
+    validador: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/>',
+    mas_opciones: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+    copiar: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    pdf: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/>',
+    regenerar: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    enviar: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+    usuario: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    papelera: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+    cerrar: '<path d="M18 6 6 18M6 6l12 12"/>',
+    ojo: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    nota: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    preauditoria: '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    contratos: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+    informes: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+    normas: '<path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7 2 14a3 3 0 0 0 6 0z"/><path d="m19 7-3 7a3 3 0 0 0 6 0z"/><path d="M8 21h8"/>',
+    configuracion: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    buscar: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    luna: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+    sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+    menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+    plegar: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+    escudo: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+    alerta: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+    ok: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/>',
+    no: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+    calendario: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    video: '<path d="m23 7-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+    lugar: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+    flecha: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+    externo: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    descargar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    filtro: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
+    mas: '<path d="M12 5v14M5 12h14"/>',
+    reloj: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    izquierda: '<path d="m15 18-6-6 6-6"/>',
+    derecha: '<path d="m9 18 6-6-6-6"/>',
+    pausa: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
+  };
+  function svgDe(nombre) {
+    return (
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+      (TRAZOS[nombre] || '') + '</svg>'
+    );
+  }
+  V2.icono = function (nombre, clase) {
+    return '<span class="v2-ico' + (clase ? ' ' + clase : '') + '" aria-hidden="true">' + svgDe(nombre) + '</span>';
+  };
+  V2.pintarIconos = function (raiz) {
+    (raiz || document).querySelectorAll('[data-icono]').forEach(function (el) {
+      if (!el.firstChild) el.innerHTML = svgDe(el.getAttribute('data-icono'));
+    });
+  };
+  function ponerIcono(el, nombre) {
+    el.setAttribute('data-icono', nombre);
+    el.innerHTML = svgDe(nombre);
+  }
+
+  // ── Errores en palabras del área ────────────────────────────────────
+  function ErrorV2(mensaje, estado, datos) {
+    this.message = mensaje;
+    this.estado = estado || 0;
+    this.datos = datos || null;
+  }
+  ErrorV2.prototype = Object.create(Error.prototype);
+  V2.ErrorV2 = ErrorV2;
+
+  function detalleDe(d) {
+    if (!d) return '';
+    var det = d.detail;
+    if (typeof det === 'string') return det;
+    if (Array.isArray(det)) {
+      return det
+        .map(function (x) {
+          var campo = (x.loc || []).slice(-1)[0];
+          return (campo ? campo + ': ' : '') + (x.msg || '');
+        })
+        .join(' · ');
+    }
+    if (det && typeof det === 'object' && det.mensaje) return det.mensaje;
+    return '';
+  }
+  function mensajeDe(estado, d) {
+    var det = detalleDe(d);
+    if (estado === 403) {
+      return det || 'Su rol (' + (NOMBRE_ROL[sesion.rol] || sesion.rol || 'sin rol') + ') no tiene permiso para esto.';
+    }
+    if (estado === 428) {
+      return 'Antes de seguir tiene que cambiar su clave.';
+    }
+    if (estado === 429) return 'Demasiadas consultas seguidas: espere un minuto y vuelva a intentar.';
+    if (estado >= 500) {
+      var hora = new Date().toTimeString().slice(0, 5);
+      return 'El motor tuvo un problema al responder (' + hora + '). Intente de nuevo; si se repite, avise con esa hora.';
+    }
+    return det || 'El motor no aceptó la consulta (' + estado + ').';
+  }
+
+  // ── Consultas al motor ──────────────────────────────────────────────
+  // api(ruta, {method, body, blob}). body: un objeto (va como JSON) o un
+  // FormData. Con blob:true devuelve {blob, nombre} (un PDF, un Excel).
+  function api(url, opts) {
+    opts = opts || {};
+    var cabeceras = {};
+    if (sesion.token) cabeceras.Authorization = 'Bearer ' + sesion.token;
+    var init = { method: opts.method || 'GET', headers: cabeceras };
+    if (opts.body !== undefined) {
+      if (typeof FormData !== 'undefined' && opts.body instanceof FormData) init.body = opts.body;
+      else {
+        cabeceras['Content-Type'] = 'application/json';
+        init.body = JSON.stringify(opts.body);
+      }
+    }
+    return fetch(url, init).then(
+      function (r) {
+        if (r.status === 401) {
+          salir('Su sesión terminó: vuelva a entrar.');
+          throw new ErrorV2('Su sesión terminó: vuelva a entrar.', 401);
+        }
+        if (r.status === 428) {
+          // La clave inicial: el motor no deja hacer nada más hasta cambiarla.
+          cambiarClave(true);
+        }
+        if (!r.ok) {
+          return r
+            .json()
+            .catch(function () {
+              return {};
+            })
+            .then(function (d) {
+              throw new ErrorV2(mensajeDe(r.status, d), r.status, d);
+            });
+        }
+        if (opts.blob) {
+          return r.blob().then(function (b) {
+            return { blob: b, nombre: nombreDelArchivo(r) };
+          });
+        }
+        if (r.status === 204) return null;
+        var tipo = r.headers.get('content-type') || '';
+        return tipo.indexOf('json') > -1 ? r.json() : r.text();
+      },
+      function () {
+        throw new ErrorV2('No hay conexión con el motor. Revise la red y vuelva a intentar.', 0);
+      }
+    );
+  }
+  V2.api = api;
+
+  function nombreDelArchivo(r) {
+    var cd = r.headers.get('content-disposition') || '';
+    var m = cd.match(/filename\*=UTF-8''([^;]+)/i);
+    if (m) {
+      try {
+        return decodeURIComponent(m[1]);
+      } catch (e) {}
+    }
+    m = cd.match(/filename="?([^";]+)"?/i);
+    return m ? m[1] : '';
+  }
+
+  // Baja un archivo con su nombre (el que manda el motor, o `nombre`).
+  V2.bajar = function (blob, nombre) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = nombre || 'archivo';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 60000);
+  };
+
+  // ── Avisos ──────────────────────────────────────────────────────────
+  V2.aviso = function (texto, tipo, ms) {
+    var caja = document.getElementById('v2-avisos');
+    if (!caja) return;
+    var a = document.createElement('div');
+    a.className = 'v2-aviso v2-aviso-' + (tipo || 'info');
+    a.setAttribute('role', tipo === 'error' ? 'alert' : 'status');
+    a.textContent = texto;
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'v2-aviso-x';
+    x.setAttribute('aria-label', 'Cerrar el aviso');
+    x.textContent = '✕';
+    x.onclick = function () {
+      a.remove();
+    };
+    a.appendChild(x);
+    caja.appendChild(a);
+    setTimeout(function () {
+      a.remove();
+    }, ms || (tipo === 'error' ? 12000 : 5000));
+  };
+
+  // ── Piezas de pantalla ──────────────────────────────────────────────
+  // El encabezado de cada pantalla. `miga`: el texto chico de arriba (la
+  // maqueta pone «E.S.E. HUS · SINAC SC · …»).
+  V2.cabeza = function (titulo, sub, accionesHtml, miga) {
+    return (
+      '<div class="page-head v2-cabeza"><div>' +
+      (miga
+        ? '<div class="v2-miga"><span class="v2-miga-chip">E.S.E. HUS · SINAC SC</span><span class="v2-miga-punto">•</span><span>' +
+          V2.esc(miga) + '</span></div>'
+        : '') +
+      '<h1 class="page-title">' + V2.esc(titulo) + '</h1>' +
+      (sub ? '<p class="v2-sub">' + sub + '</p>' : '') + '</div>' +
+      (accionesHtml ? '<div class="v2-acciones">' + accionesHtml + '</div>' : '') + '</div>'
+    );
+  };
+  V2.cargando = function (texto) {
+    return (
+      '<div class="v2-estado v2-estado-cargando" role="status"><span class="v2-rueda" aria-hidden="true"></span>' +
+      V2.esc(texto || 'Cargando…') + '</div>'
+    );
+  };
+  // Un error que se entiende, con «Reintentar» si se pasa la función.
+  V2.error = function (cont, err, reintentar) {
+    var div = document.createElement('div');
+    div.className = 'v2-estado v2-estado-error';
+    div.setAttribute('role', 'alert');
+    div.innerHTML =
+      '<b>No se pudo cargar.</b> <span>' + V2.esc((err && err.message) || String(err)) + '</span>';
+    if (reintentar) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn-secondary';
+      b.textContent = 'Reintentar';
+      b.onclick = reintentar;
+      div.appendChild(b);
+    }
+    cont.innerHTML = '';
+    cont.appendChild(div);
+  };
+  V2.vacio = function (titulo, pista) {
+    return (
+      '<div class="empty-state"><div class="es-title">' + V2.esc(titulo) + '</div>' +
+      (pista ? '<div class="es-hint">' + pista + '</div>' : '') + '</div>'
+    );
+  };
+  // Una tarjeta de cifra: la etiqueta, el valor y de dónde sale (mandamiento
+  // 10). Con la forma de la maqueta: el dibujo arriba a la derecha, la cifra
+  // con su unidad, la plata en letra de máquina y un pie de color con el
+  // enlace. t = {etiqueta, valor, unidad, plata, nota, icono, latido, tono,
+  // fuente, pie, enlace, textoEnlace}.
+  V2.tarjeta = function (t) {
+    var conPie = t.pie || t.enlace;
+    return (
+      '<div class="stat-card v2-tarjeta' + (t.tono ? ' v2-tono-' + t.tono : '') + (conPie ? '' : ' v2-tarjeta-sin-pie') + '"' +
+      (t.fuente ? ' title="' + V2.esc('De dónde sale: ' + t.fuente) + '"' : '') +
+      (t.enlace ? ' data-ir="' + V2.esc(t.enlace) + '"' : '') + '>' +
+      '<div class="stat-card-cabeza"><div class="stat-card-label">' +
+      (t.latido ? '<span class="v2-latido" aria-hidden="true"></span>' : '') + V2.esc(t.etiqueta) + '</div>' +
+      (t.icono ? '<span data-icono="' + V2.esc(t.icono) + '" aria-hidden="true"></span>' : '') + '</div>' +
+      '<div class="stat-card-value">' + t.valor +
+      (t.unidad ? '<span class="stat-card-unidad">' + V2.esc(t.unidad) + '</span>' : '') + '</div>' +
+      (t.plata !== undefined && t.plata !== null
+        ? '<div class="v2-tarjeta-plata">' + V2.cop(t.plata) + ' <small>COP</small></div>'
+        : '') +
+      (t.nota ? '<div class="v2-tarjeta-nota">' + t.nota + '</div>' : '') +
+      (conPie
+        ? '<div class="v2-tarjeta-pie"><span>' + (t.pie || '') + '</span>' +
+          (t.enlace
+            ? '<a class="v2-tarjeta-enlace" href="' + V2.esc(t.enlace) + '">' + V2.esc(t.textoEnlace || 'Ver') + ' ' +
+              V2.icono('flecha') + '</a>'
+            : '') +
+          '</div>'
+        : '') +
+      '</div>'
+    );
+  };
+  // Las tarjetas con enlace se abren con un clic en cualquier parte.
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('.stat-card[data-ir]');
+    if (!t || e.target.closest('a')) return;
+    var destino = t.getAttribute('data-ir');
+    if (destino.charAt(0) === '#') V2.ir(destino);
+    else location.href = destino;
+  });
+  // Un enlace de reunión solo se pinta si empieza con http:// o https://. El
+  // motor ya lo exige al guardarlo; esto es la segunda cerradura.
+  V2.enlaceSeguro = function (url) {
+    return /^https?:\/\/[^\s"'<>]+$/i.test(String(url || '').trim()) ? String(url).trim() : '';
+  };
+  V2.etiqueta = function (texto, tono) {
+    return '<span class="v2-tag v2-tag-' + (tono || 'gris') + '">' + V2.esc(texto) + '</span>';
+  };
+
+  // Una ventana encima de la pantalla. Devuelve {cuerpo, cerrar}.
+  var ventanaAbierta = null;
+  V2.ventana = function (titulo, html, opciones) {
+    opciones = opciones || {};
+    if (ventanaAbierta) ventanaAbierta.cerrar();
+    var fondo = document.createElement('div');
+    fondo.className = 'v2-ventana-fondo';
+    fondo.innerHTML =
+      '<div class="v2-ventana' + (opciones.ancha ? ' v2-ventana-ancha' : '') + '" role="dialog" aria-modal="true" aria-label="' +
+      V2.esc(titulo) + '"><div class="v2-ventana-cabeza"><h2>' + V2.esc(titulo) +
+      '</h2><button type="button" class="hdr-btn v2-ventana-x" aria-label="Cerrar">✕</button></div>' +
+      '<div class="v2-ventana-cuerpo">' + html + '</div></div>';
+    document.body.appendChild(fondo);
+    var anterior = document.activeElement;
+    function cerrar() {
+      fondo.remove();
+      document.removeEventListener('keydown', alTeclear);
+      ventanaAbierta = null;
+      if (anterior && anterior.focus) anterior.focus();
+      if (opciones.alCerrar) opciones.alCerrar();
+    }
+    function alTeclear(e) {
+      if (e.key === 'Escape') cerrar();
+    }
+    document.addEventListener('keydown', alTeclear);
+    fondo.querySelector('.v2-ventana-x').onclick = cerrar;
+    fondo.addEventListener('mousedown', function (e) {
+      if (e.target === fondo) cerrar();
+    });
+    var primero = fondo.querySelector('input, select, textarea, button:not(.v2-ventana-x)');
+    if (primero) primero.focus();
+    ventanaAbierta = { cuerpo: fondo.querySelector('.v2-ventana-cuerpo'), cerrar: cerrar };
+    return ventanaAbierta;
+  };
+
+  // ── Las pantallas y las rutas ───────────────────────────────────────
+  // V2.pantalla('inicio', {titulo, mostrar: function(cont, params){…}})
+  V2.pantalla = function (id, def) {
+    pantallas[id] = def;
+    ordenPantallas.push(id);
+  };
+  V2.pantallasRegistradas = function () {
+    return ordenPantallas.slice();
+  };
+  V2.ir = function (ruta) {
+    if (location.hash === ruta) mostrarLaDeLaDireccion();
+    else location.hash = ruta;
+  };
+
+  function leerDireccion() {
+    var m = (location.hash || '').match(/^#\/([\w-]+)(?:\?(.*))?$/);
+    var id = m ? m[1] : 'inicio';
+    return { id: pantallas[id] ? id : 'inicio', params: new URLSearchParams((m && m[2]) || '') };
+  }
+
+  // Las pantallas que se mudaron (Yesid, 29-10-2026: «colocamos todo donde
+  // debe ir sin tener paginas por aparte»). Un enlace viejo a #/calendario o
+  // a #/preauditoria lleva a donde está ahora.
+  var MUDADAS = { calendario: '#/conciliacion', preauditoria: '/preauditoria' };
+
+  function mostrarLaDeLaDireccion() {
+    if (!sesion.token) return;
+    var vieja = (location.hash || '').match(/^#\/([\w-]+)/);
+    if (vieja && MUDADAS[vieja[1]]) {
+      location.replace(MUDADAS[vieja[1]]);
+      return;
+    }
+    var d = leerDireccion();
+    var def = pantallas[d.id];
+    var cont = document.getElementById('v2-pantalla');
+    if (!def || !cont) return;
+    document.querySelectorAll('#sidebar-nav .sn-item[data-pantalla]').forEach(function (a) {
+      var activo = a.getAttribute('data-pantalla') === d.id;
+      a.classList.toggle('active', activo);
+      if (activo) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    document.title = def.titulo + ' — Motor de Glosas';
+    cont.innerHTML = '';
+    document.getElementById('sidebar-nav').classList.remove('abierto');
+    // Las pantallas de siempre van en su marco, al lado (v2-embebidas.js).
+    cont.classList.toggle('oculto', !!def.enMarco);
+    if (!def.enMarco && V2.marcos) V2.marcos.esconder();
+    try {
+      def.mostrar(cont, d.params);
+      V2.pintarIconos(cont);
+    } catch (e) {
+      console.error(e);
+      V2.error(cont, e, mostrarLaDeLaDireccion);
+    }
+    if (def.enMarco) return;
+    try {
+      cont.focus({ preventScroll: true });
+    } catch (e) {}
+  }
+  V2.recargarPantalla = mostrarLaDeLaDireccion;
+  V2.direccion = leerDireccion;
+
+  // ── El ingreso ──────────────────────────────────────────────────────
+  function mostrarIngreso(mensaje) {
+    document.getElementById('app').classList.add('oculto');
+    document.getElementById('login-screen').classList.remove('oculto');
+    var err = document.getElementById('login-error');
+    if (mensaje) {
+      err.textContent = mensaje;
+      err.classList.remove('oculto');
+    }
+    var correo = document.getElementById('login-email');
+    if (correo) correo.focus();
+  }
+
+  function salir(mensaje) {
+    sesion.token = '';
+    sesion.nombre = '';
+    sesion.rol = '';
+    guardar('hus_token', null);
+    guardar('hus_user', null);
+    guardar('hus_rol', null);
+    // Las pantallas de siempre se cargaron con la sesión que se cierra.
+    if (V2.marcos) V2.marcos.cerrarTodos();
+    mostrarIngreso(mensaje);
+  }
+  V2.salir = salir;
+
+  function entrar(e) {
+    e.preventDefault();
+    var correo = document.getElementById('login-email').value.trim();
+    var clave = document.getElementById('login-pass').value;
+    var codigo = document.getElementById('login-totp').value.trim();
+    var err = document.getElementById('login-error');
+    var boton = document.getElementById('btn-login');
+    err.classList.add('oculto');
+    if (!correo || !clave) {
+      err.textContent = 'Escriba el correo y la clave.';
+      err.classList.remove('oculto');
+      return;
+    }
+    var fd = new FormData();
+    fd.append('username', correo);
+    fd.append('password', clave);
+    if (codigo) fd.append('totp', codigo);
+    boton.disabled = true;
+    boton.textContent = 'Ingresando…';
+    fetch('/token', { method: 'POST', body: fd })
+      .then(function (r) {
+        if (r.ok) return r.json();
+        return r
+          .json()
+          .catch(function () {
+            return {};
+          })
+          .then(function (d) {
+            if (r.status === 429) {
+              throw new ErrorV2(
+                'Demasiados intentos seguidos. Su clave puede estar bien: espere un minuto sin intentar y pruebe una sola vez.'
+              );
+            }
+            if (r.headers.get('X-2FA-Required') === 'true' || (detalleDe(d) || '').indexOf('2FA') > -1) {
+              document.getElementById('login-totp-field').classList.remove('oculto');
+              document.getElementById('login-totp').focus();
+              throw new ErrorV2(codigo ? 'El código no es válido.' : 'Escriba el código de 6 dígitos de su aplicación.');
+            }
+            throw new ErrorV2(detalleDe(d) || 'El correo o la clave no coinciden.');
+          });
+      })
+      .then(function (d) {
+        sesion.token = d.access_token;
+        sesion.nombre = d.nombre || correo;
+        sesion.rol = (d.rol || '').toUpperCase();
+        guardar('hus_token', sesion.token);
+        guardar('hus_user', sesion.nombre);
+        guardar('hus_rol', sesion.rol);
+        document.getElementById('login-pass').value = '';
+        abrirLaAplicacion();
+        // La clave inicial solo sirve para cambiarla (app/api/deps.py: 428).
+        if (d.must_change_password) cambiarClave(true);
+      })
+      .catch(function (ex) {
+        err.textContent = (ex && ex.message) || 'No hay conexión con el motor.';
+        err.classList.remove('oculto');
+      })
+      .then(function () {
+        boton.disabled = false;
+        boton.textContent = 'Ingresar';
+      });
+  }
+
+  // Cambiar la clave: la misma ruta de la página de siempre
+  // (POST /auth/cambiar-password). Con «obligatorio», la ventana no se cierra
+  // hasta cambiarla, porque el motor no deja hacer nada más (428).
+  var cambiandoClave = false;
+  function cambiarClave(obligatorio) {
+    if (cambiandoClave) return;
+    cambiandoClave = true;
+    var v = V2.ventana(
+      'Cambiar la clave',
+      (obligatorio
+        ? '<p class="v2-sub">Su clave es temporal: antes de seguir tiene que poner una suya.</p>'
+        : '') +
+        '<form id="v2-clave-form">' +
+        '<label class="v2-campo">Clave actual<input id="v2-clave-actual" type="password" autocomplete="current-password" required/></label>' +
+        '<label class="v2-campo">Clave nueva<input id="v2-clave-nueva" type="password" autocomplete="new-password" required minlength="8"/>' +
+        '<span class="v2-ayuda">Mínimo 8 caracteres, con letras y números, distinta de la actual.</span></label>' +
+        '<label class="v2-campo">Repita la clave nueva<input id="v2-clave-otra" type="password" autocomplete="new-password" required/></label>' +
+        '<div id="v2-clave-error" class="v2-error oculto" role="alert"></div>' +
+        '<div class="v2-ventana-pie"><button type="submit" class="btn-primary">Cambiar la clave</button></div></form>',
+      {
+        alCerrar: function () {
+          cambiandoClave = false;
+          if (obligatorio && !claveCambiada) salir('Para entrar tiene que cambiar la clave temporal.');
+        },
+      }
+    );
+    var claveCambiada = false;
+    v.cuerpo.querySelector('#v2-clave-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var err = v.cuerpo.querySelector('#v2-clave-error');
+      err.classList.add('oculto');
+      api('/auth/cambiar-password', {
+        method: 'POST',
+        body: {
+          password_actual: v.cuerpo.querySelector('#v2-clave-actual').value,
+          password_nueva: v.cuerpo.querySelector('#v2-clave-nueva').value,
+          password_nueva_confirmacion: v.cuerpo.querySelector('#v2-clave-otra').value,
+        },
+      })
+        .then(function () {
+          claveCambiada = true;
+          v.cerrar();
+          V2.aviso('Listo: la clave quedó cambiada.', 'ok');
+          mostrarLaDeLaDireccion();
+        })
+        .catch(function (ex) {
+          err.textContent = ex.message;
+          err.classList.remove('oculto');
+        });
+    });
+  }
+  V2.cambiarClave = cambiarClave;
+
+  function iniciales(nombre) {
+    var partes = String(nombre || '')
+      .replace(/@.*/, '')
+      .split(/[\s._-]+/)
+      .filter(function (p) {
+        return /^[a-záéíóúñ]/i.test(p) && !/^(de|del|la|las|los|y)$/i.test(p);
+      });
+    return ((partes[0] || '?').charAt(0) + (partes.length > 1 ? partes[partes.length - 1].charAt(0) : '')).toUpperCase();
+  }
+
+  // Al abrir, cada paso va por su lado (30-10-2026). Ese día, después de
+  // fusionar la página única, Yesid entró y la página se quedó en «Cargando…»,
+  // con medio menú, hasta que le dio F5: el navegador juntó el HTML de una
+  // versión con el JavaScript de la otra, el JavaScript buscó un botón que
+  // ese HTML no tenía y todo lo que seguía no corrió. La huella en la
+  // dirección de cada archivo (app/core/estaticos.py) evita la mezcla; esto
+  // evita que un paso que falle se lleve a los demás.
+  function paso(nombre, fn) {
+    try {
+      fn();
+    } catch (e) {
+      console.error('Al abrir la página (' + nombre + '):', e);
+    }
+  }
+  function ponerTexto(id, texto) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = texto;
+  }
+  function abrirLaAplicacion() {
+    paso('ingreso', function () {
+      document.getElementById('login-screen').classList.add('oculto');
+      document.getElementById('app').classList.remove('oculto');
+    });
+    ponerTexto('v2-usuario', sesion.nombre);
+    ponerTexto('v2-iniciales', iniciales(sesion.nombre));
+    ponerTexto('v2-rol', NOMBRE_ROL[sesion.rol] || sesion.rol || '');
+    // «Importar recepción» es de coordinación, como en la página de siempre.
+    var recepcion = document.getElementById('sn-recepcion');
+    if (recepcion) recepcion.classList.toggle('oculto', !V2.esCoordinacion());
+    paso('más herramientas', pintarMasHerramientas);
+    if (!location.hash) history.replaceState(null, '', '#/inicio');
+    paso('entidades', llenarEntidades);
+    paso('pantalla', mostrarLaDeLaDireccion);
+    paso('insignias', function () {
+      if (leerDireccion().id !== 'inicio') V2.actualizarInsignias();
+    });
+  }
+
+  // ── «Más herramientas»: lo de la página de siempre que este menú no trae ──
+  // PN-04: «no queremos quitar botones o cosas que son importantes». Desde que
+  // esta es la página principal (PN-17), todo lo que el menú de la de siempre
+  // ofrece sigue a un clic. Desde el 30-10-2026 (PN-18) cada renglón abre su
+  // pantalla DENTRO de esta página (#/<pantalla>, v2-embebidas.js). Lo ve quien
+  // lo ve allá: «coord», coordinación y administración; «admin», solo
+  // administración; el gestor (AUDITOR), las que tienen `gestor` (las de
+  // AUDITOR_TABS_PERMITIDAS de static/index.html: una prueba vigila que
+  // coincidan). «Mi día» y «Mi desempeño», coordinación las abre desde
+  // «Expediente» (PN-16).
+  //
+  // 30-10-2026 (PN-19): Yesid, con el menú en la mano: «DEJAR ACA LAS MAS
+  // IMPORTANTES», y escogió las del día a día. Bajaron a este grupo Validador
+  // RIPS (pantalla propia de esta página: `propia`), Contratos y tarifas,
+  // Normatividad y Configuración; Importar recepción subió al menú.
+  // PN-20, el mismo día, con la foto de los dos botones: «ME GUSTARIA QUE
+  // ESTOS BOTONES ESTEN EN» el menú. Glosas ADRES y Normatividad (Res. 2284)
+  // subieron (static/v2.html); los dos los ve también el gestor.
+  var MAS_HERRAMIENTAS = [
+    { id: 'validador', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true },
+    { id: 'contratos', t: 'Contratos y tarifas', ico: 'contratos', gestor: true },
+    { id: 'usuarios', t: 'Configuración', ico: 'configuracion', quien: 'coord' },
+    { id: 'mis-glosas', t: 'Mis glosas', ico: 'bandeja', gestor: true },
+    { id: 'historial', t: 'Historial', ico: 'reloj', gestor: true },
+    { id: 'vencimientos', t: 'Vencimientos', ico: 'alerta', gestor: true },
+    { id: 'mi-dia', t: 'Mi día', ico: 'calendario', gestor: true, enExpediente: true },
+    { id: 'mi-desempeno', t: 'Mi desempeño', ico: 'informes', gestor: true, enExpediente: true },
+    { id: 'expediente', t: 'Expediente', ico: 'buscar', quien: 'coord' },
+    { id: 'malla', t: 'Malla contractual', ico: 'contratos', gestor: true },
+    { id: 'automatizacion', t: 'Automatización', ico: 'regenerar', gestor: true },
+    { id: 'radicar', t: 'Radicar en portales', ico: 'enviar', gestor: true },
+    { id: 'mando', t: 'Mando ejecutivo', ico: 'informes', quien: 'coord' },
+    { id: 'dashboard', t: 'Tablero', ico: 'informes' },
+    { id: 'audit', t: 'Auditoría', ico: 'ojo' },
+    { id: 'pre-auditoria', t: 'Pre-auditoría concurrente', ico: 'preauditoria' },
+    { id: 'salud-total', t: 'Salud Total', ico: 'nota', gestor: true },
+    { id: 'validador-adres', t: 'Validador ADRES', ico: 'validador', gestor: true },
+    { id: 'soportes', t: 'Soportes', ico: 'pdf', gestor: true },
+    { id: 'importacion-masiva', t: 'Importación masiva', ico: 'descargar', gestor: true },
+    { id: 'papelera', t: 'Papelera', ico: 'papelera', gestor: true },
+    { id: 'admin-sugerencias', t: 'Sugerencias', ico: 'nota', quien: 'admin' },
+    { id: 'diagnostico', t: 'Diagnóstico', ico: 'configuracion', quien: 'admin' },
+  ];
+  V2.MAS_HERRAMIENTAS = MAS_HERRAMIENTAS;
+  function veLaHerramienta(h) {
+    var coord = V2.esCoordinacion();
+    if (h.quien === 'admin') return sesion.rol === 'SUPER_ADMIN';
+    if (h.quien === 'coord') return coord;
+    if (h.enExpediente && coord) return false;
+    if (sesion.rol === 'AUDITOR') return !!h.gestor;
+    return true;
+  }
+  V2.veLaHerramienta = veLaHerramienta;
+  function pintarMasHerramientas() {
+    var caja = document.getElementById('sn-mas');
+    if (!caja) return;
+    var lista = MAS_HERRAMIENTAS.filter(veLaHerramienta);
+    caja.classList.toggle('oculto', !lista.length);
+    if (!lista.length) return;
+    var abierto = leer('v2_menu_mas') === '1';
+    caja.innerHTML =
+      '<button type="button" class="sn-item sn-mas-btn" id="sn-mas-btn" aria-expanded="' + abierto + '" aria-controls="sn-mas-lista" ' +
+      'title="Las demás pantallas del motor, aquí mismo">' +
+      '<span class="sn-ico" data-icono="mas_opciones" aria-hidden="true"></span><span class="sn-item-label">Más herramientas</span>' +
+      '<span class="sn-badge sn-badge-azul">' + lista.length + '</span><span class="sn-mas-flecha" aria-hidden="true">›</span></button>' +
+      '<div class="sn-mas-lista" id="sn-mas-lista"' + (abierto ? '' : ' hidden') + '>' +
+      lista
+        .map(function (h) {
+          return (
+            '<a class="sn-item sn-sub" href="#/' + V2.esc(h.id) + '" data-pantalla="' + V2.esc(h.id) + '" title="' + V2.esc(h.t) + '">' +
+            '<span class="sn-ico" data-icono="' + h.ico + '" aria-hidden="true"></span><span class="sn-item-label">' + V2.esc(h.t) + '</span></a>'
+          );
+        })
+        .join('') +
+      '</div>';
+    V2.pintarIconos(caja);
+    var boton = caja.querySelector('#sn-mas-btn');
+    boton.onclick = function () {
+      var lista2 = caja.querySelector('#sn-mas-lista');
+      var abrir = lista2.hidden;
+      lista2.hidden = !abrir;
+      boton.setAttribute('aria-expanded', String(abrir));
+      guardar('v2_menu_mas', abrir ? '1' : null);
+    };
+  }
+
+  // ── La entidad de la barra de arriba ────────────────────────────────
+  // «E.S.E. HUS · Todas las entidades» o una sola: Inicio y la bandeja se
+  // ven solo con esa. Se recuerda mientras la pestaña esté abierta.
+  V2.entidad = function () {
+    try {
+      return sessionStorage.getItem('v2_entidad') || '';
+    } catch (e) {
+      return '';
+    }
+  };
+  var entidadesPuestas = false;
+  function llenarEntidades() {
+    var sel = document.getElementById('v2-entidad');
+    var elegida = V2.entidad();
+    if (elegida && !entidadesPuestas) {
+      var o = document.createElement('option');
+      o.value = elegida;
+      o.textContent = elegida;
+      sel.appendChild(o);
+      sel.value = elegida;
+    }
+    if (entidadesPuestas) return;
+    entidadesPuestas = true;
+    api('/agenda-conciliaciones/entidades')
+      .then(function (lista) {
+        var nombres = (lista || [])
+          .map(function (x) {
+            return (x && x.nombre) || '';
+          })
+          .filter(Boolean);
+        sel.innerHTML = '<option value="">E.S.E. HUS · Todas las entidades</option>';
+        if (elegida && nombres.indexOf(elegida) < 0) nombres.unshift(elegida);
+        nombres.forEach(function (n) {
+          var op = document.createElement('option');
+          op.value = n;
+          op.textContent = n;
+          sel.appendChild(op);
+        });
+        sel.value = elegida;
+      })
+      .catch(function () {
+        entidadesPuestas = false; // sin la lista, el selector sigue con «Todas»
+      });
+  }
+
+  // ── Las insignias del menú («3 por vencer», «4 esta semana») ────────
+  V2.insignia = function (id, texto) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = texto || '';
+    el.classList.toggle('oculto', !texto);
+  };
+  V2.alcancePropio = function () {
+    return V2.esCoordinacion() || sesion.rol === 'VIEWER' ? 'todas' : 'mias';
+  };
+  V2.semana = function () {
+    var hoy = new Date();
+    var lunes = new Date(hoy);
+    lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
+    var domingo = new Date(lunes);
+    domingo.setDate(lunes.getDate() + 6);
+    return { desde: V2.isoDe(lunes), hasta: V2.isoDe(domingo) };
+  };
+  V2.insigniasDe = function (resumen, mesasDeLaSemana) {
+    if (resumen) {
+      var n = resumen.por_vencer.glosas;
+      V2.insignia('sn-badge-bandeja', n ? n + ' por vencer' : '');
+    }
+    if (mesasDeLaSemana) {
+      var vivas = mesasDeLaSemana.filter(function (m) {
+        return m.estado !== 'CANCELADA';
+      }).length;
+      V2.insignia('sn-badge-conciliaciones', vivas ? vivas + ' esta semana' : '');
+    }
+  };
+  V2.actualizarInsignias = function () {
+    var sem = V2.semana();
+    api('/bandeja-glosas/resumen?alcance=' + V2.alcancePropio())
+      .then(function (r) {
+        V2.insigniasDe(r, null);
+      })
+      .catch(function () {});
+    api('/agenda-conciliaciones?desde=' + sem.desde + '&hasta=' + sem.hasta)
+      .then(function (d) {
+        V2.insigniasDe(null, (d && d.mesas) || []);
+      })
+      .catch(function () {});
+  };
+
+  // ── El tema de temporada (MP-12) ────────────────────────────────────
+  // Qué tema va lo decide static/temas-festivos.js, el mismo de las otras
+  // páginas; lo quitado en una queda quitado en las demás. Aquí solo se
+  // pinta: el disfraz (Halloween, Navidad) y el letrero de arriba.
+  function ponerTema(tema) {
+    window._temaFestivoActual = tema || null;
+    var skin = (tema && tema.skin) || null;
+    if (typeof _ponerAdornosDelDisfraz === 'function') {
+      _ponerAdornosDelDisfraz(skin, [['disfraz-adornos', '#app > header', 'disfraz-adornos', _ADORNOS_DISFRAZ]]);
+    }
+    letrero(tema);
+    // Las pantallas de adentro llevan el mismo tema (v2-embebidas.js).
+    if (V2.marcos && V2.marcos.avisarAspecto) V2.marcos.avisarAspecto();
+  }
+  function letrero(tema, nota) {
+    var b = document.getElementById('banner-festivo-global');
+    var cerrado = false;
+    try {
+      cerrado = sessionStorage.getItem('_festivo_cerrado') === '1';
+    } catch (e) {}
+    if (!nota && (!tema || cerrado)) {
+      if (b) b.remove();
+      return;
+    }
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'banner-festivo-global';
+      document.body.insertBefore(b, document.body.firstChild);
+    }
+    b.innerHTML = '';
+    var texto = document.createElement('span');
+    if (nota) texto.textContent = nota;
+    else texto.innerHTML = V2.esc(tema.emoji) + ' <b>' + V2.esc(tema.titulo) + '</b> · ' + V2.esc(tema.mensaje.replace(/^[^\s]+\s/, ''));
+    b.appendChild(texto);
+    if (!nota) {
+      var quitar = document.createElement('button');
+      quitar.type = 'button';
+      quitar.className = 'bf-boton';
+      quitar.title = 'Quitar este tema en este navegador mientras dure su temporada';
+      quitar.textContent = 'Quitar tema';
+      quitar.onclick = quitarTema;
+      b.appendChild(quitar);
+    }
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'bf-cerrar';
+    x.setAttribute('aria-label', 'Cerrar el letrero');
+    x.textContent = '✕';
+    x.onclick = function () {
+      if (window._temaFestivoActual) {
+        try {
+          sessionStorage.setItem('_festivo_cerrado', '1');
+        } catch (e) {}
+      }
+      b.remove();
+    };
+    b.appendChild(x);
+    if (nota) {
+      setTimeout(function () {
+        if (b.parentNode && !window._temaFestivoActual) b.remove();
+      }, 12000);
+    }
+  }
+  function quitarTema() {
+    try {
+      var r = _quitarTemaGuardado(window._temaFestivoActual);
+      ponerTema(r.tema);
+      if (r.vistaPrevia) {
+        if (!window._temaFestivoActual) letrero(null, 'Vista previa quitada. Cada tema sale solo en su temporada.');
+        return;
+      }
+      letrero(
+        null,
+        'Tema quitado: no vuelve a salir en esta temporada en este navegador, tampoco en la página de siempre. ' +
+          'Para verlo otra vez: abra la página con ?festivo=auto al final de la dirección.'
+      );
+    } catch (e) {
+      console.warn('Quitar tema:', e);
+    }
+  }
+
+  // ── Arranque ────────────────────────────────────────────────────────
+  V2.arrancar = function () {
+    V2.pintarIconos(document);
+    var botonOscuro = document.getElementById('v2-oscuro');
+    function iconoDelModo() {
+      // El dibujo dice a qué modo se pasa: la luna en claro, el sol en oscuro.
+      ponerIcono(botonOscuro.querySelector('[data-icono]'), document.body.classList.contains('dark') ? 'sol' : 'luna');
+    }
+    if (leer('dark') === '1') document.body.classList.add('dark');
+    iconoDelModo();
+    botonOscuro.onclick = function () {
+      document.body.classList.toggle('dark');
+      guardar('dark', document.body.classList.contains('dark') ? '1' : '0');
+      iconoDelModo();
+    };
+    var app = document.getElementById('app');
+    if (leer('v2_menu_plegado') === '1') app.classList.add('plegado');
+    document.getElementById('v2-plegar').onclick = function () {
+      app.classList.toggle('plegado');
+      guardar('v2_menu_plegado', app.classList.contains('plegado') ? '1' : null);
+    };
+    document.getElementById('v2-salir').onclick = function () {
+      salir();
+    };
+    var menu = document.getElementById('sidebar-nav');
+    document.getElementById('v2-menu-btn').onclick = function (e) {
+      e.stopPropagation();
+      menu.classList.toggle('abierto');
+    };
+    // En el celular, tocar fuera del menú lo cierra.
+    document.addEventListener('click', function (e) {
+      if (menu.classList.contains('abierto') && !menu.contains(e.target)) menu.classList.remove('abierto');
+    });
+    document.getElementById('v2-entidad').addEventListener('change', function () {
+      try {
+        if (this.value) sessionStorage.setItem('v2_entidad', this.value);
+        else sessionStorage.removeItem('v2_entidad');
+      } catch (e) {}
+      mostrarLaDeLaDireccion();
+    });
+    document.getElementById('v2-buscar').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var q = document.getElementById('v2-buscar-q').value.trim();
+      if (q) V2.ir('#/bandeja?q=' + encodeURIComponent(q));
+    });
+    document.getElementById('login-form').addEventListener('submit', entrar);
+    // El ojo de la clave: mostrarla o esconderla.
+    var ojo = document.getElementById('login-ver-clave');
+    if (ojo) {
+      ojo.addEventListener('click', function () {
+        var clave = document.getElementById('login-pass');
+        var ver = clave.type === 'password';
+        clave.type = ver ? 'text' : 'password';
+        ojo.setAttribute('aria-pressed', String(ver));
+        ojo.setAttribute('aria-label', ver ? 'Esconder la clave' : 'Mostrar la clave');
+        ojo.title = ojo.getAttribute('aria-label');
+        clave.focus();
+      });
+    }
+    window.addEventListener('hashchange', mostrarLaDeLaDireccion);
+    try {
+      if (typeof _temaFestivoDeLaPagina === 'function') ponerTema(_temaFestivoDeLaPagina());
+    } catch (e) {
+      console.warn('Tema de temporada:', e);
+    }
+    // MP-14: con una ventana abierta, la recarga por versión nueva espera.
+    if (window.SDS_VERSION) {
+      SDS_VERSION.aMedias(function () {
+        return document.querySelector('.v2-ventana-fondo') ? 'la ventana que está abierta' : '';
+      });
+    }
+    if (sesion.token) abrirLaAplicacion();
+    else mostrarIngreso();
+  };
+})();

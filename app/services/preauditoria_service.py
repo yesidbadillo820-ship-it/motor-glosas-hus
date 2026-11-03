@@ -68,6 +68,7 @@ def tope_devoluciones(canon: "FacturaPreauditoriaRecord") -> int:
 # Un mismo envío puede cargarse en hasta 3 oficios distintos: el original y
 # las recargas de subsanación (facturación reenvía las devueltas con el
 # MISMO número de envío dentro de un oficio nuevo — caso real 30-07-2026).
+# El ADRES no tiene este tope (ver `envio_sin_tope_de_cargas`).
 MAX_OFICIOS_POR_ENVIO = 3
 
 
@@ -87,6 +88,48 @@ def tope_cargas_envio(db: Session, envio: str) -> int:
         .scalar()
     )
     return MAX_OFICIOS_POR_ENVIO + int(extra or 0)
+
+
+def envio_sin_tope_de_cargas(src: list) -> bool:
+    """¿Este envío se puede cargar sin el tope de 3 oficios? Solo el del ADRES.
+
+    29-10-2026. Yesid tenía 60 envíos del ADRES (una factura cada uno) que no
+    se dejaban volver a cargar: «no me deja cargarlas mas de 3 veces y necesito
+    cargalas nuevamente». Los 60 estaban en los mismos tres oficios y ninguna
+    factura había llegado al tope de 3 devoluciones: era el paquete completo
+    que el ADRES devuelve (AD-15). A la pregunta de cómo resolverlo escogió
+    «ADRES sin tope de cargas»: el envío del ADRES se vuelve a cargar cada vez
+    que el ADRES devuelva el paquete. El tope de 3 devoluciones por factura
+    sigue igual, y las demás entidades siguen con 3 cargas por envío.
+
+    Cuenta como del ADRES solo si TODAS las facturas del envío en la fuente lo
+    son: un envío mezclado se queda con el tope (lo propuso Claude). No cuentan
+    las filas rezagadas de un cargue anterior (`facturas_de_fuente_rezagada`),
+    que facturación probablemente ya sacó del envío: una factura de otra
+    entidad olvidada ahí dejaba al paquete del ADRES con el tope para siempre,
+    sin forma de quitarla desde el motor (revisión del 29-10-2026).
+    """
+    vigentes = _filas_vigentes(src)
+    return bool(vigentes) and all(es_adres(r.nit, r.entidad) for r in vigentes)
+
+
+def _filas_vigentes(src: list) -> list:
+    """Las filas del envío sin las rezagadas de un cargue anterior (si todas lo
+    fueran, todas)."""
+    rezagadas = {r["factura"] for r in facturas_de_fuente_rezagada(src)}
+    return [r for r in src if r.factura not in rezagadas] or src
+
+
+def _facturas_de_otra_entidad(src: list) -> list[str]:
+    """Las facturas que no son del ADRES en un envío que sí trae del ADRES.
+
+    Mira las mismas filas que `envio_sin_tope_de_cargas`: si no, el aviso
+    nombraba una factura rezagada que ya no cuenta para el tope.
+    """
+    vigentes = _filas_vigentes(src)
+    if not any(es_adres(r.nit, r.entidad) for r in vigentes):
+        return []
+    return [r.factura for r in vigentes if not es_adres(r.nit, r.entidad)]
 
 
 # Plazo para auditar un oficio: 3 días hábiles (lunes a viernes),
@@ -1046,8 +1089,12 @@ def _donde_quedo(factura: str, ubicada, oficio_id: int, paso: Optional[dict] = N
         )
     elif canon.resultado_actual == RESULTADO_PENDIENTE:
         motivo = (
+            # Volver a escribir el envío aquí ya no sirve («El envío ya fue
+            # cargado en este oficio»): la salida real es quitar el envío con
+            # la ✕, que es de coordinación (revisión del 29-10-2026).
             f"sigue pendiente de auditar en el oficio {donde}: resuélvala allá "
-            "(radicar o devolver) y después vuelva a escribir el envío aquí."
+            "(radicar o devolver). Para que entre aquí, coordinación tiene que "
+            "quitar el envío de este oficio (✕) y volver a escribirlo."
         )
     elif canon.resultado_actual == RESULTADO_RADICAR:
         motivo = f"ya estaba radicada en el oficio {donde}: no vuelve a entrar."
@@ -1292,8 +1339,12 @@ def preview_envio(db: Session, oficio: OficioRecepcionRecord, envio: str) -> dic
             clasif = "YA_ABIERTA"
             pendientes_otro += 1
         dg = db.query(DgReportRecord).filter(DgReportRecord.factura == r.factura).one_or_none()
+        # SUBSANADA también está radicada (tras subsanar): antes la vista previa
+        # la contaba como «sin radicar» y le ponía el plazo VENCIDA (revisión
+        # del 29-10-2026; son las facturas del paquete del ADRES que vuelve).
         plazo = dictamen_plazo(
-            r.f_factura, ya_radicada=(canon is not None and canon.estado == "RADICADA")
+            r.f_factura,
+            ya_radicada=(canon is not None and canon.estado in (ESTADO_RADICADA, ESTADO_SUBSANADA)),
         )
         facturas.append(
             {
@@ -1348,6 +1399,8 @@ def preview_envio(db: Session, oficio: OficioRecepcionRecord, envio: str) -> dic
         ),
         "veces_cargado": len(cargas),
         "max_cargas_envio": tope_cargas_envio(db, envio),
+        "sin_tope_de_cargas": envio_sin_tope_de_cargas(src),
+        "facturas_de_otra_entidad": _facturas_de_otra_entidad(src),
         "oficios_donde_cargado": _radicados_de_cargas(db, cargas),
         "total_en_fuente": len(src),
         "nuevas": nuevas,
@@ -1381,12 +1434,14 @@ def escribir_envio(db: Session, oficio: OficioRecepcionRecord, envio: str, usuar
       nueva + evento REINGRESO.
     - Recarga en un oficio posterior (facturación reenvía las subsanaciones
       con el MISMO número de envío): permitida hasta completar
-      MAX_OFICIOS_POR_ENVIO oficios distintos. Al recargar, reingresan las
-      facturas devueltas; las radicadas y las aún pendientes se omiten con
-      su advertencia.
+      `tope_cargas_envio` oficios distintos (MAX_OFICIOS_POR_ENVIO más las
+      devoluciones extra autorizadas). Al recargar, reingresan las facturas
+      devueltas; las radicadas y las aún pendientes se omiten con su
+      advertencia.
     - EXCEPCIÓN ADRES: ADRES devuelve el PAQUETE completo, así traiga facturas
       ya radicadas. Solo para esa entidad, una factura RADICADA vuelve a entrar
-      como una ronda nueva (sin gastar el cupo de las 3 devoluciones).
+      como una ronda nueva (sin gastar el cupo de las 3 devoluciones). Por eso
+      su envío tampoco tiene tope de cargas (`envio_sin_tope_de_cargas`).
     """
     envio = str(envio).strip()
     cargas = (
@@ -1403,18 +1458,6 @@ def escribir_envio(db: Session, oficio: OficioRecepcionRecord, envio: str, usuar
             "envio": envio,
             "cargado_en": a_utc(aqui.cargado_en).isoformat() if aqui.cargado_en else None,
         }
-    tope_envio = tope_cargas_envio(db, envio)
-    if len(cargas) >= tope_envio:
-        radicados = ", ".join(_radicados_de_cargas(db, cargas))
-        return {
-            "ya_cargado": True,
-            "mensaje": (
-                f"El envío {envio} ya fue cargado en {len(cargas)} oficios ({radicados}): "
-                f"el proceso acepta máximo {tope_envio}."
-            ),
-            "envio": envio,
-        }
-
     src = facturas_de_envio(db, envio)
     if not src:
         return {
@@ -1425,6 +1468,25 @@ def escribir_envio(db: Session, oficio: OficioRecepcionRecord, envio: str, usuar
             ),
             "envio": envio,
         }
+
+    # El ADRES devuelve el paquete completo: su envío no tiene tope de cargas.
+    sin_tope = envio_sin_tope_de_cargas(src)
+    tope_envio = tope_cargas_envio(db, envio)
+    if not sin_tope and len(cargas) >= tope_envio:
+        radicados = ", ".join(_radicados_de_cargas(db, cargas))
+        mensaje = (
+            f"El envío {envio} ya fue cargado en {len(cargas)} oficios ({radicados}): "
+            f"el proceso acepta máximo {tope_envio}."
+        )
+        otras = _facturas_de_otra_entidad(src)
+        if otras:
+            # Trae facturas del ADRES: sin esto, el auditor no sabía por qué este
+            # paquete sí tenía tope.
+            mensaje += (
+                " El envío del ADRES no tiene tope, pero este trae también facturas "
+                f"de otra entidad: {', '.join(otras)}."
+            )
+        return {"ya_cargado": True, "mensaje": mensaje, "envio": envio}
 
     nuevas = reingresos = omitidas = reingresos_adres = 0
     alertas = []
@@ -1556,7 +1618,8 @@ def escribir_envio(db: Session, oficio: OficioRecepcionRecord, envio: str, usuar
 
         if cargas and not nuevas and not reingresos and not reingresos_adres:
             # Recarga que no trajo nada: ninguna factura del envío estaba devuelta.
-            # Se permite (la regla es hasta 3 oficios) pero se avisa con claridad.
+            # Se permite (la regla es hasta 3 oficios; el ADRES, sin tope) pero
+            # se avisa con claridad.
             advertencias.append(
                 f"La recarga no movió ninguna factura: ninguna del envío {envio} estaba "
                 "devuelta (las radicadas y las pendientes se quedan donde están)."
@@ -1575,25 +1638,32 @@ def escribir_envio(db: Session, oficio: OficioRecepcionRecord, envio: str, usuar
                 cargado_por=usuario,
             )
         )
-        # Recuento del tope DENTRO de la transacción, con la fila propia ya
-        # insertada: dos peticiones simultáneas sobre DOS oficios distintos
-        # pasan ambas el chequeo de arriba (el candado compuesto no las choca
-        # porque son filas distintas). Este recuento detiene a la que llegue
-        # de segunda antes de confirmar.
+        # Recuento DENTRO de la transacción, con la fila propia ya insertada:
+        # dos peticiones simultáneas sobre DOS oficios distintos pasan ambas el
+        # chequeo de arriba (el candado compuesto no las choca porque son filas
+        # distintas). Si entró otra carga del envío desde que se leyeron las
+        # cargas, se detiene la que llegue de segunda antes de confirmar: si
+        # no, la factura reingresaba dos veces con la misma ronda y uno de los
+        # dos oficios quedaba con un reingreso fantasma, sin poder eliminarse.
+        # Antes solo se miraba el tope, y el ADRES ya no tiene (revisión del
+        # 29-10-2026).
         db.flush()
         total_cargas = (
             db.query(EnvioCargadoRecord).filter(EnvioCargadoRecord.envio == envio).count()
         )
-        if total_cargas > tope_envio:
+        if total_cargas > len(cargas) + 1:
             db.rollback()
-            return {
-                "ya_cargado": True,
-                "mensaje": (
+            if not sin_tope and total_cargas > tope_envio:
+                mensaje = (
                     f"El envío {envio} ya alcanzó el máximo de {tope_envio} "
                     "oficios (otra carga entró al mismo tiempo). Actualice la página."
-                ),
-                "envio": envio,
-            }
+                )
+            else:
+                mensaje = (
+                    f"Otra carga del envío {envio} entró al mismo tiempo en otro oficio. "
+                    "Actualice la página y revise los envíos del oficio antes de reintentar."
+                )
+            return {"ya_cargado": True, "mensaje": mensaje, "envio": envio}
         db.commit()
     except IntegrityError:
         # Carrera: otra petición escribió el mismo envío al mismo tiempo (doble
@@ -2154,6 +2224,15 @@ def _deshacer_facturas(db: Session, facturas: list, oficio_id: int) -> tuple[int
                 "RADICADA",
                 "SUBSANADA",
             )
+            # La devolución hecha EN ESTE oficio se va con la carga: el cupo de
+            # 3 tiene que volver a cuadrar con el historial que queda, igual que
+            # al «Dejar pendiente» (auditar_factura con PENDIENTE). Sin esto,
+            # una factura devuelta 3 veces volvía BLOQUEADA con solo 2
+            # devoluciones en el historial (revisión del 29-10-2026). Al entrar
+            # aquí como reingreso quedó PENDIENTE, así que una DEVUELTA solo
+            # puede venir de este oficio.
+            if f.resultado_actual == RESULTADO_DEVUELTA and f.num_devoluciones > 0:
+                f.num_devoluciones -= 1
             db.query(FacturaEventoRecord).filter(
                 FacturaEventoRecord.factura_id == f.id,
                 FacturaEventoRecord.oficio_id == oficio_id,
@@ -2164,7 +2243,15 @@ def _deshacer_facturas(db: Session, facturas: list, oficio_id: int) -> tuple[int
             if venia_radicada:
                 f.resultado_actual = RESULTADO_RADICAR
                 f.pendiente_subsanacion = 0
-                f.estado = ESTADO_SUBSANADA if f.num_devoluciones else ESTADO_RADICADA
+                # El estado que tenía, tal como quedó grabado en ese evento. Con
+                # «SUBSANADA si tiene devoluciones», una SUBSANADA del ADRES con
+                # 0 devoluciones (el paquete que vuelve, AD-15) regresaba como
+                # RADICADA al quitarle una carga (revisión del 29-10-2026).
+                f.estado = (
+                    evento_dev.estado_resultante
+                    if evento_dev.estado_resultante in (ESTADO_RADICADA, ESTADO_SUBSANADA)
+                    else (ESTADO_RADICADA if f.ronda_actual == 1 else ESTADO_SUBSANADA)
+                )
             else:
                 f.resultado_actual = RESULTADO_DEVUELTA
                 f.pendiente_subsanacion = 1
@@ -2470,8 +2557,9 @@ def quitar_factura(
 
     Se comporta igual que quitar un envío, pero para una sola factura:
       - Si nació aquí (ronda 1): se borra con sus eventos.
-      - Si venía reingresada de una devolución: NO se borra; se revierte el
-        reingreso y vuelve a su estado devuelto anterior, con su historial.
+      - Si venía de un oficio anterior (reingreso de una devolución, o del
+        paquete del ADRES): NO se borra; se revierte el reingreso y vuelve al
+        estado que tenía antes de este oficio, con su historial.
     El registro del envío se queda (es la historia de por dónde anduvo) pero
     se le descuenta esta factura del conteo.
 
@@ -2503,6 +2591,9 @@ def quitar_factura(
     factura = factura_row.factura
     envio = factura_row.envio_actual
     borradas, revertidas = _deshacer_facturas(db, [factura_row], oficio.id)
+    # El estado en que quedó, para que la pantalla no diga «devuelta» de una
+    # del ADRES que vuelve RADICADA o SUBSANADA (revisión del 29-10-2026).
+    estado_final = None if borradas else factura_row.estado
     # El envío sigue cargado (con una factura menos): así el registro conserva
     # por dónde anduvo y el tope de 3 oficios no se altera.
     cargado = (
@@ -2529,6 +2620,8 @@ def quitar_factura(
         "radicado": oficio.numero_radicado,
         "borrada": bool(borradas),
         "reingreso_revertido": bool(revertidas),
+        "estado": estado_final,
+        "estado_en_palabras": _en_palabras(estado_final) if estado_final else None,
     }
 
 

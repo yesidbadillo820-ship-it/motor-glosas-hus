@@ -1,0 +1,1139 @@
+/* ═══════════════════════════════════════════════════════════════════
+   /v2 — BANDEJA DE GLOSAS (29-10-2026, etapa 3 del plan)
+
+   Yesid, 29-10-2026: «no es solo rediseño visual […] esto es un esquema
+   totalmente diferente mas completo ya que trae hasta el nombre del usuario
+   el tipo de procedimiento y hasta el pdf de soporte para volver a subirlo a
+   la entidad». Y, al ver la primera versión:
+   · «no queremos quitar botones o cosas que son importantes y que hoy por hoy
+     se usan» (PN-04): la ficha trae todas las acciones de «Mis glosas» de la
+     página de siempre: Responder / Ver en Analizar, el PDF radicable, marcar
+     respondida, marcar radicada (con el número), enviar a revisión, aprobar o
+     devolver, reasignar, la nota crédito y eliminar (a la papelera);
+   · «solo saca el pdf que se necesita» (PN-05): arriba van los soportes que
+     cita el escrito (en su página) y los que pide la causal; los demás de la
+     factura quedan plegados, sin repetidos;
+   · la maqueta es un apoyo, no un molde (PN-06): docs/diseno_stitch_2026-10-29/
+     bandeja_de_glosas_motor_de_glosas_ia.
+
+   Nada aquí llama a la IA: se muestra lo que el motor ya escribió. Para
+   volver a escribir, «Responder en Analizar» abre la glosa en «Analizar
+   glosa» (#/analizar?responder=<id>), aquí mismo, con todas sus opciones.
+   Rutas: /bandeja-glosas (app/api/routers/bandeja_glosas.py), las de la
+   glosa (/glosas/{id}/…, /workflow/{id}/transicionar) y, para los PDF de Y:,
+   /soportes-auto/archivo (con sus candados desde el 03-09).
+   ═══════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var esc = V2.esc;
+  var api = V2.api;
+  var icono = V2.icono;
+
+  var VEREDICTO = {
+    LISTO: { texto: 'Listo para radicar', corto: 'Listo', tono: 'verde', ico: 'ok' },
+    NO_LISTO: { texto: 'No listo', corto: 'No listo', tono: 'rojo', ico: 'no' },
+    SIN_CALIFICAR: { texto: 'Sin calificar', corto: 'Sin calificar', tono: 'gris', ico: 'pausa' },
+    ESCRITO_CAMBIO: { texto: 'El escrito cambió', corto: 'Cambió', tono: 'ambar', ico: 'alerta' },
+  };
+  // Las familias de causales del manual único de glosas (Res. 2284 de 2023).
+  var CAUSALES = [
+    ['FA', 'Facturación'],
+    ['TA', 'Tarifas'],
+    ['SO', 'Soportes'],
+    ['AU', 'Autorización'],
+    ['CO', 'Cobertura'],
+    ['CL', 'Calidad / pertinencia'],
+    ['SA', 'Seguimiento de acuerdos'],
+  ];
+  // Las pestañas de arriba: cada una es un juego de filtros. Las cifras salen
+  // de /bandeja-glosas/resumen (las cuatro primeras son de lo abierto).
+  var PESTANAS = [
+    { k: 'abiertas', t: 'Abiertas', f: { vista: 'abiertas', veredicto: '', vence: false }, cifra: function (r) { return r.abiertas.glosas; } },
+    // 30-10-2026: la regla de Vencimientos, una sola (la cifra de Inicio y la
+    // de Vencimientos son esta misma). Cuenta también la respondida sin
+    // radicar: por eso no va con el filtro de «Abiertas».
+    { k: 'vencen', t: 'Vencen pronto', f: { vista: 'todas', veredicto: '', vence: true }, cifra: function (r) { return r.por_vencer.glosas; }, tono: 'rojo' },
+    { k: 'listas', t: 'Listas para radicar', f: { vista: 'abiertas', veredicto: 'LISTO', vence: false }, cifra: function (r) { return r.listas.glosas; }, tono: 'verde' },
+    { k: 'nolistas', t: 'No listas', f: { vista: 'abiertas', veredicto: 'NO_LISTO', vence: false }, cifra: function (r) { return r.no_listas.glosas; }, tono: 'rojo' },
+    { k: 'sin', t: 'Sin calificar', f: { vista: 'abiertas', veredicto: 'SIN', vence: false }, cifra: function (r) { return r.sin_calificar ? r.sin_calificar.glosas : null; } },
+    // La entidad sostuvo la glosa: sigue la mesa de conciliación (Inicio las
+    // pone en «Lo primero de hoy»).
+    { k: 'ratificadas', t: 'Ratificadas', f: { vista: 'todas', veredicto: '', vence: false, estado: 'RATIFICADA' }, cifra: function (r) { return r.ratificadas ? r.ratificadas.glosas : null; }, tono: 'morado' },
+    { k: 'cerradas', t: 'Cerradas', f: { vista: 'cerradas', veredicto: '', vence: false } },
+    { k: 'todas', t: 'Todas', f: { vista: 'todas', veredicto: '', vence: false } },
+  ];
+
+  // Coordinación abre con todas; el gestor, con las suyas (P-149).
+  var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, estado: '', causal: '', entidad: '', q: '', pagina: 1 };
+  var elegida = null;
+  var urlVisor = null;
+
+  function pestanaDe(k) {
+    for (var i = 0; i < PESTANAS.length; i++) if (PESTANAS[i].k === k) return PESTANAS[i];
+    return PESTANAS[0];
+  }
+  function aplicarPestana(k) {
+    var p = pestanaDe(k);
+    filtros.pestana = p.k;
+    filtros.vista = p.f.vista;
+    filtros.veredicto = p.f.veredicto;
+    filtros.vence = p.f.vence;
+    filtros.estado = p.f.estado || '';
+    filtros.pagina = 1;
+  }
+  function plazo(d) {
+    if (d === null || d === undefined) return '<span class="v2-plazo v2-plazo-gris" title="Sin fecha desde la cual contar">Sin fecha</span>';
+    if (d <= 0) return '<span class="v2-plazo v2-plazo-rojo" title="El plazo se cumple hoy o ya se cumplió">0 días</span>';
+    var t = d === 1 ? '1 día' : d + ' días';
+    return '<span class="v2-plazo v2-plazo-' + (d <= 3 ? 'ambar' : 'azul') + '" title="' + t + ' hábiles">' + t + '</span>';
+  }
+  function etiquetaEscrito(v) {
+    var x = VEREDICTO[v] || VEREDICTO.SIN_CALIFICAR;
+    return '<span class="v2-tag v2-tag-' + x.tono + ' v2-estado-escrito">' + icono(x.ico) + esc(x.corto) + '</span>';
+  }
+  function sinDato(v) {
+    var t = String(v || '').trim();
+    return !t || /^(n\/?a|null|none|-+)$/i.test(t);
+  }
+  function referencia(g) {
+    return g.radicado ? 'Rad. ' + g.radicado : g.consecutivo_dgh ? 'DGH ' + g.consecutivo_dgh : 'Glosa #' + g.id;
+  }
+  function fijarDireccion() {
+    var p = new URLSearchParams();
+    if (filtros.q) p.set('q', filtros.q);
+    if (elegida) p.set('glosa', elegida);
+    var nueva = '#/bandeja' + (p.toString() ? '?' + p.toString() : '');
+    if (location.hash !== nueva) history.replaceState(null, '', nueva);
+  }
+  function rutaDeLaLista(porPagina, pagina) {
+    return (
+      '/bandeja-glosas?alcance=' + filtros.alcance + '&vista=' + filtros.vista + '&pagina=' + pagina + '&por_pagina=' + porPagina +
+      (filtros.veredicto ? '&veredicto=' + filtros.veredicto : '') +
+      (filtros.vence ? '&vence=true' : '') +
+      (filtros.estado ? '&estado=' + filtros.estado : '') +
+      (filtros.causal ? '&causal=' + filtros.causal : '') +
+      (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : '') +
+      (filtros.q ? '&q=' + encodeURIComponent(filtros.q) : '')
+    );
+  }
+
+  // ── La pantalla ─────────────────────────────────────────────────────
+  function mostrar(cont, params) {
+    if (!filtros.alcance) filtros.alcance = V2.esCoordinacion() ? 'todas' : 'mias';
+    filtros.q = params.get('q') || '';
+    // Desde Inicio: «Revisar» (listas), «Ver los no listos», «Priorizar» y la
+    // entidad de la barra de arriba.
+    if (params.get('veredicto') === 'LISTO') aplicarPestana('listas');
+    else if (params.get('veredicto') === 'NO_LISTO') aplicarPestana('nolistas');
+    else if (params.get('vence')) aplicarPestana('vencen');
+    else if (params.get('pestana')) aplicarPestana(params.get('pestana'));
+    if (params.has('entidad') || V2.entidad()) filtros.entidad = params.get('entidad') || V2.entidad();
+    filtros.pagina = 1;
+    elegida = params.get('glosa');
+
+    cont.innerHTML =
+      V2.cabeza(
+        'Bandeja de glosas',
+        'Escoja una glosa: a la derecha sale el caso, lo que dice el motor del escrito, los soportes que la glosa necesita ' +
+          'y todo lo que se puede hacer con ella.',
+        '<button type="button" class="btn-secondary" id="bj-csv">' + icono('descargar') + 'Bajar la lista</button>' +
+          '<a class="btn-primary" href="#/analizar">' + icono('mas') + 'Analizar una glosa nueva</a>'
+      ) +
+      '<div class="bj-pestanas" role="tablist" aria-label="Qué glosas ver" id="bj-pestanas"></div>' +
+      '<div class="bj-calificar oculto" id="bj-calificar"></div>' +
+      '<div class="v2-filtros bj-filtros">' +
+      '<span class="v2-cal-vistas oculto" id="bj-alcance" role="group" aria-label="De quién"></span>' +
+      '<select class="v2-control" id="bj-causal" aria-label="Causal"><option value="">Todas las causales</option>' +
+      CAUSALES.map(function (c) { return '<option value="' + c[0] + '">' + c[0] + ' · ' + esc(c[1]) + '</option>'; }).join('') +
+      '</select>' +
+      '<input class="v2-control" id="bj-entidad" placeholder="Entidad" aria-label="Filtrar por entidad"/>' +
+      '<input class="v2-control bj-buscar" id="bj-q" type="search" placeholder="Factura, radicado o paciente" aria-label="Buscar" value="' + esc(filtros.q) + '"/>' +
+      '</div>' +
+      '<div class="v2-bandeja"><section aria-label="Lista de glosas" class="bj-columna-lista"><div id="bj-lista">' + V2.cargando('Trayendo las glosas…') + '</div></section>' +
+      '<section class="v2-ficha" id="bj-ficha" aria-label="Ficha de la glosa" aria-live="polite">' +
+      '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Escoja una glosa', 'A la derecha sale todo lo del caso, listo para responder o radicar.') + '</div>' +
+      '</section></div>';
+
+    cont.querySelector('#bj-causal').value = filtros.causal;
+    cont.querySelector('#bj-entidad').value = filtros.entidad;
+    var demora;
+    function cambio() {
+      clearTimeout(demora);
+      demora = setTimeout(function () {
+        filtros.causal = cont.querySelector('#bj-causal').value;
+        filtros.entidad = cont.querySelector('#bj-entidad').value.trim();
+        filtros.q = cont.querySelector('#bj-q').value.trim();
+        filtros.pagina = 1;
+        fijarDireccion();
+        cargarCifras(cont);
+        cargarLista(cont);
+      }, 300);
+    }
+    cont.querySelector('#bj-causal').addEventListener('change', cambio);
+    ['bj-entidad', 'bj-q'].forEach(function (id) {
+      cont.querySelector('#' + id).addEventListener('input', cambio);
+    });
+    cont.querySelector('#bj-csv').onclick = function () {
+      bajarCsv(this);
+    };
+    pintarPestanas(cont, null);
+    cargarCifras(cont);
+    cargarLista(cont);
+    if (elegida) abrirFicha(cont, elegida);
+  }
+
+  var cifras = null;
+  function cargarCifras(cont) {
+    api('/bandeja-glosas/resumen?alcance=' + filtros.alcance + (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : ''))
+      .then(function (r) {
+        cifras = r;
+        pintarPestanas(cont, r);
+        pintarCalificar(cont);
+      })
+      .catch(function () {
+        pintarPestanas(cont, null);
+      });
+  }
+
+  function pintarPestanas(cont, r) {
+    var caja = cont.querySelector('#bj-pestanas');
+    if (!caja) return;
+    caja.innerHTML = PESTANAS.map(function (p) {
+      var t = p.k === 'vencen' && r ? 'Vencen en ≤ ' + r.por_vencer.umbral_dias + ' días' : p.t;
+      var n = r && p.cifra ? p.cifra(r) : null;
+      return (
+        '<button type="button" role="tab" class="bj-pestana' + (p.tono ? ' bj-pestana-' + p.tono : '') + '" data-pestana="' + p.k + '" aria-selected="' +
+        (filtros.pestana === p.k) + '">' + esc(t) + (n !== null && n !== undefined ? '<span class="bj-cifra">' + V2.num(n) + '</span>' : '') + '</button>'
+      );
+    }).join('');
+    caja.querySelectorAll('[data-pestana]').forEach(function (b) {
+      b.onclick = function () {
+        aplicarPestana(b.getAttribute('data-pestana'));
+        pintarPestanas(cont, r);
+        pintarCalificar(cont);
+        cargarLista(cont);
+      };
+    });
+  }
+
+  // ── Calificar en lote, sin IA (30-10-2026) ─────────────────────────────
+  // Yesid: «los contadores Listas/No listas sirven poco porque casi todo está
+  // "sin calificar": agrega una forma de calificar en lote las que ya tienen
+  // escrito, sin llamar a la IA». El motor va de a 100
+  // (/bandeja-glosas/calificar-sin-ia) y aquí se muestra el avance.
+  var calificando = false;
+  function pintarCalificar(cont) {
+    var caja = cont.querySelector('#bj-calificar');
+    if (!caja || calificando) return;
+    var n = cifras && cifras.sin_calificar ? cifras.sin_calificar.con_escrito : 0;
+    if (filtros.pestana !== 'sin' || !n || !V2.puedeEditar()) {
+      caja.classList.add('oculto');
+      return;
+    }
+    caja.classList.remove('oculto');
+    caja.innerHTML =
+      '<div class="bj-calificar-txt">' + icono('ok') + '<span><b>' + V2.num(n) + (n === 1 ? ' tiene' : ' tienen') + ' escrito</b> y ' +
+      (n === 1 ? 'se puede calificar' : 'se pueden calificar') + ' ya, sin IA: el motor revisa sus marcas y sus citas de normas. ' +
+      'Los folios contra los PDF solo se revisan al analizar.</span></div>' +
+      '<button type="button" class="btn-primary btn-sm" id="bj-calificar-btn">' + icono('ok') + 'Calificar sin IA</button>';
+    V2.pintarIconos(caja);
+    caja.querySelector('#bj-calificar-btn').onclick = function () {
+      calificarEnLote(cont, n);
+    };
+  }
+  function calificarEnLote(cont, total) {
+    var caja = cont.querySelector('#bj-calificar');
+    calificando = true;
+    var suma = { revisadas: 0, listas: 0, no_listas: 0, sin_calificar: 0 };
+    function avance(texto) {
+      caja.innerHTML = '<div class="bj-calificar-txt" role="status" aria-live="polite">' + icono('reloj') + '<span>' + texto + '</span></div>';
+      V2.pintarIconos(caja);
+    }
+    function vuelta(despues) {
+      avance('Calificando… <b>' + V2.num(suma.revisadas) + ' de ' + V2.num(total) + '</b> revisadas.');
+      api('/bandeja-glosas/calificar-sin-ia?alcance=' + filtros.alcance + '&despues_de=' + despues +
+        (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : ''), { method: 'POST' })
+        .then(function (d) {
+          ['revisadas', 'listas', 'no_listas', 'sin_calificar'].forEach(function (k) { suma[k] += d[k]; });
+          if (d.quedan > 0 && d.revisadas > 0) return vuelta(d.ultimo_id);
+          calificando = false;
+          V2.aviso(
+            'Listo: ' + V2.num(suma.listas) + ' listas y ' + V2.num(suma.no_listas) + ' no listas.' +
+              (suma.sin_calificar ? ' ' + V2.num(suma.sin_calificar) + ' no se pudieron calificar sin analizarlas.' : ''),
+            'ok'
+          );
+          cargarCifras(cont);
+          cargarLista(cont);
+        })
+        .catch(function (e) {
+          calificando = false;
+          // Lo ya calificado queda guardado: el botón sigue desde ahí.
+          caja.innerHTML = '<div class="v2-error">' + esc(e.message) + ' Lo que alcanzó a calificar quedó guardado.</div>';
+          cargarCifras(cont);
+        });
+    }
+    vuelta(0);
+  }
+
+  function pintarAlcance(cont, d) {
+    var caja = cont.querySelector('#bj-alcance');
+    if (!d.puede_ver_todas || V2.sesion.rol === 'VIEWER') {
+      caja.classList.add('oculto');
+      return;
+    }
+    caja.classList.remove('oculto');
+    caja.innerHTML =
+      '<button type="button" data-alcance="mias" aria-pressed="' + (d.alcance === 'mias') + '">Las mías</button>' +
+      '<button type="button" data-alcance="todas" aria-pressed="' + (d.alcance === 'todas') + '">Todas</button>';
+    caja.querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () {
+        filtros.alcance = b.getAttribute('data-alcance');
+        filtros.pagina = 1;
+        cargarCifras(cont);
+        cargarLista(cont);
+      };
+    });
+  }
+
+  var pedidoLista = 0;
+  function cargarLista(cont) {
+    var caja = cont.querySelector('#bj-lista');
+    var mio = ++pedidoLista;
+    caja.innerHTML = V2.cargando('Trayendo las glosas…');
+    api(rutaDeLaLista(30, filtros.pagina))
+      .then(function (d) {
+        if (mio !== pedidoLista) return; // llegó tarde: ya se pidió otra
+        pintarAlcance(cont, d);
+        pintarLista(cont, caja, d);
+      })
+      .catch(function (e) {
+        if (mio !== pedidoLista) return;
+        V2.error(caja, e, function () {
+          cargarLista(cont);
+        });
+      });
+  }
+
+  function pintarLista(cont, caja, d) {
+    if (!d.items.length) {
+      var conFiltro = filtros.q || filtros.entidad || filtros.causal;
+      caja.innerHTML =
+        '<div class="v2-panel">' +
+        V2.vacio(
+          conFiltro ? 'Nada con esos filtros' : filtros.pestana === 'abiertas' ? '¡Todo al día!' : 'Nada en esta pestaña',
+          conFiltro ? 'Revise el número de la factura o quite los filtros.' : 'Cuando lleguen glosas, salen aquí.'
+        ) +
+        '</div>';
+      return;
+    }
+    var paginas = Math.max(1, Math.ceil(d.total / d.por_pagina));
+    var desde = (d.pagina - 1) * d.por_pagina + 1;
+    caja.innerHTML =
+      '<div class="v2-panel bj-lista"><div class="bj-lista-cabeza"><span>' + V2.num(d.total) + (d.total === 1 ? ' glosa' : ' glosas') +
+      '</span><span class="v2-plata">' + V2.cop(d.valor_total) + ' <small class="v2-tenue">glosado</small></span></div>' +
+      '<div role="listbox" aria-label="Glosas">' +
+      d.items
+        .map(function (g) {
+          var paciente = g.paciente && !sinDato(g.paciente) ? g.paciente : '';
+          var servicio = [g.cups, g.servicio].filter(Boolean).join(' · ');
+          return (
+            '<a class="bj-fila' + (String(g.id) === String(elegida) ? ' bj-elegida' : '') + '" role="option" aria-selected="' +
+            (String(g.id) === String(elegida)) + '" href="#/bandeja?glosa=' + g.id + '" data-glosa="' + g.id + '">' +
+            '<span class="bj-f1"><b class="v2-factura">' + esc(g.factura || '—') + '</b><span class="bj-entidad" title="' +
+            esc((g.entidad || '') + (g.nit ? ' · NIT ' + g.nit : '')) + '">' + esc(g.entidad_corta || g.entidad || '—') + '</span>' +
+            '<span class="v2-plata">' + V2.cop(g.valor_objetado) + '</span></span>' +
+            '<span class="bj-f2">' + (g.codigo ? '<span class="v2-codigo">' + esc(g.codigo) + '</span>' : '') +
+            (g.conceptos > 1 ? '<span class="v2-tenue">+' + (g.conceptos - 1) + '</span>' : '') +
+            '<span class="bj-servicio" title="' + esc(servicio) + '">' + esc(servicio || 'Sin servicio identificado') + '</span>' + plazo(g.dias) + '</span>' +
+            '<span class="bj-f3"><span class="v2-tenue v2-mono">' + esc(referencia(g)) + '</span>' +
+            (paciente ? '<span class="bj-paciente" title="' + esc(paciente) + '">' + esc(paciente) + '</span>' : '<span class="bj-paciente v2-tenue">Paciente sin dato</span>') +
+            etiquetaEscrito(g.veredicto) + '</span></a>'
+          );
+        })
+        .join('') +
+      '</div>' +
+      '<div class="v2-paginas"><span>Mostrando ' + desde + '–' + (desde + d.items.length - 1) + ' de ' + V2.num(d.total) + '</span>' +
+      '<span class="v2-paginas-botones"><span class="v2-mono" style="margin-right:6px">Pág ' + d.pagina + ' de ' + paginas + '</span>' +
+      '<button type="button" data-pag="-1" aria-label="Página anterior"' + (d.pagina <= 1 ? ' disabled' : '') + '>' + icono('izquierda') + '</button>' +
+      '<button type="button" data-pag="1" aria-label="Página siguiente"' + (d.pagina >= paginas ? ' disabled' : '') + '>' + icono('derecha') + '</button></span></div></div>';
+    // 30-10-2026: con «HUS0000561312» buscado, la ficha seguía en otra factura
+    // (la que estaba abierta antes de buscar). Si lo que se buscó no la trae,
+    // se abre la primera de lo buscado.
+    if (filtros.q && d.items.length && !d.items.some(function (g) { return String(g.id) === String(elegida); })) {
+      var primera = caja.querySelector('.bj-fila');
+      primera.classList.add('bj-elegida');
+      primera.setAttribute('aria-selected', 'true');
+      abrirFicha(cont, primera.getAttribute('data-glosa'));
+    }
+    caja.querySelectorAll('.bj-fila').forEach(function (a) {
+      a.onclick = function (e) {
+        e.preventDefault();
+        caja.querySelectorAll('.bj-elegida').forEach(function (x) {
+          x.classList.remove('bj-elegida');
+          x.setAttribute('aria-selected', 'false');
+        });
+        a.classList.add('bj-elegida');
+        a.setAttribute('aria-selected', 'true');
+        abrirFicha(cont, a.getAttribute('data-glosa'));
+      };
+    });
+    caja.querySelectorAll('[data-pag]').forEach(function (b) {
+      b.onclick = function () {
+        filtros.pagina += Number(b.getAttribute('data-pag'));
+        cargarLista(cont);
+        caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      };
+    });
+  }
+
+  // El CSV para Excel: sin el nombre del paciente; un texto que empieza con
+  // = + - @ va con apóstrofo para que Excel no lo tome como fórmula.
+  function bajarCsv(boton) {
+    boton.disabled = true;
+    api(rutaDeLaLista(100, 1))
+      .then(function (d) {
+        function celda(v) {
+          var t = String(v === null || v === undefined ? '' : v);
+          if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+          return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+        }
+        var filas = [['Factura', 'Radicado', 'Entidad', 'NIT', 'Código', 'Servicio', 'Valor glosado', 'Días hábiles que quedan', 'Escrito']];
+        d.items.forEach(function (g) {
+          filas.push([
+            g.factura, g.radicado || g.consecutivo_dgh || '', g.entidad, g.nit || '', g.codigo || '',
+            [g.cups, g.servicio].filter(Boolean).join(' · '), Math.round(g.valor_objetado || 0),
+            g.dias === null || g.dias === undefined ? '' : g.dias, (VEREDICTO[g.veredicto] || VEREDICTO.SIN_CALIFICAR).texto,
+          ]);
+        });
+        var texto = '﻿' + filas.map(function (f) { return f.map(celda).join(';'); }).join('\r\n');
+        V2.bajar(new Blob([texto], { type: 'text/csv;charset=utf-8' }), 'bandeja_de_glosas_' + V2.hoyISO() + '.csv');
+        if (d.total > d.items.length) V2.aviso('Se bajaron las primeras ' + d.items.length + ' de ' + d.total + '. Para todas, use Informes.', 'info');
+      })
+      .catch(function (e) {
+        V2.aviso(e.message, 'error');
+      })
+      .then(function () {
+        boton.disabled = false;
+      });
+  }
+
+  // ── La ficha ────────────────────────────────────────────────────────
+  function abrirFicha(cont, glosaId) {
+    var caja = cont.querySelector('#bj-ficha');
+    elegida = String(glosaId);
+    fijarDireccion();
+    caja.innerHTML = '<div class="v2-panel">' + V2.cargando('Abriendo la ficha…') + '</div>';
+    api('/bandeja-glosas/' + glosaId)
+      .then(function (f) {
+        if (String(f.id) !== elegida) return; // ya se escogió otra
+        pintarFicha(cont, caja, f);
+        // En pantallas angostas la ficha va debajo de la lista: se baja a ella.
+        if (window.innerWidth <= 1100) caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      })
+      .catch(function (e) {
+        V2.error(caja, e, function () {
+          abrirFicha(cont, glosaId);
+        });
+      });
+  }
+
+  function recargar(cont, f) {
+    cargarCifras(cont);
+    cargarLista(cont);
+    abrirFicha(cont, f.id);
+  }
+
+  function datoFicha(nombre, valor, nota) {
+    return (
+      '<div class="fx-dato"><dt>' + esc(nombre) + '</dt><dd>' + (valor === null || valor === undefined || valor === '' ? '<span class="v2-tenue">Sin dato</span>' : valor) +
+      (nota ? '<div class="v2-tenue">' + nota + '</div>' : '') + '</dd></div>'
+    );
+  }
+
+  // Qué botones lleva: los mismos de «Mis glosas» (static/index.html,
+  // loadMisGlosas: «Construir botones de acción según estado y rol»).
+  function accionesDe(f) {
+    var c = f.caso;
+    var editor = V2.puedeEditar();
+    var coord = V2.esCoordinacion();
+    var tieneEscrito = !!(f.escrito && f.escrito.parrafos && f.escrito.parrafos.length);
+    var respondida = (c.estado || '').toUpperCase() === 'RESPONDIDA' || (c.workflow_state || '').toUpperCase() === 'RESPONDIDA';
+    var wf = (c.workflow_state || '').toUpperCase();
+    var principales = [];
+    var mas = [];
+    if (editor) {
+      principales.push({ k: 'responder', t: respondida || tieneEscrito ? 'Abrir en Analizar' : 'Responder en Analizar', ico: 'analizar', primario: true });
+    }
+    if (tieneEscrito) principales.push({ k: 'pdf', t: 'PDF radicable', ico: 'pdf' });
+    if (editor && tieneEscrito && !respondida) principales.push({ k: 'respondida', t: 'Marcar respondida', ico: 'ok' });
+    if (editor) principales.push({ k: 'radicada', t: 'Marcar radicada', ico: 'enviar' });
+    if (tieneEscrito) mas.push({ k: 'copiar', t: 'Copiar el escrito', ico: 'copiar' });
+    if (editor && wf === 'BORRADOR') mas.push({ k: 'wf:EN_REVISION', t: 'Enviar a revisión', ico: 'enviar' });
+    if (coord && wf === 'EN_REVISION') {
+      mas.push({ k: 'wf:APROBADA', t: 'Aprobar', ico: 'ok' });
+      mas.push({ k: 'wf:BORRADOR', t: 'Devolver a borrador', ico: 'izquierda' });
+    }
+    if (editor && (f.valores.aceptado || 0) > 0) mas.push({ k: 'nota', t: c.numero_nota_credito ? 'Editar la nota crédito' : 'Agregar la nota crédito', ico: 'nota' });
+    mas.push({ k: 'conciliacion', t: 'Mesa de conciliación ↗', ico: 'conciliaciones' });
+    if (coord) {
+      mas.push({ k: 'reasignar', t: 'Reasignar', ico: 'usuario' });
+      mas.push({ k: 'eliminar', t: 'Eliminar (a la papelera)', ico: 'papelera', peligro: true });
+    }
+    return { principales: principales, mas: mas };
+  }
+
+  function pintarFicha(cont, caja, f) {
+    var c = f.caso, v = f.valores, ver = f.veredicto;
+    var verd = VEREDICTO[ver.estado] || VEREDICTO.SIN_CALIFICAR;
+    var acc = accionesDe(f);
+
+    // La banda del veredicto: lo primero que se lee de la glosa.
+    var detalle = '';
+    if (ver.estado === 'NO_LISTO') {
+      detalle = ver.motivos.length
+        ? '<ul class="fx-motivos">' + ver.motivos.map(function (m) { return '<li>' + icono('no') + '<span>' + esc(typeof m === 'string' ? m : m.texto || JSON.stringify(m)) + '</span></li>'; }).join('') + '</ul>'
+        : '<p>El motor no guardó el motivo: ábrala en Analizar para verlo.</p>';
+    } else if (ver.estado === 'LISTO') {
+      detalle = '<p>El motor calificó el escrito y no le ve bloqueo para radicar.</p>';
+    } else if (ver.estado === 'ESCRITO_CAMBIO') {
+      detalle = '<p>El escrito se editó después de que el motor lo calificó (' +
+        esc(VEREDICTO[ver.veredicto_anterior] ? VEREDICTO[ver.veredicto_anterior].texto.toLowerCase() : 'sin dato') + '). Vuelva a analizarlo para saber si está listo.</p>';
+    } else {
+      detalle = '<p>' + (f.escrito.parrafos.length
+        ? 'Esta glosa se analizó antes de que el motor guardara su veredicto. Ábrala en Analizar para saberlo, o califique las de esta clase en lote, sin IA, en la pestaña «Sin calificar».'
+        : 'Todavía no tiene escrito. Ábrala en Analizar para que el motor lo escriba.') + '</p>';
+    }
+    if (ver.origen === 'LOTE_SIN_IA' && (ver.estado === 'LISTO' || ver.estado === 'NO_LISTO')) {
+      detalle += '<p class="fx-origen">' + icono('alerta') + 'Calificado en lote, sin IA, con el escrito guardado: se revisaron sus marcas y sus citas de normas, ' +
+        'no los folios contra los PDF. Para el veredicto completo, ábrala en Analizar.</p>';
+    }
+    if (ver.faltan && ver.faltan.length) {
+      detalle += '<p class="fx-faltan-t">Antes de radicar, complete:</p><ul class="fx-faltan">' +
+        ver.faltan.map(function (m) { return '<li>' + esc(typeof m === 'string' ? m : m.texto || JSON.stringify(m)) + '</li>'; }).join('') + '</ul>';
+    }
+
+    var conceptos = f.conceptos
+      .map(function (k) {
+        return (
+          '<div class="fx-concepto"><div class="fx-concepto-cab">' + (k.codigo ? '<span class="v2-codigo">' + esc(k.codigo) + '</span>' : '') +
+          '<b>' + esc(k.nombre || 'Causal sin nombre en el catálogo') + '</b><span class="v2-plata">' + V2.cop(k.valor_objetado) + '</span></div>' +
+          ((k.cups || k.servicio) ? '<div class="fx-cups">' + icono('preauditoria') + '<span><b class="v2-mono">' + esc(k.cups || '') + '</b>' + (k.cups && k.servicio ? ' · ' : '') + esc(k.servicio || '') + '</span></div>' : '') +
+          (k.motivo_entidad ? '<blockquote class="fx-cita">«' + esc(k.motivo_entidad) + '»</blockquote>' : '<p class="v2-tenue">La entidad no escribió un motivo para este concepto.</p>') +
+          '</div>'
+        );
+      })
+      .join('');
+
+    var paciente = c.paciente && !sinDato(c.paciente) ? esc(c.paciente) : '';
+    caja.innerHTML =
+      '<article class="v2-panel fx">' +
+      // Cabeza
+      '<header class="fx-cabeza"><div><div class="fx-factura">' + esc(c.factura || 'Sin factura') + '</div>' +
+      '<div class="fx-chips">' + (c.radicado ? '<span class="v2-codigo">Rad. ' + esc(c.radicado) + '</span>' : '') +
+      (c.consecutivo_dgh ? '<span class="v2-codigo">DGH ' + esc(c.consecutivo_dgh) + '</span>' : '') +
+      '<span class="v2-tenue">Glosa #' + f.id + (c.etapa ? ' · ' + esc(c.etapa.toLowerCase()) : '') + (c.estado ? ' · ' + esc(c.estado.toLowerCase()) : '') + '</span></div></div>' +
+      '<div class="fx-vence">' + plazo(c.dias) + (c.fecha_vencimiento ? '<span class="v2-tenue">vence ' + V2.fechaDia(c.fecha_vencimiento) + '</span>' : '') + '</div></header>' +
+      // Banda del veredicto
+      '<section class="fx-banda fx-banda-' + verd.tono + '" aria-label="Lo que dice el motor del escrito">' +
+      '<div class="fx-banda-cab">' + icono(verd.ico) + '<h2>' + esc(verd.texto) + '</h2>' +
+      (ver.confianza !== null && ver.confianza !== undefined ? '<span class="fx-confianza">Confianza ' + Math.round(ver.confianza) + ' %' + (ver.confianza_nivel ? ' · ' + esc(ver.confianza_nivel) : '') + '</span>' : '') +
+      '</div>' + detalle +
+      (ver.calificado_en ? '<p class="fx-banda-pie">Calificado por el motor el ' + esc(V2.fechaHora(ver.calificado_en)) + '</p>' : '') + '</section>' +
+      // Acciones
+      '<div class="fx-acciones" role="toolbar" aria-label="Acciones de la glosa">' +
+      acc.principales.map(function (a) {
+        return '<button type="button" class="' + (a.primario ? 'btn-primary' : 'btn-secondary') + ' btn-sm" data-accion="' + a.k + '">' + icono(a.ico) + esc(a.t) + '</button>';
+      }).join('') +
+      (acc.mas.length
+        ? '<div class="fx-mas"><button type="button" class="btn-secondary btn-sm fx-mas-btn" id="fx-mas-btn" aria-haspopup="menu" aria-expanded="false" ' +
+          'aria-label="Más acciones" title="Más acciones">' + icono('mas_opciones') + '</button>' +
+          '<div class="fx-menu oculto" role="menu" id="fx-menu">' +
+          acc.mas.map(function (a) {
+            return '<button type="button" role="menuitem" class="fx-menu-item' + (a.peligro ? ' fx-peligro' : '') + '" data-accion="' + a.k + '">' + icono(a.ico) + esc(a.t) + '</button>';
+          }).join('') + '</div></div>'
+        : '') +
+      '</div>' +
+      // El caso
+      '<section class="fx-sec"><h3>El caso</h3><dl class="fx-datos">' +
+      '<div id="fx-paciente-dato">' +
+      datoFicha(
+        'Paciente',
+        paciente || (c.paciente_completo ? '<span class="v2-tenue">Buscándolo en la factura de Y:…</span>' : ''),
+        c.paciente_completo && paciente
+          ? '<button type="button" class="v2-btn-fila" id="fx-documento">' + icono('ojo') + 'Ver el documento (RIPS)</button><span id="fx-doc"></span>'
+          : paciente || !c.paciente_completo ? 'Solo lo ve su gestor y coordinación.' : ''
+      ) + '</div>' +
+      datoFicha('Entidad', esc(c.entidad), c.nit ? 'NIT ' + esc(c.nit) : '') +
+      datoFicha('Responsable', esc(c.responsable || 'Sin asignar')) +
+      datoFicha('Fecha de la glosa', c.fecha_glosa ? V2.fechaDia(c.fecha_glosa) : '', c.fuente_fecha_glosa ? esc(c.fuente_fecha_glosa) : '') +
+      datoFicha('Radicación de la factura', c.fecha_radicacion_factura ? V2.fechaDia(c.fecha_radicacion_factura) : '') +
+      datoFicha(
+        'Código de respuesta',
+        c.codigo_respuesta
+          ? '<span class="v2-codigo">' + esc(c.codigo_respuesta) + '</span>'
+          : '<span class="v2-tenue">Sin código todavía</span>',
+        c.codigo_respuesta
+          ? esc(c.codigo_respuesta_significado || '') + (c.codigo_respuesta_fuente ? ' · ' + esc(c.codigo_respuesta_fuente) : '')
+          : 'Lo pone el motor al escribir la respuesta en Analizar glosa («Abrir en Analizar»), según lo que se responda.'
+      ) +
+      '</dl></section>' +
+      // Los valores
+      '<section class="fx-sec"><h3>Los valores</h3><div class="fx-tiles">' +
+      '<div class="fx-tile"><span>Facturado</span><b class="v2-plata">' + (v.facturado !== null && v.facturado !== undefined ? V2.cop(v.facturado) : 'Sin dato') + '</b>' +
+      '<small>' + esc(v.fuente_facturado || 'La hoja de recepción no lo trajo; no se supone.') + '</small></div>' +
+      '<div class="fx-tile fx-tile-rojo"><span>Glosado</span><b class="v2-plata">' + V2.cop(v.objetado) + '</b><small>En disputa: ' + V2.cop(v.en_disputa) + '</small></div>' +
+      '<div class="fx-tile fx-tile-verde"><span>Aceptado</span><b class="v2-plata">' + V2.cop(v.aceptado) + '</b>' +
+      '<small>' + (v.recuperado ? 'Recuperado: ' + V2.cop(v.recuperado) : c.numero_nota_credito ? 'Nota crédito ' + esc(c.numero_nota_credito) : '&nbsp;') + '</small></div>' +
+      '</div></section>' +
+      // Lo que glosa la entidad
+      '<section class="fx-sec"><h3>Lo que glosa la entidad</h3>' + (conceptos || '<p class="v2-tenue">Sin conceptos.</p>') + '</section>' +
+      // Los soportes que necesita
+      '<section class="fx-sec"><h3>Los soportes que necesita esta glosa</h3><div id="fx-citas-faltan"></div>' +
+      '<div id="fx-soportes">' + V2.cargando('Buscando los PDF de la factura en Y:…') + '</div></section>' +
+      // El escrito
+      '<section class="fx-sec"><div class="fx-sec-cab"><h3>El escrito</h3>' +
+      (f.escrito.parrafos.length ? '<span><button type="button" class="v2-btn-fila" data-accion="copiar">' + icono('copiar') + 'Copiar</button> ' +
+        '<button type="button" class="v2-btn-fila" data-accion="pdf">' + icono('pdf') + 'PDF</button></span>' : '') + '</div>' +
+      (f.escrito.normas.length ? '<div class="fx-normas">' + f.escrito.normas.map(function (n) { return '<span class="fx-norma">' + esc(n) + '</span>'; }).join('') + '</div>' : '') +
+      // Yesid, 29-10-2026: «no es lo mismo decir segun ley se anexa soporte a
+      // decir segun el folio x de la pagina x el servicio x fue realizado por
+      // el doct@r x». En tarifas y cobertura no aplica (es del contrato).
+      (f.escrito.prueba && f.escrito.prueba.aplica && f.escrito.prueba.cita === false
+        ? '<div class="fx-sin-prueba" role="note">' + icono('alerta') + '<div><b>Este escrito no dice dónde está la prueba.</b> ' +
+          'No da el folio ni la página del soporte, ni el servicio y quien lo hizo. Con los PDF de Y:, el motor lo escribe así: ' +
+          '«según la epicrisis, folio 3, el servicio … lo realizó el Dr. …». Pesa más ante la entidad.' +
+          (V2.puedeEditar() ? '<div><button type="button" class="btn-secondary btn-sm" data-accion="responder">' + icono('analizar') + 'Volver a escribirlo en Analizar</button></div>' : '') +
+          '</div></div>'
+        : '') +
+      // 30-10-2026, Yesid: «"El escrito" aparece vacío: muestra el escrito
+      // guardado». El marco salía vacío cuando el escrito de la glosa no
+      // tenía texto: ahora el motor manda el guardado (el de la glosa, o el de
+      // sus conceptos, o su última versión) y lo dice. Va con su formato, en
+      // el marco: en párrafos de texto la tabla de arriba quedaba partida
+      // renglón por renglón («se daño el escrito vea comos sale todo feo»).
+      (f.escrito.parrafos.length
+        ? (f.escrito.fuente ? '<p class="fx-escrito-fuente">' + icono('alerta') + 'La glosa no tenía el escrito a la mano: este es el de ' + esc(f.escrito.fuente) + '.</p>' : '') +
+          '<iframe class="v2-escrito" id="fx-escrito" title="El escrito de respuesta" sandbox="allow-same-origin"></iframe>'
+        : V2.vacio('Todavía no hay escrito', 'Use «Responder en Analizar» para que el motor lo arme.')) +
+      '</section>' +
+      (V2.puedeEditar()
+        ? '<section class="fx-sec"><h3>Lo que ya se le envió a la entidad (Z:)</h3><div id="fx-enviadas">' +
+          '<button type="button" class="v2-btn-fila" id="fx-buscar-enviadas">' + icono('buscar') + 'Buscar lo ya enviado</button></div></section>'
+        : '') +
+      '</article>';
+
+    var marcoEscrito = caja.querySelector('#fx-escrito');
+    if (marcoEscrito) {
+      // Sin «allow-scripts»: lo que traiga el escrito no corre. Con
+      // «allow-same-origin» la ficha puede medirlo y darle su alto.
+      marcoEscrito.onload = function () {
+        try {
+          var alto = marcoEscrito.contentDocument.documentElement.scrollHeight;
+          marcoEscrito.style.height = Math.min(Math.max(alto + 4, 420), 900) + 'px';
+        } catch (e) {}
+      };
+      marcoEscrito.srcdoc =
+        '<!DOCTYPE html><html lang="es" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate">' +
+        '<style>body{font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.55;color:#131b2e;background:#fff;margin:16px}</style></head><body>' +
+        f.escrito.html + '</body></html>';
+    }
+    V2.pintarIconos(caja);
+    activarAcciones(cont, caja, f);
+    var botonDoc = caja.querySelector('#fx-documento');
+    if (botonDoc) {
+      botonDoc.onclick = function () {
+        botonDoc.disabled = true;
+        var salida = caja.querySelector('#fx-doc');
+        api('/bandeja-glosas/' + f.id + '/documento')
+          .then(function (d) {
+            botonDoc.remove();
+            salida.innerHTML = d.documento
+              ? '<b>' + esc(d.documento) + '</b> <span class="v2-tenue">(últimos 4 dígitos; del RIPS ' + esc(d.fuente || '') + ')</span>'
+              : '<span class="v2-tenue">' + esc(d.problema || 'Sin dato') + '</span>';
+          })
+          .catch(function (e) {
+            botonDoc.disabled = false;
+            salida.innerHTML = '<span class="v2-tenue">' + esc(e.message) + '</span>';
+          });
+      };
+    }
+    // La hoja de recepción no trae el nombre del paciente (sale «N/A»): se lee
+    // de la factura (FEV) en Y: y queda guardado en la glosa (Yesid, 29-10:
+    // «el nombre del paciente y el servicio sigue sin traerlos»).
+    if (!paciente && c.paciente_completo) buscarPaciente(caja, f);
+    var botonEnv = caja.querySelector('#fx-buscar-enviadas');
+    if (botonEnv) botonEnv.onclick = function () { buscarEnviadas(caja, f); };
+    pintarCitasQueFaltan(caja, f);
+    cargarSoportes(caja, f);
+  }
+
+  function buscarPaciente(caja, f) {
+    var dato = caja.querySelector('#fx-paciente-dato');
+    api('/bandeja-glosas/' + f.id + '/paciente')
+      .then(function (d) {
+        if (!dato.isConnected) return;
+        if (d.nombre) {
+          dato.innerHTML = datoFicha(
+            'Paciente',
+            esc(d.nombre),
+            (d.documentos && d.documentos.length ? '<b>' + esc(d.documentos.join(', ')) + '</b> · ' : '') +
+              'leído de la factura ' + esc(d.fuente || '') + (d.guardado ? ', y guardado en la glosa' : '')
+          );
+          f.caso.paciente = d.nombre;
+          // Y en la lista de la izquierda, sin recargarla.
+          var enLista = document.querySelector('.bj-fila[data-glosa="' + f.id + '"] .bj-paciente');
+          if (enLista) {
+            enLista.textContent = d.nombre;
+            enLista.title = d.nombre;
+            enLista.classList.remove('v2-tenue');
+          }
+        } else {
+          dato.innerHTML = datoFicha('Paciente', '', esc(d.problema || 'La factura no lo trae.'));
+        }
+      })
+      .catch(function (e) {
+        if (dato.isConnected) dato.innerHTML = datoFicha('Paciente', '', esc(e.message));
+      });
+  }
+
+  // ── Las acciones ────────────────────────────────────────────────────
+  function activarAcciones(cont, caja, f) {
+    var menu = caja.querySelector('#fx-menu');
+    var botonMas = caja.querySelector('#fx-mas-btn');
+    function cerrarMenu() {
+      if (!menu) return;
+      menu.classList.add('oculto');
+      botonMas.setAttribute('aria-expanded', 'false');
+    }
+    if (botonMas) {
+      botonMas.onclick = function (e) {
+        e.stopPropagation();
+        var abierto = !menu.classList.contains('oculto');
+        menu.classList.toggle('oculto', abierto);
+        botonMas.setAttribute('aria-expanded', String(!abierto));
+        if (!abierto) {
+          var primero = menu.querySelector('button');
+          if (primero) primero.focus();
+        }
+      };
+      document.addEventListener('click', function cerrarFuera(e) {
+        if (!caja.contains(botonMas)) return document.removeEventListener('click', cerrarFuera);
+        if (!menu.contains(e.target)) cerrarMenu();
+      });
+      menu.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          cerrarMenu();
+          botonMas.focus();
+        }
+      });
+    }
+    caja.querySelectorAll('[data-accion]').forEach(function (b) {
+      b.onclick = function () {
+        cerrarMenu();
+        hacer(cont, b, f, b.getAttribute('data-accion'));
+      };
+    });
+  }
+
+  function hacer(cont, boton, f, k) {
+    var c = f.caso;
+    if (k === 'responder') {
+      V2.ir('#/analizar?responder=' + encodeURIComponent(f.id));
+    } else if (k === 'pdf') {
+      boton.disabled = true;
+      api('/glosas/' + f.id + '/dictamen.pdf', { blob: true })
+        .then(function (r) {
+          V2.bajar(r.blob, r.nombre || 'RESPUESTA_' + (c.factura || f.id) + '.pdf');
+        })
+        .catch(function (e) {
+          V2.aviso(e.message, 'error');
+        })
+        .then(function () {
+          boton.disabled = false;
+        });
+    } else if (k === 'copiar') {
+      try {
+        navigator.clipboard.writeText(f.escrito.texto || '').then(
+          function () {
+            V2.aviso('Escrito copiado.', 'ok');
+          },
+          function () {
+            V2.aviso('El navegador no dejó copiar: seleccione el texto del escrito.', 'error');
+          }
+        );
+      } catch (e) {
+        V2.aviso('El navegador no dejó copiar: seleccione el texto del escrito.', 'error');
+      }
+    } else if (k === 'respondida') {
+      marcarRespondida(cont, f);
+    } else if (k === 'radicada') {
+      marcarRadicada(cont, f);
+    } else if (k.indexOf('wf:') === 0) {
+      cambiarFlujo(cont, f, k.slice(3), boton.textContent.trim());
+    } else if (k === 'nota') {
+      notaCredito(cont, f);
+    } else if (k === 'conciliacion') {
+      V2.ir('#/conciliacion');
+    } else if (k === 'reasignar') {
+      reasignar(cont, f);
+    } else if (k === 'eliminar') {
+      eliminar(cont, f);
+    }
+  }
+
+  function formulario(titulo, cuerpo, textoBoton, enviar, peligro) {
+    var v = V2.ventana(
+      titulo,
+      '<form class="fx-form">' + cuerpo + '<div class="v2-error oculto" role="alert"></div>' +
+        '<div class="v2-ventana-pie"><button type="button" class="btn-secondary" data-cancelar>Cancelar</button>' +
+        '<button type="submit" class="' + (peligro ? 'btn-peligro' : 'btn-primary') + '">' + esc(textoBoton) + '</button></div></form>'
+    );
+    var form = v.cuerpo.querySelector('form');
+    var err = form.querySelector('.v2-error');
+    form.querySelector('[data-cancelar]').onclick = v.cerrar;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      err.classList.add('oculto');
+      var boton = form.querySelector('[type="submit"]');
+      boton.disabled = true;
+      Promise.resolve()
+        .then(function () {
+          return enviar(form);
+        })
+        .then(function () {
+          v.cerrar();
+        })
+        .catch(function (ex) {
+          err.textContent = (ex && ex.message) || String(ex);
+          err.classList.remove('oculto');
+        })
+        .then(function () {
+          boton.disabled = false;
+        });
+    });
+    return v;
+  }
+
+  function marcarRespondida(cont, f) {
+    var ver = f.veredicto;
+    var aviso =
+      ver.estado === 'NO_LISTO'
+        ? '<div class="v2-error"><b>El motor la dejó «No listo».</b> ' + esc((ver.motivos[0] && (ver.motivos[0].texto || ver.motivos[0])) || '') + '</div>'
+        : ver.estado === 'ESCRITO_CAMBIO'
+        ? '<div class="v2-error">El escrito cambió después de calificarlo: el motor no sabe si está listo.</div>'
+        : '';
+    formulario(
+      'Marcar respondida',
+      aviso + '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> pasa a «Respondidas» en Mis glosas. El escrito ya quedó guardado.</p>' +
+        '<label class="v2-campo">Nota (opcional)<input name="nota" maxlength="300"/></label>',
+      ver.estado === 'NO_LISTO' ? 'Marcarla respondida igual' : 'Marcar respondida',
+      function (form) {
+        return api('/workflow/' + f.id + '/transicionar', {
+          method: 'POST',
+          body: { hacia: 'RESPONDIDA', nota: form.nota.value.trim() || 'Marcada como respondida desde la bandeja (/v2)' },
+        }).then(function () {
+          V2.aviso('Listo: la glosa quedó respondida.', 'ok');
+          recargar(cont, f);
+        });
+      },
+      ver.estado === 'NO_LISTO'
+    );
+  }
+
+  function marcarRadicada(cont, f) {
+    formulario(
+      'Marcar radicada ante la entidad',
+      '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
+        '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>' +
+        '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" value="' + V2.hoyISO() + '"/></label></div>' +
+        '<label class="v2-campo">Observación (opcional)<textarea name="obs" maxlength="2000" placeholder="Canal, archivo de confirmación…"></textarea></label>',
+      'Marcar radicada',
+      function (form) {
+        var numero = form.numero.value.trim();
+        if (!numero) throw new Error('Escriba el número de radicado: es la evidencia.');
+        return api('/glosas/' + f.id + '/marcar-radicada', {
+          method: 'POST',
+          body: { numero_radicado: numero, fecha_radicacion: form.fecha.value || null, observacion: form.obs.value.trim() || null },
+        }).then(function () {
+          V2.aviso('Radicación registrada: N° ' + numero + '.', 'ok');
+          recargar(cont, f);
+        });
+      }
+    );
+  }
+
+  function cambiarFlujo(cont, f, hacia, etiqueta) {
+    formulario(
+      etiqueta,
+      '<label class="v2-campo">Comentario (opcional)<textarea name="comentario" maxlength="500"></textarea></label>',
+      etiqueta,
+      function (form) {
+        return api('/glosas/' + f.id + '/workflow', {
+          method: 'PATCH',
+          body: { nuevo_estado: hacia, comentario: form.comentario.value.trim() },
+        }).then(function () {
+          V2.aviso(etiqueta + ': hecho.', 'ok');
+          recargar(cont, f);
+        });
+      }
+    );
+  }
+
+  function notaCredito(cont, f) {
+    var v = formulario(
+      f.caso.numero_nota_credito ? 'Editar la nota crédito' : 'Agregar la nota crédito',
+      '<p>La nota crédito de lo aceptado (' + V2.cop(f.valores.aceptado) + '). Si la glosa no estaba aceptada, queda aceptada.</p>' +
+        '<label class="v2-campo">N° de la nota crédito<input name="numero" required maxlength="60"/></label>' +
+        '<div class="v2-fila"><label class="v2-campo">Fecha<input name="fecha" type="date" value="' + V2.hoyISO() + '"/></label>' +
+        '<label class="v2-campo">Valor<input name="valor" inputmode="decimal" placeholder="' + esc(String(Math.round(f.valores.aceptado || 0))) + '"/></label></div>' +
+        '<label class="v2-campo">Observación (opcional)<textarea name="obs" maxlength="500"></textarea></label>',
+      'Guardar la nota crédito',
+      function (form) {
+        var valor = form.valor.value.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
+        return api('/glosas/' + f.id + '/nota-credito', {
+          method: 'PATCH',
+          body: {
+            numero_nota: form.numero.value.trim(),
+            fecha_nota: form.fecha.value || null,
+            valor: valor ? Number(valor) : null,
+            observacion: form.obs.value.trim() || null,
+          },
+        }).then(function () {
+          V2.aviso('Nota crédito guardada.', 'ok');
+          recargar(cont, f);
+        });
+      }
+    );
+    api('/glosas/' + f.id + '/nota-credito')
+      .then(function (d) {
+        var form = v.cuerpo.querySelector('form');
+        if (!d || !form) return;
+        if (d.numero_nota || d.numero_nota_credito) form.numero.value = d.numero_nota || d.numero_nota_credito;
+        if (d.fecha_nota) form.fecha.value = String(d.fecha_nota).slice(0, 10);
+        if (d.valor) form.valor.value = String(Math.round(d.valor));
+        if (d.observacion) form.obs.value = d.observacion;
+      })
+      .catch(function () {});
+  }
+
+  function reasignar(cont, f) {
+    var v = formulario(
+      'Reasignar la glosa',
+      '<p>Responsable de hoy: <b>' + esc(f.caso.responsable || 'Sin asignar') + '</b>.</p>' +
+        '<label class="v2-campo">Nuevo responsable<select name="email" required><option value="">Cargando…</option></select></label>',
+      'Reasignar',
+      function (form) {
+        var email = form.email.value;
+        if (!email) throw new Error('Escoja a quién se la pasa.');
+        return api('/glosas/' + f.id + '/asignar', { method: 'PATCH', body: { auditor_email: email } }).then(function () {
+          V2.aviso('Glosa reasignada: ahora la ve ' + email + '.', 'ok');
+          recargar(cont, f);
+        });
+      }
+    );
+    api('/usuarios/asignables')
+      .then(function (lista) {
+        var sel = v.cuerpo.querySelector('select');
+        var gente = (lista || []).filter(function (u) {
+          return (u.activo === undefined || u.activo) && ['AUDITOR', 'COORDINADOR', 'SUPER_ADMIN'].indexOf(String(u.rol || '').toUpperCase()) > -1;
+        });
+        sel.innerHTML = '<option value="">Escoja…</option>' + gente.map(function (u) {
+          return '<option value="' + esc(u.email) + '"' + (u.email === f.caso.auditor_email ? ' disabled' : '') + '>' + esc((u.nombre || u.email) + ' · ' + u.email) + '</option>';
+        }).join('');
+      })
+      .catch(function (e) {
+        var sel = v.cuerpo.querySelector('select');
+        if (sel) sel.innerHTML = '<option value="">' + esc(e.message) + '</option>';
+      });
+  }
+
+  function eliminar(cont, f) {
+    formulario(
+      'Eliminar la glosa',
+      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> pasa a la <b>papelera</b>: no se borra del todo y se puede restaurar durante 30 días.</p>' +
+        '<label class="v2-campo">Razón (recomendada)<input name="motivo" maxlength="300"/></label>',
+      'Eliminar',
+      function (form) {
+        var motivo = form.motivo.value.trim();
+        return api('/glosas/' + f.id + (motivo ? '?motivo=' + encodeURIComponent(motivo) : ''), { method: 'DELETE' }).then(function () {
+          V2.aviso('La glosa quedó en la papelera.', 'ok');
+          elegida = null;
+          fijarDireccion();
+          cont.querySelector('#bj-ficha').innerHTML = '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Glosa eliminada', 'Está en la papelera de la página de siempre.') + '</div>';
+          cargarCifras(cont);
+          cargarLista(cont);
+        });
+      },
+      true
+    );
+  }
+
+  // ── Los soportes: primero lo que la glosa necesita (PN-05) ──────────
+  function pintarCitasQueFaltan(caja, f) {
+    var sc = f.veredicto.soportes_citados;
+    var div = caja.querySelector('#fx-citas-faltan');
+    var faltan = sc && sc.citas ? sc.citas.filter(function (k) { return !k.hallado; }) : [];
+    if (!faltan.length) return;
+    div.innerHTML = faltan
+      .map(function (k) {
+        return (
+          '<div class="fx-falta">' + icono('alerta') + '<span><b>' + esc(k.documento) + '</b>: el escrito lo pide y no se halló en los PDF radicados' +
+          (k.pista && k.pista.archivo ? '. Puede estar en <span class="v2-mono">' + esc(k.pista.archivo) + '</span>, páginas ' + esc((k.pista.paginas || []).join(', ')) + ': revíselo.' : '.') +
+          '</span></div>'
+        );
+      })
+      .join('');
+    V2.pintarIconos(div);
+  }
+
+  function filaSoporte(s) {
+    return (
+      '<div class="fx-soporte' + (s.citado ? ' fx-soporte-citado' : s.exigido ? ' fx-soporte-exigido' : '') + '">' +
+      icono('pdf', 'fx-soporte-ico') +
+      '<div class="fx-soporte-txt"><span class="v2-mono fx-soporte-nombre">' + esc(s.nombre) + '</span>' +
+      '<span class="v2-tenue">' + (s.por_que ? esc(s.por_que) + (s.pagina ? ' · página ' + esc(s.pagina) : '') : esc(s.tipo_codigo || 'Otro')) +
+      (s.kb ? ' · ' + V2.num(s.kb) + ' KB' : '') + '</span></div>' +
+      '<button type="button" class="v2-btn-fila" data-ver-archivo="' + esc(s.nombre) + '"' + (s.pagina ? ' data-pagina="' + esc(s.pagina) + '"' : '') + '>' +
+      icono('ojo') + (s.pagina ? 'Ver la página ' + esc(s.pagina) : 'Ver') + '</button>' +
+      '<button type="button" class="v2-btn-fila" data-bajar-archivo="' + esc(s.nombre) + '" title="Bajar con su nombre de la Res. 2284">' + icono('descargar') + '<span class="v2-sr">Bajar</span></button>' +
+      '</div>'
+    );
+  }
+
+  function cargarSoportes(caja, f) {
+    var div = caja.querySelector('#fx-soportes');
+    api('/bandeja-glosas/' + f.id + '/soportes')
+      .then(function (d) {
+        if (!d.soportes.length) {
+          div.innerHTML = '<p class="v2-tenue">' + esc(d.motivo || 'No hay soportes.') + '</p>';
+          return;
+        }
+        var necesarios = d.soportes.filter(function (s) { return s.citado || s.exigido; });
+        var demas = d.soportes.filter(function (s) { return !s.citado && !s.exigido; });
+        var html = '';
+        if (necesarios.length) {
+          html += necesarios.map(filaSoporte).join('');
+        } else {
+          html += '<p class="fx-sin-necesarios">' +
+            (d.exige && d.exige.length
+              ? 'La causal pide ' + esc(d.exige.join(' y ')) + ', y no está entre los PDF de la factura en Y:.'
+              : 'El escrito no cita soportes y la causal no pide un documento que el índice reconozca. Revise los de la factura.') +
+            '</p>';
+        }
+        if (demas.length) {
+          html += '<details class="fx-demas"' + (necesarios.length ? '' : ' open') + '><summary>Los demás soportes de la factura (' + demas.length + ')</summary>' +
+            demas.map(filaSoporte).join('') + '</details>';
+        }
+        if (d.repetidos) html += '<p class="v2-tenue fx-nota">' + d.repetidos + (d.repetidos === 1 ? ' archivo repetido' : ' archivos repetidos') + ' en el índice no se muestran dos veces.</p>';
+        if (d.construyendo) html += '<p class="v2-tenue fx-nota">El índice de soportes se está actualizando: puede faltar algún archivo nuevo.</p>';
+        div.innerHTML = html;
+        V2.pintarIconos(div);
+        activarSoportes(div, f);
+      })
+      .catch(function (e) {
+        V2.error(div, e, function () {
+          cargarSoportes(caja, f);
+        });
+      });
+  }
+
+  function activarSoportes(div, f) {
+    div.querySelectorAll('[data-ver-archivo]').forEach(function (b) {
+      b.onclick = function () {
+        verSoporte(f, b.getAttribute('data-ver-archivo'), b.getAttribute('data-pagina'));
+      };
+    });
+    div.querySelectorAll('[data-bajar-archivo]').forEach(function (b) {
+      b.onclick = function () {
+        var nombre = b.getAttribute('data-bajar-archivo');
+        b.disabled = true;
+        api('/soportes-auto/archivo?factura=' + encodeURIComponent(f.caso.factura) + '&nombre=' + encodeURIComponent(nombre), { blob: true })
+          .then(function (r) {
+            // Con su nombre de la Res. 2284 (EPI_…, HEV_…): el que piden los portales.
+            V2.bajar(r.blob, nombre);
+          })
+          .catch(function (e) {
+            V2.aviso(e.message, 'error');
+          })
+          .then(function () {
+            b.disabled = false;
+          });
+      };
+    });
+  }
+
+  function cerrarVisor() {
+    if (urlVisor) {
+      URL.revokeObjectURL(urlVisor);
+      urlVisor = null;
+    }
+  }
+
+  // El PDF en un visor grande, abierto en la página que cita el escrito.
+  function verSoporte(f, nombre, pagina) {
+    var v = V2.ventana(nombre + (pagina ? ' · página ' + pagina : ''), V2.cargando('Abriendo ' + nombre + '…'), { ancha: true, alCerrar: cerrarVisor });
+    v.cuerpo.parentNode.classList.add('fx-visor-ventana');
+    api('/soportes-auto/archivo?factura=' + encodeURIComponent(f.caso.factura) + '&nombre=' + encodeURIComponent(nombre), { blob: true })
+      .then(function (r) {
+        cerrarVisor();
+        urlVisor = URL.createObjectURL(r.blob);
+        var esPdf = /\.pdf$/i.test(nombre) || (r.blob.type || '').indexOf('pdf') > -1;
+        v.cuerpo.innerHTML =
+          (esPdf ? '<iframe class="v2-visor" title="' + esc(nombre) + '"></iframe>' : '<p class="v2-tenue">Este archivo no se puede ver aquí: bájelo.</p>') +
+          '<div class="v2-ventana-pie"><button type="button" class="btn-primary" id="fx-visor-bajar">' + icono('descargar') + 'Bajar ' + esc(nombre) + '</button></div>';
+        var marco = v.cuerpo.querySelector('iframe');
+        if (marco) marco.src = urlVisor + (pagina ? '#page=' + encodeURIComponent(pagina) : '');
+        v.cuerpo.querySelector('#fx-visor-bajar').onclick = function () {
+          V2.bajar(r.blob, nombre);
+        };
+      })
+      .catch(function (e) {
+        V2.error(v.cuerpo, e);
+      });
+  }
+
+  function buscarEnviadas(caja, f) {
+    var div = caja.querySelector('#fx-enviadas');
+    div.innerHTML = V2.cargando('Buscando en las carpetas de las respuestas enviadas…');
+    api('/bandeja-glosas/' + f.id + '/respuestas-enviadas')
+      .then(function (d) {
+        var archivos = d.archivos || [];
+        if (!archivos.length) {
+          div.innerHTML = '<p class="v2-tenue">' + esc(d.detalle || 'No hay nada enviado de esta factura.') + '</p>';
+          return;
+        }
+        div.innerHTML =
+          (d.consecutivos && d.consecutivos.length ? '<p class="v2-tenue">Consecutivo: ' + esc(d.consecutivos.join(', ')) + '</p>' : '') +
+          archivos
+            .map(function (a) {
+              return (
+                '<div class="fx-soporte">' + icono('enviar', 'fx-soporte-ico') + '<div class="fx-soporte-txt"><span class="v2-mono fx-soporte-nombre">' + esc(a.nombre) +
+                '</span><span class="v2-tenue">' + esc(a.mes) + ' ' + esc(a.anio) + '</span></div>' +
+                '<button type="button" class="v2-btn-fila" data-enviado="' + esc(a.id) + '" data-nombre="' + esc(a.nombre) + '">' + icono('descargar') + 'Bajar</button></div>'
+              );
+            })
+            .join('');
+        V2.pintarIconos(div);
+        div.querySelectorAll('[data-enviado]').forEach(function (b) {
+          b.onclick = function () {
+            b.disabled = true;
+            api('/bandeja-glosas/' + f.id + '/respuesta-enviada?archivo=' + encodeURIComponent(b.getAttribute('data-enviado')), { blob: true })
+              .then(function (r) {
+                V2.bajar(r.blob, b.getAttribute('data-nombre'));
+              })
+              .catch(function (e) {
+                V2.aviso(e.message, 'error');
+              })
+              .then(function () {
+                b.disabled = false;
+              });
+          };
+        });
+      })
+      .catch(function (e) {
+        V2.error(div, e);
+      });
+  }
+
+  V2.pantalla('bandeja', { titulo: 'Bandeja de glosas', mostrar: mostrar });
+})();

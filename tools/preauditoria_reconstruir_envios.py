@@ -129,7 +129,9 @@ if candado == "viejo":
     print("   >> CANDADO VIEJO (solo envio): es el que bloqueaba 'ya fue cargado'.")
     print("   >> El modo aplicar lo cambia a (envio + oficio) — igual que el codigo nuevo.")
 elif candado == "nuevo":
-    print("   >> Candado correcto (envio + oficio): permite hasta 3 oficios por envio.")
+    print(
+        "   >> Candado correcto (envio + oficio): permite varios oficios por envio (el ADRES, sin tope)."
+    )
 elif candado == "malo":
     print("   >> El indice existe pero NO es el candado correcto (le falta UNIQUE o")
     print("   >> tiene otras columnas): el modo aplicar lo recrea bien.")
@@ -233,7 +235,7 @@ else:
                 "CREATE UNIQUE INDEX IF NOT EXISTS ix_preaud_envio_cargado "
                 "ON preaud_envios_cargados (envio, oficio_id)"
             )
-            print("   Candado corregido: ahora es por envio + oficio (permite hasta 3 oficios).")
+            print("   Candado corregido: ahora es por envio + oficio (permite varios oficios).")
         a_insertar = seguros + (por_confirmar if MODO_TODO else [])
         insertados = 0
         for r in a_insertar:

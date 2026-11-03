@@ -33,6 +33,13 @@ PAGINAS = [
     "static/importar-masiva.html",
     "static/importar-recepcion.html",
     "static/preauditoria.html",
+    # La página nueva (/v2, 29-10-2026): sus llamadas viven en static/v2/.
+    "static/v2/v2-base.js",
+    "static/v2/v2-inicio.js",
+    # El calendario de las mesas, en «Conciliación» de la página de siempre.
+    "static/conciliacion-calendario.js",
+    "static/v2/v2-bandeja.js",
+    "static/v2/v2-pantallas.js",
 ]
 
 # api('/a/'+id+'/b', {...})  ·  fetch(`/a/${id}/b`)  ·  api("/a")

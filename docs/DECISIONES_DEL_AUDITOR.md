@@ -428,6 +428,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
   reemplaza en claude.ai. *(26-10-2026 · chat de ese día)*
   - *Lo propuso Claude* (falta que lo confirme): no viajan los frentes
     personales ni las notas de la red del hospital, y la ventana es de 30 días.
+- **G-38 · Claude trabaja solo: sin agentes ni flujos de trabajo.** Durante la
+  etapa 1 de la página nueva, Claude lanzó un flujo de varios revisores. Las
+  palabras de Yesid: «Detén el flujo de agentes. De aquí en adelante trabaja
+  solo, sin agentes ni flujos de trabajo, para no gastar tanto cupo». → *Sin
+  preguntar:* Claude no lanza subagentes ni flujos de trabajo. La revisión y
+  las pruebas las hace él mismo en el chat. Si un trabajo de verdad lo
+  necesitara, primero lo propone con su costo (G-24) y espera la orden.
+  *(29-10-2026 · chat de ese día)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1397,6 +1405,20 @@ fue precisando. Lo propio de cada entidad está en su frente.
   Vuelven como una ronda nueva, sin gastar el cupo de 3 devoluciones. En las demás
   entidades, una factura radicada no se mueve. → *Sin preguntar:* aplicarlo así.
   *(25-08-2026 · `BITACORA.md:22786-22806`)*
+  - **El envío del ADRES no tiene tope de cargas.** Tenía 60 envíos del
+    ADRES, de una factura cada uno, cargados en los mismos tres oficios, y no
+    se dejaban volver a cargar: «no me deja cargarlas mas de 3 veces y
+    necesito cargalas nuevamente». A la pregunta de cómo resolverlo escogió
+    «ADRES sin tope de cargas (Recomendado)». → *Sin preguntar:* el envío del
+    ADRES se vuelve a cargar cada vez que el ADRES devuelva el paquete. El
+    tope de 3 devoluciones por factura sigue igual, y las demás entidades
+    siguen con 3 cargas por envío. *(29-10-2026 · chat de ese día;
+    `app/services/preauditoria_service.py`, `envio_sin_tope_de_cargas`)*
+    - **Lo propuso Claude** (falta que lo confirme): un envío que mezcla
+      facturas del ADRES con las de otra entidad se queda con el tope de 3.
+      No cuentan las filas rezagadas de un cargue anterior de la Radicación,
+      y el aviso nombra las facturas de la otra entidad. *(29-10-2026,
+      revisión del cambio)*
 - **AD-16 · El Excel que exporta el paquete.** La Hoja1 lleva las 26 columnas de
   la macro, con el encabezado en la fila 1. Las hojas de informe van antes, con
   «CÓMO LEER» de primera. El GESTOR sale del rastro del sistema y nunca se
@@ -1531,6 +1553,53 @@ fue precisando. Lo propio de cada entidad está en su frente.
   o el botón, que desde el 28-10 reconoce la liquidación por su texto. Los
   códigos de glosa y el SOAT en los procedimientos están pendientes (P-124).
   *(28-10-2026 · chat de ese día)*
+- **OT-08 · SIIFA: las glosas de EPS SURA formuladas en marzo y subidas a SIIFA
+  el 07-10 van como dijo la clínica.** Son 37: 7 de Girón ($127.950,
+  formuladas el 02-03-2026) y 30 de Socorro ($27.929.622, entre ellas la de
+  la factura DHMB1034921, cuyo texto la clínica cambió el 22-10). Van con el
+  código y el texto que puso cada clínica, y no con RE9502 por extemporáneas.
+  En Girón son RE9602 en las de tarifa y RE9901 en las SO6101. En Socorro es
+  RE9901: el 23-10, el archivo de la clínica (`OCT_SOCORRO_22102026_1.xlsx`)
+  traía RE9901 en las 3.557 glosas. → *Sin preguntar:* estas 37 se cargan
+  así. Si otra EPS sube tarde a SIIFA otra tanda, la decisión no se extiende
+  sola: se aparta sin código y se pregunta antes de cargar. *(27-10-2026 ·
+  chat. La pregunta, sobre las 7 de Girón, fue: «Es la misma pregunta que las
+  30 de Socorro: ¿van como dijo la clínica, o con RE9502 (extemporánea)?
+  Vencen el 29-10, pasado mañana. Si van como dijo la clínica, ya están
+  listas: [comando de Girón]». Respondió: «van como dijo la clínica». Que
+  valga también para las 30 de Socorro lo leyó Claude de esa pregunta, y se
+  le avisó al entregar los comandos.)*
+  - **28-10-2026, HUS.** Había 76 glosas y devoluciones que Salud Mía, EPS
+    SURA, la AIC y FAMISANAR subieron a SIIFA entre 33 y 150 días hábiles
+    después de formularlas. El hospital ya las había respondido en Dinámica.
+    Se le preguntó «¿Cómo van a SIIFA?» y escogió «Como en Dinámica»: con el
+    código, el texto y la fecha de Dinámica.
+  - Sobre 9 de FAMISANAR con 19 y 20 días hábiles escogió «Sí, van con las
+    71».
+  - El límite de 20 días hábiles para llamar «tarde» una subida a SIIFA lo
+    propuso Claude, y Yesid no lo ha fijado como regla.
+
+  → *Sin preguntar:* estas 85 se cargan así. Una tanda nueva se sigue
+  preguntando. *(28-10-2026 · chat, preguntas con opciones)*
+
+- **OT-09 · CLINICA CHICAMOCHA: MASIVO de trámites con una sola respuesta.**
+  Yesid: «trabajemos este excel como se han trabajado los archivos de tramite
+  de objeciones que le enviamos al ing como los de coosalud, que la fecha de
+  objeccion quede del 02/10/2026 codigo de la glosa RE9901 y motivo de la glosa
+  es pues que ESE HUS NO ACEPTA GLOSA.... Y LE COLCAS EL CAUSAL».
+  - Decidido por él: el formato del MASIVO de COOSALUD (CO-26, CO-27 y el
+    correo de CO-30), RE9901 en todos los renglones y la observación «ESE HUS
+    NO ACEPTA GLOSA» con la causal.
+  - *Lo propuso Claude, falta que lo confirme:*
+    - la fecha que dio va en FECHA DE CARGUE, porque las 34 columnas del
+      export, FechaObjecion incluida, van tal cual (CO-26);
+    - «el causal» es el código y el nombre del concepto de DGH («TA0801 - LOS
+      CARGOS POR APOYO…»);
+    - el valor aceptado es 0, porque RE9901 es no aceptar.
+  - → *Sin preguntar:* `py tools\masivo_tramites_dgh.py --export "<export de
+    SEGUIMIENTO>" --entidad "<ENTIDAD>" --fecha-cargue DD/MM/AAAA` (PowerShell,
+    sesión normal, desde `C:\motor-glosas\repo`). *(28-10-2026 · chat de ese
+    día)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -2097,6 +2166,18 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     tampoco cambie si la regla de la frase cambia otra vez, y que en una mesa
     cerrada no se pueda cambiar el tipo de entidad (EPS o aseguradora). Así lo
     hace hoy el motor.
+- **MC-23 · El PDF del acta no sale «montado».** Yesid mandó el PDF del acta
+  Nº 899 (68 glosas), en el que el encabezado azul salía otra vez a mitad de
+  hoja y la glosa siguiente quedaba partida entre dos hojas. Sus palabras:
+  «arreglar en el motor que cuando descargue un pdf no me salgan montados».
+  → *Sin preguntar:* el encabezado sale una sola vez, arriba de cada hoja, y
+  una glosa no queda repartida entre dos hojas. *(22-10-2026 · chat de ese
+  día; `app/services/acta_conciliacion_pdf.py`)*
+  - **Lo propuso Claude** (falta que lo confirme): una glosa más alta que una
+    hoja entera sí se parte, porque es la única forma de que salga. Se alinea
+    arriba y deja por lo menos unos tres renglones a cada lado del corte. La
+    misma tabla se usa en el oficio de devolución (PA-01) y en la evidencia
+    del ADRES (`app/services/tabla_pdf_entre_hojas.py`).
 
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 
@@ -2799,11 +2880,316 @@ preguntarle a los PDF (MP-09).
   PDF del oficio, que sacaba la segunda cortada («… [texto recortado: 84 letras
   más en el sistema]»). Sus palabras: «pero el pdf me lo saca asi pero no es
   mucho y la idea es que salga todo». → *Sin preguntar:* la observación sale
-  entera, y si una factura no cabe en la hoja, sigue en la siguiente.
-  *(21-10-2026 · chat de ese día; `app/services/oficio_devolucion_pdf.py`)*
-  - **Lo propuso Claude** (falta que lo confirme): solo un dato absurdo, de más
-    de 20.000 letras en una sola factura (unas ocho hojas), se recorta, y el
-    oficio lo dice.
+  entera. *(21-10-2026 · chat de ese día; `app/services/oficio_devolucion_pdf.py`)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - una factura más alta que una hoja sigue en la hoja siguiente; en la
+      continuación sale solo el resto de la observación, sin el número de
+      factura. Una factura que cabe en una hoja no se parte: pasa entera;
+    - solo se recorta una factura cuyas observaciones juntas pasan de 20.000
+      letras (unas once hojas, medido con texto en mayúsculas), y el oficio lo
+      dice.
+
+### 5.10 Página nueva (`/v2`)
+
+Plan: `docs/PLAN_NUEVO_ESQUEMA_PAGINA.md`. Lo pendiente de este frente está en
+la sección 7, «Página nueva».
+
+- **PN-01 · El plan arranca, con todas sus etapas.** Sus palabras: «arranca la
+  etapa 1 del plan Y TODAS LAS DEMAS». → *Sin preguntar:* se construye en
+  `/v2`, en el orden del plan (armazón e Inicio, calendario, bandeja, demás
+  pantallas). La página de siempre no se cambia sin su orden (P-152).
+  *(29-10-2026 · chat de ese día; resuelve P-144)*
+- **PN-02 · El aspecto es el de las maquetas de Google Stitch.** Sus palabras:
+  «el diseño de Stitch quedó en docs/diseno_stitch_2026-10-29/ (10 pantallas
+  con su foto, su HTML y DESIGN.md). Trae lo último de motor-glosas y sigue
+  ese diseño». → *Sin preguntar:* cada pantalla de `/v2` se arma con la forma,
+  los colores y las letras de su maqueta. Las cifras y los textos los pone el
+  motor: los de la maqueta son de ejemplo y algunos no son ciertos (lo dice el
+  `README.md` de esa carpeta). *(29-10-2026 · chat de ese día; PR #1036)*
+- **PN-03 · Después de cada etapa se para y se muestran las fotos.** Sus
+  palabras: «Al terminar cada etapa, para y muéstrame las fotos antes de seguir
+  con la siguiente». → *Sin preguntar:* al cerrar una etapa se le muestran las
+  fotos de la página (claro, oscuro, temas de temporada, celular) y no se
+  empieza la siguiente hasta que él diga. *(29-10-2026 · chat de ese día)*
+- **PN-04 · La página nueva no quita botones.** Lo dijo al ver la bandeja de
+  `/v2`: «no queremos quitar botones o cosas que son importantes y que hoy por
+  hoy se usan en gran manera la idea de esta implementacion es hacer el
+  programa mas dinamico mas premiun». → *Sin preguntar:* cada pantalla de
+  `/v2` lleva todas las acciones de su equivalente en la página de siempre. Si
+  una no está todavía en `/v2`, abre la página de siempre (↗).
+  *(29-10-2026 · chat de ese día)*
+  - *Lo propuso Claude* (falta que lo confirme):
+    - «Radicación y plazos» y el «Validador RIPS» vuelven al menú, aunque la
+      maqueta no los trae;
+    - la ficha de la bandeja lleva las acciones de «Mis glosas»; volver a
+      escribir el escrito se hace en «Analizar» (`/?responder=<id>`), no desde
+      la bandeja, para no llamar a la IA sin sus opciones.
+- **PN-05 · La ficha muestra el PDF que se necesita.** Sus palabras: «aca me
+  saco todos pero todos los soportes, en el ejemplo esta mejor esplicado y
+  solo saca el pdf que se necesita». → *Sin preguntar:* arriba van los
+  soportes que cita el escrito, con su página, y los del tipo que pide la
+  causal (`catalogo_glosas.soportes_que_pide`). Los demás PDF de la factura
+  quedan plegados y un archivo repetido en el índice sale una sola vez.
+  *(29-10-2026 · chat de ese día; `app/services/bandeja_glosas.py`, `soportes_de`)*
+- **PN-06 · La maqueta es un apoyo, no un molde.** Sus palabras: «la maqueta
+  como su nombre lo dice es un pie de apoyo para nosotros implementar una buena
+  mejora y version en nuestro sistema aprovechar los plugins que tenemos como
+  frontend-design que nos ayuden a el diseño». → *Sin preguntar:* se toma de
+  la maqueta la idea y el orden. El diseño se trabaja con la guía
+  `frontend-design`, sin copiar textos de ejemplo ni funciones que el motor
+  no tiene. *(29-10-2026 · chat de ese día)*
+- **PN-07 · Las glosas van a tener fechas.** Claude preguntó qué plazo vale
+  para una glosa sin fecha de recepción ni de radicación. Respuesta: «el
+  plazo todas tendrian fechas ya que despues de esto voy a empezar a subir el
+  excel de recepcion este excel siempre traera fechas». → *Sin preguntar:* no
+  se inventa una regla para las glosas sin fecha. Las fechas llegan con el
+  Excel de recepción. *(29-10-2026 · chat de ese día)*
+
+Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
+(«listo vamos por partes»), con las fotos de `/v2` en el PC.
+
+- **PN-08 · Inicio saluda al gestor y pone lo más importante.** Sus palabras:
+  «quisiera que aca se salude al gestor y que tenga cosas mas importes». →
+  *Sin preguntar:* Inicio abre con «Buenos días / Buenas tardes, <nombre>».
+  - *Lo propuso Claude* (falta que lo confirme): debajo va «Lo primero de
+    hoy», en este orden: lo que vence hoy o ya se venció, las mesas de hoy,
+    los escritos «No listo», las ratificadas que esperan la mesa, lo que vence
+    en 3 días hábiles y lo listo para radicar. Cada renglón abre la bandeja
+    ya filtrada (la pestaña «Ratificadas» es nueva).
+  *(29-10-2026 · chat de ese día)*
+- **PN-09 · El escrito clínico dice dónde está la prueba; el de tarifas y
+  cobertura, no.** Sus palabras: «no es lo mismo decir segun ley se anexa
+  soporte a decir segun el folio x de la pagina x el servicio x fue realizado
+  por el doct@r x como lo muestra su trazabilidad […] en casos de tarifas (TA)
+  pienso que no es necesario que me nombre pacientes ni nada puesto que aca es
+  meramete cosas contractuales […] en cobertura (CO) es mas de lo mismo el
+  hospital universitario es un hospital de 3 - 4 nivel el cual tiene un
+  amplio catalogo de servicio incluidos en el plan de beneficios de salud». →
+  *Sin preguntar:*
+  - en las causales clínicas (CL, SO, AU, FA…) el escrito nombra el
+    documento, el folio o la página, el servicio y quién lo hizo. El motor ya
+    se lo pide a la IA cuando tiene el mapa de folios del auditor forense; el
+    escrito de su foto (HUS0000538275) salió el 28-09 sin ese mapa, porque no
+    respondió ninguna IA que lee PDF (bitácora de ese día);
+  - en las glosas que son solo de tarifas o de cobertura no se lee el mapa
+    de folios ni hace falta nombrar al paciente: se defienden con el
+    contrato, la tarifa y el plan;
+  - en cobertura, el escrito puede decir que el HUS es de tercer y cuarto
+    nivel de complejidad, con un amplio portafolio de servicios.
+  - *Lo propuso Claude:*
+    - la ficha de la bandeja avisa cuando el escrito de una causal clínica
+      no da el folio ni la página, con «Volver a escribirlo en Analizar». Es
+      un aviso, no un freno (P-155);
+    - si el gestor sube PDF a mano en una de tarifas, esos sí se leen;
+    - con la Policía el escrito dice solo el nivel de complejidad y no afirma
+      qué incluye su plan (MG-11). La frase «incluidos en el plan de
+      beneficios» no se agregó: el módulo de cobertura ya argumenta la
+      inclusión en el plan y las exclusiones taxativas.
+  *(29-10-2026 · chat de ese día · `app/api/routers/analizar.py`,
+  `app/services/catalogo_glosas.py`, `glosa_ia_prompts.py`, módulo CO)*
+- **PN-10 · El nombre del paciente sale de la factura.** Sus palabras: «el
+  nombre del paciente y el servicio sigue si traerlos». La hoja de recepción
+  no trae el nombre (la glosa queda con «N/A»). → *Sin preguntar:* la ficha
+  lo lee de la factura (FEV) que está en Y:, con el lector del bot de
+  devoluciones (probado con las 1.569 facturas reales del 06-10-2026).
+  - *Lo propuso Claude:* el nombre leído se guarda en la glosa (P-153). Solo
+    lo ve y lo pide quien ve al paciente (E00), y queda en la auditoría.
+  *(29-10-2026 · chat de ese día)*
+- **PN-11 · Radicación y plazos muestra lo radicado en Y: y en qué se
+  convirtió.** Sus palabras: «seria bueno es colocar esos datos y que se vea
+  que se ha radicado que soporte se han enviado y de eso que se convierte en
+  glosas asi llevamos un control muy bueno de calidad». → *Sin preguntar:* la
+  pantalla trae las cifras del informe de lo radicado en Y: (las mismas de su
+  Excel): radicadas → glosadas → ratificadas → devueltas, la calidad de los
+  soportes, las causales que más llegan y las tablas por entidad, por quién
+  radicó y por mes. Lo que sigue de ese pedido, que el motor aprenda de las
+  ratificadas qué contestar, es P-154. *(29-10-2026 · chat de ese día)*
+- **PN-12 · El calendario de las mesas vive en «Conciliación».** Sus
+  palabras: «tenemos una buena implementacion de el calendario pero me
+  gustaria que fuera mas como el ejemplo […] ya tenemos la pagina de
+  conciliaciones que es donde se hacen las mesas, me gustaria que esta parte
+  estuviera alla, asi de esta manera optimizamos la pagina y colocamos todo
+  donde debe ir sin tener paginas por aparte». → *Sin preguntar:* el
+  calendario va arriba en la pestaña «Conciliación» de la página de siempre,
+  con la forma de la maqueta, y en `/v2` «Conciliaciones» abre esa pestaña.
+  No hay calendario aparte. *(29-10-2026 · chat de ese día ·
+  `static/conciliacion-calendario.js`)*
+- **PN-13 · La pre-auditoría, en su página.** Sus palabras: «igual la pagina
+  de preauditoria». → *Sin preguntar:* `/v2` no tiene pantalla de
+  pre-auditoría aparte: el menú abre `/preauditoria`.
+  - *Lo propuso Claude:* las cifras que mostraba `/v2` (pendientes, listas,
+    devueltas con su tasa, lo que Facturación no ha radicado, el semáforo de
+    los oficios y los RIPS de 90 días) van arriba de `/preauditoria`, con las
+    tarjetas de la maqueta. Rehacer la página como la maqueta es P-156.
+  *(29-10-2026 · chat de ese día)*
+- **PN-14 · `/v2` lleva los logos de la página de siempre.** Sus palabras:
+  «recuerda en la v2 colocar logos y demas que ya tenemos en la v1 antes de
+  fusionar todo esto para ir viendo como se ve». → *Sin preguntar:* el logo
+  del HUS (`static/logo.png`), el de SINAC (`static/sinac-logo.png`) y la
+  marca «SINAC●» van en `/v2` donde los pone la página de siempre. Los
+  archivos de los logos no se tocan. *(29-10-2026 · chat de ese día)*
+- **PN-15 · El ingreso de `/v2` es como el de la maqueta.** Sus palabras:
+  «este inicio o me gusta nada todo plano y sin anda de brillo, porque el del
+  ejemplo creo yo que es mas completo». → *Sin preguntar:* el ingreso tiene el
+  panel oscuro con la marca y lo que hace el motor, y la tarjeta para entrar,
+  como la maqueta `pantalla_de_ingreso_motor_de_glosas_ia`. Los textos son
+  ciertos: de la maqueta no se copia el perfil de demostración, la versión ni
+  el «Servidor seguro institucional». Los temas de temporada lo disfrazan
+  como al de la página de siempre. *(29-10-2026 · chat de ese día)*
+- **PN-16 · «Mi día», «Mi desempeño» e «Inteligencia» se abren desde
+  «Expediente».** Sus palabras, con los tres botones del menú de la página de
+  siempre: «estos apartados me gustaria quitarlos o unificarlos en el boton que
+  dice EXPEDIENTE porque veo que son cosas que no me aportan nada y si me
+  llenan todo». → *Sin preguntar:* para coordinación y administración salen
+  del menú, y «Expediente» los ofrece arriba («También desde aquí»). No se
+  borra ninguna pantalla.
+  - *Lo propuso Claude:* «Expediente» es solo de coordinación, y su decisión
+    del 06-10 («6 arriba, el resto plegado») deja «Mi día» entre las seis
+    pantallas de todos los días del gestor. Por eso al gestor no se le quitan
+    «Mi día» ni «Mi desempeño» (P-157).
+  *(29-10-2026 · chat de ese día · `static/index.html`, `data-en-expediente`)*
+- **PN-17 · La página nueva es la principal.** Sus palabras: «SIGUE CON TODO
+  PRIMERO EMPIEZA CON LO QUE CREAS MAS IMPORTANTE Y EMPIEZA CON LA FUSION DE V2
+  A LA PAGINA PRINCIPAL». Resuelve P-152. → *Sin preguntar:* `/` abre la
+  página nueva y la de siempre queda en `/clasica`, con todas sus pantallas.
+  - *Lo propuso Claude:*
+    - lo que el menú nuevo todavía no trae está en «Más herramientas» (↗ a
+      `/clasica`). Cada quien ve allí lo mismo que en la de siempre, para no
+      quitar ningún botón (PN-04);
+    - los enlaces y marcadores viejos (`/#analizar`, `/?tab=…`,
+      `/?responder=…`, el acceso directo del celular) llegan a `/clasica`;
+    - la de siempre tiene un botón «← Página principal»;
+    - `/v2` sigue abriendo la página nueva.
+  *(29-10-2026 · chat de ese día · `app/api/routers/pwa.py`, `static/v2/v2-base.js`)*
+  - *30-10-2026:* lo de «Más herramientas» y los enlaces viejos ya no salen a
+    `/clasica`: se abren dentro de la principal (PN-18).
+- **PN-18 · Una sola página: nada se sale.** Sus palabras, con la página nueva
+  abierta: «no quiero que si le doy analizar glosa se salga y me lleve a otro
+  lado quiero una fusion, union todo en una sola pagina la unica que van a
+  otras paginas son PREAUDITORIA Y IMPORTAR RECEPCION ESTA ULTIMA ME GUSTARIA
+  FUSIONARLA, UNIFICARLA Y QUE SE VEA MEJOR TODO EN UNA SOLA PAGINA». → *Sin
+  preguntar:* todo se abre dentro de la página principal (`/`), con su menú y
+  su barra de arriba:
+  - Analizar glosa, Conciliaciones, Objeciones DGH, Contratos, Normatividad,
+    Configuración y todo lo de «Más herramientas»;
+  - la importación de la recepción, con el aspecto de la página nueva.
+  La pre-auditoría sigue en su página (PN-13).
+  - *Lo propuso Claude:*
+    - **Cómo se unen.** Las pantallas que la página nueva todavía no tiene
+      propias se muestran dentro de ella, en un marco, con su mismo código.
+      Así no se pierde ningún botón ni ningún aviso de los que él fue pidiendo
+      (PN-04): la recepción sola tiene once pruebas. Se van rehaciendo propias
+      una por una.
+    - **Lo que se quita adentro.** Se esconde lo repetido: la marca, el
+      usuario, el modo oscuro, «Salir» y el menú. Las herramientas de la barra
+      se quedan, en una barra delgada: notificaciones, lo urgente, «Pregúntele
+      al motor», tareas, sugerencias, la nota privada, el progreso, el buscador
+      de acciones y los atajos.
+    - **Las cabeceras.** Solo `/clasica` y `/importar-recepcion` se dejan meter
+      en un marco, y solo del mismo motor (`SAMEORIGIN`); todo lo demás sigue
+      con `DENY`.
+    - **Lo que se conserva.** `/clasica` y `/importar-recepcion` abiertas solas
+      siguen funcionando: «Página de siempre» y los marcadores viejos.
+  *(30-10-2026 · chat de ese día · `static/embebida.js`, `static/v2/v2-embebidas.js`)*
+  - *30-10-2026, más tarde:* ya no se conserva. Solas no abren (PN-20).
+- **PN-19 · Arriba en el menú, solo las del día a día.** Sus palabras, con la
+  foto del menú: «DEJAR ACA LAS MAS IMPORTANTES». Se le preguntó cuáles, y
+  escogió «las del día a día». → *Sin preguntar:* el menú de la izquierda lleva,
+  en este orden:
+  - Inicio, Bandeja de glosas, Radicación y plazos, Analizar glosa;
+  - Conciliaciones, Objeciones DGH, Pre-auditoría;
+  - Importar recepción (solo coordinación) e Informes.
+
+  Validador RIPS, Contratos y tarifas, Normatividad y Configuración bajan a
+  «Más herramientas», a un clic. No se borra ninguna, y cada quien las ve como
+  antes: el gestor ve las tres primeras, y Configuración es de coordinación.
+  *(30-10-2026 · chat de ese día · `static/v2.html`, `static/v2/v2-base.js`)*
+  - *30-10-2026, más tarde:* Glosas ADRES y Normatividad suben al menú (PN-20).
+- **PN-20 · Una sola página, y no más.** Sus palabras, ya desplegada la página
+  única: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE SALGA SOLO UNA, UNA Y NO
+  MAS QUE ESTE TODO MAS LO QUE HEMOS IMPLEMENTADO». → *Sin preguntar:*
+  - **La página de siempre ya no se abre sola.** `/clasica` lleva a `/`, con lo
+    que traiga (`/clasica#vencimientos` abre Vencimientos dentro de la
+    principal).
+  - **La recepción tampoco.** `/importar-recepcion` lleva a
+    `/#/importar-recepcion`.
+  - **Se quita el botón «Página de siempre»** de la barra de arriba.
+
+  Lo de siempre sigue completo, dentro de la principal (PN-18). La
+  pre-auditoría sigue en su página (PN-13).
+
+  El mismo día, con la foto de dos botones y la del menú: «ME GUSTARIA QUE
+  ESTOS BOTONES ESTEN EN» (la frase llegó cortada; las fotos eran Glosas ADRES,
+  Normatividad (Res. 2284) y el menú de la izquierda). → *Sin preguntar:* los
+  dos van en el menú de la izquierda, y salen de «Más herramientas». Los ve
+  también el gestor, como antes.
+  - *Lo propuso Claude:*
+    - **El orden.** Glosas ADRES va debajo de Analizar glosa, y Normatividad
+      encima de Informes.
+    - **El ícono.** Glosas ADRES lleva un escudo y no el lápiz de la de
+      siempre, para no quedar con el mismo dibujo de Analizar glosa, justo
+      encima.
+    - **Para pruebas.** Las dos solas siguen abriendo con `?embebida=1`, que
+      es como las pide la principal para su marco. Nadie llega ahí con un
+      enlace.
+  *(30-10-2026 · chat de ese día · `app/api/routers/pwa.py`, `static/v2.html`)*
+- **PN-21 · El tema de temporada también adentro.** Sus palabras, con las
+  fotos de Analizar, la recepción, Objeciones y Conciliación: «en analizar
+  glosa se quita el tema de halloween». → *Sin preguntar:* las pantallas de
+  siempre que van dentro de la principal llevan el mismo tema que afuera.
+  Si afuera se quita, adentro también.
+  - *Lo propuso Claude:*
+    - **Lo que no se repite.** Adentro no van la luna, los murciélagos ni el
+      letrero de arriba, porque ya están en la cabecera de afuera.
+    - **Lo que no se guarda.** Adentro no se guarda nada en el navegador.
+    - **La recepción** no lleva tema todavía.
+  *(30-10-2026 · chat de ese día · `static/temas-festivos.js`, `static/index.html`)*
+- **PN-22 · La bandeja, corregida.** Sus palabras: «Revisé la bandeja.
+  Corrige: (1) el documento del paciente va oculto, menos los últimos 4
+  dígitos, en la lista y en la ficha; (2) los contadores Listas/No listas
+  sirven poco porque casi todo está "sin calificar": agrega una forma de
+  calificar en lote las que ya tienen escrito, sin llamar a la IA, y que "Sin
+  calificar" muestre su número; (3) "Vencen en ≤ 3 días" (1.972), las
+  "críticas" del Inicio (3151) y Vencimientos (3778) deben salir de una sola
+  regla; (4) "El escrito" aparece vacío: muestra el escrito guardado; (5)
+  "Código de respuesta: Sin dato": muéstralo o di dónde se escoge; (6) en la
+  lista, el nombre corto de la entidad». → *Sin preguntar:*
+  1. **El documento.** Sale con los últimos 4 dígitos, también el leído del
+     RIPS o de la factura. El motor lo tapa antes de mandarlo a la pantalla.
+  2. **Calificar en lote, sin IA.** Está en la pestaña «Sin calificar», que
+     ya trae su número.
+  3. **Una sola regla de vencimiento** para la bandeja, el Inicio,
+     Vencimientos, el aviso de Analizar y el saludo.
+  4. **El escrito guardado se lee en la ficha.**
+  5. **El código de respuesta.** Sale con su significado y de dónde salió.
+     Si no hay, la ficha dice dónde se pone: Analizar glosa.
+  6. **La lista** lleva el nombre corto de la entidad.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **La regla de vencimiento:**
+      - es la tabla del área que ya usaba Vencimientos: crítica a 2 días
+        hábiles o menos (VENCIMIENTOS_DIAS_CRITICA);
+      - cuenta también la glosa respondida que no se ha radicado en la EPS;
+      - no cuenta las duplicadas ocultas.
+
+      La bandeja usaba 3 días y dejaba por fuera la respondida. Por eso la
+      pestaña dice ahora «≤ 2 días». Si prefiere 3, se cambia ese valor y
+      cambian todas a la vez.
+    - **Lo que mira el lote.** Las marcas que el motor dejó en el escrito y
+      las citas de normas. No mira los folios contra los PDF: eso solo se ve
+      al analizar. La ficha avisa que se calificó en lote. Si la revisión de
+      citas no corre, la glosa queda sin calificar.
+    - **El escrito.** Si la glosa no lo tiene, sale el de sus conceptos o el de
+      la última versión guardada, y la ficha dice cuál es.
+      - *30-10-2026, más tarde:* primero salió en párrafos de texto, y Yesid:
+        «se daño el escrito vea comos sale todo feo». La tabla de arriba quedaba
+        partida renglón por renglón. → *Sin preguntar:* el escrito va con su
+        formato, en su marco, que toma el alto del escrito.
+    - **El código.** Si no está guardado, se lee del escrito, pero solo si es
+      un código del manual (RE9901, RE9502…).
+    - **La búsqueda.** Si la ficha abierta no está entre lo buscado, se abre
+      la primera de lo buscado. En la foto de Yesid, la lista mostraba la
+      HUS0000561312 y la ficha era la HUS0000542049.
+  *(30-10-2026 · chat de ese día · `app/services/bandeja_glosas.py`, `static/v2/v2-bandeja.js`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -3883,6 +4269,36 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   tanto:* se corrige y se avisa. *(28-10-2026 · lo propuso Claude · decide Yesid)*
   → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
 
+Las cuatro que siguen salieron el 28-10-2026 de la revisión de la batería de
+casos súper difíciles (`bitacora/2026-10-28_1614_bateria-de-casos-super-dificiles-de-la-ia.md`).
+En cada una, el motor le da a la IA dos órdenes que no caben juntas:
+
+- **P-140 · El art. 57 en una glosa de soportes a tiempo.** El módulo SO le
+  dice a la IA «si la glosa está dentro de términos, NO menciones el Art. 57».
+  La regla 8.septies le pide rebatir por su nombre toda norma que cite la
+  entidad. En D24 la entidad cita mal el art. 57 («cinco días calendario») para
+  amenazar con la aceptación tácita. ¿Se corrige el plazo (quince días
+  hábiles) o no se nombra el artículo? *Mientras tanto:* como está; la
+  batería no lo cuenta como falla. *(28-10-2026 · D24 · decide Yesid)*
+- **P-141 · El art. 168 en una urgencia de una ARL.** MG-09 dice que no vale
+  para las ARL, y MG-05 deja citar el 168 cuando la entidad nombra la urgencia.
+  El motor le dice a la ARL «VIENE AL CASO… puedes citarlo». Pero el caso B06
+  de la primera batería (una urgencia de POSITIVA) cuenta como falla que lo
+  cite. ¿Se cita en una urgencia de una ARL o no? *Mientras tanto:* el motor
+  como está y B06 como está; D03, la urgencia de ARL de la batería nueva, no lo
+  mide. *(28-10-2026 · revisión de la familia A · decide Yesid)*
+- **P-142 · El MIPRES: ¿exigible o adicional?** La lista del Anexo 1 que ve
+  la IA dice que lo que no figura en ella es un soporte adicional, que pedirlo
+  está prohibido (art. 21 del Decreto 4747) y que no se exige. El párrafo fijo
+  del MIPRES, que el motor pega si el escrito no lo nombra, dice que es un
+  soporte obligatorio. *Mientras tanto:* como está. *(28-10-2026 · D36 ·
+  decide Yesid)*
+- **P-143 · Un valor objetado negativo en «Analizar glosa».** «Valor objetado:
+  -$ 45.000» se analiza como si fueran $ 45.000, sin aviso. La importación de
+  la recepción sí avisa el negativo. ¿Se frena, se avisa o sigue así?
+  *Mientras tanto:* sigue así. *(28-10-2026 · revisión de la familia C ·
+  decide Yesid)*
+
 ### Mesa de conciliación
 
 - **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,
@@ -4468,3 +4884,113 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   después se carga el art. 8 al corpus. Aplicado el 29-10-2026 (MG-17, bitácora
   `2026-10-29_0814_…`): con el art. 8 cargado, la cita corregida pasa, la vieja
   sigue frenada y la paráfrasis «prohíbe fragmentar la atención» no se frena.*
+
+### Página nueva (`/v2`): bandeja, calendario de conciliaciones y aspecto de las maquetas
+
+Salen del plan del 29-10-2026 (`docs/PLAN_NUEVO_ESQUEMA_PAGINA.md`, sección 9),
+que se armó con lo que Yesid trajo ese día: las 10 maquetas y el cronograma de
+conciliaciones (`bitacora/2026-10-29_1016_…`). Todo lo de abajo lo propuso
+Claude; nada está aprobado.
+
+- **P-144 · ¿Arranca el plan, y en qué orden?** El plan propone una página
+  aparte (`/v2`), pantalla por pantalla, sin tocar la de hoy. El orden sería:
+  el armazón, el calendario, la bandeja, las demás pantallas y, al final, el
+  cambio de página. *Mientras tanto:* ese orden. *(29-10-2026 · plan, secciones
+  1 y 5 · decide Yesid)*
+  → *Yesid, 29-10-2026: «arranca la etapa 1 del plan Y TODAS LAS DEMAS». Pasó a
+  la sección 5.10 (PN-01), con PN-02 (el diseño de Stitch) y PN-03 (parar y
+  mostrar las fotos después de cada etapa).*
+- **P-145 · Calendario: ¿quién anota, cambia y quita mesas?** *Mientras
+  tanto:* lo hace AUDITOR o más, como en la mesa de conciliación de hoy, y el
+  VIEWER solo mira. Quitar no borra: la mesa queda con quién y cuándo, y se
+  recupera, como MC-09. *(29-10-2026 · plan, etapa 2 · decide Yesid)*
+- **P-146 · Calendario: los tipos y los estados de una mesa.** *Mientras
+  tanto:*
+  - los tipos son los del Excel: glosas, SOAT, cartera, devoluciones, covid y
+    circular 030, más «otro»;
+  - los estados son programada, realizada, reprogramada y cancelada.
+
+  *(29-10-2026 · plan, etapa 2 · decide Yesid)*
+- **P-147 · ¿El Excel del cronograma se sigue llevando?** *Mientras tanto:* el
+  calendario es la fuente, y «Bajar en Excel» lo entrega con la misma forma, una
+  hoja por mes. *(29-10-2026 · plan, etapa 2 · decide Yesid)*
+- **P-148 · Las mesas dudosas del Excel: ¿quién las revisa?** Son las 33 sin
+  tipo, la celda sin fecha y las entidades que no están en el catálogo.
+  *Mientras tanto:* entran al calendario marcadas «para revisar», con el
+  renglón original a la vista. *(29-10-2026 · plan, etapa 2 · decide Yesid)*
+- **P-149 · Bandeja: ¿qué ve cada uno al abrirla?** *Mientras tanto:* el
+  gestor ve lo suyo pendiente, ordenado por vencimiento, y coordinación ve
+  todo. *(29-10-2026 · plan, etapa 3 · decide Yesid)*
+- **P-150 · El PDF para volver a subir al portal: ¿completo o solo la página
+  citada?** *Mientras tanto:* completo, tal como está en Y: y con su nombre de
+  la Res. 2284 (por ejemplo `EPI_900006037_HUS549506.PDF`), abierto en la
+  página que cita el escrito. *(29-10-2026 · plan, etapa 3 · decide Yesid)*
+- **P-151 · El documento del paciente en la ficha.** El motor no lo guarda.
+  *Mientras tanto:* se lee del RIPS de la factura al abrir la ficha, sin
+  guardarlo, y si no hay RIPS dice «sin dato». *(29-10-2026 · plan, secciones
+  3.2 y 7 · decide Yesid)*
+- **P-152 · ¿Cuándo pasa `/v2` a ser la página principal?** *Mientras
+  tanto:* nunca sin su orden; la página de hoy sigue igual. *(29-10-2026 ·
+  plan, etapa 5 · decide Yesid)*
+  → *Yesid, 29-10-2026: «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL».
+  Pasó a la sección 5.10 (PN-17).*
+- **P-153 · ¿Se guarda en la glosa el nombre del paciente leído de la
+  factura?** Lo pidió como «el nombre del paciente […] sigue si traerlos»
+  (PN-10). *Mientras tanto:* sí, en el campo de siempre y solo si la glosa no
+  lo traía. Así la lista y la búsqueda lo tienen. *(29-10-2026 · chat · lo
+  propuso Claude · decide Yesid)*
+- **P-154 · Que el motor aprenda de las ratificadas qué contestar.** Sus
+  palabras, al pedir la radicación en pantalla: «yo subo el excel de lo que
+  llega de glosa, devoluciones y ratificadas y asi el motor lleva un control
+  exacto y sabe con precision que contestar para bajar el indice de
+  ratificacion y hasta incluso devoluciones». *Mientras tanto:* la pantalla
+  muestra cuánto se ratifica y se devuelve por entidad y por causal. Falta
+  cómo aprende el escrito: la propuesta es que, al responder una glosa de una
+  entidad y una causal que esa entidad ya ratificó, la IA reciba la respuesta
+  que se le ratificó y el motivo, para no repetirla. Cambia lo que escribe la
+  IA y cuesta probarlo con casos reales. *(29-10-2026 · chat · decide Yesid)*
+  → *Yesid, 29-10-2026: «SIGUE CON TODO». Primer paso, sin tocar lo que escribe
+  la IA: `tools\DIAGNOSTICO_RATIFICADAS.cmd` cuenta en el PC cuántas
+  ratificadas traen el motivo de la entidad y guardan el escrito que no le
+  bastó. Con esas cifras se arma lo que aprende el motor.*
+- **P-155 · El escrito clínico sin folio: ¿aviso o «No listo»?** *Mientras
+  tanto:* la ficha avisa y ofrece volver a escribirlo, pero el veredicto no
+  cambia. Con su orden, si el motor tenía los PDF de Y: y el escrito de una
+  causal clínica no da ni folio ni página, la IA tiene un segundo intento y,
+  si insiste, el escrito queda «No listo». *(29-10-2026 · chat · lo propuso
+  Claude · decide Yesid)*
+- **P-156 · ¿La pre-auditoría se rehace como su maqueta?** La maqueta
+  `pre_auditor_a_motor_de_glosas_ia` muestra otra cosa: un lote de facturas
+  con sus hallazgos, una ficha por factura con el extracto del soporte y
+  «Marcar como corregida». Eso se parece más a la pre-auditoría concurrente
+  del motor que a la de los oficios. *Mientras tanto:* solo las cifras arriba
+  de `/preauditoria` (PN-13), sin tocar su trabajo con los oficios.
+  *(29-10-2026 · chat · decide Yesid)*
+- **P-158 · El PDF radicable del escrito: ¿quién lo baja y con qué nombre?**
+  *Hallado el 29-10-2026, comprobado en el código.*
+  - `/glosas/{id}/dictamen.pdf` lo baja cualquier usuario con sesión, incluido
+    el de consulta (VIEWER) y el gestor de una glosa que no es suya.
+  - El PDF imprime el nombre completo del paciente
+    (`app/services/dictamen_pdf.py`), aunque en las listas ese nombre se le
+    tapa con iniciales a quien no le corresponde (regla E00, Ley 1581).
+  - La descarga no queda en la auditoría.
+
+  *Propuesta (lo propuso Claude):* quien no ve al paciente baja el PDF con las
+  iniciales, y cada descarga queda en la auditoría. *Mientras tanto:* sigue
+  como está; no se cambia sin su orden. *(29-10-2026 · chat · decide Yesid)*
+- **P-159 · Los PDF de Y: (historia clínica, epicrisis): ¿quién los abre?**
+  *Hallado el 29-10-2026, comprobado en el código.*
+  - `/soportes-auto/archivo` y la lista `/soportes-auto/factura/{numero}`
+    los abre cualquier usuario con sesión, incluido el de consulta.
+  - Cada apertura sí queda en la auditoría (VER_SOPORTE_FACTURA).
+  - El gestor los necesita también para glosas que todavía no tiene asignadas,
+    por ejemplo al analizar una nueva.
+
+  *Propuesta (lo propuso Claude):* el usuario de consulta (VIEWER) no los
+  abre, y gestores y coordinación siguen igual, con la auditoría. *Mientras
+  tanto:* sigue como está. *(29-10-2026 · chat · decide Yesid)*
+- **P-157 · ¿Al gestor también se le quitan «Mi día» y «Mi desempeño»?** Él no
+  tiene «Expediente», así que perdería esas pantallas. Además, «Mi día» es una
+  de sus seis pantallas de todos los días (decisión del 06-10). *Mientras
+  tanto:* el gestor las sigue viendo en su menú. *(29-10-2026 · chat · decide
+  Yesid)*

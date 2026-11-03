@@ -484,3 +484,27 @@ def test_la_hoja_resumen_trae_el_total_y_explica_el_valor(tmp_path):
     total = next(v for v in valores if v[0] == "TOTAL")
     assert total[2:6] == [4, 2, 1, 1_000_500]
     assert any("una sola vez" in str(v[0]) for v in valores)
+
+
+def test_la_nota_del_resumen_dice_que_trae_solo_lo_pendiente(tmp_path):
+    """Con --sin-respuesta el informe trae solo lo pendiente; la nota decía «TODO»."""
+    filas = [_fila("HUS1", "GLOSA", 500, "NO")]
+    for f in filas:
+        f.setdefault("id_seguimiento_factura_glosa", id(f))
+    ruta = tmp_path / "pendientes.xlsx"
+
+    rep.escribir_xlsx(filas, ruta, rep.alcance(True, None, None, None))
+
+    from openpyxl import load_workbook
+
+    notas = [str(f[0].value) for f in load_workbook(ruta)["RESUMEN"].iter_rows() if f[0].value]
+    nota = next(n for n in notas if "una sola vez" in n)
+    assert "SIN responder" in nota
+    assert "respondido y sin responder" not in nota
+
+
+def test_la_nota_del_resumen_dice_las_fechas_y_la_factura():
+    assert rep.alcance(False, None, None, None).startswith("Es TODO lo que SIIFA tiene registrado")
+    assert "entre 2026-10-01 y hoy" in rep.alcance(True, "2026-10-01", None, None)
+    assert "de la factura HUS1" in rep.alcance(False, None, None, "HUS1")
+    assert "no solo lo del mes" not in rep.alcance(False, None, None, "HUS1")

@@ -131,6 +131,25 @@ class GlosaRecord(Base):
     valor_nota_credito = Column(Float, default=0.0)
     nota_credito_observacion = Column(Text, nullable=True)
 
+    # El veredicto del motor sobre el escrito (29-10-2026, plan de la página
+    # nueva, paso 3.1). Hasta hoy el LISTO / NO LISTO solo existía mientras se
+    # analizaba (bitácora del 06-10: «el motor no guarda si el escrito salió NO
+    # LISTO»). Se guarda al analizar, re-analizar y en el lote, junto con la
+    # huella del escrito que se calificó: si después el escrito cambia por
+    # cualquier camino (a mano, una versión, el texto fijo), la huella ya no
+    # coincide y la pantalla dice que hay que volver a calificarlo, en vez de
+    # mostrar un LISTO viejo. Es un dato: no cambia ningún escrito.
+    veredicto_radicar = Column(String(12), nullable=True)  # LISTO o NO_LISTO
+    veredicto_motivos = Column(Text, nullable=True)  # JSON: los motivos del NO LISTO
+    veredicto_faltan = Column(Text, nullable=True)  # JSON: lo que se completa antes de radicar
+    veredicto_soportes = Column(Text, nullable=True)  # JSON: SoportesCitados (MP-13)
+    veredicto_en = Column(DateTime(timezone=True), nullable=True)
+    veredicto_huella = Column(String(64), nullable=True)  # sha256 del escrito calificado
+    # 30-10-2026: cómo se calificó. Vacío = al analizar (con todo lo que el
+    # motor leyó); «LOTE_SIN_IA» = después, sobre el escrito guardado, sin IA
+    # y sin los PDF (`veredicto_guardado.calificar_sin_ia`).
+    veredicto_origen = Column(String(20), nullable=True)
+
     __table_args__ = (
         Index("ix_historial_alertas", "dias_restantes", "estado"),
         Index("ix_historial_auditor", "auditor_email"),
@@ -1369,9 +1388,10 @@ class EnvioCargadoRecord(Base):
     Al escribir un envío se inserta aquí; si ya existe PARA ESE OFICIO
     (único por envío + oficio), se responde "El envío ya fue cargado" y NO
     se recrean facturas. El mismo envío SÍ puede cargarse en oficios
-    posteriores — hasta MAX_OFICIOS_POR_ENVIO en total — porque facturación
-    reenvía las subsanaciones con el mismo número de envío (caso real
-    30-07-2026); la recarga solo reingresa las facturas devueltas.
+    posteriores — hasta MAX_OFICIOS_POR_ENVIO en total, salvo el del ADRES,
+    que no tiene tope (29-10-2026) — porque facturación reenvía las
+    subsanaciones con el mismo número de envío (caso real 30-07-2026); la
+    recarga solo reingresa las facturas devueltas.
     """
 
     __tablename__ = "preaud_envios_cargados"
@@ -2133,3 +2153,100 @@ class MesaLineaRecord(Base):
             - (self.ratificado or 0.0),
             2,
         )
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# CALENDARIO DE CONCILIACIONES (29-10-2026)
+#
+# Yesid, 29-10-2026: «colocar un calendario en conciliaciones pero grande
+# dinamico donde coloquen los datos de la conciliacion y hasta el link para no
+# perder nada», y «se van armando mes a mes cada vez que sale una
+# concilicion». Plan: docs/PLAN_NUEVO_ESQUEMA_PAGINA.md, etapa 2.
+#
+# Hasta ahora las mesas se anotaban en un Excel con una hoja por mes
+# (CRONOGRAMA_DE_CONCILIACIONES_2026.xlsx): un renglón «ENTIDAD - tipo -
+# responsable» por mesa, sin hora, enlace, valor, estado ni acta.
+#
+# Una mesa programada NO es el acta (`mesas_conciliacion`): el acta nace el
+# día de la mesa, cuando se carga la hoja de trabajo, y muchas mesas del
+# cronograma (SOAT, cartera, devoluciones) nunca pasan por ella. Por eso esta
+# tabla es aparte y se une al acta con `mesa_id` cuando la hay.
+# ═══════════════════════════════════════════════════════════════════════
+
+#: Los tipos del cronograma (P-146, lo propuso Claude): los seis que trae el
+#: Excel de 2026 y «OTRO». Vacío quiere decir «sin tipo escrito».
+AGENDA_TIPOS: tuple[str, ...] = (
+    "GLOSAS",
+    "SOAT",
+    "CARTERA",
+    "DEVOLUCIONES",
+    "COVID",
+    "CIRCULAR_030",
+    "OTRO",
+)
+#: Los estados de una mesa programada (P-146, lo propuso Claude).
+AGENDA_ESTADOS: tuple[str, ...] = ("PROGRAMADA", "REALIZADA", "REPROGRAMADA", "CANCELADA")
+
+
+class AgendaConciliacionRecord(Base):
+    """Una mesa de conciliación anotada en el calendario."""
+
+    __tablename__ = "agenda_conciliaciones"
+
+    id = Column(Integer, primary_key=True, index=True)
+    # La fecha va como texto «AAAA-MM-DD», y las horas como «HH:MM». Así no
+    # se corren de día con la zona horaria: la medianoche de Greenwich todavía
+    # es el día anterior en Bogotá.
+    fecha = Column(String(10), nullable=False, index=True)
+    hora_inicio = Column(String(5))
+    hora_fin = Column(String(5))
+    entidad = Column(String(300), nullable=False, index=True)
+    nit = Column(String(30))
+    tipo = Column(String(20), index=True)
+    responsable = Column(String(200), index=True)
+    modalidad = Column(String(20))  # VIRTUAL o PRESENCIAL
+    enlace = Column(String(1000))  # solo http:// o https://
+    lugar = Column(String(300))
+    valor = Column(Float)  # lo que se va a conciliar, si se sabe
+    estado = Column(String(20), default="PROGRAMADA", index=True)
+    notas = Column(Text)
+    # El acta de esta mesa (`mesas_conciliacion.id`), cuando ya se armó.
+    mesa_id = Column(Integer, index=True)
+
+    # De dónde salió: «MANUAL» (anotada en la pantalla) o «EXCEL» (cargada del
+    # cronograma), con la hoja y la celda y el renglón tal como estaba escrito.
+    origen = Column(String(20), default="MANUAL")
+    origen_detalle = Column(String(300))
+    texto_original = Column(Text)
+    # Para que cargar el mismo Excel dos veces no duplique nada.
+    clave_importacion = Column(String(64), index=True)
+    # Lo dudoso (P-148): sin tipo, sin fecha en la celda, una entidad que no
+    # está en el catálogo… Entra igual, marcado, con el motivo.
+    revisar = Column(Integer, default=0)
+    revisar_motivo = Column(Text)
+
+    creado_en = Column(DateTime(timezone=True), server_default=func.now())
+    creado_por = Column(String(200))
+    actualizado_en = Column(DateTime(timezone=True), onupdate=func.now())
+    actualizado_por = Column(String(200))
+    # Quitar no borra (como MC-09): la mesa sale del calendario y se recupera.
+    eliminada_en = Column(DateTime(timezone=True))
+    eliminada_por = Column(String(200))
+
+    __table_args__ = (Index("ix_agenda_fecha_viva", "fecha", "eliminada_en"),)
+
+
+class AgendaNotaMesRecord(Base):
+    """Las «Notas» de un mes del calendario (el cuadro que trae cada hoja
+    del cronograma de Excel)."""
+
+    __tablename__ = "agenda_notas_mes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    anio = Column(Integer, nullable=False)
+    mes = Column(Integer, nullable=False)
+    texto = Column(Text)
+    actualizado_en = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    actualizado_por = Column(String(200))
+
+    __table_args__ = (Index("ux_agenda_nota_mes", "anio", "mes", unique=True),)

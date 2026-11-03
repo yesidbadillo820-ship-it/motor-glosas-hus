@@ -208,9 +208,14 @@ function _elegirTemaFestivo(forzado, guardado){
 // guardado en el navegador, guarda lo que toque (una vista previa, 'off',
 // o borra lo que ya no vale) y devuelve el tema, o null si no va ninguno.
 function _temaFestivoDeLaPagina(){
-  var params = new URLSearchParams(window.location.search || '');
   var guardado = '';
   try{ guardado = localStorage.getItem('_festivo_override') || ''; }catch(e){}
+  // 30-10-2026: dentro de la página principal (static/embebida.js) va el
+  // mismo tema que afuera. Yesid: «en analizar glosa se quita el tema de
+  // halloween». Se decide con lo guardado y la fecha, igual que afuera, sin
+  // mirar la dirección del marco y SIN guardar nada: lo guarda la de afuera.
+  if(window.EMBEBIDA && window.EMBEBIDA.activa) return _elegirTemaFestivo('', guardado).tema;
+  var params = new URLSearchParams(window.location.search || '');
   var eleccion = _elegirTemaFestivo(params.get('festivo'), guardado);
   if(eleccion.guardar !== null){
     try{

@@ -107,6 +107,24 @@
   #banner-festivo-global .bf-boton{background:none; border:0; padding:0; font:inherit; color:inherit; text-decoration:underline; cursor:pointer;}
   #banner-festivo-global .bf-cerrar{position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:0; padding:6px 8px; font:inherit; font-size:.95rem; line-height:1; color:inherit; opacity:.8; cursor:pointer;}
   @media print{ #banner-festivo-global, .disfraz-adornos{display:none !important;} }
+  /* 29-10-2026: cómo va la pre-auditoría, arriba de las pestañas. Era la
+     pantalla «Pre-auditoría» de /v2; Yesid pidió que estuviera aquí, en su
+     página («igual la pagina de preauditoria»), con la forma de las
+     tarjetas de la maqueta (franja de color a la izquierda). */
+  .pa-resumen{padding:14px 22px 0;}
+  .pa-tarjetas{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px;}
+  .pa-t{background:#fff; border:1px solid var(--borde); border-left:4px solid var(--pa-c,var(--azul)); border-radius:var(--radio); padding:10px 12px; display:flex; flex-direction:column; gap:2px; min-width:0;}
+  .pa-t .et{font-size:.72rem; font-weight:700; letter-spacing:.02em; color:var(--pa-c,var(--azul));}
+  .pa-t .v{font-size:1.6rem; font-weight:700; line-height:1.15; color:#1c2733;}
+  .pa-t .pl{font-family:Consolas,ui-monospace,monospace; font-size:.85rem; color:var(--pa-c,var(--azul));}
+  .pa-t small{font-size:.75rem; color:var(--gris); line-height:1.35;}
+  .pa-verde{--pa-c:var(--verde);} .pa-ambar{--pa-c:#b45309;} .pa-rojo{--pa-c:var(--rojo);} .pa-gris{--pa-c:var(--gris);}
+  .pa-linea{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; font-size:.82rem; color:var(--gris);}
+  .pa-linea b{color:#1c2733;}
+  .pa-linea .sem{cursor:default;}
+  .pa-linea a{font-weight:600;}
+  @media (max-width:1100px){ .pa-tarjetas{grid-template-columns:repeat(2,minmax(0,1fr));} }
+  @media (max-width:560px){ .pa-tarjetas{grid-template-columns:1fr;} }
 </style>
 <!-- Sistema de diseño SINAC: tokens (--sds-*) y formato único de plata,
      números y fechas (window.SDS_FMT). Antes esta página no lo cargaba y la
@@ -134,6 +152,8 @@
   <a class="volver" href="/">← Motor de Glosas</a>
   <button onclick="salir()">Cerrar sesión</button>
 </header>
+
+<section class="pa-resumen" id="pa-resumen" aria-label="Cómo va la pre-auditoría"></section>
 
 <div class="tabs">
   <button class="on" data-v="fuentes" onclick="verTab(this)">📤 Fuentes</button>
@@ -760,12 +780,27 @@ async function previewEnvio(id){
     // de envío), o envío nuevo.
     var h='';
     var enOtros=(p.oficios_donde_cargado||[]).join(', ');
+    // La misma condición con que escribir_envio rechaza la carga: no entra nada.
+    var bloqueado=p.ya_cargado || (!p.sin_tope_de_cargas && p.veces_cargado>=p.max_cargas_envio);
     if(p.ya_cargado){
       h+='<div class="aviso aviso-warn">⚠️ Este envío YA fue cargado en este oficio.</div>';
-    }else if(p.veces_cargado>=p.max_cargas_envio){
-      h+='<div class="aviso aviso-err">Este envío ya fue cargado en '+p.veces_cargado+' oficios ('+esc(enOtros)+'): el proceso acepta máximo '+p.max_cargas_envio+'.</div>';
-    }else if(p.veces_cargado>0 && p.reingresos>0){
-      h+='<div class="aviso aviso-warn">Este envío ya salió en <b>'+esc(enOtros)+'</b>. Al cargarlo aquí reingresarán sus <b>'+p.reingresos+'</b> devuelta(s) como subsanación (carga '+(p.veces_cargado+1)+' de '+p.max_cargas_envio+'); las demás se quedan donde están.</div>';
+    }else if(!p.sin_tope_de_cargas && p.veces_cargado>=p.max_cargas_envio){
+      // Si trae facturas del ADRES, se dice por qué este paquete sí tiene tope.
+      var otras=(p.facturas_de_otra_entidad||[]).length
+        ? ' El envío del ADRES no tiene tope, pero este trae también facturas de otra entidad: '+esc(p.facturas_de_otra_entidad.join(', '))+'.'
+        : '';
+      h+='<div class="aviso aviso-err">Este envío ya fue cargado en '+p.veces_cargado+' oficios ('+esc(enOtros)+'): el proceso acepta máximo '+p.max_cargas_envio+'.'+otras+'</div>';
+    }else if(p.veces_cargado>0 && (p.reingresos>0 || p.reingresos_adres>0 || p.nuevas>0)){
+      // El ADRES no tiene tope de cargas por envío (29-10-2026): devuelve el
+      // paquete completo y el envío vuelve cuantas veces haga falta.
+      var carga=p.sin_tope_de_cargas
+        ? 'carga '+(p.veces_cargado+1)+'; el ADRES no tiene tope de cargas por envío'
+        : 'carga '+(p.veces_cargado+1)+' de '+p.max_cargas_envio;
+      // Las del ADRES que vuelven con el paquete también entran (AD-15), y las
+      // que facturación agregó al envío también: antes este aviso decía «no
+      // moverá ninguna factura» y sí las movía.
+      var entran=(p.reingresos||0)+(p.reingresos_adres||0)+(p.nuevas||0);
+      h+='<div class="aviso aviso-warn">Este envío ya salió en <b>'+esc(enOtros)+'</b>. Al cargarlo aquí entrarán <b>'+entran+'</b> factura(s) para auditarse ('+carga+'); las demás se quedan donde están.</div>';
     }else if(p.veces_cargado>0){
       h+='<div class="aviso aviso-warn">Este envío ya salió en <b>'+esc(enOtros)+'</b> y ninguna de sus facturas está devuelta: cargarlo aquí no moverá ninguna factura.</div>';
     }
@@ -773,7 +808,7 @@ async function previewEnvio(id){
     // ADRES devuelve el paquete completo: sus facturas ya radicadas vuelven a
     // entrar. Se anuncia ANTES de cargar, porque es la excepción a la regla de
     // que una radicada no se mueve.
-    if(p.reingresos_adres>0){
+    if(!bloqueado && p.reingresos_adres>0){
       h+='<div class="aviso aviso-info">🔁 <b>'+p.reingresos_adres+'</b> factura(s) de <b>ADRES</b> ya estaban radicadas y van a volver a entrar para auditarse: ADRES devuelve el paquete completo. No gastan cupo de devoluciones.</div>';
     }
     // Facturas que la fuente arrastra de un cargue anterior: puede que
@@ -810,7 +845,11 @@ async function commitEnvio(id){
     msg.innerHTML=h;
     document.getElementById('env-num').value='';
     await Promise.all([cargarOficios(), cargarConsolidado()]);
-    abrirOficio(id);
+    // abrirOficio vuelve a pintar la ventana con un env-msg vacío: sin esto el
+    // auditor nunca veía el resultado de la carga ni sus alertas (revisión
+    // del 29-10-2026).
+    await abrirOficio(id);
+    var msg2=document.getElementById('env-msg'); if(msg2) msg2.innerHTML=h;
   }catch(e){ msg.innerHTML='<div class="aviso aviso-err">'+esc(e.message)+'</div>'; }
 }
 function selTodos(chk){
@@ -827,10 +866,13 @@ async function eliminarEnvio(oficioId, envio){
   }catch(e){ alert(e.message); }
 }
 async function quitarFactura(oficioId, facturaId, factura){
-  if(!confirm('¿Quitar la factura '+factura+' de este oficio?\n\nÚselo cuando la factura entró por error (por ejemplo, si facturación ya la sacó del envío pero la fuente todavía la traía).\n\nSi nació en este oficio se borra con su historial; si venía reingresada de una devolución, vuelve a su estado devuelto anterior.\n\nPara recuperarla habría que quitar el envío completo (✕) y volver a escribirlo.')) return;
+  if(!confirm('¿Quitar la factura '+factura+' de este oficio?\n\nÚselo cuando la factura entró por error (por ejemplo, si facturación ya la sacó del envío pero la fuente todavía la traía).\n\nSi nació en este oficio se borra con su historial; si venía de un oficio anterior, vuelve al estado que tenía allá.\n\nPara recuperarla habría que quitar el envío completo (✕) y volver a escribirlo.')) return;
   try{
     var d=await api('/preauditoria/oficios/'+oficioId+'/facturas/'+facturaId,{method:'DELETE'});
-    alert('Factura '+d.factura+' quitada del oficio'+(d.reingreso_revertido?' (volvió a su estado devuelto anterior)':'')+'.');
+    // Una del ADRES que venía radicada vuelve RADICADA o SUBSANADA, no
+    // devuelta: el aviso dice el estado real que devuelve el servidor.
+    var nota=!d.reingreso_revertido?'':(d.estado_en_palabras?' (volvió a quedar '+d.estado_en_palabras+', como estaba antes de este oficio)':' (volvió al estado que tenía antes de este oficio)');
+    alert('Factura '+d.factura+' quitada del oficio'+nota+'.');
     await Promise.all([cargarOficios(), cargarConsolidado()]);
     abrirOficio(oficioId);
   }catch(e){ alert(e.message); }
@@ -1316,7 +1358,49 @@ async function cargarStats(){
   f.value=d.toISOString().slice(0,16);
   cargarResumenFuentes();
   cargarPendientesFacturacion();
+  cargarResumenArriba();
 })();
+
+// Cómo va la pre-auditoría (29-10-2026): las cifras que mostraba la
+// pantalla «Pre-auditoría» de /v2, aquí arriba, en su página. Las mismas
+// rutas de la pestaña Estadísticas y de Fuentes; la de RIPS es la
+// pre-auditoría concurrente del motor.
+async function cargarResumenArriba(){
+  var caja=document.getElementById('pa-resumen'); if(!caja) return;
+  function t(clase, et, v, pl, nota, fuente){
+    return '<div class="pa-t '+clase+'" title="'+esc(fuente||'')+'"><span class="et">'+et+'</span><span class="v">'+v+'</span>'+
+      (pl?'<span class="pl">'+pl+'</span>':'')+(nota?'<small>'+nota+'</small>':'')+'</div>';
+  }
+  var r = await Promise.all([
+    api('/preauditoria/estadisticas').catch(function(e){ return {_error:e}; }),
+    api('/preauditoria/fuentes/pendientes-facturacion?page=1&per_page=1').catch(function(e){ return {_error:e}; }),
+    api('/pre-auditoria/resumen').catch(function(e){ return {_error:e}; })
+  ]);
+  var e=r[0], p=r[1], rips=r[2];
+  if(e._error){ caja.innerHTML='<div class="aviso aviso-err">No se pudieron leer las cifras: '+esc(e._error.message)+'</div>'; return; }
+  var auditadas=(e.radicar||0)+(e.devueltas||0);
+  var html='<div class="pa-tarjetas">'+
+    t('', 'FACTURAS EN LA PRE-AUDITORÍA', esc(e.total_facturas), cop(e.valor_total), 'Todo lo de los oficios recibidos', 'GET /preauditoria/estadisticas')+
+    t('pa-ambar', 'PENDIENTES DE AUDITAR', esc(e.pendientes), '', e.pendientes?'Esperan a su auditor':'Nada pendiente', 'GET /preauditoria/estadisticas')+
+    t('pa-verde', 'LISTAS PARA RADICAR', esc(e.radicar), '', 'Auditadas sin observaciones', 'GET /preauditoria/estadisticas')+
+    t('pa-rojo', 'DEVUELTAS', esc(e.devueltas), '', Math.round((e.tasa_devolucion||0)*100)+' % de las '+auditadas+' auditadas', 'GET /preauditoria/estadisticas · devueltas sobre auditadas')+
+    (p._error ? t('pa-gris','SIN RADICAR POR FACTURACIÓN','—','',esc(p._error.message),'')
+      : t(p.vencidas?'pa-rojo':'pa-gris', 'SIN RADICAR POR FACTURACIÓN', esc(p.total), p.vencidas?cop(p.valor_vencido):'',
+          p.vencidas ? p.vencidas+' pasan de 12 días hábiles' : 'Ninguna pasa de 12 días hábiles', 'GET /preauditoria/fuentes/pendientes-facturacion · alerta de 12 días hábiles'))+
+    '</div>';
+  var s=e.semaforo_oficios||{};
+  html+='<div class="pa-linea"><span>Semáforo de los oficios (3 días hábiles):</span>'+
+    '<span class="sem sem-VERDE">VERDE '+(s.VERDE||0)+'</span><span class="sem sem-AMARILLO">AMARILLO '+(s.AMARILLO||0)+'</span>'+
+    '<span class="sem sem-ROJO">ROJO '+(s.ROJO||0)+'</span><span class="sem sem-VENCIDO">VENCIDOS '+(s.VENCIDO||0)+'</span>'+
+    '<span class="sem sem-COMPLETADO">COMPLETADOS '+(s.COMPLETADO||0)+'</span>';
+  if(!rips._error){
+    var pe=rips.por_estado||{};
+    html+='<span style="margin-left:auto">RIPS (últimos '+esc(rips.dias)+' días): <b>'+esc(rips.evaluaciones||0)+'</b> evaluadas · <b>'+esc(pe.APROBADO||0)+'</b> aprobadas · <b>'+
+      esc(pe.ADVERTENCIA||0)+'</b> con advertencia · <b>'+esc(pe.BLOQUEO||0)+'</b> bloqueadas · riesgo sin resolver <b>'+cop(rips.riesgo_sin_resolver)+'</b></span>'+
+      '<a href="/#/pre-auditoria">Ver en el motor ↗</a>';
+  }
+  caja.innerHTML=html+'</div>';
+}
 </script>
 <script>
 // ── El tema de temporada (28-10-2026, MP-12) ───────────────────────────

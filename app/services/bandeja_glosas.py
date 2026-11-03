@@ -1,0 +1,1251 @@
+"""La bandeja de glosas de la página nueva (29-10-2026).
+
+Yesid, 29-10-2026, sobre la bandeja de las maquetas: «no es solo rediseño
+visual […] esto es un esquema totalmente diferente mas completo ya que trae
+hasta el nombre del usuario el tipo de procedimiento y hasta el pdf de soporte
+para volver a subirlo a la entidad». Plan: `docs/PLAN_NUEVO_ESQUEMA_PAGINA.md`,
+etapa 3.
+
+* `lista`: la lista de la izquierda, por páginas, con una consulta para las
+  glosas y otra para sus conceptos (sin consultas dentro de bucles). No carga
+  el escrito de cada glosa; solo el de las que tienen veredicto, para comprobar
+  su huella.
+* `ficha`: todo lo de una glosa para el panel de la derecha. Nada aquí llama
+  a la IA: se muestra lo que el motor ya escribió y calificó.
+* `documento_del_paciente`: el documento, leído del RIPS de la factura en Y:
+  al abrir la ficha, sin guardarlo (P-151, lo propuso Claude).
+
+Lo que no se sabe se dice: el facturado solo existe para la factura completa
+y solo si vino en las hojas I/R; nunca se pinta lo objetado como facturado
+(lección del 17-09-2026, `test_el_panel_dice_cuando_el_facturado_es_supuesto`).
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+from html import unescape
+from typing import Any, Optional
+
+from sqlalchemy import and_, case, func, or_, true
+from sqlalchemy.orm import Session, load_only
+
+from app.models.db import (
+    ROL_COORDINADOR,
+    ROL_SUPER_ADMIN,
+    ROL_VIEWER,
+    ConceptoGlosaRecord,
+    GlosaRecord,
+    UsuarioRecord,
+)
+from app.services import veredicto_guardado
+
+#: Qué es trabajo abierto: la MISMA regla de «Mi día» (app/services/mi_dia.py,
+#: `_cerrada`), para que las dos pantallas no digan cosas distintas. Una glosa
+#: analizada pero sin radicar sigue abierta: el gestor todavía tiene que
+#: revisar el escrito y subirlo, y ahí es donde importa el LISTO / NO LISTO.
+from app.services.mi_dia import ESTADOS_CERRADOS, WORKFLOW_CERRADOS  # noqa: E402
+
+POR_PAGINA_MAX = 100
+
+#: Las que ya no tienen plata en disputa (la RATIFICADA sí la tiene: va a
+#: conciliación).
+_YA_DECIDIDAS = frozenset(ESTADOS_CERRADOS) - {"RATIFICADA"}
+
+_COLUMNAS_LISTA = (
+    GlosaRecord.id,
+    GlosaRecord.factura,
+    GlosaRecord.numero_radicado,
+    GlosaRecord.consecutivo_dgh,
+    GlosaRecord.eps,
+    GlosaRecord.tercero_nombre,
+    GlosaRecord.eps_codigo,
+    GlosaRecord.tercero_nit,
+    GlosaRecord.paciente,
+    GlosaRecord.codigo_glosa,
+    GlosaRecord.cups_servicio,
+    GlosaRecord.servicio_descripcion,
+    GlosaRecord.valor_objetado,
+    GlosaRecord.valor_aceptado,
+    GlosaRecord.estado,
+    GlosaRecord.workflow_state,
+    GlosaRecord.etapa,
+    GlosaRecord.dias_restantes,
+    GlosaRecord.fecha_vencimiento,
+    GlosaRecord.fecha_recepcion,
+    GlosaRecord.fecha_radicacion_factura,
+    GlosaRecord.fecha_documento_dgh,
+    GlosaRecord.creado_en,
+    GlosaRecord.gestor_nombre,
+    GlosaRecord.responsable,
+    GlosaRecord.auditor_email,
+    GlosaRecord.veredicto_radicar,
+    GlosaRecord.confianza_score,
+    GlosaRecord.confianza_nivel,
+)
+
+
+class GlosaNoEncontrada(LookupError):
+    pass
+
+
+def es_coordinacion(usuario: UsuarioRecord) -> bool:
+    return (usuario.rol or "") in (ROL_SUPER_ADMIN, ROL_COORDINADOR)
+
+
+def _paciente(usuario: UsuarioRecord, glosa) -> tuple[Optional[str], bool]:
+    """El nombre del paciente con la regla de hoy (E00, Ley 1581/2012):
+    coordinación ve todo, el VIEWER nunca, el gestor lo suyo y lo sin asignar.
+    Devuelve (lo que se muestra, si se ve completo)."""
+    from app.api.routers.glosas import _paciente_visible, _puede_ver_paciente
+
+    return _paciente_visible(usuario, glosa), _puede_ver_paciente(usuario, glosa)
+
+
+def _entidad(glosa) -> str:
+    try:
+        from app.services.resolver_entidad import resolver_entidad_mostrar
+
+        return resolver_entidad_mostrar(glosa.eps, glosa.tercero_nombre, glosa.eps_codigo) or (
+            glosa.eps or ""
+        )
+    except Exception:  # noqa: BLE001 — sin el resolvedor, el nombre guardado
+        return glosa.eps or ""
+
+
+# 30-10-2026, Yesid: «el documento del paciente va oculto, menos los últimos
+# 4 dígitos, en la lista y en la ficha». Se tapa en el motor, antes de
+# responder: el número completo no llega a la pantalla (Ley 1581/2012).
+_NUMERO_DE_DOCUMENTO = re.compile(r"(?<![A-Za-z\d.-])\d[\d.]{3,}\d(?![A-Za-z\d-]|\.\d)")
+
+
+def ocultar_documento(texto: Optional[str]) -> Optional[str]:
+    """«CC 28203834» → «CC ••••3834». Cualquier número de 5 o más cifras
+    (con o sin puntos) queda con sus últimas 4 a la vista."""
+    if not texto:
+        return texto
+
+    def tapar(m: re.Match) -> str:
+        cifras = re.sub(r"\D", "", m.group(0))
+        return m.group(0) if len(cifras) < 5 else "••••" + cifras[-4:]
+
+    return _NUMERO_DE_DOCUMENTO.sub(tapar, texto)
+
+
+def entidad_corta(nombre: Optional[str]) -> str:
+    """El nombre corto de la entidad para la lista (30-10-2026, Yesid: «en la
+    lista, el nombre corto de la entidad»): sin el código del DGH ni la
+    «DIRECCION DE SANIDAD EJERCITO -» de adelante, con el nombre que se le
+    da a cada una en el motor (`pagador_normalizer`, P-116)."""
+    from app.services.pagador_normalizer import nombre_corto, nombre_visible
+
+    nombre = (nombre or "").strip()
+    return nombre_visible(nombre_corto(nombre) or nombre) if nombre else ""
+
+
+def _dias(glosa) -> Optional[int]:
+    from app.services.vencimiento_dinamico import dias_vivos
+
+    return dias_vivos(glosa)
+
+
+def _iso(v) -> Optional[str]:
+    return v.isoformat() if v is not None and hasattr(v, "isoformat") else (str(v) if v else None)
+
+
+def _filtro_de_quien(db: Session, usuario: UsuarioRecord):
+    """Las glosas del gestor (o de su equipo), con la misma regla de «Mis
+    glosas» (`GlosaRepository._condiciones_de_gestor`)."""
+    from app.repositories.glosa_repository import GlosaRepository
+
+    repo = GlosaRepository(db)
+    equipo = repo.emails_del_mismo_equipo(getattr(usuario, "equipo", None))
+    return or_(
+        *repo._condiciones_de_gestor(usuario.email, getattr(usuario, "nombre", None), equipo)
+    )
+
+
+def _cerrada():
+    """Un estado vacío NO es cerrado (como en Mi día). En SQL, «vacío IN (…)»
+    no da ni sí ni no, y con el NOT de «abiertas» la glosa se perdía: por eso
+    cada lado exige que el campo tenga valor."""
+    return or_(
+        and_(GlosaRecord.estado.isnot(None), GlosaRecord.estado.in_(sorted(ESTADOS_CERRADOS))),
+        and_(
+            GlosaRecord.workflow_state.isnot(None),
+            GlosaRecord.workflow_state.in_(sorted(WORKFLOW_CERRADOS)),
+        ),
+    )
+
+
+def _fecha_base():
+    """Desde dónde corre el plazo (`vencimiento_dinamico.dias_restantes_de`)."""
+    return func.coalesce(GlosaRecord.fecha_recepcion, GlosaRecord.fecha_radicacion_factura)
+
+
+def _fecha_limite_por_vencer(umbral: int, hoy=None):
+    """La fecha base más reciente a la que le quedan `umbral` días hábiles o
+    menos, contados como `vencimiento_dinamico.dias_restantes_hoy` (con los
+    festivos). Todo lo recibido ese día o antes «vence en ≤ umbral días»."""
+    from datetime import date, timedelta
+
+    from app.services.vencimiento_dinamico import dias_restantes_hoy
+
+    hoy = hoy or date.today()
+    d = hoy
+    for _ in range(400):
+        dias = dias_restantes_hoy(d, hoy)
+        if dias is not None and dias <= umbral:
+            return d
+        d -= timedelta(days=1)
+    return None
+
+
+def en_juego():
+    """`motor_vencimientos.esta_en_juego` como condición de la consulta: la
+    glosa compite contra el reloj mientras no esté radicada en la EPS ni
+    resuelta. Una glosa respondida y sin radicar sigue corriendo (30-10-2026:
+    la bandeja la dejaba por fuera y Vencimientos no; «deben salir de una sola
+    regla», Yesid)."""
+    from app.services.motor_vencimientos import ESTADOS_CERRADOS as RESUELTAS
+
+    fuera = sorted(RESUELTAS)
+    return and_(
+        or_(GlosaRecord.estado.is_(None), func.upper(func.trim(GlosaRecord.estado)).notin_(fuera)),
+        or_(
+            GlosaRecord.workflow_state.is_(None),
+            func.upper(func.trim(GlosaRecord.workflow_state)).notin_(fuera),
+        ),
+    )
+
+
+def _por_vencer():
+    """Condición de la consulta para «vencen en ≤ umbral días hábiles»: la
+    regla de Vencimientos (`motor_vencimientos.evaluar`): en juego, y con el
+    plazo vivo (`dias_vivos`, la fecha base y, sin ella, el plazo guardado) a
+    `umbral_critico()` días o menos."""
+    from datetime import datetime, time, timedelta
+
+    from app.services.vencimiento_dinamico import umbral_critico
+
+    umbral = umbral_critico()
+    limite = _fecha_limite_por_vencer(umbral)
+    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes <= umbral)
+    if limite is None:
+        return and_(en_juego(), sin_fecha)
+    hasta = datetime.combine(limite + timedelta(days=1), time.min)
+    return and_(en_juego(), or_(and_(_fecha_base().isnot(None), _fecha_base() < hasta), sin_fecha))
+
+
+def _de_quien(db: Session, usuario: UsuarioRecord, query, alcance: str):
+    """Lo que le toca ver: coordinación y el VIEWER pueden ver todas; el
+    gestor, lo suyo. Devuelve (query, alcance que de verdad se aplicó)."""
+    ve_todas = es_coordinacion(usuario) or usuario.rol == ROL_VIEWER
+    if alcance != "todas" or not ve_todas:
+        if usuario.rol != ROL_VIEWER:
+            query = query.filter(_filtro_de_quien(db, usuario))
+        alcance = "mias" if usuario.rol != ROL_VIEWER else "todas"
+    return query, alcance
+
+
+def _ve_al_paciente(usuario: UsuarioRecord):
+    """`_puede_ver_paciente` escrita como condición de la consulta:
+    coordinación ve todo; el gestor, lo suyo (por correo o por nombre) y lo
+    que no tiene dueño."""
+    if es_coordinacion(usuario):
+        return true()
+    sin_correo = func.coalesce(func.trim(GlosaRecord.auditor_email), "") == ""
+    sin_nombre = func.coalesce(func.trim(GlosaRecord.gestor_nombre), "") == ""
+    condiciones = [and_(sin_correo, sin_nombre)]
+    correo = (usuario.email or "").strip().lower()
+    if correo:
+        condiciones.append(func.lower(func.trim(GlosaRecord.auditor_email)) == correo)
+    nombre = (getattr(usuario, "nombre", "") or "").strip().lower()
+    if nombre:
+        condiciones.append(func.lower(func.trim(GlosaRecord.gestor_nombre)) == nombre)
+    return or_(*condiciones)
+
+
+def _de_la_entidad(query, entidad: str):
+    if entidad.strip():
+        patron = f"%{entidad.strip()}%"
+        query = query.filter(
+            or_(GlosaRecord.eps.ilike(patron), GlosaRecord.tercero_nombre.ilike(patron))
+        )
+    return query
+
+
+def _primer_motivo(texto: Optional[str]) -> Optional[str]:
+    """El primer motivo del NO LISTO guardado, para la lista de Inicio."""
+    import json
+
+    try:
+        motivos = json.loads(texto) if texto else []
+    except (TypeError, ValueError):
+        return None
+    for m in motivos if isinstance(motivos, list) else []:
+        if isinstance(m, dict):
+            m = m.get("texto") or m.get("motivo") or m.get("detalle") or ""
+        m = str(m or "").strip()
+        if m:
+            return m[:300]
+    return None
+
+
+def lista(
+    db: Session,
+    usuario: UsuarioRecord,
+    *,
+    alcance: str = "mias",
+    vista: str = "abiertas",
+    entidad: str = "",
+    estado: str = "",
+    veredicto: str = "",
+    q: str = "",
+    pagina: int = 1,
+    por_pagina: int = 30,
+    causal: str = "",
+    vence: bool = False,
+) -> dict:
+    """La lista de la bandeja (P-149, lo propuso Claude): el gestor ve lo suyo
+    abierto, ordenado por vencimiento; coordinación puede ver todo. El VIEWER
+    ve todas, sin el nombre de los pacientes."""
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+
+    por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
+    pagina = max(1, int(pagina or 1))
+    query = (
+        db.query(GlosaRecord).options(load_only(*_COLUMNAS_LISTA)).filter(_NO_OCULTA_POR_DUPLICADA)
+    )
+
+    ve_todas = es_coordinacion(usuario) or usuario.rol == ROL_VIEWER
+    query, alcance = _de_quien(db, usuario, query, alcance)
+
+    cerrada = _cerrada()
+    if vista == "abiertas":
+        query = query.filter(~cerrada)
+    elif vista == "cerradas":
+        query = query.filter(cerrada)
+    query = _de_la_entidad(query, entidad)
+    if estado.strip():
+        query = query.filter(GlosaRecord.estado == estado.strip().upper())
+    if causal.strip():
+        # La familia de la causal (TA, SO, AU…): en la cabecera o en un concepto.
+        familia = causal.strip().upper()[:2] + "%"
+        query = query.filter(
+            or_(
+                GlosaRecord.codigo_glosa.ilike(familia),
+                GlosaRecord.id.in_(
+                    db.query(ConceptoGlosaRecord.glosa_id).filter(
+                        ConceptoGlosaRecord.codigo_glosa.ilike(familia)
+                    )
+                ),
+            )
+        )
+    if vence:
+        query = query.filter(_por_vencer())
+    if veredicto in (veredicto_guardado.LISTO, veredicto_guardado.NO_LISTO):
+        query = query.filter(GlosaRecord.veredicto_radicar == veredicto)
+    elif veredicto == "SIN":
+        query = query.filter(GlosaRecord.veredicto_radicar.is_(None))
+    if q.strip():
+        patron = f"%{q.strip()}%"
+        condiciones = [
+            GlosaRecord.factura.ilike(patron),
+            GlosaRecord.numero_radicado.ilike(patron),
+            GlosaRecord.consecutivo_dgh.ilike(patron),
+        ]
+        # Buscar por paciente solo donde el nombre se ve (la regla de
+        # `_puede_ver_paciente`): si no, el gestor confirmaría el nombre de
+        # un paciente que la pantalla le oculta (Ley 1581/2012). El VIEWER
+        # no busca por paciente.
+        if usuario.rol != ROL_VIEWER:
+            condiciones.append(and_(GlosaRecord.paciente.ilike(patron), _ve_al_paciente(usuario)))
+        query = query.filter(or_(*condiciones))
+
+    total = query.count()
+    # Lo glosado de TODO lo filtrado (no solo de la página), en una consulta:
+    # es la cifra de las tarjetas de Inicio.
+    valor_total = (
+        query.with_entities(func.coalesce(func.sum(GlosaRecord.valor_objetado), 0))
+        .order_by(None)
+        .scalar()
+    )
+    filas = (
+        # Lo que más pronto vence, arriba: el plazo corre desde la recepción
+        # de la glosa (o, sin ella, desde la radicación de la factura), como
+        # lo cuenta `vencimiento_dinamico.dias_vivos`.
+        # Es la misma fecha base de `dias_vivos`: la recepción y, sin ella, la
+        # radicación de la factura (antes una glosa sin recepción quedaba al
+        # final aunque su plazo, contado desde la radicación, ya corriera).
+        query.order_by(
+            _fecha_base().is_(None),
+            _fecha_base().asc(),
+            GlosaRecord.id.desc(),
+        )
+        .offset((pagina - 1) * por_pagina)
+        .limit(por_pagina)
+        .all()
+    )
+    ids = [g.id for g in filas]
+
+    # Los conceptos de la página, en UNA consulta.
+    conceptos: dict[int, list[ConceptoGlosaRecord]] = {}
+    if ids:
+        for c in (
+            db.query(ConceptoGlosaRecord)
+            .options(
+                load_only(
+                    ConceptoGlosaRecord.glosa_id,
+                    ConceptoGlosaRecord.codigo_glosa,
+                    ConceptoGlosaRecord.nombre_glosa,
+                    ConceptoGlosaRecord.cups_codigo,
+                    ConceptoGlosaRecord.cups_descripcion,
+                    ConceptoGlosaRecord.valor_objetado,
+                )
+            )
+            .filter(ConceptoGlosaRecord.glosa_id.in_(ids))
+            .order_by(ConceptoGlosaRecord.id)
+            .all()
+        ):
+            conceptos.setdefault(c.glosa_id, []).append(c)
+
+    # La huella del escrito, solo de las que tienen veredicto, en UNA consulta.
+    con_veredicto = [g.id for g in filas if g.veredicto_radicar]
+    huellas: dict[int, str] = {}
+    escritos: dict[int, str] = {}
+    motivos: dict[int, Optional[str]] = {}
+    if con_veredicto:
+        for gid, dictamen, h, m in db.query(
+            GlosaRecord.id,
+            GlosaRecord.dictamen,
+            GlosaRecord.veredicto_huella,
+            GlosaRecord.veredicto_motivos,
+        ).filter(GlosaRecord.id.in_(con_veredicto)):
+            escritos[gid] = dictamen
+            huellas[gid] = h
+            motivos[gid] = _primer_motivo(m)
+
+    items = []
+    for g in filas:
+        cs = conceptos.get(g.id, [])
+        primero = cs[0] if cs else None
+        nombre, completo = _paciente(usuario, g)
+        nombre = ocultar_documento(nombre)
+        ver = g.veredicto_radicar
+        if ver and huellas.get(g.id) != veredicto_guardado.huella(escritos.get(g.id)):
+            ver = veredicto_guardado.ESCRITO_CAMBIO
+        items.append(
+            {
+                "id": g.id,
+                "factura": g.factura,
+                "radicado": g.numero_radicado,
+                "consecutivo_dgh": g.consecutivo_dgh,
+                "entidad": _entidad(g),
+                "entidad_corta": entidad_corta(_entidad(g)),
+                "nit": g.tercero_nit,
+                "paciente": nombre,
+                "paciente_completo": completo,
+                "codigo": (g.codigo_glosa or (primero.codigo_glosa if primero else None)),
+                "nombre_codigo": primero.nombre_glosa if primero else None,
+                "conceptos": len(cs),
+                "cups": g.cups_servicio or (primero.cups_codigo if primero else None),
+                "servicio": g.servicio_descripcion
+                or (primero.cups_descripcion if primero else None),
+                "valor_objetado": float(g.valor_objetado or 0),
+                "valor_aceptado": float(g.valor_aceptado or 0),
+                "estado": g.estado,
+                "etapa": g.etapa,
+                "dias": _dias(g),
+                "fecha_vencimiento": _iso(g.fecha_vencimiento),
+                "responsable": g.gestor_nombre or g.responsable or g.auditor_email,
+                "veredicto": ver or veredicto_guardado.SIN_CALIFICAR,
+                "veredicto_motivo": motivos.get(g.id)
+                if ver == veredicto_guardado.NO_LISTO
+                else None,
+                "confianza": g.confianza_score,
+            }
+        )
+    return {
+        "items": items,
+        "total": total,
+        "valor_total": float(valor_total or 0),
+        "pagina": pagina,
+        "por_pagina": por_pagina,
+        "alcance": alcance,
+        "vista": vista,
+        "puede_ver_todas": ve_todas,
+    }
+
+
+def por_entidad(
+    db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = "", tope: int = 8
+) -> dict:
+    """Lo glosado por entidad, para las barras de Inicio (maqueta de Stitch del
+    29-10-2026): de TODAS las glosas que le tocan (abiertas y cerradas), cuánto
+    se objetó, cuánto se recuperó (`valor_recuperado`), cuánto aceptó el
+    hospital (`valor_aceptado`) y cuánto sigue en disputa en lo abierto.
+
+    Lo que no cuadra no se reparte a ojo: si una glosa cerrada no tiene anotado
+    ni lo recuperado ni lo aceptado, esa plata va a «sin anotar».
+
+    Una sola consulta agrupada; el nombre de la entidad se resuelve después,
+    por cada combinación distinta (que son pocas), con el mismo resolvedor de
+    la lista.
+    """
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+
+    query = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    query, alcance = _de_quien(db, usuario, query, alcance)
+    query = _de_la_entidad(query, entidad)
+    abierta = ~_cerrada()
+    objetado = func.coalesce(GlosaRecord.valor_objetado, 0)
+    aceptado = func.coalesce(GlosaRecord.valor_aceptado, 0)
+    filas = (
+        query.with_entities(
+            GlosaRecord.eps,
+            GlosaRecord.tercero_nombre,
+            GlosaRecord.eps_codigo,
+            func.count(GlosaRecord.id),
+            func.sum(case((abierta, 1), else_=0)),
+            func.sum(objetado),
+            func.sum(func.coalesce(GlosaRecord.valor_recuperado, 0)),
+            func.sum(aceptado),
+            func.sum(case((abierta, objetado - aceptado), else_=0)),
+        )
+        .group_by(GlosaRecord.eps, GlosaRecord.tercero_nombre, GlosaRecord.eps_codigo)
+        .order_by(None)
+        .all()
+    )
+
+    class _Fila:  # lo que necesita el resolvedor de la entidad
+        def __init__(self, eps, tercero, codigo):
+            self.eps, self.tercero_nombre, self.eps_codigo = eps, tercero, codigo
+
+    grupos: dict[str, dict] = {}
+    for eps, tercero, codigo, n, n_abiertas, obj, rec, acep, disputa in filas:
+        nombre = (_entidad(_Fila(eps, tercero, codigo)) or "").strip() or "Sin entidad"
+        gr = grupos.setdefault(
+            nombre,
+            {
+                "entidad": nombre,
+                "glosas": 0,
+                "abiertas": 0,
+                "glosado": 0.0,
+                "recuperado": 0.0,
+                "aceptado": 0.0,
+                "en_disputa": 0.0,
+            },
+        )
+        gr["glosas"] += int(n or 0)
+        gr["abiertas"] += int(n_abiertas or 0)
+        gr["glosado"] += float(obj or 0)
+        gr["recuperado"] += float(rec or 0)
+        gr["aceptado"] += float(acep or 0)
+        gr["en_disputa"] += max(0.0, float(disputa or 0))
+    for gr in grupos.values():
+        gr["sin_anotar"] = max(
+            0.0, gr["glosado"] - gr["recuperado"] - gr["aceptado"] - gr["en_disputa"]
+        )
+    ordenadas = sorted(grupos.values(), key=lambda x: x["glosado"], reverse=True)
+    return {
+        "entidades": ordenadas[: max(1, tope)],
+        "total_entidades": len(ordenadas),
+        "entidades_con_abiertas": sum(1 for e in ordenadas if e["abiertas"]),
+        "alcance": alcance,
+    }
+
+
+def resumen(
+    db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = ""
+) -> dict:
+    """Las cifras de Inicio (maqueta de Stitch del 29-10-2026), con la MISMA
+    regla de la bandeja: lo abierto es lo de «Mi día», y el gestor ve lo suyo.
+
+    * abiertas: cuántas y cuánto se glosó en ellas;
+    * por_vencer: la regla de Vencimientos, una sola (30-10-2026): las que
+      están en juego (`en_juego`, también la respondida sin radicar) a
+      `umbral_critico()` días hábiles o menos, contadas con `dias_vivos`, y de
+      ellas las ya vencidas;
+    * sin_calificar: las abiertas sin veredicto, y cuántas tienen escrito
+      (las que se pueden calificar en lote, sin IA);
+    * listas / no_listas: lo que el motor calificó al escribir. Se cuenta con
+      lo guardado; si el escrito se editó después, la bandeja lo muestra como
+      «El escrito cambió» (comprobar la huella de todas costaría leer todos
+      los escritos);
+    * por_entidad: las barras de abajo.
+
+    Tres consultas: la de los plazos, la de los veredictos y la agrupada.
+    """
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services.vencimiento_dinamico import umbral_critico
+
+    todas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    todas, alcance = _de_quien(db, usuario, todas, alcance)
+    todas = _de_la_entidad(todas, entidad)
+    base = todas.filter(~_cerrada())
+
+    umbral = umbral_critico()
+    n_abiertas, valor_abiertas = (
+        base.with_entities(
+            func.count(GlosaRecord.id), func.coalesce(func.sum(GlosaRecord.valor_objetado), 0)
+        )
+        .order_by(None)
+        .one()
+    )
+    n_abiertas, valor_abiertas = int(n_abiertas or 0), float(valor_abiertas or 0)
+    n_vencer, valor_vencer, n_vencidas, valor_vencidas = 0, 0.0, 0, 0.0
+    for g in todas.filter(en_juego()).options(
+        load_only(
+            GlosaRecord.id,
+            GlosaRecord.fecha_recepcion,
+            GlosaRecord.fecha_radicacion_factura,
+            GlosaRecord.dias_restantes,
+            GlosaRecord.valor_objetado,
+        )
+    ):
+        valor = float(g.valor_objetado or 0)
+        dias = _dias(g)
+        if dias is not None and dias <= umbral:
+            n_vencer += 1
+            valor_vencer += valor
+            if dias <= 0:
+                n_vencidas += 1
+                valor_vencidas += valor
+
+    calificadas = {
+        ver: (int(n or 0), float(v or 0))
+        for ver, n, v in base.with_entities(
+            GlosaRecord.veredicto_radicar,
+            func.count(GlosaRecord.id),
+            func.coalesce(func.sum(GlosaRecord.valor_objetado), 0),
+        )
+        .filter(GlosaRecord.veredicto_radicar.isnot(None))
+        .group_by(GlosaRecord.veredicto_radicar)
+        .order_by(None)
+    }
+    listas = calificadas.get(veredicto_guardado.LISTO, (0, 0.0))
+    no_listas = calificadas.get(veredicto_guardado.NO_LISTO, (0, 0.0))
+    # Las que no tienen veredicto, y de ellas las que ya tienen escrito.
+    con_escrito = func.length(func.trim(func.coalesce(GlosaRecord.dictamen, ""))) > 0
+    n_sin, valor_sin, n_sin_con_escrito = (
+        base.filter(GlosaRecord.veredicto_radicar.is_(None))
+        .with_entities(
+            func.count(GlosaRecord.id),
+            func.coalesce(func.sum(GlosaRecord.valor_objetado), 0),
+            func.coalesce(func.sum(case((con_escrito, 1), else_=0)), 0),
+        )
+        .order_by(None)
+        .one()
+    )
+
+    # Las ratificadas: la entidad sostuvo la glosa y lo que sigue es la mesa
+    # de conciliación (por eso no cuentan como abiertas en «Mi día»). Inicio
+    # las pone en «Lo primero de hoy» (Yesid, 29-10-2026: «que tenga cosas
+    # mas importantes»).
+    ratificadas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    ratificadas, _ = _de_quien(db, usuario, ratificadas, alcance)
+    n_ratif, valor_ratif = (
+        _de_la_entidad(ratificadas, entidad)
+        .filter(func.upper(GlosaRecord.estado) == "RATIFICADA")
+        .with_entities(
+            func.count(GlosaRecord.id), func.coalesce(func.sum(GlosaRecord.valor_objetado), 0)
+        )
+        .one()
+    )
+
+    barras = por_entidad(db, usuario, alcance=alcance, entidad=entidad)
+    return {
+        "alcance": alcance,
+        "abiertas": {"glosas": n_abiertas, "valor": valor_abiertas},
+        "por_vencer": {
+            "glosas": n_vencer,
+            "valor": valor_vencer,
+            "vencidas": n_vencidas,
+            "valor_vencidas": valor_vencidas,
+            "umbral_dias": umbral,
+        },
+        "listas": {"glosas": listas[0], "valor": listas[1]},
+        "no_listas": {"glosas": no_listas[0], "valor": no_listas[1]},
+        "sin_calificar": {
+            "glosas": int(n_sin or 0),
+            "valor": float(valor_sin or 0),
+            "con_escrito": int(n_sin_con_escrito or 0),
+        },
+        "ratificadas": {"glosas": int(n_ratif or 0), "valor": float(valor_ratif or 0)},
+        "entidades_con_abiertas": barras["entidades_con_abiertas"],
+        "por_entidad": barras["entidades"],
+        "total_entidades": barras["total_entidades"],
+    }
+
+
+#: Cuántas se califican por vuelta: la pantalla va pidiendo de a tantas y
+#: muestra el avance (un bot que tarda avisa que sigue vivo).
+CALIFICAR_POR_VUELTA = 100
+
+
+def calificar_sin_ia(
+    db: Session,
+    usuario: UsuarioRecord,
+    *,
+    alcance: str = "mias",
+    entidad: str = "",
+    despues_de: int = 0,
+    tope: int = CALIFICAR_POR_VUELTA,
+) -> dict:
+    """Califica en lote, sin IA, las abiertas «sin calificar» que ya tienen
+    escrito (30-10-2026, Yesid: «agrega una forma de calificar en lote las que
+    ya tienen escrito, sin llamar a la IA»). Qué mira y qué no:
+    `veredicto_guardado.calificar_sin_ia`. No cambia ningún escrito.
+
+    Va de a `tope`, en orden de número de glosa y desde `despues_de`: la que
+    no se pudo calificar (la revisión de citas no corrió) no vuelve a salir en
+    la vuelta siguiente, y si algo se corta, se sigue donde quedó."""
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+
+    tope = max(1, min(int(tope or CALIFICAR_POR_VUELTA), 200))
+    con_escrito = func.length(func.trim(func.coalesce(GlosaRecord.dictamen, ""))) > 0
+    q = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    q, alcance = _de_quien(db, usuario, q, alcance)
+    q = (
+        _de_la_entidad(q, entidad)
+        .filter(~_cerrada())
+        .filter(GlosaRecord.veredicto_radicar.is_(None))
+        .filter(con_escrito)
+        .filter(GlosaRecord.id > int(despues_de or 0))
+    )
+    filas = q.order_by(GlosaRecord.id).limit(tope).all()
+    cuenta = {veredicto_guardado.LISTO: 0, veredicto_guardado.NO_LISTO: 0, None: 0}
+    for g in filas:
+        cuenta[veredicto_guardado.calificar_sin_ia(g)] += 1
+    db.commit()
+    ultimo = filas[-1].id if filas else int(despues_de or 0)
+    quedan = q.filter(GlosaRecord.id > ultimo).order_by(None).count() if filas else 0
+    return {
+        "revisadas": len(filas),
+        "listas": cuenta[veredicto_guardado.LISTO],
+        "no_listas": cuenta[veredicto_guardado.NO_LISTO],
+        "sin_calificar": cuenta[None],
+        "ultimo_id": ultimo,
+        "quedan": quedan,
+        "alcance": alcance,
+    }
+
+
+# «Según el folio x de la página x el servicio x fue realizado por el doctor
+# x» (Yesid, 29-10-2026): un escrito que da dónde está la prueba nombra un
+# folio o una página con su número.
+_RE_CITA_LA_PRUEBA = re.compile(
+    r"\bFOLIOS?\s*(?:N[°ºO]?\.?\s*)?\d+|\bP[ÁA]G(?:INA)?S?\.?\s*(?:N[°ºO]?\.?\s*)?\d+",
+    re.I,
+)
+
+
+def la_prueba_del_escrito(texto: str, codigos: list) -> dict:
+    """¿El escrito dice dónde está la prueba? Solo se mira en las glosas que
+    se defienden con la historia clínica: en tarifas y cobertura no aplica
+    (`catalogo_glosas.pide_la_prueba_clinica`). Es un aviso de la ficha, no un
+    freno: el veredicto del escrito lo pone el motor al escribir."""
+    from app.services.catalogo_glosas import pide_la_prueba_clinica
+
+    aplica = bool(texto) and pide_la_prueba_clinica(codigos)
+    return {
+        "aplica": aplica,
+        "cita": bool(_RE_CITA_LA_PRUEBA.search(texto or "")) if aplica else None,
+    }
+
+
+def parrafos_del_escrito(html: Optional[str]) -> list[str]:
+    """El escrito en párrafos de texto (30-10-2026): dice si el escrito tiene
+    algo que leer. La ficha lo muestra con su formato, en su marco: en
+    párrafos, la tabla de arriba quedaba partida renglón por renglón (Yesid:
+    «se daño el escrito vea comos sale todo feo»)."""
+    t = re.sub(r"(?is)<(script|style|head|title)[^>]*>.*?</\1>", " ", html or "")
+    t = re.sub(r"(?i)<br\s*/?>", "\n", t)
+    t = re.sub(r"(?i)</(p|div|tr|li|h[1-6]|table|blockquote|section|ul|ol)\s*>", "\n", t)
+    t = re.sub(r"(?i)</t[dh]\s*>", "  ", t)
+    t = unescape(re.sub(r"<[^>]+>", " ", t))
+    salida = []
+    for linea in t.split("\n"):
+        linea = re.sub(r"[ \t\r\f\v\xa0]+", " ", linea).strip()
+        if linea:
+            salida.append(linea)
+    return salida[:400]
+
+
+def _escrito_guardado(db: Session, g: GlosaRecord, conceptos: list) -> tuple[str, Optional[str]]:
+    """El escrito guardado de la glosa y de dónde salió: el de la glosa; si
+    está vacío, el de sus conceptos; si tampoco, la última versión guardada
+    (`dictamen_versiones`). Nada se inventa: sin ninguno, vacío."""
+    from app.models.db import DictamenVersionRecord
+
+    if veredicto_guardado.tiene_texto(g.dictamen):
+        return g.dictamen, None
+    partes = [
+        c.dictamen_html
+        for c in conceptos
+        if veredicto_guardado.tiene_texto(getattr(c, "dictamen_html", None))
+    ]
+    if partes:
+        return "\n".join(partes), "los conceptos de la glosa"
+    for v in (
+        db.query(DictamenVersionRecord)
+        .filter(DictamenVersionRecord.glosa_id == g.id)
+        .order_by(DictamenVersionRecord.creado_en.desc(), DictamenVersionRecord.id.desc())
+        .limit(20)
+    ):
+        if veredicto_guardado.tiene_texto(v.dictamen_html):
+            cuando = v.creado_en.strftime("%d/%m/%Y") if v.creado_en else ""
+            return v.dictamen_html, ("la versión guardada del " + cuando).strip()
+    return "", None
+
+
+def codigo_de_respuesta(g: Any, escrito: str) -> dict:
+    """El código de respuesta (RE…) y de dónde salió (30-10-2026, Yesid:
+    «"Código de respuesta: Sin dato": muéstralo o di dónde se escoge»). El
+    guardado con la glosa; si no hay, el que dice el escrito, solo si es un
+    código del manual (`catalogo_glosas.CODIGOS_RESPUESTA`)."""
+    from app.services.catalogo_glosas import CODIGOS_RESPUESTA
+
+    codigo = (getattr(g, "codigo_respuesta", None) or "").strip().upper()
+    fuente = "guardado con la glosa" if codigo else None
+    if not codigo:
+        for m in re.finditer(r"\bRE\d{4}\b", (escrito or "").upper()):
+            if m.group(0) in CODIGOS_RESPUESTA:
+                codigo, fuente = m.group(0), "leído del escrito"
+                break
+    return {
+        "codigo": codigo or None,
+        "significado": CODIGOS_RESPUESTA.get(codigo) if codigo else None,
+        "fuente": fuente,
+    }
+
+
+def _texto_plano(html: str) -> str:
+    t = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", html or "")
+    t = re.sub(r"<[^>]+>", " ", t)
+    return re.sub(r"\s+", " ", unescape(t)).strip()
+
+
+def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
+    """Todo lo de una glosa para el panel de la derecha."""
+    g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
+    if g is None or (g.estado or "") == "DUPLICADA_OCULTA":
+        raise GlosaNoEncontrada("Esa glosa no existe.")
+    nombre, completo = _paciente(usuario, g)
+    nombre = ocultar_documento(nombre)
+    cs = (
+        db.query(ConceptoGlosaRecord)
+        .filter(ConceptoGlosaRecord.glosa_id == g.id)
+        .order_by(ConceptoGlosaRecord.id)
+        .all()
+    )
+    if cs:
+        conceptos = [
+            {
+                "codigo": c.codigo_glosa,
+                "nombre": c.nombre_glosa,
+                "cups": c.cups_codigo,
+                "servicio": c.cups_descripcion,
+                "valor_objetado": float(c.valor_objetado or 0),
+                "motivo_entidad": c.observacion_eps,
+            }
+            for c in cs
+        ]
+    else:
+        from app.utils.parsers_glosa import _extraer_motivo_glosa
+
+        motivo = (
+            _extraer_motivo_glosa(g.texto_glosa_original or "") if g.texto_glosa_original else None
+        )
+        conceptos = [
+            {
+                "codigo": g.codigo_glosa,
+                "nombre": g.concepto_glosa,
+                "cups": g.cups_servicio,
+                "servicio": g.servicio_descripcion,
+                "valor_objetado": float(g.valor_objetado or 0),
+                "motivo_entidad": motivo,
+            }
+        ]
+    if g.fecha_objecion_eps:
+        fecha_glosa, fuente_fecha = _iso(g.fecha_objecion_eps), "fecha de la objeción (hoja I/R)"
+    elif g.fecha_recepcion:
+        fecha_glosa, fuente_fecha = _iso(g.fecha_recepcion), "fecha de recepción de la glosa"
+    else:
+        fecha_glosa, fuente_fecha = None, None
+    objetado = float(g.valor_objetado or 0)
+    aceptado = float(g.valor_aceptado or 0)
+    facturado = float(g.valor_factura or 0)
+    escrito, fuente_escrito = _escrito_guardado(db, g, cs)
+    texto = _texto_plano(escrito)
+    codigo_resp = codigo_de_respuesta(g, texto)
+    try:
+        from app.services.normativa import extraer_citas
+
+        normas = extraer_citas(texto) if texto else []
+    except Exception:  # noqa: BLE001 — sin el extractor, sin etiquetas
+        normas = []
+    return {
+        "id": g.id,
+        "caso": {
+            "factura": g.factura,
+            "radicado": g.numero_radicado,
+            "consecutivo_dgh": g.consecutivo_dgh,
+            "entidad": _entidad(g),
+            "entidad_corta": entidad_corta(_entidad(g)),
+            "entidad_completa": g.eps,
+            "nit": g.tercero_nit,
+            "paciente": nombre,
+            "paciente_completo": completo,
+            "etapa": g.etapa,
+            "estado": g.estado,
+            "codigo_respuesta": codigo_resp["codigo"],
+            "codigo_respuesta_significado": codigo_resp["significado"],
+            "codigo_respuesta_fuente": codigo_resp["fuente"],
+            "fecha_glosa": fecha_glosa,
+            "fuente_fecha_glosa": fuente_fecha,
+            "fecha_recepcion": _iso(g.fecha_recepcion),
+            "fecha_radicacion_factura": _iso(g.fecha_radicacion_factura),
+            "fecha_vencimiento": _iso(g.fecha_vencimiento),
+            "dias": _dias(g),
+            "responsable": g.gestor_nombre or g.responsable or g.auditor_email,
+            # Para los botones de la ficha (los mismos de «Mis glosas»).
+            "workflow_state": g.workflow_state,
+            "auditor_email": g.auditor_email,
+            "numero_nota_credito": g.numero_nota_credito,
+        },
+        "valores": {
+            "facturado": facturado if facturado > 0 else None,
+            "fuente_facturado": "la factura completa, de la hoja I/R" if facturado > 0 else None,
+            "objetado": objetado,
+            "aceptado": aceptado,
+            # Una glosa ya decidida (levantada, aceptada, conciliada…) no tiene
+            # nada en disputa; la ratificada sí: sigue a conciliación.
+            "en_disputa": 0.0
+            if (g.estado or "").upper() in _YA_DECIDIDAS
+            else round(max(objetado - aceptado, 0), 2),
+            "recuperado": float(g.valor_recuperado or 0),
+        },
+        "conceptos": conceptos,
+        "escrito": {
+            "html": escrito,
+            "texto": texto,
+            "parrafos": parrafos_del_escrito(escrito),
+            "fuente": fuente_escrito,
+            "generado_en": _iso(g.dictamen_generado_en),
+            "normas": normas[:40],
+            "prueba": la_prueba_del_escrito(
+                texto, [g.codigo_glosa] + [c["codigo"] for c in conceptos]
+            ),
+        },
+        "veredicto": dict(
+            veredicto_guardado.leer(g),
+            confianza=g.confianza_score,
+            confianza_nivel=g.confianza_nivel,
+        ),
+    }
+
+
+#: Cómo se llama, para el gestor, cada tipo del índice de soportes.
+NOMBRE_DEL_TIPO = {
+    "factura_electronica": "la factura electrónica",
+    "xml_cufe": "el XML de la factura",
+    "historia_clinica": "la historia clínica",
+    "epicrisis": "la epicrisis",
+    "hoja_administracion_medicamentos": "la hoja de administración de medicamentos",
+    "hoja_atencion_urgencias": "la hoja de atención de urgencias",
+    "comprobante_recibido_cobro": "el comprobante de recibido",
+    "otros_procedimientos": "la orden o el procedimiento",
+    "descripcion_quirurgica": "la descripción quirúrgica",
+    "registro_anestesia": "el registro de anestesia",
+    "pdx": "el resultado del examen",
+    "rips": "el RIPS",
+    "cuv": "el CUV",
+    "furips": "el FURIPS",
+}
+
+
+def soportes_de(
+    factura: Optional[str], codigo_glosa: Optional[str] = None, citas: Optional[list] = None
+) -> dict:
+    """Los PDF de la factura en Y:, del índice de soportes, sin reconstruirlo
+    mientras el gestor espera y sin la ruta del disco (la pantalla abre cada
+    uno con /soportes-auto/archivo, que ya pone sus candados).
+
+    Yesid, 29-10-2026, viendo la ficha: «aca me saco todos pero todos los
+    soportes […] solo saca el pdf que se necesita» (PN-05). Por eso cada
+    archivo dice si la glosa lo necesita:
+    - `citado`: el escrito lo nombra, con la página donde está (MP-13);
+    - `exigido`: es el tipo de documento que pide la causal
+      (`catalogo_glosas.soportes_que_pide`, el mismo mapa con que el motor
+      escoge qué leer).
+    Los necesarios van primero; los demás también vienen, para no quitar
+    nada, y la pantalla los muestra plegados. Un mismo archivo que el índice
+    tiene dos veces (el mismo nombre en dos carpetas) sale una sola vez.
+    """
+    if not factura or len(factura.strip()) < 3:
+        return {
+            "soportes": [],
+            "construyendo": False,
+            "motivo": "La glosa no tiene factura.",
+            "exige": [],
+            "repetidos": 0,
+        }
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        indexer = get_indexer()
+        filas = indexer.lookup(factura, auto_rebuild=False) or []
+        construyendo = bool(indexer.stats().get("construyendo"))
+    except Exception as exc:  # noqa: BLE001 — sin índice, se dice
+        return {
+            "soportes": [],
+            "construyendo": False,
+            "motivo": f"No se pudo consultar el índice de soportes: {exc}",
+            "exige": [],
+            "repetidos": 0,
+        }
+    from app.services.catalogo_glosas import soportes_que_pide
+
+    exige = tuple(soportes_que_pide(codigo_glosa or "") or ())
+    paginas: dict[str, Optional[int]] = {}
+    documentos: dict[str, str] = {}
+    for c in citas or []:
+        if isinstance(c, dict) and c.get("hallado") and c.get("archivo"):
+            clave = str(c["archivo"]).strip().lower()
+            paginas.setdefault(clave, c.get("pagina"))
+            documentos.setdefault(clave, str(c.get("documento") or "").strip())
+
+    vistos: set[str] = set()
+    soportes = []
+    for s in filas:
+        nombre = s.get("nombre_archivo")
+        clave = str(nombre or "").strip().lower()
+        if not clave or clave in vistos:
+            continue
+        vistos.add(clave)
+        tipo = s.get("tipo")
+        citado = clave in paginas
+        exigido = bool(tipo) and tipo in exige
+        if citado:
+            por_que = "Lo cita el escrito" + (
+                f" ({documentos[clave].lower()})" if documentos.get(clave) else ""
+            )
+        elif exigido:
+            por_que = f"Es {NOMBRE_DEL_TIPO.get(tipo, tipo)}, que pide la causal {codigo_glosa}"
+        else:
+            por_que = None
+        soportes.append(
+            {
+                "nombre": nombre,
+                "tipo": tipo,
+                "tipo_codigo": s.get("tipo_codigo"),
+                "kb": s.get("tamano_kb"),
+                "mes": s.get("mes"),
+                "anio": s.get("anio"),
+                "citado": citado,
+                "exigido": exigido,
+                "pagina": paginas.get(clave) if citado else None,
+                "por_que": por_que,
+            }
+        )
+    # Primero lo que cita el escrito, después lo que pide la causal (en el
+    # orden en que lo pide), después lo demás, como venía del índice.
+    orden_exige = {t: i for i, t in enumerate(exige)}
+    soportes.sort(
+        key=lambda x: (
+            0 if x["citado"] else 1 if x["exigido"] else 2,
+            orden_exige.get(x["tipo"], 99),
+        )
+    )
+    return {
+        "soportes": soportes,
+        "construyendo": construyendo,
+        "motivo": None
+        if filas
+        else (
+            "El índice de soportes se está armando: todavía no se sabe."
+            if construyendo
+            else "No hay soportes de esta factura en el servidor de radicación (Y:)."
+        ),
+        "exige": [NOMBRE_DEL_TIPO.get(t, t) for t in exige],
+        "repetidos": len([f for f in filas if f.get("nombre_archivo")]) - len(soportes),
+    }
+
+
+#: Lo que se espera al RIPS en el share antes de decir que no respondió.
+ESPERA_RIPS_S = 3.0
+
+
+def documento_del_paciente(factura: Optional[str]) -> dict:
+    """El documento del paciente, leído del RIPS de la factura en Y: (no se
+    guarda). Si el RIPS es de otra factura, o no está, o no responde, lo dice."""
+    from app.services.rips_fechas_atencion import cargar_json
+    from app.services.soportes_autodiscovery_service import get_indexer, normalizar_factura
+
+    if not factura:
+        return {"documento": None, "problema": "La glosa no tiene factura."}
+    try:
+        filas = get_indexer().lookup(factura, auto_rebuild=False) or []
+    except Exception:  # noqa: BLE001
+        filas = []
+    rips = next((s for s in filas if s.get("tipo") == "rips" and s.get("ruta")), None)
+    if rips is None:
+        return {
+            "documento": None,
+            "problema": "No hay RIPS de esta factura en el servidor de radicación.",
+        }
+    leido: list = []
+
+    def _leer() -> None:
+        leido.append(cargar_json(rips["ruta"]))
+
+    hilo = threading.Thread(target=_leer, name="rips-documento", daemon=True)
+    hilo.start()
+    hilo.join(ESPERA_RIPS_S)
+    if not leido:
+        return {"documento": None, "problema": "El servidor de radicación no respondió a tiempo."}
+    datos, problema = leido[0]
+    if datos is None:
+        return {"documento": None, "problema": problema}
+    num = str(datos.get("numFactura") or "")
+    if num and normalizar_factura(num) != normalizar_factura(factura):
+        return {
+            "documento": None,
+            "problema": f"El RIPS que hay es de la factura {num}, no de esta.",
+        }
+    usuarios = datos.get("usuarios") or []
+    documentos = []
+    for u in usuarios if isinstance(usuarios, list) else []:
+        if not isinstance(u, dict):
+            continue
+        numero = str(u.get("numDocumentoIdentificacion") or "").strip()
+        if numero:
+            documentos.append(
+                f"{str(u.get('tipoDocumentoIdentificacion') or '').strip()} {numero}".strip()
+            )
+    if not documentos:
+        return {"documento": None, "problema": "El RIPS no trae el documento del usuario."}
+    return {
+        # Solo los últimos 4 dígitos (30-10-2026, ver `ocultar_documento`).
+        "documento": ocultar_documento(", ".join(dict.fromkeys(documentos))),
+        "problema": None,
+        "fuente": rips.get("nombre_archivo"),
+    }
+
+
+#: Lo que dice una glosa que no trae el nombre del paciente (la hoja de
+#: recepción del Dispensario no lo trae: `recepcion_service` pone «N/A»).
+_SIN_NOMBRE = re.compile(r"^\s*(?:N\s*/?\s*A|NULL|NONE|-*|SIN DATO)?\s*$", re.I)
+
+
+def le_falta_el_paciente(glosa: Any) -> bool:
+    return bool(_SIN_NOMBRE.match(str(getattr(glosa, "paciente", "") or "")))
+
+
+def paciente_de_la_factura(factura: Optional[str]) -> dict:
+    """El nombre y el documento del paciente, leídos de la factura (FEV) que
+    está en Y: para esta factura.
+
+    Yesid, 29-10-2026, al ver la bandeja: «el nombre del paciente y el
+    servicio sigue sin traerlos». La lectura es la del bot de devoluciones
+    (`tools/auditar_devoluciones_eps.py`, `datos_fev`), probada con las 1.569
+    facturas de la corrida real del 06-10-2026: el bloque «Paciente <número>»
+    de la factura del DGH, sin confundirlo con la EPS ni con el hospital. Solo
+    se lee la capa de texto (sin OCR: tarda) y con un tope de espera, porque
+    Y: es un disco de red."""
+    from pathlib import Path
+
+    from app.services.soportes_autodiscovery_service import get_indexer
+
+    vacio = {"nombre": None, "documentos": [], "fuente": None}
+    if not factura:
+        return vacio | {"problema": "La glosa no tiene factura."}
+    try:
+        filas = get_indexer().lookup(factura, auto_rebuild=False) or []
+    except Exception:  # noqa: BLE001
+        filas = []
+    fevs = [
+        s
+        for s in filas
+        if s.get("ruta")
+        and (s.get("tipo") == "factura_electronica" or s.get("tipo_codigo") == "FEV")
+        and str(s.get("nombre_archivo") or s.get("ruta")).lower().endswith(".pdf")
+    ]
+    if not fevs:
+        return vacio | {"problema": "No hay factura (FEV) en PDF en el servidor de radicación."}
+    fev = fevs[0]
+    leido: list = []
+
+    def _leer() -> None:
+        from tools import auditar_devoluciones_eps as lector
+
+        ruta = Path(fev["ruta"])
+        leido.append(lector.datos_fev(lector._texto_pdf(ruta, ocr=False), [ruta]))
+
+    hilo = threading.Thread(target=_leer, name="fev-paciente", daemon=True)
+    hilo.start()
+    hilo.join(ESPERA_RIPS_S)
+    if not leido:
+        return vacio | {"problema": "El servidor de radicación no respondió a tiempo."}
+    datos = leido[0]
+    if datos.get("sin_texto"):
+        return vacio | {
+            "problema": "La factura está escaneada (sin texto): el nombre no se puede leer sin OCR."
+        }
+    nombre = (datos.get("nombre") or "").strip() or None
+    documentos = [ocultar_documento(f"{t} {n}".strip()) for t, n in datos.get("docs") or []]
+    return {
+        "nombre": nombre,
+        "documentos": documentos,
+        "fuente": fev.get("nombre_archivo"),
+        "problema": None if nombre else "La factura no trae el nombre del paciente donde se busca.",
+    }
+
+
+def completar_el_paciente(db: Session, g: GlosaRecord) -> dict:
+    """Si la glosa no trae el nombre, lo lee de la factura y lo guarda en el
+    campo de siempre (`paciente`), para que la lista y la búsqueda lo tengan.
+    Nunca escribe encima de un nombre que ya está."""
+    if not le_falta_el_paciente(g):
+        return {"nombre": g.paciente, "documentos": [], "fuente": "la glosa", "problema": None}
+    salida = paciente_de_la_factura(g.factura)
+    salida["guardado"] = False
+    if salida.get("nombre"):
+        g.paciente = salida["nombre"]
+        db.commit()
+        salida["guardado"] = True
+    return salida
+
+
+def puede_ver_paciente(usuario: UsuarioRecord, glosa: Any) -> bool:
+    from app.api.routers.glosas import _puede_ver_paciente
+
+    return bool(_puede_ver_paciente(usuario, glosa))
+
+
+def soportes_de_la_glosa(db: Session, g: GlosaRecord) -> dict:
+    """`soportes_de` con lo de esta glosa: su código (o el del primer
+    concepto) y lo que cita su escrito, si el escrito no cambió desde que se
+    calificó (`veredicto_guardado.leer`)."""
+    codigo = g.codigo_glosa
+    if not codigo:
+        primero = (
+            db.query(ConceptoGlosaRecord.codigo_glosa)
+            .filter(ConceptoGlosaRecord.glosa_id == g.id)
+            .order_by(ConceptoGlosaRecord.id)
+            .first()
+        )
+        codigo = primero[0] if primero else None
+    citados = veredicto_guardado.leer(g).get("soportes_citados") or {}
+    return soportes_de(
+        g.factura, codigo, citados.get("citas") if isinstance(citados, dict) else None
+    )
+
+
+def glosa_o_error(db: Session, glosa_id: int) -> GlosaRecord:
+    g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
+    if g is None or (g.estado or "") == "DUPLICADA_OCULTA":
+        raise GlosaNoEncontrada("Esa glosa no existe.")
+    return g

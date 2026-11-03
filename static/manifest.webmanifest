@@ -28,13 +28,13 @@
     {
       "name": "Mis glosas",
       "short_name": "Mis glosas",
-      "url": "/?tab=mis-glosas",
+      "url": "/#/bandeja",
       "description": "Ver mis glosas asignadas"
     },
     {
       "name": "Analizar nueva",
       "short_name": "Analizar",
-      "url": "/?tab=analizar",
+      "url": "/#/analizar",
       "description": "Analizar una nueva glosa"
     }
   ]

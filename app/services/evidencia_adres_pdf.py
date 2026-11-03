@@ -20,6 +20,7 @@ import zipfile
 from io import BytesIO
 from xml.sax.saxutils import escape as _xml_escape
 
+from app.services.tabla_pdf_entre_hojas import alto_de_la_hoja, tabla_entre_hojas
 from app.utils.moneda import parse_valor_cop as _parse_valor_cop
 
 __all__ = [
@@ -106,7 +107,6 @@ def generar_pdf_evidencia(datos: dict) -> bytes:
         Paragraph,
         SimpleDocTemplate,
         Spacer,
-        Table,
         TableStyle,
     )
 
@@ -166,10 +166,16 @@ def generar_pdf_evidencia(datos: dict) -> bytes:
         )
 
     anchos = [2.4 * cm, 1.9 * cm, 2.6 * cm, 4.4 * cm, 5.4 * cm, 2.3 * cm]
-    # `splitInRow` deja partir un renglón entre dos páginas. Hace falta: hay
-    # respuestas de más de 2.500 caracteres —una sola celda más alta que la
-    # hoja— y sin esto el PDF de esa factura no se puede armar.
-    tabla = Table(filas, colWidths=anchos, repeatRows=1, splitInRow=1)
+    # Hay respuestas de más de 2.500 caracteres —una sola celda más alta que
+    # la hoja—: ese renglón se parte entre dos páginas, porque si no el PDF de
+    # esa factura no se puede armar. Los demás pasan enteros a la hoja
+    # siguiente: con la tabla de antes, el encabezado salía otra vez a mitad de
+    # hoja (22-10-2026, ver `tabla_pdf_entre_hojas.py`).
+    tabla = tabla_entre_hojas(
+        filas,
+        alto_de_la_hoja(doc.pagesize[1], doc.topMargin, doc.bottomMargin),
+        colWidths=anchos,
+    )
     tabla.setStyle(
         TableStyle(
             [

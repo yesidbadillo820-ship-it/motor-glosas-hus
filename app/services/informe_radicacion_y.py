@@ -1732,6 +1732,109 @@ def _metricas(xs: list[dict]) -> dict:
     }
 
 
+def para_la_pantalla(datos: dict) -> dict:
+    """Las cifras del informe para la pantalla «Radicación y plazos» de /v2.
+
+    Yesid, 29-10-2026: «que se vea que se ha radicado que soporte se han
+    enviado y de eso que se convierte en glosas asi llevamos un control muy
+    bueno de calidad». Son las MISMAS cuentas de la hoja RESUMEN del Excel
+    (`_vista` y `_metricas`): la glosa que se cuenta es la de las
+    notificaciones de Z: si se leyeron, y si no, la cargada en el motor.
+
+    Solo totales por grupo: ningún número de factura, ruta ni dato de
+    paciente. El detalle, factura por factura, sigue en el Excel."""
+    r = datos["resumen"]
+    fuente_z = bool(r["notificaciones"].get("leida"))
+    filas = [x | _vista(x, fuente_z) for x in datos["facturas"]]
+
+    def grupos(clave: str, orden=None) -> list[dict]:
+        g: dict[str, list[dict]] = defaultdict(list)
+        for x in filas:
+            g[x[clave] or "(sin dato)"].append(x)
+        salida = [{"nombre": k, **_metricas(v)} for k, v in g.items()]
+        if orden:
+            salida.sort(key=lambda m: orden(m["nombre"]))
+        else:
+            salida.sort(key=lambda m: -m["valor"])
+        return salida
+
+    # El control de calidad: ¿a las facturas con los soportes mal nombrados o
+    # sin el XML, el RIPS o el CUV les va peor que a las que iban en regla?
+    con_problema = [x for x in filas if x["n_no_cumple"] or x["faltan"]]
+    en_regla = [x for x in filas if not (x["n_no_cumple"] or x["faltan"])]
+
+    def tasas(xs: list[dict]) -> dict:
+        m = _metricas(xs)
+        n = m["facturas"]
+        return {
+            "facturas": n,
+            "glosadas": m["glosadas"],
+            "devueltas": m["devueltas"],
+            "pct_glosadas": (m["glosadas"] / n) if n else None,
+            "pct_devueltas": (m["devueltas"] / n) if n else None,
+        }
+
+    codigos: Counter = Counter()
+    for x in filas:
+        if x["glosado_v"]:
+            for c in str(x.get("codigos_glosa") or "").split(","):
+                if c.strip():
+                    codigos[c.strip()] += 1
+    causales_dev: Counter = Counter()
+    for x in filas:
+        if x["devuelta_v"]:
+            for c in re.split(r"[;,]", str(x.get("causal_v") or "")):
+                if c.strip():
+                    causales_dev[c.strip()[:80]] += 1
+    desde, hasta = r.get("periodo") or (None, None)
+    return {
+        "periodo": [_fecha_iso(desde), _fecha_iso(hasta)],
+        "fuente_glosas": (
+            "las notificaciones de Z:" if fuente_z else "lo cargado en el motor (Z: no se leyó)"
+        ),
+        "total": _metricas(filas),
+        "por_entidad": grupos("entidad"),
+        "por_quien": grupos("quien"),
+        "por_mes": grupos("mes", _orden_mes),
+        "calidad": {"con_problema": tasas(con_problema), "en_regla": tasas(en_regla)},
+        "codigos_glosa": [{"codigo": c, "facturas": n} for c, n in codigos.most_common(12)],
+        "causales_devolucion": [
+            {"causal": c, "facturas": n} for c, n in causales_dev.most_common(8)
+        ],
+        "dgh_sin_carpeta": r.get("dgh_sin_carpeta", 0),
+        "fuera_del_periodo": r.get("fuera_del_periodo", 0),
+        "revisar_carpetas": bool(r.get("revisar_carpetas")),
+    }
+
+
+def _fecha_iso(valor) -> Optional[str]:
+    return valor.isoformat() if hasattr(valor, "isoformat") else None
+
+
+def _ruta_pantalla() -> Path:
+    return carpeta_informes() / "pantalla.json"
+
+
+def guardar_pantalla(datos: dict) -> None:
+    """Deja en disco las cifras de la pantalla del último informe."""
+    import json
+
+    ruta = _ruta_pantalla()
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    salida = para_la_pantalla(datos) | {"generado_en": datetime.now().isoformat()}
+    ruta.write_text(json.dumps(salida, ensure_ascii=False, default=str), encoding="utf-8")
+
+
+def leer_pantalla() -> Optional[dict]:
+    """Las cifras del último informe, o None si todavía no hay ninguno."""
+    import json
+
+    try:
+        return json.loads(_ruta_pantalla().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def _es(numero, decimales: int = 0) -> str:
     """Un número para leer en una nota, como se escribe en Colombia:
     punto de mil y coma decimal (2.676 · 10,5)."""
@@ -2687,6 +2790,11 @@ def generar(
     avance("Escribiendo el Excel…")
     ruta = carpeta_informes() / f"INFORME_RADICACION_Y_{datetime.now():%Y%m%d_%H%M}.xlsx"
     escribir_excel(datos, ruta)
+    # Las cifras para «Radicación y plazos» de la página nueva (29-10-2026).
+    try:
+        guardar_pantalla(datos)
+    except (OSError, ValueError, TypeError):
+        logger.exception("[INFORME Y] no se pudieron guardar las cifras de la pantalla")
     _guardar_solo_los_ultimos(10)
     return ruta, datos["resumen"]
 

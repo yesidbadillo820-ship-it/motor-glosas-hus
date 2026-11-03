@@ -1,9 +1,10 @@
 """Informes ejecutivos PDF para Gerencia y Junta Directiva."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends, Query
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import HTMLResponse, Response
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
@@ -12,6 +13,7 @@ from app.database import get_db
 from app.models.db import GlosaRecord, UsuarioRecord, ConciliacionRecord
 from app.api.deps import get_usuario_actual
 from app.repositories.audit_repository import AuditRepository
+from app.services import informe_gestion as gestion
 
 router = APIRouter(prefix="/informes", tags=["informes"])
 
@@ -302,3 +304,150 @@ def ejecutivo_mensual(
 </body></html>"""
 
     return HTMLResponse(content=html)
+
+
+# ════════ El informe de gestión de la página nueva (29-10-2026) ════════════
+# La lógica vive en app/services/informe_gestion.py. Solo cifras: ningún
+# paciente ni número de factura. La tabla por gestor la ve coordinación.
+
+
+class TotalesGestionOut(BaseModel):
+    glosas: int
+    facturas: int
+    glosado: float
+    contestadas: int
+    valor_contestado: float
+    contestadas_con_fecha: int
+    a_tiempo: int
+    dias_habiles_promedio: Optional[float] = None
+    aceptado: float
+    glosas_con_aceptado: int
+    recuperado: float
+    glosas_con_recuperado: int
+    ratificadas: int
+    valor_ratificado: float
+    efectividad_pct: Optional[float] = None
+
+
+class PeriodoAnteriorOut(BaseModel):
+    desde: str
+    hasta: str
+    glosas: int
+    glosado: float
+    valor_contestado: float
+    aceptado: float
+    recuperado: float
+
+
+class EntidadGestionOut(BaseModel):
+    entidad: str
+    glosas: int
+    glosado: float
+    recuperado: float
+    aceptado: float
+
+
+class CausalGestionOut(BaseModel):
+    familia: str
+    nombre: str
+    glosas: int
+    glosado: float
+    pct: float
+
+
+class PuntoEnElTiempoOut(BaseModel):
+    desde: str
+    etiqueta: str
+    recibidas: int
+    contestadas: int
+
+
+class EnElTiempoOut(BaseModel):
+    paso: str
+    puntos: list[PuntoEnElTiempoOut]
+
+
+class GestorGestionOut(BaseModel):
+    gestor: str
+    correo: Optional[str] = None
+    glosas: int
+    facturas: int
+    glosado: float
+    recuperado: float
+    aceptado: float
+    contestadas: int
+    contestadas_con_fecha: int
+    a_tiempo: int
+    dias_habiles_promedio: Optional[float] = None
+    listos: int
+    no_listos: int
+    efectividad_pct: Optional[float] = None
+
+
+class InformeGestionOut(BaseModel):
+    desde: Optional[str] = None
+    hasta: Optional[str] = None
+    alcance: str
+    puede_ver_gestores: bool
+    totales: TotalesGestionOut
+    anterior: Optional[PeriodoAnteriorOut] = None
+    por_entidad: list[EntidadGestionOut]
+    total_entidades: int
+    por_causal: list[CausalGestionOut]
+    en_el_tiempo: EnElTiempoOut
+    por_gestor: Optional[list[GestorGestionOut]] = None
+
+
+def _filtros_de_gestion(
+    desde: Optional[date] = Query(None, description="Desde (fecha de llegada de la glosa)"),
+    hasta: Optional[date] = Query(None, description="Hasta, incluido"),
+    entidad: str = Query("", max_length=120),
+    gestor: str = Query("", max_length=200, description="Correo o nombre; solo coordinación"),
+    familia: str = Query("", max_length=2, description="TA, SO, AU, FA, CO, CL, SA…"),
+    estado: str = Query("", max_length=20, description="sin_contestar, contestadas o ratificadas"),
+) -> dict:
+    estado = estado.strip().lower()
+    if estado and estado not in gestion.ESTADOS_DEL_FILTRO:
+        raise HTTPException(
+            422, "El estado se escoge entre: sin_contestar, contestadas o ratificadas."
+        )
+    return {
+        "desde": desde,
+        "hasta": hasta,
+        "entidad": entidad,
+        "gestor": gestor,
+        "familia": familia,
+        "estado": estado,
+    }
+
+
+@router.get("/gestion", response_model=InformeGestionOut)
+def informe_de_gestion(
+    filtros: dict = Depends(_filtros_de_gestion),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Las cifras de la pantalla Informes de la página nueva."""
+    return gestion.informe(db, current_user, **filtros)
+
+
+@router.get("/gestion.xlsx")
+def informe_de_gestion_excel(
+    filtros: dict = Depends(_filtros_de_gestion),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """El mismo informe en Excel. La descarga queda en la auditoría."""
+    datos = gestion.informe(db, current_user, **filtros)
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="INFORME_GESTION_EXCEL",
+        tabla="historial",
+        detalle=f"Informe de gestión {datos['desde'] or ''} a {datos['hasta'] or ''}",
+    )
+    return Response(
+        content=gestion.a_excel(datos),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="INFORME_DE_GESTION.xlsx"'},
+    )

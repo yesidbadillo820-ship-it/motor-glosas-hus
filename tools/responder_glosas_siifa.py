@@ -63,6 +63,7 @@ from __future__ import annotations
 import argparse
 import csv
 import logging
+import re
 import sys
 import unicodedata
 from datetime import datetime
@@ -98,6 +99,20 @@ COLUMNAS = {
 def _norm_header(h: str) -> str:
     s = unicodedata.normalize("NFKD", (h or "").strip().upper())
     s = "".join(c for c in s if not unicodedata.combining(c))
+    return " ".join(s.split())
+
+
+def limpiar_observacion(texto) -> str:
+    """El texto tal como debe llegar a SIIFA, sin la basura del Excel.
+
+    Excel guarda el salto de línea de Windows como «_x000D_», y openpyxl lo
+    entrega así, escrito. En pantalla no se ve, porque Excel lo muestra como
+    un salto de línea, pero el bot lo mandaba tal cual: 89 de las 150
+    respuestas del HUS sacadas de Dinámica el 28-10 lo traían, y SIIFA no
+    deja corregir una respuesta enviada. Es la misma limpieza de
+    siifa_redactar_respuestas._limpiar.
+    """
+    s = re.sub(r"_x000[dD]_", " ", str(texto or "")).replace("\r", " ").replace("\n", " ")
     return " ".join(s.split())
 
 
@@ -155,7 +170,7 @@ def leer_excel(ruta: Path, hoja: str | None) -> list[dict]:
                 if idx.get("factura") is not None
                 else "",
                 "codigo": codigo,
-                "observacion": str(r[idx["observacion"]] or "").strip()
+                "observacion": limpiar_observacion(r[idx["observacion"]])
                 if idx.get("observacion") is not None
                 else "",
                 "fecha": _fecha_iso(r[idx["fecha"]]) if idx.get("fecha") is not None else None,

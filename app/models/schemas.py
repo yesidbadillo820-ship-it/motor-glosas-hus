@@ -629,7 +629,10 @@ class GlosaExpedienteOut(BaseModel):
     fecha_recepcion: Optional[str] = None
     fecha_entrega: Optional[str] = None
     fecha_vencimiento: Optional[str] = None
-    radicado_info: Optional[dict] = None
+    # Texto, como lo guarda la base (`historial.radicado_info`) y lo escribe la
+    # importación de recepción. Declarado como dict, GET /glosas/{id} daba 500
+    # con cualquier glosa que lo trajera lleno (29-10-2026).
+    radicado_info: Optional[str] = None
     referencia: Optional[str] = None
     observacion_tecnico: Optional[str] = None
     tipo_glosa_excel: Optional[str] = None

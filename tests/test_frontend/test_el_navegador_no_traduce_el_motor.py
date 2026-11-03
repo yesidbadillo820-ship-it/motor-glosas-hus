@@ -23,6 +23,7 @@ PAGINAS = [
     "static/importar-masiva.html",
     "static/importar-recepcion.html",
     "static/preauditoria.html",
+    "static/v2.html",
 ]
 
 

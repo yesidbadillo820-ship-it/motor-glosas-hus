@@ -136,7 +136,8 @@ async function sinInternet(contexto) {
 async function entrar(contexto, email) {
   await sinInternet(contexto);
   const page = await contexto.newPage();
-  await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+  // La de siempre sola (sin marco): desde el 30-10-2026 (PN-20) solo abre con ?embebida=1.
+  await page.goto(BASE + '/clasica?embebida=1', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#login-email', { timeout: 120000 });
   await page.fill('#login-email', email);
   await page.fill('#login-pass', CLAVE);

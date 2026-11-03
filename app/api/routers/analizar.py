@@ -2189,6 +2189,18 @@ async def _persistir_y_responder(
             fecha_radicacion_factura=_radicacion_del_formulario,
         )
 
+    # El LISTO / NO LISTO queda guardado con la huella del escrito (29-10-2026,
+    # paso 3.1 del plan de la página nueva): la bandeja lo muestra sin
+    # volver a analizar. Si falla, el análisis sigue: es un dato de pantalla.
+    try:
+        from app.services import veredicto_guardado
+
+        veredicto_guardado.guardar(glosa, resultado, dictamen_final)
+        db.commit()
+    except Exception as _e_ver:
+        db.rollback()
+        logger.warning(f"[{req_id}] [VEREDICTO] no se guardó: {_e_ver}")
+
     if estado == "RADICADA" and not _veredicto_de_la_eps(glosa) and not _nota_credito_de(glosa):
         glosa_repo.actualizar_estado(
             glosa.id,
@@ -3662,6 +3674,24 @@ async def _analizar_impl(
         # tres glosas (Anthropic sin conexión, Gemini sin saldo) y el escrito
         # salió sin el mapa de folios sin que la pantalla lo dijera.
         _avisos_forense: list[str] = _avisos_de_los_soportes
+        # 29-10-2026 — Yesid: «en casos de tarifas (TA) pienso que no es
+        # necesario que me nombre pacientes ni nada […] en cobertura (CO) es
+        # mas de lo mismo». Esas glosas se defienden con el contrato, la tarifa
+        # y el plan: no se gasta la llamada que lee los folios. Si el gestor
+        # subió PDF a mano, sí se leen: los subió para eso.
+        from app.services.catalogo_glosas import pide_la_prueba_clinica
+
+        if (
+            _forense_on
+            and not pdfs_raw
+            and not pide_la_prueba_clinica(causales_del_texto(tabla_excel))
+        ):
+            _forense_on = False
+            logger.info(f"[{req_id}] Tarifa o cobertura: sin el mapa de folios del forense")
+            _avisos_forense.append(
+                "Glosa de tarifas o de cobertura: no se leyeron los folios de los soportes, "
+                "porque se defiende con el contrato, la tarifa y el plan."
+            )
         if _forense_on and not _pdfs_forense:
             _pdfs_forense = await _pdfs_del_servidor_para_forense(numero_factura, req_id)
         if _forense_on and _pdfs_forense:

@@ -198,8 +198,7 @@ El orden es:
    el reporte lo deja como `FALTA_NC`.
 2. Cargar la nota en esa pantalla (piloto de una, con la cabeza):
 
-       py tools\cargar_soportes_simed.py --destino "$d\NOTAS" --solo 336292 ^
-           --pantalla rta-glosa --con-cabeza --reporte "$d\rep_nc_336292.csv"
+       py tools\cargar_soportes_simed.py --destino "$d\NOTAS" --solo 336292 --pantalla rta-glosa --con-cabeza --reporte "$d\rep_nc_336292.csv"
 
    Antes de escribir la nota, el robot compara «Valor Aceptado Resp. Glosa»
    del portal con el valor de la nota (del XML). Si no son iguales, para con
@@ -223,6 +222,46 @@ Ojo: este modo se armó sin el código de esa pantalla, solo con el pantallazo.
 Si en el piloto no halla el campo, deja en `debug_screenshots\` el
 pantallazo y la lista de campos visibles (`*_campos_nota_rta_glosa.txt`), que
 es lo que se necesita para ajustarlo.
+
+### Notas de un ACTA de conciliación (`tools/notas_acta_dispensario.py`, 30-10-2026)
+
+Cuando el área manda el Excel del acta (hoja ACTA) con el número de la nota
+anotado a la derecha de cada factura, y los PDF de las notas (NC277060.pdf…),
+un solo comando hace los pasos 1 a 4 (PowerShell, sesión normal; cada
+comando en una sola línea):
+
+    cd C:\motor-glosas\repo
+    py tools\notas_acta_dispensario.py --acta "<acta.xlsx>" --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
+
+La carpeta `--pdfs` debe tener solo las notas del acta, copiadas allí
+(no la de Descargas entera).
+
+- Lee del acta lo que acepta la IPS en cada factura (suma de sus renglones).
+- Lee de cada PDF la **Nota Electrónica**, el número interno del CRRP («NOTA
+  Crédito N°») y la factura. El número que anota el área (277060) es el
+  interno, no la Nota Electrónica (DS-25): se usa solo para comprobar que el
+  PDF es el de esa factura.
+- Busca la Nota Electrónica en el share, en todos los periodos.
+- Deja lista la nota solo si se cumplen tres cosas:
+  - el RIPS es de la misma factura;
+  - el Ministerio le dio CUV;
+  - el valor de la nota (XML) es lo que acepta el acta.
+- Para cada nota lista arma `<NOTAS>\<NE>\` con NC_, XML_ (el
+  AttachedDocument `ad*.xml`) y CUV_ (HUS corto), y la anota en
+  `lista_notas_acta_<N>.csv`. La que no cuadra queda en
+  `reporte_notas_acta_<N>.csv` con el porqué y no se copia. Los estados son
+  VALOR_NO_CUADRA, CUV_RECHAZADO, SIN_RIPS, NOTA_DISTINTA_AL_ACTA,
+  SIN_NOTA_EN_SHARE, PDF_ILEGIBLE, NOTA_SIN_ACEPTADO_EN_EL_ACTA, entre otros;
+  la lista completa está en la ayuda del bot.
+- Un PDF dañado, un archivo abierto o el share que falla con una factura no
+  tumban la corrida: esa queda marcada y sigue con las demás.
+- Si el acta dice que lo aceptado ya salió en un trámite anterior (acta 910,
+  HUS0000486731, nota 248222 de abril), la nota sale con un «OJO».
+- Al final sugiere el piloto: la nota de menor valor sin avisos.
+
+Después, el robot de siempre en «Facturas Conciliadas»: el piloto con
+`--solo <NE> --con-cabeza` y luego `--lista "<NOTAS>\lista_notas_acta_<N>.csv"`
+(nunca `--todas`, DS-23).
 
 ### Estados posibles del cargue
 
