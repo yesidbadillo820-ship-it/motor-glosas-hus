@@ -26,11 +26,12 @@ entidades del HUS. Gestor: Yesid Pérez.
     SANITAS Y COMPENSAR)». Que la respuesta de SANITAS vaya en su mismo
     formato de notificación es lo que se deduce de ahí; **no está
     comprobado**.
-- **SANITAS en SIIFA, en el HUS:** sí. El HUS ya le contestó glosas a SANITAS
-  en SIIFA: 23 en el cargue del 28-09 y la HUS524626 en el del 28-10
-  (`bitacora/2026-10-28_1525_…`). Lo de Socorro con RE9901 fue otra IPS. El
-  código y el texto que se suben a SIIFA salen de la respuesta que el hospital
-  dio en Dinámica.
+- **SANITAS en SIIFA, en el HUS:** sí registra glosas del HUS ahí. En lo
+  pendiente de SIIFA del HUS del 28-09 había 23 de SANITAS (`BITACORA.md`,
+  «HUS, 28-09»), y en el del 28-10 la HUS524626
+  (`bitacora/2026-10-28_1525_…`). Las dos veces se armaron para cargar con la
+  respuesta que el hospital dio en Dinámica: el código, el texto y la fecha.
+  Lo de Socorro con RE9901 fue otra IPS.
 - **UISALUD:** en la ficha se llama solo «UIS», sin NIT, en estado
   «POR_ARMAR». Tiene radicación por correo (`sisalud@uis.edu.co`,
   `laudiari@uis.edu.co`; contacto Sonia Stella Serrano, (607) 6344000 ext.
