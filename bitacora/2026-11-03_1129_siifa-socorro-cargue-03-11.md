@@ -69,6 +69,26 @@ los datos:
 - se quitaban la nota de que las 222 de SANITAS son las mismas en los dos
   archivos de Socorro y la columna de lo revisado otra vez.
 
+**El mismo informe con el formato del auditor (03-11).** Pidió: «damelo como
+el que le subi que eran como 6 mil y algo». Se entregó
+`INFORME_SIIFA_OCTUBRE_2026_POR_ARCHIVO_Y_COBRO.docx`, de 5 páginas, con el
+orden de su copia:
+1. la tabla de los ítems revisados por archivo, que ahora incluye el archivo
+   de Socorro del 27-10 y suma 6.960;
+2. el detalle de cada archivo;
+3. el valor a cobrar: 3.852 ítems a $20, que da $77.040, con los previos (3.475)
+   y los nuevos (377) de cada clínica, y el valor de las glosas subidas.
+
+En la sección del cobro se explica que de los 6.960 revisados se cobran los
+3.852 subidos y por qué los otros 3.108 no se cobran.
+
+Como en su copia, el informe ya no trae las secciones de lo pendiente ni de
+cómo se comprobó, ni la columna de lo revisado otra vez. Sí se mantuvieron,
+porque así son los datos:
+- las 29 de SURA de Guane (no «29 + 60»);
+- las 92 glosas y 1 devolución del 06-10;
+- la nota de que las 222 de SANITAS son las mismas en los dos archivos.
+
 #### PENDIENTE
 - Cargar las 303 de Socorro (piloto 34449830 primero) y verificarlas.
 - Las pantallas del cargue y de la verificación de lo que el informe todavía
