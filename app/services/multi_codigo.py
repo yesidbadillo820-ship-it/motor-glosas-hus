@@ -489,6 +489,38 @@ def _valores_de_los_cierres(
     return {c: _formatear(valor_de[c]) for c in codigos}
 
 
+# 03-11-2026 (HUS0000569605, lote del 03-11) — EL TEXTO DE LA IMPORTACIÓN.
+# `recepcion_service.componer_texto_desde_conceptos` arma cada renglón en su
+# bloque («CONCEPTO n: SO4201 — …», «Valor objetado: $…», «Observación EPS:
+# …»). Con ese texto el reparto por apariciones no salía —cada código aparece
+# también dentro de su observación— y el código principal leía la glosa entera:
+# un TA0301 de $1.779 se contestó como osteosíntesis por $507.420. Aquí la
+# causal y el valor de cada bloque ya vienen dichos; no hay nada que adivinar.
+_BLOQUE_DEL_LOTE = re.compile(r"^CONCEPTO\s+\d+:\s*([A-Z]{2}\d{4})\b", re.IGNORECASE | re.MULTILINE)
+_VALOR_DEL_BLOQUE = re.compile(
+    r"^VALOR OBJETADO:\s*\$\s*([\d][\d.,]*)", re.IGNORECASE | re.MULTILINE
+)
+_SERVICIO_DEL_BLOQUE = re.compile(r"^SERVICIO/CUPS:\s*(\S+)", re.IGNORECASE | re.MULTILINE)
+
+
+def _bloques_del_lote(texto_glosa: str) -> tuple[str, list[tuple[str, float, str]]] | None:
+    """(encabezado, [(causal, valor, bloque)]) del texto de la importación, o
+    None si no es ese texto o algún bloque no trae su valor."""
+    texto = texto_glosa or ""
+    marcas = list(_BLOQUE_DEL_LOTE.finditer(texto))
+    if not marcas or "[... truncado]" in texto:
+        return None
+    bloques = []
+    for i, m in enumerate(marcas):
+        fin = marcas[i + 1].start() if i + 1 < len(marcas) else len(texto)
+        bloque = texto[m.start() : fin].strip()
+        valor = _VALOR_DEL_BLOQUE.search(bloque)
+        if not valor:
+            return None
+        bloques.append((m.group(1).upper(), _a_numero(valor.group(1)), bloque))
+    return texto[: marcas[0].start()].strip(), bloques
+
+
 def _apariciones(texto_glosa: str, codigos: list[str]) -> list[tuple[int, int, str]]:
     """Todas las apariciones de todos los códigos, en orden. `[]` si falta alguno."""
     apariciones: list[tuple[int, int, str]] = []
@@ -520,6 +552,11 @@ def tramo_del_codigo(texto_glosa: str, codigo: str, codigos: list[str]) -> str:
     conserva si no trae plata. Con plata —el valor de la factura, el total
     objetado— se deja por fuera: es justo lo que este código no discute.
     """
+    lote = _bloques_del_lote(texto_glosa)
+    if lote is not None:
+        encabezado, bloques = lote
+        suyos = [b for c, _v, b in bloques if c == (codigo or "").upper()]
+        return "\n\n".join(([encabezado] if encabezado else []) + suyos) if suyos else ""
     if not valores_por_codigo(texto_glosa, codigos).get(codigo):
         return ""
     apariciones = _apariciones(texto_glosa, codigos)
@@ -570,6 +607,12 @@ def valores_por_codigo(texto_glosa: str, codigos: list[str]) -> dict[str, str]:
     Sin total declarado se conserva la regla vieja, estrecha: un monto por
     código, todos distintos, ninguno antes del primero.
     """
+    lote = _bloques_del_lote(texto_glosa)
+    if lote is not None:
+        suma: dict[str, float] = {}
+        for causal, valor, _b in lote[1]:
+            suma[causal] = suma.get(causal, 0.0) + valor
+        return {c: _formatear(suma[c]) for c in codigos if suma.get(c)}
     if not texto_glosa or len(codigos) < 2:
         return {}
 
@@ -633,6 +676,9 @@ def cups_del_tramo(tramo: str) -> str:
     """
     if not tramo:
         return ""
+    if _BLOQUE_DEL_LOTE.search(tramo):
+        servicios = {m.group(1).strip().upper() for m in _SERVICIO_DEL_BLOQUE.finditer(tramo)}
+        return servicios.pop() if len(servicios) == 1 else ""
     try:
         from app.utils.parsers_glosa import (
             _extraer_cups_servicio as _cups_del_pedazo,
