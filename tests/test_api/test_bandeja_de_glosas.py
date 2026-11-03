@@ -900,6 +900,89 @@ def test_sin_factura_en_y_o_sin_el_nombre_lo_dice(como, db_session, monkeypatch,
     assert g.paciente == ""
 
 
+# ── El servidor de facturación electrónica (Yesid, 03-11-2026) ───────────
+# Al ver la bandeja con casi todos los pacientes en «Sin dato — la factura está
+# escaneada»: «\\172.16.32.83\factura_electronica_net22 - serian que escaneara
+# los rips de esta ruta». En el servidor de radicación está el paquete que se
+# radicó (muchas veces escaneado); la factura que expide el hospital, con su
+# texto, y el RIPS están en la carpeta de la factura de ese otro servidor.
+
+
+def _servidor_fe(tmp_path, monkeypatch, periodo="202609", factura="HUS0000999101"):
+    """`<raíz>\\<AAAAMM>\\FACTURAS_SALUD\\<factura>`, como en el servidor."""
+    from app.services import rips_localizador
+
+    raiz = tmp_path / "factura_electronica_net22"
+    carpeta = raiz / periodo / "FACTURAS_SALUD" / factura
+    carpeta.mkdir(parents=True)
+    monkeypatch.setattr(rips_localizador, "raiz_facturacion_electronica", lambda: str(raiz))
+    return carpeta
+
+
+def test_el_paciente_sale_de_la_factura_del_servidor_de_facturacion(
+    como, db_session, monkeypatch, tmp_path
+):
+    from datetime import datetime
+
+    from app.services import soportes_autodiscovery_service as sas
+
+    _fev(_servidor_fe(tmp_path, monkeypatch))
+    radicada = tmp_path / "radicacion"
+    radicada.mkdir()
+    # La del servidor de radicación es escaneada: sola, no daría el nombre.
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso(_fev(radicada, [])))
+    # Factura de septiembre, radicada en octubre: se busca hacia atrás.
+    g = _glosa(db_session, paciente="N/A", fecha_radicacion_factura=datetime(2026, 10, 2))
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/paciente").json()
+    assert d["nombre"] == "CARMEN ROSA VILLAMIZAR DURAN" and d["guardado"] is True
+    assert d["fuente"] == "FEV_900006037_HUS0000999101.pdf"
+
+
+def test_sin_la_del_servidor_de_facturacion_dice_por_que(como, db_session, monkeypatch, tmp_path):
+    """Si en el servidor de facturación no está, se lee la del de radicación y,
+    si esa es escaneada, se dice también por qué no salió de la otra."""
+    from app.services import soportes_autodiscovery_service as sas
+
+    _servidor_fe(tmp_path, monkeypatch)
+    radicada = tmp_path / "radicacion"
+    radicada.mkdir()
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso(_fev(radicada, [])))
+    g = _glosa(db_session, paciente="N/A", fecha_radicacion_factura=None, fecha_recepcion=None)
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/paciente").json()
+    assert d["nombre"] is None and "escaneada" in d["problema"]
+    assert "no tiene fecha" in d["problema"]
+
+
+def test_el_documento_sale_del_rips_del_servidor_de_facturacion(
+    como, db_session, monkeypatch, tmp_path
+):
+    from datetime import datetime
+
+    from app.services import soportes_autodiscovery_service as sas
+
+    rips = _servidor_fe(tmp_path, monkeypatch) / "RIPS"
+    rips.mkdir()
+    _rips(rips)
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso([]))
+    # Solo con la fecha en que llegó la glosa (dos meses después de la factura).
+    g = _glosa(db_session, fecha_radicacion_factura=None, fecha_recepcion=datetime(2026, 11, 20))
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/documento").json()
+    assert d["documento"] == "CC ••••5432" and d["fuente"] == "RIPS_HUS0000999101.json"
+
+
+def test_las_carpetas_que_se_miran_salen_de_las_fechas_de_la_glosa():
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from app.services.bandeja_glosas import periodos_de_la_glosa
+
+    g = SimpleNamespace(
+        fecha_radicacion_factura=datetime(2026, 1, 15), fecha_recepcion=datetime(2026, 3, 2)
+    )
+    assert periodos_de_la_glosa(g) == ["202601", "202512", "202511", "202602", "202603"]
+    assert periodos_de_la_glosa(SimpleNamespace()) == []
+
+
 def test_el_aviso_del_escrito_que_no_dice_donde_esta_la_prueba(como, db_session):
     """«no es lo mismo decir segun ley se anexa soporte a decir segun el folio
     x de la pagina x el servicio x fue realizado por el doct@r x». En tarifas

@@ -20,7 +20,7 @@
    volver a escribir, «Responder en Analizar» abre la glosa en «Analizar
    glosa» (#/analizar?responder=<id>), aquí mismo, con todas sus opciones.
    Rutas: /bandeja-glosas (app/api/routers/bandeja_glosas.py), las de la
-   glosa (/glosas/{id}/…, /workflow/{id}/transicionar) y, para los PDF de Y:,
+   glosa (/glosas/{id}/…, /workflow/{id}/transicionar) y, para los PDF radicados,
    /soportes-auto/archivo (con sus candados desde el 03-09).
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
@@ -558,7 +558,7 @@
       '<div id="fx-paciente-dato">' +
       datoFicha(
         'Paciente',
-        paciente || (c.paciente_completo ? '<span class="v2-tenue">Buscándolo en la factura de Y:…</span>' : ''),
+        paciente || (c.paciente_completo ? '<span class="v2-tenue">Buscándolo en la factura…</span>' : ''),
         c.paciente_completo && paciente
           ? '<button type="button" class="v2-btn-fila" id="fx-documento">' + icono('ojo') + 'Ver el documento (RIPS)</button><span id="fx-doc"></span>'
           : paciente || !c.paciente_completo ? 'Solo lo ve su gestor y coordinación.' : ''
@@ -589,7 +589,7 @@
       '<section class="fx-sec"><h3>Lo que glosa la entidad</h3>' + (conceptos || '<p class="v2-tenue">Sin conceptos.</p>') + '</section>' +
       // Los soportes que necesita
       '<section class="fx-sec"><h3>Los soportes que necesita esta glosa</h3><div id="fx-citas-faltan"></div>' +
-      '<div id="fx-soportes">' + V2.cargando('Buscando los PDF de la factura en Y:…') + '</div></section>' +
+      '<div id="fx-soportes">' + V2.cargando('Buscando los PDF radicados de la factura…') + '</div></section>' +
       // El escrito
       '<section class="fx-sec"><div class="fx-sec-cab"><h3>El escrito</h3>' +
       (f.escrito.parrafos.length ? '<span><button type="button" class="v2-btn-fila" data-accion="copiar">' + icono('copiar') + 'Copiar</button> ' +
@@ -600,7 +600,7 @@
       // el doct@r x». En tarifas y cobertura no aplica (es del contrato).
       (f.escrito.prueba && f.escrito.prueba.aplica && f.escrito.prueba.cita === false
         ? '<div class="fx-sin-prueba" role="note">' + icono('alerta') + '<div><b>Este escrito no dice dónde está la prueba.</b> ' +
-          'No da el folio ni la página del soporte, ni el servicio y quien lo hizo. Con los PDF de Y:, el motor lo escribe así: ' +
+          'No da el folio ni la página del soporte, ni el servicio y quien lo hizo. Con los PDF radicados, el motor lo escribe así: ' +
           '«según la epicrisis, folio 3, el servicio … lo realizó el Dr. …». Pesa más ante la entidad.' +
           (V2.puedeEditar() ? '<div><button type="button" class="btn-secondary btn-sm" data-accion="responder">' + icono('analizar') + 'Volver a escribirlo en Analizar</button></div>' : '') +
           '</div></div>'
@@ -658,7 +658,8 @@
       };
     }
     // La hoja de recepción no trae el nombre del paciente (sale «N/A»): se lee
-    // de la factura (FEV) en Y: y queda guardado en la glosa (Yesid, 29-10:
+    // de la factura (FEV) del servidor de facturación electrónica o de la
+    // radicada, y queda guardado en la glosa (Yesid, 29-10 y 03-11:
     // «el nombre del paciente y el servicio sigue sin traerlos»).
     if (!paciente && c.paciente_completo) buscarPaciente(caja, f);
     var botonEnv = caja.querySelector('#fx-buscar-enviadas');
@@ -1016,7 +1017,7 @@
         } else {
           html += '<p class="fx-sin-necesarios">' +
             (d.exige && d.exige.length
-              ? 'La causal pide ' + esc(d.exige.join(' y ')) + ', y no está entre los PDF de la factura en Y:.'
+              ? 'La causal pide ' + esc(d.exige.join(' y ')) + ', y no está entre los PDF radicados de la factura.'
               : 'El escrito no cita soportes y la causal no pide un documento que el índice reconozca. Revise los de la factura.') +
             '</p>';
         }

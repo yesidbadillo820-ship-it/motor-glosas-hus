@@ -216,6 +216,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
   - `Z:` = `\\Prime\servidor_cartera_glosas`. Las notificaciones están en
     `Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\1-INFORMACION GESTORES\01. NOTIFICACION GLOSAS Y DEVOLUCIONES\2026`.
   - Las del Dispensario están en DS-18, y las del ADRES en AD-22.
+  - **El motor usa las rutas de red, no la letra `Y:`.** Los soportes que se
+    radicaron, de `\\Prime\radicacion_2026` (`config\soportes_root.txt`).
+    El RIPS y la factura que expidió el hospital, de
+    `\\172.16.32.83\factura_electronica_net22`
+    (`config\facturacion_electronica_root.txt`). Lo dijo así: «serian que
+    escaneara los rips de esta ruta y aca en esta ruta que es global
+    `\\Prime\radicacion_2026` dejarla y quitar la de Y:, de esta ruta si nos
+    sirve para saber el soporte que se radico». *(03-11-2026, chat, al ver la
+    bandeja con casi todos los pacientes en «Sin dato»)*
 
   → *Sin preguntar:* usarlas tal cual. La carpeta de Y: de un mes nuevo se
   confirma con un listado. *(07-10 y 09-10-2026 · chat L1573, L1684, L2840 y
