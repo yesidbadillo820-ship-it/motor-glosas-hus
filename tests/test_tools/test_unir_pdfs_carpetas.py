@@ -411,3 +411,82 @@ def test_la_espera_alcanza_para_un_share_lento():
     """3,7 segundos no alcanzan sobre el share: una factura seguía cayendo."""
     mod = _cargar_modulo()
     assert sum(mod.ESPERAS_REEMPLAZO) >= 15, "la ventana de reintento es muy corta"
+
+
+def _marcadores(ruta: Path) -> list[tuple[str, int]]:
+    """El índice del PDF: [(título, página en la que arranca, desde 1)]."""
+    mod = _cargar_modulo()
+    PdfReader, _ = mod._cargar_lector_escritor()
+    lector = PdfReader(str(ruta))
+    return [
+        (str(d.title), lector.get_destination_page_number(d) + 1)
+        for d in lector.outline
+        if hasattr(d, "title")
+    ]
+
+
+def test_indice_deja_un_marcador_por_documento(tmp_path):
+    """--indice: un marcador por acta, con su nombre y su página de arranque."""
+    _hacer_pdf(tmp_path / "actas" / "RAD 20240000001098_ESE_HUS.pdf", paginas=2)
+    _hacer_pdf(tmp_path / "actas" / "RAD 20250000001024_ESE_HUS.pdf", paginas=3)
+    _hacer_pdf(tmp_path / "actas" / "RAD 20250000001100_ESE_HUS.pdf", paginas=1)
+
+    mod = _cargar_modulo()
+    assert mod.main([str(tmp_path), "--indice"]) == 0
+    salida = tmp_path / "actas" / "_UNIDO_actas.pdf"
+    assert _num_paginas(salida) == 6
+    # Orden por radicado (2024 antes que 2025) y la página real de cada uno.
+    assert _marcadores(salida) == [
+        ("RAD 20240000001098_ESE_HUS", 1),
+        ("RAD 20250000001024_ESE_HUS", 3),
+        ("RAD 20250000001100_ESE_HUS", 6),
+    ]
+
+
+def test_sin_indice_el_pdf_sale_igual_que_antes(tmp_path):
+    """Sin la bandera no cambia nada: los flujos de portales siguen idénticos."""
+    _hacer_pdf(tmp_path / "c" / "a.pdf", paginas=1)
+    _hacer_pdf(tmp_path / "c" / "b.pdf", paginas=2)
+    mod = _cargar_modulo()
+    assert mod.main([str(tmp_path)]) == 0
+    salida = tmp_path / "c" / "_UNIDO_c.pdf"
+    assert _num_paginas(salida) == 3
+    assert _marcadores(salida) == []
+
+
+def test_indice_no_apunta_a_un_pdf_danado(tmp_path):
+    """Un PDF ilegible no entra al consolidado, así que tampoco al índice."""
+    _hacer_pdf(tmp_path / "c" / "1_bueno.pdf", paginas=2)
+    (tmp_path / "c" / "2_roto.pdf").write_bytes(b"%PDF-1.4 no es un pdf real")
+    _hacer_pdf(tmp_path / "c" / "3_bueno.pdf", paginas=1)
+
+    mod = _cargar_modulo()
+    assert mod.main([str(tmp_path), "--indice"]) == 0
+    salida = tmp_path / "c" / "_UNIDO_c.pdf"
+    assert _num_paginas(salida) == 3
+    assert _marcadores(salida) == [("1_bueno", 1), ("3_bueno", 3)]
+
+
+def test_el_indice_sobrevive_a_comprimir(tmp_path):
+    """Recomprimir no puede borrar el índice: se verifica junto con las páginas."""
+    fitz = pytest.importorskip("fitz")
+    import os as _os
+
+    carpeta = tmp_path / "c"
+    carpeta.mkdir()
+    w, h = 2400, 3400
+    pix = fitz.Pixmap(fitz.csRGB, w, h, _os.urandom(w * h * 3), False)
+    jpeg = pix.tobytes("jpeg", jpg_quality=95)
+    doc = fitz.open()
+    doc.new_page(width=595, height=842).insert_image(fitz.Rect(0, 0, 595, 842), stream=jpeg)
+    doc.save(str(carpeta / "acta_1.pdf"))
+    doc.save(str(carpeta / "acta_2.pdf"))
+    doc.close()
+    peso_fuentes = sum(p.stat().st_size for p in carpeta.glob("*.pdf"))
+
+    mod = _cargar_modulo()
+    assert mod.main([str(tmp_path), "--indice", "--comprimir"]) == 0
+    salida = carpeta / "_UNIDO_c.pdf"
+    assert _num_paginas(salida) == 2
+    assert salida.stat().st_size < peso_fuentes * 0.7  # sí comprimió
+    assert _marcadores(salida) == [("acta_1", 1), ("acta_2", 2)]
