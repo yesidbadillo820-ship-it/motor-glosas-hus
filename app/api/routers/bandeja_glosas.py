@@ -171,6 +171,8 @@ class EscritoOut(BaseModel):
     generado_en: Optional[str] = None
     normas: list[str] = []
     prueba: PruebaOut = PruebaOut()
+    # 03-11-2026: lo guardado es el letrero «GLOSA REQUIERE SOPORTES», no un escrito.
+    pendiente: Optional[str] = None
 
 
 class VeredictoOut(BaseModel):
@@ -207,12 +209,31 @@ class SoporteOut(BaseModel):
     por_que: Optional[str] = None
 
 
+class NormaArchivoOut(BaseModel):
+    cual: str
+    etiqueta: str
+    nombre: str
+    esta: bool = False
+
+
+class NormaOut(BaseModel):
+    """Una resolución del hospital que va con la respuesta (Fase 4, 03-11-2026)."""
+
+    clave: str
+    numero: str
+    fecha: Optional[str] = None
+    tema: Optional[str] = None
+    vigencia: Optional[str] = None
+    archivos: list[NormaArchivoOut] = []
+
+
 class SoportesOut(BaseModel):
     soportes: list[SoporteOut]
     construyendo: bool = False
     motivo: Optional[str] = None
     exige: list[str] = []
     repetidos: int = 0
+    normas_del_hospital: list[NormaOut] = []
 
 
 class DocumentoOut(BaseModel):
@@ -443,6 +464,59 @@ def respuestas_enviadas(
     if not g.factura:
         return {"estado": "SIN_RESPUESTA", "archivos": [], "detalle": "La glosa no tiene factura."}
     return enviadas.de_la_factura(g.factura)
+
+
+@router.get("/{glosa_id:int}/norma")
+def archivo_de_la_norma(
+    glosa_id: int,
+    request: Request,
+    clave: str = Query(..., pattern="^[a-z0-9-]{3,40}$"),
+    cual: str = Query(..., pattern="^(resolucion|anexo|correo)$"),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Abre una resolución del hospital de las que van con esta glosa (Fase 4,
+    03-11-2026). Los candados de la respuesta enviada: la ruta no viene de la
+    pantalla, solo se abre lo del catálogo (`resoluciones_hus`) y solo si es
+    de las que le tocan a esta glosa."""
+    from app.services import resoluciones_hus
+
+    g = _glosa(db, glosa_id)
+    de_la_glosa = {n["clave"] for n in svc.normas_del_hospital(g, _filas_de_conceptos(db, g))}
+    ruta = resoluciones_hus.ruta_del_archivo(clave, cual) if clave in de_la_glosa else None
+    if ruta is None:
+        raise HTTPException(
+            404, "Esa resolución no es de esta glosa, o no está en la carpeta del servidor."
+        )
+    _auditar(
+        db,
+        current_user,
+        "VER_RESOLUCION_HUS",
+        "resoluciones_hus_share",
+        f"glosa={g.id} clave={clave} cual={cual}",
+        request,
+    )
+    return FileResponse(
+        str(ruta),
+        media_type="application/pdf" if str(ruta).lower().endswith(".pdf") else None,
+        filename=Path(str(ruta)).name,
+        content_disposition_type="inline",
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+def _filas_de_conceptos(db: Session, g) -> list:
+    from app.models.db import ConceptoGlosaRecord
+
+    return (
+        db.query(
+            ConceptoGlosaRecord.codigo_glosa,
+            ConceptoGlosaRecord.cups_codigo,
+            ConceptoGlosaRecord.observacion_eps,
+        )
+        .filter(ConceptoGlosaRecord.glosa_id == g.id)
+        .all()
+    )
 
 
 @router.get("/{glosa_id:int}/respuesta-enviada")

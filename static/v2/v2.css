@@ -693,6 +693,11 @@ body.dark .bj-fila.bj-elegida { background: #172554; }
 .fx-demas summary { cursor: pointer; font-size: .86rem; font-weight: 600; color: var(--st-azul); padding: 6px 0; }
 .fx-demas[open] summary { margin-bottom: 6px; }
 .fx-nota { margin: 6px 0 0; }
+/* Las resoluciones del hospital para adjuntar (Fase 4, 03-11-2026). */
+.fx-normas-hus { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.fx-normas-hus h4 { margin: 0 0 8px; font-size: .86rem; }
+.fx-norma-hus { margin-bottom: 10px; font-size: .9rem; }
+.fx-norma-archivo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: .86rem; }
 .fx-normas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .fx-norma { font-size: .79rem; padding: 2px 8px; border-radius: var(--r-sm); background: #ede9fe; color: #5b21b6; border: 1px solid #ddd6fe; }
 body.dark .fx-norma { background: rgba(139, 92, 246, .16); color: #c4b5fd; border-color: rgba(196, 181, 253, .3); }

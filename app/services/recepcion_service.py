@@ -32,7 +32,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, date, timedelta
 from io import BytesIO
-from typing import Optional
+from typing import Any, Optional
 
 from openpyxl import load_workbook
 from sqlalchemy.orm import Session
@@ -227,6 +227,41 @@ def _dias_desde_texto(vence: str | None):
     return (d - date.today()).days
 
 
+# 03-11-2026 (HUS0000569920, 49 conceptos). El DGH copia en la observación de
+# cada renglón las de los demás renglones del mismo servicio: «CL0701 …$25900
+# SO0701 …$25900 CL0701 …$51800 SO0701 …$51800». La IA leía cuatro objeciones
+# donde había una, y la ficha mostraba el bloque entero.
+_INICIO_DE_RENGLON = re.compile(r"(?<![A-Z0-9])(?=[A-Z]{2}\d{4}\s)")
+_VALOR_DEL_RENGLON = re.compile(r"\$\s*(\d[\d.,]*)\s*$")
+
+
+def observacion_propia(observacion: Optional[str], causal: Optional[str], valor: Any) -> str:
+    """De la observación que pega el DGH, el pedazo de este renglón: el que
+    empieza con su causal y termina con su valor. Si no hay uno solo que lo
+    sea, la observación queda entera: no se adivina cuál es."""
+    texto = (observacion or "").strip()
+    causal = (causal or "").strip().upper()
+    try:
+        objetado = int(round(float(valor or 0)))
+    except (TypeError, ValueError):
+        objetado = 0
+    pedazos = [p.strip() for p in _INICIO_DE_RENGLON.split(texto) if p.strip()]
+    if len(pedazos) < 2 or not causal or not objetado:
+        return texto
+    suyos = []
+    for p in pedazos:
+        m = _VALOR_DEL_RENGLON.search(p)
+        if not (p.upper().startswith(causal) and m):
+            continue
+        try:
+            valor_p = int(round(float(m.group(1).replace(".", "").replace(",", ""))))
+        except ValueError:
+            continue
+        if valor_p == objetado and p not in suyos:
+            suyos.append(p)
+    return suyos[0] if len(suyos) == 1 else texto
+
+
 def componer_texto_desde_conceptos(db, glosa) -> str:
     """Compila el texto de la glosa desde sus ConceptoGlosaRecord.
 
@@ -261,7 +296,8 @@ def componer_texto_desde_conceptos(db, glosa) -> str:
         if c.valor_objetado:
             lineas.append(f"Valor objetado: {_fmt_cop(c.valor_objetado)}")
         if c.observacion_eps:
-            lineas.append(f"Observación EPS: {c.observacion_eps}")
+            obs = observacion_propia(c.observacion_eps, c.codigo_glosa, c.valor_objetado)
+            lineas.append(f"Observación EPS: {obs}")
         bloques.append("\n".join(lineas))
     texto = "\n\n".join(bloques)
     if len(texto) > _MAX_TEXTO_CONCEPTOS:

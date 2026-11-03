@@ -743,6 +743,28 @@ _RE_CITA_LA_PRUEBA = re.compile(
 )
 
 
+#: Lo que escribe el motor cuando deja la glosa sin escrito: el letrero de
+#: «GLOSA REQUIERE SOPORTES — pendiente de análisis con IA» (la regla de alta
+#: cuantía del coordinador, o faltan soportes). Son las mismas marcas con que el
+#: auto-respondedor sabe que no hay respuesta (`dictamen_ya_es_respuesta`).
+_MARCAS_DEL_LETRERO = ("PENDIENTE DE ANÁLISIS", "PENDIENTE DE ANALISIS", "REQUIERE SOPORTES")
+
+
+def escrito_pendiente(texto: str) -> Optional[str]:
+    """Si lo guardado es el letrero y no un escrito, qué decirle al gestor.
+
+    Yesid, 03-11-2026 (HUS0000569920): la ficha decía «Este escrito no dice
+    dónde está la prueba» sobre ese letrero."""
+    t = (texto or "").upper()
+    if not t.strip() or not any(m in t for m in _MARCAS_DEL_LETRERO):
+        return None
+    return (
+        "Todavía no hay escrito: el motor dejó esta glosa para el gestor (por la regla "
+        "del coordinador para las de alta cuantía, o porque le faltan soportes). Ábrala "
+        "en Analizar para escribirlo."
+    )
+
+
 def la_prueba_del_escrito(texto: str, codigos: list) -> dict:
     """¿El escrito dice dónde está la prueba? Solo se mira en las glosas que
     se defienden con la historia clínica: en tarifas y cobertura no aplica
@@ -843,6 +865,8 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
         .all()
     )
     if cs:
+        from app.services.recepcion_service import observacion_propia
+
         conceptos = [
             {
                 "codigo": c.codigo_glosa,
@@ -850,7 +874,9 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
                 "cups": c.cups_codigo,
                 "servicio": c.cups_descripcion,
                 "valor_objetado": float(c.valor_objetado or 0),
-                "motivo_entidad": c.observacion_eps,
+                "motivo_entidad": observacion_propia(
+                    c.observacion_eps, c.codigo_glosa, c.valor_objetado
+                ),
             }
             for c in cs
         ]
@@ -937,8 +963,10 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
             "fuente": fuente_escrito,
             "generado_en": _iso(g.dictamen_generado_en),
             "normas": normas[:40],
+            "pendiente": escrito_pendiente(texto),
             "prueba": la_prueba_del_escrito(
-                texto, [g.codigo_glosa] + [c["codigo"] for c in conceptos]
+                "" if escrito_pendiente(texto) else texto,
+                [g.codigo_glosa] + [c["codigo"] for c in conceptos],
             ),
         },
         "veredicto": dict(
@@ -969,7 +997,10 @@ NOMBRE_DEL_TIPO = {
 
 
 def soportes_de(
-    factura: Optional[str], codigo_glosa: Optional[str] = None, citas: Optional[list] = None
+    factura: Optional[str],
+    codigo_glosa: Optional[str] = None,
+    citas: Optional[list] = None,
+    otros_codigos: Optional[list] = None,
 ) -> dict:
     """Los PDF radicados de la factura (servidor de radicación), del índice de soportes, sin reconstruirlo
     mientras el gestor espera y sin la ruta del disco (la pantalla abre cada
@@ -1010,7 +1041,14 @@ def soportes_de(
         }
     from app.services.catalogo_glosas import soportes_que_pide
 
-    exige = tuple(soportes_que_pide(codigo_glosa or "") or ())
+    # 03-11-2026: lo que pide cada causal de la glosa, no solo la primera (la
+    # HUS0000569920 tiene CL, CO, SO y TA en 49 conceptos). Cada tipo dice qué
+    # causal lo pide: la primera que lo pidió.
+    causal_del_tipo: dict[str, str] = {}
+    for _cod in [codigo_glosa] + list(otros_codigos or []):
+        for _tipo in soportes_que_pide(_cod or "") or ():
+            causal_del_tipo.setdefault(_tipo, str(_cod))
+    exige = tuple(causal_del_tipo)
     paginas: dict[str, Optional[int]] = {}
     documentos: dict[str, str] = {}
     for c in citas or []:
@@ -1035,7 +1073,9 @@ def soportes_de(
                 f" ({documentos[clave].lower()})" if documentos.get(clave) else ""
             )
         elif exigido:
-            por_que = f"Es {NOMBRE_DEL_TIPO.get(tipo, tipo)}, que pide la causal {codigo_glosa}"
+            por_que = (
+                f"Es {NOMBRE_DEL_TIPO.get(tipo, tipo)}, que pide la causal {causal_del_tipo[tipo]}"
+            )
         else:
             por_que = None
         soportes.append(
@@ -1346,21 +1386,46 @@ def puede_ver_paciente(usuario: UsuarioRecord, glosa: Any) -> bool:
 
 def soportes_de_la_glosa(db: Session, g: GlosaRecord) -> dict:
     """`soportes_de` con lo de esta glosa: su código (o el del primer
-    concepto) y lo que cita su escrito, si el escrito no cambió desde que se
+    concepto), las causales de los demás conceptos y lo que cita su escrito, si el escrito no cambió desde que se
     calificó (`veredicto_guardado.leer`)."""
-    codigo = g.codigo_glosa
-    if not codigo:
-        primero = (
-            db.query(ConceptoGlosaRecord.codigo_glosa)
-            .filter(ConceptoGlosaRecord.glosa_id == g.id)
-            .order_by(ConceptoGlosaRecord.id)
-            .first()
+    # Las causales de todos sus conceptos, en orden y sin repetir (03-11-2026).
+    filas = (
+        db.query(
+            ConceptoGlosaRecord.codigo_glosa,
+            ConceptoGlosaRecord.cups_codigo,
+            ConceptoGlosaRecord.observacion_eps,
         )
-        codigo = primero[0] if primero else None
-    citados = veredicto_guardado.leer(g).get("soportes_citados") or {}
-    return soportes_de(
-        g.factura, codigo, citados.get("citas") if isinstance(citados, dict) else None
+        .filter(ConceptoGlosaRecord.glosa_id == g.id)
+        .order_by(ConceptoGlosaRecord.id)
+        .all()
     )
+    del_concepto = [c for c, _, _ in filas if c]
+    codigo = g.codigo_glosa or (del_concepto[0] if del_concepto else None)
+    otros = [c for c in dict.fromkeys(del_concepto) if c != codigo]
+    citados = veredicto_guardado.leer(g).get("soportes_citados") or {}
+    salida = soportes_de(
+        g.factura,
+        codigo,
+        citados.get("citas") if isinstance(citados, dict) else None,
+        otros_codigos=otros,
+    )
+    # Fase 4 (03-11-2026): las resoluciones del hospital que van con la respuesta.
+    salida["normas_del_hospital"] = normas_del_hospital(g, filas)
+    return salida
+
+
+def normas_del_hospital(g: GlosaRecord, filas: Optional[list] = None) -> list[dict]:
+    """Las resoluciones del hospital de esta glosa (`resoluciones_hus`), con
+    la radicación como tope de la fecha del servicio."""
+    from app.services import resoluciones_hus
+
+    servicios = [c for _, c, _ in filas or [] if c]
+    observaciones = [o for _, _, o in filas or [] if o]
+    rad = g.fecha_radicacion_factura
+    try:
+        return resoluciones_hus.para_la_ficha(servicios, observaciones, rad.date() if rad else None)
+    except Exception:  # noqa: BLE001 — sin la carpeta, la ficha sigue
+        return []
 
 
 def glosa_o_error(db: Session, glosa_id: int) -> GlosaRecord:

@@ -1203,3 +1203,180 @@ def test_6_la_lista_trae_el_nombre_corto_de_la_entidad(como, db_session):
     fila = como(GESTOR).get("/bandeja-glosas").json()["items"][0]
     assert fila["entidad_corta"] == "DISPENSARIO MEDICO BUCARAMANGA"
     assert fila["entidad"].startswith("DIRECCION DE SANIDAD")
+
+
+# ── Fase 3 del plan del 03-11-2026: la glosa de muchos conceptos ─────────
+# Yesid, 03-11-2026, con la HUS0000569920 (49 conceptos, FAMISANAR): la ficha
+# decía «Este escrito no dice dónde está la prueba» sobre el letrero «GLOSA
+# REQUIERE SOPORTES — pendiente de análisis con IA», los soportes salían solo
+# de la primera causal (CL0101) y cada motivo traía pegados los de los demás
+# renglones, que el DGH copia en la columna de cada uno.
+
+_LETRERO = (
+    "📄 GLOSA REQUIERE SOPORTES — pendiente de análisis con IA Código: — Motivo: Glosa de "
+    "alta cuantía ($4,524,840, >$2M) — regla del coordinador: requiere verificación manual "
+    "del gestor con expediente completo antes de radicar respuesta a la EPS. Soportes que el "
+    "gestor debe aportar: • Expediente completo del paciente • Factura electrónica de la "
+    "atención • Soportes específicos según tipo de glosa • Verificación por parte del gestor "
+    "antes de enviar 👉 Acción del gestor: abrí esta glosa, adjuntá los soportes PDF arriba "
+    "indicados y volvé a darle 'Re-analizar con IA' para generar el dictamen completo."
+)
+_CL0701 = (
+    "CL0701 AUD EXTRA - AUDITORIA MEDICA, 607 SE GENERA OBJECION MANEJO MEDICAMENTO POR "
+    "INDICACION INVIMA.$25900 SO0701 AUD EXTRA - AUDITORIA MEDICA, 607 SE GENERA OBJECION "
+    "MANEJO MEDICAMENTO POR INDICACION INVIMA.$25900 CL0701 AUD EXTRA - AUDITORIA MEDICA, 607 "
+    "SE GENERA OBJECION MANEJO MEDICAMENTO POR INDICACION INVIMA.$51800 SO0701 AUD EXTRA - "
+    "AUDITORIA MEDICA, 607 SE GENERA OBJECION MANEJO MEDICAMENTO POR INDICACION INVIMA.$51800"
+)
+_CO0601 = (
+    "CO0601 SERVICIO SIN COBERTURA FMQ0177-1 JERINGA DESECHABLES 5ML CÓDIGO VALOR UNITARIO "
+    "FACTURADO POR IPS$700 CO0601 SERVICIO SIN COBERTURA FMQ0177-1 JERINGA DESECHABLES 5ML "
+    "CÓDIGO VALOR UNITARIO FACTURADO POR IPS $ 700$2100"
+)
+
+
+def test_sin_escrito_la_ficha_no_dice_que_falta_la_prueba(como, db_session):
+    g = _glosa(db_session, codigo_glosa="CL0101", dictamen=_LETRERO, estado="REQUIERE_SOPORTES")
+    f = como(GESTOR).get(f"/bandeja-glosas/{g.id}").json()
+    assert f["escrito"]["pendiente"]
+    assert not f["escrito"]["prueba"]["aplica"]
+
+
+def test_con_escrito_no_hay_pendiente(como, db_session):
+    g = _glosa(
+        db_session, codigo_glosa="CL0101", dictamen="<p>" + "ESE HUS NO ACEPTA. " * 20 + "</p>"
+    )
+    f = como(GESTOR).get(f"/bandeja-glosas/{g.id}").json()
+    assert f["escrito"]["pendiente"] is None
+
+
+def test_los_soportes_salen_de_todas_las_causales(como, db_session, monkeypatch):
+    from app.services import soportes_autodiscovery_service as sas
+
+    g = _glosa(db_session, codigo_glosa="CL0101", dictamen=_LETRERO)
+    db_session.add_all(
+        [
+            ConceptoGlosaRecord(glosa_id=g.id, codigo_glosa="CL0101", valor_objetado=1315200),
+            ConceptoGlosaRecord(glosa_id=g.id, codigo_glosa="SO0701", valor_objetado=4000),
+            ConceptoGlosaRecord(glosa_id=g.id, codigo_glosa="CO0601", valor_objetado=200),
+        ]
+    )
+    db_session.commit()
+    filas = [
+        _fila("HEV_900006037_HUS999101.pdf", "historia_clinica", "HEV"),
+        _fila("HAM_900006037_HUS999101.pdf", "hoja_administracion_medicamentos", "HAM"),
+        _fila("FEV_900006037_HUS999101.pdf", "factura_electronica", "FEV"),
+    ]
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso(filas))
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/soportes").json()
+    por_nombre = {s["nombre"]: s for s in d["soportes"]}
+    hoja = por_nombre["HAM_900006037_HUS999101.pdf"]
+    assert hoja["exigido"] and "SO0701" in hoja["por_que"]
+    assert por_nombre["HEV_900006037_HUS999101.pdf"]["exigido"]
+    assert not por_nombre["FEV_900006037_HUS999101.pdf"]["exigido"]
+    assert [s["nombre"] for s in d["soportes"]][-1] == "FEV_900006037_HUS999101.pdf"
+
+
+class TestElMotivoDeCadaConcepto:
+    def test_el_del_dgh_con_los_renglones_pegados(self):
+        from app.services.recepcion_service import observacion_propia
+
+        assert observacion_propia(_CL0701, "CL0701", 51800) == (
+            "CL0701 AUD EXTRA - AUDITORIA MEDICA, 607 SE GENERA OBJECION MANEJO MEDICAMENTO "
+            "POR INDICACION INVIMA.$51800"
+        )
+        assert observacion_propia(_CO0601, "CO0601", 2100).endswith("IPS $ 700$2100")
+        assert observacion_propia(_CO0601, "CO0601", 700).endswith("POR IPS$700")
+
+    def test_si_no_se_sabe_cual_es_queda_entera(self):
+        from app.services.recepcion_service import observacion_propia
+
+        assert observacion_propia(_CL0701, "CL0701", 99999) == _CL0701
+        uno = "TA0601 SE OBJETA DIFERENCIA DE $ 4340 DE 1 UNIDAD$4340"
+        assert observacion_propia(uno, "TA0601", 4340) == uno
+
+    def test_la_ficha_y_el_texto_de_la_ia_traen_solo_el_suyo(self, como, db_session):
+        from app.services.recepcion_service import componer_texto_desde_conceptos
+
+        g = _glosa(db_session, codigo_glosa="CL0701")
+        db_session.add(
+            ConceptoGlosaRecord(
+                glosa_id=g.id, codigo_glosa="CL0701", valor_objetado=51800, observacion_eps=_CL0701
+            )
+        )
+        db_session.commit()
+        f = como(GESTOR).get(f"/bandeja-glosas/{g.id}").json()
+        assert f["conceptos"][0]["motivo_entidad"].count("$") == 1
+        assert componer_texto_desde_conceptos(db_session, g).count("SO0701") == 0
+
+
+# ── Fase 4 del plan del 03-11-2026: las resoluciones del hospital ─────────
+def _resolucion_en(tmp_path, monkeypatch, clave="res100-2026", cual="anexo"):
+    from app.services import resoluciones_hus as rh
+
+    monkeypatch.setenv("RESOLUCIONES_HUS_RAIZ", str(tmp_path))
+    relativa = dict(next(n for n in rh.CATALOGO if n["clave"] == clave)["archivos"])[cual]
+    ruta = tmp_path.joinpath(*relativa.split("\\"))
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_bytes(b"%PDF-1.4 anexo 09")
+    return ruta
+
+
+def _glosa_de_tornillos(db_session, **kw):
+    from datetime import datetime
+
+    g = _glosa(
+        db_session, codigo_glosa="SO0601", fecha_radicacion_factura=datetime(2026, 9, 30), **kw
+    )
+    db_session.add(
+        ConceptoGlosaRecord(
+            glosa_id=g.id,
+            codigo_glosa="SO0601",
+            cups_codigo="FMO00487",
+            cups_descripcion="TORNILLO CORTICAL AUTORROSCANTE DE 2.7 MM",
+            valor_objetado=87250,
+        )
+    )
+    db_session.commit()
+    return g
+
+
+def test_la_ficha_trae_la_resolucion_de_osteosintesis(como, db_session, monkeypatch, tmp_path):
+    """Yesid, 03-11-2026: «en la parte donde dice soporte que necesita la glosa se
+    deberian colocar esos soportes… y… el pdf con los valores de estos materiales»."""
+    from app.services import soportes_autodiscovery_service as sas
+
+    _resolucion_en(tmp_path, monkeypatch)
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso([]))
+    g = _glosa_de_tornillos(db_session)
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/soportes").json()
+    normas = d["normas_del_hospital"]
+    assert [n["clave"] for n in normas] == ["res100-2026", "res194-2025"]
+    anexo = next(a for a in normas[0]["archivos"] if a["cual"] == "anexo")
+    assert anexo["esta"] and anexo["nombre"] == "ANEXO 09 - MATERIAL DE OSTEOSINTESIS.pdf"
+    assert "\\\\Prime" not in str(d) and str(tmp_path) not in str(d)
+
+
+def test_la_resolucion_se_abre_con_sus_candados(como, db_session, monkeypatch, tmp_path):
+    _resolucion_en(tmp_path, monkeypatch)
+    g = _glosa_de_tornillos(db_session)
+    r = como(GESTOR).get(f"/bandeja-glosas/{g.id}/norma?clave=res100-2026&cual=anexo")
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+    assert db_session.query(AuditLogRecord).filter_by(accion="VER_RESOLUCION_HUS").count() == 1
+    # Una glosa sin material de osteosíntesis no la abre.
+    otra = _glosa(db_session, factura="HUS0000999102", codigo_glosa="CL0101")
+    assert (
+        como(GESTOR)
+        .get(f"/bandeja-glosas/{otra.id}/norma?clave=res100-2026&cual=anexo")
+        .status_code
+        == 404
+    )
+    # Ni lo que no está en el catálogo.
+    assert (
+        como(GESTOR).get(f"/bandeja-glosas/{g.id}/norma?clave=res100-2026&cual=otro").status_code
+        == 422
+    )
+    assert (
+        como(CONSULTA).get(f"/bandeja-glosas/{g.id}/norma?clave=res100-2026&cual=anexo").status_code
+        == 403
+    )
