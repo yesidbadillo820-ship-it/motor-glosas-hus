@@ -1581,6 +1581,11 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   → *Sin preguntar:* estas 85 se cargan así. Una tanda nueva se sigue
   preguntando. *(28-10-2026 · chat, preguntas con opciones)*
+  - **03-11-2026, Guane.** Son 9 glosas de EPS SURA ($268.411) formuladas en
+    marzo y subidas a SIIFA el 07-10. Es la misma tanda de Girón y Socorro.
+    Se le preguntó «¿Las de Guane van igual?» y escogió «Como dijo la
+    clínica»: RE9602 y el texto de la clínica. → *Sin preguntar:* estas 9 se
+    cargan así. *(03-11-2026 · chat, preguntas con opciones)*
 
 - **OT-09 · CLINICA CHICAMOCHA: MASIVO de trámites con una sola respuesta.**
   Yesid: «trabajemos este excel como se han trabajado los archivos de tramite
