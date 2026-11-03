@@ -163,6 +163,17 @@ archivos.
   Como ya está cargado, se retiraron el MASIVO de UIS y su correo para el Ing.
   Se entregó `RESPUESTAS GLOSAS 03-11-2026 v5.zip`, con 57 archivos: los cinco
   consecutivos quedan listos para enviar.
+- **Los correos, para enviar ya.** Yesid pidió: «SACAME EL ARCHIVO Y DAME LOS
+  CORREOS PARA ENVIAR Y A QUE CORREOS ENVIARLOS». Antes de dárselos se revisaron
+  contra los comprobantes reales:
+  - el de Chicamocha estaba mal armado. Se corrigió con el de la GI-19-5314
+    (21-08): asunto «NOTIFICACION RESPUESTA GLOSA INICIAL CLINICA CHICAMOCHA
+    GI-…» y texto «Cordial saludo, Señores CLINICA CHICAMOCHA, De acuerdo al
+    asunto me permito remitir…»;
+  - FAMISANAR va con el GI y SOPORTES.zip, sin Excel, como la GI-19-5615 y la
+    GI-30-5637 de octubre.
+  - Ningún oficio sale con algo entre corchetes. El GI-33-5664 ya no nombra en
+    los anexos el papel del SOAT, que todavía no está (DGH dice «aportará»).
 
 #### PENDIENTE
 - HUS557819 (SANITAS): conseguir la factura al SOAT y el certificado de
