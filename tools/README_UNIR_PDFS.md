@@ -100,6 +100,7 @@ py tools\unir_pdfs_carpetas.py .  --sin-recursion # solo la carpeta raíz, sin s
 | `--sin-recursion` | No baja a las subcarpetas; solo procesa la carpeta indicada. |
 | `--tambien-cmd` | Deja además la copia `.cmd` del consolidado. El bot `UNIR_PDFS.cmd` ya lo pasa solo. |
 | `--comprimir` | Reduce el peso del consolidado (y por lo tanto del `.cmd`). El bot ya lo pasa solo. Requiere `pymupdf` (el bot lo instala). |
+| `--indice` | Deja un índice clickeable dentro del PDF: un marcador por documento, con el nombre del archivo, que salta a su primera página. Para consolidados grandes (ver abajo). |
 
 Nota: si una carpeta ya tiene su copia `_UNIDO_*.cmd` de una corrida anterior, el
 motor la refresca **siempre** al regenerar el consolidado, aunque no le pases
@@ -117,3 +118,38 @@ motor la refresca **siempre** al regenerar el consolidado, aunque no le pases
 - **Red de seguridad**: el archivo solo se reemplaza si de verdad queda más
   liviano, abre bien y conserva todas sus páginas. Ante cualquier duda, el
   consolidado queda tal cual. La compresión **nunca** agranda un archivo.
+
+### Juntar muchos documentos sueltos en un solo PDF (el caso de las actas)
+
+Lo anterior une **por carpeta**. Cuando lo que se necesita es **un solo PDF** con
+muchos documentos que vienen cada uno en su propia subcarpeta —el caso real del
+03-11-2026: 130 actas de conciliación bajadas del portal, cada una en su carpeta—
+el camino es dos pasos: primero se dejan todos los PDF en una misma carpeta y
+después se une esa carpeta sola.
+
+```powershell
+$destino = "D:\USUARIO CARTERA\Documents\ACTAS_130"
+Get-ChildItem -LiteralPath $destino -Recurse -Filter *.pdf |
+  Where-Object { $_.DirectoryName -ne $destino } |
+  ForEach-Object {
+    $nuevo = Join-Path $destino $_.Name
+    if (Test-Path -LiteralPath $nuevo) { $nuevo = Join-Path $destino ($_.Directory.Name + "_" + $_.Name) }
+    Move-Item -LiteralPath $_.FullName -Destination $nuevo
+  }
+
+cd C:\motor-glosas\repo
+py tools\unir_pdfs_carpetas.py "$destino" --sin-recursion --indice --comprimir --prefijo "TODAS_LAS_"
+```
+
+Queda un único `TODAS_LAS_ACTAS_130.pdf` dentro de esa carpeta (el nombre sale del
+prefijo más el nombre de la carpeta). Dos cosas a tener en cuenta:
+
+- **El orden es el del nombre del archivo**, en orden natural. Con los nombres que
+  entrega el portal (`RAD 20240000001098_ESE_HUS.pdf`) eso deja las actas por
+  número de radicado, las de 2024 antes que las de 2025. Si se necesita otro
+  orden, se antepone un número al nombre (`001_`, `002_`…).
+- **Solo entran los `.pdf`.** Los Excel que vengan en el mismo paquete no van
+  dentro del PDF: para juntarlos está el bot 📊 de unir Exceles de la Suite.
+
+Con `--indice`, el PDF abre con el panel de marcadores y se salta a cada acta por
+su radicado, sin tener que recorrer cientos de páginas.

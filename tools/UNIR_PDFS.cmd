@@ -205,6 +205,11 @@ sacar la copia .cmd: los escaneos con resolución alta se bajan a 150 dpi
 reemplaza si de verdad queda más liviano y conserva todas las páginas; ante
 cualquier fallo se mantiene el original tal cual.
 
+Con `--indice` el consolidado queda con un índice clickeable: un marcador por
+cada PDF de origen, con el nombre del archivo, que salta a su primera página.
+Es lo que vuelve navegable un consolidado grande — 130 actas en un solo PDF no
+se recorren a mano. El visor lo muestra en el panel de marcadores.
+
 Es idempotente: en cada corrida vuelve a generar los `_UNIDO_*.pdf` y NUNCA los
 toma como entrada (se excluyen por el prefijo), así que puedes correrlo las veces
 que quieras sin que se aniden.
@@ -221,6 +226,7 @@ USO:
     py tools\\unir_pdfs_carpetas.py . --sin-recursion      # solo la carpeta raíz
     py tools\\unir_pdfs_carpetas.py . --tambien-cmd        # dejar copia .cmd del consolidado
     py tools\\unir_pdfs_carpetas.py . --comprimir          # reducir el peso del consolidado
+    py tools\\unir_pdfs_carpetas.py . --indice             # índice clickeable por documento
 
 Normalmente NO se ejecuta a mano: el archivo `UNIR_PDFS.cmd` lo lanza con doble
 clic sobre la carpeta donde esté ubicado.
@@ -289,6 +295,7 @@ def unir_pdfs(
     PdfWriter,
     metadatos: dict[str, str] | None = None,
     detalle: list[tuple[Path, int]] | None = None,
+    marcadores: bool = False,
 ) -> tuple[int, list[str]]:
     """Une `pdfs` en `destino`. Devuelve (n_paginas, [archivos_omitidos]).
 
@@ -299,6 +306,11 @@ def unir_pdfs(
     `detalle`, si se pasa, recibe `(ruta, n_paginas)` de cada archivo que SÍ
     entró. Sirve para saber en qué página empieza cada uno — que es lo que
     necesita una carátula para no mentir.
+
+    `marcadores` deja un índice clickeable dentro del PDF: una entrada por
+    archivo de origen, con el nombre del archivo, apuntando a su primera
+    página. Es lo que hace navegable un consolidado grande (130 actas en un
+    solo PDF no se recorren a mano).
     """
     escritor = PdfWriter()
     paginas = 0
@@ -310,6 +322,7 @@ def unir_pdfs(
                 # PDFs "protegidos" sin contraseña real: se intenta abrir vacío.
                 with contextlib.suppress(Exception):
                     lector.decrypt("")
+            inicio = paginas
             n = 0
             for pagina in lector.pages:
                 escritor.add_page(pagina)
@@ -320,6 +333,11 @@ def unir_pdfs(
                 paginas += n
                 if detalle is not None:
                     detalle.append((pdf, n))
+                if marcadores:
+                    # El marcador se agrega DESPUÉS de las páginas: apunta a la
+                    # primera de este archivo, que ya existe en el escritor.
+                    with contextlib.suppress(Exception):
+                        escritor.add_outline_item(pdf.stem, inicio)
         except Exception as exc:  # PDF dañado/ilegible: se omite y se sigue
             omitidos.append(f"{pdf.name} ({type(exc).__name__})")
     if paginas == 0:
@@ -426,6 +444,7 @@ def comprimir_pdf(destino: Path, dpi: int = 150, calidad: int = 80) -> tuple[int
     try:
         with fitz.open(str(destino)) as doc:
             paginas = doc.page_count
+            entradas = len(doc.get_toc(simple=True))
             if hasattr(doc, "rewrite_images"):  # pymupdf >= 1.24.10
                 doc.rewrite_images(
                     dpi_threshold=int(dpi * 4 / 3),
@@ -437,6 +456,8 @@ def comprimir_pdf(destino: Path, dpi: int = 150, calidad: int = 80) -> tuple[int
         with fitz.open(str(tmp)) as chk:  # el comprimido debe abrir y estar completo
             if chk.page_count != paginas:
                 raise ValueError("el comprimido no conserva las páginas")
+            if len(chk.get_toc(simple=True)) != entradas:
+                raise ValueError("el comprimido no conserva el índice")
         avisos = 0
         with contextlib.suppress(Exception):
             texto = fitz.TOOLS.mupdf_warnings(reset=True) or ""
@@ -461,6 +482,7 @@ def procesar(
     simulacro: bool,
     tambien_cmd: bool,
     comprimir: bool,
+    indice: bool = False,
 ) -> int:
     PdfReader, PdfWriter = _cargar_lector_escritor()
 
@@ -492,6 +514,7 @@ def procesar(
         f"  Modo: {'SIMULACRO (no escribe nada)' if simulacro else 'real'}"
         f" | mínimo {minimo} PDF por carpeta"
         f" | {'con subcarpetas' if recursivo else 'solo la raíz'}"
+        f"{' | con índice clickeable' if indice else ''}"
     )
     print("-" * 64)
 
@@ -519,7 +542,7 @@ def procesar(
             generados += 1
             continue
 
-        paginas, omitidos = unir_pdfs(pdfs, destino, PdfReader, PdfWriter)
+        paginas, omitidos = unir_pdfs(pdfs, destino, PdfReader, PdfWriter, marcadores=indice)
         if paginas == 0:
             print(f"  ✗  {rel}: no se pudo leer ningún PDF, se omite")
             con_error.append(str(carpeta))
@@ -527,6 +550,8 @@ def procesar(
         generados += 1
         total_paginas += paginas
         detalle = f"({len(pdfs)} PDF, {paginas} págs.)"
+        if indice:
+            detalle += f"  índice de {len(pdfs) - len(omitidos)} entradas"
         if comprimir:
             resultado = comprimir_pdf(destino)
             if resultado:
@@ -613,6 +638,13 @@ def main(argv: list[str] | None = None) -> int:
         "el tamaño y nunca pierde páginas.",
     )
     parser.add_argument(
+        "--indice",
+        action="store_true",
+        help="Dejar un índice clickeable dentro del PDF: un marcador por archivo "
+        "de origen, con su nombre, que salta a su primera página. Útil cuando el "
+        "consolidado trae muchos documentos (por ejemplo 130 actas en un solo PDF).",
+    )
+    parser.add_argument(
         "--simulacro",
         "--dry-run",
         action="store_true",
@@ -636,6 +668,7 @@ def main(argv: list[str] | None = None) -> int:
         simulacro=args.simulacro,
         tambien_cmd=args.tambien_cmd,
         comprimir=args.comprimir,
+        indice=args.indice,
     )
 
 
