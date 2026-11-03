@@ -1614,6 +1614,36 @@ fue precisando. Lo propio de cada entidad está en su frente.
     SEGUIMIENTO>" --entidad "<ENTIDAD>" --fecha-cargue DD/MM/AAAA` (PowerShell,
     sesión normal, desde `C:\motor-glosas\repo`). *(28-10-2026 · chat de ese
     día)*
+- **OT-10 · La carpeta de una respuesta que va por correo: SOPORTES y el GI, y
+  la evidencia se sube a DGH.** Yesid: «COMO HEMOS VISTO Y PREPARADOS LAS
+  CARPETAS VAN CON DOS COSAS LOS SOPORTES Y EL GI QUE ES LA RESPUESTA A LA
+  GLOSA LA EVIDENCIA DE ESTAS TANTO COMO LAS RATIFICADAS TOCA SUBIRLAS A DGH».
+  Para Chicamocha: «SOLO ES SACAR UN PDF DE CADA FACTURA Y EL GI SERIA LA
+  EVIDENCIA DEL CORREO QUE SUBIMOS DESDE EL CORREO INSTITUCIONAL A LA
+  ENTIDAD».
+  - Cómo llegan las glosas, en sus palabras: «sanitas me envia las ratificadas
+    asi como ese archivo que le envie y las iniciales y para las de famisanar lo
+    mismo». Los archivos que mandó eran tres:
+    - la ratificada de SANITAS: un Excel de 45 columnas, con
+      «Valor No acordado», «Observacion Prestador» y «Observacion Asegurador»;
+    - la inicial de SANITAS: un ZIP con `900006037.xlsx` de 66 columnas y
+      «Detalle de campos.pdf»;
+    - la de FAMISANAR: un ZIP con `DEVYGLOSAS<n>_900006037_<AAAAMMDD>.txt`,
+      separado por «|».
+
+    Llegan a `Z:\SERVIDOR GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR
+    CARPETA)\03-GLOSAS ESCANEADAS 2.0 (NO ELIMINAR CARPETA )\2026\<mes>`.
+  - *Lo propuso Claude, falta que lo confirme:*
+    - la carpeta va como en Z: (mes > entidad > RESPUESTA GLOSA INICIAL o
+      RATIFICADA > consecutivo > SOPORTES);
+    - en SOPORTES va el trámite de objeción de DGH, un PDF por factura. Cuando
+      se saca de un reporte de varias facturas, a cada PDF se le borra lo de la
+      factura vecina en las páginas compartidas;
+    - el GI y el GR van en Word con el membrete (G-36), sin la nota «se dará por
+      levantada la objeción» (MG-07) y con la Res. 2284 de 2023 en el pie, no la
+      3047 de 2008.
+  *(03-11-2026 · chat de ese día ·
+  `bitacora/2026-11-03_1431_respuestas-del-03-11-chicamocha-sanitas-uis-y-famisanar.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
