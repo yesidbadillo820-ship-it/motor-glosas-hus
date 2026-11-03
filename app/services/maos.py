@@ -401,7 +401,7 @@ def precio_por_valor(valor: int | float, fecha: Any = None) -> list[dict[str, An
     return [{"codigo": cod, **f} for cod, f in _catalogo(fecha).items() if int(f["precio"]) == v]
 
 
-def defensa_para(codigo: str, fecha: Any = None) -> str | None:
+def defensa_para(codigo: str, fecha: Any = None, eps: str | None = None) -> str | None:
     """El párrafo listo para el dictamen, con el precio y la norma.
 
     Se escribe en el estilo de las respuestas del hospital: mayúsculas, un
@@ -425,13 +425,65 @@ def defensa_para(codigo: str, fecha: Any = None) -> str | None:
         "UNILATERAL SINO UN ACTO ADMINISTRATIVO EN FIRME, PROFERIDO CON FUNDAMENTO "
         "EN EL ARTÍCULO 87 DEL DECRETO 2423 DE 1996, QUE FACULTA A LA INSTITUCIÓN "
         "PRESTADORA PARA FIJAR EL VALOR DE LO NO PREVISTO EN EL MANUAL TARIFARIO, "
-        "EN CONCORDANCIA CON EL ARTÍCULO 1 DEL DECRETO 887 DE 2001. EL ACTO Y SU "
-        f"ANEXO TARIFARIO FUERON COMUNICADOS A SU ENTIDAD POR CORREO ELECTRÓNICO "
-        f"EL {NOTIFICACION['fecha_texto'].upper()}, CON LO CUAL SE CUMPLIÓ EL "
-        "PRINCIPIO DE PUBLICIDAD. POR LO ANTERIOR, EL VALOR FACTURADO SÍ SE "
+        "EN CONCORDANCIA CON EL ARTÍCULO 1 DEL DECRETO 887 DE 2001. "
+        + (
+            "EL ACTO Y SU ANEXO TARIFARIO FUERON COMUNICADOS A SU ENTIDAD POR CORREO "
+            f"ELECTRÓNICO EL {NOTIFICACION['fecha_texto'].upper()}, CON LO CUAL SE CUMPLIÓ "
+            "EL PRINCIPIO DE PUBLICIDAD. "
+            if se_le_comunico(eps, res)
+            else ""
+        )
+        + "POR LO ANTERIOR, EL VALOR FACTURADO SÍ SE "
         "ENCUENTRA DEBIDAMENTE SOPORTADO Y SE SOLICITA EL LEVANTAMIENTO TOTAL DE "
         "LA GLOSA."
     )
+
+
+# 03-11-2026 — A QUIÉN LE LLEGÓ. Verificado con el CORREO.pdf de la carpeta
+# de la Res. 100 (lo subió Yesid): los destinatarios del correo de contratación
+# del 10-03-2026. Una entidad que no está aquí no lo recibió por ese correo, y
+# no se le dice que se le comunicó (no están, por ejemplo, COOSALUD ni Mutual
+# Ser). Se compara con el nombre de la entidad, sin tildes.
+DESTINATARIOS_DEL_CORREO: tuple[str, ...] = (
+    "NUEVA EPS",
+    "COMPENSAR",
+    "POLICIA",
+    "POSITIVA",
+    "EJERCITO",
+    "DISPENSARIO MEDICO",
+    "DMBUG",
+    "FOMAG",
+    "MAGISTERIO",
+    "FIDUPREVISORA",
+    "SANITAS",
+    "SUMIMEDICAL",
+    "COMFAORIENTE",
+    "UISALUD",
+    "UNIVERSIDAD INDUSTRIAL DE SANTANDER",
+    "SALUD TOTAL",
+    "SEGUROS BOLIVAR",
+    "ADRES",
+    "FAMISANAR",
+)
+
+
+def se_le_comunico(eps: str | None, res: dict[str, Any] | None = None) -> bool:
+    """¿El correo del 10-03-2026 le llevó esta resolución a esta entidad?
+
+    Solo la Res. 100: el correo no prueba nada de la 194. Sin entidad (la
+    consulta de precios, el bot del Dispensario, que está en la lista) se
+    dice, como antes.
+    """
+    import unicodedata
+
+    if res is not None and res.get("numero") != RES_100_2026["numero"]:
+        return False
+    if eps is None:
+        return True
+    nombre = "".join(
+        c for c in unicodedata.normalize("NFD", str(eps).upper()) if unicodedata.category(c) != "Mn"
+    )
+    return any(d in nombre for d in DESTINATARIOS_DEL_CORREO)
 
 
 # La cabecera que corre arriba de cada página del anexo. Cuando el extractor
@@ -485,7 +537,9 @@ def porcentaje_exacto(valor: Any, precio: Any) -> int | None:
     return pct if p * pct % 100 == 0 and p * pct // 100 == v else None
 
 
-def parrafo_para_el_dictamen(texto: str, valor_objetado: Any = None, fecha: Any = None) -> str:
+def parrafo_para_el_dictamen(
+    texto: str, valor_objetado: Any = None, fecha: Any = None, eps: str | None = None
+) -> str:
     """El párrafo de la Resolución 100 para el dictamen, o cadena vacía.
 
     17-09-2026. El motor tenía el acto, el anexo y los 1.175 precios cargados
@@ -519,7 +573,7 @@ def parrafo_para_el_dictamen(texto: str, valor_objetado: Any = None, fecha: Any 
             ficha["resolucion"]["numero"],
         )
         return ""
-    parrafo = defensa_para(del_anexo[0], fecha) or ""
+    parrafo = defensa_para(del_anexo[0], fecha, eps) or ""
     if not parrafo:  # pragma: no cover
         return ""
     pct = porcentaje_exacto(valor_objetado, ficha["precio"]) if valor_objetado else None

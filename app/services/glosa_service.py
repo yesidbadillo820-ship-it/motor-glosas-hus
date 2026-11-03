@@ -15324,6 +15324,7 @@ class GlosaService:
                         _fecha_del_anexo,
                         getattr(data, "numero_factura", None),
                         fecha_limite=_fecha_limite,
+                        eps=str(data.eps or ""),
                     )
             except Exception as _e_fdc:
                 # Si esto falla, la glosa vuelve a la IA como antes del 29-09:
@@ -19325,7 +19326,7 @@ class GlosaService:
                     except Exception:
                         _val_maos = None
                     _parr_maos = _maos.parrafo_para_el_dictamen(
-                        texto_base, _val_maos, _fecha_servicio
+                        texto_base, _val_maos, _fecha_servicio, eps=str(data.eps or "")
                     )
                     # En MAYÚSCULA a los dos lados: el párrafo escribe
                     # «Anexo No. 9» y `arg_ia.upper()` lo vuelve «NO.».
