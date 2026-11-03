@@ -1,0 +1,167 @@
+/* Radicación ante entidades — R1: preparar, sin enviar nada (03-11-2026).
+
+   Yesid, 03-11-2026, con una pantalla de Stitch: «una pagina para que se pueda
+   radicar a las diferentes entidades asi nos toque ir haciendo paso a paso como
+   lo hemos echo con dispensario y coosalud»; y «dale, arranca con la R1».
+
+   Por entidad: lo abierto, lo LISTO para radicar, lo que vence primero, por
+   dónde se radica (ficha de entidades, sin usuarios ni claves) y cómo va el
+   libro de radicación. Al abrir una entidad: sus glosas, el paquete de PDF
+   radicables de lo LISTO (/glosas/lote/pdf-zip, de a 50) y, solo donde hay
+   robot o portal con persona, «Mandar al libro» (/radicacion/encolar, solo
+   coordinación). Nada de esto envía un correo ni abre un portal.
+   Datos: GET /radicacion/entidades y /radicacion/entidades/lote
+   (app/services/radicacion_entidades.py). */
+(function () {
+  'use strict';
+  var esc = V2.esc;
+  var api = V2.api;
+
+  var MODOS = {
+    ROBOT: ['Portal con robot', 'El robot del PC lo radica desde el libro, con su piloto.'],
+    PERSONA: ['Portal con persona', 'El portal pide captcha o token: lo radica una persona desde el libro.'],
+    CORREO: ['Por correo', 'Se radica por correo con el paquete (el envío desde el motor es la R2).'],
+    PORTAL: ['Portal sin robot', 'Se radica a mano en el portal de la entidad.'],
+    FISICO: ['Físico', 'Se radica en físico.'],
+    SIN_DEFINIR: ['Sin canal en la ficha', 'La ficha de entidades no dice por dónde: complétela en la Suite.'],
+  };
+  var TOPE_ZIP = 50; // lo que acepta /glosas/lote/pdf-zip por pedido
+
+  function fecha(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    return isNaN(d) ? '—' : d.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Bogota' });
+  }
+
+  function canalHtml(c) {
+    var m = MODOS[c.modo] || MODOS.SIN_DEFINIR;
+    var donde = [c.direccion, c.correo].filter(function (x) { return x; }).join(' · ');
+    return '<span class="rd-modo rd-modo-' + esc(String(c.modo || '').toLowerCase()) + '" title="' + esc(m[1]) + '">' + esc(m[0]) + '</span>' +
+      (donde ? '<div class="v2-tenue rd-donde">' + esc(donde) + '</div>' : '');
+  }
+
+  function libroHtml(l) {
+    var claves = Object.keys(l || {});
+    if (!claves.length) return '<span class="v2-tenue">—</span>';
+    return claves.map(function (k) { return esc(k.toLowerCase().replace(/_/g, ' ')) + ': ' + V2.num(l[k]); }).join('<br>');
+  }
+
+  function mostrar(cont) {
+    cont.innerHTML =
+      V2.cabeza(
+        'Radicación ante entidades',
+        'Por entidad: lo que está listo para radicar, lo que vence primero y por dónde se radica. ' +
+          'Esta pantalla no envía nada: arma el paquete y manda al libro de radicación lo que tiene robot.',
+        '<a class="btn-secondary" href="#/plazos">Radicación y plazos</a>'
+      ) +
+      '<div id="rd-entidades">' + V2.cargando('Contando lo abierto por entidad…') + '</div>' +
+      '<div id="rd-lote"></div>';
+    cargar(cont);
+  }
+
+  function cargar(cont) {
+    var div = cont.querySelector('#rd-entidades');
+    api('/radicacion/entidades')
+      .then(function (d) {
+        var filas = d.entidades || [];
+        if (!filas.length) {
+          div.innerHTML = V2.vacio('No hay glosas abiertas', 'Cuando lleguen glosas, aquí sale cada entidad con lo suyo.');
+          return;
+        }
+        div.innerHTML =
+          '<table class="v2-tabla v2-tabla-densa"><thead><tr><th>Entidad</th><th class="num">Listas</th><th class="num">Valor listo</th>' +
+          '<th class="num">Abiertas</th><th>Vence primero</th><th>Por dónde</th><th>En el libro</th><th></th></tr></thead><tbody>' +
+          filas.map(function (e, i) {
+            return '<tr><td>' + esc(e.entidad) + '</td><td class="num"><b>' + V2.num(e.listas) + '</b></td><td class="num">' + V2.cop(e.valor_listas) +
+              '</td><td class="num">' + V2.num(e.abiertas) + '</td><td>' + fecha(e.vence_primero) + '</td><td>' + canalHtml(e.canal || {}) +
+              '</td><td>' + libroHtml(e.en_el_libro) + '</td><td><button type="button" class="v2-btn-fila" data-entidad="' + i + '">Abrir</button></td></tr>';
+          }).join('') +
+          '</tbody></table>' +
+          '<p class="v2-tenue fx-nota">El canal sale de la ficha de entidades de la Suite Cartera (RADICAR_FACTURAS_ENTIDADES.xlsx) y de la matriz de portales del libro. «Listas» es el veredicto guardado de la bandeja.</p>';
+        div.querySelectorAll('[data-entidad]').forEach(function (b) {
+          b.onclick = function () { abrir(cont, filas[+b.getAttribute('data-entidad')]); };
+        });
+      })
+      .catch(function (e) {
+        V2.error(div, e, function () { cargar(cont); });
+      });
+  }
+
+  function abrir(cont, ent) {
+    var div = cont.querySelector('#rd-lote');
+    div.innerHTML = V2.cargando('Leyendo las glosas de ' + esc(ent.entidad) + '…');
+    div.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    api('/radicacion/entidades/lote?entidad=' + encodeURIComponent(ent.entidad))
+      .then(function (d) {
+        var gl = d.glosas || [];
+        var listas = gl.filter(function (g) { return g.veredicto === 'LISTO' && !g.en_el_libro; });
+        var c = d.canal || {};
+        var alLibro = (c.modo === 'ROBOT' || c.modo === 'PERSONA') && V2.esCoordinacion();
+        div.innerHTML =
+          '<section class="v2-caja"><h2 class="v2-seccion-titulo">' + esc(ent.entidad) + '</h2>' +
+          '<div>' + canalHtml(c) + '</div>' +
+          '<ul class="rd-chequeo">' +
+          '<li>' + (listas.length ? '✅' : '⬜') + ' ' + V2.num(listas.length) + ' glosa(s) LISTAS que no están en el libro</li>' +
+          '<li>' + (c.modo !== 'SIN_DEFINIR' ? '✅' : '⚠️') + ' Canal: ' + esc((MODOS[c.modo] || MODOS.SIN_DEFINIR)[1]) + '</li>' +
+          '<li>⬜ El archivo de OBJECIONES para DGH se arma con su bot de cada entidad (R4).</li></ul>' +
+          '<div class="rd-acciones">' +
+          '<button type="button" class="btn-primary" id="rd-zip"' + (listas.length ? '' : ' disabled') + '>' + V2.icono('descargar') + 'Bajar el paquete de lo LISTO (' + V2.num(listas.length) + ' PDF)</button> ' +
+          (alLibro ? '<button type="button" class="btn-secondary" id="rd-libro"' + (listas.length ? '' : ' disabled') + '>Mandar lo LISTO al libro</button>' : '') +
+          '</div>' +
+          '<table class="v2-tabla v2-tabla-densa"><thead><tr><th>Factura</th><th>Causal</th><th class="num">Valor</th><th>Vence</th><th>Escrito</th><th>Libro</th></tr></thead><tbody>' +
+          gl.map(function (g) {
+            return '<tr><td><a href="#/bandeja?glosa=' + g.id + '">' + esc(g.factura || '—') + '</a></td><td>' + esc(g.codigo || '—') + '</td><td class="num">' + V2.cop(g.valor) +
+              '</td><td>' + fecha(g.vence) + '</td><td>' + (g.veredicto === 'LISTO' ? 'LISTO' : g.veredicto === 'NO_LISTO' ? 'NO LISTO' : 'Sin calificar') +
+              '</td><td>' + esc(g.en_el_libro ? g.en_el_libro.toLowerCase().replace(/_/g, ' ') : '—') + '</td></tr>';
+          }).join('') +
+          '</tbody></table>' + (gl.length >= d.tope ? '<p class="v2-tenue fx-nota">Se muestran las primeras ' + V2.num(d.tope) + '.</p>' : '') +
+          '</section>';
+        V2.pintarIconos(div);
+        var bz = div.querySelector('#rd-zip');
+        if (bz) bz.onclick = function () { bajarPaquete(bz, ent.entidad, listas); };
+        var bl = div.querySelector('#rd-libro');
+        if (bl) bl.onclick = function () { alLibroDeRadicacion(bl, cont, ent, listas); };
+      })
+      .catch(function (e) {
+        V2.error(div, e, function () { abrir(cont, ent); });
+      });
+  }
+
+  // De a 50 por pedido (lo que acepta el servidor); cada parte es un ZIP.
+  function bajarPaquete(boton, entidad, listas) {
+    var partes = [];
+    for (var i = 0; i < listas.length; i += TOPE_ZIP) partes.push(listas.slice(i, i + TOPE_ZIP));
+    boton.disabled = true;
+    var hecho = Promise.resolve();
+    partes.forEach(function (parte, n) {
+      hecho = hecho.then(function () {
+        var ids = parte.map(function (g) { return g.id; }).join(',');
+        return api('/glosas/lote/pdf-zip?ids=' + ids, { blob: true }).then(function (r) {
+          var nombre = 'RADICAR_' + entidad.replace(/[^A-Za-z0-9]+/g, '_').slice(0, 40) + (partes.length > 1 ? '_parte' + (n + 1) : '') + '.zip';
+          V2.bajar(r.blob, nombre);
+        });
+      });
+    });
+    hecho
+      .catch(function (e) { V2.aviso(e.message, 'error'); })
+      .then(function () { boton.disabled = false; });
+  }
+
+  function alLibroDeRadicacion(boton, cont, ent, listas) {
+    if (!window.confirm('¿Mandar ' + listas.length + ' glosa(s) LISTAS de ' + ent.entidad + ' al libro de radicación?\n\n' +
+      'No se envía nada ahora: el robot del PC las toma con su piloto, y las de portal con captcha quedan para una persona.')) return;
+    boton.disabled = true;
+    api('/radicacion/encolar', { method: 'POST', body: { glosa_ids: listas.map(function (g) { return g.id; }) } })
+      .then(function (r) {
+        var rech = (r.rechazadas || []).length;
+        V2.aviso('Al libro: ' + V2.num(r.encoladas || 0) + ' para el robot · ' + V2.num(r.humano_requerido || 0) + ' para una persona' +
+          (r.ya_estaban ? ' · ' + V2.num(r.ya_estaban) + ' ya estaban' : '') +
+          (rech ? ' · ' + V2.num(rech) + ' no pasaron los escudos: ' + esc((r.rechazadas[0] || {}).motivo || '') : ''), rech ? 'aviso' : 'exito');
+        abrir(cont, ent);
+      })
+      .catch(function (e) { V2.aviso(e.message, 'error'); })
+      .then(function () { boton.disabled = false; });
+  }
+
+  V2.pantalla('radicar-entidades', { titulo: 'Radicación ante entidades', mostrar: mostrar });
+})();

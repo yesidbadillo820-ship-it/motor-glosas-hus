@@ -146,6 +146,31 @@ def listas(
     return svc.listas_para_radicar(db, portal=portal, limite=limite)
 
 
+@router.get("/entidades", summary="Por entidad: qué está listo y por dónde se radica")
+def por_entidad(
+    alcance: str = Query("todas", pattern="^(todas|mias)$"),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """R1 de la radicación ante entidades (03-11-2026): no envía nada. Ver
+    `app/services/radicacion_entidades.py`."""
+    from app.services import radicacion_entidades
+
+    return {"entidades": radicacion_entidades.resumen(db, current_user, alcance)}
+
+
+@router.get("/entidades/lote", summary="Las glosas abiertas de una entidad")
+def lote_de_la_entidad(
+    entidad: str = Query(..., min_length=2, max_length=200),
+    alcance: str = Query("todas", pattern="^(todas|mias)$"),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    from app.services import radicacion_entidades
+
+    return radicacion_entidades.lote(db, current_user, entidad, alcance)
+
+
 @router.post("/{radicacion_id}/verificar", summary="Resolver una radicación dudosa")
 def verificar(
     radicacion_id: int,
