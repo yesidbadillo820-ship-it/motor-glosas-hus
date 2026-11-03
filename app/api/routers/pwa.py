@@ -14,7 +14,8 @@ Endpoints servidos aquí:
   - GET /sw.js                      → service worker (SIEMPRE no-store)
   - GET /icon-192.png / icon-512.png → iconos PWA generados con Pillow
   - GET /importar-masiva            → HTML importación masiva
-  - GET /importar-recepcion         → HTML importación recepción
+  - GET /importar-recepcion         → HTML importación recepción (solo dentro
+                                       de la principal; sola, lleva allá)
   - GET /reset-sw.html              → limpiador de SW colgado
   - GET /presentacion               → demo institucional
 
@@ -23,14 +24,19 @@ Notas:
     prefijos vacíos de forma limpia; por eso este router usa prefix="".
   - _NO_STORE_HEADERS fuerza no-store para evitar que navegadores o SW
     viejos sirvan HTML/JS cacheado tras un deploy.
+  - Las páginas salen con la huella de cada .css y .js en su dirección
+    (app/core/estaticos.py, 30-10-2026): el HTML de una versión nunca se
+    junta con el JavaScript de otra.
 """
 
 from __future__ import annotations
 
 from io import BytesIO
 
-from fastapi import APIRouter
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi import APIRouter, Request
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+
+from app.core.estaticos import pagina
 
 
 router = APIRouter(tags=["pwa"])
@@ -42,6 +48,18 @@ _NO_STORE_HEADERS = {
     "Expires": "0",
 }
 
+# 30-10-2026 (PN-18): la página nueva muestra DENTRO de ella la de siempre y
+# la de la recepción («quiero una fusion, union todo en una sola pagina»,
+# Yesid). Solo esas dos se dejan meter en un marco, y solo del mismo motor
+# (SAMEORIGIN y frame-ancestors 'self'): otro sitio sigue sin poder, que es
+# lo que cuida el DENY de app/core/cabeceras_seguridad.py. Las demás
+# respuestas siguen con DENY.
+_EN_MARCO_DEL_MOTOR = {
+    **_NO_STORE_HEADERS,
+    "X-Frame-Options": "SAMEORIGIN",
+    "Content-Security-Policy": "frame-ancestors 'self'",
+}
+
 
 @router.get("/")
 def root():
@@ -49,7 +67,7 @@ def root():
     Yesid, «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL» (PN-17). La de
     siempre sigue en /clasica, y la nueva lleva allá los enlaces viejos
     (/#analizar, /?tab=…, /?responder=…)."""
-    return FileResponse("static/v2.html", headers=_NO_STORE_HEADERS)
+    return pagina("static/v2.html", _NO_STORE_HEADERS)
 
 
 @router.get("/manifest.webmanifest")
@@ -125,16 +143,26 @@ def importar_masiva():
     """LEGACY: la página standalone fue migrada al SPA principal en
     el panel `p-importacion-masiva`. Para no romper bookmarks viejos,
     redirigimos al SPA con un hash que el cliente lee y abre el panel
-    correcto (ver hashchange listener en index.html).
+    correcto. Desde el 30-10-2026 (PN-18) ese panel se abre dentro de la página
+    principal.
     """
-    from fastapi.responses import RedirectResponse
+    return RedirectResponse(url="/#/importacion-masiva", status_code=302)
 
-    return RedirectResponse(url="/clasica#importacion-masiva", status_code=302)
+
+def _dentro_de_la_principal(request: Request) -> bool:
+    """La página nueva pide la de siempre y la de la recepción con
+    ?embebida=1, para su marco (static/v2/v2-embebidas.js)."""
+    return request.query_params.get("embebida") == "1"
 
 
 @router.get("/importar-recepcion")
-def importar_recepcion_page():
-    return FileResponse("static/importar-recepcion.html", headers=_NO_STORE_HEADERS)
+def importar_recepcion_page(request: Request):
+    """La importación de la recepción. Desde el 30-10-2026 (PN-18) la página
+    nueva la muestra dentro de ella (/#/importar-recepcion). Sola ya no se
+    abre (PN-20): un marcador viejo lleva a la principal, a esa pantalla."""
+    if not _dentro_de_la_principal(request):
+        return RedirectResponse(url="/#/importar-recepcion", status_code=302)
+    return pagina("static/importar-recepcion.html", _EN_MARCO_DEL_MOTOR)
 
 
 @router.get("/v2")
@@ -142,22 +170,32 @@ def pagina_nueva():
     """La página nueva del motor (29-10-2026, docs/PLAN_NUEVO_ESQUEMA_PAGINA.md).
     Desde PN-17 es también la de /; esta dirección sigue sirviéndola para los
     marcadores que ya la tenían."""
-    return FileResponse("static/v2.html", headers=_NO_STORE_HEADERS)
+    return pagina("static/v2.html", _NO_STORE_HEADERS)
 
 
 @router.get("/clasica")
-def pagina_de_siempre():
+def pagina_de_siempre(request: Request):
     """La página de siempre (static/index.html). Desde el 29-10-2026 (PN-17)
     / es la nueva, y esta sigue aquí con todas sus pantallas: el menú de la
-    nueva la abre (↗) para lo que todavía no trae."""
-    return FileResponse("static/index.html", headers=_NO_STORE_HEADERS)
+    nueva la abre para lo que todavía no trae; desde el 30-10-2026 (PN-18), dentro
+    de ella, en un marco (static/v2/v2-embebidas.js).
+
+    PN-20 (30-10-2026), Yesid: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE
+    SALGA SOLO UNA». Sola ya no se abre: /clasica lleva a /, con lo que
+    traiga (/clasica?tab=analizar, /clasica#vencimientos), y la principal abre
+    esa pantalla dentro de ella. El navegador conserva el #… al seguir la
+    redirección."""
+    if not _dentro_de_la_principal(request):
+        consulta = request.url.query
+        return RedirectResponse(url="/" + ("?" + consulta if consulta else ""), status_code=302)
+    return pagina("static/index.html", _EN_MARCO_DEL_MOTOR)
 
 
 @router.get("/preauditoria")
 def preauditoria_page():
     """Módulo de Pre-auditoría SINAC: oficios recibidos, semáforo de plazo,
     auditoría de facturas, oficios de devolución en PDF y estadísticas."""
-    return FileResponse("static/preauditoria.html", headers=_NO_STORE_HEADERS)
+    return pagina("static/preauditoria.html", _NO_STORE_HEADERS)
 
 
 @router.get("/reset-sw.html")

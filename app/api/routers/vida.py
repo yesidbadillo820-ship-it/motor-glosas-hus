@@ -57,17 +57,17 @@ def saludo(
         1 for g in glosas_30 if _aware(g.creado_en) and _aware(g.creado_en) >= inicio_hoy
     )
 
-    # Próximas a vencer (≤ 3 días, no cerradas) — Y LAS YA VENCIDAS.
-    # El filtro anterior era `0 <= dias <= 3`, así que una glosa con el plazo
-    # cumplido (días negativos) quedaba fuera y el saludo anunciaba "sin
-    # pendientes" con plata sangrando. Es el mismo modo de falla del semáforo
-    # NEGRO que no disparaba nada: el sistema tranquilizando al gestor.
-    por_vencer = sum(
-        1
-        for g in glosas_30
-        if (g.dias_restantes is not None and g.dias_restantes <= 3)
-        and (g.estado or "").upper() not in {"LEVANTADA", "ACEPTADA", "ARCHIVADA", "CONCILIADA"}
-    )
+    # Próximas a vencer — Y LAS YA VENCIDAS. El filtro de antes era
+    # `0 <= dias <= 3`: una glosa con el plazo cumplido quedaba fuera y el
+    # saludo anunciaba "sin pendientes" con plata sangrando (el semáforo NEGRO
+    # que no disparaba nada).
+    # 30-10-2026: la regla de la bandeja, de Inicio y de Vencimientos, una sola
+    # (Yesid: «deben salir de una sola regla»). El saludo decía «13 por vencer»
+    # con la bandeja en 8: contaba con el plazo guardado (congelado), a 3 días
+    # y solo lo creado en los últimos 30 días.
+    from app.services.bandeja_glosas import resumen as resumen_de_la_bandeja
+
+    por_vencer = resumen_de_la_bandeja(db, current_user, alcance="mias")["por_vencer"]["glosas"]
 
     # Recuperado en los últimos 7 días (glosas ganadas).
     hace_7 = ahora_utc() - timedelta(days=7)

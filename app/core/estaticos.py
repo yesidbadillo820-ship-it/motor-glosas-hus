@@ -26,11 +26,36 @@ cambian poco y pesan más.
 
 Lo comprueba tests/test_api/test_pwa_endpoints.py. Contra Cloudflare se
 comprueba después de desplegar, con `curl -I` (ver la bitácora del 28-10).
+
+LA HUELLA DE CADA ARCHIVO (30-10-2026). Aun así, el día que la página nueva
+pasó a ser una sola (PR #1044), Yesid entró y la página se le quedó en
+«Cargando…», con medio menú, hasta que le dio F5. Era la misma mezcla, al
+revés de la cabecera azul: el HTML de una versión con el JavaScript de la
+otra. El JavaScript buscaba un botón que en ese HTML no estaba, y se paraba.
+Preguntar antes de usar la copia no alcanza: se midió con curl ese mismo día
+(15:31 UTC, motor en 6e05b16). El motor manda `no-cache`, pero Cloudflare le
+entrega al navegador `Cache-Control: max-age=14400` en /static/v2/v2-base.js,
+/static/sinac-ds.css y /static/version-nueva.js (`cf-cache-status: MISS`).
+Es la «caché del navegador» de 4 horas de Cloudflare, que reemplaza un
+`no-cache` sin max-age. Así el navegador usa su copia de hasta 4 horas sin
+preguntar. /sw.js (no-store, max-age=0) sí pasa tal cual.
+
+Ahora las páginas salen con la huella de cada .css y .js en su dirección:
+`/static/v2/v2-base.js?v=3f9a01c2d4`. La huella sale del contenido del
+archivo, así que cambia solo cuando el archivo cambia. Una página nueva pide
+direcciones nuevas, que no están guardadas en ningún lado: o llega el
+archivo de su misma versión, o no llega ninguno. Nunca uno de antes. Las 4
+horas de Cloudflare dejan de importar, porque solo valen para la misma
+dirección, y un archivo que no cambió puede seguir guardado sin riesgo.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
+import re
+from functools import lru_cache
+from pathlib import Path
 
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
@@ -55,3 +80,46 @@ class EstaticosQueSePreguntan(StaticFiles):
         if str(full_path).lower().endswith(CODIGO):
             respuesta.headers["Cache-Control"] = SIEMPRE_PREGUNTAR
         return respuesta
+
+
+# ── La huella de cada archivo en la dirección (30-10-2026) ─────────────
+
+CARPETA = Path("static")
+# src="/static/…js" y href="/static/…css", sin huella todavía.
+_REFERENCIA = re.compile(r"""(\b(?:src|href)=["'])(/static/[^"'?#\s]+\.(?:css|js|mjs))(?=["'])""")
+
+
+@lru_cache(maxsize=512)
+def _huella_del_contenido(ruta: str, cambiado_ns: int, tamano: int) -> str:
+    """Los primeros 10 caracteres del SHA-256 del archivo. La fecha y el tamaño
+    solo sirven para no volver a leerlo mientras no cambie."""
+    return hashlib.sha256(Path(ruta).read_bytes()).hexdigest()[:10]
+
+
+def huella(url: str) -> str | None:
+    """La huella del archivo de /static/ que nombra `url`, o None si no está."""
+    relativa = url[len("/static/") :]
+    if ".." in Path(relativa).parts:
+        return None
+    archivo = CARPETA / relativa
+    try:
+        datos = archivo.stat()
+    except OSError:
+        return None
+    return _huella_del_contenido(str(archivo), datos.st_mtime_ns, datos.st_size)
+
+
+def con_huellas(html: str) -> str:
+    """El HTML con la huella en cada .css y .js de /static/ que carga."""
+
+    def poner(m: re.Match[str]) -> str:
+        v = huella(m.group(2))
+        return m.group(0) if v is None else f"{m.group(1)}{m.group(2)}?v={v}"
+
+    return _REFERENCIA.sub(poner, html)
+
+
+def pagina(ruta: str, cabeceras: dict[str, str]) -> Response:
+    """Una página de static/ con las huellas puestas (ver arriba)."""
+    html = Path(ruta).read_text(encoding="utf-8")
+    return Response(con_huellas(html), media_type="text/html; charset=utf-8", headers=cabeceras)

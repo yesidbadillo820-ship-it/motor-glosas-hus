@@ -991,7 +991,8 @@ let marca = 'uno';
   await contexto.route('**/fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));
   await contexto.route('**/fonts.gstatic.com/**', (r) => r.abort());
   await contexto.route('**/sistema/version', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(version) }));
-  await contexto.route('**/static/sinac-ds.css', async (r) => {
+  // Con o sin la huella en la dirección (?v=…, app/core/estaticos.py, 30-10-2026).
+  await contexto.route(/\/static\/sinac-ds\.css(\?|$)/, async (r) => {
     const resp = await r.fetch();
     const cuerpo = (await resp.text()) + '\n:root{--marca-de-la-prueba:"' + marca + '"}';
     return r.fulfill({ response: resp, body: cuerpo, headers: { ...resp.headers(), 'content-type': 'text/css', etag: '"' + marca + '"' } });
@@ -1008,7 +1009,7 @@ let marca = 'uno';
   const base = () => page.evaluate(() => window.SDS_VERSION && SDS_VERSION.estado().base && SDS_VERSION.estado().base.commit).catch(() => null);
   const esperarBase = async (c) => { for (let i = 0; i < 80; i++) { if ((await base()) === c) return true; await espera(250); } return false; };
 
-  await page.goto(BASE + '/clasica', { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE + '/clasica?embebida=1', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#login-email', { timeout: 120000 });
   await page.fill('#login-email', 'gestor@prueba.local');
   await page.fill('#login-pass', CLAVE);
@@ -1089,7 +1090,7 @@ let marca = 'uno';
   // 7. A 390 px el aviso cabe en la pantalla.
   const cel = await contexto.newPage();
   await cel.setViewportSize({ width: 390, height: 780 });
-  await cel.goto(BASE + '/clasica', { waitUntil: 'domcontentloaded' });
+  await cel.goto(BASE + '/clasica?embebida=1', { waitUntil: 'domcontentloaded' });
   await cel.waitForSelector('#app.show', { timeout: 120000 });
   await cel.fill('#f-glosa', GLOSA);
   for (let i = 0; i < 80; i++) {
@@ -1306,7 +1307,7 @@ async function base(page, c) {
   return false;
 }
 async function entrar(page) {
-  await page.goto(BASE + '/clasica', { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE + '/clasica?embebida=1', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#login-email', { timeout: 120000 });
   await page.fill('#login-email', 'coordinador@prueba.local');
   await page.fill('#login-pass', CLAVE);
@@ -1471,7 +1472,7 @@ ESC.importar_recepcion = async (nav) => {
   });
   await ctx.route('**/glosas/importar-recepcion/77/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(imp.procesando ? { procesando: true, estado: 'PROCESANDO' } : { procesando: false, estado: 'COMPLETADO', resumen: { total: 0, duplicadas: 2 } }) }));
   const n = cargas(page);
-  await page.goto(BASE + '/importar-recepcion', { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE + '/importar-recepcion?embebida=1', { waitUntil: 'domcontentloaded' });
   const s = { base: await base(page, V.a.commit_full) };
   const xlsx = path.join(TMP, 'recepcion.xlsx');
   fs.writeFileSync(xlsx, 'PK falso');

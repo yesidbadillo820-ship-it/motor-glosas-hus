@@ -16,10 +16,12 @@
   su foto, su HTML y DESIGN.md). Las cifras y los textos los pone el motor:
   los de la maqueta son de ejemplo.
 
-  Vive al lado de la página de siempre (/), que no se toca. Usa la misma
-  sesión (hus_token en el navegador), las mismas rutas del motor, el mismo
-  sistema de diseño, los mismos temas de temporada (static/temas-festivos.js)
-  y la misma recarga sola (static/version-nueva.js).
+  Desde el 29-10-2026 (PN-17) es la página principal (/), y desde el 30-10
+  (PN-18 y PN-20) la única: las pantallas de la de siempre se abren dentro de
+  ella (static/v2/v2-embebidas.js). Usa la misma sesión (hus_token en el
+  navegador), las mismas rutas del motor, el mismo sistema de diseño, los
+  mismos temas de temporada (static/temas-festivos.js) y la misma recarga sola
+  (static/version-nueva.js).
 
   La cabecera, el menú y las tarjetas llevan los mismos nombres que en la
   página de siempre (#app > header, .sidebar-nav, .sn-item, .stat-card,
@@ -131,7 +133,6 @@
           <span class="v2-cuenta-rol">Rol: <b id="v2-rol"></b></span>
         </span>
       </div>
-      <a class="hdr-btn v2-hdr-link" href="/clasica" title="La página de siempre, que queda en /clasica">Página de siempre</a>
       <button class="hdr-btn v2-hdr-link" id="v2-salir" type="button">Salir</button>
     </div>
   </header>
@@ -150,18 +151,20 @@
         <span>Res. 2284/2023 · vigente</span><span class="sn-norma-punto" aria-hidden="true"></span>
       </div>
       <nav class="sn-lista">
+        <!-- 30-10-2026 (PN-19): arriba solo las del día a día. Validador RIPS,
+             Contratos y tarifas y Configuración están en «Más herramientas».
+             PN-20, el mismo día: Glosas ADRES y Normatividad suben al menú. -->
         <a class="sn-item" href="#/inicio" data-pantalla="inicio"><span class="sn-ico" data-icono="inicio" aria-hidden="true"></span><span class="sn-item-label">Inicio</span></a>
         <a class="sn-item" href="#/bandeja" data-pantalla="bandeja"><span class="sn-ico" data-icono="bandeja" aria-hidden="true"></span><span class="sn-item-label">Bandeja de glosas</span><span class="sn-badge sn-badge-rojo oculto" id="sn-badge-bandeja"></span></a>
         <a class="sn-item" href="#/plazos" data-pantalla="plazos"><span class="sn-ico" data-icono="reloj" aria-hidden="true"></span><span class="sn-item-label">Radicación y plazos</span></a>
-        <a class="sn-item" href="/clasica#analizar" title="Abre en la página de siempre"><span class="sn-ico" data-icono="analizar" aria-hidden="true"></span><span class="sn-item-label">Analizar glosa</span><span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>
-        <a class="sn-item" href="/clasica#conciliacion" title="El calendario de las mesas y las actas, en la página de siempre"><span class="sn-ico" data-icono="conciliaciones" aria-hidden="true"></span><span class="sn-item-label">Conciliaciones</span><span class="sn-badge sn-badge-azul oculto" id="sn-badge-conciliaciones"></span><span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>
-        <a class="sn-item" href="/clasica#objeciones-dgh" title="Abre en la página de siempre"><span class="sn-ico" data-icono="objeciones" aria-hidden="true"></span><span class="sn-item-label">Objeciones DGH</span><span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>
+        <a class="sn-item" href="#/analizar" data-pantalla="analizar"><span class="sn-ico" data-icono="analizar" aria-hidden="true"></span><span class="sn-item-label">Analizar glosa</span></a>
+        <a class="sn-item" href="#/glosas-adres" data-pantalla="glosas-adres"><span class="sn-ico" data-icono="escudo" aria-hidden="true"></span><span class="sn-item-label">Glosas ADRES</span></a>
+        <a class="sn-item" href="#/conciliacion" data-pantalla="conciliacion"><span class="sn-ico" data-icono="conciliaciones" aria-hidden="true"></span><span class="sn-item-label">Conciliaciones</span><span class="sn-badge sn-badge-azul oculto" id="sn-badge-conciliaciones"></span></a>
+        <a class="sn-item" href="#/objeciones-dgh" data-pantalla="objeciones-dgh"><span class="sn-ico" data-icono="objeciones" aria-hidden="true"></span><span class="sn-item-label">Objeciones DGH</span></a>
         <a class="sn-item" href="/preauditoria" title="La pre-auditoría, en su página"><span class="sn-ico" data-icono="preauditoria" aria-hidden="true"></span><span class="sn-item-label">Pre-auditoría</span><span class="sn-fuera" aria-label="en su página">↗</span></a>
-        <a class="sn-item" href="#/validador" data-pantalla="validador"><span class="sn-ico" data-icono="validador" aria-hidden="true"></span><span class="sn-item-label">Validador RIPS</span></a>
-        <a class="sn-item" href="/clasica#contratos" title="Abre en la página de siempre"><span class="sn-ico" data-icono="contratos" aria-hidden="true"></span><span class="sn-item-label">Contratos y tarifas</span><span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>
+        <a class="sn-item oculto" href="#/importar-recepcion" data-pantalla="importar-recepcion" id="sn-recepcion"><span class="sn-ico" data-icono="descargar" aria-hidden="true"></span><span class="sn-item-label">Importar recepción</span></a>
+        <a class="sn-item" href="#/consulta-normativa" data-pantalla="consulta-normativa"><span class="sn-ico" data-icono="normas" aria-hidden="true"></span><span class="sn-item-label">Normatividad (Res. 2284)</span></a>
         <a class="sn-item" href="#/informes" data-pantalla="informes"><span class="sn-ico" data-icono="informes" aria-hidden="true"></span><span class="sn-item-label">Informes</span></a>
-        <a class="sn-item" href="/clasica#consulta-normativa" title="Abre en la página de siempre"><span class="sn-ico" data-icono="normas" aria-hidden="true"></span><span class="sn-item-label">Normatividad (Res. 2284)</span><span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>
-        <a class="sn-item oculto" href="/clasica#usuarios" id="sn-configuracion" title="Usuarios y permisos, en la página de siempre"><span class="sn-ico" data-icono="configuracion" aria-hidden="true"></span><span class="sn-item-label">Configuración</span><span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>
         <!-- Lo de la página de siempre que este menú no trae (PN-04, PN-17): lo pinta v2-base.js. -->
         <div class="sn-mas" id="sn-mas"></div>
       </nav>
@@ -176,16 +179,58 @@
     <main class="workspace" id="v2-pantalla" tabindex="-1">
       <div class="v2-cargando">Cargando…</div>
     </main>
+    <!-- 30-10-2026 (PN-18): las pantallas de siempre, dentro de esta página
+         (static/v2/v2-embebidas.js). -->
+    <div class="workspace v2-marcos oculto" id="v2-marcos"></div>
   </div>
 </div>
 
 <div id="v2-avisos" class="v2-avisos" aria-live="polite"></div>
 
+<script>
+  // 30-10-2026: si un JavaScript no llega (el motor se estaba reiniciando con
+  // la versión nueva), la página no se queda en «Cargando…»: lo anota aquí y,
+  // abajo, se recarga sola (static/v2/v2-base.js, «Si algo no llegó»).
+  window.V2_NO_LLEGARON = [];
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'SCRIPT' && t.src) window.V2_NO_LLEGARON.push(t.src);
+  }, true);
+</script>
 <script src="/static/sinac-ux.js"></script>
 <script src="/static/v2/v2-base.js"></script>
 <script src="/static/v2/v2-inicio.js"></script>
 <script src="/static/v2/v2-bandeja.js"></script>
 <script src="/static/v2/v2-pantallas.js"></script>
-<script>V2.arrancar();</script>
+<script src="/static/v2/v2-embebidas.js"></script>
+<script>
+  if (window.V2 && V2.arrancar && !window.V2_NO_LLEGARON.length) {
+    try { sessionStorage.removeItem('v2_recarga_incompleta'); } catch (e) {}
+    V2.arrancar();
+  } else (function () {
+    // No llegó todo: se avisa y se recarga sola, esperando cada vez más
+    // (el motor puede tardar en volver). Después de cinco intentos, se pide F5.
+    var ESPERAS = [5, 10, 20, 30, 60];
+    var intento = { desde: Date.now(), n: 0 };
+    try {
+      var guardado = JSON.parse(sessionStorage.getItem('v2_recarga_incompleta') || 'null');
+      if (guardado && Date.now() - guardado.desde < 300000) intento = guardado;
+    } catch (e) {}
+    var caja = document.querySelector('.v2-cargando');
+    var agotado = intento.n >= ESPERAS.length;
+    var espera = agotado ? 0 : ESPERAS[intento.n];
+    if (caja) {
+      caja.textContent = agotado
+        ? 'La página no terminó de cargar. Oprima F5 en un momento.'
+        : 'El motor se está actualizando. La página se recarga sola en ' + espera + ' segundos…';
+      document.getElementById('login-screen').classList.add('oculto');
+      document.getElementById('app').classList.remove('oculto');
+    }
+    if (agotado) return;
+    intento.n += 1;
+    try { sessionStorage.setItem('v2_recarga_incompleta', JSON.stringify(intento)); } catch (e) {}
+    setTimeout(function () { location.reload(); }, espera * 1000);
+  })();
+</script>
 </body>
 </html>

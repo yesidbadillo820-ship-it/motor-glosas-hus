@@ -696,7 +696,16 @@ body.dark .bj-fila.bj-elegida { background: #172554; }
 .fx-normas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .fx-norma { font-size: .79rem; padding: 2px 8px; border-radius: var(--r-sm); background: #ede9fe; color: #5b21b6; border: 1px solid #ddd6fe; }
 body.dark .fx-norma { background: rgba(139, 92, 246, .16); color: #c4b5fd; border-color: rgba(196, 181, 253, .3); }
-.v2-escrito { width: 100%; min-height: 420px; border: 1px solid var(--border); border-radius: var(--r); background: #fff; }
+/* El escrito guardado, con su formato, en un marco que toma su alto (30-10-2026). */
+.v2-escrito { display: block; width: 100%; min-height: 420px; border: 1px solid var(--border); border-radius: var(--r); background: #fff; }
+.fx-escrito-fuente, .fx-origen { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0 10px; font-size: .86rem; color: var(--text2); line-height: 1.45; }
+.fx-escrito-fuente > [data-icono], .fx-origen > [data-icono] { width: 16px; height: 16px; flex: none; color: var(--st-ambar); margin-top: 2px; }
+/* Calificar en lote, sin IA (30-10-2026). */
+.bj-calificar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px;
+  border-radius: var(--r); background: var(--bg-subtle); border: 1px solid var(--border); font-size: .88rem; line-height: 1.45; }
+.bj-calificar.oculto { display: none; }
+.bj-calificar-txt { display: flex; gap: 8px; align-items: flex-start; flex: 1 1 320px; color: var(--text); }
+.bj-calificar-txt > [data-icono] { width: 18px; height: 18px; flex: none; color: var(--st-verde); margin-top: 1px; }
 .fx-visor-ventana { max-width: min(1100px, 96vw) !important; }
 .fx-visor-ventana .v2-visor { height: 76vh; }
 .v2-visor { width: 100%; height: 70vh; border: 1px solid var(--border2); border-radius: var(--r); background: #525659; }
@@ -842,6 +851,13 @@ body.dark .v2-hoy-morado { --hoy-color: #c4b5fd; }
 .b-sin-anotar { background: #9a9cab; }
 body.dark .b-disputa { background: #3b82f6; }
 .v2-pie-datos { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 16px 14px; font-family: var(--font-mono); font-size: .79rem; color: var(--text2); border-top: 1px solid var(--border); }
+
+/* ── Las pantallas de siempre, dentro de esta página (30-10-2026, PN-18) ── */
+/* El marco ocupa todo el lugar del contenido; la página de adentro trae su
+   propio desplazamiento. v2-embebidas.js. */
+/* Con las dos clases, para ganarle al relleno de .workspace en el celular. */
+.workspace.v2-marcos { padding: 0; overflow: hidden; display: flex; }
+.v2-marco { flex: 1; width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
 
 /* ── Informes (29-10-2026, con la maqueta de Stitch) ────────────────── */
 /* Las dos líneas de «Recibidas y contestadas»: validadas con la guía de

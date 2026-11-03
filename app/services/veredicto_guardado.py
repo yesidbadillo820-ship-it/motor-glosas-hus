@@ -15,9 +15,20 @@ coincidir y `leer` dice «el escrito cambió después de calificarlo». Así nun
 se muestra un LISTO que ya no corresponde al papel, sin tener que tocar cada
 camino que escribe.
 
-No se adivina el veredicto de las glosas viejas leyendo su texto: esa lectura
-(`confianza_dictamen._motivos_de_bloqueo`) no ve los hallazgos de la revisión
-de citas, y un LISTO adivinado sería peor que un «sin calificar».
+No se adivina el veredicto de las glosas viejas leyendo solo su texto: esa
+lectura (`confianza_dictamen._motivos_de_bloqueo`) no ve los hallazgos de la
+revisión de citas, y un LISTO adivinado sería peor que un «sin calificar».
+
+30-10-2026, Yesid, revisando la bandeja: «los contadores Listas/No listas
+sirven poco porque casi todo está "sin calificar": agrega una forma de
+calificar en lote las que ya tienen escrito, sin llamar a la IA».
+`calificar_sin_ia` lo hace con las mismas dos piezas del análisis que no son
+IA: las marcas que el motor dejó en el escrito y la revisión de citas contra
+el corpus de normas (`citation_verifier.verificar_citas`). Lo que NO puede
+mirar sin el análisis: los folios contra los PDF que se leyeron y los
+documentos que le llegaron a la IA. Por eso el veredicto queda marcado
+(`veredicto_origen = LOTE_SIN_IA`) y la ficha lo dice. Si la revisión de
+citas no corre, no se califica: queda «sin calificar».
 """
 
 from __future__ import annotations
@@ -33,6 +44,8 @@ LISTO = "LISTO"
 NO_LISTO = "NO_LISTO"
 SIN_CALIFICAR = "SIN_CALIFICAR"
 ESCRITO_CAMBIO = "ESCRITO_CAMBIO"
+#: Calificado después, sobre el escrito guardado, sin IA (30-10-2026).
+LOTE_SIN_IA = "LOTE_SIN_IA"
 
 
 def huella(dictamen: Optional[str]) -> str:
@@ -69,6 +82,41 @@ def guardar(glosa, resultado, dictamen: Optional[str]) -> None:
     glosa.veredicto_soportes = _a_json(getattr(resultado, "soportes_citados", None))
     glosa.veredicto_en = ahora_utc()
     glosa.veredicto_huella = huella(dictamen)
+    glosa.veredicto_origen = None  # al analizar, con todo lo que el motor leyó
+
+
+def tiene_texto(dictamen: Optional[str]) -> bool:
+    """¿El escrito guardado dice algo? (sin etiquetas ni espacios)."""
+    return bool(re.sub(r"(?s)<[^>]+>|&nbsp;|\s+", "", dictamen or ""))
+
+
+def calificar_sin_ia(glosa) -> Optional[str]:
+    """Califica el escrito guardado de una glosa, sin IA (30-10-2026).
+
+    Devuelve LISTO o NO_LISTO, o None si no se pudo calificar (sin escrito, o
+    la revisión de citas no corrió). Ver el encabezado: qué mira y qué no."""
+    dictamen = getattr(glosa, "dictamen", None) or ""
+    if not tiene_texto(dictamen):
+        return None
+    from app.services.citation_verifier import verificar_citas
+    from app.services.glosa_service import _bloqueos_para_radicar
+    from app.services.marcas_de_bloqueo import separar_datos_y_defectos
+
+    try:
+        revision = verificar_citas(dictamen, eps=getattr(glosa, "eps", None))
+    except Exception:  # noqa: BLE001 — sin revisión de citas no se califica
+        return None
+    if not isinstance(revision, dict) or not revision.get("verificado"):
+        return None
+    motivos, faltan = separar_datos_y_defectos(_bloqueos_para_radicar(dictamen, revision))
+    glosa.veredicto_radicar = NO_LISTO if motivos else LISTO
+    glosa.veredicto_motivos = _a_json(list(motivos)[:30])
+    glosa.veredicto_faltan = _a_json(list(faltan)[:30])
+    glosa.veredicto_soportes = None
+    glosa.veredicto_en = ahora_utc()
+    glosa.veredicto_huella = huella(dictamen)
+    glosa.veredicto_origen = LOTE_SIN_IA
+    return glosa.veredicto_radicar
 
 
 def _de_json(texto: Optional[str], vacio: Any) -> Any:
@@ -96,6 +144,7 @@ def leer(glosa) -> dict:
         "soportes_citados": None,
         "calificado_en": en.isoformat() if en else None,
         "veredicto_anterior": None,
+        "origen": getattr(glosa, "veredicto_origen", None),
     }
     if guardado not in (LISTO, NO_LISTO):
         return salida

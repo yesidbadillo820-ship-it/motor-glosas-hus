@@ -3,7 +3,8 @@
 Yesid: «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL». Desde ese día:
 - / sirve la página nueva (static/v2.html) y la de siempre queda en /clasica;
 - los enlaces y marcadores viejos de la de siempre (/#analizar,
-  /?tab=mis-glosas, /?responder=12) llegan a /clasica;
+  /?tab=mis-glosas, /?responder=12) llegan a esa pantalla: desde el 30-10-2026
+  (PN-18), dentro de la nueva (`test_una_sola_pagina.py`);
 - PN-04, «no queremos quitar botones»: todo lo del menú de la de siempre que
   el menú nuevo no trae está en «Más herramientas», y cada quien ve lo mismo
   que allá (coordinación, administración y el gestor).
@@ -55,16 +56,16 @@ def test_la_raiz_es_la_nueva_y_la_de_siempre_queda_en_clasica():
 
     with TestClient(app) as c:
         assert "V2.arrancar()" in c.get("/").text
-        assert "doLogin" in c.get("/clasica").text
+        # Desde el 30-10-2026 (PN-20) solo se abre dentro de la nueva (test_una_sola_pagina.py).
+        assert "doLogin" in c.get("/clasica?embebida=1").text
         r = c.get("/importar-masiva", follow_redirects=False)
-        assert r.headers["location"] == "/clasica#importacion-masiva"
+        assert r.headers["location"] == "/#/importacion-masiva"
 
 
-def test_los_enlaces_viejos_llegan_a_la_de_siempre():
-    bloque = V2_BASE[V2_BASE.index("var CLASICA = '/clasica';") :][:600]
-    assert "tab|responder" in bloque, "/?tab=… y /?responder=… van a /clasica"
-    assert "^#[A-Za-z]" in bloque, "/#analizar va a /clasica (los de /v2 empiezan con #/)"
-    assert "location.replace(CLASICA + q + h)" in bloque
+def test_los_enlaces_viejos_llegan_a_su_pantalla():
+    bloque = V2_BASE[V2_BASE.index("var CLASICA = '/clasica';") :][:1400]
+    assert "[?&]tab=" in bloque and "[?&]responder=" in bloque, "/?tab=… y /?responder=…"
+    assert "^#([A-Za-z]" in bloque, "/#analizar (los de la nueva empiezan con #/)"
     # Ningún enlace de la nueva lleva a la de siempre por «/#…» o «/?responder».
     for archivo in (RAIZ / "static" / "v2").glob("*.js"):
         texto = archivo.read_text(encoding="utf-8")
@@ -89,6 +90,8 @@ def test_cada_quien_ve_lo_mismo_que_en_la_de_siempre():
     lista = lista[: lista.index("};")]
     del_gestor = set(re.findall(r"'([\w-]+)':\s*true", lista))
     for pantalla, renglon in _mas_herramientas().items():
+        if "propia: true" in renglon:
+            continue  # una pantalla de la nueva (el Validador RIPS, PN-19), no de la de siempre
         attrs = menu.get(pantalla, "")
         if "data-solo-admin" in attrs:
             assert "quien: 'admin'" in renglon, pantalla

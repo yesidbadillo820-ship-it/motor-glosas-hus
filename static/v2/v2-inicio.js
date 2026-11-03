@@ -96,7 +96,7 @@
           (entidad ? ', solo de <b>' + esc(entidad) + '</b>' : '') +
           '. Abajo, las cifras: pase el ratón por una para ver de dónde sale.',
         '<a class="btn-secondary" href="#/plazos">' + V2.icono('reloj') + 'Radicación y plazos</a>' +
-          (V2.puedeEditar() ? '<a class="btn-primary" href="' + V2.CLASICA + '#analizar">' + V2.icono('mas') + 'Nueva respuesta a glosa</a>' : ''),
+          (V2.puedeEditar() ? '<a class="btn-primary" href="#/analizar">' + V2.icono('mas') + 'Nueva respuesta a glosa</a>' : ''),
         fechaLarga(new Date())
       ) +
       '<section class="v2-hoy" id="ini-hoy" aria-labelledby="ini-hoy-t"><h2 class="v2-hoy-titulo" id="ini-hoy-t">Lo primero de hoy</h2>' +

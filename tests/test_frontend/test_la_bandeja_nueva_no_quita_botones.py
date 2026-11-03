@@ -6,9 +6,10 @@ que son importantes y que hoy por hoy se usan en gran manera» (PN-04 en
 las acciones de «Mis glosas» de la página de siempre (`static/index.html`,
 `loadMisGlosas`): si alguna se cae, esta prueba lo dice.
 
-Y «Responder» / «Abrir en Analizar» manda a la página de siempre con
-`/?responder=<id>`, que abre esa glosa en «Analizar» como el botón de Mis
-glosas.
+Y «Responder» / «Abrir en Analizar» abre esa glosa en «Analizar» como el
+botón de Mis glosas: desde el 30-10-2026 (PN-18), dentro de la página
+principal (`#/analizar?responder=<id>`, que la de siempre recibe en su marco
+con `?responder=<id>`).
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ CLASICA = (RAIZ / "static" / "index.html").read_text(encoding="utf-8")
 
 # Lo que hace cada botón de «Mis glosas» y la ruta con que lo hace.
 ACCIONES_DE_MIS_GLOSAS = {
-    "Responder / Ver en Analizar": "'?responder='",
+    "Responder / Ver en Analizar": "'#/analizar?responder='",
     "PDF de la respuesta (radicable)": "/dictamen.pdf",
     "Marcar respondida": "/transicionar",
     "Marcar radicada (con el número)": "/marcar-radicada",
@@ -57,3 +58,17 @@ def test_eliminar_y_reasignar_solo_para_coordinacion():
     bloque = BANDEJA[BANDEJA.index("function accionesDe(") :][:2600]
     coord = bloque[bloque.index("if (coord) {") :]
     assert "'reasignar'" in coord[:400] and "'eliminar'" in coord[:400]
+
+
+def test_el_escrito_sale_con_su_formato_en_la_ficha():
+    """30-10-2026. En párrafos de texto la tabla de arriba del escrito (código,
+    valor, código de respuesta) quedaba partida renglón por renglón. Yesid:
+    «se daño el escrito vea comos sale todo feo». El escrito va con su formato,
+    en un marco donde no corre nada de lo que traiga (sin «allow-scripts»), y
+    con el escrito guardado que manda el motor (el de la glosa, sus conceptos
+    o su última versión)."""
+    assert '<iframe class="v2-escrito" id="fx-escrito"' in BANDEJA
+    sandbox = re.findall(r'sandbox="([^"]*)"', BANDEJA)
+    assert sandbox == ["allow-same-origin"], sandbox
+    assert "f.escrito.html + '</body></html>'" in BANDEJA
+    assert "f.escrito.parrafos.map(" not in BANDEJA

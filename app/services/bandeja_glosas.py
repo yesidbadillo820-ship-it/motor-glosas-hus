@@ -113,6 +113,36 @@ def _entidad(glosa) -> str:
         return glosa.eps or ""
 
 
+# 30-10-2026, Yesid: «el documento del paciente va oculto, menos los últimos
+# 4 dígitos, en la lista y en la ficha». Se tapa en el motor, antes de
+# responder: el número completo no llega a la pantalla (Ley 1581/2012).
+_NUMERO_DE_DOCUMENTO = re.compile(r"(?<![A-Za-z\d.-])\d[\d.]{3,}\d(?![A-Za-z\d-]|\.\d)")
+
+
+def ocultar_documento(texto: Optional[str]) -> Optional[str]:
+    """«CC 28203834» → «CC ••••3834». Cualquier número de 5 o más cifras
+    (con o sin puntos) queda con sus últimas 4 a la vista."""
+    if not texto:
+        return texto
+
+    def tapar(m: re.Match) -> str:
+        cifras = re.sub(r"\D", "", m.group(0))
+        return m.group(0) if len(cifras) < 5 else "••••" + cifras[-4:]
+
+    return _NUMERO_DE_DOCUMENTO.sub(tapar, texto)
+
+
+def entidad_corta(nombre: Optional[str]) -> str:
+    """El nombre corto de la entidad para la lista (30-10-2026, Yesid: «en la
+    lista, el nombre corto de la entidad»): sin el código del DGH ni la
+    «DIRECCION DE SANIDAD EJERCITO -» de adelante, con el nombre que se le
+    da a cada una en el motor (`pagador_normalizer`, P-116)."""
+    from app.services.pagador_normalizer import nombre_corto, nombre_visible
+
+    nombre = (nombre or "").strip()
+    return nombre_visible(nombre_corto(nombre) or nombre) if nombre else ""
+
+
 def _dias(glosa) -> Optional[int]:
     from app.services.vencimiento_dinamico import dias_vivos
 
@@ -171,10 +201,29 @@ def _fecha_limite_por_vencer(umbral: int, hoy=None):
     return None
 
 
+def en_juego():
+    """`motor_vencimientos.esta_en_juego` como condición de la consulta: la
+    glosa compite contra el reloj mientras no esté radicada en la EPS ni
+    resuelta. Una glosa respondida y sin radicar sigue corriendo (30-10-2026:
+    la bandeja la dejaba por fuera y Vencimientos no; «deben salir de una sola
+    regla», Yesid)."""
+    from app.services.motor_vencimientos import ESTADOS_CERRADOS as RESUELTAS
+
+    fuera = sorted(RESUELTAS)
+    return and_(
+        or_(GlosaRecord.estado.is_(None), func.upper(func.trim(GlosaRecord.estado)).notin_(fuera)),
+        or_(
+            GlosaRecord.workflow_state.is_(None),
+            func.upper(func.trim(GlosaRecord.workflow_state)).notin_(fuera),
+        ),
+    )
+
+
 def _por_vencer():
     """Condición de la consulta para «vencen en ≤ umbral días hábiles»: la
-    misma cuenta del resumen de Inicio (`dias_vivos`), con la fecha base y, sin
-    ella, el plazo guardado."""
+    regla de Vencimientos (`motor_vencimientos.evaluar`): en juego, y con el
+    plazo vivo (`dias_vivos`, la fecha base y, sin ella, el plazo guardado) a
+    `umbral_critico()` días o menos."""
     from datetime import datetime, time, timedelta
 
     from app.services.vencimiento_dinamico import umbral_critico
@@ -183,9 +232,9 @@ def _por_vencer():
     limite = _fecha_limite_por_vencer(umbral)
     sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes <= umbral)
     if limite is None:
-        return sin_fecha
+        return and_(en_juego(), sin_fecha)
     hasta = datetime.combine(limite + timedelta(days=1), time.min)
-    return or_(and_(_fecha_base().isnot(None), _fecha_base() < hasta), sin_fecha)
+    return and_(en_juego(), or_(and_(_fecha_base().isnot(None), _fecha_base() < hasta), sin_fecha))
 
 
 def _de_quien(db: Session, usuario: UsuarioRecord, query, alcance: str):
@@ -382,6 +431,7 @@ def lista(
         cs = conceptos.get(g.id, [])
         primero = cs[0] if cs else None
         nombre, completo = _paciente(usuario, g)
+        nombre = ocultar_documento(nombre)
         ver = g.veredicto_radicar
         if ver and huellas.get(g.id) != veredicto_guardado.huella(escritos.get(g.id)):
             ver = veredicto_guardado.ESCRITO_CAMBIO
@@ -392,6 +442,7 @@ def lista(
                 "radicado": g.numero_radicado,
                 "consecutivo_dgh": g.consecutivo_dgh,
                 "entidad": _entidad(g),
+                "entidad_corta": entidad_corta(_entidad(g)),
                 "nit": g.tercero_nit,
                 "paciente": nombre,
                 "paciente_completo": completo,
@@ -512,9 +563,12 @@ def resumen(
     regla de la bandeja: lo abierto es lo de «Mi día», y el gestor ve lo suyo.
 
     * abiertas: cuántas y cuánto se glosó en ellas;
-    * por_vencer: las abiertas a `umbral_critico()` días hábiles o menos del
-      vencimiento, contadas con `dias_vivos` (la regla de Vencimientos), y de
+    * por_vencer: la regla de Vencimientos, una sola (30-10-2026): las que
+      están en juego (`en_juego`, también la respondida sin radicar) a
+      `umbral_critico()` días hábiles o menos, contadas con `dias_vivos`, y de
       ellas las ya vencidas;
+    * sin_calificar: las abiertas sin veredicto, y cuántas tienen escrito
+      (las que se pueden calificar en lote, sin IA);
     * listas / no_listas: lo que el motor calificó al escribir. Se cuenta con
       lo guardado; si el escrito se editó después, la bandeja lo muestra como
       «El escrito cambió» (comprobar la huella de todas costaría leer todos
@@ -526,14 +580,22 @@ def resumen(
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
     from app.services.vencimiento_dinamico import umbral_critico
 
-    base = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
-    base, alcance = _de_quien(db, usuario, base, alcance)
-    base = _de_la_entidad(base, entidad).filter(~_cerrada())
+    todas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    todas, alcance = _de_quien(db, usuario, todas, alcance)
+    todas = _de_la_entidad(todas, entidad)
+    base = todas.filter(~_cerrada())
 
     umbral = umbral_critico()
-    n_abiertas, valor_abiertas = 0, 0.0
+    n_abiertas, valor_abiertas = (
+        base.with_entities(
+            func.count(GlosaRecord.id), func.coalesce(func.sum(GlosaRecord.valor_objetado), 0)
+        )
+        .order_by(None)
+        .one()
+    )
+    n_abiertas, valor_abiertas = int(n_abiertas or 0), float(valor_abiertas or 0)
     n_vencer, valor_vencer, n_vencidas, valor_vencidas = 0, 0.0, 0, 0.0
-    for g in base.options(
+    for g in todas.filter(en_juego()).options(
         load_only(
             GlosaRecord.id,
             GlosaRecord.fecha_recepcion,
@@ -543,8 +605,6 @@ def resumen(
         )
     ):
         valor = float(g.valor_objetado or 0)
-        n_abiertas += 1
-        valor_abiertas += valor
         dias = _dias(g)
         if dias is not None and dias <= umbral:
             n_vencer += 1
@@ -566,6 +626,18 @@ def resumen(
     }
     listas = calificadas.get(veredicto_guardado.LISTO, (0, 0.0))
     no_listas = calificadas.get(veredicto_guardado.NO_LISTO, (0, 0.0))
+    # Las que no tienen veredicto, y de ellas las que ya tienen escrito.
+    con_escrito = func.length(func.trim(func.coalesce(GlosaRecord.dictamen, ""))) > 0
+    n_sin, valor_sin, n_sin_con_escrito = (
+        base.filter(GlosaRecord.veredicto_radicar.is_(None))
+        .with_entities(
+            func.count(GlosaRecord.id),
+            func.coalesce(func.sum(GlosaRecord.valor_objetado), 0),
+            func.coalesce(func.sum(case((con_escrito, 1), else_=0)), 0),
+        )
+        .order_by(None)
+        .one()
+    )
 
     # Las ratificadas: la entidad sostuvo la glosa y lo que sigue es la mesa
     # de conciliación (por eso no cuentan como abiertas en «Mi día»). Inicio
@@ -595,10 +667,68 @@ def resumen(
         },
         "listas": {"glosas": listas[0], "valor": listas[1]},
         "no_listas": {"glosas": no_listas[0], "valor": no_listas[1]},
+        "sin_calificar": {
+            "glosas": int(n_sin or 0),
+            "valor": float(valor_sin or 0),
+            "con_escrito": int(n_sin_con_escrito or 0),
+        },
         "ratificadas": {"glosas": int(n_ratif or 0), "valor": float(valor_ratif or 0)},
         "entidades_con_abiertas": barras["entidades_con_abiertas"],
         "por_entidad": barras["entidades"],
         "total_entidades": barras["total_entidades"],
+    }
+
+
+#: Cuántas se califican por vuelta: la pantalla va pidiendo de a tantas y
+#: muestra el avance (un bot que tarda avisa que sigue vivo).
+CALIFICAR_POR_VUELTA = 100
+
+
+def calificar_sin_ia(
+    db: Session,
+    usuario: UsuarioRecord,
+    *,
+    alcance: str = "mias",
+    entidad: str = "",
+    despues_de: int = 0,
+    tope: int = CALIFICAR_POR_VUELTA,
+) -> dict:
+    """Califica en lote, sin IA, las abiertas «sin calificar» que ya tienen
+    escrito (30-10-2026, Yesid: «agrega una forma de calificar en lote las que
+    ya tienen escrito, sin llamar a la IA»). Qué mira y qué no:
+    `veredicto_guardado.calificar_sin_ia`. No cambia ningún escrito.
+
+    Va de a `tope`, en orden de número de glosa y desde `despues_de`: la que
+    no se pudo calificar (la revisión de citas no corrió) no vuelve a salir en
+    la vuelta siguiente, y si algo se corta, se sigue donde quedó."""
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+
+    tope = max(1, min(int(tope or CALIFICAR_POR_VUELTA), 200))
+    con_escrito = func.length(func.trim(func.coalesce(GlosaRecord.dictamen, ""))) > 0
+    q = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    q, alcance = _de_quien(db, usuario, q, alcance)
+    q = (
+        _de_la_entidad(q, entidad)
+        .filter(~_cerrada())
+        .filter(GlosaRecord.veredicto_radicar.is_(None))
+        .filter(con_escrito)
+        .filter(GlosaRecord.id > int(despues_de or 0))
+    )
+    filas = q.order_by(GlosaRecord.id).limit(tope).all()
+    cuenta = {veredicto_guardado.LISTO: 0, veredicto_guardado.NO_LISTO: 0, None: 0}
+    for g in filas:
+        cuenta[veredicto_guardado.calificar_sin_ia(g)] += 1
+    db.commit()
+    ultimo = filas[-1].id if filas else int(despues_de or 0)
+    quedan = q.filter(GlosaRecord.id > ultimo).order_by(None).count() if filas else 0
+    return {
+        "revisadas": len(filas),
+        "listas": cuenta[veredicto_guardado.LISTO],
+        "no_listas": cuenta[veredicto_guardado.NO_LISTO],
+        "sin_calificar": cuenta[None],
+        "ultimo_id": ultimo,
+        "quedan": quedan,
+        "alcance": alcance,
     }
 
 
@@ -625,6 +755,72 @@ def la_prueba_del_escrito(texto: str, codigos: list) -> dict:
     }
 
 
+def parrafos_del_escrito(html: Optional[str]) -> list[str]:
+    """El escrito en párrafos de texto (30-10-2026): dice si el escrito tiene
+    algo que leer. La ficha lo muestra con su formato, en su marco: en
+    párrafos, la tabla de arriba quedaba partida renglón por renglón (Yesid:
+    «se daño el escrito vea comos sale todo feo»)."""
+    t = re.sub(r"(?is)<(script|style|head|title)[^>]*>.*?</\1>", " ", html or "")
+    t = re.sub(r"(?i)<br\s*/?>", "\n", t)
+    t = re.sub(r"(?i)</(p|div|tr|li|h[1-6]|table|blockquote|section|ul|ol)\s*>", "\n", t)
+    t = re.sub(r"(?i)</t[dh]\s*>", "  ", t)
+    t = unescape(re.sub(r"<[^>]+>", " ", t))
+    salida = []
+    for linea in t.split("\n"):
+        linea = re.sub(r"[ \t\r\f\v\xa0]+", " ", linea).strip()
+        if linea:
+            salida.append(linea)
+    return salida[:400]
+
+
+def _escrito_guardado(db: Session, g: GlosaRecord, conceptos: list) -> tuple[str, Optional[str]]:
+    """El escrito guardado de la glosa y de dónde salió: el de la glosa; si
+    está vacío, el de sus conceptos; si tampoco, la última versión guardada
+    (`dictamen_versiones`). Nada se inventa: sin ninguno, vacío."""
+    from app.models.db import DictamenVersionRecord
+
+    if veredicto_guardado.tiene_texto(g.dictamen):
+        return g.dictamen, None
+    partes = [
+        c.dictamen_html
+        for c in conceptos
+        if veredicto_guardado.tiene_texto(getattr(c, "dictamen_html", None))
+    ]
+    if partes:
+        return "\n".join(partes), "los conceptos de la glosa"
+    for v in (
+        db.query(DictamenVersionRecord)
+        .filter(DictamenVersionRecord.glosa_id == g.id)
+        .order_by(DictamenVersionRecord.creado_en.desc(), DictamenVersionRecord.id.desc())
+        .limit(20)
+    ):
+        if veredicto_guardado.tiene_texto(v.dictamen_html):
+            cuando = v.creado_en.strftime("%d/%m/%Y") if v.creado_en else ""
+            return v.dictamen_html, ("la versión guardada del " + cuando).strip()
+    return "", None
+
+
+def codigo_de_respuesta(g: Any, escrito: str) -> dict:
+    """El código de respuesta (RE…) y de dónde salió (30-10-2026, Yesid:
+    «"Código de respuesta: Sin dato": muéstralo o di dónde se escoge»). El
+    guardado con la glosa; si no hay, el que dice el escrito, solo si es un
+    código del manual (`catalogo_glosas.CODIGOS_RESPUESTA`)."""
+    from app.services.catalogo_glosas import CODIGOS_RESPUESTA
+
+    codigo = (getattr(g, "codigo_respuesta", None) or "").strip().upper()
+    fuente = "guardado con la glosa" if codigo else None
+    if not codigo:
+        for m in re.finditer(r"\bRE\d{4}\b", (escrito or "").upper()):
+            if m.group(0) in CODIGOS_RESPUESTA:
+                codigo, fuente = m.group(0), "leído del escrito"
+                break
+    return {
+        "codigo": codigo or None,
+        "significado": CODIGOS_RESPUESTA.get(codigo) if codigo else None,
+        "fuente": fuente,
+    }
+
+
 def _texto_plano(html: str) -> str:
     t = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", html or "")
     t = re.sub(r"<[^>]+>", " ", t)
@@ -637,6 +833,7 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
     if g is None or (g.estado or "") == "DUPLICADA_OCULTA":
         raise GlosaNoEncontrada("Esa glosa no existe.")
     nombre, completo = _paciente(usuario, g)
+    nombre = ocultar_documento(nombre)
     cs = (
         db.query(ConceptoGlosaRecord)
         .filter(ConceptoGlosaRecord.glosa_id == g.id)
@@ -680,7 +877,9 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
     objetado = float(g.valor_objetado or 0)
     aceptado = float(g.valor_aceptado or 0)
     facturado = float(g.valor_factura or 0)
-    texto = _texto_plano(g.dictamen or "")
+    escrito, fuente_escrito = _escrito_guardado(db, g, cs)
+    texto = _texto_plano(escrito)
+    codigo_resp = codigo_de_respuesta(g, texto)
     try:
         from app.services.normativa import extraer_citas
 
@@ -694,13 +893,16 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
             "radicado": g.numero_radicado,
             "consecutivo_dgh": g.consecutivo_dgh,
             "entidad": _entidad(g),
+            "entidad_corta": entidad_corta(_entidad(g)),
             "entidad_completa": g.eps,
             "nit": g.tercero_nit,
             "paciente": nombre,
             "paciente_completo": completo,
             "etapa": g.etapa,
             "estado": g.estado,
-            "codigo_respuesta": g.codigo_respuesta,
+            "codigo_respuesta": codigo_resp["codigo"],
+            "codigo_respuesta_significado": codigo_resp["significado"],
+            "codigo_respuesta_fuente": codigo_resp["fuente"],
             "fecha_glosa": fecha_glosa,
             "fuente_fecha_glosa": fuente_fecha,
             "fecha_recepcion": _iso(g.fecha_recepcion),
@@ -727,8 +929,10 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
         },
         "conceptos": conceptos,
         "escrito": {
-            "html": g.dictamen or "",
+            "html": escrito,
             "texto": texto,
+            "parrafos": parrafos_del_escrito(escrito),
+            "fuente": fuente_escrito,
             "generado_en": _iso(g.dictamen_generado_en),
             "normas": normas[:40],
             "prueba": la_prueba_del_escrito(
@@ -924,7 +1128,8 @@ def documento_del_paciente(factura: Optional[str]) -> dict:
     if not documentos:
         return {"documento": None, "problema": "El RIPS no trae el documento del usuario."}
     return {
-        "documento": ", ".join(dict.fromkeys(documentos)),
+        # Solo los últimos 4 dígitos (30-10-2026, ver `ocultar_documento`).
+        "documento": ocultar_documento(", ".join(dict.fromkeys(documentos))),
         "problema": None,
         "fuente": rips.get("nombre_archivo"),
     }
@@ -990,7 +1195,7 @@ def paciente_de_la_factura(factura: Optional[str]) -> dict:
             "problema": "La factura está escaneada (sin texto): el nombre no se puede leer sin OCR."
         }
     nombre = (datos.get("nombre") or "").strip() or None
-    documentos = [f"{t} {n}".strip() for t, n in datos.get("docs") or []]
+    documentos = [ocultar_documento(f"{t} {n}".strip()) for t, n in datos.get("docs") or []]
     return {
         "nombre": nombre,
         "documentos": documentos,

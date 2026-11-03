@@ -50,7 +50,7 @@
         'Radicación y plazos',
         'Lo que se radicó en Y:, qué soportes se enviaron y en qué se convirtió: glosa, ratificación o devolución. ' +
           'Debajo, lo que vence y la cola del robot que radica en los portales.',
-        '<a class="btn-secondary" href="' + V2.CLASICA + '#vencimientos">Vencimientos en la página de siempre ↗</a>'
+        '<a class="btn-secondary" href="#/vencimientos">Vencimientos</a>'
       ) +
       '<section class="v2-caja rd" id="rd" aria-labelledby="rd-t">' + V2.cargando('Leyendo el último informe de lo radicado…') + '</section>' +
       '<h2 class="v2-seccion-titulo">Lo que vence</h2>' +

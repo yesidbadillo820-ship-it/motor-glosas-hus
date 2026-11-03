@@ -798,4 +798,8 @@ Se marca solo lo hecho **y probado**, con fecha y evidencia.
 - [ ] 4 Ingreso — 29-10-2026: como la maqueta, con los logos (PN-14, PN-15)
 - [ ] 5 Cambio de página (orden de Yesid) — 29-10-2026: la ordenó (PN-17). `/`
   es la nueva y la de siempre queda en `/clasica`; lo que el menú nuevo no
-  trae está en «Más herramientas». Falta el caso real del PC
+  trae está en «Más herramientas». Falta el caso real del PC. 30-10-2026 (PN-18):
+  nada se sale; las pantallas de siempre y la importación de la recepción se
+  abren dentro de la principal, en un marco (bitácora `2026-10-30_0907_…`).
+  30-10-2026 (PN-20): una sola, y no más; `/clasica` e `/importar-recepcion`
+  solas llevan a la principal, y Glosas ADRES y Normatividad suben al menú

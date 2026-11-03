@@ -17,8 +17,8 @@
      bandeja_de_glosas_motor_de_glosas_ia.
 
    Nada aquí llama a la IA: se muestra lo que el motor ya escribió. Para
-   volver a escribir, «Responder en Analizar» abre la glosa en la página de
-   siempre (/clasica?responder=<id>), con todas sus opciones.
+   volver a escribir, «Responder en Analizar» abre la glosa en «Analizar
+   glosa» (#/analizar?responder=<id>), aquí mismo, con todas sus opciones.
    Rutas: /bandeja-glosas (app/api/routers/bandeja_glosas.py), las de la
    glosa (/glosas/{id}/…, /workflow/{id}/transicionar) y, para los PDF de Y:,
    /soportes-auto/archivo (con sus candados desde el 03-09).
@@ -49,10 +49,13 @@
   // de /bandeja-glosas/resumen (las cuatro primeras son de lo abierto).
   var PESTANAS = [
     { k: 'abiertas', t: 'Abiertas', f: { vista: 'abiertas', veredicto: '', vence: false }, cifra: function (r) { return r.abiertas.glosas; } },
-    { k: 'vencen', t: 'Vencen pronto', f: { vista: 'abiertas', veredicto: '', vence: true }, cifra: function (r) { return r.por_vencer.glosas; }, tono: 'rojo' },
+    // 30-10-2026: la regla de Vencimientos, una sola (la cifra de Inicio y la
+    // de Vencimientos son esta misma). Cuenta también la respondida sin
+    // radicar: por eso no va con el filtro de «Abiertas».
+    { k: 'vencen', t: 'Vencen pronto', f: { vista: 'todas', veredicto: '', vence: true }, cifra: function (r) { return r.por_vencer.glosas; }, tono: 'rojo' },
     { k: 'listas', t: 'Listas para radicar', f: { vista: 'abiertas', veredicto: 'LISTO', vence: false }, cifra: function (r) { return r.listas.glosas; }, tono: 'verde' },
     { k: 'nolistas', t: 'No listas', f: { vista: 'abiertas', veredicto: 'NO_LISTO', vence: false }, cifra: function (r) { return r.no_listas.glosas; }, tono: 'rojo' },
-    { k: 'sin', t: 'Sin calificar', f: { vista: 'abiertas', veredicto: 'SIN', vence: false } },
+    { k: 'sin', t: 'Sin calificar', f: { vista: 'abiertas', veredicto: 'SIN', vence: false }, cifra: function (r) { return r.sin_calificar ? r.sin_calificar.glosas : null; } },
     // La entidad sostuvo la glosa: sigue la mesa de conciliación (Inicio las
     // pone en «Lo primero de hoy»).
     { k: 'ratificadas', t: 'Ratificadas', f: { vista: 'todas', veredicto: '', vence: false, estado: 'RATIFICADA' }, cifra: function (r) { return r.ratificadas ? r.ratificadas.glosas : null; }, tono: 'morado' },
@@ -134,9 +137,10 @@
         'Escoja una glosa: a la derecha sale el caso, lo que dice el motor del escrito, los soportes que la glosa necesita ' +
           'y todo lo que se puede hacer con ella.',
         '<button type="button" class="btn-secondary" id="bj-csv">' + icono('descargar') + 'Bajar la lista</button>' +
-          '<a class="btn-primary" href="' + V2.CLASICA + '#analizar">' + icono('mas') + 'Analizar una glosa nueva</a>'
+          '<a class="btn-primary" href="#/analizar">' + icono('mas') + 'Analizar una glosa nueva</a>'
       ) +
       '<div class="bj-pestanas" role="tablist" aria-label="Qué glosas ver" id="bj-pestanas"></div>' +
+      '<div class="bj-calificar oculto" id="bj-calificar"></div>' +
       '<div class="v2-filtros bj-filtros">' +
       '<span class="v2-cal-vistas oculto" id="bj-alcance" role="group" aria-label="De quién"></span>' +
       '<select class="v2-control" id="bj-causal" aria-label="Causal"><option value="">Todas las causales</option>' +
@@ -178,10 +182,13 @@
     if (elegida) abrirFicha(cont, elegida);
   }
 
+  var cifras = null;
   function cargarCifras(cont) {
     api('/bandeja-glosas/resumen?alcance=' + filtros.alcance + (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : ''))
       .then(function (r) {
+        cifras = r;
         pintarPestanas(cont, r);
+        pintarCalificar(cont);
       })
       .catch(function () {
         pintarPestanas(cont, null);
@@ -203,9 +210,69 @@
       b.onclick = function () {
         aplicarPestana(b.getAttribute('data-pestana'));
         pintarPestanas(cont, r);
+        pintarCalificar(cont);
         cargarLista(cont);
       };
     });
+  }
+
+  // ── Calificar en lote, sin IA (30-10-2026) ─────────────────────────────
+  // Yesid: «los contadores Listas/No listas sirven poco porque casi todo está
+  // "sin calificar": agrega una forma de calificar en lote las que ya tienen
+  // escrito, sin llamar a la IA». El motor va de a 100
+  // (/bandeja-glosas/calificar-sin-ia) y aquí se muestra el avance.
+  var calificando = false;
+  function pintarCalificar(cont) {
+    var caja = cont.querySelector('#bj-calificar');
+    if (!caja || calificando) return;
+    var n = cifras && cifras.sin_calificar ? cifras.sin_calificar.con_escrito : 0;
+    if (filtros.pestana !== 'sin' || !n || !V2.puedeEditar()) {
+      caja.classList.add('oculto');
+      return;
+    }
+    caja.classList.remove('oculto');
+    caja.innerHTML =
+      '<div class="bj-calificar-txt">' + icono('ok') + '<span><b>' + V2.num(n) + (n === 1 ? ' tiene' : ' tienen') + ' escrito</b> y ' +
+      (n === 1 ? 'se puede calificar' : 'se pueden calificar') + ' ya, sin IA: el motor revisa sus marcas y sus citas de normas. ' +
+      'Los folios contra los PDF solo se revisan al analizar.</span></div>' +
+      '<button type="button" class="btn-primary btn-sm" id="bj-calificar-btn">' + icono('ok') + 'Calificar sin IA</button>';
+    V2.pintarIconos(caja);
+    caja.querySelector('#bj-calificar-btn').onclick = function () {
+      calificarEnLote(cont, n);
+    };
+  }
+  function calificarEnLote(cont, total) {
+    var caja = cont.querySelector('#bj-calificar');
+    calificando = true;
+    var suma = { revisadas: 0, listas: 0, no_listas: 0, sin_calificar: 0 };
+    function avance(texto) {
+      caja.innerHTML = '<div class="bj-calificar-txt" role="status" aria-live="polite">' + icono('reloj') + '<span>' + texto + '</span></div>';
+      V2.pintarIconos(caja);
+    }
+    function vuelta(despues) {
+      avance('Calificando… <b>' + V2.num(suma.revisadas) + ' de ' + V2.num(total) + '</b> revisadas.');
+      api('/bandeja-glosas/calificar-sin-ia?alcance=' + filtros.alcance + '&despues_de=' + despues +
+        (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : ''), { method: 'POST' })
+        .then(function (d) {
+          ['revisadas', 'listas', 'no_listas', 'sin_calificar'].forEach(function (k) { suma[k] += d[k]; });
+          if (d.quedan > 0 && d.revisadas > 0) return vuelta(d.ultimo_id);
+          calificando = false;
+          V2.aviso(
+            'Listo: ' + V2.num(suma.listas) + ' listas y ' + V2.num(suma.no_listas) + ' no listas.' +
+              (suma.sin_calificar ? ' ' + V2.num(suma.sin_calificar) + ' no se pudieron calificar sin analizarlas.' : ''),
+            'ok'
+          );
+          cargarCifras(cont);
+          cargarLista(cont);
+        })
+        .catch(function (e) {
+          calificando = false;
+          // Lo ya calificado queda guardado: el botón sigue desde ahí.
+          caja.innerHTML = '<div class="v2-error">' + esc(e.message) + ' Lo que alcanzó a calificar quedó guardado.</div>';
+          cargarCifras(cont);
+        });
+    }
+    vuelta(0);
   }
 
   function pintarAlcance(cont, d) {
@@ -273,7 +340,7 @@
             '<a class="bj-fila' + (String(g.id) === String(elegida) ? ' bj-elegida' : '') + '" role="option" aria-selected="' +
             (String(g.id) === String(elegida)) + '" href="#/bandeja?glosa=' + g.id + '" data-glosa="' + g.id + '">' +
             '<span class="bj-f1"><b class="v2-factura">' + esc(g.factura || '—') + '</b><span class="bj-entidad" title="' +
-            esc((g.entidad || '') + (g.nit ? ' · NIT ' + g.nit : '')) + '">' + esc(g.entidad || '—') + '</span>' +
+            esc((g.entidad || '') + (g.nit ? ' · NIT ' + g.nit : '')) + '">' + esc(g.entidad_corta || g.entidad || '—') + '</span>' +
             '<span class="v2-plata">' + V2.cop(g.valor_objetado) + '</span></span>' +
             '<span class="bj-f2">' + (g.codigo ? '<span class="v2-codigo">' + esc(g.codigo) + '</span>' : '') +
             (g.conceptos > 1 ? '<span class="v2-tenue">+' + (g.conceptos - 1) + '</span>' : '') +
@@ -289,6 +356,15 @@
       '<span class="v2-paginas-botones"><span class="v2-mono" style="margin-right:6px">Pág ' + d.pagina + ' de ' + paginas + '</span>' +
       '<button type="button" data-pag="-1" aria-label="Página anterior"' + (d.pagina <= 1 ? ' disabled' : '') + '>' + icono('izquierda') + '</button>' +
       '<button type="button" data-pag="1" aria-label="Página siguiente"' + (d.pagina >= paginas ? ' disabled' : '') + '>' + icono('derecha') + '</button></span></div></div>';
+    // 30-10-2026: con «HUS0000561312» buscado, la ficha seguía en otra factura
+    // (la que estaba abierta antes de buscar). Si lo que se buscó no la trae,
+    // se abre la primera de lo buscado.
+    if (filtros.q && d.items.length && !d.items.some(function (g) { return String(g.id) === String(elegida); })) {
+      var primera = caja.querySelector('.bj-fila');
+      primera.classList.add('bj-elegida');
+      primera.setAttribute('aria-selected', 'true');
+      abrirFicha(cont, primera.getAttribute('data-glosa'));
+    }
     caja.querySelectorAll('.bj-fila').forEach(function (a) {
       a.onclick = function (e) {
         e.preventDefault();
@@ -380,7 +456,7 @@
     var c = f.caso;
     var editor = V2.puedeEditar();
     var coord = V2.esCoordinacion();
-    var tieneEscrito = !!(f.escrito && f.escrito.html);
+    var tieneEscrito = !!(f.escrito && f.escrito.parrafos && f.escrito.parrafos.length);
     var respondida = (c.estado || '').toUpperCase() === 'RESPONDIDA' || (c.workflow_state || '').toUpperCase() === 'RESPONDIDA';
     var wf = (c.workflow_state || '').toUpperCase();
     var principales = [];
@@ -423,7 +499,13 @@
       detalle = '<p>El escrito se editó después de que el motor lo calificó (' +
         esc(VEREDICTO[ver.veredicto_anterior] ? VEREDICTO[ver.veredicto_anterior].texto.toLowerCase() : 'sin dato') + '). Vuelva a analizarlo para saber si está listo.</p>';
     } else {
-      detalle = '<p>' + (f.escrito.html ? 'Esta glosa se analizó antes de que el motor guardara su veredicto.' : 'Todavía no tiene escrito.') + ' Ábrala en Analizar para saberlo.</p>';
+      detalle = '<p>' + (f.escrito.parrafos.length
+        ? 'Esta glosa se analizó antes de que el motor guardara su veredicto. Ábrala en Analizar para saberlo, o califique las de esta clase en lote, sin IA, en la pestaña «Sin calificar».'
+        : 'Todavía no tiene escrito. Ábrala en Analizar para que el motor lo escriba.') + '</p>';
+    }
+    if (ver.origen === 'LOTE_SIN_IA' && (ver.estado === 'LISTO' || ver.estado === 'NO_LISTO')) {
+      detalle += '<p class="fx-origen">' + icono('alerta') + 'Calificado en lote, sin IA, con el escrito guardado: se revisaron sus marcas y sus citas de normas, ' +
+        'no los folios contra los PDF. Para el veredicto completo, ábrala en Analizar.</p>';
     }
     if (ver.faltan && ver.faltan.length) {
       detalle += '<p class="fx-faltan-t">Antes de radicar, complete:</p><ul class="fx-faltan">' +
@@ -485,7 +567,15 @@
       datoFicha('Responsable', esc(c.responsable || 'Sin asignar')) +
       datoFicha('Fecha de la glosa', c.fecha_glosa ? V2.fechaDia(c.fecha_glosa) : '', c.fuente_fecha_glosa ? esc(c.fuente_fecha_glosa) : '') +
       datoFicha('Radicación de la factura', c.fecha_radicacion_factura ? V2.fechaDia(c.fecha_radicacion_factura) : '') +
-      datoFicha('Código de respuesta', c.codigo_respuesta ? '<span class="v2-codigo">' + esc(c.codigo_respuesta) + '</span>' : '') +
+      datoFicha(
+        'Código de respuesta',
+        c.codigo_respuesta
+          ? '<span class="v2-codigo">' + esc(c.codigo_respuesta) + '</span>'
+          : '<span class="v2-tenue">Sin código todavía</span>',
+        c.codigo_respuesta
+          ? esc(c.codigo_respuesta_significado || '') + (c.codigo_respuesta_fuente ? ' · ' + esc(c.codigo_respuesta_fuente) : '')
+          : 'Lo pone el motor al escribir la respuesta en Analizar glosa («Abrir en Analizar»), según lo que se responda.'
+      ) +
       '</dl></section>' +
       // Los valores
       '<section class="fx-sec"><h3>Los valores</h3><div class="fx-tiles">' +
@@ -502,7 +592,7 @@
       '<div id="fx-soportes">' + V2.cargando('Buscando los PDF de la factura en Y:…') + '</div></section>' +
       // El escrito
       '<section class="fx-sec"><div class="fx-sec-cab"><h3>El escrito</h3>' +
-      (f.escrito.html ? '<span><button type="button" class="v2-btn-fila" data-accion="copiar">' + icono('copiar') + 'Copiar</button> ' +
+      (f.escrito.parrafos.length ? '<span><button type="button" class="v2-btn-fila" data-accion="copiar">' + icono('copiar') + 'Copiar</button> ' +
         '<button type="button" class="v2-btn-fila" data-accion="pdf">' + icono('pdf') + 'PDF</button></span>' : '') + '</div>' +
       (f.escrito.normas.length ? '<div class="fx-normas">' + f.escrito.normas.map(function (n) { return '<span class="fx-norma">' + esc(n) + '</span>'; }).join('') + '</div>' : '') +
       // Yesid, 29-10-2026: «no es lo mismo decir segun ley se anexa soporte a
@@ -515,7 +605,16 @@
           (V2.puedeEditar() ? '<div><button type="button" class="btn-secondary btn-sm" data-accion="responder">' + icono('analizar') + 'Volver a escribirlo en Analizar</button></div>' : '') +
           '</div></div>'
         : '') +
-      (f.escrito.html ? '<iframe class="v2-escrito" id="fx-escrito" title="El escrito de respuesta" sandbox=""></iframe>' : V2.vacio('Todavía no hay escrito', 'Use «Responder en Analizar» para que el motor lo arme.')) +
+      // 30-10-2026, Yesid: «"El escrito" aparece vacío: muestra el escrito
+      // guardado». El marco salía vacío cuando el escrito de la glosa no
+      // tenía texto: ahora el motor manda el guardado (el de la glosa, o el de
+      // sus conceptos, o su última versión) y lo dice. Va con su formato, en
+      // el marco: en párrafos de texto la tabla de arriba quedaba partida
+      // renglón por renglón («se daño el escrito vea comos sale todo feo»).
+      (f.escrito.parrafos.length
+        ? (f.escrito.fuente ? '<p class="fx-escrito-fuente">' + icono('alerta') + 'La glosa no tenía el escrito a la mano: este es el de ' + esc(f.escrito.fuente) + '.</p>' : '') +
+          '<iframe class="v2-escrito" id="fx-escrito" title="El escrito de respuesta" sandbox="allow-same-origin"></iframe>'
+        : V2.vacio('Todavía no hay escrito', 'Use «Responder en Analizar» para que el motor lo arme.')) +
       '</section>' +
       (V2.puedeEditar()
         ? '<section class="fx-sec"><h3>Lo que ya se le envió a la entidad (Z:)</h3><div id="fx-enviadas">' +
@@ -523,8 +622,17 @@
         : '') +
       '</article>';
 
-    if (f.escrito.html) {
-      caja.querySelector('#fx-escrito').srcdoc =
+    var marcoEscrito = caja.querySelector('#fx-escrito');
+    if (marcoEscrito) {
+      // Sin «allow-scripts»: lo que traiga el escrito no corre. Con
+      // «allow-same-origin» la ficha puede medirlo y darle su alto.
+      marcoEscrito.onload = function () {
+        try {
+          var alto = marcoEscrito.contentDocument.documentElement.scrollHeight;
+          marcoEscrito.style.height = Math.min(Math.max(alto + 4, 420), 900) + 'px';
+        } catch (e) {}
+      };
+      marcoEscrito.srcdoc =
         '<!DOCTYPE html><html lang="es" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate">' +
         '<style>body{font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.55;color:#131b2e;background:#fff;margin:16px}</style></head><body>' +
         f.escrito.html + '</body></html>';
@@ -540,7 +648,7 @@
           .then(function (d) {
             botonDoc.remove();
             salida.innerHTML = d.documento
-              ? '<b>' + esc(d.documento) + '</b> <span class="v2-tenue">(del RIPS ' + esc(d.fuente || '') + ')</span>'
+              ? '<b>' + esc(d.documento) + '</b> <span class="v2-tenue">(últimos 4 dígitos; del RIPS ' + esc(d.fuente || '') + ')</span>'
               : '<span class="v2-tenue">' + esc(d.problema || 'Sin dato') + '</span>';
           })
           .catch(function (e) {
@@ -630,7 +738,7 @@
   function hacer(cont, boton, f, k) {
     var c = f.caso;
     if (k === 'responder') {
-      location.href = V2.CLASICA + '?responder=' + encodeURIComponent(f.id);
+      V2.ir('#/analizar?responder=' + encodeURIComponent(f.id));
     } else if (k === 'pdf') {
       boton.disabled = true;
       api('/glosas/' + f.id + '/dictamen.pdf', { blob: true })
@@ -665,7 +773,7 @@
     } else if (k === 'nota') {
       notaCredito(cont, f);
     } else if (k === 'conciliacion') {
-      location.href = V2.CLASICA + '#conciliacion';
+      V2.ir('#/conciliacion');
     } else if (k === 'reasignar') {
       reasignar(cont, f);
     } else if (k === 'eliminar') {

@@ -3061,6 +3061,135 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - la de siempre tiene un botón «← Página principal»;
     - `/v2` sigue abriendo la página nueva.
   *(29-10-2026 · chat de ese día · `app/api/routers/pwa.py`, `static/v2/v2-base.js`)*
+  - *30-10-2026:* lo de «Más herramientas» y los enlaces viejos ya no salen a
+    `/clasica`: se abren dentro de la principal (PN-18).
+- **PN-18 · Una sola página: nada se sale.** Sus palabras, con la página nueva
+  abierta: «no quiero que si le doy analizar glosa se salga y me lleve a otro
+  lado quiero una fusion, union todo en una sola pagina la unica que van a
+  otras paginas son PREAUDITORIA Y IMPORTAR RECEPCION ESTA ULTIMA ME GUSTARIA
+  FUSIONARLA, UNIFICARLA Y QUE SE VEA MEJOR TODO EN UNA SOLA PAGINA». → *Sin
+  preguntar:* todo se abre dentro de la página principal (`/`), con su menú y
+  su barra de arriba:
+  - Analizar glosa, Conciliaciones, Objeciones DGH, Contratos, Normatividad,
+    Configuración y todo lo de «Más herramientas»;
+  - la importación de la recepción, con el aspecto de la página nueva.
+  La pre-auditoría sigue en su página (PN-13).
+  - *Lo propuso Claude:*
+    - **Cómo se unen.** Las pantallas que la página nueva todavía no tiene
+      propias se muestran dentro de ella, en un marco, con su mismo código.
+      Así no se pierde ningún botón ni ningún aviso de los que él fue pidiendo
+      (PN-04): la recepción sola tiene once pruebas. Se van rehaciendo propias
+      una por una.
+    - **Lo que se quita adentro.** Se esconde lo repetido: la marca, el
+      usuario, el modo oscuro, «Salir» y el menú. Las herramientas de la barra
+      se quedan, en una barra delgada: notificaciones, lo urgente, «Pregúntele
+      al motor», tareas, sugerencias, la nota privada, el progreso, el buscador
+      de acciones y los atajos.
+    - **Las cabeceras.** Solo `/clasica` y `/importar-recepcion` se dejan meter
+      en un marco, y solo del mismo motor (`SAMEORIGIN`); todo lo demás sigue
+      con `DENY`.
+    - **Lo que se conserva.** `/clasica` y `/importar-recepcion` abiertas solas
+      siguen funcionando: «Página de siempre» y los marcadores viejos.
+  *(30-10-2026 · chat de ese día · `static/embebida.js`, `static/v2/v2-embebidas.js`)*
+  - *30-10-2026, más tarde:* ya no se conserva. Solas no abren (PN-20).
+- **PN-19 · Arriba en el menú, solo las del día a día.** Sus palabras, con la
+  foto del menú: «DEJAR ACA LAS MAS IMPORTANTES». Se le preguntó cuáles, y
+  escogió «las del día a día». → *Sin preguntar:* el menú de la izquierda lleva,
+  en este orden:
+  - Inicio, Bandeja de glosas, Radicación y plazos, Analizar glosa;
+  - Conciliaciones, Objeciones DGH, Pre-auditoría;
+  - Importar recepción (solo coordinación) e Informes.
+
+  Validador RIPS, Contratos y tarifas, Normatividad y Configuración bajan a
+  «Más herramientas», a un clic. No se borra ninguna, y cada quien las ve como
+  antes: el gestor ve las tres primeras, y Configuración es de coordinación.
+  *(30-10-2026 · chat de ese día · `static/v2.html`, `static/v2/v2-base.js`)*
+  - *30-10-2026, más tarde:* Glosas ADRES y Normatividad suben al menú (PN-20).
+- **PN-20 · Una sola página, y no más.** Sus palabras, ya desplegada la página
+  única: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE SALGA SOLO UNA, UNA Y NO
+  MAS QUE ESTE TODO MAS LO QUE HEMOS IMPLEMENTADO». → *Sin preguntar:*
+  - **La página de siempre ya no se abre sola.** `/clasica` lleva a `/`, con lo
+    que traiga (`/clasica#vencimientos` abre Vencimientos dentro de la
+    principal).
+  - **La recepción tampoco.** `/importar-recepcion` lleva a
+    `/#/importar-recepcion`.
+  - **Se quita el botón «Página de siempre»** de la barra de arriba.
+
+  Lo de siempre sigue completo, dentro de la principal (PN-18). La
+  pre-auditoría sigue en su página (PN-13).
+
+  El mismo día, con la foto de dos botones y la del menú: «ME GUSTARIA QUE
+  ESTOS BOTONES ESTEN EN» (la frase llegó cortada; las fotos eran Glosas ADRES,
+  Normatividad (Res. 2284) y el menú de la izquierda). → *Sin preguntar:* los
+  dos van en el menú de la izquierda, y salen de «Más herramientas». Los ve
+  también el gestor, como antes.
+  - *Lo propuso Claude:*
+    - **El orden.** Glosas ADRES va debajo de Analizar glosa, y Normatividad
+      encima de Informes.
+    - **El ícono.** Glosas ADRES lleva un escudo y no el lápiz de la de
+      siempre, para no quedar con el mismo dibujo de Analizar glosa, justo
+      encima.
+    - **Para pruebas.** Las dos solas siguen abriendo con `?embebida=1`, que
+      es como las pide la principal para su marco. Nadie llega ahí con un
+      enlace.
+  *(30-10-2026 · chat de ese día · `app/api/routers/pwa.py`, `static/v2.html`)*
+- **PN-21 · El tema de temporada también adentro.** Sus palabras, con las
+  fotos de Analizar, la recepción, Objeciones y Conciliación: «en analizar
+  glosa se quita el tema de halloween». → *Sin preguntar:* las pantallas de
+  siempre que van dentro de la principal llevan el mismo tema que afuera.
+  Si afuera se quita, adentro también.
+  - *Lo propuso Claude:*
+    - **Lo que no se repite.** Adentro no van la luna, los murciélagos ni el
+      letrero de arriba, porque ya están en la cabecera de afuera.
+    - **Lo que no se guarda.** Adentro no se guarda nada en el navegador.
+    - **La recepción** no lleva tema todavía.
+  *(30-10-2026 · chat de ese día · `static/temas-festivos.js`, `static/index.html`)*
+- **PN-22 · La bandeja, corregida.** Sus palabras: «Revisé la bandeja.
+  Corrige: (1) el documento del paciente va oculto, menos los últimos 4
+  dígitos, en la lista y en la ficha; (2) los contadores Listas/No listas
+  sirven poco porque casi todo está "sin calificar": agrega una forma de
+  calificar en lote las que ya tienen escrito, sin llamar a la IA, y que "Sin
+  calificar" muestre su número; (3) "Vencen en ≤ 3 días" (1.972), las
+  "críticas" del Inicio (3151) y Vencimientos (3778) deben salir de una sola
+  regla; (4) "El escrito" aparece vacío: muestra el escrito guardado; (5)
+  "Código de respuesta: Sin dato": muéstralo o di dónde se escoge; (6) en la
+  lista, el nombre corto de la entidad». → *Sin preguntar:*
+  1. **El documento.** Sale con los últimos 4 dígitos, también el leído del
+     RIPS o de la factura. El motor lo tapa antes de mandarlo a la pantalla.
+  2. **Calificar en lote, sin IA.** Está en la pestaña «Sin calificar», que
+     ya trae su número.
+  3. **Una sola regla de vencimiento** para la bandeja, el Inicio,
+     Vencimientos, el aviso de Analizar y el saludo.
+  4. **El escrito guardado se lee en la ficha.**
+  5. **El código de respuesta.** Sale con su significado y de dónde salió.
+     Si no hay, la ficha dice dónde se pone: Analizar glosa.
+  6. **La lista** lleva el nombre corto de la entidad.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **La regla de vencimiento:**
+      - es la tabla del área que ya usaba Vencimientos: crítica a 2 días
+        hábiles o menos (VENCIMIENTOS_DIAS_CRITICA);
+      - cuenta también la glosa respondida que no se ha radicado en la EPS;
+      - no cuenta las duplicadas ocultas.
+
+      La bandeja usaba 3 días y dejaba por fuera la respondida. Por eso la
+      pestaña dice ahora «≤ 2 días». Si prefiere 3, se cambia ese valor y
+      cambian todas a la vez.
+    - **Lo que mira el lote.** Las marcas que el motor dejó en el escrito y
+      las citas de normas. No mira los folios contra los PDF: eso solo se ve
+      al analizar. La ficha avisa que se calificó en lote. Si la revisión de
+      citas no corre, la glosa queda sin calificar.
+    - **El escrito.** Si la glosa no lo tiene, sale el de sus conceptos o el de
+      la última versión guardada, y la ficha dice cuál es.
+      - *30-10-2026, más tarde:* primero salió en párrafos de texto, y Yesid:
+        «se daño el escrito vea comos sale todo feo». La tabla de arriba quedaba
+        partida renglón por renglón. → *Sin preguntar:* el escrito va con su
+        formato, en su marco, que toma el alto del escrito.
+    - **El código.** Si no está guardado, se lee del escrito, pero solo si es
+      un código del manual (RE9901, RE9502…).
+    - **La búsqueda.** Si la ficha abierta no está entre lo buscado, se abre
+      la primera de lo buscado. En la foto de Yesid, la lista mostraba la
+      HUS0000561312 y la ficha era la HUS0000542049.
+  *(30-10-2026 · chat de ese día · `app/services/bandeja_glosas.py`, `static/v2/v2-bandeja.js`)*
 
 ### Ya no se hace (cambiado después)
 

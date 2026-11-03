@@ -16,7 +16,9 @@
      otras páginas: aquí solo se pinta) y el modo oscuro (la misma llave
      «dark» de la página de siempre).
    Cada pantalla vive en su archivo (v2-inicio.js,
-   v2-bandeja.js, v2-pantallas.js) y se registra con V2.pantalla().
+   v2-bandeja.js, v2-pantallas.js) y se registra con V2.pantalla(). Las que
+   esta página todavía no tiene propias se muestran dentro de ella, en un
+   marco (v2-embebidas.js, 30-10-2026, PN-18).
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -27,15 +29,25 @@
 
   // ── La página de siempre vive en /clasica (29-10-2026) ──────────────
   // Yesid: «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL» (PN-17). Desde
-  // ese día / es esta página, y la de siempre queda en /clasica. Los enlaces
-  // y marcadores viejos de la de siempre (/#analizar, /?tab=mis-glosas,
-  // /?responder=12, el acceso directo del celular) siguen llegando a ella.
+  // ese día / es esta página, y la de siempre queda en /clasica.
+  // 30-10-2026 (PN-18): «no quiero que si le doy analizar glosa se salga y me
+  // lleve a otro lado». Los enlaces y marcadores viejos de la de siempre
+  // (/#analizar, /?tab=mis-glosas, /?responder=12, el acceso directo del
+  // celular) ya no salen de aquí: abren esa pantalla dentro de esta página.
+  // PN-20, el mismo día: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE SALGA
+  // SOLO UNA». /clasica sola ya no se abre: el motor lleva a / con lo que
+  // traiga (/clasica?tab=…, /clasica#…), y esto lo abre aquí dentro.
   var CLASICA = '/clasica';
   V2.CLASICA = CLASICA;
   (function () {
     var q = location.search || '';
     var h = location.hash || '';
-    if (/[?&](tab|responder)=/.test(q) || /^#[A-Za-z][\w-]*$/.test(h)) location.replace(CLASICA + q + h);
+    var tab = q.match(/[?&]tab=([\w-]+)/);
+    var responder = q.match(/[?&]responder=(\d+)/);
+    var vieja = h.match(/^#([A-Za-z][\w-]*)$/);
+    if (!tab && !responder && !vieja) return;
+    var destino = responder ? '#/analizar?responder=' + responder[1] : '#/' + (tab ? tab[1] : vieja[1]);
+    history.replaceState(null, '', location.pathname + destino);
   })();
 
   function leer(llave) {
@@ -105,7 +117,7 @@
   // Dónde está el calendario de las mesas: en «Conciliación» de la página de
   // siempre, donde se arman las actas (Yesid, 29-10-2026: «me gustaria que
   // esta parte estuviera alla»). Inicio lo enlaza.
-  V2.rutaCalendario = CLASICA + '#conciliacion';
+  V2.rutaCalendario = '#/conciliacion';
   // La fecha de hoy como «AAAA-MM-DD», en la hora del equipo.
   V2.hoyISO = function () {
     return V2.isoDe(new Date());
@@ -475,10 +487,10 @@
     return { id: pantallas[id] ? id : 'inicio', params: new URLSearchParams((m && m[2]) || '') };
   }
 
-  // Las pantallas que se mudaron a su página de siempre (Yesid, 29-10-2026:
-  // «colocamos todo donde debe ir sin tener paginas por aparte»). Un enlace
-  // viejo a #/calendario o a #/preauditoria lleva a donde está ahora.
-  var MUDADAS = { calendario: CLASICA + '#conciliacion', preauditoria: '/preauditoria' };
+  // Las pantallas que se mudaron (Yesid, 29-10-2026: «colocamos todo donde
+  // debe ir sin tener paginas por aparte»). Un enlace viejo a #/calendario o
+  // a #/preauditoria lleva a donde está ahora.
+  var MUDADAS = { calendario: '#/conciliacion', preauditoria: '/preauditoria' };
 
   function mostrarLaDeLaDireccion() {
     if (!sesion.token) return;
@@ -500,6 +512,9 @@
     document.title = def.titulo + ' — Motor de Glosas';
     cont.innerHTML = '';
     document.getElementById('sidebar-nav').classList.remove('abierto');
+    // Las pantallas de siempre van en su marco, al lado (v2-embebidas.js).
+    cont.classList.toggle('oculto', !!def.enMarco);
+    if (!def.enMarco && V2.marcos) V2.marcos.esconder();
     try {
       def.mostrar(cont, d.params);
       V2.pintarIconos(cont);
@@ -507,11 +522,13 @@
       console.error(e);
       V2.error(cont, e, mostrarLaDeLaDireccion);
     }
+    if (def.enMarco) return;
     try {
       cont.focus({ preventScroll: true });
     } catch (e) {}
   }
   V2.recargarPantalla = mostrarLaDeLaDireccion;
+  V2.direccion = leerDireccion;
 
   // ── El ingreso ──────────────────────────────────────────────────────
   function mostrarIngreso(mensaje) {
@@ -533,6 +550,8 @@
     guardar('hus_token', null);
     guardar('hus_user', null);
     guardar('hus_rol', null);
+    // Las pantallas de siempre se cargaron con la sesión que se cierra.
+    if (V2.marcos) V2.marcos.cerrarTodos();
     mostrarIngreso(mensaje);
   }
   V2.salir = salir;
@@ -663,32 +682,66 @@
     return ((partes[0] || '?').charAt(0) + (partes.length > 1 ? partes[partes.length - 1].charAt(0) : '')).toUpperCase();
   }
 
+  // Al abrir, cada paso va por su lado (30-10-2026). Ese día, después de
+  // fusionar la página única, Yesid entró y la página se quedó en «Cargando…»,
+  // con medio menú, hasta que le dio F5: el navegador juntó el HTML de una
+  // versión con el JavaScript de la otra, el JavaScript buscó un botón que
+  // ese HTML no tenía y todo lo que seguía no corrió. La huella en la
+  // dirección de cada archivo (app/core/estaticos.py) evita la mezcla; esto
+  // evita que un paso que falle se lleve a los demás.
+  function paso(nombre, fn) {
+    try {
+      fn();
+    } catch (e) {
+      console.error('Al abrir la página (' + nombre + '):', e);
+    }
+  }
+  function ponerTexto(id, texto) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = texto;
+  }
   function abrirLaAplicacion() {
-    document.getElementById('login-screen').classList.add('oculto');
-    document.getElementById('app').classList.remove('oculto');
-    document.getElementById('v2-usuario').textContent = sesion.nombre;
-    document.getElementById('v2-iniciales').textContent = iniciales(sesion.nombre);
-    document.getElementById('v2-rol').textContent = NOMBRE_ROL[sesion.rol] || sesion.rol || '';
-    // «Configuración» es la pantalla de usuarios de la página de siempre, que
-    // solo abre coordinación.
-    document.getElementById('sn-configuracion').classList.toggle('oculto', !V2.esCoordinacion());
-    pintarMasHerramientas();
+    paso('ingreso', function () {
+      document.getElementById('login-screen').classList.add('oculto');
+      document.getElementById('app').classList.remove('oculto');
+    });
+    ponerTexto('v2-usuario', sesion.nombre);
+    ponerTexto('v2-iniciales', iniciales(sesion.nombre));
+    ponerTexto('v2-rol', NOMBRE_ROL[sesion.rol] || sesion.rol || '');
+    // «Importar recepción» es de coordinación, como en la página de siempre.
+    var recepcion = document.getElementById('sn-recepcion');
+    if (recepcion) recepcion.classList.toggle('oculto', !V2.esCoordinacion());
+    paso('más herramientas', pintarMasHerramientas);
     if (!location.hash) history.replaceState(null, '', '#/inicio');
-    llenarEntidades();
-    mostrarLaDeLaDireccion();
-    if (leerDireccion().id !== 'inicio') V2.actualizarInsignias();
+    paso('entidades', llenarEntidades);
+    paso('pantalla', mostrarLaDeLaDireccion);
+    paso('insignias', function () {
+      if (leerDireccion().id !== 'inicio') V2.actualizarInsignias();
+    });
   }
 
   // ── «Más herramientas»: lo de la página de siempre que este menú no trae ──
   // PN-04: «no queremos quitar botones o cosas que son importantes». Desde que
   // esta es la página principal (PN-17), todo lo que el menú de la de siempre
-  // ofrece sigue a un clic: cada renglón abre /clasica#<pantalla>. Lo ve quien
+  // ofrece sigue a un clic. Desde el 30-10-2026 (PN-18) cada renglón abre su
+  // pantalla DENTRO de esta página (#/<pantalla>, v2-embebidas.js). Lo ve quien
   // lo ve allá: «coord», coordinación y administración; «admin», solo
   // administración; el gestor (AUDITOR), las que tienen `gestor` (las de
   // AUDITOR_TABS_PERMITIDAS de static/index.html: una prueba vigila que
   // coincidan). «Mi día» y «Mi desempeño», coordinación las abre desde
   // «Expediente» (PN-16).
+  //
+  // 30-10-2026 (PN-19): Yesid, con el menú en la mano: «DEJAR ACA LAS MAS
+  // IMPORTANTES», y escogió las del día a día. Bajaron a este grupo Validador
+  // RIPS (pantalla propia de esta página: `propia`), Contratos y tarifas,
+  // Normatividad y Configuración; Importar recepción subió al menú.
+  // PN-20, el mismo día, con la foto de los dos botones: «ME GUSTARIA QUE
+  // ESTOS BOTONES ESTEN EN» el menú. Glosas ADRES y Normatividad (Res. 2284)
+  // subieron (static/v2.html); los dos los ve también el gestor.
   var MAS_HERRAMIENTAS = [
+    { id: 'validador', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true },
+    { id: 'contratos', t: 'Contratos y tarifas', ico: 'contratos', gestor: true },
+    { id: 'usuarios', t: 'Configuración', ico: 'configuracion', quien: 'coord' },
     { id: 'mis-glosas', t: 'Mis glosas', ico: 'bandeja', gestor: true },
     { id: 'historial', t: 'Historial', ico: 'reloj', gestor: true },
     { id: 'vencimientos', t: 'Vencimientos', ico: 'alerta', gestor: true },
@@ -700,14 +753,12 @@
     { id: 'radicar', t: 'Radicar en portales', ico: 'enviar', gestor: true },
     { id: 'mando', t: 'Mando ejecutivo', ico: 'informes', quien: 'coord' },
     { id: 'dashboard', t: 'Tablero', ico: 'informes' },
-    { id: 'glosas-adres', t: 'Glosas ADRES', ico: 'nota', gestor: true },
     { id: 'audit', t: 'Auditoría', ico: 'ojo' },
     { id: 'pre-auditoria', t: 'Pre-auditoría concurrente', ico: 'preauditoria' },
     { id: 'salud-total', t: 'Salud Total', ico: 'nota', gestor: true },
     { id: 'validador-adres', t: 'Validador ADRES', ico: 'validador', gestor: true },
     { id: 'soportes', t: 'Soportes', ico: 'pdf', gestor: true },
     { id: 'importacion-masiva', t: 'Importación masiva', ico: 'descargar', gestor: true },
-    { id: 'importar-recepcion', t: 'Importar recepción', ico: 'descargar', quien: 'coord', href: '/importar-recepcion' },
     { id: 'papelera', t: 'Papelera', ico: 'papelera', gestor: true },
     { id: 'admin-sugerencias', t: 'Sugerencias', ico: 'nota', quien: 'admin' },
     { id: 'diagnostico', t: 'Diagnóstico', ico: 'configuracion', quien: 'admin' },
@@ -721,6 +772,7 @@
     if (sesion.rol === 'AUDITOR') return !!h.gestor;
     return true;
   }
+  V2.veLaHerramienta = veLaHerramienta;
   function pintarMasHerramientas() {
     var caja = document.getElementById('sn-mas');
     if (!caja) return;
@@ -730,16 +782,15 @@
     var abierto = leer('v2_menu_mas') === '1';
     caja.innerHTML =
       '<button type="button" class="sn-item sn-mas-btn" id="sn-mas-btn" aria-expanded="' + abierto + '" aria-controls="sn-mas-lista" ' +
-      'title="Lo de la página de siempre que este menú todavía no trae">' +
+      'title="Las demás pantallas del motor, aquí mismo">' +
       '<span class="sn-ico" data-icono="mas_opciones" aria-hidden="true"></span><span class="sn-item-label">Más herramientas</span>' +
       '<span class="sn-badge sn-badge-azul">' + lista.length + '</span><span class="sn-mas-flecha" aria-hidden="true">›</span></button>' +
       '<div class="sn-mas-lista" id="sn-mas-lista"' + (abierto ? '' : ' hidden') + '>' +
       lista
         .map(function (h) {
           return (
-            '<a class="sn-item sn-sub" href="' + V2.esc(h.href || CLASICA + '#' + h.id) + '" title="' + V2.esc(h.t) + ', en la página de siempre">' +
-            '<span class="sn-ico" data-icono="' + h.ico + '" aria-hidden="true"></span><span class="sn-item-label">' + V2.esc(h.t) + '</span>' +
-            '<span class="sn-fuera" aria-label="en la página de siempre">↗</span></a>'
+            '<a class="sn-item sn-sub" href="#/' + V2.esc(h.id) + '" data-pantalla="' + V2.esc(h.id) + '" title="' + V2.esc(h.t) + '">' +
+            '<span class="sn-ico" data-icono="' + h.ico + '" aria-hidden="true"></span><span class="sn-item-label">' + V2.esc(h.t) + '</span></a>'
           );
         })
         .join('') +
@@ -855,6 +906,8 @@
       _ponerAdornosDelDisfraz(skin, [['disfraz-adornos', '#app > header', 'disfraz-adornos', _ADORNOS_DISFRAZ]]);
     }
     letrero(tema);
+    // Las pantallas de adentro llevan el mismo tema (v2-embebidas.js).
+    if (V2.marcos && V2.marcos.avisarAspecto) V2.marcos.avisarAspecto();
   }
   function letrero(tema, nota) {
     var b = document.getElementById('banner-festivo-global');

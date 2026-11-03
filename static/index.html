@@ -7,6 +7,9 @@
      «CUPS» salió «TAZAS», «01-04-2026» salió «04-01-2026», y «Copiar texto» copia lo que se ve.
      Un escrito que se radica no se traduce: translate="no" y la etiqueta de Google lo impiden. -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<!-- 30-10-2026 (PN-18): dentro de la página nueva (?embebida=1) esta página no
+     pone su cabecera ni su menú. Va primero, para que no se vean ni un instante. -->
+<script src="/static/embebida.js"></script>
 <title>IA GLOSAS SINAC SC — ESE HUS</title>
 <link rel="manifest" href="/manifest.webmanifest"/>
 <meta name="theme-color" content="#0B3D91"/>
@@ -729,6 +732,35 @@ header::after{
 
 /* ─── NAV TABS (fallback horizontal, ahora deprecado) ─── */
 .nav-bar{display:none}
+
+/* ═══ DENTRO DE LA PÁGINA NUEVA (30-10-2026, PN-18) ═══════════════════
+   Yesid: «quiero una fusion, union todo en una sola pagina». La página
+   nueva muestra esta dentro de un marco (static/embebida.js pone la clase
+   «embebida»). La marca, el usuario, el modo oscuro, «Salir» y el menú ya
+   los pone la nueva: aquí se esconden. Las herramientas de la barra
+   (notificaciones, lo urgente, «Pregúntele al motor», tareas, sugerencias,
+   la nota privada, el progreso, el buscador de acciones y los atajos) se
+   quedan, en una barra delgada y clara (PN-04: no se quitan botones). */
+html.embebida header{background:var(--bg-card);height:46px;padding:0 1rem;box-shadow:none;border-bottom:1px solid var(--border);justify-content:flex-end}
+html.embebida header::after{display:none}
+html.embebida .hdr-left,html.embebida #hdr-user,html.embebida #btn-install-pwa,
+html.embebida header .hdr-btn[onclick="toggleDark()"],html.embebida header .hdr-btn[onclick="logout()"],
+html.embebida .sidebar-nav,html.embebida .sidebar-overlay,html.embebida .btn-menu-mobile,
+html.embebida #banner-festivo-global{display:none!important}
+html.embebida header .hdr-right{gap:.5rem}
+html.embebida header .hdr-right > button,html.embebida header .status-pill,html.embebida #hdr-kpis{color:var(--text2)!important;background:var(--bg-subtle)!important}
+html.embebida header .hdr-right > button svg{color:var(--text2)}
+html.embebida header .hdr-ico{color:var(--text2)}
+html.embebida header .search-trigger{border-color:var(--border)!important}
+html.embebida header .search-trigger span,html.embebida .pa-cmdk-hint,html.embebida .status-pill span{color:var(--text2)!important}
+html.embebida #hdr-kpi-pendientes{color:var(--c-amber)!important}
+html.embebida #hdr-progreso-btn svg circle:first-child{stroke:var(--border)}
+/* 30-10-2026: con el tema de temporada, adentro va el disfraz (los colores,
+   el fondo, el saludo), pero la luna, los murciélagos y las telarañas ya
+   están en la cabecera de afuera: la barra delgada sigue clara. */
+html.embebida[data-skin] #app > header{background:var(--bg-card);box-shadow:none}
+html.embebida[data-skin] #app > header::before,html.embebida[data-skin] #app > header::after,
+html.embebida .disfraz-adornos,html.embebida .disfraz-menu{display:none!important}
 
 /* ─── SIDEBAR NAV (lateral, estilo Linear/Epic) ────────────── */
 .main-layout{flex:1;display:flex;overflow:hidden;min-height:0}
@@ -3602,7 +3634,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <button type="button" class="pa-acceso" onclick="prepararElDia()" title="Aplica el texto fijo y marca respondidas las ratificadas y extemporáneas en un clic">⚡ Preparar el día</button>
             <button type="button" class="pa-acceso" onclick="verBorradoresAutoPilot()" title="Bandeja de salida del piloto automático: lo que el motor dejó esperando su aprobación. Nada sale sin su clic.">📤 Borradores del piloto automático</button>
             <button type="button" class="pa-acceso" onclick="verBandejaEsperaEPS()" title="Libro de radicación: lo que ya se subió al portal de la EPS con su comprobante, y lo que quedó atorado esperando que usted mire el portal.">📮 En espera de EPS</button>
-            <button type="button" class="pa-acceso" onclick="window.location.href='/importar-recepcion'" title="Subir un Excel con muchas glosas: el motor procesa cada una">📥 Importar Excel masivo</button>
+            <button type="button" class="pa-acceso" onclick="EMBEBIDA.ir('/importar-recepcion')" title="Subir un Excel con muchas glosas: el motor procesa cada una">📥 Importar Excel masivo</button>
           </div>
 
           <div id="pa-form-clasico" hidden>
@@ -9157,7 +9189,9 @@ async function initApp(){
   try{
     var mResp = (window.location.search||'').match(/[?&]responder=(\d+)/);
     if(mResp && typeof responderGlosa === 'function'){
-      history.replaceState(null, '', window.location.pathname + window.location.hash);
+      // Sin perder lo demás de la dirección (?embebida=1, 30-10-2026).
+      var resto = (window.location.search || '').replace(/[?&]responder=\d+/, '').replace(/^&/, '?');
+      history.replaceState(null, '', window.location.pathname + resto + window.location.hash);
       setTimeout(function(){ responderGlosa(parseInt(mResp[1], 10)); }, 120);
     }
   }catch(e){}
@@ -14119,6 +14153,14 @@ function aplicarTemaFestivo(){
 function _mostrarTemaFestivo(tema){
   if(!tema){ _quitarTemaFestivo(); return; }
   _ponerDisfraz(tema.skin || null);
+  // 30-10-2026: dentro de la página principal, el aviso de arriba y la
+  // lluvia ya los pone ella. Aquí van los colores, el disfraz y el saludo.
+  if(window.EMBEBIDA && EMBEBIDA.activa){
+    window._temaFestivoActual = tema;
+    if(tema.skin) _quitarColoresTema(); else _aplicarColoresTema(tema);
+    _pintarSaludoFestivo(tema);
+    return;
+  }
   // Banner global visible en toda la app (sticky arriba del todo)
   _mostrarBannerFestivoGlobal(tema);
   _pintarSaludoFestivo(tema);
@@ -14138,6 +14180,8 @@ function _pintarSaludoFestivo(tema){
   if(!msg) return;
   var aviso = document.getElementById('banner-festivo-global');
   var avisoALaVista = !!(aviso && aviso.parentNode && aviso.style.display !== 'none');
+  // Dentro de la página principal, el aviso completo lo lleva ella arriba.
+  if(window.EMBEBIDA && EMBEBIDA.activa) avisoALaVista = true;
   msg.hidden = false;
   msg.innerHTML = (tema.corto && avisoALaVista)
     ? '<b>' + tema.corto + '</b>'
@@ -14954,9 +14998,9 @@ var CP_ACCIONES = [
   {seccion:"Herramientas", icono:"💚", titulo:"Salud Total", hint:"Procesar TXT", tab:"salud-total"},
   {seccion:"Herramientas", icono:"🧾", titulo:"Validador ADRES", hint:"FURIPS y autorizaciones", tab:"validador-adres"},
   // Acciones rápidas
-  {seccion:"Acciones", icono:"📥", titulo:"Importar recepción", hint:"Excel recepción", soloCoordinacion:true, accion:function(){window.location.href='/importar-recepcion'}},
-  {seccion:"Acciones", icono:"📤", titulo:"Importación masiva", hint:"Excel masivo", accion:function(){window.location.href='/importar-masiva'}},
-  {seccion:"Acciones", icono:"🧾", titulo:"Pre-auditoría", hint:"Consolidado de facturas", accion:function(){window.location.href='/preauditoria'}},
+  {seccion:"Acciones", icono:"📥", titulo:"Importar recepción", hint:"Excel recepción", soloCoordinacion:true, accion:function(){EMBEBIDA.ir('/importar-recepcion')}},
+  {seccion:"Acciones", icono:"📤", titulo:"Importación masiva", hint:"Excel masivo", accion:function(){EMBEBIDA.ir('/importar-masiva')}},
+  {seccion:"Acciones", icono:"🧾", titulo:"Pre-auditoría", hint:"Consolidado de facturas", accion:function(){EMBEBIDA.ir('/preauditoria')}},
   {seccion:"Acciones", icono:"💼", titulo:"Exportar a ERP", hint:"CSV contable", accion:function(){cerrarCommandPalette();exportarERP()}},
   {seccion:"Acciones", icono:"🌓", titulo:"Alternar modo oscuro", hint:"Light ↔ Dark", accion:function(){cerrarCommandPalette();toggleDark()}},
   {seccion:"Acciones", icono:"🎯", titulo:"Modo Focus", hint:"Ocultar UI para análisis profundo (Esc para salir)", accion:function(){cerrarCommandPalette();toggleModoFocus(true)}},
@@ -17502,7 +17546,7 @@ function _renderMisGlosas(dataRaw){
           '<code>GESTOR</code> del Excel (ej: "YESID PEREZ").' +
         '</div>' +
         '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:.8rem">' +
-          '<button class="btn-sm btn-primary" onclick="window.location.href=\'/importar-recepcion\'" '+
+          '<button class="btn-sm btn-primary" onclick="EMBEBIDA.ir(\'/importar-recepcion\')" '+
                   'title="Subir el Excel del DGH para crear glosas">📥 Importar recepción</button> ' +
           '<button class="btn-sm ghost" onclick="loadMisGlosas()" title="Recargar la lista">🔄 Recargar</button>' +
         '</div>' +
@@ -37254,5 +37298,48 @@ function preAudModal(titulo, cuerpo){
 <script src="/static/sinac-analizar-pro.js"></script>
 <!-- 29-10-2026: el calendario de las mesas en «Conciliación». -->
 <script src="/static/conciliacion-calendario.js"></script>
+<script>
+// ═══ DENTRO DE LA PÁGINA NUEVA (30-10-2026, PN-18) ══════════════════════
+// El puente vive en static/embebida.js; aquí van los ganchos de esta página.
+(function(){
+  if(!(window.EMBEBIDA && EMBEBIDA.activa)) return;
+  // La pantalla que se abre por dentro (un «Responder» de Mis glosas, un
+  // atajo) se le dice a la nueva, para su menú y su dirección.
+  var tabDeSiempre = window.tab;
+  window.tab = function(btn, id){
+    var r = tabDeSiempre.apply(this, arguments);
+    EMBEBIDA.avisar('pantalla', {id: id});
+    return r;
+  };
+  EMBEBIDA.alRecibir('ir', function(d){
+    if(!d.id) return;
+    if(!irAPanel(d.id)) tab(null, d.id);
+  });
+  EMBEBIDA.alRecibir('responder', function(d){
+    var id = parseInt(d.id, 10);
+    if(id && typeof responderGlosa === 'function') responderGlosa(id);
+  });
+  // El tema de temporada sigue al de afuera (si allá se quita, aquí también).
+  EMBEBIDA.alCambiarTemporada = function(clave){
+    var tema = (clave && TEMAS_FESTIVOS[clave]) || null;
+    if(tema === (window._temaFestivoActual || null)) return;
+    if(tema) _mostrarTemaFestivo(tema);
+    else { _quitarTemaFestivo(); window._temaFestivoActual = null; }
+  };
+  // Sin sesión, la clave se pide en la nueva, no aquí dentro.
+  var salirDeSiempre = window.logout;
+  window.logout = function(){
+    salirDeSiempre.apply(this, arguments);
+    EMBEBIDA.avisar('sin-sesion');
+  };
+  // El recorrido de bienvenida enseña el menú de esta página, que aquí no se ve.
+  window.verificarOnboarding = function(){};
+  window.addEventListener('DOMContentLoaded', function(){
+    if(!TOKEN){ EMBEBIDA.avisar('sin-sesion'); return; }
+    // Después de abrir la pantalla de la dirección (initApp, 50 ms).
+    setTimeout(function(){ EMBEBIDA.avisar('lista'); }, 150);
+  });
+})();
+</script>
 </body>
 </html>
