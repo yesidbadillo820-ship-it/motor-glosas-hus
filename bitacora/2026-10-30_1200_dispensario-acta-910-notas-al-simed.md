@@ -85,6 +85,16 @@ los comandos.
   todavía no esté lista. Sin la nota lista, el robot no encuentra la carpeta
   y sale sin tocar el portal.
 
+**La causal completa (03-11, comprobada en el PC).** Con el último
+ResultadosDoker de cada nota:
+- **Las 5 de octubre:** tienen una sola causal, RVG01 con «Execution Timeout
+  Expired… the server is not responding». Fueron validadas entre el 29-10 a
+  las 4:00 p. m. y el 30-10 a las 8:24 a. m. No hay ningún error de
+  estructura que corregir.
+- **La 306287:** nunca se validó.
+
+El comando quedó en la guía.
+
 #### PENDIENTE
 - Que SISTEMAS revalide las 5 notas de octubre.
 - Ver qué tiene la carpeta de la 306287 en el share. Sigue abierto si esa

@@ -270,7 +270,13 @@ y entonces `buscar_gi_facturas.py` no tiene cómo mostrar la nota como subida
 **Para saber qué está validado y qué está cargado**, sin tocar el portal:
 - El CUV: se vuelve a correr `notas_acta_dispensario.py` con el mismo comando,
   que no repite nada. LISTA = validada; CUV_RECHAZADO = sigue rechazada, con
-  su código.
+  su código. Para ver todas las causales con su texto completo y la fecha de
+  la validación, se lee el último ResultadosDoker de cada nota (con `$d` =
+  la carpeta del acta y `910` = su número):
+
+      Import-Csv "$d\NOTAS\reporte_notas_acta_910.csv" | ForEach-Object { $n = $_.nota_electronica; $f = $_.factura; $j = Get-ChildItem $_.carpeta_share -Recurse -Filter "ResultadosDoker_*.json" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1; if (-not $j) { "$f  nota $n  SIN VALIDACION EN EL SHARE" } else { $r = Get-Content $j.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if ($r.ResultState) { "$f  nota $n  VALIDADA (CUV OK)" } else { "$f  nota $n  RECHAZADA  ($($j.LastWriteTime))"; $r.ResultadosValidacion | Where-Object Clase -eq 'RECHAZADO' | ForEach-Object { "    $($_.Codigo): $($_.Observaciones)" } } } }
+
+  Se probó en el PC el 03-11-2026 con el acta 910.
 - El cargue: el `reporte_carga_simed_<N>.csv` y el pantallazo de
   `<carpeta del acta>\EVIDENCIA`. Ojo con `buscar_gi_facturas.py`: el robot
   de respuestas de glosa toma el pantallazo con el mismo nombre
