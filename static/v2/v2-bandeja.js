@@ -598,6 +598,13 @@
       // Yesid, 29-10-2026: «no es lo mismo decir segun ley se anexa soporte a
       // decir segun el folio x de la pagina x el servicio x fue realizado por
       // el doct@r x». En tarifas y cobertura no aplica (es del contrato).
+      // 03-11-2026 (HUS0000569920): lo guardado es el letrero «GLOSA REQUIERE
+      // SOPORTES», no un escrito: se dice eso, no que el escrito no da la prueba.
+      (f.escrito.pendiente
+        ? '<div class="fx-sin-prueba" role="note">' + icono('alerta') + '<div><b>' + esc(f.escrito.pendiente) + '</b>' +
+          (V2.puedeEditar() ? '<div><button type="button" class="btn-secondary btn-sm" data-accion="responder">' + icono('analizar') + 'Escribirlo en Analizar</button></div>' : '') +
+          '</div></div>'
+        : '') +
       (f.escrito.prueba && f.escrito.prueba.aplica && f.escrito.prueba.cita === false
         ? '<div class="fx-sin-prueba" role="note">' + icono('alerta') + '<div><b>Este escrito no dice dónde está la prueba.</b> ' +
           'No da el folio ni la página del soporte, ni el servicio y quien lo hizo. Con los PDF radicados, el motor lo escribe así: ' +

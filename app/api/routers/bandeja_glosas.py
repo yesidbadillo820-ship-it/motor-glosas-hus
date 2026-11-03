@@ -171,6 +171,8 @@ class EscritoOut(BaseModel):
     generado_en: Optional[str] = None
     normas: list[str] = []
     prueba: PruebaOut = PruebaOut()
+    # 03-11-2026: lo guardado es el letrero «GLOSA REQUIERE SOPORTES», no un escrito.
+    pendiente: Optional[str] = None
 
 
 class VeredictoOut(BaseModel):
