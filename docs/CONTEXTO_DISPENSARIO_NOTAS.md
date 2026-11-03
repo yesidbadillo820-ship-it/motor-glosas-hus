@@ -271,8 +271,13 @@ y entonces `buscar_gi_facturas.py` no tiene cómo mostrar la nota como subida
 - El CUV: se vuelve a correr `notas_acta_dispensario.py` con el mismo comando,
   que no repite nada. LISTA = validada; CUV_RECHAZADO = sigue rechazada, con
   su código.
-- El cargue: `py tools\buscar_gi_facturas.py <facturas>`, que da por SUBIDA
-  solo la que tiene pantallazo de cierre, y el `reporte_carga_simed_<N>.csv`.
+- El cargue: el `reporte_carga_simed_<N>.csv` y el pantallazo de
+  `<carpeta del acta>\EVIDENCIA`. Ojo con `buscar_gi_facturas.py`: el robot
+  de respuestas de glosa toma el pantallazo con el mismo nombre
+  (`HUS<n>_<fecha>_<hora>.png`). Por eso una factura con la glosa ya
+  contestada sale SUBIDA por esa respuesta, no por la nota. Para la nota solo
+  cuenta un pantallazo con fecha posterior al acta. Así pasó en el acta 910:
+  5 facturas salieron SUBIDA por la respuesta de julio (GI-33-5219-2026).
 - No hay un robot que solo consulte el SIMED. A mano, en «Facturas
   Conciliadas» se filtra por la factura en formato corto. Si sale «No se
   encontraron registros», el robot la toma como YA_PROCESADA y no la toca: ya

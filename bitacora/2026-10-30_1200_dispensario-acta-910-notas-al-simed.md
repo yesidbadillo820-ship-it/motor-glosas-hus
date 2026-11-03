@@ -65,6 +65,26 @@ los comandos.
   nota nunca aparece como subida. Se le agregó a la guía, junto con
   `--reporte` fuera del repositorio.
 
+**Lo que salió en el PC (03-11, 8:54).**
+- **CUV:** ninguna nota está lista. Las 5 de octubre siguen con RVG01.
+- **Revalidación:** el último ResultadosDoker es del 30-10 a las 8:24 a. m.,
+  así que SISTEMAS todavía no las ha vuelto a validar.
+- **La 306287:** sigue SIN_RIPS, y su carpeta no tiene ningún
+  ResultadosDoker.
+- **`buscar_gi_facturas.py` engaña con las notas.** Dio SUBIDA a 5 facturas
+  por pantallazos del 06 y 10-07-2026. Esos pantallazos son de la respuesta a
+  la glosa (GI-33-5219-2026), no de la nota: las notas son del 29 y 30-10.
+  Ninguna nota del acta se ha subido con el robot. Si alguien la subió a
+  mano, no se puede saber desde aquí. Se corrigió la guía.
+- **El robot del piloto:** Yesid lo corrió con la palabra «NUMERO» tal cual.
+  No pasó nada: la carpeta NOTAS está vacía y el robot salió antes de abrir
+  el navegador.
+- **Lección (lo propuso Claude):** es la segunda vez que un comando con
+  marcador se corre literal; la primera fue `<NE>`. Desde ahora, el comando
+  va con el número real (el piloto es la 337442, la de menor valor), aunque
+  todavía no esté lista. Sin la nota lista, el robot no encuentra la carpeta
+  y sale sin tocar el portal.
+
 #### PENDIENTE
 - Que SISTEMAS revalide las 5 notas de octubre.
 - Ver qué tiene la carpeta de la 306287 en el share. Sigue abierto si esa
