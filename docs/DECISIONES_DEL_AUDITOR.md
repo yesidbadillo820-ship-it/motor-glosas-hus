@@ -1089,6 +1089,14 @@ fue precisando. Lo propio de cada entidad está en su frente.
   `app/services/factura_de_compra.py` o de `tools\RESPONDER_OSTEOSINTESIS.cmd`,
   tal cual. *(17-09, 28-09 y 29-09-2026 · `BITACORA.md:23827-23830` y
   `:2547-2603`)*
+  **Desde el 03-11-2026 vale para todas las entidades**, no solo para el
+  Dispensario: «en las glosas de todas las entidades no solo de una vamos a ser
+  definidos en una ley muy clara, cuando a nosotros nos glosan por este causal
+  «SE GLOSA EL 25 PORCIENTO INSUMOS Y O MATERIAL DE OSTEOSINTESIS NO SOPORTADO
+  CON FACTURA DE COMPRA.»». También va para las glosas que llegan del Excel de
+  recepción y para las de varios códigos: un solo escrito, cada código con su
+  precio del Anexo 9, y el sustento una vez (lo propuso Claude). Lo del
+  contrato SOAT −X % sigue en P-99. *(03-11-2026, chat)*
 - **DS-11 · Normas que NO se citan.**
   - La Res. 3047 de 2008, que está derogada.
   - El Decreto 780 de 2016, art. 2.6.1.4.2.4.

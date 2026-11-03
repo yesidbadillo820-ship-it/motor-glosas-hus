@@ -12116,6 +12116,22 @@ _FAMILIAS_DOCUMENTALES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "ADMINISTRACIÓN DE MEDICAMENTOS",
         ),
     ),
+    # 03-11-2026 (lote del 03-11, SO0701 del IOBITRIDOL): «LA HOJA DE
+    # ADMINISTRACIÓN DE MEDICAMENTOS… CONTIENE LA TRAZABILIDAD COMPLETA» y «LOS
+    # MEDICAMENTOS FACTURADOS COINCIDEN EXACTAMENTE CON LOS REGISTRADOS COMO
+    # ADMINISTRADOS», sin haber leído la hoja. La entidad decía que la nota de
+    # radiología registra 60 cc de los 200 ml facturados.
+    (
+        "hoja de administración de medicamentos",
+        r"(?:HOJA|REGISTRO|FORMATO)\s+DE\s+(?:LA\s+)?ADMINISTRACI[ÓO]N(?:\s+DE\s+MEDICAMENTOS)?"
+        r"|REGISTRAD[OA]S\s+COMO\s+ADMINISTRAD[OA]S",
+        (
+            "ADMINISTRACION DE MEDICAMENTOS",
+            "ADMINISTRACIÓN DE MEDICAMENTOS",
+            "HOJA DE MEDICAMENTOS",
+            "KARDEX",
+        ),
+    ),
     (
         "RIPS",
         r"\bRIPS\b",
@@ -12174,7 +12190,9 @@ _VERBOS_DE_LECTURA = (
     r"DEMUESTRA|DEMUESTRAN|CONFIRMA|CONFIRMAN|ACREDITA|ACREDITAN|"
     r"CONSTA|CONSTAN|SE[ÑN]ALA|SE[ÑN]ALAN|CERTIFICA|CERTIFICAN|ESTABLECE|ESTABLECEN|"
     r"EXPEDID[OA]\s+POR|"
-    r"SE\s+ENCUENTRAN?\s+ADJUNT[OA]S?|OBRA\s+EN\s+EL\s+EXPEDIENTE)\b"
+    r"SE\s+ENCUENTRAN?\s+ADJUNT[OA]S?|OBRA\s+EN\s+EL\s+EXPEDIENTE|"
+    # 03-11-2026 (SO0701): «… SE ENCUENTRA DILIGENCIADA … Y CONTIENE LA TRAZABILIDAD».
+    r"CONTIENEN?|SE\s+ENCUENTRAN?\s+DILIGENCIAD[OA]S?)\b"
 )
 
 # 02-09-2026 (caso 6). El modelo también «lee» un documento PONIÉNDOLO ANTES:
@@ -12185,7 +12203,9 @@ _VERBOS_DE_LECTURA = (
 # enumeración: «SEGÚN LA NORMATIVA VIGENTE Y LA DOCUMENTACIÓN CLÍNICA» (N11-2).
 _INTRODUCE_LECTURA = (
     r"\b(?:SEG[ÚU]N|COMO\s+CONSTA\s+EN|CONFORME\s+A|DE\s+ACUERDO\s+CON|"
-    r"TAL\s+COMO\s+(?:LO\s+)?(?:REGISTRA|SE[ÑN]ALA|INDICA))\s+"
+    r"TAL\s+COMO\s+(?:LO\s+)?(?:REGISTRA|SE[ÑN]ALA|INDICA)"
+    # 03-11-2026 (SO0701): «… COINCIDEN EXACTAMENTE CON LOS REGISTRADOS COMO…».
+    r"|COINCIDEN?\s+(?:EXACTAMENTE\s+|PLENAMENTE\s+|TOTALMENTE\s+)?CON)\s+"
     r"(?:(?:EL|LA|LOS|LAS)\s+[^.;:,<]{1,50}?\s+Y\s+)?(?:EL|LA|LOS|LAS)?\s*"
 )
 
@@ -15283,15 +15303,16 @@ class GlosaService:
         # objeción, como el texto fijo de tarifas del Dispensario. Lo que el
         # texto no puede probar solo (el acto de Costos de un FMQ, la cantidad)
         # deja el dictamen NO LISTO, más abajo.
+        #
+        # 03-11-2026 — PARA TODAS LAS ENTIDADES Y CON VARIOS CÓDIGOS. Yesid: «en
+        # las glosas de todas las entidades no solo de una». Además el texto del
+        # Excel de recepción (la mayoría de las glosas) no se reconocía, y un
+        # lote del Dispensario con siete tornillos lo escribía la IA. Ahora
+        # `factura_de_compra.le_toca` lee la caja y el lote, y exige que TODOS
+        # los renglones sean de soportes y echen de menos la factura de compra.
         _fijo_compra = None
         _correcciones_previas: list[str] = []
-        if (
-            _modo_pre == "defender"
-            and not es_ratificacion
-            and not es_extemporanea
-            and _es_dispensario_medico(eps_key)
-            and len(codigos_detectados) <= 1
-        ):
+        if _modo_pre == "defender" and not es_ratificacion and not es_extemporanea:
             try:
                 from app.services.factura_de_compra import le_toca, respuesta_para_el_motor
 

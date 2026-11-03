@@ -662,9 +662,18 @@ PAT_CITA_REFERIDA_DETRAS = re.compile(
 _NORMA_CON_NUMERO = (
     r"(?:LEY|DECRETO|RESOLUCI[ÓO]N|ACUERDO|CIRCULAR)\s+(?:N[°O.]*\s*)?\d{1,5}\s*(?:DE|/)\s*\d{4}"
 )
+# 03-11-2026 (lote del 03-11, SO0601): «ARTÍCULO 1603 DEL CÓDIGO CIVIL: ‘LOS
+# CONTRATOS DEBEN CUMPLIRSE DE BUENA FE’» salía sin revisar, porque un código no
+# lleva número ni año. El artículo dice «deben EJECUTARSE de buena fe».
+_CODIGO_O_CONSTITUCION = (
+    r"(?:C[ÓO]DIGO\s+(?:CIVIL|DE\s+COMERCIO|SUSTANTIVO\s+DEL\s+TRABAJO|GENERAL\s+DEL\s+PROCESO"
+    r"|PENAL|DE\s+PROCEDIMIENTO\s+ADMINISTRATIVO(?:\s+Y\s+DE\s+LO\s+CONTENCIOSO"
+    r"\s+ADMINISTRATIVO)?)|CONSTITUCI[ÓO]N\s+POL[ÍI]TICA(?:\s+DE\s+COLOMBIA)?)"
+)
+_NORMA_O_CODIGO = r"(?:" + _NORMA_CON_NUMERO + r"|" + _CODIGO_O_CONSTITUCION + r")"
 PAT_CITA_REFERIDA_DELANTE = re.compile(
-    r"(?:\b" + _NORMA_CON_NUMERO + r"\s*,\s*ART(?:[ÍI]CULO|\.)?\s*\d+[A-Z]?"
-    r"|\bART(?:[ÍI]CULO|\.)\s*\d+[A-Z]?\s+(?:DE\s+LA|DEL)\s+" + _NORMA_CON_NUMERO + r")"
+    r"(?:\b" + _NORMA_O_CODIGO + r"\s*,\s*ART(?:[ÍI]CULO|\.)?\s*\d+[A-Z]?"
+    r"|\bART(?:[ÍI]CULO|\.)\s*\d+[A-Z]?\s+(?:DE\s+LA|DEL)\s+" + _NORMA_O_CODIGO + r")"
     r"\s*[,:]\s*[\"“‘'](?!\s*«)\s*([^\"“”‘’']{15,800})[\"”’']",
     re.IGNORECASE,
 )

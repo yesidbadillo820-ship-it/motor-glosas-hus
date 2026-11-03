@@ -63,3 +63,8 @@ facturación; glosa sin fechas). **Falta probarlo con una glosa real en el PC.**
 - `static/v2/v2-bandeja.js`: textos sin «Y:».
 - `tests/test_api/test_bandeja_de_glosas.py`: 4 pruebas nuevas.
 - `docs/DECISIONES_DEL_AUDITOR.md`: G-10, rutas de red.
+- `seguridad/vulnerabilidades_conocidas.txt`: PYSEC-2026-4298 (python-jose,
+  publicada el 15-10-2026) tumbó el chequeo de seguridad de GitHub en el #1050.
+  Se revisó: no hay versión que la corrija, y el motor no es atacable por ahí,
+  porque firma con una clave simétrica y fija el algoritmo HS256 al verificar.
+  Quedó anotada con el motivo.
