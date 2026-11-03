@@ -112,10 +112,17 @@ GLOSAS (GI-GR-DEV)`.
   - la del 23-10, que sí está en DGH (3 PCR), no apareció como archivo en
     recepción.
 
+**UIS, decidido por Yesid (03-11):** «la de UIS no se acepta nada». La
+GR-33-2276-2026 queda con RE9901 y aceptado $0, como estaba redactada. Solo
+cambió la nota del Excel y el LEEME, que quedó en versión 3. El ZIP se volvió
+a mandar como `RESPUESTAS GLOSAS 03-11-2026 v3.zip`. La versión 2 no se había
+alcanzado a descargar: en el PC se había descomprimido la primera, con
+3.226 y 4.947 bytes, que no son los de la versión 2.
+
 #### PENDIENTE
 - Lo que decide Yesid:
-  - si acepta algo; sobre todo UIS (SOAT UVB pleno, sin contrato) y la
-    HUS557569 (control o primera vez);
+  - si acepta algo en la HUS557569 (control o primera vez) y en las tarifas de
+    FAMISANAR;
   - si carga a mano o por el MASIVO del Ing.
 - Conseguir la factura al SOAT y el certificado de agotamiento de la
   HUS557819: sin eso, la respuesta no se sostiene.
