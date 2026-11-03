@@ -366,6 +366,112 @@ def glosas_por_retomar(db, rec) -> list[int]:
     return [gid for gid, dictamen in filas if not dictamen_ya_es_respuesta(dictamen)]
 
 
+#: La versión que guarda «Rehacer la IA» antes de reescribir. No cuenta como
+#: trabajo de un gestor (`glosas_por_rehacer`).
+ACCION_ANTES_DE_REHACER = "ANTES_DE_REHACER"
+
+
+def glosas_por_rehacer(db, rec) -> list[int]:
+    """Las glosas de la importación que escribió el lote y nadie ha tocado.
+
+    03-11-2026 (Yesid: «no voy a poner a re analizar 360 facturas una por
+    una»). Quedan por fuera:
+    - lo decidido (`auto_responder_service.decision_ya_tomada`);
+    - lo que un gestor trabajó: tiene una versión guardada por una persona;
+    - lo que no es respuesta del lote: lo que espera soportes o al gestor (la
+      regla del coordinador de más de $2 millones va en Analizar) y lo que
+      siguió de BORRADOR en el flujo.
+    """
+    from app.models.db import DictamenVersionRecord, GlosaRecord
+    from app.services.auto_responder_service import (
+        decision_ya_tomada,
+        dictamen_ya_es_respuesta,
+    )
+
+    ids = ids_de_la_importacion(rec)
+    if not ids:
+        return []
+    tocadas = {
+        gid
+        for (gid,) in db.query(DictamenVersionRecord.glosa_id)
+        .filter(DictamenVersionRecord.glosa_id.in_(ids))
+        .filter(DictamenVersionRecord.accion != ACCION_ANTES_DE_REHACER)
+        .distinct()
+        .all()
+    }
+    salida = []
+    for g in (
+        db.query(GlosaRecord)
+        .filter(GlosaRecord.id.in_(ids))
+        .filter(GlosaRecord.estado == "RESPONDIDA")
+        .order_by(GlosaRecord.id)
+        .all()
+    ):
+        if g.id in tocadas or decision_ya_tomada(g):
+            continue
+        if (g.workflow_state or "BORRADOR") != "BORRADOR":
+            continue
+        if dictamen_ya_es_respuesta(g.dictamen):
+            salida.append(g.id)
+    return salida
+
+
+def rehacer_ia(db, rec_id: int, quien: str = "") -> dict[str, Any]:
+    """Vuelve a escribir con la IA lo que escribió el lote, sin correo.
+
+    Antes guarda el escrito de hoy como versión (`ACCION_ANTES_DE_REHACER`):
+    si el nuevo sale peor, se vuelve al de hoy desde las versiones.
+    Levanta ImportacionNoEncontrada (404) o LoteYaEnCurso (409).
+    """
+    from app.models.db import DictamenVersionRecord, GlosaRecord, ImportacionRecepcionRecord
+
+    rec = (
+        db.query(ImportacionRecepcionRecord).filter(ImportacionRecepcionRecord.id == rec_id).first()
+    )
+    if rec is None:
+        raise ImportacionNoEncontrada(rec_id)
+    if en_curso(rec_id) is not None:
+        raise LoteYaEnCurso(rec_id)
+    ocupadas = glosas_ocupadas(excepto=rec_id)
+    ids = [gid for gid in glosas_por_rehacer(db, rec) if gid not in ocupadas]
+    if not ids:
+        return {"recepcion_import_id": rec_id, "relanzadas": 0, "manda_correo": False}
+    if not reservar(rec_id, len(ids), ids):
+        raise LoteYaEnCurso(rec_id)
+    try:
+        for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(ids)).all():
+            db.add(
+                DictamenVersionRecord(
+                    glosa_id=g.id,
+                    dictamen_html=g.dictamen or "",
+                    accion=ACCION_ANTES_DE_REHACER,
+                    autor_email=(f"rehacer en lote ({quien})" if quien else "rehacer en lote")[
+                        :200
+                    ],
+                )
+            )
+        db.commit()
+        _lanzar(
+            rec_id=rec_id,
+            ids_ia=ids,
+            glosa_ids=ids_de_la_importacion(rec),
+            excel_original=b"",
+            resumen={},
+            mandar_correo=False,
+            rehacer=True,
+        )
+    except Exception:
+        soltar(rec_id)
+        raise
+    logger.info(f"[RECEPCION] rehacer IA rec_id={rec_id}: {len(ids)} glosas, sin correo")
+    return {
+        "recepcion_import_id": rec_id,
+        "relanzadas": len(ids),
+        "manda_correo": False,
+        "minutos_aprox": minutos_aprox(len(ids)),
+    }
+
+
 def retomar_ia(db, rec_id: int) -> dict[str, Any]:
     """Relanza en segundo plano la IA de las glosas que quedaron sin respuesta.
 
@@ -449,6 +555,7 @@ async def _correr_lote_retomado(
     excel_original: bytes,
     resumen: dict,
     mandar_correo: bool,
+    rehacer: bool = False,
 ) -> None:
     """El lote retomado. Pase lo que pase, al final se quita del registro."""
     from app.services import auto_responder_service as ar
@@ -459,7 +566,8 @@ async def _correr_lote_retomado(
                 glosa_ids, excel_original, resumen, ids_ia=ids_ia, rec_id=rec_id
             )
         else:
-            await ar.procesar_lote(ids_ia)
+            # Sin «rehacer», la misma llamada de siempre.
+            await (ar.procesar_lote(ids_ia, rehacer=True) if rehacer else ar.procesar_lote(ids_ia))
     except Exception as e:
         logger.error(
             f"[RECEPCION] el lote retomado de rec_id={rec_id} falló: {type(e).__name__}: {e}",

@@ -611,10 +611,16 @@ def redactar(caso: dict[str, Any]) -> str:
             + f"(GRUPO {ficha['grupo'].upper()}), ACTO ADMINISTRATIVO EN FIRME EXPEDIDO "
             + "POR LA GERENCIA DE LA E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER. "
             + "NO SE TRATA DE UNA COTIZACIÓN UNILATERAL NI DE UN SOBRECOSTO: ES LA "
-            + "TARIFA INSTITUCIONAL, Y ESE ACTO CON SU ANEXO TARIFARIO LE FUE "
-            + "COMUNICADO A SU ENTIDAD POR CORREO ELECTRÓNICO EL "
-            + f"{maos.NOTIFICACION['fecha_texto'].upper()}, CON LO CUAL SE CUMPLIÓ EL "
-            + "PRINCIPIO DE PUBLICIDAD. EN CONSECUENCIA NO ES PROCEDENTE NI OBLIGATORIA "
+            + "TARIFA INSTITUCIONAL"
+            + (
+                ", Y ESE ACTO CON SU ANEXO TARIFARIO LE FUE "
+                + "COMUNICADO A SU ENTIDAD POR CORREO ELECTRÓNICO EL "
+                + f"{maos.NOTIFICACION['fecha_texto'].upper()}, CON LO CUAL SE CUMPLIÓ EL "
+                + "PRINCIPIO DE PUBLICIDAD"
+                if caso.get("comunicada", True)
+                else ""
+            )
+            + ". EN CONSECUENCIA NO ES PROCEDENTE NI OBLIGATORIA "
             + f"LA EXIGENCIA DE {exigencia} POR PACIENTE O POR EVENTO PARA EL "
             + f"RECONOCIMIENTO DEL PAGO: {soportes}. {SUSTENTO_TARIFARIO}."
             + cierre
@@ -837,6 +843,7 @@ def respuesta_para_el_codigo(
     fecha: Any = None,
     numero_factura: str | None = None,
     fecha_limite: Any = None,
+    eps: str | None = None,
 ) -> dict[str, Any] | None:
     """La sección de UN código en una glosa con varias causales (03-11-2026).
 
@@ -849,7 +856,7 @@ def respuesta_para_el_codigo(
     ]
     if not _todos_le_tocan(renglones):
         return None
-    return _respuesta_de_renglones(renglones, fecha, numero_factura, fecha_limite)
+    return _respuesta_de_renglones(renglones, fecha, numero_factura, fecha_limite, eps)
 
 
 def avisos_del_texto(respuesta: dict[str, Any] | None) -> str:
@@ -882,6 +889,7 @@ def respuesta_para_el_motor(
     fecha: Any = None,
     numero_factura: str | None = None,
     fecha_limite: Any = None,
+    eps: str | None = None,
 ) -> dict[str, Any] | None:
     """El texto del 17-09 para una glosa de la pantalla, o None si no le toca.
 
@@ -914,7 +922,7 @@ def respuesta_para_el_motor(
     renglones = renglones_de_la_glosa(texto_glosa)
     if not renglones or not le_toca(texto_glosa):
         return None
-    return _respuesta_de_renglones(renglones, fecha, numero_factura, fecha_limite)
+    return _respuesta_de_renglones(renglones, fecha, numero_factura, fecha_limite, eps)
 
 
 def _respuesta_de_renglones(
@@ -922,6 +930,7 @@ def _respuesta_de_renglones(
     fecha: Any,
     numero_factura: str | None,
     fecha_limite: Any,
+    eps: str | None = None,
 ) -> dict[str, Any] | None:
     """El texto del 17-09 para estos renglones (ver `respuesta_para_el_motor`)."""
     # La misma lectura de fechas del anexo tarifario: date, ISO o dd/mm/aaaa.
@@ -944,7 +953,7 @@ def _respuesta_de_renglones(
                 "revíselo antes de radicar."
             ),
         }
-    partes = [_respuesta_de_un_renglon(r, dia, numero_factura) for r in renglones]
+    partes = [_respuesta_de_un_renglon(r, dia, numero_factura, eps) for r in renglones]
     if any(p is None for p in partes):  # pragma: no cover - le_toca ya lo miró
         return None
     if len(partes) == 1:
@@ -953,7 +962,7 @@ def _respuesta_de_renglones(
 
 
 def _respuesta_de_un_renglon(
-    renglon: dict[str, Any], dia: Any, numero_factura: str | None
+    renglon: dict[str, Any], dia: Any, numero_factura: str | None, eps: str | None = None
 ) -> tuple[dict[str, Any], dict[str, Any], bool] | None:
     """(la respuesta, el caso clasificado, si lleva el párrafo de Cartera)."""
     obs = observacion_limpia(renglon["observacion"], renglon["causal"])
@@ -967,6 +976,9 @@ def _respuesta_de_un_renglon(
     )
     if caso["tipo"] == "OTRA CAUSAL":  # pragma: no cover - la observación pide la factura
         return None
+    # 03-11-2026: el correo del 10-03 solo se le dice a quien lo recibió.
+    if caso.get("ficha"):
+        caso["comunicada"] = maos.se_le_comunico(eps, caso["ficha"]["resolucion"])
     argumento = redactar(caso)
     # «IPS sin acuerdo de voluntades» (17-09, texto del área): si la entidad
     # dice además que no hay contrato, va el párrafo de Cartera. No con el
@@ -1151,10 +1163,15 @@ def redactar_varios(casos: list[dict[str, Any]], con_cartera: bool = False) -> s
         partes.append(
             "EL ANEXO No. 9 ES ACTO ADMINISTRATIVO EN FIRME EXPEDIDO POR LA GERENCIA DE LA "
             "E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER. NO SE TRATA DE UNA COTIZACIÓN "
-            "UNILATERAL NI DE UN SOBRECOSTO: ES LA TARIFA INSTITUCIONAL, Y ESE ACTO CON SU "
-            "ANEXO TARIFARIO LE FUE COMUNICADO A SU ENTIDAD POR CORREO ELECTRÓNICO EL "
-            f"{maos.NOTIFICACION['fecha_texto'].upper()}, CON LO CUAL SE CUMPLIÓ EL PRINCIPIO "
-            "DE PUBLICIDAD."
+            "UNILATERAL NI DE UN SOBRECOSTO: ES LA TARIFA INSTITUCIONAL"
+            + (
+                ", Y ESE ACTO CON SU ANEXO TARIFARIO LE FUE COMUNICADO A SU ENTIDAD POR CORREO "
+                f"ELECTRÓNICO EL {maos.NOTIFICACION['fecha_texto'].upper()}, CON LO CUAL SE "
+                "CUMPLIÓ EL PRINCIPIO DE PUBLICIDAD"
+                if all(c.get("comunicada", True) for c in del_anexo)
+                else ""
+            )
+            + "."
         )
     exigencia = "FACTURAS DE COMPRA NI DE COTIZACIONES" if cotizacion else "FACTURAS DE COMPRA"
     soportes = (

@@ -245,6 +245,11 @@ MARCAS_DE_BLOQUEO = (
         "FALTA UN DATO PARA EL TEXTO DE FACTURA DE COMPRA",
         "Falta un dato que necesita el texto de la factura de compra",
     ),
+    # P-99, decisión de Yesid del 03-11-2026: el Anexo 9 con un contrato SOAT −X %.
+    (
+        "CONFIRME QUE EL CONTRATO NO LE PONE PRECIO PROPIO AL MATERIAL",
+        "Falta confirmar que el contrato no le pone precio propio al material de osteosíntesis",
+    ),
     (
         "FALTA LA FECHA DEL SERVICIO PARA SABER QUÉ CONTRATO RIGE",
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
@@ -281,6 +286,7 @@ MOTIVOS_QUE_SON_DATOS = frozenset(
     {
         "Falta el soporte de la causal en el expediente",
         "Falta un dato que necesita el texto de la factura de compra",
+        "Falta confirmar que el contrato no le pone precio propio al material de osteosíntesis",
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
         "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
         "Falta el año de la atención para saber qué plan de beneficios rige",

@@ -6226,6 +6226,64 @@ def historial_importaciones_recepcion(
     return {"importaciones": out}
 
 
+@router.get("/importar-recepcion/{rec_id}/rehacer-ia")
+def cuantas_rehacer_ia(
+    rec_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Cuántas glosas de la importación rehace la IA (`lotes_recepcion.glosas_por_rehacer`),
+    sin hacer nada: lo que la pantalla pregunta antes del clic."""
+    from app.models.db import ImportacionRecepcionRecord
+    from app.services import lotes_recepcion
+
+    rec = (
+        db.query(ImportacionRecepcionRecord).filter(ImportacionRecepcionRecord.id == rec_id).first()
+    )
+    if rec is None:
+        raise HTTPException(404, "Importación no encontrada")
+    n = len(lotes_recepcion.glosas_por_rehacer(db, rec))
+    return {"glosas": n, "minutos_aprox": lotes_recepcion.minutos_aprox(n)}
+
+
+@router.post("/importar-recepcion/{rec_id}/rehacer-ia")
+async def rehacer_ia_recepcion(
+    rec_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """Vuelve a escribir con la IA lo que escribió el lote de esta importación,
+    SIN correo a nadie (Yesid, 03-11-2026: «quiero rehacer estas glosas pero que
+    no les llegue al correo a ningun gestor»). Gasta créditos de la IA y
+    reescribe muchas glosas: solo coordinación o el administrador. Lo decidido
+    y lo que tocó un gestor no se rehace; el escrito de hoy queda en versiones."""
+    from app.services import lotes_recepcion
+
+    try:
+        r = lotes_recepcion.rehacer_ia(db, rec_id, quien=current_user.email or "")
+    except lotes_recepcion.ImportacionNoEncontrada:
+        raise HTTPException(404, "Importación no encontrada")
+    except lotes_recepcion.LoteYaEnCurso:
+        raise HTTPException(
+            409,
+            "La IA ya está trabajando en esta importación. Espere a que termine y vuelva a "
+            "mirar el historial.",
+        )
+    if r["relanzadas"]:
+        try:
+            AuditRepository(db).registrar(
+                usuario_email=current_user.email,
+                usuario_rol=current_user.rol,
+                accion="REHACER_IA_RECEPCION",
+                tabla="importaciones_recepcion",
+                registro_id=rec_id,
+                detalle=f"glosas={r['relanzadas']} correo=no",
+            )
+        except Exception as e:
+            logger.warning(f"[rehacer-ia] no se pudo anotar en auditoría rec_id={rec_id}: {e}")
+    return r
+
+
 @router.post("/importar-recepcion/{rec_id}/retomar-ia")
 async def retomar_ia_recepcion(
     rec_id: int,

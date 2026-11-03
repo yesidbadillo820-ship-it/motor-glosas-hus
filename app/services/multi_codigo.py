@@ -1122,7 +1122,7 @@ async def _generar_seccion_codigo(
 
 
 def _seccion_de_factura_de_compra(
-    codigo: str, texto_glosa: str, fecha, numero_factura, fecha_limite
+    codigo: str, texto_glosa: str, fecha, numero_factura, fecha_limite, eps: str | None = None
 ) -> str | None:
     """La sección del texto del 17-09 con sus avisos de NO LISTO, o None."""
     from html import escape
@@ -1130,7 +1130,9 @@ def _seccion_de_factura_de_compra(
     try:
         from app.services import factura_de_compra as fdc
 
-        r = fdc.respuesta_para_el_codigo(texto_glosa, codigo, fecha, numero_factura, fecha_limite)
+        r = fdc.respuesta_para_el_codigo(
+            texto_glosa, codigo, fecha, numero_factura, fecha_limite, eps
+        )
     except Exception as e:  # noqa: BLE001 — sin el texto fijo, escribe la IA como antes
         logger.warning(f"[MULTI-CODIGO] {codigo}: texto de factura de compra no evaluado: {e}")
         return None
@@ -1180,7 +1182,7 @@ async def generar_secciones_adicionales(
     fallidos: list[str] = []
     for codigo in codigos:
         fija = _seccion_de_factura_de_compra(
-            codigo, texto_glosa, fecha_del_anexo, numero_factura, fecha_limite
+            codigo, texto_glosa, fecha_del_anexo, numero_factura, fecha_limite, eps
         )
         if fija:
             secciones.append(fija)

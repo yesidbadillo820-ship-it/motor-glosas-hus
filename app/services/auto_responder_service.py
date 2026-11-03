@@ -195,7 +195,7 @@ def decision_ya_tomada(glosa) -> bool:
     )
 
 
-async def procesar_glosa_id(glosa_id: int) -> dict:
+async def procesar_glosa_id(glosa_id: int, rehacer: bool = False) -> dict:
     """Procesa una sola glosa en una NUEVA sesión DB.
 
     Retorna {'glosa_id', 'estado', 'modelo', 'requirio_soportes'}.
@@ -219,7 +219,9 @@ async def procesar_glosa_id(glosa_id: int) -> dict:
         # alguien ya decidió la glosa (lo aceptado, el código, la nota crédito,
         # el veredicto de la EPS): este camino solo defiende y la dejaría
         # RESPONDIDA encima de esa decisión.
-        if dictamen_ya_es_respuesta(g.dictamen) or decision_ya_tomada(g):
+        # 03-11-2026: «Rehacer la IA» (`lotes_recepcion.rehacer_ia`) vuelve a
+        # escribir lo que ya escribió el lote; lo decidido no se toca nunca.
+        if (not rehacer and dictamen_ya_es_respuesta(g.dictamen)) or decision_ya_tomada(g):
             return {
                 "glosa_id": glosa_id,
                 "estado": "YA_PROCESADA",
@@ -532,7 +534,7 @@ async def _ejecutar_ia_y_persistir(db, glosa, texto: str | None = None) -> dict:
     }
 
 
-async def procesar_lote(glosa_ids: list[int]) -> dict:
+async def procesar_lote(glosa_ids: list[int], rehacer: bool = False) -> dict:
     """Procesa un lote de glosas en paralelo controlado.
 
     Devuelve resumen agregado: cuántas auto-respondidas, cuántas
@@ -544,7 +546,7 @@ async def procesar_lote(glosa_ids: list[int]) -> dict:
     async def _con_semaforo(gid):
         async with _SEMAFORO:
             try:
-                return await procesar_glosa_id(gid)
+                return await procesar_glosa_id(gid, rehacer=rehacer)
             except Exception as e:
                 logger.error(f"[AUTO-RESPONDER] worker {gid}: {e}")
                 return {"glosa_id": gid, "estado": "ERROR", "error": str(e)[:200]}

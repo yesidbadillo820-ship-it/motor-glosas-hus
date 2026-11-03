@@ -4196,12 +4196,40 @@ def _contradice_la_ficha_contractual(argumento: str, ficha, texto_glosa: str = "
             f"llama unilateral o no pactado el descuento del {_porcentaje_pactado(ficha)} % "
             f"que pacta el contrato («{pactada}»)"
         )
-    if _RE_NORMA_DEL_VACIO_TARIFARIO.search(texto):
+    if _RE_NORMA_DEL_VACIO_TARIFARIO.search(texto) and not _RE_HABLA_DEL_ANEXO_9.search(texto):
         hallazgos.append(
             "se apoya en la norma de los servicios SIN tarifa asignada (art. 87 del "
             f"Decreto 2423 de 1996) teniendo pactada «{pactada}»"
         )
     return hallazgos
+
+
+# P-99, decisión de Yesid del 03-11-2026 («dale, aplica la propuesta del
+# P-99»). El material de osteosíntesis no tiene tarifa en el SOAT y la Res. 100
+# de 2026 se apoya en el art. 87 del Decreto 2423: con un contrato «SOAT −X %»,
+# el párrafo del Anexo 9 va si el contrato no le pone precio propio al
+# material. No contradice el contrato; el gestor lo confirma en él.
+_RE_HABLA_DEL_ANEXO_9 = re.compile(
+    r"ANEXO\s+N[O°º.]*\s*9\b(?=.*OSTEOS[IÍ]NTESIS)|OSTEOS[IÍ]NTESIS(?=.*ANEXO\s+N[O°º.]*\s*9\b)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def confirmar_el_precio_del_material(argumento: str, ficha) -> str:
+    """El aviso de confirmar el contrato (P-99), o "" si no aplica."""
+    if not argumento or not _hay_tarifa_pactada_de_verdad(ficha):
+        return ""
+    texto = _solo_texto_argumento(argumento)
+    if not (_RE_HABLA_DEL_ANEXO_9.search(texto) and _RE_NORMA_DEL_VACIO_TARIFARIO.search(texto)):
+        return ""
+    pactada = str(ficha.get("tarifa") or "").strip()
+    return (
+        "⚠ CONFIRME QUE EL CONTRATO NO LE PONE PRECIO PROPIO AL MATERIAL DE OSTEOSÍNTESIS: "
+        f"el contrato pacta «{pactada}», y el escrito defiende el precio del Anexo 9 de la "
+        "Resolución 100 de 2026 con el art. 87 del Decreto 2423 (lo que no tiene tarifa en el "
+        "SOAT lo fija la institución). Si el contrato fija un precio o un descuento para el "
+        "material, cambie el párrafo antes de radicar."
+    )
 
 
 # Lo que niega el vínculo con la entidad. La TA-G08 («ACUERDO TÁCITO… AUSENCIA
@@ -15324,6 +15352,7 @@ class GlosaService:
                         _fecha_del_anexo,
                         getattr(data, "numero_factura", None),
                         fecha_limite=_fecha_limite,
+                        eps=str(data.eps or ""),
                     )
             except Exception as _e_fdc:
                 # Si esto falla, la glosa vuelve a la IA como antes del 29-09:
@@ -19325,7 +19354,7 @@ class GlosaService:
                     except Exception:
                         _val_maos = None
                     _parr_maos = _maos.parrafo_para_el_dictamen(
-                        texto_base, _val_maos, _fecha_servicio
+                        texto_base, _val_maos, _fecha_servicio, eps=str(data.eps or "")
                     )
                     # En MAYÚSCULA a los dos lados: el párrafo escribe
                     # «Anexo No. 9» y `arg_ia.upper()` lo vuelve «NO.».
@@ -20285,6 +20314,14 @@ class GlosaService:
                     logger.warning(f"[CONTRADICE-FICHA] {_detalle}")
             except Exception as _e_cf3:
                 logger.debug(f"[CONTRADICE-FICHA] red no aplicada: {_e_cf3}")
+            try:
+                _confirma_mat = confirmar_el_precio_del_material(
+                    _solo_texto_argumento(dictamen) or "", locals().get("_ficha_vig")
+                )
+                if _confirma_mat:
+                    dictamen = dictamen.rstrip() + "\n\n" + _confirma_mat
+            except Exception as _e_p99:  # noqa: BLE001 — sin el aviso, como antes
+                logger.debug(f"[P-99] aviso no aplicado: {_e_p99}")
 
             # ── Sin la fecha del servicio no se afirma el contrato (14-10-2026) ──
             # Decisión de Yesid del 14-10 (batería b5dd0fd1, H07 y H17): «No

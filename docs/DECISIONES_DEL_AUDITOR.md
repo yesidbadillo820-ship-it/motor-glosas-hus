@@ -4523,7 +4523,13 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   glosa frenada, por ejemplo una partición por dosis sin confirmar, sale con
   su código y su plata tal como están. *Mientras tanto:* salen. *(20-10-2026
   · novena revisión en contra · decide Yesid; es plata)*
-- **P-99 · Material de osteosíntesis con un contrato SOAT −X %.** El párrafo
+- **P-99 · RESUELTA el 03-11-2026** (Yesid: «dale, aplica la propuesta del
+  P-99»). Con un contrato «SOAT −X %», el párrafo del Anexo 9 va si el contrato no
+  le pone precio propio al material: el escrito sale «LISTO — antes de radicar,
+  confirme» (`glosa_service.confirmar_el_precio_del_material`), no NO LISTO. La
+  propuesta la hizo Claude después de revisar la norma de las ARL (bitácora del
+  03-11). Lo de abajo es la pregunta original.
+  **P-99 · Material de osteosíntesis con un contrato SOAT −X %.** El párrafo
   del Anexo No. 9 se apoya en el art. 87 del Decreto 2423. Con un contrato
   SOAT −X % (COOSALUD, FAMISANAR), el escrito queda NO LISTO por «contradice el
   contrato». ¿Está bien así, o el párrafo debe decir otra cosa cuando hay
