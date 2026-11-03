@@ -3871,6 +3871,13 @@ aquí y pasa a su frente.
     el canal de glosas.
   - **Ninguna de las dos va por SIIFA:** SIIFA no tenía ninguna de las tres
     facturas del 03-11.
+  - **FAMISANAR, glosa inicial:** por correo a
+    `respuestaglosas@famisanar.com.co`, desde `radicadevoluciones@sinacsc.com`
+    (GI-19-5615-2026 y GI-30-5637-2026, octubre). Se adjunta el oficio GI en
+    PDF y `SOPORTES.zip` con un PDF por factura; no lleva Excel.
+    Las devoluciones van a `respuestadevoluciones@famisanar.com.co`.
+    FAMISANAR sí registra glosas del HUS en SIIFA: hay que mirar cada factura
+    allá.
 
   *Mientras tanto:* contestar así. Falta que Yesid lo confirme, y decir si se
   completa la ficha de entidades con esto.

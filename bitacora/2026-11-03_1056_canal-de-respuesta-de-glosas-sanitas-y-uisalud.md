@@ -119,7 +119,48 @@ sinacsc.com.
 - Quedó como pendiente P-160 en `docs/DECISIONES_DEL_AUDITOR.md`, para que
   Yesid lo confirme.
 
+**FAMISANAR y otra de SANITAS (03-11, segundo pedido).** Yesid trajo cinco
+facturas más. Se corrió un buscador nuevo (`CANAL_FAMISANAR_03112026.txt`,
+159 segundos), que lee las notificaciones, el control de cada mes y los
+comprobantes de las respuestas más recientes.
+
+| Factura | Entidad | DGH | Valor | Vence |
+|---|---|---|---|---|
+| HUS0000557569 | C260046 FAMISANAR contributivo ambulatorios | 196359 | $175.400 | 03-11 |
+| HUS0000557819 | U220211 SANITAS contributivo | 196364 | $6.710.046 | 03-11 |
+| HUS0000566599 | C260043 FAMISANAR contributivo | 196382 | $3.500 | 04-11 |
+| HUS0000566602 | C260043 FAMISANAR contributivo | 196377 | $1.617.680 | 04-11 |
+| HUS0000569053 | C260045 FAMISANAR subsidiado ambulatorios | 196381 | $2.057.800 | 04-11 |
+
+- Las cinco son **glosa inicial**, administrativas, de la entrega del 26-10
+  (`10 OCTUBRE\26\GLOSAS Y DEVOLUCIONES 26 OCTUBRE.xlsx`, hoja INICIAL,
+  renglones 97 a 104). En el control de octubre (hoja INICIAL, renglones 1076
+  a 1083) **no tienen GI y el ESTADO dice «#N/A»: no se han contestado.** La
+  notificación dice gestora Karen Ortiz y el control dice Yesid Pérez.
+- **FAMISANAR, glosa inicial:** por **correo a
+  `respuestaglosas@famisanar.com.co`**, desde `radicadevoluciones@sinacsc.com`.
+  Se comprobó con GI-19-5615-2026 (20-10) y GI-30-5637-2026 (26-10).
+  - Asunto: «NOTIFICACION RESPUESTA A GLOSA INICIAL GI-…».
+  - Adjuntos: el oficio GI en PDF y `SOPORTES.zip`, con un PDF por factura.
+    No lleva Excel.
+  - En el control de 2026, las iniciales de FAMISANAR dicen CORREO 1.744
+    veces (más 5 «CORREO ELECTRONICO»), PLATAFORMA 124 y vacío 126. No se
+    sabe cuál plataforma.
+- **FAMISANAR, devoluciones:** por correo a
+  `respuestadevoluciones@famisanar.com.co`, desde `devoluciones03@sinacsc.com`
+  (DEV-16-568 y DEV-16-580, marzo). FAMISANAR contesta acusando recibo.
+- **Lo que no cuadra:**
+  - El texto de los dos correos de octubre dice «consecutivo: GI-30-5637-2025»
+    y «GI-19-5615-2025», pero los consecutivos son de 2026: la plantilla del
+    correo trae el año viejo.
+  - En `SOPORTES` de GI-30-5637-2026 quedó
+    `HUS0000561944-TAMIZAJE NEONATAL..pdf.crdownload`, una descarga que no
+    terminó. Puede que ese soporte no haya llegado completo dentro del zip.
+- SIIFA: falta la salida del comando de las cinco facturas. FAMISANAR sí
+  registra glosas del HUS en SIIFA.
+
 #### PENDIENTE
+- La salida de SIIFA de las cinco facturas del segundo pedido.
 - Que Yesid confirme P-160 y diga si se completa la ficha de entidades
   (`entidades.json`: UIS sin canal de glosas, SANITAS con un correo que no
   se usa).
