@@ -12,8 +12,10 @@ etapa 3.
   su huella.
 * `ficha`: todo lo de una glosa para el panel de la derecha. Nada aquí llama
   a la IA: se muestra lo que el motor ya escribió y calificó.
-* `documento_del_paciente`: el documento, leído del RIPS de la factura en Y:
-  al abrir la ficha, sin guardarlo (P-151, lo propuso Claude).
+* `documento_del_paciente`: el documento, leído del RIPS de la factura al
+  abrir la ficha, sin guardarlo (P-151, lo propuso Claude). El RIPS y la
+  factura (FEV) se buscan primero en el servidor de facturación electrónica y
+  después en el de radicación (Yesid, 03-11-2026).
 
 Lo que no se sabe se dice: el facturado solo existe para la factura completa
 y solo si vino en las hojas I/R; nunca se pinta lo objetado como facturado
@@ -969,7 +971,7 @@ NOMBRE_DEL_TIPO = {
 def soportes_de(
     factura: Optional[str], codigo_glosa: Optional[str] = None, citas: Optional[list] = None
 ) -> dict:
-    """Los PDF de la factura en Y:, del índice de soportes, sin reconstruirlo
+    """Los PDF radicados de la factura (servidor de radicación), del índice de soportes, sin reconstruirlo
     mientras el gestor espera y sin la ruta del disco (la pantalla abre cada
     uno con /soportes-auto/archivo, que ya pone sus candados).
 
@@ -1067,54 +1069,95 @@ def soportes_de(
         else (
             "El índice de soportes se está armando: todavía no se sabe."
             if construyendo
-            else "No hay soportes de esta factura en el servidor de radicación (Y:)."
+            else "No hay soportes de esta factura en el servidor de radicación."
         ),
         "exige": [NOMBRE_DEL_TIPO.get(t, t) for t in exige],
         "repetidos": len([f for f in filas if f.get("nombre_archivo")]) - len(soportes),
     }
 
 
-#: Lo que se espera al RIPS en el share antes de decir que no respondió.
-ESPERA_RIPS_S = 3.0
+#: Lo que se espera a los dos servidores (el de facturación electrónica y el de
+#: radicación) antes de decir que no respondieron. Son discos de red.
+ESPERA_RIPS_S = 5.0
 
 
-def documento_del_paciente(factura: Optional[str]) -> dict:
-    """El documento del paciente, leído del RIPS de la factura en Y: (no se
-    guarda). Si el RIPS es de otra factura, o no está, o no responde, lo dice."""
-    from app.services.rips_fechas_atencion import cargar_json
-    from app.services.soportes_autodiscovery_service import get_indexer, normalizar_factura
+def periodos_de_la_glosa(g: Any) -> list[str]:
+    """Los meses (AAAAMM) donde buscar la carpeta de la factura en el servidor
+    de facturación electrónica, con las fechas que trae la glosa.
 
-    if not factura:
-        return {"documento": None, "problema": "La glosa no tiene factura."}
+    La factura se expide antes de radicarse, y la glosa llega después de la
+    radicación: por eso se mira sobre todo hacia atrás. Sin fechas no hay
+    lista, y no se recorre el servidor entero a ciegas (`rips_localizador`)."""
+    from app.services.rips_localizador import periodo_de, periodo_vecino
+
+    salida: list[str] = []
+    for campo, saltos in (
+        ("fecha_radicacion_factura", (0, -1, -2, 1)),
+        ("fecha_recepcion", (-1, -2, -3, 0, -4)),
+    ):
+        fecha = getattr(g, campo, None)
+        base = periodo_de(fecha) if fecha else None
+        for salto in saltos if base else ():
+            periodo = periodo_vecino(base, salto)
+            if periodo and periodo not in salida:
+                salida.append(periodo)
+    return salida
+
+
+def _del_servidor_de_facturacion(
+    factura: str, periodos: list[str], patron: re.Pattern
+) -> tuple[Optional[Any], str]:
+    """El primer archivo que case con `patron` en la carpeta de la factura del
+    servidor de facturación electrónica (\\\\172.16.32.83\\factura_electronica_net22,
+    `config/facturacion_electronica_root.txt`). Va directo a la carpeta de
+    cada mes, como `rips_localizador`. Devuelve (ruta, por qué no está)."""
+    from app.services.fechas_declaradas_factura import _archivos_en
+    from app.services.rips_localizador import carpetas_candidatas
+
+    if not periodos:
+        return None, (
+            "La glosa no tiene fecha de radicación ni de recepción: no se sabe en qué mes "
+            "buscar la factura en el servidor de facturación electrónica."
+        )
+    for periodo in periodos:
+        carpetas, _, problema = carpetas_candidatas(
+            factura, f"{periodo[:4]}-{periodo[4:]}-01", meses_alrededor=0
+        )
+        if problema:
+            return None, problema
+        for carpeta in carpetas:
+            try:
+                if not carpeta.is_dir():
+                    continue
+            except OSError:
+                continue
+            hallados = _archivos_en(carpeta, patron)
+            if hallados:
+                return hallados[0], ""
+    return None, (
+        "No está en el servidor de facturación electrónica "
+        f"(se miraron los meses {', '.join(periodos)})."
+    )
+
+
+def _filas_del_indice(factura: str) -> list:
+    """Lo que el índice del servidor de radicación tiene de la factura, sin
+    reconstruirlo mientras el gestor espera."""
+    from app.services.soportes_autodiscovery_service import get_indexer
+
     try:
-        filas = get_indexer().lookup(factura, auto_rebuild=False) or []
+        return get_indexer().lookup(factura, auto_rebuild=False) or []
     except Exception:  # noqa: BLE001
-        filas = []
-    rips = next((s for s in filas if s.get("tipo") == "rips" and s.get("ruta")), None)
-    if rips is None:
-        return {
-            "documento": None,
-            "problema": "No hay RIPS de esta factura en el servidor de radicación.",
-        }
-    leido: list = []
+        return []
 
-    def _leer() -> None:
-        leido.append(cargar_json(rips["ruta"]))
 
-    hilo = threading.Thread(target=_leer, name="rips-documento", daemon=True)
-    hilo.start()
-    hilo.join(ESPERA_RIPS_S)
-    if not leido:
-        return {"documento": None, "problema": "El servidor de radicación no respondió a tiempo."}
-    datos, problema = leido[0]
-    if datos is None:
-        return {"documento": None, "problema": problema}
+def _documentos_del_rips(datos: dict, factura: str) -> tuple[list[str], Optional[str]]:
+    """Los documentos de los usuarios de un RIPS, si el RIPS es de esta factura."""
+    from app.services.soportes_autodiscovery_service import normalizar_factura
+
     num = str(datos.get("numFactura") or "")
     if num and normalizar_factura(num) != normalizar_factura(factura):
-        return {
-            "documento": None,
-            "problema": f"El RIPS que hay es de la factura {num}, no de esta.",
-        }
+        return [], f"El RIPS que hay es de la factura {num}, no de esta."
     usuarios = datos.get("usuarios") or []
     documentos = []
     for u in usuarios if isinstance(usuarios, list) else []:
@@ -1126,13 +1169,68 @@ def documento_del_paciente(factura: Optional[str]) -> dict:
                 f"{str(u.get('tipoDocumentoIdentificacion') or '').strip()} {numero}".strip()
             )
     if not documentos:
-        return {"documento": None, "problema": "El RIPS no trae el documento del usuario."}
-    return {
-        # Solo los últimos 4 dígitos (30-10-2026, ver `ocultar_documento`).
-        "documento": ocultar_documento(", ".join(dict.fromkeys(documentos))),
-        "problema": None,
-        "fuente": rips.get("nombre_archivo"),
-    }
+        return [], "El RIPS no trae el documento del usuario."
+    return documentos, None
+
+
+def documento_del_paciente(factura: Optional[str], periodos: Optional[list[str]] = None) -> dict:
+    """El documento del paciente, leído del RIPS de la factura (no se guarda).
+
+    Yesid, 03-11-2026: el RIPS se lee del servidor de facturación electrónica
+    («\\\\172.16.32.83\\factura_electronica_net22 - serian que escaneara los
+    rips de esta ruta»). Si ahí no está, del servidor de radicación. Si el RIPS
+    es de otra factura, o no está, o no responde, lo dice."""
+    from app.services.rips_fechas_atencion import cargar_json
+    from app.services.rips_localizador import _RE_RIPS
+
+    if not factura:
+        return {"documento": None, "problema": "La glosa no tiene factura."}
+    del_indice = [s["ruta"] for s in _filas_del_indice(factura) if s.get("tipo") == "rips"]
+    del_indice = [r for r in del_indice if r][:1]
+    resultado: list = []
+
+    def _leer() -> None:
+        from pathlib import Path
+
+        ruta, motivo = _del_servidor_de_facturacion(factura, list(periodos or []), _RE_RIPS)
+        problema = None
+        for r in ([str(ruta)] if ruta else []) + del_indice:
+            datos, problema_json = cargar_json(r)
+            if datos is None:
+                problema = problema or problema_json
+                continue
+            documentos, problema_rips = _documentos_del_rips(datos, factura)
+            if documentos:
+                resultado.append(
+                    {
+                        # Solo los últimos 4 dígitos (30-10-2026, ver `ocultar_documento`).
+                        "documento": ocultar_documento(", ".join(dict.fromkeys(documentos))),
+                        "problema": None,
+                        "fuente": Path(r).name,
+                    }
+                )
+                return
+            problema = problema or problema_rips
+        resultado.append(
+            {
+                "documento": None,
+                "problema": problema
+                or (
+                    "No hay RIPS de esta factura en el servidor de radicación, ni en el de "
+                    f"facturación electrónica: {motivo}"
+                ),
+            }
+        )
+
+    hilo = threading.Thread(target=_leer, name="rips-documento", daemon=True)
+    hilo.start()
+    hilo.join(ESPERA_RIPS_S)
+    if not resultado:
+        return {
+            "documento": None,
+            "problema": "Los servidores de la factura no respondieron a tiempo.",
+        }
+    return resultado[0]
 
 
 #: Lo que dice una glosa que no trae el nombre del paciente (la hoja de
@@ -1144,64 +1242,85 @@ def le_falta_el_paciente(glosa: Any) -> bool:
     return bool(_SIN_NOMBRE.match(str(getattr(glosa, "paciente", "") or "")))
 
 
-def paciente_de_la_factura(factura: Optional[str]) -> dict:
-    """El nombre y el documento del paciente, leídos de la factura (FEV) que
-    está en Y: para esta factura.
+def paciente_de_la_factura(factura: Optional[str], periodos: Optional[list[str]] = None) -> dict:
+    """El nombre y el documento del paciente, leídos de la factura (FEV).
 
     Yesid, 29-10-2026, al ver la bandeja: «el nombre del paciente y el
     servicio sigue sin traerlos». La lectura es la del bot de devoluciones
     (`tools/auditar_devoluciones_eps.py`, `datos_fev`), probada con las 1.569
     facturas de la corrida real del 06-10-2026: el bloque «Paciente <número>»
-    de la factura del DGH, sin confundirlo con la EPS ni con el hospital. Solo
-    se lee la capa de texto (sin OCR: tarda) y con un tope de espera, porque
-    Y: es un disco de red."""
+    de la factura del DGH, sin confundirlo con la EPS ni con el hospital.
+
+    Yesid, 03-11-2026, con casi todas en «la factura está escaneada»: primero
+    la factura que expidió el hospital, en su carpeta del servidor de
+    facturación electrónica, que trae el texto; si no está, la del paquete
+    del servidor de radicación (\\\\Prime\\radicacion_2026), que muchas veces
+    es escaneada. Solo se lee la capa de texto (sin OCR: tarda) y con un tope
+    de espera, porque los dos son discos de red."""
     from pathlib import Path
 
-    from app.services.soportes_autodiscovery_service import get_indexer
+    from app.services.fechas_declaradas_factura import _RE_PDF_FACTURA
 
     vacio = {"nombre": None, "documentos": [], "fuente": None}
     if not factura:
         return vacio | {"problema": "La glosa no tiene factura."}
-    try:
-        filas = get_indexer().lookup(factura, auto_rebuild=False) or []
-    except Exception:  # noqa: BLE001
-        filas = []
     fevs = [
         s
-        for s in filas
+        for s in _filas_del_indice(factura)
         if s.get("ruta")
         and (s.get("tipo") == "factura_electronica" or s.get("tipo_codigo") == "FEV")
         and str(s.get("nombre_archivo") or s.get("ruta")).lower().endswith(".pdf")
-    ]
-    if not fevs:
-        return vacio | {"problema": "No hay factura (FEV) en PDF en el servidor de radicación."}
-    fev = fevs[0]
-    leido: list = []
+    ][:1]
+    resultado: list = []
 
     def _leer() -> None:
         from tools import auditar_devoluciones_eps as lector
 
-        ruta = Path(fev["ruta"])
-        leido.append(lector.datos_fev(lector._texto_pdf(ruta, ocr=False), [ruta]))
+        ruta, motivo = _del_servidor_de_facturacion(factura, list(periodos or []), _RE_PDF_FACTURA)
+        candidatas = ([(Path(ruta), Path(ruta).name)] if ruta else []) + [
+            (Path(f["ruta"]), f.get("nombre_archivo")) for f in fevs
+        ]
+        if not candidatas:
+            resultado.append(
+                vacio
+                | {
+                    "problema": "No hay factura (FEV) en PDF en el servidor de radicación, ni "
+                    f"en el de facturación electrónica: {motivo}"
+                }
+            )
+            return
+        problema = None
+        for pdf, nombre_archivo in candidatas:
+            datos = lector.datos_fev(lector._texto_pdf(pdf, ocr=False), [pdf])
+            if datos.get("sin_texto"):
+                problema = problema or (
+                    "La factura está escaneada (sin texto): el nombre no se puede leer sin OCR."
+                    + (f" La del servidor de facturación electrónica: {motivo}" if motivo else "")
+                )
+                continue
+            nombre = (datos.get("nombre") or "").strip() or None
+            if not nombre:
+                problema = problema or "La factura no trae el nombre del paciente donde se busca."
+                continue
+            resultado.append(
+                {
+                    "nombre": nombre,
+                    "documentos": [
+                        ocultar_documento(f"{t} {n}".strip()) for t, n in datos.get("docs") or []
+                    ],
+                    "fuente": nombre_archivo,
+                    "problema": None,
+                }
+            )
+            return
+        resultado.append(vacio | {"problema": problema})
 
     hilo = threading.Thread(target=_leer, name="fev-paciente", daemon=True)
     hilo.start()
     hilo.join(ESPERA_RIPS_S)
-    if not leido:
-        return vacio | {"problema": "El servidor de radicación no respondió a tiempo."}
-    datos = leido[0]
-    if datos.get("sin_texto"):
-        return vacio | {
-            "problema": "La factura está escaneada (sin texto): el nombre no se puede leer sin OCR."
-        }
-    nombre = (datos.get("nombre") or "").strip() or None
-    documentos = [ocultar_documento(f"{t} {n}".strip()) for t, n in datos.get("docs") or []]
-    return {
-        "nombre": nombre,
-        "documentos": documentos,
-        "fuente": fev.get("nombre_archivo"),
-        "problema": None if nombre else "La factura no trae el nombre del paciente donde se busca.",
-    }
+    if not resultado:
+        return vacio | {"problema": "Los servidores de la factura no respondieron a tiempo."}
+    return resultado[0]
 
 
 def completar_el_paciente(db: Session, g: GlosaRecord) -> dict:
@@ -1210,7 +1329,7 @@ def completar_el_paciente(db: Session, g: GlosaRecord) -> dict:
     Nunca escribe encima de un nombre que ya está."""
     if not le_falta_el_paciente(g):
         return {"nombre": g.paciente, "documentos": [], "fuente": "la glosa", "problema": None}
-    salida = paciente_de_la_factura(g.factura)
+    salida = paciente_de_la_factura(g.factura, periodos_de_la_glosa(g))
     salida["guardado"] = False
     if salida.get("nombre"):
         g.paciente = salida["nombre"]

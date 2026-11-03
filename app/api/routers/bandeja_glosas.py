@@ -378,7 +378,7 @@ def documento(
         raise HTTPException(
             403, "Los datos del paciente de esta glosa solo los ve su gestor y coordinación."
         )
-    salida = svc.documento_del_paciente(g.factura)
+    salida = svc.documento_del_paciente(g.factura, svc.periodos_de_la_glosa(g))
     if salida.get("documento"):
         _auditar(
             db,
@@ -407,7 +407,8 @@ def paciente(
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
     """El nombre del paciente de una glosa que llegó sin él (la hoja de
-    recepción no lo trae), leído de la factura (FEV) en Y:. Se guarda en la
+    recepción no lo trae), leído de la factura (FEV) del servidor de
+    facturación electrónica o, si ahí no está, de la radicada. Se guarda en la
     glosa, que es el campo de siempre del nombre, para que la lista y la
     búsqueda lo tengan. Solo para quien ve el paciente de esta glosa."""
     g = _glosa(db, glosa_id)
