@@ -216,6 +216,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
   - `Z:` = `\\Prime\servidor_cartera_glosas`. Las notificaciones están en
     `Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\1-INFORMACION GESTORES\01. NOTIFICACION GLOSAS Y DEVOLUCIONES\2026`.
   - Las del Dispensario están en DS-18, y las del ADRES en AD-22.
+  - Las resoluciones del hospital (tarifas, osteosíntesis, insumos, con su
+    correo de notificación a las entidades) están en
+    `\\Prime\servidor_cartera_glosas\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\0-INFORMACION COORDINACION\2. NORMATIVIDAD\RESOLUCIONES HOSPITAL UNIVERSITARIO DE SANTANDER`
+    (`app/services/resoluciones_hus.py`, `RESOLUCIONES_HUS_RAIZ`). Van en la
+    ficha de la glosa como soporte para adjuntar: «en la parte donde dice
+    soporte que necesita la glosa se deberian colocar esos soportes que te digo
+    que estan en la ruta». *(03-11-2026, chat)*
   - **El motor usa las rutas de red, no la letra `Y:`.** Los soportes que se
     radicaron, de `\\Prime\radicacion_2026` (`config\soportes_root.txt`).
     El RIPS y la factura que expidió el hospital, de

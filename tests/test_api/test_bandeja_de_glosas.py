@@ -1308,3 +1308,75 @@ class TestElMotivoDeCadaConcepto:
         f = como(GESTOR).get(f"/bandeja-glosas/{g.id}").json()
         assert f["conceptos"][0]["motivo_entidad"].count("$") == 1
         assert componer_texto_desde_conceptos(db_session, g).count("SO0701") == 0
+
+
+# ── Fase 4 del plan del 03-11-2026: las resoluciones del hospital ─────────
+def _resolucion_en(tmp_path, monkeypatch, clave="res100-2026", cual="anexo"):
+    from app.services import resoluciones_hus as rh
+
+    monkeypatch.setenv("RESOLUCIONES_HUS_RAIZ", str(tmp_path))
+    relativa = dict(next(n for n in rh.CATALOGO if n["clave"] == clave)["archivos"])[cual]
+    ruta = tmp_path.joinpath(*relativa.split("\\"))
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_bytes(b"%PDF-1.4 anexo 09")
+    return ruta
+
+
+def _glosa_de_tornillos(db_session, **kw):
+    from datetime import datetime
+
+    g = _glosa(
+        db_session, codigo_glosa="SO0601", fecha_radicacion_factura=datetime(2026, 9, 30), **kw
+    )
+    db_session.add(
+        ConceptoGlosaRecord(
+            glosa_id=g.id,
+            codigo_glosa="SO0601",
+            cups_codigo="FMO00487",
+            cups_descripcion="TORNILLO CORTICAL AUTORROSCANTE DE 2.7 MM",
+            valor_objetado=87250,
+        )
+    )
+    db_session.commit()
+    return g
+
+
+def test_la_ficha_trae_la_resolucion_de_osteosintesis(como, db_session, monkeypatch, tmp_path):
+    """Yesid, 03-11-2026: «en la parte donde dice soporte que necesita la glosa se
+    deberian colocar esos soportes… y… el pdf con los valores de estos materiales»."""
+    from app.services import soportes_autodiscovery_service as sas
+
+    _resolucion_en(tmp_path, monkeypatch)
+    monkeypatch.setattr(sas, "get_indexer", lambda: _IndiceFalso([]))
+    g = _glosa_de_tornillos(db_session)
+    d = como(GESTOR).get(f"/bandeja-glosas/{g.id}/soportes").json()
+    normas = d["normas_del_hospital"]
+    assert [n["clave"] for n in normas] == ["res100-2026", "res194-2025"]
+    anexo = next(a for a in normas[0]["archivos"] if a["cual"] == "anexo")
+    assert anexo["esta"] and anexo["nombre"] == "ANEXO 09 - MATERIAL DE OSTEOSINTESIS.pdf"
+    assert "\\\\Prime" not in str(d) and str(tmp_path) not in str(d)
+
+
+def test_la_resolucion_se_abre_con_sus_candados(como, db_session, monkeypatch, tmp_path):
+    _resolucion_en(tmp_path, monkeypatch)
+    g = _glosa_de_tornillos(db_session)
+    r = como(GESTOR).get(f"/bandeja-glosas/{g.id}/norma?clave=res100-2026&cual=anexo")
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+    assert db_session.query(AuditLogRecord).filter_by(accion="VER_RESOLUCION_HUS").count() == 1
+    # Una glosa sin material de osteosíntesis no la abre.
+    otra = _glosa(db_session, factura="HUS0000999102", codigo_glosa="CL0101")
+    assert (
+        como(GESTOR)
+        .get(f"/bandeja-glosas/{otra.id}/norma?clave=res100-2026&cual=anexo")
+        .status_code
+        == 404
+    )
+    # Ni lo que no está en el catálogo.
+    assert (
+        como(GESTOR).get(f"/bandeja-glosas/{g.id}/norma?clave=res100-2026&cual=otro").status_code
+        == 422
+    )
+    assert (
+        como(CONSULTA).get(f"/bandeja-glosas/{g.id}/norma?clave=res100-2026&cual=anexo").status_code
+        == 403
+    )

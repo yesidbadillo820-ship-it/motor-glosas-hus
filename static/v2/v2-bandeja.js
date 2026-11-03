@@ -1013,7 +1013,9 @@
     api('/bandeja-glosas/' + f.id + '/soportes')
       .then(function (d) {
         if (!d.soportes.length) {
-          div.innerHTML = '<p class="v2-tenue">' + esc(d.motivo || 'No hay soportes.') + '</p>';
+          div.innerHTML = '<p class="v2-tenue">' + esc(d.motivo || 'No hay soportes.') + '</p>' + pintarNormas(d.normas_del_hospital);
+          V2.pintarIconos(div);
+          activarSoportes(div, f);
           return;
         }
         var necesarios = d.soportes.filter(function (s) { return s.citado || s.exigido; });
@@ -1034,6 +1036,7 @@
         }
         if (d.repetidos) html += '<p class="v2-tenue fx-nota">' + d.repetidos + (d.repetidos === 1 ? ' archivo repetido' : ' archivos repetidos') + ' en el índice no se muestran dos veces.</p>';
         if (d.construyendo) html += '<p class="v2-tenue fx-nota">El índice de soportes se está actualizando: puede faltar algún archivo nuevo.</p>';
+        html += pintarNormas(d.normas_del_hospital);
         div.innerHTML = html;
         V2.pintarIconos(div);
         activarSoportes(div, f);
@@ -1045,7 +1048,56 @@
       });
   }
 
+  // Fase 4 (03-11-2026). Yesid: «en la parte donde dice soporte que necesita la
+  // glosa se deberian colocar esos soportes […] y […] el pdf con los valores de
+  // estos materiales de osteosintesis». Salen de la carpeta de resoluciones del
+  // servidor de cartera, con los candados de /bandeja-glosas/{id}/norma.
+  function pintarNormas(normas) {
+    if (!normas || !normas.length) return '';
+    return '<div class="fx-normas-hus"><h4>Resoluciones del hospital para adjuntar</h4>' +
+      normas.map(function (n) {
+        return '<div class="fx-norma-hus"><div><b>' + esc(n.numero) + '</b>' + (n.fecha ? ' · ' + esc(n.fecha) : '') + '</div>' +
+          '<div class="v2-tenue">' + esc(n.tema || '') + (n.vigencia ? ' · ' + esc(n.vigencia) : '') + '</div>' +
+          n.archivos.map(function (a) {
+            var datos = ' data-clave="' + esc(n.clave) + '" data-cual="' + esc(a.cual) + '" data-nombre="' + esc(a.nombre) + '"';
+            return '<div class="fx-norma-archivo"><span>' + esc(a.etiqueta) + '</span> ' +
+              (a.esta
+                ? '<button type="button" class="v2-btn-fila" data-ver-norma' + datos + '>' + icono('ojo') + 'Ver</button> ' +
+                  '<button type="button" class="v2-btn-fila" data-bajar-norma' + datos + '>' + icono('descargar') + 'Bajar</button>'
+                : '<span class="v2-tenue">no está en la carpeta del servidor (' + esc(a.nombre) + ')</span>') +
+              '</div>';
+          }).join('') + '</div>';
+      }).join('') +
+      (normas.length > 1 ? '<p class="v2-tenue fx-nota">Va primero la que rige hoy. La que se adjunta es la que regía el día del servicio.</p>' : '') +
+      '</div>';
+  }
+
+  function urlNorma(f, b) {
+    return '/bandeja-glosas/' + f.id + '/norma?clave=' + encodeURIComponent(b.getAttribute('data-clave')) +
+      '&cual=' + encodeURIComponent(b.getAttribute('data-cual'));
+  }
+
   function activarSoportes(div, f) {
+    div.querySelectorAll('[data-ver-norma]').forEach(function (b) {
+      b.onclick = function () {
+        verEnVisor(b.getAttribute('data-nombre'), urlNorma(f, b), null);
+      };
+    });
+    div.querySelectorAll('[data-bajar-norma]').forEach(function (b) {
+      b.onclick = function () {
+        b.disabled = true;
+        api(urlNorma(f, b), { blob: true })
+          .then(function (r) {
+            V2.bajar(r.blob, b.getAttribute('data-nombre'));
+          })
+          .catch(function (e) {
+            V2.aviso(e.message, 'error');
+          })
+          .then(function () {
+            b.disabled = false;
+          });
+      };
+    });
     div.querySelectorAll('[data-ver-archivo]').forEach(function (b) {
       b.onclick = function () {
         verSoporte(f, b.getAttribute('data-ver-archivo'), b.getAttribute('data-pagina'));
@@ -1079,9 +1131,13 @@
 
   // El PDF en un visor grande, abierto en la página que cita el escrito.
   function verSoporte(f, nombre, pagina) {
+    verEnVisor(nombre, '/soportes-auto/archivo?factura=' + encodeURIComponent(f.caso.factura) + '&nombre=' + encodeURIComponent(nombre), pagina);
+  }
+
+  function verEnVisor(nombre, url, pagina) {
     var v = V2.ventana(nombre + (pagina ? ' · página ' + pagina : ''), V2.cargando('Abriendo ' + nombre + '…'), { ancha: true, alCerrar: cerrarVisor });
     v.cuerpo.parentNode.classList.add('fx-visor-ventana');
-    api('/soportes-auto/archivo?factura=' + encodeURIComponent(f.caso.factura) + '&nombre=' + encodeURIComponent(nombre), { blob: true })
+    api(url, { blob: true })
       .then(function (r) {
         cerrarVisor();
         urlVisor = URL.createObjectURL(r.blob);

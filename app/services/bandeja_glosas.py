@@ -1389,23 +1389,43 @@ def soportes_de_la_glosa(db: Session, g: GlosaRecord) -> dict:
     concepto), las causales de los demás conceptos y lo que cita su escrito, si el escrito no cambió desde que se
     calificó (`veredicto_guardado.leer`)."""
     # Las causales de todos sus conceptos, en orden y sin repetir (03-11-2026).
-    del_concepto = [
-        c
-        for (c,) in db.query(ConceptoGlosaRecord.codigo_glosa)
+    filas = (
+        db.query(
+            ConceptoGlosaRecord.codigo_glosa,
+            ConceptoGlosaRecord.cups_codigo,
+            ConceptoGlosaRecord.observacion_eps,
+        )
         .filter(ConceptoGlosaRecord.glosa_id == g.id)
         .order_by(ConceptoGlosaRecord.id)
         .all()
-        if c
-    ]
+    )
+    del_concepto = [c for c, _, _ in filas if c]
     codigo = g.codigo_glosa or (del_concepto[0] if del_concepto else None)
     otros = [c for c in dict.fromkeys(del_concepto) if c != codigo]
     citados = veredicto_guardado.leer(g).get("soportes_citados") or {}
-    return soportes_de(
+    salida = soportes_de(
         g.factura,
         codigo,
         citados.get("citas") if isinstance(citados, dict) else None,
         otros_codigos=otros,
     )
+    # Fase 4 (03-11-2026): las resoluciones del hospital que van con la respuesta.
+    salida["normas_del_hospital"] = normas_del_hospital(g, filas)
+    return salida
+
+
+def normas_del_hospital(g: GlosaRecord, filas: Optional[list] = None) -> list[dict]:
+    """Las resoluciones del hospital de esta glosa (`resoluciones_hus`), con
+    la radicación como tope de la fecha del servicio."""
+    from app.services import resoluciones_hus
+
+    servicios = [c for _, c, _ in filas or [] if c]
+    observaciones = [o for _, _, o in filas or [] if o]
+    rad = g.fecha_radicacion_factura
+    try:
+        return resoluciones_hus.para_la_ficha(servicios, observaciones, rad.date() if rad else None)
+    except Exception:  # noqa: BLE001 — sin la carpeta, la ficha sigue
+        return []
 
 
 def glosa_o_error(db: Session, glosa_id: int) -> GlosaRecord:
