@@ -2012,6 +2012,23 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     la conciliación, y el escrito que acepta la glosa no tiene que pedir nada.
   - Con el mismo «y lo que necesites» se aplicaron P-45 y P-140 (sección 7).
   *(29-10-2026 · chat · `bitacora/2026-10-29_0814_…`)*
+- **MG-18 · El PDF que se llama solo con el número de la factura es la historia
+  clínica.** Hablamos de los PDF del servidor de radicación (Y:, `\\Prime`)
+  como `HUS555686.pdf`, sin HEV_, EPI_ ni FEV_.
+  - Sobre la glosa #5119 (COMPAÑIA MUNDIAL SOAT, HUS0000555686, SO0201), el
+    motor los dejaba como «OTRO» y el escrito salía «⛔ NO RADICAR TODAVÍA… hace
+    falta la historia clínica». Yesid, 03-11-2026: «el pdf trae la historia
+    clínica».
+  - A la pregunta de qué traen todos los que se llaman así, contestó: «Siempre
+    la historia».
+  - → *Sin preguntar:* el motor los cuenta como historia clínica, igual que un
+    HEV_. Con eso ya no sale el «NO RADICAR» por falta de historia.
+  - Vale solo con el número exacto: `HUS555686_ANEXO.pdf` o `HUS555686 (1).pdf`
+    siguen como «OTRO». Esa parte la propuso Claude.
+  - Completa MP-13 («Solo lo seguro»): este PDF pasa a ser el archivo propio de
+    la historia.
+  *(03-11-2026 · chat · `app/services/soportes_autodiscovery_service.py`,
+  `_clasificar_archivo`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
