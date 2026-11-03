@@ -106,6 +106,11 @@ _FORMULAS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "ausencia o inconsistencia",
         re.compile(
             r"\bAUSENCIA\s+(?:TOTAL,?\s*)?(?:PARCIAL\s+)?(?:O\s+INCONSISTENCIA\s+)?"
+            # 03-11-2026 (glosa #5119, MUNDIAL): «AUSENCIA TOTAL O PARCIAL,
+            # INCONSISTENCIA, ENMENDADURAS O ILEGIBILIDAD EN LA ORDEN Y/O
+            # FÓRMULA MÉDICA».
+            r"(?:O\s+PARCIAL,?\s+)?(?:INCONSISTENCIA,?\s+)?(?:(?:O\s+)?ENMENDADURAS?,?\s+)?"
+            r"(?:(?:O\s+)?ILEGIBILIDAD\s+)?"
             r"(?:DE|EN|DEL)\s+(?:LA\s+|EL\s+|LOS\s+|LAS\s+)?(?P<obj>.+?)" + _HASTA_AQUI,
             re.IGNORECASE | re.DOTALL,
         ),
@@ -295,9 +300,17 @@ def _nombra_el_producto(observacion: str, cabeza: str) -> list[str]:
 # Valor objetado: $ N - observación». Lo que va después del valor es lo que
 # escribió el auditor de la entidad; en la caja de conceptos sale con «⚠».
 _OBSERVACION = re.compile(
-    r"\bVALOR\s+OBJETADO\s*:\s*\$\s*\d[\d.,]*\s+[-–—]\s+(?P<obs>\S.*)$",
+    r"\bVALOR\s+OBJETADO\s*:\s*\$\s*\d[\d.,]*"
+    # La pantalla sigue con « - observación»; la importación del Excel de
+    # recepción (`componer_texto_desde_conceptos`) la pone en la línea de abajo,
+    # «Observación EPS: …» (03-11-2026, glosa #5119: sin esto, en todas las
+    # glosas del lote el motor tomaba la causal del catálogo como lo que pedía
+    # la entidad).
+    r"(?:\s+[-–—]\s+|[ \t]*\n[ \t]*OBSERVACI[ÓO]N\s+EPS\s*:\s*)(?P<obs>\S.*)$",
     re.IGNORECASE | re.DOTALL,
 )
+# El concepto siguiente del mismo lote («CONCEPTO 2: …»).
+_OTRO_CONCEPTO_DEL_LOTE = re.compile(r"\n\s*CONCEPTO\s+\d+\s*:", re.IGNORECASE)
 # El largo máximo de una observación: más que eso ya no es UNA observación, y
 # es también el tope con el que entra al prompt. Con 300 en el prompt, la del
 # CL0301 de la GL-4677 (330 letras) llegaba cortada justo antes de lo que
@@ -340,6 +353,9 @@ def observacion_de_la_entidad(texto_glosa: str) -> tuple[str, str]:
     texto = texto_glosa or ""
     m = _OBSERVACION.search(texto)
     if not m:
+        return "", ""
+    # Detrás viene otro concepto del lote: ya no es UNA observación.
+    if _OTRO_CONCEPTO_DEL_LOTE.search(m.group("obs")):
         return "", ""
     obs = _una_sola_copia(re.sub(r"\s+", " ", m.group("obs")).strip()).strip(" -–—.,;:")
     # Otro «Valor objetado» detrás es otro concepto pegado: ya no es UNA

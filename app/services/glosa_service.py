@@ -9419,7 +9419,25 @@ def _neutralizar_cups_sin_respaldo(
         _del_renglon = ""
     _materiales = [c for c in despojados if _RE_CODIGO_DE_MATERIAL.match(c)]
     _otro_material = [c for c in _materiales if c.upper() != _del_renglon]
-    _por_revisar = [c for c in despojados if c not in _materiales]
+    # 03-11-2026 (glosa #5119, COMPAÑIA MUNDIAL SOAT): el código SOAT con que la
+    # entidad glosó el renglón (39143, Decreto 2423 de 1996) tampoco lleva el
+    # aviso. Es el suyo y no es un CUPS: pedir «el CUPS real» y «cámbielo» manda
+    # a cambiar el código que la entidad reconoce. Queda como «código».
+    try:
+        from app.services.cups_soat_service import descripcion_soat as _desc_soat
+    except Exception:  # pragma: no cover - sin tabla, se avisa como siempre
+
+        def _desc_soat(_codigo: str) -> str:
+            return ""
+
+    def _soat_del_renglon(codigo: str) -> bool:
+        return (
+            bool(_codigo_renglon)
+            and _llano(codigo) == _llano(_codigo_renglon)
+            and bool(_desc_soat(codigo))
+        )
+
+    _por_revisar = [c for c in despojados if c not in _materiales and not _soat_del_renglon(c)]
     if despojados:
         logger.warning(
             f"[CUPS-SIN-RESPALDO] {len(despojados)} código(s) del expediente que NO están "
@@ -12220,7 +12238,11 @@ _VERBOS_DE_LECTURA = (
     r"EXPEDID[OA]\s+POR|"
     r"SE\s+ENCUENTRAN?\s+ADJUNT[OA]S?|OBRA\s+EN\s+EL\s+EXPEDIENTE|"
     # 03-11-2026 (SO0701): «… SE ENCUENTRA DILIGENCIADA … Y CONTIENE LA TRAZABILIDAD».
-    r"CONTIENEN?|SE\s+ENCUENTRAN?\s+DILIGENCIAD[OA]S?)\b"
+    r"CONTIENEN?|SE\s+ENCUENTRAN?\s+DILIGENCIAD[OA]S?|"
+    # 03-11-2026 (glosa #5119, SO0201 de MUNDIAL): «LA ORDEN MÉDICA SE ENCUENTRA
+    # INCORPORADA EN LA HISTORIA CLÍNICA APORTADA, FUE SUSCRITA POR EL MÉDICO
+    # TRATANTE…», sin la orden ni la historia en el expediente.
+    r"SE\s+ENCUENTRAN?\s+INCORPORAD[OA]S?|FUE(?:RON)?\s+SUSCRIT[OA]S?)\b"
 )
 
 # 02-09-2026 (caso 6). El modelo también «lee» un documento PONIÉNDOLO ANTES:
