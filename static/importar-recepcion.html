@@ -980,6 +980,48 @@ function duracionAprox(min){
   return 'unas ' + h + ' h' + (m ? ' ' + m + ' min' : '');
 }
 
+// 03-11-2026 (Yesid: «quiero rehacer estas glosas pero que no les llegue al
+// correo a ningun gestor»). Vuelve a escribir con la IA lo que escribió el lote,
+// con los arreglos del motor. Primero pregunta cuántas son; nunca manda correo.
+async function rehacerIA(id, btn){
+  const txt = btn.textContent;
+  btn.disabled = true;
+  try{
+    const rc = await fetch('/glosas/importar-recepcion/'+id+'/rehacer-ia', {headers:{'Authorization':'Bearer '+TOKEN}});
+    if(rc.status === 401){ sesionExpirada(); return; }
+    let c = {}; try{ c = await rc.json(); }catch(_e){}
+    if(!rc.ok){ alert('No se pudo consultar: ' + (c.detail || ('Error ' + rc.status))); return; }
+    if(!c.glosas){
+      alert('En la importación #' + id + ' no hay glosas escritas por la IA que se puedan rehacer. '
+        + 'No se rehacen las que ya tienen una decisión, las que un gestor trabajó ni las que esperan al gestor (las de más de $2 millones van en Analizar).');
+      return;
+    }
+    const msg = '¿Rehacer la IA en la importación #' + id + '?\n\n'
+      + 'Se vuelven a escribir ' + c.glosas + ' glosa(s) que escribió la IA y nadie ha tocado, con los arreglos más recientes del motor.\n'
+      + 'NO se manda correo a ningún gestor.\n'
+      + 'El escrito de hoy de cada una queda guardado en sus versiones.\n'
+      + 'Usa la IA y consume créditos. Puede tardar ' + duracionAprox(c.minutos_aprox) + '. Corre en segundo plano: puede cerrar esta página.';
+    if(!confirm(msg)) return;
+    btn.textContent = 'Enviando a la IA…';
+    const rr = await fetch('/glosas/importar-recepcion/'+id+'/rehacer-ia', {method:'POST', headers:{'Authorization':'Bearer '+TOKEN}});
+    if(rr.status === 401){ sesionExpirada(); return; }
+    let d = {}; try{ d = await rr.json(); }catch(_e){}
+    if(!rr.ok){
+      alert(rr.status === 403
+        ? 'Rehacer la IA de una importación lo hace coordinación o el administrador.'
+        : 'No se pudo rehacer la IA: ' + (d.detail || ('Error ' + rr.status)));
+      return;
+    }
+    alert('La IA está rehaciendo ' + (d.relanzadas||0) + ' glosa(s) de la importación #' + id + ', sin correo. Esta lista se actualiza sola mientras trabaja.');
+  }catch(e){
+    alert('Error de red al rehacer la IA: ' + e.message);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = txt;
+    cargarHistorial();
+  }
+}
+
 async function retomarIA(id, btn){
   const im = (window._historialPorId || {})[id];
   if(!im) return;
@@ -1165,6 +1207,9 @@ async function cargarHistorial(){
       const btnIA = ((im.por_retomar||0) > 0 && !im.lote_en_curso)
         ? `<button onclick="retomarIA(${im.id}, this)" style="background:var(--sinac-blue-700);color:#fff;border:0;border-radius:7px;padding:.45rem .9rem;font-weight:700;cursor:pointer;font-size:13px">🤖 Retomar la IA (${im.por_retomar} sin respuesta)</button>`
         : '';
+      const btnRehacer = (!im.lote_en_curso && (im.dictamenes_listos||0) > 0 && im.estado !== 'PROCESANDO')
+        ? `<button onclick="rehacerIA(${im.id}, this)" title="Vuelve a escribir con la IA lo que escribió el lote y nadie ha tocado, sin mandar correo" style="background:#fff;color:var(--sinac-blue-700);border:1px solid var(--sinac-blue-700);border-radius:7px;padding:.45rem .9rem;font-weight:700;cursor:pointer;font-size:13px">🔁 Rehacer la IA (sin correo)</button>`
+        : '';
       // 14-10-2026: el aviso de glosas sin respuesta se vuelve a pintar cada
       // vez que se rehace la lista (ver _avisosRadicable).
       const aviso = htmlAvisoRadicable(im.id);
@@ -1174,7 +1219,7 @@ async function cargarHistorial(){
           <span style="color:#6b7280">${esc(im.archivo_nombre||'recepcion.xlsx')} · ${im.total_glosas} glosa(s) · ${esc(im.usuario_email||'')}</span>
           ${iaInfo?'<br>'+iaInfo:''}
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${btnIA}${dl}${dlRad}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${btnIA}${btnRehacer}${dl}${dlRad}</div>
         ${aviso}
       </div>`;
     }).join('');
