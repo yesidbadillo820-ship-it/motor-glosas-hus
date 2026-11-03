@@ -209,7 +209,18 @@ def _clasificar_archivo(nombre: str) -> Optional[tuple[str, str]]:
         if "CUV" in n:
             return ("CUV", "cuv")
         return ("RIPS", TIPOS_SOPORTE["RIPS"])
+    # 03-11-2026 (glosa #5119, MUNDIAL SOAT): el PDF que el servidor nombra SOLO
+    # con el número de la factura —`HUS555686.pdf`— es la historia clínica.
+    # Yesid: «el pdf trae la historia clínica», y sobre todos los que se llaman
+    # así, «Siempre la historia» (MG-18 de docs/DECISIONES_DEL_AUDITOR.md). Antes
+    # quedaba «otro» y el escrito salía «NO RADICAR: falta la historia clínica»
+    # con la historia adentro. Solo con el número exacto: otro nombre no.
+    if _RE_SOLO_LA_FACTURA_PDF.fullmatch(n):
+        return ("HEV", TIPOS_SOPORTE["HEV"])
     return None
+
+
+_RE_SOLO_LA_FACTURA_PDF = re.compile(r"HUS\d{4,12}\.PDF")
 
 
 # Carpetas del servidor que NO son una EPS: son pasos del archivado.
