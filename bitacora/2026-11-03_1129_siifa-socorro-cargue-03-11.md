@@ -41,6 +41,34 @@ carpeta de trabajo del chat.
 | Trabajado por archivo | 6.657 | 6.960 |
 | Glosas distintas | 4.650 | 4.953 |
 
+**El informe con el valor a cobrar (03-11).** El auditor mandó una copia del
+informe que él había recortado, y pidió: «sacame el informe con estas nuevas
+entonces y valores y previos sabiendo que el item se cobra a 20 pesos y vamos
+a cobrar los 3.852». Se entregó
+`INFORME_CARGUES_SIIFA_Y_COBRO_OCTUBRE_2026.docx`, con el membrete de SINAC y
+8 páginas. Tiene una sección nueva, «Valor a cobrar»:
+
+| Clínica | Ítems | Valor a cobrar |
+|---|---|---|
+| Socorro | 3.715 | $74.300 |
+| Guane | 126 | $2.520 |
+| Girón | 11 | $220 |
+| **Total** | **3.852** | **$77.040** |
+
+- **Lo previo:** 3.475 ítems ($69.500) ya iban en la cuenta de octubre del 23-10.
+  El informe dice que esta lo reemplaza y que no se presentan las dos.
+- **Lo nuevo desde el 23-10:** 377 ítems ($7.540).
+- **617 ya iban en la cuenta de septiembre** (91 de Guane y 526 de Socorro).
+  Van también aquí por decisión del auditor del 23-10, y el informe lo dice.
+- **Las 377 nuevas se cobran sin verificación.** El informe también lo dice.
+
+La copia del auditor traía cambios que no se pasaron, porque no cuadran con
+los datos:
+- en Guane, «29 + 60» glosas de EPS SURA, cuando el archivo trae 29;
+- en el cargue del 06-10, «93 glosas», cuando son 92 glosas y 1 devolución;
+- se quitaban la nota de que las 222 de SANITAS son las mismas en los dos
+  archivos de Socorro y la columna de lo revisado otra vez.
+
 #### PENDIENTE
 - Cargar las 303 de Socorro (piloto 34449830 primero) y verificarlas.
 - Las pantallas del cargue y de la verificación de lo que el informe todavía
