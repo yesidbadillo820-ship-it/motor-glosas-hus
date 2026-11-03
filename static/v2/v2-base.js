@@ -750,6 +750,7 @@
     { id: 'expediente', t: 'Expediente', ico: 'buscar', quien: 'coord' },
     { id: 'malla', t: 'Malla contractual', ico: 'contratos', gestor: true },
     { id: 'automatizacion', t: 'Automatización', ico: 'regenerar', gestor: true },
+    { id: 'radicar-entidades', t: 'Radicación ante entidades', ico: 'enviar', gestor: true, propia: true },
     { id: 'radicar', t: 'Radicar en portales', ico: 'enviar', gestor: true },
     { id: 'mando', t: 'Mando ejecutivo', ico: 'informes', quien: 'coord' },
     { id: 'dashboard', t: 'Tablero', ico: 'informes' },

@@ -983,3 +983,13 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
   .main-layout, .workspace { overflow: visible; display: block; }
   body { background: #fff; color: #000; }
 }
+
+/* Radicación ante entidades, R1 (03-11-2026). */
+.rd-modo { display: inline-block; font-size: .78rem; font-weight: 600; padding: 2px 8px; border-radius: var(--r-sm); background: var(--bg-subtle); color: var(--text2); border: 1px solid var(--border); }
+.rd-modo-robot { border-color: #16a34a; }
+.rd-modo-persona, .rd-modo-portal { border-color: #ca8a04; }
+.rd-modo-correo { border-color: #2563eb; }
+.rd-modo-sin_definir { border-color: #dc2626; }
+.rd-donde { font-size: .78rem; margin-top: 2px; word-break: break-word; }
+.rd-chequeo { list-style: none; padding: 0; margin: 10px 0; font-size: .9rem; }
+.rd-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
