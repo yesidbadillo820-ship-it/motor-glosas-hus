@@ -161,6 +161,32 @@ def validar_soat_para_cups(cups: str | None, soat: str | None) -> bool:
     return False
 
 
+@lru_cache(maxsize=1)
+def _soat_a_descripcion() -> dict[str, str]:
+    """Índice inverso de la misma tabla: código SOAT → su descripción."""
+    salida: dict[str, str] = {}
+    for mapeos in _cargar().get("cups_a_soat", {}).values():
+        for m in mapeos:
+            if _es_marca_sin_homologacion(m):
+                continue
+            codigo = str(m.get("soat") or "").strip().upper().lstrip("0")
+            if codigo and codigo not in salida:
+                salida[codigo] = str(m.get("desc_soat") or "").strip()
+    return salida
+
+
+def descripcion_soat(codigo: str | None) -> str:
+    """La descripción del código SOAT (Decreto 2423 de 1996) en la tabla oficial,
+    o «» si la tabla no lo trae.
+
+    03-11-2026 (glosa #5119, COMPAÑIA MUNDIAL SOAT): el 39143 con que la
+    entidad glosó el renglón es un código SOAT —«CONSULTA AMBULATORIA DE
+    MEDICINA ESPECIALIZADA»—, no un CUPS mal escrito.
+    """
+    base = str(codigo or "").strip().upper().lstrip("0")
+    return _soat_a_descripcion().get(base, "") if base else ""
+
+
 def descripcion_cups(cups: str | None) -> str:
     """Devuelve la descripción del procedimiento CUPS (la del primer mapeo).
 

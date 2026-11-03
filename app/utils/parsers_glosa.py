@@ -966,6 +966,27 @@ _RENGLON_DEL_CONCEPTO = re.compile(
     re.IGNORECASE,
 )
 
+# 03-11-2026 (glosa #5119, COMPAÑIA MUNDIAL SOAT, SO0201). El mismo renglón como
+# lo guarda la importación del Excel de recepción
+# (`recepcion_service.componer_texto_desde_conceptos`), en su propia línea:
+# «Servicio/CUPS: 39143 — CONSULTA DE CONTROL…». Sin leerlo, el extractor se
+# quedó con el primer número de seis cifras del texto, el 731101 de la línea
+# «Centro de costo:», y el escrito salió «Servicio objetado: CONSULTA EXTERNA
+# ESPECIALIZADA CÓDIGO 731101».
+_RENGLON_DEL_LOTE = re.compile(
+    r"^[ \t]*SERVICIO/CUPS[ \t]*:[ \t]*"
+    r"(?P<codigo>(?=[A-Z0-9.\-]*\d)[A-Z0-9][A-Z0-9.\-]{1,24})[ \t]+[-–—][ \t]+"
+    r"(?P<descripcion>[^\n]{3,200}?)[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+# La línea del centro de costo de ese mismo texto («Centro de costo: 731101 -
+# CONSULTA EXTERNA ESPECIALIZADA»): su número nunca es el del servicio.
+_CENTRO_DE_COSTO_DEL_LOTE = re.compile(
+    r"^[ \t]*CENTRO[ \t]+DE[ \t]+COSTO[ \t]*:[ \t]*(?P<codigo>[A-Z0-9]+)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
 # Fila pegada de Excel (columnas por tabulador). El CUPS va en la columna que
 # tiene forma de CUPS y está en la secuencia «código → nombre del servicio (en
 # mayúsculas) → valor». Así se distingue el CUPS real del consecutivo/factura
@@ -999,7 +1020,8 @@ def _servicio_del_renglon_del_concepto(texto_glosa: str, cups: str = "") -> tupl
     """
     renglones = [
         (m.group("codigo").strip(), m.group("descripcion").strip(" .,;:–—-"))
-        for m in _RENGLON_DEL_CONCEPTO.finditer(texto_glosa or "")
+        for patron in (_RENGLON_DEL_CONCEPTO, _RENGLON_DEL_LOTE)
+        for m in patron.finditer(texto_glosa or "")
     ]
     if len(renglones) == 1:
         return renglones[0]
@@ -1105,6 +1127,10 @@ def _extraer_cups_servicio(
     compuestos_en_texto = [
         c.upper() for c in CODIGOS_COMPUESTOS.findall(f"{texto_glosa or ''} {contexto_pdf or ''}")
     ]
+    # 03-11-2026 (glosa #5119): el centro de costo del lote no es un servicio.
+    centros_de_costo = {
+        m.group("codigo").upper() for m in _CENTRO_DE_COSTO_DEL_LOTE.finditer(texto_glosa or "")
+    }
 
     # Ronda 30: montos del formulario (valor objetado/aceptado) que NUNCA
     # deben confundirse con un CUPS. En glosas sin CUPS explícito, un valor
@@ -1174,6 +1200,9 @@ def _extraer_cups_servicio(
         # ("04958" ⊂ "S-13-1-03-1-04958"). El token completo sí puede serlo
         # —hay CUPS con sufijo del HUS—, lo que se descarta es el fragmento.
         if any(tu != c and tu in c for c in compuestos_en_texto):
+            return False
+        # (f) el centro de costo de la línea «Centro de costo:» del lote
+        if tu in centros_de_costo:
             return False
         # Debe tener al menos 4 dígitos (CUPS reales son 4-8 dígitos)
         digitos = sum(1 for c in token if c.isdigit())
