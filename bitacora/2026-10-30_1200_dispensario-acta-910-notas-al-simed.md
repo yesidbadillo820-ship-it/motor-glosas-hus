@@ -40,15 +40,29 @@ solo comando los pasos 1 a 4 de DS-23 para las notas de un acta:
 Las listas quedan en la carpeta y en la lista que lee `cargar_soportes_simed.py`.
 No se probó con PowerShell: aquí no se pudo instalar.
 
+**Primera corrida en el PC (03-11-2026, PR #1048 fusionado).** El bot leyó
+el acta y los 6 PDF:
+- Las notas reales son las 306287, 337384, 337388, 337389, 337442 y 337443.
+  Los números del acta (248222, 277060…) eran el número interno del CRRP,
+  como se sospechaba (DS-25).
+- **Ninguna quedó lista**, así que no se subió nada.
+- **Las 5 de octubre** salieron CUV_RECHAZADO con RVG01 «Execution Timeout
+  Expired». Es una falla del validador, no de los RIPS (DS-24). Se le redactó
+  a Yesid el correo para SISTEMAS: que las vuelvan a validar sin corregir nada.
+- **La 306287 (la 248222 de abril, HUS0000486731)** salió SIN_RIPS: su
+  carpeta del share no tiene un RIPS legible. Se le pidió el listado de esa
+  carpeta.
+
 #### PENDIENTE
-- Que Yesid fusione el PR del bot, corra el autodespliegue y pegue la salida
-  del comando de las notas.
-- Después, el piloto en «Facturas Conciliadas» con la nota de menor valor, y
-  luego las demás.
+- Que SISTEMAS revalide las 5 notas de octubre.
+- Ver qué tiene la carpeta de la 306287 en el share. Sigue abierto si esa
+  nota de abril va en «Facturas Conciliadas» o si ya quedó cargada en abril
+  con el trámite inicial: lo decide Yesid.
 
 #### LO QUE SIGUE
-- Leer el reporte. Si alguna sale VALOR_NO_CUADRA, CUV_RECHAZADO o
-  SIN_NOTA_EN_SHARE, se le dice qué hacer con ella antes de subir las demás.
+- Cuando SISTEMAS avise, volver a correr el mismo comando del bot, que no
+  repite nada. Con las notas en LISTA: el piloto en «Facturas Conciliadas»
+  con la de menor valor, y luego las demás con la lista.
 
 #### CHANGELOG
 - `tools/notas_acta_dispensario.py` (nuevo): toma el acta, los PDF y el share,
