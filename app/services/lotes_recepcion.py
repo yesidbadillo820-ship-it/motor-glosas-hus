@@ -566,7 +566,8 @@ async def _correr_lote_retomado(
                 glosa_ids, excel_original, resumen, ids_ia=ids_ia, rec_id=rec_id
             )
         else:
-            await ar.procesar_lote(ids_ia, rehacer=rehacer)
+            # Sin «rehacer», la misma llamada de siempre.
+            await (ar.procesar_lote(ids_ia, rehacer=True) if rehacer else ar.procesar_lote(ids_ia))
     except Exception as e:
         logger.error(
             f"[RECEPCION] el lote retomado de rec_id={rec_id} falló: {type(e).__name__}: {e}",
