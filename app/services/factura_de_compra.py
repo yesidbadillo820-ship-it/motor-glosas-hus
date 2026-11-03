@@ -816,7 +816,10 @@ def le_toca(texto_glosa: str) -> bool:
     Con uno solo que no lo sea, el texto del 17-09 no contesta toda la glosa: la
     escribe la IA, o el gestor, como antes.
     """
-    renglones = renglones_de_la_glosa(texto_glosa)
+    return _todos_le_tocan(renglones_de_la_glosa(texto_glosa))
+
+
+def _todos_le_tocan(renglones: list[dict[str, Any]]) -> bool:
     return bool(
         renglones
         and len(renglones) <= MAX_RENGLONES
@@ -826,6 +829,52 @@ def le_toca(texto_glosa: str) -> bool:
             for r in renglones
         )
     )
+
+
+def respuesta_para_el_codigo(
+    texto_glosa: str,
+    codigo: str,
+    fecha: Any = None,
+    numero_factura: str | None = None,
+    fecha_limite: Any = None,
+) -> dict[str, Any] | None:
+    """La sección de UN código en una glosa con varias causales (03-11-2026).
+
+    La HUS0000570417 y la HUS0000569605 traen un TA0301 junto a los SO4201: la
+    glosa entera no le toca al texto del 17-09, pero la sección del SO4201 sí,
+    si todos sus renglones echan de menos la factura de compra.
+    """
+    renglones = [
+        r for r in renglones_de_la_glosa(texto_glosa) if r["causal"] == (codigo or "").upper()
+    ]
+    if not _todos_le_tocan(renglones):
+        return None
+    return _respuesta_de_renglones(renglones, fecha, numero_factura, fecha_limite)
+
+
+def avisos_del_texto(respuesta: dict[str, Any] | None) -> str:
+    """Los avisos que dejan el escrito NO LISTO, con las palabras de siempre
+    (`marcas_de_bloqueo`): lo que la entidad pidió y el texto no contesta, el
+    dato que falta y lo que hay que confirmar."""
+    from html import escape
+
+    if not respuesta:
+        return ""
+    avisos = []
+    if respuesta.get("no_contesta"):
+        avisos.append(
+            "⛔ EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ: la entidad objeta además "
+            + "; ".join(f"«{escape(x)}»" for x in respuesta["no_contesta"])
+            + ", y el texto del 17-09 no lo contesta. Contéstelo antes de radicar: en "
+            "auditoría, callar sobre un concepto es aceptarlo."
+        )
+    if respuesta.get("faltan"):
+        avisos.append(
+            "⚠ FALTA UN DATO PARA EL TEXTO DE FACTURA DE COMPRA: " + " ".join(respuesta["faltan"])
+        )
+    if respuesta.get("confirmar"):
+        avisos.append("⛔ CONFIRME ESTE DATO ANTES DE RADICAR: " + " ".join(respuesta["confirmar"]))
+    return "\n\n".join(avisos)
 
 
 def respuesta_para_el_motor(
@@ -865,6 +914,16 @@ def respuesta_para_el_motor(
     renglones = renglones_de_la_glosa(texto_glosa)
     if not renglones or not le_toca(texto_glosa):
         return None
+    return _respuesta_de_renglones(renglones, fecha, numero_factura, fecha_limite)
+
+
+def _respuesta_de_renglones(
+    renglones: list[dict[str, Any]],
+    fecha: Any,
+    numero_factura: str | None,
+    fecha_limite: Any,
+) -> dict[str, Any] | None:
+    """El texto del 17-09 para estos renglones (ver `respuesta_para_el_motor`)."""
     # La misma lectura de fechas del anexo tarifario: date, ISO o dd/mm/aaaa.
     dia = maos._a_fecha(fecha)
     tope = maos._a_fecha(fecha_limite)

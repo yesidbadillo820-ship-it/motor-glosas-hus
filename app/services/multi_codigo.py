@@ -1075,6 +1075,26 @@ async def _generar_seccion_codigo(
     return _wrap_seccion_html(codigo, texto, nota_qg)
 
 
+def _seccion_de_factura_de_compra(
+    codigo: str, texto_glosa: str, fecha, numero_factura, fecha_limite
+) -> str | None:
+    """La sección del texto del 17-09 con sus avisos de NO LISTO, o None."""
+    from html import escape
+
+    try:
+        from app.services import factura_de_compra as fdc
+
+        r = fdc.respuesta_para_el_codigo(texto_glosa, codigo, fecha, numero_factura, fecha_limite)
+    except Exception as e:  # noqa: BLE001 — sin el texto fijo, escribe la IA como antes
+        logger.warning(f"[MULTI-CODIGO] {codigo}: texto de factura de compra no evaluado: {e}")
+        return None
+    if not r or not r.get("argumento"):
+        return None
+    avisos = fdc.avisos_del_texto(r)
+    logger.info(f"[MULTI-CODIGO] {codigo}: texto del 17-09 ({r.get('tipo')}), sin la IA")
+    return _wrap_seccion_html(codigo, escape(r["argumento"]) + ("\n\n" + avisos if avisos else ""))
+
+
 async def generar_secciones_adicionales(
     *,
     servicio,
@@ -1094,8 +1114,15 @@ async def generar_secciones_adicionales(
     proveedores_disponibles: set[str] | None = None,
     con_regla_del_auditor: bool = False,
     fecha_hecho=None,
+    fecha_del_anexo=None,
+    fecha_limite=None,
 ) -> tuple[str, list[str]]:
     """Genera las secciones HTML de todos los códigos adicionales.
+
+    03-11-2026: la sección de un código cuyos renglones echan TODOS de menos la
+    factura de compra la escribe el motor con el texto del 17-09
+    (`factura_de_compra.respuesta_para_el_codigo`), no la IA. `fecha_del_anexo`
+    y `fecha_limite` son las mismas que usa el dictamen principal para ese texto.
 
     Returns:
         (html_concatenado_de_secciones, codigos_fallidos). Un fallo en un
@@ -1106,6 +1133,12 @@ async def generar_secciones_adicionales(
     secciones: list[str] = []
     fallidos: list[str] = []
     for codigo in codigos:
+        fija = _seccion_de_factura_de_compra(
+            codigo, texto_glosa, fecha_del_anexo, numero_factura, fecha_limite
+        )
+        if fija:
+            secciones.append(fija)
+            continue
         try:
             seccion = await _generar_seccion_codigo(
                 servicio=servicio,

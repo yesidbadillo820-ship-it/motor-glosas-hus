@@ -19766,6 +19766,9 @@ class GlosaService:
                     # código principal; sin ella la sección decidía el contrato
                     # con la fecha de hoy.
                     fecha_hecho=_fecha_servicio,
+                    # 03-11-2026: las del texto del 17-09 de la factura de compra.
+                    fecha_del_anexo=locals().get("_fecha_del_anexo"),
+                    fecha_limite=locals().get("_fecha_limite"),
                     proveedores_disponibles={
                         p
                         for p, k in [
@@ -21095,26 +21098,12 @@ class GlosaService:
                     _faltan_fc = list(_fijo_compra.get("faltan") or [])
                     _confirmar_fc = list(_fijo_compra.get("confirmar") or [])
                     _no_contesta_fc = list(_fijo_compra.get("no_contesta") or [])
-                    if _no_contesta_fc:
-                        # Es texto de la entidad: va escapado, como en el freno.
-                        from html import escape as _esc_html
+                    # Las mismas frases que lleva la sección de un código (`avisos_del_texto`).
+                    from app.services.factura_de_compra import avisos_del_texto
 
-                        dictamen = dictamen.rstrip() + (
-                            "\n\n⛔ EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ: la entidad "
-                            "objeta además "
-                            + "; ".join(f"«{_esc_html(x)}»" for x in _no_contesta_fc)
-                            + ", y el texto del 17-09 no lo contesta. Contéstelo antes de "
-                            "radicar: en auditoría, callar sobre un concepto es aceptarlo."
-                        )
-                    if _faltan_fc:
-                        dictamen = dictamen.rstrip() + (
-                            "\n\n⚠ FALTA UN DATO PARA EL TEXTO DE FACTURA DE COMPRA: "
-                            + " ".join(_faltan_fc)
-                        )
-                    if _confirmar_fc:
-                        dictamen = dictamen.rstrip() + (
-                            "\n\n⛔ CONFIRME ESTE DATO ANTES DE RADICAR: " + " ".join(_confirmar_fc)
-                        )
+                    _avisos_fc = avisos_del_texto(_fijo_compra)
+                    if _avisos_fc:
+                        dictamen = dictamen.rstrip() + "\n\n" + _avisos_fc
                     if _faltan_fc or _confirmar_fc or _no_contesta_fc:
                         _correcciones.append(
                             "OJO: el texto del 17-09 necesita algo que el motor no tiene "

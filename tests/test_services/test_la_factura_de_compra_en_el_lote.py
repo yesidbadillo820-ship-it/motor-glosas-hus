@@ -168,3 +168,69 @@ async def test_el_lote_lo_escribe_el_motor_sin_la_ia(monkeypatch, eps):
     dictamen = resultado.dictamen or ""
     assert "FMO01643" in dictamen and "EL NUMERAL 2.8" in dictamen
     assert resultado.no_exigibles_contestados == [fc.NO_EXIGIBLE_FACTURA]
+
+
+# ── Con otras causales en la misma glosa (03-11-2026, en el PC) ───────────
+# Las dos facturas reales traen además un renglón TA0301 (la HUS0000570417, una
+# terapia física). Con eso `le_toca` era falso y la sección SO4201 la escribía
+# la IA: citó la Res. 194 en vez de la 100, «SOAT PLENO» y una interconsulta.
+TERAPIA = (
+    "TA0301",
+    "931001H1",
+    "TERAPIA FISICA INTEGRAL",
+    90813,
+    "TA0301 TARIFAS-HONORARIOS PROFESIONALES EN PROCEDIMIENTOS - LOS CARGOS POR HONORARIOS: "
+    "SE OBJETA MVC EN PROCEDIMIENTO DE APOYO TERAPEUTICO TERAPIA FISICA FACTURADO A TARIFAS "
+    "PROPIAS NO ACEPTADO EN ATENCION SIN CONTRATO$90813",
+)
+
+
+class TestConOtrasCausales:
+    def test_la_glosa_entera_no_le_toca(self):
+        assert not fc.le_toca(_lote(TERAPIA, INSERTO, BASE))
+
+    def test_la_seccion_del_so4201_si(self):
+        r = fc.respuesta_para_el_codigo(_lote(TERAPIA, INSERTO, BASE).upper(), "SO4201", SERVICIO)
+        assert r and "FMO01645" in r["argumento"] and "FMO01644" in r["argumento"]
+        assert "931001H1" not in r["argumento"] and "TERAPIA" not in r["argumento"]
+        assert r["argumento"].endswith(
+            "SE SOLICITA LA CONCILIACIÓN Y EL PAGO DE $1.235.220 RETENIDOS."
+        )
+
+    def test_la_del_ta0301_no(self):
+        assert fc.respuesta_para_el_codigo(_lote(TERAPIA, INSERTO), "TA0301", SERVICIO) is None
+
+    def test_lo_que_hay_que_confirmar_va_dentro_de_la_seccion(self):
+        siete = ("SO4201", "FMO00488", "TORNILLO CORTICAL AUTORROSCANTE", 223860, _obs(223860))
+        r = fc.respuesta_para_el_codigo(_lote(TERAPIA, siete), "SO4201", SERVICIO)
+        assert "⛔ CONFIRME ESTE DATO ANTES DE RADICAR" in fc.avisos_del_texto(r)
+
+
+@pytest.mark.asyncio
+async def test_la_seccion_adicional_la_escribe_el_motor(monkeypatch):
+    from app.services import multi_codigo as mc
+
+    async def no_la_ia(**kw):
+        raise AssertionError("la sección SO4201 no se le pide a la IA")
+
+    monkeypatch.setattr(mc, "_generar_seccion_codigo", no_la_ia)
+    secciones, fallidos = await mc.generar_secciones_adicionales(
+        servicio=None,
+        codigos=["SO4201"],
+        codigo_principal="TA0301",
+        todos_los_codigos=["TA0301", "SO4201"],
+        texto_glosa=_lote(TERAPIA, INSERTO, BASE).upper(),
+        eps="DISPENSARIO MEDICO",
+        valor_objetado="1326033",
+        contexto_pdf="",
+        numero_factura="HUS0000570417",
+        numero_radicado=None,
+        dias_habiles=None,
+        es_extemporanea=False,
+        es_ratificacion=False,
+        tono="conciliador",
+        fecha_hecho=None,
+        fecha_del_anexo=SERVICIO,
+    )
+    assert not fallidos
+    assert "FMO01644" in secciones and "EL NUMERAL 2.8" in secciones
