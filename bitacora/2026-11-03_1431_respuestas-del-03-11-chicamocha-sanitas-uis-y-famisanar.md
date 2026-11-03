@@ -71,24 +71,62 @@ GLOSAS (GI-GR-DEV)`.
 - **El formato viejo del GI** trae «se dará por levantada la objeción» y cita
   la Res. 3047 de 2008, que está derogada. En los documentos nuevos no va.
 
+**Segunda vuelta (03-11, tarde): con lo que trajo el comando.** Yesid subió
+`TRABAJO GLOSAS 03-11-2026.zip`. El comando corrió en 141 segundos y revisó
+85.381 archivos de recepción.
+- **Detalle de DGH:** las 8 objeciones salieron con sus 34 columnas y su Oid.
+  Los conceptos y los valores son los de las entregas.
+- **Chicamocha:** se le responde a `serviciosadscritos@clinicachicamocha.com`,
+  desde `radicadevoluciones@sinacsc.com`, según las GI-19-5314 y GI-22-5049.
+- **Se redactaron los 116 conceptos.** Todos van con RE9901 y aceptado 0, y en
+  cada uno queda lo que el auditor debe verificar.
+  - **HUS0000557819 (SANITAS):** SO3601, toda la factura, porque falta la
+    superación del tope SOAT. Se respondió con la regla que el motor ya tenía:
+    Decreto 780 de 2016 (SOAT, después ADRES, después EPS), y el hospital aporta
+    la factura al SOAT y el certificado de agotamiento. Las objeciones
+    adicionales (oxígeno, terapias, órtesis, férula y otras) se contestan una
+    por una.
+  - **FAMISANAR (39 conceptos):** las tarifas propias del hospital se comprobaron
+    con `app/data/tarifas_propias_hus.json.gz`. La colonoscopia no cuadra: se
+    facturó en $2.199.800 y la tarifa propia es $1.760.000.
+  - **UIS:** reconoce exactamente el SOAT UVB 2026 pleno. Se comprobó con
+    `soat_uvb_2026.json.gz` (Circular 047 de 2025, UVB $12.110). Si no hay
+    contrato, UIS tiene fundamento, y eso lo decide Yesid.
+- **Se armaron:**
+  - los 3 MASIVO para el Ing. (SANITAS 66 conceptos, UIS 11 y FAMISANAR 39),
+    con `escribir` y `comprobar` de `tools/masivo_tramites_dgh.py`, que
+    salieron OK, y el correo para el Ing. (CO-30);
+  - los archivos de SANITAS con la respuesta:
+    - la inicial, con 70 renglones;
+    - la ratificada de la HUS552338, con las columnas ACEPTO, NO ACPETO y
+      OBSERVACION;
+    - la ratificada del 29-10 de la HUS554623;
+  - los GI-33-5664 y GI-33-5665, el GR-33-2276 con la referencia a la carta
+    7388 de UIS, los correos y el LEEME en versión 2.
+- **Lo que no cuadra:**
+  - la carta 7388 de UIS suma $219.700, y en DGH quedó por $207.300: falta la
+    LDL (903817, $12.500) y los triglicéridos quedaron en $7.200, cuando UIS dice
+    $7.100;
+  - la ratificada de SANITAS del 29-10 de la HUS554623 ($278.300) no está en
+    DGH;
+  - la del 23-10, que sí está en DGH (3 PCR), no apareció como archivo en
+    recepción.
+
 #### PENDIENTE
-- Que Yesid corra el comando y suba `TRABAJO GLOSAS 03-11-2026.zip`. El
-  `DETALLE_DGH_03112026.xlsx` se puede subir apenas diga «PASO 1 LISTO».
-- Con el detalle:
-  - las respuestas de la HUS0000557819 (60 conceptos) y de las 4 de FAMISANAR
-    (39 conceptos);
-  - los GI-33-5664 y GI-33-5665;
-  - el MASIVO para el Ing. con todos los conceptos (CO-26), si Yesid prefiere
-    que no los cargue a mano;
-  - el archivo de SANITAS con la respuesta.
-- El correo de glosas de Chicamocha. La ficha solo tiene el de radicación.
-- Que Yesid revise los borradores de las ratificadas y decida si acepta algo.
-  Si acepta, va RE9702 con el valor y se rehace el GR.
-- Aclarar los $278.300 de la HUS0000554623.
+- Lo que decide Yesid:
+  - si acepta algo; sobre todo UIS (SOAT UVB pleno, sin contrato) y la
+    HUS557569 (control o primera vez);
+  - si carga a mano o por el MASIVO del Ing.
+- Conseguir la factura al SOAT y el certificado de agotamiento de la
+  HUS557819: sin eso, la respuesta no se sostiene.
+- Que recepción registre en DGH la LDL de UIS y la ratificada del 29-10 de la
+  HUS554623. Después, rehacer el GR de UIS con $219.700 y dar un GR a la del
+  29-10.
+- Después de enviar, guardar el PDF de cada correo en su carpeta y subirlo a DGH como evidencia (OT-10).
 
 #### LO QUE SIGUE
-- Las respuestas de las iniciales que vencen hoy (HUS0000557819 y HUS0000557569)
-  apenas llegue el detalle.
+- Con lo que decida Yesid (aceptar o no, a mano o MASIVO), rehacer solo lo que
+  cambie: el GI o GR, el MASIVO y el archivo de SANITAS.
 - Si partir el reporte de DGH por factura se vuelve a pedir, proponerle a Yesid
   volverlo un bot con su prueba (`tools/partir_tramites_dgh.py`). Hoy el script
   vive solo en el chat.
