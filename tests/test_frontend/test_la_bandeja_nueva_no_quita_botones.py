@@ -58,3 +58,17 @@ def test_eliminar_y_reasignar_solo_para_coordinacion():
     bloque = BANDEJA[BANDEJA.index("function accionesDe(") :][:2600]
     coord = bloque[bloque.index("if (coord) {") :]
     assert "'reasignar'" in coord[:400] and "'eliminar'" in coord[:400]
+
+
+def test_el_escrito_sale_con_su_formato_en_la_ficha():
+    """30-10-2026. En párrafos de texto la tabla de arriba del escrito (código,
+    valor, código de respuesta) quedaba partida renglón por renglón. Yesid:
+    «se daño el escrito vea comos sale todo feo». El escrito va con su formato,
+    en un marco donde no corre nada de lo que traiga (sin «allow-scripts»), y
+    con el escrito guardado que manda el motor (el de la glosa, sus conceptos
+    o su última versión)."""
+    assert '<iframe class="v2-escrito" id="fx-escrito"' in BANDEJA
+    sandbox = re.findall(r'sandbox="([^"]*)"', BANDEJA)
+    assert sandbox == ["allow-same-origin"], sandbox
+    assert "f.escrito.html + '</body></html>'" in BANDEJA
+    assert "f.escrito.parrafos.map(" not in BANDEJA

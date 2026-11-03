@@ -696,12 +696,8 @@ body.dark .bj-fila.bj-elegida { background: #172554; }
 .fx-normas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .fx-norma { font-size: .79rem; padding: 2px 8px; border-radius: var(--r-sm); background: #ede9fe; color: #5b21b6; border: 1px solid #ddd6fe; }
 body.dark .fx-norma { background: rgba(139, 92, 246, .16); color: #c4b5fd; border-color: rgba(196, 181, 253, .3); }
-/* 30-10-2026: el escrito guardado, en párrafos (antes un marco que salía vacío).
-   Es el papel que se radica: va en blanco también en modo oscuro. */
-.v2-escrito { width: 100%; max-height: 560px; overflow: auto; border: 1px solid var(--border); border-radius: var(--r); background: #fff;
-  color: #131b2e; padding: 14px 18px; font-family: Arial, Helvetica, sans-serif; font-size: 13px; line-height: 1.55; }
-.v2-escrito p { margin: 0 0 .65em; }
-.v2-escrito:focus-visible { outline: 2px solid var(--st-azul-vivo); outline-offset: 2px; }
+/* El escrito guardado, con su formato, en un marco que toma su alto (30-10-2026). */
+.v2-escrito { display: block; width: 100%; min-height: 420px; border: 1px solid var(--border); border-radius: var(--r); background: #fff; }
 .fx-escrito-fuente, .fx-origen { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0 10px; font-size: .86rem; color: var(--text2); line-height: 1.45; }
 .fx-escrito-fuente > [data-icono], .fx-origen > [data-icono] { width: 16px; height: 16px; flex: none; color: var(--st-ambar); margin-top: 2px; }
 /* Calificar en lote, sin IA (30-10-2026). */
