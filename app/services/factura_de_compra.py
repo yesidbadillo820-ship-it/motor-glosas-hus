@@ -200,11 +200,45 @@ _LO_QUE_EL_TEXTO_EXPLICA = tuple(
         r"(?:\s+POR\s+SANIDAD\s+MILITAR)?",
         r"\bPARA\s+SU\s+RESPECTIVO\s+COBRO\b",
         r"\bDEL\s+PROVEEDOR\b|\bDE\s+(?:LA\s+)?CASA\s+COMERCIAL\b",
+        # Lote del 03-11-2026 (HUS0000570417, HUS0000569605): «SE OBJETA INSUMOS
+        # DE MOT SIN SOPORTE DE FACTURA DE COMPRA NO SE RECONOCE PRECIO
+        # INSTITUCIONAL EN ATENCION SIN CONTRATO SE RECONOCERA VALOR FACTURA
+        # OBJETANDO EL 30% DEL VALOR PRESENTADO QUE DE NO PRESENTARSE SERA
+        # OBJECCION TOTAL». El precio institucional lo contesta el anexo (o el
+        # acto de Costos), y el «sin contrato» lo mira además
+        # `lo_que_el_texto_no_contesta`, que sabe si el escrito lo contesta.
+        r"\bINSUMOS?\s+DE\s+(?:MOT|QUI\w*RGICOS?)\b",
+        r"\bNO\s+SE\s+RECONOCE\s+(?:EL\s+)?PRECIO\s+INSTITUCIONAL\s+EN\s+ATENCI[ÓO]N"
+        r"\s+SIN\s+CONTRATO\b",
+        r"\bSE\s+RECONOCER[ÁA]\s+(?:EL\s+)?VALOR\s+(?:DE\s+LA\s+)?FACTURA\s+OBJETANDO\b",
+        r"\bDEL\s+VALOR\s+PRESENTADO\b",
+        r"\bQUE\s+DE\s+NO\s+PRESENTARSE\s+SER[ÁA]\s+OBJECC?I[ÓO]N\s+TOTAL\b",
     )
 )
 _PALABRAS_VACIAS = frozenset(
     "DE LA EL LOS LAS DEL AL Y O E A EN CON POR PARA SU SUS UN UNA".split()
 )
+
+
+# Lo que el DGH le pega a la observación y que no es lo que objeta la entidad
+# (lote del 03-11-2026): el nombre de la causal al comienzo —«SO4201
+# SOPORTES-LISTA DE PRECIOS - EXISTE AUSENCIA TOTAL PARCIAL O INCONSISTENCIA DE
+# LA LISTA DE PRECIOS:»— y el valor al final —«…OBJECCION TOTAL$390420»—. Con
+# ellos, «AUSENCIA» e «INCONSISTENCIA DE LA LISTA DE PRECIOS» salían como
+# objeciones que el texto no contesta, y el escrito quedaba NO LISTO.
+_NOMBRE_DE_LA_CAUSAL = re.compile(
+    r"^\s*(?P<causal>[A-Z]{2}\d{4})\s+SOPORTES\s*-\s*[^:]{3,160}:\s*", re.IGNORECASE
+)
+_VALOR_AL_FINAL = re.compile(r"\s*\$\s*\d[\d.,]*\s*$")
+
+
+def observacion_limpia(observacion: str, causal: str = "") -> str:
+    """La observación sin el nombre de su propia causal ni el valor del final."""
+    t = re.sub(r"\s+", " ", observacion or "").strip()
+    m = _NOMBRE_DE_LA_CAUSAL.match(t)
+    if m and (not causal or m.group("causal").upper() == causal.upper()):
+        t = t[m.end() :]
+    return _VALOR_AL_FINAL.sub("", t).strip()
 
 
 def lo_que_sobra(observacion: str, descripcion: str = "", codigo: str = "") -> str:
@@ -708,13 +742,89 @@ def _lo_que_falta(caso: dict[str, Any], tipos: set[str] | None) -> tuple[list[st
     return faltan, confirmar
 
 
-def le_toca(texto_glosa: str) -> bool:
-    """¿Es un renglón de la caja, de causal SO, que echa de menos la factura de compra?"""
+# ─── El texto que arma la importación del Excel de recepción ──────────────
+# `recepcion_service.componer_texto_desde_conceptos` (03-11-2026). Hasta ese
+# día el texto del 17-09 solo se usaba con la caja de «Analizar glosa»: las
+# glosas del Excel de recepción —la mayoría— nunca lo recibían.
+#
+#     CONCEPTO 1: SO4201 — <nombre de la causal>
+#     Servicio/CUPS: FMO01645 — INSERTO TIBIAL
+#     Valor objetado: $390.420
+#     Observación EPS: <la observación>
+#
+# El motor lo recibe en MAYÚSCULAS (`glosa_service`, `texto_base`).
+_CONCEPTO_DEL_LOTE = re.compile(
+    r"^CONCEPTO\s+\d+:\s*(?P<causal>[A-Z]{2}\d{4})\b", re.MULTILINE | re.IGNORECASE
+)
+_SERVICIO_DEL_LOTE = re.compile(
+    r"^Servicio/CUPS:\s*(?P<codigo>(?=\S*\d)\S+)(?:\s+[—–-]\s+(?P<descripcion>[^\n]+))?\s*$",
+    re.MULTILINE | re.IGNORECASE,
+)
+_VALOR_DEL_LOTE = re.compile(
+    r"^Valor objetado:\s*\$\s*(?P<valor>\d[\d.,]*)", re.MULTILINE | re.IGNORECASE
+)
+_OBSERVACION_DEL_LOTE = re.compile(
+    r"^Observación EPS:\s*(?P<obs>.+)\Z", re.MULTILINE | re.DOTALL | re.IGNORECASE
+)
+#: Con más renglones que estos ya no es un escrito sino un listado: lo escribe
+#: la IA, o el gestor, como antes.
+MAX_RENGLONES = 8
+
+
+def renglones_del_lote(texto_glosa: str) -> list[dict[str, Any]]:
+    """Los renglones del texto de la importación, o [] si no se leen todos."""
+    from app.utils.moneda import parse_valor_cop
+
+    texto = texto_glosa or ""
+    if "[... truncado]" in texto:
+        return []  # faltan renglones: no se contesta una parte como si fuera todo
+    marcas = list(_CONCEPTO_DEL_LOTE.finditer(texto))
+    renglones: list[dict[str, Any]] = []
+    for i, m in enumerate(marcas):
+        fin = marcas[i + 1].start() if i + 1 < len(marcas) else len(texto)
+        bloque = texto[m.start() : fin].strip()
+        servicio = _SERVICIO_DEL_LOTE.search(bloque)
+        valor = _VALOR_DEL_LOTE.search(bloque)
+        obs = _OBSERVACION_DEL_LOTE.search(bloque)
+        if not (servicio and valor and obs):
+            return []  # un renglón que no se lee entero: no se adivina
+        try:
+            objetado = int(round(parse_valor_cop(valor.group("valor")) or 0)) or None
+        except Exception:  # noqa: BLE001 — un valor ilegible no se inventa
+            objetado = None
+        renglones.append(
+            {
+                "causal": m.group("causal").upper(),
+                "codigo": servicio.group("codigo").strip(),
+                "descripcion": re.sub(r"\s+", " ", servicio.group("descripcion") or "").strip(),
+                "observacion": re.sub(r"\s+", " ", obs.group("obs")).strip(),
+                "objetado": objetado,
+            }
+        )
+    return renglones
+
+
+def renglones_de_la_glosa(texto_glosa: str) -> list[dict[str, Any]]:
+    """El renglón de la caja de «Analizar glosa», o los del Excel de recepción."""
     renglon = renglon_de_la_caja(texto_glosa)
+    return [renglon] if renglon else renglones_del_lote(texto_glosa)
+
+
+def le_toca(texto_glosa: str) -> bool:
+    """¿Todos los renglones son de causal SO y echan de menos la factura de compra?
+
+    Con uno solo que no lo sea, el texto del 17-09 no contesta toda la glosa: la
+    escribe la IA, o el gestor, como antes.
+    """
+    renglones = renglones_de_la_glosa(texto_glosa)
     return bool(
-        renglon
-        and renglon["causal"].startswith("SO")
-        and pide_factura_de_compra(renglon["observacion"])
+        renglones
+        and len(renglones) <= MAX_RENGLONES
+        and all(
+            r["causal"].startswith("SO")
+            and pide_factura_de_compra(observacion_limpia(r["observacion"], r["causal"]))
+            for r in renglones
+        )
     )
 
 
@@ -752,8 +862,8 @@ def respuesta_para_el_motor(
         es exigible, con las palabras del panel de soportes;
       · `nota` — por qué no se usó el texto, cuando no se usó.
     """
-    renglon = renglon_de_la_caja(texto_glosa)
-    if not renglon or not le_toca(texto_glosa):
+    renglones = renglones_de_la_glosa(texto_glosa)
+    if not renglones or not le_toca(texto_glosa):
         return None
     # La misma lectura de fechas del anexo tarifario: date, ISO o dd/mm/aaaa.
     dia = maos._a_fecha(fecha)
@@ -775,10 +885,23 @@ def respuesta_para_el_motor(
                 "revíselo antes de radicar."
             ),
         }
+    partes = [_respuesta_de_un_renglon(r, dia, numero_factura) for r in renglones]
+    if any(p is None for p in partes):  # pragma: no cover - le_toca ya lo miró
+        return None
+    if len(partes) == 1:
+        return partes[0][0]
+    return _una_sola_respuesta(partes)
+
+
+def _respuesta_de_un_renglon(
+    renglon: dict[str, Any], dia: Any, numero_factura: str | None
+) -> tuple[dict[str, Any], dict[str, Any], bool] | None:
+    """(la respuesta, el caso clasificado, si lleva el párrafo de Cartera)."""
+    obs = observacion_limpia(renglon["observacion"], renglon["causal"])
     caso = clasificar_renglon(
         codigo=renglon["codigo"],
         descripcion=renglon["descripcion"],
-        observacion=renglon["observacion"],
+        observacion=obs,
         causal=renglon["causal"],
         fecha=dia,
         objetado=renglon["objetado"],
@@ -794,15 +917,17 @@ def respuesta_para_el_motor(
     # En el material del anexo, el «sin contrato» lo contesta el precio de la
     # Resolución 100 (la excepción del área); en lo demás, el párrafo de Cartera.
     contesta_el_contrato = caso["tipo"] != "FUERA DEL ANEXO"
+    con_cartera = False
     if caso["tipo"] == "FUERA DEL ANEXO":
         from app.services import acuerdo_de_voluntades
 
-        if acuerdo_de_voluntades.objeta_falta_de_contrato(renglon["observacion"]):
+        if acuerdo_de_voluntades.objeta_falta_de_contrato(obs):
             argumento = argumento + " " + acuerdo_de_voluntades.parrafo().upper()
             contesta_el_contrato = True
+            con_cartera = True
     tipos = tipos_del_expediente(numero_factura) if caso["tipo"] == "FUERA DEL ANEXO" else None
     faltan, confirmar = _lo_que_falta(caso, tipos)
-    if not forma_vista(renglon["observacion"]):
+    if not forma_vista(obs):
         confirmar.append(
             "La entidad pide la factura de compra con una forma que el motor no ha visto "
             "en los lotes reales: confirme en su observación que de verdad la echa de "
@@ -827,16 +952,181 @@ def respuesta_para_el_motor(
     no_exigibles = [NO_EXIGIBLE_FACTURA]
     if caso["cotizacion"]:
         no_exigibles.append(NO_EXIGIBLE_COTIZACION)
+    return (
+        {
+            "argumento": argumento,
+            "tipo": caso["tipo"],
+            "faltan": faltan,
+            "confirmar": confirmar,
+            "no_contesta": lo_que_el_texto_no_contesta(
+                obs,
+                contesta_la_cotizacion=bool(caso["cotizacion"]),
+                contesta_el_contrato=contesta_el_contrato,
+            ),
+            "no_exigibles": no_exigibles,
+            "nota": "",
+        },
+        caso,
+        con_cartera,
+    )
+
+
+def _una_sola_respuesta(
+    partes: list[tuple[dict[str, Any], dict[str, Any], bool]],
+) -> dict[str, Any]:
+    """Varios renglones en un solo escrito: lo de cada uno, y lo demás una vez."""
+    casos = [caso for _, caso, _ in partes]
+
+    def _juntar(clave: str, con_codigo: bool = False) -> list[str]:
+        salida: list[str] = []
+        for respuesta, caso, _ in partes:
+            for x in respuesta.get(clave) or []:
+                if con_codigo and caso["codigo"] and caso["codigo"] not in x:
+                    x = f"{caso['codigo']}: {x}"
+                if x not in salida:
+                    salida.append(x)
+        return salida
+
+    tipos = {caso["tipo"] for caso in casos}
     return {
-        "argumento": argumento,
-        "tipo": caso["tipo"],
-        "faltan": faltan,
-        "confirmar": confirmar,
-        "no_contesta": lo_que_el_texto_no_contesta(
-            renglon["observacion"],
-            contesta_la_cotizacion=bool(caso["cotizacion"]),
-            contesta_el_contrato=contesta_el_contrato,
-        ),
-        "no_exigibles": no_exigibles,
+        "argumento": redactar_varios(casos, con_cartera=any(c for *_, c in partes)),
+        "tipo": tipos.pop() if len(tipos) == 1 else "VARIOS",
+        "faltan": _juntar("faltan", con_codigo=True),
+        "confirmar": _juntar("confirmar", con_codigo=True),
+        "no_contesta": _juntar("no_contesta"),
+        "no_exigibles": _juntar("no_exigibles"),
         "nota": "",
     }
+
+
+def _una_unidad_del_anexo(caso: dict[str, Any]) -> bool:
+    """¿Lo objetado es el porcentaje (o el total) de UNA unidad al precio del anexo?"""
+    precio, pct, objetado = caso["facturado"], caso["porcentaje"], caso["valor_objetado"]
+    if caso["tipo"] != "TARIFA LISTADA" or not precio or not objetado:
+        return True
+    if pct:
+        return round(float(precio) * pct / 100) == int(objetado)
+    return int(round(float(precio))) == int(objetado)
+
+
+def _las_unidades(caso: dict[str, Any]) -> str:
+    """«; LO OBJETADO, $X, ES EL 30 % DE $Y, ESTO ES, N UNIDADES A ESE PRECIO», si cuadra."""
+    precio, pct, objetado = (
+        float(caso["facturado"]),
+        caso["porcentaje"],
+        int(caso["valor_objetado"]),
+    )
+    base = objetado * 100 / pct if pct else float(objetado)
+    unidades = base / precio
+    if abs(unidades - round(unidades)) > 1e-9 or round(unidades) < 2:
+        return ""
+    if pct:
+        return (
+            f"; LO OBJETADO, {_pesos(objetado)}, ES EL {pct} % DE {_pesos(round(base))}, "
+            f"ESTO ES, {round(unidades)} UNIDADES A ESE PRECIO"
+        )
+    return (
+        f"; LO OBJETADO, {_pesos(objetado)}, CORRESPONDE A {round(unidades)} UNIDADES A ESE PRECIO"
+    )
+
+
+def redactar_varios(casos: list[dict[str, Any]], con_cartera: bool = False) -> str:
+    """El escrito de una glosa de varios renglones (03-11-2026).
+
+    Cada código lleva lo suyo —su precio del Anexo No. 9, o el espacio para el
+    acto de Costos— y el sustento va una sola vez, con las mismas palabras de
+    `redactar`: en una glosa de siete tornillos, siete veces el numeral 2.8 no
+    lo lee nadie.
+    """
+    del_anexo = [c for c in casos if c["tipo"] in ("TARIFA LISTADA", "TARIFA POR VALOR")]
+    fuera = [i for i, c in enumerate(casos, start=1) if c["tipo"] == "FUERA DEL ANEXO"]
+    cotizacion = any(c.get("cotizacion") for c in casos)
+    pcts = {c["porcentaje"] for c in casos}
+    if len(pcts) == 1 and None not in pcts:
+        cuanto = f"EL {pcts.pop()} % DEL VALOR"
+    elif any(c["porcentaje"] or c.get("porcentaje_ilegible") for c in casos):
+        cuanto = "UNA PARTE DEL VALOR"
+    else:
+        cuanto = "EL VALOR"
+    ni_cotizacion = " NI CON UNA COTIZACIÓN AVALADA" if cotizacion else ""
+    partes = [
+        f"SE SOLICITA EL LEVANTAMIENTO TOTAL DE LA GLOSA. SU ENTIDAD OBJETA {cuanto} DE LOS "
+        f"{len(casos)} DISPOSITIVOS QUE SE RELACIONAN A CONTINUACIÓN POR NO ENCONTRARLOS "
+        f"SOPORTADOS CON LA FACTURA DE COMPRA DEL PROVEEDOR{ni_cotizacion}:"
+    ]
+    for i, caso in enumerate(casos, start=1):
+        que = f"{caso['descripcion']} ({caso['codigo']})" if caso["codigo"] else caso["descripcion"]
+        if caso in del_anexo and not _una_unidad_del_anexo(caso):
+            # Lo objetado no es el porcentaje de UNA unidad: «EXACTAMENTE EL
+            # PRECIO» sería falso. Se dice solo lo que es cierto por cuenta, y el
+            # gestor confirma la cantidad (va en `confirmar`).
+            ficha = caso["ficha"]
+            partes.append(
+                f"({i}) {que}: EL ANEXO No. 9 DE LA {maos.cita(ficha['resolucion'])} "
+                f"(GRUPO {ficha['grupo'].upper()}) FIJA PARA ESE CÓDIGO UN PRECIO DE VENTA "
+                f"UNITARIO DE {_pesos(ficha['precio'])}" + _las_unidades(caso) + "."
+            )
+        elif caso in del_anexo:
+            ficha = caso["ficha"]
+            origen = (
+                "ES EXACTAMENTE EL PRECIO DE VENTA UNITARIO QUE PARA ESE MISMO CÓDIGO FIJA"
+                if caso["tipo"] == "TARIFA LISTADA"
+                else (
+                    f"CORRESPONDE, PESO POR PESO, AL PRECIO DE VENTA UNITARIO DEL CÓDIGO "
+                    f"INSTITUCIONAL {ficha['codigo']} — {ficha['descripcion']}, FIJADO EN"
+                )
+            )
+            partes.append(
+                f"({i}) {que}: EL VALOR FACTURADO, {_pesos(ficha['precio'])}, {origen} EL "
+                f"ANEXO No. 9 DE LA {maos.cita(ficha['resolucion'])} "
+                f"(GRUPO {ficha['grupo'].upper()})."
+            )
+        else:
+            partes.append(
+                f"({i}) {que}: EL PRECIO FACTURADO CORRESPONDE A LA TARIFA INSTITUCIONAL "
+                "VIGENTE DE LA E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER, QUE SE APORTA CON "
+                "ESTA RESPUESTA [ANEXAR EL ACTO ADMINISTRATIVO DEL ÁREA DE COSTOS QUE FIJA EL "
+                "PRECIO DE ESTE INSUMO]."
+            )
+    if del_anexo:
+        partes.append(
+            "EL ANEXO No. 9 ES ACTO ADMINISTRATIVO EN FIRME EXPEDIDO POR LA GERENCIA DE LA "
+            "E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER. NO SE TRATA DE UNA COTIZACIÓN "
+            "UNILATERAL NI DE UN SOBRECOSTO: ES LA TARIFA INSTITUCIONAL, Y ESE ACTO CON SU "
+            "ANEXO TARIFARIO LE FUE COMUNICADO A SU ENTIDAD POR CORREO ELECTRÓNICO EL "
+            f"{maos.NOTIFICACION['fecha_texto'].upper()}, CON LO CUAL SE CUMPLIÓ EL PRINCIPIO "
+            "DE PUBLICIDAD."
+        )
+    exigencia = "FACTURAS DE COMPRA NI DE COTIZACIONES" if cotizacion else "FACTURAS DE COMPRA"
+    soportes = (
+        SOPORTES_QUIRURGICOS.replace(_NO_FIGURA, _NO_FIGURAN)
+        if cotizacion
+        else (SOPORTES_QUIRURGICOS)
+    )
+    partes.append(
+        f"EN CONSECUENCIA NO ES PROCEDENTE NI OBLIGATORIA LA EXIGENCIA DE {exigencia} POR "
+        f"PACIENTE O POR EVENTO PARA EL RECONOCIMIENTO DEL PAGO: {soportes}."
+    )
+    if del_anexo:
+        partes.append(f"{SUSTENTO_TARIFARIO}.")
+    if fuera:
+        cuales = ", ".join(f"({i})" for i in fuera)
+        partes.append(
+            (
+                f"EL DISPOSITIVO {cuales} SE ENCUENTRA SOPORTADO"
+                if len(fuera) == 1
+                else f"LOS DISPOSITIVOS {cuales} SE ENCUENTRAN SOPORTADOS"
+            )
+            + " EN LA DESCRIPCIÓN QUIRÚRGICA Y EN LA EPICRISIS APORTADAS CON LA FACTURA, QUE "
+            "SON LOS SOPORTES QUE ACREDITAN SU EMPLEO EN EL PROCEDIMIENTO."
+        )
+    if con_cartera:
+        from app.services import acuerdo_de_voluntades
+
+        partes.append(acuerdo_de_voluntades.parrafo().upper())
+    total = sum(int(c["valor_objetado"] or 0) for c in casos)
+    objetado = (
+        _pesos(total) if total and all(c["valor_objetado"] for c in casos) else "EL VALOR RETENIDO"
+    )
+    partes.append(f"SE SOLICITA LA CONCILIACIÓN Y EL PAGO DE {objetado} RETENIDOS.")
+    return " ".join(partes)

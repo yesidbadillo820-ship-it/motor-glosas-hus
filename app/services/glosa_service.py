@@ -15283,15 +15283,16 @@ class GlosaService:
         # objeción, como el texto fijo de tarifas del Dispensario. Lo que el
         # texto no puede probar solo (el acto de Costos de un FMQ, la cantidad)
         # deja el dictamen NO LISTO, más abajo.
+        #
+        # 03-11-2026 — PARA TODAS LAS ENTIDADES Y CON VARIOS CÓDIGOS. Yesid: «en
+        # las glosas de todas las entidades no solo de una». Además el texto del
+        # Excel de recepción (la mayoría de las glosas) no se reconocía, y un
+        # lote del Dispensario con siete tornillos lo escribía la IA. Ahora
+        # `factura_de_compra.le_toca` lee la caja y el lote, y exige que TODOS
+        # los renglones sean de soportes y echen de menos la factura de compra.
         _fijo_compra = None
         _correcciones_previas: list[str] = []
-        if (
-            _modo_pre == "defender"
-            and not es_ratificacion
-            and not es_extemporanea
-            and _es_dispensario_medico(eps_key)
-            and len(codigos_detectados) <= 1
-        ):
+        if _modo_pre == "defender" and not es_ratificacion and not es_extemporanea:
             try:
                 from app.services.factura_de_compra import le_toca, respuesta_para_el_motor
 

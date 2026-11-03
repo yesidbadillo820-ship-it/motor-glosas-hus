@@ -525,12 +525,16 @@ async def test_con_otra_cantidad_la_osteosintesis_queda_no_lista(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_otra_entidad_sigue_con_la_ia(monkeypatch):
-    """La decisión del 28-09 es para el Dispensario."""
+async def test_otra_entidad_tambien_lleva_el_texto(monkeypatch):
+    """La decisión del 28-09 era para el Dispensario. Yesid, 03-11-2026: «en las
+    glosas de todas las entidades no solo de una»."""
     resultado, llamadas = await _motor(monkeypatch, GL4675, eps="NUEVA EPS")
-    assert llamadas
-    assert resultado.modelo_ia != "texto_fijo"
-    assert resultado.no_exigibles_contestados is None
+    assert not llamadas
+    assert resultado.modelo_ia == "texto_fijo"
+    assert resultado.no_exigibles_contestados == [
+        fdc.NO_EXIGIBLE_FACTURA,
+        fdc.NO_EXIGIBLE_COTIZACION,
+    ]
 
 
 @pytest.mark.asyncio
