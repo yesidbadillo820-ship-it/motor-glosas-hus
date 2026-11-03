@@ -1642,6 +1642,15 @@ fue precisando. Lo propio de cada entidad está en su frente.
     - el GI y el GR van en Word con el membrete (G-36), sin la nota «se dará por
       levantada la objeción» (MG-07) y con la Res. 2284 de 2023 en el pie, no la
       3047 de 2008.
+  - *Lo vio Claude en Z: y en los trámites del 03-11, falta que lo confirme:*
+    - en SOPORTES, el trámite de DGH lleva el nombre corto de la factura
+      (`HUS552338.pdf`), como en las GI-19-5558-2026 y GI-19-5580-2026 de
+      SANITAS. En la ratificada GR-19-2236-2026 quedó suelto en la carpeta, sin
+      SOPORTES;
+    - el archivo que se le devuelve a la entidad (el `900006037.xlsx` de
+      SANITAS) lleva el mismo texto que se cargó en DGH. El 03-11 Yesid cargó
+      las ratificadas de SANITAS con el texto estándar de ratificada, que
+      mantiene la respuesta de la inicial y pide la conciliación.
   *(03-11-2026 · chat de ese día ·
   `bitacora/2026-11-03_1431_respuestas-del-03-11-chicamocha-sanitas-uis-y-famisanar.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)

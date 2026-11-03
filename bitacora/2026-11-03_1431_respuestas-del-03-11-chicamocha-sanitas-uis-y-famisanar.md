@@ -1,4 +1,4 @@
-### Las carpetas de respuesta del 03-11: Chicamocha lista, las ratificadas de SANITAS y UIS en borrador (03-11)
+### Las carpetas de respuesta del 03-11: Chicamocha, SANITAS y FAMISANAR listas; UIS espera su trámite de DGH (03-11, noche)
 
 **Lo que pidió Yesid.** Armar las carpetas de respuesta, con la entidad, sus
 soportes y su GI, y buscar en recepción cómo llegó cada glosa. Dio los
@@ -119,21 +119,62 @@ a mandar como `RESPUESTAS GLOSAS 03-11-2026 v3.zip`. La versión 2 no se había
 alcanzado a descargar: en el PC se había descomprimido la primera, con
 3.226 y 4.947 bytes, que no son los de la versión 2.
 
+**Tercera vuelta (03-11, noche): las carpetas finales, con lo que Yesid ya
+cargó en DGH.** Yesid cargó él mismo las respuestas en DGH (elaboró y confirmó
+BPY) y subió los trámites impresos: los de SANITAS, uno por factura, y los
+reportes de FAMISANAR y de Chicamocha. Pidió: «ayudame ahora si a organizar las
+carpetas bien». Se entregó `RESPUESTAS GLOSAS 03-11-2026 v4.zip`, con 58
+archivos.
+- **Comprobado en los PDF.** Los 37 trámites están «Confirmado», con RE9901 y
+  aceptado $0, y traen los mismos conceptos y valores de la glosa, al peso:
+  - Chicamocha: 30 facturas, 376 conceptos, $93.622.499,98. El reporte que
+    volvió a subir es el mismo archivo de la vez pasada.
+  - SANITAS: trámites 196103 (HUS557819, 60 conceptos), 196104 (HUS552338) y
+    196105 (HUS554623, la ratificada del 23-10 con 3 PCR).
+  - FAMISANAR: trámites 196099 a 196102. El reporte de 39 páginas se partió por
+    factura. Traía también la HUS0000566819 (otra objeción, en estado
+    «Registrado», 355 conceptos por $33.327.644), que no es de este lote y quedó
+    por fuera.
+- **Lo que cargó Yesid.** En FAMISANAR cargó los textos que se le prepararon.
+  En SANITAS usó otros:
+  - en las dos ratificadas, el texto estándar de ratificada: mantiene la
+    respuesta de la inicial y pide la conciliación;
+  - en la HUS557819, un solo texto para los 60 conceptos: el del SOAT.
+- **Cómo quedaron las carpetas.** Se hizo como en Z:.
+  - El trámite va en SOPORTES con el nombre corto de la factura
+    (`HUS552338.pdf`), como en las GI-19-5558 y GI-19-5580 de octubre.
+  - Los dos `900006037.xlsx` de SANITAS se rehicieron con el texto que quedó en
+    DGH.
+  - El GI-33-5664 ya no habla de «objeciones adicionales» y dice «aportará».
+  - En tres oficios el «Atentamente» quedaba en una hoja y la firma en la otra.
+    Ya van juntos.
+  - Los Word, lo pendiente y la versión de la HUS557819 renglón por renglón
+    quedaron en «TRABAJO (no va a Z)».
+  - Se retiraron los MASIVO de SANITAS y FAMISANAR, el correo del Ing. y los
+    Excel «RESPUESTAS PARA DGH» de lo ya cargado: mandarlos cargaría todo dos
+    veces.
+- **Lo que no cuadra y se le dijo:**
+  - en 24 renglones de la HUS557819 ($2.472.640) SANITAS objetó también
+    pertinencia o valor, y en DGH solo se contestó lo del SOAT;
+  - no llegó el trámite de UIS.
+
 #### PENDIENTE
-- Lo que decide Yesid:
-  - si acepta algo en la HUS557569 (control o primera vez) y en las tarifas de
-    FAMISANAR;
-  - si carga a mano o por el MASIVO del Ing.
-- Conseguir la factura al SOAT y el certificado de agotamiento de la
-  HUS557819: sin eso, la respuesta no se sostiene.
-- Que recepción registre en DGH la LDL de UIS y la ratificada del 29-10 de la
-  HUS554623. Después, rehacer el GR de UIS con $219.700 y dar un GR a la del
-  29-10.
-- Después de enviar, guardar el PDF de cada correo en su carpeta y subirlo a DGH como evidencia (OT-10).
+- HUS557819 (SANITAS): conseguir la factura al SOAT y el certificado de
+  agotamiento. Sin eso, la respuesta no se sostiene. Yesid decide si contesta
+  también las objeciones adicionales de los 24 renglones; si lo hace, el mismo
+  texto va en DGH.
+- UIS: falta el trámite de DGH (no se sabe si ya se cargó). La LDL ($12.500)
+  sigue sin registrar en DGH, y los triglicéridos quedaron en $7.200 cuando UIS
+  dice $7.100.
+- HUS554623: que recepción registre en DGH la ratificada del 29-10 ($278.300).
+  Después se carga y se le da su GR. Su archivo de SANITAS lleva textos propios:
+  si en DGH se carga el estándar, hay que igualarlo.
+- Después de enviar, guardar el PDF de cada correo en su carpeta y subirlo a
+  DGH como evidencia (OT-10).
 
 #### LO QUE SIGUE
-- Con lo que decida Yesid (aceptar o no, a mano o MASIVO), rehacer solo lo que
-  cambie: el GI o GR, el MASIVO y el archivo de SANITAS.
+- Cuando Yesid suba el trámite de UIS, ponerlo en SOPORTES como
+  `HUS550157.pdf` y revisar que el texto cargado sea el mismo del GR.
 - Si partir el reporte de DGH por factura se vuelve a pedir, proponerle a Yesid
   volverlo un bot con su prueba (`tools/partir_tramites_dgh.py`). Hoy el script
   vive solo en el chat.
