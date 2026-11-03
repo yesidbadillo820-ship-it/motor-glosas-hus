@@ -1,4 +1,4 @@
-### Las carpetas de respuesta del 03-11: Chicamocha, SANITAS y FAMISANAR listas; UIS espera su trámite de DGH (03-11, noche)
+### Las carpetas de respuesta del 03-11: los cinco consecutivos listos para enviar, con su trámite de DGH (03-11, noche)
 
 **Lo que pidió Yesid.** Armar las carpetas de respuesta, con la entidad, sus
 soportes y su GI, y buscar en recepción cómo llegó cada glosa. Dio los
@@ -157,15 +157,21 @@ archivos.
   - en 24 renglones de la HUS557819 ($2.472.640) SANITAS objetó también
     pertinencia o valor, y en DGH solo se contestó lo del SOAT;
   - no llegó el trámite de UIS.
+- **UIS, el mismo día.** Yesid subió después el trámite: 196106, «Confirmado»,
+  RE9901, aceptado $0. Son los mismos 11 conceptos por $207.300, con el texto
+  estándar de ratificada de SANITAS. Quedó en SOPORTES como `HUS550157.pdf`.
+  Como ya está cargado, se retiraron el MASIVO de UIS y su correo para el Ing.
+  Se entregó `RESPUESTAS GLOSAS 03-11-2026 v5.zip`, con 57 archivos: los cinco
+  consecutivos quedan listos para enviar.
 
 #### PENDIENTE
 - HUS557819 (SANITAS): conseguir la factura al SOAT y el certificado de
   agotamiento. Sin eso, la respuesta no se sostiene. Yesid decide si contesta
   también las objeciones adicionales de los 24 renglones; si lo hace, el mismo
   texto va en DGH.
-- UIS: falta el trámite de DGH (no se sabe si ya se cargó). La LDL ($12.500)
-  sigue sin registrar en DGH, y los triglicéridos quedaron en $7.200 cuando UIS
-  dice $7.100.
+- UIS: la LDL ($12.500) sigue sin registrar en DGH. Cuando recepción la
+  registre, se carga con el Excel de «TRABAJO (no va a Z)». Los triglicéridos
+  quedaron en $7.200, y UIS dice $7.100.
 - HUS554623: que recepción registre en DGH la ratificada del 29-10 ($278.300).
   Después se carga y se le da su GR. Su archivo de SANITAS lleva textos propios:
   si en DGH se carga el estándar, hay que igualarlo.
@@ -173,8 +179,8 @@ archivos.
   DGH como evidencia (OT-10).
 
 #### LO QUE SIGUE
-- Cuando Yesid suba el trámite de UIS, ponerlo en SOPORTES como
-  `HUS550157.pdf` y revisar que el texto cargado sea el mismo del GR.
+- Enviar los cinco correos. Después, guardar la evidencia de cada uno y subirla
+  a DGH.
 - Si partir el reporte de DGH por factura se vuelve a pedir, proponerle a Yesid
   volverlo un bot con su prueba (`tools/partir_tramites_dgh.py`). Hoy el script
   vive solo en el chat.
