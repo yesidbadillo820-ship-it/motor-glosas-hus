@@ -452,6 +452,29 @@ decida (mandamiento 9 de `CLAUDE.md`).
   las pruebas las hace él mismo en el chat. Si un trabajo de verdad lo
   necesitara, primero lo propone con su costo (G-24) y espera la orden.
   *(29-10-2026 · chat de ese día)*
+- **G-39 · Tres chats, y la nota en la bitácora antes de borrar cada uno.**
+  Tenía 25 chats del proyecto abiertos: «hay una opción de poder unificar todo
+  esto para borrar todo y que solo nos queden máximo 3 chats y sin tanto ruido
+  visual». Fusionar chats no se puede: la lista es de la aplicación, y solo se
+  borran de a uno. Lo que decidió: «Me parece excelente la idea de mantener solo
+  3 chats activos (Trabajo del día, Motor y bots, y Personal) y aplicar siempre
+  la regla de dejar la nota en la bitácora antes de borrar el chat». → *Sin
+  preguntar:* los tres chats son **Trabajo del día**, **Motor y bots** y
+  **Personal**. Cada frente que se cierra deja su nota en `bitacora/` y su chat
+  se borra: el chat es desechable, la nota no. *(04-11-2026 · chat de ese día)*
+- **G-40 · Una nota no está a salvo por estar escrita, sino por estar
+  fusionada.** *Lo propuso Claude el 04-11-2026, y Yesid lo aplicó el mismo
+  día.* Al limpiar los chats, siete notas estaban escritas pero en ramas que
+  nunca se fusionaron —entre ellas las dos de SANITAS y UISALUD, único registro
+  del canal de respuesta de esas entidades—, y se habrían perdido al borrar sus
+  chats. → *Sin preguntar:* antes de borrar el chat de un trabajo se corre
+  `tools\REVISAR_RAMAS.cmd` (doble clic, sesión normal) o
+  `py tools\revisar_ramas_sin_fusionar.py` desde `C:\motor-glosas\repo`. Si la
+  rama de ese chat sale **CON CONTENIDO**, no se borra: se fusiona lo que sean
+  notas o documentos, y si hay **código**, ese chat cierra con su propio PR y su
+  gate. Lo que el bot marca **SIN HISTORIA COMÚN** no se da por vacío: git no
+  puede compararlo y hay que mirarlo a mano. *(04-11-2026 · PR #1060 y #1061;
+  `bitacora/2026-11-04_1110_limpieza-de-chats-y-rescate-de-la-bitacora-en-ramas.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -868,9 +891,9 @@ fue precisando. Lo propio de cada entidad está en su frente.
   un servicio de la misma factura, marcado en REVISAR: «no puede ir ninguna celda
   de SLNSERPRO vacía, por eso le envié los archivos necesarios para analizar la
   glosa y colocar el servicio». Ya lo cumplen los bots del ADRES (el de la base),
-  COOSALUD, NORSALUD, FAMILIAR, AXA y SEGUROS MUNDIAL. Todavía dejan la celda en blanco los de
-  FAMISANAR, MUTUAL, SALUD TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario,
-  VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
+  COOSALUD, NORSALUD, FAMILIAR, AXA, SEGUROS MUNDIAL y FAMISANAR (desde el
+  04-11-2026, OT-11). Todavía dejan la celda en blanco los de MUTUAL, SALUD
+  TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario, VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
 - **DGH-07 · El código de glosa va limpio**: «TA08 01 TARIFAS-…» → `TA0801`. →
   *Sin preguntar:* que lo limpie el bot. *(08-09-2026 · `CLAUDE.md:225`;
@@ -1668,6 +1691,25 @@ fue precisando. Lo propio de cada entidad está en su frente.
       mantiene la respuesta de la inicial y pide la conciliación.
   *(03-11-2026 · chat de ese día ·
   `bitacora/2026-11-03_1431_respuestas-del-03-11-chicamocha-sanitas-uis-y-famisanar.md`)*
+- **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
+  04-11-2026 Yesid mandó el OBJECIONES del lote del 28-10 ya armado (760
+  renglones, 22 facturas, $87.466.639) con 62 SLNSERPRO vacíos, y el export de
+  servicios del DGH: «este trabajo es de famisanar». Se le preguntó si las
+  celdas llenas las había llenado él a mano o salieron así del botón, y
+  escogió «Salieron del botón: cruzar todo».
+  - La causa de los vacíos: parte del texto de FAMISANAR llegó con «C DIGO» en
+    vez de «CÓDIGO» (también «OBJECI N», «est n»), y el bot no veía el código
+    ni el nombre. Desde el 04-11 lo lee.
+  - *Lo propuso Claude, falta que lo confirme:* con `--recruzar`, si el cruce
+    no identifica el servicio, se deja lo que traía la celda (con la forma del
+    código del DGH, 129A02 → 129A02H), salvo que haga pasar el tope del código.
+  - → *Sin preguntar:* si el OBJECIONES salió del botón, `py
+    tools\organizar_objeciones_famisanar.py --completar "<OBJECIONES>" --recruzar
+    --servicios-dgh "<SERVICIOS_FACTURADOS_DGH>" --salida
+    "OBJECIONES_FAMISANAR_<ddmmaaaa>.xlsx" --reporte-cruce
+    "CRUCE_FAMISANAR_<ddmmaaaa>.xlsx"`. Si él dice que llenó celdas a mano, sin
+    `--recruzar`: solo se llenan las vacías y lo que no cuadra va a REVISAR.
+    *(04-11-2026 · chat, pregunta con opciones)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -3641,6 +3683,14 @@ aquí y pasa a su frente.
   del MASIVO v2; `bitacora/2026-10-19_1515_masivo-lote-03-…` · decide Yesid)*
 
 ### OBJECIONES para DGH
+
+- **P-161 · FAMISANAR: la misma glosa dos veces en un servicio.** En la
+  HUS0000573073 FAMISANAR objeta las EMISIONES OTOACÚSTICAS (954601H, $131.500)
+  por CL0801 y por SO0801, $131.500 cada una: suman $263.000 sobre $131.500.
+  `verificar_objeciones_dgh` suma por código y lo marca; por lo que se vio con
+  AXA (19-10), DGH junta por código y causal, y así cada una cabe. ¿Se sube así,
+  o se ajusta (DGH-09)? Ajustar baja lo objetado de FAMISANAR. *Mientras tanto:*
+  se sube así, y va a REVISAR con la explicación. *(04-11-2026 · decide Yesid)*
 
 - **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
   Yesid las miró en DGH: «ESTAN ASI EN DGH». Hay dos grupos:

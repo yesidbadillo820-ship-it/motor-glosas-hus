@@ -13,8 +13,11 @@ SAVIA y el Dispensario:
 La particularidad de FAMISANAR: el Excel NO trae columna de código de servicio.
 El código viene EMBEBIDO en el texto de la observación ("… CÓDIGO   903867 …",
 "… CÓDIGO   U19965499-11 …"). Este bot lo EXTRAE del texto para llenar
-SLNSERPRO. Las filas cortas tipo "AUD EXTRA - …" no traen código y quedan con
-SLNSERPRO vacío (igual que las estancias en los archivos del Dispensario).
+SLNSERPRO. Las filas cortas tipo "AUD EXTRA - …" no traen código: con el
+export del DGH (--servicios-dgh) se cruzan por el nombre y el valor, y lo que
+ni así se identifica se completa con un servicio de la misma factura y va a
+REVISAR (regla 3, DGH-06, desde el 04-11-2026). Con --completar se llena un
+OBJECIONES ya armado que trae SLNSERPRO vacíos (ver main y el README).
 
 MAPEO DE CAMPOS (FAMISANAR → 16 columnas):
     CRNCXC       ← NRO_FACTURA          (HUS532670 → HUS0000532670, 10 dígitos)
@@ -73,11 +76,14 @@ from _cruce_dgh import (  # noqa: E402
     factura_larga,
     leer_servicios_dgh,
     LineaDgh,
+    norm_desc,
+    palabras_desc,
     resolver_servicio,
     traza,
+    variantes_codigo,
     verificar_reglas,
 )
-from _dinero import a_entero  # noqa: E402
+from _dinero import a_entero, a_texto  # noqa: E402
 
 logger = logging.getLogger("organizar_famisanar")
 
@@ -243,7 +249,15 @@ def codigo_objecion(codigo: str, sufijo: str = CODIGO_SUFIJO_DEFAULT, mapa=None)
 # En los textos de FAMISANAR el código del servicio/insumo viene como
 # "… CÓDIGO   903867 SE RECONOCE …" / "… CÓDIGO   U19965499-11 VALOR …".
 # Acepta dígitos, letras y guiones (91017235, U19965499-11, P32606-02).
-_RE_COD_SERVICIO = re.compile(r"C[OÓ]DIGO\s+([A-Za-z0-9][A-Za-z0-9.\-]*)", re.IGNORECASE)
+#
+# 04-11-2026 — LA Ó PUEDE LLEGAR DAÑADA. En el lote del 28-10-2026, parte de
+# los renglones traía «C DIGO», «OBJECI N» y «est n»: la letra con tilde se
+# perdió antes de llegar al hospital. Con «C[OÓ]DIGO» el lector no veía ni el
+# código ni el nombre, y los renglones quedaban con SLNSERPRO vacío aunque
+# nombraban el servicio («CLORURO DE SODIO … C DIGO P29523-05»). Se acepta en
+# ese lugar la O, la Ó, un espacio o un símbolo de reemplazo (�).
+_CODIGO = r"\bC(?:[OÓ]|[^\w\s]|\s)?DIGO"
+_RE_COD_SERVICIO = re.compile(_CODIGO + r"\s+([A-Za-z0-9][A-Za-z0-9.\-]*)", re.IGNORECASE)
 
 
 def extraer_cod_servicio(observacion: str) -> str:
@@ -318,16 +332,16 @@ def homologar_cod_servicio(cod: str, mapa: dict[str, str] | None = None) -> tupl
 # Lo que se puede leer del texto de la objeción además del código: el nombre
 # del servicio y el valor unitario que FAMISANAR dice haber facturado.
 _RE_DESC_TARIFA = re.compile(
-    r"PARA\s+EL\s+SERVICIO\s+(?P<desc>.+?)\s+C[ÓO]DIGO", re.IGNORECASE | re.DOTALL
+    r"PARA\s+EL\s+SERVICIO\s+(?P<desc>.+?)\s+" + _CODIGO, re.IGNORECASE | re.DOTALL
 )
 _RE_DESC_COBERTURA = re.compile(
-    r"SERVICIO\s+SIN\s+COBERTURA\s+(?P<desc>.+?)\s*C[ÓO]DIGO", re.IGNORECASE | re.DOTALL
+    r"SERVICIO\s+SIN\s+COBERTURA\s+(?P<desc>.+?)\s*" + _CODIGO, re.IGNORECASE | re.DOTALL
 )
 _RE_DESC_AUTORIZACION = re.compile(
-    r"(?:\bPOS\b|NO\s+POS)\s+(?P<desc>.+?)\s*C[ÓO]DIGO", re.IGNORECASE | re.DOTALL
+    r"(?:\bPOS\b|NO\s+POS)\s+(?P<desc>.+?)\s*" + _CODIGO, re.IGNORECASE | re.DOTALL
 )
 _RE_DESC_CANTIDAD = re.compile(
-    r"CANT\.?\s+DE\s+(?P<desc>.+?)\s+C[ÓO]DIGO", re.IGNORECASE | re.DOTALL
+    r"CANT\.?\s+DE\s+(?P<desc>.+?)\s+" + _CODIGO, re.IGNORECASE | re.DOTALL
 )
 # El verbo con el que FAMISANAR abre el renglón cuando no usa ninguna de las
 # cuatro plantillas de arriba. Además de «SE OBJETA» y «SE RECONOCE» entra
@@ -337,7 +351,7 @@ _RE_DESC_CANTIDAD = re.compile(
 # el servicio (20099563-3 PARACETAMOL) estuviera bien identificado.
 _RE_DESC_AUD_EXTRA = re.compile(
     r"SE\s+(?:OBJETAN?|RECONOCE|GLOSAN?)\s+(?P<desc>.+?)"
-    r"(?=\s+(?:CANT|CNT|CAN)\b|\s+C[ÓO]DIGO\b|\s{3,}|[,\.]\s|$)",
+    r"(?=\s+(?:CANT|CNT|CAN)\b|\s+" + _CODIGO + r"\b|\s{3,}|[,\.]\s|$)",
     re.IGNORECASE | re.DOTALL,
 )
 _RE_UNITARIO = re.compile(
@@ -464,6 +478,189 @@ def construir_crdobserv(codigo: str, observacion: str, valor: int) -> str:
     return f"{prefijo}{t}${valor}"
 
 
+# ─── Regla 3 (DGH-06): ninguna celda de SLNSERPRO vacía ──────────────────────
+#
+# 04-11-2026, lote del 28-10-2026. DGH rechaza el archivo entero si un
+# SLNSERPRO va vacío: «no puede ir ninguna celda de SLNSERPRO vacía, por eso le
+# envié los archivos necesarios para analizar la glosa y colocar el servicio»
+# (Yesid, 17-09-2026). Lo que el texto no identifica se completa con un servicio
+# DE ESA MISMA FACTURA y va a REVISAR, como en NORSALUD y SEGUROS MUNDIAL. El
+# código sale siempre del export del DGH, nunca de la cabeza.
+AVISO_COMPLETADO = (
+    "COMPLETADO (regla 3): el texto no identificó el servicio y se puso uno de la "
+    "misma factura ({por_que}); confirmar antes de subir"
+)
+
+
+def _existe_en_la_factura(codigo: str | None, lineas: list[LineaDgh]) -> bool:
+    """¿Ese código es de un renglón de la factura en el DGH?"""
+    variantes = variantes_codigo(codigo) if codigo else set()
+    return bool(variantes) and any(variantes & x.codigos for x in lineas)
+
+
+def _cobertura(mias: set[str], linea: LineaDgh) -> float:
+    """0..1 — qué tanto de lo que distingue al renglón del DGH (sus palabras,
+    pesadas dentro de la factura) aparece en el texto de la objeción."""
+    peso = linea.pesos or {}
+    mejor = 0.0
+    for tb in linea.palabras.values():
+        masa = sum(peso.get(w, 1.0) for w in tb)
+        if masa > 0:
+            mejor = max(mejor, sum(peso.get(w, 1.0) for w in tb & mias) / masa)
+    return mejor
+
+
+# La causal habla de la estancia («El cargo por estancias…», «días en
+# habitación») y el DGH la factura con otro nombre («INTERNACION ADULTOS…»,
+# «SALA ESPECIAL»). Sin esto, las dos TA0101 del 28-10 se completaban en una
+# GLUCOSA, porque compartían una sola letra suelta («u»).
+_PALABRAS_DE_ESTANCIA = {"ESTANCIA", "ESTANCIAS", "HABITACION", "INTERNACION", "CAMA", "CAMAS"}
+_RENGLON_DE_ESTANCIA = {"INTERNACION", "HABITACION", "ESTANCIA", "CAMA", "SALA", "CUIDADO"}
+# La cobertura cuenta por tramos: un par de palabras sueltas no decide nada.
+_LO_NOMBRA = 0.5
+_LO_MENCIONA = 0.25
+
+
+def _es_estancia(linea: LineaDgh) -> bool:
+    return any(palabras_desc(d) & _RENGLON_DE_ESTANCIA for d in linea.descripciones)
+
+
+def completar_con_la_factura(
+    lineas: list[LineaDgh], texto: str, valor: int, cabe=None
+) -> tuple[LineaDgh, str]:
+    """El renglón de la factura con que se completa una objeción que no cruzó.
+
+    Como en NORSALUD y MUNDIAL, por puntos: 2 si el texto nombra el renglón (sus
+    palabras propias, pesadas dentro de la factura, aparecen en la objeción) y 1
+    si solo lo menciona; 1 más si vale lo mismo que lo objetado, y 1 más si la
+    objeción es de estancia y el renglón también. Entre iguales: uno donde todavía
+    quepa lo objetado (`cabe`, el tope que pone DGH por código), uno libre, uno que
+    alcance para lo objetado y el de valor más cercano. Devuelve también el
+    porqué, para REVISAR.
+    """
+    mias = {w for w in palabras_desc(norm_desc(texto)) if len(w) >= 3 or w.isdigit()}
+    de_estancia = bool(mias & _PALABRAS_DE_ESTANCIA)
+
+    def vale_lo_mismo(x: LineaDgh) -> bool:
+        return abs(x.valor - valor) < 1 or abs(x.unitario - valor) < 1
+
+    def nombre(x: LineaDgh) -> int:
+        cob = _cobertura(mias, x)
+        return 2 if cob >= _LO_NOMBRA else 1 if cob >= _LO_MENCIONA else 0
+
+    def puntos(x: LineaDgh) -> int:
+        return nombre(x) + vale_lo_mismo(x) + (de_estancia and _es_estancia(x))
+
+    def clave(x: LineaDgh) -> tuple:
+        return (
+            puntos(x),
+            cabe(x) if cabe else True,
+            x.usos == 0,
+            x.valor >= valor,
+            -x.usos,
+            -abs(x.valor - valor),
+        )
+
+    elegido = max(lineas, key=clave)
+    partes = []
+    if nombre(elegido) == 2:
+        partes.append(f"el texto nombra «{elegido.descripcion}»")
+    elif nombre(elegido) == 1:
+        partes.append(f"el texto menciona «{elegido.descripcion}»")
+    if vale_lo_mismo(elegido):
+        partes.append("vale lo mismo que lo objetado")
+    if de_estancia and _es_estancia(elegido):
+        partes.append(f"la objeción es de estancia y «{elegido.descripcion}» también")
+    por_que = (
+        " y ".join(partes)
+        if partes
+        else f"ninguno se parece; «{elegido.descripcion}» alcanza para lo objetado"
+    )
+    empatan = sorted(
+        {
+            x.descripcion
+            for x in lineas
+            if x.codigo != elegido.codigo and clave(x)[:2] == clave(elegido)[:2]
+        }
+    )
+    if empatan and puntos(elegido) > 0:
+        por_que += f"; empata con {' / '.join(empatan[:3])}"
+    if cabe and not cabe(elegido):
+        por_que += "; OJO: con este, lo objetado del código pasa lo que DGH tiene facturado"
+    elif elegido.valor < valor:
+        por_que += (
+            f"; OJO: el renglón vale ${elegido.valor:,}".replace(",", ".")
+            + ", menos de lo objetado"
+        )
+    return elegido, por_que
+
+
+def _codigo_del_dgh(codigo: object, lineas: list[LineaDgh]) -> str:
+    """El código del renglón del DGH al que corresponde lo escrito (129A02 →
+    129A02H), o lo escrito tal cual si no está en la factura."""
+    variantes = variantes_codigo(codigo) if codigo else set()
+    linea = next((x for x in lineas if variantes & x.codigos), None)
+    return linea.codigo if linea is not None else str(codigo or "")
+
+
+def completar_vacios(
+    registros: list[dict],
+    por_completar: list[tuple[int, str, int]],
+    servicios_dgh: dict[str, list[LineaDgh]] | None,
+    trazas: list[dict] | None,
+    indice_traza: dict[int, int] | None = None,
+) -> int:
+    """Pone en cada registro de `por_completar` (posición, texto, valor) un
+    servicio de su misma factura y lo marca en su traza. `indice_traza` dice qué
+    traza es de cada registro (por defecto, la de la misma posición). Devuelve
+    cuántos completó; los de una factura que no está en el DGH quedan vacíos (y
+    `verificar_reglas` lo dice).
+
+    DGH junta lo objetado por código y causal, y no deja pasar lo que el código
+    tiene facturado (se vio con AXA, 19-10-2026): se prefiere un renglón donde
+    todavía quepa, contando lo que ya tienen los renglones llenos."""
+    if servicios_dgh is None:
+        return 0
+    facturado: dict[tuple[str, str], int] = defaultdict(int)
+    for factura, lineas in servicios_dgh.items():
+        for x in lineas:
+            facturado[(factura, x.codigo)] += x.valor
+    objetado: dict[tuple[str, str, str], int] = defaultdict(int)
+    for reg in registros:
+        if reg["SLNSERPRO"] not in (None, ""):
+            fac = factura_larga(reg["CRNCXC"])
+            cod = _codigo_del_dgh(reg["SLNSERPRO"], servicios_dgh.get(fac, []))
+            objetado[(fac, cod, str(reg["CRNCONOBJ"] or ""))] += _num(reg["CROVALOBJ"])
+    hechos = 0
+    for pos, texto, valor in por_completar:
+        reg = registros[pos]
+        fac = factura_larga(reg["CRNCXC"])
+        concepto = str(reg["CRNCONOBJ"] or "")
+        lineas = servicios_dgh.get(fac, [])
+        if not lineas:
+            continue
+
+        def cabe(x: LineaDgh) -> bool:
+            return objetado[(fac, x.codigo, concepto)] + valor <= facturado[(fac, x.codigo)] + 0.5
+
+        linea, por_que = completar_con_la_factura(lineas, texto, valor, cabe)
+        linea.usos += 1
+        objetado[(fac, linea.codigo, concepto)] += valor
+        reg["SLNSERPRO"] = linea.codigo
+        hechos += 1
+        i = (indice_traza or {}).get(pos, pos)
+        if trazas is not None and 0 <= i < len(trazas):
+            tz = trazas[i]
+            tz["cod_dgh"] = linea.codigo
+            tz["servicio_dgh"] = linea.descripcion
+            tz["unitario_dgh"] = linea.unitario
+            tz["centro_costo"] = linea.centro_costo
+            tz["confianza"] = "BAJA"
+            tz["motivos"] = f"completado con la factura: {por_que}"
+            tz["aviso"] = AVISO_COMPLETADO.format(por_que=por_que)
+    return hechos
+
+
 # ─── Transformación FAMISANAR → 16 columnas ──────────────────────────────────
 
 
@@ -527,6 +724,8 @@ def construir_registros(
     sin_regla: dict[str, str] = {}
 
     registros: list[dict] = []
+    por_completar: list[tuple[int, str, int]] = []
+    indice_traza: dict[int, int] = {}
     for n, r in enumerate(filas, start=2):
         if r is None:
             continue
@@ -580,6 +779,16 @@ def construir_registros(
         ):
             sin_regla[cod_famisanar] = observacion[:60]
 
+        # Regla 3 (DGH-06): si el cruce no dio con el servicio y lo que dice el
+        # texto no es un código de ESA factura en el DGH, se completa abajo.
+        if (
+            servicios_dgh is not None
+            and cruce.linea is None
+            and not _existe_en_la_factura(cod_servicio, servicios_dgh.get(crncxc, []))
+        ):
+            por_completar.append((len(registros), observacion, valor))
+            # La traza de este registro es la que se agrega enseguida.
+            indice_traza[len(registros)] = len(trazas) if trazas is not None else -1
         registros.append(
             {
                 "CDCONSEC": str(consec_por_factura[crncxc]),
@@ -621,6 +830,13 @@ def construir_registros(
             )
     wb.close()
 
+    completados = completar_vacios(registros, por_completar, servicios_dgh, trazas, indice_traza)
+    if completados:
+        logger.info(
+            f"  Regla 3: {completados} objeciones sin servicio identificado se completaron "
+            "con un servicio de su misma factura (van a la hoja REVISAR)."
+        )
+
     # CROTIPOBJ por factura según la mezcla de conceptos.
     grupos_por_factura: dict[str, set[str]] = defaultdict(set)
     for reg in registros:
@@ -661,6 +877,320 @@ def construir_registros(
         for cod, desc in sorted(sin_regla.items()):
             logger.warning(f"      {cod}  ← {desc}…")
     return registros
+
+
+# ─── Completar un OBJECIONES ya armado (--completar) ──────────────────────────
+#
+# 04-11-2026. Yesid mandó el OBJECIONES del lote del 28-10 ya armado (760
+# renglones, de la pantalla «Objeciones DGH»), con 62 SLNSERPRO vacíos, y el
+# export de servicios del DGH. No hace falta el archivo de FAMISANAR: el texto
+# de cada objeción viaja en CRDOBSERV («<código> <texto>$<valor>»). Solo se
+# llenan las celdas de SLNSERPRO vacías; una celda que ya viene llena no se
+# toca nunca (regla de oro de Yesid), ni se cambia un valor ni se quita un
+# renglón (DGH-08).
+_RE_VALOR_AL_FINAL = re.compile(r"\$\s*[\d.,]+\s*$")
+
+
+def _texto_de_crdobserv(crdobserv: object, codigo: str) -> str:
+    """El texto de FAMISANAR que guarda CRDOBSERV, sin el código del principio
+    ni el «$valor» del final (lo que agrega `construir_crdobserv`)."""
+    t = " ".join(str(crdobserv or "").split())
+    if codigo and t.upper().startswith(codigo.upper()):
+        t = t[len(codigo) :].strip()
+    return _RE_VALOR_AL_FINAL.sub("", t).strip()
+
+
+def completar_objeciones_armadas(
+    ruta: Path,
+    servicios_dgh: dict[str, list[LineaDgh]],
+    homologar: bool = True,
+    mapa_servicios: dict[str, str] | None = None,
+    trazas: list[dict] | None = None,
+    recruzar: bool = False,
+) -> list[dict]:
+    """Los renglones de un OBJECIONES de 16 columnas ya armado, con el SLNSERPRO
+    vacío completado: primero por el cruce de siempre con el texto de CRDOBSERV,
+    y lo que no cruce, con un servicio de su misma factura (regla 3). `trazas`
+    recibe una fila por cada renglón que estaba vacío (los llenos no se tocan).
+
+    Con `recruzar` se cruzan otra vez TODOS los renglones, también los llenos, y
+    el que cambia de código va a REVISAR diciendo qué traía. Solo cuando el
+    auditor dice que esas celdas salieron del botón y no las llenó él: el
+    04-11-2026, del OBJECIONES del 28-10, «Salieron del botón: cruzar todo»."""
+    from openpyxl import load_workbook
+
+    wb = load_workbook(filename=str(ruta), data_only=True, read_only=True)
+    try:
+        ws = wb["OBJECIONES"] if "OBJECIONES" in wb.sheetnames else wb.active
+        filas = list(ws.iter_rows(values_only=True))
+    finally:
+        wb.close()
+    encabezado = [str(h or "").strip().upper() for h in (filas[0] if filas else ())][:16]
+    if encabezado != list(COLUMNAS_DISPENSARIO):
+        raise ValueError(
+            f"{ruta.name} no es un OBJECIONES de 16 columnas (CDCONSEC … CROTIPOBJ): "
+            "--completar es para el archivo ya armado. El archivo de FAMISANAR va con --entrada."
+        )
+    registros = [
+        dict(zip(COLUMNAS_DISPENSARIO, list(r[:16]) + [None] * (16 - len(r[:16]))))
+        for r in filas[1:]
+        if r and any(c not in (None, "") for c in r[:16])
+    ]
+
+    # Con --recruzar, lo que traía cada celda se guarda para decir qué cambió, y
+    # la celda se cruza como si viniera vacía (antes de contar los usados).
+    traian: dict[int, str] = {}
+    if recruzar:
+        for pos, reg in enumerate(registros):
+            if reg["SLNSERPRO"] not in (None, ""):
+                traian[pos] = str(reg["SLNSERPRO"])
+                reg["SLNSERPRO"] = None
+
+    # Los renglones del DGH que ya tienen su objeción en el archivo cuentan como
+    # usados: así lo que se completa busca primero uno libre.
+    for reg in registros:
+        cod = reg["SLNSERPRO"]
+        if cod in (None, ""):
+            continue
+        lineas = [
+            x
+            for x in servicios_dgh.get(factura_larga(reg["CRNCXC"]), [])
+            if variantes_codigo(cod) & x.codigos
+        ]
+        if not lineas:
+            continue
+        valor = a_entero(reg["CROVALOBJ"])
+        libres = [x for x in lineas if x.usos == 0]
+        usado = next((x for x in libres if abs(x.valor - valor) < 1), None)
+        usado = usado or (libres[0] if libres else min(lineas, key=lambda x: x.usos))
+        usado.usos += 1
+
+    por_completar: list[tuple[int, str, int]] = []
+    dejados: list[tuple[int, str, int]] = []
+    indice_traza: dict[int, int] = {}
+    venian = {pos for pos, reg in enumerate(registros) if reg["SLNSERPRO"] not in (None, "")}
+    for pos, reg in enumerate(registros):
+        if pos in venian:
+            continue
+        codigo = str(reg["CRNCONOBJ"] or "").strip()
+        texto = _texto_de_crdobserv(reg["CRDOBSERV"], codigo)
+        valor = a_entero(reg["CROVALOBJ"])
+        crncxc = factura_larga(reg["CRNCXC"])
+        cod_texto = codigo_servicio_del_texto(texto)
+        cod_hus = cod_texto
+        if homologar and cod_texto:
+            cod_hus, _ = homologar_cod_servicio(cod_texto, mapa_servicios)
+        cruce = resolver_servicio(
+            servicios_dgh.get(crncxc, []),
+            codigo=cod_texto or cod_hus,
+            descripcion=descripcion_del_texto(texto),
+            valor=valor,
+            valor_unitario=valor_unitario_del_texto(texto),
+            cantidad=cantidad_del_texto(texto),
+        )
+        if trazas is not None:
+            indice_traza[pos] = len(trazas)
+            trazas.append(
+                traza(
+                    factura=crncxc,
+                    codigo_objecion=codigo,
+                    valor=valor,
+                    cod_entidad=cod_texto,
+                    desc_entidad=descripcion_del_texto(texto),
+                    unitario_entidad=valor_unitario_del_texto(texto),
+                    observacion=texto,
+                    cruce=cruce,
+                )
+            )
+        if cruce.linea is not None:
+            reg["SLNSERPRO"] = cruce.linea.codigo
+        elif pos in traian and _existe_en_la_factura(traian[pos], servicios_dgh.get(crncxc, [])):
+            # Con --recruzar, si el cruce no identifica el servicio, cambiar lo
+            # que traía la celda por otro relleno sería cambiar una adivinanza
+            # por otra: se queda lo que traía, si es de la factura y cabe, con
+            # la forma del código que usa el DGH (129A02 → 129A02H).
+            reg["SLNSERPRO"] = _codigo_del_dgh(traian[pos], servicios_dgh.get(crncxc, []))
+            dejados.append((pos, texto, valor))
+        else:
+            por_completar.append((pos, texto, valor))
+    por_completar += _los_que_no_caben(registros, dejados, servicios_dgh)
+    completar_vacios(registros, por_completar, servicios_dgh, trazas, indice_traza)
+    if trazas is not None:
+        for pos, _texto, _valor in dejados:
+            lineas = servicios_dgh.get(factura_larga(registros[pos]["CRNCXC"]), [])
+            dejado = _codigo_del_dgh(traian[pos], lineas)
+            if registros[pos]["SLNSERPRO"] != dejado or pos not in indice_traza:
+                continue
+            tz = trazas[indice_traza[pos]]
+            linea = next((x for x in lineas if x.codigo == dejado), None)
+            tz["cod_dgh"] = dejado
+            tz["servicio_dgh"] = linea.descripcion if linea else ""
+            tz["unitario_dgh"] = linea.unitario if linea else ""
+            tz["centro_costo"] = linea.centro_costo if linea else ""
+            tz["confianza"] = "YA VENÍA"
+            tz["aviso"] = (
+                f"{AVISO_DEJADO} ({traian[pos]}"
+                + (f", que en el DGH es {dejado}" if dejado != traian[pos] else "")
+                + "); confirmar antes de subir"
+            )
+    if trazas is not None:
+        for pos, antes in traian.items():
+            ahora = str(registros[pos]["SLNSERPRO"] or "")
+            if ahora == antes or pos not in indice_traza:
+                continue
+            tz = trazas[indice_traza[pos]]
+            cambio = f"CAMBIÓ: el archivo traía {antes} y ahora va {ahora}"
+            tz["aviso"] = f"{cambio} — {tz['aviso']}" if tz["aviso"] else cambio
+        trazas.extend(revisar_lo_que_venia(registros, venian, servicios_dgh))
+        _avisar_doble_glosa(registros, servicios_dgh, trazas, indice_traza)
+    return registros
+
+
+AVISO_DOBLE_GLOSA = (
+    "LA ENTIDAD GLOSA DOS VECES EL MISMO SERVICIO ({causales}): suman {suma} y el "
+    "DGH tiene facturado {tope}. Cada causal cabe sola (DGH junta por código y "
+    "causal, como se vio con AXA el 19-10-2026), pero verificar_objeciones_dgh lo "
+    "marca. No se cambió el valor: si DGH lo rechaza, se ajusta (DGH-09)"
+)
+
+
+def _avisar_doble_glosa(
+    registros: list[dict],
+    servicios_dgh: dict[str, list[LineaDgh]],
+    trazas: list[dict],
+    indice_traza: dict[int, int],
+) -> None:
+    """Marca en REVISAR el servicio glosado con dos o más causales cuya suma pasa
+    lo facturado. No cambia la plata: lo decide el auditor."""
+    facturado: dict[tuple[str, str], int] = defaultdict(int)
+    for factura, lineas in servicios_dgh.items():
+        for x in lineas:
+            facturado[(factura, x.codigo)] += x.valor
+    por_servicio: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for pos, reg in enumerate(registros):
+        if reg["SLNSERPRO"] not in (None, ""):
+            fac = factura_larga(reg["CRNCXC"])
+            por_servicio[
+                (fac, _codigo_del_dgh(reg["SLNSERPRO"], servicios_dgh.get(fac, [])))
+            ].append(pos)
+    for (fac, cod), posiciones in por_servicio.items():
+        causales = sorted({str(registros[p]["CRNCONOBJ"] or "") for p in posiciones})
+        suma = sum(_num(registros[p]["CROVALOBJ"]) for p in posiciones)
+        if len(causales) < 2 or suma <= facturado[(fac, cod)] + 0.5:
+            continue
+        aviso = AVISO_DOBLE_GLOSA.format(
+            causales=" y ".join(causales), suma=a_texto(suma), tope=a_texto(facturado[(fac, cod)])
+        )
+        for p in posiciones:
+            i = indice_traza.get(p)
+            if i is not None:
+                tz = trazas[i]
+                tz["aviso"] = f"{tz['aviso']} — {aviso}" if tz["aviso"] else aviso
+
+
+AVISO_VENIA = "VENÍA LLENO y no se tocó: {que}. Decide el auditor"
+AVISO_DEJADO = "El cruce no identificó el servicio: se dejó el que traía el archivo"
+
+
+def _los_que_no_caben(
+    registros: list[dict], dejados: list[tuple[int, str, int]], servicios_dgh
+) -> list[tuple[int, str, int]]:
+    """De los renglones que se quedaron con lo que traían, los que hacen pasar lo
+    objetado del código y la causal de lo que el DGH tiene facturado: se vacían
+    para completarlos con otro renglón de la factura (DGH los rechazaría)."""
+    facturado: dict[tuple[str, str], int] = defaultdict(int)
+    for factura, lineas in servicios_dgh.items():
+        for x in lineas:
+            facturado[(factura, x.codigo)] += x.valor
+    grupo: dict[tuple[str, str, str], int] = defaultdict(int)
+    for reg in registros:
+        if reg["SLNSERPRO"] not in (None, ""):
+            fac = factura_larga(reg["CRNCXC"])
+            cod = _codigo_del_dgh(reg["SLNSERPRO"], servicios_dgh.get(fac, []))
+            grupo[(fac, cod, str(reg["CRNCONOBJ"] or ""))] += _num(reg["CROVALOBJ"])
+    sacar: list[tuple[int, str, int]] = []
+    for pos, texto, valor in dejados:
+        reg = registros[pos]
+        fac = factura_larga(reg["CRNCXC"])
+        cod = _codigo_del_dgh(reg["SLNSERPRO"], servicios_dgh.get(fac, []))
+        clave = (fac, cod, str(reg["CRNCONOBJ"] or ""))
+        if grupo[clave] > facturado[(fac, cod)] + 0.5:
+            grupo[clave] -= valor
+            reg["SLNSERPRO"] = None
+            sacar.append((pos, texto, valor))
+    return sacar
+
+
+def revisar_lo_que_venia(
+    registros: list[dict], venian: set[int], servicios_dgh: dict[str, list[LineaDgh]]
+) -> list[dict]:
+    """Filas para REVISAR con lo que no cuadra en los renglones que YA venían
+    llenos. No cambia nada (la celda llena no se pisa): lo dice, con la evidencia.
+
+    - el texto nombra un servicio de la factura y la celda trae otro;
+    - lo objetado del código con esa causal pasa lo que DGH tiene facturado
+      (DGH rechaza el cargue, como con AXA el 19-10-2026);
+    - la celda trae una forma del código que no es la del DGH (129A02 / 129A02H).
+    """
+    facturado: dict[tuple[str, str], int] = defaultdict(int)
+    for factura, lineas in servicios_dgh.items():
+        for x in lineas:
+            facturado[(factura, x.codigo)] += x.valor
+    grupo: dict[tuple[str, str, str], int] = defaultdict(int)
+    for reg in registros:
+        if reg["SLNSERPRO"] in (None, ""):
+            continue
+        fac = factura_larga(reg["CRNCXC"])
+        cod = _codigo_del_dgh(reg["SLNSERPRO"], servicios_dgh.get(fac, []))
+        grupo[(fac, cod, str(reg["CRNCONOBJ"] or ""))] += _num(reg["CROVALOBJ"])
+
+    filas: list[dict] = []
+    for pos in sorted(venian):
+        reg = registros[pos]
+        fac = factura_larga(reg["CRNCXC"])
+        lineas = servicios_dgh.get(fac, [])
+        escrito = str(reg["SLNSERPRO"])
+        cod = _codigo_del_dgh(escrito, lineas)
+        concepto = str(reg["CRNCONOBJ"] or "")
+        texto = _texto_de_crdobserv(reg["CRDOBSERV"], concepto)
+        cod_texto = codigo_servicio_del_texto(texto)
+        que: list[str] = []
+        nombrado = _codigo_del_dgh(cod_texto, lineas) if cod_texto else ""
+        if nombrado and _existe_en_la_factura(cod_texto, lineas) and nombrado != cod:
+            que.append(
+                f"el texto nombra {cod_texto} (en el DGH, {nombrado}) y la celda trae {escrito}"
+            )
+        suma, tope = grupo[(fac, cod, concepto)], facturado[(fac, cod)]
+        if suma > tope + 0.5:
+            que.append(
+                f"lo objetado de {cod} con {concepto} suma {a_texto(suma)} y el DGH tiene "
+                f"facturado {a_texto(tope)}: DGH lo rechaza"
+            )
+        if cod != escrito and _existe_en_la_factura(escrito, lineas):
+            que.append(f"la celda trae {escrito} y en el DGH el servicio es {cod}")
+        if not que:
+            continue
+        linea = next((x for x in lineas if x.codigo == cod), None)
+        filas.append(
+            {
+                "factura": fac,
+                "codigo_objecion": concepto,
+                "valor": _num(reg["CROVALOBJ"]),
+                "cod_entidad": cod_texto,
+                "desc_entidad": descripcion_del_texto(texto),
+                "unitario_entidad": valor_unitario_del_texto(texto),
+                "cod_dgh": escrito,
+                "servicio_dgh": linea.descripcion if linea else "",
+                "unitario_dgh": linea.unitario if linea else "",
+                "centro_costo": linea.centro_costo if linea else "",
+                "confianza": "YA VENÍA",
+                "motivos": "venía lleno en el archivo",
+                "puntaje": "",
+                "aviso": AVISO_VENIA.format(que="; ".join(que)),
+                "observacion": texto,
+            }
+        )
+    return filas
 
 
 # ─── Escritura ───────────────────────────────────────────────────────────────
@@ -777,9 +1307,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--entrada",
         type=Path,
-        required=True,
+        default=None,
         help="Excel de FAMISANAR (4 columnas: NRO_FACTURA, CODIGO_DEVOLUCION, "
         "VALOR DEVOLUCION, OBSERVACION).",
+    )
+    parser.add_argument(
+        "--completar",
+        type=Path,
+        default=None,
+        help="En vez de --entrada: un OBJECIONES de 16 columnas ya armado, con "
+        "SLNSERPRO vacío en algunos renglones. Solo se llenan esos (con "
+        "--servicios-dgh); lo que ya viene lleno no se toca. --salida es el .xlsx.",
+    )
+    parser.add_argument(
+        "--recruzar",
+        action="store_true",
+        help="Con --completar: cruza otra vez también los SLNSERPRO que ya vienen "
+        "llenos, y el que cambia va a REVISAR con lo que traía. Solo si esas celdas "
+        "salieron del botón y no las llenó el auditor a mano.",
     )
     parser.add_argument(
         "--salida",
@@ -860,8 +1405,20 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s", handlers=handlers
     )
 
-    if not args.entrada.is_file():
-        logger.error(f"No existe el archivo de entrada: {args.entrada}")
+    if (args.entrada is None) == (args.completar is None):
+        logger.error(
+            "Use --entrada (el archivo de FAMISANAR) o --completar (el OBJECIONES ya armado)."
+        )
+        return 1
+    entrada = args.entrada or args.completar
+    if not entrada.is_file():
+        logger.error(f"No existe el archivo de entrada: {entrada}")
+        return 1
+    if args.recruzar and args.completar is None:
+        logger.error("--recruzar va con --completar (el OBJECIONES ya armado).")
+        return 1
+    if args.completar is not None and args.servicios_dgh is None:
+        logger.error("--completar necesita --servicios-dgh: el servicio sale del export del DGH.")
         return 1
 
     if args.reporte_cruce is not None and args.servicios_dgh is None:
@@ -889,21 +1446,51 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     trazas: list[dict] = []
-    logger.info(f"Leyendo glosas de FAMISANAR: {args.entrada.name}")
+    logger.info(f"Leyendo glosas de FAMISANAR: {entrada.name}")
     omitidos: list[dict] = []
     try:
-        registros = construir_registros(
-            args.entrada,
-            fecha=fecha,
-            consecutivo=args.consecutivo,
-            codigo_sufijo=args.codigo_sufijo,
-            mapa_codigos=mapa,
-            mapa_servicios=mapa_servicios,
-            homologar=not args.sin_homologar,
-            servicios_dgh=servicios_dgh,
-            trazas=trazas,
-            omitidos=omitidos,
-        )
+        if args.completar is not None:
+            registros = completar_objeciones_armadas(
+                args.completar,
+                servicios_dgh,
+                homologar=not args.sin_homologar,
+                mapa_servicios=mapa_servicios,
+                trazas=trazas,
+                recruzar=args.recruzar,
+            )
+            vacios = [t for t in trazas if not t["aviso"].startswith("VENÍA LLENO")]
+            if args.recruzar:
+                logger.info(
+                    f"  Se cruzaron otra vez los {len(vacios)} renglones: cambiaron "
+                    f"{sum(1 for t in vacios if 'CAMBIÓ' in t['aviso'])} frente al archivo, y "
+                    f"en {sum(1 for t in vacios if AVISO_DEJADO in t['aviso'])} el "
+                    "cruce no identificó el servicio y se dejó lo que traían (todos van a la "
+                    "hoja REVISAR)."
+                )
+            else:
+                logger.info(
+                    f"  {len(vacios)} renglones venían sin SLNSERPRO: se completaron "
+                    f"{sum(1 for t in vacios if t['cod_dgh'])}; los demás quedan como venían."
+                )
+            venian = len(trazas) - len(vacios)
+            if venian:
+                logger.warning(
+                    f"  ⚠ {venian} renglones que ya venían llenos no cuadran (no se "
+                    "tocaron): van a la hoja REVISAR para que los mire el auditor."
+                )
+        else:
+            registros = construir_registros(
+                args.entrada,
+                fecha=fecha,
+                consecutivo=args.consecutivo,
+                codigo_sufijo=args.codigo_sufijo,
+                mapa_codigos=mapa,
+                mapa_servicios=mapa_servicios,
+                homologar=not args.sin_homologar,
+                servicios_dgh=servicios_dgh,
+                trazas=trazas,
+                omitidos=omitidos,
+            )
     except ValueError as e:
         # Falta la factura o el valor por su nombre (24-10-2026): se dice
         # claro y no se escribe nada, en vez del volcado de Python. También le
@@ -934,7 +1521,7 @@ def main(argv: list[str] | None = None) -> int:
         avisar=logger.info,
     )
 
-    if args.consolidado:
+    if args.consolidado or args.completar is not None:
         escribir_consolidado(registros, args.salida)
         logger.info(f"\nExcel de FAMISANAR (consolidado, formato de trabajo): {args.salida}")
     else:
