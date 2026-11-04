@@ -56,6 +56,57 @@ if ! python3 -c "import fastapi, sqlalchemy, pytest, pdfplumber" >/dev/null 2>&1
   echo
 fi
 
+# ── 1b. Las herramientas de prueba: LibreOffice completo y extract-msg ─────
+# 04-11-2026 (G-41). Yesid: «Haz esta tarea aquí: “Hacer que verificar.sh
+# prepare LibreOffice y extract-msg”». En un contenedor nuevo faltaban (ese
+# día extract-msg; la noche del 09 al 10-10, LibreOffice a medias) y la
+# batería salía en ROJO
+# por `test_este_entorno_tiene_las_herramientas`, sin que el código tuviera
+# nada malo.
+#
+# Se mira con la MISMA regla de esa prueba (`tests/test_tools/_entorno.py`), y
+# lo que falte lo pone `scripts/preparar_entorno_pruebas.sh`, el mismo del CI,
+# con el Python de este gate. Solo lo usa la batería completa: con --rapido no
+# se toca nada.
+#
+# LibreOffice se instala con apt-get, que pide ser administrador. En un
+# contenedor se es root; con un usuario normal, solo si sudo no pide clave.
+# El gate no se queda esperando una clave a la mitad: dice qué correr.
+# extract-msg va con pip y no necesita nada de eso.
+herramientas_que_faltan() {
+  python3 - 2>/dev/null <<'PY' || echo "LibreOffice y extract-msg"
+import sys
+
+sys.path.insert(0, ".")
+from tests.test_tools import _entorno
+
+faltan = []
+if _entorno.falta_libreoffice():
+    faltan.append("LibreOffice")
+if _entorno.falta_extract_msg():
+    faltan.append("extract-msg")
+print(" y ".join(faltan))
+PY
+}
+
+if [ "$RAPIDO" -eq 0 ]; then
+  FALTAN="$(herramientas_que_faltan)"
+  if [ -n "$FALTAN" ]; then
+    if [[ " $FALTAN " != *" LibreOffice "* ]] || [ "$(id -u)" -eq 0 ] \
+       || sudo -n true 2>/dev/null; then
+      paso "Preparando lo que falta para las pruebas: $FALTAN (una sola vez)" \
+        env PYTHON=python3 bash scripts/preparar_entorno_pruebas.sh
+    else
+      rojo "── Falta LibreOffice completo, y aquí no se puede instalar solo"
+      echo "   apt-get pide la clave de administrador. Corra esto y repita el gate:"
+      echo "     PYTHON=python3 bash scripts/preparar_entorno_pruebas.sh"
+      rojo "   FALLÓ"
+      FALLOS=$((FALLOS + 1))
+    fi
+    echo
+  fi
+fi
+
 # ── 2. Formato y errores ───────────────────────────────────────────────────
 # ruff puede estar como programa suelto o como módulo de Python según la
 # máquina. Se prueban los dos: la primera versión de este script daba ROJO en

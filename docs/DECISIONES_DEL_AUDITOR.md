@@ -475,6 +475,21 @@ decida (mandamiento 9 de `CLAUDE.md`).
   gate. Lo que el bot marca **SIN HISTORIA COMÚN** no se da por vacío: git no
   puede compararlo y hay que mirarlo a mano. *(04-11-2026 · PR #1060 y #1061;
   `bitacora/2026-11-04_1110_limpieza-de-chats-y-rescate-de-la-bitacora-en-ramas.md`)*
+- **G-41 · El gate de la nube deja listas también las herramientas de
+  prueba.** Lo pidió así: «Haz esta tarea aquí: “Hacer que verificar.sh prepare
+  LibreOffice y extract-msg”». En un contenedor nuevo faltaban: ese día
+  `extract-msg`, y la noche del 09 al 10-10 LibreOffice a medias. Por eso `bash
+  scripts/verificar.sh` salía en ROJO por `test_este_entorno_tiene_las_herramientas`,
+  sin que el código tuviera nada malo. → *Sin preguntar:* `verificar.sh` mira
+  primero si faltan LibreOffice completo o `extract-msg`. Si falta algo, corre
+  solo `scripts/preparar_entorno_pruebas.sh`, el mismo del CI. *(04-11-2026 ·
+  chat de ese día; `scripts/verificar.sh`)*
+  - *Lo propuso Claude* (falta que lo confirme):
+    - con `--rapido` no se prepara nada, porque solo la batería completa usa
+      esas herramientas;
+    - si falta LibreOffice y no se es administrador, ni hay sudo sin clave, el
+      gate no se queda esperando una clave: dice qué correr y sale en ROJO;
+    - en Windows sigue `tools\VERIFICAR.cmd`, sin cambios.
 
 ### Ya no se hace (cambiado después)
 
