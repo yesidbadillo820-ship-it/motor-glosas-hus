@@ -1,0 +1,86 @@
+{
+ "_fuente": {
+  "norma": "Resolución 2284 de 2023 del Ministerio de Salud y Protección Social, del 28 de diciembre de 2023",
+  "parte": "Anexo Técnico No. 3, Manual Único de Devoluciones, Glosas y Respuestas, numeral 1.2 «Tabla de códigos de devolución»",
+  "hojas": "19 y 20",
+  "pdf": "docs/normas/Resolucion_2284_de_2023.pdf",
+  "pedido": "Yesid, 04-11-2026 (RF-05): «para que el motor extraiga el texto exacto de las 4 causales de devolución y no haya suposiciones en el filtro»",
+  "revision": "Texto copiado de la imagen de las hojas 19 y 20 el 04-11-2026. El PDF es escaneado y su capa de texto trae errores: «aqgada» (pagada), «pertenecla» (pertenecía), «0E50» (DE50) y «5048» (SO48)."
+ },
+ "definicion": "Es una limitación al trámite de la factura de venta para el pago por parte de la entidad responsable de pago que la afecta de forma total, la cual puede ser subsanada en los términos establecidos de conformidad con el artículo 6 de la presente resolución. Las causas de devolución son taxativas y corresponden a la labor que tiene la entidad responsable de pago frente a definir su responsabilidad en el pago y trámite de la cuenta en cumplimiento del literal d, del artículo 13 de la Ley 1122 de 2007. Se presentan devoluciones cuando existe alguna de las siguientes causales que impide realizar el pago por la entidad responsable de pago.",
+ "causales": [
+  {
+   "codigo": "DE16",
+   "nombre": "Persona corresponde a otro responsable de pago",
+   "hoja": 19,
+   "nota": [
+    "No aplica en aquellos casos en los cuales la factura incluye la atención de más de un paciente o servicios y sólo en una parte de ellos se configura la causal. Para afectaciones parciales de la factura, remítase a las causas de glosa.",
+    "El medio para la verificación de derechos es la base de datos proporcionada previamente por la entidad responsable de pago o según el mecanismo de disposición de información pactado por las partes en el acuerdo de voluntades.",
+    "Si no se conoce la entidad responsable de pago en la atención de urgencias, la consulta de la información se podrá realizar a través de la Base de Datos Única de Afiliados - BDUA y posteriormente se realizará la validación de derechos con la entidad responsable de pago.",
+    "Cuando el paciente inconsciente e indocumentado se deberá reportar a la entidad territorial respectiva, y una vez se aclare la identidad y entidad responsable de pago a cargo del paciente, se deberá informar a esta sin que pueda aplicar la causal de Glosa SO48."
+   ],
+   "aplicacion": [
+    {
+     "codigo": "DE1601",
+     "texto": "La factura corresponde a una persona que pertenecía a otro responsable de pago en el momento de la atención",
+     "hoja": 20
+    }
+   ]
+  },
+  {
+   "codigo": "DE44",
+   "nombre": "El prestador de servicios de salud que factura no hace parte de la red integral e integrada de la entidad responsable de pago",
+   "hoja": 20,
+   "nota": [
+    "No aplica en los siguientes casos:",
+    "- En atención de urgencias.",
+    "- Por efecto del proceso de asignaciones de afiliados, de acuerdo con lo establecido en el artículo 2.5.3.4.7.9 del Decreto 780 de 2016.",
+    "- Cuando la entidad responsable de pago no se haya pronunciado dentro de los términos definidos en la normatividad vigente o cuando el CRUE haya definido el prestador de servicios en el marco del proceso de referencia y contrarreferencia.",
+    "- Cuando la entidad responsable de pago haya autorizado previamente a un prestador de servicios de salud."
+   ],
+   "aplicacion": [
+    {
+     "codigo": "DE4401",
+     "texto": "El profesional que ordenó el servicio o tecnología de salud facturado lo hizo desde una IPS que no hace parte de la red integral e integrada de la entidad responsable de pago",
+     "hoja": 20
+    },
+    {
+     "codigo": "DE4402",
+     "texto": "El profesional independiente que ordenó el servicio o tecnología de salud no hace parte de la red integral e integrada de la entidad responsable de pago",
+     "hoja": 20
+    }
+   ]
+  },
+  {
+   "codigo": "DE50",
+   "nombre": "Factura ya pagada o en trámite",
+   "hoja": 20,
+   "nota": [],
+   "aplicacion": [
+    {
+     "codigo": "DE5001",
+     "texto": "La totalidad de la factura fue pagada por la entidad responsable de pago",
+     "hoja": 20
+    },
+    {
+     "codigo": "DE5002",
+     "texto": "La factura ya fue radicada a la entidad responsable de pago y se encuentra en trámite",
+     "hoja": 20
+    }
+   ]
+  },
+  {
+   "codigo": "DE56",
+   "nombre": "No radicación de los soportes dentro de los veintidós (22) días hábiles siguientes a la fecha de expedición de la factura conforme al artículo 5 de la Resolución 510 de 2022 o la que la modifique o sustituya",
+   "hoja": 20,
+   "nota": [],
+   "aplicacion": [
+    {
+     "codigo": "DE5601",
+     "texto": "El prestador de servicios de salud o proveedor de tecnologías en salud no radica los soportes dentro de los veintidós (22) días hábiles siguientes a la fecha de expedición de la factura conforme al artículo 5 de la Resolución 510 de 2022 o la que la modifique o sustituya",
+     "hoja": 20
+    }
+   ]
+  }
+ ]
+}

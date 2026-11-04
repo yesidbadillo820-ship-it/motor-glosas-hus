@@ -61,10 +61,12 @@ COOSALUD (100 facturas), antes de correr el masivo completo.
 
 ARCHIVOS DE CONFIGURACIÓN
 -------------------------
-config/entidades.json        143 entidades del Excel maestro, con su
-                             estado (53 🟢 · 82 🟡 · 8 🔴 al corte).
-                             Portal, usuario, correo y contacto. NO trae
-                             contraseñas (van aparte, ver abajo).
+config/entidades.json        146 entidades del Excel maestro del
+                             04-11-2026, con su estado (58 🟢 · 79 🟡 ·
+                             9 🔴 al corte). Portal, usuario, correo y
+                             contacto. NO trae contraseñas, ni en sus
+                             campos ni escritas dentro de un texto (van
+                             aparte, ver abajo).
 config/entidades.credenciales.json
                              ⚠ CONTRASEÑAS de los portales. Es un archivo
                              LOCAL: vive solo en su equipo y NUNCA se sube
@@ -91,10 +93,17 @@ reales) es config/entidades.credenciales.example.json.
 
 PARA ACTUALIZAR LAS ENTIDADES
 -----------------------------
-El registro nace del Excel RADICAR_FACTURAS_ENTIDADES.xlsx. Cuando el
-Excel cambie, se vuelve a generar el entidades.json (pídale al área de
-Programación e Innovación correr el generador, o solicítelo de nuevo).
-Después de regenerarlo, corra otra vez separar_credenciales.py.
+El registro nace del Excel RADICAR_FACTURAS_ENTIDADES.xlsx (desde el
+04-11-2026, decisiones RF-01 y RF-02). El generador es:
+    python herramientas/importar_ficha_excel.py "RUTA\RADICAR FACTURAS ENTIDADES.xlsx"
+Deja entidades.json SIN contraseñas y pasa las claves al archivo local
+(también la clave escrita dentro de un texto, que en la ficha queda como
+«[en el archivo local de claves]»). Si el Excel cambia de columnas, se
+detiene y dice cuál no encontró: no adivina.
+
+En el PC de cartera la ficha llega con el motor; ahí se corre solo:
+    python herramientas/importar_ficha_excel.py "RUTA\...xlsx" --solo-credenciales
+que actualiza el archivo local de claves y no toca entidades.json.
 
 MODO LÍNEA DE COMANDOS (sin ventana)
 ------------------------------------
