@@ -367,10 +367,17 @@ def test_lo_glosado_por_entidad_para_las_barras_de_inicio(como, db_session):
 
 def test_las_cifras_de_inicio_salen_de_la_misma_regla_de_la_bandeja(como, db_session, monkeypatch):
     """Las tarjetas de Inicio: abiertas, por vencer (con el plazo vivo de
-    Vencimientos), listas y no listas. Lo cerrado y lo ajeno no cuenta."""
+    Vencimientos), listas y no listas. Lo cerrado y lo ajeno no cuenta.
+
+    04-11-2026: las vencidas van aparte, no dentro de «por vencer» (antes el
+    plazo vivo no bajaba de 0 y una glosa con 0 días se contaba como vencida)."""
+    from datetime import datetime
+
     monkeypatch.delenv("VENCIMIENTOS_DIAS_CRITICA", raising=False)
     sin_fechas = dict(fecha_recepcion=None, fecha_radicacion_factura=None)
-    _glosa(db_session, valor_objetado=100, dias_restantes=0, **sin_fechas)  # vencida
+    _glosa(  # vencida: recibida hace años
+        db_session, valor_objetado=100, fecha_recepcion=datetime(2020, 1, 2), dias_restantes=0
+    )
     _glosa(
         db_session,
         factura="HUS0000999111",
@@ -411,8 +418,8 @@ def test_las_cifras_de_inicio_salen_de_la_misma_regla_de_la_bandeja(como, db_ses
     d = como(GESTOR).get("/bandeja-glosas/resumen").json()
     assert d["abiertas"] == {"glosas": 4, "valor": 1500}
     assert d["por_vencer"] == {
-        "glosas": 2,
-        "valor": 300,
+        "glosas": 1,
+        "valor": 200,
         "vencidas": 1,
         "valor_vencidas": 100,
         # La tabla del área, la misma de Vencimientos (30-10-2026: una sola regla).
@@ -424,7 +431,8 @@ def test_las_cifras_de_inicio_salen_de_la_misma_regla_de_la_bandeja(como, db_ses
     lista = como(GESTOR).get("/bandeja-glosas").json()
     assert (lista["total"], lista["valor_total"]) == (4, 1500)
     todas = como(COORDINACION).get("/bandeja-glosas/resumen?alcance=todas").json()
-    assert todas["abiertas"]["glosas"] == 5 and todas["por_vencer"]["glosas"] == 3
+    assert todas["abiertas"]["glosas"] == 5 and todas["por_vencer"]["glosas"] == 2
+    assert todas["por_vencer"]["vencidas"] == 1
 
 
 def test_las_ratificadas_para_lo_primero_de_hoy(como, db_session):
@@ -705,10 +713,15 @@ def test_la_lista_filtra_por_causal_y_por_lo_que_vence(como, db_session, monkeyp
     assert [i["id"] for i in cli.get("/bandeja-glosas?causal=so").json()["items"]] == [so.id]
     assert ta.id in [i["id"] for i in cli.get("/bandeja-glosas?causal=TA").json()["items"]]
     assert cli.get("/bandeja-glosas?causal=TA0201").status_code == 422
+    # 04-11-2026: la recibida en 2020 ya venció; va en «Vencidas», no en
+    # «Vencen en ≤ 2 días» (antes el plazo vivo no bajaba de 0 y caían juntas).
     vencen = {i["id"] for i in cli.get("/bandeja-glosas?vence=true").json()["items"]}
-    assert vencen == {ta.id, sin_fecha.id}
+    assert vencen == {sin_fecha.id}
+    vencidas = {i["id"] for i in cli.get("/bandeja-glosas?vencidas=true").json()["items"]}
+    assert vencidas == {ta.id}
     resumen = cli.get("/bandeja-glosas/resumen").json()
     assert resumen["por_vencer"]["glosas"] == len(vencen)
+    assert resumen["por_vencer"]["vencidas"] == len(vencidas)
 
 
 def test_lo_que_esta_en_disputa_en_una_glosa_ya_decidida(como, db_session):
@@ -1143,13 +1156,23 @@ def test_3_vencen_pronto_inicio_y_vencimientos_salen_de_una_sola_regla(
         estado="DUPLICADA_OCULTA",
         **sin_fechas,
     )
+    from datetime import datetime
+
+    _glosa(  # 04-11-2026: una vencida de verdad, con su fecha de recepción
+        db_session, factura="HUS0000999228", fecha_recepcion=datetime(2020, 1, 2)
+    )
     resumen = como(COORDINACION).get("/bandeja-glosas/resumen?alcance=todas").json()
     assert resumen["por_vencer"]["glosas"] == 3 and resumen["por_vencer"]["umbral_dias"] == 2
+    assert resumen["por_vencer"]["vencidas"] == 1
     lista = como(COORDINACION).get("/bandeja-glosas?alcance=todas&vista=todas&vence=true").json()
     assert lista["total"] == 3
+    vencidas = como(COORDINACION).get("/bandeja-glosas?alcance=todas&vista=todas&vencidas=true")
+    assert vencidas.json()["total"] == 1
+    # Las mismas cifras de Vencimientos, nivel por nivel: lo vencido ya no se
+    # suma a las críticas.
     tablero = como(COORDINACION).get("/alertas/vencimientos").json()
     conteos = tablero["conteos"]
-    assert conteos["VENCIDA"] + conteos["CRITICA"] == 3, tablero
+    assert (conteos["VENCIDA"], conteos["CRITICA"]) == (1, 3), tablero
 
 
 def test_4_el_escrito_guardado_se_lee_en_la_ficha(como, db_session):

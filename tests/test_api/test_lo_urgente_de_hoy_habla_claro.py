@@ -79,9 +79,14 @@ def _acciones(client) -> dict:
 
 
 def test_el_plazo_se_cuenta_hoy_y_no_el_dia_que_se_importo(client, db_session):
-    # Guardada con 10 días al importarla, recibida hace un mes: hoy no le queda nada.
-    _glosa(db_session, dias_restantes=10, fecha_recepcion=ahora_utc() - timedelta(days=31))
-    assert _acciones(client)["IMPORTANTE"]["count"] == 1
+    # Guardada con 10 días al importarla, recibida hace dos meses: hoy ya se
+    # venció. 04-11-2026: antes el plazo vivo se topaba en 0 y esta glosa salía
+    # como crítica («IMPORTANTE»), no como vencida. Con 60 días, y no 31, la
+    # prueba no depende de los festivos del mes.
+    _glosa(db_session, dias_restantes=10, fecha_recepcion=ahora_utc() - timedelta(days=60))
+    acciones = _acciones(client)
+    assert acciones["URGENTE"]["count"] == 1
+    assert "IMPORTANTE" not in acciones
 
 
 def test_la_radicada_en_la_eps_no_compite_contra_el_reloj(client, db_session):

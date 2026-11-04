@@ -2650,7 +2650,9 @@ def mis_asignaciones(
         # como el color. Una respondida que la EPS ratificó o aceptó queda con
         # el estado nuevo y el flujo en RESPONDIDA; con el plazo vivo (0 días)
         # salía «⚡ VENCIDA», de primera.
-        if dias <= 0 and estado not in terminales and wf not in terminales:
+        # 04-11-2026: vencida es por debajo de 0, como en Vencimientos
+        # (`motor_vencimientos.clasificar`); con 0, hoy es el último día.
+        if dias < 0 and estado not in terminales and wf not in terminales:
             return (100, "VENCIDA")
         # Estados cerrados — sin urgencia
         if estado in terminales or wf in terminales:
@@ -2658,12 +2660,13 @@ def mis_asignaciones(
         # Requiere soportes — bloquea hasta que el gestor actúe
         if estado == "REQUIERE_SOPORTES":
             return (75, "Requiere soportes")
+        cuando = "Vence hoy" if dias == 0 else f"Vence en {dias}d"
         # Vence pronto + alta cuantía
         if dias <= 3 and valor >= 1_000_000:
-            return (95, f"Vence en {dias}d · ${int(valor):,}".replace(",", "."))
+            return (95, f"{cuando} · ${int(valor):,}".replace(",", "."))
         # Vence muy pronto
         if dias <= 3:
-            return (85, f"Vence en {dias}d")
+            return (85, cuando)
         # Alta cuantía
         if valor >= 5_000_000:
             return (70, f"Alta cuantía · ${int(valor):,}".replace(",", "."))
@@ -2784,9 +2787,12 @@ def mis_asignaciones(
                 "valor_objetado": g.valor_objetado,
                 "estado": g.estado,
                 # El color de hoy para las que siguen abiertas; el guardado
-                # para las cerradas y las que no tienen plazo.
+                # para las cerradas y las que no tienen plazo. 04-11-2026: con
+                # 0 días vence hoy (rojo); el negro es para la ya vencida, por
+                # debajo de 0. `_semaforo` deja el 0 en negro porque, al
+                # importar, el plazo guardado se topa en 0.
                 "prioridad": (
-                    _semaforo(dias_de[g.id])
+                    ("ROJO" if dias_de[g.id] == 0 else _semaforo(dias_de[g.id]))
                     if dias_de.get(g.id) is not None
                     and (g.estado or "").upper() not in {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
                     and (getattr(g, "workflow_state", None) or "").upper()

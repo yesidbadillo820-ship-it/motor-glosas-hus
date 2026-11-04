@@ -65,9 +65,14 @@ def saludo(
     # (Yesid: «deben salir de una sola regla»). El saludo decía «13 por vencer»
     # con la bandeja en 8: contaba con el plazo guardado (congelado), a 3 días
     # y solo lo creado en los últimos 30 días.
+    # 04-11-2026: el plazo vivo ya baja de 0 y la bandeja cuenta aparte las
+    # vencidas (PN-23). El saludo dice las dos cosas, y «sin pendientes» solo
+    # cuando no hay ni vencidas ni por vencer: lo vencido no se esconde.
     from app.services.bandeja_glosas import resumen as resumen_de_la_bandeja
 
-    por_vencer = resumen_de_la_bandeja(db, current_user, alcance="mias")["por_vencer"]["glosas"]
+    plazos = resumen_de_la_bandeja(db, current_user, alcance="mias")["por_vencer"]
+    por_vencer, vencidas = plazos["glosas"], plazos["vencidas"]
+    sin_pendientes = por_vencer == 0 and vencidas == 0
 
     # Recuperado en los últimos 7 días (glosas ganadas).
     hace_7 = ahora_utc() - timedelta(days=7)
@@ -87,10 +92,11 @@ def saludo(
         "frase": copy_calido.frase_animo(ahora_b.timetuple().tm_yday),
         "nuevas_hoy": nuevas_hoy,
         "por_vencer": por_vencer,
+        "vencidas": vencidas,
         "recuperado_semana": round(recuperado_semana),
         "racha_dias": racha,
-        "sin_pendientes": por_vencer == 0,
-        "mensaje_pendientes": (copy_calido.mensaje_sin_pendientes() if por_vencer == 0 else None),
+        "sin_pendientes": sin_pendientes,
+        "mensaje_pendientes": (copy_calido.mensaje_sin_pendientes() if sin_pendientes else None),
     }
 
 

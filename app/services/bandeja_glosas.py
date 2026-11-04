@@ -221,22 +221,52 @@ def en_juego():
     )
 
 
+def _desde_el_dia_siguiente(dia):
+    """El primer instante del día siguiente: la fecha base es de ese día o de
+    antes si es menor que esto (la columna guarda también la hora)."""
+    from datetime import datetime, time, timedelta
+
+    return datetime.combine(dia + timedelta(days=1), time.min)
+
+
 def _por_vencer():
     """Condición de la consulta para «vencen en ≤ umbral días hábiles»: la
     regla de Vencimientos (`motor_vencimientos.evaluar`): en juego, y con el
-    plazo vivo (`dias_vivos`, la fecha base y, sin ella, el plazo guardado) a
-    `umbral_critico()` días o menos."""
-    from datetime import datetime, time, timedelta
+    plazo vivo (`dias_vivos`, la fecha base y, sin ella, el plazo guardado) de
+    0 (hoy es el último día) a `umbral_critico()` días.
 
+    04-11-2026: sin las ya vencidas, que van en `_vencidas`. Mientras el plazo
+    vivo no bajaba de 0, las dos cosas caían juntas aquí, y en Vencimientos lo
+    vencido se sumaba a las críticas."""
     from app.services.vencimiento_dinamico import umbral_critico
 
     umbral = umbral_critico()
     limite = _fecha_limite_por_vencer(umbral)
-    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes <= umbral)
+    sin_fecha = and_(
+        _fecha_base().is_(None),
+        GlosaRecord.dias_restantes >= 0,
+        GlosaRecord.dias_restantes <= umbral,
+    )
     if limite is None:
         return and_(en_juego(), sin_fecha)
-    hasta = datetime.combine(limite + timedelta(days=1), time.min)
-    return and_(en_juego(), or_(and_(_fecha_base().isnot(None), _fecha_base() < hasta), sin_fecha))
+    con_fecha = and_(_fecha_base().isnot(None), _fecha_base() < _desde_el_dia_siguiente(limite))
+    vencida = _fecha_limite_por_vencer(-1)
+    if vencida is not None:
+        con_fecha = and_(con_fecha, _fecha_base() >= _desde_el_dia_siguiente(vencida))
+    return and_(en_juego(), or_(con_fecha, sin_fecha))
+
+
+def _vencidas():
+    """Condición de la consulta para «Vencidas»: en juego y con el plazo ya
+    cumplido, por debajo de 0 días hábiles. Es el nivel VENCIDA de Vencimientos
+    (`motor_vencimientos.clasificar`), con la misma fecha base que `dias_vivos`
+    (04-11-2026)."""
+    limite = _fecha_limite_por_vencer(-1)
+    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes < 0)
+    if limite is None:
+        return and_(en_juego(), sin_fecha)
+    con_fecha = and_(_fecha_base().isnot(None), _fecha_base() < _desde_el_dia_siguiente(limite))
+    return and_(en_juego(), or_(con_fecha, sin_fecha))
 
 
 def _de_quien(db: Session, usuario: UsuarioRecord, query, alcance: str):
@@ -308,10 +338,12 @@ def lista(
     por_pagina: int = 30,
     causal: str = "",
     vence: bool = False,
+    vencidas: bool = False,
 ) -> dict:
     """La lista de la bandeja (P-149, lo propuso Claude): el gestor ve lo suyo
     abierto, ordenado por vencimiento; coordinación puede ver todo. El VIEWER
-    ve todas, sin el nombre de los pacientes."""
+    ve todas, sin el nombre de los pacientes. `vence` son las que vencen en
+    ≤ umbral días; `vencidas`, las que ya vencieron (04-11-2026)."""
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
 
     por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
@@ -346,6 +378,8 @@ def lista(
         )
     if vence:
         query = query.filter(_por_vencer())
+    if vencidas:
+        query = query.filter(_vencidas())
     if veredicto in (veredicto_guardado.LISTO, veredicto_guardado.NO_LISTO):
         query = query.filter(GlosaRecord.veredicto_radicar == veredicto)
     elif veredicto == "SIN":
@@ -566,9 +600,10 @@ def resumen(
 
     * abiertas: cuántas y cuánto se glosó en ellas;
     * por_vencer: la regla de Vencimientos, una sola (30-10-2026): las que
-      están en juego (`en_juego`, también la respondida sin radicar) a
-      `umbral_critico()` días hábiles o menos, contadas con `dias_vivos`, y de
-      ellas las ya vencidas;
+      están en juego (`en_juego`, también la respondida sin radicar) de 0 a
+      `umbral_critico()` días hábiles, contadas con `dias_vivos` (las CRÍTICAS
+      de Vencimientos); y aparte, en `vencidas`, las de menos de 0 días (las
+      VENCIDAS). Hasta el 04-11-2026 las vencidas iban dentro de las otras;
     * sin_calificar: las abiertas sin veredicto, y cuántas tienen escrito
       (las que se pueden calificar en lote, sin IA);
     * listas / no_listas: lo que el motor calificó al escribir. Se cuenta con
@@ -608,12 +643,14 @@ def resumen(
     ):
         valor = float(g.valor_objetado or 0)
         dias = _dias(g)
-        if dias is not None and dias <= umbral:
+        if dias is None:
+            continue
+        if dias < 0:
+            n_vencidas += 1
+            valor_vencidas += valor
+        elif dias <= umbral:
             n_vencer += 1
             valor_vencer += valor
-            if dias <= 0:
-                n_vencidas += 1
-                valor_vencidas += valor
 
     calificadas = {
         ver: (int(n or 0), float(v or 0))

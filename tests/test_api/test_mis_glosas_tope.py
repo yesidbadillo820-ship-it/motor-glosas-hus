@@ -127,7 +127,10 @@ class TestElSemaforoEsElDeHoy:
 
         g = _glosa(900, estado="RADICADA", dias=15)
         g.prioridad = "VERDE"
-        g.fecha_recepcion = ahora_utc() - timedelta(days=32)
+        # 04-11-2026: 60 días y no 32. Con 32, según los festivos del mes, a
+        # la glosa le podía quedar 1 día o ninguno, y la prueba, que esperaba
+        # el 0 del tope de antes, dependía del día en que corriera.
+        g.fecha_recepcion = ahora_utc() - timedelta(days=60)
         g.valor_objetado = 7_200_000
         db.add(g)
         db.commit()
@@ -136,8 +139,10 @@ class TestElSemaforoEsElDeHoy:
     def test_mis_glosas_la_pinta_con_el_plazo_de_hoy(self, client, db_session):
         g = self._vieja(db_session)
         fila = next(x for x in client.get("/glosas/mis-asignaciones").json() if x["id"] == g.id)
-        assert fila["dias_restantes"] == 0
+        # Vencida: el número baja de 0 (04-11-2026, antes se topaba en 0).
+        assert fila["dias_restantes"] < 0
         assert fila["prioridad"] == "NEGRO"
+        assert fila["motivo_prioridad"] == "VENCIDA"
         # Y sale en la vista «Vencen ≤ 24h».
         vista = client.get("/glosas/mis-asignaciones?vista=vencen_hoy").json()
         assert g.id in [x["id"] for x in vista]
@@ -222,9 +227,8 @@ def test_el_conteo_de_dias_se_memoriza_con_la_misma_cifra():
     hoy = date(2026, 10, 26)
     for atras in range(0, 400, 7):
         base = hoy - timedelta(days=atras)
-        esperado = max(
-            0, DIAS_HABILES_LIMITE_EXTEMPORANEA - _dias_habiles(base, hoy, _cargar_feriados())
-        )
+        # Sin tope en 0 (04-11-2026): lo vencido da negativo.
+        esperado = DIAS_HABILES_LIMITE_EXTEMPORANEA - _dias_habiles(base, hoy, _cargar_feriados())
         assert vd.dias_restantes_hoy(base, hoy) == esperado
     # La segunda vuelta sale de la memoria, con la misma cifra.
     antes = vd._consumidos.cache_info().hits
@@ -232,6 +236,37 @@ def test_el_conteo_de_dias_se_memoriza_con_la_misma_cifra():
         hoy - timedelta(days=70), hoy
     )
     assert vd._consumidos.cache_info().hits > antes
+
+
+def test_el_ultimo_dia_no_es_vencida_y_lo_vencido_si(client, db_session):
+    """04-11-2026, arreglo de «Vencidas». Con 0 días, hoy es el último día del
+    plazo: vence hoy, en rojo, y no «VENCIDA». Vencida es por debajo de 0, en
+    negro: la regla de Vencimientos (`motor_vencimientos.clasificar`)."""
+    from datetime import date, datetime, timedelta
+
+    from app.services.vencimiento_dinamico import dias_restantes_hoy
+
+    hoy = date.today()
+    base = next(
+        hoy - timedelta(days=k)
+        for k in range(60)
+        if dias_restantes_hoy(hoy - timedelta(days=k)) == 0
+    )
+    ultimo = _glosa(991, estado="RADICADA", dias=12)
+    ultimo.fecha_recepcion = datetime.combine(base, datetime.min.time())
+    vencida = _glosa(992, estado="RADICADA", dias=12)
+    vencida.fecha_recepcion = datetime.combine(base - timedelta(days=7), datetime.min.time())
+    db_session.add_all([ultimo, vencida])
+    db_session.commit()
+    filas = {x["id"]: x for x in client.get("/glosas/mis-asignaciones").json()}
+    assert filas[ultimo.id]["dias_restantes"] == 0
+    assert filas[ultimo.id]["prioridad"] == "ROJO"
+    assert filas[ultimo.id]["motivo_prioridad"] == "Vence hoy"
+    assert filas[vencida.id]["dias_restantes"] < 0
+    assert (filas[vencida.id]["prioridad"], filas[vencida.id]["motivo_prioridad"]) == (
+        "NEGRO",
+        "VENCIDA",
+    )
 
 
 @pytest.mark.parametrize(

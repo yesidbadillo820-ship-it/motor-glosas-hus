@@ -63,8 +63,21 @@ class TestElRelojCorreSolo:
             vispera, hoy=vispera
         ), "un festivo de FERIADOS_CO no puede descontar plazo"
 
-    def test_pasado_el_plazo_queda_en_cero(self):
-        assert dias_restantes_hoy(date(2026, 1, 5), hoy=date(2026, 6, 1)) == 0
+    def test_el_dia_veinte_es_el_ultimo_y_todavia_no_vence(self):
+        """El plazo es de 20 días hábiles y el día 20 todavía se contesta a
+        tiempo: la misma cuenta de la extemporaneidad del motor (`> 20`)."""
+        base = date(2026, 9, 1)  # martes; septiembre de 2026 no tiene festivos
+        assert dias_restantes_hoy(base, hoy=date(2026, 9, 29)) == 0
+
+    def test_pasado_el_plazo_baja_de_cero(self):
+        """04-11-2026, «Vencidas» siempre en 0. El conteo se topaba en 0, y
+        Vencimientos solo marca VENCIDA por debajo de 0: lo vencido salía como
+        crítico («Vencidas 0», «Críticas 3.903»). Ahora el número dice cuántos
+        días hábiles lleva vencida."""
+        base = date(2026, 9, 1)
+        assert dias_restantes_hoy(base, hoy=date(2026, 9, 30)) == -1
+        assert dias_restantes_hoy(base, hoy=date(2026, 10, 2)) == -3
+        assert dias_restantes_hoy(date(2026, 1, 5), hoy=date(2026, 6, 1)) < -50
 
     def test_sin_fecha_no_se_inventa_plazo(self):
         assert dias_restantes_hoy(None) is None
@@ -152,9 +165,11 @@ class TestEvaluarCalculaEnCaliente:
         vieja = self._glosa(fecha_radicacion_factura=datetime.now() - timedelta(days=90))
         r = evaluar([vieja])
         assert len(r.en_riesgo) == 1
-        assert r.en_riesgo[0].dias_restantes == 0, "el plazo real ya se venció"
-        assert r.en_riesgo[0].urgencia is Urgencia.CRITICA
-        assert r.en_riesgo[0].como_dict()["dias_restantes"] == 0
+        # 04-11-2026: VENCIDA, y no CRÍTICA con 0 días. Esta prueba fijaba el
+        # tope en 0, que es lo que sumaba lo vencido a las críticas.
+        assert r.en_riesgo[0].dias_restantes < 0, "el plazo real ya se venció"
+        assert r.en_riesgo[0].urgencia is Urgencia.VENCIDA
+        assert r.en_riesgo[0].como_dict()["dias_restantes"] < 0
 
     def test_una_glosa_recien_recibida_no_sale_en_alerta(self):
         """La factura se radicó hace dos meses y la glosa llegó hoy: el hospital
