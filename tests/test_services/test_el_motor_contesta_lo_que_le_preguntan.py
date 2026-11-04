@@ -172,7 +172,9 @@ class TestEstaEnchufadoDeVerdad:
         i_reclamo = self.FUENTE.index("_reclamo = lo_que_echa_de_menos(texto_ia)")
         i_user = self.FUENTE.index("user_prompt = build_user_prompt(")
         assert i_reclamo < i_user
-        assert "instruccion_para_la_ia(_reclamo)" in self.FUENTE
+        # 04-11-2026 (MG-19): con el texto de la glosa, para la regla de la
+        # consulta de control (`regla_de_la_consulta_de_control`).
+        assert "instruccion_para_la_ia(_reclamo, texto_ia" in self.FUENTE
 
     def test_es_una_marca_que_bloquea(self):
         from app.services.glosa_service import _MARCAS_DE_BLOQUEO
