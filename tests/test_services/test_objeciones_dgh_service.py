@@ -941,7 +941,9 @@ class TestProcesar:
         assert r.entidad_id == "sanitas"
 
     def test_lo_que_no_cruza_va_a_revisar_pero_no_se_borra(self):
-        """Regla fija: el archivo lleva el 100% de los renglones."""
+        """Regla fija: el archivo lleva el 100% de los renglones. Desde el
+        04-11-2026 (regla 3, DGH-06) lo que el cruce no resuelve se completa con un
+        servicio de la misma factura, en BAJA, y va igual a REVISAR."""
         entidad = _excel(
             "CONSOLIDADO",
             ["NRO_FACTURA", "CODIGO_DEVOLUCION", "VALOR DEVOLUCION", "OBSERVACION"],
@@ -952,10 +954,13 @@ class TestProcesar:
         )
         r = svc.procesar(entidad, _dgh(), fecha="2026-09-04")
         assert r.objeciones == 2  # no se pierde ninguna
-        assert r.confianza["SIN CRUCE"] == 1
+        assert r.confianza["SIN CRUCE"] == 0
+        assert r.confianza["BAJA"] == 1
         assert r.pendientes == 1
         assert r.revisar[0]["codigo_glosa"] == "SO0101"
-        assert r.revisar[0]["codigo_dgh"] == ""
+        # Nunca vacío (DGH rechaza el archivo así), y siempre de la factura.
+        assert r.revisar[0]["codigo_dgh"] in {"FMQ0113", "903883H"}
+        assert "COMPLETADO" in r.revisar[0]["aviso"]
 
     def test_resumen_por_factura(self):
         r = svc.procesar(_famisanar(), _dgh(), fecha="2026-09-04")
