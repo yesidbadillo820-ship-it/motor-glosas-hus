@@ -261,7 +261,33 @@ La carpeta `--pdfs` debe tener solo las notas del acta, copiadas allí
 
 Después, el robot de siempre en «Facturas Conciliadas»: el piloto con
 `--solo <NE> --con-cabeza` y luego `--lista "<NOTAS>\lista_notas_acta_<N>.csv"`
-(nunca `--todas`, DS-23).
+(nunca `--todas`, DS-23). A las dos corridas se les pone
+`--reporte "<NOTAS>\reporte_carga_simed_<N>.csv" --evidencias-dir "<carpeta del acta>\EVIDENCIA"`.
+Sin `--evidencias-dir` el robot no toma el pantallazo de «Registro completado»,
+y entonces `buscar_gi_facturas.py` no tiene cómo mostrar la nota como subida
+(DS-19). Sin `--reporte`, el reporte queda dentro de `C:\motor-glosas\repo`.
+
+**Para saber qué está validado y qué está cargado**, sin tocar el portal:
+- El CUV: se vuelve a correr `notas_acta_dispensario.py` con el mismo comando,
+  que no repite nada. LISTA = validada; CUV_RECHAZADO = sigue rechazada, con
+  su código. Para ver todas las causales con su texto completo y la fecha de
+  la validación, se lee el último ResultadosDoker de cada nota (con `$d` =
+  la carpeta del acta y `910` = su número):
+
+      Import-Csv "$d\NOTAS\reporte_notas_acta_910.csv" | ForEach-Object { $n = $_.nota_electronica; $f = $_.factura; $j = Get-ChildItem $_.carpeta_share -Recurse -Filter "ResultadosDoker_*.json" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1; if (-not $j) { "$f  nota $n  SIN VALIDACION EN EL SHARE" } else { $r = Get-Content $j.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if ($r.ResultState) { "$f  nota $n  VALIDADA (CUV OK)" } else { "$f  nota $n  RECHAZADA  ($($j.LastWriteTime))"; $r.ResultadosValidacion | Where-Object Clase -eq 'RECHAZADO' | ForEach-Object { "    $($_.Codigo): $($_.Observaciones)" } } } }
+
+  Se probó en el PC el 03-11-2026 con el acta 910.
+- El cargue: el `reporte_carga_simed_<N>.csv` y el pantallazo de
+  `<carpeta del acta>\EVIDENCIA`. Ojo con `buscar_gi_facturas.py`: el robot
+  de respuestas de glosa toma el pantallazo con el mismo nombre
+  (`HUS<n>_<fecha>_<hora>.png`). Por eso una factura con la glosa ya
+  contestada sale SUBIDA por esa respuesta, no por la nota. Para la nota solo
+  cuenta un pantallazo con fecha posterior al acta. Así pasó en el acta 910:
+  5 facturas salieron SUBIDA por la respuesta de julio (GI-33-5219-2026).
+- No hay un robot que solo consulte el SIMED. A mano, en «Facturas
+  Conciliadas» se filtra por la factura en formato corto. Si sale «No se
+  encontraron registros», el robot la toma como YA_PROCESADA y no la toca: ya
+  se envió, o el acta todavía no está en el portal.
 
 ### Estados posibles del cargue
 
