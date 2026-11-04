@@ -151,6 +151,7 @@ def filas_por_radicar(datos: dict) -> list[dict]:
                 # Para el paso 2 (armar el paquete). Nunca sale a la pantalla.
                 "carpeta": x.get("carpeta", ""),
                 "carpeta_net22": x.get("carpeta_net22", ""),
+                "archivos": list(x.get("archivos") or []),
             }
         )
     for x in datos.get("sin_llegar_a_y", []):
