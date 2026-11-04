@@ -3620,6 +3620,18 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - **Seguimiento:** «Solo en pantalla, para evitar correos innecesarios». El
     informe de cada semana no sale por correo.
   - → *Sin preguntar:* así se construye la pantalla, un PR por fase (G-42).
+  - *04-11-2026, fase 2 (armar el paquete). Lo propuso Claude:*
+    - **Qué lleva la carpeta de la factura:** lo del ZIP de net22, con los nombres
+      de Facturación (RF-09), más los archivos de la factura en Y:, uno por uno,
+      sin los de otra factura de la misma carpeta.
+    - **Las copias del XML, el RIPS y el CUV que haya en Y:** no se copian si el
+      ZIP ya los trae. Manda la del sistema de Facturación.
+    - **Mismo nombre y distinto contenido** en el ZIP y en Y:: se guardan los dos
+      (el de Y: con «__de_Y») y la factura sale REVISAR. Nunca un archivo tapa a
+      otro.
+    - **Una carpeta, no un ZIP,** también para COOSALUD (RF-10). Su perfil viejo
+      de junio dice `ZIP_FACTURA`; si lo pide, se agrega.
+    - **El piloto:** la factura falsa HUS9999999 de COOSALUD, en `…\RADICACION\PILOTO`.
 - **RF-11 · Las demás carpetas de `\\Prime\radicacion_2026`.** Yesid,
   04-11-2026: «"Con inconvenientes" significa que le falta un soporte médico,
   NO cambia el estado a radicada. Las demás ("Radicacion Digital - Carpeta 2",
@@ -5494,3 +5506,12 @@ suyas. Lo de abajo está pendiente.
   suponga. Falta el PDF del anexo. *(04-11-2026 · lo pidió Claude · decide
   Yesid)*
   → *Resuelta el 04-11-2026: RF-05.*
+- **P-170 · En Y:, un PDF que se llama solo con el número de factura
+  (`HUS571114.pdf`): ¿es la factura o la historia clínica?**
+  - MG-18 (su decisión del 03-11, para las glosas) dice que es la historia
+    clínica: «Siempre la historia».
+  - El informe de Y: lo marca «probablemente la factura».
+  - En el ZIP de net22, `HUS….pdf` es la factura (RF-09).
+  - *Mientras tanto:* al armar el paquete se guardan los dos (el de Y: con
+    «__de_Y») y la factura sale REVISAR. El informe no cambia.
+  *(04-11-2026 · lo vio Claude al armar la fase 2 · decide Yesid)*
