@@ -34,7 +34,13 @@ Se le entregó a Yesid `REVISION_FACTURAS_OCTUBRE_NET22.xlsx`, con una hoja por
 caso y la carpeta de cada factura. Es un dato de trabajo y no está en el
 repositorio.
 
+**La ruta de los PDF (RF-08).** Después, Yesid dio la ruta donde Facturación deja
+los PDF: `\\172.16.32.83\factura_electronica_net22\pdf\2026\01` a `…\11`, una
+carpeta por mes. Se le pidió un listado de solo lectura de octubre, para ver
+cómo se llaman y qué son, antes de leerlos en el informe.
+
 #### PENDIENTE
+- El listado de `…\pdf\2026\10`, que lo corre Yesid.
 
 - Que Facturación revise las 981 sin RIPS ni CUV y las demás del Excel.
 - Que Yesid confirme qué quiere decir «OK» en el envío (P-169).

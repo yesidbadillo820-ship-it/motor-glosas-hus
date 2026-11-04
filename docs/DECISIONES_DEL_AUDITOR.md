@@ -3471,6 +3471,17 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - El cargador solo lee el Excel.
   - `Z:` es `\\Prime\servidor_cartera_glosas` (G-10).
 
+- **RF-08 · Dónde dejan los PDF en net22.** Yesid, 04-11-2026: «aca en esta ruta
+  colocan lo de lo pdf», con las rutas `\\172.16.32.83\factura_electronica_net22\pdf\2026\01`
+  a `…\pdf\2026\11`, una carpeta por mes.
+  - Además está lo que ya se sabía de net22 (G-10 y la revisión de octubre del
+    04-11): `…\factura_electronica_net22\<AAAAMM>\FACTURAS_SALUD\HUS…`, con la
+    factura de la DIAN (`fv`, `ad`, `ar`) y su subcarpeta RIPS (el JSON y el
+    resultado del validador, `ResultadosDoker`).
+  - → *Sin preguntar:* el informe completo lee también esas carpetas de mes.
+  - Qué PDF trae cada carpeta (la factura u otros soportes) se ve con el listado
+    que se le pidió el mismo día; no se adivina.
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
