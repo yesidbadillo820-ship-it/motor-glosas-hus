@@ -1,0 +1,275 @@
+# Contexto HUS MUTUAL SER — Respuesta de Glosas (portal Zona Ser)
+
+> **Estado al 04-11-2026 (al rescatarlo de su rama).** El documento es de julio
+> de 2026 y se trae tal cual. Se revisó antes de traerlo: **todo el código que
+> nombra sigue existiendo** en la rama principal, no cita normas derogadas y no
+> contiene claves ni datos de pacientes. Lo que diga de rutas del PC se lee
+> contra `docs/DECISIONES_DEL_AUDITOR.md`, que es lo vigente.
+
+> **Cómo usar este archivo:** pegá su contenido como primer mensaje en un nuevo chat
+> de Claude Code y el asistente tendrá el contexto del flujo de **RESPUESTA DE
+> GLOSAS de MUTUAL SER** desde donde quedó.
+
+---
+
+## 1) Quién soy y qué hago
+
+- Soy auditor de cartera del **Hospital Universitario de Santander** (HUS,
+  NIT 900006037-4), Bucaramanga, Colombia.
+- Tarea: **responder glosas** que la EPS **MUTUAL SER** impone a las facturas del
+  HUS, en su portal web.
+- Trabajo en Windows con PowerShell.
+
+## 2) Plataforma
+
+- MUTUAL SER usa el portal **Zona Ser**: `https://portalzonaser.mutualser.com`.
+- Módulo: **AUDITORIA DE CUENTAS MEDICAS → GESTIÓN DE RESPUESTAS DE GLOSAS →
+  CONSULTAR CUENTAS MÉDICAS GLOSADAS**.
+- **NO confundir con COOSALUD (`vco.ctamedicas.com`) ni con SIMED/Dispensario
+  (`auditool25.tool.com.co`) ni con DGH (escritorio).** Son plataformas distintas.
+- ⚠ **El login tiene reCAPTCHA** ("No soy un robot"). Es la mayor diferencia con
+  COOSALUD/SIMED (que no lo tenían) — ver §6.
+
+## 3) Repositorio y credenciales
+
+- **Repo:** `motor-glosas-hus`. Branch de trabajo: `claude/mutual-ser-glosa-responses-fa4k2g`.
+- **Credenciales SIEMPRE en variables de entorno**, nunca en el código ni en el
+  historial de comandos:
+
+  ```cmd
+  setx MUTUALSER_USER  <correo institucional de gerencia>
+  setx MUTUALSER_PASSWORD  <contraseña>
+  ```
+
+  Después cerrar y reabrir la terminal para que las tome.
+
+## 4) Pipeline de respuesta (2 pasos)
+
+```
+PDF "Trámite de Objeción" (CRRPTramiteObjecion, uno por factura, generado en DGH)
+    │
+    ├─ 1. extraer_respuestas_glosa_mutualser.py
+    │       → lee el/los PDF y genera Excel con 1 fila por objeción/ítem
+    │
+    └─ 2. responder_glosas_mutual_ser.py
+            → recorre cada factura en el portal y carga la respuesta
+```
+
+### Paso 1 — `tools/extraer_respuestas_glosa_mutualser.py`
+
+Lee los PDF de Trámite de Objeción y produce un Excel con columnas:
+
+| Columna | Uso |
+|---|---|
+| `Factura` | HUS0000XXXXXX |
+| `# Objeción` | 1, 2, 3, … (orden de aparición) |
+| `Código Glosa` | código de 6 chars del Manual Único de Glosas (ej. `CL0101`, `TA0201`, `FA0802`) |
+| `Código Respuesta` | `RE9901` (código de respuesta del prestador) |
+| `Servicio` | descripción del servicio glosado |
+| `Valor Objetado` | valor que MUTUAL SER objetó |
+| `Valor Aceptado` | valor que el HUS acepta (normalmente **$0** = rechazo total) |
+| `Detalle Respuesta` | texto de la respuesta del HUS (campo "Observaciones:" del PDF) |
+
+Detalles de parseo (verificados contra los totales oficiales de los PDF):
+- El PDF trae la tabla `CONCEPTO OBJECIÓN | CONCEPTO RESPUESTA | SERVICIO |
+  VALOR OBJETADO | VALOR ACEPTADO`. pdfplumber parte los códigos por el ancho de
+  columna: el 6º dígito cae al inicio de la línea siguiente (`CL010`+`1` = `CL0101`;
+  `RE990`+`1` = `RE9901`). El extractor reconstruye ambos.
+- El texto de "Observaciones:" se limpia del pie/encabezado de página que se cuela
+  cuando una objeción cruza un salto de página, así todos los ítems con la misma
+  respuesta quedan **idénticos** (clave para la respuesta masiva).
+
+```cmd
+py tools\extraer_respuestas_glosa_mutualser.py ^
+    --carpeta "D:\...\MUTUALSER\SOPORTES" ^
+    --salida  "D:\...\respuestas_mutualser.xlsx"
+```
+
+### Paso 2 — `tools/responder_glosas_mutual_ser.py`
+
+Bot Playwright (mismo patrón que COOSALUD/SIMED). Estado **v0 (andamiaje +
+calibración)**:
+
+- ✅ **Login con reCAPTCHA vía sesión persistida**: con `--con-cabeza` el humano
+  resuelve el captcha UNA vez; el bot guarda la sesión (`--storage-state`, default
+  `mutualser_session.json`) y la reutiliza sin captcha en las corridas siguientes.
+- ✅ **Lector del Excel** (columnas del extractor) y **agrupación por
+  (código respuesta + texto)** — en glosa ratificada TODOS los ítems comparten
+  `RE9901` + el mismo texto → **1 solo grupo por factura** (respuesta masiva).
+- ✅ **Modo `--explorar`**: navega al módulo y **vuelca el DOM** (inputs, botones,
+  selects, cabeceras de la grilla) + screenshot, para calibrar los selectores reales
+  (equivalente web del `dump_dg.py` de DGH).
+- ✅ Reporte CSV incremental, logging, screenshots.
+- ⏳ **Falta calibrar (marcado `# TODO(portal)`):** selectores de la grilla,
+  apertura de factura, formulario de respuesta por glosa y botón de finalizar.
+
+```cmd
+REM 1) Calibrar el portal (browser visible, resolver captcha a mano):
+py tools\responder_glosas_mutual_ser.py --explorar --con-cabeza
+
+REM 2) Piloto de una factura (reutiliza la sesión guardada):
+py tools\responder_glosas_mutual_ser.py --excel respuestas_mutualser.xlsx ^
+    --solo HUS0000492542 --con-cabeza
+
+REM 3) Masivo:
+py tools\responder_glosas_mutual_ser.py --excel respuestas_mutualser.xlsx --todas ^
+    --reporte reporte_mutualser.csv
+```
+
+## 5) Conceptos de negocio observados en los PDF de muestra
+
+- **Glosa ratificada:** MUTUAL SER insistió tras la respuesta inicial del HUS. El
+  HUS **mantiene su respuesta** y **solicita conciliación** (mesa de auditoría
+  médica/técnica; si no hay acuerdo, Supersalud — Art. 57 y 126 Ley 1438/2011).
+- **Respuesta uniforme:** en las dos facturas de muestra, TODOS los ítems se
+  responden con `Código Respuesta = RE9901`, `Valor Aceptado = $0` (rechazo total) y
+  el mismo texto:
+  > "ESE HUS NO ACEPTA GLOSA RATIFICADA; SE MANTIENE LA RESPUESTA DADA EN TRÁMITE DE
+  > LA GLOSA INICIAL Y SE DA CONTINUACIÓN AL PROCESO… SE SOLICITA LA PROGRAMACIÓN DE
+  > LA FECHA DE CONCILIACIÓN… SE DARÁ POR LEVANTADA LA RESPECTIVA OBJECIÓN."
+- **Familias de código de glosa** vistas (Manual Único de Glosas): **TA** (tarifas),
+  **FA** (facturación), **CL** (pertinencia/calidad). Concuerdan con el banco de
+  objeciones del HUS (`scripts/banco_objeciones_glosas_hus.py`).
+- **Columnas de la grilla del portal** (a nivel de factura): `FACTURA`,
+  `FECHA DE RADICACIÓN`, `VALOR FACTURADO`, `FECHA DE GLOSA`, `VALOR GLOSADO`,
+  `CONTRATO`, `FECHA DE RESPUESTA IPS`, `FECHA DE VALIDACIÓN`,
+  `FECHA RESPUESTA SUBSANACIÓN`. → El portal modela **dos rondas** (respuesta
+  inicial + subsanación). `FECHA DE RESPUESTA IPS` vacía = factura **pendiente**;
+  con fecha = **ya respondida** (señal de idempotencia legible desde la grilla).
+- **Contratos vistos:** `U22025 - MUTUAL SER EPS` y
+  `U22062 - MUTUAL SER ESS EPSS CONTRIBUTIVO` (tercero 806008394).
+
+### Facturas de muestra procesadas (extracción verificada)
+
+| Factura | Objeciones | Valor objetado | Valor aceptado |
+|---|---|---|---|
+| HUS0000492542 (Trámite 179474, contrato U22025) | 185 | $37.379.742 ✅ | $0 |
+| HUS0000510639 (Trámite 179481, contrato U22062) | 18 | $2.482.335 ✅ | $0 |
+
+(✅ = la suma de ítems coincide exactamente con el TOTAL del PDF.)
+
+## 6) Flujo del portal — cómo se responde (observado en pantalla, 2026-07-01)
+
+El módulo es una SPA (Angular). El flujo real de respuesta es una **SUBSANACIÓN**
+(la glosa fue ratificada por la EPS y la IPS responde la ratificación):
+
+1. **Grilla** *CONSULTAR CUENTAS MÉDICAS GLOSADAS* → click en el **link azul de la
+   factura** (columna `FACTURA`).
+2. Abre **"Detalle de respuesta de glosa — Factura HUSxxxxx"** con tarjetas de
+   totales (`VALOR TOTAL FACTURADO`, `VALOR TOTAL GLOSADO`, `VALOR GLOSA ACTUAL`,
+   `VALOR RATIFICADO EPS`, `VALOR TOTAL ACEPTADO IPS`, `VALOR TOTAL LEVANTADO EPS`) y
+   una **tabla de ítems** (el portal **consolida** por tecnología/CUPS: HUS510639
+   muestra 15–16 ítems aunque el PDF traía 18 objeciones — no importa porque la
+   respuesta es uniforme).
+3. **Botón `SUBSANAR GLOSA`** (arriba der.) → entra en **modo edición** (habilita
+   los campos por ítem). ⚠ Hay que darle ANTES de poder escribir nada.
+4. Por cada ítem (fila), columnas editables de subsanación:
+   - **`VALOR RATIFICADO ACEPTADO IPS`**: input → el valor que la IPS acepta.
+     En rechazo total = **`0`** (para todos). Al confirmarlo aparece un **check
+     verde**; `VALOR RATIFICADO NO ACEPTADO` se calcula solo (= glosa − aceptado).
+   - **`OBSERVACIONES DE SUBSANACIÓN`**: click en el **ícono azul de libro/chat**
+     de la celda → abre modal **"Observaciones de subsanación"** con un **textarea
+     (límite 1000 caracteres)** → pegar el texto de conciliación (**832 chars,
+     entra**) → **`ACEPTAR`**. Es **campo obligatorio** ("Campo obligatorio, por
+     favor diligenciar").
+   - **`SOPORTE DE SUBSANACIÓN`** (ícono de **nube**): abre modal **"SOPORTE —
+     Cargar archivos"** → arrastrar/seleccionar **UN PDF** → **`GUARDAR`**. Reglas:
+     **solo PDF**, **máx 300 MB**, **un archivo por concepto de glosa**. Al subir
+     aparece un toast verde **"Carga de archivo exitosa"** y el ítem queda con un
+     **check verde** en la columna `SOPORTE DE SUBSANACIÓN` (fila completa). Los
+     íconos de la fila (👁 ver, ☁ subir, ✕) se ponen **azules** al completarse.
+     (Pendiente confirmar QUÉ PDF va y si es obligatorio — ver §7.)
+5. Repetir para todos los ítems hasta que todos tengan valor + observación
+   (+ soporte).
+6. **Finalizar:** cuando están todos diligenciados, el botón **`ACEPTAR TOTAL
+   RATIFICADO`** (abajo der.) se pone **azul/habilitado** → click → **tomar el
+   screenshot de evidencia**. (Arriba también está **`ENVIAR SUBSANACIÓN`**;
+   confirmar la relación/orden entre ambos — el operador usa `ACEPTAR TOTAL
+   RATIFICADO` como cierre y evidencia.)
+
+**Atajo masivo — `CÓDIGO SUBSANACIÓN`** (abajo der.): a confirmar si permite setear
+valor/observación/soporte para TODOS los ítems de una, lo que evitaría abrir el `+`
+de cada uno (clave para facturas de 185 ítems). **Prioridad de calibración.**
+
+**Nota sobre `RE9901`:** en la pantalla de subsanación NO hay un campo editable de
+"código de respuesta"; los campos son valor aceptado + observación + soporte. El
+código `RE9901` podría ir en **`CÓDIGO SUBSANACIÓN`** o ser fijo del sistema — a
+confirmar.
+
+### Selectores del portal (hallazgos del volcado `--explorar`, 2026-07-01)
+
+- **Framework: React + Material-UI (MUI).** Las clases CSS son **hasheadas/inestables**
+  (`jss48`, `css-mfslm7`) y los ids son **auto-generados** (`:r4g:`) → **NO usar como
+  selectores**. Usar **texto/rol** (`get_by_role("button", name=...)`) y estructura de
+  tabla.
+- **Módulo:** el link `CONSULTAR CUENTAS MÉDICAS GLOSADAS` apunta a
+  `/dashboard/applications/auditoria-de-cuentas-medicas/GESTION-RESPUESTAS-GLOSAS`
+  (ya es `PORTAL_MODULO`).
+- **Botones estables por texto** (MUI, `<button>` con label visible):
+  `SUBSANAR GLOSA`, `ENVIAR SUBSANACIÓN`, `CÓDIGO SUBSANACIÓN`, `VOLVER`. El botón que
+  **envía** la subsanación es **`ENVIAR SUBSANACIÓN`** (arriba a la derecha); arranca
+  **`Mui-disabled`** y sólo se habilita cuando **todos** los ítems tienen valor +
+  observación y (normalmente) su **soporte PDF** cargado. `ACEPTAR TOTAL RATIFICADO`
+  **NO** es el botón de envío de esta pantalla.
+- **Tabla:** un solo `<table>` **ancho** (scroll horizontal) con ~24 columnas
+  (`ÍTEM … SOPORTE DE SUBSANACIÓN`). Se opera por **fila** (`tbody tr`) mapeando por
+  el índice de la columna (headers `th` conocidos). Índices usados:
+  `COL_TECNOLOGIA=2` (botón `+`), `COL_VALOR_ACEPTADO=19`, `COL_OBSERVACION=21`,
+  `COL_SOPORTE=22`. **No es acordeón:** el `+` inserta una sub-fila de detalle
+  (`following-sibling::tr[1]`) y pueden quedar varias abiertas a la vez.
+- **Campos por ítem:** el valor aceptado es un `<input class="MuiInputBase-inputAdornedEnd">`;
+  la observación abre un **modal** (única `textarea:visible`) que se confirma con
+  `ACEPTAR`. La celda **SOPORTE** tiene 3 `MuiIconButton` dentro de
+  `<span aria-label=…>`: `Ver documentos`, el de **subir** (nube; su aria-label cambia
+  con el estado, ej. `Soporte cargado`) y `Limpiar soporte` → el de subir es el **2º**.
+  La paginación sí tiene aria-label (`Ir a la página anterior/siguiente`).
+- **Pendiente crítico:** el volcado de la **grilla** (lista de facturas) salió de
+  `/dashboard` (Inicio), no de la grilla → falta el selector del **link de la
+  factura**. Y falta ver **`CÓDIGO SUBSANACIÓN`** (si es carga masiva, evita el
+  clic-por-ícono de cada uno de los 185 ítems y hace el bot MUCHO más robusto).
+- Nota: el volcado se ve con "mojibake" (`ÃTEM`) en la consola de PowerShell, pero el
+  archivo está en **UTF-8** correcto — es solo cómo lo muestra `Get-Content`.
+
+### Mapa de campos: Excel del extractor → portal
+
+| Campo del portal (subsanación) | De dónde sale |
+|---|---|
+| `VALOR RATIFICADO ACEPTADO IPS` | `Valor Aceptado` del Excel (**$0** en rechazo total) |
+| `OBSERVACIONES DE SUBSANACIÓN` (modal, ≤1000 chars) | `Detalle Respuesta` del Excel (832 chars, entra) |
+| `SOPORTE DE SUBSANACIÓN` (PDF) | El mismo **Trámite de Objeción** PDF de la factura (`--soportes <carpeta>/<factura>.pdf`), subido en cada ítem |
+| — | `Código Respuesta` (RE9901) y `Código Glosa`: referencia, no se tipean en esta pantalla |
+
+## 7) Riesgos / decisiones abiertas
+
+1. **reCAPTCHA en el login** (riesgo #1): se maneja con **sesión persistida** +
+   login asistido a mano la primera vez. No se usan servicios de resolución de
+   captcha de terceros.
+2. **Formulario de respuesta:** ✅ RESUELTO y PROBADO (ver §6) — es una **subsanación**
+   que se llena **por glosa**, no por ítem: cada ÍTEM padre tiene el botón `+` que al
+   expandir revela **1..N sub-filas de glosa** (las tecnologías 799/dispositivos traen
+   2: `TA0201` + `TA0601`). Hay que responder **TODAS** las sub-filas (valor `$0` +
+   observación en modal + soporte PDF por glosa) o el envío no se habilita. En
+   `HUS0000510639`: 15 ítems → **21 glosas** → 36 filas ("1–36 de 36"). Cierre en 2
+   pasos: (a) elegir el **`CÓDIGO SUBSANACIÓN`** en el dropdown de abajo (opciones
+   `RE9602 INJUSTIFICADA` / **`RE9901 SUBSANADA TOTAL`**; para glosa ratificada total
+   se elige **RE9901**), lo que pone **verde** el botón; (b) **`ENVIAR SUBSANACIÓN`**
+   (arriba a la derecha). El bot hace todo esto: sube el mismo Trámite PDF por glosa
+   con `--soportes` y elige el código con `--codigo RE9901` (default).
+3. **Selectores del DOM:** los botones de ícono (`+` expandir, libro/chat de
+   observación, nube de soporte, check de valor) no tienen texto → hace falta el
+   volcado de `--explorar` (o iterar en un piloto) para fijar sus selectores.
+4. **Doble ronda (respuesta / subsanación):** confirmado — el flujo actual es la
+   **subsanación** (2ª ronda tras la ratificación de la EPS).
+5. **Idempotencia:** leer el estado real de la grilla (`FECHA DE RESPUESTA IPS` /
+   `FECHA RESPUESTA SUBSANACIÓN`), nunca un flag propio; `--saltar-csv`/estados
+   terminales como en COOSALUD (pendiente de sumar cuando se calibre el flujo).
+
+## 8) Reglas que el asistente NO debe romper
+
+1. **Nunca confundir MUTUAL SER con COOSALUD / SIMED / DGH.** Plataformas distintas.
+2. **Nunca commitear passwords ni usuarios.** Solo en variables de entorno.
+3. **Nunca incluir el identificador del modelo** en commits, PRs o código pusheado.
+4. **Antes de un masivo, SIEMPRE un piloto** (`--solo HUS<n> --con-cabeza`).
+5. **Cuando el usuario diga "SUBE / RESPONDE",** verificar primero que el asistente
+   pueda (no tiene acceso al portal ni a Windows); si no, dar el comando para que lo
+   corra el usuario.
