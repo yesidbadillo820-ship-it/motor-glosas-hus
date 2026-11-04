@@ -452,6 +452,29 @@ decida (mandamiento 9 de `CLAUDE.md`).
   las pruebas las hace él mismo en el chat. Si un trabajo de verdad lo
   necesitara, primero lo propone con su costo (G-24) y espera la orden.
   *(29-10-2026 · chat de ese día)*
+- **G-39 · Tres chats, y la nota en la bitácora antes de borrar cada uno.**
+  Tenía 25 chats del proyecto abiertos: «hay una opción de poder unificar todo
+  esto para borrar todo y que solo nos queden máximo 3 chats y sin tanto ruido
+  visual». Fusionar chats no se puede: la lista es de la aplicación, y solo se
+  borran de a uno. Lo que decidió: «Me parece excelente la idea de mantener solo
+  3 chats activos (Trabajo del día, Motor y bots, y Personal) y aplicar siempre
+  la regla de dejar la nota en la bitácora antes de borrar el chat». → *Sin
+  preguntar:* los tres chats son **Trabajo del día**, **Motor y bots** y
+  **Personal**. Cada frente que se cierra deja su nota en `bitacora/` y su chat
+  se borra: el chat es desechable, la nota no. *(04-11-2026 · chat de ese día)*
+- **G-40 · Una nota no está a salvo por estar escrita, sino por estar
+  fusionada.** *Lo propuso Claude el 04-11-2026, y Yesid lo aplicó el mismo
+  día.* Al limpiar los chats, siete notas estaban escritas pero en ramas que
+  nunca se fusionaron —entre ellas las dos de SANITAS y UISALUD, único registro
+  del canal de respuesta de esas entidades—, y se habrían perdido al borrar sus
+  chats. → *Sin preguntar:* antes de borrar el chat de un trabajo se corre
+  `tools\REVISAR_RAMAS.cmd` (doble clic, sesión normal) o
+  `py tools\revisar_ramas_sin_fusionar.py` desde `C:\motor-glosas\repo`. Si la
+  rama de ese chat sale **CON CONTENIDO**, no se borra: se fusiona lo que sean
+  notas o documentos, y si hay **código**, ese chat cierra con su propio PR y su
+  gate. Lo que el bot marca **SIN HISTORIA COMÚN** no se da por vacío: git no
+  puede compararlo y hay que mirarlo a mano. *(04-11-2026 · PR #1060 y #1061;
+  `bitacora/2026-11-04_1110_limpieza-de-chats-y-rescate-de-la-bitacora-en-ramas.md`)*
 
 ### Ya no se hace (cambiado después)
 
