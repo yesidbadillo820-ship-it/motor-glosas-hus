@@ -1200,15 +1200,31 @@ def se_puede_escribir(carpeta: Path) -> bool:
         return False
 
 
-def carpeta_alterna() -> Path:
-    """Dónde se guarda el Excel cuando no se puede escribir donde se leyó.
+#: La convención de Yesid para lo que producen los bots (04-11-2026):
+#: `D:\USUARIO CARTERA\Documents\<FRENTE> <DD-MM-AAAA>\`, igual que las
+#: carpetas de COOSALUD, de los CIERRES VCO y de los GI. Nunca dentro del
+#: repositorio: el autodespliegue hace `git reset --hard`.
+BASE_SALIDA = Path(r"D:\USUARIO CARTERA\Documents")
+FRENTE = "DETALLE GLOSAS"
+
+
+def carpeta_alterna(fecha: date | None = None) -> Path:
+    r"""Dónde se guarda el Excel cuando no se puede escribir donde se leyó.
+
+    Sigue la convención de Yesid (04-11-2026): «usa
+    `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`». Si ese disco no
+    existe —en el contenedor, o en otro equipo— se cae a Documentos del
+    usuario, con la misma forma de nombre.
 
     Está aparte a propósito: así una prueba puede cambiarla sin tocar
     `Path.home`, que es de toda la librería estándar. Parchear `Path.home` en
     una batería de 25.000 pruebas en paralelo le cambia la casa a cualquier
     otra cosa que la pregunte mientras esa prueba corre.
     """
-    return Path.home() / "Documents" / "GLOSAS_ENTREGA"
+    nombre = f"{FRENTE} {(fecha or date.today()):%d-%m-%Y}"
+    if BASE_SALIDA.is_dir():
+        return BASE_SALIDA / nombre
+    return Path.home() / "Documents" / nombre
 
 
 def destino_entrega(carpeta: Path, salida: Path | None, fecha: date) -> Path:
@@ -1228,7 +1244,7 @@ def destino_entrega(carpeta: Path, salida: Path | None, fecha: date) -> Path:
         return salida
     if se_puede_escribir(carpeta):
         return carpeta / nombre
-    alterno = carpeta_alterna()
+    alterno = carpeta_alterna(fecha)
     logger.warning(
         f"No se puede escribir en {carpeta}: los servidores Y:, Z: y \\\\Prime son de "
         f"solo lectura. El Excel se guarda en {alterno}"

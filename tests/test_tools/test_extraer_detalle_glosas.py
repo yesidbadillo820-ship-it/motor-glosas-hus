@@ -514,7 +514,7 @@ def test_una_carpeta_de_SOLO_LECTURA_no_tumba_la_corrida(tmp_path, monkeypatch, 
     # Se parchea la función del bot, NO `Path.home`: parchear la clase de la
     # librería estándar le cambia la casa a todo lo que corra en el mismo
     # trabajador de pytest mientras esta prueba va.
-    monkeypatch.setattr(ext, "carpeta_alterna", lambda: casa)
+    monkeypatch.setattr(ext, "carpeta_alterna", lambda fecha=None: casa)
     monkeypatch.setattr(ext, "se_puede_escribir", lambda carpeta: False)
     with caplog.at_level("WARNING"):
         destino = ext.destino_entrega(tmp_path, None, date(2026, 11, 4))
@@ -570,9 +570,16 @@ def test_los_festivos_son_los_MISMOS_del_motor():
     )
 
 
-def test_la_carpeta_alterna_es_documentos_del_usuario():
-    """Sin parches: la de verdad cuelga de la casa del usuario."""
-    destino = ext.carpeta_alterna()
-    assert destino.name == "GLOSAS_ENTREGA"
+def test_la_carpeta_alterna_sigue_la_convencion_de_yesid():
+    """Yesid, 04-11-2026: «usa D:\\USUARIO CARTERA\\Documents\\<FRENTE> <fecha>».
+    Sin ese disco (en el contenedor), cae a Documentos con el MISMO nombre."""
+    destino = ext.carpeta_alterna(date(2026, 11, 4))
+    assert destino.name == "DETALLE GLOSAS 04-11-2026", "el nombre lleva el frente y la fecha"
     assert destino.parent.name == "Documents"
-    assert destino.parent.parent == Path.home()
+    assert ext.BASE_SALIDA == Path(r"D:\USUARIO CARTERA\Documents")
+
+
+def test_la_carpeta_alterna_usa_el_disco_D_cuando_existe(tmp_path, monkeypatch):
+    monkeypatch.setattr(ext, "BASE_SALIDA", tmp_path)
+    destino = ext.carpeta_alterna(date(2026, 11, 4))
+    assert destino == tmp_path / "DETALLE GLOSAS 04-11-2026"

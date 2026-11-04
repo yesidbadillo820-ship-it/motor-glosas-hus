@@ -17,7 +17,9 @@ Ahora:
 |---|---|
 | usted pasa `--salida` | **exactamente ahí**, sin discutirlo |
 | la carpeta del día se puede escribir (una copia local, por ejemplo) | esa misma carpeta |
-| la carpeta es de solo lectura (`Z:`, `Y:`) | `Documentos\GLOSAS_ENTREGA`, y lo dice en pantalla |
+| la carpeta es de solo lectura (`Z:`, `Y:`, `\\Prime`) | `D:\USUARIO CARTERA\Documents\DETALLE GLOSAS <DD-MM-AAAA>\`, y lo dice en pantalla |
+
+Esa carpeta sigue su convención del 04-11-2026: `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`, igual que las de COOSALUD, los CIERRES VCO y los GI. Si el disco `D:` no existe (otro equipo), cae a Documentos con el mismo nombre.
 
 Si la ruta que usted pida queda **dentro** de `C:\motor-glosas\repo`, el bot
 avisa: el autodespliegue hace `git reset --hard` y ahí dentro el archivo se
