@@ -31,11 +31,16 @@ archivo completo de 16 columnas, un .xlsx por factura (o consolidado).
   insumo/medicamento (`91017235`, `U19965499-11`, `P32606-02`, …).
 - ✅ Filas de **tarifas** ("SE REALIZA OBJECIÓN POR MAYOR VALOR … CÓDIGO X") →
   código CUPS (`903867`, `735301`, `890202`, …).
-- ⚠️ Filas cortas tipo **"AUD EXTRA - …"** no traen código en el texto →
-  `SLNSERPRO` queda **vacío** (igual que las estancias en los archivos del
-  Dispensario). El bot avisa cuántas quedaron así en el log. Con
+- ⚠️ Filas cortas tipo **"AUD EXTRA - …"** no traen código en el texto. Con
   `--servicios-dgh` la mayoría se resuelve igual: el nombre del insumo sí está
-  en el texto y el valor termina de identificarlo (sección 3).
+  en el texto y el valor termina de identificarlo (sección 3). Lo que ni así se
+  identifica **no queda vacío** (regla 3, DGH-06, desde el 04-11-2026): se
+  completa con un servicio **de esa misma factura** y va a la hoja REVISAR
+  (sección 3, «Lo que el cruce no resuelve»). Sin `--servicios-dgh` queda vacío
+  y el bot lo avisa.
+- ⚠️ **La Ó puede llegar dañada.** En el lote del 28-10-2026 parte del texto
+  traía «C DIGO», «OBJECI N» y «est n». El bot acepta en ese lugar la O, la Ó,
+  un espacio o el símbolo de reemplazo (�), y así lee el código y el nombre.
 
 ### Homologación FAMISANAR → HUS (automática)
 
@@ -135,6 +140,43 @@ Corrida real del 1 de septiembre (398 objeciones, 14 facturas, $31.439.029):
 
 ---
 
+### Lo que el cruce no resuelve (regla 3, DGH-06)
+
+DGH rechaza el archivo entero si un `SLNSERPRO` va vacío. Lo que el cruce no
+identifica se completa con un renglón **de la misma factura**, por puntos:
+
+- el texto lo nombra (sus palabras propias aparecen en la objeción);
+- vale lo mismo que lo objetado;
+- la objeción es de estancia y el renglón también (INTERNACION, HABITACION,
+  SALA…).
+
+Entre iguales, gana el renglón donde todavía quepa lo objetado: DGH no deja pasar
+lo facturado del código con esa causal. Después, el que siga libre y el de valor
+más cercano. Queda en confianza BAJA, con el porqué, en la hoja REVISAR.
+
+## 3 bis) Completar un OBJECIONES ya armado (`--completar`, `--recruzar`)
+
+Para cuando llega el OBJECIONES ya armado (el de la pantalla «Objeciones DGH») con
+`SLNSERPRO` vacíos, y no el archivo de FAMISANAR. El texto de cada objeción viaja
+en `CRDOBSERV`, así que no hace falta el original.
+
+- **`--completar`** llena solo las celdas vacías. Lo que ya viene lleno no se
+  toca. Si un renglón lleno no cuadra, va a REVISAR como «VENÍA LLENO», con
+  el porqué. Puede ser que el texto nombre otro servicio, que se pase el tope
+  del código o que la forma del código no sea la del DGH.
+- **`--recruzar`** (con `--completar`) cruza otra vez **todo**. El renglón que
+  cambia va a REVISAR con lo que traía. Si el cruce no identifica el servicio,
+  se deja lo que traía, con la forma del código del DGH. Se usa solo cuando el
+  auditor dice que esas celdas salieron del botón (OT-11, 04-11-2026).
+
+```cmd
+py tools\organizar_objeciones_famisanar.py ^
+  --completar     "OBJECIONES_2.xlsx" --recruzar ^
+  --servicios-dgh "SERVICIOS_FACTURADOS_DGH_19.xlsx" ^
+  --salida        "OBJECIONES_FAMISANAR_28102026.xlsx" ^
+  --reporte-cruce "CRUCE_FAMISANAR_28102026.xlsx"
+```
+
 ## 4) Mapeo de campos (FAMISANAR → 16 columnas)
 
 | Salida | Origen | Cómo |
@@ -177,13 +219,15 @@ py tools\organizar_objeciones_famisanar.py ^
 
 | Flag | Default | Uso |
 |---|---|---|
-| `--entrada` | — (requerido) | Excel de FAMISANAR (4 columnas). |
+| `--entrada` | — | Excel de FAMISANAR (4 columnas). Este o `--completar`. |
+| `--completar` | — | Un OBJECIONES de 16 columnas ya armado: llena solo los `SLNSERPRO` vacíos (sección 3 bis). |
+| `--recruzar` | off | Con `--completar`: cruza otra vez también los llenos (sección 3 bis). |
 | `--salida` | — (requerido) | Carpeta destino (o `.xlsx` si `--consolidado`). |
 | `--prefijo` | `OBJECIONES_FAMISANAR` | Prefijo de los archivos por factura. |
 | `--consolidado` | off | Un solo Excel con todas las facturas. |
 | `--fecha` | hoy | `YYYY-MM-DD` para `CDFECDOC`/`CROFECOBJ`. |
 | `--codigo-sufijo` | `01` | Solo red de seguridad para códigos de 4 chars. |
-| `--servicios-dgh` | — | Export de servicios facturados del DGH: resuelve `SLNSERPRO` y llena `CTNCENCOS` (sección 3). |
+| `--servicios-dgh` | — | Export de servicios facturados del DGH: resuelve `SLNSERPRO` (sección 3). `CTNCENCOS` va siempre vacía (DGH-04). |
 | `--reporte-cruce` | — | Excel de trabajo con el detalle del cruce (necesita `--servicios-dgh`). |
 | `--mapa-codigos` | — | JSON para forzar códigos de objeción puntuales. |
 | `--consecutivo` | `1` | Número inicial del consecutivo por factura. |
