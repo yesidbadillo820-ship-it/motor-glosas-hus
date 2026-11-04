@@ -1717,6 +1717,10 @@ def armar_informe(
                 "referencia_dev_notif": "; ".join(sorted(n["referencia"])) if n else "",
                 "archivos_notif": "; ".join(sorted(n["archivos"])[:5]) if n else "",
                 "carpeta": u.carpeta,
+                # 04-11-2026 (RF-10, paso 2): los archivos de la factura en Y:,
+                # uno por uno, para armar su paquete sin copiar los de otra
+                # factura de la misma carpeta. Solo de las que faltan por radicar.
+                "archivos": sorted(mios) if pendiente else [],
             }
         )
 

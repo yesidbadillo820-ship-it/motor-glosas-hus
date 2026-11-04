@@ -44,6 +44,20 @@ def test_los_cuatro_pasos_en_su_orden():
     assert "la radica el radicador, a mano" in PANTALLA
 
 
+def test_el_paso_2_arma_con_sus_rutas_y_tiene_el_piloto():
+    """Fase 2 (04-11-2026): «Armar paquete» y el piloto con la factura falsa
+    de COOSALUD (RF-04)."""
+    for ruta in (
+        "'/radicar-facturas/armar'",
+        "'/radicar-facturas/armar/estado'",
+        "'/radicar-facturas/armar/lista'",
+        "'/radicar-facturas/piloto'",
+    ):
+        assert ruta in PANTALLA, ruta
+    assert "Piloto con la factura falsa (COOSALUD)" in PANTALLA
+    assert "window.confirm(" in PANTALLA  # se pregunta antes de armar
+
+
 _GUION = r"""
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -82,6 +96,24 @@ const REVISAR = {
   page.on('pageerror', (e) => salida.errores.push(String(e.message)));
   await page.route('**/radicar-facturas/opciones', (ruta) => ruta.fulfill({ json: OPCIONES }));
   await page.route('**/radicar-facturas/revisar**', (ruta) => ruta.fulfill({ json: REVISAR }));
+  let armado = false;
+  const LISTO = {
+    estado: 'LISTO', avance: 'Listo en 3 s', resultado: {
+      entidad: 'NUEVA EPS', mes: '2026-11', facturas: 1, armadas: 1, ya_estaban: 0, revisar: 0, sin_zip: 0,
+      carpeta: 'D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION\\NUEVA EPS\\2026-11-04',
+      lista: 'LISTA_PARA_RADICAR_NUEVA_EPS_2026-11-04.xlsx', mensaje: '' } };
+  await page.route('**/radicar-facturas/armar/estado', (ruta) =>
+    ruta.fulfill({ json: armado ? LISTO : { estado: 'LIBRE', avance: '' } }));
+  await page.route('**/radicar-facturas/armar', (ruta) => {
+    salida.pedido_armar = ruta.request().postDataJSON();
+    armado = true;
+    ruta.fulfill({ json: { estado: 'ARMANDO', avance: 'Armando 1 de 1: HUS910001…' } });
+  });
+  await page.route('**/radicar-facturas/piloto', (ruta) => ruta.fulfill({ json: {
+    factura: 'HUS9999999', entidad: 'COOSALUD', estado: 'ARMADA', archivos: ['HUS9999999.pdf', 'HEV_900006037_HUS9999999.pdf'],
+    carpeta: 'D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION\\PILOTO\\COOSALUD\\2026-11-04',
+    lista: 'LISTA_PARA_RADICAR_COOSALUD_2026-11-04.xlsx' } }));
+  page.on('dialog', (d) => { salida.pregunta = d.message(); d.accept(); });
   await page.goto(BASE + '/?festivo=off');
   await page.evaluate(([t, n, rol]) => {
     localStorage.setItem('hus_token', t); localStorage.setItem('hus_user', n); localStorage.setItem('hus_rol', rol);
@@ -100,6 +132,19 @@ const REVISAR = {
   salida.tarjetas = await page.$$eval('#rf-lista .stat-card-label', (xs) => xs.map((x) => x.textContent.trim()));
   await page.selectOption('#rf-ver', 'LISTA');
   salida.solo_listas = await page.$$eval('#rf-lista tbody tr', (xs) => xs.length);
+  // Paso 2: sin entidad ni mes no hay botón de armar; con ellos, sí.
+  salida.sin_elegir = await page.$('#rf-armar-btn') === null;
+  await page.selectOption('#rf-entidad', 'NUEVA EPS');
+  await page.waitForSelector('#rf-lista table');
+  await page.selectOption('#rf-mes', '2026-11');
+  await page.waitForSelector('#rf-armar-btn');
+  salida.boton_armar = (await page.textContent('#rf-armar-btn')).trim();
+  await page.click('#rf-armar-btn');
+  await page.waitForSelector('#rf-lista-btn', { timeout: 15000 });
+  salida.resultado = (await page.textContent('#rf-armado')).replace(/\s+/g, ' ').trim();
+  await page.click('#rf-piloto-btn');
+  await page.waitForFunction(() => /Piloto armado/.test(document.querySelector('#rf-armado').textContent), null, { timeout: 15000 });
+  salida.piloto = (await page.textContent('#rf-armado')).replace(/\s+/g, ' ').trim();
   if (process.argv[4]) await page.screenshot({ path: process.argv[4], fullPage: true });
   await nav.close();
   console.log(JSON.stringify(salida));
@@ -124,3 +169,13 @@ def test_en_el_navegador_revisar_muestra_lista_y_no_lista_con_el_porque(motor_de
     assert s["motivos"][2].startswith("LE FALTA UN SOPORTE MÉDICO")
     assert s["tarjetas"] == ["Por radicar", "LISTAS", "NO LISTAS"]
     assert s["solo_listas"] == 1
+    # Paso 2.
+    assert s["sin_elegir"] is True
+    assert s["boton_armar"] == "Armar el paquete de la factura LISTA de NUEVA EPS"
+    assert "No se envía nada" in s["pregunta"]
+    assert s["pedido_armar"] == {"entidad": "NUEVA EPS", "mes": "2026-11"}
+    assert (
+        "Quedó en D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION\\NUEVA EPS\\2026-11-04"
+        in s["resultado"]
+    )
+    assert "Piloto armado: factura FALSA HUS9999999 de COOSALUD. No se radica." in s["piloto"]
