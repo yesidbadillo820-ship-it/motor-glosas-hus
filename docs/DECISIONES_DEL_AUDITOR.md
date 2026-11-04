@@ -868,9 +868,9 @@ fue precisando. Lo propio de cada entidad está en su frente.
   un servicio de la misma factura, marcado en REVISAR: «no puede ir ninguna celda
   de SLNSERPRO vacía, por eso le envié los archivos necesarios para analizar la
   glosa y colocar el servicio». Ya lo cumplen los bots del ADRES (el de la base),
-  COOSALUD, NORSALUD, FAMILIAR, AXA y SEGUROS MUNDIAL. Todavía dejan la celda en blanco los de
-  FAMISANAR, MUTUAL, SALUD TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario,
-  VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
+  COOSALUD, NORSALUD, FAMILIAR, AXA, SEGUROS MUNDIAL y FAMISANAR (desde el
+  04-11-2026, OT-11). Todavía dejan la celda en blanco los de MUTUAL, SALUD
+  TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario, VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
 - **DGH-07 · El código de glosa va limpio**: «TA08 01 TARIFAS-…» → `TA0801`. →
   *Sin preguntar:* que lo limpie el bot. *(08-09-2026 · `CLAUDE.md:225`;
@@ -1668,6 +1668,25 @@ fue precisando. Lo propio de cada entidad está en su frente.
       mantiene la respuesta de la inicial y pide la conciliación.
   *(03-11-2026 · chat de ese día ·
   `bitacora/2026-11-03_1431_respuestas-del-03-11-chicamocha-sanitas-uis-y-famisanar.md`)*
+- **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
+  04-11-2026 Yesid mandó el OBJECIONES del lote del 28-10 ya armado (760
+  renglones, 22 facturas, $87.466.639) con 62 SLNSERPRO vacíos, y el export de
+  servicios del DGH: «este trabajo es de famisanar». Se le preguntó si las
+  celdas llenas las había llenado él a mano o salieron así del botón, y
+  escogió «Salieron del botón: cruzar todo».
+  - La causa de los vacíos: parte del texto de FAMISANAR llegó con «C DIGO» en
+    vez de «CÓDIGO» (también «OBJECI N», «est n»), y el bot no veía el código
+    ni el nombre. Desde el 04-11 lo lee.
+  - *Lo propuso Claude, falta que lo confirme:* con `--recruzar`, si el cruce
+    no identifica el servicio, se deja lo que traía la celda (con la forma del
+    código del DGH, 129A02 → 129A02H), salvo que haga pasar el tope del código.
+  - → *Sin preguntar:* si el OBJECIONES salió del botón, `py
+    tools\organizar_objeciones_famisanar.py --completar "<OBJECIONES>" --recruzar
+    --servicios-dgh "<SERVICIOS_FACTURADOS_DGH>" --salida
+    "OBJECIONES_FAMISANAR_<ddmmaaaa>.xlsx" --reporte-cruce
+    "CRUCE_FAMISANAR_<ddmmaaaa>.xlsx"`. Si él dice que llenó celdas a mano, sin
+    `--recruzar`: solo se llenan las vacías y lo que no cuadra va a REVISAR.
+    *(04-11-2026 · chat, pregunta con opciones)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -3577,6 +3596,14 @@ aquí y pasa a su frente.
   del MASIVO v2; `bitacora/2026-10-19_1515_masivo-lote-03-…` · decide Yesid)*
 
 ### OBJECIONES para DGH
+
+- **P-161 · FAMISANAR: la misma glosa dos veces en un servicio.** En la
+  HUS0000573073 FAMISANAR objeta las EMISIONES OTOACÚSTICAS (954601H, $131.500)
+  por CL0801 y por SO0801, $131.500 cada una: suman $263.000 sobre $131.500.
+  `verificar_objeciones_dgh` suma por código y lo marca; por lo que se vio con
+  AXA (19-10), DGH junta por código y causal, y así cada una cabe. ¿Se sube así,
+  o se ajusta (DGH-09)? Ajustar baja lo objetado de FAMISANAR. *Mientras tanto:*
+  se sube así, y va a REVISAR con la explicación. *(04-11-2026 · decide Yesid)*
 
 - **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
   Yesid las miró en DGH: «ESTAN ASI EN DGH». Hay dos grupos:

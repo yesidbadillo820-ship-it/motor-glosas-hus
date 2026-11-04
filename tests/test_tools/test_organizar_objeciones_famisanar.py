@@ -523,9 +523,13 @@ class TestConstruirRegistrosConCruce:
         assert regs[0]["SLNSERPRO"] == "FMQ0113"
         # El código IUM de FAMISANAR (91022534) queda con el del hospital.
         assert regs[1]["SLNSERPRO"] == "FMQ3616-1"
-        # AUD EXTRA sin servicio: no se inventa nada.
-        assert regs[2]["SLNSERPRO"] is None
-        assert trazas[2]["confianza"] == "SIN CRUCE"
+        # AUD EXTRA sin servicio: el cruce no adivina, y la regla 3 (DGH-06,
+        # 17-09-2026: «no puede ir ninguna celda de SLNSERPRO vacía») la completa
+        # con un servicio DE ESA MISMA FACTURA y la manda a REVISAR (04-11-2026).
+        codigos = {x.codigo for x in servicios["HUS0000549272"]}
+        assert regs[2]["SLNSERPRO"] in codigos
+        assert trazas[2]["confianza"] == "BAJA"
+        assert "COMPLETADO" in trazas[2]["aviso"]
 
     def test_ctncencos_va_siempre_vacia(self, tmp_path):
         """Regla del área: en el archivo de FAMISANAR esa columna va en blanco,
@@ -725,8 +729,9 @@ class TestVerboSeGlosa:
 
     def test_cuando_dos_servicios_valen_lo_mismo_el_nombre_desempata(self, tmp_path):
         """Regla 6 del área: si varios servicios de la factura empatan en valor,
-        el nombre manda; y si el texto no nombra ninguno, no se adivina — la
-        celda queda vacía para completarla a mano."""
+        el nombre manda; y si el texto no nombra ninguno, el cruce no adivina.
+        Desde el 04-11-2026 la regla 3 (DGH-06) completa esa celda con un servicio
+        de la misma factura —el que sigue libre— y la manda a REVISAR."""
         entrada = _crear_famisanar(
             tmp_path / "FAMISANAR.xlsx",
             [
@@ -752,5 +757,217 @@ class TestVerboSeGlosa:
             trazas=trazas,
         )
         assert regs[0]["SLNSERPRO"] == "20099563-3"
-        assert regs[1]["SLNSERPRO"] is None
-        assert trazas[1]["confianza"] == "SIN CRUCE"
+        # El ACETAMINOFEN ya tiene su glosa: se completa con el que sigue libre.
+        assert regs[1]["SLNSERPRO"] == "20011111-1"
+        assert trazas[1]["confianza"] == "BAJA"
+        assert "COMPLETADO" in trazas[1]["aviso"]
+
+
+# ─── Lote del 28-10-2026 (04-11-2026): la Ó dañada y la regla 3 ───────────────
+#
+# Yesid mandó el OBJECIONES del lote ya armado por el botón (760 renglones) con
+# 62 SLNSERPRO vacíos. Causa: parte del texto de FAMISANAR llegó con «C DIGO»
+# en vez de «CÓDIGO», y el bot no veía ni el código ni el nombre. Lo que el
+# texto no identifica se completa con un servicio de la misma factura (DGH-06).
+# Textos armados a propósito, con la forma de los del lote; sin pacientes.
+
+OBS_O_DANADA = (
+    "Los medicamentos o APME relacionados en los soportes de cobro no est n incluidos "
+    "en la respectiva cobertura SERVICIO SIN COBERTURA CLORURO DE SODIO AL 0.9% USP "
+    "(BTX) SOLUCION INYECTABLE BOLSA POR 500ML C DIGO P29523-05 VALOR UNITARIO "
+    "FACTURADO POR IPS $ 3,500"
+)
+OBS_ESTANCIA = (
+    "El cargo por estancias u observación de urgencias, que viene relacionado o "
+    "justificado en los soportes de cobro, presenta diferencia con los valores "
+    "pactados o establecidos por la norma"
+)
+OBS_GUANTES = (
+    "AUD EXTRA - SE OBJETA GUANTES ESTERILES CANTIDAD TOTAL FACTURADA 25 NO LUGAR A "
+    "RECONOCER INCLUIDO EN ITEMS MATERIALES QUIRURGICO"
+)
+_FACT = "HUS0000570538"
+
+
+def _objeciones(ruta: Path, filas: list[tuple]) -> Path:
+    """Un OBJECIONES de 16 columnas como el que sale de la pantalla: (código de
+    glosa, SLNSERPRO, valor, texto, factura)."""
+    registros = []
+    for codigo, slnserpro, valor, texto, *factura in filas:
+        registros.append(
+            {
+                "CDCONSEC": "1",
+                "CDFECDOC": dt.datetime(2026, 10, 28),
+                "CRNCXC": factura[0] if factura else _FACT,
+                "CROFECOBJ": dt.datetime(2026, 10, 28),
+                "CROCLAOBJ": 0,
+                "GENUSUARIO4": "999",
+                "CRNCONOBJ": codigo,
+                "SLNSERPRO": slnserpro,
+                "CROVALOBJ": valor,
+                "CRDOBSERV": org.construir_crdobserv(codigo, texto, valor),
+                "CROTIPOBJ": 0,
+            }
+        )
+    org._escribir_hoja(registros, ruta)
+    return ruta
+
+
+def _dgh_del_lote(tmp_path: Path) -> Path:
+    filas = [
+        _fila_dgh("29523-5", "SOLUCION SALINA NORMAL BOLSA X 500 ML", _FACT, 1, 3500),
+        _fila_dgh("32606-2", "SOLUCION LACTATO DE RINGER BOLSA X 500 ML", _FACT, 1, 3500),
+        _fila_dgh("903841H", "GLUCOSA EN SUERO U OTRO FLUIDO DIFERENTE A ORINA", _FACT, 1, 12500),
+        # Como en el export real: SERVICIOS DGH con la H y el CUPS sin ella.
+        [
+            "129A02H",
+            "INTERNACION ADULTOS COMPLEJIDAD ALTA HABITACION MULTIPLE",
+            "129A02",
+            "INTERNACION ADULTOS COMPLEJIDAD ALTA HABITACION MULTIPLE",
+            "",
+            "",
+            "HOSPITALIZACION",
+            _FACT,
+            2,
+            876800,
+            100000,
+        ],
+    ]
+    for cod, talla in (("FMQ0918-5", "6.5"), ("FMQ0920-3", "7"), ("FMQ0919-3", "7.5")):
+        filas.append(_fila_dgh(cod, f"GUANTES ESTERILES N°. {talla} LATEX", _FACT, 1, 20000))
+    return _crear_dgh(tmp_path / "DGH.xlsx", filas)
+
+
+class TestLoteDel28De10:
+    def test_la_o_danada_no_esconde_el_codigo_ni_el_nombre(self):
+        assert org.codigo_servicio_del_texto(OBS_O_DANADA) == "P29523-05"
+        assert org.descripcion_del_texto(OBS_O_DANADA).startswith("CLORURO DE SODIO AL 0.9%")
+        con_reemplazo = OBS_O_DANADA.replace("C DIGO", "C�DIGO")
+        assert org.codigo_servicio_del_texto(con_reemplazo) == "P29523-05"
+        # Lo de siempre sigue igual.
+        assert org.codigo_servicio_del_texto(OBS_TARIFA) == "903867"
+
+    def test_la_estancia_no_se_completa_en_una_glucosa(self, tmp_path):
+        """Las dos TA0101 del lote caían en la GLUCOSA por una «u» suelta."""
+        lineas = org.leer_servicios_dgh(_dgh_del_lote(tmp_path))[_FACT]
+        linea, por_que = org.completar_con_la_factura(lineas, OBS_ESTANCIA, 158496)
+        assert linea.codigo == "129A02H"
+        assert "estancia" in por_que
+
+    def test_los_guantes_van_uno_por_talla(self, tmp_path):
+        """Cinco glosas de guantes de $20.000 no caen todas en el mismo código:
+        DGH no deja pasar lo facturado del código (cada talla vale $20.000)."""
+        entrada = _crear_famisanar(
+            tmp_path / "FAMISANAR.xlsx", [["HUS570538", "FA0502", 20000, OBS_GUANTES]] * 3
+        )
+        regs = org.construir_registros(
+            entrada,
+            fecha=_FECHA,
+            consecutivo=1,
+            codigo_sufijo="01",
+            mapa_codigos=None,
+            servicios_dgh=org.leer_servicios_dgh(_dgh_del_lote(tmp_path)),
+            trazas=[],
+        )
+        assert sorted(r["SLNSERPRO"] for r in regs) == ["FMQ0918-5", "FMQ0919-3", "FMQ0920-3"]
+
+    def test_completar_no_toca_lo_que_ya_viene_lleno(self, tmp_path):
+        ruta = _objeciones(
+            tmp_path / "OBJECIONES.xlsx",
+            [
+                ("CO0701", "32606-2", 3500, "SERVICIO SIN COBERTURA LACTATO DE RINGER"),
+                ("CO0701", None, 3500, OBS_O_DANADA),
+                ("TA0101", None, 158496, OBS_ESTANCIA),
+            ],
+        )
+        trazas: list[dict] = []
+        servicios = org.leer_servicios_dgh(_dgh_del_lote(tmp_path))
+        regs = org.completar_objeciones_armadas(ruta, servicios, trazas=trazas)
+        assert [r["SLNSERPRO"] for r in regs] == ["32606-2", "29523-5", "129A02H"]
+        assert [r["CROVALOBJ"] for r in regs] == [3500, 3500, 158496]
+        assert [t["confianza"] for t in trazas] == ["ALTA", "BAJA"]
+        assert "COMPLETADO" in trazas[1]["aviso"]
+
+    def test_lo_que_venia_lleno_y_no_cuadra_va_a_revisar_sin_tocarlo(self, tmp_path):
+        """El texto nombra el CLORURO y la celda trae el LACTATO: no se pisa, se
+        dice (regla de oro: lo que el auditor llenó no se sobrescribe)."""
+        ruta = _objeciones(
+            tmp_path / "OBJECIONES.xlsx", [("CO0701", "32606-2", 3500, OBS_O_DANADA)]
+        )
+        trazas: list[dict] = []
+        regs = org.completar_objeciones_armadas(
+            ruta, org.leer_servicios_dgh(_dgh_del_lote(tmp_path)), trazas=trazas
+        )
+        assert regs[0]["SLNSERPRO"] == "32606-2"
+        assert len(trazas) == 1 and trazas[0]["confianza"] == "YA VENÍA"
+        assert "la celda trae 32606-2" in trazas[0]["aviso"]
+
+    def test_recruzar_corrige_y_dice_que_traia(self, tmp_path):
+        ruta = _objeciones(
+            tmp_path / "OBJECIONES.xlsx", [("CO0701", "32606-2", 3500, OBS_O_DANADA)]
+        )
+        trazas: list[dict] = []
+        regs = org.completar_objeciones_armadas(
+            ruta, org.leer_servicios_dgh(_dgh_del_lote(tmp_path)), trazas=trazas, recruzar=True
+        )
+        assert regs[0]["SLNSERPRO"] == "29523-5"
+        assert "CAMBIÓ: el archivo traía 32606-2 y ahora va 29523-5" in trazas[0]["aviso"]
+
+    def test_recruzar_deja_lo_que_traia_si_el_cruce_no_lo_identifica(self, tmp_path):
+        """Cambiar una adivinanza por otra no sirve: se queda lo que traía, con
+        la forma del código del DGH (129A02 → 129A02H)."""
+        ruta = _objeciones(tmp_path / "OBJECIONES.xlsx", [("TA0101", "129A02", 600, OBS_ESTANCIA)])
+        trazas: list[dict] = []
+        regs = org.completar_objeciones_armadas(
+            ruta, org.leer_servicios_dgh(_dgh_del_lote(tmp_path)), trazas=trazas, recruzar=True
+        )
+        assert regs[0]["SLNSERPRO"] == "129A02H"
+        assert trazas[0]["confianza"] == "YA VENÍA"
+        assert org.AVISO_DEJADO in trazas[0]["aviso"]
+
+    def test_la_misma_glosa_dos_veces_en_un_servicio_se_avisa_sin_tocar_la_plata(self, tmp_path):
+        ruta = _objeciones(
+            tmp_path / "OBJECIONES.xlsx",
+            [
+                ("CL0801", None, 12500, "SE OBJETA GLUCOSA EN SUERO NO PERTINENTE"),
+                ("SO0801", None, 12500, "SE OBJETA GLUCOSA EN SUERO SIN SOPORTE"),
+            ],
+        )
+        trazas: list[dict] = []
+        regs = org.completar_objeciones_armadas(
+            ruta, org.leer_servicios_dgh(_dgh_del_lote(tmp_path)), trazas=trazas
+        )
+        assert [r["CROVALOBJ"] for r in regs] == [12500, 12500]
+        assert all("DOS VECES EL MISMO SERVICIO" in t["aviso"] for t in trazas)
+
+    def test_completar_pide_un_objeciones_de_16_columnas(self, tmp_path):
+        entrada = _crear_famisanar(tmp_path / "FAMISANAR.xlsx", [["HUS1", "CO0701", 1, "x"]])
+        with pytest.raises(ValueError, match="16 columnas"):
+            org.completar_objeciones_armadas(entrada, {})
+
+    def test_la_linea_de_comandos(self, tmp_path):
+        dgh = _dgh_del_lote(tmp_path)
+        ruta = _objeciones(tmp_path / "OBJECIONES.xlsx", [("CO0701", None, 3500, OBS_O_DANADA)])
+        salida, cruce = tmp_path / "OBJ_OK.xlsx", tmp_path / "CRUCE.xlsx"
+        assert org.main(["--completar", str(ruta), "--salida", str(salida)]) == 1
+        assert org.main(["--entrada", str(ruta), "--recruzar", "--salida", str(salida)]) == 1
+        assert (
+            org.main(["--entrada", str(ruta), "--completar", str(ruta), "--salida", str(salida)])
+            == 1
+        )
+        codigo = org.main(
+            [
+                "--completar",
+                str(ruta),
+                "--servicios-dgh",
+                str(dgh),
+                "--salida",
+                str(salida),
+                "--reporte-cruce",
+                str(cruce),
+            ]
+        )
+        assert codigo == 0
+        ws = openpyxl.load_workbook(salida).active
+        assert ws.title == "OBJECIONES" and ws.cell(row=2, column=11).value == "29523-5"
+        assert "REVISAR" in openpyxl.load_workbook(cruce).sheetnames
