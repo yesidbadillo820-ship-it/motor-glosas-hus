@@ -1629,6 +1629,45 @@ fue precisando. Lo propio de cada entidad está en su frente.
     SEGUIMIENTO>" --entidad "<ENTIDAD>" --fecha-cargue DD/MM/AAAA` (PowerShell,
     sesión normal, desde `C:\motor-glosas\repo`). *(28-10-2026 · chat de ese
     día)*
+- **OT-10 · La carpeta de una respuesta que va por correo: SOPORTES y el GI, y
+  la evidencia se sube a DGH.** Yesid: «COMO HEMOS VISTO Y PREPARADOS LAS
+  CARPETAS VAN CON DOS COSAS LOS SOPORTES Y EL GI QUE ES LA RESPUESTA A LA
+  GLOSA LA EVIDENCIA DE ESTAS TANTO COMO LAS RATIFICADAS TOCA SUBIRLAS A DGH».
+  Para Chicamocha: «SOLO ES SACAR UN PDF DE CADA FACTURA Y EL GI SERIA LA
+  EVIDENCIA DEL CORREO QUE SUBIMOS DESDE EL CORREO INSTITUCIONAL A LA
+  ENTIDAD».
+  - Cómo llegan las glosas, en sus palabras: «sanitas me envia las ratificadas
+    asi como ese archivo que le envie y las iniciales y para las de famisanar lo
+    mismo». Los archivos que mandó eran tres:
+    - la ratificada de SANITAS: un Excel de 45 columnas, con
+      «Valor No acordado», «Observacion Prestador» y «Observacion Asegurador»;
+    - la inicial de SANITAS: un ZIP con `900006037.xlsx` de 66 columnas y
+      «Detalle de campos.pdf»;
+    - la de FAMISANAR: un ZIP con `DEVYGLOSAS<n>_900006037_<AAAAMMDD>.txt`,
+      separado por «|».
+
+    Llegan a `Z:\SERVIDOR GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR
+    CARPETA)\03-GLOSAS ESCANEADAS 2.0 (NO ELIMINAR CARPETA )\2026\<mes>`.
+  - *Lo propuso Claude, falta que lo confirme:*
+    - la carpeta va como en Z: (mes > entidad > RESPUESTA GLOSA INICIAL o
+      RATIFICADA > consecutivo > SOPORTES);
+    - en SOPORTES va el trámite de objeción de DGH, un PDF por factura. Cuando
+      se saca de un reporte de varias facturas, a cada PDF se le borra lo de la
+      factura vecina en las páginas compartidas;
+    - el GI y el GR van en Word con el membrete (G-36), sin la nota «se dará por
+      levantada la objeción» (MG-07) y con la Res. 2284 de 2023 en el pie, no la
+      3047 de 2008.
+  - *Lo vio Claude en Z: y en los trámites del 03-11, falta que lo confirme:*
+    - en SOPORTES, el trámite de DGH lleva el nombre corto de la factura
+      (`HUS552338.pdf`), como en las GI-19-5558-2026 y GI-19-5580-2026 de
+      SANITAS. En la ratificada GR-19-2236-2026 quedó suelto en la carpeta, sin
+      SOPORTES;
+    - el archivo que se le devuelve a la entidad (el `900006037.xlsx` de
+      SANITAS) lleva el mismo texto que se cargó en DGH. El 03-11 Yesid cargó
+      las ratificadas de SANITAS con el texto estándar de ratificada, que
+      mantiene la respuesta de la inicial y pide la conciliación.
+  *(03-11-2026 · chat de ese día ·
+  `bitacora/2026-11-03_1431_respuestas-del-03-11-chicamocha-sanitas-uis-y-famisanar.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -3920,6 +3959,39 @@ aquí y pasa a su frente.
   HUS532392. Cambiarlos por datos inventados dentro de la prueba sí se puede hacer
   sin preguntar. *Mientras tanto:* no hacer ninguna de las dos cosas sin su
   palabra, y avisar el costo. *(06-10-2026 · `bitacora/2026-10-06_1328_…:198-207` ·
+  decide Yesid)*
+- **P-160 · Por dónde se contestan las glosas de SANITAS y de UISALUD.** No lo
+  dijo Yesid: sale de los correos ya enviados, que él subió el 03-11-2026.
+  - **SANITAS**, inicial y ratificada: por correo a `glosas@colsanitas.com`,
+    desde `radicadevoluciones@sinacsc.com` (GI-19-5558-2026, GI-19-5580-2026 y
+    GR-19-2236-2026). El asunto es «SANITAS_NOTIFICACIÓN RESPUESTA A GLOSA
+    INICIAL/RATIFICADA <consecutivo>». Se adjunta:
+    - el archivo de notificación de SANITAS, `900006037.xls(x)`, hoja «Glosa»
+      de 66 columnas, con las tres últimas llenas: ACEPTA, NO_ACEPTA y
+      OBSERVACIONES_RESPUESTA_GLOSA;
+    - un PDF por factura;
+    - en las iniciales, también el oficio GI.
+
+    La ficha de entidades da además `glosascuentasmedicas@colsanitas.com`, que
+    no aparece en ninguno de los tres envíos.
+  - **UISALUD:** por correo a `salud@uis.edu.co` y
+    `facturacion.uisalud@uis.edu.co` (GI-33-4728-2026 y GI-30-5502-2026). Se
+    adjunta el PDF del trámite de objeción de Dinámica, uno por factura. La
+    ficha «UIS» de `tools/suite_cartera_hus/config/entidades.json` tiene vacío
+    el canal de glosas.
+  - **Ninguna de las dos va por SIIFA:** SIIFA no tenía ninguna de las tres
+    facturas del 03-11.
+  - **FAMISANAR, glosa inicial:** por correo a
+    `respuestaglosas@famisanar.com.co`, desde `radicadevoluciones@sinacsc.com`
+    (GI-19-5615-2026 y GI-30-5637-2026, octubre). Se adjunta el oficio GI en
+    PDF y `SOPORTES.zip` con un PDF por factura; no lleva Excel.
+    Las devoluciones van a `respuestadevoluciones@famisanar.com.co`.
+    FAMISANAR sí registra glosas del HUS en SIIFA: hay que mirar cada factura
+    allá.
+
+  *Mientras tanto:* contestar así. Falta que Yesid lo confirme, y decir si se
+  completa la ficha de entidades con esto.
+  *(03-11-2026 · `bitacora/2026-11-03_1056_canal-de-respuesta-de-glosas-sanitas-y-uisalud.md` ·
   decide Yesid)*
 
 ### Motor de Glosas
