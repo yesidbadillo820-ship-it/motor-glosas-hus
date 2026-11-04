@@ -3,7 +3,7 @@
 Yesid contestó el 04-11-2026 las preguntas del camino de la página y de los
 pendientes. Lo que decidió quedó en `docs/DECISIONES_DEL_AUDITOR.md`, con sus
 palabras:
-- **G-41:** un PR por fase, que se vea en pantalla al fusionarlo;
+- **G-42:** un PR por fase, que se vea en pantalla al fusionarlo;
 - **PN-24:** 15 días hábiles para contestar, en todas las entidades, y la
   crítica a 3 días;
 - **RF-10:** el camino de la página;
@@ -138,5 +138,5 @@ foto de la pantalla.
     `tests/test_api/test_radicar_facturas_api.py` y
     `tests/test_frontend/test_radicar_facturas_pantalla.py` (con el navegador);
   - ajustadas: las de 15 días y 3 días, y las del informe de Y: por RF-11.
-- `docs/DECISIONES_DEL_AUDITOR.md`: G-41, PN-24, RF-10 y RF-11; anotadas P-03,
+- `docs/DECISIONES_DEL_AUDITOR.md`: G-42, PN-24, RF-10 y RF-11; anotadas P-03,
   P-95 y P-152.

@@ -475,7 +475,22 @@ decida (mandamiento 9 de `CLAUDE.md`).
   gate. Lo que el bot marca **SIN HISTORIA COMÚN** no se da por vacío: git no
   puede compararlo y hay que mirarlo a mano. *(04-11-2026 · PR #1060 y #1061;
   `bitacora/2026-11-04_1110_limpieza-de-chats-y-rescate-de-la-bitacora-en-ramas.md`)*
-- **G-41 · Un PR por fase, más grande, que se vea en pantalla al fusionarlo.**
+- **G-41 · El gate de la nube deja listas también las herramientas de
+  prueba.** Lo pidió así: «Haz esta tarea aquí: “Hacer que verificar.sh prepare
+  LibreOffice y extract-msg”». En un contenedor nuevo faltaban: ese día
+  `extract-msg`, y la noche del 09 al 10-10 LibreOffice a medias. Por eso `bash
+  scripts/verificar.sh` salía en ROJO por `test_este_entorno_tiene_las_herramientas`,
+  sin que el código tuviera nada malo. → *Sin preguntar:* `verificar.sh` mira
+  primero si faltan LibreOffice completo o `extract-msg`. Si falta algo, corre
+  solo `scripts/preparar_entorno_pruebas.sh`, el mismo del CI. *(04-11-2026 ·
+  chat de ese día; `scripts/verificar.sh`)*
+  - *Lo propuso Claude* (falta que lo confirme):
+    - con `--rapido` no se prepara nada, porque solo la batería completa usa
+      esas herramientas;
+    - si falta LibreOffice y no se es administrador, ni hay sudo sin clave, el
+      gate no se queda esperando una clave: dice qué correr y sale en ROJO;
+    - en Windows sigue `tools\VERIFICAR.cmd`, sin cambios.
+- **G-42 · Un PR por fase, más grande, que se vea en pantalla al fusionarlo.**
   Yesid, 04-11-2026: «veo que cada toque es un PR y no veo cambios ni realmente
   el camino que quiero plasmar en la pagina». A la pregunta de cómo los quiere:
   «Un PR por fase, más grande, que se vea en pantalla al fusionarlo». → *Sin
@@ -3585,7 +3600,7 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - **El piloto con la factura falsa (RF-04):** con el formato de COOSALUD.
   - **Seguimiento:** «Solo en pantalla, para evitar correos innecesarios». El
     informe de cada semana no sale por correo.
-  - → *Sin preguntar:* así se construye la pantalla, un PR por fase (G-41).
+  - → *Sin preguntar:* así se construye la pantalla, un PR por fase (G-42).
 - **RF-11 · Las demás carpetas de `\\Prime\radicacion_2026`.** Yesid,
   04-11-2026: «"Con inconvenientes" significa que le falta un soporte médico,
   NO cambia el estado a radicada. Las demás ("Radicacion Digital - Carpeta 2",

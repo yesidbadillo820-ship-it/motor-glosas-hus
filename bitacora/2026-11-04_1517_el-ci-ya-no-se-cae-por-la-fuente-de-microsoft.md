@@ -34,22 +34,31 @@ de esa misma corrida sí instalaron: el 403 iba y venía.
 - Se corrigió el comentario que decía que la máquina de GitHub ya trae
   LibreOffice.
 
-**Otro problema que apareció en el camino: un job pegado (lo propuso
-Claude).** En la corrida 41900358187 (la fusión del #1069 en `motor-glosas`),
-la máquina del grupo 1 se quedó **pegada en ese mismo paso** desde las 19:48
-(hora de GitHub). Las otras tres lo terminaron en 21 a 42 segundos. No se sabe
-todavía en qué comando se quedó: GitHub no entrega el registro de un job que
-sigue corriendo. Mientras siga así:
-- el autodespliegue del PC de cartera contesta **CORRIENDO** y **no baja el
-  #1069**. Ese es el último commit de código, porque el #1070 fue solo de
-  documentos;
-- si GitHub lo corta por tiempo (seis horas por defecto), queda **ROJO** y el
-  PC tampoco lo aplica hasta que alguien lo vuelva a correr.
+**Otro problema que apareció en el camino: un job que parecía pegado.** En la
+corrida 41900358187 (la fusión del #1069 en `motor-glosas`), la máquina del
+grupo 1 se quedó en ese mismo paso desde las 19:48 (hora de GitHub). Las otras
+tres lo terminaron en 21 a 42 segundos. Mientras siguió así, el autodespliegue
+del PC contestaba **CORRIENDO** y no bajaba el #1069.
 
-Para que no vuelva a pasar, el paso tiene ahora un **tope de 10 minutos** en
-`.github/workflows/ci.yml`. Dura menos de un minuto, así que un cuelgue sale en
-rojo pronto, con el registro de dónde se quedó, y no gasta seis horas de la
-cuenta.
+- **Lo que se creyó primero, y estaba mal:** que se había colgado. Con esa
+  idea, el PR #1072 le puso al paso un **tope de 10 minutos** en
+  `.github/workflows/ci.yml`. Fue antes de poder leer el registro, porque
+  GitHub no lo entrega mientras el job corre.
+- **Lo que mostró el registro** (cuando el job terminó): no estaba colgado.
+  Bajaba LibreOffice del espejo de Ubuntu (`azure.archive.ubuntu.com`) a
+  **45 KB por segundo**. apt dijo «Fetched 116 MB in 42min 50s», y solo
+  `libreoffice-core` (44,8 MB) tardó 16 minutos. El paso terminó **bien**, a
+  los 43 minutos.
+- **Con el tope de 10 minutos, ese caso habría salido ROJO** en vez de verde.
+  Se subió a **60 minutos** el mismo día, en el PR del gate (nota
+  `bitacora/2026-11-04_1558_verificar-sh-prepara-libreoffice-y-extract-msg.md`). Así deja
+  terminar una descarga lenta y sigue cortando un cuelgue de verdad, que sin
+  tope GitHub esperaría seis horas.
+- **No hubo que hacer nada a mano.** Esa corrida la canceló sola la fusión
+  siguiente (corrida 3021, del #1071, por la regla del CI que cancela la
+  corrida vieja de la misma rama). A esa la canceló la de la fusión del #1072
+  (corrida 3023), que salió **VERDE** a las 20:48. Con eso, el PC ya puede
+  bajar el #1069, el #1071 y el #1072.
 
 **Cómo se probó:**
 - **En el contenedor, con apt de verdad.** Se puso una fuente de mentiras que
@@ -81,34 +90,28 @@ cuenta.
     falla, y las 9 que se saltan son de PowerShell, que no hay en el
     contenedor.
   - Formato y errores, también con ruff 0.16.0, la versión que fija el CI.
-- **CI del PR:** [pendiente: corre al abrir el PR].
+- **CI del PR #1072:** VERDE (corrida 3022). Yesid lo fusionó a las 20:39, y
+  la corrida de la fusión en `motor-glosas` (3023) también salió VERDE, con
+  las cuatro máquinas preparando en 25 a 37 segundos.
 
 **Ojo, algo que no cuadraba.** Este contenedor era nuevo y no tenía instaladas
 las dependencias del proyecto ni `extract-msg`. Al correr el script, este
-instaló `extract-msg`. `verificar.sh` instala las dependencias de Python, pero
-no LibreOffice ni `extract-msg`. Por eso, en un contenedor recién creado, hay
-que correr antes `bash scripts/preparar_entorno_pruebas.sh`. Si no, la prueba
-`test_este_entorno_tiene_las_herramientas` deja la batería en ROJO; eso sale
-del código de la prueba, no se corrió así en esta sesión. Ya había pasado el
-05-10 (bitácora del manga).
+instaló `extract-msg`. `verificar.sh` instalaba las dependencias de Python,
+pero no LibreOffice ni `extract-msg`. Yesid pidió arreglarlo el mismo día
+(G-41), y quedó hecho: ver la nota
+`bitacora/2026-11-04_1558_verificar-sh-prepara-libreoffice-y-extract-msg.md`.
 
 #### PENDIENTE
 
-- **El job pegado de la corrida 41900358187** (grupo 1, la fusión del #1069).
-  Hay que cancelarlo y darle «Re-run failed jobs» para que el #1069 tenga
-  veredicto y el PC lo baje. Lo decide Yesid, porque toca la rama del
-  hospital. Al cancelarlo, GitHub entrega el registro. Si el que se colgó fue
-  `apt-get update`, se le pone un tope propio en el script, para que un
-  cuelgue de una fuente de afuera sea un aviso, igual que el 403.
-- **`verificar.sh` en un contenedor nuevo (lo propuso Claude):** que llame
-  solo a `scripts/preparar_entorno_pruebas.sh`, para que «deje el entorno
-  listo» también con LibreOffice y `extract-msg`, como promete su
-  encabezado. Falta que Yesid diga si sí.
+- **Si los espejos lentos se repiten (lo propuso Claude):** guardar los
+  paquetes de LibreOffice entre corridas del CI (`actions/cache`), para no
+  bajar 116 MB por máquina en cada corrida. De las 12 máquinas que se
+  revisaron hoy (corridas 3017, 3019 y 3023), pasó en una. No se hace
+  mientras no se repita.
 
 #### LO QUE SIGUE
 
-- Mirar el CI del PR de este arreglo.
-- Leer el registro del job pegado apenas se cancele o se corte.
+- Nada más de este frente.
 
 #### CHANGELOG
 
@@ -119,7 +122,8 @@ del código de la prueba, no se corrió así en esta sesión. Ya había pasado e
     comprobación final sigue saliendo con `exit 1` si faltan módulos.
   - Se corrigió el comentario sobre la máquina de GitHub.
 - `.github/workflows/ci.yml`: `timeout-minutes: 10` en el paso «Preparar
-  herramientas de prueba».
+  herramientas de prueba». El mismo día pasó a `60`, porque el job «pegado»
+  resultó ser una descarga lenta que terminó bien (ver arriba).
 - `tests/test_tools/test_preparar_entorno_pruebas.py` (nuevo, 6 pruebas).
   Corre el script de verdad con `bash`, en una máquina de mentiras:
   - LibreOffice a medias en una carpeta temporal;

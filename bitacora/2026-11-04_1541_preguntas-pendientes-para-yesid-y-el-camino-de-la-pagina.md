@@ -40,7 +40,7 @@ todo el armado de los paquetes (fase 2).
 **Las respuestas (el mismo día).**
 - Su PC estaba al día (`3f06ddd`). Después de «Actualizar el informe» ya vio los
   cambios.
-- Lo que decidió quedó en el registro: G-41, PN-24, RF-10 y RF-11, y P-03, P-95
+- Lo que decidió quedó en el registro: G-42, PN-24, RF-10 y RF-11, y P-03, P-95
   y P-152 anotadas.
 - La P-152 se le había preguntado por error: ya estaba resuelta desde el 29-10.
 - El trabajo que salió de las respuestas está en

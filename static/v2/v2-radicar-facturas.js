@@ -9,7 +9,7 @@
    GET /radicar-facturas/opciones y /radicar-facturas/revisar
    (app/services/radicar_facturas.py). Los pasos 2 a 4 se ven en la línea de
    pasos con lo que van a hacer; llegan en los PR que siguen, uno por fase
-   (G-41). Esta pantalla no envía, no mueve y no copia nada. */
+   (G-42). Esta pantalla no envía, no mueve y no copia nada. */
 (function () {
   'use strict';
   var esc = V2.esc;

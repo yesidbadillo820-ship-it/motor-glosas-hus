@@ -17,8 +17,12 @@ contestó ese día:
 * si ya está completo, ni se llama a apt-get (el contenedor de quien trabaja).
 
 No toca la red ni el sistema. El LibreOffice «a medias» es una carpeta
-temporal, y `apt-get`, `sudo` y `pip` son guiones que solo anotan lo que se
-les pide.
+temporal, y `apt-get`, `sudo` y `python` son guiones que solo anotan lo que se
+les pide. `PIP_NO_INDEX=1` deja a pip sin a dónde ir, por si acaso.
+
+Desde el 04-11-2026 (G-41) también lo llama `scripts/verificar.sh`, con
+`PYTHON=python3`, para que extract-msg quede en el Python que corre la
+batería. Eso también se prueba aquí.
 """
 
 from __future__ import annotations
@@ -84,12 +88,19 @@ def _guion(ruta: Path, texto: str) -> None:
 
 
 def _correr(
-    tmp_path: Path, *, update: str, install: str, completo: bool = False, github: bool = False
+    tmp_path: Path,
+    *,
+    update: str,
+    install: str,
+    completo: bool = False,
+    github: bool = False,
+    python_del_gate: bool = False,
 ) -> tuple[subprocess.CompletedProcess, list[str]]:
     """Corre el script de verdad en una máquina de mentiras.
 
     `update` e `install` dicen cómo contesta apt-get («bien»/«falla» y
-    «instala»/«falla»). Devuelve la corrida y lo que se le pidió a apt-get.
+    «instala»/«falla»). Con `python_del_gate`, el script recibe PYTHON como se
+    lo pasa verificar.sh. Devuelve la corrida y lo que se le pidió a apt-get.
     """
     programa = tmp_path / "libreoffice" / "program"
     programa.mkdir(parents=True)
@@ -104,17 +115,24 @@ def _correr(
     (bin_ / "soffice").symlink_to(programa / "soffice")
     _guion(bin_ / "apt-get", APT_DE_MENTIRAS)
     _guion(bin_ / "sudo", '#!/bin/sh\nexec "$@"\n')  # el runner no es root
-    _guion(bin_ / "pip", '#!/bin/sh\necho "pip no se llama en esta prueba: $*" >&2\nexit 1\n')
-    # El script llama a `python`: que sea el mismo que corre estas pruebas.
-    _guion(bin_ / "python", f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    # El script llama a `python` (o al que diga PYTHON): que sea el mismo que
+    # corre estas pruebas, y que quede anotado cuál se usó.
+    for nombre in ("python", "python-del-gate"):
+        _guion(
+            bin_ / nombre,
+            f'#!/bin/sh\necho {nombre} >> "$PY_REGISTRO"\nexec "{sys.executable}" "$@"\n',
+        )
 
     registro = tmp_path / "apt-get.log"
     entorno = dict(os.environ)
     # Sin esto, en el CI el aviso del script se volvería un aviso de la
     # corrida de verdad, que no tuvo ningún problema.
     entorno.pop("GITHUB_ACTIONS", None)
+    entorno.pop("PYTHON", None)
     if github:
         entorno["GITHUB_ACTIONS"] = "true"
+    if python_del_gate:
+        entorno["PYTHON"] = "python-del-gate"
     entorno.update(
         PATH=f"{bin_}{os.pathsep}{os.environ.get('PATH', '')}",
         APT_REGISTRO=str(registro),
@@ -122,6 +140,8 @@ def _correr(
         APT_INSTALL=install,
         APT_SALIDA_403=SALIDA_DEL_403,
         LO_PROGRAMA=str(programa),
+        PY_REGISTRO=str(tmp_path / "python.log"),
+        PIP_NO_INDEX="1",
     )
     corrida = subprocess.run(
         ["bash", str(SCRIPT)],
@@ -189,3 +209,23 @@ class TestElCaminoDeSiempre:
         assert corrida.returncode == 0, _todo(corrida)
         assert "Ya está completo" in corrida.stdout, _todo(corrida)
         assert llamadas == [], f"no debía llamar a apt-get: {llamadas}"
+
+
+class TestElPythonQueManda:
+    """Si el script mira con un Python y la batería corre con otro,
+    extract-msg puede quedar instalado donde las pruebas no lo buscan."""
+
+    def _usados(self, tmp_path) -> set[str]:
+        return set((tmp_path / "python.log").read_text().split())
+
+    def test_sin_python_usa_el_de_siempre(self, tmp_path):
+        """El CI no pasa PYTHON: sigue con `python`, el de setup-python."""
+        corrida, _ = _correr(tmp_path, update="bien", install="instala")
+        assert corrida.returncode == 0, _todo(corrida)
+        assert self._usados(tmp_path) == {"python"}
+
+    def test_con_python_usa_ese_y_ningun_otro(self, tmp_path):
+        """verificar.sh pasa PYTHON=python3: mirar e instalar van con ese."""
+        corrida, _ = _correr(tmp_path, update="bien", install="instala", python_del_gate=True)
+        assert corrida.returncode == 0, _todo(corrida)
+        assert self._usados(tmp_path) == {"python-del-gate"}
