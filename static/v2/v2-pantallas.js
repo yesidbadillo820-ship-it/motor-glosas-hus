@@ -155,7 +155,9 @@
     ['por_quien', 'Por quién radicó', 'Quién radicó (carpeta)'],
     ['por_mes', 'Por mes', 'Mes de la carpeta'],
   ];
-  function pct(parte, todo) {
+  // 04-11-2026: se llamaba «pct», igual que la de Informes (más abajo), y esa
+  // la tapaba: «23212 % de las radicadas» en vez de «22,7 %».
+  function pctDe(parte, todo) {
     if (!todo) return '—';
     var v = (100 * parte) / todo;
     return (v > 0 && v < 0.1 ? '<0,1' : v.toFixed(1).replace('.', ',')) + ' %';
@@ -244,14 +246,14 @@
     var t = d.total;
     var pasos = [
       { k: 'Radicadas', n: t.facturas, plata: t.valor, nota: 'facturas en las carpetas de Y:', tono: 'azul' },
-      { k: 'Glosadas', n: t.glosadas, plata: t.glosado, nota: pct(t.glosadas, t.facturas) + ' de las radicadas · glosado el ' + pct(t.glosado, t.valor) + ' del valor', tono: 'ambar' },
-      { k: 'Ratificadas', n: t.ratificadas, plata: t.ratificado, nota: pct(t.ratificadas, t.glosadas) + ' de las glosadas', tono: 'morado' },
-      { k: 'Devueltas', n: t.devueltas, plata: t.devuelto, nota: pct(t.devueltas, t.facturas) + ' de las radicadas', tono: 'rojo' },
+      { k: 'Glosadas', n: t.glosadas, plata: t.glosado, nota: pctDe(t.glosadas, t.facturas) + ' de las radicadas · glosado el ' + pctDe(t.glosado, t.valor) + ' del valor', tono: 'ambar' },
+      { k: 'Ratificadas', n: t.ratificadas, plata: t.ratificado, nota: pctDe(t.ratificadas, t.glosadas) + ' de las glosadas', tono: 'morado' },
+      { k: 'Devueltas', n: t.devueltas, plata: t.devuelto, nota: pctDe(t.devueltas, t.facturas) + ' de las radicadas', tono: 'rojo' },
     ];
     var q = d.calidad;
     function frase(x, como) {
       return x.facturas
-        ? '<b>' + V2.num(x.facturas) + '</b> facturas ' + como + ': se glosó el <b>' + pct(x.glosadas, x.facturas) + '</b> y se devolvió el <b>' + pct(x.devueltas, x.facturas) + '</b>.'
+        ? '<b>' + V2.num(x.facturas) + '</b> facturas ' + como + ': se glosó el <b>' + pctDe(x.glosadas, x.facturas) + '</b> y se devolvió el <b>' + pctDe(x.devueltas, x.facturas) + '</b>.'
         : 'Ninguna factura ' + como + '.';
     }
     return (
@@ -275,17 +277,57 @@
           }).join('') + '</div>'
         : '<p class="v2-tenue">Sin códigos de glosa cargados en el motor para estas facturas.</p>') +
       (d.causales_devolucion.length
-        ? '<p class="rd-sub">Devoluciones:</p><ul class="rd-lista">' + d.causales_devolucion.map(function (c) {
+        ? '<p class="rd-sub">Devoluciones (Res. 2284, Anexo Técnico No. 3):</p><ul class="rd-lista">' + d.causales_devolucion.map(function (c) {
             return '<li><span>' + esc(c.causal) + '</span><b>' + V2.num(c.facturas) + '</b></li>';
           }).join('') + '</ul>'
         : '') +
+      devolucionesDeGlosa(d.devoluciones_con_causal_de_glosa) +
       '</div></div>' +
+      pendienteDeRadicar(d.pendientes) +
       '<div class="rd-grupos"><div class="v2-cal-vistas" role="tablist" id="rd-pestanas">' +
       GRUPOS_RD.map(function (g, i) {
         return '<button type="button" role="tab" data-grupo="' + g[0] + '" aria-pressed="' + (i === 0) + '">' + g[1] + '</button>';
       }).join('') +
       '</div><div id="rd-tabla"></div></div>'
     );
+  }
+  // 04-11-2026: por el Anexo Técnico No. 3 de la Res. 2284 las causales de
+  // devolución son taxativas; una «devolución» con causal de glosa va aparte.
+  function devolucionesDeGlosa(x) {
+    if (!x || !x.facturas) return '';
+    return '<p class="v2-tenue">' + V2.num(x.facturas) + ' devolución(es) traen una causal de glosa (' +
+      x.codigos.map(function (c) { return esc(c.codigo); }).join(', ') +
+      '): por la Res. 2284 (Anexo Técnico No. 3) las causales de devolución son solo DE16, DE44, DE50 y DE56.</p>';
+  }
+  // 04-11-2026, Yesid: «la idea es que se lean las rutas para ver lo que están
+  // pendientes como se tipificaron como esta». Lo que está en la carpeta de
+  // Facturación sin radicar, con su veredicto (informe_radicacion_y.py,
+  // `estado_de_radicacion` y `veredicto_antes_de_radicar`).
+  function pendienteDeRadicar(p) {
+    var cab = '<div class="rd-bloque rd-pendiente"><h3>Pendiente de radicar</h3>';
+    if (!p) {
+      return cab + '<p class="v2-tenue">Este informe se armó antes de que el motor separara lo pendiente: presione «Actualizar el informe».</p></div>';
+    }
+    var cuerpo = p.facturas
+      ? '<p><b>' + V2.num(p.facturas) + '</b> facturas en la carpeta de Facturación sin radicar' +
+        (p.valor ? ' por <b>' + V2.cop(p.valor) + '</b>' : '') + '. <b>' + V2.num(p.listas) + '</b> listas para radicar' +
+        (p.fuera_de_plazo ? ' · <b>' + V2.num(p.fuera_de_plazo) + '</b> pasaron 22 días hábiles desde la factura (la entidad las puede devolver por DE56)' : '') +
+        (p.con_faltantes ? ' · <b>' + V2.num(p.con_faltantes) + '</b> sin el XML, el RIPS o el CUV' : '') +
+        (p.mal_nombradas ? ' · <b>' + V2.num(p.mal_nombradas) + '</b> con nombres que no cumplen el Anexo Técnico 2' : '') + '.</p>' +
+        '<div class="tbl-wrap" style="max-height:360px"><table class="v2-tabla v2-tabla-densa"><thead><tr><th>Entidad</th>' +
+        '<th class="v2-num">Pendientes</th><th class="v2-num">Listas</th><th class="v2-num">Valor</th>' +
+        '<th class="v2-num" title="Días hábiles desde la factura de la más vieja">Más vieja (días)</th><th class="v2-num">Sin XML/RIPS/CUV</th></tr></thead><tbody>' +
+        p.por_entidad.map(function (e) {
+          return '<tr><td>' + esc(e.nombre) + '</td><td class="v2-num">' + V2.num(e.facturas) + '</td><td class="v2-num">' + V2.num(e.listas) +
+            '</td><td class="v2-num">' + V2.cop(e.valor) + '</td><td class="v2-num">' + (e.mas_dias === null ? '—' : V2.num(e.mas_dias)) +
+            '</td><td class="v2-num">' + V2.num(e.con_faltantes) + '</td></tr>';
+        }).join('') +
+        '</tbody></table></div>'
+      : '<p class="v2-tenue">No hay facturas pendientes en la carpeta de Facturación.</p>';
+    return cab + cuerpo +
+      (p.fuera_de_las_carpetas ? '<p class="v2-tenue">' + V2.num(p.fuera_de_las_carpetas) + ' facturas están fuera de las carpetas de mes (por ejemplo «Con inconvenientes») y el DGH no las tiene radicadas.</p>' : '') +
+      '<p class="v2-tenue">Pendiente: solo está en la carpeta de Facturación, su envío no dice «OK» y el DGH no tiene la fecha de radicación. ' +
+      'Factura por factura, con el veredicto antes de radicar, en la hoja PENDIENTES del Excel.</p></div>';
   }
   function activarGrupos(caja, d) {
     function pintar(clave) {
@@ -298,7 +340,7 @@
         filas.map(function (m) {
           return (
             '<tr><td>' + esc(m.nombre) + '</td><td class="v2-num">' + V2.num(m.facturas) + '</td><td class="v2-num">' + V2.cop(m.valor) +
-            '</td><td class="v2-num">' + V2.num(m.glosadas) + '</td><td class="v2-num">' + pct(m.glosadas, m.facturas) +
+            '</td><td class="v2-num">' + V2.num(m.glosadas) + '</td><td class="v2-num">' + pctDe(m.glosadas, m.facturas) +
             '</td><td class="v2-num">' + V2.cop(m.glosado) + '</td><td class="v2-num">' + V2.num(m.ratificadas) +
             '</td><td class="v2-num">' + V2.num(m.devueltas) + '</td><td class="v2-num">' + V2.num(m.mal_nombrados) + '</td></tr>'
           );

@@ -422,6 +422,7 @@ class TestElInforme:
         assert wb.sheetnames == [
             "RESUMEN",
             "RADICADAS",
+            "PENDIENTES",  # 04-11-2026: lo que está para radicar y si está listo
             "GLOSADAS",
             "RATIFICADAS",
             "DEVUELTAS",
@@ -734,12 +735,13 @@ def db_vacia():
     s.close()
 
 
-def _mini(tmp_path, rutas, db, carpeta_notif=None):
+def _mini(tmp_path, rutas, db, carpeta_notif=None, hoy=None):
     raiz = tmp_path / "radicacion_2026"
     for r in rutas:
         _archivo(raiz, r)
     idx = SoportesIndexer(raiz=str(raiz))
     idx.rebuild()
+    extra = {"hoy": hoy} if hoy else {}
     return inf.armar_informe(
         db,
         list(idx.todas_las_entradas()),
@@ -747,6 +749,7 @@ def _mini(tmp_path, rutas, db, carpeta_notif=None):
         idx.stats(),
         True,
         carpeta_notif=carpeta_notif,
+        **extra,
     )
 
 
@@ -1685,3 +1688,150 @@ class TestLoObligatorioSegunLaCorridaReal:
         assert inf.mirar_comprimido(str(tmp_path / "x.rar")) is None
         self._zip(tmp_path, "solo_txt.zip", ["AF1.TXT", "carpeta/US1.TXT"])
         assert inf.mirar_comprimido(str(tmp_path / "solo_txt.zip")) == {"RIPS"}
+
+
+# ── Lo pendiente de radicar y el veredicto antes de radicar (04-11-2026) ──
+# Yesid, con «Radicación y plazos» en pantalla: «la idea es que se lean las
+# rutas para ver lo que están pendientes como se tipificaron como esta […] y
+# necesito es un informe completo». Las carpetas, según sus listados del 08-10:
+# «1. COMPARTIDA» es lo que deja Facturación; la carpeta de la entidad, con la
+# de quién radicó debajo, es lo radicado. Los envíos radicados llevan «OK»
+# («ENV-231356-OK-C-DGH», «ENV-235326-OK»). Datos inventados.
+NOV = "11. NOVIEMBRE 2026 - SOPORTES RADICACION"
+HOY = datetime(2026, 11, 4).date()
+
+
+def _completa(carpeta: str, numero: str) -> list[str]:
+    return [
+        f"{carpeta}/HEV_900006037_HUS{numero}.pdf",
+        f"{carpeta}/HUS{numero}.xml",
+        f"{carpeta}/HUS{numero}.json",
+        f"{carpeta}/HUS{numero}_CUV.json",
+    ]
+
+
+@pytest.fixture
+def pendientes(tmp_path, db_vacia):
+    comp = f"{NOV}/1. COMPARTIDA/NUEVA EPS/ENV-240001"
+    rutas = (
+        _completa(f"{comp}/HUS910001", "910001")
+        + _completa(f"{comp}/HUS910002", "910002")
+        + [x for x in _completa(f"{comp}/HUS910003", "910003") if not x.endswith(".xml")]
+        + _completa(f"{NOV}/1. COMPARTIDA/AXA SOAT/ENV-240002-OK/HUS910004", "910004")
+        + _completa(f"{NOV}/SANITAS/VANESSA/ENV-240003/HUS910005", "910005")
+        + ["Con inconvenientes/NUEVA EPS/HUS910006/HUS910006.pdf"]
+        + _completa(f"{NOV}/1. COMPARTIDA/NUEVA EPS/ENV-240004/HUS910007", "910007")
+    )
+    db_vacia.add_all(
+        [
+            # Expedida el 30-10: le quedan días para radicar.
+            RadicacionCuentaRecord(
+                factura="HUS0000910001",
+                envio="240001",
+                valor=100_000.0,
+                f_factura=datetime(2026, 10, 30),
+                entidad="NUEVA EPS",
+            ),
+            # Expedida el 1-09: ya pasaron los 22 días hábiles (DE56).
+            RadicacionCuentaRecord(
+                factura="HUS0000910002",
+                envio="240001",
+                valor=200_000.0,
+                f_factura=datetime(2026, 9, 1),
+                entidad="NUEVA EPS",
+            ),
+            # En la carpeta de Facturación, pero el DGH ya la tiene radicada.
+            RadicacionCuentaRecord(
+                factura="HUS0000910007",
+                envio="240004",
+                valor=50_000.0,
+                f_factura=datetime(2026, 10, 1),
+                f_recibido=datetime(2026, 10, 20),
+                entidad="NUEVA EPS",
+            ),
+        ]
+    )
+    db_vacia.commit()
+    return _mini(tmp_path, rutas, db_vacia, hoy=HOY)
+
+
+class TestLoPendienteDeRadicar:
+    @pytest.mark.parametrize(
+        "numero,estado",
+        [
+            ("HUS910001", "PENDIENTE"),
+            ("HUS910002", "PENDIENTE"),
+            ("HUS910003", "PENDIENTE"),
+            ("HUS910004", "RADICADA"),  # el envío dice «OK»
+            ("HUS910005", "RADICADA"),  # está en la carpeta de la entidad
+            ("HUS910006", "FUERA DE LAS CARPETAS DE MES"),
+            ("HUS910007", "RADICADA"),  # el DGH tiene la fecha de radicación
+        ],
+    )
+    def test_el_estado_de_cada_factura(self, pendientes, numero, estado):
+        # La de «Con inconvenientes» va aparte, con las de fuera de las carpetas de mes.
+        todas = pendientes["facturas"] + pendientes["fuera_del_periodo"]
+        assert next(x for x in todas if x["factura"] == numero)["estado_radicacion"] == estado
+
+    def test_cada_estado_dice_por_que(self, pendientes):
+        assert "OK" in _fila(pendientes, "HUS910004")["por_que_estado"]
+        assert "DGH" in _fila(pendientes, "HUS910007")["por_que_estado"]
+
+    def test_la_que_esta_completa_y_a_tiempo_esta_lista(self, pendientes):
+        fila = _fila(pendientes, "HUS910001")
+        assert fila["veredicto"] == "LISTA PARA RADICAR"
+        # Del 30-10 (viernes) al 4-11: el 2-11 es festivo (Todos los Santos).
+        assert fila["dias_desde_factura"] == 2
+
+    def test_la_que_paso_los_22_dias_la_pueden_devolver_por_de56(self, pendientes):
+        veredicto = _fila(pendientes, "HUS910002")["veredicto"]
+        assert "DE56" in veredicto
+        assert "22" in veredicto
+
+    def test_la_que_no_tiene_el_xml_no_esta_lista(self, pendientes):
+        veredicto = _fila(pendientes, "HUS910003")["veredicto"]
+        assert "LE FALTA" in veredicto and "XML" in veredicto
+        assert "LISTA PARA RADICAR" not in veredicto
+
+    def test_las_radicadas_no_llevan_veredicto(self, pendientes):
+        assert _fila(pendientes, "HUS910005")["veredicto"] == ""
+
+    def test_la_pantalla_las_cuenta_por_entidad(self, pendientes):
+        p = inf.para_la_pantalla(pendientes)["pendientes"]
+        assert p["facturas"] == 3
+        assert p["listas"] == 1
+        assert p["fuera_de_plazo"] == 1
+        assert p["con_faltantes"] == 1
+        assert p["fuera_de_las_carpetas"] == 1
+        nueva = next(e for e in p["por_entidad"] if e["nombre"] == "NUEVA EPS")
+        assert (nueva["facturas"], nueva["listas"]) == (3, 1)
+
+    def test_el_excel_trae_la_hoja_de_pendientes(self, pendientes, tmp_path):
+        ruta = tmp_path / "informe.xlsx"
+        inf.escribir_excel(pendientes, ruta)
+        libro = load_workbook(ruta, read_only=True)
+        assert "PENDIENTES" in libro.sheetnames
+        filas = [list(f) for f in libro["PENDIENTES"].iter_rows(values_only=True)]
+        facturas = {f[0] for f in filas[2:]}
+        assert facturas == {"HUS910001", "HUS910002", "HUS910003"}
+        assert any("LISTA PARA RADICAR" in str(c) for f in filas for c in f)
+
+
+class TestLasDevolucionesEnLaPantalla:
+    """Por el Anexo Técnico No. 3 de la Res. 2284, las causales de devolución
+    son taxativas (DE16, DE44, DE50, DE56). En la pantalla salían TA2901, TA0201
+    y TA0801 en la lista de devoluciones."""
+
+    def test_solo_las_causales_de_devolucion_con_su_texto_oficial(self, servidor, db):
+        p = inf.para_la_pantalla(_informe(servidor, db))
+        causales = [c["causal"] for c in p["causales_devolucion"]]
+        assert any(c.startswith("DE5601 ") for c in causales)
+        assert not any(c.startswith("SO0101") for c in causales)
+        de5601 = next(c for c in causales if c.startswith("DE5601 "))
+        assert "veintidós (22) días hábiles" in de5601
+
+    def test_las_de_causal_de_glosa_se_cuentan_aparte(self, servidor, db):
+        p = inf.para_la_pantalla(_informe(servidor, db))
+        aparte = p["devoluciones_con_causal_de_glosa"]
+        assert aparte["facturas"] == 1
+        assert [c["codigo"] for c in aparte["codigos"]] == ["SO0101"]

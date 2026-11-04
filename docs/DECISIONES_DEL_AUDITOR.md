@@ -5280,6 +5280,19 @@ glosas y devoluciones, «replicando el éxito del script que hicimos para
 Coosalud» y «estrictamente por la Resolución 2284 de 2023». Las cuatro fases son
 suyas. Lo de abajo está pendiente.
 
+- **P-169 · ¿Qué quiere decir «OK» en el nombre del envío? (RF-07)** El informe
+  de Y: separa desde el 04-11-2026 lo pendiente de radicar. La regla la propuso
+  Claude con las carpetas reales del 08-10:
+  - **PENDIENTE:** la factura solo está en la carpeta de Facturación («1.
+    COMPARTIDA», antes «1. DD FACTURACION»), su envío no dice «OK» y el DGH no
+    tiene la fecha de radicación.
+  - **RADICADA:** el DGH tiene esa fecha, está en la carpeta de una entidad o
+    el envío dice «OK» («ENV-231356-OK-C-DGH», «ENV-235326-OK» en «1.
+    COMPARTIDA» de octubre).
+
+  Falta que Yesid confirme que «OK» quiere decir radicado. Mientras tanto, las
+  cifras de arriba del informe siguen contando todo lo que hay en Y:. *(04-11-2026
+  · lo propuso Claude · decide Yesid)*
 - **P-165 · Usuarios y claves en la ficha de entidades del repositorio.**
   `tools/suite_cartera_hus/config/entidades.json` está en el repositorio desde
   el 09-10-2026 (PR #936) y trae 44 usuarios de portal. También tiene 12 celdas
