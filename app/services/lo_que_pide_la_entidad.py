@@ -616,10 +616,55 @@ def por_que_no_contesta(dictamen: str, reclamo: dict) -> str:
     )
 
 
-def instruccion_para_la_ia(reclamo: dict) -> str:
-    """Lo primero que tiene que leer la IA: qué le preguntaron."""
+# 04-11-2026 (MG-19). Yesid, sobre la glosa #5119 (SO0201 de MUNDIAL por la
+# «orden y/o fórmula médica» de una CONSULTA DE CONTROL O DE SEGUIMIENTO POR
+# ESPECIALISTA EN NEUROCIRUGIA): «basta con el plan de manejo de la consulta
+# anterior». El escrito había defendido una orden médica aparte, y dicho lo que
+# contenía sin haberla leído.
+_PIDE_LA_ORDEN = re.compile(r"\bORDEN(?:ES)?\b|\bFORMULA\s+MEDICA|\bPRESCRIPCION")
+_CONSULTA_DE_CONTROL = re.compile(
+    r"\bCONSULTA\s+DE\s+(?:CONTROL|SEGUIMIENTO)\b|\bCONTROL\s+O\s+DE\s+SEGUIMIENTO\b"
+)
+_REGLA_DE_LA_CONSULTA_DE_CONTROL = (
+    "═══ LA CONSULTA DE CONTROL NO LLEVA ORDEN MÉDICA APARTE (decisión del hospital, MG-19) ═══\n"
+    "El servicio objetado es una consulta de control o de seguimiento. Para el hospital "
+    "basta con el PLAN DE MANEJO DE LA CONSULTA ANTERIOR: ahí el especialista tratante dejó "
+    "indicado el control. Contestá la orden y/o fórmula médica que reclama la entidad con "
+    "ese argumento: la consulta de control se originó en el plan de manejo de la consulta "
+    "anterior, que hace parte de la historia clínica.\n"
+    "1. No digas que existe una orden médica aparte, ni lo que contendría.\n"
+    "2. Lo que registra ese plan (la fecha de la consulta anterior, el especialista, cuándo "
+    "volver) se escribe SOLO SI está en los soportes que leíste. Si no, el hospital pone a "
+    "disposición de la entidad la historia clínica con ese plan de manejo.\n"
+    "═══════════════════════════════════════════════════════\n"
+)
+
+
+def regla_de_la_consulta_de_control(reclamo: dict, texto_glosa: str = "") -> str:
+    """El argumento del hospital cuando la entidad pide la orden médica de una
+    consulta de control (MG-19), o «» si no es ese caso."""
+    if not reclamo or not texto_glosa:
+        return ""
+    if not _PIDE_LA_ORDEN.search(_normalizar(reclamo.get("objeto") or "")):
+        return ""
+    from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
+
+    renglon = _servicio_del_renglon_del_concepto(texto_glosa)
+    servicio = renglon[1] if renglon else texto_glosa
+    if not _CONSULTA_DE_CONTROL.search(_normalizar(servicio)):
+        return ""
+    return _REGLA_DE_LA_CONSULTA_DE_CONTROL
+
+
+def instruccion_para_la_ia(reclamo: dict, texto_glosa: str = "") -> str:
+    """Lo primero que tiene que leer la IA: qué le preguntaron. Con el texto de
+    la glosa, también el argumento del hospital para la consulta de control."""
     if not reclamo:
         return ""
+    return _lo_que_le_preguntaron(reclamo) + regla_de_la_consulta_de_control(reclamo, texto_glosa)
+
+
+def _lo_que_le_preguntaron(reclamo: dict) -> str:
     if reclamo.get("origen") == "observacion":
         # 13-10-2026 (batería 9c39ebc3): cuando lo objetado es el producto del
         # renglón, se dice cuál, con las palabras que exige el freno

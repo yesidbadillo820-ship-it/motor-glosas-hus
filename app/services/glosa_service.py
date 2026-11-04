@@ -16483,7 +16483,9 @@ class GlosaService:
 
                 _reclamo = lo_que_echa_de_menos(texto_ia)
                 if _reclamo:
-                    system_prompt = system_prompt + "\n\n" + instruccion_para_la_ia(_reclamo)
+                    system_prompt = (
+                        system_prompt + "\n\n" + instruccion_para_la_ia(_reclamo, texto_ia or "")
+                    )
                     logger.info(f"[LO-QUE-PIDEN] la entidad reclama: «{_reclamo['objeto'][:80]}»")
             except Exception as _e_rec:
                 logger.debug(f"[LO-QUE-PIDEN] no inyectado: {_e_rec}")

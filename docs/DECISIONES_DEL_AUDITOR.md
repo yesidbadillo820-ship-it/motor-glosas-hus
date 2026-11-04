@@ -2029,6 +2029,22 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     la historia.
   *(03-11-2026 · chat · `app/services/soportes_autodiscovery_service.py`,
   `_clasificar_archivo`)*
+- **MG-19 · La consulta de control no lleva orden médica aparte: basta el plan
+  de manejo de la consulta anterior.**
+  - La pregunta salió de la glosa #5119 (COMPAÑIA MUNDIAL SOAT, SO0201). La
+    entidad objetaba «ausencia… en la orden y/o fórmula médica» de una CONSULTA
+    DE CONTROL O DE SEGUIMIENTO POR ESPECIALISTA EN NEUROCIRUGIA.
+  - Yesid, 04-11-2026: «basta con el plan de manejo de la consulta anterior».
+  - → *Sin preguntar:* cuando la entidad objeta la orden o fórmula médica de
+    una consulta de control o de seguimiento, el escrito contesta que esa
+    consulta se originó en el plan de manejo de la consulta anterior, que hace
+    parte de la historia clínica. No defiende una orden médica aparte.
+  - Cómo se aplicó lo propuso Claude: lo que registra ese plan (fecha,
+    especialista, cuándo volver) se escribe solo si la IA leyó la historia
+    clínica; si no, se ofrece la historia con ese plan (MG-02). El motor se lo
+    dice a la IA junto con lo que reclama la entidad.
+  *(04-11-2026 · chat · `app/services/lo_que_pide_la_entidad.py`,
+  `regla_de_la_consulta_de_control`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
