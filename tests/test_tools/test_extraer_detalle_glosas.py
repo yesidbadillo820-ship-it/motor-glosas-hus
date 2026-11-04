@@ -510,13 +510,15 @@ def test_si_la_carpeta_de_origen_se_puede_escribir_el_excel_queda_ahi(tmp_path):
 
 def test_una_carpeta_de_SOLO_LECTURA_no_tumba_la_corrida(tmp_path, monkeypatch, caplog):
     """Como Z: y Y:. El Excel se va a Documentos y se dice en voz alta."""
-    casa = tmp_path / "casa"
-    casa.mkdir()
-    monkeypatch.setattr(ext.Path, "home", staticmethod(lambda: casa))
+    casa = tmp_path / "casa" / "Documents" / "GLOSAS_ENTREGA"
+    # Se parchea la función del bot, NO `Path.home`: parchear la clase de la
+    # librería estándar le cambia la casa a todo lo que corra en el mismo
+    # trabajador de pytest mientras esta prueba va.
+    monkeypatch.setattr(ext, "carpeta_alterna", lambda: casa)
     monkeypatch.setattr(ext, "se_puede_escribir", lambda carpeta: False)
     with caplog.at_level("WARNING"):
         destino = ext.destino_entrega(tmp_path, None, date(2026, 11, 4))
-    assert destino.parent == casa / "Documents" / "GLOSAS_ENTREGA"
+    assert destino.parent == casa
     assert destino.name == "ENTREGA_GLOSAS_2026-11-04.xlsx"
     assert "solo lectura" in caplog.text
     assert str(casa) in caplog.text, "tiene que decir DÓNDE lo guardó"
@@ -566,3 +568,11 @@ def test_los_festivos_son_los_MISMOS_del_motor():
         "los festivos del bot y los del motor difieren: una misma glosa daría "
         "dos vencimientos distintos"
     )
+
+
+def test_la_carpeta_alterna_es_documentos_del_usuario():
+    """Sin parches: la de verdad cuelga de la casa del usuario."""
+    destino = ext.carpeta_alterna()
+    assert destino.name == "GLOSAS_ENTREGA"
+    assert destino.parent.name == "Documents"
+    assert destino.parent.parent == Path.home()

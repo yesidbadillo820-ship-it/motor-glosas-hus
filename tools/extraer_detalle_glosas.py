@@ -1200,6 +1200,17 @@ def se_puede_escribir(carpeta: Path) -> bool:
         return False
 
 
+def carpeta_alterna() -> Path:
+    """Dónde se guarda el Excel cuando no se puede escribir donde se leyó.
+
+    Está aparte a propósito: así una prueba puede cambiarla sin tocar
+    `Path.home`, que es de toda la librería estándar. Parchear `Path.home` en
+    una batería de 25.000 pruebas en paralelo le cambia la casa a cualquier
+    otra cosa que la pregunte mientras esa prueba corre.
+    """
+    return Path.home() / "Documents" / "GLOSAS_ENTREGA"
+
+
 def destino_entrega(carpeta: Path, salida: Path | None, fecha: date) -> Path:
     """Dónde dejar el Excel de entrega.
 
@@ -1217,7 +1228,7 @@ def destino_entrega(carpeta: Path, salida: Path | None, fecha: date) -> Path:
         return salida
     if se_puede_escribir(carpeta):
         return carpeta / nombre
-    alterno = Path.home() / "Documents" / "GLOSAS_ENTREGA"
+    alterno = carpeta_alterna()
     logger.warning(
         f"No se puede escribir en {carpeta}: los servidores Y:, Z: y \\\\Prime son de "
         f"solo lectura. El Excel se guarda en {alterno}"
