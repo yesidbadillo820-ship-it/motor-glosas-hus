@@ -43,7 +43,7 @@ DEVOLUCIONES y GLOSAS.
 **Lo que se encontró de paso (grave).** La ficha de entidades del repositorio
 (`tools/suite_cartera_hus/config/entidades.json`, desde el 09-10-2026) trae 44
 usuarios de portal y 12 celdas con algo escrito después de «contraseña» o
-«clave». No se mostró ningún valor. Quedó como P-161.
+«clave». No se mostró ningún valor. Quedó como P-165.
 
 Además, en la revisión del Excel, una celda de SURA con usuario y clave escritos
 en el texto salió en el registro de trabajo de esta sesión; no se copió a
@@ -52,10 +52,10 @@ ningún lado.
 #### PENDIENTE
 
 - Lo deciden Yesid (sección 7 de `docs/DECISIONES_DEL_AUDITOR.md`):
-  - **P-161:** las claves de la ficha del repositorio;
-  - **P-162:** dónde deja Facturación el lote antes de radicar;
-  - **P-163:** con qué entidad arranca el piloto;
-  - **P-164:** el PDF con el texto oficial de las causales de devolución.
+  - **P-165:** las claves de la ficha del repositorio;
+  - **P-166:** dónde deja Facturación el lote antes de radicar;
+  - **P-167:** con qué entidad arranca el piloto;
+  - **P-168:** el PDF con el texto oficial de las causales de devolución.
 - Prueba real, solo de lectura, con el radicador que ya existe (`--reporte`, sin
   `--armar`), en el PC de cartera. Es para ver qué dice con un lote de verdad
   antes de construir encima.
@@ -72,5 +72,5 @@ ningún lado.
 
 #### CHANGELOG
 
-- `docs/DECISIONES_DEL_AUDITOR.md`: P-161 a P-164 en la sección 7.
+- `docs/DECISIONES_DEL_AUDITOR.md`: P-165 a P-168 en la sección 7.
 - Sin cambios de código.

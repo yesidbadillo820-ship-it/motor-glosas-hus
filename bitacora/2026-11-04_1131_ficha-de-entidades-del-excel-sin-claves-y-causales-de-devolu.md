@@ -1,7 +1,7 @@
 ### Radicación de facturas, paso 1: la ficha de entidades del Excel (sin claves) y las causales de devolución de la Res. 2284 (04-11)
 
 Es el primer PR del ecosistema de radicación de facturas (RF-01). Yesid
-contestó P-161 a P-164 y dijo: «Avanza con el primer PR para cargar el Excel
+contestó P-165 a P-168 y dijo: «Avanza con el primer PR para cargar el Excel
 como ficha de entidades sin las claves». Sus decisiones quedaron como RF-02 a
 RF-05 en `docs/DECISIONES_DEL_AUDITOR.md`.
 
@@ -85,4 +85,4 @@ RF-05 en `docs/DECISIONES_DEL_AUDITOR.md`.
   - `tests/test_tools/test_importar_ficha_excel.py`: 15 pruebas. Las 2 de la
     ficha del repositorio fallaban con la ficha del 10-07.
   - `tests/test_services/test_causales_devolucion_res2284.py`: 13 pruebas.
-- `docs/DECISIONES_DEL_AUDITOR.md`: RF-01 a RF-06 (la RF-06 es la ruta del Excel en `Z:`); P-161 a P-164 resueltas.
+- `docs/DECISIONES_DEL_AUDITOR.md`: RF-01 a RF-06 (la RF-06 es la ruta del Excel en `Z:`); P-165 a P-168 resueltas.

@@ -3420,7 +3420,7 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - El Excel es el insumo principal de la ficha de entidades.
 - **RF-02 · Las claves que ya están en la ficha se quedan; la ficha nueva va sin
   claves.**
-  - Sobre P-161, Yesid, 04-11-2026: «DEJALAS ES INFORMACION QUE EN GIT YA TENGO
+  - Sobre P-165, Yesid, 04-11-2026: «DEJALAS ES INFORMACION QUE EN GIT YA TENGO
     LA REPO EN PRIVADA». En el mismo mensaje: «Avanza con el primer PR para
     cargar el Excel como ficha de entidades sin las claves».
   - → *Sin preguntar:* no se reescribe el historial ni se piden cambios de clave.
@@ -3429,7 +3429,7 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     `entidades.credenciales.json`, que la Suite une al abrir. Los usuarios siguen
     como estaban.
   - Lo de las claves escritas dentro del texto lo propuso Claude.
-- **RF-03 · Dónde deja Facturación los soportes antes de radicar.** Sobre P-162,
+- **RF-03 · Dónde deja Facturación los soportes antes de radicar.** Sobre P-166,
   Yesid, 04-11-2026: «Antes de radicar, Facturación deja los soportes clínicos
   (HEV, EPI, PDX) en esta ruta».
   - En `\\Prime\radicacion_2026`, una carpeta por mes: «2. FEBRERO 2026 - SOPORTES
@@ -3442,7 +3442,7 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - Además, `\\172.16.32.83\factura_electronica_net22\pdf`.
   - → *Sin preguntar:* la fase 1 lee los soportes de esas carpetas de mes, y el
     RIPS y la factura de net22 (G-10).
-- **RF-04 · El piloto de radicación es con una factura falsa.** Sobre P-163,
+- **RF-04 · El piloto de radicación es con una factura falsa.** Sobre P-167,
   Yesid, 04-11-2026: «Hagamos el piloto de radicación con una falsa por ejemplo
   como para saber si queda bien ya que nos servirá para medir bien el flujo».
   - → *Sin preguntar:* el primer recorrido completo se hace con una factura de
@@ -3451,7 +3451,7 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     (ni a su portal ni a su correo). Termina en una carpeta o un buzón de prueba
     del hospital.
 - **RF-05 · El texto de las causales de devolución sale de la resolución.**
-  Sobre P-164, Yesid, 04-11-2026, con el PDF de la Res. 2284 de 2023: «para que
+  Sobre P-168, Yesid, 04-11-2026, con el PDF de la Res. 2284 de 2023: «para que
   el motor extraiga el texto exacto de las 4 causales de devolución y no haya
   suposiciones en el filtro. (Asegúrate de adjuntarle el PDF)».
   - → *Sin preguntar:* el PDF queda en `docs/normas/Resolucion_2284_de_2023.pdf`.
@@ -5280,7 +5280,7 @@ glosas y devoluciones, «replicando el éxito del script que hicimos para
 Coosalud» y «estrictamente por la Resolución 2284 de 2023». Las cuatro fases son
 suyas. Lo de abajo está pendiente.
 
-- **P-161 · Usuarios y claves en la ficha de entidades del repositorio.**
+- **P-165 · Usuarios y claves en la ficha de entidades del repositorio.**
   `tools/suite_cartera_hus/config/entidades.json` está en el repositorio desde
   el 09-10-2026 (PR #936) y trae 44 usuarios de portal. También tiene 12 celdas
   con algo escrito después de la palabra «contraseña» o «clave», en
@@ -5295,17 +5295,17 @@ suyas. Lo de abajo está pendiente.
   *Mientras tanto:* no se tocan. *(04-11-2026 · lo encontró Claude · decide
   Yesid)*
   → *Resuelta el 04-11-2026: RF-02.*
-- **P-162 · Dónde deja Facturación el lote listo para radicar.** Por G-10, el
+- **P-166 · Dónde deja Facturación el lote listo para radicar.** Por G-10, el
   RIPS y la factura están en `\\172.16.32.83\factura_electronica_net22`, y lo
   ya radicado está en `\\Prime\radicacion_2026`. Falta saber en qué carpeta
   están los soportes clínicos (HEV, EPI, PDX…) antes de radicar. Con eso
   arranca la fase 1. *(04-11-2026 · lo preguntó Claude · decide Yesid)*
   → *Resuelta el 04-11-2026: RF-03.*
-- **P-163 · Con qué entidad arranca el piloto de radicación de facturas.**
+- **P-167 · Con qué entidad arranca el piloto de radicación de facturas.**
   Antes de un cargue con robot va el piloto de una factura (regla del
   repositorio). *(04-11-2026 · lo preguntó Claude · decide Yesid)*
   → *Resuelta el 04-11-2026: RF-04.*
-- **P-164 · El texto oficial de las causales de devolución.** El motor solo
+- **P-168 · El texto oficial de las causales de devolución.** El motor solo
   tiene los cuatro códigos de devolución del Anexo 3 de la Res. 2284 (DE16,
   DE44, DE50 y DE56, en `informe_radicacion_y.py`), sin su texto. El filtro de
   la fase 1 se tiene que construir con el texto oficial, no con lo que se
