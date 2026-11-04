@@ -37,5 +37,6 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Si alguna rama salio CON CONTENIDO, no borre ese chat todavia.
+echo Mire primero lo que dice LA PRINCIPAL NO LO TIENE: eso no esta en
+echo ninguna otra parte. Si aparece algo asi, no borre ese chat todavia.
 pause
