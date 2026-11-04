@@ -505,6 +505,46 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
 ---
 
+- **G-42 · Lo que producen los bots va a
+  `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`.** Claude le había puesto
+  a un bot nuevo una carpeta inventada. Él la corrigió: «Sí, ajústalo a mi
+  convención. Usa `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`». Es la
+  misma forma de las carpetas de COOSALUD, los CIERRES VCO y los GI. → *Sin
+  preguntar:* un bot nuevo guarda ahí, nunca dentro del repositorio (el
+  autodespliegue hace `git reset --hard`) y nunca en `Y:`, `Z:` ni `\\Prime`,
+  que son de solo lectura. Si el auditor pasa una ruta, se usa esa tal cual.
+  *(04-11-2026 · `tools/extraer_detalle_glosas.py`)*
+- **G-43 · Ni un usuario de portal dentro del repositorio.** La ficha
+  `tools/suite_cartera_hus/config/entidades.json` tenía **53 usuarios** y 15
+  notas con la clave escrita en el texto. El commit que la subió decía «sin
+  claves», y era cierto para las claves: ningún campo de clave tenía valor.
+  Pero la regla del repo prohíbe **también los usuarios**. Él: «**Quítelos ya
+  del archivo**». → *Sin preguntar:* lo que sea usuario o clave sale a
+  `config/entidades.credenciales.json`, que no se versiona; en la ficha queda
+  un marcador. Hay una prueba que lo vigila
+  (`tests/test_tools/test_rescatar_usuarios_entidades.py`). **Ojo:** esto no
+  los borra del historial de git; limpiarlo es otra decisión suya.
+  *(04-11-2026)*
+- **G-44 · Un PR por sesión de trabajo, no uno por cambio.** Lo pidió al ver
+  que un día entero de trabajo se le fue en tres PR que no se veían en
+  pantalla: «veo que cada toque es un PR y no veo cambios». Escogió juntar todo
+  lo de una sesión en un solo PR, con un solo gate y un solo merge. → *Sin
+  preguntar:* se junta por sesión. Lo que sea de temas distintos va en commits
+  separados dentro del mismo PR, para que se lea. *(04-11-2026)*
+- **G-45 · El recorrido del día de Yesid manda en el menú de la página.** Sus
+  palabras: «Llego, reviso facturas pendientes de radicar, armo paquetes de
+  envío, luego reviso glosas próximas a vencer y genero respuestas/soportes».
+  Y: «Uso **Radicar, Glosas y Vencimientos**. Oculta sin piedad cosas como
+  Calculadora, Biblioteca Gold… Quiero un **flujo único, tipo pipeline**. Que
+  la página me lleve de un paso al siguiente lógico sin tener que saltar entre
+  25 secciones sueltas». Al abrir quiere «un dashboard limpio: **facturas
+  listas para radicar, glosas por vencer y el estado de los bots**». → *Sin
+  preguntar:* arriba va su recorrido en ese orden y lo demás baja a «Más
+  herramientas» — **no se borra nada**. Ojo con dos cosas comprobadas el 04-11:
+  «Vencimientos» no estaba en el menú aunque él lo usa, y «radicar» aparecía en
+  tres entradas con nombres parecidos. Detalle en
+  `bitacora/2026-11-04_1627_el-camino-de-la-pagina-…`. *(04-11-2026)*
+
 ## 2. COOSALUD (portal VCO y DGH)
 
 ### 2.1 Paquete nuevo
