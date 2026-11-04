@@ -1183,8 +1183,10 @@ def _dias_habiles(desde: Optional[date], hasta: Optional[date]) -> Optional[int]
 # entidad, con la de quién radicó debajo, es lo radicado; los envíos radicados
 # llevan «OK» («ENV-231356-OK-C-DGH», «ENV-235326-OK»).
 #
-# La regla la propuso Claude (RF-07, falta que Yesid confirme qué quiere decir
-# «OK»). Cada fila dice por qué quedó en su estado, para que se compruebe.
+# Yesid la confirmó el 04-11-2026 (RF-07): «el «OK» en el nombre del envío […]
+# significa que ya se radicó con éxito a la entidad. Esa regla para
+# clasificarla como radicada es correcta y firme». Cada fila dice por qué quedó
+# en su estado, para que se compruebe.
 ESTADO_RADICADA = "RADICADA"
 ESTADO_PENDIENTE = "PENDIENTE"
 ESTADO_FUERA_DE_CARPETAS = "FUERA DE LAS CARPETAS DE MES"
@@ -1244,6 +1246,97 @@ def veredicto_antes_de_radicar(
             f"pasaron {PLAZO_DIAS_HABILES} días hábiles)"
         )
     return LISTA_PARA_RADICAR
+
+
+def _fecha_de_texto(valor) -> Optional[date]:
+    try:
+        return date.fromisoformat(str(valor)[:10]) if valor else None
+    except ValueError:
+        return None
+
+
+def _campos_de_net22(n: Optional[dict], leida: bool) -> dict:
+    """Lo que dice net22 de una factura. Sin net22 leído, vacío (no se sabe);
+    leído y sin la factura, «NO»."""
+    from app.services.radicacion_entidades import entidad_por_nit
+
+    if not n:
+        return {
+            "en_net22": "NO" if leida else "",
+            "mes_expedicion": "",
+            "f_expedicion": None,
+            "nit_comprador": "",
+            "entidad_xml": "",
+            "valor_xml": None,
+            "falta_en_net22": "",
+        }
+    return {
+        "en_net22": "SÍ",
+        "mes_expedicion": n.get("mes", ""),
+        "f_expedicion": _fecha_de_texto(n.get("fecha")),
+        "nit_comprador": n.get("nit", ""),
+        "entidad_xml": entidad_por_nit(n.get("nit", "")) or n.get("nombre", ""),
+        "valor_xml": n.get("valor"),
+        "falta_en_net22": ", ".join(n.get("faltan") or []),
+    }
+
+
+ESTADO_SIN_LLEGAR = "EXPEDIDA, NO HA LLEGADO A Y:"
+
+
+def _expedida_sin_y(
+    clave: str,
+    n: dict,
+    d: Optional[dict],
+    g: Optional[dict],
+    nt: Optional[dict],
+    hoy: date,
+) -> dict:
+    """Una factura expedida (net22) que no tiene carpeta en Y:.
+
+    Si el DGH tiene la fecha de radicación, está radicada aunque no tenga
+    carpeta. Si no, Facturación todavía no dejó sus soportes en Y:: se dice qué
+    le falta en net22 y si ya pasaron los 22 días hábiles de la DE56."""
+    campos = _campos_de_net22(n, True)
+    radicada = bool(d and d.get("f_recibido"))
+    dias = (
+        None
+        if radicada or not campos["f_expedicion"]
+        else _dias_habiles(campos["f_expedicion"], hoy)
+    )
+    partes = []
+    if not radicada:
+        partes.append("FACTURACIÓN NO HA DEJADO SUS SOPORTES EN Y:")
+        if dias is not None and dias > PLAZO_DIAS_HABILES:
+            partes.append(
+                f"PASARON {dias} DÍAS HÁBILES DESDE LA FACTURA: la entidad la puede devolver "
+                f"por DE56 (más de {PLAZO_DIAS_HABILES} días hábiles)"
+            )
+        if campos["falta_en_net22"]:
+            partes.append(f"EN NET22 LE FALTA: {campos['falta_en_net22']}")
+    causales_motor = sorted(g["causales_dev"]) if g else []
+    entidad = (d.get("entidad") if d else "") or campos["entidad_xml"]
+    return {
+        "factura": f"HUS{clave}",
+        "estado": f"{ESTADO_RADICADA} (sin carpeta en Y:)" if radicada else ESTADO_SIN_LLEGAR,
+        "entidad": entidad or "(sin entidad en el XML)",
+        **campos,
+        "dias_desde_factura": dias,
+        "veredicto": "; ".join(partes),
+        "f_radicacion": d["f_recibido"] if d else None,
+        "carpeta_net22": n.get("carpeta", ""),
+        # Lo glosado, con las mismas claves de las filas de Y: (`_vista`).
+        "glosado": g["glosado"] if g else 0.0,
+        "ratificado": g["ratificado"] if g else 0.0,
+        "valor_devuelto": g["valor_devuelto"] if g else 0.0,
+        "devuelta": "SÍ" if g and g["devuelta"] else "",
+        "causal_devolucion": ", ".join(causales_motor),
+        "glosado_notif": nt["glosado"] if nt else 0.0,
+        "ratificado_notif": nt["ratificado"] if nt else 0.0,
+        "valor_devuelto_notif": nt["valor_devuelto"] if nt else 0.0,
+        "devuelta_notif": "SÍ" if nt and nt["devuelta"] else "",
+        "causal_dev_notif": "; ".join(sorted(nt["causales"])) if nt else "",
+    }
 
 
 def _obligatorios(
@@ -1346,11 +1439,18 @@ def armar_informe(
     hilos: int = 8,
     carpeta_notif: Optional[str] = None,
     hoy: Optional[date] = None,
+    raiz_net22: str = "",
+    cache_net22: Optional[Path] = None,
 ) -> dict:
     """Junta las cuatro fuentes. Devuelve las filas de cada hoja y el resumen.
 
     `hoy` es el día contra el que se cuentan los días hábiles de lo pendiente
-    (por defecto, hoy)."""
+    (por defecto, hoy).
+
+    `raiz_net22` (04-11-2026, RF-01): la carpeta de facturación electrónica. Con
+    ella se leen las facturas expedidas de los meses del informe y se arma el
+    recorrido entero. Vacía, no se lee: solo la pasa `_trabajar` (la pantalla),
+    para que las pruebas nunca toquen el servidor de verdad."""
     hoy = hoy or date.today()
     avance(f"Agrupando {_es(len(entradas))} archivos del índice por factura…")
     facturas = reunir_facturas(entradas, raiz)
@@ -1605,6 +1705,41 @@ def armar_informe(
                 sin_carpeta.append(d)
     sin_carpeta.sort(key=lambda d: (d["f_recibido"], d["factura"]))
 
+    # ── net22: lo expedido y el recorrido entero (04-11-2026, RF-01) ──────
+    # Yesid: «unifica el recorrido completo de la factura (expedida, en Y:,
+    # radicada, glosada/devuelta/ratificada)». Se leen las facturas expedidas
+    # de los meses del informe (`net22_facturas.leer_net22`).
+    from app.services.net22_facturas import leer_net22, meses_entre
+
+    net22: dict[str, dict] = {}
+    meta_net22: dict = {"leida": False, "motivo": "No se pidió."}
+    if raiz_net22 and desde and hasta:
+        avance("Leyendo net22: las facturas expedidas de esos meses…")
+        net22, meta_net22 = leer_net22(
+            raiz_net22, meses_entre(desde, hasta), avance, hilos, cache_net22
+        )
+    elif raiz_net22:
+        meta_net22 = {"leida": False, "motivo": "Sin carpetas de mes en Y: no hay meses que leer."}
+    for x in filas_facturas:
+        n = net22.get(clave_factura(x["factura"]))
+        x.update(_campos_de_net22(n, bool(meta_net22.get("leida"))))
+        # La DE56 de una pendiente sin la fecha del DGH: la de expedición del XML.
+        if (
+            x["estado_radicacion"] == ESTADO_PENDIENTE
+            and x["dias_desde_factura"] is None
+            and x["f_expedicion"]
+        ):
+            x["dias_desde_factura"] = _dias_habiles(x["f_expedicion"], hoy)
+            x["veredicto"] = veredicto_antes_de_radicar(
+                x["dias_desde_factura"], x["faltan"], x["n_no_cumple"]
+            )
+    claves_en_y = {clave_factura(x["factura"]) for x in filas_facturas}
+    sin_llegar_a_y = [
+        _expedida_sin_y(c, n, dgh.get(c), glosas.get(c), notif.get(c), hoy)
+        for c, n in sorted(net22.items(), key=lambda kv: int(kv[0]))
+        if c not in claves_en_y
+    ]
+
     notif_sin_carpeta = [
         {
             "factura": f"HUS{c}",
@@ -1654,6 +1789,7 @@ def armar_informe(
             "dgh": meta_dgh,
             "glosas": meta_glosas,
             "notificaciones": meta_notif,
+            "net22": meta_net22,
             "notif_sin_carpeta": len(notif_sin_carpeta),
             "notif_sin_carpeta_glosado": sum(x["glosado"] for x in notif_sin_carpeta),
             "notif_sin_carpeta_ratificado": sum(x["ratificado"] for x in notif_sin_carpeta),
@@ -1664,6 +1800,7 @@ def armar_informe(
     return {
         "facturas": del_periodo,
         "fuera_del_periodo": fuera_del_periodo,
+        "sin_llegar_a_y": sin_llegar_a_y,
         "tipificacion": filas_tipificacion,
         "sin_carpeta": sin_carpeta,
         "notif_sin_carpeta": notif_sin_carpeta,
@@ -1826,6 +1963,81 @@ def _metricas(xs: list[dict]) -> dict:
     }
 
 
+def _filas_del_recorrido(datos: dict, filas: list[dict], fuente_z: bool) -> list[dict]:
+    """Una fila por factura expedida (net22): las que llegaron a Y: y las que no,
+    con la entidad por NIT de la ficha cuando se pudo, y lo glosado según
+    `_vista`. Vacía si net22 no se leyó."""
+    if not (datos["resumen"].get("net22") or {}).get("leida"):
+        return []
+    salida = []
+    for x in filas:
+        if x.get("en_net22") == "SÍ":
+            salida.append(
+                x
+                | {
+                    "en_y": "SÍ",
+                    "estado_recorrido": x["estado_radicacion"],
+                    "entidad_recorrido": x.get("entidad_xml") or x["entidad"],
+                }
+            )
+    for x in datos.get("sin_llegar_a_y", []):
+        salida.append(
+            x
+            | _vista(x, fuente_z)
+            | {
+                "en_y": "NO",
+                "estado_recorrido": x["estado"],
+                "entidad_recorrido": x.get("entidad_xml") or x["entidad"],
+                "carpeta": x.get("carpeta_net22", ""),
+            }
+        )
+    return salida
+
+
+def _recorrido(datos: dict, filas: list[dict], fuente_z: bool) -> dict:
+    """Expedidas (net22) → llegaron a Y: → radicadas / pendientes / sin llegar,
+    y de ellas glosadas, ratificadas y devueltas (04-11-2026, RF-01)."""
+    net = datos["resumen"].get("net22") or {}
+    if not net.get("leida"):
+        return {"leida": False, "motivo": net.get("motivo") or "No se leyó net22."}
+    todas = _filas_del_recorrido(datos, filas, fuente_z)
+
+    def cuentas(xs: list[dict]) -> dict:
+        return {
+            "expedidas": len(xs),
+            "valor": sum(x.get("valor_xml") or 0 for x in xs),
+            "llegaron_a_y": sum(1 for x in xs if x["en_y"] == "SÍ"),
+            "radicadas": sum(
+                1 for x in xs if str(x["estado_recorrido"]).startswith(ESTADO_RADICADA)
+            ),
+            "pendientes": sum(1 for x in xs if x["estado_recorrido"] == ESTADO_PENDIENTE),
+            "sin_llegar": sum(1 for x in xs if x["estado_recorrido"] == ESTADO_SIN_LLEGAR),
+            "glosadas": sum(1 for x in xs if x["glosado_v"]),
+            "ratificadas": sum(1 for x in xs if x["ratificado_v"]),
+            "devueltas": sum(1 for x in xs if x["devuelta_v"]),
+        }
+
+    grupos: dict[str, list[dict]] = defaultdict(list)
+    for x in todas:
+        grupos[x["entidad_recorrido"] or "(sin entidad)"].append(x)
+    faltan: Counter = Counter()
+    for x in todas:
+        for f in str(x.get("falta_en_net22") or "").split(", "):
+            if f:
+                faltan[f] += 1
+    return {
+        "leida": True,
+        "meses": net.get("meses", []),
+        "meses_sin_carpeta": net.get("sin_carpeta", []),
+        **cuentas(todas),
+        "faltan_en_net22": [{"que": k, "facturas": v} for k, v in faltan.most_common()],
+        "por_entidad": sorted(
+            ({"nombre": k, **cuentas(v)} for k, v in grupos.items()),
+            key=lambda e: (-e["expedidas"], e["nombre"]),
+        ),
+    }
+
+
 def para_la_pantalla(datos: dict) -> dict:
     """Las cifras del informe para la pantalla «Radicación y plazos» de /v2.
 
@@ -1937,6 +2149,7 @@ def para_la_pantalla(datos: dict) -> dict:
     }
     desde, hasta = r.get("periodo") or (None, None)
     return {
+        "recorrido": _recorrido(datos, filas, fuente_z),
         "periodo": [_fecha_iso(desde), _fecha_iso(hasta)],
         "fuente_glosas": (
             "las notificaciones de Z:" if fuente_z else "lo cargado en el motor (Z: no se leyó)"
@@ -2460,6 +2673,7 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             ("veredicto", "Veredicto antes de radicar", 60, ""),
             ("dias_desde_factura", "Días hábiles desde la factura", 11, _ENTERO_0),
             ("f_factura", "Fecha de la factura (DGH)", 11, _FECHA),
+            ("f_expedicion", "Fecha de expedición (XML)", 11, _FECHA),
             ("valor", "Valor de la factura", 15, _PESOS),
             ("faltan", "Le falta", 18, ""),
             ("n_no_cumple", "Nombres que no cumplen", 10, _ENTERO_0),
@@ -2471,6 +2685,38 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         ],
         pend,
     )
+
+    # ── RECORRIDO: cada factura expedida y en qué paso va (04-11-2026) ─────
+    # Yesid (RF-01): «unifica el recorrido completo de la factura (expedida, en
+    # Y:, radicada, glosada/devuelta/ratificada)». Una fila por factura de
+    # net22 de los meses del informe; solo si net22 se leyó.
+    recorrido = _filas_del_recorrido(datos, filas, fuente_z)
+    if recorrido:
+        llegaron = sum(1 for x in recorrido if x["en_y"] == "SÍ")
+        tabla(
+            "RECORRIDO",
+            f"RECORRIDO: {_es(len(recorrido))} facturas expedidas (net22) · "
+            f"{_es(llegaron)} llegaron a Y: · "
+            f"{_es(len(recorrido) - llegaron)} no tienen carpeta en Y:",
+            [
+                ("factura", "Factura", 13, ""),
+                ("entidad_recorrido", "Entidad (por NIT, de la ficha)", 34, ""),
+                ("nit_comprador", "NIT de la entidad (XML)", 12, ""),
+                ("mes_expedicion", "Mes (net22)", 9, ""),
+                ("f_expedicion", "Fecha de expedición (XML)", 11, _FECHA),
+                ("valor_xml", "Valor (XML)", 15, _PESOS),
+                ("falta_en_net22", "Le falta en net22", 30, ""),
+                ("en_y", "¿Llegó a Y:?", 8, ""),
+                ("estado_recorrido", "Estado", 24, ""),
+                ("f_radicacion", "Fecha de radicación (DGH)", 11, _FECHA),
+                ("glosado_v", "Glosa inicial", 15, _PESOS_0),
+                ("ratificado_v", "Ratificado", 15, _PESOS_0),
+                ("devuelto_v", "Devuelto", 15, _PESOS_0),
+                ("veredicto", "Veredicto", 50, ""),
+                ("carpeta", "Carpeta", 70, ""),
+            ],
+            sorted(recorrido, key=lambda x: (x["entidad_recorrido"], x["factura"])),
+        )
 
     # ── GLOSADAS, RATIFICADAS, DEVUELTAS: cuáles son ───────────────────────
     def de_mayor_a_menor(xs, campo):
@@ -2793,7 +3039,11 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             },
             {
                 "codigo": "Pendiente",
-                "nombre": "Hoja PENDIENTES: la factura solo está en la carpeta de Facturación («1. COMPARTIDA», antes «1. DD FACTURACION»), su envío no dice «OK» y el DGH no tiene la fecha de radicación. Es RADICADA si el DGH tiene esa fecha, si está en la carpeta de una entidad o si el envío dice «OK» («ENV-231356-OK-C-DGH»). Regla propuesta el 04-11-2026 a partir de las carpetas reales (RF-07): falta que el auditor confirme qué quiere decir «OK».",
+                "nombre": "Hoja PENDIENTES: la factura solo está en la carpeta de Facturación («1. COMPARTIDA», antes «1. DD FACTURACION»), su envío no dice «OK» y el DGH no tiene la fecha de radicación. Es RADICADA si el DGH tiene esa fecha, si está en la carpeta de una entidad o si el envío dice «OK» («ENV-231356-OK-C-DGH»). Yesid confirmó el 04-11-2026 que «OK» en el envío quiere decir radicada (RF-07).",
+            },
+            {
+                "codigo": "Recorrido",
+                "nombre": "Hoja RECORRIDO (04-11-2026, RF-01): las facturas expedidas de net22 en los meses del informe (<AAAAMM>\\FACTURAS_SALUD\\HUS…: fv = factura, ad = documento adjunto de la DIAN, ar = respuesta de la DIAN, RIPS\\ con el JSON y ResultadosDoker = el CUV; pdf\\AAAA\\MM\\DD\\HUS… con sus ZIP). La entidad sale del XML (el NIT de quien compra) y se cruza con la ficha de entidades. Lo leído de los XML se guarda en data\\net22_facturas.json para no volver a leerlo.",
             },
             {
                 "codigo": "Veredicto",
@@ -2964,6 +3214,7 @@ def generar(
     revisar_carpetas: bool = True,
     avance: Callable[[str], None] = lambda _t: None,
     carpeta_notif: Optional[str] = None,
+    raiz_net22: str = "",
 ) -> tuple[Path, dict]:
     """Arma el informe completo y lo deja en disco. Devuelve la ruta y el resumen."""
     stats = indexer.stats()
@@ -2981,6 +3232,7 @@ def generar(
         revisar_carpetas,
         avance,
         carpeta_notif=carpeta_notif,
+        raiz_net22=raiz_net22,
     )
     avance("Escribiendo el Excel…")
     ruta = carpeta_informes() / f"INFORME_RADICACION_Y_{datetime.now():%Y%m%d_%H%M}.xlsx"
@@ -3036,8 +3288,16 @@ def _trabajar(revisar_carpetas: bool) -> None:
     db = SessionLocal()
     t0 = time.time()
     try:
+        # 04-11-2026 (RF-01): con la pantalla, también net22 (las expedidas).
+        from app.services.rips_localizador import raiz_facturacion_electronica
+
         ruta, resumen = generar(
-            db, get_indexer(), revisar_carpetas, _avance, carpeta_notificaciones()
+            db,
+            get_indexer(),
+            revisar_carpetas,
+            _avance,
+            carpeta_notificaciones(),
+            raiz_net22=raiz_facturacion_electronica() if revisar_carpetas else "",
         )
         with _LOCK:
             _ESTADO.update(

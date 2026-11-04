@@ -3482,6 +3482,35 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - Qué PDF trae cada carpeta (la factura u otros soportes) se ve con el listado
     que se le pidió el mismo día; no se adivina.
 
+- **RF-07 · El «OK» del envío quiere decir radicada.** Sobre P-169, Yesid,
+  04-11-2026: «Sí, te lo confirmo nuevamente: el «OK» en el nombre del envío (ej.
+  "ENV-235326-OK") significa que ya se radicó con éxito a la entidad. Esa regla
+  para clasificarla como radicada es correcta y firme».
+  - → *Sin preguntar:* una factura está **RADICADA** si el DGH tiene la fecha de
+    radicación, si está en la carpeta de una entidad o si su envío dice «OK».
+  - Está **PENDIENTE** si solo está en la carpeta de Facturación («1.
+    COMPARTIDA», antes «1. DD FACTURACION»).
+  - Va **FUERA DE LAS CARPETAS DE MES** si no está en ninguna carpeta de mes y
+    el DGH no la tiene radicada.
+  - En el mismo mensaje dio luz verde al informe completo con net22: «Tienes luz
+    verde para avanzar» y «El tiempo extra de lectura en segundo plano es aceptable
+    si nos da la trazabilidad completa».
+  *(04-11-2026 · chat · `app/services/informe_radicacion_y.py`,
+  `estado_de_radicacion`; `app/services/net22_facturas.py`)*
+- **RF-09 · Cómo es la carpeta `pdf` de net22.** El listado que corrió Yesid el
+  04-11-2026 de `…\\pdf\\2026\\10` muestra:
+  - una carpeta por día (`01` a `31`) y, en ella, una por factura
+    (`\\01\\HUS571114\\`);
+  - dos ZIP por factura: `HUS571114.zip` y `ArchivosAdicionales.zip` (28.882 ZIP,
+    19 `.repx`, 17 `.pdf` y 1 `.json` en octubre);
+  - en `…\\202610` hay, además de `FACTURAS_SALUD`, `FACTURAS_NOTA`,
+    `DOCUMENTO_EQUIVALENTE_NOTA` y `DOCUMENTO_EQUIVALENTE_PAGOS`, que no son
+    facturas de venta en salud.
+  - → *Sin preguntar:* el informe dice si cada factura tiene su carpeta en
+    `pdf` y de qué día.
+  - Lo propuso Claude: los ZIP no se abren hasta saber qué trae
+    `ArchivosAdicionales.zip`.
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -5304,6 +5333,7 @@ suyas. Lo de abajo está pendiente.
   Falta que Yesid confirme que «OK» quiere decir radicado. Mientras tanto, las
   cifras de arriba del informe siguen contando todo lo que hay en Y:. *(04-11-2026
   · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 04-11-2026: RF-07.*
 - **P-165 · Usuarios y claves en la ficha de entidades del repositorio.**
   `tools/suite_cartera_hus/config/entidades.json` está en el repositorio desde
   el 09-10-2026 (PR #936) y trae 44 usuarios de portal. También tiene 12 celdas

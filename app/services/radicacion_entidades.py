@@ -65,6 +65,8 @@ def _ficha() -> tuple[dict[str, Any], ...]:
         salida.append(
             {
                 "nombre": str(e.get("nombre") or ""),
+                # 04-11-2026: para cruzar con el NIT del XML de la factura (net22).
+                "nit": re.sub(r"\D", "", str(e.get("nit") or "")),
                 "medio": str(g.get("medio") or "").strip().upper(),
                 "direccion": str(g.get("link_direccion") or "").strip(),
                 "correo": str(g.get("medio_contacto") or "").strip(),
@@ -84,6 +86,27 @@ def _de_la_ficha(entidad: str) -> Optional[dict[str, Any]]:
         if comunes > puntos:
             mejor, puntos = fila, comunes
     return mejor
+
+
+def entidad_por_nit(nit: str) -> Optional[str]:
+    """El nombre de la entidad de la ficha con ese NIT, o None.
+
+    04-11-2026 (RF-01): «Extrae la entidad del XML, crúzala por NIT con nuestra
+    base». El NIT del XML va sin dígito de verificación; en la ficha a veces trae
+    más de un NIT en la celda («891700037 Y 830054904»). Si dos entidades de la
+    ficha comparten el NIT (FAMISANAR PLATAFORMA y FTP), es la misma entidad: se
+    devuelve el nombre sin la parte del canal («FAMISANAR S A S»).
+    """
+    buscado = re.sub(r"\D", "", str(nit or ""))[:9]
+    if len(buscado) < 6:
+        return None
+    nombres = sorted(f["nombre"] for f in _ficha() if f["nit"] and buscado in f["nit"])
+    if not nombres:
+        return None
+    if len(nombres) > 1:
+        # «FAMISANAR S A S - PLATAFORMA» y «- FTP FILEZILLA»: el canal no es la entidad.
+        return nombres[0].split(" - ")[0].strip()
+    return nombres[0]
 
 
 def canal_de(entidad: str) -> dict[str, Any]:

@@ -735,7 +735,7 @@ def db_vacia():
     s.close()
 
 
-def _mini(tmp_path, rutas, db, carpeta_notif=None, hoy=None):
+def _mini(tmp_path, rutas, db, carpeta_notif=None, hoy=None, **mas):
     raiz = tmp_path / "radicacion_2026"
     for r in rutas:
         _archivo(raiz, r)
@@ -750,6 +750,7 @@ def _mini(tmp_path, rutas, db, carpeta_notif=None, hoy=None):
         True,
         carpeta_notif=carpeta_notif,
         **extra,
+        **mas,
     )
 
 
@@ -1835,3 +1836,103 @@ class TestLasDevolucionesEnLaPantalla:
         aparte = p["devoluciones_con_causal_de_glosa"]
         assert aparte["facturas"] == 1
         assert [c["codigo"] for c in aparte["codigos"]] == ["SO0101"]
+
+
+# ── El recorrido entero con net22 (04-11-2026, RF-01) ─────────────────────
+# Yesid: «unifica el recorrido completo de la factura (expedida, en Y:,
+# radicada, glosada/devuelta/ratificada)». net22 inventado con la forma real
+# (revisión de octubre del 04-11). Los NIT son los de la ficha de entidades.
+@pytest.fixture
+def recorrido(tmp_path, db_vacia):
+    from tests.test_services.test_net22_facturas import _armar, factura_xml
+
+    net22 = tmp_path / "net22"
+    for numero, fecha, nit, rips in (
+        ("HUS910001", "2026-09-01", "900156264", True),  # pendiente en Y:, vieja
+        ("HUS910005", "2026-11-02", "800251440", True),  # radicada en Y:
+        # No llegó a Y: y no tiene RIPS. Del 1-10 al 4-11 serían exactamente 22 días
+        # hábiles (festivos del 12-10 y del 2-11): dentro del plazo. Del 15-09, no.
+        ("HUS910009", "2026-09-15", "900226715", False),
+        ("HUS910010", "2026-10-02", "900156264", True),  # radicada en el DGH sin Y:
+    ):
+        _armar(net22, "202611", numero, rips=rips, xml=factura_xml(numero, fecha, nit, "X", "1000"))
+    db_vacia.add(
+        RadicacionCuentaRecord(
+            factura="HUS0000910010",
+            envio="1",
+            valor=1000.0,
+            f_factura=datetime(2026, 10, 2),
+            f_recibido=datetime(2026, 10, 15),
+            entidad="NUEVA EPS",
+        )
+    )
+    db_vacia.commit()
+    rutas = _completa(f"{NOV}/1. COMPARTIDA/NUEVA EPS/ENV-240001/HUS910001", "910001") + _completa(
+        f"{NOV}/SANITAS/VANESSA/ENV-240003/HUS910005", "910005"
+    )
+    return _mini(
+        tmp_path,
+        rutas,
+        db_vacia,
+        hoy=HOY,
+        raiz_net22=str(net22),
+        cache_net22=tmp_path / "cache_net22.json",
+    )
+
+
+class TestElRecorridoConNet22:
+    def test_la_fila_de_y_trae_lo_de_net22(self, recorrido):
+        fila = _fila(recorrido, "HUS910001")
+        assert fila["en_net22"] == "SÍ"
+        assert fila["entidad_xml"] == "NUEVA EMPRESA PROMOTORA DE SALUD S.A."
+        assert fila["f_expedicion"] == datetime(2026, 9, 1).date()
+
+    def test_la_pendiente_sin_fecha_del_dgh_usa_la_del_xml(self, recorrido):
+        fila = _fila(recorrido, "HUS910001")
+        assert fila["dias_desde_factura"] > 22
+        assert "DE56" in fila["veredicto"]
+
+    def test_la_que_no_llego_a_y(self, recorrido):
+        x = next(f for f in recorrido["sin_llegar_a_y"] if f["factura"] == "HUS910009")
+        assert x["estado"] == "EXPEDIDA, NO HA LLEGADO A Y:"
+        assert x["entidad"] == "COOSALUD ENTIDAD PROMOTORA DE SALUD S.A."
+        assert "FACTURACIÓN NO HA DEJADO SUS SOPORTES EN Y:" in x["veredicto"]
+        assert "DE56" in x["veredicto"]
+        assert "el RIPS" in x["veredicto"]
+
+    def test_la_radicada_en_el_dgh_sin_carpeta_no_se_cuenta_como_pendiente(self, recorrido):
+        x = next(f for f in recorrido["sin_llegar_a_y"] if f["factura"] == "HUS910010")
+        assert x["estado"] == "RADICADA (sin carpeta en Y:)"
+        assert x["veredicto"] == ""
+
+    def test_la_pantalla_cuenta_el_recorrido(self, recorrido):
+        r = inf.para_la_pantalla(recorrido)["recorrido"]
+        assert r["leida"] is True
+        assert (
+            r["expedidas"],
+            r["llegaron_a_y"],
+            r["radicadas"],
+            r["pendientes"],
+            r["sin_llegar"],
+        ) == (
+            4,
+            2,
+            2,
+            1,
+            1,
+        )
+        assert {"que": "el RIPS", "facturas": 1} in r["faltan_en_net22"]
+        nombres = {e["nombre"] for e in r["por_entidad"]}
+        assert "COOSALUD ENTIDAD PROMOTORA DE SALUD S.A." in nombres
+
+    def test_el_excel_trae_el_recorrido(self, recorrido, tmp_path):
+        ruta = tmp_path / "informe.xlsx"
+        inf.escribir_excel(recorrido, ruta)
+        libro = load_workbook(ruta, read_only=True)
+        assert "RECORRIDO" in libro.sheetnames
+        filas = list(libro["RECORRIDO"].iter_rows(values_only=True))[2:]
+        assert {f[0] for f in filas} == {"HUS910001", "HUS910005", "HUS910009", "HUS910010"}
+
+    def test_sin_net22_la_pantalla_lo_dice(self, servidor, db):
+        r = inf.para_la_pantalla(_informe(servidor, db))["recorrido"]
+        assert r["leida"] is False and r["motivo"]
