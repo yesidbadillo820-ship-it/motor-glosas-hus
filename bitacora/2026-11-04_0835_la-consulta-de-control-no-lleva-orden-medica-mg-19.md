@@ -45,6 +45,9 @@ si lo que la entidad objeta no es la orden.
   - `instruccion_para_la_ia(reclamo, texto_glosa="")` la suma; sin el texto de
     la glosa queda como antes.
 - `app/services/glosa_service.py`: le pasa `texto_ia` a `instruccion_para_la_ia`.
+- `tests/test_services/test_el_motor_contesta_lo_que_le_preguntan.py`: la prueba que
+  comprueba que la instrucción llega a la IA ahora busca la llamada con el texto
+  de la glosa (la primera verificación salió ROJO por eso).
 - `tests/test_services/test_la_consulta_de_control_no_lleva_orden.py`: 8 pruebas.
   Las 7 que fallaban ahora pasan, y la de control sigue pasando.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MG-19.
