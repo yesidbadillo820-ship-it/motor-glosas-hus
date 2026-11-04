@@ -48,7 +48,7 @@ RF-05 en `docs/DECISIONES_DEL_AUDITOR.md`.
   nuevas y con el texto completo de las celdas tapadas. Comando:
   ```
   cd C:\motor-glosas\repo\tools\suite_cartera_hus
-  python herramientas\importar_ficha_excel.py "<ruta del Excel en el PC>\RADICAR FACTURAS ENTIDADES.xlsx" --solo-credenciales
+  python herramientas\importar_ficha_excel.py "Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\RADICAR ENTIDADES\RADICAR FACTURAS ENTIDADES.xlsx" --solo-credenciales
   ```
   Es una ventana normal de PowerShell, sin «Ejecutar como administrador».
 - **Probar:**
@@ -85,4 +85,4 @@ RF-05 en `docs/DECISIONES_DEL_AUDITOR.md`.
   - `tests/test_tools/test_importar_ficha_excel.py`: 15 pruebas. Las 2 de la
     ficha del repositorio fallaban con la ficha del 10-07.
   - `tests/test_services/test_causales_devolucion_res2284.py`: 13 pruebas.
-- `docs/DECISIONES_DEL_AUDITOR.md`: RF-01 a RF-05; P-161 a P-164 resueltas.
+- `docs/DECISIONES_DEL_AUDITOR.md`: RF-01 a RF-06 (la RF-06 es la ruta del Excel en `Z:`); P-161 a P-164 resueltas.

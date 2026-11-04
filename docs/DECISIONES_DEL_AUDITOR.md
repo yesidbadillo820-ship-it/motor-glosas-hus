@@ -3419,6 +3419,16 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - El mismo anexo dice que «las causas de devolución son taxativas»: un soporte
     que falta o está mal nombrado no es causal de devolución, es glosa.
 
+- **RF-06 · Dónde está el Excel maestro de entidades.** Yesid, 04-11-2026:
+  «esta es la ruta del excel "Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\RADICAR
+  ENTIDADES\RADICAR FACTURAS ENTIDADES.xlsx"».
+  - → *Sin preguntar:* los comandos para el PC usan esa ruta tal cual.
+  - En el PC se carga así, después de cada cambio del Excel, en sesión normal:
+    `cd C:\motor-glosas\repo\tools\suite_cartera_hus` y luego `python
+    herramientas\importar_ficha_excel.py "<esa ruta>" --solo-credenciales`.
+  - El cargador solo lee el Excel.
+  - `Z:` es `\\Prime\servidor_cartera_glosas` (G-10).
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
