@@ -5157,3 +5157,40 @@ Claude; nada está aprobado.
   de sus seis pantallas de todos los días (decisión del 06-10). *Mientras
   tanto:* el gestor las sigue viendo en su menú. *(29-10-2026 · chat · decide
   Yesid)*
+
+### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
+
+Yesid pidió el 04-11-2026, con el Excel `RADICAR FACTURAS ENTIDADES.xlsx` (146
+entidades), un ecosistema para radicar facturas, rastrear su estado y responder
+glosas y devoluciones, «replicando el éxito del script que hicimos para
+Coosalud» y «estrictamente por la Resolución 2284 de 2023». Las cuatro fases son
+suyas. Lo de abajo está pendiente.
+
+- **P-161 · Usuarios y claves en la ficha de entidades del repositorio.**
+  `tools/suite_cartera_hus/config/entidades.json` está en el repositorio desde
+  el 09-10-2026 (PR #936) y trae 44 usuarios de portal. También tiene 12 celdas
+  con algo escrito después de la palabra «contraseña» o «clave», en
+  observaciones, dirección o manual. La regla del repositorio es no guardar
+  usuarios ni claves. Hay que decidir tres cosas:
+  - si se sacan de la ficha, pasándolas al archivo local
+    `entidades.credenciales.json`;
+  - si se cambian las claves en esos portales, porque ya quedaron en el
+    historial de GitHub;
+  - quién las cambia.
+
+  *Mientras tanto:* no se tocan. *(04-11-2026 · lo encontró Claude · decide
+  Yesid)*
+- **P-162 · Dónde deja Facturación el lote listo para radicar.** Por G-10, el
+  RIPS y la factura están en `\\172.16.32.83\factura_electronica_net22`, y lo
+  ya radicado está en `\\Prime\radicacion_2026`. Falta saber en qué carpeta
+  están los soportes clínicos (HEV, EPI, PDX…) antes de radicar. Con eso
+  arranca la fase 1. *(04-11-2026 · lo preguntó Claude · decide Yesid)*
+- **P-163 · Con qué entidad arranca el piloto de radicación de facturas.**
+  Antes de un cargue con robot va el piloto de una factura (regla del
+  repositorio). *(04-11-2026 · lo preguntó Claude · decide Yesid)*
+- **P-164 · El texto oficial de las causales de devolución.** El motor solo
+  tiene los cuatro códigos de devolución del Anexo 3 de la Res. 2284 (DE16,
+  DE44, DE50 y DE56, en `informe_radicacion_y.py`), sin su texto. El filtro de
+  la fase 1 se tiene que construir con el texto oficial, no con lo que se
+  suponga. Falta el PDF del anexo. *(04-11-2026 · lo pidió Claude · decide
+  Yesid)*
