@@ -147,6 +147,16 @@ jobs:
       # instalación vivía solo acá y en local fallaban doce pruebas por
       # razones que no tenían nada que ver con el código.
       - name: Preparar herramientas de prueba (LibreOffice, extract-msg)
+        # 04-11-2026 — TOPE DE TIEMPO. Este paso tarda menos de un minuto
+        # (medido ese día: de 21 a 48 segundos por máquina). En la corrida
+        # 41900358187, la de la fusión del PR #1069, una máquina se quedó
+        # pegada aquí más de media hora mientras las otras tres terminaban en
+        # segundos: lo que depende de fuentes de afuera no solo falla, también
+        # se cuelga. Sin tope, GitHub espera seis horas antes de cortarlo; se
+        # gastan minutos de la cuenta y el autodespliegue del PC se queda en
+        # CORRIENDO todo ese tiempo. Con diez minutos sobra margen, y un
+        # cuelgue sale en rojo pronto, con el registro de dónde se quedó.
+        timeout-minutes: 10
         run: bash scripts/preparar_entorno_pruebas.sh
 
       - name: Run tests
