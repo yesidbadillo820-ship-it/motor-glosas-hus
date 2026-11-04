@@ -535,12 +535,18 @@ def _cita_el_168_sin_venir_al_caso(argumento: str, texto_glosa: str, eps: str = 
         return False
 
 
+#: Los documentos con que la orden médica queda leída (MG-20): su archivo propio
+#: de la Res. 2284 (OPF) o la historia clínica, que la trae.
+_DONDE_SE_LEE_LA_ORDEN = frozenset({"otros_procedimientos", "historia_clinica"})
+
+
 def por_que_la_plantilla_no_aplica(
     codigo_plantilla: str | None,
     codigo_glosa: str | None,
     texto_glosa: str | None,
     eps: str = "",
     argumento: str = "",
+    tipos_del_expediente: "set[str] | None" = None,
 ) -> str:
     """Por qué esta plantilla del banco no contesta la glosa; vacío si la contesta.
 
@@ -550,6 +556,10 @@ def por_que_la_plantilla_no_aplica(
     (DS-11). Tampoco la que cita el art. 168 de la Ley 100 si no viene al caso
     (13-10-2026, `_cita_el_168_sin_venir_al_caso`). Sin el texto de la glosa no
     se sabe qué objeta la entidad: como antes, todas.
+
+    `tipos_del_expediente` (04-11-2026, MG-20): los documentos de la factura en
+    el servidor (`factura_de_compra.tipos_del_expediente`). La SO-G05 solo va
+    con la orden leída; sin el dato («no se sabe»), como antes.
     """
     texto = str(texto_glosa or "")
     if not texto.strip():
@@ -565,6 +575,34 @@ def por_que_la_plantilla_no_aplica(
         donde = f"{texto}\n{concepto}"
         if not all(re.search(c, donde, re.IGNORECASE) for c in condiciones):
             return "contesta algo de lo que la glosa no habla"
+    # 04-11-2026 (MG-19, glosa #5119). La SO-G05 defiende una orden médica aparte
+    # («LA ORDEN MÉDICA SE ENCUENTRA INCORPORADA… FUE SUSCRITA…»), y la IA la copia
+    # sin cambiarla. En una consulta de control, para Yesid «basta con el plan de
+    # manejo de la consulta anterior»: la plantilla diría lo contrario.
+    if str(codigo_plantilla or "").strip().upper() == "SO-G05":
+        try:
+            from app.services.lo_que_pide_la_entidad import (
+                es_la_orden_de_una_consulta_de_control,
+            )
+
+            if es_la_orden_de_una_consulta_de_control(texto):
+                return (
+                    "defiende una orden médica aparte y la glosa es de una consulta de "
+                    "control: basta el plan de manejo de la consulta anterior (MG-19)"
+                )
+        except Exception:  # noqa: BLE001 — sin la regla, como antes
+            pass
+        # 04-11-2026 (MG-20). La SO-G05 dice qué contiene la orden médica («FUE
+        # SUSCRITA POR EL MÉDICO TRATANTE… Y CONTIENE LA IDENTIFICACIÓN DEL
+        # PACIENTE…»). Yesid: «Solo con la orden leída», es decir, con su archivo
+        # (OPF) o con la historia clínica entre los PDF de la factura.
+        if tipos_del_expediente is not None and not (
+            set(tipos_del_expediente) & _DONDE_SE_LEE_LA_ORDEN
+        ):
+            return (
+                "dice qué contiene la orden médica y ni la orden (OPF) ni la historia "
+                "clínica están entre los PDF de la factura (MG-20)"
+            )
     if _el_articulo_87_no_va(argumento, texto, eps):
         return "cita el art. 87 del Decreto 2423 y el CUPS tiene tarifa SOAT (DS-11, Dispensario)"
     if _cita_el_168_sin_venir_al_caso(argumento, texto, eps):
@@ -710,6 +748,7 @@ def obtener_ejemplos_gold(
     anio_del_servicio: int | None = None,
     el_motor_pone_la_cuenta: bool = False,
     primer_dia_del_servicio=None,
+    tipos_del_expediente: "set[str] | None" = None,
 ) -> list[dict]:
     """Devuelve hasta N dictámenes ganadores del par (eps, codigo).
 
@@ -739,6 +778,9 @@ def obtener_ejemplos_gold(
     `primer_dia_del_servicio` (28-10-2026): el de la primera atención del RIPS,
     el mismo con que el revisor de citas juzga el escrito. Con él no se sirve el
     ejemplo que cita una norma ya derogada ese día (`_cita_una_norma_derogada`).
+
+    `tipos_del_expediente` (04-11-2026, MG-20): los documentos de la factura; ver
+    `por_que_la_plantilla_no_aplica`.
     """
     if not db or not eps or not codigo:
         return []
@@ -923,7 +965,7 @@ def obtener_ejemplos_gold(
             # no queda ninguna, no hay modo plantilla: lo mismo que cuando los
             # frenos de arriba las apartan todas.
             no_aplica = por_que_la_plantilla_no_aplica(
-                h.codigo_glosa, cod_norm, texto_glosa, eps_norm, arg
+                h.codigo_glosa, cod_norm, texto_glosa, eps_norm, arg, tipos_del_expediente
             )
             if no_aplica:
                 logger.info(

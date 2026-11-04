@@ -13,6 +13,8 @@ dejó indicado el especialista en el plan de manejo de la consulta anterior.
 
 from __future__ import annotations
 
+import pytest
+
 from app.services import lo_que_pide_la_entidad as lp
 from app.services.recepcion_service import MARCA_TEXTO_CONCEPTOS, _fmt_cop
 
@@ -76,3 +78,88 @@ class TestCuandoNoAplica:
     def test_sin_el_texto_de_la_glosa_queda_como_antes(self):
         reclamo = lp.lo_que_echa_de_menos(_lote("39143", CONTROL, OBS_ORDEN))
         assert "PLAN DE MANEJO" not in lp.instruccion_para_la_ia(reclamo)
+
+
+class TestLaPlantillaDeLaOrdenMedica:
+    """04-11-2026, «Re-analizar con IA» en la #5119: el escrito salió palabra por
+    palabra igual al del 14-10. Era la SO-G05 del banco («ÓRDENES MÉDICAS Y
+    PRESCRIPCIÓN FACULTATIVA»), que la IA copia sin cambiarla y que defiende una
+    orden médica aparte: lo contrario de MG-19. La plantilla que el motor
+    corregiría no se sirve (regla del 30-09)."""
+
+    def _no_aplica(self, texto: str) -> str:
+        from app.services.few_shot_gold import por_que_la_plantilla_no_aplica
+
+        return por_que_la_plantilla_no_aplica("SO-G05", "SO0201", texto, "MUNDIAL", "")
+
+    def test_en_la_consulta_de_control_no_se_sirve(self):
+        assert "MG-19" in self._no_aplica(_lote("39143", CONTROL, OBS_ORDEN))
+
+    def test_con_el_renglon_de_una_linea_tampoco(self):
+        """El texto del re-análisis: el renglón en una sola línea, con « — »."""
+        texto = (
+            "SO0201 — Existe ausencia de soportes de la consulta — CUPS 39143 — "
+            + CONTROL
+            + " — Valor objetado: $ 79.100 — "
+            + OBS_ORDEN
+        ).upper()
+        assert "MG-19" in self._no_aplica(texto)
+
+    def test_en_un_procedimiento_se_sigue_sirviendo(self):
+        texto = _lote("891509", "ELECTROENCEFALOGRAMA CONVENCIONAL", OBS_ORDEN)
+        assert self._no_aplica(texto) == ""
+
+
+# ── MG-20 (04-11-2026): la SO-G05 solo con la orden leída ─────────────────
+# Yesid, a la pregunta de qué hacer con la SO-G05, que afirma que la orden
+# «FUE SUSCRITA POR EL MÉDICO TRATANTE… Y CONTIENE LA IDENTIFICACIÓN DEL
+# PACIENTE…» aunque nadie la haya leído: «Solo con la orden leída». La orden
+# está leída si el expediente trae su archivo (OPF) o la historia clínica.
+EEG = _lote("891509", "ELECTROENCEFALOGRAMA CONVENCIONAL", OBS_ORDEN)
+
+
+class TestLaSoG05SoloConLaOrdenLeida:
+    def _no_aplica(self, tipos, plantilla: str = "SO-G05") -> str:
+        from app.services.few_shot_gold import por_que_la_plantilla_no_aplica
+
+        return por_que_la_plantilla_no_aplica(
+            plantilla, "SO0201", EEG, "MUNDIAL", "", tipos_del_expediente=tipos
+        )
+
+    def test_sin_la_orden_ni_la_historia_no_se_sirve(self):
+        assert "MG-20" in self._no_aplica({"rips", "furips", "factura_electronica"})
+
+    def test_con_la_historia_clinica_se_sirve(self):
+        assert self._no_aplica({"historia_clinica", "rips"}) == ""
+
+    def test_con_el_archivo_de_la_orden_se_sirve(self):
+        assert self._no_aplica({"otros_procedimientos"}) == ""
+
+    def test_si_no_se_sabe_que_hay_queda_como_antes(self):
+        assert self._no_aplica(None) == ""
+
+    def test_las_demas_plantillas_no_cambian(self):
+        assert "MG-20" not in self._no_aplica({"rips"}, "SO-G04")
+
+    @pytest.mark.parametrize("eps", ["NUEVA EPS", "COMPAÑIA MUNDIAL DE SEGUROS S.A. SOAT UVB"])
+    def test_la_seleccion_del_banco_la_aparta(self, banco_hus, eps):
+        from app.services.few_shot_gold import obtener_ejemplos_gold
+
+        db = banco_hus()
+        try:
+            # «MUNDIAL» a secas se toma por la ARL, que no lleva plantillas.
+            sin = obtener_ejemplos_gold(
+                db, eps, "SO0201", texto_glosa=EEG, tipos_del_expediente={"rips"}
+            )
+            con = obtener_ejemplos_gold(
+                db,
+                eps,
+                "SO0201",
+                texto_glosa=EEG,
+                tipos_del_expediente={"historia_clinica"},
+            )
+        finally:
+            db.close()
+        orden = "PRESUNTA AUSENCIA DE ORDEN MÉDICA O PRESCRIPCIÓN FACULTATIVA"
+        assert not any(orden in e["argumento"] for e in sin)
+        assert any(orden in e["argumento"] for e in con)

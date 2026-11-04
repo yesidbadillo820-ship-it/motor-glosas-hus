@@ -17068,6 +17068,9 @@ class GlosaService:
                 from app.services.lo_que_pide_la_entidad import (
                     lo_que_echa_de_menos as _objecion_de_la_entidad,
                 )
+                from app.services.factura_de_compra import (
+                    tipos_del_expediente as _tipos_del_expediente,
+                )
 
                 # 05-10-2026 — el año del servicio para el plan de beneficios
                 # de las plantillas del banco: el de la primera atención del
@@ -17108,6 +17111,12 @@ class GlosaService:
                         # 28-10-2026: el mismo día con que el revisor de citas
                         # juzga el escrito; sin él, como antes.
                         primer_dia_del_servicio=locals().get("_primera_del_rips"),
+                        # 04-11-2026 (MG-20): la SO-G05 solo con la orden leída.
+                        tipos_del_expediente=(
+                            _tipos_del_expediente(str(getattr(data, "numero_factura", "") or ""))
+                            if str(codigo_det or "").upper().startswith("SO")
+                            else None
+                        ),
                     )
                 finally:
                     _db_fs.close()

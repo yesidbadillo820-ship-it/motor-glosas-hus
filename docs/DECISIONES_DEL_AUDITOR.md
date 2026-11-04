@@ -2082,8 +2082,31 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     especialista, cuándo volver) se escribe solo si la IA leyó la historia
     clínica; si no, se ofrece la historia con ese plan (MG-02). El motor se lo
     dice a la IA junto con lo que reclama la entidad.
+  - En ese caso tampoco se sirve la plantilla **SO-G05** del banco («ÓRDENES
+    MÉDICAS Y PRESCRIPCIÓN FACULTATIVA»). La IA la copia sin cambiarla y
+    defiende una orden aparte: con ella, el re-análisis de la #5119 del 04-11
+    salió palabra por palabra igual al del 14-10. Es la regla del 30-09: no se
+    sirve la plantilla que el motor corregiría. Lo propuso Claude, para que se
+    cumpla lo que decidió Yesid.
   *(04-11-2026 · chat · `app/services/lo_que_pide_la_entidad.py`,
-  `regla_de_la_consulta_de_control`)*
+  `regla_de_la_consulta_de_control`; `app/services/few_shot_gold.py`,
+  `por_que_la_plantilla_no_aplica`)*
+- **MG-20 · La plantilla SO-G05 solo se usa con la orden médica leída.**
+  - La SO-G05 del banco («ÓRDENES MÉDICAS Y PRESCRIPCIÓN FACULTATIVA — LEY
+    23/1981») afirma que la orden «FUE SUSCRITA POR EL MÉDICO TRATANTE… Y
+    CONTIENE LA IDENTIFICACIÓN DEL PACIENTE, FECHA Y HORA… FIRMA», aunque nadie
+    la haya leído. Choca con MG-02.
+  - A la pregunta de qué hacer con ella (reescribirla, usarla solo con la orden
+    leída o dejarla como está), Yesid contestó el 04-11-2026: «Solo con la orden
+    leída».
+  - → *Sin preguntar:* el texto no se toca. Se usa solo si entre los PDF de la
+    factura en el servidor está la orden (su archivo OPF) o la historia clínica.
+    Si no está, la IA escribe sin ella y ofrece la orden sin decir qué contiene.
+  - Cómo quedó aplicado (lo propuso Claude): si el motor no sabe qué hay en el
+    servidor, porque el índice no tiene la factura o se está armando, se sigue
+    como antes. Ahí manda el freno de «afirmar sin haber leído».
+  *(04-11-2026 · chat · `app/services/few_shot_gold.py`,
+  `por_que_la_plantilla_no_aplica`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
