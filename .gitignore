@@ -72,6 +72,11 @@ deploy/cloudflared/*.json
 config/soportes_root.txt
 config/facturacion_electronica_root.txt
 tools/suite_cartera_hus/config/entidades.credenciales.json
+# 04-11-2026: un bot escribió por error en la carpeta `config/` de la raíz,
+# que no estaba protegida, y 53 usuarios de portal quedaron sueltos en el
+# repositorio. Se protegen las dos rutas.
+config/entidades.credenciales.json
+config/entidades.credenciales.json.bak
 tools/suite_cartera_hus/config/entidades.credenciales.json.bak
 # Salidas generadas por la Suite (evidencias, control, objeciones de pacientes)
 tools/suite_cartera_hus/SALIDAS/

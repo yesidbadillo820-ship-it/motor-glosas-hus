@@ -96,6 +96,11 @@ def git(*args: str, repo: Path | None = None, timeout: int = 120, tolerar: bool 
         ["git", "-C", str(repo or RAIZ), *args],
         capture_output=True,
         text=True,
+        # Sin decir que es UTF-8, Windows lee la salida con la codificación
+        # de la consola (cp1252 en el PC de cartera): revienta con tildes y
+        # el bot muere con un error que no dice la causa (04-11-2026).
+        encoding="utf-8",
+        errors="replace",
         timeout=timeout,
         check=False,
     )

@@ -528,17 +528,31 @@ decida (mandamiento 9 de `CLAUDE.md`).
   autodespliegue hace `git reset --hard`) y nunca en `Y:`, `Z:` ni `\\Prime`,
   que son de solo lectura. Si el auditor pasa una ruta, se usa esa tal cual.
   *(04-11-2026 · `tools/extraer_detalle_glosas.py`)*
-- **G-43 · Ni un usuario de portal dentro del repositorio.** La ficha
-  `tools/suite_cartera_hus/config/entidades.json` tenía **53 usuarios** de
-  portal. El commit que la subió decía «sin claves», y era cierto: ningún campo
-  de clave tenía valor, y las claves escritas dentro de una nota ya estaban
-  tapadas. Pero la regla del repo prohíbe **también los usuarios**. Él: «**Quítelos ya
-  del archivo**». → *Sin preguntar:* lo que sea usuario o clave sale a
-  `config/entidades.credenciales.json`, que no se versiona; en la ficha queda
-  un marcador. Hay una prueba que lo vigila
-  (`tests/test_tools/test_rescatar_usuarios_entidades.py`). **Ojo:** esto no
-  los borra del historial de git; limpiarlo es otra decisión suya.
-  *(04-11-2026)*
+- **G-43 · ANULADA. Manda RF-02: los usuarios de portal se quedan en la
+  ficha.** Esta entrada llegó a decir lo contrario, y fue un error de Claude,
+  no un cambio de opinión de Yesid. Queda escrita para que no vuelva a pasar.
+  - **Qué pasó.** Esa misma mañana Yesid ya había resuelto P-165 —la pregunta
+    por las credenciales en el repositorio— con **RF-02**: «DEJALAS ES
+    INFORMACION QUE EN GIT YA TENGO LA REPO EN PRIVADA». Horas después, otro
+    chat le preguntó **lo mismo otra vez**, sin decirle que ya estaba decidido,
+    y con esa pregunta mal hecha contestó «Quítelos ya del archivo». Se le
+    quitaron los 53 usuarios y se fusionó (PR #1077).
+  - **Por qué se deshizo.** Al descubrirlo, Yesid dijo «toma tú la mejor
+    decisión». Se devolvieron los usuarios, por tres razones: la respuesta de
+    la mañana fue la informada y la de la tarde no; quitarlos **rompió algo que
+    funcionaba** (la Suite lee los usuarios de la ficha, y el archivo local no
+    los tenía en el formato que ella entiende); y lo que de verdad abre un
+    portal —la contraseña— nunca estuvo en el repositorio y sigue fuera.
+  - → *Sin preguntar:* la ficha va **sin contraseñas** y **con** los usuarios,
+    como dice RF-02. Si algún día se quieren sacar, el camino es el importador
+    (`importar_ficha_excel.py`) con el Excel de Yesid, no quitarlos a mano:
+    así quedan en el archivo local con el formato que la Suite lee, y nada se
+    rompe.
+  - **La lección, que es la que cuesta:** antes de preguntarle algo al auditor
+    hay que mirar si la pregunta ya está **resuelta**, no solo si está en la
+    lista de pendientes. P-165 estaba en la lista *y* resuelta por otro chat el
+    mismo día. Es lo que él pidió el 14-10-2026 que no se repitiera.
+    *(04-11-2026)*
 - **G-44 · Un PR por sesión de trabajo, no uno por cambio.** Lo pidió al ver
   que un día entero de trabajo se le fue en tres PR que no se veían en
   pantalla: «veo que cada toque es un PR y no veo cambios». Escogió juntar todo
