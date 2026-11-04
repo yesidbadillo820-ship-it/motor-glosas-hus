@@ -3365,6 +3365,60 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
 ---
 
+### 5.11 Radicación de facturas: las cuatro fases (desde el 04-11-2026)
+
+- **RF-01 · El encargo.** Yesid, 04-11-2026, con el Excel `RADICAR FACTURAS
+  ENTIDADES.xlsx`: «Construir un ecosistema integral automatizado en el motor
+  para radicar facturas, controlar estados y responder glosas/devoluciones,
+  replicando el éxito del script que hicimos para Coosalud. Todo el desarrollo
+  debe regirse estrictamente por la Resolución 2284 de 2023».
+  - Las cuatro fases son suyas: 1. filtro y validación; 2. armado y radicación;
+    3. trazabilidad y un informe cada semana; 4. respuesta a glosas y
+    devoluciones.
+  - El Excel es el insumo principal de la ficha de entidades.
+- **RF-02 · Las claves que ya están en la ficha se quedan; la ficha nueva va sin
+  claves.**
+  - Sobre P-161, Yesid, 04-11-2026: «DEJALAS ES INFORMACION QUE EN GIT YA TENGO
+    LA REPO EN PRIVADA». En el mismo mensaje: «Avanza con el primer PR para
+    cargar el Excel como ficha de entidades sin las claves».
+  - → *Sin preguntar:* no se reescribe el historial ni se piden cambios de clave.
+    La ficha que se carga del Excel va sin contraseñas: los campos de clave y las
+    claves escritas dentro del texto pasan al archivo local
+    `entidades.credenciales.json`, que la Suite une al abrir. Los usuarios siguen
+    como estaban.
+  - Lo de las claves escritas dentro del texto lo propuso Claude.
+- **RF-03 · Dónde deja Facturación los soportes antes de radicar.** Sobre P-162,
+  Yesid, 04-11-2026: «Antes de radicar, Facturación deja los soportes clínicos
+  (HEV, EPI, PDX) en esta ruta».
+  - En `\\Prime\radicacion_2026`, una carpeta por mes: «2. FEBRERO 2026 - SOPORTES
+    RADICACION CARPETA 2», «3. MARZO 2026 - SOPORTES RADICACION» y así hasta
+    «11. NOVIEMBRE 2026 - SOPORTES RADICACION». «9.SEPTIEMBRE» va sin espacio
+    después del punto.
+  - En la misma raíz están también «Con inconvenientes», «contratos»,
+    «Radicacion Digital - Carpeta 2», «recepcion», «Ruta_Hacia», «soportes_mesa»,
+    «A4B50F7CA328» y el Excel «Calcular F_Vencimiento 22 dias.xlsx».
+  - Además, `\\172.16.32.83\factura_electronica_net22\pdf`.
+  - → *Sin preguntar:* la fase 1 lee los soportes de esas carpetas de mes, y el
+    RIPS y la factura de net22 (G-10).
+- **RF-04 · El piloto de radicación es con una factura falsa.** Sobre P-163,
+  Yesid, 04-11-2026: «Hagamos el piloto de radicación con una falsa por ejemplo
+  como para saber si queda bien ya que nos servirá para medir bien el flujo».
+  - → *Sin preguntar:* el primer recorrido completo se hace con una factura de
+    prueba armada para eso.
+  - Lo propuso Claude: la factura falsa nunca se envía a una entidad de verdad
+    (ni a su portal ni a su correo). Termina en una carpeta o un buzón de prueba
+    del hospital.
+- **RF-05 · El texto de las causales de devolución sale de la resolución.**
+  Sobre P-164, Yesid, 04-11-2026, con el PDF de la Res. 2284 de 2023: «para que
+  el motor extraiga el texto exacto de las 4 causales de devolución y no haya
+  suposiciones en el filtro. (Asegúrate de adjuntarle el PDF)».
+  - → *Sin preguntar:* el PDF queda en `docs/normas/Resolucion_2284_de_2023.pdf`.
+  - El texto de DE16, DE44, DE50 y DE56, con sus códigos de aplicación y sus
+    notas, queda en `app/data/res2284_causales_devolucion.json`. Sale del Anexo
+    Técnico No. 3, hojas 19 y 20, revisado contra la imagen de la página.
+  - El mismo anexo dice que «las causas de devolución son taxativas»: un soporte
+    que falta o está mal nombrado no es causal de devolución, es glosa.
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -5180,17 +5234,21 @@ suyas. Lo de abajo está pendiente.
 
   *Mientras tanto:* no se tocan. *(04-11-2026 · lo encontró Claude · decide
   Yesid)*
+  → *Resuelta el 04-11-2026: RF-02.*
 - **P-162 · Dónde deja Facturación el lote listo para radicar.** Por G-10, el
   RIPS y la factura están en `\\172.16.32.83\factura_electronica_net22`, y lo
   ya radicado está en `\\Prime\radicacion_2026`. Falta saber en qué carpeta
   están los soportes clínicos (HEV, EPI, PDX…) antes de radicar. Con eso
   arranca la fase 1. *(04-11-2026 · lo preguntó Claude · decide Yesid)*
+  → *Resuelta el 04-11-2026: RF-03.*
 - **P-163 · Con qué entidad arranca el piloto de radicación de facturas.**
   Antes de un cargue con robot va el piloto de una factura (regla del
   repositorio). *(04-11-2026 · lo preguntó Claude · decide Yesid)*
+  → *Resuelta el 04-11-2026: RF-04.*
 - **P-164 · El texto oficial de las causales de devolución.** El motor solo
   tiene los cuatro códigos de devolución del Anexo 3 de la Res. 2284 (DE16,
   DE44, DE50 y DE56, en `informe_radicacion_y.py`), sin su texto. El filtro de
   la fase 1 se tiene que construir con el texto oficial, no con lo que se
   suponga. Falta el PDF del anexo. *(04-11-2026 · lo pidió Claude · decide
   Yesid)*
+  → *Resuelta el 04-11-2026: RF-05.*

@@ -1,6 +1,6 @@
 {
  "origen": "RADICAR_FACTURAS_ENTIDADES.xlsx",
- "actualizado": "2026-07-10",
+ "actualizado": "2026-11-04",
  "entidades": [
   {
    "nit": "901037916",
@@ -296,7 +296,7 @@
     "medio": "PLATAFORMA",
     "link_direccion": "https://saviasaludeps.servisoft.com.co/mercurio/index.jsp?err=1\nhttps://conexiones.saviasaludeps.com/savia/cuenta_medica/rips/carga_rips.faces",
     "credenciales": "",
-    "manual": "PLATAFORMA CONEXIONES\nUSUARIO: 900006037r01\nCONTRASEÑA: zKWQOBMB",
+    "manual": "PLATAFORMA CONEXIONES\nUSUARIO: 900006037r01\nCONTRASEÑA: [en el archivo local de claves]",
     "medio_contacto": "",
     "nombre_contacto": "",
     "observaciones": "",
@@ -309,7 +309,7 @@
     "manual": "",
     "medio_contacto": "Cuentas.medicas@saviasaludeps.com\nruby.mazo@saviasaludeps.com\t\ndiana.gallardo@saviasaludeps.com",
     "nombre_contacto": "",
-    "observaciones": "PLATAFORMA CONEXIONES\nUSUARIO: 900006037r01\nCONTRASEÑA: zKWQOBMB",
+    "observaciones": "PLATAFORMA CONEXIONES\nUSUARIO: 900006037r01\nCONTRASEÑA: [en el archivo local de claves]",
     "ciudad": ""
    },
    "estado_radicacion": "POR_ARMAR"
@@ -357,11 +357,11 @@
    "nit": "860524654",
    "nombre": "ASEGURADORA SOLIDARIA DE COLOMBIA ENTIDAD COOPERATIVA",
    "radicacion": {
-    "link": "invoway",
+    "link": "https://pro.invoway.com/#proveedores",
     "usuario": "900006037",
     "contrasena": "",
-    "telefono": "3192483534",
-    "correo": "soporte_solidariasoat@rgc.com.co; cartera_solidariasoat@rgc.com.co; dparra@solidaria.com.co; biriarte@solidaria.com.co; melba.celis@iq-online.com; ext.avega@solidaria.com.co; soportefev.soat.ape@solidaria.com.co; radicacionindemnizacionespersonas@solidaria.com.co; FECO@solidaria.com.co",
+    "telefono": "3192483534\n\n6013073065 - 3156590592 CONCILIACION SALDOS",
+    "correo": "soporte_solidariasoat@rgc.com.co; cartera_solidariasoat@rgc.com.co; dparra@solidaria.com.co; biriarte@solidaria.com.co; melba.celis@iq-online.com; ext.avega@solidaria.com.co; soportefev.soat.ape@solidaria.com.co; radicacionindemnizacionespersonas@solidaria.com.co; FECO@solidaria.com.co\n\nsolicitudes.soat.ape@solidaria.com.co",
     "contacto": "Ana María Quintero",
     "cargo": ""
    },
@@ -381,8 +381,8 @@
     "ciudad": ""
    },
    "glosas": {
-    "medio": "CORREO",
-    "link_direccion": "FECO@solidaria.com.co",
+    "medio": "PLATAFORMA",
+    "link_direccion": "https://hiandgo.iq-online.net.co/login",
     "credenciales": "",
     "manual": "",
     "medio_contacto": "soportefev.soat.ape@solidaria.com.co",
@@ -432,45 +432,6 @@
    "estado_radicacion": "OPERATIVA"
   },
   {
-   "nit": "824001398",
-   "nombre": "ASOCIACION DE CABILDOS INDIGENAS DEL CESAR Y GUAJIRA DUSAKAWI EPS-I",
-   "radicacion": {
-    "link": "SIE::PRESTADORES",
-    "usuario": "900006037-C",
-    "contrasena": "",
-    "telefono": "3176489063 /  3126168899",
-    "correo": "cartera@dusakawiepsi.com",
-    "contacto": "EDUBER BARRIOS",
-    "cargo": ""
-   },
-   "cartera": {
-    "link": "",
-    "usuario": "",
-    "clave": ""
-   },
-   "devoluciones": {
-    "medio": "PLATAFORMA",
-    "link_direccion": "http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml",
-    "credenciales": "",
-    "manual": "",
-    "medio_contacto": "",
-    "nombre_contacto": "",
-    "observaciones": "SE RADICA HASTA EL 9 DE CADA MES LAS FACTURAS - OJO REVISAR INSTRUCTIVO",
-    "ciudad": ""
-   },
-   "glosas": {
-    "medio": "PLATAFORMA",
-    "link_direccion": "http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml",
-    "credenciales": "",
-    "manual": "",
-    "medio_contacto": "",
-    "nombre_contacto": "",
-    "observaciones": "",
-    "ciudad": ""
-   },
-   "estado_radicacion": "OPERATIVA"
-  },
-  {
    "nit": "817001773",
    "nombre": "ASOCIACION INDIGENA DEL CAUCA AIC.EPS",
    "radicacion": {
@@ -488,13 +449,13 @@
     "clave": ""
    },
    "devoluciones": {
-    "medio": "FISICO",
+    "medio": "plataforma",
     "link_direccion": "https://salud.aicsalud.org.co/Externo/BoxaludExternoNS/Seguridad/Login.aspx",
     "credenciales": "",
     "manual": "",
-    "medio_contacto": "3176584768 / (601)5801200",
+    "medio_contacto": "3176584768 / (601)5801200\nnotificacionesjudiciales@aicsalud.org.co\n'autorizacionessrcr@aicsalud.org.co' <autorizacionessrcr@aicsalud.org.co>; 'remisionessrcr@aicsalud.org.co' <remisionessrcr@aicsalud.org.co>; 'notificacionesjudiciales@aicsalud.org.co' <notificacionesjudiciales@aicsalud.org.co>\nGLADIS ZAMBRANO <radicacion3@aicsalud.org.co>\nDirección: Carrera 7 #7N-25, Barrio Belalcázar, Popayán, Cauca\nLíneas de atención: 018000-930155 / 3176584768 / (032) 8274200 / (031) 5801200\nHorario: lunes a viernes, 6:30 a.m.–2:30 p.m. (jornada continua)\nPortal institucional de radicación de facturas y RIPS: en aicsalud.org.co, sección de servicios para prestadores (radicación de facturas, consulta de autorizaciones expedidas, validación de RIPS)\nDentro de este mismo caso (HUS477424), los dos correos que sí recibieron sin rebote en el hilo de correspondencia fueron autorizacionessrcr@aicsalud.org.co y remisionessrcr@aicsalud.org.co — son del área de autorizaciones/referencia, no confirmé que sean exactamente \"cuentas médicas\", pero al ya estar en el hilo de este caso probablemente sea la vía más rápida para hacerle seguimiento a esta devolución puntual. No encontré un correo público específico rotulado como \"cuentas médicas\" o \"facturación\"; lo más seguro es llamar a la línea nacional y pedir que te comuniquen con esa área, o radicar directamente por el portal.",
     "nombre_contacto": "",
-    "observaciones": "EL RIPS DEBE IR RENOMBRADO CON LA SIGUIENTE ESTRUCTURA\nRIPSRS(AÑOMESDIA¨DE RADICACION DEV¨)01NI000900006037 - DUPLICAR FACTURA",
+    "observaciones": "EN LA PLATAFORMA \nEL RIPS DEBE IR RENOMBRADO CON LA SIGUIENTE ESTRUCTURA\nRIPSRS(AÑOMESDIA¨RADICACION DEV¨)01NI000900006037 - DUPLICAR FACTURA",
     "ciudad": "POPAYAN"
    },
    "glosas": {
@@ -505,45 +466,6 @@
     "medio_contacto": "",
     "nombre_contacto": "",
     "observaciones": "",
-    "ciudad": ""
-   },
-   "estado_radicacion": "OPERATIVA"
-  },
-  {
-   "nit": "806008394",
-   "nombre": "ASOCIACION MUTUAL SER EMPRESA SOLIDARIA DE SALUD ESS",
-   "radicacion": {
-    "link": "https://portalzonaser.mutualser.com/auth/login",
-    "usuario": "rips@hus.gov.co\ngerencia@hus.gov.co",
-    "contrasena": "",
-    "telefono": "3183935049",
-    "correo": "analistascuentasporpagar@mutualser.org; gballest@mutualser.org; lmatute@mutualser.org; wilcarmona@mutualser.org",
-    "contacto": "Wilmer Carmona Paéz",
-    "cargo": ""
-   },
-   "cartera": {
-    "link": "",
-    "usuario": "",
-    "clave": ""
-   },
-   "devoluciones": {
-    "medio": "PLATAFORMA",
-    "link_direccion": "https://portalzonaser.mutualser.com/auth/login",
-    "credenciales": "",
-    "manual": "",
-    "medio_contacto": "merosales@mutualser.org",
-    "nombre_contacto": "Marcos Eduardo Rosales",
-    "observaciones": "Carpetas separas por Ambulatorio - Hospitalario - Urgencias - Canasta Covid (Malla covid con el numero de la factura), dentro de cada carpeta una carpeta llamada facturacion eletronica # envio, dentro una carpeta para remision # envio - rips # envio - soportes # envio",
-    "ciudad": ""
-   },
-   "glosas": {
-    "medio": "",
-    "link_direccion": "https://mutualsereps-my.sharepoint.com/personal/zorozco_mutualser_org/_layouts/15/stream.aspx?id=%2Fpersonal%2Fzorozco%5Fmutualser%5Forg%2FDocuments%2F2%2E%20GERENCIA%20GENERAL%2FDIRECCION%20DE%20AUDITORIA%2FGLOSAS%2F12%2E%20MANUAL%2FMANUAL%20DE%20APLICACION%20AUDITORIA%20DE%20CUENTA%20M%C3%89DICA%2FDOCUMENTOS%20PRESTADOR%2FACM%2FRESPUESTA%20DE%20GLOSA%5FPrestador%2Emp4&ga=1&referrer=StreamWebApp%2EWeb&referrerScenario=AddressBarCopied%2Eview%2Ee125e1a8%2D2ea0%2D452e%2Da8a7%2Deb4e2dee1c79",
-    "credenciales": "",
-    "manual": "https://mutualsereps-my.sharepoint.com/:b:/r/personal/yechever_mutualser_org/Documents/CARPETA%20GESTION%20ACM/Preguntas_Actualizacion%20ModuloGRG_23Julio25/MANUAL%20DE%20USUARIO%20-%20preguntas%20frecuentes.pdf?csf=1&web=1&e=G81Dzd\n\nhttps://mutualsereps-my.sharepoint.com/:b:/r/personal/zorozco_mutualser_org/Documents/2.%20GERENCIA%20GENERAL/DIRECCION%20DE%20AUDITORIA/GLOSAS/12.%20MANUAL/MANUAL%20DE%20APLICACION%20AUDITORIA%20DE%20CUENTA%20M%C3%89DICA/DOCUMENTOS%20PRESTADOR/RFDS/Manual%20de%20Usuario%20RFDS%20-%20General%20-%20Prestador.pdf?csf=1&web=1&e=DQz66U",
-    "medio_contacto": "soportetramiteglosas@mutualser.com",
-    "nombre_contacto": "",
-    "observaciones": "verificar link para responder la glosa",
     "ciudad": ""
    },
    "estado_radicacion": "OPERATIVA"
@@ -732,8 +654,8 @@
     "ciudad": "BOGOTA"
    },
    "glosas": {
-    "medio": "CORREO Y EN FISICO",
-    "link_direccion": "radicacionrtaglosaJson@compensarsalud.com\ncuentassaludcompensar@compensarsalud.com\nJPCASTELLANOSP@compensarsalud.com",
+    "medio": "CORREO",
+    "link_direccion": "radicacionrtaglosaJson@compensarsalud.com\ncuentassaludcompensar@compensarsalud.com\nJPCASTELLANOSP@compensarsalud.com\n\n\nCORREO ACTUALIZADO PARA NOTIFICAR LAS GLOSAS Y DEVOLUCIONES \"Como medida contingente el prestador deberá radicar la respuesta a glosa al siguiente buzón radicacionrtaglosaJson@compensarsalud.com , bajo la misma estructura de la resolución 2284. Cabe recordar que no está permitido la radicación en físico.\nLa fecha y número de radicado será notificado a través de este mismo buzón.\nSeñor prestador la respuesta a glosa debe ser registrada en las columnas que se adicionaron al archivo, los datos a garantizar son el código de respuesta a glosa, valor aceptado y/o no aceptado y la descripción de esta. Si requiere adjuntar soportes, estos deben ir nombrados bajo la nomenclatura de la resolución 2284/2023 anexo técnico No 2. En caso de que haya algún valor aceptado por el prestador debe adjuntar la nota crédito, Rips de ajuste y demás soportes según lo establecido en la norma. Es de aclarar que este buzón es exclusivamente para radicación de respuesta a glosa resolución 2284 de 2023, si intenta radicar facturas diferentes a estas no serán reconocidas por parte de Compensar EPS.\"",
     "credenciales": "",
     "manual": "",
     "medio_contacto": "",
@@ -868,7 +790,7 @@
     "usuario": "900006037",
     "contrasena": "",
     "telefono": "3102043666, 318 393 6553\n3212791820",
-    "correo": "mariarg@capitalsalud.gov.co; marthahc@capitalsalud.gov.co; tesoreria@capitalsalud.gov.co;  profesional.contabilidad2@capitalsalud.gov.co\nprofesional.contable13@capitalsalud.gov.co",
+    "correo": "mariarg@capitalsalud.gov.co; marthahc@capitalsalud.gov.co; tesoreria@capitalsalud.gov.co;  profesional.contabilidad2@capitalsalud.gov.co\nprofesional.contable13@capitalsalud.gov.co",
     "contacto": "CAROLINA VALDERRAMA, VIRGINIA AGUDELO\nDEISSY RAMIREZ",
     "cargo": ""
    },
@@ -1096,13 +1018,13 @@
   },
   {
    "nit": "800226175",
-   "nombre": "COLMENA SEGUROS RIESGOS LABORALES S.A., RIESGOS LABORALES COLMENA S.A. COMPAÑIA DE SEGUROS DE VIDA",
+   "nombre": "COLMENA",
    "radicacion": {
     "link": "https://colmenaprodb2c.b2clogin.com/colmenaprodb2c.onmicrosoft.com/b2c_1_invoway/oauth2/v2.0/authorize?client_id=399b8dfe-8854-416e-991c-f0719c5bbfd1&redirect_uri=https%3A%2F%2Fportalproveedores.colmenaseguros.com%2Fseguridad%2FARP.AdminSeguridad.MenuApps%2FLogin&response_type=code&scope=openid%20profile%20offline_access%20399b8dfe-8854-416e-991c-f0719c5bbfd1&code_challenge=yUVy2S-f4dly3XOZHVyPvSsCdZ-GmWHQ8Y7P6BVvLhM&code_challenge_method=S256&response_mode=form_post&nonce=638956414489764717.ZGI1MDU2NmEtNmM3MC00YWVhLWI2ZTAtMTg5YTBlMDdlNDM2NjIyMDZkNWItNTc0Ni00MGViLWI4ZDUtMjA2YmQwMDk4YzI5&client_info=1&x-client-brkrver=IDWeb.3.8.4.0&state=CfDJ8Cc7u-r6bQpDtbc98kNhn9hbYe9cIE1dvVlj0uNaUk-dOchp8MkXzbgK8-c5e4oUoYt01l-deAypTPSmTHryw2lJFxyC6A56O7lrWwtn0eAipm79tQ0_LSeBMBTFEfqVRE79mLVhAejNGKd5g8jGH9-jqmC7V66ZUpxodSQ_Jw8i7u3DbxGdMxI4Yb8MHXNRsSLMElVDCYrtHKXEb8azdyBHU9CdIEN7_moFmGH_cZyztmE8--DPlfhdwaH3gc6CD0QVf7a0iE1dD81EU8Y1AYhJdelzPHv8ZhfHMZiLTfFhjqvJ1UvOvPkqkr6_nX5lImMCSKeLBjXXLm2O8BtPm2l5RaOxGrBzyCrKxa4LtcdrLt2IPZiW22ovorgRT0GvvcRsWbvBGFsh4-ax7ObaFlhdK3318MQIOnnY8WCTh5jzhA2nEQ-KOx3gLQJ-6hn7Rtd-WTTsjgqacPD5YMb9HqqAtlSl-E54yGz2aK72rKjyMBfMVv80tHQao56LdULupg&x-client-SKU=ID_NET8_0&x-client-ver=8.9.0.0",
     "usuario": "OLRG1098",
     "contrasena": "",
     "telefono": "3162658935",
-    "correo": "MRuizd@fs.co; servicioalcliente@colmenaseguros.com; CArevalo@fundaciongruposocial.co; pagaduriacolmenaseguros@fundaciongruposocial.co",
+    "correo": "MRuizd@fs.co; servicioalcliente@colmenaseguros.com; CArevalo@fundaciongruposocial.co; pagaduriacolmenaseguros@fundaciongruposocial.co\n\njnovoa@fgs.co (",
     "contacto": "CARLOS ALBERTO ARÉVALO GONZÁLEZ",
     "cargo": ""
    },
@@ -1171,6 +1093,45 @@
     "ciudad": ""
    },
    "estado_radicacion": "POR_ARMAR"
+  },
+  {
+   "nit": "",
+   "nombre": "COMFACHOCO",
+   "radicacion": {
+    "link": "",
+    "usuario": "",
+    "contrasena": "",
+    "telefono": "",
+    "correo": "",
+    "contacto": "",
+    "cargo": ""
+   },
+   "cartera": {
+    "link": "",
+    "usuario": "",
+    "clave": ""
+   },
+   "devoluciones": {
+    "medio": "",
+    "link_direccion": "",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "",
+    "nombre_contacto": "",
+    "observaciones": "",
+    "ciudad": ""
+   },
+   "glosas": {
+    "medio": "CORREO",
+    "link_direccion": "glosasydevoluciones@masvidapluss.com",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "",
+    "nombre_contacto": "",
+    "observaciones": "",
+    "ciudad": ""
+   },
+   "estado_radicacion": "SIN_DATOS"
   },
   {
    "nit": "",
@@ -1284,17 +1245,17 @@
     "manual": "",
     "medio_contacto": "",
     "nombre_contacto": "",
-    "observaciones": "PARA RESPUESTA DE GLOSAS, SE INGRESA A LA PLATAFORMA POR LA OPCION DE \"RESPUESTA DE OBJECION PARCIAL\"\n\npara expedir certificados de agotamiento en el siguiente link y llenar los campos\nhttps://siniestrossoat.mundialseguros.com.co/CertificacionesWEBSOAT/",
+    "observaciones": "PARA RESPUESTA DE GLOSAS, SE INGRESA A LA PLATAFORMA POR LA OPCION DE \"RESPUESTA DE OBJECION PARCIAL\"\n\npara expedir certificados de agotamiento en el siguiente link y llenar los campos\nhttps://siniestrossoat.mundialseguros.com.co/CertificacionesWEBSOAT/\n\nNUEVA PLATAFORMA \nLink de la plataforma: https://predsegurosmundial.iq-online.net.co:8090/SITE/\nCorreo: radicacionhus@gmail.com\nUsuario: Hospius\nContraseña: [en el archivo local de claves]",
     "ciudad": ""
    },
    "estado_radicacion": "OPERATIVA"
   },
   {
    "nit": "860002503",
-   "nombre": "COMPAÑIA SEGUROS BOLIVAR SA",
+   "nombre": "COMPAÑIA SEGUROS BOLIVAR SA ARL",
    "radicacion": {
     "link": "imaginex-autorizacion.segurosbolivar.com/index.php/ProveedoresBolivar/radicacion",
-    "usuario": "",
+    "usuario": "No necesita credenciales",
     "contrasena": "",
     "telefono": "",
     "correo": "cartera.salud@segurosbolivar.com",
@@ -1308,11 +1269,11 @@
    },
    "devoluciones": {
     "medio": "https://www.activa-it.net/Login.aspx",
-    "link_direccion": "USUARIO: BOL680010079201\nCONTRASEÑA: Abril.2026*",
+    "link_direccion": "USUARIO: BOL680010079201\nCONTRASEÑA: [en el archivo local de claves]",
     "credenciales": "",
     "manual": "",
     "medio_contacto": "",
-    "nombre_contacto": "para restablecimiento de contraseña le llega al correo de Jhon (glosashus04@sinacsc.com)",
+    "nombre_contacto": "para restablecimiento de contraseña [en el archivo local de claves]",
     "observaciones": "",
     "ciudad": ""
    },
@@ -1386,7 +1347,7 @@
    },
    "devoluciones": {
     "medio": "PLATAFORMA",
-    "link_direccion": "https://vco.ctamedicas.com/app/\nSERVIDOR: vco.ctamedicas.com\nUSUARIO WEB : 680010079201\nCLAVE WEB: Coosalud2025\nUSUARIO SFTP: 900006037\nCLAVE SFTP: Xu2Em6No7On9\n\nCOOSALUD FILEZILLA\nPUERTO: 22  URL: vco.ctamedicas.com\nUSUARIO: 900006037\nCONTRASEÑA: Xu2Em6No7On9",
+    "link_direccion": "https://vco.ctamedicas.com/app/\nSERVIDOR: vco.ctamedicas.com\nUSUARIO WEB : 680010079201\nCLAVE [en el archivo local de claves]\nUSUARIO SFTP: 900006037\nCLAVE [en el archivo local de claves]\n\nCOOSALUD FILEZILLA\nPUERTO: 22  URL: vco.ctamedicas.com\nUSUARIO: 900006037\nCONTRASEÑA: [en el archivo local de claves]",
     "credenciales": "",
     "manual": "",
     "medio_contacto": "",
@@ -1680,6 +1641,45 @@
    "estado_radicacion": "POR_ARMAR"
   },
   {
+   "nit": "824001398",
+   "nombre": "DUSAKAWI EPS-I",
+   "radicacion": {
+    "link": "SIE::PRESTADORES",
+    "usuario": "900006037-C",
+    "contrasena": "",
+    "telefono": "3176489063 /  3126168899",
+    "correo": "cartera@dusakawiepsi.com",
+    "contacto": "EDUBER BARRIOS",
+    "cargo": ""
+   },
+   "cartera": {
+    "link": "",
+    "usuario": "",
+    "clave": ""
+   },
+   "devoluciones": {
+    "medio": "PLATAFORMA",
+    "link_direccion": "http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "",
+    "nombre_contacto": "",
+    "observaciones": "SE RADICA HASTA EL 9 DE CADA MES LAS FACTURAS - OJO REVISAR INSTRUCTIVO",
+    "ciudad": ""
+   },
+   "glosas": {
+    "medio": "PLATAFORMA",
+    "link_direccion": "http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "",
+    "nombre_contacto": "",
+    "observaciones": "",
+    "ciudad": ""
+   },
+   "estado_radicacion": "OPERATIVA"
+  },
+  {
    "nit": "899999068",
    "nombre": "ECOPETROL S.A.",
    "radicacion": {
@@ -1800,8 +1800,8 @@
    "nit": "800084206",
    "nombre": "EMPRESA SOCIAL DEL ESTADO INSTITUTO DE SALUD DE BUCARAMANGA - ISABU",
    "radicacion": {
-    "link": "",
-    "usuario": "",
+    "link": "Fisico",
+    "usuario": "Fisico",
     "contrasena": "",
     "telefono": "",
     "correo": "jefeoficinajuridica@isabu.gov.co; tesoreria@isabu.gov.co; coordinacionsalapartoshln@gmail.com",
@@ -1833,7 +1833,7 @@
     "observaciones": "",
     "ciudad": ""
    },
-   "estado_radicacion": "POR_ARMAR"
+   "estado_radicacion": "OPERATIVA"
   },
   {
    "nit": "901021565",
@@ -1859,7 +1859,7 @@
     "manual": "",
     "medio_contacto": "",
     "nombre_contacto": "",
-    "observaciones": "LINK TOOLS: \nhttps://emssanarlazos.org/cas/login?service=https%3A%2F%2Femssanarlazos.org%2Fweb%2Fj_spring_cas_security_check\nUSUARIO: deror12\nCONTRASEÑA: Noviembre2024*\n\nSE DEBE HACER EL CARGUE DE RIPS Y SOPORTES POR LA PLATAFORMA Y DESPUES ENVIAR LOS SOPORTES DE LA FACTURA Y FACTURA AL CORREO radicacionfacturacion@emssanareps.co",
+    "observaciones": "LINK TOOLS: \nhttps://emssanarlazos.org/cas/login?service=https%3A%2F%2Femssanarlazos.org%2Fweb%2Fj_spring_cas_security_check\nUSUARIO: deror12\nCONTRASEÑA: [en el archivo local de claves]\n\nSE DEBE HACER EL CARGUE DE RIPS Y SOPORTES POR LA PLATAFORMA Y DESPUES ENVIAR LOS SOPORTES DE LA FACTURA Y FACTURA AL CORREO radicacionfacturacion@emssanareps.co",
     "ciudad": ""
    },
    "glosas": {
@@ -1869,46 +1869,7 @@
     "manual": "",
     "medio_contacto": "conciliacion@emssanareps.co\nmesadeayudasieps@emssanareps.co",
     "nombre_contacto": "",
-    "observaciones": "LINK ANTIGUA RESOLUCION:\nhttps://emssanarlazos.org/cas/login?service=https%3A%2F%2Femssanarlazos.org%2Fweb%2Fj_spring_cas_security_check\nUSUARIO: deror12      \nCONTRASEÑA: Junio2025*+",
-    "ciudad": ""
-   },
-   "estado_radicacion": "OPERATIVA"
-  },
-  {
-   "nit": "830003564",
-   "nombre": "ENTIDAD PROMOTORA DE SALUD FAMISANAR S A S",
-   "radicacion": {
-    "link": "Servidor: 190.143.65.21",
-    "usuario": "Usuario: hounidesanese",
-    "contrasena": "",
-    "telefono": "3214201022",
-    "correo": "ysalazarm@famisanar.com.co; nbaquero@famisanar.com.co; fcastilloc@famisanar.com.co; correspondencia@famisanar.com.co; lacunar@famisanar.com.co; iavendanob@famisanar.com.co",
-    "contacto": "FREDY ANDRES CASTILLO CRUZ",
-    "cargo": ""
-   },
-   "cartera": {
-    "link": "",
-    "usuario": "",
-    "clave": ""
-   },
-   "devoluciones": {
-    "medio": "CORREO",
-    "link_direccion": "respuestadevoluciones@famisanar.com.co  smorenog@famisanar.com.co",
-    "credenciales": "",
-    "manual": "",
-    "medio_contacto": "mhernandez@famisanar.com.co\nrespuestadevoluciones@famisanar.com.co",
-    "nombre_contacto": "Martha Biviana Hernandez Arenas",
-    "observaciones": "Todos los soportes de la factura con la respuesta unidos en pdf y comprimido en ,zip y SE ADJUNTA LA ESTRUCTURA EN EXCEL QUE TRAE LAS RESPUESTAS Y se envian al correo\nSOLO PARA EL ENVIO DE XML SE UTILIZA EL SIGUIENTE CORREO cuentas.medicas@facturacion.famisanar.com.co",
-    "ciudad": ""
-   },
-   "glosas": {
-    "medio": "CORREO",
-    "link_direccion": "respuestaglosas@famisanar.com.co",
-    "credenciales": "",
-    "manual": "",
-    "medio_contacto": "",
-    "nombre_contacto": "",
-    "observaciones": "",
+    "observaciones": "LINK ANTIGUA RESOLUCION:\nhttps://emssanarlazos.org/cas/login?service=https%3A%2F%2Femssanarlazos.org%2Fweb%2Fj_spring_cas_security_check\nUSUARIO: deror12      \nCONTRASEÑA: [en el archivo local de claves]",
     "ciudad": ""
    },
    "estado_radicacion": "OPERATIVA"
@@ -1918,7 +1879,7 @@
    "nombre": "ENTIDAD PROMOTORA DE SALUD MALLAMAS EPS",
    "radicacion": {
     "link": "http://190.121.144.132/#/auth/side-login",
-    "usuario": "orico",
+    "usuario": "husantander",
     "contrasena": "",
     "telefono": "3153260617",
     "correo": "cartera@mallamaseps.com",
@@ -1941,52 +1902,13 @@
     "ciudad": ""
    },
    "glosas": {
-    "medio": "",
-    "link_direccion": "",
-    "credenciales": "",
-    "manual": "",
-    "medio_contacto": "",
-    "nombre_contacto": "",
-    "observaciones": "",
-    "ciudad": ""
-   },
-   "estado_radicacion": "OPERATIVA"
-  },
-  {
-   "nit": "800251440",
-   "nombre": "ENTIDAD PROMOTORA DE SALUD SANITAS S.A.S",
-   "radicacion": {
-    "link": "PRED WEB",
-    "usuario": "DMONSALVE",
-    "contrasena": "",
-    "telefono": "3174014336",
-    "correo": "contactoprestadoreps@colsanitas.com; momartinez@epssanitas.com",
-    "contacto": "Mónica Martínez Paredes",
-    "cargo": ""
-   },
-   "cartera": {
-    "link": "",
-    "usuario": "",
-    "clave": ""
-   },
-   "devoluciones": {
     "medio": "PLATAFORMA",
-    "link_direccion": "https://predweb.iq-online.net.co/ATF_Site/",
+    "link_direccion": "http://190.121.144.132/#/auth/side-login",
     "credenciales": "",
     "manual": "",
-    "medio_contacto": "",
-    "nombre_contacto": "",
-    "observaciones": "",
-    "ciudad": ""
-   },
-   "glosas": {
-    "medio": "CORREO",
-    "link_direccion": "glosas@colsanitas.com\nglosascuentasmedicas@colsanitas.com",
-    "credenciales": "",
-    "manual": "",
-    "medio_contacto": "",
-    "nombre_contacto": "",
-    "observaciones": "al responder la glosa ante la entidad, tener en cuenta el archivo de notificacion de la glosa",
+    "medio_contacto": "CEL: 3163599642\nCEL: 3162209523",
+    "nombre_contacto": "IVAN CUATIN\nJESSIKA CUASTUMAL",
+    "observaciones": "MESA DE AYUDA\nMESA DE AYUDA",
     "ciudad": ""
    },
    "estado_radicacion": "OPERATIVA"
@@ -2148,6 +2070,84 @@
    "estado_radicacion": "POR_ARMAR"
   },
   {
+   "nit": "830003564",
+   "nombre": "FAMISANAR S A S - FTP FILEZILLA",
+   "radicacion": {
+    "link": "Servidor: 190.143.65.21",
+    "usuario": "hounidesanese",
+    "contrasena": "",
+    "telefono": "3214201022",
+    "correo": "ysalazarm@famisanar.com.co; nbaquero@famisanar.com.co; fcastilloc@famisanar.com.co; correspondencia@famisanar.com.co; lacunar@famisanar.com.co; iavendanob@famisanar.com.co",
+    "contacto": "FREDY ANDRES CASTILLO CRUZ",
+    "cargo": ""
+   },
+   "cartera": {
+    "link": "",
+    "usuario": "",
+    "clave": ""
+   },
+   "devoluciones": {
+    "medio": "CORREO",
+    "link_direccion": "respuestadevoluciones@famisanar.com.co  smorenog@famisanar.com.co",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "mhernandez@famisanar.com.co\nrespuestadevoluciones@famisanar.com.co",
+    "nombre_contacto": "Martha Biviana Hernandez Arenas",
+    "observaciones": "Todos los soportes de la factura con la respuesta unidos en pdf y comprimido en ,zip y SE ADJUNTA LA ESTRUCTURA EN EXCEL QUE TRAE LAS RESPUESTAS Y se envian al correo\nSOLO PARA EL ENVIO DE XML SE UTILIZA EL SIGUIENTE CORREO cuentas.medicas@facturacion.famisanar.com.co",
+    "ciudad": ""
+   },
+   "glosas": {
+    "medio": "CORREO",
+    "link_direccion": "respuestaglosas@famisanar.com.co",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "",
+    "nombre_contacto": "",
+    "observaciones": "",
+    "ciudad": ""
+   },
+   "estado_radicacion": "OPERATIVA"
+  },
+  {
+   "nit": "830003564",
+   "nombre": "FAMISANAR S A S - PLATAFORMA",
+   "radicacion": {
+    "link": "https://enlinea.famisanar.com.co/Portal/home.jspx",
+    "usuario": "80415882",
+    "contrasena": "",
+    "telefono": "",
+    "correo": "",
+    "contacto": "",
+    "cargo": ""
+   },
+   "cartera": {
+    "link": "",
+    "usuario": "",
+    "clave": ""
+   },
+   "devoluciones": {
+    "medio": "",
+    "link_direccion": "",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "",
+    "nombre_contacto": "",
+    "observaciones": "",
+    "ciudad": ""
+   },
+   "glosas": {
+    "medio": "",
+    "link_direccion": "",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "",
+    "nombre_contacto": "",
+    "observaciones": "",
+    "ciudad": ""
+   },
+   "estado_radicacion": "OPERATIVA"
+  },
+  {
    "nit": "901495943",
    "nombre": "FIDEICOMISO FONDO NACIONAL DE SALUD",
    "radicacion": {
@@ -2249,7 +2249,7 @@
     "manual": "",
     "medio_contacto": "Dev 321-9141855 - 302-3943455 - Glosas 312-5815694",
     "nombre_contacto": "cuentasmedicas@dygconsultores.com",
-    "observaciones": "FOMAG HORUS (NUEVA PLATAFORMA)\nLINK: https://horus2.horus-health.com/\nUsuario: 1098612385@fomag.com\nContraseña: Fomag2026*+",
+    "observaciones": "FOMAG HORUS (NUEVA PLATAFORMA)\nLINK: https://horus2.horus-health.com/\nUsuario: 1098612385@fomag.com\nContraseña: [en el archivo local de claves]",
     "ciudad": ""
    },
    "glosas": {
@@ -2259,7 +2259,7 @@
     "manual": "",
     "medio_contacto": "",
     "nombre_contacto": "",
-    "observaciones": "CUANDO SE VAN A RADICAR MASIVA LAS GLOSAS SE DEBE TENER EN CUENTA UTILIZAR FILEZILLA PARA SUBIR LOS SOPORTES, PARA LO CUAL EL USUARIO Y LA CLAVE ESTA EN LA COLUMNA D, LOS PASOS ESTAN EN LA CARPETA INSTRUTIVO\n\nFOMAG HORUS (NUEVA PLATAFORMA)\nLINK: https://horus2.horus-health.com/\nUsuario: 1098612385@fomag.com\nContraseña: Fomag2026*+",
+    "observaciones": "CUANDO SE VAN A RADICAR MASIVA LAS GLOSAS SE DEBE TENER EN CUENTA UTILIZAR FILEZILLA PARA SUBIR LOS SOPORTES, PARA LO CUAL EL USUARIO Y LA CLAVE [en el archivo local de claves]\n\nFOMAG HORUS (NUEVA PLATAFORMA)\nLINK: https://horus2.horus-health.com/\nUsuario: 1098612385@fomag.com\nContraseña: [en el archivo local de claves]",
     "ciudad": ""
    },
    "estado_radicacion": "OPERATIVA"
@@ -2581,7 +2581,7 @@
    "nombre": "HDI SEGUROS COLOMBIA S.A.",
    "radicacion": {
     "link": "https://appbpm.hdiseguros.com.co/GM_WEB_PortalV1/?_afrLoop=1699907679274420&_afrWindowMode=2&Adf-Window-Id=w13l9y8j1r6&_afrPage=2&_afrFS=16&_afrMT=screen&_afrMFW=1322&_afrMFH=926&_afrMFDW=1920&_afrMFDH=1080&_afrMFC=8&_afrMFCI=0&_afrMFM=0&_afrMFR=96&_afrMFG=0&_afrMFS=0&_afrMFO=0",
-    "usuario": "",
+    "usuario": "No necesita credenciales",
     "contrasena": "",
     "telefono": "3118124134",
     "correo": "glosasycarteramedica@hdiseguros.com.co; margoth.ruiz@hdiseguros.com.co; solicitudes.tesoreria@hdiseguros.com.co; fabio.aldana@hdiseguros.com.co",
@@ -2734,7 +2734,7 @@
   },
   {
    "nit": "830008686",
-   "nombre": "LA EQUIDAD SEGUROS DE VIDA ORGANISMO COOPERATIVO",
+   "nombre": "LA EQUIDAD SEGUROS DE VIDA",
    "radicacion": {
     "link": "https://portaltucarpeta.transfiriendo.com:3010/Web/Webforms/Account/Views/Index.aspx",
     "usuario": "",
@@ -2775,8 +2775,8 @@
    "nit": "860002400",
    "nombre": "LA PREVISORA S A COMPAÑIA DE SEGUROS",
    "radicacion": {
-    "link": "",
-    "usuario": "",
+    "link": "https://soatapjuridica.consorcioprevisora.com/SecurePortal/Account/Login?ReturnUrl=%2FSecurePortal%2Fconnect%2Fauthorize%2Fcallback%3Fclient_id%3Dcore%26redirect_uri%3Dhttps%253A%252F%252Fsoatapjuridica.consorcioprevisora.com%252FPySPortalWeb%252Fauth-callback%252F%26response_type%3Did_token%2520token%26scope%3Dopenid%2520profile%26nonce%3D4f7f9b36d42a51fa38510a1de1e06b7e98IX8Aa4J%26state%3Dc95821999b2dd8205239b747bd06597745CnceqRT",
+    "usuario": "900006037",
     "contrasena": "",
     "telefono": "",
     "correo": "cartera.previsora@grupomok.com; carterasoat@previsora.gov.co; marcela.campuzano@previsora.gov.co; soportessoat@previsora.gov.co; libia.mendivil@previsora.gov.co",
@@ -2795,7 +2795,7 @@
     "manual": "",
     "medio_contacto": "carterasoat@previsora.gov.co\noperativo.digitalizacion@consorcioprevisora.com\ncarterasoat@previsora.gov.co\ncertificadocobertura_previsora@rgc.com.co",
     "nombre_contacto": "",
-    "observaciones": "SOLO SE RADICA POR PLATAFORMA\nsolicitud de cert tope soat por activa credenciales \nlink: https://activa-it.net/Login.aspx\nusuario: prev900006037\ncontraseña: Junio.2026",
+    "observaciones": "SOLO SE RADICA POR PLATAFORMA\nsolicitud de cert tope soat por activa credenciales \nlink: https://activa-it.net/Login.aspx\nusuario: prev900006037\ncontraseña: [en el archivo local de claves]",
     "ciudad": "BOGOTA"
    },
    "glosas": {
@@ -2803,12 +2803,12 @@
     "link_direccion": "https://soatapjuridica.consorcioprevisora.com/",
     "credenciales": "",
     "manual": "",
-    "medio_contacto": "carterasoat@previsora.gov.co\noperativo.digitalizacion@consorcioprevisora.com\ncarterasoat@previsora.gov.co\ncertificadocobertura_previsora@rgc.com.co",
+    "medio_contacto": "carterasoat@previsora.gov.co\noperativo.digitalizacion@consorcioprevisora.com\ncarterasoat@previsora.gov.co\ncertificadocobertura_previsora@rgc.com.co \nsoat@consorcioprevisora.com\n\nCorreo Electrónico: soat@consorcioprevisora.com  \nCelular: 313 2725868  \nLíneas fijas: 601 4059263 - 601 4059268  ext. 121",
     "nombre_contacto": "",
-    "observaciones": "En caso de presentar fallas o inconsistencias en el proceso de radicación, por favor reportar las mismas de manera inmediata a los correos electrónicos operativo.digitalizacion@consorcioprevisora.com y carterasoat@previsora.gov.co. \n\nPara el ingreso a la plataforma de Activa seguir el siguiente enlace \"descargar certificado agotamiento soat\"\nhttps://activa-it.net/Login.aspx\nUSUARIO: PREV900006037\nCONTRASEÑA: Junio.2026",
+    "observaciones": "En caso de presentar fallas o inconsistencias en el proceso de radicación, por favor reportar las mismas de manera inmediata a los correos electrónicos operativo.digitalizacion@consorcioprevisora.com y carterasoat@previsora.gov.co. \nPara el ingreso a la plataforma de Activa seguir el siguiente enlace \"descargar certificado agotamiento soat\"\n\nhttps://activa-it.net/Login.aspx\nUSUARIO: PREV900006037\nCONTRASEÑA: [en el archivo local de claves]",
     "ciudad": ""
    },
-   "estado_radicacion": "POR_ARMAR"
+   "estado_radicacion": "OPERATIVA"
   },
   {
    "nit": "860008645",
@@ -3435,6 +3435,45 @@
    "estado_radicacion": "POR_ARMAR"
   },
   {
+   "nit": "806008394",
+   "nombre": "MUTUAL SER",
+   "radicacion": {
+    "link": "https://portalzonaser.mutualser.com/auth/login",
+    "usuario": "rips@hus.gov.co\ngerencia@hus.gov.co",
+    "contrasena": "",
+    "telefono": "3183935049",
+    "correo": "analistascuentasporpagar@mutualser.org; gballest@mutualser.org; lmatute@mutualser.org; wilcarmona@mutualser.org",
+    "contacto": "Wilmer Carmona Paéz",
+    "cargo": ""
+   },
+   "cartera": {
+    "link": "",
+    "usuario": "",
+    "clave": ""
+   },
+   "devoluciones": {
+    "medio": "PLATAFORMA",
+    "link_direccion": "https://portalzonaser.mutualser.com/auth/login",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "merosales@mutualser.org",
+    "nombre_contacto": "Marcos Eduardo Rosales",
+    "observaciones": "Carpetas separas por Ambulatorio - Hospitalario - Urgencias - Canasta Covid (Malla covid con el numero de la factura), dentro de cada carpeta una carpeta llamada facturacion eletronica # envio, dentro una carpeta para remision # envio - rips # envio - soportes # envio",
+    "ciudad": ""
+   },
+   "glosas": {
+    "medio": "",
+    "link_direccion": "https://mutualsereps-my.sharepoint.com/personal/zorozco_mutualser_org/_layouts/15/stream.aspx?id=%2Fpersonal%2Fzorozco%5Fmutualser%5Forg%2FDocuments%2F2%2E%20GERENCIA%20GENERAL%2FDIRECCION%20DE%20AUDITORIA%2FGLOSAS%2F12%2E%20MANUAL%2FMANUAL%20DE%20APLICACION%20AUDITORIA%20DE%20CUENTA%20M%C3%89DICA%2FDOCUMENTOS%20PRESTADOR%2FACM%2FRESPUESTA%20DE%20GLOSA%5FPrestador%2Emp4&ga=1&referrer=StreamWebApp%2EWeb&referrerScenario=AddressBarCopied%2Eview%2Ee125e1a8%2D2ea0%2D452e%2Da8a7%2Deb4e2dee1c79",
+    "credenciales": "",
+    "manual": "https://mutualsereps-my.sharepoint.com/:b:/r/personal/yechever_mutualser_org/Documents/CARPETA%20GESTION%20ACM/Preguntas_Actualizacion%20ModuloGRG_23Julio25/MANUAL%20DE%20USUARIO%20-%20preguntas%20frecuentes.pdf?csf=1&web=1&e=G81Dzd\n\nhttps://mutualsereps-my.sharepoint.com/:b:/r/personal/zorozco_mutualser_org/Documents/2.%20GERENCIA%20GENERAL/DIRECCION%20DE%20AUDITORIA/GLOSAS/12.%20MANUAL/MANUAL%20DE%20APLICACION%20AUDITORIA%20DE%20CUENTA%20M%C3%89DICA/DOCUMENTOS%20PRESTADOR/RFDS/Manual%20de%20Usuario%20RFDS%20-%20General%20-%20Prestador.pdf?csf=1&web=1&e=DQz66U",
+    "medio_contacto": "soportetramiteglosas@mutualser.com",
+    "nombre_contacto": "",
+    "observaciones": "verificar link para responder la glosa",
+    "ciudad": ""
+   },
+   "estado_radicacion": "OPERATIVA"
+  },
+  {
    "nit": "900156264",
    "nombre": "NUEVA EMPRESA PROMOTORA DE SALUD S.A.",
    "radicacion": {
@@ -3468,7 +3507,7 @@
     "manual": "",
     "medio_contacto": "",
     "nombre_contacto": "",
-    "observaciones": "Notificar al correo: maribel.garzon@nuevaeps.com.co\nVictor Manuel Romero Contreras: victor.romero@iq-online.com \nAngelica Maria Paiba Benitez: 3004245033 Angelica.paiba@iq-online.com \nGina Rivera: gina.rivera@nuevaeps.com.co \nKaren Viviana Vigoya Gomez: karen.vigoya@iq-online.com \n\nARANDA\nlink de mesa de ayuda,los que no tengan usuario enviar los siguientes datos: \nNúmero de identificación, nombre completo. correo electrónico\n\ncall center 6012541986\nnumero del call\nhttps://aranda.clientes.iq-online.net.co/usdkv8/#!/login/?tokenBranding=\nhttps://aranda.clientes.iq-online.net.co/usdkv8/#!/login/?tokenBranding=\nusuario: Neps.Johan.Fonce\ncontraseña: Colombia.9",
+    "observaciones": "Notificar al correo: maribel.garzon@nuevaeps.com.co\nVictor Manuel Romero Contreras: victor.romero@iq-online.com \nAngelica Maria Paiba Benitez: 3004245033 Angelica.paiba@iq-online.com \nGina Rivera: gina.rivera@nuevaeps.com.co \nKaren Viviana Vigoya Gomez: karen.vigoya@iq-online.com \n\nARANDA\nlink de mesa de ayuda,los que no tengan usuario enviar los siguientes datos: \nNúmero de identificación, nombre completo. correo electrónico\n\ncall center 6012541986\nnumero del call\nhttps://aranda.clientes.iq-online.net.co/usdkv8/#!/login/?tokenBranding=\nhttps://aranda.clientes.iq-online.net.co/usdkv8/#!/login/?tokenBranding=\nusuario: Neps.Johan.Fonce\ncontraseña: [en el archivo local de claves]",
     "ciudad": ""
    },
    "estado_radicacion": "OPERATIVA"
@@ -3669,11 +3708,50 @@
    "estado_radicacion": "OPERATIVA"
   },
   {
+   "nit": "",
+   "nombre": "PROTEGER",
+   "radicacion": {
+    "link": "https://genesis.protegereps.com/index.html",
+    "usuario": "1096950174",
+    "contrasena": "",
+    "telefono": "",
+    "correo": "",
+    "contacto": "",
+    "cargo": ""
+   },
+   "cartera": {
+    "link": "",
+    "usuario": "",
+    "clave": ""
+   },
+   "devoluciones": {
+    "medio": "",
+    "link_direccion": "",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "",
+    "nombre_contacto": "",
+    "observaciones": "",
+    "ciudad": ""
+   },
+   "glosas": {
+    "medio": "",
+    "link_direccion": "",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "",
+    "nombre_contacto": "",
+    "observaciones": "",
+    "ciudad": ""
+   },
+   "estado_radicacion": "OPERATIVA"
+  },
+  {
    "nit": "804012688",
    "nombre": "REGIONAL DE ASEGURAMENTO EN SALUD N°. 5",
    "radicacion": {
-    "link": "",
-    "usuario": "",
+    "link": "Fisico",
+    "usuario": "Fisico",
     "contrasena": "",
     "telefono": "",
     "correo": "erika.jaimes2566@correo.policia.gov.co",
@@ -3705,18 +3783,18 @@
     "observaciones": "",
     "ciudad": ""
    },
-   "estado_radicacion": "POR_ARMAR"
+   "estado_radicacion": "OPERATIVA"
   },
   {
    "nit": "800130907",
-   "nombre": "SALUD TOTAL ENTIDAD PROMOTORA DE SALUD DEL REGIMEN CONTRIBUTIVO Y DEL REGIMEN SUBSIDIADO S.A.",
+   "nombre": "SALUD TOTAL - Por filezilla",
    "radicacion": {
     "link": "https://transaccional.saludtotal.com.co/Transaccional/ApoteosysCuentasMedicas/Default.aspx?q=BNLUr43N4yjO/GJs9TLc+uOnTReEgsPxgtch7YxLoSwW3yY+yYpD6YVcuncr7Zix",
-    "usuario": "",
+    "usuario": "F900006037",
     "contrasena": "",
     "telefono": "3176442345\n3162737604",
     "correo": "JenniferMF@saludtotal.com.co\nJavierMaA@saludtotal.com.co",
-    "contacto": "JENNIFER MARTINEZ FLOREZ \nJAVIER RICARDO MARÍN ANGULO",
+    "contacto": "JENNIFER MARTINEZ FLOREZ \nJAVIER RICARDO MARÍN ANGULO",
     "cargo": "ANALISTA DE OPERACIONES EN SALUD\nAUDITOR MÉDICO DE CONCILIACIONES"
    },
    "cartera": {
@@ -3742,6 +3820,45 @@
     "medio_contacto": "",
     "nombre_contacto": "",
     "observaciones": "ENVIAR CON ANTICIPACION EL TRAMITE(Y SUS SOPORTES) EN FISICO",
+    "ciudad": ""
+   },
+   "estado_radicacion": "OPERATIVA"
+  },
+  {
+   "nit": "800251440",
+   "nombre": "SANITAS S.A.S",
+   "radicacion": {
+    "link": "https://predweb.iq-online.net.co/ATF_Site/",
+    "usuario": "DMONSALVE",
+    "contrasena": "",
+    "telefono": "3174014336",
+    "correo": "contactoprestadoreps@colsanitas.com; momartinez@epssanitas.com",
+    "contacto": "Mónica Martínez Paredes",
+    "cargo": ""
+   },
+   "cartera": {
+    "link": "",
+    "usuario": "",
+    "clave": ""
+   },
+   "devoluciones": {
+    "medio": "PLATAFORMA",
+    "link_direccion": "https://predweb.iq-online.net.co/ATF_Site/",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "",
+    "nombre_contacto": "",
+    "observaciones": "",
+    "ciudad": ""
+   },
+   "glosas": {
+    "medio": "CORREO",
+    "link_direccion": "glosas@colsanitas.com\nglosascuentasmedicas@colsanitas.com",
+    "credenciales": "",
+    "manual": "",
+    "medio_contacto": "",
+    "nombre_contacto": "",
+    "observaciones": "al responder la glosa ante la entidad, tener en cuenta el archivo de notificacion de la glosa",
     "ciudad": ""
    },
    "estado_radicacion": "OPERATIVA"
@@ -4842,8 +4959,8 @@
    "nit": "860002180",
    "nombre": "SEGUROS COMERCIALES BOLIVAR S.A.",
    "radicacion": {
-    "link": "ACTIVA IT",
-    "usuario": "",
+    "link": "https://www.activa-it.net/App_Customs/Externas/RadicacionLight/RadicacionLight.aspx",
+    "usuario": "No necesita credenciales",
     "contrasena": "",
     "telefono": "",
     "correo": "cartera_bolivarsoat@rgc.com.co; mcelis@rgc.com.co",
@@ -4872,7 +4989,7 @@
     "manual": "",
     "medio_contacto": "",
     "nombre_contacto": "",
-    "observaciones": "para restablecimiento de contraseña de activa le llega al correo de Jhon (glosashus04@sinacsc.com)",
+    "observaciones": "para restablecimiento de contraseña [en el archivo local de claves]\n\nCuando la factura no se encuentra en ningun modulo, enviar por correo la respuesta a la objecion tener en cuenta lo siguiente: \nCorreo electrónico: serviciocliente@rgc.com.co\nLínea telefónica: 601 742 7695, opción 3\nCon el fin de agilizar la atención de su requerimiento, por favor incluya en su solicitud la siguiente información:\nNombre de la entidad y/o persona de contacto.\nNIT o documento de identificación (tipo y número).\nNúmero de teléfono de contacto.\nCorreo electrónico.",
     "ciudad": ""
    },
    "estado_radicacion": "OPERATIVA"
@@ -4989,7 +5106,7 @@
     "manual": "",
     "medio_contacto": "",
     "nombre_contacto": "",
-    "observaciones": "al responder la glosa ante la entidad tener en cuenta descargar el excel de la plataforma y registrar la respuesta en el mismo excel, se carga el excel y los soportes \nPARA CERTICADO DE AGOTAMIENTO EN PLATAFORMA SIS Y SI NO PUEDE AL SIGUIENTE CORREO:\ncertificadossoatsura@sis.co. \nCertificacionAgotamientoCoberturaSoat@sis.co\n\nSEGUROS DEL ESTADO VIDA la clave es: Octubre2025*",
+    "observaciones": "al responder la glosa ante la entidad tener en cuenta descargar el excel de la plataforma y registrar la respuesta en el mismo excel, se carga el excel y los soportes \nPARA CERTICADO DE AGOTAMIENTO EN PLATAFORMA SIS Y SI NO PUEDE AL SIGUIENTE CORREO:\ncertificadossoatsura@sis.co. \nCertificacionAgotamientoCoberturaSoat@sis.co\n\nSEGUROS DEL ESTADO VIDA la clave [en el archivo local de claves]",
     "ciudad": ""
    },
    "estado_radicacion": "OPERATIVA"
@@ -5016,7 +5133,7 @@
     "link_direccion": "https://soatsura.sis.co/#/piloto/auth/login",
     "credenciales": "",
     "manual": "",
-    "medio_contacto": "mesadeayudasoatsura@sis.co \n 3232255445",
+    "medio_contacto": "mesadeayudasoatsura@sis.co \n 3232255445",
     "nombre_contacto": "",
     "observaciones": "Anexo información requerida envió link Expedición de certificado de topes - REVISAR INSTRUCTIVO\n\nhttps://www.segurossura.com.co/paginas/otros-tramites-SOAT.aspx\n\n\ncesiniestrossoat@suramericana.onmicrosoft.com",
     "ciudad": ""
@@ -5028,7 +5145,7 @@
     "manual": "",
     "medio_contacto": "mesadeayudasoatsura@sis.co",
     "nombre_contacto": "",
-    "observaciones": "Anexo información requerida envió link Expedición de certificado de topes - REVISAR INSTRUCTIVO\n\nhttps://www.segurossura.com.co/paginas/otros-tramites-SOAT.aspx\n\n\ncesiniestrossoat@suramericana.onmicrosoft.com",
+    "observaciones": "LINK PARA DESCARGAR CERTIFICADOS DE TOPE SOAT\nhttps://soatsura.sis.co/#/auth/login",
     "ciudad": ""
    },
    "estado_radicacion": "OPERATIVA"
