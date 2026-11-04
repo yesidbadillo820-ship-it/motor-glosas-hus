@@ -750,6 +750,8 @@ body.dark .rd-morado { --rd-color: #c4b5fd; }
 .rd-bloque { border: 1px solid var(--border); border-radius: var(--r); padding: 10px 12px; }
 .rd-bloque h3 { margin: 0 0 6px; font-size: .95rem; font-weight: 600; }
 .rd-bloque p { margin: 0 0 6px; font-size: .88rem; line-height: 1.45; }
+/* 04-11-2026: lo pendiente de radicar, a todo el ancho, entre la calidad y las tablas. */
+.rd-pendiente { margin: 0 12px 12px; }
 .rd-codigos { display: flex; flex-wrap: wrap; gap: 6px; }
 .rd-codigo { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: .82rem; padding: 2px 6px 2px 2px; border-radius: var(--r-sm); background: var(--bg-subtle); }
 .rd-sub { margin: 10px 0 4px !important; font-weight: 600; }

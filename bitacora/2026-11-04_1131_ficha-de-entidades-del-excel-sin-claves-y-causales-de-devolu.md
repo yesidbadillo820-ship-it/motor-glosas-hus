@@ -41,17 +41,31 @@ RF-05 en `docs/DECISIONES_DEL_AUDITOR.md`.
   pública. Las únicas coincidencias son portales donde la clave es igual al
   usuario o al NIT del hospital, y la palabra «Fisico» en dos filas.
 
+**Comprobado en el PC de cartera el 04-11-2026, después de fusionar el
+#1065.** Yesid corrió el cargador con el Excel de `Z:` y `--solo-credenciales`.
+Respondió «[OK] 146 entidades leídas», con 58 operativas, 79 por armar, 9 sin
+datos y 58 entidades con claves en el archivo local. Es lo mismo que dio en las
+pruebas con su Excel.
+
+El archivo local quedó con la forma esperada:
+- las dos FAMISANAR se unen por nombre;
+- las celdas tapadas en la ficha están completas.
+
+Yesid subió ese archivo al chat. No se copió a ningún lado; se le dijo que basta
+con la salida del comando.
+
 #### PENDIENTE
 
-- **En el PC de cartera, después de fusionar:** correr el cargador con
-  `--solo-credenciales` y el Excel. Así el archivo local queda con las claves
-  nuevas y con el texto completo de las celdas tapadas. Comando:
+- **Hecho el 04-11 (ver arriba).** En el PC de cartera, después de cada cambio
+  del Excel, se corre el cargador con `--solo-credenciales`. Así el archivo
+  local queda con las claves nuevas y con el texto completo de las celdas
+  tapadas. Comando:
   ```
   cd C:\motor-glosas\repo\tools\suite_cartera_hus
   python herramientas\importar_ficha_excel.py "Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\RADICAR ENTIDADES\RADICAR FACTURAS ENTIDADES.xlsx" --solo-credenciales
   ```
   Es una ventana normal de PowerShell, sin «Ejecutar como administrador».
-- **Probar:**
+- **Falta probar:**
   - En la Suite (`INICIAR_SUITE.bat`), la lista de entidades debe mostrar 146,
     con 58 🟢, 79 🟡 y 9 🔴.
   - En el motor, «Radicación ante entidades» muestra el canal nuevo de cada

@@ -1174,6 +1174,78 @@ def _dias_habiles(desde: Optional[date], hasta: Optional[date]) -> Optional[int]
     return dias_habiles_entre(desde, hasta)
 
 
+# ── Lo pendiente de radicar y el veredicto antes de radicar (04-11-2026) ──
+# Yesid, con «Radicación y plazos» en pantalla: «la idea es que se lean las
+# rutas para ver lo que están pendientes como se tipificaron como esta y armar
+# archivos paquetes para radicar a las entidades […] necesito es un informe
+# completo». Las carpetas son las de sus listados del 08-10: «1. COMPARTIDA»
+# (antes «1. DD FACTURACION») es lo que deja Facturación; la carpeta de la
+# entidad, con la de quién radicó debajo, es lo radicado; los envíos radicados
+# llevan «OK» («ENV-231356-OK-C-DGH», «ENV-235326-OK»).
+#
+# La regla la propuso Claude (RF-07, falta que Yesid confirme qué quiere decir
+# «OK»). Cada fila dice por qué quedó en su estado, para que se compruebe.
+ESTADO_RADICADA = "RADICADA"
+ESTADO_PENDIENTE = "PENDIENTE"
+ESTADO_FUERA_DE_CARPETAS = "FUERA DE LAS CARPETAS DE MES"
+LISTA_PARA_RADICAR = "LISTA PARA RADICAR"
+# «OK» después del número del envío: «ENV-231356-OK-C-DGH», «ENV-233845-OKDGH».
+_RE_ENVIO_OK = re.compile(r"\d\D*OK", re.IGNORECASE)
+
+
+def estado_de_radicacion(ubicaciones: Iterable[Ubicacion], dgh: Optional[dict]) -> tuple[str, str]:
+    """(estado, por qué) de una factura según dónde está y lo que dice el DGH."""
+    ubicaciones = list(ubicaciones)
+    if dgh and dgh.get("f_recibido"):
+        return ESTADO_RADICADA, "el DGH tiene la fecha de radicación"
+    if any(u.zona == "ENTIDAD" for u in ubicaciones):
+        return ESTADO_RADICADA, "está en la carpeta de la entidad"
+    if any(u.envio and _RE_ENVIO_OK.search(u.envio) for u in ubicaciones):
+        return ESTADO_RADICADA, "el envío dice «OK»"
+    if any(u.zona == "FACTURACION" for u in ubicaciones):
+        return (
+            ESTADO_PENDIENTE,
+            "solo está en la carpeta de Facturación: el envío no dice «OK» y el DGH no "
+            "tiene la fecha de radicación",
+        )
+    return (
+        ESTADO_FUERA_DE_CARPETAS,
+        "no está en ninguna carpeta de mes (por ejemplo, «Con inconvenientes») y el DGH no "
+        "tiene la fecha de radicación",
+    )
+
+
+def veredicto_antes_de_radicar(
+    dias_desde_factura: Optional[int], faltan: str, n_no_cumple: int
+) -> str:
+    """Lo que se le ve a una factura pendiente antes de radicarla.
+
+    Por el Anexo Técnico No. 3 de la Res. 2284 de 2023 las causales de
+    devolución son taxativas. De las cuatro, la que se puede ver desde aquí es
+    la DE56: los soportes radicados después de 22 días hábiles desde la
+    expedición de la factura. Lo demás (el XML, el RIPS y el CUV, y los nombres
+    del Anexo Técnico 2) no es causal de devolución, pero la entidad lo glosa.
+    """
+    partes = []
+    if dias_desde_factura is not None and dias_desde_factura > PLAZO_DIAS_HABILES:
+        partes.append(
+            f"PASARON {dias_desde_factura} DÍAS HÁBILES DESDE LA FACTURA: la entidad la puede "
+            f"devolver por DE56 (más de {PLAZO_DIAS_HABILES} días hábiles)"
+        )
+    if faltan:
+        partes.append(f"LE FALTA: {faltan}")
+    if n_no_cumple:
+        partes.append(f"{n_no_cumple} NOMBRE(S) QUE NO CUMPLEN EL ANEXO TÉCNICO 2")
+    if partes:
+        return "; ".join(partes)
+    if dias_desde_factura is None:
+        return (
+            f"{LISTA_PARA_RADICAR} (el DGH no trae la fecha de la factura: confirme que no "
+            f"pasaron {PLAZO_DIAS_HABILES} días hábiles)"
+        )
+    return LISTA_PARA_RADICAR
+
+
 def _obligatorios(
     revisiones: list[Revision],
     nombres: list[str],
@@ -1273,8 +1345,13 @@ def armar_informe(
     avance: Callable[[str], None] = lambda _t: None,
     hilos: int = 8,
     carpeta_notif: Optional[str] = None,
+    hoy: Optional[date] = None,
 ) -> dict:
-    """Junta las cuatro fuentes. Devuelve las filas de cada hoja y el resumen."""
+    """Junta las cuatro fuentes. Devuelve las filas de cada hoja y el resumen.
+
+    `hoy` es el día contra el que se cuentan los días hábiles de lo pendiente
+    (por defecto, hoy)."""
+    hoy = hoy or date.today()
     avance(f"Agrupando {_es(len(entradas))} archivos del índice por factura…")
     facturas = reunir_facturas(entradas, raiz)
     avance("Leyendo la radicación del DGH…")
@@ -1419,6 +1496,11 @@ def armar_informe(
             }
         )
         entidad_carpeta = nombre_entidad.get(clave_entidad(u.entidad or ""), u.entidad or "")
+        estado_rad, por_que_estado = estado_de_radicacion(f.ubicaciones, d)
+        pendiente = estado_rad == ESTADO_PENDIENTE
+        dias_desde_factura = (
+            _dias_habiles(d["f_factura"], hoy) if pendiente and d and d["f_factura"] else None
+        )
         filas_facturas.append(
             {
                 "factura": f.numero,
@@ -1447,6 +1529,18 @@ def armar_informe(
                 "n_archivos": len(mios),
                 "codigos": " ".join(
                     sorted({r.codigo for r in revisiones if r.codigo in CODIGOS_ANEXO_2})
+                ),
+                "estado_radicacion": estado_rad,
+                "por_que_estado": por_que_estado,
+                "dias_desde_factura": dias_desde_factura,
+                "veredicto": (
+                    veredicto_antes_de_radicar(
+                        dias_desde_factura,
+                        ", ".join(faltan),
+                        sum(1 for r in revisiones if r.estado == ESTADO_NO_CUMPLE),
+                    )
+                    if pendiente
+                    else ""
                 ),
                 "n_no_cumple": sum(1 for r in revisiones if r.estado == ESTADO_NO_CUMPLE),
                 "n_observacion": sum(1 for r in revisiones if r.estado == ESTADO_OBSERVACION),
@@ -1780,12 +1874,67 @@ def para_la_pantalla(datos: dict) -> dict:
             for c in str(x.get("codigos_glosa") or "").split(","):
                 if c.strip():
                     codigos[c.strip()] += 1
+    # 04-11-2026: por el Anexo Técnico No. 3 de la Res. 2284 las causales de
+    # devolución son taxativas (DE16, DE44, DE50 y DE56). Se cuentan por código
+    # y con el texto oficial (`causales_devolucion`), no con el que traiga la
+    # notificación («pertenecla»). Una «devolución» con causal de glosa (TA2901,
+    # SO0101…) se cuenta aparte: la norma no la admite como devolución.
+    from app.services.causales_devolucion import causal as _causal_oficial
+
     causales_dev: Counter = Counter()
+    de_glosa: Counter = Counter()
+    facturas_de_glosa = 0
     for x in filas:
-        if x["devuelta_v"]:
-            for c in re.split(r"[;,]", str(x.get("causal_v") or "")):
-                if c.strip():
-                    causales_dev[c.strip()[:80]] += 1
+        if not x["devuelta_v"]:
+            continue
+        ajena = False
+        for c in re.split(r"[;,]", str(x.get("causal_v") or "")):
+            codigo = (c.strip().split() or [""])[0].upper()
+            if not codigo:
+                continue
+            oficial = _causal_oficial(codigo)
+            if oficial:
+                causales_dev[f"{oficial['codigo']} {oficial['texto']}"] += 1
+            else:
+                de_glosa[codigo] += 1
+                ajena = True
+        facturas_de_glosa += ajena
+
+    # Lo pendiente de radicar, por entidad (las filas traen el estado y el
+    # veredicto de `estado_de_radicacion` y `veredicto_antes_de_radicar`).
+    pend = [x for x in filas if x.get("estado_radicacion") == ESTADO_PENDIENTE]
+
+    def resumen_pendientes(xs: list[dict]) -> dict:
+        return {
+            "facturas": len(xs),
+            "valor": sum(x["valor"] or 0 for x in xs),
+            "listas": sum(1 for x in xs if str(x["veredicto"]).startswith(LISTA_PARA_RADICAR)),
+            "fuera_de_plazo": sum(1 for x in xs if "DE56" in str(x["veredicto"])),
+            "con_faltantes": sum(1 for x in xs if x["faltan"]),
+            "mal_nombradas": sum(1 for x in xs if x["n_no_cumple"]),
+            "sin_fecha": sum(1 for x in xs if x["dias_desde_factura"] is None),
+            "mas_dias": max(
+                (x["dias_desde_factura"] for x in xs if x["dias_desde_factura"] is not None),
+                default=None,
+            ),
+        }
+
+    por_entidad_pend: dict[str, list[dict]] = defaultdict(list)
+    for x in pend:
+        por_entidad_pend[x["entidad"] or "(sin entidad)"].append(x)
+    pendientes = resumen_pendientes(pend) | {
+        # Las que no están en ninguna carpeta de mes van aparte en el informe
+        # («fuera_del_periodo»): aquí solo se dice cuántas quedaron sin radicar.
+        "fuera_de_las_carpetas": sum(
+            1
+            for x in datos.get("fuera_del_periodo", [])
+            if x.get("estado_radicacion") == ESTADO_FUERA_DE_CARPETAS
+        ),
+        "por_entidad": sorted(
+            ({"nombre": k, **resumen_pendientes(v)} for k, v in por_entidad_pend.items()),
+            key=lambda e: (-e["facturas"], e["nombre"]),
+        ),
+    }
     desde, hasta = r.get("periodo") or (None, None)
     return {
         "periodo": [_fecha_iso(desde), _fecha_iso(hasta)],
@@ -1801,6 +1950,11 @@ def para_la_pantalla(datos: dict) -> dict:
         "causales_devolucion": [
             {"causal": c, "facturas": n} for c, n in causales_dev.most_common(8)
         ],
+        "devoluciones_con_causal_de_glosa": {
+            "facturas": facturas_de_glosa,
+            "codigos": [{"codigo": c, "facturas": n} for c, n in de_glosa.most_common(8)],
+        },
+        "pendientes": pendientes,
         "dgh_sin_carpeta": r.get("dgh_sin_carpeta", 0),
         "fuera_del_periodo": r.get("fuera_del_periodo", 0),
         "revisar_carpetas": bool(r.get("revisar_carpetas")),
@@ -2285,6 +2439,39 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         destacar=[10],
     )
 
+    # ── PENDIENTES: lo que está para radicar y si está listo (04-11-2026) ──
+    # Yesid: «ver lo que están pendientes como se tipificaron como esta». Una
+    # fila por factura PENDIENTE (`estado_de_radicacion`), con el veredicto de
+    # `veredicto_antes_de_radicar`, ordenadas por entidad y de la más vieja a la
+    # más nueva. La regla de «pendiente» está en la hoja NORMA_Y_FUENTES.
+    pend = sorted(
+        (x for x in filas if x.get("estado_radicacion") == ESTADO_PENDIENTE),
+        key=lambda x: (x["entidad"], -(x["dias_desde_factura"] or 0), x["factura"]),
+    )
+    listas = sum(1 for x in pend if str(x["veredicto"]).startswith(LISTA_PARA_RADICAR))
+    tabla(
+        "PENDIENTES",
+        f"PENDIENTES DE RADICAR: {_es(len(pend))} facturas en la carpeta de Facturación, "
+        f"sin «OK» en el envío ni fecha de radicación en el DGH · {_es(listas)} listas para "
+        "radicar",
+        [
+            ("factura", "Factura", 13, ""),
+            ("entidad", "Entidad", 34, ""),
+            ("veredicto", "Veredicto antes de radicar", 60, ""),
+            ("dias_desde_factura", "Días hábiles desde la factura", 11, _ENTERO_0),
+            ("f_factura", "Fecha de la factura (DGH)", 11, _FECHA),
+            ("valor", "Valor de la factura", 15, _PESOS),
+            ("faltan", "Le falta", 18, ""),
+            ("n_no_cumple", "Nombres que no cumplen", 10, _ENTERO_0),
+            ("codigos", "Soportes del Anexo 2 que tiene", 24, ""),
+            ("envios", "Envío", 12, ""),
+            ("mes", "Mes de la carpeta", 17, ""),
+            ("por_que_estado", "Por qué está pendiente", 40, ""),
+            ("carpeta", "Carpeta", 70, ""),
+        ],
+        pend,
+    )
+
     # ── GLOSADAS, RATIFICADAS, DEVUELTAS: cuáles son ───────────────────────
     def de_mayor_a_menor(xs, campo):
         return sorted(xs, key=lambda x: (x["entidad"], -(x[campo] or 0), x["factura"]))
@@ -2603,6 +2790,14 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             {
                 "codigo": "Plazo",
                 "nombre": "22 días hábiles desde la expedición de la factura para radicar (Res. 948/2026, art. 15).",
+            },
+            {
+                "codigo": "Pendiente",
+                "nombre": "Hoja PENDIENTES: la factura solo está en la carpeta de Facturación («1. COMPARTIDA», antes «1. DD FACTURACION»), su envío no dice «OK» y el DGH no tiene la fecha de radicación. Es RADICADA si el DGH tiene esa fecha, si está en la carpeta de una entidad o si el envío dice «OK» («ENV-231356-OK-C-DGH»). Regla propuesta el 04-11-2026 a partir de las carpetas reales (RF-07): falta que el auditor confirme qué quiere decir «OK».",
+            },
+            {
+                "codigo": "Veredicto",
+                "nombre": "Antes de radicar: «LISTA PARA RADICAR» si tiene el XML, el RIPS y el CUV, los nombres cumplen el Anexo 2 y no pasaron 22 días hábiles desde la factura. Si pasaron, la entidad la puede devolver por DE56 (Res. 2284, Anexo Técnico No. 3, hoja 20). DE16, DE44 y DE50 no se pueden ver desde las carpetas.",
             },
             {
                 "codigo": "Observación",
