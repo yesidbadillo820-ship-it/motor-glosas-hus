@@ -3590,6 +3590,20 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     el comando de solo lectura para listar lo de adentro». Se le pasó un
     comando de PowerShell que solo lee la lista de cada ZIP, sin abrirlo, de
     las 5 primeras facturas del 1 de octubre.
+  - *04-11-2026, lo que salió* (es un dato de su listado, no una decisión):
+    `contenido_zip_net22_octubre.txt`, de HUS571114 a HUS571118.
+    - **`HUS….zip` es el paquete electrónico de la factura.** Lo arma el
+      sistema de Facturación, y trae:
+      - `ad<…>.xml`: el documento adjunto de la DIAN;
+      - `HUS….pdf`: la factura;
+      - `RIPS_900006037_HUS….json`: el RIPS;
+      - `RIPS_CUV_900006037_HUS….json`: el CUV;
+      - en 4 de las 5, un soporte `PDX_900006037_HUS….pdf`, ya con el nombre
+        del Anexo Técnico 2. La HUS571117 no lo trae.
+    - **`ArchivosAdicionales.zip` estaba vacío (0 archivos) en las 5.**
+    - → Para armar el paquete (paso 2 de RF-10), lo de la DIAN, el RIPS y el
+      CUV sale de este ZIP. Los soportes clínicos salen de la carpeta de la
+      factura en Y: (RF-03).
 - **RF-10 · El camino de la página: un solo flujo de cuatro pasos.** Yesid, a
   las preguntas del 04-11-2026:
   - «Un solo flujo de 4 pasos. Recomiendo esto 100%»: una pantalla «Radicar
