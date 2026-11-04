@@ -872,8 +872,14 @@
   };
   V2.insigniasDe = function (resumen, mesasDeLaSemana) {
     if (resumen) {
+      // 04-11-2026: si hay vencidas, eso es lo que dice; antes iban sumadas
+      // dentro de «por vencer» («3903 por vencer», con las vencidas adentro).
       var n = resumen.por_vencer.glosas;
-      V2.insignia('sn-badge-bandeja', n ? n + ' por vencer' : '');
+      var vencidas = resumen.por_vencer.vencidas || 0;
+      V2.insignia(
+        'sn-badge-bandeja',
+        vencidas ? vencidas + (vencidas === 1 ? ' vencida' : ' vencidas') : n ? n + ' por vencer' : ''
+      );
     }
     if (mesasDeLaSemana) {
       var vivas = mesasDeLaSemana.filter(function (m) {

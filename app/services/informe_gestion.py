@@ -104,13 +104,17 @@ def _contestada(estado: Optional[str], flujo: Optional[str], radicado_en: Any) -
 
 
 def _respuesta(base: Optional[date], respondida: Optional[date]) -> tuple[Optional[int], bool]:
-    """(días hábiles que tardó, si fue a tiempo). Sin las dos fechas, (None, False)."""
+    """(días hábiles que tardó, si fue a tiempo). Sin las dos fechas, (None, False).
+
+    A tiempo es hasta el último día del plazo, incluido (0 días restantes): la
+    cuenta de Vencimientos, que marca VENCIDA por debajo de 0 (04-11-2026, antes
+    el último día contaba como fuera de tiempo)."""
     from app.services.vencimiento_dinamico import dias_habiles_entre, dias_restantes_hoy
 
     if base is None or respondida is None:
         return None, False
     restantes = dias_restantes_hoy(base, respondida)
-    return dias_habiles_entre(base, respondida), restantes is not None and restantes > 0
+    return dias_habiles_entre(base, respondida), restantes is not None and restantes >= 0
 
 
 def _llegada():

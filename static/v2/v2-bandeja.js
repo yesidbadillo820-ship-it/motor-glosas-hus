@@ -52,6 +52,9 @@
     // 30-10-2026: la regla de Vencimientos, una sola (la cifra de Inicio y la
     // de Vencimientos son esta misma). Cuenta también la respondida sin
     // radicar: por eso no va con el filtro de «Abiertas».
+    // 04-11-2026: las vencidas van en su pestaña, no dentro de «Vencen en ≤ N
+    // días» (son las VENCIDAS de Vencimientos; las otras, sus CRÍTICAS).
+    { k: 'vencidas', t: 'Vencidas', f: { vista: 'todas', veredicto: '', vence: false, vencidas: true }, cifra: function (r) { return r.por_vencer.vencidas; }, tono: 'rojo' },
     { k: 'vencen', t: 'Vencen pronto', f: { vista: 'todas', veredicto: '', vence: true }, cifra: function (r) { return r.por_vencer.glosas; }, tono: 'rojo' },
     { k: 'listas', t: 'Listas para radicar', f: { vista: 'abiertas', veredicto: 'LISTO', vence: false }, cifra: function (r) { return r.listas.glosas; }, tono: 'verde' },
     { k: 'nolistas', t: 'No listas', f: { vista: 'abiertas', veredicto: 'NO_LISTO', vence: false }, cifra: function (r) { return r.no_listas.glosas; }, tono: 'rojo' },
@@ -64,7 +67,7 @@
   ];
 
   // Coordinación abre con todas; el gestor, con las suyas (P-149).
-  var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, estado: '', causal: '', entidad: '', q: '', pagina: 1 };
+  var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, vencidas: false, estado: '', causal: '', entidad: '', q: '', pagina: 1 };
   var elegida = null;
   var urlVisor = null;
 
@@ -78,12 +81,19 @@
     filtros.vista = p.f.vista;
     filtros.veredicto = p.f.veredicto;
     filtros.vence = p.f.vence;
+    filtros.vencidas = !!p.f.vencidas;
     filtros.estado = p.f.estado || '';
     filtros.pagina = 1;
   }
   function plazo(d) {
     if (d === null || d === undefined) return '<span class="v2-plazo v2-plazo-gris" title="Sin fecha desde la cual contar">Sin fecha</span>';
-    if (d <= 0) return '<span class="v2-plazo v2-plazo-rojo" title="El plazo se cumple hoy o ya se cumplió">0 días</span>';
+    // 04-11-2026: el plazo vivo ya baja de 0. Negativo = vencida hace esos
+    // días hábiles; 0 = hoy es el último día.
+    if (d < 0) {
+      var hace = -d === 1 ? '1 día' : -d + ' días';
+      return '<span class="v2-plazo v2-plazo-rojo" title="El plazo se cumplió hace ' + hace + ' hábiles">Vencida hace ' + hace + '</span>';
+    }
+    if (d === 0) return '<span class="v2-plazo v2-plazo-rojo" title="Hoy es el último día hábil del plazo">Vence hoy</span>';
     var t = d === 1 ? '1 día' : d + ' días';
     return '<span class="v2-plazo v2-plazo-' + (d <= 3 ? 'ambar' : 'azul') + '" title="' + t + ' hábiles">' + t + '</span>';
   }
@@ -110,6 +120,7 @@
       '/bandeja-glosas?alcance=' + filtros.alcance + '&vista=' + filtros.vista + '&pagina=' + pagina + '&por_pagina=' + porPagina +
       (filtros.veredicto ? '&veredicto=' + filtros.veredicto : '') +
       (filtros.vence ? '&vence=true' : '') +
+      (filtros.vencidas ? '&vencidas=true' : '') +
       (filtros.estado ? '&estado=' + filtros.estado : '') +
       (filtros.causal ? '&causal=' + filtros.causal : '') +
       (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : '') +
@@ -125,6 +136,7 @@
     // entidad de la barra de arriba.
     if (params.get('veredicto') === 'LISTO') aplicarPestana('listas');
     else if (params.get('veredicto') === 'NO_LISTO') aplicarPestana('nolistas');
+    else if (params.get('vencidas')) aplicarPestana('vencidas');
     else if (params.get('vence')) aplicarPestana('vencen');
     else if (params.get('pestana')) aplicarPestana(params.get('pestana'));
     if (params.has('entidad') || V2.entidad()) filtros.entidad = params.get('entidad') || V2.entidad();

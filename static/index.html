@@ -8816,6 +8816,8 @@ async function iniciarCapaDeVida(){
           var s = await rs.json();
           var partes = [];
           if(s.nuevas_hoy) partes.push(s.nuevas_hoy + ' glosa(s) nueva(s) hoy');
+          // 04-11-2026: las vencidas, aparte y primero (PN-23).
+          if(s.vencidas) partes.push('🚨 ' + s.vencidas + (s.vencidas === 1 ? ' vencida' : ' vencidas'));
           if(s.por_vencer) partes.push('⏰ ' + s.por_vencer + ' por vencer');
           if(s.recuperado_semana) partes.push('💰 ' + fmtCOP(Number(s.recuperado_semana)) + ' recuperados esta semana');
           if(s.racha_dias >= 3) partes.push('🔥 racha de ' + s.racha_dias + ' días');
@@ -17450,7 +17452,8 @@ async function loadMisGlosas(){
         urgentes24h: data.filter(function(g){
           var e = (g.estado||'').toUpperCase(), wf = (g.workflow_state||'').toUpperCase();
           var t = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
-          return t.indexOf(e) === -1 && t.indexOf(wf) === -1 && (g.dias_restantes||999) <= 1;
+          // 04-11-2026: «||999» volvía 999 el 0 (vence hoy) y lo dejaba por fuera.
+          return t.indexOf(e) === -1 && t.indexOf(wf) === -1 && (g.dias_restantes == null ? 999 : g.dias_restantes) <= 1;
         }).length,
         alta_cuantia: data.filter(function(g){ return (g.valor_objetado||0) >= 5_000_000; }).length,
         completadas_hoy: countResp,

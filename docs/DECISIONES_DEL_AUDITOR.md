@@ -3356,6 +3356,23 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       la primera de lo buscado. En la foto de Yesid, la lista mostraba la
       HUS0000561312 y la ficha era la HUS0000542049.
   *(30-10-2026 · chat de ese día · `app/services/bandeja_glosas.py`, `static/v2/v2-bandeja.js`)*
+- **PN-23 · Las vencidas van aparte y el número baja de 0.** Sus palabras:
+  «Corrección de "Vencidas": Recuerda que tienes pendiente un PR aparte para
+  arreglar el cálculo global de las vencidas, para que no sigan sumándose por
+  error a las críticas, ya que nunca bajan de 0». → *Sin preguntar:*
+  1. **Los días que le quedan a la glosa bajan de 0:** −3 es «vencida hace 3
+     días hábiles».
+  2. **VENCIDA es por debajo de 0** en todas las pantallas: Vencimientos, la
+     bandeja, Inicio, la barra de la izquierda y «Mis glosas». Sigue la regla
+     única de PN-22, pero con las vencidas aparte de las críticas.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **El día 20 todavía es a tiempo:** con 0 días, la glosa vence hoy. Es la
+      cuenta de la extemporaneidad del motor (`dias > 20`) y la que ya usaba
+      Vencimientos. Por eso, en el informe de gestión, la glosa contestada el
+      día 20 cuenta «a tiempo».
+    - **La bandeja lleva la pestaña «Vencidas»,** y «Vencen en ≤ 2 días» ya no
+      las trae. La barra de la izquierda dice «N vencidas» si las hay.
+  *(04-11-2026 · chat de ese día · `app/services/vencimiento_dinamico.py`, `app/services/bandeja_glosas.py`)*
 
 ### Ya no se hace (cambiado después)
 

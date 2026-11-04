@@ -167,6 +167,21 @@ class TestResumen:
         assert r.valor_en_riesgo == 0.0
 
 
+class TestConLasFechasDeLaGlosa:
+    """04-11-2026. Las pruebas de arriba ponen los días a mano. Con las fechas
+    de la glosa, el cálculo vivo se topaba en 0 y nunca salía una VENCIDA: en
+    «Radicación y plazos», «Vencidas 0» y «Críticas 3.903»."""
+
+    def test_la_recibida_hace_meses_es_vencida_y_no_critica(self):
+        from datetime import datetime
+
+        g = G(id=1, dias_restantes=None)
+        g.fecha_recepcion = datetime(2020, 1, 2)
+        r = evaluar([g], UMB)
+        assert r.conteos["VENCIDA"] == 1 and r.conteos["CRITICA"] == 0
+        assert r.en_riesgo[0].dias_restantes < 0
+
+
 class TestGobiernoDeDestinatarios:
     """El modelo que definió el área el 28-jul:
 

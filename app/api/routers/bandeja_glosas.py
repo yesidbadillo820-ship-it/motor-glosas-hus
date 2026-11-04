@@ -277,6 +277,7 @@ def lista(
     por_pagina: int = Query(30, ge=5, le=svc.POR_PAGINA_MAX),
     causal: str = Query("", pattern="^([A-Za-z]{2})?$"),
     vence: bool = False,
+    vencidas: bool = False,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -293,6 +294,7 @@ def lista(
         por_pagina=por_pagina,
         causal=causal,
         vence=vence,
+        vencidas=vencidas,
     )
 
 

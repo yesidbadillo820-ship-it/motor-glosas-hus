@@ -196,14 +196,17 @@
     function poner(r) {
       renglones.push(r);
     }
+    // 04-11-2026: las vencidas son las de menos de 0 días, las VENCIDAS de
+    // Vencimientos. Antes el plazo vivo no bajaba de 0, y aquí iban juntas las
+    // que vencen hoy y las ya vencidas.
     if (pv.vencidas) {
       poner({
         tono: 'rojo',
-        texto: '<b>' + cuantas(pv.vencidas, 'glosa', 'glosas') + '</b> ' + (pv.vencidas === 1 ? 'vence hoy o ya se venció' : 'vencen hoy o ya se vencieron'),
+        texto: '<b>' + cuantas(pv.vencidas, 'glosa', 'glosas') + '</b> ' + (pv.vencidas === 1 ? 'ya se venció' : 'ya se vencieron'),
         plata: pv.valor_vencidas,
-        enlace: '#/bandeja?vence=1',
+        enlace: '#/bandeja?vencidas=1',
         accion: pv.vencidas === 1 ? 'Responderla' : 'Responderlas',
-        fuente: 'Glosas abiertas con 0 días hábiles o menos, contados hoy (GET /bandeja-glosas/resumen)',
+        fuente: 'Glosas en juego con el plazo ya cumplido (menos de 0 días hábiles, contados hoy), las mismas «Vencidas» de Vencimientos (GET /bandeja-glosas/resumen)',
       });
     }
     (mesas || [])
@@ -249,17 +252,18 @@
         fuente: 'Glosas en estado RATIFICADA: la entidad sostuvo la glosa y sigue la conciliación',
       });
     }
-    var pronto = pv.glosas - pv.vencidas;
+    // Ya sin las vencidas, que van en su renglón (04-11-2026).
+    var pronto = pv.glosas;
     if (pronto > 0) {
       poner({
         tono: 'ambar',
         texto:
           '<b>' + cuantas(pronto, 'glosa', 'glosas') + '</b> ' + (pv.vencidas ? 'más ' : '') + (pronto === 1 ? 'vence' : 'vencen') +
           ' en ' + pv.umbral_dias + ' días hábiles o menos',
-        plata: Math.max(0, pv.valor - (pv.valor_vencidas || 0)),
+        plata: pv.valor,
         enlace: '#/bandeja?vence=1',
         accion: pronto === 1 ? 'Adelantarla' : 'Adelantarlas',
-        fuente: 'Glosas abiertas a ' + pv.umbral_dias + ' días hábiles o menos del vencimiento, contados hoy',
+        fuente: 'Glosas en juego a ' + pv.umbral_dias + ' días hábiles o menos del vencimiento, hoy incluido, contados hoy (las «Críticas» de Vencimientos)',
       });
     }
     if (res.listas.glosas) {
@@ -321,9 +325,10 @@
         unidad: pv.glosas === 1 ? 'glosa' : 'glosas',
         plata: pv.valor,
         icono: 'alerta',
-        tono: pv.glosas ? 'rojo' : 'gris',
-        latido: pv.glosas > 0,
-        pie: pv.vencidas ? V2.num(pv.vencidas) + (pv.vencidas === 1 ? ' ya vencida' : ' ya vencidas') : 'Ninguna vencida',
+        // 04-11-2026: la cifra ya no lleva las vencidas; van en el pie.
+        tono: pv.glosas || pv.vencidas ? 'rojo' : 'gris',
+        latido: pv.glosas > 0 || pv.vencidas > 0,
+        pie: pv.vencidas ? 'Además, ' + V2.num(pv.vencidas) + (pv.vencidas === 1 ? ' ya vencida' : ' ya vencidas') : 'Ninguna vencida',
         enlace: '#/plazos',
         textoEnlace: 'Priorizar hoy',
         fuente:
@@ -379,10 +384,16 @@
     cont.querySelector('#ini-tarjetas').innerHTML = html;
     var chip = cont.querySelector('#ini-vence-chip');
     if (!res._error && chip) {
-      chip.className = 'v2-chip ' + (res.por_vencer.glosas ? 'v2-chip-rojo' : 'v2-chip-azul');
-      chip.textContent = res.por_vencer.glosas
-        ? V2.num(res.por_vencer.glosas) + ' en ' + res.por_vencer.umbral_dias + ' días o menos'
-        : 'Nada en ' + res.por_vencer.umbral_dias + ' días';
+      // 04-11-2026: las vencidas, aparte y primero; ya no van dentro de «en N
+      // días o menos».
+      var pvc = res.por_vencer;
+      var enPlazo = V2.num(pvc.glosas) + ' en ' + pvc.umbral_dias + ' días o menos';
+      chip.className = 'v2-chip ' + (pvc.glosas || pvc.vencidas ? 'v2-chip-rojo' : 'v2-chip-azul');
+      chip.textContent = pvc.vencidas
+        ? V2.num(pvc.vencidas) + (pvc.vencidas === 1 ? ' vencida' : ' vencidas') + (pvc.glosas ? ' · ' + enPlazo : '')
+        : pvc.glosas
+          ? enPlazo
+          : 'Nada en ' + pvc.umbral_dias + ' días';
     }
   }
 

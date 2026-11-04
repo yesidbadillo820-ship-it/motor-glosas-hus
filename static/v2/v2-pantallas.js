@@ -44,6 +44,14 @@
     ['PREVENTIVO', 'Preventivas', 'azul'],
   ];
 
+  // 04-11-2026: el plazo vivo ya baja de 0 (antes se topaba ahí y «Vencidas»
+  // salía siempre en 0). Negativo = vencida hace esos días hábiles.
+  function diasQueQuedan(d) {
+    if (d === null || d === undefined) return '—';
+    if (d < 0) return 'Vencida hace ' + -d;
+    return d === 0 ? 'Vence hoy' : String(d);
+  }
+
   function plazos(cont) {
     cont.innerHTML =
       V2.cabeza(
@@ -105,7 +113,7 @@
             return (
               '<tr class="v2-fila-clic" data-glosa="' + esc(g.id) + '" tabindex="0"><td class="v2-mono">' + esc(g.factura) + '</td><td>' + esc(g.eps) +
               '</td><td>' + esc(g.codigo_glosa || '—') + '</td><td class="v2-num">' + V2.cop(g.valor_objetado) + '</td><td>' +
-              V2.etiqueta(String(g.dias_restantes), tono[g.urgencia] || 'gris') + '</td><td>' + V2.fechaDia(g.fecha_vencimiento) + '</td><td>' +
+              V2.etiqueta(diasQueQuedan(g.dias_restantes), tono[g.urgencia] || 'gris') + '</td><td>' + V2.fechaDia(g.fecha_vencimiento) + '</td><td>' +
               esc(g.responsable || g.gestor || 'Sin asignar') + '</td><td>' + esc(g.estado || '') + '</td></tr>'
             );
           }).join('') +

@@ -18,7 +18,14 @@ La columna guardada queda solo como respaldo para glosas sin fechas.
 
 Reglas duras:
   - Sin fecha base no se inventa plazo: devuelve None y manda el respaldo.
-  - El conteo se topa en 0 (0 = vencida, como ya lo leen tablero y pantalla).
+  - El conteo no se topa en 0. 0 = hoy es el último día hábil del plazo,
+    todavía a tiempo (la misma cuenta de la extemporaneidad: `dias > 20`).
+    Por debajo de 0, la glosa está vencida: −3 = vencida hace 3 días hábiles.
+    Hasta el 04-11-2026 se topaba en 0, y Vencimientos, que marca VENCIDA por
+    debajo de 0 (`motor_vencimientos.clasificar`), nunca vio una: en «Radicación
+    y plazos» salía «Vencidas 0» y lo vencido se sumaba a «Críticas 3.903».
+    Yesid pidió el arreglo: «para que no sigan sumándose por error a las
+    críticas, ya que nunca bajan de 0».
   - A 2 días hábiles o menos, la glosa es CRÍTICA: rojo. Es el umbral de la
     tabla del área (`motor_vencimientos.Umbrales`, VENCIMIENTOS_DIAS_CRITICA).
     Hasta el 30-10-2026 este módulo tenía el suyo (3 días), y la bandeja decía
@@ -55,6 +62,7 @@ def dias_restantes_hoy(fecha_base: Any, hoy: Optional[date] = None) -> Optional[
     Consume un día por cada día hábil transcurrido DESPUÉS de la fecha base
     (el propio día de radicación no consume), saltando sábados, domingos y
     festivos colombianos. None si no hay fecha: sin fecha no hay plazo.
+    0 es el último día; negativo, vencida hace esos días hábiles (sin tope).
     """
     base = _a_fecha(fecha_base)
     if base is None:
@@ -66,7 +74,7 @@ def dias_restantes_hoy(fecha_base: Any, hoy: Optional[date] = None) -> Optional[
     if hoy <= base:
         return DIAS_HABILES_LIMITE_EXTEMPORANEA
     consumidos = _consumidos(base, hoy, tuple(_cargar_feriados()))
-    return max(0, DIAS_HABILES_LIMITE_EXTEMPORANEA - consumidos)
+    return DIAS_HABILES_LIMITE_EXTEMPORANEA - consumidos
 
 
 def dias_habiles_entre(desde: Any, hasta: Any) -> Optional[int]:
