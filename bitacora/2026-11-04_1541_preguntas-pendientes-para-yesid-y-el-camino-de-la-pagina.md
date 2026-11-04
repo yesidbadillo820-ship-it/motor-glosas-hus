@@ -37,17 +37,24 @@ que Yesid describió el 04-11 todavía no está en la página como un solo flujo
 cómo está y armar archivos paquetes para radicar a las entidades». Falta sobre
 todo el armado de los paquetes (fase 2).
 
+**Las respuestas (el mismo día).**
+- Su PC estaba al día (`3f06ddd`). Después de «Actualizar el informe» ya vio los
+  cambios.
+- Lo que decidió quedó en el registro: G-41, PN-24, RF-10 y RF-11, y P-03, P-95
+  y P-152 anotadas.
+- La P-152 se le había preguntado por error: ya estaba resuelta desde el 29-10.
+- El trabajo que salió de las respuestas está en
+  `2026-11-04_1621_radicar-facturas-paso-1-revisar-y-los-plazos-de-15-y-3-dias.md`.
+
 #### PENDIENTE
 
-- Las respuestas de Yesid. Cada una se anota en
-  `docs/DECISIONES_DEL_AUDITOR.md` con su frase y su fecha.
-- Si en el PC la versión no es la de hoy, que corra el autodeploy `YA` (sesión
-  normal) y vuelva a mirar.
+- Las 137 preguntas viejas del Excel: las contesta cuando pueda. Mientras tanto,
+  vale lo de «mientras tanto» de cada una.
 
 #### LO QUE SIGUE
 
-- Con sus respuestas, la pantalla de radicación como un solo flujo, empezando
-  por el armado del paquete (fase 2), con el piloto de la factura falsa (RF-04).
+- La fase 2 de «Radicar facturas»: armar el paquete, con el piloto de la factura
+  falsa en el formato de COOSALUD (RF-04, RF-10).
 
 #### CHANGELOG
 

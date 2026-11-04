@@ -40,6 +40,8 @@ PAGINAS = [
     "static/conciliacion-calendario.js",
     "static/v2/v2-bandeja.js",
     "static/v2/v2-pantallas.js",
+    # «Radicar facturas», los cuatro pasos (04-11-2026, RF-10).
+    "static/v2/v2-radicar-facturas.js",
 ]
 
 # api('/a/'+id+'/b', {...})  ·  fetch(`/a/${id}/b`)  ·  api("/a")

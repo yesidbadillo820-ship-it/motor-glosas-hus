@@ -1765,7 +1765,8 @@ class TestLoPendienteDeRadicar:
             ("HUS910003", "PENDIENTE"),
             ("HUS910004", "RADICADA"),  # el envío dice «OK»
             ("HUS910005", "RADICADA"),  # está en la carpeta de la entidad
-            ("HUS910006", "FUERA DE LAS CARPETAS DE MES"),
+            # RF-11 (04-11-2026): «Con inconvenientes» = le falta un soporte médico.
+            ("HUS910006", "CON INCONVENIENTES"),
             ("HUS910007", "RADICADA"),  # el DGH tiene la fecha de radicación
         ],
     )
@@ -1777,6 +1778,14 @@ class TestLoPendienteDeRadicar:
     def test_cada_estado_dice_por_que(self, pendientes):
         assert "OK" in _fila(pendientes, "HUS910004")["por_que_estado"]
         assert "DGH" in _fila(pendientes, "HUS910007")["por_que_estado"]
+
+    def test_con_inconvenientes_le_falta_un_soporte_medico(self, pendientes):
+        """RF-11, Yesid 04-11-2026: «"Con inconvenientes" significa que le falta
+        un soporte médico, NO cambia el estado a radicada»."""
+        fila = next(x for x in pendientes["fuera_del_periodo"] if x["factura"] == "HUS910006")
+        assert "soporte médico" in fila["por_que_estado"]
+        assert fila["veredicto"].startswith("LE FALTA UN SOPORTE MÉDICO")
+        assert "LISTA PARA RADICAR" not in fila["veredicto"]
 
     def test_la_que_esta_completa_y_a_tiempo_esta_lista(self, pendientes):
         fila = _fila(pendientes, "HUS910001")
@@ -1803,9 +1812,34 @@ class TestLoPendienteDeRadicar:
         assert p["listas"] == 1
         assert p["fuera_de_plazo"] == 1
         assert p["con_faltantes"] == 1
-        assert p["fuera_de_las_carpetas"] == 1
+        # La de «Con inconvenientes» ya no se cuenta como «fuera de las
+        # carpetas»: va en su renglón (RF-11, 04-11-2026).
+        assert p["fuera_de_las_carpetas"] == 0
+        assert p["con_inconvenientes"] == 1
         nueva = next(e for e in p["por_entidad"] if e["nombre"] == "NUEVA EPS")
         assert (nueva["facturas"], nueva["listas"]) == (3, 1)
+
+
+def test_las_carpetas_de_manejo_interno_no_la_vuelven_radicada(tmp_path, db_vacia):
+    """RF-11, Yesid 04-11-2026: las demás («Radicacion Digital - Carpeta 2»,
+    «recepcion», «Ruta_Hacia», «soportes_mesa») «son de manejo interno y
+    tampoco cambian el estado de la factura a radicada»."""
+    datos = _mini(
+        tmp_path,
+        [
+            "Radicacion Digital - Carpeta 2/NUEVA EPS/HUS910020/HUS910020.pdf",
+            "recepcion/HUS910021/HUS910021.pdf",
+            "Ruta_Hacia/HUS910022/HUS910022.pdf",
+            "soportes_mesa/HUS910023/HUS910023.pdf",
+        ],
+        db_vacia,
+        hoy=HOY,
+    )
+    filas = {x["factura"]: x for x in datos["fuera_del_periodo"]}
+    assert set(filas) == {"HUS910020", "HUS910021", "HUS910022", "HUS910023"}
+    for fila in filas.values():
+        assert fila["estado_radicacion"] == "FUERA DE LAS CARPETAS DE MES"
+        assert "manejo interno" in fila["por_que_estado"]
 
     def test_el_excel_trae_la_hoja_de_pendientes(self, pendientes, tmp_path):
         ruta = tmp_path / "informe.xlsx"
