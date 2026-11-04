@@ -2225,7 +2225,7 @@ def yo_asistente_proactivo(
     Combina señales del estado del usuario para devolver
     acciones priorizadas:
       URGENTE:    vencidas (dias_restantes < 0)
-      IMPORTANTE: críticas (0-3 días)
+      IMPORTANTE: críticas (de 0 al umbral de la tabla del área, 3 días)
       OPORTUNIDAD: alta cuantía sin dictamen
       MENCIONES:  comentarios pendientes que te etiquetan
       MEJORAR:    si tu tasa cayó vs mes anterior
@@ -2307,8 +2307,13 @@ def yo_asistente_proactivo(
             }
         )
 
-    # 2. Críticas (IMPORTANTE) — solo abiertas con 0..3 dias
-    criticas = [(d, g) for d, g in con_plazo if 0 <= d <= 3]
+    # 2. Críticas (IMPORTANTE) — solo abiertas, de 0 días al umbral de la tabla
+    # del área. 04-11-2026 (PN-24): el mismo de Vencimientos, que pasó a 3
+    # días; antes este tenía su 3 escrito aquí y Vencimientos usaba 2.
+    from app.services.vencimiento_dinamico import umbral_critico
+
+    umbral = umbral_critico()
+    criticas = [(d, g) for d, g in con_plazo if 0 <= d <= umbral]
     if criticas:
         acciones.append(
             {
@@ -2317,7 +2322,8 @@ def yo_asistente_proactivo(
                 "icono": "⏰",
                 "titulo": f"{len(criticas)} glosa(s) críticas",
                 "mensaje": (
-                    "Vencen en 3 días o menos. Atiéndalas hoy para contestarlas dentro del plazo."
+                    f"Vencen en {umbral} días o menos. Atiéndalas hoy para contestarlas "
+                    "dentro del plazo."
                 ),
                 "count": len(criticas),
                 "glosa_ids": [g.id for _d, g in criticas[:5]],

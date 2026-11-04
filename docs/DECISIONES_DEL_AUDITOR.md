@@ -475,6 +475,19 @@ decida (mandamiento 9 de `CLAUDE.md`).
   gate. Lo que el bot marca **SIN HISTORIA COMÚN** no se da por vacío: git no
   puede compararlo y hay que mirarlo a mano. *(04-11-2026 · PR #1060 y #1061;
   `bitacora/2026-11-04_1110_limpieza-de-chats-y-rescate-de-la-bitacora-en-ramas.md`)*
+- **G-41 · Un PR por fase, más grande, que se vea en pantalla al fusionarlo.**
+  Yesid, 04-11-2026: «veo que cada toque es un PR y no veo cambios ni realmente
+  el camino que quiero plasmar en la pagina». A la pregunta de cómo los quiere:
+  «Un PR por fase, más grande, que se vea en pantalla al fusionarlo». → *Sin
+  preguntar:* cada PR trae una fase completa de lo que se está construyendo, con
+  algo que se vea en pantalla al fusionarlo. Siguen valiendo el gate VERDE antes
+  del PR y la regla de que una nota de bitácora sola no lleva PR.
+  - *Lo propuso Claude:*
+    - las decisiones pequeñas del mismo día van en ese PR, no en uno aparte;
+    - dentro del PR, el código sigue en pasos pequeños y reversibles, como pide
+      `CLAUDE.md` («cambio mínimo»). Lo que cambia es cuántas veces se le pide
+      fusionar.
+  *(04-11-2026 · chat de ese día)*
 
 ### Ya no se hace (cambiado después)
 
@@ -3373,6 +3386,32 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - **La bandeja lleva la pestaña «Vencidas»,** y «Vencen en ≤ 2 días» ya no
       las trae. La barra de la izquierda dice «N vencidas» si las hay.
   *(04-11-2026 · chat de ese día · `app/services/vencimiento_dinamico.py`, `app/services/bandeja_glosas.py`)*
+- **PN-24 · 15 días hábiles para contestar, en todas las entidades, y la
+  crítica a 3 días.** Resuelve P-95.
+  - Sus palabras sobre el plazo: «15 días para todas, así estandarizamos y nos
+    curamos en salud».
+  - Sobre las críticas («Lo urgente de hoy» contaba 3 días y Vencimientos 2):
+    «Todo a 3 días para tener un mejor margen de maniobra».
+  - → *Sin preguntar:*
+    1. El plazo del hospital para contestar una glosa es de 15 días hábiles
+       desde su recepción (antes 20). Vale en todas las pantallas que lo
+       cuentan: Vencimientos, la bandeja, Inicio, el saludo, «Mis glosas», el
+       aviso de 24 horas, «Lo urgente de hoy» y el informe de gestión.
+    2. Crítica es la glosa a 3 días hábiles o menos, en todas
+       (`VENCIMIENTOS_DIAS_CRITICA`, que por defecto queda en 3).
+  - *Lo propuso Claude:*
+    - **La extemporaneidad de la glosa de la entidad no se toca.** Es otra
+      cuenta: los 20 días hábiles que tiene la entidad para glosar desde la
+      radicación de la factura, con los que el motor decide RE9502. La
+      pregunta P-95 era solo por el plazo del hospital para contestar. Así lo
+      dice también la biblioteca de normas del motor, revisada el 27-10-2026
+      (`app/api/routers/consulta_normativa.py`, Ley 1438 de 2011, art. 57): «la
+      entidad las formula dentro de los 20 días hábiles y el prestador responde
+      dentro de los 15 días hábiles».
+    - La otra parte de P-95 sigue con lo de mientras tanto: si la glosa no
+      trae la fecha de recepción, el plazo se cuenta desde la radicación de la
+      factura.
+  *(04-11-2026 · chat de ese día)*
 
 ### Ya no se hace (cambiado después)
 
@@ -3527,6 +3566,34 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     `pdf` y de qué día.
   - Lo propuso Claude: los ZIP no se abren hasta saber qué trae
     `ArchivosAdicionales.zip`.
+  - *04-11-2026, más tarde:* Yesid no sabe qué trae: «No sé qué trae. Páseme
+    el comando de solo lectura para listar lo de adentro». Se le pasó un
+    comando de PowerShell que solo lee la lista de cada ZIP, sin abrirlo, de
+    las 5 primeras facturas del 1 de octubre.
+- **RF-10 · El camino de la página: un solo flujo de cuatro pasos.** Yesid, a
+  las preguntas del 04-11-2026:
+  - «Un solo flujo de 4 pasos. Recomiendo esto 100%»: una pantalla «Radicar
+    facturas» con **1. Revisar → 2. Armar paquete → 3. Radicar → 4.
+    Seguimiento**.
+  - **Revisar:** «Escoger entidad/mes y ver facturas LISTA o NO LISTA con el
+    porqué».
+  - **El paquete:** «Carpeta por factura con el nombre del Anexo Técnico 2».
+  - **Dónde se guarda:** la opción que escogió,
+    `D:\USUARIO CARTERA\Documents\SIIFA\RADICACION\<ENTIDAD>\<fecha>`. En su
+    mensaje la ruta llegó sin las barras, pero es la de esa opción.
+  - **Radicar:** «El radicador a mano por ahora, que el motor arme la lista».
+  - **El piloto con la factura falsa (RF-04):** con el formato de COOSALUD.
+  - **Seguimiento:** «Solo en pantalla, para evitar correos innecesarios». El
+    informe de cada semana no sale por correo.
+  - → *Sin preguntar:* así se construye la pantalla, un PR por fase (G-41).
+- **RF-11 · Las demás carpetas de `\\Prime\radicacion_2026`.** Yesid,
+  04-11-2026: «"Con inconvenientes" significa que le falta un soporte médico,
+  NO cambia el estado a radicada. Las demás ("Radicacion Digital - Carpeta 2",
+  "recepcion", "Ruta_Hacia", "soportes_mesa") son de manejo interno y tampoco
+  cambian el estado de la factura a radicada». → *Sin preguntar:*
+  - una factura en «Con inconvenientes» sale **NO LISTA: le falta un soporte
+    médico**;
+  - estar en cualquiera de esas cinco carpetas nunca la vuelve radicada.
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -3588,6 +3655,8 @@ aquí y pasa a su frente.
 - **P-03 · ¿Se prende el avisador de vencimientos por correo?** Falta definir
   quién lo recibe, con cuántos días de anticipación y desde qué cuenta. *Mientras
   tanto:* apagado (G-14). *(`BITACORA.md:27046-27049` · decide Yesid)*
+  → *04-11-2026, Yesid: «Sigue apagado por ahora».* No se prende ni se vuelve a
+  preguntar hasta que él lo pida.
 - **P-04 · ¿Cada bot de OBJECIONES compara su total con el de la entidad?**
   Ninguno lo hace, y así pasó el descuadre de MUTUAL del 24-09. *Mientras tanto:*
   sumar a mano (DGH-08). *(06-10-2026 · `bitacora/2026-10-06_0904_mutual-…:89-94` ·
@@ -4799,6 +4868,9 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   mostrarla aparte con «sin fecha de recepción: complete la fecha». *Mientras
   tanto:* desde la radicación. *(20-10-2026 · séptima y octava revisión en
   contra · decide Yesid)*
+  → *Resuelta en parte el 04-11-2026 (PN-24):* el plazo pasa a 15 días hábiles
+  para todas las entidades. La parte de la glosa sin fecha de recepción sigue
+  abierta, con lo de mientras tanto.
 - **P-96 · El lote con «Regenerar» cuando el escrito nuevo saldría con otro
   código.** Por ejemplo, la glosa guardada en RE9502 y el escrito nuevo en
   RE9901. *Mientras tanto:* no se cambia ese escrito, la glosa sale en
@@ -5268,6 +5340,11 @@ Claude; nada está aprobado.
   plan, etapa 5 · decide Yesid)*
   → *Yesid, 29-10-2026: «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL».
   Pasó a la sección 5.10 (PN-17).*
+  → *04-11-2026:* se le volvió a preguntar por error. El programa que armó la
+  lista de pendientes no vio que ya estaba resuelta. Contestó «Cuando esté
+  completa la radicación». Como la página nueva ya es la principal desde el
+  29-10, no se cambió nada y se le avisó. Si quiere volver a la de antes
+  mientras se termina la radicación, lo dice él.
 - **P-153 · ¿Se guarda en la glosa el nombre del paciente leído de la
   factura?** Lo pidió como «el nombre del paciente […] sigue si traerlos»
   (PN-10). *Mientras tanto:* sí, en el campo de siempre y solo si la glosa no

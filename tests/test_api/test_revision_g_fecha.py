@@ -311,7 +311,9 @@ def test_el_tablero_cuenta_desde_la_recepcion(client, db_session):  # noqa: F811
     g = _la_glosa(db_session)
     assert _dia(g.fecha_radicacion_factura) == date(2026, 9, 25)
     hoy = date(2026, 10, 20)
-    assert dias_restantes_de(g, hoy) == dias_restantes_hoy(date(2026, 10, 15), hoy) == 17
+    # 15 días hábiles para contestar (PN-24, 04-11-2026), menos los 3 hábiles
+    # del 15 al 20 de octubre.
+    assert dias_restantes_de(g, hoy) == dias_restantes_hoy(date(2026, 10, 15), hoy) == 12
     assert mv.clasificar(dias_restantes_de(g, hoy), mv.Umbrales()) is mv.Urgencia.SIN_RIESGO
 
 
