@@ -147,16 +147,22 @@ jobs:
       # instalación vivía solo acá y en local fallaban doce pruebas por
       # razones que no tenían nada que ver con el código.
       - name: Preparar herramientas de prueba (LibreOffice, extract-msg)
-        # 04-11-2026 — TOPE DE TIEMPO. Este paso tarda menos de un minuto
-        # (medido ese día: de 21 a 48 segundos por máquina). En la corrida
-        # 41900358187, la de la fusión del PR #1069, una máquina se quedó
-        # pegada aquí más de media hora mientras las otras tres terminaban en
-        # segundos: lo que depende de fuentes de afuera no solo falla, también
-        # se cuelga. Sin tope, GitHub espera seis horas antes de cortarlo; se
-        # gastan minutos de la cuenta y el autodespliegue del PC se queda en
-        # CORRIENDO todo ese tiempo. Con diez minutos sobra margen, y un
-        # cuelgue sale en rojo pronto, con el registro de dónde se quedó.
-        timeout-minutes: 10
+        # 04-11-2026 — TOPE DE TIEMPO. Casi siempre este paso tarda menos de un
+        # minuto (medido ese día: de 21 a 48 segundos por máquina). Pero en la
+        # corrida 41900358187, la de la fusión del PR #1069, una máquina tardó
+        # 43 minutos. No estaba colgada: bajaba LibreOffice del espejo de
+        # Ubuntu (azure.archive.ubuntu.com) a 45 KB por segundo —apt dijo
+        # «Fetched 116 MB in 42min 50s»; solo libreoffice-core, de 44,8 MB,
+        # tardó 16 minutos— y terminó bien.
+        #
+        # El primer tope fue de 10 minutos, puesto antes de ver ese registro,
+        # cuando se creía que el paso se había colgado. Con él, esa corrida
+        # habría salido en ROJO en vez de verde. Se subió a 60 el mismo día:
+        # deja terminar una descarga lenta y sigue cortando un cuelgue de
+        # verdad. Sin ningún tope, GitHub espera seis horas; se gastan minutos
+        # de la cuenta y el autodespliegue del PC se queda en CORRIENDO todo
+        # ese tiempo.
+        timeout-minutes: 60
         run: bash scripts/preparar_entorno_pruebas.sh
 
       - name: Run tests
