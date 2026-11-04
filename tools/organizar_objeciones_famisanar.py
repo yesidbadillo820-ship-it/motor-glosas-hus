@@ -572,9 +572,7 @@ def completar_con_la_factura(
     if de_estancia and _es_estancia(elegido):
         partes.append(f"la objeción es de estancia y «{elegido.descripcion}» también")
     por_que = (
-        " y ".join(partes)
-        if partes
-        else f"ninguno se parece; «{elegido.descripcion}» alcanza para lo objetado"
+        " y ".join(partes) if partes else f"ninguno se parece; se puso «{elegido.descripcion}»"
     )
     empatan = sorted(
         {
