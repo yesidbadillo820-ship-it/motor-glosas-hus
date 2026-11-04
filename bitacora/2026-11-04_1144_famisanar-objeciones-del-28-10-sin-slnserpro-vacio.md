@@ -77,3 +77,8 @@ escogió «Salieron del botón: cruzar todo» (OT-11).
   y la sección 3 bis. `CTNCENCOS` ya no aparece como llenada por el cruce.
 - **`docs/DECISIONES_DEL_AUDITOR.md`**: OT-11, P-161; DGH-06 cuenta a FAMISANAR
   entre los que ya cumplen.
+- Después de fusionar el #1064, `verificar.sh` dio ROJO en
+  `test_objeciones_dgh_service.py`: la prueba del botón esperaba la regla vieja
+  (la SO0101 sin servicio, vacía y «SIN CRUCE»). Pasa a la regla 3: va en BAJA,
+  con un servicio de la factura, a REVISAR. El porqué del relleno ya no dice
+  «alcanza para lo objetado» cuando no alcanza.
