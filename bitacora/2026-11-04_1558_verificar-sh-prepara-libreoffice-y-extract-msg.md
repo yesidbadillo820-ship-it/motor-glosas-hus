@@ -20,8 +20,8 @@ sin que el código tuviera nada malo. Había que acordarse de correr antes
   extract-msg (una sola vez)».
 - **Si no falta nada**, no escribe ni un renglón de más.
 
-Tres detalles los propuso Claude; están marcados así en G-41, mientras Yesid
-no los confirme:
+Tres detalles los propuso Claude, y Yesid los confirmó el mismo día:
+«confirmo los tres detalles de G-41». Quedan como decisión suya en G-41:
 - Con `--rapido` no se toca nada, porque solo la batería completa usa esas
   herramientas.
 - Si falta LibreOffice y no se es administrador, ni hay sudo sin clave, el
@@ -64,10 +64,6 @@ nota `bitacora/2026-11-04_1517_el-ci-ya-no-se-cae-por-la-fuente-de-microsoft.md`
   el CI.
 
 #### PENDIENTE
-
-- **Confirmar los tres detalles de G-41 que propuso Claude**: lo de
-  `--rapido`, el caso sin administrador y que Windows siga igual. Mientras
-  tanto, el gate funciona así.
 
 #### LO QUE SIGUE
 

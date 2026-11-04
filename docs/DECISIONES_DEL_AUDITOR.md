@@ -484,7 +484,8 @@ decida (mandamiento 9 de `CLAUDE.md`).
   primero si faltan LibreOffice completo o `extract-msg`. Si falta algo, corre
   solo `scripts/preparar_entorno_pruebas.sh`, el mismo del CI. *(04-11-2026 ·
   chat de ese día; `scripts/verificar.sh`)*
-  - *Lo propuso Claude* (falta que lo confirme):
+  - *Los propuso Claude, y Yesid los confirmó el mismo día:* «confirmo los
+    tres detalles de G-41».
     - con `--rapido` no se prepara nada, porque solo la batería completa usa
       esas herramientas;
     - si falta LibreOffice y no se es administrador, ni hay sudo sin clave, el
