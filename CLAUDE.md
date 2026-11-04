@@ -395,6 +395,7 @@ Contexto adicional por flujo de trabajo (léelos cuando el tema aplique):
 - `docs/CONTEXTO_DISPENSARIO_GLOSAS.md` — respuesta de glosas del Dispensario en SIMED.
 - `docs/CONTEXTO_DISPENSARIO_NOTAS.md` — cargue de notas crédito en SIMED.
 - `docs/CONTEXTO_COOSALUD.md` — respuesta de glosas COOSALUD.
+- `docs/CONTEXTO_MUTUAL_SER.md` — respuesta de glosas MUTUAL SER (portal Zona Ser).
 - `docs/ENTREGA_MODULO_ADRES_FURIPS.md` — entrega técnica del módulo ADRES/FURIPS.
 
 ## Notas técnicas útiles
