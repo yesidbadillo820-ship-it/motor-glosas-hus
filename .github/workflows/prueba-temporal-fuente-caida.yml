@@ -1,0 +1,70 @@
+# PRUEBA TEMPORAL (04-11-2026). Se borra en el commit siguiente: no va al PR.
+#
+# Reproduce en el runner de verdad (ubuntu-latest, hoy ubuntu-26.04) lo que
+# tumbó el job «Tests (pytest · grupo 4 de 4)» del PR #1069: una fuente de
+# paquetes ajena que contesta 403. Aquí la pone un servidor de mentiras en
+# 127.0.0.1, para que el 403 salga siempre y no solo cuando le toca a
+# packages.microsoft.com.
+#
+# Primero corre el script de antes (el de motor-glosas), que se tiene que
+# caer con exit 100; después el arreglado, que tiene que quedar en verde con
+# LibreOffice completo. Corre solo con un push a esta rama, y todavía sin PR
+# abierto, así que no repite la batería completa del CI.
+name: Prueba temporal (fuente de paquetes caida)
+
+on:
+  push:
+    branches: ["claude/magical-hopper-fv47bl"]
+
+jobs:
+  fuente-caida:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Fuente de paquetes que contesta 403 a todo
+        run: |
+          apt-get --version | head -1
+          cat > /tmp/servidor_403.py <<'EOF'
+          import http.server
+
+
+          class No(http.server.BaseHTTPRequestHandler):
+              def _no(self):
+                  self.send_response(403, "Forbidden")
+                  self.send_header("Content-Length", "0")
+                  self.end_headers()
+
+              do_GET = _no
+              do_HEAD = _no
+
+
+          http.server.ThreadingHTTPServer(("127.0.0.1", 8403), No).serve_forever()
+          EOF
+          nohup python3 /tmp/servidor_403.py >/tmp/servidor_403.log 2>&1 &
+          sleep 1
+          curl -s -o /dev/null -w "el servidor de mentiras contesta: %{http_code}\n" http://127.0.0.1:8403/
+          . /etc/os-release
+          echo "deb [trusted=yes] http://127.0.0.1:8403/ubuntu ${VERSION_CODENAME} main" \
+            | sudo tee /etc/apt/sources.list.d/zz-prueba-403.list
+          echo "Fuentes de paquetes del runner:"
+          ls /etc/apt/sources.list.d/
+
+      - name: ANTES - el script de motor-glosas (se tiene que caer con 100)
+        run: |
+          git fetch --depth=1 origin motor-glosas
+          git show FETCH_HEAD:scripts/preparar_entorno_pruebas.sh > /tmp/script_de_antes.sh
+          set +e
+          bash /tmp/script_de_antes.sh
+          codigo=$?
+          set -e
+          echo "el script de antes terminó con exit=$codigo"
+          if [ "$codigo" -eq 0 ]; then
+            echo "::error::Se esperaba que el script de antes se cayera con la fuente en 403."
+            exit 1
+          fi
+
+      - name: DESPUES - el script arreglado (tiene que quedar en verde)
+        run: bash scripts/preparar_entorno_pruebas.sh
