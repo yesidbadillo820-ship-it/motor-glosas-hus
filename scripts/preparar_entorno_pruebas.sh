@@ -6,9 +6,15 @@
 # necesitan LibreOffice de verdad (no solo el ejecutable: Writer, Calc y Draw),
 # y `test_msg_tools.py` necesita extract-msg.
 #
-# Lo usa el CI (.github/workflows/ci.yml) y sirve igual en un contenedor de
-# desarrollo:  bash scripts/preparar_entorno_pruebas.sh
+# Lo usa el CI (.github/workflows/ci.yml), lo llama `scripts/verificar.sh`
+# cuando falta algo (desde el 04-11-2026, G-41) y sirve igual a mano en un
+# contenedor de desarrollo:  bash scripts/preparar_entorno_pruebas.sh
 set -euo pipefail
+
+# Con qué Python se mira y se instala. El CI usa `python`, el de setup-python.
+# `verificar.sh` pasa PYTHON=python3, que es con el que corre la batería: así
+# extract-msg queda instalado donde las pruebas lo van a buscar.
+PY="${PYTHON:-python}"
 
 echo "== LibreOffice (Writer, Calc, Draw, Impress) =="
 # LibreOffice se puede instalar a pedazos: es normal quedarse con
@@ -25,7 +31,7 @@ echo "== LibreOffice (Writer, Calc, Draw, Impress) =="
 # ubuntu-26.04 (04-11-2026) dicen las dos «Faltan módulos: instalando…». En
 # el CI se instala en cada corrida, y tarda entre 20 y 45 segundos por máquina.
 falta_lo() {
-  python - <<'PYCHK'
+  "$PY" - <<'PYCHK'
 import sys
 sys.path.insert(0, "tools/suite_cartera_hus")
 try:
@@ -80,7 +86,7 @@ else
 fi
 
 echo "== extract-msg (lectura de correos .msg) =="
-if python -c "
+if "$PY" -c "
 import sys; sys.path.insert(0,'tools/suite_cartera_hus')
 from nucleo import msg_tools
 sys.exit(0 if msg_tools.extract_msg is not None else 1)" 2>/dev/null; then
@@ -91,12 +97,12 @@ else
 # solo hace falta para RE-ESCRIBIR archivos .msg; `nucleo/msg_tools.py` solo
 # los LEE. Por eso se instala sin sus dependencias y se ponen a mano las que
 # de verdad se usan.
-  pip install --no-deps extract-msg
-  pip install olefile beautifulsoup4 compressed-rtf ebcdic RTFDE tzlocal
+  "$PY" -m pip install --no-deps extract-msg
+  "$PY" -m pip install olefile beautifulsoup4 compressed-rtf ebcdic RTFDE tzlocal
 fi
 
 echo "== Comprobación =="
-python - <<'PY'
+"$PY" - <<'PY'
 import shutil
 import sys
 
