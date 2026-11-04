@@ -3299,6 +3299,10 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   antes: el gestor ve las tres primeras, y Configuración es de coordinación.
   *(30-10-2026 · chat de ese día · `static/v2.html`, `static/v2/v2-base.js`)*
   - *30-10-2026, más tarde:* Glosas ADRES y Normatividad suben al menú (PN-20).
+  - *04-11-2026 (RF-10), lo propuso Claude:* «Radicar facturas» va arriba,
+    debajo de «Radicación y plazos». Es el camino que pidió ver en la página
+    («no veo […] el camino que quiero plasmar en la pagina»), y la radicación
+    es del día a día. Si la prefiere en «Más herramientas», se baja.
 - **PN-20 · Una sola página, y no más.** Sus palabras, ya desplegada la página
   única: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE SALGA SOLO UNA, UNA Y NO
   MAS QUE ESTE TODO MAS LO QUE HEMOS IMPLEMENTADO». → *Sin preguntar:*

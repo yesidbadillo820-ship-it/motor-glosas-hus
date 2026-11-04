@@ -71,6 +71,16 @@ Este PR trae la fase 1 de lo que pidió y sus decisiones de vencimientos.
   de Windows. Si trae `VENCIMIENTOS_DIAS_CRITICA=2`, ese 2 manda. Se corrigió la
   nota de `.env.example`.
 
+**El `.env` del PC, revisado el mismo día.** Yesid corrió `Select-String -Path
+C:\motor-glosas\repo\.env -Pattern "^VENCIMIENTOS_DIAS"` y no salió nada. Su
+`.env` no trae esas líneas, así que al fusionar las críticas quedan a 3 días, el
+valor del código.
+
+**El menú (PN-19).** «Radicar facturas» quedó arriba, debajo de «Radicación y
+plazos». Lo propuso Claude y quedó anotado en PN-19: el menú de arriba lo
+escogió Yesid el 30-10, «las del día a día». Si la prefiere en «Más
+herramientas», se baja. La batería lo atrapó: dos pruebas cuidan ese menú.
+
 **La prueba en el navegador.** Una prueba abre la pantalla en un navegador de
 verdad, con el motor de prueba y con datos inventados. Mira los cuatro pasos, la
 lista de entidades, los LISTA / NO LISTA y su porqué, y el filtro. Se miró la
@@ -83,9 +93,6 @@ foto de la pantalla.
   2. «Radicación y plazos» → «Actualizar el informe», y esperar a que termine.
   3. «Radicar facturas»: escoger una entidad y un mes, y revisar con lo que se
      sabe que las LISTAS y las NO LISTAS cuadran (mandamiento 12).
-- **Mirar el `.env` del PC.** Si trae `VENCIMIENTOS_DIAS_CRITICA=2`, se cambia a
-  3. Comando de solo lectura:
-  `Select-String -Path C:\motor-glosas\repo\.env -Pattern "^VENCIMIENTOS_DIAS"`.
 - **La salida del comando que lista los ZIP de net22** (los de
   `pdf\2026\10\01`), para saber qué trae `ArchivosAdicionales.zip`.
 - **Los nombres de las entidades.** Una misma entidad puede salir con dos nombres
