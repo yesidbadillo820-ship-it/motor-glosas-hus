@@ -39,18 +39,43 @@ py tools\revisar_ramas_sin_fusionar.py --salida "D:\USUARIO CARTERA\Documents\ra
 
 **Solo lee.** No fusiona, no borra y no cambia nada.
 
-## Las tres respuestas que da
+## CÓRRALO EN EL PC DE CARTERA, NO EN LA NUBE
+
+El clon de la nube tiene la **historia recortada**: solo guarda los commits
+recientes. Con eso git no alcanza a ver hacia atrás, falla al comparar y **toda
+rama vieja sale como «no se puede comparar»**. El 04-11-2026 ese informe dio
+**186 ramas sin historia común**; el mismo bot, el mismo día, en el PC de
+cartera dio **23 ramas y una sola sin historia**. El bueno era el del PC.
+
+Ahora el bot **se da cuenta y lo grita** arriba del informe, con lo que hay que
+hacer. El sitio correcto para correrlo es `C:\motor-glosas\repo`.
+
+## Lo que contesta por cada rama
 
 | | Qué significa | Qué hacer |
 |---|---|---|
-| **CON CONTENIDO** | La rama le cambia archivos a la principal: hay trabajo sin fusionar. | **No borre ese chat.** Si son notas o documentos, se fusionan. Si hay **código**, ese chat cierra con su propio PR y su gate (`tools\VERIFICAR.cmd`). |
-| **VACÍA** | Comparte historia con la principal y no le cambia ni un archivo. | Nada que rescatar. El chat se puede borrar. |
-| **SIN HISTORIA COMÚN** | No comparte ni un commit con la principal: viene de antes de que se rehiciera el repositorio. Git **no puede** decir qué le falta. | No se da por vacía. Si guarda algo que todavía sirva, se mira a mano. |
+| **CON ALGO QUE LA PRINCIPAL NO TIENE** | Trae archivos que no existen en ninguna otra parte. Es lo único que de verdad puede estar perdido. | **No borre ese chat.** Si son notas o documentos, se fusionan. Si hay **código**, ese chat cierra con su propio PR y su gate (`tools\VERIFICAR.cmd`). |
+| **SOLO VERSIONES VIEJAS** | Cambia archivos, pero la principal ya los tiene todos. Quedó atrás. | Nada que rescatar. **Traerla devolvería el trabajo de hoy.** |
+| **SOLO BITACORA/CHANGELOG** | Lo único que cambia son los archivos juntados. | Nada que rescatar: esos **no se fusionan a mano nunca** (se arman con `juntar_bitacora.py`). La copia de una rama vieja es la de ese día y borraría lo de después. |
+| **VACÍA** | Comparte historia y no le cambia ni un archivo. | Nada que rescatar. El chat se puede borrar. |
+| **SIN HISTORIA COMÚN** | Git no puede decir qué le falta: o viene de antes de que se rehiciera el repositorio, o el clon está recortado. El informe dice cuál de las dos. | No se da por vacía. Si guarda algo que todavía sirva, se mira a mano. |
 
-Esa tercera categoría es la que hace que el informe se pueda creer. `git diff A...B`
-**falla** cuando las ramas no comparten historia, y la primera versión de este bot
-se tragaba ese error y devolvía vacío: el informe daba **186 ramas «vacías» que no
-lo estaban**. Ahora un git que falla grita, y lo que no se puede comparar se dice.
+Dentro de cada rama, **cada archivo sale marcado**: `(ya está en la principal)`
+o `<- LA PRINCIPAL NO LO TIENE`. Con eso se ve de una qué mirar y qué ignorar.
+
+## Las tres trampas que este bot ya tiene tapadas
+
+Las tres dieron un informe falso antes de arreglarse, y las tres eran la misma
+clase de error: **un dato que se ve igual de seguro siendo falso.**
+
+1. **Filtrar por archivos nuevos.** Buscar solo notas *nuevas* no ve una rama
+   que **amplía** una nota que ya existe. Así se escapó la del Dispensario del
+   acta 910, con 89 líneas de conocimiento real. Ahora se mira todo el diff.
+2. **Tragarse el error de git.** `git diff A...B` **falla** cuando las ramas no
+   comparten historia; la primera versión devolvía vacío y el informe daba
+   **186 ramas «vacías» que no lo estaban**. Ahora un git que falla grita.
+3. **El clon recortado.** Con lo anterior arreglado el informe seguía mintiendo,
+   ahora con «sin historia común». Ahora el bot distingue las dos cosas y avisa.
 
 ## Lo que el bot NO puede hacer
 

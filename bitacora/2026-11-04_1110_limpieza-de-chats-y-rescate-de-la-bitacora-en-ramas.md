@@ -51,39 +51,88 @@ Así se escapó la del acta 910. Se repitió mirando el diff completo.
 `git diff principal...rama` **falla** cuando las dos ramas no comparten ni un
 commit («no merge base»), y la función que llamaba a git se tragaba el error y
 devolvía cadena vacía. El informe contó esos fallos como «sin nada que
-rescatar». Al comprobarlo: de las ramas que quedan, **ninguna** comparte historia
-con `motor-glosas` —son de antes de que se rehiciera el repositorio— y no se
-puede afirmar que estén vacías. Un error que se esconde miente con la cara de un
-dato.
+rescatar». Se arregló: ahora un git que falla grita. Un error que se esconde
+miente con la cara de un dato.
+
+**3. Y aun arreglado, el informe siguió mintiendo: el clon de la nube está
+RECORTADO.** Con el error ya a la vista, se le dijo a Yesid que de las ramas que
+quedan **ninguna** comparte historia con `motor-glosas`. **Falso.** El mismo
+día, con el bot ya entregado, él lo corrió en su PC y no coincidió nada:
+
+| | Clon de la nube | PC de cartera |
+|---|---|---|
+| Ramas sin fusionar | 186 | **23** |
+| Sin historia común | «todas» | **1** (`master`) |
+
+La causa: el clon de la nube es *shallow*, solo guarda los commits recientes
+(`.git/shallow`). Sin los commits viejos, `git merge-base` falla igual, y el bot
+—que ya no se tragaba el error— lo clasificaba con el motivo equivocado. **No
+basta con que el bot no se calle el error: tiene que saber de qué error se
+trata.** Ahora detecta el clon recortado y lo grita arriba del informe, diciendo
+que el dato no es de fiar y que hay que correrlo en el PC.
+
+#### Lo que apareció al correrlo en el PC de verdad
+
+De las 23 ramas sin fusionar, 22 salieron «con contenido». Pero al mirarlas, casi
+todas traían **versiones viejas de archivos que ya existen hoy**
+(`tools/organizar_objeciones_emssanar.py`, `tools/responder_glosas_fomag.py`,
+`app/services/catalogo_eps.py`…): no es trabajo perdido, es una rama que quedó
+atrás, y fusionarla **devolvería** el trabajo de hoy. Eso era puro ruido, justo
+lo que Yesid quería quitarse de encima.
+
+Lo que de verdad no está en ninguna parte es poco: `tools/adres/generar_fur.py`
+(rama `claude/adres-radicacion`, 04-06), `tools/hospiai.py`
+(`claude/radicador-share-real`, 23-07), la app de `delivery/`
+(`claude/delivery-management-app-9smuT`, 08-05) y el libro de
+`hijos-del-firmamento/` (`claude/hijos-firmamento-editorial-o068lm`, 17-07).
+Esas cuatro son las únicas que vale la pena abrir.
+
+Y una trampa más que salió del informe real: en unas diez ramas aparecía
+`BITACORA.md` como «documento, se fusiona y listo». **No.** Es un archivo
+juntado: la copia de una rama vieja es la de ESE día y borraría todo lo
+posterior. Ahora el bot lo pone aparte y lo dice.
 
 #### El bot que queda
 
 `tools/revisar_ramas_sin_fusionar.py`, con su botón `tools/REVISAR_RAMAS.cmd`
-(doble clic, sesión normal, sin administrador). Se corre **antes de borrar el
-chat de un trabajo** y contesta una de tres cosas por rama:
+(doble clic, sesión normal, sin administrador). **Se corre en el PC de cartera**,
+no en la nube, y **antes de borrar el chat de un trabajo**. Por cada rama dice:
 
-- **CON CONTENIDO**: hay trabajo sin fusionar. No se borra ese chat. Si son
-  notas o documentos, se fusionan; si hay **código**, ese chat cierra con su
-  propio PR y su gate.
-- **VACÍA**: comparte historia y no cambia ni un archivo. Nada que rescatar.
-- **SIN HISTORIA COMÚN**: no se puede comparar, y se dice así. No se da por
-  vacía.
+- **CON ALGO QUE LA PRINCIPAL NO TIENE**: lo único que de verdad puede estar
+  perdido. No se borra ese chat. Si son notas o documentos, se fusionan; si hay
+  **código**, ese chat cierra con su propio PR y su gate.
+- **SOLO VERSIONES VIEJAS**: cambia archivos que la principal ya tiene todos.
+  Nada que rescatar, y traerla devolvería el trabajo de hoy.
+- **SOLO BITACORA/CHANGELOG**: lo único que cambia son los archivos juntados.
+  No se fusionan a mano nunca.
+- **VACÍA**: comparte historia y no cambia ni un archivo.
+- **SIN HISTORIA COMÚN**: no se puede comparar, y dice por qué (otra historia,
+  o el clon recortado). No se da por vacía.
 
-Solo lee: no fusiona, no borra y no cambia nada.
+Dentro de cada rama, cada archivo sale marcado: «ya está en la principal» o
+«LA PRINCIPAL NO LO TIENE». Solo lee: no fusiona, no borra y no cambia nada.
 
-**Cómo se comprobó.** 15 pruebas en
+**Cómo se comprobó.** 23 pruebas en
 `tests/test_tools/test_revisar_ramas_sin_fusionar.py`, que arman repositorios de
-git de verdad. Dos prueban justo los errores de arriba: que una rama que
-**amplía** una nota no se escape, y que una rama **sin historia común** no se
-reporte como vacía. Otra comprueba que un git que falla **grite** en vez de
-devolver vacío. Se corrió además contra el repositorio real: 186 ramas, todas
-sin historia común, reportadas como lo que son.
+git de verdad —uno de ellos **recortado a propósito**, con un clon `--depth 1`—.
+Prueban los tres errores de arriba: que una rama que **amplía** una nota no se
+escape; que un git que falla **grite** en vez de devolver vacío; que una rama
+sin historia común no se reporte como vacía; y que el informe **avise a gritos**
+cuando el clon está recortado, con el remedio. Más las del ruido: que una rama
+de solo versiones viejas no asuste, y que `BITACORA.md` no salga como algo
+fusionable.
+
+Y lo que ninguna prueba sintética iba a dar (mandamiento 12): **la corrida de
+Yesid en su PC**, que es la que destapó el clon recortado. Las 130 líneas de ese
+informe valieron más que las 15 pruebas que había.
 
 #### PENDIENTE
 - Que Yesid borre los 21 chats respaldados y quede en los tres acordados.
-- Las 186 ramas sin historia común siguen ahí. Si alguna guarda algo que todavía
-  sirva, hay que mirarla a mano; el bot no puede decidirlo. Son de mayo a
-  septiembre de 2026.
+- **Abrir las cuatro ramas que sí guardan algo que no está en ninguna parte** y
+  decidir si sirve: `tools/adres/generar_fur.py`, `tools/hospiai.py`, la app de
+  `delivery/` y el libro de `hijos-del-firmamento/`. El bot no puede decidirlo.
+- La rama `master` (19-06) es la única sin historia común de verdad: es el
+  repositorio de antes de rehacerse. Mirarla a mano si alguna vez hace falta.
 
 #### LO QUE SIGUE
 - Seguir con el ADRES: las 183 reclamaciones que no entraron al SIA
@@ -91,7 +140,13 @@ sin historia común, reportadas como lo que son.
 
 #### CHANGELOG
 - `tools/revisar_ramas_sin_fusionar.py`, `tools/REVISAR_RAMAS.cmd` (CRLF) y
-  `tools/README_REVISAR_RAMAS.md` (nuevos).
-- `tests/test_tools/test_revisar_ramas_sin_fusionar.py` (nuevo, 15 pruebas).
+  `tools/README_REVISAR_RAMAS.md` (nuevos, PR #1063).
+- Después de la corrida de Yesid en el PC, al mismo bot:
+  - detecta el **clon recortado** y lo grita arriba del informe, con el remedio;
+  - distingue «sin historia común» de «no alcanzo a ver tan atrás»;
+  - marca cada archivo **«ya está en la principal»** o **«LA PRINCIPAL NO LO
+    TIENE»**, y las categorías SOLO VERSIONES VIEJAS y SOLO BITACORA/CHANGELOG;
+  - `BITACORA.md` y `CHANGELOG.md` salen aparte: no se fusionan a mano.
+- `tests/test_tools/test_revisar_ramas_sin_fusionar.py`: de 15 a **23 pruebas**.
 - `docs/DECISIONES_DEL_AUDITOR.md`: G-39 y G-40.
 - PR #1060 y #1061: las 7 notas rescatadas y el OT-10.

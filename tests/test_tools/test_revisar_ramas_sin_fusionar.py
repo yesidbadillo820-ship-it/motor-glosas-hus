@@ -8,6 +8,12 @@ nota existente, porque filtraba solo archivos nuevos.
 Estas pruebas arman repositorios de git de verdad y comprueban las dos cosas:
 que una rama ya fusionada se reporte como VACÍA, y que una que amplía una nota
 o una guía NO se escape.
+
+Ese mismo día, ya con el bot entregado, Yesid lo corrió en su PC y el informe
+NO coincidió con el que se le había dado desde la nube: 23 ramas en el PC
+contra 186 en la nube, y una sola sin historia común contra «todas». La causa
+era que el clon de la nube tiene la historia RECORTADA. De ahí las pruebas del
+clon recortado, de los archivos que la principal ya tiene, y de BITACORA.md.
 """
 
 from __future__ import annotations
@@ -106,7 +112,10 @@ def repo(tmp_path):
     _git(r, "checkout", "-q", "principal")
     _git(r, "branch", "-q", "-D", "deshecha")
 
-    # 7) SIN HISTORIA COMÚN: de otra vida del repositorio (git no puede comparar).
+    # 7) trae BITACORA.md, que NO se fusiona a mano (es el archivo juntado)
+    rama("con-bitacora-juntada", lambda x: _escribir(x, "BITACORA.md", "# Bitácora\n\nvieja\n"))
+
+    # 8) SIN HISTORIA COMÚN: de otra vida del repositorio (git no puede comparar).
     _git(r, "checkout", "-q", "--orphan", "otra-vida")
     _git(r, "rm", "-rqf", ".")
     _escribir(r, "VIEJO.md", "# De antes de rehacer el repositorio\n")
@@ -126,6 +135,7 @@ def test_lista_las_ramas_sin_fusionar(repo):
     assert sorted(r.removeprefix("origin/") for r in ramas) == [
         "amplia-guia",
         "amplia-nota",
+        "con-bitacora-juntada",
         "con-codigo",
         "con-nota",
         "deshecha",
@@ -209,12 +219,19 @@ def test_filtrar_por_nombre_de_rama(repo):
 def test_el_informe_cuenta_bien_y_avisa_del_codigo(repo):
     ramas = mod.revisar("principal", repo=repo, traer=False)
     texto = "\n".join(mod.informe(ramas, "principal", solo_con_contenido=False))
-    assert "Ramas que git da por no fusionadas: 7" in texto
-    assert "CON CONTENIDO (hay que mirarlas): 5" in texto
+    assert "Ramas que git da por no fusionadas: 8" in texto
+    # Solo `con-nota` y `mixta` traen un archivo que la principal no tiene.
+    assert "CON ALGO QUE LA PRINCIPAL NO TIENE (mirar primero): 2" in texto
+    # amplia-nota, amplia-guia y con-codigo cambian archivos que YA existen.
+    assert "SOLO VERSIONES VIEJAS de archivos que ya existen: 3" in texto
+    assert "SOLO BITACORA.md / CHANGELOG.md (no se fusionan a mano): 1" in texto
     assert "VACÍAS (nada que rescatar): 1" in texto
     assert "SIN HISTORIA COMÚN (no se pueden comparar): 1" in texto
     assert "otra-vida" in texto
-    assert "[CÓDIGO]" in texto and "[BITÁCORA]" in texto
+    # Las marcas se combinan: `mixta` trae código y una nota nueva; `con-codigo`
+    # trae código, pero de un archivo que la principal ya tiene.
+    assert "[CÓDIGO + BITÁCORA]" in texto
+    assert "[CÓDIGO + SOLO VERSIONES VIEJAS]" in texto
     assert "su propio PR" in texto
     assert "no fusionó, no borró y no cambió nada" in texto
 
@@ -237,7 +254,8 @@ def test_la_consola_corre_y_guarda_el_informe(repo, tmp_path, capsys):
     assert rc == 0
     texto = capsys.readouterr().out
     assert "RAMAS SIN FUSIONAR" in texto
-    assert salida.read_text(encoding="utf-8").count("CON CONTENIDO") == 1
+    guardado = salida.read_text(encoding="utf-8")
+    assert guardado.count("CON ALGO QUE LA PRINCIPAL NO TIENE") == 1
 
 
 def test_una_carpeta_que_no_es_repositorio_avisa(tmp_path, capsys):
@@ -256,3 +274,106 @@ def test_sin_ramas_sin_fusionar_no_revienta(tmp_path, capsys):
     _git(r, "update-ref", "refs/remotes/origin/principal", "HEAD")
     assert mod.main(["--repo", str(r), "--principal", "principal", "--sin-traer"]) == 0
     assert "No hay ramas sin fusionar" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# Las tres trampas del 04-11: el clon recortado, las versiones viejas y los
+# archivos juntados. Cada una produjo un informe falso antes de existir esto.
+# ---------------------------------------------------------------------------
+
+
+def _recortar(repo: Path) -> Path:
+    """Un clon RECORTADO (shallow) del repositorio, como el de la nube."""
+    destino = repo.parent / "clon_recortado"
+    subprocess.run(
+        ["git", "clone", "-q", "--depth", "1", "--no-local", f"file://{repo}", str(destino)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return destino
+
+
+def test_detecta_el_clon_recortado(repo):
+    assert mod.clon_recortado(repo=repo) is False
+    assert mod.clon_recortado(repo=_recortar(repo)) is True
+
+
+def test_el_informe_GRITA_que_el_clon_esta_recortado(repo):
+    """La trampa que hizo falso el informe del 04-11. El bot no puede dar el
+    dato como bueno: tiene que decir que no se puede fiar y a dónde ir."""
+    texto = "\n".join(mod.informe([], "principal", False, recortado=True))
+    assert "ESTE CLON TIENE LA HISTORIA RECORTADA" in texto
+    assert "NO" in texto and "de fiar" in texto
+    assert "git fetch --unshallow" in texto
+    # Y sin recortar, el aviso NO aparece: un susto de más también estorba.
+    assert "RECORTADA" not in "\n".join(mod.informe([], "principal", False))
+
+
+def test_en_clon_recortado_la_rama_dice_el_motivo_verdadero(repo):
+    """«Sin historia común» y «no alcanzo a ver» no son lo mismo, y el informe
+    del 04-11 los confundió. La rama tiene que decir cuál de los dos es."""
+    r = mod.Rama(nombre="x", sin_historia_comun=True, por_clon_recortado=True)
+    assert "clon está recortado" in r.resumen()
+    assert "no es que esté vacía" in r.resumen()
+    assert not r.vacia
+    sin_recortar = mod.Rama(nombre="y", sin_historia_comun=True)
+    assert "no comparte historia" in sin_recortar.resumen()
+
+
+def test_una_rama_con_solo_versiones_viejas_no_asusta(repo):
+    """El PC reportó 22 ramas «hay que mirarlas» y casi todas eran versiones
+    viejas de archivos que ya existen. Eso es ruido, no trabajo perdido."""
+    d = _por_nombre(mod.revisar("principal", repo=repo, traer=False))
+    vieja = d["amplia-nota"]
+    assert vieja.archivos, "sí cambia archivos"
+    assert vieja.solo_versiones_viejas
+    assert vieja.archivos_que_faltan == []
+    assert "todos ya están en la principal" in vieja.resumen()
+    # La que trae algo nuevo NO se marca así.
+    nueva = d["con-nota"]
+    assert not nueva.solo_versiones_viejas
+    assert nueva.archivos_que_faltan == ["bitacora/2026-11-03_1000_nueva.md"]
+    assert "la principal no tiene" in nueva.resumen().lower()
+
+
+def test_el_informe_marca_archivo_por_archivo(repo):
+    ramas = mod.revisar("principal", repo=repo, traer=False)
+    texto = "\n".join(mod.informe(ramas, "principal", solo_con_contenido=True))
+    assert "bitacora/2026-11-03_1000_nueva.md  <- LA PRINCIPAL NO LO TIENE" in texto
+    assert "bitacora/2026-10-01_0900_vieja.md  (ya está en la principal)" in texto
+    assert "[SOLO VERSIONES VIEJAS]" in texto
+
+
+def test_BITACORA_md_no_se_fusiona_a_mano(repo):
+    """Regla de CLAUDE.md: los archivos juntados no se escriben a mano. La
+    copia de una rama vieja es la de ESE día y borraría todo lo posterior."""
+    d = _por_nombre(mod.revisar("principal", repo=repo, traer=False))
+    r = d["con-bitacora-juntada"]
+    assert r.juntados == ["BITACORA.md"]
+    assert r.documentos == [], "no puede salir como documento normal"
+    assert r.notas_nuevas == [] and r.notas_ampliadas == []
+    assert not r.vacia
+    # No cuenta como algo que haya que rescatar, ni como «versión vieja».
+    assert r.archivos_que_faltan == []
+    assert r.solo_juntados and not r.solo_versiones_viejas
+    assert "nada que rescatar" in r.resumen()
+    texto = "\n".join(mod.informe([r], "principal", solo_con_contenido=True))
+    assert "NO se fusiona a mano" in texto
+    assert "juntar_bitacora.py" in texto
+
+
+def test_el_que_hacer_avisa_de_los_juntados_y_las_viejas(repo):
+    ramas = mod.revisar("principal", repo=repo, traer=False)
+    texto = "\n".join(mod.informe(ramas, "principal", solo_con_contenido=False))
+    assert "LA PRINCIPAL NO LO TIENE" in texto
+    assert "DEVOLVERÍA el trabajo de hoy" in texto
+    assert "BITACORA.md y CHANGELOG.md NO se fusionan a mano" in texto
+
+
+def test_primero_lo_que_de_verdad_falta(repo):
+    """Lo que puede estar perdido va arriba; las versiones viejas, después."""
+    ramas = mod.revisar("principal", repo=repo, traer=False)
+    faltan = [i for i, r in enumerate(ramas) if r.archivos_que_faltan]
+    viejas = [i for i, r in enumerate(ramas) if r.solo_versiones_viejas]
+    assert max(faltan) < min(viejas), "lo que falta de verdad va primero"
