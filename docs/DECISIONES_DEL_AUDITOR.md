@@ -2043,8 +2043,15 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     especialista, cuándo volver) se escribe solo si la IA leyó la historia
     clínica; si no, se ofrece la historia con ese plan (MG-02). El motor se lo
     dice a la IA junto con lo que reclama la entidad.
+  - En ese caso tampoco se sirve la plantilla **SO-G05** del banco («ÓRDENES
+    MÉDICAS Y PRESCRIPCIÓN FACULTATIVA»). La IA la copia sin cambiarla y
+    defiende una orden aparte: con ella, el re-análisis de la #5119 del 04-11
+    salió palabra por palabra igual al del 14-10. Es la regla del 30-09: no se
+    sirve la plantilla que el motor corregiría. Lo propuso Claude, para que se
+    cumpla lo que decidió Yesid.
   *(04-11-2026 · chat · `app/services/lo_que_pide_la_entidad.py`,
-  `regla_de_la_consulta_de_control`)*
+  `regla_de_la_consulta_de_control`; `app/services/few_shot_gold.py`,
+  `por_que_la_plantilla_no_aplica`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 

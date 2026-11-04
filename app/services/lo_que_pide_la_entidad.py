@@ -640,18 +640,30 @@ _REGLA_DE_LA_CONSULTA_DE_CONTROL = (
 )
 
 
-def regla_de_la_consulta_de_control(reclamo: dict, texto_glosa: str = "") -> str:
-    """El argumento del hospital cuando la entidad pide la orden médica de una
-    consulta de control (MG-19), o «» si no es ese caso."""
+def _pide_la_orden_de_una_consulta_de_control(reclamo: dict, texto_glosa: str) -> bool:
     if not reclamo or not texto_glosa:
-        return ""
+        return False
     if not _PIDE_LA_ORDEN.search(_normalizar(reclamo.get("objeto") or "")):
-        return ""
+        return False
     from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
 
     renglon = _servicio_del_renglon_del_concepto(texto_glosa)
     servicio = renglon[1] if renglon else texto_glosa
-    if not _CONSULTA_DE_CONTROL.search(_normalizar(servicio)):
+    return bool(_CONSULTA_DE_CONTROL.search(_normalizar(servicio)))
+
+
+def es_la_orden_de_una_consulta_de_control(texto_glosa: str) -> bool:
+    """¿La entidad objeta la orden o fórmula médica de una consulta de control o
+    de seguimiento? Es el caso de MG-19."""
+    return _pide_la_orden_de_una_consulta_de_control(
+        lo_que_echa_de_menos(texto_glosa or ""), texto_glosa or ""
+    )
+
+
+def regla_de_la_consulta_de_control(reclamo: dict, texto_glosa: str = "") -> str:
+    """El argumento del hospital cuando la entidad pide la orden médica de una
+    consulta de control (MG-19), o «» si no es ese caso."""
+    if not _pide_la_orden_de_una_consulta_de_control(reclamo, texto_glosa):
         return ""
     return _REGLA_DE_LA_CONSULTA_DE_CONTROL
 

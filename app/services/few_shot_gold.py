@@ -565,6 +565,23 @@ def por_que_la_plantilla_no_aplica(
         donde = f"{texto}\n{concepto}"
         if not all(re.search(c, donde, re.IGNORECASE) for c in condiciones):
             return "contesta algo de lo que la glosa no habla"
+    # 04-11-2026 (MG-19, glosa #5119). La SO-G05 defiende una orden médica aparte
+    # («LA ORDEN MÉDICA SE ENCUENTRA INCORPORADA… FUE SUSCRITA…»), y la IA la copia
+    # sin cambiarla. En una consulta de control, para Yesid «basta con el plan de
+    # manejo de la consulta anterior»: la plantilla diría lo contrario.
+    if str(codigo_plantilla or "").strip().upper() == "SO-G05":
+        try:
+            from app.services.lo_que_pide_la_entidad import (
+                es_la_orden_de_una_consulta_de_control,
+            )
+
+            if es_la_orden_de_una_consulta_de_control(texto):
+                return (
+                    "defiende una orden médica aparte y la glosa es de una consulta de "
+                    "control: basta el plan de manejo de la consulta anterior (MG-19)"
+                )
+        except Exception:  # noqa: BLE001 — sin la regla, como antes
+            pass
     if _el_articulo_87_no_va(argumento, texto, eps):
         return "cita el art. 87 del Decreto 2423 y el CUPS tiene tarifa SOAT (DS-11, Dispensario)"
     if _cita_el_168_sin_venir_al_caso(argumento, texto, eps):

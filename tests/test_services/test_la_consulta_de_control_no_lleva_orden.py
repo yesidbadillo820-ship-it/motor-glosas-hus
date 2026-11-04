@@ -76,3 +76,33 @@ class TestCuandoNoAplica:
     def test_sin_el_texto_de_la_glosa_queda_como_antes(self):
         reclamo = lp.lo_que_echa_de_menos(_lote("39143", CONTROL, OBS_ORDEN))
         assert "PLAN DE MANEJO" not in lp.instruccion_para_la_ia(reclamo)
+
+
+class TestLaPlantillaDeLaOrdenMedica:
+    """04-11-2026, «Re-analizar con IA» en la #5119: el escrito salió palabra por
+    palabra igual al del 14-10. Era la SO-G05 del banco («ÓRDENES MÉDICAS Y
+    PRESCRIPCIÓN FACULTATIVA»), que la IA copia sin cambiarla y que defiende una
+    orden médica aparte: lo contrario de MG-19. La plantilla que el motor
+    corregiría no se sirve (regla del 30-09)."""
+
+    def _no_aplica(self, texto: str) -> str:
+        from app.services.few_shot_gold import por_que_la_plantilla_no_aplica
+
+        return por_que_la_plantilla_no_aplica("SO-G05", "SO0201", texto, "MUNDIAL", "")
+
+    def test_en_la_consulta_de_control_no_se_sirve(self):
+        assert "MG-19" in self._no_aplica(_lote("39143", CONTROL, OBS_ORDEN))
+
+    def test_con_el_renglon_de_una_linea_tampoco(self):
+        """El texto del re-análisis: el renglón en una sola línea, con « — »."""
+        texto = (
+            "SO0201 — Existe ausencia de soportes de la consulta — CUPS 39143 — "
+            + CONTROL
+            + " — Valor objetado: $ 79.100 — "
+            + OBS_ORDEN
+        ).upper()
+        assert "MG-19" in self._no_aplica(texto)
+
+    def test_en_un_procedimiento_se_sigue_sirviendo(self):
+        texto = _lote("891509", "ELECTROENCEFALOGRAMA CONVENCIONAL", OBS_ORDEN)
+        assert self._no_aplica(texto) == ""
