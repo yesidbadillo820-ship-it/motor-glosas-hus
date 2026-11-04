@@ -296,7 +296,7 @@
         "medio": "PLATAFORMA",
         "link_direccion": "https://saviasaludeps.servisoft.com.co/mercurio/index.jsp?err=1\nhttps://conexiones.saviasaludeps.com/savia/cuenta_medica/rips/carga_rips.faces",
         "credenciales": "",
-        "manual": "PLATAFORMA CONEXIONES\nUSUARIO: 900006037r01\n[clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "manual": "PLATAFORMA CONEXIONES\nUSUARIO: 900006037r01\nCONTRASEÑA: [en el archivo local de claves]",
         "medio_contacto": "",
         "nombre_contacto": "",
         "observaciones": "",
@@ -309,7 +309,7 @@
         "manual": "",
         "medio_contacto": "Cuentas.medicas@saviasaludeps.com\nruby.mazo@saviasaludeps.com\t\ndiana.gallardo@saviasaludeps.com",
         "nombre_contacto": "",
-        "observaciones": "PLATAFORMA CONEXIONES\nUSUARIO: 900006037r01\n[clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "observaciones": "PLATAFORMA CONEXIONES\nUSUARIO: 900006037r01\nCONTRASEÑA: [en el archivo local de claves]",
         "ciudad": ""
       },
       "estado_radicacion": "POR_ARMAR"
@@ -1245,7 +1245,7 @@
         "manual": "",
         "medio_contacto": "",
         "nombre_contacto": "",
-        "observaciones": "PARA RESPUESTA DE GLOSAS, SE INGRESA A LA PLATAFORMA POR LA OPCION DE \"RESPUESTA DE OBJECION PARCIAL\"\n\npara expedir certificados de agotamiento en el siguiente link y llenar los campos\nhttps://siniestrossoat.mundialseguros.com.co/CertificacionesWEBSOAT/\n\nNUEVA PLATAFORMA \nLink de la plataforma: https://predsegurosmundial.iq-online.net.co:8090/SITE/\nCorreo: radicacionhus@gmail.com\nUsuario: Hospius\n[clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "observaciones": "PARA RESPUESTA DE GLOSAS, SE INGRESA A LA PLATAFORMA POR LA OPCION DE \"RESPUESTA DE OBJECION PARCIAL\"\n\npara expedir certificados de agotamiento en el siguiente link y llenar los campos\nhttps://siniestrossoat.mundialseguros.com.co/CertificacionesWEBSOAT/\n\nNUEVA PLATAFORMA \nLink de la plataforma: https://predsegurosmundial.iq-online.net.co:8090/SITE/\nCorreo: radicacionhus@gmail.com\nUsuario: Hospius\nContraseña: [en el archivo local de claves]",
         "ciudad": ""
       },
       "estado_radicacion": "OPERATIVA"
@@ -1269,11 +1269,11 @@
       },
       "devoluciones": {
         "medio": "https://www.activa-it.net/Login.aspx",
-        "link_direccion": "USUARIO: BOL680010079201\n[clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "link_direccion": "USUARIO: BOL680010079201\nCONTRASEÑA: [en el archivo local de claves]",
         "credenciales": "",
         "manual": "",
         "medio_contacto": "",
-        "nombre_contacto": "para restablecimiento de [clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "nombre_contacto": "para restablecimiento de contraseña [en el archivo local de claves]",
         "observaciones": "",
         "ciudad": ""
       },
@@ -1347,7 +1347,7 @@
       },
       "devoluciones": {
         "medio": "PLATAFORMA",
-        "link_direccion": "https://vco.ctamedicas.com/app/\nSERVIDOR: vco.ctamedicas.com\nUSUARIO WEB : 680010079201\n[clave: ver el archivo local de credenciales] el archivo local de claves]\nUSUARIO SFTP: 900006037\n[clave: ver el archivo local de credenciales] el archivo local de claves]\n\nCOOSALUD FILEZILLA\nPUERTO: 22  URL: vco.ctamedicas.com\nUSUARIO: 900006037\n[clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "link_direccion": "https://vco.ctamedicas.com/app/\nSERVIDOR: vco.ctamedicas.com\nUSUARIO WEB : 680010079201\nCLAVE [en el archivo local de claves]\nUSUARIO SFTP: 900006037\nCLAVE [en el archivo local de claves]\n\nCOOSALUD FILEZILLA\nPUERTO: 22  URL: vco.ctamedicas.com\nUSUARIO: 900006037\nCONTRASEÑA: [en el archivo local de claves]",
         "credenciales": "",
         "manual": "",
         "medio_contacto": "",
@@ -1859,7 +1859,7 @@
         "manual": "",
         "medio_contacto": "",
         "nombre_contacto": "",
-        "observaciones": "LINK TOOLS: \nhttps://emssanarlazos.org/cas/login?service=https%3A%2F%2Femssanarlazos.org%2Fweb%2Fj_spring_cas_security_check\nUSUARIO: deror12\n[clave: ver el archivo local de credenciales] el archivo local de claves]\n\nSE DEBE HACER EL CARGUE DE RIPS Y SOPORTES POR LA PLATAFORMA Y DESPUES ENVIAR LOS SOPORTES DE LA FACTURA Y FACTURA AL CORREO radicacionfacturacion@emssanareps.co",
+        "observaciones": "LINK TOOLS: \nhttps://emssanarlazos.org/cas/login?service=https%3A%2F%2Femssanarlazos.org%2Fweb%2Fj_spring_cas_security_check\nUSUARIO: deror12\nCONTRASEÑA: [en el archivo local de claves]\n\nSE DEBE HACER EL CARGUE DE RIPS Y SOPORTES POR LA PLATAFORMA Y DESPUES ENVIAR LOS SOPORTES DE LA FACTURA Y FACTURA AL CORREO radicacionfacturacion@emssanareps.co",
         "ciudad": ""
       },
       "glosas": {
@@ -1869,7 +1869,7 @@
         "manual": "",
         "medio_contacto": "conciliacion@emssanareps.co\nmesadeayudasieps@emssanareps.co",
         "nombre_contacto": "",
-        "observaciones": "LINK ANTIGUA RESOLUCION:\nhttps://emssanarlazos.org/cas/login?service=https%3A%2F%2Femssanarlazos.org%2Fweb%2Fj_spring_cas_security_check\nUSUARIO: deror12      \n[clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "observaciones": "LINK ANTIGUA RESOLUCION:\nhttps://emssanarlazos.org/cas/login?service=https%3A%2F%2Femssanarlazos.org%2Fweb%2Fj_spring_cas_security_check\nUSUARIO: deror12      \nCONTRASEÑA: [en el archivo local de claves]",
         "ciudad": ""
       },
       "estado_radicacion": "OPERATIVA"
@@ -2249,7 +2249,7 @@
         "manual": "",
         "medio_contacto": "Dev 321-9141855 - 302-3943455 - Glosas 312-5815694",
         "nombre_contacto": "cuentasmedicas@dygconsultores.com",
-        "observaciones": "FOMAG HORUS (NUEVA PLATAFORMA)\nLINK: https://horus2.horus-health.com/\nUsuario: 1098612385@fomag.com\n[clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "observaciones": "FOMAG HORUS (NUEVA PLATAFORMA)\nLINK: https://horus2.horus-health.com/\nUsuario: 1098612385@fomag.com\nContraseña: [en el archivo local de claves]",
         "ciudad": ""
       },
       "glosas": {
@@ -2259,7 +2259,7 @@
         "manual": "",
         "medio_contacto": "",
         "nombre_contacto": "",
-        "observaciones": "CUANDO SE VAN A RADICAR MASIVA LAS GLOSAS SE DEBE TENER EN CUENTA UTILIZAR FILEZILLA PARA SUBIR LOS SOPORTES, PARA LO CUAL EL USUARIO Y LA [clave: ver el archivo local de credenciales] el archivo local de claves]\n\nFOMAG HORUS (NUEVA PLATAFORMA)\nLINK: https://horus2.horus-health.com/\nUsuario: 1098612385@fomag.com\n[clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "observaciones": "CUANDO SE VAN A RADICAR MASIVA LAS GLOSAS SE DEBE TENER EN CUENTA UTILIZAR FILEZILLA PARA SUBIR LOS SOPORTES, PARA LO CUAL EL USUARIO Y LA CLAVE [en el archivo local de claves]\n\nFOMAG HORUS (NUEVA PLATAFORMA)\nLINK: https://horus2.horus-health.com/\nUsuario: 1098612385@fomag.com\nContraseña: [en el archivo local de claves]",
         "ciudad": ""
       },
       "estado_radicacion": "OPERATIVA"
@@ -2795,7 +2795,7 @@
         "manual": "",
         "medio_contacto": "carterasoat@previsora.gov.co\noperativo.digitalizacion@consorcioprevisora.com\ncarterasoat@previsora.gov.co\ncertificadocobertura_previsora@rgc.com.co",
         "nombre_contacto": "",
-        "observaciones": "SOLO SE RADICA POR PLATAFORMA\nsolicitud de cert tope soat por activa credenciales \nlink: https://activa-it.net/Login.aspx\nusuario: prev900006037\n[clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "observaciones": "SOLO SE RADICA POR PLATAFORMA\nsolicitud de cert tope soat por activa credenciales \nlink: https://activa-it.net/Login.aspx\nusuario: prev900006037\ncontraseña: [en el archivo local de claves]",
         "ciudad": "BOGOTA"
       },
       "glosas": {
@@ -2805,7 +2805,7 @@
         "manual": "",
         "medio_contacto": "carterasoat@previsora.gov.co\noperativo.digitalizacion@consorcioprevisora.com\ncarterasoat@previsora.gov.co\ncertificadocobertura_previsora@rgc.com.co \nsoat@consorcioprevisora.com\n\nCorreo Electrónico: soat@consorcioprevisora.com  \nCelular: 313 2725868  \nLíneas fijas: 601 4059263 - 601 4059268  ext. 121",
         "nombre_contacto": "",
-        "observaciones": "En caso de presentar fallas o inconsistencias en el proceso de radicación, por favor reportar las mismas de manera inmediata a los correos electrónicos operativo.digitalizacion@consorcioprevisora.com y carterasoat@previsora.gov.co. \nPara el ingreso a la plataforma de Activa seguir el siguiente enlace \"descargar certificado agotamiento soat\"\n\nhttps://activa-it.net/Login.aspx\nUSUARIO: PREV900006037\n[clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "observaciones": "En caso de presentar fallas o inconsistencias en el proceso de radicación, por favor reportar las mismas de manera inmediata a los correos electrónicos operativo.digitalizacion@consorcioprevisora.com y carterasoat@previsora.gov.co. \nPara el ingreso a la plataforma de Activa seguir el siguiente enlace \"descargar certificado agotamiento soat\"\n\nhttps://activa-it.net/Login.aspx\nUSUARIO: PREV900006037\nCONTRASEÑA: [en el archivo local de claves]",
         "ciudad": ""
       },
       "estado_radicacion": "OPERATIVA"
@@ -3507,7 +3507,7 @@
         "manual": "",
         "medio_contacto": "",
         "nombre_contacto": "",
-        "observaciones": "Notificar al correo: maribel.garzon@nuevaeps.com.co\nVictor Manuel Romero Contreras: victor.romero@iq-online.com \nAngelica Maria Paiba Benitez: 3004245033 Angelica.paiba@iq-online.com \nGina Rivera: gina.rivera@nuevaeps.com.co \nKaren Viviana Vigoya Gomez: karen.vigoya@iq-online.com \n\nARANDA\nlink de mesa de ayuda,los que no tengan usuario enviar los siguientes datos: \nNúmero de identificación, nombre completo. correo electrónico\n\ncall center 6012541986\nnumero del call\nhttps://aranda.clientes.iq-online.net.co/usdkv8/#!/login/?tokenBranding=\nhttps://aranda.clientes.iq-online.net.co/usdkv8/#!/login/?tokenBranding=\nusuario: Neps.Johan.Fonce\n[clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "observaciones": "Notificar al correo: maribel.garzon@nuevaeps.com.co\nVictor Manuel Romero Contreras: victor.romero@iq-online.com \nAngelica Maria Paiba Benitez: 3004245033 Angelica.paiba@iq-online.com \nGina Rivera: gina.rivera@nuevaeps.com.co \nKaren Viviana Vigoya Gomez: karen.vigoya@iq-online.com \n\nARANDA\nlink de mesa de ayuda,los que no tengan usuario enviar los siguientes datos: \nNúmero de identificación, nombre completo. correo electrónico\n\ncall center 6012541986\nnumero del call\nhttps://aranda.clientes.iq-online.net.co/usdkv8/#!/login/?tokenBranding=\nhttps://aranda.clientes.iq-online.net.co/usdkv8/#!/login/?tokenBranding=\nusuario: Neps.Johan.Fonce\ncontraseña: [en el archivo local de claves]",
         "ciudad": ""
       },
       "estado_radicacion": "OPERATIVA"
@@ -4989,7 +4989,7 @@
         "manual": "",
         "medio_contacto": "",
         "nombre_contacto": "",
-        "observaciones": "para restablecimiento de [clave: ver el archivo local de credenciales] el archivo local de claves]\n\nCuando la factura no se encuentra en ningun modulo, enviar por correo la respuesta a la objecion tener en cuenta lo siguiente: \nCorreo electrónico: serviciocliente@rgc.com.co\nLínea telefónica: 601 742 7695, opción 3\nCon el fin de agilizar la atención de su requerimiento, por favor incluya en su solicitud la siguiente información:\nNombre de la entidad y/o persona de contacto.\nNIT o documento de identificación (tipo y número).\nNúmero de teléfono de contacto.\nCorreo electrónico.",
+        "observaciones": "para restablecimiento de contraseña [en el archivo local de claves]\n\nCuando la factura no se encuentra en ningun modulo, enviar por correo la respuesta a la objecion tener en cuenta lo siguiente: \nCorreo electrónico: serviciocliente@rgc.com.co\nLínea telefónica: 601 742 7695, opción 3\nCon el fin de agilizar la atención de su requerimiento, por favor incluya en su solicitud la siguiente información:\nNombre de la entidad y/o persona de contacto.\nNIT o documento de identificación (tipo y número).\nNúmero de teléfono de contacto.\nCorreo electrónico.",
         "ciudad": ""
       },
       "estado_radicacion": "OPERATIVA"
@@ -5106,7 +5106,7 @@
         "manual": "",
         "medio_contacto": "",
         "nombre_contacto": "",
-        "observaciones": "al responder la glosa ante la entidad tener en cuenta descargar el excel de la plataforma y registrar la respuesta en el mismo excel, se carga el excel y los soportes \nPARA CERTICADO DE AGOTAMIENTO EN PLATAFORMA SIS Y SI NO PUEDE AL SIGUIENTE CORREO:\ncertificadossoatsura@sis.co. \nCertificacionAgotamientoCoberturaSoat@sis.co\n\nSEGUROS DEL ESTADO VIDA la [clave: ver el archivo local de credenciales] el archivo local de claves]",
+        "observaciones": "al responder la glosa ante la entidad tener en cuenta descargar el excel de la plataforma y registrar la respuesta en el mismo excel, se carga el excel y los soportes \nPARA CERTICADO DE AGOTAMIENTO EN PLATAFORMA SIS Y SI NO PUEDE AL SIGUIENTE CORREO:\ncertificadossoatsura@sis.co. \nCertificacionAgotamientoCoberturaSoat@sis.co\n\nSEGUROS DEL ESTADO VIDA la clave [en el archivo local de claves]",
         "ciudad": ""
       },
       "estado_radicacion": "OPERATIVA"

@@ -75,18 +75,29 @@ Al revisar la radicación apareció esto en
 |---|---|
 | `usuario` con valor | **53** |
 | `contrasena` / `clave` / `credenciales` con valor | **0** |
-| Notas con la clave escrita en el texto | **15** (11 en `observaciones`, 2 en `link_direccion`, 1 en `manual`, 1 en `nombre_contacto`) |
+| Claves escritas dentro de una nota, sin tapar | **0** |
 
-El commit que la subió decía «sin claves», y es cierto para las claves. Pero la
-regla del proyecto prohíbe **también los usuarios**. Yesid: «**Quítelos ya del
-archivo**».
+El commit que la subió decía «sin claves», y era cierto. Pero la regla del
+proyecto prohíbe **también los usuarios**. Yesid: «**Quítelos ya del archivo**».
+
+**Un error de Claude, y hay que dejarlo escrito.** El primer barrido reportó
+«15 notas con la clave escrita en el texto». **Eran falsas.** Las 15 ya estaban
+tapadas por el importador del otro chat, y lo que el patrón de Claude veía era
+el propio marcador de ellos, `[en el archivo local de claves]`, que lleva la
+palabra «claves» dentro. Se le alcanzó a decir a Yesid antes de comprobarlo.
+La causa de fondo: Claude escribió **su propio patrón** en vez de usar el que
+ya existía en el repositorio (`tiene_clave_escrita` y `sin_claves`, de
+`tools/suite_cartera_hus/herramientas/importar_ficha_excel.py`). Y ese ya tenía
+su prueba, que el cambio rompió: así se destapó.
+
+La lección, otra vez la misma del día: **antes de escribir una herramienta,
+mirar si el repositorio ya la tiene.**
 
 Hecho: la ficha queda con lo que no es secreto (entidad, NIT, canal, enlace,
-teléfono, contacto) y **146 entidades completas**. Donde estaba la clave quedó
-un marcador que dice dónde buscarla. Y queda
-`tools/rescatar_usuarios_entidades.py`, que los saca del commit anterior y los
-deja en `config/entidades.credenciales.json` —el archivo local que no se
-versiona— sin escribir un solo valor en pantalla.
+teléfono, contacto) y **146 entidades completas**, y lo único que se le quitó
+son los 53 usuarios. Queda `tools/rescatar_usuarios_entidades.py`, que los saca
+del commit anterior y los deja en `config/entidades.credenciales.json` —el
+archivo local que no se versiona— sin escribir un solo valor en pantalla.
 
 **Lo que esto NO arregla, y hay que decirlo:** quitarlos del archivo de hoy
 **no los borra del historial de git**. Siguen en los commits viejos. Limpiar el

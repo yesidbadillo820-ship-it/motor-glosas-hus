@@ -1,10 +1,11 @@
 """rescatar_usuarios_entidades.py — Saca los usuarios de portal del repositorio.
 
 El 04-11-2026 se encontró que `tools/suite_cartera_hus/config/entidades.json`
-tenía **53 usuarios de portal** escritos dentro, más 15 notas donde alguien
-había escrito la clave en el texto. La regla del proyecto es clara: «Nunca
-commitear usuarios ni contraseñas». Yesid lo decidió el mismo día: «Quítelos
-ya del archivo».
+tenía **53 usuarios de portal** escritos dentro. Las claves no: ningún campo
+de clave traía valor, y las que alguien había escrito dentro de una nota ya
+estaban tapadas por el importador. La regla del proyecto, eso sí, es clara:
+«Nunca commitear usuarios ni contraseñas», y los usuarios cuentan. Yesid lo
+decidió el mismo día: «Quítelos ya del archivo».
 
 La ficha del repositorio quedó sin ellos. Este bot los **rescata** para el PC
 de cartera, leyéndolos del commit anterior, y los deja en el archivo local que

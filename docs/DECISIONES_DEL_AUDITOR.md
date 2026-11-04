@@ -515,10 +515,10 @@ decida (mandamiento 9 de `CLAUDE.md`).
   que son de solo lectura. Si el auditor pasa una ruta, se usa esa tal cual.
   *(04-11-2026 · `tools/extraer_detalle_glosas.py`)*
 - **G-43 · Ni un usuario de portal dentro del repositorio.** La ficha
-  `tools/suite_cartera_hus/config/entidades.json` tenía **53 usuarios** y 15
-  notas con la clave escrita en el texto. El commit que la subió decía «sin
-  claves», y era cierto para las claves: ningún campo de clave tenía valor.
-  Pero la regla del repo prohíbe **también los usuarios**. Él: «**Quítelos ya
+  `tools/suite_cartera_hus/config/entidades.json` tenía **53 usuarios** de
+  portal. El commit que la subió decía «sin claves», y era cierto: ningún campo
+  de clave tenía valor, y las claves escritas dentro de una nota ya estaban
+  tapadas. Pero la regla del repo prohíbe **también los usuarios**. Él: «**Quítelos ya
   del archivo**». → *Sin preguntar:* lo que sea usuario o clave sale a
   `config/entidades.credenciales.json`, que no se versiona; en la ficha queda
   un marcador. Hay una prueba que lo vigila

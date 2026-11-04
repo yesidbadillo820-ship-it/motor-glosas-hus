@@ -1,8 +1,8 @@
 """La ficha de entidades no guarda usuarios de portal.
 
 El 04-11-2026 se encontró que `tools/suite_cartera_hus/config/entidades.json`
-traía **53 usuarios de portal** escritos dentro, y 15 notas donde alguien había
-escrito la clave en el texto. El commit que la subió decía «sin claves», y era
+traía **53 usuarios de portal** escritos dentro. Claves no había: las que
+alguien escribió dentro de una nota ya estaban tapadas. El commit que la subió decía «sin claves», y era
 cierto para las claves —ningún campo de clave tenía valor— pero la regla del
 proyecto prohíbe también los usuarios.
 
@@ -13,13 +13,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import re
 import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
 FICHA = RAIZ / "tools" / "suite_cartera_hus" / "config" / "entidades.json"
 MOTOR = RAIZ / "tools" / "rescatar_usuarios_entidades.py"
+IMPORTADOR = RAIZ / "tools" / "suite_cartera_hus" / "herramientas" / "importar_ficha_excel.py"
 
 SENSIBLES = ("usuario", "contrasena", "clave", "credenciales")
 
@@ -33,6 +33,17 @@ def _modulo():
 
 
 mod = _modulo()
+
+
+def _importador():
+    spec = importlib.util.spec_from_file_location("importar_ficha_excel", IMPORTADOR)
+    m = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = m
+    spec.loader.exec_module(m)
+    return m
+
+
+imp = _importador()
 
 
 def _con_valor(nodo, encontrados=None):
@@ -56,15 +67,36 @@ class TestLaFichaNoGuardaSecretos:
         assert _con_valor(d) == [], "la ficha del repositorio no puede guardar usuarios ni claves"
 
     def test_ninguna_nota_trae_la_clave_escrita_en_el_texto(self):
-        """Había 15 celdas con «clave: …» dentro de una observación. Donde
-        estaban queda un marcador que dice dónde buscarla."""
-        texto = FICHA.read_text(encoding="utf-8")
-        escritas = [
-            m.group(0)
-            for m in re.finditer(r"(contrase\w*|clave)\s*[:=]\s*[^\"\\]{3,}", texto, re.I)
-            if "ver el archivo local" not in m.group(0)
-        ]
-        assert escritas == [], "una nota todavía trae la clave escrita"
+        """Se revisa con la MISMA función del importador, no con un patrón
+        propio.
+
+        Y aquí hubo un error de Claude que vale la pena dejar escrito: su
+        primer patrón marcó «15 notas con la clave escrita». Eran falsas: las
+        15 ya estaban tapadas por el importador, y lo que el patrón veía era el
+        propio marcador `[en el archivo local de claves]`, que lleva la palabra
+        «claves» dentro. Claves de verdad sin tapar: ninguna. Por eso esta
+        prueba usa `tiene_clave_escrita`, que es la que sabe distinguirlas.
+        """
+        d = json.loads(FICHA.read_text(encoding="utf-8"))
+        escritas = []
+
+        def mirar(nodo):
+            if isinstance(nodo, dict):
+                for k, v in nodo.items():
+                    # Las dos condiciones, igual que `TestLaFichaDelRepositorio`:
+                    # un texto YA tapado sigue trayendo la palabra «claves»,
+                    # pero volver a taparlo no lo cambia. Con una sola
+                    # condición salían 15 falsas alarmas.
+                    if isinstance(v, str) and imp.tiene_clave_escrita(v) and imp.sin_claves(v) != v:
+                        escritas.append(k)
+                    else:
+                        mirar(v)
+            elif isinstance(nodo, list):
+                for v in nodo:
+                    mirar(v)
+
+        mirar(d)
+        assert escritas == [], "una nota todavía trae la clave escrita sin tapar"
 
     def test_las_146_entidades_siguen_ahi(self):
         """Quitar los secretos no puede llevarse la ficha por delante."""
