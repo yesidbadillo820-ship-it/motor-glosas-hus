@@ -3,20 +3,27 @@
 Paso 1, Revisar: escoger entidad y mes, y ver cada factura LISTA o NO LISTA con
 el porqué. Las facturas salen del último «Informe de lo radicado en Y:». El
 trabajo vive en `app/services/radicar_facturas.py`; aquí solo se recibe y se
-responde. Sin rutas del disco ni datos de pacientes.
+responde. Sin rutas del disco de las fuentes ni datos de pacientes.
+
+Paso 2, Armar paquete: `app/services/armar_paquete.py`.
+Paso 3, Radicar: el radicador radica a mano y marca aquí lo que ya subió
+(`app/services/radicar_marcas.py`). Nada se envía.
 """
 
 from __future__ import annotations
 
-from typing import Optional
+from datetime import date
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_auditor_o_superior
+from app.database import get_db
 from app.models.db import UsuarioRecord
-from app.services import armar_paquete
+from app.services import armar_paquete, radicar_marcas
 from app.services import radicar_facturas as svc
 
 router = APIRouter(prefix="/radicar-facturas", tags=["radicar-facturas"])
@@ -178,4 +185,159 @@ def piloto(current_user: UsuarioRecord = Depends(get_auditor_o_superior)):
     try:
         return armar_paquete.armar_piloto()
     except (OSError, ValueError) as e:
+        raise HTTPException(409, str(e)) from e
+
+
+# ── Paso 3: radicar (04-11-2026, RF-10; lo propuso Claude, RF-12) ───────────
+
+
+class CanalRadicacionOut(BaseModel):
+    ficha: Optional[str] = None
+    link: str = ""
+    correo: str = ""
+    telefono: str = ""
+    contacto: str = ""
+    estado: str = ""
+
+
+class MarcaOut(BaseModel):
+    id: int
+    fecha_radicacion: Optional[str] = None
+    radicado: str = ""
+    observacion: str = ""
+    marcada_por: str = ""
+    marcada_en: Optional[str] = None
+
+
+class InformeFacturaOut(BaseModel):
+    estado: str
+    por_que: str = ""
+    f_radicacion: Optional[str] = None
+
+
+class PaqueteOut(BaseModel):
+    factura: str
+    valor: Optional[float] = None
+    f_factura: Optional[str] = None
+    armado: str
+    paquete: str
+    estado_paquete: str
+    n_archivos: int
+    revisar: list[str]
+    situacion: str
+    marca: Optional[MarcaOut] = None
+    informe: InformeFacturaOut
+
+
+class TotalesRadicarOut(BaseModel):
+    paquetes: int
+    por_radicar: int
+    marcadas: int
+    confirmadas: int
+    solo_informe: int
+    valor_por_radicar: float
+
+
+class RadicarOut(BaseModel):
+    entidad: str
+    carpeta: str
+    canal: CanalRadicacionOut
+    hay_informe: bool
+    informe_generado_en: Optional[str] = None
+    informe_confirma: bool
+    totales: TotalesRadicarOut
+    filas: list[PaqueteOut]
+    recortadas: int
+
+
+class MarcarIn(BaseModel):
+    entidad: str = Field(..., min_length=1, max_length=200)
+    facturas: list[Annotated[str, StringConstraints(min_length=1, max_length=30)]] = Field(
+        ..., min_length=1, max_length=radicar_marcas.TOPE_POR_MARCA
+    )
+    fecha_radicacion: date
+    radicado: str = Field("", max_length=120)
+    observacion: str = Field("", max_length=500)
+
+
+class FacturaMotivoOut(BaseModel):
+    factura: str
+    motivo: str
+
+
+class MarcarOut(BaseModel):
+    marcadas: list[str]
+    ya_estaban: list[FacturaMotivoOut]
+    rechazadas: list[FacturaMotivoOut]
+
+
+class QuitarIn(BaseModel):
+    motivo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
+
+
+class QuitarOut(BaseModel):
+    id: int
+    factura: str
+    quitada: bool
+
+
+def _quien(u: UsuarioRecord) -> str:
+    return u.email or u.nombre or "?"
+
+
+@router.get(
+    "/radicar",
+    response_model=RadicarOut,
+    summary="Paso 3: los paquetes armados de una entidad, por dónde se radica y lo ya radicado",
+)
+def radicar(
+    entidad: str = Query(..., min_length=1, max_length=200),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    return radicar_marcas.vista(db, entidad)
+
+
+@router.post(
+    "/radicadas",
+    response_model=MarcarOut,
+    summary="Paso 3: el radicador marca las facturas que ya subió a la entidad",
+)
+def marcar_radicadas(
+    datos: MarcarIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Solo queda en el motor: no envía nada. La marca no reemplaza al DGH ni a
+    la carpeta de la entidad en Y: (RF-07)."""
+    try:
+        return radicar_marcas.marcar(
+            db,
+            datos.entidad,
+            datos.facturas,
+            datos.fecha_radicacion,
+            datos.radicado,
+            datos.observacion,
+            _quien(current_user),
+        )
+    except radicar_marcas.MarcaInvalida as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@router.post(
+    "/radicadas/{marca_id}/quitar",
+    response_model=QuitarOut,
+    summary="Paso 3: quitar una marca de radicada (queda quién, cuándo y por qué)",
+)
+def quitar_radicada(
+    marca_id: int,
+    datos: QuitarIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    try:
+        return radicar_marcas.quitar_marca(db, marca_id, _quien(current_user), datos.motivo)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except radicar_marcas.MarcaInvalida as e:
         raise HTTPException(409, str(e)) from e

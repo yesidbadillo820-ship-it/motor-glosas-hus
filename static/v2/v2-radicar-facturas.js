@@ -13,8 +13,15 @@
    con lo del ZIP de net22 y los soportes de Y: (app/services/armar_paquete.py);
    GET /radicar-facturas/armar/estado dice cómo va y /armar/lista baja la lista
    para el radicador. POST /radicar-facturas/piloto arma la factura falsa de
-   COOSALUD (RF-04). Los pasos 3 y 4 llegan en los PR que siguen, uno por fase
-   (G-42). Nada de esta pantalla se envía a una entidad. */
+   COOSALUD (RF-04).
+   Paso 3 (fase 3): GET /radicar-facturas/radicar?entidad= dice por dónde se
+   radica (la ficha de entidades, sin usuario ni clave) y qué paquetes están
+   armados; el radicador radica a mano y marca lo que ya subió con POST
+   /radicar-facturas/radicadas (fecha, N° de radicado, nota). Quitar una marca
+   (POST /radicadas/{id}/quitar) no la borra. La marca sale «según el
+   radicador» hasta que el informe de Y: la vea radicada (RF-07)
+   (app/services/radicar_marcas.py). El paso 4 llega en el PR que sigue (G-42).
+   Nada de esta pantalla se envía a una entidad. */
 (function () {
   'use strict';
   var esc = V2.esc;
@@ -29,7 +36,13 @@
         'Primero, el piloto con la factura falsa de COOSALUD.',
       ya: true,
     },
-    { n: 3, t: 'Radicar', d: 'Por ahora la radica el radicador, a mano: el motor le deja la lista de lo armado.' },
+    {
+      n: 3,
+      t: 'Radicar',
+      d: 'El radicador radica a mano, por el canal de la ficha de entidades, y marca aquí lo que ya subió: la fecha y el número de radicado. ' +
+        'Queda «según el radicador» hasta que el informe de Y: la vea radicada.',
+      ya: true,
+    },
     { n: 4, t: 'Seguimiento', d: 'Solo en pantalla, sin correos. Mientras llega, el recorrido de cada factura está en «Radicación y plazos».' },
   ];
   var VER = [
@@ -67,8 +80,8 @@
       V2.cabeza(
         'Radicar facturas',
         'Un solo flujo para radicar ante cada entidad, por la Res. 2284 de 2023: revisar, armar el paquete, radicar y hacerle ' +
-          'seguimiento. Hoy funcionan los pasos 1 y 2: escoja entidad y mes, vea cada factura LISTA o NO LISTA con el porqué ' +
-          'y arme el paquete de las LISTAS.',
+          'seguimiento. Hoy funcionan los pasos 1, 2 y 3: escoja entidad y mes, vea cada factura LISTA o NO LISTA con el porqué, ' +
+          'arme el paquete de las LISTAS y marque las que ya radicó.',
         '<a class="btn-secondary" href="#/plazos">Radicación y plazos</a>'
       ) +
       '<section class="v2-caja" aria-label="Los cuatro pasos">' + pasosHtml() + '</section>' +
@@ -76,7 +89,9 @@
       '<div id="rf-filtros">' + V2.cargando('Leyendo las facturas del último informe de Y:…') + '</div>' +
       '<div id="rf-lista"></div></section>' +
       '<section class="v2-caja rf-revisar" aria-labelledby="rf-armar-t"><h2 class="v2-seccion-titulo" id="rf-armar-t">2. Armar paquete</h2>' +
-      '<div id="rf-armar"></div><div id="rf-armado" aria-live="polite"></div></section>';
+      '<div id="rf-armar"></div><div id="rf-armado" aria-live="polite"></div></section>' +
+      '<section class="v2-caja rf-revisar" aria-labelledby="rf-radicar-t"><h2 class="v2-seccion-titulo" id="rf-radicar-t">3. Radicar</h2>' +
+      '<div id="rf-radicar"></div><div id="rf-marcado" aria-live="polite"></div></section>';
     cargarOpciones(cont);
     pintarArmar(cont);
     api('/radicar-facturas/armar/estado')
@@ -102,6 +117,7 @@
             'Todavía no hay un informe de Y:',
             'Abra <a href="#/plazos">Radicación y plazos</a> y pulse «Actualizar el informe». Cuando termine, aquí salen las facturas que faltan por radicar.'
           );
+          cargarRadicar(cont);
           return;
         }
         if (!op.entidades.length) {
@@ -109,6 +125,7 @@
             'No hay facturas por radicar',
             'El informe del ' + esc(fechaHora(op.generado_en)) + ' no encontró facturas sin radicar en Y: ni en net22.'
           );
+          cargarRadicar(cont);
           return;
         }
         var nombres = op.entidades.map(function (e) { return e.nombre; });
@@ -136,12 +153,15 @@
             filtros[k] = this.value;
             if (k === 'ver') pintarLista(cont);
             else cargarLista(cont);
+            if (k === 'entidad') cargarRadicar(cont);
           };
         });
         cargarLista(cont);
+        cargarRadicar(cont);
       })
       .catch(function (e) {
         V2.error(caja, e, function () { cargarOpciones(cont); });
+        cargarRadicar(cont);
       });
   }
 
@@ -253,11 +273,14 @@
       });
   }
 
+  var estabaArmando = false;
+
   function seguirArmado(cont, e) {
     var caja = cont.querySelector('#rf-armado');
     if (!caja) return;
     if (esperando) clearTimeout(esperando);
     if (e.estado === 'ARMANDO') {
+      estabaArmando = true;
       caja.innerHTML = V2.cargando(e.avance || 'Armando…');
       esperando = setTimeout(function () {
         api('/radicar-facturas/armar/estado')
@@ -272,6 +295,10 @@
       return;
     }
     if (e.estado === 'LISTO' && e.resultado) caja.innerHTML = resultadoHtml(e.resultado);
+    if (e.estado === 'LISTO' && estabaArmando) {
+      estabaArmando = false;
+      cargarRadicar(cont); // lo recién armado ya se puede radicar
+    }
     var bl = caja.querySelector('#rf-lista-btn');
     if (bl) bl.onclick = function () { bajarLista(bl); };
     pintarArmar(cont);
@@ -312,6 +339,312 @@
       })
       .catch(function (e) { V2.error(caja, e); })
       .then(function () { boton.disabled = false; });
+  }
+
+  // ── Paso 3: radicar (04-11-2026, RF-10; lo propuso Claude, RF-12) ───────
+  // Lo que dice cada situación (app/services/radicar_marcas.py).
+  var SITUACION = {
+    'POR RADICAR': ['Por radicar', 'azul'],
+    'RADICADA SEGÚN EL RADICADOR': ['Radicada según el radicador', 'ambar'],
+    'RADICADA Y CONFIRMADA': ['Radicada y confirmada', 'verde'],
+    'RADICADA SEGÚN EL INFORME': ['Radicada según el informe', 'verde'],
+  };
+  // Los mismos estados de la ficha en la Suite Cartera (nucleo/registro.py).
+  var ESTADO_FICHA = {
+    OPERATIVA: ['Operativa: tiene portal de radicación', 'verde'],
+    POR_ARMAR: ['Por armar: solo correo', 'ambar'],
+    SIN_DATOS: ['Sin datos de radicación', 'rojo'],
+  };
+  var radicar = null; // lo último de GET /radicar-facturas/radicar
+
+  function cargarRadicar(cont) {
+    var caja = cont.querySelector('#rf-radicar');
+    if (!caja) return;
+    if (!filtros.entidad) {
+      radicar = null;
+      caja.innerHTML =
+        '<p class="v2-tenue">Escoja una entidad en el paso 1: aquí salen por dónde se radica, sus paquetes armados (de cualquier mes) ' +
+        'y lo que ya se radicó.</p>';
+      return;
+    }
+    var entidad = filtros.entidad;
+    caja.innerHTML = V2.cargando('Leyendo los paquetes armados de ' + entidad + '…');
+    api('/radicar-facturas/radicar?entidad=' + encodeURIComponent(entidad))
+      .then(function (d) {
+        if (entidad !== filtros.entidad) return; // cambió la entidad mientras tanto
+        radicar = d;
+        pintarRadicar(cont);
+      })
+      .catch(function (e) {
+        V2.error(caja, e, function () { cargarRadicar(cont); });
+      });
+  }
+
+  function renglones(texto) {
+    return esc(texto).replace(/\n/g, '<br>');
+  }
+
+  function canalHtml(d) {
+    var c = d.canal || {};
+    if (!c.ficha) {
+      return (
+        '<div class="rf-canal"><p><b>La ficha de entidades no tiene a ' + esc(d.entidad) + '.</b> El motor no sabe por dónde se radica: ' +
+        'búsquelo en RADICAR FACTURAS ENTIDADES antes de radicar.</p></div>'
+      );
+    }
+    var link = V2.enlaceSeguro(c.link);
+    var datos = [];
+    if (link) datos.push(['Portal', '<a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + esc(link) + '</a>']);
+    if (c.correo) datos.push(['Correo', renglones(c.correo)]);
+    if (c.contacto) datos.push(['Contacto', renglones(c.contacto)]);
+    if (c.telefono) datos.push(['Teléfono', renglones(c.telefono)]);
+    var est = ESTADO_FICHA[c.estado];
+    return (
+      '<div class="rf-canal"><h3>Por dónde se radica ante ' + esc(c.ficha) + '</h3>' +
+      (est ? '<p>' + V2.etiqueta(est[0], est[1]) + '</p>' : '') +
+      (datos.length
+        ? '<dl>' + datos.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl>'
+        : '<p>La ficha no dice por dónde se radica: búsquelo en RADICAR FACTURAS ENTIDADES.</p>') +
+      '<p class="v2-tenue">De la ficha de entidades de la Suite Cartera (RADICAR FACTURAS ENTIDADES). El usuario y la clave no salen en esta pantalla.</p></div>'
+    );
+  }
+
+  function paqueteHtml(f) {
+    var notas = (f.revisar || []).map(function (x) { return String(x).replace(/^REVISAR:\s*/, ''); });
+    return (
+      '<div>Armado el ' + V2.fechaDia(f.armado) + ' · ' + V2.num(f.n_archivos) + (f.n_archivos === 1 ? ' archivo' : ' archivos') + '</div>' +
+      (f.estado_paquete === 'REVISAR' ? V2.etiqueta('REVISAR', 'rojo') : '') +
+      (notas.length ? '<ul class="rf-motivos">' + notas.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
+    );
+  }
+
+  function radicacionHtml(f) {
+    var partes = [];
+    var m = f.marca;
+    if (m) {
+      partes.push(
+        '<div>' + V2.fechaDia(m.fecha_radicacion) + (m.radicado ? ' · N° ' + esc(m.radicado) : ' · sin N° de radicado') + '</div>' +
+          '<div class="v2-tenue">Marcó ' + esc(m.marcada_por || '—') + (m.observacion ? ' · ' + esc(m.observacion) : '') + '</div>'
+      );
+    }
+    var inf = f.informe || {};
+    if (inf.estado === 'RADICADA') {
+      partes.push(
+        '<div class="v2-tenue">El informe de Y: la ve radicada: ' + esc(inf.por_que) +
+          (inf.f_radicacion ? ' (' + V2.fechaDia(inf.f_radicacion) + ')' : '') + '.</div>'
+      );
+    } else if (m && radicar && radicar.informe_confirma) {
+      var delInforme = String(radicar.informe_generado_en || '').slice(0, 10);
+      partes.push(
+        '<div class="v2-tenue">' +
+          (delInforme > String(m.fecha_radicacion || '')
+            ? 'El informe de Y: del ' + V2.fechaDia(delInforme) + ' todavía no la ve radicada.'
+            : 'Se confirma cuando el informe de Y: se actualice y la vea radicada.') +
+          '</div>'
+      );
+    }
+    return partes.join('') || '—';
+  }
+
+  function pintarRadicar(cont) {
+    var caja = cont.querySelector('#rf-radicar');
+    var d = radicar;
+    if (!caja || !d) return;
+    var t = d.totales;
+    var fuente = 'GET /radicar-facturas/radicar · los _ARMADO.json del paso 2 y las marcas del radicador';
+    var puede = V2.puedeEditar();
+    var confirmadas = t.confirmadas + t.solo_informe;
+    var avisoInforme = !d.hay_informe
+      ? 'Sin informe de Y:, ninguna marca se puede confirmar.'
+      : !d.informe_confirma
+      ? 'El informe de Y: del ' + fechaHora(d.informe_generado_en) + ' es de antes de este paso y no confirma las marcas: actualícelo en «Radicación y plazos».'
+      : '';
+    caja.innerHTML =
+      canalHtml(d) +
+      '<div class="stat-grid">' +
+      V2.tarjeta({
+        etiqueta: 'Por radicar',
+        valor: V2.num(t.por_radicar),
+        plata: t.valor_por_radicar,
+        tono: t.por_radicar ? 'azul' : 'gris',
+        pie: 'Armadas y sin marca',
+        fuente: fuente,
+      }) +
+      V2.tarjeta({
+        etiqueta: 'Según el radicador',
+        valor: V2.num(t.marcadas),
+        tono: t.marcadas ? 'ambar' : 'gris',
+        pie: 'Marcadas: falta que el informe de Y: las vea',
+        fuente: fuente,
+      }) +
+      V2.tarjeta({
+        etiqueta: 'Confirmadas',
+        valor: V2.num(confirmadas),
+        tono: confirmadas ? 'verde' : 'gris',
+        pie: 'El informe de Y: ya las ve radicadas' + (t.solo_informe ? ' (' + V2.num(t.solo_informe) + ' sin marca)' : ''),
+        fuente: fuente + ' · el informe de Y: del ' + fechaHora(d.informe_generado_en),
+      }) +
+      '</div>' +
+      (avisoInforme ? '<p class="v2-tenue">' + esc(avisoInforme) + '</p>' : '') +
+      (t.paquetes
+        ? '<p class="v2-tenue">Los paquetes de ' + esc(d.entidad) + ' están en <code class="v2-mono">' + esc(d.carpeta) + '</code>, una carpeta por fecha de armado. ' +
+          'La marca solo queda en el motor: no envía nada.</p>' +
+          (puede && t.por_radicar
+            ? '<div class="rd-acciones rf-acciones"><button type="button" class="btn-primary" id="rf-marcar-btn" disabled>' + V2.icono('ok') +
+              '<span class="rf-marcar-txt">Marcar como radicadas las elegidas</span></button>' +
+              '<span class="v2-tenue" id="rf-elegidas">Elija en la tabla las que ya subió.</span></div>'
+            : '') +
+          '<div class="tbl-wrap" style="max-height:620px"><table class="v2-tabla v2-tabla-densa"><thead><tr>' +
+          '<th>' + (puede && t.por_radicar ? '<input type="checkbox" id="rf-todas" aria-label="Elegir todas las por radicar"/>' : '') + '</th>' +
+          '<th>Factura</th><th>Fecha de la factura</th><th class="v2-num">Valor</th><th>Paquete</th><th>Estado</th><th>Radicación</th><th></th>' +
+          '</tr></thead><tbody>' +
+          d.filas.map(function (f, i) {
+            var s = SITUACION[f.situacion] || [f.situacion, 'gris'];
+            var elegible = puede && f.situacion === 'POR RADICAR';
+            return (
+              '<tr><td>' + (elegible ? '<input type="checkbox" class="rf-elegir" value="' + esc(f.factura) + '" aria-label="Elegir ' + esc(f.factura) + '"/>' : '') +
+              '</td><td class="v2-mono">' + esc(f.factura) + '</td><td>' + V2.fechaDia(f.f_factura) + '</td><td class="v2-num">' +
+              (f.valor !== null && f.valor !== undefined ? V2.cop(f.valor) : '—') + '</td><td>' + paqueteHtml(f) + '</td><td>' +
+              V2.etiqueta(s[0], s[1]) + '</td><td>' + radicacionHtml(f) + '</td><td>' +
+              (puede && f.marca ? '<button type="button" class="btn-secondary" data-quitar="' + i + '">Quitar la marca</button>' : '') +
+              '</td></tr>'
+            );
+          }).join('') +
+          '</tbody></table></div>' +
+          (d.recortadas ? '<p class="v2-tenue">Se muestran ' + V2.num(d.filas.length) + ' de ' + V2.num(t.paquetes) + '.</p>' : '')
+        : V2.vacio(
+            'Todavía no hay paquetes armados de ' + d.entidad,
+            'Ármelos en el paso 2: se arma una carpeta por factura LISTA y aquí salen para radicarlas.'
+          ));
+    V2.pintarIconos(caja);
+    var boton = caja.querySelector('#rf-marcar-btn');
+    var casillas = Array.prototype.slice.call(caja.querySelectorAll('input.rf-elegir'));
+    function elegidas() {
+      return casillas.filter(function (x) { return x.checked; }).map(function (x) { return x.value; });
+    }
+    function alElegir() {
+      var n = elegidas().length;
+      if (!boton) return;
+      boton.disabled = !n;
+      boton.querySelector('.rf-marcar-txt').textContent =
+        n === 1 ? 'Marcar como radicada la factura elegida' : n ? 'Marcar como radicadas las ' + n + ' facturas elegidas' : 'Marcar como radicadas las elegidas';
+      caja.querySelector('#rf-elegidas').textContent = n
+        ? (n === 1 ? '1 elegida' : n + ' elegidas') + ' de ' + casillas.length + ' por radicar.'
+        : 'Elija en la tabla las que ya subió.';
+      var todas = caja.querySelector('#rf-todas');
+      if (todas) todas.checked = n === casillas.length && n > 0;
+    }
+    casillas.forEach(function (x) { x.onchange = alElegir; });
+    var todas = caja.querySelector('#rf-todas');
+    if (todas) {
+      todas.onchange = function () {
+        var si = this.checked;
+        casillas.forEach(function (x) { x.checked = si; });
+        alElegir();
+      };
+    }
+    if (boton) boton.onclick = function () { marcarElegidas(cont, elegidas()); };
+    Array.prototype.forEach.call(caja.querySelectorAll('[data-quitar]'), function (b) {
+      b.onclick = function () { quitarMarca(cont, d.filas[Number(b.getAttribute('data-quitar'))]); };
+    });
+  }
+
+  // Una ventana con su formulario (como la de la bandeja): `enviar(form)`
+  // devuelve una promesa; si falla, el error sale en la misma ventana.
+  function dialogo(titulo, cuerpo, textoBoton, enviar, peligro) {
+    var v = V2.ventana(
+      titulo,
+      '<form class="fx-form">' + cuerpo + '<div class="v2-error oculto" role="alert"></div>' +
+        '<div class="v2-ventana-pie"><button type="button" class="btn-secondary" data-cancelar>Cancelar</button>' +
+        '<button type="submit" class="' + (peligro ? 'btn-peligro' : 'btn-primary') + '">' + esc(textoBoton) + '</button></div></form>'
+    );
+    var form = v.cuerpo.querySelector('form');
+    var err = form.querySelector('.v2-error');
+    form.querySelector('[data-cancelar]').onclick = v.cerrar;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      err.classList.add('oculto');
+      var b = form.querySelector('[type="submit"]');
+      b.disabled = true;
+      Promise.resolve()
+        .then(function () { return enviar(form); })
+        .then(function () { v.cerrar(); })
+        .catch(function (ex) {
+          err.textContent = (ex && ex.message) || String(ex);
+          err.classList.remove('oculto');
+        })
+        .then(function () { b.disabled = false; });
+    });
+    return v;
+  }
+
+  function marcarElegidas(cont, facturas) {
+    if (!facturas.length || !radicar) return;
+    var n = facturas.length;
+    var hoy = V2.hoyISO();
+    var entidad = radicar.entidad;
+    dialogo(
+      n === 1 ? 'Marcar como radicada' : 'Marcar ' + n + ' facturas como radicadas',
+      '<p>' + (n === 1 ? 'La factura <b>' + esc(facturas[0]) + '</b>' : '<b>' + n + ' facturas</b>') + ' de <b>' + esc(entidad) + '</b>. ' +
+        'Solo queda en el motor: no envía nada. Sale «según el radicador» hasta que el informe de Y: la vea radicada.</p>' +
+        '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" required max="' + hoy + '" value="' + hoy + '"/></label>' +
+        '<label class="v2-campo">N° de radicado o comprobante<input name="radicado" maxlength="120" autocomplete="off" placeholder="El que dio el portal"/></label></div>' +
+        '<label class="v2-campo">Observación (opcional)<textarea name="obs" maxlength="500" placeholder="Canal, correo de confirmación…"></textarea></label>',
+      n === 1 ? 'Marcar radicada' : 'Marcar las ' + n + ' radicadas',
+      function (form) {
+        if (!form.fecha.value) throw new Error('Escriba la fecha de radicación.');
+        return api('/radicar-facturas/radicadas', {
+          method: 'POST',
+          body: {
+            entidad: entidad,
+            facturas: facturas,
+            fecha_radicacion: form.fecha.value,
+            radicado: form.radicado.value.trim(),
+            observacion: form.obs.value.trim(),
+          },
+        }).then(function (r) {
+          cont.querySelector('#rf-marcado').innerHTML = resultadoMarcarHtml(r);
+          V2.aviso(
+            r.marcadas.length === 1 ? 'Quedó marcada 1 factura como radicada.' : 'Quedaron marcadas ' + r.marcadas.length + ' facturas como radicadas.',
+            r.marcadas.length ? 'ok' : 'info'
+          );
+          cargarRadicar(cont);
+        });
+      }
+    );
+  }
+
+  function resultadoMarcarHtml(r) {
+    var otras = (r.ya_estaban || []).concat(r.rechazadas || []);
+    return (
+      '<div class="rf-resultado" role="status"><p><b>Marcadas como radicadas: ' + V2.num(r.marcadas.length) + '.</b>' +
+      (r.marcadas.length ? ' ' + esc(r.marcadas.join(', ')) + '.' : '') + '</p>' +
+      (otras.length
+        ? '<p>No se marcaron ' + V2.num(otras.length) + ':</p><ul class="rf-motivos">' +
+          otras.map(function (x) { return '<li><b>' + esc(x.factura) + '</b>: ' + esc(x.motivo) + '</li>'; }).join('') + '</ul>'
+        : '') +
+      '</div>'
+    );
+  }
+
+  function quitarMarca(cont, f) {
+    if (!f || !f.marca) return;
+    dialogo(
+      'Quitar la marca de ' + f.factura,
+      '<p>Deja de salir como radicada por el radicador. La marca no se borra: queda quién la quitó, cuándo y por qué.</p>' +
+        '<label class="v2-campo">Por qué se quita<input name="motivo" required minlength="3" maxlength="300" autocomplete="off"/></label>',
+      'Quitar la marca',
+      function (form) {
+        var motivo = form.motivo.value.trim();
+        if (motivo.length < 3) throw new Error('Escriba por qué se quita la marca.');
+        return api('/radicar-facturas/radicadas/' + f.marca.id + '/quitar', { method: 'POST', body: { motivo: motivo } }).then(function () {
+          cont.querySelector('#rf-marcado').innerHTML = '';
+          V2.aviso('Se quitó la marca de ' + f.factura + '.', 'ok');
+          cargarRadicar(cont);
+        });
+      },
+      true
+    );
   }
 
   V2.pantalla('radicar-facturas', { titulo: 'Radicar facturas', mostrar: mostrar });

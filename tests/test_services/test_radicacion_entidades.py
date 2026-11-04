@@ -54,6 +54,80 @@ class TestElCanal:
             assert not ({"usuario", "contrasena", "credenciales", "clave"} & set(c))
             assert "ECAT900006037" not in str(c)
 
+    def test_ningun_texto_de_la_ficha_nombra_un_usuario_o_una_clave(self):
+        """04-11-2026: en 8 entidades las observaciones de glosas traían
+        renglones con el usuario y la clave del portal, y salían en
+        `/radicacion/entidades`. Se revisan las 146 fichas, fuera de las
+        direcciones web («…/user/login» es una dirección, no una clave)."""
+        fichas = re_._ficha()
+        assert len(fichas) > 100
+        for f in fichas:
+            for nombre in ("canal_de", "canal_de_radicacion"):
+                canal = getattr(re_, nombre)(f["nombre"])
+                for campo, valor in canal.items():
+                    fuera = re_._RE_DIRECCION.sub(" ", str(valor or ""))
+                    assert not re_._RE_CREDENCIAL.search(fuera), (nombre, campo, f["nombre"])
+
+
+class TestSinClaves:
+    """La ficha puede traer el usuario y la clave en el mismo texto que la
+    dirección o las observaciones. Nada de eso sale. Ficha inventada."""
+
+    @pytest.fixture
+    def ficha(self, tmp_path, monkeypatch):
+        import json
+
+        archivo = tmp_path / "entidades.json"
+        archivo.write_text(
+            json.dumps(
+                {
+                    "entidades": [
+                        {
+                            "nombre": "ENTIDAD INVENTADA DE PRUEBA",
+                            "estado_radicacion": "OPERATIVA",
+                            "radicacion": {
+                                "link": "USUARIO: pepito\nhttps://pepito:x9Kq@portal.inventada.co/radicar?usuario=pepito&clave=x9Kq",
+                                "usuario": "pepito",
+                                "contrasena": "x9Kq",
+                                "correo": "radicacion@inventada.co",
+                                "contacto": "Ana Pérez\nClave del portal: x9Kq",
+                                "telefono": "6076000000",
+                            },
+                            "glosas": {
+                                "medio": "PLATAFORMA",
+                                "link_direccion": "https://glosas.inventada.co/user/login\nUSUARIO WEB : pepito\nCONTRASEÑA: x9Kq",
+                                "medio_contacto": "glosas@inventada.co",
+                                "observaciones": "Se responde en 15 días.\nuser: pepito / pass: x9Kq",
+                                "credenciales": "pepito x9Kq",
+                            },
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(re_, "FICHA", archivo)
+        re_._ficha.cache_clear()
+        yield
+        re_._ficha.cache_clear()
+
+    def test_el_canal_de_glosas(self, ficha):
+        c = re_.canal_de("ENTIDAD INVENTADA DE PRUEBA")
+        assert "pepito" not in str(c) and "x9Kq" not in str(c)
+        assert c["direccion"] == "https://glosas.inventada.co/user/login"
+        assert c["observaciones"] == "Se responde en 15 días."
+
+    def test_el_canal_de_radicacion(self, ficha):
+        c = re_.canal_de_radicacion("ENTIDAD INVENTADA DE PRUEBA")
+        assert "pepito" not in str(c) and "x9Kq" not in str(c)
+        assert c["link"] == "https://portal.inventada.co/radicar"
+        assert c["contacto"] == "Ana Pérez"
+        assert c["correo"] == "radicacion@inventada.co" and c["estado"] == "OPERATIVA"
+
+    def test_sin_ficha(self, ficha):
+        c = re_.canal_de_radicacion("NADIE QUE EXISTA EN NINGUNA PARTE")
+        assert c["ficha"] is None and c["link"] == ""
+
 
 @pytest.fixture
 def db():

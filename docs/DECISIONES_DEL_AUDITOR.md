@@ -3545,6 +3545,12 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     `entidades.credenciales.json`, que la Suite une al abrir. Los usuarios siguen
     como estaban.
   - Lo de las claves escritas dentro del texto lo propuso Claude.
+  - *04-11-2026, fase 3:* las observaciones de glosas de la ficha traían 6
+    renglones con un usuario de portal escrito y 9 con el aviso de la clave (ya
+    sin la clave). Salían en `/radicacion/entidades` (R1), que dice «nunca
+    usuarios ni claves». Desde la fase 3 el motor quita esos renglones de todo
+    lo que muestra de la ficha en pantalla. La ficha no cambia: los usuarios se
+    quedan ahí, como dice RF-02.
 - **RF-03 · Dónde deja Facturación los soportes antes de radicar.** Sobre P-166,
   Yesid, 04-11-2026: «Antes de radicar, Facturación deja los soportes clínicos
   (HEV, EPI, PDX) en esta ruta».
@@ -3680,6 +3686,27 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - una factura en «Con inconvenientes» sale **NO LISTA: le falta un soporte
     médico**;
   - estar en cualquiera de esas cinco carpetas nunca la vuelve radicada.
+- **RF-12 · El paso 3, Radicar: lo que deja el radicador.** *04-11-2026, fase 3.
+  Lo propuso Claude,* sobre RF-10 («El radicador a mano por ahora, que el motor
+  arme la lista»):
+  - **Por dónde se radica:** la pantalla muestra el bloque «radicación» de la
+    ficha de entidades: el portal, el correo, el contacto, el teléfono y su
+    estado (Operativa, Por armar o Sin datos, como en la Suite). Nunca el
+    usuario ni la clave.
+  - **Qué se marca:** solo una factura con paquete armado de esa entidad (paso
+    2), con:
+    - la fecha de radicación, que no puede ser de mañana ni de antes de la
+      factura;
+    - el número de radicado o comprobante, que no es obligatorio;
+    - una nota.
+  - **La marca es la palabra del radicador.** No reemplaza al DGH ni a la
+    carpeta de la entidad en Y: (RF-07). Sale «Radicada según el radicador»
+    hasta que el informe de Y: la vea radicada; entonces sale «Radicada y
+    confirmada». Para eso, el informe guarda desde ahora también las facturas
+    que ya ve radicadas, con su porqué.
+  - **Quitar una marca no la borra:** queda quién, cuándo y por qué. Una
+    factura tiene una sola marca viva a la vez.
+  - **No se envía nada,** ni a la entidad ni por correo (RF-10).
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 

@@ -764,9 +764,19 @@ body.dark .rd-morado { --rd-color: #c4b5fd; }
 .rf-resultado { padding: 10px 12px; border-radius: var(--r); background: var(--bg-subtle); line-height: 1.5; }
 .rf-resultado p { margin: 0 0 4px; }
 .rf-motivos li + li { margin-top: 2px; }
+/* 04-11-2026 (paso 3, RF-12): por dónde se radica la factura, de la ficha de entidades. */
+.rf-canal { border: 1px solid var(--border); border-radius: var(--r); padding: 10px 12px; margin-bottom: 12px; }
+.rf-canal h3 { margin: 0 0 6px; font-size: .95rem; font-weight: 600; }
+.rf-canal p { margin: 0 0 6px; font-size: .88rem; line-height: 1.45; }
+.rf-canal dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 6px; font-size: .88rem; }
+.rf-canal dt { font-weight: 600; color: var(--text2); }
+.rf-canal dd { margin: 0; overflow-wrap: anywhere; }
+.rf-acciones { align-items: center; margin-top: 4px; }
 @media (max-width: 760px) {
   .rf-pasos { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .rf-pasos .rd-paso + .rd-paso::before { content: none; }
+  .rf-canal dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rf-canal dd { margin-bottom: 6px; }
 }
 .rd-codigos { display: flex; flex-wrap: wrap; gap: 6px; }
 .rd-codigo { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: .82rem; padding: 2px 6px 2px 2px; border-radius: var(--r-sm); background: var(--bg-subtle); }
