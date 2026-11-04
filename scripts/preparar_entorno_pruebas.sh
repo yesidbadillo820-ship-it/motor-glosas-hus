@@ -16,9 +16,14 @@ echo "== LibreOffice (Writer, Calc, Draw, Impress) =="
 # Ahí `soffice` arranca y la conversión falla con «source file could not be
 # loaded», que parece un archivo dañado y no lo es.
 #
-# Se MIRA antes de instalar. Los runners de GitHub ya traen LibreOffice
-# completo: correr apt-get igual serían dos minutos por cada corrida del CI
-# y una dependencia más de la red que se puede caer sin que nada esté mal.
+# Se MIRA antes de instalar: apt-get depende de la red, que se puede caer sin
+# que nada esté mal, y en un contenedor de desarrollo LibreOffice puede estar
+# ya completo.
+#
+# El runner de GitHub NO lo trae completo. Aquí decía que sí, y no era cierto:
+# en los registros del CI, la imagen ubuntu-24.04 (14-09-2026) y la
+# ubuntu-26.04 (04-11-2026) dicen las dos «Faltan módulos: instalando…». En
+# el CI se instala en cada corrida, y tarda entre 20 y 45 segundos por máquina.
 falta_lo() {
   python - <<'PYCHK'
 import sys
@@ -31,14 +36,41 @@ sys.exit(0 if (not office_tools.hay_libreoffice() or office_tools.modulos_libreo
 PYCHK
 }
 
+# Un aviso que se vea. En GitHub queda además en el resumen de la corrida
+# (en amarillo, no en rojo), para que no se pierda dentro del registro.
+avisar() {
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    echo "::warning title=Preparar herramientas de prueba::$*"
+  else
+    echo "   AVISO: $*"
+  fi
+}
+
 if falta_lo; then
   if command -v apt-get >/dev/null 2>&1; then
     echo "   Faltan módulos: instalando…"
     SUDO=""
     [ "$(id -u)" -ne 0 ] && SUDO="sudo"
-    $SUDO apt-get update -qq
-    $SUDO apt-get install -y --no-install-recommends \
-      libreoffice-writer libreoffice-calc libreoffice-draw libreoffice-impress
+    # 04-11-2026: UNA FUENTE AJENA QUE FALLA NO TUMBA EL PASO. El runner trae
+    # fuentes de paquetes que no son de Ubuntu, como la de Microsoft. Ese día
+    # packages.microsoft.com le contestó 403 a una de las cuatro máquinas del
+    # PR #1069: `apt-get update` terminó en 100 y, con `set -e`, el job se
+    # cayó sin correr una sola prueba, aunque las fuentes de Ubuntu —de donde
+    # sale LibreOffice— sí habían bajado. Las otras tres máquinas de la misma
+    # corrida instalaron sin problema.
+    #
+    # Por eso un error de `apt-get update` es un aviso y no un fallo. Lo que
+    # decide es si LibreOffice quedó completo, y eso lo mira la «Comprobación»
+    # del final: si no quedó, el paso sale en rojo y dice qué falta. No se
+    # borra la fuente de Microsoft: hoy falló esa y mañana puede ser otra, y
+    # en un contenedor de desarrollo no se tocan las fuentes de quien trabaja.
+    if ! $SUDO apt-get update -qq; then
+      avisar "apt-get update terminó con error: alguna fuente de paquetes no respondió (cuál, en las líneas de arriba). Se sigue con las que sí bajaron: LibreOffice sale de las de Ubuntu."
+    fi
+    if ! $SUDO apt-get install -y --no-install-recommends \
+      libreoffice-writer libreoffice-calc libreoffice-draw libreoffice-impress; then
+      echo "   apt-get no pudo instalar LibreOffice (el motivo, arriba). La comprobación del final dice qué falta."
+    fi
   else
     echo "   FALTAN módulos de LibreOffice y no hay apt-get para instalarlos."
     echo "   En Windows: reinstale LibreOffice con la instalación completa."
