@@ -283,6 +283,7 @@
         : '') +
       devolucionesDeGlosa(d.devoluciones_con_causal_de_glosa) +
       '</div></div>' +
+      recorridoCompleto(d.recorrido) +
       pendienteDeRadicar(d.pendientes) +
       '<div class="rd-grupos"><div class="v2-cal-vistas" role="tablist" id="rd-pestanas">' +
       GRUPOS_RD.map(function (g, i) {
@@ -290,6 +291,48 @@
       }).join('') +
       '</div><div id="rd-tabla"></div></div>'
     );
+  }
+  // 04-11-2026, Yesid (RF-01): «unifica el recorrido completo de la factura
+  // (expedida, en Y:, radicada, glosada/devuelta/ratificada)». Las facturas
+  // expedidas de net22 y en qué paso va cada una (informe_radicacion_y.py,
+  // `_recorrido`).
+  function recorridoCompleto(r) {
+    var cab = '<div class="rd-bloque rd-pendiente"><h3>El recorrido de las facturas expedidas (net22)</h3>';
+    if (!r) {
+      return cab + '<p class="v2-tenue">Este informe se armó antes de que el motor leyera net22: presione «Actualizar el informe».</p></div>';
+    }
+    if (!r.leida) {
+      return cab + '<p class="v2-tenue">No se leyó net22: ' + esc(r.motivo || '') + '</p></div>';
+    }
+    var pasos = [
+      ['Expedidas', r.expedidas, 'en net22 (' + esc((r.meses || []).join(', ')) + ')'],
+      ['Llegaron a Y:', r.llegaron_a_y, pctDe(r.llegaron_a_y, r.expedidas) + ' de las expedidas'],
+      ['Radicadas', r.radicadas, pctDe(r.radicadas, r.expedidas) + ' de las expedidas'],
+      ['Pendientes en Y:', r.pendientes, 'en la carpeta de Facturación, sin radicar'],
+      ['Sin llegar a Y:', r.sin_llegar, 'Facturación no ha dejado los soportes'],
+    ];
+    return cab +
+      '<ol class="rd-camino" aria-label="El recorrido de las facturas expedidas">' +
+      pasos.map(function (p) {
+        return '<li class="rd-paso rd-azul"><span class="rd-paso-k">' + p[0] + '</span><b class="rd-paso-n">' + V2.num(p[1]) + '</b><small>' + p[2] + '</small></li>';
+      }).join('') + '</ol>' +
+      '<p>De las expedidas: <b>' + V2.num(r.glosadas) + '</b> glosadas · <b>' + V2.num(r.ratificadas) + '</b> ratificadas · <b>' +
+      V2.num(r.devueltas) + '</b> devueltas. Valor expedido (XML): <b>' + V2.cop(r.valor) + '</b>.</p>' +
+      (r.faltan_en_net22 && r.faltan_en_net22.length
+        ? '<p class="v2-tenue">Les falta en net22: ' + r.faltan_en_net22.map(function (f) {
+            return esc(f.que) + ' (' + V2.num(f.facturas) + ')';
+          }).join(' · ') + '.</p>'
+        : '') +
+      '<div class="tbl-wrap" style="max-height:360px"><table class="v2-tabla v2-tabla-densa"><thead><tr><th>Entidad (por NIT)</th>' +
+      '<th class="v2-num">Expedidas</th><th class="v2-num">Llegaron a Y:</th><th class="v2-num">Radicadas</th><th class="v2-num">Pendientes</th>' +
+      '<th class="v2-num">Sin llegar</th><th class="v2-num">Glosadas</th><th class="v2-num">Devueltas</th></tr></thead><tbody>' +
+      r.por_entidad.map(function (e) {
+        return '<tr><td>' + esc(e.nombre) + '</td><td class="v2-num">' + V2.num(e.expedidas) + '</td><td class="v2-num">' + V2.num(e.llegaron_a_y) +
+          '</td><td class="v2-num">' + V2.num(e.radicadas) + '</td><td class="v2-num">' + V2.num(e.pendientes) + '</td><td class="v2-num">' +
+          V2.num(e.sin_llegar) + '</td><td class="v2-num">' + V2.num(e.glosadas) + '</td><td class="v2-num">' + V2.num(e.devueltas) + '</td></tr>';
+      }).join('') +
+      '</tbody></table></div>' +
+      '<p class="v2-tenue">La entidad sale del XML de cada factura y se cruza por NIT con la ficha de entidades. Factura por factura, en la hoja RECORRIDO del Excel.</p></div>';
   }
   // 04-11-2026: por el Anexo Técnico No. 3 de la Res. 2284 las causales de
   // devolución son taxativas; una «devolución» con causal de glosa va aparte.
