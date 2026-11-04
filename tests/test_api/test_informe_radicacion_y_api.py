@@ -112,6 +112,10 @@ def test_arranca_avisa_y_se_descarga(entorno):
                 e["resumen"]
             )
             assert e["archivo"].startswith("INFORME_RADICACION_Y_")
+            # 04-11-2026 (RF-10): el mismo informe deja listo el paso «Revisar»
+            # de «Radicar facturas». La única factura está radicada: no entra.
+            op = c.get("/radicar-facturas/opciones").json()
+            assert op["hay_informe"] is True and op["entidades"] == []
 
             r = c.get("/radicacion-y/descargar")
             assert r.status_code == 200

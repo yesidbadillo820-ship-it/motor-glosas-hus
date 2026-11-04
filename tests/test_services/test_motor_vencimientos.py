@@ -97,7 +97,16 @@ class TestUmbralesConfigurables:
         monkeypatch.setenv("VENCIMIENTOS_DIAS_ALTA", "5")
         monkeypatch.setenv("VENCIMIENTOS_DIAS_CRITICA", "10")
         u = Umbrales.desde_entorno()
-        assert (u.preventivo, u.alta, u.critica) == (10, 5, 2)
+        assert (u.preventivo, u.alta, u.critica) == (10, 5, 3)
+
+    def test_por_defecto_la_critica_es_a_tres_dias(self, monkeypatch):
+        """04-11-2026, PN-24. Yesid: «Todo a 3 días para tener un mejor margen de
+        maniobra». Antes Vencimientos tenía 2 y «Lo urgente de hoy», 3."""
+        for nombre in ("PREVENTIVO", "ALTA", "CRITICA"):
+            monkeypatch.delenv(f"VENCIMIENTOS_DIAS_{nombre}", raising=False)
+        u = Umbrales.desde_entorno()
+        assert (u.preventivo, u.alta, u.critica) == (10, 5, 3)
+        assert Umbrales() == u
 
     def test_valor_ilegible_cae_al_defecto(self, monkeypatch):
         monkeypatch.setenv("VENCIMIENTOS_DIAS_ALTA", "cinco")

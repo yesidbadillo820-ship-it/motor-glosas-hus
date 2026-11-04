@@ -1813,9 +1813,11 @@ def glosas_vencen_24h(
     # hace al menos (plazo − 1) días de calendario.
     from sqlalchemy import and_, or_
 
-    from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
     from app.services.motor_vencimientos import ESTADOS_CERRADOS
-    from app.services.vencimiento_dinamico import dias_vivos
+
+    # 04-11-2026 (PN-24): el plazo es el del hospital para contestar (15 días),
+    # no el de la extemporaneidad de la entidad (20).
+    from app.services.vencimiento_dinamico import DIAS_HABILES_PARA_CONTESTAR, dias_vivos
 
     # Revisión en contra del 24-10-2026: con el plazo vivo, toda glosa ya
     # contestada de más de unas cuatro semanas daba 0 días y entraba al aviso
@@ -1825,7 +1827,7 @@ def glosas_vencen_24h(
     # hospital (radicada en la EPS, parcialmente aceptada). Se descarta en la
     # base, para no cargar todas las respondidas.
     cerrados = sorted(set(terminales) | _CERRADOS_EN_LA_BANDEJA | ESTADOS_CERRADOS)
-    hace = datetime.now(timezone.utc).date() - timedelta(days=DIAS_HABILES_LIMITE_EXTEMPORANEA - 1)
+    hace = datetime.now(timezone.utc).date() - timedelta(days=DIAS_HABILES_PARA_CONTESTAR - 1)
     hace_dt = datetime(hace.year, hace.month, hace.day)
     base_q = db.query(GlosaRecord).filter(
         or_(GlosaRecord.estado.is_(None), GlosaRecord.estado.notin_(cerrados)),

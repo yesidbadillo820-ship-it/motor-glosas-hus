@@ -1190,9 +1190,20 @@ def _dias_habiles(desde: Optional[date], hasta: Optional[date]) -> Optional[int]
 ESTADO_RADICADA = "RADICADA"
 ESTADO_PENDIENTE = "PENDIENTE"
 ESTADO_FUERA_DE_CARPETAS = "FUERA DE LAS CARPETAS DE MES"
+# RF-11, Yesid 04-11-2026: «"Con inconvenientes" significa que le falta un
+# soporte médico, NO cambia el estado a radicada». Es una carpeta de la raíz de
+# Y:, al lado de las de mes.
+ESTADO_CON_INCONVENIENTES = "CON INCONVENIENTES"
+_RE_CON_INCONVENIENTES = re.compile(r"^\s*con\s+inconvenientes\b", re.IGNORECASE)
 LISTA_PARA_RADICAR = "LISTA PARA RADICAR"
+FALTA_SOPORTE_MEDICO = "LE FALTA UN SOPORTE MÉDICO (está en «Con inconvenientes»)"
 # «OK» después del número del envío: «ENV-231356-OK-C-DGH», «ENV-233845-OKDGH».
 _RE_ENVIO_OK = re.compile(r"\d\D*OK", re.IGNORECASE)
+
+
+def esta_con_inconvenientes(u: "Ubicacion") -> bool:
+    """¿Está en la carpeta «Con inconvenientes» de la raíz de Y:? (RF-11)."""
+    return bool(_RE_CON_INCONVENIENTES.match(_sin_tildes(u.raiz_carpeta or "")))
 
 
 def estado_de_radicacion(ubicaciones: Iterable[Ubicacion], dgh: Optional[dict]) -> tuple[str, str]:
@@ -1204,21 +1215,33 @@ def estado_de_radicacion(ubicaciones: Iterable[Ubicacion], dgh: Optional[dict]) 
         return ESTADO_RADICADA, "está en la carpeta de la entidad"
     if any(u.envio and _RE_ENVIO_OK.search(u.envio) for u in ubicaciones):
         return ESTADO_RADICADA, "el envío dice «OK»"
+    # RF-11: antes que «pendiente», porque dice qué le falta.
+    if any(esta_con_inconvenientes(u) for u in ubicaciones):
+        return (
+            ESTADO_CON_INCONVENIENTES,
+            "está en «Con inconvenientes»: le falta un soporte médico (RF-11), y el DGH no "
+            "tiene la fecha de radicación",
+        )
     if any(u.zona == "FACTURACION" for u in ubicaciones):
         return (
             ESTADO_PENDIENTE,
             "solo está en la carpeta de Facturación: el envío no dice «OK» y el DGH no "
             "tiene la fecha de radicación",
         )
+    donde = sorted({u.raiz_carpeta for u in ubicaciones if u.raiz_carpeta})
     return (
         ESTADO_FUERA_DE_CARPETAS,
-        "no está en ninguna carpeta de mes (por ejemplo, «Con inconvenientes») y el DGH no "
-        "tiene la fecha de radicación",
+        "no está en ninguna carpeta de mes"
+        + (f"; está en «{'», «'.join(donde)}», que es de manejo interno (RF-11)" if donde else "")
+        + ", y el DGH no tiene la fecha de radicación",
     )
 
 
 def veredicto_antes_de_radicar(
-    dias_desde_factura: Optional[int], faltan: str, n_no_cumple: int
+    dias_desde_factura: Optional[int],
+    faltan: str,
+    n_no_cumple: int,
+    con_inconvenientes: bool = False,
 ) -> str:
     """Lo que se le ve a una factura pendiente antes de radicarla.
 
@@ -1227,8 +1250,11 @@ def veredicto_antes_de_radicar(
     la DE56: los soportes radicados después de 22 días hábiles desde la
     expedición de la factura. Lo demás (el XML, el RIPS y el CUV, y los nombres
     del Anexo Técnico 2) no es causal de devolución, pero la entidad lo glosa.
+
+    `con_inconvenientes` (RF-11): está en «Con inconvenientes», que quiere decir
+    que le falta un soporte médico. Va primero.
     """
-    partes = []
+    partes = [FALTA_SOPORTE_MEDICO] if con_inconvenientes else []
     if dias_desde_factura is not None and dias_desde_factura > PLAZO_DIAS_HABILES:
         partes.append(
             f"PASARON {dias_desde_factura} DÍAS HÁBILES DESDE LA FACTURA: la entidad la puede "
@@ -1597,7 +1623,10 @@ def armar_informe(
         )
         entidad_carpeta = nombre_entidad.get(clave_entidad(u.entidad or ""), u.entidad or "")
         estado_rad, por_que_estado = estado_de_radicacion(f.ubicaciones, d)
-        pendiente = estado_rad == ESTADO_PENDIENTE
+        # Lo que falta radicar: la pendiente de Facturación y la que está en «Con
+        # inconvenientes» (RF-11, 04-11-2026), que tampoco está radicada.
+        con_inconvenientes = estado_rad == ESTADO_CON_INCONVENIENTES
+        pendiente = estado_rad == ESTADO_PENDIENTE or con_inconvenientes
         dias_desde_factura = (
             _dias_habiles(d["f_factura"], hoy) if pendiente and d and d["f_factura"] else None
         )
@@ -1638,6 +1667,7 @@ def armar_informe(
                         dias_desde_factura,
                         ", ".join(faltan),
                         sum(1 for r in revisiones if r.estado == ESTADO_NO_CUMPLE),
+                        con_inconvenientes,
                     )
                     if pendiente
                     else ""
@@ -1725,13 +1755,16 @@ def armar_informe(
         x.update(_campos_de_net22(n, bool(meta_net22.get("leida"))))
         # La DE56 de una pendiente sin la fecha del DGH: la de expedición del XML.
         if (
-            x["estado_radicacion"] == ESTADO_PENDIENTE
+            x["estado_radicacion"] in (ESTADO_PENDIENTE, ESTADO_CON_INCONVENIENTES)
             and x["dias_desde_factura"] is None
             and x["f_expedicion"]
         ):
             x["dias_desde_factura"] = _dias_habiles(x["f_expedicion"], hoy)
             x["veredicto"] = veredicto_antes_de_radicar(
-                x["dias_desde_factura"], x["faltan"], x["n_no_cumple"]
+                x["dias_desde_factura"],
+                x["faltan"],
+                x["n_no_cumple"],
+                x["estado_radicacion"] == ESTADO_CON_INCONVENIENTES,
             )
     claves_en_y = {clave_factura(x["factura"]) for x in filas_facturas}
     sin_llegar_a_y = [
@@ -2141,6 +2174,13 @@ def para_la_pantalla(datos: dict) -> dict:
             1
             for x in datos.get("fuera_del_periodo", [])
             if x.get("estado_radicacion") == ESTADO_FUERA_DE_CARPETAS
+        ),
+        # RF-11 (04-11-2026): las de «Con inconvenientes», a las que les falta
+        # un soporte médico. Tampoco están radicadas.
+        "con_inconvenientes": sum(
+            1
+            for x in datos["facturas"] + datos.get("fuera_del_periodo", [])
+            if x.get("estado_radicacion") == ESTADO_CON_INCONVENIENTES
         ),
         "por_entidad": sorted(
             ({"nombre": k, **resumen_pendientes(v)} for k, v in por_entidad_pend.items()),
@@ -3242,6 +3282,14 @@ def generar(
         guardar_pantalla(datos)
     except (OSError, ValueError, TypeError):
         logger.exception("[INFORME Y] no se pudieron guardar las cifras de la pantalla")
+    # El paso «Revisar» de «Radicar facturas» (04-11-2026, RF-10): las que faltan
+    # por radicar, con su LISTA / NO LISTA, salen de este mismo informe.
+    try:
+        from app.services import radicar_facturas
+
+        radicar_facturas.guardar(datos)
+    except (OSError, ValueError, TypeError):
+        logger.exception("[INFORME Y] no se pudieron guardar las facturas por radicar")
     _guardar_solo_los_ultimos(10)
     return ruta, datos["resumen"]
 

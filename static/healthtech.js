@@ -65,7 +65,9 @@
      plazo agotado. Rojo estricto ≤ 3 días hábiles (incluye HOY y las
      vencidas), ámbar 4-7, verde tenue > 7. El ancho se recorta SIEMPRE
      a [0,100]: días 0, negativos o basura no rompen la caja. */
-  HT.LIMITE_DIAS_HABILES = 20;
+  /* 04-11-2026 (PN-24): el plazo para contestar es de 15 días hábiles (antes
+     20); la barra llena son esos 15. */
+  HT.LIMITE_DIAS_HABILES = 15;
 
   HT.nivelVencimiento = function (dias) {
     var d = Number(dias);

@@ -37,15 +37,31 @@ def _feriado_entre_semana_2026() -> date:
     pytest.skip("FERIADOS_CO no trae festivos 2026 entre semana")
 
 
+class TestElPlazoEsDeQuinceDias:
+    """04-11-2026, PN-24. Yesid, sobre P-95: «15 días para todas, así
+    estandarizamos y nos curamos en salud». Antes se contaban 20, los de la
+    extemporaneidad de la glosa de la entidad, que es otra cuenta y no cambia."""
+
+    def test_el_plazo_para_contestar_es_de_quince_dias(self):
+        from app.services.vencimiento_dinamico import DIAS_HABILES_PARA_CONTESTAR
+
+        assert DIAS_HABILES_PARA_CONTESTAR == 15
+
+    def test_la_extemporaneidad_de_la_entidad_sigue_en_veinte(self):
+        from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
+
+        assert DIAS_HABILES_LIMITE_EXTEMPORANEA == 20
+
+
 class TestElRelojCorreSolo:
     def test_el_mismo_dia_no_consume_plazo(self):
         hoy = date(2026, 9, 3)  # jueves
-        assert dias_restantes_hoy(hoy, hoy=hoy) == 20
+        assert dias_restantes_hoy(hoy, hoy=hoy) == 15
 
     def test_cada_dia_habil_consume_uno(self):
         base = date(2026, 9, 1)  # martes
-        assert dias_restantes_hoy(base, hoy=date(2026, 9, 2)) == 19
-        assert dias_restantes_hoy(base, hoy=date(2026, 9, 4)) == 17
+        assert dias_restantes_hoy(base, hoy=date(2026, 9, 2)) == 14
+        assert dias_restantes_hoy(base, hoy=date(2026, 9, 4)) == 12
 
     def test_el_fin_de_semana_no_consume(self):
         base = date(2026, 9, 4)  # viernes
@@ -63,11 +79,12 @@ class TestElRelojCorreSolo:
             vispera, hoy=vispera
         ), "un festivo de FERIADOS_CO no puede descontar plazo"
 
-    def test_el_dia_veinte_es_el_ultimo_y_todavia_no_vence(self):
-        """El plazo es de 20 días hábiles y el día 20 todavía se contesta a
-        tiempo: la misma cuenta de la extemporaneidad del motor (`> 20`)."""
+    def test_el_dia_quince_es_el_ultimo_y_todavia_no_vence(self):
+        """El plazo es de 15 días hábiles (PN-24) y el día 15 todavía se
+        contesta a tiempo: «dentro de» el plazo, como cuenta el motor la
+        extemporaneidad (`dias > plazo`)."""
         base = date(2026, 9, 1)  # martes; septiembre de 2026 no tiene festivos
-        assert dias_restantes_hoy(base, hoy=date(2026, 9, 29)) == 0
+        assert dias_restantes_hoy(base, hoy=date(2026, 9, 22)) == 0
 
     def test_pasado_el_plazo_baja_de_cero(self):
         """04-11-2026, «Vencidas» siempre en 0. El conteo se topaba en 0, y
@@ -75,8 +92,8 @@ class TestElRelojCorreSolo:
         crítico («Vencidas 0», «Críticas 3.903»). Ahora el número dice cuántos
         días hábiles lleva vencida."""
         base = date(2026, 9, 1)
-        assert dias_restantes_hoy(base, hoy=date(2026, 9, 30)) == -1
-        assert dias_restantes_hoy(base, hoy=date(2026, 10, 2)) == -3
+        assert dias_restantes_hoy(base, hoy=date(2026, 9, 23)) == -1
+        assert dias_restantes_hoy(base, hoy=date(2026, 9, 25)) == -3
         assert dias_restantes_hoy(date(2026, 1, 5), hoy=date(2026, 6, 1)) < -50
 
     def test_sin_fecha_no_se_inventa_plazo(self):
@@ -104,7 +121,7 @@ class TestLaBaseDelCalculo:
             fecha_recepcion=datetime(2026, 10, 15),
         )
         assert dias_restantes_de(g, hoy=hoy) == dias_restantes_hoy(date(2026, 10, 15), hoy=hoy)
-        assert dias_restantes_de(g, hoy=hoy) == 17
+        assert dias_restantes_de(g, hoy=hoy) == 12  # 15 días (PN-24) menos 3 hábiles
 
     def test_sin_radicacion_usa_la_recepcion(self):
         hoy = date(2026, 9, 10)
@@ -132,11 +149,12 @@ class TestQueVaEnRojo:
 
     def test_el_umbral_es_el_de_la_tabla_del_area(self, monkeypatch):
         """30-10-2026: una sola regla con Vencimientos (Yesid: «deben salir de
-        una sola regla»). Antes este módulo tenía el suyo, 3 días."""
+        una sola regla»). Antes este módulo tenía el suyo, 3 días. Desde el
+        04-11-2026 la tabla del área también es de 3 (PN-24)."""
         monkeypatch.delenv("VENCIMIENTOS_DIAS_CRITICA", raising=False)
-        assert umbral_critico() == 2
-        monkeypatch.setenv("VENCIMIENTOS_DIAS_CRITICA", "3")
         assert umbral_critico() == 3
+        monkeypatch.setenv("VENCIMIENTOS_DIAS_CRITICA", "2")
+        assert umbral_critico() == 2
 
 
 class TestEvaluarCalculaEnCaliente:

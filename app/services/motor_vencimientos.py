@@ -95,12 +95,15 @@ class Umbrales:
     """Días restantes a partir de los cuales aplica cada nivel.
 
     Se leen de variables de entorno para poder ajustarlos sin desplegar:
-      VENCIMIENTOS_DIAS_PREVENTIVO (10) · _ALTA (5) · _CRITICA (2)
+      VENCIMIENTOS_DIAS_PREVENTIVO (10) · _ALTA (5) · _CRITICA (3)
+
+    04-11-2026, PN-24: la crítica pasa de 2 a 3 días en todas las pantallas.
+    Yesid: «Todo a 3 días para tener un mejor margen de maniobra».
     """
 
     preventivo: int = 10
     alta: int = 5
-    critica: int = 2
+    critica: int = 3
 
     @classmethod
     def desde_entorno(cls) -> "Umbrales":
@@ -114,14 +117,14 @@ class Umbrales:
         u = cls(
             preventivo=_leer("VENCIMIENTOS_DIAS_PREVENTIVO", 10),
             alta=_leer("VENCIMIENTOS_DIAS_ALTA", 5),
-            critica=_leer("VENCIMIENTOS_DIAS_CRITICA", 2),
+            critica=_leer("VENCIMIENTOS_DIAS_CRITICA", 3),
         )
         # Un orden invertido (crítica > alta) dejaría niveles inalcanzables y
         # el área creería estar avisada cuando no lo está.
         if not (u.critica <= u.alta <= u.preventivo):
             logger.warning(
                 "[VENCIMIENTOS] umbrales incoherentes (crítica=%s alta=%s preventivo=%s): "
-                "se usan los valores por defecto 2/5/10.",
+                "se usan los valores por defecto 3/5/10.",
                 u.critica,
                 u.alta,
                 u.preventivo,
@@ -299,7 +302,7 @@ class Destinatarios:
       │ (5 días)    │                                                      │
       ├─────────────┼──────────────────────────────────────────────────────┤
       │ Crítica     │ gestor · coordinador · líder financiero              │
-      │ (2 días)    │                                                      │
+      │ (3 días)    │                                                      │
       ├─────────────┼──────────────────────────────────────────────────────┤
       │ Vencida     │ gestor · coordinador · dirección financiera ·        │
       │             │ auditoría interna                                    │

@@ -222,13 +222,14 @@ def test_el_conteo_de_dias_se_memoriza_con_la_misma_cifra():
 
     from app.services import vencimiento_dinamico as vd
     from app.services.extemporaneidad_texto import _cargar_feriados, _dias_habiles
-    from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
+    from app.services.vencimiento_dinamico import DIAS_HABILES_PARA_CONTESTAR
 
     hoy = date(2026, 10, 26)
     for atras in range(0, 400, 7):
         base = hoy - timedelta(days=atras)
-        # Sin tope en 0 (04-11-2026): lo vencido da negativo.
-        esperado = DIAS_HABILES_LIMITE_EXTEMPORANEA - _dias_habiles(base, hoy, _cargar_feriados())
+        # Sin tope en 0 (04-11-2026): lo vencido da negativo. Y el plazo es el
+        # del hospital para contestar (15 días, PN-24), no el de la entidad.
+        esperado = DIAS_HABILES_PARA_CONTESTAR - _dias_habiles(base, hoy, _cargar_feriados())
         assert vd.dias_restantes_hoy(base, hoy) == esperado
     # La segunda vuelta sale de la memoria, con la misma cifra.
     antes = vd._consumidos.cache_info().hits

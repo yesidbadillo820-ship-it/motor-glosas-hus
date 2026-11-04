@@ -155,7 +155,8 @@ def test_el_menu_no_lleva_a_la_pagina_de_siempre():
 
 def test_cada_pantalla_del_menu_tiene_quien_la_muestre():
     """Una pantalla del menú que nadie registra cae en Inicio sin avisar."""
-    propias = {"inicio", "bandeja", "plazos", "validador", "informes"}
+    # «radicar-facturas»: los cuatro pasos de la radicación (04-11-2026, RF-10).
+    propias = {"inicio", "bandeja", "plazos", "radicar-facturas", "validador", "informes"}
     en_marco = _de_siempre() | (_mas_herramientas() - {"importar-recepcion"})
     for p in re.findall(r'data-pantalla="([\w-]+)"', _menu_v2()):
         assert p in propias or p in en_marco or p == "importar-recepcion", p
@@ -169,10 +170,13 @@ def test_arriba_solo_las_del_dia_a_dia():
     BOTONES ESTEN EN» el menú, con la foto de Glosas ADRES y Normatividad."""
     menu = _menu_v2()
     arriba = re.findall(r'<span class="sn-item-label">([^<]+)</span>', menu)
+    # 04-11-2026 (RF-10, lo propuso Claude; anotado en PN-19): «Radicar
+    # facturas», el camino de la radicación que Yesid pidió ver en la página.
     assert arriba == [
         "Inicio",
         "Bandeja de glosas",
         "Radicación y plazos",
+        "Radicar facturas",
         "Analizar glosa",
         "Glosas ADRES",
         "Conciliaciones",

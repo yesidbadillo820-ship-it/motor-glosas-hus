@@ -5,11 +5,18 @@ glosa, y queda congelada. La primera corrección intentó refrescarla con un
 barrido periódico que la reescribía en la base; se descartó por decisión del
 auditor: el tiempo es continuo y no se persiste — se calcula al leer.
 
-Este módulo es ese cálculo: días hábiles que quedan del plazo de 20 días
-(Art. 57 Ley 1438/2011), cruzando la fecha de recepción de la glosa (o, sin
-ella, la de radicación de la factura) contra la fecha de HOY, descontando
-fines de semana y festivos colombianos (`FERIADOS_CO`, el mismo calendario
-que usa el motor para la extemporaneidad — una sola verdad).
+Este módulo es ese cálculo: días hábiles que quedan del plazo del hospital
+para contestar (`DIAS_HABILES_PARA_CONTESTAR`, 15), cruzando la fecha de
+recepción de la glosa (o, sin ella, la de radicación de la factura) contra la
+fecha de HOY, descontando fines de semana y festivos colombianos
+(`FERIADOS_CO`, el mismo calendario que usa el motor para la extemporaneidad
+— una sola verdad).
+
+04-11-2026, PN-24. Hasta ese día el plazo era de 20 días, el mismo número de
+la extemporaneidad (`glosa_service.DIAS_HABILES_LIMITE_EXTEMPORANEA`). Yesid,
+sobre P-95: «15 días para todas, así estandarizamos y nos curamos en salud».
+La extemporaneidad es otra cuenta: los 20 días hábiles que tiene la entidad
+para glosar desde la radicación de la factura. Esa no cambia.
 
 Quién lo usa: `motor_vencimientos.evaluar()` lo aplica a cada glosa en juego
 al momento de responder la consulta, así que el tablero, los correos y la
@@ -26,11 +33,13 @@ Reglas duras:
     y plazos» salía «Vencidas 0» y lo vencido se sumaba a «Críticas 3.903».
     Yesid pidió el arreglo: «para que no sigan sumándose por error a las
     críticas, ya que nunca bajan de 0».
-  - A 2 días hábiles o menos, la glosa es CRÍTICA: rojo. Es el umbral de la
+  - A 3 días hábiles o menos, la glosa es CRÍTICA: rojo. Es el umbral de la
     tabla del área (`motor_vencimientos.Umbrales`, VENCIMIENTOS_DIAS_CRITICA).
     Hasta el 30-10-2026 este módulo tenía el suyo (3 días), y la bandeja decía
     «Vencen en ≤ 3 días: 1.972» mientras Vencimientos decía 3.778. Yesid: «deben
-    salir de una sola regla».
+    salir de una sola regla». El 30-10 quedó la tabla del área, en 2; el
+    04-11-2026 Yesid la pasó a 3 (PN-24): «Todo a 3 días para tener un mejor
+    margen de maniobra».
 """
 
 from __future__ import annotations
@@ -38,6 +47,10 @@ from __future__ import annotations
 from datetime import date, datetime
 from functools import lru_cache
 from typing import Any, Optional
+
+# El plazo del hospital para contestar una glosa, en días hábiles desde su
+# recepción. 04-11-2026, PN-24: 15 para todas las entidades (antes 20).
+DIAS_HABILES_PARA_CONTESTAR = 15
 
 
 def umbral_critico() -> int:
@@ -68,13 +81,12 @@ def dias_restantes_hoy(fecha_base: Any, hoy: Optional[date] = None) -> Optional[
     if base is None:
         return None
     from app.services.extemporaneidad_texto import _cargar_feriados
-    from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
 
     hoy = hoy or date.today()
     if hoy <= base:
-        return DIAS_HABILES_LIMITE_EXTEMPORANEA
+        return DIAS_HABILES_PARA_CONTESTAR
     consumidos = _consumidos(base, hoy, tuple(_cargar_feriados()))
-    return DIAS_HABILES_LIMITE_EXTEMPORANEA - consumidos
+    return DIAS_HABILES_PARA_CONTESTAR - consumidos
 
 
 def dias_habiles_entre(desde: Any, hasta: Any) -> Optional[int]:

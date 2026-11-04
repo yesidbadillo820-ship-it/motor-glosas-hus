@@ -422,8 +422,9 @@ def test_las_cifras_de_inicio_salen_de_la_misma_regla_de_la_bandeja(como, db_ses
         "valor": 200,
         "vencidas": 1,
         "valor_vencidas": 100,
-        # La tabla del área, la misma de Vencimientos (30-10-2026: una sola regla).
-        "umbral_dias": 2,
+        # La tabla del área, la misma de Vencimientos (30-10-2026: una sola
+        # regla). Desde el 04-11-2026, a 3 días (PN-24).
+        "umbral_dias": 3,
     }
     assert d["listas"] == {"glosas": 1, "valor": 200}
     assert d["no_listas"] == {"glosas": 1, "valor": 400}
@@ -691,8 +692,8 @@ def test_si_el_escrito_cambio_no_se_usan_las_paginas_de_antes(como, db_session, 
 
 
 def test_la_lista_filtra_por_causal_y_por_lo_que_vence(como, db_session, monkeypatch):
-    """«Vencen en ≤ 2 días» cuenta igual que la tarjeta de Inicio (hasta el
-    30-10-2026 eran 3; desde ese día, la tabla del área, como Vencimientos)."""
+    """«Vencen en ≤ N días» cuenta igual que la tarjeta de Inicio: la tabla del
+    área, como Vencimientos (30-10-2026). N es 3 desde el 04-11-2026 (PN-24)."""
     from datetime import datetime
 
     monkeypatch.delenv("VENCIMIENTOS_DIAS_CRITICA", raising=False)
@@ -1125,14 +1126,14 @@ def test_2_sin_la_revision_de_citas_no_se_califica(como, db_session, monkeypatch
 def test_3_vencen_pronto_inicio_y_vencimientos_salen_de_una_sola_regla(
     como, db_session, monkeypatch
 ):
-    """La tabla del área (crítica a 2 días) y lo que está en juego: también la
-    respondida sin radicar; no la radicada en la EPS, ni la resuelta, ni la
-    duplicada oculta."""
+    """La tabla del área (crítica a 3 días desde el 04-11-2026, PN-24; antes a
+    2) y lo que está en juego: también la respondida sin radicar; no la
+    radicada en la EPS, ni la resuelta, ni la duplicada oculta."""
     monkeypatch.delenv("VENCIMIENTOS_DIAS_CRITICA", raising=False)
     sin_fechas = dict(fecha_recepcion=None, fecha_radicacion_factura=None)
     _glosa(db_session, factura="HUS0000999221", dias_restantes=0, **sin_fechas)
-    _glosa(db_session, factura="HUS0000999222", dias_restantes=2, **sin_fechas)
-    _glosa(db_session, factura="HUS0000999223", dias_restantes=3, **sin_fechas)  # no
+    _glosa(db_session, factura="HUS0000999222", dias_restantes=3, **sin_fechas)
+    _glosa(db_session, factura="HUS0000999223", dias_restantes=4, **sin_fechas)  # no
     _glosa(  # respondida y sin radicar: el plazo sigue corriendo
         db_session,
         factura="HUS0000999224",
@@ -1162,7 +1163,7 @@ def test_3_vencen_pronto_inicio_y_vencimientos_salen_de_una_sola_regla(
         db_session, factura="HUS0000999228", fecha_recepcion=datetime(2020, 1, 2)
     )
     resumen = como(COORDINACION).get("/bandeja-glosas/resumen?alcance=todas").json()
-    assert resumen["por_vencer"]["glosas"] == 3 and resumen["por_vencer"]["umbral_dias"] == 2
+    assert resumen["por_vencer"]["glosas"] == 3 and resumen["por_vencer"]["umbral_dias"] == 3
     assert resumen["por_vencer"]["vencidas"] == 1
     lista = como(COORDINACION).get("/bandeja-glosas?alcance=todas&vista=todas&vence=true").json()
     assert lista["total"] == 3
