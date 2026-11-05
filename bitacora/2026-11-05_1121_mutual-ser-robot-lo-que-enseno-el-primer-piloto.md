@@ -55,3 +55,9 @@ Falta ver qué abre ese botón: el volcado se tomó antes.
 - `tests/test_tools/test_responder_glosas_mutual_ser.py`: 7 pruebas más, dos de
   ellas en el navegador (el botón que tarda en encenderse y el que no se
   enciende).
+- `tools/RENOMBRAR_RIPS_CUV.cmd` (llegó con el #1082): `echo (se revisan…^):`
+  pasa a `echo ^(se revisan…^):`. Por ese renglón, la batería sobre la base al
+  día salió ROJO, con 1 falla en `test_ningun_bot_cierra_su_bloque_con_un_parentesis_de_texto`
+  y 25.198 que pasaron. En CMD el `(` suelto no tumba el bot; el que lo tumba
+  es el `)`, y ese ya iba escapado. Aun así, la regla del repo pide escapar los
+  dos.
