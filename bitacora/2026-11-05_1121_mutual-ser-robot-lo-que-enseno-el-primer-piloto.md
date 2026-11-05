@@ -244,6 +244,23 @@ otras dos son partes del propio Chrome.
   - al empezar dice qué pantalla encontró;
   - `ya_esta_abierta` mira además el texto de la pantalla.
 
+**Corridas #25 y #26 (15:43 y 15:52): otra vez «no encontré HUS554729».**
+- **#25** corrió con el robot de antes: el autodespliegue todavía no había
+  llegado.
+- **#26** ya con el #1087, dijo «Pantalla al empezar: otra», y no era otra: era
+  la página de error que dejó la #25.
+- **Por qué no la reconoció:** la frase «Se ha presentado un problema» va
+  **dentro de la imagen de fondo**. Con «otra», el #1087 todavía cargaba la
+  dirección de la lista, y volvió a caer en el error.
+- **El arreglo (15:58), para el próximo PR de Mutual Ser:**
+  - la página de error se reconoce por el texto que sí trae («Codigo del Evento»,
+    «comuniquese con el area de soporte»);
+  - el robot **nunca** carga la dirección de la lista: en una pantalla que no sea
+    la lista ni una factura, se detiene y pide entrar por el menú;
+  - al empezar espera hasta 10 segundos a que la pantalla se reconozca.
+- **Lo que se le dijo a Yesid:** dejar la lista a la vista (él la tenía filtrada
+  con la HUS554729) y correr.
+
 #### PENDIENTE
 
 - **Confirmar `ya_esta_abierta` contra el encabezado del portal**
@@ -318,3 +335,14 @@ otras dos son partes del propio Chrome.
   pantalla es, la lista sin recargar, la página de error y VOLVER). La lista falsa
   ahora abre el detalle al hacer clic.
 - `docs/CONTEXTO_MUTUAL_SER.md` §6b: cómo abre cada factura, sin recargar.
+- `tools/responder_glosas_mutual_ser.py`, la página de error de verdad (15:58):
+  - `_PAGINA_DE_ERROR` busca «Codigo del Evento» y «comuniquese con el area de
+    soporte»;
+  - `que_pantalla_es` puede esperar (`ESPERA_PANTALLA_S`);
+  - `_abrir_factura` ya no carga la dirección de la lista: fuera de la lista y de
+    una factura, se detiene con `_MENSAJE_SIN_LISTA`.
+- `tests/test_tools/test_responder_glosas_mutual_ser.py`:
+  - la página de error falsa ahora es como la de verdad, con la frase en la
+    imagen;
+  - una prueba más: fuera de la lista se detiene sin recargar;
+  - la de «no está en ninguna página» arranca en la lista.

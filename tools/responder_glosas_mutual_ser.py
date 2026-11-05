@@ -687,9 +687,15 @@ def _esperar_visible(page: Page, loc, segundos: float):
     return None
 
 
-# La página de error de Mutual Ser (05-11-2026, corridas #22 a #24): sale al recargar
-# a la fuerza la dirección de la lista; entrando por el menú, la lista carga bien.
-_PAGINA_DE_ERROR = re.compile(r"Se ha presentado un problema", re.I)
+# La página de error de Mutual Ser (05-11-2026, corridas #22 a #26): sale al recargar
+# a la fuerza la dirección de la lista; entrando por el menú, la lista carga bien. La
+# frase «Se ha presentado un problema» va DENTRO de la imagen de fondo: como texto solo
+# trae «Si el problema persiste, comuniquese con el area de soporte…», «Codigo de
+# error» y «Codigo del Evento: 20000051» (HUS0000554729_error.html).
+_PAGINA_DE_ERROR = re.compile(
+    r"Se ha presentado un problema|C[oó]digo del Evento|comun[ií]quese con el [aá]rea de soporte",
+    re.I,
+)
 
 
 def _texto_de_la_pantalla(page: Page) -> str:
@@ -699,10 +705,7 @@ def _texto_de_la_pantalla(page: Page) -> str:
     return ""
 
 
-def que_pantalla_es(page: Page) -> str:
-    """'detalle', 'lista', 'error' u 'otra': para el registro y para saber cómo
-    llegar a la factura sin recargar la página."""
-    texto = _texto_de_la_pantalla(page)
+def _pantalla_de(texto: str) -> str:
     if _PAGINA_DE_ERROR.search(texto):
         return "error"
     if re.search(r"Detalle de respuesta de glosa", texto, re.I):
@@ -710,6 +713,18 @@ def que_pantalla_es(page: Page) -> str:
     if re.search(r"cuentas m[eé]dicas glosadas", texto, re.I):
         return "lista"
     return "otra"
+
+
+def que_pantalla_es(page: Page, espera_s: float = 0.0) -> str:
+    """'detalle', 'lista', 'error' u 'otra': para el registro y para saber cómo
+    llegar a la factura sin recargar la página. Con `espera_s`, si la pantalla todavía
+    no se reconoce (está cargando), espera hasta ese tiempo."""
+    t0 = time.time()
+    while True:
+        pantalla = _pantalla_de(_texto_de_la_pantalla(page))
+        if pantalla != "otra" or time.time() - t0 >= espera_s:
+            return pantalla
+        page.wait_for_timeout(500)
 
 
 def ya_esta_abierta(page: Page, corto: str) -> bool:
@@ -759,12 +774,20 @@ _MENSAJE_PAGINA_DE_ERROR = (
 )
 
 
+_MENSAJE_SIN_LISTA = (
+    "la pestaña no está en la lista de facturas ni en una factura. Entre por el menú a "
+    "«Consultar cuentas médicas glosadas» (o abra la factura) y vuelva a correr el robot."
+)
+# Cuánto se espera a que la pantalla se reconozca al empezar (por si está cargando).
+ESPERA_PANTALLA_S = 10.0
+
+
 def _abrir_factura(page: Page, factura: str) -> Etapa:
     """Abre la factura por su número corto (ej. 'HUS510639') y dice en cuál etapa
     está. Si la pestaña ya la tiene abierta, sigue desde ahí; si no, la busca en la
     lista del portal, página por página."""
     corto = "HUS" + normalizar_factura(factura)  # 'HUS0000510639' -> 'HUS510639'
-    pantalla = que_pantalla_es(page)
+    pantalla = que_pantalla_es(page, espera_s=ESPERA_PANTALLA_S)
     logger.info(f"  Pantalla al empezar: {pantalla}.")
     if ya_esta_abierta(page, corto):
         logger.info(f"  {corto} ya está abierta en el Chrome: sigo desde ahí.")
@@ -777,10 +800,10 @@ def _abrir_factura(page: Page, factura: str) -> Etapa:
             if volver is not None:
                 volver.click()
                 pantalla = "lista"
-        if pantalla not in ("lista",):
-            # Solo si no se está en el portal: recargar la lista es lo que hace salir
-            # la página de error (05-11-2026).
-            page.goto(PORTAL_MODULO, wait_until="domcontentloaded")
+        if pantalla != "lista":
+            # No se carga la dirección de la lista: eso es lo que hace salir la página de
+            # error de Mutual Ser (05-11-2026). Se pide entrar por el menú.
+            raise RuntimeError(_MENSAJE_SIN_LISTA)
         logger.info(f"  Buscando {corto} en la lista…")
         if not buscar_en_la_grilla(page, corto):
             if que_pantalla_es(page) == "error":
