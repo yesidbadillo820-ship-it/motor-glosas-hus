@@ -134,10 +134,74 @@ segundos, y se cayó sin tocar nada.
 - **La batería del #1084** (sobre `9f68b6f0`) se lanzó antes de que Yesid lo
   fusionara a las 13:42, antes de que dijera VERDE.
 
+**El arreglo de los PDF, probado en el portal de verdad (corrida #18, 14:21,
+HUS555612; mandamiento 12).** Con el #1084 y el #1085 fusionados, la factura se
+escribió con sus ceros (`HUS0000555612`) y se corrió con «máximo de ítems» 1, sin
+ENVIAR y con la carpeta de Descargas.
+- **Salió bien.** El robot:
+  - abrió 1 de los 23 ítems;
+  - llenó la glosa 1 (TA2901) y subió el PDF al primer intento;
+  - la tarjeta dijo «PDF de soporte: 1 subidos y comprobados en el portal».
+
+  En la foto de Yesid, la glosa 1 queda con los tres íconos en azul y la fila con
+  el chulo verde. En total fueron 12 segundos; el piloto de la mañana había
+  tardado 4,2 minutos.
+- **Lo que esto dice de la causa:** con la pausa de 1,5 segundos antes de GUARDAR,
+  el PDF quedó al primer intento. La deducción de la prisa queda respaldada por
+  un caso real.
+- **Lo que no quedó claro:** el registro dice «Buscando HUS555612 en la grilla…»,
+  no «ya está abierta». O Yesid no la tenía abierta, o `ya_esta_abierta` no
+  reconoce el encabezado del portal. Se revisa con `dbg_soporte_1_abierta.html`,
+  que trae la pantalla completa y queda en `EVIDENCIA_MUTUALSER`.
+
+**HUS555612 ENVIADA (05-11, tarde).** En la foto de Yesid sale el aviso verde
+«Respuesta de glosa enviada a mutualser», y la tabla muestra «1–46 de 46»: 23
+glosas con sus 23 sub-filas.
+- Todas las glosas quedaron con $0, el texto y el PDF (el ojo en azul).
+- El cierre lo hizo Yesid a mano: CÓDIGO RESPUESTA DE GLOSA GENERAL y ENVIAR. No
+  mandó foto de lo que abre el botón del código.
+- **Después de enviar, el portal apaga** RESPONDER GLOSA, ENVIAR y ACEPTAR GLOSA
+  TOTAL. También apaga la nube y «limpiar»; el ojo sigue en azul. Si el robot
+  vuelve a esa factura, la da por contestada y no la toca.
+- **Falta confirmar con Yesid:** que la HUS554729, que vencía hoy, también quedó
+  enviada.
+
+**HUS554729: SIN ENVIAR, y perdió lo que no tenía PDF (fotos de la tarde).**
+La tabla muestra «1–52 de 52», es decir 49 ítems y 3 sub-filas abiertas.
+RESPONDER GLOSA está encendido y ENVIAR apagado.
+- **Lo que quedó:** las glosas 1, 2 y 3, las que tienen PDF (subidos a mano), con
+  $0, texto y PDF en azul.
+- **Lo que se perdió:** de la 4 en adelante, las glosas están vacías: valor con X
+  roja, observación en rojo y soporte apagado. El valor y el texto que puso la
+  corrida #15 (13:05 a 13:17) ya no están.
+- **Lo que se ve:** a las 13:48 el robot se llevó la pestaña a la lista para
+  buscar la 555612. Al parecer, el portal guarda cada fila solo cuando se sube su
+  PDF; el valor y el texto sin PDF se pierden al salir de la factura sin enviar.
+  Es una deducción por lo que se ve en las fotos, no algo comprobado.
+- **Regla de trabajo, propuesta de Claude:** no se corre el robot en otra factura
+  mientras haya una a medio llenar sin enviar.
+- **La salida:** correr el robot nuevo en la 554729, entera y sin ENVIAR. Llena
+  las glosas vacías con su PDF y no le vuelve a subir el PDF a las que ya lo
+  tienen. Después, Yesid la cierra a mano.
+
+**Corrida #21 (14:50): no encontró la HUS554729 en la lista, y ahí estaba.** El
+robot esperó 30 segundos y pidió abrirla a mano. En la foto de Yesid, la lista
+(«14 Total», 40 filas por página) muestra la HUS554729 en la fila 6.
+- **Dos causas posibles, sin comprobar:**
+  - `.first` cae en una copia escondida del número que deja el portal;
+  - la lista tardó más de los 30 segundos que dejó el #1085 (antes eran 90).
+- **El arreglo cubre las dos:**
+  - se toma el primer elemento **visible**, en la lista y en `ya_esta_abierta`;
+  - la primera página vuelve a esperar 90 segundos;
+  - si falla, además de la foto queda la página (`<factura>_error.html`), para
+    ver la causa.
+- **Viaja en el mismo PR** lo de la corrida #17: la factura se acepta con o sin
+  los ceros, y si no hay ninguna, se dice cuáles trae el Excel.
+
 #### PENDIENTE
 
-- **Probar el arreglo de los PDF en el portal de verdad,** con una factura que
-  todavía no tenga los PDF y «máximo de ítems» 1.
+- **Confirmar `ya_esta_abierta` contra el encabezado del portal**
+  (`dbg_soporte_1_abierta.html`).
 - **Ver qué abre «CÓDIGO RESPUESTA DE GLOSA GENERAL».** Mientras tanto, el cierre
   se hace a mano: el robot llena y Yesid elige RE9901 y envía.
 - **La carpeta de evidencias del robot** (`EVIDENCIA_MUTUALSER`) queda, por
@@ -185,3 +249,13 @@ segundos, y se cayó sin tocar nada.
   factura en la segunda página, la que no está en ninguna y la que ya está
   abierta).
 - `docs/CONTEXTO_MUTUAL_SER.md` §6b: cómo abre cada factura.
+- `tools/responder_glosas_mutual_ser.py`, la factura que no aparece (14:55):
+  - `_visible` y `_esperar_visible`, usados por `ya_esta_abierta` y
+    `buscar_en_la_grilla`;
+  - `ESPERA_GRILLA_PRIMERA_S` vuelve a 90 s;
+  - `<factura>_error.html` junto a la foto del error;
+  - `_seleccionar_facturas` compara con `normalizar_factura`, y el aviso de
+    «no hay facturas» dice cuáles trae el Excel.
+- `tests/test_tools/test_responder_glosas_mutual_ser.py`: 3 pruebas más (la copia
+  escondida en la lista, la copia escondida del encabezado y la factura sin los
+  ceros).
