@@ -463,3 +463,56 @@ def test_sin_el_pdf_de_la_factura_no_se_toca(tmp_path):
     reg = bot.procesar_factura(None, "HUS0000555612", datos, tmp_path / "ev", soportes_dir=vacia)
     assert reg["estado"] == "ERROR"
     assert "no está el PDF" in reg["detalle"] and "no se tocó" in reg["detalle"]
+
+
+# ── Abrir la factura (05-11-2026, HUS555612, corrida #16) ───────────────────
+# El robot buscaba la factura solo en la primera página de la lista del portal: la
+# HUS555612 no estaba ahí, esperó 90 s y se cayó.
+_GRILLA = """<!doctype html><html><body>
+<table><tbody id="t"></tbody></table>
+<button aria-label="Ir a la página siguiente" id="sig">›</button>
+<script>
+const paginas = [["HUS554729", "HUS569939"], ["HUS555612"]];
+let p = 0;
+function pintar() {
+  const t = document.getElementById("t"); t.innerHTML = "";
+  paginas[p].forEach((f) => {
+    const tr = document.createElement("tr"); const td = document.createElement("td");
+    const a = document.createElement("a"); a.textContent = f; a.href = "#";
+    a.onclick = () => { window.__abierta = f; return false; };
+    td.append(a); tr.append(td); t.append(tr);
+  });
+  document.getElementById("sig").disabled = p >= paginas.length - 1;
+}
+document.getElementById("sig").onclick = () => { p++; pintar(); };
+pintar();
+</script></body></html>"""
+
+
+@pytest.fixture
+def grilla_rapida(monkeypatch):
+    monkeypatch.setattr(bot, "ESPERA_GRILLA_PRIMERA_S", 1.0)
+    monkeypatch.setattr(bot, "ESPERA_GRILLA_OTRAS_S", 1.0)
+
+
+def test_busca_la_factura_en_las_demas_paginas(pagina, grilla_rapida):
+    pagina.set_content(_GRILLA)
+    assert bot.buscar_en_la_grilla(pagina, "HUS555612") is True
+    assert pagina.evaluate("window.__abierta") == "HUS555612"
+
+
+def test_si_no_esta_en_ninguna_pagina_pide_abrirla_a_mano(pagina, grilla_rapida, monkeypatch):
+    from urllib.parse import quote
+
+    monkeypatch.setattr(bot, "PORTAL_MODULO", "data:text/html," + quote(_GRILLA))
+    with pytest.raises(RuntimeError, match="Ábrala a mano"):
+        bot._abrir_factura(pagina, "HUS0000000001")
+
+
+def test_si_ya_esta_abierta_sigue_desde_ahi(pagina, monkeypatch):
+    """La copia de la pantalla ya muestra «Factura HUS555612»: el robot no navega.
+    Si intentara ir a la lista, esta dirección falsa lo haría fallar."""
+    monkeypatch.setattr(bot, "PORTAL_MODULO", "http://127.0.0.1:9/no-navegar")
+    assert bot.ya_esta_abierta(pagina, "HUS555612") is True
+    assert bot.ya_esta_abierta(pagina, "HUS554729") is False
+    assert bot._abrir_factura(pagina, "HUS0000555612") is bot.ETAPA_RESPUESTA

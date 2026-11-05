@@ -119,6 +119,21 @@ pulsar la nube, EXAMINAR que pasa a GUARDAR, y un archivo que tarda en leerse.
   prisa. Si es otra, el robot se detiene en la primera glosa con las fotos y el
   aviso del portal, y no deja 48 glosas con un ✓ falso.
 
+**La HUS555612 (corrida #16, 13:48).** Después de fusionar el #1084, el piloto de
+la 555612 no encontró la factura: «waiting for get_by_text("HUS555612")», 90
+segundos, y se cayó sin tocar nada.
+- **La causa:** el robot buscaba la factura solo en la primera página de la lista
+  del portal.
+- **El arreglo:**
+  - si la pestaña ya muestra «Factura HUS555612», sigue desde ahí;
+  - si no, busca página por página con «Ir a la página siguiente»;
+  - si no aparece en ninguna, pide abrirla a mano y volver a correr el robot.
+- **Ojo:** el robot usa la pestaña del auditor. Si Yesid estaba subiendo a mano los
+  PDF de la 554729, el robot lo sacó a la lista. Lo que ya decía «Carga de archivo
+  exitosa» queda guardado, pero falta confirmar que el valor y el texto sigan.
+- **La batería del #1084** (sobre `9f68b6f0`) se lanzó antes de que Yesid lo
+  fusionara a las 13:42, antes de que dijera VERDE.
+
 #### PENDIENTE
 
 - **Probar el arreglo de los PDF en el portal de verdad,** con una factura que
@@ -163,3 +178,10 @@ pulsar la nube, EXAMINAR que pasa a GUARDAR, y un archivo que tarda en leerse.
   con la ventana del soporte como la del portal, y 6 pruebas más (la pausa, sin
   pausa, el rechazo, el PDF que ya estaba, el piloto que abre solo lo suyo y la
   factura sin su PDF).
+- `tools/responder_glosas_mutual_ser.py`, abrir la factura (13:50):
+  `ya_esta_abierta`, `buscar_en_la_grilla` (con `ESPERA_GRILLA_PRIMERA_S` y
+  `ESPERA_GRILLA_OTRAS_S`) y `_abrir_factura`, que usa las dos.
+- `tests/test_tools/test_responder_glosas_mutual_ser.py`: 3 pruebas más (la
+  factura en la segunda página, la que no está en ninguna y la que ya está
+  abierta).
+- `docs/CONTEXTO_MUTUAL_SER.md` §6b: cómo abre cada factura.

@@ -233,6 +233,18 @@ se le manda al Ing. Nelson. También sirve el del extractor.
 4. **Piloto:** una sola factura, «máximo de ítems» 1 y **sin** «ENVIAR». Mirarla en el
    portal; si está bien, la factura entera con «ENVIAR» y después el resto.
 
+**Cómo abre cada factura** (05-11-2026, HUS555612).
+- **Si la pestaña ya muestra «Factura HUS…»**, el robot sigue desde ahí y no la
+  busca.
+- **Si no, la busca en la lista de facturas del portal** y pasa las páginas con
+  «Ir a la página siguiente». Antes la buscaba solo en la primera página: la
+  HUS555612 no estaba ahí, y el robot esperó 90 segundos y se cayó.
+- **Si no la encuentra en ninguna página,** pide abrirla a mano y volver a correr el
+  robot.
+- **El robot trabaja en la misma pestaña del Chrome del auditor.** Mientras corre no
+  se trabaja a mano en esa pestaña: al empezar, el robot la lleva a la lista de
+  facturas.
+
 **El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
 05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.
 - **Cómo se ve en la celda SOPORTE DE RESPUESTA:** hay 3 botones: ver, subir (la nube) y
