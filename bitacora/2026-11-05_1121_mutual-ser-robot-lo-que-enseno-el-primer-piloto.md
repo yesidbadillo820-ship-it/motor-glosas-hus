@@ -166,6 +166,24 @@ glosas con sus 23 sub-filas.
 - **Falta confirmar con Yesid:** que la HUS554729, que vencía hoy, también quedó
   enviada.
 
+**HUS554729: SIN ENVIAR, y perdió lo que no tenía PDF (fotos de la tarde).**
+La tabla muestra «1–52 de 52», es decir 49 ítems y 3 sub-filas abiertas.
+RESPONDER GLOSA está encendido y ENVIAR apagado.
+- **Lo que quedó:** las glosas 1, 2 y 3, las que tienen PDF (subidos a mano), con
+  $0, texto y PDF en azul.
+- **Lo que se perdió:** de la 4 en adelante, las glosas están vacías: valor con X
+  roja, observación en rojo y soporte apagado. El valor y el texto que puso la
+  corrida #15 (13:05 a 13:17) ya no están.
+- **Lo que se ve:** a las 13:48 el robot se llevó la pestaña a la lista para
+  buscar la 555612. Al parecer, el portal guarda cada fila solo cuando se sube su
+  PDF; el valor y el texto sin PDF se pierden al salir de la factura sin enviar.
+  Es una deducción por lo que se ve en las fotos, no algo comprobado.
+- **Regla de trabajo, propuesta de Claude:** no se corre el robot en otra factura
+  mientras haya una a medio llenar sin enviar.
+- **La salida:** correr el robot nuevo en la 554729, entera y sin ENVIAR. Llena
+  las glosas vacías con su PDF y no le vuelve a subir el PDF a las que ya lo
+  tienen. Después, Yesid la cierra a mano.
+
 #### PENDIENTE
 
 - **Confirmar `ya_esta_abierta` contra el encabezado del portal**
