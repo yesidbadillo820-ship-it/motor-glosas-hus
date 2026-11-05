@@ -274,6 +274,25 @@ el #1087.
   registro dice la dirección y las primeras 160 letras de lo que se ve, para no
   tener que pedirle fotos a Yesid.
 
+**Corrida #31 (17:05), ya con el #1088: dos Chrome.** La línea nueva del registro
+contestó lo que faltaba saber.
+- **Lo que vio el robot:** «Pantalla al empezar: error», con lo que se veía: «Si el
+  problema persiste, comuniquese con el area de soporte… Codigo de error:
+  004494049850», en la dirección de la lista. Se detuvo sin recargar, en 0,0
+  minutos.
+- **Lo que veía Yesid en el mismo minuto** (foto de las 17:06): la HUS554729 bien
+  abierta, en **otra ventana de Chrome**. En la barra de tareas hay dos íconos de
+  Chrome.
+- **Lo que pasa:** el robot trabaja en el Chrome del puerto 9222 y Yesid miraba
+  otro. Lo más probable es que el portal haya bloqueado la sesión del Chrome del
+  robot por las recargas de la tarde, mientras la del otro Chrome sigue bien. Es
+  una deducción, sin comprobar.
+- **La salida que se le dio:**
+  - cerrar el Chrome del robot y abrirlo con una carpeta nueva
+    (`zonaser-chrome2`), para empezar con la sesión limpia;
+  - entrar por el menú y abrir la factura en esa ventana;
+  - usar solo ese Chrome para Zona Ser.
+
 #### PENDIENTE
 
 - **Confirmar `ya_esta_abierta` contra el encabezado del portal**
