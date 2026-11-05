@@ -184,17 +184,24 @@ RESPONDER GLOSA está encendido y ENVIAR apagado.
   las glosas vacías con su PDF y no le vuelve a subir el PDF a las que ya lo
   tienen. Después, Yesid la cierra a mano.
 
+**Corrida #21 (14:50): no encontró la HUS554729 en la lista, y ahí estaba.** El
+robot esperó 30 segundos y pidió abrirla a mano. En la foto de Yesid, la lista
+(«14 Total», 40 filas por página) muestra la HUS554729 en la fila 6.
+- **Dos causas posibles, sin comprobar:**
+  - `.first` cae en una copia escondida del número que deja el portal;
+  - la lista tardó más de los 30 segundos que dejó el #1085 (antes eran 90).
+- **El arreglo cubre las dos:**
+  - se toma el primer elemento **visible**, en la lista y en `ya_esta_abierta`;
+  - la primera página vuelve a esperar 90 segundos;
+  - si falla, además de la foto queda la página (`<factura>_error.html`), para
+    ver la causa.
+- **Viaja en el mismo PR** lo de la corrida #17: la factura se acepta con o sin
+  los ceros, y si no hay ninguna, se dice cuáles trae el Excel.
+
 #### PENDIENTE
 
 - **Confirmar `ya_esta_abierta` contra el encabezado del portal**
   (`dbg_soporte_1_abierta.html`).
-- **La factura escrita como la muestra el portal (corrida #17, 14:19).** El robot
-  dijo «No hay facturas que coincidan con la selección» y no hizo nada.
-  `_seleccionar_facturas` compara letra por letra con el Excel: el MASIVO trae
-  `HUS0000555612` y el portal muestra `HUS555612`. Para el próximo PR de Mutual
-  Ser, junto con el cierre por el código:
-  - comparar con `normalizar_factura` de los dos lados;
-  - si no hay ninguna, decir cuáles trae el Excel.
 - **Ver qué abre «CÓDIGO RESPUESTA DE GLOSA GENERAL».** Mientras tanto, el cierre
   se hace a mano: el robot llena y Yesid elige RE9901 y envía.
 - **La carpeta de evidencias del robot** (`EVIDENCIA_MUTUALSER`) queda, por
@@ -242,3 +249,13 @@ RESPONDER GLOSA está encendido y ENVIAR apagado.
   factura en la segunda página, la que no está en ninguna y la que ya está
   abierta).
 - `docs/CONTEXTO_MUTUAL_SER.md` §6b: cómo abre cada factura.
+- `tools/responder_glosas_mutual_ser.py`, la factura que no aparece (14:55):
+  - `_visible` y `_esperar_visible`, usados por `ya_esta_abierta` y
+    `buscar_en_la_grilla`;
+  - `ESPERA_GRILLA_PRIMERA_S` vuelve a 90 s;
+  - `<factura>_error.html` junto a la foto del error;
+  - `_seleccionar_facturas` compara con `normalizar_factura`, y el aviso de
+    «no hay facturas» dice cuáles trae el Excel.
+- `tests/test_tools/test_responder_glosas_mutual_ser.py`: 3 pruebas más (la copia
+  escondida en la lista, la copia escondida del encabezado y la factura sin los
+  ceros).

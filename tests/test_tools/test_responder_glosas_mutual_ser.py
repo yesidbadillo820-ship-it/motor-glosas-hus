@@ -516,3 +516,32 @@ def test_si_ya_esta_abierta_sigue_desde_ahi(pagina, monkeypatch):
     assert bot.ya_esta_abierta(pagina, "HUS555612") is True
     assert bot.ya_esta_abierta(pagina, "HUS554729") is False
     assert bot._abrir_factura(pagina, "HUS0000555612") is bot.ETAPA_RESPUESTA
+
+
+# ── Corrida #21 (14:50, HUS554729): la factura se veía en la lista y el robot no la
+# encontró. `.first` puede ser una copia escondida; ahora se toma la visible.
+def test_toma_la_factura_visible_aunque_haya_una_copia_escondida(pagina, grilla_rapida):
+    pagina.set_content(
+        _GRILLA.replace("<table>", '<span style="display:none">HUS554729</span><table>')
+    )
+    assert bot.buscar_en_la_grilla(pagina, "HUS554729") is True
+    assert pagina.evaluate("window.__abierta") == "HUS554729"
+
+
+def test_ya_abierta_no_se_engana_con_una_copia_escondida(pagina):
+    escondida = '<p style="display:none">Factura HUS554729</p>'
+    pagina.set_content(escondida + "<p>Factura HUS555612</p>")
+    assert bot.ya_esta_abierta(pagina, "HUS555612") is True
+    assert bot.ya_esta_abierta(pagina, "HUS554729") is False
+
+
+def test_la_factura_se_pide_con_o_sin_los_ceros():
+    """Corrida #17: se pidió HUS555612 (como la muestra el portal) y el Excel trae
+    HUS0000555612; el robot dijo que no había ninguna."""
+    import argparse
+
+    por_factura = {"HUS0000555612": 1, "HUS0000554729": 2}
+    pedir = argparse.Namespace(solo="hus555612 ", facturas=None, lista=None)
+    assert list(bot._seleccionar_facturas(por_factura, pedir)) == ["HUS0000555612"]
+    pedir = argparse.Namespace(solo=None, facturas="HUS554729, HUS0000555612", lista=None)
+    assert set(bot._seleccionar_facturas(por_factura, pedir)) == set(por_factura)

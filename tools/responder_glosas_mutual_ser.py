@@ -665,17 +665,38 @@ COL_OBSERVACION = 21  # OBSERVACIONES DE SUBSANACIÓN (input + botón libro -> m
 COL_SOPORTE = 22  # SOPORTE DE SUBSANACIÓN (íconos: ver / subir / cancelar)
 
 
+def _visible(loc):
+    """El primer elemento VISIBLE de `loc`, o None. `.first` puede ser una copia
+    escondida: el 05-11-2026 la HUS554729 se veía en la lista y el robot esperó 30 s
+    por un elemento que no se veía (corrida #21)."""
+    with contextlib.suppress(Exception):
+        for i in range(min(loc.count(), 20)):
+            el = loc.nth(i)
+            if el.is_visible():
+                return el
+    return None
+
+
+def _esperar_visible(page: Page, loc, segundos: float):
+    t0 = time.time()
+    while time.time() - t0 < segundos:
+        el = _visible(loc)
+        if el is not None:
+            return el
+        page.wait_for_timeout(250)
+    return None
+
+
 def ya_esta_abierta(page: Page, corto: str) -> bool:
     """¿La pestaña ya muestra el detalle de esta factura? El portal pone «Factura
     HUS554729» debajo de «Detalle de respuesta de glosa» (foto del 05-11-2026)."""
-    with contextlib.suppress(Exception):
-        rx = re.compile(rf"Factura\s+{re.escape(corto)}\b")
-        return page.get_by_text(rx).first.is_visible()
-    return False
+    rx = re.compile(rf"Factura\s+{re.escape(corto)}\b")
+    return _visible(page.get_by_text(rx)) is not None
 
 
-# Cuánto se espera la factura en la primera página de la lista y en las demás.
-ESPERA_GRILLA_PRIMERA_S = 30.0
+# Cuánto se espera la factura en la primera página de la lista y en las demás. La
+# primera, 90 s como antes del #1085: el portal a veces tarda en traer la lista.
+ESPERA_GRILLA_PRIMERA_S = 90.0
 ESPERA_GRILLA_OTRAS_S = 10.0
 
 
@@ -687,14 +708,15 @@ def buscar_en_la_grilla(page: Page, corto: str, paginas: int = 30) -> bool:
     siguiente = page.get_by_role("button", name="Ir a la página siguiente")
     espera = ESPERA_GRILLA_PRIMERA_S
     for _ in range(paginas):
-        with contextlib.suppress(Exception):
-            objetivo.first.wait_for(timeout=int(espera * 1000))
-            objetivo.first.click()
+        el = _esperar_visible(page, objetivo, espera)
+        if el is not None:
+            el.click()
             return True
+        boton = _visible(siguiente)
         try:
-            if not (siguiente.count() and siguiente.first.is_enabled()):
+            if boton is None or not boton.is_enabled():
                 return False
-            siguiente.first.click()
+            boton.click()
         except Exception:  # noqa: BLE001
             return False
         espera = ESPERA_GRILLA_OTRAS_S
@@ -1493,6 +1515,10 @@ def procesar_factura(
         with contextlib.suppress(Exception):
             evidencias.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(evidencias / f"{factura}_error.png"), full_page=True)
+        with contextlib.suppress(Exception):
+            (evidencias / f"{factura}_error.html").write_text(
+                page.content()[:400000], encoding="utf-8"
+            )
     return reg
 
 
@@ -1513,19 +1539,18 @@ def lineas_finales_de_error(resultados: list[dict]) -> list[str]:
 
 
 def _seleccionar_facturas(por_factura: dict, args) -> dict:
+    """Las facturas pedidas, escritas con o sin los ceros: el Excel trae
+    HUS0000555612 y el portal muestra HUS555612 (05-11-2026, corrida #17)."""
     if args.solo:
-        objetivo = {args.solo.strip().upper()}
+        pedidas = [args.solo]
     elif args.facturas:
-        objetivo = {f.strip().upper() for f in args.facturas.split(",") if f.strip()}
+        pedidas = args.facturas.split(",")
     elif args.lista:
-        objetivo = {
-            ln.strip().upper()
-            for ln in Path(args.lista).read_text(encoding="utf-8").splitlines()
-            if ln.strip()
-        }
+        pedidas = Path(args.lista).read_text(encoding="utf-8").splitlines()
     else:  # --todas
         return por_factura
-    return {f: d for f, d in por_factura.items() if f in objetivo}
+    objetivo = {normalizar_factura(f) for f in pedidas if f.strip()}
+    return {f: d for f, d in por_factura.items() if normalizar_factura(f) in objetivo}
 
 
 def main() -> int:
@@ -1663,7 +1688,10 @@ def main() -> int:
             por_factura = leer_excel_respuestas(args.excel)
             seleccion = _seleccionar_facturas(por_factura, args)
             if not seleccion:
-                logger.warning("No hay facturas que coincidan con la selección.")
+                logger.warning(
+                    "No hay facturas que coincidan con la selección. El Excel trae: "
+                    + ", ".join(sorted(por_factura)[:30])
+                )
                 return 0
             logger.info(f"Facturas a procesar: {len(seleccion)}")
             if args.soportes is None and not args.solo_finalizar:
