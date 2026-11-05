@@ -184,12 +184,47 @@ def filas_por_radicar(datos: dict) -> list[dict]:
     return salida
 
 
+def radicadas_del_informe(datos: dict) -> dict[str, dict]:
+    """Las facturas que el informe ya tiene por radicadas, por su clave (los
+    dígitos sin ceros), con el porqué y la fecha del DGH si la hay.
+
+    Para el paso 3 (04-11-2026): la marca del radicador queda «según el
+    radicador» hasta que el informe la vea radicada por una de sus tres
+    razones (RF-07): la fecha del DGH, la carpeta de la entidad en Y: o el «OK»
+    del envío."""
+    salida: dict[str, dict] = {}
+    for x in list(datos.get("facturas", [])) + list(datos.get("fuera_del_periodo", [])):
+        if x.get("estado_radicacion") != inf.ESTADO_RADICADA:
+            continue
+        clave = inf.clave_factura(x.get("factura"))
+        if clave:
+            salida[clave] = {
+                "por_que": str(x.get("por_que_estado") or ""),
+                "f_radicacion": _iso(x.get("f_radicacion")),
+            }
+    for x in datos.get("sin_llegar_a_y", []):
+        if not str(x.get("estado") or "").startswith(inf.ESTADO_RADICADA):
+            continue
+        clave = inf.clave_factura(x.get("factura"))
+        if clave and clave not in salida:
+            salida[clave] = {
+                "por_que": "el DGH tiene la fecha de radicación (no tiene carpeta en Y:)",
+                "f_radicacion": _iso(x.get("f_radicacion")),
+            }
+    return salida
+
+
 def guardar(datos: dict, destino: Optional[Path] = None) -> int:
-    """Deja en disco las facturas por radicar del informe que se acaba de armar."""
+    """Deja en disco las facturas por radicar del informe que se acaba de armar
+    y, aparte, las que ya ve radicadas (para el paso 3)."""
     filas = filas_por_radicar(datos)
     destino = destino or ruta()
     destino.parent.mkdir(parents=True, exist_ok=True)
-    contenido = {"generado_en": datetime.now().isoformat(timespec="seconds"), "filas": filas}
+    contenido = {
+        "generado_en": datetime.now().isoformat(timespec="seconds"),
+        "filas": filas,
+        "radicadas": radicadas_del_informe(datos),
+    }
     temporal = destino.with_suffix(".tmp")
     temporal.write_text(json.dumps(contenido, ensure_ascii=False, default=str), encoding="utf-8")
     temporal.replace(destino)

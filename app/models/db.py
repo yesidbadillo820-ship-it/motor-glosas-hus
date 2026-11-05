@@ -1,6 +1,7 @@
 from sqlalchemy import (
     Boolean,
     Column,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -2250,3 +2251,43 @@ class AgendaNotaMesRecord(Base):
     actualizado_por = Column(String(200))
 
     __table_args__ = (Index("ux_agenda_nota_mes", "anio", "mes", unique=True),)
+
+
+class RadicacionFacturaMarcaRecord(Base):
+    """Radicar facturas, paso 3: la factura que el radicador ya subió a la
+    entidad (04-11-2026, RF-10: «El radicador a mano por ahora»).
+
+    La pone el radicador desde la pantalla, sobre un paquete armado en el paso
+    2: la fecha, el número de radicado o comprobante del portal y una nota. No
+    reemplaza al DGH ni a la carpeta de la entidad en Y: (RF-07): la pantalla la
+    muestra como «radicada según el radicador» hasta que el informe de Y: lo
+    confirme. Quitar no borra: queda quién y cuándo.
+    """
+
+    __tablename__ = "radicacion_facturas_marcas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    factura = Column(String(30), nullable=False)
+    clave = Column(String(20), nullable=False, index=True)  # los dígitos, sin ceros
+    entidad = Column(String(300), nullable=False)
+    paquete = Column(String(300))  # «COOSALUD/2026-11-04/HUS571114»
+    fecha_radicacion = Column(Date, nullable=False)
+    radicado = Column(String(120))  # número de radicado o comprobante del portal
+    observacion = Column(String(500))
+    marcada_por = Column(String(200))
+    marcada_en = Column(DateTime(timezone=True), server_default=func.now())
+    quitada_en = Column(DateTime(timezone=True))
+    quitada_por = Column(String(200))
+    motivo_quitada = Column(String(300))
+
+    # Una sola marca viva por factura: si dos personas la marcan a la vez, la
+    # segunda no entra (radicar_marcas.marcar se lo dice).
+    __table_args__ = (
+        Index(
+            "ux_radicacion_marca_viva",
+            "clave",
+            unique=True,
+            sqlite_where=text("quitada_en IS NULL"),
+            postgresql_where=text("quitada_en IS NULL"),
+        ),
+    )

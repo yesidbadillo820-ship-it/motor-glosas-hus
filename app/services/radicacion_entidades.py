@@ -28,6 +28,7 @@ import unicodedata
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import urlsplit, urlunsplit
 
 from app.models.db import GlosaRecord, RadicacionEpsRecord
 
@@ -52,6 +53,55 @@ def _palabras(nombre: str) -> set[str]:
     return {p for p in re.findall(r"[A-Z0-9]+", t) if p not in _COMUNES and len(p) > 2}
 
 
+_RE_DIRECCION = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+
+
+_RE_CREDENCIAL = re.compile(
+    r"usuario|\buser\b|clave|contrase[ñn]a|password|\bpass\b|\bpin\b|credencial",
+    re.IGNORECASE,
+)
+
+
+def _limpiar_direccion(url: str) -> str:
+    """Una dirección web sin lo que en ella puede ser una clave: el
+    «usuario:clave@» antes del servidor, ni la consulta («?usuario=…») o el
+    fragmento que la nombren."""
+    partes = urlsplit(url.rstrip(".,;)"))
+    servidor = partes.netloc.rsplit("@", 1)[-1]
+    consulta = "" if _RE_CREDENCIAL.search(partes.query) else partes.query
+    fragmento = "" if _RE_CREDENCIAL.search(partes.fragment) else partes.fragment
+    return urlunsplit((partes.scheme, servidor, partes.path, consulta, fragmento))
+
+
+def _limpiar_en_el_texto(m: re.Match) -> str:
+    url = m.group(0)
+    return _limpiar_direccion(url) + url[len(url.rstrip(".,;)")) :]
+
+
+def _sin_credenciales(texto) -> str:
+    """El texto sin los renglones que nombran un usuario o una clave.
+
+    04-11-2026: las observaciones de glosas de la ficha traen, en 8 entidades,
+    renglones como «USUARIO: …» y «CONTRASEÑA: …», y salían en
+    `/radicacion/entidades` (R1). La palabra se busca fuera de las direcciones
+    web: «…/user/login» es una dirección, no una clave. Las direcciones que
+    quedan pasan por `_limpiar_direccion`."""
+    salida = []
+    for renglon in str(texto or "").splitlines():
+        if _RE_CREDENCIAL.search(_RE_DIRECCION.sub(" ", renglon)):
+            continue
+        renglon = _RE_DIRECCION.sub(_limpiar_en_el_texto, renglon).strip()
+        if renglon:
+            salida.append(renglon)
+    return "\n".join(salida)
+
+
+def _solo_la_direccion(texto) -> str:
+    """La primera dirección web del texto, sin nada más (y sin claves)."""
+    m = _RE_DIRECCION.search(str(texto or ""))
+    return _limpiar_direccion(m.group(0)) if m else ""
+
+
 @lru_cache(maxsize=1)
 def _ficha() -> tuple[dict[str, Any], ...]:
     try:
@@ -61,16 +111,27 @@ def _ficha() -> tuple[dict[str, Any], ...]:
     salida = []
     for e in datos.get("entidades") or []:
         g = e.get("glosas") or {}
+        r = e.get("radicacion") or {}
         # Solo lo que se puede mostrar: nada de usuario, contraseña ni credenciales.
         salida.append(
             {
                 "nombre": str(e.get("nombre") or ""),
+                # 04-11-2026 (paso 3 de «Radicar facturas»): por dónde se radica
+                # la FACTURA. Del enlace, solo la dirección web; nunca el usuario
+                # ni la clave, que pueden venir escritos en el mismo texto.
+                "rad_link": _solo_la_direccion(r.get("link")),
+                "rad_correo": _sin_credenciales(r.get("correo")),
+                "rad_telefono": _sin_credenciales(r.get("telefono")),
+                "rad_contacto": _sin_credenciales(r.get("contacto")),
+                "estado_radicacion": str(e.get("estado_radicacion") or "").strip(),
                 # 04-11-2026: para cruzar con el NIT del XML de la factura (net22).
                 "nit": re.sub(r"\D", "", str(e.get("nit") or "")),
                 "medio": str(g.get("medio") or "").strip().upper(),
-                "direccion": str(g.get("link_direccion") or "").strip(),
-                "correo": str(g.get("medio_contacto") or "").strip(),
-                "observaciones": str(g.get("observaciones") or "").strip(),
+                "direccion": _sin_credenciales(g.get("link_direccion")),
+                "correo": _sin_credenciales(g.get("medio_contacto")),
+                # 04-11-2026: en 8 entidades las observaciones traían renglones
+                # con el usuario y la clave del portal, y salían en /radicacion/entidades.
+                "observaciones": _sin_credenciales(g.get("observaciones")),
                 "_palabras": _palabras(e.get("nombre") or ""),
             }
         )
@@ -140,6 +201,29 @@ def canal_de(entidad: str) -> dict[str, Any]:
         "observaciones": fila["observaciones"] if fila else "",
         "portal_rpa": portal,
         "ficha": fila["nombre"] if fila else None,
+    }
+
+
+def canal_de_radicacion(entidad: str) -> dict[str, Any]:
+    """Por dónde se radica la FACTURA ante esta entidad: el bloque «radicación»
+    de la ficha (RADICAR FACTURAS ENTIDADES.xlsx). Sin usuario ni clave."""
+    fila = _de_la_ficha(entidad)
+    if not fila:
+        return {
+            "ficha": None,
+            "link": "",
+            "correo": "",
+            "telefono": "",
+            "contacto": "",
+            "estado": "",
+        }
+    return {
+        "ficha": fila["nombre"],
+        "link": fila["rad_link"],
+        "correo": fila["rad_correo"],
+        "telefono": fila["rad_telefono"],
+        "contacto": fila["rad_contacto"],
+        "estado": fila["estado_radicacion"],
     }
 
 
