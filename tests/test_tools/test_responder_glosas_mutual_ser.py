@@ -613,10 +613,15 @@ def test_desde_otra_factura_vuelve_con_volver(pagina, grilla_rapida, sin_recarga
     assert bot.ya_esta_abierta(pagina, "HUS555612") is True
 
 
-def test_fuera_de_la_lista_pide_entrar_por_el_menu_y_no_recarga(pagina, sin_recargar, monkeypatch):
+def test_fuera_de_la_lista_pide_entrar_por_el_menu_y_no_recarga(
+    pagina, sin_recargar, monkeypatch, caplog
+):
     """Corrida #26 (15:52): «Pantalla al empezar: otra» y el robot recargó la lista,
     que es lo que hace salir la página de error. Ahora se detiene y lo pide."""
     monkeypatch.setattr(bot, "ESPERA_PANTALLA_S", 0.5)
     pagina.set_content("<p>Inicio</p><p>Bienvenido a Zona Ser</p>")
-    with pytest.raises(RuntimeError, match="Entre por el menú"):
-        bot._abrir_factura(pagina, "HUS0000554729")
+    with caplog.at_level("INFO", logger="responder_mutualser"):
+        with pytest.raises(RuntimeError, match="Entre por el menú"):
+            bot._abrir_factura(pagina, "HUS0000554729")
+    # El registro dice qué se veía, para no tener que pedir fotos.
+    assert "se ve: «Inicio Bienvenido a Zona Ser»" in caplog.text

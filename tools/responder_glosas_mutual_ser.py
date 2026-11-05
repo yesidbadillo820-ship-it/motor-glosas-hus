@@ -789,6 +789,10 @@ def _abrir_factura(page: Page, factura: str) -> Etapa:
     corto = "HUS" + normalizar_factura(factura)  # 'HUS0000510639' -> 'HUS510639'
     pantalla = que_pantalla_es(page, espera_s=ESPERA_PANTALLA_S)
     logger.info(f"  Pantalla al empezar: {pantalla}.")
+    if pantalla in ("otra", "error"):
+        # Para saber qué veía el robot sin pedir fotos (corridas #26 y #27: «otra»).
+        visto = " ".join(_texto_de_la_pantalla(page).split())[:160]
+        logger.info(f"    dirección: {page.url[:120]} · se ve: «{visto or '(nada)'}»")
     if ya_esta_abierta(page, corto):
         logger.info(f"  {corto} ya está abierta en el Chrome: sigo desde ahí.")
     else:

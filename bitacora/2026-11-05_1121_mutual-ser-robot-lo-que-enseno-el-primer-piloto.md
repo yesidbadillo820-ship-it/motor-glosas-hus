@@ -263,6 +263,15 @@ otras dos son partes del propio Chrome.
 - **La batería** sobre `e7fd9243` salió VERDE: 25.216 pruebas, 13 min 13 s. El
   cambio queda en la rama, sin PR, para ir junto con el cierre por el código.
 
+**Corrida #27 (16:27): otra vez «Pantalla al empezar: otra».** Seguía instalado
+el #1087.
+- **Lo más probable:** la pestaña estaba en la página de error, que el #1087 no
+  reconoce, o se había vencido la sesión del portal. El robot recargó y cayó en
+  el error.
+- **Lo que se agregó (16:35):** cuando la pantalla es «otra» o «error», el
+  registro dice la dirección y las primeras 160 letras de lo que se ve, para no
+  tener que pedirle fotos a Yesid.
+
 #### PENDIENTE
 
 - **Confirmar `ya_esta_abierta` contra el encabezado del portal**
@@ -348,3 +357,5 @@ otras dos son partes del propio Chrome.
     imagen;
   - una prueba más: fuera de la lista se detiene sin recargar;
   - la de «no está en ninguna página» arranca en la lista.
+- `_abrir_factura` (16:35): con «otra» o «error», el registro dice la dirección y
+  lo que se ve.
