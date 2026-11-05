@@ -244,8 +244,12 @@ se le manda al Ing. Nelson. También sirve el del extractor.
   - Si está en la lista, busca la factura ahí mismo, página por página, con «Ir a
     la página siguiente».
   - Si está en otra factura, vuelve a la lista con VOLVER.
-  - Si está en la página de error, se detiene y pide entrar por el menú.
-  - Solo si no está en el portal carga la dirección de la lista.
+  - Si está en la página de error, o en cualquier otra pantalla, se detiene y pide
+    entrar por el menú. **Nunca** carga la dirección de la lista.
+- **Cómo se reconoce la página de error.** La frase «Se ha presentado un problema»
+  va dentro de la imagen de fondo. Como texto, la página solo trae «Si el problema
+  persiste, comuniquese con el area de soporte…», «Codigo de error» y «Codigo del
+  Evento: 20000051».
 - **El robot trabaja en la misma pestaña del Chrome del auditor.** Mientras corre
   no se trabaja a mano en esa pestaña.
 

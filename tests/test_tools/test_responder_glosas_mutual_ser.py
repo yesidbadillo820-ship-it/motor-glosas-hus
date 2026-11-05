@@ -508,9 +508,8 @@ def test_busca_la_factura_en_las_demas_paginas(pagina, grilla_rapida):
 
 
 def test_si_no_esta_en_ninguna_pagina_pide_abrirla_a_mano(pagina, grilla_rapida, monkeypatch):
-    from urllib.parse import quote
-
-    monkeypatch.setattr(bot, "PORTAL_MODULO", "data:text/html," + quote(_GRILLA))
+    monkeypatch.setattr(bot, "PORTAL_MODULO", "http://127.0.0.1:9/no-recargar")
+    pagina.set_content(_GRILLA)
     with pytest.raises(RuntimeError, match="Ábrala a mano"):
         bot._abrir_factura(pagina, "HUS0000000001")
 
@@ -556,9 +555,12 @@ def test_la_factura_se_pide_con_o_sin_los_ceros():
 # ── Corridas #22 a #24 (15:07 a 15:31, HUS554729): el robot recargaba la dirección
 # de la lista y el portal le devolvía su página de error. Ya no recarga: busca en la
 # lista que está a la vista o vuelve a ella con VOLVER.
-_PAGINA_DE_ERROR = """<!doctype html><html><body>
-<img alt="mutualser"><h3>Se ha presentado un problema, Intente nuevamente en un momento</h3>
-<div>Codigo de error: 004493249913<br>Codigo del Evento: 20000051</div></body></html>"""
+_PAGINA_DE_ERROR = """<!doctype html><html><body background="fondo-con-la-frase.jpg">
+<br><br><div style="width: 345px; height: 257px"><br> Si el problema persiste, comuniquese
+con el area de&nbsp; soporte y suministre la siguiente información:<br><br>
+<strong>&nbsp;Codigo de error: <br>&nbsp;004493249913 <br><br> URL: <br>
+portalzonaser.mutualser.com/dashboard/applications/auditoria-de-cuentas-medicas/GESTION-RESPUESTAS-GLOSAS
+<br><br> Codigo del Evento: <br> 20000051 </strong></div></body></html>"""
 
 _OTRA_FACTURA = """<!doctype html><html><body>
 <div id="detalle"><button id="volver">VOLVER</button>
@@ -609,3 +611,17 @@ def test_desde_otra_factura_vuelve_con_volver(pagina, grilla_rapida, sin_recarga
     pagina.set_content(_OTRA_FACTURA)
     assert bot._abrir_factura(pagina, "HUS0000555612") is bot.ETAPA_RESPUESTA
     assert bot.ya_esta_abierta(pagina, "HUS555612") is True
+
+
+def test_fuera_de_la_lista_pide_entrar_por_el_menu_y_no_recarga(
+    pagina, sin_recargar, monkeypatch, caplog
+):
+    """Corrida #26 (15:52): «Pantalla al empezar: otra» y el robot recargó la lista,
+    que es lo que hace salir la página de error. Ahora se detiene y lo pide."""
+    monkeypatch.setattr(bot, "ESPERA_PANTALLA_S", 0.5)
+    pagina.set_content("<p>Inicio</p><p>Bienvenido a Zona Ser</p>")
+    with caplog.at_level("INFO", logger="responder_mutualser"):
+        with pytest.raises(RuntimeError, match="Entre por el menú"):
+            bot._abrir_factura(pagina, "HUS0000554729")
+    # El registro dice qué se veía, para no tener que pedir fotos.
+    assert "se ve: «Inicio Bienvenido a Zona Ser»" in caplog.text
