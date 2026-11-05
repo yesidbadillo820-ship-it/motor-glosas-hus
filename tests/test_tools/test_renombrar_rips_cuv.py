@@ -391,3 +391,85 @@ def test_el_armador_no_confunde_el_zip_de_net22_con_el_rips(nombre: str) -> None
     from tools import radicar_facturacion as rf
 
     assert rf.clasificar_soporte(nombre)[2] is False
+
+
+# ─── El bot de doble clic ────────────────────────────────────────────────────
+
+CMD = Path(__file__).resolve().parents[2] / "tools" / "RENOMBRAR_RIPS_CUV.cmd"
+
+
+def _cmd() -> str:
+    return CMD.read_bytes().decode("utf-8")
+
+
+def test_el_doble_clic_existe() -> None:
+    assert CMD.is_file()
+
+
+def test_conserva_los_finales_de_linea_de_windows() -> None:
+    """Un .cmd con finales de línea de Unix cierra la ventana sin hacer nada."""
+    crudo = CMD.read_bytes()
+    assert crudo.count(b"\n") == crudo.count(b"\r\n")
+
+
+def test_encuentra_el_py_en_una_carpeta_suelta() -> None:
+    """Yesid lo corre fuera del repositorio, al lado del .py.
+
+    La primera versión hacía `cd /d "%~dp0\\.."` y llamaba a
+    `tools\\renombrar_rips_cuv.py`: solo funcionaba dentro del repositorio.
+    """
+    texto = _cmd()
+    assert 'set "BOT=%~dp0renombrar_rips_cuv.py"' in texto
+    assert "%~dp0tools\\renombrar_rips_cuv.py" in texto
+
+
+def test_instala_python_sin_pedir_administrador() -> None:
+    """Lo pidió Yesid: «que cuando le den doble clic de una vez instale todo».
+
+    Tiene que instalarse SOLO para el usuario: así Windows no pide elevación.
+    """
+    texto = _cmd()
+    assert "InstallAllUsers=0" in texto, "instalaría para todo el equipo y pediría administrador"
+    assert "PrependPath=1" in texto, "sin esto Python queda instalado pero no se encuentra"
+    assert "winget install" in texto, "no intenta primero con winget"
+    assert "python.org" in texto
+    assert "where python" in texto
+
+
+def test_dice_con_que_permisos_se_corre() -> None:
+    """Regla del repo: nunca «doble clic» a secas si hace falta más."""
+    bajo = _cmd().lower()
+    assert "sesion normal" in bajo
+    assert "administrador" in bajo
+
+
+def test_avisa_si_la_red_bloquea_la_descarga() -> None:
+    """En el hospital la red puede bloquear python.org: no se queda callado."""
+    bajo = _cmd().lower()
+    assert "bloquee la descarga" in bajo or "bloquea la descarga" in bajo
+
+
+def test_pregunta_las_dos_opciones() -> None:
+    texto = _cmd()
+    assert "El CUV lleva el NIT?" in texto
+    assert "Deja un ZIP por factura?" in texto
+    assert "--nit %FNIT% --zip %FZIP%" in texto
+
+
+def test_obliga_al_simulacro_antes_de_aplicar() -> None:
+    texto = _cmd()
+    assert texto.index("PASO 1 de 2 - SIMULACRO") < texto.index("PASO 2 de 2")
+    assert 'if /i not "%APLICAR%"=="SI"' in texto, "aplicaría sin preguntar"
+
+
+def test_avisa_que_los_archivos_son_de_facturacion() -> None:
+    """Renombrar en net22 les cambia los nombres a Facturación, no a Cartera."""
+    texto = _cmd()
+    assert "net22" in texto
+    assert "--copiar-a" in texto
+
+
+def test_el_doble_clic_no_trae_usuarios_ni_contrasenas() -> None:
+    bajo = _cmd().lower()
+    for palabra in ("password", "contrasena", "contraseña", "clave="):
+        assert palabra not in bajo
