@@ -304,3 +304,61 @@ def test_si_falta_el_texto_de_un_codigo_no_lo_llena_con_otro(pagina, tmp_path):
     # La última glosa quedó sin observación: nada de la TA0201 se le puso.
     obs = pagina.evaluate("JSON.stringify(glosas.map(g => g.obs))")
     assert json.loads(obs)[2] == ""
+
+
+# ── Lo que enseñó el primer piloto (05-11-2026, HUS554729) ──────────────────
+_BOTON_QUE_TARDA = """<!doctype html><html><body>
+<button id="r" disabled>RESPONDER GLOSA</button>
+<script>setTimeout(() => { document.getElementById("r").disabled = false; }, %d);</script>
+</body></html>"""
+
+
+def test_espera_a_que_el_boton_se_encienda(pagina):
+    """El portal pinta RESPONDER GLOSA apagado mientras carga la factura: el
+    robot la daba por contestada sin esperar (11:16, HUS554729)."""
+    pagina.set_content(_BOTON_QUE_TARDA % 1500)
+    assert bot.etapa_de_la_pantalla(pagina, timeout=5000) is bot.ETAPA_RESPUESTA
+
+
+def test_si_nunca_se_enciende_dice_como_estaba(pagina):
+    pagina.set_content(_BOTON_QUE_TARDA % 600000)
+    with pytest.raises(
+        RuntimeError,
+        match=r"RESPONDER GLOSA: apagado.*SUBSANAR GLOSA: no está|SUBSANAR GLOSA: no está.*RESPONDER GLOSA: apagado",
+    ):
+        bot.etapa_de_la_pantalla(pagina, timeout=5000, espera_habilitado=1000)
+
+
+class TestLoQueSePoneEnElFormulario:
+    def test_una_carpeta_donde_va_el_excel(self, tmp_path, capsys):
+        with pytest.raises(SystemExit):
+            bot.leer_excel_respuestas(tmp_path)
+        assert "es una CARPETA" in capsys.readouterr().err
+
+    def test_un_excel_que_no_existe(self, tmp_path, capsys):
+        with pytest.raises(SystemExit):
+            bot.leer_excel_respuestas(tmp_path / "MASIVO MUTUAL SER 05112026.xlsx")
+        assert "no existe el archivo" in capsys.readouterr().err
+
+    def test_el_libro_para_leer_no_es_para_el_robot(self, tmp_path, capsys):
+        ruta = tmp_path / "RESPUESTAS MUTUAL SER 05112026 - PORTAL Y TEXTOS.xlsx"
+        wb = openpyxl.Workbook()
+        wb.active.title = "LEAME"
+        wb.active.append(["RESPUESTAS MUTUAL SER — 05-11-2026"])
+        wb.save(ruta)
+        with pytest.raises(SystemExit):
+            bot.leer_excel_respuestas(ruta)
+        assert "PORTAL Y TEXTOS" in capsys.readouterr().err
+
+    def test_el_reporte_en_una_carpeta_va_adentro(self, tmp_path):
+        assert bot.ruta_del_reporte(tmp_path) == tmp_path / "reporte_mutualser.csv"
+        assert bot.ruta_del_reporte(tmp_path / "r.csv") == tmp_path / "r.csv"
+
+    def test_la_ultima_linea_dice_el_porque(self):
+        lineas = bot.lineas_finales_de_error(
+            [
+                {"factura": "HUS1", "estado": "OK", "detalle": "enviada"},
+                {"factura": "HUS2", "estado": "ERROR", "detalle": "no se habilitó"},
+            ]
+        )
+        assert lineas == ["HUS2: no se habilitó"]
