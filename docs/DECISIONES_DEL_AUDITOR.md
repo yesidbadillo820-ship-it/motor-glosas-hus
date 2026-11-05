@@ -659,7 +659,7 @@ decida (mandamiento 9 de `CLAUDE.md`).
       DGH de estas 11. La cuenta la hace el bot, y en las facturas de 2025
       suele dar 1 o 2 días más que la hoja de Cartera.
     - **Hacer lo mismo con otra factura** que falte en la hoja. Mientras él no
-      lo confirme (P-82), vale lo de arriba: la hoja se pide en una línea, y
+      lo confirme (P-172), vale lo de arriba: la hoja se pide en una línea, y
       la BD se ofrece como en el LOTE 03.
     - **Ya no:** el primer MASIVO del 19-10 contó hasta la fecha de cada glosa
       en VCO, «porque la BD no trae la recepción». Eso lo propuso Claude, y la
@@ -1394,7 +1394,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
     confirmado en el DGH: «Que las suba el robot». No choca con DS-04: allí el
     bot no las redacta; aquí solo sube lo que ya escribió la médica.
 
-  Que esto valga para los lotes siguientes **lo propuso Claude**; está en P-59.
+  Que esto valga para los lotes siguientes **lo propuso Claude**; está en P-171.
   *(14-10-2026 · respuestas de Yesid en el chat ·
   `bitacora/2026-10-14_1400_dispensario-rta-14-10-cargue-en-el-simed.md`)*
 - **El lote del 16-10 (`RTA_DISPENSARIO__16_OCT.xlsx`, 44 renglones, 30
@@ -3928,7 +3928,7 @@ aquí y pasa a su frente.
 
   La duodécima, HUS356346, no entra: está anulada (P-74).
   *(`bitacora/2026-10-19_1515_masivo-lote-03-…`)*
-- **P-82 · Factura que no está en la hoja de Cartera: ¿qué recepción?** Con
+- **P-172 · Factura que no está en la hoja de Cartera: ¿qué recepción?** Con
   las 11 del LOTE 03, Claude tomó como recepción la del paquete (09-10-2026),
   y como radicación el renglón de la BD cuya columna FACTURA es la factura
   (CO-04). Falta que Yesid diga:
@@ -3939,6 +3939,9 @@ aquí y pasa a su frente.
   *Mientras tanto:* el MASIVO del LOTE 03 va con el 09-10. Para otra factura
   se le pide la hoja en una línea (CO-04). *(19-10-2026 · revisión en contra
   del MASIVO v2; `bitacora/2026-10-19_1515_masivo-lote-03-…` · decide Yesid)*
+  - *05-11-2026:* se anotó primero como P-82, el mismo número de «AXA: el
+    valor de cada servicio para AXA (VR ENT)», que se anotó antes. Se
+    renumeró a P-172 sin cambiarle el texto.
 
 ### OBJECIONES para DGH
 
@@ -4225,13 +4228,16 @@ aquí y pasa a su frente.
 
   *Mientras tanto:* presentarle las evidencias para que decida. *(julio y agosto
   de 2026 · `BITACORA.md:25648-25663` y `:19845-19897` · decide Yesid)*
-- **P-59 · ¿Lo del 14-10 vale para todo lote que llegue ya confirmado en el
+- **P-171 · ¿Lo del 14-10 vale para todo lote que llegue ya confirmado en el
   DGH?** El 14-10 decidió subir al SIMED el mismo texto del DGH, aunque choque
   con DS-09, y que el robot suba las CL médicas ya escritas por la médica
   (DS-27). No dijo si es para siempre. *Mientras tanto:* en el próximo lote así,
   hacer lo mismo y avisarle en una línea que se aplicó DS-27; si lo confirma,
   DS-27 pasa a regla y este punto sale de aquí. *(14-10-2026 · lo propuso
   Claude · decide Yesid)*
+  - *05-11-2026:* se anotó primero como P-59, el mismo número de «El párrafo
+    de tarifa cuando la glosa ya trae su liquidación» (Motor de Glosas), que
+    se anotó antes. Se renumeró a P-171 sin cambiarle el texto.
 - **P-117 · Textos que dicen «se anexa» cuando el robot no sube nada.** Varias
   plantillas de `glosa_motor.py` dicen «SE ANEXA EL SOPORTE ESPECÍFICO…», «SE
   APORTAN LOS SOPORTES DE CONSUMO…» o «SE REMITE LA FILA TARIFARIA…». Las de
@@ -4802,13 +4808,17 @@ Las cuatro que siguen salieron el 28-10-2026 de la revisión de la batería de
 casos súper difíciles (`bitacora/2026-10-28_1614_bateria-de-casos-super-dificiles-de-la-ia.md`).
 En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
-- **P-140 · El art. 57 en una glosa de soportes a tiempo.** El módulo SO le
+- **P-173 · El art. 57 en una glosa de soportes a tiempo.** El módulo SO le
   dice a la IA «si la glosa está dentro de términos, NO menciones el Art. 57».
   La regla 8.septies le pide rebatir por su nombre toda norma que cite la
   entidad. En D24 la entidad cita mal el art. 57 («cinco días calendario») para
   amenazar con la aceptación tácita. ¿Se corrige el plazo (quince días
   hábiles) o no se nombra el artículo? *Mientras tanto:* como está; la
   batería no lo cuenta como falla. *(28-10-2026 · D24 · decide Yesid)*
+  - *05-11-2026:* nació como P-125 y el 28-10 pasó a P-140 (merge `049d5709`),
+    un minuto después de que otro chat anotara como P-140 «La CO-G05 cita entre
+    comillas el art. 8 de la Ley 1751…». Se renumeró a P-173 sin cambiarle el
+    texto.
 - **P-141 · El art. 168 en una urgencia de una ARL.** MG-09 dice que no vale
   para las ARL, y MG-05 deja citar el 168 cuando la entidad nombra la urgencia.
   El motor le dice a la ARL «VIENE AL CASO… puedes citarlo». Pero el caso B06

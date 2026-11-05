@@ -7,10 +7,11 @@ mismo número, la regla de `CLAUDE.md` («lo que está en el registro no se vuel
 a preguntar: se hace») deja de servir, porque no se sabe a cuál de las dos
 apunta un commit o una bitácora. La segunda pasó a G-46.
 
-No era la primera vez: P-59, P-82 y P-140 también se definen dos veces, cada
-una con dos preguntas distintas. Esas tres quedan anotadas abajo hasta que se
-renumeren, porque otros archivos las citan (pruebas y bitácoras) y hay que ver
-a cuál apunta cada cita.
+No era la primera vez: P-59, P-82 y P-140 también se definían dos veces, cada
+una con dos preguntas distintas. El mismo 05-11 la segunda de cada par pasó a
+P-171, P-172 y P-173. Primero se miró a cuál de las dos apuntaba cada cita en
+el código, las pruebas y los documentos, y se cambiaron solo las de la
+renumerada. Las bitácoras no se tocan: son lo que pasó.
 
 Lo que se cuida acá: cada número (G-, PN-, RF-, P-, CO-…) se define una sola
 vez en `docs/DECISIONES_DEL_AUDITOR.md`. Una repetida nueva pone el gate en
@@ -28,8 +29,9 @@ REGISTRO = RAIZ / "docs" / "DECISIONES_DEL_AUDITOR.md"
 # Una entrada del registro: «- **G-42 · …», al comienzo del renglón.
 _DEFINICION = re.compile(r"^- \*\*([A-Z]{1,4}-\d+) ·", re.MULTILINE)
 
-#: Repetidas desde antes del 05-11-2026. Cuando se renumere una, sale de aquí.
-REPETIDAS_CONOCIDAS = {"P-59", "P-82", "P-140"}
+#: Repetidas que todavía no se han renumerado (hoy, ninguna). Si un día se deja
+#: una aquí a propósito, la prueba de abajo exige sacarla al arreglarla.
+REPETIDAS_CONOCIDAS: set[str] = set()
 
 
 def _repetidas(texto: str) -> set[str]:
@@ -67,3 +69,25 @@ def test_el_g_42_de_las_carpetas_de_los_bots_es_ahora_g_46():
     ya_no = texto.index("### Ya no se hace")
     for n in ("G-43", "G-44", "G-45", "G-46"):
         assert texto.index(f"- **{n} ·") < ya_no, n
+
+
+def test_las_tres_p_repetidas_quedaron_con_numero_propio():
+    """05-11-2026: la primera de cada par conserva el número; la segunda pasa al
+    siguiente libre, y las citas que eran de ella la siguen."""
+    texto = REGISTRO.read_text(encoding="utf-8")
+    for numero, titulo in (
+        ("P-59", "El párrafo de tarifa cuando la glosa ya trae su liquidación"),
+        ("P-171", "¿Lo del 14-10 vale para todo lote"),
+        ("P-82", "AXA: el valor de cada servicio para AXA (VR ENT)"),
+        ("P-172", "Factura que no está en la hoja de Cartera"),
+        ("P-140", "La CO-G05 cita entre comillas el art. 8"),
+        ("P-173", "El art. 57 en una glosa de soportes a tiempo"),
+    ):
+        assert f"- **{numero} · {titulo}" in texto, numero
+    # Las citas que eran de la renumerada.
+    assert "**lo propuso Claude**; está en P-171." in texto  # el lote del Dispensario
+    assert "lo confirme (P-172), vale lo de arriba" in texto  # COOSALUD, no AXA
+    for doc in ("docs/CONTEXTO_COOSALUD.md", "tools/README_consolidar_coosalud.md"):
+        assert "(P-172)" in (RAIZ / doc).read_text(encoding="utf-8"), doc
+    for doc in ("tools/bateria_ia_casos_3.json", "docs/BATERIA_PRUEBA_IA_DIFICILES.md"):
+        assert "cuál manda es la P-173" in (RAIZ / doc).read_text(encoding="utf-8"), doc

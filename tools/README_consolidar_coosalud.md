@@ -93,7 +93,7 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
      auditor en una línea (CO-04). Con el LOTE 03 (19-10-2026) él mandó sacar
      la radicación de la BD de Cartera (`BD GLOSAS Y RADICACION A SEPT
      2026.xlsx`). Lo demás lo propuso Claude y está pendiente de que él lo
-     confirme (P-82):
+     confirme (P-172):
      - **El renglón:** sirve el de la hoja BD RADICACION cuya columna FACTURA
        es esa factura y cuyo NIT es 900226715. Uno donde el número solo sale
        en «Valor Factura» es de otra factura.
