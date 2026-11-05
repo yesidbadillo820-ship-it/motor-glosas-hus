@@ -138,6 +138,13 @@ segundos, y se cayó sin tocar nada.
 
 - **Probar el arreglo de los PDF en el portal de verdad,** con una factura que
   todavía no tenga los PDF y «máximo de ítems» 1.
+- **La factura escrita como la muestra el portal (corrida #17, 14:19).** El robot
+  dijo «No hay facturas que coincidan con la selección» y no hizo nada.
+  `_seleccionar_facturas` compara letra por letra con el Excel: el MASIVO trae
+  `HUS0000555612` y el portal muestra `HUS555612`. Para el próximo PR de Mutual
+  Ser, junto con el cierre por el código:
+  - comparar con `normalizar_factura` de los dos lados;
+  - si no hay ninguna, decir cuáles trae el Excel.
 - **Ver qué abre «CÓDIGO RESPUESTA DE GLOSA GENERAL».** Mientras tanto, el cierre
   se hace a mano: el robot llena y Yesid elige RE9901 y envía.
 - **La carpeta de evidencias del robot** (`EVIDENCIA_MUTUALSER`) queda, por
