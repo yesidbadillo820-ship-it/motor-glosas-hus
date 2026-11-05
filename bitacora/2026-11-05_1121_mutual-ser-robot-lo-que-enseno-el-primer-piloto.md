@@ -1,0 +1,63 @@
+### MUTUAL SER: lo que enseñó el primer piloto del robot de Zona Ser (05-11)
+
+Después de fusionar el #1081, Yesid corrió el robot desde la pantalla de Bots
+del motor (agente PCSINAC07), con su Chrome abierto en el puerto 9222.
+
+**Lo que pasó, corrida por corrida (la tarjeta «Responder glosas MUTUAL SER»):**
+
+| Hora | Qué salió | Por qué | ¿Tocó el portal? |
+|---|---|---|---|
+| 10:55 | Usó la ficha «Radicar respuestas en Mutual Ser (autónomo)», que es otro robot. Se detuvo por su regla del piloto de 1 | Esa ficha cierra respuestas ya cargadas desde la bandeja del motor; no era esta | No |
+| 11:03 | «el Excel no tiene columnas factura y detalle» | Puso el libro «PORTAL Y TEXTOS», que es para leer, y no el MASIVO | No |
+| 11:08 | «Permission denied: D:\…\Documents\MUTUAL» | Puso una carpeta donde va el archivo | No |
+| 11:12 | «No such file: D:\…\MUTUAL\MASIVO…» | La ruta era la del ejemplo; el archivo estaba en Descargas | No |
+| 11:16 | «ni SUBSANAR GLOSA ni RESPONDER GLOSA están habilitados» | **Error del robot:** revisaba el botón apenas aparecía, y el portal lo pinta apagado mientras carga la factura | Abrió la factura, no escribió nada |
+
+**Lo que se arregló:**
+- **El botón.** El robot espera hasta 20 segundos a que «RESPONDER GLOSA» o
+  «SUBSANAR GLOSA» se habilite. Si no se habilita, dice cómo estaba cada uno:
+  apagado o no está.
+- **La tarjeta.** El registro termina con el motivo de cada factura en error. La
+  tarjeta muestra solo la última línea, y «ERROR: 1» no decía nada.
+- **«Excel de respuestas».** Si es una carpeta, si no existe el archivo o si es
+  el libro «PORTAL Y TEXTOS», el robot lo dice con palabras claras.
+- **«Dónde guardar el reporte».** Si es una carpeta, el CSV se guarda adentro.
+
+**Lo que confirmó el volcado de «explorar» del portal de verdad** (HUS554729,
+antes de RESPONDER GLOSA):
+- las 16 columnas tienen los nombres que busca el robot, más una 17.ª vacía;
+- la sub-fila de la glosa tiene 17 celdas y no viene corrida;
+- el código (TA2901) está en la celda 10;
+- el campo del valor está en la 12 y es el primero de la fila;
+- el de la observación está en la 14: es de solo lectura y tiene su botón;
+- el soporte tiene 3 botones en la 15;
+- «CÓDIGO RESPUESTA DE GLOSA GENERAL» es un botón (en la pantalla no hay ninguna
+  lista desplegable).
+
+Falta ver qué abre ese botón: el volcado se tomó antes.
+
+#### PENDIENTE
+
+- **Volver a correr el piloto de la HUS554729** con este arreglo: 1 ítem, sin
+  «ENVIAR».
+- **Ver qué abre «CÓDIGO RESPUESTA DE GLOSA GENERAL».** Mientras tanto, el cierre
+  se hace a mano: el robot llena y Yesid elige RE9901 y envía.
+- **La carpeta de evidencias del robot** (`EVIDENCIA_MUTUALSER`) queda, por
+  defecto, en la carpeta desde donde corre el agente. Si es la del repositorio,
+  el autodespliegue la borra (G-46). Hay que ponerle una ruta en D:.
+
+#### CHANGELOG
+
+- `tools/responder_glosas_mutual_ser.py`:
+  - `etapa_de_la_pantalla` espera el botón habilitado;
+  - `ruta_del_reporte` y `lineas_finales_de_error`;
+  - mensajes claros en `leer_excel_respuestas`.
+- `tests/test_tools/test_responder_glosas_mutual_ser.py`: 7 pruebas más, dos de
+  ellas en el navegador (el botón que tarda en encenderse y el que no se
+  enciende).
+- `tools/RENOMBRAR_RIPS_CUV.cmd` (llegó con el #1082): `echo (se revisan…^):`
+  pasa a `echo ^(se revisan…^):`. Por ese renglón, la batería sobre la base al
+  día salió ROJO, con 1 falla en `test_ningun_bot_cierra_su_bloque_con_un_parentesis_de_texto`
+  y 25.198 que pasaron. En el PC no debía fallar: dentro de un `echo`, CMD lee el
+  `(` como texto, y el `)` que cierra el bloque ya iba escapado (no se probó en
+  Windows). Aun así, la regla del repo pide escapar los dos.

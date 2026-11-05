@@ -233,6 +233,19 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, dict]:
         sys.stderr.write("ERROR: falta openpyxl. Instalalo con: py -m pip install openpyxl\n")
         sys.exit(2)
 
+    ruta = Path(ruta)
+    if ruta.is_dir():
+        sys.stderr.write(
+            f"ERROR: «{ruta}» es una CARPETA. En «Excel de respuestas» va el ARCHIVO .xlsx "
+            "(el MASIVO de DGH), por ejemplo «MASIVO MUTUAL SER 05112026.xlsx».\n"
+        )
+        sys.exit(2)
+    if not ruta.is_file():
+        sys.stderr.write(
+            f"ERROR: no existe el archivo «{ruta}». Búsquelo en el Explorador, clic derecho "
+            "→ «Copiar como ruta», y péguelo tal cual.\n"
+        )
+        sys.exit(2)
     wb = load_workbook(ruta, data_only=True, read_only=True)
     ws = wb.active
     filas = ws.iter_rows(values_only=True)
@@ -243,7 +256,9 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, dict]:
     faltan = [k for k in ("factura", "detalle") if k not in idx]
     if faltan:
         sys.stderr.write(
-            f"ERROR: el Excel no tiene columnas {faltan}. Encabezados: {encabezados}\n"
+            f"ERROR: el Excel no tiene columnas {faltan}. Encabezados: {encabezados}. "
+            "Para el robot va el MASIVO de DGH (una fila por concepto, con OBSERVACION) o "
+            "el Excel del extractor; el libro «PORTAL Y TEXTOS» es para leer.\n"
         )
         sys.exit(2)
 
@@ -609,20 +624,38 @@ def codigo_de_la_glosa(celdas: list[str], idx_codigo: int | None, desfase: int) 
     return texto if _RE_CODIGO_GLOSA.match(texto) else ""
 
 
-def etapa_de_la_pantalla(page: Page, timeout: int = 60000) -> Etapa:
+def etapa_de_la_pantalla(page: Page, timeout: int = 60000, espera_habilitado: int = 20000) -> Etapa:
     """En cuál pantalla quedó la factura abierta: la del botón habilitado,
     SUBSANAR GLOSA o RESPONDER GLOSA. Sin ninguno habilitado, la factura ya se
-    contestó (o todavía no se puede): RuntimeError, para no tocarla."""
+    contestó (o todavía no se puede): RuntimeError, para no tocarla.
+
+    05-11-2026 (primer piloto, HUS554729): el portal pinta el botón apagado
+    mientras termina de cargar la factura, y revisarlo apenas aparecía daba la
+    factura por contestada. Ahora espera hasta `espera_habilitado` ms a que uno de
+    los dos se habilite, y si no, dice cómo estaba cada uno."""
     patron = re.compile(r"^\s*(SUBSANAR|RESPONDER)\s+GLOSA\s*$", re.I)
     page.get_by_role("button", name=patron).first.wait_for(timeout=timeout)
-    for etapa in (ETAPA_SUBSANACION, ETAPA_RESPUESTA):
-        boton = page.get_by_role("button", name=etapa.activar, exact=True)
-        with contextlib.suppress(Exception):
-            if boton.count() and boton.first.is_visible() and boton.first.is_enabled():
+    estados: dict[str, str] = {}
+    t0 = time.time()
+    while True:
+        for etapa in (ETAPA_SUBSANACION, ETAPA_RESPUESTA):
+            boton = page.get_by_role("button", name=etapa.activar, exact=True)
+            visible = habilitado = False
+            with contextlib.suppress(Exception):
+                if boton.count():
+                    visible = boton.first.is_visible()
+                    habilitado = visible and boton.first.is_enabled()
+            if habilitado:
                 return etapa
+            estados[etapa.activar] = "apagado" if visible else "no está"
+        if (time.time() - t0) * 1000 >= espera_habilitado:
+            break
+        page.wait_for_timeout(500)
+    como = ", ".join(f"{b}: {e}" for b, e in estados.items())
     raise RuntimeError(
-        "ni SUBSANAR GLOSA ni RESPONDER GLOSA están habilitados: la factura ya se "
-        "contestó o todavía no se puede contestar. No se toca."
+        f"ni SUBSANAR GLOSA ni RESPONDER GLOSA se habilitaron en "
+        f"{espera_habilitado // 1000} s ({como}): la factura ya se contestó o todavía "
+        "no se puede contestar. No se toca."
     )
 
 
@@ -1272,6 +1305,19 @@ def procesar_factura(
 # ─── CLI / main ──────────────────────────────────────────────────────────────
 
 
+def ruta_del_reporte(ruta: Path) -> Path:
+    """Si en «Dónde guardar el reporte» ponen una carpeta, el CSV va adentro."""
+    ruta = Path(ruta)
+    return ruta / "reporte_mutualser.csv" if ruta.is_dir() else ruta
+
+
+def lineas_finales_de_error(resultados: list[dict]) -> list[str]:
+    """El motivo de cada factura en ERROR, para el final del registro: la tarjeta
+    de la pantalla de Bots muestra solo la última línea, y «ERROR: 1» no dice
+    nada (05-11-2026, primer piloto)."""
+    return [f"{r['factura']}: {r['detalle']}" for r in resultados if r["estado"] == "ERROR"]
+
+
 def _seleccionar_facturas(por_factura: dict, args) -> dict:
     if args.solo:
         objetivo = {args.solo.strip().upper()}
@@ -1427,6 +1473,7 @@ def main() -> int:
                 return 0
             logger.info(f"Facturas a procesar: {len(seleccion)}")
 
+            args.reporte = ruta_del_reporte(args.reporte)
             args.reporte.parent.mkdir(parents=True, exist_ok=True)
             f_rep = args.reporte.open("w", newline="", encoding="utf-8-sig")
             w_rep = csv.DictWriter(
@@ -1477,6 +1524,9 @@ def main() -> int:
                     "Se LLENARON los campos pero NO se envió (sin --finalizar). Revisá en "
                     "el browser y, si está OK, re-corré agregando  --finalizar."
                 )
+            # Al final, para que la tarjeta de la pantalla de Bots muestre el porqué.
+            for linea in lineas_finales_de_error(resultados):
+                logger.error(linea)
         finally:
             # browser.close() sobre una conexión CDP sólo DESCONECTA (no mata el
             # Chrome del usuario); sobre un browser lanzado, lo cierra.

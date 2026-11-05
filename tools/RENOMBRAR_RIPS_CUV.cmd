@@ -57,7 +57,7 @@ REM --- La carpeta -----------------------------------------------------
 set "CARPETA=%~1"
 if not defined CARPETA (
   echo Escriba o arrastre aqui la carpeta que hay que recorrer
-  echo (se revisan tambien todas sus subcarpetas^):
+  echo ^(se revisan tambien todas sus subcarpetas^):
   echo.
   set /p "CARPETA=Carpeta: "
 )
