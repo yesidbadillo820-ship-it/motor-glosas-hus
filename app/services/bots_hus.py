@@ -392,13 +392,28 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         id="mutual-responder",
         nombre="Responder glosas MUTUAL SER",
         sistema="MUTUAL SER",
-        que_hace="Carga las respuestas al portal de MUTUAL SER.",
+        # 05-11-2026: también la respuesta inicial (RESPONDER GLOSA), con un texto por
+        # código de glosa, y con el MASIVO de DGH como Excel. Yesid: «toca responder a
+        # la pagina de ellos de forma masiva … desde la pagina el motor de glosas».
+        que_hace=(
+            "Carga las respuestas al portal Zona Ser de MUTUAL SER: la respuesta inicial "
+            "(RESPONDER GLOSA) o la subsanación, según en cuál esté cada factura. A cada "
+            "glosa le pone el texto de su código."
+        ),
         donde_corre="pc_hus",
         disparo="cola",
         archivo="tools/responder_glosas_mutual_ser.py",
         comando_pc="py tools/responder_glosas_mutual_ser.py",
         campos=(
-            _c("excel", "Excel de respuestas", "archivo", "--excel", obligatorio=True),
+            _c(
+                "excel",
+                "Excel de respuestas",
+                "archivo",
+                "--excel",
+                obligatorio=True,
+                ayuda="El MASIVO de DGH (el mismo que se le manda al Ing. Nelson) o el del "
+                "extractor de los PDF de trámite.",
+            ),
             _c("solo", "Una sola factura (piloto)", bandera="--solo"),
             _c("facturas", "…o varias, separadas por coma", bandera="--facturas"),
             _c("lista", "…o una lista TXT", "archivo", "--lista"),
@@ -411,10 +426,10 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
             ),
             _c("storage_state", "Archivo de la sesión guardada", "archivo", "--storage-state"),
             _c("soportes", "Carpeta con los PDF de soporte", "carpeta", "--soportes"),
-            _c("codigo", "Código de subsanación", bandera="--codigo", sugerido="RE9901"),
+            _c("codigo", "Código de respuesta", bandera="--codigo", sugerido="RE9901"),
             _c(
                 "finalizar",
-                "ENVIAR la subsanación al terminar (sin esto solo llena, no envía)",
+                "ENVIAR al terminar (sin esto solo llena, no envía)",
                 "casilla",
                 "--finalizar",
             ),
@@ -425,7 +440,12 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         al_menos_uno=(("solo", "facturas", "lista", "todas"),),
         excluyentes=(("solo", "facturas", "lista", "todas"),),
         limite_minutos=180,
-        riesgo="Piloto de 1 factura antes del masivo.",
+        riesgo=(
+            "PILOTO OBLIGATORIO: primero una factura con «máximo de ítems» 1 y SIN «ENVIAR», "
+            "y mirarla en el portal. MUTUAL SER pide reCAPTCHA: abra su Chrome con "
+            "--remote-debugging-port=9222, entre al portal a mano y escriba "
+            "http://127.0.0.1:9222 en «Chrome del auditor ya abierto»."
+        ),
     ),
     _b(
         id="mutual-extraer",

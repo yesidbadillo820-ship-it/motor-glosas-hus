@@ -19,6 +19,19 @@ siguiendo el mismo patrón que responder_glosas_coosalud.py / _simed.py.
     sin --finalizar el bot SOLO llena (no envía); --max-items N limita a N glosas para
     pilotear. Modo --explorar sigue disponible para re-calibrar.
 
+⚠ 05-11-2026 — RESPUESTA INICIAL. Una glosa nueva (Glosa_Inicial) no se subsana: se
+    responde en otra pantalla, con RESPONDER GLOSA → ENVIAR RESPUESTA DE GLOSA, el
+    CÓDIGO RESPUESTA DE GLOSA GENERAL y las columnas VALOR ACEPTADO IPS, OBSERVACIONES
+    DE RESPUESTA y SOPORTE DE RESPUESTA. El robot ve en cuál de las dos está cada
+    factura por el botón que el portal le muestra; en la respuesta inicial busca las
+    columnas por su encabezado (la subsanación sigue con sus índices calibrados).
+    Lee también el MASIVO de DGH (`masivo_tramites_dgh`, una OBSERVACION por concepto):
+    si una factura trae un texto por código de glosa (TA2901 y TA0201), a cada glosa
+    del portal le pone el de su código, y si falta el de un código, no la llena. Lo
+    pidió Yesid el 05-11-2026: «toca responder a la pagina de ellos de forma masiva
+    como se a venido haciendo por comando pero hacerlo desde la pagina el motor de
+    glosas» (la ficha «Responder glosas MUTUAL SER» de la pantalla de Bots).
+
 CREDENCIALES (variables de entorno, NO en el código):
     setx MUTUALSER_USER  gerencia@hus.gov.co
     setx MUTUALSER_PASSWORD  <contraseña>
@@ -64,6 +77,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+from dataclasses import dataclass
 import csv
 import logging
 import os
@@ -163,6 +177,36 @@ COLUMNAS = {
 }
 
 
+# El MASIVO de DGH (`tools/masivo_tramites_dgh.py`): las 34 columnas del export de
+# SEGUIMIENTO y las cuatro del cargue. Va con mapeo explícito porque trae una columna
+# «Observaciones» (la de la objeción, vacía) ANTES de «OBSERVACION» (la respuesta):
+# con los alias de arriba se tomaba la vacía y todas las filas se saltaban en silencio.
+COLUMNAS_MASIVO = {
+    "factura": "FACTURACARTERA.FACTURA",
+    "num": "LISTADOCONCEPTOS.OID",
+    "cod_glosa": "LISTADOCONCEPTOS.CONCEPTOOBJECION.CODIGO",
+    "cod_rta": "CODIGO RESPUESTA",
+    "servicio": "LISTADOCONCEPTOS.SERVICIOPRODUCTOFACTURA.CODIGO",
+    "aceptado": "VALOR ACEPTADO",
+    "objetado": "LISTADOCONCEPTOS.VALOROBJECION",
+    "detalle": "OBSERVACION",
+}
+
+
+def _indices_del_excel(encabezados: list[str]) -> dict[str, int]:
+    """Qué columna es cada dato: el MASIVO de DGH por su nombre exacto; el Excel del
+    extractor (o uno armado a mano), por los alias de `COLUMNAS`."""
+    if COLUMNAS_MASIVO["factura"] in encabezados and COLUMNAS_MASIVO["detalle"] in encabezados:
+        return {k: encabezados.index(v) for k, v in COLUMNAS_MASIVO.items() if v in encabezados}
+    idx: dict[str, int] = {}
+    for clave, alias in COLUMNAS.items():
+        for i, h in enumerate(encabezados):
+            if h in alias:
+                idx[clave] = i
+                break
+    return idx
+
+
 def normalizar_factura(f: str) -> str:
     """'HUS0000492542' -> '492542' (sin prefijo HUS ni ceros a la izquierda)."""
     s = re.sub(r"(?i)^hus", "", (f or "").strip())
@@ -194,12 +238,7 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, dict]:
     filas = ws.iter_rows(values_only=True)
     encabezados = [_norm_header(str(c)) for c in next(filas)]
 
-    idx: dict[str, int] = {}
-    for clave, alias in COLUMNAS.items():
-        for i, h in enumerate(encabezados):
-            if h in alias:
-                idx[clave] = i
-                break
+    idx = _indices_del_excel(encabezados)
 
     faltan = [k for k in ("factura", "detalle") if k not in idx]
     if faltan:
@@ -244,6 +283,16 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, dict]:
             )
             g["items"].append(it)
         datos["grupos"] = list(grupos.values())
+        # 05-11-2026: el texto de cada código de glosa, para la respuesta por código.
+        # Un código con dos textos distintos queda en `conflictos`: no se adivina.
+        por_codigo: dict[str, set[str]] = {}
+        for it in datos["items"]:
+            if it["cod_glosa"]:
+                por_codigo.setdefault(it["cod_glosa"].upper(), set()).add(it["detalle"])
+        datos["textos_por_codigo"] = {
+            c: next(iter(t)) for c, t in por_codigo.items() if len(t) == 1
+        }
+        datos["conflictos"] = sorted(c for c, t in por_codigo.items() if len(t) > 1)
     wb.close()  # read_only=True mantiene abierto el handle del zip hasta cerrarlo.
     return por_factura
 
@@ -473,24 +522,130 @@ def explorar(page: Page, salida_dir: Path) -> None:
 
 # Índices de columna (0-based) de la tabla "Detalle de respuesta de glosa"
 # (24 columnas, confirmados con el volcado --explorar 2026-07-01):
+@dataclass(frozen=True)
+class Etapa:
+    """Una de las dos pantallas en que se contesta una glosa en Zona Ser.
+
+    `columnas`: el encabezado de cada dato (sin tildes, en mayúscula). `indices`: los
+    calibrados con el volcado real; si los hay, mandan sobre el encabezado (la
+    subsanación ya se probó así y no se toca)."""
+
+    nombre: str
+    activar: str
+    enviar: re.Pattern
+    codigo: re.Pattern
+    columnas: tuple[tuple[str, tuple[str, ...]], ...]
+    indices: tuple[tuple[str, int], ...] = ()
+
+
+ETAPA_SUBSANACION = Etapa(
+    nombre="subsanación",
+    activar="SUBSANAR GLOSA",
+    enviar=re.compile(r"enviar\s+subsanaci", re.I),
+    codigo=re.compile(r"c[oó]digo\s+subsanaci", re.I),
+    columnas=(("codigo_glosa", ("CODIGO DE GLOSA", "CODIGO GLOSA")),),
+    indices=(("valor", 19), ("observacion", 21), ("soporte", 22)),
+)
+ETAPA_RESPUESTA = Etapa(
+    nombre="respuesta inicial",
+    activar="RESPONDER GLOSA",
+    enviar=re.compile(r"enviar\s+respuesta", re.I),
+    codigo=re.compile(r"c[oó]digo\s+respuesta", re.I),
+    columnas=(
+        ("codigo_glosa", ("CODIGO DE GLOSA", "CODIGO GLOSA")),
+        ("valor", ("VALOR ACEPTADO IPS",)),
+        ("observacion", ("OBSERVACIONES DE RESPUESTA", "OBSERVACION DE RESPUESTA")),
+        ("soporte", ("SOPORTE DE RESPUESTA",)),
+    ),
+)
+_RE_CODIGO_GLOSA = re.compile(r"^[A-Z]{2}\d{4}$")
+
+
+def mapa_columnas(encabezados: list[str], etapa: Etapa) -> dict[str, int]:
+    """El índice de cada dato en la tabla de `etapa`, leído de sus encabezados.
+
+    Los índices calibrados de la etapa mandan. Lo que no está calibrado se busca por
+    el encabezado; si no aparece, ValueError: no se adivina una columna."""
+    norm = [_norm_header(h) for h in encabezados]
+    mapa = dict(etapa.indices)
+    for clave, nombres in etapa.columnas:
+        if clave in mapa:
+            continue
+        objetivo = {_norm_header(n) for n in nombres}
+        for i, h in enumerate(norm):
+            if h in objetivo:
+                mapa[clave] = i
+                break
+    faltan = [c for c in ("valor", "observacion", "soporte") if c not in mapa]
+    if faltan:
+        raise ValueError(
+            f"En la tabla de {etapa.nombre} no encontré las columnas {faltan}. "
+            f"Encabezados leídos: {encabezados}"
+        )
+    return mapa
+
+
+def desfase_de_la_fila(celdas: list[str], idx_codigo: int | None) -> int:
+    """Cuántas celdas está corrida una sub-fila respecto al encabezado.
+
+    La sub-fila de una glosa puede no traer la celda del ÍTEM. La del código de glosa
+    (TA2901) se reconoce por su forma; si no está donde dice el encabezado pero sí una
+    sola celda más allá o más acá, ese es el corrimiento. Sin código, 0."""
+    if idx_codigo is None:
+        return 0
+    textos = [str(c or "").strip() for c in celdas]
+    if idx_codigo < len(textos) and _RE_CODIGO_GLOSA.match(textos[idx_codigo]):
+        return 0
+    donde = [j for j, t in enumerate(textos) if _RE_CODIGO_GLOSA.match(t)]
+    return donde[0] - idx_codigo if len(donde) == 1 else 0
+
+
+def codigo_de_la_glosa(celdas: list[str], idx_codigo: int | None, desfase: int) -> str:
+    """El código de glosa de una sub-fila ('' si no se puede leer)."""
+    if idx_codigo is None:
+        return ""
+    j = idx_codigo + desfase
+    texto = str(celdas[j] if 0 <= j < len(celdas) else "").strip().upper()
+    return texto if _RE_CODIGO_GLOSA.match(texto) else ""
+
+
+def etapa_de_la_pantalla(page: Page, timeout: int = 60000) -> Etapa:
+    """En cuál pantalla quedó la factura abierta: la del botón habilitado,
+    SUBSANAR GLOSA o RESPONDER GLOSA. Sin ninguno habilitado, la factura ya se
+    contestó (o todavía no se puede): RuntimeError, para no tocarla."""
+    patron = re.compile(r"^\s*(SUBSANAR|RESPONDER)\s+GLOSA\s*$", re.I)
+    page.get_by_role("button", name=patron).first.wait_for(timeout=timeout)
+    for etapa in (ETAPA_SUBSANACION, ETAPA_RESPUESTA):
+        boton = page.get_by_role("button", name=etapa.activar, exact=True)
+        with contextlib.suppress(Exception):
+            if boton.count() and boton.first.is_visible() and boton.first.is_enabled():
+                return etapa
+    raise RuntimeError(
+        "ni SUBSANAR GLOSA ni RESPONDER GLOSA están habilitados: la factura ya se "
+        "contestó o todavía no se puede contestar. No se toca."
+    )
+
+
 COL_TECNOLOGIA = 2  # celda con el botón "+" que expande/activa la fila
 COL_VALOR_ACEPTADO = 19  # VALOR RATIFICADO ACEPTADO IPS (input al activar la fila)
 COL_OBSERVACION = 21  # OBSERVACIONES DE SUBSANACIÓN (input + botón libro -> modal)
 COL_SOPORTE = 22  # SOPORTE DE SUBSANACIÓN (íconos: ver / subir / cancelar)
 
 
-def _abrir_factura(page: Page, factura: str) -> None:
+def _abrir_factura(page: Page, factura: str) -> Etapa:
     """Va a la grilla y abre la factura por su número corto (ej. 'HUS510639').
-    Deja la pantalla en 'Detalle de respuesta de glosa'."""
+    Deja la pantalla en 'Detalle de respuesta de glosa' y dice en cuál etapa está."""
     page.goto(PORTAL_MODULO, wait_until="domcontentloaded")
     corto = "HUS" + normalizar_factura(factura)  # 'HUS0000510639' -> 'HUS510639'
     logger.info(f"  Buscando {corto} en la grilla…")
     objetivo = page.get_by_text(corto, exact=True)
     objetivo.first.wait_for(timeout=90000)
     objetivo.first.click()
-    # Señal de que abrió el detalle: el botón SUBSANAR GLOSA.
-    page.get_by_role("button", name="SUBSANAR GLOSA", exact=True).wait_for(timeout=60000)
-    logger.info(f"  Detalle de {corto} abierto.")
+    # Señal de que abrió el detalle: SUBSANAR GLOSA o, en una glosa nueva, RESPONDER
+    # GLOSA (05-11-2026).
+    etapa = etapa_de_la_pantalla(page)
+    logger.info(f"  Detalle de {corto} abierto ({etapa.nombre}).")
+    return etapa
 
 
 def _dump_tabla(page: Page, evidencias: Path, nombre: str) -> None:
@@ -545,9 +700,9 @@ def _set_valor(detail, valor: int, timeout: int = 12000) -> None:
     inp.press("Tab")  # dispara la validación (check verde)
 
 
-def _set_observacion(page: Page, detail, texto: str) -> None:
-    # Botón de OBSERVACIONES DE SUBSANACIÓN (col 21) de ESTA sub-fila -> modal.
-    detail.locator("td").nth(COL_OBSERVACION).locator("button").first.click()
+def _set_observacion(page: Page, detail, texto: str, columna: int = COL_OBSERVACION) -> None:
+    # Botón de OBSERVACIONES (col 21 en la subsanación) de ESTA sub-fila -> modal.
+    detail.locator("td").nth(columna).locator("button").first.click()
     # El modal NO expone role=dialog fiable y hay decenas de textareas OCULTAS (una por
     # fila) -> tomar la ÚNICA textarea VISIBLE (la del modal) + el botón ACEPTAR.
     ta = page.locator("textarea:visible").last
@@ -557,14 +712,16 @@ def _set_observacion(page: Page, detail, texto: str) -> None:
     ta.wait_for(state="hidden", timeout=15000)
 
 
-def _subir_soporte(page: Page, detail, pdf: Path, evidencias: Path) -> None:
+def _subir_soporte(
+    page: Page, detail, pdf: Path, evidencias: Path, columna: int = COL_SOPORTE
+) -> None:
     """Sube `pdf` como SOPORTE DE SUBSANACIÓN de ESTA sub-fila de detalle.
 
     La celda SOPORTE (col 22) tiene 3 botones en <span aria-label=…>: "Ver
     documentos", el de subir (nube; su aria-label cambia según el estado) y "Limpiar
     soporte". Clic en el de subir -> modal "SOPORTE - Cargar archivos" -> input file
     + GUARDAR -> toast "Carga de archivo exitosa"."""
-    cell = detail.locator("td").nth(COL_SOPORTE)
+    cell = detail.locator("td").nth(columna)
     botones = cell.get_by_role("button")
     botones.first.wait_for(state="visible", timeout=8000)
     # El de subir es el del medio (2º de 3); si hubiera menos, tomo el primero.
@@ -597,23 +754,32 @@ def _subir_soporte(page: Page, detail, pdf: Path, evidencias: Path) -> None:
         guardar.last.wait_for(state="hidden", timeout=8000)
 
 
-def subsanar_items(
+def responder_items(
     page: Page,
+    etapa: Etapa,
     valor: int,
-    texto: str,
+    texto_unico: str,
+    textos_por_codigo: dict[str, str],
     evidencias: Path,
     max_items: int = 0,
     lento: bool = False,
     soporte: Path | None = None,
-) -> int:
-    """Activa el modo SUBSANAR, EXPANDE todos los ítems y llena CADA sub-fila de glosa
-    con (valor, texto) y —si se pasó `soporte`— sube ese PDF. Un ítem puede tener
-    varias glosas (cada una es su propia sub-fila) y hay que responderlas TODAS, o el
-    botón ENVIAR SUBSANACIÓN no se habilita. Devuelve cuántas glosas se llenaron.
-    NOTA: procesa la página actual (>1 página aún es un TODO)."""
-    page.get_by_role("button", name="SUBSANAR GLOSA", exact=True).click()
-    # Esperar a que la tabla del modo subsanar termine de renderizar: el conteo de
-    # ítems padre debe ser >0 y estable en dos lecturas seguidas (antes: 1500ms fijos).
+) -> tuple[int, dict[str, int]]:
+    """Pone la tabla en edición (SUBSANAR GLOSA o RESPONDER GLOSA), EXPANDE todos los
+    ítems y llena CADA sub-fila de glosa con el valor, la observación y —si se pasó
+    `soporte`— el PDF. Un ítem puede tener varias glosas (cada una es su propia
+    sub-fila) y hay que responderlas TODAS, o el botón de enviar no se habilita.
+
+    La observación es `texto_unico` si lo hay; si no, la del código de glosa de ESA
+    sub-fila (05-11-2026: la respuesta inicial de MUTUAL trae TA2901 y TA0201 en la
+    misma factura, cada uno con su texto). Si falta el texto de un código, no se llena
+    nada más y se avisa: no se pone el texto de otro código.
+
+    Devuelve (glosas llenadas, {código: cuántas}). NOTA: procesa la página actual
+    (>1 página aún es un TODO)."""
+    page.get_by_role("button", name=etapa.activar, exact=True).click()
+    # Esperar a que la tabla en edición termine de renderizar: el conteo de ítems
+    # padre debe ser >0 y estable en dos lecturas seguidas (antes: 1500ms fijos).
     prev = -1
     t0 = time.time()
     while time.time() - t0 < 10:
@@ -622,11 +788,11 @@ def subsanar_items(
             break
         prev = cur
         page.wait_for_timeout(300)
-    _dump_tabla(page, evidencias, "dbg_subsanar_inicial.html")
+    _dump_tabla(page, evidencias, "dbg_edicion_inicial.html")
 
     # 1) Expandir TODOS los ítems padre: cada "+" revela 1..N sub-filas de glosa.
     n_items = _item_rows(page).count()
-    logger.info(f"  Modo subsanar activo. Ítems padre: {n_items}. Expandiendo todos…")
+    logger.info(f"  Modo {etapa.nombre} activo. Ítems padre: {n_items}. Expandiendo todos…")
     for i in range(n_items):
         parent = _item_rows(page).nth(i)
         antes = _detail_rows(page).count()
@@ -642,11 +808,26 @@ def subsanar_items(
     page.wait_for_timeout(300)
     _dump_tabla(page, evidencias, "dbg_expandido.html")
 
-    # 2) Llenar TODAS las sub-filas de detalle (una por glosa). Los ítems 799 traen 2.
+    # 2) Las columnas: las calibradas de la etapa o, si no, por su encabezado.
+    try:
+        mapa = mapa_columnas(page.locator("table thead th").all_inner_texts(), etapa)
+    except ValueError as e:
+        raise RuntimeError(
+            f"{e}. Se volcó la tabla en {evidencias} (dbg_expandido.html) para calibrar."
+        ) from e
+    idx_codigo = mapa.get("codigo_glosa")
+    if not texto_unico and idx_codigo is None:
+        raise RuntimeError(
+            "la factura trae un texto por código de glosa y en la tabla no encontré la "
+            "columna CÓDIGO DE GLOSA: no se llena nada para no poner un texto equivocado."
+        )
+
+    # 3) Llenar TODAS las sub-filas de detalle (una por glosa). Los ítems 799 traen 2.
     total = _detail_rows(page).count()
     n = min(total, max_items) if max_items else total
     logger.info(
-        f"  Glosas a subsanar: {total} — a llenar: {n}" + ("  (con soporte PDF)" if soporte else "")
+        f"  Glosas a responder: {total} — a llenar: {n}"
+        + ("  (con soporte PDF)" if soporte else "")
     )
     if total < n_items:
         logger.warning(
@@ -654,15 +835,30 @@ def subsanar_items(
             "ítem no se expandiera. Revisá dbg_expandido.html."
         )
     hechos = 0
+    codigos: dict[str, int] = {}
     for i in range(n):
         detail = _detail_rows(page).nth(i)  # re-query por el re-render de cada llenado
         with contextlib.suppress(Exception):
             detail.scroll_into_view_if_needed()
+        celdas = detail.locator("td").all_inner_texts()
+        desfase = desfase_de_la_fila(celdas, idx_codigo)
+        codigo = codigo_de_la_glosa(celdas, idx_codigo, desfase)
+        if texto_unico:
+            texto = texto_unico
+        elif codigo in textos_por_codigo:
+            texto = textos_por_codigo[codigo]
+        else:
+            _dump_tabla(page, evidencias, f"dbg_sin_texto_glosa{i + 1}.html")
+            raise RuntimeError(
+                f"la glosa {i + 1} es «{codigo or 'sin código legible'}» y el Excel no trae "
+                f"texto para ese código en esta factura (trae {sorted(textos_por_codigo)}). "
+                "No se llena con el texto de otro código."
+            )
         try:
             _set_valor(detail, valor)
-            _set_observacion(page, detail, texto)
+            _set_observacion(page, detail, texto, mapa["observacion"] + desfase)
             if soporte is not None:
-                _subir_soporte(page, detail, soporte, evidencias)
+                _subir_soporte(page, detail, soporte, evidencias, mapa["soporte"] + desfase)
         except Exception as e:  # noqa: BLE001
             _dump_tabla(page, evidencias, f"dbg_error_glosa{i + 1}.html")
             _dump_modal(page, evidencias, f"dbg_modal_glosa{i + 1}.html")
@@ -671,13 +867,80 @@ def subsanar_items(
                 f"de la tabla en {evidencias} (dbg_*.html) para calibrar el selector."
             ) from e
         hechos += 1
-        logger.info(f"    glosa {i + 1}/{n} ✓")
+        if codigo:
+            codigos[codigo] = codigos.get(codigo, 0) + 1
+        logger.info(f"    glosa {i + 1}/{n} {codigo} ✓")
         if lento:
             page.wait_for_timeout(300)
+    return hechos, codigos
+
+
+def subsanar_items(
+    page: Page,
+    valor: int,
+    texto: str,
+    evidencias: Path,
+    max_items: int = 0,
+    lento: bool = False,
+    soporte: Path | None = None,
+) -> int:
+    """La subsanación de siempre: el mismo (valor, texto) en todas las glosas."""
+    hechos, _ = responder_items(
+        page,
+        ETAPA_SUBSANACION,
+        valor,
+        texto,
+        {},
+        evidencias,
+        max_items=max_items,
+        lento=lento,
+        soporte=soporte,
+    )
     return hechos
 
 
-def _seleccionar_codigo(page: Page, codigo: str, evidencias: Path) -> None:
+def _elegir_por_boton(page: Page, etapa: Etapa, rx: re.Pattern) -> bool:
+    """En la respuesta inicial el código es un BOTÓN («CÓDIGO RESPUESTA DE GLOSA
+    GENERAL») que abre la lista. Lo abre, elige la opción del código y confirma si
+    sale un ACEPTAR o GUARDAR. False si no hay ese botón o no aparece la opción."""
+    boton = page.get_by_role("button", name=etapa.codigo)
+    try:
+        if not boton.count() or not boton.first.is_visible():
+            return False
+        boton.first.scroll_into_view_if_needed()
+        boton.first.click()
+    except Exception:  # noqa: BLE001
+        return False
+    t0 = time.time()
+    while time.time() - t0 < 4:
+        for cand in (
+            page.get_by_role("option", name=rx),
+            page.get_by_role("menuitem", name=rx),
+            page.get_by_role("radio", name=rx),
+            page.locator("li", has_text=rx),
+            page.locator("label", has_text=rx),
+        ):
+            with contextlib.suppress(Exception):
+                el = cand.first
+                if el.count() and el.is_visible():
+                    el.click()
+                    page.wait_for_timeout(300)
+                    confirmar = page.get_by_role(
+                        "button", name=re.compile(r"^(aceptar|guardar|confirmar)$", re.I)
+                    )
+                    with contextlib.suppress(Exception):
+                        if confirmar.count() and confirmar.last.is_visible():
+                            confirmar.last.click()
+                    return True
+        page.wait_for_timeout(250)
+    with contextlib.suppress(Exception):
+        page.keyboard.press("Escape")
+    return False
+
+
+def _seleccionar_codigo(
+    page: Page, codigo: str, evidencias: Path, etapa: Etapa = ETAPA_SUBSANACION
+) -> None:
     """Selecciona el CÓDIGO SUBSANACIÓN (dropdown abajo, junto a ACEPTAR TOTAL
     RATIFICADO) que HABILITA (pone verde) el botón ENVIAR SUBSANACIÓN. En glosa
     ratificada total el código es `RE9901` (la opción real dice 'RE9901 SUBSANADA
@@ -685,6 +948,9 @@ def _seleccionar_codigo(page: Page, codigo: str, evidencias: Path) -> None:
     probamos cada uno y elegimos el que ofrezca ese código."""
     rx = re.compile(re.escape(codigo), re.I)
     page.wait_for_timeout(900)  # dejar asentar el selector tras el llenado
+    if etapa is ETAPA_RESPUESTA and _elegir_por_boton(page, etapa, rx):
+        logger.info(f"  Código de respuesta elegido con el botón: {codigo}")
+        return
 
     def _buscar_opcion():
         """La opción del menú puede ser role=option, role=menuitem o un <li> con el
@@ -781,18 +1047,25 @@ def _seleccionar_codigo(page: Page, codigo: str, evidencias: Path) -> None:
     with contextlib.suppress(Exception):
         (evidencias / "dbg_codigo_page.html").write_text(page.content()[:250000], encoding="utf-8")
     raise RuntimeError(
-        f"no pude seleccionar el CÓDIGO SUBSANACIÓN '{codigo}' (no apareció la opción). "
+        f"no pude seleccionar el código '{codigo}' de la {etapa.nombre} (no apareció la "
+        "opción). "
         f"Volqué {evidencias / 'dbg_codigo.html'} y dbg_codigo_page.html para calibrar."
     )
 
 
-def finalizar_factura(page: Page, factura: str, evidencias: Path, codigo: str = "RE9901") -> str:
+def finalizar_factura(
+    page: Page,
+    factura: str,
+    evidencias: Path,
+    codigo: str = "RE9901",
+    etapa: Etapa = ETAPA_SUBSANACION,
+) -> str:
     """Cierra la subsanación: (1) elige el CÓDIGO SUBSANACIÓN (habilita el envío) y
     (2) hace clic en ENVIAR SUBSANACIÓN (arriba a la derecha); captura evidencia. El
     botón sólo se habilita cuando TODOS los ítems tienen valor + observación + soporte
     y se seleccionó el código; por eso lo elegimos primero y esperamos el enable."""
-    _seleccionar_codigo(page, codigo, evidencias)
-    btn = page.get_by_role("button", name=re.compile(r"enviar\s+subsanaci", re.I))
+    _seleccionar_codigo(page, codigo, evidencias, etapa)
+    btn = page.get_by_role("button", name=etapa.enviar)
     btn.first.wait_for(timeout=20000)
     # Esperar hasta ~40s a que se habilite (se activa al completar todos los campos).
     t0 = time.time()
@@ -805,10 +1078,10 @@ def finalizar_factura(page: Page, factura: str, evidencias: Path, codigo: str = 
         with contextlib.suppress(Exception):
             page.screenshot(path=str(evidencias / f"{factura}_no_habilita.png"), full_page=True)
         raise RuntimeError(
-            "El botón ENVIAR SUBSANACIÓN siguió DESHABILITADO tras elegir el código. "
+            f"El botón de enviar la {etapa.nombre} siguió DESHABILITADO tras elegir el código. "
             "Revisá que TODAS las glosas tengan valor + observación + soporte PDF "
-            f"(re-corré con --soportes <carpeta con {factura}.pdf>) y que el CÓDIGO "
-            "SUBSANACIÓN haya quedado seleccionado."
+            f"(re-corré con --soportes <carpeta con {factura}.pdf>) y que el código "
+            "haya quedado seleccionado."
         )
     # Evidencia ANTES de enviar: muestra el CÓDIGO elegido + el botón verde. Es la
     # prueba real de qué se envió, porque AL ENVIAR el dropdown se resetea a su 1er
@@ -853,6 +1126,76 @@ def _resolver_soporte(soportes_dir: Path | None, factura: str) -> Path | None:
     return None
 
 
+def plan_de_respuesta(datos: dict) -> tuple[int, str, dict[str, str], str]:
+    """(valor, texto único, textos por código, motivo para no tocarla).
+
+    - Un solo texto para toda la factura (la subsanación de siempre): texto único.
+    - Un texto por código de glosa (05-11-2026, la respuesta inicial con TA2901 y
+      TA0201): cada glosa del portal lleva el de su código. Solo con valor aceptado 0,
+      porque el portal junta los conceptos de DGH por tecnología y no hay forma segura
+      de repartir un valor aceptado entre sus glosas.
+    - Cualquier otra cosa: motivo, y la factura no se toca."""
+    grupos = datos["grupos"]
+    items = [it for g in grupos for it in g["items"]]
+    valor = items[0]["aceptado"] if items else 0
+    if any(it["aceptado"] != valor for it in items):
+        return (
+            valor,
+            "",
+            {},
+            (
+                "valores aceptados distintos entre conceptos: no hay forma segura de "
+                "repartirlos entre las glosas del portal; se omite para no enviar datos "
+                "equivocados."
+            ),
+        )
+    if len(grupos) == 1:
+        return valor, grupos[0]["detalle"], {}, ""
+    textos = datos.get("textos_por_codigo") or {}
+    conflictos = datos.get("conflictos") or []
+    if conflictos:
+        return (
+            valor,
+            "",
+            {},
+            (
+                f"el código {', '.join(conflictos)} trae más de un texto en el Excel: no se "
+                "sabe cuál va; se omite."
+            ),
+        )
+    if not textos or any(not it["cod_glosa"] for it in items):
+        return (
+            valor,
+            "",
+            {},
+            (
+                f"{len(grupos)} textos distintos y no todos los conceptos traen su código de "
+                "glosa: no hay cómo saber qué texto va en cada glosa; se omite."
+            ),
+        )
+    if valor != 0:
+        return (
+            valor,
+            "",
+            {},
+            (
+                "un texto por código de glosa solo se carga con valor aceptado 0; esta "
+                f"factura acepta {valor} por concepto. Se omite."
+            ),
+        )
+    return valor, "", textos, ""
+
+
+def _recortar(texto: str, factura: str) -> str:
+    if len(texto) > 1000:
+        logger.warning(
+            f"  ⚠ Observación de {factura}: {len(texto)} caracteres (>1000, el máximo "
+            "del modal). Se trunca a 1000."
+        )
+        return texto[:1000]
+    return texto
+
+
 def procesar_factura(
     page: Page,
     factura: str,
@@ -867,10 +1210,6 @@ def procesar_factura(
 ) -> dict:
     grupos = datos["grupos"]
     items = [it for g in grupos for it in g["items"]]
-    # Respuesta uniforme (glosa ratificada): 1 grupo -> mismo (aceptado, detalle) para todos.
-    valor = grupos[0]["items"][0]["aceptado"] if grupos and grupos[0]["items"] else 0
-    texto = grupos[0]["detalle"] if grupos else ""
-    soporte = _resolver_soporte(soportes_dir, factura)
     reg = {
         "factura": factura,
         "grupos": len(grupos),
@@ -878,45 +1217,48 @@ def procesar_factura(
         "estado": "",
         "detalle": "",
     }
-    # GUARDA: el flujo llena TODAS las glosas del portal con el MISMO (valor, texto).
-    # Si el Excel trae respuestas distintas por ítem, NO hay mapeo fila↔ítem: abortar
-    # esta factura (no enviar datos equivocados) y seguir con la siguiente.
-    if not solo_finalizar and (len(grupos) > 1 or any(it["aceptado"] != valor for it in items)):
+    valor, texto_unico, textos, motivo = plan_de_respuesta(datos)
+    # GUARDA: sin un plan seguro (un texto, o uno por código con valor 0) la factura no
+    # se toca: no enviar datos equivocados, y seguir con la siguiente.
+    if motivo and not solo_finalizar:
         reg["estado"] = "ERROR"
-        reg["detalle"] = (
-            f"{len(grupos)} grupos de respuesta / valores aceptados no uniformes: el "
-            "flujo actual sólo soporta respuesta uniforme; se omite para no enviar "
-            "datos equivocados."
-        )
+        reg["detalle"] = motivo
         return reg
-    if len(texto) > 1000:
-        logger.warning(
-            f"  ⚠ Observación de {factura}: {len(texto)} caracteres (>1000, el máximo "
-            "del modal). Se trunca a 1000."
-        )
-        texto = texto[:1000]
+    texto_unico = _recortar(texto_unico, factura) if texto_unico else ""
+    textos = {c: _recortar(t, factura) for c, t in textos.items()}
+    soporte = _resolver_soporte(soportes_dir, factura)
     try:
-        _abrir_factura(page, factura)
+        etapa = _abrir_factura(page, factura)
         if solo_finalizar:
             # La factura YA fue llenada en una corrida previa (el draft persiste). Sólo
-            # entramos a modo subsanar (para que aparezca el selector de código) y
-            # cerramos: elegir CÓDIGO + ENVIAR. Evita re-llenar y re-subir soportes.
-            page.get_by_role("button", name="SUBSANAR GLOSA", exact=True).click()
+            # se pone en edición (para que aparezca el selector de código) y se cierra:
+            # elegir CÓDIGO + ENVIAR. Evita re-llenar y re-subir soportes.
+            page.get_by_role("button", name=etapa.activar, exact=True).click()
             page.wait_for_timeout(2500)
-            det = finalizar_factura(page, factura, evidencias, codigo=codigo)
+            det = finalizar_factura(page, factura, evidencias, codigo=codigo, etapa=etapa)
             reg["estado"] = "OK"
-            reg["detalle"] = f"solo-finalizar; {det}"
+            reg["detalle"] = f"{etapa.nombre}; solo-finalizar; {det}"
             return reg
-        hechos = subsanar_items(
-            page, valor, texto, evidencias, max_items=max_items, lento=lento, soporte=soporte
+        hechos, por_codigo = responder_items(
+            page,
+            etapa,
+            valor,
+            texto_unico,
+            textos,
+            evidencias,
+            max_items=max_items,
+            lento=lento,
+            soporte=soporte,
         )
+        resumen = ", ".join(f"{c}: {n}" for c, n in sorted(por_codigo.items()))
+        llenado = f"{etapa.nombre}; {hechos} glosas" + (f" ({resumen})" if resumen else "")
         if finalizar:
-            det = finalizar_factura(page, factura, evidencias, codigo=codigo)
+            det = finalizar_factura(page, factura, evidencias, codigo=codigo, etapa=etapa)
             reg["estado"] = "OK"
-            reg["detalle"] = f"{hechos} glosas; {det}"
+            reg["detalle"] = f"{llenado}; {det}"
         else:
             reg["estado"] = "LLENADO_SIN_ENVIAR"
-            reg["detalle"] = f"{hechos} glosas llenadas; revisá y re-corré con --finalizar"
+            reg["detalle"] = f"{llenado} llenadas; revisá y re-corré con --finalizar"
     except Exception as e:
         reg["estado"] = "ERROR"
         reg["detalle"] = str(e)[:300]
@@ -952,7 +1294,12 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
-        "--excel", type=Path, help="Excel de respuestas (extraer_respuestas_glosa_mutualser.py)."
+        "--excel",
+        type=Path,
+        help=(
+            "Excel de respuestas: el MASIVO de DGH (masivo_tramites_dgh.py) o el de "
+            "extraer_respuestas_glosa_mutualser.py."
+        ),
     )
     grupo = parser.add_mutually_exclusive_group(required=False)
     grupo.add_argument("--solo", type=str, help="Procesar SOLO esta factura (piloto).")
@@ -1010,7 +1357,7 @@ def main() -> int:
         help=(
             "Carpeta con los PDF de soporte por factura (ej. HUS0000510639.pdf). Si se "
             "pasa, el bot sube ese PDF en el SOPORTE de cada ítem (suele ser obligatorio "
-            "para que se habilite ENVIAR SUBSANACIÓN)."
+            "para que se habilite el botón de enviar)."
         ),
     )
     parser.add_argument(
@@ -1018,17 +1365,17 @@ def main() -> int:
         type=str,
         default="RE9901",
         help=(
-            "CÓDIGO SUBSANACIÓN a elegir antes de enviar (habilita ENVIAR SUBSANACIÓN). "
-            "Por defecto 'RE9901' (opción 'RE9901 SUBSANADA TOTAL' = glosa ratificada "
-            "rechazada). Se busca por coincidencia del texto de la opción."
+            "Código a elegir antes de enviar: el CÓDIGO RESPUESTA DE GLOSA GENERAL en la "
+            "respuesta inicial o el CÓDIGO SUBSANACIÓN en la subsanación (habilita el "
+            "botón de enviar). Por defecto 'RE9901'. Se busca por el texto de la opción."
         ),
     )
     parser.add_argument(
         "--finalizar",
         action="store_true",
         help=(
-            "Elegir el CÓDIGO SUBSANACIÓN y hacer click en ENVIAR SUBSANACIÓN al "
-            "terminar (envía). SIN este flag el bot SOLO llena los campos y NO envía."
+            "Elegir el código y hacer click en ENVIAR RESPUESTA DE GLOSA (o ENVIAR "
+            "SUBSANACIÓN) al terminar. SIN este flag el bot SOLO llena y NO envía."
         ),
     )
     parser.add_argument(
@@ -1036,7 +1383,7 @@ def main() -> int:
         action="store_true",
         help=(
             "NO llena nada: asume que la factura YA está llena (draft) y sólo elige el "
-            "CÓDIGO SUBSANACIÓN y ENVÍA. Útil si un intento anterior llenó todo pero "
+            "código y ENVÍA. Útil si un intento anterior llenó todo pero "
             "falló en el paso del código (evita re-llenar y re-subir soportes)."
         ),
     )
@@ -1057,8 +1404,8 @@ def main() -> int:
         parser.error("elegí qué facturas procesar: --solo / --facturas / --lista / --todas.")
     if args.finalizar and args.max_items:
         logger.warning(
-            "--finalizar con --max-items: si quedan glosas sin llenar, ENVIAR "
-            "SUBSANACIÓN no se habilita y la factura terminará en ERROR (tras ~40s)."
+            "--finalizar con --max-items: si quedan glosas sin llenar, el botón de "
+            "enviar no se habilita y la factura terminará en ERROR (tras ~40s)."
         )
 
     with sync_playwright() as p:
