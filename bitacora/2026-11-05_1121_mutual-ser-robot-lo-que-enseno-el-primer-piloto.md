@@ -36,15 +36,39 @@ antes de RESPONDER GLOSA):
 
 Falta ver qué abre ese botón: el volcado se tomó antes.
 
+**El segundo piloto, ya con el #1083 (11:54, corrida #14 en la tarjeta).** Se
+corrió con la HUS554729, «máximo de ítems» 1, sin «ENVIAR» y con los PDF de
+Descargas. **Salió bien:**
+- abrió la factura en la respuesta inicial;
+- encontró 49 ítems y 49 glosas, todos en una sola página;
+- llenó la glosa 1 (TA2901) con su texto, valor 0 y el PDF, en 20 segundos;
+- terminó en LLENADO_SIN_ENVIAR.
+
+En total fueron 4,2 minutos, de los cuales 3 minutos y medio se fueron en abrir
+los 49 ítems (unos 4 segundos cada uno). En ese rato la tarjeta no dice nada
+(mandamiento 6).
+- En el piloto los abre todos aunque llene uno solo.
+- Para la factura entera se calculan unos 20 minutos: 3½ de abrir y unos 20
+  segundos por glosa.
+
+Antes se le dijo a Yesid que la factura tenía 8 ítems, por un error al leer el
+volcado: eran 8 avisos «Tecnología hijas incompletas». Ya se le corrigió.
+
 #### PENDIENTE
 
-- **Volver a correr el piloto de la HUS554729** con este arreglo: 1 ítem, sin
-  «ENVIAR».
 - **Ver qué abre «CÓDIGO RESPUESTA DE GLOSA GENERAL».** Mientras tanto, el cierre
   se hace a mano: el robot llena y Yesid elige RE9901 y envía.
 - **La carpeta de evidencias del robot** (`EVIDENCIA_MUTUALSER`) queda, por
   defecto, en la carpeta desde donde corre el agente. Si es la del repositorio,
   el autodespliegue la borra (G-46). Hay que ponerle una ruta en D:.
+- **El silencio de 3½ minutos mientras abre los ítems.**
+  - Que diga «abiertos 10 de 49…» mientras trabaja (mandamiento 6).
+  - Con «máximo de ítems», que abra solo los que va a llenar.
+- **La última línea del robot dice «re-corré agregando --finalizar»,** que es
+  como se dice en la consola. En la tarjeta, la casilla se llama «ENVIAR».
+- **Una factura por corrida mientras el cierre sea a mano.** Al pasar a otra
+  factura, el robot sale de la pantalla, y no se sabe si el portal guarda lo que
+  no se ha enviado.
 
 #### CHANGELOG
 
