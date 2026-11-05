@@ -425,7 +425,15 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 ayuda="Ej. http://127.0.0.1:9222 — evita el reCAPTCHA.",
             ),
             _c("storage_state", "Archivo de la sesión guardada", "archivo", "--storage-state"),
-            _c("soportes", "Carpeta con los PDF de soporte", "carpeta", "--soportes"),
+            _c(
+                "soportes",
+                "Carpeta con los PDF de soporte",
+                "carpeta",
+                "--soportes",
+                ayuda="La carpeta, no el PDF: un PDF por factura con su número "
+                "(HUS0000554729.pdf). El robot comprueba que cada PDF quede en el portal; "
+                "sin carpeta solo pone el valor y el texto.",
+            ),
             _c("codigo", "Código de respuesta", bandera="--codigo", sugerido="RE9901"),
             _c(
                 "finalizar",

@@ -102,24 +102,32 @@ observación de cada glosa, pero **no subió los PDF**.
 - El piloto **no demostró** la subida del soporte: el PDF de la glosa 1 ya
   estaba.
 
+**El arreglo de los PDF (13:40).** La copia de la pantalla de las pruebas ahora
+hace lo mismo que el portal según los volcados de las 13:23 y 13:26: «ver» y
+«limpiar» apagados mientras no hay PDF, la ventana del soporte que aparece al
+pulsar la nube, EXAMINAR que pasa a GUARDAR, y un archivo que tarda en leerse.
+- Con esa copia, **el robot de antes repitió la falla de las 13:05**: ✓ en las 3
+  glosas y 0 PDF guardados.
+- El nuevo:
+  - espera 1,5 segundos antes de GUARDAR;
+  - comprueba que «ver» se encienda;
+  - si no se enciende, lo intenta otra vez, y si tampoco, se detiene con el
+    aviso del portal;
+  - no vuelve a subir el PDF a una glosa que ya lo tiene;
+  - en la primera subida de cada factura deja foto y HTML de cada paso.
+- **Lo que no está probado (mandamiento 12):** que la causa en el portal sea la
+  prisa. Si es otra, el robot se detiene en la primera glosa con las fotos y el
+  aviso del portal, y no deja 48 glosas con un ✓ falso.
+
 #### PENDIENTE
 
-- **Tres cambios del robot, para el único PR de Mutual Ser:**
-  - en la respuesta inicial, sin el PDF de la factura no se toca nada;
-  - no volver a subir el PDF a una glosa que ya lo tiene, que es cuando el ojo
-    está encendido;
-  - después de subirlo, comprobar que el ojo se encendió; si no, detenerse y no
-    marcar la glosa con ✓.
+- **Probar el arreglo de los PDF en el portal de verdad,** con una factura que
+  todavía no tenga los PDF y «máximo de ítems» 1.
 - **Ver qué abre «CÓDIGO RESPUESTA DE GLOSA GENERAL».** Mientras tanto, el cierre
   se hace a mano: el robot llena y Yesid elige RE9901 y envía.
 - **La carpeta de evidencias del robot** (`EVIDENCIA_MUTUALSER`) queda, por
   defecto, en la carpeta desde donde corre el agente. Si es la del repositorio,
   el autodespliegue la borra (G-46). Hay que ponerle una ruta en D:.
-- **El silencio de 3½ minutos mientras abre los ítems.**
-  - Que diga «abiertos 10 de 49…» mientras trabaja (mandamiento 6).
-  - Con «máximo de ítems», que abra solo los que va a llenar.
-- **La última línea del robot dice «re-corré agregando --finalizar»,** que es
-  como se dice en la consola. En la tarjeta, la casilla se llama «ENVIAR».
 - **Una factura por corrida mientras el cierre sea a mano.** Al pasar a otra
   factura, el robot sale de la pantalla, y no se sabe si el portal guarda lo que
   no se ha enviado.
@@ -139,3 +147,19 @@ observación de cada glosa, pero **no subió los PDF**.
   y 25.198 que pasaron. En el PC no debía fallar: dentro de un `echo`, CMD lee el
   `(` como texto, y el `)` que cierra el bloque ya iba escapado (no se probó en
   Windows). Aun así, la regla del repo pide escapar los dos.
+- `tools/responder_glosas_mutual_ser.py`, los PDF de soporte (13:40):
+  - `PAUSA_ANTES_DE_GUARDAR_MS` (1,5 s) y `ESPERA_DEL_SOPORTE_S`;
+  - `soporte_cargado`, `_aviso_del_portal`, `_volcar_paso`, `_intentar_subida` y
+    `subir_y_comprobar` (respuesta inicial); `_subir_soporte` sigue igual para la
+    subsanación, con la pausa;
+  - `responder_items`: abre solo los ítems del piloto, avisa cada 10 ítems
+    abiertos y resume los PDF («subidos y comprobados» o «ya lo tenían»);
+  - `procesar_factura`: con carpeta de soportes y sin el PDF de la factura, no la
+    toca; el aviso del final dice «ENVIAR al terminar» y no «--finalizar»;
+  - `main`: avisa al empezar si no hay carpeta de soportes.
+- `app/services/bots_hus.py`: ayuda del campo «Carpeta con los PDF de soporte».
+- `docs/CONTEXTO_MUTUAL_SER.md` §6b: el PDF de soporte en la respuesta inicial.
+- `tests/test_tools/test_responder_glosas_mutual_ser.py`: la copia de la pantalla
+  con la ventana del soporte como la del portal, y 6 pruebas más (la pausa, sin
+  pausa, el rechazo, el PDF que ya estaba, el piloto que abre solo lo suyo y la
+  factura sin su PDF).

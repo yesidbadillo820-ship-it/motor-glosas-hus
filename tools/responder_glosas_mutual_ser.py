@@ -745,16 +745,64 @@ def _set_observacion(page: Page, detail, texto: str, columna: int = COL_OBSERVAC
     ta.wait_for(state="hidden", timeout=15000)
 
 
-def _subir_soporte(
-    page: Page, detail, pdf: Path, evidencias: Path, columna: int = COL_SOPORTE
-) -> None:
-    """Sube `pdf` como SOPORTE DE SUBSANACIÓN de ESTA sub-fila de detalle.
+# Pausa entre elegir el PDF y GUARDAR. El 05-11-2026 (HUS554729, corrida #15) el robot
+# hacía clic en GUARDAR apenas aparecía: puso ✓ en las 49 glosas y el portal no guardó
+# ningún PDF, mientras que a mano (con un segundo de por medio) sí quedaban. Las glosas
+# salían cada 14,5 s parejos: clic en GUARDAR + 12 s esperando un «exitosa» que no
+# llegó. Es una deducción por los tiempos; por eso, además, ahora se comprueba.
+PAUSA_ANTES_DE_GUARDAR_MS = 1500
+# Cuánto se espera a que la glosa muestre su PDF después de GUARDAR.
+ESPERA_DEL_SOPORTE_S = 20.0
+# Los avisos del portal (MUI Snackbar/Alert) y otros comunes.
+_AVISOS = "[role=alert], .MuiAlert-message, .MuiSnackbarContent-message, .Toastify__toast"
 
-    La celda SOPORTE (col 22) tiene 3 botones en <span aria-label=…>: "Ver
-    documentos", el de subir (nube; su aria-label cambia según el estado) y "Limpiar
-    soporte". Clic en el de subir -> modal "SOPORTE - Cargar archivos" -> input file
-    + GUARDAR -> toast "Carga de archivo exitosa"."""
-    cell = detail.locator("td").nth(columna)
+
+def soporte_cargado(cell) -> bool | None:
+    """¿La glosa ya tiene su PDF? En la respuesta inicial (volcados del portal,
+    05-11-2026, HUS554729): sin PDF, «ver» (1.º de 3) y «limpiar» (3.º) están
+    apagados y la nube va en rojo; con PDF, los tres se encienden en azul.
+
+    None si la celda no tiene esos 3 botones: entonces no se sabe."""
+    botones = cell.get_by_role("button")
+    if botones.count() < 3:
+        return None
+    return botones.nth(0).is_enabled()
+
+
+def _aviso_del_portal(page: Page, segundos: float = 12.0) -> str:
+    """El aviso que muestra el portal después de GUARDAR («Carga de archivo
+    exitosa», o el error), para que quede en el registro. "" si no sale ninguno."""
+    t0 = time.time()
+    while time.time() - t0 < segundos:
+        with contextlib.suppress(Exception):
+            for el in page.locator(_AVISOS).all():
+                if el.is_visible():
+                    texto = " ".join((el.inner_text() or "").split())
+                    if texto:
+                        return texto[:200]
+        with contextlib.suppress(Exception):
+            ok = page.get_by_text(re.compile(r"exitos", re.I)).first
+            if ok.count() and ok.is_visible():
+                return " ".join((ok.inner_text() or "").split())[:200]
+        page.wait_for_timeout(250)
+    return ""
+
+
+def _volcar_paso(page: Page, evidencias: Path, nombre: str) -> None:
+    """Foto y HTML de la pantalla en un paso de la subida del PDF (solo la primera
+    subida de cada corrida): con eso se calibra sin pedirle volcados al auditor."""
+    with contextlib.suppress(Exception):
+        evidencias.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(evidencias / f"{nombre}.png"))
+        (evidencias / f"{nombre}.html").write_text(page.content()[:400000], encoding="utf-8")
+        logger.info(f"    [diag] {nombre}: {evidencias / nombre}.png y .html")
+
+
+def _intentar_subida(
+    page: Page, cell, pdf: Path, evidencias: Path, pausa_ms: int, volcar: bool = False
+) -> str:
+    """Un intento: abre la ventana del soporte, elige el PDF, espera `pausa_ms` y
+    hace clic en GUARDAR. Devuelve el aviso que mostró el portal ("" si ninguno)."""
     botones = cell.get_by_role("button")
     botones.first.wait_for(state="visible", timeout=8000)
     # El de subir es el del medio (2º de 3); si hubiera menos, tomo el primero.
@@ -764,6 +812,8 @@ def _subir_soporte(
     # si el título no matchea, el cap de 2s deja el comportamiento como antes.
     with contextlib.suppress(Exception):
         page.get_by_text(re.compile(r"cargar archivos", re.I)).last.wait_for(timeout=2000)
+    if volcar:
+        _volcar_paso(page, evidencias, "dbg_soporte_1_abierta")
     try:
         finp = page.locator('input[type="file"]').last
         finp.wait_for(state="attached", timeout=8000)
@@ -778,13 +828,66 @@ def _subir_soporte(
     guardar = page.get_by_role("button", name=re.compile(r"^guardar$", re.I))
     with contextlib.suppress(Exception):
         guardar.last.wait_for(state="visible", timeout=5000)
-        guardar.last.click()
-    # Esperar el toast de carga exitosa (si aparece); si no, seguir igual.
+    page.wait_for_timeout(pausa_ms)
+    if volcar:
+        _volcar_paso(page, evidencias, "dbg_soporte_2_elegido")
     with contextlib.suppress(Exception):
-        page.get_by_text(re.compile(r"exitos", re.I)).first.wait_for(timeout=12000)
+        guardar.last.click()
+    aviso = _aviso_del_portal(page, 12.0)
     # Esperar a que el modal se cierre (GUARDAR desaparece) en vez de 400ms fijos.
     with contextlib.suppress(Exception):
         guardar.last.wait_for(state="hidden", timeout=8000)
+    if volcar:
+        _volcar_paso(page, evidencias, "dbg_soporte_3_guardado")
+    return aviso
+
+
+def _subir_soporte(
+    page: Page, detail, pdf: Path, evidencias: Path, columna: int = COL_SOPORTE
+) -> None:
+    """Sube `pdf` como SOPORTE DE SUBSANACIÓN de ESTA sub-fila de detalle.
+
+    La celda SOPORTE (col 22) tiene 3 botones en <span aria-label=…>: "Ver
+    documentos", el de subir (nube; su aria-label cambia según el estado) y "Limpiar
+    soporte". Clic en el de subir -> modal "SOPORTE - Cargar archivos" -> input file
+    + GUARDAR -> toast "Carga de archivo exitosa"."""
+    cell = detail.locator("td").nth(columna)
+    _intentar_subida(page, cell, pdf, evidencias, PAUSA_ANTES_DE_GUARDAR_MS)
+
+
+def subir_y_comprobar(
+    page: Page, detail, pdf: Path, evidencias: Path, columna: int, volcar: bool = False
+) -> str:
+    """La subida del PDF en la respuesta inicial, comprobada en el portal.
+
+    - Si la glosa ya tiene su PDF, no lo vuelve a subir: "ya tenía".
+    - Si no, lo sube y espera a que la glosa lo muestre: "subido".
+    - Si no queda, lo intenta otra vez con más pausa. Si tampoco, se detiene y dice
+      qué mostró el portal, en vez de dar la glosa por buena (05-11-2026)."""
+    cell = detail.locator("td").nth(columna)
+    cell.get_by_role("button").first.wait_for(state="visible", timeout=8000)
+    if soporte_cargado(cell):
+        return "ya tenía"
+    aviso = ""
+    for intento in (1, 2):
+        aviso = _intentar_subida(
+            page, cell, pdf, evidencias, PAUSA_ANTES_DE_GUARDAR_MS * intento, volcar
+        )
+        volcar = False
+        # Si el portal ya dijo otra cosa que «exitosa», no se espera de más.
+        espera = ESPERA_DEL_SOPORTE_S if (not aviso or re.search(r"exitos", aviso, re.I)) else 2
+        t0 = time.time()
+        while time.time() - t0 < espera:
+            if soporte_cargado(cell):
+                return "subido"
+            page.wait_for_timeout(250)
+        logger.warning(
+            f"      el PDF no quedó en el intento {intento}; el portal dijo: «{aviso or 'nada'}»"
+        )
+    raise RuntimeError(
+        f"el PDF no quedó cargado después de 2 intentos (el portal dijo: «{aviso or 'nada'}»). "
+        "No se sigue con las demás glosas para no dejarlas a medias."
+    )
 
 
 def responder_items(
@@ -823,10 +926,22 @@ def responder_items(
         page.wait_for_timeout(300)
     _dump_tabla(page, evidencias, "dbg_edicion_inicial.html")
 
-    # 1) Expandir TODOS los ítems padre: cada "+" revela 1..N sub-filas de glosa.
+    # 1) Expandir los ítems padre: cada "+" revela 1..N sub-filas de glosa. En el
+    #    piloto (max_items) solo los necesarios: el 05-11 abría los 49 de la HUS554729
+    #    (3½ minutos callado) para llenar una sola glosa.
     n_items = _item_rows(page).count()
-    logger.info(f"  Modo {etapa.nombre} activo. Ítems padre: {n_items}. Expandiendo todos…")
+    logger.info(
+        f"  Modo {etapa.nombre} activo. Ítems padre: {n_items}. "
+        + (
+            f"Abriendo los necesarios para {max_items} glosa(s)…"
+            if max_items
+            else "Abriendo todos…"
+        )
+    )
+    abiertos = 0
     for i in range(n_items):
+        if max_items and _detail_rows(page).count() >= max_items:
+            break
         parent = _item_rows(page).nth(i)
         antes = _detail_rows(page).count()
         with contextlib.suppress(Exception):
@@ -838,7 +953,11 @@ def responder_items(
         t1 = time.time()
         while _detail_rows(page).count() <= antes and time.time() - t1 < 2:
             page.wait_for_timeout(50)
+        abiertos += 1
+        if abiertos % 10 == 0:  # mandamiento 6: que la tarjeta muestre que sigue vivo
+            logger.info(f"    abiertos {abiertos} de {n_items} ítems…")
     page.wait_for_timeout(300)
+    logger.info(f"  Ítems abiertos: {abiertos} de {n_items}.")
     _dump_tabla(page, evidencias, "dbg_expandido.html")
 
     # 2) Las columnas: las calibradas de la etapa o, si no, por su encabezado.
@@ -862,13 +981,17 @@ def responder_items(
         f"  Glosas a responder: {total} — a llenar: {n}"
         + ("  (con soporte PDF)" if soporte else "")
     )
-    if total < n_items:
+    if total < abiertos:
         logger.warning(
-            f"  ⚠ Se detectaron {total} glosas pero {n_items} ítems: puede que algún "
-            "ítem no se expandiera. Revisá dbg_expandido.html."
+            f"  ⚠ Se detectaron {total} glosas pero {abiertos} ítems abiertos: puede que "
+            "algún ítem no se expandiera. Revise dbg_expandido.html."
         )
     hechos = 0
     codigos: dict[str, int] = {}
+    pdfs: dict[str, int] = {}
+    # En la respuesta inicial la subida se comprueba en el portal (05-11-2026).
+    comprobar = etapa is ETAPA_RESPUESTA
+    volcar_subida = True
     for i in range(n):
         detail = _detail_rows(page).nth(i)  # re-query por el re-render de cada llenado
         with contextlib.suppress(Exception):
@@ -887,10 +1010,17 @@ def responder_items(
                 f"texto para ese código en esta factura (trae {sorted(textos_por_codigo)}). "
                 "No se llena con el texto de otro código."
             )
+        estado_pdf = ""
         try:
             _set_valor(detail, valor)
             _set_observacion(page, detail, texto, mapa["observacion"] + desfase)
-            if soporte is not None:
+            if soporte is not None and comprobar:
+                estado_pdf = subir_y_comprobar(
+                    page, detail, soporte, evidencias, mapa["soporte"] + desfase, volcar_subida
+                )
+                volcar_subida = volcar_subida and estado_pdf == "ya tenía"
+                pdfs[estado_pdf] = pdfs.get(estado_pdf, 0) + 1
+            elif soporte is not None:
                 _subir_soporte(page, detail, soporte, evidencias, mapa["soporte"] + desfase)
         except Exception as e:  # noqa: BLE001
             _dump_tabla(page, evidencias, f"dbg_error_glosa{i + 1}.html")
@@ -902,9 +1032,18 @@ def responder_items(
         hechos += 1
         if codigo:
             codigos[codigo] = codigos.get(codigo, 0) + 1
-        logger.info(f"    glosa {i + 1}/{n} {codigo} ✓")
+        logger.info(
+            f"    glosa {i + 1}/{n} {codigo} ✓" + (f" (PDF {estado_pdf})" if estado_pdf else "")
+        )
         if lento:
             page.wait_for_timeout(300)
+    if pdfs:
+        partes = []
+        if pdfs.get("subido"):
+            partes.append(f"{pdfs['subido']} subidos y comprobados en el portal")
+        if pdfs.get("ya tenía"):
+            partes.append(f"{pdfs['ya tenía']} ya lo tenían")
+        logger.info("  PDF de soporte: " + "; ".join(partes) + ".")
     return hechos, codigos
 
 
@@ -1260,6 +1399,15 @@ def procesar_factura(
     texto_unico = _recortar(texto_unico, factura) if texto_unico else ""
     textos = {c: _recortar(t, factura) for c, t in textos.items()}
     soporte = _resolver_soporte(soportes_dir, factura)
+    if soportes_dir is not None and soporte is None and not solo_finalizar:
+        # Se pidió subir los PDF y el de esta factura no está: no se toca, para no
+        # dejarla con el texto puesto y sin soporte, que el portal no deja enviar.
+        reg["estado"] = "ERROR"
+        reg["detalle"] = (
+            f"no está el PDF de soporte en {soportes_dir} (debe llamarse {factura}.pdf); "
+            "no se tocó la factura"
+        )
+        return reg
     try:
         etapa = _abrir_factura(page, factura)
         if solo_finalizar:
@@ -1291,7 +1439,11 @@ def procesar_factura(
             reg["detalle"] = f"{llenado}; {det}"
         else:
             reg["estado"] = "LLENADO_SIN_ENVIAR"
-            reg["detalle"] = f"{llenado} llenadas; revisá y re-corré con --finalizar"
+            reg["detalle"] = (
+                f"{llenado} llenadas"
+                + ("" if soporte is not None else ", SIN los PDF de soporte")
+                + "; revise en el portal y ciérrela (en la tarjeta: «ENVIAR al terminar»)"
+            )
     except Exception as e:
         reg["estado"] = "ERROR"
         reg["detalle"] = str(e)[:300]
@@ -1472,6 +1624,11 @@ def main() -> int:
                 logger.warning("No hay facturas que coincidan con la selección.")
                 return 0
             logger.info(f"Facturas a procesar: {len(seleccion)}")
+            if args.soportes is None and not args.solo_finalizar:
+                logger.warning(
+                    "Sin «Carpeta con los PDF de soporte»: el robot pone el valor y el "
+                    "texto, pero NO sube los PDF, y el portal no deja enviar sin ellos."
+                )
 
             args.reporte = ruta_del_reporte(args.reporte)
             args.reporte.parent.mkdir(parents=True, exist_ok=True)
@@ -1521,8 +1678,9 @@ def main() -> int:
                 logger.info(f"  {estado}: {n}")
             if any(r["estado"] == "LLENADO_SIN_ENVIAR" for r in resultados):
                 logger.warning(
-                    "Se LLENARON los campos pero NO se envió (sin --finalizar). Revisá en "
-                    "el browser y, si está OK, re-corré agregando  --finalizar."
+                    "Se LLENARON los campos pero NO se envió. Revise en el portal y, si "
+                    "está bien, ciérrela: en la tarjeta, «ENVIAR al terminar» "
+                    "(en la consola, --finalizar)."
                 )
             # Al final, para que la tarjeta de la pantalla de Bots muestre el porqué.
             for linea in lineas_finales_de_error(resultados):

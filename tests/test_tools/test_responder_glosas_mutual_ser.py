@@ -168,13 +168,41 @@ _PORTAL = r"""<!doctype html><html><body>
   <li role="option">RE9602 INJUSTIFICADA</li><li role="option">RE9901 SUBSANADA TOTAL</li>
 </ul>
 <div id="m-obs" style="display:none"><textarea></textarea><button id="obs-ok">ACEPTAR</button></div>
-<div id="m-sop" style="display:none"><p>SOPORTE - Cargar archivos</p>
-  <input type="file" id="archivo"><button id="sop-ok">GUARDAR</button></div>
 <div id="toast"></div>
 <script>
 const ITEMS = [{tec: "129A02", glosas: ["TA2901"]}, {tec: "FMQ0158", glosas: ["TA0201", "TA0601"]}];
 const glosas = [];  // {codigo, valor, obs, soporte}
 let editando = false, codigo = "", fila = null;
+window.__subidas = 0;          // cuántos PDF guardó el portal
+window.__rechazar = false;     // el portal rechaza todo PDF
+window.__ya_cargadas = [];     // códigos cuya glosa ya trae su PDF
+function aviso(t) {
+  const d = document.getElementById("toast"); d.setAttribute("role", "alert"); d.textContent = t;
+  setTimeout(() => { d.textContent = ""; }, 1500);
+}
+// La ventana del soporte como en el portal (volcados del 05-11-2026): no existe hasta
+// que se pulsa la nube; EXAMINAR (un label con el input escondido) pasa a GUARDAR al
+// elegir el archivo, y el portal tarda un momento en leerlo: si se GUARDA antes, no
+// queda. Con el PDF, «ver» y «limpiar» se encienden.
+function abrirSoporte(g, btns) {
+  const m = document.createElement("div"); m.className = "MuiDialog-root"; m.setAttribute("role", "dialog");
+  m.innerHTML = '<p>SOPORTE - Cargar archivos</p><label id="examinar">EXAMINAR<input type="file" hidden></label>';
+  document.body.append(m);
+  const inp = m.querySelector("input");
+  inp.onchange = () => {
+    const nombre = inp.files.length ? inp.files[0].name : "";
+    let leido = false; setTimeout(() => { leido = true; }, 400);
+    const guardar = document.createElement("button"); guardar.textContent = "GUARDAR";
+    m.querySelector("#examinar").replaceWith(guardar);
+    guardar.onclick = () => {
+      m.remove();
+      if (window.__rechazar || !leido) { aviso("Error al cargar el archivo"); return; }
+      window.__subidas += 1; g.soporte = nombre;
+      btns[0].disabled = false; btns[2].disabled = false;
+      aviso("Carga de archivo exitosa"); revisar();
+    };
+  };
+}
 const cuerpo = document.getElementById("cuerpo");
 function td(t) { const c = document.createElement("td"); c.textContent = t || ""; return c; }
 ITEMS.forEach((it, i) => {
@@ -206,11 +234,15 @@ ITEMS.forEach((it, i) => {
           celda.append(b);
         }
         if (k === 15) {
-          ["Ver documentos", "Cargar soporte", "Limpiar soporte"].forEach((n, j) => {
-            const s = document.createElement("span"); s.setAttribute("aria-label", n);
-            const b = document.createElement("button"); b.setAttribute("aria-label", n); b.textContent = "·";
-            if (j === 1) b.onclick = () => { fila = g; document.getElementById("m-sop").style.display = "block"; };
-            s.append(b); celda.append(s);
+          const btns = [];
+          const previo = window.__ya_cargadas.includes(cod);
+          if (previo) g.soporte = "previo.pdf";
+          [0, 1, 2].forEach((j) => {
+            const s = document.createElement("span"); s.setAttribute("aria-label", "");
+            const b = document.createElement("button"); b.textContent = "·";
+            if (j !== 1 && !previo) b.disabled = true;  // sin PDF: «ver» y «limpiar» apagados
+            if (j === 1) b.onclick = () => abrirSoporte(g, btns);
+            s.append(b); celda.append(s); btns.push(b);
           });
         }
         d.append(celda);
@@ -223,12 +255,6 @@ document.getElementById("responder").onclick = () => { editando = true; };
 document.getElementById("obs-ok").onclick = () => {
   const ta = document.querySelector("#m-obs textarea");
   fila.obs = ta.value; ta.value = ""; document.getElementById("m-obs").style.display = "none"; revisar();
-};
-document.getElementById("sop-ok").onclick = () => {
-  const a = document.getElementById("archivo");
-  fila.soporte = a.files.length ? a.files[0].name : ""; a.value = "";
-  document.getElementById("m-sop").style.display = "none";
-  document.getElementById("toast").textContent = "Carga de archivo exitosa"; revisar();
 };
 document.getElementById("codigo").onclick = () => { document.getElementById("menu").style.display = "block"; };
 document.querySelectorAll("#menu li").forEach((li) => li.onclick = () => {
@@ -362,3 +388,78 @@ class TestLoQueSePoneEnElFormulario:
             ]
         )
         assert lineas == ["HUS2: no se habilitó"]
+
+
+# ── Los PDF de soporte (05-11-2026, HUS554729, corrida #15) ─────────────────
+# El robot puso ✓ en las 49 glosas y el portal no guardó ningún PDF: hacía clic en
+# GUARDAR apenas aparecía y nunca miraba si el soporte quedó. La copia de la pantalla
+# hace lo que el portal según los volcados de ese día: «ver» y «limpiar» apagados sin
+# PDF, y el archivo tarda un momento en leerse antes de poder guardarlo.
+
+
+def _pdf(tmp_path: Path) -> Path:
+    pdf = tmp_path / "HUS0000555612.pdf"
+    pdf.write_bytes(b"%PDF-1.4 tramite de objecion de prueba")
+    return pdf
+
+
+def test_con_la_pausa_el_portal_guarda_cada_pdf(pagina, tmp_path):
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "ev", soporte=_pdf(tmp_path))
+    assert pagina.evaluate("window.__subidas") == 3
+    # La primera subida deja foto y HTML de cada paso, para calibrar sin pedir volcados.
+    for paso in ("1_abierta", "2_elegido", "3_guardado"):
+        assert (tmp_path / "ev" / f"dbg_soporte_{paso}.html").exists()
+
+
+def test_sin_pausa_el_pdf_no_queda_y_ya_no_se_da_por_bueno(pagina, tmp_path, monkeypatch):
+    """Lo de las 13:05: clic en GUARDAR apenas aparece. Antes ponía ✓; ahora se
+    detiene en la primera glosa y dice lo que mostró el portal."""
+    monkeypatch.setattr(bot, "PAUSA_ANTES_DE_GUARDAR_MS", 0)
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    with pytest.raises(
+        RuntimeError, match=r"glosa 1.*no quedó cargado.*Error al cargar el archivo"
+    ):
+        bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "ev", soporte=_pdf(tmp_path))
+    assert pagina.evaluate("window.__subidas") == 0
+    # No siguió con las demás glosas: la segunda sigue sin texto.
+    assert json.loads(pagina.evaluate("JSON.stringify(glosas.map(g => g.obs))"))[1] == ""
+
+
+def test_si_el_portal_rechaza_el_pdf_se_detiene(pagina, tmp_path, monkeypatch):
+    monkeypatch.setattr(bot, "PAUSA_ANTES_DE_GUARDAR_MS", 100)
+    pagina.evaluate("window.__rechazar = true")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    with pytest.raises(RuntimeError, match="2 intentos"):
+        bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "ev", soporte=_pdf(tmp_path))
+
+
+def test_no_vuelve_a_subir_el_pdf_que_ya_esta(pagina, tmp_path, caplog):
+    """La glosa 1 de la HUS554729 ya tenía el PDF que subió Yesid a mano."""
+    pagina.evaluate("window.__ya_cargadas = ['TA2901']")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    with caplog.at_level("INFO", logger="responder_mutualser"):
+        hechos, _ = bot.responder_items(
+            pagina, etapa, 0, "", TEXTOS, tmp_path / "ev", soporte=_pdf(tmp_path)
+        )
+    assert hechos == 3 and pagina.evaluate("window.__subidas") == 2
+    assert "2 subidos y comprobados en el portal; 1 ya lo tenían" in caplog.text
+
+
+def test_el_piloto_abre_solo_lo_que_va_a_llenar(pagina, tmp_path):
+    """El piloto del 05-11 abrió los 49 ítems (3½ minutos callado) para llenar uno."""
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    hechos, _ = bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "ev", max_items=1)
+    assert hechos == 1
+    assert pagina.evaluate("glosas.length") == 1  # el segundo ítem no se abrió
+
+
+def test_sin_el_pdf_de_la_factura_no_se_toca(tmp_path):
+    ruta = _masivo(tmp_path / "m.xlsx", [("HUS0000555612", "TA2901", 1, 10, 0, "A")])
+    datos = bot.leer_excel_respuestas(ruta)["HUS0000555612"]
+    vacia = tmp_path / "soportes"
+    vacia.mkdir()
+    # page=None: si el robot intentara abrir el portal, esto reventaría.
+    reg = bot.procesar_factura(None, "HUS0000555612", datos, tmp_path / "ev", soportes_dir=vacia)
+    assert reg["estado"] == "ERROR"
+    assert "no está el PDF" in reg["detalle"] and "no se tocó" in reg["detalle"]
