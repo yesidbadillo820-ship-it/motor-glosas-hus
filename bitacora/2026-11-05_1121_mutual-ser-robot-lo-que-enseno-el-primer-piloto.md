@@ -54,6 +54,26 @@ los 49 ítems (unos 4 segundos cada uno). En ese rato la tarjeta no dice nada
 Antes se le dijo a Yesid que la factura tenía 8 ítems, por un error al leer el
 volcado: eran 8 avisos «Tecnología hijas incompletas». Ya se le corrigió.
 
+**Lo que reclamó Yesid (05-11, después del piloto):** «no quiero aplicar 750 PR
+solo para poder corregir algo y si eso es así con una sola entidad que serán las
+100 que faltan y después otra vez para radicar a las entidades».
+- **Los números de la ficha de entidades** (`tools/suite_cartera_hus/config/entidades.json`,
+  sacada de RADICAR_FACTURAS_ENTIDADES.xlsx, campo `glosas.medio`), sobre 146
+  entidades:
+  - 34 responden glosas por PLATAFORMA, 10 por CORREO y 1 por correo y en
+    físico; a 101 la ficha no les dice el medio;
+  - las 34 de plataforma usan 32 sitios distintos, y solo activa-it.net se
+    repite;
+  - MUTUAL SER sale sin medio y con un enlace de SharePoint, no con Zona Ser.
+- **Lo que le propuso Claude** (falta que Yesid diga que sí; no es decisión
+  suya todavía):
+  1. un PR por entidad cuando el robot quede probado con el portal de verdad,
+     y no uno por cada falla;
+  2. calibrar los robots con la sesión local del PC, que sí ve el portal, en
+     lugar de que él tome fotos para la sesión de la nube;
+  3. robot solo para las entidades de mucho volumen; para las demás, la hoja
+     «PORTAL Y TEXTOS» del motor y el cargue a mano. Igual para radicar.
+
 #### PENDIENTE
 
 - **Ver qué abre «CÓDIGO RESPUESTA DE GLOSA GENERAL».** Mientras tanto, el cierre
