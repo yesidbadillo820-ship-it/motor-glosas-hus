@@ -54,9 +54,31 @@ nuevos, así que ahora reconoce `ResultadosDoker_...json` como CUV **sin
 renombrar nada**, y un `HUS576137.json` pelado como RIPS. Un `HUS576137.zip` o
 un `HUS576137.pdf` siguen sin contar como RIPS: la regla pide `.json`.
 
-Y por si alguna entidad rechaza el nombre corto, el bot trae
-`--formato con-nit`, que deja los dos nombres iguales a los de los envíos ya
-radicados, sin tocar una línea de código.
+#### Las dos opciones quedaron marcables
+
+Yesid lo pidió el mismo día: «que marque las dos opciones, que si va el NIT o
+no va el ZIP». Así nadie tiene que tocar código si una entidad pide otra cosa:
+
+| Opción | En `no` (por omisión) | En `si` |
+|---|---|---|
+| `--nit` | `CUV_HUS576137.json` | `CUV_900006037_HUS576137.json` |
+| `--zip` | solo los archivos sueltos | además `HUS576137.zip` con los dos dentro |
+| `--prefijo-rips` | `HUS576137.json` | `Rips_HUS576137.json` |
+
+**El doble clic pregunta las dos primeras**, para marcarlas sin acordarse de
+ningún comando. Y el bot dice en pantalla con qué se corrió, antes de empezar:
+«CUV CON el NIT · RIPS sin el prefijo «Rips_» · CON ZIP por factura».
+
+Las tres van en `no` por omisión, que es lo que pidió primero. El ZIP en `no`
+es además lo que manda RF-10 («una carpeta, no un ZIP»); esto cierra el «si lo
+pide, se agrega» que quedó abierto ahí para COOSALUD.
+
+**Un defecto que cazó su propia prueba.** El ZIP se estaba llevando un
+`HUS576137.json` que **no era el RIPS**, sino otro archivo que ya estaba en la
+carpeta con ese nombre. Esa factura se habría radicado con el RIPS equivocado.
+Se arregló en la causa: **una factura con algo por revisar no se empaqueta**, y
+queda dicho en pantalla y en el informe. Las facturas sanas de al lado sí llevan
+su ZIP.
 
 #### PENDIENTE
 

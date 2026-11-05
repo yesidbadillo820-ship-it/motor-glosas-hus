@@ -31,9 +31,19 @@ O sea que de los dos renombres que se piden, uno arregla y el otro rompe:
   Por eso este cambio **también** le enseña al armador que un `HUS<número>.json`
   pelado es el RIPS (ver `_PREFIJOS_SOPORTE` en `radicar_facturacion.py`).
 
-Se aplica lo que pidió el auditor, que es la regla del repositorio. Si alguna
-entidad rechaza el nombre corto, `--formato con-nit` deja los dos nombres como
-los traen los envíos ya radicados, sin tocar este bot.
+Se aplica lo que pidió el auditor, que es la regla del repositorio. Y para que
+no haya que tocar código si una entidad pide otra cosa, las dos cosas que
+cambian de entidad a entidad quedaron **marcables** (lo pidió Yesid el
+05-11-2026: «que marque las dos opciones, que si va el NIT o no va el ZIP»):
+
+    --nit si | no            CUV_900006037_HUS576137.json  ó  CUV_HUS576137.json
+    --zip si | no            además HUS576137.zip con los archivos dentro
+    --prefijo-rips si | no   Rips_HUS576137.json           ó  HUS576137.json
+
+Por omisión las tres van en `no`, que es lo que pidió primero: nombre corto,
+RIPS pelado y carpeta sin ZIP (RF-10, «una carpeta, no un ZIP»). El doble clic
+`RENOMBRAR_RIPS_CUV.cmd` pregunta las dos primeras, para marcarlas sin
+acordarse de ningún comando.
 
 CÓMO SE CORRE (Windows, sesión normal, SIN administrador)
 ---------------------------------------------------------
@@ -47,6 +57,9 @@ CÓMO SE CORRE (Windows, sesión normal, SIN administrador)
 
     REM 3) Renombrar de verdad, en el sitio
     py renombrar_rips_cuv.py "<origen>" --aplicar
+
+    REM 4) Con el NIT en el CUV y con un ZIP por factura
+    py renombrar_rips_cuv.py "<origen>" --aplicar --nit si --zip si
 
 OJO CON DÓNDE SE CORRE
 ----------------------
@@ -78,6 +91,7 @@ import os
 import re
 import shutil
 import sys
+import zipfile
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
@@ -116,6 +130,7 @@ class Fila:
     tipo: str
     estado: str
     detalle: str = ""
+    factura: str = ""
 
 
 def se_puede_escribir(carpeta: Path) -> bool:
@@ -151,18 +166,45 @@ def carpeta_alterna(fecha: date | None = None) -> Path:
     return Path.home() / "Documents" / nombre
 
 
-def nombre_cuv(factura: str, formato: str, nit: str = NIT_HUS) -> str:
-    """El nombre nuevo del CUV. `corto` es el que pidió Yesid; `con-nit`, el de
-    los envíos ya radicados (`CUV_900006037_HUS487523.json`)."""
-    if formato == "con-nit":
-        return f"CUV_{nit}_{factura}.json"
+@dataclass(frozen=True)
+class Opciones:
+    """Las dos opciones que Yesid pidió poder marcar (05-11-2026), más la del
+    prefijo del RIPS.
+
+    * `con_nit`: el CUV lleva el NIT del hospital en el nombre
+      (`CUV_900006037_HUS487523.json`), como los envíos ya radicados. Sin esto
+      queda corto (`CUV_HUS487523.json`), que es lo que pidió primero.
+    * `con_zip`: además de los archivos, se deja un ZIP por factura con sus
+      archivos dentro. Sin esto queda la carpeta pelada, que es lo que manda
+      RF-10 («una carpeta, no un ZIP»).
+    * `con_prefijo_rips`: el RIPS conserva su `Rips_`. Sin esto queda pelado
+      (`HUS487523.json`), que es lo que pidió.
+    """
+
+    con_nit: bool = False
+    con_zip: bool = False
+    con_prefijo_rips: bool = False
+    nit: str = NIT_HUS
+
+    def como_se_llama(self) -> str:
+        """Una línea para que quede dicho en pantalla con qué se corrió."""
+        return (
+            f"CUV {'CON' if self.con_nit else 'SIN'} el NIT · "
+            f"RIPS {'con' if self.con_prefijo_rips else 'sin'} el prefijo «Rips_» · "
+            f"{'CON' if self.con_zip else 'SIN'} ZIP por factura"
+        )
+
+
+def nombre_cuv(factura: str, opciones: Opciones) -> str:
+    """El nombre nuevo del CUV, según las opciones marcadas."""
+    if opciones.con_nit:
+        return f"CUV_{opciones.nit}_{factura}.json"
     return f"CUV_{factura}.json"
 
 
-def nombre_rips(factura: str, formato: str) -> str:
-    """El nombre nuevo del RIPS. `corto` lo deja pelado, como pidió Yesid;
-    `con-nit` lo deja como está en los envíos ya radicados (`Rips_...`)."""
-    if formato == "con-nit":
+def nombre_rips(factura: str, opciones: Opciones) -> str:
+    """El nombre nuevo del RIPS, según las opciones marcadas."""
+    if opciones.con_prefijo_rips:
         return f"Rips_{factura}.json"
     return f"{factura}.json"
 
@@ -174,7 +216,7 @@ def _mas_nueva(archivos: list[tuple[Path, str]]) -> tuple[Path, str]:
     return max(archivos, key=lambda par: (int(par[1]), par[0].name))
 
 
-def planear(raiz: Path, formato: str, nit: str = NIT_HUS) -> list[Fila]:
+def planear(raiz: Path, opciones: Opciones) -> list[Fila]:
     """Recorre `raiz` y decide, archivo por archivo, qué habría que hacer.
 
     No toca el disco: solo mira nombres. Así el simulacro y la corrida de
@@ -196,13 +238,24 @@ def planear(raiz: Path, formato: str, nit: str = NIT_HUS) -> list[Fila]:
             elif (m := RE_RIPS_ORIGEN.match(nombre)) is not None:
                 factura = m.group(1).upper()
                 filas.append(
-                    Fila(str(aqui), nombre, nombre_rips(factura, formato), "RIPS", "POR_HACER")
+                    Fila(
+                        str(aqui),
+                        nombre,
+                        nombre_rips(factura, opciones),
+                        "RIPS",
+                        "POR_HACER",
+                        factura=factura,
+                    )
                 )
             elif (m := RE_CUV_LISTO.match(nombre)) is not None:
                 cuv_ya_listos.add((aqui, m.group(1).upper()))
-                filas.append(Fila(str(aqui), nombre, nombre, "CUV", "YA_ESTABA"))
+                filas.append(
+                    Fila(str(aqui), nombre, nombre, "CUV", "YA_ESTABA", factura=m.group(1).upper())
+                )
             elif (m := RE_RIPS_LISTO.match(nombre)) is not None:
-                filas.append(Fila(str(aqui), nombre, nombre, "RIPS", "YA_ESTABA"))
+                filas.append(
+                    Fila(str(aqui), nombre, nombre, "RIPS", "YA_ESTABA", factura=m.group(1).upper())
+                )
 
     for (aqui, factura), candidatos in cuv_por_factura.items():
         gana, _marca = _mas_nueva(candidatos)
@@ -222,7 +275,14 @@ def planear(raiz: Path, formato: str, nit: str = NIT_HUS) -> list[Fila]:
             )
         else:
             filas.append(
-                Fila(str(aqui), gana.name, nombre_cuv(factura, formato, nit), "CUV", "POR_HACER")
+                Fila(
+                    str(aqui),
+                    gana.name,
+                    nombre_cuv(factura, opciones),
+                    "CUV",
+                    "POR_HACER",
+                    factura=factura,
+                )
             )
         for otro, _m in candidatos:
             if otro != gana:
@@ -290,6 +350,54 @@ def ejecutar(filas: list[Fila], aplicar: bool, copiar_a: Path | None) -> list[Fi
     return filas
 
 
+def empaquetar(filas: list[Fila], copiar_a: Path | None, aplicar: bool) -> list[Path]:
+    """Deja un ZIP por factura con los archivos de esa factura dentro.
+
+    Es la opción `--zip si`. Por omisión no se arma: RF-10 dice «una carpeta,
+    no un ZIP», y el perfil viejo de COOSALUD de junio decía `ZIP_FACTURA`. Con
+    esto, el que lo pida lo tiene sin tocar código.
+
+    El ZIP se llama `<factura>.zip` y queda junto a los archivos (o en la
+    carpeta de `--copiar-a`, si se copió). Los archivos van planos dentro, sin
+    carpetas. No se borra nada: los sueltos se quedan donde están.
+    """
+    # Una factura con algo por revisar NO se empaqueta, completa. Si el RIPS no
+    # se pudo renombrar porque ya había otro archivo con ese nombre, meter ese
+    # otro al ZIP radicaría la factura con el RIPS equivocado. Mejor sin ZIP y
+    # dicho en el informe, que con un ZIP que parece bueno y no lo es.
+    con_problema = {
+        (Path(f.carpeta), f.factura) for f in filas if f.estado in {"CHOCA", "ERROR"} and f.factura
+    }
+
+    por_factura: dict[tuple[Path, str], list[str]] = defaultdict(list)
+    for fila in filas:
+        if not fila.factura or fila.estado == "DUPLICADO_NO_TOCADO":
+            continue
+        if (Path(fila.carpeta), fila.factura) in con_problema:
+            continue
+        carpeta = copiar_a if copiar_a is not None else Path(fila.carpeta)
+        por_factura[(carpeta, fila.factura)].append(fila.nombre_nuevo)
+
+    for _carpeta, factura in sorted(con_problema):
+        logger.warning(f"  {factura}: no se arma el ZIP, tiene renglones por revisar")
+
+    hechos: list[Path] = []
+    for (carpeta, factura), nombres in sorted(por_factura.items(), key=lambda kv: str(kv[0])):
+        zip_destino = carpeta / f"{factura}.zip"
+        hechos.append(zip_destino)
+        if not aplicar:
+            continue
+        try:
+            with zipfile.ZipFile(zip_destino, "w", zipfile.ZIP_DEFLATED) as z:
+                for nombre in sorted(set(nombres)):
+                    archivo = carpeta / nombre
+                    if archivo.is_file():
+                        z.write(archivo, arcname=nombre)
+        except OSError as exc:
+            logger.warning(f"No se pudo armar {zip_destino}: {exc}")
+    return hechos
+
+
 def escribir_informe(filas: list[Fila], destino: Path) -> Path:
     """Deja el informe `.csv`, un renglón por archivo. Si no se puede escribir
     donde se pidió, se va a la carpeta de la convención (G-42) y se dice."""
@@ -332,13 +440,33 @@ def main(argv: list[str] | None = None) -> int:
         "Es lo recomendado cuando el origen es el sistema de Facturación.",
     )
     ap.add_argument(
-        "--formato",
-        choices=("corto", "con-nit"),
-        default="corto",
-        help="corto (por omisión): CUV_HUS….json y HUS….json, lo que pidió Yesid. "
-        "con-nit: CUV_<NIT>_HUS….json y Rips_HUS….json, como los envíos ya radicados.",
+        "--nit",
+        choices=("si", "no"),
+        default="no",
+        help="si: el CUV lleva el NIT (CUV_900006037_HUS576137.json), como los "
+        "envíos ya radicados. no (por omisión): corto (CUV_HUS576137.json).",
     )
-    ap.add_argument("--nit", default=NIT_HUS, help=f"NIT del prestador (por omisión {NIT_HUS}).")
+    ap.add_argument(
+        "--zip",
+        dest="zip_",
+        choices=("si", "no"),
+        default="no",
+        help="si: además deja un ZIP por factura (HUS576137.zip) con sus archivos "
+        "dentro. no (por omisión): la carpeta pelada, como manda RF-10.",
+    )
+    ap.add_argument(
+        "--prefijo-rips",
+        choices=("si", "no"),
+        default="no",
+        help="si: el RIPS conserva su «Rips_» (Rips_HUS576137.json). "
+        "no (por omisión): queda pelado (HUS576137.json), lo que pidió Yesid.",
+    )
+    ap.add_argument(
+        "--nit-del-prestador",
+        default=NIT_HUS,
+        metavar="NIT",
+        help=f"El NIT que se escribe cuando --nit si (por omisión {NIT_HUS}, el del HUS).",
+    )
     ap.add_argument("--informe", type=Path, default=None, help="Dónde dejar el .csv del informe.")
     args = ap.parse_args(argv)
 
@@ -352,13 +480,26 @@ def main(argv: list[str] | None = None) -> int:
     if copiar_a is not None and args.aplicar is False:
         logger.info("Simulacro: se dice qué se copiaría, sin copiar nada.")
 
+    opciones = Opciones(
+        con_nit=args.nit == "si",
+        con_zip=args.zip_ == "si",
+        con_prefijo_rips=args.prefijo_rips == "si",
+        nit=args.nit_del_prestador,
+    )
+    logger.info(f"Opciones marcadas: {opciones.como_se_llama()}")
+    logger.info(
+        f"  Así quedarán:  {nombre_rips('HUS576137', opciones)}  y  "
+        f"{nombre_cuv('HUS576137', opciones)}" + ("  +  HUS576137.zip" if opciones.con_zip else "")
+    )
+    logger.info("")
     logger.info(f"Revisando {args.carpeta} y sus subcarpetas…")
-    filas = planear(args.carpeta, args.formato, args.nit)
+    filas = planear(args.carpeta, opciones)
     if not filas:
         logger.info("No se encontró ningún Rips_HUS….json ni ResultadosDoker_….json.")
         return 0
 
     filas = ejecutar(filas, args.aplicar, copiar_a)
+    zips = empaquetar(filas, copiar_a, args.aplicar) if opciones.con_zip else []
 
     hoy = date.today()
     nombre_csv = f"RENOMBRAR_RIPS_CUV_{hoy:%d%m%Y}.csv"
@@ -376,6 +517,8 @@ def main(argv: list[str] | None = None) -> int:
     logger.info("── Resumen ──")
     for estado in sorted(cuenta):
         logger.info(f"  {estado:22s} {cuenta[estado]}")
+    if zips:
+        logger.info(f"  {'ZIP por factura':22s} {len(zips)}")
     logger.info(f"  Informe: {destino}")
     if not args.aplicar:
         logger.info("")

@@ -22,6 +22,11 @@ En una sola corrida, por cada factura:
    Antes, el primero salía «Sin clasificar» y la factura `SIN_CUV`; el segundo,
    `SIN_RIPS`. Un `HUS576137.zip` o un `HUS576137.pdf` **no** cuentan como RIPS:
    la regla pide la extensión `.json`.
+
+   Quien produce esos nombres es `tools/renombrar_rips_cuv.py`, con tres
+   opciones marcables (`--nit si|no`, `--zip si|no`, `--prefijo-rips si|no`),
+   todas en `no` por omisión. Su doble clic `RENOMBRAR_RIPS_CUV.cmd` pregunta
+   las dos primeras.
 2. **Lee el RIPS y la factura electrónica (FEV)** —reutiliza `tools/adres/`—
    para sacar número de factura, NIT del prestador, usuarios, servicios y el
    valor total facturado.

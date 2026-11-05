@@ -13,8 +13,10 @@ REM  fecha y hora del final, y el prefijo "Rips_".
 REM
 REM  COMO FUNCIONA ESTE BOT
 REM     1. Pide la carpeta.
-REM     2. Hace un SIMULACRO: dice que haria y NO toca ningun archivo.
-REM     3. Pregunta si se aplica de verdad. Si se dice NO, no pasa nada.
+REM     2. Pregunta las DOS OPCIONES: si el CUV lleva el NIT, y si se deja
+REM        un ZIP por factura.
+REM     3. Hace un SIMULACRO: dice que haria y NO toca ningun archivo.
+REM     4. Pregunta si se aplica de verdad. Si se dice NO, no pasa nada.
 REM
 REM  OJO - DONDE SE CORRE. Los archivos de verdad viven en el sistema de
 REM  Facturacion (\\172.16.32.83\factura_electronica_net22). Renombrar ahi
@@ -74,12 +76,39 @@ if not exist "%CARPETA%\" (
   exit /b 2
 )
 
+REM --- Las dos opciones que se marcan ---------------------------------
+echo.
+echo ==============================================================
+echo   LAS DOS OPCIONES
+echo ==============================================================
+echo.
+echo   1^) EL NIT EN EL CUV
+echo        SI  ^-^>  CUV_900006037_HUS576137.json
+echo                (como los envios que ya se radicaron bien^)
+echo        NO  ^-^>  CUV_HUS576137.json
+echo.
+set "OPNIT="
+set /p "OPNIT=El CUV lleva el NIT? (SI / NO, Enter = NO^): "
+if /i "%OPNIT%"=="SI" (set "FNIT=si") else (set "FNIT=no")
+
+echo.
+echo   2^) EL ZIP POR FACTURA
+echo        SI  ^-^>  ademas de los archivos, deja HUS576137.zip con los dos
+echo                dentro (una factura, un ZIP^)
+echo        NO  ^-^>  solo la carpeta con los archivos sueltos
+echo.
+set "OPZIP="
+set /p "OPZIP=Deja un ZIP por factura? (SI / NO, Enter = NO^): "
+if /i "%OPZIP%"=="SI" (set "FZIP=si") else (set "FZIP=no")
+
+set "OPCIONES=--nit %FNIT% --zip %FZIP%"
+
 echo.
 echo ==============================================================
 echo   PASO 1 de 2 - SIMULACRO (no se toca ningun archivo^)
 echo ==============================================================
 echo.
-%PY% tools\renombrar_rips_cuv.py "%CARPETA%"
+%PY% tools\renombrar_rips_cuv.py "%CARPETA%" %OPCIONES%
 if errorlevel 2 (
   echo.
   echo [ERROR] El simulacro no pudo correr. No se aplico nada.
@@ -95,7 +124,8 @@ echo.
 echo   Arriba esta lo que se haria. Revise el resumen y el informe.
 echo.
 echo   Si la carpeta es del sistema de Facturacion (net22^), conteste NO:
-echo   ahi se usa la opcion de copiar, que no toca los originales.
+echo   ahi se usa la opcion de copiar, que no toca los originales:
+echo     py tools\renombrar_rips_cuv.py "^<origen^>" --aplicar %OPCIONES% --copiar-a "^<destino^>"
 echo.
 set "APLICAR="
 set /p "APLICAR=Renombrar de verdad, en el sitio? (escriba SI y Enter): "
@@ -108,7 +138,7 @@ if /i not "%APLICAR%"=="SI" (
 )
 
 echo.
-%PY% tools\renombrar_rips_cuv.py "%CARPETA%" --aplicar
+%PY% tools\renombrar_rips_cuv.py "%CARPETA%" --aplicar %OPCIONES%
 set "CODIGO=%ERRORLEVEL%"
 echo.
 if "%CODIGO%"=="0" (
