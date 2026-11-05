@@ -227,15 +227,28 @@ que se fusionó, y salió VERDE:
   recibo, Contrato, estados… y CONSULTAR). Sirve para buscar una factura sin
   pasar páginas.
 
+**Corrida #24 (15:30) y la lista de pestañas.** Otra vez «Buscando HUS554729 en
+la grilla…» y la página de error. Yesid pegó lo que muestra
+`http://127.0.0.1:9222/json`: **una sola pestaña del portal** («Zonaserv»); las
+otras dos son partes del propio Chrome.
+- **La idea de «otra pestaña» era falsa.** El robot sí trabaja en la pestaña de
+  Yesid.
+- **Lo más probable:** al arrancar la corrida, la pestaña estaba en la lista y no
+  en el detalle, y el robot recargó.
+- **El arreglo de fondo (15:40), en un solo PR:**
+  - el robot no recarga la lista: si está en la lista busca ahí mismo, y si está en
+    otra factura usa VOLVER;
+  - con la página de error se detiene y lo dice con esas palabras;
+  - al empezar dice qué pantalla encontró;
+  - `ya_esta_abierta` mira además el texto de la pantalla.
+
 #### PENDIENTE
 
 - **Confirmar `ya_esta_abierta` contra el encabezado del portal**
   (`dbg_soporte_1_abierta.html`).
 - **El próximo PR de Mutual Ser, uno solo:**
-  - no recargar la página: ir a la lista con VOLVER o con el enlace «CONSULTAR
-    CUENTAS MÉDICAS GLOSADAS», y buscar con el filtro «Factura»;
-  - si sale la página de error del portal, decirlo así (con el código del
-    evento) y volver a intentar después de un momento;
+  - buscar con el filtro «Factura» de la lista en vez de pasar páginas (falta
+    el volcado de ese filtro);
   - el cierre con el botón del código, cuando haya foto de lo que abre.
 - **Ver qué abre «CÓDIGO RESPUESTA DE GLOSA GENERAL».** Mientras tanto, el cierre
   se hace a mano: el robot llena y Yesid elige RE9901 y envía.
@@ -294,3 +307,12 @@ que se fusionó, y salió VERDE:
 - `tests/test_tools/test_responder_glosas_mutual_ser.py`: 3 pruebas más (la copia
   escondida en la lista, la copia escondida del encabezado y la factura sin los
   ceros).
+- `tools/responder_glosas_mutual_ser.py`, sin recargar la lista (15:40):
+  - `_PAGINA_DE_ERROR`, `_texto_de_la_pantalla` y `que_pantalla_es`;
+  - `ya_esta_abierta` mira también el texto de la pantalla;
+  - `_abrir_factura` no recarga si está en la lista, usa VOLVER si está en otra
+    factura y se detiene con `_MENSAJE_PAGINA_DE_ERROR` en la página de error.
+- `tests/test_tools/test_responder_glosas_mutual_ser.py`: 4 pruebas más (qué
+  pantalla es, la lista sin recargar, la página de error y VOLVER). La lista falsa
+  ahora abre el detalle al hacer clic.
+- `docs/CONTEXTO_MUTUAL_SER.md` §6b: cómo abre cada factura, sin recargar.

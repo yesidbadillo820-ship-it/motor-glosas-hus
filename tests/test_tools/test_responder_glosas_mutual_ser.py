@@ -469,6 +469,7 @@ def test_sin_el_pdf_de_la_factura_no_se_toca(tmp_path):
 # El robot buscaba la factura solo en la primera página de la lista del portal: la
 # HUS555612 no estaba ahí, esperó 90 s y se cayó.
 _GRILLA = """<!doctype html><html><body>
+<p>Resumen de cuentas médicas glosadas</p>
 <table><tbody id="t"></tbody></table>
 <button aria-label="Ir a la página siguiente" id="sig">›</button>
 <script>
@@ -479,7 +480,12 @@ function pintar() {
   paginas[p].forEach((f) => {
     const tr = document.createElement("tr"); const td = document.createElement("td");
     const a = document.createElement("a"); a.textContent = f; a.href = "#";
-    a.onclick = () => { window.__abierta = f; return false; };
+    a.onclick = () => {
+      window.__abierta = f;
+      document.body.innerHTML = '<h4>Detalle de respuesta de glosa</h4><p>Factura ' + f +
+        '</p><button>RESPONDER GLOSA</button>';
+      return false;
+    };
     td.append(a); tr.append(td); t.append(tr);
   });
   document.getElementById("sig").disabled = p >= paginas.length - 1;
@@ -545,3 +551,61 @@ def test_la_factura_se_pide_con_o_sin_los_ceros():
     assert list(bot._seleccionar_facturas(por_factura, pedir)) == ["HUS0000555612"]
     pedir = argparse.Namespace(solo=None, facturas="HUS554729, HUS0000555612", lista=None)
     assert set(bot._seleccionar_facturas(por_factura, pedir)) == set(por_factura)
+
+
+# ── Corridas #22 a #24 (15:07 a 15:31, HUS554729): el robot recargaba la dirección
+# de la lista y el portal le devolvía su página de error. Ya no recarga: busca en la
+# lista que está a la vista o vuelve a ella con VOLVER.
+_PAGINA_DE_ERROR = """<!doctype html><html><body>
+<img alt="mutualser"><h3>Se ha presentado un problema, Intente nuevamente en un momento</h3>
+<div>Codigo de error: 004493249913<br>Codigo del Evento: 20000051</div></body></html>"""
+
+_OTRA_FACTURA = """<!doctype html><html><body>
+<div id="detalle"><button id="volver">VOLVER</button>
+  <h4>Detalle de respuesta de glosa</h4><p>Factura HUS554729</p></div>
+<div id="lista" style="display:none"><p>Resumen de cuentas médicas glosadas</p>
+  <a href="#" id="f">HUS555612</a></div>
+<script>
+document.getElementById("volver").onclick = () => {
+  document.getElementById("detalle").style.display = "none";
+  document.getElementById("lista").style.display = "block";
+};
+document.getElementById("f").onclick = () => {
+  window.__abierta = "HUS555612";
+  document.body.innerHTML = '<h4>Detalle de respuesta de glosa</h4><p>Factura HUS555612</p>' +
+    '<button>RESPONDER GLOSA</button>';
+  return false;
+};
+</script></body></html>"""
+
+
+@pytest.fixture
+def sin_recargar(monkeypatch):
+    """Si el robot intentara recargar la lista, esta dirección falsa lo haría fallar."""
+    monkeypatch.setattr(bot, "PORTAL_MODULO", "http://127.0.0.1:9/no-recargar")
+
+
+def test_que_pantalla_es(pagina):
+    assert bot.que_pantalla_es(pagina) == "detalle"
+    pagina.set_content(_GRILLA)
+    assert bot.que_pantalla_es(pagina) == "lista"
+    pagina.set_content(_PAGINA_DE_ERROR)
+    assert bot.que_pantalla_es(pagina) == "error"
+
+
+def test_desde_la_lista_la_busca_sin_recargar(pagina, grilla_rapida, sin_recargar):
+    pagina.set_content(_GRILLA)
+    assert bot._abrir_factura(pagina, "HUS0000555612") is bot.ETAPA_RESPUESTA
+    assert pagina.evaluate("window.__abierta") == "HUS555612"
+
+
+def test_en_la_pagina_de_error_lo_dice_y_no_recarga(pagina, sin_recargar):
+    pagina.set_content(_PAGINA_DE_ERROR)
+    with pytest.raises(RuntimeError, match="página de error.*Entre por el menú"):
+        bot._abrir_factura(pagina, "HUS0000554729")
+
+
+def test_desde_otra_factura_vuelve_con_volver(pagina, grilla_rapida, sin_recargar):
+    pagina.set_content(_OTRA_FACTURA)
+    assert bot._abrir_factura(pagina, "HUS0000555612") is bot.ETAPA_RESPUESTA
+    assert bot.ya_esta_abierta(pagina, "HUS555612") is True
