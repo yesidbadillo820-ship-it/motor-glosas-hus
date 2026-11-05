@@ -228,8 +228,18 @@ def normalizar_factura(fac: str) -> str:
 # de los archivos compartidos por lote: FURIPS168001..., ResultadosMSPS_123,
 # EPICRISIS123. Se evalúan por prefijo del nombre, del más largo al más corto
 # para no confundir FURIPS con FUR ni RESULTADOSMSPS con RIPS.
+#: `HUS576137.json` pelado: desde el 05-11-2026 así queda el RIPS del paquete
+#: (`tools/renombrar_rips_cuv.py`). Sin esto el armador no lo reconocía y la
+#: factura salía SIN_RIPS.
+_RE_FACTURA_PELADA = re.compile(r"HUS\d+")
+
 _PREFIJOS_SOPORTE: tuple[tuple[str, str], ...] = (
     ("RESULTADOSMSPS", "CUV"),
+    # El validador del Ministerio deja su resultado como
+    # `ResultadosDoker_HUS576137_141026084742091.json` (sí, «Doker»). Sin esto
+    # el CUV de net22 salía «Sin clasificar» y la factura, SIN_CUV.
+    ("RESULTADOSDOKER", "CUV"),
+    ("RESULTADOSDOCKER", "CUV"),
     ("FURIPS", "FUR"),
     ("EPICRISIS", "EPI"),
     ("EPICRIS", "EPI"),
@@ -257,6 +267,8 @@ def clasificar_soporte(nombre: str) -> tuple[str, str, bool]:
     for pref, cod in _PREFIJOS_SOPORTE:
         if base_up.startswith(pref):
             return cod, CODIGOS_SOPORTE[cod], True
+    if nombre.lower().endswith(".json") and _RE_FACTURA_PELADA.fullmatch(base_up):
+        return "RIP", CODIGOS_SOPORTE["RIP"], True
     return "ADM", "Sin clasificar (¿documento administrativo o nombre no ADRES?)", False
 
 

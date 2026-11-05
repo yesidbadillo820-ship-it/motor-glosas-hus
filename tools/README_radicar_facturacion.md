@@ -11,6 +11,17 @@ En una sola corrida, por cada factura:
 1. **Inventaría y tipifica** cada soporte al código ADRES (`FEV`, `RIP`, `CUV`,
    `HEV`, `EPI`, `HAU`, `PDX`, `OPF`, `DQX`, `RAN`, `CRC`, `HAM`, `TAP`, `FMO`,
    `FUR`, `SER`, `IPO`, …) y detecta los que están mal nombrados o sin reconocer.
+
+   Desde el 05-11-2026 también reconoce, sin renombrar nada:
+
+   | Nombre del archivo | Se tipifica como | De dónde sale |
+   |---|---|---|
+   | `ResultadosDoker_HUS576137_141026084742091.json` | `CUV` | el validador del Ministerio, en net22 (sí, «Doker») |
+   | `HUS576137.json` *(pelado, sin prefijo)* | `RIP` | el RIPS después de `tools/renombrar_rips_cuv.py` |
+
+   Antes, el primero salía «Sin clasificar» y la factura `SIN_CUV`; el segundo,
+   `SIN_RIPS`. Un `HUS576137.zip` o un `HUS576137.pdf` **no** cuentan como RIPS:
+   la regla pide la extensión `.json`.
 2. **Lee el RIPS y la factura electrónica (FEV)** —reutiliza `tools/adres/`—
    para sacar número de factura, NIT del prestador, usuarios, servicios y el
    valor total facturado.
