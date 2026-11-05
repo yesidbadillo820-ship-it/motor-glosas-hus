@@ -260,6 +260,8 @@ otras dos son partes del propio Chrome.
   - al empezar espera hasta 10 segundos a que la pantalla se reconozca.
 - **Lo que se le dijo a Yesid:** dejar la lista a la vista (él la tenía filtrada
   con la HUS554729) y correr.
+- **La batería** sobre `e7fd9243` salió VERDE: 25.216 pruebas, 13 min 13 s. El
+  cambio queda en la rama, sin PR, para ir junto con el cierre por el código.
 
 #### PENDIENTE
 
