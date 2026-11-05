@@ -306,6 +306,23 @@ siguió viendo la página de error, ahora con el código 004494091030.
 - **Para el próximo PR de Mutual Ser:** que el robot diga a qué Chrome se conectó,
   por ejemplo la carpeta del perfil, para no adivinar.
 
+**Corrida #34 (17:21): otra vez la página de error, con un código nuevo
+(004494106144).** Yesid, harto: «ya he hecho mil veces todo lo que me has dicho y nos
+quedamos acá varados».
+- **Lo seguro:** el código cambió entre la #33 y la #34. La página de error se
+  volvió a cargar en el Chrome del robot entre las dos corridas, y el robot ya no
+  recarga.
+- **Lo más probable:** en ese Chrome hay más de una pestaña del portal, por ejemplo
+  una restaurada al reabrirlo, y el robot toma la primera.
+- **Se le dijo:** cerrar todas las pestañas menos la de la factura y correr una
+  vez más. Si vuelve el error, se para el robot por hoy y la HUS554729 se termina a
+  mano con el libro «PORTAL Y TEXTOS».
+- **El arreglo (17:30), para el próximo PR:** `elegir_pestana`.
+  - Entre las pestañas del portal prefiere la que muestra el detalle, luego la
+    lista, y la página de error de última.
+  - Dice en el registro cuántas vio y qué mostraba cada una, y pone al frente la
+    que usa.
+
 #### PENDIENTE
 
 - **Confirmar `ya_esta_abierta` contra el encabezado del portal**
@@ -393,3 +410,5 @@ siguió viendo la página de error, ahora con el código 004494091030.
   - la de «no está en ninguna página» arranca en la lista.
 - `_abrir_factura` (16:35): con «otra» o «error», el registro dice la dirección y
   lo que se ve.
+- `elegir_pestana` (17:30), con una prueba de tres pestañas: error, lista y
+  detalle.
