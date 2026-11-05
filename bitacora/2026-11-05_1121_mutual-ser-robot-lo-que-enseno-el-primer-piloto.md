@@ -205,10 +205,38 @@ que se fusionó, y salió VERDE:
 - #1085, sobre `2a50fa5d`: 25.208, 12 min 50 s, y se fusionó después del VERDE;
 - #1086, sobre `108472cb`: 25.211, 13 min 10 s.
 
+**La causa de verdad de «no encontré HUS554729» (corridas #22 y #23, 15:07 y
+15:20).** Yesid subió la foto y la página que guarda ahora el robot cuando falla
+(`HUS0000554729_error.png` y `.html`).
+- **El robot no estaba en la lista:** estaba en la **página de error del portal
+  de Mutual Ser**, «Se ha presentado un problema, Intente nuevamente en un
+  momento», con «Codigo del Evento: 20000051» y la dirección de la lista. Los
+  códigos de error fueron 004492930312 y 004493249913.
+- **Por qué:** sale cuando el robot recarga a la fuerza la dirección de la lista
+  (`page.goto(PORTAL_MODULO)`). Esa recarga funcionó a las 11:54, a las 13:03 y a
+  las 14:21, esta última recién abierto Chrome. Falló a las 13:48, 14:50, 15:07 y
+  15:20. Entrando por el menú, a mano, la lista carga bien.
+- **Las dos ideas anteriores eran falsas:** ni la copia escondida ni la pestaña
+  equivocada. El #1085 y el #1086 no le hacen daño a nada, pero no eran la causa
+  de esta falla. La de la corrida #16, a las 13:48, seguramente fue la misma.
+- **Lo que sí sirve, comprobado en el volcado `dbg_soporte_3_guardado.html` de la
+  HUS555612:** el portal pone el encabezado como `<p class="_subtitle_…">Factura
+  HUS555612</p>`, así que `ya_esta_abierta` la reconoce. Si Yesid abre la factura
+  a mano, el robot sigue desde ahí y no recarga nada.
+- **La lista tiene un filtro** («Cuentas médicas glosadas» → Factura, Número de
+  recibo, Contrato, estados… y CONSULTAR). Sirve para buscar una factura sin
+  pasar páginas.
+
 #### PENDIENTE
 
 - **Confirmar `ya_esta_abierta` contra el encabezado del portal**
   (`dbg_soporte_1_abierta.html`).
+- **El próximo PR de Mutual Ser, uno solo:**
+  - no recargar la página: ir a la lista con VOLVER o con el enlace «CONSULTAR
+    CUENTAS MÉDICAS GLOSADAS», y buscar con el filtro «Factura»;
+  - si sale la página de error del portal, decirlo así (con el código del
+    evento) y volver a intentar después de un momento;
+  - el cierre con el botón del código, cuando haya foto de lo que abre.
 - **Ver qué abre «CÓDIGO RESPUESTA DE GLOSA GENERAL».** Mientras tanto, el cierre
   se hace a mano: el robot llena y Yesid elige RE9901 y envía.
 - **La carpeta de evidencias del robot** (`EVIDENCIA_MUTUALSER`) queda, por
