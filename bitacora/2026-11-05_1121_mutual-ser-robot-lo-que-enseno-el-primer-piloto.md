@@ -80,12 +80,24 @@ observación de cada glosa, pero **no subió los PDF**.
   subió Yesid a mano antes del piloto.
 - Las demás tienen el ojo y la X en gris y la nube en rojo: falta el soporte. La
   fila padre sale con X roja.
-- Lo más probable: la corrida salió sin la carpeta de soportes. En ese caso el
-  robot se salta el PDF **sin avisar**, porque `_resolver_soporte` devuelve None
-  callado.
-- Otra posibilidad: que haya buscado en una carpeta donde no está el PDF, y
-  entonces solo deja un aviso. Se le pidió a Yesid mirar la línea «a llenar: 49»
-  del registro.
+- Al principio se le dijo a Yesid que lo más probable era que la corrida
+  hubiera salido sin la carpeta de soportes. **Era falso.** El registro de la
+  corrida #15 (13:03 a 13:17) dice «Glosas a responder: 49 — a llenar: 49 (con
+  soporte PDF)» y pone ✓ en las 49 glosas, pero en el portal los PDF no quedaron
+  (foto de las 13:19).
+- Entonces **el robot intenta subir el PDF, la subida falla y él no se da
+  cuenta.** `_subir_soporte` ataja con `contextlib.suppress` el GUARDAR, el
+  aviso «exitosa» y el cierre de la ventana, y nunca mira si el soporte quedó.
+- Las glosas salen cada 14,5 segundos, muy parejo. Eso cuadra con: clic en
+  GUARDAR, 12 segundos esperando el aviso «exitosa» sin que llegue, y seguir.
+  Es una deducción por los tiempos, no algo comprobado.
+- Para no adivinar, se le pidió a Yesid correr tres veces «explorar» en la
+  glosa 2, mientras sube los PDF a mano: con la ventana del soporte abierta, con
+  el PDF elegido antes de GUARDAR, y después de GUARDAR.
+- Las dos facturas que vencen hoy se terminan así: los PDF a mano, y el robot
+  sin carpeta de soportes, solo para el valor y el texto.
+- En la corrida #15, abrir los 49 ítems tardó 66 segundos; en el piloto habían
+  sido 3½ minutos.
 - El «1–98 de 98» del portal son las 49 glosas más sus 49 sub-filas abiertas.
 - El piloto **no demostró** la subida del soporte: el PDF de la glosa 1 ya
   estaba.
